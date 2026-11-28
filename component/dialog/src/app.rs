@@ -4854,6 +4854,9 @@ impl App {
             self.in_list = *in_list;
             self.scroll = *scroll;
             self.month_offset = *month;
+            // back on the row you left: the list holds the keys, so up moves from it. At rest there (the keys at the
+            // prompt), up was the prompt's history and the wheel up did nothing until a turn down (v0.174.2)
+            self.list_keys |= *in_list;
         }
         if let Some(w) = words {
             self.set_input(w);
@@ -5648,6 +5651,10 @@ impl App {
                 self.scroll = step(now);
                 return;
             }
+        }
+        // a row of home lit at rest: the wheel up moves the list from it, never the prompt's history (v0.174.2)
+        if d < 0 && self.at_rest() {
+            self.list_keys = true;
         }
         if d < 0 {
             self.up();

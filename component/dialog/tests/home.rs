@@ -524,3 +524,42 @@ fn a_receipt_leaves_after_a_while_and_a_refusal_stays() {
         app.tick(t0 + Duration::from_secs(1001));
     }
 }
+
+/// v0.174.2: back on home from a place, the wheel up moves from the row you left. The row came back lit with the keys
+/// at the prompt, where up is the prompt's history: the wheel up did nothing until a turn down.
+#[test]
+fn back_on_home_the_wheel_up_moves_from_the_row_left() {
+    let mut app = App::new(
+        Config {
+            band: false,
+            ..Config::default()
+        },
+        &[],
+    );
+    (app.pixels, app.pane_fits, app.window_focused) = (true, true, true);
+    app.rest_light();
+    let notes = DESTS.iter().position(|d| d.name == "notes").unwrap();
+    app.clicked(notes, std::time::Instant::now());
+    app.clicked(notes, std::time::Instant::now());
+    assert_ne!(app.view, View::Home);
+    app.escape();
+    assert_eq!((app.view.clone(), app.sel, app.in_list), (View::Home, notes, true));
+    app.wheel(-1);
+    assert_eq!((app.sel, app.in_list), (notes - 1, true), "the wheel up moves the list");
+    // at rest on the first open too: the wheel up from a lit row moves the list
+    let mut fresh = App::new(
+        Config {
+            band: false,
+            ..Config::default()
+        },
+        &[],
+    );
+    (fresh.pixels, fresh.pane_fits, fresh.window_focused) = (true, true, true);
+    fresh.rest_light();
+    fresh.wheel(1);
+    fresh.wheel(1);
+    let at = fresh.sel;
+    fresh.list_keys = false; // the keys back at the prompt, the row still lit
+    fresh.wheel(-1);
+    assert_eq!(fresh.sel, at - 1);
+}

@@ -2426,6 +2426,53 @@ fn a_pick_rows_page_says_what_its_tool_does_and_shows_the_picture_in_use() {
     assert_eq!(acts.first().map(String::as_str), Some("choose"), "{acts:?}");
 }
 
+/// v0.174.2: what an asked value's empty line says stops before the controls at its end, cut where it is longer: a
+/// note's "text to append; spaces and line breaks are preserved" ran under attach and talk.
+#[test]
+fn the_empty_lines_words_stop_before_its_controls() {
+    let mut a = notes();
+    a.cfg.talk = true;
+    a.talk = spark_dialog::app::Talk::Click;
+    a.providers[0].tools = spark_dialog::model::tools(&json!({"tools": [{"name": "notes_append", "title": "notes append NAME TEXT",
+        "description": "Add text at the end of a note.", "inputSchema": {"type": "object", "properties": {
+            "name": {"type": "string"}, "text": {"type": "string", "description": "Text to append; spaces and line breaks are preserved"}}, "required": ["name", "text"]}}]}));
+    let call = spark_dialog::model::Call {
+        name: "notes_append".into(),
+        arguments: serde_json::Map::new(),
+        ask: vec!["text".into()],
+        said: None,
+        pick: None,
+        value: None,
+        children: None,
+    };
+    a.mode = spark_dialog::app::Mode::Ask {
+        step: spark_dialog::app::Step {
+            prov: 0,
+            call,
+            who: spark_dialog::app::Who::Person,
+            line: String::new(),
+            typed: false,
+        },
+        field: "text".into(),
+        masked: false,
+    };
+    a.wide = false;
+    let s = scene(&mut a, 600.0, 828.0);
+    let talk = words(&s).into_iter().find(|w| w.0 == "talk").expect("talk at the line's end");
+    // the line's words are drawn a symbol a cell
+    let line: Vec<(f64, String)> = s
+        .steps
+        .iter()
+        .filter_map(|st| match st {
+            Step::Symbol { x, y, text, .. } if *y < 60.0 && *x > 40.0 => Some((*x, text.clone())),
+            _ => None,
+        })
+        .collect();
+    let end = line.iter().map(|(x, _)| x + M.cw).fold(0.0, f64::max);
+    assert!(!line.is_empty() && end <= talk.1, "the words end at {end}, talk starts at {}", talk.1);
+    assert!(line.iter().any(|(_, t)| t == "\u{2026}"), "cut, with an ellipsis");
+}
+
 /// v0.174: a step of the actions beside a page runs as the row's own steps do: the second is the row's first more.
 #[test]
 fn an_action_beside_the_page_runs_the_lit_rows_step() {

@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.174.2
+
+- Back on home from a place, the wheel up moves from the row you left. It
+  did nothing until a turn down.
+- What an empty line asks for stops before attach and talk, cut where it
+  is longer. A note's text to append ran under them.
+- The dialog is 0.174.2.
+
 ## v0.174.1
 
 - Wallpaper and screens has a Plain color row under the wallpaper: Enter

@@ -709,7 +709,14 @@ fn line(app: &App, pen: &mut Pen, g: &Geo) {
     let (rows, (cr, cc)) = crate::ui::draft_rows(&shown, app.cursor, room.saturating_sub(1));
     let empty = app.input.is_empty() && (app.mode == Mode::Normal || app.prompt_form());
     let row = if empty {
-        app.placeholder().to_string()
+        // what the empty line takes stops before the controls, cut where it is longer (v0.174.2: a note's "text to append"
+        // ran under attach and talk)
+        let words = app.placeholder();
+        if cells(&words) > room {
+            format!("{}\u{2026}", cut(&words, room.saturating_sub(1)))
+        } else {
+            words
+        }
     } else {
         rows.get(cr).cloned().unwrap_or_default()
     };
