@@ -137,14 +137,13 @@ sys=$(dirname "$(command -v uname)"):/usr/bin:/bin   # the system's tools alone;
 # sh test/shell_test.sh --part NAME  one part, the sections it holds alone
 # sh test/shell_test.sh --parallel   every part at once, a process each, the
 #                                     logs printed whole as they end: CI's way
-# The parts are cut by time (section 19 in two, at the login screen), so the
-# longest takes a quarter of the whole: four processors run seven parts in
-# about the time of the longest. A section's state carries only to the next
-# section of the same part. A Mac's runner has three processors, and five
-# processes at once is what it ran well: seven made a test that waits on a
-# process end the suite there, twice in three runs. Two pairs share one.
-PARTS="base layout console screen bar providers theme"
-[ "$(uname -s)" != Darwin ] || PARTS="base+layout console screen bar+providers theme"
+# The parts are cut by time (section 19 in two, at the login screen; 24 apart from 24b and 25, as the theme part ran past
+# CI's 18 minutes on Arch, v0.174.1), so the longest takes a quarter of the whole: four processors run eight parts in
+# about the time of the longest. A section's state carries only to the next section of the same part. A Mac's runner
+# has three processors, and five processes at once is what it ran well: seven made a test that waits on a process end
+# the suite there, twice in three runs. Three pairs share one.
+PARTS="base layout console screen bar providers theme state"
+[ "$(uname -s)" != Darwin ] || PARTS="base+layout console screen bar+providers theme+state"
 sections_of() {   # sections_of PART -- the sections a part holds
     case $1 in
         base) echo "1 2 3 4 5 8 9 10 13 14" ;;
@@ -155,7 +154,9 @@ sections_of() {   # sections_of PART -- the sections a part holds
         bar) echo "20" ;;
         providers) echo "21 22 22b 23" ;;
         bar+providers) echo "20 21 22 22b 23" ;;
-        theme) echo "24 24b 25" ;;
+        theme) echo "24" ;;
+        state) echo "24b 25" ;;
+        theme+state) echo "24 24b 25" ;;
         *) return 1 ;;
     esac
 }
