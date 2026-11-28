@@ -6,9 +6,9 @@
   did nothing until a turn down.
 - What an empty line asks for stops before attach and talk, cut where it
   is longer. A note's text to append ran under them.
-- The push gate's pty test keeps to a runtime folder of its own. It adopted
-  the session's on the box, and each push gave the open home nord's colors
-  and its tide animation.
+- The push gate's pty test keeps to a runtime folder of its own. It took
+  the session's, and each push from the desktop gave the open home nord's
+  colors and its tide animation.
 - The dialog is 0.174.2.
 
 ## v0.174.1
