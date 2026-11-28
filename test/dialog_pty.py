@@ -32,7 +32,12 @@ def main(binary):
            "PATH": os.environ.get("PATH", "/usr/bin:/bin"), "TERM": "xterm-256color", "LANG": "C.UTF-8",
            "HEX_FG": "c0caf5", "HEX_ACCENT": "7aa2f7", "PANEL_BG": "282a38", "PANEL_HI": "373a4b", "PANEL_MUTED": "7b84ae",
            "SPARK_SHELL_PROVIDE_POLL": "1", "SPARK_SHELL_NO_APPLY": "1", "SPARK_SHELL_PTS_DIR": home + "/pts",
-           "SPARK_SHELL_ROOT": home + "/sysroot"}   # a root of its own: a step that writes a system file never writes this machine's
+           "SPARK_SHELL_ROOT": home + "/sysroot",   # a root of its own: a step that writes a system file never writes this machine's
+           # a runtime folder and a temp of its own: with none, spark-shell adopts /tmp/UID-runtime-dir, the session's on the box,
+           # and the theme step below wrote nord's look and tide into the home open there (v0.174.2)
+           "XDG_RUNTIME_DIR": home + "/run", "TMPDIR": home + "/tmp"}
+    for d in ("run", "tmp"):
+        os.makedirs(os.path.join(home, d), mode=0o700, exist_ok=True)
     argv = [binary, "--provider", SS + " provide theme", "--provider", SS + " provide about", "--composer", "", "--spark-shell", SS]
     pid, fd = pty.fork()
     if pid == 0:
