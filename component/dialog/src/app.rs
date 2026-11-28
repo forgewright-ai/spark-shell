@@ -1958,7 +1958,9 @@ impl App {
         if matches!(self.view, View::Apps | View::Home | View::Found(..)) && !self.apps.loaded && !self.apps.failed && self.apps.pending.is_none() {
             self.apps_request(json!({"op":"catalog"}));
         }
-        if self.busy() || self.page_coming() {
+        // the march moves wherever it shows: the home's first rows coming drew it (thinking) and left it on its first
+        // cell, as only work you asked for moved it (v0.174.3)
+        if self.busy() || self.page_coming() || self.thinking() {
             self.frame += 1;
         }
         // a sound that has played to its end: the key row says Play again

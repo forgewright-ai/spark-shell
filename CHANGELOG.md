@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.174.3
+
+- The home's read bar moves while its places come. It stood on its first
+  cell.
+- main runs no job twice: a commit that passed every job on its branch is
+  green on main at once, so a fix reaches a release in one run.
+- The bar's drive test waits a minute for the bar's first line, as a busy
+  runner took more than the 30 seconds it had.
+- The dialog is 0.174.3.
+
 ## v0.174.2
 
 - Back on home from a place, the wheel up moves from the row you left. It

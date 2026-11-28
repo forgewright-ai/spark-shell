@@ -42,10 +42,16 @@ jobs:
     # every job; a branch takes its lane's, measured from where it left
     # main. A change to the workflows or to the list itself takes every
     # job whatever the list says: the list in the push is the one that
-    # runs, so it is not asked about itself.
+    # runs, so it is not asked about itself. main's push of a commit that
+    # passed every job already, in its branch's push run, runs none again:
+    # the same commit is the same tree, the same workflows included, and a
+    # second run of it found nothing the first did not (v0.174.3)
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read   # the runs of this commit, to find one that passed every job
     outputs:
       lane: ${{ steps.lane.outputs.lane }}
       jobs: ${{ steps.lane.outputs.jobs }}
@@ -61,6 +67,9 @@ jobs:
           REF: ${{ github.ref }}
           BASE_ASKED: ${{ github.event.inputs.base }}
           PR_BASE: ${{ github.event.pull_request.base.sha }}
+          SHA: ${{ github.sha }}
+          REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
           base=''
@@ -69,7 +78,20 @@ jobs:
               workflow_dispatch) base=$BASE_ASKED ;;
               *) [ "$REF" = refs/heads/main ] || base=$(git merge-base origin/main HEAD 2>/dev/null || :) ;;
           esac
-          if [ -z "$base" ]; then
+          # main's push of a commit a push run of this repository passed whole, every job run and passed: none again.
+          # Anything else (no such run, a lane that skipped a job, GitHub not answering) runs every job, as before
+          full=''
+          if [ "$EVENT" = push ] && [ "$REF" = refs/heads/main ]; then
+              for id in $(gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$SHA&event=push&status=success&per_page=20" \
+                      --jq ".workflow_runs[] | select(.head_sha == \"$SHA\" and .head_repository.full_name == \"$REPO\" and .conclusion == \"success\") | .id" 2>/dev/null || :); do
+                  if gh api "repos/$REPO/actions/runs/$id/jobs?filter=latest&per_page=100" \
+                      --jq '(.jobs | length) > 0 and all(.jobs[]; .conclusion == "success")' 2>/dev/null | grep -qx true; then full=$id; break; fi
+              done
+          fi
+          if [ -n "$full" ]; then
+              printf 'lane=already\njobs=\n' > "$RUNNER_TEMP/lane"
+              echo "ci: $SHA passed every job in run $full: nothing runs twice"
+          elif [ -z "$base" ]; then
               sh test/lane.sh --full > "$RUNNER_TEMP/lane"
           elif ! git rev-parse --verify --quiet "$base^{commit}" >/dev/null; then
               echo "ci: $base is no commit here"; exit 1

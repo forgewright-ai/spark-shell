@@ -563,3 +563,16 @@ fn back_on_home_the_wheel_up_moves_from_the_row_left() {
     fresh.wheel(-1);
     assert_eq!(fresh.sel, at - 1);
 }
+
+/// v0.174.3: the home's read bar moves while a place's first rows come. It showed on its first cell and stood there:
+/// the clock moved it only for work asked for.
+#[test]
+fn the_homes_read_bar_moves_while_its_rows_come() {
+    let mut app = App::new(Config::default(), &[]);
+    app.providers = vec![spark_dialog::app::Provider::new("apps")];
+    assert!(app.thinking(), "a place's rows still coming: the bar shows");
+    let f = app.frame;
+    app.tick(std::time::Instant::now());
+    app.tick(std::time::Instant::now());
+    assert_eq!(app.frame, f + 2, "and it moves with the clock");
+}

@@ -11599,9 +11599,11 @@ JSON
     S=$H/sys; mkdir -p "$S/block/nvme0n1"; rm -f "$nlog"
     cp "$HOME/lsblk.json" "$H/lsblk.full"; jq '.blockdevices |= map(select(.name != "sdb"))' "$H/lsblk.full" > "$HOME/lsblk.json"
     ( SPARK_SHELL_SYS=$S WAYLAND_DISPLAY=wayland-1 SPARK_SHELL_NO_CHIME=1 sh "$SH" bar status < /dev/null > "$H/bar.out" 2>/dev/null ) & bp=$!
-    _i=0; while [ "$_i" -lt 120 ] && [ "$(grep -c '^\[{' "$H/bar.out" 2>/dev/null)" = 0 ]; do sleep 0.25; _i=$((_i + 1)); done   # its first line is its start: a drive plugged before it would be one that was there
+    # a minute each (v0.174.3): eight parts side by side on CI's four processors, its first line came after the 30 seconds
+    # this gave it, twice in a day (Debian, openSUSE), and the run went red on a bar that was only slow
+    _i=0; while [ "$_i" -lt 240 ] && [ "$(grep -c '^\[{' "$H/bar.out" 2>/dev/null)" = 0 ]; do sleep 0.25; _i=$((_i + 1)); done   # its first line is its start: a drive plugged before it would be one that was there
     cp "$H/lsblk.full" "$HOME/lsblk.json"; mkdir -p "$S/block/sdb"
-    _i=0; while [ "$_i" -lt 120 ] && [ ! -s "$nlog" ]; do sleep 0.25; _i=$((_i + 1)); done
+    _i=0; while [ "$_i" -lt 240 ] && [ ! -s "$nlog" ]; do sleep 0.25; _i=$((_i + 1)); done
     pkill -P "$bp" 2>/dev/null || :; kill "$bp" 2>/dev/null || :; wait "$bp" 2>/dev/null || :   # its own bar alone, by its parent: another suite's may run beside it
     [ "$(cat "$nlog" 2>/dev/null)" = '-a|spark-shell|-c|device.added|-A|default=open Storage|--|SanDisk Ultra plugged in|28.9 GB, not mounted|' ] && ! grep -q 'Elements\|drive plugged' "$nlog" \
         && ok "bar: a drive plugged in while it runs is said once, within its second's look; what was there at its start is not (#73)" || bad "drive notice" "$(cat "$nlog" 2>&1) $(head -c 300 "$H/bar.out")"
