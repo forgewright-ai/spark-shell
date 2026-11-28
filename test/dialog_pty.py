@@ -22,8 +22,12 @@ def ok(cond, what, detail=""):
 
 def main(binary):
     home = tempfile.mkdtemp()
+    side = tempfile.mkdtemp()
+    for d in ("run", "tmp"):
+        os.makedirs(os.path.join(side, d), mode=0o700)
     me = os.getpid()   # a forked child that fails to start leaves the folder to this process
     atexit.register(lambda: os.getpid() == me and shutil.rmtree(home, ignore_errors=True))
+    atexit.register(lambda: os.getpid() == me and shutil.rmtree(side, ignore_errors=True))
     os.makedirs(os.path.join(home, ".config", "spark-shell"))
     cfg = os.path.join(home, ".config", "spark-shell", "config")
     with open(cfg, "w") as f:
@@ -33,11 +37,10 @@ def main(binary):
            "HEX_FG": "c0caf5", "HEX_ACCENT": "7aa2f7", "PANEL_BG": "282a38", "PANEL_HI": "373a4b", "PANEL_MUTED": "7b84ae",
            "SPARK_SHELL_PROVIDE_POLL": "1", "SPARK_SHELL_NO_APPLY": "1", "SPARK_SHELL_PTS_DIR": home + "/pts",
            "SPARK_SHELL_ROOT": home + "/sysroot",   # a root of its own: a step that writes a system file never writes this machine's
-           # a runtime folder and a temp of its own: with none, spark-shell adopts /tmp/UID-runtime-dir, the session's on the box,
-           # and the theme step below wrote nord's look and tide into the home open there (v0.174.2)
-           "XDG_RUNTIME_DIR": home + "/run", "TMPDIR": home + "/tmp"}
-    for d in ("run", "tmp"):
-        os.makedirs(os.path.join(home, d), mode=0o700, exist_ok=True)
+           # a runtime folder and a temp of their own, beside the home (the home's own list is the test's): with none,
+           # spark-shell and the dialog took /tmp/UID-runtime-dir, the session's on the box, and the theme step below
+           # wrote nord's look and tide into the home open there (v0.174.2)
+           "XDG_RUNTIME_DIR": side + "/run", "TMPDIR": side + "/tmp"}
     argv = [binary, "--provider", SS + " provide theme", "--provider", SS + " provide about", "--composer", "", "--spark-shell", SS]
     pid, fd = pty.fork()
     if pid == 0:
