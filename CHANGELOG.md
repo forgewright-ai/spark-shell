@@ -1,5 +1,46 @@
 # Changelog
 
+## v0.176
+
+- The bar can show CPU, memory, temperature and disk under power and
+  health. They stay hidden until you show them in home's bar section.
+  Pinned, each shows its number (temperature in Celsius), with a gauge or
+  none, and a click opens home's system page.
+- What started playing last takes the bar and the media keys. What played
+  before keeps playing. Home's media page lists everything that plays or
+  waits paused, each with its own play or pause.
+- The bar's status loop and its helpers end within 2 seconds of the bar,
+  whatever the bar is called.
+- A mode's name, such as resize, no longer takes the space the pad needs on
+  the bar.
+- Every title has a tile-or-float button after fill. Its sign shows whether
+  the window tiles or floats, and a click switches it.
+- A floated window takes its own size, or the size it last floated at, as
+  large as its screen allows, centered. A window tiled again goes back to
+  the spot it left.
+- Super+Ctrl+arrow on a tile leaves the other tiles where they stand, free,
+  instead of under it.
+- A pad on the bar no longer shows at the bottom middle at the first
+  minimized window.
+- The window keys answer in about half the time.
+- Super+Shift+f fills the screen below the bar, or puts the window back, as
+  the title's fill button does.
+- Help lists the keys sway binds now, from your sway config and the files
+  it includes. A key you rebind shows as rebound, and an action you unbind
+  leaves Help. Its window keys match v0.175.
+- Every menu, title, row, group and action in home starts lowercase. Names
+  keep their case: Wi-Fi, Bluetooth, key names, apps, themes, files and the
+  gallery's collections.
+- Home and help use common terms: background, portrait screen, icon set,
+  font, text labels, reset to default, voice input, screensaver,
+  illustrations, animated wallpapers, includes and wallpaper per screen.
+  The theme's type and glyphs page is fonts and icons, and the system place
+  reads health check, disk usage, processes.
+- Every settings row has an id of its own, so its words can change without
+  breaking what finds it.
+- The session no longer sets Firefox's title bar switch.
+- The dialog, the bar and the pad are 0.176.0.
+
 ## v0.175
 
 - Super+Ctrl+arrow follows one table for every place, read from the edge
