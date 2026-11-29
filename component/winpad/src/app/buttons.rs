@@ -71,7 +71,7 @@ impl App {
         data.fill(0);
         for b in self.bands.iter().filter(|b| b.output == name) {
             let cells = buttons::glyph_cells(b.rect, self.cell);
-            let last = if self.with_mic(b) { 3 } else { 2 };
+            let last = if self.with_mic(b) { 4 } else { 3 };
             region.add(cells[0].x, cells[0].y, cells[last].x + cells[last].w - cells[0].x, cells[0].h);
         }
         let d = self.outs[oi].deco.as_ref().unwrap();
@@ -99,6 +99,10 @@ impl App {
 
     /// The pointer on a glyph surface: the hand over a glyph; a press and a release on the same glyph act.
     pub(super) fn deco_pointer(&mut self, oi: usize, kind: &PointerEventKind, pos: (f64, f64)) {
+        self.deco_at = match kind {
+            PointerEventKind::Leave { .. } => None,
+            _ => Some((oi, pos)),
+        };
         match kind {
             PointerEventKind::Enter { serial } => {
                 if let Some(p) = self.pointer.as_mut() {
@@ -118,6 +122,9 @@ impl App {
                         }
                         Glyph::Min => spawn(&self.cfg.spark_shell, &["desktop", "window", "min", &id.to_string()]),
                         Glyph::Fill => spawn(&self.cfg.spark_shell, &["desktop", "window", "toggle", &id.to_string()]),
+                        // as Super+Shift+space: a tiled window floats at its own size, as large as its screen allows, and
+                        // a floating one tiles again where it left the tiling
+                        Glyph::Float => spawn(&self.cfg.spark_shell, &["desktop", "window", "float", &id.to_string()]),
                         Glyph::Mic => spawn(&self.cfg.spark_shell, &["desktop", "voice", "toggle"]),
                     }
                 }
@@ -129,6 +136,14 @@ impl App {
                 }
             }
             _ => {}
+        }
+    }
+
+    /// The bands moved under a pointer that stood still: the button under it is the one there now. A window that a
+    /// click floated, or that a key moved, takes no lit button along to where the pointer is not (v0.176).
+    pub(super) fn deco_recheck(&mut self) {
+        if let Some((oi, pos)) = self.deco_at {
+            self.deco_hover = if oi < self.outs.len() { self.glyph_at(oi, pos) } else { None };
         }
     }
 
@@ -153,7 +168,7 @@ impl App {
             let around = if self.is_term(&b.app) { &t.term_title } else { &t.title };
             let line = buttons::title(
                 buttons::room(b.rect, self.cell),
-                &buttons::buttons(b.kind(), hover, &t.style, mic),
+                &buttons::buttons(b.kind(), hover, &t.style, b.floating, mic),
                 around,
                 &b.name,
                 &buttons::meter(mic),

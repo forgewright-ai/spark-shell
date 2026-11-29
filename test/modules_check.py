@@ -86,11 +86,17 @@ def main():
     files = modules()
     order = {name: i for i, (name, _) in enumerate(files)}
     defs, owner, top_sets, reads, words, top_words, top_reads, decls = {}, {}, {}, {}, {}, {}, {}, {}
+    body_words, body_reads = {}, {}   # each function's words and the globals it reads, for the window keys' short path
     for name, path in files:
         lines, decls[name] = code_lines(path)
         MODULE_TEXT[name] = "\n".join(text for _, text, _, _ in lines)
         top_sets[name], reads[name], words[name], top_words[name], top_reads[name] = set(), set(), set(), set(), set()
+        cur = None
         for n, text, fn, inside in lines:
+            cur = fn or (cur if inside else None)
+            if cur:
+                body_words.setdefault(cur, set()).update(WORD.findall(text[len(fn) + 2:] if fn else text))
+                body_reads.setdefault(cur, set()).update(READ.findall(text))
             if fn:
                 defs.setdefault(fn, []).append((name, n))
                 text = text[len(fn) + 2:]
@@ -146,6 +152,9 @@ def main():
             hit = names_elsewhere(MODULE_TEXT[name], pattern) if name != keeper else []
             if hit:
                 problems.append("names: %s names %s; only %s may" % (name, " ".join(hit), keeper))
+    hit = names_elsewhere(MODULE_TEXT["compositor"], APP_NAMED)
+    if hit:
+        problems.append("names: compositor names %s; it speaks for the compositor and names no app" % " ".join(hit))
     for path in sorted(glob.glob(os.path.join(REPO, "lib", "*.py"))):
         if os.path.basename(path) == "compositor.py":
             continue
@@ -166,6 +175,35 @@ def main():
             problems.append("reads: %s says it reads %s and does not" % (name, " ".join(sorted(extra))))
         if sets != decls[name]["sets"]:
             problems.append("sets: %s sets %s at source time; its line says %s" % (name, " ".join(sorted(sets)) or "nothing", " ".join(sorted(decls[name]["sets"])) or "nothing"))
+    # 5. the window keys' short path (v0.176): the modules the entry sources for a key alone are modules, in their order;
+    # their source-time code runs and reads only what they and the ones before them have; every function a key runs
+    # from layout_window, a pad's start aside (winpad_run sources the rest first), and every global it reads are theirs
+    keys = re.search(r"^WINDOW_KEYS='([a-z_ ]+)'$", open(ENTRY, encoding="utf-8").read(), re.M)
+    if keys:
+        subset = keys.group(1).split()
+        if [n for n, _ in files if n in subset] != subset:
+            problems.append("window keys: WINDOW_KEYS names %s, not modules in the order the entry sources them" % " ".join(subset))
+        has = {"spark-shell"}
+        for name in subset:
+            has.add(name)
+            for w in sorted(top_words.get(name, ())):
+                if w in defs and not any(m in has for m, _ in defs[w]):
+                    problems.append("window keys: %s runs %s() at source time, of %s, which a key does not source" % (name, w, defs[w][0][0]))
+            for v in sorted(top_reads.get(name, ())):
+                if v in owner and owner[v] not in has:
+                    problems.append("window keys: %s reads %s at source time, set in %s, which a key does not source" % (name, v, owner[v]))
+        seen, todo = set(), ["layout_window"]
+        while todo:
+            fn = todo.pop()
+            if fn in seen or fn not in defs or fn == "winpad_run":
+                continue
+            seen.add(fn)
+            if not any(m in has for m, _ in defs[fn]):
+                problems.append("window keys: a key runs %s() of %s, which it does not source: add it to WINDOW_KEYS" % (fn, defs[fn][0][0]))
+            for v in sorted(body_reads.get(fn, ())):
+                if v in owner and owner[v] not in has and v.isupper():
+                    problems.append("window keys: %s() reads %s, set in %s, which a key does not source" % (fn, v, owner[v]))
+            todo.extend(w for w in body_words.get(fn, ()) if w in defs and w not in seen)
     # 4. one name, one module
     said = subprocess.run(["sh", os.path.join(REPO, "test", "lane.sh"), "--names"], text=True, capture_output=True)
     for line in said.stdout.splitlines():
@@ -211,6 +249,7 @@ NAMED = {   # the module that may name a program and its variables; every other 
     "compositor": r"swaymsg|swaylock|swayidle|swaybg|grim|slurp|wl-copy|wl-paste|wtype|SWAYSOCK",
     "terminal": r"foot|footclient",
 }
+APP_NAMED = r"MOZ_[A-Z_]+|GTK_[A-Z_]+|GDK_[A-Z_]+|QT_[A-Z_]+|ELECTRON_[A-Z_]+|[Ff]irefox|[Mm]ozilla|[Cc]hromium|[Cc]hrome"   # an app's switch or name: the compositor module names none (v0.176)
 HELPER_NAMED = r"swaymsg|swaylock|swayidle|swaybg|grim|slurp|wl-copy|wl-paste|SWAYSOCK|footclient|which\(\"foot\"\)|(?<![A-Za-z0-9_])\[\"foot\""   # lib/*.py: compositor.py alone; foot is an English word too
 
 

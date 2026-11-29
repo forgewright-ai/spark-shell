@@ -184,6 +184,35 @@ while [ -L "$SELF" ]; do
 done
 REPO=$(cd "$(dirname "$SELF")" && pwd)
 
+# A window key (desktop window WORDS: Super+Ctrl+arrow and the rest) is pressed often and waited on: it sources only
+# the modules the keys use, in their order, and reads the config's values without checking it whole, half the time of
+# a press (v0.176). Before it starts a pad it sources the rest and checks the config (window_keys_rest).
+# test/modules_check.py holds that the list has every function and global a key needs
+WINDOW_KEYS='core compositor terminal config render console bar dialog winpad sparkbar layout desktop window'
+window_keys() {   # window_keys WORDS -- desktop window WORDS by the short path
+    for _wk in $WINDOW_KEYS; do
+        # shellcheck source=/dev/null   # the modules sourced below, by name
+        . "$REPO/src/$_wk.sh"
+    done
+    WINDOW_KEYS_SHORT=1
+    runtime_adopt
+    config_keys_load
+    layout_window "$@"
+}
+window_keys_rest() {   # the modules a window key did not source, in their order, and the config checked whole
+    [ -n "${WINDOW_KEYS_SHORT:-}" ] || return 0
+    WINDOW_KEYS_SHORT=''
+    for _wk in $(sed -n 's/^\. "\$REPO\/src\/\([a-z_]*\)\.sh"$/\1/p' "$SELF"); do
+        case " $WINDOW_KEYS " in *" $_wk "*) ;; *)
+            # shellcheck source=/dev/null   # the modules sourced below, by name
+            . "$REPO/src/$_wk.sh" ;; esac
+    done
+    config_load
+}
+if [ "${1:-} ${2:-}" = 'desktop window' ]; then
+    case " $* " in *' -'*) ;; *) shift 2; window_keys "$@"; exit ;; esac   # a flag or -h: the whole program reads it
+fi
+
 # the modules, sourced in this order
 # shellcheck source=src/core.sh
 . "$REPO/src/core.sh"

@@ -75,6 +75,10 @@ PATH_SAID="none of ; \` \$ ( ) | & < >, no quote, no backslash, no control chara
 PATH_REFUSED='a path with one of ; ` $ ( ) | & < >, a quote, a backslash or a control character cannot be a wallpaper -- rename the picture'
 wall_value_ok() { case $1 in default|none) return 0 ;; esac; wall_shipped "$1" || hex_rgb "$1" >/dev/null || path_ok "$1"; }   # wall_value_ok WALLPAPER -> 0 for default, none, a drawing's name, #rrggbb or a picture's full path in path_ok's shape
 
+config_keys_load() {   # the window keys' short path: the file's values and the defaults of the three the keys read, as config_load gives them, the file not checked whole
+    load_env "$CONFIG" || exit 1
+    : "${WINPAD_PLACE:=bar}" "${DESKTOP_BAR:=yes}" "${BAR_POSITION:=top}"
+}
 config_load() {
     CONFIG_BAD=''
     load_env "$CONFIG" || exit 1

@@ -95,9 +95,9 @@ help lists them by subject. The bindings are named actions in
     Super+Shift+space floats the window, or tiles it again.
     Super+Shift+arrow moves the window a place over, then to the next screen.
     Super+Shift+h/j/k/l move the window in the tiling too.
-    The buttons at a title's left end close, minimize, and fill the screen.
+    The buttons at a title's left end close, minimize, fill the screen, and float or tile.
     The mic on a title bar listens until clicked again.
-    Super+f makes a window fill the screen.
+    Super+f makes a window full screen, over the bar.
     Super+r resizes the window, until Enter.
     The mouse resizes too: drag the strip between two windows.
     Super+right-drag resizes a window by its corner, Super+left-drag moves it.

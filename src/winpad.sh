@@ -19,7 +19,7 @@ winpad_ok() { [ -x "$WINPAD_BIN" ] && _pdw=$(winpad_want_sha) && [ -n "$_pdw" ] 
 winpad_cmd() { if [ -n "${SPARK_SHELL_WINPAD:-}" ]; then [ -x "$SPARK_SHELL_WINPAD" ] && printf '%s' "$SPARK_SHELL_WINPAD"; elif winpad_ok; then printf '%s' "$WINPAD_BIN"; else return 1; fi; }   # -> SPARK_SHELL_WINPAD (another build, as it is), else the pinned pad; false when none
 winpad_here() { winpad_cmd >/dev/null 2>&1; }   # a winpad can run on this machine
 winpad_mic() { ! winpad_here || ! voice_here || printf '%s' ' &#x25CB; '; }   # -> the mic at rest on a band, in the title's color as the buttons are; the pad takes the title over from here, with the meter at its right end
-winpad_buttons() { ! winpad_here || printf '%s' ' &#x2715;  &#x25B3;  &#x25A1; '; }   # -> close, minimize, fill, the start of every title, as pango character references so the render stays ASCII (the component's GLYPH_REFS); nothing where no winpad can run: no button is drawn that does not click
+winpad_buttons() { ! winpad_here || printf '%s' ' &#x2715;  &#x25B3;  &#x25A1;  &#x25EB; '; }   # -> close, minimize, fill and tile-or-float as a window maps, tiled, the start of every title, as pango character references so the render stays ASCII (the component's GLYPH_REFS and FLOAT_REFS); nothing where no winpad can run: no button is drawn that does not click
 winpad_install() {   # the pad's row of on desktop: in place as pinned, or fetched for the signed tag and checked
     _pdt=$(wallpaper_target) || { skip pad "no spark-winpad built for $(uname -m) yet: Super+minus brings back the window minimized last"; return 0; }
     _pdr=$(winpad_release_tag) || { row todo pad "this clone is past its release: spark-winpad comes with the next tag"; return 0; }
@@ -64,7 +64,10 @@ winpad_pid_in() {   # winpad_pid_in LOCK -> the pid in LOCK when it runs; false 
     _pdp=''; read -r _pdp 2>/dev/null < "$_pdl" || [ -n "$_pdp" ] || return 1   # a pid with no new line after it is read too
     case $_pdp in ''|*[!0-9]*) return 1 ;; esac
     kill -0 "$_pdp" 2>/dev/null || return 1
-    [ ! -r "/proc/$_pdp/cmdline" ] || tr '\0' ' ' < "/proc/$_pdp/cmdline" | grep -q 'spark-\(win\)\{0,1\}pad' || return 1
+    _pdcm=''; { read -r _pdcm < "/proc/$_pdp/comm"; } 2>/dev/null || :
+    case $_pdcm in spark-winpad|spark-pad) ;; *)   # the name the kernel keeps, read with no program run; else its command line, a build under another name
+        [ ! -r "/proc/$_pdp/cmdline" ] || tr '\0' ' ' < "/proc/$_pdp/cmdline" | grep -q 'spark-\(win\)\{0,1\}pad' || return 1 ;;
+    esac
     printf '%s\n' "$_pdp"
 }
 winpad_pid() { winpad_pid_in "$(winpad_lock)" || winpad_pid_in "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-pad.pid"; }   # -> the running winpad's pid; the second lock is spark-pad's, its name through v0.141
@@ -86,6 +89,7 @@ winpad_count() { wm_session || { echo 0; return; }; wm_tree | jq '[.. | objects 
 # that is gone or a winpad that ends five times within a minute of its start
 WINPAD_KEEP='n=0; while :; do t=$(date +%s); "$0" "$@"; rc=$?; case $rc in 0|2) break ;; esac; [ -S "${XDG_RUNTIME_DIR:-/nonexistent}/${WAYLAND_DISPLAY:-none}" ] || break; [ $(( $(date +%s) - t )) -lt 60 ] || n=0; n=$((n + 1)); [ "$n" -le 5 ] || break; echo "spark-winpad ended ($rc): started again" >&2; sleep 1; done'
 winpad_run() {   # winpad_run [--keys] -- spark-winpad started in its own session, under its keeper; false when none can run here
+    window_keys_rest   # a window key that starts the pad has the whole program first
     _pdc=$(winpad_cmd) || return 1
     theme_load 2>/dev/null || :
     _pdlog=${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-winpad.log
