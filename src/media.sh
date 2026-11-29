@@ -26,8 +26,11 @@ media_list() {
 MEDIA_PLAYERS=$STATE_DIR/media.players
 media_order() {   # stdin: media_list's lines -> the same, newest to start first; the order kept for the next look
     mkdir_private "$STATE_DIR" 2>/dev/null || :
-    _mok=/dev/null; [ ! -s "$MEDIA_PLAYERS" ] || _mok=$MEDIA_PLAYERS; rm -f "$MEDIA_PLAYERS.$$"
-    LC_ALL=C awk -F '\t' -v kept="$_mok" -v out="$MEDIA_PLAYERS.$$" '
+    _mok=/dev/null; [ ! -s "$MEDIA_PLAYERS" ] || _mok=$MEDIA_PLAYERS
+    # a temp file of this writer's own beside it, then renamed: the status loop's subshells, a click's and a line's, share
+    # its $$, so a name made of that is another writer's too. The awk says 3 when it wrote one
+    _mot=$(mktemp "$MEDIA_PLAYERS.XXXXXX" 2>/dev/null) || _mot=''; _moc=0
+    LC_ALL=C awk -F '\t' -v kept="$_mok" -v out="${_mot:-/dev/null}" '
         FILENAME == kept { if ($1 ~ /^[A-Za-z0-9_.-]+$/ && !(($1) in ks)) { k[++nk] = $1; ks[$1] = $2 }; was = was $0 "\n"; next }
         { line[++n] = $0; name[n] = $1; st[n] = $2 }
         END {
@@ -35,9 +38,10 @@ media_order() {   # stdin: media_list's lines -> the same, newest to start first
             for (j = 1; j <= nk; j++) for (i = 1; i <= n; i++) if (!used[i] && name[i] == k[j]) { o[++m] = i; used[i] = 1 }
             for (i = 1; i <= n; i++) if (!used[i]) o[++m] = i
             now = ""; for (x = 1; x <= m; x++) { print line[o[x]]; now = now name[o[x]] "\t" st[o[x]] "\n" }
-            if (now != was) { printf "%s", now > out; close(out) }
-        }' "$_mok" -
-    [ ! -e "$MEDIA_PLAYERS.$$" ] || mv -f "$MEDIA_PLAYERS.$$" "$MEDIA_PLAYERS" 2>/dev/null || rm -f "$MEDIA_PLAYERS.$$"
+            if (now != was) { printf "%s", now > out; close(out); exit 3 }
+        }' "$_mok" - || _moc=$?
+    [ -n "$_mot" ] || return 0
+    if [ "$_moc" = 3 ]; then mv -f "$_mot" "$MEDIA_PLAYERS" 2>/dev/null || rm -f "$_mot"; else rm -f "$_mot"; fi
 }
 media_pick() { awk -F '\t' '$2 == "Playing" { print; f = 1; exit } $2 == "Paused" && p == "" { p = $0 } END { if (!f && p != "") print p }'; }   # stdin: media_order's lines -> the one the bar shows: the newest that plays, else the one paused that played last
 media_now() { media_list | media_order | media_pick; }   # -> the player the bar shows and the keys reach, as media_list says it; nothing when none plays or is paused

@@ -5792,6 +5792,14 @@ KBSWAY_STUB
         && [ "$_w4" = 'playing: A talk' ] && [ "$_w5" = 'paused: Nina Simone - Sinnerman' ] && [ "$_wk" = 'mpv firefox.instance_1_42' ] \
         && ok "the newest player to start playing takes the bar and the media keys, whatever playerctl's order (v0.176): the older one plays on and is asked nothing; one paused keeps its place while the other plays, and of two paused the newest shows; the state dir keeps the players' names alone" || bad "media newest" "[$_w1] [$_w2] [$_wa] [$_w3] [$_w4] [$_w5] [$_wk]"
     rm -f "$H/.local/state/spark-shell/media.players"
+    # each writer of the players' order has a temp file of its own: the status loop's subshells share its $$, so a
+    # name made of it is another writer's too, and is left alone
+    mkdir -p "$H/morder"
+    _mo=$(sh -c 'STATE_DIR=$1; mkdir_private() { :; }; . "$2"; printf "other\tPlaying\n" > "$MEDIA_PLAYERS.$$"
+        printf "mpv\tPlaying\tSinnerman\n" | media_order >/dev/null; cat "$MEDIA_PLAYERS.$$" "$MEDIA_PLAYERS"; ls "$1" | grep -c ""' sh "$H/morder" "$REPO/src/media.sh" 2>&1)
+    rm -rf "$H/morder"
+    [ "$_mo" = "$(printf 'other\tPlaying\nmpv\tPlaying\n2')" ] \
+        && ok "the players' order is written through a temp file of its writer's own, beside it, then renamed: another writer's is never touched (v0.176)" || bad "media order temp" "$_mo"
     rm -f "$H/.local/bin/playerctl" "$H/players" "$H/players.asked" "$H/players.follow"; printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/playerctl"; chmod +x "$H/.local/bin/playerctl"
     # what the loop starts is no bar's line: home opened by a click carries neither spark-bar's word nor the pins and
     # the hidden the loop was started with. The loop's own line reads the config's at each line, never the ones of its
