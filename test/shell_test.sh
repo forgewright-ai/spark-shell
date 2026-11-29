@@ -7476,6 +7476,7 @@ EOF
     [ "$_tsr" = 'spark-test-sleeper ended' ] && [ "$_tsw" = 143 ] && ok "system end: every process of the program stopped (TERM), said in the past tense; one ended and not yet reaped counts as ended" \
         || bad "system end" "$(ans 1) wait=$_tsw"
     # space: home measured, the app caches left out, the trash taken out of its folder, a hidden folder viewed, not opened
+    rm -rf "$H/.local/state/spark-shell/system/space"   # a measure an earlier test made (the words walk reads the space rows) is not this one's
     mkdir -p "$H/spacebig" "$H/.spacehid" "$H/.cache/mozilla" "$H/.local/share/Trash/files"
     head -c 8000000 /dev/zero > "$H/spacebig/a"; head -c 7000000 /dev/zero > "$H/.spacehid/a"; head -c 300000 /dev/zero > "$H/.cache/mozilla/c"
     mcp system "$(rq 1 resources/read '{"uri":"spark-shell://system/rows/space"}')" "$(rq 2 resources/read "$(jq -cn --arg u "spark-shell://system/page/$(b64u system:space:caches)" '{uri: $u}')")" \
