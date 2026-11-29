@@ -26,14 +26,12 @@ const SLACK: i32 = 2;
 /// The floating container window `id` stands in, when its box (its rect and the title band above it) is wider or
 /// taller than its workspace's area, the screen less the bar and the gaps: a window that asked for the size it had
 /// on another screen, or that sway moved to a smaller one. None for one that fits, tiles, waits on the pad, fills
-/// the screen, or is one of the desktop's own (home, a preview, the idle screen), which place themselves.
+/// the screen, or is one of the desktop's own (home, a preview, the idle screen), which place themselves; and for a
+/// floating container of several windows, which a split or tabs key made where the window stood.
 #[cfg_attr(not(target_os = "linux"), allow(dead_code))]
 pub(crate) fn misfit(tree: &Value, id: i64) -> Option<i64> {
-    fn holds(n: &Value, id: i64) -> bool {
-        n["id"].as_i64() == Some(id) || kids(n).any(|k| holds(k, id))
-    }
     fn own(n: &Value) -> bool {
-        ["spark-dialog", "spark-preview", "spark-idle"].contains(&n["app_id"].as_str().unwrap_or("")) || kids(n).any(own)
+        ["spark-dialog", "spark-preview", "spark-idle"].contains(&n["app_id"].as_str().unwrap_or(""))
     }
     fn workspaces<'a>(n: &'a Value, out: &mut Vec<&'a Value>) {
         if n["type"] == "workspace" {
@@ -49,10 +47,11 @@ pub(crate) fn misfit(tree: &Value, id: i64) -> Option<i64> {
     let ws = all.into_iter().filter(|w| w["name"] != "__i3_scratch");
     let (ws, f) = ws
         .flat_map(|w| w["floating_nodes"].as_array().into_iter().flatten().map(move |f| (w, f)))
-        .find(|(_, f)| holds(f, id))?;
+        .find(|(_, f)| f["id"].as_i64() == Some(id))?;
     let (area, r, d) = (rect_of(&ws["rect"]), rect_of(&f["rect"]), rect_of(&f["deco_rect"]));
     let fits = r.w <= area.w + SLACK && r.h + d.h <= area.h + SLACK;
-    (!fits && num(&f["fullscreen_mode"]) == 0 && !own(f)).then(|| f["id"].as_i64()).flatten()
+    let lone = kids(f).next().is_none();
+    (lone && !fits && num(&f["fullscreen_mode"]) == 0 && !own(f)).then_some(id)
 }
 
 #[cfg(test)]
@@ -90,9 +89,10 @@ mod tests {
         let mut full = a_tree(1100, 1350, "firefox");
         full["nodes"][2]["nodes"][0]["floating_nodes"][0]["fullscreen_mode"] = 1.into();
         assert_eq!(misfit(&full, 9), None);
-        // a window in a floating container: the container is what is sized
-        let mut group = a_tree(1100, 1350, "firefox");
+        // a floating container of windows, a split or tabs key's on a window that floated, and the windows in it, are
+        // left as they are
+        let mut group = a_tree(1100, 1350, "");
         group["nodes"][2]["nodes"][0]["floating_nodes"][0]["nodes"] = serde_json::json!([{"type": "con", "id": 12, "app_id": "mpv", "nodes": []}]);
-        assert_eq!(misfit(&group, 12), Some(9));
+        assert_eq!((misfit(&group, 9), misfit(&group, 12)), (None, None));
     }
 }

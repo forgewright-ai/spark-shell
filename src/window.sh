@@ -511,7 +511,7 @@ layout_window_do() {   # layout_window_do KIND -- the window _dwid names, else t
                 _dc="${_dfs}${_du}${_dun}mark --add _spark-shell.min.$_dk.$2, move scratchpad"
             else
                 _dtm=$_du; [ "$3" = floating_con ] || _dtm="mark --add _spark-shell.tiled.$2, "   # from the tiling: a second place a key gives it replaces the mark
-                [ "$3" = floating_con ] || layout_window_free "$2"   # from the tiling: no tile is left under it
+                [ "$3" = floating_con ] || [ -n "$_dwid" ] || layout_window_free "$2"   # a key's, from the tiling: no tile is left under it; a window named by its ID leaves the tiling as it was
                 _dfm=''   # the whole screen keeps where it came from, for the double-click back
                 if [ "$_dn" = FF ]; then
                     _dfm=$_dp; [ "$_dfm" != free ] || { _dfm=$(printf '%s' "$_dr" | tr ' ' '.'); [ "$3" = floating_con ] || _dfm=tiled; }

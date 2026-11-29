@@ -4125,6 +4125,9 @@ _wf="-- [con_id=8] floating enable, border normal 1, resize set width 940 px hei
     && [ "$_wr" = "$_wf 1888 px height 1022 px, move absolute position 1216 42, mark --add _spark-shell.place.FF.7, mark --add _spark-shell.area.1216.42.1888.1022.7, mark --add _spark-shell.from.tiled.7" ] \
     && [ "$_wl" = "$_wf 944 px height 1022 px, move absolute position 1216 42, mark --add _spark-shell.place.LF.7, mark --add _spark-shell.area.1216.42.1888.1022.7" ] \
     && ok "desktop window: a left tile: Up its top left quarter, Right the whole area, Left its own half floating (v0.175); the other tile stays where it stands, a free window, not under it (v0.176)" || bad "window left tile" "$_wu | $_wr | $_wl"
+win_tiles; win_run left 7
+[ "$(cat "$HOME/win.log")" = "$_wt 944 px height 1022 px, move absolute position 1216 42, mark --add _spark-shell.place.LF.7, mark --add _spark-shell.area.1216.42.1888.1022.7" ] \
+    && ok "desktop window left ID: a window named by its ID, as a tool or a script names it, leaves the other tiles tiled (v0.176)" || bad "window named left tile" "$(cat "$HOME/win.log" 2>&1)"
 win_edge 'left center'; win_tiles; win_run left
 [ "$(cat "$HOME/win.log")" = '-- [con_id=7] mark --add _spark-shell.min.tiled.7, move scratchpad' ] && [ "$out" = 'the window is on the pad, picked there: Enter brings it back, Esc leaves' ] \
     && ok "desktop window: the pad at the left edge: Left on the left tile minimizes it, marked tiled, its entry picked (v0.175)" || bad "window tile to pad" "$out $(cat "$HOME/win.log" 2>&1)"
