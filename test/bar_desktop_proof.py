@@ -99,7 +99,7 @@ W, H = 1920, 1080
 OUT = "HEADLESS-1"
 BAR, TEXT, MARK, CELL = 36, 16, 24, 10       # the spec's sizes at 12 points: the bar, its text, the logo, a cell
 OVERFLOW = "kb wifi mic out bat"             # the config's order here, not the default one; lan and bt are not named
-MODULES = "pad due media lan bt wifi out mic light kb bat clock notifications".split()   # the shipped order, a group's modules together (src/arrange.sh)
+MODULES = "pad due media lan bt wifi out mic light kb bat cpu memory temp disk clock notifications".split()   # the shipped order, a group's modules together (src/arrange.sh)
 GROUPS = dict(pad="now", due="now", media="now", lan="network", bt="network", wifi="network", out="sound", mic="sound",
               light="screen", kb="screen", bat="power", clock="time", notifications="time")
 LOOK = ("fg", "accent", "muted", "ground", "lit", "attention", "alert", "alpha", "full", "light", "motion", "ink")   # the look's slots, as BAR_FG and the rest
@@ -1852,12 +1852,12 @@ def behavior(d):
     ok(said.returncode == 0 and said.said.startswith("pinned out") and d.conf("BAR_PINS") == "out" and d.bar_pid() == pid, "spark-shell bar pin out: it is back, and every target is where it first was", (said.said, again.brief()))
     said = d.shell("bar", "hide", "bat")
     gone = d.until(lambda s: not s.find("bat.text"), "the battery off the bar")
-    ok(said.returncode == 0 and said.said.startswith("hidden bat") and shown.replace(" bat,", "") in said.said and d.conf("BAR_HIDE") == "bat" and d.bar_pid() == pid
+    ok(said.returncode == 0 and said.said.startswith("hidden bat") and shown.replace(" bat,", "") in said.said and d.conf("BAR_HIDE") == "bat cpu memory temp disk" and d.bar_pid() == pid
        and gone.find("kb.text").x - base["kb.text"][0] == 11 * cell and not stays(base, gone.rects(), [k for k in base if base[k][0] < base["bat.text"][0]]),
        "spark-shell bar hide bat: the battery, a group of its own, is off the bar and what stood left of it closes up to the time, eleven cells; the same process", (said.said, d.conf("BAR_HIDE"), gone.brief()))
     said = d.shell("bar", "show", "bat")
     again = d.until(lambda s: s.rects() == base, "the battery back, every target where it was")
-    ok(said.returncode == 0 and said.said.startswith("shown bat") and shown in said.said and d.conf("BAR_HIDE") == "" and d.bar_pid() == pid and len(d.log()) == changes,
+    ok(said.returncode == 0 and said.said.startswith("shown bat") and shown in said.said and d.conf("BAR_HIDE") == "cpu memory temp disk" and d.bar_pid() == pid and len(d.log()) == changes,
        "spark-shell bar show bat: it is back where it was; through the four verbs the bar was never started again (pid %s) and no sound was changed" % pid, (said.said, again.brief(), pid, d.bar_pid()))
     # the gauge is a setting of its own (v0.171): off, out keeps its number alone, and its sign and what stands left of
     # it close up the gauge's five cells and the one beside them; on, every target is where it first was
@@ -1895,12 +1895,12 @@ def behavior(d):
         """The status's modules as a state has them, left to right."""
         return [m for i, m in enumerate(t.module for t in s.parts()) if m not in [t.module for t in s.parts()][:i]]
 
-    shipped = "pad due media lan bt wifi out mic light kb bat"
+    shipped = "pad due media lan bt wifi out mic light kb bat cpu memory temp disk"
     n, changes, line_x = len(d.opened()), len(d.log()), base["out.name"][0] - cell
     was = lined(line_x)
     showed = pull(again.find("mic.name"), base["out.name"][0] + cell // 2, lambda: lined(line_x))
     swapped = d.until(lambda s: s.find("mic.name").x < s.find("out.name").x and d.conf("BAR_ORDER") != shipped, "the microphone before the volume, by a drag")
-    ok(showed and not was and d.conf("BAR_ORDER") == "pad due media lan bt wifi mic out light kb bat" and swapped.find("mic.name").x == base["out.name"][0]
+    ok(showed and not was and d.conf("BAR_ORDER") == "pad due media lan bt wifi mic out light kb bat cpu memory temp disk" and swapped.find("mic.name").x == base["out.name"][0]
        and swapped.find("out.name").x == base["out.name"][0] + 4 * cell and not stays(base, swapped.rects(), ("mic.name", "out.name", "out.gauge", "out.pct"))
        and d.bar_pid() == pid and len(d.opened()) == n and len(d.log()) == changes,
        "pointer: the microphone pressed on its sign, dragged left of the volume and let go there stands before it: a line in the accent showed where it would land, the config keeps the order, "
@@ -1909,9 +1909,9 @@ def behavior(d):
     d.shot("behavior-dragged")
     # past its group's reach the whole group goes: the keyboard, alone of its group here, let go left of the sound
     pull(swapped.find("kb.name"), swapped.find("mic.name").x - cell)
-    grouped = d.until(lambda s: s.find("kb.name").x < s.find("mic.name").x and d.conf("BAR_ORDER") == "pad due media lan bt wifi light kb mic out bat",
+    grouped = d.until(lambda s: s.find("kb.name").x < s.find("mic.name").x and d.conf("BAR_ORDER") == "pad due media lan bt wifi light kb mic out bat cpu memory temp disk",
                       "the keyboard's group before the sound, by a drag, on the bar and in the config")
-    ok(d.conf("BAR_ORDER") == "pad due media lan bt wifi light kb mic out bat" and order(grouped) == ["lan", "bt", "wifi", "kb", "mic", "out", "bat", "clock", "notifications"]
+    ok(d.conf("BAR_ORDER") == "pad due media lan bt wifi light kb mic out bat cpu memory temp disk" and order(grouped) == ["lan", "bt", "wifi", "kb", "mic", "out", "bat", "clock", "notifications"]
        and grouped.find("kb.name").x - (grouped.find("wifi.name").x + 2 * cell) == 4 * cell and len(d.opened()) == n,
        "pointer: the keyboard dragged past its group and let go left of the sound takes its whole group there: the config's order has brightness and the keyboard before the microphone, "
        "and on the bar the keyboard stands four cells after the network; nothing opened", (d.conf("BAR_ORDER"), grouped.brief(), d.opened()[n:]))
@@ -1921,9 +1921,9 @@ def behavior(d):
     d.until(lambda s: s.focused() == "mark", "Super+%s to put the keys on the bar" % d.keys_key)
     d.focus("kb.name")
     d.chord("ctrl", "Right")
-    stepped = d.until(lambda s: s.find("kb.name").x > s.find("out.name").x and d.conf("BAR_ORDER") == "pad due media lan bt wifi mic out light kb bat",
+    stepped = d.until(lambda s: s.find("kb.name").x > s.find("out.name").x and d.conf("BAR_ORDER") == "pad due media lan bt wifi mic out light kb bat cpu memory temp disk",
                       "Ctrl+Right to step the keyboard's group past the sound, on the bar and in the config")
-    ok(d.conf("BAR_ORDER") == "pad due media lan bt wifi mic out light kb bat" and stepped.focused() == "kb.name" and len(d.opened()) == n,
+    ok(d.conf("BAR_ORDER") == "pad due media lan bt wifi mic out light kb bat cpu memory temp disk" and stepped.focused() == "kb.name" and len(d.opened()) == n,
        "keys: Ctrl+Right on the keyboard's sign, the last of its group, takes the group past the sound: the config has the order, and the keys are still on the sign", (d.conf("BAR_ORDER"), stepped.focused(), stepped.brief()))
     d.focus("mic.name")
     d.chord("ctrl", "Right")

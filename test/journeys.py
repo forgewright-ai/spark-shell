@@ -413,7 +413,7 @@ def arrange(d):
         drawn(test, what)
         d.whole()
         d.reload_is_nothing()
-    if "BAR_ORDER=pad due media lan bt wifi out mic light kb bat" not in kept():
+    if "BAR_ORDER=pad due media lan bt wifi out mic light kb bat cpu memory temp disk" not in kept():
         raise Broken("the shipped order was asked for and the config has %s" % kept())
     open_home(d, "5")
     go(d, "bar", "bar")

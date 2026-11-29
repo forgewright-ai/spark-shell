@@ -4,7 +4,7 @@
 # and every module. The config holds what the person chose (BAR_ORDER, BAR_HIDE, BAR_PINS, BAR_GAUGES): each line of
 # the bar reads it again, and arrange_write alone writes the four keys, together. A change reads them first, outside the
 # config's lock: of two made in the same instant, a drop on the bar and a step in home, the later one is kept whole
-# sets: BAR_ENUM_MODULES BAR_ENUM_MOVES BAR_FRAME BAR_GROUPS BAR_GROUP_OF BAR_LEVELS BAR_MODULES BAR_SAYS_OF BAR_STATUS BAR_TABLE BAR_TABLE_GROUPS BAR_TOGGLES
+# sets: BAR_ENUM_MODULES BAR_ENUM_MOVES BAR_FRAME BAR_GROUPS BAR_GROUP_OF BAR_HIDDEN_SHIPPED BAR_LEVELS BAR_MODULES BAR_SAYS_OF BAR_STATUS BAR_TABLE BAR_TABLE_GROUPS BAR_TOGGLES
 # reads: CONFIG PANEL_CACHE PANEL_SEP
 
 # a group a row: its name | its words. The rows' order is the shipped one. The time's group is the bar's own, at its
@@ -31,8 +31,15 @@ mic|sound|level|-|bar_here_always|bar_fact_mic|bar_click_sound|microphone|the mi
 light|screen|level|-|bar_here_light|bar_fact_light|bar_click_light|brightness|the brightness of the screen; pinned, a number sets it, with a gauge or none
 kb|screen|-|toggle|bar_here_kb|bar_fact_kb|bar_click_kb|keyboard|the keyboard layout in use
 bat|power|-|-|bar_here_bat|bar_fact_bat|bar_click_open|battery|the battery
+cpu|power|level|-|bar_here_cpu|bar_fact_cpu|bar_click_vital|cpu|how busy the processor is since the last line; pinned, its number, with a gauge or none
+memory|power|level|-|bar_here_memory|bar_fact_memory|bar_click_vital|memory|the memory in use; pinned, its number, with a gauge or none
+temp|power|level|-|bar_here_temp|bar_fact_temp|bar_click_vital|temperature|the temperature of the processor; pinned, its number in degrees, with a gauge or none
+disk|power|level|-|bar_here_disk|bar_fact_disk|bar_click_vital|disk|how full the disk that holds your home folder is; pinned, its number, with a gauge or none
 clock|time|-|-|bar_here_always|bar_fact_clock|bar_click_open|time|the time
 notifications|time|-|-|bar_here_notifications|bar_fact_notifications|bar_click_notifications|notifications|the notifications not seen; a moon in do not disturb'
+# the modules a bar is shipped without, the vitals (v0.176): hidden until the person shows them. A module a saved order
+# does not name came after the order was saved, and stays hidden the same way (arrange_new)
+BAR_HIDDEN_SHIPPED='cpu memory temp disk'
 # what the table says, read once: every name the bar has (the workspaces are its own and stay), the levels, the
 # status's modules and the time's, each module's group and the function that says it, the ones a click changes in
 # place, and the status's groups. A line of the bar reads these and walks no table
@@ -147,6 +154,7 @@ $(sed -n -e '/^BAR_ORDER=/p' -e '/^BAR_HIDE=/p' -e '/^BAR_PINS=/p' -e '/^BAR_GAU
 EOF
     _pinned=${_pinned:-out}
     [ "$_pinned" != none ] || _pinned=''
+    arrange_new "$_aro"
     if ! words_in "$_pinned" "$BAR_LEVELS"; then
         for _arm in ${BAR_MODULES#workspaces }; do [ "$_arm" != media ] || continue; case " $_pinned " in *" $_arm "*) ;; *) _hidden="$_hidden $_arm" ;; esac; done   # a line of v0.147 says nothing of media, made after it
         _pinned=out
@@ -160,6 +168,13 @@ EOF
     _gauged=$_argn
     arrange_order "$_aro"
     arrange_norm; _kept=$_now
+}
+# what an update brings stays off the bar until the person shows it, whatever the bar was before (v0.176): a module of
+# the status a saved order does not name came after it was saved and is hidden; with no order saved, the modules the
+# bar is shipped without are. An undo to an arrangement kept before the update reads it the same way
+arrange_new() {   # arrange_new ORDER -> _hidden with the modules ORDER leaves out
+    if [ -z "$1" ]; then _hidden="$_hidden $BAR_HIDDEN_SHIPPED"; return 0; fi
+    for _anm in $BAR_STATUS; do case " $1 " in *" $_anm "*) ;; *) _hidden="$_hidden $_anm" ;; esac; done
 }
 # the arrangement _order, _hidden, _pinned and _gauged hold, as a write keeps it: _awo, the status's order; _awh, _awp
 # and _awg, each in the table's order, a pin a level's alone and a gauge a pinned one's; and _now, the four in one word
@@ -421,7 +436,7 @@ arrange_restore() {   # arrange_restore ORDER/HIDDEN/PINNED/GAUGED -> the receip
     done
     arrange_read   # what is there now: one that is the same is not written again
     arrange_words "$_reo"; arrange_order "$_words"
-    arrange_words "$_reh"; _hidden=$_words
+    _reon=$_words; arrange_words "$_reh"; _hidden=$_words; arrange_new "$_reon"
     arrange_words "$_rep"; _pinned=$_words
     arrange_words "$_reg"; _gauged=$_words
     _arrange_back=1; arrange_write; _arrange_back=''

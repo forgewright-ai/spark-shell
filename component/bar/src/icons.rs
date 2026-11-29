@@ -32,7 +32,7 @@ pub struct Shape {
 }
 
 /// Every drawing's name: an icon, or an icon and its form.
-pub const NAMES: [&str; 43] = [
+pub const NAMES: [&str; 47] = [
     "lan",
     "bt",
     "bt-idle",
@@ -76,6 +76,10 @@ pub const NAMES: [&str; 43] = [
     "phones",
     "caps",
     "night",
+    "cpu",
+    "memory",
+    "temp",
+    "disk",
 ];
 
 /// A drawing by its name; none for a name the bar does not know.
@@ -124,6 +128,10 @@ pub fn shapes(name: &str) -> Option<&'static [Shape]> {
         "phones" => PHONES,
         "caps" => CAPS,
         "night" => NIGHT,
+        "cpu" => CPU,
+        "memory" => MEMORY,
+        "temp" => TEMP,
+        "disk" => DISK,
         _ => return None,
     })
 }
@@ -417,6 +425,55 @@ const CAPS: &[Shape] = &[
 #[rustfmt::skip]
 const NIGHT: &[Shape] = &[
     Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(9.6, 1.7), Seg::C(6.2, 0.828, 2.722, 2.812, 1.743, 6.183), Seg::C(0.764, 9.554, 2.638, 13.093, 5.976, 14.178), Seg::C(9.313, 15.263, 12.91, 13.502, 14.1, 10.2), Seg::C(12.072, 10.23, 10.198, 9.12, 9.249, 7.327), Seg::C(8.3, 5.534, 8.435, 3.361, 9.6, 1.7), Seg::Z] },
+];
+
+#[rustfmt::skip]
+const CPU: &[Shape] = &[
+    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(4.8, 3.4), Seg::L(11.2, 3.4), Seg::C(11.973, 3.4, 12.6, 4.027, 12.6, 4.8), Seg::L(12.6, 11.2), Seg::C(12.6, 11.973, 11.973, 12.6, 11.2, 12.6), Seg::L(4.8, 12.6), Seg::C(4.027, 12.6, 3.4, 11.973, 3.4, 11.2), Seg::L(3.4, 4.8), Seg::C(3.4, 4.027, 4.027, 3.4, 4.8, 3.4), Seg::Z] },
+    Shape { ink: Ink::Off, stroke: 0.0, path: &[Seg::M(6.5, 5.9), Seg::L(9.5, 5.9), Seg::C(9.831, 5.9, 10.1, 6.169, 10.1, 6.5), Seg::L(10.1, 9.5), Seg::C(10.1, 9.831, 9.831, 10.1, 9.5, 10.1), Seg::L(6.5, 10.1), Seg::C(6.169, 10.1, 5.9, 9.831, 5.9, 9.5), Seg::L(5.9, 6.5), Seg::C(5.9, 6.169, 6.169, 5.9, 6.5, 5.9), Seg::Z] },
+    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(4.9, 0.6), Seg::L(6.5, 0.6), Seg::L(6.5, 3.0), Seg::L(4.9, 3.0), Seg::Z] },
+    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(4.9, 13.0), Seg::L(6.5, 13.0), Seg::L(6.5, 15.4), Seg::L(4.9, 15.4), Seg::Z] },
+    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(0.6, 4.9), Seg::L(3.0, 4.9), Seg::L(3.0, 6.5), Seg::L(0.6, 6.5), Seg::Z] },
+    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(13.0, 4.9), Seg::L(15.4, 4.9), Seg::L(15.4, 6.5), Seg::L(13.0, 6.5), Seg::Z] },
+    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(7.2, 0.6), Seg::L(8.8, 0.6), Seg::L(8.8, 3.0), Seg::L(7.2, 3.0), Seg::Z] },
+    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(7.2, 13.0), Seg::L(8.8, 13.0), Seg::L(8.8, 15.4), Seg::L(7.2, 15.4), Seg::Z] },
+    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(0.6, 7.2), Seg::L(3.0, 7.2), Seg::L(3.0, 8.8), Seg::L(0.6, 8.8), Seg::Z] },
+    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(13.0, 7.2), Seg::L(15.4, 7.2), Seg::L(15.4, 8.8), Seg::L(13.0, 8.8), Seg::Z] },
+    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(9.5, 0.6), Seg::L(11.1, 0.6), Seg::L(11.1, 3.0), Seg::L(9.5, 3.0), Seg::Z] },
+    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(9.5, 13.0), Seg::L(11.1, 13.0), Seg::L(11.1, 15.4), Seg::L(9.5, 15.4), Seg::Z] },
+    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(0.6, 9.5), Seg::L(3.0, 9.5), Seg::L(3.0, 11.1), Seg::L(0.6, 11.1), Seg::Z] },
+    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(13.0, 9.5), Seg::L(15.4, 9.5), Seg::L(15.4, 11.1), Seg::L(13.0, 11.1), Seg::Z] },
+];
+
+#[rustfmt::skip]
+const MEMORY: &[Shape] = &[
+    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(2.0, 3.2), Seg::L(14.0, 3.2), Seg::C(14.663, 3.2, 15.2, 3.737, 15.2, 4.4), Seg::L(15.2, 10.0), Seg::C(15.2, 10.663, 14.663, 11.2, 14.0, 11.2), Seg::L(2.0, 11.2), Seg::C(1.337, 11.2, 0.8, 10.663, 0.8, 10.0), Seg::L(0.8, 4.4), Seg::C(0.8, 3.737, 1.337, 3.2, 2.0, 3.2), Seg::Z] },
+    Shape { ink: Ink::Off, stroke: 0.0, path: &[Seg::M(2.4, 5.4), Seg::L(5.6, 5.4), Seg::L(5.6, 8.8), Seg::L(2.4, 8.8), Seg::Z] },
+    Shape { ink: Ink::Off, stroke: 0.0, path: &[Seg::M(6.4, 5.4), Seg::L(9.6, 5.4), Seg::L(9.6, 8.8), Seg::L(6.4, 8.8), Seg::Z] },
+    Shape { ink: Ink::Off, stroke: 0.0, path: &[Seg::M(10.4, 5.4), Seg::L(13.6, 5.4), Seg::L(13.6, 8.8), Seg::L(10.4, 8.8), Seg::Z] },
+    Shape { ink: Ink::Off, stroke: 0.0, path: &[Seg::M(7.2, 9.2), Seg::L(8.8, 9.2), Seg::L(8.8, 11.2), Seg::L(7.2, 11.2), Seg::Z] },
+    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(2.0, 12.4), Seg::L(3.8, 12.4), Seg::L(3.8, 14.8), Seg::L(2.0, 14.8), Seg::Z] },
+    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(4.4, 12.4), Seg::L(6.2, 12.4), Seg::L(6.2, 14.8), Seg::L(4.4, 14.8), Seg::Z] },
+    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(9.8, 12.4), Seg::L(11.6, 12.4), Seg::L(11.6, 14.8), Seg::L(9.8, 14.8), Seg::Z] },
+    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(12.2, 12.4), Seg::L(14.0, 12.4), Seg::L(14.0, 14.8), Seg::L(12.2, 14.8), Seg::Z] },
+];
+
+#[rustfmt::skip]
+const TEMP: &[Shape] = &[
+    Shape { ink: Ink::On, stroke: 1.5, path: &[Seg::M(6.0, 9.2), Seg::L(6.0, 3.2), Seg::C(6.0, 2.095, 6.895, 1.2, 8.0, 1.2), Seg::C(9.105, 1.2, 10.0, 2.095, 10.0, 3.2), Seg::L(10.0, 9.2)] },
+    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(4.6, 12.2), Seg::C(4.6, 10.322, 6.122, 8.8, 8.0, 8.8), Seg::C(9.878, 8.8, 11.4, 10.322, 11.4, 12.2), Seg::C(11.4, 14.078, 9.878, 15.6, 8.0, 15.6), Seg::C(6.122, 15.6, 4.6, 14.078, 4.6, 12.2), Seg::Z] },
+    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(7.2, 4.6), Seg::L(8.8, 4.6), Seg::L(8.8, 11.0), Seg::L(7.2, 11.0), Seg::Z] },
+    Shape { ink: Ink::On, stroke: 1.5, path: &[Seg::M(11.6, 4.4), Seg::L(14.0, 4.4)] },
+    Shape { ink: Ink::On, stroke: 1.5, path: &[Seg::M(11.6, 7.2), Seg::L(14.0, 7.2)] },
+];
+
+#[rustfmt::skip]
+const DISK: &[Shape] = &[
+    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(3.4, 1.0), Seg::L(12.6, 1.0), Seg::C(13.594, 1.0, 14.4, 1.806, 14.4, 2.8), Seg::L(14.4, 13.2), Seg::C(14.4, 14.194, 13.594, 15.0, 12.6, 15.0), Seg::L(3.4, 15.0), Seg::C(2.406, 15.0, 1.6, 14.194, 1.6, 13.2), Seg::L(1.6, 2.8), Seg::C(1.6, 1.806, 2.406, 1.0, 3.4, 1.0), Seg::Z] },
+    Shape { ink: Ink::Off, stroke: 0.0, path: &[Seg::M(3.6, 7.0), Seg::C(3.6, 4.57, 5.57, 2.6, 8.0, 2.6), Seg::C(10.43, 2.6, 12.4, 4.57, 12.4, 7.0), Seg::C(12.4, 9.43, 10.43, 11.4, 8.0, 11.4), Seg::C(5.57, 11.4, 3.6, 9.43, 3.6, 7.0), Seg::Z] },
+    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(8.0, 5.6), Seg::L(9.4, 7.0), Seg::L(8.0, 8.4), Seg::L(6.6, 7.0), Seg::Z] },
+    Shape { ink: Ink::Off, stroke: 1.6, path: &[Seg::M(12.6, 13.0), Seg::L(9.2, 8.6)] },
+    Shape { ink: Ink::Off, stroke: 0.0, path: &[Seg::M(3.4, 12.2), Seg::L(5.8, 12.2), Seg::L(5.8, 13.6), Seg::L(3.4, 13.6), Seg::Z] },
 ];
 
 #[cfg(test)]

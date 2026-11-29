@@ -971,7 +971,7 @@ dependencies = [
 
 [[package]]
 name = "spark-bar"
-version = "0.171.0"
+version = "0.176.0"
 dependencies = [
  "calloop",
  "libc",

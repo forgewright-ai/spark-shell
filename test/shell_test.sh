@@ -5456,7 +5456,7 @@ else
     rm -rf "$S" "$P"; mv "$S.full" "$S"; mv "$P.full" "$P"
     # clicks: swaybar's stream on stdin; the gauges set the levels, any other block opens the panel; each redraws the bar at once
     rm -f "$amlog" "$H/.local/state/foot.log"
-    printf '[\n,{"name":"out","instance":"gauge","button":1,"relative_x":60,"width":100}\n,{"name":"out","instance":"gauge","button":4}\n,{"name":"out","instance":"gauge","button":3}\n,{"name":"mic","instance":"gauge","button":3}\n,{"name":"mic","instance":"gauge","button":1,"relative_x":30,"width":100}\n,{"name":"out","instance":"name","button":1,"x":1500,"relative_x":12,"width":90}\n,{"name":"lan","instance":"","button":1,"x":1200,"relative_x":5,"width":40}\n' > "$H/clicks"
+    printf '[\n,{"name":"out","instance":"gauge","button":1,"relative_x":60,"width":100}\n,{"name":"out","instance":"gauge","button":4}\n,{"name":"out","instance":"gauge","button":3}\n,{"name":"mic","instance":"gauge","button":3}\n,{"name":"mic","instance":"gauge","button":1,"relative_x":30,"width":100}\n,{"name":"out","instance":"name","button":1,"x":1500,"relative_x":12,"width":90}\n,{"name":"lan","instance":"","button":1,"x":1200,"relative_x":5,"width":40}\n,{"name":"cpu","instance":"pct","button":1,"x":1300,"relative_x":5,"width":40}\n' > "$H/clicks"
     # Send clicks after the initial frame. Feeding a completed file at startup
     # can coalesce every signal into that first frame on a busy CI runner.
     mkfifo "$H/bar-clicks"
@@ -5467,21 +5467,22 @@ else
         sleep .1
     done
     cat "$H/clicks" >&8
-    exec 8>&-
     for _i in $(seq 1 100); do
-        [ "$(grep -c '^\[{' "$H/bar.out")" -ge 2 ] && [ "$(wc -l < "$amlog" 2>/dev/null || echo 0)" -ge 5 ] && [ "$(wc -l < "$H/.local/state/foot.log" 2>/dev/null || echo 0)" -ge 2 ] && break
+        [ "$(grep -c '^\[{' "$H/bar.out")" -ge 2 ] && [ "$(wc -l < "$amlog" 2>/dev/null || echo 0)" -ge 5 ] && [ "$(wc -l < "$H/.local/state/foot.log" 2>/dev/null || echo 0)" -ge 3 ] && break
         sleep .1
     done
+    exec 8>&-   # the bar's end of the pipe last: a pipe its bar closed is the bar's end, and the loop's (v0.176)
+    for _i in $(seq 1 30); do kill -0 "$bp" 2>/dev/null || break; sleep .1; done; _cg=''; kill -0 "$bp" 2>/dev/null || _cg=gone
     kill "$bp" 2>/dev/null || :; wait "$bp" 2>/dev/null || :
     head -1 "$H/bar.out" | grep -q '^{"version":1,"click_events":true}$' && [ "$(sed -n 2p "$H/bar.out")" = '[' ] && ok "bar status: the i3bar header asks for clicks, then the array opens" || bad "bar header" "$(head -2 "$H/bar.out")"
     [ "$(grep -c '^\[{' "$H/bar.out")" -ge 2 ] && ok "bar status: one line at start, and the bar drawn again after the clicks (quick clicks share one redraw)" || bad "bar redraws" "$(grep -c '^\[{' "$H/bar.out") lines; $(cat "$H/bar.err")"
     [ "$(cat "$amlog" 2>/dev/null)" = "$(printf '%s\n' '-c 0 sset Master 60%' '-c 0 sset Master 5%+' '-c 0 sset Master toggle' '-c 0 sset Capture toggle' '-c 0 sset Capture 30%')" ] \
         && ok "clicks: a click at 60% of the gauge sets 60%, the wheel up adds 5, a right click mutes; the mic gauge mutes on a right click and sets 30% on a click" || bad "click actions" "$(cat "$amlog" 2>&1)"
-    for _i in 1 2 3 4 5 6; do [ "$(wc -l < "$H/.local/state/foot.log" 2>/dev/null || echo 0)" -ge 2 ] && break; sleep 1; done   # two detached openers write the log
-    [ "$(sort "$H/.local/state/foot.log" 2>/dev/null | grep -v '^--version')" = "$(printf '%s\n' "--config $HOME/.config/foot/dialog.ini --app-id spark-dialog -e $REPO/spark-shell dialog lan | " "--config $HOME/.config/foot/dialog.ini --app-id spark-dialog -e $REPO/spark-shell dialog out | ")" ] \
-        && ok "a click on out or lan opens the panel with that block first, in a foot window; no placement passed" || bad "panel open" "$(cat "$H/.local/state/foot.log" 2>&1); $(cat "$H/bar.err")"
+    for _i in 1 2 3 4 5 6; do [ "$(wc -l < "$H/.local/state/foot.log" 2>/dev/null || echo 0)" -ge 3 ] && break; sleep 1; done   # three detached openers write the log
+    [ "$(sort "$H/.local/state/foot.log" 2>/dev/null | grep -v '^--version')" = "$(printf '%s\n' "--config $HOME/.config/foot/dialog.ini --app-id spark-dialog -e $REPO/spark-shell dialog lan | " "--config $HOME/.config/foot/dialog.ini --app-id spark-dialog -e $REPO/spark-shell dialog out | " "--config $HOME/.config/foot/dialog.ini --app-id spark-dialog -e $REPO/spark-shell dialog system | ")" ] \
+        && ok "a click on out or lan opens the panel with that block first, and one on a vital the system place (v0.176), in a foot window; no placement passed" || bad "panel open" "$(cat "$H/.local/state/foot.log" 2>&1); $(cat "$H/bar.err")"
     ! tail -1 "$H/bar.out" | grep -q '192\.0\.2\.' && ok "a click never puts an address in the bar" || bad "address in the bar" "$(tail -1 "$H/bar.out")"
-    [ ! -e "$H/.local/state/spark-shell/bar.pid" ] && ok "bar status ended: its pid file is gone" || bad "bar pid file stays"
+    [ ! -e "$H/.local/state/spark-shell/bar.pid" ] && [ "$_cg" = gone ] && ok "bar status ended with its bar: the bar closed the pipe its clicks come on and the loop ended by itself (v0.176), its pid file gone" || bad "bar pid file stays" "${_cg:-the loop ran on after its pipe closed}"
     # the volume keys reach the running bar (the default card back to the first: the asoundrc the click wrote is gone)
     rm -f "$amlog" "$H/.config/alsa/asoundrc"
     # each step waits for the line it brings, 10 s at most: a second's sleep lost a line on Arch's runner (v0.166.4)
@@ -5492,7 +5493,7 @@ else
     sh "$SH" bar volume up; _vw 2; sh "$SH" bar volume mute; _vw 3; sh "$SH" bar volume mic; _vw 4
     kill "$bp" 2>/dev/null || :; wait "$bp" 2>/dev/null || :
     [ "$(cat "$amlog" 2>/dev/null)" = "$(printf '%s\n' '-c 0 sset Master 5%+' '-c 0 sset Master toggle' '-c 0 sset Capture toggle')" ] && [ "$(_vl)" -ge 4 ] \
-        && ok "bar volume up|mute|mic: the key's change, and the running bar redrawn after each" || bad "volume keys" "$(cat "$amlog" 2>&1); $(grep -c '^\[{' "$H/bar.out") lines"
+        && ok "bar volume up|mute|mic: the key's change, and the running bar redrawn after each" || bad "volume keys" "$(cat "$amlog" 2>&1); $(grep -c '^\[{' "$H/bar.out") lines; the bar's errors: $(tail -20 "$H/bar.err" 2>&1)"
     st=0; out=$(sh "$SH" bar volume louder 2>&1) || st=$?
     [ "$st" -eq 1 ] && [ "$out" = 'spark-shell bar: volume takes up, down, mute or mic' ] && ok "bar volume: a wrong word is refused in one line" || bad "volume refuse" "st=$st $out"
     # a sound step of the dialog asks the running bar for a line at once, as the bar's own keys do: without it the bar
@@ -5528,21 +5529,23 @@ else
     # (component/bar/src/icons.rs); the group the module's own, as the table has it (src/arrange.sh); the text within
     # its cells, but what plays, whose title is whole in a window of 24 (v0.171); the time alone bold; a level 0 to 100, on a level's module alone; set and pinned true on those alone, and
     # gauge on a pinned one alone; toggle true on out, kb, pad and media alone, where a click changes the module in place;
-    # the modules in the shipped order, a group's together (v0.171).
+    # the modules in the shipped order, a group's together (v0.171); the vitals' levels too, and a unit on the heat
+    # alone, after the gauge (v0.176).
     # fplain: no markup, no block of sway's bar and no color past the look
     fic=" $(sed -n 's/^    "\([a-z-]*\)",$/\1/p' "$REPO/component/bar/src/icons.rs" | tr '\n' ' ')"   # the drawings' names, a blank around each
     fbad() { printf '%s' "$1" | jq -r --arg icons "$fic" '
-        ["pad", "due", "media", "lan", "bt", "wifi", "out", "mic", "light", "kb", "bat", "clock", "notifications"] as $order
-        | {pad: "now", due: "now", media: "now", lan: "network", bt: "network", wifi: "network", out: "sound", mic: "sound", light: "screen", kb: "screen", bat: "power", clock: "time", notifications: "time"} as $group
+        ["pad", "due", "media", "lan", "bt", "wifi", "out", "mic", "light", "kb", "bat", "cpu", "memory", "temp", "disk", "clock", "notifications"] as $order
+        | {pad: "now", due: "now", media: "now", lan: "network", bt: "network", wifi: "network", out: "sound", mic: "sound", light: "screen", kb: "screen", bat: "power", cpu: "power", memory: "power", temp: "power", disk: "power", clock: "time", notifications: "time"} as $group
         | (if .[0].name == "look" then [] else ["look"] end)
         + ([.[1:][] | .name as $n | $order | index($n)] | if . == (sort | unique) then [] else ["order"] end)
         + [.[1:][] | select((
-            ((keys_unsorted == ["name", "group", "sign", "icon", "text", "cells", "bold", "state", "level", "set", "pinned", "gauge", "label", "toggle"]) or (keys_unsorted == ["name", "group", "sign", "icon", "text", "cells", "bold", "state", "set", "pinned", "gauge", "label", "toggle"]))
+            ((keys_unsorted == ["name", "group", "sign", "icon", "text", "cells", "bold", "state", "level", "set", "pinned", "gauge", "label", "toggle"]) or (keys_unsorted == ["name", "group", "sign", "icon", "text", "cells", "bold", "state", "set", "pinned", "gauge", "label", "toggle"])
+                or (.name == "temp" and keys_unsorted == ["name", "group", "sign", "icon", "text", "cells", "bold", "state", "level", "set", "pinned", "gauge", "unit", "label", "toggle"] and .unit == "\u00b0C"))
             and ([.name, .group, .sign, .icon, .text, .state, .label] | all(type == "string")) and (.icon as $i | $i == "" or ($icons | contains(" " + $i + " "))) and ([.bold, .set, .pinned, .gauge, .toggle] | all(type == "boolean")) and (.cells | type == "number" and . >= 0 and . == floor)
             and .toggle == (.name | IN("out", "kb", "pad", "media"))
             and $group[.name] == .group and (.state | IN("ok", "muted", "off", "missing", "wrong", "asks", "records")) and (.label | length) > 0 and ((.text | length) <= .cells or (.name == "media" and .cells == 24 and (.text | length) <= 100)) and .bold == (.name == "clock")
-            and ((has("level") | not) or ((.level | type == "number" and . >= 0 and . <= 100 and . == floor) and (.name | IN("out", "mic", "light", "wifi"))))
-            and ((.set | not) or (has("level") and (.name | IN("out", "mic", "light")))) and ((.pinned | not) or (.name | IN("out", "mic", "light", "wifi"))) and ((.gauge | not) or .pinned)
+            and ((has("level") | not) or ((.level | type == "number" and . >= 0 and . <= 100 and . == floor) and (.name | IN("out", "mic", "light", "wifi", "cpu", "memory", "temp", "disk"))))
+            and ((.set | not) or (has("level") and (.name | IN("out", "mic", "light")))) and ((.pinned | not) or (.name | IN("out", "mic", "light", "wifi", "cpu", "memory", "temp", "disk"))) and ((.gauge | not) or .pinned)
         ) | not) | .name] | join(" ")' 2>/dev/null || echo unread; }
     fplain() { ! printf '%s' "$1" | jq -c '.[1:]' | grep -q "<span\|foreground\|full_text\|markup\|separator\|instance\|&amp;\|aaaaaa\|ff5555\|555555\|000000\|1e1e1e\|aa5500\|aa0000\|$pm"; }
     frow() { printf '%s' "$line" | jq -r --arg n "$1" '.[1:][] | select(.name == $n) | [.name, .group, .sign, .text, .cells, .bold, .state, (.level // "-"), .set, .pinned, .label] | map(tostring) | join("|")' || echo unread; }   # frow NAME -> that module's fact: its fields in the contract's order, a bar between, - for no level; a line jq cannot read is no pass
@@ -5723,6 +5726,22 @@ KBSWAY_STUB
     for _i in $(seq 1 50); do lives "${_mf:-0}" || break; sleep .1; done
     [ "$_a3" = '--no-messages --player mpv play-pause|--no-messages --player mpv next|--no-messages --player mpv previous' ] && grep -q '"icon":"media-paused"' "$H/bar.out" && [ "$_ml" = 1 ] && ! lives "$_mf" \
         && ok "the bar's clicks on what plays: the text plays or pauses, the wheel up skips to the next track and down to the one before, each on the player that plays; a player's own pause is a new line with no click; the follower that says it ends with the loop" || bad "media clicks" "$_a3 | follower ${_mf:-none} was up: $_ml | $(tail -c 300 "$H/bar.out") | $(cat "$H/bar.err")"
+    # the newest player to start playing takes the bar and the media keys (v0.176), whatever playerctl's order: an older
+    # one keeps playing and is asked nothing; one that pauses keeps its place while one that plays shows, and of two
+    # paused the one that started last
+    rm -f "$H/.local/state/spark-shell/media.players"
+    mlabel() { sb | jq -r '.[1:][] | select(.name == "media") | .label'; }
+    printf 'firefox.instance_1_42\tfirefox\tPlaying\t\tA talk\nmpv\tmpv\tPaused\tNina Simone\tSinnerman\n' > "$H/players"; _w1=$(mlabel)
+    printf 'firefox.instance_1_42\tfirefox\tPlaying\t\tA talk\nmpv\tmpv\tPlaying\tNina Simone\tSinnerman\n' > "$H/players"; _w2=$(mlabel)
+    rm -f "$H/players.asked"; sh "$SH" desktop media pause >/dev/null 2>&1 || :; _wa=$(grep -- '--player' "$H/players.asked" 2>/dev/null | paste -sd'|' -)
+    printf 'mpv\tmpv\tPlaying\tNina Simone\tSinnerman\nfirefox.instance_1_42\tfirefox\tPlaying\t\tA talk\n' > "$H/players"; _w3=$(mlabel)
+    printf 'firefox.instance_1_42\tfirefox\tPlaying\t\tA talk\nmpv\tmpv\tPaused\tNina Simone\tSinnerman\n' > "$H/players"; _w4=$(mlabel)
+    printf 'firefox.instance_1_42\tfirefox\tPaused\t\tA talk\nmpv\tmpv\tPaused\tNina Simone\tSinnerman\n' > "$H/players"; _w5=$(mlabel)
+    _wk=$(cut -f1 "$H/.local/state/spark-shell/media.players" 2>/dev/null | paste -sd' ' -)
+    [ "$_w1" = 'playing: A talk' ] && [ "$_w2" = 'playing: Nina Simone - Sinnerman' ] && [ "$_wa" = '--no-messages --player mpv pause' ] && [ "$_w3" = "$_w2" ] \
+        && [ "$_w4" = 'playing: A talk' ] && [ "$_w5" = 'paused: Nina Simone - Sinnerman' ] && [ "$_wk" = 'mpv firefox.instance_1_42' ] \
+        && ok "the newest player to start playing takes the bar and the media keys, whatever playerctl's order (v0.176): the older one plays on and is asked nothing; one paused keeps its place while the other plays, and of two paused the newest shows; the state dir keeps the players' names alone" || bad "media newest" "[$_w1] [$_w2] [$_wa] [$_w3] [$_w4] [$_w5] [$_wk]"
+    rm -f "$H/.local/state/spark-shell/media.players"
     rm -f "$H/.local/bin/playerctl" "$H/players" "$H/players.asked" "$H/players.follow"; printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/playerctl"; chmod +x "$H/.local/bin/playerctl"
     # what the loop starts is no bar's line: home opened by a click carries neither spark-bar's word nor the pins and
     # the hidden the loop was started with. The loop's own line reads the config's at each line, never the ones of its
@@ -5805,7 +5824,7 @@ EVSWAY_STUB
     chmod +x "$H/evsway/swaymsg"
     evn() { cat "$HOME/ev.log" 2>/dev/null | grep -c names || :; }   # -> how many times the names were read
     ev_up() { for _i in $(seq 1 100); do [ "$(evn)" -ge 3 ] && [ -s "$HOME/ev.pid" ] && break; sleep .1; done; _ep=$(cat "$HOME/ev.pid" 2>/dev/null || :); }   # the watcher reads at each event; _ep its subscriber, empty when none came
-    ev_gone() { [ -n "$_ep" ] && ! kill -0 "$_ep" 2>/dev/null; }   # the subscriber ran and runs no more
+    ev_gone() { [ -n "$_ep" ] && ! lives "$_ep"; }   # the subscriber ran and runs no more: one ended and left unreaped, as the status loop now ends it with its parent where the first process reaps nothing (v0.176), has ended
     ev_end() { for _i in $(seq 1 50); do ! ev_gone || break; sleep .1; done; _e2=$(evn); sleep 0.7; _e3=$(evn); }   # the subscriber gone, five seconds at most; then the names read no more
     ev_kill() { [ -z "$_ep" ] || kill "$_ep" 2>/dev/null || :; }   # never a signal to no pid
     rm -f "$HOME/ev.log" "$HOME/ev.pid"
@@ -5832,20 +5851,47 @@ EVSWAY_STUB
         kill "$bp" 2>/dev/null || :; ev_kill
     done
     [ -z "$_wf" ] && ok "a line no bar reads ends the loop at that write, by the trap where the broken pipe is a signal and by the failed write where it is ignored: the loop gone, its pid file with it, the watcher's reader and subscriber after it" || bad "loop outlives its bar" "$_wf $(cat "$H/bar.err" 2>&1 | tail -2)"
+    # a bar of another name, a shell between it and its command, gone without a word: CI's Fedora row once kept the
+    # loop, its lines and their sleep 6 s after sway's own bar ended, as a loop that could not name its bar watched none
+    # (v0.176). The bar's end of the pipe its clicks come on is its end: every part goes within 2 s, the workspaces'
+    # watcher with its subscriber and the players' with playerctl too, also where the first process reaps nothing
+    media_stub; printf 'mpv\tmpv\tPlaying\tNina Simone\tSinnerman\n' > "$HOME/players"; rm -f "$HOME/ev.log" "$HOME/ev.pid" "$HOME/players.follow" "$H/loop.pid"
+    cat > "$H/panelbar" <<'PANELBAR'
+#!/bin/sh
+# a bar of another name: it holds the pipe its status's clicks come on, a shell between the two
+rm -f "$2/clicks.fifo"; mkfifo "$2/clicks.fifo"
+sh -c 'SPARK_BAR=1 SWAYSOCK="$3" PATH="$4" sh "$1" bar status < "$2/clicks.fifo" > "$2/bar.out" 2> "$2/bar.err" & echo $! > "$2/loop.pid"; wait' x "$1" "$2" "$3" "$4" &
+exec 7> "$2/clicks.fifo"
+exec sleep 600
+PANELBAR
+    chmod +x "$H/panelbar"; : > "$H/bar.out"
+    "$H/panelbar" "$SH" "$H" "$H/sock" "$H/evsway:$PATH" & bp=$!
+    for _i in $(seq 1 100); do [ -s "$H/loop.pid" ] && [ "$(grep -c '^\[{' "$H/bar.out" 2>/dev/null || :)" -ge 1 ] && [ -s "$HOME/ev.pid" ] && [ -s "$HOME/players.follow" ] && break; sleep .1; done
+    _lp=$(cat "$H/loop.pid" 2>/dev/null || :); _lt=''; _lq=$_lp
+    for _d in 1 2 3 4; do _ln=''; for _k in $_lq; do _ln="$_ln $(kids_of "$_k")"; done; _lt="$_lt $_lq"; _lq=$_ln; done   # the loop and what runs under it, four levels down
+    _ev=$(cat "$HOME/ev.pid" 2>/dev/null || :); _pf=$(cat "$HOME/players.follow" 2>/dev/null || :)
+    kill -9 "$bp" 2>/dev/null || :; wait "$bp" 2>/dev/null || :
+    _i=0; while [ "$_i" -lt 20 ]; do _la=''; for _k in $_lt; do ! lives "$_k" || _la="$_la $_k"; done; [ -n "$_la" ] || break; sleep .1; _i=$((_i + 1)); done
+    _lw=''; for _k in $_la; do _lw="$_lw [$(tr '\0' ' ' < "/proc/$_k/cmdline" 2>/dev/null | cut -c1-60)]"; done
+    [ -n "$_lp" ] && [ -n "$_ev" ] && [ -n "$_pf" ] && case " $_lt " in *" $_ev "*) case " $_lt " in *" $_pf "*) true ;; *) false ;; esac ;; *) false ;; esac && [ -z "$_la" ] \
+        && ok "a bar of another name gone without a word, a shell between it and its status: the closed end of the clicks' pipe ends the loop, and within 2 s nothing of it runs, its lines, their sleep, the workspaces' subscriber and playerctl among them (v0.176)" || bad "loop outlives a bar of another name" "loop $_lp, its tree:$_lt, subscriber $_ev, playerctl $_pf; left after $_i tenths:$_la$_lw | $(tail -2 "$H/bar.err" 2>/dev/null)"
+    for _k in $_la; do kill -9 "$_k" 2>/dev/null || :; done
+    rm -f "$H/panelbar" "$H/clicks.fifo" "$H/loop.pid" "$HOME/players" "$HOME/players.follow" "$HOME/players.asked" "$HOME/ev.pid" "$HOME/ev.log"
+    printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/playerctl"; chmod +x "$H/.local/bin/playerctl"
     rm -rf "$H/evsway" "$H/bar.fifo" "$HOME/ev.log" "$HOME/ev.pid"
     # the pins and the hidden (v0.148), the config's two keys: a pin puts a level's control, a gauge and a number, on the
     # bar, and a hide takes a module off it. Sway's bar shows every module: where spark-bar draws no bar the list still
     # reads and its last line says so, and each of the four verbs is refused in one line, nothing written
     dot=$(printf '\302\267'); nopin="pins need spark-bar: sway's bar draws the bar here, and it shows every module (spark-shell on desktop)"
     nohide="hide and show need spark-bar: sway's bar draws the bar here, and it shows every module (spark-shell on desktop)"
-    mods='pad due media lan bt wifi out mic light kb bat clock notifications'
+    mods='pad due media lan bt wifi out mic light kb bat cpu memory temp disk clock notifications'
     nshown() { printf '%s\n' "$1" | grep -c "^[a-z]*  *$2 *$dot " || :; }   # nshown LIST VALUE -> how many lines say so: shown, pinned, 'pinned with gauge' or hidden
     st=0; out=$(sh "$SH" bar pin 2>&1) || st=$?
     _rf=''; for _v in 'unpin out' 'pin mic' 'hide lan' 'show lan'; do
         _w=$nopin; case $_v in hide*|show*) _w=$nohide ;; esac   # a hide's refusal never speaks of pins
         st2=0; out2=$(sh "$SH" bar $_v 2>&1) || st2=$?; [ "$st2" = 1 ] && [ "$out2" = "spark-shell bar: $_w" ] || _rf="$_rf [$_v: $st2 $out2]"
     done
-    [ "$st" = 0 ] && [ "$(printf '%s\n' "$out" | grep -c '')" = 15 ] && [ "$(nshown "$out" shown)" = 13 ] && [ "$(nshown "$out" 'pinned with gauge')" = 1 ] && [ "$(nshown "$out" pinned)" = 0 ] && [ "$(printf '%s\n' "$out" | tail -1)" = "$nopin" ] \
+    [ "$st" = 0 ] && [ "$(printf '%s\n' "$out" | grep -c '')" = 19 ] && [ "$(nshown "$out" shown)" = 13 ] && [ "$(nshown "$out" 'pinned with gauge')" = 1 ] && [ "$(nshown "$out" pinned)" = 0 ] && [ "$(printf '%s\n' "$out" | tail -1)" = "$nopin" ] \
         && [ -z "$_rf" ] && ! grep -q '^BAR_PINS\|^BAR_HIDE' "$cfg" \
         && ok "bar pin with no spark-bar here: the modules listed, then a line that sway's bar shows every one; pin, unpin, hide and show NAME refused in one line, each in its verb's own words, the config as it was" || bad "bar pin no spark-bar" "st=$st $out | $_rf | $(grep 'BAR_PINS\|BAR_HIDE' "$cfg")"
     printf '#!/bin/sh\nexit 0\n' > "$H/pinbar"; chmod +x "$H/pinbar"   # a spark-bar can run here; with no session none is started
@@ -5853,19 +5899,19 @@ EVSWAY_STUB
     fpin() { sb | jq -r '[.[1:][] | select(.pinned) | .name] | join(" ")' || echo unread; }   # -> the modules the line says are pinned
     fgauge() { sb | jq -r '[.[1:][] | select(.gauge) | .name] | join(" ")' || echo unread; }   # -> the ones it says draw a gauge
     st=0; out=$(pb pin 2>&1) || st=$?
-    [ "$st" = 0 ] && [ "$(printf '%s\n' "$out" | grep -c '')" = 14 ] && [ "$(nshown "$out" shown)" = 13 ] && printf '%s\n' "$out" | grep -qx "out           pinned with gauge $dot the sound, its sign mutes; pinned, a number sets the level, with a gauge or none" \
+    [ "$st" = 0 ] && [ "$(printf '%s\n' "$out" | grep -c '')" = 18 ] && [ "$(nshown "$out" shown)" = 13 ] && printf '%s\n' "$out" | grep -qx "out           pinned with gauge $dot the sound, its sign mutes; pinned, a number sets the level, with a gauge or none" \
         && [ "$(printf '%s\n' "$out" | cut -d' ' -f1 | paste -sd' ' -)" = "workspaces $mods" ] && [ "$(fpin)" = out ] && [ "$(fgauge)" = out ] \
         && ok "bar pin: a line a module, in the bar's order, a group's together, hidden, shown, pinned or pinned with gauge, and what it shows; out alone is pinned by default, with its gauge, and the line says so" || bad "bar pin list" "st=$st $out | $(fpin)"
     # a pin and an unpin: BAR_PINS in the bar's order, none when no level is pinned; the line says it at once
     st=0; out=$(pb pin mic 2>&1) || st=$?; _f1=$(fpin); st2=0; out2=$(pb unpin out mic 2>&1) || st2=$?
     [ "$st" = 0 ] && [ "$out" = "pinned mic $dot the bar shows a gauge and a number for out, mic" ] && [ "$_f1" = 'out mic' ] \
-        && [ "$st2" = 0 ] && [ "$out2" = "unpinned out mic $dot the bar shows no gauge now" ] && grep -qx 'BAR_PINS=none' "$cfg" && grep -qx 'BAR_GAUGES=none' "$cfg" && grep -qx 'BAR_HIDE=' "$cfg" && grep -qx "BAR_ORDER=${mods% clock notifications}" "$cfg" \
+        && [ "$st2" = 0 ] && [ "$out2" = "unpinned out mic $dot the bar shows no gauge now" ] && grep -qx 'BAR_PINS=none' "$cfg" && grep -qx 'BAR_GAUGES=none' "$cfg" && grep -qx 'BAR_HIDE=cpu memory temp disk' "$cfg" && grep -qx "BAR_ORDER=${mods% clock notifications}" "$cfg" \
         && [ -z "$(fpin)$(fgauge)" ] && [ "$(nshown "$(pb pin)" pinned)$(nshown "$(pb pin)" 'pinned with gauge')" = 00 ] \
         && [ "$(fnames "$(sb)")" = 'look lan bt wifi out mic bat clock' ] \
         && ok "bar pin mic, bar unpin out mic: the receipt says which levels have their gauge and number on the bar; a verb writes the four keys together, none for no pin and no gauge and the order with every module of the status (v0.171); every module stays on the line, its sign alone" || bad "bar pin unpin" "st=$st $out $_f1 | $st2 $out2 | $(grep 'BAR_PINS\|BAR_HIDE' "$cfg")"
     st=0; out=$(pb unpin out 2>&1) || st=$?; st3=0; out3=$(pb unpin 2>&1) || st3=$?; st4=0; out4=$(pb pin clock 2>&1) || st4=$?
     [ "$st" = 1 ] && [ "$out" = 'spark-shell bar: out not pinned' ] \
-        && [ "$st3" = 1 ] && [ "$out3" = "spark-shell bar: unpin takes a module's name: $mods" ] && [ "$st4" = 1 ] && [ "$out4" = 'spark-shell bar: clock has no level to pin: a pin is for wifi out mic light' ] && grep -qx 'BAR_PINS=none' "$cfg" \
+        && [ "$st3" = 1 ] && [ "$out3" = "spark-shell bar: unpin takes a module's name: $mods" ] && [ "$st4" = 1 ] && [ "$out4" = 'spark-shell bar: clock has no level to pin: a pin is for wifi out mic light cpu memory temp disk' ] && grep -qx 'BAR_PINS=none' "$cfg" \
         && ok "bar pin and unpin: a module with no level, a level not pinned and no name at all are refused in one line, nothing written" || bad "bar pin refuse" "$st $out | $st3 $out3 | $st4 $out4"
     # the four are verbs before modules' names alone. A sentence that begins with one is words, as before they were
     # verbs: it goes to the words path whole, spark reads it where the path asks spark, and nothing is pinned or hidden
@@ -5886,18 +5932,18 @@ EVSWAY_STUB
     # line has every one as before; a pinned level that is hidden gives up its place in the receipt
     l5=$(sh "$SH" bar status --once | jq -c '[.[] | .name]') || :
     st=0; out=$(pb hide out lan 2>&1) || st=$?; line=$(sb); _l1=$(pb pin 2>&1) || :
-    [ "$st" = 0 ] && [ "$out" = "hidden out lan $dot the shortcut is off the bar, not the device $dot the bar shows workspaces, pad, due, media, bt, wifi, mic, light, kb, bat, clock, notifications" ] && grep -qx 'BAR_HIDE=lan out' "$cfg" && grep -qx 'BAR_PINS=out' "$cfg" \
-        && [ "$(fnames "$line")" = 'look bt wifi mic bat clock' ] && [ -z "$(fbad "$line")" ] && [ "$(nshown "$_l1" hidden)" = 2 ] && [ "$(nshown "$_l1" pinned)$(nshown "$_l1" 'pinned with gauge')" = 00 ] && printf '%s\n' "$_l1" | grep -qx "lan           hidden            $dot the wired network" \
+    [ "$st" = 0 ] && [ "$out" = "hidden out lan $dot the shortcut is off the bar, not the device $dot the bar shows workspaces, pad, due, media, bt, wifi, mic, light, kb, bat, clock, notifications" ] && grep -qx 'BAR_HIDE=lan out cpu memory temp disk' "$cfg" && grep -qx 'BAR_PINS=out' "$cfg" \
+        && [ "$(fnames "$line")" = 'look bt wifi mic bat clock' ] && [ -z "$(fbad "$line")" ] && [ "$(nshown "$_l1" hidden)" = 6 ] && [ "$(nshown "$_l1" pinned)$(nshown "$_l1" 'pinned with gauge')" = 00 ] && printf '%s\n' "$_l1" | grep -qx "lan           hidden            $dot the wired network" \
         && [ "$(sh "$SH" bar status --once | jq -c '[.[] | .name]')" = "$l5" ] && printf '%s' "$l5" | grep -q '"lan".*"out"' \
         && ok "bar hide out lan: the receipt says the device stays and what the bar shows; BAR_HIDE in the bar's order; neither is in spark's bar's line, the list says hidden, and sway's bar's line keeps every module" || bad "bar hide" "st=$st $out | $(grep 'BAR_PINS\|BAR_HIDE' "$cfg") | $line | $_l1"
     st=0; out=$(pb hide lan 2>&1) || st=$?; st2=0; out2=$(pb show bt 2>&1) || st2=$?; st3=0; out3=$(pb hide workspaces 2>&1) || st3=$?; st4=0; out4=$(pb pin out 2>&1) || st4=$?; st5=0; out5=$(pb hide 2>&1) || st5=$?
     st6=0; out6=$(pb unpin out 2>&1) || st6=$?; st7=0; out7=$(pb pin out 2>&1) || st7=$?
     [ "$st" = 1 ] && [ "$out" = 'spark-shell bar: lan hidden already' ] && [ "$st2" = 1 ] && [ "$out2" = 'spark-shell bar: bt not hidden' ] && [ "$st3" = 1 ] && [ "$out3" = 'spark-shell bar: the workspaces stay on the bar (spark-shell bar off --desktop hides the bar)' ] \
         && [ "$st4" = 1 ] && [ "$out4" = 'spark-shell bar: out is hidden (spark-shell bar show out)' ] && [ "$st5" = 1 ] && [ "$out5" = "spark-shell bar: hide takes a module's name: $mods" ] \
-        && [ "$st6" = 0 ] && [ "$out6" = "unpinned out $dot the bar shows no gauge now" ] && [ "$st7" = 1 ] && [ "$out7" = "$out4" ] && grep -qx 'BAR_HIDE=lan out' "$cfg" \
+        && [ "$st6" = 0 ] && [ "$out6" = "unpinned out $dot the bar shows no gauge now" ] && [ "$st7" = 1 ] && [ "$out7" = "$out4" ] && grep -qx 'BAR_HIDE=lan out cpu memory temp disk' "$cfg" \
         && ok "bar hide and show: a module hidden already, one not hidden, the workspaces and no name at all are refused in one line; a hidden level takes no pin until it is shown, and gives one up" || bad "bar hide refuse" "$st $out | $st2 $out2 | $st3 $out3 | $st4 $out4 | $st5 $out5 | $st6 $out6 | $st7 $out7"
     st=0; out=$(pb show lan out 2>&1) || st=$?; st2=0; out2=$(pb pin out 2>&1) || st2=$?
-    [ "$st" = 0 ] && [ "$out" = "shown lan out $dot the bar shows workspaces, pad, due, media, lan, bt, wifi, out, mic, light, kb, bat, clock, notifications" ] && grep -qx 'BAR_HIDE=' "$cfg" && [ "$st2" = 0 ] \
+    [ "$st" = 0 ] && [ "$out" = "shown lan out $dot the bar shows workspaces, pad, due, media, lan, bt, wifi, out, mic, light, kb, bat, clock, notifications" ] && grep -qx 'BAR_HIDE=cpu memory temp disk' "$cfg" && [ "$st2" = 0 ] \
         && [ "$(fnames "$(sb)")" = 'look lan bt wifi out mic bat clock' ] && [ "$(fpin)" = out ] \
         && ok "bar show lan out: both are on the line again, the config's line empty; out takes its pin back" || bad "bar show" "st=$st $out | $st2 $out2 | $(grep 'BAR_PINS\|BAR_HIDE' "$cfg")"
     # a BAR_PINS line of v0.147 named the modules shown. One that names a module with no level is read as that: what it
@@ -5905,12 +5951,12 @@ EVSWAY_STUB
     # are now. A line of levels alone is today's: out and mic pinned, nothing hidden. In quotes, read without them
     printf 'DESKTOP=sway\nBAR_PINS=workspaces pad lan bt wifi mic due notifications light kb bat clock\n' > "$cfg"; line=$(sb); _l1=$(pb pin 2>&1) || :
     printf 'DESKTOP=sway\nBAR_PINS="clock out"\n' > "$cfg"; _f1="$(fnames "$(sb)") / $(fpin)"; st=0; out=$(pb show mic 2>&1) || st=$?; _f2="$(fnames "$(sb)") / $(fpin)"
-    [ "$(fnames "$line")" = 'look lan bt wifi mic bat clock' ] && [ -z "$(fbad "$line")" ] && printf '%s\n' "$_l1" | grep -qx "out           hidden            $dot the sound, its sign mutes; pinned, a number sets the level, with a gauge or none" && [ "$(nshown "$_l1" hidden)" = 1 ] && [ "$(nshown "$_l1" pinned)$(nshown "$_l1" 'pinned with gauge')" = 00 ] \
+    [ "$(fnames "$line")" = 'look lan bt wifi mic bat clock' ] && [ -z "$(fbad "$line")" ] && printf '%s\n' "$_l1" | grep -qx "out           hidden            $dot the sound, its sign mutes; pinned, a number sets the level, with a gauge or none" && [ "$(nshown "$_l1" hidden)" = 5 ] && [ "$(nshown "$_l1" pinned)$(nshown "$_l1" 'pinned with gauge')" = 00 ] \
         && [ "$_f1" = 'look out clock / out' ] && [ "$st" = 0 ] && [ "$out" = "shown mic $dot the bar shows workspaces, media, out, mic, clock" ] && [ "$_f2" = 'look out mic clock / out' ] && printf '%s\n' "$_l1" | grep -qx "media         shown             $dot what plays: a click plays or pauses it, the wheel skips" \
-        && grep -qx 'BAR_PINS=out' "$cfg" && grep -qx 'BAR_GAUGES=out' "$cfg" && grep -qx 'BAR_HIDE=pad due lan bt wifi light kb bat notifications' "$cfg" && [ "$(grep -c '^BAR_' "$cfg")" = 4 ] \
+        && grep -qx 'BAR_PINS=out' "$cfg" && grep -qx 'BAR_GAUGES=out' "$cfg" && grep -qx 'BAR_HIDE=pad due lan bt wifi light kb bat cpu memory temp disk notifications' "$cfg" && [ "$(grep -c '^BAR_' "$cfg")" = 4 ] \
         && ok "a BAR_PINS line of v0.147: the modules it leaves out are hidden and out is pinned, in the line and in the list, with or without quotes; media, made after it, stays shown; the next show writes the four keys as they are now, each once, and the line is v0.147's no more" || bad "bar pins of v0.147" "$line | $_l1 | $_f1 | $st $out | $_f2 | $(grep '^BAR_' "$cfg")"
     printf 'DESKTOP=sway\nBAR_PINS="out mic"\n' > "$cfg"; _f1="$(fnames "$(sb)") / $(fpin)"; st=0; out=$(pb unpin mic 2>&1) || st=$?
-    [ "$_f1" = 'look lan bt wifi out mic bat clock / out mic' ] && [ "$st" = 0 ] && [ "$out" = "unpinned mic $dot the bar shows a gauge and a number for out" ] && grep -qx 'BAR_PINS=out' "$cfg" && grep -qx 'BAR_GAUGES=out' "$cfg" && grep -qx 'BAR_HIDE=' "$cfg" \
+    [ "$_f1" = 'look lan bt wifi out mic bat clock / out mic' ] && [ "$st" = 0 ] && [ "$out" = "unpinned mic $dot the bar shows a gauge and a number for out" ] && grep -qx 'BAR_PINS=out' "$cfg" && grep -qx 'BAR_GAUGES=out' "$cfg" && grep -qx 'BAR_HIDE=cpu memory temp disk' "$cfg" \
         && ok "BAR_PINS of levels alone, in quotes: out and mic pinned and nothing hidden, each with its gauge as before v0.171; an unpin writes the rest" || bad "bar pins quoted" "$_f1 | $st $out | $(grep '^BAR_' "$cfg")"
     # the gauge is a pinned level's own setting (v0.171). gauge off leaves the level its number alone; gauge on draws the
     # gauge again and pins a level that was not; a module with no level, a level not pinned and one with no gauge to
@@ -5923,7 +5969,7 @@ EVSWAY_STUB
     st6=0; out6=$(pb gauge mic on 2>&1) || st6=$?; st7=0; out7=$(pb gauge 2>&1) || st7=$?
     [ "$st" = 0 ] && [ "$out" = "gauge off out $dot the bar shows a number for out" ] && [ "$_f1" = 'out / ' ] && printf '%s\n' "$_l1" | grep -q "^out           pinned            $dot " \
         && [ "$st2" = 0 ] && [ "$out2" = "gauge on mic $dot the bar shows a gauge and a number for mic, and a number for out" ] && [ "$_f2" = 'out mic / mic' ] && [ "$_c2" = 'BAR_PINS=out mic BAR_GAUGES=mic' ] \
-        && [ "$st3" = 1 ] && [ "$out3" = 'spark-shell bar: out has no gauge already' ] && [ "$st4" = 1 ] && [ "$out4" = 'spark-shell bar: clock has no level to pin: a pin is for wifi out mic light' ] \
+        && [ "$st3" = 1 ] && [ "$out3" = 'spark-shell bar: out has no gauge already' ] && [ "$st4" = 1 ] && [ "$out4" = 'spark-shell bar: clock has no level to pin: a pin is for wifi out mic light cpu memory temp disk' ] \
         && [ "$st5" = 1 ] && [ "$out5" = 'spark-shell bar: light is not pinned: it has no gauge to take off' ] && [ "$st6" = 1 ] && [ "$out6" = 'spark-shell bar: mic has its gauge already' ] \
         && [ "$st7" = 1 ] && [ "$out7" = "spark-shell bar: gauge takes a module's name: $mods" ] && [ -z "$(fbad "$(sb)")" ] \
         && ok "bar gauge (v0.171): gauge out off leaves out pinned with its number alone, in the line and in the list; gauge mic pins the microphone with its gauge; a level with no gauge, one with it already, one not pinned, a module with no level and no name at all are refused in one line" || bad "bar gauge" "$st $out [$_f1] | $st2 $out2 [$_f2] $_c2 | $st3 $out3 | $st4 $out4 | $st5 $out5 | $st6 $out6 | $st7 $out7"
@@ -5954,36 +6000,36 @@ EVSWAY_STUB
     printf 'DESKTOP=sway\n' > "$cfg"
     out=$(pb move mic before out 2>&1) || :; _n1=$(fnames "$(sb)"); out2=$(pb move screen before sound 2>&1) || :; out3=$(pb move kb first 2>&1) || :; out4=$(pb move network last 2>&1) || :; _n4=$(fnames "$(sb)")
     out5=$(pb move default 2>&1) || :; _n5=$(fnames "$(sb)"); _o5=$(sed -n 's/^BAR_ORDER=//p' "$cfg")
-    out6=$(pb move mic left 2>&1) || :; out7=$(pb move mic left 2>&1) || :; _o7=$(sed -n 's/^BAR_ORDER=//p' "$cfg"); st8=0; out8=$(pb move bat right 2>&1) || st8=$?
+    out6=$(pb move mic left 2>&1) || :; out7=$(pb move mic left 2>&1) || :; _o7=$(sed -n 's/^BAR_ORDER=//p' "$cfg"); st8=0; out8=$(pb move disk right 2>&1) || st8=$?
     st9=0; out9=$(pb move mic sideways 2>&1) || st9=$?
     pb move default >/dev/null 2>&1 || :; st10=0; out10=$(pb move default 2>&1) || st10=$?
     out11=$(pb move mic right 2>&1) || :; _o11=$(sed -n 's/^BAR_ORDER=//p' "$cfg"); out12=$(pb move light right 2>&1) || :; _o12=$(sed -n 's/^BAR_ORDER=//p' "$cfg")
     st13=0; out13=$(pb move 'now network' first 2>&1) || st13=$?; _o13=$(sed -n 's/^BAR_ORDER=//p' "$cfg")
     [ "$out" = 'microphone moved before volume' ] && [ "$_n1" = 'look lan bt wifi mic out bat clock' ] && [ "$out2" = 'screen and keys moved before sound' ] && [ "$out3" = 'keyboard moved first in screen and keys' ] \
         && [ "$out4" = 'network moved last' ] && [ "$_n4" = 'look mic out bat lan bt wifi clock' ] && [ "$out5" = "the bar's order is the shipped one again" ] && [ "$_n5" = 'look lan bt wifi out mic bat clock' ] && [ "$_o5" = "${mods% clock notifications}" ] \
-        && [ "$out6" = 'microphone moved before volume' ] && [ "$out7" = 'sound moved before network' ] && [ "$_o7" = 'pad due media mic out lan bt wifi light kb bat' ] \
+        && [ "$out6" = 'microphone moved before volume' ] && [ "$out7" = 'sound moved before network' ] && [ "$_o7" = 'pad due media mic out lan bt wifi light kb bat cpu memory temp disk' ] \
         && [ "$st8" = 1 ] && [ "$out8" = "spark-shell bar: power and health is at the status's end already" ] && [ "$st9" != 0 ] \
         && [ "$st10" = 1 ] && [ "$out10" = "spark-shell bar: the bar's order is the shipped one already" ] \
-        && [ "$out11" = 'sound moved after power and health' ] && [ "$_o11" = 'pad due media lan bt wifi light kb bat out mic' ] \
-        && [ "$out12" = 'brightness moved after keyboard' ] && [ "$_o12" = 'pad due media lan bt wifi kb light bat out mic' ] && [ "$st13" != 0 ] && [ "$_o13" = "$_o12" ] \
+        && [ "$out11" = 'sound moved after power and health' ] && [ "$_o11" = 'pad due media lan bt wifi light kb bat cpu memory temp disk out mic' ] \
+        && [ "$out12" = 'brightness moved after keyboard' ] && [ "$_o12" = 'pad due media lan bt wifi kb light bat cpu memory temp disk out mic' ] && [ "$st13" != 0 ] && [ "$_o13" = "$_o12" ] \
         && ok "bar move: the receipt says what moved and where in plain names, and spark's bar's next line has the order; left and right are one step, and from its group's end the whole group passes the next one this machine has a module of; a module it lacks steps inside its group; the group at the status's end and the shipped order where it stands are refused; two words in one name are no name" || bad "bar move receipts" "$out [$_n1] | $out2 | $out3 | $out4 [$_n4] | $out5 [$_n5] $_o5 | $out6 | $out7 $_o7 | $st8 $out8 | $st9 $out9 | $st10 $out10 | $out11 $_o11 | $out12 $_o12 | $st13 $out13 $_o13"
     # a change by a verb leaves home an undo, as a row of home's does: the arrangement as it was, put back by one step,
     # and that step leaves none of its own
     printf 'DESKTOP=sway\n' > "$cfg"; _uf=$H/.local/state/spark-shell/panel/undo; rm -f "$_uf"; _tb=$(printf '\t')
     pb move mic before out >/dev/null 2>&1 || :; _u1=$(cat "$_uf" 2>/dev/null || :); pb hide lan >/dev/null 2>&1 || :; _u2=$(cut -f2 "$_uf" 2>/dev/null || :)
     st=0; out=$(SPARK_SHELL_BAR=$H/pinbar sh "$SH" bar panel undo all 2>&1) || st=$?; _c1=$(grep '^BAR_' "$cfg" | paste -sd' ' -)
-    [ "$_u1" = "bar${_tb}restore pad,due,media,lan,bt,wifi,out,mic,light,kb,bat/-/out/out${_tb}the bar as it was" ] && [ "$_u2" = 'restore pad,due,media,lan,bt,wifi,mic,out,light,kb,bat/-/out/out' ] \
-        && [ "$st" = 0 ] && printf '%s\n' "$out" | grep -q 'the bar is as it was$' && [ "$_c1" = 'BAR_ORDER=pad due media lan bt wifi mic out light kb bat BAR_HIDE= BAR_PINS=out BAR_GAUGES=out' ] && [ ! -e "$_uf" ] \
+    [ "$_u1" = "bar${_tb}restore pad,due,media,lan,bt,wifi,out,mic,light,kb,bat,cpu,memory,temp,disk/cpu,memory,temp,disk/out/out${_tb}the bar as it was" ] && [ "$_u2" = 'restore pad,due,media,lan,bt,wifi,mic,out,light,kb,bat,cpu,memory,temp,disk/cpu,memory,temp,disk/out/out' ] \
+        && [ "$st" = 0 ] && printf '%s\n' "$out" | grep -q 'the bar is as it was$' && [ "$_c1" = 'BAR_ORDER=pad due media lan bt wifi mic out light kb bat cpu memory temp disk BAR_HIDE=cpu memory temp disk BAR_PINS=out BAR_GAUGES=out' ] && [ ! -e "$_uf" ] \
         && ok "a verb's change of the arrangement leaves home an undo (v0.171): the order, the hidden, the pins and the gauges as they were, in one step; undone, the config has them again and no undo is left" || bad "bar arrangement undo" "[$_u1] [$_u2] | $st $out | $_c1 | $(ls "$_uf" 2>&1)"
     printf 'DESKTOP=sway\n' > "$cfg"; rm -f "$_uf"
     # an order the config says badly never stops a verb: a word that is no module, a module said twice and the time's are
     # passed over; a group stands where its first module is said, among the shipped places of the groups that are said;
-    # a module that is not said stands last in its group
+    # a module that is not said stands last in its group, hidden: it came after the order was saved (v0.176)
     printf 'DESKTOP=sway\nBAR_ORDER=mic nosuch mic clock bat lan\n' > "$cfg"; st=0; sh "$SH" status >/dev/null 2>&1 || st=$?; _n1=$(fnames "$(sb)"); _l1=$(pb pin 2>&1 | cut -d' ' -f1 | paste -sd' ' -)
     printf 'DESKTOP=sway\nBAR_ORDER=\n' > "$cfg"; _n2=$(fnames "$(sb)")
     printf 'DESKTOP=sway\n' > "$cfg"
-    [ "$st" = 0 ] && [ "$_n1" = 'look mic out bat lan bt wifi clock' ] && [ "$_l1" = 'workspaces pad due media mic out bat light kb lan bt wifi clock notifications' ] && [ "$_n2" = 'look lan bt wifi out mic bat clock' ] \
-        && ok "BAR_ORDER is never refused: a word that is no module, one said twice and the time's are passed over; the groups it names take their places in its order, a module it does not name stands last in its group, and an empty line is the shipped order" || bad "bar order read" "$st [$_n1] [$_l1] [$_n2]"
+    [ "$st" = 0 ] && [ "$_n1" = 'look mic bat lan clock' ] && [ "$_l1" = 'workspaces pad due media mic out bat cpu memory temp disk light kb lan bt wifi clock notifications' ] && [ "$_n2" = 'look lan bt wifi out mic bat clock' ] \
+        && ok "BAR_ORDER is never refused: a word that is no module, one said twice and the time's are passed over; the groups it names take their places in its order, a module it does not name stands last in its group, hidden as one that came after the order was saved (v0.176), and an empty line is the shipped order" || bad "bar order read" "$st [$_n1] [$_l1] [$_n2]"
     # a later module is one row of the table and its three functions (src/arrange.sh): a made-up one, added to a copy of
     # the tree by those alone, is in the line, in the list, hidden, shown, pinned and moved by the verbs, and its click
     # reaches its own function; the config with its name stops no verb after
@@ -6009,12 +6055,86 @@ GIZMO
     [ "$_g1" = '["power",7,true,false,false]' ] && [ "$_n1" = 'look lan bt wifi out mic bat gizmo clock' ] && [ "$_l1" = "gizmo         shown             $dot a made-up module" ] \
         && [ "$out" = "hidden gizmo $dot the bar shows workspaces, pad, due, media, lan, bt, wifi, out, mic, light, kb, bat, clock, notifications" ] && [ "$_n2" = 'look lan bt wifi out mic bat clock' ] \
         && [ "${out2%% "$dot"*}" = 'shown gizmo' ] &&[ "$out3" = "pinned gizmo $dot the bar shows a gauge and a number for out, gizmo" ] && [ "$_g3" = '[true,true]' ] \
-        && [ "$out4" = 'gizmo moved before battery' ] && [ "$_n4" = 'look lan bt wifi out mic gizmo bat clock' ] && [ "$_o4" = 'pad due media lan bt wifi out mic light kb gizmo bat' ] \
+        && [ "$out4" = 'gizmo moved before battery' ] && [ "$_n4" = 'look lan bt wifi out mic gizmo bat clock' ] && [ "$_o4" = 'pad due media lan bt wifi out mic light kb gizmo bat cpu memory temp disk' ] \
         && [ "$_gc" = 'gizmo name 1' ] && [ "$st5" = 0 ] && [ "$st6" = 0 ] \
         && ok "a later module is one row and its functions (v0.171): a made-up one added to a copy of the tree by its row in the table and two functions is on the line in its group, with its level; in the list; hidden, shown, pinned and moved by the verbs; its click reaches its own function; and no verb is stopped by its name in the config" || bad "bar table plumbing" "$_g1 [$_n1] [$_l1] | $out [$_n2] | $out2 | $out3 $_g3 | $out4 [$_n4] $_o4 | [$_gc] $st5 $st6 $(tail -2 "$H/gizmo.err" 2>/dev/null)"
+    # the vitals (v0.176): how busy the processor is, the memory in use, its heat and how full the disk of this home is,
+    # four modules of power and health, read from a fixture /proc and /sys and a df of this home's. A bar is shipped
+    # without them and one arranged before they came does not name them: hidden in both, and after an undo to an
+    # arrangement kept before them, with no new key in the config; shown and pinned, each a number with a gauge or none,
+    # the heat's in degrees; in words, its word; a click opens home's system place. No sensor, no heat module, on the bar
+    # and in home
+    vitals() {   # the fixture: 20% busy since the start, 63% of the memory in use, a k10temp at 47.25 degrees beside a disk's sensor, a df that says 63% of this home's drive
+        printf 'cpu  %s 0 %s %s 0 0 0 0 0 0\ncpu0 1 2 3 4\nintr 5\n' "${1:-100}" "${2:-100}" "${3:-800}" > "$P/stat"
+        printf 'MemTotal:       16000000 kB\nMemFree:         2000000 kB\nMemAvailable:    6000000 kB\nBuffers:            1000 kB\n' > "$P/meminfo"
+        echo '5000.25 9000.10' > "$P/uptime"
+        mkdir -p "$S/class/hwmon/hwmon0" "$S/class/hwmon/hwmon1"; echo nvme > "$S/class/hwmon/hwmon0/name"; echo 31850 > "$S/class/hwmon/hwmon0/temp1_input"
+        echo k10temp > "$S/class/hwmon/hwmon1/name"; echo 47250 > "$S/class/hwmon/hwmon1/temp1_input"
+        cat > "$H/.local/bin/df" <<'DF'
+#!/bin/sh
+echo "$*" >> "$HOME/df.asked"
+printf 'Filesystem     1024-blocks    Used Available Capacity Mounted on\n/dev/sda2          1000000  630000    370000      63%% /home\n'
+DF
+        chmod +x "$H/.local/bin/df"
+    }
+    vitals_gone() { rm -rf "$P/stat" "$P/meminfo" "$P/uptime" "$S/class/hwmon" "$S/class/thermal" "$H/.local/bin/df" "$HOME/df.asked"; }
+    fvit() { printf '%s' "$1" | jq -r '[.[1:][] | select(.name | IN("cpu", "memory", "temp", "disk")) | [.name, .group, .icon, (.level | tostring), .pinned, .gauge, (.unit // "%"), .state, .label] | map(tostring) | join(":")] | join(" ")' || echo unread; }   # -> each vital of a line: its fields, a colon between
+    printf 'DESKTOP=sway\n' > "$cfg"; vitals; rm -f "$HOME/df.asked"
+    _v1=$(fnames "$(sb)"); _l1=$(pb pin 2>&1 | grep '^cpu \|^memory \|^temp \|^disk ' | tr -s ' ' | cut -d' ' -f1,2 | paste -sd' ' -) || :
+    printf 'DESKTOP=sway\nBAR_ORDER=pad due media lan bt wifi out mic light kb bat\nBAR_HIDE=\nBAR_PINS=out\nBAR_GAUGES=out\n' > "$cfg"; _v2=$(fnames "$(sb)")
+    st=0; out=$(pb hide lan 2>&1) || st=$?; _c2=$(grep '^BAR_' "$cfg" | paste -sd' ' -)
+    _uf=$H/.local/state/spark-shell/panel/undo; mkdir -p "${_uf%/*}"; printf 'bar\trestore pad,due,media,lan,bt,wifi,out,mic,light,kb,bat/-/out,mic/out\tthe bar as it was\n' > "$_uf"
+    st3=0; SPARK_SHELL_BAR=$H/pinbar sh "$SH" bar panel undo all >/dev/null 2>&1 || st3=$?; _c3=$(grep '^BAR_' "$cfg" | paste -sd' ' -); _v3=$(fnames "$(sb)")
+    [ "$_v1" = 'look lan bt wifi out mic bat clock' ] && [ "$_l1" = 'cpu hidden memory hidden temp hidden disk hidden' ] && [ "$_v2" = "$_v1" ] \
+        && [ "$st" = 0 ] && [ "$_c2" = 'BAR_ORDER=pad due media lan bt wifi out mic light kb bat cpu memory temp disk BAR_HIDE=lan cpu memory temp disk BAR_PINS=out BAR_GAUGES=out' ] \
+        && [ "$st3" = 0 ] && [ "$_c3" = 'BAR_ORDER=pad due media lan bt wifi out mic light kb bat cpu memory temp disk BAR_HIDE=cpu memory temp disk BAR_PINS=out mic BAR_GAUGES=out' ] && [ "$_v3" = "$_v1" ] \
+        && [ "$(grep -c '^BAR_' "$cfg")" = 4 ] && [ ! -e "$HOME/df.asked" ] \
+        && ok "the vitals (v0.176): a bar shipped without them, one arranged before they came and an undo to an arrangement kept before them have none on the line, and the list says each hidden; the next write names them hidden, with no new key; a hidden one is never read, so no df runs" || bad "vitals hidden" "[$_v1] [$_l1] [$_v2] | $st $out | $_c2 | $st3 $_c3 [$_v3] | $(ls "$HOME/df.asked" 2>&1)"
+    printf 'DESKTOP=sway\n' > "$cfg"
+    st=0; out=$(pb show cpu memory temp disk 2>&1) || st=$?; _f1=$(fvit "$(sb)")
+    st2=0; out2=$(pb pin cpu memory temp disk 2>&1) || st2=$?; line=$(sb); _f2=$(fvit "$line")
+    st3=0; out3=$(pb gauge memory disk off 2>&1) || st3=$?; _f3=$(fvit "$(sb)")
+    deg=$(printf '\302\260C')
+    [ "$st" = 0 ] && [ "$out" = "shown cpu memory temp disk $dot the bar shows workspaces, pad, due, media, lan, bt, wifi, out, mic, light, kb, bat, cpu, memory, temp, disk, clock, notifications" ] \
+        && [ "$_f1" = "cpu:power:cpu:20:false:false:%:ok:cpu 20% memory:power:memory:63:false:false:%:ok:memory 63% in use temp:power:temp:47:false:false:$deg:ok:temperature 47$deg disk:power:disk:63:false:false:%:ok:disk 63% full" ] \
+        && [ "$st2" = 0 ] && [ "$out2" = "pinned cpu memory temp disk $dot the bar shows a gauge and a number for out, cpu, memory, temp, disk" ] && [ -z "$(fbad "$line")" ] \
+        && [ "$_f2" = "cpu:power:cpu:20:true:true:%:ok:cpu 20% memory:power:memory:63:true:true:%:ok:memory 63% in use temp:power:temp:47:true:true:$deg:ok:temperature 47$deg disk:power:disk:63:true:true:%:ok:disk 63% full" ] \
+        && [ "$(fnames "$line")" = 'look lan bt wifi out mic bat cpu memory temp disk clock' ] && [ "$(printf '%s' "$line" | jq -r '[.[1:][] | select(has("unit")) | .name] | join(" ")')" = temp ] \
+        && [ "$st3" = 0 ] && [ "$_f3" = "cpu:power:cpu:20:true:true:%:ok:cpu 20% memory:power:memory:63:true:false:%:ok:memory 63% in use temp:power:temp:47:true:true:$deg:ok:temperature 47$deg disk:power:disk:63:true:false:%:ok:disk 63% full" ] \
+        && ok "the vitals shown and pinned: each its icon and its level in power and health, after the battery; pinned, a number with its gauge or none; the heat says its unit, degrees Celsius, and no other module names one; the processor's since the start where no line came before" || bad "vitals pinned" "$st $out | $_f1 | $st2 $out2 | $_f2 | $(fbad "$line") | $st3 $out3 | $_f3"
+    # past a limit a vital's state is wrong, its sign red: the processor and the memory at 90, the heat at 85
+    vitals 950 40 10; printf 'MemTotal: 1000 kB\nMemFree: 1 kB\nMemAvailable: 50 kB\n' > "$P/meminfo"; echo 91000 > "$S/class/hwmon/hwmon1/temp1_input"
+    _f4=$(sb | jq -r '[.[1:][] | select(.name | IN("cpu", "memory", "temp", "disk")) | .name + "=" + .state + ":" + (.level | tostring)] | join(" ")')
+    vitals; printf 'BAR_GLYPHS=words\n' >> "$cfg"; _f5=$(sb | jq -r '[.[1:][] | select(.name | IN("cpu", "memory", "temp", "disk")) | .sign + "/" + .icon] | join(" ")')
+    l6=$(sh "$SH" bar status --once | jq -c '[.[] | select(.name | IN("cpu", "memory", "temp", "disk")) | [.name, .full_text, .cells, .label]]')
+    sed -i.bak '/^BAR_GLYPHS=/d' "$cfg"; rm -f "$cfg.bak"; l7=$(sh "$SH" bar status --once | jq -r '[.[] | select(.name | IN("cpu", "memory", "temp", "disk")) | .full_text] | join(" ")')
+    [ "$_f4" = 'cpu=wrong:99 memory=wrong:95 temp=wrong:91 disk=ok:63' ] && [ "$_f5" = 'cpu/ memory/ temp/ disk/' ] \
+        && [ "$l6" = "[[\"cpu\",\"<span foreground='#555555'>cpu</span> <span foreground='#aaaaaa'>20%</span>\",8,\"cpu 20%\"],[\"memory\",\"<span foreground='#555555'>memory</span> <span foreground='#aaaaaa'>63%</span>\",11,\"memory 63% in use\"],[\"temp\",\"<span foreground='#555555'>temp</span> <span foreground='#aaaaaa'>47$deg</span>\",10,\"temperature 47$deg\"],[\"disk\",\"<span foreground='#555555'>disk</span> <span foreground='#aaaaaa'>63%</span>\",9,\"disk 63% full\"]]" ] \
+        && [ "$l7" = "<span foreground='#555555'>$(printf '\342\226\243')</span> <span foreground='#aaaaaa'>20%</span> <span foreground='#555555'>$(printf '\342\226\244')</span> <span foreground='#aaaaaa'>63%</span> <span foreground='#555555'>$(printf '\342\211\213')</span> <span foreground='#aaaaaa'>47$deg</span> <span foreground='#555555'>$(printf '\342\227\224')</span> <span foreground='#aaaaaa'>63%</span>" ] \
+        && ok "the vitals past their limits are wrong (the processor and the memory at 90, the heat at 85); in words each is its word, cpu, memory, temp and disk, with no icon; sway's own bar draws the ones shown, a sign of its own and the number, in signs and in words" || bad "vitals limits and words" "$_f4 | $_f5 | $l6 | $l7"
+    # the processor's share is the one since the last line: the loop keeps its sample, and the next line reads the change
+    vitals 100 100 800; sh -c 'SPARK_BAR=1 exec sh "$1" bar status' x "$SH" < /dev/null > "$H/bar.out" 2> "$H/bar.err" & bp=$!
+    _vw 1; vitals 600 100 1300; kill -USR1 "$bp" 2>/dev/null || :; _vw 2
+    kill "$bp" 2>/dev/null || :; wait "$bp" 2>/dev/null || :
+    _c1=$(sed -n '/^\[{/p' "$H/bar.out" | sed -n 1p | sed 's/,$//' | jq -r '.[] | select(.name == "cpu") | .level'); _c2=$(sed -n '/^\[{/p' "$H/bar.out" | sed -n 2p | sed 's/,$//' | jq -r '.[] | select(.name == "cpu") | .level')
+    [ "$_c1" = 20 ] && [ "$_c2" = 50 ] && ok "the processor's share since the last line: 20% since the start at the loop's first line, then 50% of the 1000 ticks after it, read from the sample the loop kept" || bad "vitals cpu since the last line" "$_c1 $_c2 | $(cat "$H/bar.err")"
+    # the disk is read again 30 s on at the most, by the machine's uptime: no df at every line
+    rm -f "$HOME/df.asked"; sh -c 'SPARK_BAR=1 exec sh "$1" bar status' x "$SH" < /dev/null > "$H/bar.out" 2> "$H/bar.err" & bp=$!
+    _vw 1; kill -USR1 "$bp" 2>/dev/null || :; _vw 2; echo '5040.5 1' > "$P/uptime"; kill -USR1 "$bp" 2>/dev/null || :; _vw 3
+    kill "$bp" 2>/dev/null || :; wait "$bp" 2>/dev/null || :
+    [ "$(grep -c . "$HOME/df.asked" 2>/dev/null || :)" = 2 ] && grep -qx -- "-P -- $HOME" "$HOME/df.asked" \
+        && ok "the disk of this home, read by df at the loop's first line and again once the uptime says 30 s went by, not at the lines between" || bad "vitals disk every 30 s" "$(cat "$HOME/df.asked" 2>&1)"
+    # no sensor: no heat module, on the bar and in home's bar section; a thermal zone stands in for a CPU's driver
+    rm -rf "$S/class/hwmon"; _n1=$(fnames "$(sb)"); _r1=$(SPARK_SHELL_BAR=$H/pinbar sh "$SH" panel bar --list 2>&1 | grep -ic 'temperature' || :); _r0=$(SPARK_SHELL_BAR=$H/pinbar sh "$SH" panel bar --list 2>&1 | grep -ic 'memory' || :)
+    mkdir -p "$S/class/thermal/thermal_zone0" "$S/class/thermal/thermal_zone1"; echo iwlwifi_1 > "$S/class/thermal/thermal_zone0/type"; echo 39000 > "$S/class/thermal/thermal_zone0/temp"
+    echo x86_pkg_temp > "$S/class/thermal/thermal_zone1/type"; echo 52600 > "$S/class/thermal/thermal_zone1/temp"
+    _t2=$(sb | jq -r '.[] | select(.name == "temp") | .level'); _r2=$(SPARK_SHELL_BAR=$H/pinbar sh "$SH" panel bar --list 2>&1 | grep -ic 'temperature' || :)
+    [ "$_n1" = 'look lan bt wifi out mic bat cpu memory disk clock' ] && [ "$_r1" = 0 ] && [ "$_r0" = 1 ] && [ "$_t2" = 53 ] && [ "$_r2" = 1 ] \
+        && ok "no sensor: no heat module, on the bar and in home's bar section, where the others are; with no CPU driver the processor's thermal zone stands in, never a wifi card's" || bad "vitals no sensor" "[$_n1] $_r1 $_r0 | $_t2 $_r2 | $(SPARK_SHELL_BAR=$H/pinbar sh "$SH" panel bar --list 2>&1 | tail -8)"
+    vitals_gone; printf 'DESKTOP=sway\n' > "$cfg"; rm -f "$_uf"
     # a hidden bar is sway's too, unseen: the same refusal, in its own words and its verb's, and the list says why in its last line
     printf 'DESKTOP=sway\nDESKTOP_BAR=no\nBAR_PINS=out mic\n' > "$cfg"; st=0; out=$(pb unpin mic 2>&1) || st=$?; st2=0; out3=$(pb hide lan 2>&1) || st2=$?; out2=$(pb pin 2>&1)
-    [ "$st" = 1 ] && [ "$out" = 'spark-shell bar: pins need the bar shown: it is hidden (spark-shell bar on --desktop shows it)' ] && [ "$st2" = 1 ] && [ "$out3" = 'spark-shell bar: hide and show need the bar shown: it is hidden (spark-shell bar on --desktop shows it)' ] && [ "$(printf '%s\n' "$out2" | grep -c '')" = 15 ] \
+    [ "$st" = 1 ] && [ "$out" = 'spark-shell bar: pins need the bar shown: it is hidden (spark-shell bar on --desktop shows it)' ] && [ "$st2" = 1 ] && [ "$out3" = 'spark-shell bar: hide and show need the bar shown: it is hidden (spark-shell bar on --desktop shows it)' ] && [ "$(printf '%s\n' "$out2" | grep -c '')" = 19 ] \
         && [ "$(printf '%s\n' "$out2" | tail -1)" = 'pins need the bar shown: it is hidden (spark-shell bar on --desktop shows it)' ] && [ "$(nshown "$out2" 'pinned with gauge')" = 2 ] && [ "$(nshown "$out2" shown)" = 12 ] && grep -qx 'BAR_PINS=out mic' "$cfg" && ! grep -q '^BAR_HIDE' "$cfg" \
         && ok "bar pin with the bar hidden: an unpin and a hide are refused, the hide with no word of pins, and the list says why in its last line; the config as it was" || bad "bar pin hidden bar" "st=$st $out | $st2 $out3 | $out2 | $(grep '^BAR_' "$cfg")"
     rm -f "$H/pinbar"; printf 'DESKTOP=sway\n' > "$cfg"
@@ -6022,7 +6142,7 @@ GIZMO
     _br=''; for _bk in 'BAR_PINS=out sound' 'BAR_PINS=none out' 'BAR_HIDE=workspaces' 'BAR_HIDE=clock logo' 'BAR_OVERFLOW=workspaces' 'BAR_OVERFLOW=clock logo'; do printf 'DESKTOP=sway\n%s\n' "$_bk" > "$cfg"; ! sh "$SH" status >/dev/null 2>&1 || _br="$_br $_bk"; done
     for _bk in 'BAR_PINS=wifi out' 'BAR_PINS=none' 'BAR_PINS=clock out workspaces' 'BAR_HIDE=clock due' 'BAR_OVERFLOW=out clock' 'BAR_OVERFLOW=due light bt lan wifi kb mic out notifications bat clock'; do printf 'DESKTOP=sway\n%s\n' "$_bk" > "$cfg"; sh "$SH" status >/dev/null 2>&1 || _br="$_br not:$_bk"; done
     out=$(printf 'DESKTOP=sway\nBAR_PINS=out sound\n' > "$cfg"; sh "$SH" status 2>&1 | head -1); out2=$(printf 'DESKTOP=sway\nBAR_HIDE=clock logo\n' > "$cfg"; sh "$SH" status 2>&1 | head -1); printf 'DESKTOP=sway\n' > "$cfg"
-    [ -z "$_br" ] && [ "$out" = "spark-shell: BAR_PINS=out sound in $cfg: levels of the bar, a space between (wifi out mic light), or none" ] && [ "$out2" = "spark-shell: BAR_HIDE=clock logo in $cfg: modules of the bar, a space between ($mods), or nothing" ] \
+    [ -z "$_br" ] && [ "$out" = "spark-shell: BAR_PINS=out sound in $cfg: levels of the bar, a space between (wifi out mic light cpu memory temp disk), or none" ] && [ "$out2" = "spark-shell: BAR_HIDE=clock logo in $cfg: modules of the bar, a space between ($mods), or nothing" ] \
         && grep -qx 'BAR_PINS=out' "$REPO/config.example" && grep -qx 'BAR_HIDE=' "$REPO/config.example" && grep -qx 'BAR_OVERFLOW=media due pad light bt lan wifi kb bat mic out' "$REPO/config.example" \
         && grep -q "^CONFIG_UNSET=.* -u BAR_PINS -u BAR_HIDE -u BAR_ORDER -u BAR_GAUGES -u BAR_OVERFLOW -u BAR_MOTION " "$SRC" \
         && sh "$SH" -h | grep -qx '  spark-shell bar hide NAME...      take a module off the bar' && sh "$SH" -h | grep -qx '  spark-shell bar show NAME...      put a hidden module on the bar again' \
@@ -6740,9 +6860,9 @@ SBSWAY_STUB
     # a shell that cannot reach the session (ssh: no socket; a socket whose sway is gone) does the same: the config is
     # written, the running bar stays as it is, and none is started
     mkdir -p "$H/deadsway"; printf '#!/bin/sh\nexit 1\n' > "$H/deadsway/swaymsg"; chmod +x "$H/deadsway/swaymsg"; _bp0=$(cat "$block" 2>/dev/null || :); : > "$H/.local/state/swaymsg.log"
-    st=0; out2=$(SPARK_SHELL_BAR=$H/barbin/spark-bar env -u SWAYSOCK sh "$SH" bar hide due 2>&1) || st=$?; _p1=$(grep -c '^BAR_HIDE=due$' "$HOME/.config/spark-shell/config" || :)
+    st=0; out2=$(SPARK_SHELL_BAR=$H/barbin/spark-bar env -u SWAYSOCK sh "$SH" bar hide due 2>&1) || st=$?; _p1=$(grep -c '^BAR_HIDE=due cpu memory temp disk$' "$HOME/.config/spark-shell/config" || :)
     st2=0; out3=$(SPARK_SHELL_BAR=$H/barbin/spark-bar SWAYSOCK=$H/gone.sock PATH="$H/deadsway:$PATH" sh "$SH" bar show due 2>&1) || st2=$?; sleep 0.3
-    [ "$st" = 0 ] && [ "$st2" = 0 ] && [ "$_p1" = 1 ] && grep -qx 'BAR_HIDE=' "$HOME/.config/spark-shell/config" && [ -n "$_bp0" ] && [ "$(cat "$block" 2>/dev/null)" = "$_bp0" ] && kill -0 "$_bp0" 2>/dev/null && [ "$(grep -c '' "$HOME/sbar.log")" = 1 ] && [ ! -s "$H/.local/state/swaymsg.log" ] \
+    [ "$st" = 0 ] && [ "$st2" = 0 ] && [ "$_p1" = 1 ] && grep -qx 'BAR_HIDE=cpu memory temp disk' "$HOME/.config/spark-shell/config" && [ -n "$_bp0" ] && [ "$(cat "$block" 2>/dev/null)" = "$_bp0" ] && kill -0 "$_bp0" 2>/dev/null && [ "$(grep -c '' "$HOME/sbar.log")" = 1 ] && [ ! -s "$H/.local/state/swaymsg.log" ] \
         && ok "bar hide and show from a shell that cannot reach the session: the config is written, the running bar is not ended and none is started; its line says it" || bad "bar again no session" "$st $out2 | $st2 $out3 | $(cat "$block" 2>&1) $_bp0 $(cat "$HOME/sbar.log")"
     rm -rf "$H/deadsway"
     printf 'GLYPH_FAMILY=star\nBAR_MOTION=no\n' >> "$HOME/.config/spark-shell/config"   # the next start's look is the config's: star's pair, no motion
@@ -6955,8 +7075,8 @@ for _mf in "$REPO"/lib/motion_*.py; do _mn=${_mf##*/motion_}; wall_n=${_mn%.py};
 # every tool of every section: one name shape, one title shape, the hints spelled out, the destructive and read-only ones named
 : > "$H/tools.all"
 for s in lan wifi bt printers out mic media bat clock theme window display keyboard mouse touchpad notifications storage power notes reminders bar layout apps system about undo files; do mcp "$s" "$(pinit spark-dialog)" "$(rq 1 tools/list)"; ans 1 | jq -c '.result.tools[]' >> "$H/tools.all"; done
-[ "$(grep -c '' "$H/tools.all")" = 198 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the twenty-seven sections hold the 198 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+[ "$(grep -c '' "$H/tools.all")" = 199 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the twenty-seven sections hold the 199 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # every word a provider gives the dialog starts lowercase (v0.176): each section's title, rows, groups, actions and the
 # values a step shows, and the pages a row opens; the theme's gallery, a collection and a work's pages too. A name
 # keeps its case: Wi-Fi, Bluetooth, a key, a device, an app, a theme, a collection
@@ -10649,18 +10769,18 @@ if [ "$(uname -s)" != Darwin ]; then
         && ok "provide bar rows, the modules (v0.171): after the section's own rows, each module this machine has under its group, in the bar's order; its value a step left and right change, four values for a level and two for another; its two moves, and none for the time; the last row the shipped order" || bad "bar module rows" "$(jq -c '[.rows[] | select(.step.set.name == "bar_module" or .tool.name == "bar_move")]' "$H/brows.json" 2>&1 | cut -c1-900)"
     a8() { jq -c --argjson i "$1" 'select(.id == $i)' "$H/mcp.arr"; }
     a9() { jq -c --argjson i "$1" 'select(.id == $i)' "$H/mcp.arr2"; }
-    [ "$(a8 2 | jq -r '.result.structuredContent.receipt')" = 'volume pinned' ] && [ "$_ua" = '{"arrangement":"pad,due,media,lan,bt,wifi,out,mic,light,kb,bat/-/out/out"}' ] && [ "$(a8 2 | jq -r '.result.structuredContent.undo.name')" = bar_restore ] \
+    [ "$(a8 2 | jq -r '.result.structuredContent.receipt')" = 'volume pinned' ] && [ "$_ua" = '{"arrangement":"pad,due,media,lan,bt,wifi,out,mic,light,kb,bat,cpu,memory,temp,disk/cpu,memory,temp,disk/out/out"}' ] && [ "$(a8 2 | jq -r '.result.structuredContent.undo.name')" = bar_restore ] \
         && [ "$(a8 3 | jq -r '.result.structuredContent.receipt')" = 'microphone moved before volume' ] && [ "$(a8 4 | jq -r '.result.structuredContent.receipt')" = 'screen and keys moved before sound' ] \
         && a8 5 | jq -e '.result.isError == true and (.result.content[0].text | startswith("time has no level to pin"))' >/dev/null \
         && a8 6 | jq -e '.error.message | test("to is one of first, last, left, right, before, after")' >/dev/null && a8 7 | jq -e '.error.message | test("name is one of pad, due, media")' >/dev/null \
-        && [ "$_c8" = 'BAR_ORDER=pad due media lan bt wifi light kb mic out bat BAR_HIDE= BAR_PINS=out BAR_GAUGES=none' ] \
+        && [ "$_c8" = 'BAR_ORDER=pad due media lan bt wifi light kb mic out bat cpu memory temp disk BAR_HIDE=cpu memory temp disk BAR_PINS=out BAR_GAUGES=none' ] \
         && jq -e '([.rows[] | select(.step.set.name == "bar_module")]) as $m | ($m | map(.step.set.arguments.name)) as $n | ($n | index("mic")) + 1 == ($n | index("out")) and ($m[] | select(.step.set.arguments.name == "out") | .step.at == 2)' "$H/brows2.json" >/dev/null \
         && a8 9 | jq -e '[.result.tools[].name] | index("bar_module") != null and index("bar_move") != null and index("bar_restore") != null' >/dev/null \
-        && [ "$_r9" = 'the bar is as it was' ] && [ "$_c9" = 'BAR_ORDER=pad due media lan bt wifi out mic light kb bat BAR_HIDE= BAR_PINS=out BAR_GAUGES=out' ] && [ "$_nb" = 0 ] \
+        && [ "$_r9" = 'the bar is as it was' ] && [ "$_c9" = 'BAR_ORDER=pad due media lan bt wifi out mic light kb bat cpu memory temp disk BAR_HIDE=cpu memory temp disk BAR_PINS=out BAR_GAUGES=out' ] && [ "$_nb" = 0 ] \
         && a9 1 | jq -e '.result.isError == true and (.result.content[0].text | startswith("nosuch is no module of the bar"))' >/dev/null \
         && a9 2 | jq -e '.result.isError == true and (.result.content[0].text | startswith("an arrangement is an order"))' >/dev/null \
         && a9 3 | jq -e '.result.isError == true and (.result.content[0].text | startswith("the bar\u0027s order is the shipped one already"))' >/dev/null \
-        && [ "$(a9 4 | jq -r '.result.structuredContent.receipt')" = 'the bar is as it was' ] && [ "$_c10" = 'BAR_ORDER=pad due media lan bt wifi out mic light kb bat BAR_HIDE= BAR_PINS=none BAR_GAUGES=none' ] \
+        && [ "$(a9 4 | jq -r '.result.structuredContent.receipt')" = 'the bar is as it was' ] && [ "$_c10" = 'BAR_ORDER=pad due media lan bt wifi out mic light kb bat cpu memory temp disk BAR_HIDE=cpu memory temp disk BAR_PINS=none BAR_GAUGES=none' ] \
         && ok "provide bar_module, bar_move and bar_restore (v0.171): a value and a move are kept in the config and shown by the rows read after, each with an undo that names the whole arrangement as it was; that undo puts the four keys back; a gauge for the time is refused in the module's own words, and so are a place and a name outside the tools' lists; a move names no row, so any module or group may be moved; a restore of a name the table does not have, or of a part left empty, writes nothing, and one that pins a module with no level writes no pin and no gauge; the shipped order where it stands is refused; with sway's bar the section has no module's row" || bad "bar arrangement tools" "$_c8 | $_r9 $_c9 | $_nb | $_ua | $(for _ai in 2 3 4 5 6 7; do a8 "$_ai" | cut -c1-230; done | tr '\n' ' ') | $_c10 $(for _ai in 1 2 3 4; do a9 "$_ai" | cut -c1-230; done | tr '\n' ' ')"
     rm -f "$H/mcp.arr" "$H/mcp.arr2" "$H/brows2.json"
     sh "$SH" bar text auto >/dev/null 2>&1 || :
@@ -11517,12 +11637,29 @@ else
     mcp media "$(rq 1 tools/list)" "$(call 2 media_pause)" "$(call 3 media_next)" "$(call 4 media_toggle)" "$(call 5 media_rewind)"
     _mt=$(ans 1 | jq -r '[.result.tools[] | .name + ":" + (.annotations.idempotentHint | tostring)] | join(" ")'); _ma=$(grep -- '--player' "$HOME/players.asked" | paste -sd'|' -); cp "$H/mcp.out" "$H/mcp1.out"
     : > "$HOME/players"; mcp media "$(call 6 media_play)" || :; cp "$H/mcp.out" "$H/mcp6.out"
-    [ "$_mt" = 'media_play:true media_pause:true media_toggle:false media_next:false media_previous:false media_stop:true' ] \
+    [ "$_mt" = 'media_play:true media_pause:true media_toggle:false media_next:false media_previous:false media_stop:true media_player:true' ] \
         && [ "$(jq -c 'select(.id == 2) | .result.structuredContent | del(.rows) | .receipt | [startswith("paused "), endswith(" mpv")]' "$H/mcp1.out")" = '[true,true]' ] \
         && [ "$(jq -c 'select(.id == 3) | .result.structuredContent | del(.rows) | .receipt | startswith("next track ")' "$H/mcp1.out")" = true ] && [ "$(jq -c 'select(.id == 4) | .result.structuredContent | has("undo")' "$H/mcp1.out")" = false ] \
         && [ "$_ma" = '--no-messages --player mpv pause|--no-messages --player mpv next|--no-messages --player mpv play-pause' ] && jq -e 'select(.id == 5) | .error' "$H/mcp1.out" >/dev/null \
         && [ "$(jq -c 'select(.id == 6) | [.result.isError, .result.content[0].text]' "$H/mcp6.out")" = '[true,"nothing to play: no player is running"]' ] \
-        && ok "media tools: six, play, pause and stop idempotent; a step asks the player that plays and its receipt says what was asked, with nothing to undo; a tool that is none is refused, and with no player a step is not done and says so" || bad "media tools" "$_mt | $_ma | $(cut -c1-500 "$H/mcp1.out") | $(cut -c1-300 "$H/mcp6.out")"
+        && ok "media tools: seven, play, pause, stop and a player's own step idempotent; a step asks the player that plays and its receipt says what was asked, with nothing to undo; a tool that is none is refused, and with no player a step is not done and says so" || bad "media tools" "$_mt | $_ma | $(cut -c1-500 "$H/mcp1.out") | $(cut -c1-300 "$H/mcp6.out")"
+    # home's media page lists every player (v0.176): the bar's first, with next, previous and stop, then each other one,
+    # newest first, its own play or pause by its name; media_player asks one player alone, and a name no player has, or
+    # a step that is not play or pause, is refused
+    rm -f "$H/.local/state/spark-shell/media.players"
+    printf 'firefox.instance_1_42\tfirefox\tPlaying\t\tA talk\nmpv\tmpv\tPaused\tNina Simone\tSinnerman\n' > "$HOME/players"; rows media > /dev/null
+    printf 'firefox.instance_1_42\tfirefox\tPlaying\t\tA talk\nmpv\tmpv\tPlaying\tNina Simone\tSinnerman\n' > "$HOME/players"; rows media > "$H/m4.json"; rm -f "$HOME/players.asked"
+    mcp media "$(call 1 media_player '{"player":"firefox.instance_1_42","to":"pause"}')" "$(call 2 media_player '{"player":"nosuch","to":"play"}')" "$(call 3 media_player '{"player":"mpv","to":"rewind"}')"
+    _ma=$(grep -- '--player' "$HOME/players.asked" 2>/dev/null | paste -sd'|' -)
+    jq -e '([.rows[] | .text] == ["Nina Simone - Sinnerman", "pause", "next", "previous", "stop", "A talk", "pause"])
+        and (.rows[0].columns == ["mpv"]) and (.rows[0].sign == "dot") and (.rows[1].tool == {name: "media_pause", arguments: {}})
+        and (.rows[5].columns == ["firefox"]) and (.rows[5].sign == "dot") and (.rows[5].tool == null) and ([.rows[] | .group] == [null, null, null, null, null, "other players", "other players"])
+        and (.rows[6].tool == {name: "media_player", arguments: {player: "firefox.instance_1_42", to: "pause"}}) and ([.rows[].id] | unique | length) == 7' "$H/m4.json" >/dev/null \
+        && [ "$(ans 1 | jq -c '.result.structuredContent.receipt | [startswith("paused "), endswith(" firefox")]')" = '[true,true]' ] && [ "$_ma" = '--no-messages --player firefox.instance_1_42 pause' ] \
+        && ans 2 | jq -e '.result.isError == true and (.result.content[0].text | startswith("no player named nosuch is running"))' >/dev/null \
+        && ans 3 | jq -e '.error.message | test("to is one of play, pause")' >/dev/null \
+        && ok "media rows list every player (v0.176): the bar's first, the newest to start, with pause, next, previous and stop; then the older one under other players, its player a column and its own pause by its name; media_player asks that player alone, and a name no player has or a step that is no play or pause is refused" || bad "media every player" "$(head -c 900 "$H/m4.json") | $_ma | $(cut -c1-300 "$H/mcp.out")"
+    rm -f "$H/.local/state/spark-shell/media.players" "$H/m4.json"
     rm -f "$H/.local/bin/playerctl" "$HOME/players" "$HOME/players.asked"; printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/playerctl"; chmod +x "$H/.local/bin/playerctl"
     out=$(env -u DBUS_SESSION_BUS_ADDRESS SPARK_SHELL_NO_NOTIFY=1 sh "$SH" panel notifications --list 2>&1 | sed -n 2p)   # a runner has python3 and may have dbus-send: the switch, never PATH
     [ "$out" = "  notifications  python3 or dbus-send is not installed (spark-shell on desktop)	notifications show" ] && ok "notifications: what the server takes is not installed, said as the section's one row" || bad "notifications not installed" "$out"
