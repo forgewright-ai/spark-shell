@@ -77,7 +77,9 @@ while running stops the remaining steps; earlier changes are not undone.
 `spark-shell desktop keys` lists the desktop's keys as bound, and home's
 help lists them by subject. The bindings are named actions in
 `~/.config/spark-shell/desktop-keys.json` and, for home,
-`~/.config/spark-shell/home-keys.json`. The defaults:
+`~/.config/spark-shell/home-keys.json`. A key you give an action in
+desktop-keys.json wins over a default on the same key, which is then
+unbound. The defaults:
 
     Super+Return opens a terminal window.
     Super+Space opens home; held, it listens and types what you say.

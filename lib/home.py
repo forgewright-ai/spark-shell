@@ -38,7 +38,7 @@ def bindings(source, overrides):
     if not isinstance(overrides, dict):
         raise ValueError("desktop-keys.json must be an object of action: key")
     lines = source.splitlines()
-    known, seen, result = set(), {}, []
+    known, binds = set(), []
     action, scope, last = None, "default", None
     for i, line in enumerate(lines):
         stripped = line.strip()
@@ -67,17 +67,27 @@ def bindings(source, overrides):
                 known.add(action)
             key = chord(overrides.get(action, default.replace("$mod", "Super")))
             identity = (scope, "--release" in flags, key.lower())   # a press and its release share a key; two presses do not
-            if identity in seen:
-                raise ValueError("desktop key conflict: " + seen[identity] + " and " + action)
-            seen[identity] = action
-            lines[i] = line[:len(line) - len(line.lstrip())] + "bindsym " + flags + key + " " + command
+            binds.append((i, line[:len(line) - len(line.lstrip())], flags, key, command, action, identity))
             if "--release" not in flags:
-                result.append((action, key.replace("Mod4", "Super").replace("Mod1", "Alt")))
                 last = action
             action = None
     unknown = set(overrides) - known
     if unknown:
         raise ValueError("unknown desktop action: " + ", ".join(sorted(unknown)))
+    # a key you chose wins: a default action on it yields, both its halves unbound, and is in no list of the keys
+    yours = {identity: action for _, _, _, _, _, action, identity in binds if action in overrides}
+    yields = {action: yours[identity] for _, _, _, _, _, action, identity in binds if action not in overrides and identity in yours}
+    seen, result = {}, []
+    for i, indent, flags, key, command, action, identity in binds:
+        if action in yields:
+            lines[i] = indent + "# unbound: desktop-keys.json gives " + key + " to " + yields[action]
+            continue
+        if identity in seen:
+            raise ValueError("desktop key conflict: " + seen[identity] + " and " + action)
+        seen[identity] = action
+        lines[i] = indent + "bindsym " + flags + key + " " + command
+        if "--release" not in flags:
+            result.append((action, key.replace("Mod4", "Super").replace("Mod1", "Alt")))
     return "\n".join(lines) + "\n", result
 
 

@@ -8,6 +8,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "lib"))   # the helpers import each other by name
@@ -30,10 +31,30 @@ class HomeTest(unittest.TestCase):
         self.assertEqual(len([k for k, _ in pairs if k == "home.open"]), 1)   # the release binding is the same action, listed once
         self.assertIn("bindsym --no-repeat Mod4+F3 exec", rendered)
         self.assertIn("bindsym --release Mod4+F3 exec", rendered)   # a key the person chose moves both halves
-        for config in ({"home.open": "Super+Return"}, {"missing": "F1"}, {"home.open": "F1;exec bad"}):
+        for config in ({"home.open": "Super+F3", "terminal.open": "Super+F3"}, {"missing": "F1"}, {"home.open": "F1;exec bad"}):
             with self.assertRaises(ValueError):
                 home.bindings(template, config)
         self.assertEqual(home.chord("Super+Alt+Space"), home.chord("Alt+Mod4+space"))
+
+    def test_a_key_of_yours_takes_it_from_a_default(self):
+        # v0.176: a key your desktop-keys.json gives an action wins; the default on it yields, unbound and not in help
+        template = (REPO / "template/.config/sway/config").read_text()
+        rendered, pairs = home.bindings(template, {"desktop.desktop-pad-keys": "Super+Shift+f", "home.open": "Super+Return"})
+        keys = dict(pairs)
+        self.assertEqual(keys["desktop.desktop-pad-keys"], "Super+Shift+f")
+        self.assertEqual(keys["home.open"], "Super+Return")
+        self.assertNotIn("desktop.desktop-window-max", keys)
+        self.assertNotIn("terminal.open", keys)
+        binds = [line.strip() for line in rendered.splitlines() if line.strip().startswith("bindsym ")]
+        self.assertIn("bindsym Mod4+Shift+f exec @REPO@/spark-shell desktop pad keys", binds)
+        self.assertFalse([b for b in binds if b.endswith("desktop window toggle") or b == "bindsym Mod4+Return exec $term"])
+        with tempfile.TemporaryDirectory() as d:   # help, from the template with your desktop-keys.json
+            Path(d, "spark-shell").mkdir()
+            Path(d, "spark-shell", "desktop-keys.json").write_text('{"desktop.desktop-pad-keys": "Super+Shift+f"}')
+            with mock.patch.dict(os.environ, {"XDG_CONFIG_HOME": d}), mock.patch.object(home.compositor, "config_loaded", return_value=None):
+                said = home.configured(str(REPO / "template/.config/sway/config"), str(Path(d, "no-sway-config")))
+        self.assertEqual(said["desktop.desktop-pad-keys"], "Super+Shift+f")
+        self.assertNotIn("desktop.desktop-window-max", said)
 
     def test_help_reads_the_keys_as_sway_binds_them_with_its_includes(self):
         # v0.176: help says what each action is bound to now; sway reads an include where it stands, the newest
