@@ -138,12 +138,12 @@ sys=$(dirname "$(command -v uname)"):/usr/bin:/bin   # the system's tools alone;
 # sh test/shell_test.sh --parallel   every part at once, a process each, the
 #                                     logs printed whole as they end: CI's way
 # The parts are cut by time (section 19 in two, at the login screen; 24 apart from 24b and 25, as the theme part ran past
-# CI's 18 minutes on Arch, v0.174.1), so the longest takes a quarter of the whole: four processors run eight parts in
-# about the time of the longest. A section's state carries only to the next section of the same part. A Mac's runner
-# has three processors, and five processes at once is what it ran well: seven made a test that waits on a process end
-# the suite there, twice in three runs. Three pairs share one.
-PARTS="base layout console screen bar providers theme state"
-[ "$(uname -s)" != Darwin ] || PARTS="base+layout console screen bar+providers theme+state"
+# CI's 18 minutes on Arch, v0.174.1, and 24 in two, v0.176.3), so the longest takes a quarter of the whole: four
+# processors run nine parts in about the time of the longest. Each part says its seconds at its end. A section's state
+# carries only to the next section of the same part. A Mac's runner has three processors, and five processes at once is
+# what it ran well: seven made a test that waits on a process end the suite there, twice in three runs. Parts share one.
+PARTS="base layout console screen bar providers theme art state"
+[ "$(uname -s)" != Darwin ] || PARTS="base+layout console screen bar+providers theme+art+state"
 sections_of() {   # sections_of PART -- the sections a part holds
     case $1 in
         base) echo "1 2 3 4 5 8 9 10 13 14" ;;
@@ -155,16 +155,24 @@ sections_of() {   # sections_of PART -- the sections a part holds
         providers) echo "21 22 22b 23" ;;
         bar+providers) echo "20 21 22 22b 23" ;;
         theme) echo "24" ;;
+        art) echo "24a" ;;
         state) echo "24b 25" ;;
-        theme+state) echo "24 24b 25" ;;
+        theme+art+state) echo "24 24a 24b 25" ;;
         *) return 1 ;;
     esac
 }
+_part=''; _t0=$(date +%s)
 case ${1:-} in
     '') SECTIONS=all ;;
     --part)
-        SECTIONS=$(sections_of "${2:-}") || { echo "shell_test: no part named '${2:-}' (the parts: $PARTS)" >&2; exit 2; } ;;
-    --parallel)
+        SECTIONS=$(sections_of "${2:-}") || { echo "shell_test: no part named '${2:-}' (the parts: $PARTS)" >&2; exit 2; }
+        _part=$2 ;;
+    --parallel)   # --parallel [PART...]: the parts named, else all; CI's Arch row runs them in two jobs (v0.176.3)
+        shift
+        if [ $# -gt 0 ]; then
+            for p in "$@"; do sections_of "$p" >/dev/null || { echo "shell_test: no part named '$p' (the parts: $PARTS)" >&2; exit 2; }; done
+            PARTS=$*
+        fi
         logs=$(mktemp -d); pids=
         for p in $PARTS; do
             sh "$0" --part "$p" > "$logs/$p.log" 2>&1 &
@@ -10370,6 +10378,20 @@ PY
     rc=0; out=$(sh "$SH" desktop wallpaper skyline 2>&1) || rc=$?
     [ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: the wallpaper is a theme word now: spark-shell theme wallpaper skyline' ] && ok "desktop wallpaper: one line to the theme word" || bad "desktop wallpaper moved" "rc=$rc $out"
 fi
+
+fi
+
+# --- 24a. the theme's rows in the dialog, art families, screens and idle, the update and the gallery: apart from 24, which
+# alone took half of CI's 18 minutes on Arch (v0.176.3). The same start as 24; the themes are made again just below
+if want 24a; then
+fresh
+desktop_stubs
+export SPARK_SHELL_NO_APPLY=1 SPARK_SHELL_MAC_FONTS=Menlo-Regular
+SEP=$(printf '\302\267')
+theme_fixture '#ff5555'
+mkdir -p "$HOME/.config/spark-shell"; printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
+cfg=$HOME/.config/spark-shell/config; st_dir=$HOME/.local/state/spark-shell; th_dir=$HOME/.config/spark-shell/themes
+sh "$SH" on --yes >/dev/null 2>&1
 # the dialog's theme section: saved, back, the palettes with their drawings, the wallpaper row that opens the list, the text size; the wallpaper list as a resource
 printf 'DESKTOP=sway\nTHEME=nord\nWALLPAPER=default\n' > "$cfg"; rm -rf "$st_dir/theme.history" "$st_dir/looks" "$th_dir"
 sh "$SH" theme nord >/dev/null 2>&1; sh "$SH" theme save desk >/dev/null 2>&1; sh "$SH" theme dracula >/dev/null 2>&1
@@ -12551,5 +12573,6 @@ rm -rf "$voice"
 fi
 
 _ended=1
+[ -z "$_part" ] || printf 'shell_test: the %s part took %s s\n' "$_part" "$(( $(date +%s) - _t0 ))"   # where CI's time goes, part by part
 printf '%s\n' "shell_test: $pass ok, $fail failed"
 [ "$fail" -eq 0 ]

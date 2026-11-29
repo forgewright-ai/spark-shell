@@ -275,12 +275,22 @@ jobs:
           python3 test/bluetooth_test.py
           python3 test/provider_acceptance.py
   arch:
-    # the same suite where the tools come from pacman
+    # the same suite where the tools come from pacman, its parts in two runners (v0.176.3): with bash as sh the whole
+    # suite on one ran near its 18-minute cut, and past it in 11 of 69 runs. The four tests after the suite go with
+    # the half that ends first
     needs: [lint, plan, pins]
     if: ${{ !cancelled() && needs.lint.result == 'success' && needs.pins.result == 'success' && contains(format(' {0} ', needs.plan.outputs.jobs), ' arch ') }}
     runs-on: ubuntu-latest
     container: archlinux:latest   # zizmor: ignore[unpinned-images] a rolling distro: latest is the only Arch there is, and -Syu moves it to today anyway
     timeout-minutes: 25   # the full shell and native provider suites need time for cleanup too
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - parts: base layout console bar
+            more: ''
+          - parts: screen providers theme art state
+            more: 'yes'
     steps:
       - run: pacman -Syu --noconfirm --needed python git diffutils jq openssh >/dev/null   # ssh-keygen: a release tag's signature
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
@@ -288,13 +298,18 @@ jobs:
           persist-credentials: false
       - name: every package name of distro/arch.env exists on Arch (nothing installed)
         run: pacman -Sp --needed $(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p; s/^PKG_SOUND=//p; s/^PKG_LOGIN=//p' distro/arch.env) >/dev/null
-      - name: the suite in a throwaway HOME
+      - name: the suite in a throwaway HOME, its half of the parts
+        env:
+          PARTS: ${{ matrix.parts }}
+          MORE: ${{ matrix.more }}
         run: |
-          timeout --foreground 1080 sh test/shell_test.sh --parallel   # only the suite told to stop, so its parts still run when it lists them; cut short at 18 minutes, before the job's 25, so the parts say where they are
-          python3 test/apps_test.py
-          python3 -I test/install_test.py
-          python3 test/bluetooth_test.py
-          python3 test/provider_acceptance.py
+          timeout --foreground 1080 sh test/shell_test.sh --parallel $PARTS   # only the suite told to stop, so its parts still run when it lists them; cut short at 18 minutes, before the job's 25, so the parts say where they are
+          if [ -n "$MORE" ]; then
+              python3 test/apps_test.py
+              python3 -I test/install_test.py
+              python3 test/bluetooth_test.py
+              python3 test/provider_acceptance.py
+          fi
   void:
     # the third family: xbps (glibc), the desktop's names too. xbps itself
     # first: a rolling distro refuses every install while xbps is behind.
