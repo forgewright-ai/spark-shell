@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.176.3
+
+- Before the pad starts, a title shows close, minimize and fill. It no
+  longer shows tile-or-float after fill, so the title does not move when
+  the pad starts and draws that button at the right end.
+- Home floats when it opens with the focus in a floating group, such as a
+  floating window split with Super+v. It opened tiled inside the group.
+- In the dialog, every row's options start at one column. A setting with a
+  long name, such as app icons (the tray), puts it on two lines.
+- A row with no value, such as new reminder, no longer pushes the values
+  of the rows beside it to the right.
+- A list moved to its selected row starts on a whole row, and keeps a gap
+  above the message line under it.
+- About and the clock settings are lists of rows like the other pages, and
+  a wide window shows a page for the selected row.
+- Settings shows idle and lock in minutes, as the display page does.
+- A wide window shows the first app when none is selected. A note's page
+  no longer shows text written for the model.
+- Fewer cut words: shorter help rows, two lines for the gallery's
+  description, a page's subtitle and the notes under power, and "no tool
+  answers" on the wi-fi page. The screen map cuts a long screen name in
+  its middle, so its number stays.
+- The dialog is 0.176.3.
+- CI runs the Arch suite on two runners, and the theme tests are two
+  parts. Each part prints its time.
+
 ## v0.176.2
 
 - Tile-or-float stands at the right end of every title, as far from the
