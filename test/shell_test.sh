@@ -8675,6 +8675,12 @@ _hk=$(jq -c '[.rows[] | select(.id | startswith("about:key:")) | [.text, .key]]'
     && [ "$(printf '%s' "$_hk" | jq -r 'map(select(.[0] == "focus a window"))[0][1]')" = 'Super+Right Up Down' ] \
     && ok "provide about: help reads ~/.config/sway/config and its config.d, a key rebound there or in the config shows its new key (maximize, the terminal), an action unbound leaves help, a key another binding took leaves its row" || bad "help keys from the sway config" "$_hk"
 rm -rf "$HOME/.config/sway"
+# a desktop-keys.json it cannot read, and a sway config that binds none of the actions: help shows the template's keys
+aboutkeys() { printf '%s\n' "$(rq 1 resources/read '{"uri":"spark-shell://about/rows"}')" | sh "$SH" provide about | jq -r 'select(.id == 1) | .result.contents[0].text' | jq -r '[.rows[] | select(.id | startswith("about:key:")) | .key] | "\(length) \(.[6])"'; }
+mkdir -p "$HOME/.config/spark-shell/desktop-keys.json"; _hk1=$(aboutkeys); rmdir "$HOME/.config/spark-shell/desktop-keys.json"
+mkdir -p "$HOME/.config/sway"; : > "$HOME/.config/sway/config"; _hk2=$(aboutkeys); rm -rf "$HOME/.config/sway"
+[ "$_hk1" = '24 Super+Shift+f' ] && [ "$_hk2" = '24 Super+Shift+f' ] \
+    && ok "provide about: help's keys are the template's when desktop-keys.json cannot be read or the sway config binds none of them, never none (v0.176)" || bad "help keys fallback" "[$_hk1] [$_hk2]"
 sh "$SH" desktop keys | grep -v '^[A-Za-z0-9_+]* [a-z][a-z0-9.-]*\.$' > "$H/keys.odd" || :
 [ ! -s "$H/keys.odd" ] && ok "desktop keys: each sentence opens with one combo and a verb (the about's two columns)" || bad "key sentences" "$(cat "$H/keys.odd")"
 if [ "$(uname -s)" = Darwin ]; then

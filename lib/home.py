@@ -205,20 +205,37 @@ def chips(keys):
     return out
 
 
+def template_text(template):
+    return re.sub(r"(?m)^@[A-Z_]+@.*$", "", Path(template).read_text())   # a line a render keeps or drops (the bar's) is none of the keys
+
+
 def configured(template, config):
     """The keys bound now: by the config the compositor loaded, else the config file, else the template with your
     desktop-keys.json."""
     loaded = compositor.config_loaded()
     if loaded is not None:
         return bound(loaded, config)
-    if Path(config).is_file():
-        return bound(Path(config).read_text(errors="replace"), config)
-    text = re.sub(r"(?m)^@[A-Z_]+@.*$", "", Path(template).read_text())   # a line a render keeps or drops (the bar's) is none of the keys
+    try:
+        if Path(config).is_file():
+            return bound(Path(config).read_text(errors="replace"), config)
+    except OSError:
+        pass   # a config it cannot read: the template's keys, as below
+    text = template_text(template)
     try:
         text = bindings(text, read_overrides())[0]
-    except ValueError:
-        pass   # desktop-keys.json the render refuses too: the template's own keys
+    except (ValueError, OSError):
+        pass   # desktop-keys.json the render refuses too, or one it cannot read: the template's own keys
     return bound(text, template)
+
+
+def help_said(template, config, rows):
+    """help's desktop rows by the keys bound now; where those say none, or cannot be read, the template's own keys,
+    never no keys at all."""
+    try:
+        said = list(help_rows(rows, configured(template, config)))
+    except (ValueError, OSError, subprocess.SubprocessError):
+        said = []
+    return said or list(help_rows(rows, bound(template_text(template), template)))
 
 
 def help_rows(rows, keys):
@@ -394,8 +411,7 @@ def main(argv):
             for action, key in keys:
                 print(key + " " + action + ".")
     elif command == "help":
-        keys = configured(source, rest[0])
-        for row in help_rows([r for r in sys.stdin.read().splitlines() if r], keys):
+        for row in help_said(source, rest[0], [r for r in sys.stdin.read().splitlines() if r]):
             print(row)
     else:
         raise ValueError("expected open, render, keys, map or help")
