@@ -69,7 +69,7 @@ titlebar_border_thickness 1
 titlebar_padding 12 4
 title_align left
 floating_modifier $mod normal
-# key: The buttons at a title's left end close, minimize, and fill the screen.
+# key: The buttons at a title's left end close, minimize, fill the screen, and float or tile.
 for_window [shell=".*"] title_format "@BAND_GLYPHS@@BAND_MIC@@BAND_TITLE@"
 # The terminal's band: terminal, then the folder the prompt is in (the prompt hook titles it)
 for_window [app_id="@TERM_APPS@"] title_format "@BAND_GLYPHS@@BAND_MIC@@BAND_TERM_TITLE@"

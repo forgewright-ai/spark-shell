@@ -329,6 +329,8 @@ pub struct App {
     deco_press: Option<(i64, Glyph)>,
     /// The button under the pointer, and the title each window was last given.
     deco_hover: Option<(i64, Glyph)>,
+    /// Where the pointer last stood on a glyph surface: its screen and its point, for the bands that move under it.
+    deco_at: Option<(usize, (f64, f64))>,
     sent: HashMap<i64, String>,
     /// The mic as the voice state last said.
     voice: Mic,
@@ -429,6 +431,7 @@ impl App {
             bands: vec![],
             deco_press: None,
             deco_hover: None,
+            deco_at: None,
             sent: HashMap::new(),
             voice: Mic::default(),
             history: History::default(),
@@ -1050,6 +1053,7 @@ impl App {
         if bands != self.bands {
             self.bands = bands;
             self.deco_dirty = true;
+            self.deco_recheck();
         }
         self.title_sync();
         self.history.seed(&crate::order::in_sight(&tree));

@@ -33,7 +33,12 @@ and with none, Enter, a click on the window in focus, held keys taking one
 step, Super+arrow from a floating half to the tile behind it and back, and
 on a second screen of another size two quick taps sending a window there
 (floating, over the whole screen, tiled, and from the pad) while one tap
-acts on its own screen. Needs sway, swaymsg, foot, wtype and python3."""
+acts on its own screen. Then float or tile (v0.176), the second screen turned to 1200x1920: a foot that
+asks for 1100 by 1350 floats at that size there, centered, and fits the 1920x1080 screen moved by a key, by
+sway itself (the pad has it fit) and from the pad; tiled again a window goes back to the spot it left and floats
+again at the size it had; placing one of two tiles leaves the other where it stood, free. With a pad build and
+grim, the tile-or-float button on a title: a click floats the window and its sign says so in the same cells,
+and dragged by its title the window takes the button along. Needs sway, swaymsg, foot, wtype and python3."""
 import json
 import os
 from pathlib import Path
@@ -665,7 +670,159 @@ def main():
             ok(settle(lambda: not parked(d) and screen_of(d) == second and focused() == d and pad_keys() is None and at(d, "left half", there())),
                "the pad's entry and Super+Ctrl+Right twice quickly: the window back on the screen at the right, at its place, with the keyboard (v0.175)",
                (workspace_of(d).get("name"), pad_keys(), focused()))
+        # float or tile (v0.176), the screen at the right turned to 1200x1920: a window floats at its app's own size where
+        # that fits its screen's area, else as large as fits, centered there; it fits the 1920x1080 screen moved by a key,
+        # by sway itself and from the pad
+        msg("output %s mode 1200x1920 position 1920 0" % second)
+        time.sleep(1)
+        msg("focus output %s" % second)
+        msg("workspace tall")
+
+        def open_sized(w, h):   # a foot that asks for a size of its own, as an app that remembers the one it had
+            before = footed()
+            children.append(subprocess.Popen(["foot", "-w", "%dx%d" % (w, h)], env=env, cwd=root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+            ident = wait_for(lambda: next(iter(footed() - before), None), "a new foot window")
+            time.sleep(1.2)
+            return ident
+
+        def centered_in(box, area, want=None):   # no larger than the area, in its middle; at want's size where given, a foot a cell short of it
+            x, y, w, h = box
+            ax, ay, aw, ah = area["x"], area["y"], area["width"], area["height"]
+            sized = want is None or (want[0] - want[0] // 8 <= w <= want[0] + 2 and want[1] - want[1] // 8 <= h <= want[1] + 2)
+            return sized and w <= aw + 2 and h <= ah + 2 and abs(x + w / 2 - (ax + aw / 2)) <= 24 and abs(y + h / 2 - (ay + ah / 2)) <= 24
+
+        tall = open_sized(1100, 1350)
+        n = node(tall)
+        own = (n["geometry"]["width"] + n["rect"]["width"] - n["window_rect"]["width"],
+               n["geometry"]["height"] + n["rect"]["height"] - n["window_rect"]["height"] + n["deco_rect"]["height"])
+        key("float", tall)
+        ok(node(tall)["type"] == "floating_con" and own[1] > 1080 and centered_in(rect(node(tall)), workspace_of(tall)["rect"], own),
+           "on the turned screen a foot that asked for 1100 by 1350 floats at its own size, centered (v0.176)", (own, rect(node(tall)), workspace_of(tall)["rect"]))
+        msg("[con_id=%d] focus" % tall)
+        time.sleep(0.3)
+        spark("desktop", "window", "move", "left")
+        ok(settle(lambda: screen_of(tall) == "HEADLESS-1" and centered_in(rect(node(tall)), workspace_of(tall)["rect"])),
+           "Super+Shift+Left to the 1920x1080 screen: no taller than its area, centered (v0.176)", (rect(node(tall)), workspace_of(tall)["rect"]))
+        if pad:   # sway moves it itself: the pad has it fit
+            msg("[con_id=%d] move container to output %s" % (tall, second))
+            settle(lambda: screen_of(tall) == second)
+            msg("[con_id=%d] resize set width 1100 px height 1600 px" % tall)
+            time.sleep(0.6)
+            msg("[con_id=%d] move container to output HEADLESS-1" % tall)
+            ok(settle(lambda: screen_of(tall) == "HEADLESS-1" and centered_in(rect(node(tall)), workspace_of(tall)["rect"]), 8),
+               "1600 tall, moved by sway itself to the 1920x1080 screen: the pad has it fit there, centered (v0.176)", (rect(node(tall)), workspace_of(tall)["rect"]))
+        msg("[con_id=%d] move container to output %s" % (tall, second))
+        settle(lambda: screen_of(tall) == second)
+        msg("[con_id=%d] resize set width 1100 px height 1600 px" % tall)
+        time.sleep(0.6)
+        key("min", tall)
+        msg("focus output HEADLESS-1")
+        key("restore", tall)
+        ok(settle(lambda: not parked(tall) and screen_of(tall) == "HEADLESS-1" and centered_in(rect(node(tall)), workspace_of(tall)["rect"])),
+           "minimized on the turned screen at 1600 tall and brought back on the other: as large as fits, centered (v0.176)", (rect(node(tall)), workspace_of(tall)["rect"]))
+        key("min", tall)
+
+        # tiled again it goes back to the spot it left, and it floats again at the size it had (v0.176)
+        msg("workspace spots")
+        sa, sb, sc = open_foot(), open_foot(), open_foot()
+
+        def order():
+            return [k["id"] for k in workspace("spots")["nodes"]]
+
+        ok(order() == [sa, sb, sc], "three tiles side by side", order())
+        key("float", sb)
+        ok(node(sb)["type"] == "floating_con" and order() == [sa, sc], "the middle one floats", (node(sb)["type"], order()))
+        msg("[con_id=%d] resize set width 700 px height 450 px" % sb)
+        time.sleep(0.6)
+        kept = rect(node(sb))
+        msg("[con_id=%d] focus" % sc)   # the focus elsewhere: sway alone would tile it beside this one
+        time.sleep(0.3)
+        key("float", sb)
+        ok(settle(lambda: node(sb)["type"] == "con" and order() == [sa, sb, sc]), "tiled again it goes back to the spot it left, between the two (v0.176)", order())
+        key("float", sb)
+        ok(node(sb)["type"] == "floating_con" and centered_in(rect(node(sb)), workspace("spots")["rect"], kept[2:]),
+           "floated again: the size it had the last time it floated, centered (v0.176)", (kept, rect(node(sb))))
+
+        # placing one of two tiles leaves the other where it stood, free, its prompt in sight (v0.176)
+        msg("workspace free")
+        fx, fy = open_foot(), open_foot()
+        was = rect(node(fy))
+        msg("[con_id=%d] focus" % fx)
+        time.sleep(0.3)
+        key("up")
+        ok(settle(lambda: node(fy)["type"] == "floating_con" and all(abs(a - b) <= 2 for a, b in zip(rect(node(fy)), was))
+                  and fills(rect(node(fx)), places(workspace("free")["rect"])["top left quarter"])
+                  and not any(m.startswith("_spark-shell.place.") for m in node(fy).get("marks", []))),
+           "Super+Ctrl+Up on the left of two tiles: it floats at its top left quarter and the other stays where it stood, free, not under it (v0.176)",
+           (was, rect(node(fy)), node(fy)["type"], rect(node(fx))))
         msg("output %s unplug" % second)
+        time.sleep(1)
+        if pad and shutil.which("grim"):
+            # the tile-or-float button (v0.176), fourth on every title: a click floats the window and its sign says so in the
+            # same cells; dragged by its title the window takes the button along, and a click there tiles it again
+            from voice_desktop_proof import glyphs   # noqa: E402  the ink of a box of the screen, a blank column apart
+            msg("focus output HEADLESS-1")
+            msg("workspace button")
+            w = open_foot()
+            time.sleep(1)
+
+            def band_marks(ident):   # the band's left end as the screen shows it, and its single glyphs: close, minimize, fill, tile-or-float
+                r, d = node(ident)["rect"], node(ident)["deco_rect"]
+                box = (r["x"] + 8, r["y"] - d["height"] + 2, 180, d["height"] - 4)
+                return box, [c for c in glyphs(env, box) if c[1] <= 14][:4]
+
+            def drag(x, y, dx, dy):   # a press on the title, the pointer moved with the button held, let go
+                def stamp():
+                    return int(time.monotonic() * 1000) & 0xffffffff
+                pointer.send(5, 1, stamp(), int(x), int(y), 1920, 1080)
+                pointer.send(5, 4)
+                pointer.sync()
+                pointer.send(5, 2, stamp(), 272, 1)
+                pointer.send(5, 4)
+                pointer.sync()
+                for i in range(1, 21):
+                    time.sleep(0.03)
+                    pointer.send(5, 1, stamp(), int(x + dx * i / 20), int(y + dy * i / 20), 1920, 1080)
+                    pointer.send(5, 4)
+                    pointer.sync()
+                pointer.send(5, 2, stamp(), 272, 0)
+                pointer.send(5, 4)
+                pointer.sync()
+                time.sleep(0.5)
+
+            settle(lambda: len(band_marks(w)[1]) == 4)   # the pad gives the new window its buttons a moment after it maps
+            tiled_box, tiled = band_marks(w)
+            ok(len(tiled) == 4, "a tiled window's band: close, minimize, fill and tile-or-float (v0.176)", tiled)
+
+            def cells(ident, marks):   # each button's pixels, from where the tiled band had its glyph, a pixel more at each side
+                r, d = node(ident)["rect"], node(ident)["deco_rect"]
+                y, h = r["y"] - d["height"] + 2, d["height"] - 4
+                out = []
+                for m in marks:
+                    g = "%d,%d %dx%d" % (r["x"] + 8 + m[0] - 2, y, m[1] + 4, h)
+                    out.append(subprocess.run(["grim", "-t", "ppm", "-g", g, "-"], env=env, capture_output=True).stdout)
+                return out
+
+            if len(tiled) == 4:
+                at_rest = cells(w, tiled)
+                click(tiled_box[0] + tiled[3][0] + tiled[3][1] / 2, tiled_box[1] + tiled_box[3] / 2)
+                ok(settle(lambda: node(w)["type"] == "floating_con"), "a click on tile-or-float floats the window (v0.176)", node(w)["type"])
+                time.sleep(0.6)
+                # read once, no wait: the floated window takes no lit button along from under the pointer, which stood still
+                afloat_box, afloat = band_marks(w)
+                now = cells(w, tiled)
+                ok(len(afloat) == 4 and all(abs(a[0] - b[0]) <= 1 for a, b in zip(afloat, tiled)) and now[:3] == at_rest[:3] and now[3] != at_rest[3],
+                   "its sign says it floats now, in the same cells: close, minimize and fill as they were, nothing on the band moves (v0.176)", (tiled, afloat))
+                r, d = node(w)["rect"], node(w)["deco_rect"]
+                before = rect(node(w))
+                drag(r["x"] + r["width"] * 3 // 4, r["y"] - d["height"] // 2, -260, 140)
+                after = rect(node(w))
+                ok(abs(after[0] - before[0] + 260) <= 8 and abs(after[1] - before[1] - 140) <= 8, "dragged by its title, the window moves", (before, after))
+                moved_box, moved = band_marks(w)
+                ok(len(moved) == 4, "and its buttons with it", moved)
+                if len(moved) == 4:
+                    click(moved_box[0] + moved[3][0] + moved[3][1] / 2, moved_box[1] + moved_box[3] / 2)
+                    ok(settle(lambda: node(w)["type"] == "con"), "a click on tile-or-float where it was dragged tiles it again (v0.176)", node(w)["type"])
     finally:
         for child in reversed(children):
             child.terminate()

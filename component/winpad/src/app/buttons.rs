@@ -99,6 +99,10 @@ impl App {
 
     /// The pointer on a glyph surface: the hand over a glyph; a press and a release on the same glyph act.
     pub(super) fn deco_pointer(&mut self, oi: usize, kind: &PointerEventKind, pos: (f64, f64)) {
+        self.deco_at = match kind {
+            PointerEventKind::Leave { .. } => None,
+            _ => Some((oi, pos)),
+        };
         match kind {
             PointerEventKind::Enter { serial } => {
                 if let Some(p) = self.pointer.as_mut() {
@@ -132,6 +136,14 @@ impl App {
                 }
             }
             _ => {}
+        }
+    }
+
+    /// The bands moved under a pointer that stood still: the button under it is the one there now. A window that a
+    /// click floated, or that a key moved, takes no lit button along to where the pointer is not (v0.176).
+    pub(super) fn deco_recheck(&mut self) {
+        if let Some((oi, pos)) = self.deco_at {
+            self.deco_hover = if oi < self.outs.len() { self.glyph_at(oi, pos) } else { None };
         }
     }
 
