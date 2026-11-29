@@ -6,7 +6,7 @@
     theme          tokyonight-night · size 12               
                                                             
   network                                                   
-    Bluetooth      MAJOR V                                  
+    bluetooth      MAJOR V                                  
                                                             
   spark                                                     
     voice input    click the mic                            

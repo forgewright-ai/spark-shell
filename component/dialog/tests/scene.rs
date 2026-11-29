@@ -866,6 +866,36 @@ fn a_setting_is_one_row_its_options_side_by_side() {
     assert!(a.reply.as_ref().is_some_and(|r| r.text.contains("stopped")), "{:?}", a.reply);
 }
 
+/// A module of the bar's page (v0.176.1): one with a level (hidden, shown, pinned, gauge) draws its options as one
+/// without does (hidden, shown). Its provider said "pinned with gauge", over the twelve letters a value may have, and
+/// the row drew none, the vitals' too.
+#[test]
+fn a_bar_module_with_a_level_draws_its_options() {
+    let mut a = home();
+    let mut p = Provider::new("bar");
+    p.ready = true;
+    let module = |name: &str, level: bool| {
+        let v: Vec<&str> = if level { vec!["hidden", "shown", "pinned", "gauge"] } else { vec!["hidden", "shown"] };
+        let values: Vec<_> = v.iter().map(|s| json!({"shown": s, "sent": s})).collect();
+        json!({"id": format!("bar:row:module-{name}"), "sign": "blank", "text": name, "tool": null, "group": "power and health",
+            "step": {"values": values, "at": 1, "set": {"name": "bar_module", "arguments": {"name": name}}, "key": "to", "words": ["less", "more"]},
+            "place": {"up": {"name": "bar_move", "arguments": {"name": name, "to": "left"}}, "down": {"name": "bar_move", "arguments": {"name": name, "to": "right"}}}})
+    };
+    p.rows = spark_dialog::model::rows(&json!({"title": "bar", "rows": [module("bat", false), module("cpu", true)]}).to_string()).unwrap();
+    let tool = |n: &str, props: serde_json::Value| json!({"name": n, "title": n, "description": n, "inputSchema": {"type": "object", "properties": props}, "annotations": {"destructiveHint": false}});
+    p.tools = spark_dialog::model::tools(&json!({"tools": [
+        tool("bar_module", json!({"name": {"type": "string", "enum": ["bat", "cpu"]}, "to": {"type": "string", "enum": ["hidden", "shown", "pinned", "gauge"]}})),
+        tool("bar_move", json!({"name": {"type": "string"}, "to": {"type": "string"}}))]}));
+    a.providers = vec![p];
+    a.view = View::Section(0);
+    a.came_from = vec![View::Home];
+    (a.in_list, a.sel) = (true, 0);
+    let s = scene(&mut a, 600.0, 800.0);
+    let opts = |row: usize| s.hits.iter().filter(|h| matches!(h.target, Target::Option(r, _) if r == row)).count();
+    assert_eq!(opts(0), 2, "the battery: hidden and shown");
+    assert_eq!(opts(1), 4, "the processor: hidden, shown, pinned and gauge");
+}
+
 /// The bar's sizes as its provider lists them (v0.166): auto first, with its own size, then every size from 6 to 40.
 fn bar_sizes() -> Vec<serde_json::Value> {
     std::iter::once(json!({"shown": "auto 11", "sent": "auto"}))

@@ -457,7 +457,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                    elif $s == "bar" and .id == "bar:row:tray" then .switch = {on: ($tray == "yes"), turn_on: {name: "bar_tray", arguments: {state: "on"}}, turn_off: {name: "bar_tray", arguments: {state: "off"}}}
                    elif $s == "bar" and $barmods[.id] != null then   # a module: how much of it the bar shows, a value; where it stands, a move (v0.171)
                      $barmods[.id] as $m | (if $m.level then ["hidden", "shown", "pinned", "gauge"] else ["hidden", "shown"] end) as $v
-                     | .step = {values: [$v[] | {shown: (if . == "gauge" then "pinned with gauge" else . end), sent: .}], at: (($v | index($m.value)) // 1), set: {name: "bar_module", arguments: {name: $m.name}}, key: "to", words: ["less", "more"]}
+                     | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($m.value)) // 1), set: {name: "bar_module", arguments: {name: $m.name}}, key: "to", words: ["less", "more"]}
                      | (if $m.movable then .place = {up: {name: "bar_move", arguments: {name: $m.name, to: "left"}}, down: {name: "bar_move", arguments: {name: $m.name, to: "right"}}} else . end)
                    elif ($s == "mouse" or $s == "touchpad") and .id == ($s + ":row:speed") then   # the speed in words, a value of your own kept among them
                      ($input[($s | ascii_upcase) + "_SPEED"] | tonumber? // 0) as $cur | (([-1, -0.5, 0, 0.5, 1] + [$cur]) | unique) as $v

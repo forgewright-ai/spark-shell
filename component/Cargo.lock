@@ -987,7 +987,7 @@ dependencies = [
 
 [[package]]
 name = "spark-dialog"
-version = "0.176.0"
+version = "0.176.1"
 dependencies = [
  "calloop",
  "gif",

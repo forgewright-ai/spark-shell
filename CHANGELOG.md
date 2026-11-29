@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.176.1
+
+- Home's bar page shows hidden, shown, pinned and gauge on every module with
+  a level: brightness, microphone, volume, Wi-Fi signal, CPU, memory,
+  temperature and disk. Since v0.171 those rows showed no options, as one
+  of them, "pinned with gauge", was longer than a value may be.
+- wi-fi and bluetooth start lowercase, like every other label.
+- The bar page says wired network, now playing, and time and notifications
+  for its group of the time.
+- The dialog is 0.176.1.
+
 ## v0.176
 
 - The bar can show CPU, memory, temperature and disk under power and

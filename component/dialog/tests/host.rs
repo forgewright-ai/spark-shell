@@ -1031,7 +1031,7 @@ fn the_home_is_six_places_and_settings_holds_the_sections_that_run() {
     at_row(&mut app, View::Home, SETTINGS_DEST);
     app.enter();
     assert_eq!(app.view, View::Dest(SETTINGS_DEST));
-    assert_eq!(names(&app), vec!["sound", "Wi-Fi", "connections"]);
+    assert_eq!(names(&app), vec!["sound", "wi-fi", "connections"]);
     at_row(&mut app, View::Dest(SETTINGS_DEST), 1);
     app.enter();
     assert_eq!(app.view, View::Section(2), "a setting opens its section");
