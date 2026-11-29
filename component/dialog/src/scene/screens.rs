@@ -6,7 +6,7 @@ use super::{Area, Metrics, Pen, Target, Tones};
 use crate::app::App;
 use crate::display::screens::{Fit, Map, Screen};
 use crate::draw::{Rgb, Size, Step};
-use crate::scrub::{cells, cut};
+use crate::scrub::{cells, cut_middle};
 
 /// The map's row, in the sheets' pixels: a share of the list's height, between these two.
 const SHARE: f64 = 0.32;
@@ -78,10 +78,11 @@ fn screen(m: &Metrics, t: &Tones, s: &Screen, b: Boxed, lit: bool, ink: &Ink) ->
     };
     // the name, and the word after it where both fit; else the word under the name, where two lines do
     let room = ((w - 2.0 * m.px(IN)) / m.sw).floor().max(0.0) as usize;
+    // cut in its middle, so the end that tells two screens apart stays (v0.176.3: "HEADLES..." for both)
     let name = if cells(&s.text) <= room {
         s.text.clone()
     } else if room > 3 {
-        format!("{}\u{2026}", cut(&s.text, room - 1))
+        cut_middle(&s.text, room)
     } else {
         String::new()
     };

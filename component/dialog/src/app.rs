@@ -2289,10 +2289,10 @@ impl App {
             ("files", "new folder", k(HintKey::New)),
             ("files", "move to trash", k(HintKey::Trash)),
             ("files", "copy path", k(HintKey::CopyPath)),
-            ("files", "open the second pane, or go to the other", k(HintKey::Pane)),
+            ("files", "open or switch panes", k(HintKey::Pane)),
             (
                 "files",
-                "sort by name, kind, date or size; again reverses",
+                "sort by name, kind, date, size",
                 self.cfg.keys.labels(
                     &[
                         crate::files::SortBy::Name,
@@ -2323,7 +2323,7 @@ impl App {
             ),
             (
                 "bar",
-                "move the lit module, and from its group's end the group",
+                "move the lit module or its group",
                 self.cfg.keys.labels(&[Side::Above, Side::Below].map(HintKey::Place)),
             ),
             (

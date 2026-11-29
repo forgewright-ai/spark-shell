@@ -24,8 +24,8 @@
     new folder                                        F7    
     move to trash                                     F8    
     copy path                                     Ctrl+C    
-    open the second pane, or go to the other    Ctrl+Tab    
-    sort by name, kind, date or…        Ctrl+F3 F4 F5 F6    
+    open or switch panes                        Ctrl+Tab    
+    sort by name, kind, date, size      Ctrl+F3 F4 F5 F6    
                                                             
   view                                                      
     zoom in, zoom out, fit                       +  -  0    

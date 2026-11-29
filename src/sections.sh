@@ -9,7 +9,7 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
             else echo "$(panel_col printers)native print service unavailable"; fi ;;
         lan) _l=$(bar_lan); case $_l in up*) echo "$(panel_col lan)up $PANEL_SEP ${_l#up }" ;; down) echo "$(panel_col lan)$PANEL_WARN down: no carrier on the wire" ;; *) echo "$(panel_col lan)no wire" ;; esac ;;
         wifi) _t=$(wifi_tool); _c=$(wifi_connected); _w=$(bar_wifi)
-            if [ -z "$_t" ]; then echo "$(panel_col wifi)no tool answers (nmcli, iwctl or wpa_cli)"
+            if [ -z "$_t" ]; then echo "$(panel_col wifi)no tool answers"
             elif [ -z "$_c" ]; then echo "$(panel_col wifi)not connected"
             else case $_w in *' '*) _a=${_w#* } ;; *) _a='' ;; esac; echo "$(panel_col wifi)$(panel_bars "${_w%% *}") $_c${_a:+ $PANEL_SEP $_a}"; fi ;;
         bt) _b=$(bar_bt); case $_b in name*) echo "$(panel_col bt)$PANEL_DOT ${_b#name }" ;; on) echo "$(panel_col bt)on $PANEL_SEP nothing connected" ;; off) echo "$(panel_col bt)off" ;; *) echo "$(panel_col bt)no controller" ;; esac ;;
@@ -152,7 +152,7 @@ panel_rows_lan() {   # the first wired interface: its settings row, then the add
 panel_rows_wifi() {   # the network in use, the ones around (the saved and, unless full, the strongest three) and the saved ones to forget
     [ -n "$(wifi_tool)" ] || {
         if _package=$(wifi_offer); then printf -- '-\tinstall the native network manager\tsetup\n'
-        else printf -- '-\tno tool answers for Wi-Fi (nmcli, iwctl or wpa_cli)\tshow\t||||none\n'; fi
+        else printf -- '-\tno tool answers for wi-fi (nmcli, iwctl or wpa_cli)\tshow\t||||none\n'; fi
         return 0
     }
     printf -- '-\tjoin a hidden network\thidden network\n'

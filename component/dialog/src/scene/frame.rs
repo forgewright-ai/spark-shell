@@ -189,6 +189,19 @@ pub(super) fn acts(app: &App, pen: &mut Pen, f: &Frame, acts: Vec<Act>, key: &st
     let mut rows = vec![];
     let mut targets = vec![];
     for a in acts {
+        // a note goes on under itself in the column's room (v0.176.3: power's key was cut)
+        if let Act::Note(n) = &a {
+            let room = f.acts.right - f.acts.left - m.px(STILL.pad) - m.px(12.0);
+            for line in crate::ui::wrap(n, (room / m.sw).floor().max(8.0) as usize) {
+                rows.push(Row {
+                    h: m.px(20.0),
+                    pick: None,
+                    k: K::Words(line, Size::Small, true, false),
+                });
+                targets.push(None);
+            }
+            continue;
+        }
         let (row, target) = match a {
             Act::Do { words, key, value, on, target } => (
                 Row {
@@ -658,6 +671,16 @@ pub(super) fn place(app: &App, pen: &Pen, f: &Frame, items: &[Item]) -> Look {
         "window" | "layout" => workspace(app, pen, p, r, room),
         _ => {
             let mut look = row(app, pen, p, r, room);
+            // the notes' tools are described for the model (what they do not save, which to use instead): a note's page
+            // is its facts and its lines, a new note says what it makes (v0.176.3)
+            if app.providers[p].label == "notes" {
+                let said = does(app, p, r);
+                look.body
+                    .retain(|b| !matches!(&b.k, K::Words(w, ..) if !w.is_empty() && said.contains(w.as_str())));
+                if r.page.is_none() && look.what.is_empty() && r.tool.as_ref().is_some_and(|t| t.name == "notes_new") {
+                    look.what = "a blank note, in the editor".into();
+                }
+            }
             if app.providers[p].label == "notes" && r.page.is_some() {
                 look.what = std::iter::once("a note".to_string())
                     .chain(r.columns.iter().filter(|c| !c.is_empty()).cloned())

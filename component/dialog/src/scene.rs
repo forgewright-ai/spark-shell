@@ -270,9 +270,14 @@ pub fn kind(app: &App) -> Kind {
         View::Section(_) | View::Help => kind_of(app, &app.list_items()),
         View::Dest(d) if d == crate::app::WORKSPACE_DEST || d == crate::app::CALENDAR_DEST => kind_of(app, &app.list_items()),
         View::Steps(_) if theme_steps(app) => kind_of(app, &app.list_items()),
+        View::About => kind_of(app, &app.list_items()),
+        View::Folder(_, ref uri) if uri.as_str() == CLOCK => kind_of(app, &app.list_items()),
         _ => Kind::Grid,
     }
 }
+
+/// The Calendar's clock settings: a place's rows, as the Calendar's own (v0.176.3: the grid's lines, none lit).
+const CLOCK: &str = "spark-shell://clock/rows/settings";
 
 /// The steps of a theme's row (rename, duplicate, delete): a page as the theme's other lists are (v0.172; they stood
 /// in the grid's tight lines under pages of rows).
@@ -307,6 +312,9 @@ fn kind_of(app: &App, items: &[Item]) -> Kind {
         View::Help if items.iter().all(known) => Kind::Place,
         View::Dest(d) if d == crate::app::WORKSPACE_DEST && items.iter().all(known) => Kind::Place,
         View::Dest(d) if d == crate::app::CALENDAR_DEST && items.iter().all(known) => Kind::Calendar,
+        // About and the clock's settings in a place's rows (v0.176.3: the grid's 20 px lines)
+        View::About if items.iter().all(known) => Kind::Place,
+        View::Folder(_, ref uri) if uri.as_str() == CLOCK && items.iter().all(known) => Kind::Place,
         View::Steps(_) if theme_steps(app) && items.iter().all(known) => Kind::Page,
         _ => Kind::Grid,
     }
@@ -347,6 +355,7 @@ const PATH_RULE: f64 = 96.0;
 const FOOT: f64 = 48.0;
 const FOOT_LINE: f64 = 26.0;
 const STATUS: f64 = 28.0;
+const STATUS_AIR: f64 = 12.0;
 /// A window narrower than this shows an app's details as a page, not beside the list.
 const SPLIT_MIN: f64 = 600.0;
 /// A row's value, its control and its key stand this far from the list's edge at most: beside its name in a wide
@@ -434,9 +443,10 @@ impl Geo {
         let trial = app.trial_card().is_some();
         let status = k == Kind::Grid || trial || message(app, k).is_some();
         let top = if path { m.px(PATH_RULE) + 1.0 } else { m.px(HEAD) };
+        // a list cut at its bottom keeps air over the message (v0.176.3: its words stood 8 px under the cut row)
         let room = match (trial, status) {
             (true, _) => card::height(m),
-            (false, true) => m.px(STATUS),
+            (false, true) => m.px(STATUS) + if k == Kind::Grid { 0.0 } else { m.px(STATUS_AIR) },
             (false, false) => 0.0,
         };
         let bottom = (foot - room).max(top);
@@ -1286,6 +1296,20 @@ fn role(a: &crate::apps::Entry) -> String {
 }
 
 /// A provider's row as a row of one line.
+/// A row that only says something: muted, with no step, value, list or key of its own.
+fn note(r: &crate::model::Row) -> bool {
+    r.muted
+        && r.tool.is_none()
+        && r.more.is_empty()
+        && r.pick.is_none()
+        && r.children.is_none()
+        && r.step.is_none()
+        && r.switch.is_none()
+        && r.columns.is_empty()
+        && r.key.is_none()
+        && r.map.is_none()
+}
+
 fn of_row(r: &crate::model::Row) -> K {
     if r.id.starts_with("theme:color:") {
         if let (Some(color), Some(hex)) = (r.swatch, r.columns.first()) {
@@ -1436,6 +1460,19 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             Item::Ask => {
                 let words: String = app.input.split_whitespace().collect::<Vec<_>>().join(" ");
                 Some((one, plain("ask spark", words, false)))
+            }
+            // a note (no step, no value, nothing to pick) longer than its line goes on under it (v0.176.3: power's
+            // reason was cut in a wide window)
+            Item::Row(..) if shape.c3 && pick(at).is_none() && app.row_ref(it).is_some_and(|r| note(r) && cells(&r.text) as f64 * m.cw > room) => {
+                let text = app.row_ref(it).map(|r| r.text.clone()).unwrap_or_default();
+                for line in crate::ui::wrap(&text, (room / m.cw).floor().max(8.0) as usize) {
+                    out.push(Row {
+                        h: m.px(28.0),
+                        pick: None,
+                        k: K::Words(line, Size::Main, true, false),
+                    });
+                }
+                None
             }
             Item::Row(..) | Item::Folder(_) if shape.c3 => app.row_ref(it).map(|row| {
                 if let Some(map) = &row.map {
@@ -1775,7 +1812,31 @@ fn scrolled(m: &Metrics, rows: &[Row], lit: Option<usize>, view: f64, lines: usi
     if bottom + under > off + view {
         off = (bottom + under - view).min(top);
     }
-    off.clamp(0.0, most)
+    whole_top(rows, off.clamp(0.0, most), most, bottom + under, view)
+}
+
+/// The box's top on a row's top (v0.176.3: a row cut under the rule showed the lower half of its words): the row
+/// above in view whole where the lit row and what shows under it still fit, else not at all.
+fn whole_top(rows: &[Row], off: f64, most: f64, need: f64, view: f64) -> f64 {
+    let (mut down, mut up, mut y) = (0.0, f64::INFINITY, 0.0);
+    for r in rows {
+        if y <= off + 0.5 {
+            down = y;
+        } else {
+            up = y;
+            break;
+        }
+        y += r.h;
+    }
+    if off - down < 0.5 {
+        off
+    } else if need <= down + view + 0.5 {
+        down
+    } else if up <= most + 0.5 {
+        up.min(most)
+    } else {
+        off
+    }
 }
 
 /// A list drawn in its box: the rows in view, the lit one filled (its name underlined while the list holds the
@@ -1818,12 +1879,14 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                     .skip(usize::from(matches!(row.k, K::Head(..))))
                     .take_while(|r| !matches!(r.k, K::Head(..)))
             };
+            // the names of the rows that have second words: a row with none (a note, a new reminder) moves no column
+            // (v0.176.3: the Calendar's time stood past "no reminders ahead")
             let names = group()
                 .filter_map(|r| match &r.k {
-                    K::One { name, icon, sign, .. } => Some(
+                    K::One { name, icon, sign, words, .. } if !words.is_empty() => Some(
                         cells(name) as f64 * m.cw + if icon.is_some() { m.px(36.0) } else { 0.0 } + if !sign.is_empty() || checked { 2.0 * m.cw } else { 0.0 },
                     ),
-                    K::Dest(name, _) => Some(cells(name) as f64 * m.cw),
+                    K::Dest(name, words) if !words.is_empty() => Some(cells(name) as f64 * m.cw),
                     K::File { name, dir, .. } => Some((cells(name) + usize::from(*dir)).min(30) as f64 * m.cw),
                     _ => None,
                 })
@@ -2110,8 +2173,17 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                     .unwrap_or(Size::Title3);
                 let n = (room / m.adv(size)).floor().max(4.0) as usize;
                 pen.text(nx, top + m.px(115.0), &cut_middle(name, n), size, t.ink, false);
-                let what = pen.fit(what, Size::Lead, room);
-                pen.text(nx, top + m.px(165.0), &what, Size::Lead, t.muted, false);
+                // what it is, on its line; longer, in the text's size on two (v0.176.3: cut mid-word)
+                if pen.width(what, Size::Lead) <= room {
+                    pen.text(nx, top + m.px(165.0), what, Size::Lead, t.muted, false);
+                } else {
+                    let lines = crate::ui::wrap(what, (room / m.cw).floor().max(8.0) as usize);
+                    for (i, line) in lines.iter().take(2).enumerate() {
+                        let line = if i == 1 && lines.len() > 2 { lines[1..].join(" ") } else { line.clone() };
+                        let line = pen.fit(&line, Size::Main, room);
+                        pen.text(nx, top + m.px(158.0 + 24.0 * i as f64), &line, Size::Main, t.muted, false);
+                    }
+                }
             }
             K::Facts(pairs) => {
                 let mut fx = x;
@@ -2376,7 +2448,19 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             (true, _) => {
                 let rows = rows_of(app, pen, items, narrow, room(left));
                 list(app, pen, &rows, left, lit(app), list_focus(app), narrow, app.scroll, own);
-                let Some(id) = lit_app() else { return };
+                // nothing lit: the first app's page, as a place shows its first row's (v0.176.3: two empty panes)
+                let first = || {
+                    app.picks().iter().find_map(|it| match it {
+                        Item::Apps(l) => match &l.action {
+                            Some(Action::Launch(id)) => Some(id.clone()),
+                            _ => None,
+                        },
+                        _ => None,
+                    })
+                };
+                let Some(id) = lit_app().or_else(|| (!app.in_list).then(first).flatten()) else {
+                    return;
+                };
                 let about = Page::Details(id.clone());
                 let lines: Vec<Item> = app.apps.lines_of(&about, 60, "", 0).into_iter().map(Item::Apps).collect();
                 let still = Shape { still: true, ..page };
@@ -2570,9 +2654,15 @@ fn theme_poster(app: &App, pen: &mut Pen, whole: Area, row: &crate::model::Row) 
         page.and_then(|pg| pg.facts.first()).map(String::as_str).unwrap_or("")
     };
     let base = top + h + m.px(32.0);
-    let label = pen.fit(name, Size::Lead, w * 0.62);
-    pen.text(left, base, &label, Size::Lead, pen.t.ink, true);
+    // the name takes the room its caption leaves (v0.176.3: a short caption cut a long name at 62%)
     let caption = pen.fit(caption, Size::Small, w * 0.34);
+    let taken = if caption.is_empty() {
+        0.0
+    } else {
+        pen.width(&caption, Size::Small) + m.px(24.0)
+    };
+    let label = pen.fit(name, Size::Lead, w - taken);
+    pen.text(left, base, &label, Size::Lead, pen.t.ink, true);
     pen.text_end(right, base, &caption, Size::Small, pen.t.muted, false);
     let mut bottom = base;
     // a work's own page says its kind under its name where its row has the words (v0.172), as the list before it did
@@ -2588,9 +2678,17 @@ fn theme_poster(app: &App, pen: &mut Pen, whole: Area, row: &crate::model::Row) 
                 .filter(|reference| reference.as_str() != name)
                 .map(|reference| format!("Palette  {reference}"))
         });
+        // two lines where one is short: a collection's description was cut mid-word (v0.176.3)
         if let Some(line) = line {
-            let label = pen.fit(&line, Size::Small, w);
-            pen.text(left, bottom, &label, Size::Small, pen.t.muted, false);
+            let lines = crate::ui::wrap(&line, (w / m.sw).floor().max(8.0) as usize);
+            for (i, part) in lines.iter().take(2).enumerate() {
+                let part = if i == 1 && lines.len() > 2 { lines[1..].join(" ") } else { part.clone() };
+                if i == 1 {
+                    bottom += m.px(18.0);
+                }
+                let label = pen.fit(&part, Size::Small, w);
+                pen.text(left, bottom, &label, Size::Small, pen.t.muted, false);
+            }
         }
     }
     let palette = row.id.starts_with("theme:entry:") || row.id.starts_with("theme:apply:");
@@ -4025,6 +4123,26 @@ mod tests {
         assert_eq!(big.px(44.0), 66.0);
         assert_eq!(app_row(&Metrics::SHEET, Spacing::Rows), 52.0);
         assert_eq!(app_row(&Metrics::SHEET, Spacing::None), 40.0);
+    }
+
+    /// v0.176.3: a list brought to its lit row starts on a row's top, never the lower half of one under the rule.
+    #[test]
+    fn a_list_moved_to_its_lit_row_starts_on_a_whole_row() {
+        let rows: Vec<Row> = [36.0, 44.0, 44.0, 44.0, 44.0, 44.0]
+            .iter()
+            .map(|h| Row {
+                h: *h,
+                pick: None,
+                k: K::Gap(*h),
+            })
+            .collect();
+        // the row above shown whole where the lit row and what is under it still fit
+        assert_eq!(whole_top(&rows, 60.0, 156.0, 180.0, 150.0), 36.0);
+        // else none of it
+        assert_eq!(whole_top(&rows, 60.0, 156.0, 230.0, 150.0), 80.0);
+        // a top on a row's top stays, and past what the list scrolls it keeps its place
+        assert_eq!(whole_top(&rows, 80.0, 156.0, 230.0, 150.0), 80.0);
+        assert_eq!(whole_top(&rows, 150.0, 150.0, 300.0, 150.0), 150.0);
     }
 
     #[test]

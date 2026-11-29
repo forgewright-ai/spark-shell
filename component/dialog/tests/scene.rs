@@ -550,14 +550,18 @@ fn a_list_keeps_its_place_a_drag_moves_it_and_the_lit_row_comes_into_view_when_i
     // past what it scrolls it stops
     dragged[0].off = most + 500.0;
     assert_eq!(build(&a, &nord(), &M, w, h, &dragged).lists[0].at.off, most);
-    // the lit row changes: it comes into view, a part of the next row under it, which says the list goes on
+    // the lit row changes: it comes into view, a part of the next row under it, which says the list goes on; the box's
+    // top on a row's top, so the row under it shows 24 pixels or more (v0.176.3)
     for _ in 0..10 {
         a.down();
     }
     let s = build(&a, &nord(), &M, w, h, &was(&first));
     let (_, y, ..) = word(&s, "micro");
     let bottom = y + M.up - 21.0 + 52.0;
-    assert_eq!(bottom + 24.0, 97.0 + view, "the lit row's foot stands 24 pixels over the box's: {y}");
+    assert!(
+        bottom + 24.0 <= 97.0 + view && bottom + 52.0 >= 97.0 + view,
+        "the lit row's foot stands 24 pixels or more over the box's: {y}"
+    );
     assert!(s.lists[0].at.off > 0.0);
     // the row lit moves up inside what is in view: the list stands still
     let kept = s.lists[0].at.off;
@@ -1201,10 +1205,15 @@ fn a_wide_window_shows_the_lit_app_in_large_type_beside_the_list() {
     (a.wide, a.pane_fits) = (true, true);
     a.apps_follow();
     assert!(a.apps.pane, "the details open by themselves");
-    // nothing lit yet: the list already keeps its column, so nothing moves when an app is lit
+    // nothing lit yet: the list already keeps its column, so nothing moves when an app is lit; the page shows the
+    // first app, as a place shows its first row, never an empty middle (v0.176.3)
     let s = scene(&mut a, 1920.0, 1080.0);
     assert_eq!(word(&s, "system"), (48.0, 97.0 + 24.0 - M.sup, Size::Small, true));
-    assert!(!words(&s).iter().any(|w| w.3 == Size::Title), "no page with no app lit");
+    assert_eq!(
+        words(&s).iter().filter(|w| w.0 == "btop++").count(),
+        2,
+        "the first app in the list and on the page"
+    );
     a.down();
     a.down();
     a.apps_follow();
@@ -1465,14 +1474,14 @@ fn a_control_reached_from_the_list_of_apps_holds_the_keys_alone() {
     assert!(!opens(&lit), "it opens nothing");
     lit.clicked(1, std::time::Instant::now());
     assert!(opens(&lit), "a double click on one row opens it");
-    // from the line no app is lit, and a control shows none
+    // from the line no app is lit, and a control lights none: the page shows the first app (v0.176.3)
     let mut line = apps();
     line.voice_on = true;
     line.apps.pane = true;
     line.hint_key(HintKey::PreviousControl);
     assert!(line.chip_focus.is_some());
     let s = scene(&mut line, 1400.0, 800.0);
-    assert_eq!(words(&s).iter().filter(|w| w.0 == "btop++").count(), 1);
+    assert_eq!(words(&s).iter().filter(|w| w.0 == "btop++").count(), 2);
     // Tab past the last control: the list again, on its app
     a.hint_key(HintKey::Tab);
     assert!(a.chip_focus.is_none() && a.in_list && a.list_keys && a.sel == 1);

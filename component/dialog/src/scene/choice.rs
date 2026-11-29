@@ -82,6 +82,8 @@ const PITCH: f64 = 92.0;
 const PART: f64 = 10.0;
 /// How far under its name's line a row of specimens starts that does not stand on it.
 const UNDER: f64 = 24.0;
+/// A name's second line under its first.
+const LINE: f64 = 24.0;
 
 /// The pages whose short lists always stand side by side, on a second line where the first is too short.
 fn spread(app: &App) -> bool {
@@ -187,6 +189,8 @@ fn specimen(app: &App, k: usize, v: &model::StepValue, on: bool) -> Opt {
 /// (on, off), a size, a value of a few short choices, else a value between its two words (less 35% more).
 fn parts(app: &App, item: &Item) -> Option<Parts> {
     let row = app.row_ref(item)?;
+    // a display row keeps its lists where settings shows its page too (v0.176.3: idle was "sooner never later" there)
+    let shown = spread(app) || matches!(item, Item::Row(p, _) if app.providers.get(*p).is_some_and(|x| x.label == "display"));
     let words = |name: &str, opts: Vec<Opt>| Parts {
         name: name.to_string(),
         slots: opts.len(),
@@ -194,7 +198,7 @@ fn parts(app: &App, item: &Item) -> Option<Parts> {
         specimens: false,
         short: None,
         tail: false,
-        spread: spread(app),
+        spread: shown,
     };
     if let Item::Row(p, r) = item {
         if let Some(run) = app.choice_group(*p, *r) {
@@ -295,8 +299,31 @@ impl Opt {
 }
 
 impl Parts {
+    /// Its name's width: its longest line.
     fn name_w(&self, m: &Metrics) -> f64 {
-        cells(&self.name) as f64 * m.cw
+        self.name.lines().map(cells).max().unwrap_or(0) as f64 * m.cw
+    }
+    /// A name longer than the page's column goes on a second line, so its options stand on the column as every
+    /// other row's do (v0.176.3: "app icons (the tray)" put its own 24 px past the column); a name with one long word
+    /// keeps its line.
+    fn wrap(&mut self, m: &Metrics, column: f64) {
+        if self.specimens || self.name_w(m) + m.px(24.0) <= column {
+            return;
+        }
+        // the break that makes the two lines most even, each in the column
+        let n = ((column - m.px(24.0)) / m.cw).floor().max(4.0) as usize;
+        let words: Vec<&str> = self.name.split(' ').collect();
+        let best = (1..words.len())
+            .map(|i| (words[..i].join(" "), words[i..].join(" ")))
+            .filter(|(a, b)| cells(a) <= n && cells(b) <= n)
+            .min_by_key(|(a, b)| cells(a).max(cells(b)));
+        if let Some((a, b)) = best {
+            self.name = format!("{a}\n{b}");
+        }
+    }
+    /// The lines its name takes past the first.
+    fn more_lines(&self) -> usize {
+        self.name.lines().count().saturating_sub(1)
     }
     /// What the options' words take on one line, the last one's air let go.
     fn need(&self, m: &Metrics, air: f64) -> f64 {
@@ -366,6 +393,7 @@ pub(super) fn rhythm(app: &App, m: &Metrics, items: &[Item], room: f64) -> Rhyth
 /// An item laid as a row of one setting, with its height; none for any other row.
 pub(super) fn of(app: &App, m: &Metrics, item: &Item, room: f64, r: &Rhythm) -> Option<(f64, Choice)> {
     let mut p = parts(app, item)?;
+    p.wrap(m, r.column);
     let column = p.column(m, r.column);
     let target = m.px(TARGET);
     if p.specimens {
@@ -403,7 +431,8 @@ pub(super) fn of(app: &App, m: &Metrics, item: &Item, room: f64, r: &Rhythm) -> 
     let gap = m.px(AIR);
     let fits = p.fits(m, r.column, room);
     let hangs = fits.is_some() || (p.spread && column <= room / 2.0);
-    let (x0, mut y) = if hangs { (column, 0.0) } else { (0.0, target) };
+    let lines = p.more_lines() as f64 * m.px(LINE);
+    let (x0, mut y) = if hangs { (column, 0.0) } else { (0.0, target + lines) };
     let mut x = x0;
     let mut opts = vec![];
     for opt in p.opts {
@@ -422,7 +451,7 @@ pub(super) fn of(app: &App, m: &Metrics, item: &Item, room: f64, r: &Rhythm) -> 
         tail: p.tail,
         base: m.px(28.0),
     };
-    Some((y + target, choice))
+    Some(((y + target).max(target + lines), choice))
 }
 
 /// Where a row of options is drawn: its words' left edge, its top, its list's box, its place among the picks, whether
@@ -440,9 +469,12 @@ pub(super) fn draw(pen: &mut Pen, c: &Choice, at: At) {
     let m = *pen.m;
     let base = at.top + c.base;
     let accent = pen.t.accent;
-    let w = pen.text(at.x, base, &c.name, Size::Main, pen.t.ink, at.on);
-    if at.on && at.focus {
-        pen.fill(at.x, base + m.px(5.0), w, 2.0, accent);
+    for (i, line) in c.name.lines().enumerate() {
+        let b = base + i as f64 * m.px(LINE);
+        let w = pen.text(at.x, b, line, Size::Main, pen.t.ink, at.on);
+        if at.on && at.focus {
+            pen.fill(at.x, b + m.px(5.0), w, 2.0, accent);
+        }
     }
     for placed in &c.opts {
         let (x, y) = (at.x + placed.x, at.top + placed.y);
@@ -512,4 +544,37 @@ fn specimen_at(pen: &mut Pen, o: &Opt, x: f64, top: f64) {
     }
     let caption = if o.on { pen.t.accent } else { pen.t.muted };
     pen.text(x, top + m.px(TALL_CAPTION), &o.caption, Size::Small, caption, false);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn named(name: &str) -> Parts {
+        Parts {
+            name: name.to_string(),
+            opts: vec![word("on", 0, true), word("off", 1, false)],
+            specimens: false,
+            slots: 2,
+            short: None,
+            tail: false,
+            spread: false,
+        }
+    }
+
+    /// v0.176.3: a name past the page's column goes on a second line, so its options stand on the column.
+    #[test]
+    fn a_name_longer_than_the_column_takes_a_second_line() {
+        let m = Metrics::SHEET;
+        let mut p = named("app icons (the tray)");
+        p.wrap(&m, m.px(COLUMN));
+        assert_eq!(p.name, "app icons\n(the tray)");
+        assert_eq!((p.more_lines(), p.column(&m, m.px(COLUMN))), (1, m.px(COLUMN)));
+        let mut short = named("tap to click");
+        short.wrap(&m, m.px(COLUMN));
+        assert_eq!((short.name.as_str(), short.more_lines()), ("tap to click", 0));
+        let mut one = named("supercalifragilisticexpialidocious");
+        one.wrap(&m, m.px(COLUMN));
+        assert_eq!(one.more_lines(), 0, "one long word keeps its line");
+    }
 }
