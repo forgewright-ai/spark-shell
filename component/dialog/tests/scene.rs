@@ -479,7 +479,7 @@ fn the_grid_keeps_its_rows_inside_the_frame_for_a_place_not_drawn_yet() {
     assert_eq!(word(&s, "home").2, Size::Small);
     assert_eq!(s.hit(30.0, 78.0), Some(&Target::Home));
     assert_eq!(
-        words(&s).iter().filter(|w| w.0 == "talk").map(|w| w.1).min_by(f64::total_cmp),
+        words(&s).iter().filter(|w| w.0.starts_with("voice")).map(|w| w.1).min_by(f64::total_cmp),
         Some(24.0 + 7.0 * M.sw),
         "after home and its bar"
     );
@@ -638,7 +638,7 @@ fn theme_browsing_keeps_search_and_separates_inspection_from_apply() {
     theme.rows = parse(json!({"title":"theme","rows":[
         {"id":"theme:nord","text":"nord","tool":tool},
         {"id":"theme:gallery:open","text":"Browse themes","children":gallery},
-        {"id":"theme:show:Animation","text":"Dialog motion","children":"spark-shell://theme/rows/animations"}
+        {"id":"theme:row:dialog-motion","text":"Dialog motion","children":"spark-shell://theme/rows/animations"}
     ]}));
     a.providers = vec![theme];
     a.view = View::Section(0);
@@ -742,8 +742,8 @@ fn every_theme_list_is_a_page() {
     for w in [
         "another theme's colors",
         "other variant",
-        "Base colors",
-        "Accents",
+        "base colors",
+        "accents",
         "ANSI regular",
         "ANSI bright",
     ] {
@@ -816,9 +816,9 @@ fn a_setting_is_one_row_its_options_side_by_side() {
             {"id": "bar:show:top", "sign": "check", "text": "top", "tool": null, "group": "place"},
             {"id": "bar:bottom", "sign": "blank", "text": "bottom", "tool": {"name": "bar_bottom", "arguments": {}}, "group": "place"},
             {"id": "bar:off", "sign": "blank", "text": "hidden", "tool": {"name": "bar_off", "arguments": {}}, "group": "place"},
-            {"id": "bar:show:Text size", "sign": "blank", "text": "Text size", "tool": null, "group": "appearance",
+            {"id": "bar:row:text-size", "sign": "blank", "text": "text size", "tool": null, "group": "appearance",
              "step": {"values": sizes, "at": 0, "set": {"name": "bar_text", "arguments": {}}, "key": "size", "words": ["smaller", "bigger"]}},
-            {"id": "bar:show:App icons", "sign": "blank", "text": "App icons", "tool": null, "group": "appearance",
+            {"id": "bar:row:tray", "sign": "blank", "text": "app icons", "tool": null, "group": "appearance",
              "switch": {"on": false, "turn_on": {"name": "bar_tray", "arguments": {"state": "on"}}, "turn_off": {"name": "bar_tray", "arguments": {"state": "off"}}}}
         ]})
         .to_string(),
@@ -885,7 +885,7 @@ fn the_bars_text_size_stands_still_and_steps_one_size() {
         p.ready = true;
         p.rows = spark_dialog::model::rows(
             &json!({"title": "bar", "rows": [
-                {"id": "bar:show:Text size", "sign": "blank", "text": "Text size", "tool": null, "group": "appearance",
+                {"id": "bar:row:text-size", "sign": "blank", "text": "text size", "tool": null, "group": "appearance",
                  "step": {"values": bar_sizes(), "at": at, "set": {"name": "bar_text", "arguments": {}}, "key": "size", "words": ["smaller", "bigger"]}}
             ]})
             .to_string(),
@@ -947,7 +947,7 @@ fn the_bars_text_size_stands_still_and_steps_one_size() {
     let st = auto.providers[0].rows.rows[0].step.clone().unwrap();
     assert_eq!((st.beside(true), st.beside(false)), (Some(index("12")), Some(index("10"))));
     auto.right();
-    assert_eq!(auto.keep_lit.as_deref(), Some("bar:show:Text size"), "Right changes the row in place");
+    assert_eq!(auto.keep_lit.as_deref(), Some("bar:row:text-size"), "Right changes the row in place");
     // from a size, the size beside; Left from 6 is auto, Right from 40 nothing
     let at = |size: &str| page(index(size)).providers[0].rows.rows[0].step.clone().unwrap();
     assert_eq!((at("13").beside(true), at("13").beside(false)), (Some(index("14")), Some(index("12"))));

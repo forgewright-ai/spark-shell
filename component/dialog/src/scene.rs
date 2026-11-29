@@ -2537,7 +2537,7 @@ fn theme_poster(app: &App, pen: &mut Pen, whole: Area, row: &crate::model::Row) 
             corner: false,
         });
     } else if page.is_some() {
-        let word = page.and_then(|p| p.say.as_deref()).unwrap_or("Wallpaper preview unavailable");
+        let word = page.and_then(|p| p.say.as_deref()).unwrap_or("wallpaper preview unavailable");
         let label = pen.fit(word, Size::Small, w - m.px(24.0));
         let ink = row.chip.get(1).copied().unwrap_or(pen.t.ink);
         pen.text(left + m.px(12.0), top + h / 2.0 + m.sup / 2.0, &label, Size::Small, ink, false);
@@ -2948,7 +2948,7 @@ fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
         pick: None,
         k: K::Head(s.into(), None),
     };
-    let mut columns = [vec![head("Base colors")], vec![head("Accents")]];
+    let mut columns = [vec![head("base colors")], vec![head("accents")]];
     let mut export = Vec::new();
     // the theme's other variant: beside another theme's colors, in the second column (v0.172)
     let mut beside = Vec::new();
@@ -3008,7 +3008,7 @@ fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
     {
         let x = whole.left + m.px(8.0);
         let y = controls.top + m.px(21.0);
-        let label = pen.text(x, y, "Palette reference", Size::Small, pen.t.muted, false);
+        let label = pen.text(x, y, "palette reference", Size::Small, pen.t.muted, false);
         let start = x + label + m.cw;
         let value = pen.fit(reference, Size::Small, whole.right - start);
         pen.text(start, y, &value, Size::Small, pen.t.ink, true);

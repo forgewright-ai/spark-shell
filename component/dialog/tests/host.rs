@@ -2043,11 +2043,11 @@ fn theme_rows(at: u64, on: bool) -> Value {
          "look": {"name": "theme_preview", "arguments": {"name": "nord"}}},
         {"id": "theme:latte", "sign": "blank", "text": "latte", "tool": {"name": "theme_palette", "arguments": {"name": "latte"}}, "more": [], "columns": [], "children": null, "group": "light", "quiet": true,
          "look": {"name": "theme_preview", "arguments": {"name": "latte"}}},
-        {"id": "theme:show:Text size", "sign": "blank", "text": "Text size", "tool": null, "more": [], "columns": [], "children": null, "group": "text",
+        {"id": "theme:row:text-size", "sign": "blank", "text": "text size", "tool": null, "more": [], "columns": [], "children": null, "group": "text",
          "step": {"values": [{"shown": "10", "sent": "10"}, {"shown": "11", "sent": "11"}, {"shown": "12", "sent": "12"}], "at": at, "set": tool("theme_text"), "key": "size", "words": ["smaller", "bigger"]}},
-        {"id": "theme:show:Words on the bar", "sign": "blank", "text": "Words on the bar", "tool": null, "more": [], "columns": [], "children": null, "group": "text",
+        {"id": "theme:row:text-labels", "sign": "blank", "text": "text labels", "tool": null, "more": [], "columns": [], "children": null, "group": "text",
          "switch": {"on": on, "turn_on": {"name": "theme_glyphs", "arguments": {"to": "words"}}, "turn_off": {"name": "theme_glyphs", "arguments": {"to": "signs"}}}},
-        {"id": "theme:show:Glyph family", "sign": "blank", "text": "Glyph family", "tool": null, "more": [], "columns": [], "children": null, "group": "text",
+        {"id": "theme:row:icon-set", "sign": "blank", "text": "icon set", "tool": null, "more": [], "columns": [], "children": null, "group": "text",
          "step": {"values": [{"shown": "stone", "sent": "stone"}, {"shown": "star", "sent": "star"}, {"shown": "banner", "sent": "banner"}], "at": 0, "set": tool("theme_family"), "key": "to", "words": ["before", "after"]}}
     ], "short": []})
 }
@@ -2117,7 +2117,7 @@ fn lit_at(app: &mut App, id: &str) {
 fn a_glyph_family_step_changes_the_dialogs_signs_at_once() {
     let (mut app, rx, calls) = theme_app("");
     assert_eq!(app.glyphs, spark_dialog::glyphs::STONE);
-    lit_at(&mut app, "theme:show:Glyph family");
+    lit_at(&mut app, "theme:row:icon-set");
     app.right();
     assert!(pump(&mut app, &rx, |_| calls.lock().unwrap().len() == 1));
     assert_eq!(calls.lock().unwrap()[0]["arguments"]["to"], "star");
@@ -2165,7 +2165,7 @@ fn theme_subpage_taps_and_keys_use_the_same_provider_values() {
             .position(|it| matches!(it,Item::Folder(i) if app.folder.as_ref().unwrap().2.rows[*i].id==id))
             .unwrap()
     };
-    let family = pick(&app, "theme:show:Glyph family");
+    let family = pick(&app, "theme:row:icon-set");
     app.option_at(family, 2);
     assert_eq!(
         app.folder
@@ -2174,7 +2174,7 @@ fn theme_subpage_taps_and_keys_use_the_same_provider_values() {
             .2
             .rows
             .iter()
-            .find(|r| r.text == "Glyph family")
+            .find(|r| r.text == "icon set")
             .unwrap()
             .step
             .as_ref()
@@ -2186,7 +2186,7 @@ fn theme_subpage_taps_and_keys_use_the_same_provider_values() {
     app.option_at(family, 2);
     app.left();
     assert!(pump(&mut app, &rx, |a| a.glyphs == spark_dialog::glyphs::STAR));
-    let toggle = pick(&app, "theme:show:Words on the bar");
+    let toggle = pick(&app, "theme:row:text-labels");
     app.option_at(toggle, 0);
     assert!(pump(&mut app, &rx, |_| calls.lock().unwrap().len() == 3));
     assert!(
@@ -2217,7 +2217,7 @@ fn a_value_changes_in_place_says_nothing_and_holds_over_an_old_read() {
     // the value on the screen the moment the key is pressed, set behind it; no line runs above the list and no
     // receipt comes below it; a read that left before the change does not bring the old value back (#183)
     let (mut app, rx, calls) = theme_app("");
-    lit_at(&mut app, "theme:show:Text size");
+    lit_at(&mut app, "theme:row:text-size");
     let said = app.hint().iter().map(|(t, _)| t.clone()).collect::<String>();
     assert!(
         said.starts_with("Back Esc") && said.ends_with("Change \u{2190} \u{2192}"),
@@ -2226,7 +2226,7 @@ fn a_value_changes_in_place_says_nothing_and_holds_over_an_old_read() {
     );
     app.right();
     assert_eq!(
-        row_of(&app, "theme:show:Text size").step.as_ref().unwrap().value(),
+        row_of(&app, "theme:row:text-size").step.as_ref().unwrap().value(),
         "12",
         "the next value at once, before any answer"
     );
@@ -2234,7 +2234,7 @@ fn a_value_changes_in_place_says_nothing_and_holds_over_an_old_read() {
     assert_eq!(calls.lock().unwrap()[0]["arguments"]["size"], "12", "the value itself, never a word to step by");
     assert!(pump(&mut app, &rx, |a| !a.under_way() && !a.providers[0].dirty && !a.providers[0].reading));
     assert_eq!(
-        row_of(&app, "theme:show:Text size").step.as_ref().unwrap().value(),
+        row_of(&app, "theme:row:text-size").step.as_ref().unwrap().value(),
         "12",
         "the provider's old rows read again: the value holds"
     );
@@ -2250,7 +2250,7 @@ fn a_value_changes_in_place_says_nothing_and_holds_over_an_old_read() {
     // two presses while the first is set: only the newest is sent after it
     app.left();
     app.left();
-    assert_eq!(row_of(&app, "theme:show:Text size").step.as_ref().unwrap().value(), "10");
+    assert_eq!(row_of(&app, "theme:row:text-size").step.as_ref().unwrap().value(), "10");
     assert!(
         pump(&mut app, &rx, |_| calls.lock().unwrap().len() == 3),
         "the one under way and the newest: {:?}",
@@ -2264,11 +2264,11 @@ fn a_value_changes_in_place_says_nothing_and_holds_over_an_old_read() {
 #[test]
 fn a_switch_flips_in_place_and_a_refusal_puts_it_back() {
     let (mut app, rx, calls) = theme_app("theme_glyphs");
-    lit_at(&mut app, "theme:show:Words on the bar");
+    lit_at(&mut app, "theme:row:text-labels");
     let said = app.hint().iter().map(|(t, _)| t.clone()).collect::<String>();
     assert!(said.starts_with("Back Esc"), "the key bar is the view's: {}", said);
     app.enter();
-    assert!(row_of(&app, "theme:show:Words on the bar").switch.as_ref().unwrap().on, "on at once");
+    assert!(row_of(&app, "theme:row:text-labels").switch.as_ref().unwrap().on, "on at once");
     assert!(
         app.in_list && matches!(app.picks().get(app.sel), Some(Item::Row(0, 4))),
         "the light stays on the switch"
@@ -2285,7 +2285,7 @@ fn a_switch_flips_in_place_and_a_refusal_puts_it_back() {
             .rows
             .rows
             .iter()
-            .find(|r| r.id == "theme:show:Words on the bar")
+            .find(|r| r.id == "theme:row:text-labels")
             .and_then(|r| r.switch.as_ref())
             .is_some_and(|w| w.on)
     };
@@ -3089,12 +3089,12 @@ fn list_but(app: &App, rows: &[String], y: Option<u16>) -> Vec<String> {
 fn a_pick_of_any_kind_keeps_every_other_row_still_and_a_refusal_lands_under_the_keys() {
     // #196: a switch, a value, a palette kept, the rows above and below never move; the lit row keeps its y before,
     // while and after the call; a refusal is the status row and the switch comes back
-    for (id, refused) in [("theme:show:Text size", false), ("theme:nord", false), ("theme:show:Words on the bar", true)] {
+    for (id, refused) in [("theme:row:text-size", false), ("theme:nord", false), ("theme:row:text-labels", true)] {
         let (mut app, rx, _calls) = theme_app("theme_glyphs");
         lit_at(&mut app, id);
         let (before, y) = frame(&app);
         assert!(y.is_some(), "{} lit", id);
-        if id.contains("Text size") {
+        if id.contains("text-size") {
             app.right();
         } else {
             app.enter();
@@ -3164,18 +3164,18 @@ fn a_row_that_opens_a_window_steps_aside_at_the_click_and_back_on_a_refusal() {
 fn space_on_a_row_with_no_page_types_nothing_and_a_switch_found_by_words_flips() {
     // the review's Space on a row with no page, and C: Enter on a switch found by typed words flips it
     let (mut app, rx, calls) = theme_app("");
-    lit_at(&mut app, "theme:show:Text size");
+    lit_at(&mut app, "theme:row:text-size");
     app.typed(' ');
     assert!(app.input.is_empty(), "Space typed no space: {:?}", app.input);
     app.view = View::Section(0);
     app.in_list = false;
-    typed(&mut app, "words on");
+    typed(&mut app, "text labels");
     assert!(app.in_list || !app.picks().is_empty());
     app.in_list = true;
     app.sel = app.picks().iter().position(|i| matches!(i, Item::Row(0, 4))).expect("the switch found");
     app.enter();
     assert!(app.input.is_empty(), "the words went with the pick");
-    assert!(row_of(&app, "theme:show:Words on the bar").switch.as_ref().unwrap().on, "the switch flipped");
+    assert!(row_of(&app, "theme:row:text-labels").switch.as_ref().unwrap().on, "the switch flipped");
     assert!(pump(&mut app, &rx, |_| calls.lock().unwrap().iter().any(|c| c["name"] == "theme_glyphs")));
 }
 
@@ -3198,7 +3198,7 @@ fn typed_words_get_one_reply_row_and_the_frame_holds_still() {
     let (after, _) = frame(&app);
     assert!(after[STATUS].contains('\u{2713}') && after[STATUS].contains("done"), "{:?}", after[STATUS]);
     assert!(
-        still(&before, &after, "Text size"),
+        still(&before, &after, "text size"),
         "the list did not move:\n{}\n{}",
         before.join("\n"),
         after.join("\n")
@@ -3214,7 +3214,7 @@ fn typed_words_get_one_reply_row_and_the_frame_holds_still() {
         "{:?}",
         refused[STATUS]
     );
-    assert!(still(&after, &refused, "Text size"), "the list did not move for the refusal");
+    assert!(still(&after, &refused, "text size"), "the list did not move for the refusal");
     // a receipt of several lines is one row, cut to the window
     app.reply = Some(Reply::new(Mark::Done, &"a long receipt that runs on\n".repeat(6)));
     let (long, _) = frame(&app);

@@ -8,7 +8,7 @@
     ask spark                                 Ctrl+Enter    
     new line in the prompt                   Shift+Enter    
     open or close the conversation                   F10    
-    move between attach, model, talk                 Tab    
+    move between attach, model, voice input          Tab    
     view the selected row                             F3    
     show actions                                      F9    
     rename the selected row                           F2    

@@ -791,7 +791,7 @@ def tools_walk(binary, env, home):
 
 CLICK_PROVIDER = r"""import json, sys
 step = {"values": [{"shown": n, "sent": n} for n in ("10", "11", "12")], "at": 1, "set": {"name": "theme_text", "arguments": {}}, "key": "size", "words": ["smaller", "bigger"]}
-rows = {"title": "theme", "short": [], "rows": [{"id": "theme:show:Text size", "sign": "blank", "text": "Text size", "tool": None, "more": [], "columns": [], "children": None, "group": None, "step": step}]}
+rows = {"title": "theme", "short": [], "rows": [{"id": "theme:row:text-size", "sign": "blank", "text": "text size", "tool": None, "more": [], "columns": [], "children": None, "group": None, "step": step}]}
 tool = {"name": "theme_text", "title": "theme text SIZE", "inputSchema": {"type": "object", "properties": {"size": {"type": "string", "enum": ["10", "11", "12"]}}, "required": ["size"], "additionalProperties": False},
         "annotations": {"readOnlyHint": False, "destructiveHint": False, "idempotentHint": False, "openWorldHint": False}}
 for line in sys.stdin:
@@ -852,7 +852,7 @@ def clicks(binary, env, home):
     def arrows():
         # the value row where it stands now, and its two arrows: the list moves down as a receipt comes in above it
         for k, l in enumerate(screen.cells):
-            if "Text size" in "".join(l) and "\u2039" in l and "\u203a" in l:
+            if "text size" in "".join(l) and "\u2039" in l and "\u203a" in l:
                 return k, l.index("\u2039"), l.index("\u203a")
         return None
 

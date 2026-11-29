@@ -359,7 +359,7 @@ fn the_frame_is_one_shape_top_and_bottom_and_the_reply_is_the_last_row_above_the
         text: "terminal".into(),
     });
     let (buf, _, _) = draw(&mut app, 60, 40);
-    assert!(text(&buf, status).contains("For: terminal"), "{:?}", text(&buf, status));
+    assert!(text(&buf, status).contains("for: terminal"), "{:?}", text(&buf, status));
     assert_eq!(buf[(4, status)].fg, pal.muted, "a note is muted");
     assert!(!text(&buf, 40 - 2).contains("For:"), "{:?}", text(&buf, 40 - 2));
 }

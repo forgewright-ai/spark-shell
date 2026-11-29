@@ -432,9 +432,9 @@ fn preview_bound_to_a_letter_stays_that_letter_in_the_words() {
 
 fn none_saved() -> Value {
     json!([
-        {"id": "layout:show:none saved", "sign": "blank", "text": "none saved: ask at the prompt or save this workspace", "tool": null, "more": [], "columns": [],
+        {"id": "layout:row:none-saved", "sign": "blank", "text": "none saved: ask at the prompt or save this workspace", "tool": null, "more": [], "columns": [],
          "children": null, "group": "layouts", "muted": true, "when_model": true},
-        {"id": "layout:show:none", "sign": "blank", "text": "none saved: save this workspace to keep one", "tool": null, "more": [], "columns": [],
+        {"id": "layout:row:none", "sign": "blank", "text": "none saved: save this workspace to keep one", "tool": null, "more": [], "columns": [],
          "children": null, "group": "layouts", "muted": true, "when_model": false},
         {"id": "layout:save", "sign": "opens", "text": "save this workspace", "tool": null, "more": [], "columns": [], "children": null, "group": null, "muted": true}
     ])

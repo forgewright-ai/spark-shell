@@ -9,7 +9,7 @@
                    Bluetooth      MAJOR V                                                                                                             
                                                                                                                                                       
                  spark                                                                                                                                
-                   talk           click the mic                                                                                                       
+                   voice input    click the mic                                                                                                       
                    connections    tools and the model                                                                                                 
                                                                                                                                                       
                                                                                                                                                       
