@@ -131,7 +131,7 @@ system_glance_updates() {   # -> the releases in use, then what the one in use b
 system_glance_space() {   # -> the disk, and the last measure of home's folders and what can be cleaned; never a measure made here
     printf 'fact\tsystem disk\t%s\n' "$(storage_here | sed 's/,.*//')"
     printf 'fact\tfree\t%s\n' "$(system_space_state | sed 's/ free$//')"
-    if [ ! -s "$SYSTEM_SPACE/at" ]; then printf 'text\tNot measured yet: Enter measures what uses the disk, your home folder by folder, and what can be cleaned.\n'; return 0; fi
+    if [ ! -s "$SYSTEM_SPACE/at" ]; then printf 'text\tnot measured yet: Enter measures what uses the disk, your home folder by folder, and what can be cleaned.\n'; return 0; fi
     printf 'fact\tmeasured\t%s\n' "$(_t=$(cut -d' ' -f1 "$SYSTEM_SPACE/at"); date -d "@$_t" +%H:%M 2>/dev/null || date -r "$_t" +%H:%M 2>/dev/null || :)"
     printf 'head\tyour home\n'
     system_space_folders | head -n 8 | while IFS="$TAB" read -r _k _n _p; do printf 'pair\t%s\t%s\n' "$_n" "$(files_size $((_k * 1024)))"; done
