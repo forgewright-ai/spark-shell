@@ -4138,6 +4138,14 @@ _wx="$_wt 1888 px height 1022 px, move absolute position 1216 42, mark --add _sp
 win_edge 'left center'; win_tiles; win_run left
 [ "$(cat "$HOME/win.log")" = '-- [con_id=7] mark --add _spark-shell.min.tiled.7, move scratchpad' ] && [ "$out" = 'the window is on the pad, picked there: Enter brings it back, Esc leaves' ] \
     && ok "desktop window: the pad at the left edge: Left on the left tile minimizes it, marked tiled, its entry picked (v0.175)" || bad "window tile to pad" "$out $(cat "$HOME/win.log" 2>&1)"
+# the keys' short path reads the config as the rest of spark-shell does: a config from v0.142 names the pad's place
+# PAD_PLACE, and a place no pad takes is refused, nothing sent
+win_edge ''; printf 'PAD_PLACE=left center\n' >> "$HOME/.config/spark-shell/config"; win_tiles; win_run left; _wa="$rc $(cat "$HOME/win.log" 2>/dev/null || :)"
+sed -i.bak '/^PAD_PLACE=/d' "$HOME/.config/spark-shell/config"; rm -f "$HOME/.config/spark-shell/config.bak"
+win_edge 'sideways'; win_tiles; win_run left; _wb="$rc $out"; [ ! -e "$HOME/win.log" ] || _wb="$_wb, sent"
+[ "$_wa" = '0 -- [con_id=7] mark --add _spark-shell.min.tiled.7, move scratchpad' ] \
+    && [ "$_wb" = "1 spark-shell: WINPAD_PLACE=sideways in $HOME/.config/spark-shell/config: bar, or top, bottom, left or right and center, start, end or pixels along that edge (bottom center), or free X Y" ] \
+    && ok "desktop window: the keys' short path takes PAD_PLACE for WINPAD_PLACE and refuses a place no pad takes, as config_load does (v0.176)" || bad "window keys config" "$_wa | $_wb"
 win_edge 'top center'
 # the window states: each key reads the place the floating window sits at (its rect on the area's two by two grid)
 win_at() { printf '{"type":"root","nodes":[{"type":"output","name":"HDMI-A-1","nodes":[{"type":"workspace","id":3,"num":1,"rect":{"x":1216,"y":42,"width":1888,"height":1022},"nodes":[],"floating_nodes":[{"type":"floating_con","id":7,"focused":true,"fullscreen_mode":0,"rect":{"x":%s,"y":%s,"width":%s,"height":%s},"marks":[%s],"nodes":[]}]}]}]}\n' "$1" "$2" "$3" "$4" "${5:-}" > "$HOME/win-tree.json"; }

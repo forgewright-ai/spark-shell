@@ -75,10 +75,18 @@ PATH_SAID="none of ; \` \$ ( ) | & < >, no quote, no backslash, no control chara
 PATH_REFUSED='a path with one of ; ` $ ( ) | & < >, a quote, a backslash or a control character cannot be a wallpaper -- rename the picture'
 wall_value_ok() { case $1 in default|none) return 0 ;; esac; wall_shipped "$1" || hex_rgb "$1" >/dev/null || path_ok "$1"; }   # wall_value_ok WALLPAPER -> 0 for default, none, a drawing's name, #rrggbb or a picture's full path in path_ok's shape
 
-config_keys_load() {   # the window keys' short path: the file's values and the defaults of the three the keys read, as config_load gives them, the file not checked whole
+config_keys_load() {   # the window keys' short path: the file's values and the defaults of the three the keys read, as config_load gives them, the file not checked whole; the pad's place read and checked as there
     load_env "$CONFIG" || exit 1
+    config_pad_names
     : "${WINPAD_PLACE:=bar}" "${DESKTOP_BAR:=yes}" "${BAR_POSITION:=top}"
+    config_pad_place
 }
+config_pad_names() {   # a config from v0.142 or before names the pad's keys PAD_*: read here under the new names, written under them by spark-shell on
+    for k in PLACE WIDTH SIDE_WIDTH HEIGHT VIEW BAND; do
+        eval "v=\${PAD_$k:-}; w=\${WINPAD_$k:-}"; [ -z "$v" ] || [ -n "$w" ] || { eval "WINPAD_$k=\$v"; export "WINPAD_$k"; }
+    done
+}
+config_pad_place() { [ "$WINPAD_PLACE" = bar ] || winpad_place_ok "$WINPAD_PLACE" || { echo "spark-shell: WINPAD_PLACE=$WINPAD_PLACE in $CONFIG: bar, or top, bottom, left or right and center, start, end or pixels along that edge (bottom center), or free X Y" >&2; exit 1; }; }
 config_load() {
     CONFIG_BAD=''
     load_env "$CONFIG" || exit 1
@@ -148,11 +156,9 @@ config_load() {
     : "${DO_NOT_DISTURB:=no}"   # the notifications kept out of sight, a critical one let through, across logins
     # the pad: its place, its most width at the top, the bottom or floating (0: the screen's) and at a side,
     # its most height (0: as many rows as its windows need)
-    for k in PLACE WIDTH SIDE_WIDTH HEIGHT VIEW BAND; do   # a config from v0.142 or before names them PAD_*: read here, written under the new names by spark-shell on
-        eval "v=\${PAD_$k:-}; w=\${WINPAD_$k:-}"; [ -z "$v" ] || [ -n "$w" ] || { eval "WINPAD_$k=\$v"; export "WINPAD_$k"; }
-    done
+    config_pad_names
     : "${WINPAD_PLACE:=bar}" "${WINPAD_WIDTH:=0}" "${WINPAD_SIDE_WIDTH:=36}" "${WINPAD_HEIGHT:=0}"
-    winpad_place_ok "$WINPAD_PLACE" || { echo "spark-shell: WINPAD_PLACE=$WINPAD_PLACE in $CONFIG: bar, or top, bottom, left or right and center, start, end or pixels along that edge (bottom center), or free X Y" >&2; exit 1; }
+    config_pad_place
     winpad_width_ok "$WINPAD_WIDTH" 0 || { echo "spark-shell: WINPAD_WIDTH=$WINPAD_WIDTH in $CONFIG: pixels, 0 to 9999 (0: as wide as the screen allows)" >&2; exit 1; }
     winpad_width_ok "$WINPAD_SIDE_WIDTH" 36 || { echo "spark-shell: WINPAD_SIDE_WIDTH=$WINPAD_SIDE_WIDTH in $CONFIG: pixels, 36 to 9999" >&2; exit 1; }
     winpad_width_ok "$WINPAD_HEIGHT" 0 || { echo "spark-shell: WINPAD_HEIGHT=$WINPAD_HEIGHT in $CONFIG: pixels, 0 to 9999 (0: as many rows as needed)" >&2; exit 1; }
