@@ -2171,7 +2171,7 @@ EOF
     sway=$HOME/.config/sway/config
     grep -qF "bindsym --no-repeat Mod4+space exec $REPO/spark-shell desktop voice press" "$sway" && grep -qx 'initial-window-size-chars=60x40'  "$HOME/.config/foot/dialog.ini" && grep -qx 'background=0f0f0f' "$HOME/.config/foot/dialog.ini" \
         && ok "sway render: Super+space opens the dialog (the clone's spark-shell) in foot with dialog.ini: 60x40 with air and the surface a shade of black towards the text (no theme: 0f0f0f)" || bad "sway render bind" "$(grep -n 'mod+d' "$sway"; cat "$HOME/.config/foot/dialog.ini" 2>&1)"
-    grep -qxF "for_window [app_id=\"spark-dialog\" tiling] floating enable, border $(sed -n 's/^default_border //p' "$sway"), move position center, opacity 0" "$sway" && ok "sway render: the dialog floats in the middle, under the band every window wears, and maps unseen until its opening is drawn (#167)" || bad "sway render for_window" "$(grep -n spark-dialog "$sway")"
+    grep -qxF "for_window [app_id=\"spark-dialog\" tiling] move container to workspace spark-home, move container to workspace current, floating enable, border $(sed -n 's/^default_border //p' "$sway"), move position center, opacity 0" "$sway" && ok "sway render: the dialog floats in the middle, under the band every window wears, and maps unseen until its opening is drawn (#167)" || bad "sway render for_window" "$(grep -n spark-dialog "$sway")"
     l_p=$(grep -nF "exec $REPO/spark-shell desktop --pending" "$sway" | head -1 | cut -d: -f1); l_t=$(grep -n "^exec sh -c '" "$sway" | tail -1 | cut -d: -f1)
     [ -n "$l_p" ] && [ -n "$l_t" ] && [ "$l_p" -lt "$l_t" ] && ok "sway render: desktop --pending runs before the first terminal" || bad "sway render pending" "pending $l_p terminal $l_t"
     unset SWAYSOCK WAYLAND_DISPLAY
@@ -5412,7 +5412,7 @@ else
     _mk=''; for _k in 'XF86AudioPlay toggle' 'XF86AudioPause pause' 'XF86AudioNext next' 'XF86AudioPrev previous' 'XF86AudioStop stop'; do grep -qx "bindsym --locked ${_k% *} exec $REPO/spark-shell desktop media ${_k#* }" "$sway" || _mk="$_mk ${_k% *}"; done
     [ -z "$_mk" ] && [ "$(grep -c '^bindsym --locked XF86' "$sway")" = 11 ] && [ "$(grep -c '^bindsym XF86' "$sway")" = 0 ] \
         && ok "sway: the five media keys run spark-shell desktop media, each its step; they and the sound and brightness keys are bound for the lock screen too (v0.170)" || bad "media keys" "$_mk | $(grep -n XF86 "$sway")"
-    ! grep -q 'mod+p ' "$sway" && grep -qxF "for_window [app_id=\"spark-dialog\" tiling] floating enable, border $(sed -n 's/^default_border //p' "$sway"), move position center, opacity 0" "$sway" \
+    ! grep -q 'mod+p ' "$sway" && grep -qxF "for_window [app_id=\"spark-dialog\" tiling] move container to workspace spark-home, move container to workspace current, floating enable, border $(sed -n 's/^default_border //p' "$sway"), move position center, opacity 0" "$sway" \
         && ok "sway: no Super+p any more; the dialog's window floats in the middle, under the band every window wears, unseen until its opening is drawn (#167)" || bad "panel key" "$(grep -n 'spark-dialog\|mod+p' "$sway")"
     printf 'DESKTOP=sway\nFONT=Test Mono:pixelsize=14\nWALLPAPER=none\n' > "$HOME/.config/spark-shell/config"
     sh "$SH" on --yes >/dev/null

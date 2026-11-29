@@ -157,8 +157,11 @@ bindsym --release $mod+period exec @REPO@/spark-shell desktop voice release wrap
 # once its opening is drawn, so nothing comes before the animation (#167).
 # Only while it tiles, as every window maps: after a reload sway runs a
 # rule again when a window's title changes, and this one made an open
-# dialog unseen (v0.166)
-for_window [app_id="spark-dialog" tiling] floating enable, border @BORDER@, move position center, opacity 0
+# dialog unseen (v0.166). With the focus in a floating group (Super+b or
+# Super+v on a floating window) sway maps a new window inside that group,
+# and floating enable then acts on the group: the dialog goes to a
+# workspace of its own and back first, so it floats alone (v0.176.3)
+for_window [app_id="spark-dialog" tiling] move container to workspace spark-home, move container to workspace current, floating enable, border @BORDER@, move position center, opacity 0
 # a video a preview plays (#125): laid over its frame, never taking the keys from the dialog; it maps unseen and is
 # shown where it plays, in one command (#157); only while it tiles, as the dialog's
 for_window [app_id="spark-preview" tiling] floating enable, border none, opacity 0

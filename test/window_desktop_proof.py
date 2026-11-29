@@ -36,7 +36,8 @@ on a second screen of another size two quick taps sending a window there
 acts on its own screen. Then float or tile (v0.176), the second screen turned to 1200x1920: a foot that
 asks for 1100 by 1350 floats at that size there, centered, and fits the 1920x1080 screen moved by a key, by
 sway itself (the pad has it fit) and from the pad; tiled again a window goes back to the spot it left and floats
-again at the size it had; placing one of two tiles leaves the other where it stood, free. With a pad build and
+again at the size it had; placing one of two tiles leaves the other where it stood, free; home opened with the
+focus in a floating group (Super+v on a floating window) floats alone, centered (v0.176.3). With a pad build and
 grim, the tile-or-float button at a title's right end: a click floats the window and its sign says so in the same cells,
 and dragged by its title the window takes the button along. Needs sway, swaymsg, foot, wtype and python3."""
 import json
@@ -233,11 +234,12 @@ def main():
     spark("bar", "text", "10")
     render = (root / ".config/sway/config").read_text()
     picked = [line for line in render.splitlines()
-              if re.match(r"(gaps (inner|outer) |default_border |default_floating_border |for_window \[tiling\] |font pango:|titlebar_|title_align )", line)]
+              if re.match(r"(gaps (inner|outer) |default_border |default_floating_border |for_window \[tiling\] |for_window \[app_id=\"spark-dialog\" tiling\] |font pango:|titlebar_|title_align )", line)]
     font = next((line.strip() for line in render.splitlines() if line.strip().startswith("font pango:")), "font pango:monospace 10")
-    ok(len(picked) == 9 and "gaps outer 8" in picked and "gaps inner 8" in picked and "default_border normal 1" in picked
-       and "titlebar_border_thickness 1" in picked and any(line.endswith("spark-shell desktop window new") for line in picked),
-       "spark-shell's render: gaps of 8, a title band with a frame of 1, the rule for a new window (#262, #265)", picked)
+    ok(len(picked) == 10 and "gaps outer 8" in picked and "gaps inner 8" in picked and "default_border normal 1" in picked
+       and "titlebar_border_thickness 1" in picked and any(line.endswith("spark-shell desktop window new") for line in picked)
+       and any(line.startswith('for_window [app_id="spark-dialog" tiling] ') for line in picked),
+       "spark-shell's render: gaps of 8, a title band with a frame of 1, the rule for a new window (#262, #265) and home's", picked)
     # the window keys as the render binds them: Super+arrow, Super+Ctrl+arrow (a tap, two to the next screen), Super+Shift+arrow, Super+m, Super+minus
     binds = [line.strip() for line in render.splitlines()
              if re.match(r"\s*(set \$mod |bindsym (--no-repeat )?(\$mod|Mod4)\+((Ctrl|Shift)\+)?(Left|Right|Up|Down) |bindsym (\$mod|Mod4)\+(m|minus) )", line)]
@@ -755,6 +757,20 @@ def main():
                   and not any(m.startswith("_spark-shell.place.") for m in node(fy).get("marks", []))),
            "Super+Ctrl+Up on the left of two tiles: it floats at its top left quarter and the other stays where it stood, free, not under it (v0.176)",
            (was, rect(node(fy)), node(fy)["type"], rect(node(fx))))
+        # home opened with the focus in a floating group: Super+v on a floating window wraps it, and sway maps the next
+        # window inside that group, under it; the dialog's rule takes home out, so it floats alone, centered (v0.176.3)
+        msg("workspace group")
+        grouped = open_foot()
+        key("float", grouped)
+        msg("[con_id=%d] focus, splitv" % grouped)
+        children.append(subprocess.Popen(["foot", "--app-id", "spark-dialog"], env=env, cwd=root,
+                                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
+        home = wait_for(lambda: next((n["id"] for n in nodes(tree()) if n.get("app_id") == "spark-dialog"), None), "home's window", 30)
+        ok(settle(lambda: any(n.get("id") == home for n in workspace_of(home).get("floating_nodes", []))
+                  and centered_in(rect(node(home)), workspace_of(home)["rect"]) and node(grouped)["type"] == "con"),
+           "home opened with the focus in a floating group (Super+v on a floating window): it floats alone, centered, the group as it was (v0.176.3)",
+           (node(home)["type"], rect(node(home)), node(grouped)["type"]))
+        msg("[con_id=%d] kill" % home)
         msg("output %s unplug" % second)
         time.sleep(1)
         if pad and shutil.which("grim"):
