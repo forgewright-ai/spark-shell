@@ -25,6 +25,8 @@
 - The window keys answer in about half the time.
 - Super+Shift+f fills the screen below the bar, or puts the window back, as
   the title's fill button does.
+- A key you set in desktop-keys.json wins over a default on the same key,
+  such as the new Super+Shift+f. That default is left unbound.
 - Help lists the keys sway binds now, from your sway config and the files
   it includes. A key you rebind shows as rebound, and an action you unbind
   leaves Help. Its window keys match v0.175.
