@@ -105,10 +105,6 @@
 #                                     float or tile the window, snap,
 #                                     maximize or minimize it, or bring back
 #                                     a window from the pad
-#   spark-shell desktop window focus|move|tap left|right|up|down
-#                                     the focus to the window in sight that
-#                                     way; the window a place over; a tap of
-#                                     Super+Ctrl, two of them to the next screen
 #   spark-shell desktop window refit  the windows the keys placed, to their
 #                                     places on the screen as it is now
 #   spark-shell desktop pad [keys|toggle]

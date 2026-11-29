@@ -4204,7 +4204,7 @@ win_two; win_padrun tap up
     && ok "desktop window tap: no screen that way: the tap places at once, nothing waits (v0.175)" || bad "tap alone" "$(cat "$HOME/win.log" 2>&1)"
 printf '[{"name":"HDMI-A-1","active":true,"rect":{"x":1200,"y":0,"width":1920,"height":1080}},{"name":"DP-2","active":true,"rect":{"x":3120,"y":0,"width":1920,"height":1080}}]\n' > "$HOME/win-outputs.json"
 _wtopo='HDMI-A-1@1200,0,1920,1080;DP-2@3120,0,1920,1080'
-_wnow=$(awk '{ printf "%d\n", $1 * 100 }' /proc/uptime 2>/dev/null || echo 0)
+_wnow=$(( $(awk '{ printf "%d\n", $1 * 100 }' /proc/uptime 2>/dev/null || echo 0) + 100 ))   # the first tap stamped a second ahead: a slow runner takes more than the pair's 0.3 s to start a run
 printf 'right win:7 %s 1x1 %s\n' "$_wnow" "$_wtopo" > "$H/fprun/spark-shell-window.tap"
 win_padrun tap right
 [ "$(cat "$HOME/win.log")" = '-- [con_id=7] move container to output DP-2, focus, resize set width 944 px height 1022 px, move absolute position 3136 42, mark --add _spark-shell.place.LF.7, mark --add _spark-shell.area.3136.42.1888.1022.7' ] \
