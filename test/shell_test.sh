@@ -8455,12 +8455,24 @@ _want=$(jq -cn --arg d "$_day" --arg p "$REPO" --arg n "$(grep -c '^- ' "$REPO/C
        ["about:credits", "credits", [$n + " projects and their licenses"], [$n + " projects and their licenses", "CREDITS.md in " + $p], "spark-shell://about/page/YWJvdXQ6Y3JlZGl0cw", null, "blank"],
        ["about:installed", "installed at " + $p, [], null, null, null, "blank"],
        ["about:open", "spark-shell " + $v, [], null, null, "about_open", "opens"]]')
-[ "$(jq -r '[.rows[] | select(.id | startswith("about:key:"))] | length' "$H/about.json")" = 22 ] \
-    && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key:")) | [.group, .text, .key]][0, 2, 15]' "$H/about.json" | paste -sd ' ' -)" = '["windows","open a terminal","Super+Return"] ["windows","move focus","Super+h j k l"] ["desktop","open home","Super+space"]' ] \
+[ "$(jq -r '[.rows[] | select(.id | startswith("about:key:"))] | length' "$H/about.json")" = 23 ] \
+    && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key:")) | [.group, .text, .key]][0, 2, 3, 4, 15, 16]' "$H/about.json" | paste -sd ' ' -)" = '["windows","open a terminal","Super+Return"] ["windows","focus a window","Super+arrow"] ["windows","place or resize the window","Super+Ctrl+arrow"] ["windows","send the window to the next screen","Super+Ctrl+arrow twice"] ["workspaces","previous or next workspace","Super+PageUp PageDown"] ["desktop","open home","Super+Space"]' ] \
     && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key:")) | .group] | unique' "$H/about.json")" = '["desktop","windows","workspaces"]' ] \
     && [ "$(jq -c '.short' "$H/about.json")" = '["about:open"]' ] && jq -e '.rows[] | select(.id == "about:open") | .tool.name == "about_open"' "$H/about.json" >/dev/null \
     && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key") | not) | [.id, .text, .columns, .wide, .page, .tool.name, .sign]]' "$H/about.json")" = "$_want" ] \
-    && ok "provide about: the facts by id (released, installed), project with its tool, license and credits with their pages, the short form that opens it; then help's 22 desktop rows, what you do with its key, under windows, workspaces and desktop (the dialog design notes, v0.129)" || bad "about rows" "$(jq -c '[.rows[] | select(.id | startswith("about:key") | not)]' "$H/about.json")"
+    && ok "provide about: the facts by id (released, installed), project with its tool, license and credits with their pages, the short form that opens it; then help's 23 desktop rows, what you do with its key, under windows, workspaces and desktop (the dialog design notes, v0.129); with no sway config, the template's keys" || bad "about rows" "$(jq -c '[.rows[] | select(.id | startswith("about:key")) | [.text, .key]]' "$H/about.json")"
+# help's keys are the ones sway binds now (v0.176): your sway config and the files it includes, in sway's order. A key
+# rebound in config.d shows its new key, an action unbound leaves help, and a key another binding takes leaves its row
+mkdir -p "$HOME/.config/sway/config.d"
+sed -e "s|@REPO@|$REPO|g" -e "s|@HOME@|$HOME|g" -e '/^@[A-Z_]*@/d' "$REPO/template/.config/sway/config" > "$HOME/.config/sway/config"
+printf '%s\n' 'unbindsym $mod+Return' 'bindsym $mod+t exec $term' 'unbindsym $mod+Print' 'bindsym $mod+Shift+Left focus output left' > "$HOME/.config/sway/config.d/mine"
+printf '%s\n' "$(rq 1 resources/read '{"uri":"spark-shell://about/rows"}')" | sh "$SH" provide about | jq -r 'select(.id == 1) | .result.contents[0].text' > "$H/about.json"
+_hk=$(jq -c '[.rows[] | select(.id | startswith("about:key:")) | [.text, .key]]' "$H/about.json")
+[ "$(printf '%s' "$_hk" | jq -r 'length')" = 22 ] && [ "$(printf '%s' "$_hk" | jq -r 'map(select(.[0] == "open a terminal"))[0][1]')" = 'Super+t' ] \
+    && [ "$(printf '%s' "$_hk" | jq -r 'map(select(.[0] == "capture the window")) | length')" = 0 ] \
+    && [ "$(printf '%s' "$_hk" | jq -r 'map(select(.[0] == "move the window"))[0][1]')" = 'Super+Shift+Right Up Down' ] \
+    && ok "provide about: help reads ~/.config/sway/config and its config.d, a key rebound shows its new key, an action unbound leaves help, a key another binding took leaves its row" || bad "help keys from the sway config" "$_hk"
+rm -rf "$HOME/.config/sway"
 sh "$SH" desktop keys | grep -v '^[A-Za-z0-9_+]* [a-z][a-z0-9.-]*\.$' > "$H/keys.odd" || :
 [ ! -s "$H/keys.odd" ] && ok "desktop keys: each sentence opens with one combo and a verb (the about's two columns)" || bad "key sentences" "$(cat "$H/keys.odd")"
 if [ "$(uname -s)" = Darwin ]; then

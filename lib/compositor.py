@@ -34,6 +34,17 @@ def msg(*args, timeout=5):
     return json.loads(result.stdout)
 
 
+def config_loaded(timeout=3):
+    """The config the compositor loaded, as it was read: sway's reply holds the main file alone, its includes not in
+    it (1.12). None outside a session or when it does not answer."""
+    if not session():
+        return None
+    try:
+        return msg("-t", "get_config", timeout=timeout).get("config")
+    except (OSError, ValueError, AttributeError, subprocess.SubprocessError):
+        return None
+
+
 def copy_here():
     return bool(shutil.which("wl-copy") and os.environ.get("WAYLAND_DISPLAY"))
 

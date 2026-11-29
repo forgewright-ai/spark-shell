@@ -529,43 +529,44 @@ system_terminal() {   # system_terminal LINE [THEN] -- LINE in a terminal window
     [ "$_wr" -eq 0 ] || { echo "the terminal opened no window"; return 1; }
     : > "$TMP/opened"; echo "opened a terminal: $1"
 }
-help_keys() {   # -> SUBJECT<tab>WHAT<tab>BINDING<tab>KEY, a desktop key a row; BINDING may be empty
+help_keys() {   # -> SUBJECT<tab>WHAT<tab>ACTIONS[<tab>WORDS], a desktop key a row by its actions' names in the sway config (# action:); home.py help says the keys they have now
     printf '%s\n' \
-        "windows	open a terminal	terminal.open	Super+Return" \
-        "windows	close the window	window.close	Super+Shift+q" \
-        "windows	move focus		Super+h j k l" \
-        "windows	snap the window to a half or a quarter		Super+arrow" \
-        "windows	maximize the window		Super+Up Up" \
-        "windows	minimize the window		Super+Down Down" \
-        "windows	bring back a window from the pad	desktop.desktop-pad-keys	Super+minus" \
-        "windows	float or tile the window	desktop.desktop-window-float	Super+Shift+space" \
-        "windows	make the window full screen	window.fullscreen	Super+f" \
-        "windows	tabbed layout	layout.tabs	Super+w" \
-        "windows	stacked layout	layout.stack	Super+Shift+s" \
-        "windows	side-by-side layout	layout.toggle-split	Super+e" \
-        "workspaces	go to a workspace		Super+1..0" \
-        "workspaces	move the window to a workspace		Super+Shift+1..0" \
-        "workspaces	previous or next workspace		Super+Ctrl+Left  Right" \
-        "desktop	open home	home.open	Super+space" \
-        "desktop	lock the screen	desktop.desktop-lock	Super+Escape" \
-        "desktop	capture the screen	desktop.desktop-capture-screen	Print" \
-        "desktop	capture an area	desktop.desktop-capture-area	Shift+Print" \
-        "desktop	capture the window	desktop.desktop-capture-window	Super+Print" \
-        "desktop	next keyboard layout	desktop.desktop-keyboard-next	Super+Ctrl+space" \
-        "desktop	put the keyboard on the bar	desktop.bar-keys	Super+equal"
+        "windows	open a terminal	terminal.open" \
+        "windows	close the window	window.close" \
+        "windows	focus a window	default.focus-left.left default.focus-right.right default.focus-up.up default.focus-down.down" \
+        "windows	place or resize the window	desktop.desktop-window-left desktop.desktop-window-right desktop.desktop-window-up desktop.desktop-window-down" \
+        "windows	send the window to the next screen	desktop.desktop-window-left desktop.desktop-window-right desktop.desktop-window-up desktop.desktop-window-down	twice" \
+        "windows	move the window	desktop.desktop-window-move-left desktop.desktop-window-move-right desktop.desktop-window-move-up desktop.desktop-window-move-down" \
+        "windows	minimize the window	desktop.desktop-window-min" \
+        "windows	bring back a window from the pad	desktop.desktop-pad-keys" \
+        "windows	float or tile the window	desktop.desktop-window-float" \
+        "windows	make the window full screen	window.fullscreen" \
+        "windows	tabbed layout	layout.tabs" \
+        "windows	stacked layout	layout.stack" \
+        "windows	side-by-side layout	layout.toggle-split" \
+        "workspaces	go to a workspace	$(for _hk in 1 2 3 4 5 6 7 8 9 10; do printf 'default.workspace-number-%s ' "$_hk"; done)" \
+        "workspaces	move the window to a workspace	$(for _hk in 1 2 3 4 5 6 7 8 9 10; do printf 'default.move-container-to-workspace-number-%s ' "$_hk"; done)" \
+        "workspaces	previous or next workspace	default.workspace-prev default.workspace-next" \
+        "desktop	open home	home.open" \
+        "desktop	lock the screen	desktop.desktop-lock" \
+        "desktop	capture the screen	desktop.desktop-capture-screen" \
+        "desktop	capture an area	desktop.desktop-capture-area" \
+        "desktop	capture the window	desktop.desktop-capture-window" \
+        "desktop	next keyboard layout	desktop.desktop-keyboard-next" \
+        "desktop	put the keyboard on the bar	desktop.bar-keys"
 }
 provide_about_rows() {   # -> the about section's rows resource: the facts, project, license, credits, then help's keys
     _av=$(panel_version); _ad=''
     [ -z "$_av" ] || _ad=$(release_day "$_av")
     _ap=$REPO; case $_ap in "$HOME"/*) _ap="~${_ap#"$HOME"}" ;; esac
     _an=$(grep -c '^- ' "$REPO/CREDITS.md" 2>/dev/null || echo 0)
-    _am=$(python3 "$REPO/lib/home.py" map "$(wm_config_template)" 2>/dev/null) || _am='{}'   # the keys as bound now, your overrides in
-    help_keys | scrub_text | jq -Rn --arg v "$_av" --arg d "$_ad" --arg p "$_ap" --arg n "$_an" --argjson m "$_am" '
+    # the keys as sway loaded its config and the files it includes, else as the config file or the template binds them
+    help_keys | python3 "$REPO/lib/home.py" help "$(wm_config_template)" "$(wm_config_file)" 2>/dev/null \
+        | scrub_text | jq -Rn --arg v "$_av" --arg d "$_ad" --arg p "$_ap" --arg n "$_an" '
         def b64: @base64 | gsub("="; "") | gsub("[+]"; "-") | gsub("/"; "_");
         def row(id; text; tool; cols): {id: id, sign: "blank", text: text, tool: tool, more: [], columns: cols, children: null, group: null};
-        [inputs | split("\t")] | to_entries | map(.key as $i | .value as $r
-            | row("about:key:" + ($i | tostring); $r[1]; null; []) | .group = $r[0]
-            | .key = (if $r[2] != "" and ($m[$r[2]] // "") != "" then $m[$r[2]] else $r[3] end)) as $keys
+        [inputs | split("\t") | select(length == 3)] | to_entries | map(.key as $i | .value as $r
+            | row("about:key:" + ($i | tostring); $r[1]; null; []) | .group = $r[0] | .key = $r[2]) as $keys
         | (if $d == "" then [] else [row("about:released"; "released " + $d; null; [])] end)
           + [(row("about:project"; "project"; {name: "about_site", arguments: {}}; ["github.com/forgewright-ai/spark-shell"]) | .sign = "opens" | .wide = ["opens in the browser"]),
              (row("about:license"; "license"; null; ["MIT"]) | .wide = ["MIT", "LICENSE in " + $p] | .page = ("spark-shell://about/page/" + ("about:license" | b64))),

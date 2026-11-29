@@ -35,6 +35,42 @@ class HomeTest(unittest.TestCase):
                 home.bindings(template, config)
         self.assertEqual(home.chord("Super+Alt+Space"), home.chord("Alt+Mod4+space"))
 
+    def test_help_reads_the_keys_as_sway_binds_them_with_its_includes(self):
+        # v0.176: help says what each action is bound to now; sway reads an include where it stands, the newest
+        # binding of a key wins, unbindsym frees it, and a mode's keys are not the desktop's
+        with tempfile.TemporaryDirectory() as d:
+            main = Path(d, "config")
+            Path(d, "config.d").mkdir()
+            Path(d, "more").mkdir()
+            main.write_text("set $mod Mod4\nset $term foot\n"
+                            "# action: terminal.open\nbindsym $mod+Return exec $term\n"
+                            "# action: window.close\nbindsym $mod+q kill\n"
+                            "# action: default.workspace-prev\nbindsym --no-repeat $mod+Prior workspace prev\n"
+                            "# action: default.workspace-next\nbindsym $mod+Next workspace next\n"
+                            "# action: home.open\nbindsym $mod+space exec home\nbindsym --release $mod+space exec home up\n"
+                            "include config.d/*\n"
+                            "# action: layout.tabs\nbindsym $mod+w layout tabbed\n"
+                            'mode "resize" {\n    # action: resize.finish\n    bindsym Return mode "default"\n}\n')
+            Path(d, "config.d", "a").write_text("unbindsym Mod4+Return\nbindsym {\n    $mod+Alt+t exec   $term\n}\ninclude ../more/*\n")
+            Path(d, "config.d", "b").write_text("bindsym Mod4+q exec firefox\nunbindsym --release $mod+space\n")
+            Path(d, "more", "c").write_text("bindsym $mod+Page_Down exec mine\\\n  next\n")
+            keys = home.bound(main.read_text(), str(main))
+            self.assertEqual(keys["terminal.open"], "Super+Alt+t")   # rebound in config.d: found by its command
+            self.assertNotIn("window.close", keys)                   # its key taken by another command
+            self.assertEqual(keys["default.workspace-prev"], "Super+PageUp")
+            self.assertNotIn("default.workspace-next", keys)         # Page_Down is Next to sway
+            self.assertEqual(keys["home.open"], "Super+Space")       # a release unbound leaves the press
+            self.assertEqual(keys["layout.tabs"], "Super+w")         # a line after the include
+            self.assertNotIn("resize.finish", keys)
+            rows = ["windows\topen a terminal\tterminal.open", "windows\tclose the window\twindow.close",
+                    "workspaces\tprevious or next workspace\tdefault.workspace-prev default.workspace-next",
+                    "windows\tsend the window\ta b c d\ttwice"]
+            self.assertEqual(list(home.help_rows(rows, dict(keys, a="Super+Ctrl+Left", b="Super+Ctrl+Right", c="Super+Ctrl+Up", d="Super+Ctrl+Down"))),
+                             ["windows\topen a terminal\tSuper+Alt+t", "workspaces\tprevious or next workspace\tSuper+PageUp",
+                              "windows\tsend the window\tSuper+Ctrl+arrow twice"])
+        self.assertEqual(home.chips(["Super+Alt+Left", "Super+Right", "Super+Up", "Super+Down"]), ["Super+Alt+Left", "Super+Right Up Down"])
+        self.assertEqual(home.chips(["Super+%d" % (n % 10) for n in range(1, 11)]), ["Super+1..0"])
+
     def test_home_stays_inside_the_space_under_the_bar(self):
         # #234: sway holds a floating window to the screen, not to the area the bar leaves; home is brought inside
         def tree(win, area):

@@ -5,6 +5,7 @@ No shell evaluation. The compositor owns windows; the existing process owns
 its draft, conversation, providers and navigation state.
 """
 import fcntl
+import glob
 import json
 import os
 from pathlib import Path
@@ -78,6 +79,153 @@ def bindings(source, overrides):
     if unknown:
         raise ValueError("unknown desktop action: " + ", ".join(sorted(unknown)))
     return "\n".join(lines) + "\n", result
+
+
+# sway's modifier names, any case, and the order help says them in; a key's name where people write another
+MODIFIERS = {"shift": "Shift", "lock": "Lock", "ctrl": "Ctrl", "control": "Ctrl", "mod1": "Alt", "alt": "Alt",
+             "mod2": "Mod2", "mod3": "Mod3", "mod4": "Super", "super": "Super", "mod5": "Mod5"}
+HELD = ["Super", "Ctrl", "Alt", "Shift", "Mod2", "Mod3", "Mod5", "Lock"]
+SAID = {"prior": "PageUp", "page_up": "PageUp", "next": "PageDown", "page_down": "PageDown", "space": "Space"}
+APART = ("--release", "--locked", "--inhibited", "--border", "--whole-window", "--exclude-titlebar", "--input-device=")   # a flag that makes another binding of the same key
+
+
+def combo(key):
+    """A bindsym's key -> (what makes two of them one binding to sway, its name as people write it: Super+Ctrl+Left)."""
+    parts = key.split("+")
+    held = sorted({MODIFIERS.get(p.lower(), p) for p in parts[:-1]}, key=lambda m: HELD.index(m) if m in HELD else len(HELD))
+    name = SAID.get(parts[-1].lower(), parts[-1])
+    return (tuple(m.lower() for m in held), name.lower()), "+".join(held + [name])
+
+
+def expand(line, names):
+    """sway's $variables in a line, the longest name first where two start alike, as sway replaces them."""
+    if "$" not in line or not names:
+        return line
+    longest = sorted(names, key=len, reverse=True)
+    out, i = [], 0
+    while i < len(line):
+        name = next((n for n in longest if line[i] == "$" and line.startswith(n, i)), None)
+        out.append(names[name] if name else line[i])
+        i += len(name) if name else 1
+    return "".join(out)
+
+
+def config_lines(text):
+    """A config's lines as sway reads them: one that ends in a backslash goes on in the next; blank ones gone."""
+    held = ""
+    for raw in text.splitlines():
+        line = (held + " " + raw.strip()).strip() if held else raw.strip()
+        held = ""
+        if line.endswith("\\") and not line.startswith("#"):
+            held = line[:-1].rstrip()
+        elif line:
+            yield line
+    if held:
+        yield held
+
+
+def bound(text, path):
+    """Each action's key as the config at path binds it now, its includes read where they stand, as sway reads them: a
+    later bindsym of the same key takes it, an unbindsym frees it, and a binding without a name whose command is an
+    action's is that action's (your config.d). -> {action: key}; an action bound to nothing is not in it."""
+    names, binds, commands, seen = {}, {}, {}, {os.path.realpath(path)}
+
+    def walk(text, here):
+        blocks, action = [], None
+        for line in config_lines(text):
+            if line.startswith("#"):
+                action = line[len("# action: "):].strip() if line.startswith("# action: ") else action
+                continue
+            if line == "}" or line.endswith("{"):   # a block's lines are its opening words and their own: mode "resize" bindsym ...
+                blocks = blocks[:-1] if line == "}" else blocks + [line[:-1].strip()]
+                action = None
+                continue
+            word, _, rest = " ".join(blocks + [line]).partition(" ")
+            if word == "set":
+                name, _, value = rest.strip().partition(" ")
+                names[name] = expand(value.strip(), names)
+            elif word == "include":
+                pattern = os.path.expanduser(os.path.expandvars(expand(rest.strip(), names).strip("\"'")))
+                for file in sorted(glob.glob(os.path.join(here, pattern))):
+                    real = os.path.realpath(file)
+                    if real in seen or not os.path.isfile(real):
+                        continue
+                    seen.add(real)
+                    try:
+                        walk(Path(real).read_text(errors="replace"), os.path.dirname(real))
+                    except OSError:
+                        continue   # sway reads no file it cannot open either
+            elif word in ("bindsym", "unbindsym"):
+                words, flags = expand(rest, names).split(), []
+                while words and words[0].startswith("--"):
+                    flags.append(words.pop(0))
+                if words:
+                    same, said = combo(words[0])
+                    identity = (tuple(sorted(f for f in flags if f.startswith(APART))), same)
+                    binds.pop(identity, None)   # the newest stands last
+                    if word == "bindsym":
+                        command = " ".join(words[1:])
+                        mine = None if "--release" in flags else action
+                        binds[identity] = (said, command, mine, "--release" in flags)
+                        if mine:
+                            commands.setdefault(mine, command)
+            action = None
+
+    walk(text, os.path.dirname(os.path.abspath(path)))
+    keys = {}
+    for said, _, action, _ in binds.values():
+        if action:
+            keys.setdefault(action, said)
+    for said, command, action, release in binds.values():
+        for name, own in commands.items():
+            if not action and not release and name not in keys and own == command:
+                keys[name] = said
+    return keys
+
+
+def chips(keys):
+    """Several actions' keys, the modifiers they share said once: Super+arrow, Super+1..0, Super+PageUp PageDown; a
+    chip for each run of keys that share them."""
+    runs = []
+    for key in keys:
+        held, _, name = key.rpartition("+")
+        if runs and runs[-1][0] == held:
+            runs[-1][1].append(name)
+        else:
+            runs.append((held, [name]))
+    out = []
+    for held, names in runs:
+        if sorted(names) == ["Down", "Left", "Right", "Up"]:
+            names = ["arrow"]
+        elif names == ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]:
+            names = ["1..0"]
+        out.append((held + "+" if held else "") + " ".join(names))
+    return out
+
+
+def configured(template, config):
+    """The keys bound now: by the config the compositor loaded, else the config file, else the template with your
+    desktop-keys.json."""
+    loaded = compositor.config_loaded()
+    if loaded is not None:
+        return bound(loaded, config)
+    if Path(config).is_file():
+        return bound(Path(config).read_text(errors="replace"), config)
+    text = re.sub(r"(?m)^@[A-Z_]+@.*$", "", Path(template).read_text())   # a line a render keeps or drops (the bar's) is none of the keys
+    try:
+        text = bindings(text, read_overrides())[0]
+    except ValueError:
+        pass   # desktop-keys.json the render refuses too: the template's own keys
+    return bound(text, template)
+
+
+def help_rows(rows, keys):
+    """help's desktop rows, SUBJECT<tab>WHAT<tab>ACTIONS[<tab>WORDS] -> SUBJECT<tab>WHAT<tab>KEY: the keys those
+    actions have now, then the words (twice); a row whose actions have none is left out."""
+    for row in rows:
+        subject, what, actions, *then = row.split("\t")
+        for chip in chips([keys[a] for a in actions.split() if a in keys]):
+            yield "\t".join([subject, what, " ".join([chip] + then)])
 
 
 def read_overrides():
@@ -243,8 +391,12 @@ def main(argv):
         else:
             for action, key in keys:
                 print(key + " " + action + ".")
+    elif command == "help":
+        keys = configured(source, rest[0])
+        for row in help_rows([r for r in sys.stdin.read().splitlines() if r], keys):
+            print(row)
     else:
-        raise ValueError("expected open, render or keys")
+        raise ValueError("expected open, render, keys, map or help")
 
 
 if __name__ == "__main__":
