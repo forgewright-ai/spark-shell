@@ -137,8 +137,9 @@ BAR_GAUGES=out
 # The order of the bar's status from left to right, a group's modules
 # together: names from pad due media lan bt wifi out mic light kb bat
 # cpu memory temp disk. Empty is the default order. A module the order
-# does not name came after it and stays hidden until shown. A drag on
-# the bar and spark-shell bar move set this.
+# does not name stands at its default place, except cpu, memory, temp
+# and disk, which stay hidden until shown. A drag on the bar and
+# spark-shell bar move set this.
 BAR_ORDER=
 
 # What is hidden from the bar: names from pad due media lan bt wifi out

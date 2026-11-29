@@ -37,8 +37,8 @@ temp|power|level|-|bar_here_temp|bar_fact_temp|bar_click_vital|temperature|the t
 disk|power|level|-|bar_here_disk|bar_fact_disk|bar_click_vital|disk|how full the disk that holds your home folder is; pinned, its number, with a gauge or none
 clock|time|-|-|bar_here_always|bar_fact_clock|bar_click_open|time|the time
 notifications|time|-|-|bar_here_notifications|bar_fact_notifications|bar_click_notifications|notifications|the notifications not seen; a moon in do not disturb'
-# the modules a bar is shipped without, the vitals (v0.176): hidden until the person shows them. A module a saved order
-# does not name came after the order was saved, and stays hidden the same way (arrange_new)
+# the modules a bar is shipped without, the vitals (v0.176): hidden until the person shows them, and where a saved
+# order does not name them (arrange_new)
 BAR_HIDDEN_SHIPPED='cpu memory temp disk'
 # what the table says, read once: every name the bar has (the workspaces are its own and stay), the levels, the
 # status's modules and the time's, each module's group and the function that says it, the ones a click changes in
@@ -169,12 +169,11 @@ EOF
     arrange_order "$_aro"
     arrange_norm; _kept=$_now
 }
-# what an update brings stays off the bar until the person shows it, whatever the bar was before (v0.176): a module of
-# the status a saved order does not name came after it was saved and is hidden; with no order saved, the modules the
-# bar is shipped without are. An undo to an arrangement kept before the update reads it the same way
-arrange_new() {   # arrange_new ORDER -> _hidden with the modules ORDER leaves out
-    if [ -z "$1" ]; then _hidden="$_hidden $BAR_HIDDEN_SHIPPED"; return 0; fi
-    for _anm in $BAR_STATUS; do case " $1 " in *" $_anm "*) ;; *) _hidden="$_hidden $_anm" ;; esac; done
+# the modules the bar is shipped without stay off it until the person shows them (v0.176): one an order does not name,
+# or every one with no order saved, is hidden. Any other module an order leaves out stands at its shipped place, shown,
+# as in v0.175. An undo to an arrangement kept before the update reads it the same way
+arrange_new() {   # arrange_new ORDER -> _hidden with the modules of BAR_HIDDEN_SHIPPED that ORDER leaves out
+    for _anm in $BAR_HIDDEN_SHIPPED; do case " $1 " in *" $_anm "*) ;; *) _hidden="$_hidden $_anm" ;; esac; done
 }
 # the arrangement _order, _hidden, _pinned and _gauged hold, as a write keeps it: _awo, the status's order; _awh, _awp
 # and _awg, each in the table's order, a pin a level's alone and a gauge a pinned one's; and _now, the four in one word

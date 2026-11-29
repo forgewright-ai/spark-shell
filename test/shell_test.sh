@@ -6066,12 +6066,15 @@ PANELBAR
     printf 'DESKTOP=sway\n' > "$cfg"; rm -f "$_uf"
     # an order the config says badly never stops a verb: a word that is no module, a module said twice and the time's are
     # passed over; a group stands where its first module is said, among the shipped places of the groups that are said;
-    # a module that is not said stands last in its group, hidden: it came after the order was saved (v0.176)
+    # a module that is not said stands last in its group, shown as before; the vitals alone, new in v0.176, are hidden
+    # where the order does not name them
     printf 'DESKTOP=sway\nBAR_ORDER=mic nosuch mic clock bat lan\n' > "$cfg"; st=0; sh "$SH" status >/dev/null 2>&1 || st=$?; _n1=$(fnames "$(sb)"); _l1=$(pb pin 2>&1 | cut -d' ' -f1 | paste -sd' ' -)
     printf 'DESKTOP=sway\nBAR_ORDER=\n' > "$cfg"; _n2=$(fnames "$(sb)")
+    printf 'DESKTOP=sway\nBAR_ORDER=media due cpu\n' > "$cfg"; _h3=$(pb pin 2>&1 | awk '$2 == "hidden" { print $1 }' | paste -sd' ' -)
     printf 'DESKTOP=sway\n' > "$cfg"
-    [ "$st" = 0 ] && [ "$_n1" = 'look mic bat lan clock' ] && [ "$_l1" = 'workspaces pad due media mic out bat cpu memory temp disk light kb lan bt wifi clock notifications' ] && [ "$_n2" = 'look lan bt wifi out mic bat clock' ] \
-        && ok "BAR_ORDER is never refused: a word that is no module, one said twice and the time's are passed over; the groups it names take their places in its order, a module it does not name stands last in its group, hidden as one that came after the order was saved (v0.176), and an empty line is the shipped order" || bad "bar order read" "$st [$_n1] [$_l1] [$_n2]"
+    [ "$st" = 0 ] && [ "$_n1" = 'look mic out bat lan bt wifi clock' ] && [ "$_l1" = 'workspaces pad due media mic out bat cpu memory temp disk light kb lan bt wifi clock notifications' ] && [ "$_n2" = 'look lan bt wifi out mic bat clock' ] \
+        && [ "$_h3" = 'memory temp disk' ] \
+        && ok "BAR_ORDER is never refused: a word that is no module, one said twice and the time's are passed over; the groups it names take their places in its order, a module it does not name stands last in its group, shown as in v0.175, and a vital it does not name hidden (v0.176); an empty line is the default order" || bad "bar order read" "$st [$_n1] [$_l1] [$_n2] [$_h3]"
     # a later module is one row of the table and its three functions (src/arrange.sh): a made-up one, added to a copy of
     # the tree by those alone, is in the line, in the list, hidden, shown, pinned and moved by the verbs, and its click
     # reaches its own function; the config with its name stops no verb after
