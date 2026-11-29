@@ -415,7 +415,7 @@ EOF
     [ "$_dsz" = - ] || _dc="$_dc, unmark $_dsz"
     [ "$_drw" -le 0 ] || [ "$_drh" -le 0 ] || _dc="$_dc, mark --add _spark-shell.size.$_drw.$((_drh + _ddh)).$_did"
 }
-layout_window_free() {   # layout_window_free ID -- the other tiled windows on window ID's workspace float where they stand, free: a window placed from the tiling leaves none under it (v0.176); their commands go first, in _dpre; after layout_window read the tree
+layout_window_free() {   # layout_window_free ID -- the other tiled windows on window ID's workspace float where they stand, free: a window a place key took from the tiling leaves none under it (v0.176); their commands go first, in _dpre; after layout_window read the tree
     jq -r --argjson i "$1" '[.. | objects | select(.type == "workspace") | select(any(.nodes[]? | .. | objects; .id? == $i))][0] // empty
         | [.nodes[]? | .. | objects | select(.type? == "con" and ((.nodes // []) | length) == 0 and .id != $i)] | sort_by(.visible == true) | .[]
         | "\(.id) \(.rect.x) \(.rect.y - (.deco_rect.height // 0)) \(.rect.width) \(.rect.height + (.deco_rect.height // 0))"' "$TMP/tree" > "$TMP/free" 2>/dev/null || :
@@ -467,7 +467,7 @@ layout_window_do() {   # layout_window_do KIND -- the window _dwid names, else t
     # shellcheck disable=SC2086   # four numbers, split on purpose
     [ "$3" != floating_con ] || [ "$4" != 0 ] || _dp=$(layout_window_place $_dr "$5" "$6" "$7" "$8")
     _du=''; [ "$_dt" = 0 ] || _du="unmark _spark-shell.tiled.$2, "   # the float key, or the pad, ends what the tiling mark says
-    _dpad=''; _dpre=''; _dpost=''; _dkeys=''
+    _dpad=''; _dpre=''; _dpost=''; _dkeys=''; _dfree=''
     _dk=$1
     if [ "$_dk" = toggle ]; then   # the whole screen, or back where it came from
         _dk=max; _dfrom=$(layout_mark_from "$_dmk"); [ "$_dp" != FF ] || { _dk=from; [ -n "$_dfrom" ] || _dfrom=free; }   # one that fills it and wears no way back floats
@@ -487,7 +487,7 @@ layout_window_do() {   # layout_window_do KIND -- the window _dwid names, else t
                     _dshape=$(layout_window_place $_dr "$5" "$6" "$7" "$8")   # the tile's actual bounds: a half of the area, else the whole of it
                 fi
                 [ "$_dmode" = float ] || case $_dshape in LF|RF|FT|FB) ;; *) _dshape=full ;; esac
-                _dn=$(layout_key_next "$_dedge" "$_dmode" "$_dshape" "$_dk")
+                _dn=$(layout_key_next "$_dedge" "$_dmode" "$_dshape" "$_dk"); _dfree=1
             else
                 [ -z "$_dwid" ] || case $_dk in left|right|up|down) _dp=free ;; esac   # a window named by its ID goes to the half the word says
                 _dn=$(layout_window_next "$_dk" "$_dp")
@@ -511,7 +511,7 @@ layout_window_do() {   # layout_window_do KIND -- the window _dwid names, else t
                 _dc="${_dfs}${_du}${_dun}mark --add _spark-shell.min.$_dk.$2, move scratchpad"
             else
                 _dtm=$_du; [ "$3" = floating_con ] || _dtm="mark --add _spark-shell.tiled.$2, "   # from the tiling: a second place a key gives it replaces the mark
-                [ "$3" = floating_con ] || [ -n "$_dwid" ] || layout_window_free "$2"   # a key's, from the tiling: no tile is left under it; a window named by its ID leaves the tiling as it was
+                [ "$3" = floating_con ] || [ -z "$_dfree" ] || layout_window_free "$2"   # a place key's, from the tiling: no tile is left under it; the fill, max and a window named by its ID leave the tiling as it was
                 _dfm=''   # the whole screen keeps where it came from, for the double-click back
                 if [ "$_dn" = FF ]; then
                     _dfm=$_dp; [ "$_dfm" != free ] || { _dfm=$(printf '%s' "$_dr" | tr ' ' '.'); [ "$3" = floating_con ] || _dfm=tiled; }

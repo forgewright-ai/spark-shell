@@ -4128,6 +4128,13 @@ _wf="-- [con_id=8] floating enable, border normal 1, resize set width 940 px hei
 win_tiles; win_run left 7
 [ "$(cat "$HOME/win.log")" = "$_wt 944 px height 1022 px, move absolute position 1216 42, mark --add _spark-shell.place.LF.7, mark --add _spark-shell.area.1216.42.1888.1022.7" ] \
     && ok "desktop window left ID: a window named by its ID, as a tool or a script names it, leaves the other tiles tiled (v0.176)" || bad "window named left tile" "$(cat "$HOME/win.log" 2>&1)"
+# the fill, Super+Shift+f and the title's button alike, and max leave the other tiles tiled: only a place key frees them
+win_tiles; win_run toggle; _wa=$(cat "$HOME/win.log" 2>/dev/null || :)
+win_tiles; win_run toggle 7; _wb=$(cat "$HOME/win.log" 2>/dev/null || :)
+win_tiles; win_run max; _wc=$(cat "$HOME/win.log" 2>/dev/null || :)
+_wx="$_wt 1888 px height 1022 px, move absolute position 1216 42, mark --add _spark-shell.place.FF.7, mark --add _spark-shell.area.1216.42.1888.1022.7, mark --add _spark-shell.from.tiled.7"
+[ "$_wa" = "$_wx" ] && [ "$_wb" = "$_wx" ] && [ "$_wc" = "$_wx" ] \
+    && ok "desktop window toggle: the fill on a tile, by its key or by its ID, and max leave the other tile tiled (v0.176)" || bad "window fill tile" "$_wa | $_wb | $_wc"
 win_edge 'left center'; win_tiles; win_run left
 [ "$(cat "$HOME/win.log")" = '-- [con_id=7] mark --add _spark-shell.min.tiled.7, move scratchpad' ] && [ "$out" = 'the window is on the pad, picked there: Enter brings it back, Esc leaves' ] \
     && ok "desktop window: the pad at the left edge: Left on the left tile minimizes it, marked tiled, its entry picked (v0.175)" || bad "window tile to pad" "$out $(cat "$HOME/win.log" 2>&1)"
