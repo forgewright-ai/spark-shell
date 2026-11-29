@@ -41,8 +41,12 @@ const PLACE_CELLS: i32 = 3;
 pub const GAUGE_CELLS: i32 = 5;
 /// An icon's cells: it stands in the middle of them, the text's size.
 pub const ICON_CELLS: i32 = 2;
-/// A number's digit cells; the percent sign's cell follows them.
+/// A number's digit cells; its unit's cells follow them.
 pub const DIGIT_CELLS: i32 = 3;
+/// What follows a number where its line names no unit: the percent sign.
+pub const PERCENT: &str = "%";
+/// The most cells a unit keeps: degrees Celsius are two.
+const UNIT_MOST: usize = 2;
 /// The cells between a module's parts, between the modules of a group, and between groups: an icon and the
 /// next one of its group are four cells apart, a finger's width on a touch screen.
 const PART_GAP: i32 = 1;
@@ -242,6 +246,17 @@ fn plain(s: &str) -> String {
     s.chars().filter(|c| !c.is_control()).take(CELLS_MOST).collect()
 }
 
+/// A number's unit as a line says it: one or two glyphs with no blank and no control character; none (the percent
+/// sign) for nothing said, or for anything else.
+fn unit(said: Option<&str>) -> Vec<String> {
+    let said = said.map(str::trim).unwrap_or_default();
+    let one = glyphs(said);
+    if one.is_empty() || one.len() > UNIT_MOST || said.chars().any(|c| c.is_control() || c.is_whitespace()) {
+        return vec![];
+    }
+    one
+}
+
 /// One module of a status line: facts, and no word on how they look.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Module {
@@ -267,6 +282,8 @@ pub struct Module {
     /// A pinned level draws its gauge beside its number. A line that does not say is one from before v0.171,
     /// where every pinned level drew it.
     pub gauge: bool,
+    /// What follows its number, a cell a glyph; none where the line names none, and the percent sign stands (v0.176).
+    pub unit: Vec<String>,
     /// A click on its sign or its text changes something in place and opens nothing: the keys stay on it.
     pub toggle: bool,
     /// Its name and state in words.
@@ -298,6 +315,7 @@ impl Module {
             set: flag("set"),
             pinned: flag("pinned"),
             gauge: o.get("gauge").and_then(Value::as_bool).unwrap_or_else(|| flag("pinned")),
+            unit: unit(o.get("unit").and_then(Value::as_str)),
             toggle: flag("toggle"),
             label: Some(said("label").trim().to_string()).filter(|s| !s.is_empty()),
         })
@@ -306,6 +324,15 @@ impl Module {
     /// The module's name and state in words: its label, else its name; never empty.
     pub fn title(&self) -> String {
         self.label.clone().unwrap_or_else(|| self.name.clone())
+    }
+
+    /// What follows its number: its unit, the percent sign where it has none.
+    pub fn units(&self) -> Vec<String> {
+        if self.unit.is_empty() {
+            vec![PERCENT.into()]
+        } else {
+            self.unit.clone()
+        }
     }
 }
 
@@ -981,8 +1008,8 @@ pub enum What {
     Icon(String),
     /// A gauge: so many of its five cells full.
     Gauge { full: i32 },
-    /// A level's number: its module, the level, and where the four cells kept for it begin.
-    Number { module: String, level: i32, x: i32 },
+    /// A level's number: its module, the level, where the cells kept for it begin, and the unit after its digits.
+    Number { module: String, level: i32, x: i32, unit: Vec<String> },
 }
 
 /// Something the pointer and the keys reach: a part as it is drawn, what it is, how it is and its name.
@@ -1106,7 +1133,7 @@ impl Piece<'_> {
         let parts = [
             if self.icon { ICON_CELLS } else { self.sign.len() as i32 },
             if self.gauge { GAUGE_CELLS } else { 0 },
-            if self.number { DIGIT_CELLS + 1 } else { 0 },
+            if self.number { DIGIT_CELLS + self.m.units().len() as i32 } else { 0 },
             self.text,
         ];
         let n = parts.iter().filter(|p| **p > 0).count() as i32;
@@ -1162,8 +1189,8 @@ fn drop_order(pieces: &[Piece], overflow: &[String]) -> Vec<String> {
 /// From the right: one cell of room (after the tray's), as the mark has at the left, then the status in the
 /// line's order: one cell between a module's parts, two between the modules of a group, four between groups.
 /// A part's target reaches one cell into the room beside it. A module's parts
-/// are its sign, a cell a glyph, or its icon in two; pinned and with a level, its gauge of five cells and its number in four (three digits
-/// at the right and the percent sign); then the cells kept for its text. A hairline stands in the middle
+/// are its sign, a cell a glyph, or its icon in two; pinned and with a level, its gauge of five cells and its number (three digits
+/// at the right, then its unit: the percent sign, or degrees in two cells); then the cells kept for its text. A hairline stands in the middle
 /// of the gap before the time's group, when something stands left of it.
 ///
 /// Short of width, with four cells kept between the run and the status: every number goes, then every
@@ -1172,7 +1199,8 @@ fn drop_order(pieces: &[Piece], overflow: &[String]) -> Vec<String> {
 ///
 /// sway's binding mode stands in the room the status leaves, its name's end four cells before the status:
 /// the status is fitted as if there were no mode, so a mode moves no module and drops none. A name longer
-/// than the room from one cell after the run is cut at its end. It is no target.
+/// than the room after the pad's least room (its grip and a cell, wherever the pad stands) is cut at its end. It is
+/// no target.
 ///
 /// The room for the pad's windows (Apps) begins one cell after the run and ends four cells before the
 /// status, or one cell before the mode's name: the pad stands there when it is on the bar, and the bar
@@ -1311,12 +1339,13 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
     }
     let start = right - cells * cell;
 
-    // the binding mode, in the room between the run and the status: its end four cells before the status
+    // the binding mode, in the room between the run and the status: its end four cells before the status. It keeps the
+    // pad's least room wherever the pad stands, as what plays does: one dragged to this bar in resize mode finds it
     let limit = if cells > 0 { start - GROUP_GAP * cell } else { right };
     let mut room_end = limit;
     if let Some(name) = scene.mode {
         let said = glyphs(&plain(name));
-        let n = ((limit - run_end - keep - cell) / cell).clamp(0, said.len() as i32);
+        let n = ((limit - run_end - least - cell) / cell).clamp(0, said.len() as i32);
         for (i, glyph) in said.into_iter().take(n as usize).enumerate() {
             lay.fixed.push(Draw::Glyph {
                 rect: Rect::new(limit - (n - i as i32) * cell, 0, cell, h),
@@ -1422,19 +1451,22 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
             }
             x += (GAUGE_CELLS + PART_GAP) * cell;
         }
+        let unit = p.m.units();
+        let units = unit.len() as i32;
         if p.number {
             if state.numbered() {
-                // as wide as it is drawn: its digits and the percent sign
+                // as wide as it is drawn: its digits and its unit
                 let blank = digits(p.level).iter().filter(|d| d.is_none()).count() as i32;
                 let number = What::Number {
                     module: p.m.name.clone(),
                     level: p.level,
                     x,
+                    unit,
                 };
-                let rect = Rect::new(x + blank * cell, 0, (DIGIT_CELLS + 1 - blank) * cell, h);
+                let rect = Rect::new(x + blank * cell, 0, (DIGIT_CELLS + units - blank) * cell, h);
                 lay.targets.push(part("pct", rect, Kind::Open, state.text(), number));
             }
-            x += (DIGIT_CELLS + 1 + PART_GAP) * cell;
+            x += (DIGIT_CELLS + units + PART_GAP) * cell;
         }
         let said = glyphs(&p.m.text);
         let kept = p.text.max(0) as usize;
@@ -1870,7 +1902,7 @@ impl Layout {
                     out.push(glyph(slot(i), pair, tone, false, true, 0.0));
                 }
             }
-            What::Number { module, level, x } => {
+            What::Number { module, level, x, unit } => {
                 // a digit's cell is as tall as the plate: one on its way is cut there, on a chip too
                 let digit = |i: i32| self.boxed(Rect::new(x + i * cell, 0, cell, h));
                 let flow = v.levels.flow(module, v.at).filter(|f| v.motion && f.to == *level);
@@ -1880,7 +1912,9 @@ impl Layout {
                         out.push(glyph(digit(i as i32), &roll.digit.to_string(), tone, false, false, roll.shift));
                     }
                 }
-                out.push(glyph(digit(DIGIT_CELLS), "%", tone, false, false, 0.0));
+                for (i, sign) in unit.iter().enumerate() {
+                    out.push(glyph(digit(DIGIT_CELLS + i as i32), sign, tone, false, false, 0.0));
+                }
             }
         }
     }
@@ -2746,7 +2780,8 @@ mod tests {
             What::Number {
                 module: "out".into(),
                 level: 55,
-                x: 890
+                x: 890,
+                unit: vec!["%".into()]
             }
         );
         assert_eq!((at("lan.name"), at("bt.name"), at("wifi.name")), ((700, 710), (730, 740), (760, 770)));
@@ -2861,6 +2896,43 @@ mod tests {
                 assert_eq!(rect_of(&l, &t.id), t.rect, "{} at {level}", t.id);
             }
         }
+    }
+
+    /// v0.176: a line may name a number's unit, one or two glyphs; the temperature's is degrees Celsius. Its cells follow
+    /// the three digits' and the module is as much wider; a unit of more, or with a blank, is the percent sign.
+    #[test]
+    fn a_number_says_its_unit_in_its_own_cells() {
+        let warm = r#"{"name":"temp","group":"power","sign":"t","state":"ok","level":47,"set":false,"pinned":true,"gauge":false,"unit":"\u00b0C","label":"temperature 47 degrees"}"#;
+        let line = |unit: &str| format!("[{}]", warm.replace(r#""\u00b0C""#, unit));
+        let m = mods(&line(r#""\u00b0C""#));
+        assert_eq!(m[0].units(), ["\u{b0}", "C"]);
+        for (said, unit) in [
+            (r#""%""#, vec!["%"]),
+            (r#""""#, vec!["%"]),
+            (r#""\u00b0C x""#, vec!["%"]),
+            (r#""abc""#, vec!["%"]),
+            (r#""\u00b0 ""#, vec!["\u{b0}"]),
+        ] {
+            assert_eq!(mods(&line(said))[0].units(), unit, "{said}");
+        }
+        let plain = mods(&format!("[{}]", warm.replace(r#","unit":"\u00b0C""#, "")));
+        assert_eq!(
+            (plain[0].unit.is_empty(), plain[0].units()),
+            (true, vec!["%".to_string()]),
+            "a line from before v0.176 names no unit"
+        );
+        let (l, p) = (lay(1200, &m, &five()), lay(1200, &plain, &five()));
+        let (degrees, percent) = (rect_of(&l, "temp.pct"), rect_of(&p, "temp.pct"));
+        // the digits stand where they stood; the unit's two cells end one cell later, and so does the module
+        assert_eq!((degrees.w - percent.w, degrees.right() - percent.right()), (10, 0));
+        assert_eq!(rect_of(&l, "temp.name").x, rect_of(&p, "temp.name").x - 10);
+        let levels = levels_of(&m);
+        let drawn = shows(&l, "temp.pct", false, &view(&levels));
+        let said: Vec<&str> = drawn
+            .iter()
+            .filter_map(|d| if let Draw::Glyph { text, .. } = d { Some(text.as_str()) } else { None })
+            .collect();
+        assert_eq!(said, ["4", "7", "\u{b0}", "C"]);
     }
 
     #[test]
@@ -3987,7 +4059,8 @@ mod tests {
             What::Number {
                 module: "out".into(),
                 level: 60,
-                x: 890
+                x: 890,
+                unit: vec!["%".into()]
             },
             "the line still says 55"
         );
@@ -4486,7 +4559,8 @@ mod tests {
             What::Number {
                 module: "out".into(),
                 level: 55,
-                x: 890
+                x: 890,
+                unit: vec!["%".into()]
             }
         );
         // the burst is answered: a value it passed through, said after that and within the second, is news
@@ -5806,6 +5880,27 @@ mod tests {
         assert!(lay(884, &mods(&room), &five()).dropped.len() > sheet(884).dropped.len());
     }
 
+    /// v0.176: with the pad elsewhere, a mode's name took the room the pad lands in when it is dragged to the bar, all of
+    /// it on a bar short of width. It takes its own cells and one before them, never the pad's grip and a cell.
+    #[test]
+    fn a_mode_takes_its_own_width_and_never_the_pads_least_room_while_the_pad_stands_elsewhere() {
+        let need = 20 + 36;
+        for width in 0..=1300 {
+            let plain = sheet(width);
+            for mode in ["resize", "a mode with a long name to stand in the bar here"] {
+                let l = in_mode(width, Status::Ok, mode, &five());
+                assert!(l.apps.w >= plain.apps.w.min(need), "{width}, {mode}: {} px of {}", l.apps.w, plain.apps.w);
+                // what the name takes is its glyphs' cells and the one before them, no more
+                let taken = mode_said(&l).map_or(0, |(_, said)| (glyphs(&said).len() as i32 + 1) * 10);
+                assert_eq!(l.apps.w, plain.apps.w - taken, "{width}, {mode}");
+                assert_eq!((&l.targets, &l.dropped), (&plain.targets, &plain.dropped), "{width}, {mode}");
+            }
+        }
+        // with room for both, resize stands whole and the room ends a cell before it, as before
+        assert_eq!(mode_said(&in_mode(1200, Status::Ok, "resize", &five())), Some((600, "resize".into())));
+        assert_eq!(in_mode(1200, Status::Ok, "resize", &five()).apps, Rect::new(354, 0, 236, 36));
+    }
+
     #[test]
     fn a_mode_and_a_reminder_leave_the_pads_room_while_the_pad_stands_on_the_bar() {
         // the sheet with the pad's room, and the same with a reminder due before the seat's
@@ -5838,18 +5933,19 @@ mod tests {
 
     #[test]
     fn a_mode_is_cut_at_its_end_and_takes_nothing_from_the_status() {
-        // the status starts at 700 on the 1200 bar: a long name has the room from 354 to 660, whole glyphs only
+        // the status starts at 700 on the 1200 bar: a long name has the room from the pad's least room's end (412) to
+        // 660, whole glyphs only
         let long = "a mode with a long name to stand in the bar here";
         let l = in_mode(1200, Status::Ok, long, &five());
         let (x, said) = mode_said(&l).unwrap();
-        assert_eq!((x, said.as_str()), (360, &long[..30]));
+        assert_eq!((x, said.as_str()), (430, &long[..23]));
         assert_eq!(l.targets, sheet(1200).targets);
         // the status is fitted as if there were no mode: at 884 it fits whole and leaves the mode no room
         let l = in_mode(884, Status::Ok, "resize", &five());
         assert_eq!((mode_said(&l), l.dropped.len()), (None, 0));
-        // seven more cells of room and the mode stands whole; one pixel less and its last glyph is cut
-        assert_eq!(mode_said(&in_mode(954, Status::Ok, "resize", &five())), Some((354, "resize".into())));
-        assert_eq!(mode_said(&in_mode(953, Status::Ok, "resize", &five())), Some((363, "resiz".into())));
+        // the pad's least room and seven cells more, and the mode stands whole; one pixel less and its last glyph is cut
+        assert_eq!(mode_said(&in_mode(1022, Status::Ok, "resize", &five())), Some((422, "resize".into())));
+        assert_eq!(mode_said(&in_mode(1021, Status::Ok, "resize", &five())), Some((431, "resiz".into())));
         // at any width the status with a mode is the status without one
         for width in 0..=1300 {
             for status in [Status::Ok, Status::Loading, Status::Error] {

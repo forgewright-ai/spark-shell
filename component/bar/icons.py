@@ -251,6 +251,33 @@ def pulse():
     return line("0.8,8.6 4,8.6 5.9,3.4 8.6,13.2 10.6,6.4 11.8,8.6 15.2,8.6", 1.9)
 
 
+def cpu():
+    """A chip: its body with the die cut in it, three pins on each side."""
+    pins = []
+    for at in (4.9, 7.2, 9.5):
+        pins += rect(at, 0.6, 1.6, 2.4) + rect(at, 13, 1.6, 2.4) + rect(0.6, at, 2.4, 1.6) + rect(13, at, 2.4, 1.6)
+    return rect(3.4, 3.4, 9.2, 9.2, 1.4) + rect(5.9, 5.9, 4.2, 4.2, 0.6, ink=OFF) + pins
+
+
+def memory():
+    """A memory stick: its board with three chips cut in it, the notch, and the contacts under it."""
+    chips = [s for x in (2.4, 6.4, 10.4) for s in rect(x, 5.4, 3.2, 3.4, ink=OFF)]
+    contacts = [s for x in (2, 4.4, 9.8, 12.2) for s in rect(x, 12.4, 1.8, 2.4)]
+    return rect(0.8, 3.2, 14.4, 8, 1.2) + chips + rect(7.2, 9.2, 1.6, 2, ink=OFF) + contacts
+
+
+def temp():
+    """A thermometer: its tube drawn open, the bulb and the column solid, two marks beside it."""
+    tube = path("M6,9.2 V3.2 A2,2 0 0 1 10,3.2 V9.2", w=1.5)
+    return tube + disc(8, 12.2, 3.4) + rect(7.2, 4.6, 1.6, 6.4) + line("11.6,4.4 14,4.4", 1.5) + line("11.6,7.2 14,7.2", 1.5)
+
+
+def disk():
+    """A drive seen from above: its case, the platter cut in it with the spindle, and the arm."""
+    return (rect(1.6, 1, 12.8, 14, 1.8) + disc(8, 7, 4.4, OFF) + diamond(8, 7, 1.4)
+            + line("12.6,13 9.2,8.6", 1.6, OFF) + rect(3.4, 12.2, 2.4, 1.4, ink=OFF))
+
+
 ICONS = {
     "lan": lan(), "bt": bt("linked"), "bt-idle": bt("idle"), "bt-off": bt("off"),
     "wifi": wifi("on"), "wifi-fair": wifi("fair"), "wifi-weak": wifi("weak"), "wifi-off": wifi("off"),
@@ -263,6 +290,7 @@ ICONS = {
     "key": key(), "vpn": vpn(True), "vpn-off": vpn(False), "lock": lock(), "drive": drive(), "update": update(),
     "pad": pad(), "more": more(), "power": power(), "display": display(), "printer": printer(), "phones": phones(),
     "caps": caps(), "night": night(),
+    "cpu": cpu(), "memory": memory(), "temp": temp(), "disk": disk(),
 }
 
 HEAD = """//! The bar's icons, each drawn in a box of 16: written by component/bar/icons.py from its drawings, never by

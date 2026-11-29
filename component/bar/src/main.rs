@@ -63,7 +63,8 @@ group, sign (its glyph or its word), icon (a drawing's name, lan or
 out-muted: it stands for the sign where the bar has that drawing, in the
 sign's tone), text and cells (the cells kept for the text), bold, state (ok, muted, off, missing, wrong, asks or records), level
 (0 to 100, when it has one), set (the level can be set from the bar),
-pinned (its number is on the bar), gauge (its gauge too; a line that does
+pinned (its number is on the bar), unit (one or two glyphs after the
+number; the percent sign when none), gauge (its gauge too; a line that does
 not say is as pinned says), toggle (a click on its sign or its text
 changes something in place and opens nothing) and label (its
 name and state in words). The bar picks every tone by the state: the text's
