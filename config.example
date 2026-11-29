@@ -118,12 +118,14 @@ DO_NOT_DISTURB=no
 # The bar on the desktop's screen: yes (shown) or no (hidden). It shows
 # the workspaces, then the windows on the pad, a reminder that is due,
 # what plays, lan, bluetooth, wifi, sound out and mic, brightness, the
-# keyboard's layout, battery, the time and the notifications, each only
-# when this machine has it. spark-shell bar on|off --desktop sets this.
+# keyboard's layout, battery, cpu, memory, temperature and disk (hidden
+# until shown), the time and the notifications, each only when this
+# machine has it. spark-shell bar on|off --desktop sets this.
 DESKTOP_BAR=yes
 
 # The levels pinned to the bar, each with its number beside its sign:
-# names from wifi out mic light, a space between, or none.
+# names from wifi out mic light cpu memory temp disk, a space between,
+# or none.
 # spark-shell bar pin and unpin set this.
 BAR_PINS=out
 
@@ -133,16 +135,18 @@ BAR_PINS=out
 BAR_GAUGES=out
 
 # The order of the bar's status from left to right, a group's modules
-# together: names from pad due media lan bt wifi out mic light kb bat.
-# Empty is the shipped order. A drag on the bar and spark-shell bar
-# move set this.
+# together: names from pad due media lan bt wifi out mic light kb bat
+# cpu memory temp disk. Empty is the shipped order. A module the order
+# does not name came after it and stays hidden until shown. A drag on
+# the bar and spark-shell bar move set this.
 BAR_ORDER=
 
 # What is hidden from the bar: names from pad due media lan bt wifi out
-# mic light kb bat clock notifications, a space between. Hiding takes the
-# shortcut off the bar, not the device. spark-shell bar hide and show
-# set this. Where spark-bar cannot run, sway's bar draws the bar and
-# shows every one.
+# mic light kb bat cpu memory temp disk clock notifications, a space
+# between. cpu, memory, temp and disk are hidden until shown. Hiding
+# takes the shortcut off the bar, not the device. spark-shell bar hide
+# and show set this. Where spark-bar cannot run, sway's bar draws the
+# bar and shows every one but those four, unless shown.
 BAR_HIDE=
 
 # What leaves a bar short of width, the first name first. The time and

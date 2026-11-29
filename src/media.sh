@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- media: what plays in any player that speaks MPRIS, and its controls
-# sets: MEDIA_ACTIONS MEDIA_MPV_PLUGINS MEDIA_MPV_RECORD MEDIA_MPV_ROOT
+# sets: MEDIA_ACTIONS MEDIA_MPV_PLUGINS MEDIA_MPV_RECORD MEDIA_MPV_ROOT MEDIA_PLAYERS
 # reads: MODE OS PANEL_DOT PANEL_SEP SCRUB_AWK STATE_DIR TAB
 # playerctl asks the players. It acts on the first it finds, so the player is chosen here: the one that plays, else the
 # first paused one. A title is a page's or a file's own words: every field is scrubbed before anything draws or says it
@@ -19,9 +19,28 @@ media_list() {
               if (t == "") t = clean($2)
               if (t != "") printf "%s\t%s\t%s\n", n, $3, t }' || :
 }
-media_now() {   # -> the player the bar shows and the keys reach, as media_list says it: the first that plays, else the first paused; nothing when none does either
-    media_list | awk -F '\t' '$2 == "Playing" { print; f = 1; exit } $2 == "Paused" && p == "" { p = $0 } END { if (!f && p != "") print p }'
+# the players by when they started to play, newest first (v0.176): a look that finds one playing that the last look did
+# not puts it first. One that pauses keeps its place, one that is gone leaves the list, and one never seen to play
+# stands after the others in playerctl's order. The names and their state are kept in MEDIA_PLAYERS, written only when
+# they change; two players that start between two looks keep playerctl's order
+MEDIA_PLAYERS=$STATE_DIR/media.players
+media_order() {   # stdin: media_list's lines -> the same, newest to start first; the order kept for the next look
+    mkdir_private "$STATE_DIR" 2>/dev/null || :
+    _mok=/dev/null; [ ! -s "$MEDIA_PLAYERS" ] || _mok=$MEDIA_PLAYERS; rm -f "$MEDIA_PLAYERS.$$"
+    LC_ALL=C awk -F '\t' -v kept="$_mok" -v out="$MEDIA_PLAYERS.$$" '
+        FILENAME == kept { if ($1 ~ /^[A-Za-z0-9_.-]+$/ && !(($1) in ks)) { k[++nk] = $1; ks[$1] = $2 }; was = was $0 "\n"; next }
+        { line[++n] = $0; name[n] = $1; st[n] = $2 }
+        END {
+            for (i = 1; i <= n; i++) if (st[i] == "Playing" && ks[name[i]] != "Playing") { o[++m] = i; used[i] = 1 }
+            for (j = 1; j <= nk; j++) for (i = 1; i <= n; i++) if (!used[i] && name[i] == k[j]) { o[++m] = i; used[i] = 1 }
+            for (i = 1; i <= n; i++) if (!used[i]) o[++m] = i
+            now = ""; for (x = 1; x <= m; x++) { print line[o[x]]; now = now name[o[x]] "\t" st[o[x]] "\n" }
+            if (now != was) { printf "%s", now > out; close(out) }
+        }' "$_mok" -
+    [ ! -e "$MEDIA_PLAYERS.$$" ] || mv -f "$MEDIA_PLAYERS.$$" "$MEDIA_PLAYERS" 2>/dev/null || rm -f "$MEDIA_PLAYERS.$$"
 }
+media_pick() { awk -F '\t' '$2 == "Playing" { print; f = 1; exit } $2 == "Paused" && p == "" { p = $0 } END { if (!f && p != "") print p }'; }   # stdin: media_order's lines -> the one the bar shows: the newest that plays, else the one paused that played last
+media_now() { media_list | media_order | media_pick; }   # -> the player the bar shows and the keys reach, as media_list says it; nothing when none plays or is paused
 media_check() {   # the media row of check, on a desktop machine
     if ! media_here; then chk media warn "playerctl is not installed, so the bar shows nothing of what plays and the media keys do nothing" "spark-shell on desktop"
     elif [ -n "$(media_mpv_plugin)" ] && ! media_mpv_loads; then chk media warn "mpv does not load its MPRIS plugin, so the bar never shows what mpv plays" "spark-shell on desktop"
@@ -58,11 +77,22 @@ media_off() {   # off, off desktop: the link on desktop made goes, by its record
 }
 media_why() { if media_here; then echo "nothing is playing"; else echo "playerctl is not installed (spark-shell on desktop)"; fi; }
 # media_act ACTION -> one line, what the player was asked and its name; 1 when not done: no playerctl, no player, or a
-# player that did not take it. The player is the one media_now names, else the first there is: a stopped one still plays
+# player that did not take it. The player is the one media_now names, else the first there is: a stopped one still plays.
+# media_act player "NAME to=play|pause" asks one player by its name, as home's row of it does (v0.176); the bar and the
+# keys stay with the newest to start
 media_act() {
-    case " $MEDIA_ACTIONS " in *" $1 "*) ;; *) echo "media takes $(printf '%s' "$MEDIA_ACTIONS" | sed 's/ /, /g')"; return 1 ;; esac
-    media_here || { media_why; return 1; }
-    _mal=$(media_now); _map=${_mal%%"$TAB"*}
+    if [ "$1" = player ]; then
+        _man=${2%% *}; _mat=${2##*to=}
+        case $_mat in play|pause) ;; *) echo "a player is asked to play or pause"; return 1 ;; esac
+        media_here || { media_why; return 1; }
+        _mal=$(media_list | awk -F '\t' -v n="$_man" '$1 == n { print; exit }')
+        [ -n "$_mal" ] || { echo "no player named $(printf '%s' "$_man" | tr -cd 'A-Za-z0-9_.-' | cut_chars 40) is running"; return 1; }
+        _map=$_man; set -- "$_mat"
+    else
+        case " $MEDIA_ACTIONS " in *" $1 "*) ;; *) echo "media takes $(printf '%s' "$MEDIA_ACTIONS" | sed 's/ /, /g')"; return 1 ;; esac
+        media_here || { media_why; return 1; }
+        _mal=$(media_now); _map=${_mal%%"$TAB"*}
+    fi
     [ -n "$_map" ] || _map=$(bar_timeout playerctl --no-messages --list-all 2>/dev/null | sed -n '1p' | tr -cd 'A-Za-z0-9_.-')
     [ -n "$_map" ] || { echo "nothing to $1: no player is running"; return 1; }
     _mac=$1
@@ -82,14 +112,22 @@ media_title() {   # the section's line: what plays, or why nothing shows
     _mts=playing; case $_mtl in *"${TAB}Paused${TAB}"*) _mts=paused ;; esac
     printf '%s\n' "$(panel_col media)$_mts $PANEL_SEP $(printf '%s' "$_mtl" | cut -f3 | cut_chars 44)"   # a title is a player's words: printed as they are, never read by echo
 }
-panel_rows_media() {   # what plays, a look-only row with its player a column, the dot while it plays; then the one of play and pause that changes it, next, previous, stop
-    _mrl=$(media_now); [ -n "$_mrl" ] || { printf -- '-\t%s\tshow\n' "$(media_why)"; return 0; }
-    _mrt=$(printf '%s' "$_mrl" | cut -f3 | cut_chars 44); _mrp=$(printf '%s' "$_mrl" | cut -f1 | cut -d. -f1 | cut_chars 14)
-    case $_mrl in
-        *"${TAB}Paused${TAB}"*) printf -- '-\t%s\tshow\t|%s\n-\tplay\tplay\n' "$_mrt" "$_mrp" ;;
-        *) printf '%s\t%s\tshow\t|%s\n-\tpause\tpause\n' "$PANEL_DOT" "$_mrt" "$_mrp" ;;
-    esac
+# every player (v0.176): the one the bar shows first, what plays a look-only row with its player a column and the dot
+# while it plays, then the one of play and pause that changes it, next, previous and stop; then each other player,
+# newest to start first, under their own heading: its look-only row and its own play or pause, by its name
+panel_rows_media() {
+    _mra=$(media_list | media_order); _mrl=$(printf '%s\n' "$_mra" | media_pick)
+    [ -n "$_mrl" ] || { printf -- '-\t%s\tshow\n' "$(media_why)"; return 0; }
+    printf '%s\n' "$_mrl" | media_rows_of bar
     printf -- '-\tnext\tnext\n-\tprevious\tprevious\n-\tstop\tstop\n'
+    printf '%s\n' "$_mra" | while IFS= read -r _mro; do [ "$_mro" = "$_mrl" ] || [ -z "$_mro" ] || printf '%s\n' "$_mro" | media_rows_of player; done
+}
+media_rows_of() {   # media_rows_of bar|player; stdin: one player's line -> its two rows: a look-only one, then its play or pause; the bar's acts on the player in use, another's by its name
+    IFS="$TAB" read -r _mrn _mrs _mrt || return 0
+    _mrt=$(printf '%s' "$_mrt" | cut_chars 44); _mrp=$(printf '%s' "${_mrn%%.*}" | cut_chars 14)
+    _mrd=-; _mrw=play; [ "$_mrs" != Playing ] || { _mrd=$PANEL_DOT; _mrw=pause; }
+    if [ "$1" = bar ]; then printf '%s\t%s\tshow\t|%s\n-\t%s\t%s\n' "$_mrd" "$_mrt" "$_mrp" "$_mrw" "$_mrw"
+    else printf '%s\t%s\tshow\tother players|%s||%s\n-\t%s\tplayer %s to=%s\tother players\n' "$_mrd" "$_mrt" "$_mrp" "$_mrn" "$_mrw" "$_mrn" "$_mrw"; fi   # the name tells two players with one title apart
 }
 layout_media() {   # layout_media [ACTION] -- spark-shell desktop media: what plays, or a step of MEDIA_ACTIONS
     [ "$OS" != Darwin ] || refuse "not on macOS, which has its own media keys"

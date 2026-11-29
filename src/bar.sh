@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # ---------------------------------------------------------------- the bar
-# sets: BAR_BT BAR_BT_OFF BAR_DEV BAR_DND BAR_DND_PLAIN BAR_DUE BAR_DUE_PLAIN BAR_FULL BAR_GAP BAR_GROUP_GAP BAR_KB BAR_KB_PLAIN BAR_LAN BAR_LIGHT BAR_MIC BAR_MIC_OFF BAR_NOTE BAR_OUT BAR_OUT_OFF BAR_PAD BAR_PALETTE BAR_PID BAR_PLAY BAR_PLAY_OFF BAR_PROC BAR_SHADE BAR_STEPS BAR_SYS BAR_WIFI BAR_WS_ORDER
+# sets: BAR_BT BAR_BT_OFF BAR_CPU BAR_DEGREES BAR_DEV BAR_DISK BAR_DND BAR_DND_PLAIN BAR_DUE BAR_DUE_PLAIN BAR_FULL BAR_GAP BAR_GROUP_GAP BAR_KB BAR_KB_PLAIN BAR_LAN BAR_LIGHT BAR_MEMORY BAR_MIC BAR_MIC_OFF BAR_NOTE BAR_OUT BAR_OUT_OFF BAR_PAD BAR_PALETTE BAR_PID BAR_PLAY BAR_PLAY_OFF BAR_PROC BAR_SHADE BAR_STEPS BAR_SYS BAR_TEMP BAR_VITALS BAR_WIFI BAR_WS_ORDER
 # reads: BAR_ASOUNDRC BAR_GROUPS BAR_MODULES BAR_TOGGLES CONFIG GLYPH_FAMILIES LAYOUT_ON OS PANEL_DOT PANEL_PROMPT PANEL_SEP PANEL_WARN REPO STATE_DIR TAB THEME_KEYS TMP WM_TRAY
 # spark's bar, or sway's own where it cannot run, reads `spark-shell bar status`:
 # i3bar JSON every 15 s and on SIGUSR1 to the pid in STATE_DIR/bar.pid
@@ -28,6 +28,19 @@ BAR_NOTE=$(printf '\342\232\221')     # U+2691 black flag
 BAR_PAD=$(printf '\342\212\237')      # U+229F squared minus
 BAR_PLAY=$(printf '\342\226\266')     # U+25B6 black right-pointing triangle
 BAR_PLAY_OFF=$(printf '\342\226\267') # U+25B7 white right-pointing triangle
+# the vitals' signs on sway's own bar (spark's draws their icons), and the degrees after the temperature, in one printf:
+# U+25A3 a square in a square, a chip; U+25A4 a square of rows, memory; U+224B triple tilde, heat; U+25D4 a quarter
+# filled circle, a disk's share; U+00B0 and C
+BAR_VITALS=$(printf '\342\226\243 \342\226\244 \342\211\213 \342\227\224 \302\260C')
+BAR_DEGREES=${BAR_VITALS##* }
+BAR_CPU=${BAR_VITALS%% *}
+BAR_MEMORY=${BAR_VITALS#* }
+BAR_MEMORY=${BAR_MEMORY%% *}
+BAR_TEMP=${BAR_VITALS#* * }
+BAR_TEMP=${BAR_TEMP%% *}
+BAR_DISK=${BAR_VITALS%"$BAR_DEGREES"}
+BAR_DISK=${BAR_DISK% }
+BAR_DISK=${BAR_DISK##* }
 # the three signs above that only the Monaspace faces draw (keyboard, reminder, do not disturb), as every family's DejaVu Sans Mono has them
 BAR_KB_PLAIN=$(printf '\342\214\250')    # U+2328 keyboard
 BAR_DUE_PLAIN=$(printf '\342\227\267')   # U+25F7 white circle with upper right quadrant
@@ -118,7 +131,7 @@ bar_ws_names() {   # renames "3" or "3 writing" to "3:LABEL" or "3:LABEL writing
 bar_ws_watch() {   # on sway's workspace events: the labels again; on its output events, each screen's still
     bar_ws_names
     wm_events '["workspace","output"]' | while IFS= read -r _e; do   # -r: one event a line
-        kill -0 "$$" 2>/dev/null || break   # the loop that started this is gone, its group not ended (its bar crashed): the reader leaves, and the subscriber ends at its next write
+        bar_lives || break   # the loop that started this, or its bar, is gone, its group not ended (its bar crashed): the reader leaves, and the subscriber ends at its next write
         case $_e in *'"change": "init"'*|*'"change":"init"'*|*'"change": "rename"'*|*'"change":"rename"'*) bar_ws_names ;; esac   # sway spaces its JSON; a rename drops the label
         case $_e in *'"change": "unspecified"'*|*'"change":"unspecified"'*) "$REPO/spark-shell" desktop --screens </dev/null >/dev/null 2>&1 & ;; esac   # an output event: drawn again only when the screens changed
     done
@@ -127,10 +140,21 @@ bar_ws_watch() {   # on sway's workspace events: the labels again; on its output
 # is kept in a file, and the loop's end ends it (bar_status_end). Its own end, with no bus to ask, ends this
 bar_media_watch() {
     { media_follow & printf '%s\n' "$!" > "$TMP/bar.media"; wait "$!" 2>/dev/null || :; } | while IFS= read -r _mwl; do
-        kill -0 "$$" 2>/dev/null || break   # the loop that started this is gone
+        bar_lives || break   # the loop that started this, or its bar, is gone
         kill -USR1 "$$" 2>/dev/null || :
     done
 }
+bar_lives() { kill -0 "$$" 2>/dev/null && { [ -z "${_bar_of:-}" ] || ! proc_ended "$_bar_of"; }; }   # -> 0 while the status loop's first process and its bar both run
+# the parts of a status loop apart from its lines: the clicks' reader, the workspaces' watcher with its subscriber and
+# its reader, the players' watcher with its reader and playerctl. Each waits on a read, so none sees its bar's end by
+# itself: whichever of the loop's processes sees it first ends them all (v0.176)
+bar_parts() {   # -> _parts, their pids: the two watchers two levels down, a pipeline's subshells and what they run; no substitution: a trap runs it
+    _bpm=''; read -r _bpm 2>/dev/null < "$TMP/bar.media" || :
+    _parts="${reader:-} ${watcher:-} ${follower:-} $_bpm"; _bpd=''
+    for _bpw in ${watcher:-} ${follower:-}; do bar_kids "$_bpw"; _bpd="$_bpd $_bks"; done
+    for _bpw in $_bpd; do bar_kids "$_bpw"; _parts="$_parts $_bpw $_bks"; done
+}
+bar_kids() { _bks=''; { read -r _bks < "/proc/$1/task/$1/children"; } 2>/dev/null || :; }   # bar_kids PID -> _bks, its children's pids as the kernel lists them; nothing where it lists none
 bar_timeout() { if command -v timeout >/dev/null 2>&1; then timeout 3 "$@"; else "$@"; fi; }
 
 # --- the hardware
@@ -213,6 +237,83 @@ bar_power() {   # -> "CAPACITY STATUS", or nothing
         printf '%s %s\n' "$_bcp" "$(cat "$b/status" 2>/dev/null || echo Unknown)"; return
     done
     return 0
+}
+
+# --- the vitals (v0.176): how busy the processor is, the memory in use, the processor's heat and how full the disk that
+# holds HOME is. Each sets _vl, 0 to 100, or returns 1 where it cannot be read. A line reads them with the shell's own
+# read and starts no program, but for the disk's df at most every 30 s; what one line keeps for the next is in TMP, the
+# status loop's own folder
+bar_count() { [ "${#1}" -le 18 ] && case $1 in ''|*[!0-9]*) return 1 ;; esac; }   # bar_count VALUE -> 0 for a count the kernel keeps: digits alone, 18 at most
+bar_cpu() {   # the share busy since the last line, idle and waiting on a disk counted as not; at a loop's first, since the machine started
+    [ -r "$BAR_PROC/stat" ] || return 1
+    _vc=''; read -r _vc _vu _vn _vs _vi _vw _vq _vf _vt _vr < "$BAR_PROC/stat" || [ -n "$_vc" ] || return 1
+    [ "$_vc" = cpu ] || return 1
+    for _vx in "$_vu" "$_vn" "$_vs" "$_vi" "$_vw" "$_vq" "$_vf" "${_vt:-0}"; do bar_count "$_vx" || return 1; done
+    _vtot=$((_vu + _vn + _vs + _vi + _vw + _vq + _vf + ${_vt:-0})); _vidl=$((_vi + _vw))
+    _vpt=''; _vpi=''; [ ! -r "$TMP/bar.cpu" ] || read -r _vpt _vpi < "$TMP/bar.cpu" || :
+    printf '%s %s\n' "$_vtot" "$_vidl" > "$TMP/bar.cpu" 2>/dev/null || :
+    _vdt=$_vtot; _vdi=$_vidl
+    if bar_count "$_vpt" && bar_count "$_vpi" && [ "$_vtot" -gt "$_vpt" ] && [ "$_vidl" -ge "$_vpi" ]; then _vdt=$((_vtot - _vpt)); _vdi=$((_vidl - _vpi)); fi
+    [ "$_vdt" -gt 0 ] || return 1
+    _vl=$(( ((_vdt - _vdi) * 100 + _vdt / 2) / _vdt )); [ "$_vl" -ge 0 ] || _vl=0; [ "$_vl" -le 100 ] || _vl=100
+}
+bar_memory() {   # the share in use: the total less what is available, as meminfo's first and third lines say them
+    [ -r "$BAR_PROC/meminfo" ] || return 1
+    _vmt=''; _vma=''
+    while read -r _vk _vv _vr; do
+        case $_vk in MemTotal:) _vmt=$_vv ;; MemAvailable:) _vma=$_vv; break ;; esac
+    done < "$BAR_PROC/meminfo"
+    bar_count "$_vmt" && bar_count "$_vma" && [ "$_vmt" -gt 0 ] && [ "$_vma" -le "$_vmt" ] || return 1
+    _vl=$(( ((_vmt - _vma) * 100 + _vmt / 2) / _vmt ))
+}
+# the processor's sensor: a CPU's own driver (AMD's k10temp, zenpower and k8temp, Intel's coretemp, an ARM board's
+# cpu_thermal), else a thermal zone, the processor's first, then the board's (acpitz), then any but a wifi card's. Found
+# once a loop: its file, or none, is kept in TMP
+bar_temp_file() {   # -> _vtf, the file that says the temperature in thousandths of a degree; 1 where the machine has none
+    _vtf=''; [ ! -r "$TMP/bar.temp" ] || read -r _vtf < "$TMP/bar.temp" || :
+    case $_vtf in none) _vtf=''; return 1 ;; "$BAR_SYS"/*) [ ! -r "$_vtf" ] || return 0 ;; esac
+    _vtf=''
+    for _vh in "$BAR_SYS"/class/hwmon/hwmon*; do
+        [ -r "$_vh/name" ] && [ -r "$_vh/temp1_input" ] || continue
+        _vhn=''; read -r _vhn < "$_vh/name" || :
+        case $_vhn in k10temp|coretemp|zenpower|k8temp|cpu_thermal) _vtf=$_vh/temp1_input; break ;; esac
+    done
+    if [ -z "$_vtf" ]; then
+        _vtb=''; _vta=''
+        for _vz in "$BAR_SYS"/class/thermal/thermal_zone*; do
+            [ -r "$_vz/temp" ] || continue
+            _vzt=''; [ ! -r "$_vz/type" ] || read -r _vzt < "$_vz/type" || :
+            case $_vzt in
+                x86_pkg_temp|cpu*|CPU*|soc*|TCPU) _vtf=$_vz/temp; break ;;
+                acpitz) [ -n "$_vtb" ] || _vtb=$_vz/temp ;;
+                iwlwifi*) ;;
+                *) [ -n "$_vta" ] || _vta=$_vz/temp ;;
+            esac
+        done
+        [ -n "$_vtf" ] || _vtf=${_vtb:-$_vta}
+    fi
+    printf '%s\n' "${_vtf:-none}" > "$TMP/bar.temp" 2>/dev/null || :
+    [ -n "$_vtf" ]
+}
+bar_temp() {   # degrees Celsius, the nearest whole one
+    bar_temp_file || return 1
+    _vtv=''; read -r _vtv < "$_vtf" || [ -n "$_vtv" ] || return 1
+    bar_count "$_vtv" || return 1
+    _vl=$(( (_vtv + 500) / 1000 )); [ "$_vl" -le 100 ] || _vl=100
+}
+bar_disk() {   # the share used of the drive that holds HOME, as df says it; read again after 30 s by the machine's uptime, no clock program
+    _vup=''; [ ! -r "$BAR_PROC/uptime" ] || read -r _vup _vr < "$BAR_PROC/uptime" || :; _vup=${_vup%%.*}
+    if bar_count "$_vup" && [ -r "$TMP/bar.disk" ]; then
+        _vat=''; _vl=''; read -r _vat _vl < "$TMP/bar.disk" || :
+        if bar_count "$_vat" && bar_count "$_vl" && [ "$_vup" -ge "$_vat" ] && [ $((_vup - _vat)) -lt 30 ]; then return 0; fi
+    fi
+    _vdf=$(LC_ALL=C df -P -- "$HOME" 2>/dev/null) || :
+    _vl=''
+    while read -r _vd1 _vd2 _vd3 _vd4 _vcap _vr; do _vl=${_vcap%\%}; done <<EOF
+$_vdf
+EOF
+    bar_count "$_vl" && [ "$_vl" -le 100 ] || return 1
+    ! bar_count "$_vup" || printf '%s %s\n' "$_vup" "$_vl" > "$TMP/bar.disk" 2>/dev/null || :
 }
 
 # --- sound
@@ -515,8 +616,9 @@ bar_sign() { _bg=$1; _bi=${3:-}; [ -z "$_bw" ] || { _bg=$2; _bi=''; }; }
 # STATE is ok, muted, off, missing, wrong, asks or records; LEVEL, 0 to 100, where the module has one, and SET, true where the bar can set it; LABEL is
 # the module and its state in words. Its group and its toggle are the table's (src/arrange.sh): a toggle is true where
 # a click on the sign or the text changes the module in place and opens nothing. Pinned and gauge are the config's
-# words: a pinned level's number is on the bar, and its gauge too where gauge says so
-bar_fact() {   # bar_fact NAME SIGN TEXT CELLS STATE LABEL [LEVEL [SET]] -- added to the line, unless the module is hidden
+# words: a pinned level's number is on the bar, and its gauge too where gauge says so. UNIT follows the number where it
+# is not the percent sign (v0.176): the temperature's degrees
+bar_fact() {   # bar_fact NAME SIGN TEXT CELLS STATE LABEL [LEVEL [SET [UNIT]]] -- added to the line, unless the module is hidden
     _bfi=${_bi:-}; _bi=''   # the icon is this fact's alone: the next one names its own, or has none
     case " $_hidden " in *" $1 "*) return 0 ;; esac
     arrange_group "$1" || _ag=pad   # the pad's room is no module of the table
@@ -525,8 +627,9 @@ bar_fact() {   # bar_fact NAME SIGN TEXT CELLS STATE LABEL [LEVEL [SET]] -- adde
     _bfp=false; case " $_pinned " in *" $1 "*) _bfp=true ;; esac
     _bfq=false; case " $_gauged " in *" $1 "*) _bfq=true ;; esac
     _bfg=false; case " $BAR_TOGGLES " in *" $1 "*) _bfg=true ;; esac
+    _bfu=''; [ -z "${9:-}" ] || _bfu=",\"unit\":\"$9\""   # the table's own sign, never a program's words
     bar_str "$2"; _bfs=$_bs; bar_str "$3"; _bft=$_bs; bar_str "$6"
-    line="$line,{\"name\":\"$1\",\"group\":\"$_ag\",\"sign\":\"$_bfs\",\"icon\":\"$_bfi\",\"text\":\"$_bft\",\"cells\":$4,\"bold\":$_bfb,\"state\":\"$5\"$_bfl,\"set\":${8:-false},\"pinned\":$_bfp,\"gauge\":$_bfq,\"label\":\"$_bs\",\"toggle\":$_bfg}"
+    line="$line,{\"name\":\"$1\",\"group\":\"$_ag\",\"sign\":\"$_bfs\",\"icon\":\"$_bfi\",\"text\":\"$_bft\",\"cells\":$4,\"bold\":$_bfb,\"state\":\"$5\"$_bfl,\"set\":${8:-false},\"pinned\":$_bfp,\"gauge\":$_bfq$_bfu,\"label\":\"$_bs\",\"toggle\":$_bfg}"
 }
 # here: 0 where this machine has the module, whether or not it has something to say now (the table's third function)
 bar_here_always() { :; }
@@ -537,6 +640,10 @@ bar_here_wifi() { [ -n "$(bar_wireless)" ]; }
 bar_here_light() { case $(light_get) in ''|*[!0-9]*) return 1 ;; esac; }
 bar_here_kb() { [ -n "$(kb_active)" ]; }
 bar_here_bat() { [ -n "$(bar_power)" ]; }
+bar_here_cpu() { bar_cpu; }
+bar_here_memory() { bar_memory; }
+bar_here_temp() { bar_temp; }   # a machine with no sensor has none, in home as on the bar
+bar_here_disk() { bar_disk; }
 bar_here_notifications() { notify_up; }
 bar_fact_pad() {   # the windows that wait on the pad, and how many; off while the pad is hidden. While the pad is on the bar and in sight it says itself there, and spark's bar is told to keep its room (v0.166)
     _pdn=$(winpad_count); [ "${_pdn:-0}" -gt 0 ] 2>/dev/null || return 0
@@ -627,6 +734,17 @@ bar_fact_bat() {
     bar_sign '' bat "$_bti"
     bar_fact bat "$_bg" "$_btt" "$_btc" "$_bts" "$_btl"
 }
+# the vitals: each its icon, and its number a level the bar reads and cannot set; wrong from its limit on, the processor
+# and the memory at 90 in a hundred, the disk at 90, the heat at 85 degrees. A hidden one is not read at all, and one
+# that cannot be read says nothing: a machine with no sensor has no temperature
+bar_vital() {   # bar_vital NAME GLYPH WORD LABEL LIMIT [UNIT] -- the fact of _vl
+    bar_sign "$2" "$3" "$1"; _vs=ok; [ "$_vl" -lt "$5" ] || _vs=wrong
+    bar_fact "$1" "$_bg" '' 0 "$_vs" "$4" "$_vl" false "${6:-}"
+}
+bar_fact_cpu() { case " $_hidden " in *' cpu '*) return 0 ;; esac; bar_cpu || return 0; bar_vital cpu "$BAR_CPU" cpu "cpu $_vl%" 90; }
+bar_fact_memory() { case " $_hidden " in *' memory '*) return 0 ;; esac; bar_memory || return 0; bar_vital memory "$BAR_MEMORY" memory "memory $_vl% in use" 90; }
+bar_fact_temp() { case " $_hidden " in *' temp '*) return 0 ;; esac; bar_temp || return 0; bar_vital temp "$BAR_TEMP" temp "temperature $_vl$BAR_DEGREES" 85 "$BAR_DEGREES"; }
+bar_fact_disk() { case " $_hidden " in *' disk '*) return 0 ;; esac; bar_disk || return 0; bar_vital disk "$BAR_DISK" disk "disk $_vl% full" 90; }
 bar_fact_clock() {   # the time alone: 21:41 in five cells, 12:41 PM in eight
     _ct=$(clock_text); bar_cells "$_ct"; [ "$_bc" -ge 5 ] || _bc=5; [ "$_bc" -le 5 ] || [ "$_bc" -ge 8 ] || _bc=8
     bar_fact clock '' "$_ct" "$_bc" ok "time $_ct"
@@ -735,6 +853,20 @@ bar_line() {   # -> a refresh's JSON array: the facts for spark's bar, the block
         if [ -n "$_bw" ]; then bar_add "$(bar_block bat '' "$(bar_span "$HEX_MUTED" bat) $(bar_span "$c" "$cap")$plus" 8 "$_btl")"
         else bar_add "$(bar_block bat '' "$(bar_gauge "$cap" 0 4 "$c") $(bar_span "$c" "$cap")$plus" 9 "$_btl")"; fi
     fi
+    # the vitals spark's bar was set to show (sway's bar sets none): the sign muted, the number, red from its limit on
+    _hidden=''; arrange_read
+    for _bvm in cpu memory temp disk; do
+        case " $_hidden " in *" $_bvm "*) continue ;; esac
+        "bar_$_bvm" || continue
+        _bvu=%; _bvc=1; _bvh=90; _bvl="$_bvm $_vl%"
+        case $_bvm in
+            cpu) _bvk=$BAR_CPU ;; memory) _bvk=$BAR_MEMORY; _bvl="memory $_vl% in use" ;; disk) _bvk=$BAR_DISK; _bvl="disk $_vl% full" ;;
+            temp) _bvk=$BAR_TEMP; _bvu=$BAR_DEGREES; _bvc=2; _bvh=85; _bvl="temperature $_vl$BAR_DEGREES" ;;
+        esac
+        [ -z "$_bw" ] || _bvk=$_bvm
+        c=$HEX_FG; [ "$_vl" -lt "$_bvh" ] || c=$HEX_ANSI_1; bar_kw "$_bvk"
+        bar_add "$(bar_block "$_bvm" '' "$(bar_span "$HEX_MUTED" "$_bvk") $(bar_span "$c" "$_vl$_bvu")" "$((_kw + 4 + _bvc))" "$_bvl")"   # the sign, a cell, three digits and the unit
+    done
     bar_group
     # the date and the time, one block
     _cd=$(date '+%a %d %b'); _ct=$(clock_text); bar_cells "$_cd $_ct"
@@ -774,6 +906,7 @@ bar_click_light() {   # a gauge sets the brightness, the wheel steps it; its sig
     esac
 }
 bar_click_kb() { [ "$3" != 1 ] || wm_kb_layout next >/dev/null 2>&1 || :; }
+bar_click_vital() { [ "$3" != 1 ] || bar_panel_open system; }   # a vital, any part of it: home's system place, what uses the processor, the memory and the disk
 bar_click_notifications() { [ "$3" != 1 ] || { notify_seen; bar_panel_open notifications; }; }
 # a module or its group let go at another place on spark's bar, or stepped there by a key: the move in the verb's own
 # words, a colon between, made by the verb's own function. The bar drew the new order at the drop; one that cannot be
@@ -810,6 +943,9 @@ bar_clicks() {   # the bar's clicks on stdin, as sway's bar writes them: `[` the
         bar_click "$1" "$2" "$3" "$4" "$5" "$6"
         kill -USR1 "$$" 2>/dev/null || :
     done
+    # the pipe's end: the bar that held it is gone, whatever its name, and the loop ends now (v0.176). A file or
+    # /dev/null read to its end is no bar
+    [ -z "${_bar_pipe:-}" ] || kill -TERM "$$" 2>/dev/null || :
 }
 bar_status() {   # bar_status [--once]
     [ "$OS" != Darwin ] || refuse_in bar "not on macOS, which has its own desktop"
@@ -817,14 +953,15 @@ bar_status() {   # bar_status [--once]
     # again) is no bar's line. Nor does it carry the arrangement as this loop started with it: each line reads the
     # config's, and so does what it starts
     _bsb=${SPARK_BAR:-}; unset SPARK_BAR BAR_PINS BAR_HIDE BAR_ORDER BAR_GAUGES; SPARK_BAR=$_bsb
-    _bar_of=''   # the bar that started this, which its lines go with
-    if [ -n "$SPARK_BAR" ]; then _bar_of=$PPID
-    else   # sway's own, or the shell it starts its command with
-        _bsp=$PPID; for _bsi in 1 2; do
-            if [ "$(cat "/proc/$_bsp/comm" 2>/dev/null)" = swaybar ]; then _bar_of=$_bsp; break; fi
-            _bsp=$(sed 's/.*) //' "/proc/$_bsp/stat" 2>/dev/null | cut -d' ' -f2); [ -n "$_bsp" ] || break
-        done
-    fi
+    # the bar that started this, which its lines and every part go with: spark's, or sway's own above a shell or more,
+    # else whatever started it. A loop whose bar had another name (v0.175) watched none, and outlived a bar that ended
+    # without telling its group (CI's Fedora row)
+    _bar_of=$PPID
+    [ -n "$SPARK_BAR" ] || { _bsp=$PPID; for _bsi in 1 2 3 4; do
+        if [ "$(cat "/proc/$_bsp/comm" 2>/dev/null)" = swaybar ]; then _bar_of=$_bsp; break; fi
+        _bsp=$(sed 's/.*) //' "/proc/$_bsp/stat" 2>/dev/null | cut -d' ' -f2); [ "${_bsp:-1}" -gt 1 ] 2>/dev/null || break
+    done; }
+    _bar_pipe=''; [ ! -p /dev/stdin ] || _bar_pipe=1   # the clicks come on a pipe from the bar: its end is the bar's
     theme_load; al_mend_file
     if [ "${1:-}" = --once ]; then bar_line | sed 's/,$//'; return 0; fi
     command -v jq >/dev/null 2>&1 || echo "spark-shell bar status: jq is not installed, so the bar takes no clicks (spark-shell on)" >&2
@@ -860,13 +997,19 @@ bar_ask() {   # SIGUSR1: a redraw asked for. The file says so to a line being dr
     _bas=''; read -r _bas 2>/dev/null < "$TMP/bar.sleeper" || :
     [ -z "$_bas" ] || kill "$_bas" 2>/dev/null || :
 }
-bar_status_end() {   # the lines, their sleep, the clicks' reader, the workspaces' watcher and the players' ended; the pid file dropped
+bar_status_end() {   # the lines, their sleep, and every part (bar_parts) ended; the pid file dropped
     trap '' USR1 INT TERM HUP PIPE
     _bse=''; read -r _bse 2>/dev/null < "$TMP/bar.sleeper" || :
-    _bsf=''; read -r _bsf 2>/dev/null < "$TMP/bar.media" || :
+    bar_parts
     # shellcheck disable=SC2086   # each a pid or nothing
-    kill ${loop:-} ${reader:-} ${watcher:-} ${follower:-} ${_bse:-} ${_bsf:-} 2>/dev/null || :
+    kill ${loop:-} ${_bse:-} $_parts 2>/dev/null || :
     bar_pid_drop
+}
+bar_lines_end() {   # the lines' own end where the first process or the bar is gone: every part with them, within a second of it
+    bar_parts
+    # shellcheck disable=SC2086   # each a pid or nothing
+    kill $_parts 2>/dev/null || :
+    exit 0
 }
 bar_status_lines() {   # the lines, one every 15 s and one when asked, in a process of its own: it holds no trap (bar_status says why)
     sleeper=''
@@ -895,8 +1038,7 @@ bar_status_lines() {   # the lines, one every 15 s and one when asked, in a proc
             [ ! -e "$TMP/bar.asked" ] || kill "$sleeper" 2>/dev/null || :   # asked for while the line was drawn: draw again
             wait "$sleeper" 2>/dev/null || :
             : > "$TMP/bar.sleeper"
-            kill -0 "$$" 2>/dev/null || exit 0   # the process that takes the signals is gone, killed outright: the lines go within a second, read by a bar or by no one
-            [ -z "$_bar_of" ] || ! proc_ended "$_bar_of" || exit 0   # the bar is gone without a word (it crashed): so do its lines
+            bar_lives || bar_lines_end   # the process that takes the signals is gone, killed outright, or the bar is, without a word (it crashed): the lines and every part go within a second, read by a bar or by no one
             if [ -e "$TMP/bar.asked" ]; then rm -f "$TMP/bar.asked"; redraw=1; fi
             t=$((t + 1))
             storage_sig; [ "$_bsg" = "$_bseen" ] || { _bseen=$_bsg; redraw=1; }   # a disk came or went
