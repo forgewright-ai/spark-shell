@@ -25,8 +25,15 @@ height). Then the space changes and comes back between two refits (#273):
 a strip like the pad's, from a client of the proof's own, shown and gone
 with nothing between, and the refit after puts the halves back, their
 places kept; with a pad build, its strip shown and gone as fast as the keys
-go, ten times, the halves at their places each time. Needs sway, swaymsg,
-foot and python3."""
+go, ten times, the halves at their places each time. Last the keys
+themselves (v0.175), through sway's own bindings from the render on a
+virtual keyboard, the pad at the left: the table's steps, a window to the
+pad with its entry given the keyboard and back, Esc with a window in sight
+and with none, Enter, a click on the window in focus, held keys taking one
+step, Super+arrow from a floating half to the tile behind it and back, and
+on a second screen of another size two quick taps sending a window there
+(floating, over the whole screen, tiled, and from the pad) while one tap
+acts on its own screen. Needs sway, swaymsg, foot, wtype and python3."""
 import json
 import os
 from pathlib import Path
@@ -41,7 +48,7 @@ import time
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "test"))
-from desk import fenced  # noqa: E402  the fence a proof starts behind
+from desk import Pointer, fenced  # noqa: E402  the virtual pointer, and the fence a proof starts behind
 failed = 0
 
 
@@ -209,8 +216,8 @@ def main():
     pad = pad if pad and os.access(pad, os.X_OK) else ""
     settings = root / ".config/spark-shell"
     settings.mkdir(parents=True)
-    (settings / "config").write_text("DESKTOP=sway\nDISPLAY_IDLE=0\nDISPLAY_LOCK=0\nBAR_TEXT=10\n"
-                                     + ("WINPAD_PLACE=left center\n" if pad else ""))
+    # the pad at the left edge with or without a pad to show: the place keys read that edge (v0.175)
+    (settings / "config").write_text("DESKTOP=sway\nDISPLAY_IDLE=0\nDISPLAY_LOCK=0\nBAR_TEXT=10\nWINPAD_PLACE=left center\n")
 
     def spark(*args):
         done = subprocess.run(["sh", str(REPO / "spark-shell"), *args], env=env, stdin=subprocess.DEVNULL,
@@ -226,9 +233,15 @@ def main():
     ok(len(picked) == 9 and "gaps outer 8" in picked and "gaps inner 8" in picked and "default_border normal 1" in picked
        and "titlebar_border_thickness 1" in picked and any(line.endswith("spark-shell desktop window new") for line in picked),
        "spark-shell's render: gaps of 8, a title band with a frame of 1, the rule for a new window (#262, #265)", picked)
+    # the window keys as the render binds them: Super+arrow, Super+Ctrl+arrow (a tap, two to the next screen), Super+Shift+arrow, Super+m, Super+minus
+    binds = [line.strip() for line in render.splitlines()
+             if re.match(r"\s*(set \$mod |bindsym (--no-repeat )?(\$mod|Mod4)\+((Ctrl|Shift)\+)?(Left|Right|Up|Down) |bindsym (\$mod|Mod4)\+(m|minus) )", line)]
+    ok(len(binds) == 15 and any(re.match(r"bindsym --no-repeat (\$mod|Mod4)\+Ctrl\+Up .*desktop window tap up$", line) for line in binds)
+       and any(re.match(r"bindsym (\$mod|Mod4)\+Left .*desktop window focus left$", line) for line in binds),
+       "spark-shell's render binds Super+arrow to the focus in sight, Super+Ctrl+arrow to a tap, held keys not repeated (v0.175)", binds)
     config = root / "sway.conf"
     bar = ("bar {\n    position top\n    %s\n    status_command while :; do echo proof; sleep 60; done\n}\n" % font) if bar_here else ""
-    config.write_text("output HEADLESS-1 mode 1920x1080\nxwayland disable\n%s\n%s" % ("\n".join(picked), bar))
+    config.write_text("output HEADLESS-1 mode 1920x1080\nxwayland disable\n%s\n%s\n%s" % ("\n".join(picked), "\n".join(binds), bar))
     children = [subprocess.Popen(["sway", "-c", str(config)], env=env, cwd=root,
                                  stdout=subprocess.DEVNULL, stderr=open(root / "sway.log", "w"))]
     try:
@@ -238,6 +251,9 @@ def main():
         env.update({"SWAYSOCK": str(sock), "WAYLAND_DISPLAY": display})
         if pad:
             env["SPARK_SHELL_WINPAD"] = pad
+        # a keyboard on the seat for the whole run, as the pad's proof keeps one: a headless sway has none, and the pad
+        # takes the keyboard it is given only while one is there
+        children.append(subprocess.Popen(["wtype", "-s", "900000"], env=env, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
 
         def tree():
             out = subprocess.run(["swaymsg", "-t", "get_tree"], env=env, capture_output=True, text=True).stdout
@@ -283,10 +299,13 @@ def main():
             time.sleep(0.6)   # foot answers the new size with its own, a frame later
             return (done.stdout + done.stderr).strip()
 
-        steps = [("up", "maximized"), ("down", "bottom half"), ("down", "minimized"),
-                 ("restore", "bottom half"), ("right", "bottom right quarter"), ("up", "right half"),
-                 ("down", "bottom right quarter"), ("down", "minimized"), ("restore", "bottom right quarter"),
-                 ("left", "bottom left quarter")]
+        # the table of 2026-11-28 with the pad at the left (v0.175): the tile to the top half, down to the whole area, the
+        # bottom half, its left quarter, the pad; back; along the bottom, up the right, across to the whole area, the left
+        # half, the pad, back
+        steps = [("up", "top half"), ("down", "maximized"), ("down", "bottom half"), ("left", "bottom left quarter"),
+                 ("left", "minimized"), ("restore", "bottom left quarter"), ("right", "bottom half"),
+                 ("right", "bottom right quarter"), ("up", "right half"), ("left", "maximized"), ("left", "left half"),
+                 ("left", "minimized"), ("restore", "left half"), ("up", "top left quarter")]
         for word, where in steps:
             said = key(word)
             n = foot()
@@ -344,6 +363,15 @@ def main():
            "a workspace with a tiled window tiles the new one (#262)", (node(f)["type"], node(g)["type"]))
         apart = node(g)["rect"]["x"] - (node(f)["rect"]["x"] + node(f)["rect"]["width"])
         ok(apart == 8, "two tiled windows side by side sit 8 pixels apart (#265)", (apart, node(f)["rect"], node(g)["rect"]))
+
+        # Both resize-mode arrows describe the shared edge, even when the right tile owns focus.
+        for focused in (f, g):
+            msg(f"[con_id={focused}] focus")
+            for arrow, step in (("left", -10), ("right", 10)):
+                before = node(g)["rect"]["x"]
+                spark("desktop", "window", "resize", arrow)
+                wait_for(lambda: node(g)["rect"]["x"] == before + step, f"divider {arrow} from tile {focused}")
+                ok(node(focused)["focused"], "moving the divider keeps keyboard focus", (focused, arrow))
 
         # the space for windows changes (#264): on workspace 4, two halves the keys placed and no tiled window
         if pad or bar_here:   # the space changes by the pad, else by the bar's text size; with neither, nothing here changes it
@@ -456,6 +484,188 @@ def main():
             ok(not off and at_halves() and placed(west) and placed(east),
                "the pad's strip shown and gone as fast as the keys go, ten times: both halves at their places each time (#273)",
                (off, rect(node(west)), rect(node(east))))
+
+        # the keys themselves (v0.175): sway's own bindings from spark-shell's render, pressed on a virtual keyboard, the
+        # pad at the left edge. Super+Ctrl+arrow walks the table of 2026-11-28 and parks a window on the pad, whose entry then
+        # has the keyboard; away from the pad it comes back with the keyboard; Esc leaves it there and gives the keyboard to
+        # the window in sight, or keeps it with none; a click on a window takes it back, the one sway had in focus too
+        def press(*keys, hold=0, twice=False):
+            *mods, last = keys
+            argv = ["wtype"]
+            for m in mods:
+                argv += ["-M", m]
+            if hold:
+                argv += ["-P", last, "-s", str(hold), "-p", last]
+            else:
+                argv += ["-k", last] + (["-s", "120", "-k", last] if twice else [])
+            for m in reversed(mods):
+                argv += ["-m", m]
+            subprocess.run(argv, env=env, capture_output=True, timeout=10)
+
+        def pad_keys():   # the pad's word on its keyboard: (screen, window) while it has it, else None
+            state = runtime / "spark-shell-winpad.state"
+            lines = state.read_text().splitlines() if state.exists() else []
+            words = next((line.split() for line in lines if line.startswith("keys ")), [])
+            return (words[1], int(words[2])) if len(words) == 4 else None
+
+        def focused():
+            return next((n["id"] for n in nodes(tree()) if n.get("focused") and n.get("type") in ("con", "floating_con")), None)
+
+        def parked(ident):
+            return workspace_of(ident).get("name") == "__i3_scratch"
+
+        def screen_of(ident):
+            return next(o["name"] for o in tree()["nodes"] if any(n.get("id") == ident for n in nodes(o)))
+
+        def at(ident, where, ws):
+            return fills(rect(node(ident)), places(workspace(ws)["rect"])[where])
+
+        pointer = Pointer(env)
+
+        def click(x, y):
+            def stamp():
+                return int(time.monotonic() * 1000) & 0xffffffff
+            pointer.send(5, 1, stamp(), int(x), int(y), 1920, 1080)   # motion_absolute, one screen of 1920x1080
+            pointer.send(5, 4)
+            pointer.sync()
+            time.sleep(0.1)
+            for state in (1, 0):
+                pointer.send(5, 2, stamp(), 272, state)   # BTN_LEFT
+                pointer.send(5, 4)
+                pointer.sync()
+                time.sleep(0.1)
+
+        msg("workspace 6")
+        a = open_foot()
+        b = open_foot()
+        key("left", a)
+        key("right", b)
+        msg("[con_id=%d] focus" % a)
+        time.sleep(0.4)
+        press("logo", "ctrl", "Up")
+        ok(settle(lambda: at(a, "top left quarter", "6")), "Super+Ctrl+Up through sway's binding: the left half to its top left quarter (v0.175)", rect(node(a)))
+        if pad:
+            press("logo", "ctrl", "Left")
+            ok(settle(lambda: parked(a) and pad_keys() == ("HEADLESS-1", a) and focused() is None),
+               "Super+Ctrl+Left, the pad at the left: the quarter goes to the pad in one press, its entry has the keyboard and no window does (v0.175)",
+               (workspace_of(a).get("name"), pad_keys(), focused()))
+            press("logo", "ctrl", "Right")
+            ok(settle(lambda: not parked(a) and focused() == a and pad_keys() is None and at(a, "top left quarter", "6")),
+               "Super+Ctrl+Right, away from the pad: the window back at its quarter with the keyboard (v0.175)", (pad_keys(), focused(), rect(node(a))))
+            press("logo", "ctrl", "Left")
+            settle(lambda: parked(a) and pad_keys() is not None)
+            press("Escape")
+            ok(settle(lambda: parked(a) and pad_keys() is None and focused() == b),
+               "Esc on the pad: the keyboard to the window in sight, the minimized one stays on the pad (v0.175)", (pad_keys(), focused()))
+        press("logo", "shift", "Left")
+        ok(settle(lambda: at(b, "left half", "6")), "Super+Shift+Left: the right half a place over, to the left half, as before", rect(node(b)))
+        press("logo", "ctrl", "Down")
+        ok(settle(lambda: at(b, "bottom left quarter", "6") and focused() == b), "Super+Ctrl+Down: the left half to its bottom left quarter (v0.175)", rect(node(b)))
+        if pad:
+            press("logo", "ctrl", "Left")
+            settle(lambda: parked(b) and pad_keys() == ("HEADLESS-1", b))
+            press("Escape")
+            time.sleep(1)
+            ok(parked(a) and parked(b) and pad_keys() == ("HEADLESS-1", b),
+               "every window on the pad: Esc leaves the keyboard on it, the newest picked (v0.175)", (pad_keys(), focused()))
+            press("Return")
+            ok(settle(lambda: not parked(b) and parked(a) and focused() == b and at(b, "bottom left quarter", "6")),
+               "Enter on the picked entry: that window back at its place with the keyboard, the older one stays (v0.175)", (pad_keys(), focused(), rect(node(b))))
+            press("logo", "minus")
+            settle(lambda: pad_keys() is not None)
+            r = node(b)["rect"]
+            click(r["x"] + r["width"] // 2, r["y"] + r["height"] // 2)
+            ok(settle(lambda: pad_keys() is None and focused() == b),
+               "a click on the window sway had in focus, while the pad has the keyboard, takes it back (v0.175)", (pad_keys(), focused()))
+            press("logo", "ctrl", "Up")
+            ok(settle(lambda: at(b, "left half", "6") and parked(a)),
+               "Super+Ctrl+Up after that click places the clicked window, and brings back nothing from the pad (v0.175)", (rect(node(b)), parked(a)))
+            press("logo", "ctrl", "Down")
+            settle(lambda: at(b, "bottom left quarter", "6"))
+            press("logo", "ctrl", "Up", hold=1200)
+            time.sleep(0.8)
+            ok(at(b, "left half", "6") and parked(a), "Super+Ctrl+Up held a second: one step, the quarter to its half, no repeat (v0.175)", rect(node(b)))
+            press("logo", "ctrl", "Left", hold=1200)
+            time.sleep(0.8)
+            ok(parked(b) and parked(a) and pad_keys() == ("HEADLESS-1", b),
+               "Super+Ctrl+Left held across the pad taking the keyboard: one step, the half to the pad, nothing brought back (v0.175)", (pad_keys(), focused()))
+            press("Return")
+            settle(lambda: not parked(b))
+
+        # Super+arrow across the layers (v0.175): a tile over the whole area behind a floating right half
+        msg("workspace 7")
+        c1 = open_foot()
+        c2 = open_foot()
+        key("right", c2)
+        msg("[con_id=%d] focus" % c2)
+        time.sleep(0.4)
+        press("logo", "Left")
+        ok(settle(lambda: focused() == c1), "Super+Left from a floating right half reaches the tile behind it, in sight at the left (v0.175)", focused())
+        press("logo", "Right")
+        ok(settle(lambda: focused() == c2), "Super+Right comes back to the floating window over it (v0.175)", focused())
+        press("logo", "Up")
+        time.sleep(0.8)
+        ok(focused() == c2, "Super+Up with no window in sight that way: the focus stays (v0.175)", focused())
+
+        # two screens of two sizes (v0.175): two quick taps of Super+Ctrl+arrow send the window there, its place facing back;
+        # one tap waits for a second and then places on its own screen; the pad's entry comes back on the screen that way
+        msg("create_output")
+        second = wait_for(lambda: next((o["name"] for o in json.loads(subprocess.run(["swaymsg", "-t", "get_outputs"], env=env, capture_output=True, text=True).stdout or "[]")
+                                        if o["name"] != "HEADLESS-1"), None), "a second screen")
+        msg("output HEADLESS-1 position 0 0")   # placed by hand too, or the layout puts a screen with no place after one that has it
+        msg("output %s mode 1280x720 position 1920 0" % second)
+        time.sleep(1)
+        msg("focus output HEADLESS-1")
+        msg("workspace keys")   # a name: the second screen took the next number
+        d = open_foot()
+        key("left", d)
+        msg("[con_id=%d] focus" % d)
+        time.sleep(0.4)
+
+        def there():   # the workspace d is on, by name: an empty one a screen no longer shows is gone
+            return workspace_of(d).get("name")
+
+        press("logo", "ctrl", "Right", twice=True)
+        ok(settle(lambda: screen_of(d) == second and focused() == d and at(d, "left half", there())),
+           "Super+Ctrl+Right twice quickly: the left half to the screen at the right, on its left half, with the keyboard (v0.175)", (screen_of(d), focused(), rect(node(d))))
+        press("logo", "ctrl", "Left", twice=True)
+        ok(settle(lambda: screen_of(d) == "HEADLESS-1" and focused() == d and at(d, "right half", there())),
+           "Super+Ctrl+Left twice quickly: back, on the near side of the first screen, its right half (v0.175)", (screen_of(d), rect(node(d))))
+        press("logo", "ctrl", "Left")
+        ok(settle(lambda: screen_of(d) == "HEADLESS-1" and at(d, "maximized", there())),
+           "Super+Ctrl+Left once, with no screen at the left: at once, the right half to the whole area (v0.175)", (screen_of(d), rect(node(d))))
+        press("logo", "ctrl", "Right")
+        ok(settle(lambda: screen_of(d) == "HEADLESS-1" and at(d, "right half", there())),
+           "Super+Ctrl+Right once, a screen at the right: when the second tap does not come, the table's own step on this screen (v0.175)", (screen_of(d), rect(node(d))))
+        msg("[con_id=%d] fullscreen enable" % d)
+        time.sleep(0.4)
+        press("logo", "ctrl", "Right", twice=True)
+        ok(settle(lambda: screen_of(d) == second and node(d).get("fullscreen_mode") == 1 and focused() == d),
+           "a window over the whole screen, twice quickly: over the whole of the screen at the right, still (v0.175)", (screen_of(d), node(d).get("fullscreen_mode")))
+        press("logo", "ctrl", "Left", twice=True)
+        settle(lambda: screen_of(d) == "HEADLESS-1")
+        msg("[con_id=%d] fullscreen disable" % d)
+        e = open_foot()
+        if node(e)["type"] == "floating_con":
+            key("float", e)   # tiled by the float key
+        press("logo", "ctrl", "Right", twice=True)
+        ok(settle(lambda: screen_of(e) == second and node(e)["type"] == "con" and focused() == e),
+           "a tiled window, twice quickly: tiled on the screen at the right, with the keyboard (v0.175)", (screen_of(e), node(e)["type"], focused()))
+        msg("[con_id=%d] focus" % d)
+        time.sleep(0.3)
+        key("right", d)   # the right half again, for what follows
+        if pad:
+            press("logo", "ctrl", "Left")
+            settle(lambda: at(d, "maximized", there()))
+            press("logo", "ctrl", "Left")
+            settle(lambda: at(d, "left half", there()))
+            press("logo", "ctrl", "Left")
+            settle(lambda: parked(d) and pad_keys() == ("HEADLESS-1", d))
+            press("logo", "ctrl", "Right", twice=True)
+            ok(settle(lambda: not parked(d) and screen_of(d) == second and focused() == d and pad_keys() is None and at(d, "left half", there())),
+               "the pad's entry and Super+Ctrl+Right twice quickly: the window back on the screen at the right, at its place, with the keyboard (v0.175)",
+               (workspace_of(d).get("name"), pad_keys(), focused()))
+        msg("output %s unplug" % second)
     finally:
         for child in reversed(children):
             child.terminate()

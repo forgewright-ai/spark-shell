@@ -4,7 +4,7 @@ python3 test/winpad_desktop_proof.py [EVIDENCE_DIRECTORY]. A throwaway HOME and 
 dark palette and once in solarized-light, as a surface change is proven (the handbook's two palettes). Sway's
 own bar draws here, never spark's (SPARK_SHELL_BAR is dropped): the pad on spark's bar is proven with that bar.
 
-Each round puts foot windows on the pad as the keys do (spark-shell desktop window: a tiled one with Down twice,
+Each round puts foot windows on the pad as the keys do (spark-shell desktop window: a tiled one with Super+m,
 a floating one with Right then Down twice), and reads what the pad does from the compositor and the screen. By
 default, with no bar of spark's to stand on, it is a row of icons at the bottom's middle (#269): the grip's room
 of 20 px at its left, cells of 36 px, hide a pixel past them, as high as one cell. It is a piece of the bar: the
@@ -487,9 +487,23 @@ def round_in(palette, binary, evidence):
             x, y, w, h = area()
             return y + h
 
-        def shell(*words):
+        def pad_keys():   # the window whose entry has the keyboard, as the pad's state file says it; None while it has none
+            path = runtime / "spark-shell-winpad.state"
+            lines = path.read_text().splitlines() if path.exists() else []
+            words = next((line.split() for line in lines if line.startswith("keys ")), [])
+            return int(words[2]) if len(words) == 4 else None
+
+        def release():   # the keyboard back from the pad, by the order spark-shell itself sends: the checks look at the pad at rest
+            if pad_keys() is not None:
+                subprocess.run(["swaymsg", "-t", "send_tick", "spark-winpad.release.1"], env=env, capture_output=True)
+                settle(lambda: pad_keys() is None, 3)
+
+        def shell(*words, keep=False):
             done = subprocess.run(["sh", str(REPO / "spark-shell"), *words], env=env, capture_output=True, text=True)
             time.sleep(0.6)
+            # a key that puts a window on the pad gives the pad the keyboard, its entry picked (v0.175)
+            if not keep and words[:2] == ("desktop", "window") and len(words) == 3 and words[2] in ("left", "right", "up", "down", "min"):
+                release()
             return (done.stdout + done.stderr).strip()
 
         def capture(name):
@@ -535,7 +549,7 @@ def round_in(palette, binary, evidence):
         def minimize(child):
             subprocess.run(["swaymsg", "[pid=%d] focus" % child.pid], env=env, capture_output=True)
             time.sleep(0.2)
-            said = shell("desktop", "window", "down")
+            said = shell("desktop", "window", "min")
             wait_for(lambda: on_pad(child.pid), "%d on the pad (%s)" % (child.pid, said))
 
         wait_for(lambda: area()[1] >= (20 if bar else 0) and area()[3] > 0 and area(), "the workspace's area under the bar")   # the bar drawn first
@@ -556,14 +570,17 @@ def round_in(palette, binary, evidence):
         time.sleep(0.4)
         ok(under == grab(W // 2 - 24, 300 - 24, 48, 48), "the proof's pointer has no image: the screen under it is the screen without it, so no capture measures a cursor")
 
-        # 1. a tiled foot, Down twice: it goes to the pad, marked tiled, and the pad keeps its strip
+        # 1. a tiled foot, Super+m: it goes to the pad, marked tiled, the pad starts with the keyboard on its entry (v0.175),
+        # and keeps its strip
         a = open_foot("MANOR").pid
-        said = shell("desktop", "window", "down")
+        said = shell("desktop", "window", "min", keep=True)
         na = foot(a)
         marks = na.get("marks", []) if na else []
-        ok(workspace_of(na["id"])["name"] == "__i3_scratch", "Down twice puts the tiled window on the pad", said)
+        ok(workspace_of(na["id"])["name"] == "__i3_scratch", "Super+m puts the tiled window on the pad", said)
         ok(any(m.startswith("_spark-shell.min.tiled.") for m in marks), "its mark says it left the tiling", marks)
         wait_for(pad_pid, "spark-winpad started by the minimize")
+        ok(settle(lambda: pad_keys() == na["id"]), "the pad a key started has the keyboard, the minimized window's entry picked (v0.175)", pad_keys())
+        release()
         given = dict(line.split("=", 1) for line in wait_for(lambda: handed.exists() and handed.read_text(), "the pad's environment").splitlines() if "=" in line)
         gap = int(given.get("WINPAD_GAP") or 8)
         ok(given.get("WINPAD_BAND") in (None, "off") and gap == GAP, "spark-shell hands the pad the band off and the outer gap as its margin",
@@ -716,7 +733,7 @@ def round_in(palette, binary, evidence):
         said = state_file.read_text()
         ok(workspace("idle", True), "on the idle screen's workspace the pad is gone and keeps no room: the area runs to sway's gap", (area(), pad_row(), refits()))
         capture("rest")
-        ok(state_file.read_text() == said and said.split() == ["hidden", "0", "count", "1"],
+        ok(state_file.read_text() == said and said.splitlines()[:2] == ["hidden 0", "count 1"],
            "nothing is stored for it: the pad's state says what it said, not hidden, one window waiting", (said, state_file.read_text()))
         ok(workspace("idler", False), "a workspace whose name only starts alike is no rest: the pad and its strip are there", (area(), pad_row(), refits()))
         ok(workspace("idle HEADLESS-1", True), "the idle screen's workspace of another screen, the name and a space, is a rest too", (area(), pad_row(), refits()))
@@ -1020,7 +1037,7 @@ def round_in(palette, binary, evidence):
         said = shell("desktop", "pad", "band", "on")
         for child in (a, b):
             subprocess.run(["swaymsg", "[pid=%d] focus" % child], env=env, capture_output=True)
-            shell("desktop", "window", "down")
+            shell("desktop", "window", "min")
         wait_for(pad_pid, "spark-winpad started with its band")
         band_floor = edge - gap - BAND - TOOL - GAP
         settle(lambda: bottom() == band_floor)
@@ -1055,7 +1072,7 @@ def round_in(palette, binary, evidence):
         said = shell("desktop", "pad", "view", "titles")
         wait_for(lambda: handed_env().get("WINPAD_VIEW") == "titles" and pad_pid(), "the pad again in the titled view (%s)" % said)
         subprocess.run(["swaymsg", "[pid=%d] focus" % a], env=env, capture_output=True)
-        shell("desktop", "window", "down")
+        shell("desktop", "window", "min")
         wait_for(lambda: on_pad(a), "the first window on the titled pad")
         titled = CELL                    # a titled row: as high as a slot, the grip's room at its left
         settle(lambda: bottom() == edge - gap - titled - GAP)

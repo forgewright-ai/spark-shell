@@ -9,10 +9,11 @@ use std::process::ExitCode;
 const USAGE: &str =
     "spark-winpad -- the windows of a sway desktop: the pad for the minimized ones, the buttons on every title band, the focus order (run by spark-shell)
 
-  spark-winpad [--keys]
+  spark-winpad [--keys | --keys-to ID]
 
-  --keys     the keyboard on the pad as soon as it shows, as Super+minus
-  --version  the version
+  --keys        the keyboard on the pad as soon as it shows, as Super+minus
+  --keys-to ID  the same, the entry of window ID picked: a key minimized it
+  --version     the version
 
 The windows are the ones spark-shell put in sway's scratchpad with its mark,
 an icon each. A click on one, or Enter, brings it back through spark-shell
@@ -38,6 +39,16 @@ window's are drawn, by its focus and the pointer, and takes their clicks.
 It keeps the
 order the windows were focused in, and the tick spark-winpad.back (spark-shell
 desktop window back, Super+Tab) focuses the window before.
+
+The window keys send their orders as ticks too, each with a token:
+spark-winpad.keys.ID.TOKEN puts the keyboard on the pad with window ID's
+entry picked, spark-winpad.step.left|right|up|down.TOKEN picks the next
+entry that way, spark-winpad.release.TOKEN gives the keyboard back. Once
+it is carried out the state file says done TOKEN. The state file
+(WINPAD_STATE) says hidden 0|1 and count N for the bar, edge SCREEN
+top|bottom|left|right|none for each screen, and keys SCREEN ID EDGE while
+the pad has the keyboard (keys - when not). A window's focus takes the
+keyboard back from the pad; Esc gives it back while a window is in sight.
 
 spark-shell sets the look and the place in the environment: WINPAD_FG,
 WINPAD_ACCENT, WINPAD_MUTED, WINPAD_DIM (the grip's line, the bar's dim tone;
@@ -71,20 +82,27 @@ its thickness, spark-shell desktop window refit.
 enum Ask {
     Help,
     Version,
-    Run { keys: bool },
+    Run { keys: bool, to: Option<i64> },
 }
 
 fn parse(args: &[String]) -> Result<Ask, String> {
     let mut keys = false;
-    for a in args {
+    let mut to = None;
+    let mut it = args.iter();
+    while let Some(a) = it.next() {
         match a.as_str() {
             "-h" | "--help" => return Ok(Ask::Help),
             "--version" => return Ok(Ask::Version),
             "--keys" => keys = true,
+            "--keys-to" => {
+                let id = it.next().and_then(|i| i.parse::<i64>().ok()).filter(|i| *i > 0);
+                to = Some(id.ok_or("--keys-to takes a window's ID")?);
+                keys = true;
+            }
             _ => return Err(format!("unknown argument {a:?}")),
         }
     }
-    Ok(Ask::Run { keys })
+    Ok(Ask::Run { keys, to })
 }
 
 fn main() -> ExitCode {
@@ -102,7 +120,7 @@ fn main() -> ExitCode {
             println!("spark-winpad {}", env!("CARGO_PKG_VERSION"));
             ExitCode::SUCCESS
         }
-        Ok(Ask::Run { keys }) => match run(keys) {
+        Ok(Ask::Run { keys, to }) => match run(keys, to) {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {
                 eprintln!("spark-winpad: {e}");
@@ -117,7 +135,7 @@ fn main() -> ExitCode {
 }
 
 #[cfg(not(target_os = "linux"))]
-fn run(_: bool) -> Result<(), String> {
+fn run(_: bool, _: Option<i64>) -> Result<(), String> {
     Err("runs only on Linux, under sway".into())
 }
 
@@ -319,7 +337,7 @@ fn svg_at(svg: &std::path::Path, px: i32) -> Option<std::path::PathBuf> {
 
 /// Shows the pad until SIGTERM or SIGINT (Ok), or until the compositor or sway goes (Err).
 #[cfg(target_os = "linux")]
-fn run(keys: bool) -> Result<(), String> {
+fn run(keys: bool, to: Option<i64>) -> Result<(), String> {
     use calloop::channel::{channel, Event as Msg};
     use calloop::generic::Generic;
     use calloop::signals::{Signal, Signals};
@@ -364,6 +382,9 @@ fn run(keys: bool) -> Result<(), String> {
     let handle = event_loop.handle();
     let spark_shell = cfg.spark_shell.clone();
     let mut app = App::new(&conn, &globals, &queue.handle(), handle.clone(), lib, cfg, ipc, keys)?;
+    if let Some(id) = to {
+        app.want_keys_for(id);
+    }
     // the screens' names and scales before the first surface
     queue.roundtrip(&mut app).map_err(|e| format!("the compositor: {e}"))?;
     WaylandSource::new(conn.clone(), queue)
@@ -419,6 +440,8 @@ fn run(keys: bool) -> Result<(), String> {
                             app.back();
                         } else if v["payload"] == sway::LOOK {
                             app.look();
+                        } else if let Some((order, token)) = sway::order(v["payload"].as_str().unwrap_or("")) {
+                            app.order(order, token);
                         }
                     }
                     _ => {}
@@ -498,8 +521,11 @@ mod tests {
 
     #[test]
     fn arguments() {
-        assert_eq!(ask(&[]), Ok(Ask::Run { keys: false }));
-        assert_eq!(ask(&["--keys"]), Ok(Ask::Run { keys: true }));
+        assert_eq!(ask(&[]), Ok(Ask::Run { keys: false, to: None }));
+        assert_eq!(ask(&["--keys"]), Ok(Ask::Run { keys: true, to: None }));
+        assert_eq!(ask(&["--keys-to", "42"]), Ok(Ask::Run { keys: true, to: Some(42) }));
+        assert_eq!(ask(&["--keys-to"]), Err("--keys-to takes a window's ID".into()));
+        assert_eq!(ask(&["--keys-to", "x"]), Err("--keys-to takes a window's ID".into()));
         assert_eq!(ask(&["--keys", "--help"]), Ok(Ask::Help));
         assert_eq!(ask(&["--version"]), Ok(Ask::Version));
         assert_eq!(ask(&["--all"]), Err("unknown argument \"--all\"".into()));

@@ -133,6 +133,50 @@ winpad_hears_hup() {
 }
 winpad_wake() { winpad_pid >/dev/null || winpad_run 2>/dev/null || :; }   # the pad up when it is not; never waited for
 winpad_look() { winpad_pid >/dev/null 2>&1 || return 0; wm_tick spark-winpad.look >/dev/null 2>&1 || :; }   # the pad reads the tree now: a window a command moved, which sway tells no one
+# The window keys and the pad (v0.175). The pad's state file says, besides hidden and count, the edge it stands at on
+# each screen (edge SCREEN top|bottom|left|right|none), the keyboard while it has it (keys SCREEN ID EDGE, the window
+# its picked entry stands for), and the last order it carried out (done TOKEN)
+winpad_edge_on() {   # winpad_edge_on SCREEN -> the edge the pad stands at there, as the running pad says, else as the config has it; none for a pad set free
+    _wed=''; ! winpad_pid >/dev/null || _wed=$(awk -v o="$1" '$1 == "edge" && $2 == o { print $3; exit }' "$(winpad_state)" 2>/dev/null)
+    case $_wed in top|bottom|left|right|none) printf '%s\n' "$_wed"; return 0 ;; esac
+    case $WINPAD_PLACE in
+        bar) _wed=bottom; ! sparkbar_draws || _wed=$(bar_place); case $_wed in top|bottom) ;; *) _wed=bottom ;; esac ;;   # with no bar of spark's the pad stands at the bottom's middle
+        free\ *) _wed=none ;;
+        *) _wed=${WINPAD_PLACE%% *} ;;
+    esac
+    printf '%s\n' "$_wed"
+}
+winpad_owns() { winpad_pid >/dev/null || return 1; _wow=$(awk '$1 == "keys" && NF == 4 { print $2, $3, $4; exit }' "$(winpad_state)" 2>/dev/null); [ -n "$_wow" ] && printf '%s\n' "$_wow"; }   # -> "SCREEN ID EDGE" while the pad has the keyboard; false when it has not
+winpad_order() {   # winpad_order WORDS -- the running pad told (keys.ID, step.DIR, release) and waited for until it says it did, a second at most; false when none runs or it did not answer
+    winpad_pid >/dev/null || return 1
+    _wot=$$x$(awk '{ printf "%d", $1 * 100 }' /proc/uptime 2>/dev/null)
+    wm_tick "spark-winpad.$1.$_wot" >/dev/null 2>&1 || return 1
+    _woi=0; until grep -qx "done $_wot" "$(winpad_state)" 2>/dev/null; do _woi=$((_woi + 1)); [ "$_woi" -lt 50 ] || return 1; sleep 0.02; done
+}
+winpad_keys_to() {   # winpad_keys_to ID -- the keyboard on the pad, at the entry of the window just minimized: the running pad told, else one started with it, waited for a second and a half at most
+    winpad_order "keys.$1" && return 0
+    ! winpad_pid >/dev/null || return 0
+    winpad_run --keys-to "$1" 2>/dev/null || return 0
+    _wki=0; until awk -v i="$1" '$1 == "keys" && $3 == i { f = 1 } END { exit !f }' "$(winpad_state)" 2>/dev/null; do _wki=$((_wki + 1)); [ "$_wki" -lt 75 ] || return 0; sleep 0.02; done
+}
+# winpad_arrow place|focus|move DIR -- a Super arrow while the pad has the keyboard. Along its edge the next entry is
+# picked, as a plain arrow picks; with Ctrl, away from the edge the picked window comes back on that screen, its
+# keyboard with it; toward the edge, nothing. A pad set free has no way away: Enter brings a window back there
+winpad_arrow() {
+    _wao=$(winpad_owns) || return 1
+    # shellcheck disable=SC2086   # SCREEN ID EDGE, split on purpose
+    set -- "$1" "$2" $_wao
+    case "$5 $2" in
+        'top down'|'bottom up'|'left right'|'right left') _wad=away ;;
+        'top left'|'top right'|'bottom left'|'bottom right'|'left up'|'left down'|'right up'|'right down'|'none left'|'none right') _wad=along ;;
+        *) _wad=toward ;;
+    esac
+    case $_wad/$1 in
+        along/*) winpad_order "step.$2" || refuse "the pad did not answer"; echo "the pad picks the window $2 of it" ;;
+        away/place) layout_window_restore "$4" "$3"; winpad_order release || : ;;
+        *) echo "the pad keeps the keyboard: Enter brings the picked window back, Esc leaves" ;;
+    esac
+}
 winpad_end() {   # winpad_end PID -- that pad ended, waited for two seconds at most; the between file says another is on its way
     date +%s > "$(winpad_between_file)" 2>/dev/null || :
     kill "$1" 2>/dev/null || :

@@ -98,6 +98,63 @@ pub fn covered(tree: &Value, output: &str) -> bool {
             .any(|w| full(w, 1))
 }
 
+/// Whether any window is in sight on a screen, by sway's tree: Esc on the pad gives the keyboard to the last of them,
+/// and with none the pad keeps it.
+pub fn any_visible(tree: &Value) -> bool {
+    fn kids<'a>(n: &'a Value, k: &str) -> impl Iterator<Item = &'a Value> {
+        n[k].as_array().into_iter().flatten()
+    }
+    fn seen(n: &Value) -> bool {
+        let view = !n["pid"].is_null() && (n["type"] == "con" || n["type"] == "floating_con");
+        (view && n["visible"] == true) || kids(n, "nodes").chain(kids(n, "floating_nodes")).any(seen)
+    }
+    seen(tree)
+}
+
+/// The way a window key goes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Way {
+    Left,
+    Right,
+    Up,
+    Down,
+}
+
+/// An order spark-shell sends with the window keys, as a tick: spark-winpad.VERB[.WORD].TOKEN. The pad carries it out,
+/// then writes `done TOKEN` in its state file, so the next key acts on what it left.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Order {
+    /// The keyboard on the pad, the entry of this window picked: it was minimized by a key just now.
+    Keys(i64),
+    /// A Super arrow along the pad's edge: the next entry that way picked.
+    Step(Way),
+    /// The keyboard back to the desktop.
+    Release,
+}
+
+/// The order a tick's payload carries, and its token; None for any other tick.
+pub fn order(payload: &str) -> Option<(Order, String)> {
+    let rest = payload.strip_prefix("spark-winpad.")?;
+    let words: Vec<&str> = rest.split('.').collect();
+    let token = *words.last()?;
+    if token.is_empty() || token.len() > 40 || !token.bytes().all(|b| b.is_ascii_digit() || b == b'x') {
+        return None;
+    }
+    let o = match words.as_slice() {
+        ["keys", id, _] => Order::Keys(id.parse().ok().filter(|i: &i64| *i > 0)?),
+        ["step", way, _] => Order::Step(match *way {
+            "left" => Way::Left,
+            "right" => Way::Right,
+            "up" => Way::Up,
+            "down" => Way::Down,
+            _ => return None,
+        }),
+        ["release", _] => Order::Release,
+        _ => return None,
+    };
+    Some((o, token.to_string()))
+}
+
 /// A connection for requests: one answer to each.
 pub struct Ipc {
     s: UnixStream,
@@ -182,6 +239,46 @@ pub fn subscribe(kinds: &[&str]) -> io::Result<UnixStream> {
 mod tests {
     use super::*;
     use std::os::unix::net::UnixListener;
+
+    #[test]
+    fn the_window_keys_orders_read_whole_or_not_at_all() {
+        let o = |p: &str| order(p);
+        assert_eq!(o("spark-winpad.keys.42.123x456"), Some((Order::Keys(42), "123x456".into())));
+        assert_eq!(o("spark-winpad.step.left.9"), Some((Order::Step(Way::Left), "9".into())));
+        assert_eq!(o("spark-winpad.step.down.9"), Some((Order::Step(Way::Down), "9".into())));
+        assert_eq!(o("spark-winpad.release.77x1"), Some((Order::Release, "77x1".into())));
+        // the ticks before them, and anything a shape off, are no order
+        for p in [
+            "spark-winpad.look",
+            "spark-winpad.back",
+            "spark-winpad.keys.42",
+            "spark-winpad.keys.x.1",
+            "spark-winpad.keys.0.1",
+            "spark-winpad.keys.-3.1",
+            "spark-winpad.step.sideways.1",
+            "spark-winpad.release.1;rm",
+            "spark-winpad.release.",
+            "other.keys.1.2",
+            "spark-winpad.keys.1.2.3",
+        ] {
+            assert_eq!(o(p), None, "{p}");
+        }
+    }
+
+    #[test]
+    fn a_window_in_sight_is_one_sway_shows() {
+        let view = |vis: bool| serde_json::json!({"type": "con", "pid": 7, "visible": vis, "nodes": [], "floating_nodes": []});
+        let tree = |tiled: Value, floating: Value| serde_json::json!({"type": "root", "nodes": [{"type": "output", "nodes": [{"type": "workspace", "nodes": [tiled], "floating_nodes": [floating]}]}]});
+        let split = serde_json::json!({"type": "con", "nodes": [], "floating_nodes": []});
+        assert!(any_visible(&tree(view(true), split.clone())));
+        assert!(any_visible(&tree(
+            split.clone(),
+            serde_json::json!({"type": "floating_con", "pid": 8, "visible": true})
+        )));
+        // a hidden tab and the pad's own windows are not in sight; a split with no window is none
+        assert!(!any_visible(&tree(view(false), split.clone())));
+        assert!(!any_visible(&tree(split.clone(), split)));
+    }
 
     #[test]
     fn a_full_screen_window_hides_its_screens_pad() {

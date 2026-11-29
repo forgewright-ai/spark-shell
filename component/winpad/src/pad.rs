@@ -299,7 +299,7 @@ impl Edge {
         matches!(self, Edge::Left | Edge::Right)
     }
 
-    fn word(self) -> &'static str {
+    pub fn word(self) -> &'static str {
         match self {
             Edge::Top => "top",
             Edge::Bottom => "bottom",

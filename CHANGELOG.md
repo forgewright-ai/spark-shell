@@ -1,5 +1,31 @@
 # Changelog
 
+## v0.175
+
+- Super+Ctrl+arrow follows one table for every place, read from the edge
+  the pad stands at on that screen. Toward the pad, the half at that edge
+  or either of its quarters goes to the pad in one press. A tile reads its
+  own half: Up on a left tile gives its top left quarter.
+- After a key minimizes a window, its entry on the pad has the keyboard.
+  Enter, or Super+Ctrl+arrow away from the pad, brings it back with the
+  keyboard. Arrows along the pad pick another entry.
+- Esc on the pad gives the keyboard to the last window in sight. With every
+  window on the pad, the pad keeps it. A click on any window takes the
+  keyboard back, the window in focus included.
+- Super+Ctrl+arrow twice quickly sends the window to the screen that way,
+  at its place on the near side. A tiled window stays tiled, and one over
+  the whole screen stays so. From the pad, the picked window comes back on
+  that screen. Where a screen is that way, a single tap acts after 0.3 s.
+- A held Super+Ctrl+arrow takes one step.
+- Super+arrow moves the focus to the nearest window in sight that way,
+  tiled or floating: from a floating half to the tile behind it, and back.
+  A window covered whole, or on the pad, is passed over.
+- In resize mode (Super+r), Left and Right move the divider between two
+  tiles, whichever tile has the focus.
+- A window placed from the tiling comes back from the pad at its place.
+  With the pad set free, it tiles again, as before.
+- The pad is 0.175.0.
+
 ## v0.174.3
 
 - The home's read bar moves while its places come. It stood on its first

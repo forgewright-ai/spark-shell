@@ -1,9 +1,65 @@
 # shellcheck extended-analysis=false
 # The window keys: a place is a half or a quarter of the workspace's area, a two by two grid;
-# sets: LAYOUT_PLACE_ROUND LAYOUT_PLACE_SLACK
-# reads: OS REPO TMP WM_NAME
-# past the top the window fills the area, past the bottom it goes to the pad; a free window
-# fills the area at once, or goes to the pad at once with its place
+# sets: LAYOUT_PLACE_ROUND LAYOUT_PLACE_SLACK LAYOUT_TAP_CS
+# reads: OS REPO STATE_DIR TMP WM_NAME
+# Super+Ctrl+arrow walks the table below, by the edge the pad stands at: toward the pad a half or
+# its quarters go to the pad, and the window's entry there takes the keyboard
+# layout_key_place PAD_EDGE MODE SHAPE ARROW -> stay, min, or a floating placement
+# MODE is float or tile. SHAPE is free or a placement for floats, full or a half for tiles.
+# The two letters encode the column (L/F/R) and row (T/F/B). F spans that axis.
+layout_key_place() (
+    edge=$1 mode=$2 shape=$3 arrow=$4
+    case $edge in top|bottom|left|right) ;; *) return 2 ;; esac
+    case $arrow in up|down|left|right) ;; *) return 2 ;; esac
+    case "$mode/$shape" in
+        float/free|float/FF|float/LF|float/RF|float/FT|float/FB|float/LT|float/RT|float/LB|float/RB) ;;
+        tile/full|tile/LF|tile/RF|tile/FT|tile/FB) ;;
+        *) return 2 ;;
+    esac
+
+    # Only the pad-facing half and its two adjacent quarters park on this press.
+    case "$edge/$arrow/$shape" in
+        top/up/?T|bottom/down/?B|left/left/L?|right/right/R?)
+            printf '%s\n' min; return ;;
+    esac
+
+    origin=$shape
+    if [ "$mode" = tile ]; then
+        case "$shape/$arrow" in
+            full/*|FT/up|FB/down|LF/left|RF/right) origin=free ;;
+        esac
+    fi
+    case "$arrow/$origin" in
+        up/LF) dest=LT ;; up/RF) dest=RT ;;
+        up/LB) dest=LF ;; up/RB) dest=RF ;;
+        up/FT) dest=FF ;; up/LT|up/RT) dest=$origin ;;
+        up/FB) if [ "$edge" = bottom ]; then dest=FF; else dest=FT; fi ;;
+        up/*) dest=FT ;;
+
+        down/LF) dest=LB ;; down/RF) dest=RB ;;
+        down/LT) dest=LF ;; down/RT) dest=RF ;;
+        down/FT) dest=FF ;; down/LB|down/RB) dest=$origin ;;
+        down/*) dest=FB ;;
+
+        left/RF) dest=FF ;; left/RT) dest=FT ;; left/RB) dest=FB ;;
+        left/FT) dest=LT ;; left/FB) dest=LB ;;
+        left/LT|left/LB) dest=$origin ;; left/*) dest=LF ;;
+
+        right/LF) dest=FF ;; right/LT) dest=FT ;; right/LB) dest=FB ;;
+        right/FT) dest=RT ;; right/FB) dest=RB ;;
+        right/RT|right/RB) dest=$origin ;; right/*) dest=RF ;;
+    esac
+    if [ "$mode" = float ] && [ "$shape" = "$dest" ]; then
+        printf '%s\n' stay
+    else
+        printf '%s\n' "$dest"
+    fi
+)
+layout_key_next() {   # layout_key_next PAD_EDGE|none MODE SHAPE ARROW -> as layout_key_place; a pad set free has no edge: the bottom's table, and no key sends a window to it
+    [ "$1" = none ] || { layout_key_place "$@"; return; }
+    _kn=$(layout_key_place bottom "$2" "$3" "$4") || return
+    if [ "$_kn" != min ]; then echo "$_kn"; elif [ "$2" = float ]; then echo stay; else echo "$3"; fi
+}
 layout_window_at() {   # layout_window_at PLACE X Y W H -> "X Y W H" of PLACE on that area: L R F a column, T B F a row (FF fills it)
     case $1 in L?) _wx=$2; _ww=$(($4 / 2)) ;; R?) _wx=$(($2 + $4 / 2)); _ww=$(($4 - $4 / 2)) ;; *) _wx=$2; _ww=$4 ;; esac
     case $1 in ?T) _wy=$3; _wh=$(($5 / 2)) ;; ?B) _wy=$(($3 + $5 / 2)); _wh=$(($5 - $5 / 2)) ;; *) _wy=$3; _wh=$5 ;; esac
@@ -197,29 +253,7 @@ layout_window_move() {   # layout_window_move DIR -> the command and its words, 
         set -- $(layout_window_at "$_dto" "$_dax" "$_day" "$_daw" "$_dah")
         _dc="${_dtm}${_dun}resize set width $3 px height $4 px, move absolute position $1 $2$(layout_place_marks "$_dto" "$_did" "$_dax" "$_day" "$_daw" "$_dah")"; _ds=$(layout_window_said "$_dto"); return
     fi
-    _dso=$(layout_output_toward "$1" "$_dax" "$_day" "$_daw" "$_dah")
-    _dsa=''; [ -z "$_dso" ] || _dsa=$(layout_output_area "$_dso")
-    if [ -n "$_dsa" ]; then
-        _dgo=''   # the place and the area it leaves, and a rect it came from: they are the other screen's; a place it came from is kept
-        _difs=$IFS; IFS=,
-        for _dm in $_dmk; do case $_dm in -|_spark-shell.from.[A-Za-z]*) ;; *) _dgo="${_dgo}unmark $_dm, " ;; esac; done
-        IFS=$_difs
-        case $_dso in *[!A-Za-z0-9_-]*) _dso=$1 ;; esac   # a name a command cannot carry bare: the way, which the compositor reads itself
-        _dc="${_dfs}${_dtm}${_dgo}move container to output $_dso, focus"; _ds="on the next screen"
-        [ -z "$_dfs" ] || return 0   # over the whole screen: its own size is not read, the compositor sets it down
-        if [ "$_dp" != free ]; then
-            _dto=$(layout_window_facing "$1" "$_dp")
-            # shellcheck disable=SC2046,SC2086   # four numbers twice, split on purpose
-            set -- $_dsa $(layout_window_at "$_dto" $_dsa)
-            _dc="$_dc, resize set width $7 px height $8 px, move absolute position $5 $6$(layout_place_marks "$_dto" "$_did" "$1" "$2" "$3" "$4")"; return
-        fi
-        # shellcheck disable=SC2086   # the area's four numbers and the box's, split on purpose
-        set -- $_dsa $_dr
-        _dnw=$7; [ "$_dnw" -le "$3" ] || _dnw=$3
-        _dnh=$8; [ "$_dnh" -le "$4" ] || _dnh=$4
-        [ "$_dnw $_dnh" = "$7 $8" ] || _dc="$_dc, resize set width $_dnw px height $_dnh px"
-        _dc="$_dc, move absolute position $(($1 + ($3 - _dnw) / 2)) $(($2 + ($4 - _dnh) / 2))"; return
-    fi
+    layout_window_over "$1" && return
     _dc=''; _ds="at the edge of the screen"
     [ "$_dp" = free ] && [ -z "$_dfs" ] || return 0   # at a place, or over the whole screen: nothing is that way
     # shellcheck disable=SC2086   # the box's four numbers, split on purpose
@@ -232,6 +266,42 @@ layout_window_move() {   # layout_window_move DIR -> the command and its words, 
         *) _dny=$(($3 + _dah / 10)); [ $((_dny + $5)) -le $((_day + _dah)) ] || _dny=$((_day + _dah - $5)); [ "$_dny" -gt "$3" ] || return 0; _dnx=$2 ;;
     esac
     _dc="move absolute position $_dnx $_dny"; _ds="moved $1"
+}
+layout_window_over() {   # layout_window_over DIR -> the command and its words: a floating window to the screen that way, where it comes in by the near side at its place, or in the middle no larger than that screen; false when no screen is that way
+    _dso=$(layout_output_toward "$1" "$_dax" "$_day" "$_daw" "$_dah")
+    _dsa=''; [ -z "$_dso" ] || _dsa=$(layout_output_area "$_dso")
+    [ -n "$_dsa" ] || return 1
+    _dgo=''   # the place and the area it leaves, and a rect it came from: they are the other screen's; a place it came from is kept
+    _difs=$IFS; IFS=,
+    for _dm in $_dmk; do case $_dm in -|_spark-shell.from.[A-Za-z]*) ;; *) _dgo="${_dgo}unmark $_dm, " ;; esac; done
+    IFS=$_difs
+    case $_dso in *[!A-Za-z0-9_-]*) _dso=$1 ;; esac   # a name a command cannot carry bare: the way, which the compositor reads itself
+    _dc="${_dfs}${_dtm}${_dgo}move container to output $_dso, focus"; _ds="on the next screen"
+    [ -z "$_dfs" ] || return 0   # over the whole screen: its own size is not read, the compositor sets it down
+    if [ "$_dp" != free ]; then
+        _dto=$(layout_window_facing "$1" "$_dp")
+        # shellcheck disable=SC2046,SC2086   # four numbers twice, split on purpose
+        set -- $_dsa $(layout_window_at "$_dto" $_dsa)
+        _dc="$_dc, resize set width $7 px height $8 px, move absolute position $5 $6$(layout_place_marks "$_dto" "$_did" "$1" "$2" "$3" "$4")"; return 0
+    fi
+    # shellcheck disable=SC2086   # the area's four numbers and the box's, split on purpose
+    set -- $_dsa $_dr
+    _dnw=$7; [ "$_dnw" -le "$3" ] || _dnw=$3
+    _dnh=$8; [ "$_dnh" -le "$4" ] || _dnh=$4
+    [ "$_dnw $_dnh" = "$7 $8" ] || _dc="$_dc, resize set width $_dnw px height $_dnh px"
+    _dc="$_dc, move absolute position $(($1 + ($3 - _dnw) / 2)) $(($2 + ($4 - _dnh) / 2))"
+}
+# A double tap of Super+Ctrl+arrow: the window to the screen that way at once, as the move key's second step,
+# with no step on its own screen first. A tiled window stays tiled, and one over the whole screen stays so
+layout_window_send() {   # layout_window_send DIR -> the command and its words, after layout_window read the window; no command where no screen is that way
+    if [ "$_dtype" != floating_con ] || [ -n "$_dfs" ]; then
+        _dso=$(layout_output_toward "$1" "$_dax" "$_day" "$_daw" "$_dah")
+        [ -n "$_dso" ] || { _dc=''; _ds="where it was: no screen is that way"; return 0; }
+        case $_dso in *[!A-Za-z0-9_-]*) _dso=$1 ;; esac
+        _dc="move container to output $_dso, focus"; _ds="on the next screen"; return 0
+    fi
+    _dtm=''; [ "$_dp" = free ] || _dtm=$_du
+    layout_window_over "$1" || { _dc=''; _ds="where it was: no screen is that way"; }
 }
 layout_window_from() {   # layout_window_from WHERE -> the command and its words: back from the whole screen to WHERE, after layout_window read the window
     _dc="${_dfs}${_du}${_dun}"
@@ -252,28 +322,65 @@ layout_window_group() {   # layout_window_group ID -> the other windows of the f
         | select(.id != $i and ([.. | objects | select(.id? == $i)] | length) > 0)][0] // empty
         | .. | objects | select(.type? == "con" and ((.nodes // []) | length) == 0 and .id != $i and (.app_id != null or .window_properties != null or .pid != null)) | .id' "$TMP/tree" 2>/dev/null
 }
-layout_window() {   # layout_window float|left|right|up|down|max|min|toggle|restore [ID] | move DIR | back | refit | new -- the focused window, or the window ID; every placed window in sight; the window just opened (the sway rule's)
+layout_window_resize() {   # layout_window_resize left|right -- move a two-tile divider; elsewhere shrink or grow the focused width
+    case $1 in left) _resize=shrink ;; right) _resize=grow ;; *) refuse "window resize takes left or right" ;; esac
+    # Sway resizes at the nearest horizontal split with siblings. At a binary split only
+    # its right branch reverses the width operation. A floating subtree uses ordinary width.
+    _target=$(jq -r '
+        def target($right):
+            if .focused and (.type == "con" or .type == "floating_con") then [.id, $right]
+            else . as $parent
+                | ((.nodes // [] | to_entries[]) | .key as $index | .value
+                    | target(if $parent.layout == "splith" and ($parent.nodes | length) > 1
+                        then ($parent.nodes | length) == 2 and $index == 1 else $right end)),
+                  (.floating_nodes[]? | recurse(.nodes[]?) | select(.focused) | [.id, false])
+            end;
+        first(target(false)) | @tsv' "$TMP/tree") || refuse "cannot read the focused split"
+    [ -n "$_target" ] || refuse "no window has the focus"
+    set -- $_target   # numeric container ID and right-branch boolean
+    if [ "$2" = true ]; then
+        case $_resize in shrink) _resize=grow ;; grow) _resize=shrink ;; esac
+    fi
+    wm_on "con_id=$1" "resize $_resize width 10px" >/dev/null || refuse "$WM_NAME refused the resize"
+}
+layout_window() {   # layout_window float|left|right|up|down|max|min|toggle|restore [ID] | move|focus|tap DIR | resize left|right | back | refit | new -- the focused window, or the window ID; every placed window in sight; the window just opened (the sway rule's)
     [ "$OS" != Darwin ] || refuse "not on macOS, which has its own window keys"
-    case ${1:-} in float|left|right|up|down|max|min|toggle|restore|refit|new|move|back) ;; *) refuse "window takes float, left, right, up, down, max, min, toggle, restore, move, back or refit" ;; esac
+    case ${1:-} in float|left|right|up|down|max|min|toggle|restore|refit|new|move|focus|tap|resize|back) ;; *) refuse "window takes float, left, right, up, down, max, min, toggle, restore, move, focus, tap, resize, back or refit" ;; esac
     wm_up || refuse "moves the desktop's windows: run it inside it"
+    case $1 in refit|new) ;; *) layout_key_lock ;; esac   # a key acts on what the press before it left
     wm_tree > "$TMP/tree" || refuse "$WM_NAME did not answer"
+    if [ "$1" = resize ]; then
+        [ "$#" = 2 ] || refuse "window resize takes left or right"
+        layout_window_resize "$2"; return
+    fi
     _dwid=${2:-}; _dmv=''
     [ "$1 $_dwid" != 'refit screen' ] || { layout_dialog_in_sight; _dwid=''; }   # a screen changed under it
-    [ "$1" != move ] || { case $_dwid in left|right|up|down) _dmv=$_dwid; _dwid='' ;; *) refuse "window move takes left, right, up or down" ;; esac; }
+    case $1 in move|focus|tap) case $_dwid in left|right|up|down) _dmv=$_dwid; _dwid='' ;; *) refuse "window $1 takes left, right, up or down" ;; esac ;; esac
     case $_dwid in *[!0-9]*) refuse "window takes a window's ID, its digits, after the word" ;; esac
-    case $1 in restore) layout_window_restore "$_dwid"; return ;; refit) layout_window_refit; return ;; new) layout_window_new; return ;; back) layout_window_back; return ;; esac
-    # the window: ID TYPE FULL X Y W H TILED MARKS TITLE; then its workspace's area
+    case $1 in restore) layout_window_restore "$_dwid"; return ;; refit) layout_window_refit; return ;; new) layout_window_new; return ;; back) layout_window_back; return ;; tap) layout_window_tap "$_dmv"; return ;; esac
+    # an arrow key while the pad has the keyboard is the pad's: along its edge it picks, away from it Ctrl brings the window back
+    if [ -z "$_dwid" ]; then
+        case $1 in left|right|up|down) _dpk=place; _dpd=$1 ;; move|focus) _dpk=$1; _dpd=$_dmv ;; *) _dpk='' ;; esac
+        if [ -n "$_dpk" ] && winpad_owns >/dev/null; then winpad_arrow "$_dpk" "$_dpd"; return; fi
+    fi
+    [ "$1" != focus ] || { layout_window_focus "$_dmv"; return; }
+    layout_window_do "$1"
+}
+layout_window_do() {   # layout_window_do KIND -- the window _dwid names, else the focused one, after layout_window read the tree: KIND as layout_window takes it, or send (_dmv the way)
+    # the window: ID TYPE FULL X Y W H TILED MARKS TITLE; then its workspace's area and screen
     _dw=$(jq -r --arg id "$_dwid" '[.. | objects | select((if $id == "" then .focused == true else (.id | tostring) == $id end) and (.type == "con" or .type == "floating_con"))][0] // empty
         | "\(.id) \(.type) \(.fullscreen_mode // 0) \(.rect.x // 0) \(.rect.y // 0) \(.rect.width // 0) \(.rect.height // 0) \([(.marks // [])[] | select(startswith("_spark-shell.tiled."))] | length) \([(.marks // [])[] | select(startswith("_spark-shell.place.") or startswith("_spark-shell.area.") or startswith("_spark-shell.from."))] | if length == 0 then "-" else join(",") end) \(.deco_rect.height // 0)"' "$TMP/tree" 2>/dev/null)
     [ -n "$_dw" ] || refuse "no window has the focus"
     set -- "$1" $_dw
-    _dt=${9:-0}   # 1: the window keys floated it from the tiling (its _spark-shell.tiled mark), so the pad tiles it again
+    _dt=${9:-0}   # 1: the window keys floated it from the tiling (its _spark-shell.tiled mark)
     _dmk=${10:--}; _dun=$(layout_place_unmarks "$_dmk")   # the place it wore: every key gives another, or none
     _ddh=${11:-0}   # the title band above the rect: the window's box is both
-    _da=$(jq -r --argjson i "$2" '[.. | objects | select(.type == "workspace") | select([.. | objects | select(.id == $i)] | length > 0)][0].rect // empty
-        | "\(.x) \(.y) \(.width) \(.height)"' "$TMP/tree" 2>/dev/null)
+    _da=$(jq -r --argjson i "$2" '[.nodes[]? | select(.type == "output") | .name as $o | .. | objects | select(.type? == "workspace") | select([.. | objects | select(.id? == $i)] | length > 0)
+        | "\(.rect.x) \(.rect.y) \(.rect.width) \(.rect.height) \($o)"][0] // empty' "$TMP/tree" 2>/dev/null)
     [ -n "$_da" ] || refuse "the window is on no workspace"
     _dr="$5 $(($6 - _ddh)) $7 $(($8 + _ddh))"
+    _dout=${_da##* }; _da=${_da% *}
+    _dedge=$(winpad_edge_on "$_dout")   # the pad's edge on the window's screen, or none
     # shellcheck disable=SC2086   # four numbers, split on purpose
     set -- "$1" "$2" "$3" "$4" $_da   # KIND ID TYPE FULL X Y W H
     _did=$2; _dtype=$3; _dax=$5; _day=$6; _daw=$7; _dah=$8
@@ -282,7 +389,7 @@ layout_window() {   # layout_window float|left|right|up|down|max|min|toggle|rest
     # shellcheck disable=SC2086   # four numbers, split on purpose
     [ "$3" != floating_con ] || [ "$4" != 0 ] || _dp=$(layout_window_place $_dr "$5" "$6" "$7" "$8")
     _du=''; [ "$_dt" = 0 ] || _du="unmark _spark-shell.tiled.$2, "   # the float key, or the pad, ends what the tiling mark says
-    _dpad=''; _dpre=''
+    _dpad=''; _dpre=''; _dkeys=''
     _dk=$1
     if [ "$_dk" = toggle ]; then   # the whole screen, or back where it came from
         _dk=max; _dfrom=$(layout_mark_from "$_dmk"); [ "$_dp" != FF ] || { _dk=from; [ -n "$_dfrom" ] || _dfrom=free; }   # one that fills it and wears no way back floats
@@ -290,15 +397,32 @@ layout_window() {   # layout_window float|left|right|up|down|max|min|toggle|rest
     case $_dk in
         from) layout_window_from "$_dfrom" ;;
         move) layout_window_move "$_dmv" ;;
+        send) layout_window_send "$_dmv" ;;
         float) if [ "$3" = floating_con ]; then _dc="${_du}${_dun}floating disable, mark --add _spark-shell.yours.$2"; _ds="tiled"   # tiled by the person: a new window's rule leaves it tiled
             else _dc="${_dfs}${_du}${_dun}floating enable, border ${BORDER:-normal 1}, resize set width $(($7 * 2 / 3)) px height $(($8 * 2 / 3)) px, move position center"; _ds="floating"; fi ;;
-        *) [ -z "$_dwid" ] || case $_dk in left|right|up|down) _dp=free ;; esac   # a window named by its ID goes to the half the word says
-            _dn=$(layout_window_next "$_dk" "$_dp")
-            [ -z "$_dwid" ] || case $_dk in up) _dn=FT ;; down) _dn=FB ;; esac
-            if [ "$_dn" = min ]; then
+        *) if [ -z "$_dwid" ] && [ "$_dk" != max ] && [ "$_dk" != min ]; then
+                # an arrow on the focused window: the table, by the pad's edge on its screen, floating or tiled, and where it is
+                _dmode=float; [ "$3" = floating_con ] || _dmode=tile
+                _dshape=$_dp
+                if [ "$4" != 0 ]; then _dshape=FF   # over the whole screen: as if maximized
+                elif [ "$_dmode" = tile ]; then
+                    # shellcheck disable=SC2086   # four numbers, split on purpose
+                    _dshape=$(layout_window_place $_dr "$5" "$6" "$7" "$8")   # the tile's actual bounds: a half of the area, else the whole of it
+                fi
+                [ "$_dmode" = float ] || case $_dshape in LF|RF|FT|FB) ;; *) _dshape=full ;; esac
+                _dn=$(layout_key_next "$_dedge" "$_dmode" "$_dshape" "$_dk")
+            else
+                [ -z "$_dwid" ] || case $_dk in left|right|up|down) _dp=free ;; esac   # a window named by its ID goes to the half the word says
+                _dn=$(layout_window_next "$_dk" "$_dp")
+                [ -z "$_dwid" ] || case $_dk in up) _dn=FT ;; down) _dn=FB ;; esac
+            fi
+            if [ "$_dn" = stay ]; then
+                _dc=''; _ds=$(layout_window_said "$_dp")
+            elif [ "$_dn" = min ]; then
                 _dk=$_dp; [ "$_dk" != free ] || { _dk=float; [ "$3" = floating_con ] || _dk=tiled; }   # the place it leaves, else floating or tiled
-                [ "$_dt" = 0 ] || _dk=tiled   # a window the keys floated from the tiling tiles again when it comes back
+                [ "$_dt" = 0 ] || [ "$_dedge" != none ] || _dk=tiled   # floated from the tiling by a key: it tiles again when it comes back from a pad set free
                 _ds="on the pad: a click or Super+minus brings it back"; _dpad=1
+                [ -n "$_dwid" ] || { _dkeys=1; _ds="on the pad, picked there: Enter brings it back, Esc leaves"; }   # a key: the keyboard goes to its entry
                 # a window inside a floating container (a split or tabs key on a placed window): the compositor sends the
                 # container whole, so each window in it is marked, and the group comes back floating as it left
                 _dgrp=$(layout_window_group "$2")
@@ -309,7 +433,7 @@ layout_window() {   # layout_window float|left|right|up|down|max|min|toggle|rest
                 fi
                 _dc="${_dfs}${_du}${_dun}mark --add _spark-shell.min.$_dk.$2, move scratchpad"
             else
-                _dtm=$_du; [ "$3" = floating_con ] || _dtm="mark --add _spark-shell.tiled.$2, "   # from the tiling: it comes back tiled; a second place a key gives it replaces the mark
+                _dtm=$_du; [ "$3" = floating_con ] || _dtm="mark --add _spark-shell.tiled.$2, "   # from the tiling: a second place a key gives it replaces the mark
                 _dfm=''   # the whole screen keeps where it came from, for the double-click back
                 if [ "$_dn" = FF ]; then
                     _dfm=$_dp; [ "$_dfm" != free ] || { _dfm=$(printf '%s' "$_dr" | tr ' ' '.'); [ "$3" = floating_con ] || _dfm=tiled; }
@@ -321,11 +445,14 @@ layout_window() {   # layout_window float|left|right|up|down|max|min|toggle|rest
                 _dc="${_dfs}${_dtm}${_dun}floating enable, border ${BORDER:-normal 1}, resize set width ${11} px height ${12} px, move absolute position $9 ${10}$(layout_place_marks "$_dn" "$2" "$5" "$6" "$7" "$8")$_dfm"; _ds=$(layout_window_said "$_dn")
             fi ;;
     esac
-    if [ -n "$_dc" ]; then   # no command: a move key on a window at the edge
+    if [ -n "$_dc" ]; then   # no command: a move key on a window at the edge, a place key on a window at its place
         wm_send "${_dpre}[con_id=$2] $_dc" >/dev/null 2>&1 || refuse "$WM_NAME refused: $_dc"
         winpad_look
     fi
-    [ -z "$_dpad" ] || { winpad_wake; bar_redraw; }   # the pad shows it, and the bar's count
+    if [ -n "$_dpad" ]; then   # the pad shows it, its entry with the keyboard after a key; and the bar's count
+        if [ -n "$_dkeys" ]; then winpad_keys_to "$_did"; else winpad_wake; fi
+        bar_redraw
+    fi
     echo "the window is $_ds"
 }
 layout_window_back() {   # the window before this one: the pad walks its order (a press within a second goes further); with no pad, the one before only
@@ -340,7 +467,13 @@ layout_window_back() {   # the window before this one: the pad walks its order (
     wm_on "con_id=$_bi" focus >/dev/null 2>&1 || refuse "$WM_NAME refused: focus"
     echo "the window before"
 }
-layout_window_restore() {   # layout_window_restore [ID] -- the window ID from the pad, else the last one, back at the place it left; after layout_window read the tree
+layout_window_restore() {   # layout_window_restore [ID [SCREEN]] -- the window ID from the pad, else the last one, back at the place it left, on SCREEN's workspace in sight, else the focused one; after layout_window read the tree
+    _dfo=''; _dsa=''   # a screen named: the focus there first, as the pad's own click does, and its area
+    if [ -n "${2:-}" ]; then
+        case $2 in *[!A-Za-z0-9_.-]*) refuse "window restore takes a screen's name" ;; esac
+        _dsa=$(layout_output_area "$2"); [ -n "$_dsa" ] || refuse "no screen $2"
+        _dfo="focus output \"$2\"; "
+    fi
     # the window, its mark and the scratchpad's node it stands in: itself, or the floating container that went with it
     _dm=$(jq -r --arg id "${1:-}" '[.. | objects | select(.type == "workspace" and .name == "__i3_scratch") | .floating_nodes[]? | . as $top
         | .. | objects | select((.marks? | type) == "array") | . as $c
@@ -351,7 +484,7 @@ layout_window_restore() {   # layout_window_restore [ID] -- the window ID from t
     if [ "$_dtop" != "$_di" ]; then   # in a container: the group comes back as it left, floating, and every mark in it goes
         _dpre=$(jq -r --argjson t "$_dtop" --argjson i "$_di" '[.. | objects | select(.type == "workspace" and .name == "__i3_scratch") | .floating_nodes[]? | select(.id == $t)
             | .. | objects | select((.marks? | type) == "array" and .id != $i) | . as $c | .marks[] | select(startswith("_spark-shell.min.")) | "[con_id=\($c.id)] unmark \(.); "] | join("")' "$TMP/tree" 2>/dev/null)
-        wm_send "${_dpre}[con_id=$_di] $_dc" >/dev/null 2>&1 || refuse "$WM_NAME refused: $_dc"
+        wm_send "${_dfo}${_dpre}[con_id=$_di] $_dc" >/dev/null 2>&1 || refuse "$WM_NAME refused: $_dc"
         winpad_look
         bar_redraw
         if [ -n "$_dpre" ]; then echo "the windows are back, floating"; else echo "the window is back, floating"; fi
@@ -360,16 +493,164 @@ layout_window_restore() {   # layout_window_restore [ID] -- the window ID from t
     case $_dk in
         tiled) _dc="$_dc, floating disable"; _ds=tiled ;;
         float) _ds=floating ;;
-        *) _da=$(jq -r '[.. | objects | select(.type == "workspace" and .name != "__i3_scratch") | select([.. | objects | select(.focused == true)] | length > 0)][0].rect // empty
+        *) _da=$_dsa
+            [ -n "$_da" ] || _da=$(jq -r '[.. | objects | select(.type == "workspace" and .name != "__i3_scratch") | select([.. | objects | select(.focused == true)] | length > 0)][0].rect // empty
                 | "\(.x) \(.y) \(.width) \(.height)"' "$TMP/tree" 2>/dev/null)
+            # the pad has the keyboard, so no window or workspace has the focus: the screen the compositor's focus is on, where the window shows
+            [ -n "$_da" ] || { _dfn=$(wm_outputs | jq -r '[.[] | select(.focused)][0].name // empty' 2>/dev/null); [ -z "$_dfn" ] || _da=$(layout_output_area "$_dfn"); }
             [ -n "$_da" ] || refuse "no workspace has the focus"
             # shellcheck disable=SC2046,SC2086   # four numbers, split on purpose
             set -- $(layout_window_at "$_dk" $_da)
             # shellcheck disable=SC2086   # four numbers, split on purpose
             _dc="$_dc, floating disable, floating enable, border ${BORDER:-normal 1}, resize set width $3 px height $4 px, move absolute position $1 $2$(layout_place_marks "$_dk" "$_di" $_da)"; _ds=$(layout_window_said "$_dk") ;;
     esac
-    wm_on "con_id=$_di" "$_dc" >/dev/null 2>&1 || refuse "$WM_NAME refused: $_dc"
+    wm_send "${_dfo}[con_id=$_di] $_dc" >/dev/null 2>&1 || refuse "$WM_NAME refused: $_dc"
     winpad_look
     bar_redraw   # one window fewer on the pad
     echo "the window is back, $_ds"
+}
+# One window key at a time: sway starts each press's run at once, and two runs that read the tree together would
+# both take the same step. A press waits for the one before it to act, a second and a half at most; a lock its
+# run left behind (refused, ended) is taken over at once
+layout_key_lockfile() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-window.lock"; }
+layout_key_lock() {
+    _klf=$(layout_key_lockfile); _kli=0
+    until lock_take "$_klf"; do
+        _klp=$(cat "$_klf" 2>/dev/null) || _klp=''
+        case $_klp in ''|*[!0-9]*) ;; *) kill -0 "$_klp" 2>/dev/null || { lock_drop "$_klf"; continue; } ;; esac
+        _kli=$((_kli + 1)); [ "$_kli" -lt 75 ] || { lock_drop "$_klf"; _kli=0; }
+        sleep 0.02
+    done
+    echo "$$" > "$_klf"; _klock=1
+}
+layout_key_unlock() { [ -n "${_klock:-}" ] || return 0; _klock=''; [ "$(cat "$(layout_key_lockfile)" 2>/dev/null)" != "$$" ] || lock_drop "$(layout_key_lockfile)"; }
+# Super+Ctrl+arrow as the default binding sends it (the table of 2026-11-28): where a screen is that way, two taps
+# of the same arrow within LAYOUT_TAP_CS send the window there at once, and a tap alone acts when that time is up;
+# where none is, a tap acts at once. One tap waits at a time, for the window or the pad's entry that had the keyboard:
+# another arrow acts it first, and a change of focus, of the picked entry or of the screens drops it. `desktop window
+# DIR` is the tap alone, at once, for a key of a person's own
+LAYOUT_TAP_CS=30   # hundredths of a second between a pair's two taps, as each run starts
+layout_tap_file() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-window.tap"; }
+layout_tap_now() { awk '{ printf "%d\n", $1 * 100 }' /proc/uptime 2>/dev/null || echo 0; }   # hundredths of a second since boot: a clock no one sets
+layout_tap_read() {   # after the tree was read: _town who has the keyboard (win:ID, or pad:ID:SCREEN, the entry picked), _tout its screen, _ttopo the screens as they stand; false when no one has it
+    _ttopo=$(wm_outputs | jq -r '[.[] | select(.active) | "\(.name)@\(.rect.x),\(.rect.y),\(.rect.width),\(.rect.height)"] | join(";")' 2>/dev/null)
+    if _tpo=$(winpad_owns); then
+        # shellcheck disable=SC2086   # SCREEN ID EDGE, split on purpose
+        set -- $_tpo
+        _town="pad:$2:$1"; _tout=$1; return 0
+    fi
+    _tw=$(jq -r '[.nodes[]? | select(.type == "output") | .name as $o | .. | objects | select(.focused? == true and (.type == "con" or .type == "floating_con")) | "\(.id) \($o)"][0] // empty' "$TMP/tree" 2>/dev/null)
+    [ -n "$_tw" ] || return 1
+    _town="win:${_tw%% *}"; _tout=${_tw#* }
+}
+layout_tap_toward() {   # layout_tap_toward DIR -> the screen that way from the owner's, or nothing
+    _tr=$(wm_outputs | jq -r --arg n "$_tout" '.[] | select(.name == $n) | "\(.rect.x) \(.rect.y) \(.rect.width) \(.rect.height)"' 2>/dev/null)
+    [ -z "$_tr" ] || layout_output_toward "$1" $_tr
+}
+layout_tap_single() {   # layout_tap_single DIR OWNER SCREENS -- a tap's own press, for the owner it was made for, while it still has the keyboard and the screens stand as they did
+    [ "$2 $3" = "$_town $_ttopo" ] || { echo "the tap was for a window that no longer has the keyboard: nothing moved"; return 0; }
+    case $2 in
+        pad:*) winpad_arrow place "$1" ;;
+        *) _dwid=''; _dmv=''; layout_window_do "$1" ;;
+    esac
+}
+layout_tap_send() {   # layout_tap_send DIR -- a pair: the window to the screen that way, _tnb; the pad's entry comes back there, with the keyboard
+    case $_town in
+        pad:*) _tid=${_town#pad:}; _tid=${_tid%%:*}
+            layout_window_restore "$_tid" "$_tnb"
+            winpad_order release || : ;;
+        *) _dwid=''; _dmv=$1; layout_window_do send ;;
+    esac
+}
+layout_window_tap() {   # layout_window_tap DIR -- after layout_window read the tree
+    _tnow=$(layout_tap_now)
+    layout_tap_read || refuse "no window has the focus"
+    _tnb=$(layout_tap_toward "$1")
+    _tf=$(layout_tap_file)
+    if mv "$_tf" "$_tf.$$" 2>/dev/null; then   # a tap waits: this press's now
+        _pd=''; _po=''; _pt=0; _ptopo=''
+        read -r _pd _po _pt _ _ptopo < "$_tf.$$" 2>/dev/null || :
+        rm -f "$_tf.$$"
+        case $_pt in ''|*[!0-9]*) _pt=0 ;; esac
+        if [ -n "$_tnb" ] && [ "$_pd $_po $_ptopo" = "$1 $_town $_ttopo" ] && [ $((_tnow - _pt)) -le "$LAYOUT_TAP_CS" ]; then
+            layout_tap_send "$1"; return
+        fi
+        if [ -n "$_pd" ]; then   # another arrow, or a slow second tap: the one before acts first, as its own press, then this one on what it left
+            layout_tap_single "$_pd" "$_po" "$_ptopo" >/dev/null
+            wm_tree > "$TMP/tree" || refuse "$WM_NAME did not answer"
+            layout_tap_read || refuse "no window has the focus"
+            _tnb=$(layout_tap_toward "$1")
+        fi
+    fi
+    if [ -z "$_tnb" ]; then layout_tap_single "$1" "$_town" "$_ttopo"; return; fi
+    _tk=$$.$_tnow
+    { printf '%s %s %s %s %s\n' "$1" "$_town" "$_tnow" "$_tk" "$_ttopo" > "$_tf.new.$$" && mv "$_tf.new.$$" "$_tf"; } 2>/dev/null || { layout_tap_single "$1" "$_town" "$_ttopo"; return; }
+    layout_key_unlock   # the second tap comes while this one waits
+    sleep 0.3   # LAYOUT_TAP_CS
+    _pk=''; read -r _ _ _ _pk _ < "$_tf" 2>/dev/null || :
+    [ "$_pk" = "$_tk" ] || return 0   # a second tap took it, or another arrow acted it
+    mv "$_tf" "$_tf.$$" 2>/dev/null || return 0
+    _pk=''; read -r _ _ _ _pk _ < "$_tf.$$" 2>/dev/null || :
+    if [ "$_pk" != "$_tk" ]; then ln "$_tf.$$" "$_tf" 2>/dev/null || :; rm -f "$_tf.$$"; return 0; fi   # another's after all: left for it
+    rm -f "$_tf.$$"
+    layout_key_lock
+    _two=$_town; _twt=$_ttopo
+    wm_tree > "$TMP/tree" || refuse "$WM_NAME did not answer"
+    layout_tap_read || { echo "the tap was for a window that no longer has the keyboard: nothing moved"; return 0; }
+    layout_tap_single "$1" "$_two" "$_twt"
+}
+# Super+arrow: the nearest window in sight that way, tiled or floating, on this screen or the next. A window is in
+# sight by the part of it no floating window above covers, thinner strips than 24 pixels not counted; one covered
+# whole, behind a tab or on the pad is passed over. In the tiling with no floating window on the workspace, or with
+# a tab or a stack that way, the compositor moves the focus itself, as before. With no window that way the screen
+# that way takes the focus, else it stays
+layout_window_focus() {   # layout_window_focus DIR -- after layout_window read the tree
+    _fg=$(jq -r --arg d "$1" '
+        def box: [.rect.x, .rect.y - (.deco_rect.height // 0), .rect.x + .rect.width, .rect.y + .rect.height];
+        def leaf: select((.type == "con" or .type == "floating_con") and ((.nodes // []) | length) == 0 and (.pid != null or .app_id != null or .window_properties != null));
+        def minus($b): . as $a | ([$a[0], $b[0]] | max) as $x1 | ([$a[1], $b[1]] | max) as $y1 | ([$a[2], $b[2]] | min) as $x2 | ([$a[3], $b[3]] | min) as $y2
+            | if $x1 >= $x2 or $y1 >= $y2 then [$a]
+              else [[$a[0], $a[1], $a[2], $y1], [$a[0], $y2, $a[2], $a[3]], [$a[0], $y1, $x1, $y2], [$x2, $y1, $a[2], $y2]] end
+            | map(select(.[2] - .[0] >= 24 and .[3] - .[1] >= 24));
+        def seen($over): reduce $over[] as $c ([box]; map(minus($c)) | add // []);
+        def area: (.[2] - .[0]) * (.[3] - .[1]);
+        def spot: . as $p | (map(area) | add // 0) as $a
+            | if $a == 0 then null else {x: (map(area * (.[0] + .[2]) / 2) | add / $a), y: (map(area * (.[1] + .[3]) / 2) | add / $a),
+                x1: (map(.[0]) | min), y1: (map(.[1]) | min), x2: (map(.[2]) | max), y2: (map(.[3]) | max)} end;
+        def mag: if . < 0 then -. else . end;
+        def across: $d == "left" or $d == "right";
+        def axis: if across then ["splith", "tabbed"] else ["splitv", "stacked"] end;
+        def back: $d == "left" or $d == "up";
+        # the deepest container of the axis that has a child that way of the one holding the window: its layout
+        def way($f): if .id == $f then null
+            else . as $n | ([(.nodes // []) | to_entries[] | select(any(.value | .. | objects; .id? == $f))][0]) as $e
+                | if $e == null then null else
+                    ($e.value | way($f)) as $deeper
+                    | if $deeper != null then $deeper
+                      elif ([$n.layout] | inside(axis)) and ((back and $e.key > 0) or ((back | not) and $e.key < (($n.nodes | length) - 1))) then $n.layout
+                      else null end end end;
+        [.nodes[]? | select(.type == "output" and .name != "__i3") | .current_workspace as $cw | .nodes[]? | select(.type == "workspace" and .name == $cw)
+            | . as $w | ($w.floating_nodes // []) as $fl | ($fl | map(box)) as $boxes
+            | ([$w.nodes[]? | .. | objects | leaf | select(.visible == true) | {id, focused, tiled: true, w: $w, floats: ($fl | length), p: seen($boxes), own: box}]
+               + [$fl | to_entries[] | .key as $k | .value | .. | objects | leaf | select(.visible == true) | {id, focused, tiled: false, w: $w, floats: ($fl | length), p: seen($boxes[$k + 1:]), own: box}])[]
+        ] as $all
+        | ([$all[] | select(.focused)][0]) as $f
+        | if $f == null then "sway"
+          elif $f.tiled and ($f.floats == 0 or ([($f.w | way($f.id))] | inside(["tabbed", "stacked"]))) then "sway"
+          else (($f.p | spot) // ($f.own | [.] | spot)) as $fs
+            | [$all[] | select(.id != $f.id) | . + {s: (.p | spot)} | select(.s != null)
+                | select(if $d == "right" then .s.x > $fs.x + 1 elif $d == "left" then .s.x < $fs.x - 1 elif $d == "down" then .s.y > $fs.y + 1 else .s.y < $fs.y - 1 end)
+                | . + {rank: [(if across then (.s.y1 < $fs.y2 and .s.y2 > $fs.y1) else (.s.x1 < $fs.x2 and .s.x2 > $fs.x1) end | if . then 0 else 1 end),
+                              (if across then .s.x - $fs.x else .s.y - $fs.y end | mag), (if across then .s.y - $fs.y else .s.x - $fs.x end | mag)]}]
+            | if length == 0 then "none \($f.w.rect.x) \($f.w.rect.y) \($f.w.rect.width) \($f.w.rect.height)" else "con \(min_by(.rank).id)" end end' "$TMP/tree" 2>/dev/null) || _fg=sway
+    case $_fg in
+        sway) wm_send "focus $1" >/dev/null 2>&1 || refuse "$WM_NAME refused: focus $1"; echo "the focus moved $1" ;;
+        con\ *) wm_on "con_id=${_fg#con }" focus >/dev/null 2>&1 || refuse "$WM_NAME refused: focus"; echo "the focus moved $1" ;;
+        *)  # shellcheck disable=SC2086   # the area's four numbers, split on purpose
+            _fo=$(layout_output_toward "$1" ${_fg#none })
+            if [ -n "$_fo" ]; then
+                case $_fo in *[!A-Za-z0-9_-]*) _fo=$1 ;; esac
+                wm_send "focus output $_fo" >/dev/null 2>&1 || refuse "$WM_NAME refused: focus output $_fo"; echo "the focus is on the next screen"
+            else echo "the focus stays: no window in sight is $1 of it"; fi ;;
+    esac
 }

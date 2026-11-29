@@ -86,10 +86,10 @@ help lists them by subject. The bindings are named actions in
     Super+q closes the window.
     Super+Shift+c reloads the desktop after spark-shell on.
     Super+Shift+e leaves the desktop.
-    Super+arrow moves the focus, and Super+h/j/k/l too.
+    Super+arrow moves the focus to the window in sight, and Super+h/j/k/l too.
     Super+Tab goes back to the window before, and again to the one before that.
-    Super+Ctrl+arrow places the window at a half, then a quarter of the screen.
-    Super+Ctrl+Up past the top fills the screen, and past the bottom minimizes.
+    Super+Ctrl+arrow places the window at a half, a quarter, then on the pad.
+    Super+Ctrl+arrow twice quickly sends the window to the next screen.
     Super+m minimizes the window; Super+minus puts the keyboard on the pad.
     Super+Shift+space floats the window, or tiles it again.
     Super+Shift+arrow moves the window a place over, then to the next screen.

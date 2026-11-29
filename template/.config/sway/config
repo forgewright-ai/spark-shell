@@ -173,7 +173,7 @@ bindsym $mod+Shift+c reload
 # action: desktop.exit
 bindsym $mod+Shift+e exit
 
-# key: Super+arrow moves the focus, and Super+h/j/k/l too.
+# key: Super+arrow moves the focus to the window in sight, and Super+h/j/k/l too.
 # key: Super+Tab goes back to the window before, and again to the one before that.
 # action: default.focus-left
 bindsym $mod+h focus left
@@ -184,34 +184,34 @@ bindsym $mod+k focus up
 # action: default.focus-right
 bindsym $mod+l focus right
 # action: default.focus-left.left
-bindsym $mod+Left focus left
+bindsym $mod+Left exec @REPO@/spark-shell desktop window focus left
 # action: default.focus-down.down
-bindsym $mod+Down focus down
+bindsym $mod+Down exec @REPO@/spark-shell desktop window focus down
 # action: default.focus-up.up
-bindsym $mod+Up focus up
+bindsym $mod+Up exec @REPO@/spark-shell desktop window focus up
 # action: default.focus-right.right
-bindsym $mod+Right focus right
+bindsym $mod+Right exec @REPO@/spark-shell desktop window focus right
 # The order the windows were focused in is the pad's; a press within a second walks it further
 # action: desktop.desktop-window-back
 bindsym $mod+Tab exec @REPO@/spark-shell desktop window back
-# The window keys (#182): a placed window floats at that half of its screen, below the bar and
-# inside the gaps, where a tiled window would sit; a window floated from the tiling opens at two
-# thirds of its screen, centered. Each press reads where the window sits: Super+Ctrl+Right then
-# Super+Ctrl+Down puts it in the bottom right quarter. A minimized window waits on the pad
-# (spark-winpad) as its app's icon, its title beside it on hover, until a click or Super+minus
-# brings it back.
-# key: Super+Ctrl+arrow places the window at a half, then a quarter of the screen.
-# key: Super+Ctrl+Up past the top fills the screen, and past the bottom minimizes.
+# The window keys (#182, v0.175): a placed window floats at that half or quarter of its screen,
+# below the bar and inside the gaps. Each press reads where the window sits and the edge the pad
+# (spark-winpad) stands at on its screen: Super+Ctrl+Left then Super+Ctrl+Down puts it in the
+# bottom left quarter. Toward the pad, a half at that edge or its quarters go to the pad, and the
+# window's entry there takes the keyboard: Enter, or Super+Ctrl+arrow away from the pad, brings it
+# back; Esc leaves it there. Two quick taps of one arrow send the window to the screen that way.
+# key: Super+Ctrl+arrow places the window at a half, a quarter, then on the pad.
+# key: Super+Ctrl+arrow twice quickly sends the window to the next screen.
 # key: Super+m minimizes the window; Super+minus puts the keyboard on the pad.
 # key: Super+Shift+space floats the window, or tiles it again.
 # action: desktop.desktop-window-left
-bindsym $mod+Ctrl+Left exec @REPO@/spark-shell desktop window left
+bindsym --no-repeat $mod+Ctrl+Left exec @REPO@/spark-shell desktop window tap left
 # action: desktop.desktop-window-down
-bindsym $mod+Ctrl+Down exec @REPO@/spark-shell desktop window down
+bindsym --no-repeat $mod+Ctrl+Down exec @REPO@/spark-shell desktop window tap down
 # action: desktop.desktop-window-up
-bindsym $mod+Ctrl+Up exec @REPO@/spark-shell desktop window up
+bindsym --no-repeat $mod+Ctrl+Up exec @REPO@/spark-shell desktop window tap up
 # action: desktop.desktop-window-right
-bindsym $mod+Ctrl+Right exec @REPO@/spark-shell desktop window right
+bindsym --no-repeat $mod+Ctrl+Right exec @REPO@/spark-shell desktop window tap right
 # action: desktop.desktop-window-min
 bindsym $mod+m exec @REPO@/spark-shell desktop window min
 # action: desktop.desktop-window-float
@@ -399,13 +399,13 @@ mode "resize" {
     # action: resize.resize-grow-width-10px
     bindsym l resize grow width 10px
     # action: resize.resize-shrink-width-10px.left
-    bindsym Left resize shrink width 10px
+    bindsym Left exec @REPO@/spark-shell desktop window resize left
     # action: resize.resize-grow-height-10px.down
     bindsym Down resize grow height 10px
     # action: resize.resize-shrink-height-10px.up
     bindsym Up resize shrink height 10px
     # action: resize.resize-grow-width-10px.right
-    bindsym Right resize grow width 10px
+    bindsym Right exec @REPO@/spark-shell desktop window resize right
     # action: resize.finish
     bindsym Return mode "default"
     # action: resize.finish.escape

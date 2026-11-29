@@ -7,7 +7,7 @@ use crate::keys::Keyboard;
 use crate::order::History;
 use crate::pad::{self, BarAt, Click, Edge, Gesture, Grab, Hit, Item, KeyAct, Layout, ListAct, Metrics, Place, Rect, Sides, View, Want, Win};
 use crate::paint::{Align, Canvas, Fonts, Lib, Picture, Rgb};
-use crate::sway::Ipc;
+use crate::sway::{Ipc, Order, Way};
 use calloop::timer::{TimeoutAction, Timer};
 use calloop::LoopHandle;
 use smithay_client_toolkit::compositor::{CompositorHandler, CompositorState, Region};
@@ -338,6 +338,13 @@ pub struct App {
     /// The screen changes counted: a refit runs for the last one only.
     screens_gen: u64,
     written: Option<(bool, usize)>,
+    /// The state file as last written: hidden and count for the bar, the edge on each screen, the keyboard while the
+    /// pad has it and the last order carried out, for the window keys.
+    state_text: String,
+    /// The window a key minimized while no pad ran (--keys-to): its entry is picked when the keys come.
+    want: Option<i64>,
+    /// The token of the last order spark-shell sent as a tick, carried out.
+    done: Option<String>,
     /// The strips kept when spark-shell last laid the placed windows out again (desktop window refit).
     refit_for: Vec<(String, Edge, i32)>,
     /// A strip went before it was mapped: sway 1.9 takes a strip's zone from its first commit, so the
@@ -424,6 +431,9 @@ impl App {
             burst_until: None,
             screens_gen: 0,
             written: None,
+            state_text: String::new(),
+            want: None,
+            done: None,
             refit_for: vec![],
             refit_owed: false,
             refit_waiting: 0,
@@ -648,7 +658,14 @@ impl App {
     /// A window event from sway: the focus order follows it, and the tree is read again.
     pub fn window_event(&mut self, change: &str, id: Option<i64>) {
         match (change, id) {
-            ("focus", Some(id)) => self.history.focused(id),
+            ("focus", Some(id)) => {
+                self.history.focused(id);
+                // a click on a window, a new one, Super+Tab: the keyboard is the desktop's again, the pad's arrows with it.
+                // A click on the window sway had in focus says so too: sway focuses it again under the pad's hold
+                if self.keys.is_some() {
+                    self.keys_off();
+                }
+            }
             ("close", Some(id)) => {
                 self.history.closed(id);
                 self.sent.remove(&id);
@@ -1032,6 +1049,9 @@ impl App {
         if self.keys_wanted && !self.wins.is_empty() {
             self.keys_wanted = false;
             self.keys_on();
+            if let Some(id) = self.want.take() {
+                self.pick(id);
+            }
         }
         self.apply();
         self.write_state();
@@ -1051,19 +1071,36 @@ impl App {
         }
     }
 
-    /// The hidden state and the count for the bar, and the bar told to draw again; once a change.
+    /// The state file: the hidden state and the count for the bar, the edge on each screen, the keyboard while the pad
+    /// has it (its screen, the window its picked entry stands for, the edge there) and the last order carried out, for
+    /// the window keys; written when it changes. The bar is told to draw again when the first two do.
     pub fn write_state(&mut self) {
         let now = (self.hidden && self.keys.is_none(), self.wins.len());
+        let mut text = format!("hidden {}\ncount {}\n", u8::from(now.0), now.1);
+        for (oi, o) in self.outs.iter().enumerate() {
+            text.push_str(&format!("edge {} {}\n", o.name, self.edge_on(oi).map_or("none", Edge::word)));
+        }
+        match (self.keys_out(), self.sel_win()) {
+            (Some(oi), Some(id)) => {
+                text.push_str(&format!("keys {} {id} {}\n", self.outs[oi].name, self.edge_on(oi).map_or("none", Edge::word)));
+            }
+            _ => text.push_str("keys -\n"),
+        }
+        if let Some(t) = &self.done {
+            text.push_str(&format!("done {t}\n"));
+        }
+        if text != self.state_text {
+            if let Some(f) = &self.cfg.state_file {
+                let tmp = f.with_extension("new");
+                if std::fs::write(&tmp, &text).is_ok() && std::fs::rename(&tmp, f).is_ok() {
+                    self.state_text = text;
+                }
+            }
+        }
         if self.written == Some(now) {
             return;
         }
         self.written = Some(now);
-        if let Some(f) = &self.cfg.state_file {
-            let tmp = f.with_extension("new");
-            if std::fs::write(&tmp, format!("hidden {}\ncount {}\n", u8::from(now.0), now.1)).is_ok() {
-                let _ = std::fs::rename(&tmp, f);
-            }
-        }
         if let Some(pid) = self
             .cfg
             .bar_pid
@@ -1117,6 +1154,81 @@ impl App {
         self.tip_wake();
         self.apply();
         self.write_state();
+    }
+
+    /// The edge the pad stands at on a screen: its dock's, the bar's for a pad on the bar; None for a pad set free.
+    fn edge_on(&self, oi: usize) -> Option<Edge> {
+        match self.place_on(oi) {
+            Place::Bar => self.bar_on(oi).map(|b| b.edge),
+            Place::Dock(e, _) => Some(e),
+            Place::Free(..) => None,
+        }
+    }
+
+    /// The window the picked entry stands for while the pad has the keyboard: a group's picked one when its list is
+    /// open, else its newest.
+    fn sel_win(&self) -> Option<i64> {
+        let oi = self.keys_out()?;
+        let (items, _) = self.items_on(oi, self.form_on(oi));
+        let item = items.get(self.sel)?;
+        if let (Some(l), Some((cell, wins))) = (self.list.as_ref(), self.list_group()) {
+            if cell == self.sel {
+                return wins.get(l.sel).and_then(|&w| self.wins.get(w)).map(|w| w.id);
+            }
+        }
+        item.wins.last().and_then(|&w| self.wins.get(w)).map(|w| w.id)
+    }
+
+    /// The entry of window `id` picked, where the keys are: its own cell, or its group's.
+    fn pick(&mut self, id: i64) {
+        let Some(oi) = self.keys_out() else { return };
+        let (items, _) = self.items_on(oi, self.form_on(oi));
+        if let Some(i) = items
+            .iter()
+            .position(|it| it.wins.iter().any(|&w| self.wins.get(w).is_some_and(|x| x.id == id)))
+        {
+            self.sel = i;
+            self.hover = None;
+            self.tip_wake();
+            self.dirty = true;
+        }
+    }
+
+    /// An order of the window keys (a tick from spark-shell), carried out, then said done in the state file.
+    pub fn order(&mut self, order: Order, token: String) {
+        match order {
+            Order::Keys(id) => {
+                if !self.wins.iter().any(|w| w.id == id) {
+                    self.refresh_list(); // the window went to the scratchpad just before the tick
+                }
+                self.keys_on();
+                if self.keys.is_some() {
+                    self.pick(id);
+                }
+            }
+            Order::Step(way) => {
+                if self.keys.is_some() {
+                    self.key_of(match way {
+                        Way::Left => pad::Key::Left,
+                        Way::Right => pad::Key::Right,
+                        Way::Up => pad::Key::Up,
+                        Way::Down => pad::Key::Down,
+                    });
+                }
+            }
+            Order::Release => {
+                if self.keys.is_some() {
+                    self.keys_off();
+                }
+            }
+        }
+        self.done = Some(token);
+        self.write_state();
+    }
+
+    /// The window a key minimized before any pad ran: its entry picked when the keys come (--keys-to).
+    pub fn want_keys_for(&mut self, id: i64) {
+        self.want = Some(id);
     }
 
     fn keys_off(&mut self) {
@@ -1771,6 +1883,11 @@ impl App {
             return;
         }
         let Some(k) = self.kb.key(code) else { return };
+        self.key_of(k);
+    }
+
+    /// A key while the pad has the keyboard: pressed on it, or a Super arrow along its edge (Order::Step).
+    fn key_of(&mut self, k: pad::Key) {
         if let Some((l_out, l_sel)) = self.list.as_ref().map(|l| (l.out, l.sel)) {
             let wins = self.list_group().map(|(_, w)| w).unwrap_or_default();
             match pad::list_key(k, l_sel, wins.len()) {
@@ -1801,9 +1918,15 @@ impl App {
                 self.dirty = true;
             }
             KeyAct::Choose(i) => self.choose(i, oi),
-            KeyAct::Leave => self.keys_off(),
+            // Esc: sway gives the keyboard to the last window in sight; with every window on the pad, the pad keeps it
+            KeyAct::Leave => {
+                if self.ipc.tree().map_or(true, |t| crate::sway::any_visible(&t)) {
+                    self.keys_off();
+                }
+            }
             KeyAct::Nothing => {}
         }
+        self.write_state();
     }
 
     /// A label: 400 ms on the first cell, at once from cell to cell, gone a moment after the last.
