@@ -5824,7 +5824,7 @@ EVSWAY_STUB
     chmod +x "$H/evsway/swaymsg"
     evn() { cat "$HOME/ev.log" 2>/dev/null | grep -c names || :; }   # -> how many times the names were read
     ev_up() { for _i in $(seq 1 100); do [ "$(evn)" -ge 3 ] && [ -s "$HOME/ev.pid" ] && break; sleep .1; done; _ep=$(cat "$HOME/ev.pid" 2>/dev/null || :); }   # the watcher reads at each event; _ep its subscriber, empty when none came
-    ev_gone() { [ -n "$_ep" ] && ! kill -0 "$_ep" 2>/dev/null; }   # the subscriber ran and runs no more
+    ev_gone() { [ -n "$_ep" ] && ! lives "$_ep"; }   # the subscriber ran and runs no more: one ended and left unreaped, as the status loop now ends it with its parent where the first process reaps nothing (v0.176), has ended
     ev_end() { for _i in $(seq 1 50); do ! ev_gone || break; sleep .1; done; _e2=$(evn); sleep 0.7; _e3=$(evn); }   # the subscriber gone, five seconds at most; then the names read no more
     ev_kill() { [ -z "$_ep" ] || kill "$_ep" 2>/dev/null || :; }   # never a signal to no pid
     rm -f "$HOME/ev.log" "$HOME/ev.pid"
