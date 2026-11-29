@@ -875,7 +875,11 @@ fn a_bar_module_with_a_level_draws_its_options() {
     let mut p = Provider::new("bar");
     p.ready = true;
     let module = |name: &str, level: bool| {
-        let v: Vec<&str> = if level { vec!["hidden", "shown", "pinned", "gauge"] } else { vec!["hidden", "shown"] };
+        let v: Vec<&str> = if level {
+            vec!["hidden", "shown", "pinned", "gauge"]
+        } else {
+            vec!["hidden", "shown"]
+        };
         let values: Vec<_> = v.iter().map(|s| json!({"shown": s, "sent": s})).collect();
         json!({"id": format!("bar:row:module-{name}"), "sign": "blank", "text": name, "tool": null, "group": "power and health",
             "step": {"values": values, "at": 1, "set": {"name": "bar_module", "arguments": {"name": name}}, "key": "to", "words": ["less", "more"]},
