@@ -86,6 +86,7 @@ winpad_count() { wm_session || { echo 0; return; }; wm_tree | jq '[.. | objects 
 # that is gone or a winpad that ends five times within a minute of its start
 WINPAD_KEEP='n=0; while :; do t=$(date +%s); "$0" "$@"; rc=$?; case $rc in 0|2) break ;; esac; [ -S "${XDG_RUNTIME_DIR:-/nonexistent}/${WAYLAND_DISPLAY:-none}" ] || break; [ $(( $(date +%s) - t )) -lt 60 ] || n=0; n=$((n + 1)); [ "$n" -le 5 ] || break; echo "spark-winpad ended ($rc): started again" >&2; sleep 1; done'
 winpad_run() {   # winpad_run [--keys] -- spark-winpad started in its own session, under its keeper; false when none can run here
+    window_keys_rest   # a window key that starts the pad has the whole program first
     _pdc=$(winpad_cmd) || return 1
     theme_load 2>/dev/null || :
     _pdlog=${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-winpad.log
