@@ -1630,7 +1630,7 @@ def identity(d):
     for name, full_glyph, light_glyph in FAMILIES:
         if name != "stone":
             said = d.shell("theme", "family", name)
-            ok(said.returncode == 0 and said.said == "glyph family " + name, "spark-shell theme family %s" % name, (said.returncode, said.said))
+            ok(said.returncode == 0 and said.said == "icon set " + name, "spark-shell theme family %s" % name, (said.returncode, said.said))
         got = {}
 
         def family():
