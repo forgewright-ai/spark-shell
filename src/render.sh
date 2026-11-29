@@ -184,9 +184,9 @@ desktop_reload() {   # desktop_reload [WHY] -- a running sway reads its new conf
     layout_refit_soon   # another gap, or a bar of sway's own come or gone: the windows the keys placed take their places on the new area
     if [ -n "${1:-}" ]; then row ok "$WM_NAME" "reloaded ($1)"; else row ok "$WM_NAME" "reloaded (~/$WM_CONFIG_REL)"; fi
 }
-wall_missing() {   # a todo row when the picture the config names is not there: the ground instead
+wall_missing() {   # a todo row when the picture the config names is not there: a plain background instead
     if [ "$WALLPAPER" != none ] && [ "$WALLPAPER" != default ] && ! wall_color && ! wall_there; then
-        row todo wallpaper "$(wall_path) is missing -- the ground instead (spark-shell theme wallpaper PATH)"
+        row todo wallpaper "$(wall_path) is missing -- a plain background instead (spark-shell theme wallpaper PATH)"
     fi
 }
 # the home's folders: ~/.config/user-dirs.dirs written where there is none, so a program asked for
