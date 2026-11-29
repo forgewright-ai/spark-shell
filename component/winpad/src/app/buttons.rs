@@ -71,7 +71,7 @@ impl App {
         data.fill(0);
         for b in self.bands.iter().filter(|b| b.output == name) {
             let cells = buttons::glyph_cells(b.rect, self.cell);
-            let last = if self.with_mic(b) { 3 } else { 2 };
+            let last = if self.with_mic(b) { 4 } else { 3 };
             region.add(cells[0].x, cells[0].y, cells[last].x + cells[last].w - cells[0].x, cells[0].h);
         }
         let d = self.outs[oi].deco.as_ref().unwrap();
@@ -118,6 +118,9 @@ impl App {
                         }
                         Glyph::Min => spawn(&self.cfg.spark_shell, &["desktop", "window", "min", &id.to_string()]),
                         Glyph::Fill => spawn(&self.cfg.spark_shell, &["desktop", "window", "toggle", &id.to_string()]),
+                        // as Super+Shift+space: a tiled window floats at its own size, as large as its screen allows, and
+                        // a floating one tiles again where it left the tiling
+                        Glyph::Float => spawn(&self.cfg.spark_shell, &["desktop", "window", "float", &id.to_string()]),
                         Glyph::Mic => spawn(&self.cfg.spark_shell, &["desktop", "voice", "toggle"]),
                     }
                 }
@@ -153,7 +156,7 @@ impl App {
             let around = if self.is_term(&b.app) { &t.term_title } else { &t.title };
             let line = buttons::title(
                 buttons::room(b.rect, self.cell),
-                &buttons::buttons(b.kind(), hover, &t.style, mic),
+                &buttons::buttons(b.kind(), hover, &t.style, b.floating, mic),
                 around,
                 &b.name,
                 &buttons::meter(mic),

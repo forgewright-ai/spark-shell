@@ -1065,10 +1065,11 @@ else
         && ok "sway: with no winpad on the machine the titles are plain: no button is drawn that does not click (v0.143)" || bad "band plain" "$(grep -n title_format "$sway")"
     printf '#!/bin/sh\n' > "$HOME/winpad-here"; chmod +x "$HOME/winpad-here"
     SPARK_SHELL_WINPAD=$HOME/winpad-here sh "$SH" on --yes >/dev/null
-    _bg=' &#x2715;  &#x25B3;  &#x25A1; '
+    _bg=' &#x2715;  &#x25B3;  &#x25A1;  &#x25EB; '
     grep -qxF "for_window [shell=\".*\"] title_format \"$_bg&#x200E;  %title\"" "$sway" && grep -qxF "for_window [app_id=\"^(foot|spark-shell-.*)\$\"] title_format \"$_bg  terminal   %title\"" "$sway" \
         && grep -qF 'pub const GLYPH_REFS: [&str; 3] = ["&#x2715;", "&#x25B3;", "&#x25A1;"];' "$REPO/component/winpad/src/buttons.rs" \
-        && ok "sway: with a winpad, the close, minimize and fill buttons are the start of every title, sway's own pixels, so they move with the window (v0.142), written as character references so the render stays ASCII; the component's are the same three" || bad "band glyphs" "$(grep -n title_format "$sway")"
+        && grep -qF 'pub const FLOAT_REFS: [&str; 2] = ["&#x25EB;", "&#x25F0;"];' "$REPO/component/winpad/src/buttons.rs" \
+        && ok "sway: with a winpad, the close, minimize, fill and tile-or-float buttons are the start of every title, sway's own pixels, so they move with the window (v0.142, v0.176), written as character references so the render stays ASCII; the component's are the same, tile-or-float as a window maps, tiled" || bad "band glyphs" "$(grep -n title_format "$sway")"
     printf 'VOICE_ENGINE=/bin/true\n' >> "$HOME/.config/spark-shell/config"
     printf '#!/bin/sh\nexit 0\n' > "$HOME/.local/bin/wtype"; chmod +x "$HOME/.local/bin/wtype"   # a desktop has it; without it no mic is drawn
     SPARK_SHELL_WINPAD=$HOME/winpad-here sh "$SH" on --yes >/dev/null
@@ -3456,7 +3457,7 @@ mkdir -p "$H/tmp"
 rc=0; out=$(TEST_TTY=/dev/pts/3 XDG_VTNR=1 env -u WAYLAND_DISPLAY PATH="$H/lx:$PATH" sh "$SH" desktop 2>&1) || rc=$?
 [ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: needs a console login (tty1 to tty9): ssh and terminal windows cannot start sway' ] \
     && ok "desktop: a terminal window (/dev/pts) is refused even with XDG_VTNR set" || bad "desktop pts" "rc=$rc $out"
-rc=0; out=$(TEST_TTY=/dev/tty2 env -u XDG_VTNR -u WAYLAND_DISPLAY -u XDG_RUNTIME_DIR TMPDIR="$H/tmp/" PATH="$H/lx:$PATH" sh "$SH" desktop 2>&1) || rc=$?
+rc=0; out=$(TEST_TTY=/dev/tty2 env -u XDG_VTNR -u WAYLAND_DISPLAY -u XDG_RUNTIME_DIR -u MOZ_GTK_TITLEBAR_DECORATION TMPDIR="$H/tmp/" PATH="$H/lx:$PATH" sh "$SH" desktop 2>&1) || rc=$?
 rd=$H/tmp/$(id -u)-runtime-dir
 [ "$rc" = 0 ] && grep -qx "XDG_RUNTIME_DIR=$rd" "$slog" && ok "desktop: by hand on tty2 with no XDG_VTNR, sway starts" || bad "desktop tty2" "rc=$rc $out $(cat "$slog" 2>&1)"
 grep -qx 'MOZ_GTK_TITLEBAR_DECORATION=' "$slog" && ok "desktop: the session names no app: no Firefox switch in sway's environment (v0.176)" || bad "desktop names no app" "$(cat "$slog" 2>&1)"
@@ -4072,6 +4073,38 @@ win_run float
     && ok "desktop window float: a tiled window floats at two thirds of its workspace, centered (#182)" || bad "window float" "rc=$rc $out $(cat "$HOME/win.log" 2>&1)"
 win_tree floating_con true 0; win_run float
 [ "$rc" = 0 ] && [ "$(cat "$HOME/win.log")" = '-- [con_id=7] floating disable, mark --add _spark-shell.yours.7' ] && [ "$out" = 'the window is tiled' ] && ok "desktop window float: a floating window tiles again (#182), the person's choice, so a new window's rule leaves it tiled (#262)" || bad "window tile" "rc=$rc $out $(cat "$HOME/win.log" 2>&1)"
+win_tiles() { printf '{"type":"root","nodes":[{"type":"output","name":"HDMI-A-1","nodes":[{"type":"workspace","id":3,"num":1,"rect":{"x":1216,"y":42,"width":1888,"height":1022},"nodes":[{"type":"con","id":7,"focused":true,"fullscreen_mode":0,"rect":{"x":1216,"y":42,"width":940,"height":1022},"nodes":[]},{"type":"con","id":8,"focused":false,"fullscreen_mode":0,"rect":{"x":2164,"y":42,"width":940,"height":1022},"nodes":[]}],"floating_nodes":[]}]}]}\n' > "$HOME/win-tree.json"; }
+# float or tile (v0.176): the app's own size, as large as the screen's area allows, centered; the size it kept; the spot it left
+win_own() { printf '{"type":"root","nodes":[{"type":"output","name":"HDMI-A-1","nodes":[{"type":"workspace","id":3,"num":1,"rect":{"x":1216,"y":42,"width":1888,"height":1022},"nodes":[{"type":"con","id":7,"focused":true,"fullscreen_mode":0,"rect":{"x":1216,"y":70,"width":1888,"height":994},"window_rect":{"x":1,"y":0,"width":1886,"height":993},"deco_rect":{"x":0,"y":0,"width":1888,"height":28},"geometry":{"x":0,"y":0,"width":%s,"height":%s},"marks":[%s],"nodes":[]}],"floating_nodes":[]}]}]}\n' "$1" "$2" "${3:-}" > "$HOME/win-tree.json"; }
+win_own 800 500; win_run float; _wa=$(cat "$HOME/win.log" 2>/dev/null || :)
+win_own 1100 1350; win_run float; _wb=$(cat "$HOME/win.log" 2>/dev/null || :)
+[ "$_wa" = '-- [con_id=7] floating enable, border normal 1, resize set width 802 px height 529 px, move position center' ] \
+    && [ "$_wb" = '-- [con_id=7] floating enable, border normal 1, resize set width 1102 px height 1022 px, move position center' ] && [ "$out" = 'the window is floating' ] \
+    && ok "desktop window float: a tiled window floats at its app's own size with its frame and band, as tall as its screen's area at most, centered (v0.176)" || bad "float own size" "$_wa | $_wb | $out"
+win_own 800 500 '"_spark-shell.size.900.600.7"'; win_run float
+[ "$(cat "$HOME/win.log")" = '-- [con_id=7] floating enable, border normal 1, resize set width 900 px height 600 px, move position center' ] \
+    && ok "desktop window float: a window floats again at the size it had the last time it floated (v0.176)" || bad "float kept size" "$(cat "$HOME/win.log" 2>&1)"
+win_tiles; win_run float
+[ "$(cat "$HOME/win.log")" = '-- [con_id=8] mark --add _spark-shell.spot.before.7; [con_id=7] floating enable, border normal 1, resize set width 1258 px height 681 px, move position center' ] \
+    && ok "desktop window float: the tile after it keeps the spot it left, a mark; no size of its own, two thirds of the area (v0.176)" || bad "float spot" "$(cat "$HOME/win.log" 2>&1)"
+win_back() { printf '{"type":"root","nodes":[{"type":"output","name":"HDMI-A-1","nodes":[{"type":"workspace","id":3,"num":1,"rect":{"x":1216,"y":42,"width":1888,"height":1022},"nodes":[%s],"floating_nodes":[{"type":"floating_con","id":7,"focused":true,"fullscreen_mode":0,"rect":{"x":1760,"y":300,"width":800,"height":500},"deco_rect":{"x":0,"y":0,"width":800,"height":28},"marks":["_spark-shell.size.900.600.7"],"nodes":[]}]},{"type":"workspace","id":4,"num":2,"rect":{"x":1216,"y":42,"width":1888,"height":1022},"nodes":[%s],"floating_nodes":[]}]}]}\n' "$1" "$2" > "$HOME/win-tree.json"; }
+_w8='{"type":"con","id":8,"fullscreen_mode":0,"rect":{"x":1216,"y":42,"width":1888,"height":1022},"marks":["_spark-shell.spot.before.7"],"nodes":[]}'
+win_back "$_w8" ''; win_run float; _wa=$(cat "$HOME/win.log" 2>/dev/null || :)
+win_back '' "$_w8"; win_run float; _wb=$(cat "$HOME/win.log" 2>/dev/null || :)
+[ "$_wa" = '-- [con_id=7] floating disable, move container to mark _spark-shell.spot.before.7, swap container with mark _spark-shell.spot.before.7, mark --add _spark-shell.yours.7, unmark _spark-shell.size.900.600.7, mark --add _spark-shell.size.800.528.7; unmark _spark-shell.spot.before.7' ] \
+    && [ "$_wb" = '-- [con_id=7] floating disable, mark --add _spark-shell.yours.7, unmark _spark-shell.size.900.600.7, mark --add _spark-shell.size.800.528.7; unmark _spark-shell.spot.before.7' ] && [ "$out" = 'the window is tiled' ] \
+    && ok "desktop window float: tiled again it goes back to the spot it left and keeps its size for the next float; a spot on another workspace is dropped (v0.176)" || bad "tile spot" "$_wa | $_wb | $out"
+win_fit() { printf '{"type":"root","nodes":[{"type":"output","name":"HDMI-A-1","nodes":[{"type":"workspace","id":3,"num":1,"rect":{"x":1216,"y":42,"width":1888,"height":1022},"nodes":[],"floating_nodes":[{"type":"floating_con","id":9,"app_id":"%s","focused":true,"fullscreen_mode":0,"rect":{"x":1300,"y":70,"width":%s,"height":%s},"deco_rect":{"x":0,"y":0,"width":%s,"height":28},"nodes":[]}]}]}]}\n' "$1" "$2" "$3" "$2" > "$HOME/win-tree.json"; }
+win_fit firefox 1100 1322; win_run fit 9; _wa="$(cat "$HOME/win.log" 2>/dev/null || :) $out"
+win_fit firefox 800 500; win_run fit 9; _wb="$(cat "$HOME/win.log" 2>/dev/null || :)$out"
+win_fit spark-dialog 1100 1322; win_run fit 9; _wc="$(cat "$HOME/win.log" 2>/dev/null || :)$out"
+[ "$_wa" = '-- [con_id=9] resize set width 1100 px height 1022 px, move position center the window is as large as its screen allows, centered there' ] \
+    && [ "$_wb" = 'the window fits its screen' ] && [ "$_wc" = 'the window places itself' ] \
+    && ok "desktop window fit: a floating window taller than its screen's area is cut to it and centered; one that fits, and home, stay (v0.176)" || bad "window fit" "$_wa | $_wb | $_wc"
+printf '{"type":"root","nodes":[{"type":"output","name":"__i3","nodes":[{"type":"workspace","name":"__i3_scratch","nodes":[],"floating_nodes":[{"type":"floating_con","id":9,"marks":["_spark-shell.min.float.9"],"rect":{"x":0,"y":0,"width":1100,"height":1322},"deco_rect":{"x":0,"y":0,"width":1100,"height":28},"nodes":[]}]}]},{"type":"output","name":"HDMI-A-1","nodes":[{"type":"workspace","name":"1","focused":true,"rect":{"x":1216,"y":42,"width":1888,"height":1022},"nodes":[],"floating_nodes":[]}]}]}\n' > "$HOME/win-tree.json"
+win_run restore
+[ "$(cat "$HOME/win.log")" = '-- [con_id=9] unmark _spark-shell.min.float.9, scratchpad show, resize set width 1100 px height 1022 px, move position center' ] && [ "$out" = 'the window is back, floating' ] \
+    && ok "desktop window restore: a floating window comes back at its size, cut to the screen it comes back on and centered there (v0.176)" || bad "restore fit" "$(cat "$HOME/win.log" 2>&1) $out"
 win_tree con true 1; win_run left
 [ "$(cat "$HOME/win.log")" = '-- [con_id=7] fullscreen disable, mark --add _spark-shell.tiled.7, floating enable, border normal 1, resize set width 944 px height 1022 px, move absolute position 1216 42, mark --add _spark-shell.place.LF.7, mark --add _spark-shell.area.1216.42.1888.1022.7' ] && ok "desktop window: a full screen window leaves full screen before its snap (#182)" || bad "window full" "$(cat "$HOME/win.log" 2>&1)"
 win_tree con false 0; win_run left
@@ -4082,15 +4115,16 @@ win_run restore x7
 [ "$rc" = 1 ] && [ "$out" = "spark-shell desktop: window takes a window's ID, its digits, after the word" ] && [ ! -e "$HOME/win.log" ] && ok "desktop window: an ID that is not digits refused in one line, nothing sent (v0.133)" || bad "window id word" "rc=$rc $out"
 win_run focus sideways
 [ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: window focus takes left, right, up or down' ] && [ ! -e "$HOME/win.log" ] && ok "desktop window focus: a way it does not know refused in one line, nothing sent (v0.175)" || bad "window focus word" "rc=$rc $out"
-# two tiles side by side: the table reads the tile's actual bounds, a half, with the gap between them
-win_tiles() { printf '{"type":"root","nodes":[{"type":"output","name":"HDMI-A-1","nodes":[{"type":"workspace","id":3,"num":1,"rect":{"x":1216,"y":42,"width":1888,"height":1022},"nodes":[{"type":"con","id":7,"focused":true,"fullscreen_mode":0,"rect":{"x":1216,"y":42,"width":940,"height":1022},"nodes":[]},{"type":"con","id":8,"focused":false,"fullscreen_mode":0,"rect":{"x":2164,"y":42,"width":940,"height":1022},"nodes":[]}],"floating_nodes":[]}]}]}\n' > "$HOME/win-tree.json"; }
+# two tiles side by side: the table reads the tile's actual bounds, a half, with the gap between them; the other tile
+# floats where it stands, free, so none is left under the placed one (v0.176)
 win_tiles; win_run up; _wu=$(cat "$HOME/win.log" 2>/dev/null || :)
 win_tiles; win_run right; _wr=$(cat "$HOME/win.log" 2>/dev/null || :)
 win_tiles; win_run left; _wl=$(cat "$HOME/win.log" 2>/dev/null || :)
-[ "$_wu" = "$_wt 944 px height 511 px, move absolute position 1216 42, mark --add _spark-shell.place.LT.7, mark --add _spark-shell.area.1216.42.1888.1022.7" ] \
-    && [ "$_wr" = "$_wt 1888 px height 1022 px, move absolute position 1216 42, mark --add _spark-shell.place.FF.7, mark --add _spark-shell.area.1216.42.1888.1022.7, mark --add _spark-shell.from.tiled.7" ] \
-    && [ "$_wl" = "$_wt 944 px height 1022 px, move absolute position 1216 42, mark --add _spark-shell.place.LF.7, mark --add _spark-shell.area.1216.42.1888.1022.7" ] \
-    && ok "desktop window: a left tile: Up its top left quarter, Right the whole area, Left its own half floating (v0.175)" || bad "window left tile" "$_wu | $_wr | $_wl"
+_wf="-- [con_id=8] floating enable, border normal 1, resize set width 940 px height 1022 px, move absolute position 2164 42; ${_wt#-- }"
+[ "$_wu" = "$_wf 944 px height 511 px, move absolute position 1216 42, mark --add _spark-shell.place.LT.7, mark --add _spark-shell.area.1216.42.1888.1022.7" ] \
+    && [ "$_wr" = "$_wf 1888 px height 1022 px, move absolute position 1216 42, mark --add _spark-shell.place.FF.7, mark --add _spark-shell.area.1216.42.1888.1022.7, mark --add _spark-shell.from.tiled.7" ] \
+    && [ "$_wl" = "$_wf 944 px height 1022 px, move absolute position 1216 42, mark --add _spark-shell.place.LF.7, mark --add _spark-shell.area.1216.42.1888.1022.7" ] \
+    && ok "desktop window: a left tile: Up its top left quarter, Right the whole area, Left its own half floating (v0.175); the other tile stays where it stands, a free window, not under it (v0.176)" || bad "window left tile" "$_wu | $_wr | $_wl"
 win_edge 'left center'; win_tiles; win_run left
 [ "$(cat "$HOME/win.log")" = '-- [con_id=7] mark --add _spark-shell.min.tiled.7, move scratchpad' ] && [ "$out" = 'the window is on the pad, picked there: Enter brings it back, Esc leaves' ] \
     && ok "desktop window: the pad at the left edge: Left on the left tile minimizes it, marked tiled, its entry picked (v0.175)" || bad "window tile to pad" "$out $(cat "$HOME/win.log" 2>&1)"
@@ -4230,8 +4264,8 @@ win_edge 'top center'
 win_atm 2160 42 944 1022 '"_spark-shell.tiled.7"'; win_run down
 [ "$(cat "$HOME/win.log")" = "-- [con_id=7] unmark _spark-shell.tiled.7, floating enable, border normal 1, resize set width 944 px height 511 px, move absolute position 2160 553, mark --add _spark-shell.place.RB.7, mark --add _spark-shell.area.1216.42.1888.1022.7" ] && ok "desktop window: a second place a key gives ends the tiling's mark, so that place is the one that comes back from the pad (v0.133)" || bad "window tiled step" "$(cat "$HOME/win.log" 2>&1)"
 win_atm 1216 553 1888 511 '"_spark-shell.tiled.7"'; win_run float
-[ "$rc" = 0 ] && [ "$(cat "$HOME/win.log")" = '-- [con_id=7] unmark _spark-shell.tiled.7, floating disable, mark --add _spark-shell.yours.7' ] && [ "$out" = 'the window is tiled' ] \
-    && ok "desktop window float: a window tiled again by the float key leaves its tiling mark behind (v0.133)" || bad "window tiled float" "rc=$rc $out $(cat "$HOME/win.log" 2>&1)"
+[ "$rc" = 0 ] && [ "$(cat "$HOME/win.log")" = '-- [con_id=7] unmark _spark-shell.tiled.7, floating disable, mark --add _spark-shell.yours.7, mark --add _spark-shell.size.1888.511.7' ] && [ "$out" = 'the window is tiled' ] \
+    && ok "desktop window float: a window tiled again by the float key leaves its tiling mark behind (v0.133), and keeps its size for the next float (v0.176)" || bad "window tiled float" "rc=$rc $out $(cat "$HOME/win.log" 2>&1)"
 win_edge 'bottom center'; win_atm 1216 553 1888 511 ''; win_run down
 [ "$(cat "$HOME/win.log")" = '-- [con_id=7] mark --add _spark-shell.min.FB.7, move scratchpad' ] && ok "desktop window: a window floating by itself still comes back at the place it left (v0.133)" || bad "window floating min" "$(cat "$HOME/win.log" 2>&1)"
 win_edge 'top center'
@@ -4289,7 +4323,7 @@ win_edge 'bottom center'; win_atm 1216 553 1888 511 "$(pa FB 7 "$_A")"; win_run 
 [ "$(cat "$HOME/win.log")" = "-- [con_id=7] unmark _spark-shell.place.FB.7, unmark _spark-shell.area.$_A.7, mark --add _spark-shell.min.FB.7, move scratchpad" ] \
     && ok "desktop window: a window minimized leaves its place behind, the pad keeps where it was (#264)" || bad "place min" "$(cat "$HOME/win.log" 2>&1)"
 win_atm 1216 553 1888 511 "$(pa FB 7 "$_A")"; win_run float
-[ "$(cat "$HOME/win.log")" = "-- [con_id=7] unmark _spark-shell.place.FB.7, unmark _spark-shell.area.$_A.7, floating disable, mark --add _spark-shell.yours.7" ] && [ "$out" = 'the window is tiled' ] \
+[ "$(cat "$HOME/win.log")" = "-- [con_id=7] unmark _spark-shell.place.FB.7, unmark _spark-shell.area.$_A.7, floating disable, mark --add _spark-shell.yours.7, mark --add _spark-shell.size.1888.511.7" ] && [ "$out" = 'the window is tiled' ] \
     && ok "desktop window float: a window tiled again leaves its place (#264)" || bad "place float" "$(cat "$HOME/win.log" 2>&1)"
 rf_tree() {   # rf_tree AX AY AW AH TILED FLOATING DP1FLOATING -> workspace 1 in sight on HDMI-A-1 at that area, workspace 2 behind it with a placed window, and DP-1's workspace 5 in sight at a strip 30 pixels high at its bottom
     printf '{"type":"root","nodes":[{"type":"output","name":"__i3","nodes":[{"type":"workspace","name":"__i3_scratch","rect":{"x":0,"y":0,"width":0,"height":0},"nodes":[],"floating_nodes":[]}]},{"type":"output","name":"HDMI-A-1","current_workspace":"1","nodes":[{"type":"workspace","id":3,"name":"1","rect":{"x":%s,"y":%s,"width":%s,"height":%s},"nodes":[%s],"floating_nodes":[%s]},{"type":"workspace","id":4,"name":"2","rect":{"x":1216,"y":42,"width":1888,"height":1022},"nodes":[],"floating_nodes":[%s]}]},{"type":"output","name":"DP-1","current_workspace":"5","nodes":[{"type":"workspace","id":5,"name":"5","rect":{"x":0,"y":42,"width":1200,"height":1000},"nodes":[],"floating_nodes":[%s]}]}]}\n' \

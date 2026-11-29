@@ -58,9 +58,9 @@ workspace_layout @WS_LAYOUT@
 # split, where the next one opens, in the indicator's color, and a paler line there read as a
 # thicker border than the frame's other sides (v0.150). The drop area of a moving window is
 # that color too, which sway draws at half its strength.
-# The close, minimize and fill buttons are the start of every title: sway's own pixels, so they move
-# with their window. The pad tells sway how each window's are drawn, by its focus and the pointer,
-# and takes their clicks.
+# The close, minimize, fill and tile-or-float buttons are the start of every title: sway's own pixels,
+# so they move with their window. The pad tells sway how each window's are drawn, by its focus, the
+# pointer and whether it floats, and takes their clicks.
 font pango:@BAR_LINE_FONT@
 default_border @BORDER@
 default_floating_border @BORDER@

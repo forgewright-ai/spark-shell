@@ -299,6 +299,8 @@ pub struct App {
     /// The screens whose bar is on its way, and the ticks one that does not rest was waited for.
     coming: Vec<String>,
     late: u32,
+    /// The ticks a pad in sight has waited for the room its bar keeps it (short_on).
+    narrow: u32,
     icon_paths: HashMap<String, String>,
     pictures: HashMap<String, Option<Picture>>,
     hidden: bool,
@@ -352,6 +354,8 @@ pub struct App {
     refit_owed: bool,
     /// The syncs sent for a refit that sway has not answered yet: the pad ending runs the refit itself.
     refit_waiting: u32,
+    /// The windows that opened, floated or moved since the last look: each is made to fit its screen if it does not.
+    fit_soon: Vec<i64>,
     conn: Connection,
 }
 
@@ -401,6 +405,7 @@ impl App {
             bar_gone: 1,
             coming: vec![],
             late: 0,
+            narrow: 0,
             icon_paths: HashMap::new(),
             pictures: HashMap::new(),
             hidden: false,
@@ -437,6 +442,7 @@ impl App {
             refit_for: vec![],
             refit_owed: false,
             refit_waiting: 0,
+            fit_soon: vec![],
             conn: conn.clone(),
         })
     }
@@ -473,8 +479,16 @@ impl App {
     /// screen that rested while its bar comes back. Not while it is dragged.
     fn awaits_bar(&self, name: &str) -> bool {
         let gone = self.bar_gone > 0 && self.bar_gone < BAR_WAIT;
-        let waits = gone || self.coming.iter().any(|c| c == name);
+        let short = self.narrow < BAR_WAIT && self.short_on(name);
+        let waits = gone || short || self.coming.iter().any(|c| c == name);
         self.cfg.place == Place::Bar && self.cfg.bar_state.is_some() && self.drag.is_none() && waits
+    }
+
+    /// A screen whose bar stands there with too little room for the pad: the bar keeps the pad's room once its line
+    /// says windows wait on the pad, a moment after the first one comes (v0.176: the pad stood at the bottom's middle
+    /// for that moment).
+    fn short_on(&self, name: &str) -> bool {
+        self.bars.iter().any(|b| b.0 == name && b.1.w < self.m.lead + self.m.tool)
     }
 
     /// The windows' apps by name, oldest first: what a group folds by.
@@ -670,6 +684,9 @@ impl App {
                 self.history.closed(id);
                 self.sent.remove(&id);
             }
+            // a window that floats as it opens, floats by any key of sway's, or that sway moves to another screen: at
+            // the next look it is made to fit its screen where it is larger (crate::tree::misfit)
+            ("new" | "floating" | "move", Some(id)) => self.fit_soon.push(id),
             _ => {}
         }
         self.look();
@@ -750,6 +767,13 @@ impl App {
         self.late = if late { self.late + 1 } else { 0 };
         if self.late == BAR_WAIT {
             self.coming.retain(|c| self.resting.contains(c));
+            self.show_again();
+        }
+        // a pad in sight waits for the room its bar keeps it, as long as for a bar that is gone; then it stands where
+        // it stood before the bar took it
+        let short = self.cfg.place == Place::Bar && self.visible() && self.outs.iter().any(|o| self.short_on(&o.name));
+        self.narrow = if short { self.narrow.saturating_add(1) } else { 0 };
+        if self.narrow == BAR_WAIT {
             self.show_again();
         }
         let Some(file) = &self.cfg.bar_state else { return };
@@ -1015,6 +1039,13 @@ impl App {
             }
         };
         self.misses = 0;
+        // spark-shell sizes and centers a floating window larger than its screen's area (desktop window fit); its own
+        // commands size what they float, so it runs for what sway floated or moved by itself alone
+        let mut fit: Vec<i64> = self.fit_soon.drain(..).filter_map(|id| crate::tree::misfit(&tree, id)).collect();
+        fit.dedup();
+        for id in fit {
+            spawn(&self.cfg.spark_shell, &["desktop", "window", "fit", &id.to_string()]);
+        }
         let bands = crate::buttons::bands(&tree, self.cell, self.cfg.titles.voice);
         if bands != self.bands {
             self.bands = bands;
