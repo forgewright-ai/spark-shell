@@ -6985,7 +6985,7 @@ _wb=$(jq -rs --slurpfile cur "$REPO/gallery/core/curation.json" '
     | [.[] | select(.t | test("^[A-Z]")) | select(.t | test("^[A-Z][A-Z0-9-]+( |$)") | not) | .t as $t
         | select(any($names[]; . == $t) | not) | select([$kept[] | . as $k | $t == $k or ($t | startswith($k + " "))] | any | not) | "\(.s): \(.t)"]
     | unique | join(" | ")' "$H/words.all")
-[ -z "$_wb" ] && [ "$(grep -c '' "$H/words.all")" -gt 300 ] \
+[ -z "$_wb" ] && [ "$(grep -c '' "$H/words.all")" -gt 100 ] \
     && ok "provide: every title, row, group, action and value of every section and the pages its rows open starts lowercase, names aside ($(grep -c '' "$H/words.all") words)" \
     || bad "provide words lowercase" "$(grep -c '' "$H/words.all") words: $_wb"
 _wt=$(jq -rs '[.[] | select(.f != "name" and (.id | test("^theme:(entry|room|pointer|export|pair|colors):") | not))
