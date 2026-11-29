@@ -2043,7 +2043,10 @@ impl App {
 /// One character of a title, from the buttons' nine in the title's own font.
 fn cell_of(lib: &Lib, fonts: &Fonts) -> f64 {
     let mut probe = [0u8; 4 * 8 * 8];
-    Canvas::new(lib, fonts, &mut probe, 8, 8, 32, 1.0).map_or(fonts.px * 0.6, |c| c.measure(crate::buttons::GLYPHS, false) / 9.0)
+    // sway draws a title's characters at their own widths, in parts of a pixel: measured rounded, a cell of 8.27
+    // pixels read 8, and across a wide band that put tile-or-float past the band's end, where sway cut it (v0.176.2).
+    // Over 180 characters the whole pixels the measure gives are a few hundredths of one a cell
+    Canvas::new(lib, fonts, &mut probe, 8, 8, 32, 1.0).map_or(fonts.px * 0.6, |c| c.measure_unrounded(&crate::buttons::GLYPHS.repeat(20)) / 180.0)
 }
 
 /// The resize pointer for a grip: the side or the corner it moves.

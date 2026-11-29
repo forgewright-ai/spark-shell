@@ -37,7 +37,7 @@ acts on its own screen. Then float or tile (v0.176), the second screen turned to
 asks for 1100 by 1350 floats at that size there, centered, and fits the 1920x1080 screen moved by a key, by
 sway itself (the pad has it fit) and from the pad; tiled again a window goes back to the spot it left and floats
 again at the size it had; placing one of two tiles leaves the other where it stood, free. With a pad build and
-grim, the tile-or-float button on a title: a click floats the window and its sign says so in the same cells,
+grim, the tile-or-float button at a title's right end: a click floats the window and its sign says so in the same cells,
 and dragged by its title the window takes the button along. Needs sway, swaymsg, foot, wtype and python3."""
 import json
 import os
@@ -758,18 +758,20 @@ def main():
         msg("output %s unplug" % second)
         time.sleep(1)
         if pad and shutil.which("grim"):
-            # the tile-or-float button (v0.176), fourth on every title: a click floats the window and its sign says so in the
-            # same cells; dragged by its title the window takes the button along, and a click there tiles it again
+            # the tile-or-float button (v0.176.2), at the right end of every title, as far from the border as close is
+            # from the left: a click floats the window and its sign says so in the same cells; dragged by its title the
+            # window takes the button along, and a click there tiles it again
             from voice_desktop_proof import glyphs   # noqa: E402  the ink of a box of the screen, a blank column apart
             msg("focus output HEADLESS-1")
             msg("workspace button")
             w = open_foot()
             time.sleep(1)
 
-            def band_marks(ident):   # the band's left end as the screen shows it, and its single glyphs: close, minimize, fill, tile-or-float
+            def band_marks(ident):   # the band's two ends as the screen shows them: close, minimize and fill; tile-or-float
                 r, d = node(ident)["rect"], node(ident)["deco_rect"]
-                box = (r["x"] + 8, r["y"] - d["height"] + 2, 180, d["height"] - 4)
-                return box, [c for c in glyphs(env, box) if c[1] <= 14][:4]
+                y, h = r["y"] - d["height"] + 2, d["height"] - 4
+                left, right = (r["x"] + 8, y, 100, h), (r["x"] + r["width"] - 68, y, 60, h)
+                return left, [c for c in glyphs(env, left) if c[1] <= 14][:3], right, [c for c in glyphs(env, right) if c[1] <= 14][-1:]
 
             def drag(x, y, dx, dy):   # a press on the title, the pointer moved with the button held, let go
                 def stamp():
@@ -790,38 +792,37 @@ def main():
                 pointer.sync()
                 time.sleep(0.5)
 
-            settle(lambda: len(band_marks(w)[1]) == 4)   # the pad gives the new window its buttons a moment after it maps
-            tiled_box, tiled = band_marks(w)
-            ok(len(tiled) == 4, "a tiled window's band: close, minimize, fill and tile-or-float (v0.176)", tiled)
+            def crop(box, mark):   # a glyph's pixels, a pixel more at each side
+                g = "%d,%d %dx%d" % (box[0] + mark[0] - 2, box[1], mark[1] + 4, box[3])
+                return subprocess.run(["grim", "-t", "ppm", "-g", g, "-"], env=env, capture_output=True).stdout
 
-            def cells(ident, marks):   # each button's pixels, from where the tiled band had its glyph, a pixel more at each side
-                r, d = node(ident)["rect"], node(ident)["deco_rect"]
-                y, h = r["y"] - d["height"] + 2, d["height"] - 4
-                out = []
-                for m in marks:
-                    g = "%d,%d %dx%d" % (r["x"] + 8 + m[0] - 2, y, m[1] + 4, h)
-                    out.append(subprocess.run(["grim", "-t", "ppm", "-g", g, "-"], env=env, capture_output=True).stdout)
-                return out
-
-            if len(tiled) == 4:
-                at_rest = cells(w, tiled)
-                click(tiled_box[0] + tiled[3][0] + tiled[3][1] / 2, tiled_box[1] + tiled_box[3] / 2)
+            settle(lambda: len(band_marks(w)[1]) == 3 and len(band_marks(w)[3]) == 1)   # the pad gives the window its buttons
+            lbox, left, cbox, corner = band_marks(w)
+            ok(len(left) == 3 and len(corner) == 1,
+               "a tiled window's band: close, minimize and fill at the left end, tile-or-float at the right end (v0.176.2)", (left, corner))
+            if len(left) == 3 and len(corner) == 1:
+                r = node(w)["rect"]
+                gap_left, gap_right = lbox[0] + left[0][0] - r["x"], r["x"] + r["width"] - (cbox[0] + corner[0][0] + corner[0][1])
+                ok(abs(gap_left - gap_right) <= 3, "tile-or-float stands as far from the right border as close from the left (v0.176.2)",
+                   (gap_left, gap_right))
+                sign = crop(cbox, corner[0])
+                click(cbox[0] + corner[0][0] + corner[0][1] / 2, cbox[1] + cbox[3] / 2)
                 ok(settle(lambda: node(w)["type"] == "floating_con"), "a click on tile-or-float floats the window (v0.176)", node(w)["type"])
                 time.sleep(0.6)
                 # read once, no wait: the floated window takes no lit button along from under the pointer, which stood still
-                afloat_box, afloat = band_marks(w)
-                now = cells(w, tiled)
-                ok(len(afloat) == 4 and all(abs(a[0] - b[0]) <= 1 for a, b in zip(afloat, tiled)) and now[:3] == at_rest[:3] and now[3] != at_rest[3],
-                   "its sign says it floats now, in the same cells: close, minimize and fill as they were, nothing on the band moves (v0.176)", (tiled, afloat))
-                r, d = node(w)["rect"], node(w)["deco_rect"]
+                lbox2, left2, cbox2, corner2 = band_marks(w)
+                ok(len(left2) == 3 and all(abs(a[0] - b[0]) <= 1 for a, b in zip(left2, left)) and len(corner2) == 1
+                   and crop(cbox2, corner2[0]) != sign,
+                   "its sign says it floats now, at the right end: close, minimize and fill as they were (v0.176.2)", (left2, corner2))
+                rr, d = node(w)["rect"], node(w)["deco_rect"]
                 before = rect(node(w))
-                drag(r["x"] + r["width"] * 3 // 4, r["y"] - d["height"] // 2, -260, 140)
+                drag(rr["x"] + rr["width"] // 2, rr["y"] - d["height"] // 2, -260, 140)
                 after = rect(node(w))
                 ok(abs(after[0] - before[0] + 260) <= 8 and abs(after[1] - before[1] - 140) <= 8, "dragged by its title, the window moves", (before, after))
-                moved_box, moved = band_marks(w)
-                ok(len(moved) == 4, "and its buttons with it", moved)
-                if len(moved) == 4:
-                    click(moved_box[0] + moved[3][0] + moved[3][1] / 2, moved_box[1] + moved_box[3] / 2)
+                lbox3, left3, cbox3, corner3 = band_marks(w)
+                ok(len(left3) == 3 and len(corner3) == 1, "and its buttons with it", (left3, corner3))
+                if len(corner3) == 1:
+                    click(cbox3[0] + corner3[0][0] + corner3[0][1] / 2, cbox3[1] + cbox3[3] / 2)
                     ok(settle(lambda: node(w)["type"] == "con"), "a click on tile-or-float where it was dragged tiles it again (v0.176)", node(w)["type"])
     finally:
         for child in reversed(children):

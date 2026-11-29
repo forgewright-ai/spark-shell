@@ -21,6 +21,8 @@ pub struct Band {
     pub urgent: bool,
     /// The window floats, by itself or in a floating container: its tile-or-float button says so.
     pub floating: bool,
+    /// Its tile-or-float button at the right end is in sight: no floating window lies over it (v0.176.2).
+    pub corner: bool,
 }
 
 /// The colors sway paints a band in, which say what its buttons wear: an urgent window's come before the
@@ -156,37 +158,43 @@ pub fn half_size(v: Option<&str>) -> Option<String> {
 /// the chip is the glyph and half a cell at each side, the other halves outside it; a button is as wide at
 /// rest and under the pointer, three cells: sway places a title's glyphs unrounded, so two half spaces are
 /// one cell at any size.
-pub fn buttons(kind: Kind, hover: Option<Glyph>, style: &Style, floating: bool, mic: Option<&Mic>) -> String {
-    let half = style.half.as_ref().map(|n| format!("<span size='{n}'> </span>"));
-    let (outer, inner) = half.as_deref().map_or(("", " "), |h| (h, h));
+pub fn buttons(kind: Kind, hover: Option<Glyph>, style: &Style, mic: Option<&Mic>) -> String {
     let plain = kind == Kind::Plain;
     let mut all: Vec<(Glyph, &str, Option<&str>)> = [Glyph::Close, Glyph::Min, Glyph::Fill]
         .into_iter()
         .enumerate()
         .map(|(i, g)| (g, GLYPH_REFS[i], plain.then_some(style.colors[i].as_str())))
         .collect();
-    all.push((Glyph::Float, FLOAT_REFS[usize::from(floating)], None));
     if let Some(m) = mic {
         all.push((Glyph::Mic, MIC_REFS[usize::from(m.listening)], None));
     }
+    all.into_iter().map(|(g, r, own)| button(kind, hover, style, g, r, own)).collect()
+}
+
+/// The tile-or-float button at the band's right end (v0.176.2): its sign says the window's state, `floating`, in
+/// three cells, in the title's color, with the chip the other buttons wear under the pointer.
+pub fn corner(kind: Kind, hover: Option<Glyph>, style: &Style, floating: bool) -> String {
+    button(kind, hover, style, Glyph::Float, FLOAT_REFS[usize::from(floating)], None)
+}
+
+/// One button, three cells: its glyph, a space at each side, and under the pointer its chip.
+fn button(kind: Kind, hover: Option<Glyph>, style: &Style, g: Glyph, r: &str, own: Option<&str>) -> String {
+    let half = style.half.as_ref().map(|n| format!("<span size='{n}'> </span>"));
+    let (outer, inner) = half.as_deref().map_or(("", " "), |h| (h, h));
     let ink = |c: Option<&str>| c.map(|c| format!(" foreground='#{c}'")).unwrap_or_default();
-    all.into_iter()
-        .map(|(g, r, own)| {
-            if hover == Some(g) {
-                let (chip, on) = match (kind, g) {
-                    (Kind::Urgent, _) => (&style.urgent_lit, None),
-                    (_, Glyph::Close) => (&style.colors[0], Some(style.close_ink.as_str())),
-                    (Kind::Focus, _) => (&style.band_lit, own),
-                    (Kind::Plain, _) => (&style.lit, own),
-                };
-                format!("{outer}<span background='#{chip}'{}>{inner}{r}{inner}</span>{outer}", ink(on))
-            } else if let Some(c) = own {
-                format!("{outer}{inner}<span foreground='#{c}'>{r}</span>{inner}{outer}")
-            } else {
-                format!("{outer}{inner}{r}{inner}{outer}")
-            }
-        })
-        .collect()
+    if hover == Some(g) {
+        let (chip, on) = match (kind, g) {
+            (Kind::Urgent, _) => (&style.urgent_lit, None),
+            (_, Glyph::Close) => (&style.colors[0], Some(style.close_ink.as_str())),
+            (Kind::Focus, _) => (&style.band_lit, own),
+            (Kind::Plain, _) => (&style.lit, own),
+        };
+        format!("{outer}<span background='#{chip}'{}>{inner}{r}{inner}</span>{outer}", ink(on))
+    } else if let Some(c) = own {
+        format!("{outer}{inner}<span foreground='#{c}'>{r}</span>{inner}{outer}")
+    } else {
+        format!("{outer}{inner}{r}{inner}{outer}")
+    }
 }
 
 /// The meter at the right end of a band: the levels as blocks, the newest last, in the band's own text
@@ -275,27 +283,41 @@ pub fn room(band: Rect, cell: f64) -> usize {
 }
 
 /// The whole word to sway for one band, sway's title_format: the buttons, what the look puts around the
-/// window's name, the name cut to the cells left over, and the meter's cells at the right end. The name is
-/// padded out to its own room, so the meter keeps the same cells and nothing on the band moves. `room` is
-/// the cells the band holds.
-pub fn title(room: usize, buttons: &str, around: &str, name: &str, meter: &str) -> String {
+/// window's name, the name cut to the cells left over, the meter's cells, and at the right end the tile-or-float
+/// button (v0.176.2). That button's three cells end where the title's padding starts, as close's start where it
+/// ends: a band of `width` pixels holds whole cells and a part of one, and the part is a space sized in percent of
+/// the face before the button, so the button stands as far from the right border as close from the left. The name
+/// is padded out to its own room, so the meter and the button keep their cells and nothing on the band moves.
+pub fn title(width: i32, cell: f64, buttons: &str, around: &str, name: &str, meter: &str, corner: &str) -> String {
     let (head, tail) = around.split_once("%title").unwrap_or((around, ""));
+    // sway gives a title whole pixels: rounding cuts at most a part of the space after the button, never the button
+    let before = (f64::from(width - 2 * TITLE_PAD) - 3.0 * cell).max(0.0);
+    let room = if cell > 0.0 { (before / cell).floor() as usize } else { 0 };
+    let part = if cell > 0.0 {
+        ((before - room as f64 * cell) / cell * 100.0).round() as u32
+    } else {
+        0
+    };
+    let space = if part > 0 { format!("<span size='{part}%'> </span>") } else { String::new() };
     let taken = cells(buttons) + cells(head) + cells(tail) + METER + APART;
     let line = format!("{buttons}{head}{}{tail}", clip(name, room.saturating_sub(taken)));
     let pad = room.saturating_sub(METER).saturating_sub(cells(&line));
-    format!("{line}{:pad$}{meter}", "")
+    let rest = METER.saturating_sub(cells(meter));
+    format!("{line}{:pad$}{meter}{:rest$}{space}{corner}", "", "")
 }
 
-/// A band's button cells for the pointer, `cell` the width of one character of the title: close,
-/// minimize, fill, tile-or-float and the mic, three characters each from the title's start, as tall as the band
-/// and cut at its end.
+/// A band's button cells for the pointer, `cell` the width of one character of the title: close, minimize,
+/// fill and the mic, three characters each from the title's start, and tile-or-float's three ending where the
+/// title's padding starts at the right (v0.176.2); as tall as the band and kept inside it.
 pub fn glyph_cells(band: Rect, cell: f64) -> [Rect; 5] {
     let end = band.x + band.w;
-    let at = |i: f64| {
-        let x = ((band.x as f64 + TITLE_PAD as f64 + 3.0 * i * cell).round() as i32).min(end);
+    let at = |x: f64| {
+        let x = (x.round() as i32).clamp(band.x, end);
         Rect::new(x, band.y, ((3.0 * cell).round() as i32).min(end - x), band.h)
     };
-    [at(0.0), at(1.0), at(2.0), at(3.0), at(4.0)]
+    let left = |i: f64| at(band.x as f64 + TITLE_PAD as f64 + 3.0 * i * cell);
+    let corner = at(f64::from(end - TITLE_PAD) - 3.0 * cell);
+    [left(0.0), left(1.0), left(2.0), corner, left(3.0)]
 }
 
 /// The button a point is on in a band; the mic's cell counts on a terminal's band alone.
@@ -416,32 +438,43 @@ pub fn bands(tree: &Value, cell: f64, mic: bool) -> Vec<Band> {
                 focused: s.focused,
                 urgent: s.urgent,
                 floating: s.afloat.is_some(),
+                corner: true,
             });
         }
     }
-    let keep: Vec<bool> = (0..out.len())
+    // each band: whether its buttons at the left end are in sight, and its tile-or-float button at the right
+    let seen: Vec<(bool, bool)> = (0..out.len())
         .map(|i| {
             let band = places[i].1;
             // a window with no title has no buttons; it lies over those of another all the same
             if band.w <= 0 || band.h <= 0 {
-                return false;
+                return (false, false);
             }
-            let [a, .., float, last] = glyph_cells(band, cell);
-            let b = if mic { last } else { float };
+            let [a, _, fill, float, last] = glyph_cells(band, cell);
+            let b = if mic { last } else { fill };
             let zone = Rect::new(a.x, a.y, b.x + b.w - a.x, a.h);
             // what lies over a band: a floating container that is not the band's own, later in the stacking order, or
             // another screen's, whose place in that order the tree does not say: the focused one is on top
             let top = places[i].0.is_some() && out[i].focused;
             let over = |j: usize| places[j].0.is_some() && places[j].0 != places[i].0 && (j > i || !top && out[j].output != out[i].output);
-            !(0..out.len()).any(|j| over(j) && meets(zone, places[j].2))
+            let clear = |z: Rect| !(0..out.len()).any(|j| over(j) && meets(z, places[j].2));
+            (clear(zone), clear(float))
         })
         .collect();
-    out.into_iter().zip(keep).filter_map(|(b, k)| k.then_some(b)).collect()
+    out.into_iter()
+        .zip(seen)
+        .filter_map(|(b, (left, corner))| left.then_some(Band { corner, ..b }))
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The title a band of `room` cells before its corner had, the corner empty: 10 pixels a cell.
+    fn title(room: usize, buttons: &str, around: &str, name: &str, meter: &str) -> String {
+        super::title(2 * TITLE_PAD + (room as i32 + 3) * 10, 10.0, buttons, around, name, meter, "")
+    }
 
     fn bands(tree: &Value, cell: f64) -> Vec<Band> {
         super::bands(tree, cell, false)
@@ -471,19 +504,20 @@ mod tests {
         assert_eq!(b[0].rect, Rect::new(8, 38, 784, 23));
         assert_eq!(b[0].whole, Rect::new(8, 38, 784, 854));
         assert_eq!(b[1].rect, Rect::new(400, 27, 400, 23));
-        // the title starts 12 px in: close, minimize, fill, tile-or-float, the mic, three characters each
+        // the title starts 12 px in: close, minimize, fill and the mic, three characters each; tile-or-float's three
+        // end 12 px before the band's right end (v0.176.2)
         let [close, min, fill, float, mic] = glyph_cells(b[0].rect, 10.0);
         assert_eq!(close, Rect::new(20, 38, 30, 23));
         assert_eq!(min, Rect::new(50, 38, 30, 23));
         assert_eq!(fill, Rect::new(80, 38, 30, 23));
-        assert_eq!(float, Rect::new(110, 38, 30, 23));
-        assert_eq!(mic, Rect::new(140, 38, 30, 23));
+        assert_eq!(float, Rect::new(750, 38, 30, 23));
+        assert_eq!(mic, Rect::new(110, 38, 30, 23));
         assert_eq!(glyph_at(b[0].rect, 10.0, 35.0, 50.0, false), Some(Glyph::Close));
         assert_eq!(glyph_at(b[0].rect, 10.0, 65.0, 50.0, false), Some(Glyph::Min));
         assert_eq!(glyph_at(b[0].rect, 10.0, 95.0, 50.0, false), Some(Glyph::Fill));
-        assert_eq!(glyph_at(b[0].rect, 10.0, 120.0, 50.0, false), Some(Glyph::Float));
-        assert_eq!(glyph_at(b[0].rect, 10.0, 150.0, 50.0, false), None);
-        assert_eq!(glyph_at(b[0].rect, 10.0, 150.0, 50.0, true), Some(Glyph::Mic));
+        assert_eq!(glyph_at(b[0].rect, 10.0, 765.0, 50.0, false), Some(Glyph::Float));
+        assert_eq!(glyph_at(b[0].rect, 10.0, 120.0, 50.0, false), None);
+        assert_eq!(glyph_at(b[0].rect, 10.0, 120.0, 50.0, true), Some(Glyph::Mic));
         assert_eq!(glyph_at(b[0].rect, 10.0, 180.0, 50.0, true), None);
         assert_eq!(GLYPHS.chars().count(), 9);
         // the tiled window's button says it tiles, the floating one's that it floats
@@ -587,11 +621,11 @@ mod tests {
     #[test]
     fn the_buttons_wear_the_title_color_with_the_focus_and_their_own_without() {
         let s = a_style(None);
-        assert_eq!(buttons(Kind::Focus, None, &s, false, None), " &#x2715;  &#x25B3;  &#x25A1;  &#x25EB; ");
+        assert_eq!(buttons(Kind::Focus, None, &s, None), " &#x2715;  &#x25B3;  &#x25A1; ");
         // tile-or-float wears the title's color on every band, as the mic does
         assert_eq!(
-            buttons(Kind::Plain, None, &s, false, None),
-            " <span foreground='#bf616a'>&#x2715;</span>  <span foreground='#ebcb8b'>&#x25B3;</span>  <span foreground='#a3be8c'>&#x25A1;</span>  &#x25EB; "
+            buttons(Kind::Plain, None, &s, None),
+            " <span foreground='#bf616a'>&#x2715;</span>  <span foreground='#ebcb8b'>&#x25B3;</span>  <span foreground='#a3be8c'>&#x25A1;</span> "
         );
     }
 
@@ -599,17 +633,17 @@ mod tests {
     fn tile_or_float_says_the_state_in_the_same_three_cells() {
         let s = a_style(None);
         let rest = Mic::default();
-        assert_eq!(buttons(Kind::Focus, None, &s, true, None), " &#x2715;  &#x25B3;  &#x25A1;  &#x25F0; ");
-        assert!(buttons(Kind::Plain, None, &s, true, Some(&rest)).ends_with("</span>  &#x25F0;  &#x25CB; "));
+        assert_eq!(buttons(Kind::Focus, None, &s, None), " &#x2715;  &#x25B3;  &#x25A1; ");
+        assert!(buttons(Kind::Plain, None, &s, Some(&rest)).ends_with("</span>  &#x25CB; "));
         // under the pointer: the band's lit tone, with the focus and without, and the urgent tone on an urgent band
-        assert!(buttons(Kind::Focus, Some(Glyph::Float), &s, false, None).ends_with("<span background='#9db0cc'> &#x25EB; </span>"));
-        assert!(buttons(Kind::Plain, Some(Glyph::Float), &s, true, None).ends_with("<span background='#4c566a'> &#x25F0; </span>"));
-        assert!(buttons(Kind::Urgent, Some(Glyph::Float), &s, true, None).ends_with("<span background='#d08770'> &#x25F0; </span>"));
+        assert!(corner(Kind::Focus, Some(Glyph::Float), &s, false).ends_with("<span background='#9db0cc'> &#x25EB; </span>"));
+        assert!(corner(Kind::Plain, Some(Glyph::Float), &s, true).ends_with("<span background='#4c566a'> &#x25F0; </span>"));
+        assert!(corner(Kind::Urgent, Some(Glyph::Float), &s, true).ends_with("<span background='#d08770'> &#x25F0; </span>"));
         // nothing moves when the state changes: the mic after it stands where it stood
         for kind in [Kind::Focus, Kind::Urgent, Kind::Plain] {
             for hover in [None, Some(Glyph::Float), Some(Glyph::Mic)] {
-                let (tiled, afloat) = (buttons(kind, hover, &s, false, Some(&rest)), buttons(kind, hover, &s, true, Some(&rest)));
-                assert_eq!((cells(&tiled), cells(&afloat)), (15, 15), "{tiled} {afloat}");
+                let (tiled, afloat) = (corner(kind, hover, &s, false), corner(kind, hover, &s, true));
+                assert_eq!((cells(&tiled), cells(&afloat)), (3, 3), "{tiled} {afloat}");
                 assert_eq!(tiled.replace("&#x25EB;", "&#x25F0;"), afloat);
             }
         }
@@ -620,23 +654,23 @@ mod tests {
         let s = a_style(None);
         // close: its control color, the glyph in close's ink, with the focus and without
         assert_eq!(
-            buttons(Kind::Focus, Some(Glyph::Close), &s, false, None),
-            "<span background='#bf616a' foreground='#eceff4'> &#x2715; </span> &#x25B3;  &#x25A1;  &#x25EB; "
+            buttons(Kind::Focus, Some(Glyph::Close), &s, None),
+            "<span background='#bf616a' foreground='#eceff4'> &#x2715; </span> &#x25B3;  &#x25A1; "
         );
-        assert!(buttons(Kind::Plain, Some(Glyph::Close), &s, false, None)
+        assert!(buttons(Kind::Plain, Some(Glyph::Close), &s, None)
             .starts_with("<span background='#bf616a' foreground='#eceff4'> &#x2715; </span> <span foreground='#ebcb8b'>"));
         // the others keep their color at rest: the title's on the focused band's lit tone, their own on the others'
         assert_eq!(
-            buttons(Kind::Focus, Some(Glyph::Min), &s, false, None),
-            " &#x2715; <span background='#9db0cc'> &#x25B3; </span> &#x25A1;  &#x25EB; "
+            buttons(Kind::Focus, Some(Glyph::Min), &s, None),
+            " &#x2715; <span background='#9db0cc'> &#x25B3; </span> &#x25A1; "
         );
         assert_eq!(
-            buttons(Kind::Focus, Some(Glyph::Fill), &s, false, None),
-            " &#x2715;  &#x25B3; <span background='#9db0cc'> &#x25A1; </span> &#x25EB; "
+            buttons(Kind::Focus, Some(Glyph::Fill), &s, None),
+            " &#x2715;  &#x25B3; <span background='#9db0cc'> &#x25A1; </span>"
         );
         assert_eq!(
-            buttons(Kind::Plain, Some(Glyph::Min), &s, false, None),
-            " <span foreground='#bf616a'>&#x2715;</span> <span background='#4c566a' foreground='#ebcb8b'> &#x25B3; </span> <span foreground='#a3be8c'>&#x25A1;</span>  &#x25EB; "
+            buttons(Kind::Plain, Some(Glyph::Min), &s, None),
+            " <span foreground='#bf616a'>&#x2715;</span> <span background='#4c566a' foreground='#ebcb8b'> &#x25B3; </span> <span foreground='#a3be8c'>&#x25A1;</span> "
         );
     }
 
@@ -645,27 +679,24 @@ mod tests {
         let s = a_style(None);
         let rest = Mic::default();
         // at rest as on the band with the focus: close's own color is the urgent band's
-        assert_eq!(buttons(Kind::Urgent, None, &s, false, None), " &#x2715;  &#x25B3;  &#x25A1;  &#x25EB; ");
-        assert_eq!(
-            buttons(Kind::Urgent, None, &s, false, Some(&rest)),
-            buttons(Kind::Focus, None, &s, false, Some(&rest))
-        );
+        assert_eq!(buttons(Kind::Urgent, None, &s, None), " &#x2715;  &#x25B3;  &#x25A1; ");
+        assert_eq!(buttons(Kind::Urgent, None, &s, Some(&rest)), buttons(Kind::Focus, None, &s, Some(&rest)));
         // under the pointer the chip is the urgent tone, close's too, and the glyph keeps the title's color
         assert_eq!(
-            buttons(Kind::Urgent, Some(Glyph::Close), &s, false, None),
-            "<span background='#d08770'> &#x2715; </span> &#x25B3;  &#x25A1;  &#x25EB; "
+            buttons(Kind::Urgent, Some(Glyph::Close), &s, None),
+            "<span background='#d08770'> &#x2715; </span> &#x25B3;  &#x25A1; "
         );
         assert_eq!(
-            buttons(Kind::Urgent, Some(Glyph::Min), &s, false, None),
-            " &#x2715; <span background='#d08770'> &#x25B3; </span> &#x25A1;  &#x25EB; "
+            buttons(Kind::Urgent, Some(Glyph::Min), &s, None),
+            " &#x2715; <span background='#d08770'> &#x25B3; </span> &#x25A1; "
         );
         assert_eq!(
-            buttons(Kind::Urgent, Some(Glyph::Fill), &s, false, None),
-            " &#x2715;  &#x25B3; <span background='#d08770'> &#x25A1; </span> &#x25EB; "
+            buttons(Kind::Urgent, Some(Glyph::Fill), &s, None),
+            " &#x2715;  &#x25B3; <span background='#d08770'> &#x25A1; </span>"
         );
         assert_eq!(
-            buttons(Kind::Urgent, Some(Glyph::Mic), &s, false, Some(&rest)),
-            " &#x2715;  &#x25B3;  &#x25A1;  &#x25EB; <span background='#d08770'> &#x25CB; </span>"
+            buttons(Kind::Urgent, Some(Glyph::Mic), &s, Some(&rest)),
+            " &#x2715;  &#x25B3;  &#x25A1; <span background='#d08770'> &#x25CB; </span>"
         );
         for hover in [
             None,
@@ -675,9 +706,11 @@ mod tests {
             Some(Glyph::Float),
             Some(Glyph::Mic),
         ] {
-            let m = buttons(Kind::Urgent, hover, &s, false, Some(&rest));
+            let m = buttons(Kind::Urgent, hover, &s, Some(&rest));
             assert!(!m.contains("foreground") && !m.contains("bf616a"), "{m}");
-            assert_eq!(cells(&m), 15);
+            assert_eq!(cells(&m), 12);
+            let c = corner(Kind::Urgent, hover, &s, true);
+            assert!(!c.contains("foreground") && cells(&c) == 3, "{c}");
         }
     }
 
@@ -726,28 +759,22 @@ mod tests {
     fn the_mic_wears_the_title_color_and_takes_the_same_cells_at_rest_and_listening() {
         let s = a_style(None);
         let rest = Mic::default();
-        assert_eq!(
-            buttons(Kind::Focus, None, &s, false, Some(&rest)),
-            " &#x2715;  &#x25B3;  &#x25A1;  &#x25EB;  &#x25CB; "
-        );
-        assert!(buttons(Kind::Plain, None, &s, false, Some(&rest)).ends_with(" <span foreground='#a3be8c'>&#x25A1;</span>  &#x25EB;  &#x25CB; "));
+        assert_eq!(buttons(Kind::Focus, None, &s, Some(&rest)), " &#x2715;  &#x25B3;  &#x25A1;  &#x25CB; ");
+        assert!(buttons(Kind::Plain, None, &s, Some(&rest)).ends_with(" <span foreground='#a3be8c'>&#x25A1;</span>  &#x25CB; "));
         let live = Mic {
             listening: true,
             bars: [0, 2, 5, 7, 3, 1, 0, 6],
         };
-        assert_eq!(
-            buttons(Kind::Focus, None, &s, false, Some(&live)),
-            " &#x2715;  &#x25B3;  &#x25A1;  &#x25EB;  &#x25CF; "
-        );
+        assert_eq!(buttons(Kind::Focus, None, &s, Some(&live)), " &#x2715;  &#x25B3;  &#x25A1;  &#x25CF; ");
         // under the pointer: the band's lit tone, never close's red
         assert_eq!(
-            buttons(Kind::Focus, Some(Glyph::Mic), &s, false, Some(&live)),
-            " &#x2715;  &#x25B3;  &#x25A1;  &#x25EB; <span background='#9db0cc'> &#x25CF; </span>"
+            buttons(Kind::Focus, Some(Glyph::Mic), &s, Some(&live)),
+            " &#x2715;  &#x25B3;  &#x25A1; <span background='#9db0cc'> &#x25CF; </span>"
         );
-        assert!(buttons(Kind::Plain, Some(Glyph::Mic), &s, false, Some(&rest)).ends_with("<span background='#4c566a'> &#x25CB; </span>"));
-        assert_eq!(cells(&buttons(Kind::Focus, None, &s, false, Some(&rest))), 15);
-        assert_eq!(cells(&buttons(Kind::Focus, Some(Glyph::Mic), &s, false, Some(&live))), 15);
-        assert_eq!(cells(&buttons(Kind::Plain, None, &s, false, None)), 12);
+        assert!(buttons(Kind::Plain, Some(Glyph::Mic), &s, Some(&rest)).ends_with("<span background='#4c566a'> &#x25CB; </span>"));
+        assert_eq!(cells(&buttons(Kind::Focus, None, &s, Some(&rest))), 12);
+        assert_eq!(cells(&buttons(Kind::Focus, Some(Glyph::Mic), &s, Some(&live))), 12);
+        assert_eq!(cells(&buttons(Kind::Plain, None, &s, None)), 9);
         // the meter is the band's own color, nothing at rest, one cell a level
         assert_eq!(meter(None), "");
         assert_eq!(meter(Some(&rest)), "");
@@ -761,29 +788,28 @@ mod tests {
         let h = "<span size='6144'> </span>";
         let rest = Mic::default();
         assert_eq!(
-            buttons(Kind::Focus, None, &s, false, Some(&rest)),
-            format!("{h}{h}&#x2715;{h}{h}{h}{h}&#x25B3;{h}{h}{h}{h}&#x25A1;{h}{h}{h}{h}&#x25EB;{h}{h}{h}{h}&#x25CB;{h}{h}")
+            buttons(Kind::Focus, None, &s, Some(&rest)),
+            format!("{h}{h}&#x2715;{h}{h}{h}{h}&#x25B3;{h}{h}{h}{h}&#x25A1;{h}{h}{h}{h}&#x25CB;{h}{h}")
         );
         assert_eq!(
-            buttons(Kind::Plain, None, &s, false, Some(&rest)),
+            buttons(Kind::Plain, None, &s, Some(&rest)),
             format!(
-                "{h}{h}<span foreground='#bf616a'>&#x2715;</span>{h}{h}{h}{h}<span foreground='#ebcb8b'>&#x25B3;</span>{h}{h}{h}{h}<span foreground='#a3be8c'>&#x25A1;</span>{h}{h}{h}{h}&#x25EB;{h}{h}{h}{h}&#x25CB;{h}{h}"
+                "{h}{h}<span foreground='#bf616a'>&#x2715;</span>{h}{h}{h}{h}<span foreground='#ebcb8b'>&#x25B3;</span>{h}{h}{h}{h}<span foreground='#a3be8c'>&#x25A1;</span>{h}{h}{h}{h}&#x25CB;{h}{h}"
             )
         );
         // the chip takes the inner half at each side, the outer ones stay outside it
         assert_eq!(
-            buttons(Kind::Focus, Some(Glyph::Close), &s, false, None),
-            format!("{h}<span background='#bf616a' foreground='#eceff4'>{h}&#x2715;{h}</span>{h}{h}{h}&#x25B3;{h}{h}{h}{h}&#x25A1;{h}{h}{h}{h}&#x25EB;{h}{h}")
+            buttons(Kind::Focus, Some(Glyph::Close), &s, None),
+            format!("{h}<span background='#bf616a' foreground='#eceff4'>{h}&#x2715;{h}</span>{h}{h}{h}&#x25B3;{h}{h}{h}{h}&#x25A1;{h}{h}")
         );
         assert_eq!(
-            buttons(Kind::Focus, Some(Glyph::Min), &s, false, None),
-            format!("{h}{h}&#x2715;{h}{h}{h}<span background='#9db0cc'>{h}&#x25B3;{h}</span>{h}{h}{h}&#x25A1;{h}{h}{h}{h}&#x25EB;{h}{h}")
+            buttons(Kind::Focus, Some(Glyph::Min), &s, None),
+            format!("{h}{h}&#x2715;{h}{h}{h}<span background='#9db0cc'>{h}&#x25B3;{h}</span>{h}{h}{h}&#x25A1;{h}{h}")
         );
-        assert!(buttons(Kind::Plain, Some(Glyph::Fill), &s, false, None).ends_with(&format!(
-            "{h}<span background='#4c566a' foreground='#a3be8c'>{h}&#x25A1;{h}</span>{h}{h}{h}&#x25EB;{h}{h}"
-        )));
-        assert!(buttons(Kind::Plain, Some(Glyph::Float), &s, true, None).ends_with(&format!("{h}<span background='#4c566a'>{h}&#x25F0;{h}</span>{h}")));
-        assert!(buttons(Kind::Plain, Some(Glyph::Mic), &s, false, Some(&rest)).ends_with(&format!("{h}<span background='#4c566a'>{h}&#x25CB;{h}</span>{h}")));
+        assert!(buttons(Kind::Plain, Some(Glyph::Fill), &s, None)
+            .ends_with(&format!("{h}<span background='#4c566a' foreground='#a3be8c'>{h}&#x25A1;{h}</span>{h}")));
+        assert!(corner(Kind::Plain, Some(Glyph::Float), &s, true).ends_with(&format!("{h}<span background='#4c566a'>{h}&#x25F0;{h}</span>{h}")));
+        assert!(buttons(Kind::Plain, Some(Glyph::Mic), &s, Some(&rest)).ends_with(&format!("{h}<span background='#4c566a'>{h}&#x25CB;{h}</span>{h}")));
         // a button is as wide at rest and under the pointer: four halves and its glyph, three cells
         for kind in [Kind::Focus, Kind::Urgent, Kind::Plain] {
             for hover in [
@@ -794,13 +820,15 @@ mod tests {
                 Some(Glyph::Float),
                 Some(Glyph::Mic),
             ] {
+                let m = buttons(kind, hover, &s, Some(&rest));
+                assert_eq!((m.matches(h).count(), cells(&m)), (16, 12), "{m}");
                 for floating in [false, true] {
-                    let m = buttons(kind, hover, &s, floating, Some(&rest));
-                    assert_eq!((m.matches(h).count(), cells(&m)), (20, 15), "{m}");
+                    let c = corner(kind, hover, &s, floating);
+                    assert_eq!((c.matches(h).count(), cells(&c)), (4, 3), "{c}");
                 }
             }
         }
-        assert_eq!(cells(&buttons(Kind::Focus, None, &s, false, None)), 12);
+        assert_eq!(cells(&buttons(Kind::Focus, None, &s, None)), 9);
         assert_eq!(cells(h), 1);
         assert_eq!(cells(&format!("{h}{h}x")), 2);
     }
@@ -841,11 +869,11 @@ mod tests {
     fn the_name_is_cut_to_its_room_and_the_meter_keeps_the_right_end() {
         let btn = " &#x2715;  &#x25B3;  &#x25A1; ";
         let short = title(40, btn, "  %title", "notes", "");
-        assert_eq!(cells(&short), 40 - METER);
+        assert_eq!(cells(&short), 40);
         assert!(short.starts_with(&format!("{btn}  notes ")));
         // a name longer than its room is cut with an ellipsis, a blank short of the meter, and the line stays as wide
         let long = title(40, btn, "  %title", "a window with a name far longer than its band", "");
-        assert_eq!(cells(&long), 40 - METER);
+        assert_eq!(cells(&long), 40);
         assert!(long.contains(&format!("a window with a nam{ELLIPSIS} ")), "{long}");
         // the meter takes the cells kept for it, wherever the name ends
         let live = Mic {
@@ -861,7 +889,7 @@ mod tests {
         let ideographs = "\u{65e5}\u{672c}\u{8a9e}\u{306e}\u{30bf}\u{30a4}\u{30c8}\u{30eb}\u{3068}\u{9577}\u{3044}\u{540d}\u{524d}\u{306e}\u{7a93}";
         assert_eq!(cells(ideographs), 30);
         let cut = title(40, btn, "  %title", ideographs, "");
-        assert_eq!(cells(&cut), 40 - METER, "{cut}");
+        assert_eq!(cells(&cut), 40, "{cut}");
         assert!(cut.contains(ELLIPSIS) && !cut.contains(ideographs), "{cut}");
         let two = title(40, btn, "  %title", "\u{65e5}\u{672c}", &m);
         assert_eq!(cells(&two), 40, "{two}");
@@ -873,7 +901,7 @@ mod tests {
         // no window's name can carry markup or a command out of sway's quotes
         let shady = title(40, "", "%title", "a \"b\" <i>c</i> & d\\", "");
         assert!(shady.starts_with("a &quot;b&quot; &lt;i&gt;c&lt;/i&gt; &amp; d\\\\"), "{shady}");
-        assert_eq!(cells(&shady), 32);
+        assert_eq!(cells(&shady), 40);
     }
 
     #[test]
@@ -927,9 +955,10 @@ mod tests {
             "no title of its own, and it lies over the first tab's buttons"
         );
         assert!(!over(20, 0, false).contains(&40), "and has none");
-        // tile-or-float's cell is the fourth, 90 pixels on, on every band; the mic's the fifth, 120 pixels on
-        assert!(!over(122, 0, false).contains(&first));
-        assert!(over(152, 0, false).contains(&first) && !over(152, 0, true).contains(&first));
+        // the mic's cell is the fourth, 90 pixels on, where something can hear; tile-or-float's is at the right end,
+        // and a window over it alone leaves the band its buttons at the left (v0.176.2)
+        assert!(over(122, 0, false).contains(&first) && !over(122, 0, true).contains(&first));
+        assert!(over(152, 0, true).contains(&first));
     }
 
     #[test]
@@ -938,7 +967,7 @@ mod tests {
         // no cell there
         let band = Rect::new(100, 52, 70, 28);
         let [close, min, fill, float, mic] = glyph_cells(band, 10.0);
-        assert_eq!(float, Rect::new(170, 52, 0, 28));
+        assert_eq!(float, Rect::new(128, 52, 30, 28), "its three cells end at the right padding");
         assert_eq!((close, min), (Rect::new(112, 52, 30, 28), Rect::new(142, 52, 28, 28)));
         assert_eq!((fill, mic), (Rect::new(170, 52, 0, 28), Rect::new(170, 52, 0, 28)));
         // the next tab begins where it ends: a point on it is none of this band's
@@ -952,5 +981,22 @@ mod tests {
         // the floating window lies over the tiled band's left end, where its glyphs are
         let b = bands(&a_tree(true), 10.0);
         assert_eq!(b.iter().map(|b| b.id).collect::<Vec<_>>(), vec![6]);
+    }
+
+    /// v0.176.2: tile-or-float stands at the right end as far from the border as close from the left, whatever the
+    /// band's width: its whole cells, and the part of one left over as a space sized in percent of the face.
+    #[test]
+    fn tile_or_float_stands_as_far_from_the_right_border_as_close_from_the_left() {
+        let c = " &#x25EB; ";
+        let t = super::title(1200, 9.9, " &#x2715;  &#x25B3;  &#x25A1; ", "  %title", "notes", "", c);
+        // 1200 less the padding at each side and the button's three cells: 115 cells of 9.9 px and 7.8 px more
+        let end = format!("<span size='79%'> </span>{c}");
+        assert!(t.ends_with(&end), "{t}");
+        assert_eq!(cells(t.trim_end_matches(&end)), 115);
+        for width in [1200, 784, 1937] {
+            let band = Rect::new(40, 0, width, 28);
+            let [close, .., float, _] = glyph_cells(band, 9.9);
+            assert_eq!(close.x - band.x, band.x + band.w - (float.x + float.w), "{width}: the same from each border");
+        }
     }
 }

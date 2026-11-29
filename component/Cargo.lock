@@ -1012,7 +1012,7 @@ version = "0.1.0"
 
 [[package]]
 name = "spark-winpad"
-version = "0.176.0"
+version = "0.176.2"
 dependencies = [
  "calloop",
  "libc",

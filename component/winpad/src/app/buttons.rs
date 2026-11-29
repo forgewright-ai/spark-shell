@@ -71,8 +71,13 @@ impl App {
         data.fill(0);
         for b in self.bands.iter().filter(|b| b.output == name) {
             let cells = buttons::glyph_cells(b.rect, self.cell);
-            let last = if self.with_mic(b) { 4 } else { 3 };
+            // the buttons at the left end, the mic with them where it is, and tile-or-float alone at the right
+            // (v0.176.2): the title between stays sway's, its drag and its focus
+            let last = if self.with_mic(b) { 4 } else { 2 };
             region.add(cells[0].x, cells[0].y, cells[last].x + cells[last].w - cells[0].x, cells[0].h);
+            if b.corner {
+                region.add(cells[3].x, cells[3].y, cells[3].w, cells[3].h);
+            }
         }
         let d = self.outs[oi].deco.as_ref().unwrap();
         let surface = d.layer.wl_surface().clone();
@@ -91,10 +96,11 @@ impl App {
     /// The glyph under a point on a screen's glyph surface, and its window.
     fn glyph_at(&self, oi: usize, pos: (f64, f64)) -> Option<(i64, Glyph)> {
         let name = &self.outs[oi].name;
-        self.bands
-            .iter()
-            .filter(|b| &b.output == name)
-            .find_map(|b| buttons::glyph_at(b.rect, self.cell, pos.0, pos.1, self.with_mic(b)).map(|g| (b.id, g)))
+        self.bands.iter().filter(|b| &b.output == name).find_map(|b| {
+            buttons::glyph_at(b.rect, self.cell, pos.0, pos.1, self.with_mic(b))
+                .filter(|g| *g != Glyph::Float || b.corner)
+                .map(|g| (b.id, g))
+        })
     }
 
     /// The pointer on a glyph surface: the hand over a glyph; a press and a release on the same glyph act.
@@ -167,11 +173,13 @@ impl App {
             let mic = self.with_mic(b).then_some(&self.voice);
             let around = if self.is_term(&b.app) { &t.term_title } else { &t.title };
             let line = buttons::title(
-                buttons::room(b.rect, self.cell),
-                &buttons::buttons(b.kind(), hover, &t.style, b.floating, mic),
+                b.rect.w,
+                self.cell,
+                &buttons::buttons(b.kind(), hover, &t.style, mic),
                 around,
                 &b.name,
                 &buttons::meter(mic),
+                &buttons::corner(b.kind(), hover, &t.style, b.floating),
             );
             if self.sent.get(&b.id) != Some(&line) {
                 todo.push((b.id, format!("[con_id={}] title_format \"{line}\"", b.id), line));

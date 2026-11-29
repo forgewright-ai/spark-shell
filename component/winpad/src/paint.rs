@@ -75,6 +75,8 @@ pub struct Lib {
     layout_set_width: unsafe extern "C" fn(*mut PangoLayout, c_int),
     layout_set_ellipsize: unsafe extern "C" fn(*mut PangoLayout, c_int),
     layout_get_pixel_size: unsafe extern "C" fn(*mut PangoLayout, *mut c_int, *mut c_int),
+    layout_get_context: unsafe extern "C" fn(*mut PangoLayout) -> *mut c_void,
+    context_set_round_glyph_positions: unsafe extern "C" fn(*mut c_void, c_int),
     layout_get_pixel_extents: unsafe extern "C" fn(*mut PangoLayout, *mut PangoRect, *mut PangoRect),
     cairo_create_layout: unsafe extern "C" fn(*mut Cairo) -> *mut PangoLayout,
     cairo_show_layout: unsafe extern "C" fn(*mut Cairo, *mut PangoLayout),
@@ -140,6 +142,8 @@ impl Lib {
             layout_set_width: sym!(pango, p, "pango_layout_set_width"),
             layout_set_ellipsize: sym!(pango, p, "pango_layout_set_ellipsize"),
             layout_get_pixel_size: sym!(pango, p, "pango_layout_get_pixel_size"),
+            layout_get_context: sym!(pango, p, "pango_layout_get_context"),
+            context_set_round_glyph_positions: sym!(pango, p, "pango_context_set_round_glyph_positions"),
             layout_get_pixel_extents: sym!(pango, p, "pango_layout_get_pixel_extents"),
             cairo_create_layout: sym!(pc, q, "pango_cairo_create_layout"),
             cairo_show_layout: sym!(pc, q, "pango_cairo_show_layout"),
@@ -325,9 +329,22 @@ impl<'a> Canvas<'a> {
 
     /// The width a line takes, uncut.
     pub fn measure(&self, s: &str, bold: bool) -> f64 {
+        self.width(s, bold, true)
+    }
+
+    /// The width a line takes as sway draws a title: each character at its own width, in parts of a pixel, not
+    /// rounded to whole ones as the pad's own text is.
+    pub fn measure_unrounded(&self, s: &str) -> f64 {
+        self.width(s, false, false)
+    }
+
+    fn width(&self, s: &str, bold: bool, round: bool) -> f64 {
         let t = CString::new(s.replace('\0', "")).unwrap_or_default();
         unsafe {
             let l = (self.lib.cairo_create_layout)(self.cr);
+            if !round {
+                (self.lib.context_set_round_glyph_positions)((self.lib.layout_get_context)(l), 0);
+            }
             (self.lib.layout_set_font_description)(l, if bold { self.fonts.bold } else { self.fonts.regular });
             (self.lib.layout_set_text)(l, t.as_ptr(), -1);
             let (mut tw, mut th) = (0, 0);
