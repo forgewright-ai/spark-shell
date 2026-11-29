@@ -69,6 +69,8 @@ class HomeTest(unittest.TestCase):
                              ["windows\topen a terminal\tSuper+Alt+t", "workspaces\tprevious or next workspace\tSuper+PageUp",
                               "windows\tsend the window\tSuper+Ctrl+arrow twice"])
         self.assertEqual(home.chips(["Super+Alt+Left", "Super+Right", "Super+Up", "Super+Down"]), ["Super+Alt+Left", "Super+Right Up Down"])
+        # a run longer than the dialog's chip: a chip a key, each a row of its own
+        self.assertEqual(home.chips(["Super+Shift+Right", "Super+Shift+Up", "Super+Shift+Down"]), ["Super+Shift+Right", "Super+Shift+Up", "Super+Shift+Down"])
         self.assertEqual(home.chips(["Super+%d" % (n % 10) for n in range(1, 11)]), ["Super+1..0"])
 
     def test_home_stays_inside_the_space_under_the_bar(self):

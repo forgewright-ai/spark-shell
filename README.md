@@ -91,6 +91,7 @@ help lists them by subject. The bindings are named actions in
     Super+Ctrl+arrow places the window at a half, a quarter, then on the pad.
     Super+Ctrl+arrow twice quickly sends the window to the next screen.
     Super+m minimizes the window; Super+minus puts the keyboard on the pad.
+    Super+Shift+f fills the screen below the bar, or puts the window back.
     Super+Shift+space floats the window, or tiles it again.
     Super+Shift+arrow moves the window a place over, then to the next screen.
     Super+Shift+h/j/k/l move the window in the tiling too.

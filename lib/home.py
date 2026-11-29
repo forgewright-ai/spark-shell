@@ -86,6 +86,7 @@ MODIFIERS = {"shift": "Shift", "lock": "Lock", "ctrl": "Ctrl", "control": "Ctrl"
              "mod2": "Mod2", "mod3": "Mod3", "mod4": "Super", "super": "Super", "mod5": "Mod5"}
 HELD = ["Super", "Ctrl", "Alt", "Shift", "Mod2", "Mod3", "Mod5", "Lock"]
 SAID = {"prior": "PageUp", "page_up": "PageUp", "next": "PageDown", "page_down": "PageDown", "space": "Space"}
+CHIP = 24   # the longest key the dialog shows on a row of help (component/dialog/src/model.rs)
 APART = ("--release", "--locked", "--inhibited", "--border", "--whole-window", "--exclude-titlebar", "--input-device=")   # a flag that makes another binding of the same key
 
 
@@ -185,7 +186,7 @@ def bound(text, path):
 
 def chips(keys):
     """Several actions' keys, the modifiers they share said once: Super+arrow, Super+1..0, Super+PageUp PageDown; a
-    chip for each run of keys that share them."""
+    chip for each run of keys that share them, and one for each key of a run longer than a chip the dialog shows."""
     runs = []
     for key in keys:
         held, _, name = key.rpartition("+")
@@ -199,7 +200,8 @@ def chips(keys):
             names = ["arrow"]
         elif names == ["1", "2", "3", "4", "5", "6", "7", "8", "9", "0"]:
             names = ["1..0"]
-        out.append((held + "+" if held else "") + " ".join(names))
+        chip = (held + "+" if held else "") + " ".join(names)
+        out += [chip] if len(chip) <= CHIP or len(names) == 1 else [(held + "+" if held else "") + n for n in names]
     return out
 
 
