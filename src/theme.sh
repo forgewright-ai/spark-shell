@@ -450,7 +450,7 @@ color_contrast_said() {   # color_contrast_said PALETTE KEY -> ", 3.2:1 on the g
     _ccr=$(hex_contrast "${_ccv#\#}" "${_ccb#\#}" 2>/dev/null) || return 0
     case $_ccr in ''|*[!0-9]*) return 0 ;; esac
     [ "$_ccr" -lt 450 ] || return 0
-    printf ', %s.%s:1 on the ground, hard to read' "$((_ccr / 100))" "$(( (_ccr % 100) / 10 ))"
+    printf ', %s.%s:1 on the background, hard to read' "$((_ccr / 100))" "$(( (_ccr % 100) / 10 ))"
 }
 theme_colors() {   # theme_colors NAME -- the theme in use in another theme's colors, the rest as it is
     _tcp=$(palette_file "${1:-}") || refuse_in theme "no theme named ${1:-?} -- spark-shell theme list shows them"
@@ -529,11 +529,11 @@ theme_wall_kind() {   # -> what the wallpaper in use is: ground, color, drawing,
     case ${WALLPAPER:-default} in default|none) echo ground; return 0 ;; esac
     if wall_color; then echo color; elif wall_scene "$WALLPAPER"; then echo scene; elif wall_shipped "$WALLPAPER"; then echo drawing; else echo picture; fi
 }
-theme_wall_same() { case $(theme_wall_kind) in ground) printf 'the ground' ;; color) printf 'the color %s' "$(wall_name)" ;; *) printf '%s' "$WALLPAPER" ;; esac; }   # -> the ground or the color, as a refusal says the wallpaper that is one thing on every screen
+theme_wall_same() { case $(theme_wall_kind) in ground) printf 'the background' ;; color) printf 'the color %s' "$(wall_name)" ;; *) printf '%s' "$WALLPAPER" ;; esac; }   # -> the ground or the color, as a refusal says the wallpaper that is one thing on every screen
 theme_portrait() {   # theme_portrait PICTURE|none -- the picture a turned screen shows, copied into the theme as NAME-portrait. It stands beside the wallpaper in use, which becomes the theme's own
     [ -n "${1:-}" ] || refuse_in theme "portrait takes a picture, or none"
     if [ "$1" != none ]; then
-        case $(theme_wall_kind) in ground|color) refuse_in theme "a turned screen takes its own picture beside a drawing or a picture, and the wallpaper is $(theme_wall_same), the same on every screen -- choose a drawing or a picture as the wallpaper first" ;; esac
+        case $(theme_wall_kind) in ground|color) refuse_in theme "a portrait screen takes its own picture beside a drawing or a picture, and the wallpaper is $(theme_wall_same), the same on every screen -- choose a drawing or a picture as the wallpaper first" ;; esac
     fi
     _tkf=''; [ "$1" = none ] || theme_look_over "$1" picture
     theme_editable
@@ -542,7 +542,7 @@ theme_portrait() {   # theme_portrait PICTURE|none -- the picture a turned scree
         theme_take "${_ted##*/}-portrait"
     fi
     theme_picture_set "${_ted##*/}-portrait" 'if $f == "" then del(.variants[$v].portrait) else .variants[$v].portrait = $f end' --arg f "$_tkf"
-    if [ -n "$_tkf" ]; then _tpd="a turned screen shows $_tkf"; else _tpd="a turned screen shows the art fitted"; fi
+    if [ -n "$_tkf" ]; then _tpd="a portrait screen shows $_tkf"; else _tpd="a portrait screen shows the art fitted"; fi
     theme_wear "$_tpd"; echo "$_tpd"
 }
 theme_panel() {   # theme_panel 2|3 PICTURE|none -- the picture the second or third landscape screen from the left shows, copied in as NAME-landscape-N. The wallpaper in use leads, and becomes the theme's own picture; a screen with none of its own shows it
@@ -679,17 +679,17 @@ theme_wallpaper() {   # theme_wallpaper [PATH|DRAWING|COLOR|default]
     [ "$OS" != Darwin ] || refuse_in theme "not on macOS, which has its own desktop"
     theme_load   # for the ground's hex
     if [ -z "${1:-}" ]; then
-        if [ "$WALLPAPER" = default ] || [ "$WALLPAPER" = none ]; then echo "wallpaper default -- the ground, the palette's background a shade darker ($(wall_ground)); it follows the palette"
+        if [ "$WALLPAPER" = default ] || [ "$WALLPAPER" = none ]; then echo "wallpaper default -- the background, the palette's own color a shade darker ($(wall_ground)); it follows the palette"
         elif wall_color; then echo "wallpaper $WALLPAPER -- a plain color; a palette with a drawing of its own replaces it"
         elif wall_video "$WALLPAPER" && wall_there; then echo "wallpaper $WALLPAPER -- a video: it plays where the moving wallpaper is on, else its first frame stands"
         elif wall_there; then case $(wall_path) in "$REPO"/*|"$WALLPAPER") echo "wallpaper $WALLPAPER" ;; *) echo "wallpaper $WALLPAPER -- drawn in $THEME" ;; esac
-        elif wall_video "$WALLPAPER"; then echo "wallpaper $WALLPAPER -- missing or its first frame not drawn, the ground instead"
-        else echo "wallpaper $(wall_path) -- missing, the ground instead"; fi
+        elif wall_video "$WALLPAPER"; then echo "wallpaper $WALLPAPER -- missing or its first frame not drawn, the background instead"
+        else echo "wallpaper $(wall_path) -- missing, the background instead"; fi
         return
     fi
     [ $# -eq 1 ] || refuse_in theme "one wallpaper at a time: spark-shell theme wallpaper X"
     want=$(wall_word "$1")
-    [ -n "$want" ] || refuse_in theme "$1 is not a readable file or a color. Give a picture's path, default (the ground), one of the drawings ($(wall_shipped_names | paste -sd ' ' - | sed 's/ /, /g')), #rrggbb or one of these colors: $(printf '%s' "$WALL_NAMES" | sed 's/ /, /g')"
+    [ -n "$want" ] || refuse_in theme "$1 is not a readable file or a color. Give a picture's path, default (the background), one of the illustrations ($(wall_shipped_names | paste -sd ' ' - | sed 's/ /, /g')), #rrggbb or one of these colors: $(printf '%s' "$WALL_NAMES" | sed 's/ /, /g')"
     [ "$DESKTOP" = sway ] || refuse_in theme "DESKTOP=$DESKTOP -- spark-shell on desktop first"
     wall_value_ok "$want" || refuse_in theme "$PATH_REFUSED"   # the config would refuse it later
     case $want in   # the kinds spark-shell reads, read whole; another kind (SVG, AVIF, BMP) is the background drawer's to read
@@ -704,8 +704,8 @@ theme_wallpaper() {   # theme_wallpaper [PATH|DRAWING|COLOR|default]
     [ -n "${LOGIN_ACCOUNT+set}" ] || pm_detect   # the login screen's account: from the command line no detection ran, and the step ended in status 2
     login_follow
     _tr="the windows keep their transparency, $(transparency_of "$ALPHA")%"; [ "$(transparency_of "$ALPHA")" -ne 0 ] || _tr="the windows are solid (spark-shell theme transparency N)"
-    if [ "$1" = none ]; then echo "the ground is back: none is the ground now, and $_tr"
-    elif [ "$want" = default ]; then echo "the ground is back -- the palette's background a shade darker, and it follows the palette"
+    if [ "$1" = none ]; then echo "the background is back: none is the background now, and $_tr"
+    elif [ "$want" = default ]; then echo "the background is back -- the palette's own color a shade darker, and it follows the palette"
     elif wall_color; then echo "a running sway shows $want now, and $_tr; a palette with a drawing of its own replaces it"
     elif wall_shipped "$want"; then case $(wall_path) in "$REPO"/*) _dr='' ;; *) _dr=", drawn in $THEME" ;; esac; echo "a running sway shows $want now$_dr -- it follows the palette: a palette with a drawing of its own brings that one"
     elif wall_video "$want" && [ "${WALLPAPER_MOTION:-off}" != on ]; then echo "a running sway shows its first frame now, and $_tr; spark-shell theme motion on plays it"
@@ -727,7 +727,7 @@ text_step() {   # text_step N|bigger|smaller -> the receipt; 1 when refused
     echo "text at $_new $PANEL_SEP new windows and the bar take it; the pointer $(pointer_size_for "$_new") pixels"
 }
 theme_face() {   # theme_face [neon|argon|xenon|radon|krypton]
-    [ -n "${1:-}" ] || { echo "face $(face_word "${FONT%%:*}" || printf '%s' "${FONT%%:*}") $PANEL_SEP neon, argon, xenon, radon or krypton"; return; }
+    [ -n "${1:-}" ] || { echo "font $(face_word "${FONT%%:*}" || printf '%s' "${FONT%%:*}") $PANEL_SEP neon, argon, xenon, radon or krypton"; return; }
     [ $# -eq 1 ] || refuse_in theme "face takes one word: neon, argon, xenon, radon or krypton"
     face_step "$1" || exit 1
 }
@@ -758,17 +758,17 @@ anim_step() {   # anim_step NAME|none|next|back -> the receipt; 1 when refused
     if [ "$_an" = none ]; then echo "animation none $PANEL_SEP the dialog opens and closes with no motion"; else echo "animation $_an $PANEL_SEP from the dialog's next opening"; fi
 }
 theme_family() {   # theme_family [stone|star|banner]
-    [ -n "${1:-}" ] || { echo "glyph family $GLYPH_FAMILY $PANEL_SEP stone, star or banner"; return; }
+    [ -n "${1:-}" ] || { echo "icon set $GLYPH_FAMILY $PANEL_SEP stone, star or banner"; return; }
     [ $# -eq 1 ] || refuse_in theme "family takes one word: stone, star or banner"
     family_step "$1" || exit 1
 }
 family_step() {   # family_step stone|star|banner -> the receipt; 1 when refused
     case " $GLYPH_FAMILIES " in *" $1 "*) ;; *) echo "family takes stone, star or banner"; return 1 ;; esac
-    ! config_is GLYPH_FAMILY "$1" || { echo "the glyph family is $1 already"; return 1; }
+    ! config_is GLYPH_FAMILY "$1" || { echo "the icon set is $1 already"; return 1; }
     config_set GLYPH_FAMILY "$1" >/dev/null; GLYPH_FAMILY=$1; export GLYPH_FAMILY
     bar_redraw; ! wm_session || bar_ws_names
     dialog_look   # a home that is open takes the family too
-    echo "glyph family $1"
+    echo "icon set $1"
 }
 theme_glyphs() {   # theme_glyphs [signs|words] -- the bar's
     [ -n "${1:-}" ] || { echo "the bar in $BAR_GLYPHS $PANEL_SEP signs or words"; return; }

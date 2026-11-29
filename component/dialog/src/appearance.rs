@@ -127,16 +127,16 @@ pub(crate) fn overview(p: usize, source: &Rows, out: &mut Vec<Item>) -> bool {
     let groups: &[(&str, &[&str])] = &[
         (
             "wallpaper and motion",
-            &["theme:wallpaper", "theme:show:Moving wallpaper", "theme:show:Animation"],
+            &["theme:wallpaper", "theme:row:wallpaper-motion", "theme:row:dialog-motion"],
         ),
-        ("type and glyphs", &["theme:show:Text face", "theme:show:Text size", "theme:show:Glyph family"]),
+        ("fonts and icons", &["theme:row:font", "theme:row:text-size", "theme:row:icon-set"]),
         (
             "interface",
             &[
-                "theme:show:Transparency",
-                "theme:show:Words on the bar",
-                "theme:show:App icons",
-                "theme:show:App spacing",
+                "theme:row:transparency",
+                "theme:row:text-labels",
+                "theme:row:app-icons",
+                "theme:row:app-spacing",
             ],
         ),
         ("manage themes", &["theme:save", "theme:picture", "theme:none"]),

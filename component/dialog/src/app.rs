@@ -190,7 +190,7 @@ pub const DESTS: [Dest; 9] = [
     // named tools through v0.152, with about a place of its own)
     Dest {
         name: "system",
-        purpose: "check, space, running",
+        purpose: "health check, disk usage, processes",
         sections: &["system"],
     },
     Dest {
@@ -245,7 +245,7 @@ pub const SETTINGS: [(&str, &str, &str); 19] = [
     ("notifications", "notifications", "do not disturb, the last few"),
     ("power", "power", "lock, suspend, restart"),
     ("bat", "battery", "charge"),
-    ("talk", "talk", "click the mic, or off"),
+    ("talk", "voice input", "click the mic, or off"),
     ("connections", "connections", "tools and the model"),
 ];
 
@@ -2275,7 +2275,7 @@ impl App {
             ("general", "ask spark", k(HintKey::Ask)),
             ("general", "new line in the prompt", k(HintKey::Newline)),
             ("general", "open or close the conversation", k(HintKey::Conversation)),
-            ("general", "move between attach, model, talk", k(HintKey::Tab)),
+            ("general", "move between attach, model, voice input", k(HintKey::Tab)),
             ("general", "view the selected row", k(HintKey::View)),
             ("general", "show actions", k(HintKey::Actions)),
             ("general", "rename the selected row", k(HintKey::Rename)),
@@ -2637,13 +2637,13 @@ impl App {
                 } else {
                     "every client of this computer's spark"
                 };
-                self.text(&mut list, &format!("A change restarts the model for {}.", who), true);
+                self.text(&mut list, &format!("a change restarts the model for {}.", who), true);
             }
             View::Talk => {
                 list.push(Item::TalkOpt(Talk::Click));
                 list.push(Item::TalkOpt(Talk::Off));
                 list.push(Item::Blank);
-                self.text(&mut list, "Holding a key to talk needs a newer spark.", true);
+                self.text(&mut list, "holding a key for voice input needs a newer spark.", true);
                 if !self.voice_on {
                     self.text(&mut list, "spark's voice is off: spark voice clear turns it on.", true);
                 }
@@ -2747,7 +2747,7 @@ impl App {
                 let secs = self.dest_sections(*d);
                 let one = secs.len() == 1;
                 if secs.is_empty() {
-                    self.text(&mut list, "This capability is unavailable in this session.", true);
+                    self.text(&mut list, "this capability is unavailable in this session.", true);
                 }
                 for p in secs {
                     self.section_rows(p, &mut list, !one);
@@ -5622,7 +5622,7 @@ impl App {
             }
             // a control that cannot act says why, on the status row: Enter or a click is never silent (v0.124.4)
             3 if self.cfg.talk => self.refuse(if self.voice_on {
-                "talk is off: the talk page turns it on"
+                "voice input is off: the voice input page turns it on"
             } else {
                 "spark's voice is off: spark voice clear turns it on"
             }),
@@ -7445,7 +7445,7 @@ impl App {
             View::Section(p) | View::Folder(p, _) | View::Steps(p) => section_name(&self.providers[*p].label).to_lowercase(),
             View::About => "about".into(),
             View::Models => "model".into(),
-            View::Talk => "talk".into(),
+            View::Talk => "voice input".into(),
             View::Connections => "connections".into(),
             View::Preview => "view".into(),
             View::Found(k, _) => k.name().into(),
@@ -8550,8 +8550,8 @@ impl App {
 
     pub fn target_label(&self) -> Option<String> {
         self.target.as_ref().map(|t| match self.target_row() {
-            Some((_, r)) => format!("For: {}", r.text),
-            None => format!("No longer available: {}", t.text),
+            Some((_, r)) => format!("for: {}", r.text),
+            None => format!("no longer available: {}", t.text),
         })
     }
 

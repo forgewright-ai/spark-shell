@@ -14,7 +14,7 @@
     ✦ gemma4-26b-a4b · in use                               
     ✧ qwen3-5-2b · installed                                
                                                             
-  A change restarts the model for every client of this      
+  a change restarts the model for every client of this      
   computer's spark.                                         
                                                             
                                                             

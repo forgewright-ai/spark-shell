@@ -458,7 +458,7 @@ cmd_status() {
         else printf '  apps  %-16s %s\n' all "every app with a desktop entry (spark-shell apps picks the allowed apps)"; fi
         if [ "$WALLPAPER" = none ]; then printf '  wall  %-16s %s\n' none "the palette's background (spark-shell theme wallpaper PATH|default)"
         elif wall_color; then printf '  wall  %-16s %s\n' color "$WALLPAPER, a plain color; a palette with a drawing of its own replaces it"
-        elif [ "$WALLPAPER" = default ]; then printf '  wall  %-16s %s\n' default "the ground, the palette's background a shade darker ($(wall_ground)); it follows the palette"
+        elif [ "$WALLPAPER" = default ]; then printf '  wall  %-16s %s\n' default "the background, the palette's own color a shade darker ($(wall_ground)); it follows the palette"
         elif wall_there; then printf '  wall  %-16s %s\n' picture "$WALLPAPER"
         else printf '  wall  %-16s %s\n' missing "$(wall_path) is missing -- the palette's background color instead"; fi
         if [ "$DESKTOP_BAR" = yes ]; then printf '  bar   %-16s %s\n' shown "$(bar_place_words "$BAR_POSITION"): $(bar_names) (spark-shell bar off --desktop hides it)"
@@ -591,8 +591,8 @@ check_saver() {   # the idle screen's saver can run
     if [ "$OS" = Darwin ] || [ "$DESKTOP" = none ]; then chk saver ok "na (no desktop)"
     elif [ "$DISPLAY_SAVER" = clock ]; then chk saver ok "the idle screen shows the clock alone"
     elif [ "$DISPLAY_SAVER" = art ]; then chk saver ok "the idle screen shows the art, the clock over it, still"
-    elif saver_can; then chk saver ok "the idle screen shows the $DISPLAY_SAVER saver"
-    else chk saver warn "python3 cannot run the $DISPLAY_SAVER saver: the idle screen shows the clock" "install python3, or spark-shell desktop display saver clock"; fi
+    elif saver_can; then chk saver ok "the idle screen shows the $DISPLAY_SAVER screensaver"
+    else chk saver warn "python3 cannot run the $DISPLAY_SAVER screensaver: the idle screen shows the clock" "install python3, or spark-shell desktop display saver clock"; fi
 }
 check_mcp() {   # the providers are on spark's MCP list
     if [ "$OS" = Darwin ] || [ "$DESKTOP" = none ]; then chk mcp ok "na (no desktop)"

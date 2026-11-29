@@ -209,18 +209,18 @@ theme_screens() {   # theme_screens -- what each screen shows, from the left
     _tsl=$(art_screens); [ -n "$_tsl" ] || refuse_in theme "sway shows no screen on"
     _tsn=$(printf '%s\n' "$_tsl" | grep -c ''); _tsd=$(theme_dir "${THEME:-none}")
     printf '%s\n' "$_tsl" | while IFS="$TAB" read -r _tsa _tsi _tst _tso _tss _tsr _tsf _tsm; do
-        case ${WALLPAPER:-default} in default|none) _tsw="the ground" ;; '#'*) _tsw="the color $WALLPAPER" ;; *) _tsw='' ;; esac
+        case ${WALLPAPER:-default} in default|none) _tsw="the background" ;; '#'*) _tsw="the color $WALLPAPER" ;; *) _tsw='' ;; esac
         if [ -z "$_tsw" ] && art_wall_theirs; then _tsw="your wallpaper as you set it"; fi
         if [ -z "$_tsw" ]; then
             case $_tsr:$_tsm in
                 landscape:*) _tsw="the art"; [ -z "$_tsd" ] || case ${WALLPAPER:-} in "$_tsd"/?*) _tsw="the wallpaper (${WALLPAPER##*/})" ;; esac ;;   # a theme's own picture by its name
                 panel*:scene2) _tsw="the scene's second view" ;;
                 panel*:drawing2) _tsw="the drawing's second view" ;;
-                portrait:drawn) _tsw="the drawing drawn for a turned screen" ;;
+                portrait:drawn) _tsw="the illustration drawn for a portrait screen" ;;
                 panel*) _tsw="$_tsr ($_tsf)" ;;
                 chosen:*) _tsw="the wallpaper ($_tsf)" ;;
                 portrait:fill) _tsw="its portrait ($_tsf)" ;;
-                portrait:scene) _tsw="the scene drawn for a turned screen" ;;
+                portrait:scene) _tsw="the scene drawn for a portrait screen" ;;
                 *) _tsw="the art fitted, never cropped" ;;
             esac
         fi
@@ -318,12 +318,10 @@ art_still() {   # art_still NAME -> the theme's own landscape picture NAME (its 
 art_role() {   # art_role FILE [THEME] -> its role in the theme (the one in use by default): its name without the extension and the theme's name before it (landscape-1)
     _arb=${1##*/}; _arb=${_arb%.*}; _arb=${_arb#"${2:-${THEME:-}}"-}; printf '%s' "$_arb"
 }
-art_named() {   # art_named FILE THEME -> a file the theme names by its role (THEME-landscape-1.jpg) as Landscape 1; any other by its file name
+art_named() {   # art_named FILE THEME -> a file the theme names by its role (THEME-landscape-1.jpg) as landscape 1; any other by its file name
     case ${1##*/} in "$2"-*) art_label "$1" "$2" ;; *) printf '%s' "${1##*/}" ;; esac
 }
-art_label() {   # art_label FILE [THEME] -> its role as the list says it: Landscape 1
-    _arl=$(art_role "$1" "${2:-}" | tr '_-' '  '); printf '%s%s' "$(printf '%s' "$_arl" | cut -c1 | tr 'a-z' 'A-Z')" "$(printf '%s' "$_arl" | cut -c2-)"
-}
+art_label() { art_role "$1" "${2:-}" | tr '_-' '  '; }   # art_label FILE [THEME] -> its role as the list says it, lowercase as every label: landscape 1
 art_wall_theirs() {   # -> 0 when the wallpaper is a picture or a color of the person's own; a theme's own picture, in its folder, is the theme's
     _awt=$(theme_dir "${THEME:-none}")
     if [ -n "$_awt" ]; then case ${WALLPAPER:-} in "$_awt"/*) return 1 ;; esac; fi

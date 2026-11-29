@@ -118,29 +118,22 @@ fn theme_rows(cur: &str, drawing: &str, size: &str, transparency: &str) -> Value
         json!({"id": id, "sign": "blank", "text": text, "tool": null, "more": [], "columns": [], "children": null, "group": if tool == "theme_motion" { "screen" } else { "text and bar" },
                "switch": {"on": on, "turn_on": {"name": tool, "arguments": {"to": yes}}, "turn_off": {"name": tool, "arguments": {"to": no}}}})
     };
-    rows.push(json!({"id": "theme:wallpaper", "sign": "blank", "text": "Wallpaper", "tool": null, "more": [], "columns": [drawing], "children": "spark-shell://theme/rows/wallpapers", "group": "screen"}));
-    rows.push(switch("theme:show:Moving wallpaper", "Moving wallpaper", false, "theme_motion", "on", "off"));
-    rows.push(json!({"id": "theme:show:Transparency", "sign": "blank", "text": "Transparency", "tool": null, "more": [], "columns": [], "children": null, "group": "screen",
+    rows.push(json!({"id": "theme:wallpaper", "sign": "blank", "text": "wallpaper", "tool": null, "more": [], "columns": [drawing], "children": "spark-shell://theme/rows/wallpapers", "group": "screen"}));
+    rows.push(switch("theme:row:wallpaper-motion", "wallpaper motion", false, "theme_motion", "on", "off"));
+    rows.push(json!({"id": "theme:row:transparency", "sign": "blank", "text": "transparency", "tool": null, "more": [], "columns": [], "children": null, "group": "screen",
                      "step": {"values": pcts, "at": at_pct, "set": {"name": "theme_transparency", "arguments": {}}, "key": "amount", "words": ["less", "more"]}}));
-    rows.push(json!({"id": "theme:show:Text size", "sign": "blank", "text": "Text size", "tool": null, "more": [], "columns": [], "children": null, "group": "text and bar",
+    rows.push(json!({"id": "theme:row:text-size", "sign": "blank", "text": "text size", "tool": null, "more": [], "columns": [], "children": null, "group": "text and bar",
                      "step": {"values": sizes, "at": at_size, "set": {"name": "theme_text", "arguments": {}}, "key": "size", "words": ["smaller", "bigger"]}}));
+    rows.push(switch("theme:row:text-labels", "text labels", true, "theme_glyphs", "words", "signs"));
     rows.push(switch(
-        "theme:show:Words on the bar",
-        "Words on the bar",
-        true,
-        "theme_glyphs",
-        "words",
-        "signs",
-    ));
-    rows.push(switch(
-        "theme:show:Numbered workspaces",
-        "Numbered workspaces",
+        "theme:row:numbered-workspaces",
+        "numbered workspaces",
         false,
         "theme_workspaces",
         "numbers",
         "symbols",
     ));
-    rows.push(json!({"id": "theme:show:Animation", "sign": "blank", "text": "Animation", "tool": null, "more": [], "columns": ["moon"], "children": "spark-shell://theme/rows/animations", "group": "dialog"}));
+    rows.push(json!({"id": "theme:row:dialog-motion", "sign": "blank", "text": "dialog motion", "tool": null, "more": [], "columns": ["moon"], "children": "spark-shell://theme/rows/animations", "group": "dialog"}));
     json!({"title": cur, "rows": rows, "short": [], "look_back": {"name": "theme_preview", "arguments": {"name": "off"}}})
 }
 
@@ -361,7 +354,7 @@ fn mockups() {
         let mut a = app(palname, drawing, &thumbs);
         a.view = View::Section(th);
         a.came_from = vec![View::Home, View::Dest(SETTINGS_DEST)];
-        lit(&mut a, "Text size");
+        lit(&mut a, "text size");
         shot(&a, &pal, "5-theme-text", palname);
 
         let mut a = app(palname, drawing, &thumbs);
@@ -673,7 +666,7 @@ fn design_system_preview() {
     let mut a = app("tokyonight-night", "skyline", "/srv/look/thumbs");
     a.view = View::Section(th);
     a.came_from = vec![View::Home, View::Dest(SETTINGS_DEST)];
-    lit(&mut a, "Text size");
+    lit(&mut a, "text size");
     frames.push(ds_frame(&draw(&a).0, &pal, "theme, text size lit: left and right change it", None));
     let mut a = app("tokyonight-night", "skyline", "/srv/look/thumbs");
     let uri = "spark-shell://theme/rows/wallpapers".to_string();

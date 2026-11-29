@@ -24,8 +24,8 @@ BAR_TABLE='pad|now|-|toggle|bar_here_always|bar_fact_pad|bar_click_pad|windows o
 due|now|-|-|bar_here_always|bar_fact_due|bar_click_due|reminder due|a reminder that is due
 media|now|-|toggle|bar_here_media|bar_fact_media|bar_click_media|what plays|what plays: a click plays or pauses it, the wheel skips
 lan|network|-|-|bar_here_lan|bar_fact_lan|bar_click_open|wire|the wired network
-bt|network|-|-|bar_here_bt|bar_fact_bt|bar_click_open|bluetooth|bluetooth
-wifi|network|level|-|bar_here_wifi|bar_fact_wifi|bar_click_open|wifi|wifi; pinned, its signal as a number, with a gauge or none
+bt|network|-|-|bar_here_bt|bar_fact_bt|bar_click_open|Bluetooth|Bluetooth
+wifi|network|level|-|bar_here_wifi|bar_fact_wifi|bar_click_open|Wi-Fi|Wi-Fi; pinned, its signal as a number, with a gauge or none
 out|sound|level|toggle|bar_here_always|bar_fact_out|bar_click_sound|volume|the sound, its sign mutes; pinned, a number sets the level, with a gauge or none
 mic|sound|level|-|bar_here_always|bar_fact_mic|bar_click_sound|microphone|the microphone, a red dot while something records; pinned, its level
 light|screen|level|-|bar_here_light|bar_fact_light|bar_click_light|brightness|the brightness of the screen; pinned, a number sets it, with a gauge or none
@@ -428,12 +428,13 @@ arrange_restore() {   # arrange_restore ORDER/HIDDEN/PINNED/GAUGED -> the receip
     echo 'the bar is as it was'
 }
 # the modules this machine has, for home's rows, in the bar's order and the time's two after: its name, its row's
-# words, its group's words, its value, 1 where it has a level, 1 where a person can move it
+# words (lowercase, as every label, a name in its own case), its group's words, its value, 1 where it has a level, 1
+# where a person can move it
 arrange_rows() {
     arrange_read
     for _rom in $_order; do
         arrange_row "$_rom" && "$_ah" || continue
         _rov=$(arrange_value "$_rom"); _rol=''; [ -z "$_al" ] || _rol=1; _rox=1; [ "$_ag" != time ] || _rox=''
         printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$_rom" "$_an" "$(arrange_group_words "$_ag")" "$_rov" "$_rol" "$_rox"
-    done | awk -F '\t' -v OFS='\t' '{ $2 = toupper(substr($2, 1, 1)) substr($2, 2); print }'
+    done
 }

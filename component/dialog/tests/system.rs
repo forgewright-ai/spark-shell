@@ -194,7 +194,7 @@ fn home_says_the_last_check_and_tools_before_its_rows_says_what_it_holds() {
     assert_eq!(app.dest_state(d).as_deref(), Some("2 problems"));
     app.providers[0].ready = false;
     assert_eq!(app.dest_state(d), None);
-    assert_eq!(DESTS[d].purpose, "check, space, running");
+    assert_eq!(DESTS[d].purpose, "health check, disk usage, processes");
 }
 
 #[test]

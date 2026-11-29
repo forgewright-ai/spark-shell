@@ -15,7 +15,7 @@
     ○ qwen3-5-2b · installed                                
       qwen3-30b-a3b · not downloaded                        
                                                             
-  A change restarts the model for every client of this      
+  a change restarts the model for every client of this      
   computer's spark.                                         
                                                             
                                                             
