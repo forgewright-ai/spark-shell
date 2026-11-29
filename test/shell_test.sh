@@ -5537,7 +5537,7 @@ else
     rm -f "$amlog" "$H/.config/alsa/asoundrc"
     # each step waits for the line it brings, 10 s at most: a second's sleep lost a line on Arch's runner (v0.166.4)
     _vl() { _vc=$(grep -c '^\[{' "$H/bar.out" 2>/dev/null) || :; echo "${_vc:-0}"; }
-    _vw() { _vi=0; while [ "$_vi" -lt 100 ] && [ "$(_vl)" -lt "$1" ]; do sleep 0.1; _vi=$((_vi + 1)); done; }
+    _vw() { _vi=0; while [ "$_vi" -lt 600 ] && [ "$(_vl)" -lt "$1" ]; do sleep 0.1; _vi=$((_vi + 1)); done; }   # a minute a line at most: CI's busy runners
     sh "$SH" bar status < /dev/null > "$H/bar.out" 2> "$H/bar.err" & bp=$!
     _vw 1
     sh "$SH" bar volume up; _vw 2; sh "$SH" bar volume mute; _vw 3; sh "$SH" bar volume mic; _vw 4
@@ -11996,10 +11996,11 @@ JSON
     # process that takes the signal draws nothing and waits on nothing that fails, and the one that draws holds no trap
     if command -v bash >/dev/null 2>&1; then
         ( SPARK_SHELL_SYS=$S WAYLAND_DISPLAY=wayland-1 SPARK_SHELL_NO_CHIME=1 exec bash "$SH" bar status < /dev/null > "$H/bar.out" 2> "$H/bar.err" ) & bp=$!
-        _i=0; while [ "$_i" -lt 120 ] && [ "$(grep -c '^\[{' "$H/bar.out" 2>/dev/null)" = 0 ]; do sleep 0.25; _i=$((_i + 1)); done
-        _bl0=$(grep -c '^,\{0,1\}\[{' "$H/bar.out")
+        # a minute for its first line, as the drive test above has (v0.174.3); a count of none is a failure said, not the suite's end
+        _i=0; while [ "$_i" -lt 240 ] && [ "$(grep -c '^\[{' "$H/bar.out" 2>/dev/null)" = 0 ]; do sleep 0.25; _i=$((_i + 1)); done
+        _bl0=$(grep -c '^,\{0,1\}\[{' "$H/bar.out" || :)
         _i=0; while [ "$_i" -lt 800 ] && kill -USR1 "$bp" 2>/dev/null; do _i=$((_i + 1)); sleep 0.01; done
-        _bl1=$(grep -c '^,\{0,1\}\[{' "$H/bar.out"); _bkids=$(kids_of "$bp" | wc -w | tr -d ' ')
+        _bl1=$(grep -c '^,\{0,1\}\[{' "$H/bar.out" || :); _bkids=$(kids_of "$bp" | wc -w | tr -d ' ')
         if kill -0 "$bp" 2>/dev/null && [ "$_bl1" -gt "$((_bl0 + 3))" ] && [ "$_bkids" -ge 1 ]; then ok "bar: under bash the loop lives through 800 redraw signals and draws a line for them, in a process that holds no trap (v0.153)"
         else _st=0; kill -0 "$bp" 2>/dev/null || { wait "$bp" 2>/dev/null || _st=$?; }; bad "bar loop under bash" "after $_i signals: status $_st ($(bash --version | head -1)); it said: $(tail -c 300 "$H/bar.err"); $_bl0 lines before, $_bl1 after, $_bkids children"; fi
         pkill -P "$bp" 2>/dev/null || :; kill "$bp" 2>/dev/null || :; wait "$bp" 2>/dev/null || :

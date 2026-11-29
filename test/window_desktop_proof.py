@@ -287,7 +287,7 @@ def main():
             before = footed()
             children.append(subprocess.Popen(["foot"], env=env, cwd=root,
                                              stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
-            ident = wait_for(lambda: next(iter(footed() - before), None), "a new foot window")
+            ident = wait_for(lambda: next(iter(footed() - before), None), "a new foot window", 30)   # a busy runner: Ubuntu 26.04 took over 10 s once
             time.sleep(1.2)   # the rule's spark-shell decides, and foot answers the size it is given
             return ident
 
@@ -681,7 +681,7 @@ def main():
         def open_sized(w, h):   # a foot that asks for a size of its own, as an app that remembers the one it had
             before = footed()
             children.append(subprocess.Popen(["foot", "-w", "%dx%d" % (w, h)], env=env, cwd=root, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
-            ident = wait_for(lambda: next(iter(footed() - before), None), "a new foot window")
+            ident = wait_for(lambda: next(iter(footed() - before), None), "a new foot window", 30)   # a busy runner: Ubuntu 26.04 took over 10 s once
             time.sleep(1.2)
             return ident
 
