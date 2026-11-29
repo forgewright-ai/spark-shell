@@ -67,7 +67,7 @@ def on: .active == true;
 def sent: "\(.width)x\(.height)" + (if (.refresh // 0) > 0 then "@\(.refresh / 1000)Hz" else "" end);
 def said: "\(.width)x\(.height)" + (if (.refresh // 0) > 0 then " \(.refresh / 10 | round / 100) Hz" else "" end);
 def turn: .transform // "normal";
-def turned: turn as $t | if $t == "normal" then [] elif $t == "90" or $t == "270" then ["turned"] elif $t == "180" then ["upside down"] else ["mirrored"] end;
+def turned: turn as $t | if $t == "normal" then [] elif $t == "90" or $t == "270" then ["portrait"] elif $t == "180" then ["upside down"] else ["mirrored"] end;
 def row: {sign: "blank", tool: null, more: [], columns: [], children: null, group: null} + .;
 def step($values; $now; $tool; $args; $key; $words):
     {values: $values, at: ($values | map(.sent) | index([$now])), set: {name: $tool, arguments: $args}, key: $key, words: $words};
@@ -105,7 +105,7 @@ provide_display_rows() {   # -> the display section as the dialog shows it: the 
                 | [{id: "display:brightness", text: "brightness", group: "light",
                     step: step([$v[] | {shown: "\(.)%", sent: tostring}]; ($n | tostring); "display_brightness"; {}; "level"; ["dimmer", "brighter"])} | row] end)
             + [minutes("idle"; "idle screen"; $idle; "display_idle"),
-               ({id: "display:saver", text: "saver", group: "idle and lock",
+               ({id: "display:saver", text: "screensaver", group: "idle and lock",
                  step: step([$savers | split(" ")[] | {shown: ., sent: .}]; $saver; "display_saver"; {}; "name"; ["back", "next"])} | row),
                minutes("lock"; "lock"; $lock; "display_lock")])}
         | .short = [.rows[].id]' && _pdr=0 || _pdr=$?

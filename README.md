@@ -95,7 +95,7 @@ help lists them by subject. The bindings are named actions in
     Super+Shift+arrow moves the window a place over, then to the next screen.
     Super+Shift+h/j/k/l move the window in the tiling too.
     The buttons at a title's left end close, minimize, and fill the screen.
-    The mic on a title's band listens until clicked again.
+    The mic on a title bar listens until clicked again.
     Super+f makes a window fill the screen.
     Super+r resizes the window, until Enter.
     The mouse resizes too: drag the strip between two windows.
@@ -145,12 +145,12 @@ Formats are `env` (all 20 colors), `foot`, `kitty`, `ghostty`, and
 The sections are listed in `gallery/core/curation.json` and the theme
 names in `gallery/core/themes.tsv`. Both ship with spark-shell and work
 offline. Every theme keeps its name, settings and command. Wallpaper and
-motion, type and glyphs, and interface settings can also be changed on
+motion, fonts and icons, and interface settings can also be changed on
 their own.
 
 `spark-shell theme variant dark|light` switches a theme that has both.
-Every theme is three pictures: one for a turned screen and two
-landscapes, so a turned screen beside two others shows three different
+Every theme is three pictures: one for a portrait screen and two
+landscapes, so a portrait screen beside two others shows three different
 pictures. `spark-shell theme screens` says what each screen shows.
 
 Saved themes have their own entry. Personal themes take precedence when
@@ -166,29 +166,32 @@ the 20 colors of the theme in use and names its other variant. Enter on
 a color opens a picker: a strip of swatches each for its hue, its shade
 and its strength, the theme's other colors, and the prompt for a value
 typed (`#rrggbb` or a color's name). **Wallpaper and screens** holds the
-wallpaper, each connected screen with the picture it shows, a loop for
-each picture and the clock on the idle screen; Enter on a turned or a
-second landscape screen gives it a picture of its own. **Interface** holds the
-pointer and the dialog's motion, with a theme's own opening and closing.
-A bundled theme changes as a look of its own until you save it.
+wallpaper, each connected screen with the picture it shows, an animated
+wallpaper for each picture and the clock on the idle screen; Enter on a
+portrait or a second landscape screen gives it a picture of its own.
+**Interface** holds the pointer and the dialog's motion, with a theme's
+own opening and closing. A bundled theme changes as a look of its own
+until you save it.
 
 To share a theme, `spark-shell theme export NAME spark-theme` writes
 `NAME.spark-theme` to the downloads folder: its colors, look, pictures,
-loops and dialog animation. The pointer and text size stay yours. Every
-file loses its metadata: the place, camera, date, color profile, comments
-and small preview of a picture or a dialog animation; the place, dates,
-names, sound and every other track of a loop. A photo that only its
-metadata turns upright is refused, as is a file that cannot be cleaned.
-What the encoder wrote inside the video stays.
+animated wallpapers and dialog animation. The pointer and text size stay
+yours. Every file loses its metadata: the place, camera, date, color
+profile, comments and small preview of a picture or a dialog animation;
+the place, dates, names, sound and every other track of an animated
+wallpaper. A photo that only its metadata turns upright is refused, as is
+a file that cannot be cleaned. What the encoder wrote inside the video
+stays.
 
 `spark-shell theme install FILE` reads one as data, checks it as the
 gallery's themes are, and uses it. A picture is a PNG, or a JPG of 64
-scans at most. A loop is an MP4 of one H.264 video, whole in its file.
+scans at most. An animated wallpaper is an MP4 of one H.264 video, whole
+in its file.
 
 ## Contributing
 
 The dialog, bar and winpad share the Rust library in `component/theme`.
-It defines native palette colors, terminal slots and glyph families.
+It defines native palette colors, terminal slots and icon sets.
 The shell reads the palette files in `gallery/theme`, manages saved looks
 and applies them through `spark-shell theme`. From `component/theme`,
 `cargo test --locked` compares every shipped palette with the shell.

@@ -38,7 +38,7 @@ appearance_gallery_entries() {   # the colors and the index go by file: a thousa
                       children: ("spark-shell://theme/rows/gallery/" + $id), page: ("spark-shell://theme/preview/" + $id), chip: $chips[$id],
                       sign: (if $id == $current then "check" else "opens" end)}]
               end)
-        | {title: "Theme gallery", state: ("\(.rows | length) themes"), rows: .rows, short: []}'
+        | {title: "theme gallery", state: ("\(.rows | length) themes"), rows: .rows, short: []}'
 }
 
 # The gallery: the exhibitions that are open first, then the sections of the
@@ -52,7 +52,7 @@ def lead($lead; $works): ([$works[] | select(._label == ($lead // ""))] + [$work
 def count($works): ($works | length | tostring) + (if ($works | length) == 1 then " work" else " works" end);
 def words($k): ($idx[0][$k] // null) as $a
     | if $a == null then null
-      else ({vector: "vector", illustration: "illustrated scene", cinematic: "cinematic illustration", pixel: "pixel scene", picture: "picture", color: "plain ground"}[$a.media] // "plain ground")
+      else ({vector: "vector", illustration: "illustrated scene", cinematic: "cinematic illustration", pixel: "pixel scene", picture: "picture", color: "background"}[$a.media] // "background")
            + " " + $sep + " " + $a.variant + ([$a.variants | keys[] | select(. != $a.variant) | " " + $sep + " has a " + . + " variant"] | join(""))
       end;
 def shown: del(._kind, ._room, ._label) | .group = null | words(.id | ltrimstr("theme:entry:")) as $w | if $w == null then del(.line) else .line = $w end;
@@ -70,18 +70,18 @@ appearance_gallery() {
             | {id: ("theme:room:permanent:" + $s.id), text: $s.title, group: $c[0].title, columns: [count($w)], line: $s.description,
                children: ("spark-shell://theme/rows/gallery/collection/permanent/" + $s.id), page: $l.page, chip: $l.chip, choice: true, sign: "opens", _n: ($w | length)}] as $sections
         | [($c[0].exhibitions // [])[] | select(.status == "open") as $e | works($e.works) as $w | select(($w | length) > 0)
-            | {id: ("theme:room:exhibition:" + $e.id), text: $e.title, group: "Exhibitions", columns: [count($w)], line: $e.note,
+            | {id: ("theme:room:exhibition:" + $e.id), text: $e.title, group: "exhibitions", columns: [count($w)], line: $e.note,
                children: ("spark-shell://theme/rows/gallery/collection/exhibition/" + $e.id), page: $w[0].page, chip: $w[0].chip, choice: true, sign: "opens"}] as $shows
         | [$all[] | select(._kind == "saved")] as $saved
         | (if ($saved | length) > 0 then
-            [{id: "theme:room:saved", text: "Saved themes", group: "Your Collection", choice: true, columns: [count($saved)],
+            [{id: "theme:room:saved", text: "saved themes", group: "your collection", choice: true, columns: [count($saved)],
               children: "spark-shell://theme/rows/gallery/collection/saved", sign: "opens", page: $saved[0].page, chip: $saved[0].chip}]
            else [] end) as $personal
         | ([$all[] | select(._kind == "local") | ._room] | unique) as $locals
         | [$locals[] as $slug | [$all[] | select(._kind == "local" and ._room == $slug)] as $w
-            | {id: ("theme:room:local:" + $slug), text: ($slug | gsub("-"; " ")), group: "Your Collection", choice: true, columns: [count($w)],
+            | {id: ("theme:room:local:" + $slug), text: ($slug | gsub("-"; " ")), group: "your collection", choice: true, columns: [count($w)],
                children: ("spark-shell://theme/rows/gallery/collection/local/" + $slug), page: $w[0].page, chip: $w[0].chip, sign: "opens"}] as $custom
-        | {title: "The Gallery",
+        | {title: "the gallery",
            state: (([$sections[]._n] | add // 0 | tostring) + " works in " + ($sections | length | tostring) + " sections"
                    + (if ($shows | length) > 0 then ", " + ($shows | length | tostring) + (if ($shows | length) == 1 then " exhibition" else " exhibitions" end) else "" end)),
            rows: ($shows + [$sections[] | del(._n)] + $personal + $custom), short: []}'
@@ -99,7 +99,7 @@ appearance_gallery_collection() {
             ($c[0].exhibitions // [] | .[] | select(.status == "open" and .id == ($room | ltrimstr("exhibition/")))) as $e
             | works($e.works) as $w | if ($w | length) > 0 then collection($e.title; $e.note; $w) else empty end
           elif $room == "saved" then
-            [$all[] | select(._kind == "saved")] as $w | collection("Saved themes"; count($w); $w)
+            [$all[] | select(._kind == "saved")] as $w | collection("saved themes"; count($w); $w)
           elif ($room | startswith("local/")) then
             ($room | ltrimstr("local/")) as $slug
             | [$all[] | select(._kind == "local" and ._room == $slug)] as $w
@@ -121,13 +121,13 @@ appearance_colors() {   # the 20 colors of the theme in use, each with the color
         | jq -Rn --arg label "$(theme_title "$THEME")" --arg pair "$_acv" '[inputs | split("\t")] as $c
             | ["black","red","green","yellow","blue","magenta","cyan","white"] as $names
             | ([$c[] | select(.[1] == "BG") | .[2]] | first // "") as $ground | ([$c[] | select(.[1] == "FG") | .[2]] | first // "") as $ink
-            | {title: "Colors", state: $label, short: [],
+            | {title: "colors", state: $label, short: [],
                rows: ([{id: "theme:colors:from", text: "another theme'"'"'s colors", sign: "opens", children: "spark-shell://theme/rows/colors/from"},
                        {id: "theme:colors:pair", text: "other variant", sign: "opens", choice: true, columns: [$pair], children: "spark-shell://theme/rows/colors/pair"}]
                       + [$c[] | .[0] as $w | .[1] as $k | .[2] as $hex | ($k | ltrimstr("ANSI_") | tonumber? // null) as $i
                          | (if $k == "BG" then $ink elif $k == "ANSI_0" or $k == "ANSI_8" then "" else $ground end) as $on
                          | {id: ("theme:color:" + $k), group: (if $i == null then "theme colors" elif $i < 8 then "ANSI regular" else "ANSI bright" end),   # as the terminal palette has them
-                            text: (if $i == null then ($w | (.[0:1] | ascii_upcase) + .[1:]) else "\($i)  \($names[$i % 8])" end),
+                            text: (if $i == null then $w else "\($i)  \($names[$i % 8])" end),
                             swatch: $hex, columns: [$hex], tool: {name: "theme_color", arguments: {word: $w}, ask: ["color"]}}
                            + (if ($on | test("^#[0-9A-Fa-f]{6}$")) then {against: $on} else {} end)])}'
 }
@@ -135,19 +135,19 @@ appearance_theme_of() {   # appearance_theme_of NAME -> the theme a family names
     if [ -n "$(theme_kind "$1")" ]; then printf '%s' "$1"; elif [ -n "$(theme_kind "core-$1")" ]; then printf 'core-%s' "$1"; else printf '%s' "$1"; fi
 }
 appearance_colors_from() {   # every theme, its swatch: Enter takes its colors
-    appearance_gallery_entries | jq -c '{title: "Another theme'"'"'s colors", state: "", short: [],
+    appearance_gallery_entries | jq -c '{title: "another theme'"'"'s colors", state: "", short: [],
         rows: [.rows[] | (.id | ltrimstr("theme:entry:")) as $n | {id: ("theme:colors:" + $n), text, group, chip, page, quiet: true,
                tool: {name: "theme_colors", arguments: {name: $n}}}]}'
 }
 # Wallpaper and screens: the wallpaper and whether it moves; then each connected screen that shows something of its
-# own (a turned screen, a second or a third one), by the name display gives it, with what it shows now and the way to
+# own (a portrait screen, a second or a third one), by the name display gives it, with what it shows now and the way to
 # give it a picture; a loop for each of the theme's own pictures; the clock over the art. The first landscape screen
 # is the wallpaper's: it has no row while it shows it. A screen says what is on it, never "none".
 appearance_screens() {   # -> the rows of the screens, the loops and the clock, one JSON array
     _asd=$(theme_dir "${THEME:-none}"); _asn=${_asd##*/}; _asa=$(art_of "${THEME:-none}")
     _asw=$(wall_now); _ask=picture   # what the wallpaper is called, and its kind: ground, color, drawing, scene or picture
     case ${WALLPAPER:-default} in
-        default|none) _asw='the ground'; _ask=ground ;;
+        default|none) _asw='background'; _ask=ground ;;
         '#'*) _ask=color ;;
         *) if wall_scene "$WALLPAPER"; then _ask=scene; elif wall_shipped "$WALLPAPER"; then _ask=drawing; fi ;;
     esac
@@ -162,7 +162,7 @@ appearance_screens() {   # -> the rows of the screens, the loops and the clock, 
             printf 'screen\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$_sn" "$_sa" "$_st" "$_sr" "${_sf:--}" "$_sm" "${_sl:--}"
         done
         art_stills | while IFS= read -r _f; do [ -f "${_f%.*}.mp4" ] && _m=loop || _m=still; printf 'loop\t%s\t%s\t%s\n' "$(art_role "$_f")" "$(art_label "$_f")" "$_m"; done
-        _p=$(printf '%s' "$_asa" | jq -r '.portrait_file // empty'); [ -z "$_p" ] || { [ -f "$_asd/${_p%.*}.mp4" ] && _m=loop || _m=still; printf 'loop\tportrait\tPortrait\t%s\n' "$_m"; }
+        _p=$(printf '%s' "$_asa" | jq -r '.portrait_file // empty'); [ -z "$_p" ] || { [ -f "$_asd/${_p%.*}.mp4" ] && _m=loop || _m=still; printf 'loop\tportrait\tportrait\t%s\n' "$_m"; }
     } | jq -Rnc --argjson art "$_asa" --slurpfile screens "$TMP/theme.outputs" --arg wall "$_asw" --arg kind "$_ask" --arg theirs "$_ast" --arg lead "$_asp" --arg chosen "$_asc" '
         def outs: ($screens[0] // []) | if type == "array" then . else [] end
             | map(select(type == "object" and (.name | type) == "string" and (.name | test("^[A-Za-z0-9_.:-]{1,80}$"))));
@@ -176,7 +176,7 @@ appearance_screens() {   # -> the rows of the screens, the loops and the clock, 
         | ($kind == "ground" or $kind == "color") as $plain   # a color or the ground: one thing on every screen, and none takes a picture beside it
         | ($plain or $theirs != "") as $same   # as it stands, one thing on every screen: a picture of yours too, until a screen is given its own
         | def shows: if $same then $wall
-              elif .mode == "scene" or .mode == "drawn" then $wall + ", drawn for a turned screen"
+              elif .mode == "scene" or .mode == "drawn" then $wall + ", drawn for a portrait screen"
               elif .mode == "scene2" or .mode == "drawing2" then $wall + ", its second view"
               elif .mode == "fit" then $wall + ", fitted"
               elif .role == "landscape" or .role == "chosen" or .file == "" or .file == $chosen then $wall
@@ -185,14 +185,14 @@ appearance_screens() {   # -> the rows of the screens, the loops and the clock, 
           def away($tool; $args): if its then [{name: $tool, arguments: ($args + {path: "none"}), said: "take it away"}] else [] end;
           ([$scr[] | . as $s
               | select(($first != null and $s.name == $first.name and ($s | shows) == $wall) | not)
-              | {id: ("theme:screen:" + $s.name), group: "screens", text: (named($s.name) + (if $s.tall then " (turned)" else "" end)), sign: "opens", columns: [$s | shows]}
+              | {id: ("theme:screen:" + $s.name), group: "screens", text: (named($s.name) + (if $s.tall then " (portrait)" else "" end)), sign: "opens", columns: [$s | shows]}
                 + (if $s.tall and ($plain | not) then
                        {children: "spark-shell://files/rows", pick: {tool: "theme_portrait", types: ["jpg", "jpeg", "png"], arguments: {}}, more: ($s | away("theme_portrait"; {}))}
                    elif ($s.tall | not) and ($plain | not) and $first != null and $s.name != $first.name and $lead != "" and (($wides | index($s.name)) as $w | $w == 1 or $w == 2) then
                        ((($wides | index($s.name)) + 1) | tostring) as $p
                        | {children: "spark-shell://files/rows", pick: {tool: "theme_panel", types: ["jpg", "jpeg", "png"], arguments: {n: $p}}, more: ($s | away("theme_panel"; {n: $p}))}
                    else {children: "spark-shell://theme/rows/wallpapers", more: []} end)]
-           + [$in[] | select(.[0] == "loop") | {id: ("theme:screens:loop:" + .[1]), group: "loops", text: .[2], sign: "opens", columns: [.[3]],
+           + [$in[] | select(.[0] == "loop") | {id: ("theme:screens:loop:" + .[1]), group: "animated wallpapers", text: .[2], sign: "opens", columns: [.[3]],
                  children: "spark-shell://files/rows", pick: {tool: "theme_loop", types: ["mp4"], arguments: {role: .[1]}},
                  more: (if .[3] == "loop" then [{name: "theme_loop", arguments: {role: .[1], path: "none"}, said: "take it away"}] else [] end)}]
            + [{id: "theme:screens:clock", group: "idle and lock", text: "clock over the art", columns: [],
@@ -207,20 +207,20 @@ appearance_wallpaper() {   # stdin: the theme section's rows -> the Wallpaper an
     _awp=''; [ -z "$_awf" ] || _awp=$(wall_yours_thumb) || _awp=''   # and its picture in the page, a video by its first frame
     # a plain color and a picture or video in the open, not only at the foot of the wallpaper list: the picker opens on the color in use, else the ground; the files on a picture or an MP4
     jq -ec --slurpfile more "$TMP/theme.screens" --arg label "$(theme_title "${THEME:-none}")" --arg color "$_awc" --arg ground "$_awg" --arg file "$_awf" --arg shows "$_awp" --arg types "$WALL_MEDIA_TYPES" '
-        [.rows[] | select(.id == "theme:wallpaper" or .id == "theme:show:Moving wallpaper") | .group = "wallpaper"] as $w
+        [.rows[] | select(.id == "theme:wallpaper" or .id == "theme:row:wallpaper-motion") | .group = "wallpaper"] as $w
         | select(($w | length) > 0)
-        | ({id: "theme:wallpaper-color", group: "wallpaper", text: "Plain color", columns: (if $color != "" then [$color] else ["a name or #rrggbb"] end),
+        | ({id: "theme:wallpaper-color", group: "wallpaper", text: "plain color", columns: (if $color != "" then [$color] else ["a name or #rrggbb"] end),
            tool: {name: "theme_wallpaper_color", arguments: {}, ask: ["color"]}, swatch: (if $color != "" then $color else $ground end)}
           + (if $color != "" then {chip: [$color]} else {} end)) as $plain   # whole in parentheses: jq 1.6 binds as to the last term alone
-        | ({id: "theme:wallpaper-picture", group: "wallpaper", text: "Picture or video", sign: "opens", columns: [if $file != "" then $file else ($types | split(" ") | join(", ")) end],
+        | ({id: "theme:wallpaper-picture", group: "wallpaper", text: "picture or video", sign: "opens", columns: [if $file != "" then $file else ($types | split(" ") | join(", ")) end],
            children: "spark-shell://files/rows", pick: {tool: "theme_wallpaper_picture", types: ($types | split(" "))}}
           + (if $shows != "" then {preview: $shows} else {} end)) as $media
-        | {title: "Wallpaper and screens", state: $label, short: [], rows: ($w[0:1] + [$plain, $media] + $w[1:] + ($more[0] // []))}' "$TMP/theme.root"
+        | {title: "wallpaper and screens", state: $label, short: [], rows: ($w[0:1] + [$plain, $media] + $w[1:] + ($more[0] // []))}' "$TMP/theme.root"
 }
 appearance_pairs() {   # the themes in the other light, and none: Enter pairs it
     _apv=$(art_of "${THEME:-none}" | jq -r .variant)
     art_index > "$TMP/theme.index"
-    appearance_gallery_entries | jq -c --slurpfile idx "$TMP/theme.index" --arg v "$_apv" '{title: "Other variant", state: "", short: [],
+    appearance_gallery_entries | jq -c --slurpfile idx "$TMP/theme.index" --arg v "$_apv" '{title: "other variant", state: "", short: [],
         rows: ([{id: "theme:pair:none", text: "none", tool: {name: "theme_pair", arguments: {name: "none"}}}]
                + [.rows[] | (.id | ltrimstr("theme:entry:")) as $n | select(($idx[0][$n].variant // "") != $v and ($idx[0][$n].variant // "") != "")
                   | {id: ("theme:pair:" + $n), text, chip, page, quiet: true, tool: {name: "theme_pair", arguments: {name: $n}}}])}'
@@ -229,7 +229,7 @@ appearance_pointers() {   # default, then each cursor theme here at the size in 
     _aps=${POINTER##* }; case $_aps in ''|*[!0-9]*) _aps=24 ;; esac
     for _apd in "$HOME/.local/share/icons" "$HOME/.icons" /usr/local/share/icons /usr/share/icons; do
         for _apc in "$_apd"/*/cursors; do [ -d "$_apc" ] || continue; _apc=${_apc%/cursors}; printf '%s\n' "${_apc##*/}"; done
-    done | LC_ALL=C sort -u | grep -E '^[A-Za-z0-9._-]+$' | jq -Rn --arg cur "${POINTER:-default}" --arg size "$_aps" '{title: "Pointer", state: $cur, short: [],
+    done | LC_ALL=C sort -u | grep -E '^[A-Za-z0-9._-]+$' | jq -Rn --arg cur "${POINTER:-default}" --arg size "$_aps" '{title: "pointer", state: $cur, short: [],
         rows: ([{id: "theme:pointer:default", text: "default", columns: ["spark'"'"'s own"], sign: (if $cur == "default" then "check" else "blank" end),
                  tool: {name: "theme_pointer", arguments: {name: "default"}}}]
                + [inputs | {id: ("theme:pointer:" + .), text: ., columns: [$size + " px"], sign: (if ($cur | split(" ")[0]) == . then "check" else "blank" end),
@@ -240,7 +240,7 @@ appearance_yours() {   # the look in use where it is not saved (save it, or put 
     if [ "$_ayk" = look ] && _ayo=$(theme_origin "$THEME"); then _ayt=$(theme_title "$_ayo"); else _ayo=''; fi
     appearance_gallery_entries | jq -c --arg cur "${THEME:-none}" --arg label "$(theme_title "${THEME:-none}")" --arg types "$WALL_TYPES" --arg kind "$_ayk" --arg origin "$_ayo" --arg otitle "$_ayt" '
         [.rows[] | select(._kind == "saved")] as $mine
-        | {title: "Your themes", short: [],
+        | {title: "your themes", short: [],
            state: (($mine | length | tostring) + (if ($mine | length) == 1 then " theme" else " themes" end)),
            rows: ((if $kind == "look" then
                      [{id: "theme:look:save", group: "this look", text: "save it as a theme", tool: {name: "theme_save", arguments: {}, ask: ["name"]}}]
@@ -258,7 +258,7 @@ appearance_yours() {   # the look in use where it is not saved (save it, or put 
                                 {name: "theme_delete", arguments: {name: .text}, said: "delete"}]])}'
 }
 # A theme's page says what is shown and nothing else: the dialog draws every row it is given. Apply, its terminal
-# palette, its compositions and its other variant; what it brings, one line each and only where the theme sets it (a
+# palette, its wallpaper per screen and its other variant; what it includes, one line each and only where the theme sets it (a
 # theme that leaves the text as it is says nothing of the text); then what can be done with it.
 appearance_detail() {
     _ad_kind=$(theme_kind "$1")
@@ -271,7 +271,7 @@ appearance_detail() {
         case $_ad_wall in
             picture) _ad_wall=$(art_named "$_ad_dir/$(look_get "$_ad_dir" PICTURE)" "${_ad_dir##*/}") ;;   # by its role: Landscape 1
             /*) _ad_wall=${_ad_wall##*/} ;;
-            default|none) _ad_wall='the ground' ;;
+            default|none) _ad_wall='background' ;;
         esac
         _ad_face=$(look_get "$_ad_dir" FACE); _ad_size=$(look_get "$_ad_dir" TEXT_SIZE)
         _ad_font=$(look_get "$_ad_dir" FONT)
@@ -292,39 +292,39 @@ appearance_detail() {
         --argjson desktop "$([ "$OS" != Darwin ] && [ "$DESKTOP" = sway ] && echo true || echo false)" '
         ($t | split("\n") | map(select(. != "") | split("\t") | {(.[0]): .[1]}) | add // {}) as $titles
         | def titled($n): $titles[$n] // $titles["core-" + $n] // ($n | ltrimstr("core-"));
-          def fact($id; $label; $value): {id: ("theme:detail:" + $id), group: "it brings", text: $label, columns: [$value]};
-        ({vector: "vector", illustration: "illustrated scene", cinematic: "cinematic illustration", pixel: "pixel scene", picture: "picture", color: "plain ground"}[$art.media] // "plain ground") as $medium
+          def fact($id; $label; $value): {id: ("theme:detail:" + $id), group: "includes", text: $label, columns: [$value]};
+        ({vector: "vector", illustration: "illustrated scene", cinematic: "cinematic illustration", pixel: "pixel scene", picture: "picture", color: "background"}[$art.media] // "background") as $medium
         | ([$face, $size] | map(select(. != "")) | join(" ")) as $type
         | {title: $title, short: [], rows: ([
             {id: ("theme:apply:" + $name), text: (if $name == $current then "in use" else "apply theme" end),
              sign: (if $name == $current then "check" else "blank" end), chip: ($chip | split(" ")), line: ($medium + " " + $sep + " " + $art.variant),
              quiet: true, page: ("spark-shell://theme/preview/" + $name), tool: {name:"theme_palette",arguments:{name:$name}}},
-            {id:"theme:terminal-palette", text:"Terminal palette", sign:"opens", columns:[$ref], children:("spark-shell://theme/rows/palette/"+$name)}]
-            + (if $desktop then [{id: "theme:compositions", text: "compositions", sign: "opens",
+            {id:"theme:terminal-palette", text:"terminal palette", sign:"opens", columns:[$ref], children:("spark-shell://theme/rows/palette/"+$name)}]
+            + (if $desktop then [{id: "theme:compositions", text: "wallpaper per screen", sign: "opens",
                   columns: [if ($art.screens | length) > 1 then "panels for " + ($art.screens[1:] | map(tostring) | join(" and ")) + " screens too" else "landscape and portrait" end],
                   children: ("spark-shell://theme/rows/gallery/" + $name + "/art")}] else [] end)
             + [$art.variants | to_entries[] | select(.key != $art.variant)
                | {id: ("theme:variant:" + .key), text: (.key + " variant"), sign: "opens", columns: [titled(.value)], children: ("spark-shell://theme/rows/gallery/" + .value)}]
             + [(if $desktop and $wall != "" then fact("wallpaper"; "wallpaper"; $wall + (if $art.motion == "ambient" then ", moving" else "" end)) else empty end),
-               (if $type != "" then fact("type"; "type"; $type) else empty end),
-               (if $family != "" then fact("glyphs"; "glyphs"; $family) else empty end),
+               (if $type != "" then fact("type"; "font"; $type) else empty end),
+               (if $family != "" then fact("glyphs"; "icon set"; $family) else empty end),
                (if $anim != "" then fact("motion"; "dialog motion"; (if $anim == "own" then "its own" else $anim end)) else empty end),
                (if $alpha != "" then fact("windows"; "windows"; (($alpha | tonumber? // 1) * 100 | round) as $p | if $p >= 100 then "solid" else "\($p)% solid" end) else empty end)]
             + (if $mine then
-                 [{id: "theme:manage:rename", group: "manage", text: "Rename", tool: {name: "theme_rename", arguments: {name: $name}, ask: ["to"]}},
-                  {id: "theme:manage:duplicate", group: "manage", text: "Duplicate", tool: {name: "theme_duplicate", arguments: {name: $name}, ask: ["to"]}},
-                  {id: "theme:manage:delete", group: "manage", text: "Delete", tool: {name: "theme_delete", arguments: {name: $name}}}]
-               else [{id: "theme:manage:duplicate", group: "manage", text: "Duplicate as yours", tool: {name: "theme_duplicate", arguments: {name: $name}, ask: ["to"]}}] end)
-            + (if $folder then [{id: "theme:manage:export", group: "manage", text: "Export", columns: ["a theme file in Downloads"], tool: {name: "theme_export", arguments: {name: $name}}}] else [] end))}'
+                 [{id: "theme:manage:rename", group: "manage", text: "rename", tool: {name: "theme_rename", arguments: {name: $name}, ask: ["to"]}},
+                  {id: "theme:manage:duplicate", group: "manage", text: "duplicate", tool: {name: "theme_duplicate", arguments: {name: $name}, ask: ["to"]}},
+                  {id: "theme:manage:delete", group: "manage", text: "delete", tool: {name: "theme_delete", arguments: {name: $name}}}]
+               else [{id: "theme:manage:duplicate", group: "manage", text: "duplicate as yours", tool: {name: "theme_duplicate", arguments: {name: $name}, ask: ["to"]}}] end)
+            + (if $folder then [{id: "theme:manage:export", group: "manage", text: "export", columns: ["a theme file in Downloads"], tool: {name: "theme_export", arguments: {name: $name}}}] else [] end))}'
 }
-appearance_art() {   # appearance_art THEME -> its compositions: one screen, a turned screen and the panels its family has; each a preview, none applied
+appearance_art() {   # appearance_art THEME -> its wallpaper per screen: one screen, a portrait screen and the panels its family has; each a preview, none applied
     case $(theme_kind "$1") in shipped|bundled|yours|saved|look) ;; *) return 1 ;; esac
     _aac=$(palette_chip "$1") || return 1
     art_of "$1" | jq -c --arg name "$1" --arg label "$(theme_title "$1")" --arg chip "$_aac" '
         ("spark-shell://theme/preview/" + $name) as $p | ($chip | split(" ")) as $c
-        | {title: "Compositions", state: $label, short: [], rows: ([
+        | {title: "wallpaper per screen", state: $label, short: [], rows: ([
             {id: "theme:art:landscape", text: "one screen", columns: ["landscape"], page: $p, chip: $c},
-            {id: "theme:art:portrait", text: "turned screen", columns: [if .portrait == "authored" or .portrait == "drawn" then "its own composition" else "the art fitted" end], page: ($p + "/portrait"), chip: $c}]
+            {id: "theme:art:portrait", text: "portrait screen", columns: [if .portrait == "authored" or .portrait == "drawn" then "its own composition" else "the art fitted" end], page: ($p + "/portrait"), chip: $c}]
           + [.second as $sv | .screens[1:][] | tostring as $n | {id: ("theme:art:panels-" + $n), text: ({"2": "two screens", "3": "three screens"}[$n]),
               columns: [if $sv then "its second landscape" else "panels" end], page: ($p + "/panels-" + $n), chip: $c}])}'
 }
@@ -333,21 +333,21 @@ appearance_palette() (
     _colors=$(palette_export "$1" env) || return 1
     printf '%s\n' "$_colors" | jq -Rn --arg name "$1" --arg label "$(theme_title "$1")" --arg ref "$(palette_reference "$1")" '
         ["black","red","green","yellow","blue","magenta","cyan","white"] as $names
-        | {BG:"Background",FG:"Foreground",ACCENT:"Accent",MUTED:"Muted"} as $roles
+        | {BG:"background",FG:"foreground",ACCENT:"accent",MUTED:"muted"} as $roles
         | [inputs | select(startswith("THEME_")) | split("=") | (.[0] | ltrimstr("THEME_")) as $k | .[1] as $hex
             | (if $roles[$k] then null else ($k|ltrimstr("ANSI_")|tonumber) end) as $i
             | {id:("theme:color:"+$k), text:($roles[$k] // ("\($i)  "+$names[$i%8])),
                group:(if $i==null then "theme colors" elif $i<8 then "ANSI regular" else "ANSI bright" end),
                swatch:$hex, columns:[$hex], tool:{name:"theme_copy_color",arguments:{name:$name,key:$k}}}] as $colors
-        | {title:"Terminal palette",state:$label,reference:$ref,rows:([{id:"theme:palette:reference",text:"Palette reference",columns:[$ref]},
-           {id:"theme:palette:export",text:"Export palette",sign:"opens",
+        | {title:"terminal palette",state:$label,reference:$ref,rows:([{id:"theme:palette:reference",text:"palette reference",columns:[$ref]},
+           {id:"theme:palette:export",text:"export palette",sign:"opens",
            children:("spark-shell://theme/rows/exports/"+$name)}]+$colors)}'
 )
 
 appearance_exports() {
     palette_file "$1" >/dev/null || return 1
     jq -cn --arg name "$1" --arg label "$(theme_title "$1")" --arg native "$TERM_NAME" '
-        {title:"Export palette",state:$label,rows:([["env","spark-shell",".env"],[$native,$native,".ini"],["kitty","kitty",".conf"],
+        {title:"export palette",state:$label,rows:([["env","spark-shell",".env"],[$native,$native,".ini"],["kitty","kitty",".conf"],
           ["ghostty","Ghostty","theme file"],["alacritty","Alacritty",".toml"]] | map({
           id:("theme:export:"+.[0]),text:.[1],columns:[.[2]],tool:{name:"theme_export_palette",arguments:{name:$name,format:.[0]}}}))}'
 }
@@ -439,7 +439,7 @@ appearance_preview() (
         fi
     fi
     jq -cn --arg title "$(theme_title "$_key")" --arg wall "$_label" --arg ref "$(palette_reference "$_key")" --arg picture "$_picture" --argjson full "$([ "$_width" = 1600 ] && echo true || echo false)" \
-        '{title:$title, facts:[$wall,$ref], full:$full} + (if $picture != "" then {picture:$picture} else {say:"Wallpaper preview unavailable"} end)'
+        '{title:$title, facts:[$wall,$ref], full:$full} + (if $picture != "" then {picture:$picture} else {say:"wallpaper preview unavailable"} end)'
 )
 
 # A composition's picture, made without changing the active look: a portrait
@@ -453,8 +453,8 @@ appearance_preview_art() (
     case $_role in
         portrait) _file=$(printf '%s' "$_art" | jq -r '.portrait_file // empty')
             if [ -n "$_file" ]; then _say='its own portrait'; _how=file
-            elif wall_scene "$_wall"; then _say='the scene drawn for a turned screen'; _how=scene
-            elif [ "$(printf '%s' "$_art" | jq -r .portrait)" = drawn ]; then _say='the drawing drawn for a turned screen'; _how=drawn
+            elif wall_scene "$_wall"; then _say='the scene drawn for a portrait screen'; _how=scene
+            elif [ "$(printf '%s' "$_art" | jq -r .portrait)" = drawn ]; then _say='the illustration drawn for a portrait screen'; _how=drawn
             else _say='the art fitted, never cropped'; _how=fit; fi ;;
         panels-2|panels-3) _files=$(printf '%s' "$_art" | jq -r --arg n "${_role#panels-}" '.panels[$n] // [] | .[] | (.landscape // .portrait)')
             if [ -n "$_files" ]; then _say="${_role#panels-} panels, left to right"; _how=strip
@@ -479,7 +479,7 @@ appearance_preview_art() (
                 [ -z "$_land" ] || art_fit "$_land" "$((_h * 9 / 32 * 2))x$_h" "$(art_edges "$_land" "$_ground" "$TMP/edges.png")" "$_made" || : ;;
             strip) set --; for _f in $_files; do set -- "$@" "$_dir/$_f"; done; art_strip "$_made" "$((_h / 2))" "$_ground" "$@" || : ;;
         esac
-        # the poster is wide: a turned screen in it is drawn as a screen, its edge in the muted color, on the ground
+        # the poster is wide: a portrait screen in it is drawn as a screen, its edge in the muted color, on the ground
         if [ "$_role" = portrait ] && [ "${3:-}" != full ] && [ -s "$_made" ]; then
             art_frame "$_made" 960x540 "$_ground" "$(palette_get "$_pal" THEME_MUTED)" "$TMP/theme-art-framed.png" && mv "$TMP/theme-art-framed.png" "$_made" || :
         fi
@@ -491,7 +491,7 @@ appearance_preview_art() (
     fi
     jq -cn --arg title "$(theme_title "$_key")" --arg say "$_say" --arg ref "$(palette_reference "$_key")" --arg picture "$_picture" \
         --argjson full "$([ "${3:-}" = full ] && echo true || echo false)" \
-        '{title: $title, facts: [$say, $ref], full: $full} + (if $picture != "" then {picture: $picture} else {say: "Composition preview unavailable"} end)'
+        '{title: $title, facts: [$say, $ref], full: $full} + (if $picture != "" then {picture: $picture} else {say: "preview unavailable"} end)'
 )
 
 appearance_sections() {   # stdin: the theme section's rows -> the same with the root's six places: the gallery, the wallpaper and the screens, the type, the interface, the colors, your themes
@@ -515,11 +515,11 @@ appearance_sections() {   # stdin: the theme section's rows -> the same with the
         | (if any(.rows[]; .id=="theme:gallery:open" and (.chip|length)>0) then .state=$label else . end)
         | .rows |= map(if .id=="theme:gallery:open" and $active!="none" and (.chip|length)>0
                      then .page="spark-shell://theme/current-wallpaper" | .columns=[$label] else . end)
-        | .rows += [section("wallpaper";"Wallpaper and screens";["theme:wallpaper","theme:show:Moving wallpaper"]),   # the screens of a desktop: none on a Mac
-                    section("type";"Type and glyphs";["theme:show:Text face","theme:show:Text size","theme:show:Glyph family"]),
-                    section("interface";"Interface";["theme:show:Transparency","theme:show:Pointer","theme:show:Words on the bar","theme:show:App icons","theme:show:App spacing","theme:show:Animation"]),
-                    {id:"theme:settings:colors", text:"Colors", sign:"opens", choice:true, columns:[], children:"spark-shell://theme/rows/colors"},
-                    {id:"theme:settings:yours", text:"Your themes", sign:"opens", choice:true, columns:[$yours],
+        | .rows += [section("wallpaper";"wallpaper and screens";["theme:wallpaper","theme:row:wallpaper-motion"]),   # the screens of a desktop: none on a Mac
+                    section("type";"fonts and icons";["theme:row:font","theme:row:text-size","theme:row:icon-set"]),
+                    section("interface";"interface";["theme:row:transparency","theme:row:pointer","theme:row:text-labels","theme:row:app-icons","theme:row:app-spacing","theme:row:dialog-motion"]),
+                    {id:"theme:settings:colors", text:"colors", sign:"opens", choice:true, columns:[], children:"spark-shell://theme/rows/colors"},
+                    {id:"theme:settings:yours", text:"your themes", sign:"opens", choice:true, columns:[$yours],
                      children:"spark-shell://theme/rows/yours"}]'
 }
 # The type page shows each choice as what it is: a typeface installed here by its family's name, so a specimen never lies,

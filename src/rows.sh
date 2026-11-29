@@ -128,36 +128,36 @@ tool_spec_theme() {   # the theme tools
         theme_palette)     _ts=theme _ta='=' _tp=name _tk=${THEME_ENUM_NOW:-$(theme_enum)} _th=i _tt='theme NAME' _td='Use a palette everywhere, a saved theme, a look from the last ten, or none. A near name, heard or typed, is the nearest palette: groove box dark is gruvbox-dark.' ;;
         theme_copy_color)  _ts=theme _ta=copy-color _tp=name _tk=string _te='key:name' _th=f _tt='copy palette color' _td='Copy one hex color from a theme to the clipboard.' ;;
         theme_export_palette) _ts=theme _ta=export-palette _tp=name _tk=string _te="format:$TERM_PALETTE_FORMATS" _th=f _tt='export terminal palette' _td='Save a theme'"'"'s colors for the chosen terminal in the downloads folder.' ;;
-        theme_save)        _ts=theme _ta=save _tp=name _tk=string _tw='a name for this theme' _th=f _tt='theme save NAME' _td='Keep the look in use under a name: the palette, the wallpaper, the face and its size, the glyph family, the animation, the transparency. After the look is made, never before it.' ;;
+        theme_save)        _ts=theme _ta=save _tp=name _tk=string _tw='a name for this theme' _th=f _tt='theme save NAME' _td='Keep the look in use under a name: the palette, the wallpaper, the font and its size, the icon set, the animation, the transparency. After the look is made, never before it.' ;;
         theme_delete)      _ts=theme _ta=delete _tp=name _tk=string _th=dif _tt='theme delete NAME' _td='Delete a theme of yours. Undo brings it back.' ;;
-        theme_export)      _ts=theme _ta=export _tp=name _tk=string _th=f _tt='theme export NAME' _td='A theme as NAME.spark-theme in the downloads folder, to share: its look, colors, pictures (no metadata), loops and reels.' ;;
+        theme_export)      _ts=theme _ta=export _tp=name _tk=string _th=f _tt='theme export NAME' _td='A theme as NAME.spark-theme in the downloads folder, to share: its look, colors, pictures (no metadata), animated wallpapers and reels.' ;;
         theme_install)     _ts=theme _ta=install _tp=path _tk=path _th=f _tt='theme install FILE' _td='A theme file someone shared (NAME.spark-theme): read as data, checked, put in place and used.' ;;
         theme_color)       _ts=theme _ta=color _tp=word _tk='background|text|accent|muted|black|red|green|yellow|blue|magenta|cyan|white|bright-black|bright-red|bright-green|bright-yellow|bright-blue|bright-magenta|bright-cyan|bright-white' _te='color:color' _th=f _tt='theme color WORD COLOR' _td='One of the 20 colors of the theme in use as #rrggbb: a bundled theme changes as a look of its own until it is saved.' ;;
         theme_colors)      _ts=theme _ta=colors _tp=name _tk=string _th=f _tt='theme colors NAME' _td='The theme in use in another theme'"'"'s colors, the rest as it is.' ;;
         theme_pointer)     _ts=theme _ta=pointer _tp=name _tk=string _th=f _tt='theme pointer NAME' _td='The pointer: default, or a cursor theme'"'"'s name and its size in pixels (Adwaita 32).' ;;
         theme_clock)       _ts=theme _ta=clock _tp=to _tk='on|off' _th=f _tt='theme clock ON' _td='The clock over the art on the idle screen and the lock.' ;;
         theme_pair)        _ts=theme _ta=pair _tp=name _tk=string _th=f _tt='theme pair NAME' _td='The theme in use'"'"'s other variant: a theme in the other light, or none.' ;;
-        theme_portrait)    _ts=theme _ta=portrait _tp=path _tk=art _th=f _tt='theme portrait PICTURE' _td='The picture a turned screen shows, or none for the art fitted.' ;;
-        theme_panel)       _ts=theme _ta=panel _tp=n _tk='2|3' _te='path:art' _th=f _tt='theme panel N PICTURE' _td='The picture on the second or third landscape screen from the left, or none; the theme'"'"'s picture leads, and a turned screen shows its portrait.' ;;
-        theme_loop)        _ts=theme _ta=loop _tp=role _tk=string _te='path:art' _th=f _tt='theme loop ROLE LOOP' _td='An MP4 loop for one of the theme'"'"'s own pictures (landscape-1, portrait), or none.' ;;
+        theme_portrait)    _ts=theme _ta=portrait _tp=path _tk=art _th=f _tt='theme portrait PICTURE' _td='The picture a portrait screen shows, or none for the art fitted.' ;;
+        theme_panel)       _ts=theme _ta=panel _tp=n _tk='2|3' _te='path:art' _th=f _tt='theme panel N PICTURE' _td='The picture on the second or third landscape screen from the left, or none; the theme'"'"'s picture leads, and a portrait screen shows its portrait.' ;;
+        theme_loop)        _ts=theme _ta=loop _tp=role _tk=string _te='path:art' _th=f _tt='theme loop ROLE LOOP' _td='An MP4 animated wallpaper for one of the theme'"'"'s own pictures (landscape-1, portrait), or none.' ;;
         theme_reel)        _ts=theme _ta=reel _tp=which _tk='open|close' _te='path:art' _th=f _tt='theme reel WHICH REEL' _td='The dialog'"'"'s own opening or closing for the theme, an animated WebP, or none; with both it plays its own.' ;;
         theme_restore)     _ts=theme _ta=restore _tp=name _tk=string _th=f _tt='theme restore NAME' _td='A deleted theme of yours, back.' ;;
         theme_rename)      _ts=theme _ta=rename _tp=name _tk=string _te='to:name' _th=f _tt='theme rename NAME NEW' _td='Give a theme of yours a new name: its folder, its own files and the config when it is in use.' ;;
-        theme_duplicate)   _ts=theme _ta=duplicate _tp=name _tk=string _te='to:name' _th=f _tt='theme duplicate NAME NEW' _td='Any theme as a new one of yours, to change: its colors, its pictures and loops, its settings.' ;;
+        theme_duplicate)   _ts=theme _ta=duplicate _tp=name _tk=string _te='to:name' _th=f _tt='theme duplicate NAME NEW' _td='Any theme as a new one of yours, to change: its colors, its pictures and animated wallpapers, its settings.' ;;
         theme_back)        _ts=theme _ta=back _th=f _tt='theme back' _td='The look before this one.' ;;   # free: no row carries it, the gate asks the history
         theme_text)        _ts=theme _ta=text _tp=size _tk='bigger|smaller|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40' _th='' _tt='theme text SIZE' _td='The text one size bigger or smaller, or a size from 6 to 40, on every surface.' ;;
-        theme_wallpaper)   _ts=theme _ta=wallpaper _tp=name _tk=string _th=i _tt='theme wallpaper NAME' _td='The wallpaper: one of the drawings, a picture of the theme'"'"'s own by its name, or default (the ground, the palette a shade darker).' ;;
+        theme_wallpaper)   _ts=theme _ta=wallpaper _tp=name _tk=string _th=i _tt='theme wallpaper NAME' _td='The wallpaper: one of the illustrations, a picture of the theme'"'"'s own by its name, or default (the background, the palette a shade darker).' ;;
         theme_wallpaper_color) _ts=theme _ta=wallpaper-color _tp=color _tk=color _th=if _tt='theme wallpaper color COLOR' _td='A plain color as the wallpaper: a name (teal, navy, olive, maroon...) or #rrggbb.' ;;
         theme_wallpaper_picture) _ts=theme _ta=wallpaper-picture _tp=path _tk=path _th=if _tt='theme wallpaper picture PATH' _td='A picture or an MP4 video of yours as the wallpaper.' ;;
-        theme_picture)     _ts=theme _ta=picture _tp=path _tk=path _te="face?:$(look_pick_list face) family?:$(look_pick_list family) animation?:$(look_pick_list animation)" _th=f _tt='theme picture PATH' _td='A theme from a picture of yours: its colors as the palette, the picture as the wallpaper; the face, the glyph family and the animation when the words ask for them (as theme words takes them), else the face and the family in use and the animation the colors suggest.' ;;
-        theme_words)       _ts=theme _ta=words _tp=hue _tk='red|orange|yellow|green|teal|blue|violet|pink|grey' _te="accent:red|orange|yellow|green|teal|blue|violet|pink|grey|same warmth:warm|neutral|cool contrast:soft|normal|high light:dark|light face:$(look_pick_list face) family:$(look_pick_list family) animation:$(look_pick_list animation) drawing:$(look_pick_list drawing) name:text" _th=f _tt='theme words HUE' _td='One whole look for one request: the hue of the ground, the hue of the accent (same when the words name one color), how warm, how much contrast, dark or light; then the parts that fit the words, each weighed, none by habit. face: neon for plain and modern, argon for soft and friendly, xenon for bookish and old, radon for handwritten and playful, krypton for technical and retro. family: star for night skies, space, magic and fine light looks; banner for bold, old, heraldic, sporty or retro looks; stone for calm, plain and solid ones. animation: moon for night, ripple for water and calm, tide for the sea, embers for fire, warmth and autumn, sun for day and summer, flight for wind, sky and spring. drawing: the scene closest to the words. And a short name from the words. A flag or a brand is one step with two hues, never two steps. A picture of yours as the wallpaper stays.' ;;
+        theme_picture)     _ts=theme _ta=picture _tp=path _tk=path _te="face?:$(look_pick_list face) family?:$(look_pick_list family) animation?:$(look_pick_list animation)" _th=f _tt='theme picture PATH' _td='A theme from a picture of yours: its colors as the palette, the picture as the wallpaper; the font, the icon set and the animation when the words ask for them (as theme words takes them), else the font and the icon set in use and the animation the colors suggest.' ;;
+        theme_words)       _ts=theme _ta=words _tp=hue _tk='red|orange|yellow|green|teal|blue|violet|pink|grey' _te="accent:red|orange|yellow|green|teal|blue|violet|pink|grey|same warmth:warm|neutral|cool contrast:soft|normal|high light:dark|light face:$(look_pick_list face) family:$(look_pick_list family) animation:$(look_pick_list animation) drawing:$(look_pick_list drawing) name:text" _th=f _tt='theme words HUE' _td='One whole look for one request: the hue of the background, the hue of the accent (same when the words name one color), how warm, how much contrast, dark or light; then the parts that fit the words, each weighed, none by habit. face: neon for plain and modern, argon for soft and friendly, xenon for bookish and old, radon for handwritten and playful, krypton for technical and retro. family: star for night skies, space, magic and fine light looks; banner for bold, old, heraldic, sporty or retro looks; stone for calm, plain and solid ones. animation: moon for night, ripple for water and calm, tide for the sea, embers for fire, warmth and autumn, sun for day and summer, flight for wind, sky and spring. drawing: the scene closest to the words. And a short name from the words. A flag or a brand is one step with two hues, never two steps. A picture of yours as the wallpaper stays.' ;;
         theme_animation)   _ts=theme _ta=animation _tp=to _tk="next|back|none|$(printf '%s' "$ANIMATION_NAMES" | tr ' ' '|')" _th='' _tt='theme animation NAME' _td='The dialog'"'"'s animation as it opens and closes: one by name, none for no motion, or the next or the one before.' ;;
-        theme_glyphs)      _ts=theme _ta=glyphs _tp=to _tk='signs|words' _th='' _tt='theme glyphs SET' _td='The bar in signs (the default) or in words.' ;;
+        theme_glyphs)      _ts=theme _ta=glyphs _tp=to _tk='signs|words' _th='' _tt='theme glyphs SET' _td='The bar in icons (signs, the default) or in text labels (words).' ;;
         theme_icons)       _ts=theme _ta=icons _tp=to _tk='on|off' _th='' _tt='theme icons ON' _td='Each app shows its icon before its name in home (on, the default), or the names alone.' ;;
         theme_spacing)     _ts=theme _ta=spacing _tp=to _tk='none|groups|rows' _th='' _tt='theme spacing SET' _td='The space around the apps in home where they show icons: none, around the categories (groups, the default), or between the apps too (rows).' ;;
-        theme_face)        _ts=theme _ta=face _tp=to _tk='neon|argon|xenon|radon|krypton' _th='' _tt='theme face NAME' _td='The text'"'"'s face, one of Monaspace'"'"'s five, at the size it has: neon (the default), argon, xenon, radon or krypton.' ;;
-        theme_family)      _ts=theme _ta=family _tp=to _tk='stone|star|banner' _th='' _tt='theme family NAME' _td='The glyph family: the signs of the dialog, the bar'"'"'s gauges and workspaces, and the animations while it waits. stone (the default), star or banner.' ;;
-        theme_motion)      _ts=theme _ta=motion _tp=to _tk='on|off' _th='' _tt='theme motion ON' _td='The wallpaper moving (on), where the drawing has a motion, or still (off, the default).' ;;
+        theme_face)        _ts=theme _ta=face _tp=to _tk='neon|argon|xenon|radon|krypton' _th='' _tt='theme face NAME' _td='The font, one of Monaspace'"'"'s five, at the size it has: neon (the default), argon, xenon, radon or krypton.' ;;
+        theme_family)      _ts=theme _ta=family _tp=to _tk='stone|star|banner' _th='' _tt='theme family NAME' _td='The icon set: the signs of the dialog, the bar'"'"'s gauges and workspaces, and the animations while it waits. stone (the default), star or banner.' ;;
+        theme_motion)      _ts=theme _ta=motion _tp=to _tk='on|off' _th='' _tt='theme motion ON' _td='The wallpaper moving (on), where the illustration has a motion, or still (off, the default).' ;;
         theme_transparency) _ts=theme _ta=transparency _tp=amount _tk='more|less|0|1|2|3|4|5|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40|41|42|43|44|45|46|47|48|49|50' _th='' _tt='theme transparency AMOUNT' _td='The windows more or less transparent, or a percent from 0 (off) to 50.' ;;
         theme_preview)     _ts=theme _ta=preview _tp=name _tk="${THEME_ENUM_NOW:-$(theme_enum)}|off" _th='' _tt='theme preview NAME' _td='A palette on the screen while it is looked at, nothing kept; off puts the one in use back.' ;;
         theme_alpha)       _ts=theme _ta=alpha _tp=value _tk=alpha _th=if _tt='theme alpha N' _td='How solid the windows are, 0 to 1.' ;;
@@ -268,7 +268,7 @@ tool_spec_system() {   # the notifications, storage, power and bar tools
         bar_bottom)        _ts=bar _ta=bottom _th=i _tt='bar bottom' _td='Show the bar at the bottom of the screen.' ;;
         bar_text)          _ts=bar _ta=text _tp=size _tk='auto|bigger|smaller|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40' _th='' _tt='bar text SIZE' _td='The text on the bar one size bigger or smaller, a size from 6 to 40, or auto: the text size, larger on a screen of many pixels.' ;;
         bar_module)        _ts=bar _ta=module _tp=name _tk=$BAR_ENUM_MODULES _te='to:hidden|shown|pinned|gauge' _th=if _tt='bar module NAME' _td='How much of a module the bar shows: hidden, shown as its sign, pinned (the number of a level beside its sign) or gauge (the number and its gauge).' ;;
-        bar_move)          _ts=bar _ta=move _tp=name _tk=$BAR_ENUM_MOVES _te="to?:first|last|left|right|before|after other?:$BAR_ENUM_MOVES" _th=f _tt='bar move NAME' _td='Move a module inside its group, or a group among the groups: first, last, one step left or right, before or after another. The name default puts the shipped order back.' ;;
+        bar_move)          _ts=bar _ta=move _tp=name _tk=$BAR_ENUM_MOVES _te="to?:first|last|left|right|before|after other?:$BAR_ENUM_MOVES" _th=f _tt='bar move NAME' _td='Move a module inside its group, or a group among the groups: first, last, one step left or right, before or after another. The name default resets the order to the default.' ;;
         bar_restore)       _ts=bar _ta=restore _tp=arrangement _tk=string _th=f _tt='bar restore ARRANGEMENT' _td='Put the order of the bar, its hidden modules, its pins and its gauges back as they were.' ;;
         bar_tray)          _ts=bar _ta=tray _tp=state _tk='on|off' _th=i _tt='bar tray STATE' _td='Show the icons apps put in the tray at the end of the bar, or keep them off it; the apps run either way.' ;;
         *) return 1 ;;
@@ -404,7 +404,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
     [ "$1" != theme ] || [ -s "$TMP/theme.type" ] || appearance_type > "$TMP/theme.type"   # what each typeface and family looks like: once for the provider's life
     _pr_type='{}'; [ ! -s "$TMP/theme.type" ] || _pr_type=$(cat "$TMP/theme.type")
     _pr_input='{}'; case $1 in keyboard|mouse|touchpad) _pr_input=$(input_json) ;; esac   # the input settings now, for their rows' steps
-    _pr_mods='{}'; [ "$1" != bar ] || [ -n "$(sparkbar_no_pins pin)" ] || _pr_mods=$(arrange_rows | jq -Rn '[inputs | split("\t") | {key: ("bar:show:" + .[1]), value: {name: .[0], value: .[3], level: (.[4] == "1"), movable: (.[5] == "1")}}] | from_entries') || _pr_mods='{}'   # the bar's modules, by their rows
+    _pr_mods='{}'; [ "$1" != bar ] || [ -n "$(sparkbar_no_pins pin)" ] || _pr_mods=$(arrange_rows | jq -Rn '[inputs | split("\t") | {key: ("bar:row:module-" + .[0]), value: {name: .[0], value: .[3], level: (.[4] == "1"), movable: (.[5] == "1")}}] | from_entries') || _pr_mods='{}'   # the bar's modules, by their rows
     _pr_bar=''; [ "$1" != bar ] || { _pr_bar=$(BAR_TEXT=auto; bar_line_font "$(font_spec)"); _pr_bar=${_pr_bar##* }; _pr_bar=${_pr_bar%px}; _pr_bar=${_pr_bar%%.*}; }   # auto's own size, whatever size is in use
     _asks='[]'
     if [ "$1" = wifi ] && [ -n "$(wifi_tool)" ]; then   # a secured network not saved yet: its password is asked, masked
@@ -430,71 +430,71 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 (if $s == "theme" and ((.group // "") | test("^(dark|light|custom)$")) and $chips[.text] != null then .chip = $chips[.text] else . end)
                 | (if $s == "theme" and ((.group // "") | test("^(dark|light)$")) and (.tool.name // "") == "theme_palette"
                    then .quiet = true | .look = {name: "theme_preview", arguments: {name: .tool.arguments.name}} else . end)   # kept in place, looked at while lit
-                | (if $s == "theme" and .id == "theme:show:Text size" then
+                | (if $s == "theme" and .id == "theme:row:text-size" then
                      ((($size | tonumber? // 12) | if . < 6 then 6 elif . > 40 then 40 else . end) - 6) as $at
                      | .step = {values: [range(6; 41) | tostring | {shown: ., sent: .}], at: $at, set: {name: "theme_text", arguments: {}}, key: "size", words: ["smaller", "bigger"]}
-                   elif $s == "theme" and .id == "theme:show:Transparency" then
+                   elif $s == "theme" and .id == "theme:row:transparency" then
                      (([0, 10, 20, 30, 40, 50] + [$trn]) | unique) as $v
                      | .step = {values: [$v[] | {shown: (if . == 0 then "off" else "\(.)%" end), sent: tostring}], at: ($v | index($trn)), set: {name: "theme_transparency", arguments: {}}, key: "amount", words: ["less", "more"]}
-                   elif $s == "theme" and .id == "theme:show:Words on the bar" then .switch = {on: ($glyphs == "words"), turn_on: {name: "theme_glyphs", arguments: {to: "words"}}, turn_off: {name: "theme_glyphs", arguments: {to: "signs"}}}
-                   elif $s == "theme" and .id == "theme:show:App spacing" then
+                   elif $s == "theme" and .id == "theme:row:text-labels" then .switch = {on: ($glyphs == "words"), turn_on: {name: "theme_glyphs", arguments: {to: "words"}}, turn_off: {name: "theme_glyphs", arguments: {to: "signs"}}}
+                   elif $s == "theme" and .id == "theme:row:app-spacing" then
                      ["none", "groups", "rows"] as $v
                      | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($spacing)) // 1), set: {name: "theme_spacing", arguments: {}}, key: "to", words: ["less", "more"]}
-                   elif $s == "theme" and .id == "theme:show:App icons" then .switch = {on: ($icons == "on"), turn_on: {name: "theme_icons", arguments: {to: "on"}}, turn_off: {name: "theme_icons", arguments: {to: "off"}}}
-                   elif $s == "theme" and .id == "theme:show:Glyph family" then
+                   elif $s == "theme" and .id == "theme:row:app-icons" then .switch = {on: ($icons == "on"), turn_on: {name: "theme_icons", arguments: {to: "on"}}, turn_off: {name: "theme_icons", arguments: {to: "off"}}}
+                   elif $s == "theme" and .id == "theme:row:icon-set" then
                      (["stone", "star", "banner"]) as $v
                      | .step = {values: [$v[] | {shown: ., sent: .} + ($type[.] // {})], at: ($v | index($family) // 0), set: {name: "theme_family", arguments: {}}, key: "to", words: ["back", "next"]}
-                   elif $s == "theme" and .id == "theme:show:Text face" and $face != "" then
+                   elif $s == "theme" and .id == "theme:row:font" and $face != "" then
                      (["neon", "argon", "xenon", "radon", "krypton"]) as $v
-                     | .text = "Typeface" | .step = {values: [$v[] | {shown: ., sent: .} + ($type[.] // {})], at: ($v | index($face)), set: {name: "theme_face", arguments: {}}, key: "to", words: ["back", "next"]}
-                   elif $s == "theme" and .id == "theme:show:Text face" then .text = "Typeface" | .columns = ["yours"]   # a face of your own: no step
-                   elif $s == "theme" and .id == "theme:show:Moving wallpaper" then .text = "Wallpaper motion" | .switch = {on: ($motion == "on"), turn_on: {name: "theme_motion", arguments: {to: "on"}}, turn_off: {name: "theme_motion", arguments: {to: "off"}}}
-                   elif $s == "bar" and .id == "bar:show:Text size" then   # auto first, with its own size, then every size: one list whatever is in use
+                     | .step = {values: [$v[] | {shown: ., sent: .} + ($type[.] // {})], at: ($v | index($face)), set: {name: "theme_face", arguments: {}}, key: "to", words: ["back", "next"]}
+                   elif $s == "theme" and .id == "theme:row:font" then .columns = ["yours"]   # a face of your own: no step
+                   elif $s == "theme" and .id == "theme:row:wallpaper-motion" then .switch = {on: ($motion == "on"), turn_on: {name: "theme_motion", arguments: {to: "on"}}, turn_off: {name: "theme_motion", arguments: {to: "off"}}}
+                   elif $s == "bar" and .id == "bar:row:text-size" then   # auto first, with its own size, then every size: one list whatever is in use
                      (($barsize | tonumber? // 11) | if . < 6 then 6 elif . > 40 then 40 else . end) as $a
                      | ([{shown: "auto \($a)", sent: "auto"}] + [range(6; 41) | tostring | {shown: ., sent: .}]) as $v
                      | .step = {values: $v, at: (($v | map(.sent) | index($bartext)) // 0), set: {name: "bar_text", arguments: {}}, key: "size", words: ["smaller", "bigger"]}
-                   elif $s == "bar" and .id == "bar:show:App icons (the tray)" then .switch = {on: ($tray == "yes"), turn_on: {name: "bar_tray", arguments: {state: "on"}}, turn_off: {name: "bar_tray", arguments: {state: "off"}}}
+                   elif $s == "bar" and .id == "bar:row:tray" then .switch = {on: ($tray == "yes"), turn_on: {name: "bar_tray", arguments: {state: "on"}}, turn_off: {name: "bar_tray", arguments: {state: "off"}}}
                    elif $s == "bar" and $barmods[.id] != null then   # a module: how much of it the bar shows, a value; where it stands, a move (v0.171)
                      $barmods[.id] as $m | (if $m.level then ["hidden", "shown", "pinned", "gauge"] else ["hidden", "shown"] end) as $v
                      | .step = {values: [$v[] | {shown: (if . == "gauge" then "pinned with gauge" else . end), sent: .}], at: (($v | index($m.value)) // 1), set: {name: "bar_module", arguments: {name: $m.name}}, key: "to", words: ["less", "more"]}
                      | (if $m.movable then .place = {up: {name: "bar_move", arguments: {name: $m.name, to: "left"}}, down: {name: "bar_move", arguments: {name: $m.name, to: "right"}}} else . end)
-                   elif ($s == "mouse" or $s == "touchpad") and .id == ($s + ":show:Speed") then   # the speed in words, a value of your own kept among them
+                   elif ($s == "mouse" or $s == "touchpad") and .id == ($s + ":row:speed") then   # the speed in words, a value of your own kept among them
                      ($input[($s | ascii_upcase) + "_SPEED"] | tonumber? // 0) as $cur | (([-1, -0.5, 0, 0.5, 1] + [$cur]) | unique) as $v
                      | .step = {values: [$v[] | {shown: ({"-1": "slowest", "-0.5": "slow", "0": "standard", "0.5": "fast", "1": "fastest"}[tostring] // tostring), sent: tostring}],
                                 at: ($v | index($cur)), set: {name: ($s + "_speed"), arguments: {}}, key: "value", words: ["slower", "faster"], number: true}
-                   elif ($s == "mouse" or $s == "touchpad") and .id == ($s + ":show:Scroll speed") then
+                   elif ($s == "mouse" or $s == "touchpad") and .id == ($s + ":row:scroll-speed") then
                      (["0.5", "1", "1.5", "2", "3"]) as $v
                      | .step = {values: [$v[] | {shown: (if . == "1" then "standard" else . + "x" end), sent: .}], at: (($v | index($input[($s | ascii_upcase) + "_SCROLL_SPEED"])) // 1),
                                 set: {name: ($s + "_scroll_speed"), arguments: {}}, key: "value", words: ["less", "more"]}
-                   elif ($s == "mouse" or $s == "touchpad") and .id == ($s + ":show:Natural scroll") then
+                   elif ($s == "mouse" or $s == "touchpad") and .id == ($s + ":row:natural-scroll") then
                      .switch = {on: ($input[($s | ascii_upcase) + "_SCROLL"] == "on"), turn_on: {name: ($s + "_scroll"), arguments: {state: "on"}}, turn_off: {name: ($s + "_scroll"), arguments: {state: "off"}}}
-                   elif $s == "mouse" and .id == "mouse:show:Acceleration" then
+                   elif $s == "mouse" and .id == "mouse:row:acceleration" then
                      (["adaptive", "flat"]) as $v
                      | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($input.MOUSE_ACCEL)) // 0), set: {name: "mouse_acceleration", arguments: {}}, key: "profile", words: ["back", "next"]}
-                   elif $s == "mouse" and .id == "mouse:show:Primary button" then
+                   elif $s == "mouse" and .id == "mouse:row:primary-button" then
                      (["left", "right"]) as $v
                      | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($input.MOUSE_PRIMARY)) // 0), set: {name: "mouse_primary", arguments: {}}, key: "button", words: ["back", "next"]}
-                   elif $s == "touchpad" and .id == "touchpad:show:Tap to click" then
+                   elif $s == "touchpad" and .id == "touchpad:row:tap-to-click" then
                      .switch = {on: ($input.TOUCHPAD_TAP == "on"), turn_on: {name: "touchpad_tap", arguments: {state: "on"}}, turn_off: {name: "touchpad_tap", arguments: {state: "off"}}}
-                   elif $s == "touchpad" and .id == "touchpad:show:Right click" then
+                   elif $s == "touchpad" and .id == "touchpad:row:right-click" then
                      (["standard", "fingers", "corners"]) as $v
                      | .step = {values: [{shown: "standard", sent: "standard"}, {shown: "two fingers", sent: "fingers"}, {shown: "the corner", sent: "corners"}], at: (($v | index($input.TOUCHPAD_CLICK)) // 0),
                                 set: {name: "touchpad_click", arguments: {}}, key: "method", words: ["back", "next"]}
-                   elif $s == "touchpad" and .id == "touchpad:show:Off while typing" then
+                   elif $s == "touchpad" and .id == "touchpad:row:off-while-typing" then
                      .switch = {on: ($input.TOUCHPAD_TYPING_OFF == "on"), turn_on: {name: "touchpad_typing_off", arguments: {state: "on"}}, turn_off: {name: "touchpad_typing_off", arguments: {state: "off"}}}
-                   elif $s == "touchpad" and .id == "touchpad:show:Off with a mouse in" then
+                   elif $s == "touchpad" and .id == "touchpad:row:off-with-mouse" then
                      .switch = {on: ($input.TOUCHPAD_MOUSE_OFF == "on"), turn_on: {name: "touchpad_mouse_off", arguments: {state: "on"}}, turn_off: {name: "touchpad_mouse_off", arguments: {state: "off"}}}
-                   elif $s == "keyboard" and .id == "keyboard:show:Repeat delay" then
+                   elif $s == "keyboard" and .id == "keyboard:row:repeat-delay" then
                      ($input.KEY_REPEAT_DELAY | tonumber? // 600) as $cur | (([250, 400, 600, 1000] + [$cur]) | unique) as $v
                      | .step = {values: [$v[] | {shown: "\(.) ms", sent: tostring}], at: ($v | index($cur)), set: {name: "keyboard_repeat_delay", arguments: {}}, key: "value", words: ["sooner", "later"], number: true}
-                   elif $s == "keyboard" and .id == "keyboard:show:Repeat rate" then
+                   elif $s == "keyboard" and .id == "keyboard:row:repeat-rate" then
                      ($input.KEY_REPEAT_RATE | tonumber? // 25) as $cur | (([0, 15, 25, 40, 60] + [$cur]) | unique) as $v
                      | .step = {values: [$v[] | {shown: (if . == 0 then "off" else "\(.) a second" end), sent: tostring}], at: ($v | index($cur)), set: {name: "keyboard_repeat_rate", arguments: {}}, key: "value", words: ["slower", "faster"], number: true}
-                   elif $s == "keyboard" and .id == "keyboard:show:Caps Lock" then
+                   elif $s == "keyboard" and .id == "keyboard:row:caps-lock" then
                      (["caps", "control", "escape"]) as $v
                      | .step = {values: [{shown: "Caps Lock", sent: "caps"}, {shown: "Control", sent: "control"}, {shown: "Escape", sent: "escape"}], at: (($v | index($input.KEY_CAPS)) // 0),
                                 set: {name: "keyboard_caps", arguments: {}}, key: "key", words: ["back", "next"]}
-                   elif $s == "keyboard" and .id == "keyboard:show:Compose key" then
+                   elif $s == "keyboard" and .id == "keyboard:row:compose-key" then
                      (["none", "ralt", "menu", "rwin"]) as $v
                      | .step = {values: [{shown: "none", sent: "none"}, {shown: "right Alt", sent: "ralt"}, {shown: "Menu", sent: "menu"}, {shown: "right Super", sent: "rwin"}], at: (($v | index($input.KEY_COMPOSE)) // 0),
                                 set: {name: "keyboard_compose", arguments: {}}, key: "key", words: ["back", "next"]}
@@ -502,7 +502,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                      .more += [{name: "keyboard_remove", arguments: {layout: .text}, said: "remove"}]
                    else . end))
             | (if $s == "theme" then .look_back = {name: "theme_preview", arguments: {name: "off"}}
-                 | .rows += [{id:"theme:gallery:open", text:"The Gallery", sign:"opens", choice:true, columns:[.state],
+                 | .rows += [{id:"theme:gallery:open", text:"the gallery", sign:"opens", choice:true, columns:[.state],
                               children:"spark-shell://theme/rows/gallery", chip:($chips[.state] // [])}]
                else . end)
             | .rows |= map(
@@ -510,8 +510,8 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 elif $s == "keyboard" and (.tool.name // "") == "keyboard_add" then .tool.ask = ["layout"] | .tool.arguments = {}
                 elif $s == "theme" and .id == "theme:picture" then .children = "spark-shell://files/rows" | .pick = {tool: "theme_picture", types: ($types | split(" "))}
                 elif $s == "theme" and .id == "theme:wallpaper" then .children = "spark-shell://theme/rows/wallpapers" | .tool = null
-                elif $s == "theme" and .id == "theme:show:Animation" then .children = "spark-shell://theme/rows/animations" | .tool = null | .columns = [$anim] | .text = "Dialog motion"
-                elif $s == "theme" and .id == "theme:show:Pointer" then .children = "spark-shell://theme/rows/pointers" | .tool = null | .columns = [$pointer]
+                elif $s == "theme" and .id == "theme:row:dialog-motion" then .children = "spark-shell://theme/rows/animations" | .tool = null | .columns = [$anim]
+                elif $s == "theme" and .id == "theme:row:pointer" then .children = "spark-shell://theme/rows/pointers" | .tool = null | .columns = [$pointer]
                 elif ($s == "lan" or $s == "wifi") and (.id | startswith($s + ":network-settings")) then .sign = "opens" | .children = ("spark-shell://" + $s + "/rows/network/" + (.id | split(":network-settings ")[1]))
                 elif $s == "power" and (.columns | length) > 0 then .wide = .columns | .columns = []   # what each does: the status row while lit, a column in a wide list
                 elif $s == "window" and (.tool.name // "") == "window_capture" then .key = ($desktopkeys["desktop.desktop-capture-" + .tool.arguments.what] // null)
@@ -620,9 +620,9 @@ provide_rows_layout() {   # stdin: the layout section's rows -> the same with ea
                 | .tool.said = "open"
               elif $t == "layout_add" then .text = .tool.arguments.name | .group = "also open" | .columns = (if $last == "" then [] else ["suggested for " + $last] end)
               elif $t == "layout_save" and ($f.here.empty != false) then .tool = null | .muted = true
-              elif (.id | startswith("layout:show:none saved")) then
+              elif .id == "layout:row:none-saved" then
                 (.group = "layouts" | .muted = true | .when_model = true | (if $desk then . else .text = "none saved: ask at the prompt" end)),
-                (.id = "layout:show:none" | .text = (if $desk then "none saved: save this workspace to keep one" else "none saved" end) | .group = "layouts" | .muted = true | .when_model = false)
+                (.id = "layout:row:none" | .text = (if $desk then "none saved: save this workspace to keep one" else "none saved" end) | .group = "layouts" | .muted = true | .when_model = false)
               else . end]
           | map(select(.group == "also open")) + map(select(.group != "also open")))'
 }
@@ -662,12 +662,12 @@ provide_wall_rows() {   # -> the wallpaper list as a rows resource: the drawings
         | jq -Rn --arg types "$WALL_MEDIA_TYPES" --arg dir "$THUMB_DIR" --arg tp "$_tp" --arg ground "$_gr" --arg color "$_cc" --arg theme "${THEME:-}" '
             [inputs | split("\u001f") | {id: .[0], sign: .[1], text: .[2], tool: (if .[3] == "" then null else {name: .[3], arguments: (.[4] | fromjson)} end), more: [],
                 columns: ((.[5] // "") | split("|") | .[1:2] | map(select(. != ""))), children: null, group: ((.[5] // "") | split("|") | .[0] | if . == "" or . == null then null else . end)}
-             | if .group == "drawings" then .preview = ($dir + "/" + .text + "-" + $tp + "-960.png") elif .group == "this theme" then .preview = ($dir + "/" + $theme + "-" + .text + "-960.png") else . end   # the names wall_thumbs gives them
-             | if .text == "the ground" then .chip = [$ground] elif .id == ("theme:show:" + .text) and .group == "custom" and $color != "" and .columns == ["a color"] then .chip = [$color] else . end
+             | if .group == "illustrations" then .preview = ($dir + "/" + .text + "-" + $tp + "-960.png") elif .group == "this theme" then .preview = ($dir + "/" + $theme + "-" + .text + "-960.png") else . end   # the names wall_thumbs gives them
+             | if .id == "theme:wallpaper default" then .chip = [$ground] elif .id == ("theme:show:" + .text) and .group == "custom" and $color != "" and .columns == ["a color"] then .chip = [$color] else . end
              | if .id == "theme:wallpaper-color" then .tool.ask = ["color"] | .swatch = (if $color != "" then $color else $ground end) else . end   # the color the picker opens on: the one in use, else the ground
              | if (.tool.name // "") == "theme_wallpaper" then .quiet = true else . end   # a drawing or the ground kept in place, nothing said
              | if .id == "theme:wallpaper-picture" then .children = "spark-shell://files/rows" | .pick = {tool: "theme_wallpaper_picture", types: ($types | split(" "))} else . end]
-            | {title: "Wallpaper", state: "", rows: ., short: []}'
+            | {title: "wallpaper", state: "", rows: ., short: []}'
 }
 provide_wall_thumbs() {   # the wallpaper list's pictures made apart, one maker at a time; where it made one the provider is poked, so its host reads the list again and the picture shows (the first opening drew an empty box until a key was pressed)
     [ -z "$(find "$THUMB_DIR/.making" -mmin +5 2>/dev/null)" ] || lock_drop "$THUMB_DIR/.making"   # a maker that died left its lock
@@ -704,7 +704,7 @@ provide_anim_rows() {   # -> the dialog's motion as a rows resource: the pieces 
             columns: (if .[0] == "none" then ["no motion"] elif .[0] == $paired then ["the palette'"'"'s own"] else [] end)}
           + (if .[1] != "" then {film: .[1]} else {} end)]
         + (if $theme != "" then [reel("open"; "opening"; "open"; $open), reel("close"; "closing"; "close"; $close)] else [] end)
-        | {title: "Dialog motion", state: "", rows: ., short: []}'
+        | {title: "dialog motion", state: "", rows: ., short: []}'
 }
 theme_chips() {   # theme_chips SECTION -> {NAME: [nine colors]}, {} for any other section
     [ "$1" = theme ] || { printf '{}'; return 0; }
@@ -720,7 +720,7 @@ rows_plain() {   # stdin: panel_rows' lines -> the same scrubbed: all of them at
     cat > "$TMP/rows.plain"
     if LC_ALL=C awk '{ sub(/^[^\t]*\t/, "") } /[^ -~\t]/ { odd = 1; exit } END { exit !odd }' "$TMP/rows.plain"; then scrub_text < "$TMP/rows.plain"; else cat "$TMP/rows.plain"; fi
 }
-provide_row_line() {   # provide_row_line SECTION MARK TEXT ACTION [GROUP|COLUMN|DATE|SUFFIX] -> ID US SIGN US TEXT US TOOL US ARGUMENTS US EXTRAS; SUFFIX tells two rows with one step apart. The parts are scrubbed already (rows_plain), not the line: the scrubber drops US
+provide_row_line() {   # provide_row_line SECTION MARK TEXT ACTION [GROUP|COLUMN|DATE|SUFFIX|KEY] -> ID US SIGN US TEXT US TOOL US ARGUMENTS US EXTRAS; SUFFIX tells two rows with one step apart; KEY is a row's own id, SECTION:row:KEY, whatever its words say (v0.176). The parts are scrubbed already (rows_plain), not the line: the scrubber drops US
     case $2 in "$PANEL_DOT") _sg="dot" ;; "$PANEL_RING") _sg="ring" ;; "$PANEL_TICK") _sg="check" ;; "$PANEL_CROSS") _sg="cross" ;; "$PANEL_GO") _sg="opens" ;; *) _sg="blank" ;; esac
     _tx=$3; _ac=$4; _id="$1:$_ac"; _tn=''; _ag='{}'
     if [ "$_ac" = show ]; then _id="$1:show:$_tx"
@@ -732,10 +732,13 @@ provide_row_line() {   # provide_row_line SECTION MARK TEXT ACTION [GROUP|COLUMN
             *) _ag=$(tool_args_json "$_tool" "$_tv") ;;
         esac
     fi
-    _dt=''; _sx=''
-    case ${5:-} in *'|'*'|'*) _dx=${5#*|}; _dx=${_dx#*|}; _dt=${_dx%%|*}; case $_dx in *'|'*) _dx=${_dx#*|}; _sx=${_dx%%|*} ;; esac ;; esac   # the third and fourth fields, no cut: a group alone has no pipe
-    [ -z "$_dt" ] || _id="$_id:$_dt"   # a dated row's id is its own (two reminders may share a name)
-    [ -z "$_sx" ] || _id="$_id:$_sx"
+    _dt=''; _sx=''; _ky=''
+    case ${5:-} in *'|'*'|'*) _dx=${5#*|}; _dx=${_dx#*|}; _dt=${_dx%%|*}; case $_dx in *'|'*) _dx=${_dx#*|}; _sx=${_dx%%|*}; case $_dx in *'|'*) _ky=${_dx#*|} ;; esac ;; esac ;; esac   # the third, fourth and fifth fields, no cut: a group alone has no pipe
+    if [ -n "$_ky" ]; then _id="$1:row:$_ky"
+    else
+        [ -z "$_dt" ] || _id="$_id:$_dt"   # a dated row's id is its own (two reminders may share a name)
+        [ -z "$_sx" ] || _id="$_id:$_sx"
+    fi
     printf '%s\n' "$_id$US$_sg$US$_tx$US$_tn$US$_ag$US${5:-}"
 }
 provide_clock_rows() {

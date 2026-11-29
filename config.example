@@ -25,10 +25,10 @@ DESKTOP=none
 # spark-shell theme face NAME picks one and keeps the size.
 FONT=Monaspace Neon:size=11
 
-# The wallpaper: default is the ground, the palette's background a shade
-# darker than the windows, following the palette; or a picture's full
-# path, or a color as #rrggbb (none, the word before v0.89, is the
-# ground). Over every one the windows stand apart, as transparent as
+# The wallpaper: default is the background, the palette's own color a
+# shade darker than the windows, following the palette; or a picture's
+# full path, or a color as #rrggbb (none, the word before v0.89, is the
+# background). Over every one the windows stand apart, as transparent as
 # ALPHA says. A shipped drawing's name follows the palette: a palette
 # with a drawing of its own brings it, any other has the drawing drawn
 # again in its colors. spark-shell theme wallpaper sets this, and it
@@ -134,7 +134,7 @@ BAR_GAUGES=out
 
 # The order of the bar's status from left to right, a group's modules
 # together: names from pad due media lan bt wifi out mic light kb bat.
-# Empty is the shipped order. A drag on the bar and spark-shell bar
+# Empty is the default order. A drag on the bar and spark-shell bar
 # move set this.
 BAR_ORDER=
 
@@ -280,7 +280,7 @@ DIALOG_SPACING=groups
 # changes it, and a saved theme keeps it.
 BAR_GLYPHS=signs
 
-# The glyph family: stone (the default), star or banner. It sets the
+# The icon set: stone (the default), star or banner. It sets the
 # dialog's signs, the bar's gauges, the frame around a workspace's
 # number, and the animations while the dialog waits. Settings > theme
 # changes it, and a saved theme keeps it. BAR_WORKSPACES, the setting

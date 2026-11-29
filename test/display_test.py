@@ -231,7 +231,7 @@ class Display(unittest.TestCase):
             {"name": "DP-1", "text": "Off one", "x": 0, "y": 0, "w": 0, "h": 0, "on": False, "main": False, "children": ROWS + "/screen/DP-1"}],
             "from the left, the ones off last; a color wallpaper has no picture")
         self.assertEqual([(r["text"], r["columns"], r["sign"], r["children"]) for r in rows["rows"][1:4]],
-                         [("MB16FC", ["1920x1200 · turned"], "opens", ROWS + "/screen/DP-3"),
+                         [("MB16FC", ["1920x1200 · portrait"], "opens", ROWS + "/screen/DP-3"),
                           ("T24i-30", ["1920x1080 · main"], "opens", ROWS + "/screen/HDMI-A-1"), ("Off one", ["off"], "opens", ROWS + "/screen/DP-1")])
         steps = {r["id"]: r["step"] for r in rows["rows"] if "step" in r}
         level = steps["display:brightness"]

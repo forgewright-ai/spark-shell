@@ -183,7 +183,7 @@ idle_clock_end() { { printf '\033[?1003l\033[?25h\033[0m'; [ -z "${_ist:-}" ] ||
 saver_version() { sed -n 's/^VERSION = "\(.*\)".*/\1/p' "$REPO/lib/saver.py" 2>/dev/null; }   # read without python3
 saver_can() { case ${SAVER_CAN_NOW:-} in 1) return 0 ;; 0) return 1 ;; esac; _sver=$(saver_version); [ -n "$_sver" ] && [ "$(python3 "$REPO/lib/saver.py" --version 2>/dev/null)" = "$_sver" ]; }   # a real python3, not a stub
 saver_known() { for _sn in $SAVER_OWN $SAVER_NAMES; do [ "$_sn" != "$1" ] || return 0; done; return 1; }   # saver_known NAME
-saver_words() { case $1 in clock) echo "the clock alone" ;; art) echo "the art, the clock over it" ;; *) echo "the $1 saver" ;; esac; }   # saver_words NAME
+saver_words() { case $1 in clock) echo "the clock alone" ;; art) echo "the art, the clock over it" ;; *) echo "the $1 screensaver" ;; esac; }   # saver_words NAME
 saver_problem() {   # saver_problem NAME -> why not, or nothing
     if ! saver_known "$1"; then echo "saver takes clock, art, spark, starfield or drift"; return 0; fi
     case " $SAVER_OWN " in *" $1 "*) return 0 ;; esac
@@ -243,7 +243,7 @@ idle_restart() {
 idle_words() { if [ "$1" = 0 ]; then echo never; elif [ "$1" = 1 ]; then echo "after 1 minute"; else echo "after $1 minutes"; fi; }   # idle_words MINUTES
 layout_display() {   # layout_display [idle|lock N | saver [NAME] | brightness N|up|down]
     case ${1:-} in
-        '') _sv=''; [ "$DISPLAY_SAVER" = clock ] || _sv=" $PANEL_SEP $DISPLAY_SAVER saver"
+        '') _sv=''; [ "$DISPLAY_SAVER" = clock ] || _sv=" $PANEL_SEP $DISPLAY_SAVER screensaver"
             echo "idle screen $(idle_words "$DISPLAY_IDLE")$_sv $PANEL_SEP lock $(idle_words "$DISPLAY_LOCK")"
             [ "$OS" = Darwin ] || { _b=$(light_get); [ -z "$_b" ] || echo "brightness ${_b%% *}%"; } ;;
         idle|lock) _k=DISPLAY_IDLE; [ "$1" = idle ] || _k=DISPLAY_LOCK

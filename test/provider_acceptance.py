@@ -120,12 +120,12 @@ class Providers(unittest.TestCase):
         gallery = rendered[0]
         rooms = rendered[1:1+len(sections)]
         cards = rendered[1+len(sections):]
-        self.assertEqual((gallery["title"], gallery["state"]), ("The Gallery", "34 works in 6 sections, 1 exhibition"))
-        kept = [r for r in gallery["rows"] if r.get("group") != "Exhibitions"]
+        self.assertEqual((gallery["title"], gallery["state"]), ("the gallery", "34 works in 6 sections, 1 exhibition"))
+        kept = [r for r in gallery["rows"] if r.get("group") != "exhibitions"]
         self.assertEqual([r["text"] for r in kept], [section["title"] for section in sections])
         self.assertTrue(all(r.get("group") == "The Permanent Collection"
                             and not r.get("tool") and not r.get("look") for r in kept))
-        self.assertEqual([(r["text"], r["columns"]) for r in gallery["rows"] if r.get("group") == "Exhibitions"],
+        self.assertEqual([(r["text"], r["columns"]) for r in gallery["rows"] if r.get("group") == "exhibitions"],
                          [("Cinematic Worlds", ["%d works" % len(shows)])])
         for section, entry, room in zip(sections, kept, rooms):
             self.assertEqual(entry["children"], base + "/collection/permanent/" + section["id"])
@@ -171,10 +171,10 @@ class Providers(unittest.TestCase):
         root, section, gallery, detail, nord, photo, full, current = [
             json.loads(replies[q["id"]]["result"]["contents"][0]["text"]) for q in calls]
         groups = [r["text"] for r in root["rows"] if r["id"].startswith("theme:settings:")]
-        self.assertIn("Type and glyphs", groups)
-        self.assertIn("Your themes", groups)
-        self.assertEqual(section["title"], "Type and glyphs")
-        self.assertEqual(next(r["step"]["set"]["name"] for r in section["rows"] if r["text"]=="Glyph family"), "theme_family")
+        self.assertIn("fonts and icons", groups)
+        self.assertIn("your themes", groups)
+        self.assertEqual(section["title"], "fonts and icons")
+        self.assertEqual(next(r["step"]["set"]["name"] for r in section["rows"] if r["id"] == "theme:row:icon-set"), "theme_family")
         self.assertEqual(len(gallery["rows"]), 7, "six sections and Cinematic Worlds")
         self.assertTrue(all(r["page"].startswith(base + "preview/") for r in gallery["rows"]))
         self.assertEqual(detail["rows"][0]["page"], base+"preview/nightswim")
@@ -255,9 +255,9 @@ class Providers(unittest.TestCase):
         opened = [e["title"] for e in curation.get("exhibitions", []) if e["status"] == "open"]
         replies = self.provider("theme", rpc(1, "resources/read", uri=base),
                                 *[rpc(i, "resources/read", uri=base + "/collection/exhibition/" + e) for i, e in enumerate(pending, 2)])
-        self.assertEqual([r["text"] for r in text(replies[1])["rows"] if r.get("group") == "Exhibitions"], opened, "no exhibition before it opens")
+        self.assertEqual([r["text"] for r in text(replies[1])["rows"] if r.get("group") == "exhibitions"], opened, "no exhibition before it opens")
         self.assertTrue(all("error" in replies[i] for i in range(2, 2 + len(pending))))
-        # Cinematic Worlds, open: each work's portrait drawn for a turned screen and its panels for two; Atlas Awakening has
+        # Cinematic Worlds, open: each work's portrait drawn for a portrait screen and its panels for two; Atlas Awakening has
         # loops of its own, The Sounding Gate a still and its own opening and closing, Mars Conquest and The Pilgrim's Vow both,
         # The Late Edition its opening and closing and a still first
         works = [("atlas-awakening", "Atlas Awakening", "moves with moving wallpaper on", "atlas"),
@@ -275,9 +275,9 @@ class Providers(unittest.TestCase):
         for i, (_, work_title, moves, opens) in enumerate(works):
             detail, portrait, panels = [text(replies[2 + 3 * i + n]) for n in range(3)]
             facts = {r["id"]: (r.get("columns") or [None])[0] for r in detail["rows"]}
-            # the page says what it is on its poster (apply's line), and what it brings where it sets it: the wallpaper by its
-            # role, moving where its picture has a loop (none on a Mac, which has no desktop), the dialog's motion its own
-            wall = None if sys.platform == "darwin" else "Landscape 1" + (", moving" if moves.startswith("moves") else "")
+            # the page says what it is on its poster (apply's line), and what it includes where it sets it: the wallpaper by
+            # its role, moving where its picture has a loop (none on a Mac, which has no desktop), the dialog's motion its own
+            wall = None if sys.platform == "darwin" else "landscape 1" + (", moving" if moves.startswith("moves") else "")
             self.assertEqual((detail["title"], detail["rows"][0]["line"], facts.get("theme:detail:wallpaper"), facts["theme:detail:motion"]),
                              (work_title, "cinematic illustration \u00b7 dark", wall, "its own" if opens == "own" else opens))
             self.assertFalse([r for r in detail["rows"] if (r.get("columns") or [""])[0] == "keep current"], "nothing a theme leaves alone is listed")
@@ -296,14 +296,14 @@ class Providers(unittest.TestCase):
         self.assertEqual(home["state"], "34 works in 6 sections, 1 exhibition")
         entry = next(r for r in home["rows"] if r["id"] == "theme:room:exhibition:study")
         self.assertEqual((entry["group"], entry["columns"], entry["line"], entry["children"]),
-                         ("Exhibitions", ["2 works"], "A test exhibition.", base + "/collection/exhibition/study"))
+                         ("exhibitions", ["2 works"], "A test exhibition.", base + "/collection/exhibition/study"))
         self.assertEqual(entry["page"], "spark-shell://theme/preview/nord")
         self.assertEqual([(r["text"], r["group"]) for r in show["rows"]], [("Nord", "on view"), ("Dracula", "supporting")])
         lead = next(r for r in home["rows"] if r["id"] == "theme:room:permanent:" + section["id"])
         self.assertEqual(lead["page"], "spark-shell://theme/preview/nord")
         self.assertEqual(room["rows"][-1]["text"], "Dracula")
         self.assertEqual(room["rows"][-1]["group"], "supporting")
-        # a work's details: its family, its other variant as a link, its compositions; nothing applied
+        # a work's details: its family, its other variant as a link, its wallpaper per screen; nothing applied
         replies = self.provider("theme", rpc(1, "resources/read", uri=base + "/core-tokyonight-day"),
                                 rpc(2, "resources/read", uri=base + "/core-tokyonight-day/art"),
                                 rpc(3, "resources/read", uri="spark-shell://theme/preview/core-tokyonight-day/portrait"),
@@ -323,7 +323,7 @@ class Providers(unittest.TestCase):
         self.assertEqual([r["columns"] for r in art["rows"]], [["landscape"], ["its own composition"], ["its second landscape"]])
         self.assertTrue(all(not r.get("tool") and not r.get("look") and r["page"].startswith("spark-shell://theme/preview/core-tokyonight-day")
                             for r in art["rows"]))
-        self.assertEqual(portrait["facts"][0], "the drawing drawn for a turned screen")
+        self.assertEqual(portrait["facts"][0], "the illustration drawn for a portrait screen")
         self.assertIn("error", replies[4], "no panels for three screens are claimed for a work that has two landscapes")
         self.assertIn("error", replies[5])
         self.assertEqual(config.read_text(), before)

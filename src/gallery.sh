@@ -137,7 +137,7 @@ theme_gallery() {   # theme_gallery -- what the gallery's release offers: the th
         for _gn in $_gt; do
             _gd=$TMP/gallery.row; rm -rf "$_gd"; mkdir -p "$_gd"; gallery_blob "themes/$_gn/look.env" 8192 "$_gd/look.env" >/dev/null || continue
             _gl=''; for _gk in FACE GLYPH_FAMILY ANIMATION; do _gv=$(look_get "$_gd" "$_gk"); case $_gk:$_gv in FACE:*) look_pick_ok face "$_gv" || _gv='?' ;; GLYPH_FAMILY:*) look_pick_ok family "$_gv" || _gv='?' ;; ANIMATION:*) case " none $ANIMATION_NAMES " in *" $_gv "*) ;; *) _gv='?' ;; esac ;; esac; _gl="$_gl, ${_gv:-?}"; done
-            _gv=$(look_get "$_gd" WALLPAPER); case $_gv in picture) _gv='a picture' ;; ''|default) _gv='the ground' ;; *) hex_rgb "$_gv" >/dev/null || wall_shipped "$_gv" || _gv='?' ;; esac
+            _gv=$(look_get "$_gd" WALLPAPER); case $_gv in picture) _gv='a picture' ;; ''|default) _gv='the background' ;; *) hex_rgb "$_gv" >/dev/null || wall_shipped "$_gv" || _gv='?' ;; esac
             _gi=''; [ -z "$(look_get "$PALETTE_DIR/$_gn" GALLERY)" ] || _gi=", installed"
             printf '  %-20s %s%s\n' "$_gn" "${_gl#, }, $_gv" "$_gi"
         done

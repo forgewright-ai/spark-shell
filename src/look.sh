@@ -200,7 +200,7 @@ wall_follow() {   # draws the wallpaper in the palette in use when missing, or a
         [ -f "$WALLPAPER" ] || return 0   # gone: the render says it is missing
         [ "$MODE" != dry ] || { row would wallpaper "$(file_named "$WALLPAPER"): its first frame as the still"; return 0; }
         if wall_video_make "$WALLPAPER"; then wall_load; EXPR=$(render_expr)
-        elif command -v mpv >/dev/null 2>&1; then row todo wallpaper "$(file_named "$WALLPAPER"): no frame of it could be drawn, the ground instead"
+        elif command -v mpv >/dev/null 2>&1; then row todo wallpaper "$(file_named "$WALLPAPER"): no frame of it could be drawn, the background instead"
         else row todo wallpaper "$(file_named "$WALLPAPER"): mpv draws its first frame, and it is not installed (spark-shell on desktop installs it)"; fi
         return 0
     fi

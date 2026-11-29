@@ -11,7 +11,7 @@ SYSTEM_CHECK_FRESH=10                # a check younger than this many seconds is
 system_label() {   # system_label NAME -> the plain name of a check row
     case $1 in
         rc) echo 'shell startup' ;; tools) echo programs ;; terminfo) echo terminal ;; look) echo 'config files' ;;
-        font) echo 'console font' ;; quiet) echo 'boot messages' ;; saver) echo 'screen saver' ;; mcp) echo 'spark tools' ;;
+        font) echo 'console font' ;; quiet) echo 'boot messages' ;; saver) echo 'screensaver' ;; mcp) echo 'spark tools' ;;
         login) echo 'login screen' ;; bar) echo 'status line' ;; top) echo bar ;; storage) echo drives ;; notify) echo notifications ;;
         semantic) echo 'semantic search' ;;
         *) printf '%s\n' "$1" ;;

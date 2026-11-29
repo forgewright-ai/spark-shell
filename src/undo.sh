@@ -33,12 +33,12 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
         theme:text|theme:font) case $_arg in bigger) printf 'text smaller\ttext smaller\n' ;; smaller) printf 'text bigger\ttext bigger\n' ;; *) printf 'text %s\ttext %s\n' "$(look_font_size)" "$(look_font_size)" ;; esac ;;
         theme:alpha|theme:transparency|theme:see-through) printf 'alpha %s\ttransparency %s%%\n' "$ALPHA" "$(transparency_of "$ALPHA")" ;;
         theme:animation) printf 'animation %s\tanimation %s\n' "$(anim_now)" "$(anim_now)" ;;
-        theme:glyphs) printf 'glyphs %s\tthe bar in %s\n' "$BAR_GLYPHS" "$BAR_GLYPHS" ;;
+        theme:glyphs) _tlw=off; [ "$BAR_GLYPHS" != words ] || _tlw=on; printf 'glyphs %s\ttext labels %s\n' "$BAR_GLYPHS" "$_tlw" ;;
         theme:icons) printf 'icons %s\tapp icons %s\n' "$DIALOG_ICONS" "$DIALOG_ICONS" ;;
         theme:spacing) printf 'spacing %s\tapp spacing %s\n' "$DIALOG_SPACING" "$DIALOG_SPACING" ;;
-        theme:family) printf 'family %s\tglyph family %s\n' "$GLYPH_FAMILY" "$GLYPH_FAMILY" ;;
-        theme:face) _fw=$(face_word "${FONT%%:*}") && printf 'face %s\ttext in %s\n' "$_fw" "$_fw" ;;   # a face of your own: no inverse
-        theme:motion) printf 'motion %s\tmoving wallpaper %s\n' "$WALLPAPER_MOTION" "$WALLPAPER_MOTION" ;;
+        theme:family) printf 'family %s\ticon set %s\n' "$GLYPH_FAMILY" "$GLYPH_FAMILY" ;;
+        theme:face) _fw=$(face_word "${FONT%%:*}") && printf 'face %s\tfont %s\n' "$_fw" "$_fw" ;;   # a face of your own: no inverse
+        theme:motion) printf 'motion %s\twallpaper motion %s\n' "$WALLPAPER_MOTION" "$WALLPAPER_MOTION" ;;
         window:close|window:focus|window:capture|window:restore) ;;   # no inverse
         window:move) _n=$(win_facts | jq -r --argjson i "${_arg%% *}" '.windows[] | select(.id == $i) | .ws'); [ -z "$_n" ] || [ "$_n" -lt 1 ] || printf 'move %s to=%s\tback on workspace %s\n' "${_arg%% *}" "$_n" "$_n" ;;
         window:place) _n=$(win_facts | jq -r --argjson i "${_arg%% *}" '.windows[] | select(.id == $i) | .placed | if . == "full screen" then "full" else . end'); [ -z "$_n" ] || printf 'place %s how=%s\tas it was\n' "${_arg%% *}" "$_n" ;;
