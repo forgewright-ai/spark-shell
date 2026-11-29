@@ -121,10 +121,10 @@ def apart(p, q):
 
 
 def band_glyphs(all_ink):
-    """A band's parts: the single characters (the buttons and the mic) and what follows them (the bars, the title)."""
-    marks = [c for c in all_ink if c[1] <= 14]
-    rest = [c for c in all_ink if c[1] > 14]
-    return marks, rest
+    """A band's parts: the single characters (the buttons and the mic) and what follows them (the bars, the title). The
+    single characters end where the title begins: a letter of it the box cuts at its end is the title's."""
+    first = next((i for i, c in enumerate(all_ink) if c[1] > 14), len(all_ink))
+    return all_ink[:first], all_ink[first:]
 
 
 STUB = """#!/bin/sh
