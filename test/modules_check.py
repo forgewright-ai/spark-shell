@@ -146,6 +146,9 @@ def main():
             hit = names_elsewhere(MODULE_TEXT[name], pattern) if name != keeper else []
             if hit:
                 problems.append("names: %s names %s; only %s may" % (name, " ".join(hit), keeper))
+    hit = names_elsewhere(MODULE_TEXT["compositor"], APP_NAMED)
+    if hit:
+        problems.append("names: compositor names %s; it speaks for the compositor and names no app" % " ".join(hit))
     for path in sorted(glob.glob(os.path.join(REPO, "lib", "*.py"))):
         if os.path.basename(path) == "compositor.py":
             continue
@@ -211,6 +214,7 @@ NAMED = {   # the module that may name a program and its variables; every other 
     "compositor": r"swaymsg|swaylock|swayidle|swaybg|grim|slurp|wl-copy|wl-paste|wtype|SWAYSOCK",
     "terminal": r"foot|footclient",
 }
+APP_NAMED = r"MOZ_[A-Z_]+|GTK_[A-Z_]+|GDK_[A-Z_]+|QT_[A-Z_]+|ELECTRON_[A-Z_]+|[Ff]irefox|[Mm]ozilla|[Cc]hromium|[Cc]hrome"   # an app's switch or name: the compositor module names none (v0.176)
 HELPER_NAMED = r"swaymsg|swaylock|swayidle|swaybg|grim|slurp|wl-copy|wl-paste|SWAYSOCK|footclient|which\(\"foot\"\)|(?<![A-Za-z0-9_])\[\"foot\""   # lib/*.py: compositor.py alone; foot is an English word too
 
 

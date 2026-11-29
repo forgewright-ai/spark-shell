@@ -3459,9 +3459,7 @@ rc=0; out=$(TEST_TTY=/dev/pts/3 XDG_VTNR=1 env -u WAYLAND_DISPLAY PATH="$H/lx:$P
 rc=0; out=$(TEST_TTY=/dev/tty2 env -u XDG_VTNR -u WAYLAND_DISPLAY -u XDG_RUNTIME_DIR TMPDIR="$H/tmp/" PATH="$H/lx:$PATH" sh "$SH" desktop 2>&1) || rc=$?
 rd=$H/tmp/$(id -u)-runtime-dir
 [ "$rc" = 0 ] && grep -qx "XDG_RUNTIME_DIR=$rd" "$slog" && ok "desktop: by hand on tty2 with no XDG_VTNR, sway starts" || bad "desktop tty2" "rc=$rc $out $(cat "$slog" 2>&1)"
-grep -qx 'MOZ_GTK_TITLEBAR_DECORATION=none' "$slog" && ok "desktop: the session tells Firefox its window is decorated, so it draws no title bar and no round corners of its own (v0.148.1)" || bad "desktop firefox decoration" "$(cat "$slog" 2>&1)"
-TEST_TTY=/dev/tty2 MOZ_GTK_TITLEBAR_DECORATION=client env -u XDG_VTNR -u WAYLAND_DISPLAY -u XDG_RUNTIME_DIR TMPDIR="$H/tmp/" PATH="$H/lx:$PATH" sh "$SH" desktop >/dev/null 2>&1 || :
-grep -qx 'MOZ_GTK_TITLEBAR_DECORATION=client' "$slog" && ok "desktop: a person's own value for it stays" || bad "desktop firefox decoration, own value" "$(cat "$slog" 2>&1)"
+grep -qx 'MOZ_GTK_TITLEBAR_DECORATION=' "$slog" && ok "desktop: the session names no app: no Firefox switch in sway's environment (v0.176)" || bad "desktop names no app" "$(cat "$slog" 2>&1)"
 [ -d "$rd" ] && [ ! -L "$rd" ] && [ "$(ls -ld "$rd" | cut -c1-10)" = drwx------ ] && [ "$(ls -ldn "$rd" | awk '{print $3}')" = "$(id -u)" ] \
     && ok "desktop: no XDG_RUNTIME_DIR, a private one made under TMPDIR (0700, yours) and handed to sway" || bad "runtime dir" "$(ls -ld "$rd" 2>&1)"
 chmod 0755 "$rd"
