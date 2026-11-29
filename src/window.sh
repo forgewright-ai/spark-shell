@@ -497,7 +497,7 @@ layout_window_restore() {   # layout_window_restore [ID [SCREEN]] -- the window 
             [ -n "$_da" ] || _da=$(jq -r '[.. | objects | select(.type == "workspace" and .name != "__i3_scratch") | select([.. | objects | select(.focused == true)] | length > 0)][0].rect // empty
                 | "\(.x) \(.y) \(.width) \(.height)"' "$TMP/tree" 2>/dev/null)
             # the pad has the keyboard, so no window or workspace has the focus: the screen the compositor's focus is on, where the window shows
-            [ -n "$_da" ] || { _dfn=$(wm_outputs | jq -r '[.[] | select(.focused)][0].name // empty' 2>/dev/null); [ -z "$_dfn" ] || _da=$(layout_output_area "$_dfn"); }
+            [ -n "$_da" ] || { _dfn=$(wm_outputs | jq -r '[.[] | select(.focused)][0].name // empty' 2>/dev/null) || _dfn=''; [ -z "$_dfn" ] || _da=$(layout_output_area "$_dfn"); }
             [ -n "$_da" ] || refuse "no workspace has the focus"
             # shellcheck disable=SC2046,SC2086   # four numbers, split on purpose
             set -- $(layout_window_at "$_dk" $_da)
@@ -533,18 +533,18 @@ LAYOUT_TAP_CS=30   # hundredths of a second between a pair's two taps, as each r
 layout_tap_file() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-window.tap"; }
 layout_tap_now() { awk '{ printf "%d\n", $1 * 100 }' /proc/uptime 2>/dev/null || echo 0; }   # hundredths of a second since boot: a clock no one sets
 layout_tap_read() {   # after the tree was read: _town who has the keyboard (win:ID, or pad:ID:SCREEN, the entry picked), _tout its screen, _ttopo the screens as they stand; false when no one has it
-    _ttopo=$(wm_outputs | jq -r '[.[] | select(.active) | "\(.name)@\(.rect.x),\(.rect.y),\(.rect.width),\(.rect.height)"] | join(";")' 2>/dev/null)
+    _ttopo=$(wm_outputs | jq -r '[.[] | select(.active) | "\(.name)@\(.rect.x),\(.rect.y),\(.rect.width),\(.rect.height)"] | join(";")' 2>/dev/null) || _ttopo=''
     if _tpo=$(winpad_owns); then
         # shellcheck disable=SC2086   # SCREEN ID EDGE, split on purpose
         set -- $_tpo
         _town="pad:$2:$1"; _tout=$1; return 0
     fi
-    _tw=$(jq -r '[.nodes[]? | select(.type == "output") | .name as $o | .. | objects | select(.focused? == true and (.type == "con" or .type == "floating_con")) | "\(.id) \($o)"][0] // empty' "$TMP/tree" 2>/dev/null)
+    _tw=$(jq -r '[.nodes[]? | select(.type == "output") | .name as $o | .. | objects | select(.focused? == true and (.type == "con" or .type == "floating_con")) | "\(.id) \($o)"][0] // empty' "$TMP/tree" 2>/dev/null) || _tw=''
     [ -n "$_tw" ] || return 1
     _town="win:${_tw%% *}"; _tout=${_tw#* }
 }
 layout_tap_toward() {   # layout_tap_toward DIR -> the screen that way from the owner's, or nothing
-    _tr=$(wm_outputs | jq -r --arg n "$_tout" '.[] | select(.name == $n) | "\(.rect.x) \(.rect.y) \(.rect.width) \(.rect.height)"' 2>/dev/null)
+    _tr=$(wm_outputs | jq -r --arg n "$_tout" '.[] | select(.name == $n) | "\(.rect.x) \(.rect.y) \(.rect.width) \(.rect.height)"' 2>/dev/null) || _tr=''
     [ -z "$_tr" ] || layout_output_toward "$1" $_tr
 }
 layout_tap_single() {   # layout_tap_single DIR OWNER SCREENS -- a tap's own press, for the owner it was made for, while it still has the keyboard and the screens stand as they did

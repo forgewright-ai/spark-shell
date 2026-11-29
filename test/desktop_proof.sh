@@ -105,7 +105,7 @@ for b in $(swaymsg -t get_bar_config | jq -r '.[]'); do swaymsg -t get_bar_confi
 
 echo "== a terminal the keys place: its frame on every side, none of the ground inside it, the same window at each press (v0.148.1)"
 # foot cuts a floating window to whole cells from 1.17 on unless foot.ini says not to. The window then differed with each
-# press: Super+Ctrl+Up shrank it to the terminal's size, and Up again put it back at its place with the ground
+# press: the fill key shrank it to the terminal's size, and the fill key again put it back at its place with the ground
 # showing in what the terminal left, or its frame covered. An older foot has no such line to take.
 fv=$(foot --version 2>/dev/null | sed -n 's/^foot version: \([0-9]*\)\.\([0-9]*\).*/\1 \2/p'); set -- ${fv:-0 0}
 if [ "$1" -gt 1 ] || [ "$2" -ge 17 ]; then
@@ -124,7 +124,7 @@ if [ "$1" -gt 1 ] || [ "$2" -ge 17 ]; then
     bleed=''
     for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do swaymsg -t get_tree | jq -e '.. | objects | select(.app_id? == "proof-new")' >/dev/null 2>&1 && break; sleep 1; done
     sizes=''
-    for place in up up left left; do
+    for place in max max left left; do   # the same place twice: max sends its command again; Left on the left half is the table's stay (v0.175)
         sh "$REPO/spark-shell" desktop window "$place" > "$HOME/window.out" 2>&1 || { cat "$HOME/window.out"; echo "FAIL: desktop window $place"; exit 1; }
         box=''
         for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do

@@ -137,7 +137,7 @@ winpad_look() { winpad_pid >/dev/null 2>&1 || return 0; wm_tick spark-winpad.loo
 # each screen (edge SCREEN top|bottom|left|right|none), the keyboard while it has it (keys SCREEN ID EDGE, the window
 # its picked entry stands for), and the last order it carried out (done TOKEN)
 winpad_edge_on() {   # winpad_edge_on SCREEN -> the edge the pad stands at there, as the running pad says, else as the config has it; none for a pad set free
-    _wed=''; ! winpad_pid >/dev/null || _wed=$(awk -v o="$1" '$1 == "edge" && $2 == o { print $3; exit }' "$(winpad_state)" 2>/dev/null)
+    _wed=''; ! winpad_pid >/dev/null || _wed=$(awk -v o="$1" '$1 == "edge" && $2 == o { print $3; exit }' "$(winpad_state)" 2>/dev/null) || _wed=''
     case $_wed in top|bottom|left|right|none) printf '%s\n' "$_wed"; return 0 ;; esac
     case $WINPAD_PLACE in
         bar) _wed=bottom; ! sparkbar_draws || _wed=$(bar_place); case $_wed in top|bottom) ;; *) _wed=bottom ;; esac ;;   # with no bar of spark's the pad stands at the bottom's middle
@@ -146,10 +146,10 @@ winpad_edge_on() {   # winpad_edge_on SCREEN -> the edge the pad stands at there
     esac
     printf '%s\n' "$_wed"
 }
-winpad_owns() { winpad_pid >/dev/null || return 1; _wow=$(awk '$1 == "keys" && NF == 4 { print $2, $3, $4; exit }' "$(winpad_state)" 2>/dev/null); [ -n "$_wow" ] && printf '%s\n' "$_wow"; }   # -> "SCREEN ID EDGE" while the pad has the keyboard; false when it has not
+winpad_owns() { winpad_pid >/dev/null || return 1; _wow=$(awk '$1 == "keys" && NF == 4 { print $2, $3, $4; exit }' "$(winpad_state)" 2>/dev/null) || _wow=''; [ -n "$_wow" ] && printf '%s\n' "$_wow"; }   # -> "SCREEN ID EDGE" while the pad has the keyboard; false when it has not
 winpad_order() {   # winpad_order WORDS -- the running pad told (keys.ID, step.DIR, release) and waited for until it says it did, a second at most; false when none runs or it did not answer
     winpad_pid >/dev/null || return 1
-    _wot=$$x$(awk '{ printf "%d", $1 * 100 }' /proc/uptime 2>/dev/null)
+    _wot=$$x$(awk '{ printf "%d", $1 * 100 }' /proc/uptime 2>/dev/null || echo 0)
     wm_tick "spark-winpad.$1.$_wot" >/dev/null 2>&1 || return 1
     _woi=0; until grep -qx "done $_wot" "$(winpad_state)" 2>/dev/null; do _woi=$((_woi + 1)); [ "$_woi" -lt 50 ] || return 1; sleep 0.02; done
 }
