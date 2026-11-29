@@ -13,6 +13,7 @@ pub const RUN_COMMAND: u32 = 0;
 pub const SUBSCRIBE: u32 = 2;
 pub const GET_OUTPUTS: u32 = 3;
 pub const GET_TREE: u32 = 4;
+pub const GET_VERSION: u32 = 7;
 /// An event's type: the high bit and the event's number.
 pub const EVENT_WORKSPACE: u32 = 0x8000_0000;
 pub const EVENT_OUTPUT: u32 = 0x8000_0001;
@@ -235,10 +236,25 @@ pub fn subscribe(kinds: &[&str]) -> io::Result<UnixStream> {
     Ok(s)
 }
 
+/// Whether this sway draws a title's characters at whole pixels, `version` its get_version answer: sway before 1.10
+/// rounds each one, 1.10 and later place them in parts of a pixel. An answer it cannot read is a sway of today.
+pub fn rounds_glyphs(version: &Value) -> bool {
+    let n = |k: &str| version.get(k).and_then(Value::as_u64);
+    matches!((n("major"), n("minor")), (Some(0), _) | (Some(1), Some(0..=9)))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::os::unix::net::UnixListener;
+
+    #[test]
+    fn sway_before_1_10_draws_a_title_at_whole_pixels() {
+        let v = |major: u64, minor: u64| serde_json::json!({"major": major, "minor": minor, "patch": 0});
+        assert!(rounds_glyphs(&v(1, 7)) && rounds_glyphs(&v(1, 9)));
+        assert!(!rounds_glyphs(&v(1, 10)) && !rounds_glyphs(&v(1, 12)) && !rounds_glyphs(&v(2, 0)));
+        assert!(!rounds_glyphs(&serde_json::json!({})));
+    }
 
     #[test]
     fn the_window_keys_orders_read_whole_or_not_at_all() {

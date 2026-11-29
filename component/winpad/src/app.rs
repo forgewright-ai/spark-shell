@@ -337,6 +337,8 @@ pub struct App {
     history: History,
     /// The width of one character of a title, in the title's font.
     cell: f64,
+    /// sway draws a title's characters at whole pixels (before 1.10): the cell is measured so.
+    rounded: bool,
     /// Until when the tree is read every tick: two seconds after an event, since a move that follows sends none.
     burst_until: Option<Instant>,
     /// The screen changes counted: a refit runs for the last one only.
@@ -370,7 +372,7 @@ impl App {
         handle: LoopHandle<'static, App>,
         lib: Lib,
         cfg: Config,
-        ipc: Ipc,
+        mut ipc: Ipc,
         keys: bool,
     ) -> Result<App, String> {
         let compositor = CompositorState::bind(globals, qh).map_err(|e| format!("the compositor has no wl_compositor: {e}"))?;
@@ -378,7 +380,8 @@ impl App {
         let shm = Shm::bind(globals, qh).map_err(|e| format!("the compositor has no wl_shm: {e}"))?;
         let pool = SlotPool::new(1 << 20, &shm).map_err(|e| format!("shared memory: {e}"))?;
         let fonts = Fonts::new(&lib, &cfg.look.font);
-        let cell = cell_of(&lib, &fonts);
+        let rounded = ipc.request(crate::sway::GET_VERSION, "").is_ok_and(|v| crate::sway::rounds_glyphs(&v));
+        let cell = cell_of(&lib, &fonts, rounded);
         let m = Metrics {
             gap: cfg.gap,
             ..Metrics::for_text(fonts.px)
@@ -436,6 +439,7 @@ impl App {
             voice: Mic::default(),
             history: History::default(),
             cell,
+            rounded,
             burst_until: None,
             screens_gen: 0,
             written: None,
@@ -702,7 +706,7 @@ impl App {
         if look.font != self.cfg.look.font {
             let fonts = Fonts::new(&self.lib, &look.font);
             std::mem::replace(&mut self.fonts, fonts).free(&self.lib);
-            self.cell = cell_of(&self.lib, &self.fonts);
+            self.cell = cell_of(&self.lib, &self.fonts, self.rounded);
             self.m = Metrics {
                 gap: self.cfg.gap,
                 ..Metrics::for_text(self.fonts.px)
@@ -2041,12 +2045,16 @@ impl App {
 }
 
 /// One character of a title, from the buttons' nine in the title's own font.
-fn cell_of(lib: &Lib, fonts: &Fonts) -> f64 {
+fn cell_of(lib: &Lib, fonts: &Fonts, rounded: bool) -> f64 {
     let mut probe = [0u8; 4 * 8 * 8];
-    // sway draws a title's characters at their own widths, in parts of a pixel: measured rounded, a cell of 8.27
-    // pixels read 8, and across a wide band that put tile-or-float past the band's end, where sway cut it (v0.176.2).
-    // Over 180 characters the whole pixels the measure gives are a few hundredths of one a cell
-    Canvas::new(lib, fonts, &mut probe, 8, 8, 32, 1.0).map_or(fonts.px * 0.6, |c| c.measure_unrounded(&crate::buttons::GLYPHS.repeat(20)) / 180.0)
+    // measured as sway draws a title: since 1.10 each character at its own width, in parts of a pixel, where a cell of
+    // 8.27 pixels measured rounded read 8 and across a wide band put tile-or-float past the band's end, where sway cut
+    // it (v0.176.2). Over 180 characters the whole pixels the measure gives are a few hundredths of one a cell
+    let line = crate::buttons::GLYPHS.repeat(20);
+    Canvas::new(lib, fonts, &mut probe, 8, 8, 32, 1.0).map_or(
+        fonts.px * 0.6,
+        |c| if rounded { c.measure(&line, false) } else { c.measure_unrounded(&line) } / 180.0,
+    )
 }
 
 /// The resize pointer for a grip: the side or the corner it moves.

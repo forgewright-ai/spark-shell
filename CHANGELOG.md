@@ -4,9 +4,10 @@
 
 - Tile-or-float stands at the right end of every title, as far from the
   right border as close is from the left. The voice bars sit before it.
-- The pad measures a title's character as sway draws it, in parts of a
-  pixel. Rounded to whole pixels, a wide window's title ran past its band
-  and sway cut its last button.
+- The pad measures a title's character as sway draws it: in parts of a
+  pixel on sway 1.10 and later, in whole pixels before. Measured rounded
+  on a newer sway, a wide window's title ran past its band and sway cut
+  its last button.
 - The pad is 0.176.2.
 
 ## v0.176.1
