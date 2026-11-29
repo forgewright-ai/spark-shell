@@ -64,7 +64,10 @@ winpad_pid_in() {   # winpad_pid_in LOCK -> the pid in LOCK when it runs; false 
     _pdp=''; read -r _pdp 2>/dev/null < "$_pdl" || [ -n "$_pdp" ] || return 1   # a pid with no new line after it is read too
     case $_pdp in ''|*[!0-9]*) return 1 ;; esac
     kill -0 "$_pdp" 2>/dev/null || return 1
-    [ ! -r "/proc/$_pdp/cmdline" ] || tr '\0' ' ' < "/proc/$_pdp/cmdline" | grep -q 'spark-\(win\)\{0,1\}pad' || return 1
+    _pdcm=''; { read -r _pdcm < "/proc/$_pdp/comm"; } 2>/dev/null || :
+    case $_pdcm in spark-winpad|spark-pad) ;; *)   # the name the kernel keeps, read with no program run; else its command line, a build under another name
+        [ ! -r "/proc/$_pdp/cmdline" ] || tr '\0' ' ' < "/proc/$_pdp/cmdline" | grep -q 'spark-\(win\)\{0,1\}pad' || return 1 ;;
+    esac
     printf '%s\n' "$_pdp"
 }
 winpad_pid() { winpad_pid_in "$(winpad_lock)" || winpad_pid_in "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-pad.pid"; }   # -> the running winpad's pid; the second lock is spark-pad's, its name through v0.141

@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # The window keys: a place is a half or a quarter of the workspace's area, a two by two grid;
 # sets: LAYOUT_PLACE_ROUND LAYOUT_PLACE_SLACK LAYOUT_TAP_CS
-# reads: OS REPO STATE_DIR TMP WM_NAME
+# reads: NL OS REPO STATE_DIR TMP WM_NAME
 # Super+Ctrl+arrow walks the table below, by the edge the pad stands at: toward the pad a half or
 # its quarters go to the pad, and the window's entry there takes the keyboard
 # layout_key_place PAD_EDGE MODE SHAPE ARROW -> stay, min, or a floating placement
@@ -346,9 +346,9 @@ layout_window_resize() {   # layout_window_resize left|right -- move a two-tile 
 layout_window() {   # layout_window float|left|right|up|down|max|min|toggle|restore|fit [ID] | move|focus|tap DIR | resize left|right | back | refit | new -- the focused window, or the window ID; every placed window in sight; the window just opened (the sway rule's); fit: a floating window larger than its screen (the pad's)
     [ "$OS" != Darwin ] || refuse "not on macOS, which has its own window keys"
     case ${1:-} in float|left|right|up|down|max|min|toggle|restore|refit|new|fit|move|focus|tap|resize|back) ;; *) refuse "window takes float, left, right, up, down, max, min, toggle, restore, move, focus, tap, resize, back or refit" ;; esac
-    wm_up || refuse "moves the desktop's windows: run it inside it"
+    wm_session || refuse "moves the desktop's windows: run it inside it"
     case $1 in refit|new|fit) ;; *) layout_key_lock ;; esac   # a key acts on what the press before it left
-    wm_tree > "$TMP/tree" || refuse "$WM_NAME did not answer"
+    wm_tree > "$TMP/tree" && [ -s "$TMP/tree" ] || refuse "$WM_NAME did not answer"   # the tree, its one question before the command: a press is waited on
     if [ "$1" = resize ]; then
         [ "$#" = 2 ] || refuse "window resize takes left or right"
         layout_window_resize "$2"; return
@@ -442,10 +442,12 @@ layout_window_fit() {   # after layout_window read the tree: the floating window
 }
 layout_window_do() {   # layout_window_do KIND -- the window _dwid names, else the focused one, after layout_window read the tree: KIND as layout_window takes it, or send (_dmv the way)
     # the window: ID TYPE FULL X Y W H TILED MARKS TITLE, the app's own size (its natural geometry) and the frame around
-    # it, and the size mark it kept from the last time it floated; then its workspace's area and screen
-    _dw=$(jq -r --arg id "$_dwid" '[.. | objects | select((if $id == "" then .focused == true else (.id | tostring) == $id end) and (.type == "con" or .type == "floating_con"))][0] // empty
+    # it, and the size mark it kept from the last time it floated; then its workspace's area and screen: one read of the tree
+    _dw=$(jq -r --arg id "$_dwid" '[.nodes[]? | select(.type == "output") | .name as $o | .. | objects | select(.type? == "workspace") | .rect as $a
+        | .. | objects | select((if $id == "" then .focused == true else (.id | tostring) == $id end) and (.type == "con" or .type == "floating_con"))
         | "\(.id) \(.type) \(.fullscreen_mode // 0) \(.rect.x // 0) \(.rect.y // 0) \(.rect.width // 0) \(.rect.height // 0) \([(.marks // [])[] | select(startswith("_spark-shell.tiled."))] | length) \([(.marks // [])[] | select(startswith("_spark-shell.place.") or startswith("_spark-shell.area.") or startswith("_spark-shell.from."))] | if length == 0 then "-" else join(",") end) \(.deco_rect.height // 0)"
-        + " \(.geometry.width // 0) \(.geometry.height // 0) \(if .window_rect then (.rect.width // 0) - .window_rect.width else 0 end) \(if .window_rect then (.rect.height // 0) - .window_rect.height else 0 end) \([(.marks // [])[] | select(startswith("_spark-shell.size."))][0] // "-")"' "$TMP/tree" 2>/dev/null)
+        + " \(.geometry.width // 0) \(.geometry.height // 0) \(if .window_rect then (.rect.width // 0) - .window_rect.width else 0 end) \(if .window_rect then (.rect.height // 0) - .window_rect.height else 0 end) \([(.marks // [])[] | select(startswith("_spark-shell.size."))][0] // "-")"
+        + " \($a.x) \($a.y) \($a.width) \($a.height) \($o)"][0] // empty' "$TMP/tree" 2>/dev/null)
     [ -n "$_dw" ] || refuse "no window has the focus"
     set -- "$1" $_dw
     _dt=${9:-0}   # 1: the window keys floated it from the tiling (its _spark-shell.tiled mark)
@@ -453,9 +455,7 @@ layout_window_do() {   # layout_window_do KIND -- the window _dwid names, else t
     _ddh=${11:-0}   # the title band above the rect: the window's box is both
     _dgw=${12:-0} _dgh=${13:-0} _dfw=${14:-0} _dfh=${15:-0} _dsz=${16:--}   # its own size, its frame, the size it kept
     _drw=$7 _drh=$8   # its rect's size, the box less the band
-    _da=$(jq -r --argjson i "$2" '[.nodes[]? | select(.type == "output") | .name as $o | .. | objects | select(.type? == "workspace") | select([.. | objects | select(.id? == $i)] | length > 0)
-        | "\(.rect.x) \(.rect.y) \(.rect.width) \(.rect.height) \($o)"][0] // empty' "$TMP/tree" 2>/dev/null)
-    [ -n "$_da" ] || refuse "the window is on no workspace"
+    _da="${17} ${18} ${19} ${20} ${21}"
     _dr="$5 $(($6 - _ddh)) $7 $(($8 + _ddh))"
     _dout=${_da##* }; _da=${_da% *}
     _dedge=$(winpad_edge_on "$_dout")   # the pad's edge on the window's screen, or none
@@ -627,21 +627,24 @@ layout_key_unlock() { [ -n "${_klock:-}" ] || return 0; _klock=''; [ "$(cat "$(l
 # DIR` is the tap alone, at once, for a key of a person's own
 LAYOUT_TAP_CS=30   # hundredths of a second between a pair's two taps, as each run starts
 layout_tap_file() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-window.tap"; }
-layout_tap_now() { awk '{ printf "%d\n", $1 * 100 }' /proc/uptime 2>/dev/null || echo 0; }   # hundredths of a second since boot: a clock no one sets
-layout_tap_read() {   # after the tree was read: _town who has the keyboard (win:ID, or pad:ID:SCREEN, the entry picked), _tout its screen, _ttopo the screens as they stand; false when no one has it
-    _ttopo=$(wm_outputs | jq -r '[.[] | select(.active) | "\(.name)@\(.rect.x),\(.rect.y),\(.rect.width),\(.rect.height)"] | join(";")' 2>/dev/null) || _ttopo=''
+layout_tap_now() { _tun=''; read -r _tun _ 2>/dev/null < /proc/uptime || :; case $_tun in *[0-9].[0-9][0-9]) echo "${_tun%.*}${_tun#*.}" ;; *) echo 0 ;; esac; }   # hundredths of a second since boot: a clock no one sets, read with no program run
+layout_tap_read() {   # layout_tap_read DIR -- after the tree was read: _town who has the keyboard (win:ID, or pad:ID:SCREEN, the entry picked), _tout its screen, _ttopo the screens as they stand, _tnb the screen DIR of it or nothing; false when no one has it. The screens asked once
+    wm_outputs > "$TMP/outputs" 2>/dev/null || :
     if _tpo=$(winpad_owns); then
         # shellcheck disable=SC2086   # SCREEN ID EDGE, split on purpose
-        set -- $_tpo
-        _town="pad:$2:$1"; _tout=$1; return 0
+        set -- "$1" $_tpo
+        _town="pad:$3:$2"; _tout=$2
+    else
+        _tw=$(jq -r '[.nodes[]? | select(.type == "output") | .name as $o | .. | objects | select(.focused? == true and (.type == "con" or .type == "floating_con")) | "\(.id) \($o)"][0] // empty' "$TMP/tree" 2>/dev/null) || _tw=''
+        [ -n "$_tw" ] || { _ttopo=''; _tnb=''; return 1; }
+        _town="win:${_tw%% *}"; _tout=${_tw#* }
     fi
-    _tw=$(jq -r '[.nodes[]? | select(.type == "output") | .name as $o | .. | objects | select(.focused? == true and (.type == "con" or .type == "floating_con")) | "\(.id) \($o)"][0] // empty' "$TMP/tree" 2>/dev/null) || _tw=''
-    [ -n "$_tw" ] || return 1
-    _town="win:${_tw%% *}"; _tout=${_tw#* }
-}
-layout_tap_toward() {   # layout_tap_toward DIR -> the screen that way from the owner's, or nothing
-    _tr=$(wm_outputs | jq -r --arg n "$_tout" '.[] | select(.name == $n) | "\(.rect.x) \(.rect.y) \(.rect.width) \(.rect.height)"' 2>/dev/null) || _tr=''
-    [ -z "$_tr" ] || layout_output_toward "$1" $_tr
+    _tl=$(jq -r --arg n "$_tout" --arg d "$1" '[.[] | select(.active)] as $a
+        | ([$a[] | "\(.name)@\(.rect.x),\(.rect.y),\(.rect.width),\(.rect.height)"] | join(";")),
+          (([$a[] | select(.name == $n)][0].rect) as $r | if $r == null then "" else ([$a[] | select(if $d == "left" then .rect.x + .rect.width <= $r.x
+              elif $d == "right" then .rect.x >= $r.x + $r.width elif $d == "up" then .rect.y + .rect.height <= $r.y else .rect.y >= $r.y + $r.height end)]
+            | (if $d == "left" then max_by(.rect.x + .rect.width) elif $d == "right" then min_by(.rect.x) elif $d == "up" then max_by(.rect.y + .rect.height) else min_by(.rect.y) end) | .name // "") end)' "$TMP/outputs" 2>/dev/null) || _tl=''
+    case $_tl in *"$NL"*) _ttopo=${_tl%%"$NL"*}; _tnb=${_tl#*"$NL"} ;; *) _ttopo=$_tl; _tnb='' ;; esac   # the toward screen as layout_output_toward finds it
 }
 layout_tap_single() {   # layout_tap_single DIR OWNER SCREENS -- a tap's own press, for the owner it was made for, while it still has the keyboard and the screens stand as they did
     [ "$2 $3" = "$_town $_ttopo" ] || { echo "the tap was for a window that no longer has the keyboard: nothing moved"; return 0; }
@@ -660,8 +663,7 @@ layout_tap_send() {   # layout_tap_send DIR -- a pair: the window to the screen 
 }
 layout_window_tap() {   # layout_window_tap DIR -- after layout_window read the tree
     _tnow=$(layout_tap_now)
-    layout_tap_read || refuse "no window has the focus"
-    _tnb=$(layout_tap_toward "$1")
+    layout_tap_read "$1" || refuse "no window has the focus"
     _tf=$(layout_tap_file)
     if mv "$_tf" "$_tf.$$" 2>/dev/null; then   # a tap waits: this press's now
         _pd=''; _po=''; _pt=0; _ptopo=''
@@ -674,8 +676,7 @@ layout_window_tap() {   # layout_window_tap DIR -- after layout_window read the 
         if [ -n "$_pd" ]; then   # another arrow, or a slow second tap: the one before acts first, as its own press, then this one on what it left
             layout_tap_single "$_pd" "$_po" "$_ptopo" >/dev/null
             wm_tree > "$TMP/tree" || refuse "$WM_NAME did not answer"
-            layout_tap_read || refuse "no window has the focus"
-            _tnb=$(layout_tap_toward "$1")
+            layout_tap_read "$1" || refuse "no window has the focus"
         fi
     fi
     if [ -z "$_tnb" ]; then layout_tap_single "$1" "$_town" "$_ttopo"; return; fi
@@ -692,7 +693,7 @@ layout_window_tap() {   # layout_window_tap DIR -- after layout_window read the 
     layout_key_lock
     _two=$_town; _twt=$_ttopo
     wm_tree > "$TMP/tree" || refuse "$WM_NAME did not answer"
-    layout_tap_read || { echo "the tap was for a window that no longer has the keyboard: nothing moved"; return 0; }
+    layout_tap_read "$1" || { echo "the tap was for a window that no longer has the keyboard: nothing moved"; return 0; }
     layout_tap_single "$1" "$_two" "$_twt"
 }
 # Super+arrow: the nearest window in sight that way, tiled or floating, on this screen or the next. A window is in
