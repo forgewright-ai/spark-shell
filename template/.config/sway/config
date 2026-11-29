@@ -58,9 +58,9 @@ workspace_layout @WS_LAYOUT@
 # split, where the next one opens, in the indicator's color, and a paler line there read as a
 # thicker border than the frame's other sides (v0.150). The drop area of a moving window is
 # that color too, which sway draws at half its strength.
-# The close, minimize, fill and tile-or-float buttons are the start of every title: sway's own pixels,
-# so they move with their window. The pad tells sway how each window's are drawn, by its focus, the
-# pointer and whether it floats, and takes their clicks.
+# The close, minimize and fill buttons are the start of every title, tile-or-float its right end: sway's
+# own pixels, so they move with their window. The pad tells sway how each window's are drawn, by its
+# focus, the pointer and whether it floats, and takes their clicks.
 font pango:@BAR_LINE_FONT@
 default_border @BORDER@
 default_floating_border @BORDER@
@@ -69,7 +69,7 @@ titlebar_border_thickness 1
 titlebar_padding 12 4
 title_align left
 floating_modifier $mod normal
-# key: The buttons at a title's left end close, minimize, fill the screen, and float or tile.
+# key: A title's buttons close, minimize and fill; at its right end, float or tile.
 for_window [shell=".*"] title_format "@BAND_GLYPHS@@BAND_MIC@@BAND_TITLE@"
 # The terminal's band: terminal, then the folder the prompt is in (the prompt hook titles it)
 for_window [app_id="@TERM_APPS@"] title_format "@BAND_GLYPHS@@BAND_MIC@@BAND_TERM_TITLE@"

@@ -63,8 +63,8 @@ pub const GLYPH_REFS: [&str; 3] = ["&#x2715;", "&#x25B3;", "&#x25A1;"];
 /// The same three as sway draws them, a space at each side of each: nine characters, to measure one by.
 pub const GLYPHS: &str = " \u{2715}  \u{25b3}  \u{25a1} ";
 /// The tile-or-float button's sign, by the window's state now: a square split down the middle while it tiles,
-/// a square with its corner filled while it floats. spark-shell's template writes the first (BAND_GLYPHS): a
-/// window maps tiled.
+/// a square with its corner filled while it floats. The pad alone draws it, at the band's right end: the
+/// template's titles (BAND_GLYPHS) stop at fill.
 pub const FLOAT_REFS: [&str; 2] = ["&#x25EB;", "&#x25F0;"];
 /// Where a title starts inside its band: the template's titlebar_padding.
 pub const TITLE_PAD: i32 = 12;

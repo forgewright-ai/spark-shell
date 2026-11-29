@@ -1065,11 +1065,11 @@ else
         && ok "sway: with no winpad on the machine the titles are plain: no button is drawn that does not click (v0.143)" || bad "band plain" "$(grep -n title_format "$sway")"
     printf '#!/bin/sh\n' > "$HOME/winpad-here"; chmod +x "$HOME/winpad-here"
     SPARK_SHELL_WINPAD=$HOME/winpad-here sh "$SH" on --yes >/dev/null
-    _bg=' &#x2715;  &#x25B3;  &#x25A1;  &#x25EB; '
+    _bg=' &#x2715;  &#x25B3;  &#x25A1; '
     grep -qxF "for_window [shell=\".*\"] title_format \"$_bg&#x200E;  %title\"" "$sway" && grep -qxF "for_window [app_id=\"^(foot|spark-shell-.*)\$\"] title_format \"$_bg  terminal   %title\"" "$sway" \
         && grep -qF 'pub const GLYPH_REFS: [&str; 3] = ["&#x2715;", "&#x25B3;", "&#x25A1;"];' "$REPO/component/winpad/src/buttons.rs" \
         && grep -qF 'pub const FLOAT_REFS: [&str; 2] = ["&#x25EB;", "&#x25F0;"];' "$REPO/component/winpad/src/buttons.rs" \
-        && ok "sway: with a winpad, the close, minimize, fill and tile-or-float buttons are the start of every title, sway's own pixels, so they move with the window (v0.142, v0.176), written as character references so the render stays ASCII; the component's are the same, tile-or-float as a window maps, tiled" || bad "band glyphs" "$(grep -n title_format "$sway")"
+        && ok "sway: with a winpad, the close, minimize and fill buttons are the start of every title, sway's own pixels, so they move with the window (v0.142), written as character references so the render stays ASCII; the component's are the same; tile-or-float is the pad's alone, at the right end, so the title does not move when the pad starts (v0.176.3)" || bad "band glyphs" "$(grep -n title_format "$sway")"
     printf 'VOICE_ENGINE=/bin/true\n' >> "$HOME/.config/spark-shell/config"
     printf '#!/bin/sh\nexit 0\n' > "$HOME/.local/bin/wtype"; chmod +x "$HOME/.local/bin/wtype"   # a desktop has it; without it no mic is drawn
     SPARK_SHELL_WINPAD=$HOME/winpad-here sh "$SH" on --yes >/dev/null
