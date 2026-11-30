@@ -1708,6 +1708,24 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
         self.assertEqual(messages[-1],b'cancel 1')
         self.assertTrue((self.home/'cancel.1').exists())
 
+    @staticmethod
+    def children_matching(pid, command):
+        if sys.platform.startswith('linux'):
+            # Minimal distribution images have no ps or procps.
+            children = Path(f'/proc/{pid}/task/{pid}/children').read_text().split()
+            matches = []
+            for child in children:
+                try:
+                    args = Path(f'/proc/{child}/cmdline').read_bytes().replace(b'\0', b' ').decode(errors='replace')
+                    if command in args:
+                        matches.append(int(child))
+                except FileNotFoundError:
+                    pass   # a short-lived sibling may have ended
+            return matches
+        children = subprocess.check_output(['ps', '-eo', 'pid=,ppid=,args='], text=True)
+        return [int(parts[0]) for line in children.splitlines()
+                if len(parts := line.split(None, 2)) == 3 and parts[1] == str(pid) and command in parts[2]]
+
     def test_a_killed_input_reader_closes_subscriptions_and_the_provider(self):
         self.without_process_tools()
         env = dict(self.env, SPARK_SHELL_PROVIDE_POLL="0.1")
@@ -1723,22 +1741,7 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
             process.stdin.flush()
             self.assertEqual(json.loads(process.stdout.readline())["id"], 0)
             self.assertEqual(json.loads(process.stdout.readline())["id"], 1)
-            if sys.platform.startswith("linux"):
-                # Minimal distribution images have no ps or procps. Identify
-                # only this provider's children through the kernel instead.
-                children = Path(f"/proc/{process.pid}/task/{process.pid}/children").read_text().split()
-                readers = []
-                for child in children:
-                    try:
-                        if b"lib/mcp_input.py" in Path(f"/proc/{child}/cmdline").read_bytes():
-                            readers.append(int(child))
-                    except FileNotFoundError:
-                        pass   # a short-lived sibling may have ended
-            else:
-                children = subprocess.check_output(["ps", "-eo", "pid=,ppid=,args="], text=True)
-                readers = [int(parts[0]) for line in children.splitlines()
-                           if len(parts := line.split(None, 2)) == 3
-                           and parts[1] == str(process.pid) and "lib/mcp_input.py" in parts[2]]
+            readers = self.children_matching(process.pid, 'lib/mcp_input.py')
             self.assertEqual(len(readers), 1)
             os.kill(readers[0], signal.SIGKILL)
             self.assertEqual(process.wait(timeout=8), 0)
@@ -1761,8 +1764,8 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
                          " Path(os.environ['HOME']+'/read.pid').write_text(str(os.getpid()))\n time.sleep(30)\n"
                          "os.execv("+repr(shutil.which('awk'))+",sys.argv)\n")
         probe.chmod(0o700)
-        for cancel in (True, False):
-            with self.subTest(cancel=cancel):
+        for stop in ('cancel', 'timeout', 'ticker'):
+            with self.subTest(stop=stop):
                 marker = self.home / "read.pid"
                 marker.unlink(missing_ok=True)
                 (self.home / "hold-read").unlink(missing_ok=True)
@@ -1780,19 +1783,77 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
                     while not marker.exists() and time.monotonic()<end:
                         time.sleep(.02)
                     self.assertTrue(marker.exists())
-                    tail = ([{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1}}] if cancel else []) + [rpc(2,"ping")]
+                    tickers = self.children_matching(process.pid, 'lib/mcp_input.py --ticks')
+                    self.assertEqual(len(tickers), 1)
+                    if stop == 'ticker':
+                        os.kill(tickers[0], signal.SIGKILL)
+                    tail = ([{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1}}] if stop == 'cancel' else []) + [rpc(2,"ping")]
                     out, err = process.communicate("".join(json.dumps(p)+"\n" for p in tail),timeout=10)
                     self.assertEqual(process.returncode,0,err)
                     replies = {p['id']:p for p in map(json.loads,out.splitlines()) if 'id' in p}
                     self.assertIn(2,replies)
-                    if cancel: self.assertNotIn(1,replies)
+                    if stop == 'cancel': self.assertNotIn(1,replies)
+                    elif stop == 'ticker': self.assertIn('monitor stopped',replies[1]['error']['message'])
                     else: self.assertIn('timed out',replies[1]['error']['message'])
                     self.assert_stopped(int(marker.read_text()))
+                    self.assert_stopped(tickers[0])
                 finally:
                     if process.poll() is None:
                         os.killpg(process.pid,signal.SIGKILL)
                         process.communicate(timeout=10)
                     process.stdin.close(); process.stdout.close(); process.stderr.close()
+
+    def test_completed_calls_reap_the_clock_before_the_next_request(self):
+        from mcp_client import session
+        process = subprocess.Popen([str(PROGRAM), 'provide', 'notes'], env=self.env,
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        messages = queue.Queue()
+        reader = threading.Thread(target=lambda: [messages.put(json.loads(line)) for line in process.stdout], daemon=True)
+        reader.start()
+        try:
+            process.stdin.write(session()); process.stdin.flush()
+            self.assertEqual(messages.get(timeout=10)['id'], 0)
+            for number in (1, 2):
+                process.stdin.write(json.dumps(call(number, 'notes_add', text='clock fixture '+str(number)))+'\n')
+                process.stdin.flush()
+                reply = messages.get(timeout=10)
+                self.assertEqual(reply['id'], number)
+                self.assertFalse(reply['result']['isError'], reply)
+                self.assertIsNone(process.poll())
+                self.assertEqual(self.children_matching(process.pid, 'lib/mcp_input.py --ticks'), [])
+            process.stdin.close()
+            self.assertEqual(process.wait(timeout=10), 0)
+        finally:
+            if process.poll() is None:
+                process.terminate(); process.wait(timeout=15)
+            reader.join(timeout=2)
+            process.stdin.close(); process.stdout.close()
+
+    @unittest.skipUnless(sys.platform.startswith('linux') and shutil.which('strace'), 'Linux strace process budget')
+    def test_monitor_process_cost_does_not_grow_with_worker_latency(self):
+        script = '''set -eu
+REPO=$1; TMP=$2; PROVIDE_SECTIONS=notes
+. "$REPO/src/mcp.sh"
+provide_python_ok() { return 0; }
+mkfifo "$TMP/call.ticks"
+sec=notes; _tok=''; _call_key=1; _method=resources/read
+( sleep "$3"; echo 0 > "$TMP/call.rc" ) & _w=$!
+provide_wait_call 1
+'''
+        counts = []
+        for number, delay in enumerate(('.05', '.85')):
+            folder = self.home / ('monitor-'+str(number))
+            folder.mkdir()
+            trace = folder / 'trace'
+            got = subprocess.run(['strace', '-f', '-e', 'trace=process', '-o', str(trace),
+                'sh', '-c', script, 'monitor', str(REPO), str(folder), delay],
+                env=self.env, capture_output=True, text=True, timeout=15)
+            self.assertEqual(got.returncode, 0, got.stderr)
+            raw = trace.read_text()
+            counts.append(sum(raw.count(name+'(') for name in ('execve', 'clone', 'clone3', 'fork')))
+        # A very short worker can finish before its clock execs. It must not
+        # take more processes merely because a slower worker needs more polls.
+        self.assertLessEqual(counts[1], counts[0]+1, counts)
 
     def test_portable_reader_requires_exact_request_and_cancellation_ids(self):
         script = '''set -e

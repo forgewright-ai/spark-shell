@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Bounded stdio framing for the existing shell MCP dispatcher.
+"""Bounded stdio framing and a transient clock for the shell MCP dispatcher.
 
 This replaces its input reader, not the provider or its domain operations.
 Cancellation and native Bluetooth answers must reach a running operation
 while the dispatcher waits for that operation's result.
+The clock mode emits only ticks; all operation policy stays in the dispatcher.
 """
 import json
 import math
@@ -244,7 +245,20 @@ def stop_provider():
             pass
 
 
+def ticks():
+    """A call's private clock: one transient process, independent of worker duration."""
+    try:
+        while True:
+            time.sleep(.1)
+            os.write(1, b"\n")
+    except BrokenPipeError:
+        pass   # the parent closed its read end; no buffered output or descendants remain
+
+
 if __name__ == "__main__":
+    if sys.argv[1:] == ["--ticks"]:
+        ticks()
+        sys.exit(0)
     provider = os.getppid()
     try:
         main()

@@ -106,6 +106,10 @@ does not extend it. Cancellation stops the remaining
 work, sends no result for the cancelled request, and does not claim to
 reverse changes already made. A failure or unconfirmed result stops a
 CLI or native plan.
+With the Python runtime, a private transient ticker replaces repeated sleep
+processes while a provider waits; completion and shutdown reap it. A failed
+ticker stops the worker with an unconfirmed result. The portable runtime
+retains its polling fallback.
 Request IDs are unique within a session. Numeric IDs must be integers in
 the exact range supported by the JSON engine, from -(2^53-1) to 2^53-1.
 Input is queued in order with a 2 MiB budget (at least 4 KiB per

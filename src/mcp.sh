@@ -86,10 +86,10 @@ provide_main() {   # provide_main SECTION
     [ "$sec" != display ] || { if saver_can; then SAVER_CAN_NOW=1; else SAVER_CAN_NOW=0; fi; }   # python3 asked once, not per read
     [ "$sec" != system ] || system_sbom_warm
     exec 3>&1 1>&2 6<&0   # fd 3 the wire out, fd 6 the wire in
-    PROVIDE_INITIALIZED=''; PROVIDE_READY=''; CLIENT_ELICITATION=''; WATCH=''; READER=''; CALL_WORKER=''; SUBSCRIBED=''; POKE_HELD=''; PLOCK=$TMP/in.lock; PROOTS=$TMP/roots; CLIENT_ROOTS=''; CLIENT_PAIRING=''; : > "$PROOTS"; : > "$TMP/subscriptions"
+    PROVIDE_INITIALIZED=''; PROVIDE_READY=''; CLIENT_ELICITATION=''; WATCH=''; READER=''; CALL_WORKER=''; CALL_TICKER=''; SUBSCRIBED=''; POKE_HELD=''; PLOCK=$TMP/in.lock; PROOTS=$TMP/roots; CLIENT_ROOTS=''; CLIENT_PAIRING=''; : > "$PROOTS"; : > "$TMP/subscriptions"
     REM_DELETED=$TMP/deleted   # kept for undo until the provider ends
     LAYOUT_DELETED=$TMP/deleted-layouts
-    trap '{ [ -z "$CALL_WORKER" ] || { provide_stop_worker "$CALL_WORKER"; wait "$CALL_WORKER" 2>/dev/null || :; }; provide_unwatch_all; [ -z "$READER" ] || { provide_stop_worker "$READER"; wait "$READER" 2>/dev/null || :; }; files_stop; files_sound_stop; } 2>/dev/null || :; rm -rf "$TMP"' EXIT
+    trap '{ provide_stop_ticks; [ -z "$CALL_WORKER" ] || { provide_stop_worker "$CALL_WORKER"; wait "$CALL_WORKER" 2>/dev/null || :; }; provide_unwatch_all; [ -z "$READER" ] || { provide_stop_worker "$READER"; wait "$READER" 2>/dev/null || :; }; files_stop; files_sound_stop; } 2>/dev/null || :; rm -rf "$TMP"' EXIT
     trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM   # so the EXIT trap runs
     mkfifo "$TMP/in"
     ( provide_input ) <&6 5>"$TMP/in" 3>&- & READER=$!
@@ -471,8 +471,17 @@ provide_palette_call() {
 }
 provide_special() {   # ID OPERATION ARGS -- the same cancellation and deadline for structured operations
     _special_id=$1; shift
+    if provide_python_ok && { [ ! -p "$TMP/call.ticks" ] || [ -L "$TMP/call.ticks" ]; }; then
+        # CLI recovery creates a nested scratch directory too. Set up its
+        # clock before any domain work, without following an existing link.
+        if ! mkfifo "$TMP/call.ticks"; then
+            if [ "${_method:-}" = resources/read ]; then rpc_error "$_special_id" -32000 'the resource monitor could not start'
+            else provide_refuse "$_special_id" 'the operation monitor could not start'; fi
+            return 0
+        fi
+    fi
     rm -f "$TMP/special.result" "$TMP/special.error" "$TMP/call.rc" "$TMP/call.ask" "$TMP/call.ask-id" "$TMP/call.answer" "$TMP/rows.seen.next"
-    ( provide_close_authority; PROVIDE_RESULT_FILE=$TMP/special.result; PROVIDE_ERROR_FILE=$TMP/special.error; "$@"; echo $? > "$TMP/call.rc" ) 3>&- 4<&- 5>&- & _w=$!
+    ( provide_close_authority; PROVIDE_RESULT_FILE=$TMP/special.result; PROVIDE_ERROR_FILE=$TMP/special.error; "$@"; echo $? > "$TMP/call.rc" ) 3>&- 4<&- 5>&- 7<&- & _w=$!
     provide_wait_call "$_special_id" || return 0
     if [ -s "$TMP/special.error" ]; then rpc_error "$_special_id" "$(jq -r .code "$TMP/special.error")" "$(jq -r .message "$TMP/special.error")"
     elif [ -s "$TMP/special.result" ]; then
@@ -484,37 +493,58 @@ provide_special() {   # ID OPERATION ARGS -- the same cancellation and deadline 
         jq -e '.structuredContent.rows != null' "$TMP/special.result" >/dev/null 2>&1 || provide_poked
     }
 }
-provide_seconds() {   # monotonic on Linux, without starting a date process at every poll
+provide_seconds() {   # PROVIDE_SECONDS: monotonic on Linux, without a process or subshell per poll
     if { IFS='. ' read -r _seconds _ < /proc/uptime; } 2>/dev/null; then
-        case $_seconds in ''|*[!0-9]*) ;; *) printf '%s\n' "$_seconds"; return ;; esac
+        case $_seconds in ''|*[!0-9]*) ;; *) PROVIDE_SECONDS=$_seconds; return ;; esac
     fi
-    date +%s
+    PROVIDE_SECONDS=$(date +%s)
+}
+provide_stop_ticks() {   # the call's clock has no descendants and never outlives its provider
+    [ -z "${CALL_TICKER:-}" ] || { kill "$CALL_TICKER" 2>/dev/null || :; wait "$CALL_TICKER" 2>/dev/null || :; CALL_TICKER=''; }
+    exec 7<&-
 }
 provide_wait_call() {   # ID -- monitor the existing worker; no reply after a cancellation
     CALL_WORKER=$_w
     _timeout=${SPARK_SHELL_CALL_TIMEOUT:-120}
     case $_timeout in ''|*[!0-9]*) _timeout=120 ;; esac
     [ "$_timeout" -ge 1 ] && [ "$_timeout" -le 120 ] || _timeout=120
-    _deadline=$(( $(provide_seconds) + _timeout )); _i=0; _stopped=''
+    provide_seconds
+    _deadline=$(( PROVIDE_SECONDS + _timeout )); _i=0; _stopped=''; _monitor_failed=''; CALL_TICKER=''
+    if provide_python_ok; then
+        # A slow worker must not spawn a new sleep process every poll. Only
+        # ticks cross this private pipe; authority and protocol descriptors do not.
+        _tick_python=$(command -v python3)
+        ( provide_close_authority; exec "$_tick_python" -I -S "$REPO/lib/mcp_input.py" --ticks ) </dev/null >"$TMP/call.ticks" 3>&- 4<&- 5>&- 6<&- 7<&- 8>&- & CALL_TICKER=$!
+        exec 7<"$TMP/call.ticks"
+    fi
     while kill -0 "$_w" 2>/dev/null && [ ! -f "$TMP/call.rc" ]; do
         if [ -f "$TMP/cancel.${_call_key:-none}" ]; then
             _stopped=cancelled; provide_stop_worker "$_w"; break
         fi
-        if [ "$(provide_seconds)" -ge "$_deadline" ]; then
+        provide_seconds
+        if [ "$PROVIDE_SECONDS" -ge "$_deadline" ]; then
             _stopped=unconfirmed; provide_stop_worker "$_w"; break
         fi
         if [ -f "$TMP/call.ask" ]; then rpc_send "$(cat "$TMP/call.ask")"; rm -f "$TMP/call.ask"; fi
         if [ -f "$TMP/bt.ask" ]; then rpc_send "$(cat "$TMP/bt.ask")"; rm -f "$TMP/bt.ask"; fi
         if [ -n "$_tok" ] && [ $((_i % 5)) -eq 0 ]; then rpc_note notifications/progress "$(jq -cn --argjson t "$_tok" --argjson p "$_i" --arg s "$sec" '{progressToken:$t,progress:$p,message:($s + ": working")}')"
         fi
-        _i=$((_i + 1)); sleep 0.1
+        _i=$((_i + 1))
+        if [ -n "$CALL_TICKER" ]; then
+            if ! IFS= read -r _tick <&7; then
+                _stopped=unconfirmed; _monitor_failed=1; provide_stop_worker "$_w"; break
+            fi
+        else sleep 0.1; fi
     done
+    provide_stop_ticks
     wait "$_w" 2>/dev/null || :
     CALL_WORKER=''
     if [ -n "$_stopped" ]; then
         PANEL_PASS=''; BT_BRIDGE=''; PANEL_INV=''; PANEL_INV_READ=''; PANEL_JOURNAL=''
         if [ "$_stopped" != cancelled ]; then
-            if [ "${_method:-}" = resources/read ]; then rpc_error "$1" -32000 'the resource read timed out'
+            if [ -n "$_monitor_failed" ] && [ "${_method:-}" = resources/read ]; then rpc_error "$1" -32000 'the resource monitor stopped unexpectedly'
+            elif [ -n "$_monitor_failed" ]; then provide_refuse "$1" 'the operation monitor stopped; it may have changed state, so inspect it before retrying' unconfirmed
+            elif [ "${_method:-}" = resources/read ]; then rpc_error "$1" -32000 'the resource read timed out'
             else provide_refuse "$1" 'the operation timed out; it may have changed state, so inspect it before retrying' unconfirmed; fi
         fi
         return 1

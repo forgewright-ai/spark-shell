@@ -7300,21 +7300,25 @@ fi
 # a palette added is in the next read. Count successful reads after the MCP handshake, never protocol refusals.
 if command -v strace >/dev/null 2>&1; then
     readn() {
-        mcp_wire "$(rq 1 resources/read "{\"uri\":\"spark-shell://$1/rows\"}")" | strace -f -e trace=execve -o "$H/execve" sh "$SH" provide "$1" > "$H/read-budget.out" 2>/dev/null
+        mcp_wire "$(rq 1 resources/read "{\"uri\":\"spark-shell://$1/rows\"}")" | strace -f -e trace=execve -o "$H/execve.$1.read" sh "$SH" provide "$1" > "$H/read-budget.out" 2>/dev/null
         jq -e -s --arg u "spark-shell://$1/rows" 'any(.[] | select(.id == 1); .error == null and .result.contents[0].uri == $u and (.result.contents[0].text | fromjson | .rows | type == "array"))' "$H/read-budget.out" >/dev/null || return 1
-        grep -c 'execve(' "$H/execve"
+        grep -c 'execve(' "$H/execve.$1.read"
     }
     pingn() {
-        mcp_wire "$(rq 1 ping)" | strace -f -e trace=execve -o "$H/execve" sh "$SH" provide "$1" > "$H/read-budget.out" 2>/dev/null
+        mcp_wire "$(rq 1 ping)" | strace -f -e trace=execve -o "$H/execve.$1.ping" sh "$SH" provide "$1" > "$H/read-budget.out" 2>/dev/null
         jq -e -s 'any(.[]; .id == 1 and .error == null and .result == {})' "$H/read-budget.out" >/dev/null || return 1
-        grep -c 'execve(' "$H/execve"
+        grep -c 'execve(' "$H/execve.$1.ping"
     }
     if readn theme >/dev/null && readn apps >/dev/null &&   # the caches made
         _thr=$(readn theme) && _thp=$(pingn theme) && _apr=$(readn apps) && _app=$(pingn apps); then
         _th=$((_thr - _thp)); _ap=$((_apr - _app))
         [ "$_th" -ge 0 ] && [ "$_th" -lt 60 ] && [ "$_ap" -ge 0 ] && [ "$_ap" -lt 60 ] \
             && ok "provide: a rows read on a warm cache starts $_th processes for theme and $_ap for apps past the provider's start, each under 60 (#196)" \
-            || bad "read spawn budget" "theme $_th, apps $_ap: $(grep -o 'execve("[^"]*"' "$H/execve" | sort | uniq -c | sort -rn | head -8 | tr '\n' ' ')"
+            || { bad "read spawn budget" "theme $_th, apps $_ap"
+                 for _rs in theme apps; do for _rp in read ping; do
+                     printf '  %s %s exec trace:\n' "$_rs" "$_rp"
+                     grep 'execve(' "$H/execve.$_rs.$_rp" || :
+                 done; done; }
     else bad "read spawn budget" "the initialized read or ping failed: $(head -c 500 "$H/read-budget.out")"; fi
 fi
 # one probe per rows read (#196): the title, the short form and the full form share each device's answer, and the next
