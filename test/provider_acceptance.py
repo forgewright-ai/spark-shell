@@ -50,11 +50,12 @@ class Providers(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory(prefix="provider-acceptance-")
         self.addCleanup(self.temp.cleanup)
         self.home = Path(self.temp.name)
+        (self.home / "root/etc").mkdir(parents=True)
         self.env = os.environ.copy()
         self.env.update(HOME=str(self.home), XDG_CONFIG_HOME=str(self.home / "config"),
                         XDG_STATE_HOME=str(self.home / "state"), XDG_DATA_HOME=str(self.home / "data"), XDG_CACHE_HOME=str(self.home / "cache"),
                         XDG_RUNTIME_DIR=str(self.home / "run"), SPARK_SHELL_NO_APPLY="1",
-                        SPARK_SHELL_PTS_DIR=str(self.home / "ptys"), TZ="UTC0")
+                        SPARK_SHELL_PTS_DIR=str(self.home / "ptys"), SPARK_SHELL_ROOT=str(self.home / "root"), TZ="UTC0")
         for key in ("SWAYSOCK", "WAYLAND_DISPLAY", "DISPLAY", "DBUS_SESSION_BUS_ADDRESS", "SPARK_SHELL_AUTH_FD", "SPARK_BASE_URL", "SPARK_FORGE_TOKEN"):
             self.env.pop(key, None)
         # no way to root: on a machine whose sudo asks nothing, a theme step once wrote this home into its /etc/rc.local
@@ -159,7 +160,7 @@ class Providers(unittest.TestCase):
         self.assertEqual(config.read_text(), before)
         self.assertFalse((cfgdir / "themes").exists())
         result = self.provider("theme", call(1, "theme_palette", name="ring-shadow"))[1]["result"]
-        self.assertFalse(result["isError"])
+        self.assertFalse(result["isError"], result)
         for setting in ("THEME=ring-shadow", "WALLPAPER=orbit", "GLYPH_FAMILY=banner"):
             self.assertIn(setting, config.read_text().splitlines())
         # moving or still stays the person's: a theme never turns it on (v0.174.1)
@@ -1112,8 +1113,51 @@ want_names
 
 
 class Foundation(unittest.TestCase):
-    setUp = Providers.setUp
     provider = Providers.provider
+
+    @classmethod
+    def setUpClass(cls):
+        # Containers need not have an init that reaps orphans. Act as that
+        # reaper for this fixture, as the native desktop proofs already do.
+        cls.init = None
+        if sys.platform.startswith('linux'):
+            import ctypes
+            cls.init = ctypes.CDLL(None, use_errno=True)
+            cls.was_reaper = ctypes.c_int()
+            if cls.init.prctl(37, ctypes.byref(cls.was_reaper), 0, 0, 0) or cls.init.prctl(36, 1, 0, 0, 0):
+                raise OSError(ctypes.get_errno(), 'cannot reap the fixture orphans')
+
+    @classmethod
+    def tearDownClass(cls):
+        if cls.init is not None:
+            cls.init.prctl(36, cls.was_reaper.value, 0, 0, 0)
+
+    def setUp(self):
+        Providers.setUp(self)
+        self.addCleanup(self.reap_orphans)
+
+    @staticmethod
+    def reap_orphans():
+        # Direct subprocesses have been waited by each test before cleanup.
+        try:
+            while os.waitpid(-1, os.WNOHANG)[0]:
+                pass
+        except ChildProcessError:
+            pass
+
+    def assert_stopped(self, pid):
+        end = time.monotonic()+3
+        while time.monotonic()<end:
+            try:
+                os.waitpid(pid, os.WNOHANG)   # only this adopted native worker
+            except ChildProcessError:
+                pass
+            try:
+                os.kill(pid, 0)
+            except ProcessLookupError:
+                return
+            time.sleep(.02)
+        self.fail('cancelled native worker survived: %s' % pid)
 
     def test_undo_journals_never_grant_authority_and_validate_the_whole_plan(self):
         notes = self.home / "notes"
@@ -1293,13 +1337,7 @@ al_write 1
                 out, err = process.communicate(timeout=10)
                 self.assertNotEqual(process.returncode, 0, out+err)
                 self.assertEqual(json.loads(state.read_text())["level"],70)
-                pid = int(marker.read_text())
-                end = time.monotonic()+3
-                while time.monotonic()<end:
-                    try: os.kill(pid,0)
-                    except ProcessLookupError: break
-                    time.sleep(.02)
-                else: self.fail("cancelled CLI domain worker survived")
+                self.assert_stopped(int(marker.read_text()))
             finally:
                 if process.poll() is None:
                     process.terminate()
@@ -1583,7 +1621,7 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
                     self.assertIn(2,replies)
                     if cancel: self.assertNotIn(1,replies)
                     else: self.assertIn('timed out',replies[1]['error']['message'])
-                    with self.assertRaises(ProcessLookupError): os.kill(int(marker.read_text()),0)
+                    self.assert_stopped(int(marker.read_text()))
                 finally:
                     if process.poll() is None:
                         os.killpg(process.pid,signal.SIGKILL)
@@ -1666,13 +1704,7 @@ while IFS= read -r line; do provide_input_portable_line "$line"; done
                         result = messages.get(timeout=10)
                         self.assertEqual(result["result"]["structuredContent"]["status"],"unconfirmed")
                     self.assertEqual(json.loads(state.read_text())["level"],70)
-                    pid = int(marker.read_text())
-                    end = time.monotonic()+3
-                    while time.monotonic()<end:
-                        try: os.kill(pid,0)
-                        except ProcessLookupError: break
-                        time.sleep(0.02)
-                    else: self.fail("cancelled native worker survived")
+                    self.assert_stopped(int(marker.read_text()))
                     records = list((self.home / "state/spark-shell/operations").glob("*.json"))
                     self.assertTrue(records)
                     self.assertTrue(any(json.loads(p.read_text())["status"]=="unconfirmed" for p in records))

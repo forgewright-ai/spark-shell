@@ -4,7 +4,11 @@
 # reads: ANIMATION_NAMES CONFIG FONT_FACES GLYPH_FAMILIES NL NOTES_DIR OS PROVIDE_LINE_MAX PROVIDE_PROTOCOL PROVIDE_SECTIONS REPO SYSTEM_CHECK TAB THEME_ENV THEME_KEYS TMP
 # only MCP on the wire: fd 1 goes to stderr; the loop alone writes fd 3
 rpc_send() { ( printf '%s\n' "$1" >&3 ) 2>/dev/null || :; }   # a subshell: a closed wire ends it, never the provider
-rpc_result() { [ -z "${PROVIDE_RESULT_FILE:-}" ] || { printf '%s\n' "$2" > "$PROVIDE_RESULT_FILE"; return; }; printf '%s' "$2" | jq -c --argjson id "$1" '{jsonrpc: "2.0", id: $id, result: .}' >&3; }   # rpc_result ID JSON -- by stdin: no argument limit
+rpc_result_file() {   # ID [FILE] -- a result from a file or stdin, without copying it through a shell argument
+    [ -z "${PROVIDE_RESULT_FILE:-}" ] || { cat "${2:--}" > "$PROVIDE_RESULT_FILE"; return; }
+    jq -c --argjson id "$1" '{jsonrpc: "2.0", id: $id, result: .}' "${2:--}" >&3
+}
+rpc_result() { [ -z "${PROVIDE_RESULT_FILE:-}" ] || { printf '%s\n' "$2" > "$PROVIDE_RESULT_FILE"; return; }; printf '%s' "$2" | rpc_result_file "$1"; }   # rpc_result ID JSON -- by stdin: no argument limit
 rpc_error() { [ -z "${PROVIDE_ERROR_FILE:-}" ] || { jq -cn --argjson c "$2" --arg m "$3" '{code:$c,message:$m}' > "$PROVIDE_ERROR_FILE"; return; }; [ -z "${PROVIDE_RESULT_FILE:-}" ] || { jq -cn --arg t "$3" '{isError:true,structuredContent:{status:"failed",receipt:$t},content:[{type:"text",text:$t}]}' > "$PROVIDE_RESULT_FILE"; return; }; rpc_send "$(jq -cn --argjson id "$1" --argjson c "$2" --arg m "$3" '{jsonrpc: "2.0", id: $id, error: {code: $c, message: $m}}')"; }   # rpc_error ID CODE MESSAGE
 rpc_note() { [ -z "${PROVIDE_RESULT_FILE:-}" ] || return 0; rpc_send "$(jq -cn --arg m "$1" --argjson p "$2" '{jsonrpc: "2.0", method: $m, params: $p}')"; }   # rpc_note METHOD PARAMS
 fifo_put() { locked "$PLOCK" input 5 fifo_write "$1"; }
@@ -70,7 +74,7 @@ provide_main() {   # provide_main SECTION
     PROVIDE_INITIALIZED=''; PROVIDE_READY=''; CLIENT_ELICITATION=''; WATCH=''; READER=''; CALL_WORKER=''; SUBSCRIBED=''; POKE_HELD=''; PLOCK=$TMP/in.lock; PROOTS=$TMP/roots; CLIENT_ROOTS=''; CLIENT_PAIRING=''; : > "$PROOTS"; : > "$TMP/subscriptions"
     REM_DELETED=$TMP/deleted   # kept for undo until the provider ends
     LAYOUT_DELETED=$TMP/deleted-layouts
-    trap '{ [ -z "$CALL_WORKER" ] || provide_stop_worker "$CALL_WORKER"; provide_unwatch_all; [ -z "$READER" ] || provide_stop_worker "$READER"; files_stop; files_sound_stop; } 2>/dev/null || :; rm -rf "$TMP"' EXIT
+    trap '{ [ -z "$CALL_WORKER" ] || { provide_stop_worker "$CALL_WORKER"; wait "$CALL_WORKER" 2>/dev/null || :; }; provide_unwatch_all; [ -z "$READER" ] || { provide_stop_worker "$READER"; wait "$READER" 2>/dev/null || :; }; files_stop; files_sound_stop; } 2>/dev/null || :; rm -rf "$TMP"' EXIT
     trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM   # so the EXIT trap runs
     mkfifo "$TMP/in"
     ( provide_input ) <&6 5>"$TMP/in" 3>&- & READER=$!
@@ -140,11 +144,11 @@ EOF
         resources/list) rpc_result "$_id" "$(jq -cn --arg u "spark-shell://$sec/rows" --arg s "$sec" '{resources: [{uri: $u, name: "rows", title: ($s + " rows"), mimeType: "application/json"}]}')" ;;
         resources/templates/list) provide_templates "$_id" ;;
         resources/read|resources/subscribe|resources/unsubscribe)
-            if printf '%s' "$_params" | jq -e '.uri | type == "string" and length > 0 and (test("[\u0000-\u0020\u007f]") | not)' >/dev/null 2>&1; then
+            if _uri=$(printf '%s' "$_params" | jq -er '.uri | select(type == "string" and length > 0 and (test("[\u0000-\u0020\u007f]") | not))' 2>/dev/null); then
                 if [ "$_method" = resources/read ]; then
                     _tok=''
-                    [ -f "$TMP/cancel.$_call_key" ] || provide_special "$_id" provide_resource "$_id" "$_method" "$(printf '%s' "$_params" | jq -r .uri)"
-                else provide_resource "$_id" "$_method" "$(printf '%s' "$_params" | jq -r .uri)"; fi
+                    [ -f "$TMP/cancel.$_call_key" ] || provide_special "$_id" provide_resource "$_id" "$_method" "$_uri"
+                else provide_resource "$_id" "$_method" "$_uri"; fi
             else rpc_error "$_id" -32602 'a resource uri must be a nonempty string without spaces or control characters'; fi
             rm -f "$TMP/pending.$_call_key" "$TMP/cancel.$_call_key" ;;
         *) rpc_error "$_id" -32601 "no method $_method here" ;;
@@ -348,11 +352,11 @@ provide_ask() {   # provide_ask CALL-ID MESSAGE FIELD TITLE -> the answer; false
 }
 provide_call() {   # provide_call ID PARAMS -- a tool call: the arguments checked, the row, the gate, the step, the answer
     rm -f "$TMP/no-undo" "$TMP/action.status"
-    printf '%s' "$2" | jq -e 'type == "object" and (.name | type == "string") and ((if has("arguments") then .arguments else {} end) | type == "object")
-        and (._meta.progressToken == null or (._meta.progressToken | type == "string" or type == "number"))' >/dev/null 2>&1 \
-        || { rpc_error "$1" -32602 'tools/call needs a name, object arguments and a string or number progress token'; return 0; }
     # a line each: compact JSON holds no newline
-    _parts=$(printf '%s' "$2" | jq -r '(.name // "" | tostring | gsub("[\u0000-\u001f]"; " ")), (.arguments // {} | tojson), (._meta.progressToken // "" | if . == "" then "" else tojson end)')
+    _parts=$(printf '%s' "$2" | jq -er 'select(type == "object" and (.name | type == "string") and ((if has("arguments") then .arguments else {} end) | type == "object")
+        and (._meta.progressToken == null or (._meta.progressToken | type == "string" or type == "number")))
+        | (.name | gsub("[\u0000-\u001f]"; " ")), (.arguments // {} | tojson), (._meta.progressToken // "" | if . == "" then "" else tojson end)' 2>/dev/null) \
+        || { rpc_error "$1" -32602 'tools/call needs a name, object arguments and a string or number progress token'; return 0; }
     { IFS= read -r _name; IFS= read -r _args; IFS= read -r _tok; } <<EOF
 $_parts
 EOF
@@ -441,7 +445,7 @@ provide_special() {   # ID OPERATION ARGS -- the same cancellation and deadline 
     ( provide_close_authority; PROVIDE_RESULT_FILE=$TMP/special.result; PROVIDE_ERROR_FILE=$TMP/special.error; "$@"; echo $? > "$TMP/call.rc" ) 3>&- 4<&- 5>&- & _w=$!
     provide_wait_call "$_special_id" || return 0
     if [ -s "$TMP/special.error" ]; then rpc_error "$_special_id" "$(jq -r .code "$TMP/special.error")" "$(jq -r .message "$TMP/special.error")"
-    elif [ -s "$TMP/special.result" ]; then rpc_result "$_special_id" "$(cat "$TMP/special.result")"
+    elif [ -s "$TMP/special.result" ]; then rpc_result_file "$_special_id" "$TMP/special.result"
     elif [ "${_method:-}" = resources/read ]; then rpc_error "$_special_id" -32000 'the resource read ended without a result'
     else provide_refuse "$_special_id" 'the operation ended without a result; inspect its state before retrying' unconfirmed; fi
     [ "${_method:-}" = resources/read ] || [ -z "$SUBSCRIBED" ] || provide_poked
@@ -563,7 +567,8 @@ cmd_provide() {   # cmd_provide SECTION
 }
 
 
-provide_stop_worker() (   # PID -- a child we still own; stop descendants before their parent, then reap
+provide_stop_worker() (   # PID -- stop descendants before their parent; the owning caller waits to reap it
+    proc_ended "$1" && exit 0   # a zombie has no work to stop; avoid probing its former descendants
     kill -STOP "$1" 2>/dev/null || exit 0
     if command -v pgrep >/dev/null 2>&1; then
         for _child in $(pgrep -P "$1" 2>/dev/null); do
@@ -575,7 +580,6 @@ provide_stop_worker() (   # PID -- a child we still own; stop descendants before
     kill -CONT "$1" 2>/dev/null || :
     sleep 0.05
     kill -KILL "$1" 2>/dev/null || :
-    wait "$1" 2>/dev/null || :
 )
 
 provide_subscription() {   # one watcher per URI; duplicate subscribe is idempotent

@@ -12062,6 +12062,7 @@ JSON
     # a drive plugged in while the bar runs: one notification within a second or two, none for what was there at its start
     S=$H/sys; mkdir -p "$S/block/nvme0n1"; rm -f "$nlog"
     cp "$HOME/lsblk.json" "$H/lsblk.full"; jq '.blockdevices |= map(select(.name != "sdb"))' "$H/lsblk.full" > "$HOME/lsblk.json"
+    : > "$H/bar.out"   # clear the previous run before the child is scheduled, so readiness cannot see its old line
     ( SPARK_SHELL_SYS=$S WAYLAND_DISPLAY=wayland-1 SPARK_SHELL_NO_CHIME=1 sh "$SH" bar status < /dev/null > "$H/bar.out" 2>/dev/null ) & bp=$!
     # a minute each (v0.174.3): eight parts side by side on CI's four processors, its first line came after the 30 seconds
     # this gave it, twice in a day (Debian, openSUSE), and the run went red on a bar that was only slow
@@ -12078,6 +12079,7 @@ JSON
     # ("trap: line 2: unexpected EOF while looking for matching `)'") and the shell ends with status 2 (v0.153). So the
     # process that takes the signal draws nothing and waits on nothing that fails, and the one that draws holds no trap
     if command -v bash >/dev/null 2>&1; then
+        : > "$H/bar.out"   # the first line must belong to this process before it receives any signal
         ( SPARK_SHELL_SYS=$S WAYLAND_DISPLAY=wayland-1 SPARK_SHELL_NO_CHIME=1 exec bash "$SH" bar status < /dev/null > "$H/bar.out" 2> "$H/bar.err" ) & bp=$!
         # a minute for its first line, as the drive test above has (v0.174.3); a count of none is a failure said, not the suite's end
         _i=0; while [ "$_i" -lt 240 ] && [ "$(grep -c '^\[{' "$H/bar.out" 2>/dev/null)" = 0 ]; do sleep 0.25; _i=$((_i + 1)); done
