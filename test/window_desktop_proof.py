@@ -463,7 +463,12 @@ def main():
         def placed(ident):
             return any(m.startswith("_spark-shell.place.") for m in node(ident).get("marks", []))
 
-        ok(at_halves(), "two foot windows on the halves of workspace 5", (rect(node(west)), rect(node(east))))
+        # Placement is asynchronous: the compositor can report the new x
+        # before foot has committed its new width. Start the refit scenario
+        # only after its two halves exist, using the proof's normal deadline.
+        ready = settle(at_halves)
+        ok(ready, "two foot windows on the halves of workspace 5", (rect(node(west)), rect(node(east))))
+        assert ready, "the refit scenario needs two fully placed windows"
         strip = Strip(env)
         strip.show(40)
         shown = settle(lambda: workspace("5")["rect"] != full, 4)
