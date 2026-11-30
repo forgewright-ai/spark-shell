@@ -129,9 +129,10 @@ WPCTL = r"""#!/bin/sh
 d=${PROOF_SND:?}
 i=0; while [ -e "$d/slow" ] && [ "$i" -lt 1800 ]; do sleep 0.05; i=$((i + 1)); done   # slow: no answer until the proof lets go
 [ ! -e "$d/down" ] || { echo 'Could not connect to PipeWire' >&2; exit 1; }
-side() { case $1 in *SINK*) echo out ;; *) echo mic ;; esac; }
+side() { case $1 in *SINK*|50|*" 50 "*) echo out ;; *) echo mic ;; esac; }
 case ${1:-} in
     status) printf 'Audio\n |- Sinks:\n |  *   50. Proof Speakers [vol: 0.40]\n |\n |- Sources:\n |  *   52. Proof Microphone [vol: 0.50]\n |\n' ;;
+    inspect) printf ' object.serial = "%s"\n' "$2" ;;
     get-volume) k=$(side "$2"); l=$(cat "$d/$k.level" 2>/dev/null || echo 40); m=''; [ ! -e "$d/$k.muted" ] || m=' [MUTED]'
         printf 'Volume: %d.%02d%s\n' "$((l / 100))" "$((l % 100))" "$m" ;;
     set-mute|set-volume) : > "$d/busy.$$"; trap 'rm -f "$d/busy.$$"' EXIT   # busy: a change on its way, until it is made
@@ -1714,7 +1715,7 @@ def behavior(d):
     # the pointer: the sign mutes
     d.click(sign.mid)
     quiet = d.until(lambda s: s.find("out.name").state == "muted" and s.named("out.name") == "output muted", "out muted by a click on its sign")
-    ok(d.muted("out") and d.log()[-1:] == ["set-mute @DEFAULT_AUDIO_SINK@ toggle"] and not d.opened() and quiet.levels.get("out") == 40,
+    ok(d.muted("out") and d.log()[-1:] == ["set-mute 50 1"] and not d.opened() and quiet.levels.get("out") == 40,
        "pointer: a click on out's sign mutes: the sound tool's switch is thrown, the level stays, and nothing is opened", (d.muted("out"), d.log()[-2:], d.opened(), quiet.brief()))
     d.click(sign.mid)
     d.until(lambda s: s.find("out.name").state == "ok" and s.named("out.name") == "output 40%", "out unmuted by a second click")
@@ -1727,7 +1728,7 @@ def behavior(d):
     d.away()
     d.told(lambda s: s.named("out.name") == "output %d%%" % want and s.levels.get("out") == want, "the click on the gauge to set %d" % want)
     good, saw = seen(lambda: (lambda g: (g == gauge_of(want), g))(gauge_reads(d.strip(), gauge, full, light)))
-    ok(good and d.level("out") == want == 80 and d.log()[n:] == ["set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ %d%%" % want],
+    ok(good and d.level("out") == want == 80 and d.log()[n:] == ["set-volume -l 1.0 50 %d%%" % want],
        "pointer: a click %d px into the gauge's %d sets the level where the click was, to 5: the sound tool was told %d%%, and on the screen the gauge has four full cells" % (into, gauge.w, want),
        (saw, d.level("out"), d.log()[n:]))
     d.shot("behavior-gauge")
@@ -1742,7 +1743,7 @@ def behavior(d):
         except AssertionError as late:   # what the sound tool heard says whether the notch was lost before the shell or after it
             raise AssertionError("%s; the sound tool heard %s and is at %s" % (late, d.log()[n:], d.level("out"))) from None
         went.append(d.level("out"))
-    ok(went == [want + 5, want + 10, want + 15, want + 10] and d.log()[n:] == ["set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%" + way for way in "+++-"],
+    ok(went == [want + 5, want + 10, want + 15, want + 10] and d.log()[n:] == ["set-volume -l 1.0 50 %d%%" % value for value in went],
        "pointer: the wheel on the sign, on the gauge and on the number takes 5 a notch, up and down: the sound tool was told each notch in turn, and is where the bar is, at %d" % level,
        (went, d.log()[n:]))
     # a change that fails comes back: the sound tool refuses it, and the next line says a level the hand did not set
@@ -1752,7 +1753,7 @@ def behavior(d):
     wrong = d.told(lambda s: s.find("out.name").state == "wrong" and s.levels.get("out") == level and not s.hovered(), "out to say wrong, its level back at %d" % level)
     seen_red = seen(lambda: (lambda t: (t == ["alert"], t))(place(d.strip(), sign).tone(ground, d.tones)))
     ok(wrong.named("out.name") == "output could not be changed" and d.level("out") == level
-       and d.log()[-1:] == ["set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+"] and not stays(base, wrong.rects()) and seen_red[0] and all(t.state == "ok" for t in wrong.targets() if t.module != "out"),
+       and d.log()[-1:] == ["set-volume -l 1.0 50 %d%%" % (level + 5)] and not stays(base, wrong.rects()) and seen_red[0] and all(t.state == "ok" for t in wrong.targets() if t.module != "out"),
        "a change that fails: the sound tool refused the notch, and the line is the truth: the level is back at %d, out says wrong, could not be changed, its sign red on the screen, in the same cells; nothing else is touched" % level,
        (wrong.brief(), d.level("out"), d.log()[-1:], stays(base, wrong.rects()), seen_red))
     d.shot("behavior-failed")
@@ -1780,7 +1781,7 @@ def behavior(d):
     d.over(mic)
     d.wheel(-1)
     shown = d.told(lambda s: s.named("mic.name") == "microphone 55%" and s.levels.get("mic") == 55, "the wheel on the mic's sign to make it 55")
-    ok(d.level("mic") == 55 and d.level("out") == 40 and d.log()[n:] == ["set-volume -l 1.0 @DEFAULT_AUDIO_SOURCE@ 5%+"] and not shown.find("mic.gauge"),
+    ok(d.level("mic") == 55 and d.level("out") == 40 and d.log()[n:] == ["set-volume -l 1.0 52 55%"] and not shown.find("mic.gauge"),
        "pointer: the wheel on the mic's sign, which has no gauge on the bar, sets the mic's level, 55, and out's stays", (d.level("mic"), d.level("out"), d.log()[n:]))
     d.says(40)
     # a place shows its workspace, an empty one too
@@ -1975,7 +1976,7 @@ def behavior(d):
         d.key(name)
         s = d.told(lambda s, level=level: s.named("out.name") == "output %d%%" % level and s.levels.get("out") == level, "%s on the gauge to make it %d%%" % (name, level))
         levels.append(d.level("out"))
-    tail = ["set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ " + v for v in ("100%", "0%", "5%+", "5%+", "5%-")]
+    tail = ["set-volume -l 1.0 50 " + v for v in ("100%", "0%", "5%", "10%", "5%")]
     ok(levels == [100, 0, 5, 10, 5] and d.log()[n:] == tail and s.focused() == "out.gauge",
        "keys: on the gauge End sets 100 and Home 0, Up and Down take 5, and the keys stay on it", (levels, d.log()[n:], s.focused()))
     # Left and Right move past the gauge as past any part; Up on the sign is the wheel there too, and nothing where no level is
@@ -1992,7 +1993,7 @@ def behavior(d):
     d.key("Down")
     d.key("Right")
     s = d.until(lambda s: s.focused() == "bt.name", "Right to move the keys on from the wire's sign, after Up and Down there", 5)
-    ok(way == [5, 5, 5] and not moved_none and on_sign == (10, "out.name", ["set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+"]) and d.log()[n:] == on_sign[2] and d.level("out") == 10,
+    ok(way == [5, 5, 5] and not moved_none and on_sign == (10, "out.name", ["set-volume -l 1.0 50 10%"]) and d.log()[n:] == on_sign[2] and d.level("out") == 10,
        "keys: Left and Right move past the gauge as past any part, and set no level; Up on out's sign is the wheel there too, and the keys stay; on the wire's sign, which has no level, Up and Down do nothing",
        (way, moved_none, on_sign, d.log()[n:], s.focused()))
     d.focus("out.gauge")

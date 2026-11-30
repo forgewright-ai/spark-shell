@@ -32,6 +32,7 @@ with 0 after a login, 3 when no window opens, 4 when the window went before one.
 /// What the program ends with when no window opens, and when the window went before a login: whoever started it
 /// shows the login screen in a terminal then.
 const NO_WINDOW: i32 = 3;
+#[cfg(target_os = "linux")]
 const WINDOW_GONE: i32 = 4;
 
 struct Args {
@@ -86,10 +87,12 @@ fn args() -> Result<Args, String> {
 enum Ev {
     Term(Event),
     /// The window's size in pixels.
+    #[cfg(target_os = "linux")]
     Px(u32, u32),
     #[cfg(target_os = "linux")]
     Font(spark_dialog::draw::Cell),
     /// The window is gone: the compositor ended, or closed it.
+    #[cfg(target_os = "linux")]
     Gone,
     Tick,
     Spark(bool),
@@ -284,6 +287,7 @@ impl Face {
     }
 
     /// The window's size in pixels, as the compositor says it.
+    #[cfg(target_os = "linux")]
     fn sized(&mut self, w: u32, h: u32) {
         match self {
             #[cfg(target_os = "linux")]
@@ -296,8 +300,12 @@ impl Face {
 
     /// A terminal's cells changed: what it showed is wiped.
     fn resized(&mut self) {
-        if let Face::Term(t) = self {
-            let _ = t.clear();
+        match self {
+            Face::Term(t) => {
+                let _ = t.clear();
+            }
+            #[cfg(target_os = "linux")]
+            Face::Own(_) => {}
         }
     }
 
@@ -320,10 +328,14 @@ impl Face {
     }
 
     fn close(&mut self) {
-        if let Face::Term(t) = self {
-            let _ = execute!(t.backend_mut(), DisableMouseCapture, LeaveAlternateScreen);
-            let _ = terminal::disable_raw_mode();
-            let _ = t.show_cursor();
+        match self {
+            Face::Term(t) => {
+                let _ = execute!(t.backend_mut(), DisableMouseCapture, LeaveAlternateScreen);
+                let _ = terminal::disable_raw_mode();
+                let _ = t.show_cursor();
+            }
+            #[cfg(target_os = "linux")]
+            Face::Own(_) => {}
         }
     }
 }
@@ -451,6 +463,7 @@ pub fn main() {
         let Ok(ev) = rx.recv() else { break };
         match ev {
             Ev::Tick => dirty |= face.settle(),
+            #[cfg(target_os = "linux")]
             Ev::Px(w, h) => {
                 face.sized(w, h);
                 dirty = true;
@@ -461,6 +474,7 @@ pub fn main() {
                     w.handle.cell = cell;
                 }
             }
+            #[cfg(target_os = "linux")]
             Ev::Gone => code = Some(WINDOW_GONE),
             Ev::Spark(r) => {
                 dirty |= l.spark != Some(r);

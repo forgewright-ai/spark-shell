@@ -287,9 +287,23 @@ def main():
 
         def open_foot():
             before = footed()
-            children.append(subprocess.Popen(["foot"], env=env, cwd=root,
-                                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
-            ident = wait_for(lambda: next(iter(footed() - before), None), "a new foot window", 30)   # a busy runner: Ubuntu 26.04 took over 10 s once
+            with tempfile.TemporaryFile() as errors:
+                child = subprocess.Popen(["foot"], env=env, cwd=root,
+                                         stdout=subprocess.DEVNULL, stderr=errors)
+                children.append(child)
+
+                def mapped():
+                    ident = next(iter(footed() - before), None)
+                    if ident is None and child.poll() is not None:
+                        raise AssertionError("foot exited before mapping a window")
+                    return ident
+
+                try:
+                    ident = wait_for(mapped, "a new foot window", 30)   # a busy runner: Ubuntu 26.04 took over 10 s once
+                except AssertionError as exc:
+                    errors.seek(0)
+                    details = errors.read().decode("utf-8", "replace")[-4096:]
+                    raise AssertionError("%s; foot status=%s; stderr=%s" % (exc, child.poll(), details)) from exc
             time.sleep(1.2)   # the rule's spark-shell decides, and foot answers the size it is given
             return ident
 
@@ -449,7 +463,12 @@ def main():
         def placed(ident):
             return any(m.startswith("_spark-shell.place.") for m in node(ident).get("marks", []))
 
-        ok(at_halves(), "two foot windows on the halves of workspace 5", (rect(node(west)), rect(node(east))))
+        # Placement is asynchronous: the compositor can report the new x
+        # before foot has committed its new width. Start the refit scenario
+        # only after its two halves exist, using the proof's normal deadline.
+        ready = settle(at_halves)
+        ok(ready, "two foot windows on the halves of workspace 5", (rect(node(west)), rect(node(east))))
+        assert ready, "the refit scenario needs two fully placed windows"
         strip = Strip(env)
         strip.show(40)
         shown = settle(lambda: workspace("5")["rect"] != full, 4)

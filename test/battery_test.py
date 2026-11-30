@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The Mac battery provider reads pmset, including absent and unknown estimates."""
 import json
+import sys
 import os
 from pathlib import Path
 import subprocess
@@ -8,6 +9,8 @@ import tempfile
 import unittest
 
 REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "test"))
+from mcp_client import session
 
 
 class Battery(unittest.TestCase):
@@ -34,9 +37,9 @@ class Battery(unittest.TestCase):
             ]:
                 with self.subTest(status=status):
                     fixture.write_text("Now drawing from 'AC Power'\n" + (" -InternalBattery-0 (id=1) " + status + "\n" if status else ""))
-                    out = subprocess.run([str(REPO / "spark-shell"), "provide", "bat"], input=request + "\n", text=True, capture_output=True, env=env, timeout=10)
+                    out = subprocess.run([str(REPO / "spark-shell"), "provide", "bat"], input=session(request), text=True, capture_output=True, env=env, timeout=10)
                     self.assertEqual(out.returncode, 0, out.stderr)
-                    rows = json.loads(json.loads(out.stdout)["result"]["contents"][0]["text"])
+                    rows = json.loads(next(json.loads(line)["result"] for line in out.stdout.splitlines() if json.loads(line).get("id") == 1)["contents"][0]["text"])
                     words = " ".join(row["text"] for row in rows["rows"])
                     for phrase in expected:
                         self.assertIn(phrase, words)

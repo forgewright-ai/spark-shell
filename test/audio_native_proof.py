@@ -1,0 +1,116 @@
+#!/usr/bin/env python3
+"""Manual native audio proof using private PipeWire, D-Bus and policy daemons.
+
+Run on Linux with PipeWire and WirePlumber 0.5 installed. The policy-only
+profile discovers no hardware. No daemon or configuration is left behind.
+The optional argument selects a checkout's spark-shell executable.
+"""
+import argparse
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import time
+
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument("program", nargs="?", type=Path, default=Path(__file__).resolve().parents[1] / "spark-shell")
+parser.add_argument("--spark", type=Path, help="also execute a compound request through this local planner, then undo it")
+args = parser.parse_args()
+program = str(args.program.resolve())
+with tempfile.TemporaryDirectory(prefix='spark-shell-audio-native-') as temp:
+    home = Path(temp)
+    for name in ('run', 'config', 'state', 'data', 'cache', 'bin'):
+        (home / name).mkdir(mode=0o700)
+    for name in ('sudo', 'doas'):
+        path = home / 'bin' / name
+        path.write_text('#!/bin/sh\nexit 1\n')
+        path.chmod(0o700)
+    env = dict(os.environ, HOME=temp, XDG_RUNTIME_DIR=str(home/'run'), XDG_CONFIG_HOME=str(home/'config'),
+               XDG_STATE_HOME=str(home/'state'), XDG_DATA_HOME=str(home/'data'), XDG_CACHE_HOME=str(home/'cache'),
+               PATH=str(home/'bin')+':'+os.environ['PATH'], PIPEWIRE_REMOTE='pipewire-0', SPARK_SHELL_NO_APPLY='1',
+               PIPEWIRE_CONFIG_DIR='/usr/share/pipewire', WIREPLUMBER_CONFIG_DIR='/usr/share/wireplumber',
+               DBUS_SYSTEM_BUS_ADDRESS='unix:path='+str(home/'no-system-bus'), PULSE_SERVER='unix:'+str(home/'no-pulse'))
+    for name in ('SWAYSOCK', 'WAYLAND_DISPLAY', 'DISPLAY', 'DBUS_SESSION_BUS_ADDRESS', 'SPARK_SHELL_AUTH_FD', 'PIPEWIRE_CONFIG_NAME', 'PIPEWIRE_CONFIG_PREFIX', 'WIREPLUMBER_CONFIG_NAME'):
+        env.pop(name, None)
+    children = []
+    logs = []
+    def start(argv):
+        log = open(home / ('process-%d.log' % len(children)), 'w+')
+        logs.append(log)
+        child = subprocess.Popen(argv, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log)
+        children.append(child)
+        return child
+    def run(*argv):
+        result = subprocess.run(argv, env=env, text=True, capture_output=True, timeout=20)
+        if result.returncode:
+            raise AssertionError((argv, result.returncode, result.stdout, result.stderr))
+        return result.stdout
+    def call(name, arguments):
+        packets = [{'jsonrpc':'2.0','id':0,'method':'initialize','params':{'protocolVersion':'2025-06-18','capabilities':{},'clientInfo':{'name':'native-proof','version':'0'}}},
+                   {'jsonrpc':'2.0','method':'notifications/initialized'},
+                   {'jsonrpc':'2.0','id':1,'method':'tools/call','params':{'name':name,'arguments':arguments}}]
+        proc = subprocess.run([program,'provide','out'], env=env, input=''.join(json.dumps(x)+'\n' for x in packets), text=True, capture_output=True, timeout=30)
+        assert proc.returncode == 0, proc.stderr
+        return next(json.loads(line)['result'] for line in proc.stdout.splitlines() if json.loads(line).get('id') == 1)
+    try:
+        start(['dbus-daemon','--session','--nofork','--address=unix:path='+str(home/'bus')])
+        env['DBUS_SESSION_BUS_ADDRESS']='unix:path='+str(home/'bus')
+        start(['pipewire'])
+        end=time.monotonic()+10
+        while not (home/'run/pipewire-0').exists() and time.monotonic()<end:
+            time.sleep(.05)
+        assert (home/'run/pipewire-0').exists(), 'private PipeWire did not start'
+        start(['wireplumber','--profile','policy'])
+        run('pw-cli','create-node','adapter','{ factory.name=support.null-audio-sink node.name=arc-fixture node.description="Arc Fixture" media.class=Audio/Sink object.linger=true audio.position=[ FL FR ] }')
+        end=time.monotonic()+10
+        while 'arc-fixture' not in run('wpctl','status','-n') and time.monotonic()<end:
+            time.sleep(.1)
+        status=run('wpctl','status')
+        assert 'Arc Fixture' in status, status
+        before=run('wpctl','get-volume','@DEFAULT_AUDIO_SINK@').strip()
+        end=time.monotonic()+5
+        while not before.startswith('Volume:') and time.monotonic()<end:
+            time.sleep(.1)
+            before=run('wpctl','get-volume','@DEFAULT_AUDIO_SINK@').strip()
+        assert before.startswith('Volume:'), 'the private default sink did not become readable'
+        run(program,'panel','out','level','45')
+        assert '0.45' in run('wpctl','get-volume','@DEFAULT_AUDIO_SINK@')
+        result=call('out_level',{'level':30})
+        assert not result['isError'], result
+        undo=result['structuredContent']['undo']
+        result=call(undo['name'],undo['arguments'])
+        assert not result['isError'],result
+        assert '0.45' in run('wpctl','get-volume','@DEFAULT_AUDIO_SINK@')
+        changed=call('out_level',{'level':30})
+        undo=changed['structuredContent']['undo']
+        run('wpctl','set-volume','@DEFAULT_AUDIO_SINK@','55%')
+        refused=call(undo['name'],undo['arguments'])
+        assert refused['isError'],refused
+        assert '0.55' in run('wpctl','get-volume','@DEFAULT_AUDIO_SINK@')
+        if args.spark:
+            env.update(PATH=str(args.spark.resolve().parent)+':'+env['PATH'], SPARK_HISTORY='off',
+                       SPARK_MEMORY='off', SPARK_KNOWLEDGE='off', SPARK_FORGE='off')
+            run(program,'want','Set output volume to 35 percent, then mute the output sound.')
+            observed=run('wpctl','get-volume','@DEFAULT_AUDIO_SINK@')
+            assert '0.35' in observed and '[MUTED]' in observed, observed
+            run(program,'panel','undo','all')
+            restored=run('wpctl','get-volume','@DEFAULT_AUDIO_SINK@')
+            assert '0.55' in restored and '[MUTED]' not in restored, restored
+        print(json.dumps({'private_runtime':True,'hardware_monitoring':False,'initial':before,'cli_level':45,'mcp_level':30,'verified_undo':45,'external_level_preserved':55,'local_planner_execution_and_undo':bool(args.spark),'result':'passed'}))
+    except BaseException:
+        for log in logs:
+            log.flush(); log.seek(0)
+            sys.stderr.write(log.read()[-2500:])
+        raise
+    finally:
+        for child in reversed(children):
+            if child.poll() is None:
+                child.terminate()
+            try:
+                child.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                child.kill(); child.wait()
+        for log in logs:
+            log.close()

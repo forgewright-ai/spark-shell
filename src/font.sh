@@ -235,7 +235,14 @@ neon_move() {   # once: the old face moves to Neon
 # The five faces share Neon's cell: 2000 to the em, ascent 1890, descent
 # 400, gap 200, advance 1240.
 FONT_FACES='neon argon xenon radon krypton'   # in theme's order
-face_name() { printf 'Monaspace %s' "$(printf '%s' "$1" | awk '{ print toupper(substr($0, 1, 1)) substr($0, 2) }')"; }   # face_name argon -> Monaspace Argon
+face_name() {   # face_name argon -> Monaspace Argon; the curated names need no process per font probe
+    case $1 in
+        neon) _face_name=Neon ;; argon) _face_name=Argon ;; xenon) _face_name=Xenon ;;
+        radon) _face_name=Radon ;; krypton) _face_name=Krypton ;;
+        *) _face_name=$(printf '%s' "$1" | awk '{ print toupper(substr($0, 1, 1)) substr($0, 2) }') ;;
+    esac
+    printf 'Monaspace %s' "$_face_name"
+}
 face_word() { case $1 in 'Monaspace '*) _fw=${1#Monaspace }; case " $FONT_FACES " in *" $(printf '%s' "$_fw" | tr 'A-Z' 'a-z') "*) printf '%s' "$_fw" | tr 'A-Z' 'a-z'; return 0 ;; esac ;; esac; return 1; }   # face_word "Monaspace Argon" -> argon, or 1
 face_dir() { if [ "$OS" = Darwin ]; then printf '%s' "$NEON_DIR"; else printf '%s/fonts/monaspace-%s' "${XDG_DATA_HOME:-$HOME/.local/share}" "$1"; fi; }   # face_dir argon -> its folder
 face_file() { _ff=$(face_name "$1"); printf 'Monaspace%s-%s.otf' "${_ff#Monaspace }" "$2"; }   # face_file argon Bold -> MonaspaceArgon-Bold.otf

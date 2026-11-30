@@ -12,6 +12,20 @@ proc_ended() {   # proc_ended PID -> 0 when no process has it, or the one that h
     case ${_pes##*) } in Z*|X*) return 0 ;; esac
     return 1
 }
+proc_children() {   # PID -> its direct children, including children of native worker threads
+    if [ -d "/proc/$1/task" ]; then
+        for _pct in /proc/"$1"/task/*/children; do
+            _pck=''; { IFS= read -r _pck < "$_pct"; } 2>/dev/null || :
+            [ -z "$_pck" ] || printf '%s\n' "$_pck"
+        done
+    else pgrep -P "$1" 2>/dev/null || :; fi
+}
+proc_group() {   # PID -> its process group; Linux needs neither ps nor procps installed
+    if { IFS= read -r _pgs < "/proc/$1/stat"; } 2>/dev/null; then
+        # shellcheck disable=SC2086   # the numeric fields after the process name, split on purpose
+        set -- ${_pgs##*) }; printf '%s\n' "${3:-}"
+    else ps -o pgid= -p "$1" 2>/dev/null | tr -d ' '; fi
+}
 
 # --- a file
 stage_of() {   # stage_of FILE -> _sgf the file FILE is (a link stays one: the file it ends at is replaced) and _sgn where its next version waits
@@ -105,13 +119,12 @@ lock_make() {   # lock_make LOCK PID -- LOCK made with PID in it; 1 when it is t
     lock_take "$1" || return 1
     { printf '%s\n%s\n' "$2" "$(proc_born "$2")" > "$1"; } 2>/dev/null || { lock_drop "$1"; return 2; }
 }
-lock_state() {   # lock_state LOCK -> free, held, blank (no pid in it: its maker is about to write it, or never will) or gone: no process has its pid, or the one that has began at another time (with no time in it: the lock is over a minute old)
+lock_state() {   # lock_state LOCK -> free, held, blank (no pid yet) or gone (its owner ended or its pid was reused)
     _lsp=''; _lsa=''; { { IFS= read -r _lsp && IFS= read -r _lsa; } < "$1"; } 2>/dev/null || :
     case $_lsp in ''|*[!0-9]*) if dir_there "$1"; then echo blank; else echo free; fi; return ;; esac
     if proc_ended "$_lsp"; then echo gone
     elif [ -n "$_lsa" ]; then if [ "$(proc_born "$_lsp")" = "$_lsa" ]; then echo held; else echo gone; fi
-    elif [ -n "$(find "$1" -prune -mmin +1 2>/dev/null)" ]; then echo gone
-    else echo held; fi
+    else echo held; fi   # no birth time: a live owner is never evicted on elapsed time alone
 }
 lock_clear() (   # lock_clear LOCK STATE PID -- LOCK dropped while it is STATE; one writer clears at a time (.clear), and looks again after a moment: a lock taken meanwhile is never removed
     trap '' HUP INT TERM PIPE

@@ -64,5 +64,52 @@ class WifiPrompt(unittest.TestCase):
         self.assertFalse((root / "started").exists())
 
 
+class WifiProfiles(unittest.TestCase):
+    def test_saved_names_resolve_once_to_uuid_and_live_profile_is_verified(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            native = root / "nmcli"
+            native.write_text("#!" + sys.executable + "\n" + '''import os,sys
+from pathlib import Path
+r=Path(os.environ["WIFI_FIXTURE"]); a=sys.argv[1:]; uid="00000000-1111-2222-3333-444444444444"
+if a == ["-t","-e","yes","-f","UUID,NAME,TYPE","con","show"]:
+    print(uid+":cafe:802-11-wireless")
+    if (r/"duplicate").exists(): print("55555555-1111-2222-3333-444444444444:cafe:802-11-wireless")
+elif a == ["-g","connection.uuid","con","show","uuid",uid]:
+    if not (r/"gone").exists(): print(uid)
+elif a == ["con","up","uuid",uid]: (r/"mutated").touch()
+elif a == ["-g","GENERAL.CON-UUID","device","show","wlan0"]:
+    print("55555555-1111-2222-3333-444444444444" if (r/"changed").exists() else uid)
+else: raise SystemExit(1)
+''')
+            native.chmod(0o700)
+            env = dict(os.environ, PATH=temp+":"+os.environ["PATH"], WIFI_FIXTURE=temp, WIFI_REPO=str(REPO))
+            script = '''. "$WIFI_REPO/src/devices.sh"
+wifi_tool() { echo nmcli; }
+wifi_if() { echo wlan0; }
+panel_lower() { printf %s "$1" | tr A-Z a-z; }
+scrub_text() { cat; }
+panel_forget() { :; }
+wifi_connect cafe
+'''
+            def call():
+                return subprocess.run(["sh", "-c", script], env=env, text=True, capture_output=True, timeout=5)
+            success = call()
+            self.assertEqual(success.returncode, 0, success.stderr+success.stdout)
+            self.assertTrue((root/"mutated").exists())
+            for marker in ("duplicate", "gone"):
+                (root/"mutated").unlink()
+                (root/marker).touch()
+                refused = call()
+                self.assertNotEqual(refused.returncode, 0)
+                self.assertFalse((root/"mutated").exists())
+                (root/marker).unlink()
+                (root/"mutated").touch()
+            (root/"changed").touch()
+            unconfirmed = call()
+            self.assertNotEqual(unconfirmed.returncode, 0)
+            self.assertIn("could not be confirmed", unconfirmed.stdout)
+
+
 if __name__ == "__main__":
     unittest.main()

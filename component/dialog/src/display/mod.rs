@@ -19,7 +19,7 @@ pub struct State {
     /// A change of a screen on trial, and the seconds its card shows.
     pub trial: Option<trial::Trial>,
     left: u64,
-    /// The step that ends a trial, on its way: kept or put back already, its refusal is no alarm.
+    /// The answer in flight. Keep its trial available until recovery or persistence is confirmed.
     ending: Option<Call>,
     /// The rows read once more after a trial ended by itself: the desktop's clock and this one are a moment apart.
     again: Option<(usize, Instant)>,

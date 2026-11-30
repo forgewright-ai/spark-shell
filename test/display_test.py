@@ -14,6 +14,8 @@ import unittest
 
 REPO = Path(__file__).resolve().parents[1]
 ROWS = "spark-shell://display/rows"
+sys.path.insert(0, str(REPO / "test"))
+from mcp_client import Consent, PROTECTED
 
 # swaymsg: get_outputs is a file, an output command changes it as the compositor would, every command is logged
 SWAYMSG = '''import json, os, re, sys
@@ -57,13 +59,17 @@ def screen(name, make, model, serial, x=0, y=0, size=(1920, 1080, 60000), more=(
 
 
 class Provider:
-    def __init__(self, test, client="spark-dialog", section="display", path=None):
+    def __init__(self, test, client="spark-dialog", section="display", path=None, authorized=True):
+        self.test = test
         env = dict(test.env, PATH=path or test.env["PATH"])
-        self.p = subprocess.Popen([str(REPO / "spark-shell"), "provide", section], env=env, text=True,
-                                  stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        self.consent = Consent() if authorized else None
+        spawn = self.consent.spawn if self.consent else subprocess.Popen
+        self.p = spawn([str(REPO / "spark-shell"), "provide", section], env=env, text=True,
+                       stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
         self.n = 0
-        if client is not None:
-            self.ask("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": client, "version": "0"}})
+        self.initialized = self.ask("initialize", {"protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo": {"name": client or "test", "version": "0"}})
+        self.p.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n')
+        self.p.stdin.flush()
 
     def __enter__(self):
         return self
@@ -72,9 +78,13 @@ class Provider:
         self.p.stdin.close()
         self.p.wait(timeout=30)
         self.p.stdout.close()
+        if self.consent:
+            self.consent.close()
 
     def ask(self, method, params=None):
         self.n += 1
+        if self.consent and method == "tools/call" and params.get("name") in PROTECTED:
+            self.consent.approve(self.n, params["name"], params.get("arguments", {}))
         self.p.stdin.write(json.dumps({"jsonrpc": "2.0", "id": self.n, "method": method, "params": params or {}}) + "\n")
         self.p.stdin.flush()
         while True:
@@ -89,12 +99,20 @@ class Provider:
         return json.loads(got["result"]["contents"][0]["text"]) if "result" in got else None
 
     def call(self, tool, /, **arguments):
+        if tool in ("display_keep", "display_back") and "trial" not in arguments:
+            arguments["trial"] = self.test.trials.get(arguments.get("screen"), "0" * 16)
         got = self.ask("tools/call", {"name": tool, "arguments": arguments})
-        return got.get("result", got)
+        result = got.get("result", got)
+        trial = result.get("structuredContent", {}).get("trial")
+        if trial:
+            target = trial["keep"]["arguments"]
+            self.test.trials[target["screen"]] = target["trial"]
+        return result
 
 
 class Display(unittest.TestCase):
     def setUp(self):
+        self.trials = {}
         self.root = Path(tempfile.mkdtemp(prefix="display-test."))
         self.addCleanup(shutil.rmtree, self.root, ignore_errors=True)
         self.bins = self.root / "bin"
@@ -175,7 +193,7 @@ class Display(unittest.TestCase):
                               capture_output=True, text=True, timeout=60)
 
     def raw(self, method, params, client=None):
-        with Provider(self, client=client) as p:
+        with Provider(self, client=client, authorized=(client == "spark-dialog")) as p:
             return p.ask(method, params)
 
     # --- the undo, through a client that names nothing (as it was before the page)
@@ -186,7 +204,7 @@ class Display(unittest.TestCase):
             self.assertFalse(result["result"].get("isError"), result)
             self.assertNotIn("trial", result["result"]["structuredContent"])
             undo = result["result"]["structuredContent"]["undo"]
-            self.assertEqual(undo["arguments"][field], prior, "a scale as a person writes it, not the compositor's float")
+            self.assertEqual(undo["name"], "display_restore")
             undone = self.raw("tools/call", undo)
             self.assertFalse(undone["result"].get("isError"), undone)
             self.assertIn(field + " " + prior, "\n".join(self.calls()))
@@ -195,6 +213,21 @@ class Display(unittest.TestCase):
             result = self.raw("tools/call", {"name": "display_scale", "arguments": {"screen": "DP-1", "scale": scale}})
             self.assertIn("error", result)
         self.assertEqual(self.calls(), before)
+
+    def test_undo_preserves_external_display_and_config_changes(self):
+        for external in ("native", "config"):
+            with self.subTest(external=external):
+                self.put(screen("DP-1", "Example", "Display", "1"))
+                result = self.raw("tools/call", {"name":"display_scale", "arguments":{"screen":"DP-1", "scale":"1.5"}})
+                undo = result["result"]["structuredContent"]["undo"]
+                if external == "native":
+                    self.put(screen("DP-1", "Example", "Display", "1", scale=2))
+                else:
+                    self.screens.write_text(self.conf() + "# later external edit\n")
+                before = ((self.root / "outputs").read_bytes(), self.conf(), self.calls())
+                result = self.raw("tools/call", undo)
+                self.assertTrue(result["result"]["isError"], result)
+                self.assertEqual(((self.root / "outputs").read_bytes(), self.conf(), self.calls()), before)
 
     # --- the page
     def steps(self, rows):
@@ -251,7 +284,7 @@ class Display(unittest.TestCase):
         self.put(screen("eDP-1", "BOE", "0x0BCA", ""))
         with Provider(self) as p:
             rows, page = p.rows(), p.rows(ROWS + "/screen/eDP-1")
-            state = p.ask("initialize", {"clientInfo": {"name": "spark-dialog"}})["result"]["serverInfo"]["title"]
+            state = p.initialized["result"]["serverInfo"]["title"]
         self.steps(rows)
         self.assertEqual((rows["state"], state), ("1 screen", "1 screen"))
         self.assertEqual([r["id"] for r in rows["rows"]], ["display:map", "display:screen:eDP-1", "display:idle", "display:saver", "display:lock"])
@@ -351,16 +384,16 @@ class Display(unittest.TestCase):
         self.assertFalse((self.root / "state/spark-shell/thumbs/screens/.making").exists())
 
     # --- the minutes
-    def test_the_minutes_take_a_number_or_its_digits_and_no_junk(self):
+    def test_the_minutes_match_the_integer_schema(self):
         with Provider(self) as p:
-            for tool, key, value in (("display_idle", "DISPLAY_IDLE", "20"), ("display_idle", "DISPLAY_IDLE", 25), ("display_lock", "DISPLAY_LOCK", "0"), ("display_lock", "DISPLAY_LOCK", 999)):
+            for tool, key, value in (("display_idle", "DISPLAY_IDLE", 20), ("display_idle", "DISPLAY_IDLE", 25), ("display_lock", "DISPLAY_LOCK", 0), ("display_lock", "DISPLAY_LOCK", 999)):
                 got = p.call(tool, minutes=value)
                 self.assertFalse(got.get("isError", True), got)
                 self.assertIn("%s=%s" % (key, value), (self.config / "config").read_text().splitlines())
-            again = p.call("display_lock", minutes="999")
+            again = p.call("display_lock", minutes=999)
             self.assertEqual(again["structuredContent"]["receipt"], "lock after 999 minutes", "the one in use again is a receipt")
             before = (self.config / "config").read_text()
-            for junk in ("08", "1000", "-1", "5;x", "", " 5", "5 ", "five", "1e1", 5.5, 1000, -1, True, None, ["5"]):
+            for junk in ("20", "0", "08", "1000", "-1", "5;x", "", " 5", "5 ", "five", "1e1", 5.5, 1000, -1, True, None, ["5"]):
                 got = p.call("display_idle", minutes=junk)
                 self.assertEqual(got.get("error", {}).get("code"), -32602, (junk, got))
             for junk in ("0; exec bad", "1.5", 1.5, "99999", 70000, "", None):
@@ -373,9 +406,9 @@ class Display(unittest.TestCase):
             got = p.call("display_saver", name="fire")
             self.assertEqual(got.get("error", {}).get("code"), -32602)
             self.assertEqual((self.config / "config").read_text(), before)
-            got = p.call("display_position", screen="DP-3", x="30", y="-0")
-            self.assertEqual((got["isError"], got["structuredContent"]["undo"]["arguments"]), (False, {"screen": "DP-3", "x": 0, "y": 0}))
-        self.assertIn('output "Example MB16FC 1" position 30 -0\n', self.conf())
+            got = p.call("display_position", screen="DP-3", x=30, y=0)
+            self.assertEqual((got["isError"], got["structuredContent"]["undo"]["name"]), (False, "display_restore"))
+        self.assertIn('output "Example MB16FC 1" position 30 0\n', self.conf())
 
     # --- the trial
     def tried(self, p, tool, **arguments):
@@ -388,8 +421,8 @@ class Display(unittest.TestCase):
         self.screens.write_text(first)
         with Provider(self) as p:
             got = self.tried(p, "display_mode", screen="HDMI-A-1", mode="1280x720@60Hz")
-            self.assertEqual(got["trial"], {"said": "1280x720 60 Hz", "seconds": 30, "keep": {"name": "display_keep", "arguments": {"screen": "HDMI-A-1"}},
-                                            "back": {"name": "display_back", "arguments": {"screen": "HDMI-A-1"}}})
+            self.assertEqual(got["trial"], {"said": "1280x720 60 Hz", "seconds": 30, "keep": {"name": "display_keep", "arguments": {"screen": "HDMI-A-1", "trial": self.token()}},
+                                            "back": {"name": "display_back", "arguments": {"screen": "HDMI-A-1", "trial": self.token()}}})
             self.assertEqual((got["receipt"], "undo" in got, got["rows"]["title"]), ("HDMI-A-1 1280x720 60 Hz, back in 30 seconds unless kept", False, "display"))
             self.assertEqual((self.out("HDMI-A-1")["current_mode"]["width"], self.conf()), (1280, first), "live at once, screens.conf as it was")
             state = self.run / "spark-shell" / self.state()[0]
@@ -401,8 +434,8 @@ class Display(unittest.TestCase):
                 held = [os.readlink(f) for f in Path("/proc/%d/fd" % timer).iterdir() if int(f.name) < 10]
                 self.assertTrue(all("pipe" not in f for f in held), held)
             kept = self.tried(p, "display_keep", screen="HDMI-A-1")
-            self.assertEqual((kept["receipt"], kept["undo"], "trial" in kept),
-                             ("HDMI-A-1 1280x720 60 Hz kept", {"name": "display_mode", "arguments": {"screen": "HDMI-A-1", "mode": "1920x1080@60Hz"}}, False))
+            self.assertEqual((kept["receipt"], kept["undo"]["name"], "trial" in kept),
+                             ("HDMI-A-1 1280x720 60 Hz kept", "display_restore", False))
             self.assertEqual(self.conf(), first + 'output "Example T24i-30 2" mode 1280x720@60Hz\n')
             self.assertEqual(self.state(), [])
             self.assertTrue(self.until(lambda: not self.timers(), 5), "the timer ended with it")
@@ -414,16 +447,17 @@ class Display(unittest.TestCase):
             self.tried(p, "display_keep", screen="HDMI-A-1")
         self.assertEqual(self.conf(), first + 'output "Example T24i-30 2" mode 1920x1080@60Hz\n')
 
-    def test_a_reload_in_between_takes_a_kept_change_again(self):
+    def test_keep_preserves_changes_made_after_the_trial(self):
         first = 'output "Example T24i-30 2" position 1200 0\n# beside "Example T24i-30 2" right-of "Example MB16FC 1"\n'
         self.screens.write_text(first)
         before = (self.root / "outputs").read_text()
         with Provider(self) as p:
             self.tried(p, "display_transform", screen="DP-3", transform="normal")
             (self.root / "outputs").write_text(before)   # the compositor's reload reads the file, which has the old
-            self.tried(p, "display_keep", screen="DP-3")
-            self.assertEqual((self.live()["DP-3"][2], self.out("HDMI-A-1")["rect"]["x"]), ("normal", 1920))
-            self.assertIn('output "Example T24i-30 2" position 1920 0\n', self.conf())
+            self.assertTrue(p.call("display_keep", screen="DP-3")["isError"])
+            self.assertEqual((self.root / "outputs").read_text(), before)
+            self.assertEqual(self.conf(), first)
+            self.tried(p, "display_back", screen="DP-3")
             self.tried(p, "display_scale", screen="HDMI-A-1", scale="1.5")
             sent = len(self.calls())
             self.tried(p, "display_keep", screen="HDMI-A-1")
@@ -497,44 +531,118 @@ class Display(unittest.TestCase):
                      '# beside "Example MB16FC 1" left-of "Example T24i-30 2"\n'):
             self.assertIn(line, self.conf())
 
-    def test_a_second_change_keeps_the_first_and_what_is_in_use_is_no_trial(self):
-        with Provider(self) as p:
+    def test_pending_trial_needs_an_explicit_answer_before_any_other_change(self):
+        with Provider(self) as p, Provider(self, authorized=False) as model:
             got = self.tried(p, "display_scale", screen="HDMI-A-1", scale="1")
-            self.assertEqual((got["receipt"], "trial" in got, "undo" in got, self.calls(), self.conf()), ("HDMI-A-1 is scale 100% already", False, False, [], ""))
+            self.assertNotIn("trial", got)
             self.tried(p, "display_scale", screen="HDMI-A-1", scale="1.25")
-            token = self.token()
-            got = self.tried(p, "display_scale", screen="HDMI-A-1", scale="1.250")
-            self.assertEqual(("trial" in got, self.token()), (False, token), "the same again leaves the one being tried")
-            got = self.tried(p, "display_transform", screen="DP-3", transform="180")
-            self.assertEqual(got["trial"]["keep"]["arguments"], {"screen": "DP-3"})
-            self.assertIn('output "Example T24i-30 2" scale 1.25\n', self.conf())
-            self.assertNotIn("transform", self.conf())
-            self.assertTrue(self.until(lambda: len(self.timers()) <= 1, 5))
-            self.assertEqual((len(self.state()), self.token() != token), (1, True))
-            got = p.call("display_keep", screen="HDMI-A-1")
-            self.assertTrue(got["isError"], "the first is kept already")
-            self.tried(p, "display_off", screen="HDMI-A-1")   # any other change of a screen keeps it first too
-            self.assertIn('output "Example MB16FC 1" transform 180\n', self.conf())
-            self.assertEqual(self.state(), [])
-            got = self.tried(p, "display_scale", screen="HDMI-A-1", scale="2")
-            self.assertEqual(("trial" in got, self.state()), (False, []), "a screen off shows nothing to judge")
-            self.assertIn('output "Example T24i-30 2" scale 2\n', self.conf())
-        self.env["SPARK_SHELL_TRIAL_SECONDS"] = "1"
+            token, before, calls = self.token(), self.live(), self.calls()
+            self.assertIn("error", model.call("display_keep", screen="HDMI-A-1"))
+            for client, tool, args in ((p, "display_scale", {"scale":"1.250"}),
+                                      (p, "display_transform", {"transform":"180"}),
+                                      (model, "display_position", {"x":1200,"y":0}),
+                                      (model, "display_main", {})):
+                refused = client.call(tool, screen="HDMI-A-1", **args)
+                self.assertTrue(refused["isError"], refused)
+                self.assertEqual((self.token(), self.conf(), self.live(), self.calls()), (token, "", before, calls))
+            done = self.shell("desktop", "screen", "HDMI-A-1", "scale", "0.75")
+            self.assertNotEqual(done.returncode, 0, done.stdout)
+            self.assertEqual(self.token(), token)
+            self.tried(p, "display_keep", screen="HDMI-A-1")
+            self.tried(p, "display_transform", screen="DP-3", transform="180")
+            self.assertIn('scale 1.25', self.conf())
+            self.assertNotIn('transform 180', self.conf())
+            self.tried(p, "display_back", screen="DP-3")
+
+    def test_delayed_answer_cannot_keep_another_trial_or_monitor(self):
         with Provider(self) as p:
-            self.tried(p, "display_scale", screen="DP-3", scale="1.5")
-            done = self.shell("desktop", "screen", "DP-3", "scale", "0.75")
-            self.assertEqual((done.returncode, done.stdout), (0, "DP-3 scale 0.75\n"))
-            time.sleep(2)
-            self.assertEqual((self.out("DP-3")["scale"], self.state()), (0.75, []), "the command line's own change is never taken back")
-        self.assertIn('output "Example MB16FC 1" scale 0.75\n', self.conf())
+            first = self.tried(p, "display_scale", screen="HDMI-A-1", scale="1.25")["trial"]["keep"]
+            self.tried(p, "display_back", screen="HDMI-A-1")
+            self.tried(p, "display_scale", screen="HDMI-A-1", scale="1.5")
+            current = self.token()
+            self.assertTrue(p.call(first["name"], **first["arguments"])["isError"])
+            self.assertEqual((self.token(), self.conf()), (current, ""))
+            outputs = json.loads((self.root / "outputs").read_text())
+            outputs[1]["serial"] = "replacement"
+            (self.root / "outputs").write_text(json.dumps(outputs))
+            self.assertTrue(p.call("display_keep", screen="HDMI-A-1")["isError"])
+            self.assertEqual((self.token(), self.conf()), (current, ""))
+
+    def test_display_persistence_failure_is_not_a_successful_receipt(self):
+        self.screens.write_text("# original config\n")
+        self.stub("mv", '#!/bin/sh\ncase "$*" in *screens.conf*) exit 1;; esac\nexec /bin/mv "$@"\n')
+        with Provider(self, authorized=False) as p:
+            got = p.call("display_position", screen="HDMI-A-1", x=1300, y=0)
+            self.assertTrue(got["isError"], got)
+            self.assertEqual(got["structuredContent"]["status"], "unconfirmed")
+            self.assertNotIn("undo", got["structuredContent"])
+            self.assertEqual(self.out("HDMI-A-1")["rect"]["x"], 1300)
+            got = p.call("display_main", screen="HDMI-A-1")
+            self.assertTrue(got["isError"], got)
+        done = self.shell("desktop", "screen", "HDMI-A-1", "position", "1400", "0")
+        self.assertNotEqual(done.returncode, 0, done.stdout)
+        self.assertEqual(self.conf(), "# original config\n")
+        for receipt in (self.root / "state/spark-shell/operations").glob("*.json"):
+            self.assertNotEqual(json.loads(receipt.read_text())["status"], "succeeded")
+
+    def test_keep_commits_all_trial_fields_together_or_retains_the_trial(self):
+        first = 'output "Example T24i-30 2" position 1200 0\n# beside "Example T24i-30 2" right-of "Example MB16FC 1"\n'
+        self.screens.write_text(first)
+        self.stub("mv", '#!/bin/sh\nif [ -f "$DISPLAY_TEST_ROOT/fail-config" ]; then case "$*" in *screens.conf*) exit 1;; esac; fi\nexec /bin/mv "$@"\n')
+        with Provider(self) as p:
+            self.tried(p, "display_transform", screen="DP-3", transform="normal")
+            token = self.token()
+            (self.root / "fail-config").touch()
+            failed = p.call("display_keep", screen="DP-3")
+            self.assertTrue(failed["isError"], failed)
+            self.assertEqual(failed["structuredContent"]["status"], "unconfirmed")
+            self.assertEqual((self.conf(), self.token()), (first, token))
+            (self.root / "fail-config").unlink()
+            self.tried(p, "display_keep", screen="DP-3")
+            self.assertIn('transform normal', self.conf())
+            self.assertIn('position 1920 0', self.conf())
+            self.assertFalse(self.state())
+
+    def test_failed_timer_recovery_remains_available_after_reconnecting(self):
+        with Provider(self) as p:
+            self.tried(p, "display_scale", screen="HDMI-A-1", scale="1.5")
+        token = self.token()
+        (self.root / "refuse").touch()
+        self.shell("desktop", "--trial", token, "0")
+        self.assertEqual(self.token(), token)
+        with Provider(self) as p:
+            row = next(r for r in p.rows()["rows"] if r["id"] == "display:trial")
+            back = row["tool"]
+            self.assertEqual(back["arguments"], {"screen":"HDMI-A-1", "trial":token})
+            (self.root / "refuse").unlink()
+            self.tried(p, back["name"], **back["arguments"])
+            self.assertEqual(self.out("HDMI-A-1")["scale"], 1)
+            self.assertFalse(self.state())
+            self.assertFalse(any(r["id"] == "display:trial" for r in p.rows()["rows"]))
+
+    def test_external_trial_conflict_preserves_state_and_allows_later_changes(self):
+        with Provider(self) as p:
+            self.tried(p, "display_scale", screen="HDMI-A-1", scale="1.5")
+            outputs = json.loads((self.root / "outputs").read_text())
+            outputs[1]["scale"] = 1.75
+            (self.root / "outputs").write_text(json.dumps(outputs))
+            failed = p.call("display_back", screen="HDMI-A-1")
+            self.assertTrue(failed["isError"], failed)
+            self.assertEqual(failed["structuredContent"]["status"], "unconfirmed")
+            self.assertEqual(self.out("HDMI-A-1")["scale"], 1.75)
+            self.assertFalse(self.state())
+        records = [json.loads(path.read_text()) for path in (self.root / "state/spark-shell/operations").glob("*.json")]
+        self.assertTrue(any(record["status"] == "unconfirmed" and "trial" in record["before"] for record in records))
+        with Provider(self, authorized=False) as p:
+            self.tried(p, "display_position", screen="HDMI-A-1", x=1300, y=0)
 
     def test_another_client_changes_at_once_and_never_keeps(self):
-        for client in ("spark", "", None):
+        for client in ("spark", "", "spark-dialog"):
             self.screens.unlink(missing_ok=True)
             self.put(screen("DP-3", "Example", "MB16FC", "1"))
-            with Provider(self, client=client) as p:
+            with Provider(self, client=client, authorized=False) as p:
                 got = self.tried(p, "display_scale", screen="DP-3", scale="1.5")
-                self.assertEqual(("trial" in got, got["undo"]["arguments"], got["receipt"], self.state()), (False, {"screen": "DP-3", "scale": "1"}, "DP-3 scale 1.5", []))
+                self.assertEqual(("trial" in got, got["undo"]["name"], got["receipt"], self.state()), (False, "display_restore", "DP-3 scale 1.5", []))
                 self.assertIn("scale 1.5\n", self.conf())
                 got = p.call("display_keep", screen="DP-3")
                 self.assertIn("error", got)
@@ -587,18 +695,23 @@ class Display(unittest.TestCase):
         self.assertEqual(self.state(), [])
         for o in ("HDMI-A-1", "DP-3"):
             scale, ref = self.out(o)["scale"], "Example " + {"HDMI-A-1": "T24i-30 2", "DP-3": "MB16FC 1"}[o]
-            self.assertIn('output "%s" scale %g\n' % (ref, scale), self.conf(), "what is live is what is written")
+            if scale != 1:
+                self.assertIn('output "%s" scale %g\n' % (ref, scale), self.conf(), "the kept trial is written")
         self.env["SPARK_SHELL_TRIAL_SECONDS"] = "1"
         for wait in (0.75, 0.9, 1.0, 1.1):   # an answer as the time runs out: kept whole, or back whole
             with Provider(self) as p:
                 scale = self.out("DP-3")["scale"]
+                config_before = self.conf()
                 new = 1.5 if scale != 1.5 else 1.25
                 self.tried(p, "display_scale", screen="DP-3", scale=str(new))
                 time.sleep(wait)
                 kept = not p.call("display_keep", screen="DP-3")["isError"]
                 self.assertTrue(self.until(lambda: self.state() == []))
                 self.assertEqual(self.out("DP-3")["scale"], new if kept else scale)
-                self.assertIn('output "Example MB16FC 1" scale %g\n' % (new if kept else scale), self.conf())
+                if kept:
+                    self.assertIn('output "Example MB16FC 1" scale %g\n' % new, self.conf())
+                else:
+                    self.assertEqual(self.conf(), config_before)
 
     def test_the_timer_acts_on_its_own_trial_and_without_jq(self):
         before = self.live()

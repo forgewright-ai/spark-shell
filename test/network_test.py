@@ -23,14 +23,21 @@ class Network(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.folder = Path(self.temp.name) / "network"
+        polling = patch.object(network, "VERIFY_SECONDS", .02)
+        polling.start()
+        self.addCleanup(polling.stop)
         self.original = dict(zip(network.FIELDS, ("auto", "", "", "", "no")))
         self.settings = self.original.copy()
+        self.live = self.original.copy()
         self.calls = []
         self.fail_reapply = False
         self.active = UUID
         self.mock = patch.object(network, "native", self.native)
         self.mock.start()
         self.addCleanup(self.mock.stop)
+        policy = patch.object(network, "applied_policy", lambda *_: {key: self.live[key] for key in ("ipv4.method", "ipv4.ignore-auto-dns")})
+        policy.start()
+        self.addCleanup(policy.stop)
         sockets = patch.object(Path, "is_socket", return_value=False)
         sockets.start()
         self.addCleanup(sockets.stop)
@@ -40,6 +47,9 @@ class Network(unittest.TestCase):
         if args[:2] == ("-g", "GENERAL.CON-UUID"):
             return self.active
         if args[:3] == ("--escape", "no", "-g"):
+            if args[3].startswith("IP4."):
+                return {"IP4.ADDRESS": self.live["ipv4.addresses"] or "192.0.2.10/24",
+                        "IP4.GATEWAY": self.live["ipv4.gateway"], "IP4.DNS": self.live["ipv4.dns"]}[args[3]]
             return self.settings[args[3]]
         if args[:3] == ("connection", "modify", "uuid"):
             self.assertEqual(args[3], UUID)
@@ -50,6 +60,7 @@ class Network(unittest.TestCase):
             if self.fail_reapply:
                 self.fail_reapply = False
                 raise network.Refused("reapply failed")
+            self.live = self.settings.copy()
             return ""
         raise AssertionError(args)
 
@@ -68,6 +79,38 @@ class Network(unittest.TestCase):
         network.run(self.folder, "auto", "eth0", [])
         self.assertEqual(self.settings, self.original)
 
+    def test_live_readback_waits_for_native_reapply(self):
+        real = self.native
+        reads = 0
+        def delayed(*args):
+            nonlocal reads
+            if args[:2] == ("device", "reapply"):
+                return ""
+            if args[:4] == ("--escape", "no", "-g", "IP4.ADDRESS"):
+                reads += 1
+                if reads >= 2:
+                    self.live = self.settings.copy()
+            return real(*args)
+        with patch.object(network, "native", delayed), patch.object(network, "VERIFY_SECONDS", .5):
+            result = network.run(self.folder, "address", "eth0", ["192.0.2.8/24", "none"])
+        self.assertGreaterEqual(reads, 2)
+        self.assertIn("undo", result)
+        self.assertEqual(self.live["ipv4.addresses"], "192.0.2.8/24")
+
+    def test_noop_reapply_cannot_confirm_removed_gateway_or_automatic_policy(self):
+        real = self.native
+        def noop(*args):
+            return "" if args[:2] == ("device", "reapply") else real(*args)
+        for action, values in (("address", ["192.0.2.8/24", "none"]), ("dns", ["auto"]), ("auto", [])):
+            with self.subTest(action=action):
+                self.settings = dict(zip(network.FIELDS, ("manual", "192.0.2.8/24", "192.0.2.1", "192.0.2.53", "yes")))
+                self.live = self.settings.copy()
+                before = self.settings.copy()
+                with patch.object(network, "native", noop), self.assertRaisesRegex(network.Refused, "previous settings restored"):
+                    network.run(self.folder, action, "eth0", values)
+                self.assertEqual(self.settings, before)
+                self.assertEqual(self.live, before)
+
     def test_reapply_failure_restores_profile_and_live_settings(self):
         self.fail_reapply = True
         with self.assertRaisesRegex(network.Refused, "previous settings restored"):
@@ -75,6 +118,39 @@ class Network(unittest.TestCase):
         self.assertEqual(self.settings, self.original)
         self.assertEqual(sum(call[:2] == ("device", "reapply") for call in self.calls), 2)
         self.assertFalse(any(json.loads(p.read_text())["ready"] for p in self.folder.glob("*.json")))
+
+    def test_successful_reapply_without_live_change_is_not_success(self):
+        real = self.native
+        def noop(*args):
+            if args[:2] == ("device", "reapply"):
+                return ""
+            return real(*args)
+        with patch.object(network, "native", noop):
+            with self.assertRaisesRegex(network.Refused, "live IPv4 address.*previous settings restored"):
+                network.run(self.folder, "address", "eth0", ["192.0.2.8/24", "none"])
+        self.assertEqual(self.settings, self.original)
+
+    def test_recovery_is_not_reported_when_live_rollback_fails(self):
+        self.original.update({"ipv4.method": "manual", "ipv4.addresses": "192.0.2.5/24"})
+        self.settings = self.original.copy()
+        self.live = self.original.copy()
+        real = self.native
+        count = 0
+        def broken(*args):
+            nonlocal count
+            if args[:2] == ("device", "reapply"):
+                count += 1
+                if count == 1:
+                    self.live = self.settings.copy()
+                    raise network.Refused("apply interrupted")
+                return ""
+            return real(*args)
+        with patch.object(network, "native", broken):
+            with self.assertRaises(network.Refused) as caught:
+                network.run(self.folder, "address", "eth0", ["192.0.2.8/24", "none"])
+        self.assertNotIn("previous settings restored", str(caught.exception))
+        records = [json.loads(p.read_text()) for p in self.folder.glob("*.json")]
+        self.assertFalse(any(r["ready"] for r in records))
 
     def test_undo_preserves_later_native_edits_and_refuses_another_profile(self):
         result = network.run(self.folder, "dns", "eth0", ["192.0.2.53"])
@@ -162,7 +238,7 @@ class Network(unittest.TestCase):
         with self.assertRaisesRegex(network.Refused, "native manager keeps control"):
             network.run(self.folder, "dns", "eth0", ["192.0.2.53"])
         self.assertEqual(self.settings, self.original)
-        self.assertFalse(self.folder.exists())
+        self.assertEqual(list(self.folder.glob("*.json")), [])
 
 
 class Provider(unittest.TestCase):
@@ -242,10 +318,11 @@ if name != os.environ["NETWORK_TEST_BACKEND"]: sys.exit(1)
 if name=="nmcli":
     if a==["-t","-f","RUNNING","general"]: print("running")
     elif a==["-g","GENERAL.NM-MANAGED","device","show","wlan0"]: print("yes")
+    elif a==["-t","-e","yes","-f","IN-USE,SSID","dev","wifi","list"] and (r/"received").exists(): print("*:hidden cafe")
     elif a[:5]==["--ask","dev","wifi","connect","hidden cafe"]:
         (r/"received").write_text(sys.stdin.read()); print("connected")
 elif name=="iwctl":
-    if a==["station","wlan0","show"]: print("Station wlan0\\nState disconnected")
+    if a==["station","wlan0","show"]: print("Connected network hidden cafe" if (r/"received").exists() else "Station wlan0\\nState disconnected")
     elif a==["station","wlan0","connect-hidden","hidden cafe"]:
         if not sys.stdin.isatty(): sys.exit(5)
         import termios, tty
@@ -280,9 +357,9 @@ elif name=="wpa_cli":
                        "NETWORK_TEST_ROOT": tmp, "NETWORK_TEST_BACKEND": backend}
                 password = 'quoted "password" with spaces'
                 request = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "wifi_hidden", "arguments": {"name": "hidden cafe", "password": password}}})
-                out = subprocess.run([str(REPO / "spark-shell"), "provide", "wifi"], input=request + "\n", text=True, capture_output=True, env=env, timeout=20)
+                out = subprocess.run([sys.executable, str(REPO / "test/mcp_client.py"), str(REPO / "spark-shell"), "provide", "wifi"], input=json.dumps({"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"0"}}}) + "\n" + '{"jsonrpc":"2.0","method":"notifications/initialized"}\n' + request + "\n", text=True, capture_output=True, env=env, timeout=20)
                 self.assertEqual(out.returncode, 0, out.stderr)
-                result = json.loads(out.stdout)
+                result = next(json.loads(line) for line in out.stdout.splitlines() if json.loads(line).get("id") == 1)
                 self.assertFalse(result["result"].get("isError"), result)
                 self.assertIn("connected to hidden cafe", result["result"]["structuredContent"]["receipt"])
                 argv = (root / "argv").read_text()
@@ -318,11 +395,23 @@ p=Path(os.environ["NETWORK_TEST_ROOT"])/"profile.json"
 a=sys.argv[1:]
 if a[:4] == ["--wait","15","--colors","no"]: a=a[4:]
 if a[:2] == ["-g","GENERAL.CON-UUID"]: print("00000000-1111-2222-3333-444444444444")
-elif a[:3] == ["--escape","no","-g"]: print(json.loads(p.read_text())[a[3]])
+elif a[:3] == ["--escape","no","-g"]:
+ s=json.loads(p.read_text())
+ print(({"IP4.ADDRESS": s["ipv4.addresses"] or "192.0.2.10/24", "IP4.GATEWAY": s["ipv4.gateway"], "IP4.DNS": s["ipv4.dns"]} if a[3].startswith("IP4.") else s)[a[3]])
 elif a[:3] == ["connection","modify","uuid"]: p.write_text(json.dumps(dict(zip(a[4::2],a[5::2]))))
 elif a[:2] == ["device","reapply"]: pass
 else: sys.exit(1)
 '''}
+            # The native manager is a fixture here, including applied policy.
+            # The separate namespace proof exercises the real GIO/D-Bus read.
+            programs["python3"] = "#!" + sys.executable + "\n" + '''import importlib.util,json,os,sys
+from pathlib import Path
+if len(sys.argv)>1 and sys.argv[1].endswith('/lib/network.py'):
+ spec=importlib.util.spec_from_file_location('fixture_network',sys.argv[1]); module=importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+ module.applied_policy=lambda *_: {key:json.loads((Path(os.environ['NETWORK_TEST_ROOT'])/'profile.json').read_text())[key] for key in ('ipv4.method','ipv4.ignore-auto-dns')}
+ sys.argv=sys.argv[1:]; sys.exit(module.main())
+os.execv(sys.executable,[sys.executable,*sys.argv[1:]])
+'''
             for name, content in programs.items():
                 path = bin_dir / name
                 path.write_text(content)
@@ -333,7 +422,7 @@ else: sys.exit(1)
                    "SPARK_OS_RELEASE": str(root / "os-release"), "NETWORK_TEST_ROOT": tmp}
             def rpc(method, params):
                 payload = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
-                out = subprocess.run([str(REPO / "spark-shell"), "provide", "lan"], input=payload + "\n", text=True,
+                out = subprocess.run([str(REPO / "spark-shell"), "provide", "lan"], input=json.dumps({"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"0"}}}) + "\n" + '{"jsonrpc":"2.0","method":"notifications/initialized"}\n' + payload + "\n", text=True,
                                      capture_output=True, env=env, timeout=20)
                 self.assertEqual(out.returncode, 0, out.stderr)
                 return next(json.loads(line) for line in out.stdout.splitlines() if json.loads(line).get("id") == 1)

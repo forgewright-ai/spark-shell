@@ -6797,6 +6797,16 @@ impl App {
         self.providers.get(step.prov)?.tools.iter().find(|t| t.name == step.call.name)
     }
 
+    fn needs_person(&self, provider: usize, call: &Call) -> bool {
+        self.providers[provider].tools.iter().find(|t| t.name == call.name).is_some_and(|t| {
+            t.person
+                || call
+                    .arguments
+                    .keys()
+                    .any(|k| gate::secret(k, t.schema.get("properties").and_then(|p| p.get(k))))
+        })
+    }
+
     fn call(&mut self, step: Step) {
         if self.running.is_some() {
             return self.reply(Mark::Note, "wait for the current action's result");
@@ -6805,11 +6815,14 @@ impl App {
         let opens = self.tool_of(&step).is_some_and(|t| t.opens);
         let params = json!({"name": step.call.name, "arguments": Value::Object(step.call.arguments.clone())});
         let idx = step.prov;
-        let n = self
-            .servers
-            .iter_mut()
-            .find(|s| s.idx == idx && s.alive)
-            .and_then(|s| s.request("tools/call", params, Kind::Call(0), mcp::T_CALL));
+        let person = step.who != Who::Model && self.needs_person(step.prov, &step.call);
+        let n = self.servers.iter_mut().find(|s| s.idx == idx && s.alive).and_then(|s| {
+            if person {
+                s.request_person(params, Kind::Call(0), mcp::T_CALL)
+            } else {
+                s.request("tools/call", params, Kind::Call(0), mcp::T_CALL)
+            }
+        });
         match n {
             Some(id) => {
                 self.asks_this_call = 0;
@@ -6824,6 +6837,9 @@ impl App {
     /// A step refused before it was sent: said, and the steps after it not run; a batch's step is counted as
     /// refused and the batch goes on.
     fn step_refused_early(&mut self, step: &Step, why: &str) {
+        if step.who == Who::Undo {
+            self.undo = Some(step.clone());
+        }
         if self.files_batch_owns(&step.call) {
             self.files_step_done(step, Err(why.to_string()));
             return self.next_step();
@@ -6864,7 +6880,11 @@ impl App {
                 privacy
             })
             .unwrap_or_default();
-        if output_error.is_none() && result.as_ref().is_some_and(|r| r.get("isError") != Some(&Value::Bool(true))) {
+        if output_error.is_none()
+            && result
+                .as_ref()
+                .is_some_and(|r| r.get("isError") != Some(&Value::Bool(true)) || r.get("structuredContent").is_some())
+        {
             if let Some(output) = self.tool_of(&step).and_then(|t| t.output_schema.as_ref()) {
                 output_error = gate::result_ok(output, &task_result["structuredContent"]).err();
             }
@@ -6964,6 +6984,9 @@ impl App {
             }
         }
         if let Err(e) = &outcome {
+            if step.who == Who::Undo {
+                self.undo = Some(step.clone());
+            }
             if !batch_step && !self.trial_told(&step.call, e) {
                 self.refuse(e);
                 self.stop_queue();
@@ -8276,7 +8299,14 @@ impl App {
 
     fn send_set(&mut self, p: usize, id: &str, call: Call) {
         let params = json!({"name": call.name, "arguments": Value::Object(call.arguments.clone())});
-        match self.server(p).and_then(|s| s.request("tools/call", params, Kind::Set, mcp::T_CALL)) {
+        let person = self.needs_person(p, &call);
+        match self.server(p).and_then(|s| {
+            if person {
+                s.request_person(params, Kind::Set, mcp::T_CALL)
+            } else {
+                s.request("tools/call", params, Kind::Set, mcp::T_CALL)
+            }
+        }) {
             Some(n) => self.setting = Some((n, p, id.to_string(), call)),
             None => {
                 self.held.retain(|(hp, hid, _, _)| !(*hp == p && hid == id));

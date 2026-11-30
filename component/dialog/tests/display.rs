@@ -72,7 +72,7 @@ fn page_of(at: &str) -> Value {
 
 fn tools() -> Value {
     let text = json!({"type": "string"});
-    let schema = json!({"type": "object", "properties": {"screen": text, "mode": text, "scale": text, "transform": text}});
+    let schema = json!({"type": "object", "properties": {"screen": text, "trial": text, "mode": text, "scale": text, "transform": text}});
     let tool = |name: &str, risky: bool| json!({"name": name, "title": name.replace('_', " "), "description": "d", "inputSchema": schema, "annotations": {"destructiveHint": risky}});
     json!([
         tool("display_position", false),
@@ -611,8 +611,8 @@ fn a_screens_page_is_its_settings_on_one_column() {
 
 fn trial(said: &str) -> Value {
     json!({"receipt": format!("HDMI-A-1 {said}"), "trial": {"said": said, "seconds": 15,
-        "keep": {"name": "display_keep", "arguments": {"screen": "HDMI-A-1"}},
-        "back": {"name": "display_back", "arguments": {"screen": "HDMI-A-1"}}}})
+        "keep": {"name": "display_keep", "arguments": {"screen": "HDMI-A-1", "trial": "0123456789abcdef"}},
+        "back": {"name": "display_back", "arguments": {"screen": "HDMI-A-1", "trial": "0123456789abcdef"}}}})
 }
 
 /// The resolution picked from its list, its trial on.
@@ -683,15 +683,19 @@ fn a_change_on_trial_is_a_card_that_counts_down_and_enter_keeps_it() {
     assert!(a.trial_card().is_some());
     // Enter is the card's
     a.hint_key(HintKey::Enter);
-    assert!(a.trial_card().is_none());
+    assert!(a.trial_card().is_some(), "the answer is not confirmed yet");
     assert!(pump(&mut a, &rx, |a| a.reply.as_ref().is_some_and(|r| r.mark == Mark::Done)));
+    assert!(a.trial_card().is_none());
     let r = a.reply.clone().unwrap();
     assert_eq!(
         (r.text.as_str(), r.undo),
         ("HDMI-A-1 1280x720 kept", true),
         "its receipt, with the undo the change has now"
     );
-    assert_eq!(calls(&log)[1], json!({"name": "display_keep", "arguments": {"screen": "HDMI-A-1"}}));
+    assert_eq!(
+        calls(&log)[1],
+        json!({"name": "display_keep", "arguments": {"screen": "HDMI-A-1", "trial": "0123456789abcdef"}})
+    );
     // and the undo of it is a change on trial, as any is
     a.undo_now();
     assert!(pump(&mut a, &rx, |a| a.trial_card().is_some()));
@@ -702,9 +706,11 @@ fn esc_puts_a_change_on_trial_back_and_stays_on_the_page() {
     let (mut a, rx, log) = tried(keep_or_back());
     assert!(pump(&mut a, &rx, |a| a.trial_card().is_some()));
     a.hint_key(HintKey::Escape);
-    assert_eq!((a.trial_card(), &a.view), (None, &View::Folder(0, uri("HDMI-A-1"))));
+    assert!(a.trial_card().is_some(), "recovery is not confirmed yet");
+    assert_eq!(a.view, View::Folder(0, uri("HDMI-A-1")));
     assert!(pump(&mut a, &rx, |a| a.reply.as_ref().is_some_and(|r| r.mark == Mark::Done)));
     assert_eq!(calls(&log)[1]["name"], "display_back");
+    assert!(a.trial_card().is_none());
     a.hint_key(HintKey::Escape);
     assert_eq!(a.view, View::Section(0), "Esc is the page's again");
     // a click on a word is its key
@@ -716,7 +722,7 @@ fn esc_puts_a_change_on_trial_back_and_stays_on_the_page() {
 }
 
 #[test]
-fn a_trial_left_alone_goes_back_by_itself_and_its_rows_are_read_again() {
+fn an_elapsed_trial_reads_state_again_without_claiming_recovery() {
     let (mut a, rx, log) = tried(keep_or_back());
     let quiet = |a: &App| !a.providers[0].dirty && a.servers[0].pending.is_empty();
     assert!(pump(&mut a, &rx, |a| a.trial_card().is_some() && quiet(a)));
@@ -724,9 +730,12 @@ fn a_trial_left_alone_goes_back_by_itself_and_its_rows_are_read_again() {
     a.tick(t + Duration::from_secs(16));
     assert_eq!(a.trial_card(), None);
     let r = a.reply.clone().unwrap();
-    assert_eq!((r.mark, r.text.as_str()), (Mark::Note, "1280x720 was not kept: the screen is as it was before"));
+    assert_eq!(
+        (r.mark, r.text.as_str()),
+        (Mark::Note, "1280x720 trial time ended: check the current screen settings")
+    );
     assert!(a.providers[0].reading || a.providers[0].dirty, "its rows again");
-    assert_eq!(calls(&log).len(), 1, "the desktop put it back: the dialog asks for nothing");
+    assert_eq!(calls(&log).len(), 1, "timer expiry sends no mutation; the provider owns recovery");
     // and once more a moment after, whichever clock ran first
     assert!(pump(&mut a, &rx, quiet));
     a.tick(t + Duration::from_secs(18));
@@ -737,10 +746,20 @@ fn a_trial_left_alone_goes_back_by_itself_and_its_rows_are_read_again() {
 }
 
 #[test]
-fn a_value_set_in_place_is_tried_too_and_a_second_change_keeps_the_first() {
-    let (mut a, rx, log) = served(Box::new(|name, _| match name {
-        "display_scale" => trial("scale 125%"),
-        "display_transform" => trial("turned right"),
+fn a_value_set_in_place_requires_an_explicit_answer_before_another_change() {
+    let mut pending = false;
+    let (mut a, rx, log) = served(Box::new(move |name, _| match name {
+        "display_keep" | "display_back" => {
+            pending = false;
+            json!({"receipt": "done"})
+        }
+        "display_scale" | "display_transform" | "display_position" if pending => {
+            json!({"refused": "a display trial is pending: keep it or put it back first"})
+        }
+        "display_scale" | "display_transform" => {
+            pending = true;
+            trial(if name == "display_scale" { "scale 125%" } else { "turned right" })
+        }
         _ => json!({"receipt": "done"}),
     }));
     a.view = View::Folder(0, uri("HDMI-A-1"));
@@ -759,10 +778,13 @@ fn a_value_set_in_place_is_tried_too_and_a_second_change_keeps_the_first() {
     assert!(pump(&mut a, &rx, |a| a.trial_card().is_some_and(|c| c.0 == "scale 125%")));
     open(&mut a, "s:turn");
     a.hint_key(HintKey::Right);
-    assert!(
-        pump(&mut a, &rx, |a| a.trial_card().is_some_and(|c| c.0 == "turned right")),
-        "its card in place of the first's"
-    );
+    assert!(pump(&mut a, &rx, |a| a.reply.as_ref().is_some_and(|r| r.mark == Mark::Refused)));
+    assert!(a.trial_card().is_some_and(|c| c.0 == "scale 125%"));
+    a.trial_end(true);
+    assert!(pump(&mut a, &rx, |a| a.trial_card().is_none()));
+    open(&mut a, "s:turn");
+    a.hint_key(HintKey::Right);
+    assert!(pump(&mut a, &rx, |a| a.trial_card().is_some_and(|c| c.0 == "turned right")));
     // a setting that is no change of a screen leaves the card
     let n = calls(&log).len();
     a.view = View::Section(0);
@@ -771,21 +793,23 @@ fn a_value_set_in_place_is_tried_too_and_a_second_change_keeps_the_first() {
     assert!(pump(&mut a, &rx, |_| log.lock().unwrap().len() > n));
     assert!(pump(&mut a, &rx, |a| !a.under_way()));
     assert!(a.trial_card().is_some());
-    // a screen moved keeps what is on trial: its card goes with the result
+    // moving a screen cannot implicitly keep a pending trial
     a.sel = 0;
     a.hint_key(HintKey::Place(Side::Left));
+    assert!(pump(&mut a, &rx, |a| a.reply.as_ref().is_some_and(|r| r.mark == Mark::Refused)));
+    assert!(a.trial_card().is_some());
+    a.trial_end(false);
     assert!(pump(&mut a, &rx, |a| a.trial_card().is_none()));
-    assert!(a.reply.as_ref().is_none_or(|r| r.mark != Mark::Refused));
     a.came_from = vec![View::Home];
     a.hint_key(HintKey::Escape);
     assert_eq!(a.view, View::Home, "Esc is the page's");
 }
 
 #[test]
-fn a_late_keep_is_said_plainly_and_is_no_alarm() {
+fn a_failed_keep_is_reported_and_leaves_recovery_controls() {
     let (mut a, rx, _) = tried(Box::new(|name, _| match name {
         "display_mode" => trial("1280x720"),
-        _ => json!({"refused": "nothing is being tried on HDMI-A-1: it was kept, or it went back"}),
+        _ => json!({"refused": "the trial could not be saved; keep or back may be retried"}),
     }));
     assert!(pump(&mut a, &rx, |a| a.trial_card().is_some()));
     a.hint_key(HintKey::Enter);
@@ -793,9 +817,10 @@ fn a_late_keep_is_said_plainly_and_is_no_alarm() {
     let r = a.reply.clone().unwrap();
     assert_eq!(
         (r.mark, r.text.as_str()),
-        (Mark::Note, "nothing is being tried on HDMI-A-1: it was kept, or it went back")
+        (Mark::Refused, "the trial could not be saved; keep or back may be retried")
     );
-    assert_eq!(a.trial_card(), None);
+    assert!(a.trial_card().is_some());
+    assert!(a.trial_keys(), "the failed answer may be retried");
 }
 
 #[test]

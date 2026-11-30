@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- the files provider: the rows, the trash, opening, the calls
-# reads: FILES_SHOW_LINES FILES_SHOW_MAX FILES_THUMB_DIR OS PANEL_SEP REPO SCRUB_AWK SCRUB_JQ TAB TMP US
+# reads: NOTES_DIR FILES_SHOW_LINES FILES_SHOW_MAX FILES_THUMB_DIR OS PANEL_SEP REPO SCRUB_AWK SCRUB_JQ TAB TMP US
 files_home_state() {   # -> "11 items in ~": what your home holds at its top, one read of the folder, for home's line
     _fhn=0; for _fhe in "$(files_home_root)"/*; do { [ -e "$_fhe" ] || [ -L "$_fhe" ]; } || continue; _fhn=$((_fhn + 1)); done
     case $_fhn in 0) echo 'nothing in ~ yet' ;; 1) echo '1 item in ~' ;; *) echo "$_fhn items in ~" ;; esac
@@ -91,6 +91,7 @@ files_trash_in() {   # files_trash_in files|info -- the shell stands in that fol
     cd -P -- "$_ftd/$1" 2>/dev/null && [ "$(pwd -P)" = "${_fti%/}/${_ftd##*/}/$1" ] && files_trash_safe .
 }
 files_trash() {   # files_trash PATH -> one line: PATH in the trash, by gio where it is, else by the spec by hand
+    _ftn=''; rm -f "$TMP/trash.item"
     _ftd=$(files_trash_dir "$1") || { echo "no trash can be made for ${1##*/}"; return 1; }
     if [ -z "${SPARK_SHELL_NO_GIO:-}" ] && command -v gio >/dev/null 2>&1; then
         gio trash -- "$1" >/dev/null 2>&1 || { echo "could not trash ${1##*/}"; return 1; }
@@ -101,6 +102,10 @@ files_trash() {   # files_trash PATH -> one line: PATH in the trash, by gio wher
         ( files_trash_in info && printf '[Trash Info]\nPath=%s\nDeletionDate=%s\n' "$(files_urlenc "$_ftp")" "$(date +%Y-%m-%dT%H:%M:%S)" > "./$_ftn.trashinfo" ) && ( files_trash_in files && mv -- "$1" "./$_ftn" ) \
             || { ( files_trash_in info && rm -f -- "./$_ftn.trashinfo" ) 2>/dev/null || :; echo "could not trash ${1##*/}"; return 1; }
     fi
+    [ ! -e "$1" ] && [ ! -L "$1" ] || { echo "could not confirm the trash operation"; return 1; }
+    _ftn=$(files_trashed "$1" "${_ftn:-}")
+    [ -n "$_ftn" ] || { echo 'the file was moved, but its trash entry could not be confirmed'; return 1; }
+    printf '%s\n' "$_ftn" > "$TMP/trash.item" || return 1
     echo "${1##*/} is in the trash"
 }
 files_trash_holds() {   # files_trash_holds RECORD PATH -> true when RECORD (NAME.trashinfo) is the trash's own, with its file, and says PATH
@@ -187,6 +192,17 @@ files_call_sort() {   # files_call_sort ID TOOL ARGUMENTS -- the folder's order 
 }
 files_result() {   # files_result ID RECEIPT [UNDO-TOOL UNDO-ARGS-JSON] [open=URI] -- a step's result: the receipt, its undo, the uri to open
     _fr=$(jq -cn --arg r "$2" '{receipt: $r}')
+    case ${3:-} in files_restore|notes_restore)
+        _fvi=$(cat "$TMP/trash.item" 2>/dev/null)
+        [ -n "$_fvi" ] || { provide_refuse "$1" 'the change completed, but its trash entry could not be confirmed' unconfirmed; return; }
+        set -- "$1" "$2" "$3" "$(printf '%s' "$4" | jq -c --arg item "$_fvi" '. + {item:$item}')" "${5:-}" ;;
+    esac
+    case ${3:-} in files_rename|files_move|files_trash|notes_trash)
+        _fvp=$(printf '%s' "$4" | jq -r .path)
+        [ "$3" != notes_trash ] || _fvp=$NOTES_DIR/$(printf '%s' "$4" | jq -r .name)
+        _fvs=$(python3 -I "$REPO/lib/file_state.py" "$_fvp") || { provide_refuse "$1" 'the change completed, but its undo target could not be confirmed' unconfirmed; return; }
+        set -- "$1" "$2" "$3" "$(printf '%s' "$4" | jq -c --arg v "$_fvs" '. + {expected:$v}')" "${5:-}" ;;
+    esac
     [ -z "${3:-}" ] || _fr=$(printf '%s' "$_fr" | jq -c --arg n "$3" --argjson a "$4" '. + {undo: {name: $n, arguments: $a}}')
     case ${5:-} in open=*) _fr=$(printf '%s' "$_fr" | jq -c --arg u "${5#open=}" '. + {open: $u}') ;; esac
     rpc_result "$1" "$(printf '%s' "$_fr" | jq -c '{content: [{type: "text", text: tojson}], structuredContent: ., isError: false}')"
@@ -238,8 +254,16 @@ provide_files_call() {   # provide_files_call ID TOOL ARGUMENTS -- a step over a
         files_open|files_show|files_attach|files_play) _ff=$(files_ok "$_fa" file) || { provide_refuse "$1" "files: that is not a file in the folders given"; return 0; } ;;
         *) _ff=$(files_ok "$_fa" any) || { provide_refuse "$1" "files: that is not a file or a folder in the folders given"; return 0; } ;;
     esac
+    _fve=$(printf '%s' "$3" | jq -r '.expected // ""')
+    if [ -n "$_fve" ]; then
+        _fvs=$(python3 -I "$REPO/lib/file_state.py" "$_ff")
+        [ "$_fvs" = "$_fve" ] || { provide_refuse "$1" 'the file changed since this undo receipt; those changes are left alone'; return; }
+    fi
     _fname=$(printf '%s' "${_ff##*/}" | scrub_text)
-    case $2 in files_rename|files_move|files_copy|files_trash) ! files_is_root "$_ff" || { provide_refuse "$1" "files: your home and a drive stay as they are"; return 0; } ;; esac
+    case $2 in files_rename|files_move|files_copy|files_trash)
+        ! files_is_root "$_ff" || { provide_refuse "$1" "files: your home and a drive stay as they are"; return 0; }
+        files_public_tree "$_ff" || { provide_refuse "$1" 'files: that folder contains private application state or host code'; return 0; } ;;
+    esac
     case $2 in
         files_open) files_open_text "$1" "$_ff" || files_open_with "$1" "$_ff" ;;
         files_play) files_call_play "$@" ;;
@@ -329,6 +353,7 @@ files_call_put() {   # files_call_put ID TOOL ARGUMENTS -- move or copy into ano
         case $_fth in
             keep) _fnk='file'; [ ! -d "$_ff" ] || _fnk=dir; _fnn=$(files_free "$_fd" "$_fnn" "$_fnk") ;;
             replace) _fone=$(files_ok "$_fd/$_fnn" any) || { provide_refuse "$1" "files: $_fnn there is not a file or a folder: it stays"; return 0; }
+                files_public_tree "$_fone" || { provide_refuse "$1" 'files: that folder contains private application state or host code'; return 0; }
                 _fo=$(files_trash "$_fone") || { provide_refuse "$1" "files: $_fo"; return 0; }; _fend=', the one there is in the trash' ;;
             *) provide_refuse "$1" "files: $_fnn already exists"; return 0 ;;
         esac

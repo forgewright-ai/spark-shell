@@ -406,7 +406,8 @@ screen_x11_main() {
     _xp=$(screen_rows | awk -F '\t' -v i="$_xm" '($2 == i || $1 == i) && $3 == "on" { print $1; exit }')
     [ -n "$_xp" ] || return 0
     ! xrandr --listmonitors 2>/dev/null | grep -qF " +*$_xp " || return 0   # named already
-    xrandr --output "$_xp" --primary >/dev/null 2>&1 || :
+    xrandr --output "$_xp" --primary >/dev/null 2>&1 || return 1
+    xrandr --listmonitors 2>/dev/null | grep -qF " +*$_xp "
 }
 # X11 has nothing left of or above 0: a window there takes no click
 screen_origin() {   # -> the screens moved, one line each
@@ -417,23 +418,28 @@ screen_origin() {   # -> the screens moved, one line each
     [ "$_sox" -lt 0 ] || _sox=0; [ "$_soy" -lt 0 ] || _soy=0
     while IFS="$TAB" read -r _son _soi _ _ _ _sx _sy _; do
         _snx=$((_sx - _sox)); _sny=$((_sy - _soy))
-        _soi=$(screen_ref "$_soi" "$_son") && screen_send "$_soi" "$_son" "position $_snx $_sny" || continue
-        screen_place_save "$_soi" "$_snx" "$_sny"
+        read_once_end
+        [ "$(screen_find "$_son" | cut -f2)" = "$_soi" ] || return 1
+        _soi=$(screen_ref "$_soi" "$_son") && screen_send "$_soi" "$_son" "position $_snx $_sny" || return 1
+        read_once_end
+        screen_confirm "$_son" "position $_snx $_sny" || return 1
+        screen_place_save "$_soi" "$_snx" "$_sny" || return 1
         echo "$_son at $_snx,$_sny"
     done < "$TMP/origin"
 }
-layout_screen() {   # layout_screen [NAME [scale N | mode WxH | transform normal|90|180|270 | on | off | left-of|right-of|above|below OTHER]]
+layout_screen() { display_locked screen_operation "$@"; }
+layout_screen_now() {   # layout_screen [NAME [scale N | mode WxH | transform normal|90|180|270 | on | off | left-of|right-of|above|below OTHER]]
     [ "$OS" != Darwin ] || refuse "not on macOS, which has its own display settings"
     wm_up || refuse "changes the desktop's screens: run it inside it"
     if [ "${1:-}" = --ensure-visible ]; then
         if [ "$(screens_json | jq '[.[] | select(.active)] | length')" = 0 ]; then
             _first=$(screens_json | jq -r '.[0].name // empty')
-            [ -z "$_first" ] || layout_screen "$_first" on
+            [ -z "$_first" ] || layout_screen "$_first" on || return 1
         fi
         screen_origin >/dev/null
-        return 0
+        return $?
     fi
-    if [ "${1:-}" = --x11-main ]; then screen_x11_main; return 0; fi
+    if [ "${1:-}" = --x11-main ]; then screen_x11_main; return $?; fi
     if [ -z "${1:-}" ]; then
         screen_rows | while IFS="$TAB" read -r n id on m sc x y w h _mo tr; do
             _tw=''; [ "${tr:-normal}" = normal ] || _tw="  turned $tr"
@@ -443,11 +449,17 @@ layout_screen() {   # layout_screen [NAME [scale N | mode WxH | transform normal
     _r=$(screen_find "$1"); [ -n "$_r" ] || refuse "no screen named $1 (spark-shell desktop screen lists them)"
     _n=$(printf '%s' "$_r" | cut -f1); _kind=${2:-}   # kept: a place replaces $2
     _id=$(screen_ref "$(printf '%s' "$_r" | cut -f2)" "$_n") || refuse "that screen has no name $WM_NAME can be told"
+    [ -n "${SCREEN_TRIED:-}" ] || trial_settle || return 1
+    read_once_end
+    [ "$(screen_find "$_n" | cut -f1,2)" = "$(printf '%s' "$_r" | cut -f1,2)" ] || refuse 'the screen changed before apply; inspect it again'
     case ${2:-} in
         scale|mode|transform) screen_setting "$_n" "$2" "${3:-}" ;;
         main) [ "$(printf '%s' "$_r" | cut -f3)" = on ] || refuse "$_n is off: a screen off is no main one"
-            screen_main_save "$_id"; wm_workspace 1 output "\"$_id\"" >/dev/null 2>&1 || :   # sway's now too, for a new workspace 1
-            login_screens_follow; screen_x11_main
+            printf 'unconfirmed\n' > "$TMP/action.status"
+            screen_main_save "$_id" || return 1
+            wm_workspace 1 output "\"$_id\"" >/dev/null 2>&1 || :   # sway's now too, for a new workspace 1
+            login_screens_follow || return 1
+            screen_x11_main || return 1
             echo "$_n is the main screen: workspace 1 and the login screen go to it from the next start"; return 0 ;;
         on) _cmd=enable; _said="$_n on" ;;
         off) [ "$(screen_rows | awk -F '\t' '$3 == "on"' | grep -c .)" -gt 1 ] || refuse "$_n is the only screen on: it stays on"
@@ -464,13 +476,19 @@ layout_screen() {   # layout_screen [NAME [scale N | mode WxH | transform normal
             _cmd="position $_x $_y"; _said="$_n $1 $(printf '%s' "$_o" | cut -f1)" ;;
         *) refuse "screen NAME takes scale N, mode WxH, transform normal|90|180|270, on, off, main, or left-of, right-of, above or below another screen" ;;
     esac
-    [ -n "${SCREEN_TRIED:-}" ] || trial_settle   # another change is being tried: kept first, so its timer never takes this one back
+    read_once_end
+    [ "$(screen_find "$_n" | cut -f1,2)" = "$(printf '%s' "$_r" | cut -f1,2)" ] || refuse 'the screen changed before apply; inspect it again'
+    case $_kind in left-of|right-of|above|below)
+        [ "$(screen_find "$(printf '%s' "$_o" | cut -f1)")" = "$_o" ] || refuse 'the other screen changed before apply; inspect it again' ;;
+    esac
     screen_send "$_id" "$_n" "$_cmd" || refuse "$WM_NAME refused: output $_n $_cmd"
+    read_once_end
+    screen_confirm "$_n" "$_cmd" || refuse 'the requested display setting could not be verified; inspect the screen before retrying'
     case $_kind in left-of|right-of|above|below) _oi=$(screen_ref "$(printf '%s' "$_o" | cut -f2)" "$(printf '%s' "$_o" | cut -f1)") || _oi=''; screen_save "$_id" "$_cmd" "$_kind" "$_oi" ;;
-        *) screen_save "$_id" "$_cmd" ;; esac
-    [ "$_kind" != transform ] || screen_beside_again "$_id"   # its width changed: the screens beside it move
-    screen_origin > "$TMP/origin.said"
-    [ -n "${SCREEN_TRIED:-}" ] || login_screens_follow
+        *) screen_save "$_id" "$_cmd" ;; esac || return 1
+    [ "$_kind" != transform ] || screen_beside_again "$_id" || return 1   # its width changed: the screens beside it move
+    screen_origin > "$TMP/origin.said" || { cat "$TMP/origin.said"; return 1; }
+    [ -n "${SCREEN_TRIED:-}" ] || login_screens_follow || return 1
     layout_refit_soon
     echo "$_said"
     [ ! -s "$TMP/origin.said" ] || echo "every screen moved by the same amount, so none sits left of or above 0 (X11 apps take clicks there)"

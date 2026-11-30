@@ -9,7 +9,7 @@ PROVIDE_PROTOCOL=2025-06-18
 PROVIDE_SECTIONS="lan wifi bt printers out mic media bat clock theme window display keyboard mouse touchpad notifications storage power notes reminders bar layout apps system about undo files"   # every panel section but spark, and files
 PROVIDE_SECTIONS_OLD='tools pointer'   # the names a section had before: tools is system since v0.153, pointer is mouse and touchpad since v0.169. A line spark's MCP list holds under one is ours to take off
 PROVIDE_LINE_MAX=65536    # a request longer than this is refused whole
-PROVIDE_TOOLS="printers_default printers_pause printers_resume printers_cancel clock_format clock_week clock_zone wifi_connect wifi_disconnect wifi_forget bt_connect bt_disconnect bt_pair bt_remove bt_scan bt_power out_use out_level out_adjust out_mute out_unmute mic_use mic_level mic_adjust mic_mute mic_unmute media_play media_pause media_toggle media_next media_previous media_stop media_player theme_palette theme_copy_color theme_export_palette theme_save theme_delete theme_restore theme_rename theme_duplicate theme_export theme_install theme_color theme_colors theme_pointer theme_clock theme_pair theme_portrait theme_panel theme_loop theme_reel theme_back theme_text theme_transparency theme_preview theme_animation theme_glyphs theme_icons theme_spacing theme_family theme_face theme_motion theme_alpha theme_wallpaper theme_wallpaper_color theme_wallpaper_picture theme_picture theme_words window_split window_tabs window_stacked window_restore window_move window_place window_focus window_close window_capture notes_new notes_open notes_add notes_append notes_find notes_rename notes_trash notes_restore reminders_add reminders_done reminders_snooze reminders_restore reminders_delete display_idle display_lock display_saver display_brightness display_scale display_mode display_position display_place display_transform display_keep display_back display_main display_on display_off keyboard_use keyboard_next keyboard_repeat_delay keyboard_repeat_rate keyboard_caps keyboard_compose keyboard_add keyboard_remove mouse_speed mouse_acceleration mouse_scroll mouse_scroll_speed mouse_primary touchpad_speed touchpad_tap touchpad_scroll touchpad_scroll_speed touchpad_click touchpad_typing_off touchpad_mouse_off notifications_do_not_disturb notifications_dismiss notifications_restore storage_mount storage_unmount storage_open storage_eject power_lock power_suspend power_logout power_restart power_shutdown bar_on bar_off bar_top bar_bottom bar_text bar_tray bar_module bar_move bar_restore layout_open layout_new layout_save layout_add layout_delete layout_restore layout_rename layout_back apps_open apps_terminal about_open about_site undo_all files_browse files_open files_app files_show files_attach files_reveal files_rename files_move files_copy files_trash files_restore files_purge files_empty files_new_folder files_new_text files_sort files_find files_say files_play files_stop lan_address lan_auto lan_dns lan_restore wifi_address wifi_auto wifi_dns wifi_restore wifi_setup wifi_hidden system_check system_fix system_copy_details system_update system_update_system system_export system_front system_end system_measure system_clean_packages"
+PROVIDE_TOOLS="printers_default printers_pause printers_resume printers_cancel clock_format clock_week clock_zone wifi_connect wifi_disconnect wifi_forget bt_connect bt_disconnect bt_pair bt_remove bt_scan bt_power out_restore out_use out_level out_adjust out_mute out_unmute mic_restore mic_use mic_level mic_adjust mic_mute mic_unmute media_play media_pause media_toggle media_next media_previous media_stop media_player theme_palette theme_copy_color theme_export_palette theme_save theme_delete theme_restore theme_rename theme_duplicate theme_export theme_install theme_color theme_colors theme_pointer theme_clock theme_pair theme_portrait theme_panel theme_loop theme_reel theme_back theme_text theme_transparency theme_preview theme_animation theme_glyphs theme_icons theme_spacing theme_family theme_face theme_motion theme_alpha theme_wallpaper theme_wallpaper_color theme_wallpaper_picture theme_picture theme_words window_split window_tabs window_stacked window_restore window_move window_place window_focus window_close window_capture notes_new notes_open notes_add notes_append notes_find notes_rename notes_trash notes_restore reminders_add reminders_done reminders_snooze reminders_restore reminders_delete display_idle display_lock display_saver display_brightness display_scale display_mode display_position display_place display_transform display_restore display_keep display_back display_main display_on display_off keyboard_use keyboard_next keyboard_repeat_delay keyboard_repeat_rate keyboard_caps keyboard_compose keyboard_add keyboard_remove mouse_speed mouse_acceleration mouse_scroll mouse_scroll_speed mouse_primary touchpad_speed touchpad_tap touchpad_scroll touchpad_scroll_speed touchpad_click touchpad_typing_off touchpad_mouse_off notifications_do_not_disturb notifications_dismiss notifications_restore storage_mount storage_unmount storage_open storage_eject power_lock power_suspend power_logout power_restart power_shutdown bar_on bar_off bar_top bar_bottom bar_text bar_tray bar_module bar_move bar_restore layout_open layout_new layout_save layout_add layout_delete layout_restore layout_rename layout_back apps_open apps_terminal about_open about_site undo_all files_browse files_open files_app files_show files_attach files_reveal files_rename files_move files_copy files_trash files_restore files_purge files_empty files_new_folder files_new_text files_sort files_find files_say files_play files_stop lan_address lan_auto lan_dns lan_restore wifi_address wifi_auto wifi_dns wifi_restore wifi_setup wifi_hidden system_check system_fix system_copy_details system_update system_update_system system_export system_front system_end system_measure system_clean_packages"
 # the scrubber for every string a provider hands on: what can redraw or
 # reorder a screen goes
 #   C0 but the tab, DEL and C1            \u0000-\u0008 \u000b-\u001f \u007f-\u009f
@@ -68,8 +68,8 @@ tool_spec_network() {   # the lan and wifi tools
         lan_auto|wifi_auto) _ts=${1%%_*} _ta=auto _tp=device _tk=string _th=fd _tt="$_ts auto DEVICE" _td='Use an automatic IPv4 address through the active native manager. The connection may drop.' ;;
         lan_dns|wifi_dns) _ts=${1%%_*} _ta=dns _tp=device _tk=string _te='servers:net' _th=fd _tt="$_ts dns DEVICE" _td='Set IPv4 DNS servers (comma separated), or auto for the native default. A wrong server stops sites from loading.' ;;
         lan_restore|wifi_restore) _ts=${1%%_*} _ta=restore _tp=receipt _tk=string _th=fd _tt="$_ts restore RECEIPT" _td='Restore the native IPv4 settings from a network undo receipt, unless they changed since. The connection may drop.' ;;
-        wifi_setup)        _ts=wifi _ta=setup _th=d _tt='wifi setup' _td='Install and enable the native network manager only when none is already installed or configured.' ;;
-        wifi_hidden)       _ts=wifi _ta=hidden _tp=name _tk=string _tq=password _th=ifd _tt='wifi hidden NAME' _td='Join a hidden network by its exact name. An empty password is an open network. The network in use is left.' ;;
+        wifi_setup)        _ts=wifi _ta=setup _th=dp _tt='wifi setup' _td='Install and enable the native network manager only when none is already installed or configured.' ;;
+        wifi_hidden)       _ts=wifi _ta=hidden _tp=name _tk=string _tq=password _th=ifdp _tt='wifi hidden NAME' _td='Join a hidden network by its exact name. An empty password is an open network. The network in use is left.' ;;
         wifi_connect)      _ts=wifi _ta=connect _tp=name _tk=string _tq=password _th=i _tt='wifi connect NAME' _td='Connect to a network around, or a saved one.' ;;
         wifi_disconnect)   _ts=wifi _ta=disconnect _th=i _tt='wifi disconnect' _td='Leave the network in use.' ;;
         wifi_forget)       _ts=wifi _ta=forget _tp=name _tk=string _th=di _tt='wifi forget NAME' _td='Forget a saved network and its password.' ;;
@@ -90,7 +90,7 @@ tool_spec_bt() {   # the bluetooth tools
         bt_connect)        _ts=bt _ta=connect _tp=name _tk=string _th=i _tt='bt connect NAME' _td='Connect a paired device.' ;;
         bt_disconnect)     _ts=bt _ta=disconnect _tp=name _tk=string _th=i _tt='bt disconnect NAME' _td='Disconnect a device.' ;;
         bt_remove)         _ts=bt _ta=remove _tp=name _tk=string _th=id _tt='bt remove NAME' _td='Remove a paired device and its saved trust. Pair it again to reconnect.' ;;
-        bt_pair)           _ts=bt _ta=pair _tp=name _tk=string _th='' _tt='bt pair NAME' _td='Pair a new device and connect it.' ;;
+        bt_pair)           _ts=bt _ta=pair _tp=name _tk=string _th=p _tt='bt pair NAME' _td='Pair a new device and connect it.' ;;
         bt_scan)           _ts=bt _ta=scan _th='' _tt='bt scan' _td='Look for new devices nearby.' ;;
         bt_power)          _ts=bt _ta=power _tp=state _tk='on|off' _th=i _tt='bt power STATE' _td='Turn Bluetooth on or off.' ;;
         *) return 1 ;;
@@ -111,6 +111,7 @@ tool_spec_media() {   # the media tools: what a player is asked
 }
 tool_spec_sound() {   # the out and mic tools
     case $1 in
+        out_restore|mic_restore) _ts=${1%%_*} _ta=restore _tp=receipt _tk=string _th=f _tt="$_ts restore RECEIPT" _td='Restore only the audio field changed by this receipt, after checking its target and current state.' ;;
         out_use)           _ts=out _ta=use _tp=name _tk=string _th=i _tt='out use NAME' _td='Play the sound on another output.' ;;
         out_level)         _ts=out _ta=level _tp=level _tk=level _th=if _tt='out level N' _td='Set the volume, 0 to 100. Native readback must match within one percentage point for mixer rounding; the result reports the actual level.' ;;
         out_adjust)        _ts=out _ta=adjust _tp=delta _tk=delta _th=f _tt='out adjust DELTA' _td='Change the volume by delta percentage points from its fresh native level. Negative lowers and positive raises; the result is bounded to 0 to 100 and read back. Use this for relative requests; no arithmetic from a remembered level is needed.' ;;
@@ -184,7 +185,7 @@ tool_spec_notes() {   # the notes tools
         notes_new)         _ts=notes _ta=new _th='' _tt='notes new' _td='Open a blank note in the editor for the person to write. No supplied text is saved.' ;;
         notes_open)        _ts=notes _ta=open _tp=name _tk=string _th=o _tt='notes open NAME' _td='Only open a note in the editor; this does not append or save supplied text. To append text, use notes_append. Use the filename from the row; duplicate titles are not identities.' ;;
         notes_add)         _ts=notes _ta=add _tp=text _tk=string _th=f _tt='notes add TEXT' _td='Create a new note: text is the literal heading, never an invented filename or filename prefix. The result gives the actual filename. To add a body or append to an existing note, use notes_append with that filename and separate text. The legacy NAME: TEXT syntax still appends when NAME already exists.' ;;
-        notes_append)      _ts=notes _ta=append _tp=name _tk=string _th=f _tt='notes append NAME' _td='Append a bullet to an existing note. name is its exact filename from the row or a prior result, never a guessed title or a new filename. text is saved verbatim inside the bullet, including spaces and line breaks; a final newline follows. This saves text without opening an editor.' ;;
+        notes_append)      _ts=notes _ta=append _tp=name _tk=string _th=f _tt='notes append NAME' _td='Append text verbatim as a bullet, preserving spaces and line breaks. name is an exact existing filename from a row or result, never a guessed title.' ;;
         notes_find)        _ts=notes _ta=find _tp=words _tk=string _th=rf _tt='notes find WORDS' _td='Which notes say these words, and the line that does.' ;;
         notes_rename)      _ts=notes _ta=rename _tp=name _tk=string _th='' _tt='notes rename NAME' _td='Give a note a new title, its first line. name is its exact filename from the row; to is the new title. Undo puts the old title back.' ;;
         notes_trash)       _ts=notes _ta=trash _tp=name _tk=string _th='' _tt='notes trash NAME' _td='Put a note in the trash. name is its exact filename from the row. Undo brings it back.' ;;
@@ -210,11 +211,12 @@ tool_spec_display() {   # the display and clock tools
         display_brightness) _ts=display _ta=brightness _tp=level _tk=bright _th=if _tt='display brightness N' _td='Set the screen brightness, 1 to 100, or up or down a step.' ;;
         display_scale) _ts=display _ta=scale _tp=screen _tk=string _te='scale:scale' _th=if _tt='screen scale' _td='Set the scale on one connected screen; larger means larger text.' ;;
         display_mode) _ts=display _ta=mode _tp=screen _tk=string _te='mode:mode' _th=if _tt='screen mode' _td='Set one of the resolutions offered by the connected screen.' ;;
+        display_restore) _ts=display _ta=restore _tp=receipt _tk=string _th=f _tt="display restore RECEIPT" _td="Restore a verified display change only while the connected screens and saved settings still match its result." ;;
         display_position) _ts=display _ta=position _tp=screen _tk=string _te='x:coordinate y:coordinate' _th=if _tt='screen position' _td='Place a connected screen at absolute layout coordinates.' ;;
         display_place) _ts=display _ta=place _tp=screen _tk=string _te='side:left-of|right-of|above|below other:port' _th=if _tt='screen arrangement' _td='Place a connected screen beside another active screen.' ;;
         display_transform) _ts=display _ta=transform _tp=screen _tk=string _te='transform:normal|90|180|270' _th=if _tt='screen orientation' _td='Turn a connected screen: normal, or 90, 180 or 270 degrees clockwise. No mirrored orientation.' ;;
-        display_keep) _ts=display _ta=keep _tp=screen _tk=string _th=ifp _tt='screen keep' _td='Keep the resolution, scale or turn being tried on a screen, before it goes back by itself. The person who sees the screen says it.' ;;
-        display_back) _ts=display _ta=back _tp=screen _tk=string _th=ifp _tt='screen back' _td='Put a screen back as it was before the resolution, scale or turn being tried on it.' ;;
+        display_keep) _ts=display _ta=keep _tp=screen _tk=string _te=trial:token _th=ifp _tt='screen keep' _td='Keep the resolution, scale or turn being tried on a screen, before it goes back by itself. The person who sees the screen says it.' ;;
+        display_back) _ts=display _ta=back _tp=screen _tk=string _te=trial:token _th=ifp _tt='screen back' _td='Put a screen back as it was before the resolution, scale or turn being tried on it.' ;;
         display_main) _ts=display _ta=main _tp=screen _tk=string _th=if _tt='screen main' _td='Make a connected screen the main one: workspace 1, the focus at the start and the login screen go to it.' ;;
         display_on) _ts=display _ta=screen-on _tp=screen _tk=string _th=if _tt='screen on' _td='Enable a connected screen now and at the next login.' ;;
         display_off) _ts=display _ta=screen-off _tp=screen _tk=string _th=if _tt='screen off' _td='Disable a connected screen now and at the next login; the last active screen stays on.' ;;
@@ -263,7 +265,7 @@ tool_spec_system() {   # the notifications, storage, power and bar tools
         power_logout)      _ts=power _ta=logout _th=d _tt='power logout' _td='Log out. Every window closes and the session ends.' ;;
         power_restart)     _ts=power _ta=restart _th=d _tt='power restart' _td='Restart the machine. Everything open closes and it starts again.' ;;
         power_shutdown)    _ts=power _ta=shutdown _th=d _tt='power shutdown' _td='Shut the machine down. Everything open closes and the machine turns off.' ;;
-        bar_on)            _ts=bar _ta=on _th=i _tt='bar on' _td='Show the bar where it was, at the top or the bottom of the screen.' ;;
+        bar_on)            _ts=bar _ta=on _th=if _tt='bar on' _td='Show the bar where it was, at the top or the bottom of the screen.' ;;
         bar_off)           _ts=bar _ta=off _th=i _tt='bar off' _td='Hide the bar.' ;;
         bar_top)           _ts=bar _ta=top _th=i _tt='bar top' _td='Show the bar at the top of the screen.' ;;
         bar_bottom)        _ts=bar _ta=bottom _th=i _tt='bar bottom' _td='Show the bar at the bottom of the screen.' ;;
@@ -346,6 +348,7 @@ tool_call_json() {   # tool_call_json TOOL VALUE [LINE] -> {"name", "arguments",
 # come first, as spark's brief names an enum's first twelve
 tool_json() {   # tool_json NAME -> the tool as tools/list says it
     tool_spec "$1" || return 1
+    provide_person_ok || _tq=''   # credentials are never offered to the model
     jq -cn --arg n "$1" --arg t "$_tt" --arg d "$_td" --arg p "$_tp" --arg k "$_tk" --arg q "$_tq" --arg w "$_tw" --arg h "$_th" --arg x "$_te" '
         ($x | split(" ") | map(select(. != "") | split(":") | [(.[0] | rtrimstr("?")), .[1], (.[0] | endswith("?"))])) as $xs |   # name, kind, may be left out
         {name: $n, title: $t, description: $d,
@@ -364,28 +367,44 @@ tool_json() {   # tool_json NAME -> the tool as tools/list says it
                 elif ($k | contains("|")) then {type: "string", enum: ($k | split("|"))}
                 else {type: "string", minLength: 1, maxLength: 256} end) + (if $w == "" then {} else {description: $w} end))} end)
               + (if $q == "" then {} else {($q): {type: "string", format: "password", maxLength: 256}} end)
-              + ([$xs[] | {(.[0]): (if .[1] == "text" then {type: "string", maxLength: 40, description: "two or three words from the request"} elif .[1] == "coordinate" then {type: "integer", minimum: -65535, maximum: 65535} elif .[1] == "scale" then {type: "string", pattern: "^[0-9]+([.][0-9]+)?$", maxLength: 16} elif .[1] == "mode" then {type: "string", pattern: "^[0-9]{2,5}x[0-9]{2,5}(@[0-9]{1,4}([.][0-9]{1,3})?Hz)?$"} elif .[1] == "net" then {type: "string", pattern: "^[A-Za-z0-9.,:/-]{1,80}$", description: "IPv4 value; gateway may be none and DNS may be auto"} elif .[1] == "port" then {type: "string", pattern: "^[A-Za-z0-9_.:-]+$", maxLength: 80} elif .[1] == "name" then {type: "string", minLength: 1, maxLength: 40, description: "the new name"} elif .[1] == "filename" then {type: "string", minLength: 1, maxLength: 255, description: "one name, no slash"} elif .[1] == "path" then {type: "string", minLength: 2, maxLength: 4096, format: "path"} elif .[1] == "art" then {type: "string", minLength: 2, maxLength: 4096, description: "a whole path, or none"} elif .[1] == "color" then {type: "string", format: "color", minLength: 1, maxLength: 40, description: "#rrggbb or a color'"'"'s name"} elif .[1] == "seconds" then {type: "number", minimum: 0, maximum: 86400, description: "where to start, in seconds"} elif .[1] == "pixels" then {type: "integer", minimum: 0, maximum: 65535, description: "pixels from the corner of the dialog"} else {type: "string", enum: (.[1] | split("|"))} end)}] | add // {})),
+              + ([$xs[] | {(.[0]): (if .[1] == "text" then {type: "string", maxLength: 40, description: "two or three words from the request"} elif .[1] == "coordinate" then {type: "integer", minimum: -65535, maximum: 65535} elif .[1] == "scale" then {type: "string", pattern: "^[0-9]+([.][0-9]+)?$", maxLength: 16} elif .[1] == "mode" then {type: "string", pattern: "^[0-9]{2,5}x[0-9]{2,5}(@[0-9]{1,4}([.][0-9]{1,3})?Hz)?$"} elif .[1] == "token" then {type: "string", pattern: "^[0-9a-f]{16}$", description: "Exact pending display trial"} elif .[1] == "net" then {type: "string", pattern: "^[A-Za-z0-9.,:/-]{1,80}$", description: "IPv4 value; gateway may be none and DNS may be auto"} elif .[1] == "port" then {type: "string", pattern: "^[A-Za-z0-9_.:-]+$", maxLength: 80} elif .[1] == "name" then {type: "string", minLength: 1, maxLength: 40, description: "the new name"} elif .[1] == "filename" then {type: "string", minLength: 1, maxLength: 255, description: "one name, no slash"} elif .[1] == "path" then {type: "string", minLength: 2, maxLength: 4096, format: "path"} elif .[1] == "art" then {type: "string", minLength: 2, maxLength: 4096, description: "a whole path, or none"} elif .[1] == "color" then {type: "string", format: "color", minLength: 1, maxLength: 40, description: "#rrggbb or a color'"'"'s name"} elif .[1] == "seconds" then {type: "number", minimum: 0, maximum: 86400, description: "where to start, in seconds"} elif .[1] == "pixels" then {type: "integer", minimum: 0, maximum: 65535, description: "pixels from the corner of the dialog"} else {type: "string", enum: (.[1] | split("|"))} end)}] | add // {})),
             required: ((if $p == "" then [] else [$p] end) + [$xs[] | select(.[1] != "text" and .[1] != "seconds" and .[1] != "pixels" and (.[2] | not)) | .[0]]), additionalProperties: false},
-         outputSchema: {type: "object", properties: {receipt: {type: "string"}, opened: {type: "boolean"}, attach: {type: "string"}, open: {type: "string"}, rows: {type: "object"},
+         outputSchema: {type: "object", properties: {status: {type:"string", enum:["succeeded","failed","cancelled","partial","unconfirmed"]}, receipt: {type: "string"}, opened: {type: "boolean"}, attach: {type: "string"}, open: {type: "string"}, rows: {type: "object"},
             effect: {type: "object", properties: {kind: {type: "string"}, operation: {type: "string"}, id: {type: "string"}, title: {type: "string"}, localTime: {type: "string"}, level: {type: "integer"}, muted: {type: "boolean"}}, required: ["kind", "operation", "id", "title"], additionalProperties: false},
             undo: {type: "object", properties: {name: {type: "string"}, arguments: {type: "object"}}, required: ["name", "arguments"]},
             palette: {type: "object", additionalProperties: {type: "string"}}, transitions: {type: "string"}},
-            required: (if $n == "notes_add" or $n == "notes_append" or ($n | startswith("reminders_")) or ($n | test("^(out|mic)_(level|adjust|mute|unmute)$")) then ["receipt", "effect"] elif $n == "window_focus" or $n == "window_close" then ["effect"] else [] end), additionalProperties: false},
+            anyOf: [{type:"object", required:["status","receipt"], properties:{status:{type:"string",enum:["failed","cancelled","partial","unconfirmed"]}}},
+                {type:"object", properties:{status:{type:"string",enum:["succeeded"]}}, required: (if $n == "notes_add" or $n == "notes_append" or ($n | startswith("reminders_")) or ($n | test("^(out|mic)_(level|adjust|mute|unmute)$")) then ["receipt", "effect"] elif $n == "window_focus" or $n == "window_close" then ["effect"] else [] end)}], additionalProperties: false},
          annotations: {title: $t, readOnlyHint: ($h | contains("r")), destructiveHint: ($h | contains("d")), idempotentHint: ($h | contains("i")), openWorldHint: false}}
          | if ($h | contains("o")) then ._meta = {"spark-shell/opens": true} else . end
          | if ($h | contains("p")) then ._meta = ((._meta // {}) + {"spark-shell/person": true}) else . end
-         | if ($n | test("^display_(mode|scale|transform)$")) then .outputSchema.properties as $o
+         | if ($n | test("^display_(mode|scale|transform|restore)$")) then .outputSchema.properties as $o
              | .outputSchema.properties.trial = {type: "object", properties: {said: {type: "string"}, seconds: {type: "integer", minimum: 1, maximum: 60}, keep: $o.undo, back: $o.undo}, required: ["said", "seconds", "keep", "back"], additionalProperties: false} else . end
+         | if ($n | test("^(files_(rename|move|trash)|notes_trash)$")) then .inputSchema.properties.expected = {type:"string",pattern:"^[0-9a-f]{64}$",description:"File version from an undo receipt; refuse later changes"} else . end
+         | if $n == "notes_restore" then .inputSchema.properties.item = {type:"string",minLength:1,maxLength:255,description:"Exact trash entry from an undo receipt"} else . end
          | if $n == "notes_append" then .inputSchema = {type:"object", properties:{name:{type:"string", minLength:1, maxLength:255, description:"Exact existing Markdown filename"}, text:{type:"string", minLength:1, maxLength:16384, contentMediaType:"text/plain", description:"Text to append; spaces and line breaks are preserved"}}, required:["name","text"], additionalProperties:false} else . end
-         | if $n == "notes_rename" then .inputSchema = {type:"object", properties:{name:{type:"string", minLength:1, maxLength:255, description:"Exact existing Markdown filename"}, to:{type:"string", minLength:1, maxLength:255, description:"the new title"}}, required:["name","to"], additionalProperties:false} else . end'
+         | if $n == "notes_rename" then .inputSchema = {type:"object", properties:{name:{type:"string", minLength:1, maxLength:255, description:"Exact existing Markdown filename"}, to:{type:"string", minLength:1, maxLength:255, description:"the new title"}, expected:{type:"string", minLength:1, maxLength:255, description:"Require this current title when undoing a rename"}}, required:["name","to"], additionalProperties:false} else . end'
 }
 provide_tools() {   # provide_tools SECTION -> the section's tools as one JSON array; a person's step (p) to the dialog alone
     for _n in $PROVIDE_TOOLS; do tool_spec "$_n" && [ "$_ts" = "$1" ] && { provide_person_ok || case $_th in *p*) false ;; esac; } && tool_json "$_n"; done | jq -cs .
 }
-# a person's step (hint p) runs from its row in the dialog, never from a plan: another client, or one that gave
-# no name, neither sees nor calls it
+# A protected step requires an exact grant on a native inherited socket. Client labels are untrusted.
+# Filtering discovery is a convenience; provide_call checks every protected execution.
 PROVIDE_CLIENT=''
-provide_person_ok() { [ "$PROVIDE_CLIENT" = spark-dialog ]; }
+provide_person_init() {
+    PROVIDE_PERSON=''; PROVIDE_PYTHON=''
+    _auth_runtime=$(python3 "$REPO/lib/authorization.py" available 2>/dev/null) || _auth_runtime=''
+    case $_auth_runtime in available) PROVIDE_PERSON=1; PROVIDE_PYTHON=1 ;; python) PROVIDE_PYTHON=1 ;; esac
+}
+provide_python_ok() { [ "${PROVIDE_PYTHON:-}" = 1 ]; }
+provide_person_clear() { PROVIDE_PERSON=''; }
+provide_person_ok() { [ "${PROVIDE_PERSON:-}" = 1 ]; }
+provide_authorize() {   # ID NAME ARGUMENTS -- one exact, single-use grant outside the model's channel
+    provide_person_ok || return 1
+    _authorized=$(printf '%s' "$3" | jq -c --argjson id "$1" --arg n "$2" '{id:$id,name:$n,arguments:.}' \
+        | python3 "$REPO/lib/authorization.py") || return 1
+    [ "$_authorized" = authorized ]
+}
 provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state", "rows": [{"id", "sign", "text", "tool", "more", "columns", "children", "group"}], "short": [ID]}; a tool may carry "ask", the arguments the host asks for
     [ "$1" != display ] || { provide_display_rows; return; }
     [ "$1" != clock ] || [ "${2:-}" = settings ] || { provide_clock_rows; return; }
@@ -746,3 +765,68 @@ provide_clock_rows() {
     jq -cn --arg state "$(time_zone), $(time_sync)" '{title: "clock", state: $state, rows: [{id: "clock:settings", sign: "opens", text: "time", tool: null, more: [], columns: [$state], children: "spark-shell://clock/rows/settings", group: null}], short: ["clock:settings"]}'
 }
 provide_title() { [ "$1" != about ] || return 0; [ "$1" != system ] || return 0; [ "$1" != files ] || { files_home_state; return; }; [ "$1" != display ] || { display_state; return; }; panel_title "$1" | sed -n 1p | sed "s/^$1 *//" | scrub_text; }
+
+tool_args_bad() {   # tool_args_bad ARGUMENTS -> why they do not fit the tool (tool_spec's _tp, _tk, _tq and _te), nothing when they do
+    case $_ts:$_ta in files:rename|files:move|files:trash|notes:trash)
+        printf '%s' "$1" | jq -e 'if has("expected") then (.expected | type == "string" and test("^[0-9a-f]{64}$")) else true end' >/dev/null 2>&1 \
+            || { echo 'expected is a file version from an undo receipt'; return; }
+        set -- "$(printf '%s' "$1" | jq -c 'del(.expected)')" ;;
+    esac
+    if [ "$_ts:$_ta" = notes:restore ]; then
+        printf '%s' "$1" | jq -e 'if has("item") then (.item | type == "string" and length > 0 and length <= 255 and (test("[/\u0000-\u001f\u007f]") | not)) else true end' >/dev/null 2>&1 \
+            || { echo 'item is the trash entry from an undo receipt'; return; }
+        set -- "$(printf '%s' "$1" | jq -c 'del(.item)')"
+    fi
+    case $_ts:$_ta in
+        notes:append|notes:rename)
+            printf '%s' "$1" | jq -r --arg a "$_ta" '
+                if type != "object" then "arguments are an object"
+                elif (.name | type) != "string" then "name is an exact Markdown filename"
+                elif (.name | length) < 1 or (.name | length) > 255 or (.name | test("[\u0000-\u001f\u007f-\u009f/]")) then "name is an exact Markdown filename"
+                elif $a == "append" then
+                    if keys != ["name","text"] or (.text | type) != "string" then "append takes name and text"
+                    elif (.text | length) < 1 or (.text | length) > 16384 or (.text | test("[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]")) then "text is 1 to 16384 characters; only tabs and line breaks are allowed controls"
+                    else "" end
+                elif (keys - ["expected","name","to"]) != [] or (.to | type) != "string" then "rename takes name and to"
+                elif has("expected") and ((.expected|type) != "string" or (.expected|length) < 1 or (.expected|length) > 255 or (.expected|test("[\u0000-\u001f\u007f-\u009f]"))) then "expected is the previous title"
+                elif (.to | length) < 1 or (.to | length) > 255 or (.to | test("[\u0000-\u001f\u007f-\u009f]")) then "to is a title of 1 to 255 characters"
+                else "" end'
+            return ;;
+    esac
+    printf '%s' "$1" | jq -r --arg p "$_tp" --arg k "$_tk" --arg q "$_tq" --arg x "$_te" '
+        def plain: test("^[^\u0000-\u001f\u007f-\u009f'"$SCRUB_UNSEEN"']{1,256}$");
+        ($x | split(" ") | map(select(. != "") | split(":") | [(.[0] | rtrimstr("?")), .[1], (.[0] | endswith("?"))])) as $xs | ($xs | map(.[0])) as $xk | . as $a |
+        [$xs[] | select(.[1] != "text" and .[1] != "seconds" and .[1] != "pixels" and (.[2] | not))] as $xr | [$xs[] | select(. as $e | $a | has($e[0]))] as $xp |   # the extras a call must give; the ones this call gave
+        if type != "object" then "arguments are an object"
+        elif (keys - ([$p, $q] + $xk | map(select(. != "")))) != [] then "no argument " + ((keys - ([$p, $q] + $xk | map(select(. != ""))))[0])
+        elif $p != "" and (has($p) | not) then "missing " + $p
+        elif ([$xr[] | select(. as $e | $a | has($e[0]) | not)] | length) > 0 then "missing " + ([$xr[] | select(. as $e | $a | has($e[0]) | not)][0][0])
+        elif ([$xp[] | select(.[1] != "text" and .[1] != "name" and .[1] != "filename" and .[1] != "path" and .[1] != "coordinate" and .[1] != "scale" and .[1] != "mode" and .[1] != "port" and .[1] != "net" and .[1] != "token" and .[1] != "seconds" and .[1] != "pixels" and .[1] != "art" and .[1] != "color") | . as $e | select((($e[1] | split("|")) | index([$a[$e[0]]])) | not)] | length) > 0 then ([$xp[] | select(.[1] != "text" and .[1] != "name" and .[1] != "filename" and .[1] != "path" and .[1] != "coordinate" and .[1] != "scale" and .[1] != "mode" and .[1] != "port" and .[1] != "net" and .[1] != "token" and .[1] != "seconds" and .[1] != "pixels" and .[1] != "art" and .[1] != "color") | . as $e | select((($e[1] | split("|")) | index([$a[$e[0]]])) | not)][0] | .[0] + " is one of " + (.[1] | split("|") | join(", ")))
+        elif any($xp[]; . as $e | .[1] == "filename" and (($a[$e[0]] | type) != "string" or ($a[$e[0]] | length) < 1 or ($a[$e[0]] | length) > 255 or ($a[$e[0]] | test("[\u0000-\u001f\u007f/]")))) then "name is one name, no slash, 255 characters at most"
+        elif any($xp[]; . as $e | .[1] == "path" and (($a[$e[0]] | type) != "string" or ($a[$e[0]] | startswith("/") | not) or ($a[$e[0]] | length) > 4096 or ($a[$e[0]] | test("[\u0000-\u001f\u007f]")))) then "to is a whole path, plain text"
+        elif any($xp[]; . as $e | .[1] == "art" and (($a[$e[0]] | type) != "string" or ($a[$e[0]] != "none" and (($a[$e[0]] | startswith("/") | not) or ($a[$e[0]] | length) > 4096 or ($a[$e[0]] | test("[\u0000-\u001f\u007f]")))))) then "path is a whole path, or none"
+        elif any($xp[]; . as $e | .[1] == "color" and (($a[$e[0]] | type) != "string" or ($a[$e[0]] | length) > 40 or ($a[$e[0]] | plain | not))) then "color is #rrggbb or a color'"'"'s name, 40 characters at most"
+        elif ([$xs[] | select(.[1] == "text" or .[1] == "name") | . as $e | select(($a | has($e[0])) and ((($a[$e[0]] | type) != "string") or (($a[$e[0]] | length) > 40) or (($a[$e[0]]) | plain | not)))] | length) > 0 then ([$xs[] | select(.[1] == "text" or .[1] == "name") | .[0]][0]) + " is plain text, 40 characters at most"
+        elif any($xs[]; . as $e | .[1] == "token" and ($a[$e[0]] | type != "string" or (test("^[0-9a-f]{16}$") | not))) then "trial is the exact pending trial token"
+        elif any($xs[]; . as $e | .[1] == "coordinate" and ($a[$e[0]] | type != "number" or . < -65535 or . > 65535 or . != floor)) then "coordinates are whole numbers, -65535 to 65535"
+        elif any($xs[]; . as $e | .[1] == "scale" and (if ($a[$e[0]] | type) != "string" then true else ($a[$e[0]] | length) > 16 or ($a[$e[0]] | test("^[0-9]+([.][0-9]+)?$") | not) or (($a[$e[0]] | tonumber? // 0) <= 0) end)) then "scale is a positive decimal"
+        elif any($xs[]; . as $e | .[1] == "mode" and (($a[$e[0]] | type) != "string" or ($a[$e[0]] | test("^[0-9]{2,5}x[0-9]{2,5}(@[0-9]{1,4}([.][0-9]{1,3})?Hz)?$") | not))) then "mode is WIDTHxHEIGHT or WIDTHxHEIGHT@REFRESHHz"
+        elif any($xs[]; . as $e | .[1] == "net" and (($a[$e[0]] | type) != "string" or ($a[$e[0]] | test("^[A-Za-z0-9.,:/-]{1,80}$") | not))) then "network values are addresses, none or auto"
+        elif any($xs[]; . as $e | .[1] == "seconds" and ($a | has($e[0])) and (($a[$e[0]] | type) != "number" or $a[$e[0]] < 0 or $a[$e[0]] > 86400)) then "at is a number of seconds, 0 to 86400"
+        elif any($xs[]; . as $e | .[1] == "pixels" and ($a | has($e[0])) and (($a[$e[0]] | type) != "number" or $a[$e[0]] < 0 or $a[$e[0]] > 65535 or $a[$e[0]] != ($a[$e[0]] | floor))) then "x, y, w and h are whole numbers of pixels, 0 to 65535"
+        elif any($xs[]; . as $e | .[1] == "port" and (($a[$e[0]] | type) != "string" or ($a[$e[0]] | test("^[A-Za-z0-9_.:-]{1,80}$") | not))) then "other is a connected screen port"
+        elif $p == "" then ""
+        elif $k == "level" then (if (.[$p] | type) == "number" and .[$p] == (.[$p] | floor) and .[$p] >= 0 and .[$p] <= 100 then "" else $p + " is a whole number, 0 to 100" end)
+        elif $k == "delta" then (if (.[$p] | type) == "number" and .[$p] == (.[$p] | floor) and .[$p] >= -100 and .[$p] <= 100 then "" else $p + " is a whole number of percentage points, -100 to 100" end)
+        elif $k == "bright" then (if ((.[$p] | type) == "string" and (.[$p] | test("^(up|down|[1-9][0-9]?|100)$"))) then "" else $p + " is up, down or a whole number, 1 to 100" end)
+        elif $k == "minutes" then (if ((.[$p] | type) == "number" and .[$p] == (.[$p] | floor) and .[$p] >= 0 and .[$p] <= 999) then "" else $p + " is a whole number of minutes, 0 to 999" end)
+        elif $k == "speed" then (if (.[$p] | type) == "number" and .[$p] >= -1 and .[$p] <= 1 then "" else $p + " is a number, -1 to 1" end)
+        elif $k == "delay" then (if (.[$p] | type) == "number" and .[$p] == (.[$p] | floor) and .[$p] >= 100 and .[$p] <= 2000 then "" else $p + " is a whole number, 100 to 2000" end)
+        elif $k == "alpha" then (if (.[$p] | type) == "number" and .[$p] >= 0 and .[$p] <= 1 then "" else $p + " is a number, 0 to 1" end)
+        elif $k == "path" then (if (.[$p] | type) == "string" and (.[$p] | startswith("/")) and (.[$p] | length) <= 4096 and (.[$p] | test("[\u0000-\u001f\u007f]") | not) then "" else $p + " is a whole path, plain text" end)
+        elif $k == "art" then (if .[$p] == "none" or ((.[$p] | type) == "string" and (.[$p] | startswith("/")) and (.[$p] | length) <= 4096 and (.[$p] | test("[\u0000-\u001f\u007f]") | not)) then "" else $p + " is a whole path, or none" end)
+        elif (.[$p] | type) != "string" or ((.[$p]) | plain | not) then $p + " is plain text, 256 characters at most"
+        elif ($k | contains("|")) and (.[$p] as $x | $k | split("|") | any(. == $x) | not) then $p + " is one of " + ($k | split("|") | join(", "))
+        else "" end
+        + (if $q != "" and has($q) and ((.[$q] | type) != "string" or (.[$q] | length) > 256) then "; " + $q + " is text, 256 characters at most" else "" end)'
+}

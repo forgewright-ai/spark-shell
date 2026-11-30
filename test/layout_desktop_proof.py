@@ -81,7 +81,8 @@ def main():
             def call(name, ident):
                 packets = [
                     {"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {
-                        "protocolVersion": "2025-06-18", "capabilities": {}}},
+                        "protocolVersion": "2025-06-18", "capabilities": {}, "clientInfo":{"name":"test","version":"0"}}},
+                    {"jsonrpc":"2.0","method":"notifications/initialized"},
                     {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
                         "name": name, "arguments": {"name": str(ident)}}},
                 ]

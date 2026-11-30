@@ -11,6 +11,8 @@ import unittest
 from unittest.mock import patch
 
 REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "test"))
+from mcp_client import session
 spec = importlib.util.spec_from_file_location("printers", REPO / "lib/printers.py")
 printers = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(printers)
@@ -106,10 +108,10 @@ p.write_text(json.dumps(s))
                    "LPDEST": "", "PRINTER": ""}
             def rpc(method, params):
                 payload = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
-                out = subprocess.run([str(REPO / "spark-shell"), "provide", "printers"], input=payload + "\n", text=True,
+                out = subprocess.run([str(REPO / "spark-shell"), "provide", "printers"], input=session(payload), text=True,
                                      capture_output=True, env=env, timeout=20)
                 self.assertEqual(out.returncode, 0, out.stderr)
-                return json.loads(out.stdout)["result"]
+                return next(json.loads(line)["result"] for line in out.stdout.splitlines() if json.loads(line).get("id") == 1)
             listing = rpc("tools/list", {})
             self.assertTrue(next(t for t in listing["tools"] if t["name"] == "printers_cancel")["annotations"]["destructiveHint"])
             rows = json.loads(rpc("resources/read", {"uri": "spark-shell://printers/rows"})["contents"][0]["text"])

@@ -1,5 +1,39 @@
 # Changelog
 
+## Unreleased
+
+- CLI plans retain typed arguments, validate the whole request and stop
+  on the first execution failure. Optional desktop context no longer
+  crowds out the user's request. Notes keep spaces and line breaks.
+  Exact note filenames are checked without scanning unrelated notes.
+- Protected MCP calls require one native authorization grant for their
+  exact arguments. A client name cannot authorize a call. Credentials
+  stay outside model discovery, command arguments and receipts.
+  Undo journals cannot grant authority, and client file roots cannot
+  expose hidden folders, internal state or the host programs.
+- MCP providers negotiate their lifecycle, validate schemas, bound input
+  and calls, report progress, cancel workers and release subscriptions.
+  Queued input cannot delay cancellation, and native preflight shares the
+  operation deadline. Display confirmations bind the exact trial; another
+  mutation cannot implicitly approve it. Recursive file operations preserve
+  the same private boundaries as direct reads. Later requests read fresh
+  configuration, and CLI execution avoids presentation-only probes.
+  Warm resource-read budgets measure initialized, successful requests;
+  apps share one catalog snapshot per read and font probes avoid repeated
+  name-conversion processes.
+  Operation monitoring uses one transient ticker instead of starting a
+  sleep process at every poll; Linux also reads its monotonic clock without
+  a subshell, so waiting adds no process churn under load. Clock cleanup
+  cannot wait indefinitely for a catchable shutdown signal.
+- Audio, brightness, display and IPv4 settings verify native state and
+  keep guarded recovery receipts. Undo preserves later changes; a failed
+  undo stays available. Display trials retain retry controls after a failed
+  answer, and timer expiry no longer claims unverified recovery. Keys, CLI
+  and native controls share these paths.
+- Concurrent mutations, interrupted writes and stale locks have
+  regression coverage. Manual provider, planner and native audio proofs
+  use isolated environments.
+
 ## v0.176.3
 
 - Before the pad starts, a title shows close, minimize and fill. It no

@@ -176,6 +176,8 @@ class ProviderPairing(unittest.TestCase):
                 (repo / "component/dialog").mkdir(parents=True)
                 shutil.copy2(REPO / "component/dialog/dialog.env", repo / "component/dialog/dialog.env")
                 (repo / "lib").mkdir()
+                for helper in ("authorization.py", "mcp_input.py"):
+                    shutil.copy2(REPO / "lib" / helper, repo / "lib" / helper)
                 # A native-agent stand-in asks through the real socket bridge.
                 (repo / "lib/bluetooth.py").write_text(
                     "import sys\nsys.path.insert(0, %r)\nimport bluetooth\n" % str(REPO / "lib") +
@@ -211,7 +213,7 @@ esac""",
                            PATH=str(bins) + ":" + os.environ["PATH"], TMPDIR=str(root / "tmp"),
                            SPARK_SHELL_SYS=str(root / "sys"), SPARK_OS_RELEASE=str(root / "os-release"),
                            SPARK_SHELL_ROOT=str(root / "system"), SPARK_SHELL_NO_APPLY="1")
-                proc = subprocess.Popen(["sh", str(repo / "spark-shell"), "provide", "bt"], env=env,
+                proc = subprocess.Popen([sys.executable, str(REPO / "test/mcp_client.py"), "sh", str(repo / "spark-shell"), "provide", "bt"], env=env,
                                         stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
                 messages = queue.Queue()
                 def read():
@@ -223,8 +225,9 @@ esac""",
                     proc.stdin.write(json.dumps(dict(jsonrpc="2.0", **message)) + "\n")
                     proc.stdin.flush()
                 try:
-                    send({"id": 1, "method": "initialize", "params": {"capabilities": {"experimental": {"spark-shell/pairing": True}}}})
+                    send({"id": 1, "method": "initialize", "params": {"protocolVersion":"2025-06-18", "clientInfo":{"name":"test","version":"0"}, "capabilities": {"experimental": {"spark-shell/pairing": True}}}})
                     self.assertEqual(messages.get(timeout=10)["id"], 1)
+                    send({"method":"notifications/initialized"})
                     send({"id": 2, "method": "tools/call", "params": {"name": "bt_pair", "arguments": {"name": "Buds"}}})
                     question = messages.get(timeout=10)
                     self.assertEqual(question.get("method"), "spark-shell/pairing", question)

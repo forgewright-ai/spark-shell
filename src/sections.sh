@@ -191,7 +191,7 @@ panel_rows_sound() {   # panel_rows_sound out|mic -- the devices, the one in use
         snd_devices "$1" | while IFS="$TAB" read -r n d; do if [ "$d" = 1 ]; then printf '%s\t%s\tshow\n' "$PANEL_DOT" "$n"; else printf '%s\t%s\tshow\n' "$PANEL_RING" "$n"; fi; done
         printf -- '-\t%s\tshow\t||||own-file\n' "$(al_theirs_said "$_tf")"
     else
-        snd_devices "$1" | while IFS="$TAB" read -r n d; do if [ "$d" = 1 ]; then printf '%s\t%s\tshow\n' "$PANEL_DOT" "$n"; else printf '%s\t%s\tuse %s\n' "$PANEL_RING" "$n" "$n"; fi; done
+        snd_choices "$1" | while IFS="$TAB" read -r n d ref; do if [ "$d" = 1 ]; then printf '%s\t%s\tshow\n' "$PANEL_DOT" "$n"; else printf '%s\t%s\tuse %s\n' "$PANEL_RING" "$n" "$ref"; fi; done
     fi
     [ "$1" != out ] || snd_bt_silent | while IFS= read -r n; do printf -- '%s\t%s is connected and gives no sound: disconnect it and connect it again\tshow\n' "$PANEL_WARN" "$n"; done
     if [ "$1" = out ]; then _o=$(snd_out); _m=$(printf '%s\n' "$_o" | sed -n 3p); _lv=$(printf '%s\n' "$_o" | sed -n 2p)
@@ -400,13 +400,16 @@ panel_rows_layout() {   # the saved layouts with a rename each, what spark also 
     done | head -5
     ! wm_session || printf '%s\tsave this workspace\tsave\n' "$PANEL_GO"
 }
-panel_rows_apps() {   # a terminal window (as Super+Return), the apps a layout may open under their desktop entry's group (three unless full), then the pick
-    printf '%s\tterminal\tterminal\n' "$PANEL_GO"
+panel_apps_grouped() {   # one catalog snapshot for a read's short and full rows
     panel_apps_known > "$TMP/apps.known"
     while IFS= read -r a; do
         _ag=$(app_group "$(awk -F '\t' -v n="$a" '$1 == n { print $5; exit }' "$TMP/entries" 2>/dev/null)")
         printf '%s\t%s\t%s\n' "$(app_group_order "$_ag")" "$_ag" "$a"
-    done < "$TMP/apps.known" | sort -t "$TAB" -k1,1n -k3,3 | { _n=0; while IFS="$TAB" read -r _ao o a; do
+    done < "$TMP/apps.known" | sort -t "$TAB" -k1,1n -k3,3
+}
+panel_rows_apps() {   # a terminal window (as Super+Return), the apps a layout may open under their desktop entry's group (three unless full), then the pick
+    printf '%s\tterminal\tterminal\n' "$PANEL_GO"
+    read_once apps.grouped panel_apps_grouped | { _n=0; while IFS="$TAB" read -r _ao o a; do
             _n=$((_n + 1)); if [ "${2:-}" != full ] && [ "$_n" -gt 3 ]; then continue; fi
             printf '%s\t%s\topen %s\t%s\n' "$PANEL_GO" "$a" "$a" "$o"
         done; [ "${2:-}" = full ] || [ "$_n" -le 3 ] || printf -- '-\t%s more\tmore\n' $((_n - 3)); }
