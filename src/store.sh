@@ -12,6 +12,20 @@ proc_ended() {   # proc_ended PID -> 0 when no process has it, or the one that h
     case ${_pes##*) } in Z*|X*) return 0 ;; esac
     return 1
 }
+proc_children() {   # PID -> its direct children, including children of native worker threads
+    if [ -d "/proc/$1/task" ]; then
+        for _pct in /proc/"$1"/task/*/children; do
+            _pck=''; { IFS= read -r _pck < "$_pct"; } 2>/dev/null || :
+            [ -z "$_pck" ] || printf '%s\n' "$_pck"
+        done
+    else pgrep -P "$1" 2>/dev/null || :; fi
+}
+proc_group() {   # PID -> its process group; Linux needs neither ps nor procps installed
+    if { IFS= read -r _pgs < "/proc/$1/stat"; } 2>/dev/null; then
+        # shellcheck disable=SC2086   # the numeric fields after the process name, split on purpose
+        set -- ${_pgs##*) }; printf '%s\n' "${3:-}"
+    else ps -o pgid= -p "$1" 2>/dev/null | tr -d ' '; fi
+}
 
 # --- a file
 stage_of() {   # stage_of FILE -> _sgf the file FILE is (a link stays one: the file it ends at is replaced) and _sgn where its next version waits

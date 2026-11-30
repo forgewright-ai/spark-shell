@@ -1159,6 +1159,15 @@ class Foundation(unittest.TestCase):
             time.sleep(.02)
         self.fail('cancelled native worker survived: %s' % pid)
 
+    def without_process_tools(self):
+        if sys.platform.startswith('linux'):
+            # Fedora's minimal image has neither tool. Cancellation must use
+            # the kernel's process tree, not silently leave descendants alive.
+            for name in ('pgrep', 'ps'):
+                path = self.home / 'no-root' / name
+                path.write_text('#!/bin/sh\nexit 127\n')
+                path.chmod(0o700)
+
     def test_undo_journals_never_grant_authority_and_validate_the_whole_plan(self):
         notes = self.home / "notes"
         notes.mkdir()
@@ -1313,6 +1322,7 @@ al_write 1
         self.assertEqual(path.read_text(), "# Original\n- first\n")
 
     def test_terminal_termination_reaps_its_running_domain_operation(self):
+        self.without_process_tools()
         state = self.sound_fixture()
         fixture = self.home / "bin/wpctl"
         code = fixture.read_text().replace("import json,os,pathlib,sys", "import json,os,pathlib,sys,time")
@@ -1586,6 +1596,7 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
             process.stderr.close()
 
     def test_resource_reads_can_be_cancelled_and_time_out_with_protocol_errors(self):
+        self.without_process_tools()
         notes = self.home / "notes"
         notes.mkdir()
         (notes / "sample.md").write_text("# Sample\n")
@@ -1664,6 +1675,7 @@ while IFS= read -r line; do provide_input_portable_line "$line"; done
         self.assertFalse(clearing.exists())
 
     def test_cancel_and_timeout_stop_the_worker_and_leave_an_unconfirmed_receipt(self):
+        self.without_process_tools()
         for cancel in (True, False):
             with self.subTest(cancel=cancel):
                 if not (self.home / "sound.json").exists():

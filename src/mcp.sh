@@ -570,12 +570,11 @@ cmd_provide() {   # cmd_provide SECTION
 provide_stop_worker() (   # PID -- stop descendants before their parent; the owning caller waits to reap it
     proc_ended "$1" && exit 0   # a zombie has no work to stop; avoid probing its former descendants
     kill -STOP "$1" 2>/dev/null || exit 0
-    if command -v pgrep >/dev/null 2>&1; then
-        for _child in $(pgrep -P "$1" 2>/dev/null); do
-            # A display recovery timer owns another session and must outlive this call.
-            [ "$(ps -o pgid= -p "$_child" 2>/dev/null)" != "$(ps -o pgid= -p "$1" 2>/dev/null)" ] || provide_stop_worker "$_child"
-        done
-    fi
+    _group=$(proc_group "$1")
+    for _child in $(proc_children "$1"); do
+        # A display recovery timer owns another session and must outlive this call.
+        if [ -n "$_group" ] && [ "$(proc_group "$_child")" = "$_group" ]; then provide_stop_worker "$_child"; fi
+    done
     kill -TERM "$1" 2>/dev/null || :
     kill -CONT "$1" 2>/dev/null || :
     sleep 0.05
