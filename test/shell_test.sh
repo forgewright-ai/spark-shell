@@ -7297,15 +7297,25 @@ else
     printf '  NOTICE: strace is not installed -- the call'"'"'s process budget not counted\n'
 fi
 # the reads (#196): the palettes, their chips and the desktop entries are read again only when their folders change;
-# a palette added is in the next read; a section the desktop does not change behind the dialog has no watcher
+# a palette added is in the next read. Count successful reads after the MCP handshake, never protocol refusals.
 if command -v strace >/dev/null 2>&1; then
-    readn() { printf '%s\n' "$(rq 1 resources/read "{\"uri\":\"spark-shell://$1/rows\"}")" | strace -f -e trace=execve -o "$H/execve" sh "$SH" provide "$1" >/dev/null 2>&1; grep -c 'execve(' "$H/execve"; }
-    pingn() { printf '%s\n' "$(rq 1 ping)" | strace -f -e trace=execve -o "$H/execve" sh "$SH" provide "$1" >/dev/null 2>&1; grep -c 'execve(' "$H/execve"; }
-    readn theme >/dev/null; readn apps >/dev/null   # the caches made
-    _th=$(( $(readn theme) - $(pingn theme) )); _ap=$(( $(readn apps) - $(pingn apps) ))
-    [ "$_th" -lt 60 ] && [ "$_ap" -lt 60 ] \
-        && ok "provide: a rows read on a warm cache starts $_th processes for theme and $_ap for apps past the provider's start, each under 60 (#196)" \
-        || bad "read spawn budget" "theme $_th, apps $_ap: $(grep -o 'execve("[^"]*"' "$H/execve" | sort | uniq -c | sort -rn | head -8 | tr '\n' ' ')"
+    readn() {
+        mcp_wire "$(rq 1 resources/read "{\"uri\":\"spark-shell://$1/rows\"}")" | strace -f -e trace=execve -o "$H/execve" sh "$SH" provide "$1" > "$H/read-budget.out" 2>/dev/null
+        jq -e -s --arg u "spark-shell://$1/rows" 'any(.[] | select(.id == 1); .error == null and .result.contents[0].uri == $u and (.result.contents[0].text | fromjson | .rows | type == "array"))' "$H/read-budget.out" >/dev/null || return 1
+        grep -c 'execve(' "$H/execve"
+    }
+    pingn() {
+        mcp_wire "$(rq 1 ping)" | strace -f -e trace=execve -o "$H/execve" sh "$SH" provide "$1" > "$H/read-budget.out" 2>/dev/null
+        jq -e -s 'any(.[]; .id == 1 and .error == null and .result == {})' "$H/read-budget.out" >/dev/null || return 1
+        grep -c 'execve(' "$H/execve"
+    }
+    if readn theme >/dev/null && readn apps >/dev/null &&   # the caches made
+        _thr=$(readn theme) && _thp=$(pingn theme) && _apr=$(readn apps) && _app=$(pingn apps); then
+        _th=$((_thr - _thp)); _ap=$((_apr - _app))
+        [ "$_th" -ge 0 ] && [ "$_th" -lt 60 ] && [ "$_ap" -ge 0 ] && [ "$_ap" -lt 60 ] \
+            && ok "provide: a rows read on a warm cache starts $_th processes for theme and $_ap for apps past the provider's start, each under 60 (#196)" \
+            || bad "read spawn budget" "theme $_th, apps $_ap: $(grep -o 'execve("[^"]*"' "$H/execve" | sort | uniq -c | sort -rn | head -8 | tr '\n' ' ')"
+    else bad "read spawn budget" "the initialized read or ping failed: $(head -c 500 "$H/read-budget.out")"; fi
 fi
 # one probe per rows read (#196): the title, the short form and the full form share each device's answer, and the next
 # read asks again. A stub of each tool counts its calls: two reads in one provider, less a provider that only pings,
@@ -7364,10 +7374,21 @@ ans 1 | jq -r '.result.contents[0].text' | jq -e 'any(.rows[]; .text == "cache-1
     && ok "provide: a palette added is a row of the next read, dark and with its chip: the cache saw its folder change (#196)" || bad "palette cache" "$(head -c 400 "$H/mcp.out")"
 rm -f "$H/.config/spark-shell/themes/cache-196.env"
 : > "$H/mcp.out"
-{ rq 1 resources/subscribe '{"uri":"spark-shell://notes/rows"}'; sleep 1; printf 'made behind its back\n' > "$H/notes/behind-196.md"; sleep 2.5
-  rq 2 resources/unsubscribe '{"uri":"spark-shell://notes/rows"}'; } | SPARK_SHELL_PROVIDE_POLL=1 sh "$SH" provide notes > "$H/mcp.out" 2> "$H/mcp.err"
-! grep -q 'notifications/resources/updated' "$H/mcp.out" && [ "$(jq -s 'length' "$H/mcp.out")" = 2 ] \
-    && ok "provide: notes, which only a step changes, has no watcher: a subscribed host is sent no rows-changed note (#196)" || bad "notes unwatched" "$(cat "$H/mcp.out")"
+{ mcp_wire "$(rq 1 resources/subscribe '{"uri":"spark-shell://notes/rows"}')"
+  tries=0; until jq -e -s 'any(.id == 1)' "$H/mcp.out" >/dev/null 2>&1; do
+      tries=$((tries + 1)); [ "$tries" -lt 300 ] || break; sleep 0.1
+  done
+  printf 'made behind its back\n' > "$H/notes/behind-196.md"
+  tries=0; until jq -e -s 'any(.method == "notifications/resources/updated")' "$H/mcp.out" >/dev/null 2>&1; do
+      tries=$((tries + 1)); [ "$tries" -lt 300 ] || break; sleep 0.1
+  done
+  rq 2 resources/read '{"uri":"spark-shell://notes/rows"}'
+  rq 3 resources/unsubscribe '{"uri":"spark-shell://notes/rows"}'; } | SPARK_SHELL_PROVIDE_POLL=1 sh "$SH" provide notes > "$H/mcp.out" 2> "$H/mcp.err"
+ans 1 | jq -e '.result == {} and .error == null' >/dev/null \
+    && ans 2 | jq -e '.result.contents[0].text | fromjson | any(.rows[]; .id == "notes:open behind-196.md")' >/dev/null \
+    && ans 3 | jq -e '.result == {} and .error == null' >/dev/null \
+    && jq -e -s '[.[] | select(.method == "notifications/resources/updated") | .params.uri] == ["spark-shell://notes/rows"]' "$H/mcp.out" >/dev/null \
+    && ok "provide: an initialized subscriber sees an external note change, reads the new rows and unsubscribes" || bad "notes subscription" "$(head -c 900 "$H/mcp.out")"
 rm -f "$H/notes/behind-196.md"
 printf '# Shopping list\n- oat milk\n' > "$H/notes/shop-169.md"; printf 'plain first line\nthe vet on friday\n' > "$H/notes/vet-169.md"
 mcp notes "$(rq 1 resources/read '{"uri":"spark-shell://notes/rows"}')" "$(rq 2 resources/read "{\"uri\":\"spark-shell://notes/page/$(b64u 'notes:open shop-169.md')\"}")" "$(rq 3 resources/read "{\"uri\":\"spark-shell://notes/rows/find/$(b64u 'vet friday')\"}")"

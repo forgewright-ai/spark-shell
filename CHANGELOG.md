@@ -18,6 +18,9 @@
   mutation cannot implicitly approve it. Recursive file operations preserve
   the same private boundaries as direct reads. Later requests read fresh
   configuration, and CLI execution avoids presentation-only probes.
+  Warm resource-read budgets measure initialized, successful requests;
+  apps share one catalog snapshot per read and font probes avoid repeated
+  name-conversion processes.
 - Audio, brightness, display and IPv4 settings verify native state and
   keep guarded recovery receipts. Undo preserves later changes; a failed
   undo stays available. Display trials retain retry controls after a failed

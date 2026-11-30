@@ -23,6 +23,7 @@ from types import SimpleNamespace
 
 REPO = Path(__file__).resolve().parents[1]
 PROGRAM = REPO / "spark-shell"
+sys.path.insert(0, str(REPO / "test"))   # explicit fixture imports also work under python -I
 
 
 def rpc(number, method, **params):
@@ -393,6 +394,46 @@ class Providers(unittest.TestCase):
         for card, expected in ((dracula, "sun"), (ring, "flight")):
             motion = next(r for r in card["rows"] if r["id"] == "theme:detail:motion")
             self.assertEqual(motion["columns"], [expected])
+
+    def test_app_rows_share_order_and_refresh_after_external_catalog_changes(self):
+        from mcp_client import session
+        entries = self.home / 'data/applications'
+        entries.mkdir(parents=True)
+        self.env['XDG_DATA_DIRS'] = str(self.home / 'empty-system-data')
+        def desktop(name):
+            (entries / (name+'.desktop')).write_text(
+                '[Desktop Entry]\nType=Application\nName='+name+'\nExec='+name+'\nCategories=Utility;\n')
+        for name in ('arc1a', 'arc1b', 'arc1c', 'arc1d'):
+            desktop(name)
+        process = subprocess.Popen(['sh', str(PROGRAM), 'provide', 'apps'], env=self.env,
+            text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        messages = queue.Queue()
+        reader = threading.Thread(target=lambda: [messages.put(json.loads(line)) for line in process.stdout], daemon=True)
+        reader.start()
+        try:
+            process.stdin.write(session()); process.stdin.flush()
+            self.assertEqual(messages.get(timeout=10)['id'], 0)
+            for number, expected in ((1, ['arc1a', 'arc1b', 'arc1c', 'arc1d']),
+                                     (2, ['arc1b', 'arc1c', 'arc1d', 'arc1e'])):
+                process.stdin.write(json.dumps(rpc(number, 'resources/read', uri='spark-shell://apps/rows'))+'\n')
+                process.stdin.flush()
+                reply = messages.get(timeout=10)
+                self.assertEqual(reply['id'], number)
+                rows = json.loads(reply['result']['contents'][0]['text'])
+                apps = [row for row in rows['rows'] if row['id'].startswith('apps:open ')]
+                self.assertEqual([row['text'] for row in apps], expected)
+                self.assertEqual([row['id'] for row in apps if row['id'] in rows['short']],
+                                 [row['id'] for row in apps[:3]])
+                if number == 1:
+                    (entries / 'arc1a.desktop').unlink()
+                    desktop('arc1e')
+            process.stdin.close()
+            self.assertEqual(process.wait(timeout=10), 0)
+        finally:
+            if process.poll() is None:
+                process.terminate(); process.wait(timeout=15)
+            reader.join(timeout=2)
+            process.stdin.close(); process.stdout.close()
 
     def test_duplicate_notes_keep_exact_identity_and_ambiguous_append_changes_nothing(self):
         notes = self.home / "notes"
@@ -1507,7 +1548,6 @@ al_write 1
         self.assertTrue(authorization.check(peer, later), "a cancelled earlier request leaves no permanent blockage")
 
     def test_native_channel_authorizes_only_the_matching_protected_request(self):
-        sys.path.insert(0, str(REPO / "test"))
         from mcp_client import Consent
         consent = Consent()
         self.addCleanup(consent.close)
