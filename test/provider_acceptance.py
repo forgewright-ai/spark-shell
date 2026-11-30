@@ -1567,6 +1567,7 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
             self.assertTrue((self.home/'cancel.1').exists())
 
     def test_a_killed_input_reader_closes_subscriptions_and_the_provider(self):
+        self.without_process_tools()
         env = dict(self.env, SPARK_SHELL_PROVIDE_POLL="0.1")
         process = subprocess.Popen([str(PROGRAM), "provide", "notes"], env=env,
                                    stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -1580,10 +1581,22 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
             process.stdin.flush()
             self.assertEqual(json.loads(process.stdout.readline())["id"], 0)
             self.assertEqual(json.loads(process.stdout.readline())["id"], 1)
-            children = subprocess.check_output(["ps", "-eo", "pid=,ppid=,args="], text=True)
-            readers = [int(parts[0]) for line in children.splitlines()
-                       if len(parts := line.split(None, 2)) == 3
-                       and parts[1] == str(process.pid) and "lib/mcp_input.py" in parts[2]]
+            if sys.platform.startswith("linux"):
+                # Minimal distribution images have no ps or procps. Identify
+                # only this provider's children through the kernel instead.
+                children = Path(f"/proc/{process.pid}/task/{process.pid}/children").read_text().split()
+                readers = []
+                for child in children:
+                    try:
+                        if b"lib/mcp_input.py" in Path(f"/proc/{child}/cmdline").read_bytes():
+                            readers.append(int(child))
+                    except FileNotFoundError:
+                        pass   # a short-lived sibling may have ended
+            else:
+                children = subprocess.check_output(["ps", "-eo", "pid=,ppid=,args="], text=True)
+                readers = [int(parts[0]) for line in children.splitlines()
+                           if len(parts := line.split(None, 2)) == 3
+                           and parts[1] == str(process.pid) and "lib/mcp_input.py" in parts[2]]
             self.assertEqual(len(readers), 1)
             os.kill(readers[0], signal.SIGKILL)
             self.assertEqual(process.wait(timeout=8), 0)
