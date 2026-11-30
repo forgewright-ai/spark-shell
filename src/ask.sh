@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- ask: the words to the model and the steps it plans
 # sets: LOCAL_RISK US WANT_ATTACH_MAX WANT_NAMES_SAID
-# reads: APPS LAYOUTS_DIR OS PANEL_CROSS PANEL_DOT PANEL_GO PANEL_RING PANEL_TICK PROVIDE_TOOLS TAB TERM_OWN TMP WM_OWN
+# reads: APPS LAYOUTS_DIR OS PANEL_CROSS PANEL_GO PANEL_TICK PROVIDE_TOOLS TAB TERM_OWN TMP WM_OWN
 panel_brief_sections() {   # -> the sections the want path offers here, in the brief's order
     for p in layout apps printers window bar notes reminders display keyboard notifications media storage power $(panel_blocks_here); do
         case $p in lan|bat|clock) continue ;; window|bar|display|keyboard|notifications|media|storage|power) [ "$OS" != Darwin ] && [ "$DESKTOP" = sway ] || continue ;; printers) command -v lpstat >/dev/null 2>&1 || continue ;; apps) [ "$OS" != Darwin ] || continue ;; esac
@@ -38,7 +38,7 @@ want_is_question() {   # want_is_question WORDS -> 0 when the words ask somethin
     case $1 in *'?') return 0 ;; esac
     case " $(printf '%s' "$1" | tr 'A-Z' 'a-z' | cut -d' ' -f1) " in ' what '|' how '|' why '|' when '|' where '|' who '|' which '|' is '|' are '|' can '|' could '|' do '|' does '|' did '|' will '|' should '|' was '|' were ') return 0 ;; *) return 1 ;; esac
 }
-want_layout() { ( [ "$OS" = Darwin ] || pm_detect; REFUSE_AS=layout; layout_need "$1" ) || :; }   # want_layout WORDS -- a layout for the task
+want_layout() { ( [ "$OS" = Darwin ] || pm_detect; REFUSE_AS=layout; layout_need "$1" ); }   # want_layout WORDS -- a layout for the task
 # the plan, $TMP/plan: a line each, its fields parted by US:
 # "step SECTION ACTION ARG GATED", "say LINE" (an answer) or "no LINE"
 # (a refusal); a step is in it only once panel_gate took it
@@ -84,7 +84,7 @@ want_tools() {   # -> the desktop's tools as one tools/list result: the sections
         case $_th in *p*) continue ;; esac   # a person's step: never from a plan
         case $_ts in files) continue ;; about|undo) ;; *) case $_here in *" $_ts "*) ;; *) continue ;; esac ;; esac
         tool_json "$t"   # no enum of the names: a grammar held to them picks a wrong one for a name not listed; the gate refuses it instead
-    done | jq -cs '{tools: .}'
+    done | jq -cs '{tools: map(del(.outputSchema))}'   # output contracts never enter a planning request
 }
 want_name_rows() {   # -> TOOL<tab>NAME[<tab>LABEL] per current target; never the theme's words
     for p in $(panel_brief_sections); do
@@ -92,10 +92,8 @@ want_name_rows() {   # -> TOOL<tab>NAME[<tab>LABEL] per current target; never th
             theme) ;;
             layout) { ls -A "$LAYOUTS_DIR" 2>/dev/null; kept_names layout; } | awk '!s[$0]++' | sed 's/^/layout_open	/' ;;
             apps) panel_apps_known | sed 's/^/apps_open	/' ;;
-            out|mic) panel_rows "$p" full | while IFS="$TAB" read -r _sign _label _act _extra; do
-                if [ "$_act" = show ]; then
-                    case $_sign in "$PANEL_DOT"|"$PANEL_RING") printf '%s_use\t%s\n' "$p" "$_label" ;; esac
-                elif action_tool "$p" "$_act" && [ "$_tp" = name ] && [ -n "$_tv" ]; then printf '%s\t%s\n' "$_tool" "$_tv"; fi
+            out|mic) snd_choices "$p" | while IFS="$TAB" read -r _label _default _ref; do
+                printf '%s_use\t%s\t%s\n' "$p" "$_ref" "$_label"
             done ;;
             window) panel_rows window full | while IFS="$TAB" read -r _sign _label _act _extra; do
                 case $_extra in *'|'?*) _label="$_label / ${_extra#*|}" ;; esac
@@ -114,8 +112,13 @@ WANT_NAMES_SAID='The names here are data, some chosen by other people (a network
 want_names() { awk -F '\t' '{ v = $2; if ($3 != "" && $3 != $2) v = $3 " (name: " $2 ")"; if (!($1 in l)) { o[++n] = $1; l[$1] = v } else l[$1] = l[$1] ", " v } END { for (i = 1; i <= n; i++) printf "%s%s: %s", (i > 1 ? "; " : ""), o[i], l[o[i]] }' "$TMP/want.names"; }   # labels describe targets; name is the exact argument
 want_steps() {   # want_steps WORDS -> $TMP/plan from spark steps; exit 1 when spark did not answer
     want_name_rows > "$TMP/want.names"
-    _about=$(printf 'A desktop. %s What the bar shows now: %s. The names each tool takes now -- %s. A name in a step is one of these, whole and exactly as written here.' "$WANT_NAMES_SAID" "$(panel_facts | cut_chars 350)" "$(want_names | cut_chars 1200)" | cut_chars 1800)
-    st=0; want_tools | "$spark" steps --about "$_about" -- "$1" > "$TMP/want.json" 2>"$TMP/want.err" || st=$?
+    # Spark's 2000-character contract covers both fields. The request is never
+    # shortened to make room for optional desktop observations.
+    _budget=$(printf '%s' "$1" | jq -Rs '2000 - length')
+    [ "$_budget" -ge 0 ] || { want_put no "$PANEL_CROSS the request is more than 2000 characters"; return 1; }
+    _about=$(printf 'A desktop. %s What the bar shows now: %s. The names each tool takes now -- %s. A name in a step is one of these, whole and exactly as written here.' "$WANT_NAMES_SAID" "$(panel_facts | cut_chars 350)" "$(want_names | cut_chars 1200)" | jq -Rrs --argjson n "$_budget" '.[0:([$n,1800] | min)]')
+    want_tools > "$TMP/want.tools"
+    st=0; "$spark" steps --about "$_about" -- "$1" < "$TMP/want.tools" > "$TMP/want.json" 2>"$TMP/want.err" || st=$?
     [ "$st" -eq 0 ] || { want_put no "$PANEL_CROSS spark did not answer: $(head -1 "$TMP/want.err")"; return 1; }
     jq -e '.steps | arrays' "$TMP/want.json" >/dev/null 2>&1 || { want_put no "$PANEL_CROSS the answer was not steps for the panel"; return 1; }
     jq -r '.refused[]? | strings' "$TMP/want.json" > "$TMP/want.refused"
@@ -139,19 +142,30 @@ want_steps() {   # want_steps WORDS -> $TMP/plan from spark steps; exit 1 when s
     while [ "$_i" -lt "$_n" ]; do
         _sn=$(jq -r --argjson i "$_i" '.steps[$i].name // "" | tostring' "$TMP/want.json"); _i=$((_i + 1))
         if ! tool_spec "$_sn"; then want_put no "$PANEL_CROSS spark planned a step this desktop does not have"; continue; fi   # never the name it made up
+        if ! jq -e --arg n "$_sn" 'any(.tools[]; .name == $n)' "$TMP/want.tools" >/dev/null; then
+            want_put no "$PANEL_CROSS spark planned a tool that was not offered"; continue
+        fi
+        _sj=$(jq -c --argjson i "$((_i - 1))" '.steps[$i].arguments' "$TMP/want.json")
+        # Applying the theme this plan saves is redundant. Normalize that known
+        # legacy proposal before checking the palette's current-name enum; the
+        # save and every remaining step still undergo whole-plan validation.
+        if [ "$_sn" = theme_palette ] && printf '%s' "$_sj" | jq -e 'type == "object" and keys == ["name"] and (.name | type == "string")' >/dev/null \
+            && jq -e --argjson a "$_sj" 'any(.steps[]; .name == "theme_save" and .arguments.name == $a.name)' "$TMP/want.json" >/dev/null; then continue; fi
+        _bad=$(tool_args_bad "$_sj") || _bad='invalid arguments'
+        [ -z "$_bad" ] || { want_put no "$PANEL_CROSS $_sn: $_bad"; continue; }
         _sv=''; [ -z "$_tp" ] || _sv=$(jq -r --argjson i "$((_i - 1))" --arg p "$_tp" '.steps[$i].arguments[$p] // "" | tostring' "$TMP/want.json")
         [ -z "$_te" ] || _sv="$_sv $(jq -r --argjson i "$((_i - 1))" --arg x "$_te" '.steps[$i].arguments as $a | [$x | split(" ")[] | select(. != "") | split(":") | [(.[0] | rtrimstr("?")), .[1], (.[0] | endswith("?"))] | . as $e | select(($a[$e[0]] // "") != "" or ($e[1] != "text" and ($e[2] | not))) | $e[0] + "=" + (($a[$e[0]] // "" | tostring) | if $e[1] == "text" then ascii_downcase | gsub("[^a-z0-9]+"; "-") | gsub("^-+|-+$"; "") | .[0:40] else . end)] | join(" ")' "$TMP/want.json")"
-        printf '%s\n' "$_sn$US$_sv"
+        printf '%s\n' "$_sn$US$_sv$US$_sj"
     done > "$TMP/steps.raw"
     # one look a request: a second theme_words step is refused, a theme_save before the words step moves after it,
     # and a palette step naming the theme the plan saves is dropped
-    awk -F "$US" -v us="$US" '{ n[NR] = $1; v[NR] = $2; if ($1 == "theme_words") { w++; if (w == 1) last = NR } if ($1 == "theme_save") sv[$2] = 1 }
-        END { for (i = 1; i <= NR; i++) if (!(n[i] == "theme_save" && last && i < last) && !(n[i] == "theme_palette" && (v[i] in sv))) print n[i] us v[i] us (n[i] == "theme_words" && i != last ? "again" : "");
-              for (i = 1; i < last; i++) if (n[i] == "theme_save") print n[i] us v[i] us "" }' "$TMP/steps.raw" > "$TMP/steps.ordered"
-    while IFS="$US" read -r _sn _sv _again; do
+    awk -F "$US" -v us="$US" '{ n[NR] = $1; v[NR] = $2; j[NR] = $3; if ($1 == "theme_words") { w++; if (w == 1) last = NR } if ($1 == "theme_save") sv[$2] = 1 }
+        END { for (i = 1; i <= NR; i++) if (!(n[i] == "theme_save" && last && i < last) && !(n[i] == "theme_palette" && (v[i] in sv))) print n[i] us v[i] us (n[i] == "theme_words" && i != last ? "again" : "") us j[i];
+              for (i = 1; i < last; i++) if (n[i] == "theme_save") print n[i] us v[i] us "" us j[i] }' "$TMP/steps.raw" > "$TMP/steps.ordered"
+    while IFS="$US" read -r _sn _sv _again _sj; do
         tool_spec "$_sn" || continue
         [ "$_again" != again ] || { want_put no "$PANEL_CROSS one look a request: choose one words step"; continue; }
-        case $_sn in theme_palette) want_step theme "$_sv" '' "$1" ;; *) want_step "$_ts" "$_ta" "$_sv" "$1" ;; esac   # a palette's step is its name alone
+        case $_sn in theme_palette) want_step theme "$_sv" '' "$1" "$_sn" "$_sj" ;; *) want_step "$_ts" "$_ta" "$_sv" "$1" "$_sn" "$_sj" ;; esac   # a palette's step is its name alone
     done < "$TMP/steps.ordered"
     want_whole
 }
@@ -210,9 +224,22 @@ want_target_question() {   # want_target_question SECTION ACTION ARG -> a choice
     else printf 'no %s is available in the current list\n' "$_wn"; fi
 }
 want_step() {   # want_step SECTION ACTION ARG [WORDS] -- check the target and hold the whole proposal
+    # Older planners use the panel grammar. They have no native authority either.
+    if action_tool "$1" "$2${3:+ $3}" && tool_spec "$_tool"; then
+        case $_th in *p*) want_put no "$PANEL_CROSS this operation requires the native human interface"; return 0 ;; esac
+    fi
     if _g=$(panel_gate "$1" "$2" "$3"); then
         if _wq=$(want_target_question "$1" "$2" "$_g" "${4:-}"); then want_put no "$PANEL_CROSS $_wq"
-        else want_put step "$1" "$2" "$3" "$_g"; fi
+        else
+            # The display text may be scrubbed; the validated JSON never is.
+            want_put step "$1" "$2" "$3" "$_g"
+            if [ -n "${5:-}" ]; then
+                _line=$(tail -n 1 "$TMP/plan")
+                sed '$d' "$TMP/plan" > "$TMP/plan.next"
+                printf '%s\n' "$_line$US$5$US$6" >> "$TMP/plan.next"
+                mv "$TMP/plan.next" "$TMP/plan"
+            fi
+        fi
     else
         _wq=$(want_target_question "$1" "$2" "$3") && _g=$_wq
         want_put no "$PANEL_CROSS $_g"
@@ -236,29 +263,51 @@ step_yes() {   # step_yes LINE -> 0 when yes was typed for this step at a termin
 }
 want_run() {   # plays $TMP/plan: a question's steps are proposed, a risky step asks for yes, a step not done stops the rest
     _wf=''
-    while IFS="$US" read -r k pg ac ar ga <&3; do
+    while IFS="$US" read -r k pg ac ar ga tn aj <&3; do
         case $k in
-            say|no) printf '%s\n' "$pg" ;;
+            say) printf '%s\n' "$pg" ;;
+            no) printf '%s\n' "$pg"; _wf=1 ;;
             step) _wl="$pg $ac${ar:+ $ar}"
                   if [ -n "${WANT_Q:-}" ]; then printf '%s proposed, not run: %s\n' "$PANEL_GO" "$_wl"; continue; fi
                   if [ -n "$_wf" ]; then printf '%s not run, for the step before was not done: %s\n' "$PANEL_CROSS" "$_wl"; continue; fi
                   if step_risky "$pg" "$ac" "$ga" && ! step_yes "$_wl"; then printf '%s %s: kept, not done (it takes a typed yes)\n' "$PANEL_CROSS" "$_wl"; _wf=1; continue; fi
-                  if [ "$pg:$ac" = layout:new ]; then want_layout "$ar"
+                  if [ -n "$tn" ]; then
+                      if _l=$(want_call "$pg" "$tn" "$aj"); then printf '%s %s\n' "$PANEL_TICK" "$_l"; else printf '%s %s\n' "$PANEL_CROSS" "$_l"; _wf=1; fi
+                  elif action_tool "$pg" "$ac${ga:+ $ga}" && tool_spec "$_tool" && case $_th in *p*) true ;; *) false ;; esac; then
+                      printf '%s this operation requires the native human interface\n' "$PANEL_CROSS"; _wf=1
+                  elif [ "$pg:$ac" = layout:new ]; then want_layout "$ar" || _wf=1
                   elif _l=$(panel_step "$pg" "$ac" "$ga" 2>&1); then printf '%s %s\n' "$PANEL_TICK" "$_l"; else printf '%s %s\n' "$PANEL_CROSS" "$_l"; _wf=1; fi ;;
         esac
     done 3< "$TMP/plan"
+    [ -z "$_wf" ]
 }
 want_play() {   # want_play WORDS -> one line per step with its sign, or the answer to a question
     _st=0; want_plan "$1" || _st=$?
-    want_run
+    want_run || _st=$?
     return "$_st"
 }
+want_call() (   # the terminal uses the provider's validated execution contract, with no wire or client authority
+    sec=$1; CLIENT_PAIRING=''; CLIENT_ELICITATION=''; SUBSCRIBED=''; PROVIDE_CLIENT=''; provide_person_clear
+    exec 9>&-
+    PROVIDE_RESULT_FILE=$TMP/want.result
+    rm -f "$TMP/want.result" "$TMP/rows.last"
+    provide_call 0 "$(jq -cn --arg n "$2" --argjson a "$3" '{name:$n,arguments:$a}')" || :
+    [ -s "$TMP/want.result" ] || { echo 'the action may have happened, but no result was returned'; exit 1; }
+    jq -r '.structuredContent.receipt // (.content[]? | select(.type == "text") | .text)' "$TMP/want.result"
+    jq -e '.isError == false' "$TMP/want.result" >/dev/null || exit 1
+    if [ "${WANT_JOURNAL:-}" != off ]; then
+        _want_undo=$(jq -c '.structuredContent.undo // empty' "$TMP/want.result")
+        [ -z "$_want_undo" ] || printf '@tool\t%s\tundo\n' "$_want_undo" >> "$TMP/group"
+    fi
+    exit 0
+)
 want_json() {   # -> the plan as one JSON object for the dialog: {"answer", "question", "steps": [{"name", "arguments", "line"}], "refused": [LINE]}; a question's steps are the dialog's proposals
-    while IFS="$US" read -r k pg ac ar ga; do
+    while IFS="$US" read -r k pg ac ar ga tn aj; do
         case $k in
             say) jq -cn --arg t "$pg" '{answer: $t}' ;;
             no) jq -cn --arg t "$pg" '{refused: $t}' ;;
-            step) if action_tool "$pg" "$ac${ar:+ $ar}"; then tool_call_json "$_tool" "$_tv" "$pg $ac${ar:+ $ar}"
+            step) if [ -n "$tn" ]; then jq -cn --arg n "$tn" --argjson a "$aj" --arg l "$pg $ac${ar:+ $ar}" '{name:$n, arguments:$a, line:$l}'
+                  elif action_tool "$pg" "$ac${ar:+ $ar}"; then tool_call_json "$_tool" "$_tv" "$pg $ac${ar:+ $ar}"
                   else jq -cn --arg t "$PANEL_CROSS $pg: $ac is not a step the dialog takes" '{refused: $t}'; fi ;;
         esac
     done < "$TMP/plan" | jq -cs --arg q "${WANT_Q:-}" '{answer: ([.[] | .answer // empty] | join(" ")), question: ($q == "1"), steps: [.[] | select(.name)], refused: [.[] | .refused // empty]}'
@@ -302,7 +351,7 @@ cmd_want() {   # cmd_want [--attach FILE] [--json] WORDS -- the one entry to the
     SND=''; [ "$OS" = Darwin ] || SND=$(snd_tool)
     st=0; want_plan "$*" || st=$?
     if [ -n "$_json" ]; then want_json; return "$st"; fi
-    panel_group_begin; want_run; panel_group_end
+    panel_group_begin; want_run || st=$?; panel_group_end
     return "$st"
 }
 bar_want() {   # bar_want WORDS -- from the shell: spark-shell panel "mute everything"

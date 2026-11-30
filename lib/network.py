@@ -5,6 +5,8 @@ No passwords are read. Undo holds only the five IPv4 fields changed here.
 Other managers retain ownership; an unsupported owner is a refusal.
 """
 import argparse
+from contextlib import contextmanager
+import fcntl
 import hashlib
 import ipaddress
 import json
@@ -14,12 +16,16 @@ import re
 import subprocess
 import sys
 import tempfile
+import time
 
+VERIFY_SECONDS = 5
 FIELDS = ("ipv4.method", "ipv4.addresses", "ipv4.gateway", "ipv4.dns", "ipv4.ignore-auto-dns")
 
 
 class Refused(Exception):
-    pass
+    def __init__(self, message, status="failed"):
+        super().__init__(message)
+        self.status = status
 
 
 def native(*args):
@@ -56,6 +62,33 @@ def write(uuid, values):
     for key in FIELDS:
         args.extend((key, values[key]))
     native(*args)
+
+
+def verify(device, uuid, expected):
+    """Wait for asynchronous native reapply, while refusing a changed target."""
+    deadline = time.monotonic() + VERIFY_SECONDS
+    def entries(value):
+        return set(value.replace(",", " ").split())
+    while True:
+        if profile(device) != uuid or read(uuid) != expected:
+            raise Refused("the native connection changed during verification")
+        live = {key: native("--escape", "no", "-g", key, "device", "show", device)
+                for key in ("IP4.ADDRESS", "IP4.GATEWAY", "IP4.DNS")}
+        reason = ""
+        addresses = entries(live["IP4.ADDRESS"])
+        if not addresses or not entries(expected["ipv4.addresses"]).issubset(addresses):
+            reason = "the live IPv4 address could not be confirmed"
+        elif expected["ipv4.gateway"] and expected["ipv4.gateway"] not in entries(live["IP4.GATEWAY"]):
+            reason = "the live IPv4 gateway could not be confirmed"
+        elif expected["ipv4.ignore-auto-dns"] == "yes" and entries(expected["ipv4.dns"]) != entries(live["IP4.DNS"]):
+            reason = "the live IPv4 DNS servers could not be confirmed"
+        if profile(device) != uuid or read(uuid) != expected:
+            raise Refused("the native connection changed during verification")
+        if not reason:
+            return
+        if time.monotonic() >= deadline:
+            raise Refused(reason)
+        time.sleep(0.05)
 
 
 def changes(action, values):
@@ -105,13 +138,21 @@ def save(folder, token, record):
     try:
         with os.fdopen(fd, "w") as stream:
             json.dump(record, stream)
+            stream.flush()
+            os.fsync(stream.fileno())
         os.replace(tmp, folder / (token + ".json"))
+        directory = os.open(folder, os.O_RDONLY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
     finally:
         Path(tmp).unlink(missing_ok=True)
 
 
 def apply(folder, device, uuid, before, after):
     if before == after:
+        verify(device, uuid, after)
         return {"receipt": "network settings already match"}
     token = hashlib.sha256(os.urandom(32)).hexdigest()
     record = {"device": device, "uuid": uuid, "before": before, "after": after, "ready": False}
@@ -126,8 +167,7 @@ def apply(folder, device, uuid, before, after):
             raise Refused("the native connection changed during apply")
         attempted = written  # our write in its native form; undo compares with it
         native("device", "reapply", device)
-        if profile(device) != uuid or read(uuid) != attempted:
-            raise Refused("the native connection changed during apply")
+        verify(device, uuid, attempted)
     except Refused as exc:
         # Restore only fields still equal to our attempted write. External edits win.
         try:
@@ -138,11 +178,17 @@ def apply(folder, device, uuid, before, after):
                 raise Refused(str(exc) + "; the connection changed again, so inspect it in the native manager") from exc
             write(uuid, before)
             native("device", "reapply", device)
+            verify(device, uuid, before)
         except Refused as recovery:
-            raise Refused(str(recovery)) from exc
+            record["status"] = "unconfirmed"
+            save(folder, token, record)
+            raise Refused(str(recovery), "unconfirmed") from exc
+        record["status"] = "rolled_back"
+        save(folder, token, record)
         raise Refused(str(exc) + "; previous settings restored") from exc
     record["after"] = attempted
     record["ready"] = True
+    record["status"] = "succeeded"
     save(folder, token, record)
     return {"receipt": "native network settings applied to " + device, "undo": token}
 
@@ -174,7 +220,34 @@ def dhcpcd(folder, action, device, values):
         raise Refused("the native dhcpcd helper returned an invalid receipt") from exc
 
 
+@contextmanager
+def mutation_lock(folder):
+    """Serialize our writers; flock releases on exit, signals and crashes."""
+    folder.mkdir(parents=True, exist_ok=True, mode=0o700)
+    fd = os.open(folder / ".lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    try:
+        deadline = time.monotonic() + 20
+        while True:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                break
+            except BlockingIOError:
+                if time.monotonic() >= deadline:
+                    raise Refused("another network change is still running; inspect it before retrying") from None
+                time.sleep(0.05)
+        yield
+    finally:
+        os.close(fd)
+
+
 def run(folder, action, device, values):
+    if action == "show":
+        return run_locked(folder, action, device, values)
+    with mutation_lock(folder):
+        return run_locked(folder, action, device, values)
+
+
+def run_locked(folder, action, device, values):
     if action == "restore":
         if values or not re.fullmatch(r"[0-9a-f]{64}", device):
             raise Refused("choose an undo receipt from a network change")
@@ -182,12 +255,16 @@ def run(folder, action, device, values):
             record = json.loads((folder / (device + ".json")).read_text())
             if record.get("backend") == "dhcpcd":
                 return dhcpcd(folder, action, device, values)
-            if not record["ready"] or set(record["before"]) != set(FIELDS) or set(record["after"]) != set(FIELDS):
+            if set(record["before"]) != set(FIELDS) or set(record["after"]) != set(FIELDS):
                 raise ValueError()
             old = record["before"]
             now = record["after"]
             device = device_name(record["device"])
             uuid = profile(device)
+            if not record["ready"] and uuid == record["uuid"] and read(uuid) == old:
+                native("device", "reapply", device)
+                verify(device, uuid, old)
+                return {"receipt": "previous native network settings confirmed on " + device}
             if uuid != record["uuid"] or read(uuid) != now:
                 raise Refused("network settings changed since this receipt; undo leaves those changes alone")
         except (OSError, ValueError, KeyError, TypeError) as exc:
@@ -229,6 +306,7 @@ def main():
         print(json.dumps(run(args.state, args.action, args.device, args.values)))
         return 0
     except (Refused, OSError) as exc:
+        print(json.dumps({"status": getattr(exc, "status", "unconfirmed")}))
         print(str(exc), file=sys.stderr)
         return 1
 

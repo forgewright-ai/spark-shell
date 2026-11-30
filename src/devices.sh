@@ -102,19 +102,19 @@ wifi_scan_now() {
             | while IFS="$TAB" read -r n dbm sec; do printf '%s\t%s\t%s\n' "$n" "$(wifi_level "$dbm")" "$sec"; done ;;
     esac | awk -F '\t' '!seen[$1]++ || $2 > best[$1] { best[$1] = $2; sec[$1] = $3 } END { for (n in best) print n "\t" best[n] "\t" sec[n] }' | scrub_text | sort -t "$TAB" -k2,2nr -k1,1
 }
-wifi_known_id() { wifi_known | LOWER=$(panel_lower "$1") awk -F '\t' 'tolower($2) == ENVIRON["LOWER"] && !done { print $1; done = 1 }'; }   # wifi_known_id NAME -> its handle, or nothing
+wifi_known_id() { wifi_known | LOWER=$(panel_lower "$1") awk -F '\t' 'tolower($2) == ENVIRON["LOWER"] {id=$1; n++} END {if (n == 1) print id; else if (n > 1) exit 2}'; }   # wifi_known_id NAME -> its handle, or nothing
 wifi_said() { sed 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/^[ >]*//; s/^Password[^:]*: *//; s/^Passphrase[^:]*: *//; s/ *$//' | grep -v -e '^$' -e '^Type the network passphrase' | tail -1 | scrub_text; }   # a tool's answer -> its last line that says something: no escapes, no prompt of its own
 # a password reaches the tool on stdin, never as an argument: a command line is anyone's to
 # read in /proc. nmcli takes it at its --ask prompt, iwctl at its agent's, wpa_cli on stdin
 wifi_connect() {   # wifi_connect NAME [PASSWORD] [hidden] -> one line
-    _i=$(wifi_if); _id=$(wifi_known_id "$1"); _r=''; _hidden=${3:-}
+    _i=$(wifi_if); _id=$(wifi_known_id "$1") || { echo 'more than one saved network has that name; select its native profile'; return 1; }; _r=''; _hidden=${3:-}
     _join=connect; [ "$_hidden" != hidden ] || _join=connect-hidden
     [ "$(printf '%s' "${2:-}" | tr -d '\001-\037\177')" = "${2:-}" ] || { echo "a password holds no control character, so not connected"; return 1; }   # a new line would be a second command to wpa_cli
     case $(wifi_tool) in
         nmcli) if [ -n "$_id" ]; then _o=$(nmcli con up id "$_id" 2>&1 </dev/null) || { echo "could not connect to $1: $(printf '%s\n' "$_o" | wifi_said)"; return 1; }
-               elif [ -n "${2:-}" ]; then _o=$(printf '%s\n' "$2" | nmcli --ask dev wifi connect "$1" ifname "$_i" hidden "$(if [ "$_hidden" = hidden ]; then echo yes; else echo no; fi)" 2>&1) || { echo "could not connect to $1: $(printf '%s\n' "$_o" | wifi_said)"; return 1; }
+               elif [ -n "${2:-}" ]; then _o=$(printf '%s\n' "$2" | nmcli --ask dev wifi connect "$1" ifname "$_i" hidden "$(if [ "$_hidden" = hidden ]; then echo yes; else echo no; fi)" 2>&1) || { echo "could not connect to $1: native authentication failed; check the connection in the native manager"; return 1; }
                else _o=$(nmcli dev wifi connect "$1" ifname "$_i" hidden "$(if [ "$_hidden" = hidden ]; then echo yes; else echo no; fi)" 2>&1 </dev/null) || { echo "could not connect to $1: $(printf '%s\n' "$_o" | wifi_said)"; return 1; }; fi ;;
-        iwctl) if [ -n "${2:-}" ]; then _o=$(printf '%s\n' "$2" | python3 "$REPO/lib/wifi.py" "$_i" "$1" ${_hidden:+--hidden} 2>&1) || { echo "could not connect to $1: $(printf '%s\n' "$_o" | wifi_said)"; return 1; }
+        iwctl) if [ -n "${2:-}" ]; then _o=$(printf '%s\n' "$2" | python3 "$REPO/lib/wifi.py" "$_i" "$1" ${_hidden:+--hidden} 2>&1) || { echo "could not connect to $1: native authentication failed; check the connection in the native manager"; return 1; }
                else _o=$(iwctl station "$_i" "$_join" "$1" 2>&1 </dev/null) || { echo "could not connect to $1: $(printf '%s\n' "$_o" | wifi_said)"; return 1; }; fi ;;
         wpa_cli) if [ -z "$_id" ]; then
                 _psk=''
@@ -159,7 +159,7 @@ wifi_disconnect() {   # -> one line
     echo "disconnected${_c:+ from $_c}"
 }
 wifi_forget() {   # wifi_forget NAME -> one line
-    _i=$(wifi_if); _id=$(wifi_known_id "$1"); [ -n "$_id" ] || { echo "$1 is not a saved network"; return 1; }
+    _i=$(wifi_if); _id=$(wifi_known_id "$1") || { echo 'more than one saved network has that name; select its native profile'; return 1; }; [ -n "$_id" ] || { echo "$1 is not a saved network"; return 1; }
     case $(wifi_tool) in
         nmcli) nmcli con delete id "$_id" >/dev/null 2>&1 ;;
         iwctl) iwctl known-networks "$_id" forget >/dev/null 2>&1 ;;
@@ -184,7 +184,10 @@ network_action() (   # ACTION "DEVICE key=value..." [check]
     esac
     if [ "$_check" = check ]; then python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" --check "$_action" "$_device" "$@"; return; fi
     if [ "$MODE" = dry ]; then echo "would change native network settings for $_device"; return; fi
-    python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" "$_action" "$_device" "$@" > "$TMP/network.result" 2> "$TMP/network.error" || { cat "$TMP/network.error"; return 1; }
+    python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" "$_action" "$_device" "$@" > "$TMP/network.result" 2> "$TMP/network.error" || {
+        jq -r '.status // "unconfirmed"' "$TMP/network.result" > "$TMP/action.status"
+        cat "$TMP/network.error"; return 1;
+    }
     jq -r .receipt "$TMP/network.result"
     jq -r '.undo // empty' "$TMP/network.result" > "$TMP/network.undo"
 )
@@ -276,7 +279,7 @@ bt_list_now() {
         printf '%s\t%s\t%s\t%s\n' "$mac" "$name" "$p" "$c"
     done
 }
-bt_mac() { bt_list | LOWER=$(panel_lower "$1") awk -F '\t' 'tolower($2) == ENVIRON["LOWER"] && !done { print $1; done = 1 }'; }   # bt_mac NAME -> its address, or nothing (the whole list read: no broken pipe)
+bt_mac() { bt_list | LOWER=$(panel_lower "$1") awk -F '\t' 'tolower($2) == ENVIRON["LOWER"] || tolower($1) == ENVIRON["LOWER"] {id=$1; n++} END {if (n == 1) print id; else exit 1}'; }   # bt_mac NAME -> its address, or nothing (the whole list read: no broken pipe)
 bt_step() { if command -v timeout >/dev/null 2>&1; then timeout 12 bluetoothctl "$@"; else bluetoothctl "$@"; fi >/dev/null 2>&1 || :; }   # bt_step WORDS -- a step a person waits for, with the time a speaker takes: three seconds cut a connect short
 bt_listed() { awk -v m="$1" '$1 == "Device" && $2 == m { f = 1 } END { exit !f }'; }   # bt_listed MAC < bluetoothctl's devices -> 0 when it is among them
 # bt_state MAC connected|apart|unpaired, or - on|off for the adapter -> 0 once bluez says so, three seconds at most after a step. A step is
@@ -320,63 +323,6 @@ bt_act() {   # bt_act connect|disconnect|pair|remove NAME | scan | power on|off 
               if [ -n "$_n" ]; then echo "new: $_n (Enter on one pairs it)"; else echo "nothing new near (put the device in pairing mode)"; fi ;;
         power) bt_step power "$2"; bt_state - "$2" && echo "bluetooth $2" || { echo "could not turn bluetooth $2"; return 1; } ;;
         *) echo "$1 is not something bt does"; return 1 ;;
-    esac
-}
-
-# --- sound
-snd_devices() { read_once "snd.devices.$1" snd_devices_now "$1"; }   # snd_devices out|mic -> NAME<tab>DEFAULT(1/0) per device
-snd_devices_now() {
-    case $SND in
-        wpctl) _s=Sinks; [ "$1" = out ] || _s=Sources; wp_rows "$_s" | awk -F '\t' '{print $3 "\t" $1}' ;;
-        pactl) _k=sinks; _d=$(pactl get-default-sink 2>/dev/null); [ "$1" = out ] || { _k=sources; _d=$(pactl get-default-source 2>/dev/null); }
-            pactl list short "$_k" 2>/dev/null | cut -f2 | while IFS= read -r s; do
-                case $s in *.monitor) continue ;; esac
-                n=$(pa_desc "$_k" "$s"); d=0; [ "$s" != "$_d" ] || d=1; printf '%s\t%s\n' "${n:-$s}" "$d"
-            done ;;
-        alsa) if [ "$1" = out ]; then _k=p; _d=$(al_out); else _k=c; _d=$(al_mic); fi
-            _b=$(al_bt_routed "$_k"); [ -z "$_b" ] || _d=''   # a Bluetooth way picked: no card is in use
-            for c in $(al_with "$_k"); do d=0; [ "$c" != "$_d" ] || d=1; printf '%s\t%s\n' "$(al_name "$c")" "$d"; done
-            al_bt "$_k" | while IFS="$TAB" read -r n v; do d=0; [ "$v" != "$_b" ] || d=1; printf '%s\t%s\n' "$n" "$d"; done ;;
-    esac
-}
-# snd_bt_silent -> the connected Bluetooth speakers and headphones that give no output now, a name a line. Connected
-# is the radio link: one that came back by itself may have no sound link, and the sound then goes elsewhere unsaid
-snd_bt_silent() {
-    case ${SND:-} in wpctl|pactl) ;; *) return 0 ;; esac
-    command -v bluetoothctl >/dev/null 2>&1 && bt_running || return 0
-    _sbo=$(snd_devices out | cut -f1)
-    bt_list | awk -F '\t' '$4 == 1 { print $1 "\t" $2 }' | while IFS="$TAB" read -r _sbm _sbn; do
-        case $(machine_bt_kind "$_sbm") in speaker|headphones|headset) ;; *) continue ;; esac
-        printf '%s\n' "$_sbo" | grep -qF -- "${_sbn% (??:??)}" || printf '%s\n' "$_sbn"
-    done
-}
-snd_use() {   # snd_use out|mic NAME -> one line; on plain ALSA the output's card holds for programs started from now
-    _n=$(panel_lower "$2")
-    case $SND in
-        wpctl) _s=Sinks; [ "$1" = out ] || _s=Sources
-            _id=$(wp_rows "$_s" | LOWER=$_n awk -F '\t' 'tolower($3) == ENVIRON["LOWER"] && !done {print $2; done = 1}'); [ -n "$_id" ] || { echo "no $1 named $2"; return 1; }
-            wpctl set-default "$_id" >/dev/null 2>&1 && echo "$1 $2" || { echo "could not switch $1 to $2"; return 1; } ;;
-        pactl) _k=sinks; _v=set-default-sink; [ "$1" = out ] || { _k=sources; _v=set-default-source; }
-            _id=$(pactl list short "$_k" 2>/dev/null | cut -f2 | while IFS= read -r s; do d=$(pa_desc "$_k" "$s"); [ "$(panel_lower "${d:-$s}")" != "$_n" ] || { echo "$s"; break; }; done)
-            [ -n "$_id" ] || { echo "no $1 named $2"; return 1; }
-            pactl "$_v" "$_id" >/dev/null 2>&1 && echo "$1 $2" || { echo "could not switch $1 to $2"; return 1; } ;;
-        alsa) _k=p; [ "$1" = out ] || _k=c
-            _v=$(al_bt "$_k" | awk -F '\t' -v n="$_n" 'tolower($1) == n && !d {print $2; d = 1}')
-            if [ -n "$_v" ]; then   # a Bluetooth device: this way through bluez-alsa, the other way as it was
-                _c=$(al_default); [ -n "$_c" ] || _c=$(al_first p)
-                if [ "$_k" = p ]; then _r=$(al_write "$_c" "$_v" "$(al_bt_routed c)"); else _r=$(al_write "$_c" "$(al_bt_routed p)" "$_v"); fi || { echo "$_r"; return 1; }
-                echo "$1 $2 for programs started from now"; return 0
-            fi
-            if [ "$_k" = c ]; then   # on plain ALSA the mic follows the output's card; a Bluetooth mic picked goes back to it
-                [ -n "$(al_bt_routed c)" ] || { echo "on plain ALSA the mic follows the output's card"; return 0; }
-                _r=$(al_write "$(al_default)" "$(al_bt_routed p)" '') || { echo "$_r"; return 1; }
-                echo "mic back on the output's card for programs started from now"; return 0
-            fi
-            _c=''; for c in $(al_with p); do [ "$(panel_lower "$(al_name "$c")")" != "$_n" ] || { _c=$c; break; }; done
-            [ -n "$_c" ] || { echo "no output named $2"; return 1; }
-            _r=$(al_write "$_c" '' "$(al_bt_routed c)") || { echo "$_r"; return 1; }
-            echo "out $2 for programs started from now" ;;
-        *) echo "no audio system answers"; return 1 ;;
     esac
 }
 

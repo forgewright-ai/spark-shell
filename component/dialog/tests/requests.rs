@@ -758,3 +758,51 @@ fn a_persons_step_is_never_found_by_meaning_and_a_plan_that_names_one_is_refused
     );
     assert!(app.staged.is_none() && calls.lock().unwrap().is_empty(), "nothing staged, nothing called");
 }
+
+#[test]
+fn a_refused_undo_remains_available_after_native_readback_fails() {
+    let (mut app, rx, tx) = app_with(&["out"]);
+    let tools = json!([{"name":"out_restore", "title":"restore sound", "inputSchema":{"type":"object", "properties":{"receipt":{"type":"string"}}, "required":["receipt"]}, "annotations":{"destructiveHint":false}}]);
+    let rows = json!({"title":"Sound", "rows":[]});
+    let script: Script = Box::new(move |v, send| {
+        if let Some(r) = ordinary("out", v, &tools, &rows) {
+            return send(r);
+        }
+        if v["method"] == "tools/call" {
+            send(result(
+                &v["id"],
+                json!({"isError":true, "content":[{"type":"text", "text":"sound changed; the later change is preserved"}],
+                "structuredContent":{"status":"failed", "receipt":"sound changed; the later change is preserved"}}),
+            ));
+        }
+    });
+    app.servers.push(stub(0, "out", script, tx));
+    app.start();
+    assert!(
+        pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()),
+        "ready={} tools={} dead={:?}",
+        app.providers[0].ready,
+        app.providers[0].tools.len(),
+        app.providers[0].dead
+    );
+    let undo = spark_dialog::app::Step {
+        prov: 0,
+        who: spark_dialog::app::Who::Undo,
+        typed: false,
+        line: "undo sound".into(),
+        call: spark_dialog::model::Call {
+            name: "out_restore".into(),
+            arguments: json!({"receipt":"fixture"}).as_object().unwrap().clone(),
+            ask: vec![],
+            said: None,
+            pick: None,
+            value: None,
+            children: None,
+        },
+    };
+    app.undo = Some(undo.clone());
+    app.undo_now();
+    assert!(pump(&mut app, &rx, |a| a.running.is_none() && a.reply.is_some()));
+    assert_eq!(app.undo.as_ref().map(|step| &step.call), Some(&undo.call));
+    assert!(app.reply.as_ref().unwrap().text.contains("preserved"));
+}

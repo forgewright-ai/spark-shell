@@ -49,7 +49,7 @@ sys.exit(1 if (r/"fail").exists() else 0)
                        "WAYLAND_DISPLAY": "fixture", "SWAYSOCK": ""}
                 def rpc(tool, path):
                     messages = [
-                        {"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {"capabilities": {"roots": {}}}},
+                        {"jsonrpc": "2.0", "id": 0, "method": "initialize", "params": {"protocolVersion":"2025-06-18", "clientInfo":{"name":"test","version":"0"}, "capabilities": {"roots": {}}}},
                         {"jsonrpc": "2.0", "method": "notifications/initialized"},
                         {"jsonrpc": "2.0", "id": "roots", "result": {"roots": [{"uri": allowed.as_uri()}]}},
                         {"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": {"name": tool, "arguments": {"path": str(path)}}},

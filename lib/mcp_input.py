@@ -1,0 +1,190 @@
+#!/usr/bin/env python3
+"""Bounded stdio framing for the existing shell MCP dispatcher.
+
+This replaces its input reader, not the provider or its domain operations.
+Cancellation and native Bluetooth answers must reach a running operation
+while the dispatcher waits for that operation's result.
+"""
+import json
+import os
+import signal
+import socket
+import sys
+import time
+
+
+def compact(value):
+    if isinstance(value, float) and value.is_integer():
+        value = int(value)
+    return json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode()
+
+
+def key(value):
+    # POSIX cksum, matching the shell dispatcher without starting a subprocess.
+    raw = compact(value)
+    crc = 0
+    def byte(crc, value):
+        crc ^= value << 24
+        for _ in range(8):
+            crc = ((crc << 1) ^ (0x04C11DB7 if crc & 0x80000000 else 0)) & 0xffffffff
+        return crc
+    for value in raw:
+        crc = byte(crc, value)
+    length = len(raw)
+    while length:
+        crc = byte(crc, length & 255)
+        length >>= 8
+    return str(crc ^ 0xffffffff)
+
+
+def read(path):
+    with open(path, "rb") as stream:
+        return stream.read()
+
+
+def write(path, data=b""):
+    with open(path, "wb") as stream:
+        stream.write(data)
+
+
+def ended(pid):
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return True
+    except PermissionError:
+        return False
+    try:
+        return read(f"/proc/{pid}/stat").rsplit(b") ", 1)[1][:1] in (b"Z", b"X")
+    except (OSError, IndexError):
+        return False
+
+
+def clear_stale(lock):
+    """Use the store's clearing lease; never unlink a newer owner's lock."""
+    try:
+        old = os.stat(lock)
+        owner = read(lock).splitlines()
+        stale = bool(owner and owner[0].isdigit() and ended(int(owner[0])))
+        stale = stale or (not owner and time.time() - old.st_mtime > 1)
+        if not stale:
+            return
+        clearing = lock + ".clear"
+        try:
+            previous = os.stat(clearing)
+            clearer = read(clearing).splitlines()
+            abandoned = (clearer and clearer[0].isdigit() and ended(int(clearer[0]))) or (not clearer and time.time() - previous.st_mtime > 60)
+            if abandoned and previous == os.stat(clearing):
+                os.unlink(clearing)
+        except OSError:
+            pass
+        fd = os.open(lock + ".clear", os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except OSError:
+        return
+    try:
+        os.write(fd, f"{os.getpid()}\n\n".encode())
+        time.sleep(0.1)
+        current = os.stat(lock)
+        if (old.st_ino, old.st_mtime_ns, old.st_size) == (current.st_ino, current.st_mtime_ns, current.st_size):
+            os.unlink(lock)
+    except OSError:
+        pass
+    finally:
+        os.close(fd)
+        os.unlink(lock + ".clear")
+
+
+def put(folder, line):
+    lock = folder + "/in.lock"
+    deadline = time.monotonic() + 5
+    while True:
+        try:
+            fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            break
+        except FileExistsError:
+            clear_stale(lock)
+            if time.monotonic() >= deadline:
+                raise TimeoutError("input writer did not release its lock")
+            time.sleep(0.01)
+    try:
+        os.write(fd, f"{os.getpid()}\n\n".encode())
+        # fd 5 is the dispatcher's existing FIFO, shared with its watchers.
+        data = memoryview(line + b"\n")
+        while data:
+            data = data[os.write(5, data):]
+    finally:
+        os.close(fd)
+        os.unlink(lock)
+
+
+def dispatch(folder, raw):
+    try:
+        message = json.loads(raw.decode("utf-8"), parse_constant=lambda _: (_ for _ in ()).throw(ValueError()))
+    except (ValueError, RecursionError):
+        put(folder, b"in !")   # invalid bytes must not become valid after a shell drops NULs
+        return
+    if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
+        put(folder, b"in " + raw)
+        return
+    method = message.get("method")
+    if method == "tools/call" and type(message.get("id")) in (str, int, float):
+        write(folder + "/pending." + key(message["id"]), compact(message["id"]))
+    elif method == "notifications/cancelled":
+        params = message.get("params")
+        ident = params.get("requestId") if isinstance(params, dict) else None
+        if type(ident) in (str, int, float):
+            token = key(ident)
+            try:
+                if read(folder + "/pending." + token) == compact(ident):
+                    write(folder + "/cancel." + token)
+                    try:
+                        if json.loads(read(folder + "/bt.call-id")) == ident:
+                            write(folder + "/bt.cancel")
+                    except (OSError, ValueError):
+                        pass
+                    put(folder, b"cancel " + token.encode())
+                    return
+            except OSError:
+                pass
+    elif method is None and isinstance(message.get("id"), str) and message["id"].startswith("bt-pair-"):
+        try:
+            with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as peer:
+                peer.settimeout(1)
+                peer.connect(folder + "/bt.sock")
+                peer.sendall(raw + b"\n")
+            return
+        except OSError:
+            pass
+    put(folder, b"in " + raw)
+
+
+def main():
+    folder, limit = sys.argv[1], int(sys.argv[2])
+    while True:
+        raw = sys.stdin.buffer.readline(limit + 1)
+        if not raw:
+            break
+        if len(raw) > limit:
+            while raw and not raw.endswith(b"\n"):
+                raw = sys.stdin.buffer.readline(limit + 1)
+            put(folder, b"oversize")
+            continue
+        dispatch(folder, raw.rstrip(b"\n"))
+    if os.path.exists(folder + "/bt.sock"):
+        write(folder + "/bt.cancel")
+    put(folder, b"eof")
+
+
+if __name__ == "__main__":
+    provider = os.getppid()
+    try:
+        main()
+    except (OSError, TimeoutError):
+        # Watchers also hold the FIFO open. End the provider so its EXIT trap
+        # reaps them when this reader cannot deliver EOF.
+        if provider > 1 and os.getppid() == provider:
+            try:
+                os.kill(provider, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+        sys.exit(1)

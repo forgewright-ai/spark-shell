@@ -72,6 +72,71 @@ proposed step fails a check, the whole plan is held. In home, a proposal
 waits for Enter; `want --json` returns it without running it. A failure
 while running stops the remaining steps; earlier changes are not undone.
 
+The CLI keeps a plan's validated JSON arguments through execution. Note
+append preserves spaces, tabs and line breaks; note rename keeps the title
+as supplied. Optional desktop context gives way to the request when they
+approach the planner's input limit. Output schemas stay in MCP discovery
+and are omitted from the CLI's planning input.
+
+## Desktop operations
+
+Audio operations live in `src/sound.sh`, display operations in
+`src/screen.sh` and `src/trial.sh`, and network profile transactions in
+`lib/network.py`. The CLI, MCP providers, native controls and audio keys
+call these operations. They resolve a native target, check it again before
+writing, and read the result back. They need no LLM. The compositor adapter
+and native audio and network managers remain responsible for the platform.
+
+Audio and display changes keep private operation receipts under
+`$XDG_STATE_HOME/spark-shell/operations`; network changes use the existing
+network receipt store at `$XDG_STATE_HOME/spark-shell/network`. An intent
+is recorded before mutation. A completed receipt is written only after
+readback. Undo compares the state with the
+receipt before changing it and verifies the result. An external volume
+change prevents volume undo; a later mute change is preserved. Display
+undo conservatively refuses any later display or configuration change.
+An interrupted or timed-out operation may have changed state: inspect it
+before retrying. A failed undo remains available in the CLI journal.
+
+Providers use MCP 2025-06-18 over stdio. Initialize, then send
+`notifications/initialized` before discovery or calls. Subscriptions are
+owned by their URI and released on unsubscribe or disconnect. Calls have
+a deadline; progress does not extend it. Cancellation stops the remaining
+work, sends no result for the cancelled request, and does not claim to
+reverse changes already made. A failure or unconfirmed result stops a
+CLI or native plan.
+
+Protected operations require a grant from the native interaction path at
+the execution boundary. `clientInfo`, a tool annotation, an MCP argument
+or a model's confirmation cannot grant authority. The native host passes
+a private Unix socket on descriptor 9. Each grant binds one request ID,
+tool and complete typed arguments, is consumed once, and is kept outside
+MCP. Mutation workers close that descriptor before running native commands.
+Credential fields are omitted from model discovery; native credentials travel through pipes,
+not command arguments or operation receipts. Native OS permissions still
+apply: a grant cannot confer root privileges.
+
+This boundary assumes the model can request MCP operations but cannot run
+arbitrary code as the desktop user. A hostile same-user process can read
+or replace that user's programs and files, or create its own host and
+socket. Unix permissions alone do not isolate such processes. Native
+managers also do not offer a transaction shared with every external editor;
+readback and compare-before-write detect conflicting edits but cannot
+eliminate every race with an unrelated process. Credential management,
+user roles, private network tunnels and firewalls remain separate work.
+
+The release checks remain `test/gate.sh` and `test/prove.sh`. For manual
+measurements, `python3 test/provider_measure.py PATH/TO/spark-shell`
+reports startup, discovery and idle process costs. Use the same script
+for both revisions on an idle machine. `test/planner_measure.py` compares
+synthetic proposals through a local model without executing them.
+`python3 test/audio_native_proof.py` checks real PipeWire operations in a
+private runtime on Linux with WirePlumber 0.5; hardware discovery is off.
+`python3 test/network_native_proof.py` checks NetworkManager in a private
+network namespace with a dummy interface. It requires bwrap and accepts
+`--native-root PATH` for extracted native packages, without installing them.
+The full proof runner runs these checks when their dependencies are present.
+
 ## Keys
 
 `spark-shell desktop keys` lists the desktop's keys as bound, and home's

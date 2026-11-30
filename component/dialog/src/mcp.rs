@@ -7,6 +7,8 @@
 use serde_json::{json, Value};
 use std::collections::{HashMap, VecDeque};
 use std::io::{BufRead, BufReader, Read, Write};
+use std::os::fd::AsRawFd;
+use std::os::unix::net::UnixStream;
 use std::os::unix::process::CommandExt;
 use std::process::{Command, Stdio};
 use std::sync::mpsc::SyncSender;
@@ -59,7 +61,7 @@ pub const ENV_KEEP_PREFIX: &[(&str, &str)] = &[
 ];
 
 pub fn env_kept(name: &str) -> bool {
-    ENV_KEEP.iter().any(|(k, _)| *k == name) || ENV_KEEP_PREFIX.iter().any(|(p, _)| name.starts_with(p))
+    name != "SPARK_SHELL_AUTH_FD" && (ENV_KEEP.iter().any(|(k, _)| *k == name) || ENV_KEEP_PREFIX.iter().any(|(p, _)| name.starts_with(p)))
 }
 
 /// What a provider says, as the reader thread hands it on.
@@ -124,10 +126,22 @@ struct Outbox {
     more: Condvar,
 }
 
+struct Outbound {
+    id: Option<u64>,
+    line: Vec<u8>,
+    approval: Option<Vec<u8>>,
+}
+
+impl Outbound {
+    fn bytes(&self) -> usize {
+        self.line.len() + self.approval.as_ref().map_or(0, Vec::len)
+    }
+}
+
 #[derive(Default)]
 struct Waiting {
     /// The lines not started yet, each with the id of the request it carries.
-    lines: VecDeque<(Option<u64>, Vec<u8>)>,
+    lines: VecDeque<Outbound>,
     /// The bytes of `lines` plus the line being written.
     bytes: usize,
     closed: bool,
@@ -144,16 +158,17 @@ impl Outbox {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    fn put(&self, id: Option<u64>, line: Vec<u8>) -> Result<(), Refused> {
+    fn put(&self, id: Option<u64>, line: Vec<u8>, approval: Option<Vec<u8>>) -> Result<(), Refused> {
         let mut q = self.state();
         if q.closed {
             return Err(Refused::Closed);
         }
-        if q.bytes + line.len() > QUEUE_MAX {
+        let message = Outbound { id, line, approval };
+        if q.bytes + message.bytes() > QUEUE_MAX {
             return Err(Refused::Full);
         }
-        q.bytes += line.len();
-        q.lines.push_back((id, line));
+        q.bytes += message.bytes();
+        q.lines.push_back(message);
         drop(q);
         self.more.notify_one();
         Ok(())
@@ -162,11 +177,11 @@ impl Outbox {
     /// Removes a request that is still queued, so it is never sent. False when its line was already started.
     fn withdraw(&self, id: u64) -> bool {
         let mut q = self.state();
-        let Some(at) = q.lines.iter().position(|(i, _)| *i == Some(id)) else {
+        let Some(at) = q.lines.iter().position(|m| m.id == Some(id)) else {
             return false;
         };
-        if let Some((_, line)) = q.lines.remove(at) {
-            q.bytes -= line.len();
+        if let Some(message) = q.lines.remove(at) {
+            q.bytes -= message.bytes();
         }
         true
     }
@@ -177,7 +192,7 @@ impl Outbox {
         let mut q = self.state();
         let open = !q.closed;
         q.closed = true;
-        let dropped: usize = q.lines.drain(..).map(|(_, line)| line.len()).sum();
+        let dropped: usize = q.lines.drain(..).map(|m| m.bytes()).sum();
         q.bytes -= dropped;
         drop(q);
         self.more.notify_one();
@@ -233,17 +248,46 @@ impl Server {
         if let Ok(h) = std::env::var("HOME") {
             cmd.current_dir(h);
         }
+        // An inherited, private channel carries consent for a single call. It is
+        // never part of MCP, the environment, or the model's request.
+        let (approval, child_approval) = UnixStream::pair().map_err(|e| e.to_string())?;
+        approval.set_write_timeout(Some(Duration::from_secs(1))).map_err(|e| e.to_string())?;
+        let fd = child_approval.as_raw_fd();
+        cmd.env("SPARK_SHELL_AUTH_FD", "9");
+        unsafe {
+            cmd.pre_exec(move || {
+                if libc::dup2(fd, 9) < 0 || libc::fcntl(9, libc::F_SETFD, 0) < 0 {
+                    return Err(std::io::Error::last_os_error());
+                }
+                Ok(())
+            });
+        }
         // the child's pipes are kept, the handle itself is not: nothing waits for a provider (#60)
         let mut child = cmd.spawn().map_err(|e| format!("{}: {}", label, e))?;
         let out = child.stdout.take().ok_or("no stdout")?;
         let to = child.stdin.take().ok_or("no stdin")?;
-        let mut server = Server::on_pipes(idx, label, out, to, tx);
+        let mut server = Server::on_pipes_with_approval(idx, label, out, to, tx, Some(approval));
+        // Reap the child without blocking the UI thread.
+        std::thread::spawn(move || {
+            let _ = child.wait();
+        });
         server.argv = argv.to_vec();
         Ok(server)
     }
 
     /// A provider on a pair of pipes already open (the tests' stub servers).
     pub fn on_pipes(idx: usize, label: &str, from: impl Read + Send + 'static, to: impl Write + Send + 'static, tx: SyncSender<Incoming>) -> Server {
+        Self::on_pipes_with_approval(idx, label, from, to, tx, None)
+    }
+
+    fn on_pipes_with_approval(
+        idx: usize,
+        label: &str,
+        from: impl Read + Send + 'static,
+        to: impl Write + Send + 'static,
+        tx: SyncSender<Incoming>,
+        approval: Option<UnixStream>,
+    ) -> Server {
         let outbox = Arc::new(Outbox::default());
         std::thread::spawn({
             let tx = tx.clone();
@@ -251,7 +295,7 @@ impl Server {
         });
         std::thread::spawn({
             let (outbox, tx) = (outbox.clone(), tx.clone());
-            move || write_lines(idx, to, outbox, tx)
+            move || write_lines(idx, to, outbox, tx, approval)
         });
         Server {
             argv: vec![],
@@ -268,12 +312,26 @@ impl Server {
     /// Queues a line for the provider and never waits. False when the line is not queued: it is over LINE_MAX,
     /// the provider is closed, or the queue is full. A full queue closes the provider and reports it gone.
     fn write(&mut self, id: Option<u64>, v: &Value) -> bool {
+        self.write_with_approval(id, v, false)
+    }
+
+    fn write_with_approval(&mut self, id: Option<u64>, v: &Value, approved: bool) -> bool {
         let mut line = v.to_string();
         if line.len() > LINE_MAX {
             return false;
         }
         line.push('\n');
-        match self.outbox.put(id, line.into_bytes()) {
+        match self.outbox.put(
+            id,
+            line.into_bytes(),
+            approved.then(|| {
+                let mut grant = json!({"id":v["id"], "name":v["params"]["name"], "arguments":v["params"]["arguments"]})
+                    .to_string()
+                    .into_bytes();
+                grant.push(b'\n');
+                grant
+            }),
+        ) {
             Ok(()) => true,
             Err(Refused::Closed) => false,
             Err(Refused::Full) => {
@@ -290,6 +348,15 @@ impl Server {
     /// the queue and the write (#28). A request queued and only partly sent keeps its id: it ends at its deadline
     /// or with its provider, and its outcome is unknown.
     pub fn request(&mut self, method: &str, params: Value, kind: Kind, timeout: Duration) -> Option<u64> {
+        self.request_with_approval(method, params, kind, timeout, false)
+    }
+
+    /// Only the native interaction path may authorize a protected call.
+    pub fn request_person(&mut self, params: Value, kind: Kind, timeout: Duration) -> Option<u64> {
+        self.request_with_approval("tools/call", params, kind, timeout, true)
+    }
+
+    fn request_with_approval(&mut self, method: &str, params: Value, kind: Kind, timeout: Duration, approved: bool) -> Option<u64> {
         if !self.alive {
             return None;
         }
@@ -305,7 +372,7 @@ impl Server {
             token = Some(t);
         }
         let deadline = Instant::now() + timeout;
-        let ok = self.write(Some(id), &json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}));
+        let ok = self.write_with_approval(Some(id), &json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}), approved);
         if !ok {
             self.alive = false;
             return None;
@@ -359,7 +426,7 @@ impl Server {
 
 /// A provider's writer thread: it writes the queued lines in order, a piece at a time. It ends when the queue
 /// closes or a write fails, and the provider's input closes with it. A failed write reports the provider gone.
-fn write_lines(idx: usize, mut to: impl Write, outbox: Arc<Outbox>, tx: SyncSender<Incoming>) {
+fn write_lines(idx: usize, mut to: impl Write, outbox: Arc<Outbox>, tx: SyncSender<Incoming>, mut approval: Option<UnixStream>) {
     loop {
         let line = {
             let mut q = outbox.state();
@@ -367,14 +434,24 @@ fn write_lines(idx: usize, mut to: impl Write, outbox: Arc<Outbox>, tx: SyncSend
                 if q.closed {
                     return;
                 }
-                if let Some((_, line)) = q.lines.pop_front() {
-                    break line;
+                if let Some(message) = q.lines.pop_front() {
+                    break message;
                 }
                 q = outbox.more.wait(q).unwrap_or_else(PoisonError::into_inner);
             }
         };
-        let mut sent = Ok(());
+        let bytes = line.bytes();
+        let Outbound { line, approval: grant, .. } = line;
+        let mut sent = match (grant, approval.as_mut()) {
+            (Some(g), Some(channel)) => channel.write_all(&g),
+            // A generic MCP provider does not implement this local extension.
+            // Its own authorization still applies; the host already checks consent.
+            _ => Ok(()),
+        };
         for piece in line.chunks(PIECE) {
+            if sent.is_err() {
+                break;
+            }
             if outbox.state().closed {
                 return;
             }
@@ -383,7 +460,7 @@ fn write_lines(idx: usize, mut to: impl Write, outbox: Arc<Outbox>, tx: SyncSend
                 break;
             }
         }
-        outbox.state().bytes -= line.len();
+        outbox.state().bytes -= bytes;
         if sent.and_then(|_| to.flush()).is_err() {
             if outbox.close() {
                 let _ = tx.send(Incoming::Gone(idx, DEAF.into()));
@@ -460,6 +537,34 @@ mod tests {
         }
     }
 
+    #[test]
+    fn native_grants_are_exact_and_model_calls_get_none() {
+        let (input, to) = std::io::pipe().unwrap();
+        let (from, _output) = std::io::pipe().unwrap();
+        let (approval, grants) = UnixStream::pair().unwrap();
+        grants.set_read_timeout(Some(Duration::from_millis(50))).unwrap();
+        let (tx, _said) = std::sync::mpsc::sync_channel(8);
+        let mut server = Server::on_pipes_with_approval(0, "fixture", from, to, tx, Some(approval));
+        let mut input = BufReader::new(input);
+        let mut grants = BufReader::new(grants);
+        let params = json!({"name":"wifi_hidden","arguments":{"name":"fixture","password":"fixture secret"}});
+        server.request("tools/call", params.clone(), Kind::Call(0), T_CALL).unwrap();
+        let mut line = String::new();
+        input.read_line(&mut line).unwrap();
+        let mut grant = String::new();
+        assert!(grants.read_line(&mut grant).is_err(), "model calls have no grant");
+        let id = server.request_person(params.clone(), Kind::Set, T_CALL).unwrap();
+        line.clear();
+        input.read_line(&mut line).unwrap();
+        grants.read_line(&mut grant).unwrap();
+        assert_eq!(
+            serde_json::from_str::<Value>(&grant).unwrap(),
+            json!({"id":id,"name":params["name"],"arguments":params["arguments"]})
+        );
+        assert!(!env_kept("SPARK_SHELL_AUTH_FD"));
+        server.close_stdin();
+    }
+
     /// A guard, so a call that blocks on a provider's pipe fails the test and does not hang it. It is not a
     /// guess at how long a call takes.
     const GUARD: Duration = Duration::from_secs(10);
@@ -514,7 +619,7 @@ mod tests {
         ids.sort();
         assert_eq!(ids, vec![first, second]);
         // the queued request is never sent; the partly sent one gets a cancellation
-        let queued: Vec<Value> = s.outbox.state().lines.iter().map(|(_, line)| serde_json::from_slice(line).unwrap()).collect();
+        let queued: Vec<Value> = s.outbox.state().lines.iter().map(|m| serde_json::from_slice(&m.line).unwrap()).collect();
         assert_eq!(queued.len(), 1, "{:?}", queued);
         assert_eq!(queued[0]["method"], "notifications/cancelled");
         assert_eq!(queued[0]["params"]["requestId"], first);

@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # the sound on the desktop: PipeWire, WirePlumber and its PulseAudio
 # sets: BAR_ASOUNDRC LIGHT_GROUPS SOUND_ALSA SOUND_CONF SOUND_FILES SOUND_PW SOUND_PW_CONF SOUND_SHARE SOUND_SV
-# reads: MODE NL OS REPO ROOT SPARK_CONFIG_DIR STATE_DIR TMP
+# reads: BAR_PROC MODE NL OS REPO ROOT SPARK_CONFIG_DIR STATE_DIR TAB TMP
 BAR_ASOUNDRC=$HOME/.config/alsa/asoundrc   # ALSA reads it after ~/.asoundrc; ours only with the marker line
 # server. Under systemd the packages' user units start them; on runit
 # they run from boot under spark's supervisor, else beside sway. Void
@@ -221,3 +221,396 @@ sound_by_pipewire() {   # sound_by_pipewire NAME -- PipeWire starts NAME itself:
 }
 # shellcheck disable=SC2086   # the pids, split on purpose
 sound_stop() { [ -z "${SOUND_PIDS:-}" ] || { kill $SOUND_PIDS 2>/dev/null; wait $SOUND_PIDS 2>/dev/null; } || :; }   # wait: gone before the next desktop asks wpctl
+
+# Runtime audio operations are shared by keys, CLI and MCP. Native adapter
+# details stay in this domain; the bar only renders state and dispatches input.
+# --- sound
+snd_tool() {   # -> wpctl | pactl | alsa | nothing
+    if command -v wpctl >/dev/null 2>&1 && wpctl status >/dev/null 2>&1; then echo wpctl
+    elif command -v pactl >/dev/null 2>&1 && pactl info >/dev/null 2>&1; then echo pactl
+    elif command -v amixer >/dev/null 2>&1 && grep -q '^ *[0-9]' "$BAR_PROC/asound/cards" 2>/dev/null; then echo alsa
+    fi
+}
+# wpctl status rows: "N. Description [vol:...]", the default starred
+wp_rows() { read_once wpctl.status wpctl status 2>/dev/null | awk -v sec="$1:" 'index($0, sec) {on = 1; next} on && !/[0-9]+\. / {exit} on { star = index($0, "*") ? 1 : 0; id = $0; sub(/^[^0-9]*/, "", id); sub(/\..*$/, "", id); d = $0; sub(/^.*[0-9]+\. /, "", d); sub(/[ \t]+\[vol:.*$/, "", d); sub(/[ \t]+$/, "", d); print star "\t" id "\t" d }' | tr -d '\000-\010\013-\037\177'; }   # wp_rows Sinks|Sources -> STAR<tab>ID<tab>DESCRIPTION, a device's own words with no escape in them
+wp_default() { wp_rows "$1" | awk -F '\t' '$1 == 1 {print $3; exit}'; }
+wp_level() { read_once "wpctl.volume$1" wpctl get-volume "$1" 2>/dev/null | awk '{printf "%d", $2 * 100 + 0.5}'; }   # wp_level @DEFAULT_AUDIO_SINK@|SOURCE@
+wp_muted() { _wm=$(read_once "wpctl.volume$1" wpctl get-volume "$1" 2>/dev/null) || return 1; case $_wm in 'Volume: '*) case $_wm in *MUTED*) echo 1 ;; *) echo 0 ;; esac ;; *) return 1 ;; esac; }
+wp_live() { command -v pw-dump >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && pw-dump 2>/dev/null | jq -e 'any(.[]; .info.props["media.class"]? == "Stream/Input/Audio" and .info.state? == "running")' >/dev/null 2>&1 && echo 1 || echo 0; }
+# pactl
+pa_desc() { LC_ALL=C pactl list "$1" 2>/dev/null | awk -v n="$2" '/^\tName: / {cur = $2} /^\tDescription: / && cur == n {sub(/^\tDescription: /, ""); print; exit}' | tr -d '\000-\010\013-\037\177'; }   # pa_desc sinks|sources NAME
+pa_level() { pactl "get-$1-volume" "$2" 2>/dev/null | grep -o '[0-9]*%' | head -1 | tr -d %; }   # pa_level sink|source @DEFAULT_SINK@|@DEFAULT_SOURCE@
+pa_muted() { _pm=$(LC_ALL=C pactl "get-$1-mute" "$2" 2>/dev/null) || return 1; case $_pm in 'Mute: yes') echo 1 ;; 'Mute: no') echo 0 ;; *) return 1 ;; esac; }
+pa_live() { [ -n "$(pactl list short source-outputs 2>/dev/null)" ] && echo 1 || echo 0; }
+# plain ALSA
+al_cards() { awk '/^ *[0-9]+ \[/ { n = $1; id = $0; sub(/^[^[]*\[/, "", id); sub(/ *\].*$/, "", id); long = $0; sub(/^[^:]*: [^ ]* - /, "", long); print n "\t" id "\t" long }' "$BAR_PROC/asound/cards" 2>/dev/null; }   # -> N<tab>ID<tab>LONG NAME; USB-Audio's hyphen is not the dash
+al_name() { al_cards | awk -F '\t' -v n="$1" '$1 == n { if ($2 ~ /^(Device|USB|Generic|PCH|Intel|SB|NVidia|Audio)$/) print $3; else print $2; exit }'; }   # al_name N -> a name
+al_with() { for c in $(al_cards | cut -f1); do ls -d "$BAR_PROC/asound/card$c/pcm"*"$1" >/dev/null 2>&1 && echo "$c"; done 2>/dev/null; return 0; }   # al_with p|c -> the cards that play | capture
+al_first() { al_with "$1" | sed -n 1p; }   # al_first p|c; sed, not head: no broken pipe
+al_running() { for c in $(al_with "$1"); do grep -qs 'state: RUNNING' "$BAR_PROC/asound/card$c/pcm"*"$1"/sub*/status && { echo "$c"; return 0; }; done; return 0; }   # al_running p|c -> the card in use
+al_default() {   # -> the card ALSA's default resolves to
+    # the default may be a sound server's plugin, which waits for good where no server answers: a limit, then the file and the first card
+    d=$(bar_timeout amixer -D default info 2>/dev/null | sed -n "s/^Card default '\([^']*\)'.*/\1/p" | head -1)
+    [ -z "$d" ] || { al_cards | awk -F '\t' -v id="$d" '$2 == id {print $1; exit}'; return; }
+    [ ! -f "$BAR_ASOUNDRC" ] || { d=$(sed -n 's/^defaults\.pcm\.!*card //p' "$BAR_ASOUNDRC" | head -1); [ -z "$d" ] || { al_cards | awk -F '\t' -v id="$d" '$2 == id || $1 == id {print $1; exit}'; return; }; }
+    al_first p
+}
+al_out() { c=$(al_running p); [ -n "$c" ] || c=$(al_default); [ -n "$c" ] && al_with p | grep -qx "$c" || c=$(al_first p); printf '%s' "$c"; }
+al_mic() { c=$(al_running c); [ -n "$c" ] || { c=$(al_default); al_with c | grep -qx "${c:-x}" || c=$(al_first c); }; printf '%s' "$c"; }
+al_control() {   # al_control N p|c -> the mixer control
+    want='Master PCM Speaker Headphone'; [ "$2" = p ] || want='Capture Mic'
+    have=$(amixer -c "$1" scontrols 2>/dev/null | sed -n "s/^Simple mixer control '\([^']*\)',0$/\1/p")
+    for w in $want; do printf '%s\n' "$have" | grep -qx "$w" && { echo "$w"; return; }; done
+    return 1
+}
+al_level() { amixer -c "$1" sget "$2" 2>/dev/null | grep -o '\[[0-9]*%\]' | head -1 | tr -d '[]%'; }   # al_level N CONTROL -> 0..100 or nothing
+al_muted() { amixer -c "$1" sget "$2" 2>/dev/null | grep -o '\[\(on\|off\)\]' | head -1 | grep -q off && echo 1 || echo 0; }
+al_write() (   # al_write N [PLAYDEV] [CAPDEV] -- atomic persistence under the sound lock
+    id=$(al_cards | awk -F '\t' -v n="$1" '$1 == n {print $2; exit}')
+    if [ -f "$BAR_ASOUNDRC" ] && ! grep -q 'rendered by spark-shell' "$BAR_ASOUNDRC"; then echo "asoundrc is yours"; return 1; fi
+    if _tf=$(al_theirs); then echo "$(al_theirs_said "$_tf"): spark-shell leaves it to that file"; return 1; fi
+    [ ! -L "$BAR_ASOUNDRC" ] || { echo "asoundrc is yours"; exit 1; }
+    mkdir -p "$(dirname "$BAR_ASOUNDRC")" || exit 1
+    _al_before=absent
+    if [ -e "$BAR_ASOUNDRC" ]; then
+        cp "$BAR_ASOUNDRC" "$TMP/alsa.before" || exit 1
+        _al_before=$(cksum < "$TMP/alsa.before") || exit 1
+    fi
+    # without the ! ALSA drops its whole configuration
+    {   printf '# rendered by spark-shell (bar): the sound card for programs started from now -- spark-shell off removes it\ndefaults.pcm.!card %s\ndefaults.ctl.!card %s\n' "$id" "$id"
+        if [ -n "${2:-}${3:-}" ]; then   # sysdefault: it follows defaults.pcm.card
+            [ -z "${2:-}" ] || printf '# bluetooth out: %s\n' "$(al_bt_name p "$2")"
+            [ -z "${3:-}" ] || printf '# bluetooth mic: %s\n' "$(al_bt_name c "$3")"
+            printf 'pcm.!default {\n    type asym\n'
+            if [ -n "${2:-}" ]; then printf '    playback.pcm { type plug slave.pcm "bluealsa:DEV=%s,PROFILE=a2dp" }\n' "$2"; else printf '    playback.pcm "sysdefault"\n'; fi
+            if [ -n "${3:-}" ]; then printf '    capture.pcm { type plug slave.pcm "bluealsa:DEV=%s,PROFILE=sco" }\n' "$3"; else printf '    capture.pcm "sysdefault"\n'; fi
+            printf '}\n'
+        fi
+    } > "$TMP/alsa.next" || exit 1
+    file_stage "$BAR_ASOUNDRC" cat "$TMP/alsa.next" || exit 1
+    _al_now=absent
+    [ ! -e "$BAR_ASOUNDRC" ] || _al_now=$(cksum < "$BAR_ASOUNDRC") || exit 1
+    if [ -L "$BAR_ASOUNDRC" ] || [ "$_al_now" != "$_al_before" ]; then
+        file_unstage "$BAR_ASOUNDRC"; echo 'the audio configuration changed; those changes are preserved'; exit 1
+    fi
+    file_commit "$BAR_ASOUNDRC" || exit 1
+    _al_after=$(cksum < "$TMP/alsa.next") || exit 1
+    [ "$(cksum < "$BAR_ASOUNDRC")" = "$_al_after" ] || exit 1
+    if amixer -c "$1" scontrols >/dev/null 2>&1; then exit 0; fi
+    # A rejected new file must never delete an existing configuration. Undo
+    # only our bytes; a concurrent external write is left for inspection.
+    if [ ! -L "$BAR_ASOUNDRC" ] && [ "$(cksum < "$BAR_ASOUNDRC")" = "$_al_after" ]; then
+        if [ "$_al_before" = absent ]; then
+            rm -f "$BAR_ASOUNDRC" && [ ! -e "$BAR_ASOUNDRC" ] || exit 1
+        else
+            write_whole "$BAR_ASOUNDRC" cat "$TMP/alsa.before" && [ "$(cksum < "$BAR_ASOUNDRC")" = "$_al_before" ] || exit 1
+        fi
+        echo 'ALSA refused the file'
+    else echo 'ALSA refused the file; recovery could not be confirmed'; fi
+    exit 1
+)
+al_theirs() {   # -> the user's file that sets pcm.!default
+    [ -f "$HOME/.asoundrc" ] || return 1
+    { echo "$HOME/.asoundrc"; sed -n 's/^ *<\([~/][^>]*\)>.*$/\1/p' "$HOME/.asoundrc" | sed "s|^~/|$HOME/|"; } | while IFS= read -r f; do if grep -qs '^ *pcm\.!default' "$f"; then printf '%s\n' "$f"; exit 0; fi; done | grep .   # grep .: the loop alone exits 0 when none
+}
+al_theirs_said() {   # al_theirs_said FILE -> the sentence naming it
+    case $1 in "$HOME/.asoundrc") echo "your ~/.asoundrc picks the sound device" ;; *) echo "${1#"$HOME/"} picks the sound device, read by your ~/.asoundrc" | sed 's|^\([^/~]\)|~/\1|' ;; esac
+}
+# bluez-alsa: A2DP plays, SCO listens
+al_bt() {   # al_bt p|c -> NAME<tab>DEV per device that plays | listens
+    command -v bluealsa-aplay >/dev/null 2>&1 || return 0
+    _pr=a2dp; _dir=playback; [ "$1" = p ] || { _pr=sco; _dir=capture; }
+    bar_timeout bluealsa-aplay -L 2>/dev/null | awk -v pr="PROFILE=$_pr" -v dir="$_dir" '
+        /^bluealsa:/ { dev = ""; if (index($0, pr)) { d = $0; sub(/.*DEV=/, "", d); sub(/,.*$/, "", d); if (d ~ /^[0-9A-F][0-9A-F](:[0-9A-F][0-9A-F])(:[0-9A-F][0-9A-F])(:[0-9A-F][0-9A-F])(:[0-9A-F][0-9A-F])(:[0-9A-F][0-9A-F])$/) dev = d }; next }
+        dev != "" { l = $0; sub(/^[ \t]+/, "", l); n = split(l, f, ", "); if (f[n] == dir) { name = l; sub(/, .*$/, "", name); gsub(/[^ -~]/, "", name); if (name != "" && !seen[dev]++) print name "\t" dev }; dev = "" }'
+}
+al_bt_name() { al_bt "$1" | awk -F '\t' -v d="$2" '$2 == d {print $1; exit}'; }   # al_bt_name p|c DEV -> its name while offered
+al_bt_routed() {   # al_bt_routed p|c -> the DEV the file routes to
+    [ -f "$BAR_ASOUNDRC" ] && grep -q 'rendered by spark-shell' "$BAR_ASOUNDRC" || return 0
+    _w=playback; _pr=a2dp; [ "$1" = p ] || { _w=capture; _pr=sco; }
+    sed -n "s/^ *$_w\.pcm { type plug slave\.pcm \"bluealsa:DEV=\([0-9A-F:]*\),PROFILE=$_pr\" }\$/\1/p" "$BAR_ASOUNDRC" | head -1
+}
+al_bt_said() {   # al_bt_said p|c -> the name the file wrote
+    _w=out; [ "$1" = p ] || _w=mic
+    [ -n "$(al_bt_routed "$1")" ] && sed -n "s/^# bluetooth $_w: //p" "$BAR_ASOUNDRC" | head -1
+}
+al_bt_ctl() {   # al_bt_ctl p|c -> the routed device's mixer control
+    _d=$(al_bt_routed "$1"); [ -n "$_d" ] || return 1
+    _n=$(al_bt_name "$1" "$_d"); [ -n "$_n" ] || return 1
+    if [ "$1" = p ]; then echo "$_n - A2DP"; else echo "$_n - SCO"; fi
+}
+al_bt_level() { if [ "$1" = p ]; then bar_timeout amixer -D bluealsa sget "$2" 2>/dev/null | sed -n 's/.*Playback [0-9]* \[\([0-9]*\)%\].*/\1/p' | head -1; else bar_timeout amixer -D bluealsa sget "$2" 2>/dev/null | sed -n 's/.*Capture [0-9]* \[\([0-9]*\)%\].*/\1/p' | head -1; fi; }   # al_bt_level p|c CONTROL
+al_bt_muted() { if [ "$1" = p ]; then _s=$(bar_timeout amixer -D bluealsa sget "$2" 2>/dev/null | grep 'Playback [0-9]' | grep -o '\[o[nf]*\]' | head -1); else _s=$(bar_timeout amixer -D bluealsa sget "$2" 2>/dev/null | sed -n 's/.*Capture [0-9]//p' | grep -o '\[o[nf]*\]' | head -1); fi; [ "$_s" = '[off]' ] && echo 1 || echo 0; }   # al_bt_muted p|c CONTROL -> 1 when off
+al_mend_file() {   # our file's `defaults.pcm.card` takes the ! form
+    [ -f "$BAR_ASOUNDRC" ] && grep -q 'rendered by spark-shell' "$BAR_ASOUNDRC" && grep -q '^defaults\.pcm\.card ' "$BAR_ASOUNDRC" || return 0
+    t=$(sed -e 's/^defaults\.pcm\.card /defaults.pcm.!card /' -e 's/^defaults\.ctl\.card /defaults.ctl.!card /' "$BAR_ASOUNDRC") && printf '%s\n' "$t" > "$BAR_ASOUNDRC"
+}
+snd_out() { read_once snd.out snd_out_now; }   # -> three lines: NAME, LEVEL (or -), MUTED; or nothing
+snd_out_now() {
+    case $SND in
+        wpctl) n=$(wp_default Sinks); [ -n "$n" ] || return 0; printf '%s\n%s\n%s\n' "$n" "$(wp_level @DEFAULT_AUDIO_SINK@)" "$(wp_muted @DEFAULT_AUDIO_SINK@)" ;;
+        pactl) s=$(pactl get-default-sink 2>/dev/null); [ -n "$s" ] || return 0; n=$(pa_desc sinks "$s"); printf '%s\n%s\n%s\n' "${n:-$s}" "$(pa_level sink @DEFAULT_SINK@)" "$(pa_muted sink @DEFAULT_SINK@)" ;;
+        alsa) if [ -n "$(al_bt_routed p)" ]; then
+                if ctl=$(al_bt_ctl p); then printf '%s\n%s\n%s\n' "${ctl% - A2DP}" "$(al_bt_level p "$ctl")" "$(al_bt_muted p "$ctl")"; else printf '%s\n-\n0\n' "$(al_bt_said p)"; fi; return 0
+            fi
+            c=$(al_out); [ -n "$c" ] || return 0
+            if ctl=$(al_control "$c" p); then printf '%s\n%s\n%s\n' "$(al_name "$c")" "$(al_level "$c" "$ctl")" "$(al_muted "$c" "$ctl")"; else printf '%s\n-\n0\n' "$(al_name "$c")"; fi ;;
+    esac
+}
+snd_mic() { read_once snd.mic snd_mic_now; }   # -> four lines: NAME, LIVE, MUTED, LEVEL (or -); or nothing
+snd_mic_now() {
+    case $SND in
+        wpctl) n=$(wp_default Sources); [ -n "$n" ] || return 0; printf '%s\n%s\n%s\n%s\n' "$n" "$(wp_live)" "$(wp_muted @DEFAULT_AUDIO_SOURCE@)" "$(wp_level @DEFAULT_AUDIO_SOURCE@)" ;;
+        pactl) s=$(pactl get-default-source 2>/dev/null); [ -n "$s" ] || return 0; case $s in *.monitor) return 0 ;; esac
+            n=$(pa_desc sources "$s"); printf '%s\n%s\n%s\n%s\n' "${n:-$s}" "$(pa_live)" "$(pa_muted source @DEFAULT_SOURCE@)" "$(pa_level source @DEFAULT_SOURCE@)" ;;
+        alsa) if [ -n "$(al_bt_routed c)" ]; then
+                if ctl=$(al_bt_ctl c); then printf '%s\n0\n%s\n%s\n' "${ctl% - SCO}" "$(al_bt_muted c "$ctl")" "$(al_bt_level c "$ctl")"; else printf '%s\n0\n0\n-\n' "$(al_bt_said c)"; fi; return 0
+            fi
+            c=$(al_mic); [ -n "$c" ] || return 0; live=0; [ -z "$(al_running c)" ] || live=1
+            if ctl=$(al_control "$c" c); then printf '%s\n%s\n%s\n%s\n' "$(al_name "$c")" "$live" "$(al_muted "$c" "$ctl")" "$(al_level "$c" "$ctl")"; else printf '%s\n%s\n0\n-\n' "$(al_name "$c")" "$live"; fi ;;
+    esac
+}
+snd_set() {   # snd_set out|mic LEVEL|+5|-5|mute|muted|unmuted (mute toggles)
+    SND=${SND:-$(snd_tool)}
+    t=$1; shift
+    case $SND in
+        wpctl) n=@DEFAULT_AUDIO_SINK@; [ "$t" = out ] || n=@DEFAULT_AUDIO_SOURCE@
+            n=${SND_TARGET_ID:-$n}
+            case $1 in
+                mute) wpctl set-mute "$n" toggle ;; muted) wpctl set-mute "$n" 1 ;; unmuted) wpctl set-mute "$n" 0 ;;
+                +*|-*) wpctl set-volume -l 1.0 "$n" "${1#[+-]}%${1%"${1#?}"}" ;;
+                *) wpctl set-volume -l 1.0 "$n" "$1%" ;;
+            esac ;;
+        pactl) k=sink; n=@DEFAULT_SINK@; [ "$t" = out ] || { k=source; n=@DEFAULT_SOURCE@; }
+            n=${SND_TARGET_ID:-$n}
+            case $1 in
+                mute) pactl "set-$k-mute" "$n" toggle ;; muted) pactl "set-$k-mute" "$n" 1 ;; unmuted) pactl "set-$k-mute" "$n" 0 ;;
+                +*|-*) pactl "set-$k-volume" "$n" "${1#[+-]}%${1%"${1#?}"}" ;;   # 5%+ / 5%-
+                *) pactl "set-$k-volume" "$n" "$1%" ;;
+            esac ;;
+        alsa) k=p; [ "$t" = out ] || k=c
+            if [ -n "$(al_bt_routed "$k")" ]; then
+                ctl=$(al_bt_ctl "$k") || return 1
+                off=mute; on=unmute; [ "$k" = p ] || { off=nocap; on=cap; }
+                case $1 in
+                    mute) amixer -q -D bluealsa sset "$ctl" toggle ;; muted) amixer -q -D bluealsa sset "$ctl" "$off" ;; unmuted) amixer -q -D bluealsa sset "$ctl" "$on" ;;
+                    +*|-*) amixer -q -D bluealsa sset "$ctl" "${1#[+-]}%${1%"${1#?}"}" ;;
+                    *) amixer -q -D bluealsa sset "$ctl" "$1%" ;;
+                esac
+                return $?
+            fi
+            if [ "$t" = out ]; then c=$(al_out); else c=$(al_mic); fi
+            c=${SND_TARGET_ID:-$c}
+            [ -n "$c" ] && ctl=$(al_control "$c" "$k") || return 1
+            off=mute; on=unmute; [ "$k" = p ] || { off=nocap; on=cap; }   # capture: amixer says cap and nocap, not mute
+            case $1 in
+                mute) amixer -q -c "$c" sset "$ctl" toggle ;; muted) amixer -q -c "$c" sset "$ctl" "$off" ;; unmuted) amixer -q -c "$c" sset "$ctl" "$on" ;;
+                +*|-*) amixer -q -c "$c" sset "$ctl" "${1#[+-]}%${1%"${1#?}"}" ;;
+                *) amixer -q -c "$c" sset "$ctl" "$1%" ;;
+            esac ;;
+        *) return 1 ;;
+    esac >/dev/null 2>&1
+}
+snd_why() {   # snd_why out|mic LINES -> why it cannot be muted or set, from snd_out's or snd_mic's LINES; nothing when it can
+    [ -n "${SND:-}" ] || { echo "no audio system found"; return 0; }
+    [ -n "$2" ] || { if [ "$1" = out ]; then echo "no output found"; else echo "no microphone found"; fi; return 0; }
+    if [ "$1" = out ]; then _sl=$(printf '%s\n' "$2" | sed -n 2p); else _sl=$(printf '%s\n' "$2" | sed -n 4p); fi
+    [ "$_sl" != - ] && [ -n "$_sl" ] || echo "$(printf '%s\n' "$2" | sed -n 1p) has no volume control here, so it cannot be muted or set"
+}
+snd_settable() {   # snd_settable out|mic -> 0, or why not and exit 1
+    SND=${SND:-$(snd_tool)}
+    if [ "$1" = out ]; then _so=$(snd_out); else _so=$(snd_mic); fi
+    _sw=$(snd_why "$1" "$_so"); [ -n "$_sw" ] || return 0
+    echo "$1: $_sw"; return 1
+}
+snd_apply_raw() {   # snd_apply out|mic LEVEL|muted|unmuted -> the state read back
+    printf unconfirmed > "$TMP/action.status" || return 1
+    snd_set "$1" "$2" || { echo "$1 could not be changed; check its current state"; return 1; }
+    read_once_end
+    if [ "$1" = out ]; then _sa=$(snd_out); _sl=$(printf '%s\n' "$_sa" | sed -n 2p)
+    else _sa=$(snd_mic); _sl=$(printf '%s\n' "$_sa" | sed -n 4p); fi
+    _sn=$(printf '%s\n' "$_sa" | sed -n 1p); _sm=$(printf '%s\n' "$_sa" | sed -n 3p)
+    case $_sl:$_sm in *:0|*:1) ;; *) echo "$1 changed, but its current state could not be verified"; return 1 ;; esac
+    case $_sl in ''|*[!0-9]*) echo "$1 changed, but its level could not be read back"; return 1 ;; esac
+    case $2:$_sm in muted:0|unmuted:1) echo "$1 is not $2: the audio system did not take it"; return 1 ;; esac
+    case $2 in muted|unmuted) ;; *)
+        # mixers quantize: one point of slack
+        _sd=$((_sl - $2)); [ "$_sd" -ge -1 ] && [ "$_sd" -le 1 ] || {
+            echo "$1 is at $_sl%, not the requested $2%; the audio system did not take that level"; return 1;
+        } ;;
+    esac
+    case $2 in muted|unmuted) echo "$1 $2" ;; *) echo "$1 at $_sl%" ;; esac
+    [ -z "${PROVIDE_EFFECT:-}" ] || jq -cn --arg id "$1" --arg title "$_sn" --arg operation "$2" --argjson level "$_sl" --argjson muted "$_sm" \
+        '{kind:"sound", id:$id, title:$title, operation:$operation, level:$level, muted:($muted == 1)}' > "$TMP/action.effect"
+}
+snd_apply() {   # the shared operation used by keys, pointer, CLI and MCP
+    mkdir_private "$STATE_DIR" || return 1
+    locked "$STATE_DIR/sound.lock" sound 5 snd_change "$@"
+}
+snd_adjust() { snd_apply "$1" "adjust:$2"; }
+snd_identity() {   # the current native target, never a display label alone
+    SND=${SND:-$(snd_tool)}
+    case $SND in
+        wpctl) _sis=Sinks; [ "$1" = out ] || _sis=Sources
+            _sir=$(wp_rows "$_sis" | awk -F '\t' '$1 == 1 {row=$0; count++} END {if (count == 1) print row}')
+            _sid=$(printf '%s' "$_sir" | cut -f2); _sin=$(printf '%s' "$_sir" | cut -f3)
+            # PipeWire IDs can be recycled. The object serial distinguishes a replacement.
+            _siserial=$(wpctl inspect "$_sid" 2>/dev/null | sed -n 's/^[ *]*object.serial = "\([0-9]*\)".*/\1/p')
+            case $_siserial in ''|*[!0-9]*) return 1 ;; esac ;;
+        pactl) _sik=sink; [ "$1" = out ] || _sik=source
+            _sid=$(pactl "get-default-$_sik" 2>/dev/null); _sin=$(pa_desc "${_sik}s" "$_sid"); _siserial='' ;;
+        alsa) _sik=p; [ "$1" = out ] || _sik=c
+            _sid=$(al_bt_routed "$_sik"); _siserial=''
+            if [ -n "$_sid" ]; then _sin=$(al_bt_ctl "$_sik") || return 1
+            else
+                if [ "$1" = out ]; then _sid=$(al_out); else _sid=$(al_mic); fi
+                _sin=$(al_cards | awk -F '\t' -v n="$_sid" '$1 == n {print $2}')
+            fi ;;
+        *) return 1 ;;
+    esac
+    [ -n "$_sid" ] && [ -n "$_sin" ] || return 1
+    jq -cn --arg backend "$SND" --arg id "$_sid" --arg name "$_sin" --arg serial "$_siserial" '{backend:$backend,id:$id,name:$name,serial:$serial}'
+}
+snd_state() {   # only fields audio operations own
+    if [ "$1" = out ]; then _sso=$(snd_out); _ssl=$(printf '%s' "$_sso" | sed -n 2p)
+    else _sso=$(snd_mic); _ssl=$(printf '%s' "$_sso" | sed -n 4p); fi
+    _ssm=$(printf '%s' "$_sso" | sed -n 3p)
+    case $_ssl in ''|*[!0-9]*) return 1 ;; esac
+    case $_ssm in 0|1) ;; *) return 1 ;; esac
+    jq -cn --argjson level "$_ssl" --argjson muted "$_ssm" '{level:$level,muted:$muted}'
+}
+snd_change() (   # under sound.lock; child-local variables and caches
+    read_once_end
+    SND=${SND:-$(snd_tool)}
+    case $2 in restore:*)
+        if receipt_get "${2#restore:}" "sound-route:$1" >/dev/null; then snd_switch "$@"; exit $?; fi ;;
+    esac
+    _sound_target=$(snd_identity "$1") && _sound_before=$(snd_state "$1") || { echo "$1: current audio target could not be read; nothing changed"; exit 1; }
+    _sound_value=$2
+    case $2 in
+        restore:*)
+            _sound_record=$(receipt_get "${2#restore:}" "sound:$1") || { echo 'that sound receipt is not available'; exit 1; }
+            _sound_field=$(printf '%s' "$_sound_record" | jq -r '.after | keys[0]')
+            case $_sound_field in level|muted) ;; *) exit 1 ;; esac
+            printf '%s' "$_sound_record" | jq -e --argjson target "$_sound_target" --argjson now "$_sound_before" '.target == $target and (.after | to_entries | all(.[]; .value == $now[.key]))' >/dev/null \
+                || { echo 'sound changed since this receipt; those changes are preserved'; exit 1; }
+            _sound_value=$(printf '%s' "$_sound_record" | jq -r --arg field "$_sound_field" '.before[$field]')
+            if [ "$_sound_field" = muted ]; then if [ "$_sound_value" = 1 ]; then _sound_value=muted; else _sound_value=unmuted; fi; fi ;;
+        mute) if [ "$(printf '%s' "$_sound_before" | jq -r .muted)" = 1 ]; then _sound_value=unmuted; else _sound_value=muted; fi ;;
+        adjust:*|+*|-*) _sound_delta=${2#adjust:}; _sound_delta=${_sound_delta#+}; _sound_value=$(printf '%s' "$_sound_before" | jq -r --argjson d "$_sound_delta" '[0, ([100, (.level + $d)] | min)] | max') ;;
+    esac
+    case $_sound_value in
+        muted) _sound_field=muted; _sound_expected='{"muted":1}' ;;
+        unmuted) _sound_field=muted; _sound_expected='{"muted":0}' ;;
+        *) case $_sound_value in ''|*[!0-9]*) echo 'invalid sound level'; exit 1 ;; esac
+            [ "$_sound_value" -le 100 ] || exit 1
+            _sound_field=level; _sound_expected=$(jq -cn --argjson level "$_sound_value" '{level:$level}') ;;
+    esac
+    _sound_prior=$(printf '%s' "$_sound_before" | jq -c --arg f "$_sound_field" '{($f):.[$f]}')
+    _sound_token=$(receipt_begin "sound:$1" "$_sound_target" "$_sound_prior" "$_sound_expected") || { echo 'sound recovery record could not be written; nothing changed'; exit 1; }
+    read_once_end
+    [ "$(snd_identity "$1")" = "$_sound_target" ] && [ "$(snd_state "$1")" = "$_sound_before" ] || { echo 'sound changed before apply; inspect it again'; exit 1; }
+    SND_TARGET_ID=$(printf '%s' "$_sound_target" | jq -r .id)
+    snd_apply_raw "$1" "$_sound_value" > "$TMP/sound.said" || { cat "$TMP/sound.said"; exit 1; }
+    read_once_end
+    [ "$(snd_identity "$1")" = "$_sound_target" ] || { echo 'the audio target changed during apply; the result is unconfirmed'; exit 1; }
+    _sound_after=$(snd_state "$1" | jq -ce --arg f "$_sound_field" '{($f):.[$f]}') || exit 1
+    receipt_finish "$_sound_token" "$_sound_after" || { echo 'sound changed, but its recovery record could not be completed'; exit 1; }
+    if [ "$_sound_prior" != "$_sound_after" ]; then printf '%s' "$_sound_token" > "$TMP/sound.undo"
+    else : > "$TMP/no-undo"; fi
+    cat "$TMP/sound.said"
+)
+
+
+# --- sound
+snd_devices() { read_once "snd.devices.$1" snd_devices_now "$1"; }   # snd_devices out|mic -> NAME<tab>DEFAULT(1/0) per device
+snd_devices_now() { snd_choices "$1" | cut -f1,2; }
+snd_choices() {   # NAME DEFAULT REFERENCE; references are native identifiers, names need not be unique
+    case $SND in
+        wpctl) _s=Sinks; [ "$1" = out ] || _s=Sources
+            wp_rows "$_s" | awk -F '\t' '{print $3 "\t" $1 "\tid:" $2}' ;;
+        pactl) _k=sinks; _d=$(pactl get-default-sink 2>/dev/null); [ "$1" = out ] || { _k=sources; _d=$(pactl get-default-source 2>/dev/null); }
+            pactl list short "$_k" 2>/dev/null | cut -f2 | while IFS= read -r s; do
+                case $s in *.monitor) continue ;; esac
+                n=$(pa_desc "$_k" "$s"); d=0; [ "$s" != "$_d" ] || d=1; printf '%s\t%s\tid:%s\n' "${n:-$s}" "$d" "$s"
+            done ;;
+        alsa) _k=p; _d=$(al_default); [ -n "$_d" ] || _d=$(al_out); [ "$1" = out ] || _k=c
+            _b=$(al_bt_routed "$_k"); [ -z "$_b" ] || _d=''
+            for c in $(al_with "$_k"); do d=0; [ "$c" != "$_d" ] || d=1; printf '%s\t%s\tid:card:%s\n' "$(al_name "$c")" "$d" "$c"; done
+            al_bt "$_k" | while IFS="$TAB" read -r n v; do d=0; [ "$v" != "$_b" ] || d=1; printf '%s\t%s\tid:bt:%s\n' "$n" "$d" "$v"; done ;;
+    esac
+}
+# snd_bt_silent -> the connected Bluetooth speakers and headphones that give no output now, a name a line. Connected
+# is the radio link: one that came back by itself may have no sound link, and the sound then goes elsewhere unsaid
+snd_bt_silent() {
+    case ${SND:-} in wpctl|pactl) ;; *) return 0 ;; esac
+    command -v bluetoothctl >/dev/null 2>&1 && bt_running || return 0
+    _sbo=$(snd_devices out | cut -f1)
+    bt_list | awk -F '\t' '$4 == 1 { print $1 "\t" $2 }' | while IFS="$TAB" read -r _sbm _sbn; do
+        case $(machine_bt_kind "$_sbm") in speaker|headphones|headset) ;; *) continue ;; esac
+        printf '%s\n' "$_sbo" | grep -qF -- "${_sbn% (??:??)}" || printf '%s\n' "$_sbn"
+    done
+}
+snd_use() {
+    mkdir_private "$STATE_DIR" || return 1
+    locked "$STATE_DIR/sound.lock" sound 5 snd_switch "$@"
+}
+snd_choice() {   # out|mic NAME|id:N|@default -> one revalidated native identity
+    _sch=$(snd_choices "$1" | LOWER=$(panel_lower "$2") PICK="$2" awk -F '\t' '
+        ENVIRON["PICK"] == "@default" {if ($2 == 1) {row=$0; n++}; next}
+        $3 == ENVIRON["PICK"] {exact=$0; ne++}
+        tolower($1) == ENVIRON["LOWER"] {row=$0; n++}
+        END {if (ne == 1) print exact; else if (ne == 0 && n == 1) print row; else exit 1}') || return 1
+    _schref=$(printf '%s' "$_sch" | cut -f3); _schserial=''
+    case $SND in
+        wpctl) _schserial=$(wpctl inspect "${_schref#id:}" 2>/dev/null | sed -n 's/^[ *]*object.serial = "\([0-9]*\)".*/\1/p')
+            case $_schserial in ''|*[!0-9]*) return 1 ;; esac ;;
+        alsa) case $_schref in id:card:*) _schserial=$(al_cards | awk -F '\t' -v id="${_schref#id:card:}" '$1 == id {print $2}') ;; esac ;;
+    esac
+    jq -cn --arg ref "$_schref" --arg name "$(printf '%s' "$_sch" | cut -f1)" --arg backend "$SND" --arg serial "$_schserial" '{ref:$ref,name:$name,backend:$backend,serial:$serial}'
+}
+snd_select() {   # out|mic resolved-reference -- called only after identity revalidation
+    case $SND in
+        wpctl) wpctl set-default "${2#id:}" >/dev/null 2>&1 ;;
+        pactl) _ssv=set-default-sink; [ "$1" = out ] || _ssv=set-default-source
+            pactl "$_ssv" "${2#id:}" >/dev/null 2>&1 ;;
+        alsa) _ssc=$(al_default); [ -n "$_ssc" ] || _ssc=$(al_first p)
+            _ssp=$(al_bt_routed p); _ssm=$(al_bt_routed c)
+            case $1:$2 in
+                out:id:card:*) _ssc=${2#id:card:}; _ssp='' ;;
+                mic:id:card:*) [ "${2#id:card:}" = "$_ssc" ] || { echo "on plain ALSA the mic follows the output's card"; return 1; }; _ssm='' ;;
+                out:id:bt:*) _ssp=${2#id:bt:} ;;
+                mic:id:bt:*) _ssm=${2#id:bt:} ;;
+                *) return 1 ;;
+            esac
+            al_write "$_ssc" "$_ssp" "$_ssm" ;;
+        *) return 1 ;;
+    esac
+}
+snd_switch() (
+    read_once_end
+    SND=${SND:-$(snd_tool)}
+    _switch_before=$(snd_choice "$1" @default) || { echo 'the current audio device is not available'; exit 1; }
+    case $2 in
+        restore:*)
+            _switch_record=$(receipt_get "${2#restore:}" "sound-route:$1") || exit 1
+            [ "$(printf '%s' "$_switch_record" | jq -c .after.selection)" = "$_switch_before" ] || { echo 'the selected audio device changed; those changes are preserved'; exit 1; }
+            _switch_target=$(printf '%s' "$_switch_record" | jq -c .before.selection) ;;
+        *) _switch_target=$(snd_choice "$1" "$2") || { echo "no unique $1 named $2; select its device in the list"; exit 1; } ;;
+    esac
+    _switch_ref=$(printf '%s' "$_switch_target" | jq -r .ref)
+    _switch_old=$(jq -cn --argjson s "$_switch_before" '{selection:$s}')
+    _switch_new=$(jq -cn --argjson s "$_switch_target" '{selection:$s}')
+    _switch_token=$(receipt_begin "sound-route:$1" '{}' "$_switch_old" "$_switch_new") || exit 1
+    read_once_end
+    [ "$(snd_choice "$1" "$_switch_ref")" = "$_switch_target" ] && [ "$(snd_choice "$1" @default)" = "$_switch_before" ] || { echo 'the audio devices changed before apply'; exit 1; }
+    printf unconfirmed > "$TMP/action.status" || exit 1
+    snd_select "$1" "$_switch_ref" || exit 1
+    read_once_end
+    [ "$(snd_choice "$1" @default)" = "$_switch_target" ] || { echo 'the selected audio device could not be confirmed'; exit 1; }
+    receipt_finish "$_switch_token" "$_switch_new" || exit 1
+    printf '%s' "$_switch_token" > "$TMP/sound.undo"
+    _switch_said="$1 $(printf '%s' "$_switch_target" | jq -r .name)"
+    [ "$SND" != alsa ] || _switch_said="$_switch_said for programs started from now"
+    printf '%s\n' "$_switch_said"
+)

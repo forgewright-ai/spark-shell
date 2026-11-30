@@ -1,14 +1,20 @@
 #!/usr/bin/env python3
 """Native provider contracts in isolated homes; no desktop or personal data."""
 import datetime as dt
+from concurrent.futures import ThreadPoolExecutor
 import importlib.util
 import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import socket
+import queue
+import threading
+import time
 import unittest
 import uuid
 from unittest.mock import patch
@@ -46,21 +52,22 @@ class Providers(unittest.TestCase):
         self.home = Path(self.temp.name)
         self.env = os.environ.copy()
         self.env.update(HOME=str(self.home), XDG_CONFIG_HOME=str(self.home / "config"),
-                        XDG_STATE_HOME=str(self.home / "state"), XDG_DATA_HOME=str(self.home / "data"),
+                        XDG_STATE_HOME=str(self.home / "state"), XDG_DATA_HOME=str(self.home / "data"), XDG_CACHE_HOME=str(self.home / "cache"),
                         XDG_RUNTIME_DIR=str(self.home / "run"), SPARK_SHELL_NO_APPLY="1",
                         SPARK_SHELL_PTS_DIR=str(self.home / "ptys"), TZ="UTC0")
-        for key in ("SWAYSOCK", "WAYLAND_DISPLAY", "DISPLAY", "SPARK_BASE_URL", "SPARK_FORGE_TOKEN"):
+        for key in ("SWAYSOCK", "WAYLAND_DISPLAY", "DISPLAY", "DBUS_SESSION_BUS_ADDRESS", "SPARK_SHELL_AUTH_FD", "SPARK_BASE_URL", "SPARK_FORGE_TOKEN"):
             self.env.pop(key, None)
         # no way to root: on a machine whose sudo asks nothing, a theme step once wrote this home into its /etc/rc.local
         no_root = self.home / "no-root"
         no_root.mkdir()
-        for name in ("sudo", "doas"):
+        for name in ("sudo", "doas", "brew"):
             (no_root / name).write_text("#!/bin/sh\nexit 1\n")
             (no_root / name).chmod(0o755)
         self.env["PATH"] = str(no_root) + os.pathsep + self.env["PATH"]
 
     def provider(self, section, *requests, program=PROGRAM):
-        packets = [rpc(0, "initialize", protocolVersion="2025-06-18", capabilities={})] + list(requests)
+        packets = [rpc(0, "initialize", protocolVersion="2025-06-18", capabilities={"elicitation":{}}, clientInfo={"name":"test","version":"0"}),
+                   {"jsonrpc":"2.0","method":"notifications/initialized"}] + list(requests)
         result = subprocess.run(["sh", str(program), "provide", section], env=self.env,
                                 input="".join(json.dumps(p) + "\n" for p in packets),
                                 text=True, capture_output=True, timeout=45)
@@ -385,6 +392,25 @@ class Providers(unittest.TestCase):
         self.assertTrue(result[1]["result"]["isError"])
         self.assertEqual(set(p.name for p in notes.iterdir()), {"first.md"})
 
+    def test_note_undo_binds_the_trash_entry_and_refuses_later_edits(self):
+        notes = self.home / "notes"
+        notes.mkdir()
+        note = notes / "trip.md"
+        note.write_text("# Trip\nfirst version\n")
+        self.env["SPARK_SHELL_NO_GIO"] = "1"
+        first = self.provider("notes", call(1, "notes_trash", name=note.name))[1]["result"]["structuredContent"]["undo"]
+        note.write_text("# Trip\nsecond version\n")
+        second = self.provider("notes", call(2, "notes_trash", name=note.name))[2]["result"]["structuredContent"]["undo"]
+        self.assertNotEqual(first["arguments"]["item"], second["arguments"]["item"])
+        result = self.provider("notes", call(3, first["name"], **first["arguments"]))[3]["result"]
+        self.assertFalse(result["isError"], result)
+        self.assertIn("first version", note.read_text())
+        inverse = result["structuredContent"]["undo"]
+        note.write_text("# Trip\nexternal edit\n")
+        result = self.provider("notes", call(4, inverse["name"], **inverse["arguments"]))[4]["result"]
+        self.assertTrue(result["isError"])
+        self.assertIn("external edit", note.read_text())
+
     def test_files_rename_move_copy_trash_and_restore_on_a_fixture_home(self):
         home = self.home   # the root is the home itself: its trash is the home's (a folder under it would be a drive's)
         (home / "docs").mkdir(parents=True)
@@ -393,7 +419,7 @@ class Providers(unittest.TestCase):
         self.env["SPARK_SHELL_NO_UDISKS"] = "1"
         self.env["SPARK_SHELL_NO_GIO"] = "1"
         roots = {"jsonrpc": "2.0", "id": "roots", "result": {"roots": [{"uri": "file://" + str(root)}]}}
-        init = rpc(0, "initialize", protocolVersion="2025-06-18", capabilities={"roots": {}})
+        init = rpc(0, "initialize", protocolVersion="2025-06-18", capabilities={"roots": {}}, clientInfo={"name":"test","version":"0"})
         initialized = {"jsonrpc": "2.0", "method": "notifications/initialized"}
         def session(*calls):
             packets = [init, initialized, roots] + list(calls)
@@ -406,11 +432,13 @@ class Providers(unittest.TestCase):
                           call(3, "files_copy", path=str(root / "docs" / "Notes 2026.md"), to=str(root)),
                           call(4, "files_trash", path=str(root / "Notes 2026.md")))
         done = lambda n: replies[n]["result"]["structuredContent"]
+        for number in (1, 2):
+            self.assertRegex(done(number)["undo"]["arguments"].pop("expected"), r"^[0-9a-f]{64}$")
         self.assertEqual(done(1)["undo"], {"name": "files_rename", "arguments": {"path": str(root / "Notes 2026.md"), "name": "notes.md"}})
         self.assertEqual(done(2)["undo"], {"name": "files_move", "arguments": {"path": str(root / "docs" / "Notes 2026.md"), "to": str(root)}})
         self.assertEqual(done(3)["undo"]["name"], "files_trash")
         self.assertEqual((root / "docs" / "Notes 2026.md").read_text(), "hello\n")
-        self.assertEqual(done(4)["undo"], {"name": "files_restore", "arguments": {"path": str(root / "Notes 2026.md")}})
+        self.assertEqual(done(4)["undo"], {"name": "files_restore", "arguments": {"path": str(root / "Notes 2026.md"), "item":"Notes 2026.md"}})
         trash = Path(self.env["XDG_DATA_HOME"]) / "Trash"
         self.assertFalse((root / "Notes 2026.md").exists(), "the copy went to the trash")
         self.assertEqual(sorted(p.name for p in (trash / "info").iterdir()), ["Notes 2026.md.trashinfo"])
@@ -429,6 +457,24 @@ class Providers(unittest.TestCase):
         self.assertTrue(replies[7]["result"]["isError"], "the home itself is never trashed")
         self.assertIn("error", replies[8], "a name with a slash never passes the schema")
         self.assertTrue((root / "docs").is_dir())
+
+        # Undo is tied to the observed version, including descendants of a folder.
+        folder_undo = done(6)["undo"]
+        (root / "new one" / "external.md").write_text("keep this")
+        result = session(call(9, folder_undo["name"], **folder_undo["arguments"]))[9]["result"]
+        self.assertTrue(result["isError"])
+        self.assertEqual((root / "new one" / "external.md").read_text(), "keep this")
+        copied = session(call(10, "files_copy", path=str(root / "Notes 2026.md"), to=str(root / "new one")))[10]["result"]
+        inverse = copied["structuredContent"]["undo"]
+        target = Path(inverse["arguments"]["path"])
+        target.write_text("later edits")
+        result = session(call(11, inverse["name"], **inverse["arguments"]))[11]["result"]
+        self.assertTrue(result["isError"])
+        self.assertEqual(target.read_text(), "later edits")
+        clean = session(call(12, "files_new_folder", path=str(root), name="untouched"))[12]["result"]["structuredContent"]["undo"]
+        result = session(call(13, clean["name"], **clean["arguments"]))[13]["result"]
+        self.assertFalse(result["isError"], result)
+        self.assertFalse((root / "untouched").exists())
 
     def test_duplicate_reminders_done_undo_and_snooze_use_the_returned_uid(self):
         # Force equal second-resolution metadata, so a same-size reschedule
@@ -563,12 +609,12 @@ os.execv(''' + repr(shutil.which("cat")) + ''', ['cat']+a)
         payload = "Private full payload must never appear in the failure receipt."
         result = self.provider("notes", call(1, "notes_append", name="second.md", text=payload))[1]["result"]
         self.assertTrue(marker.exists(), "the payload copy fault must actually execute")
-        self.assertTrue((notes / "second.md").read_bytes().startswith(original + b"- " + payload[:7].encode()))
+        self.assertEqual((notes / "second.md").read_bytes(), original, "failed staging leaves the whole original intact")
         self.assertNotIn(payload.encode(), (notes / "second.md").read_bytes())
         self.assertEqual((notes / "first.md").read_bytes(), original, "a partial write must not touch another note")
         self.assertTrue(result["isError"], "a partial payload copy must never report success")
         self.assertNotIn("effect", result.get("structuredContent", {}))
-        self.assertIn("check the note", json.dumps(result))
+        self.assertIn("nothing was written", json.dumps(result))
         self.assertNotIn(payload, json.dumps(result))
 
     def test_missing_zone_file_accepts_only_native_utc_without_dst(self):
@@ -696,6 +742,8 @@ else: os.execv(sys.executable, [sys.executable]+sys.argv[1:])
         fixture.write_text("#!" + sys.executable + "\n" + '''import json,os,pathlib,sys
 p=pathlib.Path(os.environ['HOME'])/'sound.json'; s=json.loads(p.read_text()); a=sys.argv[1:]
 if a[0]=='status': print('Sinks:\\n * 10. Fixture speaker [vol: 0.70]\\nSources:\\n * 20. Fixture mic [vol: 0.70]\\nStreams:')
+elif a[0]=='inspect':
+ if s.get('serial',a[1]): print('object.serial = \"'+str(s.get('serial',a[1]))+'\"')
 elif a[0]=='get-volume': print('Volume: '+str(s['level']/100)+(' [MUTED]' if s['muted'] else ''))
 elif a[0] in ('set-volume','set-mute'):
  if s.get('fail'): sys.exit(1)
@@ -711,12 +759,49 @@ else: sys.exit(1)
         state.write_text(json.dumps({"level":70, "muted":False}))
         return state
 
+    def test_audio_selection_rejects_ambiguity_noop_and_external_undo(self):
+        bins = self.desktop_fixture()
+        state = self.home / "selection.json"
+        state.write_text(json.dumps({"default":"10"}))
+        program = bins / "wpctl"
+        program.write_text("#!" + sys.executable + "\n" + """import json,os,pathlib,sys
+p=pathlib.Path(os.environ['HOME'])/'selection.json'; s=json.loads(p.read_text()); a=sys.argv[1:]
+if a[0]=='status':
+ print('Sinks:')
+ for i,n in [('10','Speaker'),('11','USB Headset'),('12','USB Headset')]:
+  print((' * ' if i==s['default'] else '   ')+i+'. '+n+' [vol: 0.70]')
+ print('Sources:\\nStreams:')
+elif a[0]=='inspect': print('object.serial = "'+a[1]+'00"')
+elif a[0]=='set-default':
+ if not s.get('noop'): s['default']=a[1]; p.write_text(json.dumps(s))
+elif a[0]=='get-volume': print('Volume: 0.70')
+else: sys.exit(1)
+""")
+        program.chmod(0o700)
+        result = self.provider("out", call(1, "out_use", name="USB Headset"))
+        self.assertTrue(result[1].get("error") or result[1]["result"]["isError"])
+        self.assertEqual(json.loads(state.read_text())["default"], "10")
+        changed = self.provider("out", call(1, "out_use", name="id:11"))[1]["result"]
+        self.assertFalse(changed.get("isError"), changed)
+        self.assertEqual(json.loads(state.read_text())["default"], "11")
+        undo = changed["structuredContent"]["undo"]
+        restored = self.provider("out", call(1, undo["name"], **undo["arguments"]))[1]["result"]
+        self.assertFalse(restored.get("isError"), restored)
+        self.assertEqual(json.loads(state.read_text())["default"], "10")
+        state.write_text(json.dumps({"default":"12"}))
+        refused = self.provider("out", call(1, undo["name"], **undo["arguments"]))[1]["result"]
+        self.assertTrue(refused["isError"])
+        self.assertEqual(json.loads(state.read_text())["default"], "12")
+        state.write_text(json.dumps({"default":"10", "noop":True}))
+        result = self.provider("out", call(1, "out_use", name="id:11"))[1]["result"]
+        self.assertTrue(result["isError"])
+
     def test_sound_reports_native_state_and_backend_failure(self):
         state = self.sound_fixture()
         result = self.provider("out", call(1, "out_level", level=30), call(2, "out_mute"))
         first, second = [result[n]["result"]["structuredContent"] for n in (1, 2)]
         self.assertEqual(first["effect"]["level"], 30)
-        self.assertEqual(first["undo"]["arguments"]["level"], 70)
+        self.assertEqual(first["undo"]["name"], "out_restore")
         self.assertTrue(second["effect"]["muted"])
         state.write_text(json.dumps({"level":30, "muted":True, "fail":True}))
         result = self.provider("out", call(1, "out_level", level=50))
@@ -742,7 +827,7 @@ else: sys.exit(1)
         content = result[1]["result"]["structuredContent"]
         self.assertEqual(content["effect"]["level"], 50)
         self.assertEqual(json.loads(state.read_text())["level"], 50)
-        self.assertEqual(content["undo"], {"name":"out_level", "arguments":{"level":70}})
+        self.assertEqual(content["undo"]["name"], "out_restore")
         undo = content["undo"]
         self.provider("out", call(1, undo["name"], **undo["arguments"]))
         self.assertEqual(json.loads(state.read_text())["level"], 70)
@@ -752,7 +837,7 @@ else: sys.exit(1)
         self.assertEqual(result[1]["result"]["structuredContent"]["effect"]["level"], 45)
         result = self.provider("mic", call(1, "mic_adjust", delta=-20))
         self.assertEqual(result[1]["result"]["structuredContent"]["effect"]["level"], 25)
-        self.assertEqual(json.loads(state.read_text())["lastTarget"], "@DEFAULT_AUDIO_SOURCE@")
+        self.assertEqual(json.loads(state.read_text())["lastTarget"], "20")
         for invalid in (101, -101, 1.5, "-20"):
             result = self.provider("out", call(1, "out_adjust", delta=invalid))
             self.assertEqual(result[1]["error"]["code"], -32602)
@@ -864,7 +949,9 @@ TMP=$HOME; spark=$HOME/model; TAB=$(printf '\t'); PANEL_CROSS='!'
 scrub_text() { cat; }
 cut_chars() { cut -c "1-$1"; }
 panel_facts() { echo 'synthetic desktop'; }
-want_tools() { echo '{"tools":[]}'; }
+action_tool() { return 1; }
+want_tools() { printf '%s\n' '{"tools":[{"name":"mic_mute"},{"name":"out_level"},{"name":"out_use"},{"name":"mic_use"},{"name":"apps_open"},{"name":"window_focus"}]}'; }
+tool_args_bad() { :; }
 want_name_rows() { printf 'out_use\tUSB Headset A\nout_use\tUSB Headset B\nmic_use\tUSB Mic A\nmic_use\tUSB Mic B\napps_open\tEditor A\napps_open\tEditor B\nwindow_focus\t101\tEditor\nwindow_focus\t202\tEditor\n'; }
 spark_bin() { echo "$HOME/model"; }
 want_names_app() { echo 'Editor A'; }
@@ -913,6 +1000,12 @@ set -eu
 TMP=$2; TAB=$(printf '\t'); PANEL_DOT=dot; PANEL_RING=ring
 panel_brief_sections() { printf 'out\nmic\nwindow\napps\n'; }
 panel_apps_known() { echo 'Editor App'; }
+snd_choices() {
+    case $1 in
+        out) printf 'USB Headset A\t1\tid:10\nUSB Headset B\t0\tid:11\n' ;;
+        mic) printf 'Desk Mic A\t1\tid:20\nDesk Mic B\t0\tid:21\n' ;;
+    esac
+}
 panel_rows() {
     case $1 in
         out) printf 'dot\tUSB Headset A\tshow\nring\tUSB Headset B\tuse USB Headset B\n-\tmute\tmute\n' ;;
@@ -927,7 +1020,7 @@ want_names
             result = subprocess.run(["sh", "-c", script, "target-facts", str(REPO), directory],
                                     capture_output=True, text=True, timeout=10)
             self.assertEqual(result.returncode, 0, result.stderr)
-            for row in ("out_use\tUSB Headset A", "out_use\tUSB Headset B", "mic_use\tDesk Mic A", "mic_use\tDesk Mic B",
+            for row in ("out_use\tid:10\tUSB Headset A", "out_use\tid:11\tUSB Headset B", "mic_use\tid:20\tDesk Mic A", "mic_use\tid:21\tDesk Mic B",
                         "window_focus\t101\tEditor One", "window_move\t101\tEditor One", "window_place\t101\tEditor One",
                         "window_close\t101\tEditor One", "apps_open\tEditor App"):
                 self.assertIn(row, result.stdout)
@@ -990,6 +1083,372 @@ want_names
     def test_a_clarification_cannot_accompany_a_terminal_action(self):
         reply = {"answer": "which output?", "steps": [{"name": "mic_mute", "arguments": {}}], "refused": []}
         self.assertFalse(any(row[0] == "step" for row in self.plan(reply)))
+
+
+
+class Foundation(unittest.TestCase):
+    setUp = Providers.setUp
+    provider = Providers.provider
+
+    def test_legacy_planner_cannot_reach_native_only_operations(self):
+        script = r'''set -eu
+. "$1/src/ask.sh"
+TMP=$HOME; TAB=$(printf '\t'); PANEL_CROSS='!'; PANEL_GO='>'; PANEL_TICK='+'; WANT_Q=''
+scrub_text() { cat; }
+action_tool() { _tool=system_update; }
+tool_spec() { _th=p; }
+panel_gate() { echo allowed; }
+panel_act() { touch "$HOME/executed"; }
+step_risky() { return 1; }
+: > "$TMP/plan"
+want_step system update ''
+cat "$TMP/plan"
+: > "$TMP/plan"
+want_put step system update '' ''
+want_run
+'''
+        result = subprocess.run(["sh", "-c", script, "fixture", str(REPO)], env=self.env,
+                                capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn("requires the native human interface", result.stdout)
+        self.assertFalse((self.home / "executed").exists())
+
+    def test_alsa_rejection_restores_existing_bytes_and_preserves_external_changes(self):
+        config = self.home / ".config/alsa/asoundrc"
+        config.parent.mkdir(parents=True)
+        previous = "# rendered by spark-shell\ndefaults.pcm.!card Previous\n"
+        mixer = self.home / "no-root/amixer"
+        harness = '''set -eu
+TMP=$HOME SPARK_CONFIG_DIR=$HOME
+. "$1/src/store.sh"
+. "$1/src/sound.sh"
+al_cards() { printf '1\tFixture\n'; }
+al_theirs() { return 1; }
+al_write 1
+'''
+        for change in (False, True):
+            with self.subTest(external_change=change):
+                config.write_text(previous)
+                mixer.write_text("#!/bin/sh\n" + (
+                    'printf "external change\\n" > "$HOME/.config/alsa/asoundrc"\n' if change else "") + "exit 1\n")
+                mixer.chmod(0o700)
+                result = subprocess.run(["sh", "-c", harness, "fixture", str(REPO)], env=self.env,
+                                        text=True, capture_output=True, timeout=10)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertEqual(config.read_text(), "external change\n" if change else previous)
+                self.assertIn("recovery could not be confirmed" if change else "ALSA refused the file", result.stdout)
+                self.assertFalse(list(config.parent.glob(".asoundrc.new.*")))
+
+    def want(self, steps, words="append the supplied text", json_only=False):
+        model = self.home / "no-root/spark"
+        model.write_text("#!/usr/bin/env python3\nimport json, os, sys\nfrom pathlib import Path\np=Path(os.environ['HOME'])\nif sys.argv[1]=='help': print(' spark steps <words>')\nelse:\n (p/'request.json').write_text(json.dumps(sys.argv[1:]))\n print((p/'reply.json').read_text())\n")
+        model.chmod(0o700)
+        (self.home / "reply.json").write_text(json.dumps({"steps":steps,"answer":"","refused":[]}))
+        return subprocess.run([str(PROGRAM), "want", *(["--json"] if json_only else []), words], env=self.env,
+                              text=True, capture_output=True, timeout=45)
+
+    def test_terminal_preserves_typed_note_arguments_and_native_results(self):
+        notes = self.home / "notes"
+        notes.mkdir()
+        path = notes / "sample.md"
+        path.write_text("# Original\n")
+        text = 'two  spaces\nnext\tline "quoted" \u00e7\n'
+        title = 'New Title: "literal" \u00e9'
+        steps = [{"name":"notes_append","arguments":{"name":path.name,"text":text}},
+                 {"name":"notes_rename","arguments":{"name":path.name,"to":title}}]
+        plan = self.want(steps, json_only=True)
+        self.assertEqual(plan.returncode, 0, plan.stderr + plan.stdout)
+        self.assertEqual([s["arguments"] for s in json.loads(plan.stdout)["steps"]], [s["arguments"] for s in steps])
+        self.assertEqual(path.read_text(), "# Original\n")
+        result = self.want(steps)
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.assertEqual(path.read_text(), "# " + title + "\n- " + text + "\n")
+
+    def test_terminal_validates_every_argument_before_any_action(self):
+        notes = self.home / "notes"
+        notes.mkdir()
+        path = notes / "sample.md"
+        path.write_text("# Original\n")
+        result = self.want([{"name":"notes_append","arguments":{"name":path.name,"text":"first"}},
+                            {"name":"notes_rename","arguments":{"name":path.name,"to":17}}])
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(path.read_text(), "# Original\n")
+
+    def test_terminal_request_has_priority_over_optional_context(self):
+        words = "please inspect " + "a" * 1900
+        result = self.want([], words)
+        args = json.loads((self.home / "request.json").read_text())
+        self.assertEqual(args[-1], words)
+        self.assertLessEqual(len(args[args.index("--about") + 1]) + len(words), 2000)
+
+    def test_labels_grant_no_authority(self):
+        for label in ("spark-dialog", "spark", "", "spark-dialog!!"):
+            packets = [rpc(0, "initialize", protocolVersion="2025-06-18", capabilities={}, clientInfo={"name":label,"version":"0"}),
+                       {"jsonrpc":"2.0","method":"notifications/initialized"},
+                       rpc(1, "tools/list"), call(2, "system_update")]
+            result = subprocess.run([str(PROGRAM), "provide", "system"], env=self.env,
+                                    input="".join(json.dumps(p)+"\n" for p in packets), text=True, capture_output=True, timeout=15)
+            replies = {p["id"]:p for p in map(json.loads,result.stdout.splitlines()) if "id" in p}
+            self.assertNotIn("system_update", [t["name"] for t in replies[1]["result"]["tools"]])
+            self.assertIn("authorization", replies[2]["error"]["message"])
+
+    def test_protocol_rejects_reinitialization_and_invalid_envelopes(self):
+        result = self.provider("notes", rpc(1,"initialize",protocolVersion="2025-06-18",capabilities={}),
+                               rpc(2,"tools/call",name="notes_add",arguments=[]),
+                               rpc(3,"tools/call",name="notes_add",arguments={"text":"never"},_meta={"progressToken":{}}))
+        for number in (1,2,3):
+            self.assertIn("error",result[number])
+        self.assertFalse((self.home / "notes").exists())
+
+    desktop_fixture = Providers.desktop_fixture
+    sound_fixture = Providers.sound_fixture
+
+    def test_authorization_grants_are_exact_single_use_and_keep_future_grants(self):
+        spec = importlib.util.spec_from_file_location("authorization", REPO / "lib/authorization.py")
+        authorization = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(authorization)
+        self.assertFalse(authorization.same({"value":True}, {"value":1}))
+        self.assertTrue(authorization.same({"value":1.0}, {"value":1}))
+        host, peer = socket.socketpair()
+        self.addCleanup(host.close)
+        self.addCleanup(peer.close)
+        first = {"id":1,"name":"display_keep","arguments":{"screen":"DP-1"}}
+        later = {"id":3,"name":"display_keep","arguments":{"screen":"DP-2"}}
+        host.sendall((json.dumps(first)+"\n"+json.dumps(later)+"\n").encode())
+        self.assertTrue(authorization.check(peer, first))
+        self.assertFalse(authorization.check(peer, first), "a grant cannot be replayed or consume the future grant")
+        self.assertFalse(authorization.check(peer, dict(later, arguments={"screen":"DP-1"})))
+        host.sendall((json.dumps(later)+"\n").encode())
+        self.assertTrue(authorization.check(peer, later))
+        host.sendall((json.dumps(first)+"\n"+json.dumps(later)+"\n").encode())
+        self.assertTrue(authorization.check(peer, later), "a cancelled earlier request leaves no permanent blockage")
+
+    def test_native_channel_authorizes_only_the_matching_protected_request(self):
+        sys.path.insert(0, str(REPO / "test"))
+        from mcp_client import Consent
+        consent = Consent()
+        self.addCleanup(consent.close)
+        consent.approve(2, "display_keep", {"screen":"DP-2"})
+        consent.approve(3, "display_keep", {"screen":"DP-1"})
+        packets = [rpc(0,"initialize",protocolVersion="2025-06-18",capabilities={},clientInfo={"name":"untrusted-label","version":"0"}),
+                   {"jsonrpc":"2.0","method":"notifications/initialized"},
+                   call(1,"display_keep",screen="DP-1"), call(2,"display_keep",screen="DP-1"),
+                   call(3,"display_keep",screen="DP-1"), call(3,"display_keep",screen="DP-1")]
+        process = consent.spawn([str(PROGRAM),"provide","display"], self.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        out, err = process.communicate("".join(json.dumps(p)+"\n" for p in packets), timeout=20)
+        self.assertEqual(process.returncode,0,err)
+        replies = [json.loads(line) for line in out.splitlines()]
+        self.assertIn("authorization", replies[1]["error"]["message"])
+        self.assertIn("authorization", replies[2]["error"]["message"])
+        self.assertIn("result", replies[3], "authorization passed; the domain still refuses an absent display trial")
+        self.assertIn("authorization", replies[4]["error"]["message"])
+
+    def test_sound_undo_preserves_a_later_level_and_independent_mute(self):
+        state = self.sound_fixture()
+        changed = self.provider("out",call(1,"out_level",level=30))[1]["result"]["structuredContent"]
+        self.provider("out",call(1,"out_mute"))
+        undone = self.provider("out",call(1, changed["undo"]["name"], **changed["undo"]["arguments"]))[1]["result"]
+        self.assertFalse(undone["isError"],undone)
+        self.assertEqual((json.loads(state.read_text())["level"],json.loads(state.read_text())["muted"]),(70,True))
+        changed = self.provider("out",call(1,"out_level",level=30))[1]["result"]["structuredContent"]
+        before = dict(json.loads(state.read_text()),level=55)
+        state.write_text(json.dumps(before))
+        refused = self.provider("out",call(1, changed["undo"]["name"], **changed["undo"]["arguments"]))[1]["result"]
+        self.assertTrue(refused["isError"])
+        self.assertEqual(json.loads(state.read_text()),before)
+
+    def test_audio_identity_requires_the_serial_and_refuses_a_recycled_id(self):
+        state = self.sound_fixture()
+        reply = self.provider("out", call(1, "out_level", level=30))[1]["result"]
+        undo = reply["structuredContent"]["undo"]
+        current = json.loads(state.read_text())
+        current["serial"] = "999"
+        state.write_text(json.dumps(current))
+        result = self.provider("out", call(2, undo["name"], **undo["arguments"]))[2]["result"]
+        self.assertTrue(result["isError"])
+        self.assertEqual(json.loads(state.read_text())["level"], 30)
+        current["serial"] = ""
+        state.write_text(json.dumps(current))
+        result = self.provider("out", call(3, "out_level", level=50))[3]["result"]
+        self.assertTrue(result["isError"])
+        self.assertEqual(json.loads(state.read_text())["level"], 30)
+
+    def test_concurrent_audio_adjustments_and_note_appends_keep_both_changes(self):
+        state = self.sound_fixture()
+        notes = self.home / "notes"
+        notes.mkdir()
+        path = notes / "sample.md"
+        path.write_text("# Original\n")
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            audio = list(pool.map(lambda _: self.provider("out", call(1, "out_adjust", delta=5)), range(2)))
+            texts = ["first  text\nwith a line", "second\ttext"]
+            appended = list(pool.map(lambda text: self.provider("notes", call(1, "notes_append", name=path.name, text=text)), texts))
+        for result in audio + appended:
+            self.assertFalse(result[1]["result"]["isError"], result)
+        self.assertEqual(json.loads(state.read_text())["level"], 80)
+        self.assertTrue(path.read_text().startswith("# Original\n"))
+        for text in texts:
+            self.assertEqual(path.read_text().count("- " + text + "\n"), 1)
+
+    def test_brightness_reads_back_and_guards_undo_against_external_changes(self):
+        bins = self.desktop_fixture()
+        native = self.home / "sys"
+        (native / "class/backlight/panel").mkdir(parents=True)
+        self.env["SPARK_SHELL_SYS"] = str(native)
+        level = self.home / "brightness"
+        level.write_text("47")
+        fixture = bins / "brightnessctl"
+        fixture.write_text("#!" + sys.executable + "\n" + '''import os,sys
+from pathlib import Path
+p=Path(os.environ['HOME'])
+if sys.argv[-1]=='info': print('panel,backlight,120,'+(p/'brightness').read_text().strip()+'%,255')
+elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(sys.argv[-1].rstrip('%'))
+''')
+        fixture.chmod(0o700)
+        changed = self.provider("display", call(1, "display_brightness", level="60"))[1]["result"]
+        self.assertFalse(changed["isError"], changed)
+        self.assertEqual(level.read_text(), "60")
+        undo = changed["structuredContent"]["undo"]
+        restored = self.provider("display", call(1, undo["name"], **undo["arguments"]))[1]["result"]
+        self.assertFalse(restored["isError"], restored)
+        self.assertEqual(level.read_text(), "47")
+        changed = self.provider("display", call(1, "display_brightness", level="80"))[1]["result"]
+        level.write_text("55")
+        undo = changed["structuredContent"]["undo"]
+        refused = self.provider("display", call(1, undo["name"], **undo["arguments"]))[1]["result"]
+        self.assertTrue(refused["isError"], refused)
+        self.assertEqual(level.read_text(), "55")
+        (self.home / "noop").touch()
+        refused = self.provider("display", call(1, "display_brightness", level="20"))[1]["result"]
+        self.assertTrue(refused["isError"], refused)
+        self.assertEqual(refused["structuredContent"]["status"], "unconfirmed")
+        self.assertEqual(level.read_text(), "55")
+
+    def test_terminal_execution_failure_stops_the_remaining_plan(self):
+        state = self.sound_fixture()
+        state.write_text(json.dumps({"level":70,"muted":False,"fail":True}))
+        notes = self.home / "notes"
+        notes.mkdir()
+        path = notes / "sample.md"
+        path.write_text("# Original\n")
+        result = self.want([{"name":"out_level","arguments":{"level":30}},
+                            {"name":"notes_append","arguments":{"name":"sample.md","text":"must not run"}}])
+        self.assertNotEqual(result.returncode,0,result.stdout)
+        self.assertEqual(path.read_text(),"# Original\n")
+        self.assertIn("not run",result.stdout)
+
+    def test_bounded_protocol_input_recovers_and_enforces_ready_state(self):
+        packets = [rpc(1,"tools/list"), rpc(2,"initialize",protocolVersion="future-version",capabilities={},clientInfo={"name":"test","version":"0"}),
+                   rpc(3,"tools/list"), {"jsonrpc":"2.0","method":"notifications/initialized"}, rpc(4,"tools/list")]
+        wire = "x" * (1024 * 1024) + "\n" + "".join(json.dumps(p)+"\n" for p in packets)
+        result = subprocess.run([str(PROGRAM),"provide","out"],env=self.env,input=wire,text=True,capture_output=True,timeout=20)
+        replies = {p.get("id"):p for p in map(json.loads,result.stdout.splitlines())}
+        self.assertEqual(replies[None]["error"]["code"],-32600)
+        self.assertIn("error",replies[1])
+        self.assertEqual(replies[2]["result"]["protocolVersion"],"2025-06-18")
+        self.assertIn("error",replies[3])
+        self.assertIn("tools",replies[4]["result"])
+
+
+    def test_a_killed_input_reader_closes_subscriptions_and_the_provider(self):
+        env = dict(self.env, SPARK_SHELL_PROVIDE_POLL="0.1")
+        process = subprocess.Popen([str(PROGRAM), "provide", "notes"], env=env,
+                                   stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                   stderr=subprocess.PIPE, text=True)
+        try:
+            packets = [rpc(0, "initialize", protocolVersion="2025-06-18", capabilities={},
+                           clientInfo={"name":"test", "version":"0"}),
+                       {"jsonrpc":"2.0", "method":"notifications/initialized"},
+                       rpc(1, "resources/subscribe", uri="spark-shell://notes/rows")]
+            process.stdin.write("".join(json.dumps(p) + "\n" for p in packets))
+            process.stdin.flush()
+            self.assertEqual(json.loads(process.stdout.readline())["id"], 0)
+            self.assertEqual(json.loads(process.stdout.readline())["id"], 1)
+            children = subprocess.check_output(["ps", "-eo", "pid=,ppid=,args="], text=True)
+            readers = [int(parts[0]) for line in children.splitlines()
+                       if len(parts := line.split(None, 2)) == 3
+                       and parts[1] == str(process.pid) and "lib/mcp_input.py" in parts[2]]
+            self.assertEqual(len(readers), 1)
+            os.kill(readers[0], signal.SIGKILL)
+            self.assertEqual(process.wait(timeout=8), 0)
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                process.wait(timeout=10)
+            process.stdin.close()
+            process.stdout.close()
+            process.stderr.close()
+
+    def test_an_interrupted_input_lock_clearer_is_recovered(self):
+        spec = importlib.util.spec_from_file_location("mcp_input", REPO / "lib/mcp_input.py")
+        framing = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(framing)
+        lock = self.home / "in.lock"
+        clearing = self.home / "in.lock.clear"
+        lock.write_text("4194311\n\n")
+        clearing.write_text("4194311\n\n")
+        framing.clear_stale(str(lock))
+        self.assertFalse(lock.exists())
+        self.assertFalse(clearing.exists())
+
+    def test_cancel_and_timeout_stop_the_worker_and_leave_an_unconfirmed_receipt(self):
+        for cancel in (True, False):
+            with self.subTest(cancel=cancel):
+                if not (self.home / "sound.json").exists():
+                    state = self.sound_fixture()
+                    fixture = self.home / "bin/wpctl"
+                    code = fixture.read_text().replace("import json,os,pathlib,sys", "import json,os,pathlib,sys,time")
+                    code = code.replace(" if s.get('fail'): sys.exit(1)", " if s.get('hold'):\n  (p.parent/'worker.pid').write_text(str(os.getpid()))\n  time.sleep(8)\n if s.get('fail'): sys.exit(1)")
+                    fixture.write_text(code)
+                state.write_text(json.dumps({"level":70,"muted":False,"hold":True}))
+                marker = self.home / "worker.pid"
+                marker.unlink(missing_ok=True)
+                env = dict(self.env, SPARK_SHELL_CALL_TIMEOUT="2")
+                process = subprocess.Popen([str(PROGRAM),"provide","out"],env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
+                messages = queue.Queue()
+                def receive():
+                    for line in process.stdout:
+                        messages.put(json.loads(line))
+                reader = threading.Thread(target=receive,daemon=True)
+                reader.start()
+                def send(packet):
+                    process.stdin.write(json.dumps(packet)+"\n")
+                    process.stdin.flush()
+                try:
+                    send(rpc(0,"initialize",protocolVersion="2025-06-18",capabilities={},clientInfo={"name":"test","version":"0"}))
+                    self.assertEqual(messages.get(timeout=10)["id"],0)
+                    send({"jsonrpc":"2.0","method":"notifications/initialized"})
+                    send(call(1,"out_level",level=30))
+                    end = time.monotonic()+10
+                    while not marker.exists() and time.monotonic()<end:
+                        time.sleep(0.02)
+                    self.assertTrue(marker.exists(),"the native mutation started")
+                    if cancel:
+                        send({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1}})
+                        send(rpc(2,"ping"))
+                        result = messages.get(timeout=10)
+                        self.assertEqual(result.get("id"),2,"a cancelled MCP request receives no success response")
+                    else:
+                        result = messages.get(timeout=10)
+                        self.assertEqual(result["result"]["structuredContent"]["status"],"unconfirmed")
+                    self.assertEqual(json.loads(state.read_text())["level"],70)
+                    pid = int(marker.read_text())
+                    end = time.monotonic()+3
+                    while time.monotonic()<end:
+                        try: os.kill(pid,0)
+                        except ProcessLookupError: break
+                        time.sleep(0.02)
+                    else: self.fail("cancelled native worker survived")
+                    records = list((self.home / "state/spark-shell/operations").glob("*.json"))
+                    self.assertTrue(records)
+                    self.assertTrue(any(json.loads(p.read_text())["status"]=="unconfirmed" for p in records))
+                finally:
+                    process.stdin.close()
+                    process.wait(timeout=15)
+                    reader.join(timeout=2)
+                    process.stdout.close()
+                    process.stderr.close()
+
 
 
 if __name__ == "__main__":

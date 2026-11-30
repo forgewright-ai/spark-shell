@@ -186,6 +186,7 @@ class Files(unittest.TestCase):
             self.assertEqual(notifications.last_id(path), 0)
         self.assertEqual(notifications.last_id("/nonexistent/state"), 0)
 
+    @unittest.skipUnless(Path("/proc/self/stat").exists(), "Linux process identity")
     def test_a_process_is_known_by_its_pid_and_its_birth(self):
         mine = notifications.born(os.getpid())
         self.assertTrue(mine.isdigit() and mine == notifications.born("self") == notifications.born(os.getpid()))

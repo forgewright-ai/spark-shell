@@ -191,7 +191,7 @@ panel_rows_sound() {   # panel_rows_sound out|mic -- the devices, the one in use
         snd_devices "$1" | while IFS="$TAB" read -r n d; do if [ "$d" = 1 ]; then printf '%s\t%s\tshow\n' "$PANEL_DOT" "$n"; else printf '%s\t%s\tshow\n' "$PANEL_RING" "$n"; fi; done
         printf -- '-\t%s\tshow\t||||own-file\n' "$(al_theirs_said "$_tf")"
     else
-        snd_devices "$1" | while IFS="$TAB" read -r n d; do if [ "$d" = 1 ]; then printf '%s\t%s\tshow\n' "$PANEL_DOT" "$n"; else printf '%s\t%s\tuse %s\n' "$PANEL_RING" "$n" "$n"; fi; done
+        snd_choices "$1" | while IFS="$TAB" read -r n d ref; do if [ "$d" = 1 ]; then printf '%s\t%s\tshow\n' "$PANEL_DOT" "$n"; else printf '%s\t%s\tuse %s\n' "$PANEL_RING" "$n" "$ref"; fi; done
     fi
     [ "$1" != out ] || snd_bt_silent | while IFS= read -r n; do printf -- '%s\t%s is connected and gives no sound: disconnect it and connect it again\tshow\n' "$PANEL_WARN" "$n"; done
     if [ "$1" = out ]; then _o=$(snd_out); _m=$(printf '%s\n' "$_o" | sed -n 3p); _lv=$(printf '%s\n' "$_o" | sed -n 2p)

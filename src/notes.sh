@@ -68,8 +68,7 @@ note_open_file() {   # note_open_file FILE NAME -> one line; the note opens in t
 }
 notes_act() {   # notes_act new|open|add|find [ARG]
     case $1 in
-        new) mkdir_private "$NOTES_DIR"; _f=$NOTES_DIR/$(date +%Y-%m-%d-%H%M%S).md
-            [ -e "$_f" ] || (umask 077 && printf '# \n' > "$_f")
+        new) _f=$(note_create '' "$(date +%Y-%m-%d-%H%M%S)") || return 1
             note_open_file "$_f" "a new note" ;;
         open) _f=$(note_file "$2") || { echo "no unique note named $2; select its file in Notes"; return 1; }; note_open_file "$_f" "$(note_name "$_f")" ;;
         add) [ -n "$2" ] || { echo "add takes the words of the note"; return 1; }
@@ -79,13 +78,12 @@ notes_act() {   # notes_act new|open|add|find [ARG]
                     case ${2%%: *} in *.md) echo "that note file is no longer available"; return 1 ;; esac
                 } ;; *) _f='' ;; esac
             if [ -n "$_f" ]; then
-                printf -- '- %s\n' "${2#*: }" >> "$_f" || { echo "could not write the note"; return 1; }
-                note_effect "$_f" appended
+                printf '%s' "${2#*: }" > "$TMP/note.add" || return 1
+                note_append "${_f##*/}" "$TMP/note.add" >/dev/null || { echo 'could not write the note'; return 1; }
                 echo "added to ${2%%: *}: ${2#*: }"; return 0
             fi
-            _s=$(note_slug "$2"); [ -n "$_s" ] || _s=$(date +%Y-%m-%d-%H%M%S); _f=$NOTES_DIR/$_s.md; _n=2
-            while [ -e "$_f" ]; do _f=$NOTES_DIR/$_s-$_n.md; _n=$((_n + 1)); done
-            (umask 077 && printf '# %s\n' "$2" > "$_f") || { echo "could not write the note"; return 1; }
+            _s=$(note_slug "$2"); [ -n "$_s" ] || _s=$(date +%Y-%m-%d-%H%M%S)
+            _f=$(note_create "$2" "$_s") || { echo 'could not write the note'; return 1; }
             note_effect "$_f" created
             echo "new note: $2" ;;
         find) [ -n "$2" ] || { echo "find takes the words to look for"; return 1; }
@@ -99,6 +97,19 @@ notes_act() {   # notes_act new|open|add|find [ARG]
         *) echo "$1 is not something notes does"; return 1 ;;
     esac
 }
+note_create() (   # TITLE SLUG -- publish a complete new file without replacing any existing name
+    mkdir_private "$NOTES_DIR" || exit 1
+    umask 077
+    _nct=$(mktemp "$NOTES_DIR/.new.XXXXXX") || exit 1
+    trap 'rm -f "$_nct"' EXIT
+    printf '# %s\n' "$1" > "$_nct" || exit 1
+    _ncf=$NOTES_DIR/$2.md; _ncn=2
+    while ! ln "$_nct" "$_ncf" 2>/dev/null; do
+        [ -e "$_ncf" ] || [ -L "$_ncf" ] || exit 1
+        _ncf=$NOTES_DIR/$2-$_ncn.md; _ncn=$((_ncn + 1))
+    done
+    printf '%s\n' "$_ncf"
+)
 note_says() {   # note_says FILE WORDS -> 0 when the note holds every word, in any case
     printf '%s\n' "$2" | tr -s '[:space:]' '\n' | while IFS= read -r _nw; do
         [ -z "$_nw" ] || grep -qiF -- "$_nw" "$1" 2>/dev/null || exit 1
@@ -109,11 +120,33 @@ note_effect() {   # note_effect FILE OPERATION -- the effect record for the prov
     jq -cn --arg id "${1##*/}" --arg title "$(note_name "$1")" --arg operation "$2" \
         '{kind: "note", id: $id, title: $title, operation: $operation}' > "$TMP/action.effect"
 }
-note_append() {   # note_append FILENAME PAYLOAD -- the payload file's text as one bullet in that note
+note_append() {   # FILENAME PAYLOAD -- preserve the exact payload, commit it whole
     _nap=$(note_file "$1") || { echo 'select an existing note by its exact filename'; return 1; }
-    [ "${_nap##*/}" = "$1" ] && [ -f "$_nap" ] && [ ! -L "$_nap" ] || { echo 'select an existing note by its exact filename'; return 1; }
-    { printf '%s' '- ' && cat "$2" && printf '\n'; } >> "$_nap" || { echo 'could not finish appending; check the note before trying again'; return 1; }
+    [ "${_nap##*/}" = "$1" ] || return 1
+    locked "$NOTES_DIR/.edit.lock" notes 5 note_edit "$_nap" note_append_lines "$2" || return 1
     note_effect "$_nap" appended
     printf 'added to %s\n' "$1"
 }
-
+note_append_lines() { cat "$1" && printf '%s' '- ' && cat "$2" && printf '\n'; }
+note_edit() (   # FILE WRITER ARGS -- serialize our editors, detect external edits, and verify the atomic commit
+    _nef=$1; shift
+    [ -f "$_nef" ] && [ ! -L "$_nef" ] || { echo 'the note is no longer a regular file'; exit 1; }
+    _neb=$(cksum < "$_nef") || exit 1
+    _new=$1; shift
+    file_stage "$_nef" "$_new" "$_nef" "$@" || { echo 'could not prepare the note; nothing was written'; exit 1; }
+    _nea=$(cksum < "$_sgn") || { file_unstage "$_nef"; exit 1; }
+    [ ! -L "$_nef" ] && [ "$(cksum < "$_nef")" = "$_neb" ] || { file_unstage "$_nef"; echo 'the note changed during editing; those changes are preserved'; exit 1; }
+    printf unconfirmed > "$TMP/action.status" || { file_unstage "$_nef"; exit 1; }
+    file_commit "$_nef" || { echo 'could not commit the note'; exit 1; }
+    [ "$(cksum < "$_nef")" = "$_nea" ] || { echo 'the note changed before readback; the result is unconfirmed'; exit 1; }
+)
+note_retitle() {   # FILE TITLE [EXPECTED-TITLE] -- rename and guarded undo share this operation
+    locked "$NOTES_DIR/.edit.lock" notes 5 note_edit "$1" note_retitle_lines "$2" "${3:-}"
+}
+note_retitle_lines() {
+    if [ -n "${3:-}" ]; then
+        _nro=$(awk 'NF {sub(/^#+[ \t]*/, ""); print; exit}' "$1")
+        [ "$_nro" = "$3" ] || { echo 'the note title changed since this receipt' >&2; return 1; }
+    fi
+    T=$2 awk 'BEGIN { t = ENVIRON["T"] } !done && NF { if (match($0, /^#+[ \t]*/)) print substr($0, 1, RLENGTH) t; else print t; done = 1; next } { print } END { if (!done) print "# " t }' "$1"
+}

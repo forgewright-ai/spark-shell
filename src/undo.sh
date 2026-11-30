@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- undo: the step and its journal
-# reads: ANIMATION_NAMES BAR_FULL BAR_SYS CONFIG FONT_FACES GLYPH_FAMILIES KB_RE LAYOUTS_DIR LAYOUT_LAST MODE OS PANEL_CACHE PROVIDE_CLIENT ROOT TAB THEME_COLOR_WORDS TMP US WALL_NAMES WORDS_TAKE YES
+# reads: ANIMATION_NAMES BAR_FULL BAR_SYS CONFIG FONT_FACES GLYPH_FAMILIES KB_RE LAYOUTS_DIR LAYOUT_LAST MODE OS ROOT STATE_DIR TAB THEME_COLOR_WORDS TMP US WALL_NAMES WORDS_TAKE YES
 panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORDS" that takes the step back, or nothing
     _p=$1; _a=$2; shift 2; _arg=$*
     case $_p:$_a in
@@ -79,13 +79,18 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
 }
 panel_step() {   # panel_step SECTION ACTION [ARG] -> panel_act's line; a step done is remembered as recent, its inverse kept for undo
     if [ -n "${PANEL_INV_READ:-}" ]; then _inv=$PANEL_INV; else _inv=$(panel_inverse "$@"); fi   # read once by a host's call
-    rm -f "$TMP/network.undo" "$TMP/sound.undo" "$TMP/screen.undo" "$TMP/screen.trial"
+    rm -f "$TMP/no-undo" "$TMP/network.undo" "$TMP/sound.undo" "$TMP/screen.undo" "$TMP/screen.trial"
     if panel_act "$@"; then
+        [ "$1" != undo ] || return 0
         if [ -s "$TMP/network.undo" ]; then _inv="restore $(cat "$TMP/network.undo")$TAB network settings restored"; fi
-        if [ -s "$TMP/sound.undo" ]; then _snd_old=$(cat "$TMP/sound.undo"); _inv="level $_snd_old$TAB$1 at $_snd_old%"; fi
+        if [ -s "$TMP/sound.undo" ]; then _inv="restore $(cat "$TMP/sound.undo")$TAB$1 restored"; fi
+        if [ -s "$TMP/screen.undo" ]; then _inv="restore $(jq -r '.arguments.receipt // empty' "$TMP/screen.undo")$TAB display restored"; fi
+        [ ! -e "$TMP/no-undo" ] || _inv=''
         [ "${PANEL_JOURNAL:-}" != off ] || return 0   # a host's step: no recent pick, no journal
         case $2 in show|all|pick|chat|more|save|close|focus) ;; *) panel_recent_add "$1" "$(printf '%s' "$2${3:+ $3}${4:+ $4}${5:+ $5}" | sed 's/ *$//')" ;; esac
-        [ -z "$_inv" ] || { printf '%s\t%s\n' "$1" "$_inv" >> "$TMP/group"; } 2>/dev/null || rm -f "$PANEL_CACHE/undo"   # not kept: no undo, never an older one's
+        [ -z "$_inv" ] || { printf '%s\t%s\n' "$1" "$_inv" >> "$TMP/group"; } 2>/dev/null || {
+            echo 'the action completed, but its undo could not be recorded' >&2; return 1;
+        }
         return 0
     fi
     return 1
@@ -235,8 +240,12 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         display:scale|display:mode|display:position|display:place|display:transform|display:screen-on|display:screen-off|display:main)
             screen_action "$2" "${3:-}" check || return 1
             printf '%s\n' "$3"; return 0 ;;
+        out:restore|mic:restore|display:restore)
+            case ${3:-} in ''|*[!0-9a-f]*) echo 'choose an operation receipt'; return 1 ;; esac
+            [ "${#3}" = 64 ] || { echo 'choose an operation receipt'; return 1; }
+            echo "$3"; return 0 ;;
         display:keep|display:back)
-            [ "$PROVIDE_CLIENT" = spark-dialog ] || { echo "display $2 is the dialog's, for the person who sees the screen"; return 1; }
+            provide_person_ok || { echo "display $2 needs the person who sees the screen"; return 1; }
             screen_port_ok "${3:-}" || { echo "display $2 takes a connected screen"; return 1; }
             printf '%s\n' "$3"; return 0 ;;
         clock:format|clock:week|clock:zone)
@@ -307,8 +316,14 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         layout:rename) _ro=${3%% *}; layout_kept_file "$_ro" >/dev/null && { echo "$3"; return 0; }; echo "layout: no saved or recent layout named ${_ro:-?}"; return 1 ;;
         layout:back) [ -s "$(kept_hist layout)" ] && { echo ''; return 0; }; echo "layout: no layout before this one"; return 1 ;;
         theme:alpha) case $3 in 1|1.0|0|0.[0-9]|0.[0-9][0-9]) echo "$3"; return 0 ;; *) echo "theme: alpha takes 0 to 1"; return 1 ;; esac ;;
+        out:use|mic:use)
+            _choice=$(snd_choice "$1" "${3:-}") && { printf '%s' "$_choice" | jq -r .ref; return 0; }
+            echo "$1: select one unique audio device from the list"; return 1 ;;
         notes:new) echo ''; return 0 ;;
         notes:open) _n=$(note_file "${3:-}") && { echo "${_n##*/}"; return 0; }; echo "notes: no unique note named ${3:-?}; select its file in Notes"; return 1 ;;
+        notes:append|notes:rename)
+            _n=$(note_file "${3:-}") && [ "${_n##*/}" = "$3" ] && { printf '%s\n' "$3"; return 0; }
+            echo 'select an existing note by its exact filename'; return 1 ;;
         reminders:done|reminders:snooze|reminders:delete) _n=$(rem_find "${3:-}" | cut -f2); [ -n "$_n" ] && { echo "$_n"; return 0; }; echo "reminders: no unique reminder named ${3:-?}; select it in Calendar"; return 1 ;;
         reminders:restore) [ -n "${3:-}" ] && { echo "$3"; return 0; }; echo "reminders: restore takes the reminder's name"; return 1 ;;
         notes:add|notes:find|reminders:add) [ -n "${3:-}" ] && { echo "$3"; return 0; }; echo "$1: $2 takes the words"; return 1 ;;
@@ -343,3 +358,22 @@ panel_list() {   # panel_list [SECTION] -> the glance, then the one list as text
     panel_stream "$1"
 }
 
+
+# Receipts contain observed state, never secrets or shell commands. Domain adapters
+# hold their mutation lock through before, apply, readback and receipt commit.
+receipt_begin() (   # KIND TARGET-JSON BEFORE-JSON EXPECTED-JSON -> token, durable intent before mutation
+    umask 077
+    mkdir_private "$STATE_DIR/operations" || exit 1
+    _rbt=$(od -An -N32 -tx1 /dev/urandom | tr -d ' \n')
+    write_whole "$STATE_DIR/operations/$_rbt.json" jq -cn --arg kind "$1" --argjson target "$2" --argjson before "$3" --argjson after "$4" \
+        '{kind:$kind,target:$target,before:$before,after:$after,status:"unconfirmed"}' || exit 1
+    printf '%s' "$_rbt"
+)
+receipt_finish() {   # TOKEN ACTUAL-JSON -- success only after the adapter verified it
+    write_whole "$STATE_DIR/operations/$1.json" jq -c --argjson after "$2" '.after=$after | .status="succeeded"' "$STATE_DIR/operations/$1.json"
+}
+receipt_get() {   # TOKEN KIND -> its record, only our format and expected domain
+    case $1 in ''|*[!0-9a-f]*) return 1 ;; esac
+    [ "${#1}" = 64 ] || return 1
+    jq -ce --arg kind "$2" 'select(.kind == $kind and (.target|type)=="object" and (.before|type)=="object" and (.after|type)=="object")' "$STATE_DIR/operations/$1.json" 2>/dev/null
+}

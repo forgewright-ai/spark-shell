@@ -93,8 +93,16 @@ pub fn result_ok(schema: &Value, value: &Value) -> Result<(), String> {
                 "maximum",
                 "enum",
                 "format",
+                "anyOf",
             ]
             .contains(&k.as_str())
+        }) {
+            return false;
+        }
+        if s.get("anyOf").is_some_and(|choices| {
+            !choices
+                .as_array()
+                .is_some_and(|choices| choices.iter().any(|choice| valid(choice, v, depth + 1)))
         }) {
             return false;
         }
@@ -727,5 +735,30 @@ mod path_tests {
             "passwd is not in the list now"
         );
         assert_eq!(step(&tools, &rows, &step_with("/h/a.txt", "/tmp")).unwrap_err(), "tmp is not in the list now");
+    }
+}
+
+#[cfg(test)]
+mod result_contract_tests {
+    use super::result_ok;
+    use serde_json::json;
+
+    #[test]
+    fn an_error_has_no_success_effect_but_must_explain_its_status() {
+        let schema = json!({
+            "type":"object", "additionalProperties":false,
+            "properties":{"status":{"type":"string"}, "receipt":{"type":"string"}, "effect":{"type":"object"}},
+            "anyOf":[
+                {"type":"object", "required":["status","receipt"], "properties":{"status":{"type":"string","enum":["failed","unconfirmed"]}}},
+                {"type":"object", "required":["effect"], "properties":{"status":{"type":"string","enum":["succeeded"]}}}
+            ]
+        });
+        assert!(result_ok(&schema, &json!({"status":"unconfirmed","receipt":"readback failed"})).is_ok());
+        assert!(result_ok(&schema, &json!({"status":"succeeded","effect":{}})).is_ok());
+        assert!(result_ok(&schema, &json!({"effect":{}})).is_ok());
+        assert!(result_ok(&schema, &json!({"status":"succeeded","receipt":"done"})).is_err());
+        assert!(result_ok(&schema, &json!({"status":"failed"})).is_err());
+        assert!(result_ok(&schema, &json!({"status":"failed","receipt":"no","extra":1})).is_err());
+        assert!(result_ok(&json!({"type":"object","anyOf":[]}), &json!({})).is_err());
     }
 }

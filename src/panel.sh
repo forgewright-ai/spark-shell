@@ -116,7 +116,9 @@ panel_age() {   # panel_age NAME SECONDS -- an answer made older by that much
 panel_group_begin() { : > "$TMP/group"; }   # one group, one undo
 panel_group_end() {   # the group's inverses become the undo; none: the old undo stays
     [ -s "$TMP/group" ] || return 0
-    panel_dir; write_whole "$PANEL_CACHE/undo" awk '{ l[NR] = $0 } END { for (i = NR; i >= 1; i--) print l[i] }' "$TMP/group" || rm -f "$PANEL_CACHE/undo"   # one that could not be kept leaves none: never the undo of something older
+    panel_dir; locked "$PANEL_CACHE/undo.lock" undo 5 write_whole "$PANEL_CACHE/undo" awk '{ l[NR] = $0 } END { for (i = NR; i >= 1; i--) print l[i] }' "$TMP/group" || {
+        echo 'the action completed, but its undo journal could not be saved' >&2; return 1;
+    }
 }
 panel_recent_add() {   # panel_recent_add SECTION "ACTION ARG" -- the newest first, once, five kept
     panel_dir; _pra=''; [ ! -f "$PANEL_CACHE/recent" ] || _pra=$(grep -vxF "$1$TAB$2" "$PANEL_CACHE/recent" | head -4)

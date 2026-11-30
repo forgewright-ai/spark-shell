@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the power
 # sets: APP_GROUPS POWER_SUDOERS
-# reads: BAR_PROC BAR_SYS LAYOUTS_DIR LAYOUT_LAST LAYOUT_WAIT MODE NL OS PANEL_APP PANEL_CACHE PANEL_CROSS PANEL_SEP PANEL_TICK PROVIDE_CLIENT REPO ROOT STATE_DIR TAB TERM_CLIENT TERM_NAME THEME_KEYS TMP WALL_NAMES WM_NAME
+# reads: BAR_PROC BAR_SYS LAYOUTS_DIR LAYOUT_LAST LAYOUT_WAIT MODE NL OS PANEL_APP PANEL_CACHE PANEL_CROSS PANEL_SEP PANEL_TICK REPO ROOT STATE_DIR TAB TERM_CLIENT TERM_NAME THEME_KEYS TMP WALL_NAMES WM_NAME
 POWER_SUDOERS=etc/sudoers.d/spark-shell-power
 about_site() {
     _as=https://github.com/forgewright-ai/spark-shell
@@ -221,6 +221,7 @@ panel_act_sound() {   # the out and mic steps: the device, the level, mute and u
     case $_a in
         use) snd_use "$_p" "$_arg" ;;
         level) snd_apply "$_p" "$_arg" ;;
+        restore) snd_apply "$_p" "restore:$_arg" ;;
         adjust) snd_adjust "$_p" "$_arg" ;;
         mute) snd_apply "$_p" muted ;;
         unmute) snd_apply "$_p" unmuted ;;
@@ -328,7 +329,8 @@ panel_act_display() {   # the display steps: the idle and lock minutes, the save
             config_set DISPLAY_SAVER "$_arg" >/dev/null; DISPLAY_SAVER=$_arg; export DISPLAY_SAVER
             echo "idle screen shows $(saver_words "$_arg")" ;;
         brightness) light_set "$_arg" ;;
-        scale|mode|transform) if [ "$PROVIDE_CLIENT" = spark-dialog ]; then screen_action "$_a" "$_arg" try; else screen_action "$_a" "$_arg"; fi ;;
+        restore) display_locked screen_restore "$_arg" ;;
+        scale|mode|transform) if provide_person_ok; then screen_action "$_a" "$_arg" try; else screen_action "$_a" "$_arg"; fi ;;
         position|place|screen-on|screen-off|main) screen_action "$_a" "$_arg" ;;
         keep|back) trial_answer "$_a" "$_arg" ;;
         *) echo "$_a is not something display does"; return 1 ;;
@@ -529,13 +531,30 @@ panel_layout_save() {   # panel_layout_save NAME -> this workspace, as a layout
     jq -R -s --arg w "$1" --arg why "saved $(date '+%e %b %Y' | sed 's/^ *//')" --arg ar "$(win_now)" 'split("\n") | map(select(. != "")) | {words: $w, why: $why, main: {app: .[0]}, side: [.[1:][] | {app: .}]} + (if $ar == "split" then {} else {arrange: $ar} end)' "$TMP/open.apps" > "$LAYOUTS_DIR/$_name"
     echo "saved $_name: $(paste -sd, "$TMP/open.apps" | sed 's/,/, /g')"
 }
-panel_undo() {   # the last group's inverse steps
-    [ -s "$PANEL_CACHE/undo" ] || { echo "nothing to undo"; return 1; }
-    cp "$PANEL_CACHE/undo" "$TMP/undo"; rm -f "$PANEL_CACHE/undo"
-    while IFS="$TAB" read -r pg step _; do
-        # shellcheck disable=SC2086   # the inverse's ACTION ARG, split on purpose, never a glob (the step itself keeps its own)
-        set -f; set -- $step; set +f
-        if _l=$(panel_act "$pg" "$@" 2>&1); then printf '%s %s\n' "$PANEL_TICK" "$_l"; else printf '%s %s\n' "$PANEL_CROSS" "$_l"; fi
-    done < "$TMP/undo"
+panel_undo() {   # retain uncompleted inverses; failure stops the recovery plan
+    panel_dir
+    locked "$PANEL_CACHE/undo.lock" undo 5 panel_undo_locked
 }
-
+panel_undo_locked() {
+    [ -s "$PANEL_CACHE/undo" ] || { echo "nothing to undo"; return 1; }
+    cp "$PANEL_CACHE/undo" "$TMP/undo" || return 1
+    WANT_JOURNAL=off
+    while IFS="$TAB" read -r pg step _; do
+        if [ "$pg" = @tool ]; then
+            _un=$(printf '%s' "$step" | jq -r .name); _ua=$(printf '%s' "$step" | jq -c .arguments)
+            tool_spec "$_un" || return 1
+            if _l=$(want_call "$_ts" "$_un" "$_ua" 2>&1); then _urc=0; else _urc=$?; fi
+        else
+            # Legacy journals hold a token grammar; structured calls never enter it.
+            set -f; set -- $step; set +f
+            if _l=$(panel_act "$pg" "$@" 2>&1); then _urc=0; else _urc=$?; fi
+        fi
+        if [ "$_urc" -ne 0 ]; then
+            printf '%s %s\n' "$PANEL_CROSS" "$_l"
+            return "$_urc"
+        fi
+        printf '%s %s\n' "$PANEL_TICK" "$_l"
+        write_whole "$PANEL_CACHE/undo" sed '1d' "$PANEL_CACHE/undo" || { echo 'recovery ran, but its journal could not be updated'; return 1; }
+    done < "$TMP/undo"
+    rm -f "$PANEL_CACHE/undo" "$TMP/network.undo" "$TMP/sound.undo" "$TMP/screen.undo"
+}

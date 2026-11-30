@@ -422,7 +422,8 @@ screen_origin() {   # -> the screens moved, one line each
         echo "$_son at $_snx,$_sny"
     done < "$TMP/origin"
 }
-layout_screen() {   # layout_screen [NAME [scale N | mode WxH | transform normal|90|180|270 | on | off | left-of|right-of|above|below OTHER]]
+layout_screen() { display_locked screen_operation "$@"; }
+layout_screen_now() {   # layout_screen [NAME [scale N | mode WxH | transform normal|90|180|270 | on | off | left-of|right-of|above|below OTHER]]
     [ "$OS" != Darwin ] || refuse "not on macOS, which has its own display settings"
     wm_up || refuse "changes the desktop's screens: run it inside it"
     if [ "${1:-}" = --ensure-visible ]; then
@@ -464,8 +465,12 @@ layout_screen() {   # layout_screen [NAME [scale N | mode WxH | transform normal
             _cmd="position $_x $_y"; _said="$_n $1 $(printf '%s' "$_o" | cut -f1)" ;;
         *) refuse "screen NAME takes scale N, mode WxH, transform normal|90|180|270, on, off, main, or left-of, right-of, above or below another screen" ;;
     esac
-    [ -n "${SCREEN_TRIED:-}" ] || trial_settle   # another change is being tried: kept first, so its timer never takes this one back
+    [ -n "${SCREEN_TRIED:-}" ] || trial_settle || return 1   # another change is being tried: kept first, so its timer never takes this one back
+    read_once_end
+    [ "$(screen_find "$_n" | cut -f1,2)" = "$(printf '%s' "$_r" | cut -f1,2)" ] || refuse 'the screen changed before apply; inspect it again'
     screen_send "$_id" "$_n" "$_cmd" || refuse "$WM_NAME refused: output $_n $_cmd"
+    read_once_end
+    screen_confirm "$_n" "$_cmd" || refuse 'the requested display setting could not be verified; inspect the screen before retrying'
     case $_kind in left-of|right-of|above|below) _oi=$(screen_ref "$(printf '%s' "$_o" | cut -f2)" "$(printf '%s' "$_o" | cut -f1)") || _oi=''; screen_save "$_id" "$_cmd" "$_kind" "$_oi" ;;
         *) screen_save "$_id" "$_cmd" ;; esac
     [ "$_kind" != transform ] || screen_beside_again "$_id"   # its width changed: the screens beside it move

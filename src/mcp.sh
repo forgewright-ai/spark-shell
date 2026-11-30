@@ -1,20 +1,18 @@
 # shellcheck extended-analysis=false
 # --- the wire: the MCP server on stdio, one process on fd 3
 # sets: PROVIDE_POLL PROVIDE_WATCHED
-# reads: ANIMATION_NAMES CONFIG FONT_FACES GLYPH_FAMILIES NOTES_DIR OS PROVIDE_LINE_MAX PROVIDE_PROTOCOL PROVIDE_SECTIONS REPO SCRUB_UNSEEN TAB THEME_ENV THEME_KEYS TMP SYSTEM_CHECK
+# reads: ANIMATION_NAMES CONFIG FONT_FACES GLYPH_FAMILIES NL NOTES_DIR OS PROVIDE_LINE_MAX PROVIDE_PROTOCOL PROVIDE_SECTIONS REPO SYSTEM_CHECK TAB THEME_ENV THEME_KEYS TMP
 # only MCP on the wire: fd 1 goes to stderr; the loop alone writes fd 3
 rpc_send() { ( printf '%s\n' "$1" >&3 ) 2>/dev/null || :; }   # a subshell: a closed wire ends it, never the provider
-rpc_result() { printf '%s' "$2" | jq -c --argjson id "$1" '{jsonrpc: "2.0", id: $id, result: .}' >&3; }   # rpc_result ID JSON -- by stdin: no argument limit
-rpc_error() { rpc_send "$(jq -cn --argjson id "$1" --argjson c "$2" --arg m "$3" '{jsonrpc: "2.0", id: $id, error: {code: $c, message: $m}}')"; }   # rpc_error ID CODE MESSAGE
-rpc_note() { rpc_send "$(jq -cn --arg m "$1" --argjson p "$2" '{jsonrpc: "2.0", method: $m, params: $p}')"; }   # rpc_note METHOD PARAMS
-fifo_put() {   # fifo_put LINE -- to fd 5 under the lock; lines never interleave
-    # a lock older than two seconds is a dead writer's: taken
-    _fpw=0; until lock_take "$PLOCK"; do [ -d "${PLOCK%/*}" ] || return 0; _fpw=$((_fpw + 1)); [ "$_fpw" -lt 200 ] || { lock_drop "$PLOCK"; _fpw=0; }; sleep 0.01; done
-    printf '%s\n' "$1" >&5 || :; lock_drop "$PLOCK"
-}
+rpc_result() { [ -z "${PROVIDE_RESULT_FILE:-}" ] || { printf '%s\n' "$2" > "$PROVIDE_RESULT_FILE"; return; }; printf '%s' "$2" | jq -c --argjson id "$1" '{jsonrpc: "2.0", id: $id, result: .}' >&3; }   # rpc_result ID JSON -- by stdin: no argument limit
+rpc_error() { [ -z "${PROVIDE_RESULT_FILE:-}" ] || { jq -cn --arg t "$3" '{isError:true,structuredContent:{status:"failed",receipt:$t},content:[{type:"text",text:$t}]}' > "$PROVIDE_RESULT_FILE"; return; }; rpc_send "$(jq -cn --argjson id "$1" --argjson c "$2" --arg m "$3" '{jsonrpc: "2.0", id: $id, error: {code: $c, message: $m}}')"; }   # rpc_error ID CODE MESSAGE
+rpc_note() { [ -z "${PROVIDE_RESULT_FILE:-}" ] || return 0; rpc_send "$(jq -cn --arg m "$1" --argjson p "$2" '{jsonrpc: "2.0", method: $m, params: $p}')"; }   # rpc_note METHOD PARAMS
+fifo_put() { locked "$PLOCK" input 5 fifo_write "$1"; }
+fifo_write() { printf '%s\n' "$1" >&5; }
 PROVIDE_POLL=${SPARK_SHELL_PROVIDE_POLL:-}   # the watcher's poll seconds; the tests set it
-# the sections that change behind the dialog; the rest only by a step
-PROVIDE_WATCHED=${SPARK_SHELL_PROVIDE_WATCHED:-wifi bt out mic media storage window notifications}
+# Only subscribed resources are watched. Every section can change through
+# another interface or program while the native page is open.
+PROVIDE_WATCHED=${SPARK_SHELL_PROVIDE_WATCHED:-$PROVIDE_SECTIONS}
 provide_seen() { cksum < "$TMP/rows.last" > "$TMP/rows.seen"; }   # the sum of the rows the host has
 provide_watch() {   # provide_watch SECTION [PAGE] -- polls; a change pokes the loop
     _seen=$TMP/rows.seen; _wpage=${2:-}; TMP=$TMP/watch; mkdir -p "$TMP"
@@ -23,47 +21,39 @@ provide_watch() {   # provide_watch SECTION [PAGE] -- polls; a change pokes the 
         _last=$(provide_system_page "$_wpage" 2>/dev/null | cksum)
         while :; do
             sleep "$_every"
+            ! proc_ended "$READER" || return 0
             _now=$(provide_system_page "$_wpage" 2>/dev/null | cksum)
-            [ "$_now" = "$_last" ] || { _last=$_now; fifo_put poke; }
+            [ "$_now" = "$_last" ] || { _last=$_now; fifo_put "poke ${WATCH_URI:-spark-shell://$sec/rows}"; }
         done
     fi
     _last=$(provide_rows "$1" 2>/dev/null | cksum)
     while :; do
         sleep "$_every"
+        ! proc_ended "$READER" || return 0
         config_load; theme_load
         _now=$(provide_rows "$1" 2>/dev/null | cksum)
         # rows a call's answer already carried poke nothing
         _had=''; [ ! -f "$_seen" ] || IFS= read -r _had < "$_seen" || :
-        [ "$_now" = "$_last" ] || { _last=$_now; [ "$_now" = "$_had" ] || fifo_put poke; }
+        [ "$_now" = "$_last" ] || { _last=$_now; [ "$_now" = "$_had" ] || fifo_put "poke ${WATCH_URI:-spark-shell://$sec/rows}"; }
     done
 }
 provide_watch_check() {   # provide_watch_check SUM -- polls the check's record; SUM predates the answer so a quick end is not missed
     _every=${PROVIDE_POLL:-3}; _last=$1
     while :; do
         sleep "$_every"
+        ! proc_ended "$READER" || return 0
         _now=$({ cksum < "$SYSTEM_CHECK"; } 2>/dev/null)
-        [ "$_now" = "$_last" ] || { _last=$_now; fifo_put poke; }
+        [ "$_now" = "$_last" ] || { _last=$_now; fifo_put "poke ${WATCH_URI:-spark-shell://$sec/rows}"; }
     done
 }
-provide_input() {   # stdin -> the FIFO; a pairing answer goes to the agent instead
-    while IFS= read -r _l || [ -n "$_l" ]; do
-        if [ -S "$TMP/bt.sock" ] && [ "${#_l}" -le "$PROVIDE_LINE_MAX" ]; then
-            if printf '%s' "$_l" | jq -e '(.id | type) == "string" and (.id | startswith("bt-pair-")) and (has("method") | not)' >/dev/null 2>&1; then
-                printf '%s\n' "$_l" | python3 "$REPO/lib/bluetooth.py" --reply "$TMP" || :
-                _l=''; continue
-            fi
-            if printf '%s' "$_l" | jq -e --slurpfile id "$TMP/bt.call-id" '.method == "notifications/cancelled" and .params.requestId == $id[0]' >/dev/null 2>&1; then
-                : > "$TMP/bt.cancel"; _l=''; continue
-            fi
-        fi
-        fifo_put "in $_l"; _l=''
-    done
-    [ ! -S "$TMP/bt.sock" ] || : > "$TMP/bt.cancel"
-    fifo_put eof
+provide_input() {
+    if provide_python_ok; then exec python3 "$REPO/lib/mcp_input.py" "$TMP" "$PROVIDE_LINE_MAX"; fi
+    provide_input_portable
 }
 
 provide_main() {   # provide_main SECTION
     sec=$1
+    provide_person_init
     case " $PROVIDE_SECTIONS " in *" $sec "*) ;; *) refuse_in provide "${sec:-a section} is not one: $(printf '%s' "$PROVIDE_SECTIONS" | sed 's/ /, /g')" >&2 ;; esac   # stdout is the wire
     command -v jq >/dev/null 2>&1 || refuse_in provide "jq is not installed (spark-shell on)" >&2
     command -v mkfifo >/dev/null 2>&1 || refuse_in provide "mkfifo is not installed" >&2
@@ -74,10 +64,10 @@ provide_main() {   # provide_main SECTION
     [ "$sec" != display ] || { if saver_can; then SAVER_CAN_NOW=1; else SAVER_CAN_NOW=0; fi; }   # python3 asked once, not per read
     [ "$sec" != system ] || system_sbom_warm
     exec 3>&1 1>&2 6<&0   # fd 3 the wire out, fd 6 the wire in
-    WATCH=''; READER=''; SUBSCRIBED=''; POKE_HELD=''; PLOCK=$TMP/in.lock; PROOTS=$TMP/roots; CLIENT_ROOTS=''; CLIENT_PAIRING=''; : > "$PROOTS"
+    PROVIDE_INITIALIZED=''; PROVIDE_READY=''; CLIENT_ELICITATION=''; WATCH=''; READER=''; CALL_WORKER=''; SUBSCRIBED=''; POKE_HELD=''; PLOCK=$TMP/in.lock; PROOTS=$TMP/roots; CLIENT_ROOTS=''; CLIENT_PAIRING=''; : > "$PROOTS"; : > "$TMP/subscriptions"
     REM_DELETED=$TMP/deleted   # kept for undo until the provider ends
     LAYOUT_DELETED=$TMP/deleted-layouts
-    trap '{ [ -z "$WATCH" ] || kill "$WATCH"; [ -z "$READER" ] || kill "$READER"; files_stop; files_sound_stop; } 2>/dev/null || :; rm -rf "$TMP"' EXIT   # a kill that finds nobody is no failure
+    trap '{ [ -z "$CALL_WORKER" ] || provide_stop_worker "$CALL_WORKER"; provide_unwatch_all; [ -z "$READER" ] || provide_stop_worker "$READER"; files_stop; files_sound_stop; } 2>/dev/null || :; rm -rf "$TMP"' EXIT
     trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM   # so the EXIT trap runs
     mkfifo "$TMP/in"
     ( provide_input ) <&6 5>"$TMP/in" 3>&- & READER=$!
@@ -85,12 +75,18 @@ provide_main() {   # provide_main SECTION
     while IFS= read -r _msg <&4; do
         case $_msg in
             eof) break ;;
+            oversize) rpc_error null -32600 "a message is $PROVIDE_LINE_MAX bytes at most" ;;
+            "poke "*) provide_poked "${_msg#poke }" ;;
             poke) if [ -n "$SUBSCRIBED" ]; then provide_poked; else POKE_HELD=1; fi ;;   # nobody listens: held, and said when the host subscribes (a picture made while the place was not in view was never shown)
             "in "*) provide_one "${_msg#in }" || : ;;
         esac
     done
 }
-provide_poked() { rpc_note notifications/resources/updated "$(jq -cn --arg u "spark-shell://$sec/rows" '{uri: $u}')"; }   # the host told that the section's rows changed
+provide_poked() {   # a queued notification is delivered only to a still-subscribed URI
+    _pku=${1:-spark-shell://$sec/rows}
+    awk -F '\t' -v u="$_pku" '$1 == u {found=1} END {exit !found}' "$TMP/subscriptions" 2>/dev/null || return 0
+    rpc_note notifications/resources/updated "$(jq -cn --arg u "$_pku" '{uri: $u}')"
+}   # the host told that the section's rows changed
 provide_fresh() {   # the settings read again once another process wrote them: a section is a process of its own that read them at its start, so display's map kept the old wallpaper's pictures after a theme change made in the theme section, at the prompt or by a key
     [ -n "$(find "$CONFIG" "$THEME_ENV" -newer "$TMP/config.mark" 2>/dev/null)" ] || return 0
     : > "$TMP/config.mark"
@@ -99,7 +95,7 @@ provide_fresh() {   # the settings read again once another process wrote them: a
 provide_one() {   # provide_one LINE -- one JSON-RPC message
     [ "${#1}" -le "$PROVIDE_LINE_MAX" ] || { rpc_error null -32600 "a message is $PROVIDE_LINE_MAX bytes at most"; return 0; }
     # a line each: compact JSON holds no newline, controls become spaces
-    _parts=$(printf '%s' "$1" | jq -r 'if type != "object" or .jsonrpc != "2.0" then "bad", "null", "", "{}", "{}"
+    _parts=$(printf '%s' "$1" | jq -r 'if type != "object" or .jsonrpc != "2.0" or (has("method") and (.method | type) != "string") or (has("params") and (.params | type) != "object") or (has("id") and (.id | type) != "string" and (.id | type) != "number") then "bad", "null", "", "{}", "{}"
         else (if (has("method") | not) then "answer" elif has("id") then "request" else "note" end),
             (.id | tojson), (.method // "" | tostring | gsub("[\u0000-\u001f]"; " ")), (.params // {} | tojson), (.result // {} | tojson) end' 2>/dev/null) \
         || { rpc_error null -32700 "not JSON"; return 0; }
@@ -111,49 +107,65 @@ EOF
         answer)   # the one question asked: roots
             [ "$_id" = '"roots"' ] && provide_roots "$_result"; return 0 ;;
         note)
-            case $_method in notifications/initialized|notifications/roots/list_changed)
-                [ -z "$CLIENT_ROOTS" ] || rpc_send "$(jq -cn '{jsonrpc: "2.0", id: "roots", method: "roots/list"}')" ;; esac
+            case $_method in
+                notifications/initialized)
+                    [ -n "$PROVIDE_INITIALIZED" ] && [ -z "$PROVIDE_READY" ] || return 0
+                    PROVIDE_READY=1
+                    [ -z "$CLIENT_ROOTS" ] || rpc_send '{"jsonrpc":"2.0","id":"roots","method":"roots/list"}' ;;
+                notifications/roots/list_changed)
+                    [ -z "$PROVIDE_READY" ] || [ -z "$CLIENT_ROOTS" ] || rpc_send '{"jsonrpc":"2.0","id":"roots","method":"roots/list"}' ;;
+            esac
             return 0 ;;
         *) rpc_error null -32600 "one JSON-RPC 2.0 object a line"; return 0 ;;
     esac
     case $_id in '"'*|[0-9]*|-[0-9]*) ;; *) rpc_error null -32600 "an id is a string or a number"; return 0 ;; esac
+    case $_method in
+        tools/*|resources/*|logging/*) [ -n "${PROVIDE_READY:-}" ] || { rpc_error "$_id" -32002 'initialize and send notifications/initialized first'; return 0; } ;;
+    esac
     provide_fresh
     [ "$sec" != theme ] || themes_settle
     case $_method in
         initialize) provide_initialize "$_id" "$_params" ;;
-        ping|logging/setLevel) rpc_result "$_id" '{}' ;;
+        ping) rpc_result "$_id" '{}' ;;
         tools/list) rpc_result "$_id" "$(provide_tools "$sec" | jq -c '{tools: .}')" ;;
-        tools/call) provide_call "$_id" "$_params" ;;
+        tools/call) _call_key=$(printf '%s' "$_id" | cksum | cut -d' ' -f1)
+            if [ ! -f "$TMP/cancel.$_call_key" ]; then provide_call "$_id" "$_params"; fi
+            rm -f "$TMP/pending.$_call_key" "$TMP/cancel.$_call_key" ;;
         resources/list) rpc_result "$_id" "$(jq -cn --arg u "spark-shell://$sec/rows" --arg s "$sec" '{resources: [{uri: $u, name: "rows", title: ($s + " rows"), mimeType: "application/json"}]}')" ;;
         resources/templates/list) provide_templates "$_id" ;;
-        resources/read|resources/subscribe|resources/unsubscribe) provide_resource "$_id" "$_method" "$(printf '%s' "$_params" | jq -r '.uri // "" | tostring')" ;;
+        resources/read|resources/subscribe|resources/unsubscribe)
+            if printf '%s' "$_params" | jq -e '.uri | type == "string" and length > 0' >/dev/null 2>&1; then
+                provide_resource "$_id" "$_method" "$(printf '%s' "$_params" | jq -r .uri)"
+            else rpc_error "$_id" -32602 'a resource uri must be a nonempty string'; fi ;;
         *) rpc_error "$_id" -32601 "no method $_method here" ;;
     esac
 }
 provide_initialize() {   # provide_initialize ID PARAMS -- the client's name and what it supports kept; the server named back
+    [ -z "${PROVIDE_INITIALIZED:-}" ] || { rpc_error "$1" -32600 'already initialized'; return 0; }
+    printf '%s' "$2" | jq -e 'type == "object" and (.protocolVersion | type == "string" and length > 0) and (.capabilities | type == "object") and (.clientInfo.name | type == "string") and (.clientInfo.version | type == "string")' >/dev/null 2>&1 \
+        || { rpc_error "$1" -32602 'initialize needs protocolVersion, capabilities and clientInfo'; return 0; }
+    PROVIDE_INITIALIZED=1
     PROVIDE_CLIENT=$(printf '%s' "$2" | jq -r '.clientInfo.name // "" | tostring | gsub("[^A-Za-z0-9._-]"; "")')
     [ "$(printf '%s' "$2" | jq -r '.capabilities.experimental["spark-shell/pairing"] == true')" != true ] || CLIENT_PAIRING=1
     [ "$(printf '%s' "$2" | jq -r '.capabilities.roots != null')" != true ] || CLIENT_ROOTS=1
+    CLIENT_ELICITATION=''
+    [ "$(printf '%s' "$2" | jq -r '.capabilities.elicitation | type == "object"')" != true ] || CLIENT_ELICITATION=1
     rpc_result "$1" "$(jq -cn --arg v "$PROVIDE_PROTOCOL" --arg n "$sec" --arg t "$(provide_title "$sec")" --arg ver "$(panel_version)" \
-        '{protocolVersion: $v, capabilities: {tools: {listChanged: true}, resources: {subscribe: true, listChanged: true}, logging: {}}, serverInfo: {name: $n, title: $t, version: $ver}}')"
+        '{protocolVersion: $v, capabilities: {tools: {}, resources: {subscribe: true}}, serverInfo: {name: $n, title: $t, version: $ver}}')"
 }
 provide_templates() {   # provide_templates ID -- the resource templates: a row as a page; files its folders, matches and previews; notes its find
     if [ "$sec" = files ]; then rpc_result "$1" '{"resourceTemplates":[{"uriTemplate":"spark-shell://files/rows/{folder}{?from}","name":"folder","title":"a folder under the roots, a page of it from an entry","mimeType":"application/json"},{"uriTemplate":"spark-shell://files/rows/match/{words}","name":"match","title":"the names under your home that hold the words","mimeType":"application/json"},{"uriTemplate":"spark-shell://files/preview/{file}{?page}","name":"preview","title":"a file shown as a page","mimeType":"application/json"}]}'
     else rpc_result "$1" "$(jq -cn --arg s "$sec" '{resourceTemplates: ([{uriTemplate: ("spark-shell://" + $s + "/page/{row}"), name: "page", title: "a row shown as a page", mimeType: "application/json"}] + (if $s == "notes" then [{uriTemplate: "spark-shell://notes/rows/find/{words}", name: "find", title: "the notes whose text holds the words", mimeType: "application/json"}] else [] end))}')"; fi
 }
 provide_resource() {   # provide_resource ID METHOD URI -- a read, a subscription or its end: the section's own resources first, then its rows
+    case $2 in resources/subscribe|resources/unsubscribe) provide_subscription "$@"; return ;; esac
     provide_resource_files "$@" && return 0
     provide_resource_special "$@" && return 0
     [ "$3" = "spark-shell://$sec/rows" ] || { rpc_error "$1" -32002 "no resource at that uri"; return 0; }
     case $2 in
         resources/read) provide_rows "$sec" > "$TMP/rows.last"; provide_seen   # the gate's and the watcher's
             rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/rows.last")" ;;
-        resources/subscribe) SUBSCRIBED=1
-            case " $PROVIDE_WATCHED " in *" $sec "*) [ -n "$WATCH" ] || { provide_watch "$sec" 5>"$TMP/in" 3>&- 4<&- & WATCH=$!; } ;; esac
-            [ "$sec" != system ] || [ -n "$WATCH" ] || { _sum=$({ cksum < "$SYSTEM_CHECK"; } 2>/dev/null); provide_watch_check "$_sum" 5>"$TMP/in" 3>&- 4<&- & WATCH=$!; }
-            rpc_result "$1" '{}'
-            [ -z "$POKE_HELD" ] || { POKE_HELD=''; provide_poked; } ;;   # what changed while nobody listened, said now
-        resources/unsubscribe) SUBSCRIBED=''; [ -z "$WATCH" ] || { kill "$WATCH" 2>/dev/null || :; wait "$WATCH" 2>/dev/null || :; WATCH=''; }; rpc_result "$1" '{}' ;;
+
     esac
 }
 provide_resource_files() {   # provide_resource_files ID METHOD URI -- the files section's folders and previews, read; false when the uri is not one
@@ -246,8 +258,6 @@ provide_resource_special() {   # provide_resource_special ID METHOD URI -- one s
                 rpc_result "$1" "$(jq -c --arg u "$3" '.rows |= map(select(.tool.name == "notes_open")) | .short = [] | {contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/notes.found.json")"
             else rpc_error "$1" -32002 "no search at that uri"; fi
             NOTES_WORDS='' ;;
-        system:resources/subscribe:spark-shell://system/rows/running) SUBSCRIBED=1; [ -n "$WATCH" ] || { provide_watch system running 5>"$TMP/in" 3>&- 4<&- & WATCH=$!; }; rpc_result "$1" '{}' ;;   # polled while on screen
-        system:resources/unsubscribe:spark-shell://system/rows/running) SUBSCRIBED=''; [ -z "$WATCH" ] || { kill "$WATCH" 2>/dev/null || :; wait "$WATCH" 2>/dev/null || :; WATCH=''; }; rpc_result "$1" '{}' ;;
         *) return 1 ;;
     esac
     return 0
@@ -272,42 +282,43 @@ provide_notes_append() {   # provide_notes_append ID ARGS -- the text skips the 
 }
 provide_notes_step() {   # provide_notes_step ID TOOL ARGS -- rename, trash or restore by exact filename
     printf '%s' "$3" | jq -e --arg t "$2" 'type == "object" and (.name | type == "string" and length <= 255 and test("^[^./\u0000-\u001f\u007f][^/\u0000-\u001f\u007f]*[.]md$"))
-        and (if $t == "notes_rename" then keys == ["name","to"] and (.to | type == "string" and length > 0 and length <= 255 and (test("[\u0000-\u001f\u007f-\u009f]") | not)) else keys == ["name"] end)' >/dev/null 2>&1 \
+        and (if $t == "notes_rename" then (keys - ["expected","name","to"] == []) and (.to | type == "string" and length > 0 and length <= 255 and (test("[\u0000-\u001f\u007f-\u009f]") | not)) else (keys - ["name","expected","item"]) == [] end)' >/dev/null 2>&1 \
         || { rpc_error "$1" -32602 "$2 takes a note's exact filename$([ "$2" != notes_rename ] || echo ', and a title of 1 to 255 characters')"; return 0; }
     _nsn=$(printf '%s' "$3" | jq -r .name)
     _nsd=$(realpath "$NOTES_DIR" 2>/dev/null) || { provide_refuse "$1" "notes: there is no ~/notes"; return 0; }
     _nsf=$_nsd/$_nsn
     case $2 in notes_rename|notes_trash) [ -f "$_nsf" ] && [ ! -L "$_nsf" ] || { provide_refuse "$1" "notes: no note is called $_nsn now"; return 0; } ;; esac
+    if [ "$2" = notes_trash ] && [ "$(printf '%s' "$3" | jq -r '.expected // ""')" != "" ]; then
+        _nsv=$(python3 -I "$REPO/lib/file_state.py" "$_nsf")
+        [ "$_nsv" = "$(printf '%s' "$3" | jq -r .expected)" ] || { provide_refuse "$1" 'the note changed since this undo receipt; those changes are left alone'; return; }
+    fi
     _nsp=${PROOTS:-}; files_home_root > "$TMP/notes.roots"; PROOTS=$TMP/notes.roots   # the home's trash, whatever roots the host gave
     case $2 in
         notes_rename)
             _nst=$(printf '%s' "$3" | jq -r .to)
             _nso=$(awk 'NF { sub(/^#+[ \t]*/, ""); print; exit }' "$_nsf"); [ -n "$_nso" ] || _nso=${_nsn%.md}   # for the undo
             _nsw=$(note_name "$_nsf")
-            if note_retitle "$_nsf" "$_nst"; then files_result "$1" "$_nsw renamed to $(note_name "$_nsf")" notes_rename "$(jq -cn --arg n "$_nsn" --arg t "$_nso" '{name: $n, to: $t}')"
+            if note_retitle "$_nsf" "$_nst" "$(printf '%s' "$3" | jq -r ' .expected // ""')"; then files_result "$1" "$_nsw renamed to $(note_name "$_nsf")" notes_rename "$(jq -cn --arg n "$_nsn" --arg t "$_nso" --arg expected "$_nst" '{name: $n, to: $t, expected:$expected}')"
             else provide_refuse "$1" "notes: could not rename $_nsw"; fi ;;
         notes_trash)
             _nsw=$(note_name "$_nsf")
             if _nsx=$(files_trash "$_nsf"); then files_result "$1" "$_nsw is in the trash" notes_restore "$(jq -cn --arg n "$_nsn" '{name: $n}')"
             else provide_refuse "$1" "notes: $_nsx"; fi ;;
         notes_restore)
-            if _nsx=$(files_restore "$_nsf"); then files_result "$1" "$(note_name "$_nsf") is back" notes_trash "$(jq -cn --arg n "$_nsn" '{name: $n}')"
+            if _nsx=$(files_restore "$_nsf" "$(printf '%s' "$3" | jq -r '.item // ""')"); then files_result "$1" "$(note_name "$_nsf") is back" notes_trash "$(jq -cn --arg n "$_nsn" '{name: $n}')"
             else provide_refuse "$1" "notes: $_nsx"; fi ;;
     esac
     PROOTS=$_nsp
 }
-note_retitle() {   # note_retitle FILE TITLE -- the first non-blank line becomes TITLE, hashes kept
-    _nrt=$(mktemp "${1%/*}/.retitle.XXXXXX") || return 1
-    T=$2 awk 'BEGIN { t = ENVIRON["T"] } !done && NF { if (match($0, /^#+[ \t]*/)) print substr($0, 1, RLENGTH) t; else print t; done = 1; next } { print } END { if (!done) print "# " t }' "$1" > "$_nrt" \
-        && mv "$_nrt" "$1" || { rm -f "$_nrt"; return 1; }
-}
 provide_ask() {   # provide_ask CALL-ID MESSAGE FIELD TITLE -> the answer; false after a decline or five minutes
+    [ -n "${CLIENT_ELICITATION:-}" ] || return 1
     _aid="ask-$1"
     rpc_send "$(jq -cn --arg i "$_aid" --arg m "$2" --arg f "$3" --arg t "$4" '{jsonrpc: "2.0", id: $i, method: "elicitation/create", params: {message: $m, requestedSchema: {type: "object", properties: {($f): {type: "string", title: $t, maxLength: 256}}, required: [$f]}}}')"
     ( sleep 300; fifo_put "in $(jq -cn --arg i "$_aid" '{jsonrpc: "2.0", id: $i, result: {action: "cancel"}}')" ) >/dev/null 2>&1 3>&- 4<&- & _ag=$!   # a child holding this substitution's stdout would hold the answer five minutes
     _ans=''; _ast=1
     while IFS= read -r _am <&4; do
         case $_am in
+            "cancel "*) [ "${_am#cancel }" != "${_call_key:-}" ] || break ;;
             eof) kill "$_ag" 2>/dev/null || :; exit 0 ;;   # the wire ended
             poke) continue ;;
             "in "*) _al=${_am#in }
@@ -324,6 +335,10 @@ provide_ask() {   # provide_ask CALL-ID MESSAGE FIELD TITLE -> the answer; false
     printf '%s' "$_ans"
 }
 provide_call() {   # provide_call ID PARAMS -- a tool call: the arguments checked, the row, the gate, the step, the answer
+    rm -f "$TMP/no-undo" "$TMP/action.status"
+    printf '%s' "$2" | jq -e 'type == "object" and (.name | type == "string") and ((if has("arguments") then .arguments else {} end) | type == "object")
+        and (._meta.progressToken == null or (._meta.progressToken | type == "string" or type == "number"))' >/dev/null 2>&1 \
+        || { rpc_error "$1" -32602 'tools/call needs a name, object arguments and a string or number progress token'; return 0; }
     # a line each: compact JSON holds no newline
     _parts=$(printf '%s' "$2" | jq -r '(.name // "" | tostring | gsub("[\u0000-\u001f]"; " ")), (.arguments // {} | tojson), (._meta.progressToken // "" | if . == "" then "" else tojson end)')
     { IFS= read -r _name; IFS= read -r _args; IFS= read -r _tok; } <<EOF
@@ -332,22 +347,17 @@ EOF
     case $_name in *[!a-z0-9_]*|[!a-z]*|'') rpc_error "$1" -32602 "no tool by that name"; return 0 ;; esac
     WIN_LABELS_READ=''   # each call reads the windows anew
     { tool_spec "$_name" && [ "$_ts" = "$sec" ]; } || { rpc_error "$1" -32602 "no tool $_name in $sec"; return 0; }
-    case $_th in *p*) provide_person_ok || { rpc_error "$1" -32602 "$_name runs from its row in the dialog, never from a plan"; return 0; } ;; esac
+    _protected=''
+    case $_th in *p*) _protected=1 ;; esac
+    if [ -n "$_tq" ] && printf '%s' "$_args" | jq -e --arg k "$_tq" 'type == "object" and has($k)' >/dev/null; then _protected=1; fi
+    [ -z "$_protected" ] || provide_authorize "$1" "$_name" "$_args" || { rpc_error "$1" -32602 "$_name requires local human authorization for this call"; return 0; }
     _title=$_tt   # saved: the undo's tool_spec below resets _tt
-    [ "$_name" != notes_append ] || { provide_notes_append "$1" "$_args"; return 0; }
-    case $_name in notes_rename|notes_trash|notes_restore) provide_notes_step "$1" "$_name" "$_args"; return 0 ;; esac
-    _bad=$(provide_args_bad "$_args")
+    _bad=$(tool_args_bad "$_args") || _bad='invalid arguments'
     [ -z "$_bad" ] || { rpc_error "$1" -32602 "$_name: $_bad"; return 0; }
-    case $_name in theme_copy_color|theme_export_palette)
-        _theme=$(printf '%s' "$_args" | jq -r .name)
-        if [ "$_name" = theme_copy_color ]; then set -- "$1" appearance_copy_color "$(printf '%s' "$_args" | jq -r .key)"
-        else set -- "$1" appearance_save_palette "$(printf '%s' "$_args" | jq -r .format)"; fi
-        if _answer=$("$2" "$_theme" "$3" 2>&1); then
-            rpc_result "$1" "$(jq -cn --arg r "$_answer" '{receipt:$r}|{content:[{type:"text",text:tojson}],structuredContent:.,isError:false}')"
-        else provide_refuse "$1" "${_answer:-palette unavailable}"; fi
-        return 0 ;;
-    esac
-    [ "$sec" != files ] || { provide_files_call "$1" "$_name" "$_args"; return 0; }   # files: not the panel's gate
+    [ "$_name" != notes_append ] || { provide_special "$1" provide_notes_append "$1" "$_args"; return 0; }
+    case $_name in notes_rename|notes_trash|notes_restore) provide_special "$1" provide_notes_step "$1" "$_name" "$_args"; return 0 ;; esac
+    case $_name in theme_copy_color|theme_export_palette) provide_special "$1" provide_palette_call "$1" "$_name" "$_args"; return 0 ;; esac
+    [ "$sec" != files ] || { provide_special "$1" provide_files_call "$1" "$_name" "$_args"; return 0; }   # files: not the panel's gate
     provide_call_value "$1" || return 0
     provide_call_listed "$1" || return 0
     _g=$(panel_gate "$sec" "$_act" "$_arg") || { PANEL_ROW_MATCHED=''; provide_refuse "$1" "$(printf '%s' "$_g" | scrub_text)"; return 0; }
@@ -358,46 +368,9 @@ EOF
     provide_call_step "$1" || return 0
     if [ "$_rc" -ne 0 ]; then provide_refuse "$1" "${_out:-$sec: $_title did not work}"; return 0; fi
     case $_name in notes_add|reminders_*|out_level|out_adjust|out_mute|out_unmute|mic_level|mic_adjust|mic_mute|mic_unmute|window_focus|window_close)
-        [ -s "$TMP/action.effect" ] || { provide_refuse "$1" 'the action may have happened, but its result could not be read back; check the current state before trying again'; return 0; } ;;
+        [ -s "$TMP/action.effect" ] || { provide_refuse "$1" 'the action may have happened, but its result could not be read back; check the current state before trying again' unconfirmed; return 0; } ;;
     esac
     provide_call_answer "$1"
-}
-provide_args_bad() {   # provide_args_bad ARGUMENTS -> why they do not fit the tool (tool_spec's _tp, _tk, _tq and _te), nothing when they do
-    printf '%s' "$1" | jq -r --arg p "$_tp" --arg k "$_tk" --arg q "$_tq" --arg x "$_te" '
-        def plain: test("^[^\u0000-\u001f\u007f-\u009f'"$SCRUB_UNSEEN"']{1,256}$");
-        ($x | split(" ") | map(select(. != "") | split(":") | [(.[0] | rtrimstr("?")), .[1], (.[0] | endswith("?"))])) as $xs | ($xs | map(.[0])) as $xk | . as $a |
-        [$xs[] | select(.[1] != "text" and .[1] != "seconds" and .[1] != "pixels" and (.[2] | not))] as $xr | [$xs[] | select(. as $e | $a | has($e[0]))] as $xp |   # the extras a call must give; the ones this call gave
-        if type != "object" then "arguments are an object"
-        elif (keys - [$p, $q] - $xk - [""]) != [] then "no argument " + ((keys - [$p, $q] - $xk)[0])
-        elif $p != "" and (has($p) | not) then "missing " + $p
-        elif ([$xr[] | select(. as $e | $a | has($e[0]) | not)] | length) > 0 then "missing " + ([$xr[] | select(. as $e | $a | has($e[0]) | not)][0][0])
-        elif ([$xp[] | select(.[1] != "text" and .[1] != "name" and .[1] != "filename" and .[1] != "path" and .[1] != "coordinate" and .[1] != "scale" and .[1] != "mode" and .[1] != "port" and .[1] != "net" and .[1] != "seconds" and .[1] != "pixels" and .[1] != "art" and .[1] != "color") | . as $e | select((($e[1] | split("|")) | index([$a[$e[0]]])) | not)] | length) > 0 then ([$xp[] | select(.[1] != "text" and .[1] != "name" and .[1] != "filename" and .[1] != "path" and .[1] != "coordinate" and .[1] != "scale" and .[1] != "mode" and .[1] != "port" and .[1] != "net" and .[1] != "seconds" and .[1] != "pixels" and .[1] != "art" and .[1] != "color") | . as $e | select((($e[1] | split("|")) | index([$a[$e[0]]])) | not)][0] | .[0] + " is one of " + (.[1] | split("|") | join(", ")))
-        elif any($xp[]; . as $e | .[1] == "filename" and (($a[$e[0]] | type) != "string" or ($a[$e[0]] | length) < 1 or ($a[$e[0]] | length) > 255 or ($a[$e[0]] | test("[\u0000-\u001f\u007f/]")))) then "name is one name, no slash, 255 characters at most"
-        elif any($xp[]; . as $e | .[1] == "path" and (($a[$e[0]] | type) != "string" or ($a[$e[0]] | startswith("/") | not) or ($a[$e[0]] | length) > 4096 or ($a[$e[0]] | test("[\u0000-\u001f\u007f]")))) then "to is a whole path, plain text"
-        elif any($xp[]; . as $e | .[1] == "art" and (($a[$e[0]] | type) != "string" or ($a[$e[0]] != "none" and (($a[$e[0]] | startswith("/") | not) or ($a[$e[0]] | length) > 4096 or ($a[$e[0]] | test("[\u0000-\u001f\u007f]")))))) then "path is a whole path, or none"
-        elif any($xp[]; . as $e | .[1] == "color" and (($a[$e[0]] | type) != "string" or ($a[$e[0]] | length) > 40 or ($a[$e[0]] | plain | not))) then "color is #rrggbb or a color'"'"'s name, 40 characters at most"
-        elif ([$xs[] | select(.[1] == "text" or .[1] == "name") | . as $e | select(($a | has($e[0])) and ((($a[$e[0]] | type) != "string") or (($a[$e[0]] | length) > 40) or (($a[$e[0]]) | plain | not)))] | length) > 0 then ([$xs[] | select(.[1] == "text" or .[1] == "name") | .[0]][0]) + " is plain text, 40 characters at most"
-        elif any($xs[]; . as $e | .[1] == "coordinate" and ($a[$e[0]] | if type == "string" and test("^-?[0-9]{1,5}$") then tonumber else . end | type != "number" or . < -65535 or . > 65535 or . != floor)) then "coordinates are whole numbers, -65535 to 65535"
-        elif any($xs[]; . as $e | .[1] == "scale" and (if ($a[$e[0]] | type) != "string" then true else ($a[$e[0]] | length) > 16 or ($a[$e[0]] | test("^[0-9]+([.][0-9]+)?$") | not) or (($a[$e[0]] | tonumber? // 0) <= 0) end)) then "scale is a positive decimal"
-        elif any($xs[]; . as $e | .[1] == "mode" and (($a[$e[0]] | type) != "string" or ($a[$e[0]] | test("^[0-9]{2,5}x[0-9]{2,5}(@[0-9]{1,4}([.][0-9]{1,3})?Hz)?$") | not))) then "mode is WIDTHxHEIGHT or WIDTHxHEIGHT@REFRESHHz"
-        elif any($xs[]; . as $e | .[1] == "net" and (($a[$e[0]] | type) != "string" or ($a[$e[0]] | test("^[A-Za-z0-9.,:/-]{1,80}$") | not))) then "network values are addresses, none or auto"
-        elif any($xs[]; . as $e | .[1] == "seconds" and ($a | has($e[0])) and (($a[$e[0]] | type) != "number" or $a[$e[0]] < 0 or $a[$e[0]] > 86400)) then "at is a number of seconds, 0 to 86400"
-        elif any($xs[]; . as $e | .[1] == "pixels" and ($a | has($e[0])) and (($a[$e[0]] | type) != "number" or $a[$e[0]] < 0 or $a[$e[0]] > 65535 or $a[$e[0]] != ($a[$e[0]] | floor))) then "x, y, w and h are whole numbers of pixels, 0 to 65535"
-        elif any($xs[]; . as $e | .[1] == "port" and (($a[$e[0]] | type) != "string" or ($a[$e[0]] | test("^[A-Za-z0-9_.:-]{1,80}$") | not))) then "other is a connected screen port"
-        elif $p == "" then ""
-        elif $k == "level" then (if (.[$p] | type) == "number" and .[$p] == (.[$p] | floor) and .[$p] >= 0 and .[$p] <= 100 then "" else $p + " is a whole number, 0 to 100" end)
-        elif $k == "delta" then (if (.[$p] | type) == "number" and .[$p] == (.[$p] | floor) and .[$p] >= -100 and .[$p] <= 100 then "" else $p + " is a whole number of percentage points, -100 to 100" end)
-        elif $k == "bright" then (if ((.[$p] | type) == "number" and .[$p] == (.[$p] | floor) and .[$p] >= 1 and .[$p] <= 100) or ((.[$p] | type) == "string" and (.[$p] | test("^(up|down|[1-9][0-9]?|100)$"))) then "" else $p + " is up, down or a whole number, 1 to 100" end)
-        elif $k == "minutes" then (if ((.[$p] | type) == "number" and .[$p] == (.[$p] | floor) and .[$p] >= 0 and .[$p] <= 999) or ((.[$p] | type) == "string" and (.[$p] | test("^(0|[1-9][0-9]{0,2})$"))) then "" else $p + " is a whole number of minutes, 0 to 999" end)
-        elif $k == "speed" then (if (.[$p] | type) == "number" and .[$p] >= -1 and .[$p] <= 1 then "" else $p + " is a number, -1 to 1" end)
-        elif $k == "delay" then (if (.[$p] | type) == "number" and .[$p] == (.[$p] | floor) and .[$p] >= 100 and .[$p] <= 2000 then "" else $p + " is a whole number, 100 to 2000" end)
-        elif $k == "alpha" then (if (.[$p] | type) == "number" and .[$p] >= 0 and .[$p] <= 1 then "" else $p + " is a number, 0 to 1" end)
-        elif $k == "path" then (if (.[$p] | type) == "string" and (.[$p] | startswith("/")) and (.[$p] | length) <= 4096 and (.[$p] | test("[\u0000-\u001f\u007f]") | not) then "" else $p + " is a whole path, plain text" end)
-        elif $k == "art" then (if .[$p] == "none" or ((.[$p] | type) == "string" and (.[$p] | startswith("/")) and (.[$p] | length) <= 4096 and (.[$p] | test("[\u0000-\u001f\u007f]") | not)) then "" else $p + " is a whole path, or none" end)
-        elif (.[$p] | type) != "string" or ((.[$p]) | plain | not) then $p + " is plain text, 256 characters at most"
-        elif ($k | contains("|")) and (.[$p] as $x | $k | split("|") | any(. == $x) | not) then $p + " is one of " + ($k | split("|") | join(", "))
-        else "" end
-        + (if $q != "" and has($q) and ((.[$q] | type) != "string" or (.[$q] | length) > 256) then "; " + $q + " is text, 256 characters at most" else "" end)'
 }
 provide_call_value() {   # provide_call_value ID -- _v the value, _plain the arguments less the secret, _act and _arg the step; a name resolved to its file, UID or window; false after a refusal
     # the value (text extras slugged) and the arguments less the secret
@@ -418,7 +391,9 @@ EOF
     _act=$_ta; _arg=$_v; [ "$_ta" != '=' ] || { _act=$_v; _arg=''; }   # a palette's step is its name alone
     if [ "$_name" = reminders_add ] && ! rem_parse "$_v" >/dev/null 2>&1; then   # no time in the words: one question first
         case $(printf '%s' "$_v" | tr 'A-Z' 'a-z') in "remind me to "*) _v=$(printf '%s' "$_v" | cut -c14-) ;; "remind me "*) _v=$(printf '%s' "$_v" | cut -c11-) ;; esac
-        _when=$(provide_ask "$1" "When" when "5pm, tomorrow 9:00, in 20 min") || { provide_refuse "$1" "not done: no time given"; return 1; }
+        _when=$(provide_ask "$1" "When" when "5pm, tomorrow 9:00, in 20 min") || {
+            [ -f "$TMP/cancel.${_call_key:-none}" ] || provide_refuse "$1" "not done: no time given"; return 1;
+        }
         _v="$_when $_v"; _arg=$_v
     fi
     return 0
@@ -440,6 +415,50 @@ provide_call_listed() {   # provide_call_listed ID -- the rows the host has are 
     [ -n "$_quick$PANEL_ROW_MATCHED" ] || provide_in_use "$sec" "$_name" "${_arg:-$_act}" \
         || { provide_refuse "$1" "${_arg:-$_act} is not in the list now"; return 1; }
 }
+provide_palette_call() {
+    _theme=$(printf '%s' "$3" | jq -r .name)
+    if [ "$2" = theme_copy_color ]; then set -- "$1" appearance_copy_color "$(printf '%s' "$3" | jq -r .key)"
+    else set -- "$1" appearance_save_palette "$(printf '%s' "$3" | jq -r .format)"; fi
+    if _answer=$("$2" "$_theme" "$3" 2>&1); then
+        rpc_result "$1" "$(jq -cn --arg r "$_answer" '{receipt:$r}|{content:[{type:"text",text:tojson}],structuredContent:.,isError:false}')"
+    else provide_refuse "$1" "${_answer:-palette unavailable}"; fi
+}
+provide_special() {   # ID OPERATION ARGS -- the same cancellation and deadline for structured operations
+    _special_id=$1; shift
+    rm -f "$TMP/special.result" "$TMP/call.rc"
+    ( provide_close_authority; PROVIDE_RESULT_FILE=$TMP/special.result; "$@"; echo $? > "$TMP/call.rc" ) 3>&- 4<&- 5>&- & _w=$!
+    provide_wait_call "$_special_id" || return 0
+    if [ -s "$TMP/special.result" ]; then rpc_result "$_special_id" "$(cat "$TMP/special.result")"
+    else provide_refuse "$_special_id" 'the operation ended without a result; inspect its state before retrying' unconfirmed; fi
+    [ -z "$SUBSCRIBED" ] || provide_poked
+}
+provide_wait_call() {   # ID -- monitor the existing worker; no reply after a cancellation
+    CALL_WORKER=$_w
+    _timeout=${SPARK_SHELL_CALL_TIMEOUT:-120}
+    case $_timeout in ''|*[!0-9]*) _timeout=120 ;; esac
+    [ "$_timeout" -ge 1 ] && [ "$_timeout" -le 120 ] || _timeout=120
+    _deadline=$(( $(date +%s) + _timeout )); _i=0; _stopped=''
+    while kill -0 "$_w" 2>/dev/null && [ ! -f "$TMP/call.rc" ]; do
+        if [ -f "$TMP/cancel.${_call_key:-none}" ]; then
+            _stopped=cancelled; provide_stop_worker "$_w"; break
+        fi
+        if [ "$(date +%s)" -ge "$_deadline" ]; then
+            _stopped=unconfirmed; provide_stop_worker "$_w"; break
+        fi
+        if [ -f "$TMP/bt.ask" ]; then rpc_send "$(cat "$TMP/bt.ask")"; rm -f "$TMP/bt.ask"; fi
+        if [ -n "$_tok" ] && [ $((_i % 5)) -eq 0 ]; then rpc_note notifications/progress "$(jq -cn --argjson t "$_tok" --argjson p "$_i" --arg s "$sec" '{progressToken:$t,progress:$p,message:($s + ": working")}')"
+        fi
+        _i=$((_i + 1)); sleep 0.1
+    done
+    wait "$_w" 2>/dev/null || :
+    CALL_WORKER=''
+    if [ -n "$_stopped" ]; then
+        PANEL_PASS=''; BT_BRIDGE=''; PANEL_INV=''; PANEL_INV_READ=''; PANEL_JOURNAL=''
+        [ "$_stopped" = cancelled ] || provide_refuse "$1" 'the operation timed out; it may have changed state, so inspect it before retrying' unconfirmed
+        return 1
+    fi
+    return 0
+}
 provide_call_step() {   # provide_call_step ID -- the step in a child, progress and pairing questions relayed meanwhile; _rc and _out its result; false after a refusal
     BT_BRIDGE=''
     if [ "$_name" = bt_pair ]; then
@@ -452,16 +471,8 @@ provide_call_step() {   # provide_call_step ID -- the step in a child, progress 
     rm -f "$TMP/opened" "$TMP/action.effect" "$TMP/call.rc"   # a step that ends early leaves no status: never the last call's
     : > "$TMP/step.mark"   # reread settings only when the step wrote them
     PROVIDE_EFFECT=1; PANEL_JOURNAL=off   # the panel's recent picks and undo journal are its own
-    ( set +e; panel_step "$sec" "$_act" "$_g" > "$TMP/call.out" 2>&1; echo $? > "$TMP/call.rc" ) 3>&- 4<&- 5>&- & _w=$!
-    if [ -n "$_tok$BT_BRIDGE" ]; then
-        _i=0
-        while kill -0 "$_w" 2>/dev/null; do
-            if [ -f "$TMP/bt.ask" ]; then rpc_send "$(cat "$TMP/bt.ask")"; rm -f "$TMP/bt.ask"; fi
-            if [ -n "$_tok" ]; then _i=$((_i + 1)); rpc_note notifications/progress "$(jq -cn --argjson t "$_tok" --argjson p "$_i" --arg s "$sec" '{progressToken: $t, progress: $p, message: ($s + ": working")}')"; fi
-            if [ -n "$BT_BRIDGE" ]; then sleep 0.1; else sleep 0.5; fi
-        done
-    fi
-    wait "$_w" 2>/dev/null || :
+    ( provide_close_authority; set +e; panel_step "$sec" "$_act" "$_g" > "$TMP/call.out" 2>&1; echo $? > "$TMP/call.rc" ) 3>&- 4<&- 5>&- & _w=$!
+    provide_wait_call "$1" || return 1
     PANEL_PASS=''; BT_BRIDGE=''; PANEL_INV=''; PANEL_INV_READ=''; PANEL_JOURNAL=''; WIN_LABELS_READ=''; rm -f "$TMP/bt.call-id" "$TMP/bt.ask"
     _rc=$(cat "$TMP/call.rc" 2>/dev/null || echo 1); _out=$(scrub_text < "$TMP/call.out")
     if [ -n "$(find "$CONFIG" "$THEME_ENV" -newer "$TMP/step.mark" 2>/dev/null)" ]; then
@@ -479,8 +490,9 @@ provide_call_answer() {   # provide_call_answer ID -- the result: the receipt, t
     [ "$sec" != theme ] || [ "$_name" = theme_preview ] || { panel_load; _pal=$(jq -cn --arg f "$HEX_FG" --arg a "$HEX_ACCENT" --arg m "$PANEL_MUTED" --arg b "$PANEL_BG" --arg h "$PANEL_HI" --arg r "${HEX_ANSI_1:-}" --arg g "${HEX_ANSI_2:-}" --arg y "$(bar_style GLYPH_FAMILY stone)" '{HEX_FG: $f, HEX_ACCENT: $a, PANEL_MUTED: $m, PANEL_BG: $b, PANEL_HI: $h, HEX_ANSI_1: $r, HEX_ANSI_2: $g, GLYPH_FAMILY: $y}
         + ($ENV | with_entries(select(.key | test("^HEX_ANSI_([0-9]|1[0-5])$"))))'); }   # for the pieces the dialog draws
     if [ -s "$TMP/network.undo" ]; then _undo=$(tool_call_json "${sec}_restore" "$(cat "$TMP/network.undo")"); fi
-    if [ -s "$TMP/sound.undo" ]; then _undo=$(tool_call_json "${sec}_level" "$(cat "$TMP/sound.undo")"); fi
+    if [ -s "$TMP/sound.undo" ]; then _undo=$(tool_call_json "${sec}_restore" "$(cat "$TMP/sound.undo")"); fi
     if [ -s "$TMP/screen.undo" ]; then _undo=$(cat "$TMP/screen.undo"); fi   # kept now: the one the change would have had; in use already: none
+    [ ! -e "$TMP/no-undo" ] || _undo='null'
     _try='null'; if [ -s "$TMP/screen.trial" ]; then _try=$(cat "$TMP/screen.trial"); _undo='null'; fi   # a trial takes itself back
     # the rows go with the answer; gate and watcher take them as seen
     [ -s "$TMP/action.effect" ] || printf 'null' > "$TMP/action.effect"
@@ -492,6 +504,7 @@ provide_call_answer() {   # provide_call_answer ID -- the result: the receipt, t
          else {receipt: $r} + (if $u == null then {} else {undo: $u} end) + (if $p == null then {} else {palette: $p} end)
             + (if $t == null then {} else {transitions: $t} end) + (if $trial == null then {} else {trial: $trial} end) + (if $rows[0] == null then {} else {rows: $rows[0]} end) end)
         + (if $e[0] == null then {} else {effect: $e[0]} end)
+        | . + {status:"succeeded"}
         | {content: [{type: "text", text: (del(.rows) | tojson)}], structuredContent: ., isError: false}')"
     rm -f "$TMP/action.effect" "$TMP/rows.last.new"
 }
@@ -513,10 +526,104 @@ provide_quick() {   # provide_quick SECTION TOOL VALUE -> 0 when the rows always
         *) return 1 ;;
     esac
 }
-provide_refuse() { rpc_result "$1" "$(jq -cn --arg t "$2" '{content: [{type: "text", text: $t}], isError: true}')"; }   # provide_refuse ID SENTENCE -- a result with isError
+provide_refuse() {   # ID SENTENCE [STATUS] -- uncertain mutations are distinct from refusals
+    _refused_status=${3:-failed}
+    if [ -z "${3:-}" ] && [ -f "$TMP/action.status" ]; then
+        case $(cat "$TMP/action.status") in unconfirmed) _refused_status=unconfirmed ;; esac
+    fi
+    rpc_result "$1" "$(jq -cn --arg t "$2" --arg s "$_refused_status" '{content: [{type: "text", text: $t}], structuredContent:{status:$s,receipt:$t}, isError: true}')"
+}
 cmd_provide() {   # cmd_provide SECTION
     [ $# -eq 1 ] || refuse_in provide "one section: $(printf '%s' "$PROVIDE_SECTIONS" | sed 's/ /, /g')" >&2
     [ "$1" != system ] || system_state_names
     provide_main "$1"
 }
 
+
+provide_stop_worker() (   # PID -- a child we still own; stop descendants before their parent, then reap
+    kill -STOP "$1" 2>/dev/null || exit 0
+    if command -v pgrep >/dev/null 2>&1; then
+        for _child in $(pgrep -P "$1" 2>/dev/null); do
+            # A display recovery timer owns another session and must outlive this call.
+            [ "$(ps -o pgid= -p "$_child" 2>/dev/null)" != "$(ps -o pgid= -p "$1" 2>/dev/null)" ] || provide_stop_worker "$_child"
+        done
+    fi
+    kill -TERM "$1" 2>/dev/null || :
+    kill -CONT "$1" 2>/dev/null || :
+    sleep 0.05
+    kill -KILL "$1" 2>/dev/null || :
+    wait "$1" 2>/dev/null || :
+)
+
+provide_subscription() {   # one watcher per URI; duplicate subscribe is idempotent
+    case $3 in "spark-shell://$sec/rows") ;; spark-shell://system/rows/running) [ "$sec" = system ] || { rpc_error "$1" -32002 'no resource at that uri'; return; } ;; *) rpc_error "$1" -32002 'that resource does not support subscriptions'; return ;; esac
+    _subpid=$(awk -F '\t' -v u="$3" '$1 == u {print $2}' "$TMP/subscriptions")
+    if [ "$2" = resources/unsubscribe ]; then
+        [ -z "$_subpid" ] || [ "$_subpid" = - ] || { provide_stop_worker "$_subpid"; wait "$_subpid" 2>/dev/null || :; }
+        awk -F '\t' -v u="$3" '$1 != u' "$TMP/subscriptions" > "$TMP/subscriptions.new"
+        mv "$TMP/subscriptions.new" "$TMP/subscriptions"
+    elif [ -z "$_subpid" ]; then
+        WATCH_URI=$3; _subpid=-
+        if [ "$3" = spark-shell://system/rows/running ]; then
+            provide_watch system running 5>"$TMP/in" 3>&- 4<&- & _subpid=$!
+        elif [ "$sec" = system ]; then
+            _sum=$({ cksum < "$SYSTEM_CHECK"; } 2>/dev/null)
+            provide_watch_check "$_sum" 5>"$TMP/in" 3>&- 4<&- & _subpid=$!
+        else
+            case " $PROVIDE_WATCHED " in *" $sec "*) provide_watch "$sec" 5>"$TMP/in" 3>&- 4<&- & _subpid=$! ;; esac
+        fi
+        printf '%s\t%s\n' "$3" "$_subpid" >> "$TMP/subscriptions"
+    fi
+    SUBSCRIBED=''; [ ! -s "$TMP/subscriptions" ] || SUBSCRIBED=1
+    rpc_result "$1" '{}'
+    [ "$2" != resources/subscribe ] || [ -z "$POKE_HELD" ] || { POKE_HELD=''; provide_poked "$3"; }
+}
+provide_unwatch_all() {
+    while IFS="$TAB" read -r _uri _pid; do
+        [ "$_pid" = - ] || { provide_stop_worker "$_pid"; wait "$_pid" 2>/dev/null || :; }
+    done < "$TMP/subscriptions"
+}
+
+provide_input_portable() {   # recovery installations without Python: bounded POSIX framing, no extra resident process
+    LC_ALL=C; export LC_ALL
+    _buffer=''; _discard=''
+    while :; do
+        dd bs=4096 count=1 of="$TMP/input.chunk" 2>/dev/null || break
+        [ -s "$TMP/input.chunk" ] || break
+        # Shell variables cannot retain NUL. Replace it with an invalid JSON
+        # control byte, rather than silently changing a request into valid JSON.
+        _chunk=$(tr '\000' '\001' < "$TMP/input.chunk"; printf '.')
+        _chunk=${_chunk%.}
+        while [ -n "$_chunk" ]; do
+            case $_chunk in
+                *"$NL"*) _piece=${_chunk%%"$NL"*}; _chunk=${_chunk#*"$NL"}; _complete=1 ;;
+                *) _piece=$_chunk; _chunk=''; _complete='' ;;
+            esac
+            if [ -z "$_discard" ]; then
+                _buffer=$_buffer$_piece
+                if [ "${#_buffer}" -gt "$PROVIDE_LINE_MAX" ]; then _buffer=''; _discard=1; fi
+            fi
+            if [ -n "$_complete" ]; then
+                if [ -n "$_discard" ]; then fifo_put oversize; else provide_input_portable_line "$_buffer"; fi
+                _buffer=''; _discard=''
+            fi
+        done
+    done
+    if [ -n "$_discard" ]; then fifo_put oversize; elif [ -n "$_buffer" ]; then provide_input_portable_line "$_buffer"; fi
+    fifo_put eof
+}
+provide_input_portable_line() {
+    _in=$(printf '%s' "$1" | jq -c 'select(type=="object" and .jsonrpc=="2.0") | if .method=="tools/call" and has("id") then {call:.id} elif .method=="notifications/cancelled" then {cancel:.params.requestId} else empty end' 2>/dev/null) || _in=''
+    if [ -n "$_in" ]; then
+        _ci=$(printf '%s' "$_in" | jq -c 'if has("call") then .call else .cancel end')
+        _ck=$(printf '%s' "$_ci" | cksum | cut -d' ' -f1)
+        if printf '%s' "$_in" | jq -e 'has("call")' >/dev/null; then printf '%s' "$_ci" > "$TMP/pending.$_ck"
+        elif [ "$(cat "$TMP/pending.$_ck" 2>/dev/null)" = "$_ci" ]; then : > "$TMP/cancel.$_ck"; fifo_put "cancel $_ck"; return; fi
+    fi
+    fifo_put "in $1"
+}
+
+provide_close_authority() {   # the native host's reserved endpoint is never inherited by domain children
+    exec 9>&-
+    unset SPARK_SHELL_AUTH_FD
+}

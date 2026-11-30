@@ -1,5 +1,22 @@
 # Changelog
 
+## Unreleased
+
+- CLI plans retain typed arguments, validate the whole request and stop
+  on the first execution failure. Optional desktop context no longer
+  crowds out the user's request. Notes keep spaces and line breaks.
+- Protected MCP calls require one native authorization grant for their
+  exact arguments. A client name cannot authorize a call. Credentials
+  stay outside model discovery, command arguments and receipts.
+- MCP providers negotiate their lifecycle, validate schemas, bound input
+  and calls, report progress, cancel workers and release subscriptions.
+- Audio, brightness, display and IPv4 settings verify native state and
+  keep guarded recovery receipts. Undo preserves later changes; a failed
+  undo stays available. Keys, CLI and native controls share these paths.
+- Concurrent mutations, interrupted writes and stale locks have
+  regression coverage. Manual provider, planner and native audio proofs
+  use isolated environments.
+
 ## v0.176.3
 
 - Before the pad starts, a title shows close, minimize and fill. It no
