@@ -260,7 +260,10 @@ provide_files_call() {   # provide_files_call ID TOOL ARGUMENTS -- a step over a
         [ "$_fvs" = "$_fve" ] || { provide_refuse "$1" 'the file changed since this undo receipt; those changes are left alone'; return; }
     fi
     _fname=$(printf '%s' "${_ff##*/}" | scrub_text)
-    case $2 in files_rename|files_move|files_copy|files_trash) ! files_is_root "$_ff" || { provide_refuse "$1" "files: your home and a drive stay as they are"; return 0; } ;; esac
+    case $2 in files_rename|files_move|files_copy|files_trash)
+        ! files_is_root "$_ff" || { provide_refuse "$1" "files: your home and a drive stay as they are"; return 0; }
+        files_public_tree "$_ff" || { provide_refuse "$1" 'files: that folder contains private application state or host code'; return 0; } ;;
+    esac
     case $2 in
         files_open) files_open_text "$1" "$_ff" || files_open_with "$1" "$_ff" ;;
         files_play) files_call_play "$@" ;;
@@ -350,6 +353,7 @@ files_call_put() {   # files_call_put ID TOOL ARGUMENTS -- move or copy into ano
         case $_fth in
             keep) _fnk='file'; [ ! -d "$_ff" ] || _fnk=dir; _fnn=$(files_free "$_fd" "$_fnn" "$_fnk") ;;
             replace) _fone=$(files_ok "$_fd/$_fnn" any) || { provide_refuse "$1" "files: $_fnn there is not a file or a folder: it stays"; return 0; }
+                files_public_tree "$_fone" || { provide_refuse "$1" 'files: that folder contains private application state or host code'; return 0; }
                 _fo=$(files_trash "$_fone") || { provide_refuse "$1" "files: $_fo"; return 0; }; _fend=', the one there is in the trash' ;;
             *) provide_refuse "$1" "files: $_fnn already exists"; return 0 ;;
         esac

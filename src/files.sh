@@ -46,6 +46,16 @@ $_private
 PRIVATE
     return 0
 }
+files_public_tree() {   # a recursive mutation also covers descendants of this directory
+    files_public_path "$1" || return 1
+    [ -d "$1" ] || return 0
+    while IFS= read -r _fpp; do
+        case $_fpp in "$1"/*) return 1 ;; esac
+    done <<PRIVATE
+$_private
+PRIVATE
+    return 0
+}
 files_drives() {   # -> NAME<tab>MOUNT<tab>FREE per drive mounted now, each its own realpath
     [ "$OS" != Darwin ] && udisks_here || return 0
     storage_list | awk -F '\037' '$1 == "fs" && $5 != "" { print $2 "\t" $5 }' | while IFS="$TAB" read -r _dn _dm; do

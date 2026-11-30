@@ -34,6 +34,7 @@ trial_start() {   # trial_start PORT scale|mode|transform VALUE -- the change at
     trial_locked trial_apply "$@"
 }
 trial_apply() {   # trial_apply PORT KIND VALUE -- under the lock
+    trial_settle_now || return 1
     _tar=$(screen_find "$1"); _tap=$(printf '%s' "$_tar" | cut -f1)
     _tai=$(screen_ref "$(printf '%s' "$_tar" | cut -f2)" "$_tap") || refuse "that screen has no name $WM_NAME can be told"
     screen_setting "$_tap" "$2" "$3"   # _cmd
@@ -43,9 +44,8 @@ trial_apply() {   # trial_apply PORT KIND VALUE -- under the lock
         scale) _tab=$(printf '%s' "$_tar" | cut -f5) ;;
         *) _tab=$(printf '%s' "$_tar" | cut -f11); : "${_tab:=normal}" ;;
     esac
-    [ ! -s "$_trf" ] || trial_write >/dev/null || return 1   # a second change keeps the first: the person has seen it
     _tat=$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n'); _tas=$(trial_words "$2" "$3")
-    { printf '%s\n' "token$US$_tat" "port$US$_tap" "ref$US$_tai" "tried$US$_cmd" "said$US$_tas" "undo$US$2 $_tap $2=$_tab" "back$US$2 $_tab"; trial_was; } > "$TMP/trial"
+    { printf '%s\n' "token$US$_tat" "port$US$_tap" "ref$US$_tai" "identity$US$(screen_target_sum "$_tar")" "tried$US$_cmd" "said$US$_tas" "undo$US$2 $_tap $2=$_tab" "back$US$2 $_tab"; trial_was; } > "$TMP/trial"
     # the state, then the timer, then the change: cut short anywhere, what was there comes back
     trial_put < "$TMP/trial" 2>/dev/null || refuse "nothing can be noted in $XDG_RUNTIME_DIR, so no change is tried"
     trial_timer_start "$_tat"; printf '%s\n' "pid$US$_tti" >> "$TMP/trial"
@@ -63,8 +63,8 @@ trial_apply() {   # trial_apply PORT KIND VALUE -- under the lock
         trial_restore; echo 'the display recovery record could not be completed'; return 1;
     }
     layout_refit_soon screen
-    jq -cn --arg said "$_tas" --argjson s "$(trial_seconds)" --arg n "$_tap" \
-        '{said: $said, seconds: $s, keep: {name: "display_keep", arguments: {screen: $n}}, back: {name: "display_back", arguments: {screen: $n}}}' > "$TMP/screen.trial"
+    jq -cn --arg said "$_tas" --argjson s "$(trial_seconds)" --arg n "$_tap" --arg trial "$_tat" \
+        '{said: $said, seconds: $s, keep: {name: "display_keep", arguments: {screen: $n, trial:$trial}}, back: {name: "display_back", arguments: {screen: $n, trial:$trial}}}' > "$TMP/screen.trial"
     echo "$_tap $_tas, back in $(trial_seconds) seconds unless kept"
 }
 trial_in_use() {   # trial_in_use ROW KIND VALUE -> 0 when the screen has it already
@@ -88,8 +88,9 @@ trial_words() {   # trial_words KIND VALUE -> 1920x1080 60 Hz, scale 150%, turne
 trial_was() {   # -> a was line a screen on
     screen_rows | awk -F '\t' -v OFS='\t' '$3 == "on" { print $1, $2, ($4 == "" ? "-" : $4), $5, ($11 == "" ? "normal" : $11), $6, $7 }' \
         | while IFS="$TAB" read -r _twn _twi _twm _tws _twt _twx _twy; do
+            _twidentity=$(screen_target_sum "$_twn$TAB$_twi")
             _twi=$(screen_ref "$_twi" "$_twn") || continue
-            printf '%s\n' "was$US$_twn$US$_twi$US$_twm$US$_tws$US$_twt$US$_twx$US$_twy"
+            printf '%s\n' "was$US$_twn$US$_twi$US$_twm$US$_tws$US$_twt$US$_twx$US$_twy$US$_twidentity"
         done
 }
 trial_timer_start() {   # trial_timer_start TOKEN -- _tti its pid: its own session, no wire of the provider's held open
@@ -113,7 +114,7 @@ trial_restore() {   # undo only the fields this trial changed, and only while th
     _trkind=${_tried%% *}; _trvalue=${_tried#* }; _trbefore=${_back#* }
     read_once_end
     _trrow=$(screen_find "$_trp")
-    [ -n "$_trrow" ] && [ "$(screen_ref "$(printf '%s' "$_trrow" | cut -f2)" "$_trp")" = "$(trial_get ref)" ] || { echo 'the screen is no longer connected; recovery is unconfirmed'; return 1; }
+    [ -n "$_trrow" ] && [ "$(screen_target_sum "$_trrow")" = "$(trial_get identity)" ] || { echo 'the screen is no longer connected; recovery is unconfirmed'; return 1; }
     if ! trial_in_use "$_trrow" "$_trkind" "$_trbefore"; then
         trial_in_use "$_trrow" "$_trkind" "$_trvalue" || { echo 'the display changed since this trial; those changes are preserved'; return 1; }
         screen_send "$(trial_get ref)" "$_trp" "$_back" || { echo 'the display refused recovery; the trial record is retained'; return 1; }
@@ -123,12 +124,13 @@ trial_restore() {   # undo only the fields this trial changed, and only while th
     # A turn can reposition other screens. Restore just those positions, comparing
     # each with its recorded post-change position; unrelated mode/scale edits stay.
     _trfailed=''
-    while IFS="$US" read -r _trk _trn _tri _trm _trs _trt _trx _try; do
+    while IFS="$US" read -r _trk _trn _tri _trm _trs _trt _trx _try _tridentity; do
         [ "$_trk" = was ] || continue
         _tra=$(awk -F '\037' -v n="$_trn" '$1 == "after" && $2 == n {print $7 "\t" $8}' "$_trf")
         [ -n "$_tra" ] && [ "$_tra" != "$_trx$TAB$_try" ] || continue
         read_once_end
         _trr=$(screen_find "$_trn")
+        [ "$(screen_target_sum "$_trr")" = "$_tridentity" ] || { _trfailed=1; continue; }
         _trnow=$(printf '%s' "$_trr" | cut -f6,7)
         [ "$_trnow" != "$_trx$TAB$_try" ] || continue
         if [ "$_trnow" != "$_tra" ]; then _trfailed=1; continue; fi
@@ -143,34 +145,36 @@ trial_restore() {   # undo only the fields this trial changed, and only while th
 trial_write() {   # under the lock: persist only a trial the native compositor still confirms
     _twtried=$(trial_get tried)
     read_once_end
+    [ "$(screen_target_sum "$(screen_find "$(trial_get port)")")" = "$(trial_get identity)" ] || { echo 'the display target changed; the trial is not kept'; return 1; }
     trial_in_use "$(screen_find "$(trial_get port)")" "${_twtried%% *}" "${_twtried#* }" || { echo 'the display changed since this trial; inspect it before keeping it'; return 1; }
-    while IFS="$US" read -r _twk _twa _twb _twc _twd _twe; do
-        case $_twk:$_twa in keep:screen) screen_save "$_twb" "$_twc" "$_twd" "$_twe" || return 1 ;; keep:place) screen_place_save "$_twb" "$_twc" "$_twd" || return 1 ;; esac
-    done < "$_trf"
+    screen_trial_save "$_trf" || return 1
     trial_end
-    login_screens_follow
+    login_screens_follow || return 1
     layout_refit_soon screen
 }
+
 trial_end() {   # under the lock: the state gone, its timer with it
     _tep=$(trial_get pid); _tet=$(trial_get token); rm -f "$_trf"
     case $_tep in ''|*[!0-9]*|"$$") return 0 ;; esac   # never itself
     if { tr '\0' '\n' < "/proc/$_tep/cmdline"; } 2>/dev/null | grep -qxF -- "$_tet"; then kill "$_tep" 2>/dev/null || :; fi   # this trial's, by its token; with no /proc it ends by itself and finds nothing
     return 0
 }
-trial_settle() {   # a change made another way while one is tried keeps that one first
+trial_settle() {   # a new mutation cannot implicitly authorize a pending trial
     _tsf=$(trial_file) && [ -s "$_tsf" ] || return 0
     trial_locked trial_settle_now
 }
-trial_settle_now() { [ ! -s "$_trf" ] || trial_write; }
-trial_answer() {   # trial_answer keep|back PORT -- the person's word on the one being tried
+trial_settle_now() { [ ! -s "$_trf" ] || { echo 'a display trial is pending: explicitly keep it or go back before another change'; return 1; }; }
+trial_answer() {   # trial_answer keep|back PORT TOKEN -- the person's word on this exact trial
     trial_locked trial_answer_now "$@"
 }
 trial_answer_now() {
     [ -s "$_trf" ] && [ "$(trial_get port)" = "$2" ] || { echo "nothing is being tried on $2: it was kept, or it went back"; return 1; }
+    [ -n "${3:-}" ] && [ "$(trial_get token)" = "$3" ] || { echo 'that display trial is no longer current; inspect the screen again'; return 1; }
     if [ "$1" = back ]; then trial_restore || return 1; echo "$2 is back as it was"; return 0; fi
     _tns=$(trial_get said); _tnu=$(trial_get undo)
     _tnport=$(trial_get port); _tnidentity=$(screen_find "$_tnport" | cut -f2)
     _tntoken=$(receipt_begin display "$(jq -cn --arg port "$_tnport" --arg identity "$_tnidentity" '{port:$port,identity:$identity}')" "$(jq -cn --arg command "$(trial_get back)" '{command:$command}')" '{}') || return 1
+    printf 'unconfirmed\n' > "$TMP/action.status"
     trial_write > "$TMP/trial.said" || { cat "$TMP/trial.said"; return 1; }
     _tnguard=$(screen_guard) && receipt_finish "$_tntoken" "$(jq -cn --arg guard "$_tnguard" '{guard:$guard}')" || { echo 'display kept, but its recovery record is unconfirmed'; return 1; }
     tool_call_json display_restore "$_tntoken" > "$TMP/screen.undo"

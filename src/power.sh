@@ -332,7 +332,7 @@ panel_act_display() {   # the display steps: the idle and lock minutes, the save
         restore) display_locked screen_restore "$_arg" ;;
         scale|mode|transform) if provide_person_ok; then screen_action "$_a" "$_arg" try; else screen_action "$_a" "$_arg"; fi ;;
         position|place|screen-on|screen-off|main) screen_action "$_a" "$_arg" ;;
-        keep|back) trial_answer "$_a" "$_arg" ;;
+        keep|back) trial_answer "$_a" "${_arg%% *}" "${_arg##* trial=}" ;;
         *) echo "$_a is not something display does"; return 1 ;;
     esac
 }

@@ -213,6 +213,7 @@ screen_find() {   # prefer an exact port; a descriptive reference must identify 
         n != "" && index(tolower($2),n) > 0 {candidate=$0; nc++}
         END {if (ne == 1) print exact; else if (ne == 0 && nc == 1) print candidate; else exit 1}'
 }
+screen_target_sum() { printf '%s\n' "$1" | cut -f1,2 | cksum; }   # raw identity, even when compositor commands must use its port
 screen_id_refused() {   # screen_id_refused PORT -> the id that port's screen has, where it is refused: a line by it, from before, would win over the port's at the next login
     _sir=$(screen_rows | awk -F '\t' -v n="$1" '$1 == n { print $2; exit }')
     [ -z "$_sir" ] || screen_id_ok "$_sir" || printf '%s' "$_sir"
@@ -281,6 +282,22 @@ screen_main_save_locked() {   # screen_main_save REF -- the main screen in scree
       printf '%s\n' "$SCREEN_MAIN_MARK"; wm_main_screen_lines "$1"; } > "$TMP/screens.next" || return 1
     screen_config_commit
 }
+screen_trial_save() { locked "$SCREENS_CONF.lock" screens 5 screen_trial_save_locked "$@"; }
+screen_trial_save_locked() {   # all trial fields become one atomic, guarded configuration write
+    screen_config_read || return 1
+    cp "$TMP/screens.source" "$TMP/trial.config" || return 1
+    (
+        SCREENS_CONF=$TMP/trial.config
+        while IFS="$US" read -r _twk _twa _twb _twc _twd _twe; do
+            case $_twk:$_twa in
+                keep:screen) screen_save "$_twb" "$_twc" "$_twd" "$_twe" || exit 1 ;;
+                keep:place) screen_place_save "$_twb" "$_twc" "$_twd" || exit 1 ;;
+            esac
+        done < "$1"
+    ) || return 1
+    cp "$TMP/trial.config" "$TMP/screens.next" || return 1
+    screen_config_commit
+}
 screen_main() { [ -f "$SCREENS_CONF" ] && wm_main_screen_of "$SCREENS_CONF"; }   # -> the main screen's id, as screens.conf names it; nothing when none is set (sway's order decides)
 screen_beside_again() {   # screen_beside_again REF -- the screens placed beside REF, and REF beside another, placed again (a turn changed its width)
     [ -f "$SCREENS_CONF" ] || return 0
@@ -292,7 +309,7 @@ screen_beside_again() {   # screen_beside_again REF -- the screens placed beside
         [ -n "$_bn" ] && [ -n "$_bon" ] || continue
         printf '%s\t%s\t%s\n' "$_bn" "$_bs" "$_bon"
     done > "$TMP/beside"
-    while IFS="$TAB" read -r _bn _bs _bon; do ( layout_screen "$_bn" "$_bs" "$_bon" ) >/dev/null 2>&1 || :; done < "$TMP/beside"   # its own shell: the turn's receipt stays the turn's
+    while IFS="$TAB" read -r _bn _bs _bon; do ( layout_screen "$_bn" "$_bs" "$_bon" ) > "$TMP/beside.said" 2>&1 || { cat "$TMP/beside.said"; return 1; }; done < "$TMP/beside"   # its own shell: the turn's receipt stays the turn's
 }
 
 screen_confirm() {   # PORT COMMAND -- native readback of the field we changed

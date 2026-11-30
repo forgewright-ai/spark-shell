@@ -35,6 +35,9 @@ class Network(unittest.TestCase):
         self.mock = patch.object(network, "native", self.native)
         self.mock.start()
         self.addCleanup(self.mock.stop)
+        policy = patch.object(network, "applied_policy", lambda *_: {key: self.live[key] for key in ("ipv4.method", "ipv4.ignore-auto-dns")})
+        policy.start()
+        self.addCleanup(policy.stop)
         sockets = patch.object(Path, "is_socket", return_value=False)
         sockets.start()
         self.addCleanup(sockets.stop)
@@ -93,6 +96,20 @@ class Network(unittest.TestCase):
         self.assertGreaterEqual(reads, 2)
         self.assertIn("undo", result)
         self.assertEqual(self.live["ipv4.addresses"], "192.0.2.8/24")
+
+    def test_noop_reapply_cannot_confirm_removed_gateway_or_automatic_policy(self):
+        real = self.native
+        def noop(*args):
+            return "" if args[:2] == ("device", "reapply") else real(*args)
+        for action, values in (("address", ["192.0.2.8/24", "none"]), ("dns", ["auto"]), ("auto", [])):
+            with self.subTest(action=action):
+                self.settings = dict(zip(network.FIELDS, ("manual", "192.0.2.8/24", "192.0.2.1", "192.0.2.53", "yes")))
+                self.live = self.settings.copy()
+                before = self.settings.copy()
+                with patch.object(network, "native", noop), self.assertRaisesRegex(network.Refused, "previous settings restored"):
+                    network.run(self.folder, action, "eth0", values)
+                self.assertEqual(self.settings, before)
+                self.assertEqual(self.live, before)
 
     def test_reapply_failure_restores_profile_and_live_settings(self):
         self.fail_reapply = True
@@ -385,6 +402,16 @@ elif a[:3] == ["connection","modify","uuid"]: p.write_text(json.dumps(dict(zip(a
 elif a[:2] == ["device","reapply"]: pass
 else: sys.exit(1)
 '''}
+            # The native manager is a fixture here, including applied policy.
+            # The separate namespace proof exercises the real GIO/D-Bus read.
+            programs["python3"] = "#!" + sys.executable + "\n" + '''import importlib.util,json,os,sys
+from pathlib import Path
+if len(sys.argv)>1 and sys.argv[1].endswith('/lib/network.py'):
+ spec=importlib.util.spec_from_file_location('fixture_network',sys.argv[1]); module=importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
+ module.applied_policy=lambda *_: {key:json.loads((Path(os.environ['NETWORK_TEST_ROOT'])/'profile.json').read_text())[key] for key in ('ipv4.method','ipv4.ignore-auto-dns')}
+ sys.argv=sys.argv[1:]; sys.exit(module.main())
+os.execv(sys.executable,[sys.executable,*sys.argv[1:]])
+'''
             for name, content in programs.items():
                 path = bin_dir / name
                 path.write_text(content)

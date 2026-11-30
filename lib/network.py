@@ -64,6 +64,77 @@ def write(uuid, values):
     native(*args)
 
 
+def applied_policy(device, uuid):
+    """Read the device's applied policy, not just its saved profile.
+
+    GIO is already a dependency of NetworkManager. GetAppliedConnection
+    returns no secrets; query only the UUID and the two IPv4 policy fields.
+    The D-Bus call has its own timeout, including for the direct CLI path.
+    """
+    import ctypes as c
+    import ctypes.util
+    objects = []
+    variants = []
+    try:
+        gio = c.CDLL(ctypes.util.find_library("gio-2.0") or "libgio-2.0.so.0")
+        glib = c.CDLL(ctypes.util.find_library("glib-2.0") or "libglib-2.0.so.0")
+        gobject = c.CDLL(ctypes.util.find_library("gobject-2.0") or "libgobject-2.0.so.0")
+        ptr, string, integer = c.c_void_p, c.c_char_p, c.c_int
+        signatures = (
+            (gio, "g_bus_get_sync", ptr, [integer, ptr, ptr]),
+            (gio, "g_dbus_connection_call_sync", ptr, [ptr, string, string, string, string, ptr, ptr, integer, integer, ptr, ptr]),
+            (glib, "g_variant_new_uint32", ptr, [c.c_uint32]),
+            (glib, "g_variant_new_tuple", ptr, [c.POINTER(ptr), c.c_size_t]),
+            (glib, "g_variant_get_child_value", ptr, [ptr, c.c_size_t]),
+            (glib, "g_variant_lookup_value", ptr, [ptr, string, string]),
+            (glib, "g_variant_get_string", string, [ptr, ptr]),
+            (glib, "g_variant_get_boolean", integer, [ptr]),
+            (glib, "g_variant_unref", None, [ptr]),
+            (gobject, "g_object_unref", None, [ptr]),
+        )
+        for lib, name, result, args in signatures:
+            function = getattr(lib, name)
+            function.restype, function.argtypes = result, args
+        bus = gio.g_bus_get_sync(1, None, None)
+        if not bus:
+            raise Refused("the applied network policy could not be read")
+        objects.append(bus)
+        path = native("-g", "GENERAL.DBUS-PATH", "device", "show", device)
+        if not re.fullmatch(r"/org/freedesktop/NetworkManager/Devices/[0-9]+", path):
+            raise Refused("the native interface has no stable D-Bus path")
+        params = glib.g_variant_new_tuple((ptr * 1)(glib.g_variant_new_uint32(0)), 1)
+        reply = gio.g_dbus_connection_call_sync(bus, b"org.freedesktop.NetworkManager", path.encode(),
+            b"org.freedesktop.NetworkManager.Device", b"GetAppliedConnection", params, None, 0, 5000, None, None)
+        if not reply:
+            raise Refused("the applied network policy could not be read")
+        variants.append(reply)
+        settings = glib.g_variant_get_child_value(reply, 0)
+        variants.append(settings)
+
+        def field(section, key, kind):
+            group = glib.g_variant_lookup_value(settings, section, b"a{sv}")
+            if not group:
+                raise Refused("the applied network policy is incomplete")
+            variants.append(group)
+            value = glib.g_variant_lookup_value(group, key, kind)
+            if not value:
+                return False if kind == b"b" else ""
+            variants.append(value)
+            return bool(glib.g_variant_get_boolean(value)) if kind == b"b" else glib.g_variant_get_string(value, None).decode()
+
+        if field(b"connection", b"uuid", b"s") != uuid:
+            raise Refused("the applied network connection changed")
+        return {"ipv4.method": field(b"ipv4", b"method", b"s"),
+                "ipv4.ignore-auto-dns": "yes" if field(b"ipv4", b"ignore-auto-dns", b"b") else "no"}
+    except (OSError, AttributeError, ValueError) as exc:
+        raise Refused("the applied network policy could not be read") from exc
+    finally:
+        for value in reversed(variants):
+            glib.g_variant_unref(value)
+        for value in objects:
+            gobject.g_object_unref(value)
+
+
 def verify(device, uuid, expected):
     """Wait for asynchronous native reapply, while refusing a changed target."""
     deadline = time.monotonic() + VERIFY_SECONDS
@@ -74,14 +145,17 @@ def verify(device, uuid, expected):
             raise Refused("the native connection changed during verification")
         live = {key: native("--escape", "no", "-g", key, "device", "show", device)
                 for key in ("IP4.ADDRESS", "IP4.GATEWAY", "IP4.DNS")}
+        policy = applied_policy(device, uuid)
         reason = ""
         addresses = entries(live["IP4.ADDRESS"])
         if not addresses or not entries(expected["ipv4.addresses"]).issubset(addresses):
             reason = "the live IPv4 address could not be confirmed"
-        elif expected["ipv4.gateway"] and expected["ipv4.gateway"] not in entries(live["IP4.GATEWAY"]):
+        elif expected["ipv4.method"] == "manual" and entries(expected["ipv4.gateway"]) != entries(live["IP4.GATEWAY"]):
             reason = "the live IPv4 gateway could not be confirmed"
-        elif expected["ipv4.ignore-auto-dns"] == "yes" and entries(expected["ipv4.dns"]) != entries(live["IP4.DNS"]):
+        elif (expected["ipv4.ignore-auto-dns"] == "yes" or expected["ipv4.method"] == "manual") and entries(expected["ipv4.dns"]) != entries(live["IP4.DNS"]):
             reason = "the live IPv4 DNS servers could not be confirmed"
+        elif any(expected[key] != value for key, value in policy.items()):
+            reason = "the applied IPv4 method or DNS policy could not be confirmed"
         if profile(device) != uuid or read(uuid) != expected:
             raise Refused("the native connection changed during verification")
         if not reason:

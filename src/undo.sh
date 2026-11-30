@@ -246,7 +246,9 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
             echo "$3"; return 0 ;;
         display:keep|display:back)
             provide_person_ok || { echo "display $2 needs the person who sees the screen"; return 1; }
-            screen_port_ok "${3:-}" || { echo "display $2 takes a connected screen"; return 1; }
+            _trial_port=${3%% *}; _trial_token=${3#* trial=}
+            screen_port_ok "$_trial_port" && [ "${#_trial_token}" = 16 ] || { echo "display $2 takes a connected screen and its trial token"; return 1; }
+            case $_trial_token in *[!0-9a-f]*) echo 'invalid display trial token'; return 1 ;; esac
             printf '%s\n' "$3"; return 0 ;;
         clock:format|clock:week|clock:zone)
             time_valid "$2" "${3:-}" || { echo "invalid time $2"; return 1; }

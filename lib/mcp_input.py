@@ -79,7 +79,7 @@ def clear_stale(lock):
         os.unlink(lock + ".clear")
 
 
-def put(folder, line):
+def write_fifo(folder, line):
     lock = folder + "/in.lock"
     deadline = time.monotonic() + 5
     while True:
@@ -102,6 +102,48 @@ def put(folder, line):
         os.unlink(lock)
 
 
+class Outbox:
+    """A bounded writer in this reader process; credential bytes stay in memory."""
+    def __init__(self, folder):
+        import queue
+        import threading
+        self.folder = folder
+        self.queue = queue.Queue()
+        self.lock = threading.Lock()
+        self.bytes = 0
+        self.writer = threading.Thread(target=self.run, daemon=True)
+        self.writer.start()
+
+    def put(self, line):
+        # Match the native host's 2 MiB outbox; also bound tiny-message count.
+        charge = max(4096, len(line) + 1)
+        with self.lock:
+            if self.bytes + charge > 2 * 1024 * 1024:
+                raise OSError("input queue is full")
+            self.bytes += charge
+        self.queue.put((line, charge))
+
+    def run(self):
+        try:
+            while True:
+                item = self.queue.get()
+                if item is None:
+                    self.queue.task_done()
+                    return
+                line, charge = item
+                write_fifo(self.folder, line)
+                with self.lock:
+                    self.bytes -= charge
+                self.queue.task_done()
+        except (OSError, TimeoutError):
+            stop_provider()
+            os._exit(1)
+
+    def finish(self):
+        self.queue.put(None)
+        self.writer.join()
+
+
 def finite_number(text):
     value = float(text)
     if not math.isfinite(value):
@@ -109,27 +151,35 @@ def finite_number(text):
     return value
 
 
-def dispatch(folder, raw, seen):
+def dispatch(folder, raw, seen, outbox):
     try:
         message = json.loads(raw.decode("utf-8"), parse_float=finite_number, parse_constant=lambda _: (_ for _ in ()).throw(ValueError()))
         raw = compact(message)   # reject unpaired surrogates before registering an ID
     except (ValueError, RecursionError):
-        put(folder, b"in !")   # invalid bytes must not become valid after a shell drops NULs
+        outbox.put(b"in !")   # invalid bytes must not become valid after a shell drops NULs
         return
     if not isinstance(message, dict) or message.get("jsonrpc") != "2.0":
-        put(folder, b"in " + raw)
+        outbox.put(b"in " + raw)
         return
     method = message.get("method")
+    if method is None and "id" in message:
+        try:
+            if compact(message["id"]) == read(folder + "/call.ask-id"):
+                write(folder + "/call.answer.new", raw)
+                os.replace(folder + "/call.answer.new", folder + "/call.answer")
+                return
+        except OSError:
+            pass
     if isinstance(method, str) and "id" in message and valid_id(message["id"]):
         identity = compact(message["id"])
         if identity in seen:
-            put(folder, b"duplicate " + compact(message["id"]))
+            outbox.put(b"duplicate " + compact(message["id"]))
             return
         seen[identity] = str(len(seen) + 1)
     if method in ("tools/call", "resources/read") and valid_id(message.get("id")):
         token = seen[compact(message["id"])]
         write(folder + "/pending." + token, compact(message["id"]))
-        put(folder, b"call " + token.encode() + b" " + raw)
+        outbox.put(b"call " + token.encode() + b" " + raw)
         return
     elif method == "notifications/cancelled" and "id" not in message:
         params = message.get("params")
@@ -146,7 +196,7 @@ def dispatch(folder, raw, seen):
                             write(folder + "/bt.cancel")
                     except (OSError, ValueError):
                         pass
-                    put(folder, b"cancel " + token.encode())
+                    outbox.put(b"cancel " + token.encode())
                     return
             except OSError:
                 pass
@@ -160,12 +210,13 @@ def dispatch(folder, raw, seen):
             return
         except OSError:
             pass
-    put(folder, b"in " + raw)
+    outbox.put(b"in " + raw)
 
 
 def main():
     folder, limit = sys.argv[1], int(sys.argv[2])
     seen = {}
+    outbox = Outbox(folder)
     while True:
         raw = sys.stdin.buffer.readline(limit + 1)
         if not raw:
@@ -173,12 +224,24 @@ def main():
         if len(raw) > limit:
             while raw and not raw.endswith(b"\n"):
                 raw = sys.stdin.buffer.readline(limit + 1)
-            put(folder, b"oversize")
+            outbox.put(b"oversize")
             continue
-        dispatch(folder, raw.rstrip(b"\n"), seen)
+        dispatch(folder, raw.rstrip(b"\n"), seen, outbox)
     if os.path.exists(folder + "/bt.sock"):
         write(folder + "/bt.cancel")
-    put(folder, b"eof")
+    outbox.put(b"eof")
+    outbox.finish()
+
+
+def stop_provider():
+    import signal
+    # Watchers also hold the FIFO open. End the provider so its EXIT trap
+    # reaps them when this reader cannot deliver input or EOF.
+    if provider > 1 and os.getppid() == provider:
+        try:
+            os.kill(provider, signal.SIGTERM)
+        except ProcessLookupError:
+            pass
 
 
 if __name__ == "__main__":
@@ -186,12 +249,5 @@ if __name__ == "__main__":
     try:
         main()
     except (OSError, TimeoutError):
-        import signal
-        # Watchers also hold the FIFO open. End the provider so its EXIT trap
-        # reaps them when this reader cannot deliver EOF.
-        if provider > 1 and os.getppid() == provider:
-            try:
-                os.kill(provider, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
+        stop_provider()
         sys.exit(1)

@@ -12,6 +12,10 @@
   expose hidden folders, internal state or the host programs.
 - MCP providers negotiate their lifecycle, validate schemas, bound input
   and calls, report progress, cancel workers and release subscriptions.
+  Queued input cannot delay cancellation, and native preflight shares the
+  operation deadline. Display confirmations bind the exact trial; another
+  mutation cannot implicitly approve it. Recursive file operations preserve
+  the same private boundaries as direct reads.
 - Audio, brightness, display and IPv4 settings verify native state and
   keep guarded recovery receipts. Undo preserves later changes; a failed
   undo stays available. Keys, CLI and native controls share these paths.

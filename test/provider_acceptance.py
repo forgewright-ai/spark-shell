@@ -69,6 +69,35 @@ class Providers(unittest.TestCase):
     def provider(self, section, *requests, program=PROGRAM):
         packets = [rpc(0, "initialize", protocolVersion="2025-06-18", capabilities={"elicitation":{}}, clientInfo={"name":"test","version":"0"}),
                    {"jsonrpc":"2.0","method":"notifications/initialized"}] + list(requests)
+        if any('result' in packet and str(packet.get('id', '')).startswith('ask-') for packet in packets):
+            # A client answers only after receiving the server's question.
+            process = subprocess.Popen(['sh', str(program), 'provide', section], env=self.env,
+                text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            messages = queue.Queue()
+            replies = {}
+            reader = threading.Thread(target=lambda: [messages.put(json.loads(line)) for line in process.stdout], daemon=True)
+            reader.start()
+            try:
+                for packet in packets:
+                    if 'result' in packet:
+                        while packet['id'] not in replies:
+                            reply = messages.get(timeout=10)
+                            if 'id' in reply:
+                                replies[reply['id']] = reply
+                        self.assertEqual(replies[packet['id']]['method'], 'elicitation/create')
+                    process.stdin.write(json.dumps(packet)+'\n'); process.stdin.flush()
+                process.stdin.close()
+                process.wait(timeout=20); reader.join(timeout=2)
+                while not messages.empty():
+                    reply = messages.get_nowait()
+                    if 'id' in reply:
+                        replies[reply['id']] = reply
+                self.assertEqual(process.returncode, 0)
+                return replies
+            finally:
+                if process.poll() is None:
+                    process.terminate(); process.wait(timeout=15)
+                process.stdin.close(); process.stdout.close()
         result = subprocess.run(["sh", str(program), "provide", section], env=self.env,
                                 input="".join(json.dumps(p) + "\n" for p in packets),
                                 text=True, capture_output=True, timeout=45)
@@ -1223,6 +1252,36 @@ if files_public_path "$HOME/private.txt"; then exit 1; fi
         result = subprocess.run(['sh','-c',script,'sh',str(REPO)],env=self.env,capture_output=True,text=True,timeout=5)
         self.assertEqual(result.returncode,0,result.stderr)
 
+    def test_recursive_mutations_cannot_relocate_private_subtrees(self):
+        self.env['SPARK_SHELL_NO_UDISKS'] = '1'
+        bundle = self.home.resolve() / 'bundle'
+        config = bundle / 'config'
+        config.mkdir(parents=True)
+        self.env['XDG_CONFIG_HOME'] = str(config)
+        (config / 'private.txt').write_text('synthetic private fixture\n')
+        destination = self.home.resolve() / 'copies'
+        destination.mkdir()
+        incoming = self.home.resolve() / 'incoming/bundle'
+        incoming.mkdir(parents=True)
+        (incoming / 'public.txt').write_text('ordinary document\n')
+        packets = [rpc(0,'initialize',protocolVersion='2025-06-18',capabilities={'roots':{}},clientInfo={'name':'test','version':'0'}),
+                   {'jsonrpc':'2.0','method':'notifications/initialized'},
+                   {'jsonrpc':'2.0','id':'roots','result':{'roots':[{'uri':self.home.as_uri()}]}}]
+        packets += [call(1,'files_copy',path=str(bundle),to=str(destination)),
+                    call(2,'files_move',path=str(bundle),to=str(destination)),
+                    call(3,'files_rename',path=str(bundle),name='renamed'),
+                    call(4,'files_trash',path=str(bundle)),
+                    call(5,'files_copy',path=str(incoming),to=str(self.home.resolve()),there='replace'),
+                    call(6,'files_copy',path=str(incoming),to=str(destination))]
+        result = subprocess.run([str(PROGRAM),'provide','files'],env=self.env,
+            input=''.join(json.dumps(p)+'\n' for p in packets),text=True,capture_output=True,timeout=30)
+        replies = {p['id']:p['result'] for p in map(json.loads,result.stdout.splitlines()) if 'result' in p}
+        self.assertTrue(all(replies[i]['isError'] for i in range(1,6)), replies)
+        self.assertFalse(replies[6]['isError'], replies)
+        self.assertTrue((config/'private.txt').is_file())
+        self.assertFalse((destination/'bundle/config').exists())
+        self.assertNotIn('synthetic private fixture',result.stdout)
+
     def test_legacy_planner_cannot_reach_native_only_operations(self):
         script = r'''set -eu
 . "$1/src/ask.sh"
@@ -1409,12 +1468,12 @@ al_write 1
         from mcp_client import Consent
         consent = Consent()
         self.addCleanup(consent.close)
-        consent.approve(2, "display_keep", {"screen":"DP-2"})
-        consent.approve(3, "display_keep", {"screen":"DP-1"})
+        consent.approve(2, "display_keep", {"screen":"DP-2","trial":"0"*16})
+        consent.approve(3, "display_keep", {"screen":"DP-1","trial":"0"*16})
         packets = [rpc(0,"initialize",protocolVersion="2025-06-18",capabilities={},clientInfo={"name":"untrusted-label","version":"0"}),
                    {"jsonrpc":"2.0","method":"notifications/initialized"},
-                   call(1,"display_keep",screen="DP-1"), call(2,"display_keep",screen="DP-1"),
-                   call(3,"display_keep",screen="DP-1"), call(3,"display_keep",screen="DP-1"), call(4,"display_keep",screen="DP-1")]
+                   call(1,"display_keep",screen="DP-1",trial="0"*16), call(2,"display_keep",screen="DP-1",trial="0"*16),
+                   call(3,"display_keep",screen="DP-1",trial="0"*16), call(3,"display_keep",screen="DP-1",trial="0"*16), call(4,"display_keep",screen="DP-1",trial="0"*16)]
         process = consent.spawn([str(PROGRAM),"provide","display"], self.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         out, err = process.communicate("".join(json.dumps(p)+"\n" for p in packets), timeout=20)
         self.assertEqual(process.returncode,0,err)
@@ -1657,7 +1716,7 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
 REPO=$1; TMP=$HOME
 . "$REPO/src/dialog.sh"
 . "$REPO/src/mcp.sh"
-fifo_put() { printf '%s\\n' "$1"; }
+provide_input_put() { printf '%s\\n' "$1"; }
 while IFS= read -r line; do provide_input_portable_line "$line"; done
 '''
         invalid = [1.25, True, None, {}, 9007199254740992]
@@ -1686,6 +1745,76 @@ while IFS= read -r line; do provide_input_portable_line "$line"; done
         framing.clear_stale(str(lock))
         self.assertFalse(lock.exists())
         self.assertFalse(clearing.exists())
+
+    def test_input_queue_is_bounded_and_consumed_space_is_reused(self):
+        spec = importlib.util.spec_from_file_location('mcp_input', REPO / 'lib/mcp_input.py')
+        framing = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(framing)
+        release = threading.Event()
+        with patch.object(framing, 'write_fifo', side_effect=lambda *_: release.wait()):
+            outbox = framing.Outbox(str(self.home))
+            try:
+                for _ in range(512):
+                    outbox.put(b'in {}')
+                with self.assertRaises(OSError):
+                    outbox.put(b'in {}')
+                self.assertEqual(outbox.bytes, 2 * 1024 * 1024)
+                self.assertFalse(list(self.home.glob('input.*')), 'no input or credentials persisted')
+                release.set(); outbox.queue.join()
+                outbox.put(b'in {}'); outbox.queue.join()
+                self.assertEqual(outbox.bytes, 0)
+            finally:
+                release.set(); outbox.finish()
+
+    def test_queued_input_does_not_delay_cancellation_and_preflight_is_timed(self):
+        state = self.sound_fixture()
+        fixture = self.home / 'bin/wpctl'
+        code = fixture.read_text().replace('import json,os,pathlib,sys', 'import json,os,pathlib,sys,time')
+        code = code.replace("if a[0]=='status':", "if (s.get('probe') and a[0]=='get-volume') or (not s.get('probe') and a[0]=='set-volume'):\n (p.parent/'probe.pid').write_text(str(os.getpid()))\n time.sleep(8)\nif a[0]=='status':")
+        fixture.write_text(code)
+        marker = self.home / 'probe.pid'
+        for portable, probe in ((False, False), (True, False), (False, True), (True, True)):
+            with self.subTest(portable=portable, probe=probe):
+                marker.unlink(missing_ok=True)
+                state.write_text(json.dumps({'level':70,'muted':False,'probe':False}))
+                wrapper = self.home / 'bin/python3'
+                if portable:
+                    wrapper.write_text('#!/bin/sh\ncase "$*" in *authorization.py*available*) exit 1;; esac\nexec ' + sys.executable + ' "$@"\n')
+                    wrapper.chmod(0o700)
+                else:
+                    wrapper.unlink(missing_ok=True)
+                process = subprocess.Popen([str(PROGRAM),'provide','out'], env=dict(self.env,SPARK_SHELL_CALL_TIMEOUT='2' if probe else '10'),
+                    text=True,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
+                messages = queue.Queue()
+                reader = threading.Thread(target=lambda: [messages.put(json.loads(line)) for line in process.stdout], daemon=True)
+                reader.start()
+                def send(packet):
+                    process.stdin.write(json.dumps(packet)+'\n'); process.stdin.flush()
+                try:
+                    send(rpc(0,'initialize',protocolVersion='2025-06-18',capabilities={},clientInfo={'name':'test','version':'0'}))
+                    self.assertEqual(messages.get(timeout=10)['id'], 0)
+                    state.write_text(json.dumps({'level':70,'muted':False,'probe':probe}))
+                    send({'jsonrpc':'2.0','method':'notifications/initialized'})
+                    send(call(1,'out_level',level=30))
+                    until = time.monotonic()+5
+                    while not marker.exists() and time.monotonic()<until:
+                        time.sleep(.02)
+                    self.assertTrue(marker.exists())
+                    if probe:
+                        result = messages.get(timeout=5)
+                        self.assertEqual(result['result']['structuredContent']['status'],'unconfirmed')
+                    else:
+                        queued = rpc(2,'resources/read',uri='spark-shell://out/rows')
+                        queued['params']['_meta'] = {'padding':'x'*60000}
+                        send(queued)
+                        send({'jsonrpc':'2.0','method':'notifications/cancelled','params':{'requestId':1}})
+                        result = messages.get(timeout=5)
+                        self.assertEqual(result['id'],2,'the cancelled call cannot finish before the queued read')
+                    self.assertEqual(json.loads(state.read_text())['level'],70)
+                    self.assert_stopped(int(marker.read_text()))
+                finally:
+                    process.stdin.close(); process.wait(timeout=15); reader.join(timeout=2)
+                    process.stdout.close(); process.stderr.close()
 
     def test_cancel_and_timeout_stop_the_worker_and_leave_an_unconfirmed_receipt(self):
         self.without_process_tools()

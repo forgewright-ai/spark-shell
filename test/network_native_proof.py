@@ -95,8 +95,18 @@ def inside():
         refused = call(undo['name'], undo['arguments'])
         assert refused['isError'], refused
         assert run('nmcli','-g','IP4.DNS','device','show','arc-net') == '192.0.2.54'
+        automatic = call('lan_dns', {'device':'arc-net','servers':'auto'})
+        assert not automatic['isError'], automatic
+        assert run('nmcli','-g','IP4.DNS','device','show','arc-net') == ''
+        gateway = call('lan_address', {'device':'arc-net','address':'192.0.2.20/24','gateway':'192.0.2.1'})
+        assert not gateway['isError'], gateway
+        assert run('nmcli','-g','IP4.GATEWAY','device','show','arc-net') == '192.0.2.1'
+        removed = call('lan_address', {'device':'arc-net','address':'192.0.2.20/24','gateway':'none'})
+        assert not removed['isError'], removed
+        assert run('nmcli','-g','IP4.GATEWAY','device','show','arc-net') == ''
         print(json.dumps({'private_network':True,'cli_address':'192.0.2.20/24','mcp_address':'192.0.2.30/24',
-                          'verified_undo':'192.0.2.20/24','external_dns_preserved':'192.0.2.54','result':'passed'}))
+                          'verified_undo':'192.0.2.20/24','external_dns_preserved':'192.0.2.54',
+                          'automatic_dns_verified':True,'gateway_removal_verified':True,'result':'passed'}))
     except BaseException:
         for log in logs:
             log.flush(); log.seek(0)

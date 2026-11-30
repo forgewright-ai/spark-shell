@@ -101,12 +101,16 @@ before retrying. A failed undo remains available in the CLI journal.
 Providers use MCP 2025-06-18 over stdio. Initialize, then send
 `notifications/initialized` before discovery or calls. Subscriptions are
 owned by their URI and released on unsubscribe or disconnect. Calls have
-a deadline; progress does not extend it. Cancellation stops the remaining
+a deadline covering native preflight, execution and readback; progress does not extend it. Cancellation stops the remaining
 work, sends no result for the cancelled request, and does not claim to
 reverse changes already made. A failure or unconfirmed result stops a
 CLI or native plan.
 Request IDs are unique within a session. Numeric IDs must be integers in
 the exact range supported by the JSON engine, from -(2^53-1) to 2^53-1.
+Input is queued in order with a 2 MiB budget (at least 4 KiB per
+message). The Python reader keeps requests in memory; the recovery reader
+uses private temporary files and refuses credential arguments. A full queue closes the session. Both readers continue receiving
+cancellation while another request waits to execute; no extra process is needed.
 
 Protected operations require a grant from the native interaction path at
 the execution boundary. `clientInfo`, a tool annotation, an MCP argument
@@ -114,6 +118,9 @@ or a model's confirmation cannot grant authority. The native host passes
 a private Unix socket on descriptor 9. Each grant binds one request ID,
 tool and complete typed arguments, is consumed once, and is kept outside
 MCP. Mutation workers close that descriptor before running native commands.
+Display Keep and Back grants also bind the exact trial token. A pending
+trial must be answered explicitly before another display change; an
+ordinary mutation cannot implicitly keep it.
 Credential fields are omitted from model discovery; native credentials
 travel through pipes, not command arguments or operation receipts. Native
 OS permissions still apply: a grant cannot confer root privileges.
@@ -123,6 +130,8 @@ before execution, and protected or credential-bearing entries are refused.
 Client file roots cannot expose hidden folders, internal state or the host
 programs. These boundaries also apply when a client names those paths as
 roots rather than as files under its home.
+Recursive copy, move, rename and replacement also refuse ancestors of
+protected trees; browsing their public siblings remains available.
 
 This boundary assumes the model can request MCP operations but cannot run
 arbitrary code as the desktop user. A hostile same-user process can read
