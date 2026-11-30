@@ -1484,6 +1484,40 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
         self.assertIn("tools",replies[4]["result"])
 
 
+    def test_invalid_unicode_and_resource_uris_leave_the_session_usable(self):
+        packets = [rpc(0,"initialize",protocolVersion="2025-06-18",capabilities={},clientInfo={"name":"test","version":"0"}),
+                   {"jsonrpc":"2.0","method":"notifications/initialized"}, rpc("\ud800","ping"),
+                   call(1,"notes_add",text="\ud800"), rpc(1,"ping"), rpc("caf\u00e9","ping"),
+                   rpc(2,"resources/read",uri="spark-shell://notes/rows\u0000"),
+                   rpc(3,"resources/read",uri="spark-shell://notes/rows")]
+        result = subprocess.run([str(PROGRAM),"provide","notes"],env=self.env,
+                                input="".join(json.dumps(p)+"\n" for p in packets),text=True,capture_output=True,timeout=15)
+        self.assertEqual(result.returncode,0,result.stderr)
+        frames = [json.loads(line) for line in result.stdout.splitlines()]
+        self.assertEqual(sum(p.get('error',{}).get('code') == -32700 for p in frames),2,frames)
+        replies = {p['id']:p for p in frames}
+        self.assertEqual(replies[1]['result'],{})
+        self.assertEqual(replies['caf\u00e9']['result'],{})
+        self.assertEqual(replies[2]['error']['code'],-32602)
+        self.assertIn('contents',replies[3]['result'])
+        self.assertFalse(list((self.home/'notes').glob('*.md')))
+
+    def test_only_a_notification_can_cancel_a_request(self):
+        spec = importlib.util.spec_from_file_location("mcp_input", REPO / "lib/mcp_input.py")
+        framing = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(framing)
+        messages = []
+        seen = {}
+        with patch.object(framing,'put',side_effect=lambda folder,line: messages.append(line)):
+            for packet in (call(1,'notes_new'), rpc(2,'notifications/cancelled',requestId=1)):
+                framing.dispatch(str(self.home),json.dumps(packet).encode(),seen)
+            self.assertFalse(list(self.home.glob('cancel.*')))
+            self.assertTrue(messages[-1].startswith(b'in '),messages)
+            packet = {'jsonrpc':'2.0','method':'notifications/cancelled','params':{'requestId':1}}
+            framing.dispatch(str(self.home),json.dumps(packet).encode(),seen)
+            self.assertEqual(messages[-1],b'cancel 1')
+            self.assertTrue((self.home/'cancel.1').exists())
+
     def test_a_killed_input_reader_closes_subscriptions_and_the_provider(self):
         env = dict(self.env, SPARK_SHELL_PROVIDE_POLL="0.1")
         process = subprocess.Popen([str(PROGRAM), "provide", "notes"], env=env,
@@ -1566,6 +1600,7 @@ while IFS= read -r line; do provide_input_portable_line "$line"; done
 '''
         invalid = [1.25, True, None, {}, 9007199254740992]
         packets = [call(1,"notes_add",text="one")]
+        packets += [rpc(99,"notifications/cancelled",requestId=1)]
         packets += [{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":value}} for value in invalid]
         packets += [call(value,"notes_add",text="invalid") for value in invalid]
         packets += [{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1.0}}]

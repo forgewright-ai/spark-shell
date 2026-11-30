@@ -140,12 +140,12 @@ EOF
         resources/list) rpc_result "$_id" "$(jq -cn --arg u "spark-shell://$sec/rows" --arg s "$sec" '{resources: [{uri: $u, name: "rows", title: ($s + " rows"), mimeType: "application/json"}]}')" ;;
         resources/templates/list) provide_templates "$_id" ;;
         resources/read|resources/subscribe|resources/unsubscribe)
-            if printf '%s' "$_params" | jq -e '.uri | type == "string" and length > 0' >/dev/null 2>&1; then
+            if printf '%s' "$_params" | jq -e '.uri | type == "string" and length > 0 and (test("[\u0000-\u0020\u007f]") | not)' >/dev/null 2>&1; then
                 if [ "$_method" = resources/read ]; then
                     _tok=''
                     [ -f "$TMP/cancel.$_call_key" ] || provide_special "$_id" provide_resource "$_id" "$_method" "$(printf '%s' "$_params" | jq -r .uri)"
                 else provide_resource "$_id" "$_method" "$(printf '%s' "$_params" | jq -r .uri)"; fi
-            else rpc_error "$_id" -32602 'a resource uri must be a nonempty string'; fi
+            else rpc_error "$_id" -32602 'a resource uri must be a nonempty string without spaces or control characters'; fi
             rm -f "$TMP/pending.$_call_key" "$TMP/cancel.$_call_key" ;;
         *) rpc_error "$_id" -32601 "no method $_method here" ;;
     esac
@@ -642,7 +642,7 @@ provide_input_portable_line() {
         if grep -qxF "$_pk" "$TMP/input.seen" 2>/dev/null; then fifo_put "duplicate $_pi"; return; fi
         printf '%s\n' "$_pk" >> "$TMP/input.seen"
     fi
-    _in=$(printf '%s' "$1" | jq -c 'select(type=="object" and .jsonrpc=="2.0") | (if (.method=="tools/call" or .method=="resources/read") and has("id") then {call:.id} elif .method=="notifications/cancelled" then {cancel:.params.requestId} else empty end)
+    _in=$(printf '%s' "$1" | jq -c 'select(type=="object" and .jsonrpc=="2.0") | (if (.method=="tools/call" or .method=="resources/read") and has("id") then {call:.id} elif .method=="notifications/cancelled" and (has("id") | not) then {cancel:.params.requestId} else empty end)
         | select((if has("call") then .call else .cancel end) | type=="string" or (type=="number" and .==floor and .>=-9007199254740991 and .<=9007199254740991))' 2>/dev/null) || _in=''
     if [ -n "$_in" ]; then
         _ci=$(printf '%s' "$_in" | jq -c 'if has("call") then .call else .cancel end | if type=="number" then floor else . end')

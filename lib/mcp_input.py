@@ -112,6 +112,7 @@ def finite_number(text):
 def dispatch(folder, raw, seen):
     try:
         message = json.loads(raw.decode("utf-8"), parse_float=finite_number, parse_constant=lambda _: (_ for _ in ()).throw(ValueError()))
+        raw = compact(message)   # reject unpaired surrogates before registering an ID
     except (ValueError, RecursionError):
         put(folder, b"in !")   # invalid bytes must not become valid after a shell drops NULs
         return
@@ -125,15 +126,12 @@ def dispatch(folder, raw, seen):
             put(folder, b"duplicate " + compact(message["id"]))
             return
         seen[identity] = str(len(seen) + 1)
-        if type(message["id"]) is float:
-            message["id"] = int(message["id"])
-        raw = compact(message)
     if method in ("tools/call", "resources/read") and valid_id(message.get("id")):
         token = seen[compact(message["id"])]
         write(folder + "/pending." + token, compact(message["id"]))
         put(folder, b"call " + token.encode() + b" " + raw)
         return
-    elif method == "notifications/cancelled":
+    elif method == "notifications/cancelled" and "id" not in message:
         params = message.get("params")
         ident = params.get("requestId") if isinstance(params, dict) else None
         if valid_id(ident):
