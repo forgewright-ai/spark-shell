@@ -1214,6 +1214,10 @@ fn a_wide_window_shows_the_lit_app_in_large_type_beside_the_list() {
         2,
         "the first app in the list and on the page"
     );
+    assert!(
+        !words(&s).iter().any(|w| w.0 == "technical details" || w.0.starts_with("read the details")),
+        "no actions for an app not lit: they act on the lit one"
+    );
     a.down();
     a.down();
     a.apps_follow();
@@ -2467,6 +2471,31 @@ fn a_pick_rows_page_says_what_its_tool_does_and_shows_the_picture_in_use() {
     );
     let acts: Vec<String> = words(&s).into_iter().filter(|w| w.1 == 1528.0).map(|w| w.0).collect();
     assert_eq!(acts.first().map(String::as_str), Some("choose"), "{acts:?}");
+}
+
+/// v0.176.3: a note's page in a wide window is its facts and its own lines, never the model's description of the
+/// tool that opens it; a line that shares words with that description stays. New note says what it makes.
+#[test]
+fn a_notes_page_is_its_own_lines_not_its_tools_description() {
+    let mut a = notes();
+    a.providers[0].tools = spark_dialog::model::tools(&json!({"tools": [
+        {"name": "notes_open", "title": "notes open NAME", "description": "Only open a note in the editor; this does not append or save supplied text.",
+         "inputSchema": {"type": "object", "properties": {"name": {"type": "string"}}, "required": ["name"]}},
+        {"name": "notes_new", "title": "notes new", "description": "Open a blank note in the editor for the person to write. No supplied text is saved.",
+         "inputSchema": {"type": "object", "properties": {}}}]}));
+    if let Some(Peek { page: Some(pg), .. }) = a.files.peek.as_mut() {
+        pg.lines.push("in the editor".into());
+    }
+    (a.in_list, a.sel) = (true, 1);
+    let s = scene(&mut a, 1920.0, 1080.0);
+    let said: Vec<String> = words(&s).into_iter().map(|t| t.0).collect();
+    assert!(said.iter().any(|t| t == "in the editor"), "the note's own line stays: {said:?}");
+    assert!(!said.iter().any(|t| t.contains("supplied text")), "no model text on a note's page: {said:?}");
+    a.sel = 0;
+    let s = scene(&mut a, 1920.0, 1080.0);
+    let said: Vec<String> = words(&s).into_iter().map(|t| t.0).collect();
+    assert!(said.iter().any(|t| t == "a blank note, in the editor"), "new note says what it makes: {said:?}");
+    assert!(!said.iter().any(|t| t.contains("person to write")), "no model text for new note: {said:?}");
 }
 
 /// v0.174.2: what an asked value's empty line says stops before the controls at its end, cut where it is longer: a

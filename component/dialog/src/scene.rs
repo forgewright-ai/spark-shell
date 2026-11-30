@@ -1296,6 +1296,12 @@ fn role(a: &crate::apps::Entry) -> String {
 }
 
 /// A provider's row as a row of one line.
+/// The width a note's lines may take in a list given `room`: 24 pixels less, as a caller's room may count the pad
+/// the list draws its words after, and no more than a row's words reach from the list's edge.
+fn note_w(m: &Metrics, room: f64, shape: Shape) -> f64 {
+    (room - m.px(24.0)).min(m.px(ROW_MAX) - m.px(shape.pad) - m.px(12.0)).max(8.0 * m.cw)
+}
+
 /// A row that only says something: muted, with no step, value, list or key of its own.
 fn note(r: &crate::model::Row) -> bool {
     r.muted
@@ -1463,9 +1469,17 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             }
             // a note (no step, no value, nothing to pick) longer than its line goes on under it (v0.176.3: power's
             // reason was cut in a wide window)
-            Item::Row(..) if shape.c3 && pick(at).is_none() && app.row_ref(it).is_some_and(|r| note(r) && cells(&r.text) as f64 * m.cw > room) => {
+            // the width the list draws its words in: a caller's room keeps a pad of its own or none, and a row ends at
+            // ROW_MAX from the list's edge
+            Item::Row(..)
+                if shape.c3
+                    && pick(at).is_none()
+                    && app
+                        .row_ref(it)
+                        .is_some_and(|r| note(r) && cells(&r.text) as f64 * m.cw > note_w(m, room, shape)) =>
+            {
                 let text = app.row_ref(it).map(|r| r.text.clone()).unwrap_or_default();
-                for line in crate::ui::wrap(&text, (room / m.cw).floor().max(8.0) as usize) {
+                for line in crate::ui::wrap(&text, (note_w(m, room, shape) / m.cw).floor().max(8.0) as usize) {
                     out.push(Row {
                         h: m.px(28.0),
                         pick: None,
@@ -1807,12 +1821,18 @@ fn scrolled(m: &Metrics, rows: &[Row], lit: Option<usize>, view: f64, lines: usi
     let framed = (0..at).rev().take_while(|k| matches!(rows[*k].k, K::Head(..) | K::Gap(_))).last().unwrap_or(at);
     let head: f64 = rows[..framed].iter().map(|r| r.h).sum();
     let above = if framed < at && bottom - head <= view { head } else { (top - peek).max(0.0) };
+    let kept = off;
     off = off.min(above);
     let under = if at + 1 < rows.len() { peek } else { 0.0 };
     if bottom + under > off + view {
         off = (bottom + under - view).min(top);
     }
-    whole_top(rows, off.clamp(0.0, most), most, bottom + under, view)
+    let off = off.clamp(0.0, most);
+    // a list that did not have to move stands still: a click's row stays under the pointer for the second click
+    if (off - kept).abs() < 0.5 && was.is_some() {
+        return off;
+    }
+    whole_top(rows, off, most, bottom + under, view)
 }
 
 /// The box's top on a row's top (v0.176.3: a row cut under the rule showed the lower half of its words): the row
@@ -2458,7 +2478,8 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                         _ => None,
                     })
                 };
-                let Some(id) = lit_app().or_else(|| (!app.in_list).then(first).flatten()) else {
+                let lit_one = lit_app();
+                let Some(id) = lit_one.clone().or_else(|| (!app.in_list).then(first).flatten()) else {
                     return;
                 };
                 let about = Page::Details(id.clone());
@@ -2467,6 +2488,10 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                 let rows = about_app(app, pen, &id, rows_of(app, pen, &lines, still, room(f.page)), room(f.page), true);
                 let (head, acts) = split_about(rows);
                 list(app, pen, &head, f.page, None, false, still, 0, named(&about, "") + "\u{1f}head");
+                // the first app shown with none lit: who it is alone; its actions are a lit app's
+                if lit_one.is_none() {
+                    return;
+                }
                 let at = Area {
                     top: f.acts.top + m.px(4.0),
                     ..f.acts
@@ -2678,17 +2703,16 @@ fn theme_poster(app: &App, pen: &mut Pen, whole: Area, row: &crate::model::Row) 
                 .filter(|reference| reference.as_str() != name)
                 .map(|reference| format!("Palette  {reference}"))
         });
-        // two lines where one is short: a collection's description was cut mid-word (v0.176.3)
+        // two lines where one is short: a collection's description was cut mid-word (v0.176.3). A described row keeps
+        // the second line's place, one line or two, so the list under the poster stands still as the row lit changes
         if let Some(line) = line {
             let lines = crate::ui::wrap(&line, (w / m.sw).floor().max(8.0) as usize);
             for (i, part) in lines.iter().take(2).enumerate() {
                 let part = if i == 1 && lines.len() > 2 { lines[1..].join(" ") } else { part.clone() };
-                if i == 1 {
-                    bottom += m.px(18.0);
-                }
                 let label = pen.fit(&part, Size::Small, w);
-                pen.text(left, bottom, &label, Size::Small, pen.t.muted, false);
+                pen.text(left, bottom + i as f64 * m.px(18.0), &label, Size::Small, pen.t.muted, false);
             }
+            bottom += m.px(18.0);
         }
     }
     let palette = row.id.starts_with("theme:entry:") || row.id.starts_with("theme:apply:");
@@ -4143,6 +4167,42 @@ mod tests {
         // a top on a row's top stays, and past what the list scrolls it keeps its place
         assert_eq!(whole_top(&rows, 80.0, 156.0, 230.0, 150.0), 80.0);
         assert_eq!(whole_top(&rows, 150.0, 150.0, 300.0, 150.0), 150.0);
+    }
+
+    /// v0.176.3: a list left mid-row by a drag stands still when the row lit next is in view, so the second click of a
+    /// double click lands on the row the first lit.
+    #[test]
+    fn a_dragged_list_stands_still_when_the_lit_row_is_in_view() {
+        let m = Metrics::SHEET;
+        let rows: Vec<Row> = [36.0, 44.0, 44.0, 44.0, 44.0, 44.0]
+            .iter()
+            .enumerate()
+            .map(|(i, h)| Row {
+                h: *h,
+                pick: i.checked_sub(1),
+                k: K::Gap(*h),
+            })
+            .collect();
+        let was = Scrolled {
+            key: String::new(),
+            off: 60.0,
+            lines: 0,
+            lit: Some(1),
+            view: 150.0,
+        };
+        assert_eq!(scrolled(&m, &rows, Some(2), 150.0, 0, Some(&was)), 60.0);
+        // a lit row out of view still brings the list to it
+        let off = scrolled(&m, &rows, Some(4), 150.0, 0, Some(&was));
+        assert!(off > 60.0 && 256.0 <= off + 150.0, "the last row in view: {off}");
+    }
+
+    /// v0.176.3: a note's lines take the width its list draws words in, never past a row's end.
+    #[test]
+    fn a_notes_lines_fit_where_the_list_draws_them() {
+        let m = Metrics::SHEET;
+        let shape = PLACE_SHAPE;
+        assert_eq!(note_w(&m, 300.0, shape), 276.0);
+        assert!(note_w(&m, 2000.0, shape) <= ROW_MAX - shape.pad - 12.0);
     }
 
     #[test]

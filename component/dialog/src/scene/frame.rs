@@ -674,9 +674,19 @@ pub(super) fn place(app: &App, pen: &Pen, f: &Frame, items: &[Item]) -> Look {
             // the notes' tools are described for the model (what they do not save, which to use instead): a note's page
             // is its facts and its lines, a new note says what it makes (v0.176.3)
             if app.providers[p].label == "notes" {
+                // the body when it is the description and nothing else: a note's own lines stay, whatever words they hold
                 let said = does(app, p, r);
-                look.body
-                    .retain(|b| !matches!(&b.k, K::Words(w, ..) if !w.is_empty() && said.contains(w.as_str())));
+                let words: Vec<&str> = look
+                    .body
+                    .iter()
+                    .filter_map(|b| match &b.k {
+                        K::Words(w, ..) => Some(w.as_str()),
+                        _ => None,
+                    })
+                    .collect();
+                if !said.is_empty() && words.join(" ").split_whitespace().eq(said.split_whitespace()) {
+                    look.body.clear();
+                }
                 if r.page.is_none() && look.what.is_empty() && r.tool.as_ref().is_some_and(|t| t.name == "notes_new") {
                     look.what = "a blank note, in the editor".into();
                 }

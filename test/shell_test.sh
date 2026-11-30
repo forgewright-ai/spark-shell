@@ -161,7 +161,7 @@ sections_of() {   # sections_of PART -- the sections a part holds
         *) return 1 ;;
     esac
 }
-_part=''; _t0=$(date +%s)
+_part=''; _part_t0=$(date +%s)
 case ${1:-} in
     '') SECTIONS=all ;;
     --part)
@@ -12573,6 +12573,6 @@ rm -rf "$voice"
 fi
 
 _ended=1
-[ -z "$_part" ] || printf 'shell_test: the %s part took %s s\n' "$_part" "$(( $(date +%s) - _t0 ))"   # where CI's time goes, part by part
+[ -z "$_part" ] || printf 'shell_test: the %s part took %s s\n' "$_part" "$(( $(date +%s) - _part_t0 ))"   # where CI's time goes, part by part
 printf '%s\n' "shell_test: $pass ok, $fail failed"
 [ "$fail" -eq 0 ]
