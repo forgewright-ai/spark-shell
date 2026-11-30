@@ -5576,6 +5576,7 @@ else
     # Send clicks after the initial frame. Feeding a completed file at startup
     # can coalesce every signal into that first frame on a busy CI runner.
     mkfifo "$H/bar-clicks"
+    : > "$H/bar.out"   # readiness must see this writer, never the preceding run
     sh "$SH" bar status < "$H/bar-clicks" > "$H/bar.out" 2> "$H/bar.err" & bp=$!
     exec 8> "$H/bar-clicks"
     for _i in $(seq 1 100); do
@@ -5604,6 +5605,7 @@ else
     # each step waits for the line it brings, 10 s at most: a second's sleep lost a line on Arch's runner (v0.166.4)
     _vl() { _vc=$(grep -c '^\[{' "$H/bar.out" 2>/dev/null) || :; echo "${_vc:-0}"; }
     _vw() { _vi=0; while [ "$_vi" -lt 600 ] && [ "$(_vl)" -lt "$1" ]; do sleep 0.1; _vi=$((_vi + 1)); done; }   # a minute a line at most: CI's busy runners
+    : > "$H/bar.out"
     sh "$SH" bar status < /dev/null > "$H/bar.out" 2> "$H/bar.err" & bp=$!
     _vw 1
     sh "$SH" bar volume up; _vw 2; sh "$SH" bar volume mute; _vw 3; sh "$SH" bar volume mic; _vw 4
@@ -5755,6 +5757,7 @@ else
     sh "$SH" bar volume up; line=$(sb)
     [ ! -e "$H/run/spark-shell-bar.failed.out" ] && [ "$(frow out)" = "out|sound|$g_out||0|false|ok|45|true|true|output 45%" ] && ok "the next change that works clears the failure: out is ok again" || bad "audio recovery" "$line"
     : > "$H/run/spark-shell-bar.failed.mic"
+    : > "$H/bar.out"
     SPARK_BAR=1 sh "$SH" bar status < /dev/null > "$H/bar.out" 2> "$H/bar.err" & bp=$!
     for _i in $(seq 1 100); do [ "$(grep -c '^\[{' "$H/bar.out")" -ge 1 ] && break; sleep .1; done
     kill "$bp" 2>/dev/null || :; wait "$bp" 2>/dev/null || :
@@ -5779,6 +5782,7 @@ case "$*" in
 esac
 KBSWAY_STUB
     chmod +x "$H/kbsway/swaymsg"
+    : > "$H/bar.out"
     SPARK_BAR=1 PATH="$H/kbsway:$PATH" sh "$SH" bar status < "$H/clicks" > "$H/bar.out" 2> "$H/bar.err" & bp=$!
     for _i in $(seq 1 200); do [ "$(wc -l < "$amlog" 2>/dev/null || echo 0)" -ge 7 ] && [ "$(grep -vc '^--version' "$H/.local/state/foot.log" 2>/dev/null || echo 0)" -ge 7 ] && break; sleep .1; done
     kill "$bp" 2>/dev/null || :; wait "$bp" 2>/dev/null || :
@@ -5790,6 +5794,7 @@ KBSWAY_STUB
     # no keymap: the keyboards are asked for and no layout switch is sent, since the identifier they share would reach
     # both. One that reached a keyboard with no keymap ended sway 1.12, the session with it
     touch "$HOME/kb-virtual-only"; rm -f "$HOME/kb.asked" "$H/.local/state/swaymsg.log"; printf '[\n,{"name":"kb","instance":"text","button":1}\n,{"name":"kb","instance":"name","button":1}\n' > "$H/clicks"
+    : > "$H/bar.out"
     SPARK_BAR=1 PATH="$H/kbsway:$PATH" sh "$SH" bar status < "$H/clicks" > "$H/bar.out" 2> "$H/bar.err" & bp=$!
     for _i in $(seq 1 100); do [ "$(grep -c '' "$HOME/kb.asked" 2>/dev/null || echo 0)" -ge 2 ] && break; sleep .1; done; sleep 0.3
     kill "$bp" 2>/dev/null || :; wait "$bp" 2>/dev/null || :
@@ -5832,6 +5837,7 @@ KBSWAY_STUB
     # before. A player's own change is a line with no click and no tick; the follower ends with the loop
     printf 'firefox.instance_1_42\tfirefox\tPaused\t\tA paused page\nmpv\tmpv\tPlaying\tNina Simone\tSinnerman\n' > "$H/players"; rm -f "$H/players.asked" "$H/players.follow"
     printf '[\n,{"name":"media","instance":"text","button":1}\n,{"name":"media","instance":"name","button":4}\n,{"name":"media","instance":"text","button":5}\n' > "$H/clicks"
+    : > "$H/bar.out"
     SPARK_BAR=1 sh "$SH" bar status < "$H/clicks" > "$H/bar.out" 2> "$H/bar.err" & bp=$!
     for _i in $(seq 1 100); do _c=$(grep -c -- '--player mpv' "$H/players.asked" 2>/dev/null || :); [ "${_c:-0}" -ge 3 ] && [ -s "$H/players.follow" ] && break; sleep .1; done
     _a3=$(grep -- '--player' "$H/players.asked" | paste -sd'|' -)
@@ -5872,6 +5878,7 @@ KBSWAY_STUB
     # start: lan, hidden in its environment alone, is on it, and mic, pinned there alone, is not pinned
     mkdir -p "$H/envfoot"; printf '#!/bin/sh\nprintf "SPARK_BAR=%%s BAR_PINS=%%s BAR_HIDE=%%s\\n" "${SPARK_BAR-unset}" "${BAR_PINS-unset}" "${BAR_HIDE-unset}" >> "$HOME/foot.env"\n' > "$H/envfoot/foot"; chmod +x "$H/envfoot/foot"; rm -f "$HOME/foot.env"
     printf '[\n,{"name":"logo","instance":"","button":1,"relative_x":4,"width":16}\n' > "$H/clicks"
+    : > "$H/bar.out"
     SPARK_BAR=1 BAR_PINS='out mic' BAR_HIDE=lan PATH="$H/envfoot:$PATH" sh "$SH" bar status < "$H/clicks" > "$H/bar.out" 2> "$H/bar.err" & bp=$!
     for _i in $(seq 1 100); do [ -s "$HOME/foot.env" ] && [ "$(grep -c '^\[{' "$H/bar.out")" -ge 1 ] && break; sleep .1; done
     kill "$bp" 2>/dev/null || :; wait "$bp" 2>/dev/null || :
@@ -5886,6 +5893,7 @@ KBSWAY_STUB
     lines_are() { _la=0; while [ "$_la" -lt 100 ] && [ "$(grep -c '^\[{' "$H/bar.out")" -lt "$1" ]; do sleep 0.1; _la=$((_la + 1)); done; }   # lines_are N -- the loop has drawn N lines
     pv() { printf '%s\n' "$_pv" | sed -n "s/^$1=//p"; }   # pv KEY -> its value in the palette file of the preview
     pvw() { SWAYSOCK=$H/sock sh "$SH" panel theme preview "$1" >/dev/null 2>&1 || :; }
+    : > "$H/bar.out"
     SPARK_BAR=1 sh "$SH" bar status < /dev/null > "$H/bar.out" 2> "$H/bar.err" & bp=$!
     lines_are 1; pvw nord; lines_are 2; _pv=$(cat "$H/.local/state/spark-shell/bar.palette" 2>&1 || :); pvw off; lines_are 3; sleep 0.3
     kill "$bp" 2>/dev/null || :; wait "$bp" 2>/dev/null || :
@@ -5895,6 +5903,7 @@ KBSWAY_STUB
         && [ "$(lk 2 '.[0]')" = "{\"name\":\"look\",\"fg\":\"$(pv HEX_FG)\",\"accent\":\"$(pv HEX_ACCENT)\",\"muted\":\"$(pv HEX_MUTED)\",\"ground\":\"$(pv HEX_BG)\",\"lit\":\"$(pv PANEL_HI)\",\"attention\":\"$(pv PANEL_ATTENTION)\",\"alert\":\"$(pv HEX_ANSI_1)\",\"alpha\":\"$(pv ALPHA)\",\"full\":\"$pip\",\"light\":\"$pipoff\",\"motion\":\"yes\",\"ink\":\"$(pv PANEL_INK)\"}" ] \
         && [ "$(lk 2 '[.[1:][] | select(.name != "clock")]')" = "$(lk 1 '[.[1:][] | select(.name != "clock")]')" ] && [ "$(lk 2 '.[1:] | length')" -ge 6 ] && [ "$(lk 3 '.[0]')" = "$(lk 1 '.[0]')" ] && [ "$(lk 3 '[.[] | select(.name != "clock")]')" = "$(lk 1 '[.[] | select(.name != "clock")]')" ] \
         && ok "spark's bar follows a look with no start: a preview's palette file changes the next line's look, its seven colors and the alpha, the muted and the alert the preview's own, in one line, and no module with it: the colors are the look's alone; the preview off, the look in use is back; every line carries its look" || bad "look follows" "$(grep -c '^\[{' "$H/bar.out") | $(lk 1 '.[0]') | $(lk 2 '.[0]') | $(lk 3 '.[0]') | $_pv"
+    : > "$H/bar.out"
     sh "$SH" bar status < /dev/null > "$H/bar.out" 2> "$H/bar.err" & bp=$!
     lines_are 1; pvw nord; lines_are 3; pvw off; lines_are 5; sleep 0.3
     kill "$bp" 2>/dev/null || :; wait "$bp" 2>/dev/null || :
@@ -5952,6 +5961,7 @@ EVSWAY_STUB
     ev_end() { for _i in $(seq 1 50); do ! ev_gone || break; sleep .1; done; _e2=$(evn); sleep 0.7; _e3=$(evn); }   # the subscriber gone, five seconds at most; then the names read no more
     ev_kill() { [ -z "$_ep" ] || kill "$_ep" 2>/dev/null || :; }   # never a signal to no pid
     rm -f "$HOME/ev.log" "$HOME/ev.pid"
+    : > "$H/bar.out"
     SWAYSOCK=$H/sock PATH="$H/evsway:$PATH" sh "$SH" bar status < /dev/null > "$H/bar.out" 2> "$H/bar.err" & bp=$!
     ev_up; _e1=$(evn); _bk=$(kids_of "$bp"); kill -9 "$bp" 2>/dev/null || :; wait "$bp" 2>/dev/null || :; ev_end
     # what the loop started is gone with it, the lines too: they are a process of their own (v0.153) and write into a file here, so no broken pipe ends them
@@ -5964,6 +5974,7 @@ EVSWAY_STUB
     # is a signal (the trap), and where it is an error, the signal ignored as the bar's own program may hand it on
     mkfifo "$H/bar.fifo"; _wf=''
     for _ign in signal ignored; do
+        : > "$H/bar.out"
         rm -f "$HOME/ev.log" "$HOME/ev.pid"; cat "$H/bar.fifo" > "$H/bar.out" & rp=$!
         if [ "$_ign" = ignored ]; then ( trap '' PIPE; exec env SWAYSOCK="$H/sock" PATH="$H/evsway:$PATH" sh "$SH" bar status < /dev/null > "$H/bar.fifo" 2> "$H/bar.err" ) & bp=$!
         else SWAYSOCK=$H/sock PATH="$H/evsway:$PATH" sh "$SH" bar status < /dev/null > "$H/bar.fifo" 2> "$H/bar.err" & bp=$!; fi
@@ -6240,12 +6251,14 @@ DF
         && [ "$l7" = "<span foreground='#555555'>$(printf '\342\226\243')</span> <span foreground='#aaaaaa'>20%</span> <span foreground='#555555'>$(printf '\342\226\244')</span> <span foreground='#aaaaaa'>63%</span> <span foreground='#555555'>$(printf '\342\211\213')</span> <span foreground='#aaaaaa'>47$deg</span> <span foreground='#555555'>$(printf '\342\227\224')</span> <span foreground='#aaaaaa'>63%</span>" ] \
         && ok "the vitals past their limits are wrong (the processor and the memory at 90, the heat at 85); in words each is its word, cpu, memory, temp and disk, with no icon; sway's own bar draws the ones shown, a sign of its own and the number, in signs and in words" || bad "vitals limits and words" "$_f4 | $_f5 | $l6 | $l7"
     # the processor's share is the one since the last line: the loop keeps its sample, and the next line reads the change
+    : > "$H/bar.out"
     vitals 100 100 800; sh -c 'SPARK_BAR=1 exec sh "$1" bar status' x "$SH" < /dev/null > "$H/bar.out" 2> "$H/bar.err" & bp=$!
     _vw 1; vitals 600 100 1300; kill -USR1 "$bp" 2>/dev/null || :; _vw 2
     kill "$bp" 2>/dev/null || :; wait "$bp" 2>/dev/null || :
     _c1=$(sed -n '/^\[{/p' "$H/bar.out" | sed -n 1p | sed 's/,$//' | jq -r '.[] | select(.name == "cpu") | .level'); _c2=$(sed -n '/^\[{/p' "$H/bar.out" | sed -n 2p | sed 's/,$//' | jq -r '.[] | select(.name == "cpu") | .level')
     [ "$_c1" = 20 ] && [ "$_c2" = 50 ] && ok "the processor's share since the last line: 20% since the start at the loop's first line, then 50% of the 1000 ticks after it, read from the sample the loop kept" || bad "vitals cpu since the last line" "$_c1 $_c2 | $(cat "$H/bar.err")"
     # the disk is read again 30 s on at the most, by the machine's uptime: no df at every line
+    : > "$H/bar.out"
     rm -f "$HOME/df.asked"; sh -c 'SPARK_BAR=1 exec sh "$1" bar status' x "$SH" < /dev/null > "$H/bar.out" 2> "$H/bar.err" & bp=$!
     _vw 1; kill -USR1 "$bp" 2>/dev/null || :; _vw 2; echo '5040.5 1' > "$P/uptime"; kill -USR1 "$bp" 2>/dev/null || :; _vw 3
     kill "$bp" 2>/dev/null || :; wait "$bp" 2>/dev/null || :
@@ -6975,6 +6988,7 @@ SBSWAY_STUB
     # a pin and a hide start no bar (v0.148): the running one stays, sway is asked for nothing, and the status loop,
     # told, says it in its next line: the hidden module gone from it, the pinned level pinned
     : > "$H/.local/state/swaymsg.log"; _bp0=$(cat "$block" 2>/dev/null || :)
+    : > "$H/bar.out"
     SPARK_BAR=1 sh "$SH" bar status < /dev/null > "$H/bar.out" 2> "$H/bar.err" & bp=$!
     lines_are 1; sbr bar hide lan; _o1="$rc $out"; lines_are 2; sbr bar pin mic; _o2="$rc $out"; lines_are 3; sleep 0.3
     kill "$bp" 2>/dev/null || :; wait "$bp" 2>/dev/null || :
@@ -7029,6 +7043,7 @@ SBSWAY_STUB
     str bar top; sb_up 6
     # the status loop, under spark-bar: the screen the host is on is narrower, which ended it: another, for that width
     echo 1280 > "$HOME/tray.width"; rm -f "$HOME/tray.log"
+    : > "$H/bar.out"
     SPARK_BAR=1 BAR_FONT="$(sbv BAR_FONT)" SPARK_SHELL_BAR=$H/barbin/spark-bar SWAYSOCK=$H/tray.sock SBSWAY_NEXT=$H/traybin/swaymsg PATH="$H/sbsway:$H/traybin:$PATH" sh "$SH" bar status < /dev/null > "$H/bar.out" 2> "$H/bar.err" & bp=$!
     for _i in $(seq 1 100); do [ "$(sb_bar_ids)" != 'bar-0 spark-tray spark-tray.5' ] || [ ! -s "$HOME/tray.log" ] || break; sleep .1; done; kill "$bp" 2>/dev/null || :; wait "$bp" 2>/dev/null || :
     [ "$(grep '^bar ' "$HOME/tray.log")" = "$(tray_made spark-tray.5 top)" ] && [ "$(sb_bar_ids)" = 'bar-0 spark-tray spark-tray.5' ] && [ "$(cat "$H/run/spark-shell-bar.tray")" = 'DP-1 1280 36' ] && ! grep -q reload "$HOME/tray.log" "$HOME/sbsway.log" 2>/dev/null \
@@ -7053,6 +7068,7 @@ SBSWAY_STUB
     # line's look at once, and spark-bar wears it with no start again (v0.171); sway is sent no font
     printf '%s\n' 'DP-1 1920 36' > "$H/run/spark-shell-bar.tray"; rm -f "$H/run/spark-shell-bar.font"; printf 'FONT="DejaVu Sans Mono:size=13"\n' >> "$HOME/.config/spark-shell/config"
     _sbn=$(grep -c '' "$HOME/sbar.log")
+    : > "$H/bar.out"
     SPARK_BAR=1 BAR_FONT='DejaVu Sans Mono 12' SPARK_SHELL_BAR=$H/barbin/spark-bar SWAYSOCK=$H/tray.sock SBSWAY_NEXT=$H/traybin/swaymsg PATH="$H/sbsway:$H/traybin:$PATH" sh "$SH" bar status < /dev/null > "$H/bar.out" 2> "$H/bar.err" & bp=$!
     for _i in $(seq 1 100); do grep -q '"font":"DejaVu Sans Mono 13"' "$H/bar.out" && break; sleep .1; done
     sleep 0.5; kill "$bp" 2>/dev/null || :; wait "$bp" 2>/dev/null || :
@@ -7066,6 +7082,7 @@ SBSWAY_STUB
     # a fixed size takes a new face too, in the next line's look; a bar that has it is sent the same
     printf 'BAR_TEXT="14"\n' >> "$HOME/.config/spark-shell/config"; _fa=''
     for _f in 'Other Mono 14' 'DejaVu Sans Mono 14'; do
+        : > "$H/bar.out"
         SPARK_BAR=1 BAR_FONT="$_f" SPARK_SHELL_BAR=$H/barbin/spark-bar SWAYSOCK=$H/tray.sock SBSWAY_NEXT=$H/traybin/swaymsg PATH="$H/sbsway:$H/traybin:$PATH" sh "$SH" bar status < /dev/null > "$H/bar.out" 2> "$H/bar.err" & bp=$!
         for _i in $(seq 1 100); do grep -q '"font":"DejaVu Sans Mono 14"' "$H/bar.out" && break; sleep .1; done; kill "$bp" 2>/dev/null || :; wait "$bp" 2>/dev/null || :
         _fa="$_fa$(grep -o '"font":"[^"]*"' "$H/bar.out" | uniq | tr '\n' ' ')|"
