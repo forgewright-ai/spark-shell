@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v0.177
 
 - CLI plans retain typed arguments, validate the whole request and stop
   on the first execution failure. Optional desktop context no longer
