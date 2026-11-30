@@ -500,7 +500,9 @@ provide_seconds() {   # PROVIDE_SECONDS: monotonic on Linux, without a process o
     PROVIDE_SECONDS=$(date +%s)
 }
 provide_stop_ticks() {   # the call's clock has no descendants and never outlives its provider
-    [ -z "${CALL_TICKER:-}" ] || { kill "$CALL_TICKER" 2>/dev/null || :; wait "$CALL_TICKER" 2>/dev/null || :; CALL_TICKER=''; }
+    # No state needs flushing. Reap even if TERM is ignored or arrives while
+    # the async shell is still starting, before it has exec'd the clock.
+    [ -z "${CALL_TICKER:-}" ] || { kill -KILL "$CALL_TICKER" 2>/dev/null || :; wait "$CALL_TICKER" 2>/dev/null || :; CALL_TICKER=''; }
     exec 7<&-
 }
 provide_wait_call() {   # ID -- monitor the existing worker; no reply after a cancellation

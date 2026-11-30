@@ -1764,7 +1764,7 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
                          " Path(os.environ['HOME']+'/read.pid').write_text(str(os.getpid()))\n time.sleep(30)\n"
                          "os.execv("+repr(shutil.which('awk'))+",sys.argv)\n")
         probe.chmod(0o700)
-        for stop in ('cancel', 'timeout', 'ticker'):
+        for stop in ('cancel', 'timeout', 'ticker', 'shutdown'):
             with self.subTest(stop=stop):
                 marker = self.home / "read.pid"
                 marker.unlink(missing_ok=True)
@@ -1787,6 +1787,16 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
                     self.assertEqual(len(tickers), 1)
                     if stop == 'ticker':
                         os.kill(tickers[0], signal.SIGKILL)
+                    if stop == 'shutdown':
+                        # Even a suspended clock must not hold provider exit
+                        # open while its worker and subscriptions are reaped.
+                        os.kill(tickers[0], signal.SIGSTOP)
+                        process.terminate()
+                        process.communicate(timeout=5)
+                        self.assertNotEqual(process.returncode, 0)
+                        self.assert_stopped(int(marker.read_text()))
+                        self.assert_stopped(tickers[0])
+                        continue
                     tail = ([{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1}}] if stop == 'cancel' else []) + [rpc(2,"ping")]
                     out, err = process.communicate("".join(json.dumps(p)+"\n" for p in tail),timeout=10)
                     self.assertEqual(process.returncode,0,err)
@@ -1854,6 +1864,35 @@ provide_wait_call 1
         # A very short worker can finish before its clock execs. It must not
         # take more processes merely because a slower worker needs more polls.
         self.assertLessEqual(counts[1], counts[0]+1, counts)
+
+    def test_clock_cleanup_does_not_depend_on_signal_handlers(self):
+        script = '''set -eu
+REPO=$1; TMP=$2; PROVIDE_SECTIONS=notes
+. "$REPO/src/mcp.sh"
+mkfifo "$TMP/call.ticks"
+( trap '' TERM; exec python3 -I -S "$REPO/lib/mcp_input.py" --ticks ) > "$TMP/call.ticks" & CALL_TICKER=$!
+echo "$CALL_TICKER" > "$TMP/clock.pid"
+exec 7<"$TMP/call.ticks"
+IFS= read -r tick <&7
+provide_stop_ticks
+'''
+        process = subprocess.Popen(['sh', '-c', script, 'monitor', str(REPO), str(self.home)],
+            env=self.env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, start_new_session=True)
+        try:
+            out, err = process.communicate(timeout=5)
+            self.assertEqual(process.returncode, 0, err)
+            self.assert_stopped(int((self.home / 'clock.pid').read_text()))
+        finally:
+            if process.poll() is None:
+                os.killpg(process.pid, signal.SIGKILL)
+                process.communicate(timeout=10)
+            process.stdout.close(); process.stderr.close()
+
+        # A resource refusal can finish before the clock has finished starting.
+        requests = [rpc(number, 'resources/read', uri='spark-shell://theme/rows/colors')
+                    for number in range(1, 21)]
+        replies = self.provider('theme', *requests)
+        self.assertTrue(all(replies[request['id']]['error']['code'] == -32002 for request in requests))
 
     def test_portable_reader_requires_exact_request_and_cancellation_ids(self):
         script = '''set -e

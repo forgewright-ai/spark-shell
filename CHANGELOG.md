@@ -23,7 +23,8 @@
   name-conversion processes.
   Operation monitoring uses one transient ticker instead of starting a
   sleep process at every poll; Linux also reads its monotonic clock without
-  a subshell, so waiting adds no process churn under load.
+  a subshell, so waiting adds no process churn under load. Clock cleanup
+  cannot wait indefinitely for a catchable shutdown signal.
 - Audio, brightness, display and IPv4 settings verify native state and
   keep guarded recovery receipts. Undo preserves later changes; a failed
   undo stays available. Display trials retain retry controls after a failed
