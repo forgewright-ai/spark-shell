@@ -16,6 +16,14 @@ notes_list_now() {
     for _f in "$NOTES_DIR"/*.md; do [ -f "$_f" ] && [ ! -L "$_f" ] || continue; printf '%s\t%s\t%s\n' "$(mtime_of "$_f")" "$(note_name "$_f")" "$_f"; done | sort -t "$TAB" -k1,1nr
 }
 note_file() {   # note_file ID -> the note's path; a title must name exactly one note
+    # Stable filenames need no title scan. Check the file now, even if a
+    # previous read cached a list; a missing file never falls back to a title.
+    case $1 in
+        *.md)
+            case $1 in .*|*/*) return 1 ;; esac
+            [ -f "$NOTES_DIR/$1" ] && [ ! -L "$NOTES_DIR/$1" ] || return 1
+            printf '%s\n' "$NOTES_DIR/$1"; return 0 ;;
+    esac
     notes_list | awk -F '\t' -v n="$(panel_lower "$1")" -v id="$1" '
         { f=$3; sub(/^.*\//,"",f); if (f == id) { exact=$3; ne++ }; if (tolower($2) == n) { title=$3; nt++ } }
         END { if (ne == 1) print exact; else if (ne > 1) exit 2;

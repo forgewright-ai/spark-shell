@@ -422,6 +422,20 @@ class Providers(unittest.TestCase):
         self.assertTrue(result[1]["result"]["isError"])
         self.assertEqual(set(p.name for p in notes.iterdir()), {"first.md"})
 
+        # Exact filenames cannot fall back to a title or reach hidden files,
+        # directories, links, or a path outside the notes folder.
+        (notes / "first.md").write_text("# second.md\nuntouched\n")
+        (notes / ".hidden.md").write_text("# Hidden\n")
+        (notes / "directory.md").mkdir()
+        (self.home / "outside.md").write_text("# Outside\n")
+        (notes / "link.md").symlink_to(self.home / "outside.md")
+        for name in ("second.md", ".hidden.md", "directory.md", "link.md", "../outside.md"):
+            result = self.provider("notes", call(1, "notes_add", text=name + ": refused"))
+            self.assertTrue(result[1]["result"]["isError"], name)
+        self.assertEqual((notes / "first.md").read_text(), "# second.md\nuntouched\n")
+        self.assertEqual((notes / ".hidden.md").read_text(), "# Hidden\n")
+        self.assertEqual((self.home / "outside.md").read_text(), "# Outside\n")
+
     def test_note_undo_binds_the_trash_entry_and_refuses_later_edits(self):
         notes = self.home / "notes"
         notes.mkdir()

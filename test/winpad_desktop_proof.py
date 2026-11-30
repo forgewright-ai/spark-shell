@@ -546,11 +546,11 @@ def round_in(palette, binary, evidence):
             time.sleep(0.4)
             return child
 
-        def minimize(child):
-            subprocess.run(["swaymsg", "[pid=%d] focus" % child.pid], env=env, capture_output=True)
-            time.sleep(0.2)
+        def minimize(pid):
+            subprocess.run(["swaymsg", "[pid=%d] focus" % pid], env=env, capture_output=True)
+            wait_for(lambda: foot(pid).get("focused"), "%d focused before minimizing" % pid)
             said = shell("desktop", "window", "min")
-            wait_for(lambda: on_pad(child.pid), "%d on the pad (%s)" % (child.pid, said))
+            wait_for(lambda: on_pad(pid), "%d on the pad (%s)" % (pid, said))
 
         wait_for(lambda: area()[1] >= (20 if bar else 0) and area()[3] > 0 and area(), "the workspace's area under the bar")   # the bar drawn first
         # the bar is at the top: with nothing at the bottom, the windows' area runs down to sway's gap there
@@ -840,7 +840,7 @@ def round_in(palette, binary, evidence):
         group = [open_foot("GROUP ONE"), open_foot("NOTES", app="notes"), open_foot("GROUP TWO"), open_foot("GROUP THREE")]
         g1, notes, g2, g3 = group
         for child in group:
-            minimize(child)
+            minimize(child.pid)
         wait_for(pad_pid, "spark-winpad started for four")
         four_w = LEAD + 4 * TOOL + 1 + CTL
         settle(lambda: bottom() == row_floor)
@@ -1036,8 +1036,7 @@ def round_in(palette, binary, evidence):
         before_bar = capture("bar-bottom")
         said = shell("desktop", "pad", "band", "on")
         for child in (a, b):
-            subprocess.run(["swaymsg", "[pid=%d] focus" % child], env=env, capture_output=True)
-            shell("desktop", "window", "min")
+            minimize(child)
         wait_for(pad_pid, "spark-winpad started with its band")
         band_floor = edge - gap - BAND - TOOL - GAP
         settle(lambda: bottom() == band_floor)
@@ -1071,9 +1070,7 @@ def round_in(palette, binary, evidence):
         shell("desktop", "pad", "band", "off")
         said = shell("desktop", "pad", "view", "titles")
         wait_for(lambda: handed_env().get("WINPAD_VIEW") == "titles" and pad_pid(), "the pad again in the titled view (%s)" % said)
-        subprocess.run(["swaymsg", "[pid=%d] focus" % a], env=env, capture_output=True)
-        shell("desktop", "window", "min")
-        wait_for(lambda: on_pad(a), "the first window on the titled pad")
+        minimize(a)
         titled = CELL                    # a titled row: as high as a slot, the grip's room at its left
         settle(lambda: bottom() == edge - gap - titled - GAP)
         ok(bottom() == edge - gap - titled - GAP, "titles (%s): a strip of a titled row, %d px, and the gap" % (said, titled), (edge, area()))
@@ -1164,8 +1161,8 @@ def round_in(palette, binary, evidence):
         #     title, whose icon, the letter tile, holds none of that ink: the mark is the dialog's alone
         dialog = open_foot("HOME", app="spark-dialog")
         twin = open_foot("HOME", app="org.example.spark")
-        minimize(dialog)
-        minimize(twin)
+        minimize(dialog.pid)
+        minimize(twin.pid)
         wait_for(pad_pid, "spark-winpad started for the dialog")
         settle(lambda: bottom() == edge - gap - titled - GAP)
         move(W // 2, 200)

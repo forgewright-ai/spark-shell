@@ -5,6 +5,7 @@
 - CLI plans retain typed arguments, validate the whole request and stop
   on the first execution failure. Optional desktop context no longer
   crowds out the user's request. Notes keep spaces and line breaks.
+  Exact note filenames are checked without scanning unrelated notes.
 - Protected MCP calls require one native authorization grant for their
   exact arguments. A client name cannot authorize a call. Credentials
   stay outside model discovery, command arguments and receipts.
