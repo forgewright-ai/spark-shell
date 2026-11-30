@@ -80,9 +80,9 @@ wifi_connected() {   # -> the network in use, or nothing
         wpa_cli) wpa_cli -i "$(wifi_if)" status 2>/dev/null | sed -n 's/^ssid=//p' | sed -n 1p ;;
     esac | scrub_text   # a network's name is anyone's words: no escape reaches a screen
 }
-wifi_known() {   # -> ID<tab>NAME per saved network (ID is the tool's handle: a name for nmcli and iwctl, a number for wpa_cli)
+wifi_known() {   # -> ID<tab>NAME per saved network (ID is the native UUID for nmcli, a name for iwctl, a number for wpa_cli)
     case $(wifi_tool) in
-        nmcli) nmcli -t -e yes -f NAME,TYPE con show 2>/dev/null | awk -F: -v OFS=: '$NF ~ /wireless/ { $NF = ""; sub(/:$/, ""); gsub(/\\:/, ":"); print $0 "\t" $0 }' ;;   # OFS=:: a field set rebuilds the line with it (a space would end every name in one)
+        nmcli) nmcli -t -e yes -f UUID,NAME,TYPE con show 2>/dev/null | awk -F: -v OFS=: '$NF ~ /wireless/ { id=$1; $1=""; $NF=""; sub(/^:/, ""); sub(/:$/, ""); gsub(/\\:/, ":"); print id "\t" $0 }' ;;
         iwctl) iwctl known-networks list 2>/dev/null | wifi_strip | awk 'NR > 4 && NF >= 3 { n = ""; for (i = 1; i <= NF - 3; i++) n = n (n == "" ? "" : " ") $i; if (n != "") print n "\t" n }' ;;
         wpa_cli) wpa_cli -i "$(wifi_if)" list_networks 2>/dev/null | awk -F '\t' 'NR > 1 && $2 != "" { print $1 "\t" $2 }' ;;
     esac | scrub_text
@@ -111,7 +111,9 @@ wifi_connect() {   # wifi_connect NAME [PASSWORD] [hidden] -> one line
     _join=connect; [ "$_hidden" != hidden ] || _join=connect-hidden
     [ "$(printf '%s' "${2:-}" | tr -d '\001-\037\177')" = "${2:-}" ] || { echo "a password holds no control character, so not connected"; return 1; }   # a new line would be a second command to wpa_cli
     case $(wifi_tool) in
-        nmcli) if [ -n "$_id" ]; then _o=$(nmcli con up id "$_id" 2>&1 </dev/null) || { echo "could not connect to $1: $(printf '%s\n' "$_o" | wifi_said)"; return 1; }
+        nmcli) if [ -n "$_id" ]; then
+                   [ "$(nmcli -g connection.uuid con show uuid "$_id" 2>/dev/null)" = "$_id" ] || { echo 'the saved network changed; select it again'; return 1; }
+                   _o=$(nmcli con up uuid "$_id" 2>&1 </dev/null) || { echo "could not connect to $1: $(printf '%s\n' "$_o" | wifi_said)"; return 1; }
                elif [ -n "${2:-}" ]; then _o=$(printf '%s\n' "$2" | nmcli --ask dev wifi connect "$1" ifname "$_i" hidden "$(if [ "$_hidden" = hidden ]; then echo yes; else echo no; fi)" 2>&1) || { echo "could not connect to $1: native authentication failed; check the connection in the native manager"; return 1; }
                else _o=$(nmcli dev wifi connect "$1" ifname "$_i" hidden "$(if [ "$_hidden" = hidden ]; then echo yes; else echo no; fi)" 2>&1 </dev/null) || { echo "could not connect to $1: $(printf '%s\n' "$_o" | wifi_said)"; return 1; }; fi ;;
         iwctl) if [ -n "${2:-}" ]; then _o=$(printf '%s\n' "$2" | python3 "$REPO/lib/wifi.py" "$_i" "$1" ${_hidden:+--hidden} 2>&1) || { echo "could not connect to $1: native authentication failed; check the connection in the native manager"; return 1; }
@@ -145,6 +147,15 @@ wifi_connect() {   # wifi_connect NAME [PASSWORD] [hidden] -> one line
             [ "$(wifi_connected)" = "$1" ] || { echo "could not connect to $1 (wrong password, or out of reach)"; return 1; } ;;
         *) echo "no tool answers for wifi (nmcli, iwctl or wpa_cli)"; return 1 ;;
     esac
+    case $(wifi_tool) in
+        nmcli)
+            if [ -n "$_id" ]; then
+                [ "$(nmcli -g GENERAL.CON-UUID device show "$_i" 2>/dev/null)" = "$_id" ] || { echo 'the requested native profile could not be confirmed'; return 1; }
+            else
+                [ "$(wifi_connected)" = "$1" ] || { echo 'the requested wifi connection could not be confirmed'; return 1; }
+            fi ;;
+        iwctl) [ "$(wifi_connected)" = "$1" ] || { echo 'the requested wifi connection could not be confirmed'; return 1; } ;;
+    esac
     panel_forget wifi.scan
     echo "connected to $1${_r:+ $_r}"
 }
@@ -156,12 +167,13 @@ wifi_disconnect() {   # -> one line
         wpa_cli) wpa_cli -i "$_i" disconnect >/dev/null 2>&1 ;;
         *) echo "no tool answers for wifi (nmcli, iwctl or wpa_cli)"; return 1 ;;
     esac || { echo "could not disconnect"; return 1; }
+    [ -z "$(wifi_connected)" ] || { echo 'the wifi disconnect could not be confirmed'; return 1; }
     echo "disconnected${_c:+ from $_c}"
 }
 wifi_forget() {   # wifi_forget NAME -> one line
     _i=$(wifi_if); _id=$(wifi_known_id "$1") || { echo 'more than one saved network has that name; select its native profile'; return 1; }; [ -n "$_id" ] || { echo "$1 is not a saved network"; return 1; }
     case $(wifi_tool) in
-        nmcli) nmcli con delete id "$_id" >/dev/null 2>&1 ;;
+        nmcli) nmcli con delete uuid "$_id" >/dev/null 2>&1 ;;
         iwctl) iwctl known-networks "$_id" forget >/dev/null 2>&1 ;;
         wpa_cli) wpa_cli -i "$_i" remove_network "$_id" >/dev/null 2>&1 && wpa_cli -i "$_i" save_config >/dev/null 2>&1 ;;
     esac || { echo "could not forget $1"; return 1; }

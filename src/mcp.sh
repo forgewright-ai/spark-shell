@@ -75,6 +75,7 @@ provide_main() {   # provide_main SECTION
     while IFS= read -r _msg <&4; do
         case $_msg in
             eof) break ;;
+            "duplicate "*) rpc_error "${_msg#duplicate }" -32600 "request IDs cannot be reused within a session" ;;
             oversize) rpc_error null -32600 "a message is $PROVIDE_LINE_MAX bytes at most" ;;
             "poke "*) provide_poked "${_msg#poke }" ;;
             poke) if [ -n "$SUBSCRIBED" ]; then provide_poked; else POKE_HELD=1; fi ;;   # nobody listens: held, and said when the host subscribes (a picture made while the place was not in view was never shown)
@@ -95,9 +96,9 @@ provide_fresh() {   # the settings read again once another process wrote them: a
 provide_one() {   # provide_one LINE -- one JSON-RPC message
     [ "${#1}" -le "$PROVIDE_LINE_MAX" ] || { rpc_error null -32600 "a message is $PROVIDE_LINE_MAX bytes at most"; return 0; }
     # a line each: compact JSON holds no newline, controls become spaces
-    _parts=$(printf '%s' "$1" | jq -r 'if type != "object" or .jsonrpc != "2.0" or (has("method") and (.method | type) != "string") or (has("params") and (.params | type) != "object") or (has("id") and (.id | type) != "string" and (.id | type) != "number") then "bad", "null", "", "{}", "{}"
+    _parts=$(printf '%s' "$1" | jq -r 'if type != "object" or .jsonrpc != "2.0" or (has("method") and (.method | type) != "string") or (has("params") and (.params | type) != "object") or (has("id") and (.id | if type == "string" then false elif type == "number" then (. != floor or . > 9007199254740991 or . < -9007199254740991) else true end)) then "bad", "null", "", "{}", "{}"
         else (if (has("method") | not) then "answer" elif has("id") then "request" else "note" end),
-            (.id | tojson), (.method // "" | tostring | gsub("[\u0000-\u001f]"; " ")), (.params // {} | tojson), (.result // {} | tojson) end' 2>/dev/null) \
+            (.id | if type == "number" then floor else . end | tojson), (.method // "" | tostring | gsub("[\u0000-\u001f]"; " ")), (.params // {} | tojson), (.result // {} | tojson) end' 2>/dev/null) \
         || { rpc_error null -32700 "not JSON"; return 0; }
     { IFS= read -r _kind; IFS= read -r _id; IFS= read -r _method; IFS= read -r _params; IFS= read -r _result; } <<EOF
 $_parts
@@ -128,7 +129,7 @@ EOF
         initialize) provide_initialize "$_id" "$_params" ;;
         ping) rpc_result "$_id" '{}' ;;
         tools/list) rpc_result "$_id" "$(provide_tools "$sec" | jq -c '{tools: .}')" ;;
-        tools/call) _call_key=$(printf '%s' "$_id" | cksum | cut -d' ' -f1)
+        tools/call) _call_key=$(printf '%s' "$_id" | sha256_of /dev/stdin)
             if [ ! -f "$TMP/cancel.$_call_key" ]; then provide_call "$_id" "$_params"; fi
             rm -f "$TMP/pending.$_call_key" "$TMP/cancel.$_call_key" ;;
         resources/list) rpc_result "$_id" "$(jq -cn --arg u "spark-shell://$sec/rows" --arg s "$sec" '{resources: [{uri: $u, name: "rows", title: ($s + " rows"), mimeType: "application/json"}]}')" ;;
@@ -318,6 +319,7 @@ provide_ask() {   # provide_ask CALL-ID MESSAGE FIELD TITLE -> the answer; false
     _ans=''; _ast=1
     while IFS= read -r _am <&4; do
         case $_am in
+            "duplicate "*) rpc_error "${_am#duplicate }" -32600 "request IDs cannot be reused within a session" ;;
             "cancel "*) [ "${_am#cancel }" != "${_call_key:-}" ] || break ;;
             eof) kill "$_ag" 2>/dev/null || :; exit 0 ;;   # the wire ended
             poke) continue ;;
@@ -613,10 +615,16 @@ provide_input_portable() {   # recovery installations without Python: bounded PO
     fifo_put eof
 }
 provide_input_portable_line() {
+    _pi=$(printf '%s' "$1" | jq -c 'select(type=="object" and .jsonrpc=="2.0" and (.method|type)=="string" and has("id")) | .id | select(type=="string" or (type=="number" and .==floor and .>=-9007199254740991 and .<=9007199254740991)) | if type=="number" then floor else . end' 2>/dev/null) || _pi=''
+    if [ -n "$_pi" ]; then
+        _pk=$(printf '%s' "$_pi" | sha256_of /dev/stdin)
+        if grep -qxF "$_pk" "$TMP/input.seen" 2>/dev/null; then fifo_put "duplicate $_pi"; return; fi
+        printf '%s\n' "$_pk" >> "$TMP/input.seen"
+    fi
     _in=$(printf '%s' "$1" | jq -c 'select(type=="object" and .jsonrpc=="2.0") | if .method=="tools/call" and has("id") then {call:.id} elif .method=="notifications/cancelled" then {cancel:.params.requestId} else empty end' 2>/dev/null) || _in=''
     if [ -n "$_in" ]; then
-        _ci=$(printf '%s' "$_in" | jq -c 'if has("call") then .call else .cancel end')
-        _ck=$(printf '%s' "$_ci" | cksum | cut -d' ' -f1)
+        _ci=$(printf '%s' "$_in" | jq -c 'if has("call") then .call else .cancel end | if type=="number" then floor else . end')
+        _ck=$(printf '%s' "$_ci" | sha256_of /dev/stdin)
         if printf '%s' "$_in" | jq -e 'has("call")' >/dev/null; then printf '%s' "$_ci" > "$TMP/pending.$_ck"
         elif [ "$(cat "$TMP/pending.$_ck" 2>/dev/null)" = "$_ci" ]; then : > "$TMP/cancel.$_ck"; fifo_put "cancel $_ck"; return; fi
     fi

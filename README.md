@@ -112,9 +112,9 @@ or a model's confirmation cannot grant authority. The native host passes
 a private Unix socket on descriptor 9. Each grant binds one request ID,
 tool and complete typed arguments, is consumed once, and is kept outside
 MCP. Mutation workers close that descriptor before running native commands.
-Credential fields are omitted from model discovery; native credentials travel through pipes,
-not command arguments or operation receipts. Native OS permissions still
-apply: a grant cannot confer root privileges.
+Credential fields are omitted from model discovery; native credentials
+travel through pipes, not command arguments or operation receipts. Native
+OS permissions still apply: a grant cannot confer root privileges.
 
 This boundary assumes the model can request MCP operations but cannot run
 arbitrary code as the desktop user. A hostile same-user process can read

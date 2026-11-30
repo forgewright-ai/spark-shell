@@ -301,10 +301,11 @@ if name != os.environ["NETWORK_TEST_BACKEND"]: sys.exit(1)
 if name=="nmcli":
     if a==["-t","-f","RUNNING","general"]: print("running")
     elif a==["-g","GENERAL.NM-MANAGED","device","show","wlan0"]: print("yes")
+    elif a==["-t","-e","yes","-f","IN-USE,SSID","dev","wifi","list"] and (r/"received").exists(): print("*:hidden cafe")
     elif a[:5]==["--ask","dev","wifi","connect","hidden cafe"]:
         (r/"received").write_text(sys.stdin.read()); print("connected")
 elif name=="iwctl":
-    if a==["station","wlan0","show"]: print("Station wlan0\\nState disconnected")
+    if a==["station","wlan0","show"]: print("Connected network hidden cafe" if (r/"received").exists() else "Station wlan0\\nState disconnected")
     elif a==["station","wlan0","connect-hidden","hidden cafe"]:
         if not sys.stdin.isatty(): sys.exit(5)
         import termios, tty

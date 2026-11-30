@@ -5,7 +5,9 @@ This replaces its input reader, not the provider or its domain operations.
 Cancellation and native Bluetooth answers must reach a running operation
 while the dispatcher waits for that operation's result.
 """
+import hashlib
 import json
+import math
 import os
 import signal
 import socket
@@ -20,21 +22,11 @@ def compact(value):
 
 
 def key(value):
-    # POSIX cksum, matching the shell dispatcher without starting a subprocess.
-    raw = compact(value)
-    crc = 0
-    def byte(crc, value):
-        crc ^= value << 24
-        for _ in range(8):
-            crc = ((crc << 1) ^ (0x04C11DB7 if crc & 0x80000000 else 0)) & 0xffffffff
-        return crc
-    for value in raw:
-        crc = byte(crc, value)
-    length = len(raw)
-    while length:
-        crc = byte(crc, length & 255)
-        length >>= 8
-    return str(crc ^ 0xffffffff)
+    return hashlib.sha256(compact(value)).hexdigest()
+
+
+def valid_id(value):
+    return type(value) is str or type(value) in (int, float) and abs(value) <= 9007199254740991 and value == int(value)
 
 
 def read(path):
@@ -117,9 +109,16 @@ def put(folder, line):
         os.unlink(lock)
 
 
-def dispatch(folder, raw):
+def finite_number(text):
+    value = float(text)
+    if not math.isfinite(value):
+        raise ValueError("number outside the finite range")
+    return value
+
+
+def dispatch(folder, raw, seen):
     try:
-        message = json.loads(raw.decode("utf-8"), parse_constant=lambda _: (_ for _ in ()).throw(ValueError()))
+        message = json.loads(raw.decode("utf-8"), parse_float=finite_number, parse_constant=lambda _: (_ for _ in ()).throw(ValueError()))
     except (ValueError, RecursionError):
         put(folder, b"in !")   # invalid bytes must not become valid after a shell drops NULs
         return
@@ -127,12 +126,21 @@ def dispatch(folder, raw):
         put(folder, b"in " + raw)
         return
     method = message.get("method")
-    if method == "tools/call" and type(message.get("id")) in (str, int, float):
+    if isinstance(method, str) and "id" in message and valid_id(message["id"]):
+        token = key(message["id"])
+        if token in seen:
+            put(folder, b"duplicate " + compact(message["id"]))
+            return
+        seen.add(token)
+        if type(message["id"]) is float:
+            message["id"] = int(message["id"])
+        raw = compact(message)
+    if method == "tools/call" and valid_id(message.get("id")):
         write(folder + "/pending." + key(message["id"]), compact(message["id"]))
     elif method == "notifications/cancelled":
         params = message.get("params")
         ident = params.get("requestId") if isinstance(params, dict) else None
-        if type(ident) in (str, int, float):
+        if valid_id(ident):
             token = key(ident)
             try:
                 if read(folder + "/pending." + token) == compact(ident):
@@ -160,6 +168,7 @@ def dispatch(folder, raw):
 
 def main():
     folder, limit = sys.argv[1], int(sys.argv[2])
+    seen = set()
     while True:
         raw = sys.stdin.buffer.readline(limit + 1)
         if not raw:
@@ -169,7 +178,7 @@ def main():
                 raw = sys.stdin.buffer.readline(limit + 1)
             put(folder, b"oversize")
             continue
-        dispatch(folder, raw.rstrip(b"\n"))
+        dispatch(folder, raw.rstrip(b"\n"), seen)
     if os.path.exists(folder + "/bt.sock"):
         write(folder + "/bt.cancel")
     put(folder, b"eof")

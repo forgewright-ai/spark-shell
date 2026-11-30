@@ -411,6 +411,31 @@ class Providers(unittest.TestCase):
         self.assertTrue(result["isError"])
         self.assertIn("external edit", note.read_text())
 
+    def test_mcp_reused_ids_execute_only_once_and_fractional_ids_do_not_execute(self):
+        notes = self.home / "notes"
+        notes.mkdir()
+        path = notes / "fixture.md"
+        path.write_text("# Fixture\n")
+        packets = [rpc(0, "initialize", protocolVersion="2025-06-18", capabilities={}, clientInfo={"name":"fixture","version":"0"}),
+                   {"jsonrpc":"2.0", "method":"notifications/initialized"},
+                   call(1.0, "notes_append", name=path.name, text="first"),
+                   call(1, "notes_append", name=path.name, text="duplicate"),
+                   call(2.5, "notes_append", name=path.name, text="fractional"),
+                   call(9007199254740992, "notes_append", name=path.name, text="inexact")]
+        result = subprocess.run([str(PROGRAM), "provide", "notes"], env=self.env,
+                                input="".join(json.dumps(p)+"\n" for p in packets), text=True, capture_output=True, timeout=20)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        replies = [json.loads(line) for line in result.stdout.splitlines()]
+        first = [r for r in replies if r.get("id") == 1]
+        self.assertEqual(len(first), 2)
+        self.assertFalse(first[0]["result"]["isError"])
+        self.assertEqual(first[1]["error"]["code"], -32600)
+        self.assertEqual(sum("error" in r for r in replies), 3)
+        self.assertEqual(path.read_text().count("first"), 1)
+        self.assertNotIn("duplicate", path.read_text())
+        self.assertNotIn("fractional", path.read_text())
+        self.assertNotIn("inexact", path.read_text())
+
     def test_files_rename_move_copy_trash_and_restore_on_a_fixture_home(self):
         home = self.home   # the root is the home itself: its trash is the home's (a folder under it would be a drive's)
         (home / "docs").mkdir(parents=True)
@@ -1233,7 +1258,7 @@ al_write 1
         packets = [rpc(0,"initialize",protocolVersion="2025-06-18",capabilities={},clientInfo={"name":"untrusted-label","version":"0"}),
                    {"jsonrpc":"2.0","method":"notifications/initialized"},
                    call(1,"display_keep",screen="DP-1"), call(2,"display_keep",screen="DP-1"),
-                   call(3,"display_keep",screen="DP-1"), call(3,"display_keep",screen="DP-1")]
+                   call(3,"display_keep",screen="DP-1"), call(3,"display_keep",screen="DP-1"), call(4,"display_keep",screen="DP-1")]
         process = consent.spawn([str(PROGRAM),"provide","display"], self.env, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
         out, err = process.communicate("".join(json.dumps(p)+"\n" for p in packets), timeout=20)
         self.assertEqual(process.returncode,0,err)
@@ -1241,7 +1266,8 @@ al_write 1
         self.assertIn("authorization", replies[1]["error"]["message"])
         self.assertIn("authorization", replies[2]["error"]["message"])
         self.assertIn("result", replies[3], "authorization passed; the domain still refuses an absent display trial")
-        self.assertIn("authorization", replies[4]["error"]["message"])
+        self.assertIn("reused", replies[4]["error"]["message"])
+        self.assertIn("authorization", replies[5]["error"]["message"])
 
     def test_sound_undo_preserves_a_later_level_and_independent_mute(self):
         state = self.sound_fixture()
@@ -1418,7 +1444,7 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
                     send(rpc(0,"initialize",protocolVersion="2025-06-18",capabilities={},clientInfo={"name":"test","version":"0"}))
                     self.assertEqual(messages.get(timeout=10)["id"],0)
                     send({"jsonrpc":"2.0","method":"notifications/initialized"})
-                    send(call(1,"out_level",level=30))
+                    send(call(1.0,"out_level",level=30))
                     end = time.monotonic()+10
                     while not marker.exists() and time.monotonic()<end:
                         time.sleep(0.02)
