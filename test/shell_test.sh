@@ -138,11 +138,13 @@ sys=$(dirname "$(command -v uname)"):/usr/bin:/bin   # the system's tools alone;
 # sh test/shell_test.sh --parallel   every part at once, a process each, the
 #                                     logs printed whole as they end: CI's way
 # The parts are cut by time (section 19 in two, at the login screen; 24 apart from 24b and 25, as the theme part ran past
-# CI's 18 minutes on Arch, v0.174.1, and 24 in two, v0.176.3), so the longest takes a quarter of the whole: four
-# processors run nine parts in about the time of the longest. Each part says its seconds at its end. A section's state
-# carries only to the next section of the same part. A Mac's runner has three processors, and five processes at once is
-# what it ran well: seven made a test that waits on a process end the suite there, twice in three runs. Parts share one.
-PARTS="base layout console screen bar providers theme art state"
+# CI's 18 minutes on Arch, v0.174.1), so the longest takes a quarter of the whole: four processors run eight parts in
+# about the time of the longest. 24 is in two parts (v0.176.3) for Arch's two runners, which name their parts; one
+# runner keeps them in one process: nine side by side left the bar's first line past its minute on Void, twice. Each
+# part says its seconds at its end. A section's state carries only to the next section of the same part. A Mac's
+# runner has three processors, and five processes at once is what it ran well: seven made a test that waits on a
+# process end the suite there, twice in three runs. Parts share one.
+PARTS="base layout console screen bar providers theme+art state"
 [ "$(uname -s)" != Darwin ] || PARTS="base+layout console screen bar+providers theme+art+state"
 sections_of() {   # sections_of PART -- the sections a part holds
     case $1 in
@@ -156,6 +158,7 @@ sections_of() {   # sections_of PART -- the sections a part holds
         bar+providers) echo "20 21 22 22b 23" ;;
         theme) echo "24" ;;
         art) echo "24a" ;;
+        theme+art) echo "24 24a" ;;
         state) echo "24b 25" ;;
         theme+art+state) echo "24 24a 24b 25" ;;
         *) return 1 ;;
