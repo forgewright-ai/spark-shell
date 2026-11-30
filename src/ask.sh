@@ -262,7 +262,7 @@ step_yes() {   # step_yes LINE -> 0 when yes was typed for this step at a termin
     [ "$_y" = yes ]
 }
 want_run() {   # plays $TMP/plan: a question's steps are proposed, a risky step asks for yes, a step not done stops the rest
-    _wf=''
+    _wf=''; _wd=0
     while IFS="$US" read -r k pg ac ar ga tn aj <&3; do
         case $k in
             say) printf '%s\n' "$pg" ;;
@@ -270,15 +270,21 @@ want_run() {   # plays $TMP/plan: a question's steps are proposed, a risky step 
             step) _wl="$pg $ac${ar:+ $ar}"
                   if [ -n "${WANT_Q:-}" ]; then printf '%s proposed, not run: %s\n' "$PANEL_GO" "$_wl"; continue; fi
                   if [ -n "$_wf" ]; then printf '%s not run, for the step before was not done: %s\n' "$PANEL_CROSS" "$_wl"; continue; fi
-                  if step_risky "$pg" "$ac" "$ga" && ! step_yes "$_wl"; then printf '%s %s: kept, not done (it takes a typed yes)\n' "$PANEL_CROSS" "$_wl"; _wf=1; continue; fi
+                  if step_risky "$pg" "$ac" "$ga" && ! step_yes "$_wl"; then printf '%s %s: cancelled (it takes a typed yes)\n' "$PANEL_CROSS" "$_wl"; _wf=1; continue; fi
                   if [ -n "$tn" ]; then
-                      if _l=$(want_call "$pg" "$tn" "$aj"); then printf '%s %s\n' "$PANEL_TICK" "$_l"; else printf '%s %s\n' "$PANEL_CROSS" "$_l"; _wf=1; fi
+                      # wait is interruptible; the top-level EXIT trap owns
+                      # this subtree while its domain operation is running.
+                      want_call "$pg" "$tn" "$aj" > "$TMP/want.step.out" & CALL_WORKER=$!
+                      _ws=0; wait "$CALL_WORKER" || _ws=$?; CALL_WORKER=''
+                      _l=$(cat "$TMP/want.step.out")
+                      if [ "$_ws" = 0 ]; then printf '%s %s\n' "$PANEL_TICK" "$_l"; _wd=$((_wd + 1)); else printf '%s %s\n' "$PANEL_CROSS" "$_l"; _wf=1; fi
                   elif action_tool "$pg" "$ac${ga:+ $ga}" && tool_spec "$_tool" && case $_th in *p*) true ;; *) false ;; esac; then
                       printf '%s this operation requires the native human interface\n' "$PANEL_CROSS"; _wf=1
-                  elif [ "$pg:$ac" = layout:new ]; then want_layout "$ar" || _wf=1
-                  elif _l=$(panel_step "$pg" "$ac" "$ga" 2>&1); then printf '%s %s\n' "$PANEL_TICK" "$_l"; else printf '%s %s\n' "$PANEL_CROSS" "$_l"; _wf=1; fi ;;
+                  elif [ "$pg:$ac" = layout:new ]; then if want_layout "$ar"; then _wd=$((_wd + 1)); else _wf=1; fi
+                  elif _l=$(panel_step "$pg" "$ac" "$ga" 2>&1); then printf '%s %s\n' "$PANEL_TICK" "$_l"; _wd=$((_wd + 1)); else printf '%s %s\n' "$PANEL_CROSS" "$_l"; _wf=1; fi ;;
         esac
     done 3< "$TMP/plan"
+    if [ -n "$_wf" ] && [ "$_wd" -gt 0 ]; then printf 'partially completed: %s action(s) completed; the remaining actions were not completed\n' "$_wd"; fi
     [ -z "$_wf" ]
 }
 want_play() {   # want_play WORDS -> one line per step with its sign, or the answer to a question

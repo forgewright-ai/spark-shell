@@ -8,8 +8,6 @@ while the dispatcher waits for that operation's result.
 import json
 import math
 import os
-import signal
-import socket
 import sys
 import time
 
@@ -130,7 +128,7 @@ def dispatch(folder, raw, seen):
         if type(message["id"]) is float:
             message["id"] = int(message["id"])
         raw = compact(message)
-    if method == "tools/call" and valid_id(message.get("id")):
+    if method in ("tools/call", "resources/read") and valid_id(message.get("id")):
         token = seen[compact(message["id"])]
         write(folder + "/pending." + token, compact(message["id"]))
         put(folder, b"call " + token.encode() + b" " + raw)
@@ -155,6 +153,7 @@ def dispatch(folder, raw, seen):
             except OSError:
                 pass
     elif method is None and isinstance(message.get("id"), str) and message["id"].startswith("bt-pair-"):
+        import socket
         try:
             with socket.socket(socket.AF_UNIX, socket.SOCK_STREAM) as peer:
                 peer.settimeout(1)
@@ -189,6 +188,7 @@ if __name__ == "__main__":
     try:
         main()
     except (OSError, TimeoutError):
+        import signal
         # Watchers also hold the FIFO open. End the provider so its EXIT trap
         # reaps them when this reader cannot deliver EOF.
         if provider > 1 and os.getppid() == provider:

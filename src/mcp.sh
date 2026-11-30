@@ -5,7 +5,7 @@
 # only MCP on the wire: fd 1 goes to stderr; the loop alone writes fd 3
 rpc_send() { ( printf '%s\n' "$1" >&3 ) 2>/dev/null || :; }   # a subshell: a closed wire ends it, never the provider
 rpc_result() { [ -z "${PROVIDE_RESULT_FILE:-}" ] || { printf '%s\n' "$2" > "$PROVIDE_RESULT_FILE"; return; }; printf '%s' "$2" | jq -c --argjson id "$1" '{jsonrpc: "2.0", id: $id, result: .}' >&3; }   # rpc_result ID JSON -- by stdin: no argument limit
-rpc_error() { [ -z "${PROVIDE_RESULT_FILE:-}" ] || { jq -cn --arg t "$3" '{isError:true,structuredContent:{status:"failed",receipt:$t},content:[{type:"text",text:$t}]}' > "$PROVIDE_RESULT_FILE"; return; }; rpc_send "$(jq -cn --argjson id "$1" --argjson c "$2" --arg m "$3" '{jsonrpc: "2.0", id: $id, error: {code: $c, message: $m}}')"; }   # rpc_error ID CODE MESSAGE
+rpc_error() { [ -z "${PROVIDE_ERROR_FILE:-}" ] || { jq -cn --argjson c "$2" --arg m "$3" '{code:$c,message:$m}' > "$PROVIDE_ERROR_FILE"; return; }; [ -z "${PROVIDE_RESULT_FILE:-}" ] || { jq -cn --arg t "$3" '{isError:true,structuredContent:{status:"failed",receipt:$t},content:[{type:"text",text:$t}]}' > "$PROVIDE_RESULT_FILE"; return; }; rpc_send "$(jq -cn --argjson id "$1" --argjson c "$2" --arg m "$3" '{jsonrpc: "2.0", id: $id, error: {code: $c, message: $m}}')"; }   # rpc_error ID CODE MESSAGE
 rpc_note() { [ -z "${PROVIDE_RESULT_FILE:-}" ] || return 0; rpc_send "$(jq -cn --arg m "$1" --argjson p "$2" '{jsonrpc: "2.0", method: $m, params: $p}')"; }   # rpc_note METHOD PARAMS
 fifo_put() { locked "$PLOCK" input 5 fifo_write "$1"; }
 fifo_write() { printf '%s\n' "$1" >&5; }
@@ -15,6 +15,7 @@ PROVIDE_POLL=${SPARK_SHELL_PROVIDE_POLL:-}   # the watcher's poll seconds; the t
 PROVIDE_WATCHED=${SPARK_SHELL_PROVIDE_WATCHED:-$PROVIDE_SECTIONS}
 provide_seen() { cksum < "$TMP/rows.last" > "$TMP/rows.seen"; }   # the sum of the rows the host has
 provide_watch() {   # provide_watch SECTION [PAGE] -- polls; a change pokes the loop
+    provide_close_authority
     _seen=$TMP/rows.seen; _wpage=${2:-}; TMP=$TMP/watch; mkdir -p "$TMP"
     _every=$PROVIDE_POLL; [ -n "$_every" ] || case $(panel_cost "$1") in slow) _every=15 ;; fast) _every=5 ;; *) _every=3 ;; esac
     if [ -n "$_wpage" ]; then
@@ -38,6 +39,7 @@ provide_watch() {   # provide_watch SECTION [PAGE] -- polls; a change pokes the 
     done
 }
 provide_watch_check() {   # provide_watch_check SUM -- polls the check's record; SUM predates the answer so a quick end is not missed
+    provide_close_authority
     _every=${PROVIDE_POLL:-3}; _last=$1
     while :; do
         sleep "$_every"
@@ -47,7 +49,8 @@ provide_watch_check() {   # provide_watch_check SUM -- polls the check's record;
     done
 }
 provide_input() {
-    if provide_python_ok; then exec python3 "$REPO/lib/mcp_input.py" "$TMP" "$PROVIDE_LINE_MAX"; fi
+    provide_close_authority
+    if provide_python_ok; then exec python3 -I -S "$REPO/lib/mcp_input.py" "$TMP" "$PROVIDE_LINE_MAX"; fi
     provide_input_portable
 }
 
@@ -95,6 +98,7 @@ provide_fresh() {   # the settings read again once another process wrote them: a
     for _k in $THEME_KEYS; do unset "$_k"; done; config_load; theme_load
 }
 provide_one() {   # provide_one LINE -- one JSON-RPC message
+    _call_key=${2:-none}
     [ "${#1}" -le "$PROVIDE_LINE_MAX" ] || { rpc_error null -32600 "a message is $PROVIDE_LINE_MAX bytes at most"; return 0; }
     # a line each: compact JSON holds no newline, controls become spaces
     _parts=$(printf '%s' "$1" | jq -r 'if type != "object" or .jsonrpc != "2.0" or (has("method") and (.method | type) != "string") or (has("params") and (.params | type) != "object") or (has("id") and (.id | if type == "string" then false elif type == "number" then (. != floor or . > 9007199254740991 or . < -9007199254740991) else true end)) then "bad", "null", "", "{}", "{}"
@@ -130,15 +134,19 @@ EOF
         initialize) provide_initialize "$_id" "$_params" ;;
         ping) rpc_result "$_id" '{}' ;;
         tools/list) rpc_result "$_id" "$(provide_tools "$sec" | jq -c '{tools: .}')" ;;
-        tools/call) _call_key=${2:-none}
+        tools/call)
             if [ ! -f "$TMP/cancel.$_call_key" ]; then provide_call "$_id" "$_params"; fi
             rm -f "$TMP/pending.$_call_key" "$TMP/cancel.$_call_key" ;;
         resources/list) rpc_result "$_id" "$(jq -cn --arg u "spark-shell://$sec/rows" --arg s "$sec" '{resources: [{uri: $u, name: "rows", title: ($s + " rows"), mimeType: "application/json"}]}')" ;;
         resources/templates/list) provide_templates "$_id" ;;
         resources/read|resources/subscribe|resources/unsubscribe)
             if printf '%s' "$_params" | jq -e '.uri | type == "string" and length > 0' >/dev/null 2>&1; then
-                provide_resource "$_id" "$_method" "$(printf '%s' "$_params" | jq -r .uri)"
-            else rpc_error "$_id" -32602 'a resource uri must be a nonempty string'; fi ;;
+                if [ "$_method" = resources/read ]; then
+                    _tok=''
+                    [ -f "$TMP/cancel.$_call_key" ] || provide_special "$_id" provide_resource "$_id" "$_method" "$(printf '%s' "$_params" | jq -r .uri)"
+                else provide_resource "$_id" "$_method" "$(printf '%s' "$_params" | jq -r .uri)"; fi
+            else rpc_error "$_id" -32602 'a resource uri must be a nonempty string'; fi
+            rm -f "$TMP/pending.$_call_key" "$TMP/cancel.$_call_key" ;;
         *) rpc_error "$_id" -32601 "no method $_method here" ;;
     esac
 }
@@ -429,12 +437,14 @@ provide_palette_call() {
 }
 provide_special() {   # ID OPERATION ARGS -- the same cancellation and deadline for structured operations
     _special_id=$1; shift
-    rm -f "$TMP/special.result" "$TMP/call.rc"
-    ( provide_close_authority; PROVIDE_RESULT_FILE=$TMP/special.result; "$@"; echo $? > "$TMP/call.rc" ) 3>&- 4<&- 5>&- & _w=$!
+    rm -f "$TMP/special.result" "$TMP/special.error" "$TMP/call.rc"
+    ( provide_close_authority; PROVIDE_RESULT_FILE=$TMP/special.result; PROVIDE_ERROR_FILE=$TMP/special.error; "$@"; echo $? > "$TMP/call.rc" ) 3>&- 4<&- 5>&- & _w=$!
     provide_wait_call "$_special_id" || return 0
-    if [ -s "$TMP/special.result" ]; then rpc_result "$_special_id" "$(cat "$TMP/special.result")"
+    if [ -s "$TMP/special.error" ]; then rpc_error "$_special_id" "$(jq -r .code "$TMP/special.error")" "$(jq -r .message "$TMP/special.error")"
+    elif [ -s "$TMP/special.result" ]; then rpc_result "$_special_id" "$(cat "$TMP/special.result")"
+    elif [ "${_method:-}" = resources/read ]; then rpc_error "$_special_id" -32000 'the resource read ended without a result'
     else provide_refuse "$_special_id" 'the operation ended without a result; inspect its state before retrying' unconfirmed; fi
-    [ -z "$SUBSCRIBED" ] || provide_poked
+    [ "${_method:-}" = resources/read ] || [ -z "$SUBSCRIBED" ] || provide_poked
 }
 provide_wait_call() {   # ID -- monitor the existing worker; no reply after a cancellation
     CALL_WORKER=$_w
@@ -458,7 +468,10 @@ provide_wait_call() {   # ID -- monitor the existing worker; no reply after a ca
     CALL_WORKER=''
     if [ -n "$_stopped" ]; then
         PANEL_PASS=''; BT_BRIDGE=''; PANEL_INV=''; PANEL_INV_READ=''; PANEL_JOURNAL=''
-        [ "$_stopped" = cancelled ] || provide_refuse "$1" 'the operation timed out; it may have changed state, so inspect it before retrying' unconfirmed
+        if [ "$_stopped" != cancelled ]; then
+            if [ "${_method:-}" = resources/read ]; then rpc_error "$1" -32000 'the resource read timed out'
+            else provide_refuse "$1" 'the operation timed out; it may have changed state, so inspect it before retrying' unconfirmed; fi
+        fi
         return 1
     fi
     return 0
@@ -623,7 +636,7 @@ provide_input_portable_line() {
         if grep -qxF "$_pk" "$TMP/input.seen" 2>/dev/null; then fifo_put "duplicate $_pi"; return; fi
         printf '%s\n' "$_pk" >> "$TMP/input.seen"
     fi
-    _in=$(printf '%s' "$1" | jq -c 'select(type=="object" and .jsonrpc=="2.0") | if .method=="tools/call" and has("id") then {call:.id} elif .method=="notifications/cancelled" then {cancel:.params.requestId} else empty end' 2>/dev/null) || _in=''
+    _in=$(printf '%s' "$1" | jq -c 'select(type=="object" and .jsonrpc=="2.0") | if (.method=="tools/call" or .method=="resources/read") and has("id") then {call:.id} elif .method=="notifications/cancelled" then {cancel:.params.requestId} else empty end' 2>/dev/null) || _in=''
     if [ -n "$_in" ]; then
         _ci=$(printf '%s' "$_in" | jq -c 'if has("call") then .call else .cancel end | if type=="number" then floor else . end')
         _ck=$(printf '%s' "$_ci" | sha256_of /dev/stdin)

@@ -16,7 +16,9 @@ import time
 
 parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("program", nargs="?", type=Path, default=Path(__file__).resolve().parents[1] / "spark-shell")
-program = str(parser.parse_args().program.resolve())
+parser.add_argument("--spark", type=Path, help="also execute a compound request through this local planner, then undo it")
+args = parser.parse_args()
+program = str(args.program.resolve())
 with tempfile.TemporaryDirectory(prefix='spark-shell-audio-native-') as temp:
     home = Path(temp)
     for name in ('run', 'config', 'state', 'data', 'cache', 'bin'):
@@ -82,7 +84,16 @@ with tempfile.TemporaryDirectory(prefix='spark-shell-audio-native-') as temp:
         refused=call(undo['name'],undo['arguments'])
         assert refused['isError'],refused
         assert '0.55' in run('wpctl','get-volume','@DEFAULT_AUDIO_SINK@')
-        print(json.dumps({'private_runtime':True,'hardware_monitoring':False,'initial':before,'cli_level':45,'mcp_level':30,'verified_undo':45,'external_level_preserved':55,'result':'passed'}))
+        if args.spark:
+            env.update(PATH=str(args.spark.resolve().parent)+':'+env['PATH'], SPARK_HISTORY='off',
+                       SPARK_MEMORY='off', SPARK_KNOWLEDGE='off', SPARK_FORGE='off')
+            run(program,'want','Set output volume to 35 percent, then mute the output sound.')
+            observed=run('wpctl','get-volume','@DEFAULT_AUDIO_SINK@')
+            assert '0.35' in observed and '[MUTED]' in observed, observed
+            run(program,'panel','undo','all')
+            restored=run('wpctl','get-volume','@DEFAULT_AUDIO_SINK@')
+            assert '0.55' in restored and '[MUTED]' not in restored, restored
+        print(json.dumps({'private_runtime':True,'hardware_monitoring':False,'initial':before,'cli_level':45,'mcp_level':30,'verified_undo':45,'external_level_preserved':55,'local_planner_execution_and_undo':bool(args.spark),'result':'passed'}))
     except BaseException:
         for log in logs:
             log.flush(); log.seek(0)

@@ -105,6 +105,8 @@ a deadline; progress does not extend it. Cancellation stops the remaining
 work, sends no result for the cancelled request, and does not claim to
 reverse changes already made. A failure or unconfirmed result stops a
 CLI or native plan.
+Request IDs are unique within a session. Numeric IDs must be integers in
+the exact range supported by the JSON engine, from -(2^53-1) to 2^53-1.
 
 Protected operations require a grant from the native interaction path at
 the execution boundary. `clientInfo`, a tool annotation, an MCP argument
@@ -132,10 +134,16 @@ for both revisions on an idle machine. `test/planner_measure.py` compares
 synthetic proposals through a local model without executing them.
 `python3 test/audio_native_proof.py` checks real PipeWire operations in a
 private runtime on Linux with WirePlumber 0.5; hardware discovery is off.
+Its optional `--spark PATH` executes and undoes a compound request using
+the configured local model. History and memory are disabled for the proof.
 `python3 test/network_native_proof.py` checks NetworkManager in a private
 network namespace with a dummy interface. It requires bwrap and accepts
 `--native-root PATH` for extracted native packages, without installing them.
 The full proof runner runs these checks when their dependencies are present.
+`test/desktop_measure.py` measures an isolated headless desktop with explicit
+component binaries: installation with dependencies already present, sampled
+CPU, RSS, process counts and section request latency. It uses the existing
+desktop proof's namespace fence and does not change the running desktop.
 
 ## Keys
 

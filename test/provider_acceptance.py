@@ -1199,6 +1199,54 @@ al_write 1
         self.assertNotEqual(result.returncode, 0, result.stdout)
         self.assertEqual(path.read_text(), "# Original\n")
 
+    def test_terminal_reports_partial_completion_and_stops_after_failure(self):
+        notes = self.home / "notes"
+        notes.mkdir()
+        path = notes / "sample.md"
+        path.write_text("# Original\n")
+        state = self.sound_fixture()
+        state.write_text(json.dumps({"level":70,"muted":False,"fail":True}))
+        result = self.want([{"name":"notes_append","arguments":{"name":path.name,"text":"first"}},
+                            {"name":"out_level","arguments":{"level":30}},
+                            {"name":"notes_append","arguments":{"name":path.name,"text":"last"}}])
+        self.assertNotEqual(result.returncode, 0, result.stdout)
+        self.assertIn("partially completed: 1", result.stdout)
+        self.assertEqual(path.read_text(), "# Original\n- first\n")
+
+    def test_terminal_termination_reaps_its_running_domain_operation(self):
+        state = self.sound_fixture()
+        fixture = self.home / "bin/wpctl"
+        code = fixture.read_text().replace("import json,os,pathlib,sys", "import json,os,pathlib,sys,time")
+        code = code.replace(" if s.get('fail'): sys.exit(1)", " if s.get('hold'):\n  (p.parent/'worker.pid').write_text(str(os.getpid()))\n  time.sleep(30)\n if s.get('fail'): sys.exit(1)")
+        fixture.write_text(code)
+        state.write_text(json.dumps({"level":70,"muted":False,"hold":True}))
+        self.want([{"name":"out_level","arguments":{"level":30}}], json_only=True)
+        process = subprocess.Popen([str(PROGRAM),"want","set output volume to 30 percent"], env=self.env,
+                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        marker = self.home / "worker.pid"
+        try:
+            end = time.monotonic()+15
+            while not marker.exists() and time.monotonic()<end:
+                time.sleep(.02)
+            self.assertTrue(marker.exists(), "the native mutation started")
+            process.terminate()
+            out, err = process.communicate(timeout=10)
+            self.assertNotEqual(process.returncode, 0, out+err)
+            self.assertEqual(json.loads(state.read_text())["level"],70)
+            pid = int(marker.read_text())
+            end = time.monotonic()+3
+            while time.monotonic()<end:
+                try: os.kill(pid,0)
+                except ProcessLookupError: break
+                time.sleep(.02)
+            else: self.fail("cancelled CLI domain worker survived")
+        finally:
+            if process.poll() is None:
+                process.terminate()
+                process.communicate(timeout=10)
+            process.stdout.close()
+            process.stderr.close()
+
     def test_terminal_request_has_priority_over_optional_context(self):
         words = "please inspect " + "a" * 1900
         result = self.want([], words)
@@ -1404,6 +1452,49 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
             process.stdin.close()
             process.stdout.close()
             process.stderr.close()
+
+    def test_resource_reads_can_be_cancelled_and_time_out_with_protocol_errors(self):
+        notes = self.home / "notes"
+        notes.mkdir()
+        (notes / "sample.md").write_text("# Sample\n")
+        probe = self.home / "no-root/awk"
+        probe.write_text("#!/usr/bin/env python3\nimport os,sys,time\nfrom pathlib import Path\n"
+                         "if sys.argv[-1].endswith('/sample.md') and Path(os.environ['HOME']+'/hold-read').exists():\n"
+                         " Path(os.environ['HOME']+'/read.pid').write_text(str(os.getpid()))\n time.sleep(30)\n"
+                         "os.execv("+repr(shutil.which('awk'))+",sys.argv)\n")
+        probe.chmod(0o700)
+        for cancel in (True, False):
+            with self.subTest(cancel=cancel):
+                marker = self.home / "read.pid"
+                marker.unlink(missing_ok=True)
+                (self.home / "hold-read").unlink(missing_ok=True)
+                process = subprocess.Popen([str(PROGRAM),"provide","notes"],env=dict(self.env,SPARK_SHELL_CALL_TIMEOUT="2"),
+                                           stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,start_new_session=True)
+                try:
+                    process.stdin.write(json.dumps(rpc(0,"initialize",protocolVersion="2025-06-18",capabilities={},clientInfo={"name":"test","version":"0"}))+"\n")
+                    process.stdin.flush()
+                    self.assertEqual(json.loads(process.stdout.readline())['id'],0)
+                    (self.home / "hold-read").touch()
+                    packets = [{"jsonrpc":"2.0","method":"notifications/initialized"},
+                               rpc(1,"resources/read",uri="spark-shell://notes/rows")]
+                    process.stdin.write("".join(json.dumps(p)+"\n" for p in packets)); process.stdin.flush()
+                    end = time.monotonic()+10
+                    while not marker.exists() and time.monotonic()<end:
+                        time.sleep(.02)
+                    self.assertTrue(marker.exists())
+                    tail = ([{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1}}] if cancel else []) + [rpc(2,"ping")]
+                    out, err = process.communicate("".join(json.dumps(p)+"\n" for p in tail),timeout=10)
+                    self.assertEqual(process.returncode,0,err)
+                    replies = {p['id']:p for p in map(json.loads,out.splitlines()) if 'id' in p}
+                    self.assertIn(2,replies)
+                    if cancel: self.assertNotIn(1,replies)
+                    else: self.assertIn('timed out',replies[1]['error']['message'])
+                    with self.assertRaises(ProcessLookupError): os.kill(int(marker.read_text()),0)
+                finally:
+                    if process.poll() is None:
+                        os.killpg(process.pid,signal.SIGKILL)
+                        process.communicate(timeout=10)
+                    process.stdin.close(); process.stdout.close(); process.stderr.close()
 
     def test_an_interrupted_input_lock_clearer_is_recovered(self):
         spec = importlib.util.spec_from_file_location("mcp_input", REPO / "lib/mcp_input.py")
