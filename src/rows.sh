@@ -265,7 +265,7 @@ tool_spec_system() {   # the notifications, storage, power and bar tools
         power_logout)      _ts=power _ta=logout _th=d _tt='power logout' _td='Log out. Every window closes and the session ends.' ;;
         power_restart)     _ts=power _ta=restart _th=d _tt='power restart' _td='Restart the machine. Everything open closes and it starts again.' ;;
         power_shutdown)    _ts=power _ta=shutdown _th=d _tt='power shutdown' _td='Shut the machine down. Everything open closes and the machine turns off.' ;;
-        bar_on)            _ts=bar _ta=on _th=i _tt='bar on' _td='Show the bar where it was, at the top or the bottom of the screen.' ;;
+        bar_on)            _ts=bar _ta=on _th=if _tt='bar on' _td='Show the bar where it was, at the top or the bottom of the screen.' ;;
         bar_off)           _ts=bar _ta=off _th=i _tt='bar off' _td='Hide the bar.' ;;
         bar_top)           _ts=bar _ta=top _th=i _tt='bar top' _td='Show the bar at the top of the screen.' ;;
         bar_bottom)        _ts=bar _ta=bottom _th=i _tt='bar bottom' _td='Show the bar at the bottom of the screen.' ;;

@@ -118,6 +118,12 @@ Credential fields are omitted from model discovery; native credentials
 travel through pipes, not command arguments or operation receipts. Native
 OS permissions still apply: a grant cannot confer root privileges.
 
+An undo journal is data, not authorization. Its whole list is validated
+before execution, and protected or credential-bearing entries are refused.
+Client file roots cannot expose hidden folders, internal state or the host
+programs. These boundaries also apply when a client names those paths as
+roots rather than as files under its home.
+
 This boundary assumes the model can request MCP operations but cannot run
 arbitrary code as the desktop user. A hostile same-user process can read
 or replace that user's programs and files, or create its own host and

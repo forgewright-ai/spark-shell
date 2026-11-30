@@ -355,9 +355,9 @@ panel_act_bar() {   # the bar steps: off, on, the place, the text size, the tray
         module) arrange_module "$_arg" ;;
         move) arrange_step "$_arg" ;;
         restore) arrange_restore "$_arg" ;;
-        off) bar_desktop off desktop >/dev/null; echo "bar hidden $PANEL_SEP $(panel_keys "$(layout_keys | awk '$2 == "home.open." {print $1; exit}')") opens the dialog" ;;
-        on) bar_desktop on desktop >/dev/null; echo "bar shown" ;;
-        top|bottom) bar_where "$_a" >/dev/null; echo "bar $(bar_place_words "$_a")" ;;
+        off) bar_desktop off desktop >/dev/null || return 1; echo "bar hidden $PANEL_SEP $(panel_keys "$(layout_keys | awk '$2 == "home.open." {print $1; exit}')") opens the dialog" ;;
+        on) bar_desktop on desktop >/dev/null || return 1; echo "bar shown" ;;
+        top|bottom) bar_where "$_a" >/dev/null || return 1; echo "bar $(bar_place_words "$_a")" ;;
         text) bar_text_step "$_arg" ;;
         tray) case $_arg in on|off) bar_tray_step "$_arg" ;; *) echo "tray takes on or off"; return 1 ;; esac ;;
         *) echo "$_a is not something bar does"; return 1 ;;
@@ -533,28 +533,47 @@ panel_layout_save() {   # panel_layout_save NAME -> this workspace, as a layout
 }
 panel_undo() {   # retain uncompleted inverses; failure stops the recovery plan
     panel_dir
-    locked "$PANEL_CACHE/undo.lock" undo 5 panel_undo_locked
+    locked "$PANEL_CACHE/undo.lock" undo 5 panel_undo_locked & CALL_WORKER=$!
+    _undo_rc=0; wait "$CALL_WORKER" || _undo_rc=$?; CALL_WORKER=''
+    return "$_undo_rc"
 }
 panel_undo_locked() {
     [ -s "$PANEL_CACHE/undo" ] || { echo "nothing to undo"; return 1; }
     cp "$PANEL_CACHE/undo" "$TMP/undo" || return 1
-    WANT_JOURNAL=off
+    : > "$TMP/undo.calls"
+    # A journal is persisted data, never authority or executable shell.
+    # Validate every inverse before changing anything, including old journals.
     while IFS="$TAB" read -r pg step _; do
-        if [ "$pg" = @tool ]; then
-            _un=$(printf '%s' "$step" | jq -r .name); _ua=$(printf '%s' "$step" | jq -c .arguments)
-            tool_spec "$_un" || return 1
-            if _l=$(want_call "$_ts" "$_un" "$_ua" 2>&1); then _urc=0; else _urc=$?; fi
-        else
-            # Legacy journals hold a token grammar; structured calls never enter it.
-            set -f; set -- $step; set +f
-            if _l=$(panel_act "$pg" "$@" 2>&1); then _urc=0; else _urc=$?; fi
-        fi
+        panel_undo_call "$pg" "$step" >> "$TMP/undo.calls" || return 1
+    done < "$TMP/undo"
+    WANT_JOURNAL=off
+    while IFS= read -r step; do
+        _un=$(printf '%s' "$step" | jq -r .name); _ua=$(printf '%s' "$step" | jq -c .arguments)
+        tool_spec "$_un" || return 1
+        if _l=$(want_call "$_ts" "$_un" "$_ua" 2>&1); then _urc=0; else _urc=$?; fi
         if [ "$_urc" -ne 0 ]; then
             printf '%s %s\n' "$PANEL_CROSS" "$_l"
             return "$_urc"
         fi
         printf '%s %s\n' "$PANEL_TICK" "$_l"
         write_whole "$PANEL_CACHE/undo" sed '1d' "$PANEL_CACHE/undo" || { echo 'recovery ran, but its journal could not be updated'; return 1; }
-    done < "$TMP/undo"
+    done < "$TMP/undo.calls"
     rm -f "$PANEL_CACHE/undo" "$TMP/network.undo" "$TMP/sound.undo" "$TMP/screen.undo"
 }
+panel_undo_call() (   # SECTION STEP -> one validated, unprivileged tool call
+    if [ "$1" = @tool ]; then _uc=$2
+    elif action_tool "$1" "$2"; then _uc=$(tool_call_json "$_tool" "$_tv") || exit 1
+    else echo 'the undo journal names an unavailable operation; no recovery was started' >&2; exit 1; fi
+    printf '%s' "$_uc" | jq -e 'type=="object" and (.name|type)=="string" and (.arguments|type)=="object" and (keys- ["name","arguments"] | length)==0' >/dev/null 2>&1 \
+        || { echo 'the undo journal contains an invalid call; no recovery was started' >&2; exit 1; }
+    _un=$(printf '%s' "$_uc" | jq -r .name)
+    { [ "$_un" != undo_all ] && tool_spec "$_un"; } || { echo 'the undo journal names an unavailable operation; no recovery was started' >&2; exit 1; }
+    _ua=$(printf '%s' "$_uc" | jq -c .arguments)
+    case $_th in *p*) echo 'recovery requires local human authorization; use the native action' >&2; exit 1 ;; esac
+    if [ -n "$_tq" ] && printf '%s' "$_ua" | jq -e --arg k "$_tq" 'has($k)' >/dev/null; then
+        echo 'recovery cannot take credentials from a journal' >&2; exit 1
+    fi
+    _ub=$(tool_args_bad "$_ua") || exit 1
+    [ -z "$_ub" ] || { echo 'the undo journal has invalid arguments; no recovery was started' >&2; exit 1; }
+    printf '%s\n' "$_uc"
+)

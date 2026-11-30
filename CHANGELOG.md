@@ -8,6 +8,8 @@
 - Protected MCP calls require one native authorization grant for their
   exact arguments. A client name cannot authorize a call. Credentials
   stay outside model discovery, command arguments and receipts.
+  Undo journals cannot grant authority, and client file roots cannot
+  expose hidden folders, internal state or the host programs.
 - MCP providers negotiate their lifecycle, validate schemas, bound input
   and calls, report progress, cancel workers and release subscriptions.
 - Audio, brightness, display and IPv4 settings verify native state and

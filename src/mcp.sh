@@ -446,17 +446,23 @@ provide_special() {   # ID OPERATION ARGS -- the same cancellation and deadline 
     else provide_refuse "$_special_id" 'the operation ended without a result; inspect its state before retrying' unconfirmed; fi
     [ "${_method:-}" = resources/read ] || [ -z "$SUBSCRIBED" ] || provide_poked
 }
+provide_seconds() {   # monotonic on Linux, without starting a date process at every poll
+    if { IFS='. ' read -r _seconds _ < /proc/uptime; } 2>/dev/null; then
+        case $_seconds in ''|*[!0-9]*) ;; *) printf '%s\n' "$_seconds"; return ;; esac
+    fi
+    date +%s
+}
 provide_wait_call() {   # ID -- monitor the existing worker; no reply after a cancellation
     CALL_WORKER=$_w
     _timeout=${SPARK_SHELL_CALL_TIMEOUT:-120}
     case $_timeout in ''|*[!0-9]*) _timeout=120 ;; esac
     [ "$_timeout" -ge 1 ] && [ "$_timeout" -le 120 ] || _timeout=120
-    _deadline=$(( $(date +%s) + _timeout )); _i=0; _stopped=''
+    _deadline=$(( $(provide_seconds) + _timeout )); _i=0; _stopped=''
     while kill -0 "$_w" 2>/dev/null && [ ! -f "$TMP/call.rc" ]; do
         if [ -f "$TMP/cancel.${_call_key:-none}" ]; then
             _stopped=cancelled; provide_stop_worker "$_w"; break
         fi
-        if [ "$(date +%s)" -ge "$_deadline" ]; then
+        if [ "$(provide_seconds)" -ge "$_deadline" ]; then
             _stopped=unconfirmed; provide_stop_worker "$_w"; break
         fi
         if [ -f "$TMP/bt.ask" ]; then rpc_send "$(cat "$TMP/bt.ask")"; rm -f "$TMP/bt.ask"; fi
@@ -513,7 +519,7 @@ provide_call_answer() {   # provide_call_answer ID -- the result: the receipt, t
     _try='null'; if [ -s "$TMP/screen.trial" ]; then _try=$(cat "$TMP/screen.trial"); _undo='null'; fi   # a trial takes itself back
     # the rows go with the answer; gate and watcher take them as seen
     [ -s "$TMP/action.effect" ] || printf 'null' > "$TMP/action.effect"
-    if [ -f "$TMP/opened" ] || [ "$sec" = system ]; then printf 'null' > "$TMP/rows.last.new"   # system: no rows; the host reads again
+    if [ -n "${PROVIDE_RESULT_FILE:-}" ] || [ -f "$TMP/opened" ] || [ "$sec" = system ]; then printf 'null' > "$TMP/rows.last.new"   # system: no rows; the host reads again
     else provide_rows "$sec" > "$TMP/rows.last.new" && cp "$TMP/rows.last.new" "$TMP/rows.last" && provide_seen; fi
     rpc_result "$1" "$(jq -cn --arg r "$_out" --argjson u "$_undo" --argjson p "$_pal" --argjson t "$_trn" --argjson trial "$_try" --argjson o "$([ -f "$TMP/opened" ] && echo true || echo false)" \
         --slurpfile e "$TMP/action.effect" --slurpfile rows "$TMP/rows.last.new" '
@@ -636,7 +642,8 @@ provide_input_portable_line() {
         if grep -qxF "$_pk" "$TMP/input.seen" 2>/dev/null; then fifo_put "duplicate $_pi"; return; fi
         printf '%s\n' "$_pk" >> "$TMP/input.seen"
     fi
-    _in=$(printf '%s' "$1" | jq -c 'select(type=="object" and .jsonrpc=="2.0") | if (.method=="tools/call" or .method=="resources/read") and has("id") then {call:.id} elif .method=="notifications/cancelled" then {cancel:.params.requestId} else empty end' 2>/dev/null) || _in=''
+    _in=$(printf '%s' "$1" | jq -c 'select(type=="object" and .jsonrpc=="2.0") | (if (.method=="tools/call" or .method=="resources/read") and has("id") then {call:.id} elif .method=="notifications/cancelled" then {cancel:.params.requestId} else empty end)
+        | select((if has("call") then .call else .cancel end) | type=="string" or (type=="number" and .==floor and .>=-9007199254740991 and .<=9007199254740991))' 2>/dev/null) || _in=''
     if [ -n "$_in" ]; then
         _ci=$(printf '%s' "$_in" | jq -c 'if has("call") then .call else .cancel end | if type=="number" then floor else . end')
         _ck=$(printf '%s' "$_ci" | sha256_of /dev/stdin)

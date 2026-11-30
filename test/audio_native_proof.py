@@ -70,6 +70,11 @@ with tempfile.TemporaryDirectory(prefix='spark-shell-audio-native-') as temp:
         status=run('wpctl','status')
         assert 'Arc Fixture' in status, status
         before=run('wpctl','get-volume','@DEFAULT_AUDIO_SINK@').strip()
+        end=time.monotonic()+5
+        while not before.startswith('Volume:') and time.monotonic()<end:
+            time.sleep(.1)
+            before=run('wpctl','get-volume','@DEFAULT_AUDIO_SINK@').strip()
+        assert before.startswith('Volume:'), 'the private default sink did not become readable'
         run(program,'panel','out','level','45')
         assert '0.45' in run('wpctl','get-volume','@DEFAULT_AUDIO_SINK@')
         result=call('out_level',{'level':30})

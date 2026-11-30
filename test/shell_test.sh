@@ -630,7 +630,7 @@ STUB
 [ -e "$HOME/iw.on" ] || exit 1
 log=$XDG_STATE_HOME/iwctl.log; printf '%s\n' "$*" >> "$log.argv"
 case "$*" in
-    "station wlan0 show") if [ -f "$HOME/iw.connected" ]; then printf '  Connected network  cafe\n'; else printf '  Station: wlan0\n  State  disconnected\n'; fi ;;
+    "station wlan0 show") if [ -f "$HOME/iw.connected" ]; then printf '  Station: wlan0\n  State  connected\n  Connected network  cafe\n'; else printf '  Station: wlan0\n  State  disconnected\n'; fi ;;
     "station wlan0 get-networks") printf '  Available networks\n----\n  Network name  Security  Signal\n----\n  cafe  psk  ****\n' ;;
     "station wlan0 connect cafe"|"station wlan0 connect-hidden cafe")
         python3 -c 'import os,sys,tty
@@ -6547,7 +6547,7 @@ STUB
     st=0; out=$(PANEL_PASS='s3cret "pass" word' sh "$SH" bar panel wifi connect cafe 2>&1) || st=$?
     [ "$st" -eq 0 ] && [ "$out" = 'connected to cafe' ] && grep -qxF 's3cret "pass" word' "$nlog" && grep -qx -- '--ask dev wifi connect cafe ifname wlan0 hidden no' "$nlog.argv" && ! grep -q s3cret "$nlog.argv" \
         && ok "panel wifi connect, nmcli: --ask, the password at nmcli's own prompt on stdin, in no argument (#62)" || bad "nmcli stdin" "st=$st $out; $(cat "$nlog" "$nlog.argv" 2>&1)"
-    rm -f "$cache/wifi.scan"; st=0; out=$(PANEL_PASS=wrong sh "$SH" bar panel wifi connect cafe 2>&1) || st=$?
+    rm -f "$cache/wifi.scan" "$H/nm.connected"; st=0; out=$(PANEL_PASS=wrong sh "$SH" bar panel wifi connect cafe 2>&1) || st=$?
     [ "$st" -eq 1 ] && [ "$out" = 'could not connect to cafe: native authentication failed; check the connection in the native manager' ] \
         && ok "panel wifi connect, nmcli refuses: a safe authentication error, never native output that could contain a secret" || bad "nmcli refused" "st=$st $out"
     st=0; out=$(PANEL_PASS='hidden-pass' sh "$SH" bar panel wifi hidden cafe 2>&1) || st=$?
@@ -6789,7 +6789,7 @@ printf '{"why": "close it", "steps": [{"page": "window", "action": "close", "arg
 EOF
     chmod +x "$H/.local/bin/spark"; touch "$HOME/fullscreen"; rm -f "$H/.local/state/swaymsg.log" "$HOME/spark.argv"
     st=0; out0=$(SWAYSOCK=/tmp/x sh "$SH" panel close the window with firefox </dev/null 2>&1) || st=$?
-    printf '%s\n' "$out0" | grep -q "window close firefox: kept, not done (it takes a typed yes)$" && [ ! -s "$H/.local/state/swaymsg.log" ] || bad "want close no yes" "$out0"
+    printf '%s\n' "$out0" | grep -q "window close firefox: cancelled (it takes a typed yes)$" && [ ! -s "$H/.local/state/swaymsg.log" ] || bad "want close no yes" "$out0"
     st=0; out=$(echo yes | SPARK_SHELL_TEST_TTY=1 SWAYSOCK=/tmp/x sh "$SH" panel close the window with firefox 2>&1) || st=$?
     [ "$st" -eq 0 ] && printf '%s\n' "$out" | grep -q "type yes to window close firefox: $TICK firefox closed$" && grep -qxF '[con_id=77] kill' "$H/.local/state/swaymsg.log" && ! grep -q '^exec firefox' "$H/.local/state/swaymsg.log" && grep -q 'close 77' "$HOME/spark.argv" \
         && ok "panel WORDS about closing an app: never the app opened or a layout; spark picks window close firefox from the list; with no yes it is kept, and after a typed yes the window is told to close" || bad "want close" "st=$st $out $(cat "$H/.local/state/swaymsg.log" 2>&1)"
@@ -7086,7 +7086,7 @@ SBSWAY_STUB
     # the same from the dialog's section, and its undo
     rm -f "$H/.local/state/spark-shell/panel/undo"; sbr panel bar off; _o1="$rc $out $(sb_bar_ids)"; sbr bar panel undo all; sb_up 10; _o2="$rc $(sb_bar_ids)|$(grep -c '' "$HOME/sbar.log")"; _o3=$(sed -n 's/^DESKTOP_BAR=//p' "$HOME/.config/spark-shell/config" | tail -1)
     [ "$_o1" = "0 bar hidden $SEP Super+space opens the dialog spark-line.2" ] && [ "$_o2" = '0 |10' ] && [ "$_o3" = yes ] && [ -s "$block" ] && [ ! -e "$HOME/sbsway.log" ] \
-        && ok "panel bar off and undo: the line's next bar takes a fresh id; the undo shows spark-bar again; no reload" || bad "bar off undo" "$_o1 | $_o2 | $_o3 | $(cat "$HOME/sbsway.log" 2>&1)"
+        && ok "panel bar off and undo: the line's next bar takes a fresh id; the undo shows spark-bar again; no reload" || bad "bar off undo" "$_o1 | $_o2 | $_o3 | $out | $(cat "$HOME/sbsway.log" 2>&1)"
     # from a shell that cannot reach the session the files are written, and the bar and the line are left as they are; the session asked for it again catches up
     rc=0; out=$(SPARK_SHELL_BAR=$H/barbin/spark-bar env -u SWAYSOCK sh "$SH" bar off --desktop 2>&1) || rc=$?; _o1="$rc $([ ! -s "$block" ] || echo up)"; sbr bar off --desktop; _o2="$rc $([ ! -s "$block" ] || echo up)$(sb_bar_ids)"; sbr bar on --desktop; sb_up 11
     [ "$_o1" = '0 up' ] && [ "$_o2" = '0 spark-line.3' ] && [ -s "$block" ] && [ -z "$(sb_bar_ids)" ] && ok "bar off from a shell that cannot reach the session: the running bar stays; asked again inside, it goes" || bad "bar off no session" "$_o1 | $_o2 | $(sb_bar_ids)"
@@ -7962,7 +7962,7 @@ mcp2 "$(fc3 2 files_copy "$F2R/inbox/notes.md" "$F2R/kept")" "$(fc3 3 files_copy
     && [ "$(ans 15 | jq -r '.result.content[0].text')" = 'files: notes.md is in ~/kept already' ] && [ -f "$F2/kept/notes.md" ] \
     && ok "provide files: name alone is the name it takes there, refused when that name is there unless there says what to do; a hidden name (the provider), a there that is neither, a slashed name (the schema) and the same folder with keep are refused as ever (files v0)" || bad "files name there" "$(for i in 9 10 11 12 13 14 15; do ans $i | jq -c '.result.structuredContent // .result.content[0].text // .error.message'; done)"
 mcp2 "$(rq 16 tools/list)" "$(fc2 17 files_purge "$F2R/kept/notes.md")" "$(fc2 18 files_purge "$F2R/inbox/plan.md")"   # the two replaced, out of the trash for the rows below
-ans 16 | jq -e '[.result.tools[] | select(.name == "files_copy" or .name == "files_move") | .inputSchema | (.properties | keys) == ["name", "path", "there", "to"] and .required == ["path", "to"] and .properties.there.enum == ["keep", "replace"] and .properties.name.maxLength == 255] | length == 2 and all' >/dev/null \
+ans 16 | jq -e '[.result.tools[] | select(.name == "files_copy" or .name == "files_move") | . as $tool | .inputSchema | (if $tool.name == "files_move" then (.properties.expected.type == "string" and .properties.expected.pattern == "^[0-9a-f]{64}$" and (.properties | keys) == ["expected", "name", "path", "there", "to"]) else (.properties | keys) == ["name", "path", "there", "to"] end) and .required == ["path", "to"] and .properties.there.enum == ["keep", "replace"] and .properties.name.maxLength == 255] | length == 2 and all' >/dev/null \
     && [ "$(ans 17 | jq -r '.result.structuredContent.receipt')" = 'notes.md is deleted for good' ] && [ "$(ans 18 | jq -r '.result.structuredContent.receipt')" = 'plan.md is deleted for good' ] && [ ! -e "$TR/files/notes.md" ] && [ ! -e "$TR/files/plan.md" ] \
     && ok "provide files: copy and move list name and there in their schema, neither required, there one of keep and replace (files v0)" || bad "files schema there" "$(ans 16 | jq -c '[.result.tools[] | select(.name == "files_copy" or .name == "files_move") | .inputSchema]') $(ans 17) $(ans 18)"
 rm -rf "$F2/inbox" "$F2/kept"
@@ -8613,8 +8613,8 @@ chmod +x "$H/.local/bin/spark"
 sh "$SH" theme save work >/dev/null 2>&1; sh "$SH" theme nord >/dev/null 2>&1
 st=0; out=$(echo no | SPARK_SHELL_TEST_TTY=1 sh "$SH" want drop work and go dracula 2>&1) || st=$?; st2=0; out2=$(sh "$SH" want drop work and go dracula </dev/null 2>&1) || st2=$?
 x=$(printf '\342\234\227')
-printf '%s\n' "$out" | grep -q "type yes to theme delete work: $x theme delete work: kept, not done (it takes a typed yes)" && printf '%s\n' "$out" | grep -qx "$x not run, for the step before was not done: theme dracula" \
-    && printf '%s\n' "$out2" | grep -qx "$x theme delete work: kept, not done (it takes a typed yes)" && ! grep -q '^THEME=dracula' "$HOME/.config/spark-shell/config" \
+printf '%s\n' "$out" | grep -q "type yes to theme delete work: $x theme delete work: cancelled (it takes a typed yes)" && printf '%s\n' "$out" | grep -qx "$x not run, for the step before was not done: theme dracula" \
+    && printf '%s\n' "$out2" | grep -qx "$x theme delete work: cancelled (it takes a typed yes)" && ! grep -q '^THEME=dracula' "$HOME/.config/spark-shell/config" \
     && ok "want at the terminal: a risky step (its destructive hint, or this machine's list) asks for yes, and with no terminal is kept; the steps after it are not run" || bad "want risky" "$out | $out2"
 if [ "$(uname -s)" != Darwin ]; then
     mkdir -p "$H/root/usr/share/zoneinfo/Etc" "$H/root/etc"; printf 'TZif2' > "$H/root/usr/share/zoneinfo/Etc/Proof"
@@ -8712,7 +8712,7 @@ if [ "$(uname -s)" != Darwin ]; then
     # the undo journal plays an ARG as it is: a glob in a name never expands against the folder it runs in
     mkdir -p "$H/globdir"; : > "$H/globdir/Jx"; printf 'out\tuse J*\tout J*\n' > "$H/.local/state/spark-shell/panel/undo"
     out=$(cd "$H/globdir" && sh "$SH" panel undo all 2>&1 || :)
-    [ "$out" = "$(printf '\342\234\227') no unique out named J*; select its device in the list" ] && ok "undo: a step's ARG with a glob is played as written, never as the files it matches" || bad "undo glob" "$out"
+    [ "$out" = "$(printf '\342\234\227') J* is not in the list now" ] && ok "undo: a step's ARG with a glob is played as written, never as the files it matches" || bad "undo glob" "$out"
     unset SWAYSOCK
 fi
 fi

@@ -287,9 +287,23 @@ def main():
 
         def open_foot():
             before = footed()
-            children.append(subprocess.Popen(["foot"], env=env, cwd=root,
-                                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL))
-            ident = wait_for(lambda: next(iter(footed() - before), None), "a new foot window", 30)   # a busy runner: Ubuntu 26.04 took over 10 s once
+            with tempfile.TemporaryFile() as errors:
+                child = subprocess.Popen(["foot"], env=env, cwd=root,
+                                         stdout=subprocess.DEVNULL, stderr=errors)
+                children.append(child)
+
+                def mapped():
+                    ident = next(iter(footed() - before), None)
+                    if ident is None and child.poll() is not None:
+                        raise AssertionError("foot exited before mapping a window")
+                    return ident
+
+                try:
+                    ident = wait_for(mapped, "a new foot window", 30)   # a busy runner: Ubuntu 26.04 took over 10 s once
+                except AssertionError as exc:
+                    errors.seek(0)
+                    details = errors.read().decode("utf-8", "replace")[-4096:]
+                    raise AssertionError("%s; foot status=%s; stderr=%s" % (exc, child.poll(), details)) from exc
             time.sleep(1.2)   # the rule's spark-shell decides, and foot answers the size it is given
             return ident
 

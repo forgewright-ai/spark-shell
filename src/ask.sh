@@ -295,6 +295,10 @@ want_play() {   # want_play WORDS -> one line per step with its sign, or the ans
 want_call() (   # the terminal uses the provider's validated execution contract, with no wire or client authority
     sec=$1; CLIENT_PAIRING=''; CLIENT_ELICITATION=''; SUBSCRIBED=''; PROVIDE_CLIENT=''; provide_person_clear
     exec 9>&-
+    # Recovery can invoke a domain operation from another provider worker.
+    # Its completion marker must not complete the enclosing operation early.
+    _want_parent=$TMP; TMP=$(mktemp -d "$TMP/call.XXXXXX") || exit 1
+    trap 'rm -rf "$TMP"' EXIT
     PROVIDE_RESULT_FILE=$TMP/want.result
     rm -f "$TMP/want.result" "$TMP/rows.last"
     provide_call 0 "$(jq -cn --arg n "$2" --argjson a "$3" '{name:$n,arguments:$a}')" || :
@@ -303,7 +307,7 @@ want_call() (   # the terminal uses the provider's validated execution contract,
     jq -e '.isError == false' "$TMP/want.result" >/dev/null || exit 1
     if [ "${WANT_JOURNAL:-}" != off ]; then
         _want_undo=$(jq -c '.structuredContent.undo // empty' "$TMP/want.result")
-        [ -z "$_want_undo" ] || printf '@tool\t%s\tundo\n' "$_want_undo" >> "$TMP/group"
+        [ -z "$_want_undo" ] || printf '@tool\t%s\tundo\n' "$_want_undo" >> "$_want_parent/group"
     fi
     exit 0
 )

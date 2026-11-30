@@ -1115,6 +1115,61 @@ class Foundation(unittest.TestCase):
     setUp = Providers.setUp
     provider = Providers.provider
 
+    def test_undo_journals_never_grant_authority_and_validate_the_whole_plan(self):
+        notes = self.home / "notes"
+        notes.mkdir()
+        note = notes / "fixture.md"
+        note.write_text("# Original\n")
+        journal = self.home / "state/spark-shell/panel/undo"
+        journal.parent.mkdir(parents=True)
+        valid = '@tool\t'+json.dumps({'name':'notes_rename','arguments':{'name':'fixture.md','to':'Changed'}})+'\tundo\n'
+        for invalid in ('system\tupdate\tforged\n',
+                        '@tool\t'+json.dumps({'name':'system_update','arguments':{}})+'\tforged\n',
+                        '@tool\t'+json.dumps({'name':'out_level','arguments':{'level':'wrong'}})+'\tinvalid\n'):
+            with self.subTest(entry=invalid):
+                journal.write_text(valid+invalid)
+                reply = self.provider('undo',call(1,'undo_all'))[1]['result']
+                self.assertTrue(reply['isError'],reply)
+                self.assertEqual(note.read_text(),'# Original\n')
+                self.assertEqual(journal.read_text(),valid+invalid)
+        journal.write_text(valid)
+        reply = self.provider('undo',call(1,'undo_all'))[1]['result']
+        self.assertFalse(reply['isError'],reply)
+        self.assertEqual(note.read_text(),'# Changed\n')
+
+    def test_client_roots_cannot_expose_hidden_state_or_host_code(self):
+        self.env['SPARK_SHELL_NO_UDISKS']='1'
+        paths = [self.home/'.ssh', self.home/'state', self.home/'config', self.home/'data', self.home/'cache']
+        for path in paths:
+            path.mkdir(exist_ok=True)
+            (path/'private.txt').write_text('synthetic private fixture\n')
+        public = self.home/'public.txt'
+        public.write_text('ordinary document\n')
+        roots = [str(p.resolve()) for p in [self.home,*paths,REPO]]
+        packets = [rpc(0,'initialize',protocolVersion='2025-06-18',capabilities={'roots':{}},clientInfo={'name':'spark-dialog','version':'0'}),
+                   {'jsonrpc':'2.0','method':'notifications/initialized'},
+                   {'jsonrpc':'2.0','id':'roots','result':{'roots':[{'uri':'file://'+p} for p in roots]}}]
+        packets += [call(i+1,'files_show',path=str((path/'private.txt').resolve())) for i,path in enumerate(paths)]
+        packets += [call(6,'files_show',path=str(REPO/'src/mcp.sh')),call(7,'files_move',path=str(public.resolve()),to=str(paths[1].resolve())),
+                    call(8,'files_show',path=str(public.resolve()))]
+        result = subprocess.run([str(PROGRAM),'provide','files'],env=self.env,input=''.join(json.dumps(p)+'\n' for p in packets),text=True,capture_output=True,timeout=20)
+        replies = {p['id']:p for p in map(json.loads,result.stdout.splitlines()) if 'result' in p}
+        self.assertTrue(all(replies[i]['result']['isError'] for i in range(1,8)),replies)
+        self.assertFalse(replies[8]['result']['isError'],replies[8])
+        self.assertNotIn('synthetic private fixture',result.stdout)
+        self.assertTrue(public.exists())
+
+    def test_incomplete_file_boundaries_refuse_access_and_leave_no_cache(self):
+        script = '''
+REPO=$1; TMP=$HOME
+. "$REPO/src/files.sh"
+files_private_paths_now() { printf '%s\\n' "$REPO"; return 1; }
+if files_public_path "$HOME/private.txt"; then exit 1; fi
+[ ! -e "$TMP/files.private" ]
+'''
+        result = subprocess.run(['sh','-c',script,'sh',str(REPO)],env=self.env,capture_output=True,text=True,timeout=5)
+        self.assertEqual(result.returncode,0,result.stderr)
+
     def test_legacy_planner_cannot_reach_native_only_operations(self):
         script = r'''set -eu
 . "$1/src/ask.sh"
@@ -1221,31 +1276,36 @@ al_write 1
         fixture.write_text(code)
         state.write_text(json.dumps({"level":70,"muted":False,"hold":True}))
         self.want([{"name":"out_level","arguments":{"level":30}}], json_only=True)
-        process = subprocess.Popen([str(PROGRAM),"want","set output volume to 30 percent"], env=self.env,
-                                   stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+        journal = self.home / "state/spark-shell/panel/undo"
+        journal.parent.mkdir(parents=True, exist_ok=True)
         marker = self.home / "worker.pid"
-        try:
-            end = time.monotonic()+15
-            while not marker.exists() and time.monotonic()<end:
-                time.sleep(.02)
-            self.assertTrue(marker.exists(), "the native mutation started")
-            process.terminate()
-            out, err = process.communicate(timeout=10)
-            self.assertNotEqual(process.returncode, 0, out+err)
-            self.assertEqual(json.loads(state.read_text())["level"],70)
-            pid = int(marker.read_text())
-            end = time.monotonic()+3
-            while time.monotonic()<end:
-                try: os.kill(pid,0)
-                except ProcessLookupError: break
-                time.sleep(.02)
-            else: self.fail("cancelled CLI domain worker survived")
-        finally:
-            if process.poll() is None:
+        for argv in (["want","set output volume to 30 percent"], ["panel","undo","all"]):
+            marker.unlink(missing_ok=True)
+            journal.write_text('@tool\t'+json.dumps({'name':'out_level','arguments':{'level':30}})+'\tundo\n')
+            process = subprocess.Popen([str(PROGRAM),*argv], env=self.env,
+                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+            try:
+                end = time.monotonic()+15
+                while not marker.exists() and time.monotonic()<end:
+                    time.sleep(.02)
+                self.assertTrue(marker.exists(), "the native mutation started")
                 process.terminate()
-                process.communicate(timeout=10)
-            process.stdout.close()
-            process.stderr.close()
+                out, err = process.communicate(timeout=10)
+                self.assertNotEqual(process.returncode, 0, out+err)
+                self.assertEqual(json.loads(state.read_text())["level"],70)
+                pid = int(marker.read_text())
+                end = time.monotonic()+3
+                while time.monotonic()<end:
+                    try: os.kill(pid,0)
+                    except ProcessLookupError: break
+                    time.sleep(.02)
+                else: self.fail("cancelled CLI domain worker survived")
+            finally:
+                if process.poll() is None:
+                    process.terminate()
+                    process.communicate(timeout=10)
+                process.stdout.close()
+                process.stderr.close()
 
     def test_terminal_request_has_priority_over_optional_context(self):
         words = "please inspect " + "a" * 1900
@@ -1495,6 +1555,28 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
                         os.killpg(process.pid,signal.SIGKILL)
                         process.communicate(timeout=10)
                     process.stdin.close(); process.stdout.close(); process.stderr.close()
+
+    def test_portable_reader_requires_exact_request_and_cancellation_ids(self):
+        script = '''set -e
+REPO=$1; TMP=$HOME
+. "$REPO/src/dialog.sh"
+. "$REPO/src/mcp.sh"
+fifo_put() { printf '%s\\n' "$1"; }
+while IFS= read -r line; do provide_input_portable_line "$line"; done
+'''
+        invalid = [1.25, True, None, {}, 9007199254740992]
+        packets = [call(1,"notes_add",text="one")]
+        packets += [{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":value}} for value in invalid]
+        packets += [call(value,"notes_add",text="invalid") for value in invalid]
+        packets += [{"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1.0}}]
+        result = subprocess.run(["sh","-c",script,"fixture",str(REPO)],env=self.env,
+                                input="".join(json.dumps(p)+"\n" for p in packets),text=True,capture_output=True,timeout=10)
+        self.assertEqual(result.returncode,0,result.stderr)
+        lines = result.stdout.splitlines()
+        self.assertTrue(lines[0].startswith("call "),lines)
+        self.assertTrue(all(line.startswith("in ") for line in lines[1:-1]),lines)
+        self.assertEqual(lines[-1],"cancel "+lines[0].split()[1])
+        self.assertEqual(len(list(self.home.glob("pending.*"))),1)
 
     def test_an_interrupted_input_lock_clearer_is_recovered(self):
         spec = importlib.util.spec_from_file_location("mcp_input", REPO / "lib/mcp_input.py")

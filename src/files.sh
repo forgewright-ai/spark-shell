@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the files provider
 # sets: FILES_DEPTH FILES_FOUND_MAX FILES_MATCH_MAX FILES_NAMES FILES_NAMES_AGE FILES_RECENT_DAYS FILES_RECENT_MAX FILES_ROWS_BYTES FILES_ROWS_MAX FILES_SEARCH_T FILES_SHOW_LINES FILES_SHOW_MAX FILES_SKIP FILES_THUMB_DIR FILES_WALK_T
-# reads: NOTES_DIR OS SCRUB_AWK STATE_DIR TAB THUMB_DIR TMP US
+# reads: NOTES_DIR OS REPO SCRUB_AWK STATE_DIR TAB THUMB_DIR TMP US
 FILES_SHOW_MAX=1048576   # a file shown or attached: a megabyte at most
 FILES_SHOW_LINES=12      # the lines a show puts in the exchange
 FILES_RECENT_DAYS=7      # the files touched in the last days, at the top of your home
@@ -11,8 +11,40 @@ FILES_DEPTH=12           # a search and the recent list walk this deep
 FILES_SKIP='node_modules target __pycache__ build dist venv Library'   # the folders a walk never enters
 FILES_THUMB_DIR=$THUMB_DIR/files   # an old cache, removed when seen
 files_roots() {   # -> the roots, one realpath a line: the host's, then every drive mounted
-    [ -z "${PROOTS:-}" ] || cat "$PROOTS" 2>/dev/null || :
-    files_drives | cut -f2
+    { [ -z "${PROOTS:-}" ] || cat "$PROOTS" 2>/dev/null || :; files_drives | cut -f2; } \
+        | while IFS= read -r _frp; do files_public_path "$_frp" && printf '%s\n' "$_frp" || :; done
+}
+files_private_paths() {   # server-owned boundaries, independent of client-supplied roots
+    if [ ! -f "$TMP/files.private" ]; then
+        _fpnew=$(mktemp "$TMP/files.private.XXXXXX") || return 1
+        if ! files_private_paths_now > "$_fpnew" || ! mv -f "$_fpnew" "$TMP/files.private"; then
+            rm -f "$_fpnew"; return 1
+        fi
+    fi
+    cat "$TMP/files.private"
+}
+files_private_paths_now() (   # one complete snapshot; readers never meet a partly written boundary
+    for _fpp in "$REPO" "${XDG_CONFIG_HOME:-$HOME/.config}" "${XDG_STATE_HOME:-$HOME/.local/state}" \
+        "${XDG_DATA_HOME:-$HOME/.local/share}" "${XDG_CACHE_HOME:-$HOME/.cache}"; do
+        { realpath "$_fpp" 2>/dev/null || printf '%s\n' "$_fpp"; } || exit 1
+    done
+    _fsp=$(spark_bin)
+    if [ -n "$_fsp" ]; then
+        _fsp=$(realpath "$_fsp" 2>/dev/null) || _fsp=''
+        [ -z "$_fsp" ] || printf '%s\n' "$_fsp" || exit 1
+        _fsr=${_fsp%/*}; _fsr=${_fsr%/*}
+        if [ -d "$_fsr/lib/spark" ]; then printf '%s\n' "$_fsr" || exit 1; fi
+    fi
+)
+files_public_path() {   # client roots cannot turn credentials, internal state or host code into documents
+    case /${1#/}/ in */.*/*) return 1 ;; esac
+    _private=$(files_private_paths) || return 1
+    while IFS= read -r _fpp; do
+        [ -z "$_fpp" ] || case $1 in "$_fpp"|"$_fpp"/*) return 1 ;; esac
+    done <<PRIVATE
+$_private
+PRIVATE
+    return 0
 }
 files_drives() {   # -> NAME<tab>MOUNT<tab>FREE per drive mounted now, each its own realpath
     [ "$OS" != Darwin ] && udisks_here || return 0
@@ -38,6 +70,7 @@ ROOTS
 files_ok() {   # files_ok PATH dir|file|any -> the path when it passes the four checks below, else false
     _fp=$(realpath "$1" 2>/dev/null) || return 1
     [ "$_fp" = "$1" ] || return 1   # resolves to itself
+    files_public_path "$_fp" || return 1
     _froot=$(files_root_of "$_fp") || return 1   # under a root
     case /${_fp#"$_froot"}/ in */.*/*) return 1 ;; esac   # no part of it hidden
     case $2 in dir) [ -d "$_fp" ] && [ ! -L "$_fp" ] ;; file) [ -f "$_fp" ] && [ ! -L "$_fp" ] ;; *) { [ -d "$_fp" ] || [ -f "$_fp" ]; } && [ ! -L "$_fp" ] ;; esac || return 1
@@ -200,9 +233,15 @@ files_list() {   # files_list FOLDER [GROUP] [FROM] -> a page of the folder's ro
 }
 files_walk() {   # files_walk ROOT f|fd [FIND-TESTS...] -> the files (f) or files and folders (fd) under ROOT, FILES_DEPTH deep, FILES_WALK_LIMIT (else FILES_WALK_T) seconds at most
     _fwr=$1; _fwk=$2; shift 2
+    files_public_path "$_fwr" || return 0
     if [ "$_fwk" = f ]; then set -- -type f "$@" -print; else set -- '(' -type f -o -type d ')' "$@" -print; fi
     set -- ')' ')' -prune -o ! -name '.*' ! -type l "$@"
     for _fws in $FILES_SKIP; do set -- -o -name "$_fws" "$@"; done
+    while IFS= read -r _fws; do
+        [ -z "$_fws" ] || set -- -o -path "$(printf '%s' "$_fws" | sed 's/[][*?\\]/\\&/g')" "$@"
+    done <<PRIVATE
+$(files_private_paths)
+PRIVATE
     set -- "$_fwr" -mindepth 1 -maxdepth "$FILES_DEPTH" '(' -type d '(' -name '.*' "$@"
     files_timed "${FILES_WALK_LIMIT:-$FILES_WALK_T}" find "$@"
 }
