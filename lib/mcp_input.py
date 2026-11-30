@@ -5,7 +5,6 @@ This replaces its input reader, not the provider or its domain operations.
 Cancellation and native Bluetooth answers must reach a running operation
 while the dispatcher waits for that operation's result.
 """
-import hashlib
 import json
 import math
 import os
@@ -19,10 +18,6 @@ def compact(value):
     if isinstance(value, float) and value.is_integer():
         value = int(value)
     return json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode()
-
-
-def key(value):
-    return hashlib.sha256(compact(value)).hexdigest()
 
 
 def valid_id(value):
@@ -127,21 +122,26 @@ def dispatch(folder, raw, seen):
         return
     method = message.get("method")
     if isinstance(method, str) and "id" in message and valid_id(message["id"]):
-        token = key(message["id"])
-        if token in seen:
+        identity = compact(message["id"])
+        if identity in seen:
             put(folder, b"duplicate " + compact(message["id"]))
             return
-        seen.add(token)
+        seen[identity] = str(len(seen) + 1)
         if type(message["id"]) is float:
             message["id"] = int(message["id"])
         raw = compact(message)
     if method == "tools/call" and valid_id(message.get("id")):
-        write(folder + "/pending." + key(message["id"]), compact(message["id"]))
+        token = seen[compact(message["id"])]
+        write(folder + "/pending." + token, compact(message["id"]))
+        put(folder, b"call " + token.encode() + b" " + raw)
+        return
     elif method == "notifications/cancelled":
         params = message.get("params")
         ident = params.get("requestId") if isinstance(params, dict) else None
         if valid_id(ident):
-            token = key(ident)
+            token = seen.get(compact(ident))
+            if token is None:
+                return
             try:
                 if read(folder + "/pending." + token) == compact(ident):
                     write(folder + "/cancel." + token)
@@ -168,7 +168,7 @@ def dispatch(folder, raw, seen):
 
 def main():
     folder, limit = sys.argv[1], int(sys.argv[2])
-    seen = set()
+    seen = {}
     while True:
         raw = sys.stdin.buffer.readline(limit + 1)
         if not raw:

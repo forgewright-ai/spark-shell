@@ -79,6 +79,7 @@ provide_main() {   # provide_main SECTION
             oversize) rpc_error null -32600 "a message is $PROVIDE_LINE_MAX bytes at most" ;;
             "poke "*) provide_poked "${_msg#poke }" ;;
             poke) if [ -n "$SUBSCRIBED" ]; then provide_poked; else POKE_HELD=1; fi ;;   # nobody listens: held, and said when the host subscribes (a picture made while the place was not in view was never shown)
+            "call "*) _msg=${_msg#call }; provide_one "${_msg#* }" "${_msg%% *}" || : ;;
             "in "*) provide_one "${_msg#in }" || : ;;
         esac
     done
@@ -129,7 +130,7 @@ EOF
         initialize) provide_initialize "$_id" "$_params" ;;
         ping) rpc_result "$_id" '{}' ;;
         tools/list) rpc_result "$_id" "$(provide_tools "$sec" | jq -c '{tools: .}')" ;;
-        tools/call) _call_key=$(printf '%s' "$_id" | sha256_of /dev/stdin)
+        tools/call) _call_key=${2:-none}
             if [ ! -f "$TMP/cancel.$_call_key" ]; then provide_call "$_id" "$_params"; fi
             rm -f "$TMP/pending.$_call_key" "$TMP/cancel.$_call_key" ;;
         resources/list) rpc_result "$_id" "$(jq -cn --arg u "spark-shell://$sec/rows" --arg s "$sec" '{resources: [{uri: $u, name: "rows", title: ($s + " rows"), mimeType: "application/json"}]}')" ;;
@@ -323,6 +324,7 @@ provide_ask() {   # provide_ask CALL-ID MESSAGE FIELD TITLE -> the answer; false
             "cancel "*) [ "${_am#cancel }" != "${_call_key:-}" ] || break ;;
             eof) kill "$_ag" 2>/dev/null || :; exit 0 ;;   # the wire ended
             poke) continue ;;
+            "call "*) _al=${_am#call }; _rejected=${_al%% *}; _al=${_al#* }; rm -f "$TMP/pending.$_rejected" "$TMP/cancel.$_rejected"; rpc_error "$(printf '%s' "$_al" | jq -c .id)" -32000 "a question is open: answer it, or Esc" ;;
             "in "*) _al=${_am#in }
                 case $(printf '%s' "$_al" | jq -r --arg i "$_aid" 'if .id == $i and (has("method") | not) then "mine" elif has("method") and has("id") then "request" else "other" end' 2>/dev/null) in
                     mine) _ans=$(printf '%s' "$_al" | jq -r --arg f "$3" 'select(.result.action == "accept") | .result.content[$f] // "" | tostring' 2>/dev/null | scrub_text | tr -d '\n' | cut -c1-256)
@@ -625,7 +627,7 @@ provide_input_portable_line() {
     if [ -n "$_in" ]; then
         _ci=$(printf '%s' "$_in" | jq -c 'if has("call") then .call else .cancel end | if type=="number" then floor else . end')
         _ck=$(printf '%s' "$_ci" | sha256_of /dev/stdin)
-        if printf '%s' "$_in" | jq -e 'has("call")' >/dev/null; then printf '%s' "$_ci" > "$TMP/pending.$_ck"
+        if printf '%s' "$_in" | jq -e 'has("call")' >/dev/null; then printf '%s' "$_ci" > "$TMP/pending.$_ck"; fifo_put "call $_ck $1"; return
         elif [ "$(cat "$TMP/pending.$_ck" 2>/dev/null)" = "$_ci" ]; then : > "$TMP/cancel.$_ck"; fifo_put "cancel $_ck"; return; fi
     fi
     fifo_put "in $1"
