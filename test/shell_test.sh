@@ -710,7 +710,8 @@ mcp_wire() {
     done
 }
 mcp_program() {
-    if [ "${MCP_NATIVE:-}" = 1 ]; then python3 "$REPO/test/mcp_client.py" sh "$SH" provide "$1"
+    if [ "${MCP_QUESTIONS:-}" = 1 ]; then python3 "$REPO/test/mcp_client.py" --questions sh "$SH" provide "$1"
+    elif [ "${MCP_NATIVE:-}" = 1 ]; then python3 "$REPO/test/mcp_client.py" sh "$SH" provide "$1"
     else sh "$SH" provide "$1"; fi
 }
 mcp() { _s=$1; shift; mcp_wire "$@" | mcp_program "$_s" > "$H/mcp.raw" 2> "$H/mcp.err" || { _ms=$?; printf '  provide %s ended %s: %s\n' "$_s" "$_ms" "$(tail -3 "$H/mcp.err" | tr '\n' ' ')"; return "$_ms"; }; jq -c 'select(.id != "fixture-initialize")' "$H/mcp.raw" > "$H/mcp.out"; }
@@ -7604,7 +7605,7 @@ mcp theme "$init" '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$(rq
 ans 2 | jq -e '.result.tools[] | select(.name == "theme_palette") | .inputSchema.properties.name.enum | index("nord") != null and index("none") != null and length > 10 and (map(select(test("^[A-Za-z0-9._-]+$"))) | length) == length' >/dev/null \
     && ok "provide theme: theme NAME takes an enum of every palette, every saved theme and none, so a model under the grammar writes a real name only (#95)" || bad "theme enum" "$(ans 2 | jq -c '.result.tools[] | select(.name == "theme_palette") | .inputSchema')"
 # a reminder with no day and time: one question over the wire (elicitation), the answer in front of the words; cancelled, not done
-mcp reminders "$init" '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$(call 2 reminders_add '{"words":"test the network later today"}')" '{"jsonrpc":"2.0","id":"ask-2","result":{"action":"accept","content":{"when":"tomorrow 9:00"}}}' "$(call 3 reminders_add '{"words":"water the plants"}')" '{"jsonrpc":"2.0","id":"ask-3","result":{"action":"cancel"}}' "$(call 4 reminders_add '{"words":"tomorrow 10:00 no question here"}')"
+MCP_QUESTIONS=1 mcp reminders "$init" '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$(call 2 reminders_add '{"words":"test the network later today"}')" '{"jsonrpc":"2.0","id":"ask-2","result":{"action":"accept","content":{"when":"tomorrow 9:00"}}}' "$(call 3 reminders_add '{"words":"water the plants"}')" '{"jsonrpc":"2.0","id":"ask-3","result":{"action":"cancel"}}' "$(call 4 reminders_add '{"words":"tomorrow 10:00 no question here"}')"
 q=$(jq -c 'select(.method == "elicitation/create")' "$H/mcp.out" | head -1)
 [ "$(printf '%s' "$q" | jq -r '.id')" = ask-2 ] && [ "$(printf '%s' "$q" | jq -r '.params.message')" = When ] && [ "$(printf '%s' "$q" | jq -c '.params.requestedSchema.required')" = '["when"]' ] \
     && [ "$(ans 2 | jq -r '.result.structuredContent.receipt')" = 'reminder tomorrow 09:00 test the network later today' ] && [ "$(ans 3 | jq -c '.result | del(.structuredContent)')" = '{"content":[{"type":"text","text":"not done: no time given"}],"isError":true}' ] \

@@ -3,9 +3,11 @@
 import json
 import fcntl
 import os
+import queue
 import socket
 import subprocess
 import sys
+import threading
 
 PROTECTED = {"wifi_setup", "wifi_hidden", "bt_pair", "display_keep", "display_back",
              "system_fix", "system_update", "system_update_system", "system_clean_packages"}
@@ -46,13 +48,32 @@ class Consent:
 
 
 def main():
+    argv = sys.argv[1:]
+    questions = argv[:1] == ['--questions']
+    if questions:
+        argv = argv[1:]
     consent = Consent()
+    process = None
+    reader = None
+    asked = queue.Queue()
     try:
-        process = consent.spawn(sys.argv[1:], os.environ, stdin=subprocess.PIPE)
+        process = consent.spawn(argv, os.environ, stdin=subprocess.PIPE,
+            stdout=subprocess.PIPE if questions else None)
+        if questions:
+            def receive():
+                for line in process.stdout:
+                    sys.stdout.buffer.write(line); sys.stdout.buffer.flush()
+                    packet = json.loads(line)
+                    if packet.get('method') == 'elicitation/create':
+                        asked.put(packet['id'])
+            reader = threading.Thread(target=receive, daemon=True)
+            reader.start()
         for line in sys.stdin:
             try:
                 message = json.loads(line)
                 args = message.get("params", {})
+                if questions and 'result' in message and str(message.get('id', '')).startswith('ask-'):
+                    assert asked.get(timeout=10) == message['id'], 'the answer must follow its question'
                 if message.get("method") == "tools/call" and (args.get("name") in PROTECTED or "password" in args.get("arguments", {})):
                     consent.approve(message["id"], args["name"], args.get("arguments", {}))
             except (ValueError, AttributeError, TypeError):
@@ -60,8 +81,18 @@ def main():
             process.stdin.write(line.encode())
             process.stdin.flush()
         process.stdin.close()
-        return process.wait(timeout=120)
+        status = process.wait(timeout=120)
+        if reader:
+            reader.join(timeout=2)
+            assert not reader.is_alive(), 'the provider kept its output open'
+        return status
     finally:
+        if process:
+            if process.poll() is None:
+                process.terminate(); process.wait(timeout=15)
+            process.stdin.close()
+            if process.stdout:
+                process.stdout.close()
         consent.close()
 
 

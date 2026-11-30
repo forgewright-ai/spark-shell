@@ -29,7 +29,10 @@ PROVIDE_POLL=${SPARK_SHELL_PROVIDE_POLL:-}   # the watcher's poll seconds; the t
 # Only subscribed resources are watched. Every section can change through
 # another interface or program while the native page is open.
 PROVIDE_WATCHED=${SPARK_SHELL_PROVIDE_WATCHED:-$PROVIDE_SECTIONS}
-provide_seen() { cksum < "$TMP/rows.last" > "$TMP/rows.seen"; }   # the sum of the rows the host has
+provide_seen() {   # only delivered rows suppress a watcher; a cancelled worker has delivered nothing
+    _seen_file=$TMP/rows.seen; [ -z "${PROVIDE_RESULT_FILE:-}" ] || _seen_file=$TMP/rows.seen.next
+    cksum < "$TMP/rows.last" > "$_seen_file"
+}
 provide_watch() {   # provide_watch SECTION [PAGE] -- polls; a change pokes the loop
     provide_close_authority
     _seen=$TMP/rows.seen; _wpage=${2:-}; TMP=$TMP/watch; mkdir -p "$TMP"
@@ -373,6 +376,8 @@ provide_ask() {   # worker question: the parent relays it; the reader delivers i
 }
 
 provide_call() {   # provide_call ID PARAMS -- a tool call: the arguments checked, the row, the gate, the step, the answer
+    # The terminal shares execution, but does not request a presentation refresh.
+    PROVIDE_INLINE_ROWS=''; [ -n "${PROVIDE_RESULT_FILE:-}" ] || PROVIDE_INLINE_ROWS=1
     rm -f "$TMP/no-undo" "$TMP/action.status"
     # a line each: compact JSON holds no newline
     _parts=$(printf '%s' "$2" | jq -er 'select(type == "object" and (.name | type == "string") and ((if has("arguments") then .arguments else {} end) | type == "object")
@@ -466,14 +471,18 @@ provide_palette_call() {
 }
 provide_special() {   # ID OPERATION ARGS -- the same cancellation and deadline for structured operations
     _special_id=$1; shift
-    rm -f "$TMP/special.result" "$TMP/special.error" "$TMP/call.rc" "$TMP/call.ask" "$TMP/call.ask-id" "$TMP/call.answer"
+    rm -f "$TMP/special.result" "$TMP/special.error" "$TMP/call.rc" "$TMP/call.ask" "$TMP/call.ask-id" "$TMP/call.answer" "$TMP/rows.seen.next"
     ( provide_close_authority; PROVIDE_RESULT_FILE=$TMP/special.result; PROVIDE_ERROR_FILE=$TMP/special.error; "$@"; echo $? > "$TMP/call.rc" ) 3>&- 4<&- 5>&- & _w=$!
     provide_wait_call "$_special_id" || return 0
     if [ -s "$TMP/special.error" ]; then rpc_error "$_special_id" "$(jq -r .code "$TMP/special.error")" "$(jq -r .message "$TMP/special.error")"
-    elif [ -s "$TMP/special.result" ]; then rpc_result_file "$_special_id" "$TMP/special.result"
+    elif [ -s "$TMP/special.result" ]; then
+        rpc_result_file "$_special_id" "$TMP/special.result"
+        [ ! -f "$TMP/rows.seen.next" ] || mv -f "$TMP/rows.seen.next" "$TMP/rows.seen"
     elif [ "${_method:-}" = resources/read ]; then rpc_error "$_special_id" -32000 'the resource read ended without a result'
     else provide_refuse "$_special_id" 'the operation ended without a result; inspect its state before retrying' unconfirmed; fi
-    [ "${_method:-}" = resources/read ] || [ -z "$SUBSCRIBED" ] || provide_poked
+    [ "${_method:-}" = resources/read ] || [ -z "$SUBSCRIBED" ] || {
+        jq -e '.structuredContent.rows != null' "$TMP/special.result" >/dev/null 2>&1 || provide_poked
+    }
 }
 provide_seconds() {   # monotonic on Linux, without starting a date process at every poll
     if { IFS='. ' read -r _seconds _ < /proc/uptime; } 2>/dev/null; then
@@ -528,7 +537,8 @@ provide_call_step() {   # provide_call_step ID -- the step in a child, progress 
     PANEL_PASS=''; BT_BRIDGE=''; PANEL_INV=''; PANEL_INV_READ=''; PANEL_JOURNAL=''; WIN_LABELS_READ=''; rm -f "$TMP/bt.call-id" "$TMP/bt.ask"
     _out=$(scrub_text < "$TMP/call.out")
     if [ -n "$(find "$CONFIG" "$THEME_ENV" -newer "$TMP/step.mark" 2>/dev/null)" ]; then
-        : > "$TMP/config.mark"   # read here: the next request reads them once more only if another process writes them after this
+        # This worker reloads its own values; the parent must retain its old
+        # mark so the next request also reloads the changed configuration.
         for _k in $THEME_KEYS; do unset "$_k"; done; config_load; theme_load
     fi
     return 0
@@ -548,7 +558,7 @@ provide_call_answer() {   # provide_call_answer ID -- the result: the receipt, t
     _try='null'; if [ -s "$TMP/screen.trial" ]; then _try=$(cat "$TMP/screen.trial"); _undo='null'; fi   # a trial takes itself back
     # the rows go with the answer; gate and watcher take them as seen
     [ -s "$TMP/action.effect" ] || printf 'null' > "$TMP/action.effect"
-    if [ -f "$TMP/opened" ] || [ "$sec" = system ]; then printf 'null' > "$TMP/rows.last.new"   # system: no rows; the host reads again
+    if [ -z "$PROVIDE_INLINE_ROWS" ] || [ -f "$TMP/opened" ] || [ "$sec" = system ]; then printf 'null' > "$TMP/rows.last.new"   # system: no rows; the host reads again
     else provide_rows "$sec" > "$TMP/rows.last.new" && cp "$TMP/rows.last.new" "$TMP/rows.last" && provide_seen; fi
     rpc_result "$1" "$(jq -cn --arg r "$_out" --argjson u "$_undo" --argjson p "$_pal" --argjson t "$_trn" --argjson trial "$_try" --argjson o "$([ -f "$TMP/opened" ] && echo true || echo false)" \
         --slurpfile e "$TMP/action.effect" --slurpfile rows "$TMP/rows.last.new" '

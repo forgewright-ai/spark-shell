@@ -1421,6 +1421,35 @@ al_write 1
         self.assertEqual(args[-1], words)
         self.assertLessEqual(len(args[args.index("--about") + 1]) + len(words), 2000)
 
+    def test_inline_rows_do_not_trigger_a_second_subscription_refresh(self):
+        from mcp_client import session
+        packets = session(rpc(1, 'resources/subscribe', uri='spark-shell://notes/rows'),
+                          call(2, 'notes_add', text='inline row fixture'))
+        got = subprocess.run(['sh', str(PROGRAM), 'provide', 'notes'], env=self.env,
+            input=packets, text=True, capture_output=True, timeout=20)
+        self.assertEqual(got.returncode, 0, got.stderr)
+        replies = [json.loads(line) for line in got.stdout.splitlines()]
+        result = next(reply['result'] for reply in replies if reply.get('id') == 2)
+        self.assertFalse(result['isError'], result)
+        self.assertTrue(any(row['id'] == 'notes:open inline-row-fixture.md'
+            for row in result['structuredContent']['rows']['rows']))
+        self.assertFalse(any(reply.get('method') == 'notifications/resources/updated' for reply in replies))
+
+    def test_mutation_rows_and_later_calls_share_fresh_configuration(self):
+        replies = self.provider('bar', call(1, 'bar_text', size='14'),
+            rpc(2, 'resources/read', uri='spark-shell://bar/rows'),
+            call(3, 'bar_text', size='15'),
+            rpc(4, 'resources/read', uri='spark-shell://bar/rows'))
+        for number, size in ((1, '14'), (3, '15')):
+            result = replies[number]['result']
+            self.assertFalse(result['isError'], result)
+            rows = result['structuredContent']['rows']
+            readback = json.loads(replies[number+1]['result']['contents'][0]['text'])
+            for page in (rows, readback):
+                step = next(row['step'] for row in page['rows'] if row['id'] == 'bar:row:text-size')
+                self.assertEqual(step['values'][step['at']]['sent'], size)
+        self.assertEqual(replies[3]['result']['structuredContent']['undo']['arguments']['size'], '14')
+
     def test_labels_grant_no_authority(self):
         for label in ("spark-dialog", "spark", "", "spark-dialog!!"):
             packets = [rpc(0, "initialize", protocolVersion="2025-06-18", capabilities={}, clientInfo={"name":label,"version":"0"}),
