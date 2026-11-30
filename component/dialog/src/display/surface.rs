@@ -15,8 +15,8 @@ use std::time::{Duration, Instant};
 const SLOP: f64 = 8.0;
 /// How near a line of another screen pulls a dragged one, in the window's pixels.
 const PULL: f64 = 12.0;
-/// The steps that change a screen with no trial of their own, and so keep the one under way.
-const KEEPS: [&str; 4] = ["display_position", "display_place", "display_on", "display_off"];
+/// Successful screen changes end a stale card; pending trials reject ordinary mutations.
+const ENDS: [&str; 6] = ["display_position", "display_place", "display_on", "display_off", "display_keep", "display_back"];
 /// The rows read once more this long after a trial ended by itself.
 const AGAIN: Duration = Duration::from_millis(1500);
 
@@ -216,25 +216,25 @@ impl App {
     // ---- the trial
 
     /// What a step that was done says of a trial: its own, whose card stands until it is kept, put back, or goes back
-    /// by itself, its words held to what may be said as a receipt's are; or the end of the one shown, since any other
-    /// change of the screens keeps it.
+    /// by itself, its words held to what may be said as a receipt's are; or the verified end of the one shown.
     pub(crate) fn trial_take(&mut self, prov: usize, tool: &str, result: &Value, privacy: &ResultPrivacy, now: Instant) {
         if let Some(t) = Trial::read(result, prov, now).filter(|t| privacy.text_safe(&t.said)) {
             self.display.left = t.left(now);
+            self.display.ending = None;
             self.display.trial = Some(t);
             self.reply = None;
-        } else if KEEPS.contains(&tool) {
+        } else if ENDS.contains(&tool) {
+            self.display.ending = None;
             self.display.trial.take_if(|t| t.prov == prov);
         }
     }
 
-    /// The step that ends a trial refused: it was kept or it went back before, which is said and is no alarm. False
-    /// for any other step.
+    /// A refused answer leaves the trial controls available; it does not establish recovery.
     pub(crate) fn trial_told(&mut self, call: &Call, why: &str) -> bool {
         if self.display.ending.take_if(|c| c == call).is_none() {
             return false;
         }
-        self.reply(Mark::Note, why);
+        self.reply(Mark::Refused, why);
         true
     }
 
@@ -245,7 +245,7 @@ impl App {
 
     /// Whether Enter and Esc are the card's: a trial runs, and nothing is asked that takes them.
     pub fn trial_keys(&self) -> bool {
-        self.display.trial.is_some() && self.mode == Mode::Normal
+        self.display.trial.is_some() && self.display.ending.is_none() && self.mode == Mode::Normal
     }
 
     /// The change on trial kept, or put back now: its own provider's step, said as a typed one is, with its undo.
@@ -253,7 +253,7 @@ impl App {
         if !self.trial_keys() {
             return;
         }
-        let Some(t) = self.display.trial.take() else { return };
+        let Some(t) = self.display.trial.clone() else { return };
         self.held.retain(|(p, ..)| *p != t.prov); // the rows say what stands now
         let call = if keep { t.keep } else { t.back };
         let line = self.step_line(t.prov, &call, &t.said);
@@ -268,14 +268,15 @@ impl App {
         self.next_step(); // after the one running, if any
     }
 
-    /// The provider is gone, and its trial with it: the desktop puts the change back on its own.
+    /// The provider is gone: discard its controls; the backend owns recovery and its verification.
     pub(crate) fn trial_lost(&mut self, prov: usize) {
         if self.display.trial.as_ref().is_some_and(|t| t.prov == prov) {
             self.display.trial = None;
+            self.display.ending = None;
         }
     }
 
-    /// The clock: the card's seconds, and at their end the change gone back by itself, its rows read again.
+    /// The clock requests fresh state; elapsed time alone never establishes recovery.
     pub(crate) fn display_tick(&mut self, now: Instant) {
         if let Some((p, _)) = self.display.again.take_if(|(_, at)| now >= *at) {
             self.providers[p].dirty = true;
@@ -289,6 +290,72 @@ impl App {
         self.held.retain(|(p, ..)| *p != t.prov);
         self.providers[t.prov].dirty = true;
         self.display.again = Some((t.prov, now + AGAIN));
-        self.reply(Mark::Note, &format!("{} was not kept: the screen is as it was before", t.said));
+        self.reply(Mark::Note, &format!("{} trial time ended: check the current screen settings", t.said));
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::app::Config;
+    use serde_json::json;
+
+    fn pending(now: Instant) -> App {
+        let mut app = App::new(Config::default(), &["display".into()]);
+        app.mode = Mode::Normal;
+        app.trial_take(
+            0,
+            "display_scale",
+            &json!({"trial":{"said":"scale 150%","seconds":15,
+            "keep":{"name":"display_keep","arguments":{"screen":"DP-1","trial":"0123456789abcdef"}},
+            "back":{"name":"display_back","arguments":{"screen":"DP-1","trial":"0123456789abcdef"}}}}),
+            &ResultPrivacy::default(),
+            now,
+        );
+        app
+    }
+
+    #[test]
+    fn a_failed_answer_keeps_the_exact_trial_available_for_retry() {
+        let now = Instant::now();
+        let mut app = pending(now);
+        let trial = app.display.trial.clone().unwrap();
+        app.running = Some((
+            0,
+            1,
+            Step {
+                prov: 0,
+                call: trial.keep.clone(),
+                who: Who::Person,
+                line: String::new(),
+                typed: true,
+            },
+        ));
+        app.trial_end(true);
+        let call = app.queue.pop_front().unwrap().call;
+        assert_eq!(call, trial.keep);
+        assert_eq!(app.display.trial.as_ref(), Some(&trial));
+        assert!(!app.trial_keys(), "an answer in flight cannot be submitted twice");
+        assert!(app.trial_told(&call, "display configuration could not be written"));
+        assert!(app.trial_keys());
+        assert_eq!(app.reply.as_ref().unwrap().mark, Mark::Refused);
+        app.trial_end(false);
+        assert_eq!(app.queue.pop_front().unwrap().call, trial.back);
+        app.trial_take(0, "display_back", &json!({"status":"succeeded"}), &ResultPrivacy::default(), now);
+        assert!(app.display.trial.is_none());
+        assert!(app.display.ending.is_none());
+    }
+
+    #[test]
+    fn an_elapsed_timer_requests_state_without_claiming_recovery() {
+        let now = Instant::now();
+        let mut app = pending(now);
+        app.display_tick(now + Duration::from_secs(16));
+        assert!(app.display.trial.is_none());
+        assert!(app.providers[0].dirty);
+        assert_eq!(
+            app.reply.as_ref().unwrap().text,
+            "scale 150% trial time ended: check the current screen settings"
+        );
     }
 }

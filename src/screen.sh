@@ -86,7 +86,7 @@ provide_display_rows() {   # -> the display section as the dialog shows it: the 
     _pds=$SAVER_OWN; ! saver_can || _pds="$SAVER_OWN $SAVER_NAMES"   # the savers that run here, and the one in use
     case " $_pds " in *" ${DISPLAY_SAVER:-clock} "*) ;; *) _pds="$_pds $DISPLAY_SAVER" ;; esac
     jq -cn --slurpfile screens "$TMP/display.screens" --rawfile pictures "$TMP/display.pictures" --arg main "$(screen_main || :)" --arg sep "$PANEL_SEP" \
-        --arg light "$_pdl" --arg idle "${DISPLAY_IDLE:-10}" --arg lock "${DISPLAY_LOCK:-15}" --arg saver "${DISPLAY_SAVER:-clock}" --arg savers "$_pds" "$SCREEN_PAGE_JQ"'
+        --argjson trial "$(trial_controls)" --arg light "$_pdl" --arg idle "${DISPLAY_IDLE:-10}" --arg lock "${DISPLAY_LOCK:-15}" --arg saver "${DISPLAY_SAVER:-clock}" --arg savers "$_pds" "$SCREEN_PAGE_JQ"'
         def minutes($id; $text; $now; $tool): ($now | tonumber) as $n
             | (([5, 10, 15, 30, 60] + [$n | select(. > 0)] | unique) + [0]) as $v
             | {id: ("display:" + $id), text: $text, group: "idle and lock",
@@ -101,6 +101,8 @@ provide_display_rows() {   # -> the display section as the dialog shows it: the 
                                    + (if $pic[.name] then {picture: $pic[.name]} else {} end) + {children: place(.name)}]} | row]
               + [$all[] | {id: ("display:screen:" + .name), text: called, sign: "opens", children: place(.name), group: "screens",
                   columns: [(if on then [.current_mode | if . == null then empty else "\(.width)x\(.height)" end] + turned + (if is_main then ["main"] else [] end) else ["off"] end) | join(" \($sep) ")]} | row] end)
+            + (if $trial == null then [] else [{id:"display:trial",text:($trial.screen + " trial awaiting an answer or recovery"),group:"screens",
+                tool:{name:"display_back",arguments:$trial,said:"back"},more:[{name:"display_keep",arguments:$trial,said:"keep"}]} | row] end)
             + (if $light == "" then [] else ($light | tonumber) as $n | ([range(5; 101; 5), $n] | unique) as $v
                 | [{id: "display:brightness", text: "brightness", group: "light",
                     step: step([$v[] | {shown: "\(.)%", sent: tostring}]; ($n | tostring); "display_brightness"; {}; "level"; ["dimmer", "brighter"])} | row] end)

@@ -18,7 +18,9 @@
   the same private boundaries as direct reads.
 - Audio, brightness, display and IPv4 settings verify native state and
   keep guarded recovery receipts. Undo preserves later changes; a failed
-  undo stays available. Keys, CLI and native controls share these paths.
+  undo stays available. Display trials retain retry controls after a failed
+  answer, and timer expiry no longer claims unverified recovery. Keys, CLI
+  and native controls share these paths.
 - Concurrent mutations, interrupted writes and stale locks have
   regression coverage. Manual provider, planner and native audio proofs
   use isolated environments.

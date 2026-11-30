@@ -1615,15 +1615,15 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
         spec.loader.exec_module(framing)
         messages = []
         seen = {}
-        with patch.object(framing,'put',side_effect=lambda folder,line: messages.append(line)):
-            for packet in (call(1,'notes_new'), rpc(2,'notifications/cancelled',requestId=1)):
-                framing.dispatch(str(self.home),json.dumps(packet).encode(),seen)
-            self.assertFalse(list(self.home.glob('cancel.*')))
-            self.assertTrue(messages[-1].startswith(b'in '),messages)
-            packet = {'jsonrpc':'2.0','method':'notifications/cancelled','params':{'requestId':1}}
-            framing.dispatch(str(self.home),json.dumps(packet).encode(),seen)
-            self.assertEqual(messages[-1],b'cancel 1')
-            self.assertTrue((self.home/'cancel.1').exists())
+        outbox = SimpleNamespace(put=messages.append)
+        for packet in (call(1,'notes_new'), rpc(2,'notifications/cancelled',requestId=1)):
+            framing.dispatch(str(self.home),json.dumps(packet).encode(),seen,outbox)
+        self.assertFalse(list(self.home.glob('cancel.*')))
+        self.assertTrue(messages[-1].startswith(b'in '),messages)
+        packet = {'jsonrpc':'2.0','method':'notifications/cancelled','params':{'requestId':1}}
+        framing.dispatch(str(self.home),json.dumps(packet).encode(),seen,outbox)
+        self.assertEqual(messages[-1],b'cancel 1')
+        self.assertTrue((self.home/'cancel.1').exists())
 
     def test_a_killed_input_reader_closes_subscriptions_and_the_provider(self):
         self.without_process_tools()

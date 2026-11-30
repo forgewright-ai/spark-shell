@@ -603,6 +603,39 @@ class Display(unittest.TestCase):
             self.assertIn('position 1920 0', self.conf())
             self.assertFalse(self.state())
 
+    def test_failed_timer_recovery_remains_available_after_reconnecting(self):
+        with Provider(self) as p:
+            self.tried(p, "display_scale", screen="HDMI-A-1", scale="1.5")
+        token = self.token()
+        (self.root / "refuse").touch()
+        self.shell("desktop", "--trial", token, "0")
+        self.assertEqual(self.token(), token)
+        with Provider(self) as p:
+            row = next(r for r in p.rows()["rows"] if r["id"] == "display:trial")
+            back = row["tool"]
+            self.assertEqual(back["arguments"], {"screen":"HDMI-A-1", "trial":token})
+            (self.root / "refuse").unlink()
+            self.tried(p, back["name"], **back["arguments"])
+            self.assertEqual(self.out("HDMI-A-1")["scale"], 1)
+            self.assertFalse(self.state())
+            self.assertFalse(any(r["id"] == "display:trial" for r in p.rows()["rows"]))
+
+    def test_external_trial_conflict_preserves_state_and_allows_later_changes(self):
+        with Provider(self) as p:
+            self.tried(p, "display_scale", screen="HDMI-A-1", scale="1.5")
+            outputs = json.loads((self.root / "outputs").read_text())
+            outputs[1]["scale"] = 1.75
+            (self.root / "outputs").write_text(json.dumps(outputs))
+            failed = p.call("display_back", screen="HDMI-A-1")
+            self.assertTrue(failed["isError"], failed)
+            self.assertEqual(failed["structuredContent"]["status"], "unconfirmed")
+            self.assertEqual(self.out("HDMI-A-1")["scale"], 1.75)
+            self.assertFalse(self.state())
+        records = [json.loads(path.read_text()) for path in (self.root / "state/spark-shell/operations").glob("*.json")]
+        self.assertTrue(any(record["status"] == "unconfirmed" and "trial" in record["before"] for record in records))
+        with Provider(self, authorized=False) as p:
+            self.tried(p, "display_position", screen="HDMI-A-1", x=1300, y=0)
+
     def test_another_client_changes_at_once_and_never_keeps(self):
         for client in ("spark", "", "spark-dialog"):
             self.screens.unlink(missing_ok=True)

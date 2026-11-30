@@ -20,6 +20,15 @@ trial_file() {   # -> this session's state in the runtime folder; false with non
     eval "_tfs=\${$(wm_env_name):-}"
     printf '%s/spark-shell/trial.%s' "$XDG_RUNTIME_DIR" "$(printf '%s' "$_tfs" | cksum | cut -d' ' -f1)"
 }
+trial_controls() (   # exact recovery handles remain available after a provider or timer failed
+    _trf=$(trial_file) && [ -s "$_trf" ] || { printf null; exit; }
+    cp "$_trf" "$TMP/trial.inspect" 2>/dev/null || { printf null; exit; }
+    _trf=$TMP/trial.inspect
+    _tcp=$(trial_get port); _tct=$(trial_get token)
+    screen_port_ok "$_tcp" && [ "${#_tct}" = 16 ] || { printf null; exit; }
+    case $_tct in *[!0-9a-f]*) printf null; exit ;; esac
+    jq -cn --arg port "$_tcp" --arg token "$_tct" '{screen:$port,trial:$token}'
+)
 trial_get() { awk -F '\037' -v k="$1" '$1 == k { print $2; exit }' "$_trf" 2>/dev/null || :; }   # trial_get KEY -> its first value
 trial_put() { ( umask 077; mkdir -p "${_trf%/*}" && _tpn=$(mktemp "$_trf.XXXXXX") && cat > "$_tpn" && mv -f "$_tpn" "$_trf" ); }   # stdin -> the state, whole, 0600
 trial_locked() { display_locked trial_locked_now "$@"; }
@@ -109,36 +118,45 @@ trial_timer() {   # trial_timer TOKEN SECONDS -- the timer itself: what was ther
     trial_locked trial_over "$1" || :
 }
 trial_over() { [ "$(trial_get token)" != "$1" ] || trial_restore; }   # trial_over TOKEN -- under the lock
+trial_conflict() {   # preserve evidence and external state without blocking future display operations
+    receipt_begin display "$(jq -cn --arg port "$(trial_get port)" '{port:$port}')" \
+        "$(jq -cn --rawfile trial "$_trf" '{trial:$trial}')" "$(jq -cn --arg reason "$1" '{reason:$reason}')" >/dev/null || return 1
+    trial_end
+    echo "$1; recovery is unconfirmed and those changes are preserved"
+    printf 'unconfirmed\n' > "$TMP/action.status"
+    return 1
+}
 trial_restore() {   # undo only the fields this trial changed, and only while they still match its result
     _trp=$(trial_get port); _tried=$(trial_get tried); _back=$(trial_get back)
     _trkind=${_tried%% *}; _trvalue=${_tried#* }; _trbefore=${_back#* }
     read_once_end
     _trrow=$(screen_find "$_trp")
-    [ -n "$_trrow" ] && [ "$(screen_target_sum "$_trrow")" = "$(trial_get identity)" ] || { echo 'the screen is no longer connected; recovery is unconfirmed'; return 1; }
+    [ -n "$_trrow" ] && [ "$(screen_target_sum "$_trrow")" = "$(trial_get identity)" ] || { trial_conflict 'the display target changed'; return 1; }
     if ! trial_in_use "$_trrow" "$_trkind" "$_trbefore"; then
-        trial_in_use "$_trrow" "$_trkind" "$_trvalue" || { echo 'the display changed since this trial; those changes are preserved'; return 1; }
+        trial_in_use "$_trrow" "$_trkind" "$_trvalue" || { trial_conflict 'the display changed since this trial'; return 1; }
         screen_send "$(trial_get ref)" "$_trp" "$_back" || { echo 'the display refused recovery; the trial record is retained'; return 1; }
         read_once_end
         trial_in_use "$(screen_find "$_trp")" "$_trkind" "$_trbefore" || { echo 'display recovery could not be verified; the trial record is retained'; return 1; }
     fi
     # A turn can reposition other screens. Restore just those positions, comparing
     # each with its recorded post-change position; unrelated mode/scale edits stay.
-    _trfailed=''
+    _trfailed=''; _trconflict=''
     while IFS="$US" read -r _trk _trn _tri _trm _trs _trt _trx _try _tridentity; do
         [ "$_trk" = was ] || continue
         _tra=$(awk -F '\037' -v n="$_trn" '$1 == "after" && $2 == n {print $7 "\t" $8}' "$_trf")
         [ -n "$_tra" ] && [ "$_tra" != "$_trx$TAB$_try" ] || continue
         read_once_end
         _trr=$(screen_find "$_trn")
-        [ "$(screen_target_sum "$_trr")" = "$_tridentity" ] || { _trfailed=1; continue; }
+        [ "$(screen_target_sum "$_trr")" = "$_tridentity" ] || { _trconflict=1; continue; }
         _trnow=$(printf '%s' "$_trr" | cut -f6,7)
         [ "$_trnow" != "$_trx$TAB$_try" ] || continue
-        if [ "$_trnow" != "$_tra" ]; then _trfailed=1; continue; fi
+        if [ "$_trnow" != "$_tra" ]; then _trconflict=1; continue; fi
         screen_send "$_tri" "$_trn" "position $_trx $_try" || { _trfailed=1; continue; }
         read_once_end
         [ "$(screen_find "$_trn" | cut -f6,7)" = "$_trx$TAB$_try" ] || _trfailed=1
     done < "$_trf"
     [ -z "$_trfailed" ] || { echo 'some screen positions changed or could not be restored; the trial record is retained'; return 1; }
+    [ -z "$_trconflict" ] || { trial_conflict 'other screens changed since this trial'; return 1; }
     trial_end
     layout_refit_soon screen
 }

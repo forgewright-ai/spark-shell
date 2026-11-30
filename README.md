@@ -120,7 +120,9 @@ tool and complete typed arguments, is consumed once, and is kept outside
 MCP. Mutation workers close that descriptor before running native commands.
 Display Keep and Back grants also bind the exact trial token. A pending
 trial must be answered explicitly before another display change; an
-ordinary mutation cannot implicitly keep it.
+ordinary mutation cannot implicitly keep it. Failed recovery stays available
+after reconnecting. Timer expiry alone does not confirm recovery; conflicting
+external changes are preserved and recorded as unconfirmed.
 Credential fields are omitted from model discovery; native credentials
 travel through pipes, not command arguments or operation receipts. Native
 OS permissions still apply: a grant cannot confer root privileges.
