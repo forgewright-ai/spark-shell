@@ -13,6 +13,8 @@
   expose hidden folders, internal state or the host programs.
 - MCP providers negotiate their lifecycle, validate schemas, bound input
   and calls, report progress, cancel workers and release subscriptions.
+  Subscriptions keep changes made just after acknowledgement and after
+  later deliveries of the same state, including the running programs page.
   Queued input cannot delay cancellation, and native preflight shares the
   operation deadline. Display confirmations bind the exact trial; another
   mutation cannot implicitly approve it. Recursive file operations preserve

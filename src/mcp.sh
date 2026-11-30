@@ -29,31 +29,28 @@ PROVIDE_POLL=${SPARK_SHELL_PROVIDE_POLL:-}   # the watcher's poll seconds; the t
 # Only subscribed resources are watched. Every section can change through
 # another interface or program while the native page is open.
 PROVIDE_WATCHED=${SPARK_SHELL_PROVIDE_WATCHED:-$PROVIDE_SECTIONS}
-provide_seen() {   # only delivered rows suppress a watcher; a cancelled worker has delivered nothing
-    _seen_file=$TMP/rows.seen; [ -z "${PROVIDE_RESULT_FILE:-}" ] || _seen_file=$TMP/rows.seen.next
-    cksum < "$TMP/rows.last" > "$_seen_file"
+provide_seen() {   # [FILE [PAGE]] -- a checksum and delivery key; cancelled workers publish neither
+    _seen_file=$TMP/rows.seen${2:+.$2}; [ -z "${PROVIDE_RESULT_FILE:-}" ] || _seen_file=$_seen_file.next
+    { cksum < "${1:-$TMP/rows.last}" && printf '%s\n' "${_call_key:-none}"; } > "$_seen_file.writing" \
+        && mv -f "$_seen_file.writing" "$_seen_file"
 }
-provide_watch() {   # provide_watch SECTION [PAGE] -- polls; a change pokes the loop
+provide_watch() {   # SECTION PAGE CHECKSUM DELIVERY -- baseline captured before the subscribe answer
     provide_close_authority
-    _seen=$TMP/rows.seen; _wpage=${2:-}; TMP=$TMP/watch; mkdir -p "$TMP"
+    _seen=$TMP/rows.seen${2:+.$2}; _wpage=${2:-}; _last=${3:-}; _delivered=${4:-}
+    TMP=$TMP/watch${2:+.$2}; mkdir -p "$TMP"
     _every=$PROVIDE_POLL; [ -n "$_every" ] || case $(panel_cost "$1") in slow) _every=15 ;; fast) _every=5 ;; *) _every=3 ;; esac
-    if [ -n "$_wpage" ]; then
-        _last=$(provide_system_page "$_wpage" 2>/dev/null | cksum)
-        while :; do
-            sleep "$_every"
-            ! proc_ended "$READER" || return 0
-            _now=$(provide_system_page "$_wpage" 2>/dev/null | cksum)
-            [ "$_now" = "$_last" ] || { fifo_put "poke ${WATCH_URI:-spark-shell://$sec/rows}" && _last=$_now; }
-        done
-    fi
-    _last=$(provide_rows "$1" 2>/dev/null | cksum)
     while :; do
         sleep "$_every"
         ! proc_ended "$READER" || return 0
-        config_load; theme_load
-        _now=$(provide_rows "$1" 2>/dev/null | cksum)
-        # rows a call's answer already carried poke nothing
-        _had=''; [ ! -f "$_seen" ] || IFS= read -r _had < "$_seen" || :
+        _had=''; _delivery=''
+        [ ! -f "$_seen" ] || { IFS= read -r _had; IFS= read -r _delivery; } < "$_seen" || :
+        # Even an equal-content delivery resets what the client knows. A
+        # later external return to an earlier poll's value must still notify.
+        [ "$_delivery" = "$_delivered" ] || { _last=$_had; _delivered=$_delivery; }
+        if [ -n "$_wpage" ]; then _now=$(provide_system_page "$_wpage" 2>/dev/null | cksum)
+        else config_load; theme_load; _now=$(provide_rows "$1" 2>/dev/null | cksum); fi
+        # No delivered baseline means one conservative refresh on the first
+        # poll. Sampling after the acknowledgement cannot establish a baseline.
         [ "$_now" = "$_last" ] || { if [ "$_now" = "$_had" ] || fifo_put "poke ${WATCH_URI:-spark-shell://$sec/rows}"; then _last=$_now; fi; }
     done
 }
@@ -297,7 +294,9 @@ provide_resource_special() {   # provide_resource_special ID METHOD URI -- one s
         window:resources/read:spark-shell://window/rows/?*)
             rpc_result "$1" "$(provide_window_rows "$3" | jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}')" ;;
         system:resources/read:spark-shell://system/rows/?*)
-            if provide_system_page "${3#spark-shell://system/rows/}" > "$TMP/system.page" 2>/dev/null && [ -s "$TMP/system.page" ]; then rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/system.page")"
+            if provide_system_page "${3#spark-shell://system/rows/}" > "$TMP/system.page" 2>/dev/null && [ -s "$TMP/system.page" ]; then
+                [ "$3" != spark-shell://system/rows/running ] || provide_seen "$TMP/system.page" running
+                rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/system.page")"
             else rpc_error "$1" -32002 "no tool page at that uri"; fi ;;
         clock:resources/read:spark-shell://clock/rows/settings)
             rpc_result "$1" "$(provide_rows clock settings | jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}')" ;;
@@ -480,13 +479,15 @@ provide_special() {   # ID OPERATION ARGS -- the same cancellation and deadline 
             return 0
         fi
     fi
-    rm -f "$TMP/special.result" "$TMP/special.error" "$TMP/call.rc" "$TMP/call.ask" "$TMP/call.ask-id" "$TMP/call.answer" "$TMP/rows.seen.next"
+    rm -f "$TMP/special.result" "$TMP/special.error" "$TMP/call.rc" "$TMP/call.ask" "$TMP/call.ask-id" "$TMP/call.answer" "$TMP/rows.seen.next" "$TMP/rows.seen.running.next"
     ( provide_close_authority; PROVIDE_RESULT_FILE=$TMP/special.result; PROVIDE_ERROR_FILE=$TMP/special.error; "$@"; echo $? > "$TMP/call.rc" ) 3>&- 4<&- 5>&- 7<&- & _w=$!
     provide_wait_call "$_special_id" || return 0
     if [ -s "$TMP/special.error" ]; then rpc_error "$_special_id" "$(jq -r .code "$TMP/special.error")" "$(jq -r .message "$TMP/special.error")"
     elif [ -s "$TMP/special.result" ]; then
         rpc_result_file "$_special_id" "$TMP/special.result"
-        [ ! -f "$TMP/rows.seen.next" ] || mv -f "$TMP/rows.seen.next" "$TMP/rows.seen"
+        for _seen_name in rows.seen rows.seen.running; do
+            [ ! -f "$TMP/$_seen_name.next" ] || mv -f "$TMP/$_seen_name.next" "$TMP/$_seen_name"
+        done
     elif [ "${_method:-}" = resources/read ]; then rpc_error "$_special_id" -32000 'the resource read ended without a result'
     else provide_refuse "$_special_id" 'the operation ended without a result; inspect its state before retrying' unconfirmed; fi
     [ "${_method:-}" = resources/read ] || [ -z "$SUBSCRIBED" ] || {
@@ -657,13 +658,16 @@ provide_subscription() {   # one watcher per URI; duplicate subscribe is idempot
         mv "$TMP/subscriptions.new" "$TMP/subscriptions"
     elif [ -z "$_subpid" ]; then
         WATCH_URI=$3; _subpid=-
+        _subseen=$TMP/rows.seen; [ "$3" != spark-shell://system/rows/running ] || _subseen=$TMP/rows.seen.running
+        _subsum=''; _subdelivery=''
+        [ ! -f "$_subseen" ] || { IFS= read -r _subsum; IFS= read -r _subdelivery; } < "$_subseen" || :
         if [ "$3" = spark-shell://system/rows/running ]; then
-            provide_watch system running 5>"$TMP/in" 3>&- 4<&- & _subpid=$!
+            provide_watch system running "$_subsum" "$_subdelivery" 5>"$TMP/in" 3>&- 4<&- & _subpid=$!
         elif [ "$sec" = system ]; then
             _sum=$({ cksum < "$SYSTEM_CHECK"; } 2>/dev/null)
             provide_watch_check "$_sum" 5>"$TMP/in" 3>&- 4<&- & _subpid=$!
         else
-            case " $PROVIDE_WATCHED " in *" $sec "*) provide_watch "$sec" 5>"$TMP/in" 3>&- 4<&- & _subpid=$! ;; esac
+            case " $PROVIDE_WATCHED " in *" $sec "*) provide_watch "$sec" '' "$_subsum" "$_subdelivery" 5>"$TMP/in" 3>&- 4<&- & _subpid=$! ;; esac
         fi
         printf '%s\t%s\n' "$3" "$_subpid" >> "$TMP/subscriptions"
     fi
