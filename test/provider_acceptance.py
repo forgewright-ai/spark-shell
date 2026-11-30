@@ -1576,12 +1576,14 @@ al_write 1
                             change("B")
                             if scenario == "revert":
                                 request(4, "resources/read", uri=uri)
+                                request(6, "ping")  # the dispatcher has committed the delivered baseline
                                 change("A")
                                 poll(3); notified()
                             else:
                                 poll(3); notified(); wait_poll(4)
                                 change("A")
                                 request(4, "resources/read", uri=uri)  # same bytes, a new delivery
+                                request(6, "ping")  # a reply can precede its baseline promotion by one poll
                                 change("B")
                                 poll(4); notified()
                         request(5, "resources/unsubscribe", uri=uri)
