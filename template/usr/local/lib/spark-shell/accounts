@@ -60,6 +60,12 @@ new_password() {   # -> the password on stdin, one line, checked
     printf '%s' "$_p"
 }
 shell_of() { getent passwd "$1" | cut -d: -f7; }
+# set_password NAME PASSWORD -- a SHA-512 hash in shadow, by chpasswd's own crypt: where chpasswd goes through PAM alone,
+# a stack that permits and changes nothing (Void's) leaves the account locked. Said done only once shadow holds a hash
+set_password() {
+    printf '%s:%s\n' "$1" "$2" | chpasswd -c SHA512 2>/dev/null || return 1
+    case $(getent shadow "$1" | cut -d: -f2) in '$'*) return 0 ;; *) return 1 ;; esac
+}
 nologin() { for _n in /usr/sbin/nologin /sbin/nologin /usr/bin/nologin; do [ ! -x "$_n" ] || { printf '%s\n' "$_n"; return; }; done; printf '/bin/false\n'; }
 verb=${1:-}; [ $# -gt 0 ] && shift
 case $verb in
@@ -75,7 +81,7 @@ case $verb in
         _pw=$(new_password) || exit 1
         _sh=/bin/sh; [ ! -x /bin/bash ] || _sh=/bin/bash
         useradd -m -s "$_sh" -c "$_full" "$1" || no "useradd refused $1"
-        if ! printf '%s:%s\n' "$1" "$_pw" | chpasswd; then userdel -r "$1" 2>/dev/null || :; no "the password was refused: no account made"; fi
+        if ! set_password "$1" "$_pw"; then userdel -r "$1" 2>/dev/null || :; no "the password was refused: no account made"; fi
         [ "$2" != admin ] || gpasswd -a "$1" "$ADMIN" >/dev/null || no "$1 is made, but could not be made an administrator"
         printf '%s added, %s\n' "$1" "$2" ;;
     role)
@@ -112,7 +118,7 @@ case $verb in
         [ $# = 1 ] || no "password NAME"
         person "$1"
         _pw=$(new_password) || exit 1
-        printf '%s:%s\n' "$1" "$_pw" | chpasswd || no "the password was refused"
+        set_password "$1" "$_pw" || no "the password was refused"
         printf "%s's password is changed\\n" "$1" ;;
     group-add)
         [ $# = 1 ] || no "group-add GROUP"

@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # the gsettings color-scheme is yours: put back only while spark-shell's
-# sets: GREETD_CONF GREETD_PAM LOGIN_ETC LOGIN_FILES LOGIN_FONTS LOGIN_ICONS LOGIN_KEYRING_MARK LOGIN_LIB LOGIN_MARK LOGIN_SCREEN_LINES LOGIN_SUDOERS OLD_GREETD_CONF OLD_GREETD_DIRS OLD_GREETD_FILES
+# sets: GREETD_CONF GREETD_GREETER_PAM GREETD_PAM LOGIN_ETC LOGIN_FILES LOGIN_FONTS LOGIN_ICONS LOGIN_KEYRING_MARK LOGIN_LIB LOGIN_MARK LOGIN_SCREEN_LINES LOGIN_SUDOERS OLD_GREETD_CONF OLD_GREETD_DIRS OLD_GREETD_FILES
 # reads: DIALOG_BIN DISTRO FACES_OTHER FAMILIES_SAID MODE NEON_STYLES NL OS POINTER_DIR POINTER_THEMES RENDERED REPO ROOT SCREENS_CONF SOUND_CONF SOUND_SV SPARK_CONFIG_DIR STATE_DIR TAB TERM_LOGIN_CONF TMP WM_LOGIN_CONF WM_NAME
 # last value still holds; an outside change takes it back
 portal_ready() {
@@ -338,6 +338,7 @@ login_screen_apply() {   # the login rows of `on` with LOGIN=yes
     else return 0
     fi
     login_keyring_apply
+    login_greeter_pam_apply
     # Void: the account takes the screen through seatd, as you do
     if [ "$DISTRO" = void ] && ! in_group _seatd "$LOGIN_ACCOUNT"; then
         if need login "add $LOGIN_ACCOUNT to the _seatd group, so the login screen can draw (sudo)" && login_root on; then
@@ -385,6 +386,22 @@ login_keyring_apply() {   # on login's keyring row: greetd's PAM opens the vault
     if root_try "$TMP/greetd.pam" "$ROOT/$GREETD_PAM"; then login_record keyring.pam; ok login "the login password opens the keyring (/$GREETD_PAM)"
     else row todo login "greetd's PAM file could not be written${root_why:+: $root_why} -- spark-shell on login again"; acting=0; fi
 }
+# The login screen's own session goes through greetd-greeter, where a family ships one (Debian's includes login). Where
+# none is shipped (Void) greetd takes its own file for it, and with gnome-keyring installed that started a keyring for
+# the login screen's account at each start: spark-shell writes greetd-greeter there, the system's login stack alone
+GREETD_GREETER_PAM=etc/pam.d/greetd-greeter
+login_greeter_pam_apply() {
+    [ ! -f "$ROOT/$GREETD_GREETER_PAM" ] || return 0
+    login_keyring_in || return 0   # no keyring in greetd's stack: the login screen starts none
+    [ -f "$ROOT/etc/pam.d/login" ] || return 0
+    printf '#%%PAM-1.0\n# written by spark-shell -- spark-shell off login removes it\n# the login screen'"'"'s own session: the system'"'"'s login stack, and no keyring for its account\nauth     include login\naccount  include login\npassword include login\nsession  include login\n' > "$TMP/greetd-greeter.pam"
+    if root_try "$TMP/greetd-greeter.pam" "$ROOT/$GREETD_GREETER_PAM"; then login_record greeter.pam; ok login "the login screen's own session has its own PAM stack, with no keyring (/$GREETD_GREETER_PAM)"
+    else row todo login "greetd-greeter could not be written${root_why:+: $root_why} -- spark-shell on login again"; acting=0; fi
+}
+login_greeter_pam_off() {   # by the record
+    [ -e "$ROOT/$LOGIN_ETC/greeter.pam" ] || return 0
+    root_do rm -f "$ROOT/$GREETD_GREETER_PAM" "$ROOT/$LOGIN_ETC/greeter.pam"
+}
 login_keyring_off() {   # by the record: the marked lines out of greetd's PAM file, the rest of it as it is
     [ -e "$ROOT/$LOGIN_ETC/keyring.pam" ] && [ -f "$ROOT/$GREETD_PAM" ] || return 0
     awk -v m="$LOGIN_KEYRING_MARK" '$0 == m { skip = 2; next } skip > 0 && /pam_gnome_keyring\.so/ { skip--; next } { skip = 0; print }' "$ROOT/$GREETD_PAM" > "$TMP/greetd.pam"
@@ -415,6 +432,7 @@ login_screen_off() {   # by the records alone: the boot back to getty, the scree
     fi
     root_do rm -f "$ROOT/$LOGIN_SUDOERS"
     login_keyring_off
+    login_greeter_pam_off
     if greetd_live || [ "$_pending" = 1 ]; then
         row todo login "the login screen runs until the next boot, then tty1 has the console login -- spark-shell off login again after it removes the rest"; acting=0
         return 0

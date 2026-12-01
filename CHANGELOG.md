@@ -18,8 +18,8 @@
 - Passwords: the standard keyring (gnome-keyring), opened by the login
   password and closed with the lock. Save, generate, copy, rename,
   change and remove saved passwords in the dialog; a copy clears after
-  30 seconds and is marked so a clipboard history keeps none. A model
-  sees only whether the keyring is locked.
+  30 seconds, and a clipboard history keeps none of it. A model sees
+  only whether the keyring is locked.
 - Accounts: administrators add, promote, demote, disable, enable, reset
   and remove accounts and manage their own groups, through one root
   helper with fixed operations and the administrator's password where
