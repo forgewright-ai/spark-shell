@@ -5,7 +5,7 @@
 # it takes the one login-boot made for it at boot, else it makes its own,
 # never a link and never one another account owns. Nothing it runs
 # writes on tty1: the console is cleared, its cursor hidden, and what
-# sway, swaybg, swayidle and the window say goes to login.log in that dir.
+# sway, swaybg, the idle timer and the window say goes to login.log in that dir.
 if [ -z "${XDG_RUNTIME_DIR:-}" ]; then
     XDG_RUNTIME_DIR=/run/spark-shell/login
     if [ ! -O "$XDG_RUNTIME_DIR" ]; then

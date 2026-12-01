@@ -1,0 +1,7 @@
+#%PAM-1.0
+# rendered by spark-shell from template/etc/pam.d/spark-shell-lock -- spark-shell off desktop removes it
+# The desktop's lock (spark-dialog lock) checks the person's password through
+# this system's own stack. Where gnome-keyring is installed, the same password
+# opens the keyring again.
+auth include @LOCK_STACK@
+-auth optional pam_gnome_keyring.so

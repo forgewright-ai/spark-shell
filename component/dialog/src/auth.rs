@@ -63,6 +63,9 @@ mod tests {
     #[test]
     fn an_empty_message_is_not_said() {
         assert_eq!(said_words(" \n "), None);
-        assert_eq!(said_words("Your password expires in 3 days").as_deref(), Some("Your password expires in 3 days"));
+        assert_eq!(
+            said_words("Your password expires in 3 days").as_deref(),
+            Some("Your password expires in 3 days")
+        );
     }
 }

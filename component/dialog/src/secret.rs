@@ -87,7 +87,6 @@ pub fn wipe(b: &mut [u8]) {
     std::sync::atomic::compiler_fence(std::sync::atomic::Ordering::SeqCst);
 }
 
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -123,5 +122,4 @@ mod tests {
         assert!(!p.push('a'));
         assert_eq!(p.len(), SECRET_MOST);
     }
-
 }

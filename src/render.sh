@@ -84,7 +84,7 @@ render_expr() {   # -> the sed script that renders a template, one s command a l
     e="$e${NL}$_rbh${NL}s|@WM_LINE@|$WM_LINE|g"
     e="$e${NL}s|@FOOT_COLORS@|$(term_colors_section)|g${NL}s|@FOOT_FILL@|$(term_fill)|g${NL}s|@FOOT_SECURITY_SECTION@|$(term_security_section)|g${NL}s|@FOOT_SECURITY@|$(term_security)|g${NL}s|@TERM_APPS@|$(esc "$TERM_APP_RE")|g"
     if desktop_wanted; then e="$e${NL}s|@LAYOUT_SLOTS@|yes|g"; else e="$e${NL}s|@LAYOUT_SLOTS@|no|g"; fi   # sgr.sh: the five slots in foot only where the desktop's foot.ini sets them
-    e="$e${NL}s|@SCREENS_CONF@|$(esc "$SCREENS_CONF")|g${NL}s|@IDLE_EXEC@|$(esc "$(idle_exec)")|g${NL}s|@KB_LAYOUT@|$(esc "$(kb_line layout)")|g${NL}s|@KB_VARIANT@|$(esc "$(kb_line variant)")|g"
+    e="$e${NL}s|@SCREENS_CONF@|$(esc "$SCREENS_CONF")|g${NL}s|@IDLE_EXEC@|$(esc "$(idle_exec)")|g${NL}s|@LOCK_FALLBACK@|$(esc "$(wm_lock_fallback)")|g${NL}s|@KB_LAYOUT@|$(esc "$(kb_line layout)")|g${NL}s|@KB_VARIANT@|$(esc "$(kb_line variant)")|g"
     _rtc=$(input_sway TOUCHPAD_CLICK "$TOUCHPAD_CLICK")   # the touchpad's right click: a line only where one is chosen, before the keys' own
     if [ -n "$_rtc" ]; then e="$e${NL}s|^@TOUCHPAD_CLICK@$|input type:touchpad click_method $_rtc|"; else e="$e${NL}s|^@TOUCHPAD_CLICK@$|# the touchpad's own right click|"; fi
     for k in $INPUT_KEYS; do
@@ -251,6 +251,7 @@ desktop_apply() {
     storage_apply
     power_apply
     power_sleep_apply
+    lock_pam_apply
     dialog_install
     home_stale
     semantic_install

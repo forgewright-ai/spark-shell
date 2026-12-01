@@ -5,8 +5,9 @@
 //! so all of it is tested without either.
 
 use crate::auth::Turn;
-use crate::secret::Secret;
 use crate::scrub::{cut, scrub};
+use crate::secret::Secret;
+use ratatui::crossterm::event::{KeyCode, KeyModifiers};
 
 /// The longest user name the field takes, in characters.
 pub const USER_MOST: usize = 64;
@@ -367,6 +368,32 @@ impl Login {
     }
 }
 
+/// A terminal's key as the login screen and the lock read it: Ctrl+U empties the field, any other Ctrl or Alt key
+/// does nothing (neither screen ever ends on a key).
+pub fn key_of(code: KeyCode, m: KeyModifiers) -> Option<Key> {
+    if m.contains(KeyModifiers::CONTROL) {
+        // Ctrl+C and the rest do nothing here: neither screen ends on a key
+        return (code == KeyCode::Char('u')).then_some(Key::Kill);
+    }
+    if m.contains(KeyModifiers::ALT) {
+        return None;
+    }
+    Some(match code {
+        KeyCode::Tab => Key::Tab,
+        KeyCode::BackTab => Key::BackTab,
+        KeyCode::Up => Key::Up,
+        KeyCode::Down => Key::Down,
+        KeyCode::Left => Key::Left,
+        KeyCode::Right => Key::Right,
+        KeyCode::Enter => Key::Enter,
+        KeyCode::Esc => Key::Esc,
+        KeyCode::Backspace => Key::Backspace,
+        KeyCode::F(n) => Key::F(n),
+        KeyCode::Char(c) => Key::Char(c),
+        _ => return None,
+    })
+}
+
 /// The text as one line the strip can hold.
 pub fn one_line(s: &str) -> String {
     let t: String = scrub(s).split_whitespace().collect::<Vec<_>>().join(" ");
@@ -513,7 +540,13 @@ mod tests {
         typed(&mut l, "pw");
         assert_eq!(l.key(Key::Enter), Some(Action::LogIn));
         let _p = l.take_password();
-        assert!(!l.turn(Turn::Ask { prompt: "Code".into(), shown: false }, &[]));
+        assert!(!l.turn(
+            Turn::Ask {
+                prompt: "Code".into(),
+                shown: false
+            },
+            &[]
+        ));
         assert_eq!((l.view, l.busy), (View::Ask, None));
         assert!(l.password.is_empty(), "the password is gone once it was sent");
         l.can_shutdown = true;
@@ -525,7 +558,13 @@ mod tests {
         assert!(!l.takes_paste());
         assert_eq!(l.key(Key::Enter), Some(Action::Answer));
         assert_eq!(l.take_answer().expose(), b"12");
-        assert!(!l.turn(Turn::Ask { prompt: "Token".into(), shown: true }, &[]));
+        assert!(!l.turn(
+            Turn::Ask {
+                prompt: "Token".into(),
+                shown: true
+            },
+            &[]
+        ));
         assert!(l.takes_paste(), "a shown answer is no secret");
         assert_eq!(l.key(Key::Esc), Some(Action::Cancel));
         assert!(!l.turn(Turn::Cancelled, &[]));

@@ -5,13 +5,13 @@
 //! plays) holds the timers, as the protocol has it. Commands run in sh,
 //! detached; this program never waits for one.
 
+use smithay_client_toolkit::reexports::protocols::ext::idle_notify::v1::client::ext_idle_notification_v1::{self, ExtIdleNotificationV1};
+use smithay_client_toolkit::reexports::protocols::ext::idle_notify::v1::client::ext_idle_notifier_v1::ExtIdleNotifierV1;
 use std::time::Duration;
 use wayland_client::globals::{registry_queue_init, GlobalListContents};
 use wayland_client::protocol::wl_registry::WlRegistry;
 use wayland_client::protocol::wl_seat::WlSeat;
 use wayland_client::{Connection, Dispatch, Proxy, QueueHandle};
-use smithay_client_toolkit::reexports::protocols::ext::idle_notify::v1::client::ext_idle_notification_v1::{self, ExtIdleNotificationV1};
-use smithay_client_toolkit::reexports::protocols::ext::idle_notify::v1::client::ext_idle_notifier_v1::ExtIdleNotifierV1;
 
 const USAGE: &str = "spark-dialog idle -- the session's idle timers, on the compositor's idle notifications
 
@@ -45,7 +45,10 @@ pub fn timers(args: &[String]) -> Result<Vec<Timer>, String> {
                 if n == 0 || n > MOST {
                     return Err(format!("{n}: a timeout is 1 to {MOST} seconds"));
                 }
-                let cmd = it.next().filter(|c| !c.trim().is_empty()).ok_or("--timeout needs a COMMAND after its seconds")?;
+                let cmd = it
+                    .next()
+                    .filter(|c| !c.trim().is_empty())
+                    .ok_or("--timeout needs a COMMAND after its seconds")?;
                 out.push(Timer {
                     after: Duration::from_secs(n),
                     idle: cmd.clone(),
@@ -112,11 +115,9 @@ impl Dispatch<ExtIdleNotificationV1, usize> for Idle {
                 s.idle[*i] = true;
                 run(&t.idle);
             }
-            ext_idle_notification_v1::Event::Resumed => {
-                if std::mem::take(&mut s.idle[*i]) {
-                    if let Some(b) = &t.back {
-                        run(b);
-                    }
+            ext_idle_notification_v1::Event::Resumed if std::mem::take(&mut s.idle[*i]) => {
+                if let Some(b) = &t.back {
+                    run(b);
                 }
             }
             _ => {}
@@ -155,7 +156,10 @@ pub fn main() -> ! {
         std::process::exit(3);
     };
     let qh = queue.handle();
-    let (Ok(notifier), Ok(seat)) = (globals.bind::<ExtIdleNotifierV1, _, _>(&qh, 1..=1, ()), globals.bind::<WlSeat, _, _>(&qh, 1..=1, ())) else {
+    let (Ok(notifier), Ok(seat)) = (
+        globals.bind::<ExtIdleNotifierV1, _, _>(&qh, 1..=1, ()),
+        globals.bind::<WlSeat, _, _>(&qh, 1..=1, ()),
+    ) else {
         eprintln!("spark-dialog idle -- the compositor has no idle notifications (ext-idle-notify-v1) or no seat");
         std::process::exit(3);
     };
@@ -187,7 +191,17 @@ mod tests {
 
     #[test]
     fn each_timeout_takes_its_command_and_one_resume() {
-        let t = timers(&a(&["--timeout", "600", "spark-shell desktop idle", "--resume", "spark-shell desktop idle off", "--timeout", "900", "lock"])).unwrap();
+        let t = timers(&a(&[
+            "--timeout",
+            "600",
+            "spark-shell desktop idle",
+            "--resume",
+            "spark-shell desktop idle off",
+            "--timeout",
+            "900",
+            "lock",
+        ]))
+        .unwrap();
         assert_eq!(t.len(), 2);
         assert_eq!(t[0].after, Duration::from_secs(600));
         assert_eq!(t[0].back.as_deref(), Some("spark-shell desktop idle off"));

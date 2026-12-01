@@ -280,6 +280,7 @@ cmd_off() {   # cmd_off [desktop|login]
         storage_off
         power_off
     power_sleep_off
+    lock_pam_off
         mcp_off
         semantic_off
         voice_off
@@ -309,6 +310,7 @@ cmd_off() {   # cmd_off [desktop|login]
     storage_off
     power_off
     power_sleep_off
+    lock_pam_off
     mcp_off
     semantic_off
     [ "$OS" = Darwin ] || sparkbar_off
@@ -382,6 +384,7 @@ off_would() {   # off_would [desktop|login]
     storage_off
     power_off
     power_sleep_off
+    lock_pam_off
     if [ "${1:-}" != desktop ]; then pm_detect; console_off; fi
     dry_close
 }

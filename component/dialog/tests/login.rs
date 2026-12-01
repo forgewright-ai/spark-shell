@@ -7,11 +7,11 @@ use common::palette;
 use serde_json::{json, Value};
 use spark_dialog::auth::Turn;
 use spark_dialog::greetd::{self, Talk};
-use spark_dialog::secret::Secret;
 use spark_dialog::grid::Buffer;
 use spark_dialog::grid::Rect;
 use spark_dialog::login::ui as login_ui;
 use spark_dialog::login::{Field, Key, Login, Note, Power, Session, Spot, View};
+use spark_dialog::secret::Secret;
 use std::os::unix::net::UnixStream;
 
 /// A stub greetd: `answers` is what it says after each message it reads,
@@ -100,7 +100,13 @@ fn a_second_prompt_is_asked_and_its_answer_starts_the_session() {
         json!({"type": "success"}),
     ]);
     let (mut t, turn) = Talk::start(s, "w", secret("pw"), &shell(), &[]);
-    assert_eq!(turn, Turn::Ask { prompt: "Verification code".into(), shown: false });
+    assert_eq!(
+        turn,
+        Turn::Ask {
+            prompt: "Verification code".into(),
+            shown: false
+        }
+    );
     assert_eq!(t.answer(&secret("424242")), Turn::Accepted);
     let got = h.join().unwrap();
     assert_eq!(got[1]["response"], "pw", "the form's password answers the first secret prompt");
@@ -116,7 +122,13 @@ fn a_visible_prompt_is_asked_shown() {
         json!({"type": "success"}),
     ]);
     let (_t, turn) = Talk::start(s, "w", secret("pw"), &shell(), &[]);
-    assert_eq!(turn, Turn::Ask { prompt: "Token serial".into(), shown: true });
+    assert_eq!(
+        turn,
+        Turn::Ask {
+            prompt: "Token serial".into(),
+            shown: true
+        }
+    );
 }
 
 #[test]
@@ -273,7 +285,13 @@ fn login_asks_the_account_s_second_question() {
     l.key(Key::Enter);
     let _ = l.take_password();
     let said = vec!["Your password expires in 3 days".to_string()];
-    assert!(!l.turn(Turn::Ask { prompt: "Verification code".into(), shown: false }, &said));
+    assert!(!l.turn(
+        Turn::Ask {
+            prompt: "Verification code".into(),
+            shown: false
+        },
+        &said
+    ));
     assert_eq!(l.view, View::Ask);
     for c in "4242".chars() {
         l.key(Key::Char(c));

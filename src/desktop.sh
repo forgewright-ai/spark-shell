@@ -82,7 +82,7 @@ cmd_desktop() {
     esac
     layout_start ''
 }
-# the idle screen goes once the lock is up (swaylock --daemonize returns then)
+# the idle screen goes once the lock is up (the lock returns then)
 idle_exec() {   # idle_exec -> the idle watcher's command
     _l="$REPO/spark-shell desktop lock || $(wm_lock_fallback)"
     _ii=0; [ "${DISPLAY_IDLE:-10}" = 0 ] || _ii=$((DISPLAY_IDLE * 60))
@@ -549,15 +549,33 @@ lock_awaited() {   # -> 0 when this session is locked, or as soon as a lock that
     done
     return 1
 }
-# layout_lock -- swaylock in the palette; 0 says the session is locked. Its pictures may be a stranger's, and swaylock reads
-# them before it locks: past LOCK_WAIT it is ended and one with no picture takes its place, so nothing it shows keeps the
-# screen open. Never two at once, and the first one's end opens nothing
+# layout_lock -- the lock in the palette; 0 says the session is locked. Its pictures may be a stranger's: spark-dialog's
+# own lock reads them only once the compositor hides every screen, so no picture holds the screen open. swaylock (where
+# spark-shell did not set the native lock up) reads them before it locks: past LOCK_WAIT it is ended and one with no
+# picture takes its place. Never two at once, and the first one's end opens nothing
 layout_lock() {
     [ "$OS" != Darwin ] || refuse "not on macOS, which has its own lock"
     [ -n "${WAYLAND_DISPLAY:-}" ] || refuse "locks the desktop: run it inside it (Super+Escape)"
     wm_lock_here || refuse "$(wm_missing lock)"
     ! lock_awaited || return 0
     : "${HEX_BG:=242424}" "${HEX_FG:=ffffff}" "${HEX_ACCENT:=24acd4}" "${HEX_MUTED:=616161}" "${HEX_ANSI_1:=f62b5a}" "${HEX_ANSI_3:=e3c401}"   # foot's own, when no palette loaded
+    if wall_there || [ "$WALLPAPER" = default ]; then _lg=$(wall_ground | tr -d '#')
+    elif wall_color; then _lg=$(wall_hex "$WALLPAPER" | tr -d '#')
+    else _lg=$HEX_BG; fi
+    if wm_lock_native; then
+        set -- --font "$(bar_font "$(font_spec)")" --ground "$_lg"
+        if wall_there; then set -- "$@" --picture "$(wall_path)"
+            while IFS="$TAB" read -r _ln _li _la _lt _ls _lr _lx _lm; do
+                [ -n "$_ln" ] && [ "$_lr" != landscape ] || continue
+                _lf=$(art_screen_file "$_lx" "$_lm" "$_ls") && [ -n "$_lf" ] && set -- "$@" --picture "$_ln=$_lf"
+            done <<EOF
+$(art_screens 2>/dev/null)
+EOF
+        fi
+        export HEX_BG HEX_FG HEX_ACCENT HEX_MUTED HEX_ANSI_1 HEX_ANSI_2 PANEL_BG PANEL_HI PANEL_MUTED PANEL_BAND
+        wm_lock_dialog "$@" || wm_lock_up   # refused, as another locked meanwhile: locked
+        return
+    fi
     if wall_there; then set -- --image "$(wall_path)" --scaling fill
         # each screen its own still where one is made, as the desktop shows it: a panel, a portrait, a scene's view, the art fitted; never a loop
         while IFS="$TAB" read -r _ln _li _la _lt _ls _lr _lx _lm; do
@@ -568,10 +586,8 @@ $(art_screens 2>/dev/null)
 EOF
         [ -n "$LOCK_STUCK" ] || ! lock_ring wm_lock_within "$LOCK_WAIT" "$@" || return 0
         ! wm_lock_up || return 0   # it locked as its time ran out
-        set -- --config /dev/null --color "$(wall_ground | tr -d '#')"   # nor a picture of swaylock's own settings
-    elif [ "$WALLPAPER" = default ]; then set -- --color "$(wall_ground | tr -d '#')"
-    elif wall_color; then set -- --color "$(wall_hex "$WALLPAPER" | tr -d '#')"
-    else set -- --color "$HEX_BG"; fi
+        set -- --config /dev/null --color "$_lg"   # nor a picture of swaylock's own settings
+    else set -- --color "$_lg"; fi
     lock_ring wm_lock "$@" || wm_lock_up   # refused, as another locked meanwhile: locked
 }
 lock_ring() {   # lock_ring CMD ARG... -- CMD ARG... and the ring in the palette

@@ -746,8 +746,10 @@ fn main() {
         login_run::main();
     }
     #[cfg(target_os = "linux")]
-    if std::env::args().nth(1).as_deref() == Some("idle") {
-        spark_dialog::idle::main();
+    match std::env::args().nth(1).as_deref() {
+        Some("idle") => spark_dialog::idle::main(),
+        Some("lock") => spark_dialog::lock::run::main(),
+        _ => {}
     }
     let a = match args() {
         Ok(a) => a,

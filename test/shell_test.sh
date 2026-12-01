@@ -3410,7 +3410,7 @@ printf '%s\n' "$out" | grep -q '^todo   sound        pulseaudio is installed, an
     && ok "Arch with pulseaudio: pipewire-pulse is left out of the install, one todo says how to take it" || bad "arch pulseaudio" "$out"
 grep -q '^PKG_SOUND=pipewire wireplumber alsa-pipewire libspa-bluetooth$' "$REPO/distro/void.env" && grep -q '^PKG_SOUND=pipewire wireplumber pipewire-pulse pipewire-alsa libspa-0.2-bluetooth$' "$REPO/distro/debian.env" \
     && grep -q '^PKG_SOUND=pipewire wireplumber pipewire-pulse pipewire-alsa$' "$REPO/distro/arch.env" && ok "distro: the sound's packages, each family's names" || bad "PKG_SOUND" "$(grep -h PKG_SOUND "$REPO"/distro/*.env)"
-grep -q '^PKG_DESKTOP=sway swaybg foot foot-terminfo dejavu-fonts-ttf mesa-dri seatd curl openssh swayidle swaylock grim slurp wl-clipboard brightnessctl ddcutil i2c-tools librsvg librsvg-utils poppler libnotify udisks2 dbus xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk gsettings-desktop-schemas bluez python3-dbus python3-gobject mpv mpv-mpris playerctl mesa-vaapi python3-numpy xorg-server-xwayland xrandr wtype$' "$REPO/distro/void.env" && ok "distro/void.env: the desktop's packages, seatd, librsvg and rsvg-convert, poppler, notify-send, udisks2, the session bus, mpv with its MPRIS plugin and playerctl, the VA-API driver, numpy, Xwayland and xrandr among them" || bad "void.env desktop"
+grep -q '^PKG_DESKTOP=sway swaybg foot foot-terminfo dejavu-fonts-ttf mesa-dri seatd curl openssh swaylock grim slurp wl-clipboard brightnessctl ddcutil i2c-tools librsvg librsvg-utils poppler libnotify udisks2 dbus xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk gsettings-desktop-schemas bluez python3-dbus python3-gobject mpv mpv-mpris playerctl mesa-vaapi python3-numpy xorg-server-xwayland xrandr wtype gnome-keyring$' "$REPO/distro/void.env" && ok "distro/void.env: the desktop's packages, seatd, librsvg and rsvg-convert, poppler, notify-send, udisks2, the session bus, mpv with its MPRIS plugin and playerctl, the VA-API driver, numpy, Xwayland, xrandr and gnome-keyring among them" || bad "void.env desktop"
 
 fi
 
@@ -3546,8 +3546,8 @@ rm -f "$H/lx/wpctl" "$H/lx/pipewire" "$H/lx/wireplumber" "$H/lx/pipewire-pulse"
 # the lock and screen capture: the template's keys and swayidle, then the
 # verbs against stubs (swaylock, pgrep, grim, slurp, wl-copy, swaymsg, date)
 sw_t=$REPO/template/.config/sway/config
-grep -qx 'exec @IDLE_EXEC@' "$sw_t" && grep -qx 'bindsym $mod+Escape exec @REPO@/spark-shell desktop lock || swaylock -f' "$sw_t" \
-    && ok "sway template: ten idle minutes bring the idle screen, fifteen the lock, and it locks before sleep; Super+Escape locks now" || bad "lock template" "$(grep -n 'swayidle\|Escape' "$sw_t")"
+grep -qx 'exec @IDLE_EXEC@' "$sw_t" && grep -qx 'bindsym --locked $mod+Escape exec @REPO@/spark-shell desktop lock || @LOCK_FALLBACK@' "$sw_t" \
+    && ok "sway template: ten idle minutes bring the idle screen, fifteen the lock; Super+Escape locks now, and while locked brings a new lock where the last one's program ended" || bad "lock template" "$(grep -n 'IDLE_EXEC\|Escape' "$sw_t")"
 grep -qx 'bindsym Print exec @REPO@/spark-shell desktop capture screen' "$sw_t" && grep -qx 'bindsym Shift+Print exec @REPO@/spark-shell desktop capture area' "$sw_t" && grep -qx 'bindsym $mod+Print exec @REPO@/spark-shell desktop capture window' "$sw_t" \
     && ok "sway template: Print the screen, Shift+Print an area, Super+Print the window" || bad "capture keys" "$(grep -n Print "$sw_t")"
 printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "$HOME/swaylock.args"\n' > "$H/lx/swaylock"
@@ -3624,6 +3624,27 @@ if [ -n "$sys_timeout" ]; then lockhow hung; k2=$lh; else k2='0 picture,plain go
 [ "$k1" = '0 picture gone soon' ] && [ "$k2" = '0 picture,plain gone soon' ] && [ "$k3" = '0 picture,plain gone soon' ] && [ "$k4" = '0 picture gone soon' ] && [ "$k5" = '1 picture,plain gone soon' ] \
     && ok "desktop lock: a swaylock that hangs on a picture, or ends on one, gives way to one of a plain color within 5 seconds, never two at once; a slow one is waited for; none that locks: said so" || bad "lock pictures" "$k1 | $k2 | $k3 | $k4 | $k5"
 rm -rf "$HOME/locked" "$HOME/swaylock.how" "$HOME/swaylock.calls" "$H/lproc"
+# the native lock (A2): spark-dialog's own once spark-shell on desktop wrote its PAM service, with the palette, the
+# ground, the wallpaper and each screen's own still; 0 only when it says the session is locked, swaylock never asked
+mkdir -p "$H/nroot/etc/pam.d" "$XDG_DATA_HOME/spark-shell"; : > "$H/nroot/etc/pam.d/spark-shell-lock"
+cat > "$XDG_DATA_HOME/spark-shell/spark-dialog" <<'STUB'
+#!/bin/sh
+printf '%s\n' "$@" > "$HOME/dialog.args"; env | grep -E '^(HEX|PANEL)_' | sort > "$HOME/dialog.env"
+exit "$(cat "$HOME/dialog.rc" 2>/dev/null || echo 0)"
+STUB
+chmod +x "$XDG_DATA_HOME/spark-shell/spark-dialog"
+nlock() { rm -f "$HOME/dialog.args" "$HOME/swaylock.args"; echo "${1:-0}" > "$HOME/dialog.rc"; rc=0; SPARK_SHELL_ROOT=$H/nroot XDG_RUNTIME_DIR=$H/run WAYLAND_DISPLAY=wayland-1 PATH="$H/lx:$PATH" sh "$SH" desktop lock >/dev/null 2>&1 || rc=$?; nargs=''; [ ! -f "$HOME/dialog.args" ] || nargs=$(paste -sd ' ' - < "$HOME/dialog.args"); }
+printf 'DESKTOP=sway\nWALLPAPER=ripples\n' > "$HOME/.config/spark-shell/config"
+nlock 0
+case " $nargs " in *" lock --font DejaVu Sans Mono 12 --ground 000000 --picture $REPO/gallery/wallpaper/ripples.png "*) n1=yes ;; *) n1="$nargs" ;; esac
+[ "$rc" = 0 ] && [ "$n1" = yes ] && [ ! -e "$HOME/swaylock.args" ] && grep -qx 'HEX_ACCENT=ff5555' "$HOME/dialog.env" \
+    && ok "desktop lock: spark-dialog's own lock where its PAM service is, the palette handed over, the wallpaper its picture, swaylock never asked" || bad "native lock" "rc=$rc $n1 $(cat "$HOME/dialog.env" 2>&1)"
+nlock 1
+[ "$rc" = 1 ] && [ ! -e "$HOME/swaylock.args" ] && ok "desktop lock: a native lock the compositor refused, and no lock up: not locked, said so" || bad "native lock refused" "rc=$rc"
+rm -f "$H/nroot/etc/pam.d/spark-shell-lock" "$HOME/swaylock.calls"; nlock 0
+[ "$rc" = 0 ] && [ ! -e "$HOME/dialog.args" ] && [ -e "$HOME/swaylock.calls" ] && ok "desktop lock: no PAM service written: swaylock locks" || bad "native lock no pam" "rc=$rc"
+rm -rf "$XDG_DATA_HOME/spark-shell/spark-dialog" "$HOME/dialog.args" "$HOME/dialog.env" "$HOME/dialog.rc" "$HOME/swaylock.calls" "$H/nroot"
+printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 rc=0; out=$(env -u WAYLAND_DISPLAY PATH="$H/lx:$PATH" sh "$SH" desktop lock 2>&1) || rc=$?
 [ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: locks the desktop: run it inside it (Super+Escape)' ] && ok "desktop lock outside the desktop: refused in one line" || bad "lock outside" "rc=$rc $out"
 shots=$HOME/pictures/screenshots
@@ -3746,6 +3767,16 @@ rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop display idle 0 
     && ok "desktop display idle 0: no idle screen; the render and the running desktop's swayidle (restarted, spark-shell's own alone, #196) follow" || bad "display idle 0" "rc=$rc $out $(cat "$HOME/swaymsg.log" 2>&1)"
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop display lock 30 2>&1) || rc=$?
 [ "$rc" = 0 ] && [ "$out" = 'lock after 30 minutes' ] && grep -q "^exec swayidle -w timeout 1800 " "$swc" && ok "desktop display lock 30: the lock after 30 minutes" || bad "display lock 30" "rc=$rc $out"
+# the native idle timers (A2): spark-dialog's own where the dialog is installed, the same minutes, no swayidle
+mkdir -p "$XDG_DATA_HOME/spark-shell"; printf '#!/bin/sh\nexit 0\n' > "$XDG_DATA_HOME/spark-shell/spark-dialog"; chmod +x "$XDG_DATA_HOME/spark-shell/spark-dialog"
+printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"; L on --yes >/dev/null 2>&1 </dev/null || :
+ndb=$XDG_DATA_HOME/spark-shell/spark-dialog
+grep -qxF "exec '$ndb' idle --timeout 600 '$REPO/spark-shell desktop idle' --resume '$REPO/spark-shell desktop idle off' --timeout 900 '$REPO/spark-shell desktop lock || swaylock -f; $REPO/spark-shell desktop idle off'" "$swc" \
+    && grep -qxF "bindsym --locked \$mod+Escape exec $REPO/spark-shell desktop lock || swaylock -f" "$swc" && ! grep -q swayidle "$swc" \
+    && ok "sway render: spark-dialog's idle timers bring the idle screen at 10 minutes and the lock at 15, no swayidle; with no PAM service for its own lock, swaylock is the fallback" || bad "native idle render" "$(grep -n '^exec .* idle \|Escape exec' "$swc")"
+printf 'DESKTOP=sway\nDISPLAY_IDLE=0\nDISPLAY_LOCK=0\n' > "$HOME/.config/spark-shell/config"; L on --yes >/dev/null 2>&1 </dev/null || :
+grep -qx 'exec true' "$swc" && ok "sway render: no idle screen and no lock, no idle watcher at all" || bad "native idle none" "$(grep -n '^exec' "$swc")"
+rm -f "$XDG_DATA_HOME/spark-shell/spark-dialog"; printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"; L on --yes >/dev/null 2>&1 </dev/null || :
 rc=0; out=$(PATH="$H/lx:$PATH" sh "$SH" desktop display idle soon 2>&1) || rc=$?
 [ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: display idle takes minutes, 0 to 999 (0: never)' ] && ok "desktop display idle: a wrong word refused in one line" || bad "display idle word" "rc=$rc $out"
 rc=0; out=$(PATH="$H/lx:$PATH" sh "$SH" desktop display idle 08 2>&1) || rc=$?
@@ -5344,14 +5375,14 @@ spark-shell on desktop --dry-run shows every change.
 
 spark-shell changes how this machine works:
 
-  packages     sway swaybg foot foot-terminfo ttf-dejavu curl openssh swayidle
-               swaylock grim slurp wl-clipboard brightnessctl ddcutil librsvg
-               poppler otf-monaspace libnotify udisks2 xdg-desktop-portal
+  packages     sway swaybg foot foot-terminfo ttf-dejavu curl openssh swaylock
+               grim slurp wl-clipboard brightnessctl ddcutil librsvg poppler
+               otf-monaspace libnotify udisks2 xdg-desktop-portal
                xdg-desktop-portal-wlr xdg-desktop-portal-gtk
                gsettings-desktop-schemas bluez bluez-utils python-dbus
                python-gobject xorg-xwayland xorg-xrandr mpv mpv-mpris playerctl
-               mesa python-numpy wtype pipewire wireplumber pipewire-pulse
-               pipewire-alsa (sudo)
+               mesa python-numpy wtype gnome-keyring pipewire wireplumber
+               pipewire-pulse pipewire-alsa (sudo)
   login        logging in on tty1 starts the desktop
                Alt+F2 is a plain shell
 
@@ -9403,8 +9434,8 @@ else
     login_root void; mkdir -p "$H/root/etc/runit"
     out=$(LC on login --yes 2>&1 || :); printf '%s\n' "$out" | grep -q '^todo   login        greetd is not installed -- spark-shell on login (the packages)$' && [ ! -e "$H/root/etc/spark-shell" ] && ok "Void without greetd: a todo row, nothing written" || bad "login no greetd" "$out"
 fi
-[ "$(grep -h '^PKG_LOGIN=' "$REPO"/distro/*.env | sort -u)" = 'PKG_LOGIN=greetd swayidle' ] && grep -q '^LOGIN_ACCOUNT=_greeter$' "$REPO/distro/void.env" && grep -q '^LOGIN_ACCOUNT=greeter$' "$REPO/distro/arch.env" && grep -q '^LOGIN_ACCOUNT=greetd$' "$REPO/distro/fedora.env" && grep -q '^LOGIN_ACCOUNT=greeter$' "$REPO/distro/opensuse.env" && grep -q '^LOGIN_ACCOUNT=_greetd$' "$REPO/distro/debian.env" \
-    && ok "distro/*.env: greetd, swayidle and each package's account for the login screen" || bad "distro login keys"
+[ "$(grep -h '^PKG_LOGIN=' "$REPO"/distro/*.env | sort -u)" = 'PKG_LOGIN=greetd' ] && ! grep -q swayidle "$REPO"/distro/*.env && grep -q '^LOGIN_ACCOUNT=_greeter$' "$REPO/distro/void.env" && grep -q '^LOGIN_ACCOUNT=greeter$' "$REPO/distro/arch.env" && grep -q '^LOGIN_ACCOUNT=greetd$' "$REPO/distro/fedora.env" && grep -q '^LOGIN_ACCOUNT=greeter$' "$REPO/distro/opensuse.env" && grep -q '^LOGIN_ACCOUNT=_greetd$' "$REPO/distro/debian.env" \
+    && ok "distro/*.env: greetd and each package's account for the login screen, no swayidle anywhere" || bad "distro login keys"
 keys_bad=''
 for f in "$REPO"/distro/*.env; do
     [ "$(grep -o '^[A-Z_]*=' "$f" | sort | paste -sd' ' -)" = 'LOGIN_ACCOUNT= PKG_CLI= PKG_CONSOLE= PKG_DESKTOP= PKG_LOGIN= PKG_SHELL= PKG_SOUND= PM=' ] || keys_bad="$keys_bad ${f##*/}"
@@ -9413,8 +9444,8 @@ done
 [ -z "$keys_bad" ] && [ "$(ls "$REPO"/distro/*.env | wc -l | tr -d ' ')" = 5 ] && ok "distro/*.env: five families, the same eight keys in each, every desktop list with rsvg-convert's package" || bad "distro keys" "$keys_bad"
 ! grep -v '^#' "$REPO/template/login/sway.conf" | grep -q fullscreen && grep -q '^gaps outer 0$' "$REPO/template/login/sway.conf" && grep -q '^alpha=0.0$' "$REPO/template/login/foot.ini" \
     && ok "template/login: the window fills the screen tiled, never fullscreen (foot draws a fullscreen background solid), clear over the wallpaper" || bad "login sway fullscreen"
-sw=$(grep '^exec swayidle ' "$REPO/template/login/sway.conf"); [ "$sw" = "exec swayidle timeout 300 'swaymsg \"output * power off\"' resume 'swaymsg \"output * power on\"'" ] \
-    && ok "template/login: five idle minutes turn the display off, a key or a move turns it on" || bad "login swayidle" "$(grep -n swayidle "$REPO/template/login/sway.conf")"
+sw=$(grep ' idle ' "$REPO/template/login/sway.conf"); [ "$sw" = "exec /@LOGIN_LIB@/spark-dialog idle --timeout 300 'swaymsg \"output * power off\"' --resume 'swaymsg \"output * power on\"'" ] && ! grep -q swayidle "$REPO/template/login/sway.conf" \
+    && ok "template/login: five idle minutes turn the display off, a key or a move turns it on, on spark-dialog's idle timers" || bad "login idle" "$(grep -n idle "$REPO/template/login/sway.conf")"
 # the session says nothing on tty1: the console cleared and its cursor hidden, then what sway and its children say lands in login.log
 ls_d=$(tmpd); mkdir -p "$ls_d/bin" "$ls_d/run"
 printf '#!/bin/sh\necho "sway $*"\necho "[main.c:332] Found config * for output" >&2\n' > "$ls_d/bin/sway"; chmod +x "$ls_d/bin/sway"

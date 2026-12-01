@@ -142,9 +142,19 @@ impl<S: Read + Write> Talk<S> {
                                     return io(e);
                                 }
                             }
-                            None => return Turn::Ask { prompt: prompt_words(text), shown: false },
+                            None => {
+                                return Turn::Ask {
+                                    prompt: prompt_words(text),
+                                    shown: false,
+                                }
+                            }
                         },
-                        "visible" => return Turn::Ask { prompt: prompt_words(text), shown: true },
+                        "visible" => {
+                            return Turn::Ask {
+                                prompt: prompt_words(text),
+                                shown: true,
+                            }
+                        }
                         "info" | "error" => {
                             self.said.extend(said_words(text));
                             if let Err(e) = send_json(&mut self.s, json!({"type": "post_auth_message_response", "response": null})) {

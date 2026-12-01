@@ -68,8 +68,13 @@ power_now() {   # power_now lock|suspend|logout|restart|shutdown -> one line
 power_act() {   # power_act ACTION -> one line; lock once the dialog closes
     case $1 in
         lock) wm_up || { power_now lock; return; }
+            # the lock runs in the session, apart from this step: "locked" only once the compositor says it is, never at
+            # the launch. A lock that did not come up in time may come still: unconfirmed, not failed
+            printf 'unconfirmed\n' > "$TMP/action.status"
             wm_exec "$REPO/spark-shell desktop power lock" >/dev/null 2>&1 || { echo "could not lock"; return 1; }
-            : > "$TMP/opened"; echo "locked" ;;
+            : > "$TMP/opened"
+            _pal=0; while [ "$_pal" -lt 28 ]; do wm_lock_up && { rm -f "$TMP/action.status"; echo "locked"; return 0; }; sleep 0.25; _pal=$((_pal + 1)); done
+            echo "the lock did not come up"; return 1 ;;
         suspend) power_now suspend > "$TMP/suspend.out" 2>&1 || { cat "$TMP/suspend.out"; return 1; }
             echo "back from suspend" ;;
         *) power_now "$1" ;;
@@ -88,18 +93,31 @@ power_apply() {   # on desktop's power row: the sudo rule
         ok power "you suspend, restart and shut down from the dialog (/$POWER_SUDOERS)"
     else row todo power "the sudoers file could not be written${root_why:+: $root_why} -- spark-shell on desktop again"; acting=0; fi
 }
-power_sleep_file() { printf "etc/zzz.d/suspend/spark-shell-lock-%s" "$(id -un)"; }   # one a user: each locks its own desktop, and takes away its own
-power_sleep_rule() { render_sed "s|@USER@|$(esc "$(id -un)")|g${NL}s|@REPO@|$(esc "$REPO")|g" "$REPO/template/etc/zzz.d/suspend/spark-shell-lock"; }
-power_sleep_apply() {   # on desktop's lock row: with no logind a lid or a sleep key suspends through acpid, which tells no session: zzz's own hook locks the desktop first
-    [ "$(init_shape)" = runit ] && [ -x "$ROOT/usr/bin/zzz" ] && [ -d "$ROOT/etc/zzz.d/suspend" ] || return 0
+power_sleep_file() {   # one a user: each locks its own desktop, and takes away its own
+    if [ "$(init_shape)" = systemd ]; then printf "usr/lib/systemd/system-sleep/spark-shell-lock-%s" "$(id -un)"
+    else printf "etc/zzz.d/suspend/spark-shell-lock-%s" "$(id -un)"; fi
+}
+power_sleep_rule() {
+    _psr=etc/zzz.d/suspend/spark-shell-lock; [ "$(init_shape)" != systemd ] || _psr=usr/lib/systemd/system-sleep/spark-shell-lock
+    render_sed "s|@USER@|$(esc "$(id -un)")|g${NL}s|@REPO@|$(esc "$REPO")|g" "$REPO/template/$_psr"
+}
+power_sleep_here() {   # -> 0 where a sleep hook runs before a suspend: zzz's (runit), systemd-sleep's
+    case $(init_shape) in
+        runit) [ -x "$ROOT/usr/bin/zzz" ] && [ -d "$ROOT/etc/zzz.d/suspend" ] ;;
+        systemd) [ -d "$ROOT/usr/lib/systemd/system-sleep" ] ;;
+        *) return 1 ;;
+    esac
+}
+power_sleep_apply() {   # on desktop's lock row: the system's sleep hook locks the desktop first, whatever starts the suspend (a lid, a key, the dialog)
+    power_sleep_here || return 0
     case $(id -un) in *[!A-Za-z0-9._-]*) _pq=no ;; *) root_path_ok "$REPO" && _pq=yes || _pq=no ;; esac
     [ "$_pq" = yes ] || { skip lock "a name with a character a root file does not take: a lid suspends unlocked"; return 0; }
     power_sleep_rule > "$TMP/power.sleep"; _pq=$(cksum < "$TMP/power.sleep")
-    if [ "$(cat "$STATE_DIR/power.sleep" 2>/dev/null)" = "$_pq" ]; then ok lock "the desktop locks before a lid or a sleep key suspends (/$(power_sleep_file))"; return 0; fi
-    need lock "lock the desktop before a lid or a sleep key suspends: /$(power_sleep_file) (sudo)" && seat_root on "the lock" || return 0
+    if [ "$(cat "$STATE_DIR/power.sleep" 2>/dev/null)" = "$_pq" ]; then ok lock "the desktop locks before the machine suspends (/$(power_sleep_file))"; return 0; fi
+    need lock "lock the desktop before the machine suspends: /$(power_sleep_file) (sudo)" && seat_root on "the lock" || return 0
     if root_try "$TMP/power.sleep" "$ROOT/$(power_sleep_file)" 0755; then
         mkdir_private "$STATE_DIR"; printf '%s\n' "$_pq" > "$STATE_DIR/power.sleep"
-        ok lock "the desktop locks before a lid or a sleep key suspends (/$(power_sleep_file))"
+        ok lock "the desktop locks before the machine suspends (/$(power_sleep_file))"
     else row todo lock "the sleep hook could not be written${root_why:+: $root_why} -- spark-shell on desktop again"; acting=0; fi
 }
 power_sleep_off() {   # by the record only
@@ -108,6 +126,30 @@ power_sleep_off() {   # by the record only
     seat_root off "the lock" || return 0
     if root_do rm -f "$ROOT/$(power_sleep_file)"; then rm -f "$STATE_DIR/power.sleep"; row ok lock "the hook that locks before a suspend is gone"
     else row todo lock "/$(power_sleep_file) stays -- spark-shell off desktop again"; fi
+}
+# The lock's PAM service: spark-dialog lock checks the password through the system's own stack, the file
+# a family keeps it in (Debian, Ubuntu and openSUSE common-auth; Arch, Void and Fedora system-auth)
+lock_pam_stack() {   # -> the system's stack the lock includes; false when this system has none of them
+    for _lps in common-auth system-auth login; do [ ! -f "$ROOT/etc/pam.d/$_lps" ] || { printf '%s' "$_lps"; return 0; }; done
+    return 1
+}
+lock_pam_apply() {   # on desktop's lock row: the native lock's PAM service; with none, swaylock locks
+    [ "$OS" != Darwin ] && [ -d "$ROOT/etc/pam.d" ] || return 0
+    _lpk=$(lock_pam_stack) || { skip lock "no PAM stack here to check a password with: swaylock locks"; return 0; }
+    render_sed "s|@LOCK_STACK@|$_lpk|g" "$REPO/template/$LOCK_PAM" > "$TMP/lock.pam"; _lpc=$(cksum < "$TMP/lock.pam")
+    if [ "$(cat "$STATE_DIR/lock.pam" 2>/dev/null)" = "$_lpc" ] && [ -f "$ROOT/$LOCK_PAM" ]; then ok lock "the lock checks your password through $_lpk (/$LOCK_PAM)"; return 0; fi
+    need lock "the lock's PAM service, your password checked through $_lpk: /$LOCK_PAM (sudo)" && seat_root on "the lock" || return 0
+    if root_try "$TMP/lock.pam" "$ROOT/$LOCK_PAM" 0644; then
+        mkdir_private "$STATE_DIR"; printf '%s\n' "$_lpc" > "$STATE_DIR/lock.pam"
+        ok lock "the lock checks your password through $_lpk (/$LOCK_PAM)"
+    else row todo lock "the lock's PAM service could not be written${root_why:+: $root_why} -- spark-shell on desktop again"; acting=0; fi
+}
+lock_pam_off() {   # by the record only: the next lock is swaylock's
+    [ -e "$STATE_DIR/lock.pam" ] || return 0
+    need lock "the lock's PAM service removed, as spark-shell wrote it (sudo)" || return 0
+    seat_root off "the lock" || return 0
+    if root_do rm -f "$ROOT/$LOCK_PAM"; then rm -f "$STATE_DIR/lock.pam"; row ok lock "the lock's PAM service is gone"
+    else row todo lock "/$LOCK_PAM stays -- spark-shell off desktop again"; fi
 }
 power_off() {   # by the record only
     [ -e "$STATE_DIR/power.sudoers" ] || return 0

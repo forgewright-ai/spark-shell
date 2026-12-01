@@ -328,14 +328,14 @@ bindsym $mod+Shift+Prior move container to workspace prev, workspace prev
 bindsym $mod+Shift+Next move container to workspace next, workspace next
 
 # key: Super+Escape locks the screen; it locks by itself after idle minutes.
+# --locked: a lock whose program ended keeps the screens hidden, and the same key brings a new one
 # action: desktop.desktop-lock
-bindsym $mod+Escape exec @REPO@/spark-shell desktop lock || swaylock -f
+bindsym --locked $mod+Escape exec @REPO@/spark-shell desktop lock || @LOCK_FALLBACK@
 # After the idle minutes the idle screen: the wallpaper dimmed to the ground and the time
 # at the lower left, one foot window alone on a workspace named idle, no gaps and no border
-# (fullscreen would be solid). After the lock minutes the lock and the display off, as
-# spark-shell desktop display idle|lock N set them (0: never); a key or a move takes the idle
-# screen down and turns the display on. Where logind runs, it locks before the machine
-# sleeps. Plain swaylock when spark-shell cannot run.
+# (fullscreen would be solid). After the lock minutes the lock, as spark-shell
+# desktop display idle|lock N set them (0: never); a key or a move takes the idle screen
+# down. The system's sleep hook (spark-shell on desktop) locks before the machine sleeps.
 for_window [app_id="spark-idle"] border none
 workspace idle gaps inner 0
 workspace idle gaps outer 0

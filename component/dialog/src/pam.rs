@@ -95,7 +95,13 @@ unsafe extern "C" fn conv(n: c_int, msgs: *mut *const Message, out: *mut *mut Re
                         (_, first) => {
                             talk.first = first;
                             let said = std::mem::take(&mut talk.said);
-                            (talk.ask)(Turn::Ask { prompt: prompt_words(&text), shown }, said)
+                            (talk.ask)(
+                                Turn::Ask {
+                                    prompt: prompt_words(&text),
+                                    shown,
+                                },
+                                said,
+                            )
                         }
                     };
                     match answer {
@@ -238,7 +244,14 @@ mod tests {
     /// One call of the conversation with these messages: the answers PAM would read, or None for a refusal.
     fn call(talk: &mut Talk, msgs: &[(c_int, &str)]) -> Option<Vec<Option<String>>> {
         let texts: Vec<CString> = msgs.iter().map(|(_, t)| CString::new(*t).unwrap()).collect();
-        let ms: Vec<Message> = msgs.iter().zip(&texts).map(|((style, _), t)| Message { style: *style, msg: t.as_ptr() }).collect();
+        let ms: Vec<Message> = msgs
+            .iter()
+            .zip(&texts)
+            .map(|((style, _), t)| Message {
+                style: *style,
+                msg: t.as_ptr(),
+            })
+            .collect();
         let mut ptrs: Vec<*const Message> = ms.iter().map(|m| m as *const Message).collect();
         let mut out: *mut Response = std::ptr::null_mut();
         let r = unsafe { conv(ptrs.len() as c_int, ptrs.as_mut_ptr(), &mut out, talk as *mut Talk as *mut c_void) };
@@ -276,11 +289,30 @@ mod tests {
             call(&mut talk, &[(PAM_TEXT_INFO, "Your token is due"), (PAM_PROMPT_ECHO_OFF, "Verification code: ")]),
             Some(vec![None, Some("424242".into())])
         );
-        assert_eq!(call(&mut talk, &[(PAM_PROMPT_ECHO_ON, "Serial: ")]), None, "a question the person steps back from ends the talk");
+        assert_eq!(
+            call(&mut talk, &[(PAM_PROMPT_ECHO_ON, "Serial: ")]),
+            None,
+            "a question the person steps back from ends the talk"
+        );
         assert!(talk.cancelled);
         drop(talk);
-        assert_eq!(asked[0], (Turn::Ask { prompt: "Verification code".into(), shown: false }, vec!["Your token is due".into()]));
-        assert_eq!(asked[1].0, Turn::Ask { prompt: "Serial".into(), shown: true });
+        assert_eq!(
+            asked[0],
+            (
+                Turn::Ask {
+                    prompt: "Verification code".into(),
+                    shown: false
+                },
+                vec!["Your token is due".into()]
+            )
+        );
+        assert_eq!(
+            asked[1].0,
+            Turn::Ask {
+                prompt: "Serial".into(),
+                shown: true
+            }
+        );
     }
 
     #[test]

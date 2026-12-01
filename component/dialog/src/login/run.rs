@@ -5,18 +5,17 @@
 //! login/mod.rs, the drawing login/ui.rs, greetd greetd.rs.
 
 use ratatui::backend::CrosstermBackend;
-use ratatui::crossterm::event::{
-    self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,
-};
+use ratatui::crossterm::event::{self, DisableMouseCapture, EnableMouseCapture, Event, KeyCode, KeyEvent, KeyEventKind, MouseButton, MouseEventKind};
 use ratatui::crossterm::execute;
 use ratatui::crossterm::terminal::{self, EnterAlternateScreen, LeaveAlternateScreen};
 use ratatui::Terminal;
 use spark_dialog::auth::Turn;
 use spark_dialog::greetd::Talk;
-use spark_dialog::secret::Secret;
 use spark_dialog::login::ui as login_ui;
-use spark_dialog::login::{self, Action, Key, Login, Power, Session};
+use spark_dialog::login::{self, key_of, Action, Key, Login, Power, Session};
+use spark_dialog::machine::{clock, distro, host};
 use spark_dialog::palette::Palette;
+use spark_dialog::secret::Secret;
 use std::net::{Ipv4Addr, SocketAddr, TcpStream};
 use std::sync::mpsc;
 use std::time::Duration;
@@ -103,56 +102,6 @@ enum Ev {
     PowerFailed(Power, String),
 }
 
-fn host() -> String {
-    let mut b = [0u8; 256];
-    let ok = unsafe { libc::gethostname(b.as_mut_ptr() as *mut libc::c_char, b.len()) } == 0;
-    let n = b.iter().position(|x| *x == 0).unwrap_or(b.len());
-    login::short_host(if ok { std::str::from_utf8(&b[..n]).unwrap_or("") } else { "" })
-}
-
-fn kernel() -> String {
-    unsafe {
-        let mut u: libc::utsname = std::mem::zeroed();
-        if libc::uname(&mut u) != 0 {
-            return String::new();
-        }
-        std::ffi::CStr::from_ptr(u.release.as_ptr()).to_string_lossy().into_owned()
-    }
-}
-
-fn distro() -> String {
-    let os = std::fs::read_to_string("/etc/os-release")
-        .or_else(|_| std::fs::read_to_string("/usr/lib/os-release"))
-        .unwrap_or_default();
-    login::distro(&os, &kernel())
-}
-
-/// "Sunday, October 18 \u{b7} 14:32", by the machine's own clock and zone.
-fn clock() -> String {
-    unsafe {
-        spark_dialog::preferences::refresh_zone();
-        let t = libc::time(std::ptr::null_mut());
-        let mut tm: libc::tm = std::mem::zeroed();
-        libc::localtime_r(&t, &mut tm);
-        let f = |fmt: &[u8]| {
-            let mut b = [0u8; 64];
-            let n = libc::strftime(b.as_mut_ptr() as *mut libc::c_char, b.len(), fmt.as_ptr() as *const libc::c_char, &tm);
-            String::from_utf8_lossy(&b[..n]).into_owned()
-        };
-        // the day's number with no leading zero: %-d is not every libc's
-        format!(
-            "{} {} \u{b7} {}",
-            f(b"%A, %B\0"),
-            tm.tm_mday,
-            f(if spark_dialog::preferences::read().twelve {
-                b"%I:%M %p\0"
-            } else {
-                b"%H:%M\0"
-            })
-        )
-    }
-}
-
 /// The user's shell from the password database, else /bin/sh.
 fn shell_of(user: &str) -> String {
     let Ok(name) = std::ffi::CString::new(user) else { return "/bin/sh".into() };
@@ -201,30 +150,6 @@ fn spark_ready(port: u16) -> bool {
     addresses()
         .into_iter()
         .any(|ip| TcpStream::connect_timeout(&SocketAddr::from((ip, port)), Duration::from_millis(300)).is_ok())
-}
-
-fn key_of(code: KeyCode, m: KeyModifiers) -> Option<Key> {
-    if m.contains(KeyModifiers::CONTROL) {
-        // Ctrl+C and the rest do nothing here: the login screen never exits on a key
-        return (code == KeyCode::Char('u')).then_some(Key::Kill);
-    }
-    if m.contains(KeyModifiers::ALT) {
-        return None;
-    }
-    Some(match code {
-        KeyCode::Tab => Key::Tab,
-        KeyCode::BackTab => Key::BackTab,
-        KeyCode::Up => Key::Up,
-        KeyCode::Down => Key::Down,
-        KeyCode::Left => Key::Left,
-        KeyCode::Right => Key::Right,
-        KeyCode::Enter => Key::Enter,
-        KeyCode::Esc => Key::Esc,
-        KeyCode::Backspace => Key::Backspace,
-        KeyCode::F(n) => Key::F(n),
-        KeyCode::Char(c) => Key::Char(c),
-        _ => return None,
-    })
 }
 
 /// A key that types or acts now: pressed, or held and counted again, but a held Enter logs in once.
@@ -404,15 +329,7 @@ mod own {
 
 /// The login on its own thread, on one connection to greetd: each turn is sent to the screen, and a question waits
 /// for the person's answer (None: they stepped back, the session is cancelled).
-fn log_in(
-    sock: Option<String>,
-    user: String,
-    pass: Secret,
-    cmd: Vec<String>,
-    env: Vec<String>,
-    replies: mpsc::Receiver<Option<Secret>>,
-    tx: mpsc::Sender<Ev>,
-) {
+fn log_in(sock: Option<String>, user: String, pass: Secret, cmd: Vec<String>, env: Vec<String>, replies: mpsc::Receiver<Option<Secret>>, tx: mpsc::Sender<Ev>) {
     std::thread::spawn(move || {
         let Some(path) = sock else {
             let _ = tx.send(Ev::Turn(Turn::Failed("greetd is not running".into()), vec![]));
