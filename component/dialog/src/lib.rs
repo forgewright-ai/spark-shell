@@ -17,6 +17,8 @@ pub mod goto;
 pub mod greetd;
 pub mod grid;
 pub mod helper;
+#[cfg(target_os = "linux")]
+pub mod idle;
 pub mod input;
 pub mod interaction;
 pub mod keys;
@@ -28,6 +30,8 @@ pub mod page;
 #[cfg(target_os = "linux")]
 pub mod paint;
 pub mod palette;
+#[cfg(target_os = "linux")]
+pub mod pam;
 pub mod picker;
 pub mod pieces;
 pub mod preferences;
