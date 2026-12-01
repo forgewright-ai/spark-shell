@@ -19,6 +19,7 @@ model. Exit 0 done, 1 refused (its reason on stderr, one line), 2 no Secret
 Service here, 3 the keyring is locked.
 """
 import json
+import os
 import secrets
 import string
 import sys
@@ -72,6 +73,10 @@ def read_secret(stream):
 
 class Vault:
     def __init__(self):
+        # the session's own bus alone: never a bus started for this (dbus-launch), never another session's
+        rt = os.environ.get("XDG_RUNTIME_DIR", "")
+        if not os.environ.get("DBUS_SESSION_BUS_ADDRESS") and not (rt and os.path.exists(os.path.join(rt, "bus"))):
+            raise LookupError("no session bus here")
         import dbus
         self.dbus = dbus
         try:

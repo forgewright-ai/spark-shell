@@ -227,7 +227,7 @@ const WORKSPACE_SAYS: [&str; 13] = [
 ];
 /// Settings: a section each, then Talk and Connections, in this order, under their groups (#137); About is a
 /// row of the system place since v0.153 (a place of the home from v0.114, #136). Appearance first since v0.166.
-pub const SETTINGS: [(&str, &str, &str); 20] = [
+pub const SETTINGS: [(&str, &str, &str); 21] = [
     ("theme", "theme", "palette, wallpaper and text"),
     ("wallpaper", "wallpaper", "the desktop picture"),
     ("display", "display", "screens, brightness, idle and lock"),
@@ -246,6 +246,7 @@ pub const SETTINGS: [(&str, &str, &str); 20] = [
     ("power", "power", "lock, suspend, restart"),
     ("bat", "battery", "charge"),
     ("passwords", "passwords", "saved passwords and the keyring"),
+    ("accounts", "accounts", "people, their roles, the AI's reach"),
     ("talk", "voice input", "click the mic, or off"),
     ("connections", "connections", "tools and the model"),
 ];
@@ -267,7 +268,7 @@ pub fn setting_group(label: &str) -> &'static str {
         // power and spark since v0.153: system is a place of the home now, and no group of settings shares its name
         "power" | "bat" => "power",
         // the person's own: what they keep, never a model's to see
-        "passwords" => "security",
+        "passwords" | "accounts" => "security",
         _ => "spark",
     }
 }
@@ -6754,6 +6755,14 @@ impl App {
         };
         if step.who == Who::Model && tool.person {
             return Err("that runs from its row, never from a plan".into());
+        }
+        // the account's AI setting (accounts, A2): off, the model's steps run nothing; read, only the ones that read
+        if step.who == Who::Model {
+            match std::env::var("AI_ACCESS").as_deref() {
+                Ok("off") => return Err("the AI is off on this account".into()),
+                Ok("read") if !tool.read_only => return Err("the AI only reads on this account".into()),
+                _ => {}
+            }
         }
         if step.call.arguments.iter().any(|(key, v)| {
             let prop = tool.schema.get("properties").and_then(|p| p.get(key)).unwrap_or(&Value::Null);

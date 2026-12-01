@@ -119,6 +119,7 @@ panel_rows() {   # panel_rows SECTION [full] -> the rows; without `full` a long 
         storage) panel_rows_storage "$@" ;;
         power) panel_rows_power "$@" ;;
         passwords) panel_rows_passwords ;;
+        accounts) panel_rows_accounts ;;
         notes) panel_rows_notes "$@" ;;
         reminders) panel_rows_reminders "$@" ;;
         bar) panel_rows_bar "$@" ;;

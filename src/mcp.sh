@@ -171,14 +171,15 @@ EOF
     case $_method in
         initialize) provide_initialize "$_id" "$_params" ;;
         ping) rpc_result "$_id" '{}' ;;
-        tools/list) rpc_result "$_id" "$(provide_tools "$sec" | jq -c '{tools: .}')" ;;
+        tools/list) rpc_result "$_id" "$(provide_tools "$sec" | jq -c --arg ai "$(provide_ai)" '{tools: (if $ai == "off" then [] elif $ai == "read" then map(select(.annotations.readOnlyHint)) else . end)}')" ;;
         tools/call)
             if [ ! -f "$TMP/cancel.$_call_key" ]; then provide_call "$_id" "$_params"; fi
             rm -f "$TMP/pending.$_call_key" "$TMP/cancel.$_call_key" ;;
         resources/list) rpc_result "$_id" "$(jq -cn --arg u "spark-shell://$sec/rows" --arg s "$sec" '{resources: [{uri: $u, name: "rows", title: ($s + " rows"), mimeType: "application/json"}]}')" ;;
         resources/templates/list) provide_templates "$_id" ;;
         resources/read|resources/subscribe|resources/unsubscribe)
-            if _uri=$(printf '%s' "$_params" | jq -er '.uri | select(type == "string" and length > 0 and (test("[\u0000-\u0020\u007f]") | not))' 2>/dev/null); then
+            if [ "$(provide_ai)" = off ]; then rpc_error "$_id" -32002 'the AI is off on this account: it reads nothing here'
+            elif _uri=$(printf '%s' "$_params" | jq -er '.uri | select(type == "string" and length > 0 and (test("[\u0000-\u0020\u007f]") | not))' 2>/dev/null); then
                 if [ "$_method" = resources/read ]; then
                     _tok=''
                     [ -f "$TMP/cancel.$_call_key" ] || provide_special "$_id" provide_resource "$_id" "$_method" "$_uri"
@@ -293,6 +294,13 @@ provide_resource_special() {   # provide_resource_special ID METHOD URI -- one s
             else rpc_error "$1" -32002 "no network interface at that uri"; fi ;;
         window:resources/read:spark-shell://window/rows/?*)
             rpc_result "$1" "$(provide_window_rows "$3" | jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}')" ;;
+        accounts:resources/read:spark-shell://accounts/page/?*)
+            provide_person_ok || { rpc_error "$1" -32002 "an account's page is the person's"; return 0; }
+            _apn=$(jq -rn --arg s "${3#spark-shell://accounts/page/}" '$s | gsub("-"; "+") | gsub("_"; "/") | . + ("=" * ((4 - (length % 4)) % 4)) | @base64d' 2>/dev/null) || _apn=''
+            case $_apn in accounts:?*) _apn=${_apn#accounts:} ;; *) _apn='' ;; esac
+            case $_apn in ''|*[!a-z0-9_-]*) rpc_error "$1" -32002 "no account at that uri"; return 0 ;; esac
+            if accounts_page "$_apn" > "$TMP/accounts.page"; then rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/accounts.page")"
+            else rpc_error "$1" -32002 "no account at that uri"; fi ;;
         system:resources/read:spark-shell://system/rows/?*)
             if provide_system_page "${3#spark-shell://system/rows/}" > "$TMP/system.page" 2>/dev/null && [ -s "$TMP/system.page" ]; then
                 [ "$3" != spark-shell://system/rows/running ] || provide_seen "$TMP/system.page" running
@@ -389,6 +397,11 @@ EOF
     case $_name in *[!a-z0-9_]*|[!a-z]*|'') rpc_error "$1" -32602 "no tool by that name"; return 0 ;; esac
     WIN_LABELS_READ=''   # each call reads the windows anew
     { tool_spec "$_name" && [ "$_ts" = "$sec" ]; } || { rpc_error "$1" -32602 "no tool $_name in $sec"; return 0; }
+    case $(provide_ai):$_th in
+        off:*) rpc_error "$1" -32602 "the AI is off on this account: $_name is not run"; return 0 ;;
+        read:*r*|act:*) ;;
+        read:*) rpc_error "$1" -32602 "the AI only reads on this account: $_name changes something"; return 0 ;;
+    esac
     _protected=''
     case $_th in *p*) _protected=1 ;; esac
     if [ -n "$_tq" ] && printf '%s' "$_args" | jq -e --arg k "$_tq" 'type == "object" and has($k)' >/dev/null; then _protected=1; fi
@@ -401,6 +414,7 @@ EOF
     case $_name in theme_copy_color|theme_export_palette) provide_special "$1" provide_palette_call "$1" "$_name" "$_args"; return 0 ;; esac
     [ "$sec" != files ] || { provide_special "$1" provide_files_call "$1" "$_name" "$_args"; return 0; }   # files: not the panel's gate
     [ "$sec" != passwords ] || { provide_special "$1" provide_vault_call "$1" "$_name" "$_args"; return 0; }   # the keyring: its own steps, a person's alone
+    [ "$sec" != accounts ] || { provide_special "$1" provide_accounts_call "$1" "$_name" "$_args"; return 0; }   # the accounts: the root helper's steps, a person's alone
     provide_special "$1" provide_call_run "$1"
 }
 provide_call_run() {   # native preflight, execution and readback share one monitored lifetime
@@ -621,6 +635,9 @@ provide_quick() {   # provide_quick SECTION TOOL VALUE -> 0 when the rows always
         theme_motion) case $3 in on|off) return 0 ;; *) return 1 ;; esac ;;
         *) return 1 ;;
     esac
+}
+provide_ai() {   # -> the AI setting that holds on this channel: the person's own channel is no model's (act), any other the account's AI_ACCESS
+    if provide_person_ok; then echo act; else accounts_ai; fi
 }
 provide_refuse() {   # ID SENTENCE [STATUS] -- uncertain mutations are distinct from refusals
     _refused_status=${3:-failed}

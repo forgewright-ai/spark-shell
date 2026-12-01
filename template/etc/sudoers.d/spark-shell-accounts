@@ -1,0 +1,5 @@
+# rendered by spark-shell from template/etc/sudoers.d/spark-shell-accounts -- spark-shell off desktop removes it
+# An administrator (the @ADMIN_GROUP@ group) changes accounts from the dialog through spark-shell's helper.
+# Where sudo asks an administrator's password, it asks it for each change, and once: a wrong one ends the change.
+Defaults!/usr/local/lib/spark-shell/accounts timestamp_timeout=0, passwd_tries=1
+%@ADMIN_GROUP@ ALL=(root) /usr/local/lib/spark-shell/accounts

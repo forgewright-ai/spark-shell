@@ -252,6 +252,7 @@ desktop_apply() {
     power_apply
     power_sleep_apply
     lock_pam_apply
+    accounts_apply
     dialog_install
     home_stale
     semantic_install

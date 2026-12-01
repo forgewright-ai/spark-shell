@@ -272,6 +272,8 @@ fi
 . "$REPO/src/power.sh"
 # shellcheck source=src/vault.sh
 . "$REPO/src/vault.sh"
+# shellcheck source=src/accounts.sh
+. "$REPO/src/accounts.sh"
 # shellcheck source=src/undo.sh
 . "$REPO/src/undo.sh"
 # shellcheck source=src/ask.sh

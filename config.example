@@ -242,6 +242,12 @@ DIALOG_MODEL=yes
 # hidden while spark's voice is off.
 DIALOG_TALK=yes
 
+# How far the AI may act for this account: off (it reads and does
+# nothing on the desktop), read (it reads the desktop, it changes
+# nothing), or act (it proposes steps and each one waits for you).
+# Passwords and accounts are never a model's, whatever this says.
+AI_ACCESS=act
+
 # Search by meaning: with spark, the dialog ranks its rows by what you
 # mean, through a small model kept on your disk (EmbeddingGemma 2,
 # 310 MB, fetched by spark-shell on desktop). yes, or no for the plain

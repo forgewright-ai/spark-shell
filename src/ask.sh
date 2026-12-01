@@ -82,6 +82,7 @@ want_tools() {   # -> the desktop's tools as one tools/list result: the sections
         [ -z "${WANT_ONLY:-}" ] || [ "$t" = "$WANT_ONLY" ] || continue   # WANT_ONLY: the one tool the words are for
         tool_spec "$t" || continue
         case $_th in *p*) continue ;; esac   # a person's step: never from a plan
+        [ "$(accounts_ai)" != read ] || case $_th in *r*) ;; *) continue ;; esac   # the AI reads only on this account
         case $_ts in files) continue ;; about|undo) ;; *) case $_here in *" $_ts "*) ;; *) continue ;; esac ;; esac
         tool_json "$t"   # no enum of the names: a grammar held to them picks a wrong one for a name not listed; the gate refuses it instead
     done | jq -cs '{tools: map(del(.outputSchema))}'   # output contracts never enter a planning request
@@ -89,7 +90,7 @@ want_tools() {   # -> the desktop's tools as one tools/list result: the sections
 want_name_rows() {   # -> TOOL<tab>NAME[<tab>LABEL] per current target; never the theme's words
     for p in $(panel_brief_sections); do
         case $p in
-            theme|passwords) ;;
+            theme|passwords|accounts) ;;
             layout) { ls -A "$LAYOUTS_DIR" 2>/dev/null; kept_names layout; } | awk '!s[$0]++' | sed 's/^/layout_open	/' ;;
             apps) panel_apps_known | sed 's/^/apps_open	/' ;;
             out|mic) snd_choices "$p" | while IFS="$TAB" read -r _label _default _ref; do
@@ -352,6 +353,10 @@ cmd_want() {   # cmd_want [--attach FILE] [--json] WORDS -- the one entry to the
     done
     [ $# -gt 0 ] && [ -n "$*" ] || refuse_in want "say what you would like, as spark-shell want \"mute everything\""
     config_load; [ "$OS" = Darwin ] || pm_detect; theme_load
+    if [ "$(accounts_ai)" = off ]; then   # the AI is off on this account: no model is asked anything
+        if [ -n "$_json" ]; then jq -cn '{answer: "", steps: [], refused: ["the AI is off on this account (settings, accounts)"]}'; else echo "the AI is off on this account (settings, accounts)"; fi
+        return 1
+    fi
     if [ -n "$_file" ]; then
         st=0; _a=$(want_attach "$_file" "$*") || st=$?
         if [ -n "$_json" ]; then if [ "$st" -eq 0 ]; then jq -cn --arg a "$_a" '{answer: $a, steps: [], refused: []}'; else jq -cn --arg r "$_a" '{answer: "", steps: [], refused: [$r]}'; fi

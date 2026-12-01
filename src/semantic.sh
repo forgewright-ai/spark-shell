@@ -167,7 +167,10 @@ cmd_dialog() {   # cmd_dialog [SECTION|about|chat] -- home, its conversation, or
     case " $* " in *" provide files "*) ;; *) set -- "$@" --provider "$REPO/spark-shell provide files" ;; esac
     case " $* " in *" provide clock "*) ;; *) set -- "$@" --provider "$REPO/spark-shell provide clock" ;; esac   # clock: the calendar opens from any view
     case $_first in '') ;; *) set -- "$@" --home "$_first" ;; esac
-    _dc=''; [ "$DIALOG_ATTACH" != yes ] || _dc=plus; [ "$DIALOG_MODEL" != yes ] || _dc="${_dc:+$_dc,}model"; [ "$DIALOG_TALK" != yes ] || _dc="${_dc:+$_dc,}talk"
+    _dc=''; [ "$DIALOG_ATTACH" != yes ] || _dc=plus
+    if [ "$(accounts_ai)" != off ]; then   # the AI off on this account: the dialog offers no model and no talk
+        [ "$DIALOG_MODEL" != yes ] || _dc="${_dc:+$_dc,}model"; [ "$DIALOG_TALK" != yes ] || _dc="${_dc:+$_dc,}talk"
+    fi
     _sp=$(spark_bin); set -- "$@" --spark "$_sp"
     # its own window under sway wears the window's band (the template's rule): no band row of the dialog's, its words the window's title
     [ "$_dwin" != 1 ] || ! wm_session || set -- "$@" --band off

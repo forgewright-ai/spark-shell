@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the power
 # sets: APP_GROUPS POWER_SUDOERS
-# reads: BAR_PROC BAR_SYS LAYOUTS_DIR LAYOUT_LAST LAYOUT_WAIT MODE NL OS PANEL_APP PANEL_CACHE PANEL_CROSS PANEL_SEP PANEL_TICK REPO ROOT STATE_DIR TAB TERM_CLIENT TERM_NAME THEME_KEYS TMP WALL_NAMES WM_NAME
+# reads: BAR_PROC BAR_SYS LAYOUTS_DIR LAYOUT_LAST LAYOUT_WAIT LOCK_PAM MODE NL OS PANEL_APP PANEL_CACHE PANEL_CROSS PANEL_SEP PANEL_TICK REPO ROOT STATE_DIR TAB TERM_CLIENT TERM_NAME THEME_KEYS TMP WALL_NAMES WM_NAME
 POWER_SUDOERS=etc/sudoers.d/spark-shell-power
 about_site() {
     _as=https://github.com/forgewright-ai/spark-shell
@@ -133,9 +133,9 @@ lock_pam_stack() {   # -> the system's stack the lock includes; false when this 
     for _lps in common-auth system-auth login; do [ ! -f "$ROOT/etc/pam.d/$_lps" ] || { printf '%s' "$_lps"; return 0; }; done
     return 1
 }
-lock_pam_apply() {   # on desktop's lock row: the native lock's PAM service; with none, swaylock locks
+lock_pam_apply() {   # on desktop's lock row: the native lock's PAM service; with none, the plain lock locks
     [ "$OS" != Darwin ] && [ -d "$ROOT/etc/pam.d" ] || return 0
-    _lpk=$(lock_pam_stack) || { skip lock "no PAM stack here to check a password with: swaylock locks"; return 0; }
+    _lpk=$(lock_pam_stack) || { skip lock "no PAM stack here to check a password with: the plain lock locks"; return 0; }
     render_sed "s|@LOCK_STACK@|$_lpk|g" "$REPO/template/$LOCK_PAM" > "$TMP/lock.pam"; _lpc=$(cksum < "$TMP/lock.pam")
     if [ "$(cat "$STATE_DIR/lock.pam" 2>/dev/null)" = "$_lpc" ] && [ -f "$ROOT/$LOCK_PAM" ]; then ok lock "the lock checks your password through $_lpk (/$LOCK_PAM)"; return 0; fi
     need lock "the lock's PAM service, your password checked through $_lpk: /$LOCK_PAM (sudo)" && seat_root on "the lock" || return 0
@@ -144,7 +144,7 @@ lock_pam_apply() {   # on desktop's lock row: the native lock's PAM service; wit
         ok lock "the lock checks your password through $_lpk (/$LOCK_PAM)"
     else row todo lock "the lock's PAM service could not be written${root_why:+: $root_why} -- spark-shell on desktop again"; acting=0; fi
 }
-lock_pam_off() {   # by the record only: the next lock is swaylock's
+lock_pam_off() {   # by the record only: the next lock is the plain one
     [ -e "$STATE_DIR/lock.pam" ] || return 0
     need lock "the lock's PAM service removed, as spark-shell wrote it (sudo)" || return 0
     seat_root off "the lock" || return 0
