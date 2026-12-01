@@ -5,7 +5,9 @@
 mod common;
 use common::palette;
 use serde_json::{json, Value};
-use spark_dialog::greetd::{self, Outcome, Secret};
+use spark_dialog::auth::Turn;
+use spark_dialog::greetd::{self, Talk};
+use spark_dialog::secret::Secret;
 use spark_dialog::grid::Buffer;
 use spark_dialog::grid::Rect;
 use spark_dialog::login::ui as login_ui;
@@ -44,13 +46,14 @@ fn shell() -> Vec<String> {
 
 #[test]
 fn a_right_password_starts_the_session() {
-    let (mut s, h) = stub(vec![
+    let (s, h) = stub(vec![
         json!({"type": "auth_message", "auth_message_type": "secret", "auth_message": "Password: "}),
         json!({"type": "success"}),
         json!({"type": "success"}),
     ]);
     let env = vec!["SPARK_SHELL_SESSION=shell".to_string()];
-    assert_eq!(greetd::log_in(&mut s, "w", &secret("pw"), &shell(), &env), Outcome::Started);
+    let (_t, turn) = Talk::start(s, "w", secret("pw"), &shell(), &env);
+    assert_eq!(turn, Turn::Accepted);
     let got = h.join().unwrap();
     assert_eq!(got[0], json!({"type": "create_session", "username": "w"}));
     assert_eq!(got[1], json!({"type": "post_auth_message_response", "response": "pw"}));
@@ -61,14 +64,16 @@ fn a_right_password_starts_the_session() {
 }
 
 #[test]
-fn an_info_message_is_answered_with_nothing() {
-    let (mut s, h) = stub(vec![
+fn an_info_message_is_answered_with_nothing_and_kept_for_the_screen() {
+    let (s, h) = stub(vec![
         json!({"type": "auth_message", "auth_message_type": "info", "auth_message": "Last login: today"}),
         json!({"type": "auth_message", "auth_message_type": "secret", "auth_message": "Password: "}),
         json!({"type": "success"}),
         json!({"type": "success"}),
     ]);
-    assert_eq!(greetd::log_in(&mut s, "w", &secret("pw"), &shell(), &[]), Outcome::Started);
+    let (t, turn) = Talk::start(s, "w", secret("pw"), &shell(), &[]);
+    assert_eq!(turn, Turn::Accepted);
+    assert_eq!(t.said, vec!["Last login: today".to_string()]);
     let got = h.join().unwrap();
     assert_eq!(got[1], json!({"type": "post_auth_message_response", "response": null}));
     assert_eq!(got[3]["env"], json!([]));
@@ -76,45 +81,91 @@ fn an_info_message_is_answered_with_nothing() {
 
 #[test]
 fn a_wrong_password_cancels_the_session() {
-    let (mut s, h) = stub(vec![
+    let (s, h) = stub(vec![
         json!({"type": "auth_message", "auth_message_type": "secret", "auth_message": "Password: "}),
         json!({"type": "error", "error_type": "auth_error", "description": "pam_authenticate: AUTH_ERR"}),
         json!({"type": "success"}),
     ]);
-    assert_eq!(greetd::log_in(&mut s, "w", &secret("nope"), &shell(), &[]), Outcome::Wrong);
+    assert_eq!(Talk::start(s, "w", secret("nope"), &shell(), &[]).1, Turn::Wrong);
     let got = h.join().unwrap();
     assert_eq!(got[2], json!({"type": "cancel_session"}));
 }
 
 #[test]
-fn a_second_prompt_is_refused() {
-    let (mut s, h) = stub(vec![
+fn a_second_prompt_is_asked_and_its_answer_starts_the_session() {
+    let (s, h) = stub(vec![
+        json!({"type": "auth_message", "auth_message_type": "secret", "auth_message": "Password: "}),
+        json!({"type": "auth_message", "auth_message_type": "secret", "auth_message": "Verification code: "}),
+        json!({"type": "success"}),
+        json!({"type": "success"}),
+    ]);
+    let (mut t, turn) = Talk::start(s, "w", secret("pw"), &shell(), &[]);
+    assert_eq!(turn, Turn::Ask { prompt: "Verification code".into(), shown: false });
+    assert_eq!(t.answer(&secret("424242")), Turn::Accepted);
+    let got = h.join().unwrap();
+    assert_eq!(got[1]["response"], "pw", "the form's password answers the first secret prompt");
+    assert_eq!(got[2], json!({"type": "post_auth_message_response", "response": "424242"}));
+    assert_eq!(got[3]["type"], "start_session");
+}
+
+#[test]
+fn a_visible_prompt_is_asked_shown() {
+    let (s, _h) = stub(vec![
+        json!({"type": "auth_message", "auth_message_type": "secret", "auth_message": "Password: "}),
+        json!({"type": "auth_message", "auth_message_type": "visible", "auth_message": "Token serial: "}),
+        json!({"type": "success"}),
+    ]);
+    let (_t, turn) = Talk::start(s, "w", secret("pw"), &shell(), &[]);
+    assert_eq!(turn, Turn::Ask { prompt: "Token serial".into(), shown: true });
+}
+
+#[test]
+fn cancelling_a_question_starts_nothing() {
+    let (s, h) = stub(vec![
         json!({"type": "auth_message", "auth_message_type": "secret", "auth_message": "Password: "}),
         json!({"type": "auth_message", "auth_message_type": "secret", "auth_message": "Code: "}),
         json!({"type": "success"}),
     ]);
-    assert_eq!(greetd::log_in(&mut s, "w", &secret("pw"), &shell(), &[]), Outcome::More);
+    let (mut t, _) = Talk::start(s, "w", secret("pw"), &shell(), &[]);
+    assert_eq!(t.cancel(), Turn::Cancelled);
+    drop(t);
     let got = h.join().unwrap();
-    assert_eq!(got[2], json!({"type": "cancel_session"}));
+    assert_eq!(got.last().unwrap(), &json!({"type": "cancel_session"}));
+    assert!(got.iter().all(|m| m["type"] != "start_session"), "no session after a cancel");
+}
+
+#[test]
+fn a_wrong_answer_is_wrong_and_starts_nothing() {
+    let (s, h) = stub(vec![
+        json!({"type": "auth_message", "auth_message_type": "secret", "auth_message": "Password: "}),
+        json!({"type": "auth_message", "auth_message_type": "secret", "auth_message": "Code: "}),
+        json!({"type": "error", "error_type": "auth_error", "description": "AUTH_ERR"}),
+        json!({"type": "success"}),
+    ]);
+    let (mut t, _) = Talk::start(s, "w", secret("pw"), &shell(), &[]);
+    assert_eq!(t.answer(&secret("000000")), Turn::Wrong);
+    drop(t);
+    let got = h.join().unwrap();
+    assert_eq!(got.last().unwrap(), &json!({"type": "cancel_session"}));
 }
 
 #[test]
 fn another_error_carries_greetd_words_on_one_line() {
-    let (mut s, _h) = stub(vec![
+    let (s, _h) = stub(vec![
         json!({"type": "error", "error_type": "error", "description": "no\nsuch user \u{1b}[2J"}),
         json!({"type": "success"}),
     ]);
-    match greetd::log_in(&mut s, "x", &secret("pw"), &shell(), &[]) {
-        Outcome::Failed(why) => assert_eq!(why, "nosuch user [2J"),
+    match Talk::start(s, "x", secret("pw"), &shell(), &[]).1 {
+        Turn::Failed(why) => assert_eq!(why, "nosuch user [2J"),
         o => panic!("{:?}", o),
     }
 }
 
 #[test]
 fn a_closed_socket_is_a_failure_not_a_hang() {
-    let (mut s, theirs) = UnixStream::pair().unwrap();
+    let (s, theirs) = UnixStream::pair().unwrap();
     drop(theirs);
-    assert!(matches!(greetd::log_in(&mut s, "w", &secret("pw"), &shell(), &[]), Outcome::Failed(_)));
+    assert!(matches!(Talk::start(s, "w", secret("pw"), &shell(), &[]).1, Turn::Failed(_)));
 }
 
 /// The screen in its real colors over the palette's wallpaper, for a person to look at before a golden is kept.
@@ -200,7 +251,7 @@ fn login_typing_the_password() {
 #[test]
 fn login_after_a_wrong_password() {
     let mut l = base();
-    l.outcome(Outcome::Wrong);
+    l.turn(Turn::Wrong, &[]);
     assert!(matches!(l.note, Some(Note::Wrong(_))));
     render(&l, "login-wrong");
 }
@@ -211,6 +262,24 @@ fn login_shut_down_asks_for_yes() {
     l.key(Key::F(12));
     assert_eq!(l.view, View::Confirm(Power::Shutdown));
     render(&l, "login-off");
+}
+
+#[test]
+fn login_asks_the_account_s_second_question() {
+    let mut l = base();
+    for c in "pw".chars() {
+        l.key(Key::Char(c));
+    }
+    l.key(Key::Enter);
+    let _ = l.take_password();
+    let said = vec!["Your password expires in 3 days".to_string()];
+    assert!(!l.turn(Turn::Ask { prompt: "Verification code".into(), shown: false }, &said));
+    assert_eq!(l.view, View::Ask);
+    for c in "4242".chars() {
+        l.key(Key::Char(c));
+    }
+    assert!(!l.takes_paste(), "a hidden answer takes no paste");
+    render(&l, "login-ask");
 }
 
 #[test]

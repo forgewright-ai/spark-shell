@@ -11,7 +11,9 @@ use ratatui::crossterm::event::{
 use ratatui::crossterm::execute;
 use ratatui::crossterm::terminal::{self, EnterAlternateScreen, LeaveAlternateScreen};
 use ratatui::Terminal;
-use spark_dialog::greetd::{self, Outcome};
+use spark_dialog::auth::Turn;
+use spark_dialog::greetd::Talk;
+use spark_dialog::secret::Secret;
 use spark_dialog::login::ui as login_ui;
 use spark_dialog::login::{self, Action, Key, Login, Power, Session};
 use spark_dialog::palette::Palette;
@@ -96,7 +98,8 @@ enum Ev {
     Gone,
     Tick,
     Spark(bool),
-    Done(Outcome),
+    /// The login's next turn, with what PAM said on the way.
+    Turn(Turn, Vec<String>),
     PowerFailed(Power, String),
 }
 
@@ -399,6 +402,43 @@ mod own {
     }
 }
 
+/// The login on its own thread, on one connection to greetd: each turn is sent to the screen, and a question waits
+/// for the person's answer (None: they stepped back, the session is cancelled).
+fn log_in(
+    sock: Option<String>,
+    user: String,
+    pass: Secret,
+    cmd: Vec<String>,
+    env: Vec<String>,
+    replies: mpsc::Receiver<Option<Secret>>,
+    tx: mpsc::Sender<Ev>,
+) {
+    std::thread::spawn(move || {
+        let Some(path) = sock else {
+            let _ = tx.send(Ev::Turn(Turn::Failed("greetd is not running".into()), vec![]));
+            return;
+        };
+        let s = match std::os::unix::net::UnixStream::connect(&path) {
+            Ok(s) => s,
+            Err(e) => {
+                let _ = tx.send(Ev::Turn(Turn::Failed(format!("greetd: {}", e)), vec![]));
+                return;
+            }
+        };
+        let (mut talk, mut turn) = Talk::start(s, &user, pass, &cmd, &env);
+        loop {
+            let asked = matches!(turn, Turn::Ask { .. });
+            if tx.send(Ev::Turn(turn, std::mem::take(&mut talk.said))).is_err() || !asked {
+                return;
+            }
+            turn = match replies.recv() {
+                Ok(Some(a)) => talk.answer(&a),
+                _ => talk.cancel(),
+            };
+        }
+    });
+}
+
 pub fn main() {
     let a = match args() {
         Ok(a) => a,
@@ -449,6 +489,8 @@ pub fn main() {
     };
     let mut code = None;
     let mut dirty = true;
+    // the login on its way: where the person's answers to the account's questions go (None: cancel)
+    let mut talk: Option<mpsc::Sender<Option<Secret>>> = None;
     let mut last_clock = String::new();
     while code.is_none() {
         let now = clock();
@@ -480,8 +522,11 @@ pub fn main() {
                 dirty |= l.spark != Some(r);
                 l.spark = Some(r);
             }
-            Ev::Done(o) => {
-                if l.outcome(o) {
+            Ev::Turn(t, said) => {
+                if !matches!(t, Turn::Ask { .. }) {
+                    talk = None;
+                }
+                if l.turn(t, &said) {
                     code = Some(0);
                 }
                 dirty = true;
@@ -518,19 +563,20 @@ pub fn main() {
                             Session::Desktop => vec![],
                             Session::Shell => vec!["SPARK_SHELL_SESSION=shell".into()],
                         };
-                        let sock = sock.clone();
-                        let tx = tx.clone();
-                        std::thread::spawn(move || {
-                            let o = match sock {
-                                None => Outcome::Failed("greetd is not running".into()),
-                                Some(path) => match std::os::unix::net::UnixStream::connect(&path) {
-                                    Ok(mut s) => greetd::log_in(&mut s, &user, &pass, &cmd, &env),
-                                    Err(e) => Outcome::Failed(format!("greetd: {}", e)),
-                                },
-                            };
-                            drop(pass);
-                            let _ = tx.send(Ev::Done(o));
-                        });
+                        let (reply, replies) = mpsc::channel::<Option<Secret>>();
+                        talk = Some(reply);
+                        log_in(sock.clone(), user, pass, cmd, env, replies, tx.clone());
+                    }
+                    Some(Action::Answer) => {
+                        let a = l.take_answer();
+                        if let Some(t) = &talk {
+                            let _ = t.send(Some(a));
+                        }
+                    }
+                    Some(Action::Cancel) => {
+                        if let Some(t) = &talk {
+                            let _ = t.send(None);
+                        }
                     }
                     Some(Action::Power(p)) => {
                         let argv = match p {
@@ -561,7 +607,8 @@ pub fn main() {
                     }
                 }
             }
-            Ev::Term(Event::Paste(t)) => {
+            // a paste never lands in the password or a hidden answer: what is typed there is typed by hand
+            Ev::Term(Event::Paste(t)) if l.takes_paste() => {
                 for c in t.chars().filter(|c| !c.is_control()) {
                     l.key(Key::Char(c));
                 }

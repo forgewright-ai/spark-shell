@@ -95,6 +95,7 @@ fn hint(l: &Login) -> Vec<(&'static str, &'static str, Key)> {
         View::Form => vec![("Tab", "next field", Key::Tab), ("Enter", "log in", Key::Enter)],
         View::Confirm(Power::Restart) => vec![("Enter", "restart", Key::Enter), ("Esc", "back", Key::Esc)],
         View::Confirm(Power::Shutdown) => vec![("Enter", "shut down", Key::Enter), ("Esc", "back", Key::Esc)],
+        View::Ask => vec![("Enter", "go on", Key::Enter), ("Esc", "cancel", Key::Esc)],
     }
 }
 
@@ -102,6 +103,8 @@ fn hint(l: &Login) -> Vec<(&'static str, &'static str, Key)> {
 fn power(l: &Login) -> Vec<(&'static str, &'static str, Key)> {
     let showing = match l.view {
         View::Confirm(pw) => Some(pw),
+        // the account's questions come first: no power keys until the form is back
+        View::Ask => return vec![],
         View::Form => None,
     };
     let mut v = vec![];
@@ -208,6 +211,18 @@ pub fn draw(l: &Login, pal: &Palette, clock: &str, buf: &mut Buffer) {
                     p.put(x, r0 + 7, &format!(" {}", name), p.fg(if on { pal.fg } else { pal.muted }));
                 }
             }
+        }
+        View::Ask => {
+            p.put(COL, r0, "log in", p.bold(pal.fg));
+            p.field(r0 + 3, "user", &l.user, false);
+            p.put(COL, r0 + 5, &l.question, p.fg(pal.fg));
+            let shown = if l.shown {
+                // PAM shows this answer as it is typed (a code, a user name): it is no secret
+                String::from_utf8_lossy(l.answer.expose()).into_owned()
+            } else {
+                BULLET.repeat(l.busy.unwrap_or(l.answer.len()))
+            };
+            p.field(r0 + 7, "answer", &shown, l.busy.is_none());
         }
         View::Confirm(pw) => {
             let (title, says) = match pw {

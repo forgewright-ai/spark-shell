@@ -1,9 +1,11 @@
 //! The login screen's state: the fields, the keys, the confirm before a
-//! restart or a shut down, what the screen says after a try. No terminal
-//! and no greetd here: main.rs runs what an action asks for and hands
-//! the outcome back, so all of it is tested without either.
+//! restart or a shut down, each question the account asks after the
+//! password, what the screen says after a try. No terminal and no greetd
+//! here: run.rs runs what an action asks for and hands each turn back,
+//! so all of it is tested without either.
 
-use crate::greetd::{Outcome, Secret};
+use crate::auth::Turn;
+use crate::secret::Secret;
 use crate::scrub::{cut, scrub};
 
 /// The longest user name the field takes, in characters.
@@ -32,6 +34,8 @@ pub enum Power {
 pub enum View {
     Form,
     Confirm(Power),
+    /// A question the account asks after the password (a code, a second factor): `question` holds its words.
+    Ask,
 }
 
 /// A key, as the login screen reads it.
@@ -65,6 +69,10 @@ pub enum Spot {
 pub enum Action {
     /// Log in: the password is handed over with take_password.
     LogIn,
+    /// The answer to the account's question, handed over with take_answer.
+    Answer,
+    /// The person steps back from the account's questions: nothing starts.
+    Cancel,
     Power(Power),
 }
 
@@ -93,10 +101,15 @@ pub struct Login {
     pub desktop: bool,
     pub can_restart: bool,
     pub can_shutdown: bool,
+    /// The account's question, in PAM's words, while the view asks it.
+    pub question: String,
+    /// The answer is drawn as typed (a code), not as dots.
+    pub shown: bool,
+    pub answer: Secret,
 }
 
 pub const WRONG: &str = "Wrong user name or password.";
-pub const MORE: &str = "This account asks for more than a password.";
+pub const CANCELLED: &str = "Cancelled. Nothing started.";
 
 impl Login {
     pub fn new(host: &str, distro: &str) -> Login {
@@ -115,6 +128,9 @@ impl Login {
             desktop: true,
             can_restart: false,
             can_shutdown: false,
+            question: String::new(),
+            shown: false,
+            answer: Secret::new(),
         }
     }
 
@@ -154,6 +170,7 @@ impl Login {
             return None;
         }
         let power = match k {
+            _ if self.view == View::Ask => None,
             Key::F(11) => Some(Power::Restart),
             Key::F(12) => Some(Power::Shutdown),
             _ => None,
@@ -169,7 +186,29 @@ impl Login {
         match self.view {
             View::Confirm(p) => self.confirm_key(p, k),
             View::Form => self.form_key(k),
+            View::Ask => self.ask_key(k),
         }
+    }
+
+    fn ask_key(&mut self, k: Key) -> Option<Action> {
+        match k {
+            Key::Enter => {
+                self.busy = Some(self.answer.len());
+                self.note = Some(Note::Plain("Checking.".into()));
+                return Some(Action::Answer);
+            }
+            Key::Esc => {
+                self.busy = Some(self.answer.len());
+                return Some(Action::Cancel);
+            }
+            Key::Backspace => self.answer.pop(),
+            Key::Kill => self.answer.clear(),
+            Key::Char(c) if !c.is_control() => {
+                self.answer.push(c);
+            }
+            _ => {}
+        }
+        None
     }
 
     /// A click: a field takes the focus, a session is picked (and its row
@@ -277,18 +316,45 @@ impl Login {
         std::mem::take(&mut self.password)
     }
 
-    /// The login's outcome: Started ends the screen (true), anything else is said under the form.
-    pub fn outcome(&mut self, o: Outcome) -> bool {
+    /// The answer to the account's question, moved out (the field keeps its dots while it is checked).
+    pub fn take_answer(&mut self) -> Secret {
+        std::mem::take(&mut self.answer)
+    }
+
+    /// The login's next turn, with what PAM said on the way: a question is asked in its own view, Accepted ends
+    /// the screen (true), anything else goes back to the form and is said under it.
+    pub fn turn(&mut self, t: Turn, said: &[String]) -> bool {
         self.busy = None;
         self.password.clear();
+        self.answer.clear();
+        let heard = said.last().cloned();
+        if let Turn::Ask { prompt, shown } = t {
+            self.view = View::Ask;
+            self.question = prompt;
+            self.shown = shown;
+            self.note = heard.map(Note::Plain);
+            return false;
+        }
+        self.view = View::Form;
+        self.question.clear();
         self.field = Field::Password;
-        self.note = match o {
-            Outcome::Started => return true,
-            Outcome::Wrong => Some(Note::Wrong(WRONG.into())),
-            Outcome::More => Some(Note::Wrong(MORE.into())),
-            Outcome::Failed(why) => Some(Note::Wrong(one_line(&why))),
+        self.note = match t {
+            Turn::Accepted => return true,
+            Turn::Wrong => Some(Note::Wrong(heard.unwrap_or_else(|| WRONG.into()))),
+            Turn::Cancelled => Some(Note::Plain(CANCELLED.into())),
+            Turn::Failed(why) => Some(Note::Wrong(one_line(&why))),
+            Turn::Ask { .. } => None,
         };
         false
+    }
+
+    /// Whether a paste may land where the typing goes: never in the password or a hidden answer.
+    pub fn takes_paste(&self) -> bool {
+        match self.view {
+            View::Form => self.field == Field::User,
+            View::Ask => self.shown,
+            View::Confirm(_) => true,
+        }
     }
 
     /// A restart or a shut down that did not run.
@@ -431,12 +497,44 @@ mod tests {
         l.key(Key::Enter);
         let _p = l.take_password();
         l.field = Field::Session;
-        assert!(!l.outcome(Outcome::Wrong));
+        assert!(!l.turn(Turn::Wrong, &[]));
         assert_eq!(l.note, Some(Note::Wrong(WRONG.into())));
         assert!(l.password.is_empty());
         assert_eq!(l.field, Field::Password);
         assert_eq!(l.busy, None);
-        assert!(l.outcome(Outcome::Started));
+        assert!(l.turn(Turn::Accepted, &[]));
+    }
+
+    #[test]
+    fn the_account_s_question_is_answered_or_cancelled() {
+        let mut l = Login::new("void", "Void Linux");
+        typed(&mut l, "w");
+        l.key(Key::Enter);
+        typed(&mut l, "pw");
+        assert_eq!(l.key(Key::Enter), Some(Action::LogIn));
+        let _p = l.take_password();
+        assert!(!l.turn(Turn::Ask { prompt: "Code".into(), shown: false }, &[]));
+        assert_eq!((l.view, l.busy), (View::Ask, None));
+        assert!(l.password.is_empty(), "the password is gone once it was sent");
+        l.can_shutdown = true;
+        l.key(Key::F(12));
+        assert_eq!(l.view, View::Ask, "no power keys while the account asks");
+        typed(&mut l, "12x");
+        l.key(Key::Backspace);
+        assert_eq!(l.answer.expose(), b"12");
+        assert!(!l.takes_paste());
+        assert_eq!(l.key(Key::Enter), Some(Action::Answer));
+        assert_eq!(l.take_answer().expose(), b"12");
+        assert!(!l.turn(Turn::Ask { prompt: "Token".into(), shown: true }, &[]));
+        assert!(l.takes_paste(), "a shown answer is no secret");
+        assert_eq!(l.key(Key::Esc), Some(Action::Cancel));
+        assert!(!l.turn(Turn::Cancelled, &[]));
+        assert_eq!((l.view, l.note.clone()), (View::Form, Some(Note::Plain(CANCELLED.into()))));
+        assert!(!l.takes_paste(), "the password field takes no paste");
+        l.field = Field::User;
+        assert!(l.takes_paste());
+        assert!(!l.turn(Turn::Wrong, &["Account locked for 10 minutes".into()]));
+        assert_eq!(l.note, Some(Note::Wrong("Account locked for 10 minutes".into())), "PAM's own words win");
     }
 
     #[test]

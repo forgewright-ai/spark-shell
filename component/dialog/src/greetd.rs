@@ -1,98 +1,16 @@
 //! greetd's IPC, as the login screen speaks it: each message is a u32
 //! length in the machine's byte order, then that many bytes of JSON, on
-//! the socket greetd names in GREETD_SOCK. The password only ever lives
-//! in a Secret, and the one message that carries it is zeroed after it
-//! is written.
+//! the socket greetd names in GREETD_SOCK. The password and every answer
+//! only ever live in a Secret, and each message that carries one is
+//! zeroed after it is written.
 
+use crate::auth::{prompt_words, said_words, Turn};
+use crate::secret::{wipe, Secret};
 use serde_json::{json, Value};
 use std::io::{Read, Write};
 
 /// The most a message from greetd may be: an answer is a few hundred bytes.
 const MOST: u32 = 64 * 1024;
-/// The most a password may be, in bytes: room is kept for it up front, so it is never moved.
-pub const SECRET_MOST: usize = 255;
-
-/// A password: its bytes are overwritten with zeros when it is cleared,
-/// when a character is taken off and when it is dropped. It has no Debug
-/// and no Display, so it cannot reach a log or an error by accident.
-pub struct Secret {
-    bytes: Vec<u8>,
-    chars: usize,
-}
-
-impl Default for Secret {
-    fn default() -> Self {
-        Secret::new()
-    }
-}
-
-impl Secret {
-    pub fn new() -> Secret {
-        Secret {
-            bytes: Vec::with_capacity(SECRET_MOST + 4),
-            chars: 0,
-        }
-    }
-    /// A character on the end; false (nothing added) when it would pass SECRET_MOST.
-    pub fn push(&mut self, c: char) -> bool {
-        let mut b = [0u8; 4];
-        let s = c.encode_utf8(&mut b);
-        if self.bytes.len() + s.len() > SECRET_MOST {
-            wipe(&mut b);
-            return false;
-        }
-        self.bytes.extend_from_slice(s.as_bytes());
-        wipe(&mut b);
-        self.chars += 1;
-        true
-    }
-    /// The last character off, its bytes zeroed.
-    pub fn pop(&mut self) {
-        let mut n = self.bytes.len();
-        while n > 0 {
-            n -= 1;
-            if self.bytes[n] & 0xc0 != 0x80 {
-                break;
-            }
-        }
-        if self.bytes.len() > n {
-            wipe(&mut self.bytes[n..]);
-            self.bytes.truncate(n);
-            self.chars -= 1;
-        }
-    }
-    pub fn clear(&mut self) {
-        wipe(&mut self.bytes);
-        self.bytes.clear();
-        self.chars = 0;
-    }
-    /// How many characters: the dots drawn.
-    pub fn len(&self) -> usize {
-        self.chars
-    }
-    pub fn is_empty(&self) -> bool {
-        self.chars == 0
-    }
-    /// The bytes themselves, for the one message that carries them (and the tests).
-    pub fn expose(&self) -> &[u8] {
-        &self.bytes
-    }
-}
-
-impl Drop for Secret {
-    fn drop(&mut self) {
-        self.clear();
-    }
-}
-
-/// Zeros over the bytes, written so the compiler keeps them.
-pub fn wipe(b: &mut [u8]) {
-    for x in b.iter_mut() {
-        unsafe { std::ptr::write_volatile(x, 0) };
-    }
-    std::sync::atomic::compiler_fence(std::sync::atomic::Ordering::SeqCst);
-}
-
 /// One message on the stream: its length, then its bytes.
 pub fn send(s: &mut impl Write, msg: &[u8]) -> std::io::Result<()> {
     let n = u32::try_from(msg.len()).map_err(|_| std::io::Error::other("a message too long"))?;
@@ -143,19 +61,6 @@ fn send_secret(s: &mut impl Write, pass: &Secret) -> std::io::Result<()> {
     r
 }
 
-/// How a login ended.
-#[derive(Debug, PartialEq)]
-pub enum Outcome {
-    /// greetd starts the session once the login screen exits.
-    Started,
-    /// The user name or the password is wrong (greetd does not say which).
-    Wrong,
-    /// The account asks for more than one password (a code, a second factor).
-    More,
-    /// Anything else, greetd's words.
-    Failed(String),
-}
-
 fn kind(v: &Value) -> &str {
     v.get("type").and_then(Value::as_str).unwrap_or("")
 }
@@ -176,62 +81,115 @@ fn cancel(s: &mut (impl Read + Write)) {
     }
 }
 
-/// The whole login on one connection: create the session, answer the one
-/// password prompt, start `cmd` with `env`.
-pub fn log_in(s: &mut (impl Read + Write), user: &str, pass: &Secret, cmd: &[String], env: &[String]) -> Outcome {
-    let io = |e: std::io::Error| Outcome::Failed(format!("greetd: {}", e));
-    if let Err(e) = send_json(s, json!({"type": "create_session", "username": user})) {
-        return io(e);
-    }
-    let mut answered = false;
-    loop {
-        let v = match recv(s) {
-            Ok(v) => v,
-            Err(e) => return io(e),
+/// A login on one connection to greetd, kept open across every question the account asks: the password typed on
+/// the form answers PAM's first secret prompt, and any other question is the person's (a code, a second factor).
+/// Nothing starts until greetd says the account is through.
+pub struct Talk<S: Read + Write> {
+    s: S,
+    cmd: Vec<String>,
+    env: Vec<String>,
+    /// The form's password, until PAM's first secret prompt takes it.
+    password: Option<Secret>,
+    /// What PAM said on the way (an expiry warning, a lockout), one line each, for the screen.
+    pub said: Vec<String>,
+}
+
+impl<S: Read + Write> Talk<S> {
+    /// The login begun for `user`: its first turn, a question or the end.
+    pub fn start(s: S, user: &str, password: Secret, cmd: &[String], env: &[String]) -> (Talk<S>, Turn) {
+        let mut t = Talk {
+            s,
+            cmd: cmd.to_vec(),
+            env: env.to_vec(),
+            password: Some(password),
+            said: vec![],
         };
-        match kind(&v) {
-            "success" => break,
-            "auth_message" => match v.get("auth_message_type").and_then(Value::as_str).unwrap_or("") {
-                "secret" if !answered => {
-                    answered = true;
-                    if let Err(e) = send_secret(s, pass) {
-                        return io(e);
+        if let Err(e) = send_json(&mut t.s, json!({"type": "create_session", "username": user})) {
+            return (t, io(e));
+        }
+        let turn = t.run();
+        (t, turn)
+    }
+
+    /// The person's answer to the last question: the next turn.
+    pub fn answer(&mut self, a: &Secret) -> Turn {
+        if let Err(e) = send_secret(&mut self.s, a) {
+            return io(e);
+        }
+        self.run()
+    }
+
+    /// The person stepped back: the session is cancelled, nothing starts.
+    pub fn cancel(&mut self) -> Turn {
+        cancel(&mut self.s);
+        Turn::Cancelled
+    }
+
+    fn run(&mut self) -> Turn {
+        loop {
+            let v = match recv(&mut self.s) {
+                Ok(v) => v,
+                Err(e) => return io(e),
+            };
+            match kind(&v) {
+                "success" => return self.begin(),
+                "auth_message" => {
+                    let text = v.get("auth_message").and_then(Value::as_str).unwrap_or("");
+                    match v.get("auth_message_type").and_then(Value::as_str).unwrap_or("") {
+                        "secret" => match self.password.take() {
+                            Some(p) => {
+                                if let Err(e) = send_secret(&mut self.s, &p) {
+                                    return io(e);
+                                }
+                            }
+                            None => return Turn::Ask { prompt: prompt_words(text), shown: false },
+                        },
+                        "visible" => return Turn::Ask { prompt: prompt_words(text), shown: true },
+                        "info" | "error" => {
+                            self.said.extend(said_words(text));
+                            if let Err(e) = send_json(&mut self.s, json!({"type": "post_auth_message_response", "response": null})) {
+                                return io(e);
+                            }
+                        }
+                        _ => {
+                            cancel(&mut self.s);
+                            return Turn::Failed("greetd asked something this login does not know".into());
+                        }
                     }
                 }
-                "info" | "error" => {
-                    if let Err(e) = send_json(s, json!({"type": "post_auth_message_response", "response": null})) {
-                        return io(e);
+                "error" => {
+                    cancel(&mut self.s);
+                    if v.get("error_type").and_then(Value::as_str) == Some("auth_error") {
+                        return Turn::Wrong;
                     }
+                    return Turn::Failed(words(&v, "description"));
                 }
                 _ => {
-                    cancel(s);
-                    return Outcome::More;
+                    cancel(&mut self.s);
+                    return Turn::Failed("greetd sent an answer this login does not know".into());
                 }
-            },
-            "error" => {
-                cancel(s);
-                if v.get("error_type").and_then(Value::as_str) == Some("auth_error") {
-                    return Outcome::Wrong;
-                }
-                return Outcome::Failed(words(&v, "description"));
-            }
-            _ => {
-                cancel(s);
-                return Outcome::Failed("greetd sent an answer this login does not know".into());
             }
         }
     }
-    if let Err(e) = send_json(s, json!({"type": "start_session", "cmd": cmd, "env": env})) {
-        return io(e);
-    }
-    match recv(s) {
-        Ok(v) if kind(&v) == "success" => Outcome::Started,
-        Ok(v) => {
-            cancel(s);
-            Outcome::Failed(words(&v, "description"))
+
+    /// Through: the session started with the form's command and environment.
+    fn begin(&mut self) -> Turn {
+        if let Err(e) = send_json(&mut self.s, json!({"type": "start_session", "cmd": self.cmd, "env": self.env})) {
+            return io(e);
         }
-        Err(e) => io(e),
+        match recv(&mut self.s) {
+            Ok(v) if kind(&v) == "success" => Turn::Accepted,
+            Ok(v) => {
+                cancel(&mut self.s);
+                Turn::Failed(words(&v, "description"))
+            }
+            Err(e) => io(e),
+        }
     }
+}
+
+fn io(e: std::io::Error) -> Turn {
+    Turn::Failed(format!("greetd: {}", e))
 }
 
 #[cfg(test)]
@@ -252,38 +210,6 @@ mod tests {
         let mut b = (MOST + 1).to_ne_bytes().to_vec();
         b.extend_from_slice(b"{}");
         assert!(recv(&mut &b[..]).is_err());
-    }
-
-    #[test]
-    fn the_secret_takes_characters_off_and_zeroes() {
-        let mut p = Secret::new();
-        for c in "p\u{e4}\"ss".chars() {
-            assert!(p.push(c));
-        }
-        assert_eq!(p.len(), 5);
-        p.pop();
-        assert_eq!(p.expose(), "p\u{e4}\"s".as_bytes());
-        p.pop();
-        p.pop();
-        assert_eq!(p.expose(), "p\u{e4}".as_bytes());
-        let ptr = p.bytes.as_ptr();
-        let cap = p.bytes.capacity();
-        p.clear();
-        assert!(p.is_empty());
-        // the bytes that held the password are zeros now (the buffer was never moved)
-        let raw = unsafe { std::slice::from_raw_parts(ptr, 3) };
-        assert_eq!(raw, &[0, 0, 0]);
-        assert_eq!(p.bytes.capacity(), cap);
-    }
-
-    #[test]
-    fn the_secret_stops_at_its_size() {
-        let mut p = Secret::new();
-        for _ in 0..SECRET_MOST {
-            assert!(p.push('a'));
-        }
-        assert!(!p.push('a'));
-        assert_eq!(p.len(), SECRET_MOST);
     }
 
     #[test]
