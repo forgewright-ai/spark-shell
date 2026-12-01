@@ -1490,6 +1490,111 @@ al_write 1
             for row in result['structuredContent']['rows']['rows']))
         self.assertFalse(any(reply.get('method') == 'notifications/resources/updated' for reply in replies))
 
+    def test_subscriptions_keep_changes_after_ack_and_each_delivery(self):
+        # Hold the watcher before its first probe and at every poll. The
+        # client can then change state in the exact scheduling gaps that
+        # previously lost a notification, without depending on a slow CI host.
+        for section, page in (("notes", ""), ("system", "/running")):
+            for scenario in ("startup", "startup_without_read", "revert", "same_delivery"):
+                with self.subTest(section=section, scenario=scenario), tempfile.TemporaryDirectory(dir=self.home) as folder:
+                    root = Path(folder)
+                    tree = root / "tree"
+                    tree.mkdir()
+                    for entry in REPO.iterdir():
+                        if entry.name == "spark-shell":
+                            shutil.copy2(entry, tree / entry.name)
+                        elif entry.name == "src":
+                            shutil.copytree(entry, tree / entry.name)
+                        elif entry.name != ".git":
+                            (tree / entry.name).symlink_to(entry)
+                    source = tree / "src/mcp.sh"
+                    code = source.read_text()
+                    start, end = code.index("provide_watch() {"), code.index("provide_watch_check() {")
+                    watch = code[start:end].replace('sleep "$_every"', 'subscription_poll_wait')
+                    watch = watch.replace("provide_watch() {", "provide_watch() {\n    _poll=0; subscription_poll_wait\n", 1)
+                    barrier = '''subscription_poll_wait() {
+    _poll=$((_poll + 1)); : > "$HOME/ready.$_poll"
+    while [ ! -f "$HOME/go.$_poll" ]; do sleep 0.01; done
+}
+'''
+                    source.write_text(code[:start] + barrier + watch + code[end:])
+                    for name, function in (("rows.sh", "provide_rows"), ("system.sh", "provide_system_page")):
+                        path = tree / "src" / name
+                        path.write_text(path.read_text().replace(function + "() {",
+                            function + '() {\n    cat "$HOME/snapshot.json"; return\n', 1))
+                    state = root / "snapshot.json"
+                    def change(value):
+                        state.write_text(json.dumps({"title":section,"state":value,"rows":[],"short":[]}))
+                    change("A")
+                    env = dict(self.env, HOME=str(root))
+                    process = subprocess.Popen([str(tree / "spark-shell"), "provide", section], env=env,
+                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+                    messages = queue.Queue()
+                    reader = threading.Thread(target=lambda: [messages.put(json.loads(line)) for line in process.stdout], daemon=True)
+                    reader.start()
+                    uri = "spark-shell://" + section + "/rows" + page
+                    def send(packet):
+                        process.stdin.write(json.dumps(packet) + "\n"); process.stdin.flush()
+                    def receive(predicate):
+                        end = time.monotonic() + 10
+                        while True:
+                            try:
+                                reply = messages.get(timeout=max(.01, end - time.monotonic()))
+                            except queue.Empty:
+                                self.fail("provider did not send the expected reply or resource notification")
+                            if predicate(reply):
+                                return reply
+                            self.assertLess(time.monotonic(), end, "expected protocol reply")
+                    def request(number, method, **params):
+                        send(rpc(number, method, **params))
+                        reply = receive(lambda item: item.get("id") == number)
+                        self.assertNotIn("error", reply)
+                        return reply["result"]
+                    def wait_poll(number):
+                        end = time.monotonic() + 10
+                        while not (root / ("ready." + str(number))).exists() and time.monotonic() < end:
+                            time.sleep(.01)
+                        self.assertTrue((root / ("ready." + str(number))).exists(), "watcher reached its barrier")
+                    def poll(number):
+                        wait_poll(number)
+                        (root / ("go." + str(number))).touch()
+                    def notified():
+                        reply = receive(lambda item: item.get("method") == "notifications/resources/updated")
+                        self.assertEqual(reply["params"]["uri"], uri)
+                    try:
+                        request(0, "initialize", protocolVersion="2025-06-18", capabilities={}, clientInfo={"name":"fixture","version":"1"})
+                        send({"jsonrpc":"2.0","method":"notifications/initialized"})
+                        if scenario != "startup_without_read":
+                            request(1, "resources/read", uri=uri)
+                        request(2, "resources/subscribe", uri=uri)
+                        request(3, "resources/subscribe", uri=uri)  # idempotent
+                        if scenario.startswith("startup"):
+                            change("B")
+                            poll(1); poll(2); notified()
+                        else:
+                            poll(1); poll(2); wait_poll(3)
+                            change("B")
+                            if scenario == "revert":
+                                request(4, "resources/read", uri=uri)
+                                request(6, "ping")  # the dispatcher has committed the delivered baseline
+                                change("A")
+                                poll(3); notified()
+                            else:
+                                poll(3); notified(); wait_poll(4)
+                                change("A")
+                                request(4, "resources/read", uri=uri)  # same bytes, a new delivery
+                                request(6, "ping")  # a reply can precede its baseline promotion by one poll
+                                change("B")
+                                poll(4); notified()
+                        request(5, "resources/unsubscribe", uri=uri)
+                        process.stdin.close()
+                        self.assertEqual(process.wait(timeout=10), 0)
+                    finally:
+                        if process.poll() is None:
+                            process.terminate(); process.wait(timeout=15)
+                        reader.join(timeout=2)
+                        process.stdin.close(); process.stdout.close()
+
     def test_mutation_rows_and_later_calls_share_fresh_configuration(self):
         replies = self.provider('bar', call(1, 'bar_text', size='14'),
             rpc(2, 'resources/read', uri='spark-shell://bar/rows'),

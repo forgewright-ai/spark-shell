@@ -7378,7 +7378,8 @@ ans 1 | jq -r '.result.contents[0].text' | jq -e 'any(.rows[]; .text == "cache-1
     && ok "provide: a palette added is a row of the next read, dark and with its chip: the cache saw its folder change (#196)" || bad "palette cache" "$(head -c 400 "$H/mcp.out")"
 rm -f "$H/.config/spark-shell/themes/cache-196.env"
 : > "$H/mcp.out"
-{ mcp_wire "$(rq 1 resources/subscribe '{"uri":"spark-shell://notes/rows"}')"
+# An unread subscription may send an initial refresh; count changes after a delivered baseline.
+{ mcp_wire "$(rq 0 resources/read '{"uri":"spark-shell://notes/rows"}')" "$(rq 1 resources/subscribe '{"uri":"spark-shell://notes/rows"}')"
   tries=0; until jq -e -s 'any(.id == 1)' "$H/mcp.out" >/dev/null 2>&1; do
       tries=$((tries + 1)); [ "$tries" -lt 300 ] || break; sleep 0.1
   done
@@ -7388,7 +7389,8 @@ rm -f "$H/.config/spark-shell/themes/cache-196.env"
   done
   rq 2 resources/read '{"uri":"spark-shell://notes/rows"}'
   rq 3 resources/unsubscribe '{"uri":"spark-shell://notes/rows"}'; } | SPARK_SHELL_PROVIDE_POLL=1 sh "$SH" provide notes > "$H/mcp.out" 2> "$H/mcp.err"
-ans 1 | jq -e '.result == {} and .error == null' >/dev/null \
+ans 0 | jq -e '.result.contents[0].uri == "spark-shell://notes/rows" and .error == null' >/dev/null \
+    && ans 1 | jq -e '.result == {} and .error == null' >/dev/null \
     && ans 2 | jq -e '.result.contents[0].text | fromjson | any(.rows[]; .id == "notes:open behind-196.md")' >/dev/null \
     && ans 3 | jq -e '.result == {} and .error == null' >/dev/null \
     && jq -e -s '[.[] | select(.method == "notifications/resources/updated") | .params.uri] == ["spark-shell://notes/rows"]' "$H/mcp.out" >/dev/null \
