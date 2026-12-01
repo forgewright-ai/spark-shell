@@ -535,6 +535,7 @@ layout_power() {   # layout_power [lock|suspend|logout|restart|shutdown]
             power_keys ;;
         lock|suspend|logout|restart|shutdown) power_now "$1" || exit 1 ;;
         lock-first) power_lock_first || exit 1 ;;   # the sleep hook's, from outside the desktop
+        sleep-watch) power_sleep_watch ;;   # the session's own, under logind: the lock before a suspend
         *) refuse "power takes lock, suspend, logout, restart or shutdown" ;;
     esac
 }

@@ -39,8 +39,12 @@ power_keys() {   # -> what the power button and lid do
         ! ls "$BAR_PROC"/acpi/button/lid/*/state >/dev/null 2>&1 || echo "closing the lid $(power_words "$(power_logind HandleLidSwitch suspend)")"
     elif pgrep -x acpid >/dev/null 2>&1; then echo "the power button and the lid: acpid decides (/etc/acpi/handler.sh)$([ ! -s "$STATE_DIR/power.sleep" ] || printf ', the desktop locked before a suspend')"; fi
 }
-power_lock_first() {   # from outside (ssh): through sway's socket
+power_lock_first() {   # from outside (ssh, a sleep hook): through sway's socket
     if [ -n "${WAYLAND_DISPLAY:-}" ]; then "$REPO/spark-shell" desktop lock >/dev/null 2>&1; return; fi
+    # a sleep hook's su sets no runtime folder: logind's where it made one, else the one the desktop made itself
+    if [ -z "${XDG_RUNTIME_DIR:-}" ]; then
+        if runtime_private "/run/user/$(id -u)"; then XDG_RUNTIME_DIR=/run/user/$(id -u); export XDG_RUNTIME_DIR; else runtime_dir; fi
+    fi
     _pp=$(wm_pid); [ -n "$_pp" ] || return 0   # no desktop: nothing to lock
     _pk=$(wm_socket_of "$_pp"); [ -S "$_pk" ] || return 1
     wm_exec_at "$_pk" "$REPO/spark-shell desktop lock" >/dev/null 2>&1 || return 1
@@ -93,31 +97,26 @@ power_apply() {   # on desktop's power row: the sudo rule
         ok power "you suspend, restart and shut down from the dialog (/$POWER_SUDOERS)"
     else row todo power "the sudoers file could not be written${root_why:+: $root_why} -- spark-shell on desktop again"; acting=0; fi
 }
-power_sleep_file() {   # one a user: each locks its own desktop, and takes away its own
-    if [ "$(init_shape)" = systemd ]; then printf "usr/lib/systemd/system-sleep/spark-shell-lock-%s" "$(id -un)"
-    else printf "etc/zzz.d/suspend/spark-shell-lock-%s" "$(id -un)"; fi
+power_sleep_file() { printf "etc/zzz.d/suspend/spark-shell-lock-%s" "$(id -un)"; }   # one a user: each locks its own desktop, and takes away its own
+power_sleep_rule() { render_sed "s|@USER@|$(esc "$(id -un)")|g${NL}s|@REPO@|$(esc "$REPO")|g" "$REPO/template/etc/zzz.d/suspend/spark-shell-lock"; }
+power_sleep_here() { [ "$(init_shape)" = runit ] && [ -x "$ROOT/usr/bin/zzz" ] && [ -d "$ROOT/etc/zzz.d/suspend" ]; }   # -> 0 where zzz runs a hook before a suspend (runit, no logind)
+# under logind (systemd, elogind) the session is frozen before the sleep hooks run: the desktop's own watcher locks
+# first, on logind's word that the machine is about to sleep, holding a delay lock until it is locked
+power_sleep_watch() {
+    [ -n "${WAYLAND_DISPLAY:-}" ] || return 0
+    command -v python3 >/dev/null 2>&1 || return 0
+    exec python3 -I "$REPO/lib/sleep_lock.py" "$REPO/spark-shell" desktop lock
 }
-power_sleep_rule() {
-    _psr=etc/zzz.d/suspend/spark-shell-lock; [ "$(init_shape)" != systemd ] || _psr=usr/lib/systemd/system-sleep/spark-shell-lock
-    render_sed "s|@USER@|$(esc "$(id -un)")|g${NL}s|@REPO@|$(esc "$REPO")|g" "$REPO/template/$_psr"
-}
-power_sleep_here() {   # -> 0 where a sleep hook runs before a suspend: zzz's (runit), systemd-sleep's
-    case $(init_shape) in
-        runit) [ -x "$ROOT/usr/bin/zzz" ] && [ -d "$ROOT/etc/zzz.d/suspend" ] ;;
-        systemd) [ -d "$ROOT/usr/lib/systemd/system-sleep" ] ;;
-        *) return 1 ;;
-    esac
-}
-power_sleep_apply() {   # on desktop's lock row: the system's sleep hook locks the desktop first, whatever starts the suspend (a lid, a key, the dialog)
+power_sleep_apply() {   # on desktop's lock row: with no logind a lid or a sleep key suspends through acpid, which tells no session: zzz's own hook locks the desktop first
     power_sleep_here || return 0
     case $(id -un) in *[!A-Za-z0-9._-]*) _pq=no ;; *) root_path_ok "$REPO" && _pq=yes || _pq=no ;; esac
     [ "$_pq" = yes ] || { skip lock "a name with a character a root file does not take: a lid suspends unlocked"; return 0; }
     power_sleep_rule > "$TMP/power.sleep"; _pq=$(cksum < "$TMP/power.sleep")
-    if [ "$(cat "$STATE_DIR/power.sleep" 2>/dev/null)" = "$_pq" ]; then ok lock "the desktop locks before the machine suspends (/$(power_sleep_file))"; return 0; fi
-    need lock "lock the desktop before the machine suspends: /$(power_sleep_file) (sudo)" && seat_root on "the lock" || return 0
+    if [ "$(cat "$STATE_DIR/power.sleep" 2>/dev/null)" = "$_pq" ]; then ok lock "the desktop locks before a lid or a sleep key suspends (/$(power_sleep_file))"; return 0; fi
+    need lock "lock the desktop before a lid or a sleep key suspends: /$(power_sleep_file) (sudo)" && seat_root on "the lock" || return 0
     if root_try "$TMP/power.sleep" "$ROOT/$(power_sleep_file)" 0755; then
         mkdir_private "$STATE_DIR"; printf '%s\n' "$_pq" > "$STATE_DIR/power.sleep"
-        ok lock "the desktop locks before the machine suspends (/$(power_sleep_file))"
+        ok lock "the desktop locks before a lid or a sleep key suspends (/$(power_sleep_file))"
     else row todo lock "the sleep hook could not be written${root_why:+: $root_why} -- spark-shell on desktop again"; acting=0; fi
 }
 power_sleep_off() {   # by the record only

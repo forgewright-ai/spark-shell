@@ -1,8 +1,0 @@
-#!/bin/sh
-# rendered by spark-shell from template/usr/lib/systemd/system-sleep/spark-shell-lock -- spark-shell off desktop removes it
-# systemd runs this as root before a suspend (pre) and after it (post): the
-# desktop of @USER@ is locked first, by that user, ten seconds at most, and the
-# machine sleeps either way.
-[ "${1:-}" = pre ] || exit 0
-timeout 10 su -s /bin/sh -c 'exec "$0" desktop power lock-first' @USER@ @REPO@/spark-shell </dev/null >/dev/null 2>&1
-exit 0

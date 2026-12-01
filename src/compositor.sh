@@ -167,7 +167,7 @@ LOCK_PAM=etc/pam.d/spark-shell-lock
 wm_lock_native() { [ -x "$DIALOG_BIN" ] && [ -f "$ROOT/$LOCK_PAM" ]; }
 wm_lock_here() { wm_lock_native || command -v swaylock >/dev/null 2>&1; }
 wm_lock_procs() {   # -> the pids of this user's locks: swaylock's, and spark-dialog's in its lock mode
-    pgrep -u "$(id -u)" -x swaylock 2>/dev/null
+    pgrep -u "$(id -u)" -x swaylock 2>/dev/null || :   # none: no failure, under set -e
     for _wlq in $(pgrep -u "$(id -u)" -x spark-dialog 2>/dev/null); do
         [ "$(tr '\0' '\n' < "$BAR_PROC/$_wlq/cmdline" 2>/dev/null | sed -n 2p)" != lock ] || printf '%s\n' "$_wlq"
     done
@@ -197,7 +197,7 @@ wm_lock_fallback() {   # -> a lock with no options, when spark-shell's own canno
     if wm_lock_native; then printf "'%s' lock" "$DIALOG_BIN"; else printf 'swaylock -f'; fi
 }
 # the idle watcher: spark-dialog's own on the compositor's idle notifications (an idle inhibitor holds it, as a playing video's);
-# swayidle where no dialog is installed. A suspend is locked first by the system's sleep hook (power_sleep_apply), not by it
+# swayidle where no dialog is installed. A suspend is locked first by the sleep watcher (logind) or zzz's hook (runit), not by it
 wm_idle_cmd() {   # wm_idle_cmd LOCK-LINE IDLE-SECONDS LOCK-SECONDS -> the watcher command; 0 seconds: no timer
     if [ -x "$DIALOG_BIN" ]; then
         [ "$2$3" != 00 ] || { printf 'true'; return 0; }   # no timer: no watcher

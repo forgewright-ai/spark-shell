@@ -335,11 +335,13 @@ bindsym --locked $mod+Escape exec @REPO@/spark-shell desktop lock || @LOCK_FALLB
 # at the lower left, one foot window alone on a workspace named idle, no gaps and no border
 # (fullscreen would be solid). After the lock minutes the lock, as spark-shell
 # desktop display idle|lock N set them (0: never); a key or a move takes the idle screen
-# down. The system's sleep hook (spark-shell on desktop) locks before the machine sleeps.
+# down. Before the machine sleeps the desktop locks: under logind its own watcher, under
+# runit zzz's hook (spark-shell on desktop).
 for_window [app_id="spark-idle"] border none
 workspace idle gaps inner 0
 workspace idle gaps outer 0
 exec @IDLE_EXEC@
+exec @REPO@/spark-shell desktop power sleep-watch
 
 # The notifications: spark-shell's own server keeps them and spark-bar draws them in the right
 # corner by the bar, in the palette. Started here at login; the session bus starts it too when
