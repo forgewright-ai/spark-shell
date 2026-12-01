@@ -89,7 +89,7 @@ want_tools() {   # -> the desktop's tools as one tools/list result: the sections
 want_name_rows() {   # -> TOOL<tab>NAME[<tab>LABEL] per current target; never the theme's words
     for p in $(panel_brief_sections); do
         case $p in
-            theme) ;;
+            theme|passwords) ;;
             layout) { ls -A "$LAYOUTS_DIR" 2>/dev/null; kept_names layout; } | awk '!s[$0]++' | sed 's/^/layout_open	/' ;;
             apps) panel_apps_known | sed 's/^/apps_open	/' ;;
             out|mic) snd_choices "$p" | while IFS="$TAB" read -r _label _default _ref; do

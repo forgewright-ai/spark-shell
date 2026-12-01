@@ -8,6 +8,8 @@ pub mod apps;
 pub mod audit;
 pub mod auth;
 pub mod calendar;
+#[cfg(target_os = "linux")]
+pub mod clip;
 pub mod display;
 pub mod draw;
 pub mod files;

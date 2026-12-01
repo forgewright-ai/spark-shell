@@ -573,8 +573,9 @@ $(art_screens 2>/dev/null)
 EOF
         fi
         export HEX_BG HEX_FG HEX_ACCENT HEX_MUTED HEX_ANSI_1 HEX_ANSI_2 PANEL_BG PANEL_HI PANEL_MUTED PANEL_BAND
-        wm_lock_dialog "$@" || wm_lock_up   # refused, as another locked meanwhile: locked
-        return
+        wm_lock_dialog "$@" || wm_lock_up || return 1   # refused, as another locked meanwhile: locked
+        vault_close   # the keyring with the desktop: the lock's PAM opens it again with the password
+        return 0
     fi
     if wall_there; then set -- --image "$(wall_path)" --scaling fill
         # each screen its own still where one is made, as the desktop shows it: a panel, a portrait, a scene's view, the art fitted; never a loop

@@ -10,7 +10,9 @@ import sys
 import threading
 
 PROTECTED = {"wifi_setup", "wifi_hidden", "bt_pair", "display_keep", "display_back",
-             "system_fix", "system_update", "system_update_system", "system_clean_packages"}
+             "system_fix", "system_update", "system_update_system", "system_clean_packages",
+             "passwords_unlock", "passwords_lock", "passwords_add", "passwords_copy", "passwords_rename",
+             "passwords_change", "passwords_remove"}
 
 
 def session(*messages):

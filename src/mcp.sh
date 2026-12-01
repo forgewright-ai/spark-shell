@@ -400,6 +400,7 @@ EOF
     case $_name in notes_rename|notes_trash|notes_restore) provide_special "$1" provide_notes_step "$1" "$_name" "$_args"; return 0 ;; esac
     case $_name in theme_copy_color|theme_export_palette) provide_special "$1" provide_palette_call "$1" "$_name" "$_args"; return 0 ;; esac
     [ "$sec" != files ] || { provide_special "$1" provide_files_call "$1" "$_name" "$_args"; return 0; }   # files: not the panel's gate
+    [ "$sec" != passwords ] || { provide_special "$1" provide_vault_call "$1" "$_name" "$_args"; return 0; }   # the keyring: its own steps, a person's alone
     provide_special "$1" provide_call_run "$1"
 }
 provide_call_run() {   # native preflight, execution and readback share one monitored lifetime

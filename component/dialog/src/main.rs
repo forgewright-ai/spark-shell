@@ -749,6 +749,7 @@ fn main() {
     match std::env::args().nth(1).as_deref() {
         Some("idle") => spark_dialog::idle::main(),
         Some("lock") => spark_dialog::lock::run::main(),
+        Some("clip") => spark_dialog::clip::main(),
         _ => {}
     }
     let a = match args() {

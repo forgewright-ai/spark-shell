@@ -227,7 +227,7 @@ const WORKSPACE_SAYS: [&str; 13] = [
 ];
 /// Settings: a section each, then Talk and Connections, in this order, under their groups (#137); About is a
 /// row of the system place since v0.153 (a place of the home from v0.114, #136). Appearance first since v0.166.
-pub const SETTINGS: [(&str, &str, &str); 19] = [
+pub const SETTINGS: [(&str, &str, &str); 20] = [
     ("theme", "theme", "palette, wallpaper and text"),
     ("wallpaper", "wallpaper", "the desktop picture"),
     ("display", "display", "screens, brightness, idle and lock"),
@@ -245,9 +245,14 @@ pub const SETTINGS: [(&str, &str, &str); 19] = [
     ("notifications", "notifications", "do not disturb, the last few"),
     ("power", "power", "lock, suspend, restart"),
     ("bat", "battery", "charge"),
+    ("passwords", "passwords", "saved passwords and the keyring"),
     ("talk", "voice input", "click the mic, or off"),
     ("connections", "connections", "tools and the model"),
 ];
+
+/// The sections whose rows are the person's own (A2): the keyring's entries and the accounts. Their rows are shown to the
+/// person and never handed to a model, the semantic search's included; their steps are a person's alone.
+pub const PRIVATE_SECTIONS: [&str; 2] = ["passwords", "accounts"];
 
 /// The group a row of Settings sits under, its heading (#137).
 pub fn setting_group(label: &str) -> &'static str {
@@ -261,6 +266,8 @@ pub fn setting_group(label: &str) -> &'static str {
         "notifications" => "notifications",
         // power and spark since v0.153: system is a place of the home now, and no group of settings shares its name
         "power" | "bat" => "power",
+        // the person's own: what they keep, never a model's to see
+        "passwords" => "security",
         _ => "spark",
     }
 }
@@ -3195,7 +3202,8 @@ impl App {
             out.push((self.found_app(a), format!("{}: {}", a.name, what)));
         }
         for (p, prov) in self.providers.iter().enumerate() {
-            if prov.dead.is_some() || !prov.ready || prov.label == "apps" {
+            // a private section's rows (the keyring's entries, the accounts) never go to a model, nor to its vectors on disk
+            if prov.dead.is_some() || !prov.ready || prov.label == "apps" || PRIVATE_SECTIONS.contains(&prov.label.as_str()) {
                 continue;
             }
             let section = section_name(&prov.label);
