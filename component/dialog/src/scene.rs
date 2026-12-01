@@ -129,6 +129,8 @@ pub enum Target {
     Swatch(crate::picker::Strip, usize),
     /// One of the lit row's own steps, in the actions beside its page (v0.174): its place among its tool and its more.
     Act(usize),
+    /// A key of the secure keypad under a hidden answer (A2).
+    Pad(crate::keypad::Press),
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -639,6 +641,9 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
         Kind::Place => place(app, &mut pen, &g, &items),
         Kind::Calendar => calendar(app, &mut pen, &g, &items),
     }
+    if app.keypad_up() {
+        keypad(app, &mut pen, &g);
+    }
     if app.trial_card().is_some() {
         card::draw(app, &mut pen, &g);
     } else if g.status {
@@ -652,6 +657,54 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
     scene.pictures = pen.pictures;
     scene.map = pen.map;
     scene
+}
+
+/// The secure keypad over the body, under the line, in the panel's ground (A2): each key a target of its own.
+fn keypad(app: &App, pen: &mut Pen, g: &Geo) {
+    use crate::keypad;
+    let (kw, kh) = keypad::size();
+    let pad = 2.0 * pen.m.cw;
+    let x = ((g.w - kw) / 2.0).max(g.inset).round();
+    let y = (g.top + pen.m.ch).round();
+    pen.steps.push(Step::Fill {
+        x: x - pad,
+        y: y - pad,
+        w: kw + 2.0 * pad,
+        h: kh + 2.0 * pad,
+        color: pen.t.panel,
+    });
+    for (bx, by, bw, bh, k) in keypad::boxes(app.keypad.layer, "enter", x, y) {
+        pen.steps.push(Step::Fill {
+            x: bx,
+            y: by,
+            w: bw,
+            h: bh,
+            color: pen.t.lit,
+        });
+        let tw = k.label.chars().count() as f64 * pen.m.cw;
+        let action = k.press == keypad::Press::Enter;
+        pen.steps.push(Step::Text {
+            x: (bx + (bw - tw) / 2.0).round(),
+            y: (by + (bh - pen.m.ch) / 2.0).round(),
+            text: k.label.into(),
+            size: crate::draw::Size::Main,
+            color: if action {
+                pen.t.accent
+            } else if k.label.chars().count() > 1 {
+                pen.t.muted
+            } else {
+                pen.t.ink
+            },
+            bold: action,
+        });
+        pen.hits.push(Hit {
+            x: bx,
+            y: by,
+            w: bw,
+            h: bh,
+            target: Target::Pad(k.press),
+        });
+    }
 }
 
 // ---------------------------------------------------------------- the line

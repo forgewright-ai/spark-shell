@@ -5,6 +5,7 @@
 //! so all of it is tested without either.
 
 use crate::auth::Turn;
+use crate::keypad::{Keypad, Press};
 use crate::scrub::{cut, scrub};
 use crate::secret::Secret;
 use ratatui::crossterm::event::{KeyCode, KeyModifiers};
@@ -107,6 +108,8 @@ pub struct Login {
     /// The answer is drawn as typed (a code), not as dots.
     pub shown: bool,
     pub answer: Secret,
+    /// The secure keypad: up once the password or the answer field is tapped or clicked, for a touchscreen alone.
+    pub keypad: Keypad,
 }
 
 pub const WRONG: &str = "Wrong user name or password.";
@@ -132,6 +135,7 @@ impl Login {
             question: String::new(),
             shown: false,
             answer: Secret::new(),
+            keypad: Keypad::default(),
         }
     }
 
@@ -212,11 +216,31 @@ impl Login {
         None
     }
 
+    /// A key of the keypad: a layer key changes the keypad, the rest type into the password or the answer as the
+    /// keyboard's keys do.
+    pub fn press(&mut self, p: Press) -> Option<Action> {
+        if self.busy.is_some() {
+            return None;
+        }
+        if self.view == View::Form {
+            self.field = Field::Password;
+        }
+        match self.keypad.press(p)? {
+            Press::Char(c) => self.key(Key::Char(c)),
+            Press::Delete => self.key(Key::Backspace),
+            Press::Enter => self.key(Key::Enter),
+            Press::Shift | Press::Symbols => None,
+        }
+    }
+
     /// A click: a field takes the focus, a session is picked (and its row
-    /// the focus), a key chip does what its key does.
+    /// the focus), a key chip does what its key does. A click on the password or the answer brings the keypad.
     pub fn click(&mut self, s: Spot) -> Option<Action> {
         if self.busy.is_some() {
             return None;
+        }
+        if matches!(s, Spot::Focus(Field::Password)) || (self.view == View::Ask && matches!(s, Spot::Focus(_))) {
+            self.keypad.shown = true;
         }
         match s {
             Spot::Press(k) => return self.key(k),
@@ -574,6 +598,23 @@ mod tests {
         assert!(l.takes_paste());
         assert!(!l.turn(Turn::Wrong, &["Account locked for 10 minutes".into()]));
         assert_eq!(l.note, Some(Note::Wrong("Account locked for 10 minutes".into())), "PAM's own words win");
+    }
+
+    #[test]
+    fn the_keypad_comes_with_a_click_on_the_password_and_types_into_it() {
+        let mut l = Login::new("void", "Void Linux");
+        typed(&mut l, "w");
+        assert!(!l.keypad.shown);
+        l.click(Spot::Focus(Field::Password));
+        assert!(l.keypad.shown, "a tap on the password brings the keypad");
+        l.press(Press::Shift);
+        l.press(Press::Char('P'));
+        l.press(Press::Char('w'));
+        l.press(Press::Symbols);
+        l.press(Press::Char('!'));
+        assert_eq!(l.password.expose(), b"Pw!");
+        assert_eq!(l.press(Press::Enter), Some(Action::LogIn));
+        assert_eq!(l.press(Press::Char('x')), None, "the keypad waits while the login runs");
     }
 
     #[test]

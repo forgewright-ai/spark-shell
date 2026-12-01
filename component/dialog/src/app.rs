@@ -1007,6 +1007,9 @@ pub struct App {
     pub name_lit: Option<String>,
     /// The color being picked for a step that asks for one (v0.172): its strips stand in place of the page.
     pub picker: Option<crate::picker::Picker>,
+    /// The secure keypad under a hidden answer (A2): up once the line is tapped or clicked, for a person with a
+    /// touchscreen alone; each question starts without it.
+    pub keypad: crate::keypad::Keypad,
     /// Requests from this window only. Forms and confirmations never enter here.
     prompt_history: VecDeque<String>,
     history_at: Option<usize>,
@@ -1226,6 +1229,7 @@ impl App {
             cursor: 0,
             name_lit: None,
             picker: None,
+            keypad: crate::keypad::Keypad::default(),
             left_rows: None,
             prompt_history: VecDeque::new(),
             history_at: None,
@@ -4275,7 +4279,30 @@ impl App {
 
     /// Pasted text goes into the draft as it is, its lines kept: a newline in it never sends. Where the
     /// prompt takes one line, the lines are joined by spaces.
+    /// Whether the keypad stands under the line now: a hidden answer is asked, and the line was tapped.
+    pub fn keypad_up(&self) -> bool {
+        self.keypad.shown && matches!(self.mode, Mode::Ask { masked: true, .. })
+    }
+
+    /// A key of the keypad: a layer key changes the keypad, a letter types as the keyboard's does, del and the action
+    /// key are Backspace and Enter.
+    pub fn pad_press(&mut self, p: crate::keypad::Press) {
+        use crate::keypad::Press;
+        match self.keypad.press(p) {
+            Some(Press::Char(c)) => self.typed(c),
+            Some(Press::Delete) => self.hint_key(HintKey::Backspace),
+            Some(Press::Enter) => self.hint_key(HintKey::Enter),
+            _ => {}
+        }
+    }
+
     pub fn paste(&mut self, text: &str) {
+        // a hidden answer (a password, a code) is typed by hand: no paste lands in it, from the clipboard or the
+        // pointer's selection (A2)
+        if matches!(self.mode, Mode::Ask { masked: true, .. } | Mode::Pair { .. }) {
+            self.refuse("a password is typed, not pasted");
+            return;
+        }
         let plain = self.plain_text_input();
         let one = self.mode != Mode::Normal && !plain;
         let t: String = text
@@ -4388,6 +4415,10 @@ impl App {
 
     /// A click in the prompt keeps an explicit row as the request's target.
     pub fn focus_prompt(&mut self) {
+        // a tap on the line of a hidden answer brings the keypad: a finger alone types the password
+        if matches!(self.mode, Mode::Ask { masked: true, .. }) {
+            self.keypad.shown = true;
+        }
         self.name_lit = None;
         self.remember_target();
         self.in_list = false;
@@ -6666,6 +6697,7 @@ impl App {
             let name = self.current_name(step.prov, &step.call);
             // a color is picked: the strips open on the color the row has now, the theme's other colors beside them
             self.picker = color.then(|| self.picker_for(step.prov, &step.call));
+            self.keypad = crate::keypad::Keypad::default();
             self.mode = Mode::Ask { step, field, masked };
             // the prompt takes the keys, and the row asked from stays lit under it
             self.list_keys = false;

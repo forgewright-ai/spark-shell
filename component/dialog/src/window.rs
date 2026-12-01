@@ -26,6 +26,7 @@ use smithay_client_toolkit::reexports::protocols::wp::primary_selection::zv1::cl
 use smithay_client_toolkit::registry::{ProvidesRegistryState, RegistryState};
 use smithay_client_toolkit::seat::pointer::cursor_shape::CursorShapeManager;
 use smithay_client_toolkit::seat::pointer::{PointerEvent, PointerEventKind, PointerHandler};
+use smithay_client_toolkit::seat::touch::TouchHandler;
 use smithay_client_toolkit::seat::{Capability, SeatHandler, SeatState};
 use smithay_client_toolkit::shell::xdg::window::{Window, WindowConfigure, WindowDecorations, WindowHandler};
 use smithay_client_toolkit::shell::xdg::XdgShell;
@@ -46,6 +47,7 @@ use wayland_client::protocol::wl_pointer::WlPointer;
 use wayland_client::protocol::wl_seat::WlSeat;
 use wayland_client::protocol::wl_shm;
 use wayland_client::protocol::wl_surface::WlSurface;
+use wayland_client::protocol::wl_touch::WlTouch;
 use wayland_client::{ConnectError, Connection, QueueHandle, WEnum};
 
 const BTN_LEFT: u32 = 0x110;
@@ -281,6 +283,9 @@ struct State {
     /// The compositor's repeat: keys a second, and the wait before the first.
     rate: (i32, i32),
     pointer: Option<Ptr>,
+    /// The touchscreen, and the finger that acts as the left button: the first one down, until it lifts.
+    touch: Option<WlTouch>,
+    finger: Option<i32>,
     shape: Shape,
     /// The cell the pointer was last said at, the left button held, the wheel's scroll not yet a step.
     at: Option<(u16, u16)>,
@@ -385,6 +390,8 @@ impl State {
             repeat: None,
             rate: (25, 600),
             pointer: None,
+            touch: None,
+            finger: None,
             shape: Shape::Default,
             at: None,
             at_px: (-1.0, -1.0),
@@ -697,6 +704,9 @@ impl SeatHandler for State {
         if capability == Capability::Keyboard && self.keyboard.is_none() {
             self.keyboard = Some(seat.get_keyboard(qh, KeyData));
         }
+        if capability == Capability::Touch && self.touch.is_none() {
+            self.touch = self.seats.get_touch(qh, &seat).ok();
+        }
         if self.clipboard_device.is_none() {
             self.clipboard_device = self.clipboard.as_ref().map(|m| m.get_data_device(qh, &seat));
         }
@@ -708,6 +718,10 @@ impl SeatHandler for State {
     fn remove_capability(&mut self, _: &Connection, _: &QueueHandle<Self>, _: WlSeat, capability: Capability) {
         match capability {
             Capability::Pointer => self.pointer = None,
+            Capability::Touch => {
+                self.touch = None;
+                self.finger = None;
+            }
             Capability::Keyboard => {
                 self.stop_repeat();
                 if let Some(k) = self.keyboard.take() {
@@ -789,6 +803,67 @@ impl PointerHandler for State {
                 }
                 _ => {}
             }
+        }
+    }
+}
+
+/// A finger on the window is the left button (A2): down, a drag that scrolls a list past its slop as a finger
+/// does, up; a second finger meanwhile is no button. The dialog's loop tells a tap from a drag as it does a click.
+impl TouchHandler for State {
+    fn down(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlTouch, _: u32, _: u32, surface: WlSurface, id: i32, p: (f64, f64)) {
+        if &surface != self.window.wl_surface() || self.finger.is_some() {
+            return;
+        }
+        self.finger = Some(id);
+        let cell = self.font.cell;
+        let at = input::cell(p.0, p.1, (cell.w, cell.h), self.grid);
+        self.at_px = p;
+        (self.send)(Out::At(p.0, p.1));
+        self.at = Some(at);
+        self.held.press(true);
+        self.say(Event::Mouse(MouseEvent {
+            kind: MouseEventKind::Down(MouseButton::Left),
+            column: at.0,
+            row: at.1,
+            modifiers: KeyModifiers::NONE,
+        }));
+    }
+    fn up(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlTouch, _: u32, _: u32, id: i32) {
+        if self.finger != Some(id) {
+            return;
+        }
+        self.finger = None;
+        self.held.release(true);
+        let at = self.at.unwrap_or((0, 0));
+        self.say(Event::Mouse(MouseEvent {
+            kind: MouseEventKind::Up(MouseButton::Left),
+            column: at.0,
+            row: at.1,
+            modifiers: KeyModifiers::NONE,
+        }));
+    }
+    fn motion(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlTouch, _: u32, id: i32, p: (f64, f64)) {
+        if self.finger != Some(id) {
+            return;
+        }
+        let cell = self.font.cell;
+        let at = input::cell(p.0, p.1, (cell.w, cell.h), self.grid);
+        self.at_px = p;
+        (self.send)(Out::At(p.0, p.1));
+        self.at = Some(at);
+        self.say(Event::Mouse(MouseEvent {
+            kind: MouseEventKind::Drag(MouseButton::Left),
+            column: at.0,
+            row: at.1,
+            modifiers: KeyModifiers::NONE,
+        }));
+    }
+    fn shape(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlTouch, _: i32, _: f64, _: f64) {}
+    fn orientation(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlTouch, _: i32, _: f64) {}
+    fn cancel(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlTouch) {
+        // the compositor took the touch (a gesture): no click comes of it
+        if self.finger.take().is_some() {
+            self.held.leave();
         }
     }
 }

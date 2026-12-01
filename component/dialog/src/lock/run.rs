@@ -351,7 +351,12 @@ impl State {
         let a = match hit {
             Some(Hit::Pad(p)) => self.model.press(p),
             Some(Hit::Key(k)) => self.model.key(k),
-            Some(Hit::Field) | None => None,
+            // a click or a tap on the field brings the keypad
+            Some(Hit::Field) => {
+                self.model.touched();
+                None
+            }
+            None => None,
         };
         self.act(a);
     }

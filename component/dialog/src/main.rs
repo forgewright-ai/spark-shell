@@ -684,6 +684,7 @@ fn act(app: &mut App, target: scene::Target) {
         scene::Target::Key(key) => app.hint_key(key),
         scene::Target::Chip(c) => app.chip(c),
         scene::Target::Prompt => app.focus_prompt(),
+        scene::Target::Pad(p) => app.pad_press(p),
         scene::Target::Undo => app.undo_now(),
         scene::Target::Head(label) => app.apps_heading(&label),
         scene::Target::Home => app.go_home(),

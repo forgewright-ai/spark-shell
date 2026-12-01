@@ -5,6 +5,7 @@
 
 use crate::draw::{rows_steps, tones, Cell, Step};
 use crate::grid::{Buffer, Color, Modifier, Rect, Style};
+use crate::keypad::{self, Press};
 use crate::login::{Field, Key, Login, Note, Power, Session, Spot, View};
 use crate::palette::Palette;
 use crate::scrub::{cells, cut};
@@ -255,6 +256,22 @@ pub fn draw(l: &Login, pal: &Palette, clock: &str, buf: &mut Buffer) {
     p.keys(power_row, &power(l), POWER_GAP);
 }
 
+/// The keypad's word for its action key, and where its corner stands on a screen `h` pixels tall: under the hint.
+pub const PAD_ENTER: &str = "enter";
+pub fn pad_at(cell: Cell, h: f64) -> (f64, f64) {
+    let (r0, _, _) = rows(rows_in(h, cell));
+    (COL as f64 * cell.w, (r0 + 15) as f64 * cell.h)
+}
+
+/// The keypad's key under the pixel (x, y), while it is up.
+pub fn pad_hit(l: &Login, cell: Cell, h: f64, x: f64, y: f64) -> Option<Press> {
+    if !l.keypad.shown {
+        return None;
+    }
+    let (px, py) = pad_at(cell, h);
+    keypad::hit(l.keypad.layer, PAD_ENTER, px, py, x, y)
+}
+
 /// The strip as drawing steps, for a window of the login screen's own `h` pixels tall: the strip's ground down to the
 /// window's last pixel, past the last whole row, then the grid's boxes and symbols. Right of the strip nothing is drawn.
 pub fn steps(l: &Login, pal: &Palette, clock: &str, cell: Cell, h: f64) -> Vec<Step> {
@@ -270,6 +287,10 @@ pub fn steps(l: &Login, pal: &Palette, clock: &str, cell: Cell, h: f64) -> Vec<S
         color: t.ground,
     }];
     out.extend(rows_steps(&buf, cell, &t, 0, rows));
+    if l.keypad.shown && l.view != View::Confirm(Power::Restart) && l.view != View::Confirm(Power::Shutdown) {
+        let (px, py) = pad_at(cell, h);
+        out.extend(keypad::steps(l.keypad, PAD_ENTER, pal, cell, px, py));
+    }
     out
 }
 

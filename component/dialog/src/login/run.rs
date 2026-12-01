@@ -99,6 +99,9 @@ enum Ev {
     Spark(bool),
     /// The login's next turn, with what PAM said on the way.
     Turn(Turn, Vec<String>),
+    /// Where the pointer or a finger is, in pixels, said before its click.
+    #[cfg(target_os = "linux")]
+    At(f64, f64),
     PowerFailed(Power, String),
 }
 
@@ -246,6 +249,15 @@ impl Face {
         }
     }
 
+    /// The window's cell and height in pixels, where it is a window of its own: the keypad is placed by them.
+    fn pixels(&self) -> Option<(spark_dialog::draw::Cell, f64)> {
+        match self {
+            #[cfg(target_os = "linux")]
+            Face::Own(w) => Some((w.handle.cell, w.height())),
+            Face::Term(_) => None,
+        }
+    }
+
     /// The face's size in cells, for a click.
     fn cells(&self) -> (u16, u16) {
         match self {
@@ -297,7 +309,8 @@ mod own {
                     Out::Pixels(w, h) => Ev::Px(w, h),
                     Out::Font(cell, ..) => Ev::Font(cell),
                     Out::Gone => Ev::Gone,
-                    Out::At(..) | Out::Drawn => return,
+                    Out::At(x, y) => Ev::At(x, y),
+                    Out::Drawn => return,
                 });
             })?;
             handle.frame_clear(vec![]);
@@ -312,6 +325,10 @@ mod own {
 
         pub fn settle(&mut self) -> bool {
             !std::mem::replace(&mut self.settled, true)
+        }
+
+        pub fn height(&self) -> f64 {
+            self.px.1 as f64
         }
 
         pub fn cells(&self) -> (u16, u16) {
@@ -408,6 +425,9 @@ pub fn main() {
     let mut dirty = true;
     // the login on its way: where the person's answers to the account's questions go (None: cancel)
     let mut talk: Option<mpsc::Sender<Option<Secret>>> = None;
+    // where the pointer or a finger last was, in the window's pixels: a keypad's key is found by it
+    #[allow(unused_mut)]
+    let mut at_px: Option<(f64, f64)> = None;
     let mut last_clock = String::new();
     while code.is_none() {
         let now = clock();
@@ -435,6 +455,8 @@ pub fn main() {
             }
             #[cfg(target_os = "linux")]
             Ev::Gone => code = Some(WINDOW_GONE),
+            #[cfg(target_os = "linux")]
+            Ev::At(x, y) => at_px = Some((x, y)),
             Ev::Spark(r) => {
                 dirty |= l.spark != Some(r);
                 l.spark = Some(r);
@@ -463,9 +485,18 @@ pub fn main() {
                         l.key(key)
                     }
                     Event::Mouse(m) if m.kind == MouseEventKind::Down(MouseButton::Left) => {
-                        let (w, h) = face.cells();
-                        let Some(s) = login_ui::spot(&l, w, h, m.column, m.row) else { continue };
-                        l.click(s)
+                        // a key of the keypad, by its pixel, in a window of the screen's own
+                        let pad = match (at_px, face.pixels()) {
+                            (Some((x, y)), Some((cell, hp))) => login_ui::pad_hit(&l, cell, hp, x, y),
+                            _ => None,
+                        };
+                        if let Some(p) = pad {
+                            l.press(p)
+                        } else {
+                            let (w, h) = face.cells();
+                            let Some(s) = login_ui::spot(&l, w, h, m.column, m.row) else { continue };
+                            l.click(s)
+                        }
                     }
                     _ => continue,
                 };
