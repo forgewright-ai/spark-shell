@@ -169,8 +169,16 @@ pub fn plain(schema: &Value, args: &Map<String, Value>) -> Map<String, Value> {
 pub const CREDENTIAL_WORDS: &[&str] = &["password", "passphrase", "psk", "token", "secret", "pin", "code"];
 
 pub fn secret(name: &str, prop: Option<&Value>) -> bool {
+    fn annotated(prop: &Value, depth: usize) -> bool {
+        depth > 12
+            || prop.get("format").and_then(Value::as_str) == Some("password")
+            || prop
+                .get("anyOf")
+                .and_then(Value::as_array)
+                .is_some_and(|choices| choices.iter().any(|choice| annotated(choice, depth + 1)))
+    }
     let n = name.to_ascii_lowercase();
-    prop.and_then(|p| p.get("format")).and_then(Value::as_str) == Some("password") || CREDENTIAL_WORDS.iter().any(|w| n.contains(w))
+    prop.is_some_and(|prop| annotated(prop, 0)) || CREDENTIAL_WORDS.iter().any(|w| n.contains(w))
 }
 
 /// A provider result stays local if it carries a named credential. Keep
@@ -221,8 +229,16 @@ pub fn result_privacy(schema: Option<&Value>, result: &Value) -> ResultPrivacy {
             return;
         }
         *left -= 1;
-        let marked = marked || schema.and_then(|s| s.get("format")).and_then(Value::as_str) == Some("password");
+        let marked = marked || secret("", schema);
         found.private |= marked;
+        if let Some(choices) = schema.and_then(|s| s.get("anyOf")).and_then(Value::as_array) {
+            for choice in choices {
+                scan(value, Some(choice), marked, depth + 1, left, found);
+                if found.incomplete {
+                    return;
+                }
+            }
+        }
         match value {
             Value::Object(object) => {
                 for (key, value) in object {
@@ -656,6 +672,24 @@ mod tests {
 
 #[cfg(test)]
 mod path_tests {
+    #[test]
+    fn supported_schema_alternatives_cannot_remove_credential_privacy() {
+        for field in [
+            json!({"type":"string", "anyOf":[{"type":"string","format":"password"}]}),
+            json!({"type":"object","anyOf":[{"type":"object","properties":{"entry":{"type":"string","format":"password"}}}]}),
+        ] {
+            let value = if field["type"] == "string" {
+                json!("synthetic-output-credential")
+            } else {
+                json!({"entry":"synthetic-output-credential"})
+            };
+            assert!(result_ok(&field, &value).is_ok());
+            let privacy = result_privacy(Some(&field), &value);
+            assert!(privacy.private && !privacy.text_safe("synthetic-output-credential"));
+        }
+        assert!(secret("entry", Some(&json!({"anyOf":[{"type":"string","format":"password"}]}))));
+    }
+
     #[test]
     fn echoed_input_credentials_stay_private_after_json_escaping() {
         let secret = "synthetic-\"quoted\\value";

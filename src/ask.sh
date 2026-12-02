@@ -168,7 +168,9 @@ want_steps() {   # want_steps WORDS -> $TMP/plan from spark steps; exit 1 when s
     jq -e '.steps | arrays' "$TMP/want.json" >/dev/null 2>&1 || { want_put no "$PANEL_CROSS the answer was not steps for the panel"; return 1; }
     if jq -e --slurpfile catalog "$TMP/want.tools" '
         def private($schema; $depth):
+            . as $value |
             if $depth > 12 or $schema.format == "password" then true
+            elif any($schema.anyOf[]?; . as $choice | $value | private($choice; $depth + 1)) then true
             elif type == "object" then any(to_entries[];
                 (.key | test("password|passphrase|psk|token|secret|pin|code"; "i")) or
                 (.key as $key | .value | private($schema.properties[$key]; $depth + 1)))

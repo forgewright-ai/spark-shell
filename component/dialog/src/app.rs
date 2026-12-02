@@ -7256,7 +7256,7 @@ impl App {
     /// The step that takes a step back, where its answer carries one and no credential with it: Undo at the end of the
     /// reply row, after the receipt, or alone for a click.
     fn offer_undo(&mut self, idx: usize, line: &str, sc: &Value, privacy: &gate::ResultPrivacy) {
-        let Some(u) = sc.get("undo") else { return };
+        let Some(u) = sc.get("undo").filter(|u| privacy.value_safe(u)) else { return };
         let (Some(name), Some(args)) = (u.get("name").and_then(Value::as_str), u.get("arguments").and_then(Value::as_object)) else {
             return;
         };

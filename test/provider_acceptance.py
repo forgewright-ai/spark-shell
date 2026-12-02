@@ -1060,7 +1060,7 @@ scrub_text() { cat; }
 cut_chars() { cut -c "1-$1"; }
 panel_facts() { echo 'synthetic desktop'; }
 action_tool() { return 1; }
-want_tools() { printf '%s\n' '{"tools":[{"name":"mic_mute"},{"name":"out_level","inputSchema":{"properties":{"entry":{"type":"string","format":"password"}}}},{"name":"out_use"},{"name":"mic_use"},{"name":"apps_open"},{"name":"window_focus"}]}'; }
+want_tools() { printf '%s\n' '{"tools":[{"name":"mic_mute"},{"name":"out_level","inputSchema":{"properties":{"entry":{"type":"string","format":"password"},"alternative":{"type":"string","anyOf":[{"type":"string","format":"password"}]}}}},{"name":"out_use"},{"name":"mic_use"},{"name":"apps_open"},{"name":"window_focus"}]}'; }
 tool_args_bad() { :; }
 want_name_rows() { printf 'out_use\tUSB Headset A\nout_use\tUSB Headset B\nmic_use\tUSB Mic A\nmic_use\tUSB Mic B\napps_open\tEditor A\napps_open\tEditor B\nwindow_focus\t101\tEditor\nwindow_focus\t202\tEditor\n'; }
 spark_bin() { echo "$HOME/model"; }
@@ -1103,7 +1103,7 @@ cat "$TMP/plan"
             return [line.split("\x1f") for line in result.stdout.splitlines()]
 
     def test_model_credentials_refuse_the_whole_plan_without_echoing_them(self):
-        for field in ('password', 'passphrase', 'psk', 'token', 'secret', 'pin', 'code', 'entry'):
+        for field in ('password', 'passphrase', 'psk', 'token', 'secret', 'pin', 'code', 'entry', 'alternative'):
             with self.subTest(field=field):
                 reply = dict(answer='synthetic-sensitive-value', refused=['synthetic-sensitive-value'], steps=[
                     dict(name='mic_mute', arguments={}),

@@ -4105,7 +4105,11 @@ fn native_tool_refresh_cannot_downgrade_a_credential_in_a_form_proposal_or_resul
                         &request["id"],
                         json!({"content":[],"isError":false,
                     "structuredContent":{"receipt":"synthetic-human-secret", "rows":{"title":"synthetic-human-secret",
-                        "rows":[{"id":"echo","text":"synthetic-human-secret"}]}}}),
+                        "rows":[{"id":"echo","text":"synthetic-human-secret"}]},
+                        "trial":{"said":"recovery","seconds":15,
+                            "keep":{"name":"wifi_forget","arguments":{"name":"synthetic-human-secret"}},
+                            "back":{"name":"wifi_forget","arguments":{"name":"synthetic-human-secret"}}},
+                        "undo":{"name":"wifi_disconnect","arguments":{"synthetic-human-secret":"public"}}}}),
                     ),
                 ));
                 let public = json!({"name":"home"}).as_object().unwrap().clone();
@@ -4115,6 +4119,10 @@ fn native_tool_refresh_cannot_downgrade_a_credential_in_a_form_proposal_or_resul
                     .lines()
                     .any(|line| line.ends_with(&format!("\tmodel\twifi\twifi_connect\t{digest}\tdone"))));
                 assert_eq!(app.providers[0].rows.rows[0].id, "home", "private returned rows stay out of the UI and planner");
+                assert!(
+                    app.undo.is_none() && app.trial_card().is_none(),
+                    "private recovery arguments cannot become future operations"
+                );
             } else {
                 app.enter();
                 assert!(dispatched.lock().unwrap().is_empty(), "changed operation must never execute");

@@ -219,7 +219,7 @@ impl App {
     /// What a step that was done says of a trial: its own, whose card stands until it is kept, put back, or goes back
     /// by itself, its words held to what may be said as a receipt's are; or the verified end of the one shown.
     pub(crate) fn trial_take(&mut self, prov: usize, tool: &str, result: &Value, privacy: &ResultPrivacy, now: Instant) {
-        if let Some(t) = Trial::read(result, prov, now).filter(|t| privacy.text_safe(&t.said)) {
+        if let Some(t) = Trial::read(result, prov, now).filter(|_| result.get("trial").is_some_and(|trial| privacy.value_safe(trial))) {
             self.display.left = t.left(now);
             self.display.ending = None;
             self.display.trial = Some(t);
