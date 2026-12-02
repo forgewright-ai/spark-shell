@@ -80,13 +80,6 @@ wifi_connected() {   # -> the network in use, or nothing
         wpa_cli) wpa_cli -i "$(wifi_if)" status 2>/dev/null | sed -n 's/^ssid=//p' | sed -n 1p ;;
     esac | scrub_text   # a network's name is anyone's words: no escape reaches a screen
 }
-wifi_known() {   # -> ID<tab>NAME per saved network (ID is the native UUID for nmcli, a name for iwctl, a number for wpa_cli)
-    case $(wifi_tool) in
-        nmcli) nmcli -t -e yes -f UUID,NAME,TYPE con show 2>/dev/null | awk -F: -v OFS=: '$NF ~ /wireless/ { id=$1; $1=""; $NF=""; sub(/^:/, ""); sub(/:$/, ""); gsub(/\\:/, ":"); print id "\t" $0 }' ;;
-        iwctl) iwctl known-networks list 2>/dev/null | wifi_strip | awk 'NR > 4 && NF >= 3 { n = ""; for (i = 1; i <= NF - 3; i++) n = n (n == "" ? "" : " ") $i; if (n != "") print n "\t" n }' ;;
-        wpa_cli) wpa_cli -i "$(wifi_if)" list_networks 2>/dev/null | awk -F '\t' 'NR > 1 && $2 != "" { print $1 "\t" $2 }' ;;
-    esac | scrub_text
-}
 wifi_scan() {   # -> NAME<tab>LEVEL<tab>SECURED per network around, strongest first; kept for a minute, a thin scan for ten seconds
     panel_cache wifi.scan 60 wifi_scan_now | tee "$TMP/wifi.last"
     [ "$(grep -c '' "$TMP/wifi.last")" -ge 2 ] || panel_age wifi.scan 50
@@ -102,7 +95,6 @@ wifi_scan_now() {
             | while IFS="$TAB" read -r n dbm sec; do printf '%s\t%s\t%s\n' "$n" "$(wifi_level "$dbm")" "$sec"; done ;;
     esac | awk -F '\t' '!seen[$1]++ || $2 > best[$1] { best[$1] = $2; sec[$1] = $3 } END { for (n in best) print n "\t" best[n] "\t" sec[n] }' | scrub_text | sort -t "$TAB" -k2,2nr -k1,1
 }
-wifi_known_id() { wifi_known | LOWER=$(panel_lower "$1") awk -F '\t' 'tolower($2) == ENVIRON["LOWER"] {id=$1; n++} END {if (n == 1) print id; else if (n > 1) exit 2}'; }   # wifi_known_id NAME -> its handle, or nothing
 wifi_profiles() { python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" list; }
 wifi_is_ref() {   # profile references cannot be confused with a valid 32-byte SSID
     case $1 in wifi:*) _wr=${1#wifi:}; [ "${#_wr}" = 64 ] || return 1; case $_wr in *[!a-f0-9]*) return 1 ;; esac ;; *) return 1 ;; esac
