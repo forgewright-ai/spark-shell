@@ -377,7 +377,7 @@ elif name=="wpa_cli":
     elif a==["status"]:
         if (r/"selected").exists(): print("ssid=hidden cafe\\nwpa_state=COMPLETED")
     elif a==["add_network"]: print(2)
-    elif a[:1]==["select_network"]: (r/"selected").touch(); print("OK")
+    elif a==["reassociate"]: (r/"selected").touch(); print("OK")
     else: print("OK")
 '''
                 for name in ("nmcli", "iwctl", "wpa_cli", "wpa_passphrase"):
@@ -400,6 +400,8 @@ elif name=="wpa_cli":
                 self.assertNotIn("a" * 64, argv + out.stdout + out.stderr)
                 if backend == "wpa_cli":
                     self.assertNotIn('"iwctl"', argv)
+                    self.assertNotIn('"select_network"', argv)
+                    self.assertNotIn('"enable_network", "all"', argv)
                     self.assertEqual((root / "wire").read_text(), "set_network 2 psk " + "a" * 64 + "\n")
                     self.assertIn('"scan_ssid", "1"', argv)
                 else:

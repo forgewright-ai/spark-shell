@@ -442,6 +442,8 @@ def pair(address, folder=None, adapter=None, owner=None, expected=None, bus_id=N
         paired = dbus.Interface(bus.get_object(destination, target), "org.freedesktop.DBus.Properties").Get("org.bluez.Device1", "Paired")
         if not paired:
             raise Rejected("the native device did not report a completed pairing")
+        if outcome["cancelled"]:
+            raise DeviceFailure("the device paired; cancellation stopped trust and connection", "partial")
         if expected is not None:
             # LE privacy may resolve a random connection address to the bonded
             # identity. Only the successful native Pair transaction on this path
@@ -455,7 +457,11 @@ def pair(address, folder=None, adapter=None, owner=None, expected=None, bus_id=N
             if (len(matches) != 1 or not matches[0]["paired"]
                     or matches[0]["adapter"] != expected["adapter"]):
                 raise DeviceFailure("pairing finished, but the target changed before readback", "unconfirmed")
+            if outcome["cancelled"]:
+                raise DeviceFailure("the device paired; cancellation stopped trust and connection", "partial")
             return matches[0]
+        if outcome["cancelled"]:
+            raise DeviceFailure("the device paired; cancellation stopped trust and connection", "partial")
         return 0
     finally:
         for signum, handler in previous_handlers.items():

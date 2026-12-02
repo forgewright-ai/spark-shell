@@ -63,7 +63,7 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
         theme:*) printf '%s\ttheme %s\n' "${THEME:-none}" "${THEME:-none}" ;;
         wifi:connect|wifi:hidden) _c=$(wifi_profiles | jq -r 'if type == "array" then .[] | select(.connected and .mutable) | .id else empty end') || _c=''
             if [ -n "$_c" ]; then printf 'connect %s\twifi connection restored\n' "$_c"
-            else case $_arg in wifi:*) printf 'disconnect %s\twifi disconnected\n' "$_arg" ;; esac; fi ;;
+            elif wifi_is_ref "$_arg"; then printf 'disconnect %s\twifi disconnected\n' "$_arg"; fi ;;
         wifi:disconnect) printf 'connect %s\twifi connection restored\n' "$_arg" ;;
         printers:default) _pd=$(printer_status_now | jq -r '.default // empty'); [ -z "$_pd" ] || [ "$_pd" = "$_arg" ] || printf 'default %s\tprevious default printer restored\n' "$_pd" ;;
         printers:pause|printers:resume)
@@ -269,10 +269,10 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
             network_action "$2" "${3:-}" check || return 1
             echo "$3"; return 0 ;;
         wifi:connect|wifi:forget|wifi:disconnect)
-            case ${3:-} in wifi:*)
+            if wifi_is_ref "${3:-}"; then
                 if wifi_profiles | jq -e --arg id "$3" 'type == "array" and any(.[]; .id == $id)' >/dev/null; then printf '%s\n' "$3"; return 0; fi
-                echo 'the selected Wi-Fi profile changed; refresh the networks'; return 1 ;;
-            esac ;;
+                echo 'the selected Wi-Fi profile changed; refresh the networks'; return 1
+            fi ;;
         wifi:hidden)
             [ -n "${3:-}" ] && [ "$(printf '%s' "$3" | wc -c)" -le 32 ] && [ "$(printf '%s' "$3" | tr -d '\001-\037\177')" = "$3" ] || { echo 'a network name is 1 to 32 bytes, without control characters'; return 1; }
             echo "$3"; return 0 ;;

@@ -117,13 +117,13 @@ layout_page() {   # layout_page NAME -> a layout's page
 wifi_page() {   # wifi_page ROW-ID -> a network's page
     case $1 in 'wifi:disconnect '?*) _wpn=${1#wifi:disconnect }; _wpu=yes ;; 'wifi:connect '?*) _wpn=${1#wifi:connect }; _wpu='' ;; 'wifi:saved '?*) _wpn=${1#wifi:saved }; _wpu='' ;; *) return 1 ;; esac
     _wpt=$_wpn
-    case $_wpn in wifi:*)
+    _wpk=no
+    if wifi_is_ref "$_wpn"; then
         _wpp=$(wifi_profiles | jq -ce --arg id "$_wpn" '.[] | select(.id == $id)') || return 1
-        _wpn=$(printf '%s' "$_wpp" | jq -r .ssid); _wpt=$(printf '%s' "$_wpp" | jq -r .name) ;;
-    esac
+        _wpn=$(printf '%s' "$_wpp" | jq -r .ssid); _wpt=$(printf '%s' "$_wpp" | jq -r .name); _wpk=yes
+    fi
     [ -n "$_wpn" ] || return 1
     _wps=$(wifi_scan | awk -F '\t' -v n="$_wpn" '$1 == n { print; exit }')
-    _wpk=no; ! wifi_known | cut -f2 | grep -qxF -- "$_wpn" || _wpk=yes
     _wpa=''; [ -z "$_wpu" ] || ! command -v ip >/dev/null 2>&1 || _wpa=$(ip -4 -o addr show dev "$(wifi_if)" 2>/dev/null | awk '{ print $4; exit }')
     {   [ -z "$_wpu" ] || printf 'in use\tyes\n'
         if [ -n "$_wps" ]; then

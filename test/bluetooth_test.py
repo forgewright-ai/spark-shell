@@ -429,6 +429,19 @@ class PairingIdentity(unittest.TestCase):
         self.assertEqual(error.exception.status, "unconfirmed")
         self.assertEqual(self.calls, [])
 
+    def test_cancellation_during_identity_readback_stops_before_trust(self):
+        target = self.native.snapshot()["devices"][0]
+        call = self.call
+        def cancelled_readback(path, interface, method, *args):
+            if method == "GetManagedObjects":
+                os.kill(os.getpid(), signal.SIGTERM)
+            return call(path, interface, method, *args)
+        with patch.object(self, "call", cancelled_readback), self.assertRaises(agent.DeviceFailure) as error:
+            self.native.act("pair", target["id"])
+        self.assertEqual(error.exception.status, "partial")
+        self.assertIn("cancel", self.events)
+        self.assertEqual(self.calls, [])
+
     def test_cancellation_after_pair_stops_before_trust_and_during_connect(self):
         for boundary in ("selected", "connect"):
             with self.subTest(boundary=boundary):

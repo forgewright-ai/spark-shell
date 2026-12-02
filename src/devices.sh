@@ -104,6 +104,9 @@ wifi_scan_now() {
 }
 wifi_known_id() { wifi_known | LOWER=$(panel_lower "$1") awk -F '\t' 'tolower($2) == ENVIRON["LOWER"] {id=$1; n++} END {if (n == 1) print id; else if (n > 1) exit 2}'; }   # wifi_known_id NAME -> its handle, or nothing
 wifi_profiles() { python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" list; }
+wifi_is_ref() {   # profile references cannot be confused with a valid 32-byte SSID
+    case $1 in wifi:*) _wr=${1#wifi:}; [ "${#_wr}" = 64 ] || return 1; case $_wr in *[!a-f0-9]*) return 1 ;; esac ;; *) return 1 ;; esac
+}
 wifi_profile_act() {   # ACTION EXACT-REF -- native public profile identity, never its label
     _wpr=0
     python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" "$1" "$2" > "$TMP/wifi.result" || _wpr=$?
@@ -116,7 +119,7 @@ wifi_said() { sed 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/^[ >]*//; s/^Password[^:]*: */
 # a password reaches the tool on stdin, never as an argument: a command line is anyone's to
 # read in /proc. nmcli takes it at its --ask prompt, iwctl at its agent's, wpa_cli on stdin
 wifi_connect() {   # wifi_connect NAME [PASSWORD] [hidden] -> one line
-    case $1 in wifi:*) wifi_profile_act connect "$1"; return ;; esac
+    if wifi_is_ref "$1"; then wifi_profile_act connect "$1"; return; fi
     _i=$(wifi_if); _id=''; _r=''; _hidden=${3:-}
     _join=connect; [ "$_hidden" != hidden ] || _join=connect-hidden
     [ "$(printf '%s' "${2:-}" | tr -d '\001-\037\177')" = "${2:-}" ] || { echo "a password holds no control character, so not connected"; return 1; }   # a new line would be a second command to wpa_cli
@@ -175,9 +178,8 @@ wifi_disconnect() {   # -> one line
     echo "disconnected${_c:+ from $_c}"
 }
 wifi_forget() {   # an exact native profile from discovery, never a label
-    case $1 in wifi:*) wifi_profile_act forget "$1" ;;
-        *) echo 'select the exact saved Wi-Fi profile from the current networks'; return 1 ;;
-    esac
+    wifi_is_ref "$1" || { echo 'select the exact saved Wi-Fi profile from the current networks'; return 1; }
+    wifi_profile_act forget "$1"
 }
 
 # --- the network settings
