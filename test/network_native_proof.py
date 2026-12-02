@@ -140,6 +140,9 @@ def inside():
         assert run('nmcli','-g','IP4.DNS','device','show','arc-net') == '192.0.2.53'
         selected6 = json.loads(run('python3', '/tmp/repo/lib/network.py', '--state', str(home/'state/network'),
                                   'show6', 'arc-net'))['target']
+        # Another native editor saved IPv4 without applying it. IPv6 must
+        # preserve both the pending profile and the distinct live IPv4 state.
+        run('nmcli', 'con', 'modify', 'arc-fixture', 'ipv4.addresses', '192.0.2.77/24', 'ipv4.dns', '192.0.2.53#dns.example')
         ipv4_before = run('nmcli', '--escape', 'no', '-g', 'ipv4', 'con', 'show', 'arc-fixture')
         six = call('lan_address', {'device': selected6, 'address': '2001:db8::8/64', 'gateway': 'none'})
         assert not six['isError'], six
@@ -148,6 +151,7 @@ def inside():
         assert not six_dns['isError'], six_dns
         assert run('nmcli', '--escape', 'no', '-g', 'IP6.DNS', 'device', 'show', 'arc-net') == '2001:db8::53'
         assert run('nmcli', '--escape', 'no', '-g', 'ipv4', 'con', 'show', 'arc-fixture') == ipv4_before
+        assert run('nmcli', '-g', 'IP4.ADDRESS', 'device', 'show', 'arc-net') == '192.0.2.20/24'
         denied6 = call('lan_address', {'device': selected6, 'address': '2001:db8::9/64', 'gateway': 'none'}, approved=False)
         assert denied6['isError'], denied6
         assert '2001:db8::8/64' in run('nmcli', '--escape', 'no', '-g', 'IP6.ADDRESS', 'device', 'show', 'arc-net')
@@ -158,7 +162,11 @@ def inside():
         recovered6 = call(six_undo['name'], six_undo['arguments'])
         assert not recovered6['isError'], recovered6
         assert run('nmcli', '-g', 'ipv6.method', 'con', 'show', 'arc-fixture') == 'disabled'
+        assert '2001:db8::8/64' not in run('nmcli', '--escape', 'no', '-g', 'IP6.ADDRESS', 'device', 'show', 'arc-net')
+        assert not any(a.get('local') == '2001:db8::8' for a in json.loads(run('ip', '-j', 'address', 'show', 'dev', 'arc-net'))[0]['addr_info'])
         assert run('nmcli', '--escape', 'no', '-g', 'ipv4', 'con', 'show', 'arc-fixture') == ipv4_before
+        assert run('nmcli', '-g', 'IP4.ADDRESS', 'device', 'show', 'arc-net') == '192.0.2.20/24'
+        run('nmcli', 'con', 'modify', 'arc-fixture', 'ipv4.addresses', '192.0.2.20/24', 'ipv4.dns', '192.0.2.53')
         undo = changed['structuredContent']['undo']
         run('nmcli','con','modify','arc-fixture','ipv4.dns','192.0.2.54')
         run('nmcli','device','reapply','arc-net')

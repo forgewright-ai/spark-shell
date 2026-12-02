@@ -3685,57 +3685,59 @@ fn target_labels_resolve_only_when_one_current_value_fits() {
 
 #[test]
 fn partial_network_plans_keep_the_original_target_through_native_forms() {
-    let (mut app, rx, tx) = app_with(&["lan"]);
-    let first = format!("net:eth0:{}", "a".repeat(64));
-    let second = format!("net:eth1:{}", "b".repeat(64));
-    let absent = format!("net:eth2:{}", "c".repeat(64));
-    let tools = json!([{"name":"lan_dns","title":"lan dns DEVICE","inputSchema":{"type":"object","properties":{"device":{"type":"string"},"servers":{"type":"string"}},"required":["device","servers"],"additionalProperties":false}}]);
-    let rows = json!({"title":"lan","rows":[
-        {"id":"first","text":"Ethernet","more":[{"name":"lan_dns","arguments":{"device":first,"servers":"auto"},"ask":["servers"]}]},
-        {"id":"second","text":"ethernet","more":[{"name":"lan_dns","arguments":{"device":second,"servers":"auto"},"ask":["servers"]}]}
-    ]});
-    app.servers.push(stub(
-        0,
-        "lan",
-        section_stub("lan", tools, rows, 0, |_, _| panic!("target validation cannot execute")),
-        tx,
-    ));
-    app.start();
-    assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
-    for target in [&second, &absent] {
+    for prefix in ["net", "net6"] {
+        let (mut app, rx, tx) = app_with(&["lan"]);
+        let first = format!("{prefix}:eth0:{}", "a".repeat(64));
+        let second = format!("{prefix}:eth1:{}", "b".repeat(64));
+        let absent = format!("{prefix}:eth2:{}", "c".repeat(64));
+        let tools = json!([{"name":"lan_dns","title":"lan dns DEVICE","inputSchema":{"type":"object","properties":{"device":{"type":"string"},"servers":{"type":"string"}},"required":["device","servers"],"additionalProperties":false}}]);
+        let rows = json!({"title":"lan","rows":[
+            {"id":"first","text":"Ethernet","more":[{"name":"lan_dns","arguments":{"device":first,"servers":"auto"},"ask":["servers"]}]},
+            {"id":"second","text":"ethernet","more":[{"name":"lan_dns","arguments":{"device":second,"servers":"auto"},"ask":["servers"]}]}
+        ]});
+        app.servers.push(stub(
+            0,
+            "lan",
+            section_stub("lan", tools, rows, 0, |_, _| panic!("target validation cannot execute")),
+            tx,
+        ));
+        app.start();
+        assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+        for target in [&second, &absent] {
+            app.pending = Some((format!("set DNS for {}", first), None));
+            app.filling = Some((0, "lan_dns".into()));
+            app.helper(
+                spark_dialog::app::Helper::Fill(0),
+                Ok(json!({"answer":"","steps":[{"name":"lan_dns","arguments":{"device":target}}],"refused":[]}).to_string()),
+            );
+            assert!(app.staged.is_none() && app.mode == Mode::Normal);
+            assert!(app.reply.as_ref().unwrap().text.contains("which network interface"));
+        }
+        app.pending = Some(("set DNS for Ethernet".into(), None));
+        app.filling = Some((0, "lan_dns".into()));
+        app.helper(
+            spark_dialog::app::Helper::Fill(0),
+            Ok(json!({"answer":"","steps":[{"name":"lan_dns","arguments":{"device":first}}],"refused":[]}).to_string()),
+        );
+        assert!(
+            app.mode == Mode::Normal && app.staged.is_none(),
+            "a partial reply cannot settle a case collision"
+        );
         app.pending = Some((format!("set DNS for {}", first), None));
         app.filling = Some((0, "lan_dns".into()));
         app.helper(
             spark_dialog::app::Helper::Fill(0),
-            Ok(json!({"answer":"","steps":[{"name":"lan_dns","arguments":{"device":target}}],"refused":[]}).to_string()),
+            Ok(json!({"answer":"","steps":[{"name":"lan_dns","arguments":{"device":first}}],"refused":[]}).to_string()),
         );
-        assert!(app.staged.is_none() && app.mode == Mode::Normal);
-        assert!(app.reply.as_ref().unwrap().text.contains("which network interface"));
+        assert!(matches!(app.mode, Mode::Ask { .. }));
+        app.providers[0].rows.rows.remove(0);
+        typed(&mut app, "192.0.2.53");
+        app.enter();
+        assert!(
+            app.staged.is_none() && app.mode == Mode::Normal,
+            "a target that disappears during the form cannot be staged"
+        );
     }
-    app.pending = Some(("set DNS for Ethernet".into(), None));
-    app.filling = Some((0, "lan_dns".into()));
-    app.helper(
-        spark_dialog::app::Helper::Fill(0),
-        Ok(json!({"answer":"","steps":[{"name":"lan_dns","arguments":{"device":first}}],"refused":[]}).to_string()),
-    );
-    assert!(
-        app.mode == Mode::Normal && app.staged.is_none(),
-        "a partial reply cannot settle a case collision"
-    );
-    app.pending = Some((format!("set DNS for {}", first), None));
-    app.filling = Some((0, "lan_dns".into()));
-    app.helper(
-        spark_dialog::app::Helper::Fill(0),
-        Ok(json!({"answer":"","steps":[{"name":"lan_dns","arguments":{"device":first}}],"refused":[]}).to_string()),
-    );
-    assert!(matches!(app.mode, Mode::Ask { .. }));
-    app.providers[0].rows.rows.remove(0);
-    typed(&mut app, "192.0.2.53");
-    app.enter();
-    assert!(
-        app.staged.is_none() && app.mode == Mode::Normal,
-        "a target that disappears during the form cannot be staged"
-    );
 }
 
 #[test]
@@ -3747,6 +3749,8 @@ fn workstation_plans_preserve_exact_targets_and_clarify_collisions() {
         ("bt", "bt_power", "adapter", "bt-adapter:", "Bluetooth adapter"),
         ("storage", "storage_eject", "name", "storage:", "drive"),
         ("lan", "lan_auto", "device", "net:eth0:", "network interface"),
+        ("lan", "lan_auto", "device", "net6:eth0:", "network interface"),
+        ("wifi", "wifi_auto", "device", "net6:wlan0:", "network interface"),
     ] {
         let (mut app, rx, tx) = app_with(&[provider]);
         let ids: Vec<String> = ["a", "b", "c"]

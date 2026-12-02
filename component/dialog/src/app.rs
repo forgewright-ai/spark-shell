@@ -6260,7 +6260,7 @@ impl App {
             // An explicit stale or shortened reference must never fall back
             // to that label, even when only one current row uses it.
             if Self::native_target(&call.name)
-                && ["wifi:", "wifi-ap:", "wifi-device:", "bt:", "bt-adapter:", "storage:", "net:"]
+                && ["wifi:", "wifi-ap:", "wifi-device:", "bt:", "bt-adapter:", "storage:", "net:", "net6:"]
                     .iter()
                     .any(|prefix| typed.to_ascii_lowercase().starts_with(prefix))
             {
@@ -6342,7 +6342,7 @@ impl App {
     fn target_reference(tool: &str, value: &str) -> bool {
         let value = value.to_ascii_lowercase();
         match (tool.split('_').next(), Self::target_key(tool)) {
-            (Some("lan" | "wifi"), "device") => value.starts_with("net:"),
+            (Some("lan" | "wifi"), "device") => value.starts_with("net:") || value.starts_with("net6:"),
             (Some("wifi"), _) => ["wifi:", "wifi-ap:", "wifi-device:"].iter().any(|prefix| value.starts_with(prefix)),
             (Some("bt"), "adapter") => value.starts_with("bt-adapter:"),
             (Some("bt"), _) => value.starts_with("bt:"),
