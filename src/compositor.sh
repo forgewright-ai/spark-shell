@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the compositor: the one module that names it (sway)
 # sets: LOCK_PAM WM_CONFIG_REL WM_LINE WM_LOGIN_CONF WM_NAME WM_OWN WM_TRAY
-# reads: BAR_PROC DIALOG_BIN REPO ROOT TAB
+# reads: BAR_PROC DIALOG_BIN REPO ROOT TAB VAULT_PY
 WM_NAME=sway
 WM_OWN='sway swaybar swaybg swaymsg swaylock swayidle'   # its own processes: never apps, never ended
 WM_CONFIG_REL=.config/sway/config
@@ -165,11 +165,15 @@ wm_main_screen_of() { sed -n 's/^workspace 1 output "\(.*\)"$/\1/p' "$1" | head 
 # its PAM service; swaylock where it did not. Either says 0 once the compositor has the session locked, never before
 LOCK_PAM=etc/pam.d/spark-shell-lock
 wm_lock_native() { [ -x "$DIALOG_BIN" ] && [ -f "$ROOT/$LOCK_PAM" ]; }
-wm_lock_here() { wm_lock_native || command -v swaylock >/dev/null 2>&1; }
+wm_swaylock_here() { command -v swaylock >/dev/null 2>&1; }
+wm_lock_here() { wm_lock_native || wm_swaylock_here; }
 wm_lock_procs() {   # -> the pids of this user's locks: swaylock's, and spark-dialog's in its lock mode
     pgrep -u "$(id -u)" -x swaylock 2>/dev/null || :   # none: no failure, under set -e
+    # spark-dialog's by its program too: a process that only calls itself spark-dialog is no lock
+    _wlb=$(readlink -f "$DIALOG_BIN" 2>/dev/null) || _wlb=$DIALOG_BIN
     for _wlq in $(pgrep -u "$(id -u)" -x spark-dialog 2>/dev/null); do
-        [ "$(tr '\0' '\n' < "$BAR_PROC/$_wlq/cmdline" 2>/dev/null | sed -n 2p)" != lock ] || printf '%s\n' "$_wlq"
+        [ "$(tr '\0' '\n' < "$BAR_PROC/$_wlq/cmdline" 2>/dev/null | sed -n 2p)" = lock ] || continue
+        case $(readlink "$BAR_PROC/$_wlq/exe" 2>/dev/null) in "$_wlb"|"$_wlb (deleted)") printf '%s\n' "$_wlq" ;; esac
     done
 }
 wm_lock_pids() {   # -> the pids of this session's locks, locked or still starting
@@ -193,8 +197,9 @@ wm_lock_dialog() { "$DIALOG_BIN" lock "$@"; }   # the same, with spark-dialog's 
 wm_lock_within() {   # wm_lock_within SECONDS ARG... -> as wm_lock, ended when it has not locked by then. What ends in between unlocks nothing: a lock whose owner is gone stays, and the next one takes it
     _wls=$1; shift; { timeout -s KILL "$_wls" swaylock --daemonize "$@"; } 2>/dev/null
 }
-wm_lock_fallback() {   # -> a lock with no options, when spark-shell's own cannot run
-    if wm_lock_native; then printf "'%s' lock" "$DIALOG_BIN"; else printf 'swaylock -f'; fi
+wm_lock_fallback() {   # -> a lock with no options, when spark-shell's own cannot run: the vault closed with it too
+    if wm_lock_native; then printf "'%s' lock --vault '%s' || swaylock -f" "$DIALOG_BIN" "$VAULT_PY"
+    else printf "swaylock -f && python3 -I '%s' lock" "$VAULT_PY"; fi
 }
 # the idle watcher: spark-dialog's own on the compositor's idle notifications (an idle inhibitor holds it, as a playing video's);
 # swayidle where no dialog is installed. A suspend is locked first by the sleep watcher (logind) or zzz's hook (runit), not by it

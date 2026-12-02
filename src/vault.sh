@@ -56,8 +56,13 @@ vault_copy() {   # vault_copy ID -- the password on the clipboard for VAULT_COPY
     [ -x "$DIALOG_BIN" ] || { echo "the dialog is not installed: nothing can hold the copy"; return 1; }
     # the password goes from the keyring to the clipboard's holder through one pipe; the holder outlives this step
     vault_py list 2>/dev/null | cut -f1 | grep -qx "$1" || { echo "no such entry, or the keyring is locked"; return 1; }
-    ( vault_py secret "$1" 2>/dev/null | setsid "$DIALOG_BIN" clip --for "$VAULT_COPY_SECONDS" >/dev/null 2>&1 & )
-    echo "copied: the clipboard clears in $VAULT_COPY_SECONDS seconds"
+    # the holder says held once the clipboard holds it, and lets the pipe go: copied is said only then
+    _vcs=$(vault_py secret "$1" 2>/dev/null | setsid "$DIALOG_BIN" clip --for "$VAULT_COPY_SECONDS" 2>/dev/null) || :
+    case $_vcs in
+        held) echo "copied: the clipboard clears in $VAULT_COPY_SECONDS seconds" ;;
+        'no: '*) printf 'not copied: %s\n' "${_vcs#no: }"; return 1 ;;
+        *) echo "not copied: the clipboard's holder did not start"; return 1 ;;
+    esac
 }
 provide_vault_call() {   # provide_vault_call ID TOOL ARGUMENTS -- a step on the keyring; the answer carries the rows as they are now
     _vid=$(printf '%s' "$3" | jq -r '.id // ""'); _vnm=$(printf '%s' "$3" | jq -r '.name // ""')
@@ -68,7 +73,7 @@ provide_vault_call() {   # provide_vault_call ID TOOL ARGUMENTS -- a step on the
         passwords_lock) _vo=$(vault_py lock 2>&1) && _vo="the keyring is locked" || _vrc=1 ;;
         passwords_add) _vo=$({ jq -cn --arg n "$_vnm" '{name: $n}'; printf '%s\n' "$_vpw"; } | vault_py add 2>&1) && _vo="saved $(printf '%s' "$_vo" | cut -f2)$([ -n "$_vpw" ] || printf ', with a new password made for it')" || _vrc=1 ;;
         passwords_copy) _vo=$(vault_copy "$_vid" 2>&1) || _vrc=1 ;;
-        passwords_rename) _vo=$(vault_py rename "$_vid" "$_vnm" 2>&1) && _vo="renamed to $_vo" || _vrc=1 ;;
+        passwords_rename) _vo=$(printf '%s\n' "$_vnm" | vault_py rename "$_vid" 2>&1) && _vo="renamed to $_vo" || _vrc=1 ;;   # the name on stdin: never in a process list
         passwords_change) _vo=$(printf '%s\n' "$_vpw" | vault_py change "$_vid" 2>&1) && _vo="the password changed$([ -n "$_vpw" ] || printf ': a new one made')" || _vrc=1 ;;
         passwords_remove) _vo=$(vault_py remove "$_vid" 2>&1) && _vo="removed" || _vrc=1 ;;
         *) _vo="no step $2 here"; _vrc=1 ;;

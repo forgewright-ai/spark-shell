@@ -15,12 +15,17 @@ fn rgb(c: crate::grid::Color, or: Rgb) -> Rgb {
 
 /// The keys of the keyboard's layer drawn at (x, y).
 pub fn steps(pad: Keypad, enter: &'static str, pal: &Palette, cell: Cell, x: f64, y: f64) -> Vec<Step> {
+    steps_at(pad, enter, pal, cell, x, y, 1.0)
+}
+
+/// steps, with the keys at `k` times their size (a narrow screen's).
+pub fn steps_at(pad: Keypad, enter: &'static str, pal: &Palette, cell: Cell, x: f64, y: f64, k: f64) -> Vec<Step> {
     let lit = rgb(pal.lit, [0x33; 3]);
     let fg = rgb(pal.fg, [0xaa; 3]);
     let muted = rgb(pal.muted, [0x7f; 3]);
     let accent = rgb(pal.accent, [0x55, 0x55, 0xff]);
     let mut out = vec![];
-    for f in faces(pad.layer, enter, x, y) {
+    for f in faces_at(pad.layer, enter, x, y, k) {
         out.push(Step::Fill {
             x: f.x,
             y: f.y,
@@ -54,7 +59,7 @@ pub fn panel_steps(pad: Keypad, enter: &'static str, pal: &Palette, cell: Cell, 
         h: p.h,
         color: rgb(pal.surface, [0x1f; 3]),
     }];
-    out.extend(steps(pad, enter, pal, cell, p.keys.0, p.keys.1));
+    out.extend(steps_at(pad, enter, pal, cell, p.keys.0, p.keys.1, p.scale));
     out
 }
 

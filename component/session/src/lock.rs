@@ -89,11 +89,14 @@ impl Lock {
         Some(Action::Begin)
     }
 
-    /// Back to rest: the card, its talk and what was typed go.
+    /// Back to rest: the card, its talk and what was typed go. A check on its way is ended too (a module that never
+    /// answers): its turn, if it comes, is dropped. The vault's card goes back to rest as well, never to the session:
+    /// the next card begins with PAM again.
     pub fn rest(&mut self) -> Option<Action> {
-        if self.stage != Stage::Card || self.busy.is_some() {
+        if self.stage == Stage::Rest {
             return None;
         }
+        self.busy = None;
         self.stage = Stage::Rest;
         self.step = Step::None;
         self.note = None;
@@ -105,7 +108,8 @@ impl Lock {
 
     pub fn key(&mut self, k: Key) -> Option<Action> {
         if self.busy.is_some() {
-            return None;
+            // while it checks, Esc alone: the card goes back to rest and the check with it
+            return if k == Key::Esc && self.stage == Stage::Card { self.rest() } else { None };
         }
         match self.stage {
             Stage::Rest => {
@@ -222,9 +226,13 @@ impl Lock {
                 None
             }
             Turn::Told(words) => {
+                // the field goes until PAM asks again: nothing typed now answers a question not yet shown
                 match Device::of(&words) {
                     Some(d) => self.step = Step::Wait(d),
-                    None => self.note = Some(Note::Plain(words)),
+                    None => {
+                        self.step = Step::None;
+                        self.note = Some(Note::Plain(words));
+                    }
                 }
                 Some(Action::GoOn)
             }
@@ -232,7 +240,9 @@ impl Lock {
                 self.talking = false;
                 self.answered = false;
                 self.answer.clear();
-                // the vault's state is asked next: a moment
+                self.step = Step::None;
+                // the vault's state is asked next: a moment, and the keys wait for it
+                self.busy = Some(0);
                 self.note = Some(Note::Plain(CHECKING.into()));
                 Some(Action::Through)
             }
@@ -262,6 +272,11 @@ impl Lock {
 
     /// Through, and the vault's state: open (or none), the lock lets go; closed, the card asks its password.
     pub fn vault(&mut self, closed: bool) -> Option<Action> {
+        // an answer nobody waits for (the card went back to rest meanwhile) changes nothing
+        if self.stage != Stage::Card || self.busy.is_none() || self.talking {
+            return None;
+        }
+        self.busy = None;
         if !closed {
             return Some(Action::Unlock);
         }
@@ -279,6 +294,9 @@ impl Lock {
 
     /// The vault's password tried: open, the lock lets go; else it is said, and asked again.
     pub fn vault_opened(&mut self, ok: bool) -> Option<Action> {
+        if self.stage != Stage::Vault || self.busy.is_none() {
+            return None;
+        }
         self.busy = None;
         if ok {
             return Some(Action::Unlock);
@@ -404,14 +422,64 @@ mod tests {
     }
 
     #[test]
-    fn the_card_waits_while_it_checks_and_rest_does_not_cut_a_check_short() {
+    fn the_keys_wait_for_the_vaults_state_and_never_wedge_its_card() {
         let mut l = Lock::new("ada", "void", "Void Linux");
-        l.key(Key::Char('x'));
+        l.key(Key::Char('p'));
         l.turn(ask("password"));
         l.key(Key::Enter);
-        assert_eq!(l.key(Key::Esc), None);
-        assert_eq!(l.rest(), None, "a check on its way is not cut short");
-        assert_eq!(l.stage, Stage::Card);
+        assert_eq!(l.turn(Turn::Through), Some(Action::Through));
+        assert_eq!(l.key(Key::Enter), None, "a second Enter while the vault is asked does nothing");
+        assert_eq!(l.press(Press::Enter), None);
+        assert_eq!(l.vault(true), None);
+        assert_eq!(l.busy, None, "the vault's card takes keys");
+        l.key(Key::Char('x'));
+        assert_eq!(l.key(Key::Enter), Some(Action::OpenVault));
+    }
+
+    #[test]
+    fn the_vaults_card_left_alone_goes_back_to_rest_never_to_the_session() {
+        let mut l = Lock::new("ada", "void", "Void Linux");
+        l.touched();
+        l.turn(Turn::Through);
+        l.vault(true);
+        assert_eq!(l.rest(), Some(Action::Rest));
+        assert_eq!(l.stage, Stage::Rest);
+        assert_eq!(l.key(Key::Esc), Some(Action::Begin), "the next card begins with PAM again");
+    }
+
+    #[test]
+    fn a_vaults_answer_after_rest_changes_nothing() {
+        let mut l = Lock::new("ada", "void", "Void Linux");
+        l.touched();
+        l.turn(Turn::Through);
+        l.rest();
+        assert_eq!(l.vault(false), None, "no session for an answer nobody waits for");
+        assert_eq!(l.vault(true), None);
+        assert_eq!(l.stage, Stage::Rest);
+        assert_eq!(l.vault_opened(true), None);
+    }
+
+    #[test]
+    fn esc_ends_a_check_that_never_answers() {
+        let mut l = Lock::new("ada", "void", "Void Linux");
+        l.key(Key::Char('p'));
+        l.turn(ask("password"));
+        l.key(Key::Enter);
+        assert_eq!(l.key(Key::Char('x')), None, "keys wait while it checks");
+        assert_eq!(l.key(Key::Esc), Some(Action::Rest), "but Esc ends it");
+        assert_eq!(l.busy, None);
+        assert_eq!(l.stage, Stage::Rest);
+    }
+
+    #[test]
+    fn a_message_takes_the_field_away_until_pam_asks_again() {
+        let mut l = Lock::new("ada", "void", "Void Linux");
+        l.key(Key::Char('p'));
+        l.turn(ask("password"));
+        l.key(Key::Enter);
+        assert_eq!(l.turn(Turn::Told("Your password expires in 3 days".into())), Some(Action::GoOn));
+        assert_eq!(l.step, Step::None);
+        assert_eq!(l.key(Key::Enter), None, "no answer goes to a question not shown yet");
     }
 
     #[test]

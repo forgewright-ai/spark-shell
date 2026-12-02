@@ -3745,7 +3745,7 @@ chmod +x "$H/lx/swaymsg" "$H/lx/pkill"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 L on --yes >/dev/null 2>&1 </dev/null || :
 swc=$HOME/.config/sway/config
-grep -qx "exec swayidle -w timeout 600 '$REPO/spark-shell desktop idle' resume '$REPO/spark-shell desktop idle off' timeout 900 '$REPO/spark-shell desktop lock || swaylock -f; $REPO/spark-shell desktop idle off' before-sleep '$REPO/spark-shell desktop lock || swaylock -f'" "$swc" \
+grep -qxF "exec swayidle -w timeout 600 '$REPO/spark-shell desktop idle' resume '$REPO/spark-shell desktop idle off' timeout 900 '$REPO/spark-shell desktop lock || swaylock -f && python3 -I '$REPO/lib/vault.py' lock; $REPO/spark-shell desktop idle off' before-sleep '$REPO/spark-shell desktop lock || swaylock -f && python3 -I '$REPO/lib/vault.py' lock'" "$swc" \
     && grep -qx "include \"$HOME/.config/spark-shell/screens.conf\"" "$swc" && [ -f "$HOME/.config/spark-shell/screens.conf" ] \
     && grep -qx "# the keyboard: sway's own layout (spark-shell desktop keyboard us br sets some)" "$swc" \
     && grep -qxF 'for_window [app_id="spark-idle"] border none' "$swc" && grep -qx 'workspace idle gaps outer 0' "$swc" \
@@ -3762,7 +3762,7 @@ rm -f "$swc.bak"; L on --yes >/dev/null 2>&1 </dev/null || :
 rm -f "$HOME/swaymsg.log"
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop display idle 0 2>&1) || rc=$?
 [ "$rc" = 0 ] && [ "$out" = 'idle screen never' ] && grep -qx 'DISPLAY_IDLE=0' "$HOME/.config/spark-shell/config" \
-    && grep -qx "exec swayidle -w timeout 900 '$REPO/spark-shell desktop lock || swaylock -f; $REPO/spark-shell desktop idle off' before-sleep '$REPO/spark-shell desktop lock || swaylock -f'" "$swc" \
+    && grep -qxF "exec swayidle -w timeout 900 '$REPO/spark-shell desktop lock || swaylock -f && python3 -I '$REPO/lib/vault.py' lock; $REPO/spark-shell desktop idle off' before-sleep '$REPO/spark-shell desktop lock || swaylock -f && python3 -I '$REPO/lib/vault.py' lock'" "$swc" \
     && grep '^pkill ' "$HOME/swaymsg.log" | grep -q "^pkill -u $(id -u) -f ^swayidle .*spark-shell desktop lock\$" && grep -q "^-- exec swayidle -w timeout 900 " "$HOME/swaymsg.log" \
     && ok "desktop display idle 0: no idle screen; the render and the running desktop's swayidle (restarted, spark-shell's own alone, #196) follow" || bad "display idle 0" "rc=$rc $out $(cat "$HOME/swaymsg.log" 2>&1)"
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop display lock 30 2>&1) || rc=$?
@@ -3771,9 +3771,9 @@ rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop display lock 30
 mkdir -p "$XDG_DATA_HOME/spark-shell"; printf '#!/bin/sh\nexit 0\n' > "$XDG_DATA_HOME/spark-shell/spark-dialog"; chmod +x "$XDG_DATA_HOME/spark-shell/spark-dialog"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"; L on --yes >/dev/null 2>&1 </dev/null || :
 ndb=$XDG_DATA_HOME/spark-shell/spark-dialog
-grep -qxF "exec '$ndb' idle --timeout 600 '$REPO/spark-shell desktop idle' --resume '$REPO/spark-shell desktop idle off' --timeout 900 '$REPO/spark-shell desktop lock || swaylock -f; $REPO/spark-shell desktop idle off'" "$swc" \
-    && grep -qxF "bindsym --locked \$mod+Escape exec $REPO/spark-shell desktop lock || swaylock -f" "$swc" && ! grep -q swayidle "$swc" \
-    && ok "sway render: spark-dialog's idle timers bring the idle screen at 10 minutes and the lock at 15, no swayidle; with no PAM service for its own lock, swaylock is the fallback" || bad "native idle render" "$(grep -n '^exec .* idle \|Escape exec' "$swc")"
+grep -qxF "exec '$ndb' idle --timeout 600 '$REPO/spark-shell desktop idle' --resume '$REPO/spark-shell desktop idle off' --timeout 900 '$REPO/spark-shell desktop lock || swaylock -f && python3 -I '$REPO/lib/vault.py' lock; $REPO/spark-shell desktop idle off'" "$swc" \
+    && grep -qxF "bindsym --locked \$mod+Escape exec $REPO/spark-shell desktop lock || swaylock -f && python3 -I '$REPO/lib/vault.py' lock" "$swc" && ! grep -q swayidle "$swc" \
+    && ok "sway render: spark-dialog's idle timers bring the idle screen at 10 minutes and the lock at 15, no swayidle; with no PAM service for its own lock, swaylock is the fallback, the vault closed after it" || bad "native idle render" "$(grep -n '^exec .* idle \|Escape exec' "$swc")"
 printf 'DESKTOP=sway\nDISPLAY_IDLE=0\nDISPLAY_LOCK=0\n' > "$HOME/.config/spark-shell/config"; L on --yes >/dev/null 2>&1 </dev/null || :
 grep -qx 'exec true' "$swc" && ok "sway render: no idle screen and no lock, no idle watcher at all" || bad "native idle none" "$(grep -n '^exec' "$swc")"
 rm -f "$XDG_DATA_HOME/spark-shell/spark-dialog"; printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"; L on --yes >/dev/null 2>&1 </dev/null || :

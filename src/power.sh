@@ -105,7 +105,8 @@ power_sleep_here() { [ "$(init_shape)" = runit ] && [ -x "$ROOT/usr/bin/zzz" ] &
 power_sleep_watch() {
     [ -n "${WAYLAND_DISPLAY:-}" ] || return 0
     command -v python3 >/dev/null 2>&1 || return 0
-    exec python3 -I "$REPO/lib/sleep_lock.py" "$REPO/spark-shell" desktop lock
+    # the keys' own line: a config that will not load still locks, through the fallback
+    exec python3 -I "$REPO/lib/sleep_lock.py" sh -c "'$REPO/spark-shell' desktop lock || $(wm_lock_fallback)"
 }
 power_sleep_apply() {   # on desktop's lock row: with no logind a lid or a sleep key suspends through acpid, which tells no session: zzz's own hook locks the desktop first
     power_sleep_here || return 0
@@ -591,7 +592,7 @@ panel_undo_locked() {
     while IFS= read -r step; do
         _un=$(printf '%s' "$step" | jq -r .name); _ua=$(printf '%s' "$step" | jq -c .arguments)
         tool_spec "$_un" || return 1
-        if _l=$(want_call "$_ts" "$_un" "$_ua" 2>&1); then _urc=0; else _urc=$?; fi
+        if _l=$(want_undo_call "$_ts" "$_un" "$_ua" 2>&1); then _urc=0; else _urc=$?; fi
         if [ "$_urc" -ne 0 ]; then
             printf '%s %s\n' "$PANEL_CROSS" "$_l"
             return "$_urc"

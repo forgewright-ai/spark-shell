@@ -68,9 +68,10 @@ Exits 0 once the session is locked (the lock goes on in its own process),
 bad option, 3 when there is no compositor with a session lock. --stay
 keeps the lock in this process: it exits 0 when the person unlocked.
 --picture is a PNG, the screens' ground; SCREEN=FILE one screen's own.
---vault is spark-shell's vault.py: when PAM let the person through with
-no password (a finger, a key), the card asks for the vault's. The palette
-is the environment's HEX_* and PANEL_* colors.
+--vault is spark-shell's vault.py: the vault closes once the session is
+locked, and when PAM let the person through with no password (a finger, a
+key), the card asks for the vault's. The palette is the environment's
+HEX_* and PANEL_* colors.
 ";
 
 const BTN_LEFT: u32 = 0x110;
@@ -80,6 +81,8 @@ pub const SERVICE: &str = "spark-shell-lock";
 const ENTER: &str = "unlock";
 /// A card nobody uses goes back to rest after this, its talk and what was typed with it.
 const CARD_IDLE: Duration = Duration::from_secs(60);
+/// The most a picture file may be: a wallpaper is a few MB; a larger file is no picture the lock reads.
+const PICTURE_MOST: u64 = 64 * 1024 * 1024;
 /// The vault's helper gets this long to answer.
 const VAULT_WAIT: Duration = Duration::from_secs(10);
 
@@ -159,7 +162,11 @@ pub fn worker() -> ! {
             std::process::exit(2);
         }
     };
-    let code = spark_session::pam::serve(&mut std::io::stdin().lock(), &mut std::io::stdout().lock(), &service, None);
+    // stdin and stdout as plain files, no buffer of the library's own: an answer lives in the frame read, which is
+    // zeroed, and in no copy beside it
+    use std::os::fd::FromRawFd;
+    let (mut input, mut output) = unsafe { (std::fs::File::from_raw_fd(0), std::fs::File::from_raw_fd(1)) };
+    let code = spark_session::pam::serve(&mut input, &mut output, &service, None);
     std::process::exit(code)
 }
 
@@ -334,11 +341,11 @@ fn face(model: &Lock, pal: &Palette, clock: &str, w: f64, h: f64, cell: crate::d
         out.push(crate::session::sign(Sign::Lock, x, y, side, rgb(pal.fg, [0xee; 3])));
         return (out, layout);
     }
-    let c = card::lock(model, clock);
-    let (x, y) = crate::session::corner(w, h, cell, c.rows);
+    let c = card::lock(model, clock, card::width(w / cell.w));
+    let (x, y) = crate::session::corner(w, h, cell, &c);
     out.extend(crate::session::steps(&c, pal, cell, x, y));
     if model.keypad.shown {
-        let p = crate::session::panel(w, h, cell, x);
+        let p = crate::session::panel(w, h, cell, x, c.cols);
         out.extend(keypad::panel_steps(model.keypad, ENTER, pal, cell, &p));
         layout.panel = Some(p);
     }
@@ -468,6 +475,10 @@ impl State {
         };
         let (reply, replies) = mpsc::channel::<Reply>();
         let tx = self.tx.clone();
+        // the name, again if it could not be read when the lock began (a directory service down then)
+        if self.model.user.is_empty() {
+            self.model.user = spark_session::pam::own_user();
+        }
         let user = self.model.user.clone();
         let spawned = std::thread::Builder::new().name("pam".into()).spawn(move || {
             let (mut talk, mut turn) = Talk::begin(Pipes { from, to }, "the check", &user);
@@ -581,7 +592,7 @@ impl State {
         let Some(cell) = self.font.as_ref().map(|f| f.cell) else { return };
         let lay = &self.screens[i].layout;
         if let Some(p) = lay.panel {
-            if let Some(k) = keypad::hit(self.model.keypad.layer, ENTER, p.keys.0, p.keys.1, x, y) {
+            if let Some(k) = keypad::hit_at(self.model.keypad.layer, ENTER, p.keys.0, p.keys.1, p.scale, x, y) {
                 let a = self.model.press(k);
                 self.act(a);
                 self.draw_all();
@@ -640,7 +651,8 @@ impl State {
             self.clock = now;
             news = true;
         }
-        if self.model.stage == Stage::Card && self.used.elapsed() >= CARD_IDLE {
+        // the card left alone, the vault's too, and a check that never answers: back to rest, never to the session
+        if self.model.stage != Stage::Rest && self.used.elapsed() >= CARD_IDLE {
             let a = self.model.rest();
             news |= a.is_some();
             self.act(a);
@@ -665,6 +677,12 @@ impl State {
                 _ => unsafe { libc::_exit(0) },
             }
         }
+        // the vault closes with the desktop: its password opens it again, through the lock's PAM or the vault's step
+        if let Some(v) = self.a.vault.clone() {
+            let _ = std::thread::Builder::new().name("vault".into()).spawn(move || {
+                let _ = helper(&["python3", "-I", &v, "lock"], None, VAULT_WAIT);
+            });
+        }
         self.lib = Lib::open().ok();
         self.font = self
             .lib
@@ -674,8 +692,10 @@ impl State {
         let pictures = self.a.pictures.clone();
         let _ = std::thread::Builder::new().name("pictures".into()).spawn(move || {
             for (screen, file) in pictures {
-                // a stranger's picture is read here, apart: the screens are hidden already, and a bad file leaves the ground
-                let img = std::fs::read(&file).ok().and_then(|b| decode(&b)).map(Arc::new);
+                // a stranger's picture is read here, apart: the screens are hidden already, and a bad file (or one too
+                // large to be a picture) leaves the ground
+                let small = std::fs::metadata(&file).is_ok_and(|m| m.len() <= PICTURE_MOST);
+                let img = small.then(|| std::fs::read(&file).ok()).flatten().and_then(|b| decode(&b)).map(Arc::new);
                 if tx.send(Ev::Picture(screen, img)).is_err() {
                     return;
                 }
@@ -1119,11 +1139,11 @@ mod tests {
         wr.turn(ask("password"));
         shot("lock-7-wrong", face(&wr, &pal, clock, w, h, cell).0);
         let login = |l: &Login| {
-            let c = card::login(l, clock);
-            let (x, y) = crate::session::corner(w, h, cell, c.rows);
+            let c = card::login(l, clock, card::width(w / cell.w));
+            let (x, y) = crate::session::corner(w, h, cell, &c);
             let mut s = crate::session::steps(&c, &pal, cell, x, y);
             if l.keypad.shown {
-                let p = crate::session::panel(w, h, cell, x);
+                let p = crate::session::panel(w, h, cell, x, c.cols);
                 s.extend(keypad::panel_steps(l.keypad, "enter", &pal, cell, &p));
             }
             s

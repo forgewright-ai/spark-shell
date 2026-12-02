@@ -4,7 +4,7 @@
 # spark-shell's helper alone (template/usr/local/lib/spark-shell/accounts), allowed by sudo to administrators, with
 # the administrator's password where sudo asks for one. Every change is a person's step, never a model's: a model
 # reads the accounts' names and roles, nothing more, and only where the account's AI setting lets it read.
-# sets: ACCOUNTS_HELPER ACCOUNTS_SUDOERS
+# sets: ACCOUNTS_HELPER ACCOUNTS_MARK ACCOUNTS_SUDOERS
 # reads: DISTRO OS PANEL_SEP REPO ROOT STATE_DIR TAB TMP
 ACCOUNTS_HELPER=usr/local/lib/spark-shell/accounts
 ACCOUNTS_SUDOERS=etc/sudoers.d/spark-shell-accounts
@@ -38,16 +38,19 @@ accounts_own_groups() {   # -> GROUP<tab>MEMBERS for the people's own groups (GI
         grep -qx "$_agi" "$TMP/accounts.primary" || printf '%s\t%s\n' "$_agn" "$_agm"
     done
 }
-accounts_sudo_asks() { ! sudo -n -l "/$ACCOUNTS_HELPER" >/dev/null 2>&1; }   # -> 0 when sudo asks this administrator's password for the helper
+# -> 0 when sudo asks this administrator's password for the helper: a real run of its step that does nothing, not
+# sudo -l, whose own rule (listpw) says nothing about the helper's
+accounts_sudo_asks() { ! sudo -n "/$ACCOUNTS_HELPER" check </dev/null >/dev/null 2>&1; }
+ACCOUNTS_MARK='spark-shell accounts'   # the helper's stdin begins with it: what sudo did not take is never a step's
 accounts_ready() { [ -x "$ROOT/$ACCOUNTS_HELPER" ]; }   # the sudo rule beside it is root's alone to read: sudo itself says when it is missing
 accounts_root() {   # accounts_root PASSWORD VERB ARG... -- the helper as root; the password, where sudo asks one, then what the verb reads, on stdin. Its last line out, and its status
     _arp=$1; shift
     accounts_ready || { echo "the accounts helper is not set up: spark-shell on desktop"; return 1; }
     if accounts_sudo_asks; then
         [ -n "$_arp" ] || { echo "your password is needed for this change"; return 1; }
-        _ars=0; { printf '%s\n' "$_arp"; cat; } | sudo -S -k -p '' "/$ACCOUNTS_HELPER" "$@" > "$TMP/accounts.out" 2>&1 || _ars=$?   # under set -e: the status kept, never an exit
+        _ars=0; { printf '%s\n%s\n' "$_arp" "$ACCOUNTS_MARK"; cat; } | sudo -S -k -p '' "/$ACCOUNTS_HELPER" "$@" > "$TMP/accounts.out" 2>&1 || _ars=$?   # under set -e: the status kept, never an exit
     else
-        _ars=0; sudo -n "/$ACCOUNTS_HELPER" "$@" > "$TMP/accounts.out" 2>&1 || _ars=$?
+        _ars=0; { printf '%s\n' "$ACCOUNTS_MARK"; cat; } | sudo -n "/$ACCOUNTS_HELPER" "$@" > "$TMP/accounts.out" 2>&1 || _ars=$?
     fi
     _arp=''
     sed 's/^accounts: //;/^sudo: .*incorrect password/s/.*/the password is wrong/;/^Sorry, try again/d;/^sudo: a password is required/s/.*/the password is wrong/' "$TMP/accounts.out" | grep . | tail -1

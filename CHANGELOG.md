@@ -26,14 +26,19 @@
 - Passwords: the standard keyring (gnome-keyring), opened by the login
   password and closed with the lock. Save, generate, copy, rename,
   change and remove saved passwords in the dialog; a copy clears after
-  30 seconds, and a clipboard history keeps none of it. A model sees
+  30 seconds, a clipboard history keeps none of it, and copied is said
+  only once the clipboard holds it, on sway before 1.11 too. Every lock
+  closes the passwords, swaylock's too. A model sees
   only whether the keyring is locked.
 - Accounts: administrators add, promote, demote, disable, enable, reset
   and remove accounts and manage their own groups, through one root
   helper with fixed operations and the administrator's password where
   sudo asks one. The last administrator, the caller, signed-in accounts
-  and system accounts stay. Each account sets how far the AI acts for it:
-  off, read only, or act with approval.
+  and system accounts stay, an account that may run every command as
+  root is changed only by an administrator who may too, and a home
+  folder kept after its account is removed becomes root's alone. Each
+  account sets how far the AI acts for it: off, read only, or act with
+  approval; an open dialog follows a change at once.
 - A secure keyboard types passwords with a finger. On the login screen
   and the lock it comes on a touch, in its own panel at the screen's
   foot, and the card never moves for it; a PIN gets a number pad. The

@@ -46,6 +46,9 @@ US=$(printf '\037')
 want_put() { _wp=''; for _f in "$@"; do _wp="$_wp${_wp:+$US}$(printf '%s' "$_f" | scrub_text)"; done; printf '%s\n' "$_wp" >> "$TMP/plan"; }   # want_put FIELD... -- one plan line, every field scrubbed
 want_plan() {   # want_plan WORDS -> $TMP/plan; exit 1 when the words could not be read; WANT_Q set for a question
     : > "$TMP/plan"
+    # every way to the model passes here (want, the panel's and the bar's words, the home's): with the AI off on this
+    # account, no model is asked anything
+    if [ "$(accounts_ai)" = off ]; then want_put no "the AI is off on this account (settings, accounts)"; return 1; fi
     WANT_Q=''; ! want_is_question "$1" || WANT_Q=1   # a question's steps are proposals
     command -v jq >/dev/null 2>&1 || { want_put no "jq is not installed (spark-shell on)"; return 1; }
     spark=$(spark_bin); [ -n "$spark" ] || { want_put no "spark is not installed -- spark reads what you want (github.com/forgewright-ai/spark)"; return 1; }
@@ -229,6 +232,7 @@ want_step() {   # want_step SECTION ACTION ARG [WORDS] -- check the target and h
     if action_tool "$1" "$2${3:+ $3}" && tool_spec "$_tool"; then
         case $_th in *p*) want_put no "$PANEL_CROSS this operation requires the native human interface"; return 0 ;; esac
     fi
+    want_ai_lets "$1" "$2" "$3" || { want_put no "$PANEL_CROSS the AI only reads on this account: $1 $2 is not run"; return 0; }
     if _g=$(panel_gate "$1" "$2" "$3"); then
         if _wq=$(want_target_question "$1" "$2" "$_g" "${4:-}"); then want_put no "$PANEL_CROSS $_wq"
         else
@@ -262,6 +266,13 @@ step_yes() {   # step_yes LINE -> 0 when yes was typed for this step at a termin
     else return 1; fi
     [ "$_y" = yes ]
 }
+want_ai_lets() {   # want_ai_lets SECTION ACTION ARG -- the account's AI setting lets a model's step run: act, or read and a step that reads
+    case $(accounts_ai) in
+        act) return 0 ;;
+        read) [ "$1:$2" != layout:new ] && action_tool "$1" "$2${3:+ $3}" && tool_spec "$_tool" && case $_th in *r*) true ;; *) false ;; esac ;;
+        *) return 1 ;;
+    esac
+}
 want_run() {   # plays $TMP/plan: a question's steps are proposed, a risky step asks for yes, a step not done stops the rest
     _wf=''; _wd=0
     while IFS="$US" read -r k pg ac ar ga tn aj <&3; do
@@ -281,6 +292,7 @@ want_run() {   # plays $TMP/plan: a question's steps are proposed, a risky step 
                       if [ "$_ws" = 0 ]; then printf '%s %s\n' "$PANEL_TICK" "$_l"; _wd=$((_wd + 1)); else printf '%s %s\n' "$PANEL_CROSS" "$_l"; _wf=1; fi
                   elif action_tool "$pg" "$ac${ga:+ $ga}" && tool_spec "$_tool" && case $_th in *p*) true ;; *) false ;; esac; then
                       printf '%s this operation requires the native human interface\n' "$PANEL_CROSS"; _wf=1
+                  elif ! want_ai_lets "$pg" "$ac" "$ga"; then printf '%s the AI only reads on this account: %s is not run\n' "$PANEL_CROSS" "$_wl"; _wf=1
                   elif [ "$pg:$ac" = layout:new ]; then if want_layout "$ar"; then _wd=$((_wd + 1)); else _wf=1; fi
                   elif _l=$(panel_step "$pg" "$ac" "$ga" 2>&1); then printf '%s %s\n' "$PANEL_TICK" "$_l"; _wd=$((_wd + 1)); else printf '%s %s\n' "$PANEL_CROSS" "$_l"; _wf=1; fi ;;
         esac

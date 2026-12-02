@@ -5,7 +5,7 @@
   vault.py state                 locked | unlocked | none (no Secret Service)
   vault.py list                  ID<tab>NAME<tab>USER<tab>SITE for each saved password; others<tab>N
   vault.py add                   stdin: one line of JSON {name, user, site}, then the password; a blank one is generated
-  vault.py rename ID NAME
+  vault.py rename ID             stdin: the new name, one line
   vault.py change ID             stdin: the new password; a blank one is generated
   vault.py remove ID
   vault.py secret ID             the password on stdout, for the clipboard's pipe alone
@@ -245,8 +245,9 @@ def main(argv):
             value = read_secret(stdin) or generate().encode()
             ident, name = v.add(meta, value)
             print("%s\t%s" % (ident, name))
-        elif verb == "rename" and len(args) == 2:
-            print(v.rename(args[0], args[1]))
+        elif verb == "rename" and len(args) == 1:
+            # the name on stdin, as every name and secret is: never in a process list
+            print(v.rename(args[0], stdin.readline(NAME_MOST * 4 + 2).decode("utf-8", "replace").rstrip("\n")))
         elif verb == "change" and len(args) == 1:
             v.change(args[0], read_secret(stdin) or generate().encode())
         elif verb == "remove" and len(args) == 1:

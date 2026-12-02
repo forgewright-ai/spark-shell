@@ -177,7 +177,19 @@ impl Login {
 
     pub fn key(&mut self, k: Key) -> Option<Action> {
         if self.busy.is_some() {
-            return None;
+            // while it checks: Esc ends the talk (a module that never answers), Tab asks another name; nothing else
+            return match k {
+                Key::Esc if self.view == View::Talk && self.talking => {
+                    self.busy = None;
+                    self.talking = false;
+                    self.answered = false;
+                    self.step = Step::None;
+                    self.note = Some(Note::Plain(CANCELLED.into()));
+                    Some(Action::Cancel)
+                }
+                Key::Tab | Key::BackTab if self.view == View::Talk => self.another(),
+                _ => None,
+            };
         }
         let power = match k {
             Key::F(11) => Some(Power::Restart),
@@ -201,6 +213,9 @@ impl Login {
 
     /// Another account: its name is typed where the account's name stands, and the talk on now ends.
     pub fn another(&mut self) -> Option<Action> {
+        // a check on its way ends with the talk: its turn, if it comes, is dropped
+        self.busy = None;
+        self.answered = false;
         self.view = View::Name;
         self.name.clear();
         self.answer.clear();
@@ -359,13 +374,22 @@ impl Login {
                 None
             }
             Turn::Told(words) => {
+                // the field goes until greetd asks again: nothing typed now answers a question not yet shown
                 match Device::of(&words) {
                     Some(d) => self.step = Step::Wait(d),
-                    None => self.note = Some(Note::Plain(words)),
+                    None => {
+                        self.step = Step::None;
+                        self.note = Some(Note::Plain(words));
+                    }
                 }
                 Some(Action::GoOn)
             }
-            Turn::Through => Some(Action::Start),
+            Turn::Through => {
+                // the session starts: the keys wait for it
+                self.step = Step::None;
+                self.busy = Some(0);
+                Some(Action::Start)
+            }
             Turn::Accepted => {
                 self.done = true;
                 None
@@ -536,6 +560,27 @@ mod tests {
         assert_eq!(l.turn(Turn::Wrong), None);
         assert!(!l.talking);
         assert_eq!(l.key(Key::Enter), Some(Action::Begin));
+    }
+
+    #[test]
+    fn another_account_while_it_checks_never_wedges_the_card() {
+        let mut l = Login::new("void", "Void Linux", Some("ada"));
+        l.open();
+        l.turn(ask("password"));
+        typed(&mut l, "nope");
+        assert_eq!(l.key(Key::Enter), Some(Action::Answer));
+        assert_eq!(l.another(), Some(Action::Cancel), "the name clicked while it checks");
+        assert_eq!(l.busy, None);
+        typed(&mut l, "sam");
+        assert_eq!(l.key(Key::Enter), Some(Action::Begin), "the keys work");
+        let mut m = Login::new("void", "Void Linux", Some("ada"));
+        m.open();
+        m.turn(ask("password"));
+        typed(&mut m, "pw");
+        m.key(Key::Enter);
+        assert_eq!(m.key(Key::Char('x')), None, "keys wait while it checks");
+        assert_eq!(m.key(Key::Esc), Some(Action::Cancel), "Esc ends a check that never answers");
+        assert_eq!(m.key(Key::Enter), Some(Action::Begin), "and Enter begins again");
     }
 
     #[test]

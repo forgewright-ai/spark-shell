@@ -208,9 +208,9 @@ fn pressed(k: &KeyEvent) -> bool {
     }
 }
 
-/// The card's corner on a face `cols` by `rows` cells, with `keep` rows left free under it for the keyboard.
-fn corner(cols: f64, rows: f64, keep: f64) -> (f64, f64) {
-    card::place(cols, rows, card::LOGIN_ROWS, keep)
+/// The card's corner on a terminal `cols` by `rows` cells.
+fn corner(cols: f64, rows: f64, c: &Card) -> (f64, f64) {
+    card::place(cols, rows, c.cols, c.rows, 0.0)
 }
 
 /// What the login screen is drawn on.
@@ -259,7 +259,7 @@ impl Face {
                     // the login screen draws the dialog's own grid; the terminal is handed its cells
                     let area = f.area();
                     let mut b = spark_dialog::grid::Buffer::empty(spark_dialog::grid::Rect::new(0, 0, area.width, area.height));
-                    let (col, row) = corner(area.width as f64, area.height as f64, 0.0);
+                    let (col, row) = corner(area.width as f64, area.height as f64, c);
                     spark_dialog::session::cells(c, pal, &mut b, col as u16, row as u16);
                     spark_dialog::terminal::blit(&b, f.buffer_mut());
                 });
@@ -305,25 +305,34 @@ impl Face {
             #[cfg(target_os = "linux")]
             Face::Own(w) => {
                 let (x, y) = px?;
-                if let Some(p) = w.panel(l) {
-                    if let Some(k) = spark_dialog::keypad::hit(l.keypad.layer, ENTER, p.keys.0, p.keys.1, x, y) {
+                if let Some(p) = w.panel(l, c) {
+                    if let Some(k) = spark_dialog::keypad::hit_at(l.keypad.layer, ENTER, p.keys.0, p.keys.1, p.scale, x, y) {
                         return Some(Target::Pad(k));
                     }
                     if x >= p.x && x < p.x + p.w && y >= p.y {
                         return None;
                     }
                 }
-                let (cx, cy) = w.corner();
+                let (cx, cy) = w.corner(c);
                 let cell = w.handle.cell;
                 c.hit((x - cx) / cell.w, (y - cy) / cell.h).map(Target::Card)
             }
             Face::Term(t) => {
                 let _ = (l, px);
                 let s = t.size().ok()?;
-                let (cx, cy) = corner(s.width as f64, s.height as f64, 0.0);
+                let (cx, cy) = corner(s.width as f64, s.height as f64, c);
                 // a cell is hit at its middle: a part of the card can stand half a row down
                 c.hit(col as f64 - cx + 0.5, row as f64 - cy + 0.5).map(Target::Card)
             }
+        }
+    }
+
+    /// The face's width in cells: the card is narrower on a narrow one.
+    fn cols(&self) -> f64 {
+        match self {
+            #[cfg(target_os = "linux")]
+            Face::Own(w) => w.px.0 as f64 / w.handle.cell.w,
+            Face::Term(t) => t.size().map(|s| s.width as f64).unwrap_or(card::WIDTH),
         }
     }
 
@@ -358,7 +367,7 @@ mod own {
     /// screen's: the card is drawn for that size alone, so nothing of it ever moves.
     pub struct Window {
         pub(super) handle: Handle,
-        px: (u32, u32),
+        pub(super) px: (u32, u32),
         settled: bool,
     }
 
@@ -397,24 +406,24 @@ mod own {
         }
 
         /// The card's corner in pixels: where it stands with the keyboard's room kept under it.
-        pub fn corner(&self) -> (f64, f64) {
-            spark_dialog::session::corner(self.px.0 as f64, self.px.1 as f64, self.handle.cell, card::LOGIN_ROWS)
+        pub fn corner(&self, c: &Card) -> (f64, f64) {
+            spark_dialog::session::corner(self.px.0 as f64, self.px.1 as f64, self.handle.cell, c)
         }
 
         /// The keyboard's panel, while it shows.
-        pub fn panel(&self, l: &Login) -> Option<Panel> {
+        pub fn panel(&self, l: &Login, c: &Card) -> Option<Panel> {
             l.keypad
                 .shown
-                .then(|| spark_dialog::session::panel(self.px.0 as f64, self.px.1 as f64, self.handle.cell, self.corner().0))
+                .then(|| spark_dialog::session::panel(self.px.0 as f64, self.px.1 as f64, self.handle.cell, self.corner(c).0, c.cols))
         }
 
         pub fn draw(&self, l: &Login, pal: &Palette, c: &Card) {
             if !self.settled {
                 return;
             }
-            let (x, y) = self.corner();
+            let (x, y) = self.corner(c);
             let mut steps = spark_dialog::session::steps(c, pal, self.handle.cell, x, y);
-            if let Some(p) = self.panel(l) {
+            if let Some(p) = self.panel(l, c) {
                 steps.extend(keypad::panel_steps(l.keypad, ENTER, pal, self.handle.cell, &p));
             }
             self.handle.frame_clear(steps);
@@ -426,7 +435,8 @@ mod own {
 /// waiting on, a wait for a finger), and the word that its thread ended.
 struct Live {
     reply: mpsc::Sender<Reply>,
-    stream: Option<std::os::unix::net::UnixStream>,
+    /// The connection the talk is on now: a retry puts its own here.
+    stream: std::sync::Arc<std::sync::Mutex<Option<std::os::unix::net::UnixStream>>>,
     done: mpsc::Receiver<()>,
 }
 
@@ -449,7 +459,8 @@ fn begin(sock: Option<String>, number: u64, user: String, tx: mpsc::Sender<Ev>) 
     let path = sock.ok_or("greetd is not running")?;
     let connect = move || std::os::unix::net::UnixStream::connect(&path).map_err(|e| format!("greetd: {}", e));
     let first = connect()?;
-    let stream = first.try_clone().ok();
+    let stream = std::sync::Arc::new(std::sync::Mutex::new(first.try_clone().ok()));
+    let now = stream.clone();
     let (reply, replies) = mpsc::channel::<Reply>();
     let (done_tx, done) = mpsc::channel::<()>();
     std::thread::spawn(move || {
@@ -462,6 +473,9 @@ fn begin(sock: Option<String>, number: u64, user: String, tx: mpsc::Sender<Ev>) 
             }
             std::thread::sleep(Duration::from_millis(200));
             let Ok(s) = connect() else { break };
+            if let Ok(mut slot) = now.lock() {
+                *slot = s.try_clone().ok();
+            }
             (talk, turn) = Talk::begin(s, "greetd", &user);
         }
         loop {
@@ -488,7 +502,7 @@ fn begin(sock: Option<String>, number: u64, user: String, tx: mpsc::Sender<Ev>) 
 fn end(live: Live) {
     drop(live.reply);
     if live.done.recv_timeout(Duration::from_millis(500)).is_err() {
-        if let Some(s) = &live.stream {
+        if let Some(s) = live.stream.lock().ok().as_ref().and_then(|g| g.as_ref().and_then(|s| s.try_clone().ok())) {
             let _ = s.shutdown(std::net::Shutdown::Both);
         }
         let _ = live.done.recv_timeout(Duration::from_secs(2));
@@ -636,7 +650,7 @@ pub fn main() {
             last_clock = now;
             dirty = true;
         }
-        let c = card::login(&l, &last_clock);
+        let c = card::login(&l, &last_clock, card::width(face.cols()));
         if dirty {
             face.draw(&l, &pal, &c);
             dirty = false;

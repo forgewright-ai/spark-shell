@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- the wire: the MCP server on stdio, one process on fd 3
-# sets: PROVIDE_POLL PROVIDE_WATCHED
+# sets: PROVIDE_POLL PROVIDE_WATCHED WANT_UNDO
 # reads: ANIMATION_NAMES CONFIG FONT_FACES GLYPH_FAMILIES NL NOTES_DIR OS PROVIDE_LINE_MAX PROVIDE_PROTOCOL PROVIDE_SECTIONS REPO SYSTEM_CHECK TAB THEME_ENV THEME_KEYS TMP
 # only MCP on the wire: fd 1 goes to stderr; the loop alone writes fd 3
 rpc_send() { ( printf '%s\n' "$1" >&3 ) 2>/dev/null || :; }   # a subshell: a closed wire ends it, never the provider
@@ -70,6 +70,8 @@ provide_input() {
     provide_input_portable
 }
 
+WANT_UNDO=''   # set around an undo's inverses alone (want_undo_call), never taken from the environment
+want_undo_call() { WANT_UNDO=1; want_call "$@"; }   # want_undo_call SECTION TOOL ARGUMENTS -- an inverse of an undo, in a subshell of its own
 provide_main() {   # provide_main SECTION
     sec=$1
     provide_person_init
@@ -637,7 +639,9 @@ provide_quick() {   # provide_quick SECTION TOOL VALUE -> 0 when the rows always
     esac
 }
 provide_ai() {   # -> the AI setting that holds on this channel: the person's own channel is no model's (act), any other the account's AI_ACCESS
-    if provide_person_ok; then echo act; else accounts_ai; fi
+    # an undo's inverses run as the undo itself was let run: the gate already held for the call that began it. WANT_UNDO
+    # is this process's own, set around them alone, never exported
+    if provide_person_ok || [ "${WANT_UNDO:-}" = 1 ]; then echo act; else accounts_ai; fi
 }
 provide_refuse() {   # ID SENTENCE [STATUS] -- uncertain mutations are distinct from refusals
     _refused_status=${3:-failed}

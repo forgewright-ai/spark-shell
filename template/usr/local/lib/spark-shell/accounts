@@ -1,54 +1,73 @@
 #!/bin/sh
 # rendered by spark-shell from template/usr/local/lib/spark-shell/accounts -- spark-shell off desktop removes it
 # The accounts' root steps, run through sudo by an administrator (the @ADMIN_GROUP@ group) and nothing else:
-#   accounts add NAME ROLE [FULL NAME]    the new password on stdin
+#   accounts check                        nothing: whether sudo runs this without a password
+#   accounts add NAME standard            the new password on stdin
 #   accounts role NAME admin|standard
 #   accounts disable NAME | enable NAME
-#   accounts remove NAME keep|delete      keep: the home folder stays
+#   accounts remove NAME keep|delete      keep: the home folder stays, root's alone
 #   accounts password NAME                the new password on stdin
 #   accounts group-add GROUP | group-remove GROUP
-#   accounts member-add GROUP NAME | member-remove GROUP NAME
-#   accounts permissions NAME             what sudo lets the account do, one line
-# Accounts are the people's (UID_MIN to UID_MAX), groups their own (GID_MIN to GID_MAX): never root, a system
-# account or a system group. The last administrator, a signed-in account and the caller's own stay. No other
-# command runs, and a password moves on stdin alone.
+# stdin begins with the line "spark-shell accounts" (STDIN_MARK): where sudo took no password, the line before it is
+# no step's, so the administrator's own password is never taken as a new one. Accounts are the people's (UID_MIN to
+# UID_MAX), groups their own (GID_MIN to GID_MAX): never root, a system account or a system group. The last
+# administrator, a signed-in account and the caller's own stay, and an account that may run every command as root
+# is changed only by an administrator who may too. No other command runs, and a password moves on stdin alone.
 set -eu
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
 umask 077
 ADMIN=@ADMIN_GROUP@
 KEPT=/var/lib/spark-shell/accounts
-NL='
-'
 no() { printf 'accounts: %s\n' "$*" >&2; exit 1; }
 def() { _d=$(awk -v k="$1" '$1 == k { print $2; exit }' /etc/login.defs 2>/dev/null); case $_d in ''|*[!0-9]*) printf '%s\n' "$2" ;; *) printf '%s\n' "$_d" ;; esac; }
 UID_LO=$(def UID_MIN 1000); UID_HI=$(def UID_MAX 60000); GID_LO=$(def GID_MIN 1000); GID_HI=$(def GID_MAX 60000)
 [ "$(id -u)" = 0 ] || no "runs as root, through sudo"
 CALLER=${SUDO_USER:-}
 [ -n "$CALLER" ] || no "runs through sudo, for an administrator"
-name_ok() { case $1 in ''|-*|*[!a-z0-9_-]*) return 1 ;; esac; [ ${#1} -le 31 ]; }
+# a name is lowercase letters, digits, - and _, never a dash first and never all digits (getent would read a number)
+name_ok() { case $1 in ''|-*|*[!a-z0-9_-]*) return 1 ;; esac; case $1 in *[!0-9]*) ;; *) return 1 ;; esac; [ ${#1} -le 31 ]; }
 person() {   # person NAME -- an existing account of a person's
     name_ok "$1" || no "$1 is not an account's name"
+    [ "$(getent passwd "$1" | cut -d: -f1)" = "$1" ] || no "no account $1"
     _u=$(getent passwd "$1" | cut -d: -f3) || true
     [ -n "$_u" ] || no "no account $1"
     [ "$_u" -ge "$UID_LO" ] && [ "$_u" -le "$UID_HI" ] || no "$1 is the system's, not a person's"
 }
-own_group() {   # own_group GROUP -- an existing group of the people's own
+own_group() {   # own_group GROUP -- an existing group of the people's own; never the administrators' (role changes it)
     name_ok "$1" || no "$1 is not a group's name"
+    [ "$1" != "$ADMIN" ] || no "$ADMIN is the administrators' group: an account's role changes who is in it"
     _g=$(getent group "$1" | cut -d: -f3) || true
     [ -n "$_g" ] || no "no group $1"
     [ "$_g" -ge "$GID_LO" ] && [ "$_g" -le "$GID_HI" ] || no "$1 is a system group: it stays as it is"
 }
-admins() {   # -> the enabled administrators, one a line
-    getent group "$ADMIN" | cut -d: -f4 | tr ',' '\n' | while IFS= read -r _a; do
-        [ -n "$_a" ] && ! disabled "$_a" && printf '%s\n' "$_a"
-    done
+admins() {   # -> the administrators who can sign in, one a line: the group's members and the accounts it is the own group of
+    _ag=$(getent group "$ADMIN" | cut -d: -f3) || true
+    { getent group "$ADMIN" | cut -d: -f4 | tr ',' '\n'; [ -z "$_ag" ] || getent passwd | awk -F: -v g="$_ag" '$4 == g { print $1 }'; } \
+        | sort -u | while IFS= read -r _a; do
+            [ -n "$_a" ] && can_sign_in "$_a" && printf '%s\n' "$_a"
+        done
 }
 disabled() { case $(getent passwd "$1" | cut -d: -f7) in */nologin|*/false) return 0 ;; *) return 1 ;; esac; }
+can_sign_in() {   # can_sign_in NAME -- a person's account (never root, never the system's), not disabled, its password set, not expired
+    _cu=$(getent passwd "$1" | cut -d: -f3) || return 1
+    case $_cu in ''|*[!0-9]*) return 1 ;; esac
+    [ "$_cu" -ge "$UID_LO" ] && [ "$_cu" -le "$UID_HI" ] || return 1
+    ! disabled "$1" || return 1
+    _cs=$(getent shadow "$1") || return 1
+    case $(printf '%s' "$_cs" | cut -d: -f2) in '$'*) ;; *) return 1 ;; esac
+    _cx=$(printf '%s' "$_cs" | cut -d: -f8)
+    case $_cx in ''|*[!0-9]*) return 0 ;; esac
+    [ "$_cx" -gt "$(( $(date +%s) / 86400 ))" ]
+}
 last_admin() {   # last_admin NAME -- refused when NAME is an administrator and the one enabled one left
     admins | grep -qx "$1" || return 0
     [ "$(admins | grep -cvx "$1")" -gt 0 ] || no "$1 is the last administrator: make another one first"
 }
+root_can() { sudo -l -U "$1" 2>/dev/null | grep -q '(ALL\(: *ALL\)\?) *\(NOPASSWD: *\)\?ALL'; }   # root_can NAME -- sudo lets NAME run every command as root
+# reach NAME -- an account that may run every command as root is the caller's to change only if the caller may too:
+# the helper never makes an administrator more than root's rules made them
+reach() { ! root_can "$1" || root_can "$CALLER" || no "$1 may run every command as root, and you may not: an administrator who may changes it"; }
 not_in_use() {   # not_in_use NAME -- refused for the caller and for an account with a process running
     [ "$1" != "$CALLER" ] || no "that is your own account"
     ! pgrep -u "$1" >/dev/null 2>&1 || no "$1 is signed in now: they sign out first"
@@ -67,26 +86,27 @@ set_password() {
     case $(getent shadow "$1" | cut -d: -f2) in '$'*) return 0 ;; *) return 1 ;; esac
 }
 nologin() { for _n in /usr/sbin/nologin /sbin/nologin /usr/bin/nologin; do [ ! -x "$_n" ] || { printf '%s\n' "$_n"; return; }; done; printf '/bin/false\n'; }
+STDIN_MARK='spark-shell accounts'
 verb=${1:-}; [ $# -gt 0 ] && shift
+[ "$verb" = check ] && { echo ok; exit 0; }
+IFS= read -r _mark || true
+[ "$_mark" = "$STDIN_MARK" ] || no "sudo took no password, or stdin is not spark-shell's: nothing changed"
+_mark=''
 case $verb in
     add)
-        [ $# -ge 2 ] || no "add NAME ROLE [FULL NAME]"
+        [ $# = 2 ] || no "add NAME standard"
         name_ok "$1" || no "$1 is not a name an account takes: lowercase letters, digits, - and _"
         ! getent passwd "$1" >/dev/null 2>&1 || no "there is an account $1 already"
         ! getent group "$1" >/dev/null 2>&1 || no "there is a group $1 already"
-        case $2 in admin|standard) ;; *) no "a role is admin or standard" ;; esac
-        _full=${3:-}
-        case $_full in *[:,]*|*"$NL"*) no "a full name takes no colon, comma or line break" ;; esac
-        [ ${#_full} -le 64 ] || no "a full name is at most 64 characters"
+        [ "$2" = standard ] || no "a new account is standard: role makes an administrator"
         _pw=$(new_password) || exit 1
         _sh=/bin/sh; [ ! -x /bin/bash ] || _sh=/bin/bash
-        useradd -m -s "$_sh" -c "$_full" "$1" || no "useradd refused $1"
+        useradd -m -s "$_sh" "$1" || no "useradd refused $1"
         if ! set_password "$1" "$_pw"; then userdel -r "$1" 2>/dev/null || :; no "the password was refused: no account made"; fi
-        [ "$2" != admin ] || gpasswd -a "$1" "$ADMIN" >/dev/null || no "$1 is made, but could not be made an administrator"
         printf '%s added, %s\n' "$1" "$2" ;;
     role)
         [ $# = 2 ] || no "role NAME admin|standard"
-        person "$1"
+        person "$1"; reach "$1"
         case $2 in
             admin) gpasswd -a "$1" "$ADMIN" >/dev/null && printf '%s is an administrator\n' "$1" ;;
             standard) [ "$1" != "$CALLER" ] || no "that is your own account: another administrator changes it"
@@ -95,14 +115,14 @@ case $verb in
         esac ;;
     disable)
         [ $# = 1 ] || no "disable NAME"
-        person "$1"; not_in_use "$1"; last_admin "$1"
+        person "$1"; reach "$1"; not_in_use "$1"; last_admin "$1"
         disabled "$1" && { printf '%s is disabled already\n' "$1"; exit 0; }
         mkdir -p "$KEPT"; shell_of "$1" > "$KEPT/$1.shell"
         usermod -L -e 1 -s "$(nologin)" "$1" || no "usermod refused"
         printf '%s is disabled: it cannot sign in\n' "$1" ;;
     enable)
         [ $# = 1 ] || no "enable NAME"
-        person "$1"
+        person "$1"; reach "$1"
         disabled "$1" || { printf '%s is enabled already\n' "$1"; exit 0; }
         _sh=/bin/sh; [ ! -x /bin/bash ] || _sh=/bin/bash; [ ! -s "$KEPT/$1.shell" ] || _sh=$(cat "$KEPT/$1.shell")
         usermod -U -e '' -s "$_sh" "$1" || no "usermod refused"
@@ -110,13 +130,18 @@ case $verb in
         printf '%s is enabled\n' "$1" ;;
     remove)
         [ $# = 2 ] || no "remove NAME keep|delete"
-        person "$1"; not_in_use "$1"; last_admin "$1"
+        person "$1"; reach "$1"; not_in_use "$1"; last_admin "$1"
+        _rid=$(getent passwd "$1" | cut -d: -f3); _home=$(getent passwd "$1" | cut -d: -f6)
         case $2 in keep) userdel "$1" ;; delete) userdel -r "$1" 2>/dev/null ;; *) no "keep or delete the home folder" ;; esac || no "userdel refused $1"
         rm -f "$KEPT/$1.shell"
-        if [ "$2" = keep ]; then printf '%s is removed; its home folder stays\n' "$1"; else printf '%s is removed, with its home folder\n' "$1"; fi ;;
+        # a kept home folder becomes root's alone: an account made later can take the old number, never these files
+        if [ "$2" = keep ] && [ -d "$_home" ] && [ ! -L "$_home" ] && [ "$_home" != / ] && [ "$(stat -c %u -- "$_home" 2>/dev/null)" = "$_rid" ]; then
+            chown -hR 0:0 -- "$_home" && chmod 0700 -- "$_home" || no "$1 is removed, but its home folder $_home could not be made root's"
+        fi
+        if [ "$2" = keep ]; then printf "%s is removed; its home folder stays, root's alone\\n" "$1"; else printf '%s is removed, with its home folder\n' "$1"; fi ;;
     password)
         [ $# = 1 ] || no "password NAME"
-        person "$1"
+        person "$1"; reach "$1"
         _pw=$(new_password) || exit 1
         set_password "$1" "$_pw" || no "the password was refused"
         printf "%s's password is changed\\n" "$1" ;;
@@ -133,16 +158,5 @@ case $verb in
         ! getent passwd | awk -F: -v g="$_gid" '$4 == g { f = 1 } END { exit !f }' || no "$1 is an account's own group: it goes with the account"
         groupdel "$1" || no "groupdel refused $1"
         printf 'the group %s is removed\n' "$1" ;;
-    member-add|member-remove)
-        [ $# = 2 ] || no "$verb GROUP NAME"
-        own_group "$1"; person "$2"
-        if [ "$verb" = member-add ]; then gpasswd -a "$2" "$1" >/dev/null || no "gpasswd refused"; printf '%s is in %s\n' "$2" "$1"
-        else gpasswd -d "$2" "$1" >/dev/null 2>&1 || no "$2 is not in $1"; printf '%s is out of %s\n' "$2" "$1"; fi ;;
-    permissions)
-        [ $# = 1 ] || no "permissions NAME"
-        person "$1"
-        if sudo -l -U "$1" 2>/dev/null | grep -q '(ALL\(: *ALL\)\?) *\(NOPASSWD: *\)\?ALL'; then echo "every command as root"
-        elif sudo -l -U "$1" 2>/dev/null | grep -q 'may run'; then echo "some commands as root"
-        else echo "no command as root"; fi ;;
-    *) no "add, role, disable, enable, remove, password, group-add, group-remove, member-add, member-remove or permissions" ;;
+    *) no "check, add, role, disable, enable, remove, password, group-add or group-remove" ;;
 esac

@@ -274,20 +274,26 @@ pub fn size() -> (f64, f64) {
 
 /// Each key's box at (x, y): (x, y, w, h, key). A key ends on a whole pixel, the last of a row at the keys' edge.
 pub fn boxes(layer: Layer, enter: &'static str, x: f64, y: f64) -> Vec<(f64, f64, f64, f64, Key)> {
+    boxes_at(layer, enter, x, y, 1.0)
+}
+
+/// The boxes at `k` times their size: a screen narrower than the keys gets them smaller, every key on it.
+pub fn boxes_at(layer: Layer, enter: &'static str, x: f64, y: f64, k: f64) -> Vec<(f64, f64, f64, f64, Key)> {
     let (w, _) = size();
+    let (unit, high, gap) = (UNIT * k, HIGH * k, GAP * k);
     let mut out = vec![];
     for (r, row) in rows(layer, enter).iter().enumerate() {
         let mut kx = x;
-        let ky = y + r as f64 * (HIGH + GAP);
+        let ky = (y + r as f64 * (high + gap)).round();
         let n = row.len();
-        for (i, k) in row.iter().enumerate() {
+        for (i, key) in row.iter().enumerate() {
             let kw = if i + 1 == n {
-                x + w - kx
+                (x + w * k).round() - kx
             } else {
-                (UNIT * k.units + GAP * (k.units - 1.0)).round()
+                (unit * key.units + gap * (key.units - 1.0)).round()
             };
-            out.push((kx, ky, kw, HIGH, *k));
-            kx += kw + GAP;
+            out.push((kx, ky, kw, high.round(), *key));
+            kx += kw + gap.round();
         }
     }
     out
@@ -295,7 +301,12 @@ pub fn boxes(layer: Layer, enter: &'static str, x: f64, y: f64) -> Vec<(f64, f64
 
 /// The key under the pixel (px, py) of keys drawn at (x, y): the air between keys is no key.
 pub fn hit(layer: Layer, enter: &'static str, x: f64, y: f64, px: f64, py: f64) -> Option<Press> {
-    boxes(layer, enter, x, y)
+    hit_at(layer, enter, x, y, 1.0, px, py)
+}
+
+/// hit, for keys at `k` times their size.
+pub fn hit_at(layer: Layer, enter: &'static str, x: f64, y: f64, k: f64, px: f64, py: f64) -> Option<Press> {
+    boxes_at(layer, enter, x, y, k)
         .into_iter()
         .find(|(kx, ky, kw, kh, _)| px >= *kx && px < kx + kw && py >= *ky && py < ky + kh)
         .map(|(.., k)| k.press)
@@ -324,7 +335,12 @@ pub struct Face {
 
 /// Every key of a layer drawn at (x, y).
 pub fn faces(layer: Layer, enter: &'static str, x: f64, y: f64) -> Vec<Face> {
-    boxes(layer, enter, x, y)
+    faces_at(layer, enter, x, y, 1.0)
+}
+
+/// faces, at `k` times their size.
+pub fn faces_at(layer: Layer, enter: &'static str, x: f64, y: f64, k: f64) -> Vec<Face> {
+    boxes_at(layer, enter, x, y, k)
         .into_iter()
         .map(|(x, y, w, h, k)| Face {
             x,
@@ -354,12 +370,16 @@ pub struct Panel {
     pub y: f64,
     pub w: f64,
     pub h: f64,
-    /// Where the keys start.
+    /// Where the keys start, and their size: 1, or less on a screen narrower than the keys.
     pub keys: (f64, f64),
+    pub scale: f64,
 }
 
 pub fn panel(screen_w: f64, screen_h: f64, middle: f64, width: f64, air: f64) -> Panel {
     let (kw, kh) = size();
+    // a screen narrower than the keys and a gap either side gets them smaller: every key stays on it
+    let scale = ((screen_w - 2.0 * GAP) / kw).clamp(0.3, 1.0);
+    let (kw, kh) = (kw * scale, kh * scale);
     // the card's width when the keys fit it: the panel's edges are the card's
     let w = width.max(kw + 2.0 * GAP).min(screen_w).round();
     let h = (kh + 2.0 * air).round();
@@ -371,6 +391,7 @@ pub fn panel(screen_w: f64, screen_h: f64, middle: f64, width: f64, air: f64) ->
         w,
         h,
         keys: ((x + (w - kw) / 2.0).round(), (y + air).round()),
+        scale,
     }
 }
 
@@ -498,8 +519,21 @@ mod tests {
         // a narrow card: the panel is as wide as the keys and a gap either side
         let n = panel(1920.0, 1080.0, 960.0, 200.0, 30.0);
         assert_eq!(n.w, (kw + 2.0 * GAP).round());
-        // a screen narrower than the keys: the panel fills it, from its left edge
-        let s = panel(400.0, 800.0, 200.0, 565.0, 30.0);
-        assert_eq!((s.x, s.w), (0.0, 400.0));
+        // a screen narrower than the keys: the panel fills it, from its left edge, and every key is on it
+        for sw in [400.0, 360.0, 320.0] {
+            let s = panel(sw, 800.0, sw / 2.0, 565.0, 30.0);
+            assert_eq!((s.x, s.w), (0.0, sw));
+            assert!(s.scale < 1.0);
+            for layer in ALL {
+                for (x, y, w, h, k) in boxes_at(layer, "unlock", s.keys.0, s.keys.1, s.scale) {
+                    assert!(x >= 0.0 && x + w <= sw && y + h <= 800.0, "{:?} at {x} is off a {sw}-pixel screen", k.label);
+                }
+            }
+            assert_eq!(
+                hit_at(Layer::Lower, "unlock", s.keys.0, s.keys.1, s.scale, s.keys.0 + 1.0, s.keys.1 + 1.0),
+                Some(Press::Char('1'))
+            );
+        }
+        assert_eq!(panel(1920.0, 1080.0, 960.0, 565.0, 30.0).scale, 1.0);
     }
 }

@@ -14,11 +14,11 @@ use crate::auth::{cells, cut, Device};
 use crate::lock::{Lock, Stage};
 use crate::login::{Key, Login, Note, Power, Session, Step, View};
 
-/// The card's width, and the room either side of what it holds, in cells.
+/// The card's width, and the room either side of what it holds, in cells: narrower on a screen too narrow for it,
+/// down to MIN_WIDTH.
 pub const WIDTH: f64 = 56.0;
+pub const MIN_WIDTH: f64 = 36.0;
 pub const INNER: f64 = 3.0;
-/// What the card holds is this wide.
-pub const ROOM: f64 = WIDTH - 2.0 * INNER;
 
 const BAND: f64 = 0.0;
 const TITLE: f64 = 4.0;
@@ -138,12 +138,19 @@ pub struct Spot {
 
 #[derive(Clone, Debug, PartialEq, Default)]
 pub struct Card {
+    /// Its width and height, in cells.
+    pub cols: f64,
     pub rows: f64,
     pub marks: Vec<Mark>,
     pub spots: Vec<Spot>,
 }
 
 impl Card {
+    /// What the card holds is this wide.
+    fn room(&self) -> f64 {
+        self.cols - 2.0 * INNER
+    }
+
     /// What the card's cell (col, row) holds, counted from its corner.
     pub fn hit(&self, col: f64, row: f64) -> Option<Hit> {
         self.spots
@@ -170,18 +177,18 @@ impl Card {
     }
 
     fn band(&mut self, word: &str, clock: &str) {
-        self.fill(0.0, BAND, WIDTH, 2.0, Tone::Band);
+        self.fill(0.0, BAND, self.cols, 2.0, Tone::Band);
         self.text(INNER, BAND + 0.5, word, Tone::Fg, true);
-        let c = cut(clock, (ROOM - cells(word) as f64 - 2.0).max(0.0) as usize);
-        self.text(WIDTH - INNER - cells(&c) as f64, BAND + 0.5, &c, Tone::Fg, false);
+        let c = cut(clock, (self.room() - cells(word) as f64 - 2.0).max(0.0) as usize);
+        self.text(self.cols - INNER - cells(&c) as f64, BAND + 0.5, &c, Tone::Fg, false);
     }
 
     /// The account's name, large; with `typing`, the name being typed, its cursor after it.
     fn title(&mut self, name: &str, typing: bool, spot: bool) {
         let shown = if typing {
-            tail(name, ROOM as usize - 2)
+            tail(name, self.room() as usize - 2)
         } else {
-            cut(name, ROOM as usize - 2)
+            cut(name, self.room() as usize - 2)
         };
         self.marks.push(Mark::Text {
             col: INNER,
@@ -206,7 +213,7 @@ impl Card {
             self.spots.push(Spot {
                 col: INNER,
                 row: TITLE - 0.5,
-                cols: ROOM,
+                cols: self.room(),
                 rows: 2.5,
                 hit: Hit::Name,
             });
@@ -214,7 +221,7 @@ impl Card {
     }
 
     fn sub(&mut self, words: &str) {
-        self.text(INNER, SUB, &cut(words, ROOM as usize), Tone::Muted, false);
+        self.text(INNER, SUB, &cut(words, self.room() as usize), Tone::Muted, false);
     }
 
     /// The step's place: its words over the field, then the field, a device's wait, or nothing.
@@ -222,9 +229,9 @@ impl Card {
         match step {
             Step::None => {}
             Step::Field { prompt, shown: visible, .. } => {
-                self.text(INNER, PROMPT, &cut(prompt, ROOM as usize), Tone::Muted, false);
-                self.fill(INNER, FIELD, ROOM, 2.0, Tone::Lit);
-                let room = ROOM as usize - 3;
+                self.text(INNER, PROMPT, &cut(prompt, self.room() as usize), Tone::Muted, false);
+                self.fill(INNER, FIELD, self.room(), 2.0, Tone::Lit);
+                let room = self.room() as usize - 3;
                 let t = if *visible { tail(shown, room) } else { BULLET.repeat(answer.min(room)) };
                 self.text(INNER + 1.0, FIELD + 0.5, &t, Tone::Fg, false);
                 if !busy {
@@ -233,7 +240,7 @@ impl Card {
                 self.spots.push(Spot {
                     col: INNER,
                     row: FIELD,
-                    cols: ROOM,
+                    cols: self.room(),
                     rows: 2.0,
                     hit: Hit::Field,
                 });
@@ -256,9 +263,9 @@ impl Card {
         match n {
             Some(Note::Wrong(t)) => {
                 self.text(INNER, NOTE, CROSS, Tone::Alarm, false);
-                self.text(INNER + 2.0, NOTE, &cut(t, ROOM as usize - 2), Tone::Fg, false);
+                self.text(INNER + 2.0, NOTE, &cut(t, self.room() as usize - 2), Tone::Fg, false);
             }
-            Some(Note::Plain(t)) => self.text(INNER, NOTE, &cut(t, ROOM as usize), Tone::Muted, false),
+            Some(Note::Plain(t)) => self.text(INNER, NOTE, &cut(t, self.room() as usize), Tone::Muted, false),
             None => {}
         }
     }
@@ -269,6 +276,10 @@ impl Card {
         for (i, (k, w, key)) in keys.iter().enumerate() {
             if i > 0 {
                 x += GAP;
+            }
+            // a chip that would pass the card's edge is left out: its key works all the same
+            if x + Card::keys_width(&[(k, w, *key)]) > self.cols - INNER {
+                break;
             }
             let from = x;
             let chip = cells(k) as f64 + 2.0;
@@ -297,9 +308,9 @@ impl Card {
             + GAP * keys.len().saturating_sub(1) as f64
     }
 
-    fn ground(rows: f64) -> Card {
-        let mut c = Card { rows, ..Card::default() };
-        c.fill(0.0, 0.0, WIDTH, rows, Tone::Ground);
+    fn ground(cols: f64, rows: f64) -> Card {
+        let mut c = Card { cols, rows, ..Card::default() };
+        c.fill(0.0, 0.0, cols, rows, Tone::Ground);
         c
     }
 }
@@ -320,13 +331,23 @@ fn tail(s: &str, n: usize) -> String {
     chars[from..].iter().collect()
 }
 
-/// The lock's card.
-pub fn lock(l: &Lock, clock: &str) -> Card {
-    let mut c = Card::ground(LOCK_ROWS);
+/// The card's width on a screen `cols` cells wide: WIDTH, or what the screen has, down to MIN_WIDTH.
+pub fn width(cols: f64) -> f64 {
+    WIDTH.min((cols - 2.0).floor()).max(MIN_WIDTH)
+}
+
+/// The lock's card, `cols` wide (width()).
+pub fn lock(l: &Lock, clock: &str, cols: f64) -> Card {
+    let mut c = Card::ground(cols, LOCK_ROWS);
     c.band(if l.stage == Stage::Vault { "unlocked" } else { "locked" }, clock);
     c.title(&l.user, false, false);
     c.sub(&format!("{} \u{b7} {}", l.host, l.distro));
-    c.step(&l.step, l.busy.unwrap_or(l.answer.len()), "", l.busy.is_some());
+    // an answer PAM shows as typed (a code) is drawn as typed
+    let shown = match &l.step {
+        Step::Field { shown: true, .. } => String::from_utf8_lossy(l.answer.expose()).into_owned(),
+        _ => String::new(),
+    };
+    c.step(&l.step, l.busy.unwrap_or(l.answer.len()), &shown, l.busy.is_some());
     c.note(l.note.as_ref());
     let hint: Vec<(&str, &str, Key)> = match (l.stage, &l.step) {
         (Stage::Vault, _) => vec![("Enter", "open", Key::Enter), ("Esc", "not now", Key::Esc)],
@@ -339,8 +360,8 @@ pub fn lock(l: &Lock, clock: &str) -> Card {
 }
 
 /// The login screen's card.
-pub fn login(l: &Login, clock: &str) -> Card {
-    let mut c = Card::ground(LOGIN_ROWS);
+pub fn login(l: &Login, clock: &str, cols: f64) -> Card {
+    let mut c = Card::ground(cols, LOGIN_ROWS);
     let shown = match &l.step {
         Step::Field { shown: true, .. } => String::from_utf8_lossy(l.answer.expose()).into_owned(),
         _ => String::new(),
@@ -394,7 +415,7 @@ pub fn login(l: &Login, clock: &str) -> Card {
             });
         }
         let arrows = [("\u{2190}\u{2192}", "", Key::Right)];
-        c.keys(WIDTH - INNER - Card::keys_width(&arrows), SESSION, &arrows);
+        c.keys((c.cols - INNER - Card::keys_width(&arrows)).max(INNER + 21.0), SESSION, &arrows);
     }
     let hint: Vec<(&str, &str, Key)> = match l.view {
         View::Name if l.user.is_empty() => vec![("Enter", "continue", Key::Enter)],
@@ -420,14 +441,14 @@ pub fn login(l: &Login, clock: &str) -> Card {
     if l.can_shutdown && l.view != View::Confirm(Power::Shutdown) {
         power.push(("F12", "shut down", Key::F(12)));
     }
-    c.keys(WIDTH - INNER - Card::keys_width(&power), FOOT, &power);
+    c.keys((c.cols - INNER - Card::keys_width(&power)).max(INNER + 16.0), FOOT, &power);
     c
 }
 
 /// Where the card stands on a screen `cols` by `rows` cells: in the middle across, and in the middle of what is
 /// left above the keyboard's panel (`keep` rows kept free for it, whether it shows or not), whole cells.
-pub fn place(cols: f64, rows: f64, card_rows: f64, keep: f64) -> (f64, f64) {
-    let col = ((cols - WIDTH) / 2.0).floor().max(0.0);
+pub fn place(cols: f64, rows: f64, card_cols: f64, card_rows: f64, keep: f64) -> (f64, f64) {
+    let col = ((cols - card_cols) / 2.0).floor().max(0.0);
     let row = ((rows - keep - card_rows) / 2.0).floor().max(1.0_f64.min((rows - card_rows).max(0.0)));
     (col, row)
 }
@@ -465,16 +486,16 @@ mod tests {
     fn every_step_of_the_lock_keeps_the_cards_parts_in_their_places() {
         let mut l = Lock::new("ada", "void", "Void Linux");
         l.touched();
-        let mut cards = vec![lock(&l, "09:41")];
+        let mut cards = vec![lock(&l, "09:41", WIDTH)];
         l.turn(Turn::Ask {
             prompt: "password".into(),
             shown: false,
         });
-        cards.push(lock(&l, "09:41"));
+        cards.push(lock(&l, "09:41", WIDTH));
         l.turn(Turn::Told("Place your finger on the reader".into()));
-        cards.push(lock(&l, "09:41"));
+        cards.push(lock(&l, "09:41", WIDTH));
         l.turn(Turn::Wrong);
-        cards.push(lock(&l, "09:41"));
+        cards.push(lock(&l, "09:41", WIDTH));
         for c in &cards {
             assert_eq!(c.rows, LOCK_ROWS, "the card is one size");
             assert_eq!(at(c, "ada"), Some((INNER, TITLE)), "the name stands still");
@@ -501,7 +522,7 @@ mod tests {
             prompt: "password".into(),
             shown: false,
         });
-        let c = lock(&l, "09:41");
+        let c = lock(&l, "09:41", WIDTH);
         let all = words(&c).join(" ");
         assert!(all.contains(&BULLET.repeat(6)));
         assert!(!all.contains("sekret"));
@@ -517,7 +538,7 @@ mod tests {
             prompt: "password".into(),
             shown: false,
         });
-        let c = login(&l, "09:41");
+        let c = login(&l, "09:41", WIDTH);
         assert_eq!(c.rows, LOGIN_ROWS);
         let w = words(&c);
         for want in [
@@ -541,7 +562,7 @@ mod tests {
         let f12 = at(&c, "F12").unwrap();
         assert_eq!(c.hit(f12.0, FOOT), Some(Hit::Key(Key::F(12))));
         l.another();
-        let n = login(&l, "09:41");
+        let n = login(&l, "09:41", WIDTH);
         assert!(words(&n).contains(&"account name".to_string()));
         assert_eq!(n.rows, LOGIN_ROWS);
     }
@@ -556,7 +577,7 @@ mod tests {
         for ch in "481920".chars() {
             l.key(Key::Char(ch));
         }
-        let w = words(&login(&l, "09:41"));
+        let w = words(&login(&l, "09:41", WIDTH));
         assert!(w.contains(&"481920".to_string()));
         assert!(w.contains(&"continue".to_string()));
     }
@@ -575,7 +596,7 @@ mod tests {
         for _ in 0..300 {
             l.key(Key::Char('z'));
         }
-        let c = login(&l, &"c".repeat(80));
+        let c = login(&l, &"c".repeat(80), WIDTH);
         for m in &c.marks {
             if let Mark::Text { col, text, big: false, .. } = m {
                 assert!(col + cells(text) as f64 <= WIDTH, "{text:?} at {col} passes the card's edge");
@@ -584,16 +605,43 @@ mod tests {
     }
 
     #[test]
+    fn a_narrow_screen_gets_a_narrow_card_and_everything_still_fits() {
+        assert_eq!(width(200.0), WIDTH);
+        assert_eq!(width(42.0), 40.0);
+        assert_eq!(width(10.0), MIN_WIDTH);
+        let mut l = Login::new("void", "Void Linux", Some("ada"));
+        l.spark = Some(false);
+        l.can_restart = true;
+        l.can_shutdown = true;
+        l.turn(Turn::Ask {
+            prompt: "password".into(),
+            shown: false,
+        });
+        for cols in [MIN_WIDTH, 40.0, 48.0, WIDTH] {
+            let c = login(&l, "Wednesday, September 30 \u{b7} 12:45 PM", cols);
+            assert_eq!(c.cols, cols);
+            for m in &c.marks {
+                match m {
+                    Mark::Text { col, text, big: false, .. } => assert!(col + cells(text) as f64 <= cols, "{text:?} at {col} passes a {cols}-cell card"),
+                    Mark::Fill { col, cols: w, .. } => assert!(col + w <= cols, "a box at {col} passes a {cols}-cell card"),
+                    _ => {}
+                }
+            }
+            assert!(c.hit(INNER + 1.0, FIELD + 1.0) == Some(Hit::Field), "the field is there at {cols}");
+        }
+    }
+
+    #[test]
     fn the_card_stands_above_the_keyboards_room() {
         // 1920 by 1080 at 10 by 20 pixels a cell: 192 by 54 cells, the panel 15 rows
-        let (col, row) = place(192.0, 54.0, LOCK_ROWS, 15.0);
+        let (col, row) = place(192.0, 54.0, WIDTH, LOCK_ROWS, 15.0);
         assert_eq!(col, 68.0);
         assert_eq!(row, 10.0);
         assert!(row + LOCK_ROWS <= 54.0 - 15.0);
         // a terminal: no panel, the card in the middle
-        assert_eq!(place(80.0, 24.0, LOCK_ROWS, 0.0), (12.0, 3.0));
+        assert_eq!(place(80.0, 24.0, WIDTH, LOCK_ROWS, 0.0), (12.0, 3.0));
         // a screen too small for both: the card stays on it
-        let (_, r) = place(60.0, 20.0, LOGIN_ROWS, 15.0);
+        let (_, r) = place(60.0, 20.0, WIDTH, LOGIN_ROWS, 15.0);
         assert!(r >= 0.0);
     }
 

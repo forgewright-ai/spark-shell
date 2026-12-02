@@ -49,15 +49,15 @@ pub fn air(cell: Cell) -> f64 {
 
 /// The card's corner in pixels on a screen `w` by `h`: in the middle across, and in the middle of what is left
 /// above the keyboard's panel, whether the panel shows or not, so the card never moves for it.
-pub fn corner(w: f64, h: f64, cell: Cell, card_rows: f64) -> (f64, f64) {
+pub fn corner(w: f64, h: f64, cell: Cell, card: &spark_session::card::Card) -> (f64, f64) {
     let keep = crate::keypad::panel_height(air(cell)) / cell.h;
-    let (col, row) = spark_session::card::place(w / cell.w, h / cell.h, card_rows, keep);
+    let (col, row) = spark_session::card::place(w / cell.w, h / cell.h, card.cols, card.rows, keep);
     ((col * cell.w).round(), (row * cell.h).round())
 }
 
 /// The keyboard's panel under a card whose corner is at `x`: the card's width, flush with the screen's foot.
-pub fn panel(w: f64, h: f64, cell: Cell, x: f64) -> crate::keypad::Panel {
-    let width = (spark_session::card::WIDTH * cell.w).round();
+pub fn panel(w: f64, h: f64, cell: Cell, x: f64, card_cols: f64) -> crate::keypad::Panel {
+    let width = (card_cols * cell.w).round();
     crate::keypad::panel(w, h, x + width / 2.0, width, air(cell))
 }
 
@@ -159,7 +159,7 @@ mod tests {
         let mut l = Lock::new("ada", "void", "Void Linux");
         l.touched();
         l.turn(spark_session::auth::Turn::Told("Place your finger on the reader".into()));
-        let c = spark_session::card::lock(&l, "09:41");
+        let c = spark_session::card::lock(&l, "09:41", spark_session::card::WIDTH);
         let s = steps(&c, &pal, Cell { w: 10.0, h: 20.0 }, 100.0, 50.0);
         assert_eq!(s.len(), c.marks.len());
         assert!(matches!(

@@ -143,6 +143,26 @@ impl App {
         self.cfg.model && self.model_on && self.model_name.is_some()
     }
 }
+/// The account's AI setting as its config says it now (accounts, A2): off, read or act. The dialog's environment
+/// holds the one it was started with; a change in accounts reaches an open dialog through the file.
+pub fn ai_access() -> &'static str {
+    let dir = std::env::var("XDG_CONFIG_HOME")
+        .ok()
+        .filter(|d| d.starts_with('/'))
+        .unwrap_or_else(|| format!("{}/.config", std::env::var("HOME").unwrap_or_default()));
+    let from_file = std::fs::read_to_string(format!("{dir}/spark-shell/config")).ok().and_then(|t| {
+        t.lines()
+            .filter_map(|l| l.trim().strip_prefix("AI_ACCESS="))
+            .next_back()
+            .map(|v| v.trim().trim_matches(|c| c == '"' || c == '\'').to_string())
+    });
+    match from_file.or_else(|| std::env::var("AI_ACCESS").ok()).as_deref() {
+        Some("off") => "off",
+        Some("read") => "read",
+        _ => "act",
+    }
+}
+
 /// Steps this machine counts as risky whatever their provider says (the hint is the provider's word,
 /// the risk is decided here): a saved password gone, a window closed with its work, a layout written
 /// over, a new device trusted.
@@ -5017,7 +5037,7 @@ impl App {
         if w == "connections" {
             return Some(View::Connections);
         }
-        if w == "talk" && self.cfg.talk {
+        if w == "talk" && self.cfg.talk && ai_access() != "off" {
             return Some(View::Talk);
         }
         if w == "about" && self.about_idx.is_some() {
@@ -5940,6 +5960,11 @@ impl App {
     }
 
     fn want(&mut self, words: &str) {
+        if ai_access() == "off" {
+            // the AI turned off on this account since the dialog opened: no model is asked anything
+            self.set_input(words.to_string());
+            return self.refuse("the AI is off on this account (settings, accounts)");
+        }
         if self.cfg.spark.is_empty() && self.cfg.spark_shell.is_empty() {
             self.set_input(words.to_string());
             return self.refuse("no spark to read the words");
@@ -6002,7 +6027,7 @@ impl App {
             return;
         };
         let takes = tool.schema.get("properties").and_then(Value::as_object).is_some_and(|m| !m.is_empty());
-        let asks = self.model_on && self.model_name.is_some() && !self.cfg.spark.is_empty();
+        let asks = ai_access() != "off" && self.model_on && self.model_name.is_some() && !self.cfg.spark.is_empty();
         if !takes || words.is_empty() || !asks {
             // a step that takes nothing waits in the box for Enter; one that needs values asks for them first
             let step = self.found_step(p, &tool, Map::new());
@@ -6788,11 +6813,12 @@ impl App {
         if step.who == Who::Model && tool.person {
             return Err("that runs from its row, never from a plan".into());
         }
-        // the account's AI setting (accounts, A2): off, the model's steps run nothing; read, only the ones that read
+        // the account's AI setting (accounts, A2), as its config says it now: off, the model's steps run nothing; read,
+        // only the ones that read
         if step.who == Who::Model {
-            match std::env::var("AI_ACCESS").as_deref() {
-                Ok("off") => return Err("the AI is off on this account".into()),
-                Ok("read") if !tool.read_only => return Err("the AI only reads on this account".into()),
+            match ai_access() {
+                "off" => return Err("the AI is off on this account".into()),
+                "read" if !tool.read_only => return Err("the AI only reads on this account".into()),
                 _ => {}
             }
         }

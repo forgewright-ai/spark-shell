@@ -286,7 +286,9 @@ pub fn serve(input: &mut impl Read, output: &mut impl Write, service: &str, conf
     };
     let out = authenticate(service, &user, confdir, &mut talk);
     let msg = match out {
-        Outcome::Through | Outcome::Stopped => json!({"type": "success"}),
+        Outcome::Through => json!({"type": "success"}),
+        // the person stepped back: never a success, whatever reads it
+        Outcome::Stopped => json!({"type": "error", "error_type": "error", "description": "stopped"}),
         Outcome::Wrong => json!({"type": "error", "error_type": "auth_error", "description": "authentication failed"}),
         Outcome::Failed(why) => json!({"type": "error", "error_type": "error", "description": why}),
     };
@@ -438,6 +440,30 @@ mod tests {
         let (_t, turn) = Speak::begin(s, "the check", &own_user());
         assert_eq!(turn, Turn::Wrong);
         assert_eq!(h.join().unwrap(), 0);
+    }
+
+    #[test]
+    fn a_check_ended_by_a_cancel_or_a_closed_pipe_is_never_a_success() {
+        if !here() {
+            return;
+        }
+        use std::net::Shutdown;
+        // a stack that asks, then refuses: the talk is cut while it asks
+        for cut in ["cancel", "eof"] {
+            let svc: &'static str = if cut == "cancel" { "spark-w-cut1" } else { "spark-w-cut2" };
+            let (mut s, h) = worker(svc, "auth required pam_exec.so expose_authtok /bin/false\n").unwrap();
+            greetd::send_json(&mut s, json!({"type": "create_session", "username": own_user()})).unwrap();
+            let asked = greetd::recv(&mut s).unwrap();
+            assert_eq!(asked["type"], "auth_message", "{cut}: {asked}");
+            if cut == "cancel" {
+                greetd::send_json(&mut s, json!({"type": "cancel_session"})).unwrap();
+            } else {
+                s.shutdown(Shutdown::Write).unwrap();
+            }
+            let last = greetd::recv(&mut s).unwrap();
+            assert_eq!(last["type"], "error", "{cut}: a stopped check said {last}");
+            assert_eq!(h.join().unwrap(), 0);
+        }
     }
 
     #[test]

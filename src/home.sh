@@ -39,7 +39,8 @@ panel_paint() {   # the panel's window takes the palette and the surface the set
 }
 panel_pulse_kill() { [ -f "$TMP/pulse.pid" ] && kill "$(cat "$TMP/pulse.pid")" 2>/dev/null; rm -f "$TMP/pulse.pid"; :; }   # a march left by a list that fzf stopped reading
 panel_chat_why() {   # -> why there is no chat here, or nothing
-    [ -n "$(spark_bin)" ] || echo "spark is not installed, so there is no chat (github.com/forgewright-ai/spark)"
+    [ -n "$(spark_bin)" ] || { echo "spark is not installed, so there is no chat (github.com/forgewright-ai/spark)"; return 0; }
+    [ "$(accounts_ai)" != off ] || echo "the AI is off on this account (settings, accounts): no chat"
 }
 panel_chat() {   # spark chat takes this window; without spark, one line that waits to be read
     _why=$(panel_chat_why)

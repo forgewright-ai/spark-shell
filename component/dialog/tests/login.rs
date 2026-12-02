@@ -237,7 +237,7 @@ fn snapshot(buf: &Buffer, pal: &spark_dialog::palette::Palette) -> String {
 /// The card on a terminal of the box's 176 by 49 cells, where the login screen puts it.
 fn drawn(c: &Card, p: &spark_dialog::palette::Palette) -> Buffer {
     let mut b = Buffer::empty(Rect::new(0, 0, 176, 49));
-    let (col, row) = card::place(176.0, 49.0, c.rows, 0.0);
+    let (col, row) = card::place(176.0, 49.0, c.cols, c.rows, 0.0);
     spark_dialog::session::cells(c, p, &mut b, col as u16, row as u16);
     b
 }
@@ -285,7 +285,7 @@ fn login_typing_the_password() {
         &|| {
             let mut l = base();
             typed(&mut l, "secret-pw");
-            card::login(&l, CLOCK)
+            card::login(&l, CLOCK, card::WIDTH)
         },
         "login",
     );
@@ -302,7 +302,7 @@ fn login_after_a_wrong_password() {
             assert_eq!(l.turn(Turn::Wrong), Some(Action::Begin), "asked again after a wrong answer");
             assert!(matches!(l.note, Some(Note::Wrong(_))));
             l.turn(ask("password", false));
-            card::login(&l, CLOCK)
+            card::login(&l, CLOCK, card::WIDTH)
         },
         "login-wrong",
     );
@@ -316,7 +316,7 @@ fn login_shut_down_asks_for_yes() {
             l.key(Key::F(12));
             assert_eq!(l.view, View::Confirm(Power::Shutdown));
             typed(&mut l, "ye");
-            card::login(&l, CLOCK)
+            card::login(&l, CLOCK, card::WIDTH)
         },
         "login-off",
     );
@@ -333,7 +333,7 @@ fn login_asks_the_account_s_second_question() {
             assert_eq!(l.turn(Turn::Told("Your password expires in 3 days".into())), Some(Action::GoOn));
             l.turn(ask("verification code", true));
             typed(&mut l, "4242");
-            card::login(&l, CLOCK)
+            card::login(&l, CLOCK, card::WIDTH)
         },
         "login-ask",
     );
@@ -347,7 +347,7 @@ fn login_with_no_desktop_and_no_spark() {
             l.desktop = false;
             l.spark = None;
             l.can_restart = false;
-            card::login(&l, CLOCK)
+            card::login(&l, CLOCK, card::WIDTH)
         },
         "login-shell",
     );
@@ -360,7 +360,7 @@ fn login_for_another_account_types_its_name() {
             let mut l = base();
             assert_eq!(l.key(Key::Tab), Some(Action::Cancel));
             typed(&mut l, "sam");
-            card::login(&l, CLOCK)
+            card::login(&l, CLOCK, card::WIDTH)
         },
         "login-name",
     );
@@ -372,7 +372,7 @@ fn login_waits_for_a_security_key() {
         &|| {
             let mut l = base();
             l.turn(Turn::Told("Please touch the device.".into()));
-            card::login(&l, CLOCK)
+            card::login(&l, CLOCK, card::WIDTH)
         },
         "login-key",
     );
@@ -387,7 +387,7 @@ fn lock_typing_the_password() {
                 l.key(Key::Char(c));
             }
             l.turn(ask("password", false));
-            card::lock(&l, CLOCK)
+            card::lock(&l, CLOCK, card::WIDTH)
         },
         "lock",
     );
@@ -402,7 +402,7 @@ fn lock_after_a_finger_asks_for_the_vault() {
             l.turn(Turn::Told("Place your finger on the fingerprint reader".into()));
             l.turn(Turn::Through);
             l.vault(true);
-            card::lock(&l, CLOCK)
+            card::lock(&l, CLOCK, card::WIDTH)
         },
         "lock-vault",
     );
@@ -412,9 +412,9 @@ fn lock_after_a_finger_asks_for_the_vault() {
 fn a_click_lands_on_what_is_drawn_there() {
     let p = palette("tokyonight-night");
     let mut l = base();
-    let c = card::login(&l, CLOCK);
+    let c = card::login(&l, CLOCK, card::WIDTH);
     let b = drawn(&c, &p);
-    let (col, row) = card::place(176.0, 49.0, c.rows, 0.0);
+    let (col, row) = card::place(176.0, 49.0, c.cols, c.rows, 0.0);
     let find = |b: &Buffer, word: &str| -> (f64, f64) {
         for y in 0..b.area.height {
             let r: String = (0..b.area.width).map(|x| b[(x, y)].symbol().chars().next().unwrap_or(' ')).collect();
@@ -437,7 +437,7 @@ fn a_click_lands_on_what_is_drawn_there() {
     assert_eq!(at("void"), None, "the machine's name is no target");
     assert_eq!(c.hit(-3.0, 2.0), None, "the wallpaper is no target");
     l.session = Session::Shell;
-    let b = drawn(&card::login(&l, CLOCK), &p);
+    let b = drawn(&card::login(&l, CLOCK, card::WIDTH), &p);
     let (x, y) = find(&b, "shell");
     assert_eq!(b[((x + col) as u16 - 2, (y + row) as u16)].fg, p.accent, "the chosen session's sign is lit");
 }
@@ -447,7 +447,7 @@ fn the_card_in_a_window_stays_in_its_box() {
     use spark_dialog::draw::{Cell, Step};
     let p = palette("tokyonight-night");
     let cell = Cell { w: 12.0, h: 23.0 };
-    let c = card::login(&base(), CLOCK);
+    let c = card::login(&base(), CLOCK, card::WIDTH);
     let steps = spark_dialog::session::steps(&c, &p, cell, 600.0, 200.0);
     let (w, h) = (card::WIDTH * cell.w, c.rows * cell.h);
     for s in &steps {

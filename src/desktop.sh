@@ -575,9 +575,13 @@ $(art_screens 2>/dev/null)
 EOF
         fi
         export HEX_BG HEX_FG HEX_ACCENT HEX_MUTED HEX_ANSI_1 HEX_ANSI_2 PANEL_BG PANEL_HI PANEL_MUTED PANEL_BAND
-        wm_lock_dialog "$@" || wm_lock_up || return 1   # refused, as another locked meanwhile: locked
-        vault_close   # the keyring with the desktop: the lock's PAM opens it again with the password
-        return 0
+        # 0: locked, and the lock closed the vault with it (its PAM opens it again with the password). 1: refused, as
+        # another locked meanwhile. Anything else (no session lock in this compositor, a dialog older than this):
+        # swaylock locks, where it is installed
+        _lrc=0; wm_lock_dialog "$@" || _lrc=$?
+        if [ "$_lrc" = 0 ] || wm_lock_up; then return 0; fi
+        [ "$_lrc" != 1 ] && wm_swaylock_here || return 1
+        set --
     fi
     if wall_there; then set -- --image "$(wall_path)" --scaling fill
         # each screen its own still where one is made, as the desktop shows it: a panel, a portrait, a scene's view, the art fitted; never a loop
@@ -587,11 +591,12 @@ EOF
         done <<EOF
 $(art_screens 2>/dev/null)
 EOF
-        [ -n "$LOCK_STUCK" ] || ! lock_ring wm_lock_within "$LOCK_WAIT" "$@" || return 0
-        ! wm_lock_up || return 0   # it locked as its time ran out
+        if [ -z "$LOCK_STUCK" ] && lock_ring wm_lock_within "$LOCK_WAIT" "$@"; then vault_close; return 0; fi
+        if wm_lock_up; then vault_close; return 0; fi   # it locked as its time ran out
         set -- --config /dev/null --color "$_lg"   # nor a picture of swaylock's own settings
     else set -- --color "$_lg"; fi
-    lock_ring wm_lock "$@" || wm_lock_up   # refused, as another locked meanwhile: locked
+    lock_ring wm_lock "$@" || wm_lock_up || return 1   # refused, as another locked meanwhile: locked
+    vault_close   # the keyring with the desktop: swaylock's own PAM opens none, the vault's step asks its password
 }
 lock_ring() {   # lock_ring CMD ARG... -- CMD ARG... and the ring in the palette
     # e6: 90% of the background, the layout box too (swaylock's own is black)
