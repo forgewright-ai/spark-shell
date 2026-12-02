@@ -47,6 +47,7 @@ fi
 fresh() {   # a new throwaway HOME with the stubs in place
     H=$(tmpd)
     export HOME=$H XDG_CONFIG_HOME=$H/.config XDG_STATE_HOME=$H/.local/state XDG_DATA_HOME=$H/.local/share
+    export DBUS_SYSTEM_BUS_ADDRESS=unix:path=$H/no-system-bus   # native adapters never discover or mutate the host's devices
     unset XDG_CACHE_HOME   # never the caller's cache: the default, under the HOME each test sets
     mkdir -p "$H/.local/bin" "$H/.config/spark"
     printf '#!/bin/sh\necho starship 0.0-stub\n' > "$H/.local/bin/starship"   # the prompt row finds it
@@ -543,7 +544,12 @@ snap() { ( cd "$H" && find . -print | LC_ALL=C sort && find . -type f -exec cksu
 
 A() { SPARK_SHELL_TEST_TTY=1 PATH=$H/lx:$PATH sh "$SH" "$@"; }   # spark-shell with an answer on stdin (the assignments on sh, never kept)
 
+native_adapter_fixtures() {
+    printf '#!/bin/sh\ncase $1 in */lib/bluetooth.py|*/lib/wifi_profiles.py|*/lib/wifi_session.py|*/lib/storage.py) exec "%s" "%s/test/native_cli_fixture.py" "$@" ;; esac\nexec "%s" "$@"\n' "$fixture_python" "$REPO" "$fixture_python" > "$H/.local/bin/python3"
+    chmod +x "$H/.local/bin/python3"
+}
 bar_fixture() {   # a wire up, wifi up at 49/70, a bluetooth controller with a device, a battery at 80, two ALSA cards (0 plays and captures, 1 plays)
+    native_adapter_fixtures
     S=$H/sys; P=$H/proc; export SPARK_SHELL_SYS=$S SPARK_SHELL_PROC=$P
     mkdir -p "$S/class/net/eth0" "$S/class/net/wlan0/wireless" "$S/class/net/lo" "$S/class/bluetooth/hci0" "$S/class/power_supply/BAT0" "$P/net" "$P/asound/card0/pcm0p/sub0" "$P/asound/card0/pcm0c/sub0" "$P/asound/card1/pcm0p/sub0"
     : > "$S/class/net/eth0/device"; echo 1 > "$S/class/net/eth0/type"; echo 1 > "$S/class/net/eth0/carrier"; echo up > "$S/class/net/eth0/operstate"; echo 1000 > "$S/class/net/eth0/speed"
@@ -581,7 +587,7 @@ case "$*" in
     "power on") echo "$*" >> "$log"; [ -e "$HOME/bt-stuck" ] || rm -f "$HOME/bt-poff" ;;
     "connect "*) echo "$*" >> "$log"; [ -e "$HOME/bt-stuck" ] || rm -f "$HOME/bt-none"; echo 'Connection successful' ;;
     "disconnect "*) echo "$*" >> "$log"; [ -e "$HOME/bt-stuck" ] || touch "$HOME/bt-none"; echo 'Disconnection successful' ;;
-    "remove "*) echo "$*" >> "$log"; [ -e "$HOME/bt-stuck" ] || touch "$HOME/bt-gone"; echo 'Device has been removed' ;;
+    "remove "*) echo "$*" >> "$log"; [ -e "$HOME/bt-stuck" ] || touch "$HOME/bt-gone" "$HOME/bt-none"; echo 'Device has been removed' ;;
     *) echo "$*" >> "$log" ;;
 esac
 STUB
@@ -600,7 +606,8 @@ case "$*" in
     scan_results) printf 'bssid / frequency / signal level / flags / ssid\n00:11:22:33:44:55\t2412\t-55\t[WPA2-PSK-CCMP][ESS]\thome\n00:11:22:33:44:66\t2437\t-80\t[WPA2-PSK-CCMP][ESS]\tcafe\n00:11:22:33:44:77\t2462\t-70\t[ESS]\topen\n' ;;
     list_networks) printf 'network id / ssid / bssid / flags\n0\thome\tany\t[CURRENT]\n1\told\tany\t\n' ;;
     add_network) echo 2 ;;
-    "select_network "*) echo "$*" >> "$log"; echo "$2" > "$HOME/wpa.sel"; rm -f "$HOME/wpa.down"; echo OK ;;
+    "enable_network "*) echo "$*" >> "$log"; [ "$2" != all ] || exit 1; echo "$2" > "$HOME/wpa.sel"; rm -f "$HOME/wpa.down"; echo OK ;;
+    "select_network "*) exit 1 ;;
     disconnect) echo "$*" >> "$log"; touch "$HOME/wpa.down"; echo OK ;;
     *) echo "$*" >> "$log"; echo OK ;;
 esac
@@ -6499,7 +6506,7 @@ STUB
     printf '%s\n' "$out" | awk 'NR > 1 && index($0, " lan ") == 0 { bad = 1 } END { exit bad }' \
         && ok "panel lan: the lan section alone, never every other section after it: building them asked CUPS for a theme's list (#186)" || bad "panel lan rest" "$out"
     _d0=$(date '+%A %d %B'); out=$(sh "$SH" panel --list); _d1=$(date '+%A %d %B')   # the day before and after: a run across midnight has either
-    printf '%s\n' "$out" | sed -n 1p | grep -q -e "^$_d0 $SEP [0-9][0-9]:[0-9][0-9]$" -e "^$_d1 $SEP [0-9][0-9]:[0-9][0-9]$" && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "wifi home $SEP bt $DOT MAJOR V $SEP out 40% $SEP mic 50% $SEP bat 80% $SEP theme none" ] && [ "$(printf '%s\n' "$out" | sed -n 3p)" = "$GO spark      chat	spark chat" ] && printf '%s\n' "$out" | grep -q "^$DOT wifi       home	wifi disconnect$" && ! printf '%s\n' "$out" | grep -q "	[a-z]* show$" \
+    printf '%s\n' "$out" | sed -n 1p | grep -q -e "^$_d0 $SEP [0-9][0-9]:[0-9][0-9]$" -e "^$_d1 $SEP [0-9][0-9]:[0-9][0-9]$" && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "wifi home $SEP bt $DOT MAJOR V $SEP out 40% $SEP mic 50% $SEP bat 80% $SEP theme none" ] && [ "$(printf '%s\n' "$out" | sed -n 3p)" = "$GO spark      chat	spark chat" ] && printf '%s\n' "$out" | grep -q "^$RING wifi       cafe .*	wifi connect cafe$" && ! printf '%s\n' "$out" | grep -q "	[a-z]* show$" \
         && ok "panel with nothing first (Super+d): the glance (the date and time, the bar's facts; a wire that is up says nothing), the chat row first, then everything it can do" || bad "panel bar" "$out"
     out=$(sh "$SH" panel spark --list)
     [ "$(printf '%s\n' "$out" | sed -n 1p)" = "spark      a conversation, in this window" ] && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "$GO spark      chat	spark chat" ] && ok "panel spark --list: the one row that opens the conversation" || bad "panel spark" "$out"
@@ -6507,9 +6514,9 @@ STUB
     cache=$H/.local/state/spark-shell/panel; mkdir -p "$cache"
     { echo "$(date +%s)"; printf 'a1\t4\t1\nb2\t3\t1\nc3\t3\t1\nd4\t2\t1\ne5\t1\t1\nopen\t2\t0\nold\t1\t1\n'; } > "$cache/wifi.scan"
     out=$(sh "$SH" panel --list)
-    [ "$(printf '%s\n' "$out" | grep -c "^$RING wifi       ")" = 4 ] && printf '%s\n' "$out" | grep -q "^$RING wifi       old .* $TICK saved	wifi connect old$" && printf '%s\n' "$out" | grep -q "^  wifi       3 more	wifi more$" \
-        && ok "panel: a fresh scan is read from the cache; wifi shows the saved ones, the strongest three and a more row" || bad "wifi more" "$out"
-    [ "$(sh "$SH" panel wifi --list | grep -c "^$RING wifi       ")" = 7 ] && ! sh "$SH" panel wifi --list | grep -q "	wifi more$" && ok "panel wifi: the section that opened the panel shows every network, no more row" || bad "wifi full" "$(sh "$SH" panel wifi --list)"
+    [ "$(printf '%s\n' "$out" | grep -c "^$RING wifi       ")" = 3 ] && ! printf '%s\n' "$out" | grep -q "	wifi connect old$" && printf '%s\n' "$out" | grep -q "^  wifi       3 more	wifi more$" \
+        && ok "panel: a fresh scan is read from the cache; wifi shows the strongest three new networks and a more row; saved profiles without safe mutation stay read-only" || bad "wifi more" "$out"
+    [ "$(sh "$SH" panel wifi --list | grep -c "^$RING wifi       ")" = 6 ] && ! sh "$SH" panel wifi --list | grep -q "	wifi more$" && ok "panel wifi: the section that opened the panel shows every network, no more row" || bad "wifi full" "$(sh "$SH" panel wifi --list)"
     # a network's name is anyone's words: one made like an option stays a name (grep took -c for its own, then read the rest of the list as its input)
     { echo "$(date +%s)"; printf -- '-c\t4\t1\ncafe-two\t3\t1\n'; } > "$cache/wifi.scan"
     _wo=$(sh "$SH" panel wifi --list 2>&1)
@@ -6565,20 +6572,20 @@ STUB
     [ ! -e "$H/spark.away" ] || mv "$H/spark.away" "$H/.local/bin/spark"
     [ "$st" -eq 1 ] && [ "$out" = 'spark-shell panel: spark is not installed -- spark reads what you want (github.com/forgewright-ai/spark)' ] && ok "panel WORDS: a word that is no section is a want (here without spark: refused in one line)" || bad "panel no block" "st=$st $out"
     out=$(sh "$SH" bar panel wifi --list)
-    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "wifi       $(printf '\342\226\202\342\226\204\342\226\206\342\226\221') home $SEP 192.0.2.20" ] && [ "$(printf '%s\n' "$out" | sed -n 4p)" = "$DOT wifi       home	wifi disconnect" ] && printf '%s\n' "$out" | sed -n 5p | grep -q "^$RING wifi       cafe .*	wifi connect cafe$" && printf '%s\n' "$out" | sed -n 6p | grep -q "^$RING wifi       open .*	wifi connect open$" && [ "$(printf '%s\n' "$out" | sed -n 7p)" = "  wifi       forget old	wifi forget old" ] \
-        && ok "panel wifi (wpa_cli): the network in use first, the ones around strongest first, then forget for a saved one" || bad "panel wifi" "$out"
+    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "wifi       $(printf '\342\226\202\342\226\204\342\226\206\342\226\221') home $SEP 192.0.2.20" ] && printf '%s\n' "$out" | grep -q "home: use the native manager for this saved profile" && printf '%s\n' "$out" | grep -q "old: use the native manager for this saved profile" && printf '%s\n' "$out" | grep -q "^$RING wifi       cafe .*	wifi connect cafe$" && ! printf '%s\n' "$out" | grep -Eq '	wifi (forget|disconnect)' \
+        && ok "panel wifi (wpa_cli): unsafe saved-profile mutations stay unavailable, nearby networks remain listed" || bad "panel wifi" "$out"
     st=0; out=$(sh "$SH" bar panel wifi connect cafe 2>&1 </dev/null) || st=$?
     [ "$st" -eq 1 ] && [ "$out" = 'no password given, so not connected' ] && ok "panel wifi connect, a secured network that is new: asks for the password; with none, nothing is done" || bad "wifi connect secured" "st=$st $out"
     wlog=$H/.local/state/wpa.log; rm -f "$wlog"
     st=0; out=$(sh "$SH" bar panel wifi connect open 2>&1) || st=$?
-    [ "$st" -eq 0 ] && [ "$out" = 'connected to open' ] && grep -qx 'set_network 2 ssid 6f70656e' "$wlog" && grep -qx 'set_network 2 key_mgmt NONE' "$wlog" && grep -qx 'enable_network 2' "$wlog" && grep -qx save_config "$wlog" && grep -qx 'select_network 2' "$wlog" \
-        && ok "panel wifi connect, an open network: added, saved, selected, connected" || bad "wifi connect open" "st=$st $out; $(cat "$wlog" 2>&1)"
+    [ "$st" -eq 0 ] && [ "$out" = 'connected to open' ] && grep -qx 'set_network 2 ssid 6f70656e' "$wlog" && grep -qx 'set_network 2 key_mgmt NONE' "$wlog" && grep -qx 'enable_network 2' "$wlog" && grep -qx save_config "$wlog" && grep -qx reassociate "$wlog" \
+        && ok "panel wifi connect, an open network: added, saved, enabled and reassociated without disabling siblings" || bad "wifi connect open" "st=$st $out; $(cat "$wlog" 2>&1)"
     rm -f "$wlog"
     st=0; out=$(sh "$SH" bar panel wifi disconnect 2>&1) || st=$?
-    [ "$st" -eq 0 ] && [ "$out" = 'disconnected from open' ] && grep -qx disconnect "$wlog" && ok "panel wifi disconnect: one line, the tool told" || bad "wifi disconnect" "st=$st $out"
+    [ "$st" -eq 1 ] && [ "$out" = 'spark-shell panel: select the exact network or saved profile from the current networks' ] && [ ! -s "$wlog" ] && ok "panel wifi disconnect without a selected native profile: refused before any mutation" || bad "wifi disconnect" "st=$st $out"
     echo 0 > "$H/wpa.sel"; rm -f "$H/wpa.down" "$wlog"
     st=0; out=$(sh "$SH" bar panel wifi forget old 2>&1) || st=$?
-    [ "$st" -eq 0 ] && [ "$out" = 'forgot old' ] && grep -qx 'remove_network 1' "$wlog" && grep -qx save_config "$wlog" && ok "panel wifi forget: the saved network removed, the config saved" || bad "wifi forget" "st=$st $out; $(cat "$wlog" 2>&1)"
+    [ "$st" -eq 1 ] && [ "$out" = 'spark-shell panel: select the exact network or saved profile from the current networks' ] && [ ! -s "$wlog" ] && ok "panel wifi forget by label: refused before any mutation" || bad "wifi forget" "st=$st $out; $(cat "$wlog" 2>&1)"
     # a new network's password reaches the tool on its stdin, never as an argument (#62)
     rm -f "$wlog" "${wlog%.log}.argv" "$H/wpa.nohome" "$cache/wifi.scan"; echo cafe > "$H/wpa.name2"
     st=0; out=$(PANEL_PASS='s3cret "pass" word' sh "$SH" bar panel wifi connect cafe 2>&1) || st=$?
@@ -6612,44 +6619,48 @@ STUB
         && ok "hidden wifi: wpa_supplicant saves active scanning for the hidden name" || bad "wpa hidden" "$out"
     rm -f "$H/wpa.name2"; echo 0 > "$H/wpa.sel"
     st=0; out=$(sh "$SH" bar panel wifi connect nowhere 2>&1) || st=$?
-    [ "$st" -eq 1 ] && [ "$out" = 'spark-shell panel: nowhere is not in the list now' ] && ok "panel: an action the section does not offer is refused in one line" || bad "panel gate" "st=$st $out"
+    [ "$st" -eq 1 ] && [ "$out" = 'spark-shell panel: select the exact network or saved profile from the current networks' ] && ok "panel: an action the section does not offer is refused in one line" || bad "panel gate" "st=$st $out"
     out=$(sh "$SH" bar panel bt --list); blog=$H/.local/state/bt.log
-    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "bt         $DOT MAJOR V" ] && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "$DOT bt         MAJOR V	bt disconnect MAJOR V" ] && printf '%s\n' "$out" | grep -q "^$RING bt         Buds $SEP new	bt pair Buds$" && printf '%s\n' "$out" | grep -q "^  bt         find new devices	bt scan$" && printf '%s\n' "$out" | grep -q "^  bt         turn off	bt power off$" \
+    _btdata=$(python3 "$REPO/lib/bluetooth.py" devices list)
+    _btref=$(printf '%s' "$_btdata" | jq -r '.devices[] | select(.address == "00:25:D1:4A:C2:AA") | .id')
+    _btbud=$(printf '%s' "$_btdata" | jq -r '.devices[] | select(.name == "Buds") | .id')
+    _btadapter=$(printf '%s' "$_btdata" | jq -r '.adapters[0].id')
+    [ "$(printf '%s\n' "$out" | sed -n 1p)" = "bt         $DOT MAJOR V" ] && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "$DOT bt         MAJOR V	bt disconnect $_btref" ] && printf '%s\n' "$out" | grep -q "^$RING bt         Buds	bt pair $_btbud$" && printf '%s\n' "$out" | grep -q "^  bt         find new devices	bt scan$" && printf '%s\n' "$out" | grep -q "^  bt         turn off	bt power off adapter=$_btadapter$" \
         && ok "panel bt: the connected device, a new one to pair, a row that scans, and off" || bad "panel bt" "$out"
-    mcp bt "$(rq 1 resources/read '{"uri":"spark-shell://bt/rows"}')" "$(rq 2 resources/read "{\"uri\":\"spark-shell://bt/page/$(b64u 'bt:disconnect MAJOR V')\"}")"
-    ans 1 | jq -r '.result.contents[0].text' | jq -e '([.rows[] | select(.tool.name == "bt_remove")] == []) and ([.rows[] | select(.text == "MAJOR V")][0] | .more == [{name: "bt_remove", arguments: {name: "MAJOR V"}, said: "remove"}] and .page != null)' >/dev/null \
+    mcp bt "$(rq 1 resources/read '{"uri":"spark-shell://bt/rows"}')" "$(rq 2 resources/read "{\"uri\":\"spark-shell://bt/page/$(b64u "bt:disconnect $_btref")\"}")"
+    ans 1 | jq -r '.result.contents[0].text' | jq -e --arg target "$_btref" '([.rows[] | select(.tool.name == "bt_remove")] == []) and ([.rows[] | select(.text == "MAJOR V")][0] | .more == [{name: "bt_remove", arguments: {name: $target}, said: "remove"}] and .page != null)' >/dev/null \
         && ans 2 | jq -r '.result.contents[0].text' | jq -e '.lines[0] == "MAJOR V" and (.lines | index("connected   yes")) and (.lines | index("address     00:25:D1:4A:C2:AA"))' >/dev/null \
         && ok "provide bt: remove is behind a paired device, no row of its own; Space shows a device, connected, paired, its address (#169)" || bad "bt remove behind" "$(head -c 1200 "$H/mcp.out")"
-    rm -f "$blog"; st=0; out=$(sh "$SH" bar panel bt disconnect MAJOR V 2>&1) || st=$?
-    [ "$st" -eq 0 ] && [ "$out" = 'disconnected MAJOR V' ] && grep -qx 'disconnect 00:25:D1:4A:C2:AA' "$blog" && [ -e "$H/bt-none" ] \
+    rm -f "$blog"; st=0; out=$(sh "$SH" bar panel bt disconnect "$_btref" 2>&1) || st=$?
+    [ "$st" -eq 0 ] && [ "$out" = 'selected Bluetooth device disconnected' ] && grep -qx 'disconnect 00:25:D1:4A:C2:AA' "$blog" && [ -e "$H/bt-none" ] \
         && ok "panel bt disconnect NAME: the device's address told to bluetoothctl, and done because the device is connected no more, whatever sentence bluetoothctl says (v0.170.1)" || bad "bt disconnect" "st=$st $out; $(cat "$blog" 2>&1)"
     # a step is judged by the device's state: one that bluetoothctl calls done and that did not happen is not done
-    rm -f "$H/bt-none"; touch "$H/bt-stuck"; st=0; out=$(sh "$SH" bar panel bt disconnect MAJOR V 2>&1) || st=$?
-    st2=0; out2=$(sh "$SH" bar panel bt remove MAJOR V 2>&1) || st2=$?
-    touch "$H/bt-none"; st3=0; out3=$(sh "$SH" bar panel bt connect MAJOR V 2>&1) || st3=$?
-    rm -f "$H/bt-stuck"; st4=0; out4=$(sh "$SH" bar panel bt connect MAJOR V 2>&1) || st4=$?
-    [ "$st" -ne 0 ] && [ "$out" = 'could not disconnect MAJOR V' ] && [ "$st2" -ne 0 ] && [ "$out2" = 'could not remove MAJOR V' ] && [ "$st3" -ne 0 ] && [ "$out3" = 'could not connect MAJOR V (is it on, and near?)' ] \
-        && [ "$st4" -eq 0 ] && [ "$out4" = 'connected MAJOR V' ] && [ ! -e "$H/bt-none" ] \
+    rm -f "$H/bt-none"; touch "$H/bt-stuck"; st=0; out=$(sh "$SH" bar panel bt disconnect "$_btref" 2>&1) || st=$?
+    st2=0; out2=$(sh "$SH" bar panel bt remove "$_btref" 2>&1) || st2=$?
+    touch "$H/bt-none"; st3=0; out3=$(sh "$SH" bar panel bt connect "$_btref" 2>&1) || st3=$?
+    rm -f "$H/bt-stuck"; st4=0; out4=$(sh "$SH" bar panel bt connect "$_btref" 2>&1) || st4=$?
+    [ "$st" -ne 0 ] && [ "$out" = 'the native Bluetooth state did not confirm the request' ] && [ "$st2" -ne 0 ] && [ "$out2" = 'the native Bluetooth state did not confirm the request' ] && [ "$st3" -ne 0 ] && [ "$out3" = 'the native Bluetooth state did not confirm the request' ] \
+        && [ "$st4" -eq 0 ] && [ "$out4" = 'selected Bluetooth device connected' ] && [ ! -e "$H/bt-none" ] \
         && ok "bt connect, disconnect and remove: each is done when bluez lists the device so, and not done when it does not, in its own words" || bad "bt steps by state" "$st $out | $st2 $out2 | $st3 $out3 | $st4 $out4"
-    st=0; out=$(sh "$SH" bar panel bt remove MAJOR V 2>&1) || st=$?; rm -f "$H/bt-gone" "$H/bt-none"
-    [ "$st" -eq 0 ] && [ "$out" = 'removed MAJOR V' ] && ok "bt remove NAME: done when the device is paired no more, though bluez still lists it among all, as it does one that calls to be paired" || bad "bt remove" "st=$st $out"
+    st=0; out=$(sh "$SH" bar panel bt remove "$_btref" 2>&1) || st=$?; rm -f "$H/bt-gone" "$H/bt-none"
+    [ "$st" -eq 0 ] && [ "$out" = 'selected Bluetooth pairing removed' ] && ok "bt remove NAME: done when the device is paired no more, though bluez still lists it among all, as it does one that calls to be paired" || bad "bt remove" "st=$st $out"
     # the adapter's power, by what the adapter says; and not done when it does not change
-    st=0; out=$(sh "$SH" bar panel bt power off 2>&1) || st=$?; _p1=$([ -e "$H/bt-poff" ] && echo off)
-    touch "$H/bt-stuck"; st2=0; out2=$(sh "$SH" bar panel bt power on 2>&1) || st2=$?; rm -f "$H/bt-stuck"
-    st3=0; out3=$(sh "$SH" bar panel bt power on 2>&1) || st3=$?
-    [ "$st" -eq 0 ] && [ "$out" = 'bluetooth off' ] && [ "$_p1" = off ] && [ "$st2" -ne 0 ] && [ "$out2" = 'could not turn bluetooth on' ] && [ "$st3" -eq 0 ] && [ "$out3" = 'bluetooth on' ] && [ ! -e "$H/bt-poff" ] \
+    st=0; out=$(sh "$SH" bar panel bt power off "adapter=$_btadapter" 2>&1) || st=$?; _p1=$([ ! -e "$H/bt-poff" ] || echo off)
+    touch "$H/bt-stuck"; st2=0; out2=$(sh "$SH" bar panel bt power on "adapter=$_btadapter" 2>&1) || st2=$?; rm -f "$H/bt-stuck"
+    st3=0; out3=$(sh "$SH" bar panel bt power on "adapter=$_btadapter" 2>&1) || st3=$?
+    [ "$st" -eq 0 ] && [ "$out" = 'selected Bluetooth adapter off' ] && [ "$_p1" = off ] && [ "$st2" -ne 0 ] && [ "$out2" = 'the native Bluetooth state did not confirm the request' ] && [ "$st3" -eq 0 ] && [ "$out3" = 'selected Bluetooth adapter on' ] && [ ! -e "$H/bt-poff" ] \
         && ok "bt power on and off: done when the adapter says so, not done when it stays as it was" || bad "bt power" "$st $out $_p1 | $st2 $out2 | $st3 $out3"
     # two devices of one name are told apart by the end of their address, and a step is told its own device's
     touch "$H/bt-twin"; rm -f "$blog"; btfresh; out=$(sh "$SH" bar panel bt --list)
-    st=0; out2=$(sh "$SH" bar panel bt disconnect 'MAJOR V (C2:AA)' 2>&1) || st=$?; rm -f "$H/bt-twin" "$H/bt-none"
-    printf '%s\n' "$out" | grep -q "MAJOR V (C2:AA)	bt disconnect MAJOR V (C2:AA)$" && printf '%s\n' "$out" | grep -q "MAJOR V (BB:CC) $SEP new	bt pair MAJOR V (BB:CC)$" \
-        && [ "$st" -eq 0 ] && [ "$out2" = 'disconnected MAJOR V (C2:AA)' ] && grep -qx 'disconnect 00:25:D1:4A:C2:AA' "$blog" \
+    st=0; out2=$(sh "$SH" bar panel bt disconnect "$_btref" 2>&1) || st=$?; rm -f "$H/bt-twin" "$H/bt-none"
+    printf '%s\n' "$out" | grep -q "MAJOR V (00:25:D1:4A:C2:AA)	bt disconnect $_btref$" && printf '%s\n' "$out" | grep -q "MAJOR V (77:88:99:AA:BB:CC).*bt pair bt:" \
+        && [ "$st" -eq 0 ] && [ "$out2" = 'selected Bluetooth device disconnected' ] && grep -qx 'disconnect 00:25:D1:4A:C2:AA' "$blog" \
         && ok "bt: two devices of one name each say the end of their address, and a step is told its own device's" || bad "bt twins" "$out | $st $out2 | $(cat "$blog" 2>&1)"
     # a name outside ASCII, with a backslash in it, matches its own row; one with an escape in it reaches no terminal whole
     _ru=$(printf '\320\232\320\276\320\273\320\276\320\275\320\272\320\260')   # a speaker's name in Cyrillic, said in bytes: this file is ASCII
-    printf '%s AC\\DC\n' "$_ru" > "$H/bt-name"; btfresh; st=0; out=$(sh "$SH" bar panel bt disconnect "$_ru AC\\DC" 2>&1) || st=$?; rm -f "$H/bt-none"
+    printf '%s AC\\DC\n' "$_ru" > "$H/bt-name"; btfresh; st=0; out=$(sh "$SH" bar panel bt disconnect "$_btref" 2>&1) || st=$?; rm -f "$H/bt-none"
     printf 'bad\033[2Jname\n' > "$H/bt-name"; btfresh; out2=$(sh "$SH" bar panel bt --list 2>&1 | sed -n 1p); rm -f "$H/bt-name"; btfresh
-    [ "$st" -eq 0 ] && [ "$out" = "disconnected $_ru AC\\DC" ] && ! printf '%s' "$out2" | LC_ALL=C grep -q "$(printf '\033')" && printf '%s' "$out2" | grep -q 'bad\[2Jname' \
+    [ "$st" -eq 0 ] && [ "$out" = 'selected Bluetooth device disconnected' ] && ! printf '%s' "$out2" | LC_ALL=C grep -q "$(printf '\033')" && printf '%s' "$out2" | grep -q 'bad\[2Jname' \
         && ok "bt: a name outside ASCII with a backslash matches its own row, and a name with an escape in it is said without the escape" || bad "bt names" "st=$st $out | $(printf '%s' "$out2" | od -c | head -3)"
     # bluetoothd down: the bar says off at once, and bluetoothctl, which would wait for it, is not asked
     mv "$H/.local/bin/dbus-send" "$H/dbus-send.keep"; printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/dbus-send"; chmod +x "$H/.local/bin/dbus-send"; rm -f "$blog"
@@ -6790,24 +6801,25 @@ STUB
     [ "$(sh "$SH" bar panel look --list | grep -c "^$TICK theme      dracula	theme dracula$")" = 1 ] && ok "panel look: the current palette named" || bad "look current" "$(sh "$SH" bar panel look --list | head -4)"
     printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
     # a want: spark turns the words into steps from what this machine offers; the gate refuses the rest
+    printf '%s\n' "$_btadapter" > "$H/bt-adapter-ref"
     cat > "$H/.local/bin/spark" <<'EOF'
 #!/bin/sh
 printf '%s\n' "$@" > "$HOME/spark.argv"
-printf '{"why": "quiet: no sound out, no mic, no bluetooth", "steps": [{"page": "out", "action": "mute"}, {"page": "mic", "action": "mute"}, {"page": "bt", "action": "power", "arg": "off"}, {"page": "bt", "action": "dance", "arg": "x"}, {"page": "theme", "action": "alpha", "arg": "7"}, {"page": "desktop", "action": "lights", "arg": "low"}]}\n'
+printf '{"why": "quiet: no sound out, no mic, no bluetooth", "steps": [{"page": "out", "action": "mute"}, {"page": "mic", "action": "mute"}, {"page": "bt", "action": "power", "arg": "off adapter=%s"}, {"page": "bt", "action": "dance", "arg": "x"}, {"page": "theme", "action": "alpha", "arg": "7"}, {"page": "desktop", "action": "lights", "arg": "low"}]}\n' "$(cat "$HOME/bt-adapter-ref")"
 EOF
     chmod +x "$H/.local/bin/spark"; rm -f "$amlog" "$blog"
     st=0; out=$(sh "$SH" bar quiet please 2>&1) || st=$?
     [ "$st" -eq 1 ] && [ "$out" = "$(printf '%s\n' 'panel> quiet please' "  $CROSS x is not in the list now" "  $CROSS theme: alpha takes 0 to 1" "  $CROSS no desktop here")" ] && [ ! -e "$amlog" ] && [ ! -e "$blog" ] \
         && ok "bar WORDS with an older spark: the refused steps are said, and the whole plan stays unplayed" || bad "bar want" "st=$st $out"
-    # A valid plan still reaches all three tools.
+    # A valid plan still requires human authorization for its protected step.
     sed 's/, {"page": "bt", "action": "dance".*}]}\\n/]}\\n/' "$H/.local/bin/spark" > "$H/valid-spark"
     mv "$H/valid-spark" "$H/.local/bin/spark"; chmod +x "$H/.local/bin/spark"
     st=0; out=$(sh "$SH" bar quiet please 2>&1) || st=$?
-    [ "$st" -eq 0 ] && [ "$out" = "$(printf '%s\n' 'panel> quiet please' "  $TICK out muted" "  $TICK mic muted" "  $TICK bluetooth off")" ] \
-        && ok "bar WORDS with an older spark: a valid compound plan plays every step" || bad "bar valid want" "st=$st $out"
+    [ "$st" -ne 0 ] && printf '%s\n' "$out" | grep -q 'authorization requires an interactive terminal' && [ ! -e "$H/bt-poff" ] \
+        && ok "bar WORDS with an older spark: a protected step without local consent fails, with no Bluetooth mutation" || bad "bar valid want" "st=$st $out"
     rm -f "$H/bt-poff"   # the adapter on again, for what follows
-    [ "$(cat "$amlog")" = "$(printf '%s\n' '-c 0 sset Master mute' '-c 0 sset Capture nocap')" ] && grep -qx 'power off' "$blog" && ok "bar WORDS: the steps reached amixer and bluetoothctl" || bad "want steps" "$(cat "$amlog" "$blog" 2>&1)"
-    grep -q '^do this on the desktop: quiet please$' "$H/spark.argv" && grep -q 'bt: disconnect MAJOR V, remove MAJOR V, pair Buds, scan, power off' "$H/spark.argv" && grep -q 'out: use id:card:1, mute, level N' "$H/spark.argv" && grep -q 'layout: new TASK' "$H/spark.argv" && grep -q 'theme: .*dracula, .*text bigger' "$H/spark.argv" && grep -q "What the bar shows now: lan up $SEP 192.0.2.10; wifi .* home $SEP 192.0.2.20; bt $DOT MAJOR V; out Jabra $SEP 40%" "$H/spark.argv" \
+    [ "$(cat "$amlog")" = "$(printf '%s\n' '-c 0 sset Master mute' '-c 0 sset Capture nocap')" ] && ! grep -qx 'power off' "$blog" && ok "bar WORDS: completed audio steps remain visible; denied Bluetooth is never applied" || bad "want steps" "$(cat "$amlog" "$blog" 2>&1)"
+    grep -q '^do this on the desktop: quiet please$' "$H/spark.argv" && grep -q "bt: disconnect $_btref, remove $_btref, pair $_btbud, power off adapter=$_btadapter, scan" "$H/spark.argv" && grep -q 'out: use id:card:1, mute, level N' "$H/spark.argv" && grep -q 'layout: new TASK' "$H/spark.argv" && grep -q 'theme: .*dracula, .*text bigger' "$H/spark.argv" && grep -q "What the bar shows now: lan up $SEP 192.0.2.10; wifi .* home $SEP 192.0.2.20; bt $DOT MAJOR V; out Jabra $SEP 40%" "$H/spark.argv" \
         && ok "bar WORDS: spark gets the words, what the bar shows now (a question has its facts) and what each section offers, a new layout among them" || bad "want brief" "$(cat "$H/spark.argv")"
     printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "$HOME/spark.argv"; printf "{\\"why\\": \\"a question\\", \\"answer\\": \\"192.0.2.10 on the wire, 192.0.2.20 on wifi.\\", \\"steps\\": []}\\n"\n' > "$H/.local/bin/spark"; chmod +x "$H/.local/bin/spark"
     rm -f "$H/spark.argv"; st=0; out=$(SWAYSOCK=/tmp/x sh "$SH" panel Firefox please 2>&1) || st=$?
@@ -7371,7 +7383,7 @@ case "$t $*" in
     'bluetoothctl show') printf 'Controller 00:11:22:33:44:55 (public)\n\tPowered: yes\n' ;;
     'bluetoothctl devices'*) echo 'Device 00:25:D1:4A:C2:AA MAJOR V' ;;
     lsblk*) echo '{"blockdevices": [{"name":"sdb","path":"/dev/sdb","type":"disk","rm":true,"hotplug":true,"size":31004295168,"model":"Ultra","vendor":"SanDisk","label":null,"fstype":null,"mountpoint":null,
-        "children":[{"name":"sdb1","path":"/dev/sdb1","type":"part","rm":true,"hotplug":true,"size":31003246592,"label":"STICK","fstype":"exfat","mountpoint":"/run/media/ada/STICK"}]}]}' ;;
+        "children":[{"name":"sdb1","path":"/dev/sdb1","type":"part","rm":true,"hotplug":true,"size":31003246592,"start":2048,"label":"STICK","fstype":"exfat","mountpoints":["/run/media/ada/STICK"]}]}]}' ;;
     df*) printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/x 30000000 27000000 3000000 90%% /\n' ;;
     'swaymsg -t get_inputs') echo '[{"type":"keyboard","xkb_layout_names":["English (US)","Portuguese (Brazil)"],"xkb_active_layout_index":1}]' ;;
     'swaymsg -t get_outputs') echo '[{"name":"DP-1","active":true,"make":"Fake","model":"Screen","serial":"1","scale":1,"rect":{"x":0,"y":0,"width":2560,"height":1440},"current_mode":{"width":2560,"height":1440,"refresh":60000}}]' ;;
@@ -7484,9 +7496,9 @@ jq -e -s 'all(.[]; .annotations | (.readOnlyHint | type) == "boolean" and (.dest
     && [ "$(jq -r 'select(.annotations.readOnlyHint) | .name' "$H/tools.all" | paste -sd ' ' -)" = 'notes_find system_check system_measure about_open files_show files_attach files_find files_say' ] \
     && ok "provide: every hint spelled out (the spec's default is destructive); destructive where something is lost (#112): forget, close, remove, delete, delete for good and empty the trash (#130), the power steps, a print job cancelled, the network manager installed, a program ended (v0.129); and where the typed verb asks for a yes: the network's address and DNS, a hidden network, the time zone; the printer settings carry undo instead; read only: notes find, the check and the measure of system, about, files show, attach, find and say" || bad "tool hints" "$(jq -c '[.name, .annotations]' "$H/tools.all")"
 [ "$(jq -r 'select(._meta["spark-shell/opens"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'about_site accounts_own_password apps_open apps_terminal files_app files_browse files_open files_reveal notes_open power_lock storage_open system_clean_packages system_fix system_front system_update system_update_system window_focus' ] \
-    && [ "$(jq -s '[.[] | select(._meta != null and ._meta != {"spark-shell/opens": true} and ._meta != {"spark-shell/person": true} and ._meta != {"spark-shell/opens": true, "spark-shell/person": true})] | length' "$H/tools.all")" = 0 ] \
+    && jq -se 'all(.[]; (._meta // {}) | to_entries | all(.[]; (.key == "spark-shell/opens" or .key == "spark-shell/person" or .key == "spark-shell/approval") and .value == true))' "$H/tools.all" >/dev/null \
     && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bt_pair display_back display_keep passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock system_clean_packages system_fix system_update system_update_system wifi_hidden wifi_setup' ] \
-    && ok "provide: the tools that put a window in front say so (_meta spark-shell/opens), so the dialog steps aside at the click (#196); a person's step says so too (spark-shell/person: a terminal, or sudo, v0.129.2; keeping or ending a screen's trial, which the person who sees it says); no other _meta" || bad "tool opens" "$(jq -c 'select(._meta) | [.name, ._meta]' "$H/tools.all")"
+    && ok "provide: window opening, human-only steps and exact local approval have explicit metadata; every flag is true and unknown flags are refused" || bad "tool opens" "$(jq -c 'select(._meta) | [.name, ._meta]' "$H/tools.all")"
 # the accounts helper's root rule: every way sudo -l says "every command as root" counts (Debian's (ALL : ALL) ALL was
 # missed once, so an administrator who may not run everything could change one who may), a single command does not
 _ra=$(sed -n "s/^ROOT_ALL='\(.*\)'$/\1/p" "$REPO/template/usr/local/lib/spark-shell/accounts")
@@ -8795,16 +8807,19 @@ st=0; out=$(sh "$SH" want --json mute everything 2>&1) || st=$?
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"; mv "$H/spark.keep" "$H/.local/bin/spark"
 if [ "$(uname -s)" != Darwin ]; then
     export SWAYSOCK=$H/sway.sock
-    # wifi through the provider: a saved network connects with no password; a secured new one takes it as an argument, never kept
+    bar_fixture
+    rm -f "$H/.local/state/spark-shell/panel/wifi.scan"
+    # Unobserved standalone profiles remain visible but cannot be mutated.
+    # Observed NetworkManager selection is exercised by the native provider proof.
     mcp wifi "$(rq 3 resources/read '{"uri":"spark-shell://wifi/rows"}')" "$(call 2 wifi_forget '{"name":"nowhere"}')"
-    ans 3 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.text == "home") | .sign == "dot" and .tool == {name: "wifi_disconnect", arguments: {}}' >/dev/null \
-        && ok "provide wifi rows: the network in use a dot, its tool disconnects" || bad "provide wifi rows" "$(ans 3 | head -c 400)"
-    ans 3 | jq -r '.result.contents[0].text' | jq -e '([.rows[] | select(.tool.name == "wifi_forget")] == []) and ([.rows[] | select(.id == "wifi:saved old")][0] | .tool == null and .more == [{name: "wifi_forget", arguments: {name: "old"}, said: "forget"}] and .columns == ["saved, not around"] and (.page | startswith("spark-shell://wifi/page/")))' >/dev/null \
-        && ok "provide wifi rows: forget is behind a saved network, and a saved one not around is a row of its own with forget behind it, no forget row (#169)" || bad "wifi forget behind" "$(ans 3 | head -c 1200)"
-    [ "$(ans 2 | jq -r '.result.content[0].text')" = 'nowhere is not in the list now' ] && ok "provide wifi: forget names a saved network or nothing" || bad "provide forget" "$(ans 2)"
+    ans 3 | jq -r '.result.contents[0].text' | jq -e 'any(.rows[]; .text == "home: use the native manager for this saved profile" and .tool == null)' >/dev/null \
+        && ok "provide wifi rows: a saved profile without reload identity is shown read only" || bad "provide wifi rows" "$(ans 3 | head -c 400)"
+    ans 3 | jq -r '.result.contents[0].text' | jq -e 'any(.rows[]; .text == "old: use the native manager for this saved profile" and .tool == null) and all(.rows[]; all(.more[]; .name != "wifi_forget"))' >/dev/null \
+        && ok "provide wifi rows: unobserved saved profiles have no deletion action" || bad "wifi forget behind" "$(ans 3 | head -c 1200)"
+    [ "$(ans 2 | jq -r '.error.message')" = 'wifi_forget requires local human authorization for this call' ] && ok "provide wifi: deletion without exact human consent is refused" || bad "provide forget" "$(ans 2)"
     rm -f "$H/.local/state/wpa.log"; mcp_person wifi "$(call 1 wifi_connect '{"name":"cafe","password":"s3cret-pass"}')"
     grep -q 'set_network 2 psk aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' "$H/.local/state/wpa.log" && ans 1 | jq -e '.result.content[0].text | startswith("could not connect to cafe")' >/dev/null && ! grep -rq 's3cret-pass' "$H/mcp.out" "$H/mcp.err" "$H/.local/state/spark-shell" \
-        && ok "provide wifi: a new secured network takes its password as the tool's argument, straight to the Wi-Fi tool (this stub cannot join it); it is in no answer, no log and no journal" || bad "provide wifi connect" "$(ans 1) $(cat "$H/.local/state/wpa.log") $(grep -rl s3cret "$H/.local/state/spark-shell" 2>&1)"
+        && ok "provide wifi: human input reaches the native credential path; no credential enters an answer, log or journal" || bad "provide wifi connect" "$(ans 1) $(cat "$H/.local/state/wpa.log") $(grep -rl s3cret "$H/.local/state/spark-shell" 2>&1)"
     rm -f "$H/wpa.sel" "$H/wpa.down"
     [ "$(ls -ld "$H/.local/state/spark-shell/panel" | cut -c1-10)" = drwx------ ] && ok "the panel's journal folder is yours alone (0700)" || bad "journal mode" "$(ls -ld "$H/.local/state/spark-shell/panel")"
     # the scrubber: a name in the air with an escape and a bidi control reaches no screen, no row, no brief
@@ -9356,9 +9371,10 @@ else
         git -C "$C" -c user.name=test -c user.email=you@example.com -c gpg.format=ssh -c "user.signingkey=$H/key" tag -s v9.9 -m 'spark-shell v9.9'   # spark:allow-secret
         mkdir -p "$H/.local/share/spark-shell"; cp "$H/stub-dialog" "$H/.local/share/spark-shell/spark-dialog"; chmod 755 "$H/.local/share/spark-shell/spark-dialog"
     }
-    LC() { PATH=$H/lx:$PATH sh "$C/spark-shell" "$@" </dev/null; }   # the clone as the uname stub says
+    LC() { PATH=$H/lx:$H/login-bin sh "$C/spark-shell" "$@" </dev/null; }   # the clone as the uname stub says
     login_root() {   # login_root ID -- a root with greetd installed, its package config, its account
         fresh
+        without_tools "$H/login-bin" gnome-keyring-daemon   # each keyring test installs its own fixture
         console_stubs Linux
         # Like the dialog fixture, this is an x86 package with a shell stub.
         printf '#!/bin/sh\ncase $1 in -m) echo x86_64 ;; -s) echo Linux ;; *) exec /usr/bin/uname "$@" ;; esac\n' > "$H/lx/uname"
@@ -11936,7 +11952,6 @@ else
     # the notifications section: what the server takes not there, no bus, another program's, then spark-shell's own
     rq() { jq -cn --argjson i "$1" --arg m "$2" --argjson p "${3:-null}" '{jsonrpc: "2.0", id: $i, method: $m} + (if $p == null then {} else {params: $p} end)'; }
     call() { rq "$1" tools/call "$(jq -cn --arg n "$2" --argjson a "${3:-"{}"}" '{name: $n, arguments: $a}')"; }
-    mcp() { _s=$1; shift; mcp_wire "$@" | sh "$SH" provide "$_s" > "$H/mcp.out" 2> "$H/mcp.err" || { _ms=$?; printf '  provide %s ended %s: %s\n' "$_s" "$_ms" "$(tail -3 "$H/mcp.err" | tr '\n' ' ')"; return "$_ms"; }; }
     ans() { jq -c --argjson i "$1" 'select(.id == $i)' "$H/mcp.out"; }
     rows() { mcp "$1" "$(rq 1 resources/read "{\"uri\":\"spark-shell://$1/rows\"}")"; ans 1 | jq -r '.result.contents[0].text'; }
     # the media section (v0.170): what plays, a row with its player a column, then the one of play and pause that changes
@@ -12113,6 +12128,7 @@ else
     rm -f "$H/.local/bin/python3" "$HOME/notify.click" "$HOME/home.asked"
     rm -f "$HOME/calendar/vet.ics"
     # the drives: what lsblk and df say, a stand-in udisksctl
+    native_adapter_fixtures
     cat > "$H/.local/bin/lsblk" <<'STUB'
 #!/bin/sh
 cat "$HOME/lsblk.json"
@@ -12126,45 +12142,67 @@ STUB
 #!/bin/sh
 echo "$*" >> "$HOME/udisks.log"
 [ ! -e "$HOME/udisks.no" ] || { echo "Error mounting $3: GDBus.Error:org.freedesktop.UDisks2.Error.NotAuthorizedCanObtain: Not authorized to perform operation"; exit 1; }
-case $1 in mount) echo "Mounted $3 at /run/media/ada/BACKUP" ;; unmount) echo "Unmounted $3." ;; esac
+case $1 in
+    power-off)
+        jq --arg device "$3" '.blockdevices |= map(select(.path != $device))' "$HOME/lsblk.json" > "$HOME/lsblk.next"
+        mv "$HOME/lsblk.next" "$HOME/lsblk.json" ;;
+    mount|unmount)
+        _mount=null; [ "$1" != mount ] || _mount='"/run/media/ada/BACKUP"'
+        jq --arg device "$3" --argjson mount "$_mount" '(.blockdevices[] | .children[]? | select(.path == $device) | .mountpoints) = [$mount]' "$HOME/lsblk.json" > "$HOME/lsblk.next"
+        mv "$HOME/lsblk.next" "$HOME/lsblk.json" ;;
+esac
 STUB
     chmod +x "$H/.local/bin/lsblk" "$H/.local/bin/df" "$H/.local/bin/udisksctl"
     blk() {   # blk MOUNT -> the fixture: the system's disk, a stick (BACKUP, mounted at MOUNT or not, and a small part with no label), a disk the system mounts (fstab), an encrypted card
+        export SPARK_SHELL_SYS=$H/sys SPARK_SHELL_PROC=$H/proc
+        mkdir -p "$H/proc/sys/kernel/random"
+        printf '11111111-1111-1111-1111-111111111111\n' > "$H/proc/sys/kernel/random/boot_id"
+        for _disk in nvme0n1 sdb sdc mmcblk0; do
+            mkdir -p "$H/sys/class/block/$_disk"
+            printf '1\n' > "$H/sys/class/block/$_disk/diskseq"
+        done
         _m=null; [ -z "${1:-}" ] || _m="\"$1\""
         cat > "$HOME/lsblk.json" <<JSON
 {"blockdevices": [
- {"name":"nvme0n1","path":"/dev/nvme0n1","type":"disk","rm":false,"hotplug":false,"size":512110190592,"model":"WD SN770","vendor":null,"label":null,"fstype":null,"mountpoint":null,
-  "children":[{"name":"nvme0n1p2","path":"/dev/nvme0n1p2","type":"part","rm":false,"hotplug":false,"size":511000000000,"label":null,"fstype":"ext4","mountpoint":"/"}]},
- {"name":"sdb","path":"/dev/sdb","type":"disk","rm":true,"hotplug":true,"size":31004295168,"model":"Ultra","vendor":"SanDisk ","label":null,"fstype":null,"mountpoint":null,
-  "children":[{"name":"sdb1","path":"/dev/sdb1","type":"part","rm":true,"hotplug":true,"size":31003246592,"label":"BACKUP","fstype":"exfat","mountpoint":$_m},
-              {"name":"sdb2","path":"/dev/sdb2","type":"part","rm":true,"hotplug":true,"size":1048576,"label":null,"fstype":"vfat","mountpoint":null}]},
- {"name":"sdc","path":"/dev/sdc","type":"disk","rm":"0","hotplug":"1","size":1000204886016,"model":"Elements","vendor":"WD","label":null,"fstype":null,"mountpoint":null,
-  "children":[{"name":"sdc1","path":"/dev/sdc1","type":"part","rm":"0","hotplug":"1","size":1000202273280,"label":"data","fstype":"ext4","mountpoint":"/mnt/data"}]},
- {"name":"mmcblk0","path":"/dev/mmcblk0","type":"disk","rm":false,"hotplug":true,"size":63864569856,"model":null,"vendor":null,"label":null,"fstype":null,"mountpoint":null,
-  "children":[{"name":"mmcblk0p1","path":"/dev/mmcblk0p1","type":"part","rm":false,"hotplug":true,"size":63863521280,"label":"cam|era","fstype":"crypto_LUKS","mountpoint":null}]}
+ {"name":"nvme0n1","path":"/dev/nvme0n1","type":"disk","rm":false,"hotplug":false,"size":512110190592,"model":"WD SN770","vendor":null,"label":null,"fstype":null,"mountpoints":[null],
+  "children":[{"name":"nvme0n1p2","path":"/dev/nvme0n1p2","type":"part","start":2048,"rm":false,"hotplug":false,"size":511000000000,"label":null,"fstype":"ext4","mountpoints":["/"]}]},
+ {"name":"sdb","path":"/dev/sdb","type":"disk","rm":true,"hotplug":true,"size":31004295168,"model":"Ultra","vendor":"SanDisk ","label":null,"fstype":null,"mountpoints":[null],
+  "children":[{"name":"sdb1","path":"/dev/sdb1","type":"part","start":2048,"rm":true,"hotplug":true,"size":31003246592,"label":"BACKUP","fstype":"exfat","mountpoints":[$_m]},
+              {"name":"sdb2","path":"/dev/sdb2","type":"part","start":2048,"rm":true,"hotplug":true,"size":1048576,"label":null,"fstype":"vfat","mountpoints":[null]}]},
+ {"name":"sdc","path":"/dev/sdc","type":"disk","rm":"0","hotplug":"1","size":1000204886016,"model":"Elements","vendor":"WD","label":null,"fstype":null,"mountpoints":[null],
+  "children":[{"name":"sdc1","path":"/dev/sdc1","type":"part","start":2048,"rm":"0","hotplug":"1","size":1000202273280,"label":"data","fstype":"ext4","mountpoints":["/mnt/data"]}]},
+ {"name":"mmcblk0","path":"/dev/mmcblk0","type":"disk","rm":false,"hotplug":true,"size":63864569856,"model":null,"vendor":null,"label":null,"fstype":null,"mountpoints":[null],
+  "children":[{"name":"mmcblk0p1","path":"/dev/mmcblk0p1","type":"part","start":2048,"rm":false,"hotplug":true,"size":63863521280,"label":"cam|era","fstype":"crypto_LUKS","mountpoints":[null]}]}
 ]}
 JSON
     }
     blk ''
     rows storage > "$H/s.json"
-    jq -e '.state == "2 drives"
-        and ([.rows[] | .text] == ["BACKUP", "SanDisk Ultra 1.0 MB", "cam/era is encrypted: udisksctl unlock -b /dev/mmcblk0p1", "465.7 GB, 190.7 GB free"])
-        and (.rows[0] | .sign == "ring" and .tool == {name: "storage_mount", arguments: {name: "BACKUP"}} and .group == "SanDisk Ultra" and .columns == ["28.9 GB"])
-        and (.rows[0].more == [{name: "storage_eject", arguments: {name: "SanDisk Ultra"}, said: "eject"}]) and (.rows[1].more == .rows[0].more)
-        and (.rows[2].tool == null and .rows[2].more == [{name: "storage_eject", arguments: {name: "drive"}, said: "eject"}]) and (.rows[3].group == "this computer" and .rows[3].more == [])
+    _stfs=$(jq -r '.rows[] | select(.text == "BACKUP") | .tool.arguments.name' "$H/s.json")
+    _stdrive=$(jq -r '.rows[] | select(.text == "BACKUP") | .more[] | select(.name == "storage_eject") | .arguments.name' "$H/s.json")
+    jq -e --arg fs "$_stfs" --arg drive "$_stdrive" '.state == "3 drives"
+        and ([.rows[] | .text] == ["BACKUP", "sdb2", "data", "cam era is encrypted", "465.7 GB, 190.7 GB free"])
+        and ($fs | test("^fs:[a-f0-9]{64}$")) and ($drive | test("^drive:[a-f0-9]{64}$"))
+        and (.rows[0] | .sign == "ring" and .tool == {name: "storage_mount", arguments: {name: $fs}} and .group == "SanDisk Ultra (sdb)" and .columns == ["28.9 GB"])
+        and (.rows[0].more == [{name: "storage_eject", arguments: {name: $drive}, said: "eject"}])
+        and (.rows[1].more == .rows[0].more) and .rows[3].tool == null
+        and (.rows[4].group == "this computer" and .rows[4].more == [])
         and (.rows[0].page | startswith("spark-shell://storage/page/"))' "$H/s.json" >/dev/null \
-        && ok "storage rows: a drive a group, its parts (Enter mounts), eject behind each part (#169); an encrypted part says how to unlock it; never the system's disk or one it mounts itself (fstab); this computer's free space (#73)" || bad "storage rows" "$(cat "$H/s.json")"
+        && ok "storage rows: exact volume and drive identities survive grouping; native mounted and encrypted filesystems remain visible" || bad "storage rows" "$(cat "$H/s.json")"
     rm -f "$HOME/udisks.log"
-    mcp storage "$(call 1 storage_mount '{"name":"BACKUP"}')" "$(call 2 storage_mount '{"name":"nothing"}')"
-    [ "$(ans 1 | jq -c '.result.structuredContent | del(.rows, .status)')" = '{"receipt":"BACKUP mounted at /run/media/ada/BACKUP","undo":{"name":"storage_unmount","arguments":{"name":"BACKUP"}}}' ] && [ "$(sed -n 1p "$HOME/udisks.log")" = 'mount -b /dev/sdb1 --no-user-interaction' ] \
-        && [ "$(ans 2 | jq -r '.result.content[0].text')" = 'nothing is not in the list now' ] \
-        && ok "storage mount: udisksctl mounts the part by its device, with no question; undo unmounts it; a name not listed is refused" || bad "storage mount" "$(cat "$H/mcp.out") $(cat "$HOME/udisks.log" 2>&1)"
+    mcp_person storage "$(call 1 storage_mount "$(jq -cn --arg id "$_stfs" '{name:$id}')")" "$(call 2 storage_mount '{"name":"nothing"}')"
+    ans 1 | jq -e --arg id "$_stfs" '.result.structuredContent | .receipt == "volume mounted" and .undo == {name:"storage_unmount",arguments:{name:$id}}' >/dev/null \
+        && [ "$(sed -n 1p "$HOME/udisks.log")" = 'mount --block-device /dev/sdb1 --no-user-interaction' ] \
+        && [ "$(ans 2 | jq -r '.result.isError')" = true ] \
+        && ok "storage mount: the authorized exact selection is verified by native readback, with the same identity in undo; a stale target is refused" || bad "storage mount" "$(cat "$H/mcp.out") $(cat "$HOME/udisks.log" 2>&1)"
     blk /run/media/ada/BACKUP
-    [ "$(rows storage | jq -c '[.rows[0] | .sign, .tool, .columns, [.more[].name]], [.rows[1] | .text]')" = "$(printf '%s\n%s' '["dot",{"name":"storage_open","arguments":{"name":"BACKUP"}},["2.9 GB free"],["storage_unmount","storage_eject"]]' '["SanDisk Ultra 1.0 MB"]')" ] \
-        && ok "storage rows: a part that is mounted opens on Enter, its free space a column; unmount and eject behind it (#169)" || bad "storage mounted rows" "$(rows storage)"
-    mcp storage "$(rq 1 resources/read "{\"uri\":\"spark-shell://storage/page/$(printf 'storage:open BACKUP' | base64 | tr -d '\n=' | tr '+/' '-_')\"}")"
-    ans 1 | jq -r '.result.contents[0].text' | jq -e '.lines[0] == "BACKUP" and .bold == [0] and (.lines | index("drive        SanDisk Ultra")) and (.lines | any(startswith("mounted at   ")))' >/dev/null \
-        && ok "storage page: Space on a part shows its drive, its size, its free space, where it is mounted, its format (#169)" || bad "storage page" "$(cat "$H/mcp.out")"
+    rows storage > "$H/s.json"
+    jq -e --arg id "$_stfs" '.rows[0] | .sign == "dot" and .tool == {name:"storage_open",arguments:{name:$id}} and .columns == ["2.9 GB free"] and [.more[].name] == ["storage_unmount","storage_eject"]' "$H/s.json" >/dev/null \
+        && ok "storage rows: mounted volume selection remains exact for open, unmount and parent-drive eject" || bad "storage mounted rows" "$(cat "$H/s.json")"
+    _stpage=$(jq -r '.rows[0].page' "$H/s.json")
+    mcp storage "$(rq 1 resources/read "$(jq -cn --arg uri "$_stpage" '{uri:$uri}')")"
+    ans 1 | jq -r '.result.contents[0].text' | jq -e '.lines[0] == "BACKUP" and .bold == [0] and (.lines | index("drive        SanDisk Ultra (sdb)")) and (.lines | any(startswith("mounted at   ")))' >/dev/null \
+        && ok "storage page: the exact selected volume shows its native drive, size, free space, mount and format" || bad "storage page" "$(cat "$H/mcp.out")"
     # a mounted drive is a root of the files beside your home (#112): its row in the home folder, its folder opened, a path on it held to the lines, its trash its own (.Trash-UID at its top)
     mkdir -p "$H/stick/photos"; printf 'on the stick\n' > "$H/stick/photos/trip.txt"; blk "$H/stick"
     rinit=$(rq 1 initialize '{"protocolVersion":"2025-06-18","capabilities":{"roots":{}},"clientInfo":{"name":"test","version":"0"}}')
@@ -12216,14 +12254,14 @@ JSON
     [ "$(ans 7 | jq -r '.result.structuredContent.receipt')" = 'trip.txt is in the trash' ] && [ "$(ans 8 | jq -r '.result.structuredContent.receipt')" = 'trip.txt is deleted for good' ] && [ ! -e "$H/stick/photos/trip.txt" ] && [ -z "$(ls "$_tu/files")" ] \
         && ok "provide files: the drive's own trash is made again and works: trash, then delete for good" || bad "trash made again" "$(ans 7) $(ans 8) $(ls -R "$_tu" 2>&1)"
     blk /run/media/ada/BACKUP; rm -rf "$H/stick"   # the fixture as the eject test below expects it: the stick mounted
-    rm -f "$HOME/udisks.log"; out=$(sh "$SH" desktop storage eject SanDisk Ultra 2>&1 || :)
-    [ "$out" = 'SanDisk Ultra can be taken out' ] && [ "$(cat "$HOME/udisks.log")" = "$(printf 'unmount -b /dev/sdb1 --no-user-interaction\npower-off -b /dev/sdb --no-user-interaction')" ] \
+    rm -f "$HOME/udisks.log"; out=$(sh "$SH" desktop storage eject "$_stdrive" 2>&1 || :)
+    [ "$out" = 'drive ejection confirmed' ] && [ "$(cat "$HOME/udisks.log")" = "$(printf 'unmount --block-device /dev/sdb1 --no-user-interaction\npower-off --block-device /dev/sdb --no-user-interaction')" ] \
         && ok "desktop storage eject: every mounted part unmounted, then the drive powered off" || bad "storage eject" "$out $(cat "$HOME/udisks.log" 2>&1)"
-    blk ''; touch "$HOME/udisks.no"; out=$(sh "$SH" desktop storage mount BACKUP 2>&1 || :); rm -f "$HOME/udisks.no"
-    [ "$out" = 'could not mount BACKUP: Not authorized to perform operation' ] && ok "desktop storage mount: udisks2's refusal said in its own last words" || bad "storage refused" "$out"
+    blk ''; touch "$HOME/udisks.no"; out=$(sh "$SH" desktop storage mount "$_stfs" 2>&1 || :); rm -f "$HOME/udisks.no"
+    [ "$out" = 'the native storage service refused the request; check permissions and open files' ] && ok "desktop storage mount: native permission refusal is reported without untrusted diagnostics" || bad "storage refused" "$out"
     out=$(sh "$SH" desktop storage 2>&1 || :)
-    [ "$out" = "$(printf 'SanDisk Ultra  28.9 GB\n  BACKUP  28.9 GB\n  SanDisk Ultra 1.0 MB  1.0 MB\ndrive  59.5 GB\n  cam/era  59.5 GB\nthis computer  465.7 GB, 190.7 GB free')" ] && ok "desktop storage: each drive, its parts, this computer's free space" || bad "storage cli" "$out"
-    out=$(sh "$SH" desktop storage open BACKUP 2>&1 || :); [ "$out" = 'BACKUP is at /run/media/ada/BACKUP' ] && grep -qx 'mount -b /dev/sdb1 --no-user-interaction' "$HOME/udisks.log" && ok "desktop storage open: a part not mounted is mounted first; away from the desktop, where it is" || bad "storage open" "$out"
+    [ "$out" = "$(printf 'SanDisk Ultra (sdb)  28.9 GB\n  BACKUP  28.9 GB\n  sdb2  1.0 MB\nWD Elements (sdc)  931.5 GB\n  data  mounted at /mnt/data\nmmcblk0 (mmcblk0)  59.5 GB\n  cam era  59.5 GB\nthis computer  465.7 GB, 190.7 GB free')" ] && ok "desktop storage: each drive, its parts, this computer's free space" || bad "storage cli" "$out"
+    out=$(sh "$SH" desktop storage open "$_stfs" 2>&1 || :); [ "$out" = 'the selected volume is at /run/media/ada/BACKUP' ] && grep -qx 'mount --block-device /dev/sdb1 --no-user-interaction' "$HOME/udisks.log" && ok "desktop storage open: a part not mounted is mounted first; away from the desktop, where it is" || bad "storage open" "$out"
     out=$(SPARK_SHELL_NO_UDISKS=1 sh "$SH" panel storage --list 2>&1 | sed -n 2p)   # GitHub's Ubuntu runner has a udisksctl of its own: the switch, never PATH
     [ "$out" = "  storage    udisksctl is not installed (spark-shell on desktop)	storage show" ] && ok "storage: no udisks2, said first" || bad "storage no udisks" "$out"
     # a drive plugged in while the bar runs: one notification within a second or two, none for what was there at its start
@@ -12237,7 +12275,7 @@ JSON
     cp "$H/lsblk.full" "$HOME/lsblk.json"; mkdir -p "$S/block/sdb"
     _i=0; while [ "$_i" -lt 240 ] && [ ! -s "$nlog" ]; do sleep 0.25; _i=$((_i + 1)); done
     pkill -P "$bp" 2>/dev/null || :; kill "$bp" 2>/dev/null || :; wait "$bp" 2>/dev/null || :   # its own bar alone, by its parent: another suite's may run beside it
-    [ "$(cat "$nlog" 2>/dev/null)" = '-a|spark-shell|-c|device.added|-A|default=open Storage|--|SanDisk Ultra plugged in|28.9 GB, not mounted|' ] && ! grep -q 'Elements\|drive plugged' "$nlog" \
+    [ "$(cat "$nlog" 2>/dev/null)" = '-a|spark-shell|-c|device.added|-A|default=open Storage|--|SanDisk Ultra (sdb) plugged in|28.9 GB, not mounted|' ] && ! grep -q 'Elements\|drive plugged' "$nlog" \
         && ok "bar: a drive plugged in while it runs is said once, within its second's look; what was there at its start is not (#73)" || bad "drive notice" "$(cat "$nlog" 2>&1) $(head -c 300 "$H/bar.out")"
     # the bar's redraw signals while the lines are drawn, under bash where there is one: the loop lives on. Two faults ended
     # it there. bash ends a shell under set -e when a trapped signal comes while it waits on a command that failed, the
@@ -12466,7 +12504,7 @@ STUB
         && grep -qxF -- '- Bluetooth on; connected now: "Fake Speaker".' "$mn" \
         && grep -qxF -- '- Network: wired eth0 up with an address; Wi-Fi wlan0 connected to home, signal 70%, with an address.' "$mn" \
         && grep -qxF -- '- Keyboard layout in use: br. Palette nord, wallpaper default. Idle screen after 10 minutes (saver starfield), lock after 15 minutes.' "$mn" \
-        && grep -qxF -- '- Drives plugged in: "Acme Fakestick".' "$mn" && grep -qxF -- '- The bar is shown at the top of the screen; do not disturb is off.' "$mn" \
+        && grep -qxF -- '- Drives plugged in: "Acme Fakestick (sdb)".' "$mn" && grep -qxF -- '- The bar is shown at the top of the screen; do not disturb is off.' "$mn" \
         && ok "now: the windows by con id and app_id, the focused one said, the dialog left out; the workspaces; the sound in use; who is connected; the wire and the radio; the layout, the look and the minutes; the drive; the bar (#159)" || bad "now" "$(cat "$mn")"
     hit=$(grep -iF -e 'SECRET' -e 'hidden words' -e 'hidden-dir' -e 'secret-movie' -e 'cafe' -e 'dentist' -e '192.0.2' -e 'SN0001' -e 'SN0002' -e '00:25:D1' -e 'Buds Nearby' "$mf" "$mn" || :)
     [ -z "$hit" ] && ok "the machine folder holds no window's title, no network around that is not saved, no note's or reminder's words, no notification, no address, no serial, no device's address, no device that is not paired (#159)" || bad "machine never-list" "$hit"

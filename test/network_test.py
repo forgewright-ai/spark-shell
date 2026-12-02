@@ -35,7 +35,8 @@ class NativeRecovery(unittest.TestCase):
             "gateway": "192.0.2.1", "dns-data": ["192.0.2.53#dns.example"], "ignore-auto-dns": True}}
         self.version, self.unsaved, self.concurrent = 1, False, False
         self.updates = []
-        dbus = SimpleNamespace(SystemBus=lambda: SimpleNamespace(get_object=lambda *a, **k: self),
+        self.versions = []
+        dbus = SimpleNamespace(SystemBus=lambda: SimpleNamespace(get_object=self.object),
             Interface=lambda obj, _: obj, UInt32=int, UInt64=int, String=str, Boolean=bool,
             Dictionary=lambda value, **_: dict(value), Array=lambda value, **_: list(value))
         for mock in (patch.dict(sys.modules, dbus=dbus), patch.object(network, "profile", return_value=UUID),
@@ -44,6 +45,10 @@ class NativeRecovery(unittest.TestCase):
             mock.start()
             self.addCleanup(mock.stop)
 
+    def object(self, owner, path, **_):
+        self.assertEqual((owner, path), (self.target["owner"], self.target["connection"]))
+        return self
+
     def Get(self, interface, key, **_):
         return {"VersionId": self.version, "Unsaved": self.unsaved}[key]
 
@@ -51,10 +56,14 @@ class NativeRecovery(unittest.TestCase):
         return copy.deepcopy(self.public)
 
     def Update2(self, settings, flags, options, **_):
+        supplied = options.get("version-id", 0)
+        self.versions.append((supplied, self.version))
         if self.concurrent:
             self.public["connection"]["id"] = "native edit"
             self.version += 1
-        if options["version-id"] != self.version:
+        # Native omission and zero disable CAS. A mock that rejects them would
+        # let a missing production guard pass the concurrent-update regression.
+        if supplied and supplied != self.version:
             raise RuntimeError("stale native version")
         self.public = copy.deepcopy(settings)
         self.version += 1
@@ -87,11 +96,13 @@ class NativeRecovery(unittest.TestCase):
         self.assertEqual(self.public["ipv4"], original)
         self.assertEqual(self.public["connection"]["id"], "native edit")
         self.assertEqual(self.updates, [])
+        self.assertEqual(self.versions, [(1, 1)])
 
     def test_unsaved_native_settings_are_not_persisted_by_a_public_edit(self):
+        self.act("dns", "203.0.113.53")
         self.unsaved = True
         self.act("dns", "198.51.100.53")
-        self.assertEqual(self.updates, [2 | 64])
+        self.assertEqual(self.updates, [1 | 64, 2 | 64])
 
     def test_unknown_address_attributes_refuse_before_mutation(self):
         self.public["ipv4"]["address-data"][0]["future-attribute"] = "native"
@@ -101,12 +112,22 @@ class NativeRecovery(unittest.TestCase):
         self.assertEqual(self.public["ipv4"]["address-data"][0]["future-attribute"], "native")
 
     def test_helper_interruption_keeps_the_host_recovery_pointer(self):
-        with patch.object(network.subprocess, "run", side_effect=subprocess.TimeoutExpired("helper", 50)), \
+        dispatched = []
+        def interrupted(argv, **_):
+            self.assertEqual(argv.count("--receipt"), 1)
+            token = argv[argv.index("--receipt") + 1]
+            self.assertRegex(token, r"^[0-9a-f]{64}$")
+            pointer = self.folder / (token + ".json")
+            self.assertEqual(json.loads(pointer.read_text()), {"backend": "dhcpcd"})
+            dispatched.append(pointer)
+            raise subprocess.TimeoutExpired("helper", 50)
+        with patch.object(network.subprocess, "run", side_effect=interrupted), \
                 self.assertRaises(network.Refused) as error:
             network.dhcpcd(self.folder, "dns", network.reference("eth0", self.target), ["192.0.2.53"])
         self.assertEqual(error.exception.status, "unconfirmed")
         records = list(self.folder.glob("*.json"))
         self.assertEqual(len(records), 1)
+        self.assertEqual(records, dispatched)
         self.assertEqual(json.loads(records[0].read_text()), {"backend": "dhcpcd"})
 
 

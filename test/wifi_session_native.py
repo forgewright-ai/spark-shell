@@ -4,6 +4,7 @@ import dbus
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 import tempfile
@@ -68,6 +69,19 @@ def main():
             result = call("forget", held[0]["id"])
             assert result["status"] == "failed", result
             assert call()[0]["id"] == current[0]["id"], "stale selection changed the replacement"
+            # Older supplicants reload the same numbered objects without
+            # addition/removal signals. Native reloads must not grant mutation.
+            interface.SaveConfig()
+            run("wpa_cli", "-i", device, "reconfigure")
+            after_reload = call()
+            assert isinstance(after_reload, list) and len(after_reload) == 1, after_reload
+            assert not after_reload[0]["mutable"], "configuration reload needs an authoritative lifetime boundary"
+            result = call("forget", current[0]["id"])
+            assert result["status"] == "failed", result
+            os.kill(native.pid, signal.SIGHUP)
+            time.sleep(.2)
+            current = call()
+            assert isinstance(current, list) and len(current) == 1 and not current[0]["mutable"], current
             # An unsynchronized native file edit must never be overwritten by
             # SaveConfig. This manager's persistent removal is still unfinished.
             edited = config.read_text() + "ap_scan=0\n"
@@ -83,7 +97,8 @@ def main():
             assert request(locator, {"action": "list"})["status"] == "unconfirmed"
             print(json.dumps({"status": "passed", "evidence": "simulated radio; native wpa_supplicant",
                 "checks": ["same-owner path reuse", "stale-selection refusal", "replacement preserved",
-                           "unsafe whole-file save refused", "external file edit preserved", "observer cleanup"]}))
+                           "reconfigure and SIGHUP remain read-only", "unsafe whole-file save refused",
+                           "external file edit preserved", "observer cleanup"]}))
     finally:
         for process in (observer, native):
             if process and process.poll() is None:
