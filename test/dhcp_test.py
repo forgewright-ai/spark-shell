@@ -19,28 +19,59 @@ import dhcp as native
 
 
 class Wire(unittest.TestCase):
-    @unittest.skipUnless(sys.platform == 'linux', 'Linux native control socket queue')
-    def test_legacy_command_is_consumed_before_the_version_barrier(self):
+    def test_legacy_barrier_retries_dropped_probes_and_preserves_partial_frames(self):
+        for command in (b'--listen\n\0', b'dhcpcd\0-n\0eth0\n\0'):
+            with self.subTest(command=command):
+                client, server = socket.socketpair()
+                self.addCleanup(client.close)
+                self.addCleanup(server.close)
+                received, errors = [], []
+                def proxy():
+                    try:
+                        # Force the interleaving: a read consumes the command
+                        # and its first probe; the legacy proxy drops the probe.
+                        first = bytearray()
+                        while b'--version' not in first:
+                            first.extend(server.recv(4096))
+                        received.append(bytes(first))
+                        received.append(server.recv(4096))
+                        # An unrelated listener event is not an acknowledgement.
+                        frame = self.block('interface=other0\0reason=BOUND') + self.block('10.1.0')
+                        for byte in frame:
+                            server.sendall(bytes([byte]))
+                    except Exception as exc:
+                        errors.append(exc)
+                server.settimeout(2)
+                worker = threading.Thread(target=proxy)
+                worker.start()
+                client.settimeout(2)
+                client.sendall(command)
+                native.legacy_barrier(client, '10.1.0')
+                worker.join(timeout=3)
+                self.assertFalse(worker.is_alive())
+                self.assertEqual(errors, [])
+                self.assertEqual(received, [command + b'--version\n\0', b'--version\n\0'])
+
+    def test_legacy_barrier_refuses_replacement_and_invalid_framing(self):
+        for response in (self.block('10.3.2'), struct.pack('@N', 1048577),
+                         struct.pack('@N', 0), self.block('not an event')):
+            with self.subTest(response=response):
+                client, server = socket.socketpair()
+                self.addCleanup(client.close)
+                self.addCleanup(server.close)
+                server.sendall(response)
+                with self.assertRaises(native.Refused):
+                    native.legacy_barrier(client, '10.1.0')
+
+    def test_legacy_barrier_is_bounded_when_probes_never_receive_a_reply(self):
         client, server = socket.socketpair()
         self.addCleanup(client.close)
         self.addCleanup(server.close)
-        received = []
-        def proxy():
-            # Legacy native proxies inspect only the first command in a read.
-            time.sleep(.05)
-            received.append(server.recv(4096))
-            received.append(server.recv(4096))
-            server.sendall(self.block('10.1.0'))
-        server.settimeout(2)
-        worker = threading.Thread(target=proxy)
-        worker.start()
-        client.settimeout(2)
-        client.sendall(b'--listen\n\0')
-        native.drain_command(client)
-        self.assertEqual(native.protocol(client), '10.1.0')
-        worker.join(timeout=3)
-        self.assertFalse(worker.is_alive())
-        self.assertEqual(received, [b'--listen\n\0', b'--version\n\0'])
+        with patch.object(native.time, 'monotonic', side_effect=[0, 0, 0, 4]), \
+                patch.object(native.select, 'select', return_value=([], [], [])), \
+                self.assertRaisesRegex(native.Refused, 'did not acknowledge'):
+            native.legacy_barrier(client, '10.1.0')
+        self.assertEqual(server.recv(4096), b'--version\n\0')
 
     class Socket:
         def __init__(self, response):

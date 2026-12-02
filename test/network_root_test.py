@@ -164,6 +164,25 @@ root_do() { case $* in *"$ROOT"*) "$@" ;; *) exit 99 ;; esac; }
         self.call('network_permissions_off')
         self.assertFalse(any(path.exists() for path in self.files))
 
+    def test_restrictive_umask_uses_public_new_directories_with_production_swap(self):
+        source = (REPO / 'src/console.sh').read_text()
+        swap = source[source.index('root_swap() {'):source.index('root_read() {')]
+        self.script = self.script.replace('\n"$1"\n', '\n' + swap + '\numask 077\n"$1"\n')
+        self.script = self.script.replace('root_do() {', 'root_bytes() { root_do tee "$2" < "$1" >/dev/null; }\nroot_do() {')
+        self.call()
+        for path in self.files:
+            self.assertTrue(path.is_file())
+            self.assertEqual(path.parent.stat().st_mode & 0o777, 0o755)
+        self.assertEqual((self.root / 'usr/libexec/spark-shell').stat().st_mode & 0o777, 0o755)
+
+    def test_existing_directory_permissions_are_preserved(self):
+        self.call()
+        directory = self.files[0].parent
+        directory.chmod(0o750)
+        self.files[-1].unlink()
+        self.call()
+        self.assertEqual(directory.stat().st_mode & 0o777, 0o750)
+
     def test_external_edits_and_unrecorded_files_survive(self):
         self.call()
         self.files[-1].write_text('native policy\n')

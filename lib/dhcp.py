@@ -18,7 +18,6 @@ import stat
 import struct
 import sys
 import tempfile
-import termios
 import time
 
 # Also works when invoked by the permission helper with Python isolation. Last on the path: as root, no file
@@ -117,18 +116,49 @@ def block(sock):
     return take(sock, size(sock, 1048576)).decode().rstrip('\0')
 
 
-def drain_command(sock):
-    """Legacy dhcpcd proxies consume one command per stream read.
+def legacy_barrier(sock, expected):
+    """Require a native reply after a legacy command, retrying only probes.
 
-    They do not acknowledge --listen or -n. Wait until the kernel confirms
-    that read before sending the version barrier; otherwise commands can
-    coalesce and the proxy silently drops the second one.
+    Legacy proxies can discard a version probe read together with --listen
+    or -n. A transmit queue becoming empty does not prove recv has returned.
+    Retry the harmless probe, never the mutation, until an actual version
+    reply confirms that this connection has progressed. This acknowledges
+    listener registration, not rebind completion; await_live still requires
+    the native interface event. Preserve framing across partial reads and
+    ignore complete pre-rebind events on the listener.
     """
     deadline = time.monotonic() + 3
-    while struct.unpack('@i', fcntl.ioctl(sock, termios.TIOCOUTQ, struct.pack('@i', 0)))[0]:
-        if time.monotonic() >= deadline:
-            raise Refused('the native network service did not consume its control request')
-        time.sleep(.005)
+    probe_at = 0
+    header = struct.calcsize('@N')
+    data, length = bytearray(), None
+    while time.monotonic() < deadline:
+        now = time.monotonic()
+        if now >= probe_at:
+            sock.sendall(b'--version\n\0')
+            probe_at = now + .1
+        if not select.select([sock], [], [], min(.05, max(0, deadline - now)))[0]:
+            continue
+        part = sock.recv((header if length is None else length) - len(data))
+        if not part:
+            raise Refused('dhcpcd closed its native control connection')
+        data.extend(part)
+        if length is None and len(data) == header:
+            length = struct.unpack('@N', data)[0]
+            if not 1 <= length <= 1048576:
+                raise Refused('dhcpcd returned an unsupported control response')
+            data.clear()
+        elif length is not None and len(data) == length:
+            try:
+                value = data.decode().rstrip('\0')
+            except UnicodeError as exc:
+                raise Refused('dhcpcd returned an unsupported control response') from exc
+            if value == expected:
+                return
+            if not all('=' in field for field in value.split('\0')):
+                raise Refused('the native network owner changed')
+            data.clear()
+            length = None
+    raise Refused('the native network service did not acknowledge its control request')
 
 
 def read_socket():
@@ -365,9 +395,7 @@ def rebind(device, pid, target, selected):
         if version.startswith('10.5.'):
             permission_result(listener)
         else:
-            drain_command(listener)
-            if protocol(listener) != version:
-                raise Refused('the native network owner changed')
+            legacy_barrier(listener, version)
         sock, server = connect(SOCKET)
         with sock:
             if server != pid:
@@ -380,10 +408,10 @@ def rebind(device, pid, target, selected):
             sock.sendall(b'dhcpcd\0-n\0' + device.encode() + b'\n\0')
             if version.startswith('10.5.'):
                 permission_result(sock)
+                if protocol(sock) != version:
+                    raise Refused('the native network owner changed')
             else:
-                drain_command(sock)
-            if protocol(sock) != version:
-                raise Refused('the native network owner changed')
+                legacy_barrier(sock, version)
         return listener
     except Exception:
         listener.close()

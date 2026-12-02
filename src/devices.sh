@@ -34,6 +34,13 @@ network_permission_owned() {   # an absent destination or exactly the installed 
     { [ "$_npo" = "$_npo_old" ] || [ "$_npo" = "$_npo_after" ]; } &&
         { [ "$_npo_native" = "$_npo_before" ] || [ "$_npo_native" = "$_npo_after" ]; }
 }
+network_permission_directories() {   # explicit modes for new fixed paths; never chmod a native directory
+    for _np_dir in '' usr usr/libexec usr/libexec/spark-shell usr/libexec/spark-shell/network usr/share usr/share/polkit-1 usr/share/polkit-1/actions; do
+        network_permission_safe "$ROOT/$_np_dir/.spark-shell-network-directory" || return 1
+        [ -d "$ROOT/$_np_dir" ] || root_do mkdir -m 0755 "$ROOT/$_np_dir" || return 1
+        network_permission_safe "$ROOT/$_np_dir/.spark-shell-network-directory" || return 1
+    done
+}
 network_permissions_apply() {   # the fixed native helper, only where dhcpcd is installed
     [ "$OS" = Linux ] && command -v dhcpcd >/dev/null 2>&1 || return 0
     command -v pkexec >/dev/null 2>&1 || { row todo network 'native network changes need polkit and pkexec'; return 0; }
@@ -48,6 +55,7 @@ network_permissions_apply() {   # the fixed native helper, only where dhcpcd is 
     done < "$TMP/network.permissions"
     [ -n "$_np_change" ] || { ok network 'native network changes use administrator authentication'; return 0; }
     need network 'install the fixed native network helper and polkit policy (sudo)' && seat_root on 'the network helper' || return 0
+    network_permission_directories || { row todo network 'the native helper directories need administrator review; existing permissions are preserved'; return 1; }
     mkdir_private "$STATE_DIR/network.helper"
     while read -r _np_src _np_dst; do
         network_permission_owned "$_np_dst" || { row todo network "the native helper or policy changed during installation; it is preserved (/$_np_dst)"; return 0; }

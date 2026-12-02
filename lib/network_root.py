@@ -37,6 +37,8 @@ def trusted(path, directory=False):
         kind = stat.S_ISDIR if folder else stat.S_ISREG
         if not kind(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o022:
             raise PermissionRefused('the native network helper installation needs administrator review')
+        if folder and not info.st_mode & 0o001:
+            raise PermissionRefused('the native network helper directory is not accessible to all local accounts')
         if not folder and info.st_nlink != 1:
             raise PermissionRefused('the native network helper installation needs administrator review')
 
