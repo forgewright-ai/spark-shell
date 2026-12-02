@@ -13,6 +13,8 @@ import json
 import os
 from pathlib import Path
 import re
+import select
+import signal
 import socket
 import subprocess
 import sys
@@ -411,6 +413,107 @@ def dhcpcd_helper():
     return Path(__file__).with_name("dhcp.py")
 
 
+@contextmanager
+def terminal_authentication():
+    """A temporary native agent talks only to the person's controlling TTY.
+
+    Registration belongs only to this short-lived calling process. Neither
+    prompts nor answers use the protocol, captured output or lifetime pipe.
+    """
+    tty = None
+    agent = None
+    ready = notify = None
+    try:
+        if os.geteuid() != 0:
+            try:
+                tty = open('/dev/tty', 'r+b', buffering=0)
+                started = Path('/proc/self/stat').read_text().rpartition(') ')[2].split()[19]
+                if not started.isdecimal():
+                    raise ValueError()
+                ready, notify = os.pipe()
+                # The unprivileged agent dies even if this caller is killed
+                # abruptly. This wrapper immediately execs the native binary.
+                guard = ('import ctypes,os,signal,sys; '
+                         'libc=ctypes.CDLL(None); '
+                         'ok=libc.prctl(1,signal.SIGTERM,0,0,0)==0 and os.getppid()==int(sys.argv[1]); '
+                         'sys.exit(1) if not ok else os.execvp("pkttyagent",["pkttyagent",*sys.argv[2:]])')
+                agent = subprocess.Popen([sys.executable, '-I', '-c', guard, str(os.getpid()),
+                    '--process', f'{os.getpid()},{started}',
+                    '--notify-fd', str(notify)], stdin=tty, stdout=tty, stderr=tty, pass_fds=(notify,))
+                os.close(notify)
+                notify = None
+                # The native agent closes notify after registration. A failure
+                # leaves pkexec to use an existing native agent or deny safely.
+                select.select([ready], [], [], 5)
+            except (OSError, ValueError, IndexError):
+                pass
+        yield
+    finally:
+        if agent is not None:
+            if agent.poll() is None:
+                agent.terminate()
+            try:
+                agent.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                agent.kill()
+                agent.wait(timeout=2)
+        for fd in (ready, notify):
+            if fd is not None:
+                os.close(fd)
+        if tty is not None:
+            tty.close()
+
+
+def privileged_dhcp(options, action, device, values):
+    """Only the installed root-owned helper crosses the OS permission boundary.
+
+    Its stdin remains open until this caller exits or cancels. The helper has
+    its own deadline and watches the pipe, so an unprivileged caller need not
+    have permission to signal a process after pkexec changes its UID.
+    """
+    # The public CLI also runs under -I. Append its own helpers after Python's
+    # standard library; privileged execution still uses only the fixed path.
+    sys.path.append(str(Path(__file__).resolve().parent))
+    from network_root import HELPER, installation
+    try:
+        installation()
+    except (OSError, ValueError) as exc:
+        raise Refused('install the native network permission helper with spark-shell on desktop') from exc
+    command = [str(HELPER), *options, action, device, *values]
+    if os.geteuid() != 0:
+        command = ['pkexec', '--disable-internal-agent', *command]
+    with terminal_authentication():
+        process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                   text=True, env={**os.environ, 'LC_ALL': 'C'})
+        try:
+            process.wait(timeout=50)
+            output = process.stdout.read(65537)
+            error = process.stderr.read(65537)
+            if len(output) > 65536 or len(error) > 65536:
+                raise Refused('the native network helper returned too much data', 'unconfirmed')
+            if process.returncode in (126, 127) and not output.strip():
+                message = ('native administrator authentication was cancelled' if process.returncode == 126 else
+                           'native administrator authentication was denied or no authentication agent is available')
+                status = 'cancelled' if process.returncode == 126 else 'failed'
+                return subprocess.CompletedProcess(command, process.returncode, json.dumps({'status': status}), message)
+            return subprocess.CompletedProcess(command, process.returncode, output, error)
+        finally:
+            process.stdin.close()
+            if process.poll() is None:
+                try:
+                    process.terminate()  # ends a pending unprivileged native authentication prompt
+                except (PermissionError, ProcessLookupError):
+                    pass  # after elevation, the lifetime pipe cancels the root helper
+            try:
+                process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                # The root helper's independent deadline is the final bound; no
+                # signal permission or cached administrator credential is assumed.
+                pass
+            process.stdout.close()
+            process.stderr.close()
+
+
 def dhcpcd(folder, action, device, values, check=False):
     helper = dhcpcd_helper()
     receipt = None
@@ -418,12 +521,17 @@ def dhcpcd(folder, action, device, values, check=False):
         receipt = hashlib.sha256(os.urandom(32)).hexdigest()
         save(folder, receipt, {"backend": "dhcpcd"})  # recoverable even if the helper or caller is interrupted
     options = ["--check"] if check else ["--receipt", receipt] if receipt else []
-    command = [sys.executable, "-I", str(helper), *options, action, device, *values]
-    if action != "show" and os.geteuid() != 0:
-        command = ["sudo", "-n", *command]
     try:
-        result = subprocess.run(command, text=True, capture_output=True,
-                                stdin=subprocess.DEVNULL, timeout=50)
+        if action == 'show' or check and action != 'restore':
+            # Public ownership/configuration checks run without elevation.
+            command = [sys.executable, "-I", str(helper), *options, action, device, *values]
+            result = subprocess.run(command, text=True, capture_output=True,
+                                    stdin=subprocess.DEVNULL, timeout=50)
+        else:
+            # Recovery checks include the root-private receipt and current
+            # native target. Missing native authorization fails closed; a
+            # local pointer alone can never validate an undo operation.
+            result = privileged_dhcp(options, action, device, values)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise Refused("the native dhcpcd helper did not answer; inspect its recovery receipt", "unconfirmed") from exc
     if result.returncode:
@@ -532,6 +640,10 @@ def run_locked(folder, action, device, values, check=False):
 
 
 def main():
+    def stopped(signum, _):
+        raise SystemExit(128 + signum)
+    signal.signal(signal.SIGTERM, stopped)
+    signal.signal(signal.SIGHUP, stopped)
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--state", required=True, type=Path)
     parser.add_argument("--check", action="store_true")

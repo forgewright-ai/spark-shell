@@ -4,10 +4,13 @@ from pathlib import Path
 import shutil
 import json
 import os
+import socket
 import struct
 import subprocess
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from unittest.mock import patch
 
@@ -16,6 +19,29 @@ import dhcp as native
 
 
 class Wire(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == 'linux', 'Linux native control socket queue')
+    def test_legacy_command_is_consumed_before_the_version_barrier(self):
+        client, server = socket.socketpair()
+        self.addCleanup(client.close)
+        self.addCleanup(server.close)
+        received = []
+        def proxy():
+            # Legacy native proxies inspect only the first command in a read.
+            time.sleep(.05)
+            received.append(server.recv(4096))
+            received.append(server.recv(4096))
+            server.sendall(self.block('10.1.0'))
+        server.settimeout(2)
+        worker = threading.Thread(target=proxy)
+        worker.start()
+        client.settimeout(2)
+        client.sendall(b'--listen\n\0')
+        native.drain_command(client)
+        self.assertEqual(native.protocol(client), '10.1.0')
+        worker.join(timeout=3)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(received, [b'--listen\n\0', b'--version\n\0'])
+
     class Socket:
         def __init__(self, response):
             self.response, self.sent = response, []
@@ -39,7 +65,7 @@ class Wire(unittest.TestCase):
         return struct.pack('@N', len(encoded)) + encoded
 
     def test_native_interface_frames_in_both_supported_protocols(self):
-        for version in ('10.3.2', '10.5.2'):
+        for version in ('10.1.0', '10.3.2', '10.5.2'):
             with self.subTest(version=version):
                 status = struct.pack('@i', 0) if version.startswith('10.5.') else b''
                 sock = self.Socket(self.block(version) + status + struct.pack('@N', 1)

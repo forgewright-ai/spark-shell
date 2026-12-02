@@ -2,6 +2,87 @@
 # --- devices: wifi, bluetooth and sound, as their tools answer
 # reads: BAR_SHADE BAR_STEPS DISTRO MODE OS REPO ROOT STATE_DIR TAB TMP YES
 panel_lower() { printf '%s\n' "$*" | awk '{ print tolower($0) }'; }   # as awk lowers a list's names, so a name outside ASCII matches its own row
+network_permission_files() {   # fixed source/destination pairs; receipts never supply a root path
+    printf '%s\n' \
+        'lib/dhcp.py usr/libexec/spark-shell/network/dhcp.py' \
+        'lib/network.py usr/libexec/spark-shell/network/network.py' \
+        'lib/network_root.py usr/libexec/spark-shell/network/network_root.py' \
+        'template/usr/share/polkit-1/actions/ai.forgewright.spark-shell.network.policy usr/share/polkit-1/actions/ai.forgewright.spark-shell.network.policy'
+}
+network_permission_safe() {   # inspect metadata as the caller before any root write
+    python3 -I -c 'import sys; sys.path.append(sys.argv[1]); from network_root import destination; destination(sys.argv[2])' "$REPO/lib" "$1" >/dev/null 2>&1
+}
+network_permission_owned() {   # an absent destination or exactly the installed bytes, on a safe native path
+    network_permission_safe "$ROOT/$1" || return 1
+    _npo=$(cat "$STATE_DIR/network.helper/${1##*/}" 2>/dev/null) || _npo=absent
+    _npo_native=absent
+    [ -e "$ROOT/$1" ] || return 0
+    _npo_native=$(sha256_of "$ROOT/$1") || return 1
+    [ "$_npo_native" != "$_npo" ] || return 0
+    # An intent precedes the root write. Retry/removal may recognize only its
+    # exact before/after bytes, with the original or completed receipt intact.
+    _npo_intent=$STATE_DIR/network.helper/${1##*/}.intent
+    [ -f "$_npo_intent" ] && [ "$(wc -l < "$_npo_intent" | tr -d ' ')" = 1 ] || return 1
+    read -r _npo_old _npo_before _npo_after _npo_extra < "$_npo_intent" || return 1
+    [ -z "$_npo_extra" ] || return 1
+    for _npo_hash in "$_npo_old" "$_npo_before" "$_npo_after"; do
+        [ "$_npo_hash" != absent ] || continue
+        case $_npo_hash in ''|*[!0-9a-f]*) return 1 ;; esac
+        [ "${#_npo_hash}" = 64 ] || return 1
+    done
+    [ "$_npo_after" != absent ] || return 1
+    { [ "$_npo" = "$_npo_old" ] || [ "$_npo" = "$_npo_after" ]; } &&
+        { [ "$_npo_native" = "$_npo_before" ] || [ "$_npo_native" = "$_npo_after" ]; }
+}
+network_permissions_apply() {   # the fixed native helper, only where dhcpcd is installed
+    [ "$OS" = Linux ] && command -v dhcpcd >/dev/null 2>&1 || return 0
+    command -v pkexec >/dev/null 2>&1 || { row todo network 'native network changes need polkit and pkexec'; return 0; }
+    network_permission_files > "$TMP/network.permissions"
+    _np_change=''
+    while read -r _np_src _np_dst; do
+        if ! network_permission_owned "$_np_dst"; then
+            row todo network "the native helper or policy changed; it is preserved (/$_np_dst)"; return 0
+        fi
+        [ -e "$ROOT/$_np_dst" ] && [ "$(sha256_of "$ROOT/$_np_dst")" = "$(sha256_of "$REPO/$_np_src")" ] || _np_change=1
+        [ ! -f "$STATE_DIR/network.helper/${_np_dst##*/}.intent" ] || _np_change=1
+    done < "$TMP/network.permissions"
+    [ -n "$_np_change" ] || { ok network 'native network changes use administrator authentication'; return 0; }
+    need network 'install the fixed native network helper and polkit policy (sudo)' && seat_root on 'the network helper' || return 0
+    mkdir_private "$STATE_DIR/network.helper"
+    while read -r _np_src _np_dst; do
+        network_permission_owned "$_np_dst" || { row todo network "the native helper or policy changed during installation; it is preserved (/$_np_dst)"; return 0; }
+        _np_before=$_npo_native; _np_old=$_npo
+        _np_sha=$(sha256_of "$REPO/$_np_src"); _np_mode=0644
+        case $_np_dst in */network_root.py) _np_mode=0755 ;; esac
+        _np_record=$STATE_DIR/network.helper/${_np_dst##*/}
+        # Bind the intent to the bytes and receipt already proved owned.
+        # A later arbitrary hash must never become an accepted "before".
+        network_permission_owned "$_np_dst" && [ "$_npo_native" = "$_np_before" ] && [ "$_npo" = "$_np_old" ] \
+            || { row todo network "the native helper changed before installation; it is preserved (/$_np_dst)"; return 0; }
+        printf '%s %s %s\n' "$_np_old" "$_np_before" "$_np_sha" > "$_np_record.intent.new"
+        mv "$_np_record.intent.new" "$_np_record.intent"
+        network_permission_owned "$_np_dst" && [ "$_npo_native" = "$_np_before" ] \
+            || { row todo network "the native helper changed before installation; it is preserved (/$_np_dst)"; return 0; }
+        root_swap "$REPO/$_np_src" "$ROOT/$_np_dst" "$_np_mode" "$_np_sha" || return 1
+        printf '%s\n' "$_np_sha" > "$STATE_DIR/network.helper/${_np_dst##*/}.new"
+        mv "$STATE_DIR/network.helper/${_np_dst##*/}.new" "$STATE_DIR/network.helper/${_np_dst##*/}"
+        rm -f "$_np_record.intent"
+    done < "$TMP/network.permissions"
+    ok network 'native network changes require a fresh administrator authorization'
+}
+network_permissions_off() {   # remove only recorded files whose native contents still match
+    [ -d "$STATE_DIR/network.helper" ] || return 0
+    need network 'remove the native network helper and policy as installed (sudo)' && seat_root off 'the network helper' || return 0
+    network_permission_files > "$TMP/network.permissions"
+    while read -r _np_src _np_dst; do
+        [ -f "$STATE_DIR/network.helper/${_np_dst##*/}" ] || [ -f "$STATE_DIR/network.helper/${_np_dst##*/}.intent" ] || continue
+        if ! network_permission_owned "$_np_dst"; then
+            row todo network "the native helper or policy changed; it is preserved (/$_np_dst)"; continue
+        fi
+        if root_do rm -f "$ROOT/$_np_dst"; then rm -f "$STATE_DIR/network.helper/${_np_dst##*/}" "$STATE_DIR/network.helper/${_np_dst##*/}.intent"
+        else row todo network "/$_np_dst stays -- spark-shell off desktop again"; fi
+    done < "$TMP/network.permissions"
+}
 panel_bars() { bar_bars_plain "$1"; }
 bar_bars_plain() {   # bar_bars_plain LEVEL (0-4) -> the four rising bars as text, the unlit ones as a light shade
     i=1; out=''

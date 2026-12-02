@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """IPv4 settings for dhcpcd's native, single-interface configuration.
 
-The 10.3 and 10.5 control protocols are used by dhcpcd's own clients. Read the
+The 10.1, 10.3 and 10.5 control protocols are used by dhcpcd's own clients. Read the
 live owner before editing its fixed config path. Root keeps private undo
 records; the caller gets only a token. No service is started or replaced.
 """
@@ -18,6 +18,7 @@ import stat
 import struct
 import sys
 import tempfile
+import termios
 import time
 
 # Also works when invoked by the permission helper with Python isolation. Last on the path: as root, no file
@@ -116,6 +117,20 @@ def block(sock):
     return take(sock, size(sock, 1048576)).decode().rstrip('\0')
 
 
+def drain_command(sock):
+    """Legacy dhcpcd proxies consume one command per stream read.
+
+    They do not acknowledge --listen or -n. Wait until the kernel confirms
+    that read before sending the version barrier; otherwise commands can
+    coalesce and the proxy silently drops the second one.
+    """
+    deadline = time.monotonic() + 3
+    while struct.unpack('@i', fcntl.ioctl(sock, termios.TIOCOUTQ, struct.pack('@i', 0)))[0]:
+        if time.monotonic() >= deadline:
+            raise Refused('the native network service did not consume its control request')
+        time.sleep(.005)
+
+
 def read_socket():
     # 10.5 has one socket with native read/control group authorization.
     return READ_SOCKET if Path(READ_SOCKET).is_socket() else SOCKET
@@ -124,7 +139,7 @@ def read_socket():
 def protocol(sock):
     sock.sendall(b'--version\n\0')
     version = block(sock)
-    if not re.fullmatch(r'10\.(3|5)\.[0-9]+', version):
+    if not re.fullmatch(r'10\.(1|3|5)\.[0-9]+', version):
         raise Refused('this dhcpcd control version is not supported yet')
     return version
 
@@ -153,7 +168,7 @@ def query(command):
 
 def owner(device, expected=None):
     pid, version = query('--version')
-    if not re.fullmatch(r'10\.(3|5)\.[0-9]+', version):
+    if not re.fullmatch(r'10\.(1|3|5)\.[0-9]+', version):
         raise Refused('this dhcpcd control version is not supported yet')
     config_pid, config = query('--getconfigfile')
     state_pid, rows = query('--getinterfaces')
@@ -349,8 +364,10 @@ def rebind(device, pid, target, selected):
         listener.sendall(b'--listen\n\0')
         if version.startswith('10.5.'):
             permission_result(listener)
-        elif protocol(listener) != version:
-            raise Refused('the native network owner changed')
+        else:
+            drain_command(listener)
+            if protocol(listener) != version:
+                raise Refused('the native network owner changed')
         sock, server = connect(SOCKET)
         with sock:
             if server != pid:
@@ -363,6 +380,8 @@ def rebind(device, pid, target, selected):
             sock.sendall(b'dhcpcd\0-n\0' + device.encode() + b'\n\0')
             if version.startswith('10.5.'):
                 permission_result(sock)
+            else:
+                drain_command(sock)
             if protocol(sock) != version:
                 raise Refused('the native network owner changed')
         return listener
@@ -511,7 +530,7 @@ def transaction(device, before, after, old, new, settings, pid, uid, target=None
     return {'receipt': receipt, 'undo': token}
 
 
-def run(action, device, values, check=False, receipt=None):
+def run(action, device, values, check=False, receipt=None, caller_uid=None):
     if action == 'show':
         device_name(device)
         pid, _ = owner(device)
@@ -522,9 +541,11 @@ def run(action, device, values, check=False, receipt=None):
             raise Refused('the native network owner changed; refresh its settings')
         return dict(device=device, profile='dhcpcd:' + device,
                     settings=section(text, device)[3], target=reference(device, target))
-    if os.geteuid() != 0:
+    if os.geteuid() != 0 and (not check or action == 'restore'):
         raise Refused('native dhcpcd settings require administrator permission')
-    uid = int(os.environ.get('SUDO_UID', os.getuid()))
+    uid = int(os.environ.get('SUDO_UID', os.getuid())) if caller_uid is None else caller_uid
+    if type(uid) is not int or not 0 <= uid < 2**32:
+        raise Refused('the native authorization caller is invalid')
     if not check:
         STATE.mkdir(mode=0o700, parents=True, exist_ok=True)
     if not check or action == 'restore':

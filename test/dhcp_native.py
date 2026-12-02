@@ -33,7 +33,11 @@ def check(address, dns):
         ['ip', '-j', '-4', 'addr', 'show', 'dev', 'proof0']))
     assert [a['local'] for a in data[0]['addr_info']] == [address], data
     if dns is not None:
-        assert 'nameserver ' + dns in Path('/etc/resolv.conf').read_text()
+        if os.environ.get('SPARK_DHCPCD_PROOF_RESOLVED') == '1':
+            actual = subprocess.check_output(['resolvectl', 'dns', 'proof0'], text=True)
+            assert dns in actual.split(), 'native resolver has not applied the expected link DNS'
+        else:
+            assert 'nameserver ' + dns in Path('/etc/resolv.conf').read_text()
 
 
 def action(name, value, *args):
@@ -54,6 +58,28 @@ check('192.0.2.8', '198.51.100.53')
 print('PASS: native DNS and private root receipt', flush=True)
 assert (native.STATE / (dns['undo'] + '.json')).stat().st_mode & 0o777 == 0o600
 assert json.loads((state / (dns['undo'] + '.json')).read_text()) == {'backend': 'dhcpcd'}
+assert network.run(state, 'restore', dns['undo'], [], check=True) == {}
+private = native.STATE / (dns['undo'] + '.json')
+saved = private.read_text()
+for changed in ('missing', 'caller', 'target'):
+    record = json.loads(saved)
+    if changed == 'missing':
+        private.unlink()
+    else:
+        if changed == 'caller': record['uid'] = 1000
+        else: record['target']['index'] = '99999'
+        private.write_text(json.dumps(record))
+    try:
+        network.run(state, 'restore', dns['undo'], [], check=True)
+    except network.Refused:
+        pass
+    else:
+        raise AssertionError('private undo preflight accepted ' + changed)
+    finally:
+        private.write_text(saved)
+        private.chmod(0o600)
+    check('192.0.2.8', '198.51.100.53')
+print('PASS: installed helper checks private receipt, native caller and target before undo', flush=True)
 action('restore', dns['undo'])
 action('restore', fixed['undo'])
 assert native.CONFIG.read_text() == original
@@ -89,20 +115,11 @@ if caller:
     before_permission = native.CONFIG.read_text()
     result = subprocess.run(command + ['dns', action('show', 'proof0')['target'], '198.51.100.53'],
                             capture_output=True, text=True, timeout=50)
-    if result.returncode:
-        assert ('password is required' in result.stderr or
-                'not allowed to execute' in result.stderr), result.stderr
-        assert native.CONFIG.read_text() == before_permission
-        print('PASS: native permission refusal leaves config intact', flush=True)
-    else:
-        receipt = json.loads(result.stdout)
-        check('192.0.2.20', '198.51.100.53')
-        result = subprocess.run(command + ['restore', receipt['undo']],
-                                capture_output=True, text=True, timeout=50)
-        assert result.returncode == 0, result.stderr
-        assert native.CONFIG.read_text() == before_permission
-        check('192.0.2.20', '192.0.2.53')
-        print('PASS: ordinary user, native sudo permission and undo', flush=True)
+    # This namespace deliberately has no authentication agent or system bus.
+    assert result.returncode != 0, result.stdout
+    assert 'native administrator authentication' in result.stderr, result.stderr
+    assert native.CONFIG.read_text() == before_permission
+    print('PASS: native permission refusal leaves config intact', flush=True)
 
 native.CONFIG.write_text(native.CONFIG.read_text() + '# later native edit\n')
 try:
@@ -126,7 +143,7 @@ if child == 0:
         replace(*args)
         os._exit(77)
     native.replace_config = interrupted
-    native.run('dns', selected, ['198.51.100.53'], receipt=pending)
+    native.run('dns', selected, ['198.51.100.53'], receipt=pending, caller_uid=0)
     os._exit(1)
 _, status = os.waitpid(child, 0)
 assert os.waitstatus_to_exitcode(status) == 77

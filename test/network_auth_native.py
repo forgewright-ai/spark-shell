@@ -1,0 +1,193 @@
+#!/usr/bin/env python3
+"""Native polkit/PAM proof; only in an explicitly disposable Linux VM.
+
+A random, temporary fixture password travels only through private memory and
+native stdin/TTY. The original password hash is restored in finally. Nothing
+prints credentials, hashes, prompts or native private configuration.
+"""
+import hashlib
+import ctypes
+import json
+import os
+from pathlib import Path
+import pty
+import pwd
+import secrets
+import select
+import signal
+import stat
+import subprocess
+import sys
+import termios
+import time
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / 'lib'))
+import dhcp
+import network_root
+
+
+def children(parent):
+    found = []
+    for entry in Path('/proc').iterdir():
+        if not entry.name.isdecimal():
+            continue
+        try:
+            fields = (entry / 'stat').read_text().rpartition(') ')[2].split()
+            if fields[1] == str(parent):
+                found.append((int(entry.name), fields[19]))
+        except (OSError, IndexError):
+            pass
+    return found
+
+
+def alive(pid, started):
+    try:
+        fields = Path('/proc', str(pid), 'stat').read_text().rpartition(') ')[2].split()
+        return fields[19] == started and fields[0] != 'Z'
+    except (OSError, IndexError):
+        return False
+
+
+def conversation(account, token, password, mode):
+    pid, terminal = pty.fork()
+    if pid == 0:
+        os.setgroups([])
+        os.setgid(account.pw_gid)
+        os.setuid(account.pw_uid)
+        os.environ.clear()
+        os.environ.update(PATH='/usr/sbin:/usr/bin:/sbin:/bin', LC_ALL='C', HOME=account.pw_dir,
+                          SUDO_UID='0')  # pkexec must supply the actual caller instead
+        code = '''import sys
+sys.path.insert(0, sys.argv[1])
+import network
+for _ in range(int(sys.argv[3])):
+    result = network.privileged_dhcp(['--check'], 'restore', sys.argv[2], [])
+    print('VERIFIED' if result.returncode == 0 and result.stdout.strip() == '{}' else 'REFUSED ' + result.stderr.strip(), flush=True)
+'''
+        os.execv(sys.executable, [sys.executable, '-I', '-c', code, str(REPO / 'lib'), token,
+                                 '2' if mode == 'success' else '1'])
+    output = b''
+    pending = b''
+    prompts = 0
+    descendants = []
+    deadline = time.monotonic() + 30
+    status = None
+    try:
+        while time.monotonic() < deadline:
+            if not select.select([terminal], [], [], .1)[0]:
+                continue
+            try:
+                data = os.read(terminal, 8192)
+            except OSError:
+                break
+            if not data:
+                break
+            output += data
+            pending += data
+            assert len(output) <= 65536, 'native authentication output exceeded its bound'
+            assert password not in output, 'native authentication echoed a credential'
+            if b'password:' in pending.lower():
+                prompts += 1
+                # Polkit writes the prompt just before changing terminal mode.
+                # The fixture supplies no credential until native entry is ready.
+                for _ in range(100):
+                    if not termios.tcgetattr(terminal)[3] & termios.ECHO:
+                        break
+                    time.sleep(.01)
+                assert not termios.tcgetattr(terminal)[3] & termios.ECHO, 'native credential entry has echo enabled'
+                descendants.extend(children(pid))
+                if mode == 'cancel':
+                    # Kill only the caller, verifying native agent parent-death
+                    # handling and pending pkexec cancellation independently.
+                    os.kill(pid, signal.SIGKILL)
+                else:
+                    answer = password if mode == 'success' else b'incorrect-fixture-answer'
+                    os.write(terminal, answer + b'\n')
+                pending = b''
+        else:
+            raise AssertionError('native authentication did not finish before its deadline')
+        _, status = os.waitpid(pid, 0)
+        assert prompts == (2 if mode == 'success' else 1), 'native authentication did not ask freshly for each operation'
+        if mode == 'success':
+            detail = [line[line.index(b'REFUSED'):].decode(errors='replace') for line in output.splitlines() if b'REFUSED' in line]
+            detail += [line.decode(errors='replace') for line in output.splitlines()
+                       if any(word in line.lower() for word in (b'failed', b'error', b'failure', b'complete'))]
+            assert output.count(b'VERIFIED') == 2 and b'REFUSED' not in output, 'native private preflight was not authorized: ' + str(detail)
+        elif mode == 'deny':
+            assert b'REFUSED' in output and b'VERIFIED' not in output, 'native authentication denial did not propagate'
+        else:
+            assert os.waitstatus_to_exitcode(status) == -signal.SIGKILL
+        for _ in range(30):
+            if not any(alive(*child) for child in descendants):
+                break
+            time.sleep(.1)
+        assert not any(alive(*child) for child in descendants), 'an authentication child survived its caller'
+    finally:
+        if status is None:
+            try:
+                os.killpg(pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            os.waitpid(pid, 0)
+        os.close(terminal)
+
+
+def main():
+    assert os.environ.get('SPARK_SHELL_DISPOSABLE_VM') == '1', 'explicit disposable VM approval required'
+    assert os.geteuid() == 0, 'run inside the disposable guest as root'
+    product = Path('/sys/class/dmi/id/product_name').read_text()
+    assert any(name in product for name in ('QEMU', 'KVM', 'Standard PC')), 'this proof requires a disposable VM'
+    uid = int(os.environ['SUDO_UID'])
+    assert uid >= 1000
+    account = pwd.getpwuid(uid)
+    network_root.installation()
+    interface = sys.argv[1]
+    before, _ = dhcp.read_config()
+    pid, _ = dhcp.owner(interface)
+    target = dhcp.selection_identity(interface, pid)['device']
+    password = secrets.token_urlsafe(32).encode()
+    previous = next(line.split(':') for line in Path('/etc/shadow').read_text().splitlines()
+                    if line.split(':')[0] == account.pw_name)
+    token = hashlib.sha256(os.urandom(32)).hexdigest()
+    created = not dhcp.STATE.exists()
+    dhcp.STATE.mkdir(mode=0o700, exist_ok=True)
+    info = dhcp.STATE.lstat()
+    assert stat.S_ISDIR(info.st_mode) and info.st_uid == 0 and not info.st_mode & 0o077
+    record = dhcp.STATE / (token + '.json')
+    # A private pending receipt for unchanged native config: preflight proves
+    # caller UID and target without changing routes, DNS, addresses or secrets.
+    dhcp.write_record(token, dict(uid=uid, device=interface, target=target, ready=False,
+                                  previous=dhcp.digest(before), expected=dhcp.digest(before), edits=[]))
+    try:
+        changed = subprocess.run(['chpasswd', '-c', 'SHA512'], input=account.pw_name.encode() + b':' + password + b'\n',
+                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+        assert changed.returncode == 0, 'fixture credential setup failed'
+        current = next(line.split(':')[1] for line in Path('/etc/shadow').read_text().splitlines()
+                       if line.split(':')[0] == account.pw_name).encode()
+        crypt = ctypes.CDLL('libcrypt.so.1').crypt
+        crypt.argtypes = [ctypes.c_char_p, ctypes.c_char_p]
+        crypt.restype = ctypes.c_char_p
+        assert crypt(password, current) == current, ('native fixture password did not verify against its hash; '
+            + ('locked account' if current.startswith((b'!', b'*')) else 'unlocked account')
+            + '; entries=' + str(sum(line.split(':')[0] == account.pw_name for line in Path('/etc/shadow').read_text().splitlines())))
+        for mode in ('success', 'deny', 'cancel'):
+            conversation(account, token, password, mode)
+            assert dhcp.read_config()[0] == before, 'read-only authentication proof changed native configuration'
+            print('PASS: native authentication ' + mode + ', private caller check and credential isolation', flush=True)
+    finally:
+        restored = subprocess.run(['chpasswd', '-e'], input=(account.pw_name + ':' + previous[1] + '\n').encode(),
+                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+        age = subprocess.run(['chage', '-d', previous[2] or '-1', account.pw_name],
+                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)
+        record.unlink(missing_ok=True)
+        if created:
+            dhcp.STATE.rmdir()
+        assert restored.returncode == 0 and age.returncode == 0, 'fixture credential restoration failed'
+        actual = next(line.split(':') for line in Path('/etc/shadow').read_text().splitlines()
+                      if line.split(':')[0] == account.pw_name)
+        assert actual == previous, 'native fixture credential restoration readback failed'
+
+
+if __name__ == '__main__':
+    main()

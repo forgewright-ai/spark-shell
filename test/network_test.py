@@ -113,7 +113,7 @@ class NativeRecovery(unittest.TestCase):
 
     def test_helper_interruption_keeps_the_host_recovery_pointer(self):
         dispatched = []
-        def interrupted(argv, **_):
+        def interrupted(argv, *_):
             self.assertEqual(argv.count("--receipt"), 1)
             token = argv[argv.index("--receipt") + 1]
             self.assertRegex(token, r"^[0-9a-f]{64}$")
@@ -121,7 +121,7 @@ class NativeRecovery(unittest.TestCase):
             self.assertEqual(json.loads(pointer.read_text()), {"backend": "dhcpcd"})
             dispatched.append(pointer)
             raise subprocess.TimeoutExpired("helper", 50)
-        with patch.object(network.subprocess, "run", side_effect=interrupted), \
+        with patch.object(network, "privileged_dhcp", side_effect=interrupted), \
                 self.assertRaises(network.Refused) as error:
             network.dhcpcd(self.folder, "dns", network.reference("eth0", self.target), ["192.0.2.53"])
         self.assertEqual(error.exception.status, "unconfirmed")

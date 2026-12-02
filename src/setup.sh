@@ -278,6 +278,7 @@ cmd_off() {   # cmd_off [desktop|login]
         sound_off
         light_off
         storage_off
+        network_permissions_off
         power_off
     power_sleep_off
     lock_pam_off
@@ -309,6 +310,7 @@ cmd_off() {   # cmd_off [desktop|login]
     sound_off
     light_off
     storage_off
+    network_permissions_off
     power_off
     power_sleep_off
     lock_pam_off
@@ -384,6 +386,7 @@ off_would() {   # off_would [desktop|login]
     sound_off
     light_off
     storage_off
+    network_permissions_off
     power_off
     power_sleep_off
     lock_pam_off
