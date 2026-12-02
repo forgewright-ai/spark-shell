@@ -148,8 +148,8 @@ or replace that user's programs and files, or create its own host and
 socket. Unix permissions alone do not isolate such processes. Native
 managers also do not offer a transaction shared with every external editor;
 readback and compare-before-write detect conflicting edits but cannot
-eliminate every race with an unrelated process. Credential management,
-user roles, private network tunnels and firewalls remain separate work.
+eliminate every race with an unrelated process. Private network
+tunnels and firewalls remain separate work.
 
 The release checks remain `test/gate.sh` and `test/prove.sh`. For manual
 measurements, `python3 test/provider_measure.py PATH/TO/spark-shell`
@@ -168,6 +168,36 @@ The full proof runner runs these checks when their dependencies are present.
 component binaries: installation with dependencies already present, sampled
 CPU, RSS, process counts and section request latency. It uses the existing
 desktop proof's namespace fence and does not change the running desktop.
+
+## Passwords and accounts
+
+Saved passwords live in the standard keyring (gnome-keyring's Secret
+Service), opened by the login password at sign-in and closed with the
+lock, whose own PAM service opens it again. The passwords section of
+settings saves, generates, copies, renames, changes and removes entries;
+a copied password leaves the clipboard after 30 seconds, and no clipboard
+history keeps it. A model learns whether the keyring is locked and
+nothing else: no entry's name reaches it.
+
+The accounts section lists the people who use the machine, each with its
+role: administrator (the distribution's admin group, sudo or wheel) or
+standard. An administrator adds, promotes, demotes, disables, enables,
+resets and removes accounts and manages the people's own groups through
+one root helper with fixed operations
+(`/usr/local/lib/spark-shell/accounts`), allowed by sudo to administrators
+alone and asked the administrator's password for each change where sudo
+asks one. The last administrator, the caller, a signed-in account and the
+system's accounts and groups stay as they are. `AI_ACCESS` in the config
+sets how far the AI acts for an account: `off`, `read`, or `act`, where
+each step waits for the person. Passwords and accounts are never a
+model's, whatever it says.
+
+The lock is spark-shell's own, on the compositor's session lock, once
+`spark-shell on desktop` wrote its PAM service
+(`/etc/pam.d/spark-shell-lock`, which includes the system's own stack);
+swaylock locks where it did not. The login screen asks every question an
+account's PAM stack has after the password. A touchscreen types a
+password on a keypad drawn by the login screen, the lock and the dialog.
 
 ## Keys
 

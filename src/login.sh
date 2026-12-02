@@ -397,13 +397,14 @@ login_greeter_pam_apply() {
     [ ! -f "$ROOT/$GREETD_GREETER_PAM" ] || return 0
     login_keyring_in || return 0   # no keyring in greetd's stack: the login screen starts none
     [ -f "$ROOT/etc/pam.d/login" ] || return 0
+    need login "the login screen's own session with its own PAM stack, no keyring for its account: /$GREETD_GREETER_PAM (sudo)" && login_root on || return 0
     printf '#%%PAM-1.0\n# written by spark-shell -- spark-shell off login removes it\n# the login screen'"'"'s own session: the system'"'"'s login stack, and no keyring for its account\nauth     include login\naccount  include login\npassword include login\nsession  include login\n' > "$TMP/greetd-greeter.pam"
     if root_try "$TMP/greetd-greeter.pam" "$ROOT/$GREETD_GREETER_PAM"; then login_record greeter.pam; ok login "the login screen's own session has its own PAM stack, with no keyring (/$GREETD_GREETER_PAM)"
     else row todo login "greetd-greeter could not be written${root_why:+: $root_why} -- spark-shell on login again"; acting=0; fi
 }
 login_state_apply() {   # the login screen's folder, its account's: the card is for the account that signed in last
     [ ! -d "$ROOT/$LOGIN_STATE" ] || return 0
-    login_root on || return 0
+    need login "the login screen's own folder, for the account that signed in last: /$LOGIN_STATE (sudo)" && login_root on || return 0
     # a test's root is no root: its chown to the login screen's account is no one's to do
     if root_do mkdir -p -m 0700 "$ROOT/$LOGIN_STATE" && { root_do chown "$LOGIN_ACCOUNT" "$ROOT/$LOGIN_STATE" 2>/dev/null || [ -n "$ROOT" ]; }; then
         ok login "the login screen keeps the account that signed in last (/$LOGIN_STATE)"

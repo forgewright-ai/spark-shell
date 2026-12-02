@@ -7511,6 +7511,30 @@ mcp system "$(pinit spark)" "$(rq 1 tools/list)" "$(call 2 system_update)"; _ps=
     && [ "$_ps" = 'system_check system_copy_details system_export system_front system_end system_measure' ] \
     && [ "$(ans 2 | jq -r .error.message)" = 'system_update requires local human authorization for this call' ] \
     && ok "provide system: a person's step to the dialog alone; spark, or a client with no name, sees the rest, and a call of one is refused in one line (v0.129.2)" || bad "person steps" "dialog: $_pd | no name: $_pn | spark: $_ps | $(ans 2)"
+# the account's AI setting (A2): AI_ACCESS=read lists a model the tools that read alone and refuses a call of one that
+# changes; off lists none, runs none and reads no rows; the dialog's own channel (the person) sees everything whatever it says
+printf 'DESKTOP=sway\nAI_ACCESS=read\n' > "$HOME/.config/spark-shell/config"
+mcp notes "$(rq 1 tools/list)" "$(call 2 notes_new)" "$(rq 3 resources/read '{"uri":"spark-shell://notes/rows"}')"
+_ar="$(ans 1 | jq -r '[.result.tools[].name] | join(" ")') | $(ans 2 | jq -r .error.message) | $(ans 3 | jq -r '.result.contents[0].mimeType')"
+printf 'DESKTOP=sway\nAI_ACCESS=off\n' > "$HOME/.config/spark-shell/config"
+mcp notes "$(rq 1 tools/list)" "$(call 2 notes_find '{"words":"bread"}')" "$(rq 3 resources/read '{"uri":"spark-shell://notes/rows"}')"
+_ao="$(ans 1 | jq -c '.result.tools') | $(ans 2 | jq -r .error.message) | $(ans 3 | jq -r '(.error.code | tostring) + " " + .error.message')"
+mcp_person notes "$(rq 1 tools/list)" "$(rq 3 resources/read '{"uri":"spark-shell://notes/rows"}')"
+_ap="$(ans 1 | jq -r '.result.tools | length') $(ans 3 | jq -r '.result.contents[0].mimeType')"
+printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
+[ "$_ar" = 'notes_find | the AI only reads on this account: notes_new changes something | application/json' ] && [ "$_ao" = '[] | the AI is off on this account: notes_find is not run | -32002 the AI is off on this account: it reads nothing here' ] && [ "$_ap" = '8 application/json' ] \
+    && ok "provide: AI_ACCESS=read lists a model the tools that read and refuses one that changes; off lists none, runs none and reads no rows; the person's own channel sees every tool and row whatever the setting says (A2)" || bad "ai access" "read: $_ar | off: $_ao | person: $_ap"
+# the vault's helper (A2): a made password is 20 characters with a lower, an upper, a digit and a symbol; with no session
+# bus the state is none and a step is refused in one line; the sleep watcher says its usage with no command; the accounts'
+# words for what an account's groups let it do
+_vg=$(python3 -I "$REPO/lib/vault.py" generate); _vs=$(env -u DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR="$H/norun" python3 -I "$REPO/lib/vault.py" state)
+st=0; _ve=$(env -u DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR="$H/norun" python3 -I "$REPO/lib/vault.py" list 2>&1) || st=$?
+st2=0; _sl=$(python3 -I "$REPO/lib/sleep_lock.py" 2>&1) || st2=$?
+_ac=$(. "$REPO/src/accounts.sh"; DISTRO=debian; accounts_can "users,sudo,lpadmin,kvm"; accounts_can "users"; DISTRO=void; accounts_can "wheel,audio")
+[ "${#_vg}" = 20 ] && printf '%s' "$_vg" | grep -q '[a-z]' && printf '%s' "$_vg" | grep -q '[A-Z]' && printf '%s' "$_vg" | grep -q '[0-9]' && printf '%s' "$_vg" | grep -q '[!#$%&*+=?@^_-]' \
+    && [ "$_vs" = none ] && [ "$st" = 2 ] && [ "$_ve" = 'no session bus here' ] && [ "$st2" = 2 ] && [ "$_sl" = 'sleep_lock.py LOCK-COMMAND...' ] \
+    && [ "$_ac" = "$(printf 'administer the machine, printers, virtual machines\nits own files and the desktop\nadminister the machine, devices')" ] \
+    && ok "vault.py: a made password is 20 characters of every kind; with no session bus the state is none and a step is refused in one line, exit 2; sleep_lock.py with no command says its usage, exit 2; accounts_can names what the groups let an account do, the admin group by family (A2)" || bad "vault.py" "$_vg | $_vs | $st $_ve | $st2 $_sl | $_ac"
 # system (named tools through v0.152; v0.129): six utilities, a page each, and about; the check kept, a fake /proc, a
 # measured home; every step that ends or runs something held to its gate. Linux alone: macOS has no /proc and no system place
 if [ "$(uname -s)" != Darwin ]; then
@@ -8400,6 +8424,8 @@ for kv in DIALOG_ATTACH=maybe DIALOG_MODEL=1 DIALOG_TALK=off 'DIALOG_ATTACH_TYPE
     [ "$st" -eq 1 ] && printf '%s\n' "$out" | grep -q "^spark-shell: ${kv%%=*}=" || bad "key $kv refused" "st=$st $out"
 done
 ok "config: DIALOG_ATTACH, DIALOG_MODEL and DIALOG_TALK take yes or no, DIALOG_ATTACH_TYPES lower-case types; anything else is refused in one line"
+printf 'DESKTOP=sway\nAI_ACCESS=maybe\n' > "$HOME/.config/spark-shell/config"; st=0; out=$(sh "$SH" status 2>&1) || st=$?
+[ "$st" -eq 1 ] && printf '%s\n' "$out" | grep -q '^spark-shell: AI_ACCESS=maybe in .*: off, read or act$' && ok "config: AI_ACCESS takes off, read or act; anything else is refused in one line (A2)" || bad "AI_ACCESS refused" "st=$st $out"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 grep -q "^CONFIG_UNSET=.* -u DIALOG_ATTACH -u DIALOG_ATTACH_TYPES -u DIALOG_MODEL -u DIALOG_TALK -u DIALOG_ANIMATION -u DIALOG_ICONS -u DIALOG_SPACING -u BAR_GLYPHS -u BAR_WORKSPACES -u GLYPH_FAMILY -u WALLPAPER_MOTION -u DISPLAY_IDLE -u DISPLAY_LOCK -u DISPLAY_SAVER -u KEYBOARD -u DO_NOT_DISTURB -u CLOCK_FORMAT -u WEEK_START -u WINPAD_PLACE -u WINPAD_WIDTH -u WINPAD_SIDE_WIDTH -u WINPAD_BAND -u WINPAD_VIEW -u WINPAD_HEIGHT -u VOICE -u VOICE_ENGINE -u VOICE_PREFIX -u VOICE_SUFFIX -u AI_ACCESS'" "$SRC" && grep -q '^AI_ACCESS=act$' "$REPO/config.example" && grep -q '^WINPAD_PLACE=bar$' "$REPO/config.example" && grep -q '^WINPAD_WIDTH=0$' "$REPO/config.example" && grep -q '^WINPAD_SIDE_WIDTH=36$' "$REPO/config.example" && grep -q '^WINPAD_BAND=off$' "$REPO/config.example" && grep -q '^WINPAD_VIEW=icons$' "$REPO/config.example" && grep -q '^WINPAD_HEIGHT=0$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH=yes$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH_TYPES=txt md$' "$REPO/config.example" && grep -q '^DIALOG_MODEL=yes$' "$REPO/config.example" && grep -q '^DIALOG_TALK=yes$' "$REPO/config.example" && grep -q '^DIALOG_ANIMATION=$' "$REPO/config.example" && grep -q '^DIALOG_ICONS=on$' "$REPO/config.example" && grep -q '^DIALOG_SPACING=groups$' "$REPO/config.example" && grep -q '^BAR_GLYPHS=signs$' "$REPO/config.example" && grep -q '^GLYPH_FAMILY=stone$' "$REPO/config.example" && ! grep -q '^BAR_WORKSPACES=' "$REPO/config.example" && grep -q '^WALLPAPER_MOTION=off$' "$REPO/config.example" \
     && ok "config: the dialog's keys, the bar's set (#160) and the glyph family (#248) are unset for what spark-shell starts, and config.example shows their defaults, BAR_WORKSPACES no more" || bad "dialog keys" "$(grep -n DIALOG "$REPO/config.example")"
@@ -8747,6 +8773,26 @@ printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 st=0; out=$(sh "$SH" want 2>&1) || st=$?; st2=0; out2=$(sh "$SH" want --loud x 2>&1) || st2=$?
 [ "$st" -eq 1 ] && [ "$out" = 'spark-shell want: say what you would like, as spark-shell want "mute everything"' ] && [ "$st2" -eq 1 ] && [ "$out2" = 'spark-shell want: --loud is not an option here: --attach FILE, --json, then the words' ] \
     && ok "want: no words, or an option it lacks, refused in one line" || bad "want usage" "$st $out | $st2 $out2"
+# the account's AI setting (A2): off, want asks no model and says so; read, the planner is handed the tools that read alone
+cp "$H/.local/bin/spark" "$H/spark.keep"
+cat > "$H/.local/bin/spark" <<'STUB'
+#!/bin/sh
+case $1 in
+    help) echo ' spark steps <words> < TOOLS  the tool calls that do what you say (-h)' ;;
+    steps) cat > "$HOME/spark.stdin"; printf '{"answer": "", "steps": [], "refused": []}\n' ;;
+    *) exit 1 ;;
+esac
+STUB
+chmod +x "$H/.local/bin/spark"
+printf 'DESKTOP=sway\nAI_ACCESS=off\n' > "$HOME/.config/spark-shell/config"; rm -f "$HOME/spark.stdin"
+st=0; out=$(sh "$SH" want --json mute everything 2>&1) || st=$?; st2=0; out2=$(sh "$SH" want mute everything 2>&1) || st2=$?
+[ "$st" -eq 1 ] && [ "$out" = '{"answer":"","steps":[],"refused":["the AI is off on this account (settings, accounts)"]}' ] && [ "$st2" -eq 1 ] && [ "$out2" = 'the AI is off on this account (settings, accounts)' ] && [ ! -e "$HOME/spark.stdin" ] \
+    && ok "want with AI_ACCESS=off: no model is asked, one line says so, in JSON a refused line (A2)" || bad "want ai off" "st=$st $out | st2=$st2 $out2"
+printf 'DESKTOP=sway\nAI_ACCESS=read\n' > "$HOME/.config/spark-shell/config"
+st=0; out=$(sh "$SH" want --json mute everything 2>&1) || st=$?
+[ "$st" -eq 0 ] && jq -e '(.tools | length) > 0 and all(.tools[]; .annotations.readOnlyHint == true) and ([.tools[].name] | index("notes_find") != null and index("out_mute") == null)' "$HOME/spark.stdin" >/dev/null \
+    && ok "want with AI_ACCESS=read: the planner is handed the tools that read alone, never one that changes (A2)" || bad "want ai read" "st=$st $out $(jq -c '[.tools[].name]' "$HOME/spark.stdin" 2>&1)"
+printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"; mv "$H/spark.keep" "$H/.local/bin/spark"
 if [ "$(uname -s)" != Darwin ]; then
     export SWAYSOCK=$H/sway.sock
     # wifi through the provider: a saved network connects with no password; a secured new one takes it as an argument, never kept
@@ -9355,6 +9401,34 @@ else
         && ok "Void: on login writes your screens into the login's screens.conf, the output lines alone (#116)" || bad "login screens" "st=$_st $_o $(cat "$le/screens.conf" 2>&1)"
     grep -q '^user = "_greeter"$' "$H/root/etc/greetd/config.toml" && grep -q '^command = "/etc/spark-shell/login/session"$' "$H/root/etc/greetd/config.toml" && grep -q agreety "$H/root/etc/greetd/config.toml.spark-shell-orig" \
         && ok "Void: greetd's config.toml is ours (the session as _greeter), the package's kept" || bad "void greetd conf" "$(cat "$H/root/etc/greetd/config.toml")"
+    # the vault's door (A2): with gnome-keyring installed, greetd's PAM takes the keyring's module where its stack has none,
+    # two lines under a mark, recorded, and no second pair on another run; the login screen's own session gets
+    # greetd-greeter (the system's login stack, no keyring) where the family ships none, each a row that asks first
+    printf '#!/bin/sh\nexit 0\n' > "$H/lx/gnome-keyring-daemon"; chmod +x "$H/lx/gnome-keyring-daemon"
+    mkdir -p "$H/root/etc/pam.d"; printf '#%%PAM-1.0\nauth include system-auth\nsession include system-auth\n' > "$H/root/etc/pam.d/greetd"
+    printf '#%%PAM-1.0\nauth required pam_unix.so\n' > "$H/root/etc/pam.d/system-auth"; printf '#%%PAM-1.0\nauth required pam_unix.so\n' > "$H/root/etc/pam.d/login"
+    rm -rf "$H/root/var/lib/spark-shell-login"   # the login screen's own folder too: a dry run says it and makes nothing
+    _ko=$(LC on login --dry-run 2>&1 || :)
+    printf '%s\n' "$_ko" | grep -q '^would  login        the login password opens the keyring: two lines in /etc/pam.d/greetd (sudo)$' && [ "$(grep -c '' "$H/root/etc/pam.d/greetd")" = 3 ] && [ ! -e "$H/root/etc/pam.d/greetd-greeter" ] \
+        && printf '%s\n' "$_ko" | grep -q "^would  login        the login screen's own folder, for the account that signed in last: /var/lib/spark-shell-login (sudo)$" && [ ! -e "$H/root/var/lib/spark-shell-login" ] \
+        && ok "Void: on login --dry-run with gnome-keyring says the keyring's two lines and the login screen's own folder, writes nothing" || bad "login keyring dry" "$_ko"
+    _ko=$(LC on login --yes 2>&1 || :); _kp=$(tail -3 "$H/root/etc/pam.d/greetd" | paste -sd '|' -)
+    printf '%s\n' "$_ko" | grep -q '^ok     login        the login password opens the keyring (/etc/pam.d/greetd)$' && [ "$(grep -c '' "$H/root/etc/pam.d/greetd")" = 6 ] && [ -e "$le/keyring.pam" ] \
+        && [ "$_kp" = '# spark-shell: the login password opens the keyring (spark-shell off login removes these lines)|-auth optional pam_gnome_keyring.so|-session optional pam_gnome_keyring.so auto_start' ] \
+        && grep -qx 'auth     include login' "$H/root/etc/pam.d/greetd-greeter" && ! grep -q pam_gnome_keyring "$H/root/etc/pam.d/greetd-greeter" && [ -e "$le/greeter.pam" ] \
+        && printf '%s\n' "$_ko" | grep -q "^ok     login        the login screen keeps the account that signed in last (/var/lib/spark-shell-login)$" && [ -d "$H/root/var/lib/spark-shell-login" ] \
+        && ok "Void: on login with gnome-keyring: greetd's PAM takes the keyring's two lines under a mark, recorded; the login screen's own session gets greetd-greeter, the login stack and no keyring; its own folder is made, said" || bad "login keyring pam" "$_ko $(cat "$H/root/etc/pam.d/greetd" "$H/root/etc/pam.d/greetd-greeter" 2>&1)"
+    _ko=$(LC on login --yes 2>&1 || :)
+    [ "$(grep -c 'pam_gnome_keyring' "$H/root/etc/pam.d/greetd")" = 2 ] && printf '%s\n' "$_ko" | grep -q '^Nothing to do$' \
+        && ok "Void: on login again adds no second pair of keyring lines: Nothing to do" || bad "login keyring twice" "$_ko $(cat "$H/root/etc/pam.d/greetd")"
+    printf '#%%PAM-1.0\nauth include system-auth\n' > "$H/root/etc/pam.d/greetd"; printf '#%%PAM-1.0\nauth required pam_unix.so\nauth optional pam_gnome_keyring.so\n' > "$H/root/etc/pam.d/system-auth"
+    rm -f "$le/keyring.pam" "$le/greeter.pam" "$H/root/etc/pam.d/greetd-greeter"
+    _ko=$(LC on login --dry-run 2>&1 || :); _kd=$_ko; _ko=$(LC on login --yes 2>&1 || :)
+    printf '%s\n' "$_kd" | grep -q "^would  login        the login screen's own session with its own PAM stack, no keyring for its account: /etc/pam.d/greetd-greeter (sudo)$" && ! printf '%s\n' "$_kd" | grep -q 'two lines in' \
+        && printf '%s\n' "$_ko" | grep -q "^ok     login        the login screen's own session has its own PAM stack, with no keyring (/etc/pam.d/greetd-greeter)$" && [ "$(grep -c '' "$H/root/etc/pam.d/greetd")" = 2 ] && [ ! -e "$le/keyring.pam" ] && [ -e "$le/greeter.pam" ] \
+        && ok "Void: a stack that holds the keyring's module already (an included file) gets no line of ours; the login screen's own stack is asked for first, then written" || bad "login keyring included" "$_kd | $_ko $(cat "$H/root/etc/pam.d/greetd")"
+    rm -f "$H/root/etc/pam.d/greetd-greeter" "$le/greeter.pam"; printf '#%%PAM-1.0\nauth include system-auth\nsession include system-auth\n' > "$H/root/etc/pam.d/greetd"
+    LC on login --yes >/dev/null 2>&1 || :; rm -f "$H/lx/gnome-keyring-daemon"   # the keyring's lines and greetd-greeter once more, recorded: off login below takes them away by the record
     grep -q -- '--desktop off --last /var/lib/spark-shell-login/last --restart "/usr/bin/sudo -n /usr/bin/reboot" --shutdown "/usr/bin/sudo -n /usr/bin/poweroff"\( --spark-port [0-9]*\)\{0,1\}$' "$le/run" && grep -q '^export PANEL_BG=[0-9a-f]\{6\} ' "$le/run" \
         && [ -d "$H/root/var/lib/spark-shell-login" ] && [ "$(stat -c %a "$H/root/var/lib/spark-shell-login" 2>/dev/null || stat -f %Lp "$H/root/var/lib/spark-shell-login")" = 700 ] \
         && ok "Void: the run file: no desktop yet, the power keys through sudo, the palette, the last account kept in the screen's own folder" || bad "void run" "$(cat "$le/run"; ls -la "$H/root/var/lib" 2>&1)"
@@ -9394,6 +9468,8 @@ else
     grep -q '^LOGIN=no$' "$HOME/.config/spark-shell/config" && [ "$(cat "$le/boot")" = off ] && [ -f "$le/session" ] && [ ! -e "$H/root/etc/sudoers.d/spark-shell-login" ] && grep -q '^_seatd:x:990:$' "$H/root/etc/group" \
         && printf '%s\n' "$out" | grep -q "^todo   login        the login screen runs until the next boot, then tty1 has the console login" \
         && ok "Void: off login with greetd running: the boot back, sudoers and the group gone, the screen's files kept" || bad "void off live" "$out $(ls "$le")"
+    ! grep -q pam_gnome_keyring "$H/root/etc/pam.d/greetd" && [ "$(grep -c '' "$H/root/etc/pam.d/greetd")" = 3 ] && [ ! -e "$le/keyring.pam" ] && [ ! -e "$H/root/etc/pam.d/greetd-greeter" ] \
+        && ok "Void: off login takes the keyring's two lines out of greetd's PAM file, the rest as it was, and greetd-greeter with them (A2)" || bad "login keyring off" "$(cat "$H/root/etc/pam.d/greetd" 2>&1; ls "$le")"
     rm -f "$HOME/greetd-running"; sh "$H/boot.sh"
     [ -L "$H/root/etc/runit/runsvdir/default/agetty-tty1" ] && [ ! -e "$H/root/etc/runit/runsvdir/default/greetd" ] && [ ! -e "$le/getty.off" ] && [ ! -e "$le/greetd.on" ] \
         && ok "Void: at the next boot the hook gives tty1 back to getty" || bad "void hook off" "$(ls -la "$H/root/etc/runit/runsvdir/default")"
