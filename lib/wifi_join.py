@@ -73,7 +73,7 @@ def public_digest(values):
 
 def settings(native, row, identifier, password):
     """A new profile has explicit security, never an SSID-based downgrade."""
-    if row.get("kind") != "access-point" or row["security"] not in ("open", "wpa2", "wpa3"):
+    if row.get("kind") not in ("access-point", "hidden") or row["security"] not in ("open", "wpa2", "wpa3"):
         raise Refused("use an existing native profile for this network's authentication")
     ssid = bytes.fromhex(row["ssid_hex"])
     if (not 1 <= len(ssid) <= 32 or not isinstance(password, str)
@@ -92,10 +92,13 @@ def settings(native, row, identifier, password):
     result = {
         "connection": dbus.Dictionary({"id": row["name"], "uuid": identifier, "type": "802-11-wireless",
             "interface-name": native.device, "autoconnect": dbus.Boolean(False)}, signature="sv"),
-        "802-11-wireless": dbus.Dictionary({"ssid": dbus.ByteArray(ssid), "mode": "infrastructure",
-            "bssid": dbus.ByteArray(bytes.fromhex(row["native"].replace(":", "")))}, signature="sv"),
+        "802-11-wireless": dbus.Dictionary({"ssid": dbus.ByteArray(ssid), "mode": "infrastructure"}, signature="sv"),
         "ipv4": dbus.Dictionary({"method": "auto"}, signature="sv"),
         "ipv6": dbus.Dictionary({"method": "auto"}, signature="sv")}
+    if row["kind"] == "hidden":
+        result["802-11-wireless"]["hidden"] = dbus.Boolean(True)
+    else:
+        result["802-11-wireless"]["bssid"] = dbus.ByteArray(bytes.fromhex(row["native"].replace(":", "")))
     if row["security"] != "open":
         result["802-11-wireless-security"] = dbus.Dictionary({
             "key-mgmt": "sae" if row["security"] == "wpa3" else "wpa-psk",
@@ -172,11 +175,24 @@ def created(native, record):
         active = current(native)
         if (active["active"] == record.get("activation")
             and active["profile"] == observed["path"] and active["state"] == 2
-            and str(native.get(native.device_path, DEVICE + ".Wireless", "ActiveAccessPoint")) == record["access_point"]):
+            and connected_network(native, record)):
             return observed
     if observed != expected:
         raise Refused("the created Wi-Fi profile changed; its native settings were preserved", "unconfirmed")
     return observed
+
+
+def connected_network(native, record):
+    path = str(native.get(native.device_path, DEVICE + ".Wireless", "ActiveAccessPoint"))
+    hidden = record.get("hidden")
+    if hidden is None:
+        return path == record["access_point"]
+    # A hidden-network request selects a radio, raw SSID and explicit security,
+    # not a discovered AP. Verify those public fields on the actual active AP.
+    # No password or native authentication properties are read here.
+    points = [row for row in native.around() if row["path"] == path and row["connected"]]
+    return (len(points) == 1 and points[0]["ssid_hex"] == hidden["ssid_hex"]
+            and hidden["security"] in points[0]["security_modes"])
 
 
 def wait_for(native, path, access_point=None):
@@ -265,12 +281,20 @@ def recover(native, folder, token, record):
             "Wi-Fi is disconnected; the created profile was removed"}
 
 
-def connect(native, folder, target, password):
+def connect(native, folder, target, password, hidden=None):
     if native.manager != "nmcli" or getattr(native, "observer", None) is None:
         raise Refused("join a network from a live native Wi-Fi session")
     row = native.selected(target)
-    if not row.get("mutable") or row.get("kind") != "access-point":
+    if not row.get("mutable") or row.get("kind") != ("interface" if hidden is not None else "access-point"):
         raise Refused("select a current supported native access point")
+    if hidden is not None:
+        if (not isinstance(hidden, dict) or set(hidden) != {"name", "security"}
+            or not isinstance(hidden["name"], str) or not 1 <= len(hidden["name"].encode("utf-8")) <= 32
+            or any(ord(c) < 32 or ord(c) == 127 for c in hidden["name"])
+            or hidden["security"] not in ("open", "wpa2", "wpa3")):
+            raise Refused("a hidden network needs a 1 to 32 byte name and explicit open, WPA2 or WPA3 security")
+        row = {**row, "kind": "hidden", "path": "/", "name": hidden["name"],
+               "ssid_hex": hidden["name"].encode("utf-8").hex(), "security": hidden["security"]}
     identifier, token = str(uuid.uuid4()), uuid.uuid4().hex
     values = settings(native, row, identifier, password)
     active = current(native)
@@ -280,6 +304,8 @@ def connect(native, folder, target, password):
     values["user"] = native.dbus.Dictionary({"data": native.dbus.Dictionary({MARKER: token}, signature="ss")}, signature="sv")
     record = {"version": 1, "device": device(native), "uuid": identifier, "previous": previous,
               "created": None, "path": None, "phase": "pending", "intent": intent(values)}
+    if hidden is not None:
+        record["hidden"] = {key: row[key] for key in ("ssid_hex", "security")}
     save(folder, token, record)
     try:
         native.selected(target)
@@ -312,8 +338,8 @@ def connect(native, folder, target, password):
             native.dbus.ObjectPath(native.device_path), native.dbus.ObjectPath(row["path"]))
         record["activation"] = str(connection)
         save(folder, token, record)
-        result = wait_for(native, str(path), row["path"])
-        if result["active"] != str(connection):
+        result = wait_for(native, str(path), row["path"] if hidden is None else None)
+        if result["active"] != str(connection) or not connected_network(native, record):
             raise Refused("the native activation was replaced", "unconfirmed")
         native.selected(target)
         bind(native, record["device"])
@@ -345,11 +371,13 @@ def connect(native, folder, target, password):
         save(folder, token, record)
         if bool(native.get(path, SETTINGS, "Unsaved")):
             raise Refused("native Wi-Fi persistence was not confirmed", "unconfirmed")
-        wait_for(native, str(path), row["path"])
+        final = wait_for(native, str(path), row["path"] if hidden is None else None)
+        if final["active"] != str(connection) or not connected_network(native, record):
+            raise Refused("the native activation changed after persistence", "unconfirmed")
         bind(native, record["device"])
         record["phase"] = "ready"
         save(folder, token, record)
-        return {"status": "succeeded", "receipt": "selected Wi-Fi access point connected and profile saved", "undo": token}
+        return {"status": "succeeded", "receipt": "selected Wi-Fi network connected and profile saved", "undo": token}
     except Exception:
         values.clear()
         try:

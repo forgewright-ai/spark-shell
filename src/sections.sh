@@ -157,28 +157,36 @@ panel_rows_wifi() {   # the network in use, the ones around (the saved and, unle
         else printf -- '-\tno tool answers for wi-fi (nmcli, iwctl or wpa_cli)\tshow\t||||none\n'; fi
         return 0
     }
-    printf -- '-\tjoin a hidden network\thidden network\n'
+    _device=$(wifi_interface | jq -er 'select(.mutable and .kind == "interface") | .id' 2>/dev/null) || _device=''
+    [ -z "$_device" ] || printf -- '-\tjoin a hidden network\thidden %s\n' "$_device"
     [ -z "$(wifi_if)" ] || printf -- '-\tconnection settings\tnetwork-settings %s\n' "$(wifi_if)"
     if ! wifi_profiles > "$TMP/wifi.profiles"; then
         printf -- '-\t%s\tshow\n' "$(jq -r '.receipt // "native profile discovery failed"' "$TMP/wifi.profiles" | scrub_text)"; return 0
     fi
-    jq -r '.[] | [.id, (.name | gsub("[\u0000-\u001f\u007f]"; " ")), (.connected | tostring), (.mutable | tostring)] | @tsv' "$TMP/wifi.profiles" \
+    jq -r '.[] | [.id, (.name | '"$SCRUB_JQ"' | gsub("[\t\n\r]"; " ") | if . == "" then "unnamed network" else . end), (.connected | tostring), (.mutable | tostring)] | join("\t")' "$TMP/wifi.profiles" \
         | while IFS="$TAB" read -r ref n connected mutable; do
             if [ "$mutable" != true ]; then printf -- '-\t%s: use the native manager for this saved profile\tshow\n' "$n"; continue; fi
             if [ "$connected" = true ]; then printf '%s\t%s\tdisconnect %s\n' "$PANEL_DOT" "$n" "$ref"
             else printf '%s\t%s %s saved\tconnect %s\n' "$PANEL_RING" "$n" "$PANEL_TICK" "$ref"; fi
             printf -- '-\tforget %s\tforget %s\n' "$n" "$ref"
         done
-    jq -r '.[].ssid' "$TMP/wifi.profiles" > "$TMP/wifi.known"
-    wifi_scan > "$TMP/wifi.around"
+    if ! wifi_access_points > "$TMP/wifi.points"; then
+        printf -- '-\t%s\tshow\n' "$(jq -rs '.[0].receipt // "native access-point discovery failed"' "$TMP/wifi.points" | scrub_text)"
+        return 0
+    fi
+    jq -r 'sort_by(-.strength, .native)[] | select(.connected | not)
+        | [.id, (.name | '"$SCRUB_JQ"' | gsub("[\t\n\r]"; " ") | if . == "" then "hidden network" else . end), .native, (.strength | tostring), .security, (.mutable | tostring)] | join("\t")' \
+        "$TMP/wifi.points" > "$TMP/wifi.around"
     _n=0; _left=0
-    while IFS="$TAB" read -r n l sec; do
-        ! grep -qxF -- "$n" "$TMP/wifi.known" || continue
+    while IFS="$TAB" read -r ref n address strength security mutable; do
         if [ "${2:-}" != full ] && [ "$_n" -ge 3 ]; then _left=$((_left + 1)); continue; fi
-        printf '%s\t%s %s\tconnect %s\n' "$PANEL_RING" "$n" "$(panel_bars "$l")" "$n"
+        if [ "$mutable" = true ]; then
+            printf '%s\t%s %s\tconnect %s\tnearby|%s\n' "$PANEL_RING" "$n" "$(panel_bars "$(((strength + 12) / 25))")" "$ref" "$address"
+        else printf -- '-\t%s: use an existing native profile (%s)\tshow\tnearby|%s\n' "$n" "$security" "$address"; fi
         _n=$((_n + 1))
     done < "$TMP/wifi.around"
     [ "$_left" -eq 0 ] || printf -- '-\t%s more\tmore\n' "$_left"
+
 }
 panel_rows_bt() {   # native adapter and device references survive every row action
     if ! bt_targets > "$TMP/bt.targets"; then

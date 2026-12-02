@@ -446,6 +446,7 @@ $_parts
 EOF
     PANEL_PASS=''; [ -z "$_tq" ] || PANEL_PASS=$(printf '%s' "$_args" | jq -r --arg q "$_tq" '.[$q] // ""')   # a password: never a file, never a line out
     case $_name in
+        wifi_hidden) _v=$_plain ;;
         notes_open) _resolved=$(note_file "$_v") || { provide_refuse "$1" 'select one note by its filename; that name is missing or ambiguous'; return 1; }; _v=${_resolved##*/} ;;
         reminders_done|reminders_snooze|reminders_delete) _resolved=$(rem_find "$_v") || { provide_refuse "$1" 'select one reminder by its UID; that name is missing or ambiguous'; return 1; }; _v=$(printf '%s' "$_resolved" | cut -f2) ;;
         window_focus|window_close) win_label > "$TMP/win.labels"; WIN_LABELS_READ=1   # read once for check, name and step
@@ -626,7 +627,7 @@ provide_quick() {   # provide_quick SECTION TOOL VALUE -> 0 when the rows always
     case $1:$2 in
         wifi:wifi_connect|wifi:wifi_disconnect|wifi:wifi_forget)
             wifi_is_ref "$3" || return 1
-            wifi_profile_selected "$3" | jq -e --arg tool "$2" '.mutable and ($tool != "wifi_disconnect" or .connected)' >/dev/null
+            wifi_profile_selected "$3" | jq -e --arg tool "$2" '.mutable and .kind != "interface" and ($tool == "wifi_connect" or .kind != "access-point") and ($tool != "wifi_disconnect" or .connected)' >/dev/null
             return ;;
     esac
     [ "$1" = theme ] || return 1

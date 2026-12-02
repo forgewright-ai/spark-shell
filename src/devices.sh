@@ -116,78 +116,48 @@ wifi_session_refresh() {
     if [ -n "${WIFI_SESSION_PID:-}" ] && ! proc_ended "$WIFI_SESSION_PID"; then return 0; fi
     wifi_session_stop; wifi_session_start
 }
-wifi_profiles() {
+wifi_session_read() {
     # Watchers have their own TMP; the provider owns this shared locator file.
     if [ -n "${WIFI_SESSION_FILE:-}" ] && [ -f "$WIFI_SESSION_FILE" ]; then
         IFS= read -r SPARK_SHELL_WIFI_SESSION < "$WIFI_SESSION_FILE"; export SPARK_SHELL_WIFI_SESSION
     fi
-    python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" list
 }
+wifi_profiles() { read_once wifi.profiles wifi_profiles_now; }
+wifi_profiles_now() { wifi_session_read; python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" list; }
+wifi_access_points() { read_once wifi.points wifi_access_points_now; }
+wifi_access_points_now() { wifi_session_read; python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" around; }
+wifi_interface() { wifi_session_read; python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" interface; }
 wifi_profile_selected() { python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" show "$1"; }
 wifi_is_ref() {   # profile references cannot be confused with a valid 32-byte SSID
     case $1 in
-        wifi:*:*) _wl=${1#wifi:}; _wr=${_wl#*:}; _wl=${_wl%%:*}; [ "${#_wl}" = 32 ] && [ "${#_wr}" = 64 ] || return 1; case $_wl$_wr in *[!a-f0-9]*) return 1 ;; esac ;;
+        wifi:*:*|wifi-ap:*:*|wifi-device:*:*) _wl=${1#*:}; _wr=${_wl#*:}; _wl=${_wl%%:*}; [ "${#_wl}" = 32 ] && [ "${#_wr}" = 64 ] || return 1; case $_wl$_wr in *[!a-f0-9]*) return 1 ;; esac ;;
         wifi:*) _wr=${1#wifi:}; [ "${#_wr}" = 64 ] || return 1; case $_wr in *[!a-f0-9]*) return 1 ;; esac ;;
         *) return 1 ;;
     esac
 }
 wifi_profile_act() {   # ACTION EXACT-REF -- native public profile identity, never its label
+    [ "$MODE" != dry ] || { echo "would $1 the selected native Wi-Fi target"; return 0; }
     _wpr=0
-    python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" "$1" "$2" > "$TMP/wifi.result" || _wpr=$?
+    if [ "$1" = hidden ]; then
+        printf '%s\n' "${3:-}" | python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" hidden "$2" "--ssid=$4" --security "$5" > "$TMP/wifi.result" || _wpr=$?
+    elif [ "$1" = join ]; then
+        printf '%s\n' "${3:-}" | python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" join "$2" > "$TMP/wifi.result" || _wpr=$?
+    else
+        wifi_session_read
+        python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" "$1" "$2" > "$TMP/wifi.result" || _wpr=$?
+    fi
+    jq -r '.undo // empty' "$TMP/wifi.result" > "$TMP/network.undo"
     jq -r '.status // "unconfirmed"' "$TMP/wifi.result" > "$TMP/action.status"
     jq -r '.receipt // "the Wi-Fi result could not be confirmed"' "$TMP/wifi.result"
     panel_forget wifi.scan
     return "$_wpr"
 }
-wifi_said() { sed 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/^[ >]*//; s/^Password[^:]*: *//; s/^Passphrase[^:]*: *//; s/ *$//' | grep -v -e '^$' -e '^Type the network passphrase' | tail -1 | scrub_text; }   # a tool's answer -> its last line that says something: no escapes, no prompt of its own
-# a password reaches the tool on stdin, never as an argument: a command line is anyone's to
-# read in /proc. nmcli takes it at its --ask prompt, iwctl at its agent's, wpa_cli on stdin
-wifi_connect() {   # wifi_connect NAME [PASSWORD] [hidden] -> one line
-    if wifi_is_ref "$1"; then wifi_profile_act connect "$1"; return; fi
-    _i=$(wifi_if); _id=''; _r=''; _hidden=${3:-}
-    _join=connect; [ "$_hidden" != hidden ] || _join=connect-hidden
-    [ "$(printf '%s' "${2:-}" | tr -d '\001-\037\177')" = "${2:-}" ] || { echo "a password holds no control character, so not connected"; return 1; }   # a new line would be a second command to wpa_cli
-    case $(wifi_tool) in
-        nmcli) if [ -n "${2:-}" ]; then _o=$(printf '%s\n' "$2" | nmcli --ask dev wifi connect "$1" ifname "$_i" hidden "$(if [ "$_hidden" = hidden ]; then echo yes; else echo no; fi)" 2>&1) || { echo "could not connect to $1: native authentication failed; check the connection in the native manager"; return 1; }
-               else _o=$(nmcli dev wifi connect "$1" ifname "$_i" hidden "$(if [ "$_hidden" = hidden ]; then echo yes; else echo no; fi)" 2>&1 </dev/null) || { echo "could not connect to $1: $(printf '%s\n' "$_o" | wifi_said)"; return 1; }; fi ;;
-        iwctl) if [ -n "${2:-}" ]; then _o=$(printf '%s\n' "$2" | python3 "$REPO/lib/wifi.py" "$_i" "$1" ${_hidden:+--hidden} 2>&1) || { echo "could not connect to $1: native authentication failed; check the connection in the native manager"; return 1; }
-               else _o=$(iwctl station "$_i" "$_join" "$1" 2>&1 </dev/null) || { echo "could not connect to $1: $(printf '%s\n' "$_o" | wifi_said)"; return 1; }; fi ;;
-        wpa_cli) if [ -z "$_id" ]; then
-                _psk=''
-                if [ -n "${2:-}" ]; then
-                    if [ "${#2}" = 64 ] && case $2 in *[!a-fA-F0-9]*) false ;; *) true ;; esac; then _psk=$2
-                    else _psk=$(printf '%s\n' "$2" | wpa_passphrase "$1" 2>/dev/null | sed -n 's/^[[:space:]]*psk=\([a-f0-9]\{64\}\)$/\1/p'); fi
-                    [ -n "$_psk" ] || { echo 'the native WPA tool could not derive a key (use an 8 to 63 character password)'; return 1; }
-                fi
-                _id=$(wpa_cli -i "$_i" add_network 2>/dev/null | tail -1)
-                case $_id in ''|*[!0-9]*) echo "could not connect to $1: wpa_cli did not add it"; return 1 ;; esac
-                _ssid=$(printf '%s' "$1" | od -An -v -tx1 | tr -d ' \n')
-                if ! wpa_cli -i "$_i" set_network "$_id" ssid "$_ssid" 2>/dev/null | grep -q '^OK$'; then wpa_cli -i "$_i" remove_network "$_id" >/dev/null 2>&1; echo 'the native tool refused the network name'; return 1; fi
-                if [ -n "$_psk" ]; then
-                    if ! printf 'set_network %s psk %s\n' "$_id" "$_psk" | env -u HOME wpa_cli -i "$_i" 2>/dev/null | grep -q 'OK'; then wpa_cli -i "$_i" remove_network "$_id" >/dev/null 2>&1; echo 'the native tool refused the network key'; return 1; fi
-                    _psk=''
-                else wpa_cli -i "$_i" set_network "$_id" key_mgmt NONE >/dev/null 2>&1; fi
-                wpa_cli -i "$_i" enable_network "$_id" >/dev/null 2>&1
-                wpa_cli -i "$_i" save_config 2>/dev/null | grep -q OK || _r="(kept until the next boot: wpa_supplicant.conf is not writable from here)"
-            fi
-            if [ "$_hidden" = hidden ]; then
-                wpa_cli -i "$_i" set_network "$_id" scan_ssid 1 2>/dev/null | grep -q OK || { echo "could not mark $1 as hidden"; return 1; }
-                wpa_cli -i "$_i" save_config >/dev/null 2>&1 || :
-            fi
-            # Selecting a network disables every sibling. Enabling only the new
-            # profile preserves intentional native disabled states.
-            wpa_cli -i "$_i" enable_network "$_id" >/dev/null 2>&1
-            wpa_cli -i "$_i" reassociate >/dev/null 2>&1
-            _t=0; while [ "$_t" -lt 15 ]; do [ "$(wifi_connected)" = "$1" ] && break; sleep 1; _t=$((_t + 1)); done
-            [ "$(wifi_connected)" = "$1" ] || { echo "could not connect to $1 (wrong password, or out of reach)"; return 1; } ;;
-        *) echo "no tool answers for wifi (nmcli, iwctl or wpa_cli)"; return 1 ;;
+wifi_connect() {   # an exact native profile or access point; credentials arrive on stdin
+    wifi_is_ref "$1" || { echo 'select an exact native access point or saved profile from the current networks'; return 1; }
+    case $1 in
+        wifi-ap:*) wifi_profile_act join "$1" "${2:-}" ;;
+        *) wifi_profile_act connect "$1" ;;
     esac
-    case $(wifi_tool) in
-        nmcli) [ "$(wifi_connected)" = "$1" ] || { echo 'the requested wifi connection could not be confirmed'; return 1; } ;;
-        iwctl) [ "$(wifi_connected)" = "$1" ] || { echo 'the requested wifi connection could not be confirmed'; return 1; } ;;
-    esac
-    panel_forget wifi.scan
-    echo "connected to $1${_r:+ $_r}"
 }
 wifi_disconnect() {   # -> one line
     if [ -n "${1:-}" ]; then wifi_profile_act disconnect "$1"; return; fi
@@ -207,8 +177,18 @@ wifi_forget() {   # an exact native profile from discovery, never a label
 }
 
 # --- the network settings
-network_action() (   # ACTION "DEVICE key=value..." [check]
+network_action() (   # ACTION "DEVICE key=value..." [check] [SECTION]
     _action=$1; _value=$2; _check=${3:-}
+    case $_action:$_value in
+        restore:wifi-join:*)
+            [ "${4:-}" = wifi ] || { echo 'a Wi-Fi join receipt belongs to Wi-Fi recovery'; return 1; }
+            wifi_session_read
+            if [ "$_check" = check ]; then
+                python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" show-recovery "$_value" >/dev/null
+            elif [ "$MODE" = dry ]; then echo 'would recover the selected native Wi-Fi connection'
+            else wifi_profile_act restore "$_value"; fi
+            return ;;
+    esac
     set -f
     # shellcheck disable=SC2086   # validated tokens; never evaluated as shell
     set -- $_value
@@ -236,7 +216,7 @@ provide_network_rows() {   # SECTION DEVICE -> one connection's settings, JSON
     if python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" show "$_ni" > "$TMP/network.show" 2> "$TMP/network.error"; then
         jq -c --arg s "$_ns" --arg i "$_ni" '
             .target as $target | .settings as $v | {title: ("network " + $i), state: "native connection settings", rows: [
-                {id: "method", text: ("IPv4 " + $v["ipv4.method"])},
+                {id: "method", text: ("ipv4 " + $v["ipv4.method"])},
                 {id: "address", text: ("address " + $v["ipv4.addresses"])},
                 {id: "gateway", text: ("gateway " + $v["ipv4.gateway"])},
                 {id: "dns", text: ("DNS " + (if $v["ipv4.ignore-auto-dns"] == "yes" then $v["ipv4.dns"] else "automatic " + $v["ipv4.dns"] end))},

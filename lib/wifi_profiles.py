@@ -108,10 +108,13 @@ class Profiles:
             security = ("wpa3" if rsn & 0x400 else "wpa2" if rsn & 0x100 else
                         "enterprise" if (wpa | rsn) & 0x200 else
                         "open" if not (flags & 1 or wpa or rsn) else "unsupported")
+            modes = (["wpa2"] if rsn & 0x100 else []) + (["wpa3"] if rsn & 0x400 else [])
+            if security == "open":
+                modes = ["open"]
             row = self.row(path, address, ssid.decode("utf-8", "replace"),
                 ssid.decode("utf-8", "replace"), security, [permanent, ssid.hex(), flags, wpa, rsn, mode])
             row.update(id=row["id"].replace("wifi:", "wifi-ap:", 1), kind="access-point",
-                       ssid_hex=ssid.hex(), strength=max(0, min(100, int(values["Strength"]))),
+                       ssid_hex=ssid.hex(), security_modes=modes, strength=max(0, min(100, int(values["Strength"]))),
                        connected=str(path) == active and state == 100,
                        mutable=observer is not None and bool(ssid) and mode == 2
                                and security in ("open", "wpa2", "wpa3"))
@@ -119,6 +122,24 @@ class Profiles:
         if observer is not None and before != observer.version():
             raise Refused("native access points changed during discovery; refresh the networks")
         return rows
+
+    def interface(self):
+        """The observed radio is the target when a hidden SSID is not visible."""
+        if self.manager != "nmcli":
+            raise Refused("native hidden-network configuration is unavailable for this manager")
+        observer = getattr(self, "observer", None)
+        before = observer.version() if observer is not None else None
+        if str(self.bus.get_name_owner(self.service)) != self.owner:
+            raise Refused("the native Wi-Fi service restarted; refresh the networks")
+        self.device_path = str(self.call("/org/freedesktop/NetworkManager", NM, "GetDeviceByIpIface", self.device))
+        permanent = str(self.get(self.device_path, NM + ".Device.Wireless", "PermHwAddress"))
+        if not re.fullmatch(r"(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}", permanent):
+            raise Refused("the native Wi-Fi interface identity is unavailable")
+        row = self.row(self.device_path, permanent.upper(), self.device, "", "", [permanent.upper()])
+        row.update(id=row["id"].replace("wifi:", "wifi-device:", 1), kind="interface", mutable=observer is not None)
+        if observer is not None and before != observer.version():
+            raise Refused("the native Wi-Fi interface changed; refresh the networks")
+        return row
 
     def _snapshot(self):
         if str(self.bus.get_name_owner(self.service)) != self.owner:
@@ -195,7 +216,8 @@ class Profiles:
     def selected(self, target):
         observer = getattr(self, "observer", None)
         before = observer.version() if observer is not None else None
-        rows = self.around() if isinstance(target, str) and target.startswith("wifi-ap:") else self.snapshot()
+        rows = ([self.interface()] if isinstance(target, str) and target.startswith("wifi-device:") else
+                self.around() if isinstance(target, str) and target.startswith("wifi-ap:") else self.snapshot())
         matches = [r for r in rows if r["id"] == target]
         if len(matches) != 1:
             raise Refused("the selected Wi-Fi profile changed or disappeared; refresh the networks")
@@ -214,7 +236,7 @@ class Profiles:
         if action not in ("connect", "disconnect", "forget"):
             raise Refused("choose a supported Wi-Fi profile operation")
         row = self.selected(target)
-        if row.get("kind") == "access-point":
+        if row.get("kind") in ("access-point", "interface"):
             raise Refused("a new connection needs the native join operation")
         if not row["mutable"]:
             raise Refused("this manager can reuse profile identities; use its native controls until safe lifetime tracking is available")
@@ -284,32 +306,40 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manager", choices=("nmcli", "wpa_cli", "iwctl"))
     parser.add_argument("device")
-    parser.add_argument("action", choices=("list", "around", "show", "connect", "disconnect", "forget", "join", "restore", "show-recovery"))
+    parser.add_argument("action", choices=("list", "around", "interface", "show", "connect", "disconnect", "forget", "join", "hidden", "restore", "show-recovery"))
     parser.add_argument("target", nargs="?")
+    parser.add_argument("--ssid")
+    parser.add_argument("--security", choices=("open", "wpa2", "wpa3"))
     args = parser.parse_args()
     try:
-        match = re.fullmatch(r"wifi(?:-ap)?:([0-9a-f]{32}):[0-9a-f]{64}", args.target or "")
-        locator = match[1] if match else os.environ.get("SPARK_SHELL_WIFI_SESSION") if args.action in ("list", "around", "restore", "show-recovery") else None
+        if (args.action == "hidden") != (args.ssid is not None and args.security is not None) or (
+                args.action != "hidden" and (args.ssid is not None or args.security is not None)):
+            raise Refused("hidden-network configuration needs an explicit name and security")
+        match = re.fullmatch(r"wifi(?:-ap|-device)?:([0-9a-f]{32}):[0-9a-f]{64}", args.target or "")
+        locator = match[1] if match else os.environ.get("SPARK_SHELL_WIFI_SESSION") if args.action in ("list", "around", "interface", "restore", "show-recovery") else None
         if locator:
             from wifi_session import request
             value = {"manager": args.manager, "device": args.device, "action": args.action, "target": args.target}
-            if args.action == "join":
+            if args.action in ("join", "hidden"):
                 # Human secure input arrives only on stdin; never accept a
                 # credential in argv, the environment or a receipt file.
                 password = sys.stdin.buffer.read(4097)
                 if len(password) > 4096:
                     raise Refused("the Wi-Fi credential is too large")
                 value["password"] = password.removesuffix(b"\n").decode("utf-8")
+                if args.action == "hidden":
+                    value["network"] = {"name": args.ssid, "security": args.security}
             try:
                 result = request(locator, value)
             finally:
                 value.pop("password", None)
             print(json.dumps(result))
             return 0 if isinstance(result, list) or "id" in result or result.get("status") == "succeeded" else 1
-        if args.action in ("join", "restore", "show-recovery"):
+        if args.action in ("join", "hidden", "restore", "show-recovery"):
             raise Refused("use a live native Wi-Fi session for this operation")
         native = Profiles(args.manager, args.device)
         result = (native.snapshot() if args.action == "list" else native.around() if args.action == "around" else
+                  native.interface() if args.action == "interface" else
                   native.selected(args.target) if args.action == "show" else native.act(args.action, args.target))
         print(json.dumps(result))
         return 0

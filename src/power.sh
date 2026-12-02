@@ -215,7 +215,7 @@ look_apply() {   # look_apply [DONE] -- a look change, on the screen now; one li
 panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not done. The steps read _p, _a and _arg
     _p=$1; _a=$2; shift 2; _arg=$*
     case $_a in show) return 0 ;; esac
-    case $_p:$_a in lan:address|lan:auto|lan:dns|lan:restore|wifi:address|wifi:auto|wifi:dns|wifi:restore) network_action "$_a" "$_arg"; return ;; esac
+    case $_p:$_a in lan:address|lan:auto|lan:dns|lan:restore|wifi:address|wifi:auto|wifi:dns|wifi:restore) network_action "$_a" "$_arg" '' "$_p"; return ;; esac
     case $_p in
         wifi) panel_act_wifi ;;
         bt) bt_act "$_a" "$_arg" ;;
@@ -250,12 +250,29 @@ panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not do
 panel_act_wifi() {   # the wifi steps: setup, hidden, connect (a password asked for when the network needs one), disconnect, forget
     case $_a in
         setup) wifi_setup ;;
-        hidden) _pw=${PANEL_PASS:-}; [ -n "$_pw" ] || _pw=$(panel_secret "password for $_arg (empty for an open network): "); wifi_connect "$_arg" "$_pw" hidden ;;
-        connect) if wifi_is_ref "$_arg"; then wifi_profile_act connect "$_arg"; return; fi
-            _sec=$(wifi_scan | NAME="$_arg" awk -F '\t' '$1 == ENVIRON["NAME"] && !done {print $3; done = 1}')
-            [ -n "$_sec" ] || { echo 'the selected network disappeared; refresh the networks'; return 1; }
-            if [ "$_sec" = 0 ]; then wifi_connect "$_arg"
-            else _pw=${PANEL_PASS:-}; [ -n "$_pw" ] || _pw=$(panel_secret "password for $_arg: "); [ -n "$_pw" ] || { echo "no password given, so not connected"; return 1; }; wifi_connect "$_arg" "$_pw"; fi ;;
+        hidden)
+            _device=$(printf '%s' "$_arg" | jq -r .device)
+            _ssid=$(printf '%s' "$_arg" | jq -r .name)
+            _security=$(printf '%s' "$_arg" | jq -r .security)
+            _pw=${PANEL_PASS:-}
+            if [ "$_security" != open ] && [ "$MODE" != dry ] && [ -z "$_pw" ]; then
+                _pw=$(panel_secret "password for $_ssid: ") || return 1
+            fi
+            wifi_profile_act hidden "$_device" "$_pw" "$_ssid" "$_security" ;;
+        connect)
+            wifi_is_ref "$_arg" || { echo 'select an exact native Wi-Fi target from the current networks'; return 1; }
+            case $_arg in
+                wifi-ap:*)
+                    _sec=$(wifi_profile_selected "$_arg" | jq -er '.security') || return 1
+                    [ "$MODE" != dry ] || { wifi_profile_act join "$_arg"; return; }
+                    _pw=${PANEL_PASS:-}
+                    if [ "$_sec" != open ]; then
+                        [ -n "$_pw" ] || _pw=$(panel_secret 'password for the selected Wi-Fi network: ')
+                        [ -n "$_pw" ] || { echo 'no password given, so not connected'; return 1; }
+                    fi
+                    wifi_connect "$_arg" "$_pw" ;;
+                *) wifi_profile_act connect "$_arg" ;;
+            esac ;;
         disconnect) wifi_disconnect "$_arg" ;;
         forget) wifi_forget "$_arg" ;;
         *) echo "$_a is not something wifi does"; return 1 ;;

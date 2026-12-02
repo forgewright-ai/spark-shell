@@ -7,6 +7,9 @@ from pathlib import Path
 import sys
 import subprocess
 import tempfile
+import socket
+import threading
+import uuid
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -146,6 +149,86 @@ class Joins(unittest.TestCase):
         self.assertEqual(failure.exception.status, "unconfirmed")
         self.assertNotIn("Delete", self.native.calls)
         self.assertNotIn("Update2", self.native.calls)
+
+    def test_hidden_network_selects_observed_interface_and_explicit_security(self):
+        for security in ("open", "wpa2", "wpa3"):
+            with self.subTest(security=security):
+                native = Native()
+                self.addCleanup(native.observer.close)
+                native.points["/ap/1"].update(Ssid=b"wifi:guest room", Flags=security != "open",
+                    RsnFlags={"open": 0, "wpa2": 0x100, "wpa3": 0x400}[security])
+                row = native.interface()
+                result = join.connect(native, self.folder, row["id"], "" if security == "open" else self.password,
+                                      {"name": "wifi:guest room", "security": security})
+                public = native.profiles["/profile/created"]["802-11-wireless"]
+                self.assertTrue(public["hidden"])
+                self.assertNotIn("bssid", public)
+                self.assertEqual(bytes(public["ssid"]), b"wifi:guest room")
+                record = join.load(self.folder, result["undo"])
+                self.assertEqual(join.recover(native, self.folder, result["undo"], record)["status"], "succeeded")
+
+    def test_hidden_network_rejects_replaced_radio_and_invalid_security_before_mutation(self):
+        target = self.native.interface()["id"]
+        for network in ({"name": "Cafe", "security": "auto"}, {"name": "Cafe"},
+                        {"name": "x" * 33, "security": "wpa2"}, {"name": "Cafe\n", "security": "wpa2"}):
+            with self.assertRaises(wifi.Refused):
+                join.connect(self.native, self.folder, target, self.password, network)
+        self.native.observer.device_changed(self.native.device_path)
+        with self.assertRaises(wifi.Refused):
+            join.connect(self.native, self.folder, target, self.password, {"name": "Cafe", "security": "wpa2"})
+        self.assertEqual(self.native.calls, [])
+
+    def test_hidden_connection_never_accepts_another_ssid_or_security(self):
+        for key, value in (("Ssid", b"another network"), ("RsnFlags", 0), ("RsnFlags", 0x400)):
+            with self.subTest(key=key, value=value):
+                native = Native()
+                self.addCleanup(native.observer.close)
+                native.points["/ap/1"][key] = value
+                with self.assertRaises(wifi.Refused):
+                    join.connect(native, self.folder, native.interface()["id"], self.password,
+                                 {"name": "Cafe", "security": "wpa2"})
+                self.assertNotIn("Update2", native.calls)
+                self.assertNotIn("Delete", native.calls)
+
+    def test_hidden_transition_ap_keeps_requested_security_without_downgrade(self):
+        for security in ("wpa2", "wpa3"):
+            with self.subTest(security=security):
+                native = Native()
+                self.addCleanup(native.observer.close)
+                native.points["/ap/1"]["RsnFlags"] = 0x500
+                result = join.connect(native, self.folder, native.interface()["id"], self.password,
+                                      {"name": "Cafe", "security": security})
+                public = native.profiles["/profile/created"]["802-11-wireless-security"]
+                self.assertEqual(public["key-mgmt"], "sae" if security == "wpa3" else "wpa-psk")
+                self.assertEqual(public["pmf"], 3 if security == "wpa3" else 2)
+                self.assertEqual(join.recover(native, self.folder, result["undo"], join.load(self.folder, result["undo"]))["status"], "succeeded")
+
+    def test_hidden_cli_preserves_leading_dash_ssid_and_keeps_credential_on_stdin(self):
+        locator = uuid.uuid4().hex
+        target = "wifi-device:" + locator + ":" + "a" * 64
+        path = wifi_session.endpoint(locator)
+        self.addCleanup(path.unlink, missing_ok=True)
+        received = []
+        with socket.socket(socket.AF_UNIX) as listener:
+            listener.bind(str(path))
+            path.chmod(0o600)
+            listener.listen(1)
+            listener.settimeout(5)
+            def serve():
+                with listener.accept()[0] as connection:
+                    received.append(wifi_session.receive(connection, 8192))
+                    connection.sendall(b'{"status":"succeeded","receipt":"fixture accepted"}\n')
+            worker = threading.Thread(target=serve)
+            worker.start()
+            command = [sys.executable, str(REPO / "lib/wifi_profiles.py"), "nmcli", "wlan0", "hidden", target,
+                       "--ssid=-Cafe room", "--security", "wpa2"]
+            result = subprocess.run(command, input=self.password + "\n", text=True, capture_output=True, timeout=8)
+            worker.join(timeout=5)
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.assertFalse(worker.is_alive())
+        self.assertEqual(received, [{"manager": "nmcli", "device": "wlan0", "action": "hidden", "target": target,
+                                    "network": {"name": "-Cafe room", "security": "wpa2"}, "password": self.password}])
+        self.assertNotIn(self.password, json.dumps(command) + result.stdout + result.stderr)
 
     def test_secret_only_edit_during_activation_is_never_adopted(self):
         actual = self.native.call
@@ -493,6 +576,18 @@ class SessionJoins(unittest.TestCase):
         self.assertEqual(self.native.active, "/profile/previous")
         self.assertNotIn("synthetic-secret", repr(result) + repr(state) + repr(restored))
 
+    def test_hidden_session_requires_exact_radio_and_explicit_network_fields(self):
+        radio = self.dispatch("interface", None)
+        for extra in ({"password": "synthetic-secret"},
+                      {"password": "synthetic-secret", "network": {"name": "Cafe", "security": "auto"}},
+                      {"password": "synthetic-secret", "network": {"name": "Cafe", "security": "wpa2"}, "command": "run"}):
+            with self.assertRaises(wifi.Refused):
+                self.dispatch("hidden", radio["id"], **extra)
+        self.assertEqual(self.native.calls, [])
+        result = self.dispatch("hidden", radio["id"], password="synthetic-secret",
+                               network={"name": "Cafe", "security": "wpa2"})
+        self.assertEqual(self.dispatch("restore", result["undo"])["status"], "succeeded")
+
     def test_cancelled_join_does_not_create_or_keep_a_credential_in_request(self):
         value = {"manager": "nmcli", "device": "wlan0", "action": "join", "target": self.target,
                  "password": "synthetic-secret"}
@@ -561,6 +656,163 @@ raise SystemExit(1)
             return info
         with patch.object(join.os, "fstat", grown), self.assertRaises(wifi.Refused):
             join.load(self.folder, token)
+
+
+class ProviderJoins(unittest.TestCase):
+    def setUp(self):
+        from wifi_profiles_test import ProviderProfiles
+        ProviderProfiles.setUp(self)
+        self.fixture.write_text(json.dumps({"active": "", "activation": "/", "ap": "/"}))
+        self.env["WIFI_JOIN_FIXTURE"] = str(self.fixture)
+        script = "#!" + sys.executable + "\n" + '''import os,sys
+if len(sys.argv)>1 and sys.argv[1].endswith('/lib/wifi_session.py'):
+    raise SystemExit(1)
+if len(sys.argv)>1 and sys.argv[1].endswith('/lib/wifi_profiles.py'):
+    os.execv(sys.executable, [sys.executable, os.environ['WIFI_PROFILE_REPO']+'/test/wifi_provider_fixture.py', *sys.argv[1:]])
+os.execv(sys.executable, [sys.executable, *sys.argv[1:]])
+'''
+        (self.bins / "python3").write_text(script)
+        (self.bins / "nmcli").write_text("#!/bin/sh\ncase \"$*\" in *RUNNING*) echo running;; *NM-MANAGED*) echo yes;; *SIGNAL*) echo '80:WPA2:Cafe';; esac\n")
+        native = Native()
+        native.observer.epoch = "b" * 32
+        self.target = native.around()[0]["id"]
+        native.observer.close()
+
+    def test_exact_authorized_mcp_join_and_guarded_restore_keep_credentials_private(self):
+        from display_test import Provider
+        with Provider(self, section="wifi") as provider:
+            result = provider.call("wifi_connect", name=self.target, password="synthetic-secret")
+            self.assertFalse(result.get("isError") or result.get("error"), result)
+            undo = result["structuredContent"]["undo"]
+            self.assertEqual(undo["name"], "wifi_restore")
+            self.assertTrue(undo["arguments"]["receipt"].startswith("wifi-join:"))
+            state = json.loads(self.fixture.read_text())
+            self.assertEqual(state["profiles"]["/profile/created"]["802-11-wireless"]["bssid"], [2, 0, 0, 0, 0, 0])
+            restored = provider.call(undo["name"], **undo["arguments"])
+            self.assertFalse(restored.get("isError") or restored.get("error"), restored)
+            self.assertNotIn("/profile/created", json.loads(self.fixture.read_text())["profiles"])
+            public = json.dumps(result) + json.dumps(restored) + self.fixture.read_text()
+            for path in (Path(self.env["XDG_STATE_HOME"]) / "spark-shell/wifi").glob("*.json"):
+                public += path.read_text()
+            self.assertNotIn("synthetic-secret", public)
+
+    def test_mcp_join_without_native_authorization_never_dispatches(self):
+        from display_test import Provider
+        with Provider(self, section="wifi", authorized=False) as provider:
+            result = provider.call("wifi_connect", name=self.target, password="synthetic-secret")
+            self.assertTrue(result.get("isError") or result.get("error"), result)
+        self.assertEqual(json.loads(self.fixture.read_text()).get("calls", []), [])
+
+    def test_profile_label_cannot_hide_credentials_or_redirect_a_scanned_ssid(self):
+        from display_test import Provider
+        state = json.loads(self.fixture.read_text())
+        native = Native()
+        native.profiles["/profile/previous"].update({"802-11-wireless": {"ssid": list(b"Office")}})
+        native.profiles["/profile/previous"]["connection"]["type"] = "802-11-wireless"
+        state["profiles"] = native.profiles
+        native.observer.close()
+        self.fixture.write_text(json.dumps(state))
+        with Provider(self, section="wifi") as provider:
+            rows = provider.rows("spark-shell://wifi/rows")["rows"]
+            scan = next(r["tool"] for r in rows if (r.get("tool") or {}).get("arguments", {}).get("name") == self.target)
+            self.assertIn("password", scan.get("ask", []), scan)
+            result = provider.call("wifi_connect", name="Cafe")
+            self.assertTrue(result.get("isError") or result.get("error"), result)
+        self.assertEqual(json.loads(self.fixture.read_text()).get("calls", []), [])
+
+    def test_wifi_prefix_and_spaces_are_preserved_in_discovered_and_hidden_ssids(self):
+        from display_test import Provider
+        for action, security in (("wifi_connect", "open"), ("wifi_connect", "wpa2"),
+                                 ("wifi_hidden", "open"), ("wifi_hidden", "wpa2"), ("wifi_hidden", "wpa3")):
+            with self.subTest(action=action, security=security):
+                native = Native()
+                native.observer.epoch = "b" * 32
+                for point in native.points.values():
+                    point.update(Ssid=b"wifi:guest room", Flags=security != "open",
+                                 RsnFlags={"open": 0, "wpa2": 0x100, "wpa3": 0x400}[security])
+                state = {"active": "", "activation": "/", "ap": "/",
+                         "points": {p: {**v, "Ssid": v["Ssid"].hex()} for p, v in native.points.items()}}
+                self.fixture.write_text(json.dumps(state))
+                native.observer.close()
+                with Provider(self, section="wifi") as provider:
+                    rows = provider.rows("spark-shell://wifi/rows")["rows"]
+                    row = next(r for r in rows if (r.get("tool") or {}).get("name") == action)
+                    arguments = row["tool"]["arguments"].copy()
+                    if action == "wifi_hidden":
+                        self.assertEqual(row["tool"]["ask"], ["name", "security", "password"])
+                        arguments.update(name="wifi:guest room", security=security)
+                    else:
+                        self.assertEqual("password" in row["tool"].get("ask", []), security != "open")
+                    if security != "open":
+                        arguments["password"] = 'quoted "secret" with spaces'
+                    result = provider.call(action, **arguments)
+                    self.assertFalse(result.get("isError") or result.get("error"), result)
+                    state = json.loads(self.fixture.read_text())
+                    self.assertEqual(bytes(state["profiles"]["/profile/created"]["802-11-wireless"]["ssid"]), b"wifi:guest room")
+                    self.assertNotIn('quoted "secret" with spaces', json.dumps(state) + json.dumps(result))
+                    undo = result["structuredContent"]["undo"]
+                    self.assertFalse(provider.call(undo["name"], **undo["arguments"]).get("isError"))
+
+    def test_rows_and_pages_keep_duplicate_and_case_colliding_access_points(self):
+        from display_test import Provider
+        with Provider(self, section="wifi") as provider:
+            rows = provider.rows("spark-shell://wifi/rows")["rows"]
+            points = [row for row in rows if (row.get("tool") or {}).get("name") == "wifi_connect"]
+            self.assertEqual(len(points), 3)
+            self.assertEqual(len({row["tool"]["arguments"]["name"] for row in points}), 3)
+            self.assertEqual(len({tuple(row["columns"]) for row in points}), 3)
+            self.assertEqual(sum(row["text"].startswith("Cafe ") for row in points), 2)
+            self.assertEqual(sum(row["text"].startswith("cafe ") for row in points), 1)
+            for row in points:
+                self.assertEqual(row["tool"]["ask"], ["password"])
+                page = provider.ask("resources/read", {"uri": row["page"]})
+                self.assertNotIn("error", page)
+                self.assertIn(row["columns"][0], json.dumps(page))
+            selected = points[1]["tool"]["arguments"]["name"]
+            result = provider.call("wifi_connect", name=selected, password="synthetic-secret")
+            self.assertFalse(result.get("isError") or result.get("error"), result)
+            public = json.loads(self.fixture.read_text())["profiles"]["/profile/created"]
+            self.assertEqual(public["802-11-wireless"]["bssid"], [2, 0, 0, 0, 0, 1])
+
+    def test_access_point_cannot_be_used_as_a_saved_profile_removal_target(self):
+        from display_test import Provider
+        with Provider(self, section="wifi") as provider:
+            provider.rows("spark-shell://wifi/rows")
+            result = provider.call("wifi_forget", name=self.target)
+            self.assertTrue(result.get("isError") or result.get("error"), result)
+        self.assertEqual(json.loads(self.fixture.read_text()).get("calls", []), [])
+
+    def test_discovery_labels_scrub_controls_without_corrupting_target_or_columns(self):
+        from display_test import Provider
+        native = Native()
+        native.observer.epoch = "b" * 32
+        native.points["/ap/0"]["Ssid"] = b"ev\x1b[2Jil\xe2\x80\xaex\\room"
+        native.points["/ap/1"]["Ssid"] = b""
+        target = native.around()[0]["id"]
+        state = {"active": "", "activation": "/", "ap": "/",
+                 "points": {p: {**v, "Ssid": v["Ssid"].hex()} for p, v in native.points.items()}}
+        self.fixture.write_text(json.dumps(state))
+        native.observer.close()
+        with Provider(self, section="wifi") as provider:
+            rows = provider.rows("spark-shell://wifi/rows")["rows"]
+            row = next(r for r in rows if (r.get("tool") or {}).get("arguments", {}).get("name") == target)
+            self.assertTrue(row["text"].startswith("ev[2Jilx\\room "), row)
+            hidden = next(r for r in rows if r.get("columns") == ["02:00:00:00:00:01"])
+            self.assertTrue(hidden["text"].startswith("hidden network:"), hidden)
+            self.assertIsNone(hidden["tool"])
+            self.assertNotIn("\x1b", str(rows))
+            self.assertNotIn("\u202e", str(rows))
+
+    def test_stale_ap_selection_and_display_label_never_dispatch(self):
+        from display_test import Provider
+        state = json.loads(self.fixture.read_text())
+        state["generations"] = {"/ap/0": 2}
+        self.fixture.write_text(json.dumps(state))
+        with Provider(self, section="wifi") as provider:
+            for target in (self.target, "Cafe"):
+                result = provider.call("wifi_connect", name=target, password="synthetic-secret")
+                self.assertTrue(result.get("isError") or result.get("error"), result)
+        self.assertEqual(json.loads(self.fixture.read_text()).get("calls", []), [])
 
 
 if __name__ == "__main__":

@@ -116,22 +116,15 @@ layout_page() {   # layout_page NAME -> a layout's page
 }
 wifi_page() {   # wifi_page ROW-ID -> a network's page
     case $1 in 'wifi:disconnect '?*) _wpn=${1#wifi:disconnect }; _wpu=yes ;; 'wifi:connect '?*) _wpn=${1#wifi:connect }; _wpu='' ;; 'wifi:saved '?*) _wpn=${1#wifi:saved }; _wpu='' ;; *) return 1 ;; esac
-    _wpt=$_wpn
-    _wpk=no
-    if wifi_is_ref "$_wpn"; then
-        _wpp=$(wifi_profiles | jq -ce --arg id "$_wpn" '.[] | select(.id == $id)') || return 1
-        _wpn=$(printf '%s' "$_wpp" | jq -r .ssid); _wpt=$(printf '%s' "$_wpp" | jq -r .name); _wpk=yes
-    fi
-    [ -n "$_wpn" ] || return 1
-    _wps=$(wifi_scan | awk -F '\t' -v n="$_wpn" '$1 == n { print; exit }')
-    _wpa=''; [ -z "$_wpu" ] || ! command -v ip >/dev/null 2>&1 || _wpa=$(ip -4 -o addr show dev "$(wifi_if)" 2>/dev/null | awk '{ print $4; exit }')
-    {   [ -z "$_wpu" ] || printf 'in use\tyes\n'
-        if [ -n "$_wps" ]; then
-            printf 'signal\t%s%%\n' "$(printf '%s' "$_wps" | cut -f2)"
-            if [ "$(printf '%s' "$_wps" | cut -f3)" = 1 ]; then printf 'security\ta password\n'; else printf 'security\topen, no password\n'; fi
-        elif [ -z "$_wpu" ]; then printf 'signal\tnot around now\n'; fi
-        printf 'saved\t%s\naddress\t%s\n' "$_wpk" "$_wpa"
-    } | page_of "$_wpt" 'a Wi-Fi network'
+    wifi_is_ref "$_wpn" || return 1
+    _wpp=$(wifi_profile_selected "$_wpn") || return 1
+    _wpt=$(printf '%s' "$_wpp" | jq -r .name | scrub_text)
+    printf '%s' "$_wpp" | jq -r '
+        "in use\t" + (if .connected then "yes" else "no" end),
+        "native identity\t" + .native, "security\t" + .security,
+        (if .kind == "access-point" then "signal\t" + (.strength | tostring) + "%", "saved\tno"
+         else "saved\tyes", "network\t" + .ssid end)' | scrub_text | page_of "$_wpt" 'a Wi-Fi network'
+
 }
 bt_page() {   # an exact native reference, including its adapter
     _bpp=$(bt_targets | jq -ce --arg id "$1" '.devices[] | select(.id == $id)') || return 1

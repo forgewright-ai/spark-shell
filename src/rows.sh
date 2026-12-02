@@ -100,8 +100,8 @@ tool_spec_network() {   # the lan and wifi tools
         lan_dns|wifi_dns) _ts=${1%%_*} _ta=dns _tp=device _tk=string _te='servers:net' _th=fda _tt="$_ts dns DEVICE" _td='Set IPv4 DNS servers (comma separated), or auto for the native default. Use the exact device reference from its current settings. A wrong server stops sites from loading.' ;;
         lan_restore|wifi_restore) _ts=${1%%_*} _ta=restore _tp=receipt _tk=string _th=fda _tt="$_ts restore RECEIPT" _td='Restore the native IPv4 settings from a network undo receipt, unless they changed since. The connection may drop.' ;;
         wifi_setup)        _ts=wifi _ta=setup _th=dp _tt='wifi setup' _td='Install and enable the native network manager only when none is already installed or configured.' ;;
-        wifi_hidden)       _ts=wifi _ta=hidden _tp=name _tk=string _tq=password _th=ifdp _tt='wifi hidden NAME' _td='Join a hidden network by its exact name. An empty password is an open network. The network in use is left.' ;;
-        wifi_connect)      _ts=wifi _ta=connect _tp=name _tk=string _tq=password _th=ia _tt='wifi connect NAME' _td='Connect to a network around, or a saved one.' ;;
+        wifi_hidden)       _ts=wifi _ta=hidden _tp=device _tk=string _te='name:name security:open|wpa2|wpa3' _tq=password _th=fdpa _tt='wifi hidden DEVICE' _td='Join a hidden network on the exact observed Wi-Fi interface, with its case-sensitive name and explicit security. Protected networks need human secure input. Guarded recovery preserves the previous native profile.' ;;
+        wifi_connect)      _ts=wifi _ta=connect _tp=name _tk=string _tq=password _th=a _tt='wifi connect ID' _td='Connect to an exact native access point or saved profile from the current Wi-Fi rows. New profiles require human secure input when protected.' ;;
         wifi_disconnect)   _ts=wifi _ta=disconnect _tp=name _tk=string _th=ia _tt='wifi disconnect ID' _td='Disconnect the exact connected native profile from the current Wi-Fi rows.' ;;
         wifi_forget)       _ts=wifi _ta=forget _tp=name _tk=string _th=dia _tt='wifi forget ID' _td='Remove the exact saved native profile from the current Wi-Fi rows and verify deletion.' ;;
         *) return 1 ;;
@@ -371,6 +371,9 @@ action_tool() {   # action_tool SECTION "ACTION [ARG]" -> _tool and _tv; false w
 }
 tool_call_json() {   # tool_call_json TOOL VALUE [LINE] -> {"name", "arguments", "line"}, VALUE typed as its kind (bright stays text)
     tool_spec "$1" || return 1
+    if [ "$1" = wifi_hidden ]; then
+        jq -cn --arg d "$2" '{name:"wifi_hidden",arguments:{device:$d}}'; return
+    fi
     jq -cn --arg n "$1" --arg p "$_tp" --arg k "$_tk" --arg v "$2" --arg l "${3:-}" --arg x "$_te" \
         '{name: $n, arguments: (if $p == "" then {} elif $x != "" then (($v | split(" ")) as $ws | {($p): $ws[0]} + ([$ws[1:][] | select(. != "") | split("=") | {(.[0]): (if .[0] == "x" or .[0] == "y" then (.[1] | tonumber) else .[1] end)}] | add // {}))
             elif ($k == "level" or $k == "delta" or $k == "alpha" or $k == "minutes" or $k == "speed" or $k == "delay") then {($p): ($v | tonumber? // $v)} else {($p): $v} end)} + (if $l == "" then {} else {line: $l} end)'
@@ -462,7 +465,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
     _pr_bar=''; [ "$1" != bar ] || { _pr_bar=$(BAR_TEXT=auto; bar_line_font "$(font_spec)"); _pr_bar=${_pr_bar##* }; _pr_bar=${_pr_bar%px}; _pr_bar=${_pr_bar%%.*}; }   # auto's own size, whatever size is in use
     _asks='[]'
     if [ "$1" = wifi ] && [ -n "$(wifi_tool)" ]; then   # a secured network not saved yet: its password is asked, masked
-        _asks=$(wifi_scan | awk -F '\t' '$3 == 1' | cut -f1 | jq -R . | jq -cs . 2>/dev/null) || _asks='[]'
+        _asks=$(wifi_access_points | jq -cs 'if length == 1 and (.[0] | type) == "array" then [.[0][] | select(.mutable and .security != "open") | .id] else [] end' 2>/dev/null) || _asks='[]'
     fi
     panel_rows "$1" | rows_plain | while IFS="$TAB" read -r _m _t _a _x; do case $1:$_a in 'layout:rename '*) continue ;; esac; provide_row_line "$1" "$_m" "$_t" "$_a" "$_x"; done > "$TMP/rows.short"   # the short form, and a more row that opens the rest
     { panel_rows "$1" full | rows_plain | while IFS="$TAB" read -r _m _t _a _x; do case $1:$_a in 'window:close '*|'layout:rename '*) continue ;; esac; provide_row_line "$1" "$_m" "$_t" "$_a" "$_x"; done; grep "^$1:more$US" "$TMP/rows.short" || :; } \
@@ -574,7 +577,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 elif $s == "layout" and (.tool.name // "") == "layout_open" then .more = [{name: "layout_rename", arguments: {name: .tool.arguments.name}, ask: ["to"], said: "rename"}, {name: "layout_delete", arguments: {name: .tool.arguments.name}, said: "delete"}]
                 elif (.tool.name // "") == "clock_zone" then .tool.ask = ["zone"]
                 elif (.tool.name // "") == "reminders_add" then .tool.ask = ["words"]
-                elif (.tool.name // "") == "wifi_hidden" then .tool.ask = ["name", "password"]
+                elif (.tool.name // "") == "wifi_hidden" then .tool.ask = ["name", "security", "password"]
                 elif (.tool.name // "") == "wifi_connect" and (.tool.arguments.name as $n | $asks | index([$n])) then .tool.ask = ["password"]
                 else . end)
             | .rows |= map(if $s == "notes" and (.tool.name // "") == "notes_open" then

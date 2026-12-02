@@ -8818,24 +8818,21 @@ if [ "$(uname -s)" != Darwin ]; then
         && ok "provide wifi rows: unobserved saved profiles have no deletion action" || bad "wifi forget behind" "$(ans 3 | head -c 1200)"
     [ "$(ans 2 | jq -r '.error.message')" = 'wifi_forget requires local human authorization for this call' ] && ok "provide wifi: deletion without exact human consent is refused" || bad "provide forget" "$(ans 2)"
     rm -f "$H/.local/state/wpa.log"; mcp_person wifi "$(call 1 wifi_connect '{"name":"cafe","password":"s3cret-pass"}')"
-    grep -q 'set_network 2 psk aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' "$H/.local/state/wpa.log" && ans 1 | jq -e '.result.content[0].text | startswith("could not connect to cafe")' >/dev/null && ! grep -rq 's3cret-pass' "$H/mcp.out" "$H/mcp.err" "$H/.local/state/spark-shell" \
-        && ok "provide wifi: human input reaches the native credential path; no credential enters an answer, log or journal" || bad "provide wifi connect" "$(ans 1) $(cat "$H/.local/state/wpa.log") $(grep -rl s3cret "$H/.local/state/spark-shell" 2>&1)"
+    ! grep -q 'set_network' "$H/.local/state/wpa.log" 2>/dev/null && ans 1 | jq -e '.result.isError == true' >/dev/null && ! grep -rq 's3cret-pass' "$H/mcp.out" "$H/mcp.err" "$H/.local/state/spark-shell" \
+        && ok "provide wifi: a label never dispatches a native join; its credential enters no answer, log or journal" || bad "provide wifi connect" "$(ans 1)"
     rm -f "$H/wpa.sel" "$H/wpa.down"
     [ "$(ls -ld "$H/.local/state/spark-shell/panel" | cut -c1-10)" = drwx------ ] && ok "the panel's journal folder is yours alone (0700)" || bad "journal mode" "$(ls -ld "$H/.local/state/spark-shell/panel")"
-    # the scrubber: a name in the air with an escape and a bidi control reaches no screen, no row, no brief
+    # the scrubber: a saved network's escape and bidi control reach no screen or row
     esc=$(printf '\033'); rlo=$(printf '\342\200\256')
     cp "$H/.local/bin/wpa_cli" "$H/wpa_cli.keep"
-    sed "s/\\\\topen\\\\n' ;;/\\\\topen\\\\n00:11:22:33:44:88\\\\t2462\\\\t-60\\\\t[ESS]\\\\tev${esc}[2Jil${rlo}x\\\\n' ;;/" "$H/wpa_cli.keep" > "$H/.local/bin/wpa_cli"; chmod +x "$H/.local/bin/wpa_cli"
+    sed "s/\\\\told\\\\t/\\\\tev${esc}[2Jil${rlo}x\\\\t/" "$H/wpa_cli.keep" > "$H/.local/bin/wpa_cli"; chmod +x "$H/.local/bin/wpa_cli"
     rm -f "$H/.local/state/spark-shell/panel/wifi.scan"
     sh "$SH" panel wifi --list > "$H/wifi.list"; mcp wifi "$(rq 1 resources/read '{"uri":"spark-shell://wifi/rows"}')"
     grep -q 'ev\[2Jilx' "$H/wifi.list" && ! grep -q "$esc" "$H/wifi.list" && ! grep -q "$rlo" "$H/wifi.list" && ans 1 | jq -r '.result.contents[0].text' | jq -e 'any(.rows[]; .text | startswith("ev[2Jilx")) and all(.rows[]; .text | test("[\u001b\u202e]") | not)' >/dev/null \
         && ok "scrub: a network named with an escape and a bidi control is listed without them, in the panel and in the rows" || bad "scrub" "$(cat -v "$H/wifi.list" | grep ev)"
     mv "$H/wpa_cli.keep" "$H/.local/bin/wpa_cli"; rm -f "$H/.local/state/spark-shell/panel/wifi.scan"
-    # the rows the dialog reads: a secured network not saved asks its password; the window section in two groups; a save asks its name
-    rm -f "$H/.local/state/spark-shell/panel/wifi.scan"
-    mcp wifi "$(rq 1 resources/read '{"uri":"spark-shell://wifi/rows"}')"; ans 1 | jq -r '.result.contents[0].text' > "$H/wifi.rows"
-    jq -e '(.rows[] | select(.tool.name == "wifi_connect" and .tool.arguments.name == "cafe") | .tool.ask == ["password"]) and (.rows[] | select(.tool.name == "wifi_connect" and .tool.arguments.name == "open") | .tool.ask == null)' "$H/wifi.rows" >/dev/null \
-        && ok "provide wifi rows: a secured network not saved asks its password; an open one asks nothing" || bad "wifi ask" "$(jq -c '.rows[] | .tool' "$H/wifi.rows")"
+    # Credential prompts now use observed AP references. wifi_join_test.py
+    # covers protected/open/hidden forms, identical names and exact selection.
     # a layout by the name it was saved under, a rename row that asks the new name, made as a save makes one (#51, #54)
     mkdir -p "$HOME/.config/spark-shell/layouts"; printf '{"words":"zen and micro","main":{"app":"zen"}}' > "$HOME/.config/spark-shell/layouts/webdev"
     mcp layout "$(rq 1 resources/read '{"uri":"spark-shell://layout/rows"}')" "$(call 2 layout_rename '{"name":"webdev","to":"Web Dev"}')" "$(call 3 layout_rename '{"name":"nowhere","to":"x"}')"

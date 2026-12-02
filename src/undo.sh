@@ -267,17 +267,23 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
                 _selected=${3%% *}; _interface=${_selected#net:}; _interface=${_interface%:*}
                 printf '%s\n' "$_ifs" | grep -qxF -- "$_interface" || { echo 'that interface is not here'; return 1; }
             fi
-            network_action "$2" "${3:-}" check || return 1
+            network_action "$2" "${3:-}" check "$1" || return 1
             echo "$3"; return 0 ;;
         wifi:connect|wifi:forget|wifi:disconnect)
             if wifi_is_ref "${3:-}"; then
-                if wifi_profile_selected "$3" | jq -e --arg id "$3" '.id == $id' >/dev/null; then printf '%s\n' "$3"; return 0; fi
+                if wifi_profile_selected "$3" | jq -e --arg id "$3" --arg action "$2" '.id == $id and .kind != "interface" and ($action == "connect" or .kind != "access-point")' >/dev/null; then printf '%s\n' "$3"; return 0; fi
                 echo 'the selected Wi-Fi profile changed; refresh the networks'; return 1
             fi
-            if [ "$2" = connect ] && wifi_scan | cut -f1 | grep -qxF -- "${3:-}"; then printf '%s\n' "$3"; return 0; fi
             echo 'select the exact network or saved profile from the current networks'; return 1 ;;
         wifi:hidden)
-            [ -n "${3:-}" ] && [ "$(printf '%s' "$3" | wc -c)" -le 32 ] && [ "$(printf '%s' "$3" | tr -d '\001-\037\177')" = "$3" ] || { echo 'a network name is 1 to 32 bytes, without control characters'; return 1; }
+            printf '%s' "${3:-}" | jq -e 'keys == ["device","name","security"]
+                and (.device | type == "string" and test("^wifi-device:[0-9a-f]{32}:[0-9a-f]{64}$"))
+                and (.name | type == "string" and utf8bytelength > 0 and utf8bytelength <= 32 and (test("[\u0000-\u001f\u007f]") | not))
+                and (.security == "open" or .security == "wpa2" or .security == "wpa3")' >/dev/null 2>&1 \
+                || { echo 'a hidden network needs an exact interface, a 1 to 32 byte name and explicit open, WPA2 or WPA3 security'; return 1; }
+            _device=$(printf '%s' "$3" | jq -r .device)
+            wifi_profile_selected "$_device" | jq -e '.mutable and .kind == "interface"' >/dev/null \
+                || { echo 'the selected Wi-Fi interface changed; refresh the networks'; return 1; }
             echo "$3"; return 0 ;;
         spark:chat|undo:all|about:open|about:site) echo ''; return 0 ;;
         media:player) printf '%s\n' "${3:-}"; return 0 ;;   # a player by its name (v0.176): media_act holds it to the players that run

@@ -188,31 +188,34 @@ class Executor:
     def dispatch(self, value, cancelled):
         from wifi_profiles import Refused
         fields = {"manager", "device", "action", "target"}
-        if isinstance(value, dict) and value.get("action") == "join":
+        if isinstance(value, dict) and value.get("action") in ("join", "hidden"):
             fields.add("password")
+            if value["action"] == "hidden":
+                fields.add("network")
         if (not isinstance(value, dict) or set(value) != fields
             or value["manager"] != self.native.manager or value["device"] != self.native.device
-            or value["action"] not in ("list", "around", "show", "connect", "disconnect", "forget", "join", "restore", "show-recovery")):
+            or value["action"] not in ("list", "around", "interface", "show", "connect", "disconnect", "forget", "join", "hidden", "restore", "show-recovery")):
             raise Refused("invalid Wi-Fi operation")
         action, target = value["action"], value["target"]
         recovery = action in ("restore", "show-recovery")
         if recovery and (not isinstance(target, str) or not re.fullmatch(r"wifi-join:[0-9a-f]{32}", target)):
             raise Refused("choose an exact Wi-Fi recovery receipt")
-        if action not in ("list", "around") and not recovery and (not isinstance(target, str) or not re.fullmatch(
-                r"wifi(?:-ap)?:" + self.lifetime.locator + r":[0-9a-f]{64}", target)):
+        if action not in ("list", "around", "interface") and not recovery and (not isinstance(target, str) or not re.fullmatch(
+                r"wifi(?:-ap|-device)?:" + self.lifetime.locator + r":[0-9a-f]{64}", target)):
             raise Refused("select a profile from this live Wi-Fi session")
-        if action in ("list", "around") and target is not None:
+        if action in ("list", "around", "interface") and target is not None:
             raise Refused("profile discovery takes no target")
         self.cancelled, self.deadline, self.epoch = cancelled, time.monotonic() + 35, self.lifetime.epoch
-        self.selection_required = action != "join" and not recovery
+        self.selection_required = action not in ("join", "hidden") and not recovery
         try:
             self.check()
-            if action == "join":
+            if action in ("join", "hidden"):
                 import wifi_join
                 password = value.pop("password")
                 if not isinstance(password, str) or len(password.encode("utf-8")) > 1024:
                     raise Refused("the Wi-Fi credential is invalid")
-                result = wifi_join.connect(self.native, wifi_join.receipts(), target, password)
+                result = wifi_join.connect(self.native, wifi_join.receipts(), target, password,
+                                           value["network"] if action == "hidden" else None)
                 result["undo"] = "wifi-join:" + result["undo"]
             elif recovery:
                 import wifi_join
@@ -225,6 +228,7 @@ class Executor:
                     result = wifi_join.recover(self.native, wifi_join.receipts(), token, record)
             else:
                 result = (self.native.snapshot() if action == "list" else self.native.around() if action == "around" else
+                          self.native.interface() if action == "interface" else
                           self.native.selected(target) if action == "show" else self.native.act(action, target))
             self.check()
             return result

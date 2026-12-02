@@ -14,7 +14,7 @@ sys.path.insert(0, str(REPO / "lib"))
 from wifi_session import request
 
 
-def main(exercise=None):
+def main(exercise=None, hidden=False):
     if (os.environ.get("SPARK_SHELL_DISPOSABLE_VM") != "1" or os.geteuid() != 0
             or Path("/sys/class/dmi/id/sys_vendor").read_text().strip() != "QEMU"):
         raise SystemExit("only an explicitly disposable virtual machine")
@@ -23,6 +23,9 @@ def main(exercise=None):
     radios = sys.argv[1:]
     security = os.environ.get("SPARK_SHELL_TEST_WIFI_SECURITY", "wpa2")
     assert security in ("open", "wpa2", "wpa3")
+    transition = os.environ.get("SPARK_SHELL_TEST_WIFI_TRANSITION") == "1"
+    assert not transition or security == "wpa2"
+    advertised = "wpa3" if transition else security
     phys = {}
     for radio in radios:
         native = Path("/sys/class/net") / radio
@@ -53,7 +56,12 @@ def main(exercise=None):
                     "wpa=2\nwpa_key_mgmt=WPA-PSK\nrsn_pairwise=CCMP\nwpa_passphrase=disposable-radio-key\n"
                     if security == "wpa2" else
                     "wpa=2\nwpa_key_mgmt=SAE\nieee80211w=2\nrsn_pairwise=CCMP\nsae_password=disposable-radio-key\n")
-                config.write_text("interface=" + radio + "\ndriver=nl80211\nssid=Arc3 duplicate AP\n"
+                if transition:
+                    authentication = "wpa=2\nwpa_key_mgmt=WPA-PSK SAE\nieee80211w=1\nrsn_pairwise=CCMP\nwpa_passphrase=disposable-radio-key\n"
+                hidden_name = "-Arc3 hidden AP" if os.environ.get("SPARK_SHELL_TEST_WIFI_LEADING_DASH") == "1" else "Arc3 hidden AP"
+                ssid = (hidden_name if index == 0 else "Arc3 other AP") if hidden else "Arc3 duplicate AP"
+                config.write_text("interface=" + radio + "\ndriver=nl80211\nssid=" + ssid + "\n"
+                    "ignore_broadcast_ssid=" + str(int(hidden and index == 0)) + "\n"
                     "hw_mode=g\nchannel=" + str(1 + 5 * index) + "\n" + authentication)
                 config.chmod(0o600)
                 process = subprocess.Popen(["ip", "netns", "exec", namespace, "hostapd", str(config)],
@@ -86,8 +94,8 @@ def main(exercise=None):
                     time.sleep(.2)
                     continue
                 assert isinstance(rows, list), rows
-                points = [r for r in rows if r["name"] == "Arc3 duplicate AP"]
-                if len(points) == 2 and all(r["security"] == security for r in points):
+                points = [r for r in rows if r["name"] in (("", "Arc3 other AP") if hidden else ("Arc3 duplicate AP",))]
+                if len(points) == 2 and all(r["security"] == advertised for r in points):
                     break
                 if attempt and attempt % 20 == 0:
                     try:
@@ -97,7 +105,9 @@ def main(exercise=None):
                 time.sleep(.2)
             assert len(points) == 2, "native scan did not find both simulated access points"
             assert len({r["id"] for r in points}) == len({r["native"] for r in points}) == 2
-            assert all(r["security"] == security and r["mutable"] for r in points)
+            assert all(r["security"] == advertised and (r["mutable"] or hidden and not r["name"]) for r in points)
+            if transition:
+                assert all(r["security_modes"] == ["wpa2", "wpa3"] for r in points)
             for row in points:
                 assert call("show", row["id"])["native"] == row["native"]
             if exercise is not None:
@@ -111,7 +121,7 @@ def main(exercise=None):
             time.sleep(.3)
             assert call("show", points[0]["id"])["status"] in ("failed", "unconfirmed")
             print(json.dumps({"status": "passed", "evidence": "simulated radios; native NetworkManager and hostapd",
-                "checks": ["duplicate SSIDs retain exact native identities", security + " metadata", "exact selected AP readback",
+                "checks": ["hidden AP discovery" if hidden else "duplicate SSIDs retain exact native identities", security + " metadata", "exact selected AP readback",
                            "station hot-unplug invalidates held selections"]}))
         finally:
             for process in reversed(processes):

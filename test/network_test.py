@@ -539,84 +539,43 @@ class Provider(unittest.TestCase):
                 self.assertIn("keeps control", refused.stdout)
                 self.assertEqual((root / "native.log").read_text(), log)
 
-    def test_hidden_network_uses_each_native_backend_without_password_arguments(self):
+    def test_hidden_network_label_without_observed_radio_never_reaches_native_backend(self):
+        # Hidden joins now require explicit security and an observed interface.
+        # Native success/credential stdin is covered by wifi_hidden_native.py.
         for backend in ("nmcli", "iwctl", "wpa_cli"):
             with self.subTest(backend=backend), tempfile.TemporaryDirectory() as tmp:
                 root = Path(tmp)
-                bin_dir = root / "bin"
-                bin_dir.mkdir()
+                bins = root / "bin"
+                bins.mkdir()
                 (root / "config/spark-shell").mkdir(parents=True)
                 (root / "config/spark-shell/config").write_text("DESKTOP=sway\n")
                 (root / "sys/class/net/wlan0/wireless").mkdir(parents=True)
                 (root / "os-release").write_text("ID=fixture\n")
-                (bin_dir / "uname").write_text("#!/bin/sh\necho Linux\n")
-                (bin_dir / "dbus-send").write_text('#!/bin/sh\nif [ "$NETWORK_TEST_BACKEND" = iwctl ]; then echo boolean true; else echo boolean false; fi\n')
-                stub = "#!" + sys.executable + "\n" + '''import json, os, sys
-from pathlib import Path
-r=Path(os.environ["NETWORK_TEST_ROOT"]); name=Path(sys.argv[0]).name; a=sys.argv[1:]
-with (r/"argv").open("a") as f: f.write(json.dumps([name,*a])+"\\n")
-if name=="wpa_passphrase":
-    pw=sys.stdin.read(); print("#psk="+pw); print("psk="+"a"*64); sys.exit()
-if name != os.environ["NETWORK_TEST_BACKEND"]: sys.exit(1)
-if name=="nmcli":
-    if a==["-t","-f","RUNNING","general"]: print("running")
-    elif a==["-g","GENERAL.NM-MANAGED","device","show","wlan0"]: print("yes")
-    elif a==["-t","-e","yes","-f","IN-USE,SSID","dev","wifi","list"] and (r/"received").exists(): print("*:hidden cafe")
-    elif a[:5]==["--ask","dev","wifi","connect","hidden cafe"]:
-        (r/"received").write_text(sys.stdin.read()); print("connected")
-elif name=="iwctl":
-    if a==["station","wlan0","show"]: print("Connected network hidden cafe" if (r/"received").exists() else "Station wlan0\\nState disconnected")
-    elif a==["station","wlan0","connect-hidden","hidden cafe"]:
-        if not sys.stdin.isatty(): sys.exit(5)
-        import termios, tty
-        tty.setraw(sys.stdin.fileno())
-        print("Passphrase: ", end="", flush=True)
-        received=b""
-        while True:
-            chunk=os.read(sys.stdin.fileno(), 256)
-            if b"\\n" in chunk:
-                # Native readline cannot mask and submit in one input batch.
-                if chunk != b"\\n": sys.exit(6)
-                break
-            received += chunk
-            os.write(sys.stdout.fileno(), b"*" * len(chunk))
-        (r/"received").write_bytes(received)
-elif name=="wpa_cli":
-    if a[:2]==["-i","wlan0"]: a=a[2:]
-    if not a: (r/"wire").write_text(sys.stdin.read()); print("OK")
-    elif a==["status"]:
-        if (r/"selected").exists(): print("ssid=hidden cafe\\nwpa_state=COMPLETED")
-    elif a==["add_network"]: print(2)
-    elif a==["reassociate"]: (r/"selected").touch(); print("OK")
-    else: print("OK")
-'''
-                for name in ("nmcli", "iwctl", "wpa_cli", "wpa_passphrase"):
-                    (bin_dir / name).write_text(stub)
-                for path in bin_dir.iterdir():
+                (bins / "uname").write_text("#!/bin/sh\necho Linux\n")
+                stub = "#!" + sys.executable + "\n" + "import json,os,sys\nfrom pathlib import Path\np=Path(os.environ['NETWORK_TEST_ROOT'])/'native.calls'\nwith p.open('a') as stream: stream.write(json.dumps(sys.argv)+'\\n')\nraise SystemExit(1)\n"
+                for name in ("nmcli", "iwctl", "wpa_cli", "dbus-send"):
+                    (bins / name).write_text(stub)
+                for path in bins.iterdir():
                     path.chmod(0o755)
-                env = {**os.environ, "PATH": str(bin_dir) + ":" + os.environ["PATH"],
-                       "XDG_CONFIG_HOME": str(root / "config"), "XDG_STATE_HOME": str(root / "state"),
+                env = {**os.environ, "PATH": str(bins) + ":" + os.environ["PATH"],
+                       "HOME": tmp, "XDG_CONFIG_HOME": str(root / "config"), "XDG_STATE_HOME": str(root / "state"),
                        "SPARK_SHELL_SYS": str(root / "sys"), "SPARK_OS_RELEASE": str(root / "os-release"),
-                       "NETWORK_TEST_ROOT": tmp, "NETWORK_TEST_BACKEND": backend}
+                       "DBUS_SYSTEM_BUS_ADDRESS": "unix:path=" + str(root / "absent-bus"), "NETWORK_TEST_ROOT": tmp}
                 password = 'quoted "password" with spaces'
-                request = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": "wifi_hidden", "arguments": {"name": "hidden cafe", "password": password}}})
-                out = subprocess.run([sys.executable, str(REPO / "test/mcp_client.py"), str(REPO / "spark-shell"), "provide", "wifi"], input=json.dumps({"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"0"}}}) + "\n" + '{"jsonrpc":"2.0","method":"notifications/initialized"}\n' + request + "\n", text=True, capture_output=True, env=env, timeout=20)
+                request = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
+                    "name": "wifi_hidden", "arguments": {"name": "hidden cafe", "password": password}}})
+                out = subprocess.run([sys.executable, str(REPO / "test/mcp_client.py"), str(REPO / "spark-shell"), "provide", "wifi"],
+                    input=json.dumps({"jsonrpc":"2.0","id":0,"method":"initialize","params":{
+                        "protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"0"}}})
+                    + "\n" + '{"jsonrpc":"2.0","method":"notifications/initialized"}\n' + request + "\n",
+                    text=True, capture_output=True, env=env, timeout=20)
                 self.assertEqual(out.returncode, 0, out.stderr)
                 result = next(json.loads(line) for line in out.stdout.splitlines() if json.loads(line).get("id") == 1)
-                self.assertFalse(result["result"].get("isError"), result)
-                self.assertIn("connected to hidden cafe", result["result"]["structuredContent"]["receipt"])
-                argv = (root / "argv").read_text()
-                self.assertNotIn(password, argv + out.stdout + out.stderr)
-                self.assertNotIn("a" * 64, argv + out.stdout + out.stderr)
-                if backend == "wpa_cli":
-                    self.assertNotIn('"iwctl"', argv)
-                    self.assertNotIn('"select_network"', argv)
-                    self.assertNotIn('"enable_network", "all"', argv)
-                    self.assertEqual((root / "wire").read_text(), "set_network 2 psk " + "a" * 64 + "\n")
-                    self.assertIn('"scan_ssid", "1"', argv)
-                else:
-                    self.assertEqual((root / "received").read_text().rstrip("\n"), password)
-                    self.assertIn('"hidden", "yes"' if backend == "nmcli" else '"connect-hidden"', argv)
+                self.assertIn("missing device", result["error"]["message"])
+                calls = (root / "native.calls").read_text() if (root / "native.calls").exists() else ""
+                self.assertNotIn(password, calls + out.stdout + out.stderr)
+                for action in ('"connect"', '"connect-hidden"', '"add_network"', '"set_network"'):
+                    self.assertNotIn(action, calls)
 
     def test_native_profile_rows_mutation_receipt_and_guarded_undo(self):
         with tempfile.TemporaryDirectory() as tmp:

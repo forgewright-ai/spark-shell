@@ -319,39 +319,6 @@ os.execv(sys.executable,[sys.executable,*sys.argv[1:]])
             self.assertFalse(result.get("isError") or result.get("error"), result)
             self.assertEqual([e["uuid"] for e in json.loads(self.fixture.read_text())["entries"]], ["uuid-0"])
 
-    def test_profile_label_cannot_hide_credentials_or_redirect_a_scanned_ssid(self):
-        state = json.loads(self.fixture.read_text())
-        state["entries"] = [dict(state["entries"][0], ssid=b"Office".hex())]
-        self.fixture.write_text(json.dumps(state))
-        with Provider(self, section="wifi") as provider:
-            rows = provider.rows("spark-shell://wifi/rows")["rows"]
-            scan = next(r["tool"] for r in rows if (r.get("tool") or {}).get("arguments", {}).get("name") == "Cafe")
-            self.assertIn("password", scan.get("ask", []), scan)
-            result = provider.call("wifi_connect", name="Cafe")
-            self.assertTrue(result.get("isError") or result.get("error"), result)
-            self.assertFalse(self.fixture.with_suffix(".calls").exists())
-            self.assertEqual(json.loads(self.fixture.read_text())["active"], "")
-
-    def test_wifi_prefix_is_an_ssid_for_open_secured_and_hidden_joins(self):
-        for security in ("", "WPA2", "hidden"):
-            with self.subTest(security=security):
-                state = json.loads(self.fixture.read_text())
-                for cache in (self.home / "state").rglob("wifi.scan*"):
-                    if cache.is_file():
-                        cache.unlink()
-                state["scan"] = "80:" + security + ":wifi:guest"
-                state.pop("joined", None)
-                self.fixture.write_text(json.dumps(state))
-                with Provider(self, section="wifi") as provider:
-                    rows = provider.rows("spark-shell://wifi/rows")["rows"]
-                    scan = next(r for r in rows if (r.get("tool") or {}).get("arguments", {}).get("name") == "wifi:guest")
-                    self.assertEqual("password" in scan["tool"].get("ask", []), bool(security))
-                    self.assertNotIn("error", provider.ask("resources/read", {"uri": scan["page"]}))
-                    result = provider.call("wifi_hidden" if security == "hidden" else "wifi_connect", name="wifi:guest", **({"password":"synthetic-secret"} if security else {}))
-                    self.assertFalse(result.get("isError") or result.get("error"), result)
-                    self.assertEqual(json.loads(self.fixture.read_text())["joined"], "wifi:guest")
-                    self.assertNotIn("synthetic-secret", json.dumps(result))
-
     def test_old_selection_cannot_delete_reused_profile_after_native_restart(self):
         with Provider(self, section="wifi") as provider:
             rows = provider.rows("spark-shell://wifi/rows")["rows"]
