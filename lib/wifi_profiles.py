@@ -69,7 +69,8 @@ class Profiles:
             token = observer.reference(token, path)
         return {"id": token,
                 "native": str(native), "path": str(path), "name": str(name), "ssid": str(ssid),
-                "security": str(security), "connected": False, "mutable": self.manager == "nmcli" or observer is not None}
+                "security": str(security), "connected": False,
+                "mutable": self.manager == "nmcli" or self.manager == "iwctl" and observer is not None}
 
     def snapshot(self):
         observer = getattr(self, "observer", None)
@@ -212,8 +213,8 @@ class Profiles:
             raise Refused("refresh the networks in a live Wi-Fi session")
         if self.manager == "wpa_cli":
             if action == "forget":
-                # SaveConfig rewrites the entire native file, whose path and
-                # loaded revision the public API does not expose. Do not erase
+                # SaveConfig rewrites the entire native file, whose loaded
+                # revision the public API does not expose. Do not erase
                 # unrelated file edits while that persistence guard is absent.
                 raise Refused("profile removal needs guarded native configuration persistence for this manager")
             if action == "connect":

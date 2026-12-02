@@ -196,6 +196,19 @@ class Operations(unittest.TestCase):
         self.assertEqual([r["id"] for r in native.snapshot()], [first["id"], second["id"]])
         self.assertEqual(native.mutations, [])
 
+    def test_wpa_reload_without_lifecycle_events_cannot_authorize_mutations(self):
+        native = self.fixture("wpa_cli")
+        native.active = native.entries[0]["path"]
+        held = native.snapshot()[0]
+        native.entries[0] = dict(native.entries[0], uuid="reloaded-profile")
+        # Old native reloads can reuse every public path without add/remove
+        # signals. An observed bus alone is insufficient for this manager.
+        self.assertEqual(native.snapshot()[0]["id"], held["id"])
+        for action in ("connect", "disconnect", "forget"):
+            with self.assertRaises(wifi.Refused):
+                native.act(action, held["id"])
+        self.assertEqual(native.mutations, [])
+
     def test_cancellation_or_replaced_interface_prevents_subsequent_native_writes(self):
         for cause in ("cancel", "device"):
             native = self.fixture()

@@ -19,7 +19,7 @@ from wifi_session import endpoint
 
 def main():
     if (os.environ.get("SPARK_SHELL_DISPOSABLE_VM") != "1"
-            or subprocess.run(["systemd-detect-virt", "--vm"], capture_output=True).returncode != 0):
+            or Path("/sys/class/dmi/id/sys_vendor").read_text().strip() != "QEMU"):
         raise SystemExit("only an explicitly disposable virtual machine")
     if len(sys.argv) != 2:
         raise SystemExit("choose one simulated Wi-Fi interface")
@@ -60,7 +60,9 @@ def main():
                 result = authorization._native_call("wifi", {"name": "wifi_forget", "arguments": {"name": targets[1]}})
             assert result["structuredContent"]["status"] == "succeeded", result
             assert choices(provider) == [targets[0]], "terminal approval changed another profile"
-            subprocess.run(["systemctl", "restart", "NetworkManager"], check=True, timeout=20)
+            service = (["systemctl", "restart", "NetworkManager"] if Path("/run/systemd/system").is_dir()
+                       else ["sv", "-w", "15", "restart", "/var/service/NetworkManager"])
+            subprocess.run(service, check=True, timeout=20, stdout=subprocess.DEVNULL)
             fresh = []
             for _ in range(30):
                 fresh = choices(provider)
