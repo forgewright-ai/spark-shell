@@ -1,6 +1,6 @@
 # The native components that share spark-theme build from one locked dependency graph.
 [workspace]
-members = ["bar", "dialog", "theme", "winpad"]
+members = ["bar", "dialog", "keyboard", "session", "theme", "winpad"]
 exclude = ["ear", "wallpaper"]
 resolver = "2"
 

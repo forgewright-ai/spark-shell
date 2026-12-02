@@ -1,17 +1,16 @@
-// The login screen: greetd's whole flow against a stub greetd on a
-// socket pair, and the golden renders of its three views in the two
-// palettes the records name, at the box's 176 by 49 cells.
-// UPDATE_GOLDEN=1 writes the files after a change that was looked at.
+// The login screen and the lock: greetd's whole talk against a stub greetd on a socket pair, the session's card
+// for each step, and the golden renders of the card in a terminal's cells in the two palettes the records name, at
+// the box's 176 by 49 cells. UPDATE_GOLDEN=1 writes the files after a change that was looked at.
 mod common;
 use common::palette;
 use serde_json::{json, Value};
 use spark_dialog::auth::Turn;
+use spark_dialog::card::{self, Card, Hit};
 use spark_dialog::greetd::{self, Talk};
-use spark_dialog::grid::Buffer;
-use spark_dialog::grid::Rect;
-use spark_dialog::login::ui as login_ui;
-use spark_dialog::login::{Field, Key, Login, Note, Power, Session, Spot, View};
+use spark_dialog::grid::{Buffer, Color, Modifier, Rect};
+use spark_dialog::login::{Action, Key, Login, Note, Power, Session, View};
 use spark_dialog::secret::Secret;
+use spark_session::lock::Lock;
 use std::os::unix::net::UnixStream;
 
 /// A stub greetd: `answers` is what it says after each message it reads,
@@ -44,16 +43,22 @@ fn shell() -> Vec<String> {
     vec!["/bin/bash".into(), "-l".into()]
 }
 
+fn ask(prompt: &str, shown: bool) -> Turn {
+    Turn::Ask { prompt: prompt.into(), shown }
+}
+
 #[test]
-fn a_right_password_starts_the_session() {
+fn pam_leads_and_a_right_password_starts_the_session() {
     let (s, h) = stub(vec![
         json!({"type": "auth_message", "auth_message_type": "secret", "auth_message": "Password: "}),
         json!({"type": "success"}),
         json!({"type": "success"}),
     ]);
+    let (mut t, turn) = Talk::begin(s, "greetd", "w");
+    assert_eq!(turn, ask("password", false), "PAM's first question, before anything is typed");
+    assert_eq!(t.answer(&secret("pw")), Turn::Through);
     let env = vec!["SPARK_SHELL_SESSION=shell".to_string()];
-    let (_t, turn) = Talk::start(s, "w", secret("pw"), &shell(), &env);
-    assert_eq!(turn, Turn::Accepted);
+    assert_eq!(t.start(&shell(), &env), Turn::Accepted);
     let got = h.join().unwrap();
     assert_eq!(got[0], json!({"type": "create_session", "username": "w"}));
     assert_eq!(got[1], json!({"type": "post_auth_message_response", "response": "pw"}));
@@ -64,19 +69,18 @@ fn a_right_password_starts_the_session() {
 }
 
 #[test]
-fn an_info_message_is_answered_with_nothing_and_kept_for_the_screen() {
+fn a_message_is_told_and_answered_with_nothing_when_the_screen_goes_on() {
     let (s, h) = stub(vec![
-        json!({"type": "auth_message", "auth_message_type": "info", "auth_message": "Last login: today"}),
-        json!({"type": "auth_message", "auth_message_type": "secret", "auth_message": "Password: "}),
-        json!({"type": "success"}),
+        json!({"type": "auth_message", "auth_message_type": "info", "auth_message": "Place your finger on the reader"}),
+        json!({"type": "auth_message", "auth_message_type": "info", "auth_message": "  "}),
         json!({"type": "success"}),
     ]);
-    let (t, turn) = Talk::start(s, "w", secret("pw"), &shell(), &[]);
-    assert_eq!(turn, Turn::Accepted);
-    assert_eq!(t.said, vec!["Last login: today".to_string()]);
+    let (mut t, turn) = Talk::begin(s, "greetd", "w");
+    assert_eq!(turn, Turn::Told("Place your finger on the reader".into()));
+    assert_eq!(t.go_on(), Turn::Through, "an empty message goes on by itself");
     let got = h.join().unwrap();
     assert_eq!(got[1], json!({"type": "post_auth_message_response", "response": null}));
-    assert_eq!(got[3]["env"], json!([]));
+    assert_eq!(got[2], json!({"type": "post_auth_message_response", "response": null}));
 }
 
 #[test]
@@ -86,59 +90,33 @@ fn a_wrong_password_cancels_the_session() {
         json!({"type": "error", "error_type": "auth_error", "description": "pam_authenticate: AUTH_ERR"}),
         json!({"type": "success"}),
     ]);
-    assert_eq!(Talk::start(s, "w", secret("nope"), &shell(), &[]).1, Turn::Wrong);
+    let (mut t, _) = Talk::begin(s, "greetd", "w");
+    assert_eq!(t.answer(&secret("nope")), Turn::Wrong);
     let got = h.join().unwrap();
     assert_eq!(got[2], json!({"type": "cancel_session"}));
 }
 
 #[test]
-fn a_second_prompt_is_asked_and_its_answer_starts_the_session() {
+fn a_second_question_is_asked_and_a_visible_one_shown() {
     let (s, h) = stub(vec![
         json!({"type": "auth_message", "auth_message_type": "secret", "auth_message": "Password: "}),
-        json!({"type": "auth_message", "auth_message_type": "secret", "auth_message": "Verification code: "}),
-        json!({"type": "success"}),
+        json!({"type": "auth_message", "auth_message_type": "visible", "auth_message": "Verification code: "}),
         json!({"type": "success"}),
     ]);
-    let (mut t, turn) = Talk::start(s, "w", secret("pw"), &shell(), &[]);
-    assert_eq!(
-        turn,
-        Turn::Ask {
-            prompt: "Verification code".into(),
-            shown: false
-        }
-    );
-    assert_eq!(t.answer(&secret("424242")), Turn::Accepted);
+    let (mut t, _) = Talk::begin(s, "greetd", "w");
+    assert_eq!(t.answer(&secret("pw")), ask("verification code", true));
+    assert_eq!(t.answer(&secret("424242")), Turn::Through);
     let got = h.join().unwrap();
-    assert_eq!(got[1]["response"], "pw", "the form's password answers the first secret prompt");
     assert_eq!(got[2], json!({"type": "post_auth_message_response", "response": "424242"}));
-    assert_eq!(got[3]["type"], "start_session");
 }
 
 #[test]
-fn a_visible_prompt_is_asked_shown() {
-    let (s, _h) = stub(vec![
-        json!({"type": "auth_message", "auth_message_type": "secret", "auth_message": "Password: "}),
-        json!({"type": "auth_message", "auth_message_type": "visible", "auth_message": "Token serial: "}),
-        json!({"type": "success"}),
-    ]);
-    let (_t, turn) = Talk::start(s, "w", secret("pw"), &shell(), &[]);
-    assert_eq!(
-        turn,
-        Turn::Ask {
-            prompt: "Token serial".into(),
-            shown: true
-        }
-    );
-}
-
-#[test]
-fn cancelling_a_question_starts_nothing() {
+fn cancelling_starts_nothing() {
     let (s, h) = stub(vec![
         json!({"type": "auth_message", "auth_message_type": "secret", "auth_message": "Password: "}),
-        json!({"type": "auth_message", "auth_message_type": "secret", "auth_message": "Code: "}),
         json!({"type": "success"}),
     ]);
-    let (mut t, _) = Talk::start(s, "w", secret("pw"), &shell(), &[]);
+    let (mut t, _) = Talk::begin(s, "greetd", "w");
     assert_eq!(t.cancel(), Turn::Cancelled);
     drop(t);
     let got = h.join().unwrap();
@@ -147,28 +125,13 @@ fn cancelling_a_question_starts_nothing() {
 }
 
 #[test]
-fn a_wrong_answer_is_wrong_and_starts_nothing() {
-    let (s, h) = stub(vec![
-        json!({"type": "auth_message", "auth_message_type": "secret", "auth_message": "Password: "}),
-        json!({"type": "auth_message", "auth_message_type": "secret", "auth_message": "Code: "}),
-        json!({"type": "error", "error_type": "auth_error", "description": "AUTH_ERR"}),
-        json!({"type": "success"}),
-    ]);
-    let (mut t, _) = Talk::start(s, "w", secret("pw"), &shell(), &[]);
-    assert_eq!(t.answer(&secret("000000")), Turn::Wrong);
-    drop(t);
-    let got = h.join().unwrap();
-    assert_eq!(got.last().unwrap(), &json!({"type": "cancel_session"}));
-}
-
-#[test]
 fn another_error_carries_greetd_words_on_one_line() {
     let (s, _h) = stub(vec![
         json!({"type": "error", "error_type": "error", "description": "no\nsuch user \u{1b}[2J"}),
         json!({"type": "success"}),
     ]);
-    match Talk::start(s, "x", secret("pw"), &shell(), &[]).1 {
-        Turn::Failed(why) => assert_eq!(why, "nosuch user [2J"),
+    match Talk::begin(s, "greetd", "x").1 {
+        Turn::Failed(why) => assert_eq!(why, "no such user [2J"),
         o => panic!("{:?}", o),
     }
 }
@@ -177,7 +140,7 @@ fn another_error_carries_greetd_words_on_one_line() {
 fn a_closed_socket_is_a_failure_not_a_hang() {
     let (s, theirs) = UnixStream::pair().unwrap();
     drop(theirs);
-    assert!(matches!(Talk::start(s, "w", secret("pw"), &shell(), &[]).1, Turn::Failed(_)));
+    assert!(matches!(Talk::begin(s, "greetd", "w").1, Turn::Failed(_)));
 }
 
 /// The screen in its real colors over the palette's wallpaper, for a person to look at before a golden is kept.
@@ -219,26 +182,75 @@ fn html(b: &Buffer, p: &spark_dialog::palette::Palette, pal: &str) -> String {
 
 const CLOCK: &str = "Sunday, October 18 \u{b7} 14:32";
 
-fn base() -> Login {
-    let mut l = Login::new("void", "Void Linux \u{b7} kernel 6.18.54");
-    l.spark = Some(true);
-    l.can_restart = true;
-    l.can_shutdown = true;
-    l.user = "ada".into();
-    l.field = Field::Password;
-    l
+/// The grid as text, then each cell's colors as two letters: the text's slot (upper case when bold) and the
+/// ground's. A color that is no slot of the palette is '?'.
+fn snapshot(buf: &Buffer, pal: &spark_dialog::palette::Palette) -> String {
+    let slot = |c: Color| -> char {
+        if c == pal.fg || c == Color::Reset {
+            'f'
+        } else if c == pal.muted {
+            'm'
+        } else if c == pal.accent {
+            'a'
+        } else if c == pal.alarm {
+            'r'
+        } else if c == pal.ok {
+            'g'
+        } else if c == pal.surface {
+            's'
+        } else {
+            '?'
+        }
+    };
+    let area = buf.area;
+    let mut text = String::new();
+    let mut codes = String::new();
+    for y in 0..area.height {
+        for x in 0..area.width {
+            let c = &buf[(x, y)];
+            let sym = c.symbol();
+            text.push_str(if sym.is_empty() { " " } else { sym });
+            let mut f = slot(c.fg);
+            if c.modifier.contains(Modifier::BOLD) {
+                f = f.to_ascii_uppercase();
+            }
+            let g = if c.bg == pal.lit {
+                'l'
+            } else if c.bg == pal.band {
+                'b'
+            } else if c.bg == pal.surface {
+                's'
+            } else if c.bg == Color::Reset {
+                '.'
+            } else {
+                '?'
+            };
+            codes.push(f);
+            codes.push(g);
+        }
+        text.push('\n');
+        codes.push('\n');
+    }
+    format!("{}\n{}", text, codes)
 }
 
-fn render(l: &Login, name: &str) {
+/// The card on a terminal of the box's 176 by 49 cells, where the login screen puts it.
+fn drawn(c: &Card, p: &spark_dialog::palette::Palette) -> Buffer {
+    let mut b = Buffer::empty(Rect::new(0, 0, 176, 49));
+    let (col, row) = card::place(176.0, 49.0, c.rows, 0.0);
+    spark_dialog::session::cells(c, p, &mut b, col as u16, row as u16);
+    b
+}
+
+fn render(c: &dyn Fn() -> Card, name: &str) {
     let mut grids = vec![];
     for pal in ["tokyonight-night", "solarized-light"] {
         let p = palette(pal);
-        let mut b = Buffer::empty(Rect::new(0, 0, 176, 49));
-        login_ui::draw(l, &p, CLOCK, &mut b);
+        let b = drawn(&c(), &p);
         if let Ok(dir) = std::env::var("RENDER_HTML") {
             std::fs::write(format!("{}/{}-{}.html", dir, name, pal), html(&b, &p, pal)).unwrap();
         }
-        let s = login_ui::snapshot(&b, &p);
+        let s = snapshot(&b, &p);
         assert!(!s.contains('?'), "{} in {}: a color that is no slot of the palette\n{}", name, pal, s);
         grids.push(s);
     }
@@ -251,147 +263,199 @@ fn render(l: &Login, name: &str) {
     assert_eq!(grids[0], want, "{} differs from {} (UPDATE_GOLDEN=1 after looking at it)", name, path);
 }
 
-#[test]
-fn login_typing_the_password() {
-    let mut l = base();
-    for c in "secret-pw".chars() {
+fn base() -> Login {
+    let mut l = Login::new("void", "Void Linux \u{b7} kernel 6.18.54", Some("ada"));
+    l.spark = Some(true);
+    l.can_restart = true;
+    l.can_shutdown = true;
+    l.open();
+    l.turn(ask("password", false));
+    l
+}
+
+fn typed(l: &mut Login, s: &str) {
+    for c in s.chars() {
         l.key(Key::Char(c));
     }
-    render(&l, "login");
+}
+
+#[test]
+fn login_typing_the_password() {
+    render(
+        &|| {
+            let mut l = base();
+            typed(&mut l, "secret-pw");
+            card::login(&l, CLOCK)
+        },
+        "login",
+    );
 }
 
 #[test]
 fn login_after_a_wrong_password() {
-    let mut l = base();
-    l.turn(Turn::Wrong, &[]);
-    assert!(matches!(l.note, Some(Note::Wrong(_))));
-    render(&l, "login-wrong");
+    render(
+        &|| {
+            let mut l = base();
+            typed(&mut l, "nope");
+            assert_eq!(l.key(Key::Enter), Some(Action::Answer));
+            let _ = l.take_answer();
+            assert_eq!(l.turn(Turn::Wrong), Some(Action::Begin), "asked again after a wrong answer");
+            assert!(matches!(l.note, Some(Note::Wrong(_))));
+            l.turn(ask("password", false));
+            card::login(&l, CLOCK)
+        },
+        "login-wrong",
+    );
 }
 
 #[test]
 fn login_shut_down_asks_for_yes() {
-    let mut l = base();
-    l.key(Key::F(12));
-    assert_eq!(l.view, View::Confirm(Power::Shutdown));
-    render(&l, "login-off");
+    render(
+        &|| {
+            let mut l = base();
+            l.key(Key::F(12));
+            assert_eq!(l.view, View::Confirm(Power::Shutdown));
+            typed(&mut l, "ye");
+            card::login(&l, CLOCK)
+        },
+        "login-off",
+    );
 }
 
 #[test]
 fn login_asks_the_account_s_second_question() {
-    let mut l = base();
-    for c in "pw".chars() {
-        l.key(Key::Char(c));
-    }
-    l.key(Key::Enter);
-    let _ = l.take_password();
-    let said = vec!["Your password expires in 3 days".to_string()];
-    assert!(!l.turn(
-        Turn::Ask {
-            prompt: "Verification code".into(),
-            shown: false
+    render(
+        &|| {
+            let mut l = base();
+            typed(&mut l, "pw");
+            l.key(Key::Enter);
+            let _ = l.take_answer();
+            assert_eq!(l.turn(Turn::Told("Your password expires in 3 days".into())), Some(Action::GoOn));
+            l.turn(ask("verification code", true));
+            typed(&mut l, "4242");
+            card::login(&l, CLOCK)
         },
-        &said
-    ));
-    assert_eq!(l.view, View::Ask);
-    for c in "4242".chars() {
-        l.key(Key::Char(c));
-    }
-    assert!(!l.takes_paste(), "a hidden answer takes no paste");
-    render(&l, "login-ask");
+        "login-ask",
+    );
 }
 
 #[test]
 fn login_with_no_desktop_and_no_spark() {
-    let mut l = base();
-    l.desktop = false;
-    l.spark = None;
-    l.can_restart = false;
-    render(&l, "login-shell");
+    render(
+        &|| {
+            let mut l = base();
+            l.desktop = false;
+            l.spark = None;
+            l.can_restart = false;
+            card::login(&l, CLOCK)
+        },
+        "login-shell",
+    );
 }
 
-/// The row of a drawn screen as text, one char a cell.
-fn row(b: &Buffer, y: u16) -> String {
-    (0..b.area.width).map(|x| b[(x, y)].symbol().chars().next().unwrap_or(' ')).collect()
+#[test]
+fn login_for_another_account_types_its_name() {
+    render(
+        &|| {
+            let mut l = base();
+            assert_eq!(l.key(Key::Tab), Some(Action::Cancel));
+            typed(&mut l, "sam");
+            card::login(&l, CLOCK)
+        },
+        "login-name",
+    );
 }
 
-/// Where `word` is drawn on the screen: its first cell.
-fn find(b: &Buffer, word: &str) -> (u16, u16) {
-    for y in 0..b.area.height {
-        if let Some(i) = row(b, y).find(word) {
-            return (row(b, y)[..i].chars().count() as u16, y);
-        }
-    }
-    panic!("{} is not on the screen", word);
+#[test]
+fn login_waits_for_a_security_key() {
+    render(
+        &|| {
+            let mut l = base();
+            l.turn(Turn::Told("Please touch the device.".into()));
+            card::login(&l, CLOCK)
+        },
+        "login-key",
+    );
+}
+
+#[test]
+fn lock_typing_the_password() {
+    render(
+        &|| {
+            let mut l = Lock::new("ada", "void", "Void Linux \u{b7} kernel 6.18.54");
+            for c in "secret".chars() {
+                l.key(Key::Char(c));
+            }
+            l.turn(ask("password", false));
+            card::lock(&l, CLOCK)
+        },
+        "lock",
+    );
+}
+
+#[test]
+fn lock_after_a_finger_asks_for_the_vault() {
+    render(
+        &|| {
+            let mut l = Lock::new("ada", "void", "Void Linux \u{b7} kernel 6.18.54");
+            l.touched();
+            l.turn(Turn::Told("Place your finger on the fingerprint reader".into()));
+            l.turn(Turn::Through);
+            l.vault(true);
+            card::lock(&l, CLOCK)
+        },
+        "lock-vault",
+    );
 }
 
 #[test]
 fn a_click_lands_on_what_is_drawn_there() {
     let p = palette("tokyonight-night");
-    let (w, h) = (176, 49);
     let mut l = base();
-    let mut b = Buffer::empty(Rect::new(0, 0, w, h));
-    login_ui::draw(&l, &p, CLOCK, &mut b);
-    let at = |b: &Buffer, l: &Login, word: &str| {
-        let (x, y) = find(b, word);
-        login_ui::spot(l, w, h, x, y)
+    let c = card::login(&l, CLOCK);
+    let b = drawn(&c, &p);
+    let (col, row) = card::place(176.0, 49.0, c.rows, 0.0);
+    let find = |b: &Buffer, word: &str| -> (f64, f64) {
+        for y in 0..b.area.height {
+            let r: String = (0..b.area.width).map(|x| b[(x, y)].symbol().chars().next().unwrap_or(' ')).collect();
+            if let Some(i) = r.find(word) {
+                return (r[..i].chars().count() as f64 - col, y as f64 - row);
+            }
+        }
+        panic!("{} is not on the screen", word);
     };
-    assert_eq!(at(&b, &l, "desktop"), Some(Spot::Pick(Session::Desktop)));
-    assert_eq!(at(&b, &l, "shell"), Some(Spot::Pick(Session::Shell)));
+    let at = |word: &str| {
+        let (x, y) = find(&b, word);
+        c.hit(x + 0.5, y + 0.5)
+    };
+    assert_eq!(at("desktop"), Some(Hit::Session(Session::Desktop)));
+    assert_eq!(at("shell"), Some(Hit::Session(Session::Shell)));
+    assert_eq!(at("ada"), Some(Hit::Name), "the account's name: another account");
+    assert_eq!(at(" Tab "), Some(Hit::Key(Key::Tab)));
+    assert_eq!(at(" F11 "), Some(Hit::Key(Key::F(11))));
+    assert_eq!(at("shut down"), Some(Hit::Key(Key::F(12))), "the words go with their chip");
+    assert_eq!(at("void"), None, "the machine's name is no target");
+    assert_eq!(c.hit(-3.0, 2.0), None, "the wallpaper is no target");
+    l.session = Session::Shell;
+    let b = drawn(&card::login(&l, CLOCK), &p);
     let (x, y) = find(&b, "shell");
-    assert_eq!(login_ui::spot(&l, w, h, x - 2, y), Some(Spot::Pick(Session::Shell)), "the sign picks it too");
-    assert_eq!(login_ui::spot(&l, w, h, x + 5, y), None, "past the name");
-    assert_eq!(at(&b, &l, "session"), Some(Spot::Focus(Field::Session)));
-    assert_eq!(at(&b, &l, "user"), Some(Spot::Focus(Field::User)));
-    let (x, y) = find(&b, "ada");
-    assert_eq!(login_ui::spot(&l, w, h, x + 20, y), Some(Spot::Focus(Field::User)), "the field's empty cells");
-    assert_eq!(at(&b, &l, "password"), Some(Spot::Focus(Field::Password)));
-    assert_eq!(at(&b, &l, " Tab "), Some(Spot::Press(Key::Tab)));
-    let (x, y) = find(&b, "Enter  log in");
-    assert_eq!(
-        login_ui::spot(&l, w, h, x + 9, y),
-        Some(Spot::Press(Key::Enter)),
-        "the words go with their chip"
-    );
-    assert_eq!(at(&b, &l, "log in"), None, "the title is no target");
-    assert_eq!(at(&b, &l, " F11 "), Some(Spot::Press(Key::F(11))));
-    assert_eq!(at(&b, &l, "shut down"), Some(Spot::Press(Key::F(12))));
-    assert_eq!(at(&b, &l, "void"), None, "the machine's name is no target");
-    assert_eq!(login_ui::spot(&l, w, h, 120, 20), None, "the wallpaper is no target");
-
-    let s = at(&b, &l, "shell").unwrap();
-    l.click(s);
-    login_ui::draw(&l, &p, CLOCK, &mut b);
-    let (x, y) = find(&b, "shell");
-    assert_eq!(b[(x - 2, y)].fg, p.accent, "the click lit shell's sign");
-
-    l.key(Key::F(12));
-    let mut b = Buffer::empty(Rect::new(0, 0, w, h));
-    login_ui::draw(&l, &p, CLOCK, &mut b);
-    assert_eq!(at(&b, &l, " Esc "), Some(Spot::Press(Key::Esc)));
-    assert_eq!(at(&b, &l, "confirm"), None, "the confirm view has its one field");
-    assert_eq!(at(&b, &l, " F11 "), Some(Spot::Press(Key::F(11))));
+    assert_eq!(b[((x + col) as u16 - 2, (y + row) as u16)].fg, p.accent, "the chosen session's sign is lit");
 }
 
 #[test]
-fn login_in_a_window_fills_its_height_and_nothing_right_of_the_strip() {
+fn the_card_in_a_window_stays_in_its_box() {
     use spark_dialog::draw::{Cell, Step};
-    let mut l = Login::new("box", "Void Linux");
-    l.can_restart = true;
     let p = palette("tokyonight-night");
     let cell = Cell { w: 12.0, h: 23.0 };
-    // 1080 pixels are 46 rows of 23 and 22 pixels more: the strip's ground covers them too
-    let steps = login_ui::steps(&l, &p, CLOCK, cell, 1080.0);
-    assert_eq!(login_ui::rows_in(1080.0, cell), 46);
-    assert!(matches!(steps[0], Step::Fill { x, y, w, h, .. } if (x, y, w, h) == (0.0, 0.0, 58.0 * 12.0, 1080.0)));
+    let c = card::login(&base(), CLOCK);
+    let steps = spark_dialog::session::steps(&c, &p, cell, 600.0, 200.0);
+    let (w, h) = (card::WIDTH * cell.w, c.rows * cell.h);
     for s in &steps {
-        let (x, w) = match s {
-            Step::Fill { x, w, .. } | Step::Under { x, w, .. } => (*x, *w),
-            Step::Symbol { x, cells, .. } => (*x, *cells as f64 * cell.w),
-            _ => (0.0, 0.0),
-        };
-        assert!(x >= 0.0 && x + w <= 58.0 * 12.0, "{s:?} is right of the strip");
+        if let Step::Fill { x, y, w: fw, h: fh, .. } = s {
+            assert!(
+                *x >= 600.0 && x + fw <= 600.0 + w + 0.5 && *y >= 200.0 && y + fh <= 200.0 + h + 0.5,
+                "{s:?} leaves the card"
+            );
+        }
     }
-    // a window of no height is one row, and draws
-    assert_eq!(login_ui::rows_in(0.0, cell), 1);
-    assert!(!login_ui::steps(&l, &p, CLOCK, cell, 0.0).is_empty());
 }

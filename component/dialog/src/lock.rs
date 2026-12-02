@@ -6,16 +6,19 @@
 //! forks: the caller's process ends with 0, which is the proof that the
 //! session is locked, and the lock goes on in the child.
 //!
-//! Every screen gets a surface with its wallpaper and the strip
-//! (lock/ui.rs); the keys, a pointer's clicks and a finger's taps on any of
-//! them type into the one password field.
+//! At rest every screen shows its wallpaper and the lock's sign. A key, a
+//! click or a touch brings the session's card (component/session) on every
+//! screen, and with it a talk with PAM, which leads: the card asks what PAM
+//! asks and waits where it waits. PAM runs in a worker of its own
+//! (`spark-dialog pam`), so a wait for a device ends when the person steps
+//! back, and a module that crashes takes the worker, not the lock. A touch
+//! brings the secure keyboard, in its own panel at the foot: the card never
+//! moves for it.
 
-use crate::auth::Turn;
 use crate::draw::{Pic, Rgb, Step};
 use crate::input;
-use crate::lock::ui::{self, Hit, Layout};
-use crate::lock::{Action, Lock};
-use crate::login::key_of;
+use crate::keypad::{self, Panel};
+use crate::login::{key_of, Key};
 use crate::paint::{self, Font, Lib, Pixels};
 use crate::palette::Palette;
 use crate::secret::Secret;
@@ -37,8 +40,14 @@ use smithay_client_toolkit::session_lock::{SessionLock, SessionLockHandler, Sess
 use smithay_client_toolkit::shm::slot::SlotPool;
 use smithay_client_toolkit::shm::{Shm, ShmHandler};
 use smithay_client_toolkit::{delegate_dispatch2, delegate_registry, registry_handlers};
+use spark_session::auth::Turn;
+use spark_session::card::{self, Card, Hit, Sign};
+use spark_session::greetd::Talk;
+use spark_session::lock::{Action, Lock, Stage};
+use std::io::{Read, Write};
+use std::process::{Child, Command, Stdio};
 use std::sync::{mpsc, Arc};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 use wayland_client::globals::registry_queue_init;
 use wayland_client::protocol::wl_keyboard::{self, KeyState, WlKeyboard};
 use wayland_client::protocol::wl_output::{Transform, WlOutput};
@@ -52,19 +61,27 @@ use wayland_client::{Connection, QueueHandle, WEnum};
 const USAGE: &str = "spark-dialog lock -- the session's lock, on the compositor's session lock
 
   spark-dialog lock [--font FONT] [--picture FILE] [--picture SCREEN=FILE]
-                    [--ground RRGGBB] [--service NAME] [--stay]
+                    [--ground RRGGBB] [--service NAME] [--vault FILE] [--stay]
 
 Exits 0 once the session is locked (the lock goes on in its own process),
 1 when the compositor refused (another lock holds the session), 2 on a
 bad option, 3 when there is no compositor with a session lock. --stay
 keeps the lock in this process: it exits 0 when the person unlocked.
 --picture is a PNG, the screens' ground; SCREEN=FILE one screen's own.
-The palette is the environment's HEX_* and PANEL_* colors.
+--vault is spark-shell's vault.py: when PAM let the person through with
+no password (a finger, a key), the card asks for the vault's. The palette
+is the environment's HEX_* and PANEL_* colors.
 ";
 
 const BTN_LEFT: u32 = 0x110;
 /// The PAM service spark-shell writes for the lock.
 pub const SERVICE: &str = "spark-shell-lock";
+/// The keyboard's action key.
+const ENTER: &str = "unlock";
+/// A card nobody uses goes back to rest after this, its talk and what was typed with it.
+const CARD_IDLE: Duration = Duration::from_secs(60);
+/// The vault's helper gets this long to answer.
+const VAULT_WAIT: Duration = Duration::from_secs(10);
 
 #[derive(Debug, PartialEq)]
 pub struct Args {
@@ -73,6 +90,7 @@ pub struct Args {
     pub pictures: Vec<(Option<String>, String)>,
     pub ground: Option<Rgb>,
     pub service: String,
+    pub vault: Option<String>,
     pub stay: bool,
 }
 
@@ -82,6 +100,7 @@ pub fn args(v: &[String]) -> Result<Args, String> {
         pictures: vec![],
         ground: None,
         service: SERVICE.into(),
+        vault: None,
         stay: false,
     };
     let mut it = v.iter();
@@ -109,10 +128,17 @@ pub fn args(v: &[String]) -> Result<Args, String> {
             }
             "--service" => {
                 let s = val()?;
-                if s.is_empty() || !s.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+                if !spark_session::pam::service_ok(&s) {
                     return Err(format!("{s}: a service is a PAM file's name"));
                 }
                 a.service = s;
+            }
+            "--vault" => {
+                let f = val()?;
+                if !f.starts_with('/') || f.chars().any(char::is_control) {
+                    return Err(format!("{f}: the vault's helper is an absolute path"));
+                }
+                a.vault = Some(f);
             }
             "--stay" => a.stay = true,
             "-h" | "--help" => return Err(String::new()),
@@ -122,12 +148,71 @@ pub fn args(v: &[String]) -> Result<Args, String> {
     Ok(a)
 }
 
+/// `spark-dialog pam --service NAME`: the lock's PAM worker. One check of this process's own account, told in
+/// greetd's messages on stdin and stdout (spark_session::pam::serve). The lock starts it; nothing else needs it.
+pub fn worker() -> ! {
+    let v: Vec<String> = std::env::args().skip(2).collect();
+    let service = match v.as_slice() {
+        [o, s] if o == "--service" && spark_session::pam::service_ok(s) => s.clone(),
+        _ => {
+            eprintln!("spark-dialog pam --service NAME -- the lock's PAM worker, which the lock starts");
+            std::process::exit(2);
+        }
+    };
+    let code = spark_session::pam::serve(&mut std::io::stdin().lock(), &mut std::io::stdout().lock(), &service, None);
+    std::process::exit(code)
+}
+
 /// What the other threads hand the lock's loop.
 enum Ev {
-    /// PAM's next turn, with what it said on the way.
-    Turn(Turn, Vec<String>),
+    /// PAM's next turn, from the talk of this number.
+    Turn(u64, Turn),
     /// A picture read: its screen's name (None: every screen's), or nothing when the file is no PNG this can read.
     Picture(Option<String>, Option<Arc<Image>>),
+    /// The vault's state after PAM let the person through: closed or not.
+    Vault(bool),
+    /// The vault's password tried: open or not.
+    Opened(bool),
+}
+
+/// What the talk's thread is told: an answer, go on after a message, or end.
+enum Reply {
+    Answer(Secret),
+    GoOn,
+}
+
+/// The worker's two pipes, as one stream for the talk.
+struct Pipes {
+    from: std::process::ChildStdout,
+    to: std::process::ChildStdin,
+}
+
+impl Read for Pipes {
+    fn read(&mut self, b: &mut [u8]) -> std::io::Result<usize> {
+        self.from.read(b)
+    }
+}
+
+impl Write for Pipes {
+    fn write(&mut self, b: &[u8]) -> std::io::Result<usize> {
+        self.to.write(b)
+    }
+    fn flush(&mut self) -> std::io::Result<()> {
+        self.to.flush()
+    }
+}
+
+/// The talk on now: its number, its worker, where the person's side of it goes.
+struct Worker {
+    child: Child,
+    reply: mpsc::Sender<Reply>,
+}
+
+/// What a screen shows now, for a tap on it: the card's corner and the card, the keyboard's panel.
+#[derive(Default)]
+struct Layout {
+    card: Option<(f64, f64, Card)>,
+    panel: Option<Panel>,
 }
 
 /// One screen's surface.
@@ -163,8 +248,6 @@ struct State {
     keyboard: Option<WlKeyboard>,
     pointer: Option<WlPointer>,
     touch: Option<WlTouch>,
-    /// Where the pointer is: its surface and pixel.
-    at: Option<(WlSurface, f64, f64)>,
     /// A finger down: its id, surface and pixel. It acts when it lifts.
     finger: Option<(i32, WlSurface, f64, f64)>,
     model: Lock,
@@ -173,8 +256,11 @@ struct State {
     picture: Option<Arc<Image>>,
     own: Vec<(String, Arc<Image>)>,
     tx: Sender<Ev>,
-    /// Where the person's answers to PAM's questions go (None: they stepped back).
-    reply: Option<mpsc::Sender<Option<Secret>>>,
+    /// The talk on now, and the number of the last one begun: a turn from an older talk is dropped.
+    worker: Option<Worker>,
+    talk: u64,
+    /// When a key, a click or a touch last came: a card left alone goes back to rest.
+    used: Instant,
     conn: Connection,
     qh: QueueHandle<State>,
     forked: bool,
@@ -203,18 +289,64 @@ fn cover(img: &Image, w: u32, h: u32) -> Image {
     cut.resized(w, h)
 }
 
-impl State {
-    /// The user this process runs as.
-    fn user() -> String {
-        unsafe {
-            let pw = libc::getpwuid(libc::getuid());
-            if pw.is_null() || (*pw).pw_name.is_null() {
-                return String::new();
+/// A helper run with what it reads on stdin, given `wait` to end: its stdout's first line and whether it ended with
+/// 0, or None when it did not run or ran out of time (and was ended).
+fn helper(argv: &[&str], input: Option<Secret>, wait: Duration) -> Option<(String, bool)> {
+    let (cmd, rest) = argv.split_first()?;
+    let mut child = Command::new(cmd)
+        .args(rest)
+        .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    if let (Some(mut i), Some(s)) = (child.stdin.take(), input) {
+        let _ = i.write_all(s.expose());
+        // the pipe closes as `i` goes: the helper reads to its end
+    }
+    let start = Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => {
+                let mut out = String::new();
+                if let Some(mut o) = child.stdout.take() {
+                    let _ = o.by_ref().take(256).read_to_string(&mut out);
+                }
+                return Some((out.lines().next().unwrap_or("").trim().to_string(), status.success()));
             }
-            std::ffi::CStr::from_ptr((*pw).pw_name).to_string_lossy().into_owned()
+            Ok(None) if start.elapsed() < wait => std::thread::sleep(Duration::from_millis(20)),
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                return None;
+            }
         }
     }
+}
 
+/// What a screen `w` by `h` pixels shows over its picture now, and where its parts stand: at rest the lock's sign,
+/// else the card, and the keyboard's panel while it shows.
+fn face(model: &Lock, pal: &Palette, clock: &str, w: f64, h: f64, cell: crate::draw::Cell) -> (Vec<Step>, Layout) {
+    let mut out = vec![];
+    let mut layout = Layout::default();
+    if model.stage == Stage::Rest {
+        let (x, y, side) = card::rest_sign(w, h, cell.h);
+        out.push(crate::session::sign(Sign::Lock, x, y, side, rgb(pal.fg, [0xee; 3])));
+        return (out, layout);
+    }
+    let c = card::lock(model, clock);
+    let (x, y) = crate::session::corner(w, h, cell, c.rows);
+    out.extend(crate::session::steps(&c, pal, cell, x, y));
+    if model.keypad.shown {
+        let p = crate::session::panel(w, h, cell, x);
+        out.extend(keypad::panel_steps(model.keypad, ENTER, pal, cell, &p));
+        layout.panel = Some(p);
+    }
+    layout.card = Some((x, y, c));
+    (out, layout)
+}
+
+impl State {
     fn screen_of(&self, s: &WlSurface) -> Option<usize> {
         self.screens.iter().position(|x| x.surface.wl_surface() == s)
     }
@@ -246,12 +378,15 @@ impl State {
     }
 
     fn draw(&mut self, i: usize) {
-        let (Some(lib), Some(font)) = (&self.lib, &self.font) else { return };
-        let s = &mut self.screens[i];
-        let (w, h) = s.size;
+        let Some(cell) = self.font.as_ref().map(|f| f.cell) else { return };
+        let (w, h) = self.screens[i].size;
         if w == 0 || h == 0 {
             return;
         }
+        let (face, layout) = face(&self.model, &self.pal, &self.clock, w as f64, h as f64, cell);
+        let (Some(lib), Some(font)) = (&self.lib, &self.font) else { return };
+        let s = &mut self.screens[i];
+        s.layout = layout;
         let scale = s.scale.max(1);
         let (bw, bh) = (w as i32 * scale, h as i32 * scale);
         let own = s.name.as_ref().and_then(|n| self.own.iter().find(|(m, _)| m == n)).map(|(_, p)| p.clone());
@@ -276,9 +411,7 @@ impl State {
                 pic: pic.clone(),
             });
         }
-        let (strip, layout) = ui::main(&self.model, &self.pal, font.cell, h as f64, &self.clock);
-        steps.extend(strip);
-        s.layout = layout;
+        steps.extend(face);
         let pool = match &mut self.pool {
             Some(p) => p,
             None => {
@@ -307,68 +440,184 @@ impl State {
         }
     }
 
+    /// A talk with PAM begun in a worker of its own; the one before it ends first.
+    fn begin_talk(&mut self) {
+        self.end_talk();
+        self.talk += 1;
+        let number = self.talk;
+        // this program by its own path, so the worker shows as spark-dialog; a replaced file only by /proc/self/exe
+        let exe = std::env::current_exe().ok().filter(|p| p.exists()).unwrap_or_else(|| "/proc/self/exe".into());
+        let spawned = Command::new(exe)
+            .args(["pam", "--service", &self.a.service])
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn();
+        let mut child = match spawned {
+            Ok(c) => c,
+            Err(e) => {
+                let a = self.model.turn(Turn::Failed(format!("the check did not start: {e}")));
+                self.act(a);
+                return;
+            }
+        };
+        let (Some(to), Some(from)) = (child.stdin.take(), child.stdout.take()) else {
+            let _ = child.kill();
+            let _ = child.wait();
+            return;
+        };
+        let (reply, replies) = mpsc::channel::<Reply>();
+        let tx = self.tx.clone();
+        let user = self.model.user.clone();
+        let spawned = std::thread::Builder::new().name("pam".into()).spawn(move || {
+            let (mut talk, mut turn) = Talk::begin(Pipes { from, to }, "the check", &user);
+            loop {
+                let more = matches!(turn, Turn::Ask { .. } | Turn::Told(_));
+                if tx.send(Ev::Turn(number, turn)).is_err() || !more {
+                    return;
+                }
+                turn = match replies.recv() {
+                    Ok(Reply::Answer(s)) => talk.answer(&s),
+                    Ok(Reply::GoOn) => talk.go_on(),
+                    // the lock ended the talk: the worker goes with it
+                    Err(_) => return,
+                };
+            }
+        });
+        if spawned.is_err() {
+            let _ = child.kill();
+            let _ = child.wait();
+            let a = self.model.turn(Turn::Failed("no thread for the check".into()));
+            self.act(a);
+            return;
+        }
+        self.worker = Some(Worker { child, reply });
+    }
+
+    /// The talk on now ended: its worker too, a wait for a device with it.
+    fn end_talk(&mut self) {
+        if let Some(mut w) = self.worker.take() {
+            drop(w.reply);
+            let _ = w.child.kill();
+            let _ = w.child.wait();
+        }
+    }
+
+    fn tell(&mut self, r: Reply) {
+        if let Some(w) = &self.worker {
+            let _ = w.reply.send(r);
+        }
+    }
+
+    /// PAM let the person through: is the vault open? (none at all, or no answer in time: the lock lets go)
+    fn ask_vault(&mut self) {
+        let Some(v) = self.a.vault.clone() else {
+            let a = self.model.vault(false);
+            self.act(a);
+            return;
+        };
+        let tx = self.tx.clone();
+        std::thread::spawn(move || {
+            let closed = helper(&["python3", "-I", &v, "state"], None, VAULT_WAIT).is_some_and(|(out, ok)| ok && out == "locked");
+            let _ = tx.send(Ev::Vault(closed));
+        });
+    }
+
+    fn open_vault(&mut self, s: Secret) {
+        let Some(v) = self.a.vault.clone() else {
+            let a = self.model.vault_opened(true);
+            self.act(a);
+            return;
+        };
+        let tx = self.tx.clone();
+        std::thread::spawn(move || {
+            let ok = helper(&["python3", "-I", &v, "unlock"], Some(s), VAULT_WAIT).is_some_and(|(_, ok)| ok);
+            let _ = tx.send(Ev::Opened(ok));
+        });
+    }
+
     /// What the model asks for, run.
     fn act(&mut self, a: Option<Action>) {
         match a {
             None => {}
-            Some(Action::Unlock) => {
-                let pass = self.model.take_password();
-                let (reply, replies) = mpsc::channel::<Option<Secret>>();
-                self.reply = Some(reply);
-                let tx = self.tx.clone();
-                let (service, user) = (self.a.service.clone(), self.model.user.clone());
-                let spawned = std::thread::Builder::new().name("pam".into()).spawn(move || {
-                    let mut ask = |t: Turn, said: Vec<String>| -> Option<Secret> {
-                        tx.send(Ev::Turn(t, said)).ok()?;
-                        replies.recv().ok().flatten()
-                    };
-                    let (t, said) = crate::pam::authenticate(&service, &user, pass, None, &mut ask);
-                    let _ = tx.send(Ev::Turn(t, said));
-                });
-                if spawned.is_err() {
-                    self.model.turn(Turn::Failed("no thread for the check".into()), &[]);
-                }
-            }
+            Some(Action::Begin) => self.begin_talk(),
             Some(Action::Answer) => {
-                let a = self.model.take_answer();
-                if let Some(r) = &self.reply {
-                    let _ = r.send(Some(a));
-                }
+                let s = self.model.take_answer();
+                self.tell(Reply::Answer(s));
             }
-            Some(Action::Cancel) => {
-                if let Some(r) = &self.reply {
-                    let _ = r.send(None);
+            Some(Action::GoOn) => self.tell(Reply::GoOn),
+            Some(Action::Rest) => self.end_talk(),
+            Some(Action::Through) => {
+                self.end_talk();
+                self.ask_vault();
+            }
+            Some(Action::OpenVault) => {
+                let s = self.model.take_answer();
+                self.open_vault(s);
+            }
+            Some(Action::Unlock) => {
+                self.end_talk();
+                if let Some(l) = &self.lock {
+                    l.unlock();
                 }
+                let _ = self.conn.roundtrip();
+                self.done = Some(0);
+                return;
             }
         }
         self.draw_all();
     }
 
-    /// A click or a tap at (x, y) of a screen's surface.
-    fn tap(&mut self, s: &WlSurface, x: f64, y: f64) {
+    /// A click (`finger` false) or a tap at (x, y) of a screen's surface.
+    fn tap(&mut self, s: &WlSurface, x: f64, y: f64, finger: bool) {
+        self.used = Instant::now();
         let Some(i) = self.screen_of(s) else { return };
-        let hit = ui::hit(&self.model, &self.screens[i].layout, x, y);
-        let a = match hit {
-            Some(Hit::Pad(p)) => self.model.press(p),
-            Some(Hit::Key(k)) => self.model.key(k),
-            // a click or a tap on the field brings the keypad
-            Some(Hit::Field) => {
-                self.model.touched();
-                None
+        if self.model.stage == Stage::Rest {
+            // a click wakes the card and types nothing; a finger brings the keyboard too
+            let a = if finger { self.model.touched() } else { self.model.key(Key::Esc) };
+            self.act(a);
+            return;
+        }
+        let Some(cell) = self.font.as_ref().map(|f| f.cell) else { return };
+        let lay = &self.screens[i].layout;
+        if let Some(p) = lay.panel {
+            if let Some(k) = keypad::hit(self.model.keypad.layer, ENTER, p.keys.0, p.keys.1, x, y) {
+                let a = self.model.press(k);
+                self.act(a);
+                self.draw_all();
+                return;
             }
-            None => None,
+            if x >= p.x && x < p.x + p.w && y >= p.y {
+                return;
+            }
+        }
+        let hit = lay.card.as_ref().and_then(|(cx, cy, c)| c.hit((x - cx) / cell.w, (y - cy) / cell.h));
+        let a = match hit {
+            Some(Hit::Key(k)) => self.model.key(k),
+            Some(Hit::Field) if finger => self.model.touched(),
+            _ => None,
         };
         self.act(a);
+        self.draw_all();
     }
 
     fn key_down(&mut self, evdev: u32) {
+        self.used = Instant::now();
         let Some(sym) = self.kb.sym(evdev) else { return };
+        // a key of the keyboard: the panel of the on-screen one goes
+        let had = self.model.keypad.shown;
+        self.model.typed();
         let mut acts = vec![];
         match self.kb.compose(sym) {
-            Composed::Held => return,
+            Composed::Held => {
+                if had {
+                    self.draw_all();
+                }
+                return;
+            }
             Composed::Text(text) => {
                 for c in text.chars().filter(|c| !c.is_control()) {
-                    acts.push(self.model.key(crate::login::Key::Char(c)));
+                    acts.push(self.model.key(Key::Char(c)));
                 }
             }
             Composed::Key => {
@@ -379,6 +628,25 @@ impl State {
         }
         for a in acts {
             self.act(a);
+        }
+        self.draw_all();
+    }
+
+    /// A second went by: the clock, and a card left alone goes back to rest.
+    fn tick(&mut self) {
+        let mut news = false;
+        let now = crate::machine::clock();
+        if now != self.clock {
+            self.clock = now;
+            news = true;
+        }
+        if self.model.stage == Stage::Card && self.used.elapsed() >= CARD_IDLE {
+            let a = self.model.rest();
+            news |= a.is_some();
+            self.act(a);
+        }
+        if news {
+            self.draw_all();
         }
     }
 
@@ -464,7 +732,7 @@ pub fn main() -> ! {
     let (tx, rx) = channel::<Ev>();
     let pal = Palette::from_env();
     let ground = a.ground.unwrap_or_else(|| rgb(pal.surface, [0x1f; 3]));
-    let user = State::user();
+    let user = spark_session::pam::own_user();
     let mut state = State {
         registry: RegistryState::new(&globals),
         outputs: OutputState::new(&globals, &qh),
@@ -485,14 +753,15 @@ pub fn main() -> ! {
         keyboard: None,
         pointer: None,
         touch: None,
-        at: None,
         finger: None,
         model: Lock::new(&user, &crate::machine::host(), &crate::machine::distro()),
         clock: crate::machine::clock(),
         picture: None,
         own: vec![],
         tx,
-        reply: None,
+        worker: None,
+        talk: 0,
+        used: Instant::now(),
         conn: conn.clone(),
         qh: qh.clone(),
         forked: false,
@@ -505,19 +774,27 @@ pub fn main() -> ! {
         .insert_source(rx, |m, _, s: &mut State| {
             let Msg::Msg(e) = m else { return };
             match e {
-                Ev::Turn(t, said) => {
-                    let ends = !matches!(t, Turn::Ask { .. });
-                    if ends {
-                        s.reply = None;
-                    }
-                    if s.model.turn(t, &said) {
-                        if let Some(l) = &s.lock {
-                            l.unlock();
-                        }
-                        let _ = s.conn.roundtrip();
-                        s.done = Some(0);
+                Ev::Turn(n, t) => {
+                    // a turn of a talk that was ended since: dropped
+                    if n != s.talk || s.worker.is_none() {
                         return;
                     }
+                    if !matches!(t, Turn::Ask { .. } | Turn::Told(_)) {
+                        // the worker said its last: it ends
+                        s.end_talk();
+                    }
+                    let a = s.model.turn(t);
+                    s.act(a);
+                    s.draw_all();
+                }
+                Ev::Vault(closed) => {
+                    let a = s.model.vault(closed);
+                    s.act(a);
+                    s.draw_all();
+                }
+                Ev::Opened(ok) => {
+                    let a = s.model.vault_opened(ok);
+                    s.act(a);
                     s.draw_all();
                 }
                 Ev::Picture(screen, img) => {
@@ -536,12 +813,8 @@ pub fn main() -> ! {
         .is_ok()
         && handle
             .insert_source(Timer::from_duration(Duration::from_secs(1)), |_, _, s: &mut State| {
-                let now = crate::machine::clock();
-                if now != s.clock {
-                    s.clock = now;
-                    s.draw_all();
-                }
-                TimeoutAction::ToDuration(Duration::from_secs(5))
+                s.tick();
+                TimeoutAction::ToDuration(Duration::from_secs(1))
             })
             .is_ok()
         && WaylandSource::new(conn, queue).insert(handle.clone()).is_ok();
@@ -550,10 +823,12 @@ pub fn main() -> ! {
     }
     loop {
         if event_loop.dispatch(None, &mut state).is_err() {
+            state.end_talk();
             // the compositor is gone: a session it ended is no session to keep locked
             std::process::exit(if state.forked { 0 } else { 1 });
         }
         if let Some(code) = state.done {
+            state.end_talk();
             std::process::exit(code);
         }
     }
@@ -642,11 +917,8 @@ impl PointerHandler for State {
     fn pointer_frame(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlPointer, events: &[PointerEvent]) {
         for e in events {
             let (x, y) = e.position;
-            match e.kind {
-                PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => self.at = Some((e.surface.clone(), x, y)),
-                PointerEventKind::Leave { .. } => self.at = None,
-                PointerEventKind::Press { button: BTN_LEFT, .. } => self.tap(&e.surface.clone(), x, y),
-                _ => {}
+            if let PointerEventKind::Press { button: BTN_LEFT, .. } = e.kind {
+                self.tap(&e.surface.clone(), x, y, false);
             }
         }
     }
@@ -654,10 +926,12 @@ impl PointerHandler for State {
 
 impl TouchHandler for State {
     fn down(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlTouch, _: u32, _: u32, surface: WlSurface, id: i32, p: (f64, f64)) {
-        if !self.model.keypad.shown {
-            // a finger asks for the keypad: it comes up, and this touch types nothing
-            self.model.touched();
+        self.used = Instant::now();
+        if self.model.stage == Stage::Rest || !self.model.keypad.shown {
+            // a finger asks for the card and the keyboard: they come, and this touch types nothing
+            let a = self.model.touched();
             self.finger = None;
+            self.act(a);
             self.draw_all();
             return;
         }
@@ -666,7 +940,7 @@ impl TouchHandler for State {
     fn up(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlTouch, _: u32, _: u32, id: i32) {
         if let Some((fid, surface, x, y)) = self.finger.take() {
             if fid == id {
-                self.tap(&surface, x, y);
+                self.tap(&surface, x, y, true);
             }
         }
     }
@@ -735,7 +1009,7 @@ mod tests {
     }
 
     #[test]
-    fn the_options_name_the_pictures_the_ground_and_the_service() {
+    fn the_options_name_the_pictures_the_ground_the_service_and_the_vault() {
         let a = args(&v(&[
             "--font",
             "Monaspace Krypton 12",
@@ -745,6 +1019,8 @@ mod tests {
             "DP-1=/p.png",
             "--ground",
             "0c1814",
+            "--vault",
+            "/repo/lib/vault.py",
             "--stay",
         ]))
         .unwrap();
@@ -752,8 +1028,10 @@ mod tests {
         assert_eq!(a.pictures, vec![(None, "/w.png".into()), (Some("DP-1".into()), "/p.png".into())]);
         assert_eq!(a.ground, Some([0x0c, 0x18, 0x14]));
         assert_eq!(a.service, SERVICE);
+        assert_eq!(a.vault.as_deref(), Some("/repo/lib/vault.py"));
         assert!(a.stay);
         assert!(args(&v(&["--service", "../etc/passwd"])).is_err());
+        assert!(args(&v(&["--vault", "vault.py"])).is_err(), "the helper is an absolute path");
         assert!(args(&v(&["--ground", "nope"])).is_err());
         assert!(args(&v(&["--what"])).is_err());
         assert_eq!(args(&v(&["-h"])).unwrap_err(), "");
@@ -771,5 +1049,126 @@ mod tests {
         assert_eq!((c.w, c.h), (2, 2));
         assert_eq!(c.pixel(0, 0), [255, 0, 0, 255]);
         assert_eq!(c.pixel(1, 0), [0, 0, 255, 255]);
+    }
+
+    /// Pictures of the lock and the login screen as the painter draws them, over the login screen's wallpaper, at
+    /// 1920 by 1080: for a person to look at. SESSION_PICTURES=DIR writes them; without it nothing runs.
+    #[test]
+    fn pictures_of_the_session() {
+        use spark_session::auth::Turn;
+        use spark_session::login::Login;
+        let Ok(dir) = std::env::var("SESSION_PICTURES") else { return };
+        let lib = Lib::open().expect("cairo and pango");
+        let font = Font::new(&lib, "Monaspace Krypton 12", 1.0).expect("the font");
+        let cell = font.cell;
+        let t = [
+            ("HEX_FG", "c4e4cb"),
+            ("HEX_ACCENT", "7beba2"),
+            ("PANEL_MUTED", "a3c0ab"),
+            ("PANEL_BG", "1c2a24"),
+            ("PANEL_HI", "2d3c34"),
+            ("HEX_ANSI_1", "ef8b7c"),
+            ("HEX_ANSI_2", "78c991"),
+        ];
+        let pal = Palette::from(|k| t.iter().find(|(a, _)| *a == k).map(|(_, v)| v.to_string()));
+        let wall = decode(&std::fs::read("/etc/spark-shell/login/wallpaper").expect("the login wallpaper")).expect("a png");
+        let pic = Arc::new(Pic::of(&cover(&wall, 1920, 1080)));
+        let (w, h) = (1920.0, 1080.0);
+        let clock = "Tuesday, December 1 \u{b7} 09:41";
+        let shot = |name: &str, steps: Vec<Step>| {
+            let mut all = vec![Step::Picture {
+                x: 0.0,
+                y: 0.0,
+                scale: 1.0,
+                pic: pic.clone(),
+            }];
+            all.extend(steps);
+            assert!(paint::png(&lib, &font, 1920, 1080, &all, &format!("{dir}/{name}.png")));
+        };
+        let ask = |p: &str| Turn::Ask {
+            prompt: p.into(),
+            shown: false,
+        };
+        let new = || Lock::new("ada", "void", "Void Linux \u{b7} kernel 6.18.64");
+        let mut l = new();
+        shot("lock-1-rest", face(&l, &pal, clock, w, h, cell).0);
+        for c in "secret-pw".chars() {
+            l.key(Key::Char(c));
+        }
+        l.turn(ask("password"));
+        shot("lock-2-card", face(&l, &pal, clock, w, h, cell).0);
+        l.touched();
+        shot("lock-3-touch", face(&l, &pal, clock, w, h, cell).0);
+        let mut p = new();
+        p.touched();
+        p.turn(ask("smart card PIN"));
+        p.press(keypad::Press::Char('4'));
+        shot("lock-4-pin", face(&p, &pal, clock, w, h, cell).0);
+        let mut f = new();
+        f.key(Key::Esc);
+        f.turn(Turn::Told("Place your finger on the fingerprint reader".into()));
+        shot("lock-5-finger", face(&f, &pal, clock, w, h, cell).0);
+        f.turn(Turn::Through);
+        f.vault(true);
+        shot("lock-6-vault", face(&f, &pal, clock, w, h, cell).0);
+        let mut wr = new();
+        wr.key(Key::Char('x'));
+        wr.turn(ask("password"));
+        wr.key(Key::Enter);
+        wr.turn(Turn::Wrong);
+        wr.turn(ask("password"));
+        shot("lock-7-wrong", face(&wr, &pal, clock, w, h, cell).0);
+        let login = |l: &Login| {
+            let c = card::login(l, clock);
+            let (x, y) = crate::session::corner(w, h, cell, c.rows);
+            let mut s = crate::session::steps(&c, &pal, cell, x, y);
+            if l.keypad.shown {
+                let p = crate::session::panel(w, h, cell, x);
+                s.extend(keypad::panel_steps(l.keypad, "enter", &pal, cell, &p));
+            }
+            s
+        };
+        let mut g = Login::new("void", "Void Linux \u{b7} kernel 6.18.64", Some("ada"));
+        g.spark = Some(true);
+        g.can_restart = true;
+        g.can_shutdown = true;
+        g.open();
+        g.turn(ask("password"));
+        for c in "secret".chars() {
+            g.key(Key::Char(c));
+        }
+        shot("login-1-card", login(&g));
+        g.touched();
+        shot("login-2-touch", login(&g));
+        g.typed();
+        g.another();
+        for c in "sam".chars() {
+            g.key(Key::Char(c));
+        }
+        shot("login-3-another", login(&g));
+        let mut k = Login::new("void", "Void Linux \u{b7} kernel 6.18.64", Some("ada"));
+        k.spark = Some(false);
+        k.can_shutdown = true;
+        k.open();
+        k.turn(Turn::Told("Please touch the device.".into()));
+        shot("login-4-key", login(&k));
+    }
+
+    #[test]
+    fn a_helper_gives_its_first_line_and_a_slow_one_is_ended() {
+        assert_eq!(helper(&["sh", "-c", "echo locked; echo more"], None, VAULT_WAIT), Some(("locked".into(), true)));
+        assert_eq!(helper(&["sh", "-c", "exit 1"], None, VAULT_WAIT), Some((String::new(), false)));
+        let mut s = Secret::new();
+        for c in "pw".chars() {
+            s.push(c);
+        }
+        assert_eq!(
+            helper(&["sh", "-c", "read x; [ \"$x\" = pw ]"], Some(s), VAULT_WAIT),
+            Some((String::new(), true))
+        );
+        let t = Instant::now();
+        assert_eq!(helper(&["sleep", "5"], None, Duration::from_millis(200)), None);
+        assert!(t.elapsed() < Duration::from_secs(2));
+        assert_eq!(helper(&["/no/such/helper"], None, VAULT_WAIT), None);
     }
 }

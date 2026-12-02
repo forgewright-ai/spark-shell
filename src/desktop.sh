@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # on_console -> 0 on /dev/tty1 and up (not XDG_VTNR: Void has no logind)
 # sets: IDLE_ALPHA IDLE_APP IDLE_FROM IDLE_HUSH IDLE_STILL INPUT_KEYS LOCK_WAIT
-# reads: BAR_PROC BAR_WS_ORDER CONFIG_UNSET KB_RE LAYOUT_PENDING LAYOUT_SEEN OS PANEL_SEP PANEL_TICK REPO SAVER_NAMES SAVER_OWN STATE_DIR TAB TERM_NAME TMP US WM_NAME
+# reads: BAR_PROC BAR_WS_ORDER CONFIG_UNSET KB_RE LAYOUT_PENDING LAYOUT_SEEN OS PANEL_SEP PANEL_TICK REPO SAVER_NAMES SAVER_OWN STATE_DIR TAB TERM_NAME TMP US VAULT_PY WM_NAME
 on_console() { case $(tty 2>/dev/null) in /dev/tty[1-9]*) return 0 ;; *) return 1 ;; esac; }
 # runtime_dir -- XDG_RUNTIME_DIR when unset (Void has no logind)
 runtime_dir() {
@@ -564,7 +564,8 @@ layout_lock() {
     elif wall_color; then _lg=$(wall_hex "$WALLPAPER" | tr -d '#')
     else _lg=$HEX_BG; fi
     if wm_lock_native; then
-        set -- --font "$(bar_font "$(font_spec)")" --ground "$_lg"
+        # the vault's helper: a finger or a key opens no keyring, and the card then asks for its password
+        set -- --font "$(bar_font "$(font_spec)")" --ground "$_lg" --vault "$VAULT_PY"
         if wall_there; then set -- "$@" --picture "$(wall_path)"
             while IFS="$TAB" read -r _ln _li _la _lt _ls _lr _lx _lm; do
                 [ -n "$_ln" ] && [ "$_lr" != landscape ] || continue

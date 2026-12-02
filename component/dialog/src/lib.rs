@@ -6,7 +6,7 @@ pub mod app;
 mod appearance;
 pub mod apps;
 pub mod audit;
-pub mod auth;
+pub use spark_session::{auth, card, greetd, secret};
 pub mod calendar;
 #[cfg(target_os = "linux")]
 pub mod clip;
@@ -16,7 +16,6 @@ pub mod files;
 pub mod gate;
 pub mod glyphs;
 pub mod goto;
-pub mod greetd;
 pub mod grid;
 pub mod helper;
 #[cfg(target_os = "linux")]
@@ -25,6 +24,7 @@ pub mod input;
 pub mod interaction;
 pub mod keypad;
 pub mod keys;
+#[cfg(target_os = "linux")]
 pub mod lock;
 pub mod login;
 pub mod look;
@@ -36,7 +36,7 @@ pub mod page;
 pub mod paint;
 pub mod palette;
 #[cfg(target_os = "linux")]
-pub mod pam;
+pub use spark_session::pam;
 pub mod picker;
 pub mod pieces;
 pub mod preferences;
@@ -46,8 +46,8 @@ pub mod reply;
 pub mod scene;
 pub mod scrub;
 pub mod search;
-pub mod secret;
 pub mod semantic;
+pub mod session;
 pub mod sha256;
 pub mod sixel;
 pub mod terminal;

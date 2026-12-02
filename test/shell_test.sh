@@ -3636,7 +3636,7 @@ chmod +x "$XDG_DATA_HOME/spark-shell/spark-dialog"
 nlock() { rm -f "$HOME/dialog.args" "$HOME/swaylock.args"; echo "${1:-0}" > "$HOME/dialog.rc"; rc=0; SPARK_SHELL_ROOT=$H/nroot XDG_RUNTIME_DIR=$H/run WAYLAND_DISPLAY=wayland-1 PATH="$H/lx:$PATH" sh "$SH" desktop lock >/dev/null 2>&1 || rc=$?; nargs=''; [ ! -f "$HOME/dialog.args" ] || nargs=$(paste -sd ' ' - < "$HOME/dialog.args"); }
 printf 'DESKTOP=sway\nWALLPAPER=ripples\n' > "$HOME/.config/spark-shell/config"
 nlock 0
-case " $nargs " in *" lock --font DejaVu Sans Mono 12 --ground 000000 --picture $REPO/gallery/wallpaper/ripples.png "*) n1=yes ;; *) n1="$nargs" ;; esac
+case " $nargs " in *" lock --font DejaVu Sans Mono 12 --ground 000000 --vault $REPO/lib/vault.py --picture $REPO/gallery/wallpaper/ripples.png "*) n1=yes ;; *) n1="$nargs" ;; esac
 [ "$rc" = 0 ] && [ "$n1" = yes ] && [ ! -e "$HOME/swaylock.args" ] && grep -qx 'HEX_ACCENT=ff5555' "$HOME/dialog.env" \
     && ok "desktop lock: spark-dialog's own lock where its PAM service is, the palette handed over, the wallpaper its picture, swaylock never asked" || bad "native lock" "rc=$rc $n1 $(cat "$HOME/dialog.env" 2>&1)"
 nlock 1
@@ -9341,8 +9341,9 @@ else
         && ok "Void: on login writes your screens into the login's screens.conf, the output lines alone (#116)" || bad "login screens" "st=$_st $_o $(cat "$le/screens.conf" 2>&1)"
     grep -q '^user = "_greeter"$' "$H/root/etc/greetd/config.toml" && grep -q '^command = "/etc/spark-shell/login/session"$' "$H/root/etc/greetd/config.toml" && grep -q agreety "$H/root/etc/greetd/config.toml.spark-shell-orig" \
         && ok "Void: greetd's config.toml is ours (the session as _greeter), the package's kept" || bad "void greetd conf" "$(cat "$H/root/etc/greetd/config.toml")"
-    grep -q -- '--desktop off --restart "/usr/bin/sudo -n /usr/bin/reboot" --shutdown "/usr/bin/sudo -n /usr/bin/poweroff"\( --spark-port [0-9]*\)\{0,1\}$' "$le/run" && grep -q '^export PANEL_BG=[0-9a-f]\{6\} ' "$le/run" \
-        && ok "Void: the run file: no desktop yet, the power keys through sudo, the palette" || bad "void run" "$(cat "$le/run")"
+    grep -q -- '--desktop off --last /var/lib/spark-shell-login/last --restart "/usr/bin/sudo -n /usr/bin/reboot" --shutdown "/usr/bin/sudo -n /usr/bin/poweroff"\( --spark-port [0-9]*\)\{0,1\}$' "$le/run" && grep -q '^export PANEL_BG=[0-9a-f]\{6\} ' "$le/run" \
+        && [ -d "$H/root/var/lib/spark-shell-login" ] && [ "$(stat -c %a "$H/root/var/lib/spark-shell-login" 2>/dev/null || stat -f %Lp "$H/root/var/lib/spark-shell-login")" = 700 ] \
+        && ok "Void: the run file: no desktop yet, the power keys through sudo, the palette, the last account kept in the screen's own folder" || bad "void run" "$(cat "$le/run"; ls -la "$H/root/var/lib" 2>&1)"
     [ "$(cat "$H/root/etc/sudoers.d/spark-shell-login")" = "$(sed -n '$p' "$REPO/template/login/sudoers" | sed 's/@LOGIN_ACCOUNT@/_greeter/')" ] || [ "$(sed -n '$p' "$H/root/etc/sudoers.d/spark-shell-login")" = '_greeter ALL=(root) NOPASSWD: /usr/bin/reboot "", /usr/bin/poweroff ""' ] \
         && grep -q '^visudo -cf ' "$H/log" && ok "Void: sudoers lets _greeter run reboot and poweroff only, checked by visudo first" || bad "void sudoers" "$(cat "$H/root/etc/sudoers.d/spark-shell-login" "$H/log")"
     # the look's script runs over the screen's own files alone: a value in it that holds lines of its own reaches no file root runs or reads
@@ -9409,11 +9410,11 @@ else
         && ok "Debian: the login screen's account gets its own copy of Monaspace Neon under /usr/share/fonts (it cannot read your fonts), and its foot the same font" || bad "login font copy" "$(ls -la "$lf" 2>&1; cat "$H/fc.log" 2>&1; grep -n '^font' "$le/foot.ini")"
     out=$(LC check 2>&1 || :); printf '%s\n' "$out" | grep -q '^ok     login ' && ok "Debian: check's login row is ok with the copy in place" || bad "login font check" "$(printf '%s\n' "$out" | grep login)"
     [ -e "$le/greetd.on" ] && [ -e "$le/getty.off" ] && [ ! -e "$H/root/etc/sudoers.d/spark-shell-login" ] && [ ! -e "$ll/login-boot" ] && ! grep -q usermod "$H/log" \
-        && grep -q -- '--desktop on --restart "/usr/bin/systemctl reboot" --shutdown "/usr/bin/systemctl poweroff"\( --spark-port [0-9]*\)\{0,1\}$' "$le/run" \
+        && grep -q -- '--desktop on --last /var/lib/spark-shell-login/last --restart "/usr/bin/systemctl reboot" --shutdown "/usr/bin/systemctl poweroff"\( --spark-port [0-9]*\)\{0,1\}$' "$le/run" \
         && ok "Debian: no sudoers, no boot hook, no group; the power keys are systemctl's; the desktop offered" || bad "debian extras" "$(cat "$le/run"; ls "$le")"
     out=$(LC off login 2>&1)
     [ -e "$H/root/units/getty@tty1.service" ] && [ ! -e "$H/root/units/greetd.service" ] && [ "$(grep -n 'enable getty@tty1' "$H/log" | cut -d: -f1)" -lt "$(grep -n 'disable greetd' "$H/log" | cut -d: -f1)" ] \
-        && [ ! -e "$le" ] && grep -q agreety "$H/root/etc/greetd/config.toml" && ok "Debian: off login: getty@tty1 enabled first, greetd disabled, the files gone" || bad "debian off" "$out $(cat "$H/log")"
+        && [ ! -e "$le" ] && [ ! -e "$H/root/var/lib/spark-shell-login" ] && grep -q agreety "$H/root/etc/greetd/config.toml" && ok "Debian: off login: getty@tty1 enabled first, greetd disabled, the files and the last account's folder gone" || bad "debian off" "$out $(cat "$H/log")"
     [ ! -e "$lf" ] && [ -f "$nf/MonaspaceNeon-Regular.otf" ] && ok "Debian: off login removes the login screen's copy of the font; yours stays" || bad "login font off" "$(ls -la "$lf" "$nf" 2>&1)"
     # Fedora: systemd as Debian, the account greetd's package makes is greetd; openSUSE: greeter
     login_root fedora

@@ -189,6 +189,15 @@ pub enum Step {
         h: f64,
         color: Rgb,
     },
+    /// A sign of the bar's family (the lock's at rest, a device's on the card), its square's corner there, `side`
+    /// wide, in one color: a shape with no ink cuts a hole in it.
+    Sign {
+        x: f64,
+        y: f64,
+        side: f64,
+        shapes: &'static [spark_session::icons::Shape],
+        color: Rgb,
+    },
     /// What follows is drawn inside this box alone, until Unclip: a list that scrolls under its frame.
     Clip {
         x: f64,
@@ -273,6 +282,13 @@ pub fn moved(steps: Vec<Step>, dx: f64, dy: f64) -> Vec<Step> {
                 y: y + dy,
                 w,
                 h,
+                color,
+            },
+            Step::Sign { x, y, side, shapes, color } => Step::Sign {
+                x: x + dx,
+                y: y + dy,
+                side,
+                shapes,
                 color,
             },
             Step::Clip { x, y, w, h } => Step::Clip { x: x + dx, y: y + dy, w, h },

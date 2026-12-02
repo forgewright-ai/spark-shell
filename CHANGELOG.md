@@ -2,16 +2,24 @@
 
 ## v0.178
 
-- The login screen asks every question an account's PAM stack has after
-  the password, such as a verification code, and Esc cancels without
-  starting a session. PAM's own messages are shown. A paste never lands
-  in a password or a hidden answer.
-- The lock is spark-shell's own, on the compositor's session lock. It
-  says locked only once the compositor confirms, covers every screen and
-  a screen plugged in later, and a lock that crashes leaves the session
-  locked; Super+Escape brings a new one. The dialog's power step reports
-  locked only when the lock is up. Under logind the desktop locks before
-  the machine sleeps from its own watcher; under runit zzz's hook does.
+- The login screen and the lock share one card: a band with the time,
+  the account's name, the machine, the question and its field, and the
+  keys. The login card is for the account that signed in last, and Tab
+  types another. The account's PAM stack leads: the card asks what it
+  asks (a password, a PIN, a verification code) and waits where it
+  waits (a finger, a security key, a smart card), each with its sign.
+  Esc cancels without starting a session. A paste never lands in a
+  password or a hidden answer.
+- The lock is spark-shell's own, on the compositor's session lock. At
+  rest it shows the wallpaper and the lock's sign; a key or a touch
+  brings the card. It says locked only once the compositor confirms,
+  covers every screen and a screen plugged in later, and a lock that
+  crashes leaves the session locked; Super+Escape brings a new one. PAM
+  runs in a worker of its own, so a wait for a device ends with Esc.
+  Unlocked by a finger or a key, the card asks once for the password
+  that opens your passwords. The dialog's power step reports locked
+  only when the lock is up. Under logind the desktop locks before the
+  machine sleeps from its own watcher; under runit zzz's hook does.
   swaylock stays the fallback where the lock's PAM service is missing.
 - spark-shell's own idle timers replace swayidle on the desktop and the
   login screen, and an app that inhibits idle holds them.
@@ -26,8 +34,10 @@
   sudo asks one. The last administrator, the caller, signed-in accounts
   and system accounts stay. Each account sets how far the AI acts for it:
   off, read only, or act with approval.
-- A secure keypad types passwords with a finger on the login screen, the
-  lock and the dialog, and the dialog takes a touchscreen as a pointer.
+- A secure keyboard types passwords with a finger. On the login screen
+  and the lock it comes on a touch, in its own panel at the screen's
+  foot, and the card never moves for it; a PIN gets a number pad. The
+  dialog takes a touchscreen as a pointer.
 
 ## v0.177
 

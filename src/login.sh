@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # the gsettings color-scheme is yours: put back only while spark-shell's
-# sets: GREETD_CONF GREETD_GREETER_PAM GREETD_PAM LOGIN_ETC LOGIN_FILES LOGIN_FONTS LOGIN_ICONS LOGIN_KEYRING_MARK LOGIN_LIB LOGIN_MARK LOGIN_SCREEN_LINES LOGIN_SUDOERS OLD_GREETD_CONF OLD_GREETD_DIRS OLD_GREETD_FILES
+# sets: GREETD_CONF GREETD_GREETER_PAM GREETD_PAM LOGIN_ETC LOGIN_FILES LOGIN_FONTS LOGIN_ICONS LOGIN_KEYRING_MARK LOGIN_LIB LOGIN_MARK LOGIN_SCREEN_LINES LOGIN_STATE LOGIN_SUDOERS OLD_GREETD_CONF OLD_GREETD_DIRS OLD_GREETD_FILES
 # reads: DIALOG_BIN DISTRO FACES_OTHER FAMILIES_SAID MODE NEON_STYLES NL OS POINTER_DIR POINTER_THEMES RENDERED REPO ROOT SCREENS_CONF SOUND_CONF SOUND_SV SPARK_CONFIG_DIR STATE_DIR TAB TERM_LOGIN_CONF TMP WM_LOGIN_CONF WM_NAME
 # last value still holds; an outside change takes it back
 portal_ready() {
@@ -146,6 +146,7 @@ GREETD_CONF=etc/greetd/config.toml
 LOGIN_SUDOERS=etc/sudoers.d/spark-shell-login
 LOGIN_MARK=' #spark-shell-login#'
 LOGIN_FILES="session window run $WM_LOGIN_CONF $TERM_LOGIN_CONF screens.conf"
+LOGIN_STATE=var/lib/spark-shell-login   # the login screen's own folder, its account's alone (a folder of its own: /var/lib/spark-shell is root's): the account that signed in last
 login_wanted() { [ -z "$(login_na)" ] && [ "$LOGIN" = yes ]; }
 login_rec() { [ -e "$ROOT/$LOGIN_ETC/$1" ]; }                       # login_rec NAME -- a record of a change spark-shell made
 login_record() { root_do touch "$ROOT/$LOGIN_ETC/$1"; }
@@ -171,6 +172,7 @@ login_render() {   # -> the screen's files in $TMP/login, from template/login in
     if [ "$(init_shape)" = systemd ]; then _pw=' --restart "/usr/bin/systemctl reboot" --shutdown "/usr/bin/systemctl poweroff"'
     else _pw=' --restart "/usr/bin/sudo -n /usr/bin/reboot" --shutdown "/usr/bin/sudo -n /usr/bin/poweroff"'; fi
     _p=$(login_port); [ -z "$_p" ] || _pw="$_pw --spark-port $_p"
+    _pw=" --last /$LOGIN_STATE/last$_pw"   # the card is for the account that signed in last; Tab types another
     _d=off; ! desktop_wanted || _d=on
     if wall_there; then _bg="/$LOGIN_ETC/wallpaper fill"; else _bg=$WALL_BG; fi
     # what root runs or reads takes these two alone: no line of the look's script is run over it
@@ -339,6 +341,7 @@ login_screen_apply() {   # the login rows of `on` with LOGIN=yes
     fi
     login_keyring_apply
     login_greeter_pam_apply
+    login_state_apply
     # Void: the account takes the screen through seatd, as you do
     if [ "$DISTRO" = void ] && ! in_group _seatd "$LOGIN_ACCOUNT"; then
         if need login "add $LOGIN_ACCOUNT to the _seatd group, so the login screen can draw (sudo)" && login_root on; then
@@ -398,6 +401,14 @@ login_greeter_pam_apply() {
     if root_try "$TMP/greetd-greeter.pam" "$ROOT/$GREETD_GREETER_PAM"; then login_record greeter.pam; ok login "the login screen's own session has its own PAM stack, with no keyring (/$GREETD_GREETER_PAM)"
     else row todo login "greetd-greeter could not be written${root_why:+: $root_why} -- spark-shell on login again"; acting=0; fi
 }
+login_state_apply() {   # the login screen's folder, its account's: the card is for the account that signed in last
+    [ ! -d "$ROOT/$LOGIN_STATE" ] || return 0
+    login_root on || return 0
+    # a test's root is no root: its chown to the login screen's account is no one's to do
+    if root_do mkdir -p -m 0700 "$ROOT/$LOGIN_STATE" && { root_do chown "$LOGIN_ACCOUNT" "$ROOT/$LOGIN_STATE" 2>/dev/null || [ -n "$ROOT" ]; }; then
+        ok login "the login screen keeps the account that signed in last (/$LOGIN_STATE)"
+    else row todo login "/$LOGIN_STATE could not be made -- spark-shell on login again"; acting=0; fi
+}
 login_greeter_pam_off() {   # by the record
     [ -e "$ROOT/$LOGIN_ETC/greeter.pam" ] || return 0
     root_do rm -f "$ROOT/$GREETD_GREETER_PAM" "$ROOT/$LOGIN_ETC/greeter.pam"
@@ -449,8 +460,8 @@ login_screen_off() {   # by the records alone: the boot back to getty, the scree
     for f in "$ROOT/$LOGIN_ETC"/wallpaper.*; do [ ! -e "$f" ] || root_do rm -f "$f"; done
     for _t in $POINTER_THEMES; do root_do rm -rf "$ROOT/$LOGIN_ICONS/$_t"; done
     root_do rm -rf "$ROOT/$LOGIN_FONTS"
-    root_do rm -f "$ROOT/$LOGIN_LIB/spark-dialog" "$ROOT/$LOGIN_LIB/login-boot"
-    for d in "$LOGIN_ETC" etc/spark-shell "$LOGIN_LIB"; do [ ! -d "$ROOT/$d" ] || root_do rmdir "$ROOT/$d" 2>/dev/null || true; done
+    root_do rm -f "$ROOT/$LOGIN_LIB/spark-dialog" "$ROOT/$LOGIN_LIB/login-boot" "$ROOT/$LOGIN_STATE/last" "$ROOT/$LOGIN_STATE/last.new"
+    for d in "$LOGIN_ETC" etc/spark-shell "$LOGIN_LIB" "$LOGIN_STATE"; do [ ! -d "$ROOT/$d" ] || root_do rmdir "$ROOT/$d" 2>/dev/null || true; done
     row ok login "the console login is back on tty1 from the next boot, the login screen's files are gone (its package stays)"
 }
 

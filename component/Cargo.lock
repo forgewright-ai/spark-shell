@@ -998,12 +998,30 @@ dependencies = [
  "ratatui",
  "serde_json",
  "smithay-client-toolkit",
+ "spark-keyboard",
+ "spark-session",
  "spark-theme",
  "unicode-segmentation",
  "unicode-width",
  "wayland-backend",
  "wayland-client",
  "wayland-sys",
+]
+
+[[package]]
+name = "spark-keyboard"
+version = "0.177.0"
+
+[[package]]
+name = "spark-session"
+version = "0.177.0"
+dependencies = [
+ "libc",
+ "libloading 0.9.1",
+ "serde_json",
+ "spark-keyboard",
+ "spark-theme",
+ "unicode-width",
 ]
 
 [[package]]

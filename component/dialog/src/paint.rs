@@ -5,6 +5,7 @@
 
 use crate::draw::{Cell, Rgb, Size, Step};
 use libloading::Library;
+use spark_session::icons::Shape;
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::ffi::{c_char, c_int, c_void, CStr, CString};
@@ -76,6 +77,19 @@ pub struct Lib {
     cairo_create_layout: unsafe extern "C" fn(*mut Cairo) -> *mut PangoLayout,
     cairo_show_layout: unsafe extern "C" fn(*mut Cairo, *mut PangoLayout),
     object_unref: unsafe extern "C" fn(*mut c_void),
+    // a sign's paths (the session's lock and devices), as the bar draws its icons
+    new_path: unsafe extern "C" fn(*mut Cairo),
+    line_to: unsafe extern "C" fn(*mut Cairo, f64, f64),
+    curve_to: unsafe extern "C" fn(*mut Cairo, f64, f64, f64, f64, f64, f64),
+    close_path: unsafe extern "C" fn(*mut Cairo),
+    stroke: unsafe extern "C" fn(*mut Cairo),
+    set_line_width: unsafe extern "C" fn(*mut Cairo, f64),
+    set_line_cap: unsafe extern "C" fn(*mut Cairo, c_int),
+    set_line_join: unsafe extern "C" fn(*mut Cairo, c_int),
+    set_miter_limit: unsafe extern "C" fn(*mut Cairo, f64),
+    set_operator: unsafe extern "C" fn(*mut Cairo, c_int),
+    push_group: unsafe extern "C" fn(*mut Cairo),
+    pop_group_to_source: unsafe extern "C" fn(*mut Cairo),
 }
 
 fn open(soname: &str, what: &str) -> Result<Library, String> {
@@ -143,6 +157,18 @@ impl Lib {
             cairo_create_layout: sym!(pc, q, "pango_cairo_create_layout"),
             cairo_show_layout: sym!(pc, q, "pango_cairo_show_layout"),
             object_unref: sym!(gobject, g, "g_object_unref"),
+            new_path: sym!(cairo, c, "cairo_new_path"),
+            line_to: sym!(cairo, c, "cairo_line_to"),
+            curve_to: sym!(cairo, c, "cairo_curve_to"),
+            close_path: sym!(cairo, c, "cairo_close_path"),
+            stroke: sym!(cairo, c, "cairo_stroke"),
+            set_line_width: sym!(cairo, c, "cairo_set_line_width"),
+            set_line_cap: sym!(cairo, c, "cairo_set_line_cap"),
+            set_line_join: sym!(cairo, c, "cairo_set_line_join"),
+            set_miter_limit: sym!(cairo, c, "cairo_set_miter_limit"),
+            set_operator: sym!(cairo, c, "cairo_set_operator"),
+            push_group: sym!(cairo, c, "cairo_push_group"),
+            pop_group_to_source: sym!(cairo, c, "cairo_pop_group_to_source"),
         };
         // never closed: a closed GLib takes the process down when its own cleanup runs at the end
         for open in [cairo, pango, pc, gobject] {
@@ -326,6 +352,53 @@ fn channel(v: u8) -> f64 {
     v as f64 / 255.0
 }
 
+const CAIRO_LINE_CAP_BUTT: c_int = 0;
+const CAIRO_LINE_JOIN_MITER: c_int = 0;
+const CAIRO_OPERATOR_CLEAR: c_int = 0;
+const CAIRO_OPERATOR_OVER: c_int = 2;
+
+/// A sign drawn apart and then laid down, as the bar draws its icons: a shape with no ink cuts a hole in the sign,
+/// and what is under it shows through.
+unsafe fn sign(lib: &Lib, cr: *mut Cairo, x: f64, y: f64, side: f64, shapes: &[Shape], c: Rgb) {
+    use spark_session::icons::{Ink, Seg, BOX, MITER};
+    (lib.save)(cr);
+    (lib.push_group)(cr);
+    (lib.translate)(cr, x, y);
+    (lib.scale)(cr, side / BOX, side / BOX);
+    (lib.set_line_cap)(cr, CAIRO_LINE_CAP_BUTT);
+    (lib.set_line_join)(cr, CAIRO_LINE_JOIN_MITER);
+    (lib.set_miter_limit)(cr, MITER);
+    for shape in shapes {
+        (lib.new_path)(cr);
+        for seg in shape.path {
+            match *seg {
+                Seg::M(x, y) => (lib.move_to)(cr, x, y),
+                Seg::L(x, y) => (lib.line_to)(cr, x, y),
+                Seg::C(x1, y1, x2, y2, x, y) => (lib.curve_to)(cr, x1, y1, x2, y2, x, y),
+                Seg::Z => (lib.close_path)(cr),
+            }
+        }
+        let (operator, alpha) = match shape.ink {
+            Ink::On => (CAIRO_OPERATOR_OVER, 1.0),
+            Ink::Faint => (CAIRO_OPERATOR_OVER, 0.4),
+            Ink::Off => (CAIRO_OPERATOR_CLEAR, 1.0),
+        };
+        (lib.set_operator)(cr, operator);
+        (lib.set_source_rgba)(cr, channel(c[0]), channel(c[1]), channel(c[2]), alpha);
+        if shape.stroke > 0.0 {
+            (lib.set_line_width)(cr, shape.stroke);
+            (lib.stroke)(cr);
+        } else {
+            (lib.fill)(cr);
+        }
+    }
+    (lib.pop_group_to_source)(cr);
+    (lib.set_operator)(cr, CAIRO_OPERATOR_OVER);
+    (lib.paint)(cr);
+    (lib.restore)(cr);
+    (lib.new_path)(cr);
+}
+
 /// The steps drawn on a cairo surface, in logical pixels at a scale.
 unsafe fn run(lib: &Lib, font: &Font, surface: *mut CairoSurface, scale: f64, steps: &[Step]) {
     let cr = (lib.create)(surface);
@@ -391,6 +464,7 @@ unsafe fn run(lib: &Lib, font: &Font, surface: *mut CairoSurface, scale: f64, st
                 (lib.move_to)(cr, *x, *base - (lib.layout_get_baseline)(layout) as f64 / PANGO_SCALE);
                 (lib.cairo_show_layout)(cr, layout);
             }
+            Step::Sign { x, y, side, shapes, color } => sign(lib, cr, *x, *y, *side, shapes, *color),
             Step::Clip { x, y, w, h } => {
                 (lib.save)(cr);
                 (lib.rectangle)(cr, *x, *y, *w, *h);

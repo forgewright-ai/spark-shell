@@ -161,6 +161,8 @@ fn open_window(font: &str, title: &str, tx: mpsc::Sender<Ev>) -> Result<Window, 
             Out::At(x, y) => Ev::At(x, y),
             Out::Drawn => Ev::Drawn,
             Out::Gone => Ev::Gone,
+            // the dialog's keyboard comes on a tap of a hidden answer's line, finger or mouse alike
+            Out::Touch => return,
         });
     })
 }
@@ -749,7 +751,8 @@ fn main() {
     #[cfg(target_os = "linux")]
     match std::env::args().nth(1).as_deref() {
         Some("idle") => spark_dialog::idle::main(),
-        Some("lock") => spark_dialog::lock::run::main(),
+        Some("lock") => spark_dialog::lock::main(),
+        Some("pam") => spark_dialog::lock::worker(),
         Some("clip") => spark_dialog::clip::main(),
         _ => {}
     }

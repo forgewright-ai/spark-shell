@@ -82,6 +82,9 @@ if command -v shellcheck >/dev/null 2>&1; then _name=shellcheck; step shellcheck
 
 # --- the shared theme
 _name='theme crate'; step sh -c 'cd component/theme && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked'
+# --- the session and its keyboard: the login screen's and the lock's one card, PAM's talk, the secure keyboard
+_name='keyboard crate'; step sh -c 'cd component/keyboard && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked'
+_name='session crate'; step sh -c 'cd component/session && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked'
 
 # --- the dialog
 _name='cargo fmt --check'; step sh -c 'cd component/dialog && cargo fmt --check'

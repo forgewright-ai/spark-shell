@@ -75,6 +75,9 @@ pub enum Out {
     Font(Cell, Cell, (f64, f64), [(f64, f64); 5]),
     /// Where the pointer is, in pixels, said before the pointer's event it belongs to.
     At(f64, f64),
+    /// A finger came down on the window, said before its button: a screen that asks for a password brings its
+    /// keyboard for a finger, not for a mouse.
+    Touch,
     /// The frames handed over before `when_drawn` are with the compositor: the window is mapped with them on it.
     Drawn,
     /// The window is gone: closed, or the compositor left.
@@ -818,6 +821,7 @@ impl TouchHandler for State {
         let cell = self.font.cell;
         let at = input::cell(p.0, p.1, (cell.w, cell.h), self.grid);
         self.at_px = p;
+        (self.send)(Out::Touch);
         (self.send)(Out::At(p.0, p.1));
         self.at = Some(at);
         self.held.press(true);

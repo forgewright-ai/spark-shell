@@ -3,8 +3,8 @@
 diamond only where it helps; solid is live, hollow is silent. These are the drawings; src/icons.rs is
 written from them, and test/icons_check.py holds the two together.
 
-  python3 -I component/bar/icons.py                  write src/icons.rs
-  python3 -I component/bar/icons.py --check          1 unless src/icons.rs is what the drawings give
+  python3 -I component/bar/icons.py                  write src/icons.rs and the session's
+  python3 -I component/bar/icons.py --check          1 unless both are what the drawings give
   python3 -I component/bar/icons.py --sheet OUT.svg  every drawing three times its size, to look at
 """
 import math
@@ -278,6 +278,23 @@ def disk():
             + line("12.6,13 9.2,8.6", 1.6, OFF) + rect(3.4, 12.2, 2.4, 1.4, ink=OFF))
 
 
+def finger():
+    """A fingerprint, as the sign people know: ridges round one core, open at the foot."""
+    return (path("M2.6,13.4 V8.2 A5.4,5.4 0 0 1 13.4,8.2 V11.2", w=1.6) + path("M5.4,15.2 V8.4 A2.6,2.6 0 0 1 10.6,8.4 V14.2", w=1.6)
+            + line("8,8.2 8,15.4", 1.6) + path("M4.2,2.6 A7.6,7.6 0 0 1 11.8,2.6", w=1.6))
+
+
+def token():
+    """A security key: a stick with its plug, the touch point a diamond cut in it."""
+    return (rect(4, 0.8, 8, 9.8, 1.6) + diamond(8, 5.7, 1.9, OFF) + rect(5.4, 10.6, 5.2, 4.6)
+            + rect(6.4, 12.2, 1.2, 1.4, ink=OFF) + rect(8.4, 12.2, 1.2, 1.4, ink=OFF))
+
+
+def card():
+    """A smart card: the card, its chip cut in it with the contacts' lines left."""
+    return rect(0.8, 2.8, 14.4, 10.4, 1.6) + rect(2.8, 5.2, 5, 4.4, 0.6, ink=OFF) + rect(2.8, 7, 5, 0.9) + rect(4.9, 5.2, 0.9, 4.4)
+
+
 ICONS = {
     "lan": lan(), "bt": bt("linked"), "bt-idle": bt("idle"), "bt-off": bt("off"),
     "wifi": wifi("on"), "wifi-fair": wifi("fair"), "wifi-weak": wifi("weak"), "wifi-off": wifi("off"),
@@ -292,6 +309,9 @@ ICONS = {
     "caps": caps(), "night": night(),
     "cpu": cpu(), "memory": memory(), "temp": temp(), "disk": disk(),
 }
+
+# the session's signs (component/session/src/icons.rs): the bar's lock at rest, and the devices a step waits for
+SESSION = {"lock": lock(), "finger": finger(), "token": token(), "card": card()}
 
 HEAD = """//! The bar's icons, each drawn in a box of 16: written by component/bar/icons.py from its drawings, never by
 //! hand. A shape is a path, filled or stroked with flat ends and sharp corners; its ink is the part's tone,
@@ -371,12 +391,17 @@ def const(name):
     return name.upper().replace("-", "_")
 
 
-def rust():
-    out = [HEAD]
-    out.append("/// Every drawing's name: an icon, or an icon and its form.\npub const NAMES: [&str; %d] = [\n%s];\n" % (len(ICONS), "".join('    "%s",\n' % n for n in ICONS)))
-    out.append("/// A drawing by its name; none for a name the bar does not know.\npub fn shapes(name: &str) -> Option<&'static [Shape]> {\n    Some(match name {\n%s        _ => return None,\n    })\n}\n"
-               % "".join('        "%s" => %s,\n' % (n, const(n)) for n in ICONS))
-    for name, shapes in ICONS.items():
+def rust(table=None, who="bar"):
+    table = ICONS if table is None else table
+    head = HEAD if who == "bar" else HEAD.replace("The bar's icons", "The session's signs, of the bar's family").replace("component/bar/icons.py", "component/bar/icons.py (SESSION)")
+    out = [head]
+    names = ", ".join('"%s"' % n for n in table)
+    # as rustfmt writes it: one line where it fits, else one name a line
+    body = "[%s]" % names if len(names) + 40 <= 160 else "[\n%s]" % "".join('    "%s",\n' % n for n in table)
+    out.append("/// Every drawing's name: an icon, or an icon and its form.\npub const NAMES: [&str; %d] = %s;\n" % (len(table), body))
+    out.append("/// A drawing by its name; none for a name the %s does not know.\npub fn shapes(name: &str) -> Option<&'static [Shape]> {\n    Some(match name {\n%s        _ => return None,\n    })\n}\n"
+               % (who, "".join('        "%s" => %s,\n' % (n, const(n)) for n in table)))
+    for name, shapes in table.items():
         rows = "".join("    Shape { ink: Ink::%s, stroke: %s, path: &[%s] },\n" % (ink, num(w), ", ".join(seg(s) for s in segs)) for ink, w, segs in shapes)
         out.append("#[rustfmt::skip]\nconst %s: &[Shape] = &[\n%s];\n" % (const(name), rows))
     return "\n".join(out) + TESTS
@@ -398,15 +423,19 @@ def sheet():
 
 
 def main(args):
-    target = os.path.join(os.path.dirname(os.path.abspath(__file__)), "src", "icons.rs")
+    here = os.path.dirname(os.path.abspath(__file__))
+    targets = [(os.path.join(here, "src", "icons.rs"), "component/bar/src/icons.rs", rust()),
+               (os.path.join(here, "..", "session", "src", "icons.rs"), "component/session/src/icons.rs", rust(SESSION, "session"))]
     if args[:1] == ["--sheet"] and len(args) == 2:
         open(args[1], "w").write(sheet())
     elif args == ["--check"]:
-        if not os.path.exists(target) or open(target).read() != rust():
-            print("component/bar/src/icons.rs is not what component/bar/icons.py draws: run python3 -I component/bar/icons.py")
-            return 1
+        for target, name, text in targets:
+            if not os.path.exists(target) or open(target).read() != text:
+                print("%s is not what component/bar/icons.py draws: run python3 -I component/bar/icons.py" % name)
+                return 1
     elif not args:
-        open(target, "w").write(rust())
+        for target, _, text in targets:
+            open(target, "w").write(text)
     else:
         print(__doc__.strip())
         return 2
