@@ -63,11 +63,23 @@ class Profiles:
         return self.call(path, PROPERTIES, "Get", interface, name)
 
     def row(self, path, native, name, ssid, security, extra=()):
-        return {"id": reference([self.bus_id, self.owner, self.device_path, path, native, ssid, security, *extra]),
+        token = reference([self.bus_id, self.owner, self.device_path, path, native, ssid, security, *extra])
+        observer = getattr(self, "observer", None)
+        if observer is not None:
+            token = observer.reference(token, path)
+        return {"id": token,
                 "native": str(native), "path": str(path), "name": str(name), "ssid": str(ssid),
-                "security": str(security), "connected": False, "mutable": self.manager == "nmcli"}
+                "security": str(security), "connected": False, "mutable": self.manager == "nmcli" or observer is not None}
 
     def snapshot(self):
+        observer = getattr(self, "observer", None)
+        before = observer.version() if observer is not None else None
+        rows = self._snapshot()
+        if observer is not None and before != observer.version():
+            raise Refused("native Wi-Fi profiles changed during discovery; refresh the networks")
+        return rows
+
+    def _snapshot(self):
         if str(self.bus.get_name_owner(self.service)) != self.owner:
             raise Refused("the native Wi-Fi service restarted; refresh the networks")
         if self.manager == "nmcli":
@@ -140,10 +152,21 @@ class Profiles:
         return rows
 
     def selected(self, target):
+        observer = getattr(self, "observer", None)
+        before = observer.version() if observer is not None else None
         matches = [r for r in self.snapshot() if r["id"] == target]
         if len(matches) != 1:
             raise Refused("the selected Wi-Fi profile changed or disappeared; refresh the networks")
+        if observer is not None:
+            self.selection = (matches[0]["path"], observer.version(matches[0]["path"]))
+            if before != observer.version():
+                raise Refused("the selected Wi-Fi profile changed; refresh the networks")
         return matches[0]
+
+    def check_selection(self):
+        path, version = self.selection
+        if self.observer.version(path) != version:
+            raise Refused("the selected Wi-Fi profile changed; refresh the networks")
 
     def act(self, action, target):
         if action not in ("connect", "disconnect", "forget"):
@@ -157,7 +180,9 @@ class Profiles:
         row = self.selected(target)
         if action == "disconnect" and not row["connected"]:
             raise Refused("the selected connection changed; refresh the networks")
-        if action == "forget":
+        if self.manager != "nmcli":
+            self.standalone(action, row)
+        elif action == "forget":
             self.call(row["path"], NM + ".Settings.Connection", "Delete")
         elif action == "connect":
             self.call("/org/freedesktop/NetworkManager", NM, "ActivateConnection",
@@ -182,17 +207,53 @@ class Profiles:
         return {"status": "succeeded", "receipt": {"connect": "selected Wi-Fi profile connected",
                 "disconnect": "selected Wi-Fi profile disconnected", "forget": "selected Wi-Fi profile removed"}[action]}
 
+    def standalone(self, action, row):
+        if getattr(self, "observer", None) is None:
+            raise Refused("refresh the networks in a live Wi-Fi session")
+        if self.manager == "wpa_cli":
+            if action == "forget":
+                # SaveConfig rewrites the entire native file, whose path and
+                # loaded revision the public API does not expose. Do not erase
+                # unrelated file edits while that persistence guard is absent.
+                raise Refused("profile removal needs guarded native configuration persistence for this manager")
+            if action == "connect":
+                # SelectNetwork disables unrelated profiles. Connection remains
+                # unavailable until those changes have guarded recovery.
+                raise Refused("saved-profile connection recovery is not available for this manager")
+            self.call(self.device_path, WPA + ".Interface", "Disconnect")
+        elif action == "forget":
+            self.call(row["path"], IWD + ".KnownNetwork", "Forget")
+        elif action == "disconnect":
+            self.call(self.device_path, IWD + ".Station", "Disconnect")
+        else:
+            objects = self.call("/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects")
+            choices = [str(p) for p, values in objects.items()
+                       if values.get(IWD + ".Network", {}).get("KnownNetwork") == row["path"]
+                       and values[IWD + ".Network"].get("Device") == self.device_path]
+            if len(choices) != 1:
+                raise Refused("the selected Wi-Fi network is unavailable; refresh the networks")
+            self.selected(row["id"])
+            self.call(choices[0], IWD + ".Network", "Connect")
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manager", choices=("nmcli", "wpa_cli", "iwctl"))
     parser.add_argument("device")
-    parser.add_argument("action", choices=("list", "connect", "disconnect", "forget"))
+    parser.add_argument("action", choices=("list", "show", "connect", "disconnect", "forget"))
     parser.add_argument("target", nargs="?")
     args = parser.parse_args()
     try:
+        match = re.fullmatch(r"wifi:([0-9a-f]{32}):[0-9a-f]{64}", args.target or "")
+        locator = match[1] if match else os.environ.get("SPARK_SHELL_WIFI_SESSION") if args.action == "list" else None
+        if locator:
+            from wifi_session import request
+            result = request(locator, {"manager": args.manager, "device": args.device,
+                             "action": args.action, "target": args.target})
+            print(json.dumps(result))
+            return 0 if isinstance(result, list) or "id" in result or result.get("status") == "succeeded" else 1
         native = Profiles(args.manager, args.device)
-        result = native.snapshot() if args.action == "list" else native.act(args.action, args.target)
+        result = native.snapshot() if args.action == "list" else native.selected(args.target) if args.action == "show" else native.act(args.action, args.target)
         print(json.dumps(result))
         return 0
     except Refused as exc:

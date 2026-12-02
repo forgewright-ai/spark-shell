@@ -270,7 +270,7 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
             echo "$3"; return 0 ;;
         wifi:connect|wifi:forget|wifi:disconnect)
             if wifi_is_ref "${3:-}"; then
-                if wifi_profiles | jq -e --arg id "$3" 'type == "array" and any(.[]; .id == $id)' >/dev/null; then printf '%s\n' "$3"; return 0; fi
+                if wifi_profile_selected "$3" | jq -e --arg id "$3" '.id == $id' >/dev/null; then printf '%s\n' "$3"; return 0; fi
                 echo 'the selected Wi-Fi profile changed; refresh the networks'; return 1
             fi
             if [ "$2" = connect ] && wifi_scan | cut -f1 | grep -qxF -- "${3:-}"; then printf '%s\n' "$3"; return 0; fi

@@ -95,9 +95,41 @@ wifi_scan_now() {
             | while IFS="$TAB" read -r n dbm sec; do printf '%s\t%s\t%s\n' "$n" "$(wifi_level "$dbm")" "$sec"; done ;;
     esac | awk -F '\t' '!seen[$1]++ || $2 > best[$1] { best[$1] = $2; sec[$1] = $3 } END { for (n in best) print n "\t" best[n] "\t" sec[n] }' | scrub_text | sort -t "$TAB" -k2,2nr -k1,1
 }
-wifi_profiles() { python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" list; }
+wifi_session_start() {   # one observer per Wi-Fi provider, before its first discovery
+    WIFI_SESSION_PID=''; SPARK_SHELL_WIFI_SESSION=''
+    rm -f "$TMP/wifi.session"
+    _wsm=$(wifi_tool); _wsi=$(wifi_if)
+    [ -n "$_wsm" ] && [ -n "$_wsi" ] || return 0
+    ( provide_close_authority; exec python3 "$REPO/lib/wifi_session.py" "$_wsm" "$_wsi" "$TMP" "$$" ) </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- 6<&- 7<&- 8>&- & WIFI_SESSION_PID=$!
+    _wst=0
+    while [ ! -f "$TMP/wifi.session" ] && kill -0 "$WIFI_SESSION_PID" 2>/dev/null && [ "$_wst" -lt 50 ]; do sleep .1; _wst=$((_wst + 1)); done
+    if [ -f "$TMP/wifi.session" ]; then
+        IFS= read -r SPARK_SHELL_WIFI_SESSION < "$TMP/wifi.session"
+        export SPARK_SHELL_WIFI_SESSION
+    else wifi_session_stop; fi
+}
+wifi_session_stop() {
+    [ -z "${WIFI_SESSION_PID:-}" ] || { kill "$WIFI_SESSION_PID" 2>/dev/null || :; wait "$WIFI_SESSION_PID" 2>/dev/null || :; }
+    WIFI_SESSION_PID=''; unset SPARK_SHELL_WIFI_SESSION
+}
+wifi_session_refresh() {
+    if [ -n "${WIFI_SESSION_PID:-}" ] && ! proc_ended "$WIFI_SESSION_PID"; then return 0; fi
+    wifi_session_stop; wifi_session_start
+}
+wifi_profiles() {
+    # Watchers have their own TMP; the provider owns this shared locator file.
+    if [ -n "${WIFI_SESSION_FILE:-}" ] && [ -f "$WIFI_SESSION_FILE" ]; then
+        IFS= read -r SPARK_SHELL_WIFI_SESSION < "$WIFI_SESSION_FILE"; export SPARK_SHELL_WIFI_SESSION
+    fi
+    python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" list
+}
+wifi_profile_selected() { python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" show "$1"; }
 wifi_is_ref() {   # profile references cannot be confused with a valid 32-byte SSID
-    case $1 in wifi:*) _wr=${1#wifi:}; [ "${#_wr}" = 64 ] || return 1; case $_wr in *[!a-f0-9]*) return 1 ;; esac ;; *) return 1 ;; esac
+    case $1 in
+        wifi:*:*) _wl=${1#wifi:}; _wr=${_wl#*:}; _wl=${_wl%%:*}; [ "${#_wl}" = 32 ] && [ "${#_wr}" = 64 ] || return 1; case $_wl$_wr in *[!a-f0-9]*) return 1 ;; esac ;;
+        wifi:*) _wr=${1#wifi:}; [ "${#_wr}" = 64 ] || return 1; case $_wr in *[!a-f0-9]*) return 1 ;; esac ;;
+        *) return 1 ;;
+    esac
 }
 wifi_profile_act() {   # ACTION EXACT-REF -- native public profile identity, never its label
     _wpr=0

@@ -156,6 +156,8 @@ assert network.run(state, "show", dev, []) == before
 print("ok    nmcli: native IPv4 address, DNS and exact profile undo")
 PYTHON
 python3 -I "$REPO/test/wifi_profiles_native.py" "$STA"
+python3 -I "$REPO/test/wifi_provider_native.py" "$STA"
+python3 -I "$REPO/test/wifi_session_native.py" "$STA"
 nmcli con delete id "$SSID" >/dev/null 2>&1 || :
 systemctl stop NetworkManager wpa_supplicant iwd || :
 sleep 1

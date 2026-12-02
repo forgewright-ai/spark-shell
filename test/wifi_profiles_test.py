@@ -69,6 +69,9 @@ class NativeFixture(wifi.Profiles):
             self.active = path.removesuffix("/visible") if method == "Connect" else args[0]
         elif method in ("DeactivateConnection", "Disconnect"):
             self.active = ""
+        elif method == "SaveConfig":
+            if self.save != "OK\n":
+                raise wifi.Refused("configuration write refused")
         else:
             raise AssertionError("unexpected native operation: " + method)
 
@@ -219,8 +222,8 @@ if len(sys.argv)>1 and sys.argv[1].endswith('/lib/wifi_profiles.py'):
  native=NativeFixture(sys.argv[2]); native.entries=[dict(e,ssid=bytes.fromhex(e['ssid'])) for e in state['entries']]
  native.owner=native.current_owner=state['owner']; native.active=state['active']
  try:
-  result=native.snapshot() if sys.argv[4]=='list' else native.act(sys.argv[4],sys.argv[5])
-  if sys.argv[4]!='list':
+  result=native.snapshot() if sys.argv[4]=='list' else native.selected(sys.argv[5]) if sys.argv[4]=='show' else native.act(sys.argv[4],sys.argv[5])
+  if sys.argv[4] not in ('list','show'):
    p.write_text(json.dumps({'entries':[dict(e,ssid=e['ssid'].hex()) for e in native.entries],'active':native.active,'owner':native.owner}))
    with p.with_suffix('.calls').open('a') as output: output.write(json.dumps(native.mutations)+'\\n')
   print(json.dumps(result)); raise SystemExit(0)

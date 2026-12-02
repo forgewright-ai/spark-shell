@@ -88,8 +88,9 @@ provide_main() {   # provide_main SECTION
     PROVIDE_INITIALIZED=''; PROVIDE_READY=''; CLIENT_ELICITATION=''; WATCH=''; READER=''; CALL_WORKER=''; CALL_TICKER=''; SUBSCRIBED=''; POKE_HELD=''; PLOCK=$TMP/in.lock; PROOTS=$TMP/roots; CLIENT_ROOTS=''; CLIENT_PAIRING=''; : > "$PROOTS"; : > "$TMP/subscriptions"
     REM_DELETED=$TMP/deleted   # kept for undo until the provider ends
     LAYOUT_DELETED=$TMP/deleted-layouts
-    trap '{ provide_stop_ticks; [ -z "$CALL_WORKER" ] || { provide_stop_worker "$CALL_WORKER"; wait "$CALL_WORKER" 2>/dev/null || :; }; provide_unwatch_all; [ -z "$READER" ] || { provide_stop_worker "$READER"; wait "$READER" 2>/dev/null || :; }; files_stop; files_sound_stop; } 2>/dev/null || :; rm -rf "$TMP"' EXIT
+    trap '{ provide_stop_ticks; [ -z "$CALL_WORKER" ] || { provide_stop_worker "$CALL_WORKER"; wait "$CALL_WORKER" 2>/dev/null || :; }; provide_unwatch_all; [ -z "$READER" ] || { provide_stop_worker "$READER"; wait "$READER" 2>/dev/null || :; }; wifi_session_stop; files_stop; files_sound_stop; } 2>/dev/null || :; rm -rf "$TMP"' EXIT
     trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM   # so the EXIT trap runs
+    [ "$sec" != wifi ] || { WIFI_SESSION_FILE=$TMP/wifi.session; export WIFI_SESSION_FILE; wifi_session_start; }
     mkfifo "$TMP/in"
     ( provide_input ) <&6 5>"$TMP/in" 3>&- & READER=$!
     exec 4<"$TMP/in" 6<&-
@@ -169,6 +170,7 @@ EOF
         tools/*|resources/*|logging/*) [ -n "${PROVIDE_READY:-}" ] || { rpc_error "$_id" -32002 'initialize and send notifications/initialized first'; return 0; } ;;
     esac
     provide_fresh
+    [ "$sec" != wifi ] || wifi_session_refresh
     [ "$sec" != theme ] || themes_settle
     case $_method in
         initialize) provide_initialize "$_id" "$_params" ;;
@@ -621,6 +623,12 @@ provide_call_answer() {   # provide_call_answer ID -- the result: the receipt, t
     rm -f "$TMP/action.effect" "$TMP/rows.last.new"
 }
 provide_quick() {   # provide_quick SECTION TOOL VALUE -> 0 when the rows always list it
+    case $1:$2 in
+        wifi:wifi_connect|wifi:wifi_disconnect|wifi:wifi_forget)
+            wifi_is_ref "$3" || return 1
+            wifi_profile_selected "$3" | jq -e --arg tool "$2" '.mutable and ($tool != "wifi_disconnect" or .connected)' >/dev/null
+            return ;;
+    esac
     [ "$1" = theme ] || return 1
     case $2 in
         theme_palette) case $(theme_kind "$3") in shipped|bundled|yours|saved|none) return 0 ;; look) [ "$3" = "${THEME:-}" ] ;; *) return 1 ;; esac ;;

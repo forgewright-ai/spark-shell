@@ -225,6 +225,7 @@ jobs:
           python3 -I test/home_test.py
           python3 -I test/wifi_test.py
           python3 -I test/wifi_profiles_test.py
+          python3 -I test/wifi_session_test.py
           python3 -I test/notifications_test.py
   debian:
     # the same suite on Debian itself, where distro/debian.env's names are

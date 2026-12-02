@@ -1,0 +1,328 @@
+#!/usr/bin/env python3
+"""Wi-Fi selections belong to one continuously observed native bus session.
+
+The provider owns the observer. No configuration is written by discovery, and
+signal payloads containing native settings are never retained. Native dispatch
+keeps the same compare-before-write boundary as the other domain adapters.
+"""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import select
+import signal
+import socket
+import stat
+import struct
+import threading
+import time
+import uuid
+
+
+class SessionEnded(Exception):
+    pass
+
+
+class Lifetime:
+    """Invalidate references on object reuse, monitoring loss and owner changes."""
+    def __init__(self, native, locator):
+        if not re.fullmatch(r"[0-9a-f]{32}", locator):
+            raise ValueError("invalid Wi-Fi session locator")
+        self.native, self.locator = native, locator
+        self.epoch = uuid.uuid4().hex
+        self.generations = {}
+        self.revision = 0
+        self.lock = threading.RLock()
+        self.alive = True
+        self.matches = []
+        try:
+            # Install lifecycle subscriptions before the caller's first snapshot.
+            self.listen(self.owner_changed, "NameOwnerChanged", "org.freedesktop.DBus",
+                        "org.freedesktop.DBus", arg0=native.service)
+            self.listen(self.disconnected, "Disconnected", "org.freedesktop.DBus.Local", None)
+            if native.manager == "wpa_cli":
+                self.listen(self.changed, "NetworkAdded", "fi.w1.wpa_supplicant1.Interface", native.owner)
+                self.listen(self.changed, "NetworkRemoved", "fi.w1.wpa_supplicant1.Interface", native.owner)
+                self.listen(self.device_changed, "InterfaceRemoved", "fi.w1.wpa_supplicant1", native.owner)
+            elif native.manager == "iwctl":
+                self.listen(self.interfaces_added, "InterfacesAdded", "org.freedesktop.DBus.ObjectManager", native.owner)
+                self.listen(self.interfaces_removed, "InterfacesRemoved", "org.freedesktop.DBus.ObjectManager", native.owner)
+            else:
+                self.listen(self.changed, "NewConnection", "org.freedesktop.NetworkManager.Settings", native.owner)
+                self.listen(self.connection_removed, "Removed", "org.freedesktop.NetworkManager.Settings.Connection",
+                            native.owner, path_keyword="path")
+                self.listen(self.device_changed, "DeviceRemoved", "org.freedesktop.NetworkManager", native.owner)
+        except Exception:
+            self.close()
+            raise
+
+    def listen(self, callback, member, interface, owner, **kwargs):
+        self.matches.append(self.native.bus.add_signal_receiver(callback, signal_name=member,
+                            dbus_interface=interface, bus_name=owner, **kwargs))
+
+    def owner_changed(self, name, old, new):
+        if str(name) == self.native.service and str(new) != self.native.owner:
+            self.disconnected()
+
+    def disconnected(self, *_):
+        with self.lock:
+            self.alive = False
+
+    def changed(self, path, *_):
+        # In particular, ignore NetworkAdded's properties: they may hold a key.
+        with self.lock:
+            path = str(path)
+            if path not in self.generations and len(self.generations) >= 10000:
+                # A bounded registry may expire every selection, never reuse one.
+                self.epoch = uuid.uuid4().hex
+                self.generations.clear()
+            self.generations[path] = self.generations.get(path, 0) + 1
+            self.revision += 1
+
+    def device_changed(self, path, *_):
+        if str(path) == getattr(self.native, "device_path", None):
+            with self.lock:
+                self.epoch = uuid.uuid4().hex
+                self.generations.clear()
+                self.revision += 1
+
+    def connection_removed(self, *, path):
+        self.changed(path)
+
+    def interfaces_added(self, path, interfaces):
+        if "net.connman.iwd.KnownNetwork" in interfaces:
+            self.changed(path)
+        if "net.connman.iwd.Device" in interfaces:
+            self.device_changed(path)
+
+    def interfaces_removed(self, path, interfaces):
+        if "net.connman.iwd.KnownNetwork" in interfaces:
+            self.changed(path)
+        if "net.connman.iwd.Device" in interfaces:
+            self.device_changed(path)
+
+    def check(self):
+        with self.lock:
+            if not self.alive:
+                raise SessionEnded("Wi-Fi monitoring ended; refresh the networks")
+
+    def reference(self, native_id, path):
+        with self.lock:
+            self.check()
+            data = [self.epoch, self.generations.get(str(path), 0), native_id]
+            digest = hashlib.sha256(json.dumps(data, separators=(",", ":")).encode()).hexdigest()
+            return "wifi:" + self.locator + ":" + digest
+
+    def version(self, path=None):
+        with self.lock:
+            self.check()
+            return self.epoch, self.revision if path is None else self.generations.get(str(path), 0)
+
+    def close(self):
+        self.disconnected()
+        for match in self.matches:
+            match.remove()
+        self.matches.clear()
+
+
+def endpoint(locator):
+    if not re.fullmatch(r"[0-9a-f]{32}", locator):
+        raise SessionEnded("invalid Wi-Fi session reference")
+    # Independent of TMP's length; Linux's Unix socket path limit is 108 bytes.
+    folder = Path("/var/tmp") / ("spark-shell-wifi-" + str(os.getuid()))
+    try:
+        folder.mkdir(mode=0o700)
+    except FileExistsError:
+        pass
+    info = folder.lstat()
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != os.getuid() or stat.S_IMODE(info.st_mode) != 0o700:
+        raise SessionEnded("the private Wi-Fi runtime directory is unavailable")
+    return folder / (locator + ".sock")
+
+
+def receive(conn, limit):
+    data = bytearray()
+    while len(data) <= limit and not data.endswith(b"\n"):
+        part = conn.recv(min(4096, limit + 1 - len(data)))
+        if not part:
+            raise SessionEnded("the Wi-Fi request ended")
+        data.extend(part)
+    if len(data) > limit:
+        raise SessionEnded("the Wi-Fi request is too large")
+    return json.loads(data)
+
+
+def request(locator, value):
+    try:
+        with socket.socket(socket.AF_UNIX) as conn:
+            conn.settimeout(45)
+            conn.connect(str(endpoint(locator)))
+            conn.sendall(json.dumps(value).encode() + b"\n")
+            return receive(conn, 2 * 1024 * 1024)
+    except (OSError, ValueError, SessionEnded):
+        return {"status": "unconfirmed", "receipt": "the Wi-Fi session ended; refresh the networks before retrying"}
+
+
+class Executor:
+    """One serialized native adapter; the event loop keeps observing during calls."""
+    def __init__(self, native, lifetime):
+        self.native, self.lifetime = native, lifetime
+        native.observer = lifetime
+        self.cancelled = lambda: False
+        self.deadline = float("inf")
+        self.epoch = lifetime.epoch
+
+    def check(self):
+        self.lifetime.check()
+        if self.epoch != self.lifetime.epoch:
+            raise SessionEnded("the Wi-Fi interface changed; refresh the networks")
+        if self.cancelled():
+            raise SessionEnded("the Wi-Fi request was cancelled; refresh its observed state")
+        if time.monotonic() >= self.deadline:
+            raise SessionEnded("the Wi-Fi request timed out; refresh its observed state")
+
+    def dispatch(self, value, cancelled):
+        from wifi_profiles import Refused
+        if (not isinstance(value, dict) or set(value) != {"manager", "device", "action", "target"}
+            or value["manager"] != self.native.manager or value["device"] != self.native.device
+            or value["action"] not in ("list", "show", "connect", "disconnect", "forget")):
+            raise Refused("invalid Wi-Fi operation")
+        action, target = value["action"], value["target"]
+        if action != "list" and (not isinstance(target, str) or not re.fullmatch(
+                "wifi:" + self.lifetime.locator + r":[0-9a-f]{64}", target)):
+            raise Refused("select a profile from this live Wi-Fi session")
+        if action == "list" and target is not None:
+            raise Refused("profile discovery takes no target")
+        self.cancelled, self.deadline, self.epoch = cancelled, time.monotonic() + 35, self.lifetime.epoch
+        try:
+            self.check()
+            result = self.native.snapshot() if action == "list" else self.native.selected(target) if action == "show" else self.native.act(action, target)
+            self.check()
+            return result
+        finally:
+            self.cancelled, self.deadline = lambda: False, float("inf")
+
+    def call(self, path, interface, method, *args):
+        from wifi_profiles import Refused
+        self.check()
+        if method in ("Delete", "Forget", "RemoveNetwork", "ActivateConnection", "DeactivateConnection",
+                      "Connect", "Disconnect", "SelectNetwork", "Set"):
+            self.native.check_selection()
+        done = threading.Event()
+        result, errors = [], []
+        def reply(*values):
+            result.extend(values)
+            done.set()
+        def error(value):
+            errors.append(value)
+            done.set()
+        try:
+            obj = self.native.bus.get_object(self.native.owner, path, introspect=False)
+            obj.get_dbus_method(method, interface)(*args, timeout=min(15, self.deadline - time.monotonic()),
+                                                   reply_handler=reply, error_handler=error)
+        except Exception as exc:
+            raise Refused("the native Wi-Fi request could not be dispatched", "unconfirmed") from exc
+        while not done.wait(.05):
+            self.check()
+        self.check()
+        if errors:
+            name = getattr(errors[0], "get_dbus_name", lambda: "")()
+            if name.endswith(("NotAuthorized", "PermissionDenied", "AccessDenied")):
+                raise Refused("the native Wi-Fi service denied permission")
+            raise Refused("the native Wi-Fi service did not confirm the request", "unconfirmed")
+        return result[0] if len(result) == 1 else result
+
+
+def observe(loop, lifetime):
+    try:
+        loop.run()
+    finally:
+        lifetime.disconnected()
+
+
+def serve(manager, device, folder, parent):
+    from dbus.mainloop.glib import DBusGMainLoop, threads_init
+    from gi.repository import GLib
+    from wifi_profiles import Profiles, Refused
+    threads_init()
+    DBusGMainLoop(set_as_default=True)
+    native = Profiles(manager, device)
+    locator = uuid.uuid4().hex
+    observer = Lifetime(native, locator)
+    executor = Executor(native, observer)
+    native.call = executor.call
+    loop = GLib.MainLoop()
+    events = threading.Thread(target=observe, args=(loop, observer), daemon=True)
+    events.start()
+    path = endpoint(locator)
+    stopped = threading.Event()
+    def stop(*_):
+        stopped.set()
+        observer.disconnected()
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGHUP, stop)
+    signal.signal(signal.SIGINT, stop)
+    def parent_alive():
+        # This worker is an immediate child of the provider, never a daemon.
+        return os.getppid() == parent and Path(folder).is_dir() and not stopped.is_set()
+    try:
+        with socket.socket(socket.AF_UNIX) as server:
+            server.bind(str(path))
+            path.chmod(0o600)
+            server.listen(8)
+            server.settimeout(.25)
+            ready = Path(folder) / "wifi.session"
+            pending = ready.with_suffix(".new")
+            pending.write_text(locator + "\n", encoding="ascii")
+            pending.chmod(0o600)
+            pending.replace(ready)
+            while parent_alive() and observer.alive:
+                try:
+                    conn, _ = server.accept()
+                except socket.timeout:
+                    continue
+                with conn:
+                    conn.settimeout(2)
+                    if hasattr(socket, "SO_PEERCRED"):
+                        _, uid, _ = struct.unpack("3i", conn.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))
+                        if uid != os.getuid():
+                            continue
+                    def cancelled():
+                        if not parent_alive():
+                            return True
+                        # A closed client stops all subsequent native writes.
+                        return bool(select.select([conn], [], [], 0)[0])
+                    try:
+                        value = receive(conn, 4096)
+                        result = executor.dispatch(value, cancelled)
+                    except Refused as exc:
+                        result = {"status": exc.status, "receipt": str(exc)}
+                    except SessionEnded as exc:
+                        result = {"status": "unconfirmed", "receipt": str(exc)}
+                    except Exception:
+                        result = {"status": "unconfirmed", "receipt": "the native Wi-Fi state could not be confirmed"}
+                    try:
+                        conn.sendall(json.dumps(result).encode() + b"\n")
+                    except OSError:
+                        pass
+    finally:
+        observer.close()
+        loop.quit()
+        events.join(timeout=2)
+        path.unlink(missing_ok=True)
+
+
+if __name__ == "__main__":
+    import argparse
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("manager", choices=("nmcli", "wpa_cli", "iwctl"))
+    parser.add_argument("device")
+    parser.add_argument("folder")
+    parser.add_argument("parent", type=int)
+    args = parser.parse_args()
+    try:
+        serve(args.manager, args.device, args.folder, args.parent)
+    except Exception:
+        # Neither native errors nor settings may reach logs or the model.
+        raise SystemExit(1) from None
