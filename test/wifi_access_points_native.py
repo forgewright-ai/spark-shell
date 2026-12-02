@@ -14,13 +14,15 @@ sys.path.insert(0, str(REPO / "lib"))
 from wifi_session import request
 
 
-def main():
+def main(exercise=None):
     if (os.environ.get("SPARK_SHELL_DISPOSABLE_VM") != "1" or os.geteuid() != 0
             or Path("/sys/class/dmi/id/sys_vendor").read_text().strip() != "QEMU"):
         raise SystemExit("only an explicitly disposable virtual machine")
     if len(sys.argv) != 4 or len(set(sys.argv[1:])) != 3:
         raise SystemExit("choose two simulated AP radios and one simulated station")
     radios = sys.argv[1:]
+    security = os.environ.get("SPARK_SHELL_TEST_WIFI_SECURITY", "wpa2")
+    assert security in ("open", "wpa2", "wpa3")
     phys = {}
     for radio in radios:
         native = Path("/sys/class/net") / radio
@@ -47,9 +49,12 @@ def main():
                 namespaces.append(namespace)
                 run("iw", "phy", phys[radio], "set", "netns", "name", namespace)
                 config = folder / (radio + ".conf")
+                authentication = ("" if security == "open" else
+                    "wpa=2\nwpa_key_mgmt=WPA-PSK\nrsn_pairwise=CCMP\nwpa_passphrase=disposable-radio-key\n"
+                    if security == "wpa2" else
+                    "wpa=2\nwpa_key_mgmt=SAE\nieee80211w=2\nrsn_pairwise=CCMP\nsae_password=disposable-radio-key\n")
                 config.write_text("interface=" + radio + "\ndriver=nl80211\nssid=Arc3 duplicate AP\n"
-                    "hw_mode=g\nchannel=" + str(1 + 5 * index) + "\nwpa=2\nwpa_key_mgmt=WPA-PSK\n"
-                    "rsn_pairwise=CCMP\nwpa_passphrase=disposable-radio-key\n")
+                    "hw_mode=g\nchannel=" + str(1 + 5 * index) + "\n" + authentication)
                 config.chmod(0o600)
                 process = subprocess.Popen(["ip", "netns", "exec", namespace, "hostapd", str(config)],
                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -58,7 +63,8 @@ def main():
             assert all(p.poll() is None for p in processes), "simulated access point failed to start"
             station = radios[2]
             observer = subprocess.Popen([sys.executable, str(REPO / "lib/wifi_session.py"), "nmcli", station,
-                temporary, str(os.getpid())], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                temporary, str(os.getpid())], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                env={**os.environ, "XDG_STATE_HOME": str(folder / "state")})
             processes.append(observer)
             for _ in range(50):
                 if (folder / "wifi.session").exists() or observer.poll() is not None:
@@ -74,18 +80,28 @@ def main():
             except dbus.DBusException:
                 pass  # a native scan may already be running
             points = []
-            for _ in range(100):
+            for attempt in range(150):
                 rows = call()
+                if rows == {"status": "failed", "receipt": "native access points changed during discovery; refresh the networks"}:
+                    time.sleep(.2)
+                    continue
                 assert isinstance(rows, list), rows
                 points = [r for r in rows if r["name"] == "Arc3 duplicate AP"]
-                if len(points) == 2:
+                if len(points) == 2 and all(r["security"] == security for r in points):
                     break
+                if attempt and attempt % 20 == 0:
+                    try:
+                        wireless.RequestScan(dbus.Dictionary({}, signature="sv"))
+                    except dbus.DBusException:
+                        pass  # the native service limits scan frequency
                 time.sleep(.2)
             assert len(points) == 2, "native scan did not find both simulated access points"
             assert len({r["id"] for r in points}) == len({r["native"] for r in points}) == 2
-            assert all(r["security"] == "wpa2" and r["mutable"] for r in points)
+            assert all(r["security"] == security and r["mutable"] for r in points)
             for row in points:
                 assert call("show", row["id"])["native"] == row["native"]
+            if exercise is not None:
+                exercise(folder, station, namespaces[0], radios[0])
             # Removing only the simulated station invalidates every held AP
             # selection; the network service and its other devices stay up.
             namespace = "arc3-station-" + str(os.getpid())
@@ -95,7 +111,7 @@ def main():
             time.sleep(.3)
             assert call("show", points[0]["id"])["status"] in ("failed", "unconfirmed")
             print(json.dumps({"status": "passed", "evidence": "simulated radios; native NetworkManager and hostapd",
-                "checks": ["duplicate SSIDs retain exact native identities", "WPA2 metadata", "exact selected AP readback",
+                "checks": ["duplicate SSIDs retain exact native identities", security + " metadata", "exact selected AP readback",
                            "station hot-unplug invalidates held selections"]}))
         finally:
             for process in reversed(processes):

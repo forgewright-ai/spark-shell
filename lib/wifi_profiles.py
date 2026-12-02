@@ -284,18 +284,30 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manager", choices=("nmcli", "wpa_cli", "iwctl"))
     parser.add_argument("device")
-    parser.add_argument("action", choices=("list", "around", "show", "connect", "disconnect", "forget"))
+    parser.add_argument("action", choices=("list", "around", "show", "connect", "disconnect", "forget", "join", "restore", "show-recovery"))
     parser.add_argument("target", nargs="?")
     args = parser.parse_args()
     try:
         match = re.fullmatch(r"wifi(?:-ap)?:([0-9a-f]{32}):[0-9a-f]{64}", args.target or "")
-        locator = match[1] if match else os.environ.get("SPARK_SHELL_WIFI_SESSION") if args.action in ("list", "around") else None
+        locator = match[1] if match else os.environ.get("SPARK_SHELL_WIFI_SESSION") if args.action in ("list", "around", "restore", "show-recovery") else None
         if locator:
             from wifi_session import request
-            result = request(locator, {"manager": args.manager, "device": args.device,
-                             "action": args.action, "target": args.target})
+            value = {"manager": args.manager, "device": args.device, "action": args.action, "target": args.target}
+            if args.action == "join":
+                # Human secure input arrives only on stdin; never accept a
+                # credential in argv, the environment or a receipt file.
+                password = sys.stdin.buffer.read(4097)
+                if len(password) > 4096:
+                    raise Refused("the Wi-Fi credential is too large")
+                value["password"] = password.removesuffix(b"\n").decode("utf-8")
+            try:
+                result = request(locator, value)
+            finally:
+                value.pop("password", None)
             print(json.dumps(result))
             return 0 if isinstance(result, list) or "id" in result or result.get("status") == "succeeded" else 1
+        if args.action in ("join", "restore", "show-recovery"):
+            raise Refused("use a live native Wi-Fi session for this operation")
         native = Profiles(args.manager, args.device)
         result = (native.snapshot() if args.action == "list" else native.around() if args.action == "around" else
                   native.selected(args.target) if args.action == "show" else native.act(args.action, args.target))

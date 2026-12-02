@@ -174,6 +174,7 @@ class Executor:
         self.cancelled = lambda: False
         self.deadline = float("inf")
         self.epoch = lifetime.epoch
+        self.selection_required = True
 
     def check(self):
         self.lifetime.check()
@@ -186,30 +187,56 @@ class Executor:
 
     def dispatch(self, value, cancelled):
         from wifi_profiles import Refused
-        if (not isinstance(value, dict) or set(value) != {"manager", "device", "action", "target"}
+        fields = {"manager", "device", "action", "target"}
+        if isinstance(value, dict) and value.get("action") == "join":
+            fields.add("password")
+        if (not isinstance(value, dict) or set(value) != fields
             or value["manager"] != self.native.manager or value["device"] != self.native.device
-            or value["action"] not in ("list", "around", "show", "connect", "disconnect", "forget")):
+            or value["action"] not in ("list", "around", "show", "connect", "disconnect", "forget", "join", "restore", "show-recovery")):
             raise Refused("invalid Wi-Fi operation")
         action, target = value["action"], value["target"]
-        if action not in ("list", "around") and (not isinstance(target, str) or not re.fullmatch(
+        recovery = action in ("restore", "show-recovery")
+        if recovery and (not isinstance(target, str) or not re.fullmatch(r"wifi-join:[0-9a-f]{32}", target)):
+            raise Refused("choose an exact Wi-Fi recovery receipt")
+        if action not in ("list", "around") and not recovery and (not isinstance(target, str) or not re.fullmatch(
                 r"wifi(?:-ap)?:" + self.lifetime.locator + r":[0-9a-f]{64}", target)):
             raise Refused("select a profile from this live Wi-Fi session")
         if action in ("list", "around") and target is not None:
             raise Refused("profile discovery takes no target")
         self.cancelled, self.deadline, self.epoch = cancelled, time.monotonic() + 35, self.lifetime.epoch
+        self.selection_required = action != "join" and not recovery
         try:
             self.check()
-            result = (self.native.snapshot() if action == "list" else self.native.around() if action == "around" else
-                      self.native.selected(target) if action == "show" else self.native.act(action, target))
+            if action == "join":
+                import wifi_join
+                password = value.pop("password")
+                if not isinstance(password, str) or len(password.encode("utf-8")) > 1024:
+                    raise Refused("the Wi-Fi credential is invalid")
+                result = wifi_join.connect(self.native, wifi_join.receipts(), target, password)
+                result["undo"] = "wifi-join:" + result["undo"]
+            elif recovery:
+                import wifi_join
+                token = target.removeprefix("wifi-join:")
+                record = wifi_join.load(wifi_join.receipts(), token)
+                if action == "show-recovery":
+                    wifi_join.bind(self.native, record["device"])
+                    result = {"id": target, "phase": record["phase"], "device": record["device"]["interface"]}
+                else:
+                    result = wifi_join.recover(self.native, wifi_join.receipts(), token, record)
+            else:
+                result = (self.native.snapshot() if action == "list" else self.native.around() if action == "around" else
+                          self.native.selected(target) if action == "show" else self.native.act(action, target))
             self.check()
             return result
         finally:
+            value.pop("password", None)
             self.cancelled, self.deadline = lambda: False, float("inf")
+            self.selection_required = True
 
     def call(self, path, interface, method, *args):
         from wifi_profiles import Refused
         self.check()
-        if method in ("Delete", "Forget", "RemoveNetwork", "ActivateConnection", "DeactivateConnection",
+        if self.selection_required and method in ("Delete", "Forget", "RemoveNetwork", "ActivateConnection", "DeactivateConnection",
                       "Connect", "Disconnect", "SelectNetwork", "Set"):
             self.native.check_selection()
         done = threading.Event()
@@ -296,6 +323,7 @@ def serve(manager, device, folder, parent):
                             return True
                         # A closed client stops all subsequent native writes.
                         return bool(select.select([conn], [], [], 0)[0])
+                    value = None
                     try:
                         value = receive(conn, 4096)
                         result = executor.dispatch(value, cancelled)
@@ -305,6 +333,9 @@ def serve(manager, device, folder, parent):
                         result = {"status": "unconfirmed", "receipt": str(exc)}
                     except Exception:
                         result = {"status": "unconfirmed", "receipt": "the native Wi-Fi state could not be confirmed"}
+                    finally:
+                        if isinstance(value, dict):
+                            value.pop("password", None)
                     try:
                         conn.sendall(json.dumps(result).encode() + b"\n")
                     except OSError:
