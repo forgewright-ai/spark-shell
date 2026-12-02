@@ -65,6 +65,22 @@ class WifiPrompt(unittest.TestCase):
 
 
 class WifiProfiles(unittest.TestCase):
+    def test_scan_selection_preserves_case_and_refuses_a_case_only_guess(self):
+        script = '''. "$WIFI_REPO/src/devices.sh"
+. "$WIFI_REPO/src/undo.sh"
+panel_section_ok() { :; }
+wifi_scan() { printf 'Cafe\t4\t0\ncafe\t4\t1\n'; }
+panel_lower() { printf %s "$1" | tr A-Z a-z; }
+panel_rows() { printf '-\tCafe\tconnect Cafe\n-\tcafe\tconnect cafe\n'; }
+panel_gate wifi connect "$1"
+'''
+        for name, expected in (("Cafe", 0), ("cafe", 0), ("CAFE", 1)):
+            out = subprocess.run(["sh", "-c", script, "test", name], env={**os.environ, "WIFI_REPO": str(REPO)},
+                                 capture_output=True, text=True, timeout=5)
+            self.assertEqual(out.returncode, expected, out.stderr + out.stdout)
+            if expected == 0:
+                self.assertEqual(out.stdout.strip(), name)
+
     def test_ssid_connection_never_resolves_a_saved_profile_display_name(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)

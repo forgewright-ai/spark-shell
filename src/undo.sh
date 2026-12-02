@@ -272,7 +272,9 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
             if wifi_is_ref "${3:-}"; then
                 if wifi_profiles | jq -e --arg id "$3" 'type == "array" and any(.[]; .id == $id)' >/dev/null; then printf '%s\n' "$3"; return 0; fi
                 echo 'the selected Wi-Fi profile changed; refresh the networks'; return 1
-            fi ;;
+            fi
+            if [ "$2" = connect ] && wifi_scan | cut -f1 | grep -qxF -- "${3:-}"; then printf '%s\n' "$3"; return 0; fi
+            echo 'select the exact network or saved profile from the current networks'; return 1 ;;
         wifi:hidden)
             [ -n "${3:-}" ] && [ "$(printf '%s' "$3" | wc -c)" -le 32 ] && [ "$(printf '%s' "$3" | tr -d '\001-\037\177')" = "$3" ] || { echo 'a network name is 1 to 32 bytes, without control characters'; return 1; }
             echo "$3"; return 0 ;;
