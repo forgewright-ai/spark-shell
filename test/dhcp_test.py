@@ -2,6 +2,9 @@
 """Native scope preservation, live ownership and guarded dhcpcd recovery."""
 from pathlib import Path
 import shutil
+import json
+import os
+import struct
 import subprocess
 import sys
 import tempfile
@@ -12,7 +15,119 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
 import dhcp as native
 
 
+class Wire(unittest.TestCase):
+    class Socket:
+        def __init__(self, response):
+            self.response, self.sent = response, []
+        def recv(self, count):
+            # Split frames to exercise stream handling, not packet boundaries.
+            part = self.response[:min(count, 3)]
+            self.response = self.response[len(part):]
+            return part
+        def sendall(self, value):
+            self.sent.append(value)
+        def close(self):
+            pass
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            self.close()
+
+    @staticmethod
+    def block(value):
+        encoded = value.encode() + b'\0'
+        return struct.pack('@N', len(encoded)) + encoded
+
+    def test_native_interface_frames_in_both_supported_protocols(self):
+        for version in ('10.3.2', '10.5.2'):
+            with self.subTest(version=version):
+                status = struct.pack('@i', 0) if version.startswith('10.5.') else b''
+                sock = self.Socket(self.block(version) + status + struct.pack('@N', 1)
+                                   + self.block('interface=eth0\0if_up=true\0reason=BOUND'))
+                with patch.object(native, 'connect', return_value=(sock, 123)):
+                    self.assertEqual(native.query('--getinterfaces'),
+                                     (123, [dict(interface='eth0', if_up='true', reason='BOUND')]))
+                self.assertEqual(sock.response, b'')
+                self.assertEqual(sock.sent, [b'--version\n\0', b'--getinterfaces\0'])
+
+    def test_denied_native_read_is_not_an_empty_success(self):
+        sock = self.Socket(self.block('10.5.2') + struct.pack('@i', 1))
+        with patch.object(native, 'connect', return_value=(sock, 123)), \
+                self.assertRaisesRegex(native.Refused, 'denied permission'):
+            native.query('--getinterfaces')
+
+    def test_unknown_protocol_and_truncated_status_are_refused(self):
+        for response in (self.block('10.4.1'), self.block('10.5.2') + b'\0'):
+            with self.subTest(response=response):
+                sock = self.Socket(response)
+                with patch.object(native, 'connect', return_value=(sock, 123)), \
+                        self.assertRaises(native.Refused):
+                    native.query('--getinterfaces')
+
+    def test_denied_control_does_not_claim_rebind(self):
+        listener = self.Socket(struct.pack('@i', 0))
+        control = self.Socket(self.block('10.5.2') + struct.pack('@i', 1))
+        with patch.object(native, 'connect', side_effect=[(listener, 123), (control, 123)]), \
+                patch.object(native, 'owner'), patch.object(native, 'revalidate_interface'), \
+                patch.object(native, 'revalidate_selection'), \
+                patch.object(native, 'query', return_value=(123, '10.5.2')), \
+                self.assertRaisesRegex(native.Refused, 'denied permission'):
+            native.rebind('eth0', 123, {}, {})
+        self.assertEqual(control.sent[-1], b'dhcpcd\0-n\0eth0\n\0')
+        self.assertEqual(listener.sent, [b'--listen\n\0'])
+
+    def test_replacement_during_protocol_handshake_never_receives_rebind(self):
+        listener = self.Socket(struct.pack('@i', 0))
+        control = self.Socket(self.block('10.5.2'))
+        with patch.object(native, 'connect', side_effect=[(listener, 123), (control, 123)]), \
+                patch.object(native, 'owner'), \
+                patch.object(native, 'query', return_value=(123, '10.5.2')), \
+                patch.object(native, 'revalidate_interface', side_effect=native.Refused('interface changed')), \
+                self.assertRaisesRegex(native.Refused, 'interface changed'):
+            native.rebind('eth0', 123, {}, {})
+        self.assertEqual(control.sent, [b'--version\n\0'])
+
+
 class Config(unittest.TestCase):
+    def test_public_field_edits_round_trip_without_native_credentials_or_comments(self):
+        secret = 'synthetic-auth-token-only'
+        for position in ('global', 'selected', 'other'):
+            lines = {'global': '', 'selected': '', 'other': ''}
+            lines[position] = 'authtoken 1 realm forever "' + secret + '"\n'
+            text = (lines['global'] + 'interface eth0\n' + lines['selected']
+                    + '  static ip_address=192.0.2.2/24 # private comment ' + secret + '\n'
+                    + 'static routers=192.0.2.1\nmetric 200\n'
+                    + 'interface eth1\n' + lines['other'])
+            _, old, _, settings = native.section(text, 'eth0')
+            for update in (native.changes('address', ['192.0.2.8/24', 'none']), native.changes('auto', []), native.changes('dns', ['192.0.2.53'])):
+                with self.subTest(position=position, update=update):
+                    new, edits = native.render_edits(old, 'eth0', {**settings, **update})
+                    self.assertNotIn(secret, json.dumps(edits))
+                    self.assertNotIn('authtoken', json.dumps(edits))
+                    self.assertIn('# private comment ' + secret, new)
+                    self.assertEqual(native.apply_edits(new, native.invert_edits(edits)), old)
+                    self.assertEqual(native.apply_edits(old, edits), new)
+
+    def test_native_edits_and_permission_changes_during_final_guard_are_preserved(self):
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'dhcpcd.conf'
+            def read():
+                return path.read_text(), path.stat()
+            for change in ('content', 'permissions'):
+                path.write_text('option domain_name_servers\n')
+                path.chmod(0o644)
+                before, info = read()
+                def guard():
+                    if change == 'content':
+                        path.write_text(before + '# native edit\n')
+                    else:
+                        path.chmod(0o600)
+                with patch.object(native, 'CONFIG', path), patch.object(native, 'read_config', read), \
+                        patch.object(native.os, 'fchown'), self.assertRaises(native.Refused):
+                    native.replace_config(before, before + 'interface eth0\n', info, guard)
+                self.assertEqual(path.read_text(), before + '# native edit\n' if change == 'content' else before)
+                self.assertEqual(path.stat().st_mode & 0o777, 0o644 if change == 'content' else 0o600)
+
     def test_edit_preserves_other_interfaces_comments_and_ipv6(self):
         text = ('# native defaults\noption domain_name_servers\n'
                 'interface eth0\n# keep this\nmetric 200\n'
@@ -86,13 +201,19 @@ class Recovery(unittest.TestCase):
         self.before = 'option domain_name_servers\n'
         self.new = 'interface eth0\nstatic domain_name_servers=192.0.2.53\n'
         self.after = self.before + self.new
+        self.settings = {**native.DEFAULT, **native.changes('dns', ['192.0.2.53'])}
         self.current = self.before
         self.records = []
         self.rebinds = []
-        def write(before, after, info):
+        self.target = dict(boot='a', namespace=1, index='2', incarnation=[1, 2, 3])
+        def write(before, after, info, guard=lambda: None):
+            guard()
             self.assertEqual(self.current, before)
             self.current = after
-        mocks = {'read_config': lambda: (self.current, None),
+        self.owner_started = '1'
+        mocks = {'selection_identity': lambda device, pid: dict(backend='dhcpcd', pid=pid, started=self.owner_started, device=self.target.copy()),
+                 'read_config': lambda: (self.current, None),
+                 'interface_identity': lambda _: self.target.copy(),
                  'owner': lambda *args: (123, []),
                  'replace_config': write,
                  'rebind': lambda *args: self.rebinds.append(args),
@@ -104,7 +225,7 @@ class Recovery(unittest.TestCase):
 
     def apply(self):
         return native.transaction('eth0', self.before, self.after, '', self.new,
-                                  native.DEFAULT, 123, 1000)
+                                  self.settings, 123, 1000)
 
     def recovery(self):
         """The failed apply's record: is the file restored, is it live."""
@@ -130,6 +251,35 @@ class Recovery(unittest.TestCase):
         self.assertEqual(len(self.rebinds), 1)
         self.assertEqual(self.recovery(), (False, False))
 
+    def test_replacement_after_write_is_never_rebound_or_overwritten_by_recovery(self):
+        def replaced(before, after, info, guard=lambda: None):
+            guard()
+            self.current = after
+            self.target['incarnation'] = [1, 2, 4]
+        with patch.object(native, 'replace_config', replaced), self.assertRaisesRegex(native.Refused, 'interface changed'):
+            self.apply()
+        self.assertEqual(self.current, self.after)
+        self.assertEqual(self.rebinds, [])
+        self.assertEqual(self.recovery(), (False, False))
+
+    def test_stale_selected_device_is_refused_before_any_write(self):
+        old = self.target.copy()
+        self.target['index'] = '3'
+        with self.assertRaisesRegex(native.Refused, 'interface changed'):
+            native.transaction('eth0', self.before, self.after, '', self.new,
+                               native.DEFAULT, 123, 1000, old)
+        self.assertEqual(self.current, self.before)
+        self.assertEqual(self.records, [])
+
+    def test_pid_reuse_during_receipt_persistence_is_refused_before_write(self):
+        def replaced(token, record):
+            self.records.append(record.copy())
+            self.owner_started = '2'
+        with patch.object(native, 'write_record', replaced), self.assertRaisesRegex(native.Refused, 'owner or interface changed'):
+            self.apply()
+        self.assertEqual(self.current, self.before)
+        self.assertEqual(self.rebinds, [])
+
     def test_daemon_exit_after_the_write_restores_prior_config(self):
         def gone(*args):
             self.rebinds.append(args)
@@ -151,7 +301,7 @@ class Recovery(unittest.TestCase):
             if expected not in (None, pids[0]):
                 raise native.Refused('the native network owner or config changed')
             return pids[0], []
-        def rebind(device, pid):
+        def rebind(device, pid, *_):
             if not self.rebinds:
                 pids[0] = 456  # dhcpcd restarted after the write
             self.rebinds.append((device, pid))
@@ -167,7 +317,8 @@ class Recovery(unittest.TestCase):
 
     def test_failed_restore_write_never_claims_restoration(self):
         full = OSError(28, 'No space left on device')
-        def write(before, after, info):
+        def write(before, after, info, guard=lambda: None):
+            guard()
             if after == self.before:
                 raise full
             self.current = after
@@ -188,10 +339,56 @@ class Recovery(unittest.TestCase):
             result = self.apply()
         self.assertEqual(len(result['undo']), 64)
         self.assertTrue(self.records[-1]['ready'])
-        self.assertEqual(self.records[-1]['before'], '')
-        self.assertEqual(self.records[-1]['after'], self.new)
+        self.assertEqual(self.records[-1]['edits'], [dict(offset=0, before='', after=self.new)])
         self.assertEqual(self.records[-1]['expected'], native.digest(self.after))
+        self.assertEqual(self.records[-1]['previous'], native.digest(self.before))
         self.assertNotIn(self.before, str(self.records))
+
+    def test_interrupted_config_commit_recovers_from_public_receipt(self):
+        def interrupted(before, after, info, guard=lambda: None):
+            guard()
+            self.current = after
+            raise SystemExit('interrupted after native commit')
+        with patch.object(native, 'replace_config', interrupted), self.assertRaises(SystemExit):
+            self.apply()
+        pending = self.records[-1]
+        self.assertFalse(pending['ready'])
+        self.assertEqual(self.current, self.after)
+        with tempfile.TemporaryDirectory() as folder:
+            state = Path(folder)
+            token = 'a' * 64
+            (state / (token + '.json')).write_text(json.dumps(pending))
+            original_lstat = Path.lstat
+            def root_state(path, *args, **kwargs):
+                info = original_lstat(path, *args, **kwargs)
+                if path == state:
+                    fields = list(info)
+                    fields[4] = 0
+                    return os.stat_result(fields)
+                return info
+            with patch.object(native, 'STATE', state), patch.object(Path, 'lstat', root_state), \
+                    patch.object(native.os, 'geteuid', return_value=0), patch.dict(os.environ, SUDO_UID='1000'), \
+                    patch.object(native, 'await_live', return_value=None):
+                # A later native edit is preserved even for a pending receipt.
+                self.current += '# native edit\n'
+                with self.assertRaisesRegex(native.Refused, 'changed since this receipt'):
+                    native.run('restore', token, [])
+                self.current = self.after
+                native.run('restore', token, [])
+                self.assertEqual(self.current, self.before)
+                # Interruption before the file write confirms old native state.
+                self.assertIn('confirmed', native.run('restore', token, [])['receipt'])
+
+    def test_transaction_receipt_never_contains_authentication_tokens(self):
+        text = 'authtoken 1 realm forever synthetic-global\ninterface eth0\nauthtoken 2 realm forever synthetic-local\n# synthetic-comment\n'
+        prefix, old, suffix, settings = native.section(text, 'eth0')
+        settings.update(native.changes('dns', ['192.0.2.53']))
+        new = native.render(old, 'eth0', settings)
+        self.current = text
+        with patch.object(native, 'await_live', return_value=None):
+            native.transaction('eth0', text, prefix + new + suffix, old, new, settings, 123, 1000)
+        self.assertNotIn('synthetic-', json.dumps(self.records))
+        self.assertNotIn('authtoken', json.dumps(self.records))
 
     def test_a_file_beside_the_helper_stands_in_for_no_module(self):
         # the permission helper runs it isolated, as root

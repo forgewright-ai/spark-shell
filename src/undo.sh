@@ -264,7 +264,8 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         lan:address|lan:auto|lan:dns|lan:restore|wifi:address|wifi:auto|wifi:dns|wifi:restore)
             if [ "$2" != restore ]; then
                 case $1 in lan) _ifs=$(bar_wired) ;; wifi) _ifs=$(bar_wireless) ;; esac
-                printf '%s\n' "$_ifs" | grep -qxF -- "${3%% *}" || { echo 'that interface is not here'; return 1; }
+                _selected=${3%% *}; _interface=${_selected#net:}; _interface=${_interface%:*}
+                printf '%s\n' "$_ifs" | grep -qxF -- "$_interface" || { echo 'that interface is not here'; return 1; }
             fi
             network_action "$2" "${3:-}" check || return 1
             echo "$3"; return 0 ;;

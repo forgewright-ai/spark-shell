@@ -235,14 +235,14 @@ provide_network_rows() {   # SECTION DEVICE -> one connection's settings, JSON
     printf '%s\n' "$_interfaces" | grep -qxF -- "$_ni" || return 1
     if python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" show "$_ni" > "$TMP/network.show" 2> "$TMP/network.error"; then
         jq -c --arg s "$_ns" --arg i "$_ni" '
-            .settings as $v | {title: ("network " + $i), state: "native connection settings", rows: [
+            .target as $target | .settings as $v | {title: ("network " + $i), state: "native connection settings", rows: [
                 {id: "method", text: ("IPv4 " + $v["ipv4.method"])},
                 {id: "address", text: ("address " + $v["ipv4.addresses"])},
                 {id: "gateway", text: ("gateway " + $v["ipv4.gateway"])},
                 {id: "dns", text: ("DNS " + (if $v["ipv4.ignore-auto-dns"] == "yes" then $v["ipv4.dns"] else "automatic " + $v["ipv4.dns"] end))},
-                {id: "set-address", text: "set a fixed IPv4 address", tool: {name: ($s + "_address"), arguments: {device: $i, address: "", gateway: "none"}, ask: ["address", "gateway"]}},
-                {id: "automatic", text: "use automatic IPv4 address", tool: {name: ($s + "_auto"), arguments: {device: $i}}},
-                {id: "set-dns", text: "set DNS servers", tool: {name: ($s + "_dns"), arguments: {device: $i, servers: "auto"}, ask: ["servers"]}}]} | .short = [.rows[].id]' "$TMP/network.show"
+                {id: "set-address", text: "set a fixed IPv4 address", tool: {name: ($s + "_address"), arguments: {device: $target, address: "", gateway: "none"}, ask: ["address", "gateway"]}},
+                {id: "automatic", text: "use automatic IPv4 address", tool: {name: ($s + "_auto"), arguments: {device: $target}}},
+                {id: "set-dns", text: "set DNS servers", tool: {name: ($s + "_dns"), arguments: {device: $target, servers: "auto"}, ask: ["servers"]}}]} | .short = [.rows[].id]' "$TMP/network.show"
     else jq -cn --arg i "$_ni" --arg text "$(cat "$TMP/network.error" | scrub_text)" '{title: ("network " + $i), state: $text, rows: [], short: []}'; fi
 }
 layout_network() {
@@ -257,6 +257,13 @@ layout_network() {
         auto|restore) [ "$#" = 2 ] || refuse "network $1 takes one value"; _nv=$2 ;;
         *) refuse 'network takes setup, show, address, auto, dns or restore' ;;
     esac
+    if [ "$1" != restore ]; then
+        _nd=${_nv%% *}
+        case $_nd in net:*:*) ;; *)
+            _nt=$(python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" show "$_nd" | jq -er .target) || return 1
+            _nv=$_nt${_nv#"$_nd"} ;;
+        esac
+    fi
     network_action "$1" "$_nv" check || return 1
     if [ "$MODE" != dry ] && [ "$YES" != 1 ]; then step_yes "change native network settings (the connection may drop)" || refuse 'network settings unchanged (use --yes to confirm)'; fi
     panel_group_begin; panel_step lan "$1" "$_nv"; _rc=$?; panel_group_end; return "$_rc"

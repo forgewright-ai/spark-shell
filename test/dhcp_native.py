@@ -37,6 +37,8 @@ def check(address, dns):
 
 
 def action(name, value, *args):
+    if name not in ('show', 'restore'):
+        value = network.run(state, 'show', value, [])['target']
     return network.run(state, name, value, list(args))
 
 check('192.0.2.20', '192.0.2.53')
@@ -85,7 +87,7 @@ if caller:
     command = ['sudo', '-n', '-u', '#' + str(caller), sys.executable, '-I',
                str(Path(network.__file__)), '--state', str(client_state)]
     before_permission = native.CONFIG.read_text()
-    result = subprocess.run(command + ['dns', 'proof0', '198.51.100.53'],
+    result = subprocess.run(command + ['dns', action('show', 'proof0')['target'], '198.51.100.53'],
                             capture_output=True, text=True, timeout=50)
     if result.returncode:
         assert ('password is required' in result.stderr or
@@ -110,3 +112,28 @@ except network.Refused as exc:
 else:
     raise AssertionError('stale undo overwrote a later native edit')
 print('PASS: later native edit preserved', flush=True)
+
+# An abrupt exit after committing native config leaves a pending public
+# receipt. Restarted host code can recover it with the original selection.
+before_interruption = native.CONFIG.read_text()
+pending = '7' * 64
+network.save(state, pending, {'backend': 'dhcpcd'})
+selected = native.run('show', 'proof0', [])['target']
+child = os.fork()
+if child == 0:
+    replace = native.replace_config
+    def interrupted(*args):
+        replace(*args)
+        os._exit(77)
+    native.replace_config = interrupted
+    native.run('dns', selected, ['198.51.100.53'], receipt=pending)
+    os._exit(1)
+_, status = os.waitpid(child, 0)
+assert os.waitstatus_to_exitcode(status) == 77
+record = json.loads((native.STATE / (pending + '.json')).read_text())
+assert record['ready'] is False and 'before' not in record and 'after' not in record
+assert native.CONFIG.read_text() != before_interruption
+action('restore', pending)
+assert native.CONFIG.read_text() == before_interruption
+check('192.0.2.20', '192.0.2.53')
+print('PASS: interrupted config commit recovered after restart from public fields', flush=True)

@@ -57,6 +57,12 @@ done
 cp "$work/config" "$work/etc/dhcpcd.conf"
 : > "$work/etc/resolv.conf"
 mount --bind "$work/etc" /etc
+# Initialize only this namespace's resolver file using its native owner.
+# openresolv correctly refuses to overwrite an unowned empty file.
+if command -v resolvconf >/dev/null 2>&1; then
+    rm /etc/resolv.conf
+    resolvconf -u
+fi
 ip link set lo up
 ip link add proof0 type veth peer name server0
 ip addr add 192.0.2.1/24 dev server0

@@ -95,9 +95,9 @@ tool_spec_vault() {   # the passwords tools: every one a person's step, never a 
 }
 tool_spec_network() {   # the lan and wifi tools
     case $1 in
-        lan_address|wifi_address) _ts=${1%%_*} _ta=address _tp=device _tk=string _te='address:net gateway:net' _th=fda _tt="$_ts address DEVICE" _td='Set a fixed IPv4 address with prefix and gateway (or none) through the active native manager. The connection may drop.' ;;
-        lan_auto|wifi_auto) _ts=${1%%_*} _ta=auto _tp=device _tk=string _th=fda _tt="$_ts auto DEVICE" _td='Use an automatic IPv4 address through the active native manager. The connection may drop.' ;;
-        lan_dns|wifi_dns) _ts=${1%%_*} _ta=dns _tp=device _tk=string _te='servers:net' _th=fda _tt="$_ts dns DEVICE" _td='Set IPv4 DNS servers (comma separated), or auto for the native default. A wrong server stops sites from loading.' ;;
+        lan_address|wifi_address) _ts=${1%%_*} _ta=address _tp=device _tk=string _te='address:net gateway:net' _th=fda _tt="$_ts address DEVICE" _td='Set a fixed IPv4 address with prefix and gateway (or none) through the active native manager. Use the exact device reference from its current settings. The connection may drop.' ;;
+        lan_auto|wifi_auto) _ts=${1%%_*} _ta=auto _tp=device _tk=string _th=fda _tt="$_ts auto DEVICE" _td='Use an automatic IPv4 address through the active native manager. Use the exact device reference from its current settings. The connection may drop.' ;;
+        lan_dns|wifi_dns) _ts=${1%%_*} _ta=dns _tp=device _tk=string _te='servers:net' _th=fda _tt="$_ts dns DEVICE" _td='Set IPv4 DNS servers (comma separated), or auto for the native default. Use the exact device reference from its current settings. A wrong server stops sites from loading.' ;;
         lan_restore|wifi_restore) _ts=${1%%_*} _ta=restore _tp=receipt _tk=string _th=fda _tt="$_ts restore RECEIPT" _td='Restore the native IPv4 settings from a network undo receipt, unless they changed since. The connection may drop.' ;;
         wifi_setup)        _ts=wifi _ta=setup _th=dp _tt='wifi setup' _td='Install and enable the native network manager only when none is already installed or configured.' ;;
         wifi_hidden)       _ts=wifi _ta=hidden _tp=name _tk=string _tq=password _th=ifdp _tt='wifi hidden NAME' _td='Join a hidden network by its exact name. An empty password is an open network. The network in use is left.' ;;

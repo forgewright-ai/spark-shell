@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Network profile transactions: only native IPv4 fields, exact undo and failure."""
 import importlib.util
+import ipaddress
+import copy
 import json
 import os
 from pathlib import Path
@@ -9,6 +11,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from types import SimpleNamespace
 from unittest.mock import patch
 
 REPO = Path(__file__).resolve().parents[1]
@@ -18,6 +21,93 @@ spec = importlib.util.spec_from_file_location("network", REPO / "lib/network.py"
 network = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(network)
 UUID = "00000000-1111-2222-3333-444444444444"
+
+
+class NativeRecovery(unittest.TestCase):
+    """Use production Update2 and receipts with a native settings transport."""
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.folder = Path(self.temp.name)
+        self.target = dict(interface="eth0", owner=":1.7", connection="/profile/1", uuid=UUID)
+        self.public = {"connection": {"uuid": UUID, "id": "native"}, "ipv4": {
+            "method": "manual", "address-data": [{"address": "192.0.2.5", "prefix": 24, "label": "eth0:original"}],
+            "gateway": "192.0.2.1", "dns-data": ["192.0.2.53#dns.example"], "ignore-auto-dns": True}}
+        self.version, self.unsaved, self.concurrent = 1, False, False
+        self.updates = []
+        dbus = SimpleNamespace(SystemBus=lambda: SimpleNamespace(get_object=lambda *a, **k: self),
+            Interface=lambda obj, _: obj, UInt32=int, UInt64=int, String=str, Boolean=bool,
+            Dictionary=lambda value, **_: dict(value), Array=lambda value, **_: list(value))
+        for mock in (patch.dict(sys.modules, dbus=dbus), patch.object(network, "profile", return_value=UUID),
+                patch.object(network, "identity", lambda *_: self.target.copy()), patch.object(network, "read", self.read),
+                patch.object(network, "reapply"), patch.object(network, "verify")):
+            mock.start()
+            self.addCleanup(mock.stop)
+
+    def Get(self, interface, key, **_):
+        return {"VersionId": self.version, "Unsaved": self.unsaved}[key]
+
+    def GetSettings(self, **_):
+        return copy.deepcopy(self.public)
+
+    def Update2(self, settings, flags, options, **_):
+        if self.concurrent:
+            self.public["connection"]["id"] = "native edit"
+            self.version += 1
+        if options["version-id"] != self.version:
+            raise RuntimeError("stale native version")
+        self.public = copy.deepcopy(settings)
+        self.version += 1
+        self.updates.append(flags)
+
+    def read(self, uuid):
+        group = self.public["ipv4"]
+        return dict(zip(network.FIELDS, (group["method"],
+            ",".join(v["address"] + "/" + str(v["prefix"]) for v in group.get("address-data", [])),
+            group.get("gateway", ""), ",".join(group.get("dns-data", [])),
+            "yes" if group.get("ignore-auto-dns", False) else "no")))
+
+    def act(self, action, *args):
+        return network.run(self.folder, action, network.reference("eth0", self.target), list(args))
+
+    def test_address_label_and_dot_dns_survive_verified_undo(self):
+        original = copy.deepcopy(self.public)
+        address = self.act("address", "192.0.2.8/24", "none")
+        network.run(self.folder, "restore", address["undo"], [])
+        self.assertEqual(self.public["ipv4"], original["ipv4"])
+        dns = self.act("dns", "198.51.100.53")
+        network.run(self.folder, "restore", dns["undo"], [])
+        self.assertEqual(self.public["ipv4"], original["ipv4"])
+
+    def test_external_change_at_dispatch_wins_native_version_check(self):
+        original = copy.deepcopy(self.public["ipv4"])
+        self.concurrent = True
+        with self.assertRaises(network.Refused):
+            self.act("dns", "198.51.100.53")
+        self.assertEqual(self.public["ipv4"], original)
+        self.assertEqual(self.public["connection"]["id"], "native edit")
+        self.assertEqual(self.updates, [])
+
+    def test_unsaved_native_settings_are_not_persisted_by_a_public_edit(self):
+        self.unsaved = True
+        self.act("dns", "198.51.100.53")
+        self.assertEqual(self.updates, [2 | 64])
+
+    def test_unknown_address_attributes_refuse_before_mutation(self):
+        self.public["ipv4"]["address-data"][0]["future-attribute"] = "native"
+        with self.assertRaisesRegex(network.Refused, "cannot yet be recovered"):
+            self.act("address", "192.0.2.8/24", "none")
+        self.assertEqual(self.updates, [])
+        self.assertEqual(self.public["ipv4"]["address-data"][0]["future-attribute"], "native")
+
+    def test_helper_interruption_keeps_the_host_recovery_pointer(self):
+        with patch.object(network.subprocess, "run", side_effect=subprocess.TimeoutExpired("helper", 50)), \
+                self.assertRaises(network.Refused) as error:
+            network.dhcpcd(self.folder, "dns", network.reference("eth0", self.target), ["192.0.2.53"])
+        self.assertEqual(error.exception.status, "unconfirmed")
+        records = list(self.folder.glob("*.json"))
+        self.assertEqual(len(records), 1)
+        self.assertEqual(json.loads(records[0].read_text()), {"backend": "dhcpcd"})
 
 
 class Network(unittest.TestCase):
@@ -34,9 +124,24 @@ class Network(unittest.TestCase):
         self.calls = []
         self.fail_reapply = False
         self.active = UUID
+        self.target = dict(bus="a" * 32, owner=":1.7", interface="eth0", device="/device/1", active="/active/1", connection="/profile/1", uuid=UUID)
+        self.selection = network.reference("eth0", self.target)
+        target = patch.object(network, "identity", lambda *_: self.target.copy())
+        target.start()
+        self.addCleanup(target.stop)
         self.mock = patch.object(network, "native", self.native)
         self.mock.start()
         self.addCleanup(self.mock.stop)
+        write = patch.object(network, "write", lambda uuid, values, target, before, *metadata: network.native("connection", "modify", "path", target["connection"], *[v for key in network.FIELDS for v in (key, values[key])]))
+        write.start()
+        self.addCleanup(write.stop)
+        addresses = patch.object(network, "address_data", lambda _: [dict(address=str(v.ip), prefix=v.network.prefixlen)
+            for v in (ipaddress.IPv4Interface(x) for x in dict.fromkeys(self.settings["ipv4.addresses"].replace(",", " ").split()))])
+        addresses.start()
+        self.addCleanup(addresses.stop)
+        reapply = patch.object(network, "reapply", lambda device, *_: network.native("device", "reapply", device))
+        reapply.start()
+        self.addCleanup(reapply.stop)
         policy = patch.object(network, "applied_policy", lambda *_: {key: self.live[key] for key in ("ipv4.method", "ipv4.ignore-auto-dns")})
         policy.start()
         self.addCleanup(policy.stop)
@@ -53,8 +158,8 @@ class Network(unittest.TestCase):
                 return {"IP4.ADDRESS": self.live["ipv4.addresses"] or "192.0.2.10/24",
                         "IP4.GATEWAY": self.live["ipv4.gateway"], "IP4.DNS": self.live["ipv4.dns"]}[args[3]]
             return self.settings[args[3]]
-        if args[:3] == ("connection", "modify", "uuid"):
-            self.assertEqual(args[3], UUID)
+        if args[:3] == ("connection", "modify", "path"):
+            self.assertEqual(args[3], "/profile/1")
             self.settings = dict(zip(args[4::2], args[5::2]))
             self.assertEqual(set(self.settings), set(network.FIELDS))
             return ""
@@ -67,18 +172,18 @@ class Network(unittest.TestCase):
         raise AssertionError(args)
 
     def test_static_dns_auto_and_exact_undo(self):
-        result = network.run(self.folder, "address", "eth0", ["192.0.2.8/24", "192.0.2.1"])
+        result = network.run(self.folder, "address", self.selection, ["192.0.2.8/24", "192.0.2.1"])
         self.assertEqual(self.settings["ipv4.addresses"], "192.0.2.8/24")
         self.assertEqual(self.settings["ipv4.method"], "manual")
         self.assertEqual((self.folder / (result["undo"] + ".json")).stat().st_mode & 0o777, 0o600)
-        dns = network.run(self.folder, "dns", "eth0", ["192.0.2.53,198.51.100.53"])
+        dns = network.run(self.folder, "dns", self.selection, ["192.0.2.53,198.51.100.53"])
         self.assertEqual(self.settings["ipv4.ignore-auto-dns"], "yes")
         self.assertEqual(self.settings["ipv4.addresses"], "192.0.2.8/24")
         network.run(self.folder, "restore", dns["undo"], [])
         network.run(self.folder, "restore", result["undo"], [])
         self.assertEqual(self.settings, self.original)
-        network.run(self.folder, "address", "eth0", ["192.0.2.8/24", "none"])
-        network.run(self.folder, "auto", "eth0", [])
+        network.run(self.folder, "address", self.selection, ["192.0.2.8/24", "none"])
+        network.run(self.folder, "auto", self.selection, [])
         self.assertEqual(self.settings, self.original)
 
     def test_live_readback_waits_for_native_reapply(self):
@@ -94,7 +199,7 @@ class Network(unittest.TestCase):
                     self.live = self.settings.copy()
             return real(*args)
         with patch.object(network, "native", delayed), patch.object(network, "VERIFY_SECONDS", .5):
-            result = network.run(self.folder, "address", "eth0", ["192.0.2.8/24", "none"])
+            result = network.run(self.folder, "address", self.selection, ["192.0.2.8/24", "none"])
         self.assertGreaterEqual(reads, 2)
         self.assertIn("undo", result)
         self.assertEqual(self.live["ipv4.addresses"], "192.0.2.8/24")
@@ -109,14 +214,14 @@ class Network(unittest.TestCase):
                 self.live = self.settings.copy()
                 before = self.settings.copy()
                 with patch.object(network, "native", noop), self.assertRaisesRegex(network.Refused, "previous settings restored"):
-                    network.run(self.folder, action, "eth0", values)
+                    network.run(self.folder, action, self.selection, values)
                 self.assertEqual(self.settings, before)
                 self.assertEqual(self.live, before)
 
     def test_reapply_failure_restores_profile_and_live_settings(self):
         self.fail_reapply = True
         with self.assertRaisesRegex(network.Refused, "previous settings restored"):
-            network.run(self.folder, "address", "eth0", ["192.0.2.8/24", "192.0.2.1"])
+            network.run(self.folder, "address", self.selection, ["192.0.2.8/24", "192.0.2.1"])
         self.assertEqual(self.settings, self.original)
         self.assertEqual(sum(call[:2] == ("device", "reapply") for call in self.calls), 2)
         self.assertFalse(any(json.loads(p.read_text())["ready"] for p in self.folder.glob("*.json")))
@@ -130,7 +235,7 @@ class Network(unittest.TestCase):
                 raise KeyboardInterrupt()
             return result
         with patch.object(network, "native", interrupted), self.assertRaises(KeyboardInterrupt):
-            network.run(self.folder, "dns", "eth0", ["192.0.2.53,198.51.100.53"])
+            network.run(self.folder, "dns", self.selection, ["192.0.2.53,198.51.100.53"])
         receipt = next(self.folder.glob("*.json"))
         self.assertFalse(json.loads(receipt.read_text())["ready"])
         network.run(self.folder, "restore", receipt.stem, [])
@@ -146,7 +251,7 @@ class Network(unittest.TestCase):
                 raise KeyboardInterrupt()
             return result
         with patch.object(network, "native", interrupted), self.assertRaises(KeyboardInterrupt):
-            network.run(self.folder, "dns", "eth0", ["192.0.2.53,198.51.100.53"])
+            network.run(self.folder, "dns", self.selection, ["192.0.2.53,198.51.100.53"])
         receipt = next(self.folder.glob("*.json"))
         with self.assertRaisesRegex(network.Refused, "changed since"):
             network.run(self.folder, "restore", receipt.stem, [])
@@ -160,7 +265,7 @@ class Network(unittest.TestCase):
             return real(*args)
         with patch.object(network, "native", noop):
             with self.assertRaisesRegex(network.Refused, "live IPv4 address.*previous settings restored"):
-                network.run(self.folder, "address", "eth0", ["192.0.2.8/24", "none"])
+                network.run(self.folder, "address", self.selection, ["192.0.2.8/24", "none"])
         self.assertEqual(self.settings, self.original)
 
     def test_recovery_is_not_reported_when_live_rollback_fails(self):
@@ -180,13 +285,13 @@ class Network(unittest.TestCase):
             return real(*args)
         with patch.object(network, "native", broken):
             with self.assertRaises(network.Refused) as caught:
-                network.run(self.folder, "address", "eth0", ["192.0.2.8/24", "none"])
+                network.run(self.folder, "address", self.selection, ["192.0.2.8/24", "none"])
         self.assertNotIn("previous settings restored", str(caught.exception))
         records = [json.loads(p.read_text()) for p in self.folder.glob("*.json")]
         self.assertFalse(any(r["ready"] for r in records))
 
     def test_undo_preserves_later_native_edits_and_refuses_another_profile(self):
-        result = network.run(self.folder, "dns", "eth0", ["192.0.2.53"])
+        result = network.run(self.folder, "dns", self.selection, ["192.0.2.53"])
         saved = self.settings.copy()
         self.settings["ipv4.dns"] = "198.51.100.53"
         with self.assertRaisesRegex(network.Refused, "changed since"):
@@ -194,8 +299,92 @@ class Network(unittest.TestCase):
         self.assertEqual(self.settings["ipv4.dns"], "198.51.100.53")
         self.settings = saved
         self.active = "00000000-1111-2222-3333-555555555555"
-        with self.assertRaisesRegex(network.Refused, "changed since"):
+        with self.assertRaisesRegex(network.Refused, "changed"):
             network.run(self.folder, "restore", result["undo"], [])
+
+    def test_recovery_refuses_native_identifier_reuse_and_service_restart(self):
+        for key in ("bus", "owner", "device", "active", "connection"):
+            with self.subTest(key=key):
+                self.settings, self.live = self.original.copy(), self.original.copy()
+                result = network.run(self.folder, "dns", self.selection, ["192.0.2.53"])
+                previous = self.target[key]
+                self.target[key] += "replacement"
+                writes = len([c for c in self.calls if c[:2] == ("connection", "modify")])
+                with self.assertRaisesRegex(network.Refused, "selected native connection changed"):
+                    network.run(self.folder, "restore", result["undo"], [])
+                self.assertEqual(len([c for c in self.calls if c[:2] == ("connection", "modify")]), writes)
+                self.assertEqual(self.settings["ipv4.dns"], "192.0.2.53")
+                self.target[key] = previous
+
+    def test_device_replacement_after_write_never_rolls_back_the_replacement(self):
+        original_native = self.native
+        def replaced(*args):
+            result = original_native(*args)
+            if args[:2] == ("connection", "modify"):
+                self.target["device"] = "/device/2"
+            return result
+        with patch.object(network, "native", replaced), self.assertRaises(network.Refused) as failure:
+            network.run(self.folder, "dns", self.selection, ["192.0.2.53"])
+        self.assertEqual(failure.exception.status, "unconfirmed")
+        self.assertEqual(len([c for c in self.calls if c[:2] == ("connection", "modify")]), 1)
+        self.assertFalse(any(c[:2] == ("device", "reapply") for c in self.calls))
+
+    def test_selection_refuses_replacement_before_write_and_never_accepts_a_label(self):
+        for selection in ('eth0', self.selection):
+            self.target['connection'] = '/profile/2'
+            with self.assertRaises(network.Refused):
+                network.run(self.folder, 'dns', selection, ['192.0.2.53'])
+            self.assertEqual(self.settings, self.original)
+            self.assertFalse(any(c[:2] == ('connection', 'modify') for c in self.calls))
+
+    def test_whole_plan_preflight_reads_current_identity_without_writing(self):
+        network.run(self.folder, 'dns', self.selection, ['192.0.2.53'], check=True)
+        self.assertEqual(self.settings, self.original)
+        self.assertFalse(self.folder.exists())
+        self.target['connection'] = '/profile/replacement'
+        with self.assertRaisesRegex(network.Refused, 'selected native connection changed'):
+            network.run(self.folder, 'dns', self.selection, ['192.0.2.53'], check=True)
+        self.assertFalse(any(c[:2] == ('connection', 'modify') for c in self.calls))
+
+    def test_replacement_during_receipt_write_is_checked_before_reapply(self):
+        save = network.save
+        calls = 0
+        def replaced(*args):
+            nonlocal calls
+            save(*args)
+            calls += 1
+            if calls == 2:
+                self.target['device'] = '/device/replacement'
+        with patch.object(network, 'save', replaced), self.assertRaises(network.Refused):
+            network.run(self.folder, 'dns', self.selection, ['192.0.2.53'])
+        self.assertFalse(any(c[:2] == ('device', 'reapply') for c in self.calls))
+        self.assertEqual(len([c for c in self.calls if c[:2] == ('connection', 'modify')]), 1)
+
+    def test_replacement_during_rollback_read_is_checked_before_rollback_write(self):
+        read = network.read
+        recovering = False
+        def failed(*args):
+            nonlocal recovering
+            recovering = True
+            raise network.Refused('reapply failed')
+        def replaced(uuid):
+            result = read(uuid)
+            if recovering:
+                self.target['connection'] = '/profile/replacement'
+            return result
+        with patch.object(network, 'reapply', failed), patch.object(network, 'read', replaced), self.assertRaises(network.Refused):
+            network.run(self.folder, 'dns', self.selection, ['192.0.2.53'])
+        self.assertEqual(len([c for c in self.calls if c[:2] == ('connection', 'modify')]), 1)
+
+    def test_older_receipt_without_native_identity_is_retained_for_manual_recovery(self):
+        result = network.run(self.folder, "dns", self.selection, ["192.0.2.53"])
+        path = self.folder / (result["undo"] + ".json")
+        record = json.loads(path.read_text())
+        del record["target"]
+        path.write_text(json.dumps(record))
+        with self.assertRaisesRegex(network.Refused, "older receipt"):
+            network.run(self.folder, "restore", result["undo"], [])
+        self.assertEqual(json.loads(path.read_text()), record)
 
     def test_native_edit_during_apply_never_becomes_our_undo_state(self):
         original_native = self.native
@@ -206,7 +395,7 @@ class Network(unittest.TestCase):
             return result
         with patch.object(network, "native", changed):
             with self.assertRaisesRegex(network.Refused, "connection changed again"):
-                network.run(self.folder, "dns", "eth0", ["192.0.2.53"])
+                network.run(self.folder, "dns", self.selection, ["192.0.2.53"])
         self.assertEqual(self.settings["ipv4.dns"], "198.51.100.53")
         self.assertFalse(any(json.loads(p.read_text())["ready"] for p in self.folder.glob("*.json")))
 
@@ -229,24 +418,24 @@ class Network(unittest.TestCase):
             self.settings, self.calls, self.fail_reapply = manual.copy(), [], fail_reapply
             with self.subTest(window=window, fail_reapply=fail_reapply, gateway=gateway), patch.object(network, "native", changed):
                 with self.assertRaisesRegex(network.Refused, said):
-                    network.run(self.folder, "dns", "eth0", ["192.0.2.53"])
+                    network.run(self.folder, "dns", self.selection, ["192.0.2.53"])
                 self.assertEqual(self.settings["ipv4.gateway"], gateway)
-                self.assertEqual(sum(call[:3] == ("connection", "modify", "uuid") for call in self.calls), 1)
+                self.assertEqual(sum(call[:3] == ("connection", "modify", "path") for call in self.calls), 1)
         self.assertFalse(any(json.loads(p.read_text())["ready"] for p in self.folder.glob("*.json")))
 
     def test_native_normal_form_still_gives_a_receipt_and_exact_undo(self):
         original_native = self.native
         def normal(*args):  # a never-default profile: each list entry once with ", " between, no gateway kept
             result = original_native(*args)
-            if args[:3] == ("connection", "modify", "uuid"):
+            if args[:3] == ("connection", "modify", "path"):
                 for key in ("ipv4.addresses", "ipv4.dns"):
                     self.settings[key] = ", ".join(dict.fromkeys(self.settings[key].replace(",", " ").split()))
                 self.settings["ipv4.gateway"] = ""
             return result
         with patch.object(network, "native", normal):
-            address = network.run(self.folder, "address", "eth0", ["192.0.2.8/24", "192.0.2.1"])
+            address = network.run(self.folder, "address", self.selection, ["192.0.2.8/24", "192.0.2.1"])
             self.assertEqual(self.settings["ipv4.gateway"], "")
-            dns = network.run(self.folder, "dns", "eth0", ["192.0.2.53,192.0.2.53,198.51.100.53"])
+            dns = network.run(self.folder, "dns", self.selection, ["192.0.2.53,192.0.2.53,198.51.100.53"])
             self.assertEqual(self.settings["ipv4.dns"], "192.0.2.53, 198.51.100.53")
             self.assertEqual(json.loads((self.folder / (dns["undo"] + ".json")).read_text())["after"], self.settings)
             network.run(self.folder, "restore", dns["undo"], [])
@@ -266,10 +455,10 @@ class Network(unittest.TestCase):
     def test_invalid_values_and_unmanaged_interfaces_never_write(self):
         for action, values in [("address", ["192.0.2.8", "192.0.2.1"]), ("address", ["192.0.2.8/24", "198.51.100.1"]), ("dns", ["192.0.2.53;exec"]), ("dns", ["224.0.0.1"]), ("auto", ["extra"])]:
             with self.subTest(action=action, values=values), self.assertRaises(network.Refused):
-                network.run(self.folder, action, "eth0", values)
+                network.run(self.folder, action, self.selection, values)
         self.active = "--"
         with self.assertRaisesRegex(network.Refused, "native manager keeps control"):
-            network.run(self.folder, "dns", "eth0", ["192.0.2.53"])
+            network.run(self.folder, "dns", self.selection, ["192.0.2.53"])
         self.assertEqual(self.settings, self.original)
         self.assertEqual(list(self.folder.glob("*.json")), [])
 
@@ -433,17 +622,21 @@ if a[:2] == ["-g","GENERAL.CON-UUID"]: print("00000000-1111-2222-3333-4444444444
 elif a[:3] == ["--escape","no","-g"]:
  s=json.loads(p.read_text())
  print(({"IP4.ADDRESS": s["ipv4.addresses"] or "192.0.2.10/24", "IP4.GATEWAY": s["ipv4.gateway"], "IP4.DNS": s["ipv4.dns"]} if a[3].startswith("IP4.") else s)[a[3]])
-elif a[:3] == ["connection","modify","uuid"]: p.write_text(json.dumps(dict(zip(a[4::2],a[5::2]))))
+elif a[:3] == ["connection","modify","path"]: p.write_text(json.dumps(dict(zip(a[4::2],a[5::2]))))
 elif a[:2] == ["device","reapply"]: pass
 else: sys.exit(1)
 '''}
             # The native manager is a fixture here, including applied policy.
             # The separate namespace proof exercises the real GIO/D-Bus read.
-            programs["python3"] = "#!" + sys.executable + "\n" + '''import importlib.util,json,os,sys
+            programs["python3"] = "#!" + sys.executable + "\n" + '''import importlib.util,ipaddress,json,os,sys
 from pathlib import Path
 if len(sys.argv)>1 and sys.argv[1].endswith('/lib/network.py'):
  spec=importlib.util.spec_from_file_location('fixture_network',sys.argv[1]); module=importlib.util.module_from_spec(spec); spec.loader.exec_module(module)
  module.applied_policy=lambda *_: {key:json.loads((Path(os.environ['NETWORK_TEST_ROOT'])/'profile.json').read_text())[key] for key in ('ipv4.method','ipv4.ignore-auto-dns')}
+ module.write=lambda uuid,values,target,before,*metadata: module.native('connection','modify','path',target['connection'],*[v for key in module.FIELDS for v in (key,values[key])])
+ module.address_data=lambda _: [dict(address=str(v.ip),prefix=v.network.prefixlen) for v in (ipaddress.IPv4Interface(x) for x in json.loads((Path(os.environ['NETWORK_TEST_ROOT'])/'profile.json').read_text())['ipv4.addresses'].replace(',', ' ').split())]
+ module.reapply=lambda device,*_: module.native('device','reapply',device)
+ module.identity=lambda *_: dict(bus='a'*32,owner=':1.7',interface='eth0',device='/device/1',active='/active/1',connection='/profile/1',uuid='00000000-1111-2222-3333-444444444444')
  sys.argv=sys.argv[1:]; sys.exit(module.main())
 os.execv(sys.executable,[sys.executable,*sys.argv[1:]])
 '''
@@ -474,7 +667,9 @@ os.execv(sys.executable,[sys.executable,*sys.argv[1:]])
             settings = rpc("resources/read", {"uri": "spark-shell://lan/rows/network/eth0"})
             controls = json.loads(settings["result"]["contents"][0]["text"])["rows"]
             self.assertTrue(any(r.get("tool", {}).get("ask") == ["address", "gateway"] for r in controls))
-            result = rpc("tools/call", {"name": "lan_address", "arguments": {"device": "eth0", "address": "192.0.2.8/24", "gateway": "192.0.2.1"}})
+            selected = next(r["tool"]["arguments"]["device"] for r in controls if r.get("tool", {}).get("name") == "lan_address")
+            self.assertTrue(selected.startswith("net:eth0:"))
+            result = rpc("tools/call", {"name": "lan_address", "arguments": {"device": selected, "address": "192.0.2.8/24", "gateway": "192.0.2.1"}})
             self.assertFalse(result["result"].get("isError"), result)
             undo = result["result"]["structuredContent"]["undo"]
             self.assertEqual(undo["name"], "lan_restore")
@@ -482,7 +677,7 @@ os.execv(sys.executable,[sys.executable,*sys.argv[1:]])
             result = rpc("tools/call", undo)
             self.assertFalse(result["result"].get("isError"), result)
             self.assertEqual(json.loads((root / "profile.json").read_text()), original)
-            bad = rpc("tools/call", {"name": "lan_dns", "arguments": {"device": "eth0", "servers": "192.0.2.53;exec"}})
+            bad = rpc("tools/call", {"name": "lan_dns", "arguments": {"device": selected, "servers": "192.0.2.53;exec"}})
             self.assertIn("error", bad)
             self.assertEqual(json.loads((root / "profile.json").read_text()), original)
 

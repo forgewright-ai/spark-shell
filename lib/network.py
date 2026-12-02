@@ -13,6 +13,7 @@ import json
 import os
 from pathlib import Path
 import re
+import socket
 import subprocess
 import sys
 import tempfile
@@ -53,94 +54,199 @@ def profile(device):
     return value
 
 
+def identity(device, uuid):
+    """Bind a recovery record to this native device and profile incarnation.
+
+    NetworkManager allocates object paths within a service lifetime. The
+    bus ID and unique owner distinguish service and bus restarts, including
+    a restart which happens to allocate the same paths and UUID again.
+    GetSettings is public; this never requests credentials.
+    """
+    try:
+        import dbus
+        bus = dbus.SystemBus()
+        service = "org.freedesktop.NetworkManager"
+        owner = str(bus.get_name_owner(service))
+        def call(path, interface, method, *args):
+            return bus.get_object(owner, path, introspect=False).get_dbus_method(method, interface)(*args, timeout=5)
+        def get(path, interface, key):
+            return call(path, "org.freedesktop.DBus.Properties", "Get", interface, key)
+        bus_id = str(dbus.Interface(bus.get_object("org.freedesktop.DBus", "/org/freedesktop/DBus"),
+                                    "org.freedesktop.DBus").GetId(timeout=5))
+        path = str(call("/org/freedesktop/NetworkManager", service, "GetDeviceByIpIface", device_name(device)))
+        active = str(get(path, service + ".Device", "ActiveConnection"))
+        connection = str(get(active, service + ".Connection.Active", "Connection"))
+        settings = call(connection, service + ".Settings.Connection", "GetSettings")
+        if (settings.get("connection", {}).get("uuid") != uuid or
+                str(bus.get_name_owner(service)) != owner or
+                not re.fullmatch(r"[0-9a-f]{32}", bus_id) or active == "/" or connection == "/"):
+            raise ValueError()
+        return dict(bus=bus_id, owner=owner, interface=device, device=path, active=active, connection=connection, uuid=uuid)
+    except Exception as exc:
+        raise Refused("the native connection identity could not be confirmed; refresh its settings") from exc
+
+
+def revalidate(device, uuid, target):
+    if profile(device) != uuid or identity(device, uuid) != target:
+        raise Refused("the selected native connection changed; refresh its settings")
+
+
+def reference(device, target):
+    return "net:" + device + ":" + hashlib.sha256(json.dumps(target, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
+
+
+def selected_device(value):
+    match = re.fullmatch(r"net:([A-Za-z0-9_.:-]{1,15}):[0-9a-f]{64}", value)
+    if not match:
+        raise Refused("select the exact native connection from its current settings")
+    return device_name(match[1])
+
+
 def read(uuid):
     return {key: native("--escape", "no", "-g", key, "connection", "show", "uuid", uuid) for key in FIELDS}
 
 
-def write(uuid, values):
-    args = ["connection", "modify", "uuid", uuid]
-    for key in FIELDS:
-        args.extend((key, values[key]))
-    native(*args)
+def address_data(target):
+    """Public address attributes needed for exact recovery, never secrets."""
+    try:
+        import dbus
+        obj = dbus.Interface(dbus.SystemBus().get_object(target["owner"], target["connection"], introspect=False),
+                             "org.freedesktop.NetworkManager.Settings.Connection")
+        result = []
+        for value in obj.GetSettings(timeout=5).get("ipv4", {}).get("address-data", []):
+            if set(value) - {"address", "prefix", "label"}:
+                raise Refused("this address has native attributes that cannot yet be recovered; use its native manager")
+            item = {"address": str(value["address"]), "prefix": int(value["prefix"])}
+            if "label" in value:
+                item["label"] = str(value["label"])
+            result.append(item)
+        return result
+    except Refused:
+        raise
+    except Exception as exc:
+        raise Refused("native address recovery attributes could not be read") from exc
+
+
+def write(uuid, values, target, before, addresses=None, expected_addresses=None):
+    """Update only the requested public fields on the selected native owner.
+
+    Retain all other native settings and address attributes. NetworkManager
+    keeps its own secrets; never request them or synthesize a replacement.
+    """
+    try:
+        import dbus
+        bus = dbus.SystemBus()
+        device = target["interface"]
+        revalidate(device, uuid, target)
+        obj = dbus.Interface(bus.get_object(target["owner"], target["connection"], introspect=False),
+                             "org.freedesktop.NetworkManager.Settings.Connection")
+        properties = dbus.Interface(obj, "org.freedesktop.DBus.Properties")
+        version = properties.Get("org.freedesktop.NetworkManager.Settings.Connection", "VersionId", timeout=5)
+        unsaved = bool(properties.Get("org.freedesktop.NetworkManager.Settings.Connection", "Unsaved", timeout=5))
+        if not int(version):
+            raise Refused("the native profile cannot guard concurrent updates")
+        original = obj.GetSettings(timeout=5)
+        if expected_addresses is not None and original.get("ipv4", {}).get("address-data", []) != expected_addresses:
+            raise Refused("native address attributes changed before update")
+        # Keep the native wire types, including empty arrays and variants.
+        # deepcopy drops dbus-python container signatures and cannot safely
+        # round-trip otherwise untouched native settings.
+        settings = dbus.Dictionary(original, signature="sa{sv}")
+        group = dbus.Dictionary(original["ipv4"], signature="sv")
+        settings["ipv4"] = group
+        for key in FIELDS:
+            if values[key] == before[key]:
+                continue
+            name, value = key.split(".", 1)[1], values[key]
+            if name == "addresses":
+                kept = {(str(v.get("address")), int(v.get("prefix", 0))): v for v in group.get("address-data", [])}
+                if addresses is not None:
+                    kept = {(v["address"], v["prefix"]): dbus.Dictionary({
+                        k: dbus.UInt32(n) if k == "prefix" else dbus.String(n) for k, n in v.items()}, signature="sv")
+                        for v in addresses}
+                updated = []
+                for entry in value.replace(",", " ").split():
+                    address = ipaddress.IPv4Interface(entry)
+                    updated.append(kept.get((str(address.ip), address.network.prefixlen),
+                        dbus.Dictionary({"address": str(address.ip), "prefix": dbus.UInt32(address.network.prefixlen)}, signature="sv")))
+                group.pop("addresses", None)
+                group["address-data"] = dbus.Array(updated, signature="a{sv}")
+            elif name == "dns":
+                # The public native string form preserves DoT server names
+                # when restoring an existing profile. Legacy integers cannot.
+                group.pop("dns", None)
+                group["dns-data"] = dbus.Array(value.replace(",", " ").split(), signature="s")
+            elif name == "ignore-auto-dns":
+                group[name] = dbus.Boolean(value == "yes")
+            elif name == "gateway":
+                # The legacy address tuple overrides the separate gateway.
+                group.pop("addresses", None)
+                if value:
+                    group[name] = dbus.String(value)
+                else:
+                    group.pop(name, None)
+            else:
+                group[name] = dbus.String(value)
+        revalidate(device, uuid, target)
+        if obj.GetSettings(timeout=5) != original or read(uuid) != before:
+            raise Refused("the native connection changed before update")
+        revalidate(device, uuid, target)
+        obj.Update2(settings, dbus.UInt32((2 if unsaved else 1) | 64),
+                    dbus.Dictionary({"version-id": dbus.UInt64(version)}, signature="sv"), timeout=15)
+    except Refused:
+        raise
+    except Exception as exc:
+        raise Refused("the selected native connection did not confirm the update") from exc
+
+
+def reapply(device, uuid, target):
+    """Address the selected native device, preserving external IP state."""
+    try:
+        import dbus
+        bus = dbus.SystemBus()
+        revalidate(device, uuid, target)
+        obj = dbus.Interface(bus.get_object(target["owner"], target["device"], introspect=False),
+                             "org.freedesktop.NetworkManager.Device")
+        _, version = obj.GetAppliedConnection(dbus.UInt32(0), timeout=5)
+        revalidate(device, uuid, target)
+        obj.Reapply(dbus.Dictionary({}, signature="sa{sv}"), dbus.UInt64(version), dbus.UInt32(1), timeout=15)
+    except Refused:
+        raise
+    except Exception as exc:
+        raise Refused("the native device did not confirm reapply; inspect connection recovery") from exc
 
 
 def applied_policy(device, uuid):
-    """Read the device's applied policy, not just its saved profile.
-
-    GIO is already a dependency of NetworkManager. GetAppliedConnection
-    returns no secrets; query only the UUID and the two IPv4 policy fields.
-    The D-Bus call has its own timeout, including for the direct CLI path.
-    """
-    import ctypes as c
-    import ctypes.util
-    objects = []
-    variants = []
+    """Read the selected device's applied public policy, never credentials."""
     try:
-        gio = c.CDLL(ctypes.util.find_library("gio-2.0") or "libgio-2.0.so.0")
-        glib = c.CDLL(ctypes.util.find_library("glib-2.0") or "libglib-2.0.so.0")
-        gobject = c.CDLL(ctypes.util.find_library("gobject-2.0") or "libgobject-2.0.so.0")
-        ptr, string, integer = c.c_void_p, c.c_char_p, c.c_int
-        signatures = (
-            (gio, "g_bus_get_sync", ptr, [integer, ptr, ptr]),
-            (gio, "g_dbus_connection_call_sync", ptr, [ptr, string, string, string, string, ptr, ptr, integer, integer, ptr, ptr]),
-            (glib, "g_variant_new_uint32", ptr, [c.c_uint32]),
-            (glib, "g_variant_new_tuple", ptr, [c.POINTER(ptr), c.c_size_t]),
-            (glib, "g_variant_get_child_value", ptr, [ptr, c.c_size_t]),
-            (glib, "g_variant_lookup_value", ptr, [ptr, string, string]),
-            (glib, "g_variant_get_string", string, [ptr, ptr]),
-            (glib, "g_variant_get_boolean", integer, [ptr]),
-            (glib, "g_variant_unref", None, [ptr]),
-            (gobject, "g_object_unref", None, [ptr]),
-        )
-        for lib, name, result, args in signatures:
-            function = getattr(lib, name)
-            function.restype, function.argtypes = result, args
-        bus = gio.g_bus_get_sync(1, None, None)
-        if not bus:
-            raise Refused("the applied network policy could not be read")
-        objects.append(bus)
-        path = native("-g", "GENERAL.DBUS-PATH", "device", "show", device)
-        if not re.fullmatch(r"/org/freedesktop/NetworkManager/Devices/[0-9]+", path):
-            raise Refused("the native interface has no stable D-Bus path")
-        params = glib.g_variant_new_tuple((ptr * 1)(glib.g_variant_new_uint32(0)), 1)
-        reply = gio.g_dbus_connection_call_sync(bus, b"org.freedesktop.NetworkManager", path.encode(),
-            b"org.freedesktop.NetworkManager.Device", b"GetAppliedConnection", params, None, 0, 5000, None, None)
-        if not reply:
-            raise Refused("the applied network policy could not be read")
-        variants.append(reply)
-        settings = glib.g_variant_get_child_value(reply, 0)
-        variants.append(settings)
-
-        def field(section, key, kind):
-            group = glib.g_variant_lookup_value(settings, section, b"a{sv}")
-            if not group:
-                raise Refused("the applied network policy is incomplete")
-            variants.append(group)
-            value = glib.g_variant_lookup_value(group, key, kind)
-            if not value:
-                return False if kind == b"b" else ""
-            variants.append(value)
-            return bool(glib.g_variant_get_boolean(value)) if kind == b"b" else glib.g_variant_get_string(value, None).decode()
-
-        if field(b"connection", b"uuid", b"s") != uuid:
+        import dbus
+        target = identity(device, uuid)
+        obj = dbus.Interface(dbus.SystemBus().get_object(target["owner"], target["device"], introspect=False),
+                             "org.freedesktop.NetworkManager.Device")
+        settings, _ = obj.GetAppliedConnection(dbus.UInt32(0), timeout=5)
+        if str(settings.get("connection", {}).get("uuid")) != uuid:
             raise Refused("the applied network connection changed")
-        return {"ipv4.method": field(b"ipv4", b"method", b"s"),
-                "ipv4.ignore-auto-dns": "yes" if field(b"ipv4", b"ignore-auto-dns", b"b") else "no"}
-    except (OSError, AttributeError, ValueError) as exc:
+        group = settings["ipv4"]
+        dns = group.get("dns-data")
+        if dns is None:
+            dns = [str(ipaddress.IPv4Address(socket.ntohl(int(value)))) for value in group.get("dns", [])]
+        return {"ipv4.method": str(group.get("method", "")),
+                "ipv4.ignore-auto-dns": "yes" if group.get("ignore-auto-dns", False) else "no",
+                "ipv4.dns": ",".join(str(value) for value in dns)}
+    except Refused:
+        raise
+    except Exception as exc:
         raise Refused("the applied network policy could not be read") from exc
-    finally:
-        for value in reversed(variants):
-            glib.g_variant_unref(value)
-        for value in objects:
-            gobject.g_object_unref(value)
 
 
-def verify(device, uuid, expected):
+def verify(device, uuid, expected, target=None):
     """Wait for asynchronous native reapply, while refusing a changed target."""
     deadline = time.monotonic() + VERIFY_SECONDS
     def entries(value):
         return set(value.replace(",", " ").split())
     while True:
+        if target is not None:
+            revalidate(device, uuid, target)
         if profile(device) != uuid or read(uuid) != expected:
             raise Refused("the native connection changed during verification")
         live = {key: native("--escape", "no", "-g", key, "device", "show", device)
@@ -152,12 +258,15 @@ def verify(device, uuid, expected):
             reason = "the live IPv4 address could not be confirmed"
         elif expected["ipv4.method"] == "manual" and entries(expected["ipv4.gateway"]) != entries(live["IP4.GATEWAY"]):
             reason = "the live IPv4 gateway could not be confirmed"
-        elif (expected["ipv4.ignore-auto-dns"] == "yes" or expected["ipv4.method"] == "manual") and entries(expected["ipv4.dns"]) != entries(live["IP4.DNS"]):
+        elif (expected["ipv4.ignore-auto-dns"] == "yes" or expected["ipv4.method"] == "manual") and {v.split("#", 1)[0] for v in entries(expected["ipv4.dns"])} != {v.split("#", 1)[0] for v in entries(live["IP4.DNS"])}:
             reason = "the live IPv4 DNS servers could not be confirmed"
-        elif any(expected[key] != value for key, value in policy.items()):
+        elif any((list(dict.fromkeys(expected[key].replace(",", " ").split())) != value.replace(",", " ").split())
+                 if key == "ipv4.dns" else expected[key] != value for key, value in policy.items()):
             reason = "the applied IPv4 method or DNS policy could not be confirmed"
         if profile(device) != uuid or read(uuid) != expected:
             raise Refused("the native connection changed during verification")
+        if target is not None:
+            revalidate(device, uuid, target)
         if not reason:
             return
         if time.monotonic() >= deadline:
@@ -224,37 +333,64 @@ def save(folder, token, record):
         Path(tmp).unlink(missing_ok=True)
 
 
-def apply(folder, device, uuid, before, after):
+def apply(folder, device, uuid, before, after, target=None, addresses=None):
+    target = identity(device, uuid) if target is None else target
+    revalidate(device, uuid, target)
     if before == after:
-        verify(device, uuid, after)
+        verify(device, uuid, after, target)
         return {"receipt": "network settings already match"}
     token = hashlib.sha256(os.urandom(32)).hexdigest()
-    record = {"device": device, "uuid": uuid, "before": before, "after": after, "ready": False}
+    record = {"device": device, "uuid": uuid, "target": target, "before": before, "after": after, "ready": False}
+    previous_addresses = None
+    if before["ipv4.addresses"] != after["ipv4.addresses"]:
+        previous_addresses = address_data(target)
+        record["addresses_before"] = previous_addresses
+        wanted = list(dict.fromkeys(str(ipaddress.IPv4Interface(v)) for v in after["ipv4.addresses"].replace(",", " ").split()))
+        kept = {v["address"] + "/" + str(v["prefix"]): v for v in
+                (previous_addresses if addresses is None else addresses)}
+        record["addresses_after"] = [kept.get(v, {"address": str(ipaddress.IPv4Interface(v).ip),
+            "prefix": ipaddress.IPv4Interface(v).network.prefixlen}) for v in wanted]
     save(folder, token, record)  # a crash leaves recovery evidence before any native write
     attempted = after
     try:
         if profile(device) != uuid or read(uuid) != before:
             raise Refused("the native connection changed; read its settings again")
-        write(uuid, after)
+        revalidate(device, uuid, target)
+        if previous_addresses is not None and address_data(target) != previous_addresses:
+            raise Refused("native address attributes changed before update")
+        write(uuid, after, target, before, addresses, previous_addresses)
+        revalidate(device, uuid, target)
         written = read(uuid)
         if not ours(written, before, after):  # another editor's change is never taken for our write
             raise Refused("the native connection changed during apply")
+        if previous_addresses is not None and address_data(target) != record["addresses_after"]:
+            raise Refused("native address attributes changed during apply")
         attempted = written  # our write in its native form; undo compares with it
         record["after"] = attempted
         save(folder, token, record)
-        native("device", "reapply", device)
-        verify(device, uuid, attempted)
+        revalidate(device, uuid, target)
+        reapply(device, uuid, target)
+        verify(device, uuid, attempted, target)
+        if previous_addresses is not None and address_data(target) != record["addresses_after"]:
+            raise Refused("native address attributes changed during verification")
     except Refused as exc:
         # Restore only fields still equal to our attempted write. External edits win.
         try:
+            revalidate(device, uuid, target)
             current = read(uuid)
-            if current == before:
+            if current == before and (previous_addresses is None or address_data(target) == previous_addresses):
                 raise Refused(str(exc) + "; previous profile settings remain") from exc
             if not ours(current, before, attempted) or profile(device) != uuid:
                 raise Refused(str(exc) + "; the connection changed again, so inspect it in the native manager") from exc
-            write(uuid, before)
-            native("device", "reapply", device)
-            verify(device, uuid, before)
+            revalidate(device, uuid, target)
+            if previous_addresses is not None and address_data(target) != record["addresses_after"]:
+                raise Refused("native address attributes changed again; inspect recovery in the native manager")
+            write(uuid, before, target, current, previous_addresses, record.get("addresses_after"))
+            revalidate(device, uuid, target)
+            reapply(device, uuid, target)
+            verify(device, uuid, before, target)
+            if previous_addresses is not None and address_data(target) != previous_addresses:
+                raise Refused("previous native address attributes could not be confirmed")
         except Refused as recovery:
             record["status"] = "unconfirmed"
             save(folder, token, record)
@@ -275,22 +411,33 @@ def dhcpcd_helper():
     return Path(__file__).with_name("dhcp.py")
 
 
-def dhcpcd(folder, action, device, values):
+def dhcpcd(folder, action, device, values, check=False):
     helper = dhcpcd_helper()
-    command = [sys.executable, "-I", str(helper), action, device, *values]
+    receipt = None
+    if action != "show" and not check:
+        receipt = hashlib.sha256(os.urandom(32)).hexdigest()
+        save(folder, receipt, {"backend": "dhcpcd"})  # recoverable even if the helper or caller is interrupted
+    options = ["--check"] if check else ["--receipt", receipt] if receipt else []
+    command = [sys.executable, "-I", str(helper), *options, action, device, *values]
     if action != "show" and os.geteuid() != 0:
         command = ["sudo", "-n", *command]
     try:
         result = subprocess.run(command, text=True, capture_output=True,
                                 stdin=subprocess.DEVNULL, timeout=50)
     except (OSError, subprocess.TimeoutExpired) as exc:
-        raise Refused("the native dhcpcd helper did not answer") from exc
+        raise Refused("the native dhcpcd helper did not answer; inspect its recovery receipt", "unconfirmed") from exc
     if result.returncode:
-        raise Refused(result.stderr.strip() or "native dhcpcd permission is required")
+        try:
+            status = json.loads(result.stdout).get("status", "failed")
+        except (ValueError, AttributeError):
+            status = "failed"
+        raise Refused(result.stderr.strip() or "native dhcpcd permission is required", status)
     try:
         output = json.loads(result.stdout)
         if "undo" in output:
             save(folder, output["undo"], {"backend": "dhcpcd"})
+        elif receipt:
+            (folder / (receipt + ".json")).unlink(missing_ok=True)
         return output
     except (ValueError, TypeError, KeyError) as exc:
         raise Refused("the native dhcpcd helper returned an invalid receipt") from exc
@@ -316,31 +463,42 @@ def mutation_lock(folder):
         os.close(fd)
 
 
-def run(folder, action, device, values):
-    if action == "show":
-        return run_locked(folder, action, device, values)
+def run(folder, action, device, values, check=False):
+    if action == "show" or check:
+        return run_locked(folder, action, device, values, check)
     with mutation_lock(folder):
         return run_locked(folder, action, device, values)
 
 
-def run_locked(folder, action, device, values):
+def run_locked(folder, action, device, values, check=False):
     if action == "restore":
         if values or not re.fullmatch(r"[0-9a-f]{64}", device):
             raise Refused("choose an undo receipt from a network change")
         try:
             record = json.loads((folder / (device + ".json")).read_text())
             if record.get("backend") == "dhcpcd":
-                return dhcpcd(folder, action, device, values)
+                return dhcpcd(folder, action, device, values, check)
             if set(record["before"]) != set(FIELDS) or set(record["after"]) != set(FIELDS):
                 raise ValueError()
             old = record["before"]
             now = record["after"]
             device = device_name(record["device"])
             uuid = profile(device)
+            target = record.get("target")
+            if not isinstance(target, dict):
+                raise Refused("this older receipt has no native device identity; inspect recovery in the native manager")
+            revalidate(device, uuid, target)
             current = read(uuid)
+            if "addresses_after" in record:
+                expected_addresses = record["addresses_before"] if not record["ready"] and current == old else record["addresses_after"]
+                if address_data(target) != expected_addresses:
+                    raise Refused("native address attributes changed since this receipt; undo leaves them alone")
             if not record["ready"] and uuid == record["uuid"] and current == old:
-                native("device", "reapply", device)
-                verify(device, uuid, old)
+                revalidate(device, uuid, target)
+                if check:
+                    return {}
+                reapply(device, uuid, target)
+                verify(device, uuid, old, target)
                 return {"receipt": "previous native network settings confirmed on " + device}
             if uuid != record["uuid"] or (current != now and
                     (record["ready"] or not ours(current, old, now))):
@@ -348,21 +506,29 @@ def run_locked(folder, action, device, values):
             now = current  # an interrupted write can precede the normalized receipt
         except (OSError, ValueError, KeyError, TypeError) as exc:
             raise Refused("that network undo receipt is not available") from exc
-        return apply(folder, device, uuid, now, old)
-    device_name(device)
+        revalidate(device, uuid, target)
+        return {} if check else apply(folder, device, uuid, now, old, target, record.get("addresses_before"))
+    selection = device
+    device = device_name(device) if action == "show" else selected_device(selection)
     update = None if action == "show" else changes(action, values)
     try:
         uuid = profile(device)
     except Refused:
-        if sys.platform == "linux" and Path("/run/dhcpcd/unpriv.sock").is_socket():
-            return dhcpcd(folder, action, device, values)
+        if sys.platform == "linux" and any(Path(p).is_socket() for p in ("/run/dhcpcd/unpriv.sock", "/run/dhcpcd/sock")):
+            return dhcpcd(folder, action, selection, values, check)
         raise
+    target = identity(device, uuid)
+    if action != "show" and reference(device, target) != selection:
+        raise Refused("the selected native connection changed; refresh its settings")
     before = read(uuid)
+    revalidate(device, uuid, target)
     if action == "show":
-        return {"device": device, "profile": uuid, "settings": before}
+        return {"device": device, "profile": uuid, "settings": before, "target": reference(device, target)}
     if before["ipv4.method"] not in ("auto", "manual"):
         raise Refused("this connection uses a special native mode; change it in the native manager")
-    return apply(folder, device, uuid, before, {**before, **update})
+    if check:
+        return {}
+    return apply(folder, device, uuid, before, {**before, **update}, target)
 
 
 def main():
@@ -379,8 +545,9 @@ def main():
                 if args.values or not re.fullmatch(r"[0-9a-f]{64}", args.device):
                     raise Refused("choose a network undo receipt")
             else:
-                device_name(args.device)
+                selected_device(args.device)
                 changes(args.action, args.values)
+            run(args.state, args.action, args.device, args.values, check=True)
             return 0
         print(json.dumps(run(args.state, args.action, args.device, args.values)))
         return 0
