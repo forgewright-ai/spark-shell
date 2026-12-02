@@ -61,7 +61,7 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
         theme:clock) _cl=$(art_of "${THEME:-none}" | jq -r 'if .clock then "on" else "off" end'); printf 'clock %s\tthe clock over the art %s\n' "$_cl" "$_cl" ;;
         theme:pointer) printf 'pointer %s\tpointer %s\n' "${POINTER:-default}" "${POINTER:-default}" ;;
         theme:*) printf '%s\ttheme %s\n' "${THEME:-none}" "${THEME:-none}" ;;
-        wifi:connect|wifi:hidden) _c=$(wifi_profiles | jq -r '.[] | select(.connected) | .id')
+        wifi:connect|wifi:hidden) _c=$(wifi_profiles | jq -r 'if type == "array" then .[] | select(.connected and .mutable) | .id else empty end') || _c=''
             if [ -n "$_c" ]; then printf 'connect %s\twifi connection restored\n' "$_c"
             else case $_arg in wifi:*) printf 'disconnect %s\twifi disconnected\n' "$_arg" ;; esac; fi ;;
         wifi:disconnect) printf 'connect %s\twifi connection restored\n' "$_arg" ;;

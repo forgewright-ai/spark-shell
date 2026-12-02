@@ -162,8 +162,9 @@ panel_rows_wifi() {   # the network in use, the ones around (the saved and, unle
     if ! wifi_profiles > "$TMP/wifi.profiles"; then
         printf -- '-\t%s\tshow\n' "$(jq -r '.receipt // "native profile discovery failed"' "$TMP/wifi.profiles" | scrub_text)"; return 0
     fi
-    jq -r '.[] | [.id, (.name | gsub("[\u0000-\u001f\u007f]"; " ")), (.connected | tostring)] | @tsv' "$TMP/wifi.profiles" \
-        | while IFS="$TAB" read -r ref n connected; do
+    jq -r '.[] | [.id, (.name | gsub("[\u0000-\u001f\u007f]"; " ")), (.connected | tostring), (.mutable | tostring)] | @tsv' "$TMP/wifi.profiles" \
+        | while IFS="$TAB" read -r ref n connected mutable; do
+            if [ "$mutable" != true ]; then printf -- '-\t%s: use the native manager for this saved profile\tshow\n' "$n"; continue; fi
             if [ "$connected" = true ]; then printf '%s\t%s\tdisconnect %s\n' "$PANEL_DOT" "$n" "$ref"
             else printf '%s\t%s %s saved\tconnect %s\n' "$PANEL_RING" "$n" "$PANEL_TICK" "$ref"; fi
             printf -- '-\tforget %s\tforget %s\n' "$n" "$ref"

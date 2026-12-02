@@ -40,6 +40,10 @@ class Profiles:
             import dbus
             self.dbus = dbus
             self.bus = dbus.SystemBus()
+            self.bus_id = str(dbus.Interface(self.bus.get_object("org.freedesktop.DBus", "/org/freedesktop/DBus"),
+                                            "org.freedesktop.DBus").GetId(timeout=5))
+            if not re.fullmatch(r"[0-9a-f]{32}", self.bus_id):
+                raise ValueError()
             self.owner = str(self.bus.get_name_owner(self.service))
         except Exception as exc:
             raise Refused("the native Wi-Fi service is unavailable") from exc
@@ -59,9 +63,9 @@ class Profiles:
         return self.call(path, PROPERTIES, "Get", interface, name)
 
     def row(self, path, native, name, ssid, security, extra=()):
-        return {"id": reference([self.owner, self.device_path, path, native, ssid, security, *extra]),
+        return {"id": reference([self.bus_id, self.owner, self.device_path, path, native, ssid, security, *extra]),
                 "native": str(native), "path": str(path), "name": str(name), "ssid": str(ssid),
-                "security": str(security), "connected": False}
+                "security": str(security), "connected": False, "mutable": self.manager == "nmcli"}
 
     def snapshot(self):
         if str(self.bus.get_name_owner(self.service)) != self.owner:
@@ -145,39 +149,24 @@ class Profiles:
         if action not in ("connect", "disconnect", "forget"):
             raise Refused("choose a supported Wi-Fi profile operation")
         row = self.selected(target)
+        if not row["mutable"]:
+            raise Refused("this manager can reuse profile identities; use its native controls until safe lifetime tracking is available")
         if action == "disconnect" and not row["connected"]:
             raise Refused("the selected profile is no longer connected; refresh the networks")
         # A second authoritative read guards selections held while authorizing.
         row = self.selected(target)
         if action == "disconnect" and not row["connected"]:
             raise Refused("the selected connection changed; refresh the networks")
-        if self.manager == "nmcli":
-            if action == "forget":
-                self.call(row["path"], NM + ".Settings.Connection", "Delete")
-            elif action == "connect":
-                self.call("/org/freedesktop/NetworkManager", NM, "ActivateConnection",
-                          self.dbus.ObjectPath(row["path"]), self.dbus.ObjectPath(self.device_path), self.dbus.ObjectPath("/"))
-            else:
-                active = self.get(self.device_path, NM + ".Device", "ActiveConnection")
-                if str(self.get(active, NM + ".Connection.Active", "Connection")) != row["path"]:
-                    raise Refused("the selected connection changed; refresh the networks")
-                self.call("/org/freedesktop/NetworkManager", NM, "DeactivateConnection", active)
-        elif self.manager == "wpa_cli":
-            args = [] if action == "disconnect" else [self.dbus.ObjectPath(row["path"])]
-            self.call(self.device_path, WPA + ".Interface",
-                      {"connect": "SelectNetwork", "disconnect": "Disconnect", "forget": "RemoveNetwork"}[action], *args)
-        elif action == "forget":
-            self.call(row["path"], IWD + ".KnownNetwork", "Forget")
-        elif action == "disconnect":
-            self.call(self.device_path, IWD + ".Station", "Disconnect")
+        if action == "forget":
+            self.call(row["path"], NM + ".Settings.Connection", "Delete")
+        elif action == "connect":
+            self.call("/org/freedesktop/NetworkManager", NM, "ActivateConnection",
+                      self.dbus.ObjectPath(row["path"]), self.dbus.ObjectPath(self.device_path), self.dbus.ObjectPath("/"))
         else:
-            objects = self.call("/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects")
-            paths = [p for p, interfaces in objects.items()
-                     if interfaces.get(IWD + ".Network", {}).get("KnownNetwork") == row["path"]
-                     and str(interfaces[IWD + ".Network"].get("Device")) == self.device_path]
-            if len(paths) != 1:
-                raise Refused("that saved network is not uniquely available on this interface")
-            self.call(paths[0], IWD + ".Network", "Connect")
+            active = self.get(self.device_path, NM + ".Device", "ActiveConnection")
+            if str(self.get(active, NM + ".Connection.Active", "Connection")) != row["path"]:
+                raise Refused("the selected connection changed; refresh the networks")
+            self.call("/org/freedesktop/NetworkManager", NM, "DeactivateConnection", active)
         deadline = time.monotonic() + 20
         while True:
             try:
@@ -190,14 +179,6 @@ class Profiles:
             if time.monotonic() >= deadline:
                 raise Refused("the native Wi-Fi state did not confirm the request", "unconfirmed")
             time.sleep(.1)
-        if action == "forget" and self.manager == "wpa_cli":
-            try:
-                saved = subprocess.run(["wpa_cli", "-i", self.device, "save_config"], stdin=subprocess.DEVNULL,
-                    capture_output=True, text=True, timeout=10, check=True)
-                if "OK" not in saved.stdout.splitlines():
-                    raise ValueError()
-            except (OSError, subprocess.SubprocessError, ValueError) as exc:
-                raise Refused("profile removed from the running manager, but saving the deletion failed", "partial") from exc
         return {"status": "succeeded", "receipt": {"connect": "selected Wi-Fi profile connected",
                 "disconnect": "selected Wi-Fi profile disconnected", "forget": "selected Wi-Fi profile removed"}[action]}
 

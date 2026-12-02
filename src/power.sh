@@ -252,8 +252,9 @@ panel_act_wifi() {   # the wifi steps: setup, hidden, connect (a password asked 
         setup) wifi_setup ;;
         hidden) _pw=${PANEL_PASS:-}; [ -n "$_pw" ] || _pw=$(panel_secret "password for $_arg (empty for an open network): "); wifi_connect "$_arg" "$_pw" hidden ;;
         connect) case $_arg in wifi:*) wifi_profile_act connect "$_arg"; return ;; esac
-            _sec=$(wifi_scan | awk -F '\t' -v n="$(panel_lower "$_arg")" 'tolower($1) == n && !done {print $3; done = 1}')
-            if [ -n "$(wifi_known_id "$_arg")" ] || [ "${_sec:-0}" = 0 ]; then wifi_connect "$_arg"
+            _sec=$(wifi_scan | NAME="$_arg" awk -F '\t' '$1 == ENVIRON["NAME"] && !done {print $3; done = 1}')
+            [ -n "$_sec" ] || { echo 'the selected network disappeared; refresh the networks'; return 1; }
+            if [ "$_sec" = 0 ]; then wifi_connect "$_arg"
             else _pw=${PANEL_PASS:-}; [ -n "$_pw" ] || _pw=$(panel_secret "password for $_arg: "); [ -n "$_pw" ] || { echo "no password given, so not connected"; return 1; }; wifi_connect "$_arg" "$_pw"; fi ;;
         disconnect) wifi_disconnect "$_arg" ;;
         forget) wifi_forget "$_arg" ;;

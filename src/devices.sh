@@ -117,14 +117,11 @@ wifi_said() { sed 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/^[ >]*//; s/^Password[^:]*: */
 # read in /proc. nmcli takes it at its --ask prompt, iwctl at its agent's, wpa_cli on stdin
 wifi_connect() {   # wifi_connect NAME [PASSWORD] [hidden] -> one line
     case $1 in wifi:*) wifi_profile_act connect "$1"; return ;; esac
-    _i=$(wifi_if); _id=$(wifi_known_id "$1") || { echo 'more than one saved network has that name; select its native profile'; return 1; }; _r=''; _hidden=${3:-}
+    _i=$(wifi_if); _id=''; _r=''; _hidden=${3:-}
     _join=connect; [ "$_hidden" != hidden ] || _join=connect-hidden
     [ "$(printf '%s' "${2:-}" | tr -d '\001-\037\177')" = "${2:-}" ] || { echo "a password holds no control character, so not connected"; return 1; }   # a new line would be a second command to wpa_cli
     case $(wifi_tool) in
-        nmcli) if [ -n "$_id" ]; then
-                   [ "$(nmcli -g connection.uuid con show uuid "$_id" 2>/dev/null)" = "$_id" ] || { echo 'the saved network changed; select it again'; return 1; }
-                   _o=$(nmcli con up uuid "$_id" 2>&1 </dev/null) || { echo "could not connect to $1: $(printf '%s\n' "$_o" | wifi_said)"; return 1; }
-               elif [ -n "${2:-}" ]; then _o=$(printf '%s\n' "$2" | nmcli --ask dev wifi connect "$1" ifname "$_i" hidden "$(if [ "$_hidden" = hidden ]; then echo yes; else echo no; fi)" 2>&1) || { echo "could not connect to $1: native authentication failed; check the connection in the native manager"; return 1; }
+        nmcli) if [ -n "${2:-}" ]; then _o=$(printf '%s\n' "$2" | nmcli --ask dev wifi connect "$1" ifname "$_i" hidden "$(if [ "$_hidden" = hidden ]; then echo yes; else echo no; fi)" 2>&1) || { echo "could not connect to $1: native authentication failed; check the connection in the native manager"; return 1; }
                else _o=$(nmcli dev wifi connect "$1" ifname "$_i" hidden "$(if [ "$_hidden" = hidden ]; then echo yes; else echo no; fi)" 2>&1 </dev/null) || { echo "could not connect to $1: $(printf '%s\n' "$_o" | wifi_said)"; return 1; }; fi ;;
         iwctl) if [ -n "${2:-}" ]; then _o=$(printf '%s\n' "$2" | python3 "$REPO/lib/wifi.py" "$_i" "$1" ${_hidden:+--hidden} 2>&1) || { echo "could not connect to $1: native authentication failed; check the connection in the native manager"; return 1; }
                else _o=$(iwctl station "$_i" "$_join" "$1" 2>&1 </dev/null) || { echo "could not connect to $1: $(printf '%s\n' "$_o" | wifi_said)"; return 1; }; fi ;;
@@ -150,20 +147,16 @@ wifi_connect() {   # wifi_connect NAME [PASSWORD] [hidden] -> one line
                 wpa_cli -i "$_i" set_network "$_id" scan_ssid 1 2>/dev/null | grep -q OK || { echo "could not mark $1 as hidden"; return 1; }
                 wpa_cli -i "$_i" save_config >/dev/null 2>&1 || :
             fi
-            wpa_cli -i "$_i" select_network "$_id" >/dev/null 2>&1
-            wpa_cli -i "$_i" enable_network all >/dev/null 2>&1   # select_network puts the other saved networks aside
-            wpa_cli -i "$_i" reconnect >/dev/null 2>&1
+            # Selecting a network disables every sibling. Enabling only the new
+            # profile preserves intentional native disabled states.
+            wpa_cli -i "$_i" enable_network "$_id" >/dev/null 2>&1
+            wpa_cli -i "$_i" reassociate >/dev/null 2>&1
             _t=0; while [ "$_t" -lt 15 ]; do [ "$(wifi_connected)" = "$1" ] && break; sleep 1; _t=$((_t + 1)); done
             [ "$(wifi_connected)" = "$1" ] || { echo "could not connect to $1 (wrong password, or out of reach)"; return 1; } ;;
         *) echo "no tool answers for wifi (nmcli, iwctl or wpa_cli)"; return 1 ;;
     esac
     case $(wifi_tool) in
-        nmcli)
-            if [ -n "$_id" ]; then
-                [ "$(nmcli -g GENERAL.CON-UUID device show "$_i" 2>/dev/null)" = "$_id" ] || { echo 'the requested native profile could not be confirmed'; return 1; }
-            else
-                [ "$(wifi_connected)" = "$1" ] || { echo 'the requested wifi connection could not be confirmed'; return 1; }
-            fi ;;
+        nmcli) [ "$(wifi_connected)" = "$1" ] || { echo 'the requested wifi connection could not be confirmed'; return 1; } ;;
         iwctl) [ "$(wifi_connected)" = "$1" ] || { echo 'the requested wifi connection could not be confirmed'; return 1; } ;;
     esac
     panel_forget wifi.scan

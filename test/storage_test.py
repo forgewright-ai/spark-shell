@@ -29,6 +29,16 @@ def disk(path, label, serial):
                 "fstype": "ext4", "maj:min": "8:" + serial + "1", "mountpoints": []}]}
 
 
+def udisks_fixture(devices):
+    result = {}
+    for index, drive in enumerate(devices):
+        path = "/org/freedesktop/UDisks2/drives/fixture" + str(index)
+        result[path] = {"org.freedesktop.UDisks2.Drive": {"CanPowerOff": True, "SiblingId": drive.get("sibling", str(index))}}
+        result["/org/freedesktop/UDisks2/block_devices/fixture" + str(index)] = {
+            "org.freedesktop.UDisks2.Block": {"Device": os.fsencode(drive["path"]) + b"\0", "Drive": path}}
+    return result
+
+
 class Storage(unittest.TestCase):
     def setUp(self):
         self.devices = [disk("/dev/sdb", "Photos", "1"), disk("/dev/sdc", "photos", "2")]
@@ -38,7 +48,8 @@ class Storage(unittest.TestCase):
         self.refuse = ""
         self.noop = ""
         for mock in (patch.object(storage, "native", self.native),
-                     patch.object(storage, "incarnation", lambda p: self.sequence.get(p, ""))):
+                     patch.object(storage, "incarnation", lambda p: self.sequence.get(p, "")),
+                     patch.object(storage, "udisks_objects", lambda: udisks_fixture(self.devices))):
             mock.start()
             self.addCleanup(mock.stop)
 
@@ -199,6 +210,41 @@ class Storage(unittest.TestCase):
         self.assertEqual(error.exception.status, "partial")
         self.assertFalse(any(c[1] == "power-off" for c in self.mutations()))
 
+    def test_shared_enclosure_refuses_before_unmounting_either_drive(self):
+        for drive in self.devices:
+            drive["sibling"] = "same-enclosure"
+            drive["children"][0]["mountpoints"] = ["/media/fixture"]
+        with self.assertRaisesRegex(storage.Refused, "another drive"):
+            storage.act("eject", self.target("/dev/sdb"))
+        self.assertEqual(self.mutations(), [])
+
+    def test_sibling_appearing_during_eject_stops_before_power_off(self):
+        self.devices[0]["children"][0]["mountpoints"] = ["/media/fixture"]
+        native = self.native
+        def attach(*args):
+            result = native(*args)
+            if args[:2] == ("udisksctl", "unmount"):
+                for drive in self.devices:
+                    drive["sibling"] = "new-enclosure"
+            return result
+        with patch.object(storage, "native", attach), self.assertRaises(storage.Refused) as error:
+            storage.act("eject", self.target("/dev/sdb"))
+        self.assertEqual(error.exception.status, "partial")
+        self.assertFalse(any(c[1] == "power-off" for c in self.mutations()))
+
+    def test_error_after_native_effect_is_reconciled_by_readback(self):
+        native = self.native
+        def error_after_effect(*args):
+            result = native(*args)
+            if args[0] == "udisksctl":
+                raise storage.Refused("native error after changing state")
+            return result
+        volume, drive = self.target("/dev/sdb1"), self.target("/dev/sdb")
+        with patch.object(storage, "native", error_after_effect):
+            self.assertEqual(storage.act("mount", volume)["status"], "succeeded")
+            self.assertEqual(storage.act("eject", drive)["status"], "succeeded")
+        self.assertEqual([d["path"] for d in self.devices], ["/dev/sdc"])
+
     def test_missing_kernel_identity_and_system_mounts_refuse_mutation(self):
         self.sequence["/dev/sdb"] = ""
         with self.assertRaises(storage.Refused):
@@ -237,10 +283,19 @@ class StorageProvider(unittest.TestCase):
         boot.write_text("00000000-1111-2222-3333-444444444444")
         self.env.update(PATH=str(self.bins) + os.pathsep + self.env["PATH"],
                         SPARK_SHELL_SYS=str(self.home / "sys"), SPARK_SHELL_PROC=str(self.home / "proc"),
-                        STORAGE_FIXTURE=str(self.fixture))
+                        STORAGE_FIXTURE=str(self.fixture), STORAGE_REPO=str(REPO))
         for name, source in {
             "uname": "#!/bin/sh\necho Linux\n",
             "lsblk": "#!" + sys.executable + "\nimport os\nfrom pathlib import Path\nprint(Path(os.environ['STORAGE_FIXTURE']).read_text())\n",
+            "python3": "#!" + sys.executable + "\n" + '''import os,sys,json
+from pathlib import Path
+if len(sys.argv)>1 and sys.argv[1].endswith('/lib/storage.py'):
+ sys.path.insert(0,os.environ['STORAGE_REPO']+'/test')
+ from storage_test import storage,udisks_fixture
+ storage.udisks_objects=lambda: udisks_fixture(json.loads(Path(os.environ['STORAGE_FIXTURE']).read_text())['blockdevices'])
+ sys.argv=sys.argv[1:]; raise SystemExit(storage.main())
+os.execv(sys.executable,[sys.executable,*sys.argv[1:]])
+''',
             "udisksctl": "#!" + sys.executable + "\n" + '''import json, os, sys
 from pathlib import Path
 p = Path(os.environ['STORAGE_FIXTURE']); data = json.loads(p.read_text()); a = sys.argv[1:]

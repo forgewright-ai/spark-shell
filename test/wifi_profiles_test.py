@@ -22,6 +22,7 @@ class NativeFixture(wifi.Profiles):
     def __init__(self, manager):
         self.manager, self.device = manager, "wlan0"
         self.service = {"nmcli": wifi.NM, "wpa_cli": wifi.WPA, "iwctl": wifi.IWD}[manager]
+        self.bus_id = "a" * 32
         self.owner, self.current_owner = ":1.7", ":1.7"
         self.bus = SimpleNamespace(get_name_owner=lambda _: self.current_owner)
         self.dbus = SimpleNamespace(ObjectPath=str)
@@ -90,7 +91,7 @@ class Profiles(unittest.TestCase):
         return native
 
     def test_identical_names_are_independently_selectable_and_removable(self):
-        for manager in ("nmcli", "wpa_cli", "iwctl"):
+        for manager in ("nmcli",):
             with self.subTest(manager=manager):
                 native = self.fixture(manager)
                 first, second = native.snapshot()
@@ -139,13 +140,24 @@ class Profiles(unittest.TestCase):
             native.act("forget", target)
         self.assertEqual(native.mutations, [])
 
-    def test_failed_persistence_is_partial_after_confirmed_live_deletion(self):
-        native = self.fixture("wpa_cli")
-        native.save = "FAIL\n"
-        with self.assertRaises(wifi.Refused) as error:
-            native.act("forget", native.snapshot()[1]["id"])
-        self.assertEqual(error.exception.status, "partial")
-        self.assertEqual(len(native.entries), 1)
+    def test_reusable_native_paths_refuse_mutation_without_lifetime_tracking(self):
+        for manager in ("wpa_cli", "iwctl"):
+            native = self.fixture(manager)
+            selected = native.snapshot()[1]
+            native.entries[1] = dict(native.entries[1])  # deleted and recreated, identical public fields
+            for action in ("connect", "disconnect", "forget"):
+                with self.assertRaises(wifi.Refused):
+                    native.act(action, selected["id"])
+            self.assertFalse(selected["mutable"])
+            self.assertEqual(native.mutations, [])
+
+    def test_bus_restart_invalidates_repeated_unique_owner_and_object_paths(self):
+        native = self.fixture("nmcli")
+        selected = native.snapshot()[1]["id"]
+        native.bus_id = "b" * 32
+        with self.assertRaises(wifi.Refused):
+            native.act("forget", selected)
+        self.assertEqual(native.mutations, [])
 
     def test_native_success_without_readback_is_unconfirmed(self):
         native = self.fixture("nmcli")
@@ -230,6 +242,19 @@ os.execv(sys.executable,[sys.executable,*sys.argv[1:]])
             result = provider.call("wifi_forget", name=second)
             self.assertFalse(result.get("isError") or result.get("error"), result)
             self.assertEqual([e["uuid"] for e in json.loads(self.fixture.read_text())["entries"]], ["uuid-0"])
+
+    def test_profile_label_cannot_hide_credentials_or_redirect_a_scanned_ssid(self):
+        state = json.loads(self.fixture.read_text())
+        state["entries"] = [dict(state["entries"][0], ssid=b"Office".hex())]
+        self.fixture.write_text(json.dumps(state))
+        with Provider(self, section="wifi") as provider:
+            rows = provider.rows("spark-shell://wifi/rows")["rows"]
+            scan = next(r["tool"] for r in rows if (r.get("tool") or {}).get("arguments", {}).get("name") == "Cafe")
+            self.assertIn("password", scan.get("ask", []), scan)
+            result = provider.call("wifi_connect", name="Cafe")
+            self.assertTrue(result.get("isError") or result.get("error"), result)
+            self.assertFalse(self.fixture.with_suffix(".calls").exists())
+            self.assertEqual(json.loads(self.fixture.read_text())["active"], "")
 
     def test_old_selection_cannot_delete_reused_profile_after_native_restart(self):
         with Provider(self, section="wifi") as provider:

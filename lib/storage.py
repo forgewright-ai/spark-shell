@@ -130,6 +130,35 @@ def revalidate(item, mounts=True):
     return rows, current
 
 
+def udisks_objects():
+    try:
+        import dbus
+        bus = dbus.SystemBus()
+        owner = bus.get_name_owner("org.freedesktop.UDisks2")
+        return dbus.Interface(bus.get_object(owner, "/org/freedesktop/UDisks2"),
+                              "org.freedesktop.DBus.ObjectManager").GetManagedObjects(timeout=5)
+    except Exception as exc:
+        raise Refused("native drive power-off information is unavailable", "unconfirmed") from exc
+
+
+def ejection_guard(path):
+    """UDisks PowerOff can affect every drive with the same SiblingId."""
+    objects = udisks_objects()
+    blocks = [interfaces["org.freedesktop.UDisks2.Block"] for interfaces in objects.values()
+              if "org.freedesktop.UDisks2.Block" in interfaces
+              and bytes(interfaces["org.freedesktop.UDisks2.Block"].get("Device", [])).rstrip(b"\0") == os.fsencode(path)]
+    if len(blocks) != 1:
+        raise Refused("the selected drive changed in UDisks; refresh the devices")
+    drive_path = blocks[0].get("Drive")
+    drive = objects.get(drive_path, {}).get("org.freedesktop.UDisks2.Drive", {})
+    if not drive.get("CanPowerOff", False):
+        raise Refused("the native drive does not support safe power-off")
+    sibling = drive.get("SiblingId", "")
+    if sibling and any(p != drive_path and interfaces.get("org.freedesktop.UDisks2.Drive", {}).get("SiblingId") == sibling
+                       for p, interfaces in objects.items()):
+        raise Refused("powering off this enclosure would affect another drive; disconnect its volumes using native controls")
+
+
 def verify(target, mounted):
     deadline = time.monotonic() + 3
     while True:
@@ -144,6 +173,20 @@ def verify(target, mounted):
         time.sleep(.05)
 
 
+def mount_transition(item, mounted):
+    try:
+        native("udisksctl", "mount" if mounted else "unmount", "--block-device", item["path"], "--no-user-interaction")
+    except Refused as exc:
+        try:
+            current = selected(snapshot(), item["id"])
+        except Refused as readback:
+            raise Refused("the native mount request failed and its effect could not be confirmed", "unconfirmed") from readback
+        if bool(current["mounts"]) != mounted:
+            raise exc
+        return current  # the native exit status failed, but its effect is verified
+    return verify(item["id"], mounted)
+
+
 def act(action, target):
     if action not in ("mount", "open", "unmount", "eject"):
         raise Refused("storage takes mount, open, unmount or eject")
@@ -153,6 +196,7 @@ def act(action, target):
     if action == "eject":
         if item["kind"] != "drive":
             raise Refused("choose the drive's exact identity to eject it")
+        ejection_guard(item["path"])
         original = {r["id"] for r in rows if r["drive"] == target}
         children = [r for r in rows if r["drive"] == target and r["mounts"]]
         completed = 0
@@ -161,14 +205,23 @@ def act(action, target):
                 now, current = revalidate(child)
                 if {r["id"] for r in now if r["drive"] == target} != original:
                     raise Refused("the drive's partitions changed; refresh the devices")
-                native("udisksctl", "unmount", "--block-device", current["path"], "--no-user-interaction")
-                verify(child["id"], False)
+                ejection_guard(item["path"])
+                mount_transition(current, False)
                 completed += 1
             now, current = revalidate(item, mounts=False)
             if {r["id"] for r in now if r["drive"] == target} != original or any(
                     r["mounts"] for r in now if r["drive"] == target):
                 raise Refused("the drive changed during ejection; refresh the devices")
-            native("udisksctl", "power-off", "--block-device", current["path"], "--no-user-interaction")
+            ejection_guard(current["path"])
+            try:
+                native("udisksctl", "power-off", "--block-device", current["path"], "--no-user-interaction")
+            except Refused as exc:
+                try:
+                    present = any(r["id"] == target or r["path"] == item["path"] for r in snapshot())
+                except Refused as readback:
+                    raise Refused("power-off failed and its effect could not be confirmed", "unconfirmed") from readback
+                if present:
+                    raise exc
         except Refused as exc:
             if completed and exc.status == "failed":
                 raise Refused("some volumes were unmounted; drive ejection did not complete", "partial") from exc
@@ -185,8 +238,7 @@ def act(action, target):
     mounted = action != "unmount"
     if bool(item["mounts"]) != mounted:
         _, item = revalidate(item)
-        native("udisksctl", "mount" if mounted else "unmount", "--block-device",
-               item["path"], "--no-user-interaction")
+        mount_transition(item, mounted)
     current = verify(target, mounted)
     result = {"status": "succeeded", "receipt": "volume mounted" if mounted else "volume unmounted"}
     if action == "open":

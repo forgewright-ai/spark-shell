@@ -37,6 +37,10 @@ class Devices:
         DBusGMainLoop(set_as_default=True)
         self.dbus = dbus
         self.bus = dbus.SystemBus()
+        self.bus_id = str(dbus.Interface(self.bus.get_object("org.freedesktop.DBus", "/org/freedesktop/DBus"),
+                                        "org.freedesktop.DBus").GetId(timeout=5))
+        if not re.fullmatch(r"[0-9a-f]{32}", self.bus_id):
+            raise DeviceFailure("the native Bluetooth bus identity is unavailable")
         self.owner = str(self.bus.get_name_owner("org.bluez"))
 
     def call(self, path, interface, method, *args):
@@ -60,7 +64,7 @@ class Devices:
             value = interfaces.get("org.bluez.Adapter1")
             if value is not None:
                 address = str(value["Address"])
-                adapters.append({"id": ref("bt-adapter", [self.owner, str(path), address]),
+                adapters.append({"id": ref("bt-adapter", [self.bus_id, self.owner, str(path), address]),
                     "path": str(path), "address": address, "name": str(value.get("Alias", address)),
                     "powered": bool(value.get("Powered", False))})
         by_path = {a["path"]: a for a in adapters}
@@ -72,8 +76,9 @@ class Devices:
             if adapter is None:
                 raise DeviceFailure("Bluetooth discovery changed; refresh the devices", "unconfirmed")
             address = str(value["Address"])
-            devices.append({"id": ref("bt", [self.owner, adapter["id"], str(path), address, str(value.get("AddressType", ""))]),
+            devices.append({"id": ref("bt", [self.bus_id, self.owner, adapter["id"], str(path), address, str(value.get("AddressType", ""))]),
                 "path": str(path), "adapter": adapter["id"], "adapter_path": adapter["path"],
+                "adapter_address": adapter["address"], "address_type": str(value.get("AddressType", "")),
                 "address": address, "name": str(value.get("Alias", value.get("Name", address))),
                 "paired": bool(value.get("Paired", False)), "trusted": bool(value.get("Trusted", False)),
                 "connected": bool(value.get("Connected", False)),
@@ -115,8 +120,15 @@ class Devices:
         item = self.selected(target, action == "power")
         item = self.selected(target, action == "power")
         if action == "pair":
-            pair(item["address"], folder, adapter=item["adapter_path"], owner=self.owner)
-            self.selected(target)
+            item = pair(item["address"], folder, adapter=item["adapter_path"], owner=self.owner,
+                        expected=item, bus_id=self.bus_id)
+            if not isinstance(item, dict):
+                raise DeviceFailure("pairing finished without a confirmed device identity", "unconfirmed")
+            target = item["id"]
+            try:
+                self.selected(target)
+            except DeviceFailure as exc:
+                raise DeviceFailure("pairing finished, but its device identity could not be confirmed", "unconfirmed") from exc
             try:
                 self.call(item["path"], "org.freedesktop.DBus.Properties", "Set", "org.bluez.Device1", "Trusted", self.dbus.Boolean(True))
                 self.call(item["path"], "org.bluez.Device1", "Connect")
@@ -287,7 +299,7 @@ def reply(folder):
     return 0
 
 
-def pair(address, folder=None, adapter=None, owner=None):
+def pair(address, folder=None, adapter=None, owner=None, expected=None, bus_id=None):
     # These are the distro's native D-Bus bindings, loaded only on Linux.
     import dbus
     import dbus.service
@@ -296,6 +308,8 @@ def pair(address, folder=None, adapter=None, owner=None):
 
     DBusGMainLoop(set_as_default=True)
     bus = dbus.SystemBus()
+    if bus_id and str(dbus.Interface(bus.get_object("org.freedesktop.DBus", "/org/freedesktop/DBus"), "org.freedesktop.DBus").GetId(timeout=5)) != bus_id:
+        raise Rejected("the Bluetooth bus restarted; choose the device again")
     if owner and str(bus.get_name_owner("org.bluez")) != owner:
         raise Rejected("Bluetooth restarted; choose the device again")
     destination = owner or "org.bluez"
@@ -306,6 +320,12 @@ def pair(address, folder=None, adapter=None, owner=None):
     if len(paths) != 1:
         raise Rejected("the chosen device is missing or belongs to more than one adapter")
     target = paths[0]
+    if expected is not None:
+        properties = objects[target]["org.bluez.Device1"]
+        adapter_properties = objects.get(adapter, {}).get("org.bluez.Adapter1", {})
+        if (str(target) != expected["path"] or str(properties.get("AddressType", "")) != expected["address_type"]
+                or str(adapter_properties.get("Address", "")) != expected["adapter_address"]):
+            raise Rejected("the selected Bluetooth identity changed before pairing")
     device = dbus.Interface(bus.get_object(destination, target), "org.bluez.Device1")
     manager = dbus.Interface(bus.get_object(destination, "/org/bluez"), "org.bluez.AgentManager1")
     bridge = Bridge(folder)
@@ -405,11 +425,13 @@ def pair(address, folder=None, adapter=None, owner=None):
     agent_path = "/org/forgewright/SparkPairing"
     agent = Agent(bus, agent_path)
     registered = False
+    previous_handlers = {}
     try:
         manager.RegisterAgent(agent_path, "KeyboardDisplay")
         registered = True
         # No RequestDefaultAgent: other apps and incoming devices keep theirs.
         for signum in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+            previous_handlers[signum] = signal.getsignal(signum)
             signal.signal(signum, cancel)
         GLib.timeout_add_seconds(120, cancel)
         GLib.timeout_add(100, disconnected)
@@ -420,8 +442,24 @@ def pair(address, folder=None, adapter=None, owner=None):
         paired = dbus.Interface(bus.get_object(destination, target), "org.freedesktop.DBus.Properties").Get("org.bluez.Device1", "Paired")
         if not paired:
             raise Rejected("the native device did not report a completed pairing")
+        if expected is not None:
+            # LE privacy may resolve a random connection address to the bonded
+            # identity. Only the successful native Pair transaction on this path
+            # and unchanged adapter can establish that transition.
+            native = Devices.__new__(Devices)
+            native.dbus, native.bus, native.owner, native.bus_id = dbus, bus, destination, bus_id
+            try:
+                matches = [d for d in native.snapshot()["devices"] if d["path"] == str(target)]
+            except Exception as exc:
+                raise DeviceFailure("pairing finished, but native identity readback failed", "unconfirmed") from exc
+            if (len(matches) != 1 or not matches[0]["paired"]
+                    or matches[0]["adapter"] != expected["adapter"]):
+                raise DeviceFailure("pairing finished, but the target changed before readback", "unconfirmed")
+            return matches[0]
         return 0
     finally:
+        for signum, handler in previous_handlers.items():
+            signal.signal(signum, handler)
         if registered:
             try:
                 manager.UnregisterAgent(agent_path)

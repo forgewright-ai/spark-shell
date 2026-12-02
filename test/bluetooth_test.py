@@ -6,6 +6,7 @@ import json
 import os
 import queue
 import shutil
+import signal
 import subprocess
 from pathlib import Path
 import socket
@@ -30,6 +31,7 @@ class NativeDevices(unittest.TestCase):
     def setUp(self):
         self.native = agent.Devices.__new__(agent.Devices)
         self.native.owner = ":1.7"
+        self.native.bus_id = "a" * 32
         self.native.bus = SimpleNamespace(get_name_owner=lambda _: self.native.owner)
         self.native.dbus = SimpleNamespace(ObjectPath=str, Boolean=bool)
         self.objects = {}
@@ -110,15 +112,15 @@ class NativeDevices(unittest.TestCase):
 
     def test_pairing_stays_bound_to_native_adapter_and_service_owner(self):
         target = self.native.snapshot()["devices"][1]
-        with patch.object(agent, "pair", return_value=0) as pair:
+        with patch.object(agent, "pair", return_value=target) as pair:
             result = self.native.act("pair", target["id"], folder="fixture-bridge")
-        pair.assert_called_once_with(target["address"], "fixture-bridge", adapter=target["adapter_path"], owner=self.native.owner)
+        pair.assert_called_once_with(target["address"], "fixture-bridge", adapter=target["adapter_path"], owner=self.native.owner, expected=target, bus_id=self.native.bus_id)
         self.assertEqual(result["status"], "succeeded")
 
     def test_pairing_reports_partial_when_connection_is_denied(self):
         target = self.native.snapshot()["devices"][1]
         self.denied = True
-        with patch.object(agent, "pair", return_value=0), self.assertRaises(agent.DeviceFailure) as error:
+        with patch.object(agent, "pair", return_value=target), self.assertRaises(agent.DeviceFailure) as error:
             self.native.act("pair", target["id"])
         self.assertEqual(error.exception.status, "partial")
 
@@ -325,6 +327,134 @@ class NativeAgent(unittest.TestCase):
         self.assertEqual(state["unregistered"], state["registered"][0])
         self.assertTrue(state["closed"])
         self.assertEqual(len(state["questions"]), 3)
+
+
+class PairingIdentity(unittest.TestCase):
+    """Exercise the real Pair boundary with a disposable BlueZ transport."""
+    call = NativeDevices.call
+
+    def setUp(self):
+        NativeDevices.setUp(self)
+        self.events = []
+        self.on_pair = lambda: None
+        dbus = ModuleType("dbus")
+        service = ModuleType("dbus.service")
+        mainloop = ModuleType("dbus.mainloop")
+        glib = ModuleType("dbus.mainloop.glib")
+        gi = ModuleType("gi")
+        repository = ModuleType("gi.repository")
+        fixture = self
+        class Object:
+            def __init__(self, *args):
+                pass
+        class Interface:
+            def __init__(self, path):
+                self.path = path
+            def GetId(self, **kwargs):
+                return fixture.native.bus_id
+            def GetManagedObjects(self):
+                return copy.deepcopy(fixture.objects)
+            def RegisterAgent(self, *args):
+                fixture.events.append("register")
+            def UnregisterAgent(self, *args):
+                fixture.events.append("unregister")
+            def Pair(self, reply_handler, error_handler, **kwargs):
+                fixture.events.append("pair")
+                fixture.done = reply_handler
+            def CancelPairing(self, **kwargs):
+                fixture.events.append("cancel")
+            def Get(self, interface, prop):
+                return fixture.objects[self.path][interface][prop]
+            def get_dbus_method(self, method, interface):
+                return lambda *args, **kwargs: fixture.call(self.path, interface, method, *args)
+        class Loop:
+            def run(self):
+                fixture.on_pair()
+                fixture.done()
+            def quit(self):
+                pass
+        dbus.service, dbus.DBusException = service, Exception
+        dbus.UInt32, dbus.ObjectPath, dbus.Boolean = int, str, bool
+        dbus.SystemBus = lambda: SimpleNamespace(get_object=lambda destination, path, **kwargs: Interface(path),
+                                                 get_name_owner=lambda _: fixture.native.owner)
+        dbus.Interface = lambda obj, interface: obj
+        service.Object = Object
+        service.method = lambda *args, **kwargs: (lambda fn: fn)
+        glib.DBusGMainLoop = lambda **kwargs: None
+        repository.GLib = SimpleNamespace(MainLoop=Loop, timeout_add_seconds=lambda *args: None, timeout_add=lambda *args: None)
+        modules = {"dbus": dbus, "dbus.service": service, "dbus.mainloop": mainloop,
+                   "dbus.mainloop.glib": glib, "gi": gi, "gi.repository": repository}
+        mock = patch.dict(sys.modules, modules)
+        mock.start()
+        self.addCleanup(mock.stop)
+
+    def test_replacement_before_pair_never_receives_pair_or_trust(self):
+        for field, value in (("AddressType", "random"), ("Adapter", "/org/bluez/hci1")):
+            target = self.native.snapshot()["devices"][0]
+            old = self.objects[target["path"]]["org.bluez.Device1"][field]
+            self.objects[target["path"]]["org.bluez.Device1"][field] = value
+            with self.assertRaises(agent.Rejected):
+                agent.pair(target["address"], adapter=target["adapter_path"], owner=self.native.owner,
+                           expected=target, bus_id=self.native.bus_id)
+            self.objects[target["path"]]["org.bluez.Device1"][field] = old
+        self.assertEqual(self.events, [])
+        self.assertEqual(self.calls, [])
+
+    def test_bus_restart_with_same_owner_rejects_pair(self):
+        target = self.native.snapshot()["devices"][0]
+        old_bus = self.native.bus_id
+        self.native.bus_id = "b" * 32
+        with self.assertRaises(agent.Rejected):
+            agent.pair(target["address"], adapter=target["adapter_path"], owner=self.native.owner,
+                       expected=target, bus_id=old_bus)
+        self.assertEqual(self.events, [])
+
+    def test_privacy_address_resolves_through_successful_pair_before_connection(self):
+        path = "/org/bluez/hci0/dev_00_11_22_33_44_55"
+        self.objects[path]["org.bluez.Device1"].update(Paired=False, AddressType="random")
+        target = self.native.snapshot()["devices"][0]
+        def bonded():
+            self.objects[path]["org.bluez.Device1"].update(Paired=True, AddressType="public", Address="00:11:22:33:44:66")
+        self.on_pair = bonded
+        result = self.native.act("pair", target["id"])
+        self.assertEqual(result["status"], "succeeded")
+        self.assertNotEqual(target["id"], self.native.snapshot()["devices"][0]["id"])
+        self.assertEqual([c[2] for c in self.calls], ["Set", "Connect"])
+
+    def test_adapter_replacement_after_pair_is_unconfirmed_without_trust(self):
+        target = self.native.snapshot()["devices"][0]
+        self.on_pair = lambda: self.objects[target["adapter_path"]]["org.bluez.Adapter1"].update(Address="00:11:22:33:44:99")
+        with self.assertRaises(agent.DeviceFailure) as error:
+            self.native.act("pair", target["id"])
+        self.assertEqual(error.exception.status, "unconfirmed")
+        self.assertEqual(self.calls, [])
+
+    def test_cancellation_after_pair_stops_before_trust_and_during_connect(self):
+        for boundary in ("selected", "connect"):
+            with self.subTest(boundary=boundary):
+                target = self.native.snapshot()["devices"][0]
+                self.calls.clear()
+                def interrupt(*_):
+                    raise InterruptedError()
+                previous = signal.signal(signal.SIGTERM, interrupt)
+                selected, call = self.native.selected, self.native.call
+                def after_pair(value, adapter=False):
+                    if boundary == "selected" and "unregister" in self.events:
+                        os.kill(os.getpid(), signal.SIGTERM)
+                    return selected(value, adapter)
+                def during_connect(path, interface, method, *args):
+                    if boundary == "connect" and method == "Connect":
+                        os.kill(os.getpid(), signal.SIGTERM)
+                    return call(path, interface, method, *args)
+                self.events.clear()
+                try:
+                    with patch.object(self.native, "selected", after_pair), patch.object(self.native, "call", during_connect), self.assertRaises(InterruptedError):
+                        self.native.act("pair", target["id"])
+                    self.assertIs(signal.getsignal(signal.SIGTERM), interrupt)
+                    self.assertEqual([c[2] for c in self.calls], [] if boundary == "selected" else ["Set"])
+                    self.assertNotIn("cancel", self.events)
+                finally:
+                    signal.signal(signal.SIGTERM, previous)
 
 
 class ProviderPairing(unittest.TestCase):
