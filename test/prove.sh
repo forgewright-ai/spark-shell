@@ -41,7 +41,7 @@ esac
 PROOFS='layout window desktop winpad voice bar journeys'   # the desktop job's, in its order; the journeys (test/journeys.py) in a bwrap of their own
 steps() {
     printf '%s\n' gate 'suite'
-    [ -n "$quick" ] || { printf '%s\n' 'suite as root' 'native audio' 'native network'; for p in $PROOFS; do printf 'proof %s\n' "$p"; done; }
+    [ -n "$quick" ] || { printf '%s\n' 'suite as root' 'native audio' 'native network' 'native VPN'; for p in $PROOFS; do printf 'proof %s\n' "$p"; done; }
     printf '%s\n' 'nothing left running' "the system's files as they were"
 }
 if [ -n "$list" ]; then steps; exit 0; fi
@@ -139,6 +139,9 @@ if [ -z "$quick" ]; then
     if command -v NetworkManager >/dev/null 2>&1 && command -v nmcli >/dev/null 2>&1 && command -v bwrap >/dev/null 2>&1 && command -v dnsmasq >/dev/null 2>&1; then
         step 'native network' apart "$out/network" timeout 150 python3 -I test/network_native_proof.py
     else echo 'skip  native network (requires NetworkManager, bwrap and dnsmasq for the isolated DHCPv6 server)'; fi
+    if command -v NetworkManager >/dev/null 2>&1 && command -v nmcli >/dev/null 2>&1 && command -v bwrap >/dev/null 2>&1; then
+        step 'native VPN' apart "$out/vpn" timeout 90 python3 -I test/vpn_native_proof.py
+    else echo 'skip  native VPN (requires NetworkManager and bwrap)'; fi
     if command -v sway >/dev/null 2>&1 && command -v cargo >/dev/null 2>&1; then
         step "the builds the proofs run" builds
         for p in $PROOFS; do

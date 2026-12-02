@@ -30,6 +30,8 @@ class Lifetime:
         if not re.fullmatch(r"[0-9a-f]{32}", locator):
             raise ValueError("invalid Wi-Fi session locator")
         self.native, self.locator = native, locator
+        self.label = getattr(native, "session_label", "Wi-Fi")
+        self.prefix = getattr(native, "reference_prefix", "wifi")
         self.epoch = uuid.uuid4().hex
         self.generations = {}
         self.revision = 0
@@ -107,14 +109,14 @@ class Lifetime:
     def check(self):
         with self.lock:
             if not self.alive:
-                raise SessionEnded("Wi-Fi monitoring ended; refresh the networks")
+                raise SessionEnded(self.label + " monitoring ended; refresh the networks")
 
     def reference(self, native_id, path):
         with self.lock:
             self.check()
             data = [self.epoch, self.generations.get(str(path), 0), native_id]
             digest = hashlib.sha256(json.dumps(data, separators=(",", ":")).encode()).hexdigest()
-            return "wifi:" + self.locator + ":" + digest
+            return self.prefix + ":" + self.locator + ":" + digest
 
     def version(self, path=None):
         with self.lock:
