@@ -6,6 +6,8 @@ import json
 import os
 from pathlib import Path
 import sys
+import subprocess
+import tempfile
 import unittest
 from unittest.mock import patch
 
@@ -262,6 +264,79 @@ class Storage(unittest.TestCase):
         self.assertEqual(error.exception.status, "failed")
         self.assertEqual(len(self.mutations()), 1)
         self.assertEqual(self.mutations()[0][3], "/dev/sdb1")
+
+
+class StoragePolicy(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.rule = self.root / "root/etc/polkit-1/rules.d/50-spark-shell-storage.rules"
+        self.record = self.root / "state/storage.polkit"
+        self.script = '''set -eu
+STATE_DIR=$POLKIT_TMP/state; TMP=$POLKIT_TMP; ROOT=$POLKIT_TMP/root
+. "$POLKIT_REPO/src/storage.sh"
+init_shape() { echo runit; }
+storage_rule() { printf 'native policy fixture\n'; }
+need() { [ "${POLKIT_DRY:-}" != yes ]; }
+seat_root() { :; }
+row() { :; }
+ok() { :; }
+mkdir_private() { mkdir -p "$1"; }
+root_try() { mkdir -p "$(dirname "$2")"; cp "$1" "$2"; }
+root_do() { "$@"; }
+"$1"
+'''
+
+    def call(self, action="storage_apply", **env):
+        result = subprocess.run(["sh", "-c", self.script, "test", action], capture_output=True, text=True, timeout=5,
+            env={**os.environ, "POLKIT_TMP": str(self.root), "POLKIT_REPO": str(REPO), **env})
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+
+    def test_first_install_dry_run_survives_a_missing_optional_receipt(self):
+        self.call(POLKIT_DRY="yes")
+        self.assertFalse(self.rule.exists())
+        self.assertFalse(self.record.exists())
+
+    def test_owned_policy_installs_and_removes_with_its_receipt(self):
+        self.call()
+        self.assertTrue(self.rule.exists())
+        self.assertTrue(self.record.exists())
+        self.call("storage_off")
+        self.assertFalse(self.rule.exists())
+        self.assertFalse(self.record.exists())
+
+    def test_external_edits_survive_both_reinstall_and_removal(self):
+        self.call()
+        self.rule.write_text("native administrator policy\n")
+        for action in ("storage_apply", "storage_off"):
+            self.call(action)
+            self.assertEqual(self.rule.read_text(), "native administrator policy\n")
+            self.assertTrue(self.record.exists())
+
+    def test_unowned_existing_policy_is_preserved(self):
+        self.rule.parent.mkdir(parents=True)
+        self.rule.write_text("existing policy\n")
+        self.call()
+        self.assertEqual(self.rule.read_text(), "existing policy\n")
+        self.assertFalse(self.record.exists())
+
+    def test_missing_owned_policy_is_reinstalled(self):
+        self.call()
+        self.rule.unlink()
+        self.call()
+        self.assertEqual(self.rule.read_text(), "native policy fixture\n")
+
+    def test_replaced_symlink_is_preserved_without_following_it(self):
+        self.call()
+        self.rule.unlink()
+        other = self.root / "administrator.rules"
+        other.write_text("unrelated native policy\n")
+        self.rule.symlink_to(other)
+        for action in ("storage_apply", "storage_off"):
+            self.call(action)
+            self.assertTrue(self.rule.is_symlink())
+            self.assertEqual(other.read_text(), "unrelated native policy\n")
 
 
 class StorageProvider(unittest.TestCase):

@@ -74,7 +74,7 @@ storage_rule() { render_sed "s|@USER@|$(esc "$(id -un)")|g" "$REPO/template/etc/
 storage_apply() {   # on desktop's storage row: the polkit rule
     [ "$(init_shape)" = runit ] || return 0
     storage_rule > "$TMP/storage.rules"; _rs=$(cksum < "$TMP/storage.rules")
-    _recorded=$(cat "$STATE_DIR/storage.polkit" 2>/dev/null)
+    _recorded=$(cat "$STATE_DIR/storage.polkit" 2>/dev/null) || _recorded=''
     if [ -e "$ROOT/$STORAGE_RULE" ] || [ -L "$ROOT/$STORAGE_RULE" ]; then
         if [ -L "$ROOT/$STORAGE_RULE" ] || [ -z "$_recorded" ] || [ "$(cksum < "$ROOT/$STORAGE_RULE" 2>/dev/null)" != "$_recorded" ]; then
             row todo storage "the native storage policy changed; it is preserved (/$STORAGE_RULE)"; return 0
