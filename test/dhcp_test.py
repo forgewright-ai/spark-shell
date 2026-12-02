@@ -63,6 +63,14 @@ class Wire(unittest.TestCase):
                 with self.assertRaises(native.Refused):
                     native.legacy_barrier(client, '10.1.0')
 
+    def test_native_event_alone_cannot_acknowledge_a_legacy_listener(self):
+        client, server = socket.socketpair()
+        self.addCleanup(client.close)
+        self.addCleanup(server.close)
+        server.sendall(self.block('interface=eth0\0reason=BOUND'))
+        with self.assertRaisesRegex(native.Refused, 'did not acknowledge'):
+            native.legacy_barrier(client, '10.1.0')
+
     def test_legacy_barrier_is_bounded_when_probes_never_receive_a_reply(self):
         client, server = socket.socketpair()
         self.addCleanup(client.close)
