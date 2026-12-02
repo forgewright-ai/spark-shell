@@ -32,13 +32,16 @@ def load(folder, token):
     if not isinstance(token, str) or not re.fullmatch(r"[0-9a-f]{32}", token):
         raise Refused("choose an exact Wi-Fi recovery receipt")
     try:
-        fd = os.open(folder / (token + ".json"), os.O_RDONLY | os.O_NOFOLLOW)
-        with os.fdopen(fd) as stream:
+        fd = os.open(folder / (token + ".json"), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+        with os.fdopen(fd, "rb") as stream:
             info = os.fstat(stream.fileno())
             if (not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid()
                 or stat.S_IMODE(info.st_mode) != 0o600 or info.st_size > 32768):
                 raise ValueError()
-            record = json.load(stream)
+            data = stream.read(32769)
+            if len(data) > 32768:
+                raise ValueError()
+            record = json.loads(data)
         if record["version"] != 1 or record["phase"] not in (
                 "pending", "connecting", "connected", "persisting", "saved", "ready", "recovered"):
             raise ValueError()

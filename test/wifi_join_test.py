@@ -2,8 +2,10 @@
 """Native join transactions: credentials, exact activation and guarded undo."""
 import copy
 import json
+import os
 from pathlib import Path
 import sys
+import subprocess
 import tempfile
 from types import SimpleNamespace
 import unittest
@@ -493,6 +495,36 @@ class SessionJoins(unittest.TestCase):
             with self.assertRaises(wifi.Refused):
                 self.dispatch("join", target, password="synthetic-secret", **extra)
         self.assertEqual(self.native.calls, [])
+
+    def test_fifo_receipt_is_refused_without_waiting_for_a_writer(self):
+        token = "f" * 32
+        os.mkfifo(self.folder / (token + ".json"), 0o600)
+        script = '''import sys
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+from wifi_join import load, Refused
+try:
+    load(Path(sys.argv[2]), sys.argv[3])
+except Refused:
+    raise SystemExit(0)
+raise SystemExit(1)
+'''
+        result = subprocess.run([sys.executable, "-I", "-c", script, str(REPO / "lib"), str(self.folder), token],
+                                capture_output=True, timeout=3)
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_receipt_growth_after_stat_cannot_bypass_the_read_limit(self):
+        token = "f" * 32
+        path = self.folder / (token + ".json")
+        path.write_text('{"version":1,"phase":"ready"}')
+        path.chmod(0o600)
+        actual = os.fstat
+        def grown(fd):
+            info = actual(fd)
+            path.write_text(json.dumps({"version": 1, "phase": "ready", "padding": "x" * 65536}))
+            return info
+        with patch.object(join.os, "fstat", grown), self.assertRaises(wifi.Refused):
+            join.load(self.folder, token)
 
 
 if __name__ == "__main__":
