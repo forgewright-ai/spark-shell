@@ -46,6 +46,7 @@
   and the lock it comes on a touch, in its own panel at the screen's
   foot, and the card never moves for it; a PIN gets a number pad. The
   dialog takes a touchscreen as a pointer.
+- cargo-deny-action is 2.1.5 and codeql-action 4.39.5.
 
 ## v0.177
 
