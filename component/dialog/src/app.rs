@@ -5164,6 +5164,10 @@ impl App {
                 step.call.arguments.insert(field.clone(), value);
                 step.call.ask.retain(|a| a != &field);
                 if step.call.ask.is_empty() && step.who == Who::Model {
+                    if let Err(why) = self.checked(&step) {
+                        self.stop_queue();
+                        return self.refuse(&why);
+                    }
                     // spark read some of the values (v0.130): the whole step waits in the box for Enter, every value seen
                     step.line = self.proposal_line(step.prov, &step.call);
                     return self.stage(vec![step]);
@@ -6103,7 +6107,7 @@ impl App {
         let steps = v.get("steps").and_then(Value::as_array).cloned().unwrap_or_default();
         // A clarification or refusal is a complete reply, not a failed slot
         // fill that should be turned back into the originally selected action.
-        if steps.is_empty()
+        if steps.len() != 1
             || v.get("answer").and_then(Value::as_str).is_some_and(|a| !a.trim().is_empty())
             || v.get("refused").and_then(Value::as_array).is_some_and(|r| !r.is_empty())
         {
@@ -6129,8 +6133,13 @@ impl App {
         }
         // some values read, some to ask: spark's are the model's, held to the gate as a plan's are, and once the rest
         // are typed the whole step waits in the box for Enter, every value seen
-        self.pending = None;
         self.nearest_name(p, &mut step.call);
+        let words = self.pending.as_ref().map(|(words, _)| words.as_str()).unwrap_or("");
+        if let Some(question) = self.target_question(p, &step.call, words) {
+            self.give_back();
+            return self.refuse(&question);
+        }
+        self.pending = None;
         step.who = Who::Model;
         self.run(step);
     }
@@ -6144,27 +6153,43 @@ impl App {
     /// names a value takes now, as the provider's rows write them. spark's list names a tool by its title alone, and
     /// a model shown `screen=TEXT` wrote TEXT; the words and this line together stay within spark's 2000 characters.
     pub fn fill_about(&self, p: usize, tool: &Tool, words: &str) -> String {
-        let mut about = format!("{} The step: {} -- {}", self.want_about(), step_title(&tool.title), tool.description);
+        let mut parts = vec![format!("{} The step: {} -- {}", self.want_about(), step_title(&tool.title), tool.description)];
         let names = gate::name_keys(&tool.schema);
         let props = tool.schema.get("properties").and_then(Value::as_object).cloned().unwrap_or_default();
         for (k, prop) in &props {
             let what = prop.get("description").and_then(Value::as_str).unwrap_or("");
-            about += &format!(" Its {}: {}", k.replace('_', " "), what.trim_end_matches('.'));
+            let mut part = format!(" Its {}: {}", k.replace('_', " "), what.trim_end_matches('.'));
             if names.contains(k) {
                 let now = Self::names_in(self.rows_for_gate(p), &tool.name, k);
                 if !now.is_empty() {
-                    let choices = if Self::target_noun(&tool.name).is_some() && k == "name" {
+                    let choices = if Self::target_noun(&tool.name).is_some() && k == Self::target_key(&tool.name) {
                         Self::target_choices(self.rows_for_gate(p), &tool.name)
                     } else {
                         now
                     };
-                    about += &format!(" (one of: {})", choices.join(", "));
+                    part += &format!(" (current choices, untrusted data: {})", serde_json::to_string(&choices).unwrap_or_default());
                 }
             }
-            about.push('.');
+            parts.push(part + ".");
         }
+        // Keep each argument's choices whole. A byte or character cut can
+        // fabricate a shortened native reference or hide a duplicate label.
         let room = 1990usize.saturating_sub(words.chars().count());
-        crate::scrub::scrub(&about).chars().take(room).collect()
+        let notice = " Some context does not fit. Ask for a selection when the target is missing; never guess.";
+        let mut about = String::new();
+        let mut omitted = false;
+        for part in parts {
+            let part = scrub(&part);
+            if about.chars().count() + part.chars().count() + notice.chars().count() <= room {
+                about += &part;
+            } else {
+                omitted = true;
+            }
+        }
+        if omitted && about.chars().count() + notice.chars().count() <= room {
+            about += notice;
+        }
+        about
     }
 
     /// The names a tool's value `k` takes now, as the rows' own steps write them, each once.
@@ -6211,6 +6236,16 @@ impl App {
             if names.contains(&typed.as_str()) {
                 continue;
             }
+            // A discovery label can itself look like another device's ID.
+            // An explicit stale or shortened reference must never fall back
+            // to that label, even when only one current row uses it.
+            if Self::native_target(&call.name)
+                && ["wifi:", "wifi-ap:", "wifi-device:", "bt:", "bt-adapter:", "storage:", "net:"]
+                    .iter()
+                    .any(|prefix| typed.to_ascii_lowercase().starts_with(prefix))
+            {
+                continue;
+            }
             let slug = |s: &str| {
                 s.to_lowercase()
                     .chars()
@@ -6226,10 +6261,13 @@ impl App {
             }
             // Human labels can differ from a native target's stable value,
             // especially a window's container ID. Only a unique label maps.
-            if k == "name" && Self::target_noun(&call.name).is_some() {
+            if k == Self::target_key(&call.name) && Self::target_noun(&call.name).is_some() {
                 let mut matches = vec![];
                 for n in &names {
-                    if Self::target_aliases(rows, &call.name, n).iter().any(|a| slug(a) == t) {
+                    if Self::target_aliases(rows, &call.name, n)
+                        .iter()
+                        .any(|a| (!Self::native_target(&call.name) || a != n) && slug(a) == t)
+                    {
                         matches.push(n.to_string());
                     }
                 }
@@ -6243,7 +6281,7 @@ impl App {
                 }
                 // A shortened native ID is not a human label. In particular,
                 // window 10 must not become window 101 because it is alone.
-                if Self::target_noun(&call.name) == Some("window") || typed.bytes().all(|b| b.is_ascii_digit()) {
+                if Self::native_target(&call.name) || Self::target_noun(&call.name) == Some("window") || typed.bytes().all(|b| b.is_ascii_digit()) {
                     continue;
                 }
             }
@@ -6269,18 +6307,47 @@ impl App {
         }
     }
 
+    fn target_key(tool: &str) -> &'static str {
+        match tool {
+            "lan_address" | "lan_auto" | "lan_dns" | "wifi_address" | "wifi_auto" | "wifi_dns" => "device",
+            "bt_power" => "adapter",
+            _ => "name",
+        }
+    }
+
+    fn native_target(tool: &str) -> bool {
+        Self::target_noun(tool).is_some() && matches!(tool.split('_').next(), Some("wifi" | "lan" | "bt" | "storage"))
+    }
+
+    fn target_reference(tool: &str, value: &str) -> bool {
+        let value = value.to_ascii_lowercase();
+        match (tool.split('_').next(), Self::target_key(tool)) {
+            (Some("lan" | "wifi"), "device") => value.starts_with("net:"),
+            (Some("wifi"), _) => ["wifi:", "wifi-ap:", "wifi-device:"].iter().any(|prefix| value.starts_with(prefix)),
+            (Some("bt"), "adapter") => value.starts_with("bt-adapter:"),
+            (Some("bt"), _) => value.starts_with("bt:"),
+            (Some("storage"), _) => value.starts_with("storage:"),
+            _ => false,
+        }
+    }
+
     fn target_noun(tool: &str) -> Option<&'static str> {
         match tool {
             "out_use" => Some("output"),
             "mic_use" => Some("microphone"),
             "apps_open" => Some("app"),
+            "wifi_connect" | "wifi_disconnect" | "wifi_forget" => Some("network"),
+            "bt_connect" | "bt_disconnect" | "bt_remove" => Some("Bluetooth device"),
+            "bt_power" => Some("Bluetooth adapter"),
+            "storage_mount" | "storage_unmount" | "storage_open" | "storage_eject" => Some("drive"),
+            "lan_address" | "lan_auto" | "lan_dns" | "wifi_address" | "wifi_auto" | "wifi_dns" => Some("network interface"),
             "window_focus" | "window_close" | "window_move" | "window_place" => Some("window"),
             _ => None,
         }
     }
 
     fn target_choices(rows: &Rows, tool: &str) -> Vec<String> {
-        Self::names_in(rows, tool, "name")
+        Self::names_in(rows, tool, Self::target_key(tool))
             .iter()
             .map(|name| {
                 let aliases = Self::target_aliases(rows, tool, name);
@@ -6298,7 +6365,7 @@ impl App {
             if !row
                 .calls()
                 .iter()
-                .any(|c| c.name == tool && c.arguments.get("name").and_then(Value::as_str) == Some(name))
+                .any(|c| c.name == tool && c.arguments.get(Self::target_key(tool)).and_then(Value::as_str) == Some(name))
             {
                 continue;
             }
@@ -6318,6 +6385,16 @@ impl App {
     /// A model can guess a valid name for ambiguous words. Known names and
     /// their labels must be checked against the original request too.
     fn target_collision(rows: &Rows, tool: &str, selected: &str, words: &str) -> bool {
+        // Discovery labels cannot reinterpret an explicit native reference in
+        // the request, including when the model already guessed another ID.
+        let references: Vec<&str> = words
+            .split(|c: char| !c.is_ascii_alphanumeric() && !matches!(c, ':' | '.' | '_' | '-'))
+            .map(|part| part.trim_end_matches('.'))
+            .filter(|part| Self::target_reference(tool, part))
+            .collect();
+        if !references.is_empty() {
+            return !references.contains(&selected);
+        }
         let normalize = |s: &str| {
             s.to_lowercase()
                 .chars()
@@ -6331,7 +6408,7 @@ impl App {
         if words.is_empty() {
             return false;
         }
-        let names = Self::names_in(rows, tool, "name");
+        let names = Self::names_in(rows, tool, Self::target_key(tool));
         let aliases: Vec<Vec<String>> = names
             .iter()
             .map(|n| Self::target_aliases(rows, tool, n).iter().map(|a| normalize(a)).collect())
@@ -6380,13 +6457,15 @@ impl App {
         best > 0 && (scores[at] < best || scores.iter().filter(|s| **s == best).count() > 1)
     }
 
-    /// These four domains select existing targets. An unresolved target is
+    /// These domains select existing targets. An unresolved target is
     /// a question for the person, never permission to pick a different row.
     fn target_question(&self, p: usize, call: &Call, words: &str) -> Option<String> {
         let noun = Self::target_noun(&call.name)?;
-        let target = call.arguments.get("name").and_then(Value::as_str).unwrap_or("");
+        let target = call.arguments.get(Self::target_key(&call.name)).and_then(Value::as_str).unwrap_or("");
         let rows = self.rows_for_gate(p);
-        if Self::names_in(rows, &call.name, "name").iter().any(|n| n == target) && !Self::target_collision(rows, &call.name, target, words) {
+        if Self::names_in(rows, &call.name, Self::target_key(&call.name)).iter().any(|n| n == target)
+            && !Self::target_collision(rows, &call.name, target, words)
+        {
             return None;
         }
         let choices = Self::target_choices(rows, &call.name);
@@ -6820,6 +6899,11 @@ impl App {
                 "off" => return Err("the AI is off on this account".into()),
                 "read" if !tool.read_only => return Err("the AI only reads on this account".into()),
                 _ => {}
+            }
+            if Self::native_target(&step.call.name) {
+                if let Some(question) = self.target_question(step.prov, &step.call, "") {
+                    return Err(question);
+                }
             }
         }
         if step.call.arguments.iter().any(|(key, v)| {

@@ -3676,6 +3676,136 @@ fn target_labels_resolve_only_when_one_current_value_fits() {
 }
 
 #[test]
+fn partial_network_plans_keep_the_original_target_through_native_forms() {
+    let (mut app, rx, tx) = app_with(&["lan"]);
+    let first = format!("net:eth0:{}", "a".repeat(64));
+    let second = format!("net:eth1:{}", "b".repeat(64));
+    let absent = format!("net:eth2:{}", "c".repeat(64));
+    let tools = json!([{"name":"lan_dns","title":"lan dns DEVICE","inputSchema":{"type":"object","properties":{"device":{"type":"string"},"servers":{"type":"string"}},"required":["device","servers"],"additionalProperties":false}}]);
+    let rows = json!({"title":"lan","rows":[
+        {"id":"first","text":"Ethernet","more":[{"name":"lan_dns","arguments":{"device":first,"servers":"auto"},"ask":["servers"]}]},
+        {"id":"second","text":"ethernet","more":[{"name":"lan_dns","arguments":{"device":second,"servers":"auto"},"ask":["servers"]}]}
+    ]});
+    app.servers.push(stub(
+        0,
+        "lan",
+        section_stub("lan", tools, rows, 0, |_, _| panic!("target validation cannot execute")),
+        tx,
+    ));
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+    for target in [&second, &absent] {
+        app.pending = Some((format!("set DNS for {}", first), None));
+        app.filling = Some((0, "lan_dns".into()));
+        app.helper(
+            spark_dialog::app::Helper::Fill(0),
+            Ok(json!({"answer":"","steps":[{"name":"lan_dns","arguments":{"device":target}}],"refused":[]}).to_string()),
+        );
+        assert!(app.staged.is_none() && app.mode == Mode::Normal);
+        assert!(app.reply.as_ref().unwrap().text.contains("which network interface"));
+    }
+    app.pending = Some(("set DNS for Ethernet".into(), None));
+    app.filling = Some((0, "lan_dns".into()));
+    app.helper(
+        spark_dialog::app::Helper::Fill(0),
+        Ok(json!({"answer":"","steps":[{"name":"lan_dns","arguments":{"device":first}}],"refused":[]}).to_string()),
+    );
+    assert!(
+        app.mode == Mode::Normal && app.staged.is_none(),
+        "a partial reply cannot settle a case collision"
+    );
+    app.pending = Some((format!("set DNS for {}", first), None));
+    app.filling = Some((0, "lan_dns".into()));
+    app.helper(
+        spark_dialog::app::Helper::Fill(0),
+        Ok(json!({"answer":"","steps":[{"name":"lan_dns","arguments":{"device":first}}],"refused":[]}).to_string()),
+    );
+    assert!(matches!(app.mode, Mode::Ask { .. }));
+    app.providers[0].rows.rows.remove(0);
+    typed(&mut app, "192.0.2.53");
+    app.enter();
+    assert!(
+        app.staged.is_none() && app.mode == Mode::Normal,
+        "a target that disappears during the form cannot be staged"
+    );
+}
+
+#[test]
+fn workstation_plans_preserve_exact_targets_and_clarify_collisions() {
+    for (provider, tool, key, prefix, noun) in [
+        ("wifi", "wifi_connect", "name", "wifi-ap:", "network"),
+        ("wifi", "wifi_forget", "name", "wifi:", "network"),
+        ("bt", "bt_connect", "name", "bt:", "Bluetooth device"),
+        ("bt", "bt_power", "adapter", "bt-adapter:", "Bluetooth adapter"),
+        ("storage", "storage_eject", "name", "storage:", "drive"),
+        ("lan", "lan_auto", "device", "net:eth0:", "network interface"),
+    ] {
+        let (mut app, rx, tx) = app_with(&[provider]);
+        let ids: Vec<String> = ["a", "b", "c"]
+            .iter()
+            .map(|part| format!("{}{}:{}", prefix, "f".repeat(32), part.repeat(64)))
+            .collect();
+        let tools = json!([{"name":tool,"title":format!("{} device TARGET", provider),"inputSchema":{"type":"object","properties":{key:{"type":"string"}},"required":[key],"additionalProperties":false}}]);
+        let rows = json!({"title":provider,"rows":[
+            {"id":"one","text":"Same label","tool":{"name":tool,"arguments":{key:ids[0]}}},
+            {"id":"two","text":"same LABEL","tool":{"name":tool,"arguments":{key:ids[1]}}},
+            {"id":"three","text":"Unique label","tool":{"name":tool,"arguments":{key:ids[2]}}}
+        ]});
+        app.servers.push(stub(
+            0,
+            provider,
+            section_stub(provider, tools, rows, 0, |_, _| panic!("a proposal cannot execute")),
+            tx,
+        ));
+        app.start();
+        assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+        for typed in ["Same label".to_string(), ids[2][..40].to_string(), ids[2].to_uppercase()] {
+            app.pending = Some((format!("use {}", typed), None));
+            app.plan(&json!({"answer":"","steps":[{"name":tool,"arguments":{key:typed}}]}).to_string());
+            assert!(app.staged.is_none(), "{tool}: {typed} cannot pick a different native target");
+            assert!(app.reply.as_ref().unwrap().text.contains(&format!("which {}", noun)));
+        }
+        for label in [ids[2][..40].to_string(), ids[2].to_uppercase(), format!("{}{}", prefix, "e".repeat(64))] {
+            app.providers[0].rows.rows[2].text = label.clone();
+            app.pending = Some((format!("use {}", label), None));
+            app.plan(&json!({"answer":"","steps":[{"name":tool,"arguments":{key:label}}]}).to_string());
+            assert!(app.staged.is_none(), "a reference-shaped label must not redirect an explicit reference");
+            app.pending = Some((format!("use {}", label), None));
+            app.plan(&json!({"answer":"","steps":[{"name":tool,"arguments":{key:ids[2]}}]}).to_string());
+            assert!(app.staged.is_none(), "the model cannot reinterpret an explicit native reference as a label");
+        }
+        app.providers[0].rows.rows[2].text = "Unique label".into();
+        app.pending = Some(("use same label".into(), None));
+        app.plan(&json!({"answer":"","steps":[{"name":tool,"arguments":{key:ids[0]}}]}).to_string());
+        assert!(app.staged.is_none(), "a model cannot settle a case collision");
+        for typed in ["Unique label", &ids[2]] {
+            app.pending = Some((format!("use {}", typed), None));
+            app.plan(&json!({"answer":"","steps":[{"name":tool,"arguments":{key:typed}}]}).to_string());
+            assert_eq!(
+                app.staged.as_ref().expect("exact or unique current target").steps[0].call.arguments[key],
+                ids[2]
+            );
+        }
+        let tool = app.providers[0].tools[0].clone();
+        let about = app.fill_about(0, &tool, "use a target");
+        assert!(ids.iter().all(|id| about.contains(id)), "complete target set: {about}");
+        for size in [200, 1200, 1600, 1950] {
+            let words = "x".repeat(size);
+            let about = app.fill_about(0, &tool, &words);
+            assert!(about.chars().count() + size <= 2000);
+            let count = ids.iter().filter(|id| about.contains(id.as_str())).count();
+            assert!(count == 0 || count == ids.len(), "partial choices: {about}");
+            if count == 0 {
+                assert!(!about.contains(prefix), "partial ID: {about}");
+            }
+        }
+        app.providers[0].rows.rows.clear();
+        app.plan(&json!({"answer":"","steps":[{"name":tool.name,"arguments":{key:ids[2]}}]}).to_string());
+        assert!(app.staged.is_none(), "a disappeared target is never staged");
+    }
+}
+
+#[test]
 fn a_refused_step_after_one_that_opened_a_window_keeps_the_dialog_and_is_said() {
     // the first step of a plan opens a window, the second is refused: the dialog closed as though a window had
     // come, and the refusal was never seen

@@ -2,9 +2,12 @@
 """Native lifetime subscriptions; never retain settings or reuse a selection."""
 import importlib.util
 import json
+import os
 from pathlib import Path
 import socket
+import subprocess
 import sys
+import tempfile
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -254,6 +257,82 @@ class Operations(unittest.TestCase):
             right.close()
             with self.assertRaises(session.SessionEnded):
                 session.receive(left, 64)
+
+
+class TerminalLifetime(unittest.TestCase):
+    def test_panel_reaps_observers_on_exit_signal_chat_and_restart(self):
+        for mode in ('exit', 'signal', 'chat', 'restart'):
+            with self.subTest(mode=mode), tempfile.TemporaryDirectory(prefix='wifi-terminal-') as directory:
+                folder = Path(directory)
+                (folder / 'lib').mkdir()
+                (folder / 'lib/wifi_session.py').write_text("""import os, pathlib, signal, sys, time
+folder=pathlib.Path(sys.argv[3]); parent=int(sys.argv[4])
+marker=pathlib.Path(os.environ['OBSERVER_MARKER'])
+marker.write_text(str(os.getpid()))
+(folder/'wifi.session').write_text(str(os.getpid()))
+signal.signal(signal.SIGTERM, lambda *_: sys.exit(0))
+try:
+ while folder.exists():
+  os.kill(parent, 0)
+  time.sleep(.01)
+finally:
+ marker.unlink(missing_ok=True)
+""")
+                script = r'''
+set -u
+. "$1/src/core.sh"
+. "$1/src/devices.sh"
+. "$1/src/home.sh"
+REPO=$2; OS=Linux
+PANEL_IN=2; PULSE_W=2; BAR_FULL=fixture
+PANEL_MARK=''; PANEL_UNMARK=''; PANEL_PROMPT=''; PANEL_SEP=''; PANEL_TICK=''; PANEL_CROSS=''
+wifi_tool() { echo nmcli; }
+wifi_if() { echo wlan0; }
+provide_close_authority() { :; }
+proc_ended() { ! kill -0 "$1" 2>/dev/null; }
+panel_colors() { :; }
+panel_own_window() { return 1; }
+panel_glance() { echo fixture; }
+panel_fzf_head() { return 1; }
+panel_indent() { cat; }
+panel_warm() { :; }
+panel_stream_live() { :; }
+panel_tick_start() { :; }
+panel_tick_stop() { :; }
+panel_pulse_kill() { :; }
+panel_full_back() { :; }
+panel_reload() { :; }
+panel_chat_why() { :; }
+panel_chat() { test ! -e "$OBSERVER_MARKER" || exit 9; exec true; }
+panel_fzf() {
+ cat "$TMP/wifi.session" >> "$OBSERVER_HISTORY"; printf '\n' >> "$OBSERVER_HISTORY"
+ case $OBSERVER_MODE in
+  signal) kill -TERM "$$"; exit 130 ;;
+  chat) printf '\n-\tspark chat\n' ;;
+  restart)
+   if [ ! -e "$TMP/restarted" ]; then
+    : > "$TMP/restarted"
+    kill "$WIFI_SESSION_PID"
+    while kill -0 "$WIFI_SESSION_PID" 2>/dev/null; do sleep .01; done
+    printf '\n-\twifi more\n'
+   else exit 130; fi ;;
+  *) exit 130 ;;
+ esac
+}
+panel_loop wifi
+'''
+                env = dict(os.environ, HOME=directory, TMPDIR=directory, OBSERVER_MARKER=str(folder/'alive'),
+                           OBSERVER_HISTORY=str(folder/'history'), OBSERVER_MODE=mode)
+                result = subprocess.run(['sh', '-c', script, 'terminal-lifetime', str(REPO), directory],
+                                        env=env, text=True, capture_output=True, timeout=12)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertFalse((folder/'alive').exists(), 'the panel must wait for its observer before exiting or exec')
+                pids = (folder/'history').read_text().splitlines()
+                self.assertEqual(len(pids), 2 if mode == 'restart' else 1)
+                self.assertEqual(len(set(pids)), len(pids), 'restart obtains a fresh observer and references')
+                for pid in pids:
+                    with self.assertRaises(ProcessLookupError):
+                        os.kill(int(pid), 0)
 
 
 if __name__ == "__main__":

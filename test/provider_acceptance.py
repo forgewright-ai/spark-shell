@@ -1144,6 +1144,83 @@ want_names
         self.assertFalse(any(row[0] == "step" for row in rows), rows)
         self.assertTrue(any("volume change unavailable" in str(row) for row in rows), rows)
 
+    def test_connected_workstation_targets_keep_long_ids_labels_and_argument_keys(self):
+        with tempfile.TemporaryDirectory(prefix="native-target-facts-") as directory:
+            first = "wifi-ap:" + "a" * 32 + ":" + "b" * 64
+            second = "wifi-ap:" + "a" * 32 + ":" + "c" * 64
+            drive, bluetooth, adapter = "storage:" + "d" * 64, "bt:" + "e" * 64, "bt-adapter:" + "f" * 64
+            network = "net:eth0:" + "1" * 64
+            env = dict(os.environ, FIRST=first, SECOND=second, DRIVE=drive, BLUETOOTH=bluetooth, ADAPTER=adapter, NETWORK=network)
+            script = r'''
+set -eu
+. "$1/src/rows.sh"
+. "$1/src/ask.sh"
+TMP=$2; TAB=$(printf '\t')
+panel_brief_sections() { printf 'wifi\nbt\nstorage\nlan\n'; }
+bar_wired() { echo eth0; }
+bar_wireless() { :; }
+panel_rows() {
+    case $1 in
+        wifi) printf -- '-\tCafe\tconnect %s\tnearby|02:00:00:00:00:01\n-\tcafe\tconnect %s\tnearby|02:00:00:00:00:02\n' "$FIRST" "$SECOND" ;;
+        bt) printf -- '-\tHeadset\tconnect %s\tUSB adapter\n-\tturn off\tpower off adapter=%s\tUSB adapter\n' "$BLUETOOTH" "$ADAPTER" ;;
+        storage) printf -- '-\tDocuments\tmount %s\n' "$DRIVE" ;;
+    esac
+}
+provide_network_rows() { jq -cn --arg id "$NETWORK" '{rows:[{tool:{name:"lan_auto",arguments:{device:$id}}}]}'; }
+want_name_rows > "$TMP/want.names"
+cat "$TMP/want.names"
+want_names
+printf '\n'
+want_target_question wifi connect "$FIRST" 'connect Cafe'
+if want_target_question wifi connect "$FIRST" "connect $FIRST"; then exit 9; fi
+# A native-looking discovery label cannot redirect an explicit stale ID,
+# even when the model has already substituted the current ID.
+printf 'wifi_connect\t%s\t%s\tname\n' "$FIRST" "$SECOND" > "$TMP/want.names"
+want_target_question wifi connect "$FIRST" "connect $SECOND"
+'''
+            result = subprocess.run(["sh", "-c", script, "native-target-facts", str(REPO), directory],
+                                    env=env, capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+            for row in ("wifi_connect\t" + first + "\tCafe / 02:00:00:00:00:01\tname",
+                        "wifi_connect\t" + second + "\tcafe / 02:00:00:00:00:02\tname",
+                        "bt_connect\t" + bluetooth + "\tHeadset / USB adapter\tname",
+                        "bt_power\t" + adapter + "\tUSB adapter\tadapter",
+                        "storage_mount\t" + drive + "\tDocuments\tname",
+                        "lan_auto\t" + network + "\teth0\tdevice"):
+                self.assertIn(row, result.stdout)
+            self.assertIn("eth0 (device: " + network + ")", result.stdout)
+            self.assertIn("USB adapter (adapter: " + adapter + ")", result.stdout)
+            self.assertIn("which network do you mean?", result.stdout)
+
+    def test_context_keeps_complete_target_groups_with_explicit_omissions(self):
+        with tempfile.TemporaryDirectory(prefix="target-context-") as directory:
+            home = Path(directory)
+            ids = ["wifi-ap:" + "a" * 32 + ":" + c * 64 for c in "bc"]
+            rows = ["notes_open\tnote%d.md\tLong unrelated note %s" % (i, "x" * 120) for i in range(30)]
+            rows += ["wifi_connect\t" + ident + "\tCafe\tname" for ident in ids]
+            (home / "want.names").write_text("\n".join(rows) + "\n")
+            script = r'''
+set -eu
+. "$1/src/ask.sh"
+TMP=$2
+panel_facts() { echo "synthetic desktop"; }
+cut_chars() { cut -c "1-$1"; }
+want_context "$3"
+'''
+            for words in ["connect Cafe", "connect Cafe " + "x" * 1300, "connect Cafe " + "x" * 1800, "x" * 2000]:
+                result = subprocess.run(["sh", "-c", script, "context", str(REPO), directory, words],
+                                        capture_output=True, text=True, timeout=5)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                context = result.stdout.rstrip("\n")
+                self.assertLessEqual(len(context) + len(words), 2000)
+                count = sum(ident in context for ident in ids)
+                self.assertIn(count, (0, 2), context)
+                if words == "connect Cafe":
+                    self.assertEqual(count, 2, "the named targets take priority over unrelated observations")
+                    self.assertIn("omitted", context)
+                if count == 0:
+                    self.assertNotIn("wifi-ap:", context, "no incomplete native identifier")
+
     def test_an_unresolved_target_keeps_the_whole_terminal_plan(self):
         reply = {"answer": "", "steps": [{"name": "mic_mute", "arguments": {}},
                  {"name": "out_use", "arguments": {"name": "USB Headset"}}], "refused": []}

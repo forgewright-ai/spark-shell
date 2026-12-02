@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the window
 # reads: BAR_FULL CONFIG_DIR OS PANEL_APP PANEL_CROSS PANEL_DOWN PANEL_IN PANEL_LOOKS PANEL_MARK PANEL_ORDER PANEL_PROMPT PANEL_SEP PANEL_TICK PANEL_UP PULSE REPO TAB THEME_KEYS TMP
-panel_quit() { kill "${FZF:-}" 2>/dev/null || :; panel_tick_stop; panel_pulse_kill; stty echo 2>/dev/null || :; }
+panel_quit() { kill "${FZF:-}" 2>/dev/null || :; panel_tick_stop; panel_pulse_kill; core_stop_call; stty echo 2>/dev/null || :; }
 panel_tick_start() {   # panel_tick_start ROW -- the time drawn again at ROW as each minute turns, until panel_tick_stop
     [ -t 1 ] || return 0
     _row=$1
@@ -126,6 +126,7 @@ panel_loop() {   # panel_loop SECTION -- the window: the glance, the receipt and
     what=$1; said=''; own=''; view=home; [ "$what" != about ] || { view=about; what=glance; }   # about: the splash first, the list behind it
     ! panel_own_window || { own=yes; panel_full_aside; }
     while :; do
+        [ "$OS" != Linux ] || wifi_session_refresh
         _sz=$({ stty size </dev/tty; } 2>/dev/null || :); lines=${_sz%% *}; cols=${_sz#* }   # read each time: a font step changes the cells (tput reads 80x24 when its error stream is not the terminal)
         [ "$cols" -ge 24 ] 2>/dev/null || cols=$(tput cols 2>/dev/null || echo 76); [ "$cols" -ge 24 ] 2>/dev/null || cols=76
         [ "$lines" -ge 12 ] 2>/dev/null || lines=$(tput lines 2>/dev/null || echo 36); [ "$lines" -ge 12 ] 2>/dev/null || lines=36
@@ -234,6 +235,7 @@ cmd_panel() {   # cmd_panel [SECTION] [--list | ACTION [ARG...]] | chat | "WORDS
            panel_section_ok "$what" || { bar_want "$what${1:+ $*}"; return; } ;;   # any other words: a want
     esac
     [ "$what" != system ] || system_state_names
+    [ "$what:$OS" != wifi:Linux ] || wifi_session_refresh
     case ${1:-} in
         --list) panel_list "$what"; return 0 ;;
         '') ;;
