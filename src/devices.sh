@@ -302,25 +302,37 @@ provide_network_rows() {   # SECTION DEVICE -> one connection's settings, JSON
     _ns=$1; _ni=$2
     case $_ns in lan) _interfaces=$(bar_wired) ;; wifi) _interfaces=$(bar_wireless) ;; *) return 1 ;; esac
     printf '%s\n' "$_interfaces" | grep -qxF -- "$_ni" || return 1
-    if python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" show "$_ni" > "$TMP/network.show" 2> "$TMP/network.error"; then
-        jq -c --arg s "$_ns" --arg i "$_ni" '
-            .target as $target | .settings as $v | {title: ("network " + $i), state: "native connection settings", rows: [
-                {id: "method", text: ("ipv4 " + $v["ipv4.method"])},
-                {id: "address", text: ("address " + $v["ipv4.addresses"])},
-                {id: "gateway", text: ("gateway " + $v["ipv4.gateway"])},
-                {id: "dns", text: ("DNS " + (if $v["ipv4.ignore-auto-dns"] == "yes" then $v["ipv4.dns"] else "automatic " + $v["ipv4.dns"] end))},
-                {id: "set-address", text: "set a fixed IPv4 address", tool: {name: ($s + "_address"), arguments: {device: $target, address: "", gateway: "none"}, ask: ["address", "gateway"]}},
-                {id: "automatic", text: "use automatic IPv4 address", tool: {name: ($s + "_auto"), arguments: {device: $target}}},
-                {id: "set-dns", text: "set DNS servers", tool: {name: ($s + "_dns"), arguments: {device: $target, servers: "auto"}, ask: ["servers"]}}]} | .short = [.rows[].id]' "$TMP/network.show"
-    else jq -cn --arg i "$_ni" --arg text "$(cat "$TMP/network.error" | scrub_text)" '{title: ("network " + $i), state: $text, rows: [], short: []}'; fi
+    : > "$TMP/network.families"
+    for _nf in ipv4 ipv6; do
+        _show=show; [ "$_nf" != ipv6 ] || _show=show6
+        if python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" "$_show" "$_ni" > "$TMP/network.show" 2> "$TMP/network.error"; then
+            jq -c --arg s "$_ns" --arg f "$_nf" '
+                .target as $target | .settings as $v | (if $f == "ipv4" then "IPv4" else "IPv6" end) as $label |
+                [{id: "method", text: ($label + " " + $v[$f + ".method"])},
+                 {id: "address", text: ("address " + $v[$f + ".addresses"])},
+                 {id: "gateway", text: ("gateway " + $v[$f + ".gateway"])},
+                 {id: "dns", text: ("DNS " + (if $v[$f + ".ignore-auto-dns"] == "yes" then $v[$f + ".dns"] else "automatic " + $v[$f + ".dns"] end))},
+                 {id: "set-address", text: ("set a fixed " + $label + " address"), tool: {name: ($s + "_address"), arguments: {device: $target, address: "", gateway: "none"}, ask: ["address", "gateway"]}},
+                 {id: "automatic", text: ("use automatic " + $label + " address"), tool: {name: ($s + "_auto"), arguments: {device: $target}}},
+                 {id: "set-dns", text: ("set " + $label + " DNS servers"), tool: {name: ($s + "_dns"), arguments: {device: $target, servers: "auto"}, ask: ["servers"]}}] |
+                map(.group = $label | .id = ((if $f == "ipv4" then "" else "ipv6:" end) + .id) |
+                    if .tool then .tool.said = .text else . end)' "$TMP/network.show"
+        else
+            jq -cn --arg f "$_nf" --arg text "$(cat "$TMP/network.error" | scrub_text)" \
+                '[{id: ($f + ":unavailable"), group: (if $f == "ipv4" then "IPv4" else "IPv6" end), text: $text, muted: true}]'
+        fi >> "$TMP/network.families"
+    done
+    jq -cs --arg i "$_ni" '{title: ("network " + $i), state: "native connection settings", rows: add} | .short = [.rows[].id]' "$TMP/network.families"
 }
 layout_network() {
     [ "$OS" != Darwin ] || refuse 'macOS owns its network settings'
+    _network_family=''; _network_show=show
+    case ${1:-} in ipv4|ipv6) _network_family=$1; [ "$1" != ipv6 ] || _network_show=show6; shift ;; esac
     case ${1:-} in
         setup)
             if [ "$MODE" != dry ] && [ "$YES" != 1 ]; then step_yes "install the native network manager" || refuse 'network setup unchanged (use --yes to confirm)'; fi
             wifi_setup; return ;;
-        show) [ "$#" = 2 ] || refuse 'network show takes an interface'; python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" show "$2"; return ;;
+        show) [ "$#" = 2 ] || refuse 'network show takes an interface'; python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" "$_network_show" "$2"; return ;;
         address) [ "$#" = 4 ] || refuse 'network address takes an interface, address with prefix and gateway (or none)'; _nv="$2 address=$3 gateway=$4" ;;
         dns) [ "$#" = 3 ] || refuse 'network dns takes an interface and servers (comma separated, or auto)'; _nv="$2 servers=$3" ;;
         auto|restore) [ "$#" = 2 ] || refuse "network $1 takes one value"; _nv=$2 ;;
@@ -328,8 +340,9 @@ layout_network() {
     esac
     if [ "$1" != restore ]; then
         _nd=${_nv%% *}
-        case $_nd in net:*:*) ;; *)
-            _nt=$(python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" show "$_nd" | jq -er .target) || return 1
+        case $_network_family:$_nd in ipv6:net:*|ipv4:net6:*) refuse 'the selected native connection belongs to a different IP family' ;; esac
+        case $_nd in net:*:*|net6:*:*) ;; *)
+            _nt=$(python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" "$_network_show" "$_nd" | jq -er .target) || return 1
             _nv=$_nt${_nv#"$_nd"} ;;
         esac
     fi

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Native NetworkManager proof in an unprivileged, private network namespace.
 
-Needs Linux, bwrap, ip, dbus-daemon, NetworkManager and nmcli. --native-root
+Needs Linux, bwrap, ip, dbus-daemon, NetworkManager, nmcli and dnsmasq. --native-root
 can name an extracted native package tree; no package is installed. The host
 filesystem is read only, and /etc, /run and /var are private. No host network
 interface or system bus is reachable from the namespace.
@@ -10,6 +10,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+import socket
 import subprocess
 import sys
 import tempfile
@@ -56,9 +57,9 @@ def inside():
         log = open('/tmp/work/process-%d.log' % len(children), 'w+')
         logs.append(log)
         children.append(subprocess.Popen(argv, env=env, stdin=subprocess.DEVNULL, stdout=log, stderr=log))
-    def call(name, arguments):
+    def call(name, arguments, approved=True):
         arguments = dict(arguments)
-        if 'device' in arguments and not arguments['device'].startswith('net:'):
+        if 'device' in arguments and not arguments['device'].startswith(('net:', 'net6:')):
             arguments['device'] = json.loads(run('/tmp/repo/spark-shell', 'desktop', 'network',
                                                 'show', arguments['device']))['target']
         packets = [{'jsonrpc':'2.0','id':0,'method':'initialize','params':{'protocolVersion':'2025-06-18','capabilities':{},'clientInfo':{'name':'native-proof','version':'0'}}},
@@ -67,7 +68,10 @@ def inside():
         consent = Consent()
         process = None
         try:
-            consent.approve(1, name, arguments)
+            if approved:
+                consent.approve(1, name, arguments)
+            else:
+                consent.host.shutdown(socket.SHUT_WR)
             process = consent.spawn(['/tmp/repo/spark-shell','provide','lan'], env,
                                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
             output, error = process.communicate(''.join(json.dumps(p)+'\n' for p in packets), timeout=40)
@@ -134,6 +138,27 @@ def inside():
         changed = call('lan_dns', {'device':'arc-net','servers':'192.0.2.53'})
         assert not changed['isError'], changed
         assert run('nmcli','-g','IP4.DNS','device','show','arc-net') == '192.0.2.53'
+        selected6 = json.loads(run('python3', '/tmp/repo/lib/network.py', '--state', str(home/'state/network'),
+                                  'show6', 'arc-net'))['target']
+        ipv4_before = run('nmcli', '--escape', 'no', '-g', 'ipv4', 'con', 'show', 'arc-fixture')
+        six = call('lan_address', {'device': selected6, 'address': '2001:db8::8/64', 'gateway': 'none'})
+        assert not six['isError'], six
+        assert '2001:db8::8/64' in run('nmcli', '--escape', 'no', '-g', 'IP6.ADDRESS', 'device', 'show', 'arc-net')
+        six_dns = call('lan_dns', {'device': selected6, 'servers': '2001:db8::53'})
+        assert not six_dns['isError'], six_dns
+        assert run('nmcli', '--escape', 'no', '-g', 'IP6.DNS', 'device', 'show', 'arc-net') == '2001:db8::53'
+        assert run('nmcli', '--escape', 'no', '-g', 'ipv4', 'con', 'show', 'arc-fixture') == ipv4_before
+        denied6 = call('lan_address', {'device': selected6, 'address': '2001:db8::9/64', 'gateway': 'none'}, approved=False)
+        assert denied6['isError'], denied6
+        assert '2001:db8::8/64' in run('nmcli', '--escape', 'no', '-g', 'IP6.ADDRESS', 'device', 'show', 'arc-net')
+        six_undo = six_dns['structuredContent']['undo']
+        recovered6 = call(six_undo['name'], six_undo['arguments'])
+        assert not recovered6['isError'], recovered6
+        six_undo = six['structuredContent']['undo']
+        recovered6 = call(six_undo['name'], six_undo['arguments'])
+        assert not recovered6['isError'], recovered6
+        assert run('nmcli', '-g', 'ipv6.method', 'con', 'show', 'arc-fixture') == 'disabled'
+        assert run('nmcli', '--escape', 'no', '-g', 'ipv4', 'con', 'show', 'arc-fixture') == ipv4_before
         undo = changed['structuredContent']['undo']
         run('nmcli','con','modify','arc-fixture','ipv4.dns','192.0.2.54')
         run('nmcli','device','reapply','arc-net')
@@ -165,6 +190,48 @@ def inside():
         assert call(undo['name'], undo['arguments'])['isError'], 'undo accepted a recreated UUID'
         assert call('lan_dns', {'device':selected['target'],'servers':'192.0.2.54'})['isError'], 'stale selection accepted'
         assert run('nmcli','-g','IP4.DNS','device','show','arc-net') == '192.0.2.53'
+        # A native RA/DHCPv6 server, confined to this namespace and veth pair.
+        run('ip', 'link', 'add', 'arc-six', 'type', 'veth', 'peer', 'name', 'arc-server6')
+        run('nmcli', 'device', 'set', 'arc-server6', 'managed', 'no')
+        run('ip', 'link', 'set', 'arc-server6', 'up')
+        run('ip', '-6', 'addr', 'add', '2001:db8:2::1/64', 'dev', 'arc-server6')
+        (home/'sys/class/net/arc-six/device').mkdir(parents=True)
+        (home/'sys/class/net/arc-six/type').write_text('1\n')
+        start(['dnsmasq', '--no-daemon', '--conf-file=/dev/null', '--port=0', '--bind-interfaces',
+            '--interface=arc-server6', '--user=root', '--group=root', '--enable-ra',
+            '--ra-param=arc-server6,1,60', '--dhcp-range=2001:db8:2::100,2001:db8:2::1ff,64,1h',
+            '--dhcp-option=option6:dns-server,[2001:db8:2::53]', '--dhcp-leasefile=/run/dhcp6.leases',
+            '--pid-file=/run/dhcp6.pid'])
+        run('nmcli', 'con', 'add', 'type', 'ethernet', 'ifname', 'arc-six', 'con-name', 'arc-six',
+            'ipv4.method', 'disabled', 'ipv6.method', 'manual', 'ipv6.addresses', '2001:db8:2::8/64',
+            'ipv6.dns', '2001:db8:2::54', 'ipv6.ignore-auto-dns', 'yes')
+        run('nmcli', '--wait', '10', 'con', 'up', 'arc-six')
+        six_target = json.loads(run('/tmp/repo/spark-shell', 'desktop', 'network', 'ipv6', 'show', 'arc-six'))['target']
+        automatic6 = call('lan_auto', {'device': six_target})
+        assert not automatic6['isError'], automatic6
+        observed6 = run('nmcli', '--escape', 'no', '-g', 'IP6.ADDRESS', 'dev', 'show', 'arc-six')
+        assert any(line.startswith('2001:db8:2::1') for line in observed6.splitlines()), observed6
+        assert run('nmcli', '--escape', 'no', '-g', 'IP6.GATEWAY', 'dev', 'show', 'arc-six').startswith('fe80:')
+        automatic_dns6 = call('lan_dns', {'device': six_target, 'servers': 'auto'})
+        assert not automatic_dns6['isError'], automatic_dns6
+        assert run('nmcli', '--escape', 'no', '-g', 'IP6.DNS', 'dev', 'show', 'arc-six') == '2001:db8:2::53'
+        for change in (automatic_dns6, automatic6):
+            undo6 = change['structuredContent']['undo']
+            recovered6 = call(undo6['name'], undo6['arguments'])
+            assert not recovered6['isError'], recovered6
+        assert '2001:db8:2::8/64' in run('nmcli', '--escape', 'no', '-g', 'IP6.ADDRESS', 'dev', 'show', 'arc-six')
+        run('ip', '-6', 'addr', 'add', '2001:db8:2::dead/64', 'dev', 'arc-server6')
+        deadline = time.monotonic() + 5
+        while True:
+            server_addresses = json.loads(run('ip', '-j', 'address', 'show', 'dev', 'arc-server6'))[0]['addr_info']
+            if any(a['local'] == '2001:db8:2::dead' and not a.get('tentative') and not a.get('dadfailed') for a in server_addresses):
+                break
+            assert time.monotonic() < deadline, server_addresses
+            time.sleep(.1)
+        conflict6 = call('lan_address', {'device': six_target, 'address': '2001:db8:2::dead/64', 'gateway': 'none'})
+        assert conflict6['isError'], (conflict6, run('ip', '-j', 'address', 'show', 'dev', 'arc-six'),
+            Path('/proc/sys/net/ipv6/conf/arc-six/accept_dad').read_text())
+        assert '2001:db8:2::8/64' in run('nmcli', '--escape', 'no', '-g', 'IP6.ADDRESS', 'dev', 'show', 'arc-six')
         # Only this private fixture reads a synthetic native secret. The
         # production adapter must preserve it without ever requesting it.
         import importlib.util
@@ -215,6 +282,8 @@ def inside():
                           'native_secret_preserved_without_production_secret_reads':True,
                           'address_label_recovered':label_installed,'concurrent_native_edit_preserved':True,
                           'native_dot_dns_recovered':True,
+                          'ipv6_address_dns_mcp_and_undo_preserve_ipv4':True,
+                          'ipv6_native_authorization_dhcp_ra_dns_and_dad_recovery':True,
                           'recreated_uuid_preserved':True,'stale_selection_refused':True,'result':'passed'}))
     except BaseException:
         for log in logs:
@@ -246,9 +315,11 @@ def main():
         return 0
     with tempfile.TemporaryDirectory(prefix='spark-shell-network-native-') as temp:
         command = ['bwrap','--unshare-all','--uid','0','--gid','0','--cap-add','CAP_NET_ADMIN','--cap-add','CAP_NET_RAW',
+                   '--cap-add','CAP_NET_BIND_SERVICE',
                    '--die-with-parent','--ro-bind','/','/','--tmpfs','/run','--tmpfs','/etc','--tmpfs','/var','--tmpfs','/tmp',
                    '--proc','/proc','--dev','/dev','--bind',temp,'/tmp/work','--ro-bind',str(REPO),'/tmp/repo',
                    '--chdir','/tmp/work','--setenv','SPARK_PROOF_PARENT_NET',os.readlink('/proc/self/ns/net'),
+                   '--setenv','TMPDIR','/tmp/work',
                    '--setenv','PATH',os.environ['PATH'] + ':/usr/sbin:/sbin']
         if Path('/etc/alternatives').is_dir():
             # Debian's awk is a link through this public package registry.

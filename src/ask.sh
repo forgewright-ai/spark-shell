@@ -122,7 +122,7 @@ want_name_rows() {   # -> TOOL<tab>TARGET[<tab>LABEL<tab>ARGUMENT] per current t
                 case $p in lan) _interfaces=$(bar_wired) ;; wifi) _interfaces=$(bar_wireless) ;; *) _interfaces='' ;; esac
                 for _interface in $_interfaces; do
                     provide_network_rows "$p" "$_interface" | jq -r --arg label "$_interface" \
-                        '.rows[]? | .tool // empty | select(.arguments.device != null) | [.name, .arguments.device, $label, "device"] | @tsv'
+                        '.rows[]? | .tool // empty | select(.arguments.device != null) | [.name, .arguments.device, ($label + (if (.arguments.device | startswith("net6:")) then " IPv6" else " IPv4" end)), "device"] | @tsv'
                 done ;;
             *) panel_rows "$p" full | cut -f3 | grep -vx show | while IFS= read -r a; do if action_tool "$p" "$a" && [ "$_tp" = name ] && [ -n "$_tv" ]; then printf '%s\t%s\n' "$_tool" "$_tv"; fi; done ;;
         esac
@@ -265,7 +265,7 @@ want_target_question() {   # want_target_question SECTION ACTION ARG -> a choice
             function norm(s) { s = tolower(s); gsub(/[^[:alnum:]]+/, " ", s); sub(/^ +/, "", s); sub(/ +$/, "", s); return s }
             function reference(s) {
                 s = tolower(s)
-                if (t ~ /^(lan|wifi)_(address|auto|dns)$/) return s ~ /^net:/
+                if (t ~ /^(lan|wifi)_(address|auto|dns)$/) return s ~ /^net6?:/
                 if (t ~ /^wifi_/) return s ~ /^wifi(-ap|-device)?:/
                 if (t == "bt_power") return s ~ /^bt-adapter:/
                 if (t ~ /^bt_/) return s ~ /^bt:/

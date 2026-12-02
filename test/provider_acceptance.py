@@ -1207,9 +1207,9 @@ want_target_question wifi connect "$FIRST" "connect $SECOND"
                         "bt_connect\t" + bluetooth + "\tHeadset / USB adapter\tname",
                         "bt_power\t" + adapter + "\tUSB adapter\tadapter",
                         "storage_mount\t" + drive + "\tDocuments\tname",
-                        "lan_auto\t" + network + "\teth0\tdevice"):
+                        "lan_auto\t" + network + "\teth0 IPv4\tdevice"):
                 self.assertIn(row, result.stdout)
-            self.assertIn("eth0 (device: " + network + ")", result.stdout)
+            self.assertIn("eth0 IPv4 (device: " + network + ")", result.stdout)
             self.assertIn("USB adapter (adapter: " + adapter + ")", result.stdout)
             self.assertIn("which network do you mean?", result.stdout)
 
