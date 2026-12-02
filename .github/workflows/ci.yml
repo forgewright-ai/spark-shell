@@ -214,6 +214,7 @@ jobs:
           python3 -I test/battery_test.py
           python3 -I test/cleanup_test.py
           python3 -I test/printers_test.py
+          python3 -I test/storage_test.py
           python3 -I test/launch_test.py
           python3 -I test/office_test.py
           python3 -I test/network_test.py
@@ -223,6 +224,7 @@ jobs:
           python3 -I test/layout_test.py
           python3 -I test/home_test.py
           python3 -I test/wifi_test.py
+          python3 -I test/wifi_profiles_test.py
           python3 -I test/notifications_test.py
   debian:
     # the same suite on Debian itself, where distro/debian.env's names are

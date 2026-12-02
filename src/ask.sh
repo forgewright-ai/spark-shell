@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- ask: the words to the model and the steps it plans
 # sets: LOCAL_RISK US WANT_ATTACH_MAX WANT_NAMES_SAID
-# reads: APPS LAYOUTS_DIR OS PANEL_CROSS PANEL_GO PANEL_TICK PROVIDE_TOOLS TAB TERM_OWN TMP WM_OWN
+# reads: APPS LAYOUTS_DIR OS PANEL_CROSS PANEL_GO PANEL_TICK PROVIDE_TOOLS REPO TAB TERM_OWN TMP WM_OWN
 panel_brief_sections() {   # -> the sections the want path offers here, in the brief's order
     for p in layout apps printers window bar notes reminders display keyboard notifications media storage power $(panel_blocks_here); do
         case $p in lan|bat|clock) continue ;; window|bar|display|keyboard|notifications|media|storage|power) [ "$OS" != Darwin ] && [ "$DESKTOP" = sway ] || continue ;; printers) command -v lpstat >/dev/null 2>&1 || continue ;; apps) [ "$OS" != Darwin ] || continue ;; esac
@@ -255,9 +255,9 @@ want_step() {   # want_step SECTION ACTION ARG [WORDS] -- check the target and h
 LOCAL_RISK="wifi_forget window_close bt_pair"
 step_risky() {   # step_risky SECTION ACTION [ARG] -> 0 when the step waits for a typed yes: its tool's destructive hint, or LOCAL_RISK
     action_tool "$1" "$2${3:+ $3}" || return 1
-    case " $LOCAL_RISK " in *" $_tool "*) return 0 ;; esac
     tool_spec "$_tool" || return 1
-    case $_th in *d*) return 0 ;; esac
+    case $_th in *a*) return 1 ;; *d*) return 0 ;; esac
+    case " $LOCAL_RISK " in *" $_tool "*) return 0 ;; esac
     return 1
 }
 step_yes() {   # step_yes LINE -> 0 when yes was typed for this step at a terminal; with no terminal, never
@@ -282,6 +282,9 @@ want_run() {   # plays $TMP/plan: a question's steps are proposed, a risky step 
             step) _wl="$pg $ac${ar:+ $ar}"
                   if [ -n "${WANT_Q:-}" ]; then printf '%s proposed, not run: %s\n' "$PANEL_GO" "$_wl"; continue; fi
                   if [ -n "$_wf" ]; then printf '%s not run, for the step before was not done: %s\n' "$PANEL_CROSS" "$_wl"; continue; fi
+                  if [ -z "$tn" ] && action_tool "$pg" "$ac${ga:+ $ga}" && tool_spec "$_tool"; then
+                      case $_th in *a*) tn=$_tool; aj=$(tool_args_json "$_tool" "$_tv") ;; esac
+                  fi
                   if step_risky "$pg" "$ac" "$ga" && ! step_yes "$_wl"; then printf '%s %s: cancelled (it takes a typed yes)\n' "$PANEL_CROSS" "$_wl"; _wf=1; continue; fi
                   if [ -n "$tn" ]; then
                       # wait is interruptible; the top-level EXIT trap owns
@@ -314,7 +317,11 @@ want_call() (   # the terminal uses the provider's validated execution contract,
     trap 'rm -rf "$TMP"' EXIT
     PROVIDE_RESULT_FILE=$TMP/want.result
     rm -f "$TMP/want.result" "$TMP/rows.last"
-    provide_call 0 "$(jq -cn --arg n "$2" --argjson a "$3" '{name:$n,arguments:$a}')" || :
+    tool_spec "$2" || exit 1
+    case $_th in
+        *a*) jq -cn --arg n "$2" --argjson a "$3" '{name:$n,arguments:$a}' | python3 "$REPO/lib/authorization.py" call "$sec" > "$TMP/want.result" || : ;;
+        *) provide_call 0 "$(jq -cn --arg n "$2" --argjson a "$3" '{name:$n,arguments:$a}')" || : ;;
+    esac
     [ -s "$TMP/want.result" ] || { echo 'the action may have happened, but no result was returned'; exit 1; }
     jq -r '.structuredContent.receipt // (.content[]? | select(.type == "text") | .text)' "$TMP/want.result"
     jq -e '.isError == false' "$TMP/want.result" >/dev/null || exit 1

@@ -95,15 +95,15 @@ tool_spec_vault() {   # the passwords tools: every one a person's step, never a 
 }
 tool_spec_network() {   # the lan and wifi tools
     case $1 in
-        lan_address|wifi_address) _ts=${1%%_*} _ta=address _tp=device _tk=string _te='address:net gateway:net' _th=fd _tt="$_ts address DEVICE" _td='Set a fixed IPv4 address with prefix and gateway (or none) through the active native manager. The connection may drop.' ;;
-        lan_auto|wifi_auto) _ts=${1%%_*} _ta=auto _tp=device _tk=string _th=fd _tt="$_ts auto DEVICE" _td='Use an automatic IPv4 address through the active native manager. The connection may drop.' ;;
-        lan_dns|wifi_dns) _ts=${1%%_*} _ta=dns _tp=device _tk=string _te='servers:net' _th=fd _tt="$_ts dns DEVICE" _td='Set IPv4 DNS servers (comma separated), or auto for the native default. A wrong server stops sites from loading.' ;;
-        lan_restore|wifi_restore) _ts=${1%%_*} _ta=restore _tp=receipt _tk=string _th=fd _tt="$_ts restore RECEIPT" _td='Restore the native IPv4 settings from a network undo receipt, unless they changed since. The connection may drop.' ;;
+        lan_address|wifi_address) _ts=${1%%_*} _ta=address _tp=device _tk=string _te='address:net gateway:net' _th=fda _tt="$_ts address DEVICE" _td='Set a fixed IPv4 address with prefix and gateway (or none) through the active native manager. The connection may drop.' ;;
+        lan_auto|wifi_auto) _ts=${1%%_*} _ta=auto _tp=device _tk=string _th=fda _tt="$_ts auto DEVICE" _td='Use an automatic IPv4 address through the active native manager. The connection may drop.' ;;
+        lan_dns|wifi_dns) _ts=${1%%_*} _ta=dns _tp=device _tk=string _te='servers:net' _th=fda _tt="$_ts dns DEVICE" _td='Set IPv4 DNS servers (comma separated), or auto for the native default. A wrong server stops sites from loading.' ;;
+        lan_restore|wifi_restore) _ts=${1%%_*} _ta=restore _tp=receipt _tk=string _th=fda _tt="$_ts restore RECEIPT" _td='Restore the native IPv4 settings from a network undo receipt, unless they changed since. The connection may drop.' ;;
         wifi_setup)        _ts=wifi _ta=setup _th=dp _tt='wifi setup' _td='Install and enable the native network manager only when none is already installed or configured.' ;;
         wifi_hidden)       _ts=wifi _ta=hidden _tp=name _tk=string _tq=password _th=ifdp _tt='wifi hidden NAME' _td='Join a hidden network by its exact name. An empty password is an open network. The network in use is left.' ;;
-        wifi_connect)      _ts=wifi _ta=connect _tp=name _tk=string _tq=password _th=i _tt='wifi connect NAME' _td='Connect to a network around, or a saved one.' ;;
-        wifi_disconnect)   _ts=wifi _ta=disconnect _th=i _tt='wifi disconnect' _td='Leave the network in use.' ;;
-        wifi_forget)       _ts=wifi _ta=forget _tp=name _tk=string _th=di _tt='wifi forget NAME' _td='Forget a saved network and its password.' ;;
+        wifi_connect)      _ts=wifi _ta=connect _tp=name _tk=string _tq=password _th=ia _tt='wifi connect NAME' _td='Connect to a network around, or a saved one.' ;;
+        wifi_disconnect)   _ts=wifi _ta=disconnect _tp=name _tk=string _th=ia _tt='wifi disconnect ID' _td='Disconnect the exact connected native profile from the current Wi-Fi rows.' ;;
+        wifi_forget)       _ts=wifi _ta=forget _tp=name _tk=string _th=dia _tt='wifi forget ID' _td='Remove the exact saved native profile from the current Wi-Fi rows and verify deletion.' ;;
         *) return 1 ;;
     esac
 }
@@ -118,12 +118,12 @@ tool_spec_printers() {   # the printers tools
 }
 tool_spec_bt() {   # the bluetooth tools
     case $1 in
-        bt_connect)        _ts=bt _ta=connect _tp=name _tk=string _th=i _tt='bt connect NAME' _td='Connect a paired device.' ;;
-        bt_disconnect)     _ts=bt _ta=disconnect _tp=name _tk=string _th=i _tt='bt disconnect NAME' _td='Disconnect a device.' ;;
-        bt_remove)         _ts=bt _ta=remove _tp=name _tk=string _th=id _tt='bt remove NAME' _td='Remove a paired device and its saved trust. Pair it again to reconnect.' ;;
-        bt_pair)           _ts=bt _ta=pair _tp=name _tk=string _th=p _tt='bt pair NAME' _td='Pair a new device and connect it.' ;;
+        bt_connect)        _ts=bt _ta=connect _tp=name _tk=string _th=i _tt='bt connect ID' _td='Connect the exact native device and adapter from the current Bluetooth rows.' ;;
+        bt_disconnect)     _ts=bt _ta=disconnect _tp=name _tk=string _th=ia _tt='bt disconnect ID' _td='Disconnect the exact native device and adapter from the current Bluetooth rows.' ;;
+        bt_remove)         _ts=bt _ta=remove _tp=name _tk=string _th=ida _tt='bt remove ID' _td='Remove the selected native pairing and saved trust. Pair it again to reconnect.' ;;
+        bt_pair)           _ts=bt _ta=pair _tp=name _tk=string _th=p _tt='bt pair ID' _td='Pair the selected native device on its selected adapter and connect it.' ;;
         bt_scan)           _ts=bt _ta=scan _th='' _tt='bt scan' _td='Look for new devices nearby.' ;;
-        bt_power)          _ts=bt _ta=power _tp=state _tk='on|off' _th=i _tt='bt power STATE' _td='Turn Bluetooth on or off.' ;;
+        bt_power)          _ts=bt _ta=power _tp=state _tk='on|off' _te='adapter:port' _th=ia _tt='bt power STATE ADAPTER' _td='Turn the selected native Bluetooth adapter on or off.' ;;
         *) return 1 ;;
     esac
 }
@@ -287,10 +287,10 @@ tool_spec_system() {   # the notifications, storage, power and bar tools
         notifications_do_not_disturb) _ts=notifications _ta=do-not-disturb _tp=state _tk='on|off' _th=if _tt='notifications do-not-disturb STATE' _td='Keep notifications out of sight, or show them again; a critical one always shows.' ;;
         notifications_dismiss) _ts=notifications _ta=dismiss _th=i _tt='notifications dismiss' _td='Dismiss the notifications on the screen.' ;;
         notifications_restore) _ts=notifications _ta=restore _th='' _tt='notifications restore' _td='Show the last notification again.' ;;
-        storage_mount)     _ts=storage _ta=mount _tp=name _tk=string _th=i _tt='storage mount NAME' _td='Mount a drive that is plugged in.' ;;
-        storage_unmount)   _ts=storage _ta=unmount _tp=name _tk=string _th=i _tt='storage unmount NAME' _td='Unmount a drive.' ;;
-        storage_open)      _ts=storage _ta=open _tp=name _tk=string _th=fo _tt='storage open NAME' _td='Open a drive in the file manager, mounted first when it is not.' ;;
-        storage_eject)     _ts=storage _ta=eject _tp=name _tk=string _th='' _tt='storage eject NAME' _td='Unmount every part of a drive and power it off, so it can be taken out.' ;;
+        storage_mount)     _ts=storage _ta=mount _tp=name _tk=string _th=ia _tt='storage mount ID' _td='Mount the exact native volume identity from the current storage rows. Labels and device paths are not identities.' ;;
+        storage_unmount)   _ts=storage _ta=unmount _tp=name _tk=string _th=ia _tt='storage unmount ID' _td='Unmount the exact native volume identity from the current storage rows.' ;;
+        storage_open)      _ts=storage _ta=open _tp=name _tk=string _th=foa _tt='storage open ID' _td='Open a drive in the file manager, mounted first when it is not.' ;;
+        storage_eject)     _ts=storage _ta=eject _tp=name _tk=string _th=a _tt='storage eject ID' _td='Unmount every part of a drive and power it off, so it can be taken out.' ;;
         power_lock)        _ts=power _ta=lock _th=o _tt='power lock' _td='Lock the screen.' ;;
         power_suspend)     _ts=power _ta=suspend _th='' _tt='power suspend' _td='Lock the screen and suspend the machine. The answer comes when it wakes.' ;;
         power_logout)      _ts=power _ta=logout _th=d _tt='power logout' _td='Log out. Every window closes and the session ends.' ;;
@@ -408,6 +408,7 @@ tool_json() {   # tool_json NAME -> the tool as tools/list says it
                 {type:"object", properties:{status:{type:"string",enum:["succeeded"]}}, required: (if $n == "notes_add" or $n == "notes_append" or ($n | startswith("reminders_")) or ($n | test("^(out|mic)_(level|adjust|mute|unmute)$")) then ["receipt", "effect"] elif $n == "window_focus" or $n == "window_close" then ["effect"] else [] end)}], additionalProperties: false},
          annotations: {title: $t, readOnlyHint: ($h | contains("r")), destructiveHint: ($h | contains("d")), idempotentHint: ($h | contains("i")), openWorldHint: false}}
          | if ($h | contains("o")) then ._meta = {"spark-shell/opens": true} else . end
+         | if ($h | contains("a")) then ._meta = ((._meta // {}) + {"spark-shell/approval": true}) else . end
          | if ($h | contains("p")) then ._meta = ((._meta // {}) + {"spark-shell/person": true}) else . end
          | if ($n | test("^display_(mode|scale|transform|restore)$")) then .outputSchema.properties as $o
              | .outputSchema.properties.trial = {type: "object", properties: {said: {type: "string"}, seconds: {type: "integer", minimum: 1, maximum: 60}, keep: $o.undo, back: $o.undo}, required: ["said", "seconds", "keep", "back"], additionalProperties: false} else . end
@@ -683,22 +684,22 @@ provide_rows_more() {   # provide_rows_more SECTION -- stdin: a rows resource ->
     jq -c --arg s "$1" '
         def step($n; $a; $w): {name: $n, arguments: $a, said: $w};
         def b64: @base64 | gsub("="; "") | gsub("[+]"; "-") | gsub("/"; "_");
-        ([.rows[] | select(.tool.name == "wifi_connect") | .tool.arguments.name]) as $around
+        ([.rows[] | select(.tool.name == "wifi_connect" or .tool.name == "wifi_disconnect") | .tool.arguments.name]) as $around
         | ([.rows[] | select(.tool.name == "wifi_forget") | .tool.arguments.name]) as $saved
         | ([.rows[] | select(.tool.name == "bt_remove") | .tool.arguments.name]) as $paired
         | ([.rows[] | select(.tool.name == "storage_unmount") | .tool.arguments.name]) as $mounted
-        | ([.rows[] | select(.tool.name == "storage_eject") | .tool.arguments.name]) as $drives
+        | ([.rows[] | select(.tool.name == "storage_eject") | {key: .group, value: .tool.arguments}] | from_entries) as $drives
         | .rows |= map(
             (.tool.name // "") as $t | (.tool.arguments.name // "") as $n | (.group // "") as $g
             | if $s == "wifi" and $t == "wifi_forget" then
                 (if ($around | index([$n])) then empty
                  else {id: ("wifi:saved " + $n), sign: "blank", text: $n, tool: null, more: [step("wifi_forget"; {name: $n}; "forget")], columns: ["saved, not around"], children: null, group: null} end)
-              elif $s == "wifi" and $t == "wifi_connect" and ($saved | index([$n])) then .more += [step("wifi_forget"; {name: $n}; "forget")]
+              elif $s == "wifi" and ($t == "wifi_connect" or $t == "wifi_disconnect") and ($saved | index([$n])) then .more += [step("wifi_forget"; {name: $n}; "forget")]
               elif $s == "bt" and $t == "bt_remove" then empty
               elif $s == "bt" and ($t == "bt_connect" or $t == "bt_disconnect") and ($paired | index([$n])) then .more += [step("bt_remove"; {name: $n}; "remove")]
               elif $s == "storage" and ($t == "storage_unmount" or $t == "storage_eject") then empty
-              elif $s == "storage" and $g != "" and ($drives | index([$g])) and ($t == "storage_open" or $t == "storage_mount" or .tool == null) then
-                  .more += ((if $t == "storage_open" and ($mounted | index([$n])) then [step("storage_unmount"; {name: $n}; "unmount")] else [] end) + [step("storage_eject"; {name: $g}; "eject")])
+              elif $s == "storage" and $g != "" and ($drives | has($g)) and ($t == "storage_open" or $t == "storage_mount" or .tool == null) then
+                  .more += ((if $t == "storage_open" and ($mounted | index([$n])) then [step("storage_unmount"; {name: $n}; "unmount")] else [] end) + [step("storage_eject"; $drives[$g]; "eject")])
               else . end)
         | .rows |= map(
             if ($s == "apps" and .tool.name == "apps_open") or ($s == "notes" and .tool.name == "notes_open") or ($s == "reminders" and .date != null)

@@ -251,10 +251,11 @@ panel_act_wifi() {   # the wifi steps: setup, hidden, connect (a password asked 
     case $_a in
         setup) wifi_setup ;;
         hidden) _pw=${PANEL_PASS:-}; [ -n "$_pw" ] || _pw=$(panel_secret "password for $_arg (empty for an open network): "); wifi_connect "$_arg" "$_pw" hidden ;;
-        connect) _sec=$(wifi_scan | awk -F '\t' -v n="$(panel_lower "$_arg")" 'tolower($1) == n && !done {print $3; done = 1}')
+        connect) case $_arg in wifi:*) wifi_profile_act connect "$_arg"; return ;; esac
+            _sec=$(wifi_scan | awk -F '\t' -v n="$(panel_lower "$_arg")" 'tolower($1) == n && !done {print $3; done = 1}')
             if [ -n "$(wifi_known_id "$_arg")" ] || [ "${_sec:-0}" = 0 ]; then wifi_connect "$_arg"
             else _pw=${PANEL_PASS:-}; [ -n "$_pw" ] || _pw=$(panel_secret "password for $_arg: "); [ -n "$_pw" ] || { echo "no password given, so not connected"; return 1; }; wifi_connect "$_arg" "$_pw"; fi ;;
-        disconnect) wifi_disconnect ;;
+        disconnect) wifi_disconnect "$_arg" ;;
         forget) wifi_forget "$_arg" ;;
         *) echo "$_a is not something wifi does"; return 1 ;;
     esac

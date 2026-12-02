@@ -39,6 +39,7 @@ const NO_WINDOW: i32 = 3;
 #[cfg(target_os = "linux")]
 const WINDOW_GONE: i32 = 4;
 /// The keyboard's action key.
+#[cfg(target_os = "linux")]
 const ENTER: &str = "enter";
 
 struct Args {
@@ -250,10 +251,10 @@ impl Face {
         Ok(Face::Term(t))
     }
 
-    fn draw(&mut self, l: &Login, pal: &Palette, c: &Card) {
+    fn draw(&mut self, _l: &Login, pal: &Palette, c: &Card) {
         match self {
             #[cfg(target_os = "linux")]
-            Face::Own(w) => w.draw(l, pal, c),
+            Face::Own(w) => w.draw(_l, pal, c),
             Face::Term(t) => {
                 let _ = t.draw(|f| {
                     // the login screen draws the dialog's own grid; the terminal is handed its cells
@@ -351,6 +352,7 @@ impl Face {
 
 /// A click's place: a key of the keyboard, or the card's.
 enum Target {
+    #[cfg(target_os = "linux")]
     Pad(spark_dialog::keypad::Press),
     Card(Hit),
 }
@@ -717,6 +719,7 @@ pub fn main() {
                     continue;
                 }
                 pending = match face.hit(&l, &c, m.column, m.row, at_px) {
+                    #[cfg(target_os = "linux")]
                     Some(Target::Pad(p)) => l.press(p),
                     Some(Target::Card(Hit::Key(k))) => l.key(k),
                     Some(Target::Card(Hit::Name)) if l.view == login::View::Talk => l.another(),

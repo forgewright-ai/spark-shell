@@ -29,6 +29,14 @@ elif a and a[0] == "--":
     m = re.match(r'output (?:"([^"]*)"|(\\S+)) (\\S+) ?(.*)$', " ".join(a[1:]), re.S)
     if m:
         ref, (verb, words), outs = m[1] or m[2], (m[3], m[4].split()), json.loads((p / "outputs").read_text())
+        if verb == "position" and (p / "interrupt-position-before").exists():
+            count = p / "position-count"
+            number = int(count.read_text()) + 1 if count.exists() else 1
+            count.write_text(str(number))
+            if number == int((p / "interrupt-position-before").read_text()):
+                import time
+                (p / "interrupt-position-before").rename(p / "position-written")
+                time.sleep(60)
         for o in outs:
             if ref not in (o["name"], " ".join(o[k] or "Unknown" for k in ("make", "model", "serial"))): continue
             if verb == "mode": o["current_mode"] = next(x for x in o["modes"] if words[0] in ("%dx%d" % (x["width"], x["height"]), "%dx%d@%gHz" % (x["width"], x["height"], x["refresh"] / 1000)))
@@ -41,6 +49,10 @@ elif a and a[0] == "--":
             if o["transform"] in ("90", "270"): w, h = h, w
             o["rect"]["width"], o["rect"]["height"] = round(w / o["scale"]), round(h / o["scale"])
         (p / ("outputs.%d" % os.getpid())).write_text(json.dumps(outs)); (p / ("outputs.%d" % os.getpid())).replace(p / "outputs")
+        if verb == "position" and (p / "interrupt-position").exists():
+            import time
+            (p / "interrupt-position").rename(p / "position-written")
+            time.sleep(60)
     print('[{"success":true}]')
 else: print("[]")
 '''
@@ -490,6 +502,60 @@ class Display(unittest.TestCase):
                 self.assertTrue("error" in got or got["isError"], (junk, got))
             self.tried(p, "display_back", screen="HDMI-A-1")
         self.assertEqual(self.conf(), "", "nothing was written")
+
+    def test_interrupted_neighbor_move_recovers_from_the_prewrite_record(self):
+        self.screens.write_text('output "Example T24i-30 2" position 1200 0\n'
+                               '# beside "Example T24i-30 2" right-of "Example MB16FC 1"\n')
+        before = self.live()
+        self.env["SPARK_SHELL_TRIAL_SECONDS"] = "2"
+        (self.root / "interrupt-position").touch()
+        with Provider(self) as provider:
+            errors = []
+            def change():
+                try:
+                    provider.call("display_transform", screen="DP-3", transform="normal")
+                except AssertionError as error:
+                    errors.append(error)
+            worker = threading.Thread(target=change)
+            worker.start()
+            try:
+                deadline = time.monotonic() + 8
+                while not (self.root / "position-written").exists() and time.monotonic() < deadline:
+                    time.sleep(.02)
+                self.assertTrue((self.root / "position-written").exists(), "the native neighbor move must be reached")
+                pending = next(p for p in (self.run / "spark-shell").glob("trial.*") if p.name.split(".")[-1].isdecimal()).read_text()
+                self.assertIn("after\x1fHDMI-A-1\x1f", pending, "the intended move precedes native completion")
+            finally:
+                provider.p.terminate()
+                worker.join(timeout=10)
+                self.assertFalse(worker.is_alive())
+        deadline = time.monotonic() + 10
+        while self.live() != before and time.monotonic() < deadline:
+            time.sleep(.05)
+        self.assertEqual(self.live(), before)
+
+    def test_interruption_before_second_move_retains_the_first_position(self):
+        self.screens.write_text('# beside "Example MB16FC 1" left-of "Example T24i-30 2"\n')
+        before = self.live()
+        self.env["SPARK_SHELL_TRIAL_SECONDS"] = "2"
+        (self.root / "interrupt-position-before").write_text("2")
+        with Provider(self) as provider:
+            def change():
+                try:
+                    provider.call("display_transform", screen="DP-3", transform="normal")
+                except AssertionError:
+                    pass
+            worker = threading.Thread(target=change)
+            worker.start()
+            try:
+                self.assertTrue(self.until(lambda: (self.root / "position-written").exists()))
+                self.assertEqual(self.out("DP-3")["rect"]["x"], -720)
+            finally:
+                provider.p.terminate()
+                worker.join(timeout=10)
+                self.assertFalse(worker.is_alive())
+        self.assertTrue(self.until(lambda: self.live() == before), self.live())
+        self.assertTrue(self.until(lambda: self.state() == []))
 
     def test_a_turn_moves_the_screens_beside_it_and_goes_back_by_itself_with_the_provider_gone(self):
         first = ('# rendered by spark-shell: the screens, as spark-shell desktop screen set them\noutput "Example MB16FC 1" transform 90\n'

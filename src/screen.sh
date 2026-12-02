@@ -17,7 +17,13 @@ screen_ref() {   # screen_ref ID PORT -> the word a screen's lines go by: its id
     elif screen_port_ok "$2"; then printf '%s' "$2"
     else return 1; fi
 }
-screen_send() { printf unconfirmed > "$TMP/action.status" || return 1; wm_output "\"$1\"" "$3" >/dev/null 2>&1 || { screen_port_ok "$2" && wm_output "$2" "$3" >/dev/null 2>&1; }; }   # screen_send REF PORT WORDS
+screen_send() {   # REF PORT WORDS -- a trial records positional intent before the native write
+    if [ -n "${SCREEN_TRIED:-}" ]; then
+        case $3 in position\ *) trial_record_move "$2" "$3" || return 1 ;; esac
+    fi
+    printf unconfirmed > "$TMP/action.status" || return 1
+    wm_output "\"$1\"" "$3" >/dev/null 2>&1 || { screen_port_ok "$2" && wm_output "$2" "$3" >/dev/null 2>&1; }
+}
 screen_scale_valid() { [ "${#1}" -le 16 ] && printf '%s\n' "$1" | awk '/^[0-9]+([.][0-9]+)?$/ && $0 + 0 > 0 {ok=1} END {exit !ok}'; }
 screen_setting() {   # screen_setting PORT scale|mode|transform VALUE -- _cmd what the compositor is told, _said the receipt; refused when that screen cannot
     case $2 in

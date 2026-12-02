@@ -355,6 +355,7 @@ mod tests {
             destructive: true,
             opens: false,
             person: false,
+            approval: false,
         }
     }
     fn args(v: Value) -> Map<String, Value> {
@@ -532,6 +533,7 @@ mod tests {
             destructive: false,
             opens: false,
             person: false,
+            approval: false,
             read_only: false,
         }];
         let r = crate::model::rows(r#"{"title":"theme","rows":[
@@ -564,6 +566,7 @@ mod tests {
             destructive: false,
             opens: false,
             person: false,
+            approval: false,
             read_only: false,
         }];
         let r = crate::model::rows(r#"{"title":"display","rows":[
@@ -603,6 +606,7 @@ mod tests {
             destructive: false,
             opens: false,
             person: false,
+            approval: false,
             read_only: false,
         }];
         let r = crate::model::rows(r#"{"title":"theme","rows":[{"id":"theme:save","sign":"blank","text":"save this look as","tool":{"name":"theme_save","arguments":{"name":""},"ask":["name"]},"more":[],"columns":[],"children":null}]}"#).unwrap();
@@ -670,6 +674,7 @@ mod path_tests {
             destructive: false,
             opens: false,
             person: false,
+            approval: false,
         }];
         let call = |p: &str| Call {
             name: "files_move".into(),

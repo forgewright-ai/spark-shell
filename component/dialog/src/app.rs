@@ -6637,7 +6637,7 @@ impl App {
     /// Whether a step waits for the typed yes: the provider's destructive hint, or this machine's own
     /// list. The hint alone never makes a step safe.
     pub fn risky(&self, tool: &Tool) -> bool {
-        tool.destructive || LOCAL_RISK.contains(&tool.name.as_str())
+        tool.approval || tool.destructive || LOCAL_RISK.contains(&tool.name.as_str())
     }
 
     /// The name a rename starts from, so a letter can be changed (the dialog design notes): the words of the row the step is
@@ -6890,7 +6890,7 @@ impl App {
         let opens = self.tool_of(&step).is_some_and(|t| t.opens);
         let params = json!({"name": step.call.name, "arguments": Value::Object(step.call.arguments.clone())});
         let idx = step.prov;
-        let person = step.who != Who::Model && self.needs_person(step.prov, &step.call);
+        let person = self.tool_of(&step).is_some_and(|t| t.approval) || (step.who != Who::Model && self.needs_person(step.prov, &step.call));
         let n = self.servers.iter_mut().find(|s| s.idx == idx && s.alive).and_then(|s| {
             if person {
                 s.request_person(params, Kind::Call(0), mcp::T_CALL)
@@ -8357,6 +8357,9 @@ impl App {
         }
         if let Err(e) = self.checked(&step) {
             return self.refuse(&e);
+        }
+        if self.tool_of(&step).is_some_and(|tool| tool.approval) {
+            return self.run(step);
         }
         self.reply = None;
         self.held.retain(|(hp, hid, _, _)| !(*hp == p && hid == id));

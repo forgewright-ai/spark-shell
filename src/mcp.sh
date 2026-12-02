@@ -405,7 +405,7 @@ EOF
         read:*) rpc_error "$1" -32602 "the AI only reads on this account: $_name changes something"; return 0 ;;
     esac
     _protected=''
-    case $_th in *p*) _protected=1 ;; esac
+    case $_th in *p*|*a*) _protected=1 ;; esac
     if [ -n "$_tq" ] && printf '%s' "$_args" | jq -e --arg k "$_tq" 'type == "object" and has($k)' >/dev/null; then _protected=1; fi
     [ -z "$_protected" ] || provide_authorize "$1" "$_name" "$_args" || { rpc_error "$1" -32602 "$_name requires local human authorization for this call"; return 0; }
     _title=$_tt   # saved: the undo's tool_spec below resets _tt
@@ -641,12 +641,14 @@ provide_quick() {   # provide_quick SECTION TOOL VALUE -> 0 when the rows always
 provide_ai() {   # -> the AI setting that holds on this channel: the person's own channel is no model's (act), any other the account's AI_ACCESS
     # an undo's inverses run as the undo itself was let run: the gate already held for the call that began it. WANT_UNDO
     # is this process's own, set around them alone, never exported
-    if provide_person_ok || [ "${WANT_UNDO:-}" = 1 ]; then echo act; else accounts_ai; fi
+    if [ "${SPARK_SHELL_MODEL_CALL:-}" = 1 ]; then accounts_ai
+    elif provide_person_ok || [ "${WANT_UNDO:-}" = 1 ]; then echo act; else accounts_ai; fi
 }
 provide_refuse() {   # ID SENTENCE [STATUS] -- uncertain mutations are distinct from refusals
     _refused_status=${3:-failed}
     if [ -z "${3:-}" ] && [ -f "$TMP/action.status" ]; then
-        case $(cat "$TMP/action.status") in unconfirmed) _refused_status=unconfirmed ;; esac
+        _operation_status=$(cat "$TMP/action.status")
+        case $_operation_status in failed|cancelled|partial|unconfirmed) _refused_status=$_operation_status ;; esac
     fi
     rpc_result "$1" "$(jq -cn --arg t "$2" --arg s "$_refused_status" '{content: [{type: "text", text: $t}], structuredContent:{status:$s,receipt:$t}, isError: true}')"
 }

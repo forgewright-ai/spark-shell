@@ -240,6 +240,8 @@ def apply(folder, device, uuid, before, after):
         if not ours(written, before, after):  # another editor's change is never taken for our write
             raise Refused("the native connection changed during apply")
         attempted = written  # our write in its native form; undo compares with it
+        record["after"] = attempted
+        save(folder, token, record)
         native("device", "reapply", device)
         verify(device, uuid, attempted)
     except Refused as exc:
@@ -335,12 +337,15 @@ def run_locked(folder, action, device, values):
             now = record["after"]
             device = device_name(record["device"])
             uuid = profile(device)
-            if not record["ready"] and uuid == record["uuid"] and read(uuid) == old:
+            current = read(uuid)
+            if not record["ready"] and uuid == record["uuid"] and current == old:
                 native("device", "reapply", device)
                 verify(device, uuid, old)
                 return {"receipt": "previous native network settings confirmed on " + device}
-            if uuid != record["uuid"] or read(uuid) != now:
+            if uuid != record["uuid"] or (current != now and
+                    (record["ready"] or not ours(current, old, now))):
                 raise Refused("network settings changed since this receipt; undo leaves those changes alone")
+            now = current  # an interrupted write can precede the normalized receipt
         except (OSError, ValueError, KeyError, TypeError) as exc:
             raise Refused("that network undo receipt is not available") from exc
         return apply(folder, device, uuid, now, old)

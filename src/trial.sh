@@ -67,8 +67,7 @@ trial_apply() {   # trial_apply PORT KIND VALUE -- under the lock
     SCREEN_TRIED=''
     read_once_end
     trial_in_use "$(screen_find "$_tap")" "$2" "$3" || { trial_restore; echo 'the display did not confirm the requested setting'; return 1; }
-    trial_was | sed "s/^was$US/after$US/" >> "$TMP/trial"
-    cat "$TMP/trial" "$TMP/trial.keep" > "$TMP/trial.complete" && trial_put < "$TMP/trial.complete" || {
+    cat "$_trf" "$TMP/trial.keep" > "$TMP/trial.complete" && trial_put < "$TMP/trial.complete" || {
         trial_restore; echo 'the display recovery record could not be completed'; return 1;
     }
     layout_refit_soon screen
@@ -102,10 +101,22 @@ trial_was() {   # -> a was line a screen on
             printf '%s\n' "was$US$_twn$US$_twi$US$_twm$US$_tws$US$_twt$US$_twx$US$_twy$US$_twidentity"
         done
 }
+trial_record_move() (   # PORT COMMAND -- durable, guarded intent survives interruption before readback
+    _trf=$(trial_file) && [ -s "$_trf" ] || exit 1
+    read_once_end
+    _move_row=$(screen_find "$1")
+    _move_prior=$(awk -F '\037' -v n="$1" '$2 == n { if ($1 == "was") before=$0; if ($1 == "after") after=$0 } END {print (after == "" ? before : after)}' "$_trf")
+    [ -n "$_move_prior" ] && [ "$(screen_target_sum "$_move_row")" = "$(printf '%s' "$_move_prior" | cut -d "$US" -f9)" ] || exit 1
+    [ "$(printf '%s' "$_move_row" | cut -f6,7)" = "$(printf '%s' "$_move_prior" | cut -d "$US" -f7,8 | tr "$US" '\t')" ] || exit 1
+    awk -F '\037' -v OFS='\037' -v n="$1" -v command="$2" '
+        {print}
+        $1 == "was" && $2 == n { split(command, words, " "); $1="after"; $7=words[2]; $8=words[3]; intended=$0 }
+        END {if (intended != "") print intended; else exit 1}' "$_trf" > "$TMP/trial.move" && trial_put < "$TMP/trial.move"
+)
 trial_timer_start() {   # trial_timer_start TOKEN -- _tti its pid: its own session, no wire of the provider's held open
     set -- sh "$REPO/spark-shell" desktop --trial "$1" "$(trial_seconds)"
     if command -v setsid >/dev/null 2>&1; then setsid "$@" </dev/null >/dev/null 2>&1 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&- &
-    else ( trap '' HUP; exec "$@" ) </dev/null >/dev/null 2>&1 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&- & fi
+    else python3 -I -c 'import os,sys; os.setsid(); os.execvp(sys.argv[1],sys.argv[1:])' "$@" </dev/null >/dev/null 2>&1 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&- & fi
     _tti=$!
 }
 trial_timer() {   # trial_timer TOKEN SECONDS -- the timer itself: what was there back, when its trial still stands
@@ -144,13 +155,13 @@ trial_restore() {   # undo only the fields this trial changed, and only while th
     while IFS="$US" read -r _trk _trn _tri _trm _trs _trt _trx _try _tridentity; do
         [ "$_trk" = was ] || continue
         _tra=$(awk -F '\037' -v n="$_trn" '$1 == "after" && $2 == n {print $7 "\t" $8}' "$_trf")
-        [ -n "$_tra" ] && [ "$_tra" != "$_trx$TAB$_try" ] || continue
+        [ -n "$_tra" ] || continue
         read_once_end
         _trr=$(screen_find "$_trn")
         [ "$(screen_target_sum "$_trr")" = "$_tridentity" ] || { _trconflict=1; continue; }
         _trnow=$(printf '%s' "$_trr" | cut -f6,7)
         [ "$_trnow" != "$_trx$TAB$_try" ] || continue
-        if [ "$_trnow" != "$_tra" ]; then _trconflict=1; continue; fi
+        if ! printf '%s\n' "$_tra" | grep -qxF -- "$_trnow"; then _trconflict=1; continue; fi
         screen_send "$_tri" "$_trn" "position $_trx $_try" || { _trfailed=1; continue; }
         read_once_end
         [ "$(screen_find "$_trn" | cut -f6,7)" = "$_trx$TAB$_try" ] || _trfailed=1

@@ -1654,6 +1654,53 @@ al_write 1
         host.sendall((json.dumps(first)+"\n"+json.dumps(later)+"\n").encode())
         self.assertTrue(authorization.check(peer, later), "a cancelled earlier request leaves no permanent blockage")
 
+    def test_terminal_authorization_reads_a_real_tty_and_cancels_without_execution(self):
+        import select
+        script = '''import fcntl, json, os, sys, termios
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import authorization
+os.setsid(); fcntl.ioctl(int(sys.argv[2]), termios.TIOCSCTTY, 0)
+def execute(section, request):
+    Path(sys.argv[3]).write_text(json.dumps(request))
+    return {"status": "succeeded"}
+authorization._native_call = execute
+Path(sys.argv[4]).write_text(json.dumps(authorization.human_call("storage", {"name": "storage_mount", "arguments": {"name": "fs:exact"}})))
+'''
+        for answer in (b"no\n", b"yes\n", b"\x03"):
+            with self.subTest(answer=answer):
+                marker = self.home / "executed"
+                marker.unlink(missing_ok=True)
+                reply = self.home / "authorization-result"
+                reply.unlink(missing_ok=True)
+                master, slave = os.openpty()
+                child = subprocess.Popen([sys.executable, "-I", "-c", script, str(REPO / "lib"), str(slave), str(marker), str(reply)],
+                    stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, pass_fds=(slave,), env=self.env)
+                os.close(slave)
+                try:
+                    self.assertTrue(select.select([master], [], [], 5)[0], "the native confirmation must be visible")
+                    prompt = os.read(master, 4096)
+                    self.assertIn(b'"name": "fs:exact"', prompt)
+                    os.write(master, answer)
+                    deadline = time.monotonic() + 5
+                    while not reply.exists() and time.monotonic() < deadline:
+                        if select.select([master], [], [], .05)[0]:
+                            try:
+                                os.read(master, 4096)
+                            except OSError:
+                                break
+                    self.assertTrue(reply.exists(), "the consent must finish")
+                    result = json.loads(reply.read_text())
+                    self.assertEqual(marker.exists(), answer == b"yes\n")
+                    if answer != b"yes\n":
+                        self.assertEqual(result["structuredContent"]["status"], "cancelled")
+                finally:
+                    os.close(master)
+                    if child.poll() is None:
+                        child.kill()
+                    child.wait(timeout=5)
+                    child.stdout.close(); child.stderr.close()
+
     def test_native_channel_authorizes_only_the_matching_protected_request(self):
         from mcp_client import Consent
         consent = Consent()

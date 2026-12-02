@@ -61,16 +61,18 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
         theme:clock) _cl=$(art_of "${THEME:-none}" | jq -r 'if .clock then "on" else "off" end'); printf 'clock %s\tthe clock over the art %s\n' "$_cl" "$_cl" ;;
         theme:pointer) printf 'pointer %s\tpointer %s\n' "${POINTER:-default}" "${POINTER:-default}" ;;
         theme:*) printf '%s\ttheme %s\n' "${THEME:-none}" "${THEME:-none}" ;;
-        wifi:connect|wifi:hidden) _c=$(wifi_connected); if [ -n "$_c" ]; then printf 'connect %s\twifi %s\n' "$_c" "$_c"; else printf 'disconnect\twifi off\n'; fi ;;
-        wifi:disconnect) _c=$(wifi_connected); [ -z "$_c" ] || printf 'connect %s\twifi %s\n' "$_c" "$_c" ;;
+        wifi:connect|wifi:hidden) _c=$(wifi_profiles | jq -r '.[] | select(.connected) | .id')
+            if [ -n "$_c" ]; then printf 'connect %s\twifi connection restored\n' "$_c"
+            else case $_arg in wifi:*) printf 'disconnect %s\twifi disconnected\n' "$_arg" ;; esac; fi ;;
+        wifi:disconnect) printf 'connect %s\twifi connection restored\n' "$_arg" ;;
         printers:default) _pd=$(printer_status_now | jq -r '.default // empty'); [ -z "$_pd" ] || [ "$_pd" = "$_arg" ] || printf 'default %s\tprevious default printer restored\n' "$_pd" ;;
         printers:pause|printers:resume)
             _pe=$(printer_status_now | jq -r --arg n "$_arg" '.queues[] | select(.name == $n) | .enabled')
             case $_a:$_pe in pause:true) printf 'resume %s\tprinter enabled\n' "$_arg" ;; resume:false) printf 'pause %s\tprinter paused\n' "$_arg" ;; esac ;;
-        bt:connect) bt_list | awk -F '\t' -v d="$_arg" '($1 == d || $2 == d) && $4 == 1 { f = 1 } END { exit !f }' \
+        bt:connect) bt_targets | jq -e --arg id "$_arg" 'any(.devices[]; .id == $id and .connected)' >/dev/null \
             || printf 'disconnect %s\tbt %s off\n' "$_arg" "$_arg" ;;   # connected already: no inverse
         bt:disconnect) printf 'connect %s\tbt %s\n' "$_arg" "$_arg" ;;
-        bt:power) if [ "$_arg" = off ]; then printf 'power on\tbt on\n'; else printf 'power off\tbt off\n'; fi ;;
+        bt:power) if [ "${_arg%% *}" = off ]; then printf 'power on adapter=%s\tBluetooth adapter on\n' "${_arg##* adapter=}"; else printf 'power off adapter=%s\tBluetooth adapter off\n' "${_arg##* adapter=}"; fi ;;
         notifications:do-not-disturb) _nd=off; ! notify_dnd || _nd=on; [ "$_nd" = "$_arg" ] || printf 'do-not-disturb %s\tdo not disturb %s\n' "$_nd" "$_nd" ;;   # already as asked: no inverse
         storage:mount|storage:unmount) storage_list > "$TMP/storage.l"; _im=$(storage_find fs "$_arg" | cut -d "$US" -f5)
             case $_a:$_im in mount:) printf 'unmount %s\t%s unmounted\n' "$_arg" "$_arg" ;; unmount:?*) printf 'mount %s\t%s mounted\n' "$_arg" "$_arg" ;; esac ;;
@@ -266,6 +268,11 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
             fi
             network_action "$2" "${3:-}" check || return 1
             echo "$3"; return 0 ;;
+        wifi:connect|wifi:forget|wifi:disconnect)
+            case ${3:-} in wifi:*)
+                if wifi_profiles | jq -e --arg id "$3" 'type == "array" and any(.[]; .id == $id)' >/dev/null; then printf '%s\n' "$3"; return 0; fi
+                echo 'the selected Wi-Fi profile changed; refresh the networks'; return 1 ;;
+            esac ;;
         wifi:hidden)
             [ -n "${3:-}" ] && [ "$(printf '%s' "$3" | wc -c)" -le 32 ] && [ "$(printf '%s' "$3" | tr -d '\001-\037\177')" = "$3" ] || { echo 'a network name is 1 to 32 bytes, without control characters'; return 1; }
             echo "$3"; return 0 ;;

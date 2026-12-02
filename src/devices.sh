@@ -103,10 +103,20 @@ wifi_scan_now() {
     esac | awk -F '\t' '!seen[$1]++ || $2 > best[$1] { best[$1] = $2; sec[$1] = $3 } END { for (n in best) print n "\t" best[n] "\t" sec[n] }' | scrub_text | sort -t "$TAB" -k2,2nr -k1,1
 }
 wifi_known_id() { wifi_known | LOWER=$(panel_lower "$1") awk -F '\t' 'tolower($2) == ENVIRON["LOWER"] {id=$1; n++} END {if (n == 1) print id; else if (n > 1) exit 2}'; }   # wifi_known_id NAME -> its handle, or nothing
+wifi_profiles() { python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" list; }
+wifi_profile_act() {   # ACTION EXACT-REF -- native public profile identity, never its label
+    _wpr=0
+    python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" "$1" "$2" > "$TMP/wifi.result" || _wpr=$?
+    jq -r '.status // "unconfirmed"' "$TMP/wifi.result" > "$TMP/action.status"
+    jq -r '.receipt // "the Wi-Fi result could not be confirmed"' "$TMP/wifi.result"
+    panel_forget wifi.scan
+    return "$_wpr"
+}
 wifi_said() { sed 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/^[ >]*//; s/^Password[^:]*: *//; s/^Passphrase[^:]*: *//; s/ *$//' | grep -v -e '^$' -e '^Type the network passphrase' | tail -1 | scrub_text; }   # a tool's answer -> its last line that says something: no escapes, no prompt of its own
 # a password reaches the tool on stdin, never as an argument: a command line is anyone's to
 # read in /proc. nmcli takes it at its --ask prompt, iwctl at its agent's, wpa_cli on stdin
 wifi_connect() {   # wifi_connect NAME [PASSWORD] [hidden] -> one line
+    case $1 in wifi:*) wifi_profile_act connect "$1"; return ;; esac
     _i=$(wifi_if); _id=$(wifi_known_id "$1") || { echo 'more than one saved network has that name; select its native profile'; return 1; }; _r=''; _hidden=${3:-}
     _join=connect; [ "$_hidden" != hidden ] || _join=connect-hidden
     [ "$(printf '%s' "${2:-}" | tr -d '\001-\037\177')" = "${2:-}" ] || { echo "a password holds no control character, so not connected"; return 1; }   # a new line would be a second command to wpa_cli
@@ -160,6 +170,7 @@ wifi_connect() {   # wifi_connect NAME [PASSWORD] [hidden] -> one line
     echo "connected to $1${_r:+ $_r}"
 }
 wifi_disconnect() {   # -> one line
+    if [ -n "${1:-}" ]; then wifi_profile_act disconnect "$1"; return; fi
     _i=$(wifi_if); _c=$(wifi_connected)
     case $(wifi_tool) in
         nmcli) nmcli dev disconnect "$_i" >/dev/null 2>&1 ;;
@@ -170,14 +181,10 @@ wifi_disconnect() {   # -> one line
     [ -z "$(wifi_connected)" ] || { echo 'the wifi disconnect could not be confirmed'; return 1; }
     echo "disconnected${_c:+ from $_c}"
 }
-wifi_forget() {   # wifi_forget NAME -> one line
-    _i=$(wifi_if); _id=$(wifi_known_id "$1") || { echo 'more than one saved network has that name; select its native profile'; return 1; }; [ -n "$_id" ] || { echo "$1 is not a saved network"; return 1; }
-    case $(wifi_tool) in
-        nmcli) nmcli con delete uuid "$_id" >/dev/null 2>&1 ;;
-        iwctl) iwctl known-networks "$_id" forget >/dev/null 2>&1 ;;
-        wpa_cli) wpa_cli -i "$_i" remove_network "$_id" >/dev/null 2>&1 && wpa_cli -i "$_i" save_config >/dev/null 2>&1 ;;
-    esac || { echo "could not forget $1"; return 1; }
-    echo "forgot $1"
+wifi_forget() {   # an exact native profile from discovery, never a label
+    case $1 in wifi:*) wifi_profile_act forget "$1" ;;
+        *) echo 'select the exact saved Wi-Fi profile from the current networks'; return 1 ;;
+    esac
 }
 
 # --- the network settings
@@ -291,50 +298,27 @@ bt_list_now() {
         printf '%s\t%s\t%s\t%s\n' "$mac" "$name" "$p" "$c"
     done
 }
-bt_mac() { bt_list | LOWER=$(panel_lower "$1") awk -F '\t' 'tolower($2) == ENVIRON["LOWER"] || tolower($1) == ENVIRON["LOWER"] {id=$1; n++} END {if (n == 1) print id; else exit 1}'; }   # bt_mac NAME -> its address, or nothing (the whole list read: no broken pipe)
-bt_step() { if command -v timeout >/dev/null 2>&1; then timeout 12 bluetoothctl "$@"; else bluetoothctl "$@"; fi >/dev/null 2>&1 || :; }   # bt_step WORDS -- a step a person waits for, with the time a speaker takes: three seconds cut a connect short
-bt_listed() { awk -v m="$1" '$1 == "Device" && $2 == m { f = 1 } END { exit !f }'; }   # bt_listed MAC < bluetoothctl's devices -> 0 when it is among them
-# bt_state MAC connected|apart|unpaired, or - on|off for the adapter -> 0 once bluez says so, three seconds at most after a step. A step is
-# judged by this, never by bluetoothctl's sentence: it changes between versions (5.88 says "Disconnection successful").
-# A list that cannot be read is no answer: the device is not said apart or gone by it
-bt_state() {
-    _bsn=0
-    while :; do
-        case $2 in
-            connected) bar_timeout bluetoothctl devices Connected 2>/dev/null | bt_listed "$1" && return 0 ;;
-            apart) _bsl=$(bar_timeout bluetoothctl devices Connected 2>/dev/null) && ! printf '%s\n' "$_bsl" | bt_listed "$1" && return 0 ;;
-            unpaired) _bsl=$(bar_timeout bluetoothctl devices Paired 2>/dev/null) && ! printf '%s\n' "$_bsl" | bt_listed "$1" && return 0 ;;   # the paired list: a device still calling to be paired is listed among all at once
-            on) bar_timeout bluetoothctl show 2>/dev/null | grep -q 'Powered: yes' && return 0 ;;
-            off) bar_timeout bluetoothctl show 2>/dev/null | grep -q 'Powered: no' && return 0 ;;
-        esac
-        [ "$_bsn" -lt 6 ] || return 1
-        sleep 0.5; _bsn=$((_bsn + 1))
-    done
-}
-bt_act() {   # bt_act connect|disconnect|pair|remove NAME | scan | power on|off -> one line
+bt_targets() { python3 "$REPO/lib/bluetooth.py" devices list; }
+bt_target_act() {   # ACTION EXACT-REF [VALUE] -- BlueZ revalidates adapter and device
+    _btr=0
+    python3 "$REPO/lib/bluetooth.py" devices "$@" --bridge "${BT_BRIDGE:-}" > "$TMP/bt.result" || _btr=$?
+    jq -r '.status // "unconfirmed"' "$TMP/bt.result" > "$TMP/action.status"
+    jq -r '.receipt // "the Bluetooth result could not be confirmed"' "$TMP/bt.result"
     panel_forget bt.list
-    bt_running || { echo "bluetoothd is not running (spark-shell on desktop)"; return 1; }
+    return "$_btr"
+}
+bt_act() {
     case $1 in
         connect|disconnect|pair|remove)
-            _m=$(bt_mac "$2"); [ -n "$_m" ] || { echo "no device named $2"; return 1; }
-            case $1 in
-                connect) bt_step connect "$_m"; panel_forget bt.list
-                    bt_state "$_m" connected && echo "connected $2" || { echo "could not connect $2 (is it on, and near?)"; return 1; } ;;
-                disconnect) bt_step disconnect "$_m"; panel_forget bt.list
-                    bt_state "$_m" apart && echo "disconnected $2" || { echo "could not disconnect $2"; return 1; } ;;
-                remove) bt_step remove "$_m"; panel_forget bt.list
-                    bt_state "$_m" unpaired && echo "removed $2" || { echo "could not remove $2"; return 1; } ;;
-                pair) if [ -n "${BT_BRIDGE:-}" ]; then python3 "$REPO/lib/bluetooth.py" "$_m" --bridge "$BT_BRIDGE" || return 1
-                      else python3 "$REPO/lib/bluetooth.py" "$_m" || return 1; fi
-                      bar_timeout bluetoothctl trust "$_m" >/dev/null 2>&1
-                      bt_step connect "$_m"; panel_forget bt.list
-                      bt_state "$_m" connected && echo "paired and connected $2" || echo "paired $2" ;;
-            esac ;;
-        scan) timeout 10 bluetoothctl --timeout 8 scan on >/dev/null 2>&1 || :
-              _n=$(bt_list | awk -F '\t' '$3 == 0 {print $2}' | paste -sd, - | sed 's/,/, /g')
-              if [ -n "$_n" ]; then echo "new: $_n (Enter on one pairs it)"; else echo "nothing new near (put the device in pairing mode)"; fi ;;
-        power) bt_step power "$2"; bt_state - "$2" && echo "bluetooth $2" || { echo "could not turn bluetooth $2"; return 1; } ;;
+            case $2 in bt:*) _btref=$2 ;;
+                *) _btref=$(bt_targets | jq -er --arg name "$2" '[.devices[] | select((.address | ascii_downcase) == ($name | ascii_downcase) or (.name | ascii_downcase) == ($name | ascii_downcase))] | select(length == 1) | .[0].id') || {
+                    echo 'select one exact Bluetooth device and adapter from the current list'; return 1;
+                } ;;
+            esac
+            bt_target_act "$1" "$_btref" ;;
+        power) case $2 in *' adapter='*) bt_target_act power "${2##* adapter=}" "${2%% *}" ;;
+                *) echo 'select the Bluetooth adapter from the current list'; return 1 ;; esac ;;
+        scan) bt_target_act scan ;;
         *) echo "$1 is not something bt does"; return 1 ;;
     esac
 }
-

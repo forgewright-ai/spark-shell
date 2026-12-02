@@ -115,7 +115,12 @@ layout_page() {   # layout_page NAME -> a layout's page
         (if (.main.screen // "") != "" then "screen\t" + .main.screen else empty end)' "$_lpf" 2>/dev/null | page_of "$(layout_label "$_lpf")" "$(layout_why "$_lpf")"
 }
 wifi_page() {   # wifi_page ROW-ID -> a network's page
-    case $1 in wifi:disconnect) _wpn=$(wifi_connected); _wpu=yes ;; 'wifi:connect '?*) _wpn=${1#wifi:connect }; _wpu='' ;; 'wifi:saved '?*) _wpn=${1#wifi:saved }; _wpu='' ;; *) return 1 ;; esac
+    case $1 in 'wifi:disconnect '?*) _wpn=${1#wifi:disconnect }; _wpu=yes ;; 'wifi:connect '?*) _wpn=${1#wifi:connect }; _wpu='' ;; 'wifi:saved '?*) _wpn=${1#wifi:saved }; _wpu='' ;; *) return 1 ;; esac
+    _wpt=$_wpn
+    case $_wpn in wifi:*)
+        _wpp=$(wifi_profiles | jq -ce --arg id "$_wpn" '.[] | select(.id == $id)') || return 1
+        _wpn=$(printf '%s' "$_wpp" | jq -r .ssid); _wpt=$(printf '%s' "$_wpp" | jq -r .name) ;;
+    esac
     [ -n "$_wpn" ] || return 1
     _wps=$(wifi_scan | awk -F '\t' -v n="$_wpn" '$1 == n { print; exit }')
     _wpk=no; ! wifi_known | cut -f2 | grep -qxF -- "$_wpn" || _wpk=yes
@@ -126,23 +131,22 @@ wifi_page() {   # wifi_page ROW-ID -> a network's page
             if [ "$(printf '%s' "$_wps" | cut -f3)" = 1 ]; then printf 'security\ta password\n'; else printf 'security\topen, no password\n'; fi
         elif [ -z "$_wpu" ]; then printf 'signal\tnot around now\n'; fi
         printf 'saved\t%s\naddress\t%s\n' "$_wpk" "$_wpa"
-    } | page_of "$_wpn" 'a Wi-Fi network'
+    } | page_of "$_wpt" 'a Wi-Fi network'
 }
-bt_page() {   # bt_page NAME -> a device's page
-    _bpl=$(bt_list | awk -F '\t' -v n="$1" '$2 == n { print; exit }'); [ -n "$_bpl" ] || return 1
-    _bpm=$(printf '%s' "$_bpl" | cut -f1)
-    _bpb=''; ! command -v timeout >/dev/null 2>&1 || _bpb=$(timeout 3 bluetoothctl info "$_bpm" 2>/dev/null | sed -n 's/.*Battery Percentage: *0x[0-9a-fA-F]* *(\([0-9]*\)).*/\1/p' | head -1)
-    _bpc=no; [ "$(printf '%s' "$_bpl" | cut -f4)" != 1 ] || _bpc=yes
-    _bpp=no; [ "$(printf '%s' "$_bpl" | cut -f3)" != 1 ] || _bpp=yes
-    printf 'connected\t%s\npaired\t%s\nbattery\t%s\naddress\t%s\n' "$_bpc" "$_bpp" "${_bpb:+$_bpb%}" "$_bpm" | page_of "$1" 'a Bluetooth device'
+bt_page() {   # an exact native reference, including its adapter
+    _bpp=$(bt_targets | jq -ce --arg id "$1" '.devices[] | select(.id == $id)') || return 1
+    printf '%s' "$_bpp" | jq -r '"connected\t" + (if .connected then "yes" else "no" end),
+        "paired\t" + (if .paired then "yes" else "no" end), "address\t" + .address,
+        "battery\t" + (if .battery == null then "" else (.battery | tostring) + "%" end)' \
+        | page_of "$(printf '%s' "$_bpp" | jq -r .name)" 'a Bluetooth device'
 }
-storage_page() {   # storage_page NAME -> a drive's page
+storage_page() {   # storage_page ID -> a drive's page
     storage_list > "$TMP/storage.p"
-    _spl=$(awk -F "$US" -v n="$1" '$1 == "fs" && $2 == n { print; exit }' "$TMP/storage.p"); [ -n "$_spl" ] || return 1
+    _spl=$(awk -F "$US" -v n="$1" '$1 == "fs" && $8 == n { print; exit }' "$TMP/storage.p"); [ -n "$_spl" ] || return 1
     _spm=$(printf '%s' "$_spl" | cut -d "$US" -f5)
     _spf=''; [ -z "$_spm" ] || _spf=$(storage_kb "$(storage_free "$_spm")")
     _spo='not mounted'; [ -z "$_spm" ] || _spo=$(files_home "$_spm")
-    printf 'drive\t%s\nsize\t%s\nfree\t%s\nmounted at\t%s\nformat\t%s\n' "$(printf '%s' "$_spl" | cut -d "$US" -f6)" "$(files_size "$(printf '%s' "$_spl" | cut -d "$US" -f4)")" "$_spf" "$_spo" "$(printf '%s' "$_spl" | cut -d "$US" -f7)" | page_of "$1" 'a drive'
+    printf 'drive\t%s\nsize\t%s\nfree\t%s\nmounted at\t%s\nformat\t%s\n' "$(printf '%s' "$_spl" | cut -d "$US" -f6)" "$(files_size "$(printf '%s' "$_spl" | cut -d "$US" -f4)")" "$_spf" "$_spo" "$(printf '%s' "$_spl" | cut -d "$US" -f7)" | page_of "$(printf '%s' "$_spl" | cut -d "$US" -f2)" 'a drive'
 }
 files_folder_page() {   # files_folder_page PATH -> a folder's page: what it holds, then (v0.174) its files by kind with their sizes, the newest and the largest, from it and its folders a level down
     find "$1" -mindepth 1 -maxdepth 1 ! -name '.*' -type d 2>/dev/null | wc -l | tr -d ' ' > "$TMP/fold.d"

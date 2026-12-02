@@ -6,6 +6,7 @@ The request file holds only the question and is removed after it is sent.
 """
 import argparse
 import getpass
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -20,6 +21,138 @@ import uuid
 
 class Rejected(Exception):
     pass
+
+
+class DeviceFailure(Exception):
+    def __init__(self, message, status="failed"):
+        super().__init__(message)
+        self.status = status
+
+
+class Devices:
+    """BlueZ objects stay bound to their adapter and the current service owner."""
+    def __init__(self):
+        import dbus
+        from dbus.mainloop.glib import DBusGMainLoop
+        DBusGMainLoop(set_as_default=True)
+        self.dbus = dbus
+        self.bus = dbus.SystemBus()
+        self.owner = str(self.bus.get_name_owner("org.bluez"))
+
+    def call(self, path, interface, method, *args):
+        try:
+            obj = self.bus.get_object(self.owner, path, introspect=False)
+            return obj.get_dbus_method(method, interface)(*args, timeout=15)
+        except Exception as exc:
+            name = getattr(exc, "get_dbus_name", lambda: "")()
+            if name.endswith(("NotAuthorized", "PermissionDenied", "AccessDenied")):
+                raise DeviceFailure("the native Bluetooth service denied permission") from exc
+            raise DeviceFailure("the native Bluetooth operation could not be confirmed", "unconfirmed") from exc
+
+    def snapshot(self):
+        if str(self.bus.get_name_owner("org.bluez")) != self.owner:
+            raise DeviceFailure("Bluetooth restarted; refresh the devices")
+        objects = self.call("/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects")
+        adapters, devices = [], []
+        def ref(kind, values):
+            return kind + ":" + hashlib.sha256(json.dumps(values, separators=(",", ":")).encode()).hexdigest()
+        for path, interfaces in objects.items():
+            value = interfaces.get("org.bluez.Adapter1")
+            if value is not None:
+                address = str(value["Address"])
+                adapters.append({"id": ref("bt-adapter", [self.owner, str(path), address]),
+                    "path": str(path), "address": address, "name": str(value.get("Alias", address)),
+                    "powered": bool(value.get("Powered", False))})
+        by_path = {a["path"]: a for a in adapters}
+        for path, interfaces in objects.items():
+            value = interfaces.get("org.bluez.Device1")
+            if value is None:
+                continue
+            adapter = by_path.get(str(value.get("Adapter")))
+            if adapter is None:
+                raise DeviceFailure("Bluetooth discovery changed; refresh the devices", "unconfirmed")
+            address = str(value["Address"])
+            devices.append({"id": ref("bt", [self.owner, adapter["id"], str(path), address, str(value.get("AddressType", ""))]),
+                "path": str(path), "adapter": adapter["id"], "adapter_path": adapter["path"],
+                "address": address, "name": str(value.get("Alias", value.get("Name", address))),
+                "paired": bool(value.get("Paired", False)), "trusted": bool(value.get("Trusted", False)),
+                "connected": bool(value.get("Connected", False)),
+                "battery": int(interfaces["org.bluez.Battery1"]["Percentage"]) if "org.bluez.Battery1" in interfaces else None})
+        return {"adapters": adapters, "devices": devices}
+
+    def selected(self, target, adapter=False):
+        choices = self.snapshot()["adapters" if adapter else "devices"]
+        matches = [d for d in choices if d["id"] == target]
+        if len(matches) != 1:
+            raise DeviceFailure("the selected Bluetooth target changed or disappeared; refresh the devices")
+        return matches[0]
+
+    def scan(self):
+        started = []
+        try:
+            for adapter in self.snapshot()["adapters"]:
+                if adapter["powered"]:
+                    self.selected(adapter["id"], True)
+                    self.call(adapter["path"], "org.bluez.Adapter1", "StartDiscovery")
+                    started.append(adapter["path"])
+            if not started:
+                raise DeviceFailure("turn on a Bluetooth adapter before discovery")
+            time.sleep(8)
+            self.snapshot()
+            return {"status": "succeeded", "receipt": "Bluetooth discovery refreshed"}
+        finally:
+            for path in started:
+                try:
+                    self.call(path, "org.bluez.Adapter1", "StopDiscovery")
+                except DeviceFailure:
+                    pass  # loss of the D-Bus client also ends its discovery session
+
+    def act(self, action, target, value=None, folder=None):
+        if action not in ("connect", "disconnect", "remove", "pair", "power"):
+            raise DeviceFailure("choose a supported Bluetooth operation")
+        if action == "power" and value not in ("on", "off"):
+            raise DeviceFailure("Bluetooth power is on or off")
+        item = self.selected(target, action == "power")
+        item = self.selected(target, action == "power")
+        if action == "pair":
+            pair(item["address"], folder, adapter=item["adapter_path"], owner=self.owner)
+            self.selected(target)
+            try:
+                self.call(item["path"], "org.freedesktop.DBus.Properties", "Set", "org.bluez.Device1", "Trusted", self.dbus.Boolean(True))
+                self.call(item["path"], "org.bluez.Device1", "Connect")
+            except DeviceFailure as exc:
+                current = self.selected(target)
+                if current["paired"]:
+                    raise DeviceFailure("the device paired, but trust or connection did not complete", "partial") from exc
+                raise
+        elif action == "remove":
+            self.call(item["adapter_path"], "org.bluez.Adapter1", "RemoveDevice", self.dbus.ObjectPath(item["path"]))
+        elif action == "power":
+            self.call(item["path"], "org.freedesktop.DBus.Properties", "Set", "org.bluez.Adapter1", "Powered", self.dbus.Boolean(value == "on"))
+        else:
+            self.call(item["path"], "org.bluez.Device1", "Connect" if action == "connect" else "Disconnect")
+        deadline = time.monotonic() + 3
+        while True:
+            try:
+                current = self.snapshot()["adapters" if action == "power" else "devices"]
+            except Exception as exc:
+                raise DeviceFailure("Bluetooth changed, but native readback was unavailable", "unconfirmed") from exc
+            matches = [d for d in current if d["id"] == target]
+            if action == "remove":
+                done = not matches or not (matches[0]["paired"] or matches[0]["trusted"] or matches[0]["connected"])
+            elif len(matches) != 1:
+                raise DeviceFailure("the Bluetooth target disappeared before readback", "unconfirmed")
+            elif action == "power":
+                done = matches[0]["powered"] == (value == "on")
+            else:
+                done = matches[0]["connected"] == (action != "disconnect") and (action != "pair" or matches[0]["paired"])
+            if done:
+                return {"status": "succeeded", "receipt": {"connect": "selected Bluetooth device connected",
+                    "disconnect": "selected Bluetooth device disconnected", "remove": "selected Bluetooth pairing removed",
+                    "pair": "selected Bluetooth device paired and connected", "power": "selected Bluetooth adapter " + str(value)}[action]}
+            if time.monotonic() >= deadline:
+                raise DeviceFailure("the native Bluetooth state did not confirm the request", "unconfirmed")
+            time.sleep(.1)
 
 
 def response_value(kind, result):
@@ -114,10 +247,10 @@ class Bridge:
     def _ask(self, kind, message, pump):
         if not self.server:
             try:
-                with open("/dev/tty", "r+") as tty:
+                with open("/dev/tty", "r") as answer, open("/dev/tty", "w") as tty:
                     if kind in ("confirm", "display"):
                         tty.write(message + " [yes/no]: "); tty.flush()
-                        value = tty.readline().strip() == "yes"
+                        value = answer.readline().strip() == "yes"
                     else:
                         value = getpass.getpass(message + ": ", stream=tty)
                 return response_value(kind, {"action": "accept", "content": {"answer": value}})
@@ -154,7 +287,7 @@ def reply(folder):
     return 0
 
 
-def pair(address, folder=None):
+def pair(address, folder=None, adapter=None, owner=None):
     # These are the distro's native D-Bus bindings, loaded only on Linux.
     import dbus
     import dbus.service
@@ -163,14 +296,18 @@ def pair(address, folder=None):
 
     DBusGMainLoop(set_as_default=True)
     bus = dbus.SystemBus()
-    objects = dbus.Interface(bus.get_object("org.bluez", "/"), "org.freedesktop.DBus.ObjectManager").GetManagedObjects()
+    if owner and str(bus.get_name_owner("org.bluez")) != owner:
+        raise Rejected("Bluetooth restarted; choose the device again")
+    destination = owner or "org.bluez"
+    objects = dbus.Interface(bus.get_object(destination, "/"), "org.freedesktop.DBus.ObjectManager").GetManagedObjects()
     paths = [path for path, interfaces in objects.items()
-             if str(interfaces.get("org.bluez.Device1", {}).get("Address", "")).lower() == address.lower()]
+             if str(interfaces.get("org.bluez.Device1", {}).get("Address", "")).lower() == address.lower()
+             and (adapter is None or str(interfaces.get("org.bluez.Device1", {}).get("Adapter")) == adapter)]
     if len(paths) != 1:
         raise Rejected("the chosen device is missing or belongs to more than one adapter")
     target = paths[0]
-    device = dbus.Interface(bus.get_object("org.bluez", target), "org.bluez.Device1")
-    manager = dbus.Interface(bus.get_object("org.bluez", "/org/bluez"), "org.bluez.AgentManager1")
+    device = dbus.Interface(bus.get_object(destination, target), "org.bluez.Device1")
+    manager = dbus.Interface(bus.get_object(destination, "/org/bluez"), "org.bluez.AgentManager1")
     bridge = Bridge(folder)
     loop = GLib.MainLoop()
     outcome = {"paired": False, "cancelled": False, "error": "pairing did not finish"}
@@ -280,7 +417,7 @@ def pair(address, folder=None):
         loop.run()
         if not outcome["paired"] or outcome["cancelled"]:
             raise Rejected(outcome["error"])
-        paired = dbus.Interface(bus.get_object("org.bluez", target), "org.freedesktop.DBus.Properties").Get("org.bluez.Device1", "Paired")
+        paired = dbus.Interface(bus.get_object(destination, target), "org.freedesktop.DBus.Properties").Get("org.bluez.Device1", "Paired")
         if not paired:
             raise Rejected("the native device did not report a completed pairing")
         return 0
@@ -294,6 +431,29 @@ def pair(address, folder=None):
 
 
 def main():
+    if sys.argv[1:2] == ["devices"]:
+        parser = argparse.ArgumentParser(description="Native Bluetooth targets and verified operations")
+        parser.add_argument("action", choices=("list", "scan", "connect", "disconnect", "remove", "pair", "power"))
+        parser.add_argument("target", nargs="?")
+        parser.add_argument("value", nargs="?")
+        parser.add_argument("--bridge")
+        args = parser.parse_args(sys.argv[2:])
+        def interrupted(*_):
+            raise InterruptedError()
+        for signum in (signal.SIGTERM, signal.SIGHUP):
+            signal.signal(signum, interrupted)
+        try:
+            native = Devices()
+            result = native.snapshot() if args.action == "list" else native.scan() if args.action == "scan" else native.act(args.action, args.target, args.value, args.bridge)
+            print(json.dumps(result))
+            return 0
+        except (DeviceFailure, Rejected) as exc:
+            print(json.dumps({"status": getattr(exc, "status", "failed"), "receipt": str(exc)}))
+        except (KeyboardInterrupt, InterruptedError):
+            print(json.dumps({"status": "cancelled" if args.action in ("list", "scan") else "unconfirmed", "receipt": "Bluetooth operation interrupted; refresh the devices"}))
+        except Exception:
+            print(json.dumps({"status": "unconfirmed", "receipt": "the native Bluetooth service was unavailable"}))
+        return 1
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("address", nargs="?")
     parser.add_argument("--bridge")

@@ -12,6 +12,8 @@ import unittest
 from unittest.mock import patch
 
 REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "test"))
+from mcp_client import Consent
 spec = importlib.util.spec_from_file_location("network", REPO / "lib/network.py")
 network = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(network)
@@ -118,6 +120,37 @@ class Network(unittest.TestCase):
         self.assertEqual(self.settings, self.original)
         self.assertEqual(sum(call[:2] == ("device", "reapply") for call in self.calls), 2)
         self.assertFalse(any(json.loads(p.read_text())["ready"] for p in self.folder.glob("*.json")))
+
+    def test_interrupted_normalized_write_recovers_after_restart(self):
+        original_native = self.native
+        def interrupted(*args):
+            result = original_native(*args)
+            if args[:2] == ("connection", "modify"):
+                self.settings["ipv4.dns"] = self.settings["ipv4.dns"].replace(",", ", ")
+                raise KeyboardInterrupt()
+            return result
+        with patch.object(network, "native", interrupted), self.assertRaises(KeyboardInterrupt):
+            network.run(self.folder, "dns", "eth0", ["192.0.2.53,198.51.100.53"])
+        receipt = next(self.folder.glob("*.json"))
+        self.assertFalse(json.loads(receipt.read_text())["ready"])
+        network.run(self.folder, "restore", receipt.stem, [])
+        self.assertEqual(self.settings, self.original)
+        self.assertEqual(self.live, self.original)
+
+    def test_interrupted_normalized_write_preserves_external_edit(self):
+        original_native = self.native
+        def interrupted(*args):
+            result = original_native(*args)
+            if args[:2] == ("connection", "modify"):
+                self.settings["ipv4.dns"] = "203.0.113.53"
+                raise KeyboardInterrupt()
+            return result
+        with patch.object(network, "native", interrupted), self.assertRaises(KeyboardInterrupt):
+            network.run(self.folder, "dns", "eth0", ["192.0.2.53,198.51.100.53"])
+        receipt = next(self.folder.glob("*.json"))
+        with self.assertRaisesRegex(network.Refused, "changed since"):
+            network.run(self.folder, "restore", receipt.stem, [])
+        self.assertEqual(self.settings["ipv4.dns"], "203.0.113.53")
 
     def test_successful_reapply_without_live_change_is_not_success(self):
         real = self.native
@@ -422,10 +455,17 @@ os.execv(sys.executable,[sys.executable,*sys.argv[1:]])
                    "SPARK_OS_RELEASE": str(root / "os-release"), "NETWORK_TEST_ROOT": tmp}
             def rpc(method, params):
                 payload = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
-                out = subprocess.run([str(REPO / "spark-shell"), "provide", "lan"], input=json.dumps({"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"0"}}}) + "\n" + '{"jsonrpc":"2.0","method":"notifications/initialized"}\n' + payload + "\n", text=True,
-                                     capture_output=True, env=env, timeout=20)
-                self.assertEqual(out.returncode, 0, out.stderr)
-                return next(json.loads(line) for line in out.stdout.splitlines() if json.loads(line).get("id") == 1)
+                consent = Consent()
+                try:
+                    if method == "tools/call":
+                        consent.approve(1, params["name"], params.get("arguments", {}))
+                    process = consent.spawn([str(REPO / "spark-shell"), "provide", "lan"], env,
+                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+                    output, error = process.communicate(json.dumps({"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"0"}}}) + "\n" + '{"jsonrpc":"2.0","method":"notifications/initialized"}\n' + payload + "\n", timeout=20)
+                    self.assertEqual(process.returncode, 0, error)
+                    return next(json.loads(line) for line in output.splitlines() if json.loads(line).get("id") == 1)
+                finally:
+                    consent.close()
             rows = rpc("resources/read", {"uri": "spark-shell://lan/rows"})
             listed = json.loads(rows["result"]["contents"][0]["text"])["rows"]
             self.assertTrue(any(r.get("children") == "spark-shell://lan/rows/network/eth0" for r in listed), listed)
