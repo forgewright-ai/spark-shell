@@ -265,6 +265,42 @@ class Joins(unittest.TestCase):
         self.assertNotIn("/profile/created", self.native.saved)
         self.assertNotIn("Delete", self.native.calls)
 
+    def test_interrupted_protected_previous_recovery_resumes_without_reactivation(self):
+        self.native.profiles["/profile/previous"]["802-11-wireless-security"] = {"key-mgmt": "wpa-psk"}
+        for boundary in ("ActivateConnection", "Delete"):
+            with self.subTest(boundary=boundary):
+                self.connect()
+                token, record = self.record()
+                actual = self.native.call
+                def interrupted(path, interface, method, *args):
+                    result = actual(path, interface, method, *args)
+                    if method == boundary:
+                        raise SystemExit(77)
+                    return result
+                with patch.object(self.native, "call", interrupted), self.assertRaises(SystemExit):
+                    join.recover(self.native, self.folder, token, record)
+                previous = copy.deepcopy(self.native.profiles["/profile/previous"])
+                before = self.native.calls.copy()
+                join.recover(self.native, self.folder, token, join.load(self.folder, token))
+                self.assertEqual(self.native.calls[len(before):], ["Delete"] if boundary == "ActivateConnection" else [])
+                self.assertEqual(self.native.profiles["/profile/previous"], previous)
+                self.assertNotIn("/profile/created", self.native.profiles)
+                (self.folder / (token + ".json")).unlink()
+
+    def test_already_active_previous_profile_edits_are_preserved_without_adoption(self):
+        self.connect()
+        token, record = self.record()
+        self.native.active, self.native.activation = "/profile/previous", "/active/external"
+        self.native.profiles["/profile/previous"]["connection"]["id"] = "external edit"
+        self.native.versions["/profile/previous"] += 1
+        before = self.native.calls.copy()
+        original_previous = copy.deepcopy(record["previous"])
+        join.recover(self.native, self.folder, token, record)
+        self.assertEqual(self.native.calls[len(before):], ["Delete"])
+        self.assertEqual(self.native.activation, "/active/external")
+        self.assertEqual(self.native.profiles["/profile/previous"]["connection"]["id"], "external edit")
+        self.assertEqual(record["previous"], original_previous)
+
     def test_native_edit_after_persistence_is_never_adopted_for_undo(self):
         actual = self.native.call
         def edited(path, interface, method, *args):

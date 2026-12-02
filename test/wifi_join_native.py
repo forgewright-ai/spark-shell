@@ -102,6 +102,38 @@ def exercise(folder, station, namespace, radio):
             assert record["phase"] == ("connecting" if boundary == "activated" else "persisting")
             wifi_join.recover(native, folder / "receipts", pending.stem, record)
             assert wifi_join.current(native)["profile"] == "/"
+        if choices[0]["security"] == "wpa2":
+            # Restoring a protected previous connection advances its native
+            # revision. Resume after that native commit without reactivating
+            # or rewriting the now-active previous profile.
+            previous = wifi_join.connect(native, folder / "receipts", choices[0]["id"], password)
+            previous_record = json.loads((folder / "receipts" / (previous["undo"] + ".json")).read_text())
+            previous_path = previous_record["created"]["path"]
+            joined = wifi_join.connect(native, folder / "receipts", choices[0]["id"], password)
+            pending = folder / "receipts" / (joined["undo"] + ".json")
+            record = json.loads(pending.read_text())
+            actual_call = native.call
+            def interrupted_restore(path, interface, method, *args):
+                result = actual_call(path, interface, method, *args)
+                if method == "ActivateConnection" and str(args[0]) == previous_path:
+                    raise SystemExit(77)
+                return result
+            try:
+                with patch.object(native, "call", interrupted_restore):
+                    wifi_join.recover(native, folder / "receipts", pending.stem, record)
+            except SystemExit as exc:
+                assert exc.code == 77
+            else:
+                raise AssertionError("the previous connection restoration was not interrupted")
+            previous_active = wifi_join.wait_for(native, previous_path, choices[0]["path"])
+            previous_observed = wifi_join.profile(native, previous_path)
+            assert previous_observed["version"] > record["previous"]["version"]
+            wifi_join.recover(native, folder / "receipts", pending.stem, wifi_join.load(folder / "receipts", pending.stem))
+            assert wifi_join.current(native) == previous_active
+            assert wifi_join.profile(native, previous_path) == previous_observed
+            # This fixture created the previous profile as well.
+            native.call(previous_path, wifi_join.SETTINGS, "Delete")
+            assert wifi_join.current(native)["profile"] == "/"
         from wifi_profiles import Refused
         if choices[0]["security"] == "open":
             result = wifi_join.connect(native, folder / "receipts", choices[0]["id"], password)
@@ -154,6 +186,9 @@ def exercise(folder, station, namespace, radio):
                        "verified disconnect and created-profile removal", "unrelated native profiles preserved",
                        "CLI credential stdin and observed session join/recovery",
                        "durable recovery after activation and persistence interruption", external_check]}))
+        if choices[0]["security"] == "wpa2":
+            print(json.dumps({"status": "passed", "evidence": "simulated WPA2 radio; native NetworkManager",
+                "check": "resume interrupted protected-previous restoration without further activation or settings changes"}))
     finally:
         # Remove only profiles whose UUID this disposable proof created, even
         # when an assertion stopped before the normal guarded-undo check.

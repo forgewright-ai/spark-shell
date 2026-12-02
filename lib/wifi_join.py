@@ -205,8 +205,18 @@ def recover(native, folder, token, record):
     if owned and active["profile"] == owned["path"] and active["active"] != record.get("activation"):
         raise Refused("another native activation now uses the created profile; recovery preserved it", "unconfirmed")
     previous = record["previous"]
-    if previous and profile(native, previous["path"]) != previous:
-        raise Refused("the previous native Wi-Fi profile changed; recovery preserved it", "unconfirmed")
+    already_previous = previous and active["profile"] == previous["path"] and active["state"] == 2
+    if previous:
+        observed_previous = profile(native, previous["path"])
+        if already_previous:
+            # Recovery may have been interrupted after native activation. That
+            # activation can advance its version. Leave this already-active
+            # profile entirely alone, including later native settings changes;
+            # only the unchanged profile we created remains to be removed.
+            if observed_previous["uuid"] != previous["uuid"]:
+                raise Refused("the previous native Wi-Fi identity changed; recovery preserved it", "unconfirmed")
+        elif observed_previous != previous:
+            raise Refused("the previous native Wi-Fi profile changed; recovery preserved it", "unconfirmed")
     allowed = {"/"}
     if previous:
         allowed.add(previous["path"])
@@ -214,7 +224,7 @@ def recover(native, folder, token, record):
         allowed.add(owned["path"])
     if active["profile"] not in allowed:
         raise Refused("another native connection is now active; recovery left it unchanged", "unconfirmed")
-    if previous and (active["profile"] != previous["path"] or active["state"] != 2):
+    if previous and not already_previous:
         bind(native, record["device"])
         if profile(native, previous["path"]) != previous:
             raise Refused("native Wi-Fi changed during recovery", "unconfirmed")
@@ -251,7 +261,8 @@ def recover(native, folder, token, record):
             raise Refused("the temporary Wi-Fi profile removal was not confirmed", "unconfirmed")
     record["phase"] = "recovered"
     save(folder, token, record)
-    return {"status": "succeeded", "receipt": "previous Wi-Fi connection restored; the created profile was removed"}
+    return {"status": "succeeded", "receipt": "previous Wi-Fi profile is active; the created profile was removed" if previous else
+            "Wi-Fi is disconnected; the created profile was removed"}
 
 
 def connect(native, folder, target, password):
