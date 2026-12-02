@@ -1,5 +1,9 @@
 # Changelog
 
+## v0.178
+
+- cargo-deny-action is 2.1.5 and codeql-action 4.39.5.
+
 ## v0.177
 
 - CLI plans retain typed arguments, validate the whole request and stop
