@@ -859,6 +859,12 @@ def main():
                 if len(corner3) == 1:
                     click(cbox3[0] + corner3[0][0] + corner3[0][1] / 2, cbox3[1] + cbox3[3] / 2)
                     ok(settle(lambda: node(w)["type"] == "con"), "a click on tile-or-float where it was dragged tiles it again (v0.176)", node(w)["type"])
+    except Exception:
+        # Keep the compositor's own failure visible in CI when a client can
+        # only report that its Wayland connection disappeared.
+        print("sway status: %s" % children[0].poll(), file=sys.stderr)
+        print((root / "sway.log").read_text(errors="replace")[-12000:], file=sys.stderr)
+        raise
     finally:
         for child in reversed(children):
             child.terminate()
