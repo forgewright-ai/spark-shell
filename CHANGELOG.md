@@ -31,9 +31,12 @@
   closes the passwords, swaylock's too. A model sees
   only whether the keyring is locked.
 - Accounts: administrators add, promote, demote, disable, enable, reset
-  and remove accounts and manage their own groups, through one root
-  helper with fixed operations and the administrator's password where
-  sudo asks one. The last administrator, the caller, signed-in accounts
+  and remove accounts, make and remove their own groups and put people
+  in them or take them out, through one root helper with fixed
+  operations and the administrator's password where sudo asks one. Only
+  groups made there change. A new account or group never takes a name
+  that rules of sudo, doas, polkit, udev or pam know, and a membership
+  that changes what sudo allows is undone. The last administrator, the caller, signed-in accounts
   and system accounts stay, an account that may run every command as
   root is changed only by an administrator who may too, and a home
   folder kept after its account is removed becomes root's alone. Each

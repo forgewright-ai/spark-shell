@@ -1064,6 +1064,7 @@ want_tools() { printf '%s\n' '{"tools":[{"name":"mic_mute"},{"name":"out_level"}
 tool_args_bad() { :; }
 want_name_rows() { printf 'out_use\tUSB Headset A\nout_use\tUSB Headset B\nmic_use\tUSB Mic A\nmic_use\tUSB Mic B\napps_open\tEditor A\napps_open\tEditor B\nwindow_focus\t101\tEditor\nwindow_focus\t202\tEditor\n'; }
 spark_bin() { echo "$HOME/model"; }
+accounts_ai() { echo act; }
 want_names_app() { echo 'Editor A'; }
 layout_words_full() { echo false; }
 layout_words_ws() { :; }
@@ -1347,6 +1348,7 @@ tool_spec() { _th=p; }
 panel_gate() { echo allowed; }
 panel_act() { touch "$HOME/executed"; }
 step_risky() { return 1; }
+accounts_ai() { echo act; }
 : > "$TMP/plan"
 want_step system update ''
 cat "$TMP/plan"

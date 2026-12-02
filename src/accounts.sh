@@ -4,10 +4,11 @@
 # spark-shell's helper alone (template/usr/local/lib/spark-shell/accounts), allowed by sudo to administrators, with
 # the administrator's password where sudo asks for one. Every change is a person's step, never a model's: a model
 # reads the accounts' names and roles, nothing more, and only where the account's AI setting lets it read.
-# sets: ACCOUNTS_HELPER ACCOUNTS_MARK ACCOUNTS_SUDOERS
+# sets: ACCOUNTS_GROUPS ACCOUNTS_HELPER ACCOUNTS_MARK ACCOUNTS_SUDOERS
 # reads: DISTRO OS PANEL_SEP REPO ROOT STATE_DIR TAB TMP
 ACCOUNTS_HELPER=usr/local/lib/spark-shell/accounts
 ACCOUNTS_SUDOERS=etc/sudoers.d/spark-shell-accounts
+ACCOUNTS_GROUPS=var/lib/spark-shell-accounts/groups   # the groups the helper made
 accounts_admin_group() { if [ "$DISTRO" = debian ]; then echo sudo; else echo wheel; fi; }   # -> the group whose members administer: Debian's and Ubuntu's sudo, the others' wheel
 accounts_def() { _ad=$(awk -v k="$1" '$1 == k { print $2; exit }' "$ROOT/etc/login.defs" 2>/dev/null); case $_ad in ''|*[!0-9]*) printf '%s\n' "$2" ;; *) printf '%s\n' "$_ad" ;; esac; }   # accounts_def KEY DEFAULT -> login.defs' number
 accounts_people() {   # -> NAME<tab>FULL NAME<tab>ROLE<tab>STATE<tab>SIGNED-IN<tab>GROUPS for each person's account, by name
@@ -31,11 +32,15 @@ accounts_can() {   # accounts_can GROUPS -> what an account may do, as its group
     case ",$1," in *,kvm,*|*,libvirt,*) _acw="${_acw:+$_acw, }virtual machines" ;; esac
     printf '%s\n' "${_acw:-its own files and the desktop}"
 }
-accounts_own_groups() {   # -> GROUP<tab>MEMBERS for the people's own groups (GID_MIN to GID_MAX) that are no account's own
+# -> GROUP<tab>MEMBERS<tab>MADE for the people's own groups (GID_MIN to GID_MAX) that are no account's own; MADE is yes
+# for a group the helper made (its list, NAME:GID a line), the only ones whose members change here
+accounts_own_groups() {
     _aglo=$(accounts_def GID_MIN 1000); _aghi=$(accounts_def GID_MAX 60000)
     getent passwd 2>/dev/null | cut -d: -f4 | sort -u > "$TMP/accounts.primary"
     getent group 2>/dev/null | awk -F: -v lo="$_aglo" -v hi="$_aghi" '$3 >= lo && $3 <= hi { print $3 "\t" $1 "\t" $4 }' | while IFS="$TAB" read -r _agi _agn _agm; do
-        grep -qx "$_agi" "$TMP/accounts.primary" || printf '%s\t%s\n' "$_agn" "$_agm"
+        grep -qx "$_agi" "$TMP/accounts.primary" && continue
+        _agd=no; ! grep -qxF "$_agn:$_agi" "$ROOT/$ACCOUNTS_GROUPS" 2>/dev/null || _agd=yes
+        printf '%s\t%s\t%s\n' "$_agn" "$_agm" "$_agd"
     done
 }
 # -> 0 when sudo asks this administrator's password for the helper: a real run of its step that does nothing, not
@@ -106,7 +111,10 @@ provide_accounts_rows() {   # -> the accounts section's rows resource: the AI se
                else [{id: "accounts:new", sign: "opens", text: "new account", group: "people", columns: [], more: [],
                       tool: {name: "accounts_add", arguments: {}, ask: (["name", "new_password"] + $auth)}}] end)
             + [$g[] | {id: ("accounts:group:" + .[0]), sign: "blank", text: .[0], group: "groups", columns: [(.[1] // "") | if . == "" then "no one" else gsub(","; ", ") end],
-                tool: null, more: (if $ready == "" then [] else [step("accounts_group_remove"; {name: .[0]}; []; "remove the group")] end)}]
+                tool: null, more: (if $ready == "" or .[2] != "yes" then [] else
+                    [step("accounts_member_add"; {group: .[0]}; ["name"]; "add someone")]
+                    + [(.[0]) as $gn | (.[1] // "") | split(",")[] | select(. != "") | step("accounts_member_remove"; {group: $gn, name: .}; []; "take \(.) out")]
+                    + [step("accounts_group_remove"; {name: .[0]}; []; "remove the group")] end)}]
             + (if $ready == "" then [] else [{id: "accounts:group-new", sign: "opens", text: "new group", group: "groups", columns: [], more: [],
                 tool: {name: "accounts_group_add", arguments: {}, ask: (["name"] + $auth)}}] end)
           end) as $rows
@@ -136,7 +144,7 @@ accounts_own_password() {   # your own password, changed through the system's pa
 }
 provide_accounts_call() {   # provide_accounts_call ID TOOL ARGUMENTS -- one change through the helper, or your own setting; the answer carries the rows as they are now
     _acn=$(printf '%s' "$3" | jq -r '.name // ""'); _acr=$(printf '%s' "$3" | jq -r '.role // ""'); _ach=$(printf '%s' "$3" | jq -r '.home // ""')
-    _acl=$(printf '%s' "$3" | jq -r '.level // ""')
+    _acl=$(printf '%s' "$3" | jq -r '.level // ""'); _acg=$(printf '%s' "$3" | jq -r '.group // ""')
     _acp=$(printf '%s' "$3" | jq -r '.password // ""'); _acs=$(printf '%s' "$3" | jq -r '.new_password // ""')   # shell variables alone: never a file, an argument or a line out
     _acrc=0
     case $2 in
@@ -150,6 +158,8 @@ provide_accounts_call() {   # provide_accounts_call ID TOOL ARGUMENTS -- one cha
         accounts_password) _aco=$(printf '%s\n' "$_acs" | accounts_root "$_acp" password "$_acn") || _acrc=1 ;;
         accounts_group_add) _aco=$(accounts_root "$_acp" group-add "$_acn" </dev/null) || _acrc=1 ;;
         accounts_group_remove) _aco=$(accounts_root "$_acp" group-remove "$_acn" </dev/null) || _acrc=1 ;;
+        accounts_member_add) _aco=$(accounts_root "$_acp" member-add "$_acg" "$_acn" </dev/null) || _acrc=1 ;;
+        accounts_member_remove) _aco=$(accounts_root "$_acp" member-remove "$_acg" "$_acn" </dev/null) || _acrc=1 ;;
         *) _aco="no step $2 here"; _acrc=1 ;;
     esac
     _acp=''; _acs=''

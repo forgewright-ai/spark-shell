@@ -7,18 +7,28 @@
 #   accounts disable NAME | enable NAME
 #   accounts remove NAME keep|delete      keep: the home folder stays, root's alone
 #   accounts password NAME                the new password on stdin
-#   accounts group-add GROUP | group-remove GROUP
+#   accounts group-add GROUP | group-remove GROUP            a group made here, listed in MADE
+#   accounts member-add GROUP NAME | member-remove GROUP NAME   in a group made here
 # stdin begins with the line "spark-shell accounts" (STDIN_MARK): where sudo took no password, the line before it is
 # no step's, so the administrator's own password is never taken as a new one. Accounts are the people's (UID_MIN to
 # UID_MAX), groups their own (GID_MIN to GID_MAX): never root, a system account or a system group. The last
 # administrator, a signed-in account and the caller's own stay, and an account that may run every command as root
-# is changed only by an administrator who may too. No other command runs, and a password moves on stdin alone.
+# is changed only by an administrator who may too. A new account or group never takes a name root's rules know (sudo,
+# doas, polkit, udev, pam, a container's group), and a step that would let an account run more as root is undone.
+# One step runs at a time. No other command runs, and a password moves on stdin alone.
 set -eu
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
 export PATH
 umask 077
 ADMIN=@ADMIN_GROUP@
 KEPT=/var/lib/spark-shell/accounts
+MADE_DIR=/var/lib/spark-shell-accounts   # the groups made here, NAME:GID a line, readable by all: the rows offer steps on these alone
+MADE=$MADE_DIR/groups
+# names that bring power wherever the software that owns them is installed, now or later
+POWER=' root adm admin wheel sudo sudoers staff shadow disk kvm docker podman lxd incus incus-admin libvirt libvirt-qemu systemd-journal lpadmin netdev input tty '
+# where a name gives an account or a group's members more: sudo, doas, polkit (rules and the old .pkla), pam, docker, libvirt
+POWER_PLACES='/etc/sudoers /etc/sudoers.d /etc/doas.conf /etc/polkit-1 /usr/share/polkit-1/rules.d /usr/local/share/polkit-1/rules.d /run/polkit-1/rules.d /var/lib/polkit-1 /etc/pam.d /etc/security/group.conf /etc/docker /etc/libvirt'
+UDEV_PLACES='/etc/udev/rules.d /usr/lib/udev/rules.d /lib/udev/rules.d /run/udev/rules.d'
 no() { printf 'accounts: %s\n' "$*" >&2; exit 1; }
 def() { _d=$(awk -v k="$1" '$1 == k { print $2; exit }' /etc/login.defs 2>/dev/null); case $_d in ''|*[!0-9]*) printf '%s\n' "$2" ;; *) printf '%s\n' "$_d" ;; esac; }
 UID_LO=$(def UID_MIN 1000); UID_HI=$(def UID_MAX 60000); GID_LO=$(def GID_MIN 1000); GID_HI=$(def GID_MAX 60000)
@@ -64,7 +74,30 @@ last_admin() {   # last_admin NAME -- refused when NAME is an administrator and 
     admins | grep -qx "$1" || return 0
     [ "$(admins | grep -cvx "$1")" -gt 0 ] || no "$1 is the last administrator: make another one first"
 }
-root_can() { sudo -l -U "$1" 2>/dev/null | grep -q '(ALL\(: *ALL\)\?) *\(NOPASSWD: *\)\?ALL'; }   # root_can NAME -- sudo lets NAME run every command as root
+names_in() {   # names_in NAME PATH... -- a line of these that is no comment names NAME, a word in any case, as sudo reads groups
+    _nn=$1; shift
+    # #1000 is sudo's user number, no comment
+    grep -rhsiE -- "(^|[^a-z0-9_-])$_nn([^a-z0-9_-]|\$)" "$@" 2>/dev/null | grep -qvE '^[[:space:]]*(#([^0-9]|$)|//|/?[*])'
+}
+powered() {   # powered NAME -- refused for a name root's rules know: as an account's or a group's, it would bring more than a name
+    case $POWER in *" $1 "*) no "$1 is a name that brings power (sudo, the disks, containers): pick another" ;; esac
+    # shellcheck disable=SC2086
+    ! names_in "$1" $POWER_PLACES || no "a rule of sudo, doas, polkit, pam, docker or libvirt names $1: pick another name"
+    # shellcheck disable=SC2086
+    ! grep -rqsiE -- "(GROUP|OWNER)[:+]?=[[:space:]]*\"$1\"" $UDEV_PLACES || no "a udev rule gives $1 a device: pick another name"
+}
+made_here() {   # made_here GROUP -- a group group-add made, no account's own, and still no name root's rules know
+    _mg=$(getent group "$1" | cut -d: -f3)
+    grep -qxF -- "$1:$_mg" "$MADE" 2>/dev/null || no "$1 was not made here: only the groups made in accounts change here"
+    ! getent passwd | awk -F: -v g="$_mg" '$4 == g { f = 1 } END { exit !f }' || no "$1 is an account's own group"
+    powered "$1"
+}
+# a line of sudo -l that runs every command as root: (ALL : ALL) ALL, (ALL) NOPASSWD: ALL, (root, postgres) ALL, (#0) ALL,
+# (ALL) /usr/sbin/reboot, ALL, (ALL) ALL, !/bin/su -- a Runas list holding ALL, root or #0, a command list holding ALL
+ROOT_ALL='^[[:space:]]*\(([^):]*[ ,])?(ALL|root|#0)([ ,][^):]*)?([[:space:]]*:[^)]*)?\)[[:space:]]*([^,]*,[[:space:]]*)*([A-Z_]+:[[:space:]]*)*ALL([[:space:],]|$)'
+# root_can NAME -- sudo lets NAME run a shell as root, by sudo's own rules (every Runas, alias and list form), or every
+# command but some
+root_can() { sudo -n -l -U "$1" -u root /bin/sh >/dev/null 2>&1 || sudo -n -l -U "$1" 2>/dev/null | grep -qE "$ROOT_ALL"; }
 # reach NAME -- an account that may run every command as root is the caller's to change only if the caller may too:
 # the helper never makes an administrator more than root's rules made them
 reach() { ! root_can "$1" || root_can "$CALLER" || no "$1 may run every command as root, and you may not: an administrator who may changes it"; }
@@ -92,6 +125,8 @@ verb=${1:-}; [ $# -gt 0 ] && shift
 IFS= read -r _mark || true
 [ "$_mark" = "$STDIN_MARK" ] || no "sudo took no password, or stdin is not spark-shell's: nothing changed"
 _mark=''
+# one step at a time: another call's step never lands between a check and its change
+if command -v flock >/dev/null 2>&1; then exec 9>/run/spark-shell-accounts.lock; flock 9; fi
 case $verb in
     add)
         [ $# = 2 ] || no "add NAME standard"
@@ -99,9 +134,12 @@ case $verb in
         ! getent passwd "$1" >/dev/null 2>&1 || no "there is an account $1 already"
         ! getent group "$1" >/dev/null 2>&1 || no "there is a group $1 already"
         [ "$2" = standard ] || no "a new account is standard: role makes an administrator"
+        powered "$1"
         _pw=$(new_password) || exit 1
         _sh=/bin/sh; [ ! -x /bin/bash ] || _sh=/bin/bash
         useradd -m -s "$_sh" "$1" || no "useradd refused $1"
+        # a rule of root's that names a user or a group no one had (Ubuntu's %admin) never meets a new account
+        if root_can "$1"; then userdel -r "$1" 2>/dev/null || :; no "sudo would let $1 run every command as root: no account made"; fi
         if ! set_password "$1" "$_pw"; then userdel -r "$1" 2>/dev/null || :; no "the password was refused: no account made"; fi
         printf '%s added, %s\n' "$1" "$2" ;;
     role)
@@ -149,14 +187,29 @@ case $verb in
         [ $# = 1 ] || no "group-add GROUP"
         name_ok "$1" || no "$1 is not a name a group takes: lowercase letters, digits, - and _"
         ! getent group "$1" >/dev/null 2>&1 || no "there is a group $1 already"
+        powered "$1"
         groupadd "$1" || no "groupadd refused $1"
+        _gid=$(getent group "$1" | cut -d: -f3)
+        mkdir -p "$MADE_DIR" && chmod 0755 "$MADE_DIR" && { grep -vx -- "$1:.*" "$MADE" 2>/dev/null || :; printf '%s:%s\n' "$1" "$_gid"; } > "$MADE.new" \
+            && chmod 0644 "$MADE.new" && mv -f "$MADE.new" "$MADE" || { groupdel "$1" 2>/dev/null || :; no "the list of groups made here could not be written: no group made"; }
         printf 'the group %s is made\n' "$1" ;;
     group-remove)
         [ $# = 1 ] || no "group-remove GROUP"
-        own_group "$1"
-        _gid=$(getent group "$1" | cut -d: -f3)
-        ! getent passwd | awk -F: -v g="$_gid" '$4 == g { f = 1 } END { exit !f }' || no "$1 is an account's own group: it goes with the account"
+        own_group "$1"; made_here "$1"
         groupdel "$1" || no "groupdel refused $1"
+        { grep -vx -- "$1:.*" "$MADE" || :; } > "$MADE.new" && chmod 0644 "$MADE.new" && mv -f "$MADE.new" "$MADE" || :
         printf 'the group %s is removed\n' "$1" ;;
-    *) no "check, add, role, disable, enable, remove, password, group-add or group-remove" ;;
+    member-add|member-remove)
+        [ $# = 2 ] || no "$verb GROUP NAME"
+        own_group "$1"; made_here "$1"; person "$2"; reach "$2"
+        # what sudo lets the account do, before and after: a change undoes the step (a rule sudo reads from anywhere)
+        _before=$(sudo -n -l -U "$2" 2>&1 || :)
+        if [ "$verb" = member-add ]; then gpasswd -a "$2" "$1" >/dev/null || no "gpasswd refused"
+        else gpasswd -d "$2" "$1" >/dev/null 2>&1 || no "$2 is not in $1"; fi
+        if [ "$(sudo -n -l -U "$2" 2>&1 || :)" != "$_before" ]; then
+            if [ "$verb" = member-add ]; then gpasswd -d "$2" "$1" >/dev/null 2>&1 || :; else gpasswd -a "$2" "$1" >/dev/null 2>&1 || :; fi
+            no "that changes what sudo lets $2 do: undone"
+        fi
+        if [ "$verb" = member-add ]; then printf '%s is in %s\n' "$2" "$1"; else printf '%s is out of %s\n' "$2" "$1"; fi ;;
+    *) no "check, add, role, disable, enable, remove, password, group-add, group-remove, member-add or member-remove" ;;
 esac
