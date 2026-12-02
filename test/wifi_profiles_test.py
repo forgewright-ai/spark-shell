@@ -85,6 +85,75 @@ class NativeFixture(wifi.Profiles):
         raise AssertionError(args)
 
 
+class RadioFixture(NativeFixture):
+    def __init__(self):
+        super().__init__("nmcli")
+        self.points = {"/ap/" + str(i): {"Ssid": ssid, "HwAddress": "02:00:00:00:00:0" + str(i),
+            "Flags": 1, "WpaFlags": 0, "RsnFlags": 0x100, "Mode": 2, "Strength": 70}
+            for i, ssid in enumerate((b"Cafe", b"Cafe", b"cafe"))}
+        self.ap = "/"
+
+    def get(self, path, interface, name):
+        if name == "ActiveAccessPoint":
+            return self.ap
+        if name == "State" and interface == wifi.NM + ".Device":
+            return 100 if self.active else 30
+        return super().get(path, interface, name)
+
+    def call(self, path, interface, method, *args):
+        if method == "GetAllAccessPoints":
+            return list(self.points)
+        if method == "GetAll" and args == (wifi.NM + ".AccessPoint",):
+            return self.points[path].copy()
+        return super().call(path, interface, method, *args)
+
+
+class AccessPoints(unittest.TestCase):
+    def test_identical_names_and_case_collisions_retain_distinct_access_points(self):
+        native = RadioFixture()
+        rows = native.around()
+        self.assertEqual([r["name"] for r in rows], ["Cafe", "Cafe", "cafe"])
+        self.assertEqual(len({r["id"] for r in rows}), 3)
+        for row in rows:
+            self.assertEqual(native.selected(row["id"])["native"], row["native"])
+            self.assertFalse(row["mutable"], "unobserved discovery never grants mutation")
+        for name in ("Cafe", "cafe", "/ap/0", "02:00:00:00:00:00"):
+            with self.assertRaises(wifi.Refused):
+                native.selected(name)
+
+    def test_strength_changes_preserve_identity_but_security_and_bytes_do_not(self):
+        native = RadioFixture()
+        held = native.around()[0]["id"]
+        native.points["/ap/0"]["Strength"] = 21
+        self.assertEqual(native.selected(held)["strength"], 21)
+        for key, value in (("RsnFlags", 0x400), ("Ssid", b"different"), ("HwAddress", "02:00:00:00:00:ff")):
+            before = native.points["/ap/0"][key]
+            native.points["/ap/0"][key] = value
+            with self.assertRaises(wifi.Refused):
+                native.selected(held)
+            native.points["/ap/0"][key] = before
+
+    def test_connected_state_requires_the_exact_ap_and_active_device(self):
+        native = RadioFixture()
+        native.ap, native.active = "/ap/1", "/profile/1"
+        self.assertEqual([r["connected"] for r in native.around()], [False, True, False])
+        native.active = ""
+        self.assertFalse(any(r["connected"] for r in native.around()))
+
+    def test_untrusted_or_incomplete_radio_data_never_issues_a_mutable_target(self):
+        native = RadioFixture()
+        native.points["/ap/0"]["Ssid"] = b"\xff\nCafe"
+        held = native.around()[0]
+        self.assertEqual(held["ssid_hex"], b"\xff\nCafe".hex())
+        native.points["/ap/0"]["Ssid"] = b"x" * 33
+        with self.assertRaises(wifi.Refused):
+            native.around()
+        native.points["/ap/0"]["Ssid"] = b"Cafe"
+        native.points["/ap/0"]["HwAddress"] = "not an address"
+        with self.assertRaises(wifi.Refused):
+            native.around()
+
+
 class Profiles(unittest.TestCase):
     def fixture(self, manager):
         native = NativeFixture(manager)

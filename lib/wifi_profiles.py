@@ -80,6 +80,46 @@ class Profiles:
             raise Refused("native Wi-Fi profiles changed during discovery; refresh the networks")
         return rows
 
+    def around(self):
+        """Public AP observations; equal SSIDs never collapse native targets."""
+        if self.manager != "nmcli":
+            raise Refused("native access-point discovery is not available for this manager")
+        observer = getattr(self, "observer", None)
+        before = observer.version() if observer is not None else None
+        if str(self.bus.get_name_owner(self.service)) != self.owner:
+            raise Refused("the native Wi-Fi service restarted; refresh the networks")
+        self.device_path = str(self.call("/org/freedesktop/NetworkManager", NM, "GetDeviceByIpIface", self.device))
+        wireless = NM + ".Device.Wireless"
+        permanent = str(self.get(self.device_path, wireless, "PermHwAddress"))
+        active = str(self.get(self.device_path, wireless, "ActiveAccessPoint"))
+        state = int(self.get(self.device_path, NM + ".Device", "State"))
+        paths = self.call(self.device_path, wireless, "GetAllAccessPoints")
+        rows = []
+        for path in paths:
+            # AccessPoint contains public radio data only. Never read network
+            # authentication properties or use a display string as an address.
+            values = self.call(path, PROPERTIES, "GetAll", NM + ".AccessPoint")
+            ssid = bytes(values["Ssid"])
+            address = str(values["HwAddress"]).upper()
+            if len(ssid) > 32 or not re.fullmatch(r"(?:[0-9A-F]{2}:){5}[0-9A-F]{2}", address):
+                raise Refused("native access-point discovery was incomplete", "unconfirmed")
+            flags, wpa, rsn = (int(values[key]) for key in ("Flags", "WpaFlags", "RsnFlags"))
+            mode = int(values["Mode"])
+            security = ("wpa3" if rsn & 0x400 else "wpa2" if rsn & 0x100 else
+                        "enterprise" if (wpa | rsn) & 0x200 else
+                        "open" if not (flags & 1 or wpa or rsn) else "unsupported")
+            row = self.row(path, address, ssid.decode("utf-8", "replace"),
+                ssid.decode("utf-8", "replace"), security, [permanent, ssid.hex(), flags, wpa, rsn, mode])
+            row.update(id=row["id"].replace("wifi:", "wifi-ap:", 1), kind="access-point",
+                       ssid_hex=ssid.hex(), strength=max(0, min(100, int(values["Strength"]))),
+                       connected=str(path) == active and state == 100,
+                       mutable=observer is not None and bool(ssid) and mode == 2
+                               and security in ("open", "wpa2", "wpa3"))
+            rows.append(row)
+        if observer is not None and before != observer.version():
+            raise Refused("native access points changed during discovery; refresh the networks")
+        return rows
+
     def _snapshot(self):
         if str(self.bus.get_name_owner(self.service)) != self.owner:
             raise Refused("the native Wi-Fi service restarted; refresh the networks")
@@ -155,7 +195,8 @@ class Profiles:
     def selected(self, target):
         observer = getattr(self, "observer", None)
         before = observer.version() if observer is not None else None
-        matches = [r for r in self.snapshot() if r["id"] == target]
+        rows = self.around() if isinstance(target, str) and target.startswith("wifi-ap:") else self.snapshot()
+        matches = [r for r in rows if r["id"] == target]
         if len(matches) != 1:
             raise Refused("the selected Wi-Fi profile changed or disappeared; refresh the networks")
         if observer is not None:
@@ -173,6 +214,8 @@ class Profiles:
         if action not in ("connect", "disconnect", "forget"):
             raise Refused("choose a supported Wi-Fi profile operation")
         row = self.selected(target)
+        if row.get("kind") == "access-point":
+            raise Refused("a new connection needs the native join operation")
         if not row["mutable"]:
             raise Refused("this manager can reuse profile identities; use its native controls until safe lifetime tracking is available")
         if action == "disconnect" and not row["connected"]:
@@ -241,12 +284,12 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manager", choices=("nmcli", "wpa_cli", "iwctl"))
     parser.add_argument("device")
-    parser.add_argument("action", choices=("list", "show", "connect", "disconnect", "forget"))
+    parser.add_argument("action", choices=("list", "around", "show", "connect", "disconnect", "forget"))
     parser.add_argument("target", nargs="?")
     args = parser.parse_args()
     try:
-        match = re.fullmatch(r"wifi:([0-9a-f]{32}):[0-9a-f]{64}", args.target or "")
-        locator = match[1] if match else os.environ.get("SPARK_SHELL_WIFI_SESSION") if args.action == "list" else None
+        match = re.fullmatch(r"wifi(?:-ap)?:([0-9a-f]{32}):[0-9a-f]{64}", args.target or "")
+        locator = match[1] if match else os.environ.get("SPARK_SHELL_WIFI_SESSION") if args.action in ("list", "around") else None
         if locator:
             from wifi_session import request
             result = request(locator, {"manager": args.manager, "device": args.device,
@@ -254,7 +297,8 @@ def main():
             print(json.dumps(result))
             return 0 if isinstance(result, list) or "id" in result or result.get("status") == "succeeded" else 1
         native = Profiles(args.manager, args.device)
-        result = native.snapshot() if args.action == "list" else native.selected(args.target) if args.action == "show" else native.act(args.action, args.target)
+        result = (native.snapshot() if args.action == "list" else native.around() if args.action == "around" else
+                  native.selected(args.target) if args.action == "show" else native.act(args.action, args.target))
         print(json.dumps(result))
         return 0
     except Refused as exc:

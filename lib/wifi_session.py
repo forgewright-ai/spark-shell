@@ -53,6 +53,8 @@ class Lifetime:
                 self.listen(self.connection_removed, "Removed", "org.freedesktop.NetworkManager.Settings.Connection",
                             native.owner, path_keyword="path")
                 self.listen(self.device_changed, "DeviceRemoved", "org.freedesktop.NetworkManager", native.owner)
+                self.listen(self.changed, "AccessPointAdded", "org.freedesktop.NetworkManager.Device.Wireless", native.owner)
+                self.listen(self.changed, "AccessPointRemoved", "org.freedesktop.NetworkManager.Device.Wireless", native.owner)
         except Exception:
             self.close()
             raise
@@ -186,18 +188,19 @@ class Executor:
         from wifi_profiles import Refused
         if (not isinstance(value, dict) or set(value) != {"manager", "device", "action", "target"}
             or value["manager"] != self.native.manager or value["device"] != self.native.device
-            or value["action"] not in ("list", "show", "connect", "disconnect", "forget")):
+            or value["action"] not in ("list", "around", "show", "connect", "disconnect", "forget")):
             raise Refused("invalid Wi-Fi operation")
         action, target = value["action"], value["target"]
-        if action != "list" and (not isinstance(target, str) or not re.fullmatch(
-                "wifi:" + self.lifetime.locator + r":[0-9a-f]{64}", target)):
+        if action not in ("list", "around") and (not isinstance(target, str) or not re.fullmatch(
+                r"wifi(?:-ap)?:" + self.lifetime.locator + r":[0-9a-f]{64}", target)):
             raise Refused("select a profile from this live Wi-Fi session")
-        if action == "list" and target is not None:
+        if action in ("list", "around") and target is not None:
             raise Refused("profile discovery takes no target")
         self.cancelled, self.deadline, self.epoch = cancelled, time.monotonic() + 35, self.lifetime.epoch
         try:
             self.check()
-            result = self.native.snapshot() if action == "list" else self.native.selected(target) if action == "show" else self.native.act(action, target)
+            result = (self.native.snapshot() if action == "list" else self.native.around() if action == "around" else
+                      self.native.selected(target) if action == "show" else self.native.act(action, target))
             self.check()
             return result
         finally:

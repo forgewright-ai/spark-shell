@@ -14,7 +14,7 @@ spec = importlib.util.spec_from_file_location("wifi_session", REPO / "lib/wifi_s
 session = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(session)
 sys.path.insert(0, str(REPO / "test"))
-from wifi_profiles_test import NativeFixture, wifi
+from wifi_profiles_test import NativeFixture, RadioFixture, wifi
 sys.modules["wifi_profiles"] = wifi
 
 
@@ -80,6 +80,24 @@ class Lifetime(unittest.TestCase):
         self.emit("InterfacesRemoved", "/device/1/Networks/0", ["net.connman.iwd.KnownNetwork"])
         self.emit("InterfacesAdded", "/device/1/Networks/0", {"net.connman.iwd.KnownNetwork": {"Name": "Cafe"}})
         self.assertNotEqual(self.reference(), selected)
+
+    def test_access_point_reuse_invalidates_the_same_bssid_and_ssid(self):
+        self.book.close()
+        native = RadioFixture()
+        native.bus.add_signal_receiver = self.native.bus.add_signal_receiver
+        self.book = session.Lifetime(native, "a" * 32)
+        native.observer = self.book
+        executor = session.Executor(native, self.book)
+        message = {"manager": "nmcli", "device": "wlan0", "action": "around", "target": None}
+        first, second, third = executor.dispatch(message, lambda: False)
+        self.assertTrue(first["mutable"])
+        self.emit("AccessPointRemoved", first["path"])
+        self.emit("AccessPointAdded", first["path"])
+        with self.assertRaises(wifi.Refused):
+            executor.dispatch({**message, "action": "show", "target": first["id"]}, lambda: False)
+        self.assertEqual(native.selected(second["id"])["id"], second["id"])
+        self.assertEqual(native.selected(third["id"])["id"], third["id"])
+        self.assertEqual(native.mutations, [])
 
     def test_registry_exhaustion_expires_references_instead_of_reusing_them(self):
         selected = self.reference()
