@@ -400,8 +400,13 @@ def main():
             h = open_foot()
             key("left")
             i = open_foot()
-            ok(fills(rect(node(h)), place["left half"]) and fills(rect(node(i)), place["right half"]),
+            # A mapped client may still be committing its requested size.
+            # Refit must start from two completed placements, as below on 5.
+            ready = settle(lambda: fills(rect(node(h)), place["left half"])
+                           and fills(rect(node(i)), place["right half"]))
+            ok(ready,
                "two foot windows on the left and right halves, no tiled window", (rect(node(h)), rect(node(i))))
+            assert ready, "the toolbar refit needs two fully placed windows"
             first = workspace("4")["rect"]
             j = None
             if pad:   # a third window on the pad shows it, docked at the left as a toolbar, and it keeps its strip

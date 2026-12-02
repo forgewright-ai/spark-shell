@@ -68,6 +68,8 @@ def bluetooth():
 
 def wifi():
     manager, device, action, *target = sys.argv[1:]
+    if manager == "nmcli":
+        return wifi_network_manager(device, action, target)
     # The shell suite's legacy wpa profiles remain discoverable but read-only.
     # Mutations with lifetime observers are covered by the provider/native tests.
     if manager != "wpa_cli":
@@ -94,6 +96,75 @@ def wifi():
     except Exception as exc:
         print(json.dumps({"status": getattr(exc, "status", "failed"), "receipt": str(exc)}))
         return 1
+
+
+def wifi_network_manager(device, action, arguments):
+    """Run the actual domain transaction against a persisted native fixture.
+
+    Only the fake D-Bus transport is replaced. Selections, validation,
+    persistence, recovery and receipt generation use production code.
+    """
+    sys.path.insert(0, str(REPO / "test"))
+    from wifi_join_test import Native, wifi, wifi_session
+
+    class ShellNative(Native):
+        def call(self, path, interface, method, *args):
+            if method == "AddConnection2":
+                password = args[0].get("802-11-wireless-security", {}).get("psk")
+                if password == "wrong":
+                    raise wifi.Refused("the native Wi-Fi service denied permission")
+            if method in ("AddConnection2", "Update2", "ActivateConnection", "DeactivateConnection", "Delete"):
+                with (HOME / "wifi.mutations").open("a") as log:
+                    # No native settings or credentials in the fixture's log.
+                    log.write(json.dumps({"method": method, "path": str(path)}) + "\n")
+            return super().call(path, interface, method, *args)
+
+    native = ShellNative()
+    native.device = device
+    native.observer.epoch = "b" * 32
+    state_file = HOME / "wifi.native.json"
+    fields = ("profiles", "versions", "active", "ap", "activation")
+    if state_file.exists():
+        state = json.loads(state_file.read_text())
+        for key in fields:
+            setattr(native, key, state[key])
+        native.saved = set(state["saved"])
+        native.observer.generations = state["generations"]
+    else:
+        native.profiles = {"/profile/" + name: {
+            "connection": {"uuid": "fixture-" + name, "id": label, "type": "802-11-wireless"},
+            "802-11-wireless": {"ssid": list(label.encode())}}
+            for name, label in (("previous", "home"), ("old", "old"))}
+        native.versions = {path: 1 for path in native.profiles}
+        native.saved = set(native.profiles)
+        native.ap = "/ap/0"
+    points = HOME / "wifi.points.json"
+    observations = json.loads(points.read_text()) if points.exists() else [
+        {"name": "home", "security": "wpa2", "strength": 75},
+        {"name": "cafe", "security": "wpa2", "strength": 50},
+        {"name": "open", "security": "open", "strength": 25}]
+    native.points = {"/ap/" + str(i): {"Ssid": list(row["name"].encode()),
+        "HwAddress": "02:00:00:00:00:%02X" % i, "Flags": int(row["security"] != "open"),
+        "WpaFlags": 0, "RsnFlags": {"open": 0, "wpa2": 0x100, "wpa3": 0x400}[row["security"]],
+        "Mode": 2, "Strength": row["strength"]} for i, row in enumerate(observations)}
+    request = {"manager": "nmcli", "device": device, "action": action,
+               "target": arguments[0] if arguments else None}
+    if action in ("join", "hidden"):
+        request["password"] = sys.stdin.read().removesuffix("\n")
+        if action == "hidden":
+            request["network"] = {"name": arguments[1].removeprefix("--ssid="), "security": arguments[3]}
+    try:
+        result = wifi_session.Executor(native, native.observer).dispatch(request, lambda: False)
+        print(json.dumps(result))
+        return 0
+    except Exception as exc:
+        print(json.dumps({"status": getattr(exc, "status", "failed"), "receipt": str(exc)}))
+        return 1
+    finally:
+        state = {key: getattr(native, key) for key in fields}
+        state.update(saved=sorted(native.saved), generations=native.observer.generations)
+        state_file.write_text(json.dumps(state))
+        native.observer.close()
 
 
 def storage():
