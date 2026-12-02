@@ -166,6 +166,24 @@ want_steps() {   # want_steps WORDS -> $TMP/plan from spark steps; exit 1 when s
     st=0; "$spark" steps --about "$_about" -- "$1" < "$TMP/want.tools" > "$TMP/want.json" 2>"$TMP/want.err" || st=$?
     [ "$st" -eq 0 ] || { want_put no "$PANEL_CROSS spark did not answer: $(head -1 "$TMP/want.err")"; return 1; }
     jq -e '.steps | arrays' "$TMP/want.json" >/dev/null 2>&1 || { want_put no "$PANEL_CROSS the answer was not steps for the panel"; return 1; }
+    if jq -e --slurpfile catalog "$TMP/want.tools" '
+        def private($schema; $depth):
+            if $depth > 12 or $schema.format == "password" then true
+            elif type == "object" then any(to_entries[];
+                (.key | test("password|passphrase|psk|token|secret|pin|code"; "i")) or
+                (.key as $key | .value | private($schema.properties[$key]; $depth + 1)))
+            elif type == "array" then any(.[]; private($schema.items; $depth + 1))
+            elif type == "string" and test("^\\s*[\\[{]") then
+                (try fromjson catch null) | private(null; $depth + 1)
+            else false end;
+        private(null; 0) or
+        any(.steps[]; . as $step |
+            ([$catalog[0].tools[] | select(.name == $step.name) | .inputSchema][0] // {}) as $schema |
+            $step.arguments | private($schema; 0))
+        ' "$TMP/want.json" >/dev/null; then
+        want_put no "$PANEL_CROSS credentials must be entered by the person in secure input; nothing is planned"
+        return 0
+    fi
     jq -r '.refused[]? | strings' "$TMP/want.json" > "$TMP/want.refused"
     while IFS= read -r l; do want_put no "$PANEL_CROSS $l"; done < "$TMP/want.refused"
     [ ! -s "$TMP/want.refused" ] || return 0   # never execute the surviving part of a refused plan

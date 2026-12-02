@@ -754,6 +754,9 @@ impl Who {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Step {
+    /// The operation's contract when its form or proposal began. Credentials
+    /// keep this classification through schema refreshes and completion.
+    pub contract: Option<Tool>,
     pub prov: usize,
     pub call: Call,
     pub who: Who,
@@ -3071,6 +3074,7 @@ impl App {
         }
         let call = row.switch.as_ref().map(|s| s.flip()).or_else(|| row.tool.clone())?;
         Some(Step {
+            contract: None,
             prov: *p,
             line: self.step_line(*p, &call, &row.text),
             call,
@@ -5134,6 +5138,11 @@ impl App {
             Mode::Confirm(_) => return,
             Mode::Ask { mut step, field, .. } => {
                 let mut typed = std::mem::take(&mut self.input);
+                if !self.contract_current(&step) {
+                    self.unstash();
+                    self.stop_queue();
+                    return self.refuse("the operation changed; select it again before entering credentials");
+                }
                 // a color picked: the one in the prompt, as the provider takes it, typed, pasted or made by the
                 // strips; words that are no color (a color's name) go as typed, and the provider says what it makes
                 // of them
@@ -5170,7 +5179,12 @@ impl App {
                     }
                     // spark read some of the values (v0.130): the whole step waits in the box for Enter, every value seen
                     step.line = self.proposal_line(step.prov, &step.call);
-                    return self.stage(vec![step]);
+                    let mut steps = vec![step];
+                    steps.extend(self.queue.drain(..));
+                    if let Some(why) = steps.iter().find_map(|s| self.checked(s).err()) {
+                        return self.refuse(&why);
+                    }
+                    return self.stage(steps);
                 }
                 self.run(step);
                 return;
@@ -5951,6 +5965,7 @@ impl App {
                 best = Some((
                     own,
                     Step {
+                        contract: None,
                         prov: p,
                         call,
                         who: Who::Person,
@@ -6078,6 +6093,7 @@ impl App {
         };
         let line = self.proposal_line(p, &call);
         Step {
+            contract: Some(tool.clone()),
             prov: p,
             call,
             who: Who::Person,
@@ -6104,6 +6120,10 @@ impl App {
             }
         };
         let mut v: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+        if self.proposed_credentials(&v) {
+            self.give_back();
+            return self.refuse("credentials must be entered by the person in secure input; nothing is staged");
+        }
         let steps = v.get("steps").and_then(Value::as_array).cloned().unwrap_or_default();
         // A clarification or refusal is a complete reply, not a failed slot
         // fill that should be turned back into the originally selected action.
@@ -6495,6 +6515,44 @@ impl App {
 
     /// Model proposals are gated and staged for review, even when their text
     /// matches the original request. Full answers remain in the conversation.
+    fn proposed_credentials(&self, reply: &Value) -> bool {
+        if gate::result_privacy(None, reply).private {
+            return true;
+        }
+        reply.get("steps").and_then(Value::as_array).is_some_and(|steps| {
+            steps.iter().any(|step| {
+                let schema = self
+                    .providers
+                    .iter()
+                    .flat_map(|p| &p.tools)
+                    .find(|t| Some(t.name.as_str()) == step["name"].as_str())
+                    .map(|t| &t.schema);
+                gate::result_privacy(schema, &step["arguments"]).private
+            })
+        })
+    }
+
+    /// Optional credentials belong to the exact native row, not the model.
+    /// Only declared secret fields are inherited; target and public arguments
+    /// must already match the provider's current operation in full.
+    fn credential_questions(&self, p: usize, call: &mut Call) {
+        let Some(tool) = self.providers[p].tools.iter().find(|t| t.name == call.name) else {
+            return;
+        };
+        let public = gate::plain(&tool.schema, &call.arguments);
+        for native in self.rows_for_gate(p).rows.iter().flat_map(|r| r.calls()) {
+            if native.name != call.name || gate::plain(&tool.schema, &native.arguments) != public {
+                continue;
+            }
+            for key in native.ask {
+                let prop = tool.schema.get("properties").and_then(|p| p.get(&key));
+                if prop.is_some() && gate::secret(&key, prop) && !call.arguments.contains_key(&key) && !call.ask.contains(&key) {
+                    call.ask.push(key);
+                }
+            }
+        }
+    }
+
     pub fn plan(&mut self, text: &str) {
         self.wait = None;
         // A new answer replaces the old proposal, including an invalid one.
@@ -6507,6 +6565,12 @@ impl App {
             self.give_back();
             return self.refuse("spark answered with nothing to run");
         };
+        // Refuse before rendering any supplied summary, line or refusal: a
+        // response carrying credentials cannot become conversation history.
+        if self.proposed_credentials(&v) {
+            self.give_back();
+            return self.refuse("credentials must be entered by the person in secure input; nothing is staged");
+        }
         let answer = v.get("answer").and_then(Value::as_str).unwrap_or("").trim().to_string();
         let mut no: Vec<String> = v
             .get("refused")
@@ -6546,6 +6610,7 @@ impl App {
                 // the about waits in the box as the word about, as every step does: nothing opens before Enter (the review's F)
                 match self.about_idx {
                     Some(p) => steps.push(Step {
+                        contract: None,
                         prov: p,
                         call: Call {
                             name: name.to_string(),
@@ -6593,10 +6658,12 @@ impl App {
                 None => no.push(format!("{} is not offered here now", line)),
                 Some(p) => match gate::step(&self.providers[p].tools, self.rows_for_gate(p), &call) {
                     Ok(()) => {
+                        self.credential_questions(p, &mut call);
                         // spark steps sends no line: the step reads as the tool's title with the
                         // values in its capitals' places, or every field when it has more
                         let line = said.unwrap_or_else(|| self.proposal_line(p, &call));
                         steps.push(Step {
+                            contract: self.providers[p].tools.iter().find(|t| t.name == call.name).cloned(),
                             prov: p,
                             call,
                             who: Who::Model,
@@ -6705,6 +6772,7 @@ impl App {
     pub(crate) fn pick_step(&mut self, prov: usize, call: Call, row_text: &str) {
         let line = self.step_line(prov, &call, row_text);
         self.run(Step {
+            contract: None,
             prov,
             call,
             who: Who::Person,
@@ -6780,6 +6848,12 @@ impl App {
         }
         // a new thing made from the words typed over its place (v0.169): they are what its step would ask for
         let mut step = step;
+        if !self.contract_current(&step) {
+            return self.step_refused_early(&step, "the operation changed; select it again");
+        }
+        if step.contract.is_none() {
+            step.contract = self.tool_of(&step).cloned();
+        }
         let typed = self.query().trim().to_string();
         if step.who != Who::Model && !typed.is_empty() && step.call.ask.len() == 1 && NEW_STEPS.contains(&step.call.name.as_str()) {
             let field = step.call.ask.remove(0);
@@ -6883,6 +6957,12 @@ impl App {
     /// text/plain fields can hold text whitespace, and a step the model or the
     /// undo planned names only what the rows list now.
     fn checked(&self, step: &Step) -> Result<(), String> {
+        if self.providers.get(step.prov).is_none_or(|p| !p.tools.iter().any(|t| t.name == step.call.name)) {
+            return Err("this is not offered here now".into());
+        }
+        if !self.contract_current(step) {
+            return Err("the operation changed; select it again".into());
+        }
         if step.who == Who::Model && self.target.is_some() && self.target_row().is_none() {
             return Err("the selected item is no longer available; select it again".into());
         }
@@ -6952,8 +7032,16 @@ impl App {
         }
     }
 
-    fn tool_of(&self, step: &Step) -> Option<&Tool> {
-        self.providers.get(step.prov)?.tools.iter().find(|t| t.name == step.call.name)
+    fn contract_current(&self, step: &Step) -> bool {
+        step.contract
+            .as_ref()
+            .is_none_or(|original| self.providers.get(step.prov).and_then(|p| p.tools.iter().find(|t| t.name == step.call.name)) == Some(original))
+    }
+
+    fn tool_of<'a>(&'a self, step: &'a Step) -> Option<&'a Tool> {
+        step.contract
+            .as_ref()
+            .or_else(|| self.providers.get(step.prov)?.tools.iter().find(|t| t.name == step.call.name))
     }
 
     fn needs_person(&self, provider: usize, call: &Call) -> bool {
@@ -7028,6 +7116,9 @@ impl App {
             .filter(|_| output_error.is_none())
             .map(|r| {
                 let mut privacy = gate::result_privacy(None, r);
+                if let Some(tool) = self.tool_of(&step) {
+                    privacy.extend(gate::result_privacy(Some(&tool.schema), &Value::Object(step.call.arguments.clone())));
+                }
                 if let Some(schema) = self.tool_of(&step).and_then(|t| t.output_schema.as_ref()) {
                     privacy.extend(gate::result_privacy(Some(schema), &r["structuredContent"]));
                 }
@@ -7080,7 +7171,9 @@ impl App {
                 });
             } else {
                 let sc = r.get("structuredContent").cloned().unwrap_or(Value::Null);
-                fresh = self.take_rows(idx, &sc);
+                if sc.get("rows").is_none_or(|rows| privacy.value_safe(rows)) {
+                    fresh = self.take_rows(idx, &sc);
+                }
                 if let Some(path) = sc.get("attach").and_then(Value::as_str) {
                     let under = home().map(|h| path.starts_with(&format!("{}/", h))).unwrap_or(false);
                     if privacy.text_safe(path) && under && !path.split('/').any(|c| c == ".." || c.starts_with('.')) {
@@ -7184,6 +7277,7 @@ impl App {
             children: None,
         };
         self.undo = Some(Step {
+            contract: None,
             prov: idx,
             call,
             who: Who::Undo,
@@ -8430,6 +8524,7 @@ impl App {
     pub(crate) fn set_value(&mut self, p: usize, id: &str, held: Held, call: Call) {
         let moved = held == Held::Moved;
         let step = Step {
+            contract: None,
             prov: p,
             call: call.clone(),
             who: Who::Person,
@@ -8999,6 +9094,7 @@ impl App {
     /// in the exchange; held to its tool's schema, audited as every step is, and a refusal said.
     fn transport(&mut self, p: usize, call: Call) {
         let step = Step {
+            contract: None,
             prov: p,
             call: call.clone(),
             who: Who::Person,

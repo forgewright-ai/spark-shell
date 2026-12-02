@@ -366,6 +366,7 @@ fn conversation_shows_the_answer_once_and_keeps_other_feedback() {
     app.reply(Mark::Done, "action completed");
     app.reply.as_mut().unwrap().undo = true;
     app.undo = Some(Step {
+        contract: None,
         prov: 0,
         call: Call {
             name: "fixture_undo".into(),

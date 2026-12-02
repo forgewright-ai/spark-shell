@@ -192,7 +192,24 @@ impl ResultPrivacy {
     }
 
     pub fn text_safe(&self, text: &str) -> bool {
-        !self.incomplete && !self.values.iter().any(|v| text.contains(v)) && !result_privacy(None, &Value::String(text.into())).private
+        if self.incomplete || self.values.iter().any(|v| text.contains(v)) || result_privacy(None, &Value::String(text.into())).private {
+            return false;
+        }
+        !text.trim_start().starts_with(['{', '[']) || serde_json::from_str::<Value>(text).map(|value| self.value_safe(&value)).unwrap_or(true)
+    }
+
+    /// Inspect decoded strings, including object keys. Comparing serialized
+    /// JSON would miss a credential containing quotes or backslashes.
+    pub fn value_safe(&self, value: &Value) -> bool {
+        fn safe(privacy: &ResultPrivacy, value: &Value) -> bool {
+            match value {
+                Value::Object(fields) => fields.iter().all(|(key, value)| privacy.text_safe(key) && safe(privacy, value)),
+                Value::Array(values) => values.iter().all(|value| safe(privacy, value)),
+                Value::String(text) => privacy.text_safe(text),
+                _ => privacy.text_safe(&value.to_string()),
+            }
+        }
+        !self.incomplete && !result_privacy(None, value).private && safe(self, value)
     }
 }
 
@@ -639,6 +656,21 @@ mod tests {
 
 #[cfg(test)]
 mod path_tests {
+    #[test]
+    fn echoed_input_credentials_stay_private_after_json_escaping() {
+        let secret = "synthetic-\"quoted\\value";
+        let privacy = result_privacy(Some(&json!({"properties":{"entry":{"format":"password"}}})), &json!({"entry":secret}));
+        for value in [
+            json!({"rows":[{"text":secret}]}),
+            json!({secret:"value"}),
+            json!({"rows":json!({"text":secret}).to_string()}),
+        ] {
+            assert!(!privacy.value_safe(&value));
+            assert!(!privacy.text_safe(&value.to_string()));
+        }
+        assert!(privacy.value_safe(&json!({"rows":[{"text":"safe public status"}]})));
+    }
+
     #[test]
     fn a_result_with_a_long_section_is_read_whole() {
         // a result carries its section's rows: some 240 notes ran the walk out at 4096 values, and every receipt

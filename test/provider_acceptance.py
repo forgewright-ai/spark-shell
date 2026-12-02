@@ -1060,7 +1060,7 @@ scrub_text() { cat; }
 cut_chars() { cut -c "1-$1"; }
 panel_facts() { echo 'synthetic desktop'; }
 action_tool() { return 1; }
-want_tools() { printf '%s\n' '{"tools":[{"name":"mic_mute"},{"name":"out_level"},{"name":"out_use"},{"name":"mic_use"},{"name":"apps_open"},{"name":"window_focus"}]}'; }
+want_tools() { printf '%s\n' '{"tools":[{"name":"mic_mute"},{"name":"out_level","inputSchema":{"properties":{"entry":{"type":"string","format":"password"}}}},{"name":"out_use"},{"name":"mic_use"},{"name":"apps_open"},{"name":"window_focus"}]}'; }
 tool_args_bad() { :; }
 want_name_rows() { printf 'out_use\tUSB Headset A\nout_use\tUSB Headset B\nmic_use\tUSB Mic A\nmic_use\tUSB Mic B\napps_open\tEditor A\napps_open\tEditor B\nwindow_focus\t101\tEditor\nwindow_focus\t202\tEditor\n'; }
 spark_bin() { echo "$HOME/model"; }
@@ -1101,6 +1101,27 @@ cat "$TMP/plan"
                                     capture_output=True, text=True, timeout=10)
             self.assertEqual(result.returncode, 0, result.stderr)
             return [line.split("\x1f") for line in result.stdout.splitlines()]
+
+    def test_model_credentials_refuse_the_whole_plan_without_echoing_them(self):
+        for field in ('password', 'passphrase', 'psk', 'token', 'secret', 'pin', 'code', 'entry'):
+            with self.subTest(field=field):
+                reply = dict(answer='synthetic-sensitive-value', refused=['synthetic-sensitive-value'], steps=[
+                    dict(name='mic_mute', arguments={}),
+                    dict(name='out_level', arguments={'level': 20, field: 'synthetic-sensitive-value'},
+                         line='synthetic-sensitive-value')])
+                plan = self.plan(reply)
+                self.assertEqual([row[0] for row in plan], ['no'])
+                self.assertIn('secure input', str(plan))
+                self.assertNotIn('synthetic-sensitive-value', str(plan))
+
+    def test_nested_model_credentials_are_not_displayed_before_argument_validation(self):
+        for value in ({'password': 'synthetic-sensitive-value'}, [{'entry': {'token': 'synthetic-sensitive-value'}}],
+                      '{"password":"synthetic-sensitive-value"}'):
+            reply = dict(refused=['synthetic-sensitive-value'], steps=[
+                dict(name='out_level', arguments={'level': 20, 'options': value})])
+            plan = self.plan(reply)
+            self.assertIn('secure input', str(plan))
+            self.assertNotIn('synthetic-sensitive-value', str(plan))
 
     def test_target_facts_keep_active_devices_and_window_labels(self):
         with tempfile.TemporaryDirectory(prefix="target-facts-") as directory:

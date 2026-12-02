@@ -34,6 +34,7 @@ impl App {
         };
         let line = format!("sort by {}", by.word());
         self.run(Step {
+            contract: None,
             prov: p,
             call,
             who: Who::Person,
@@ -464,6 +465,7 @@ impl App {
                 let text = call.arguments.get("path").and_then(Value::as_str).map(name_of).unwrap_or_default();
                 let line = self.step_line(p, &call, &text);
                 self.run(Step {
+                    contract: None,
                     prov: p,
                     call,
                     who: Who::Person,
@@ -480,6 +482,7 @@ impl App {
             Action::Ask(call, words) => {
                 let line = self.step_line(p, &call, "");
                 let step = Step {
+                    contract: None,
                     prov: p,
                     call,
                     who: Who::Person,
@@ -1159,6 +1162,7 @@ impl App {
                     Some(call) => {
                         let line = self.step_line(p, &call, "");
                         let step = Step {
+                            contract: None,
                             prov: p,
                             call,
                             who: Who::Person,
@@ -1268,6 +1272,7 @@ impl App {
                 let line = self.step_line(p, &call, &r.text);
                 Transfer {
                     step: Some(Step {
+                        contract: None,
                         prov: p,
                         call,
                         who: Who::Person,

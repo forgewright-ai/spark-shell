@@ -196,6 +196,7 @@ impl App {
             let line = self.step_line(p, &call, name);
             let who = Who::Person;
             return self.run(Step {
+                contract: None,
                 prov: p,
                 call,
                 who,
@@ -259,6 +260,7 @@ impl App {
         let line = self.step_line(t.prov, &call, &t.said);
         self.display.ending = Some(call.clone());
         self.queue.push_front(Step {
+            contract: None,
             prov: t.prov,
             call,
             who: Who::Person,
@@ -324,6 +326,7 @@ mod tests {
             0,
             1,
             Step {
+                contract: None,
                 prov: 0,
                 call: trial.keep.clone(),
                 who: Who::Person,

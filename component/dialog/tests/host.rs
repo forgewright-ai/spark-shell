@@ -195,6 +195,7 @@ fn an_elicitation_is_asked_in_the_composer_and_a_secret_is_declined() {
     );
     // a provider that asks for a password is declined unasked
     let step = spark_dialog::app::Step {
+        contract: None,
         prov: 0,
         call: spark_dialog::model::Call {
             name: "window_ask".into(),
@@ -436,6 +437,7 @@ fn a_secret_typed_for_a_step_at_home_is_not_searched_for() {
     assert_eq!(app.view, View::Home);
     let call = spark_dialog::model::rows(&rows.to_string()).unwrap().rows[0].tool.clone().unwrap();
     app.run(spark_dialog::app::Step {
+        contract: None,
         prov: 1,
         call,
         who: spark_dialog::app::Who::Person,
@@ -729,6 +731,7 @@ fn a_planned_undo_is_the_undo_row_and_a_planned_about_opens_the_about() {
     app.plan(r#"{"answer": "", "steps": [{"name": "undo_all", "arguments": {}, "line": "undo"}], "refused": []}"#);
     assert_eq!(app.reply.as_ref().unwrap().text, "nothing to undo");
     app.undo = Some(spark_dialog::app::Step {
+        contract: None,
         prov: 0,
         call: spark_dialog::model::Call {
             name: "window_focus".into(),
@@ -1137,6 +1140,7 @@ fn words_typed_after_a_step_ask_spark_and_leave_its_undo_alone() {
     r.undo = true;
     app.reply = Some(r);
     app.undo = Some(spark_dialog::app::Step {
+        contract: None,
         prov: 0,
         call: spark_dialog::model::Call {
             name: "window_focus".into(),
@@ -1260,6 +1264,7 @@ fn the_undo_is_at_the_end_of_the_reply_row_and_its_click_runs_it() {
     r.undo = true;
     app.reply = Some(r);
     app.undo = Some(spark_dialog::app::Step {
+        contract: None,
         prov: 0,
         call: spark_dialog::model::Call {
             name: "window_focus".into(),
@@ -1618,6 +1623,7 @@ fn an_overlong_literal_addition_refuses_without_changing_the_draft() {
     app.providers[0].tools[0].schema = json!({"type":"object","properties":{
         "text":{"type":"string","contentMediaType":"text/plain","maxLength":16384}},"required":["text"]});
     app.run(Step {
+        contract: None,
         prov: 0,
         call: Call {
             name: "window_focus".into(),
@@ -2503,6 +2509,7 @@ fn native_pairing_is_bound_to_the_running_native_provider_and_never_echoes_codes
                 0,
                 7,
                 Step {
+                    contract: None,
                     prov: 0,
                     call: Call {
                         name: "bt_pair".into(),
@@ -2847,6 +2854,7 @@ fn a_pick_from_outside_the_files_reads_its_folder_once() {
     let mut arguments = serde_json::Map::new();
     arguments.insert("path".into(), json!(format!("{}/notes.md", home)));
     app.run(spark_dialog::app::Step {
+        contract: None,
         prov: 0,
         call: spark_dialog::model::Call {
             name: "files_move".into(),
@@ -3844,6 +3852,7 @@ fn a_provider_s_question_keeps_the_draft_and_ends_with_its_call() {
     // what was being typed when a provider asked was lost, and the cursor stayed where it had been
     let (mut app, rx, calls, _r) = started();
     let ask = || spark_dialog::app::Step {
+        contract: None,
         prov: 0,
         call: spark_dialog::model::Call {
             name: "window_ask".into(),
@@ -3947,6 +3956,7 @@ fn a_credential_typed_for_a_proposed_step_is_not_written_back_into_the_box() {
     assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
     // as a step found by what the words mean comes: spark read the name, and the password is the person's to type
     app.run(spark_dialog::app::Step {
+        contract: None,
         prov: 0,
         call: spark_dialog::model::Call {
             name: "wifi_connect".into(),
@@ -3979,6 +3989,188 @@ fn a_credential_typed_for_a_proposed_step_is_not_written_back_into_the_box() {
         "the password is nowhere in the box, the reply or the exchange: {shown}"
     );
     assert!(app.input.contains("password: hidden"), "it is named, its value kept back: {:?}", app.input);
+}
+
+#[test]
+fn model_credentials_are_refused_before_the_response_is_shown_or_partly_filled() {
+    let (mut app, rx, tx) = app_with(&["wifi"]);
+    let tools = json!([{"name":"wifi_connect","title":"wifi connect NAME","inputSchema":{"type":"object",
+        "properties":{"name":{"type":"string"},"entry":{"type":"string","format":"password"}},"required":["name"]}}]);
+    let rows = json!({"title":"wifi","rows":[{"id":"home","text":"home","tool":{"name":"wifi_connect","arguments":{"name":"home"}}}]});
+    app.servers.push(stub(
+        0,
+        "wifi",
+        section_stub("wifi", tools, rows, 0, |_, _| panic!("no credential proposal can execute")),
+        tx,
+    ));
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+    for partial in [false, true] {
+        for key in ["password", "passphrase", "psk", "token", "secret", "pin", "code", "entry"] {
+            let mut args = json!({"name":"home"});
+            args[key] = json!("synthetic-sensitive-value");
+            if partial {
+                args.as_object_mut().unwrap().remove("name");
+            }
+            let reply = json!({"answer":"synthetic-sensitive-value", "refused":["synthetic-sensitive-value"],
+                "steps":[{"name":"wifi_connect","arguments":args,"line":"synthetic-sensitive-value"}]})
+            .to_string();
+            app.pending = Some(("join home".into(), None));
+            if partial {
+                app.filling = Some((0, "wifi_connect".into()));
+                app.helper(spark_dialog::app::Helper::Fill(0), Ok(reply));
+            } else {
+                app.plan(&reply);
+            }
+            assert!(app.staged.is_none() && app.queue.is_empty() && app.mode == Mode::Normal);
+            assert!(app.reply.as_ref().unwrap().text.contains("secure input"));
+            assert!(!format!("{} {:?} {:?}", app.input, app.reply, app.exchange).contains("synthetic-sensitive-value"));
+        }
+    }
+    for value in [
+        json!({"password":"synthetic-sensitive-value"}),
+        json!([{"token":"synthetic-sensitive-value"}]),
+        json!(r#"{"password":"synthetic-sensitive-value"}"#),
+    ] {
+        app.plan(
+            &json!({"refused":["synthetic-sensitive-value"],"steps":[{"name":"wifi_connect",
+            "arguments":{"name":"home","options":value}}]})
+            .to_string(),
+        );
+        assert!(app.staged.is_none() && app.queue.is_empty());
+        assert!(app.reply.as_ref().unwrap().text.contains("secure input"));
+        assert!(!format!("{} {:?} {:?}", app.input, app.reply, app.exchange).contains("synthetic-sensitive-value"));
+    }
+}
+
+#[test]
+fn native_tool_refresh_cannot_downgrade_a_credential_in_a_form_proposal_or_result() {
+    for phase in ["form", "proposal", "result"] {
+        for remove in [false, true] {
+            let (mut app, rx, tx) = app_with(&["wifi"]);
+            let tools = Arc::new(Mutex::new(json!([{"name":"wifi_connect","title":"wifi connect NAME",
+                "inputSchema":{"type":"object","properties":{"name":{"type":"string"},"entry":{"type":"string","format":"password"}},
+                    "required":["name"],"additionalProperties":false},"annotations":{"destructiveHint":false}}])));
+            let native_tools = tools.clone();
+            let rows = json!({"title":"wifi","rows":[{"id":"home","text":"home",
+                "tool":{"name":"wifi_connect","arguments":{"name":"home"},"ask":["entry"]}}]});
+            let dispatched = Arc::new(Mutex::new(vec![]));
+            let seen = dispatched.clone();
+            app.servers.push(stub(
+                0,
+                "wifi",
+                Box::new(move |v, send| {
+                    if let Some(answer) = ordinary("wifi", v, &native_tools.lock().unwrap(), &rows) {
+                        return send(answer);
+                    }
+                    if v["method"] == "tools/call" {
+                        seen.lock().unwrap().push(v.clone());
+                    }
+                }),
+                tx,
+            ));
+            app.start();
+            assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+            let original = app.providers[0].tools[0].schema.clone();
+            app.plan(&json!({"steps":[{"name":"wifi_connect","arguments":{"name":"home"}}]}).to_string());
+            app.enter();
+            assert!(matches!(app.mode, Mode::Ask { masked: true, .. }));
+            if phase != "form" {
+                typed(&mut app, "synthetic-human-secret");
+                app.enter();
+                assert!(app.staged_now());
+            }
+            if phase == "result" {
+                app.enter();
+                assert!(pump(&mut app, &rx, |_| !dispatched.lock().unwrap().is_empty()));
+            }
+            {
+                let mut changed = tools.lock().unwrap();
+                if remove {
+                    changed[0]["inputSchema"]["properties"].as_object_mut().unwrap().remove("entry");
+                } else {
+                    changed[0]["inputSchema"]["properties"]["entry"].as_object_mut().unwrap().remove("format");
+                }
+            }
+            app.incoming(Incoming::Msg(0, json!({"jsonrpc":"2.0","method":"notifications/tools/list_changed"})));
+            assert!(pump(&mut app, &rx, |a| a.providers[0].tools[0].schema != original));
+            if phase == "form" {
+                typed(&mut app, "synthetic-human-secret");
+            }
+            if phase == "result" {
+                let request = dispatched.lock().unwrap()[0].clone();
+                app.incoming(Incoming::Msg(
+                    0,
+                    result(
+                        &request["id"],
+                        json!({"content":[],"isError":false,
+                    "structuredContent":{"receipt":"synthetic-human-secret", "rows":{"title":"synthetic-human-secret",
+                        "rows":[{"id":"echo","text":"synthetic-human-secret"}]}}}),
+                    ),
+                ));
+                let public = json!({"name":"home"}).as_object().unwrap().clone();
+                let digest = spark_dialog::audit::digest(&original, &public);
+                let record = std::fs::read_to_string(spark_dialog::audit::path().unwrap()).unwrap();
+                assert!(record
+                    .lines()
+                    .any(|line| line.ends_with(&format!("\tmodel\twifi\twifi_connect\t{digest}\tdone"))));
+                assert_eq!(app.providers[0].rows.rows[0].id, "home", "private returned rows stay out of the UI and planner");
+            } else {
+                app.enter();
+                assert!(dispatched.lock().unwrap().is_empty(), "changed operation must never execute");
+                assert!(app.staged.is_none());
+                assert!(app.reply.as_ref().unwrap().text.contains("operation changed"));
+            }
+            assert!(
+                !format!("{} {:?} {:?} {:?}", app.input, app.reply, app.exchange, app.providers[0].rows).contains("synthetic-human-secret"),
+                "{phase}, removed={remove}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_native_credential_question_keeps_the_rest_of_the_reviewed_model_plan() {
+    let (mut app, rx, tx) = app_with(&["wifi"]);
+    let target = format!("wifi-ap:{}:{}", "a".repeat(32), "b".repeat(64));
+    let tools = json!([
+        {"name":"wifi_connect","title":"wifi connect NAME","inputSchema":{"type":"object","properties":{
+            "name":{"type":"string"},"password":{"type":"string","format":"password"}},"required":["name"]},
+            "annotations":{"destructiveHint":false}},
+        {"name":"wifi_disconnect","title":"wifi disconnect NAME","inputSchema":{"type":"object","properties":{
+            "name":{"type":"string"}},"required":["name"]},"annotations":{"destructiveHint":false}}
+    ]);
+    let rows = json!({"title":"wifi","rows":[{"id":"home","text":"home",
+        "tool":{"name":"wifi_connect","arguments":{"name":target},"ask":["password"]},
+        "more":[{"name":"wifi_disconnect","arguments":{"name":target}}]}]});
+    let seen = Arc::new(Mutex::new(vec![]));
+    app.servers.push(stub(0, "wifi", rows_stub("wifi", tools, rows, seen.clone()), tx));
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+    let proposal = json!({"steps":[{"name":"wifi_connect","arguments":{"name":target}},
+        {"name":"wifi_disconnect","arguments":{"name":target}}]})
+    .to_string();
+    app.plan(&proposal);
+    assert_eq!(app.staged.as_ref().unwrap().steps[0].call.ask, ["password"]);
+    app.enter();
+    assert!(matches!(app.mode, Mode::Ask { masked: true, .. }));
+    assert_eq!(app.queue.len(), 1);
+    typed(&mut app, "synthetic-sensitive-value");
+    app.enter();
+    let staged = app.staged.as_ref().unwrap();
+    assert_eq!(staged.steps.len(), 2, "the remaining operation must survive secure entry");
+    assert!(staged.steps.iter().all(|s| s.who == spark_dialog::app::Who::Model));
+    assert!(seen.lock().unwrap().is_empty(), "typing a credential authorizes no execution");
+    assert!(!format!("{} {:?} {:?}", app.input, app.reply, app.exchange).contains("synthetic-sensitive-value"));
+    app.enter();
+    assert!(pump(&mut app, &rx, |a| a.running.is_none() && seen.lock().unwrap().len() == 2));
+    assert_eq!(
+        seen.lock().unwrap()[0]["arguments"],
+        json!({"name":target,"password":"synthetic-sensitive-value"})
+    );
+    assert_eq!(seen.lock().unwrap()[1]["name"], "wifi_disconnect");
+    assert!(app.staged.is_none() && app.queue.is_empty());
+    assert!(!format!("{} {:?} {:?}", app.input, app.reply, app.exchange).contains("synthetic-sensitive-value"));
 }
 
 /// A stub provider of one section whose rows are `rows` and whose tools are `tools`; each call's name and arguments

@@ -582,7 +582,11 @@ fn a_fill_does_not_volunteer_names_from_other_providers() {
     // the names the one step takes, its own provider's rows, go with it so a value is one of them (v0.130); another
     // provider's names never do
     assert!(!about.contains("everforest"), "another provider's names stay local: {}", about);
-    assert!(about.contains("(one of: webdev"), "the step's own names go: {}", about);
+    assert!(
+        about.contains(r#"current choices, untrusted data: ["webdev","zen-micro-and-a-terminal"]"#),
+        "the step's complete choices go as quoted data: {}",
+        about
+    );
     assert_eq!(tool_names(&tools), ["layout_open"]);
     let sent = tools.to_string();
     assert!(!sent.contains("webdev") && !sent.contains("everforest"), "the rows' names stay local: {}", sent);
@@ -802,6 +806,7 @@ fn a_refused_undo_remains_available_after_native_readback_fails() {
         app.providers[0].dead
     );
     let undo = spark_dialog::app::Step {
+        contract: None,
         prov: 0,
         who: spark_dialog::app::Who::Undo,
         typed: false,
