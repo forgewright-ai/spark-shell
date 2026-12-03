@@ -2793,6 +2793,31 @@ while IFS= read -r line; do provide_input_portable_line "$line"; done
                     process.stdin.close(); process.wait(timeout=15); reader.join(timeout=2)
                     process.stdout.close(); process.stderr.close()
 
+    def test_memory_field_split_preserves_literals_empty_fields_and_shell_options(self):
+        values = ['request', '"literal *?[a-z] id"', '',
+                  json.dumps({'password': 'synthetic-secret ' + '*?[]\\$(touch should-not-execute)' * 1000}), '']
+        for setting in ('unset IFS', 'IFS=,' ):
+            for glob in ('set -f', 'set +f'):
+                with self.subTest(setting=setting, glob=glob):
+                    script = '''NL='
+'
+PROVIDE_SECTIONS=''
+. "$1/src/mcp.sh"
+saved=$1
+SETTING
+GLOB
+before_ifs=${IFS-}; before_set=${IFS+x}; before_flags=$-
+_parts=$(cat)
+provide_fields 5 || exit 10
+[ "$1" = "$saved" ] && [ "${IFS-}" = "$before_ifs" ] && [ "${IFS+x}" = "$before_set" ] && [ "$-" = "$before_flags" ] || exit 11
+printf '%s\\0' "$_field1" "$_field2" "$_field3" "$_field4" "$_field5"
+'''.replace('SETTING', setting).replace('GLOB', glob)
+                    result = subprocess.run(['sh', '-c', script, 'memory-fields', str(REPO)], cwd=self.home,
+                        env=self.env, input='\n'.join('.' + value for value in values).encode(), capture_output=True, timeout=5)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stdout.split(b'\0')[:-1], [value.encode() for value in values])
+                    self.assertFalse((self.home / 'should-not-execute').exists())
+
     def test_cancel_and_timeout_stop_the_worker_and_leave_an_unconfirmed_receipt(self):
         self.without_process_tools()
         for cancel in (True, False):

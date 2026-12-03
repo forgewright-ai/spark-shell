@@ -157,22 +157,34 @@ provide_fresh() {   # the settings read again once another process wrote them: a
     : > "$TMP/config.mark"
     for _k in $THEME_KEYS; do unset "$_k"; done; config_load; theme_load
 }
+provide_fields() {   # COUNT: split jq's dot-prefixed, newline-free fields in memory
+    _fields_count=$1; _fields_ifs=${IFS-}; _fields_isset=${IFS+x}; _fields_glob=''
+    case $- in *f*) ;; *) _fields_glob=1; set -f ;; esac
+    IFS=$NL
+    # The prefix keeps empty fields; disabled globbing keeps native JSON
+    # literal. Repeated longest-pattern removal is quadratic on Apple's sh.
+    # shellcheck disable=SC2086
+    set -- $_parts
+    if [ -n "$_fields_isset" ]; then IFS=$_fields_ifs; else unset IFS; fi
+    [ -z "$_fields_glob" ] || set +f
+    [ "$#" = "$_fields_count" ] || return 1
+    _field1=${1#.}; _field2=${2#.}; _field3=${3#.}
+    _field4=${4-}; _field4=${_field4#.}; _field5=${5-}; _field5=${_field5#.}
+    _parts=''
+}
 provide_one() {   # provide_one LINE -- one JSON-RPC message
     _call_key=${2:-none}
     [ "${#1}" -le "$PROVIDE_LINE_MAX" ] || { rpc_error null -32600 "a message is $PROVIDE_LINE_MAX bytes at most"; return 0; }
     # a line each: compact JSON holds no newline, controls become spaces
-    _parts=$(printf '%s' "$1" | jq -r 'if type != "object" or .jsonrpc != "2.0" or (has("method") and (.method | type) != "string") or (has("params") and (.params | type) != "object") or (has("id") and (.id | if type == "string" then false elif type == "number" then (. != floor or . > 9007199254740991 or . < -9007199254740991) else true end)) then "bad", "null", "", "{}", "{}"
+    _parts=$(printf '%s' "$1" | jq -r '(if type != "object" or .jsonrpc != "2.0" or (has("method") and (.method | type) != "string") or (has("params") and (.params | type) != "object") or (has("id") and (.id | if type == "string" then false elif type == "number" then (. != floor or . > 9007199254740991 or . < -9007199254740991) else true end)) then "bad", "null", "", "{}", "{}"
         else (if (has("method") | not) then "answer" elif has("id") then "request" else "note" end),
-            (.id | if type == "number" then floor else . end | tojson), (.method // "" | tostring | gsub("[\u0000-\u001f]"; " ")), (.params // {} | tojson), (.result // {} | tojson) end' 2>/dev/null) \
+            (.id | if type == "number" then floor else . end | tojson), (.method // "" | tostring | gsub("[\u0000-\u001f]"; " ")), (.params // {} | tojson), (.result // {} | tojson) end) | "." + .' 2>/dev/null) \
         || { rpc_error null -32700 "not JSON"; return 0; }
     # Some supported shells back here-documents with unlinked disk files.
     # Split these compact JSON fields in memory, including private forms.
-    _parts=$_parts$NL
-    _kind=${_parts%%"$NL"*}; _parts=${_parts#*"$NL"}
-    _id=${_parts%%"$NL"*}; _parts=${_parts#*"$NL"}
-    _method=${_parts%%"$NL"*}; _parts=${_parts#*"$NL"}
-    _params=${_parts%%"$NL"*}; _parts=${_parts#*"$NL"}
-    _result=${_parts%%"$NL"*}; _parts=''
+    provide_fields 5 || { rpc_error null -32600 'the request fields are incomplete'; return 0; }
+    _kind=$_field1; _id=$_field2; _method=$_field3; _params=$_field4; _result=$_field5
+    unset _field1 _field2 _field3 _field4 _field5
     case $_kind in
         request) ;;
         answer)   # the one question asked: roots
@@ -439,12 +451,11 @@ provide_call() {   # provide_call ID PARAMS -- a tool call: the arguments checke
     # a line each: compact JSON holds no newline
     _parts=$(printf '%s' "$2" | jq -er 'select(type == "object" and (.name | type == "string") and ((if has("arguments") then .arguments else {} end) | type == "object")
         and (._meta.progressToken == null or (._meta.progressToken | type == "string" or type == "number")))
-        | (.name | gsub("[\u0000-\u001f]"; " ")), (.arguments // {} | tojson), (._meta.progressToken // "" | if . == "" then "" else tojson end)' 2>/dev/null) \
+        | ((.name | gsub("[\u0000-\u001f]"; " ")), (.arguments // {} | tojson), (._meta.progressToken // "" | if . == "" then "" else tojson end)) | "." + .' 2>/dev/null) \
         || { rpc_error "$1" -32602 'tools/call needs a name, object arguments and a string or number progress token'; return 0; }
-    _parts=$_parts$NL
-    _name=${_parts%%"$NL"*}; _parts=${_parts#*"$NL"}
-    _args=${_parts%%"$NL"*}; _parts=${_parts#*"$NL"}
-    _tok=${_parts%%"$NL"*}; _parts=''
+    provide_fields 3 || { rpc_error "$1" -32602 'the tool fields are incomplete'; return 0; }
+    _name=$_field1; _args=$_field2; _tok=$_field3
+    unset _field1 _field2 _field3 _field4 _field5
     case $_name in *[!a-z0-9_]*|[!a-z]*|'') rpc_error "$1" -32602 "no tool by that name"; return 0 ;; esac
     WIN_LABELS_READ=''   # each call reads the windows anew
     { tool_spec "$_name" && [ "$_ts" = "$sec" ]; } || { rpc_error "$1" -32602 "no tool $_name in $sec"; return 0; }
