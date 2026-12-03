@@ -533,9 +533,11 @@ def main():
                 argv += ["-m", m]
             subprocess.run(argv, env=env, capture_output=True, timeout=10)
 
-        def pad_keys():   # the pad's word on its keyboard: (screen, window) while it has it, else None
+        def pad_keys(ready=False):   # intent and native acknowledgement from the same atomic snapshot
             state = runtime / "spark-shell-winpad.state"
             lines = state.read_text().splitlines() if state.exists() else []
+            if ready and "keyboard 1" not in lines:
+                return None
             words = next((line.split() for line in lines if line.startswith("keys ")), [])
             return (words[1], int(words[2])) if len(words) == 4 else None
 
@@ -577,14 +579,14 @@ def main():
         ok(settle(lambda: at(a, "top left quarter", "6")), "Super+Ctrl+Up through sway's binding: the left half to its top left quarter (v0.175)", rect(node(a)))
         if pad:
             press("logo", "ctrl", "Left")
-            ok(settle(lambda: parked(a) and pad_keys() == ("HEADLESS-1", a) and focused() is None),
+            ok(settle(lambda: parked(a) and pad_keys(ready=True) == ("HEADLESS-1", a) and focused() is None),
                "Super+Ctrl+Left, the pad at the left: the quarter goes to the pad in one press, its entry has the keyboard and no window does (v0.175)",
                (workspace_of(a).get("name"), pad_keys(), focused()))
             press("logo", "ctrl", "Right")
             ok(settle(lambda: not parked(a) and focused() == a and pad_keys() is None and at(a, "top left quarter", "6")),
                "Super+Ctrl+Right, away from the pad: the window back at its quarter with the keyboard (v0.175)", (pad_keys(), focused(), rect(node(a))))
             press("logo", "ctrl", "Left")
-            settle(lambda: parked(a) and pad_keys() is not None)
+            wait_for(lambda: parked(a) and pad_keys(ready=True) == ("HEADLESS-1", a), "the pad's native keyboard before Escape")
             press("Escape")
             ok(settle(lambda: parked(a) and pad_keys() is None and focused() == b),
                "Esc on the pad: the keyboard to the window in sight, the minimized one stays on the pad (v0.175)", (pad_keys(), focused()))
@@ -594,16 +596,16 @@ def main():
         ok(settle(lambda: at(b, "bottom left quarter", "6") and focused() == b), "Super+Ctrl+Down: the left half to its bottom left quarter (v0.175)", rect(node(b)))
         if pad:
             press("logo", "ctrl", "Left")
-            settle(lambda: parked(b) and pad_keys() == ("HEADLESS-1", b))
+            wait_for(lambda: parked(b) and pad_keys(ready=True) == ("HEADLESS-1", b), "the native keyboard with every window minimized")
             press("Escape")
             time.sleep(1)
-            ok(parked(a) and parked(b) and pad_keys() == ("HEADLESS-1", b),
+            ok(parked(a) and parked(b) and pad_keys(ready=True) == ("HEADLESS-1", b),
                "every window on the pad: Esc leaves the keyboard on it, the newest picked (v0.175)", (pad_keys(), focused()))
             press("Return")
             ok(settle(lambda: not parked(b) and parked(a) and focused() == b and at(b, "bottom left quarter", "6")),
                "Enter on the picked entry: that window back at its place with the keyboard, the older one stays (v0.175)", (pad_keys(), focused(), rect(node(b))))
             press("logo", "minus")
-            if not settle(lambda: pad_keys() is not None and focused() is None):
+            if not settle(lambda: pad_keys(ready=True) == ("HEADLESS-1", a) and focused() is None):
                 raise AssertionError("the pad did not take the native keyboard: %r" % ((pad_keys(), focused()),))
             r = node(b)["rect"]
             click(r["x"] + r["width"] // 2, r["y"] + r["height"] // 2)
@@ -619,7 +621,7 @@ def main():
             ok(at(b, "left half", "6") and parked(a), "Super+Ctrl+Up held a second: one step, the quarter to its half, no repeat (v0.175)", rect(node(b)))
             press("logo", "ctrl", "Left", hold=1200)
             time.sleep(0.8)
-            ok(parked(b) and parked(a) and pad_keys() == ("HEADLESS-1", b),
+            ok(parked(b) and parked(a) and pad_keys(ready=True) == ("HEADLESS-1", b),
                "Super+Ctrl+Left held across the pad taking the keyboard: one step, the half to the pad, nothing brought back (v0.175)", (pad_keys(), focused()))
             press("Return")
             settle(lambda: not parked(b))
@@ -692,7 +694,7 @@ def main():
             press("logo", "ctrl", "Left")
             settle(lambda: at(d, "left half", there()))
             press("logo", "ctrl", "Left")
-            settle(lambda: parked(d) and pad_keys() == ("HEADLESS-1", d))
+            wait_for(lambda: parked(d) and pad_keys(ready=True) == ("HEADLESS-1", d), "the pad's native keyboard before the double arrow")
             press("logo", "ctrl", "Right", twice=True)
             ok(settle(lambda: not parked(d) and screen_of(d) == second and focused() == d and pad_keys() is None and at(d, "left half", there())),
                "the pad's entry and Super+Ctrl+Right twice quickly: the window back on the screen at the right, at its place, with the keyboard (v0.175)",

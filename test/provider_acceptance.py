@@ -2551,12 +2551,20 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
                     args = Path(f'/proc/{child}/cmdline').read_bytes().replace(b'\0', b' ').decode(errors='replace')
                     if command in args:
                         matches.append(int(child))
-                except FileNotFoundError:
+                except (FileNotFoundError, ProcessLookupError):
                     pass   # a short-lived sibling may have ended
             return matches
         children = subprocess.check_output(['ps', '-eo', 'pid=,ppid=,args='], text=True)
         return [int(parts[0]) for line in children.splitlines()
                 if len(parts := line.split(None, 2)) == 3 and parts[1] == str(pid) and command in parts[2]]
+
+    def test_child_discovery_survives_native_process_exit(self):
+        with patch('sys.platform', 'linux'), patch.object(Path, 'read_text', return_value='11 12 13'):
+            with patch.object(Path, 'read_bytes', side_effect=[FileNotFoundError(), ProcessLookupError(), b'python3\0lib/mcp_input.py\0']):
+                self.assertEqual(self.children_matching(10, 'lib/mcp_input.py'), [13])
+            with patch.object(Path, 'read_bytes', side_effect=PermissionError()):
+                with self.assertRaises(PermissionError):
+                    self.children_matching(10, 'lib/mcp_input.py')
 
     def test_a_killed_input_reader_closes_subscriptions_and_the_provider(self):
         self.without_process_tools()
