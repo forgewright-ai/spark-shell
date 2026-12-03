@@ -256,7 +256,8 @@ class Mixer:
             if cleanup_failed and not failed:
                 raise Failed('the native ALSA mixer lock release could not be confirmed')
 
-    def change(self, before, field, values, check=lambda: None):
+    def change(self, before, field, values, check=lambda: None,
+               before_write=lambda: None, verified=lambda state, complete: None, on_dispatch=lambda: None):
         group = before['group']
         if field not in ('volume', 'switch') or not group[field] or not group['active'] or not group['channels']:
             raise Failed('the native mixer does not support that operation')
@@ -270,22 +271,95 @@ class Mixer:
             check()
             if self.inspect(direction, key) != before:
                 raise Failed('the ALSA mixer changed before apply; preserve its current values')
+            if before[field] == values:
+                verified(before, True)
+                return before
             native_direction = 'playback' if direction == 'out' else 'capture'
             prefix = 'snd_mixer_selem_set_' + native_direction + '_' + field
-            element = self.elements[key]
-            if len(set(values)) == 1:
+            expected = before
+            writes = [(prefix + '_all', [values[0]])] if len(set(values)) == 1 else [
+                (prefix, [channel, value]) for channel, value in zip(group['channels'], values)]
+            for function, arguments in writes:
                 check()
-                checked(getattr(self.native, prefix + '_all')(element, values[0]))
-            else:
-                for channel, value in zip(group['channels'], values):
-                    check()
-                    self.card.events()
-                    if any(self.card.info(c['id']) != c for c in group['controls']):
-                        raise Failed('the native mixer changed during apply')
-                    checked(getattr(self.native, prefix)(element, channel, value))
+                self.card.events()
+                if any(self.card.info(c['id']) != c for c in group['controls']):
+                    raise Failed('the native mixer changed during apply')
+                before_write()
+                check()  # durable intent can consume the remaining deadline
+                if self.inspect(direction, key) != expected:
+                    raise Failed('the ALSA mixer changed while recording intent')
+                check()
+                on_dispatch()
+                checked(getattr(self.native, function)(self.elements[key], *arguments))
+                # Cancellation is not suppressed to obtain a favorable result.
+                # A lost readback leaves dispatch intent without an after-state.
+                check()
+                after = self.inspect(direction, key)
+                check()
+                if after['group'] != group:
+                    raise Failed('the native mixer changed during verification')
+                verified(after, False)
+                expected = after
+            check()
             after = self.inspect(direction, key)
+            check()
+            if after != expected:
+                raise Failed('the native mixer changed before completion')
             if after['group'] != group or after[field] != values:
                 raise Failed('the native ALSA mixer did not confirm the requested values')
+            verified(after, True)
+            return after
+
+    def restore(self, current, original, applied, owned, check=lambda: None,
+                before_write=lambda: None, verified=lambda state, complete: None, on_dispatch=lambda: None):
+        """Undo only verified raw changes, preserving other native values.
+
+        `owned` is recorded during apply and never widened by recovery. Raw
+        writes avoid replaying simple setters that also rewrite shared enums.
+        """
+        group = current['group']
+        if original['group'] != group or applied['group'] != group:
+            raise Failed('the ALSA recovery target changed')
+        controls = group['controls']
+        if (not isinstance(owned, list) or any(type(n) is not int or not 0 <= n < len(controls) for n in owned)
+                or owned != sorted(set(owned))):
+            raise Failed('the ALSA recovery ownership is invalid')
+        for offset in owned:
+            self.card.validate_values(controls[offset], original['raw'][offset])
+            if current['raw'][offset] != applied['raw'][offset]:
+                raise Failed('the changed ALSA control was edited again; preserve it')
+        key, direction = (group['name'], group['index']), group['direction']
+        with self.locked(group):
+            check()
+            if self.inspect(direction, key) != current:
+                raise Failed('the ALSA mixer changed before recovery')
+            after = current
+            expected = {n: list(applied['raw'][n]) for n in owned}
+            for offset in owned:
+                check()
+                wanted = original['raw'][offset]
+                if after['raw'][offset] == wanted:
+                    continue
+                before_write()
+                check()
+                observed = self.inspect(direction, key)
+                if observed['group'] != group or any(observed['raw'][n] != expected[n] for n in owned):
+                    raise Failed('the changed ALSA controls were edited before recovery')
+                check()
+                self.card.write_locked(controls[offset], expected[offset], wanted, check, on_dispatch)
+                expected[offset] = list(wanted)
+                check()
+                after = self.inspect(direction, key)
+                check()
+                if after['group'] != group or any(after['raw'][n] != expected[n] for n in owned):
+                    raise Failed('native ALSA recovery could not be confirmed')
+                verified(after, False)
+            check()
+            after = self.inspect(direction, key)
+            check()
+            if after['group'] != group or any(after['raw'][n] != original['raw'][n] for n in owned):
+                raise Failed('native ALSA recovery changed before completion')
+            verified(after, True)
             return after
 
     def release(self, _):

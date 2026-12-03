@@ -19,6 +19,7 @@ import uuid
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
 import sound_alsa as adapter
 from sound_alsa_mixer import Mixer
+from sound_alsa_recovery import Receipt
 
 
 def refused(operation):
@@ -84,22 +85,28 @@ def mixer_checks(first, other):
     # The second native channel write is cancelled. The first is observable;
     # no success or automatic rollback is inferred for this partial operation.
     before = mixer.inspect('out', ('Spark Mix', 0))
-    checks = 0
+    checkpoints = []
     def interrupted():
-        nonlocal checks
-        checks += 1
-        if checks == 3:
+        if checkpoints:
             raise TimeoutError('fixture cancellation between native writes')
     try:
-        mixer.change(before, 'volume', [17, 29], interrupted)
+        mixer.change(before, 'volume', [17, 29], interrupted,
+                     verified=lambda state, complete: checkpoints.append((state, complete)))
     except TimeoutError:
         pass
     else:
         raise AssertionError('the cancellation was ignored')
     partial = mixer.inspect('out', ('Spark Mix', 0))
     assert partial['volume'] == [17, 66]
-    after = mixer.change(partial, 'volume', before['volume'])
-    assert after == before
+    assert checkpoints == [(partial, False)]
+    owned = [n for n, (a, b) in enumerate(zip(before['raw'], partial['raw'])) if a != b]
+    switch = next(c for c in other.controls() if c['id']['numid'] == ids['Spark Mix Playback Switch'])
+    other.write(switch, other.read(switch), [1, 1])
+    current = mixer.inspect('out', ('Spark Mix', 0))
+    after = mixer.restore(current, before, partial, owned)
+    assert after['volume'] == before['volume'] and after['switch'] == [1, 1]
+    assert other.read(switch) == [1, 1]  # unrelated external mute survived raw undo
+    refused(lambda: mixer.restore(after, before, partial, owned))
 
     source = next(c for c in other.controls() if c['id']['numid'] == ids['Capture Source'])
     other.write(source, other.read(source), [1, 1])
@@ -109,6 +116,49 @@ def mixer_checks(first, other):
     assert active['switch'] == [1, 1] and first.read(first.info(source['id'])) == [0, 0]
     refused(lambda: mixer.change(line, 'switch', [1, 1]))
     assert first.read(first.info(source['id'])) == [0, 0]
+
+    # Recover a shared-source selection without replaying a semantic switch.
+    # An external edit to this group's unchanged volume is preserved too.
+    mic_volume = next(c for c in other.controls() if c['id']['numid'] == ids['Spark Mic Capture Volume'])
+    other.write(mic_volume, other.read(mic_volume), [44, 55])
+    current = mixer.inspect('mic', ('Spark Mic', 0))
+    owned = [n for n, (a, b) in enumerate(zip(mic['raw'], active['raw'])) if a != b]
+    assert len(owned) == 2
+    checkpoints = []
+    try:
+        mixer.restore(current, mic, active, owned, interrupted,
+                      verified=lambda state, complete: checkpoints.append((state, complete)))
+    except TimeoutError:
+        pass
+    else:
+        raise AssertionError('the restore cancellation was ignored')
+    partial = mixer.inspect('mic', ('Spark Mic', 0))
+    assert checkpoints == [(partial, False)]
+    restored = mixer.restore(partial, mic, partial, owned)
+    assert restored['volume'] == [44, 55] and other.read(source) == [1, 1]
+    for n in owned:
+        assert restored['raw'][n] == mic['raw'][n]
+    assert other.read(mic_volume) == [44, 55]
+    print('PASS: verified checkpoints and interrupted raw recovery preserve unrelated controls and shared sources', flush=True)
+
+    with tempfile.TemporaryDirectory(prefix='spark-alsa-recovery-') as folder:
+        receipt = Receipt(folder)
+        target = {'backend': 'alsa', 'card': first.identity, 'observer': first.epoch}
+        before = mixer.inspect('mic', ('Spark Mic', 0))
+        receipt.apply(mixer, target, before, 'volume', [77, 78])
+        persisted = Receipt(folder, receipt.token)
+        assert persisted.record['status'] == 'succeeded'
+        assert len(persisted.record['native']['owned']) == 1
+        mic_switch = next(c for c in other.controls() if c['id']['numid'] == ids['Spark Mic Capture Switch'])
+        other.write(mic_switch, other.read(mic_switch), [1, 1])
+        persisted.restore(mixer, target, mixer.inspect('mic', ('Spark Mic', 0)))
+        assert other.read(mic_volume) == [44, 55] and other.read(mic_switch) == [1, 1]
+        assert other.read(source) == [1, 1]
+        consumed = Receipt(folder, receipt.token)
+        assert consumed.record['native']['phase'] == 'restored'
+        consumed.restore(mixer, target, mixer.inspect('mic', ('Spark Mic', 0)))
+        assert other.read(mic_volume) == [44, 55] and other.read(mic_switch) == [1, 1]
+    print('PASS: durable native receipt, external-edit preservation and consumed recovery replay', flush=True)
 
     # Native INFO/ADD/REMOVE observation survives repeated mixer reloads.
     before = mixer.inspect('out', ('Spark Mix', 0))
