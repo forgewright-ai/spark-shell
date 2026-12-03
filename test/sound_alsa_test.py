@@ -1,17 +1,28 @@
 #!/usr/bin/env python3
 """ALSA lifetime guards without opening any system audio device."""
 from contextlib import contextmanager
+import ctypes as C
+import ctypes.util
 import errno
 import importlib.util
+import json
+import os
 from pathlib import Path
 import subprocess
+import sys
+import tempfile
 import unittest
+from unittest import skipUnless
 from unittest.mock import patch
 from types import SimpleNamespace
 
 spec = importlib.util.spec_from_file_location('sound_alsa', Path(__file__).resolve().parents[1] / 'lib/sound_alsa.py')
 adapter = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(adapter)
+with patch.dict(sys.modules, {'sound_alsa': adapter}):
+    mixer_spec = importlib.util.spec_from_file_location('sound_alsa_mixer', Path(__file__).resolve().parents[1] / 'lib/sound_alsa_mixer.py')
+    mixer = importlib.util.module_from_spec(mixer_spec)
+    mixer_spec.loader.exec_module(mixer)
 
 
 class Native:
@@ -142,6 +153,107 @@ class Contracts(unittest.TestCase):
         with self.assertRaises(adapter.Failed):
             self.card.write(control, [0], [1])
         self.assertEqual(self.native.unlocked, 1)
+
+    def test_interrupted_lock_grant_is_released_by_raw_and_simple_operations(self):
+        control = {'id': {}, 'type': 1, 'count': 1, 'writable': True, 'inactive': False}
+        self.card.check = lambda: None
+        self.card.info = lambda _: control
+        original = KeyboardInterrupt()
+        def lock(*_):
+            raise original  # the kernel granted it immediately before this signal
+        self.native.elem_lock = lock
+        simple = object.__new__(mixer.Mixer)
+        simple.card = self.card
+        def group_lock():
+            with simple.locked({'controls': [control]}):
+                self.fail('an interrupted acquisition must not dispatch')
+        for operation in (lambda: self.card.write(control, [0], [1]), group_lock):
+            with self.assertRaises(KeyboardInterrupt) as raised:
+                operation()
+            self.assertIs(raised.exception, original)
+        self.assertEqual(self.native.unlocked, 2)
+
+    def test_consumed_hctl_is_not_closed_twice_after_interrupted_attachment(self):
+        for attached in (False, True):
+            closed, original = [], KeyboardInterrupt()
+            state = {'attached': False}
+            def allocate(destination, *_):
+                C.cast(destination, C.POINTER(C.c_void_p))[0] = 200
+                return 0
+            def attach(*_):
+                state['attached'] = attached
+                if not attached:
+                    closed.append(200)
+                raise original
+            def close_mixer(*_):
+                if state['attached']:
+                    closed.append(200)
+                raise TimeoutError('cleanup interrupted after native close')
+            native = SimpleNamespace(snd_mixer_open=allocate, snd_hctl_open_ctl=allocate,
+                snd_hctl_ctl=lambda _: 300, snd_mixer_attach_hctl=attach,
+                snd_mixer_close=close_mixer, snd_hctl_close=lambda _: closed.append(200))
+            card = SimpleNamespace(handle=C.c_void_p(300), observed=True, library=SimpleNamespace(lib=native))
+            with patch.object(mixer, 'declare'), self.assertRaises(KeyboardInterrupt) as raised:
+                mixer.Mixer(card)
+            self.assertIs(raised.exception, original)
+            self.assertEqual(closed, [200])
+            self.assertFalse(card.handle)
+            self.assertFalse(card.observed)
+
+    def test_interrupted_release_cannot_close_the_same_native_pointer_again(self):
+        simple, closed = object.__new__(mixer.Mixer), []
+        def close_hctl(pointer):
+            closed.append(pointer.value)
+            raise KeyboardInterrupt()
+        simple.native = SimpleNamespace(snd_mixer_close=lambda _: None, snd_hctl_close=close_hctl)
+        simple.handle, simple.hctl, simple.owner = C.c_void_p(200), C.c_void_p(400), 'hctl'
+        with self.assertRaises(KeyboardInterrupt):
+            simple.release(None)
+        simple.release(None)
+        self.assertEqual(closed, [400])
+
+    def test_interrupted_hctl_allocation_reconciles_its_native_output_pointer(self):
+        closed, original = [], KeyboardInterrupt()
+        def open_mixer(destination, *_):
+            C.cast(destination, C.POINTER(C.c_void_p))[0] = 100
+            return 0
+        def open_hctl(destination, *_):
+            C.cast(destination, C.POINTER(C.c_void_p))[0] = 200
+            raise original
+        native = SimpleNamespace(snd_mixer_open=open_mixer, snd_hctl_open_ctl=open_hctl,
+            snd_mixer_close=lambda p: closed.append(p.value), snd_hctl_close=lambda p: closed.append(p.value))
+        card = SimpleNamespace(handle=C.c_void_p(300), observed=True, library=SimpleNamespace(lib=native))
+        with patch.object(mixer, 'declare'), self.assertRaises(KeyboardInterrupt) as raised:
+            mixer.Mixer(card)
+        self.assertIs(raised.exception, original)
+        self.assertEqual(closed, [100, 200])
+        self.assertFalse(card.handle)
+        self.assertFalse(card.observed)
+
+    @skipUnless(sys.platform == 'linux' and ctypes.util.find_library('asound'), 'native ALSA configuration library is unavailable')
+    def test_native_default_configuration_resolves_wrappers_and_preserves_plugin_routes(self):
+        cases = [
+            ('ctl.default {type empty child {type hw card 28}}\n'
+             'pcm.default {type asym playback.pcm {type plug slave.pcm {type hw card 28}} '
+             'capture.pcm {type dsnoop slave.pcm {type hw card "Other"}}}',
+             [{'kind': 'hardware', 'card': 28}, {'kind': 'hardware', 'card': 28}, {'kind': 'hardware', 'card': 'Other'}]),
+            ('ctl.default "selected"\nctl.selected {type hw card 7}\n'
+             'pcm.default {type pulse server "unix:/unavailable/spark-test"}',
+             [{'kind': 'hardware', 'card': 7}, {'kind': 'plugin', 'plugin': 'pulse'}, {'kind': 'plugin', 'plugin': 'pulse'}]),
+        ]
+        # A fresh native configuration context per case; no ALSA device or
+        # server plugin is opened, even for a configured unavailable Pulse route.
+        program = ('import json,sys; sys.path.insert(0,sys.argv[1]); '
+                   'from sound_alsa import Library; from sound_alsa_config import Configuration; '
+                   'c=Configuration(Library()); '
+                   'print(json.dumps([c.route("ctl","out"),c.route("pcm","out"),c.route("pcm","mic")])); c.close()')
+        with tempfile.TemporaryDirectory() as folder:
+            config = Path(folder) / 'alsa.conf'
+            for body, expected in cases:
+                config.write_text(body)
+                result = subprocess.run([sys.executable, '-I', '-c', program, str(Path(__file__).resolve().parents[1] / 'lib')],
+                    env=dict(os.environ, ALSA_CONFIG_PATH=str(config)), capture_output=True, text=True, timeout=3, check=True)
+                self.assertEqual(json.loads(result.stdout), expected)
 
     def test_native_fixture_reconciles_a_lost_module_load_reply(self):
         fixture_spec = importlib.util.spec_from_file_location('alsa_native_fixture', Path(__file__).with_name('alsa_native.py'))
