@@ -235,6 +235,98 @@ class Lifecycle(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(Refused):
                 state.record(value)
 
+    def test_native_removal_exposes_absence_without_reactivating_old_policy(self):
+        self.domain.state['current'] = self.current(confirmed=True)
+        previous = copy.deepcopy(self.domain.state)
+        self.domain.observed.return_value = observation(generation=12)
+        selected = self.domain.select()
+        self.assertEqual(selected['policy'], POLICY_OFF)
+        self.assertEqual(selected['saved_policy'], self.spec['candidate'])
+        self.assertIsNone(selected['snapshot']['table'])
+        self.assertEqual(self.domain.state, previous)
+        self.journal.save.assert_not_called()
+        self.native.transaction.assert_not_called()
+
+    def test_explicit_absence_selection_is_journalled_before_recreation(self):
+        self.domain.state['current'] = self.current(confirmed=True)
+        self.domain.observed.return_value = self.initial
+        selected = self.domain.select()['reference']
+        original = copy.deepcopy(self.domain.state['current'])
+        self.native.transaction.side_effect = Refused('interrupted before dispatch')
+        with patch.object(state, 'compile_trial', return_value=[]), patch.object(state, 'revalidate'):
+            with self.assertRaises(Refused):
+                self.domain.change('apply', selected, 'b' * 64, POLICY_OFF)
+        saved = state.record(self.domain.state)
+        self.assertEqual(saved['current'], original)
+        self.assertIsNone(saved['pending']['anchor'])
+        self.assertTrue(state.absent(saved['pending']['before']))
+        self.domain.recover()
+        self.assertEqual(self.domain.state['current'], original)
+        self.assertEqual(self.domain.state['last']['status'], 'not-applied')
+
+    def test_interrupted_absent_policy_requires_authorized_nonreplaying_reconciliation(self):
+        for reason in ('native-deletion', 'reboot', 'module-reload'):
+            self.domain.state = state.record(None)
+            self.domain.state['pending'] = self.pending()
+            removed = observation(generation=12)
+            if reason == 'reboot':
+                removed['binding']['boot'] = '00000000-0000-0000-0000-000000000002'
+                removed['snapshot']['identity']['boot'] = removed['binding']['boot']
+                removed['binding']['state'] = state.digest(removed['snapshot']['identity'])
+            elif reason == 'module-reload':
+                removed['binding']['module']['inode'] += 1
+            self.domain.observed.return_value = removed
+            before = copy.deepcopy(self.domain.state)
+            selected = self.domain.select()
+            self.assertEqual(selected['unresolved'], 'b' * 64)
+            self.assertEqual(self.domain.state, before)
+            with self.assertRaises(Refused):
+                self.domain.change('apply', selected['reference'], 'c' * 64, POLICY_OFF)
+            with patch.object(state, 'revalidate') as revalidate:
+                self.domain.change('reconcile', selected['reference'], 'c' * 64)
+            self.assertEqual(revalidate.call_count, 2)
+            self.assertIsNone(self.domain.state['pending'])
+            self.assertEqual(self.domain.state['retired']['pending'], before['pending'])
+            self.assertEqual(self.domain.state['retired']['receipt'], 'c' * 64)
+            self.assertEqual(self.domain.state['last']['status'], 'reconciled')
+            self.assertEqual(state.record(self.domain.state), self.domain.state)
+            self.assertEqual(self.domain.select()['policy'], POLICY_OFF)
+            self.assertEqual(self.domain.select()['saved_policy'], self.spec['candidate'])
+        self.native.transaction.assert_not_called()
+        self.assertEqual(self.authorized.call_count, 6)
+
+    def test_reconciliation_refuses_stale_absence_and_retains_intent_on_save_failure(self):
+        self.domain.state['pending'] = self.pending()
+        self.domain.observed.return_value = observation(generation=12)
+        selected = self.domain.select()
+        original = copy.deepcopy(self.domain.state)
+        for failure in ('stale', 'role', 'revoked-after-read', 'native', 'save'):
+            self.journal.save.reset_mock(side_effect=True)
+            self.authorized.reset_mock(side_effect=True)
+            if failure == 'role': self.authorized.side_effect = Refused('role revoked')
+            if failure == 'revoked-after-read': self.authorized.side_effect = [None, Refused('role revoked')]
+            if failure == 'save': self.journal.save.side_effect = OSError('fsync failed')
+            with patch.object(state, 'revalidate', side_effect=Refused('native edit') if failure == 'native' else None):
+                with self.subTest(failure=failure), self.assertRaises(Refused):
+                    self.domain.change('reconcile', self.reference if failure == 'stale' else selected['reference'], 'c' * 64)
+            self.assertEqual(self.domain.state, original)
+            if failure != 'save': self.journal.save.assert_not_called()
+        self.native.transaction.assert_not_called()
+
+    def test_interrupted_cancellation_preserves_the_requested_previous_policy(self):
+        self.domain.state['current'] = self.current()
+        pending = self.pending('cancel', state.anchor(self.applied['snapshot'], self.spec, 'cancel'))
+        pending['before'] = self.applied['binding']
+        self.domain.state['pending'] = pending
+        self.domain.observed.return_value = observation(generation=13)
+        selected = self.domain.select()
+        self.assertEqual(selected['saved_policy'], self.spec['previous'])
+        with patch.object(state, 'revalidate'):
+            self.domain.change('reconcile', selected['reference'], 'c' * 64)
+        self.assertEqual(self.domain.select()['saved_policy'], self.spec['previous'])
+        self.assertEqual(self.domain.state['retired']['pending'], pending)
+        self.native.transaction.assert_not_called()
+
 
 if __name__ == '__main__':
     unittest.main()

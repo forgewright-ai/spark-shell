@@ -6269,6 +6269,11 @@ impl App {
             if names.contains(&typed.as_str()) {
                 continue;
             }
+            // Firewall selection is a policy/rule pair. Neither opaque part
+            // can be repaired from a prefix or a discovery label.
+            if call.name.starts_with("firewall_") && matches!(k.as_str(), "target" | "rule") {
+                continue;
+            }
             // A discovery label can itself look like another device's ID.
             // An explicit stale or shortened reference must never fall back
             // to that label, even when only one current row uses it.
@@ -6286,6 +6291,7 @@ impl App {
                     "vpn-recovery:",
                     "vpn-connection:",
                     "vpn-created:",
+                    "firewall:",
                 ]
                 .iter()
                 .any(|prefix| typed.to_ascii_lowercase().starts_with(prefix))
@@ -6355,6 +6361,10 @@ impl App {
 
     fn target_key(tool: &str) -> &'static str {
         match tool {
+            "firewall_rule" | "firewall_remove_rule" => "rule",
+            "firewall_enable" | "firewall_disable" | "firewall_defaults" | "firewall_confirm" | "firewall_cancel" | "firewall_undo" | "firewall_reconcile" => {
+                "target"
+            }
             "lan_address" | "lan_auto" | "lan_dns" | "wifi_address" | "wifi_auto" | "wifi_dns" => "device",
             "bt_power" => "adapter",
             "vpn_restore" => "receipt",
@@ -6374,12 +6384,14 @@ impl App {
     }
 
     fn native_target(tool: &str) -> bool {
-        Self::target_noun(tool).is_some() && matches!(tool.split('_').next(), Some("wifi" | "lan" | "bt" | "storage" | "vpn"))
+        Self::target_noun(tool).is_some() && matches!(tool.split('_').next(), Some("wifi" | "lan" | "bt" | "storage" | "vpn" | "firewall"))
     }
 
     fn target_reference(tool: &str, value: &str) -> bool {
         let value = value.to_ascii_lowercase();
         match (tool.split('_').next(), Self::target_key(tool)) {
+            (Some("firewall"), "rule") => value.len() == 32 && value.bytes().all(|c| c.is_ascii_hexdigit()),
+            (Some("firewall"), _) => value.starts_with("firewall:"),
             (Some("lan" | "wifi"), "device") => value.starts_with("net:") || value.starts_with("net6:"),
             (Some("wifi"), _) => ["wifi:", "wifi-ap:", "wifi-device:"].iter().any(|prefix| value.starts_with(prefix)),
             (Some("bt"), "adapter") => value.starts_with("bt-adapter:"),
@@ -6395,6 +6407,10 @@ impl App {
 
     fn target_noun(tool: &str) -> Option<&'static str> {
         match tool {
+            "firewall_rule" | "firewall_remove_rule" => Some("firewall rule"),
+            "firewall_enable" | "firewall_disable" | "firewall_defaults" | "firewall_confirm" | "firewall_cancel" | "firewall_undo" | "firewall_reconcile" => {
+                Some("managed firewall policy")
+            }
             "out_use" => Some("output"),
             "mic_use" => Some("microphone"),
             "apps_open" => Some("app"),
@@ -6537,6 +6553,22 @@ impl App {
         let noun = Self::target_noun(&call.name)?;
         let target = call.arguments.get(Self::target_key(&call.name)).and_then(Value::as_str).unwrap_or("");
         let rows = self.rows_for_gate(p);
+        if call.name.starts_with("firewall_") {
+            let policy = call.arguments.get("target").and_then(Value::as_str).unwrap_or("");
+            let explicit: Vec<&str> = words
+                .split(|c: char| !c.is_ascii_alphanumeric() && !matches!(c, ':' | '.' | '_' | '-'))
+                .map(|part| part.trim_end_matches('.'))
+                .filter(|part| part.to_ascii_lowercase().starts_with("firewall:"))
+                .collect();
+            let current = rows.rows.iter().flat_map(|row| row.calls()).any(|offered| {
+                offered.name == call.name
+                    && offered.arguments.get("target").and_then(Value::as_str) == Some(policy)
+                    && (Self::target_key(&call.name) != "rule" || offered.arguments.get("rule").and_then(Value::as_str) == Some(target))
+            });
+            if !current || (!explicit.is_empty() && !explicit.contains(&policy)) {
+                return Some("the selected firewall policy or rule is no longer current; refresh and select it again".into());
+            }
+        }
         if Self::names_in(rows, &call.name, Self::target_key(&call.name)).iter().any(|n| n == target)
             && !Self::target_collision(rows, &call.name, target, words)
         {

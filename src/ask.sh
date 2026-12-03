@@ -3,8 +3,8 @@
 # sets: LOCAL_RISK US WANT_ATTACH_MAX WANT_NAMES_SAID
 # reads: APPS LAYOUTS_DIR OS PANEL_CROSS PANEL_GO PANEL_TICK PROVIDE_TOOLS REPO TAB TERM_OWN TMP WM_OWN
 panel_brief_sections() {   # -> the sections the want path offers here, in the brief's order
-    for p in layout apps printers window bar notes reminders display keyboard notifications media storage power $(panel_blocks_here); do
-        case $p in bat|clock) continue ;; window|bar|display|keyboard|notifications|media|storage|power) [ "$OS" != Darwin ] && [ "$DESKTOP" = sway ] || continue ;; printers) command -v lpstat >/dev/null 2>&1 || continue ;; apps) [ "$OS" != Darwin ] || continue ;; esac
+    for p in layout apps printers vpn firewall window bar notes reminders display keyboard notifications media storage power $(panel_blocks_here); do
+        case $p in bat|clock) continue ;; window|bar|display|keyboard|notifications|media|storage|power) [ "$OS" != Darwin ] && [ "$DESKTOP" = sway ] || continue ;; printers) command -v lpstat >/dev/null 2>&1 || continue ;; apps|vpn|firewall) [ "$OS" != Darwin ] || continue ;; esac
         printf '%s\n' "$p"
     done
 }
@@ -111,6 +111,10 @@ want_name_rows() {   # -> TOOL<tab>TARGET[<tab>LABEL<tab>ARGUMENT] per current t
             vpn) provide_vpn_rows | jq -r '.rows[]? | . as $row | ([.tool // empty] + (.more // []))[] |
                 (if .name=="vpn_restore" then "receipt" else "profile" end) as $key |
                 select(.arguments[$key] != null) | [.name, .arguments[$key], ([$row.text] + $row.columns | join(" / ")), $key] | @tsv' ;;
+            firewall) provide_firewall_rows | jq -r '.rows[]? | . as $row | ([.tool // empty] + (.more // []))[] |
+                select(.name!="firewall_confirm" and .name!="firewall_reconcile" and .arguments.target!=null) |
+                [.name, .arguments.target, ([$row.text] + $row.columns +
+                    (if .arguments.rule!=null then ["rule: " + .arguments.rule] else [] end) | join(" / ")), "target"] | @tsv' ;;
             wifi|bt|storage|lan)
                 panel_rows "$p" full | while IFS="$TAB" read -r _sign _label _act _extra; do
                     action_tool "$p" "$_act" || continue
@@ -253,6 +257,7 @@ want_target_question() {   # want_target_question SECTION ACTION ARG -> a choice
         wifi:connect|wifi:disconnect|wifi:forget) _wn=network ;;
         vpn:connect|vpn:disconnect|vpn:remove|vpn:wireguard-endpoint|vpn:openvpn-endpoint|vpn:dns|vpn:address|vpn:route|vpn:routing|vpn:wireguard-routes) _wn='VPN profile'; _wt=${_wt%% *} ;;
         vpn:restore) _wn='VPN recovery' ;;
+        firewall:enable|firewall:disable|firewall:defaults|firewall:rule|firewall:remove-rule|firewall:cancel|firewall:undo) _wn='managed firewall policy'; _wt=${_wt%% *} ;;
         bt:connect|bt:disconnect|bt:remove) _wn='Bluetooth device' ;;
         bt:power) _wn='Bluetooth adapter'; _wt=${_wt##* adapter=} ;;
         storage:mount|storage:unmount|storage:open|storage:eject) _wn=drive ;;
@@ -278,6 +283,7 @@ want_target_question() {   # want_target_question SECTION ACTION ARG -> a choice
                 if (t ~ /^storage_/) return s ~ /^storage:/
                 if (t == "vpn_restore") return s ~ /^vpn-(recovery|connection|created):/
                 if (t ~ /^vpn_/) return s ~ /^vpn:/
+                if (t ~ /^firewall_/) return s ~ /^firewall:/
                 return 0
             }
             function alias(n, a,    j, parts, count) {

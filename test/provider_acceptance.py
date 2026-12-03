@@ -62,7 +62,7 @@ class Providers(unittest.TestCase):
         # no way to root: on a machine whose sudo asks nothing, a theme step once wrote this home into its /etc/rc.local
         no_root = self.home / "no-root"
         no_root.mkdir()
-        for name in ("sudo", "doas", "brew"):
+        for name in ("sudo", "doas", "brew", "pkexec"):
             (no_root / name).write_text("#!/bin/sh\nexit 1\n")
             (no_root / name).chmod(0o755)
         self.env["PATH"] = str(no_root) + os.pathsep + self.env["PATH"]
@@ -155,6 +155,26 @@ class Providers(unittest.TestCase):
             self.assertIn('human authorization', replies[number]['error']['message'])
         self.assertIn('human-only', replies[8]['error']['message'])
         self.assertFalse(any('prepared' in entry['uriTemplate'] for entry in replies[9]['result']['resourceTemplates']))
+
+    def test_firewall_mcp_contract_requires_exact_human_authorization(self):
+        target = 'firewall:' + 'a' * 64
+        requests = [rpc(1, 'tools/list'), rpc(2, 'resources/read', uri='spark-shell://firewall/rows')]
+        requests.extend(call(index, name, target=target) for index, name in enumerate(
+            ('firewall_enable', 'firewall_disable', 'firewall_confirm', 'firewall_cancel', 'firewall_undo'), 3))
+        replies = self.provider('firewall', *requests)
+        tools = {tool['name']: tool for tool in replies[1]['result']['tools']}
+        self.assertEqual(set(tools), {'firewall_enable', 'firewall_disable', 'firewall_defaults',
+                                     'firewall_rule', 'firewall_remove_rule', 'firewall_cancel', 'firewall_undo'})
+        for tool in tools.values():
+            self.assertTrue(tool['_meta']['spark-shell/approval'])
+            self.assertFalse(tool['inputSchema']['additionalProperties'])
+            self.assertEqual(tool['inputSchema']['properties']['target']['pattern'], '^firewall:[0-9a-f]{64}$')
+            self.assertFalse({'command', 'path', 'password', 'private_key'} & set(tool['inputSchema']['properties']))
+        self.assertEqual(tools['firewall_rule']['inputSchema']['properties']['port']['type'], 'integer')
+        rows = json.loads(replies[2]['result']['contents'][0]['text'])['rows']
+        self.assertTrue(all(row.get('tool') is None and not row.get('more') for row in rows))
+        for index in range(3, 8):
+            self.assertIn('human authorization', replies[index]['error']['message'])
 
     def test_bundled_theme_gallery_opens_curated_rooms_and_applies_only_on_request(self):
         cfgdir = self.home / "config/spark-shell"
@@ -1198,13 +1218,14 @@ want_names
             drive, bluetooth, adapter = "storage:" + "d" * 64, "bt:" + "e" * 64, "bt-adapter:" + "f" * 64
             network = "net:eth0:" + "1" * 64
             vpn = "vpn:" + "a" * 32 + ":" + "d" * 64
-            env = dict(os.environ, VPN=vpn, FIRST=first, SECOND=second, DRIVE=drive, BLUETOOTH=bluetooth, ADAPTER=adapter, NETWORK=network)
+            firewall = "firewall:" + "f" * 64
+            env = dict(os.environ, VPN=vpn, FIREWALL=firewall, FIRST=first, SECOND=second, DRIVE=drive, BLUETOOTH=bluetooth, ADAPTER=adapter, NETWORK=network)
             script = r'''
 set -eu
 . "$1/src/rows.sh"
 . "$1/src/ask.sh"
 TMP=$2; TAB=$(printf '\t')
-panel_brief_sections() { printf 'wifi\nbt\nstorage\nlan\nvpn\n'; }
+panel_brief_sections() { printf 'wifi\nbt\nstorage\nlan\nvpn\nfirewall\n'; }
 bar_wired() { echo eth0; }
 bar_wireless() { :; }
 panel_rows() {
@@ -1216,6 +1237,7 @@ panel_rows() {
 }
 provide_network_rows() { jq -cn --arg id "$NETWORK" '{rows:[{tool:{name:"lan_auto",arguments:{device:$id}}}]}'; }
 provide_vpn_rows() { jq -cn --arg id "$VPN" '{rows:[{text:"Office",columns:["wireguard"],tool:{name:"vpn_connect",arguments:{profile:$id}},more:[{name:"vpn_dns",arguments:{profile:$id}}]}]}'; }
+provide_firewall_rows() { jq -cn --arg id "$FIREWALL" '{rows:[{text:"input accept tcp",columns:["port 22"],tool:{name:"firewall_rule",arguments:{target:$id,rule:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}},more:[{name:"firewall_confirm",arguments:{target:$id}},{name:"firewall_remove_rule",arguments:{target:$id,rule:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}]}]}'; }
 want_name_rows > "$TMP/want.names"
 cat "$TMP/want.names"
 want_names
@@ -1246,12 +1268,14 @@ done
                         "bt_power\t" + adapter + "\tUSB adapter\tadapter",
                         "storage_mount\t" + drive + "\tDocuments\tname",
                         "lan_auto\t" + network + "\teth0 IPv4\tdevice",
+                        "firewall_rule\t" + firewall + "\tinput accept tcp / port 22 / rule: " + "a" * 32 + "\ttarget",
                         "vpn_connect\t" + vpn + "\tOffice / wireguard\tprofile",
                         "vpn_dns\t" + vpn + "\tOffice / wireguard\tprofile"):
                 self.assertIn(row, result.stdout)
             self.assertIn("eth0 IPv4 (device: " + network + ")", result.stdout)
             self.assertIn("USB adapter (adapter: " + adapter + ")", result.stdout)
             self.assertIn("which network do you mean?", result.stdout)
+            self.assertNotIn("firewall_confirm", result.stdout)
 
     def test_context_keeps_complete_target_groups_with_explicit_omissions(self):
         with tempfile.TemporaryDirectory(prefix="target-context-") as directory:

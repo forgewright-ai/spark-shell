@@ -6,10 +6,10 @@
 # is built by jq with --arg, every request is parsed by jq; a method or a
 # tool name is matched by case, never run as a name
 PROVIDE_PROTOCOL=2025-06-18
-PROVIDE_SECTIONS="lan wifi vpn bt printers out mic media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar layout apps system about undo files"   # every panel section but spark, and files
+PROVIDE_SECTIONS="lan wifi vpn firewall bt printers out mic media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar layout apps system about undo files"   # every panel section but spark, and files
 PROVIDE_SECTIONS_OLD='tools pointer'   # the names a section had before: tools is system since v0.153, pointer is mouse and touchpad since v0.169. A line spark's MCP list holds under one is ours to take off
 PROVIDE_LINE_MAX=65536    # a request longer than this is refused whole
-PROVIDE_TOOLS="vpn_prepare_wireguard vpn_prepare_openvpn vpn_prepare_import vpn_import_create vpn_import_cancel vpn_connect vpn_authenticate vpn_disconnect vpn_remove vpn_restore vpn_wireguard_endpoint vpn_openvpn_endpoint vpn_dns vpn_address vpn_route vpn_routing vpn_wireguard_routes printers_default printers_pause printers_resume printers_cancel clock_format clock_week clock_zone wifi_connect wifi_disconnect wifi_forget bt_connect bt_disconnect bt_pair bt_remove bt_scan bt_power out_restore out_use out_level out_adjust out_mute out_unmute mic_restore mic_use mic_level mic_adjust mic_mute mic_unmute media_play media_pause media_toggle media_next media_previous media_stop media_player theme_palette theme_copy_color theme_export_palette theme_save theme_delete theme_restore theme_rename theme_duplicate theme_export theme_install theme_color theme_colors theme_pointer theme_clock theme_pair theme_portrait theme_panel theme_loop theme_reel theme_back theme_text theme_transparency theme_preview theme_animation theme_glyphs theme_icons theme_spacing theme_family theme_face theme_motion theme_alpha theme_wallpaper theme_wallpaper_color theme_wallpaper_picture theme_picture theme_words window_split window_tabs window_stacked window_restore window_move window_place window_focus window_close window_capture notes_new notes_open notes_add notes_append notes_find notes_rename notes_trash notes_restore reminders_add reminders_done reminders_snooze reminders_restore reminders_delete display_idle display_lock display_saver display_brightness display_scale display_mode display_position display_place display_transform display_restore display_keep display_back display_main display_on display_off keyboard_use keyboard_next keyboard_repeat_delay keyboard_repeat_rate keyboard_caps keyboard_compose keyboard_add keyboard_remove mouse_speed mouse_acceleration mouse_scroll mouse_scroll_speed mouse_primary touchpad_speed touchpad_tap touchpad_scroll touchpad_scroll_speed touchpad_click touchpad_typing_off touchpad_mouse_off notifications_do_not_disturb notifications_dismiss notifications_restore storage_mount storage_unmount storage_open storage_eject power_lock power_suspend power_logout power_restart power_shutdown passwords_unlock passwords_lock passwords_add passwords_copy passwords_rename passwords_change passwords_remove accounts_ai accounts_own_password accounts_add accounts_role accounts_disable accounts_enable accounts_remove accounts_password accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove bar_on bar_off bar_top bar_bottom bar_text bar_tray bar_module bar_move bar_restore layout_open layout_new layout_save layout_add layout_delete layout_restore layout_rename layout_back apps_open apps_terminal about_open about_site undo_all files_browse files_open files_app files_show files_attach files_reveal files_rename files_move files_copy files_trash files_restore files_purge files_empty files_new_folder files_new_text files_sort files_find files_say files_play files_stop lan_address lan_auto lan_dns lan_restore wifi_address wifi_auto wifi_dns wifi_restore wifi_setup wifi_hidden system_check system_fix system_copy_details system_update system_update_system system_export system_front system_end system_measure system_clean_packages"
+PROVIDE_TOOLS="firewall_enable firewall_disable firewall_defaults firewall_rule firewall_remove_rule firewall_confirm firewall_cancel firewall_undo firewall_reconcile vpn_prepare_wireguard vpn_prepare_openvpn vpn_prepare_import vpn_import_create vpn_import_cancel vpn_connect vpn_authenticate vpn_disconnect vpn_remove vpn_restore vpn_wireguard_endpoint vpn_openvpn_endpoint vpn_dns vpn_address vpn_route vpn_routing vpn_wireguard_routes printers_default printers_pause printers_resume printers_cancel clock_format clock_week clock_zone wifi_connect wifi_disconnect wifi_forget bt_connect bt_disconnect bt_pair bt_remove bt_scan bt_power out_restore out_use out_level out_adjust out_mute out_unmute mic_restore mic_use mic_level mic_adjust mic_mute mic_unmute media_play media_pause media_toggle media_next media_previous media_stop media_player theme_palette theme_copy_color theme_export_palette theme_save theme_delete theme_restore theme_rename theme_duplicate theme_export theme_install theme_color theme_colors theme_pointer theme_clock theme_pair theme_portrait theme_panel theme_loop theme_reel theme_back theme_text theme_transparency theme_preview theme_animation theme_glyphs theme_icons theme_spacing theme_family theme_face theme_motion theme_alpha theme_wallpaper theme_wallpaper_color theme_wallpaper_picture theme_picture theme_words window_split window_tabs window_stacked window_restore window_move window_place window_focus window_close window_capture notes_new notes_open notes_add notes_append notes_find notes_rename notes_trash notes_restore reminders_add reminders_done reminders_snooze reminders_restore reminders_delete display_idle display_lock display_saver display_brightness display_scale display_mode display_position display_place display_transform display_restore display_keep display_back display_main display_on display_off keyboard_use keyboard_next keyboard_repeat_delay keyboard_repeat_rate keyboard_caps keyboard_compose keyboard_add keyboard_remove mouse_speed mouse_acceleration mouse_scroll mouse_scroll_speed mouse_primary touchpad_speed touchpad_tap touchpad_scroll touchpad_scroll_speed touchpad_click touchpad_typing_off touchpad_mouse_off notifications_do_not_disturb notifications_dismiss notifications_restore storage_mount storage_unmount storage_open storage_eject power_lock power_suspend power_logout power_restart power_shutdown passwords_unlock passwords_lock passwords_add passwords_copy passwords_rename passwords_change passwords_remove accounts_ai accounts_own_password accounts_add accounts_role accounts_disable accounts_enable accounts_remove accounts_password accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove bar_on bar_off bar_top bar_bottom bar_text bar_tray bar_module bar_move bar_restore layout_open layout_new layout_save layout_add layout_delete layout_restore layout_rename layout_back apps_open apps_terminal about_open about_site undo_all files_browse files_open files_app files_show files_attach files_reveal files_rename files_move files_copy files_trash files_restore files_purge files_empty files_new_folder files_new_text files_sort files_find files_say files_play files_stop lan_address lan_auto lan_dns lan_restore wifi_address wifi_auto wifi_dns wifi_restore wifi_setup wifi_hidden system_check system_fix system_copy_details system_update system_update_system system_export system_front system_end system_measure system_clean_packages"
 # the scrubber for every string a provider hands on: what can redraw or
 # reorder a screen goes
 #   C0 but the tab, DEL and C1            \u0000-\u0008 \u000b-\u001f \u007f-\u009f
@@ -47,6 +47,7 @@ tool_spec() {
     case ${1%%_*} in
         lan|wifi) tool_spec_network "$1" ;;
         vpn) tool_spec_vpn "$1" ;;
+        firewall) tool_spec_firewall "$1" ;;
         printers) tool_spec_printers "$1" ;;
         bt) tool_spec_bt "$1" ;;
         out|mic) tool_spec_sound "$1" ;;
@@ -105,6 +106,21 @@ tool_spec_network() {   # the lan and wifi tools
         wifi_connect)      _ts=wifi _ta=connect _tp=name _tk=string _tq=password _th=a _tt='wifi connect ID' _td='Connect to an exact native access point or saved profile from the current Wi-Fi rows. New profiles require human secure input when protected.' ;;
         wifi_disconnect)   _ts=wifi _ta=disconnect _tp=name _tk=string _th=ia _tt='wifi disconnect ID' _td='Disconnect the exact connected native profile from the current Wi-Fi rows.' ;;
         wifi_forget)       _ts=wifi _ta=forget _tp=name _tk=string _th=dia _tt='wifi forget ID' _td='Remove the exact saved native profile from the current Wi-Fi rows and verify deletion.' ;;
+        *) return 1 ;;
+    esac
+}
+tool_spec_firewall() {
+    _ts=firewall _tp=target _tk=string _th=fda
+    case $1 in
+        firewall_enable) _ta=enable _tt='firewall enable TARGET' _td='Enable the selected managed firewall policy in a timed recovery trial. Existing native policies retain authority. Requires human authorization.' ;;
+        firewall_disable) _ta=disable _tt='firewall disable TARGET' _td='Disable the selected managed firewall policy in a recovery trial. Existing native policies retain authority. Requires human authorization.' ;;
+        firewall_defaults) _ta=defaults _tt='firewall defaults TARGET' _td='Set inbound and outbound defaults for the exact managed policy, preserving its rules. Requires human authorization and confirmation of a recovery trial.' ;;
+        firewall_rule) _ta=rule _tt='firewall rule TARGET' _td='Append a new rule or replace an exact rule by direction, protocol, port and interface. Preserve other rules. Requires an authorized recovery trial.' ;;
+        firewall_remove_rule) _ta=remove-rule _tt='firewall remove-rule TARGET' _td='Remove one exact rule from the selected managed firewall policy. Preserve other rules and native policies. Requires an authorized recovery trial.' ;;
+        firewall_confirm) _ta=confirm _th=fpa _tt='firewall confirm TARGET' _td='Keep the exact live firewall trial after the person verifies connectivity. Expired or replaced trials are refused. Requires human authorization.' ;;
+        firewall_cancel) _ta=cancel _th=fa _tt='firewall cancel TARGET' _td='Cancel the exact live firewall trial and verify return to its previous managed policy. Preserve other native policies. Requires human authorization.' ;;
+        firewall_reconcile) _ta=reconcile _th=fpa _tt="firewall reconcile TARGET" _td="Acknowledge verified native absence after an interrupted operation, retaining its unresolved receipt. Never replay or activate policy. Human only." ;;
+        firewall_undo) _ta=undo _tt='firewall undo TARGET' _td='Trial the previous policy of the exact confirmed firewall change. Preserve unrelated native policy and require a fresh human authorization.' ;;
         *) return 1 ;;
     esac
 }
@@ -407,9 +423,10 @@ tool_call_json() {   # tool_call_json TOOL VALUE [LINE] -> {"name", "arguments",
 tool_json() {   # tool_json NAME -> the tool as tools/list says it
     tool_spec "$1" || return 1
     provide_person_ok || _tq=''   # credentials are never offered to the model
-    _vpn_schema=null; [ "$_ts" != vpn ] || _vpn_schema=$(python3 "$REPO/lib/vpn_contract.py" schema "$1") || return 1
+    _native_schema=null
+    case $_ts in vpn|firewall) _native_schema=$(python3 "$REPO/lib/${_ts}_contract.py" schema "$1") || return 1 ;; esac
     _vpn_output='{}'; case $1 in vpn_prepare_*) _vpn_output=$(python3 "$REPO/lib/vpn_contract.py" output "$1") || return 1 ;; esac
-    jq -cn --argjson vpn "$_vpn_schema" --argjson vpn_output "$_vpn_output" --arg n "$1" --arg t "$_tt" --arg d "$_td" --arg p "$_tp" --arg k "$_tk" --arg q "$_tq" --arg w "$_tw" --arg h "$_th" --arg x "$_te" '
+    jq -cn --argjson native "$_native_schema" --argjson vpn_output "$_vpn_output" --arg n "$1" --arg t "$_tt" --arg d "$_td" --arg p "$_tp" --arg k "$_tk" --arg q "$_tq" --arg w "$_tw" --arg h "$_th" --arg x "$_te" '
         ($x | split(" ") | map(select(. != "") | split(":") | [(.[0] | rtrimstr("?")), .[1], (.[0] | endswith("?"))])) as $xs |   # name, kind, may be left out
         {name: $n, title: $t, description: $d,
          inputSchema: {type: "object",
@@ -436,7 +453,8 @@ tool_json() {   # tool_json NAME -> the tool as tools/list says it
             anyOf: [{type:"object", required:["status","receipt"], properties:{status:{type:"string",enum:["failed","cancelled","partial","unconfirmed"]}}},
                 {type:"object", properties:{status:{type:"string",enum:["succeeded"]}}, required: (if $n == "notes_add" or $n == "notes_append" or ($n | startswith("reminders_")) or ($n | test("^(out|mic)_(level|adjust|mute|unmute)$")) then ["receipt", "effect"] elif $n == "window_focus" or $n == "window_close" then ["effect"] else [] end)}], additionalProperties: false},
          annotations: {title: $t, readOnlyHint: ($h | contains("r")), destructiveHint: ($h | contains("d")), idempotentHint: ($h | contains("i")), openWorldHint: false}}
-         | if $vpn != null then .inputSchema=$vpn else . end
+         | if $native != null then .inputSchema=$native else . end
+         | if ($n | startswith("firewall_")) then .outputSchema.properties += {operation:{type:"string",pattern:"^[0-9a-f]{64}$"}, recovery:{type:"string",pattern:"^[0-9a-f]{64}$"}, phase:{type:"string",enum:["trial","confirmed","recovered","reconciled"]}} else . end
          | if ($n | startswith("vpn_prepare_")) then .outputSchema.properties += $vpn_output
              | .outputSchema.anyOf[1].required = ["status","receipt","prepared","review"] else . end
          | if ($h | contains("o")) then ._meta = {"spark-shell/opens": true} else . end
@@ -471,6 +489,7 @@ provide_authorize() {   # ID NAME ARGUMENTS -- one exact, single-use grant outsi
 }
 provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state", "rows": [{"id", "sign", "text", "tool", "more", "columns", "children", "group"}], "short": [ID]}; a tool may carry "ask", the arguments the host asks for
     [ "$1" != vpn ] || { provide_vpn_rows; return; }
+    [ "$1" != firewall ] || { provide_firewall_rows; return; }
     [ "$1" != display ] || { provide_display_rows; return; }
     [ "$1" != clock ] || [ "${2:-}" = settings ] || { provide_clock_rows; return; }
     [ "$1" != about ] || { provide_about_rows; return; }
@@ -842,10 +861,10 @@ provide_clock_rows() {
 provide_title() { [ "$1" != about ] || return 0; [ "$1" != system ] || return 0; [ "$1" != files ] || { files_home_state; return; }; [ "$1" != display ] || { display_state; return; }; panel_title "$1" | sed -n 1p | sed "s/^$1 *//" | scrub_text; }
 
 tool_args_bad() {   # tool_args_bad ARGUMENTS -> why they do not fit the tool (tool_spec's _tp, _tk, _tq and _te), nothing when they do
-    if [ "$_ts" = vpn ]; then
-        printf '%s' "$1" | python3 "$REPO/lib/vpn_contract.py" check "${_ts}_$(printf '%s' "$_ta" | tr - _)" || :
-        return
-    fi
+    case $_ts in vpn|firewall)
+        printf '%s' "$1" | python3 "$REPO/lib/${_ts}_contract.py" check "${_ts}_$(printf '%s' "$_ta" | tr - _)" || :
+        return ;;
+    esac
     case $_ts:$_ta in files:rename|files:move|files:trash|notes:trash)
         printf '%s' "$1" | jq -e 'if has("expected") then (.expected | type == "string" and test("^[0-9a-f]{64}$")) else true end' >/dev/null 2>&1 \
             || { echo 'expected is a file version from an undo receipt'; return; }

@@ -258,6 +258,8 @@ fi
 . "$REPO/src/devices.sh"
 # shellcheck source=src/vpn.sh
 . "$REPO/src/vpn.sh"
+# shellcheck source=src/firewall.sh
+. "$REPO/src/firewall.sh"
 # shellcheck source=src/sections.sh
 . "$REPO/src/sections.sh"
 # shellcheck source=src/notes.sh

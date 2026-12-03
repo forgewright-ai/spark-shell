@@ -36,6 +36,16 @@ def token(value):
     return value
 
 
+def absent(expected):
+    identity = {'boot': expected['boot'], 'namespace': expected['namespace'],
+                'objects': [], 'native_rules': [], 'native_trials': {}}
+    return expected['state'] == digest(identity)
+
+
+def intended_policy(pending):
+    return copy.deepcopy(pending['spec']['previous' if pending['action'] == 'cancel' else 'candidate'])
+
+
 def anchor(found, spec, action):
     names = {'input', 'output'} | {'c_' + spec['previous_id'] + '_' + suffix for suffix in ('i', 'o')}
     if action not in ('apply', 'undo'):
@@ -50,8 +60,8 @@ def anchor(found, spec, action):
 
 def record(value):
     if value is None:
-        return {'version': 1, 'current': None, 'pending': None, 'last': None}
-    if (not isinstance(value, dict) or set(value) != {'version', 'current', 'pending', 'last'}
+        return {'version': 1, 'current': None, 'pending': None, 'last': None, 'retired': None}
+    if (not isinstance(value, dict) or set(value) not in ({'version', 'current', 'pending', 'last'}, {'version', 'current', 'pending', 'last', 'retired'})
             or type(value['version']) is not int or value['version'] != 1):
         raise Refused('the firewall journal needs administrator review')
     current, pending, last = value['current'], value['pending'], value['last']
@@ -78,7 +88,10 @@ def record(value):
         if pending['action'] == 'undo' and (current is None or not current['confirmed']):
             raise Refused('the pending firewall undo has no confirmed selection')
         original = pending['anchor']
-        if (original is None) != (current is None):
+        if original is None and (pending['action'] != 'apply' or not absent(pending['before'])
+                                 or pending['spec']['previous'] != POLICY_OFF):
+            raise Refused('the pending initial firewall policy was not selected as absent')
+        if original is not None and current is None:
             raise Refused('the pending firewall ownership record is incomplete')
         if original is not None:
             names = {'input', 'output'} | {'c_' + pending['spec']['previous_id'] + '_' + suffix for suffix in ('i', 'o')}
@@ -94,10 +107,19 @@ def record(value):
                 raise Refused('the pending firewall handles are invalid')
     if last is not None:
         if (not isinstance(last, dict) or set(last) != {'receipt', 'status'}
-                or last['status'] not in ('not-applied', 'trial', 'confirmed', 'recovered')):
+                or last['status'] not in ('not-applied', 'trial', 'confirmed', 'recovered', 'reconciled')):
             raise Refused('the firewall outcome record is invalid')
         token(last['receipt'])
-    return copy.deepcopy(value)
+    retired = value.get('retired')
+    if retired is not None:
+        if not isinstance(retired, dict) or set(retired) != {'current', 'pending', 'absence', 'receipt'} or retired['pending'] is None:
+            raise Refused('the retired firewall intent is incomplete')
+        record({'version': 1, 'current': retired['current'], 'pending': retired['pending'], 'last': None})
+        validate_binding(retired['absence'])
+        if not absent(retired['absence']):
+            raise Refused('the retired firewall intent has no verified native absence')
+        token(retired['receipt'])
+    return copy.deepcopy(dict(value, retired=retired))
 
 
 class Firewall:
@@ -162,13 +184,38 @@ class Firewall:
         self.settle(pending, verified)
 
     def select(self):
-        self.recover()
+        try:
+            self.recover()
+        except Refused as error:
+            if error.status != 'unconfirmed' or self.state['pending'] is None:
+                raise
+            observed = self.observed()
+            if observed['snapshot']['table'] is not None:
+                raise error
+            # Reboot or native removal can end the policy while its historical
+            # outcome remains unknown. Reading status never retires that intent.
+            observed['unresolved'] = self.state['pending']['receipt']
+            observed['saved_policy'] = intended_policy(self.state['pending'])
+            observed['reference'] = 'firewall:' + digest({'binding': observed['binding'], 'journal': self.state})
+            return observed
         current = self.state['current']
         if current is None:
             observed = self.observed()
             if observed['snapshot']['table'] is not None:
                 raise Refused('an existing native table is not owned by this journal; preserve it')
+            if self.state['retired'] is not None:
+                observed['saved_policy'] = intended_policy(self.state['retired']['pending'])
         else:
+            observed = self.observed()
+            if observed['snapshot']['table'] is None:
+                # Native deletion or a reboot does not authorize reactivation.
+                # Keep the old record, and expose a fresh absence selection.
+                # Only an explicit apply may atomically create a new table.
+                observed['saved_policy'] = copy.deepcopy(current['spec']['candidate' if current['confirmed'] else 'previous'])
+                if self.state['retired'] is not None and current == self.state['retired']['current']:
+                    observed['saved_policy'] = intended_policy(self.state['retired']['pending'])
+                observed['reference'] = 'firewall:' + digest({'binding': observed['binding'], 'journal': self.state})
+                return observed
             observed = self.observed(current['spec'], current['confirmed'])
             if (not self.same_lifetime(current['binding'], observed['binding'])
                     or layout(observed['snapshot']) != current['layout']):
@@ -179,7 +226,7 @@ class Firewall:
         return observed
 
     def change(self, action, reference, receipt, candidate=None, seconds=30):
-        if action not in ('apply', 'confirm', 'cancel', 'undo'):
+        if action not in ('apply', 'confirm', 'cancel', 'undo', 'reconcile'):
             raise Refused('choose a fixed firewall operation')
         token(receipt)
         if not isinstance(reference, str) or not re.fullmatch('firewall:[0-9a-f]{64}', reference):
@@ -195,7 +242,30 @@ class Firewall:
         if any(value is not None and value['receipt'] == receipt for value in
                (self.state['current'], self.state['pending'], self.state['last'])):
             raise Refused('this firewall operation receipt was already used')
+        retired = self.state['retired']
+        if retired and receipt in (retired['receipt'], retired['pending']['receipt']):
+            raise Refused('this firewall recovery receipt was already used')
+        if action == 'reconcile':
+            if observed.get('unresolved') is None or observed['snapshot']['table'] is not None:
+                raise Refused('select an interrupted firewall intent with verified native absence')
+            self.authorized()
+            revalidate(self.native, self.module, observed['binding'])
+            retired = {'current': self.state['current'], 'pending': self.state['pending'],
+                       'absence': observed['binding'], 'receipt': receipt}
+            state = dict(self.state, pending=None, retired=retired, last={'receipt': receipt, 'status': 'reconciled'})
+            self.authorized()
+            try:
+                self.journal.save(state)
+                self.state = state
+                revalidate(self.native, self.module, observed['binding'])
+                return self.state['last']
+            except (Refused, OSError):
+                raise Refused('firewall intent reconciliation could not be verified; retain both receipts', 'unconfirmed') from None
+        if observed.get('unresolved') is not None:
+            raise Refused('acknowledge the interrupted firewall intent before configuring its absent policy')
         current = self.state['current']
+        if observed['snapshot']['table'] is None:
+            current = None
         if action == 'undo':
             if current is None or not current['confirmed']:
                 raise Refused('only the current confirmed firewall change can be undone')

@@ -4111,6 +4111,134 @@ fn workstation_plans_preserve_exact_targets_and_clarify_collisions() {
     }
 }
 
+fn firewall_rows_and_tools() -> (Value, Value) {
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().parent().unwrap();
+    let policy = format!("firewall:{}", "c".repeat(64));
+    let state = json!({"reference":policy,"status":"confirmed","scope":"managed policy only",
+        "other_tables":1,"other_filter_hooks":1,"undo_policy":null,"saved_policy":null,"trial_remaining_ms":null,
+        "policy":{"enabled":false,"inbound":"accept","outbound":"accept","rules":[
+            {"id":"a".repeat(32),"direction":"input","verdict":"accept","protocol":"tcp","port":22,"interface":null},
+            {"id":"b".repeat(32),"direction":"input","verdict":"accept","protocol":"tcp","port":22,"interface":null}]}});
+    let script = r#"
+set -eu
+. "$REPO/src/rows.sh"
+. "$REPO/src/firewall.sh"
+PROVIDE_PERSON=1; SCRUB_JQ=.
+TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+printf '%s' "$STATE" > "$TMP/state"
+provide_tools firewall
+firewall_rows "$TMP/state"
+"#;
+    let output = std::process::Command::new("sh")
+        .args(["-c", script])
+        .env("REPO", repo)
+        .env("STATE", state.to_string())
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let values: Vec<Value> = serde_json::Deserializer::from_slice(&output.stdout).into_iter().map(Result::unwrap).collect();
+    (values[0].clone(), values[1].clone())
+}
+
+#[test]
+fn firewall_proposals_bind_policy_and_rule_in_complete_and_partial_forms() {
+    let (tools, rows) = firewall_rows_and_tools();
+    let policy = format!("firewall:{}", "c".repeat(64));
+    let first = "a".repeat(32);
+    let second = "b".repeat(32);
+    let (mut app, rx, tx) = app_with(&["firewall"]);
+    app.servers.push(stub(
+        0,
+        "firewall",
+        section_stub("firewall", tools, rows, 0, |_, _| panic!("a proposal cannot execute")),
+        tx,
+    ));
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+    for (words, target, rule) in [
+        (format!("remove {first}"), policy.clone(), second.clone()),
+        ("remove input accept tcp port 22".into(), policy.clone(), first.clone()),
+        (format!("remove {first}"), policy.clone(), first[..20].into()),
+        (format!("remove {first}"), format!("firewall:{}", "d".repeat(64)), first.clone()),
+        (format!("remove {first} from firewall:{}", "d".repeat(64)), policy.clone(), first.clone()),
+    ] {
+        app.pending = Some((words, None));
+        app.plan(&json!({"steps":[{"name":"firewall_remove_rule","arguments":{"target":target,"rule":rule}}]}).to_string());
+        assert!(app.staged.is_none(), "a model cannot choose another policy or ambiguous rule");
+    }
+    app.pending = Some((format!("remove {first} from {policy}"), None));
+    app.plan(&json!({"steps":[{"name":"firewall_remove_rule","arguments":{"target":policy,"rule":first}}]}).to_string());
+    assert!(app.staged.is_some(), "an exact current pair can be proposed");
+    app.staged = None;
+    for rule in [&second, &first] {
+        app.pending = Some((format!("edit {first} from {policy}"), None));
+        app.filling = Some((0, "firewall_rule".into()));
+        app.helper(
+            spark_dialog::app::Helper::Fill(0),
+            Ok(json!({"steps":[{"name":"firewall_rule","arguments":{
+            "target":policy,"rule":rule,"direction":"input","verdict":"accept","protocol":"tcp","port":2222}}]})
+            .to_string()),
+        );
+        if rule == &second {
+            assert_eq!(app.mode, Mode::Normal, "partial forms preserve the original selected rule");
+        } else {
+            assert!(matches!(&app.mode, Mode::Ask { field, .. } if field=="interface"));
+            app.providers[0].rows.rows.retain(|row| !row.id.ends_with(&first));
+            app.enter();
+            assert!(
+                app.staged.is_none() && app.mode == Mode::Normal,
+                "disappearing rules cannot be staged after a form"
+            );
+        }
+    }
+}
+
+#[test]
+fn firewall_native_rule_form_accepts_all_interfaces_before_authorization() {
+    let (tools, rows) = firewall_rows_and_tools();
+    for touch in [false, true] {
+        let (mut app, rx, tx) = app_with(&["firewall"]);
+        app.servers.push(stub(
+            0,
+            "firewall",
+            section_stub("firewall", tools.clone(), rows.clone(), 0, |_, _| panic!("a form needs explicit authorization")),
+            tx,
+        ));
+        app.start();
+        assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+        let mut call = app.providers[0]
+            .rows
+            .rows
+            .iter()
+            .filter_map(|row| row.tool.clone())
+            .find(|call| call.name == "firewall_rule")
+            .unwrap();
+        let selected = call.arguments.clone();
+        call.ask = vec!["interface".into()];
+        call.arguments.remove("interface");
+        app.run(spark_dialog::app::Step {
+            contract: None,
+            prov: 0,
+            call,
+            who: spark_dialog::app::Who::Person,
+            line: "edit firewall rule".into(),
+            typed: false,
+        });
+        assert!(matches!(&app.mode, Mode::Ask { field, .. } if field=="interface"));
+        if touch {
+            app.keypad.shown = true;
+            app.pad_press(spark_dialog::keypad::Press::Enter);
+        } else {
+            app.enter();
+        }
+        let Mode::Confirm(step) = &app.mode else {
+            panic!("the empty all-interfaces value must reach confirmation: {:?}", app.mode);
+        };
+        assert_eq!(step.call.arguments, selected);
+        assert!(app.running.is_none());
+    }
+}
+
 #[test]
 fn a_refused_step_after_one_that_opened_a_window_keeps_the_dialog_and_is_said() {
     // the first step of a plan opens a window, the second is refused: the dialog closed as though a window had

@@ -18,8 +18,8 @@ from firewall_transaction import POLICY_OFF
 
 REQUEST = {'action': 'apply', 'reference': 'firewall:' + 'a' * 64, 'receipt': 'b' * 64,
            'policy': POLICY_OFF, 'seconds': 30}
-STATUS = {'status': 'unmanaged', 'reference': REQUEST['reference'], 'receipt': None, 'policy': POLICY_OFF,
-          'undo_policy': None, 'other_tables': 1, 'other_filter_hooks': 2,
+STATUS = {'status': 'unmanaged', 'reference': REQUEST['reference'], 'receipt': None, 'unresolved': None, 'retired': None, 'policy': POLICY_OFF,
+          'undo_policy': None, 'saved_policy': None, 'trial_remaining_ms': 0, 'other_tables': 1, 'other_filter_hooks': 2,
           'scope': 'managed rules; existing native policies remain authoritative'}
 
 

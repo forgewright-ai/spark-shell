@@ -27,7 +27,7 @@ def fence():
         raise RuntimeError('the firewall permission proof requires a disposable QEMU/KVM guest')
 
 
-def inside(parent_net, parent_pid):
+def inside(parent_net, parent_pid, mcp=False):
     fence()
     if (str(Path(__file__)) != '/tmp/repo/test/firewall_permission_native.py'
             or os.readlink('/proc/self/ns/net') == parent_net or os.readlink('/proc/self/ns/pid') == parent_pid
@@ -116,6 +116,42 @@ def inside(parent_net, parent_pid):
     assert status()['policy'] == POLICY_OFF
     assert change('confirm', status(), '3')[0] == 0
 
+    # External native removal is a fresh absence selection, never permission
+    # to reactivate. Retain the saved configuration for explicit human reuse.
+    configured = dict(drop, rules=[{'id': 'a' * 32, 'direction': 'input', 'verdict': 'accept',
+                                   'protocol': 'tcp', 'port': 22, 'interface': 'eth0'}])
+    assert change('apply', status(), '4', configured)[0] == 0
+    assert change('confirm', status(), '5')[0] == 0
+    selected = status()
+    subprocess.run(['nft', 'delete', 'table', 'inet', 'spark_shell'], check=True, capture_output=True, timeout=5)
+    before = native_generation()
+    missing = status()
+    assert missing['status'] == 'unmanaged' and missing['policy'] == POLICY_OFF and missing['saved_policy'] == configured
+    assert native_generation() == before, 'native removal caused automatic policy activation'
+    assert change('apply', selected, '6', configured)[0] == 1 and native_generation() == before
+    inactive = dict(configured, enabled=False)
+    assert change('apply', missing, '6', inactive)[0] == 0
+    assert change('confirm', status(), '7')[0] == 0
+    assert status()['policy'] == inactive
+
+    def host(tool, arguments):
+        response = subprocess.run(['python3', '-B', '-I', str(REPO / 'lib/firewall_service.py'), 'call', tool],
+            input=json.dumps(arguments).encode(), capture_output=True, timeout=20)
+        output = json.loads(response.stdout)
+        assert response.returncode == 0 and output['status'] == 'succeeded', 'the shared firewall host operation did not verify'
+        return output
+    trial = host('firewall_enable', {'target': status()['reference']})
+    assert trial['phase'] == 'trial' and trial['state']['policy'] == configured
+    assert 0 < trial['state']['trial_remaining_ms'] <= 30000
+    recovered = host(trial['undo']['name'], trial['undo']['arguments'])
+    assert recovered['phase'] == 'recovered' and recovered['state']['policy'] == inactive
+    changed = host('firewall_rule', {'target': status()['reference'], 'rule': 'new', 'direction': 'output',
+                                    'verdict': 'accept', 'protocol': 'tcp', 'port': 443, 'interface': ''})
+    assert not changed['state']['policy']['enabled'] and len(changed['state']['policy']['rules']) == 2
+    confirmed = host('firewall_confirm', {'target': changed['state']['reference']})
+    assert confirmed['phase'] == 'confirmed'
+    inactive = confirmed['state']['policy']
+
     # A blocked inherited signal mask cannot defeat requesting-host lifetime.
     lock = os.open(DIRECTORY / '.lock', os.O_RDWR | os.O_NOFOLLOW)
     try:
@@ -129,23 +165,122 @@ def inside(parent_net, parent_pid):
         assert code == 1 and output['status'] == 'cancelled', 'lost host did not cancel the elevated helper'
     finally:
         os.close(lock)
-    assert status()['policy'] == POLICY_OFF
+    assert status()['policy'] == inactive
+    if mcp:
+        mcp_workflow(status, native_generation)
+    # Inject loss of the completion write after a real native commit. The
+    # durable intent remains, then an external removal ends its native policy.
+    # This is a simulated interruption inside this proof's private namespace.
+    from firewall_identity import Module
+    from firewall_journal import Journal
+    from firewall_state import Firewall
+    from firewall_nft import Refused
+    native = Nft()
+    try:
+        with Module() as module, Journal(DIRECTORY, native.check) as journal:
+            domain = Firewall(journal, native, module, lambda: None)
+            selected = domain.select()
+            candidate = dict(selected['policy'], enabled=not selected['policy']['enabled'])
+            save, calls = journal.save, 0
+            def interrupted(value):
+                nonlocal calls
+                calls += 1
+                if calls == 2:
+                    raise OSError('simulated completion write loss')
+                save(value)
+            journal.save = interrupted
+            try:
+                domain.change('apply', selected['reference'], 'e' * 64, candidate)
+            except Refused as error:
+                assert error.status == 'unconfirmed' and calls == 2
+            else:
+                raise AssertionError('injected loss of completion was not reported')
+    finally:
+        native.close()
+    subprocess.run(['nft', 'delete', 'table', 'inet', 'spark_shell'], check=True, capture_output=True, timeout=5)
+    selected = status()
+    assert selected['status'] == 'unresolved' and selected['unresolved'] == 'e' * 64
+    generation = native_generation()
+    ack = host('firewall_reconcile', {'target': selected['reference']})
+    assert ack['phase'] == 'reconciled' and ack['state']['retired'] == 'e' * 64
+    assert ack['state']['status'] == 'unmanaged' and native_generation() == generation
+    saved = json.loads((DIRECTORY / 'state.json').read_text())
+    assert saved['pending'] is None and saved['retired']['pending']['receipt'] == 'e' * 64
+    fresh = host('firewall_disable', {'target': ack['state']['reference']})
+    assert not fresh['state']['policy']['enabled']
+    host('firewall_confirm', {'target': fresh['state']['reference']})
     foreign = subprocess.run(['nft', '--json', 'list', 'table', 'inet', 'fixture_foreign'],
         check=True, capture_output=True, timeout=5)
     assert len(json.loads(foreign.stdout)['nftables']) == 2, 'unrelated native table was modified'
     print(json.dumps({'result': 'passed', 'simulated_native': True, 'checks': [
         'fixed installed source', 'standard public status', 'standard mutation denied before journal access',
         'status cannot select mutation', 'apply/confirm/cancel readback', 'guarded undo with native trial recovery', 'stale selection refused',
-        'blocked-signal host-loss cancellation', 'foreign policy preserved']}))
+        'external deletion preserves saved rules without activation', 'explicit guarded recreation',
+        'interrupted native commit and removal require explicit reconciliation without replay',
+        'shared host enable/cancel/rule/confirm workflows with current readback and lease progress',
+        'blocked-signal host-loss cancellation', 'foreign policy preserved'], 'mcp': mcp}))
+
+
+def mcp_workflow(status, native_generation):
+    import authorization
+    selected = status()
+    directory = Path('/tmp/firewall-host')
+    directory.mkdir(mode=0o700)
+    environment = {'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'HOME': str(directory),
+        'LC_ALL': 'C', 'SPARK_SHELL_NO_APPLY': '1', 'SPARK_SHELL_ROOT': str(directory / 'root'),
+        'DBUS_SESSION_BUS_ADDRESS': 'unix:path=/tmp/no-session', 'DBUS_SYSTEM_BUS_ADDRESS': 'unix:path=/tmp/no-system'}
+    for key, name in (('CONFIG', 'config'), ('STATE', 'state'), ('DATA', 'data'), ('CACHE', 'cache')):
+        environment['XDG_' + key + '_HOME'] = str(directory / name)
+    environment['XDG_RUNTIME_DIR'] = str(directory / 'run')
+    previous = dict(os.environ)
+    os.environ.clear()
+    os.environ.update(environment)
+    try:
+        request = {'name': 'firewall_enable', 'arguments': {'target': selected['reference']}}
+        packets = [dict(jsonrpc='2.0', id=0, method='initialize', params=dict(protocolVersion='2025-06-18',
+            capabilities={}, clientInfo=dict(name='native-terminal', version='fixture'))),
+            dict(jsonrpc='2.0', method='notifications/initialized'),
+            dict(jsonrpc='2.0', id=1, method='tools/list', params={}),
+            dict(jsonrpc='2.0', id=2, method='tools/call', params=request)]
+        before = native_generation()
+        process = subprocess.run(['sh', str(REPO / 'spark-shell'), 'provide', 'firewall'],
+            input=''.join(json.dumps(packet) + '\n' for packet in packets).encode(), capture_output=True, timeout=15)
+        replies = {reply['id']: reply for reply in map(json.loads, process.stdout.splitlines()) if 'id' in reply}
+        assert process.returncode == 0 and 'error' in replies[2], 'an untrusted client label gained native authority'
+        tools = replies[1]['result']['tools']
+        assert len(tools) == 7 and all(tool['name'] != 'firewall_confirm' for tool in tools)
+        assert native_generation() == before
+        applied = authorization._native_call('firewall', request)
+        assert not applied['isError'] and applied['structuredContent']['phase'] == 'trial', 'the exact authorized MCP trial failed'
+        before = native_generation()
+        stale = authorization._native_call('firewall', request)
+        assert stale['isError'] and native_generation() == before, 'MCP substituted another policy for a stale selection'
+        reverted = authorization._native_call('firewall', applied['structuredContent']['undo'])
+        assert not reverted['isError'] and reverted['structuredContent']['phase'] == 'recovered'
+        assert status()['policy'] == selected['policy'], 'MCP cancellation did not verify the exact prior policy'
+        changed = authorization._native_call('firewall', {'name': 'firewall_rule', 'arguments': {
+            'target': status()['reference'], 'rule': 'a' * 32, 'direction': 'input', 'verdict': 'accept',
+            'protocol': 'tcp', 'port': 2222, 'interface': 'eth0'}})
+        assert not changed['isError'] and status()['policy']['rules'][0]['port'] == 2222
+        current = status()
+        kept = authorization._native_call('firewall', {'name': 'firewall_confirm', 'arguments': {'target': current['reference']}})
+        assert not kept['isError'] and kept['structuredContent']['phase'] == 'confirmed'
+        assert status()['policy']['rules'][1:] == selected['policy']['rules'][1:]
+        print('PASS: real MCP discovery, spoof refusal, exact grants, stale refusal, cancellation, rule edit and confirmation', flush=True)
+    finally:
+        os.environ.clear()
+        os.environ.update(previous)
 
 
 def main():
     fence()
-    if len(sys.argv) == 4 and sys.argv[1] == '--inside':
-        inside(sys.argv[2], sys.argv[3])
+    if len(sys.argv) in (4, 5) and sys.argv[1] == '--inside' and (len(sys.argv) == 4 or sys.argv[4] == '--mcp'):
+        inside(sys.argv[2], sys.argv[3], mcp=len(sys.argv) == 5)
         return 0
-    if sys.argv[1:]:
+    if sys.argv[1:] not in ([], ['--mcp']):
         raise RuntimeError('run the disposable permission proof without arguments')
+    if sys.argv[1:] and not (REPO / 'config.example').is_file():
+        raise RuntimeError('the native MCP proof needs the complete repository fixture')
     sys.path.insert(0, str(REPO / 'lib'))
     from firewall_root import MODULES
     with tempfile.TemporaryDirectory(prefix='firewall-helper-', dir='/var/tmp') as folder:
@@ -161,7 +296,7 @@ def main():
             '--dir', '/var/lib', '--dir', '/var/lib/spark-shell', '--proc', '/proc', '--dev', '/dev',
             '--ro-bind', str(staging.parent.parent), '/usr/libexec', '--ro-bind', str(REPO), '/tmp/repo',
             '--', 'python3', '-B', '-I', '/tmp/repo/test/firewall_permission_native.py', '--inside',
-            os.readlink('/proc/self/ns/net'), os.readlink('/proc/self/ns/pid')]
+            os.readlink('/proc/self/ns/net'), os.readlink('/proc/self/ns/pid'), *sys.argv[1:]]
         return subprocess.run(command, timeout=60).returncode
 
 

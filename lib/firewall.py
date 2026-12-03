@@ -174,12 +174,13 @@ def snapshot(native):
         raise Refused('the native firewall table identity is ambiguous')
     owned = native_json(native, ['table', 'inet', TABLE]) if selected else []
     rules = native_rules(native) if selected else []
-    trials = {}
+    trials, live_trials = {}, {}
     for row in owned:
         if isinstance(row, dict) and isinstance(row.get('set'), dict):
             selector = row['set'].get('name')
             if isinstance(selector, str) and re.fullmatch('s_[0-9a-f]{32}', selector):
-                trials[selector] = [{'timeout_ms': value['timeout_ms']} for value in native_elements(native, selector)]
+                live_trials[selector] = native_elements(native, selector)
+                trials[selector] = [{'timeout_ms': value['timeout_ms']} for value in live_trials[selector]]
     chains = [row['chain'] for row in native_json(native, ['chains']) if isinstance(row, dict) and 'chain' in row]
     if before != native.generation():
         raise Refused('native firewall policy changed during discovery; refresh its state')
@@ -194,6 +195,6 @@ def snapshot(native):
         return value
     identity = {'boot': boot, 'namespace': cookie, 'objects': stable(objects), 'native_rules': rules, 'native_trials': trials}
     return {'generation': before, 'identity': identity, 'fingerprint': digest(identity),
-            'table': selected[0] if selected else None, 'objects': objects,
+            'table': selected[0] if selected else None, 'objects': objects, 'live_trials': live_trials,
             'other_tables': [row for row in tables if row not in selected],
             'other_chains': [row for row in chains if row.get('family') != 'inet' or row.get('table') != TABLE]}
