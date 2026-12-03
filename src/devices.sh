@@ -307,7 +307,7 @@ provide_network_rows() {   # SECTION DEVICE -> one connection's settings, JSON
         _show=show; [ "$_nf" != ipv6 ] || _show=show6
         if python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" "$_show" "$_ni" > "$TMP/network.show" 2> "$TMP/network.error"; then
             jq -c --arg s "$_ns" --arg f "$_nf" '
-                .target as $target | .settings as $v | (if $f == "ipv4" then "IPv4" else "IPv6" end) as $label |
+                .target as $target | .settings as $v | $f as $label |
                 [{id: "method", text: ($label + " " + $v[$f + ".method"])},
                  {id: "address", text: ("address " + $v[$f + ".addresses"])},
                  {id: "gateway", text: ("gateway " + $v[$f + ".gateway"])},
@@ -319,7 +319,7 @@ provide_network_rows() {   # SECTION DEVICE -> one connection's settings, JSON
                     if .tool then .tool.said = .text else . end)' "$TMP/network.show"
         else
             jq -cn --arg f "$_nf" --arg text "$(cat "$TMP/network.error" | scrub_text)" \
-                '[{id: ($f + ":unavailable"), group: (if $f == "ipv4" then "IPv4" else "IPv6" end), text: $text, muted: true}]'
+                '[{id: ($f + ":unavailable"), group: $f, text: ("native settings unavailable: " + $text), muted: true}]'
         fi >> "$TMP/network.families"
     done
     jq -cs --arg i "$_ni" '{title: ("network " + $i), state: "native connection settings", rows: add} | .short = [.rows[].id]' "$TMP/network.families"
