@@ -131,7 +131,7 @@ class Lifetime:
 
 
 def endpoint(locator, domain="wifi"):
-    if domain not in ("wifi", "vpn", "firewall"):
+    if domain not in ("wifi", "vpn", "firewall", "audio"):
         raise SessionEnded("invalid native session domain")
     if not re.fullmatch(r"[0-9a-f]{32}", locator):
         raise SessionEnded("invalid Wi-Fi session reference")
@@ -167,7 +167,7 @@ def request(locator, value, domain="wifi"):
             conn.sendall(json.dumps(value).encode() + b"\n")
             return receive(conn, 2 * 1024 * 1024)
     except (OSError, ValueError, SessionEnded):
-        label = {"vpn": "VPN", "firewall": "firewall"}.get(domain, "Wi-Fi")
+        label = {"vpn": "VPN", "firewall": "firewall", "audio": "audio"}.get(domain, "Wi-Fi")
         return {"status": "unconfirmed", "receipt": "the " + label + " session ended; refresh its native state before retrying"}
 
 
@@ -334,6 +334,8 @@ def serve_native(executor, folder, parent, domain, observe_events=True):
                 try:
                     conn, _ = server.accept()
                 except socket.timeout:
+                    if hasattr(executor, 'tick'):
+                        executor.tick()
                     continue
                 with conn:
                     conn.settimeout(2)

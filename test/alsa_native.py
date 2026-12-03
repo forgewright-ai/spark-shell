@@ -7,6 +7,7 @@ It refuses an existing snd_dummy module, loads its own card, and removes it.
 import argparse
 import ctypes as C
 import errno
+import json
 from pathlib import Path
 import os
 import signal
@@ -20,6 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
 import sound_alsa as adapter
 from sound_alsa_mixer import Mixer
 from sound_alsa_recovery import Receipt
+from wifi_session import request
 
 
 def refused(operation):
@@ -176,6 +178,62 @@ def mixer_checks(first, other):
     print('PASS: native mixer mapping, balance, shared capture source, locks, partial writes and replacement', flush=True)
 
 
+def session_checks():
+    """Real private transport and retained native handles across CLI calls."""
+    with tempfile.TemporaryDirectory(prefix='spark-alsa-session-') as folder:
+        root = Path(folder)
+        config = root / 'alsa.conf'
+        config.write_text('ctl.default {type hw card 28}\npcm.default {type hw card 28}\n')
+        environment = {**os.environ, 'ALSA_CONFIG_PATH': str(config)}
+        program = Path(__file__).resolve().parents[1] / 'lib/sound_session.py'
+        def start():
+            (root / 'audio.session').unlink(missing_ok=True)
+            child = subprocess.Popen([sys.executable, '-I', str(program), 'serve', folder, folder, str(os.getpid())],
+                env=environment, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            try:
+                until = time.monotonic() + 5
+                while not (root / 'audio.session').exists() and child.poll() is None and time.monotonic() < until:
+                    time.sleep(.02)
+                assert child.poll() is None and (root / 'audio.session').exists()
+                return child, (root / 'audio.session').read_text().strip()
+            except BaseException:
+                child.terminate()
+                child.wait(timeout=5)
+                raise
+        def call(locator, action, target=None, settings=None):
+            return request(locator, {'action': action, 'direction': 'out', 'target': target, 'value': settings}, 'audio')
+        child, locator = start()
+        try:
+            assert call(locator, 'ping') == {'alive': True}
+            rows = call(locator, 'list')
+            selected = next(row for row in rows if row['default'])
+            reference = selected['ref']
+            before = call(locator, 'read', reference)
+            plan = call(locator, 'prepare', reference, {'operation': 'level', 'value': 42})
+            changed = call(locator, 'change', reference, {'operation': 'level', 'value': 42, 'before': plan['before']})
+            assert changed['status'] == 'succeeded', changed
+            assert changed['state']['level'] == 42
+            assert call(locator, 'read', reference)['state']['level'] == 42
+            restored = call(locator, 'restore', changed['recovery'])
+            assert restored['status'] == 'succeeded' and restored['state'] == before['state'], restored
+            client = subprocess.run([sys.executable, '-I', str(program), 'call', 'read', 'out', reference],
+                env={**environment, 'SPARK_SHELL_AUDIO_SESSION': locator}, capture_output=True, text=True, timeout=5, check=True)
+            assert json.loads(client.stdout)['target'] == before['target']
+        finally:
+            child.terminate()
+            child.wait(timeout=5)
+        assert call(locator, 'ping')['status'] == 'unconfirmed'
+        child, replacement = start()
+        try:
+            assert replacement != locator
+            assert call(replacement, 'read', reference)['status'] == 'failed'
+            assert call(replacement, 'restore', changed['recovery'])['status'] == 'failed'
+        finally:
+            child.terminate()
+            child.wait(timeout=5)
+    print('PASS: native audio session discovery, separate CLI reads, verified change/undo and restart refusal', flush=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--disposable-vm', action='store_true', required=True)
@@ -252,6 +310,7 @@ def main():
             assert other.read(replacement) == replacement_before
         print('PASS: other-handle authorization and stale element refusal after identical replacement', flush=True)
 
+        session_checks()
         mixer_checks(first, other)
 
         driver = Path('/sys/bus/platform/drivers/snd_dummy')
