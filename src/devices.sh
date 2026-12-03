@@ -112,7 +112,8 @@ firewall_permission_files() {
     printf '%s\n' 'template/usr/share/polkit-1/actions/ai.forgewright.spark-shell.firewall.policy usr/share/polkit-1/actions/ai.forgewright.spark-shell.firewall.policy'
 }
 firewall_permissions_apply() {
-    [ "$OS" = Linux ] && command -v nft >/dev/null 2>&1 || return 0
+    [ "$OS" = Linux ] || return 0
+    command -v nft >/dev/null 2>&1 || { row todo firewall 'native firewall operations need the nftables package and its libraries (spark-shell on desktop)'; return 0; }
     native_permissions_apply firewall
 }
 firewall_permissions_off() {
