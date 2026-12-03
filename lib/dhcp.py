@@ -74,7 +74,7 @@ def revalidate_interface(device, expected):
 
 
 def revalidate_selection(device, pid, expected):
-    owner(device, pid)
+    owner(device, pid, mutation=True)
     if selection_identity(device, pid) != expected:
         raise Refused('the selected native network owner or interface changed; refresh its settings')
 
@@ -196,10 +196,26 @@ def query(command):
     return pid, result
 
 
-def owner(device, expected=None):
+def require_mutation(version=None):
+    """Keep unsafe native control writers out of configuration transactions.
+
+    The 10.5 writer frees a failed socket before its callback frees it again.
+    Closing a subscriber (including caller SIGKILL) can terminate the daemon.
+    Keep read protocol support separate; a fixed native build needs explicit
+    interruption validation before this gate can admit it.
+    """
+    if version is None:
+        _, version = query('--version')
+    if not re.fullmatch(r'10\.(1|3)\.[0-9]+', version):
+        raise Refused('this dhcpcd build needs a verified control-socket safety update before settings can change', 'failed')
+
+
+def owner(device, expected=None, mutation=False):
     pid, version = query('--version')
     if not re.fullmatch(r'10\.(1|3|5)\.[0-9]+', version):
         raise Refused('this dhcpcd control version is not supported yet')
+    if mutation:
+        require_mutation(version)
     config_pid, config = query('--getconfigfile')
     state_pid, rows = query('--getinterfaces')
     if (pid != config_pid or pid != state_pid or
@@ -381,10 +397,11 @@ def replace_config(before, after, info, guard=lambda: None):
 
 
 def rebind(device, pid, target, selected):
-    owner(device, pid)
+    owner(device, pid, mutation=True)
     server, version = query('--version')
     if server != pid:
         raise Refused('the native network owner changed')
+    require_mutation(version)
     listener, server = connect(read_socket())
     try:
         if server != pid:
@@ -493,6 +510,7 @@ def restore_config(before, after, guard=lambda: None):
 
 
 def transaction(device, before, after, old, new, settings, pid, uid, target=None, selected=None, edits=None, token=None):
+    owner(device, pid, mutation=True)
     target = interface_identity(device) if target is None else target
     selected = selection_identity(device, pid) if selected is None else selected
     revalidate_interface(device, target)
@@ -511,7 +529,7 @@ def transaction(device, before, after, old, new, settings, pid, uid, target=None
     current, info = read_config()
     if current != before:
         raise Refused('native network settings changed during apply')
-    owner(device, pid)
+    owner(device, pid, mutation=True)
     revalidate_interface(device, target)
     revalidate_selection(device, pid, selected)
     replace_config(before, after, info, lambda: revalidate_selection(device, pid, selected))
@@ -574,6 +592,7 @@ def run(action, device, values, check=False, receipt=None, caller_uid=None):
     uid = int(os.environ.get('SUDO_UID', os.getuid())) if caller_uid is None else caller_uid
     if type(uid) is not int or not 0 <= uid < 2**32:
         raise Refused('the native authorization caller is invalid')
+    require_mutation()
     if not check:
         STATE.mkdir(mode=0o700, parents=True, exist_ok=True)
     if not check or action == 'restore':

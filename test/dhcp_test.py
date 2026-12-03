@@ -130,27 +130,67 @@ class Wire(unittest.TestCase):
                     native.query('--getinterfaces')
 
     def test_denied_control_does_not_claim_rebind(self):
-        listener = self.Socket(struct.pack('@i', 0))
-        control = self.Socket(self.block('10.5.2') + struct.pack('@i', 1))
+        listener = self.Socket(b'')
+        control = self.Socket(self.block('10.3.2'))
         with patch.object(native, 'connect', side_effect=[(listener, 123), (control, 123)]), \
                 patch.object(native, 'owner'), patch.object(native, 'revalidate_interface'), \
                 patch.object(native, 'revalidate_selection'), \
-                patch.object(native, 'query', return_value=(123, '10.5.2')), \
+                patch.object(native, 'legacy_barrier', side_effect=[None, native.Refused('denied permission')]), \
+                patch.object(native, 'query', return_value=(123, '10.3.2')), \
                 self.assertRaisesRegex(native.Refused, 'denied permission'):
             native.rebind('eth0', 123, {}, {})
         self.assertEqual(control.sent[-1], b'dhcpcd\0-n\0eth0\n\0')
         self.assertEqual(listener.sent, [b'--listen\n\0'])
 
     def test_replacement_during_protocol_handshake_never_receives_rebind(self):
-        listener = self.Socket(struct.pack('@i', 0))
-        control = self.Socket(self.block('10.5.2'))
+        listener = self.Socket(b'')
+        control = self.Socket(self.block('10.3.2'))
         with patch.object(native, 'connect', side_effect=[(listener, 123), (control, 123)]), \
                 patch.object(native, 'owner'), \
-                patch.object(native, 'query', return_value=(123, '10.5.2')), \
+                patch.object(native, 'legacy_barrier'), \
+                patch.object(native, 'query', return_value=(123, '10.3.2')), \
                 patch.object(native, 'revalidate_interface', side_effect=native.Refused('interface changed')), \
                 self.assertRaisesRegex(native.Refused, 'interface changed'):
             native.rebind('eth0', 123, {}, {})
         self.assertEqual(control.sent, [b'--version\n\0'])
+
+    def test_unsafe_native_writer_is_refused_before_subscription(self):
+        for version in ('10.5.2', '10.5.3', '10.5.99'):
+            with self.subTest(version=version), patch.object(native, 'owner'), \
+                    patch.object(native, 'query', return_value=(123, version)), \
+                    patch.object(native, 'connect') as connect, \
+                    self.assertRaisesRegex(native.Refused, 'safety update'):
+                native.rebind('eth0', 123, {}, {})
+            connect.assert_not_called()
+
+    def test_unsafe_build_refuses_apply_preflight_and_restore_before_state_writes(self):
+        with tempfile.TemporaryDirectory() as folder, \
+                patch.object(native, 'STATE', Path(folder)/'absent'), \
+                patch.object(native.os, 'geteuid', return_value=0), \
+                patch.object(native, 'query', return_value=(123, '10.5.3')), \
+                patch.object(native, 'replace_config') as write, \
+                patch.object(native, 'write_record') as record:
+            for action, values in (('dns', ['192.0.2.53']), ('restore', [])):
+                for check in (False, True):
+                    with self.subTest(action=action, check=check), \
+                            self.assertRaisesRegex(native.Refused, 'safety update'):
+                        native.run(action, 'a'*64, values, check=check)
+            self.assertFalse(native.STATE.exists())
+            write.assert_not_called()
+            record.assert_not_called()
+
+    def test_mutation_gate_keeps_inventory_and_supported_native_owners(self):
+        for version in ('10.1.0', '10.3.2', '10.5.3'):
+            def query(command):
+                return 123, {'--version': version, '--getconfigfile': str(native.CONFIG),
+                             '--getinterfaces': [{'interface': 'eth0'}]}[command]
+            with self.subTest(version=version), patch.object(native, 'query', query):
+                self.assertEqual(native.owner('eth0'), (123, [{'interface': 'eth0'}]))
+                if version.startswith('10.5.'):
+                    with self.assertRaisesRegex(native.Refused, 'safety update'):
+                        native.owner('eth0', 123, mutation=True)
+                else:
+                    self.assertEqual(native.owner('eth0', 123, mutation=True)[0], 123)
 
 
 class Config(unittest.TestCase):
@@ -263,6 +303,7 @@ class Config(unittest.TestCase):
 
 class Recovery(unittest.TestCase):
     def setUp(self):
+        self.original_owner = native.owner
         self.before = 'option domain_name_servers\n'
         self.new = 'interface eth0\nstatic domain_name_servers=192.0.2.53\n'
         self.after = self.before + self.new
@@ -277,9 +318,10 @@ class Recovery(unittest.TestCase):
             self.current = after
         self.owner_started = '1'
         mocks = {'selection_identity': lambda device, pid: dict(backend='dhcpcd', pid=pid, started=self.owner_started, device=self.target.copy()),
+                 'query': lambda command: (123, '10.3.2'),
                  'read_config': lambda: (self.current, None),
                  'interface_identity': lambda _: self.target.copy(),
-                 'owner': lambda *args: (123, []),
+                 'owner': lambda *args, **kwargs: (123, []),
                  'replace_config': write,
                  'rebind': lambda *args: self.rebinds.append(args),
                  'write_record': lambda token, record: self.records.append(record.copy())}
@@ -304,6 +346,28 @@ class Recovery(unittest.TestCase):
         self.assertEqual(self.current, self.before)
         self.assertEqual(len(self.rebinds), 2)
         self.assertEqual(self.recovery(), (True, True))
+
+    def test_unsafe_owner_refuses_direct_transaction_before_receipt(self):
+        def query(command):
+            return 123, {'--version': '10.5.3', '--getconfigfile': str(native.CONFIG),
+                         '--getinterfaces': [{'interface': 'eth0'}]}[command]
+        with patch.object(native, 'owner', self.original_owner), \
+                patch.object(native, 'query', query), \
+                self.assertRaisesRegex(native.Refused, 'safety update'):
+            self.apply()
+        self.assertEqual(self.current, self.before)
+        self.assertEqual(self.records, [])
+        self.assertEqual(self.rebinds, [])
+
+    def test_unsafe_replacement_retains_guarded_file_recovery_without_rebind(self):
+        def rebind(*args):
+            self.rebinds.append(args)
+            raise native.Refused('safety update')
+        with patch.object(native, 'rebind', rebind), \
+                self.assertRaisesRegex(native.Refused, 'recovery is not confirmed'):
+            self.apply()
+        self.assertEqual(self.current, self.before)
+        self.assertEqual(self.recovery(), (True, False))
 
     def test_later_edit_wins_during_failure(self):
         def external(*args):
@@ -349,7 +413,7 @@ class Recovery(unittest.TestCase):
         def gone(*args):
             self.rebinds.append(args)
             raise ConnectionRefusedError('dhcpcd is gone')
-        def owner(*args):
+        def owner(*args, **kwargs):
             if self.rebinds:
                 raise ConnectionRefusedError('dhcpcd is gone')
             return 123, []
@@ -362,7 +426,7 @@ class Recovery(unittest.TestCase):
 
     def test_restarted_daemon_is_checked_again_before_recovery(self):
         pids = [123]
-        def owner(device, expected=None):
+        def owner(device, expected=None, mutation=False):
             if expected not in (None, pids[0]):
                 raise native.Refused('the native network owner or config changed')
             return pids[0], []

@@ -16,6 +16,7 @@ from unittest.mock import patch
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "test"))
+sys.path.append(str(REPO / "lib"))
 from mcp_client import Consent
 spec = importlib.util.spec_from_file_location("network", REPO / "lib/network.py")
 network = importlib.util.module_from_spec(spec)
@@ -136,6 +137,7 @@ class NativeRecovery(unittest.TestCase):
             dispatched.append(pointer)
             raise subprocess.TimeoutExpired("helper", 50)
         with patch.object(network, "privileged_dhcp", side_effect=interrupted), \
+                patch('dhcp.require_mutation'), \
                 self.assertRaises(network.Refused) as error:
             network.dhcpcd(self.folder, "dns", network.reference("eth0", self.target), ["192.0.2.53"])
         self.assertEqual(error.exception.status, "unconfirmed")
@@ -143,6 +145,18 @@ class NativeRecovery(unittest.TestCase):
         self.assertEqual(len(records), 1)
         self.assertEqual(records, dispatched)
         self.assertEqual(json.loads(records[0].read_text()), {"backend": "dhcpcd"})
+
+    def test_unsafe_dhcp_owner_never_creates_host_receipts_or_authentication(self):
+        import dhcp
+        with patch.object(dhcp, 'query', return_value=(123, '10.5.3')), \
+                patch.object(network, 'privileged_dhcp') as privileged:
+            for action in ('dns', 'restore'):
+                for check in (False, True):
+                    with self.subTest(action=action, check=check), \
+                            self.assertRaisesRegex(network.Refused, 'safety update'):
+                        network.dhcpcd(self.folder, action, 'a'*64, [], check=check)
+            self.assertEqual(list(self.folder.glob('*.json')), [])
+            privileged.assert_not_called()
 
     def ipv6(self):
         self.public["ipv6"] = {"method": "manual",

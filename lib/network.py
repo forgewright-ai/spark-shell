@@ -771,6 +771,16 @@ def privileged_dhcp(options, action, device, values):
 
 def dhcpcd(folder, action, device, values, check=False):
     helper = dhcpcd_helper()
+    if action != 'show':
+        # Refuse unsafe native builds before leaving a recovery pointer or
+        # requesting administrator authentication. The root helper repeats
+        # this check independently at entry and before native dispatch.
+        sys.path.append(str(helper.parent))
+        from dhcp import require_mutation, Refused as NativeRefused
+        try:
+            require_mutation()
+        except (OSError, NativeRefused) as exc:
+            raise Refused(str(exc), 'failed') from exc
     receipt = None
     if action != "show" and not check:
         receipt = hashlib.sha256(os.urandom(32)).hexdigest()

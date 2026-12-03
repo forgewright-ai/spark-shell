@@ -47,6 +47,30 @@ def action(name, value, *args):
 
 check('192.0.2.20', '192.0.2.53')
 assert action('show', 'proof0')['profile'] == 'dhcpcd:proof0'
+if native.query('--version')[1].startswith('10.5.'):
+    # A refused unsafe dependency is a safety proof, not configuration
+    # acceptance. Keep the vendor daemon and lease intact for native readback.
+    selection = action('show', 'proof0')['target']
+    for name, value, args in (('address', selection, ['192.0.2.8/24', 'none']),
+                              ('dns', selection, ['198.51.100.53']),
+                              ('restore', 'a'*64, [])):
+        for check_only in (True, False):
+            for operation in (lambda: native.run(name, value, args, check=check_only),
+                              lambda: network.dhcpcd(state, name, value, args, check=check_only)):
+                try:
+                    operation()
+                except network.Refused as exc:
+                    assert 'safety update' in str(exc), exc
+                else:
+                    raise AssertionError('an unsafe native writer received a mutation')
+            assert native.CONFIG.read_text() == original
+            assert not list(state.glob('*.json'))
+            assert not list(native.STATE.glob('*.json'))
+    assert native.query('--version')[0] == pid
+    check('192.0.2.20', '192.0.2.53')
+    print('PASS: affected dhcpcd refused before receipts, subscriptions or configuration writes', flush=True)
+    print('BLOCKED: native mutation acceptance requires a verified fixed dhcpcd dependency', flush=True)
+    sys.exit(0)
 fixed = action('address', 'proof0', '192.0.2.8/24', '192.0.2.1')
 check('192.0.2.8', None)
 routes = json.loads(subprocess.check_output(
