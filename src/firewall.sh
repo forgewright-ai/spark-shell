@@ -1,6 +1,12 @@
 # shellcheck extended-analysis=false
 # --- fixed firewall domain operations and exact MCP selections
 # reads: REPO SCRUB_JQ TMP
+cmd_firewall() {
+    # This command owns no background work. Preserve the caller's PID so its
+    # death also closes the authorization host's lifetime channel.
+    rm -rf "$TMP"
+    exec python3 -B -I "$REPO/lib/firewall_cli.py" "$@"
+}
 firewall_rows() {   # STATE_FILE -- project verified public state, retaining exact policy and rule identities
     _fw_person=false; provide_person_ok && _fw_person=true
     jq -c --argjson person "$_fw_person" 'def clean: '"$SCRUB_JQ"';

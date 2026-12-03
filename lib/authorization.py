@@ -26,7 +26,7 @@ def refused(status, message):
             "content": [{"type": "text", "text": message}]}
 
 
-def human_call(section, request):
+def human_call(section, request, model=True):
     """A terminal host grants exactly the operation the person confirmed."""
     if (not section.isascii() or not section.isalpha() or not isinstance(request, dict)
             or set(request) != {"name", "arguments"} or not isinstance(request["name"], str)
@@ -47,25 +47,40 @@ def human_call(section, request):
         return refused("cancelled", "cancelled before authorization")
     except OSError:
         return refused("failed", "authorization requires an interactive terminal")
-    return _native_call(section, request)
+    return _native_call(section, request) if model else _native_call(section, request, model=False)
 
 
-def _native_call(section, request):
+def _native_call(section, request, model=True):
     # Kept separate from confirmation for a fixture to exercise only the wire.
     host, child = socket.socketpair()
     fd = fcntl.fcntl(child.fileno(), fcntl.F_DUPFD_CLOEXEC, 10)
     child.close()
+    reader, writer = os.pipe()
+    lifetime = fcntl.fcntl(reader, fcntl.F_DUPFD_CLOEXEC, 10)
+    os.close(reader)
+    broker = None
     process = None
     dispatched = False
     try:
-        enter = ('import os,sys; f=int(os.environ["SPARK_SHELL_AUTH_FD"]); '
-                 'os.dup2(f,9); os.close(f); os.environ["SPARK_SHELL_AUTH_FD"]="9"; '
-                 'os.execv(sys.argv[1],sys.argv[1:])')
-        process = subprocess.Popen([sys.executable, "-I", "-c", enter,
-            str(Path(__file__).resolve().parents[1] / "spark-shell"), "provide", section],
-            env={**os.environ, "SPARK_SHELL_AUTH_FD": str(fd), "SPARK_SHELL_MODEL_CALL": "1"}, pass_fds=(fd,),
+        environment = {**os.environ, "SPARK_SHELL_AUTH_FD": str(fd), "SPARK_SHELL_MODEL_CALL": "1" if model else "0"}
+        environment.pop('SPARK_SHELL_AUTH_AGENT_FD', None)
+        descriptors = [fd, lifetime]
+        try:
+            if sys.platform == 'linux' and os.geteuid() != 0:
+                terminal = os.open('/dev/tty', os.O_RDWR | os.O_NOCTTY | os.O_CLOEXEC)
+                os.close(terminal)
+                from native_agent import Broker
+                broker = Broker()
+                environment['SPARK_SHELL_AUTH_AGENT_FD'] = str(broker.descriptor)
+                descriptors.append(broker.descriptor)
+        except OSError:
+            pass  # A graphical session may already have its native OS agent.
+        process = subprocess.Popen([sys.executable, "-B", "-I", str(Path(__file__).resolve()), '--provider', section, str(lifetime)],
+            env=environment, pass_fds=descriptors,
             stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             start_new_session=True)
+        if broker:
+            broker.start(process.pid)
         host.sendall((json.dumps({"id": 1, **request}) + "\n").encode())
         messages = [dict(jsonrpc="2.0", id=0, method="initialize", params=dict(
             protocolVersion="2025-06-18", capabilities={}, clientInfo=dict(name="native-terminal", version="1"))),
@@ -87,6 +102,8 @@ def _native_call(section, request):
     finally:
         host.close()
         os.close(fd)
+        os.close(lifetime)
+        os.close(writer)
         if process and process.poll() is None:
             os.killpg(process.pid, signal.SIGTERM)
             try:
@@ -94,6 +111,65 @@ def _native_call(section, request):
             except subprocess.TimeoutExpired:
                 os.killpg(process.pid, signal.SIGKILL)
                 process.wait()
+        if broker:
+            broker.close()
+
+
+def provider(section, lifetime):
+    """One temporary process owns the approved call's isolated process group.
+
+    Only the requesting host holds the pipe writer. Its death is observable
+    even after normal request EOF, without PID reuse or inherited signal-mask
+    ambiguity. No consent endpoint reaches domain children through this guard.
+    """
+    if not stat.S_ISFIFO(os.fstat(lifetime).st_mode) or os.getpgrp() != os.getpid():
+        return 1
+    stopped = False
+    def stop(*_):
+        nonlocal stopped
+        stopped = True
+    owned = {signal.SIGTERM, signal.SIGINT, signal.SIGHUP}
+    for number in owned:
+        signal.signal(number, stop)
+    signal.pthread_sigmask(signal.SIG_UNBLOCK, owned)
+    if stopped or select.select([lifetime], [], [], 0)[0]:
+        return 1
+    fd = int(os.environ['SPARK_SHELL_AUTH_FD'])
+    os.dup2(fd, 9)
+    os.close(fd)
+    environment = {**os.environ, 'SPARK_SHELL_AUTH_FD': '9'}
+    descriptors = [9]
+    if 'SPARK_SHELL_AUTH_AGENT_FD' in environment:
+        endpoint = int(environment['SPARK_SHELL_AUTH_AGENT_FD'])
+        os.dup2(endpoint, 8)
+        os.close(endpoint)
+        environment['SPARK_SHELL_AUTH_AGENT_FD'] = '8'
+        descriptors.append(8)
+    reader, monitor = os.pipe()
+    backstop = fcntl.fcntl(reader, fcntl.F_DUPFD_CLOEXEC, 10)
+    os.close(reader)
+    environment['SPARK_SHELL_LIFETIME_FD'] = str(backstop)
+    descriptors.append(backstop)
+    child = subprocess.Popen([str(Path(__file__).resolve().parents[1] / 'spark-shell'), 'provide', section],
+                             env=environment, pass_fds=descriptors)
+    os.close(backstop)
+    while child.poll() is None:
+        if stopped or select.select([lifetime], [], [], .05)[0]:
+            # We still own this group, so its numeric ID cannot be recycled.
+            # TERM lets the provider run descendant cleanup; KILL bounds it.
+            os.killpg(os.getpgrp(), signal.SIGTERM)
+            try:
+                child.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                pass
+            os.killpg(os.getpgrp(), signal.SIGKILL)
+        # Only the host's private read end is watched; no grants are consumed.
+    if child.returncode:
+        os.killpg(os.getpgrp(), signal.SIGTERM)
+        time.sleep(.1)
+        os.killpg(os.getpgrp(), signal.SIGKILL)
+    os.close(monitor)
+    return child.returncode
 
 
 def same(left, right):
@@ -158,6 +234,8 @@ def check(peer, expected):
 
 
 def main():
+    if len(sys.argv) == 4 and sys.argv[1] == '--provider':
+        return provider(sys.argv[2], int(sys.argv[3]))
     if len(sys.argv) == 3 and sys.argv[1] == "call":
         def cancelled(*_):
             raise InterruptedError()

@@ -18,6 +18,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import uuid
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / 'lib'))
@@ -171,6 +172,68 @@ def generation():
         native.close()
 
 
+def terminal_authentication(account, password, mode):
+    """A simulated old intent exercises real CLI/PAM without native writes."""
+    from firewall_identity import Module
+    from firewall_journal import Journal
+    from firewall_state import Firewall, digest, record
+    from firewall_transaction import POLICY_OFF, specification
+    native = Nft()
+    seeded = None
+    try:
+        with Module() as module, Journal(firewall_root.DIRECTORY, native.check) as journal:
+            assert journal.read() is None, 'preserve any existing recovery record'
+            domain = Firewall(journal, native, module, lambda: None)
+            observed = domain.observed()
+            assert observed['snapshot']['table'] is None, 'preserve the existing native table'
+            before = dict(observed['binding'], boot=str(uuid.uuid4()))
+            before['state'] = digest(dict(boot=before['boot'], namespace=before['namespace'],
+                objects=[], native_rules=[], native_trials={}))
+            pending = dict(action='apply', spec=specification(POLICY_OFF, POLICY_OFF), confirmed=False,
+                before=before, receipt=secrets.token_hex(32), anchor=None)
+            seeded = record(dict(version=1, current=None, pending=pending, last=None))
+            journal.save(seeded)
+        selected = firewall_root.run(None, lambda: None, sys.modules['firewall_state'])
+        assert selected['status'] == 'unresolved'
+        code = '''import json,os,pathlib,subprocess,sys,tempfile
+with tempfile.TemporaryDirectory(prefix='firewall-cli-pam-') as home:
+ os.environ.update(HOME=home,AI_ACCESS='off',SPARK_SHELL_NO_APPLY='1',SPARK_SHELL_ROOT=home+'/root',
+                   DBUS_SESSION_BUS_ADDRESS='unix:path='+home+'/no-session',XDG_RUNTIME_DIR=home+'/run')
+ for key,name in [('CONFIG','config'),('STATE','state'),('DATA','data'),('CACHE','cache')]:
+  os.environ['XDG_'+key+'_HOME']=home+'/'+name
+ repo=pathlib.Path(sys.argv[1]).parent
+ result=subprocess.run(['sh',str(repo/'spark-shell'),'firewall','reconcile',sys.argv[2]],capture_output=True,timeout=25)
+ try:
+  output=json.loads(result.stdout)
+  verified=result.returncode==0 and output.get('status')=='succeeded' and output.get('phase')=='reconciled'
+ except ValueError:
+  verified=False
+ print('VERIFIED' if verified else 'REFUSED',flush=True)
+'''
+        conversation(account, selected['reference'], password, mode, code=code,
+                     rounds=1, expected_prompts=4 if mode == 'success' else 2, approve=True)
+        print('PASS: unprivileged full CLI ' + mode + ', exact human consent, fresh native PAM, AI disabled; simulated prior intent, no native policy write', flush=True)
+    finally:
+        try:
+            if seeded is not None:
+                with Module() as module, Journal(firewall_root.DIRECTORY, native.check) as journal:
+                    actual = record(journal.read())
+                    unchanged = actual == seeded
+                    retired = actual['retired']
+                    reconciled = (actual['current'] is None and actual['pending'] is None
+                        and retired is not None and retired['current'] is None and retired['pending'] == seeded['pending']
+                        and actual['last'] == dict(receipt=retired['receipt'], status='reconciled')
+                        and Firewall(journal, native, module, lambda: None).observed()['binding'] == retired['absence'])
+                    if not (unchanged or reconciled):
+                        raise RuntimeError('preserve an external fixture journal change for review')
+                    if journal.contents()[1] != journal.observed:
+                        raise RuntimeError('the fixture journal changed during cleanup')
+                    os.unlink('state.json', dir_fd=journal.folder)
+                    os.fsync(journal.folder)
+        finally:
+            native.close()
+
+
 def main():
     fence()
     if sys.argv[1:]:
@@ -207,6 +270,10 @@ for _ in range(int(sys.argv[3])):
                     if generation() != before or (firewall_root.DIRECTORY / 'state.json').exists():
                         raise RuntimeError('the authentication proof changed native policy or a managed record')
                     print('PASS: native firewall authentication ' + mode + ', fresh authorization and credential isolation', flush=True)
+                for mode in ('success', 'deny', 'cancel'):
+                    terminal_authentication(account, password, mode)
+                    if generation() != before:
+                        raise RuntimeError('the terminal authentication proof changed native policy')
         finally:
             if firewall_root.DIRECTORY.exists():
                 entries = list(firewall_root.DIRECTORY.iterdir())

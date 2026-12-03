@@ -267,9 +267,99 @@ def mcp_workflow(status, native_generation):
         assert not kept['isError'] and kept['structuredContent']['phase'] == 'confirmed'
         assert status()['policy']['rules'][1:] == selected['policy']['rules'][1:]
         print('PASS: real MCP discovery, spoof refusal, exact grants, stale refusal, cancellation, rule edit and confirmation', flush=True)
+        os.environ['AI_ACCESS'] = 'off'
+        request = {'name': 'firewall_enable', 'arguments': {'target': status()['reference']}}
+        generation = native_generation()
+        denied = authorization._native_call('firewall', request)
+        assert denied['isError'] and native_generation() == generation, 'AI-off did not block a model proposal'
+        terminal_workflow(status, native_generation)
     finally:
         os.environ.clear()
         os.environ.update(previous)
+
+
+def terminal_workflow(status, native_generation):
+    import select
+    import time
+    target = status()['reference']
+    command = ['sh', str(REPO / 'spark-shell'), 'firewall']
+    before = native_generation()
+    dry = subprocess.run([*command, '--dry-run', 'enable', target], capture_output=True, timeout=10)
+    assert dry.returncode == 0 and json.loads(dry.stdout)['status'] == 'validated'
+    assert native_generation() == before
+    script = ('import fcntl,os,sys,termios; os.setsid(); '
+        'fcntl.ioctl(int(sys.argv[1]),termios.TIOCSCTTY,0); os.execv(sys.argv[2],sys.argv[2:])')
+    def terminal(action, target, answer, kill_host=False):
+        import fcntl
+        from firewall_root import DIRECTORY
+        master, slave = os.openpty()
+        previous = signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM, signal.SIGINT, signal.SIGHUP} if kill_host else set())
+        try:
+            process = subprocess.Popen(['python3', '-B', '-I', '-c', script, str(slave), '/bin/sh',
+                str(REPO / 'spark-shell'), 'firewall', action, target],
+                stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, pass_fds=(slave,))
+        finally:
+            signal.pthread_sigmask(signal.SIG_SETMASK, previous)
+        os.close(slave)
+        lock = None
+        try:
+            prompt = bytearray()
+            deadline = time.monotonic() + 10
+            generation = native_generation()
+            while b'Type yes:' not in prompt and len(prompt) < 8192 and time.monotonic() < deadline:
+                if select.select([master], [], [], .1)[0]:
+                    prompt.extend(os.read(master, 8192 - len(prompt)))
+            assert b'Type yes:' in prompt and target.encode() in prompt, 'the exact terminal confirmation was not shown'
+            assert native_generation() == generation, 'terminal work ran before human authorization'
+            if kill_host:
+                lock = os.open(DIRECTORY / '.lock', os.O_RDWR | os.O_NOFOLLOW)
+                fcntl.flock(lock, fcntl.LOCK_EX)
+            os.write(master, answer + b'\n')
+            if kill_host:
+                deadline = time.monotonic() + 5
+                helper = None
+                while helper is None and time.monotonic() < deadline:
+                    pending = [process.pid]
+                    while pending:
+                        pid = pending.pop()
+                        try:
+                            pending.extend(map(int, Path(f'/proc/{pid}/task/{pid}/children').read_text().split()))
+                            if b'firewall_root.py' in Path(f'/proc/{pid}/cmdline').read_bytes():
+                                helper = pid
+                        except (FileNotFoundError, ProcessLookupError):
+                            pass
+                    if helper is None:
+                        time.sleep(.02)
+                assert helper is not None, 'the authorized native read did not reach the held journal'
+                process.kill()
+                process.communicate(timeout=5)
+                deadline = time.monotonic() + 3
+                while Path(f'/proc/{helper}').exists() and time.monotonic() < deadline:
+                    time.sleep(.05)
+                assert not Path(f'/proc/{helper}').exists(), 'the native helper survived its requesting CLI'
+                assert native_generation() == generation, 'a killed CLI dispatched a later firewall mutation'
+                return process.returncode, {'status': 'caller-killed'}
+            output, error = process.communicate(timeout=15)
+            assert not error, 'the terminal operation emitted unexpected diagnostics'
+            return process.returncode, json.loads(output)
+        finally:
+            if lock is not None:
+                os.close(lock)
+            os.close(master)
+            if process.poll() is None:
+                process.kill()
+                process.wait()
+            process.stdout.close()
+            process.stderr.close()
+    code, declined = terminal('enable', target, b'no')
+    assert code == 1 and declined['status'] == 'cancelled' and native_generation() == before
+    code, applied = terminal('enable', target, b'yes')
+    assert code == 0 and applied['phase'] == 'trial' and status()['policy']['enabled']
+    code, reverted = terminal('cancel', status()['reference'], b'yes')
+    assert code == 0 and reverted['phase'] == 'recovered'
+    code, stopped = terminal('enable', status()['reference'], b'yes', kill_host=True)
+    assert code == -signal.SIGKILL and stopped['status'] == 'caller-killed'
+    print('PASS: real terminal dry-run, exact TTY denial/consent, recovery and caller SIGKILL with AI disabled (simulated human input)', flush=True)
 
 
 def main():

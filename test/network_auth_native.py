@@ -49,7 +49,7 @@ def alive(pid, started):
         return False
 
 
-def conversation(account, token, password, mode, code=None):
+def conversation(account, token, password, mode, code=None, *, rounds=2, expected_prompts=None, approve=False):
     pid, terminal = pty.fork()
     if pid == 0:
         os.setgroups([])
@@ -66,10 +66,11 @@ for _ in range(int(sys.argv[3])):
     print('VERIFIED' if result.returncode == 0 and result.stdout.strip() == '{}' else 'REFUSED ' + result.stderr.strip(), flush=True)
 '''
         os.execv(sys.executable, [sys.executable, '-I', '-c', code, str(REPO / 'lib'), token,
-                                 '2' if mode == 'success' else '1'])
+                                 str(rounds) if mode == 'success' else '1'])
     output = b''
     pending = b''
     prompts = 0
+    confirmations = 0
     descendants = []
     deadline = time.monotonic() + 30
     status = None
@@ -87,6 +88,11 @@ for _ in range(int(sys.argv[3])):
             pending += data
             assert len(output) <= 65536, 'native authentication output exceeded its bound'
             assert password not in output, 'native authentication echoed a credential'
+            if b'Type yes:' in pending:
+                assert approve and token.encode() in pending, 'unexpected or inexact native human confirmation'
+                confirmations += 1
+                os.write(terminal, b'yes\n')
+                pending = b''
             if b'password:' in pending.lower():
                 prompts += 1
                 # Polkit writes the prompt just before changing terminal mode.
@@ -97,23 +103,26 @@ for _ in range(int(sys.argv[3])):
                     time.sleep(.01)
                 assert not termios.tcgetattr(terminal)[3] & termios.ECHO, 'native credential entry has echo enabled'
                 descendants.extend(children(pid))
-                if mode == 'cancel':
+                if mode == 'cancel' and (not approve or confirmations):
                     # Kill only the caller, verifying native agent parent-death
                     # handling and pending pkexec cancellation independently.
                     os.kill(pid, signal.SIGKILL)
                 else:
-                    answer = password if mode == 'success' else b'incorrect-fixture-answer'
+                    answer = password if mode == 'success' or (approve and not confirmations) else b'incorrect-fixture-answer'
                     os.write(terminal, answer + b'\n')
                 pending = b''
         else:
             raise AssertionError('native authentication did not finish before its deadline')
         _, status = os.waitpid(pid, 0)
-        assert prompts == (2 if mode == 'success' else 1), 'native authentication did not ask freshly for each operation'
+        wanted = expected_prompts if expected_prompts is not None else rounds if mode == 'success' else 1
+        refused = [line[line.index(b'REFUSED'):].decode(errors='replace') for line in output.splitlines() if b'REFUSED' in line]
+        assert prompts == wanted, 'native authentication did not ask freshly for each operation: ' + str((prompts, confirmations, refused))
+        assert confirmations == (rounds if approve else 0), 'human authorization count changed'
         if mode == 'success':
             detail = [line[line.index(b'REFUSED'):].decode(errors='replace') for line in output.splitlines() if b'REFUSED' in line]
             detail += [line.decode(errors='replace') for line in output.splitlines()
                        if any(word in line.lower() for word in (b'failed', b'error', b'failure', b'complete'))]
-            assert output.count(b'VERIFIED') == 2 and b'REFUSED' not in output, 'native private preflight was not authorized: ' + str(detail)
+            assert output.count(b'VERIFIED') == rounds and b'REFUSED' not in output, 'native private preflight was not authorized: ' + str(detail)
         elif mode == 'deny':
             assert b'REFUSED' in output and b'VERIFIED' not in output, 'native authentication denial did not propagate'
         else:

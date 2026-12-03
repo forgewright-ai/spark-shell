@@ -669,12 +669,17 @@ def dhcpcd_helper():
 
 
 @contextmanager
-def terminal_authentication():
+def terminal_authentication(subject=None):
     """A temporary native agent talks only to the person's controlling TTY.
 
     Registration belongs only to this short-lived calling process. Neither
     prompts nor answers use the protocol, captured output or lifetime pipe.
     """
+    if subject is None and os.geteuid() != 0 and os.environ.get('SPARK_SHELL_AUTH_AGENT_FD') == '8':
+        from native_agent import registration
+        with registration():
+            yield
+        return
     tty = None
     agent = None
     ready = notify = None
@@ -682,7 +687,7 @@ def terminal_authentication():
         if os.geteuid() != 0:
             try:
                 tty = open('/dev/tty', 'r+b', buffering=0)
-                started = Path('/proc/self/stat').read_text().rpartition(') ')[2].split()[19]
+                pid, started = subject or (os.getpid(), Path('/proc/self/stat').read_text().rpartition(') ')[2].split()[19])
                 if not started.isdecimal():
                     raise ValueError()
                 ready, notify = os.pipe()
@@ -693,7 +698,7 @@ def terminal_authentication():
                          'ok=libc.prctl(1,signal.SIGKILL,0,0,0)==0 and os.getppid()==int(sys.argv[1]); '
                          'sys.exit(1) if not ok else os.execvp("pkttyagent",["pkttyagent",*sys.argv[2:]])')
                 agent = subprocess.Popen([sys.executable, '-I', '-c', guard, str(os.getpid()),
-                    '--process', f'{os.getpid()},{started}',
+                    '--process', f'{pid},{started}',
                     '--notify-fd', str(notify)], stdin=tty, stdout=tty, stderr=tty, pass_fds=(notify,))
                 os.close(notify)
                 notify = None
