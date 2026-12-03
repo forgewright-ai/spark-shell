@@ -2,9 +2,13 @@
 """VPN public session contract shares operations and refuses hidden authority."""
 import os
 import json
+import hashlib
 from pathlib import Path
+import signal
+import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from contextlib import contextmanager
 from types import SimpleNamespace
@@ -17,6 +21,132 @@ sys.path.insert(0, str(REPO/'lib'))
 from vpn_session import Executor
 from vpn_contract import normalize, schema
 from wifi_session import endpoint, SessionEnded
+
+
+class PrivateTransport(unittest.TestCase):
+    def test_mcp_ingress_does_not_spool_private_fields_to_unlinked_shell_files(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            inspect = root / 'inspect.py'
+            inspect.write_text('''import json,os,stat,sys
+from pathlib import Path
+regular=stat.S_ISREG(os.fstat(0).st_mode)
+private=regular and b'synthetic-vpn-ingress' in os.pread(0,1048576,0)
+with (Path(os.environ['FIXTURE'])/'descriptors').open('a') as out:
+ out.write(json.dumps({'regular':regular,'private':private})+'\\n')
+''')
+            capture = root / 'capture.py'
+            capture.write_text('''import hashlib,json,sys
+name=sys.stdin.readline().rstrip('\\n')
+token=sys.stdin.readline().rstrip('\\n')
+value=json.load(sys.stdin)
+print(json.dumps({'name':name,'token':token,'digest':hashlib.sha256(json.dumps(value,sort_keys=True).encode()).hexdigest()}))
+''')
+            script = '''. "$REPO/src/mcp.sh"
+NL='
+'
+IFS= read -r message
+read() { python3 -B -I "$FIXTURE/inspect.py"; command read "$@"; }
+provide_fresh() { :; }
+vpn_session_refresh() { :; }
+rpc_error() { :; }
+tool_spec() { printf '%s\\n%s\\n%s\\n' "$1" "$_tok" "$_args" | python3 -B -I "$FIXTURE/capture.py"; return 1; }
+sec=vpn; PROVIDE_READY=1; PROVIDE_LINE_MAX=1048576
+provide_one "$message"
+'''
+            for token in (None, 12, 'progress\\nwith escapes'):
+                # Large input also covers shells that use a pipe only for small
+                # here-documents. It reaches validation without being executed.
+                arguments = {'profile': 'vpn:' + 'a' * 32 + ':' + 'b' * 64,
+                    'password': 'synthetic-vpn-ingress' * 1024, 'certificate_password': 'spaces \\ " and newline\n'}
+                params = {'name': 'vpn_authenticate', 'arguments': arguments}
+                if token is not None:
+                    params['_meta'] = {'progressToken': token}
+                message = {'jsonrpc': '2.0', 'id': 7, 'method': 'tools/call', 'params': params}
+                result = subprocess.run(['/bin/sh', '-c', script], input=json.dumps(message) + '\n',
+                    env={**os.environ, 'REPO': str(REPO), 'TMP': str(root), 'FIXTURE': str(root)},
+                    capture_output=True, text=True, timeout=5)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                expected = hashlib.sha256(json.dumps(arguments, sort_keys=True).encode()).hexdigest()
+                self.assertEqual(json.loads(result.stdout), {'name': 'vpn_authenticate', 'digest': expected,
+                    'token': '' if token is None else json.dumps(token, separators=(',', ':'))})
+                descriptors = root / 'descriptors'
+                observed = [json.loads(line) for line in descriptors.read_text().splitlines()] if descriptors.exists() else []
+                self.assertFalse(any(item['private'] for item in observed), 'private input reached a shell temporary file')
+
+    def test_private_input_never_reaches_scratch_during_execution_or_interruption(self):
+        reference = 'vpn:' + 'a' * 32 + ':' + 'b' * 64
+        private = 'AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE='
+        calls = (
+            ('vpn_authenticate', {'profile': reference, 'password': 'synthetic-vpn-password',
+                                  'certificate_password': 'synthetic-client-passphrase'}),
+            ('vpn_prepare_wireguard', {'name': 'fixture', 'host': 'vpn.example', 'port': 51820,
+                'address': '192.0.2.2/24', 'allowed_ips': '192.0.2.0/24', 'peer': private,
+                'private_key': private, 'preshared_key': private}),
+        )
+        for tool, arguments in calls:
+            for interrupted in (False, True):
+                with self.subTest(tool=tool, interrupted=interrupted), tempfile.TemporaryDirectory() as folder:
+                    root = Path(folder)
+                    scratch = root / 'scratch'
+                    scratch.mkdir()
+                    # The native consumer has the normalized request but has not
+                    # replied. Inspect scratch before cleanup can hide a leak.
+                    native = root / 'native.py'
+                    native.write_text('''import hashlib,json,os,sys,time
+from pathlib import Path
+value=json.load(sys.stdin)
+root=Path(os.environ['FIXTURE'])
+(root/'ready.next').write_text(hashlib.sha256(json.dumps(value,sort_keys=True).encode()).hexdigest())
+(root/'ready.next').rename(root/'ready')
+while not (root/'release').exists(): time.sleep(.01)
+print(json.dumps({'status':'succeeded','receipt':'fixture completed'}))
+''')
+                    script = '''. "$REPO/src/vpn.sh"
+vpn_request() { python3 -B -I "$FIXTURE/native.py"; }
+provide_vpn_rows() { printf '%s\\n' '{"rows":[]}'; }
+rpc_result() { printf '%s\\n' "$2"; }
+provide_refuse() { printf '%s\\n' "$2"; return 1; }
+IFS= read -r arguments
+provide_vpn_call 1 "$1" "$arguments"
+'''
+                    process = subprocess.Popen(['sh', '-c', script, 'fixture', tool],
+                        env={**os.environ, 'REPO': str(REPO), 'TMP': str(scratch), 'FIXTURE': str(root)},
+                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+                    try:
+                        process.stdin.write((json.dumps(arguments) + '\n').encode())
+                        process.stdin.flush()
+                        deadline = time.monotonic() + 5
+                        while not (root / 'ready').exists() and process.poll() is None and time.monotonic() < deadline:
+                            time.sleep(.01)
+                        self.assertTrue((root / 'ready').exists(), 'the native consumer did not receive the request')
+                        expected = hashlib.sha256(json.dumps(normalize(tool, arguments), sort_keys=True).encode()).hexdigest()
+                        self.assertEqual((root / 'ready').read_text(), expected)
+                        def no_private_files():
+                            for path in scratch.rglob('*'):
+                                if path.is_file():
+                                    content = path.read_bytes()
+                                    for key, value in arguments.items():
+                                        if key in ('password', 'certificate_password', 'private_key', 'preshared_key'):
+                                            self.assertNotIn(value.encode(), content, str(path))
+                        no_private_files()
+                        if interrupted:
+                            os.killpg(process.pid, signal.SIGTERM)
+                            process.wait(timeout=3)
+                            no_private_files()
+                        else:
+                            (root / 'release').touch()
+                        output, error = process.communicate(timeout=5)
+                        if not interrupted:
+                            self.assertEqual(process.returncode, 0, error)
+                            self.assertEqual(json.loads(output)['structuredContent']['status'], 'succeeded')
+                        for key, value in arguments.items():
+                            if key in ('password', 'certificate_password', 'private_key', 'preshared_key'):
+                                self.assertNotIn(value.encode(), output + error)
+                    finally:
+                        if process.poll() is None:
+                            os.killpg(process.pid, signal.SIGKILL)
+                        process.communicate(timeout=5)
 
 
 class Session(unittest.TestCase):

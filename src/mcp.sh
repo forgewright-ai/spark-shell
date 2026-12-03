@@ -165,9 +165,14 @@ provide_one() {   # provide_one LINE -- one JSON-RPC message
         else (if (has("method") | not) then "answer" elif has("id") then "request" else "note" end),
             (.id | if type == "number" then floor else . end | tojson), (.method // "" | tostring | gsub("[\u0000-\u001f]"; " ")), (.params // {} | tojson), (.result // {} | tojson) end' 2>/dev/null) \
         || { rpc_error null -32700 "not JSON"; return 0; }
-    { IFS= read -r _kind; IFS= read -r _id; IFS= read -r _method; IFS= read -r _params; IFS= read -r _result; } <<EOF
-$_parts
-EOF
+    # Some supported shells back here-documents with unlinked disk files.
+    # Split these compact JSON fields in memory, including private forms.
+    _parts=$_parts$NL
+    _kind=${_parts%%"$NL"*}; _parts=${_parts#*"$NL"}
+    _id=${_parts%%"$NL"*}; _parts=${_parts#*"$NL"}
+    _method=${_parts%%"$NL"*}; _parts=${_parts#*"$NL"}
+    _params=${_parts%%"$NL"*}; _parts=${_parts#*"$NL"}
+    _result=${_parts%%"$NL"*}; _parts=''
     case $_kind in
         request) ;;
         answer)   # the one question asked: roots
@@ -436,9 +441,10 @@ provide_call() {   # provide_call ID PARAMS -- a tool call: the arguments checke
         and (._meta.progressToken == null or (._meta.progressToken | type == "string" or type == "number")))
         | (.name | gsub("[\u0000-\u001f]"; " ")), (.arguments // {} | tojson), (._meta.progressToken // "" | if . == "" then "" else tojson end)' 2>/dev/null) \
         || { rpc_error "$1" -32602 'tools/call needs a name, object arguments and a string or number progress token'; return 0; }
-    { IFS= read -r _name; IFS= read -r _args; IFS= read -r _tok; } <<EOF
-$_parts
-EOF
+    _parts=$_parts$NL
+    _name=${_parts%%"$NL"*}; _parts=${_parts#*"$NL"}
+    _args=${_parts%%"$NL"*}; _parts=${_parts#*"$NL"}
+    _tok=${_parts%%"$NL"*}; _parts=''
     case $_name in *[!a-z0-9_]*|[!a-z]*|'') rpc_error "$1" -32602 "no tool by that name"; return 0 ;; esac
     WIN_LABELS_READ=''   # each call reads the windows anew
     { tool_spec "$_name" && [ "$_ts" = "$sec" ]; } || { rpc_error "$1" -32602 "no tool $_name in $sec"; return 0; }
@@ -484,9 +490,8 @@ provide_call_value() {   # provide_call_value ID -- _v the value, _plain the arg
     _parts=$(printf '%s' "$_args" | jq -r --arg p "$_tp" --arg x "$_te" --arg q "$_tq" '. as $a
         | (if $p == "" then "" else [$a[$p] | tostring] + [$x | split(" ")[] | select(. != "") | split(":") | [(.[0] | rtrimstr("?")), .[1]] | . as $e | select($a[$e[0]] != null) | $e[0] + "=" + (($a[$e[0]] | tostring) | if $e[1] == "text" or $e[1] == "name" then ascii_downcase | gsub("[^a-z0-9]+"; "-") | gsub("^-+|-+$"; "") | .[0:40] else . end)] | join(" ") end),
           (if $q == "" then . else del(.[$q]) end | tojson)')
-    { IFS= read -r _v; IFS= read -r _plain; } <<EOF
-$_parts
-EOF
+    _v=${_parts%%"$NL"*}; _parts=${_parts#*"$NL"}
+    _plain=${_parts%%"$NL"*}; _parts=''
     PANEL_PASS=''; [ -z "$_tq" ] || PANEL_PASS=$(printf '%s' "$_args" | jq -r --arg q "$_tq" '.[$q] // ""')   # a password: never a file, never a line out
     case $_name in
         wifi_hidden) _v=$_plain ;;

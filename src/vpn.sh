@@ -120,11 +120,13 @@ provide_vpn_prepared() {   # REFERENCE -- private draft, revalidated before ever
         .short=[.rows[].id] | walk(if type=="string" then clean else . end)' "$TMP/vpn.review"
 }
 provide_vpn_call() {   # ID TOOL ARGUMENTS; the caller already consumed one exact human grant
-    if ! printf '%s' "$3" | python3 "$REPO/lib/vpn_contract.py" call "$2" > "$TMP/vpn.request"; then
+    # Private form values stay in memory and pipes throughout normalization.
+    # A request file would retain credentials if this worker were interrupted.
+    if ! _vpn_input=$(printf '%s' "$3" | python3 "$REPO/lib/vpn_contract.py" call "$2"); then
         provide_refuse "$1" 'the complete VPN request was refused'; return 0
     fi
-    vpn_request < "$TMP/vpn.request" > "$TMP/vpn.result" || :
-    rm -f "$TMP/vpn.request"
+    printf '%s' "$_vpn_input" | vpn_request > "$TMP/vpn.result" || :
+    _vpn_input=''
     if ! jq -e 'type=="object" and (.status|IN("succeeded","failed","cancelled","partial","unconfirmed")) and (.receipt|type=="string")' "$TMP/vpn.result" >/dev/null 2>&1; then
         provide_refuse "$1" 'the native VPN result could not be confirmed; refresh its state' unconfirmed; return 0
     fi
