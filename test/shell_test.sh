@@ -49,6 +49,11 @@ fresh() {   # a new throwaway HOME with the stubs in place
     export HOME=$H XDG_CONFIG_HOME=$H/.config XDG_STATE_HOME=$H/.local/state XDG_DATA_HOME=$H/.local/share
     export DBUS_SYSTEM_BUS_ADDRESS=unix:path=$H/no-system-bus   # native adapters never discover or mutate the host's devices
     unset XDG_CACHE_HOME   # never the caller's cache: the default, under the HOME each test sets
+    # Isolate desktop entries while retaining native image format discovery.
+    # gdk-pixbuf needs the shared MIME database even when every app is a fixture.
+    export XDG_DATA_DIRS=$H/share
+    mkdir -p "$H/share"
+    [ ! -d /usr/share/mime ] || ln -s /usr/share/mime "$H/share/mime"
     mkdir -p "$H/.local/bin" "$H/.config/spark"
     printf '#!/bin/sh\necho starship 0.0-stub\n' > "$H/.local/bin/starship"   # the prompt row finds it
     chmod +x "$H/.local/bin/starship"
@@ -7283,8 +7288,8 @@ for _mf in "$REPO"/lib/motion_*.py; do _mn=${_mf##*/motion_}; wall_n=${_mn%.py};
 # every tool of every section: one name shape, one title shape, the hints spelled out, the destructive and read-only ones named
 : > "$H/tools.all"
 for s in lan wifi vpn bt printers out mic media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar layout apps system about undo files; do mcp_person "$s" "$(pinit spark-dialog)" "$(rq 1 tools/list)"; ans 1 | jq -c '.result.tools[]' >> "$H/tools.all"; done
-[ "$(grep -c '' "$H/tools.all")" = 231 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the thirty sections hold the 231 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+[ "$(grep -c '' "$H/tools.all")" = 233 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the thirty sections hold the 233 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # every word a provider gives the dialog starts lowercase (v0.176): each section's title, rows, groups, actions and the
 # values a step shows, and the pages a row opens; the theme's gallery, a collection and a work's pages too. A name
 # keeps its case: Wi-Fi, Bluetooth, a key, a device, an app, a theme, a collection

@@ -17,19 +17,28 @@ SERVER = {"type": "string", "minLength": 1, "maxLength": 253,
           "description": "Server IP address or DNS name; no URI or credentials"}
 PORT = {"type": "integer", "minimum": 1, "maximum": 65535}
 IP_REVIEW = {"type": "object", "properties": {
-    "method": {"type": "string", "maxLength": 32}, "automatic_dns": {"type": "boolean"}},
+    "method": {"type": "string", "maxLength": 32}, "automatic_dns": {"type": "boolean"},
+    "addresses": {"type": "array", "maxItems": 128, "items": {"type": "string", "maxLength": 64}},
+    "routes": {"type": "array", "maxItems": 128, "items": {"type": "string", "maxLength": 160}},
+    "dns": {"type": "array", "maxItems": 128, "items": {"type": "string", "maxLength": 64}},
+    "gateway": {"type": "string", "maxLength": 64}, "allow_default_route": {"type": "boolean"},
+    "automatic_routes": {"type": "boolean"}},
     "required": ["method", "automatic_dns"], "additionalProperties": False}
 IMPORT_OUTPUT = {"prepared": {"type": "string", "minLength": 78, "maxLength": 78,
     "description": PREPARED["description"]}, "review": {"type": "object", "properties": {
     "type": {"type": "string", "enum": ["wireguard", "openvpn"]},
     "name": {"type": "string", "maxLength": 80}, "interface": {"type": "string", "maxLength": 15},
     "ipv4": IP_REVIEW, "ipv6": IP_REVIEW,
+    "public_key": {"type": "string", "minLength": 44, "maxLength": 44},
     "peers": {"type": "array", "maxItems": 128, "items": {"type": "object", "properties": {
         "public_key": {"type": "string", "maxLength": 44}, "endpoint": {"type": "string", "maxLength": 300},
         "allowed_ips": {"type": "array", "maxItems": 128, "items": {"type": "string", "maxLength": 64}}},
         "required": ["public_key", "endpoint", "allowed_ips"], "additionalProperties": False}},
     "endpoint": {"type": "string", "maxLength": 300}, "transport": {"type": "string", "enum": ["tcp", "udp"]}},
     "required": ["type", "name", "interface", "ipv4", "ipv6"], "additionalProperties": False}}
+NAME = {"type": "string", "minLength": 1, "maxLength": 80}
+FILE = {"type": "string", "format": "path", "minLength": 1, "maxLength": 1024}
+KEY = {"type": "string", "format": "password", "minLength": 0, "maxLength": 44}
 
 
 def review(settings):
@@ -45,6 +54,15 @@ def review(settings):
 
 
 FIELDS = {
+    "vpn_prepare_wireguard": {"name": NAME, "host": SERVER, "port": PORT,
+        "address": {"type": "string", "minLength": 1, "maxLength": 1024},
+        "allowed_ips": {"type": "string", "minLength": 1, "maxLength": 1024},
+        "peer": {"type": "string", "minLength": 44, "maxLength": 44},
+        "private_key": {**KEY, "description": "Private key; leave empty to generate with native WireGuard"},
+        "preshared_key": {**KEY, "description": "Optional preshared key; leave empty if none"}},
+    "vpn_prepare_openvpn": {"name": NAME, "host": SERVER, "port": PORT,
+        "transport": {"type": "string", "enum": ["udp", "tcp"]},
+        "ca": FILE, "certificate": FILE, "private_key_file": FILE},
     "vpn_prepare_import": {"protocol": {"type": "string", "enum": ["wireguard", "openvpn"]},
         "source": {"type": "string", "format": "path", "minLength": 1, "maxLength": 1024},
         "name": {"type": "string", "minLength": 1, "maxLength": 80}},
@@ -90,7 +108,9 @@ def normalize(tool, arguments):
             raise Refused("the VPN port must be an integer between 1 and 65535")
     action, settings = tool.removeprefix("vpn_"), None
     target = arguments.get("profile", arguments.get("receipt"))
-    if action == "prepare_import":
+    if action in ("prepare_wireguard", "prepare_openvpn"):
+        action, settings = action.replace("_", "-"), dict(arguments)
+    elif action == "prepare_import":
         if not arguments["source"].startswith("/") or not arguments["name"].strip():
             raise Refused("choose a local VPN file and a profile name")
         action, settings = "prepare-import", dict(arguments)
@@ -113,7 +133,7 @@ def main(argv):
         print(json.dumps(schema(argv[1])))
         return 0
     if argv[0] == "output":
-        print(json.dumps(IMPORT_OUTPUT if argv[1] == "vpn_prepare_import" else {}))
+        print(json.dumps(IMPORT_OUTPUT if argv[1] in ("vpn_prepare_import", "vpn_prepare_wireguard", "vpn_prepare_openvpn") else {}))
         return 0
     data = sys.stdin.buffer.read(4097)
     if len(data) > 4096:

@@ -3757,7 +3757,10 @@ fn prepared_vpn_result_matches_the_production_provider_schema() {
     let result = json!({"status":"succeeded", "receipt":"VPN import prepared for review",
         "prepared":format!("vpn-prepared:{}:{}", "a".repeat(32), "b".repeat(32)),
         "review":{"type":"wireguard", "name":"Office", "interface":"spwg1234567890",
-            "ipv4":{"method":"manual", "automatic_dns":true},
+            "ipv4":{"method":"manual", "automatic_dns":true,"addresses":["198.18.0.2/24"],
+                "routes":["0.0.0.0/0 via 198.18.0.1 metric 50"],"dns":["192.0.2.53"],
+                "gateway":"198.18.0.1","allow_default_route":true,"automatic_routes":true},
+            "public_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
             "ipv6":{"method":"disabled", "automatic_dns":true}, "peers":[]},
         "rows":{"title":"vpn", "rows":[]}});
     assert!(spark_dialog::gate::result_ok(&tool["outputSchema"], &result).is_ok());

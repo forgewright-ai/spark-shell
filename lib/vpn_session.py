@@ -34,9 +34,9 @@ class Executor:
             raise Refused("invalid VPN operation")
         action, target, settings = value["action"], value["target"], value["value"]
         if action not in ("list", "recoveries", "show", "connect", "disconnect", "remove", "endpoint", "dns", "restore",
-                          "prepare-import", "import-create", "import-cancel"):
+                          "prepare-import", "prepare-wireguard", "prepare-openvpn", "import-create", "import-cancel"):
             raise Refused("invalid VPN operation")
-        if action in ("list", "prepare-import"):
+        if action in ("list", "prepare-import", "prepare-wireguard", "prepare-openvpn"):
             if target is not None:
                 raise Refused("VPN discovery takes no target")
         elif action == "recoveries":
@@ -50,7 +50,7 @@ class Executor:
                 raise Refused("choose an exact VPN recovery receipt")
         elif not isinstance(target, str) or not re.fullmatch(r"vpn:" + self.lifetime.locator + r":[0-9a-f]{64}", target):
             raise Refused("select a profile from this live VPN session")
-        if action not in ("endpoint", "dns", "prepare-import") and settings is not None:
+        if action not in ("endpoint", "dns", "prepare-import", "prepare-wireguard", "prepare-openvpn") and settings is not None:
             raise Refused("this VPN operation takes no settings or credentials")
         self.native.cancelled, self.native.deadline = cancelled, time.monotonic() + 40
         try:
@@ -64,6 +64,8 @@ class Executor:
                 return self.native.selected(target)
             if action == "prepare-import":
                 return self.imports.prepare(settings)
+            if action in ("prepare-wireguard", "prepare-openvpn"):
+                return self.imports.prepare_form(action.removeprefix("prepare-"), settings)
             if action in ("import-create", "import-cancel"):
                 return (self.imports.commit(target) if action == "import-create" else self.imports.cancel(target))
             if action in ("endpoint", "dns"):

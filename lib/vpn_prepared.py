@@ -1,5 +1,6 @@
 """Provider-owned VPN imports: private preparation before human confirmation."""
 import os
+import ipaddress
 from pathlib import Path
 import re
 import stat
@@ -11,6 +12,46 @@ from vpn_contract import review
 from vpn_import import identity, private_workspace, prepare, stage
 from vpn_creation import create
 import vpn_assets
+
+
+def connection_review(connection, check):
+    """Allowlisted human review from native getters; no serialized secrets."""
+    from gi.repository import NM
+    result = review(connection.to_dbus(NM.ConnectionSerializationFlags.NO_SECRETS).unpack())
+    for family, setting in (("ipv4", connection.get_setting_ip4_config()),
+                            ("ipv6", connection.get_setting_ip6_config())):
+        check()
+        if setting is None:
+            continue
+        counts = (setting.get_num_addresses(), setting.get_num_routes(), setting.get_num_dns())
+        if any(count > 128 for count in counts):
+            raise Refused("the VPN import exceeds the supported review size")
+        addresses, routes, dns = [], [], []
+        for index in range(counts[0]):
+            item = setting.get_address(index)
+            addresses.append(str(ipaddress.ip_interface(item.get_address() + '/' + str(item.get_prefix()))))
+        for index in range(counts[1]):
+            item = setting.get_route(index)
+            text = str(ipaddress.ip_network(item.get_dest() + '/' + str(item.get_prefix()), strict=False))
+            if item.get_next_hop():
+                text += ' via ' + str(ipaddress.ip_address(item.get_next_hop()))
+            metric = item.get_metric()
+            if metric != -1:
+                if not 0 <= metric <= 4294967295:
+                    raise Refused("the native VPN route metric is unsupported")
+                text += ' metric ' + str(metric)
+            routes.append(text)
+        for index in range(counts[2]):
+            dns.append(str(ipaddress.ip_address(setting.get_dns(index))))
+        gateway = str(ipaddress.ip_address(setting.get_gateway())) if setting.get_gateway() else ''
+        result[family].update(addresses=addresses, routes=routes, dns=dns, gateway=gateway,
+            allow_default_route=not setting.get_never_default(), automatic_routes=not setting.get_ignore_auto_routes())
+    if result['type'] == 'wireguard':
+        from vpn_keys import run
+        secret = connection.get_setting_by_name('wireguard').get_private_key()
+        if secret:
+            result['public_key'] = run('pubkey', secret, check)
+    return result
 
 
 def manifest(folder, check=lambda: None):
@@ -100,6 +141,28 @@ class Imports:
             or not isinstance(values["source"], str) or not values["source"].startswith("/")
             or not 1 <= len(values["source"]) <= 1024 or any(not c.isprintable() for c in values["source"])):
             raise Refused("choose a local WireGuard or OpenVPN file and a profile name")
+        def load(folder):
+            source = Path(values["source"])
+            return stage(values["protocol"], source, identity(source.lstat()), folder, self.native.check)
+        return self.begin(values["protocol"], values["name"], load)
+
+    def prepare_form(self, protocol, values):
+        from vpn_forms import profile
+        self.native.check()
+        data = profile(protocol, values, self.native.check)
+        self.native.check()
+        def load(folder):
+            source = folder.parent/'.form-input'
+            fd = os.open(source, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+            try:
+                with os.fdopen(fd, 'wb') as stream:
+                    stream.write(data)
+                return stage(protocol, source, identity(source.lstat()), folder, self.native.check)
+            finally:
+                source.unlink(missing_ok=True)
+        return self.begin(protocol, values["name"], load)
+
+    def begin(self, protocol, name, load):
         self.native.check()
         self.collect()
         self.expire()
@@ -108,12 +171,10 @@ class Imports:
         owner = folder = lease = None
         try:
             owner, folder, lease = vpn_assets.allocate(self.folder)
-            source = Path(values["source"])
-            staged = stage(values["protocol"], source, identity(source.lstat()), folder, self.native.check)
-            connection = prepare(values["protocol"], staged, values["name"], folder, self.native.check)
+            staged = load(folder)
+            connection = prepare(protocol, staged, name, folder, self.native.check)
             assets = manifest(folder, self.native.check)
-            from gi.repository import NM
-            public_review = review(connection.to_dbus(NM.ConnectionSerializationFlags.NO_SECRETS).unpack())
+            public_review = connection_review(connection, self.native.check)
             token = uuid.uuid4().hex
             reference = "vpn-prepared:" + self.locator + ":" + token
             self.entries[token] = {"owner": owner, "lease": lease, "folder": folder, "connection": connection, "assets": assets,

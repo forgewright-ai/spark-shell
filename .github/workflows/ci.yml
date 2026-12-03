@@ -234,6 +234,7 @@ jobs:
           python3 -I test/vpn_creation_test.py
           python3 -I test/vpn_prepared_test.py
           python3 -I test/vpn_assets_test.py
+          python3 -I test/vpn_forms_test.py
           python3 -I test/wifi_join_test.py
           python3 -I test/notifications_test.py
   debian:

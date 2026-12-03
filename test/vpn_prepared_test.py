@@ -26,6 +26,8 @@ class Prepared(unittest.TestCase):
         self.values = {'protocol': 'wireguard', 'source': str(self.source), 'name': 'Office'}
         connection = SimpleNamespace(clear_secrets=lambda: None,
             get_uuid=lambda: '11111111-1111-4111-8111-111111111111',
+            get_setting_ip4_config=lambda: None, get_setting_ip6_config=lambda: None,
+            get_setting_by_name=lambda _: SimpleNamespace(get_private_key=lambda: None),
             to_dbus=lambda _: SimpleNamespace(unpack=lambda: {'connection': {'type': 'wireguard', 'id': 'Office'}}))
         fake_nm = SimpleNamespace(ConnectionSerializationFlags=SimpleNamespace(NO_SECRETS=1))
         for context in (patch.object(vpn_prepared, 'prepare', return_value=connection),

@@ -25,6 +25,7 @@ class Client:
         self.reader.start()
         self.number = 0
         self.notices = []
+        self.private_values = ()
         self.request('initialize', {'protocolVersion': '2025-06-18', 'capabilities': {},
                                    'clientInfo': {'name': 'spark-shell', 'version': 'fixture'}})
         self.send({'jsonrpc': '2.0', 'method': 'notifications/initialized'})
@@ -43,6 +44,7 @@ class Client:
         self.send({'jsonrpc': '2.0', 'id': number, 'method': method, 'params': params})
         while True:
             reply = self.messages.get(timeout=50)
+            assert all(value not in json.dumps(reply) for value in self.private_values), 'a private value reached the MCP response'
             if reply.get('id') == number:
                 return reply
             self.notices.append(reply)
@@ -76,7 +78,7 @@ def exercise(repo, native, path, traffic):
     client = Client(repo)
     try:
         tools = client.request('tools/list')['result']['tools']
-        assert len(tools) == 10 and all(tool['_meta'].get('spark-shell/approval') or
+        assert len(tools) == 12 and all(tool['_meta'].get('spark-shell/approval') or
             tool['_meta'].get('spark-shell/person') for tool in tools)
         rows = client.rows()
         assert len(rows) == 1 and rows[0]['tool']['name'] == 'vpn_connect', 'native MCP profile discovery failed'

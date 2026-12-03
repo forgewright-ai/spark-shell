@@ -79,6 +79,8 @@ def main(native=None):
     with tempfile.TemporaryDirectory(prefix='spark-vpn-import-', dir='/var/tmp') as directory:
         root = Path(directory)
         worker_lifetime(root)
+        from vpn_keys_native import exercise as key_lifetime
+        key_lifetime()
         key, peer, preshared = [base64.b64encode(os.urandom(32)).decode() for _ in range(3)]
         subprocess.run(['openssl', 'req', '-x509', '-config', '/dev/null', '-newkey', 'rsa:2048', '-nodes', '-subj', '/CN=fixture',
             '-keyout', str(root/'client.key'), '-out', str(root/'client.crt'), '-days', '1'],
@@ -91,12 +93,42 @@ def main(native=None):
                         '<cert>\n' + (root/'client.crt').read_text() + '</cert>\n'
                         '<key>\n' + (root/'client.key').read_text() + '</key>\n'),
         }
+        from vpn_forms import profile
+        forms = {
+            'wireguard': {'name': 'Office', 'host': '192.0.2.1', 'port': 51820,
+                'address': '198.18.0.2/24,2001:db8:1::2/64', 'allowed_ips': '198.18.0.0/24,2001:db8:1::/64',
+                'peer': peer, 'private_key': '', 'preshared_key': preshared},
+            'openvpn': {'name': 'Office', 'host': 'vpn.example', 'port': 1194, 'transport': 'udp',
+                'ca': str(root/'client.crt'), 'certificate': str(root/'client.crt'), 'private_key_file': str(root/'client.key')},
+        }
+        for protocol, form in forms.items():
+            source = root/(protocol + '.form')
+            source.write_bytes(profile(protocol, form))
+            private = root/('form-' + protocol)
+            private.mkdir(mode=0o700)
+            staged = stage(protocol, source, identity(source.stat()), private)
+            connection = prepare(protocol, staged, form['name'], private)
+            if protocol == 'wireguard':
+                assert connection.get_setting_ip4_config().get_address(0).get_address() == '198.18.0.2'
+                assert connection.get_setting_ip6_config().get_address(0).get_address() == '2001:db8:1::2'
+                assert len(connection.to_dbus(NM.ConnectionSerializationFlags.NO_SECRETS).unpack()['wireguard']['peers']) == 1
+            else:
+                assert connection.get_setting_vpn().get_data_item('remote-cert-tls') == 'server'
+            if native is not None:
+                from vpn_creation import create, recover
+                result = create(native, connection)
+                assert result['status'] == 'succeeded'
+                assert recover(native, result['recovery'])['status'] == 'succeeded'
+                from vpn_prepared_native import exercise
+                exercise(Path(__file__).resolve().parents[1], native, protocol, source, source.read_text(), form=form,
+                         private_values=(preshared, (root/'client.key').read_text().splitlines()[1]))
         for protocol, content in sources.items():
             source = root/(protocol + '.source')
             source.write_text(content)
             if native is not None:
                 from vpn_prepared_native import exercise
-                exercise(Path(__file__).resolve().parents[1], native, protocol, source, content)
+                exercise(Path(__file__).resolve().parents[1], native, protocol, source, content,
+                         private_values=(key, preshared, (root/'client.key').read_text().splitlines()[1]))
             private = root/protocol
             private.mkdir(mode=0o700)
             if protocol == 'openvpn':
@@ -177,7 +209,7 @@ def main(native=None):
                 raise AssertionError('import deadline was ignored')
         print(json.dumps({'simulated': True, 'native_imports': ['wireguard', 'openvpn'],
             'checks': ['inactive', 'account-scoped', 'typed-dbus', 'private-assets', 'staged-selection',
-                       'native-quote-guard', 'deadline', 'worker-deadline', 'parent-death']
+                       'native-quote-guard', 'deadline', 'worker-deadline', 'parent-death', 'native-creation-forms']
                       + (['native-create', 'guarded-removal', 'duplicate-registration', 'lost-creation-reply',
                           'human-only-MCP-import', 'MCP-import-review-binding', 'MCP-creation-restart-recovery',
                           'MCP-import-cancellation-and-cleanup'] if native is not None else [])}))
