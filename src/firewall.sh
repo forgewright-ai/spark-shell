@@ -12,10 +12,12 @@ firewall_rows() {   # STATE_FILE -- project verified public state, retaining exa
     jq -c --argjson person "$_fw_person" 'def clean: '"$SCRUB_JQ"';
         . as $state | .reference as $target |
         (if (.status=="unmanaged" or .status=="unresolved") and .saved_policy!=null then .saved_policy + {enabled:false} else .policy end) as $policy |
-        {title:"firewall",state:(if .status=="unresolved" then "interrupted intent; native policy absent" elif .status=="trial" then "trial; confirmation required" elif .status=="unmanaged" then "managed policy inactive" elif .policy.enabled then "managed policy enabled" else "managed policy disabled" end),
+        {title:"firewall",state:(if .status=="unresolved" then "interrupted intent; native policy absent" elif .status=="adoptable" then "interrupted intent; managed policy " + (if .policy.enabled then "enabled" else "disabled" end) + "; fresh adoption required" elif .status=="trial" then "trial; confirmation required" elif .status=="unmanaged" then "managed policy inactive" elif .status=="adopted" then "adopted policy " + (if .policy.enabled then "enabled" else "disabled" end) + "; historical outcome unconfirmed" elif .policy.enabled then "managed policy enabled" else "managed policy disabled" end),
          rows:([{id:$target,text:"managed firewall",columns:[.scope,(.other_tables|tostring) + " other native tables",(.other_filter_hooks|tostring) + " other filter hooks"],tool:null,
             more:(if .status=="unresolved" then
                 (if $person then [{name:"firewall_reconcile",arguments:{target:$target},said:"acknowledge native absence; retain unresolved receipt"}] else [] end)
+                elif .status=="adoptable" then
+                (if $person then [{name:"firewall_adopt",arguments:{target:$target},said:"adopt verified current policy; no native change or historical undo"}] else [] end)
                 elif .status=="trial" then
                 (if $person then [{name:"firewall_confirm",arguments:{target:$target},said:"keep after checking connectivity"}] else [] end)
                 + [{name:"firewall_cancel",arguments:{target:$target},said:"return to previous policy"}]
@@ -30,9 +32,9 @@ firewall_rows() {   # STATE_FILE -- project verified public state, retaining exa
             + [{id:($target+":defaults"),text:"default traffic",columns:["inbound " + $policy.inbound,"outbound " + $policy.outbound],tool:null,more:[]}]
             + [$policy.rules[] | . as $rule | {id:($target+":"+.id),text:(.direction+" "+.verdict+" "+.protocol),
                 columns:[(if .port==null then "all ports" else "port "+(.port|tostring) end),(.interface // "all interfaces")],
-                tool:(if ($state.status|IN("trial","unresolved")) then null else {name:"firewall_rule",arguments:{target:$target,rule:.id,direction:.direction,verdict:.verdict,protocol:.protocol,port:(.port // 0),interface:(.interface // "")},
+                tool:(if ($state.status|IN("trial","unresolved","adoptable")) then null else {name:"firewall_rule",arguments:{target:$target,rule:.id,direction:.direction,verdict:.verdict,protocol:.protocol,port:(.port // 0),interface:(.interface // "")},
                     ask:["direction","verdict","protocol","port","interface"]} end),
-                more:(if ($state.status|IN("trial","unresolved")) then [] else [{name:"firewall_remove_rule",arguments:{target:$target,rule:$rule.id},said:"remove rule"}] end)}])} |
+                more:(if ($state.status|IN("trial","unresolved","adoptable")) then [] else [{name:"firewall_remove_rule",arguments:{target:$target,rule:$rule.id},said:"remove rule"}] end)}])} |
         .short=[.rows[].id] | walk(if type=="string" then clean else . end)' "$1"
 }
 provide_firewall_rows() {

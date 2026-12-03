@@ -112,8 +112,13 @@ def verify(native, spec, confirmed=False):
     must retain the original generation and module binding before any write.
     """
     spec = validate_spec(spec)
+    return verify_snapshot(native, spec, snapshot(native), confirmed)
+
+
+def verify_snapshot(native, spec, found, confirmed=False):
+    """Check one complete observation without rereading or writing native state."""
+    spec = validate_spec(spec)
     expected = expected_rules(compile_trial(native, spec, confirmed=confirmed))
-    found = snapshot(native)
     if found['table'] is None:
         raise Refused('the managed firewall table disappeared', 'unconfirmed')
     regular = {'c_' + spec[key] + '_' + suffix for key in ('previous_id', 'candidate_id') for suffix in ('i', 'o')}

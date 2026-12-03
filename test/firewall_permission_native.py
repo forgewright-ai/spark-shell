@@ -197,6 +197,40 @@ def inside(parent_net, parent_pid, mcp=False):
                 raise AssertionError('injected loss of completion was not reported')
     finally:
         native.close()
+    # Preserve the interrupted record while verifying a fresh present-policy
+    # adoption through the installed permission boundary and exact MCP grant.
+    # The traffic proof separately exercises real kernel timeout expiry.
+    from firewall_journal import no_duplicates
+    unresolved = json.loads((DIRECTORY / 'state.json').read_text(), object_pairs_hook=no_duplicates)
+    selector = 's_' + unresolved['pending']['spec']['selector_id']
+    native = Nft()
+    try:
+        native.transaction(native.generation(), [native.selector_element(selector)])
+    finally:
+        native.close()
+    selected = status()
+    assert selected['status'] == 'adoptable' and selected['unresolved'] == 'e' * 64
+    generation = native_generation()
+    before = (DIRECTORY / 'state.json').read_bytes()
+    code, output, error = change('adopt', selected, '9', uid=pwd.getpwnam('nobody').pw_uid)
+    assert code == 1 and output['status'] == 'failed' and b'administrator' in error
+    assert native_generation() == generation and (DIRECTORY / 'state.json').read_bytes() == before
+    if mcp:
+        mcp_workflow(status, native_generation, adopt=True)
+    else:
+        ack = host('firewall_adopt', {'target': selected['reference']})
+        assert ack['phase'] == 'adopted' and 'undo' not in ack
+    assert status()['status'] == 'adopted' and status()['retired'] == 'e' * 64
+    assert status()['undo_policy'] is None and native_generation() == generation
+    assert change('undo', status(), '9')[0] == 1 and native_generation() == generation
+    # Restore the private fault record to exercise the independent verified-
+    # absence acknowledgement below; no real system journal is involved.
+    native = Nft()
+    try:
+        with Journal(DIRECTORY, native.check) as journal:
+            journal.save(unresolved)
+    finally:
+        native.close()
     subprocess.run(['nft', 'delete', 'table', 'inet', 'spark_shell'], check=True, capture_output=True, timeout=5)
     selected = status()
     assert selected['status'] == 'unresolved' and selected['unresolved'] == 'e' * 64
@@ -217,15 +251,16 @@ def inside(parent_net, parent_pid, mcp=False):
         'status cannot select mutation', 'apply/confirm/cancel readback', 'guarded undo with native trial recovery', 'stale selection refused',
         'external deletion preserves saved rules without activation', 'explicit guarded recreation',
         'interrupted native commit and removal require explicit reconciliation without replay',
+        'fresh adoption requires administrator role and preserves unresolved history without native changes or historical undo',
         'shared host enable/cancel/rule/confirm workflows with current readback and lease progress',
         'blocked-signal host-loss cancellation', 'foreign policy preserved'], 'mcp': mcp}))
 
 
-def mcp_workflow(status, native_generation):
+def mcp_workflow(status, native_generation, adopt=False):
     import authorization
     selected = status()
     directory = Path('/tmp/firewall-host')
-    directory.mkdir(mode=0o700)
+    directory.mkdir(mode=0o700, exist_ok=True)
     environment = {'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'HOME': str(directory),
         'LC_ALL': 'C', 'SPARK_SHELL_NO_APPLY': '1', 'SPARK_SHELL_ROOT': str(directory / 'root'),
         'DBUS_SESSION_BUS_ADDRESS': 'unix:path=/tmp/no-session', 'DBUS_SYSTEM_BUS_ADDRESS': 'unix:path=/tmp/no-system'}
@@ -236,7 +271,7 @@ def mcp_workflow(status, native_generation):
     os.environ.clear()
     os.environ.update(environment)
     try:
-        request = {'name': 'firewall_enable', 'arguments': {'target': selected['reference']}}
+        request = {'name': 'firewall_adopt' if adopt else 'firewall_enable', 'arguments': {'target': selected['reference']}}
         packets = [dict(jsonrpc='2.0', id=0, method='initialize', params=dict(protocolVersion='2025-06-18',
             capabilities={}, clientInfo=dict(name='native-terminal', version='fixture'))),
             dict(jsonrpc='2.0', method='notifications/initialized'),
@@ -248,8 +283,17 @@ def mcp_workflow(status, native_generation):
         replies = {reply['id']: reply for reply in map(json.loads, process.stdout.splitlines()) if 'id' in reply}
         assert process.returncode == 0 and 'error' in replies[2], 'an untrusted client label gained native authority'
         tools = replies[1]['result']['tools']
-        assert len(tools) == 7 and all(tool['name'] != 'firewall_confirm' for tool in tools)
+        assert len(tools) == 7 and all(tool['name'] not in ('firewall_confirm', 'firewall_adopt') for tool in tools)
         assert native_generation() == before
+        if adopt:
+            os.environ['AI_ACCESS'] = 'off'
+            applied = authorization._native_call('firewall', request, model=False)
+            assert not applied['isError'] and applied['structuredContent']['phase'] == 'adopted'
+            assert 'undo' not in applied['structuredContent'] and native_generation() == before
+            stale = authorization._native_call('firewall', request, model=False)
+            assert stale['isError'] and native_generation() == before
+            print('PASS: human-only adoption MCP, exact grant, AI-off operation, stale refusal and no native writes', flush=True)
+            return
         applied = authorization._native_call('firewall', request)
         assert not applied['isError'] and applied['structuredContent']['phase'] == 'trial', 'the exact authorized MCP trial failed'
         before = native_generation()

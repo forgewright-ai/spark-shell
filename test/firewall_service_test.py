@@ -133,6 +133,33 @@ class Operations(unittest.TestCase):
         self.assertEqual(output['phase'], 'reconciled')
         self.assertNotIn('undo', output)
 
+    def test_adoption_requires_verified_current_policy_and_retained_history(self):
+        self.before.update(status='adoptable', unresolved='d' * 64)
+        for change in ('none', 'status', 'policy', 'undo_policy', 'retired', 'unresolved'):
+            self.receipt = None
+            def native(request=None, check=lambda: None):
+                if request:
+                    self.receipt = request['receipt']
+                    return {'status': 'adopted', 'receipt': self.receipt}
+                if self.receipt is None:
+                    return self.before
+                result = dict(self.before, status='adopted', receipt=self.receipt, retired='d' * 64, unresolved=None)
+                if change == 'status': result['status'] = 'confirmed'
+                elif change == 'policy': result['policy'] = dict(POLICY_OFF, enabled=True)
+                elif change == 'undo_policy': result['undo_policy'] = POLICY_OFF
+                elif change in ('retired', 'unresolved'): result[change] = 'e' * 64
+                return result
+            with patch.object(service, 'invoke', side_effect=native), self.subTest(change=change):
+                if change == 'none':
+                    output = service.operation('firewall_adopt', {'target': TARGET})
+                    self.assertEqual(output['phase'], 'adopted')
+                    self.assertNotIn('undo', output)
+                else:
+                    with self.assertRaises(Refused) as caught:
+                        service.operation('firewall_adopt', {'target': TARGET})
+                    self.assertEqual(caught.exception.status, 'unconfirmed')
+                    self.assertEqual(caught.exception.receipt, self.receipt)
+
 
 if __name__ == '__main__':
     unittest.main()

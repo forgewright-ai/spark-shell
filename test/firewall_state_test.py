@@ -327,6 +327,130 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(self.domain.state['retired']['pending'], pending)
         self.native.transaction.assert_not_called()
 
+    def adoptable(self, confirmed=False):
+        self.domain.state['pending'] = self.pending()
+        if confirmed:
+            self.domain.state['current'] = self.current()
+            self.domain.state['pending'] = self.pending('confirm', state.anchor(self.applied['snapshot'], self.spec, 'confirm'))
+            self.domain.state['pending']['before'] = self.applied['binding']
+        observed = observation(self.spec, generation=14, confirmed=confirmed)
+        self.domain.observed.return_value = observed
+        verification = patch.object(state, 'verify_snapshot', return_value=copy.deepcopy(observed))
+        self.verify_snapshot = verification.start()
+        self.addCleanup(verification.stop)
+        return observed
+
+    def test_fresh_adoption_retains_history_and_has_no_native_write_or_historical_undo(self):
+        for confirmed in (False, True):
+            self.domain.state = state.record(None)
+            observed = self.adoptable(confirmed)
+            before = copy.deepcopy(self.domain.state)
+            selected = self.domain.select()
+            self.assertEqual(self.domain.state, before)
+            self.assertEqual(selected['policy'], observed['policy'])
+            with patch.object(state, 'revalidate') as revalidate:
+                result = self.domain.change('adopt', selected['reference'], 'c' * 64)
+            self.assertEqual(result, {'receipt': 'c' * 64, 'status': 'adopted'})
+            self.assertEqual(revalidate.call_count, 2)
+            self.assertEqual(self.domain.state['retired']['pending'], before['pending'])
+            self.assertEqual(self.domain.state['retired']['current'], before['current'])
+            self.assertEqual(self.domain.state['retired']['adoption'], observed['binding'])
+            self.assertFalse(self.domain.state['current']['undo'])
+            self.assertEqual(state.record(self.domain.state), self.domain.state)
+            self.journal.read.return_value = self.domain.state
+            restarted = state.Firewall(self.journal, self.native, self.module, self.authorized)
+            restarted.observed = self.domain.observed
+            refreshed = restarted.select()
+            self.assertEqual(refreshed['policy'], observed['policy'])
+            with self.assertRaises(Refused):
+                restarted.change('undo', refreshed['reference'], 'd' * 64)
+        self.native.transaction.assert_not_called()
+
+    def test_adoption_after_replacement_requires_a_new_selection(self):
+        original = self.adoptable()
+        selected = self.domain.select()
+        for change in ('module', 'boot', 'namespace', 'generation', 'state', 'journal'):
+            modified = copy.deepcopy(original)
+            if change == 'module': modified['binding']['module']['inode'] += 1
+            elif change == 'boot': modified['binding']['boot'] = '00000000-0000-0000-0000-000000000002'
+            elif change in ('namespace', 'generation'): modified['binding'][change] += 1
+            elif change == 'state': modified['binding']['state'] = 'd' * 64
+            else: self.domain.state['last'] = {'receipt': 'e' * 64, 'status': 'recovered'}
+            self.domain.observed.return_value = modified
+            with self.subTest(change=change), self.assertRaises(Refused):
+                self.domain.change('adopt', selected['reference'], 'c' * 64)
+            self.assertNotEqual(self.domain.select()['reference'], selected['reference'])
+        self.journal.save.assert_not_called()
+        self.authorized.assert_not_called()
+        self.native.transaction.assert_not_called()
+
+    def test_adoption_refuses_active_trials_or_unknown_policy(self):
+        self.adoptable()
+        for error in ('active', 'unknown'):
+            if error == 'active': self.verify_snapshot.return_value['active'] = True
+            else: self.verify_snapshot.side_effect = Refused('unknown native expression', 'unconfirmed')
+            with self.subTest(error=error), self.assertRaises(Refused) as caught:
+                self.domain.select()
+            self.assertEqual(caught.exception.status, 'unconfirmed')
+        self.journal.save.assert_not_called()
+        self.native.transaction.assert_not_called()
+
+    def test_adoption_can_verify_the_recorded_policy_before_an_interrupted_transition(self):
+        observed = self.adoptable()
+        self.domain.state['current'] = self.current(observed)
+        before = self.domain.state['current']
+        self.verify_snapshot.side_effect = [Refused('pending policy differs', 'unconfirmed'), observed]
+        selected = self.domain.select()
+        self.assertEqual(selected['adoption'], {'spec': before['spec'], 'confirmed': before['confirmed']})
+        calls = self.verify_snapshot.call_args_list
+        self.assertIs(calls[0].args[2], calls[1].args[2])
+        self.native.transaction.assert_not_called()
+
+    def test_adoption_failure_never_writes_native_state_or_discards_old_intent(self):
+        self.adoptable()
+        selected = self.domain.select()
+        before = copy.deepcopy(self.domain.state)
+        for failure in ('role', 'role-after-read', 'native', 'save-before-rename', 'save-after-rename', 'post-read'):
+            self.domain.state = copy.deepcopy(before)
+            self.journal.save.reset_mock(side_effect=True)
+            self.authorized.reset_mock(side_effect=True)
+            self.journal.read.return_value = copy.deepcopy(before)
+            if failure == 'role': self.authorized.side_effect = Refused('denied')
+            if failure == 'role-after-read': self.authorized.side_effect = [None, Refused('revoked')]
+            def save(value):
+                if failure != 'save-before-rename': self.journal.read.return_value = copy.deepcopy(value)
+                if failure.startswith('save-'): raise OSError('sync failed')
+            self.journal.save.side_effect = save
+            readback = [None, Refused('changed')] if failure == 'post-read' else Refused('changed') if failure == 'native' else None
+            with patch.object(state, 'revalidate', side_effect=readback), self.subTest(failure=failure), self.assertRaises(Refused) as caught:
+                self.domain.change('adopt', selected['reference'], 'c' * 64)
+            if failure.startswith('save-') or failure == 'post-read':
+                self.assertEqual(caught.exception.status, 'unconfirmed')
+            durable = state.record(self.journal.read())
+            historical = durable['pending'] or durable['retired']['pending']
+            self.assertEqual(historical, before['pending'])
+            if durable['pending'] is None: self.assertFalse(durable['current']['undo'])
+        self.native.transaction.assert_not_called()
+
+    def test_adopted_baseline_is_the_only_undo_for_a_subsequent_change(self):
+        observed = self.adoptable(confirmed=True)
+        self.module.identity = observed['binding']['module']
+        with patch.object(state, 'revalidate'):
+            self.domain.change('adopt', self.domain.select()['reference'], 'c' * 64)
+        candidate = dict(POLICY_OFF, inbound='accept')
+        spec = specification(observed['policy'], candidate)
+        spec['previous_id'] = self.spec['candidate_id']
+        verified = observation(spec, generation=15, active=True)
+        # The native transition preserves base chains and the adopted policy.
+        with patch.object(state, 'prepare_transition', return_value=(spec, ['compiled'], observed['snapshot'])), \
+                patch.object(state, 'anchor', return_value={'original': True}), patch.object(state, 'revalidate'):
+            selected = self.domain.select()
+            self.domain.observed.side_effect = [observed, observed, verified]
+            self.domain.change('apply', selected['reference'], 'd' * 64, candidate)
+        self.assertNotIn('undo', self.domain.state['current'])
+        self.assertEqual(self.domain.state['current']['spec']['previous'], observed['policy'])
+        self.assertEqual(self.domain.state['retired']['pending']['receipt'], 'b' * 64)
+
 
 if __name__ == '__main__':
     unittest.main()

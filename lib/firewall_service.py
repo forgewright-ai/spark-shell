@@ -43,16 +43,22 @@ def operation(tool, arguments, check=lambda: None, preflight=False):
     phase = observed['status']
     if tool == 'firewall_reconcile' and phase == 'unmanaged' and observed.get('retired') == selected.get('unresolved'):
         phase = 'reconciled'
-    if observed['receipt'] != receipt or phase not in ('trial', 'confirmed', 'recovered', 'reconciled'):
+    adopted = tool == 'firewall_adopt'
+    if (observed['receipt'] != receipt or phase not in ('trial', 'confirmed', 'recovered', 'reconciled', 'adopted')
+            or adopted != (phase == 'adopted')
+            or adopted and (observed.get('retired') != selected.get('unresolved')
+                            or observed.get('unresolved') is not None or observed.get('undo_policy') is not None
+                            or observed['policy'] != selected['policy'])):
         refused = Refused('the managed firewall changed before final readback; retain its recovery receipt', 'unconfirmed')
         refused.receipt = receipt
         raise refused
     messages = {'trial': 'Managed firewall trial applied; confirm before the recovery timer expires.',
                 'confirmed': 'Managed firewall policy confirmed.', 'recovered': 'Previous managed firewall policy verified.',
-                'reconciled': 'Native firewall absence verified; interrupted intent retained as unresolved history. No policy was activated.'}
+                'reconciled': 'Native firewall absence verified; interrupted intent retained as unresolved history. No policy was activated.',
+                'adopted': 'Current native policy adopted as a new baseline. Interrupted intent remains unconfirmed; historical undo is unavailable. No native policy was changed.'}
     output = {'status': 'succeeded', 'receipt': messages[phase], 'operation': result['receipt'],
               'phase': phase, 'state': observed}
-    if phase in ('trial', 'confirmed'):
+    if phase == 'trial' or phase == 'confirmed' and observed.get('undo_policy') is not None:
         output['undo'] = {'name': 'firewall_cancel' if phase == 'trial' else 'firewall_undo',
                           'arguments': {'target': observed['reference']}}
     return output

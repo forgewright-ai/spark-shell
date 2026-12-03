@@ -160,7 +160,7 @@ class Providers(unittest.TestCase):
         target = 'firewall:' + 'a' * 64
         requests = [rpc(1, 'tools/list'), rpc(2, 'resources/read', uri='spark-shell://firewall/rows')]
         requests.extend(call(index, name, target=target) for index, name in enumerate(
-            ('firewall_enable', 'firewall_disable', 'firewall_confirm', 'firewall_cancel', 'firewall_undo'), 3))
+            ('firewall_enable', 'firewall_disable', 'firewall_confirm', 'firewall_cancel', 'firewall_undo', 'firewall_adopt'), 3))
         replies = self.provider('firewall', *requests)
         tools = {tool['name']: tool for tool in replies[1]['result']['tools']}
         self.assertEqual(set(tools), {'firewall_enable', 'firewall_disable', 'firewall_defaults',
@@ -175,6 +175,8 @@ class Providers(unittest.TestCase):
         self.assertTrue(all(row.get('tool') is None and not row.get('more') for row in rows))
         for index in range(3, 8):
             self.assertIn('human authorization', replies[index]['error']['message'])
+
+        self.assertIn('human authorization', replies[8]['error']['message'])
 
     def test_bundled_theme_gallery_opens_curated_rooms_and_applies_only_on_request(self):
         cfgdir = self.home / "config/spark-shell"

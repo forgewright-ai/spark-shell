@@ -6362,9 +6362,8 @@ impl App {
     fn target_key(tool: &str) -> &'static str {
         match tool {
             "firewall_rule" | "firewall_remove_rule" => "rule",
-            "firewall_enable" | "firewall_disable" | "firewall_defaults" | "firewall_confirm" | "firewall_cancel" | "firewall_undo" | "firewall_reconcile" => {
-                "target"
-            }
+            "firewall_enable" | "firewall_disable" | "firewall_defaults" | "firewall_confirm" | "firewall_cancel" | "firewall_undo" | "firewall_reconcile"
+            | "firewall_adopt" => "target",
             "lan_address" | "lan_auto" | "lan_dns" | "wifi_address" | "wifi_auto" | "wifi_dns" => "device",
             "bt_power" => "adapter",
             "vpn_restore" => "receipt",
@@ -6408,9 +6407,8 @@ impl App {
     fn target_noun(tool: &str) -> Option<&'static str> {
         match tool {
             "firewall_rule" | "firewall_remove_rule" => Some("firewall rule"),
-            "firewall_enable" | "firewall_disable" | "firewall_defaults" | "firewall_confirm" | "firewall_cancel" | "firewall_undo" | "firewall_reconcile" => {
-                Some("managed firewall policy")
-            }
+            "firewall_enable" | "firewall_disable" | "firewall_defaults" | "firewall_confirm" | "firewall_cancel" | "firewall_undo" | "firewall_reconcile"
+            | "firewall_adopt" => Some("managed firewall policy"),
             "out_use" => Some("output"),
             "mic_use" => Some("microphone"),
             "apps_open" => Some("app"),

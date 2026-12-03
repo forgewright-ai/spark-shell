@@ -75,7 +75,7 @@ def arguments(argv):
     except (ValueError, RecursionError, UnicodeError):
         raise PermissionRefused('the public firewall request is invalid') from None
     if (not isinstance(value, dict) or set(value) != {'action', 'reference', 'receipt', 'policy', 'seconds'}
-            or value['action'] not in ('apply', 'confirm', 'cancel', 'undo', 'reconcile')
+            or value['action'] not in ('apply', 'confirm', 'cancel', 'undo', 'reconcile', 'adopt')
             or not isinstance(value['reference'], str) or not re.fullmatch('firewall:[0-9a-f]{64}', value['reference'])):
         raise PermissionRefused('choose a complete fixed firewall change')
     token(value['receipt'])
@@ -96,14 +96,17 @@ def machine_namespace():
 def public(domain, observed):
     current = domain.state['current']
     managed = observed['snapshot']['table'] is not None
-    phase = 'unresolved' if observed.get('unresolved') else 'unmanaged' if not managed else 'confirmed' if current['confirmed'] else 'trial' if observed['active'] else 'recovered'
+    phase = ('adoptable' if observed.get('adoption') else 'unresolved' if observed.get('unresolved') else
+             'unmanaged' if not managed else 'adopted' if not current.get('undo', True) else
+             'confirmed' if current['confirmed'] else 'trial' if observed['active'] else 'recovered')
     found = observed['snapshot']
-    remaining = found.get('live_trials', {}).get('s_' + current['spec']['selector_id'], []) if managed else []
+    remaining = found.get('live_trials', {}).get('s_' + current['spec']['selector_id'], []) if managed and current else []
     return {'status': phase, 'reference': observed['reference'], 'policy': observed['policy'],
             'receipt': domain.state['last']['receipt'] if not managed and domain.state['last'] else current['receipt'] if current else None,
             'unresolved': observed.get('unresolved'),
             'retired': domain.state['retired']['pending']['receipt'] if domain.state['retired'] else None,
-            'undo_policy': current['spec']['previous'] if managed and current['confirmed'] else None,
+            'undo_policy': current['spec']['previous'] if managed and current and current['confirmed']
+                and current.get('undo', True) and not observed.get('unresolved') else None,
             'saved_policy': observed.get('saved_policy'),
             'trial_remaining_ms': remaining[0]['remaining_ms'] if observed['active'] and remaining else 0,
             'other_tables': len(found['other_tables']),

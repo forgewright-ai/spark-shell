@@ -11,6 +11,7 @@ from unittest.mock import patch
 import socket
 import select
 import signal
+import struct
 import subprocess
 import sys
 import time
@@ -496,6 +497,116 @@ def inside(parent_net, parent_pid):
         assert journal.read()['last'] == {'receipt': '1' * 64, 'status': 'not-applied'}
     client.close()
     assert listed('table', 'inet', 'unrelated') == foreign, 'unrelated native policy changed'
+    # Lost completion plus an unrelated native edit must not silently infer
+    # success. Fresh adoption changes only the journal, even after replacement
+    # by an identical table, and cannot authorize historical undo.
+    from firewall_root import public
+    client = Nft(seconds=45)
+    client.transaction(client.generation(), [client.delete_table(handle())])
+    with Module() as module, Journal(Path('/tmp/firewall-adoption'), client.check) as journal:
+        domain = Firewall(journal, client, module, lambda: None)
+        with patch.object(domain, 'settle', side_effect=OSError('fixture lost completion')):
+            try:
+                domain.change('apply', domain.select()['reference'], '2' * 64, drop, 15)
+            except Refused as error:
+                assert error.status == 'unconfirmed'
+            else:
+                raise AssertionError('lost completion was reported as successful')
+        pending = journal.read()['pending']
+        assert pending['anchor'] is None
+        nft('add table inet adoption_noise')
+        try:
+            domain.select()
+        except Refused as error:
+            assert error.status == 'unconfirmed'
+        else:
+            raise AssertionError('an active trial was offered for adoption')
+        deadline = time.monotonic() + 17
+        while verify_trial(client, pending['spec'])['active']:
+            assert time.monotonic() < deadline, 'native trial did not expire'
+            time.sleep(.1)
+        domain = Firewall(journal, client, module, lambda: None)
+        selected = domain.select()
+        exposed = public(domain, selected)
+        assert exposed['status'] == 'adoptable' and exposed['undo_policy'] is None
+        assert exposed['unresolved'] == '2' * 64 and exposed['policy'] == POLICY_OFF
+        assert journal.read()['pending'] == pending
+        nft('add rule inet spark_shell input counter accept')
+        altered = listed('table', 'inet', 'spark_shell')
+        with patch.object(client, 'transaction', side_effect=AssertionError('discovery changed native policy')):
+            try:
+                domain.select()
+            except Refused:
+                pass
+            else:
+                raise AssertionError('altered native expressions were offered for adoption')
+        assert listed('table', 'inet', 'spark_shell') == altered
+        extra = [row['rule']['handle'] for row in altered if 'rule' in row and row['rule']['chain'] == 'input'][-1]
+        client.transaction(client.generation(), [client.delete_rule('input', extra)])
+        # Recreate the exact expired expression program with new handles.
+        commands = [command for command in compile_trial(client, pending['spec'])
+                    if struct.unpack_from('=H', command, 4)[0] != 0xa0c]
+        client.transaction(client.generation(), [client.delete_table(handle()), *commands])
+        replacement = listed('table', 'inet', 'spark_shell')
+        with patch.object(client, 'transaction', side_effect=AssertionError('adoption wrote native policy')):
+            try:
+                domain.change('adopt', selected['reference'], '3' * 64)
+            except Refused:
+                pass
+            else:
+                raise AssertionError('stale adoption selected a replacement table')
+            fresh = domain.select()
+            assert fresh['reference'] != selected['reference']
+            unresolved = journal.read()
+            assert domain.change('adopt', fresh['reference'], '3' * 64)['status'] == 'adopted'
+        assert listed('table', 'inet', 'spark_shell') == replacement
+        assert journal.read()['retired']['pending'] == pending
+        domain = Firewall(journal, client, module, lambda: None)
+        baseline = domain.select()
+        exposed = public(domain, baseline)
+        assert exposed['status'] == 'adopted' and exposed['undo_policy'] is None
+        assert exposed['retired'] == '2' * 64 and exposed['receipt'] == '3' * 64
+        # Faults on either side of the real atomic journal save keep the old
+        # intent available. A completed rename may survive a lost fsync reply;
+        # its caller must still receive unconfirmed, never historical success.
+        save = journal.save
+        for renamed in (False, True):
+            save(unresolved)
+            domain = Firewall(journal, client, module, lambda: None)
+            target = domain.select()['reference']
+            def failed_save(value):
+                if renamed:
+                    save(value)
+                raise OSError('fixture journal acknowledgement lost')
+            with patch.object(journal, 'save', side_effect=failed_save), \
+                    patch.object(client, 'transaction', side_effect=AssertionError('adoption wrote native policy')):
+                try:
+                    domain.change('adopt', target, '8' * 64)
+                except Refused as error:
+                    assert error.status == 'unconfirmed'
+                else:
+                    raise AssertionError('a failed journal acknowledgement reported success')
+            durable = journal.read()
+            assert (durable['retired']['pending'] if renamed else durable['pending']) == pending
+            assert listed('table', 'inet', 'spark_shell') == replacement
+        domain = Firewall(journal, client, module, lambda: None)
+        baseline = domain.select()
+        assert public(domain, baseline)['undo_policy'] is None
+        try:
+            domain.change('undo', baseline['reference'], '4' * 64)
+        except Refused:
+            pass
+        else:
+            raise AssertionError('fresh adoption retained historical undo')
+        domain.change('apply', baseline['reference'], '4' * 64, drop, 15)
+        domain.change('confirm', domain.select()['reference'], '5' * 64)
+        assert public(domain, domain.select())['undo_policy'] == POLICY_OFF
+        domain.change('undo', domain.select()['reference'], '6' * 64)
+        domain.change('confirm', domain.select()['reference'], '7' * 64)
+        assert domain.select()['policy'] == POLICY_OFF
+        assert journal.read()['retired']['pending'] == pending
+    client.close()
+    assert listed('table', 'inet', 'unrelated') == foreign
     print(json.dumps({'result': 'passed', 'simulated_native': True,
         'two_policy_transaction': {'commands': batch_commands, 'bytes': batch_bytes, 'apply_verify_confirm_seconds': batch_seconds},
         'maximum_transition': transition_size, 'checks': [
@@ -510,6 +621,10 @@ def inside(parent_net, parent_pid):
         'new trial after expiry prunes only inactive policy',
         'durable domain apply/confirm/cancel and stale refusal',
         'domain recovery after SIGKILL before result journal', 'interrupted pre-dispatch intent reconciliation',
+        'explicit adoption after concurrent native edits and identical table replacement',
+        'active-trial adoption refusal', 'adoption retains unconfirmed history without native writes',
+        'altered native expression adoption refusal', 'adoption journal failure before and after atomic save',
+        'adoption restart and historical undo refusal', 'subsequent undo restores only the adopted baseline',
         'non-loopback new traffic denied', 'DHCP client reply ports and source ports',
         'established replies allowed', 'explicit drops override established traffic',
         'unrelated native policy preservation']}))
@@ -528,7 +643,7 @@ def main():
         '--setenv', 'PATH', os.environ['PATH'] + ':/usr/sbin:/sbin',
         '--', 'python3', '-B', '-I', '/tmp/repo/test/firewall_native_proof.py', '--inside',
         os.readlink('/proc/self/ns/net'), os.readlink('/proc/self/ns/pid')]
-    return subprocess.run(command, timeout=90).returncode
+    return subprocess.run(command, timeout=120).returncode
 
 
 if __name__ == '__main__':

@@ -120,7 +120,7 @@ want_name_rows() {   # [WORDS] -> TOOL<tab>TARGET[<tab>LABEL<tab>ARGUMENT] per c
                 # local session. Unrelated planner context must not prompt.
                 want_firewall_requested "${1:-}" || continue
                 provide_firewall_rows | jq -r '.rows[]? | . as $row | ([.tool // empty] + (.more // []))[] |
-                select(.name!="firewall_confirm" and .name!="firewall_reconcile" and .arguments.target!=null) |
+                select(.name!="firewall_confirm" and .name!="firewall_reconcile" and .name!="firewall_adopt" and .arguments.target!=null) |
                 ([$row.text] + $row.columns | join(" / ")) as $label |
                 [.name, .arguments.target, $label, "target"],
                 (if .arguments.rule!=null then [.name,.arguments.rule,$label,"rule",.arguments.target] else empty end) | @tsv' ;;

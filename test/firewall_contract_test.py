@@ -25,7 +25,7 @@ class Contract(unittest.TestCase):
         return prepare(tool, args, self.observed, 'c' * 64)
 
     def test_all_tools_have_bounded_public_schemas(self):
-        self.assertEqual(len(FIELDS), 9)
+        self.assertEqual(len(FIELDS), 10)
         for tool in FIELDS:
             found = schema(tool)
             self.assertFalse(found['additionalProperties'])
@@ -87,6 +87,20 @@ class Contract(unittest.TestCase):
         self.assertTrue(self.change('firewall_enable', {'target': TARGET})['policy']['enabled'])
         with self.assertRaises(Refused):
             self.change('firewall_undo', {'target': TARGET})
+
+    def test_present_policy_adoption_has_a_distinct_authorized_contract(self):
+        self.observed.update(status='adoptable', unresolved='d' * 64, undo_policy=None)
+        for tool in ('firewall_reconcile', 'firewall_enable', 'firewall_cancel', 'firewall_confirm', 'firewall_undo'):
+            with self.subTest(tool=tool), self.assertRaises(Refused):
+                self.change(tool, {'target': TARGET})
+        output = self.change('firewall_adopt', {'target': TARGET})
+        self.assertEqual(output['action'], 'adopt')
+        self.assertIsNone(output['policy'])
+        self.observed.update(status='adopted', unresolved=None)
+        self.assertEqual(self.change('firewall_disable', {'target': TARGET})['action'], 'apply')
+        for tool in ('firewall_adopt', 'firewall_undo'):
+            with self.subTest(tool=tool), self.assertRaises(Refused):
+                self.change(tool, {'target': TARGET})
 
     def test_trial_changes_are_only_explicit_confirmation_or_cancellation(self):
         self.observed['status'] = 'trial'

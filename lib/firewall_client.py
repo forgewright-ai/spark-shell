@@ -66,7 +66,7 @@ def invoke(request=None, check=lambda: None):
             try:
                 value = json.loads(output, object_pairs_hook=no_duplicates, parse_constant=invalid_constant)
                 if (not isinstance(value, dict) or value.get('status') not in
-                        ('unmanaged', 'trial', 'confirmed', 'recovered', 'reconciled', 'unresolved', 'failed', 'cancelled', 'unconfirmed')):
+                        ('unmanaged', 'trial', 'confirmed', 'recovered', 'reconciled', 'unresolved', 'adoptable', 'adopted', 'failed', 'cancelled', 'unconfirmed')):
                     raise ValueError()
             except (ValueError, UnicodeError, RecursionError):
                 raise Refused('the native firewall result could not be verified', 'unconfirmed') from None
@@ -82,11 +82,11 @@ def invoke(request=None, check=lambda: None):
                     refused.receipt = value['receipt']
                 raise refused
             if request is not None and (set(value) != {'status', 'receipt'} or value['receipt'] != request['receipt']
-                                        or value['status'] not in ('trial', 'confirmed', 'recovered', 'reconciled')):
+                                        or value['status'] not in ('trial', 'confirmed', 'recovered', 'reconciled', 'adopted')):
                 raise Refused('the native firewall operation receipt did not match', 'unconfirmed')
             if request is None:
                 if (set(value) != {'status', 'reference', 'policy', 'receipt', 'unresolved', 'retired', 'undo_policy', 'saved_policy', 'trial_remaining_ms', 'other_tables', 'other_filter_hooks', 'scope'}
-                        or value['status'] not in ('unmanaged', 'trial', 'confirmed', 'recovered', 'unresolved')
+                        or value['status'] not in ('unmanaged', 'trial', 'confirmed', 'recovered', 'unresolved', 'adoptable', 'adopted')
                         or not isinstance(value['reference'], str) or not re.fullmatch('firewall:[0-9a-f]{64}', value['reference'])
                         or value['receipt'] is not None and (not isinstance(value['receipt'], str) or not re.fullmatch('[0-9a-f]{64}', value['receipt']))
                         or any(type(value[key]) is not int or value[key] < 0 for key in ('other_tables', 'other_filter_hooks'))

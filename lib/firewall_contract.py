@@ -33,6 +33,7 @@ FIELDS = {
     'firewall_cancel': {'target': TARGET},
     'firewall_undo': {'target': TARGET},
     'firewall_reconcile': {'target': TARGET},
+    'firewall_adopt': {'target': TARGET},
 }
 
 
@@ -71,11 +72,11 @@ def prepare(tool, arguments, observed, receipt):
         raise Refused('the firewall policy changed; refresh and select it again')
     action, value = request['action'], request['value']
     result = {'action': action, 'reference': request['target'], 'receipt': receipt, 'policy': None, 'seconds': 30}
-    if action == 'reconcile':
-        if observed['status'] != 'unresolved' or observed.get('unresolved') is None:
-            raise Refused('select an interrupted firewall intent with verified native absence')
+    if action in ('reconcile', 'adopt'):
+        if observed['status'] != ('adoptable' if action == 'adopt' else 'unresolved') or observed.get('unresolved') is None:
+            raise Refused('select verified native absence for reconciliation or the current inactive trial for fresh adoption')
         return result
-    if observed['status'] == 'unresolved':
+    if observed['status'] in ('unresolved', 'adoptable'):
         raise Refused('acknowledge the interrupted firewall intent before another change')
     if action in ('confirm', 'cancel'):
         if observed['status'] != 'trial':

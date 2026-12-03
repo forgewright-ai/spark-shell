@@ -35,7 +35,7 @@ class Boundary(unittest.TestCase):
                 root.arguments(args)
 
     def test_only_complete_public_fixed_changes_are_accepted(self):
-        for action in ('apply', 'confirm', 'cancel', 'undo'):
+        for action in ('apply', 'confirm', 'cancel', 'undo', 'reconcile', 'adopt'):
             value = request(action=action, policy=POLICY_OFF if action == 'apply' else None)
             self.assertEqual(root.arguments(['change', json.dumps(value)]), value)
         for value in (request(action='exec'), request(policy={'command': 'whoami'}),

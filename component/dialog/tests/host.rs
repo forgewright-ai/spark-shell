@@ -4112,11 +4112,16 @@ fn workstation_plans_preserve_exact_targets_and_clarify_collisions() {
 }
 
 fn firewall_rows_and_tools() -> (Value, Value) {
+    firewall_rows_and_tools_for("confirmed", false)
+}
+
+fn firewall_rows_and_tools_for(status: &str, enabled: bool) -> (Value, Value) {
     let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().parent().unwrap();
     let policy = format!("firewall:{}", "c".repeat(64));
-    let state = json!({"reference":policy,"status":"confirmed","scope":"managed policy only",
+    let state = json!({"reference":policy,"status":status,"scope":"managed policy only",
+        "unresolved":if status == "adoptable" { Some("d".repeat(64)) } else { None },
         "other_tables":1,"other_filter_hooks":1,"undo_policy":null,"saved_policy":null,"trial_remaining_ms":null,
-        "policy":{"enabled":false,"inbound":"accept","outbound":"accept","rules":[
+        "policy":{"enabled":enabled,"inbound":"accept","outbound":"accept","rules":[
             {"id":"a".repeat(32),"direction":"input","verdict":"accept","protocol":"tcp","port":22,"interface":null},
             {"id":"b".repeat(32),"direction":"input","verdict":"accept","protocol":"tcp","port":22,"interface":null}]}});
     let script = r#"
@@ -4138,6 +4143,54 @@ firewall_rows "$TMP/state"
     assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
     let values: Vec<Value> = serde_json::Deserializer::from_slice(&output.stdout).into_iter().map(Result::unwrap).collect();
     (values[0].clone(), values[1].clone())
+}
+
+#[test]
+fn firewall_adoption_displays_current_rules_and_requires_person_confirmation() {
+    for status in ["adoptable", "adopted"] {
+        for enabled in [false, true] {
+            let (_, rows) = firewall_rows_and_tools_for(status, enabled);
+            let expected = if enabled { "policy enabled" } else { "policy disabled" };
+            assert!(rows["state"].as_str().unwrap().contains(expected));
+        }
+    }
+    let (tools, rows) = firewall_rows_and_tools_for("adoptable", false);
+    assert!(!rows["state"].as_str().unwrap().contains("absent"));
+    let actions = rows["rows"][0]["more"].as_array().unwrap();
+    assert_eq!(actions.len(), 1);
+    assert_eq!(actions[0]["name"], "firewall_adopt");
+    assert!(rows["rows"].as_array().unwrap().iter().all(|row| row["tool"].is_null()));
+    assert_eq!(
+        rows["rows"].as_array().unwrap().iter().filter(|row| row["text"] == "input accept tcp").count(),
+        2
+    );
+    let adoption = tools.as_array().unwrap().iter().find(|tool| tool["name"] == "firewall_adopt").unwrap();
+    assert_eq!(adoption["_meta"]["spark-shell/person"], true);
+    assert_eq!(adoption["_meta"]["spark-shell/approval"], true);
+    let (mut app, rx, tx) = app_with(&["firewall"]);
+    app.servers.push(stub(
+        0,
+        "firewall",
+        section_stub("firewall", tools, rows, 0, |_, _| panic!("adoption needs explicit authorization")),
+        tx,
+    ));
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+    let call = app.providers[0].rows.rows[0].more[0].clone();
+    let selected = call.arguments.clone();
+    app.run(spark_dialog::app::Step {
+        contract: None,
+        prov: 0,
+        call,
+        who: spark_dialog::app::Who::Person,
+        line: "adopt verified current firewall policy".into(),
+        typed: false,
+    });
+    let Mode::Confirm(step) = &app.mode else {
+        panic!("fresh adoption must reach exact person confirmation: {:?}", app.mode);
+    };
+    assert_eq!(step.call.arguments, selected);
+    assert!(app.running.is_none());
 }
 
 #[test]
