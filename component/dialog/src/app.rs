@@ -6363,7 +6363,9 @@ impl App {
             (Some("bt"), _) => value.starts_with("bt:"),
             (Some("storage"), _) => value.starts_with("storage:"),
             (Some("vpn"), "profile") => value.starts_with("vpn:"),
-            (Some("vpn"), "receipt") => ["vpn-recovery:", "vpn-connection:", "vpn-created:"].iter().any(|prefix| value.starts_with(prefix)),
+            (Some("vpn"), "receipt") => ["vpn-recovery:", "vpn-connection:", "vpn-created:"]
+                .iter()
+                .any(|prefix| value.starts_with(prefix)),
             _ => false,
         }
     }

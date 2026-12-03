@@ -3749,7 +3749,9 @@ fn prepared_vpn_result_matches_the_production_provider_schema() {
     let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().parent().unwrap();
     let output = std::process::Command::new("sh")
         .args(["-c", ". \"$REPO/src/rows.sh\"; PROVIDE_PERSON=1; tool_json vpn_prepare_import"])
-        .env("REPO", repo).output().unwrap();
+        .env("REPO", repo)
+        .output()
+        .unwrap();
     assert!(output.status.success());
     let tool: Value = serde_json::from_slice(&output.stdout).unwrap();
     let result = json!({"status":"succeeded", "receipt":"VPN import prepared for review",
