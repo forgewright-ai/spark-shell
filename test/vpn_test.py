@@ -212,6 +212,39 @@ class Operations(unittest.TestCase):
             self.endpoint(selected)
         self.assertEqual(self.native.mutations, [])
 
+    def test_activation_and_device_incarnations_cannot_reuse_a_selected_reference(self):
+        self.native.activations = [{"path": "/active/1", "profile": "/profile/0", "state": 2, "devices": ["/device/1"]}]
+        selected = self.selected()
+        self.native.emit("PropertiesChanged", vpn.NM, {"ActiveConnections": []}, [])
+        self.native.emit("PropertiesChanged", vpn.NM, {"ActiveConnections": ["/active/1"]}, [])
+        with self.assertRaises(vpn.Refused):
+            self.native.selected(selected, mutable=True)
+        selected = self.selected()
+        self.native.emit("DeviceRemoved", "/device/1")
+        with self.assertRaises(vpn.Refused):
+            self.native.selected(selected, mutable=True)
+        self.assertEqual(self.native.mutations, [])
+
+    def test_invalidated_active_connection_property_ends_lifetime_instead_of_guessing(self):
+        selected = self.selected()
+        self.native.emit("PropertiesChanged", vpn.NM, {}, ["ActiveConnections"])
+        with self.assertRaises(vpn.Refused):
+            self.endpoint(selected)
+        self.assertEqual(self.native.mutations, [])
+
+    def test_first_activation_signal_invalidates_a_read_already_in_flight(self):
+        get = self.native.get
+        def racing_read(path, interface, key):
+            value = get(path, interface, key)
+            if key == "ActiveConnections":
+                self.native.activations = [{"path": "/active/1", "profile": "/profile/0", "state": 2, "devices": ["/device/1"]}]
+                self.native.emit("PropertiesChanged", vpn.NM, {"ActiveConnections": ["/active/1"]}, [])
+            return value
+        with patch.object(self.native, "get", side_effect=racing_read), self.assertRaises(vpn.Refused):
+            self.native.snapshot()
+        self.assertTrue(self.native.snapshot()[0]["connected"])
+        self.assertEqual(self.native.mutations, [])
+
     def test_configuration_preserves_other_profiles_fields_dns_metadata_and_native_secret_policy(self):
         before = copy.deepcopy(self.native.entries)
         result = self.endpoint()

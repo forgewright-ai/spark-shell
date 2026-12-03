@@ -369,13 +369,38 @@ class Lifetime(NetworkLifetime):
     """Reuse the network observer; include VPN activation and device lifetimes."""
     def __init__(self, native, locator):
         super().__init__(native, locator)
+        self.activations = None
         try:
-            self.listen(self.changed, "ActiveConnectionAdded", NM, native.owner)
-            self.listen(self.changed, "ActiveConnectionRemoved", NM, native.owner)
+            self.listen(self.properties_changed, "PropertiesChanged", PROPERTIES, native.owner, path=ROOT)
             self.listen(self.changed, "DeviceRemoved", NM, native.owner)
         except Exception:
             self.close()
             raise
+
+    def activation_paths(self, paths, initial=False):
+        with self.lock:
+            if initial and self.activations is not None:
+                return
+            current = {str(path) for path in paths}
+            if len(current) > 10000:
+                self.disconnected()
+                return
+            if self.activations is not None:
+                for path in current.symmetric_difference(self.activations):
+                    self.changed(path)
+            elif not initial:
+                self.revision += 1
+            self.activations = current
+
+    def properties_changed(self, interface, properties, invalidated):
+        # NetworkManager exports ActiveConnections through PropertiesChanged;
+        # its internal active-connection-added/removed signals are not D-Bus.
+        if str(interface) != NM:
+            return
+        if "ActiveConnections" in invalidated:
+            self.disconnected()
+        elif "ActiveConnections" in properties:
+            self.activation_paths(properties["ActiveConnections"])
 
 
 class Profiles:
@@ -452,7 +477,10 @@ class Profiles:
 
     def active(self):
         result = []
-        for path in self.get(ROOT, NM, "ActiveConnections"):
+        paths = self.get(ROOT, NM, "ActiveConnections")
+        if self.observer is not None:
+            self.observer.activation_paths(paths, initial=True)
+        for path in paths:
             result.append({"path": str(path), "profile": str(self.get(path, ACTIVE, "Connection")),
                            "state": int(self.get(path, ACTIVE, "State")),
                            "devices": [str(device) for device in self.get(path, ACTIVE, "Devices")]})
@@ -472,7 +500,10 @@ class Profiles:
             if not re.fullmatch(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", identifier):
                 raise Refused("the native VPN profile identity is incomplete", "unconfirmed")
             activations = [a for a in active if a["profile"] == str(path)]
-            binding = [self.bus_id, self.owner, str(path), identifier, version, kind(settings), activations]
+            incarnations = ([[list(self.observer.version(a["path"])),
+                              [list(self.observer.version(device)) for device in a["devices"]]] for a in activations]
+                            if self.observer is not None else [])
+            binding = [self.bus_id, self.owner, str(path), identifier, version, kind(settings), activations, incarnations]
             digest = hashlib.sha256(json.dumps(binding, sort_keys=True, separators=(",", ":")).encode()).hexdigest()
             reference = self.observer.reference(digest, path) if self.observer is not None else "vpn:" + digest
             result.append({**public(settings), "id": reference, "path": str(path), "uuid": identifier,

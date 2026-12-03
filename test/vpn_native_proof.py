@@ -149,11 +149,36 @@ def inside():
         except vpn.Refused:
             pass
         assert native.profile(first['path'])[1]['connection']['id'] == 'Native external edit'
+        # Observe the native ActiveConnections property, including its removal;
+        # internal NM GObject signals are not exported over D-Bus.
+        activation = str(native.call(vpn.ROOT, vpn.NM, 'ActivateConnection',
+                                     dbus.ObjectPath(other['path']), dbus.ObjectPath('/'), dbus.ObjectPath('/')))
+        end = time.monotonic() + 10
+        while time.monotonic() < end:
+            if int(native.get(activation, vpn.ACTIVE, 'State')) == 2 and activation in (observer.activations or set()):
+                break
+            time.sleep(.1)
+        else:
+            raise AssertionError('native WireGuard activation was not observed')
+        selected = next(row for row in native.snapshot() if row['uuid'] == uuids[2])['id']
+        generation = observer.version(activation)
+        native.call(vpn.ROOT, vpn.NM, 'DeactivateConnection', dbus.ObjectPath(activation))
+        end = time.monotonic() + 5
+        while time.monotonic() < end and activation in (observer.activations or set()):
+            time.sleep(.05)
+        assert activation not in observer.activations, 'native activation removal was not observed'
+        assert observer.version(activation) != generation, 'native activation lifetime was reused'
+        try:
+            native.selected(selected)
+            raise AssertionError('a disconnected activation retained its selection')
+        except vpn.Refused:
+            pass
         print(json.dumps({'result': 'passed', 'private_network': True, 'native_vpn_profiles': 3,
             'checks': ['duplicate and case-colliding labels', 'WireGuard public endpoint', 'OpenVPN public endpoint and DNS',
                        'private and preshared keys preserved', 'OpenVPN password preserved', 'unrelated profile preserved',
                        'stale selection and concurrent edit refusal', 'DNS-over-TLS metadata preserved',
-                       'guarded endpoint and DNS recovery', 'provider restart recovery', 'later unrelated native edits preserved']}))
+                       'guarded endpoint and DNS recovery', 'provider restart recovery', 'later unrelated native edits preserved',
+                       'native activation property subscription and invalidation']}))
     finally:
         if observer:
             observer.close()
