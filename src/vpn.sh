@@ -2,10 +2,17 @@
 # --- native VPN operations, shared by the provider and human clients
 # reads: OS REPO SCRUB_JQ TMP
 vpn_session_start() {
-    VPN_SESSION_PID=''; SPARK_SHELL_VPN_SESSION=''
+    VPN_SESSION_PID=''
+    # An authorized terminal call borrows its planner's live observation.
+    # Replacing it here would invalidate the exact profile just approved.
+    if [ -n "${SPARK_SHELL_VPN_SESSION:-}" ] && vpn_session_alive; then
+        printf '%s\n' "$SPARK_SHELL_VPN_SESSION" > "$TMP/vpn.session"
+        return 0
+    fi
+    unset SPARK_SHELL_VPN_SESSION
     rm -f "$TMP/vpn.session"
     [ "$OS" != Darwin ] || return 0
-    ( provide_close_authority; exec python3 "$REPO/lib/vpn_session.py" serve "$TMP" "$$" ) </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- 6<&- 7<&- 8>&- & VPN_SESSION_PID=$!
+    ( provide_close_authority; exec python3 "$REPO/lib/vpn_session.py" serve "$TMP" "$$" ) </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- 6<&- 7<&- & VPN_SESSION_PID=$!
     _vst=0
     while [ ! -f "$TMP/vpn.session" ] && kill -0 "$VPN_SESSION_PID" 2>/dev/null && [ "$_vst" -lt 50 ]; do sleep .1; _vst=$((_vst + 1)); done
     if [ -f "$TMP/vpn.session" ]; then
@@ -18,7 +25,11 @@ vpn_session_stop() {
 }
 vpn_session_refresh() {
     if [ -n "${VPN_SESSION_PID:-}" ] && ! proc_ended "$VPN_SESSION_PID"; then return 0; fi
+    if [ -z "${VPN_SESSION_PID:-}" ] && [ -n "${SPARK_SHELL_VPN_SESSION:-}" ] && vpn_session_alive; then return 0; fi
     vpn_session_stop; vpn_session_start
+}
+vpn_session_alive() {
+    printf '%s\n' '{"action":"list","target":null,"value":null}' | vpn_request | jq -e 'type=="array"' >/dev/null
 }
 vpn_request() {
     if [ -n "${VPN_SESSION_FILE:-}" ] && [ -f "$VPN_SESSION_FILE" ]; then

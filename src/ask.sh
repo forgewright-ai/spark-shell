@@ -90,7 +90,11 @@ want_tools() {   # -> the desktop's tools as one tools/list result: the sections
         tool_json "$t"   # no enum of the names: a grammar held to them picks a wrong one for a name not listed; the gate refuses it instead
     done | jq -cs '{tools: map(del(.outputSchema))}'   # output contracts never enter a planning request
 }
-want_name_rows() {   # -> TOOL<tab>TARGET[<tab>LABEL<tab>ARGUMENT] per current target
+want_firewall_requested() {
+    case ${WANT_ONLY:-} in firewall_*) return 0 ;; esac
+    printf '%s\n' "$1" | grep -Eiq '(^|[^[:alnum:]_])firewall([^[:alnum:]_]|$)'
+}
+want_name_rows() {   # [WORDS] -> TOOL<tab>TARGET[<tab>LABEL<tab>ARGUMENT] per current target
     for p in $(panel_brief_sections); do
         case $p in
             theme|passwords|accounts) ;;
@@ -111,10 +115,15 @@ want_name_rows() {   # -> TOOL<tab>TARGET[<tab>LABEL<tab>ARGUMENT] per current t
             vpn) provide_vpn_rows | jq -r '.rows[]? | . as $row | ([.tool // empty] + (.more // []))[] |
                 (if .name=="vpn_restore" then "receipt" else "profile" end) as $key |
                 select(.arguments[$key] != null) | [.name, .arguments[$key], ([$row.text] + $row.columns | join(" / ")), $key] | @tsv' ;;
-            firewall) provide_firewall_rows | jq -r '.rows[]? | . as $row | ([.tool // empty] + (.more // []))[] |
+            firewall)
+                # Status can require native authentication outside an active
+                # local session. Unrelated planner context must not prompt.
+                want_firewall_requested "${1:-}" || continue
+                provide_firewall_rows | jq -r '.rows[]? | . as $row | ([.tool // empty] + (.more // []))[] |
                 select(.name!="firewall_confirm" and .name!="firewall_reconcile" and .arguments.target!=null) |
-                [.name, .arguments.target, ([$row.text] + $row.columns +
-                    (if .arguments.rule!=null then ["rule: " + .arguments.rule] else [] end) | join(" / ")), "target"] | @tsv' ;;
+                ([$row.text] + $row.columns | join(" / ")) as $label |
+                [.name, .arguments.target, $label, "target"],
+                (if .arguments.rule!=null then [.name,.arguments.rule,$label,"rule",.arguments.target] else empty end) | @tsv' ;;
             wifi|bt|storage|lan)
                 panel_rows "$p" full | while IFS="$TAB" read -r _sign _label _act _extra; do
                     action_tool "$p" "$_act" || continue
@@ -151,7 +160,8 @@ want_context() {   # WORDS -> optional observations, with complete target groups
         group_by(.[0]) | map(. as $rows |
             {score: ([$rows[] | ((.[0] + " " + (.[2] // .[1])) | tokens)[] | select(. as $v | $query | index($v))] | unique | length),
              text: (.[0][0] + ": " + ([.[] |
-                 {label: (.[2] // .[1]), ((.[3] // "name") | if . == "" then "name" else . end): .[1]} | tojson] | join(", ")))} ) |
+                 {label: (.[2] // .[1]), ((.[3] // "name") | if . == "" then "name" else . end): .[1]}
+                 + (if .[4]!=null then {target:.[4]} else {} end) | tojson] | join(", ")))} ) |
         sort_by(-.score, .text) |
         if $room < (($prefix + $notice) | length) then ""
         else reduce .[] as $group ({text:$prefix, omitted:false};
@@ -162,8 +172,8 @@ want_context() {   # WORDS -> optional observations, with complete target groups
         end' "$TMP/want.names"
 }
 want_steps() {   # want_steps WORDS -> $TMP/plan from spark steps; exit 1 when spark did not answer
-    [ "${OS:-}" != Linux ] || wifi_session_refresh
-    want_name_rows > "$TMP/want.names"
+    [ "${OS:-}" != Linux ] || { wifi_session_refresh; vpn_session_refresh; }
+    want_name_rows "$1" > "$TMP/want.names"
     # Spark's 2000-character contract covers both fields. The request is never
     # shortened to make room for optional desktop observations.
     _budget=$(printf '%s' "$1" | jq -Rs '2000 - length')
@@ -248,7 +258,7 @@ want_whole() {   # a rejected step holds the whole plan, from either planner
     fi
 }
 want_target_question() {   # want_target_question SECTION ACTION ARG -> a choice for an unresolved target
-    _wt=${3:-}
+    _wt=${3:-}; _wf=''; _wo=${6:-}
     case $1:$2 in
         out:use) _wn=output ;;
         mic:use) _wn=microphone ;;
@@ -257,7 +267,9 @@ want_target_question() {   # want_target_question SECTION ACTION ARG -> a choice
         wifi:connect|wifi:disconnect|wifi:forget) _wn=network ;;
         vpn:connect|vpn:disconnect|vpn:remove|vpn:wireguard-endpoint|vpn:openvpn-endpoint|vpn:dns|vpn:address|vpn:route|vpn:routing|vpn:wireguard-routes) _wn='VPN profile'; _wt=${_wt%% *} ;;
         vpn:restore) _wn='VPN recovery' ;;
-        firewall:enable|firewall:disable|firewall:defaults|firewall:rule|firewall:remove-rule|firewall:cancel|firewall:undo) _wn='managed firewall policy'; _wt=${_wt%% *} ;;
+        firewall:enable|firewall:disable|firewall:defaults|firewall:rule|firewall:remove-rule|firewall:cancel|firewall:undo)
+            _wn='managed firewall policy'; _wt=${_wt%% *}; _wf=target
+            if [ "${5:-}" = rule ]; then _wn='firewall rule'; _wf=rule; fi ;;
         bt:connect|bt:disconnect|bt:remove) _wn='Bluetooth device' ;;
         bt:power) _wn='Bluetooth adapter'; _wt=${_wt##* adapter=} ;;
         storage:mount|storage:unmount|storage:open|storage:eject) _wn=drive ;;
@@ -268,11 +280,11 @@ want_target_question() {   # want_target_question SECTION ACTION ARG -> a choice
     _wtool=$(printf '%s_%s' "$1" "$2" | tr - _)
     # A known target refused for another reason keeps that reason, such as
     # a device owned by the person's sound configuration.
-    if SPARK_PLAN_TARGET="$_wt" awk -F '\t' -v t="$_wtool" '$1 == t && $2 == ENVIRON["SPARK_PLAN_TARGET"] { found = 1 } END { exit !found }' "$TMP/want.names"; then
+    if SPARK_PLAN_TARGET="$_wt" awk -F '\t' -v t="$_wtool" -v f="$_wf" -v o="$_wo" '$1 == t && (f=="" || $4==f) && (o=="" || $5==o) && $2 == ENVIRON["SPARK_PLAN_TARGET"] { found = 1 } END { exit !found }' "$TMP/want.names"; then
         [ -n "${4:-}" ] || return 1
         # A valid model name can still be a guess. A shared reference in the
         # person's words stays a choice; a unique full name settles it.
-        SPARK_PLAN_TARGET="$_wt" SPARK_PLAN_WORDS="$4" awk -F '\t' -v t="$_wtool" '
+        SPARK_PLAN_TARGET="$_wt" SPARK_PLAN_WORDS="$4" awk -F '\t' -v t="$_wtool" -v f="$_wf" -v o="$_wo" '
             function norm(s) { s = tolower(s); gsub(/[^[:alnum:]]+/, " ", s); sub(/^ +/, "", s); sub(/ +$/, "", s); return s }
             function reference(s) {
                 s = tolower(s)
@@ -283,7 +295,7 @@ want_target_question() {   # want_target_question SECTION ACTION ARG -> a choice
                 if (t ~ /^storage_/) return s ~ /^storage:/
                 if (t == "vpn_restore") return s ~ /^vpn-(recovery|connection|created):/
                 if (t ~ /^vpn_/) return s ~ /^vpn:/
-                if (t ~ /^firewall_/) return s ~ /^firewall:/
+                if (t ~ /^firewall_/) return f=="rule" ? (length(s)==32 && s ~ /^[0-9a-f]+$/) : s ~ /^firewall:/
                 return 0
             }
             function alias(n, a,    j, parts, count) {
@@ -304,9 +316,12 @@ want_target_question() {   # want_target_question SECTION ACTION ARG -> a choice
                     if (reference(parts[j])) { refs++; if (parts[j] == selected) exact = 1 }
                 }
             }
-            $1 == t { names[$2] = 1; alias($2, $2); alias($2, $3) }
+            $1 == t && (f=="" || $4==f) && (o=="" || $5==o) { names[$2] = 1; alias($2, $2); alias($2, $3) }
             END {
                 if (refs) exit exact ? 1 : 0
+                # Creating a rule selects no existing native rule. It still
+                # must not replace an explicit rule reference from the user.
+                if (f=="rule" && selected=="new") exit 1
                 for (key in aliases) {
                     split(key, pair, SUBSEP); n = pair[1]; a = pair[2]
                     if (n != selected || !index(" " q " ", " " a " ")) continue
@@ -319,9 +334,25 @@ want_target_question() {   # want_target_question SECTION ACTION ARG -> a choice
                 exit !(best > 0 && (score[selected] < best || ties > 1))
             }' "$TMP/want.names" || return 1
     fi
-    _wc=$(awk -F '\t' -v t="$_wtool" '$1 == t && !seen[$2]++ { n++; if (n <= 6) { if (n > 1) printf ", "; if ($3 != "" && $3 != $2) printf "%s (%s)", $3, $2; else printf "%s", $2 } } END { if (n > 6) printf "; more in the list" }' "$TMP/want.names")
+    _wc=$(awk -F '\t' -v t="$_wtool" -v f="$_wf" -v o="$_wo" '$1 == t && (f=="" || $4==f) && (o=="" || $5==o) && !seen[$2]++ { n++; if (n <= 6) { if (n > 1) printf ", "; if ($3 != "" && $3 != $2) printf "%s (%s)", $3, $2; else printf "%s", $2 } } END { if (n > 6) printf "; more in the list" }' "$TMP/want.names")
     if [ -n "$_wc" ]; then printf 'which %s do you mean? %s\n' "$_wn" "$_wc"
     else printf 'no %s is available in the current list\n' "$_wn"; fi
+}
+want_gate() {   # SECTION ACTION DISPLAY_ARG TOOL COMPLETE_JSON WORDS -- read-only domain preflight
+    case $1 in
+        vpn|firewall)
+            [ -n "${4:-}" ] && [ -n "${5:-}" ] || { echo 'this operation requires a complete native tool proposal'; return 1; }
+            if [ "$1" = vpn ]; then
+                jq -cn --arg name "$4" --argjson arguments "$5" '{action:"check",target:null,value:{name:$name,arguments:$arguments}}' |
+                    vpn_request > "$TMP/want.preflight" || :
+            else
+                want_firewall_requested "${6:-}" || { echo 'open firewall status before proposing a firewall change'; return 1; }
+                printf '%s' "$5" | python3 -B -I "$REPO/lib/firewall_service.py" check "$4" > "$TMP/want.preflight" || :
+            fi
+            if jq -e 'type=="object" and .valid==true' "$TMP/want.preflight" >/dev/null 2>&1; then printf '%s\n' "$3"
+            else jq -r '.receipt // "native proposal could not be validated; refresh its state"' "$TMP/want.preflight" 2>/dev/null; return 1; fi ;;
+        *) panel_gate "$1" "$2" "$3" ;;
+    esac
 }
 want_step() {   # want_step SECTION ACTION ARG [WORDS] -- check the target and hold the whole proposal
     # Older planners use the panel grammar. They have no native authority either.
@@ -329,9 +360,13 @@ want_step() {   # want_step SECTION ACTION ARG [WORDS] -- check the target and h
         case $_th in *p*) want_put no "$PANEL_CROSS this operation requires the native human interface"; return 0 ;; esac
     fi
     want_ai_lets "$1" "$2" "$3" || { want_put no "$PANEL_CROSS the AI only reads on this account: $1 $2 is not run"; return 0; }
-    if _g=$(panel_gate "$1" "$2" "$3"); then
+    if _g=$(want_gate "$1" "$2" "$3" "${5:-}" "${6:-}" "${4:-}"); then
         if _wq=$(want_target_question "$1" "$2" "$_g" "${4:-}"); then want_put no "$PANEL_CROSS $_wq"
         else
+            case $1:$2 in firewall:rule|firewall:remove-rule)
+                _wr=$(printf '%s' "$6" | jq -r .rule); _wp=$(printf '%s' "$6" | jq -r .target)
+                if _wq=$(want_target_question "$1" "$2" "$_wr" "${4:-}" rule "$_wp"); then want_put no "$PANEL_CROSS $_wq"; return 0; fi ;;
+            esac
             # The display text may be scrubbed; the validated JSON never is.
             want_put step "$1" "$2" "$3" "$_g"
             if [ -n "${5:-}" ]; then
@@ -371,6 +406,13 @@ want_ai_lets() {   # want_ai_lets SECTION ACTION ARG -- the account's AI setting
 }
 want_run() {   # plays $TMP/plan: a question's steps are proposed, a risky step asks for yes, a step not done stops the rest
     _wf=''; _wd=0
+    WANT_CALL_OWNER=''
+    if [ "${OS:-}" = Linux ]; then
+        # $$ remains the original shell across background subshells. Capture
+        # its incarnation here; the authorization host validates ancestry and
+        # watches a pidfd, including when this shell receives SIGKILL.
+        WANT_CALL_OWNER=$(python3 -B -I "$REPO/lib/authorization.py" owner "$$") || return 1
+    fi
     while IFS="$US" read -r k pg ac ar ga tn aj <&3; do
         case $k in
             say) printf '%s\n' "$pg" ;;
@@ -415,7 +457,7 @@ want_call() (   # the terminal uses the provider's validated execution contract,
     rm -f "$TMP/want.result" "$TMP/rows.last"
     tool_spec "$2" || exit 1
     case $_th in
-        *a*) jq -cn --arg n "$2" --argjson a "$3" '{name:$n,arguments:$a}' | python3 "$REPO/lib/authorization.py" call "$sec" > "$TMP/want.result" || : ;;
+        *a*) jq -cn --arg n "$2" --argjson a "$3" '{name:$n,arguments:$a}' | python3 -B -I "$REPO/lib/authorization.py" call "$sec" "${WANT_CALL_OWNER:-}" > "$TMP/want.result" || : ;;
         *) provide_call 0 "$(jq -cn --arg n "$2" --argjson a "$3" '{name:$n,arguments:$a}')" || : ;;
     esac
     [ -s "$TMP/want.result" ] || { echo 'the action may have happened, but no result was returned'; exit 1; }

@@ -17,7 +17,7 @@ import stat
 import time
 import uuid
 
-from network import Refused, canonical_ip_settings, save
+from network import Refused, canonical_ip_settings, save, terminal_authentication
 from wifi_session import Lifetime as NetworkLifetime, SessionEnded
 import vpn_ip
 
@@ -39,7 +39,12 @@ def transaction(method):
         self.deadline = min(deadline, time.monotonic() + 40)
         self.dispatched, self.recovery = False, None
         try:
-            return method(self, *args, **kwargs)
+            # Register before native target validation. Registration can take
+            # time; it must never open a new gap after the final identity guard.
+            # The native operation alone decides whether OS credentials are
+            # required, and its agent handles them outside domain transport.
+            with terminal_authentication():
+                return method(self, *args, **kwargs)
         except Refused as exc:
             if self.dispatched:
                 exc.status = "unconfirmed"

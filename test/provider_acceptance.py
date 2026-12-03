@@ -1088,6 +1088,128 @@ esac
 class PlanHandling(unittest.TestCase):
     """The terminal caller holds a whole proposal before any execution."""
 
+    def native_plan(self, steps, words, duplicate=False, stale=False):
+        vpn = 'vpn:' + 'a' * 32 + ':' + 'b' * 64
+        policy, rule = 'firewall:' + 'c' * 64, 'd' * 32
+        with tempfile.TemporaryDirectory(prefix='native-plan-') as directory:
+            home = Path(directory)
+            (home/'reply.json').write_text(json.dumps({'steps': steps}))
+            model = home/'model'
+            model.write_text('#!/bin/sh\ncat "$HOME/reply.json"\n')
+            model.chmod(0o700)
+            # Real public contracts, simulated native readback. No authority
+            # endpoint, agent or mutation backend exists in this fixture.
+            native = home/'native.py'
+            native.write_text('''import json,os,sys
+from pathlib import Path
+sys.path.insert(0,os.environ['REAL_REPO']+'/lib')
+value=json.load(sys.stdin)
+if sys.argv[1]=='vpn':
+ assert set(value)=={'action','target','value'} and value['action']=='check' and value['target'] is None
+ tool,args=value['value']['name'],value['value']['arguments']
+ from vpn_contract import normalize
+else:
+ assert sys.argv[1]=='check'
+ tool,args=sys.argv[2],value
+ from firewall_contract import normalize
+normalize(tool,args)
+with (Path(os.environ['HOME'])/'checks').open('a') as log: log.write(json.dumps({'name':tool,'arguments':args})+'\\n')
+print(json.dumps({'status':'failed','receipt':'native selection is stale'} if os.environ['STALE']=='1' and tool.startswith('firewall_') else {'valid':True}))
+''')
+            (home/'lib').mkdir()
+            (home/'lib/firewall_service.py').symlink_to(native)
+            for name in ('vpn_contract.py', 'firewall_contract.py'):
+                (home/'lib'/name).symlink_to(REPO/'lib'/name)
+            env = dict(os.environ, HOME=str(home), REAL_REPO=str(REPO), VPN=vpn, POLICY=policy, RULE=rule,
+                       WORDS=words, DUPLICATE=str(int(duplicate)), STALE=str(int(stale)))
+            script = r'''
+set -eu
+. "$REAL_REPO/src/rows.sh"
+. "$REAL_REPO/src/ask.sh"
+TMP=$HOME; REPO=$HOME; spark=$HOME/model; OS=Linux; US=$(printf '\037'); TAB=$(printf '\t'); PANEL_CROSS='!'
+scrub_text() { cat; }
+cut_chars() { cut -c "1-$1"; }
+panel_facts() { :; }
+accounts_ai() { echo act; }
+provide_person_ok() { return 1; }
+wifi_session_refresh() { :; }
+vpn_session_refresh() { echo refreshed > "$HOME/observer"; }
+vpn_request() { python3 -B -I "$HOME/native.py" vpn; }
+panel_brief_sections() { echo 'vpn firewall'; }
+PROVIDE_TOOLS='vpn_dns firewall_rule firewall_remove_rule'
+want_name_rows() {
+    printf 'vpn_dns\t%s\tOffice\tprofile\n' "$VPN"
+    [ "$DUPLICATE" != 1 ] || printf 'vpn_dns\t%s\toffice\tprofile\n' "vpn:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    for tool in firewall_rule firewall_remove_rule; do
+        printf '%s\t%s\tmanaged firewall\ttarget\n' "$tool" "$POLICY"
+        printf '%s\t%s\tinput accept tcp / port 22\trule\t%s\n' "$tool" "$RULE" "$POLICY"
+        [ "$DUPLICATE" != 1 ] || printf '%s\t%s\tinput accept tcp / port 22\trule\t%s\n' "$tool" eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee "$POLICY"
+    done
+    printf 'firewall_rule\tnew\tadd rule\trule\t%s\n' "$POLICY"
+}
+: > "$TMP/plan"
+want_steps "$WORDS"
+cat "$TMP/plan"
+'''
+            result = subprocess.run(['sh', '-c', script], env=env, capture_output=True, text=True, timeout=15)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue((home/'observer').exists())
+            checked = [json.loads(line) for line in (home/'checks').read_text().splitlines()] if (home/'checks').exists() else []
+            return [row.split('\x1f') for row in result.stdout.splitlines()], checked
+
+    def test_native_terminal_preflight_preserves_complete_arguments(self):
+        vpn = 'vpn:' + 'a' * 32 + ':' + 'b' * 64
+        policy, rule = 'firewall:' + 'c' * 64, 'd' * 32
+        steps = [dict(name='vpn_dns', arguments=dict(profile=vpn, family='ipv6', servers='2001:db8::53')),
+                 dict(name='firewall_rule', arguments=dict(target=policy, rule=rule, direction='input',
+                     verdict='accept', protocol='tcp', port=22, interface='--yes'))]
+        plan, checks = self.native_plan(steps, 'change ' + vpn + ' and firewall rule ' + rule)
+        self.assertEqual(checks, steps)
+        self.assertEqual([row[0] for row in plan], ['step', 'step'])
+        self.assertEqual([json.loads(row[6]) for row in plan], [step['arguments'] for step in steps])
+
+    def test_a_stale_native_step_holds_the_entire_terminal_plan(self):
+        steps = [dict(name='vpn_dns', arguments=dict(profile='vpn:' + 'a'*32 + ':' + 'b'*64, family='ipv4', servers='auto')),
+                 dict(name='firewall_remove_rule', arguments=dict(target='firewall:' + 'c'*64, rule='d'*32))]
+        plan, checks = self.native_plan(steps, 'remove firewall rule ' + 'd'*32, stale=True)
+        self.assertEqual(checks, steps)
+        self.assertFalse(any(row[0] == 'step' for row in plan))
+        self.assertIn('native selection is stale', str(plan))
+
+    def test_duplicate_native_labels_cannot_choose_a_profile_or_firewall_rule(self):
+        for step, words, expected in (
+            (dict(name='vpn_dns', arguments=dict(profile='vpn:' + 'a'*32 + ':' + 'b'*64, family='ipv4', servers='auto')),
+             'change office DNS', 'which VPN profile'),
+            (dict(name='firewall_remove_rule', arguments=dict(target='firewall:' + 'c'*64, rule='d'*32)),
+             'remove firewall input accept tcp port 22', 'which firewall rule')):
+            with self.subTest(tool=step['name']):
+                plan, checks = self.native_plan([step], words, duplicate=True)
+                self.assertEqual(checks, [step])
+                self.assertFalse(any(row[0] == 'step' for row in plan))
+                self.assertIn(expected, str(plan))
+
+    def test_a_native_looking_rule_label_cannot_redirect_an_explicit_selection_to_new(self):
+        step = dict(name='firewall_rule', arguments=dict(target='firewall:' + 'c'*64, rule='new', direction='input',
+                    verdict='accept', protocol='tcp', port=22, interface=''))
+        plan, _ = self.native_plan([step], 'change firewall rule ' + 'f'*32)
+        self.assertFalse(any(row[0] == 'step' for row in plan))
+        self.assertIn('which firewall rule', str(plan))
+
+    def test_new_firewall_rule_keeps_its_complete_predicates_without_selecting_an_existing_rule(self):
+        step = dict(name='firewall_rule', arguments=dict(target='firewall:' + 'c'*64, rule='new', direction='input',
+                    verdict='accept', protocol='tcp', port=22, interface=''))
+        plan, checked = self.native_plan([step], 'allow firewall tcp port 22', duplicate=True)
+        self.assertEqual(checked, [step])
+        self.assertEqual([row[0] for row in plan], ['step'])
+        self.assertEqual(json.loads(plan[0][6]), step['arguments'])
+
+    def test_unsolicited_firewall_proposal_never_prompts_for_native_preflight(self):
+        step = dict(name='firewall_remove_rule', arguments=dict(target='firewall:' + 'c'*64, rule='d'*32))
+        plan, checks = self.native_plan([step], 'change the volume')
+        self.assertEqual(checks, [])
+        self.assertFalse(any(row[0] == 'step' for row in plan))
+        self.assertIn('open firewall status', str(plan))
+
     def plan(self, reply, known_refused=False, use_entry=False, words="the synthetic request"):
         with tempfile.TemporaryDirectory(prefix="plan-handling-") as directory:
             home = Path(directory)
@@ -1237,8 +1359,11 @@ panel_rows() {
 }
 provide_network_rows() { jq -cn --arg id "$NETWORK" '{rows:[{tool:{name:"lan_auto",arguments:{device:$id}}}]}'; }
 provide_vpn_rows() { jq -cn --arg id "$VPN" '{rows:[{text:"Office",columns:["wireguard"],tool:{name:"vpn_connect",arguments:{profile:$id}},more:[{name:"vpn_dns",arguments:{profile:$id}}]}]}'; }
-provide_firewall_rows() { jq -cn --arg id "$FIREWALL" '{rows:[{text:"input accept tcp",columns:["port 22"],tool:{name:"firewall_rule",arguments:{target:$id,rule:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}},more:[{name:"firewall_confirm",arguments:{target:$id}},{name:"firewall_remove_rule",arguments:{target:$id,rule:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}]}]}'; }
-want_name_rows > "$TMP/want.names"
+provide_firewall_rows() { echo status >> "$TMP/firewall.reads"; jq -cn --arg id "$FIREWALL" '{rows:[{text:"input accept tcp",columns:["port 22"],tool:{name:"firewall_rule",arguments:{target:$id,rule:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}},more:[{name:"firewall_confirm",arguments:{target:$id}},{name:"firewall_remove_rule",arguments:{target:$id,rule:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}]}]}'; }
+want_name_rows 'change the volume' > "$TMP/unrelated.names"
+[ ! -f "$TMP/firewall.reads" ]
+want_name_rows firewall > "$TMP/want.names"
+[ "$(cat "$TMP/firewall.reads")" = status ]
 cat "$TMP/want.names"
 want_names
 printf '\n'
@@ -1268,7 +1393,8 @@ done
                         "bt_power\t" + adapter + "\tUSB adapter\tadapter",
                         "storage_mount\t" + drive + "\tDocuments\tname",
                         "lan_auto\t" + network + "\teth0 IPv4\tdevice",
-                        "firewall_rule\t" + firewall + "\tinput accept tcp / port 22 / rule: " + "a" * 32 + "\ttarget",
+                        "firewall_rule\t" + firewall + "\tinput accept tcp / port 22\ttarget",
+                        "firewall_rule\t" + "a" * 32 + "\tinput accept tcp / port 22\trule\t" + firewall,
                         "vpn_connect\t" + vpn + "\tOffice / wireguard\tprofile",
                         "vpn_dns\t" + vpn + "\tOffice / wireguard\tprofile"):
                 self.assertIn(row, result.stdout)

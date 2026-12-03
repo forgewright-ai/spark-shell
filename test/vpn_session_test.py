@@ -55,6 +55,11 @@ class Session(unittest.TestCase):
         self.assertFalse(self.native.mutations)
         self.assertFalse(list(Path(self.temp.name).rglob('*.json')))
 
+    def test_readonly_preflight_never_registers_an_authentication_agent(self):
+        target = self.call('list')[0]['id']
+        with patch.object(vpn, 'terminal_authentication', side_effect=AssertionError('preflight started an agent')):
+            self.assertEqual(self.call('check', value={'name': 'vpn_remove', 'arguments': {'profile': target}}), {'valid': True})
+
     def test_public_preflight_refuses_stale_profiles_wrong_peers_and_private_forms(self):
         rows = self.call('list')
         reference = rows[0]['id']

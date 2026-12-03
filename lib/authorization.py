@@ -7,6 +7,7 @@ desktop user. OS permissions and native authentication remain mandatory.
 No credential, request, digest or refusal detail is printed or persisted.
 """
 import json
+from contextlib import contextmanager
 import fcntl
 import os
 from pathlib import Path
@@ -16,9 +17,62 @@ import socket
 import stat
 import subprocess
 import sys
+import threading
 import time
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
 LIMIT = 65536
+
+
+@contextmanager
+def owner_lifetime(value):
+    """An original terminal shell may own several intermediate workers.
+
+    Bind its recorded incarnation to a kernel descriptor before consent.
+    Its death cancels this host and closes the existing provider lifetime;
+    intermediate shells cannot accidentally keep the original owner alive.
+    """
+    if not value:
+        yield
+        return
+    from native_agent import identity
+    parts = value.split(':')
+    if len(parts) != 2 or any(not part.isascii() or not part.isdecimal() for part in parts):
+        raise ValueError('invalid native caller identity')
+    pid, started = int(parts[0]), parts[1]
+    if not 1 < pid < 2**31 or len(started) > 20 or not hasattr(os, 'pidfd_open'):
+        raise ValueError('native caller monitoring is unavailable')
+    descriptor = os.pidfd_open(pid)
+    stopped = threading.Event()
+    watcher = None
+    try:
+        if identity(pid)[1] != started or Path('/proc', str(pid)).stat().st_uid != os.geteuid():
+            raise ValueError('the original native caller ended')
+        parent = os.getpid()
+        for _ in range(64):
+            parent = identity(parent)[0]
+            if parent == pid:
+                break
+            if parent <= 1:
+                raise ValueError('the native caller is not an ancestor')
+        else:
+            raise ValueError('the native caller ancestry is unavailable')
+        if select.select([descriptor], [], [], 0)[0]:
+            raise ValueError('the original native caller ended')
+        def watch():
+            while not stopped.wait(.05):
+                if select.select([descriptor], [], [], 0)[0]:
+                    os.kill(os.getpid(), signal.SIGTERM)
+                    return
+        watcher = threading.Thread(target=watch, daemon=True)
+        watcher.start()
+        yield
+    finally:
+        stopped.set()
+        if watcher:
+            watcher.join(timeout=1)
+        os.close(descriptor)
 
 
 def refused(status, message):
@@ -234,17 +288,34 @@ def check(peer, expected):
 
 
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == 'owner':
+        try:
+            # The actual runtime matters: portable shell fixtures can emulate
+            # a Linux desktop while running on another operating system.
+            if sys.platform == 'linux':
+                from native_agent import identity
+                pid = int(sys.argv[2])
+                if pid <= 1:
+                    raise ValueError()
+                print(str(pid) + ':' + identity(pid)[1])
+            return 0
+        except (OSError, ValueError, IndexError):
+            return 1
     if len(sys.argv) == 4 and sys.argv[1] == '--provider':
         return provider(sys.argv[2], int(sys.argv[3]))
-    if len(sys.argv) == 3 and sys.argv[1] == "call":
+    if len(sys.argv) in (3, 4) and sys.argv[1] == "call":
         def cancelled(*_):
-            raise InterruptedError()
+            # selectors/subprocess may retry InterruptedError internally.
+            # Cancellation must escape a blocked communicate or TTY read.
+            raise KeyboardInterrupt()
         signal.signal(signal.SIGTERM, cancelled)
+        signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGTERM, signal.SIGINT, signal.SIGHUP})
         try:
-            raw = sys.stdin.buffer.read(LIMIT + 1)
-            if len(raw) > LIMIT:
-                raise ValueError()
-            print(json.dumps(human_call(sys.argv[2], json.loads(raw))))
+            with owner_lifetime(sys.argv[3] if len(sys.argv) == 4 else ''):
+                raw = sys.stdin.buffer.read(LIMIT + 1)
+                if len(raw) > LIMIT:
+                    raise ValueError()
+                print(json.dumps(human_call(sys.argv[2], json.loads(raw))))
             return 0
         except (OSError, ValueError, TypeError, RecursionError, KeyboardInterrupt):
             print(json.dumps(refused("failed", "the native authorization request was invalid")))

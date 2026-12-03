@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """VPN lifecycle dispatch and readback stay attached to the selected objects."""
 import copy
+from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
@@ -216,6 +217,37 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(self.native.entries['/profile/0'], before)
         self.assertIn('/profile/2', self.native.entries)
         self.assertNotIn('/profile/1', self.native.entries)
+
+    def test_agent_registration_precedes_current_target_validation(self):
+        ended = []
+        @contextmanager
+        def agent():
+            self.native.entries['/profile/0']['version'] += 1
+            self.native.entries['/profile/0']['settings']['connection']['id'] = 'edited during registration'
+            try:
+                yield
+            finally:
+                ended.append(True)
+        for method in (self.native.connect, self.native.remove):
+            selected = self.selected()
+            with self.subTest(method=method.__name__), patch.object(vpn, 'terminal_authentication', agent):
+                with self.assertRaisesRegex(vpn.Refused, 'stale'):
+                    method(selected)
+            self.assertFalse(self.native.mutations)
+            self.assertFalse(list(Path(self.temp.name).rglob('*.json')))
+        self.assertEqual(ended, [True, True])
+
+    def test_cancellation_during_agent_registration_never_dispatches(self):
+        selected = self.selected()
+        @contextmanager
+        def agent():
+            self.native.cancelled = lambda: True
+            yield
+        with patch.object(vpn, 'terminal_authentication', agent):
+            with self.assertRaises(vpn.Refused) as caught:
+                self.native.remove(selected)
+        self.assertEqual(caught.exception.status, 'cancelled')
+        self.assertFalse(self.native.mutations)
 
     def test_stale_replaced_and_ambiguous_activations_never_dispatch(self):
         selected = self.selected()
