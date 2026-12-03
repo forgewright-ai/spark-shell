@@ -8,6 +8,7 @@ import base64
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -18,7 +19,7 @@ import uuid
 REPO = Path(__file__).resolve().parents[1]
 
 
-def inside():
+def inside(imports=False):
     assert Path('/tmp/repo/test/vpn_native_proof.py').resolve() == Path(__file__).resolve()
     assert os.readlink('/proc/self/ns/net') != os.environ['SPARK_PROOF_PARENT_NET']
     assert any(' /etc ' in line and ' - tmpfs ' in line for line in Path('/proc/self/mountinfo').read_text().splitlines())
@@ -27,6 +28,7 @@ def inside():
     Path('/run/user/0').mkdir(parents=True, mode=0o700)
     Path('/etc/NetworkManager/system-connections').mkdir(parents=True, mode=0o700)
     Path('/var/lib/NetworkManager').mkdir(parents=True)
+    Path('/var/tmp').mkdir(mode=0o1777)
     Path('/etc/passwd').write_text('root:x:0:0:root:/tmp/work/home:/bin/sh\n')
     Path('/etc/group').write_text('root:x:0:\n')
     Path('/etc/machine-id').write_text('11111111111111111111111111111111\n')
@@ -65,6 +67,12 @@ def inside():
         loop = GLib.MainLoop()
         events = threading.Thread(target=loop.run, daemon=True)
         events.start()
+        # Import through the installed native parsers, save inactive profiles,
+        # and recover their exact creation inside this private manager only.
+        if imports:
+            sys.path.insert(0, str(REPO/'test'))
+            from vpn_import_native import main as imported_profiles
+            imported_profiles(native)
         base_settings = dbus.Dictionary({
             'connection': dbus.Dictionary({'id': 'base', 'uuid': str(uuid.uuid4()), 'type': 'dummy',
                 'interface-name': 'arc-base', 'autoconnect': dbus.Boolean(False)}, signature='sv'),
@@ -237,19 +245,38 @@ def inside():
 
 
 def main():
-    if sys.argv[1:] == ['--inside']:
-        inside()
+    if sys.argv[1:] in (['--inside'], ['--inside-imports']):
+        inside(imports=sys.argv[1:] == ['--inside-imports'])
         return 0
-    assert len(sys.argv) == 1
+    assert sys.argv[1:] in ([], ['--imports'])
+    imports = sys.argv[1:] == ['--imports']
     with tempfile.TemporaryDirectory(prefix='spark-shell-vpn-native-') as temp:
         command = ['bwrap', '--unshare-all', '--uid', '0', '--gid', '0', '--cap-add', 'CAP_NET_ADMIN',
             '--die-with-parent', '--ro-bind', '/', '/', '--tmpfs', '/run', '--tmpfs', '/etc', '--tmpfs', '/var', '--tmpfs', '/tmp',
             '--proc', '/proc', '--dev', '/dev', '--bind', temp, '/tmp/work', '--ro-bind', str(REPO), '/tmp/repo',
             '--chdir', '/tmp/work', '--setenv', 'SPARK_PROOF_PARENT_NET', os.readlink('/proc/self/ns/net'),
             '--setenv', 'TMPDIR', '/tmp/work', '--setenv', 'PATH', os.environ['PATH'] + ':/usr/sbin:/sbin']
+        # libnm checks the editor plugin's root ownership too. Preserve its
+        # installed bytes in a fixture-owned copy mapped to the same path.
+        if imports:
+            plugins = Path(temp)/'plugins'
+            plugins.mkdir()
+            (plugins/'nm-openvpn-service.name').write_bytes(
+                Path('/usr/lib/NetworkManager/VPN/nm-openvpn-service.name').read_bytes())
+            (plugins/'nm-openvpn-service.name').chmod(0o644)
+            command += ['--ro-bind', str(plugins), '/usr/lib/NetworkManager/VPN']
+            libraries = set(Path('/usr/lib').glob('*/NetworkManager/libnm-vpn-plugin-openvpn.so'))
+            libraries.update(path for path in (Path('/usr/lib/NetworkManager/libnm-vpn-plugin-openvpn.so'),
+                Path('/usr/lib64/NetworkManager/libnm-vpn-plugin-openvpn.so')) if path.is_file())
+            assert libraries, 'the installed native OpenVPN importer is unavailable'
+            for index, library in enumerate(sorted(libraries)):
+                copied = Path(temp)/('importer-' + str(index) + '.so')
+                shutil.copyfile(library, copied)
+                copied.chmod(0o644)
+                command += ['--ro-bind', str(copied), str(library)]
         if Path('/etc/alternatives').is_dir():
             command += ['--ro-bind', '/etc/alternatives', '/etc/alternatives']
-        command += ['--', 'python3', '-B', '-I', '/tmp/repo/test/vpn_native_proof.py', '--inside']
+        command += ['--', 'python3', '-B', '-I', '/tmp/repo/test/vpn_native_proof.py', '--inside-imports' if imports else '--inside']
         return subprocess.run(command, timeout=60).returncode
 
 

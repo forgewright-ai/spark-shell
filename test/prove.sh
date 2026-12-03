@@ -140,7 +140,12 @@ if [ -z "$quick" ]; then
         step 'native network' apart "$out/network" timeout 150 python3 -I test/network_native_proof.py
     else echo 'skip  native network (requires NetworkManager, bwrap and dnsmasq for the isolated DHCPv6 server)'; fi
     if command -v NetworkManager >/dev/null 2>&1 && command -v nmcli >/dev/null 2>&1 && command -v bwrap >/dev/null 2>&1; then
-        step 'native VPN' apart "$out/vpn" timeout 90 python3 -I test/vpn_native_proof.py
+        if command -v openssl >/dev/null 2>&1 && [ -f /usr/lib/NetworkManager/VPN/nm-openvpn-service.name ] && python3 -I -c 'import gi; gi.require_version("NM", "1.0")' >/dev/null 2>&1; then
+            step 'native VPN and imports' apart "$out/vpn" timeout 90 python3 -I test/vpn_native_proof.py --imports
+        else
+            step 'native VPN' apart "$out/vpn" timeout 90 python3 -I test/vpn_native_proof.py
+            echo 'skip  native VPN imports (requires libnm introspection, the installed OpenVPN importer and OpenSSL)'
+        fi
         if command -v wg >/dev/null 2>&1 && command -v openvpn >/dev/null 2>&1 && command -v openssl >/dev/null 2>&1 && command -v ip >/dev/null 2>&1; then
             step 'native VPN traffic' apart "$out/vpn-tunnel" timeout 180 python3 -I test/vpn_tunnel_proof.py
         else echo 'skip  native VPN traffic (requires WireGuard, OpenVPN, its installed NetworkManager plugin, OpenSSL and iproute2)'; fi
