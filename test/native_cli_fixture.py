@@ -8,6 +8,8 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import re
+import shutil
 import subprocess
 import sys
 from types import SimpleNamespace
@@ -231,9 +233,86 @@ def media():
     return module.main()
 
 
+def sound():
+    """Only the WirePlumber transport is fake; domain checks and receipts run unchanged."""
+    if sys.argv[1:3] == ['pactl', 'probe']:
+        print(json.dumps({'status': 'absent'}))
+        return 0
+    if sys.argv[1:2] != ['wpctl']:
+        print(json.dumps({'status': 'failed', 'message': 'this fixture has no native audio backend'}))
+        return 1
+    module = load('sound')
+    control = Path(shutil.which('wpctl') or '/nonexistent').resolve()
+    if not control.is_relative_to(HOME.resolve()):
+        raise AssertionError('audio fixture cannot use the host controller')
+    policy_file = HOME / 'audio.fixture.policy'
+    def native(*args):
+        return subprocess.check_output([str(control), *map(str, args)], text=True).strip()
+    class Connection:
+        def observe(self):
+            nodes, values, direction = [], [], None
+            for line in native('status').splitlines():
+                if 'Sinks:' in line:
+                    direction = 'sink'
+                elif 'Sources:' in line:
+                    direction = 'source'
+                elif direction:
+                    match = re.search(r'(\d+)\. (.*?)\s*\[vol:', line)
+                    if not match:
+                        direction = None
+                        continue
+                    index, name = match.groups()
+                    serial = re.search(r'object.serial = "(\d+)"', native('inspect', index))
+                    nodes.append({'id': int(index), 'props': {'object.serial': serial[1] if serial else '',
+                        'node.name': 'fixture.' + index, 'node.description': name.strip(),
+                        'media.class': 'Audio/' + ('Sink' if direction == 'sink' else 'Source')}})
+                    if '*' in line:
+                        values.append({'key': 'default.audio.' + direction, 'type': 'Spa:String:JSON',
+                                       'value': json.dumps({'name': 'fixture.' + index})})
+            policies = json.loads(policy_file.read_text()) if policy_file.exists() else {}
+            for direction, policy in policies.items():
+                if policy.get('configured') is not None:
+                    values.append({'key': 'default.configured.audio.' + direction, 'type': 'Spa:String:JSON',
+                                   'value': json.dumps(policy['configured'])})
+            cookie = int((HOME / 'sound.server').read_text()) if (HOME / 'sound.server').exists() else 12345
+            return {'cookie': cookie, 'name': 'fixture-server', 'nodes': nodes,
+                    'metadata': [{'id': 7, 'serial': 700, 'values': values}]}
+        def volume(self, index):
+            value = native('get-volume', index)
+            return {'level': float(value.split()[1]), 'channels': [float(value.split()[1])], 'map': ['MONO'], 'muted': int('[MUTED]' in value)}
+        def write(self, index, serial, field, value):
+            row = next(row for row in self.observe()['nodes'] if row['id'] == index)
+            if int(row['props']['object.serial']) != serial:
+                raise module.Refused('fixture device was replaced')
+            if field == 'channels':
+                native('set-volume', '-l', '1.0', index, str(round(value[0] * 100)) + '%')
+            else:
+                native('set-mute', index, value)
+        def policy(self, index, serial, direction, value):
+            assert (index, serial) == (7, 700)
+            direction = 'sink' if direction == 'out' else 'source'
+            before = self.observe()
+            policies = json.loads(policy_file.read_text()) if policy_file.exists() else {}
+            current = next(json.loads(item['value']) for item in before['metadata'][0]['values']
+                           if item['key'] == 'default.audio.' + direction)
+            entry = policies.setdefault(direction, {'automatic': current, 'configured': None})
+            chosen = value if value is not None else entry['automatic']
+            native('set-default', chosen['name'].removeprefix('fixture.'))
+            entry['configured'] = value
+            policy_file.write_text(json.dumps(policies))
+        def close(self):
+            pass
+    backend = module.PipeWire
+    module.PipeWire = lambda: backend(Connection())
+    module.lifetime = lambda: None  # native Linux proofs exercise process lifetime
+    return module.main()
+
+
 def main():
     script = sys.argv.pop(1)
     sys.argv[0] = script
+    if script.endswith("/lib/sound.py"):
+        return sound()
     if script.endswith("/lib/media.py"):
         return media()
     if script.endswith("/lib/bluetooth.py"):

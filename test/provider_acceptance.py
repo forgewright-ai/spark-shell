@@ -84,7 +84,8 @@ class Providers(unittest.TestCase):
                         XDG_STATE_HOME=str(self.home / "state"), XDG_DATA_HOME=str(self.home / "data"), XDG_CACHE_HOME=str(self.home / "cache"),
                         XDG_RUNTIME_DIR=str(self.home / "run"), SPARK_SHELL_NO_APPLY="1",
                         SPARK_SHELL_PTS_DIR=str(self.home / "ptys"), SPARK_SHELL_ROOT=str(self.home / "root"), TZ="UTC0")
-        for key in ("SWAYSOCK", "WAYLAND_DISPLAY", "DISPLAY", "DBUS_SESSION_BUS_ADDRESS", "SPARK_SHELL_AUTH_FD", "SPARK_BASE_URL", "SPARK_FORGE_TOKEN"):
+        for key in ("SWAYSOCK", "WAYLAND_DISPLAY", "DISPLAY", "DBUS_SESSION_BUS_ADDRESS", "SPARK_SHELL_AUTH_FD", "SPARK_BASE_URL", "SPARK_FORGE_TOKEN",
+                    "PIPEWIRE_REMOTE", "PULSE_SERVER", "PULSE_CLIENTCONFIG", "PULSE_CONFIG_PATH"):
             self.env.pop(key, None)
         # no way to root: on a machine whose sudo asks nothing, a theme step once wrote this home into its /etc/rc.local
         no_root = self.home / "no-root"
@@ -1067,6 +1068,13 @@ else: os.execv(sys.executable, [sys.executable]+sys.argv[1:])
         bindir.mkdir()
         (bindir / "uname").write_text("#!/bin/sh\ncase $1 in -m) echo x86_64 ;; *) echo Linux ;; esac\n")
         (bindir / "uname").chmod(0o755)
+        # Only the audio native connection is replaced by this private fixture.
+        (bindir / "python3").write_text("#!" + sys.executable + "\n" +
+            "import os,sys\na=sys.argv[1:]\n" +
+            "if a[:1]==['-I'] and len(a)>1 and a[1].endswith('/lib/sound.py'): " +
+            "a=[" + repr(str(REPO / "test/native_cli_fixture.py")) + "]+a[1:]\n" +
+            "os.execv(" + repr(sys.executable) + ", [" + repr(sys.executable) + "]+a)\n")
+        (bindir / "python3").chmod(0o755)
         self.env.update(PATH=str(bindir) + os.pathsep + self.env["PATH"], SWAYSOCK=str(self.home / "sway.sock"))
         config = self.home / "config" / "spark-shell"
         config.mkdir(parents=True)
@@ -1118,7 +1126,10 @@ else: sys.exit(1)
         result = self.provider("out", call(1, "out_use", name="USB Headset"))
         self.assertTrue(result[1].get("error") or result[1]["result"]["isError"])
         self.assertEqual(json.loads(state.read_text())["default"], "10")
-        changed = self.provider("out", call(1, "out_use", name="id:11"))[1]["result"]
+        discovered = subprocess.run([str(bins / "python3"), "-I", str(REPO / "lib/sound.py"),
+            "wpctl", "snapshot", "out"], env=self.env, text=True, capture_output=True, check=True)
+        target = next(row['ref'] for row in json.loads(discovered.stdout)['devices'] if row['native_id'] == 11)
+        changed = self.provider("out", call(1, "out_use", name=target))[1]["result"]
         self.assertFalse(changed.get("isError"), changed)
         self.assertEqual(json.loads(state.read_text())["default"], "11")
         undo = changed["structuredContent"]["undo"]
@@ -1130,7 +1141,7 @@ else: sys.exit(1)
         self.assertTrue(refused["isError"])
         self.assertEqual(json.loads(state.read_text())["default"], "12")
         state.write_text(json.dumps({"default":"10", "noop":True}))
-        result = self.provider("out", call(1, "out_use", name="id:11"))[1]["result"]
+        result = self.provider("out", call(1, "out_use", name=target))[1]["result"]
         self.assertTrue(result["isError"])
 
     def test_sound_reports_native_state_and_backend_failure(self):
@@ -2780,16 +2791,16 @@ while IFS= read -r line; do provide_input_portable_line "$line"; done
         code = code.replace("if a[0]=='status':", "if (s.get('probe') and a[0]=='get-volume') or (not s.get('probe') and a[0]=='set-volume'):\n (p.parent/'probe.pid').write_text(str(os.getpid()))\n time.sleep(8)\nif a[0]=='status':")
         fixture.write_text(code)
         marker = self.home / 'probe.pid'
+        wrapper = self.home / 'bin/python3'
+        native_wrapper = wrapper.read_text()
         for portable, probe in ((False, False), (True, False), (False, True), (True, True)):
             with self.subTest(portable=portable, probe=probe):
                 marker.unlink(missing_ok=True)
                 state.write_text(json.dumps({'level':70,'muted':False,'probe':False}))
-                wrapper = self.home / 'bin/python3'
-                if portable:
-                    wrapper.write_text('#!/bin/sh\ncase "$*" in *authorization.py*available*) exit 1;; esac\nexec ' + sys.executable + ' "$@"\n')
-                    wrapper.chmod(0o700)
-                else:
-                    wrapper.unlink(missing_ok=True)
+                # Keep the native fixture transport while selecting either
+                # authorization reader; neither branch may use real audio.
+                wrapper.write_text(native_wrapper.replace('a=sys.argv[1:]\n', 'a=sys.argv[1:]\n' +
+                    ("if any(x.endswith('/authorization.py') for x in a) and 'available' in a: sys.exit(1)\n" if portable else '')))
                 process = subprocess.Popen([str(PROGRAM),'provide','out'], env=dict(self.env,SPARK_SHELL_CALL_TIMEOUT='2' if probe else '10'),
                     text=True,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE)
                 messages = queue.Queue()

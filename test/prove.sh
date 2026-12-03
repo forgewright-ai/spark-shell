@@ -133,9 +133,9 @@ step suite suite_user
 if [ -z "$quick" ]; then
     if unshare --user --map-root-user --map-auto true 2>/dev/null; then step 'suite as root' suite_root
     else echo "skip  suite as root (unshare cannot map your ids here: CI's rows run it)"; fi
-    if command -v pipewire >/dev/null 2>&1 && command -v wireplumber >/dev/null 2>&1 && wireplumber --version | grep -q '0\.5\.'; then
-        step 'native audio' apart "$out/audio" timeout 90 python3 -I test/audio_native_proof.py
-    else echo 'skip  native audio (requires PipeWire and WirePlumber 0.5)'; fi
+    if command -v pipewire >/dev/null 2>&1 && command -v pipewire-pulse >/dev/null 2>&1 && command -v pulseaudio >/dev/null 2>&1 && command -v wireplumber >/dev/null 2>&1 && wireplumber --version | grep -q '0\.5\.'; then
+        step 'native audio' apart "$out/audio" timeout 150 python3 -I "$REPO/test/audio_native_proof.py"
+    else echo 'skip  native audio (requires PipeWire, pipewire-pulse, PulseAudio and WirePlumber 0.5)'; fi
     media_plugin=''
     for p in /usr/lib/mpv-mpris/mpris.so /usr/lib64/mpv-mpris/mpris.so; do
         [ ! -f "$p" ] || media_plugin=$p
