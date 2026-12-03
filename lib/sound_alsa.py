@@ -347,7 +347,8 @@ class Card:
             raise Failed('the ALSA element changed during readback')
         return result
 
-    def write(self, control, before, wanted):
+    @staticmethod
+    def validate_values(control, wanted):
         if (not control['writable'] or control['inactive'] or control['type'] not in (1, 2, 3)
                 or not 1 <= control['count'] <= 128 or len(wanted) != control['count']):
             raise Failed('the native ALSA control cannot be changed')
@@ -355,6 +356,28 @@ class Card:
                      (0, len(control['items']) - 1) if control['type'] == 3 else (control['min'], control['max']))
         if any(type(value) is not int or not low <= value <= high for value in wanted):
             raise Failed('the requested native ALSA value is invalid')
+
+    def write_locked(self, control, before, wanted, check=lambda: None, on_dispatch=lambda: None):
+        """Write under the caller's held element/group lock; never unlock it."""
+        self.validate_values(control, wanted)
+        check()
+        if self.read(control) != before:
+            raise Failed('the audio control changed before apply; refresh it')
+        native = self.library
+        with native.element(control['id']) as identity, native.allocated('elem_value') as value:
+            native.elem_value_set_id(value, identity)
+            write = getattr(native, 'elem_value_set_' + {1: 'boolean', 2: 'integer', 3: 'enumerated'}[control['type']])
+            for channel, number in enumerate(wanted):
+                write(value, channel, number)
+            check()
+            on_dispatch()
+            checked(native.elem_write(self.handle, value))
+        check()
+        if self.read(control) != wanted:
+            raise Failed('the ALSA control did not confirm the requested values')
+
+    def write(self, control, before, wanted):
+        self.validate_values(control, wanted)
         native = self.library
         with native.element(control['id']) as identity:
             self.check()
@@ -368,16 +391,7 @@ class Card:
                 # Locks belong to this open handle. They preserve other userspace
                 # writes and prevent removal/replacement of a user control until
                 # readback; driver removal still fails through the native handle.
-                if self.read(control) != before:
-                    raise Failed('the audio control changed before apply; refresh it')
-                with native.allocated('elem_value') as value:
-                    native.elem_value_set_id(value, identity)
-                    write = getattr(native, 'elem_value_set_' + {1: 'boolean', 2: 'integer', 3: 'enumerated'}[control['type']])
-                    for channel, number in enumerate(wanted):
-                        write(value, channel, number)
-                    checked(native.elem_write(self.handle, value))
-                if self.read(control) != wanted:
-                    raise Failed('the ALSA control did not confirm the requested values')
+                self.write_locked(control, before, wanted)
             except BaseException:
                 failed = True
                 raise

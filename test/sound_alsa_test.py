@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """ALSA lifetime guards without opening any system audio device."""
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
+from copy import deepcopy
 import ctypes as C
 import ctypes.util
 import errno
@@ -23,6 +24,14 @@ with patch.dict(sys.modules, {'sound_alsa': adapter}):
     mixer_spec = importlib.util.spec_from_file_location('sound_alsa_mixer', Path(__file__).resolve().parents[1] / 'lib/sound_alsa_mixer.py')
     mixer = importlib.util.module_from_spec(mixer_spec)
     mixer_spec.loader.exec_module(mixer)
+    previous_path = sys.path[:]
+    try:
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
+        recovery_spec = importlib.util.spec_from_file_location('sound_alsa_recovery', Path(__file__).resolve().parents[1] / 'lib/sound_alsa_recovery.py')
+        recovery = importlib.util.module_from_spec(recovery_spec)
+        recovery_spec.loader.exec_module(recovery)
+    finally:
+        sys.path[:] = previous_path
 
 
 class Native:
@@ -230,6 +239,124 @@ class Contracts(unittest.TestCase):
         self.assertFalse(card.handle)
         self.assertFalse(card.observed)
 
+    def recovery_fixture(self):
+        controls = [{'id': {'numid': n + 1}, 'type': 2, 'count': 1, 'min': 0, 'max': 100,
+                     'writable': True, 'inactive': False} for n in range(2)]
+        group = {'name': 'Master', 'index': 0, 'direction': 'out', 'controls': controls,
+                 'volume': True, 'switch': False, 'active': True, 'channels': [0, 1],
+                 'range': [0, 100], 'volume_joined': False, 'switch_joined': False}
+        state = {'group': group, 'raw': [[10], [20]], 'volume': [10, 20], 'switch': []}
+        writes = []
+        def write(control, before, wanted, check=lambda: None, on_dispatch=lambda: None):
+            n = control['id']['numid'] - 1
+            self.assertEqual(state['raw'][n], before)
+            check()
+            on_dispatch()
+            writes.append(n)
+            state['raw'][n] = list(wanted)
+            state['volume'][n] = wanted[0]
+        simple = object.__new__(mixer.Mixer)
+        simple.card = SimpleNamespace(validate_values=adapter.Card.validate_values, write_locked=write,
+            events=lambda: None, info=lambda identity: controls[identity['numid'] - 1])
+        simple.elements = {('Master', 0): 123}
+        simple.native = SimpleNamespace(snd_mixer_selem_set_playback_volume_all=lambda *_: writes.append('simple') or 0)
+        simple.inspect = lambda *_: deepcopy(state)
+        simple.locked = lambda _: nullcontext()
+        return simple, state, writes
+
+    def test_intent_persistence_cannot_extend_the_native_dispatch_deadline(self):
+        for restoring in (False, True):
+            simple, state, writes = self.recovery_fixture()
+            before, original = deepcopy(state), deepcopy(state)
+            original['raw'], original['volume'] = [[0], [0]], [0, 0]
+            expired = False
+            def intent():
+                nonlocal expired
+                expired = True
+            def check():
+                if expired:
+                    raise TimeoutError('deadline consumed by durable intent')
+            with self.assertRaises(TimeoutError):
+                if restoring:
+                    simple.restore(before, original, before, [0, 1], check, intent)
+                else:
+                    simple.change(before, 'volume', [30, 30], check, intent)
+            self.assertEqual(writes, [])
+            self.assertEqual(state, before)
+
+    def test_restore_never_adopts_an_observed_edit_to_a_pending_owned_control(self):
+        simple, state, writes = self.recovery_fixture()
+        before, original = deepcopy(state), deepcopy(state)
+        original['raw'], original['volume'] = [[0], [0]], [0, 0]
+        native_write = simple.card.write_locked
+        def write(*args):
+            native_write(*args)
+            state['raw'][1], state['volume'][1] = [77], 77
+        simple.card.write_locked = write
+        checkpoints = []
+        with self.assertRaises(adapter.Failed):
+            simple.restore(before, original, before, [0, 1], verified=lambda value, complete: checkpoints.append(complete))
+        self.assertEqual(writes, [0])
+        self.assertEqual(state['raw'][1], [77])
+        self.assertEqual(checkpoints, [])
+
+    def test_reinspection_cannot_extend_the_native_dispatch_deadline(self):
+        for restoring in (False, True):
+            simple, state, writes = self.recovery_fixture()
+            before, original = deepcopy(state), deepcopy(state)
+            original['raw'], original['volume'] = [[0], [0]], [0, 0]
+            intended = expired = False
+            def intent():
+                nonlocal intended
+                intended = True
+            def inspect(*_):
+                nonlocal expired
+                expired = intended
+                return deepcopy(state)
+            def check():
+                if expired:
+                    raise TimeoutError('native reinspection exhausted the deadline')
+            simple.inspect = inspect
+            with self.assertRaises(TimeoutError):
+                if restoring:
+                    simple.restore(before, original, before, [0, 1], check, intent)
+                else:
+                    simple.change(before, 'volume', [30, 30], check, intent)
+            self.assertEqual(writes, [])
+
+    def test_raw_comparison_cannot_extend_the_native_dispatch_deadline(self):
+        control = {'id': {}, 'type': 1, 'count': 1, 'writable': True, 'inactive': False}
+        expired, writes = False, []
+        def read(_):
+            nonlocal expired
+            expired = True
+            return [0]
+        def check():
+            if expired:
+                raise TimeoutError('native comparison exhausted the deadline')
+        self.card.read = read
+        self.native.elem_write = lambda *_: writes.append(True) or 0
+        with self.assertRaises(TimeoutError):
+            self.card.write_locked(control, [0], [1], check)
+        self.assertEqual(writes, [])
+
+    def test_restore_rechecks_previously_restored_controls_before_completion(self):
+        simple, state, writes = self.recovery_fixture()
+        before, original = deepcopy(state), deepcopy(state)
+        original['raw'], original['volume'] = [[0], [0]], [0, 0]
+        native_write = simple.card.write_locked
+        def write(*args):
+            native_write(*args)
+            if len(writes) == 2:
+                state['raw'][0], state['volume'][0] = [77], 77
+        simple.card.write_locked = write
+        checkpoints = []
+        with self.assertRaises(adapter.Failed):
+            simple.restore(before, original, before, [0, 1], verified=lambda value, complete: checkpoints.append(complete))
+        self.assertEqual(writes, [0, 1])
+        self.assertEqual(state['raw'][0], [77])
+        self.assertEqual(checkpoints, [False])
+
     @skipUnless(sys.platform == 'linux' and ctypes.util.find_library('asound'), 'native ALSA configuration library is unavailable')
     def test_native_default_configuration_resolves_wrappers_and_preserves_plugin_routes(self):
         cases = [
@@ -290,6 +417,165 @@ class Contracts(unittest.TestCase):
                     fixture.main()
                 self.assertEqual(state['removals'], 0 if foreign else 1)
                 self.assertEqual(state['loaded'], foreign)
+
+
+class RecoveryContracts(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.simple, self.state, self.writes = Contracts.recovery_fixture(self)
+        # A mapped control that a volume change did not alter belongs to the
+        # native editor; receipt ownership must never expand to include it.
+        self.state['group']['controls'].append({'id': {'numid': 3}, 'type': 1, 'count': 1,
+            'writable': True, 'inactive': False})
+        self.state['raw'].append([0])
+        self.target = {'backend': 'alsa', 'ref': 'audio:fixture', 'server': 'observed-card'}
+        self.receipt = recovery.Receipt(self.folder.name)
+        def volume(_, channel, value):
+            self.writes.append(channel)
+            self.state['raw'][channel] = [value]
+            self.state['volume'][channel] = value
+            return 0
+        def all_volume(_, value):
+            volume(None, 0, value)
+            volume(None, 1, value)
+            return 0
+        self.simple.native.snd_mixer_selem_set_playback_volume = volume
+        self.simple.native.snd_mixer_selem_set_playback_volume_all = all_volume
+
+    def reload(self):
+        return recovery.Receipt(self.folder.name, self.receipt.token)
+
+    def test_durable_native_checkpoints_restore_only_owned_controls_and_consume_undo(self):
+        before = deepcopy(self.state)
+        observed_while_locked = []
+        @contextmanager
+        def locked(_):
+            try:
+                yield
+            finally:
+                observed_while_locked.append(self.reload().record)
+        self.simple.locked = locked
+        self.receipt.apply(self.simple, self.target, before, 'volume', [30, 30])
+        self.assertEqual(observed_while_locked[-1]['native']['phase'], 'completed')
+        self.assertFalse(observed_while_locked[-1]['native']['dispatching'])
+        self.assertEqual(observed_while_locked[-1]['after']['alsa'], self.state)
+        self.assertEqual(self.reload().record['status'], 'succeeded')
+        self.state['raw'][2] = [1]
+        self.reload().restore(self.simple, self.target, deepcopy(self.state))
+        self.assertEqual(self.state['raw'], [[10], [20], [1]])
+        restored = self.reload()
+        self.assertEqual(restored.record['native']['owned'], [0, 1])
+        self.assertEqual(restored.record['native']['phase'], 'restored')
+        count = len(self.writes)
+        restored.restore(self.simple, self.target, deepcopy(self.state))
+        self.assertEqual(len(self.writes), count)
+        self.state['raw'][0], self.state['volume'][0] = [30], 30
+        with self.assertRaises(recovery.Outcome) as raised:
+            self.reload().restore(self.simple, self.target, deepcopy(self.state))
+        self.assertEqual(raised.exception.status, 'failed')
+        self.assertEqual(len(self.writes), count)
+
+    def test_pending_semantic_request_is_never_a_verified_after_state(self):
+        self.receipt.begin(self.target, deepcopy(self.state), 'volume', [30, 30])
+        pending = self.reload()
+        self.assertEqual(pending.record['after'], {})
+        with self.assertRaises(recovery.Outcome) as raised:
+            pending.restore(self.simple, self.target, deepcopy(self.state))
+        self.assertEqual(raised.exception.status, 'failed')
+        self.assertEqual(self.writes, [])
+
+    def test_cancelled_between_native_writes_has_durable_partial_recovery(self):
+        before = deepcopy(self.state)
+        def check():
+            if self.receipt.record and self.receipt.record['native']['phase'] == 'partial':
+                raise TimeoutError('cancelled between writes')
+        with self.assertRaises(recovery.Outcome) as raised:
+            self.receipt.apply(self.simple, self.target, before, 'volume', [31, 49], check)
+        self.assertEqual(raised.exception.status, 'partial')
+        partial = self.reload()
+        self.assertEqual(partial.record['native']['owned'], [0])
+        self.assertEqual(partial.record['after']['alsa']['raw'], [[31], [20], [0]])
+        partial.restore(self.simple, self.target, deepcopy(self.state))
+        self.assertEqual(self.state, before)
+
+    def test_failed_checkpoint_commit_remains_unconfirmed_without_invented_readback(self):
+        save, calls = recovery.save, 0
+        def failing_save(*args):
+            nonlocal calls
+            calls += 1
+            if calls == 3:
+                raise OSError('fixture full disk after native write')
+            save(*args)
+        with patch.object(recovery, 'save', side_effect=failing_save), self.assertRaises(recovery.Outcome) as raised:
+            self.receipt.apply(self.simple, self.target, deepcopy(self.state), 'volume', [30, 30])
+        self.assertEqual(raised.exception.status, 'unconfirmed')
+        pending = self.reload()
+        self.assertTrue(pending.record['native']['dispatching'])
+        self.assertEqual(pending.record['after'], {})
+        count = len(self.writes)
+        with self.assertRaises(recovery.Outcome):
+            pending.restore(self.simple, self.target, deepcopy(self.state))
+        self.assertEqual(len(self.writes), count)
+
+    def test_cancelled_second_intent_preserves_the_prior_verified_checkpoint(self):
+        before = deepcopy(self.state)
+        def check():
+            native = self.receipt.record['native'] if self.receipt.record else {}
+            if native.get('dispatching') and native.get('owned'):
+                raise TimeoutError('cancelled after reserving the second write')
+        with self.assertRaises(recovery.Outcome) as raised:
+            self.receipt.apply(self.simple, self.target, before, 'volume', [31, 49], check)
+        self.assertEqual(raised.exception.status, 'partial')
+        partial = self.reload()
+        self.assertEqual(partial.record['native']['phase'], 'partial')
+        self.assertFalse(partial.record['native']['dispatching'])
+        self.assertEqual(self.writes, [0])
+        partial.restore(self.simple, self.target, deepcopy(self.state))
+        self.assertEqual(self.state, before)
+
+    def test_first_use_directory_entries_are_durable_before_native_dispatch(self):
+        folder = Path(self.folder.name) / 'state' / 'operations' / 'sound'
+        barriers, real_sync = set(), os.fsync
+        def sync(fd):
+            found = os.fstat(fd)
+            barriers.add((found.st_dev, found.st_ino))
+            real_sync(fd)
+        def covered(path):
+            found = path.stat()
+            self.assertIn((found.st_dev, found.st_ino), barriers)
+        with patch.object(recovery.os, 'fsync', side_effect=sync):
+            receipt = recovery.Receipt(folder)
+            for parent in (folder.parent, folder.parent.parent, Path(self.folder.name)):
+                covered(parent)
+            receipt.apply(self.simple, self.target, deepcopy(self.state), 'volume', [30, 30])
+            covered(folder)
+        self.assertEqual(recovery.Receipt(folder, receipt.token).record['status'], 'succeeded')
+
+    def test_native_failure_inside_a_setter_cannot_claim_partial_readback(self):
+        write = self.simple.native.snd_mixer_selem_set_playback_volume_all
+        def interrupted(*args):
+            write(*args)
+            raise adapter.Failed('native setter interrupted')
+        self.simple.native.snd_mixer_selem_set_playback_volume_all = interrupted
+        with self.assertRaises(recovery.Outcome) as raised:
+            self.receipt.apply(self.simple, self.target, deepcopy(self.state), 'volume', [30, 30])
+        self.assertEqual(raised.exception.status, 'unconfirmed')
+        self.assertEqual(self.reload().record['after'], {})
+
+    def test_replaced_observer_and_concurrent_receipt_edit_refuse_without_writes(self):
+        self.receipt.apply(self.simple, self.target, deepcopy(self.state), 'volume', [30, 30])
+        count = len(self.writes)
+        with self.assertRaises(recovery.Outcome) as raised:
+            self.reload().restore(self.simple, {**self.target, 'server': 'replacement'}, deepcopy(self.state))
+        self.assertEqual(raised.exception.status, 'failed')
+        self.assertEqual(len(self.writes), count)
+        held = self.reload()
+        original = held.path.read_bytes()
+        held.path.write_bytes(original + b'\n')
+        with self.assertRaises(adapter.Failed):
+            held.finish()
+        self.assertEqual(held.path.read_bytes(), original + b'\n')
 
 
 if __name__ == '__main__':
