@@ -14,13 +14,24 @@ rpc_note() { [ -z "${PROVIDE_RESULT_FILE:-}" ] || return 0; rpc_send "$(jq -cn -
 fifo_put() {
     # Watchers coalesce while a request runs, leaving space for the reader's
     # single short wakeup. Their payloads never fill the shared FIFO.
-    _poke_marker=''
+    _poke_marker=''; _poke_stamp=''
     case $1 in
+        "rows "*) _poke_keys=${1#rows }; _poke_keys=${_poke_keys% *}; _poke_marker=$PLOCK.rows.${1##*/}; _poke_stamp=${_poke_keys% *}.${_poke_keys#* } ;;
         "poke "*) _poke_marker=$PLOCK.poke.${1##*/} ;;
         poke) _poke_marker=$PLOCK.poke.rows ;;
     esac
-    [ -z "$_poke_marker" ] || mkdir "$_poke_marker" 2>/dev/null || return 0
+    if [ -n "$_poke_marker" ] && ! mkdir "$_poke_marker" 2>/dev/null; then
+        # One queued wake per URI, even across many delivered requests. A
+        # different generation must retry its sample after this wake drains.
+        [ -z "$_poke_stamp" ] || [ -f "$_poke_marker/$_poke_stamp" ]
+        return $?
+    fi
+    if [ -n "$_poke_stamp" ] && ! { : > "$_poke_marker/$_poke_stamp"; }; then
+        rmdir "$_poke_marker" 2>/dev/null || :
+        return 1
+    fi
     locked "$PLOCK" input 5 fifo_write "$1" && return 0
+    [ -z "$_poke_stamp" ] || rm -f "$_poke_marker/$_poke_stamp"
     [ -z "$_poke_marker" ] || rmdir "$_poke_marker" 2>/dev/null || :
     return 1
 }
@@ -69,7 +80,10 @@ provide_watch() {   # SECTION PAGE CHECKSUM DELIVERY THUMB_REVISION THUMB_DELIVE
         else config_load; theme_load; _now=$(provide_rows "$1" 2>/dev/null | cksum); fi
         # No delivered baseline means one conservative refresh on the first
         # poll. Sampling after the acknowledgement cannot establish a baseline.
-        [ "$_now" = "$_last" ] || { if [ "$_now" = "$_had" ] || fifo_put "poke ${WATCH_URI:-spark-shell://$sec/rows}"; then _last=$_now; fi; }
+        # A render or queued wake can outlive the baseline it sampled. Keep
+        # that delivery and subscription attached until the dispatcher checks
+        # them; a later poll resets _last against any newer delivery above.
+        [ "$_now" = "$_last" ] || { if [ "$_now" = "$_had" ] || fifo_put "rows $WATCH_KEY ${_delivery:-none} ${WATCH_URI:-spark-shell://$sec/rows}"; then _last=$_now; fi; }
     done
 }
 provide_watch_check() {   # provide_watch_check SUM -- polls the check's record; SUM predates the answer so a quick end is not missed
@@ -104,6 +118,7 @@ provide_main() {   # provide_main SECTION
     [ "$sec" != system ] || system_sbom_warm
     exec 3>&1 1>&2 6<&0   # fd 3 the wire out, fd 6 the wire in
     PROVIDE_INITIALIZED=''; PROVIDE_READY=''; CLIENT_ELICITATION=''; WATCH=''; READER=''; CALL_WORKER=''; CALL_TICKER=''; SUBSCRIBED=''; POKE_HELD=''; PLOCK=$TMP/in.lock; PROOTS=$TMP/roots; CLIENT_ROOTS=''; CLIENT_PAIRING=''; : > "$PROOTS"; : > "$TMP/subscriptions"
+    _subscription_index=0
     REM_DELETED=$TMP/deleted   # kept for undo until the provider ends
     LAYOUT_DELETED=$TMP/deleted-layouts
     trap '{ provide_stop_ticks; [ -z "$CALL_WORKER" ] || { provide_stop_worker "$CALL_WORKER"; wait "$CALL_WORKER" 2>/dev/null || :; }; provide_unwatch_all; [ -z "$READER" ] || { provide_stop_worker "$READER"; wait "$READER" 2>/dev/null || :; }; wifi_session_stop; vpn_session_stop; firewall_session_stop; files_stop; files_sound_stop; } 2>/dev/null || :; rm -rf "$TMP"' EXIT
@@ -117,6 +132,7 @@ provide_main() {   # provide_main SECTION
     while IFS= read -r _msg <&4; do
         case $_msg in
             input) rmdir "$TMP/input.wake" 2>/dev/null || :; provide_queued ;;
+            "rows "*) _poke_keys=${_msg#rows }; _poke_keys=${_poke_keys% *}; rm -f "$PLOCK.rows.${_msg##*/}/${_poke_keys% *}.${_poke_keys#* }"; rmdir "$PLOCK.rows.${_msg##*/}" 2>/dev/null || :; provide_dispatch "$_msg" ;;
             "poke "*) rmdir "$PLOCK.poke.${_msg##*/}" 2>/dev/null || :; provide_dispatch "$_msg" ;;
             poke) rmdir "$PLOCK.poke.rows" 2>/dev/null || :; provide_dispatch "$_msg" ;;
             *) provide_dispatch "$_msg" ;;
@@ -138,6 +154,7 @@ provide_dispatch() {
         _msg=$1
         case $_msg in
             eof) INPUT_ENDED=1 ;;
+            "rows "*) _row_wake=${_msg#rows }; _row_keys=${_row_wake% *}; provide_rows_poked "${_row_wake##* }" "${_row_keys% *}" "${_row_keys#* }" ;;
             "duplicate "*) rpc_error "${_msg#duplicate }" -32600 "request IDs cannot be reused within a session" ;;
             "credentials "*) rpc_error "${_msg#credentials }" -32602 'credentials require the native authorization runtime' ;;
             oversize) rpc_error null -32600 "a message is $PROVIDE_LINE_MAX bytes at most" ;;
@@ -146,6 +163,14 @@ provide_dispatch() {
             "call "*) _msg=${_msg#call }; provide_one "${_msg#* }" "${_msg%% *}" || : ;;
             "in "*) provide_one "${_msg#in }" || : ;;
         esac
+}
+provide_rows_poked() {   # URI SUBSCRIPTION DELIVERY -- only the baseline actually sampled
+    awk -F '\t' -v u="$1" -v k="$2" '$1 == u && $3 == k {found=1} END {exit !found}' "$TMP/subscriptions" 2>/dev/null || return 0
+    _row_seen=$TMP/rows.seen; [ "$1" != spark-shell://system/rows/running ] || _row_seen=$TMP/rows.seen.running
+    _row_sum=''; _row_delivery=''
+    [ ! -f "$_row_seen" ] || { IFS= read -r _row_sum; IFS= read -r _row_delivery; } < "$_row_seen" || :
+    [ "${_row_delivery:-none}" = "$3" ] || return 0
+    provide_poked "$1"
 }
 provide_poked() {   # a queued notification is delivered only to a still-subscribed URI
     _pku=${1:-spark-shell://$sec/rows}
@@ -747,12 +772,14 @@ provide_subscription() {   # one watcher per URI; duplicate subscribe is idempot
     _subpid=$(awk -F '\t' -v u="$3" '$1 == u {print $2}' "$TMP/subscriptions")
     if [ "$2" = resources/unsubscribe ]; then
         [ -z "$_subpid" ] || [ "$_subpid" = - ] || { provide_stop_worker "$_subpid"; wait "$_subpid" 2>/dev/null || :; }
+        rm -rf "$PLOCK.rows.${3##*/}"   # the stopped watcher may have died before writing its wake
         [ "$sec" != firewall ] || firewall_session_stop
         awk -F '\t' -v u="$3" '$1 != u' "$TMP/subscriptions" > "$TMP/subscriptions.new"
         mv "$TMP/subscriptions.new" "$TMP/subscriptions"
     elif [ -z "$_subpid" ]; then
         [ "$sec" != firewall ] || firewall_session_start
-        WATCH_URI=$3; _subpid=-
+        _subscription_index=$((_subscription_index + 1))
+        WATCH_URI=$3; WATCH_KEY=$_subscription_index; _subpid=-
         _subseen=$TMP/rows.seen; [ "$3" != spark-shell://system/rows/running ] || _subseen=$TMP/rows.seen.running
         _subsum=''; _subdelivery=''
         [ ! -f "$_subseen" ] || { IFS= read -r _subsum; IFS= read -r _subdelivery; } < "$_subseen" || :
@@ -770,7 +797,7 @@ provide_subscription() {   # one watcher per URI; duplicate subscribe is idempot
         else
             case " $PROVIDE_WATCHED " in *" $sec "*) provide_watch "$sec" '' "$_subsum" "$_subdelivery" "$_subthumb" "$_subthumb_delivery" 5>"$TMP/in" 3>&- 4<&- & _subpid=$! ;; esac
         fi
-        printf '%s\t%s\n' "$3" "$_subpid" >> "$TMP/subscriptions"
+        printf '%s\t%s\t%s\n' "$3" "$_subpid" "$WATCH_KEY" >> "$TMP/subscriptions"
     fi
     SUBSCRIBED=''; [ ! -s "$TMP/subscriptions" ] || SUBSCRIBED=1
     rpc_result "$1" '{}'
@@ -778,7 +805,7 @@ provide_subscription() {   # one watcher per URI; duplicate subscribe is idempot
     [ "$2" != resources/subscribe ] || [ -z "$POKE_HELD" ] || { POKE_HELD=''; provide_poked "$3"; }
 }
 provide_unwatch_all() {
-    while IFS="$TAB" read -r _uri _pid; do
+    while IFS="$TAB" read -r _uri _pid _subkey; do
         [ "$_pid" = - ] || { provide_stop_worker "$_pid"; wait "$_pid" 2>/dev/null || :; }
     done < "$TMP/subscriptions"
 }

@@ -61,7 +61,7 @@ fresh() {   # a new throwaway HOME with the stubs in place
     chmod +x "$H/.local/bin/lpstat"
     # Native audio clients can block on the real host. Tests replace these
     # refusals with their own working backends where audio is exercised.
-    for client in amixer wpctl pactl playerctl; do   # and no player of the session is asked what plays
+    for client in amixer wpctl pactl playerctl pipewire wireplumber pipewire-pulse; do   # no native session is started or queried
         printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/$client"
         chmod +x "$H/.local/bin/$client"
     done
@@ -7885,28 +7885,21 @@ for env in "$REPO"/gallery/theme/*.env; do
 done
 [ ! -s "$H/contrast.bad" ] && ok "every palette: the dialog's quiet words read at 4.5 to 1, or as the author's own text where that reads lower" || bad "panel-muted contrast" "$(cat "$H/contrast.bad")"
 mcp theme "$(call 1 theme_palette '{"name":"none"}')"
-# subscribe: the step's answer carries its rows, so no rows-changed note follows it and the watcher, a beat later,
-# counts them as seen (#196); a change made outside it is the one it says. Slow runners wait out a whole poll first.
+# Progress and inline rows are one contract. The notes fixture above checks
+# external subscriptions; provider_acceptance.py controls delivery/poll races.
 : > "$H/mcp.out"
-{ mcp_wire; rq 1 resources/subscribe '{"uri":"spark-shell://theme/rows"}'; rq 2 tools/call '{"name":"theme_transparency","arguments":{"amount":"more"},"_meta":{"progressToken":"p1"}}'
+{ mcp_wire; rq 2 tools/call '{"name":"theme_transparency","arguments":{"amount":"more"},"_meta":{"progressToken":"p1"}}'
   tries=0
   until jq -e -s 'any(.id == 2)' "$H/mcp.out" >/dev/null 2>&1; do
       tries=$((tries + 1)); [ "$tries" -lt 300 ] || break; sleep 0.1
   done
-  sleep 2.5
-  printf 'THEME=dracula\n' >> "$HOME/.config/spark-shell/config"
-  tries=0
-  until jq -e -s '[.[] | select(.method == "notifications/resources/updated")] | length >= 1' "$H/mcp.out" >/dev/null 2>&1; do
-      tries=$((tries + 1)); [ "$tries" -lt 300 ] || break; sleep 0.1
-  done
-  rq 3 resources/unsubscribe '{"uri":"spark-shell://theme/rows"}'; } \
-    | SPARK_SHELL_PROVIDE_POLL=1 SPARK_SHELL_PROVIDE_WATCHED=theme sh "$SH" provide theme > "$H/mcp.out" 2> "$H/mcp.err"
+  } | sh "$SH" provide theme > "$H/mcp.out" 2> "$H/mcp.err"
 order=$(jq -r 'select(.id != "fixture-initialize") | if .id then "r" + (.id | tostring) else .method end' "$H/mcp.out" | uniq | paste -sd ' ' -)
-case $order in "r1 notifications/progress r2 notifications/resources/updated r3") ok "provide: progress against the token while a step runs, then its result with its rows, then the rows updated by the watcher alone, unsubscribed" ;;
-    *) bad "provide subscribe" "$order $(cat "$H/mcp.err")" ;; esac
-[ "$(jq -s '[.[] | select(.method == "notifications/resources/updated")] | length' "$H/mcp.out")" -eq 1 ] && jq -e -s '[.[] | select(.method == "notifications/progress") | .params.progress] | . == (sort | unique)' "$H/mcp.out" >/dev/null \
+case $order in "notifications/progress r2") ok "provide: progress against the token while a step runs, then its result with its rows" ;;
+    *) bad "provide progress order" "$order $(cat "$H/mcp.err")" ;; esac
+jq -e -s '[.[] | select(.method == "notifications/progress")] | length > 0 and all(.params.progressToken == "p1") and ([.[].params.progress] | . == (sort | unique))' "$H/mcp.out" >/dev/null \
     && jq -e -s 'any(.id == 2 and .result.structuredContent.rows.title == "theme")' "$H/mcp.out" >/dev/null \
-    && ok "provide: the watcher said the palette change made outside it once, and never the step's own, whose rows went with its answer (#196); progress only grows" || bad "provide watcher" "$(cat "$H/mcp.out")"
+    && ok "provide: progress only grows and the step's answer contains its rows (#196)" || bad "provide progress and inline rows" "$(cat "$H/mcp.out")"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 st=0; out=$(sh "$SH" provide spark 2>&1 >/dev/null) || st=$?
 [ "$st" -eq 1 ] && [ "$out" = 'spark-shell provide: spark is not one: lan, wifi, vpn, firewall, bt, printers, out, mic, media, bat, clock, theme, window, display, keyboard, mouse, touchpad, notifications, storage, power, passwords, accounts, notes, reminders, bar, layout, apps, system, about, undo, files' ] && ok "provide spark: no provider (the dialog holds the chat itself), the list on stderr, exit 1" || bad "provide spark" "st=$st $out"

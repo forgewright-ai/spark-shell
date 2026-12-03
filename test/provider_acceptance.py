@@ -2146,18 +2146,182 @@ al_write 1
         self.assertLessEqual(len(args[args.index("--about") + 1]) + len(words), 2000)
 
     def test_inline_rows_do_not_trigger_a_second_subscription_refresh(self):
-        from mcp_client import session
-        packets = session(rpc(1, 'resources/subscribe', uri='spark-shell://notes/rows'),
-                          call(2, 'notes_add', text='inline row fixture'))
-        got = subprocess.run(['sh', str(PROGRAM), 'provide', 'notes'], env=self.env,
-            input=packets, text=True, capture_output=True, timeout=20)
-        self.assertEqual(got.returncode, 0, got.stderr)
-        replies = [json.loads(line) for line in got.stdout.splitlines()]
-        result = next(reply['result'] for reply in replies if reply.get('id') == 2)
-        self.assertFalse(result['isError'], result)
-        self.assertTrue(any(row['id'] == 'notes:open inline-row-fixture.md'
-            for row in result['structuredContent']['rows']['rows']))
-        self.assertFalse(any(reply.get('method') == 'notifications/resources/updated' for reply in replies))
+        # EOF immediately after tools/call never proves that a watcher polled.
+        # Hold real note operations at delivery and the watcher at sampling;
+        # a FIFO completion message orders every observed notification.
+        for scenario in ('after_delivery', 'held_render', 'queued_poke', 'coalesced_change', 'new_delivery', 'resubscribe'):
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory(dir=self.home) as folder:
+                root = Path(folder)
+                tree = root / 'tree'
+                tree.mkdir()
+                for entry in REPO.iterdir():
+                    if entry.name == 'spark-shell':
+                        shutil.copy2(entry, tree / entry.name)
+                    elif entry.name == 'src':
+                        shutil.copytree(entry, tree / entry.name)
+                    elif entry.name != '.git':
+                        (tree / entry.name).symlink_to(entry)
+                source = tree / 'src/mcp.sh'
+                code = source.read_text()
+                start, end = code.index('provide_watch() {'), code.index('provide_watch_check() {')
+                watch = code[start:end].replace('sleep "$_every"', '''
+        _poll=$((${_poll:-0} + 1)); _prefix=poll; [ "$WATCH_KEY" = 1 ] || _prefix=resubpoll
+        fixture_wait "$_prefix.$_poll"
+''')
+                watch = watch.replace('        # No delivered baseline', '''
+        [ ! -f "$HOME/hold-render" ] || { rm "$HOME/hold-render"; fixture_wait render; }
+        # No delivered baseline''')
+                watch = watch.replace('    done\n}', '''        fifo_put "fixture_poll_done $WATCH_KEY $_poll"
+    done
+}''', 1)
+                barrier = '''fixture_wait() {
+    : > "$HOME/ready.$1"
+    while [ ! -f "$HOME/go.$1" ]; do sleep 0.01; done
+}
+'''
+                code = code[:start] + barrier + watch + code[end:]
+                code = code.replace('    _seen_file=$TMP/rows.seen', '''    if [ -f "$HOME/hold-inline" ] && [ -n "${PROVIDE_RESULT_FILE:-}" ]; then
+        rm "$HOME/hold-inline"; fixture_wait inline
+    fi
+    _seen_file=$TMP/rows.seen''', 1)
+                code = code.replace('            eof) INPUT_ENDED=1 ;;', '''            "fixture_poll_done "*) _fixture_poll=${_msg#fixture_poll_done }; rpc_note fixture/poll_done "{\\"watch\\":${_fixture_poll% *},\\"poll\\":${_fixture_poll#* }}" ;;
+            eof) INPUT_ENDED=1 ;;''', 1)
+                code = code.replace('    elif [ "${_method:-}" = resources/read ]; then rpc_error "$_special_id"', '''        [ ! -f "$HOME/hold-delivery" ] || { rm "$HOME/hold-delivery"; fixture_wait delivery; }
+    elif [ "${_method:-}" = resources/read ]; then rpc_error "$_special_id"''', 1)
+                code = code.replace('    if [ "$2" = resources/unsubscribe ]; then', '''    if [ "$2" = resources/unsubscribe ]; then
+        [ ! -f "$HOME/hold-unsubscribe" ] || { rm "$HOME/hold-unsubscribe"; fixture_wait unsubscribe; }
+''', 1)
+                code = code.replace('    [ -z "$_thumb_notify" ] || provide_poked "$3"', '''    [ "$2" != resources/subscribe ] || [ ! -f "$HOME/hold-resubscribe" ] || { rm "$HOME/hold-resubscribe"; fixture_wait resubscribe; }
+    [ -z "$_thumb_notify" ] || provide_poked "$3"''', 1)
+                source.write_text(code)
+                env = dict(self.env, HOME=str(root))
+                for name in ('CONFIG', 'STATE', 'DATA', 'CACHE'):
+                    env['XDG_' + name + '_HOME'] = str(root / name.lower())
+                process = subprocess.Popen([str(tree / 'spark-shell'), 'provide', 'notes'], env=env,
+                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+                messages = queue.Queue()
+                reader = threading.Thread(target=lambda: [messages.put(json.loads(line)) for line in process.stdout], daemon=True)
+                reader.start()
+                replies = []
+                uri = 'spark-shell://notes/rows'
+
+                def send(packet):
+                    process.stdin.write(json.dumps(packet) + '\n'); process.stdin.flush()
+
+                def receive(predicate):
+                    deadline = time.monotonic() + 15
+                    while True:
+                        try:
+                            reply = messages.get(timeout=max(.01, deadline - time.monotonic()))
+                        except queue.Empty:
+                            self.fail('provider did not reach the protocol barrier: ' + scenario)
+                        replies.append(reply)  # no discarded frames when counting zero or one
+                        if predicate(reply):
+                            return reply
+                        self.assertLess(time.monotonic(), deadline)
+
+                def request(number, method, **params):
+                    send(rpc(number, method, **params))
+                    reply = receive(lambda item: item.get('id') == number)
+                    self.assertNotIn('error', reply)
+                    return reply['result']
+
+                def wait(name):
+                    deadline = time.monotonic() + 15
+                    while not (root / ('ready.' + name)).exists() and time.monotonic() < deadline:
+                        time.sleep(.01)
+                    self.assertTrue((root / ('ready.' + name)).exists(), name)
+
+                def release(name):
+                    wait(name)
+                    (root / ('go.' + name)).touch()
+
+                def completed(number, subscription=1):
+                    predicate = lambda item: item.get('method') == 'fixture/poll_done' and item['params'] == {'watch':subscription, 'poll':number}
+                    if not any(predicate(item) for item in replies):
+                        receive(predicate)
+
+                def notifications():
+                    return [item['params']['uri'] for item in replies
+                            if item.get('method') == 'notifications/resources/updated']
+
+                try:
+                    request(0, 'initialize', protocolVersion='2025-06-18', capabilities={}, clientInfo={'name':'fixture','version':'1'})
+                    send({'jsonrpc':'2.0','method':'notifications/initialized'})
+                    request(1, 'resources/read', uri=uri)
+                    request(2, 'resources/subscribe', uri=uri)
+                    wait('poll.1')
+                    if scenario != 'after_delivery':
+                        (root / 'hold-inline').touch()
+                    if scenario == 'held_render':
+                        (root / 'hold-render').touch()
+                    if scenario == 'new_delivery':
+                        (root / 'hold-delivery').touch()
+                    send(call(3, 'notes_add', text='inline row fixture'))
+                    if scenario != 'after_delivery':
+                        wait('inline')
+                        release('poll.1')
+                        wait('render' if scenario == 'held_render' else 'poll.2')
+                        if scenario == 'coalesced_change':
+                            (root / 'notes/external.md').write_text('external change\n')
+                            release('poll.2'); wait('poll.3')
+                        release('inline')
+                    result = receive(lambda item: item.get('id') == 3)['result']
+                    self.assertFalse(result['isError'], result)
+                    self.assertTrue(any(row['id'] == 'notes:open inline-row-fixture.md'
+                        for row in result['structuredContent']['rows']['rows']))
+                    if scenario == 'new_delivery':
+                        wait('delivery')
+                        (root / 'notes/external.md').write_text('external change\n')
+                        release('poll.2'); wait('poll.3')
+                        release('delivery')
+                    request(4, 'ping')  # baseline promotion follows the result write
+                    if scenario == 'held_render':
+                        release('render')
+                    elif scenario == 'after_delivery':
+                        release('poll.1')
+                    completed(1)
+                    if scenario in ('coalesced_change', 'new_delivery'):
+                        completed(2)
+                    self.assertEqual(notifications(), [], scenario)
+                    next_poll = 3 if scenario in ('coalesced_change', 'new_delivery') else 2
+                    if scenario not in ('coalesced_change', 'new_delivery'):
+                        (root / 'notes/external.md').write_text('external change\n')
+                    release('poll.' + str(next_poll)); completed(next_poll)
+                    self.assertEqual(notifications(), [uri])
+                    readback = request(5, 'resources/read', uri=uri)
+                    self.assertTrue(any(row['id'] == 'notes:open external.md'
+                        for row in json.loads(readback['contents'][0]['text'])['rows']))
+                    request(7, 'ping')
+                    release('poll.' + str(next_poll + 1)); completed(next_poll + 1)
+                    self.assertEqual(notifications(), [uri], 'unchanged state must not refresh again')
+                    if scenario == 'resubscribe':
+                        (root / 'hold-unsubscribe').touch()
+                        (root / 'hold-resubscribe').touch()
+                        # Queue the replacement subscription before letting the
+                        # old watcher publish; no new rows are delivered.
+                        send(rpc(6, 'resources/unsubscribe', uri=uri))
+                        send(rpc(8, 'resources/subscribe', uri=uri))
+                        wait('unsubscribe')
+                        (root / 'notes/resubscribed.md').write_text('new subscription\n')
+                        release('poll.' + str(next_poll + 2)); wait('poll.' + str(next_poll + 3))
+                        release('unsubscribe')
+                        receive(lambda item: item.get('id') == 8)
+                        wait('resubscribe')
+                        release('resubpoll.1'); wait('resubpoll.2')
+                        release('resubscribe')
+                        completed(1, subscription=2)
+                        self.assertEqual(notifications(), [uri, uri], 'the retired subscription must not notify or clear the replacement wake')
+                        request(9, 'resources/unsubscribe', uri=uri)
+                    else:
+                        request(6, 'resources/unsubscribe', uri=uri)
+                    process.stdin.close()
+                    self.assertEqual(process.wait(timeout=10), 0)
+                finally:
+                    if process.poll() is None:
+                        process.terminate(); process.wait(timeout=15)
+                    reader.join(timeout=2)
+                    process.stdin.close(); process.stdout.close()
 
     def test_subscriptions_keep_changes_after_ack_and_each_delivery(self):
         # Hold the watcher before its first probe and at every poll. The
