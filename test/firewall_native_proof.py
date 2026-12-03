@@ -140,14 +140,16 @@ def inside(parent_net, parent_pid):
                        for line in Path('/proc/self/mountinfo').read_text().splitlines())):
         raise RuntimeError('the firewall proof requires its private namespaces')
     sys.path.insert(0, str(REPO / 'lib'))
-    from firewall_nft import Nft, Refused
+    from firewall_nft import Nft, Refused, MAX_COMMANDS
     from firewall import compile_policy, snapshot
     from firewall_identity import Module, binding, commit, revalidate
-    from firewall_readback import rules as native_rules, expressions, unique
+    from firewall_readback import rules as native_rules, expressions, unique, elements
+    from firewall_transaction import specification, compile_trial, verify as verify_trial, confirmation, prepare_transition, POLICY_OFF
 
     def nft(script):
-        return subprocess.run(['nft', '-f', '-'], input=script, text=True,
-                              capture_output=True, check=True, timeout=3)
+        result = subprocess.run(['nft', '-f', '-'], input=script, text=True, capture_output=True, timeout=3)
+        assert result.returncode == 0, 'native fixture setup failed: ' + result.stderr[:1000]
+        return result
 
     def listed(*args):
         return json.loads(subprocess.check_output(['nft', '-j', '-a', 'list', *args], timeout=3))['nftables']
@@ -261,6 +263,9 @@ def inside(parent_net, parent_pid):
 
     families = (socket.AF_INET, socket.AF_INET6)
     assert all(traffic(family) for family in families), 'the prior policy did not pass traffic'
+    client = Nft()
+    assert elements(client, selector) == []
+    client.close()
     read, write = os.pipe()
     worker = os.fork()
     if worker == 0:
@@ -276,6 +281,11 @@ def inside(parent_net, parent_pid):
     try:
         assert select.select([read], [], [], 3)[0] and os.read(read, 5) == b'ready', 'trial worker did not start'
         assert not any(traffic(family) for family in families), 'the candidate did not filter both families'
+        client = Nft()
+        selected_element = elements(client, selector)
+        assert len(selected_element) == 1 and selected_element[0]['timeout_ms'] == 1500
+        assert 0 <= selected_element[0]['remaining_ms'] <= 1500
+        client.close()
         assert all(traffic(family, 39002) for family in families), 'another port was filtered'
         assert all(traffic(family, kind=socket.SOCK_STREAM) for family in families), 'another protocol was filtered'
     finally:
@@ -285,6 +295,9 @@ def inside(parent_net, parent_pid):
         assert os.WIFSIGNALED(ended) and os.WTERMSIG(ended) == signal.SIGKILL, 'the worker did not end through SIGKILL'
     time.sleep(1.7)
     assert all(traffic(family) for family in families), 'kernel expiry did not restore traffic'
+    client = Nft()
+    assert elements(client, selector) == []
+    client.close()
     rules = [v['rule'] for v in listed('chain', 'inet', 'spark_shell', 'input') if 'rule' in v]
     permanent = rules[-1]['handle']
     client = Nft()
@@ -332,20 +345,107 @@ def inside(parent_net, parent_pid):
     assert all(traffic(family, kind=socket.SOCK_STREAM) for family in families), 'a nonmatching interface filtered TCP'
     bulk = 'c_' + '5' * 32
     client = Nft()
-    commands = [client.chain(bulk)] + [client.filter(bulk, 'accept') for _ in range(255)]
+    commands = [client.chain(bulk)] + [client.filter(bulk, 'accept') for _ in range(MAX_COMMANDS - 1)]
     client.transaction(client.generation(), commands)
     client.close()
-    assert len([v for v in listed('chain', 'inet', 'spark_shell', bulk) if 'rule' in v]) == 255
+    assert len([v for v in listed('chain', 'inet', 'spark_shell', bulk) if 'rule' in v]) == MAX_COMMANDS - 1
     nonloopback(Nft, compile_policy, permanent, output_handle)
+    # Start a separate lifecycle fixture, then preserve its native base hooks
+    # across every subsequent transition, including fallback after timeout.
+    spec = specification(policy, policy, 30)
+    client = Nft(seconds=15)
+    client.transaction(client.generation(), [client.delete_table(handle())])
+    commands = compile_trial(client, spec)
+    batch_commands = len(commands)
+    batch_bytes = sum(map(len, commands))
+    started = time.monotonic()
+    client.transaction(client.generation(), commands)
+    trial = verify_trial(client, spec)
+    assert trial['active'] and trial['policy'] == policy
+    client.transaction(client.generation(), confirmation(client, spec, trial['handles']))
+    confirmed = verify_trial(client, spec, confirmed=True)
+    assert not confirmed['active'] and confirmed['policy'] == policy
+    batch_seconds = time.monotonic() - started
+    hooks = {row['chain']['name']: row['chain']['handle'] for row in confirmed['snapshot']['objects']
+             if 'chain' in row and row['chain']['name'] in ('input', 'output')}
+    previous_dispatchers = {name: confirmed['handles'][name] for name in hooks}
+    spec, commands, original = prepare_transition(client, spec, True, policy)
+    transition_size = {'commands': len(commands), 'bytes': sum(map(len, commands))}
+    client.transaction(original['generation'], commands)
+    trial = verify_trial(client, spec)
+    assert trial['active']
+    client.transaction(client.generation(), confirmation(client, spec, trial['handles']))
+    confirmed = verify_trial(client, spec, confirmed=True)
+    assert hooks == {row['chain']['name']: row['chain']['handle'] for row in confirmed['snapshot']['objects']
+                     if 'chain' in row and row['chain']['name'] in ('input', 'output')}
+    assert previous_dispatchers == {name: confirmed['handles'][name] for name in hooks}
+    client.close()
+    # A later foreign hook at the same priority counts packets before the
+    # existing managed drop. Recreating that hook would invert this ordering
+    # and prevent its counter from observing packets after trial expiry.
+    drop = {'enabled': True, 'inbound': 'accept', 'outbound': 'accept', 'rules': [
+        {'id': 'a' * 32, 'direction': 'input', 'verdict': 'drop', 'protocol': 'udp', 'port': 39002, 'interface': 'lo'}]}
+    client = Nft(seconds=15)
+    spec, commands, original = prepare_transition(client, spec, True, drop)
+    client.transaction(original['generation'], commands)
+    trial = verify_trial(client, spec)
+    client.transaction(client.generation(), confirmation(client, spec, trial['handles']))
+    verify_trial(client, spec, confirmed=True)
+    client.close()
+    nft('add chain inet unrelated input { type filter hook input priority 0; policy accept; }\n'
+        'add rule inet unrelated input udp dport 39002 counter')
+    def counted():
+        return next(expression['counter']['packets'] for row in listed('table', 'inet', 'unrelated')
+                    if 'rule' in row for expression in row['rule']['expr'] if 'counter' in expression)
+    before_count = counted()
+    assert not traffic(socket.AF_INET, 39002), 'the selected managed policy did not drop traffic'
+    assert counted() == before_count + 1, 'the foreign hook did not precede the managed drop'
+    client = Nft(seconds=15)
+    spec, commands, original = prepare_transition(client, spec, True, POLICY_OFF, 15)
+    client.transaction(original['generation'], commands)
+    verify_trial(client, spec)
+    client.close()
+    assert traffic(socket.AF_INET, 39002), 'the candidate did not pass traffic'
+    assert counted() == before_count + 2, 'the foreign hook changed during the trial'
+    time.sleep(15.1)
+    assert not traffic(socket.AF_INET, 39002), 'fallback did not restore the managed drop'
+    assert counted() == before_count + 3, 'fallback changed native equal-priority hook ordering'
+    foreign = listed('table', 'inet', 'unrelated')
+    client = Nft()
+    expired = verify_trial(client, spec)
+    assert not expired['active'] and expired['policy'] == drop
+    spec, commands, original = prepare_transition(client, spec, False, POLICY_OFF)
+    client.transaction(original['generation'], commands)
+    resumed = verify_trial(client, spec)
+    assert resumed['active'], 'a new trial did not resume from the expired policy'
+    client.transaction(client.generation(), confirmation(client, spec, resumed['handles']))
+    assert verify_trial(client, spec, confirmed=True)['policy'] == POLICY_OFF
+    client.close()
+    nft('add rule inet spark_shell input counter accept')
+    changed = listed('table', 'inet', 'spark_shell')
+    client = Nft()
+    try:
+        verify_trial(client, spec, confirmed=True)
+    except Refused:
+        pass
+    else:
+        raise AssertionError('a concurrent managed-table edit was adopted as the prepared policy')
+    finally:
+        client.close()
+    assert listed('table', 'inet', 'spark_shell') == changed, 'readback overwrote a concurrent native edit'
     assert listed('table', 'inet', 'unrelated') == foreign, 'unrelated native policy changed'
-    print(json.dumps({'result': 'passed', 'simulated_native': True, 'checks': [
+    print(json.dumps({'result': 'passed', 'simulated_native': True,
+        'two_policy_transaction': {'commands': batch_commands, 'bytes': batch_bytes, 'apply_verify_confirm_seconds': batch_seconds},
+        'maximum_transition': transition_size, 'checks': [
         'full native generation', 'unrelated concurrent edit refusal', 'table replacement refusal',
         'native module inode and original generation binding',
         'exact-handle deletion refusal', 'compiled interface/protocol/port rule',
         'IPv4 and IPv6 candidate traffic', 'kernel expiry recovery after worker SIGKILL',
         'expired confirmation atomic refusal', 'live confirmation', 'prior chain restoration',
         'outbound TCP and protocol isolation', 'complete native policy expression readback', 'nonmatching interfaces preserved',
-        'complete maximum policy and command batch',
+        'complete maximum policy and command batch', 'two maximum policies atomically trialled and confirmed',
+        'base-chain and dispatcher handles preserved', 'equal-priority foreign hook ordering preserved after fallback',
+        'new trial after expiry prunes only inactive policy',
         'non-loopback new traffic denied', 'DHCP client reply ports and source ports',
         'established replies allowed', 'explicit drops override established traffic',
         'unrelated native policy preservation']}))
@@ -364,7 +464,7 @@ def main():
         '--setenv', 'PATH', os.environ['PATH'] + ':/usr/sbin:/sbin',
         '--', 'python3', '-B', '-I', '/tmp/repo/test/firewall_native_proof.py', '--inside',
         os.readlink('/proc/self/ns/net'), os.readlink('/proc/self/ns/pid')]
-    return subprocess.run(command, timeout=40).returncode
+    return subprocess.run(command, timeout=90).returncode
 
 
 if __name__ == '__main__':

@@ -17,7 +17,8 @@ import time
 TABLE = 'spark_shell'
 INET = 1
 REQUEST, ACK, EXCL, CREATE, APPEND, REPLACE = 1, 4, 0x200, 0x400, 0x800, 0x100
-BUFFER = 65536
+BUFFER = 131072
+MAX_COMMANDS = 320
 RESTART = 85  # Linux ERESTART, including when the wire tests run on another OS
 
 
@@ -71,6 +72,8 @@ class Nft:
             self.mnl = C.CDLL(ctypes.util.find_library('mnl') or 'libmnl.so.0', use_errno=True)
             self.socket = socket.socket(socket.AF_NETLINK, socket.SOCK_RAW, 12)
             self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, BUFFER * 4)
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, BUFFER * 2)
+            self.socket.setsockopt(270, 10, 1)  # SOL_NETLINK, NETLINK_CAP_ACK: bounded ACKs without echoed payloads.
             self.socket.bind((0, 0))
         except OSError:
             self.close()
@@ -181,7 +184,7 @@ class Nft:
 
     def transaction(self, expected, commands):
         expected = generation(expected)
-        if not commands or len(commands) > 256 or sum(map(len, commands)) > BUFFER:
+        if not commands or len(commands) > MAX_COMMANDS or sum(map(len, commands)) > BUFFER:
             raise Refused('the managed firewall transaction exceeds its bound')
         begin = C.create_string_buffer(BUFFER)
         self.sequence += 1
@@ -267,6 +270,26 @@ class Nft:
             self._u32('set', value, 4, 4)
             self._u32('set', value, 8, 1)  # transaction-local set ID
             header = self.header(9, ACK | CREATE | EXCL)
+            self.function('nftnl_set_nlmsg_build_payload', None, C.c_void_p, C.c_void_p)(header, value)
+            return self.bytes(header)
+
+    def delete_chain(self, handle):
+        if type(handle) is not int or not 0 < handle < 2**64:
+            raise Refused('select an exact managed firewall chain')
+        with self.object('chain') as value:
+            self._string('chain', value, 2, TABLE.encode())
+            self.function('nftnl_chain_set_u64', None, C.c_void_p, C.c_uint16, C.c_uint64)(value, 9, handle)
+            header = self.header(5, ACK)
+            self.function('nftnl_chain_nlmsg_build_payload', None, C.c_void_p, C.c_void_p)(header, value)
+            return self.bytes(header)
+
+    def delete_selector(self, handle):
+        if type(handle) is not int or not 0 < handle < 2**64:
+            raise Refused('select an exact managed firewall trial selector')
+        with self.object('set') as value:
+            self._string('set', value, 0, TABLE.encode())
+            self.function('nftnl_set_set_u64', None, C.c_void_p, C.c_uint16, C.c_uint64)(value, 15, handle)
+            header = self.header(11, ACK)
             self.function('nftnl_set_nlmsg_build_payload', None, C.c_void_p, C.c_void_p)(header, value)
             return self.bytes(header)
 

@@ -5,6 +5,7 @@ accept a caller ruleset. Unknown native attributes remain part of the
 observation, so a later native extension cannot silently disappear from it.
 """
 import ctypes as C
+import re
 import struct
 
 from firewall_nft import INET, TABLE, Refused
@@ -78,15 +79,8 @@ def expressions(data):
     return result
 
 
-def rules(native):
-    """A bounded, complete, generation-checked dump of the managed rules."""
-    before = native.generation()
-    with native.object('rule') as rule:
-        native._string('rule', rule, 1, TABLE.encode())
-        header = native.header(7, 0x300)  # NFT_MSG_GETRULE, NLM_F_DUMP
-        sequence = native.sequence
-        native.function('nftnl_rule_nlmsg_build_payload', None, C.c_void_p, C.c_void_p)(header, rule)
-        request = native.bytes(header)
+def multipart(native, request, sequence, reply, before):
+    """Read one complete native dump; no interrupted socket is reusable."""
     found, size = [], 0
     try:
         native.send(request)
@@ -107,25 +101,85 @@ def rules(native):
                     native.error(data)
                     complete = True
                     continue
-                if kind != (10 << 8 | 6) or len(data) < 20 or data[16:18] != bytes([INET, 0]):
+                if kind != (10 << 8 | reply) or len(data) < 20 or data[16:18] != bytes([INET, 0]):
                     raise Refused('the native firewall dump contains a different object', 'unconfirmed')
-                fields = unique(data[20:])
-                if (not {1, 2, 3, 4} <= fields.keys() or fields[1][1] != TABLE.encode() + b'\0'
-                        or len(fields[3][1]) != 8 or not fields[2][1].endswith(b'\0')):
-                    raise Refused('the native firewall rule identity is invalid', 'unconfirmed')
-                try:
-                    chain = fields[2][1][:-1].decode('ascii')
-                except UnicodeError:
-                    raise Refused('the managed firewall chain is unsupported', 'unconfirmed') from None
-                handle = struct.unpack('!Q', fields[3][1])[0]
-                if not handle or not chain or len(chain) > 256 or '\0' in chain:
-                    raise Refused('the native firewall rule identity is invalid', 'unconfirmed')
-                found.append({'chain': chain, 'handle': handle, 'expressions': expressions(fields[4][1]),
-                              'attributes': tree(data[20:])})
+                found.append(data[20:])
         if native.generation() != before:
             raise Refused('native firewall policy changed during rule discovery; refresh its state')
         return found
     except BaseException:
         # An interrupted multipart response must not be reused as readback.
+        native.close()
+        raise
+
+
+def rules(native):
+    """A bounded, complete, generation-checked dump of the managed rules."""
+    before = native.generation()
+    with native.object('rule') as rule:
+        native._string('rule', rule, 1, TABLE.encode())
+        header = native.header(7, 0x300)  # NFT_MSG_GETRULE, NLM_F_DUMP
+        sequence = native.sequence
+        native.function('nftnl_rule_nlmsg_build_payload', None, C.c_void_p, C.c_void_p)(header, rule)
+        request = native.bytes(header)
+    found = []
+    payloads = multipart(native, request, sequence, 6, before)
+    try:
+        for data in payloads:
+            values = unique(data)
+            if (not {1, 2, 3, 4} <= values.keys() or values[1][1] != TABLE.encode() + b'\0'
+                    or len(values[3][1]) != 8 or not values[2][1].endswith(b'\0')):
+                raise Refused('the native firewall rule identity is invalid', 'unconfirmed')
+            try:
+                chain = values[2][1][:-1].decode('ascii')
+            except UnicodeError:
+                raise Refused('the managed firewall chain is unsupported', 'unconfirmed') from None
+            handle = struct.unpack('!Q', values[3][1])[0]
+            if not handle or not chain or len(chain) > 256 or '\0' in chain:
+                raise Refused('the native firewall rule identity is invalid', 'unconfirmed')
+            found.append({'chain': chain, 'handle': handle, 'expressions': expressions(values[4][1]),
+                          'attributes': tree(data)})
+        return found
+    except BaseException:
+        native.close()
+        raise
+
+
+def elements(native, selector):
+    """Read the exact configured timeout; JSON rounds it to whole seconds."""
+    if not isinstance(selector, str) or not re.fullmatch('s_[0-9a-f]{32}', selector):
+        raise Refused('choose an exact managed firewall trial selector')
+    before = native.generation()
+    with native.object('set') as value:
+        native._string('set', value, 0, TABLE.encode())
+        native._string('set', value, 1, selector.encode())
+        header = native.header(13, 0x300)  # NFT_MSG_GETSETELEM, NLM_F_DUMP
+        sequence = native.sequence
+        native.function('nftnl_set_elems_nlmsg_build_payload', None, C.c_void_p, C.c_void_p)(header, value)
+        request = native.bytes(header)
+    found = []
+    payloads = multipart(native, request, sequence, 12, before)
+    try:
+        for data in payloads:
+            values = unique(data)
+            if (set(values) != {1, 2, 3} or values[1][1] != TABLE.encode() + b'\0'
+                    or values[2][1] != selector.encode() + b'\0'):
+                raise Refused('the native firewall trial selector changed', 'unconfirmed')
+            for kind, element in attributes(values[3][1]):
+                if kind & 0x3fff != 1:
+                    raise Refused('the native firewall trial element is invalid', 'unconfirmed')
+                parts = unique(element)
+                if (set(parts) - {1, 4, 5, 8} or not {1, 4, 5} <= parts.keys()
+                        or len(parts[4][1]) != 8 or len(parts[5][1]) != 8
+                        or data_value(parts[1][1]) != [[1, struct.pack('=I', 1).hex()]]):
+                    raise Refused('the native firewall trial element is unsupported', 'unconfirmed')
+                timeout, remaining = struct.unpack('!Q', parts[4][1])[0], struct.unpack('!Q', parts[5][1])[0]
+                if not 0 < timeout <= 60000 or remaining > timeout:
+                    raise Refused('the native firewall trial lifetime changed', 'unconfirmed')
+                found.append({'timeout_ms': timeout, 'remaining_ms': remaining})
+                if len(found) > 1:
+                    raise Refused('the native firewall trial element is ambiguous', 'unconfirmed')
+        return found
+    except BaseException:
         native.close()
         raise

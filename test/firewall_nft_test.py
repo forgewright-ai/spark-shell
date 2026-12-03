@@ -17,10 +17,10 @@ from unittest.mock import Mock, patch
 from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
-from firewall_nft import Nft, Refused, RESTART, generation, messages, name
+from firewall_nft import Nft, Refused, RESTART, MAX_COMMANDS, BUFFER, generation, messages, name
 from firewall import compile_policy, validate, snapshot, native_json, READ_GUARD
 from firewall_identity import Module, commit, revalidate
-from firewall_readback import attributes, tree, rules as native_rules
+from firewall_readback import attributes, tree, rules as native_rules, elements
 
 
 def message(kind=2, sequence=10, code=0, flags=0):
@@ -83,6 +83,31 @@ class Readback(unittest.TestCase):
             with self.subTest(packets=packets), self.assertRaises(Refused):
                 native_rules(native)
             native.close.assert_called_once()
+
+    def element_reply(self, timeout=1501, remaining=1001, extra=b'', selector='s_' + '1' * 32, key=1):
+        part = (attribute(1, attribute(1, struct.pack('=I', key)))
+                + attribute(4, struct.pack('!Q', timeout)) + attribute(5, struct.pack('!Q', remaining)) + extra)
+        payload = (attribute(1, b'spark_shell\0') + attribute(2, selector.encode() + b'\0')
+                   + attribute(3, attribute(1, part)))
+        return struct.pack('=IHHII', 20 + len(payload), 0xa0c, 2, 12, 0) + bytes([1, 0, 0, 0]) + payload
+
+    def test_exact_element_timeout_and_expiry_are_not_rounded(self):
+        native = self.native([(0xa0c, 12, 0, self.element_reply()), (3, 12, 0, message(kind=3))])
+        self.assertEqual(elements(native, 's_' + '1' * 32), [{'timeout_ms': 1501, 'remaining_ms': 1001}])
+        native.close.assert_not_called()
+        self.assertEqual(elements(self.native([(3, 12, 0, message(kind=3))]), 's_' + '1' * 32), [])
+
+    def test_replaced_invalid_or_extended_trial_elements_are_refused(self):
+        for changes in ({'timeout': 0}, {'timeout': 60001}, {'remaining': 1502}, {'key': 2},
+                        {'extra': attribute(6, b'external')}, {'selector': 's_' + '2' * 32}):
+            native = self.native([(0xa0c, 12, 0, self.element_reply(**changes)), (3, 12, 0, message(kind=3))])
+            with self.subTest(changes=changes), self.assertRaises(Refused):
+                elements(native, 's_' + '1' * 32)
+            native.close.assert_called_once()
+        native = Mock()
+        with self.assertRaises(Refused):
+            elements(native, 'unrelated')
+        native.generation.assert_not_called()
 
 
 class Socket:
@@ -205,11 +230,11 @@ class Transport(unittest.TestCase):
         self.assertTrue(peer.closed)
 
     def test_oversize_batches_are_refused_before_dispatch(self):
-        for commands in ([], [message()] * 257, [b'x' * 65537]):
+        for commands in ([], [message(sequence=i) for i in range(MAX_COMMANDS + 1)], [b'x' * (BUFFER + 1)]):
             peer = Socket()
             with self.subTest(count=len(commands)), self.assertRaises(Refused):
                 client(peer).transaction(1, commands)
-            self.assertEqual(peer.sent, [])
+            self.assertFalse(peer.sent, 'an oversized batch reached native dispatch')
 
     def test_zero_missing_or_truncated_generation_cannot_disable_guard(self):
         for value in (0, -1, 2**32, True, 1.0, None, '1'):
