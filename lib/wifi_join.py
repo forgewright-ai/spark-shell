@@ -71,8 +71,8 @@ def public_digest(values):
                    for group, entries in values.items()})
 
 
-def settings(native, row, identifier, password):
-    """A new profile has explicit security, never an SSID-based downgrade."""
+def check(row, password):
+    """Explicit security and a credential that fits it, before any native call."""
     if row.get("kind") not in ("access-point", "hidden") or row["security"] not in ("open", "wpa2", "wpa3"):
         raise Refused("use an existing native profile for this network's authentication")
     ssid = bytes.fromhex(row["ssid_hex"])
@@ -88,6 +88,23 @@ def settings(native, row, identifier, password):
             raise Refused("WPA2 needs an 8 to 63 character passphrase or a 64 digit hexadecimal key")
     elif not password or len(password.encode("utf-8")) > 256:
         raise Refused("enter a WPA3 passphrase of at most 256 bytes")
+    return ssid
+
+
+def hidden_row(row, hidden):
+    """A hidden request names its SSID and security; nothing is inferred."""
+    if (not isinstance(hidden, dict) or set(hidden) != {"name", "security"}
+        or not isinstance(hidden["name"], str) or not 1 <= len(hidden["name"].encode("utf-8")) <= 32
+        or any(ord(c) < 32 or ord(c) == 127 for c in hidden["name"])
+        or hidden["security"] not in ("open", "wpa2", "wpa3")):
+        raise Refused("a hidden network needs a 1 to 32 byte name and explicit open, WPA2 or WPA3 security")
+    return {**row, "kind": "hidden", "path": "/", "name": hidden["name"],
+            "ssid_hex": hidden["name"].encode("utf-8").hex(), "security": hidden["security"]}
+
+
+def settings(native, row, identifier, password):
+    """A new profile has explicit security, never an SSID-based downgrade."""
+    ssid = check(row, password)
     dbus = native.dbus
     result = {
         "connection": dbus.Dictionary({"id": row["name"], "uuid": identifier, "type": "802-11-wireless",
@@ -132,6 +149,9 @@ def device(native):
 
 
 def bind(native, expected):
+    if native.manager == "wpa_cli":
+        import wifi_live
+        return wifi_live.bind(native, expected)
     if str(native.bus.get_name_owner(native.service)) != native.owner or device(native) != expected:
         raise Refused("the native Wi-Fi interface changed; recovery needs a current selection", "unconfirmed")
 
@@ -212,6 +232,11 @@ def recover(native, folder, token, record):
     """Undo only the created profile while preserving later native choices."""
     if record["phase"] == "recovered":
         return {"status": "succeeded", "receipt": "this Wi-Fi recovery was already completed"}
+    if record.get("manager", "nmcli") != native.manager:
+        raise Refused("this Wi-Fi recovery receipt belongs to another network manager", "unconfirmed")
+    if native.manager == "wpa_cli":
+        import wifi_live
+        return wifi_live.recover(native, folder, token, record)
     bind(native, record["device"])
     owned = created(native, record)
     if owned and record["phase"] == "connecting" and owned == record["activated"]:
@@ -282,19 +307,16 @@ def recover(native, folder, token, record):
 
 
 def connect(native, folder, target, password, hidden=None):
+    if native.manager == "wpa_cli":
+        import wifi_live
+        return wifi_live.connect(native, folder, target, password, hidden)
     if native.manager != "nmcli" or getattr(native, "observer", None) is None:
         raise Refused("join a network from a live native Wi-Fi session")
     row = native.selected(target)
     if not row.get("mutable") or row.get("kind") != ("interface" if hidden is not None else "access-point"):
         raise Refused("select a current supported native access point")
     if hidden is not None:
-        if (not isinstance(hidden, dict) or set(hidden) != {"name", "security"}
-            or not isinstance(hidden["name"], str) or not 1 <= len(hidden["name"].encode("utf-8")) <= 32
-            or any(ord(c) < 32 or ord(c) == 127 for c in hidden["name"])
-            or hidden["security"] not in ("open", "wpa2", "wpa3")):
-            raise Refused("a hidden network needs a 1 to 32 byte name and explicit open, WPA2 or WPA3 security")
-        row = {**row, "kind": "hidden", "path": "/", "name": hidden["name"],
-               "ssid_hex": hidden["name"].encode("utf-8").hex(), "security": hidden["security"]}
+        row = hidden_row(row, hidden)
     identifier, token = str(uuid.uuid4()), uuid.uuid4().hex
     values = settings(native, row, identifier, password)
     active = current(native)

@@ -47,6 +47,8 @@ class Lifetime:
                 self.listen(self.changed, "NetworkAdded", "fi.w1.wpa_supplicant1.Interface", native.owner)
                 self.listen(self.changed, "NetworkRemoved", "fi.w1.wpa_supplicant1.Interface", native.owner)
                 self.listen(self.device_changed, "InterfaceRemoved", "fi.w1.wpa_supplicant1", native.owner)
+                self.listen(self.changed, "BSSAdded", "fi.w1.wpa_supplicant1.Interface", native.owner)
+                self.listen(self.changed, "BSSRemoved", "fi.w1.wpa_supplicant1.Interface", native.owner)
             elif native.manager == "iwctl":
                 self.listen(self.interfaces_added, "InterfacesAdded", "org.freedesktop.DBus.ObjectManager", native.owner)
                 self.listen(self.interfaces_removed, "InterfacesRemoved", "org.freedesktop.DBus.ObjectManager", native.owner)

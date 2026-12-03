@@ -87,12 +87,17 @@ class Profiles:
 
     def around(self):
         """Public AP observations; equal SSIDs never collapse native targets."""
-        if self.manager != "nmcli":
+        if self.manager not in ("nmcli", "wpa_cli"):
             raise Refused("native access-point discovery is not available for this manager")
         observer = getattr(self, "observer", None)
         before = observer.version() if observer is not None else None
         if str(self.bus.get_name_owner(self.service)) != self.owner:
             raise Refused("the native Wi-Fi service restarted; refresh the networks")
+        if self.manager == "wpa_cli":
+            rows = self.around_wpa(observer)
+            if observer is not None and before != observer.version():
+                raise Refused("native access points changed during discovery; refresh the networks")
+            return rows
         self.device_path = str(self.call("/org/freedesktop/NetworkManager", NM, "GetDeviceByIpIface", self.device))
         wireless = NM + ".Device.Wireless"
         permanent = str(self.get(self.device_path, wireless, "PermHwAddress"))
@@ -128,19 +133,63 @@ class Profiles:
             raise Refused("native access points changed during discovery; refresh the networks")
         return rows
 
+    def around_wpa(self, observer):
+        """wpa_supplicant's BSS objects: SSID, BSSID, signal and key management.
+
+        These are scan results, not network blocks; no network property, which
+        can include authentication data, is read here.
+        """
+        interface = WPA + ".Interface"
+        self.device_path = str(self.call("/fi/w1/wpa_supplicant1", WPA, "GetInterface", self.device))
+        current = str(self.get(self.device_path, interface, "CurrentBSS"))
+        state = str(self.get(self.device_path, interface, "State"))
+        rows = []
+        for path in self.get(self.device_path, interface, "BSSs"):
+            values = self.call(path, PROPERTIES, "GetAll", WPA + ".BSS")
+            ssid, bssid = bytes(values["SSID"]), bytes(values["BSSID"])
+            if len(ssid) > 32 or len(bssid) != 6:
+                raise Refused("native access-point discovery was incomplete", "unconfirmed")
+            address = ":".join("%02X" % b for b in bssid)
+            rsn = sorted(str(k) for k in values.get("RSN", {}).get("KeyMgmt", []))
+            wpa = sorted(str(k) for k in values.get("WPA", {}).get("KeyMgmt", []))
+            privacy, mode = bool(values.get("Privacy")), str(values.get("Mode", ""))
+            modes = (["wpa2"] if {"wpa-psk", "wpa-psk-sha256"} & set(rsn) else []) + (["wpa3"] if "sae" in rsn else [])
+            security = ("wpa3" if "sae" in rsn else "wpa2" if modes else
+                        "enterprise" if any("eap" in k for k in rsn + wpa) else
+                        "open" if not (privacy or rsn or wpa) else "unsupported")
+            if security == "open":
+                modes = ["open"]
+            name = ssid.decode("utf-8", "replace")
+            row = self.row(path, address, name, name, security, [self.device, ssid.hex(), privacy, rsn, wpa, mode])
+            row.update(id=row["id"].replace("wifi:", "wifi-ap:", 1), kind="access-point",
+                       ssid_hex=ssid.hex(), security_modes=modes,
+                       strength=max(0, min(100, 2 * (int(values.get("Signal", -100)) + 100))),
+                       connected=str(path) == current and state == "completed",
+                       mutable=observer is not None and bool(ssid) and mode == "infrastructure"
+                               and security in ("open", "wpa2", "wpa3"))
+            rows.append(row)
+        return rows
+
     def interface(self):
         """The observed radio is the target when a hidden SSID is not visible."""
-        if self.manager != "nmcli":
+        if self.manager not in ("nmcli", "wpa_cli"):
             raise Refused("native hidden-network configuration is unavailable for this manager")
         observer = getattr(self, "observer", None)
         before = observer.version() if observer is not None else None
         if str(self.bus.get_name_owner(self.service)) != self.owner:
             raise Refused("the native Wi-Fi service restarted; refresh the networks")
-        self.device_path = str(self.call("/org/freedesktop/NetworkManager", NM, "GetDeviceByIpIface", self.device))
-        permanent = str(self.get(self.device_path, NM + ".Device.Wireless", "PermHwAddress"))
-        if not re.fullmatch(r"(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}", permanent):
-            raise Refused("the native Wi-Fi interface identity is unavailable")
-        row = self.row(self.device_path, permanent.upper(), self.device, "", "", [permanent.upper()])
+        if self.manager == "wpa_cli":
+            # wpa_supplicant publishes no permanent address. Its interface
+            # object lifetime, watched by the observer, is the radio identity.
+            self.device_path = str(self.call("/fi/w1/wpa_supplicant1", WPA, "GetInterface", self.device))
+            permanent = self.device
+        else:
+            self.device_path = str(self.call("/org/freedesktop/NetworkManager", NM, "GetDeviceByIpIface", self.device))
+            permanent = str(self.get(self.device_path, NM + ".Device.Wireless", "PermHwAddress"))
+            if not re.fullmatch(r"(?:[0-9a-fA-F]{2}:){5}[0-9a-fA-F]{2}", permanent):
+                raise Refused("the native Wi-Fi interface identity is unavailable")
+            permanent = permanent.upper()
+        row = self.row(self.device_path, permanent, self.device, "", "", [permanent])
         row.update(id=row["id"].replace("wifi:", "wifi-device:", 1), kind="interface", mutable=observer is not None)
         if observer is not None and before != observer.version():
             raise Refused("the native Wi-Fi interface changed; refresh the networks")
@@ -244,6 +293,8 @@ class Profiles:
         if row.get("kind") in ("access-point", "interface"):
             raise Refused("a new connection needs the native join operation")
         if not row["mutable"]:
+            if self.manager == "wpa_cli":
+                raise Refused("wpa_supplicant's saved networks are changed with its own tools; spark-shell joins networks for this session only")
             raise Refused("this manager can reuse profile identities; use its native controls until safe lifetime tracking is available")
         if action == "disconnect" and not row["connected"]:
             raise Refused("the selected profile is no longer connected; refresh the networks")
@@ -286,11 +337,11 @@ class Profiles:
                 # SaveConfig rewrites the entire native file, whose loaded
                 # revision the public API does not expose. Do not erase
                 # unrelated file edits while that persistence guard is absent.
-                raise Refused("profile removal needs guarded native configuration persistence for this manager")
+                raise Refused("wpa_supplicant's saved networks are changed with its own tools; spark-shell joins networks for this session only")
             if action == "connect":
                 # SelectNetwork disables unrelated profiles. Connection remains
                 # unavailable until those changes have guarded recovery.
-                raise Refused("saved-profile connection recovery is not available for this manager")
+                raise Refused("wpa_supplicant's saved networks are changed with its own tools; spark-shell joins networks for this session only")
             self.call(self.device_path, WPA + ".Interface", "Disconnect")
         elif action == "forget":
             self.call(row["path"], IWD + ".KnownNetwork", "Forget")
