@@ -7,8 +7,10 @@ import os
 from pathlib import Path
 import py_compile
 import stat
+import subprocess
 import sys
 import tempfile
+import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
@@ -27,9 +29,81 @@ def request(**changes):
 
 
 class Boundary(unittest.TestCase):
+    def test_observer_entry_exits_even_when_both_output_pipes_are_full(self):
+        pipes = [os.pipe(), os.pipe()]
+        process = None
+        try:
+            for _, writer in pipes:
+                os.set_blocking(writer, False)
+                while True:
+                    try:
+                        os.write(writer, b'x' * 8192)
+                    except BlockingIOError:
+                        break
+                os.set_blocking(writer, True)
+            code = '''from contextlib import nullcontext
+from pathlib import Path
+from types import SimpleNamespace
+import sys
+sys.path.insert(0,sys.argv[1])
+import firewall_root as root
+root.HELPER=Path(root.__file__)
+root.os.geteuid=lambda: 0
+root.installation=lambda: None
+root.machine_namespace=lambda: None
+root.backend=lambda: (SimpleNamespace(administrator=lambda _: None,lifetime=lambda **_: nullcontext(),Cancelled=KeyboardInterrupt),object())
+root.run=lambda *_: {'fixture':'bounded public status'}
+root.sys.argv=['fixture','status','observe']
+raise SystemExit(root.main())
+'''
+            process = subprocess.Popen([sys.executable, '-B', '-I', '-c', code, str(REPO / 'lib')],
+                stdin=subprocess.DEVNULL, stdout=pipes[0][1], stderr=pipes[1][1])
+            process.wait(timeout=5)
+            self.assertIn(process.returncode, (1, 120))  # CPython may report its final nonblocking flush.
+        finally:
+            if process is not None and process.poll() is None:
+                process.kill(); process.wait(timeout=3)
+            for reader, writer in pipes:
+                os.close(reader); os.close(writer)
+
+    def test_observation_releases_each_read_and_has_no_change_authority(self):
+        reader, writer = os.pipe()
+        authorized = Mock()
+        domain = object()
+        try:
+            with patch.object(root.sys, 'stdout', SimpleNamespace(fileno=lambda: writer)), \
+                    patch.object(root, 'run', side_effect=[{'sample': 1}, {'sample': 2}]) as sample, \
+                    patch.object(root.time, 'sleep', side_effect=[None, RuntimeError('fixture finished')]), \
+                    self.assertRaisesRegex(RuntimeError, 'fixture finished'):
+                root.observe(authorized, domain)
+            self.assertEqual(sample.call_args_list, [unittest.mock.call(None, authorized, domain)] * 2)
+            authorized.assert_not_called()
+            os.close(writer); writer = None
+            with os.fdopen(reader, 'rb') as stream:
+                reader = None
+                self.assertEqual([json.loads(line) for line in stream], [{'sample': 1}, {'sample': 2}])
+        finally:
+            if reader is not None: os.close(reader)
+            if writer is not None: os.close(writer)
+
+    def test_observation_bounds_snapshots_and_a_consumer_that_stops_reading(self):
+        for size, message in ((70000, 'snapshot exceeds'), (60000, 'consumer stopped')):
+            reader, writer = os.pipe()
+            started = time.monotonic()
+            try:
+                with patch.object(root.sys, 'stdout', SimpleNamespace(fileno=lambda: writer)), \
+                        patch.object(root, 'run', return_value={'fixture': 'x' * size}), \
+                        patch.object(root.time, 'sleep'), self.assertRaisesRegex(root.PermissionRefused, message):
+                    root.observe(Mock(), object())
+                self.assertLess(time.monotonic() - started, 4)
+            finally:
+                os.close(reader); os.close(writer)
+
     def test_status_is_a_separate_exact_read_operation(self):
         self.assertIsNone(root.arguments(['status']))
+        self.assertIsNone(root.arguments(['status', 'observe']))
         for args in ([], ['status', '{}'], ['status', 'change'], ['status '], ['--status'],
+                     ['status', 'observe', '{}'], ['status', 'observe', 'change'], ['status', 'observe', '600'],
                      ['change'], ['change', '{}', '{}'], ['change', 'x' * 65537]):
             with self.subTest(args=args[:1]), self.assertRaises(root.PermissionRefused):
                 root.arguments(args)

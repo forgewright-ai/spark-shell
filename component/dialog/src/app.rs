@@ -247,7 +247,7 @@ const WORKSPACE_SAYS: [&str; 13] = [
 ];
 /// Settings: a section each, then Talk and Connections, in this order, under their groups (#137); About is a
 /// row of the system place since v0.153 (a place of the home from v0.114, #136). Appearance first since v0.166.
-pub const SETTINGS: [(&str, &str, &str); 21] = [
+pub const SETTINGS: [(&str, &str, &str); 23] = [
     ("theme", "theme", "palette, wallpaper and text"),
     ("wallpaper", "wallpaper", "the desktop picture"),
     ("display", "display", "screens, brightness, idle and lock"),
@@ -258,6 +258,8 @@ pub const SETTINGS: [(&str, &str, &str); 21] = [
     ("wifi", "wi-fi", "networks"),
     ("bt", "bluetooth", "devices nearby"),
     ("lan", "network", "the wired connection"),
+    ("vpn", "VPN", "WireGuard and OpenVPN profiles"),
+    ("firewall", "firewall", "traffic rules and guarded recovery"),
     ("storage", "storage", "drives and free space"),
     ("keyboard", "keyboard", "layouts, repeat and compose"),
     ("mouse", "mouse", "speed, scroll and buttons"),
@@ -279,7 +281,7 @@ pub const PRIVATE_SECTIONS: [&str; 2] = ["passwords", "accounts"];
 pub fn setting_group(label: &str) -> &'static str {
     match label {
         "out" | "mic" | "media" => "sound",
-        "wifi" | "bt" | "lan" => "network",
+        "wifi" | "bt" | "lan" | "vpn" | "firewall" => "network",
         "storage" | "keyboard" | "mouse" | "touchpad" => "devices",
         // appearance, the word people search for (v0.161: look before); notifications is no part of it. The screens
         // are how the desktop looks, so display is there too (v0.167)
@@ -1454,6 +1456,17 @@ impl App {
             if dead || !ready || want == have {
                 continue;
             }
+            if self.providers[i].label == "firewall" && have.is_some() {
+                if let Some(id) = self.providers[i].read_id.take() {
+                    if let Some(s) = self.server(i) {
+                        if s.pending.remove(&id).is_some() {
+                            s.notify("notifications/cancelled", json!({"requestId": id, "reason": "the firewall view closed"}));
+                        }
+                    }
+                }
+                self.providers[i].reading = false;
+                self.providers[i].dirty = false;
+            }
             // the old uri let go first: a provider watches one thing at a time
             for (method, uri) in [("resources/unsubscribe", &have), ("resources/subscribe", &want)] {
                 if let (Some(uri), Some(s)) = (uri, self.server(i)) {
@@ -1461,7 +1474,7 @@ impl App {
                 }
             }
             self.providers[i].subscribed = want.clone();
-            let old = self.providers[i].last_read.map(|t| now.duration_since(t) >= STALE).unwrap_or(true);
+            let old = self.providers[i].label == "firewall" || self.providers[i].last_read.map(|t| now.duration_since(t) >= STALE).unwrap_or(true);
             if want.is_some() && have.is_none() && old && !self.providers[i].reading {
                 self.read(i);
             }
@@ -1511,6 +1524,12 @@ impl App {
     }
 
     pub(crate) fn read(&mut self, idx: usize) {
+        // Firewall discovery is quiet. Only its visible subscription opens
+        // native authentication; late notifications cannot reopen that scope.
+        if self.providers[idx].label == "firewall" && (!self.shown().contains(&idx) || self.providers[idx].subscribed.is_none()) {
+            self.providers[idx].dirty = false;
+            return;
+        }
         let uri = format!("spark-shell://{}/rows", self.providers[idx].label);
         let sent = self
             .server(idx)
@@ -1768,7 +1787,13 @@ impl App {
                         s.notify("notifications/initialized", json!({}));
                         s.request("tools/list", json!({}), Kind::Tools, mcp::T_LIST);
                     }
-                    self.read(idx); // its subscription is follow_view's, only while its rows are on screen (#37)
+                    if label == "firewall" {
+                        self.providers[idx].ready = true;
+                        self.providers[idx].reading = false;
+                        // follow_view subscribes before the first status read.
+                    } else {
+                        self.read(idx); // its subscription is follow_view's, only while its rows are on screen (#37)
+                    }
                 }
                 None => self.lose(idx, &error.unwrap_or_else(|| "it would not start".into())),
             },

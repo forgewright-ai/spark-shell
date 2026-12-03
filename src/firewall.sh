@@ -1,6 +1,33 @@
 # shellcheck extended-analysis=false
 # --- fixed firewall domain operations and exact MCP selections
 # reads: REPO SCRUB_JQ TMP
+firewall_session_start() {   # only the first explicit subscription opens native authentication
+    firewall_session_stop
+    FIREWALL_SESSION_OPEN=1; export FIREWALL_SESSION_OPEN
+    rm -f "$TMP/firewall.session"
+    ( provide_close_authority; exec python3 -B -I "$REPO/lib/firewall_session.py" serve "$TMP" "$$" ) </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- 6<&- 7<&- 8>&- & FIREWALL_SESSION_PID=$!
+    _fst=0
+    while [ ! -f "$TMP/firewall.session" ] && kill -0 "$FIREWALL_SESSION_PID" 2>/dev/null && [ "$_fst" -lt 50 ]; do sleep .1; _fst=$((_fst + 1)); done
+    if [ -f "$TMP/firewall.session" ]; then
+        IFS= read -r SPARK_SHELL_FIREWALL_SESSION < "$TMP/firewall.session"; export SPARK_SHELL_FIREWALL_SESSION
+    fi
+    # Failed startup stays failed until unsubscribe. Never fall back to a
+    # separately authorized status call from a background poll.
+}
+firewall_session_stop() {
+    if [ -n "${FIREWALL_SESSION_PID:-}" ]; then
+        kill "$FIREWALL_SESSION_PID" 2>/dev/null || :
+        _fse=0
+        while ! proc_ended "$FIREWALL_SESSION_PID" && [ "$_fse" -lt 40 ]; do sleep .1; _fse=$((_fse + 1)); done
+        kill -KILL "$FIREWALL_SESSION_PID" 2>/dev/null || :
+        wait "$FIREWALL_SESSION_PID" 2>/dev/null || :
+    fi
+    FIREWALL_SESSION_PID=''; unset SPARK_SHELL_FIREWALL_SESSION FIREWALL_SESSION_OPEN
+}
+firewall_status() {
+    if [ -n "${FIREWALL_SESSION_OPEN:-}" ]; then python3 -B -I "$REPO/lib/firewall_session.py" read
+    else python3 -B -I "$REPO/lib/firewall_service.py" status; fi
+}
 cmd_firewall() {
     # This command owns no background work. Preserve the caller's PID so its
     # death also closes the authorization host's lifetime channel.
@@ -51,7 +78,7 @@ firewall_rows() {   # STATE_FILE -- project verified public state, retaining exa
         .short=[.rows[].id] | walk(if type=="string" then clean else . end)' "$1"
 }
 provide_firewall_rows() {
-    if python3 -B -I "$REPO/lib/firewall_service.py" status > "$TMP/firewall.state"; then
+    if firewall_status > "$TMP/firewall.state"; then
         firewall_rows "$TMP/firewall.state"
     else
         firewall_unavailable "$TMP/firewall.state"
@@ -59,8 +86,8 @@ provide_firewall_rows() {
 }
 firewall_unavailable() {   # A failed call cannot trigger another native authentication prompt.
     jq -c 'def clean: '"$SCRUB_JQ"';
-        {title:"firewall",state:(if .status=="unconfirmed" then "firewall recovery unconfirmed" else "native firewall unavailable" end),
-         rows:[{id:"firewall:unavailable",text:"refresh native firewall status",columns:[
+        {title:"firewall",state:(if .status=="pending" then "native firewall authorization pending" elif .status=="unconfirmed" then "firewall recovery unconfirmed" else "native firewall unavailable" end),
+         rows:[{id:"firewall:unavailable",text:(if .status=="pending" then "waiting for native authorization" else "refresh native firewall status" end),columns:[
             (if (.receipt|type)=="string" then .receipt[:400]|clean else "the native firewall result could not be verified" end)],
             tool:null,more:[],muted:true}],short:["firewall:unavailable"]}' "$1" 2>/dev/null ||
         printf '%s\n' '{"title":"firewall","state":"native firewall unavailable","rows":[],"short":[]}'

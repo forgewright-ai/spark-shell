@@ -132,6 +132,101 @@ fn rows_and_tools_come_in_scrubbed_and_a_bad_title_is_not_offered() {
 }
 
 #[test]
+fn firewall_discovery_is_quiet_and_each_visible_session_subscribes_before_reading() {
+    let (mut app, rx, tx) = app_with(&["vpn", "firewall"]);
+    let events = Arc::new(Mutex::new(Vec::<String>::new()));
+    for (index, name) in [(0, "vpn"), (1, "firewall")] {
+        let events = events.clone();
+        app.servers.push(stub(
+            index,
+            name,
+            Box::new(move |v, send| {
+                if name == "firewall" {
+                    if let Some(method) = v["method"].as_str() {
+                        events.lock().unwrap().push(method.into());
+                    }
+                }
+                if let Some(reply) = ordinary(name, v, &json!([]), &json!({"rows":[]})) {
+                    send(reply);
+                }
+            }),
+            tx.clone(),
+        ));
+    }
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers.iter().all(|p| p.ready)));
+    app.view = View::Section(0);
+    pump_for(&mut app, &rx, Duration::from_millis(100), |_| false);
+    assert!(!events.lock().unwrap().iter().any(|event| event.starts_with("resources/")));
+    for _ in 0..2 {
+        events.lock().unwrap().clear();
+        app.view = View::Section(1);
+        assert!(pump(&mut app, &rx, |a| a.providers[1].subscribed.is_some()
+            && a.providers[1].last_read.is_some()
+            && !a.providers[1].reading));
+        assert_eq!(*events.lock().unwrap(), ["resources/subscribe", "resources/read"]);
+        app.view = View::Home;
+        assert!(pump(&mut app, &rx, |a| a.providers[1].subscribed.is_none()));
+        // A native notification already queued when the view closed must not
+        // trigger fresh authentication outside that view.
+        app.providers[1].last_read = None;
+        app.providers[1].dirty = true;
+        pump_for(&mut app, &rx, Duration::from_millis(100), |_| false);
+        assert_eq!(*events.lock().unwrap(), ["resources/subscribe", "resources/read", "resources/unsubscribe"]);
+    }
+}
+
+#[test]
+fn reopening_firewall_cancels_its_old_read_and_ignores_the_late_reply() {
+    let (mut app, rx, tx) = app_with(&["firewall"]);
+    let requests = Arc::new(Mutex::new(Vec::<Value>::new()));
+    let captured = requests.clone();
+    let mut held = None;
+    app.servers.push(stub(
+        0,
+        "firewall",
+        Box::new(move |v, send| {
+            captured.lock().unwrap().push(v.clone());
+            if v["method"] == "resources/read" {
+                if held.is_none() {
+                    held = Some(v.clone());
+                } else {
+                    send(ordinary("firewall", v, &json!([]), &json!({"rows":[{"id":"new","text":"new subscription"}]})).unwrap());
+                    send(
+                        ordinary(
+                            "firewall",
+                            held.as_ref().unwrap(),
+                            &json!([]),
+                            &json!({"rows":[{"id":"old","text":"closed subscription"}]}),
+                        )
+                        .unwrap(),
+                    );
+                }
+            } else if let Some(reply) = ordinary("firewall", v, &json!([]), &json!({"rows":[]})) {
+                send(reply);
+            }
+        }),
+        tx,
+    ));
+    app.view = View::Section(0);
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers[0].read_id.is_some()));
+    let old = app.providers[0].read_id.unwrap();
+    app.view = View::Home;
+    app.tick(Instant::now());
+    assert!(app.providers[0].read_id.is_none() && !app.providers[0].reading);
+    app.view = View::Section(0);
+    assert!(pump(&mut app, &rx, |a| !a.providers[0].rows.rows.is_empty() && !a.providers[0].reading));
+    pump_for(&mut app, &rx, Duration::from_millis(100), |_| false);
+    assert_eq!(app.providers[0].rows.rows[0].id, "new");
+    let requests = requests.lock().unwrap();
+    assert_eq!(requests.iter().filter(|v| v["method"] == "resources/read").count(), 2);
+    assert!(requests
+        .iter()
+        .any(|v| v["method"] == "notifications/cancelled" && v["params"]["requestId"] == old));
+}
+
+#[test]
 fn a_destructive_step_takes_the_typed_yes() {
     let (mut app, rx, calls, reads) = started();
     // a draft typed while a plan comes back: the yes it asks for does not eat it
@@ -4261,8 +4356,9 @@ fn firewall_adoption_displays_current_rules_and_requires_person_confirmation() {
         section_stub("firewall", tools, rows, 0, |_, _| panic!("adoption needs explicit authorization")),
         tx,
     ));
+    app.view = View::Section(0);
     app.start();
-    assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+    assert!(pump(&mut app, &rx, |a| !a.providers[0].rows.rows.is_empty() && !a.providers[0].tools.is_empty()));
     let call = app.providers[0].rows.rows[0].more[0].clone();
     let selected = call.arguments.clone();
     app.run(spark_dialog::app::Step {
@@ -4293,8 +4389,9 @@ fn firewall_proposals_bind_policy_and_rule_in_complete_and_partial_forms() {
         section_stub("firewall", tools, rows, 0, |_, _| panic!("a proposal cannot execute")),
         tx,
     ));
+    app.view = View::Section(0);
     app.start();
-    assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+    assert!(pump(&mut app, &rx, |a| !a.providers[0].rows.rows.is_empty() && !a.providers[0].tools.is_empty()));
     for (words, target, rule) in [
         (format!("remove {first}"), policy.clone(), second.clone()),
         ("remove input accept tcp port 22".into(), policy.clone(), first.clone()),
@@ -4344,8 +4441,9 @@ fn firewall_native_rule_form_accepts_all_interfaces_before_authorization() {
             section_stub("firewall", tools.clone(), rows.clone(), 0, |_, _| panic!("a form needs explicit authorization")),
             tx,
         ));
+        app.view = View::Section(0);
         app.start();
-        assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+        assert!(pump(&mut app, &rx, |a| !a.providers[0].rows.rows.is_empty() && !a.providers[0].tools.is_empty()));
         let mut call = app.providers[0]
             .rows
             .rows

@@ -5396,8 +5396,8 @@ spark-shell changes how this machine works:
                xdg-desktop-portal-wlr xdg-desktop-portal-gtk
                gsettings-desktop-schemas bluez bluez-utils python-dbus
                python-gobject xorg-xwayland xorg-xrandr mpv mpv-mpris playerctl
-               mesa python-numpy wtype gnome-keyring pipewire wireplumber
-               pipewire-pulse pipewire-alsa (sudo)
+               mesa python-numpy wtype gnome-keyring nftables pipewire
+               wireplumber pipewire-pulse pipewire-alsa (sudo)
   login        logging in on tty1 starts the desktop
                Alt+F2 is a plain shell
 
@@ -5428,7 +5428,7 @@ rc=0; out3=$(printf 'n\n' | PKG_DESKTOP='stale-one stale-two' A on desktop 2>&1)
 [ -z "$pk" ] || { printf '%s\n' "$out3" | grep -q "^  packages     ${pk%% *} " && ! printf '%s\n' "$out3" | grep -q 'stale-one' && ok "packages: the family's file decides, not a list the session exported before an update" || bad "stale package list" "$out3"; }
 ps=$(sed -n 's/^PKG_SOUND=//p' "$REPO/distro/void.env")
 rc=0; out=$(printf 'n\n' | A on desktop 2>&1) || rc=$?
-[ "$(printf '%s\n' "$out" | awk 'length > 79' | wc -l | tr -d ' ')" = 0 ] && [ "$(printf '%s\n' "$out" | grep -c '^               [a-z]')" -ge 1 ] && printf '%s\n' "$out" | grep -q "${ps##* } (sudo)\$" \
+[ "$(printf '%s\n' "$out" | awk 'length > 79' | wc -l | tr -d ' ')" = 0 ] && [ "$(printf '%s\n' "$out" | grep -c '^               [a-z]')" -ge 1 ] && printf '%s\n' "$out" | sed -n '/^  packages /,/^  [a-z]/p' | tr '\n' ' ' | sed 's/  */ /g' | grep -q "${ps##* } (sudo) " \
     && ok "warning: a long package list (Void's own) wraps under its column, within 80" || bad "warning wrap" "$out"
 # y and --yes go ahead; --dry-run never asks
 printf 'ID=fixture\n' > "$H/os-release"

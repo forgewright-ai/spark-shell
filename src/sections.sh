@@ -5,6 +5,8 @@
 # look-only row carries `show`
 panel_title() {   # panel_title SECTION -> the lines that say what opened the panel; glance: the date, the facts, an alarm line
     case $1 in
+        vpn) echo "$(panel_col vpn)WireGuard and OpenVPN profiles" ;;
+        firewall) echo "$(panel_col firewall)traffic rules and guarded recovery" ;;
         printers) if _ps=$(printer_status); then echo "$(panel_col printers)$(printf '%s' "$_ps" | jq '.queues | length') native print queues"
             else echo "$(panel_col printers)native print service unavailable"; fi ;;
         lan) _l=$(bar_lan); case $_l in up*) echo "$(panel_col lan)up $PANEL_SEP ${_l#up }" ;; down) echo "$(panel_col lan)$PANEL_WARN down: no carrier on the wire" ;; *) echo "$(panel_col lan)no wire" ;; esac ;;
@@ -95,6 +97,7 @@ panel_facts() {   # -> what the bar shows now, one title per block, for a questi
 }
 panel_rows() {   # panel_rows SECTION [full] -> the rows; without `full` a long section shows what matters and a `more` row
     case $1 in
+        vpn|firewall) printf '%s\topen %s settings\topen\n' "$PANEL_GO" "$1" ;;
         printers) panel_rows_printers "$@" ;;
         lan) panel_rows_lan "$@" ;;
         wifi) panel_rows_wifi "$@" ;;

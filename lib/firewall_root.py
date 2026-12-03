@@ -9,12 +9,15 @@ import json
 import os
 from pathlib import Path
 import re
+import select
 import stat
 import sys
+import time
 from types import ModuleType
 
 HELPER = Path('/usr/libexec/spark-shell/firewall/firewall_root.py')
 DIRECTORY = Path('/var/lib/spark-shell/firewall')
+OBSERVATION_SECONDS = 300
 MODULES = ('network_root', 'firewall_nft', 'firewall_readback', 'firewall',
            'firewall_owners', 'firewall_identity', 'firewall_journal', 'firewall_transaction', 'firewall_state')
 
@@ -62,8 +65,8 @@ def backend():
 
 
 def arguments(argv):
-    # Status cannot be upgraded by fields, extra arguments or input on stdin.
-    if argv == ['status']:
+    # Observation extends only the fixed read lifetime, never its authority.
+    if argv in (['status'], ['status', 'observe']):
         return None
     if len(argv) != 2 or argv[0] != 'change' or not isinstance(argv[1], str) or len(argv[1].encode()) > 65536:
         raise PermissionRefused('choose a fixed firewall status or change operation')
@@ -135,6 +138,30 @@ def run(request, authorized, domain_module):
         native.close()
 
 
+def observe(authorized, domain_module):
+    """One authorized read operation; each sample releases its native lock.
+
+    The host's pipe and the outer lifetime bound every sample and wait. Slow
+    consumers cannot retain a privileged process by leaving its stdout full.
+    No input can turn this read operation into a change or extend its lifetime.
+    """
+    descriptor = sys.stdout.fileno()
+    os.set_blocking(descriptor, False)
+    while True:
+        data = (json.dumps(run(None, authorized, domain_module), sort_keys=True, separators=(',', ':')) + '\n').encode()
+        if len(data) > 65536:
+            raise PermissionRefused('the native firewall snapshot exceeds its supported size')
+        end = time.monotonic() + 2
+        while data:
+            if time.monotonic() >= end:
+                raise PermissionRefused('the firewall status consumer stopped reading')
+            try:
+                data = data[os.write(descriptor, data):]
+            except BlockingIOError:
+                select.select([], [descriptor], [], .05)
+        time.sleep(3)
+
+
 def main():
     executing, permission, request = False, None, None
     try:
@@ -150,15 +177,18 @@ def main():
         machine_namespace()
         permission, domain_module = backend()
         request = arguments(sys.argv[1:])
+        observing = sys.argv[1:] == ['status', 'observe']
         def authorized():
             try:
                 permission.administrator(int(caller))
             except permission.PermissionRefused:
                 raise domain_module.Refused('this firewall change requires the caller to be an administrator') from None
-        with permission.lifetime():
+        with (permission.lifetime(seconds=OBSERVATION_SECONDS) if observing else permission.lifetime()):
             if request is not None:
                 authorized()  # Denial precedes root journal or native policy access.
                 executing = True
+            if observing:
+                observe(authorized, domain_module)
             output = run(request, authorized, domain_module)
         print(json.dumps(output, sort_keys=True, separators=(',', ':')))
         return 0
@@ -171,8 +201,21 @@ def main():
                   'cancelled' if cancelled else getattr(error, 'status', 'unconfirmed' if executing else 'failed')}
         if executing:
             output['receipt'] = request['receipt']
-        print(json.dumps(output))
-        print(str(error) if known else 'firewall work stopped; refresh native state before retrying', file=sys.stderr)
+        # The lifetime alarm has unwound. Neither error stream may retain this
+        # privileged process if its caller supplied a full or abandoned pipe.
+        for stream in (sys.stdout, sys.stderr):
+            try:
+                os.set_blocking(stream.fileno(), False)
+            except (OSError, ValueError):
+                pass
+        try:
+            print(json.dumps(output), flush=True)
+        except OSError:
+            pass  # A vanished or blocked observer cannot delay privileged cleanup.
+        try:
+            print(str(error) if known else 'firewall work stopped; refresh native state before retrying', file=sys.stderr, flush=True)
+        except OSError:
+            pass
         return 1
 
 

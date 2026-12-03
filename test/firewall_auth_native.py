@@ -274,6 +274,10 @@ for _ in range(int(sys.argv[3])):
                     terminal_authentication(account, password, mode)
                     if generation() != before:
                         raise RuntimeError('the terminal authentication proof changed native policy')
+                for mode in ('success', 'deny', 'cancel'):
+                    observer_authentication(account, password, mode)
+                    if generation() != before or (firewall_root.DIRECTORY / 'state.json').exists():
+                        raise RuntimeError('the observer proof changed native policy or a managed record')
         finally:
             if firewall_root.DIRECTORY.exists():
                 entries = list(firewall_root.DIRECTORY.iterdir())
@@ -283,6 +287,59 @@ for _ in range(int(sys.argv[3])):
                     path.unlink()
                 firewall_root.DIRECTORY.rmdir()
     print('PASS: original fixture credentials, administrator membership, helper files and policy restored', flush=True)
+
+
+def observer_authentication(account, password, mode):
+    code = '''import json,os,pathlib,queue,signal,subprocess,sys,tempfile,threading,time
+for owned in (signal.SIGTERM,signal.SIGHUP,signal.SIGINT): signal.signal(owned,signal.SIG_IGN)
+signal.pthread_sigmask(signal.SIG_BLOCK,{signal.SIGTERM,signal.SIGHUP,signal.SIGINT})
+with tempfile.TemporaryDirectory(prefix='firewall-observer-pam-') as home:
+ env=dict(os.environ,HOME=home,SPARK_SHELL_NO_APPLY='1',SPARK_SHELL_ROOT=home+'/root',
+          DBUS_SESSION_BUS_ADDRESS='unix:path='+home+'/no-session',XDG_RUNTIME_DIR=home+'/run',
+          SPARK_SHELL_PROVIDE_POLL='.1')
+ for key,name in [('CONFIG','config'),('STATE','state'),('DATA','data'),('CACHE','cache')]: env['XDG_'+key+'_HOME']=home+'/'+name
+ repo=pathlib.Path(sys.argv[1]).parent
+ process=subprocess.Popen(['sh',str(repo/'spark-shell'),'provide','firewall'],env=env,text=True,
+                          stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL)
+ messages=queue.Queue()
+ reader=threading.Thread(target=lambda:[messages.put(json.loads(line)) for line in process.stdout],daemon=True)
+ reader.start()
+ sequence=0
+ def send(method,**params):
+  global sequence
+  sequence+=1
+  process.stdin.write(json.dumps(dict(jsonrpc='2.0',id=sequence,method=method,params=params))+'\\n');process.stdin.flush()
+  while True:
+   value=messages.get(timeout=20)
+   if value.get('id')==sequence:
+    assert 'error' not in value
+    return value['result']
+ try:
+  send('initialize',protocolVersion='2025-06-18',capabilities={},clientInfo=dict(name='test',version='0'))
+  process.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\\n');process.stdin.flush()
+  send('tools/list');send('resources/list')
+  uri=dict(uri='spark-shell://firewall/rows')
+  for _ in range(int(sys.argv[3])):
+   send('resources/subscribe',**uri);send('resources/subscribe',**uri)
+   states=[]
+   for index in range(3):
+    deadline=time.monotonic()+20
+    while True:
+     result=send('resources/read',**uri)
+     state=json.loads(result['contents'][0]['text'])['state']
+     if state!='native firewall authorization pending': break
+     assert time.monotonic()<deadline
+     time.sleep(.05)
+    states.append(state)
+    if index==0: time.sleep(3.2)
+   send('resources/unsubscribe',**uri)
+   print('VERIFIED' if all(state=='managed policy inactive' for state in states) else 'REFUSED',flush=True)
+ finally:
+  process.stdin.close()
+  process.wait(timeout=10);reader.join(timeout=2);process.stdout.close()
+'''
+    conversation(account, secrets.token_hex(32), password, mode, code=code)
+    print('PASS: native firewall observation ' + mode + ', one fresh PAM authorization per subscription, cached polls, unsubscribe and credential isolation', flush=True)
 
 
 if __name__ == '__main__':

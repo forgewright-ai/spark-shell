@@ -2,6 +2,12 @@
 # --- the window
 # reads: BAR_FULL CONFIG_DIR OS PANEL_APP PANEL_CROSS PANEL_DOWN PANEL_IN PANEL_LOOKS PANEL_MARK PANEL_ORDER PANEL_PROMPT PANEL_SEP PANEL_TICK PANEL_UP PULSE REPO TAB THEME_KEYS TMP
 panel_quit() { kill "${FZF:-}" 2>/dev/null || :; panel_tick_stop; panel_pulse_kill; core_stop_call; stty echo 2>/dev/null || :; }
+panel_native_open() {   # SECTION -- a fresh host owns its traps, observer and fullscreen recovery
+    panel_quit; panel_full_back; wifi_session_stop
+    unset SPARK_SHELL_ASIDE
+    rm -rf "$TMP"
+    exec "$REPO/spark-shell" dialog "$1"
+}
 panel_tick_start() {   # panel_tick_start ROW -- the time drawn again at ROW as each minute turns, until panel_tick_stop
     [ -t 1 ] || return 0
     _row=$1
@@ -165,6 +171,7 @@ panel_loop() {   # panel_loop SECTION -- the window: the glance, the receipt and
             # shellcheck disable=SC2086   # the row's SECTION ACTION ARG, split on purpose, never a glob
             set -f; set -- ${s#*"$TAB"}; set +f; pg=$1; a=$2; shift 2
             case $pg:$a in
+                vpn:open|firewall:open) panel_native_open "$pg" ;;
                 spark:chat) _why=$(panel_chat_why); [ -n "$_why" ] || { panel_quit; panel_chat; }; said=$_why ;;   # exec: the conversation takes the window
                 *:more) what=$pg; said='' ;;   # the section in full
                 about:open) view=about; said='' ;;   # the splash, in this window
@@ -233,6 +240,15 @@ cmd_panel() {   # cmd_panel [SECTION] [--list | ACTION [ARG...]] | chat | "WORDS
         -*) refuse_in panel "$1 is not an option here: a section ($(printf '%s' "$PANEL_ORDER $PANEL_LOOKS" | sed 's/ /, /g')), --list, or words for what you would like" ;;
         *) what=$1; shift; [ "$what" != look ] || what=theme   # look: a compatibility name for theme
            panel_section_ok "$what" || { bar_want "$what${1:+ $*}"; return; } ;;   # any other words: a want
+    esac
+    # The existing dialog also draws in a terminal. Keep its live observation,
+    # private forms and exact authorization for these native workflows.
+    case $what in vpn|firewall)
+        case $#:${1:-} in
+            0:|1:open) cmd_dialog "$what"; return $? ;;
+            1:--list) ;;
+            *) refuse_in panel "open $what settings with spark-shell dialog $what" ;;
+        esac ;;
     esac
     [ "$what" != system ] || system_state_names
     [ "$what:$OS" != wifi:Linux ] || wifi_session_refresh

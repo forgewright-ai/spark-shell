@@ -131,7 +131,7 @@ class Lifetime:
 
 
 def endpoint(locator, domain="wifi"):
-    if domain not in ("wifi", "vpn"):
+    if domain not in ("wifi", "vpn", "firewall"):
         raise SessionEnded("invalid native session domain")
     if not re.fullmatch(r"[0-9a-f]{32}", locator):
         raise SessionEnded("invalid Wi-Fi session reference")
@@ -167,7 +167,7 @@ def request(locator, value, domain="wifi"):
             conn.sendall(json.dumps(value).encode() + b"\n")
             return receive(conn, 2 * 1024 * 1024)
     except (OSError, ValueError, SessionEnded):
-        label = "VPN" if domain == "vpn" else "Wi-Fi"
+        label = {"vpn": "VPN", "firewall": "firewall"}.get(domain, "Wi-Fi")
         return {"status": "unconfirmed", "receipt": "the " + label + " session ended; refresh its native state before retrying"}
 
 
@@ -293,16 +293,18 @@ def serve(manager, device, folder, parent):
     serve_native(executor, folder, parent, "wifi")
 
 
-def serve_native(executor, folder, parent, domain):
-    """A provider-owned transport for the two observed network domains."""
-    from gi.repository import GLib
+def serve_native(executor, folder, parent, domain, observe_events=True):
+    """A provider-owned transport; D-Bus domains also run their event loop."""
     from wifi_profiles import Refused as WifiRefused
     from network import Refused as NetworkRefused
     observer = executor.lifetime
     locator = observer.locator
-    loop = GLib.MainLoop()
-    events = threading.Thread(target=observe, args=(loop, observer), daemon=True)
-    events.start()
+    loop = events = None
+    if observe_events:
+        from gi.repository import GLib
+        loop = GLib.MainLoop()
+        events = threading.Thread(target=observe, args=(loop, observer), daemon=True)
+        events.start()
     path = endpoint(locator, domain)
     stopped = threading.Event()
     def stop(*_):
@@ -311,6 +313,9 @@ def serve_native(executor, folder, parent, domain):
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGHUP, stop)
     signal.signal(signal.SIGINT, stop)
+    # A launcher can inherit blocked signals. This process owns these handlers
+    # and must receive its provider's shutdown even under that inherited mask.
+    signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGTERM, signal.SIGHUP, signal.SIGINT})
     def parent_alive():
         # This worker is an immediate child of the provider, never a daemon.
         return os.getppid() == parent and Path(folder).is_dir() and not stopped.is_set()
@@ -362,8 +367,9 @@ def serve_native(executor, folder, parent, domain):
                         pass
     finally:
         observer.close()
-        loop.quit()
-        events.join(timeout=2)
+        if loop is not None:
+            loop.quit()
+            events.join(timeout=2)
         path.unlink(missing_ok=True)
         if hasattr(executor, "close"):
             executor.close()

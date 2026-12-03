@@ -30,6 +30,40 @@ fn root_is_complete_quiet_and_restores_selection() {
 }
 
 #[test]
+fn vpn_and_firewall_open_from_settings_with_keys_or_pointer_without_a_model() {
+    use spark_dialog::app::{SETTINGS, SETTINGS_DEST};
+    for pointer in [false, true] {
+        for (section, label) in [(0, "vpn"), (1, "firewall")] {
+            let mut app = App::new(Config::default(), &["vpn".into(), "firewall".into()]);
+            for provider in &mut app.providers {
+                provider.ready = true;
+            }
+            assert!(app.model_name.is_none());
+            app.view = View::Dest(SETTINGS_DEST);
+            assert!(app.items().iter().any(|item| matches!(item, Item::Heading(name) if name == "network")));
+            let row = app
+                .picks()
+                .iter()
+                .position(|item| matches!(item, Item::Setting(index) if SETTINGS[*index].0 == label))
+                .unwrap();
+            if pointer {
+                app.clicked(row, std::time::Instant::now());
+            } else {
+                app.light(row);
+                app.enter();
+            }
+            assert_eq!(app.view, View::Section(section));
+            app.escape();
+            assert_eq!(app.view, View::Dest(SETTINGS_DEST));
+            app.escape();
+            app.set_draft(label);
+            app.enter();
+            assert_eq!(app.view, View::Section(section), "typing the setting also opens it");
+        }
+    }
+}
+
+#[test]
 fn conversation_switching_retains_native_view_state() {
     let mut app = app();
     app.view = View::Dest(spark_dialog::app::CALENDAR_DEST);

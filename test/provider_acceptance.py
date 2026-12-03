@@ -1649,6 +1649,197 @@ want_context "$3"
 class Foundation(unittest.TestCase):
     provider = Providers.provider
 
+    def test_firewall_subscription_owns_one_bounded_reader_and_never_reauthenticates(self):
+        tree = self.home / 'observer-tree'
+        tree.mkdir()
+        for entry in REPO.iterdir():
+            if entry.name == 'spark-shell':
+                shutil.copy2(entry, tree / entry.name)
+            elif entry.name not in ('.git', 'lib'):
+                (tree / entry.name).symlink_to(entry)
+        (tree / 'lib').mkdir()
+        for entry in (REPO / 'lib').iterdir():
+            if entry.name not in ('firewall_session.py', 'firewall_service.py'):
+                (tree / 'lib' / entry.name).symlink_to(entry)
+        # Only the native permission boundary is simulated. Provider ingress,
+        # subscription ownership, session socket and cache are production code.
+        (tree / 'lib/firewall_session.py').write_text('''import os, sys, time
+from pathlib import Path
+import signal
+import subprocess
+for owned in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT): signal.signal(owned, signal.SIG_IGN)
+signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM, signal.SIGHUP, signal.SIGINT})
+sys.path.insert(0, os.environ['OBSERVER_LIB'])
+import firewall_session as session
+def event(value):
+    with open(os.environ['OBSERVER_EVENTS'], 'a') as output: output.write(value + '\\n')
+def observe(publish, check):
+    event('authorized')
+    try:
+        assert not signal.pthread_sigmask(signal.SIG_BLOCK, set()) & {signal.SIGTERM, signal.SIGHUP, signal.SIGINT}
+        subprocess.run([sys.executable, '-I', '-c', 'import signal; assert signal.getsignal(signal.SIGTERM) == signal.SIG_DFL'], check=True)
+        while Path(os.environ['OBSERVER_WAIT']).exists():
+            check(); time.sleep(.03)
+        while not Path(os.environ['OBSERVER_END']).exists():
+            check()
+            publish({'status':'unmanaged','reference':'firewall:'+'a'*64,'policy':{'enabled':False,'inbound':'accept','outbound':'accept','rules':[]},
+                'receipt':None,'unresolved':None,'retired':None,'undo_policy':None,'saved_policy':None,'trial_remaining_ms':0,
+                'other_tables':0,'other_filter_hooks':0,'scope':'fixture native status',
+                'native_owners':{'firewalld':{},'ufw':{},'legacy':{}}})
+            time.sleep(.03)
+    finally: event('closed')
+session.observe = observe
+sys.exit(session.main(sys.argv[1:]))
+''')
+        (tree / 'lib/firewall_service.py').write_text('''import os
+with open(os.environ['OBSERVER_EVENTS'], 'a') as output: output.write('unexpected authentication\\n')
+raise SystemExit(1)
+''')
+        events, ended, held = self.home / 'observer.events', self.home / 'observer.end', self.home / 'observer.wait'
+        held.touch()
+        env = {**self.env, 'OBSERVER_LIB': str(REPO / 'lib'), 'OBSERVER_EVENTS': str(events),
+               'OBSERVER_END': str(ended), 'OBSERVER_WAIT': str(held), 'SPARK_SHELL_PROVIDE_POLL': '.05'}
+        process = subprocess.Popen(['sh', str(tree / 'spark-shell'), 'provide', 'firewall'],
+            env=env, text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        messages = queue.Queue()
+        reader = threading.Thread(target=lambda: [messages.put(json.loads(line)) for line in process.stdout], daemon=True)
+        reader.start()
+        sequence = 0
+        def send(method, **params):
+            nonlocal sequence
+            sequence += 1
+            process.stdin.write(json.dumps(rpc(sequence, method, **params)) + '\n'); process.stdin.flush()
+            end = time.monotonic() + 10
+            while time.monotonic() < end:
+                value = messages.get(timeout=10)
+                if value.get('id') == sequence:
+                    self.assertNotIn('error', value)
+                    return value['result']
+            self.fail('provider did not answer')
+        def history():
+            return events.read_text().splitlines() if events.exists() else []
+        try:
+            send('initialize', protocolVersion='2025-06-18', capabilities={}, clientInfo={'name':'test','version':'0'})
+            process.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n'); process.stdin.flush()
+            send('tools/list'); send('resources/list')
+            self.assertEqual(history(), [], 'discovery cannot authenticate')
+            uri = {'uri': 'spark-shell://firewall/rows'}
+            send('resources/subscribe', **uri)
+            send('resources/subscribe', **uri)
+            started = time.monotonic()
+            for _ in range(3):
+                value = send('resources/read', **uri)
+                self.assertEqual(json.loads(value['contents'][0]['text'])['state'], 'native firewall authorization pending')
+            send('resources/unsubscribe', **uri)
+            self.assertLess(time.monotonic() - started, 3, 'closing a view must not wait for native credentials')
+            self.assertEqual(history(), ['authorized', 'closed'])
+            held.unlink()
+            send('resources/subscribe', **uri)
+            send('resources/subscribe', **uri)
+            for _ in range(3):
+                value = send('resources/read', **uri)
+                self.assertEqual(json.loads(value['contents'][0]['text'])['state'], 'managed policy inactive')
+            self.assertEqual(history(), ['authorized', 'closed', 'authorized'])
+            ended.touch()
+            limit = time.monotonic() + 3
+            while history().count('closed') < 2 and time.monotonic() < limit:
+                time.sleep(.03)
+            for _ in range(3):
+                value = send('resources/read', **uri)
+                self.assertEqual(json.loads(value['contents'][0]['text'])['state'], 'firewall recovery unconfirmed')
+            self.assertEqual(history(), ['authorized', 'closed'] * 2, 'expired polling cannot reauthenticate')
+            send('resources/unsubscribe', **uri)
+            ended.unlink()
+            send('resources/subscribe', **uri)
+            send('resources/read', **uri)
+            send('resources/unsubscribe', **uri)
+            self.assertEqual(history(), ['authorized', 'closed'] * 3)
+            send('resources/subscribe', **uri)
+            send('resources/read', **uri)
+            process.kill(); process.wait(timeout=5)
+            limit = time.monotonic() + 5
+            while history() != ['authorized', 'closed'] * 4 and time.monotonic() < limit:
+                time.sleep(.05)
+            self.assertEqual(history(), ['authorized', 'closed'] * 4, 'provider death closes the native reader')
+        finally:
+            if process.poll() is None:
+                process.terminate(); process.wait(timeout=10)
+            process.stdin.close(); reader.join(timeout=3); process.stdout.close()
+
+    def test_connected_settings_start_without_sway_and_terminal_entry_keeps_native_forms(self):
+        script = '''. "$REPO/src/panel.sh"
+. "$REPO/src/sections.sh"
+. "$REPO/src/home.sh"
+. "$REPO/src/semantic.sh"
+panel_blocks_here() { :; }
+config_load() { :; }; theme_load() { :; }; pm_detect() { :; }; snd_tool() { :; }
+cmd_dialog() { printf 'native:%s\\n' "$1"; }
+refuse_in() { exit 3; }
+if [ "$1" = sections ]; then dialog_sections
+else shift; cmd_panel "$@"; fi
+'''
+        def run(*arguments, os_name='Linux'):
+            return subprocess.run(['sh', '-c', script, 'fixture', *arguments],
+                env={**self.env, 'REPO': str(REPO), 'STATE_DIR': str(self.home / 'state'),
+                     'TMP': str(self.home), 'OS': os_name, 'DESKTOP': 'other', 'AI_ACCESS': 'off'},
+                capture_output=True, text=True, timeout=5)
+        linux = run('sections')
+        self.assertEqual(linux.returncode, 0, linux.stderr)
+        for section in ('vpn', 'firewall'):
+            self.assertIn(section, linux.stdout.splitlines())
+            self.assertNotIn(section, run('sections', os_name='Darwin').stdout.splitlines())
+            for suffix in ((), ('open',)):
+                opened = run('panel', section, *suffix)
+                self.assertEqual((opened.returncode, opened.stdout), (0, 'native:' + section + '\n'))
+            # A stale one-shot target is never silently replaced by opening a form.
+            self.assertEqual(run('panel', section, 'connect', 'old-target').returncode, 3)
+
+    def test_legacy_native_handoff_preserves_the_dialog_opened_app_outcome(self):
+        fixture = self.home / 'handoff'
+        fixture.mkdir()
+        evidence = fixture / 'events'
+        dialog = fixture / 'dialog'
+        dialog.write_text('#!/bin/sh\nprintf "opened-native-app\\n" >> "$EVIDENCE"\nexit 3\n')
+        dialog.chmod(0o755)
+        stubs = fixture / 'stubs'
+        stubs.write_text('''. "$SOURCE/src/core.sh"
+. "$SOURCE/src/home.sh"
+. "$SOURCE/src/semantic.sh"
+OS=Linux; PANEL_IN=2; PULSE_W=2; BAR_FULL=fixture
+PANEL_MARK=''; PANEL_UNMARK=''; PANEL_PROMPT=''; PANEL_SEP=''; PANEL_TICK=''; PANEL_CROSS=''
+DIALOG_ATTACH=no; DIALOG_ATTACH_TYPES=''; DIALOG_MODEL=no; DIALOG_TALK=no
+config_load() { :; }; pm_detect() { :; }; theme_load() { :; }; snd_tool() { :; }
+wifi_session_refresh() { :; }; wifi_session_stop() { :; }
+panel_colors() { :; }; panel_own_window() { return 0; }
+panel_full_aside() { FULL_ID=42; printf '42\\n' > "$TMP/full.aside"; printf 'aside\\n' >> "$EVIDENCE"; }
+wm_on() { printf '%s %s\\n' "$1" "$2" >> "$EVIDENCE"; }
+panel_paint() { :; }; panel_glance() { echo fixture; }; panel_fzf_head() { return 1; }
+panel_indent() { cat; }; panel_warm() { :; }; panel_stream_live() { :; }
+panel_tick_start() { :; }; panel_tick_stop() { :; }; panel_pulse_kill() { :; }
+panel_fzf() { printf '\\n-\\tvpn open\\n'; }
+panel_section_ok() { return 0; }; dialog_sections() { echo vpn; }
+accounts_ai() { echo off; }; spark_bin() { :; }; dialog_transitions() { :; }
+semantic_why() { echo unavailable; }; wm_session() { return 1; }; desktop_wanted() { return 1; }
+''')
+        # The fresh process still uses real cmd_dialog and panel_full_back; only
+        # its compositor, executable and discovery are fixture-owned.
+        wrapper = fixture / 'spark-shell'
+        wrapper.write_text('''#!/bin/sh
+[ "$1" = dialog ] && [ "$2" = vpn ] || exit 91
+[ -z "${SPARK_SHELL_ASIDE:-}" ] || exit 92
+. "$FIXTURE/stubs"
+trap 'rm -rf "$TMP"' EXIT
+cmd_dialog "$2"
+''')
+        wrapper.chmod(0o755)
+        result = subprocess.run(['sh', '-c', '. "$FIXTURE/stubs"; panel_loop glance'],
+            env={**self.env, 'REPO': str(fixture), 'SOURCE': str(REPO), 'FIXTURE': str(fixture),
+                 'TMPDIR': str(self.home), 'EVIDENCE': str(evidence), 'SPARK_SHELL_DIALOG': str(dialog)},
+            capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(evidence.read_text().splitlines(),
+            ['aside', 'con_id=42 fullscreen enable', 'aside', 'opened-native-app'])
+
     @classmethod
     def setUpClass(cls):
         # Containers need not have an init that reaps orphans. Act as that
