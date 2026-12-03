@@ -91,6 +91,7 @@ FIELDS = {
     "vpn_import_create": {"prepared": PREPARED},
     "vpn_import_cancel": {"prepared": PREPARED},
     "vpn_connect": {"profile": PROFILE},
+    "vpn_connect_saved": {"profile": PROFILE},
     "vpn_authenticate": {"profile": PROFILE,
         "password": {**PASSWORD, "description": "VPN password; leave empty when only the certificate needs unlocking"},
         "certificate_password": {**PASSWORD, "description": "Private-key password; leave empty when the key is not encrypted"}},
@@ -142,6 +143,8 @@ def normalize(tool, arguments):
     target = arguments.get("profile", arguments.get("receipt"))
     if action == "authenticate":
         settings = {key: value for key, value in arguments.items() if key != "profile"}
+    elif action == "connect_saved":
+        action = 'connect-saved'
     elif action == "address":
         settings = validate("openvpn", action, {"family": 4 if arguments["family"] == "ipv4" else 6,
             "method": arguments["method"], "addresses": [] if arguments["addresses"] == "none" else arguments["addresses"].split(","),

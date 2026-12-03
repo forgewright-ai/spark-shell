@@ -78,7 +78,7 @@ def exercise(repo, native, path, traffic):
     client = Client(repo)
     try:
         tools = client.request('tools/list')['result']['tools']
-        assert len(tools) == 17 and all(tool['_meta'].get('spark-shell/approval') or
+        assert len(tools) == 18 and all(tool['_meta'].get('spark-shell/approval') or
             tool['_meta'].get('spark-shell/person') for tool in tools)
         rows = client.rows()
         assert len([row for row in rows if row.get('tool') and row['tool']['name'] == 'vpn_connect']) == 1, 'native MCP profile discovery failed'
@@ -211,3 +211,125 @@ def credentials(repo, native, path, password, traffic):
                 'private activation guarded recovery', 'credential-free MCP replies and recovery receipts']
     finally:
         human.close()
+
+
+def saved_credentials(repo, native, path, password, traffic, work, key='cert-pass'):
+    """Use a real private keyring and real OpenVPN authentication through MCP."""
+    import secrets
+    import dbus
+    from vault import Vault, BUS, COL_I, ITEM_I
+    from vpn import NM
+    assert Path('/tmp/repo/test/vpn_tunnel_proof.py').is_file() and str(work) == '/tmp/work'
+    assert key in ('cert-pass', 'password')
+    previous_bus = os.environ.get('DBUS_SESSION_BUS_ADDRESS')
+    identity = secrets.token_hex(8)
+    socket_path = '/run/dbus/vpn_keyring_' + identity
+    address = 'unix:path=' + socket_path
+    os.environ['DBUS_SESSION_BUS_ADDRESS'] = address
+    private = secrets.token_urlsafe(32).encode()
+    home = work / ('keyring-' + identity)
+    home.mkdir(mode=0o700)
+    environment = dict(os.environ, HOME=str(home), XDG_DATA_HOME=str(home/'data'), XDG_CACHE_HOME=str(home/'cache'))
+    log_path = home / 'keyring.log'
+    children, human, vault = [], None, None
+    try:
+        with log_path.open('wb') as log:
+            children.append(subprocess.Popen(['dbus-daemon', '--session', '--nofork', '--address=' + address],
+                stdin=subprocess.DEVNULL, stdout=log, stderr=log))
+            end = time.monotonic() + 5
+            while not Path(socket_path).is_socket():
+                assert time.monotonic() < end and children[0].poll() is None
+                time.sleep(.05)
+            daemon = subprocess.Popen(['gnome-keyring-daemon', '--foreground', '--unlock', '--components=secrets',
+                '--control-directory=/run/user/0/vpn-keyring-' + identity], stdin=subprocess.PIPE, stdout=log, stderr=log,
+                env=environment)
+            children.append(daemon)
+            daemon.stdin.write(private)
+            daemon.stdin.close()
+        # This long-running fixture already initialized libdbus before it had
+        # a session bus. Use the explicit new address instead of its cached
+        # default; fresh provider/credential workers inherit the new address.
+        bus = dbus.bus.BusConnection(address)
+        end = time.monotonic() + 10
+        while not bus.name_has_owner(BUS):
+            assert time.monotonic() < end and daemon.poll() is None, 'private keyring did not start'
+            time.sleep(.05)
+        from unittest.mock import patch
+        with patch.object(dbus, 'SessionBus', return_value=bus):
+            vault = Vault()
+        assert not vault.locked()
+        version, _ = native.profile(path)
+        settings = native.call(path, NM + '.Settings.Connection', 'GetSettings')
+        settings['vpn']['data'][key + '-flags'] = '1'
+        native.call(path, NM + '.Settings.Connection', 'Update2', settings, dbus.UInt32(1),
+                    dbus.Dictionary({'version-id': dbus.UInt64(version)}, signature='sv'))
+        collection = dbus.Interface(vault.obj(vault.collection()), COL_I)
+        attrs = {'connection-uuid': str(settings['connection']['uuid']), 'setting-name': 'vpn',
+                 'setting-key': key, 'xdg:schema': 'org.freedesktop.NetworkManager.Connection'}
+        def create():
+            props = dbus.Dictionary({ITEM_I + '.Label': dbus.String('private VPN fixture', variant_level=1),
+                ITEM_I + '.Attributes': dbus.Dictionary(attrs, signature='ss', variant_level=1)}, signature='sv')
+            item, prompt = collection.CreateItem(props, vault.secret(password.encode()), False, timeout=3)
+            assert str(item) != '/' and str(prompt) == '/'
+            return item
+        create()
+        model = Client(repo, human=False)
+        try:
+            assert 'vpn_connect_saved' not in {tool['name'] for tool in model.request('tools/list')['result']['tools']}
+            selected = next(row['tool']['arguments']['profile'] for row in model.rows() if row.get('tool'))
+            denied = model.call('vpn_connect_saved', {'profile': selected}, approve=False)
+            assert 'authorization' in denied['error']['message']
+        finally:
+            model.close()
+        human = Client(repo)
+        human.private_values = password, private.decode()
+        tool = next(tool for tool in human.request('tools/list')['result']['tools'] if tool['name'] == 'vpn_connect_saved')
+        assert tool['_meta']['spark-shell/person'] and set(tool['inputSchema']['properties']) == {'profile'}
+        def selected():
+            return next(row['tool']['arguments']['profile'] for row in human.rows()
+                        if (row.get('tool') or {}).get('name') == 'vpn_connect')
+        before = native.profile(path)[0]
+        for failure in ('locked', 'duplicate'):
+            if failure == 'locked':
+                vault.lock()
+            else:
+                duplicate = create()
+            response = human.call('vpn_connect_saved', {'profile': selected()})['result']['structuredContent']
+            assert response['status'] == 'failed', 'unavailable saved credentials started a VPN'
+            assert native.profile(path)[0] == before and not any(a['profile'] == path for a in native.active())
+            if failure == 'locked':
+                vault.unlock(private)
+            else:
+                assert str(dbus.Interface(vault.obj(duplicate), ITEM_I).Delete(timeout=3)) == '/'
+        response = human.call('vpn_connect_saved', {'profile': selected()})['result']['structuredContent']
+        if response['status'] != 'succeeded':
+            print('saved VPN outcome: ' + response['status'] + '; ' + response['receipt'], flush=True)
+        assert response['status'] == 'succeeded'
+        traffic()
+        assert human.call(response['undo']['name'], response['undo']['arguments'])['result']['structuredContent']['status'] == 'succeeded'
+        assert not any(a['profile'] == path for a in native.active())
+        for file in (Path(os.environ['XDG_STATE_HOME']) / 'spark-shell/vpn').glob('*.json'):
+            assert all(value not in file.read_text() for value in human.private_values)
+        print('PASS: native saved-keyring VPN ' + key + ' authentication, traffic and guarded recovery through MCP', flush=True)
+        return ['human-only saved-keyring MCP authorization', 'locked and duplicate keyring entries refuse before activation',
+                'native saved ' + key + ' activation and authenticated traffic', 'saved credential guarded recovery',
+                'saved credentials absent from protocol and receipts']
+    finally:
+        if human is not None:
+            human.close()
+        if vault is not None:
+            vault.bus.close()
+        for child in reversed(children):
+            if child.poll() is None:
+                child.terminate()
+            try:
+                child.wait(timeout=3)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait()
+        if previous_bus is None:
+            os.environ.pop('DBUS_SESSION_BUS_ADDRESS', None)
+        else:
+            os.environ['DBUS_SESSION_BUS_ADDRESS'] = previous_bus
+        if log_path.exists():
+            assert password.encode() not in log_path.read_bytes() and private not in log_path.read_bytes()

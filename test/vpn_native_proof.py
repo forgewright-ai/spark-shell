@@ -223,6 +223,32 @@ def inside(imports=False):
         selected = next(row for row in native.snapshot() if row['uuid'] == uuids[2])['id']
         assert native.remove(selected)['status'] == 'succeeded'
         assert not any(row['uuid'] == uuids[2] for row in native.snapshot())
+        # Force real native removal after ListConnections and before the first
+        # property read. Discovery must restart from verified absence, and an
+        # earlier selection must never redirect to the surviving same-name VPN.
+        from unittest.mock import patch
+        disappearing = next(row for row in native.snapshot() if row['uuid'] == uuids[1])
+        profile = native.profile
+        removed = []
+        def vanish(path):
+            if str(path) == disappearing['path'] and not removed:
+                native.call(path, vpn.SETTINGS, 'Delete')
+                removed.append(path)
+                try:
+                    profile(path)
+                except vpn.Refused:
+                    raise
+                raise AssertionError('removed native profile remained readable')
+            return profile(path)
+        with patch.object(native, 'profile', side_effect=vanish):
+            remaining = native.snapshot()
+        assert removed and {row['uuid'] for row in remaining} == {uuids[0]}
+        try:
+            native.remove(disappearing['id'])
+            raise AssertionError('a disappeared selection redirected removal')
+        except vpn.Refused:
+            pass
+        assert {row['uuid'] for row in native.snapshot()} == {uuids[0]}
         assert str(native.get(vpn.ROOT, vpn.NM, 'PrimaryConnection')) == base_active
         print(json.dumps({'result': 'passed', 'private_network': True, 'native_vpn_profiles': 3,
             'checks': ['duplicate and case-colliding labels', 'WireGuard public endpoint', 'OpenVPN public endpoint and DNS',
@@ -231,7 +257,8 @@ def inside(imports=False):
                        'guarded endpoint and DNS recovery', 'provider restart recovery', 'later unrelated native edits preserved',
                        'native activation property subscription and invalidation',
                        'shared WireGuard connect, disconnect and profile removal', 'guarded activation recovery',
-                       'guarded reconnect after provider restart', 'base network preserved']}))
+                       'guarded reconnect after provider restart', 'profile removal during enumeration',
+                       'stale removal preserves the surviving same-name profile', 'base network preserved']}))
     finally:
         if observer:
             observer.close()

@@ -294,6 +294,8 @@ def inside():
         from vpn_mcp_native import credentials as credential_mcp
         generated_credentials.append('synthetic-rejected-certificate-password')
         mcp_checks += credential_mcp(REPO, native, private_path, passphrase, traffic_openvpn)
+        from vpn_mcp_native import saved_credentials
+        mcp_checks += saved_credentials(REPO, native, private_path, passphrase, traffic_openvpn, work)
         native.remove(selected(private_path))
         # Account-owned credential files require native setgroups support.
         # The disposable VM runner supplies that without a user namespace.

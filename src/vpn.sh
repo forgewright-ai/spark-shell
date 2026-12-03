@@ -41,14 +41,15 @@ provide_vpn_rows() {
     if printf '%s\n' '{"action":"list","target":null,"value":null}' | vpn_request > "$TMP/vpn.profiles"; then
         provide_vpn_recoveries > "$TMP/vpn.recoveries"
         provide_vpn_drafts > "$TMP/vpn.drafts"
-        jq -c --slurpfile recovery "$TMP/vpn.recoveries" --slurpfile drafts "$TMP/vpn.drafts" 'def clean: '"$SCRUB_JQ"'; {title:"vpn", state:"native VPN profiles", rows:[.[] | . as $profile | {
+        jq -c --arg person "${PROVIDE_PERSON:-}" --slurpfile recovery "$TMP/vpn.recoveries" --slurpfile drafts "$TMP/vpn.drafts" 'def clean: '"$SCRUB_JQ"'; {title:"vpn", state:"native VPN profiles", rows:[.[] | . as $profile | {
             id:.id, text:.name, sign:(if .connected then "on" else "blank" end),
             columns:[.type, (if .connected then "connected" elif (.active|length)>0 then "changing" else "disconnected" end), .uuid],
             tool:(if .mutable then {name:(if (.active|length)>0 then "vpn_disconnect" else "vpn_connect" end), arguments:{profile:.id}} else null end),
             more:(if .mutable and (.active|length)==0 then
                 [{name:"vpn_remove", arguments:{profile:.id}, said:"remove saved profile"}]
-                + (if .type=="openvpn" then [{name:"vpn_authenticate",arguments:{profile:.id},
-                    ask:["password","certificate_password"],said:"connect with private credentials"}] else [] end)
+                + (if .type=="openvpn" and $person=="1" then
+                    [{name:"vpn_authenticate",arguments:{profile:.id},ask:["password","certificate_password"],said:"connect with private credentials"},
+                     {name:"vpn_connect_saved",arguments:{profile:.id},said:"connect with saved keyring credentials"}] else [] end)
                 + (if .type=="wireguard" then [.peers[] | select(.public_key!="unavailable") |
                     {name:"vpn_wireguard_endpoint", arguments:{profile:$profile.id,peer:.public_key}, ask:["host","port"], said:("peer endpoint " + .endpoint)}]
                    else [{name:"vpn_openvpn_endpoint", arguments:{profile:.id,transport:.transport}, ask:["host","port"], said:("server " + .endpoint)}] end)

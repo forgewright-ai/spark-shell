@@ -4023,11 +4023,98 @@ fn private_vpn_authentication_preserves_the_selected_profile_through_secure_entr
 }
 
 #[test]
+fn saved_vpn_credentials_use_exact_human_rows_and_confirmation() {
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().parent().unwrap();
+    let ids: Vec<String> = ["b", "c", "d", "e"]
+        .iter()
+        .map(|part| format!("vpn:{}:{}", "a".repeat(32), part.repeat(64)))
+        .collect();
+    let snapshot = json!([
+        {"id":ids[0],"name":"Office","uuid":"00000000-1111-2222-3333-444444444444","type":"openvpn","mutable":true,"connected":false,"active":[],"endpoint":"vpn.example:1194","transport":"udp"},
+        {"id":ids[1],"name":"office","uuid":"00000000-1111-2222-3333-555555555555","type":"openvpn","mutable":true,"connected":false,"active":[],"endpoint":"vpn.example:1194","transport":"udp"},
+        {"id":ids[2],"name":"Connected","uuid":"00000000-1111-2222-3333-666666666666","type":"openvpn","mutable":true,"connected":true,"active":["/active/1"]},
+        {"id":ids[3],"name":"WireGuard","uuid":"00000000-1111-2222-3333-777777777777","type":"wireguard","mutable":true,"connected":false,"active":[],"peers":[]}
+    ]);
+    for person in ["", "1"] {
+        let script = r#"
+set -eu
+. "$REPO/src/rows.sh"
+. "$REPO/src/vpn.sh"
+SCRUB_JQ=.
+TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+vpn_request() { printf '%s' "$SNAPSHOT"; }
+provide_vpn_recoveries() { printf '{"rows":[]}'; }
+provide_vpn_drafts() { printf '{"rows":[]}'; }
+provide_tools vpn
+provide_vpn_rows
+"#;
+        let output = std::process::Command::new("sh")
+            .args(["-c", script])
+            .env("REPO", repo)
+            .env("PROVIDE_PERSON", person)
+            .env("SNAPSHOT", snapshot.to_string())
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        let values: Vec<Value> = serde_json::Deserializer::from_slice(&output.stdout).into_iter().map(Result::unwrap).collect();
+        let (tools, rows) = (&values[0], &values[1]);
+        let saved = tools.as_array().unwrap().iter().find(|tool| tool["name"] == "vpn_connect_saved");
+        let actions: Vec<&Value> = rows["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|row| row["more"].as_array().unwrap())
+            .filter(|call| call["name"] == "vpn_connect_saved")
+            .collect();
+        if person.is_empty() {
+            assert!(saved.is_none());
+            assert!(actions.is_empty());
+            assert!(!rows.to_string().contains("vpn_authenticate"));
+            continue;
+        }
+        let saved = saved.unwrap();
+        assert_eq!(saved["_meta"]["spark-shell/person"], true);
+        assert_eq!(saved["_meta"]["spark-shell/approval"], true);
+        assert_eq!(actions.len(), 2);
+        for (index, action) in actions.iter().enumerate() {
+            assert_eq!(action["arguments"], json!({"profile":ids[index]}));
+            assert!(spark_dialog::gate::schema_ok(&saved["inputSchema"], action["arguments"].as_object().unwrap()).is_ok());
+        }
+        let (mut app, rx, tx) = app_with(&["vpn"]);
+        app.servers.push(stub(
+            0,
+            "vpn",
+            section_stub("vpn", tools.clone(), rows.clone(), 0, |_, _| {
+                panic!("saved credentials require explicit human authorization")
+            }),
+            tx,
+        ));
+        app.start();
+        assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+        let call = spark_dialog::model::call(actions[1]).unwrap();
+        app.run(spark_dialog::app::Step {
+            contract: None,
+            prov: 0,
+            call,
+            who: spark_dialog::app::Who::Person,
+            line: "connect with saved keyring credentials".into(),
+            typed: false,
+        });
+        let Mode::Confirm(step) = &app.mode else {
+            panic!("saved credentials must reach exact human confirmation: {:?}", app.mode);
+        };
+        assert_eq!(&step.call.arguments, json!({"profile":ids[1]}).as_object().unwrap());
+        assert!(app.running.is_none());
+    }
+}
+
+#[test]
 fn workstation_plans_preserve_exact_targets_and_clarify_collisions() {
     for (provider, tool, key, prefix, noun) in [
         ("wifi", "wifi_connect", "name", "wifi-ap:", "network"),
         ("wifi", "wifi_forget", "name", "wifi:", "network"),
         ("vpn", "vpn_connect", "profile", "vpn:", "VPN profile"),
+        ("vpn", "vpn_connect_saved", "profile", "vpn:", "VPN profile"),
         ("vpn", "vpn_restore", "receipt", "vpn-recovery:", "VPN recovery"),
         ("vpn", "vpn_restore", "receipt", "vpn-created:", "VPN recovery"),
         ("vpn", "vpn_disconnect", "profile", "vpn:", "VPN profile"),

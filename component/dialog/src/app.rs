@@ -6369,6 +6369,7 @@ impl App {
             "vpn_restore" => "receipt",
             "vpn_connect"
             | "vpn_authenticate"
+            | "vpn_connect_saved"
             | "vpn_disconnect"
             | "vpn_remove"
             | "vpn_wireguard_endpoint"
@@ -6416,6 +6417,7 @@ impl App {
             "vpn_restore" => Some("VPN recovery"),
             "vpn_connect"
             | "vpn_authenticate"
+            | "vpn_connect_saved"
             | "vpn_disconnect"
             | "vpn_remove"
             | "vpn_wireguard_endpoint"

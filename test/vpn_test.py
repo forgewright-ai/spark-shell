@@ -303,6 +303,44 @@ class Operations(unittest.TestCase):
                 self.native.snapshot()
             self.assertEqual(read.call_count, 1)
 
+    def test_disappearing_profile_discards_the_read_only_after_verified_absence(self):
+        selected = self.selected()
+        profile = self.native.profile
+        def vanished(path):
+            if path == "/profile/0":
+                del self.native.entries[path]
+                # Its lifecycle event has not arrived yet.
+                raise vpn.Refused("object disappeared", "unconfirmed")
+            return profile(path)
+        with patch.object(self.native, "profile", side_effect=vanished):
+            rows = self.native.snapshot()
+        self.assertEqual({row['path'] for row in rows}, {'/profile/1', '/profile/2'})
+        with self.assertRaisesRegex(vpn.Refused, "stale"):
+            self.endpoint(selected)
+        self.assertEqual(self.native.mutations, [])
+
+    def test_profile_read_failure_cannot_hide_replacement_or_failed_enumeration(self):
+        selected = self.selected()
+        profile = self.native.profile
+        for failure in ('replacement', 'enumeration'):
+            def vanished(path):
+                if path == '/profile/0':
+                    if failure == 'replacement':
+                        self.native.emit('Removed', path=path)
+                        self.native.emit('NewConnection', path)
+                    else:
+                        self.native.unreadable = True
+                    raise vpn.Refused('object disappeared', 'unconfirmed')
+                return profile(path)
+            with patch.object(self.native, 'profile', side_effect=vanished) as read:
+                with self.assertRaises(vpn.Refused):
+                    self.native.snapshot()
+                self.assertEqual(read.call_count, 1)
+            self.native.unreadable = False
+        with self.assertRaisesRegex(vpn.Refused, 'stale'):
+            self.endpoint(selected)
+        self.assertEqual(self.native.mutations, [])
+
     def test_disappearing_activation_readback_retries_only_after_confirmed_removal(self):
         self.native.activations = [{"path": "/active/1", "profile": "/profile/0", "state": 2, "devices": ["/device/1"]}]
         get = self.native.get

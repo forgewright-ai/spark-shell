@@ -139,7 +139,7 @@ class Providers(unittest.TestCase):
             call(5, 'vpn_remove', profile=profile), call(6, 'vpn_dns', profile=profile, family='ipv4', servers='auto'),
             call(7, 'vpn_restore', receipt='vpn-connection:' + 'c'*32),
             rpc(8, 'resources/read', uri='spark-shell://vpn/rows/prepared/vpn-prepared:' + 'a'*32 + ':' + 'b'*32),
-            rpc(9, 'resources/templates/list'))
+            rpc(9, 'resources/templates/list'), call(10, 'vpn_connect_saved', profile=profile))
         tools = {tool['name']: tool for tool in replies[1]['result']['tools']}
         self.assertEqual(set(tools), {'vpn_connect', 'vpn_disconnect', 'vpn_remove', 'vpn_restore',
                                      'vpn_wireguard_endpoint', 'vpn_openvpn_endpoint', 'vpn_dns',
@@ -155,6 +155,7 @@ class Providers(unittest.TestCase):
             self.assertIn('human authorization', replies[number]['error']['message'])
         self.assertIn('human-only', replies[8]['error']['message'])
         self.assertFalse(any('prepared' in entry['uriTemplate'] for entry in replies[9]['result']['resourceTemplates']))
+        self.assertIn('human authorization', replies[10]['error']['message'])
 
     def test_firewall_mcp_contract_requires_exact_human_authorization(self):
         target = 'firewall:' + 'a' * 64

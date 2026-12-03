@@ -428,6 +428,32 @@ class Session(unittest.TestCase):
         for field in values:
             self.assertEqual(schema('vpn_authenticate')['properties'][field]['format'], 'password')
 
+    def test_saved_authentication_requires_only_a_profile_and_uses_the_same_connection(self):
+        selected = self.call('list')[1]['id']
+        request = normalize('vpn_connect_saved', {'profile': selected})
+        self.assertEqual(request, {'action': 'connect-saved', 'target': selected, 'value': None})
+        self.assertEqual(set(schema('vpn_connect_saved')['properties']), {'profile'})
+        grant, closed = object(), []
+        @contextmanager
+        def scoped(native, target):
+            self.assertIs(native, self.native)
+            self.assertEqual(target, selected)
+            try:
+                yield grant
+            finally:
+                closed.append(True)
+        with patch('vpn_saved.saved_agent', scoped), patch.object(self.native, 'connect',
+                side_effect=vpn.Refused('native activation refused')) as connect:
+            with self.assertRaises(vpn.Refused):
+                self.executor.dispatch(request, lambda: False)
+        connect.assert_called_once_with(selected, credentials=grant)
+        self.assertEqual(closed, [True])
+        with patch('vpn_saved.saved_agent', side_effect=AssertionError('invalid proposal queried the keyring')):
+            with self.assertRaises(vpn.Refused):
+                self.call('check', value={'name': 'vpn_connect_saved', 'arguments': {'profile': selected}})
+            with self.assertRaises(vpn.Refused):
+                self.call('connect-saved', selected, {'password': 'private'})
+
     def test_model_contract_rejects_protocol_mismatch_before_mutation(self):
         selected = self.call('list')[0]['id']
         request = normalize('vpn_openvpn_endpoint', {'profile': selected, 'host': 'vpn.example', 'port': 1194, 'transport': 'udp'})

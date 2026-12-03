@@ -561,7 +561,18 @@ class Profiles:
         active = self.active()
         result = []
         for path in self.call(ROOT + "/Settings", NM + ".Settings", "ListConnections"):
-            version, settings = self.profile(path)
+            try:
+                version, settings = self.profile(path)
+            except Refused:
+                self.check()
+                # Native cleanup can remove a profile after enumeration but
+                # before its lifecycle signal reaches the observer. A fresh
+                # successful enumeration must prove absence before discarding
+                # this whole read. Never retry a write or a still-present
+                # profile whose settings could not be read.
+                if path in self.call(ROOT + "/Settings", NM + ".Settings", "ListConnections"):
+                    raise
+                return None
             if kind(settings) is None:
                 continue
             connection = settings["connection"]

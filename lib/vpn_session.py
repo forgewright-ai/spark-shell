@@ -69,7 +69,7 @@ class Executor:
         if not isinstance(value, dict) or set(value) != {"action", "target", "value"}:
             raise Refused("invalid VPN operation")
         action, target, settings = value["action"], value["target"], value["value"]
-        if action not in ("check", "list", "recoveries", "show", "connect", "authenticate", "disconnect", "remove", "endpoint", "dns", "address", "route", "routing", "allowed-ips", "restore",
+        if action not in ("check", "list", "recoveries", "show", "connect", "connect-saved", "authenticate", "disconnect", "remove", "endpoint", "dns", "address", "route", "routing", "allowed-ips", "restore",
                           "prepare-import", "prepare-wireguard", "prepare-openvpn", "prepared-list", "prepared-show", "import-create", "import-cancel"):
             raise Refused("invalid VPN operation")
         if action in ("check", "list", "prepare-import", "prepare-wireguard", "prepare-openvpn", "prepared-list"):
@@ -107,6 +107,10 @@ class Executor:
             if action == "authenticate":
                 from vpn_agent import agent
                 with agent(self.native, target, settings) as credentials:
+                    return self.native.connect(target, credentials=credentials)
+            if action == "connect-saved":
+                from vpn_saved import saved_agent
+                with saved_agent(self.native, target) as credentials:
                     return self.native.connect(target, credentials=credentials)
             if action == "prepare-import":
                 return self.imports.prepare(settings)

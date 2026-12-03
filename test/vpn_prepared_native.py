@@ -28,11 +28,11 @@ def exercise(repo, native, protocol, source, content, form=None, private_values=
     client.private_values = private_values
     try:
         tools = client.request('tools/list')['result']['tools']
-        assert len(tools) == 17
+        assert len(tools) == 18
         templates = client.request('resources/templates/list')['result']['resourceTemplates']
         assert any('prepared' in item['uriTemplate'] for item in templates)
         assert {tool['name'] for tool in tools if tool['_meta'].get('spark-shell/person')} == {
-            'vpn_prepare_import', 'vpn_prepare_wireguard', 'vpn_prepare_openvpn', 'vpn_import_create', 'vpn_import_cancel', 'vpn_authenticate'}
+            'vpn_prepare_import', 'vpn_prepare_wireguard', 'vpn_prepare_openvpn', 'vpn_import_create', 'vpn_import_cancel', 'vpn_authenticate', 'vpn_connect_saved'}
         denied = client.call(tool, arguments, approve=False)
         assert 'authorization' in denied['error']['message']
         prepared = client.call(tool, arguments)['result']['structuredContent']
@@ -136,6 +136,7 @@ def passwords(repo, native, work, username, password, traffic):
     """Prepare, create and authenticate both password modes through the host."""
     client = Client(repo)
     client.private_values = username, password
+    saved_checks = []
     try:
         for mode in ('password', 'password-tls'):
             before = {row['uuid'] for row in native.snapshot()}
@@ -160,6 +161,8 @@ def passwords(repo, native, work, username, password, traffic):
             traffic()
             recovered = client.call(authenticated['undo']['name'], authenticated['undo']['arguments'])['result']['structuredContent']
             assert recovered['status'] == 'succeeded'
+            from vpn_mcp_native import saved_credentials
+            saved_checks += saved_credentials(repo, native, profile['path'], password, traffic, work, key='password')
             # Activation changes the native profile revision. Creation undo
             # deliberately refuses that changed baseline; remove a fresh row.
             selected = next(row['tool']['arguments']['profile'] for row in client.rows()
@@ -169,6 +172,6 @@ def passwords(repo, native, work, username, password, traffic):
             assert {row['uuid'] for row in native.snapshot()} == before
         for path in (Path(os.environ['XDG_STATE_HOME'])/'spark-shell/vpn').glob('*.json'):
             assert password not in path.read_text()
-        return ['MCP password and password-TLS creation, private authentication, traffic and removal']
+        return ['MCP password and password-TLS creation, private authentication, traffic and removal'] + saved_checks
     finally:
         client.close()
