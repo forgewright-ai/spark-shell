@@ -140,7 +140,8 @@ class Providers(unittest.TestCase):
             call(7, 'vpn_restore', receipt='vpn-connection:' + 'c'*32))
         tools = {tool['name']: tool for tool in replies[1]['result']['tools']}
         self.assertEqual(set(tools), {'vpn_connect', 'vpn_disconnect', 'vpn_remove', 'vpn_restore',
-                                     'vpn_wireguard_endpoint', 'vpn_openvpn_endpoint', 'vpn_dns'})
+                                     'vpn_wireguard_endpoint', 'vpn_openvpn_endpoint', 'vpn_dns',
+                                     'vpn_address', 'vpn_route', 'vpn_routing', 'vpn_wireguard_routes'})
         for tool in tools.values():
             self.assertTrue(tool['_meta']['spark-shell/approval'])
             self.assertFalse(tool['inputSchema']['additionalProperties'])

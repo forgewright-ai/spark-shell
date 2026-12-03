@@ -3864,6 +3864,64 @@ fn vpn_ip_calls_match_the_production_provider_input_schemas() {
 }
 
 #[test]
+fn native_optional_vpn_keys_can_be_left_empty_without_relaxing_required_input() {
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().parent().unwrap();
+    let output = std::process::Command::new("sh")
+        .args(["-c", ". \"$REPO/src/rows.sh\"; tool_json vpn_prepare_wireguard"])
+        .env("REPO", repo)
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let original: Value = serde_json::from_slice(&output.stdout).unwrap();
+    for optional in [true, false] {
+        let mut tool = original.clone();
+        if !optional {
+            tool["inputSchema"]["properties"]["private_key"]["minLength"] = json!(1);
+        }
+        let (mut app, rx, tx) = app_with(&["vpn"]);
+        app.servers.push(stub(
+            0,
+            "vpn",
+            section_stub("vpn", json!([tool]), json!({"title":"vpn","rows":[]}), 0, |_, _| {
+                panic!("a form cannot execute before authorization")
+            }),
+            tx,
+        ));
+        app.start();
+        assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+        let call = spark_dialog::model::call(&json!({"name":"vpn_prepare_wireguard",
+            "arguments":{"name":"Office","host":"vpn.example","port":51820,"address":"192.0.2.10/24",
+                "allowed_ips":"192.0.2.0/24","peer":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="},
+            "ask":["private_key","preshared_key"]}))
+        .unwrap();
+        app.run(spark_dialog::app::Step {
+            contract: None,
+            prov: 0,
+            call,
+            who: spark_dialog::app::Who::Person,
+            line: "create VPN".into(),
+            typed: false,
+        });
+        assert!(matches!(app.mode, Mode::Ask { masked: true, .. }));
+        app.enter();
+        if optional {
+            assert!(matches!(&app.mode, Mode::Ask { field, masked:true, .. } if field == "preshared_key"));
+            app.keypad.shown = true;
+            app.pad_press(spark_dialog::keypad::Press::Enter);
+            let Mode::Confirm(step) = &app.mode else {
+                panic!("optional keys must reach human confirmation: {:?}", app.mode);
+            };
+            assert_eq!(step.call.arguments["private_key"], json!(""));
+            assert_eq!(step.call.arguments["preshared_key"], json!(""));
+        } else {
+            assert!(matches!(&app.mode, Mode::Ask { field, masked:true, .. } if field == "private_key"));
+            assert!(app.reply.as_ref().unwrap().text.contains("type"));
+        }
+        assert!(app.running.is_none());
+    }
+}
+
+#[test]
 fn workstation_plans_preserve_exact_targets_and_clarify_collisions() {
     for (provider, tool, key, prefix, noun) in [
         ("wifi", "wifi_connect", "name", "wifi-ap:", "network"),

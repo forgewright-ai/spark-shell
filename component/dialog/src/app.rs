@@ -4294,6 +4294,13 @@ impl App {
         }
     }
 
+    fn empty_answer_allowed(&self, step: &Step, field: &str) -> bool {
+        self.tool_of(step)
+            .and_then(|tool| tool.schema.get("properties"))
+            .and_then(|properties| properties.get(field))
+            .is_some_and(|schema| schema.get("type").and_then(Value::as_str) == Some("string") && schema.get("minLength").and_then(Value::as_u64) == Some(0))
+    }
+
     /// Shift+Enter: a new line in a draft or an explicitly literal text field.
     pub fn newline(&mut self) {
         if self.mode == Mode::Normal || self.plain_text_input() {
@@ -5121,6 +5128,7 @@ impl App {
         }
         // a value left empty: the form stands, as files' does, and says what it takes
         if self.prompt_form()
+            && !matches!(&self.mode, Mode::Ask { step, field, .. } if self.empty_answer_allowed(step, field))
             && if self.plain_text_input() {
                 self.input.is_empty()
             } else {
@@ -5159,7 +5167,7 @@ impl App {
                     .and_then(|t| t.schema.get("properties"))
                     .and_then(|p| p.get(&field))
                     .is_some_and(gate::plain_text);
-                if if plain { typed.is_empty() } else { typed.trim().is_empty() } {
+                if !self.empty_answer_allowed(&step, &field) && if plain { typed.is_empty() } else { typed.trim().is_empty() } {
                     self.refuse(&format!("not done: no {}", field.replace('_', " ")));
                     self.stop_queue();
                     return;
