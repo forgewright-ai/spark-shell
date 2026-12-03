@@ -121,6 +121,54 @@ class Lifetime(unittest.TestCase):
             self.reference()
 
 
+class NativeFixtureCleanup(unittest.TestCase):
+    def restore(self, location, move_result, confirm=True):
+        import wifi_iwd_native as fixture
+        with tempfile.TemporaryDirectory() as folder:
+            radio = Path(folder)
+            (radio / 'phy80211').mkdir()
+            (radio / 'phy80211/name').write_text('phy0')
+            spaces = {'fixture', 'absent'}
+            state = {'location': location, 'managed': False}
+            def command(*args):
+                if args[:3] == ('ip', 'netns', 'delete'):
+                    spaces.remove(args[3])
+                    if state['location'] == args[3]:
+                        state['location'] = 'host'
+                    return b''
+                self.assertEqual(args[:3], ('ip', 'netns', 'exec'))
+                if state['location'] != args[3]:
+                    raise subprocess.CalledProcessError(1, args)
+                if args[-1] == 'info':
+                    return b''
+                self.assertEqual(args[4:], ('iw', 'phy', 'phy0', 'set', 'netns', '1'))
+                if move_result == 'lost-reply':
+                    state['location'] = 'host'
+                raise subprocess.TimeoutExpired(args, 15)
+            def properties(name):
+                self.assertEqual(name, 'wlan0')
+                self.assertFalse(spaces, 'release namespaces before restoring management')
+                self.assertEqual(state['location'], 'host')
+                def set_value(interface, key, value, **kwargs):
+                    if confirm:
+                        state['managed'] = value
+                return SimpleNamespace(Set=set_value, Get=lambda *args, **kwargs: state['managed'])
+            with patch.object(fixture, 'run', side_effect=command), patch.object(fixture, 'simulated', return_value=radio), \
+                    patch.object(fixture.Path, 'exists', lambda path: path.name in spaces):
+                fixture.restore_radios({'wlan0': {'phy': 'phy0', 'managed': True}}, ['fixture', 'absent'], properties)
+            self.assertTrue(state['managed'])
+
+    def test_lost_initial_and_hotplug_move_replies_restore_native_management(self):
+        for location in ('fixture', 'absent'):
+            for outcome in ('lost-reply', 'failed-move'):
+                with self.subTest(location=location, outcome=outcome):
+                    self.restore(location, outcome)
+
+    def test_failed_native_management_readback_is_not_reported_as_cleanup(self):
+        with self.assertRaisesRegex(RuntimeError, 'cleanup needs review'):
+            self.restore('absent', 'lost-reply', confirm=False)
+
+
 class Operations(unittest.TestCase):
     def fixture(self, manager="nmcli"):
         native = NativeFixture(manager)
@@ -131,6 +179,52 @@ class Operations(unittest.TestCase):
         self.patch.start()
         self.addCleanup(self.patch.stop)
         return native
+
+    def test_saved_profile_deletion_reconciles_a_lifecycle_signal_during_readback(self):
+        native = self.fixture('iwctl')
+        first, selected = native.snapshot()
+        original = native.call
+        removed, reads = False, 0
+        def call(path, interface, method, *args):
+            nonlocal removed, reads
+            result = original(path, interface, method, *args)
+            if method == 'Forget':
+                removed = True
+            elif method == 'GetManagedObjects' and removed:
+                reads += 1
+                if reads == 1:
+                    native.observer.changed(selected['path'])
+            return result
+        native.call = call
+        self.assertEqual(native.act('forget', selected['id'])['status'], 'succeeded')
+        self.assertEqual(reads, 2)
+        self.assertEqual([row['id'] for row in native.snapshot()], [first['id']])
+        self.assertEqual([operation[2] for operation in native.mutations], ['Forget'])
+
+    def test_a_replacement_seen_by_a_retried_read_cannot_renew_a_held_selection(self):
+        native = self.fixture('iwctl')
+        selected = native.snapshot()[1]
+        original, reads = native.call, 0
+        def call(path, interface, method, *args):
+            nonlocal reads
+            result = original(path, interface, method, *args)
+            if method == 'GetManagedObjects':
+                reads += 1
+                if reads == 1:
+                    native.observer.changed(selected['path'])
+            return result
+        native.call = call
+        with self.assertRaises(wifi.Refused):
+            native.act('forget', selected['id'])
+        self.assertEqual(reads, 2)
+        self.assertFalse(native.mutations)
+
+    def test_failed_enumeration_is_never_retried_as_an_observation_change(self):
+        native = self.fixture('iwctl')
+        with patch.object(native, '_snapshot', side_effect=wifi.Refused('unavailable', 'unconfirmed')) as read:
+            with self.assertRaises(wifi.Refused):
+                native.snapshot()
+            self.assertEqual(read.call_count, 1)
 
     def test_recreated_identical_profile_is_rejected_after_authorization_delay(self):
         for manager in ("nmcli", "iwctl", "wpa_cli"):

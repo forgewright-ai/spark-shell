@@ -74,11 +74,16 @@ class Profiles:
 
     def snapshot(self):
         observer = getattr(self, "observer", None)
-        before = observer.version() if observer is not None else None
-        rows = self._snapshot()
-        if observer is not None and before != observer.version():
-            raise Refused("native Wi-Fi profiles changed during discovery; refresh the networks")
-        return rows
+        # Native removal can deliver its lifecycle signal during readback of
+        # the completed operation. Discard that whole read and enumerate once
+        # more. Native errors never retry, and selected() still checks the
+        # original observation version before granting mutation authority.
+        for _ in range(2):
+            before = observer.version() if observer is not None else None
+            rows = self._snapshot()
+            if observer is None or before == observer.version():
+                return rows
+        raise Refused("native Wi-Fi profiles changed during discovery; refresh the networks")
 
     def around(self):
         """Public AP observations; equal SSIDs never collapse native targets."""
