@@ -178,7 +178,7 @@ tool_spec_media() {   # the media tools: what a player is asked
         media_next)        _ts=media _ta=next _th=f _tt='media next' _td='Skip to the next track.' ;;
         media_previous)    _ts=media _ta=previous _th=f _tt='media previous' _td='Go back to the previous track.' ;;
         media_stop)        _ts=media _ta=stop _th=if _tt='media stop' _td='Stop what plays.' ;;
-        media_player)      _ts=media _ta=player _tp=player _tk=string _te='to:play|pause' _th=if _tt='media player NAME' _td='Play or pause one player by its name, as its row on the media page does. The bar and the media keys stay with the newest player to start.' ;;
+        media_player)      _ts=media _ta=player _tp=player _tk=string _te='to:play|pause|toggle|next|previous|stop' _th=f _tt='media player REFERENCE' _td='Control the exact native player selected from current media rows. Revalidate its bus and owner and verify the state change.' ;;
         *) return 1 ;;
     esac
 }
@@ -444,6 +444,7 @@ tool_json() {   # tool_json NAME -> the tool as tools/list says it
                 elif $k == "art" then {type: "string", minLength: 2, maxLength: 4096, description: "a whole path, or none"}
                 elif $k == "color" then {type: "string", format: "color", minLength: 1, maxLength: 40, description: "#rrggbb or a color'"'"'s name"}
                 elif ($k | contains("|")) then {type: "string", enum: ($k | split("|"))}
+                elif $n == "media_player" then {type: "string", minLength: 1, maxLength: 512}
                 else {type: "string", minLength: 1, maxLength: 256} end) + (if $w == "" then {} else {description: $w} end))} end)
               + (if $q == "" then {} else {($q): {type: "string", format: "password", maxLength: 256}} end)
               + ([$xs[] | {(.[0]): (if .[1] == "text" then {type: "string", maxLength: 40, description: "two or three words from the request"} elif .[1] == "coordinate" then {type: "integer", minimum: -65535, maximum: 65535} elif .[1] == "scale" then {type: "string", pattern: "^[0-9]+([.][0-9]+)?$", maxLength: 16} elif .[1] == "mode" then {type: "string", pattern: "^[0-9]{2,5}x[0-9]{2,5}(@[0-9]{1,4}([.][0-9]{1,3})?Hz)?$"} elif .[1] == "token" then {type: "string", pattern: "^[0-9a-f]{16}$", description: "Exact pending display trial"} elif .[1] == "net" then {type: "string", pattern: "^[A-Za-z0-9.,:/-]{1,128}$", description: "Value for the selected IP family; gateway may be none and DNS may be auto"} elif .[1] == "port" then {type: "string", pattern: "^[A-Za-z0-9_.:-]+$", maxLength: 80} elif .[1] == "name" then {type: "string", minLength: 1, maxLength: 40, description: "the new name"} elif .[1] == "filename" then {type: "string", minLength: 1, maxLength: 255, description: "one name, no slash"} elif .[1] == "path" then {type: "string", minLength: 2, maxLength: 4096, format: "path"} elif .[1] == "art" then {type: "string", minLength: 2, maxLength: 4096, description: "a whole path, or none"} elif .[1] == "color" then {type: "string", format: "color", minLength: 1, maxLength: 40, description: "#rrggbb or a color'"'"'s name"} elif .[1] == "seconds" then {type: "number", minimum: 0, maximum: 86400, description: "where to start, in seconds"} elif .[1] == "pixels" then {type: "integer", minimum: 0, maximum: 65535, description: "pixels from the corner of the dialog"} elif .[1] == "secret" then {type: "string", format: "password", minLength: 1, maxLength: 1024} else {type: "string", enum: (.[1] | split("|"))} end)}] | add // {})),
@@ -899,7 +900,7 @@ tool_args_bad() {   # tool_args_bad ARGUMENTS -> why they do not fit the tool (t
                 else "" end'
             return ;;
     esac
-    printf '%s' "$1" | jq -r --arg p "$_tp" --arg k "$_tk" --arg q "$_tq" --arg x "$_te" '
+    printf '%s' "$1" | jq -r --arg domain "$_ts:$_ta" --arg p "$_tp" --arg k "$_tk" --arg q "$_tq" --arg x "$_te" '
         def plain: test("^[^\u0000-\u001f\u007f-\u009f'"$SCRUB_UNSEEN"']{1,256}$");
         ($x | split(" ") | map(select(. != "") | split(":") | [(.[0] | rtrimstr("?")), .[1], (.[0] | endswith("?"))])) as $xs | ($xs | map(.[0])) as $xk | . as $a |
         [$xs[] | select(.[1] != "text" and .[1] != "seconds" and .[1] != "pixels" and (.[2] | not))] as $xr | [$xs[] | select(. as $e | $a | has($e[0]))] as $xp |   # the extras a call must give; the ones this call gave
@@ -932,6 +933,7 @@ tool_args_bad() {   # tool_args_bad ARGUMENTS -> why they do not fit the tool (t
         elif $k == "alpha" then (if (.[$p] | type) == "number" and .[$p] >= 0 and .[$p] <= 1 then "" else $p + " is a number, 0 to 1" end)
         elif $k == "path" then (if (.[$p] | type) == "string" and (.[$p] | startswith("/")) and (.[$p] | length) <= 4096 and (.[$p] | test("[\u0000-\u001f\u007f]") | not) then "" else $p + " is a whole path, plain text" end)
         elif $k == "art" then (if .[$p] == "none" or ((.[$p] | type) == "string" and (.[$p] | startswith("/")) and (.[$p] | length) <= 4096 and (.[$p] | test("[\u0000-\u001f\u007f]") | not)) then "" else $p + " is a whole path, or none" end)
+        elif $domain == "media:player" then (if (.[$p] | type) == "string" and (.[$p] | length) > 0 and (.[$p] | length) <= 512 and (.[$p] | test("[^A-Za-z0-9_.:-]") | not) then "" else "player is an exact native reference, 512 characters at most" end)
         elif (.[$p] | type) != "string" or ((.[$p]) | plain | not) then $p + " is plain text, 256 characters at most"
         elif ($k | contains("|")) and (.[$p] as $x | $k | split("|") | any(. == $x) | not) then $p + " is one of " + ($k | split("|") | join(", "))
         else "" end

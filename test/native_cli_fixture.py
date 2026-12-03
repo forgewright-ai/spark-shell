@@ -175,9 +175,67 @@ def storage():
     return module.main()
 
 
+def media():
+    import hashlib
+    import re
+    import time
+    module = load("media")
+    state = HOME / "players"
+    owners = HOME / "players.owners"
+    tracks = HOME / "players.tracks"
+    def rows():
+        result = []
+        for line in state.read_text().splitlines() if state.exists() else []:
+            fields = line.split("\t")
+            if len(fields) == 5 and re.fullmatch(r"[A-Za-z_-][A-Za-z0-9_.-]*", fields[0]):
+                result.append(fields)
+        return result
+    def owner(name):
+        values = json.loads(owners.read_text()) if owners.exists() else {}
+        return values.get(name, ':1.' + str(int(hashlib.sha256(name.encode()).hexdigest()[:6], 16)))
+    def directory(method, *args, **kwargs):
+        if method == 'ListNames':
+            return [module.ROOT + '.' + row[0] for row in rows()]
+        if method == 'GetNameOwner' and any(module.ROOT + '.' + row[0] == args[0] for row in rows()):
+            return owner(args[0].removeprefix(module.ROOT + '.'))
+        raise RuntimeError('fixture owner disappeared')
+    def init(self):
+        self.cancelled, self.deadline = lambda: False, time.monotonic() + 12
+        self.bus_id = 'a' * 32
+        self.directory = SimpleNamespace(get_dbus_method=lambda method, interface: lambda *args, **kwargs: directory(method, *args, **kwargs))
+        self.bus = SimpleNamespace(close=lambda: None)
+    def call(self, selected, interface, method, *args):
+        values = rows()
+        match = [row for row in values if owner(row[0]) == selected]
+        if len(match) != 1:
+            raise module.Refused('fixture owner disappeared', 'unconfirmed')
+        row, = match
+        counters = json.loads(tracks.read_text()) if tracks.exists() else {}
+        if method == 'GetAll':
+            return {'PlaybackStatus': row[2], 'Metadata': {'xesam:artist': [row[3]], 'xesam:title': row[4],
+                'mpris:trackid': '/track/t' + str(counters.get(row[0], 0))},
+                **{cap: True for cap in ('CanControl', 'CanPlay', 'CanPause', 'CanGoNext', 'CanGoPrevious')},
+                **(json.loads((HOME / 'players.capabilities').read_text()).get(row[0], {}) if (HOME / 'players.capabilities').exists() else {})}
+        with (HOME / 'players.asked').open('a') as log:
+            log.write('MPRIS --player ' + row[0] + ' ' + method.lower() + '\n')
+        if method in ('Play', 'Pause', 'Stop'):
+            row[2] = {'Play': 'Playing', 'Pause': 'Paused', 'Stop': 'Stopped'}[method]
+            state.write_text(''.join('\t'.join(value) + '\n' for value in values))
+        elif method in ('Next', 'Previous'):
+            counters[row[0]] = counters.get(row[0], 0) + 1
+            tracks.write_text(json.dumps(counters))
+        else:
+            raise AssertionError('unexpected native media method')
+    module.lifetime = lambda: None  # only the fixture transport; native Linux tests exercise the kernel guard
+    module.Players.__init__, module.Players.call = init, call
+    return module.main()
+
+
 def main():
     script = sys.argv.pop(1)
     sys.argv[0] = script
+    if script.endswith("/lib/media.py"):
+        return media()
     if script.endswith("/lib/bluetooth.py"):
         return bluetooth()
     if script.endswith("/lib/wifi_profiles.py"):

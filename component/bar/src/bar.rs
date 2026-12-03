@@ -288,6 +288,8 @@ pub struct Module {
     pub toggle: bool,
     /// Its name and state in words.
     pub label: Option<String>,
+    /// Native identity observed for this module; returned unchanged by its controls.
+    pub target: Option<String>,
 }
 
 impl Module {
@@ -318,6 +320,11 @@ impl Module {
             unit: unit(o.get("unit").and_then(Value::as_str)),
             toggle: flag("toggle"),
             label: Some(said("label").trim().to_string()).filter(|s| !s.is_empty()),
+            target: o
+                .get("target")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty() && s.len() <= 512 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"._:-".contains(&b)))
+                .map(str::to_owned),
         })
     }
 
@@ -1411,7 +1418,9 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
             state,
             sets: sets.clone(),
             ..Target::new(
-                format!("{}.{word}", p.m.name),
+                p.m.target
+                    .as_ref()
+                    .map_or_else(|| format!("{}.{word}", p.m.name), |target| format!("{}.{word}@{target}", p.m.name)),
                 rect,
                 kind,
                 p.m.title(),
@@ -1419,7 +1428,7 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
                 what,
                 To::Shell {
                     name: p.m.name.clone(),
-                    instance: word.into(),
+                    instance: p.m.target.as_ref().map_or_else(|| word.into(), |target| format!("{word}@{target}")),
                 },
             )
         };
@@ -5795,6 +5804,32 @@ mod tests {
         assert!(!l.targets.iter().any(|t| t.id.starts_with("media") || t.id == "more") && l.targets.iter().any(|t| t.id == "out.pct"));
         // nothing plays: every bar as it was
         assert_eq!(sheet(1200).apps, Rect::new(354, 0, 306, 36));
+    }
+
+    #[test]
+    fn media_controls_return_the_observed_owner_without_rewriting_it() {
+        let reference = "media:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:1.42:org.mpris.MediaPlayer2.mpv";
+        let line = format!(r#"[{{"name":"media","group":"now","sign":"play","text":"Same title","cells":24,"toggle":true,"target":"{reference}"}}]"#);
+        let modules = mods(&line);
+        let l = lay(1200, &modules, &five());
+        for part in ["name", "text"] {
+            assert!(matches!(&target(&l, &format!("media.{part}@{reference}")).to,
+                To::Shell { name, instance } if name == "media" && instance == &format!("{part}@{reference}")));
+        }
+        let held = format!("media.text@{reference}");
+        let levels = Levels::default();
+        let moved = lay(1600, &modules, &five());
+        assert_eq!(send(moved.click_on(&held, 3, 7, &levels).act).instance, format!("text@{reference}"));
+        let replacement = mods(&line.replace(":1.42:", ":1.43:"));
+        assert_eq!(
+            lay(1200, &replacement, &five()).click_on(&held, 3, 7, &levels),
+            Press::default(),
+            "release after a new native frame must not substitute the replacement player"
+        );
+        for invalid in ["name with spaces", "name@other", "name\nother", &"x".repeat(513)] {
+            let line = serde_json::json!([{"name":"media", "target":invalid}]).to_string();
+            assert!(mods(&line)[0].target.is_none());
+        }
     }
 
     #[test]

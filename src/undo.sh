@@ -286,7 +286,7 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
                 || { echo 'the selected Wi-Fi interface changed; refresh the networks'; return 1; }
             echo "$3"; return 0 ;;
         spark:chat|undo:all|about:open|about:site) echo ''; return 0 ;;
-        media:player) printf '%s\n' "${3:-}"; return 0 ;;   # a player by its name (v0.176): media_act holds it to the players that run
+        media:player) media_preflight "${3:-}"; return ;;
         system:*) system_gate "$2" "${3:-}"; return ;;
         layout:save) [ -n "$3" ] && { echo "$3"; return 0; }; echo "layout: save takes a name"; return 1 ;;
         layout:add) _n=$(jq -r '.suggested // [] | .[]' "$LAYOUT_LAST" 2>/dev/null | awk -v w="$(panel_lower "$3")" 'tolower($0) == w && !d {print; d = 1}'); [ -n "$_n" ] && { echo "$_n"; return 0; }; echo "layout: $3 was not suggested for the last layout"; return 1 ;;
@@ -347,7 +347,10 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         notes:add|notes:find|reminders:add) [ -n "${3:-}" ] && { echo "$3"; return 0; }; echo "$1: $2 takes the words"; return 1 ;;
         display:brightness) case $3 in up|down|[1-9]|[1-9][0-9]|100) echo "$3"; return 0 ;; *) echo "display: brightness takes 1 to 100, up or down"; return 1 ;; esac ;;
         bar:on|bar:off|bar:top|bar:bottom) echo ''; return 0 ;;   # set, never toggled
-        media:play|media:pause|media:toggle|media:next|media:previous|media:stop) echo ''; return 0 ;;   # the player says what it takes
+        media:play|media:pause|media:toggle|media:next|media:previous|media:stop)
+            _mg=$(media_current "$2") || { printf '%s\n' "$_mg"; return 1; }
+            _mg=$(media_preflight "$_mg to=$2") || { printf '%s\n' "$_mg"; return 1; }
+            echo ''; return 0 ;;
         bar:text) case ${3:-} in auto|bigger|smaller|[6-9]|[1-3][0-9]|40) echo "$3"; return 0 ;; *) echo "bar: text takes auto, a size from 6 to 40, bigger or smaller"; return 1 ;; esac ;;
         bar:tray) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "bar: tray takes on or off"; return 1 ;; esac ;;
         bar:module|bar:move|bar:restore) printf '%s\n' "${3:-}"; return 0 ;;   # the step's own function says what it does not take

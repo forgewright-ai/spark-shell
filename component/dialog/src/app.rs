@@ -6310,6 +6310,7 @@ impl App {
                     "bt:",
                     "bt-adapter:",
                     "storage:",
+                    "media:",
                     "net:",
                     "net6:",
                     "vpn:",
@@ -6391,6 +6392,7 @@ impl App {
             | "firewall_adopt" => "target",
             "lan_address" | "lan_auto" | "lan_dns" | "wifi_address" | "wifi_auto" | "wifi_dns" => "device",
             "bt_power" => "adapter",
+            "media_player" => "player",
             "vpn_restore" => "receipt",
             "vpn_connect"
             | "vpn_authenticate"
@@ -6409,7 +6411,7 @@ impl App {
     }
 
     fn native_target(tool: &str) -> bool {
-        Self::target_noun(tool).is_some() && matches!(tool.split('_').next(), Some("wifi" | "lan" | "bt" | "storage" | "vpn" | "firewall"))
+        Self::target_noun(tool).is_some() && matches!(tool.split('_').next(), Some("wifi" | "lan" | "bt" | "storage" | "vpn" | "firewall" | "media"))
     }
 
     fn target_reference(tool: &str, value: &str) -> bool {
@@ -6422,6 +6424,7 @@ impl App {
             (Some("bt"), "adapter") => value.starts_with("bt-adapter:"),
             (Some("bt"), _) => value.starts_with("bt:"),
             (Some("storage"), _) => value.starts_with("storage:"),
+            (Some("media"), "player") => value.starts_with("media:"),
             (Some("vpn"), "profile") => value.starts_with("vpn:"),
             (Some("vpn"), "receipt") => ["vpn-recovery:", "vpn-connection:", "vpn-created:"]
                 .iter()
@@ -6437,6 +6440,7 @@ impl App {
             | "firewall_adopt" => Some("managed firewall policy"),
             "out_use" => Some("output"),
             "mic_use" => Some("microphone"),
+            "media_player" => Some("player"),
             "apps_open" => Some("app"),
             "wifi_connect" | "wifi_disconnect" | "wifi_forget" => Some("network"),
             "vpn_restore" => Some("VPN recovery"),

@@ -4198,6 +4198,7 @@ provide_vpn_rows
 #[test]
 fn workstation_plans_preserve_exact_targets_and_clarify_collisions() {
     for (provider, tool, key, prefix, noun) in [
+        ("media", "media_player", "player", "media:", "player"),
         ("wifi", "wifi_connect", "name", "wifi-ap:", "network"),
         ("wifi", "wifi_forget", "name", "wifi:", "network"),
         ("vpn", "vpn_connect", "profile", "vpn:", "VPN profile"),

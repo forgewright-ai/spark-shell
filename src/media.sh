@@ -1,23 +1,31 @@
 # shellcheck extended-analysis=false
 # --- media: what plays in any player that speaks MPRIS, and its controls
 # sets: MEDIA_ACTIONS MEDIA_MPV_PLUGINS MEDIA_MPV_RECORD MEDIA_MPV_ROOT MEDIA_PLAYERS
-# reads: MODE OS PANEL_DOT PANEL_SEP SCRUB_AWK STATE_DIR TAB
-# playerctl asks the players. It acts on the first it finds, so the player is chosen here: the one that plays, else the
-# first paused one. A title is a page's or a file's own words: every field is scrubbed before anything draws or says it
+# reads: MODE OS PANEL_DOT PANEL_SEP REPO STATE_DIR TAB TMP
+# Native MPRIS owns discovery and controls; playerctl supplies change notifications.
+# Titles are untrusted display words, never identities or command fragments.
 MEDIA_ACTIONS='play pause toggle next previous stop'   # what a key, a click, a row or a tool asks of the player
 media_here() { [ -z "${SPARK_SHELL_NO_PLAYERCTL:-}" ] && command -v playerctl >/dev/null 2>&1; }   # SPARK_SHELL_NO_PLAYERCTL: for the tests
-# media_list -> a line a player with a track, in playerctl's order: NAME<tab>STATUS<tab>TEXT. NAME is the instance where
-# playerctl gives one (two windows of one browser are two players), STATUS is Playing, Paused or Stopped, TEXT the artist
-# and the title, the one of the two there is, or the player's own name. Nothing with no player or no playerctl
+media_native() { python3 "$REPO/lib/media.py" "$@"; }
+# Native discovery carries the bus incarnation and unique owner beside display words.
+# NAME<tab>STATUS<tab>TEXT<tab>REFERENCE<tab>SUPPORTED ACTIONS; playerctl only watches changes.
 media_list() {
     media_here || return 0
-    bar_timeout playerctl --all-players --no-messages metadata --format "{{playerInstance}}$TAB{{playerName}}$TAB{{status}}$TAB{{artist}}$TAB{{title}}" 2>/dev/null \
-        | LC_ALL=C awk -F '\t' "$SCRUB_AWK"'
-            { n = $1; if (n == "") n = $2; a = clean($4); t = clean($5)
-              if (n !~ /^[A-Za-z0-9_.-]+$/ || $3 !~ /^(Playing|Paused|Stopped)$/) next   # a bus name is these letters alone
-              if (a != "" && t != "") t = a " - " t; else if (t == "") t = a
-              if (t == "") t = clean($2)
-              if (t != "") printf "%s\t%s\t%s\n", n, $3, t }' || :
+    _mls=0; _mlj=$(media_native list 2>/dev/null) || _mls=$?
+    if [ "$_mls" != 0 ] || ! printf '%s' "$_mlj" | jq -e 'type == "array"' >/dev/null 2>&1; then
+        printf '%s' "$_mlj" | jq -er '.receipt' > "$TMP/media.problem" 2>/dev/null \
+            || echo 'native media discovery was unavailable; refresh the players' > "$TMP/media.problem"
+        return 0
+    fi
+    rm -f "$TMP/media.problem"
+    printf '%s' "$_mlj" | jq -r '.[] | . as $p | .capabilities as $c |
+        [([.artist, .title] | map(select(length > 0)) | join(" - "))] |
+        [$p.name, $p.state, (.[0] | if length > 0 then . else $p.name end), $p.id,
+         ([if $c.CanControl then
+             (if $c.CanPlay then "play" else empty end), (if $c.CanPause then "pause" else empty end), "stop",
+             (if $c.CanGoNext and $p.track != null then "next" else empty end),
+             (if $c.CanGoPrevious and $p.track != null then "previous" else empty end)
+           else empty end] | join(",") | if length > 0 then . else "-" end)] | join("\t")'
 }
 # the players by when they started to play, newest first (v0.176): a look that finds one playing that the last look did
 # not puts it first. One that pauses keeps its place, one that is gone leaves the list, and one never seen to play
@@ -31,13 +39,13 @@ media_order() {   # stdin: media_list's lines -> the same, newest to start first
     # its $$, so a name made of that is another writer's too. The awk says 3 when it wrote one
     _mot=$(mktemp "$MEDIA_PLAYERS.XXXXXX" 2>/dev/null) || _mot=''; _moc=0
     LC_ALL=C awk -F '\t' -v kept="$_mok" -v out="${_mot:-/dev/null}" '
-        FILENAME == kept { if ($1 ~ /^[A-Za-z0-9_.-]+$/ && !(($1) in ks)) { k[++nk] = $1; ks[$1] = $2 }; was = was $0 "\n"; next }
-        { line[++n] = $0; name[n] = $1; st[n] = $2 }
+        FILENAME == kept { if ($1 ~ /^[A-Za-z0-9_.-]+$/ && !(($1) in ks)) { k[++nk] = $1; ks[$1] = $2; ki[$1] = $3 }; was = was $0 "\n"; next }
+        { line[++n] = $0; name[n] = $1; st[n] = $2; ref[n] = $4 }
         END {
-            for (i = 1; i <= n; i++) if (st[i] == "Playing" && ks[name[i]] != "Playing") { o[++m] = i; used[i] = 1 }
-            for (j = 1; j <= nk; j++) for (i = 1; i <= n; i++) if (!used[i] && name[i] == k[j]) { o[++m] = i; used[i] = 1 }
+            for (i = 1; i <= n; i++) if (st[i] == "Playing" && (ks[name[i]] != "Playing" || ki[name[i]] != ref[i])) { o[++m] = i; used[i] = 1 }
+            for (j = 1; j <= nk; j++) for (i = 1; i <= n; i++) if (!used[i] && name[i] == k[j] && ki[name[i]] == ref[i]) { o[++m] = i; used[i] = 1 }
             for (i = 1; i <= n; i++) if (!used[i]) o[++m] = i
-            now = ""; for (x = 1; x <= m; x++) { print line[o[x]]; now = now name[o[x]] "\t" st[o[x]] "\n" }
+            now = ""; for (x = 1; x <= m; x++) { print line[o[x]]; now = now name[o[x]] "\t" st[o[x]] "\t" ref[o[x]] "\n" }
             if (now != was) { printf "%s", now > out; close(out); exit 3 }
         }' "$_mok" - || _moc=$?
     [ -n "$_mot" ] || return 0
@@ -79,34 +87,61 @@ media_off() {   # off, off desktop: the link on desktop made goes, by its record
     [ ! -L "$_mol" ] || rm -f "$_mol"
     rm -f "$MEDIA_MPV_RECORD"; row ok media "$_mol removed"
 }
-media_why() { if media_here; then echo "nothing is playing"; else echo "playerctl is not installed (spark-shell on desktop)"; fi; }
+media_why() { if [ -s "$TMP/media.problem" ]; then cat "$TMP/media.problem"; elif media_here; then echo "nothing is playing"; else echo "playerctl is not installed (spark-shell on desktop)"; fi; }
 # media_act ACTION -> one line, what the player was asked and its name; 1 when not done: no playerctl, no player, or a
 # player that did not take it. The player is the one media_now names, else the first there is: a stopped one still plays.
-# media_act player "NAME to=play|pause" asks one player by its name, as home's row of it does (v0.176); the bar and the
+# media_act player "REFERENCE to=ACTION" revalidates one selected native owner; the media
 # keys stay with the newest to start
+media_current() {   # ACTION -> the current native owner; a failure is a public explanation
+    media_here || { media_why; return 1; }
+    _mcl=$(media_list | media_order)
+    _mcs=$(printf '%s\n' "$_mcl" | media_pick)
+    [ -n "$_mcs" ] || _mcs=$(printf '%s\n' "$_mcl" | head -n 1)
+    [ ! -s "$TMP/media.problem" ] || { media_why; return 1; }
+    _mcr=$(printf '%s' "$_mcs" | cut -f4)
+    [ -n "$_mcr" ] || { echo "nothing to $1: no player is running"; return 1; }
+    printf '%s\n' "$_mcr"
+}
+media_preflight() {   # REFERENCE to=ACTION -> the same argument after native read-only validation
+    case $1 in media:*' to='*) ;; *) echo 'select the exact native player from its current row'; return 1 ;; esac
+    _mpa=${1##*to=}
+    case " $MEDIA_ACTIONS " in *" $_mpa "*) ;; *) echo 'choose a supported media operation'; return 1 ;; esac
+    media_here || { media_why; return 1; }
+    _mps=0; _mpj=$(media_native check "${1%% *}" "$_mpa" 2>/dev/null) || _mps=$?
+    if [ "$_mps" != 0 ] || ! printf '%s' "$_mpj" | jq -e '.status == "succeeded"' >/dev/null 2>&1; then
+        printf '%s' "$_mpj" | jq -er '.receipt' 2>/dev/null || echo 'native media preflight was unavailable; refresh the player'
+        return 1
+    fi
+    printf '%s\n' "$1"
+}
 media_act() {
     if [ "$1" = player ]; then
-        _man=${2%% *}; _mat=${2##*to=}
-        case $_mat in play|pause) ;; *) echo "a player is asked to play or pause"; return 1 ;; esac
+        _maref=${2%% *}; _mat=${2##*to=}
+        case " $MEDIA_ACTIONS " in *" $_mat "*) ;; *) echo 'choose a supported media operation'; return 1 ;; esac
         media_here || { media_why; return 1; }
-        _mal=$(media_list | awk -F '\t' -v n="$_man" '$1 == n { print; exit }')
-        [ -n "$_mal" ] || { echo "no player named $(printf '%s' "$_man" | tr -cd 'A-Za-z0-9_.-' | cut_chars 40) is running"; return 1; }
-        _map=$_man; set -- "$_mat"
+        case $_maref in media:*) ;; *) echo 'select the exact native player from its current row'; return 1 ;; esac
+        set -- "$_mat"
     else
         case " $MEDIA_ACTIONS " in *" $1 "*) ;; *) echo "media takes $(printf '%s' "$MEDIA_ACTIONS" | sed 's/ /, /g')"; return 1 ;; esac
-        media_here || { media_why; return 1; }
-        _mal=$(media_now); _map=${_mal%%"$TAB"*}
+        _maref=$(media_current "$1") || { printf '%s\n' "$_maref"; return 1; }
     fi
-    [ -n "$_map" ] || _map=$(bar_timeout playerctl --no-messages --list-all 2>/dev/null | sed -n '1p' | tr -cd 'A-Za-z0-9_.-')
-    [ -n "$_map" ] || { echo "nothing to $1: no player is running"; return 1; }
-    _mac=$1
+    [ -n "$_maref" ] || { echo "nothing to $1: no player is running"; return 1; }
+    printf unconfirmed > "$TMP/action.status" || return 1
+    _mast=0; _maresult=$(media_native "$1" "$_maref" 2>/dev/null) || _mast=$?
+    if [ "$_mast" != 0 ] || ! printf '%s' "$_maresult" | jq -e '.status == "succeeded"' >/dev/null 2>&1; then
+        printf '%s' "$_maresult" | jq -er '.receipt' 2>/dev/null || echo 'the native media result was unavailable; refresh the player'
+        printf '%s' "$_maresult" | jq -er 'if .status == "failed" or .status == "cancelled" then .status else "unconfirmed" end' > "$TMP/action.status" \
+            || printf unconfirmed > "$TMP/action.status"
+        return 1
+    fi
+    _map=${_maref##*:}; _map=${_map#org.mpris.MediaPlayer2.}
     case $1 in
         play) _maw=playing ;; pause) _maw=paused ;; stop) _maw=stopped ;; next) _maw='next track' ;; previous) _maw='previous track' ;;
-        toggle) _mac=play-pause; _maw=playing; case $_mal in *"${TAB}Playing${TAB}"*) _maw=paused ;; esac ;;
+        toggle) _maw=$(printf '%s' "$_maresult" | jq -r '.state | ascii_downcase') ;;
     esac
-    bar_timeout playerctl --no-messages --player "$_map" "$_mac" >/dev/null 2>&1 || { echo "${_map%%.*} did not take $1"; return 1; }
+    printf succeeded > "$TMP/action.status" || return 1
     bar_redraw   # the player's own change follows: the bar's watcher draws it when it comes
-    echo "$_maw $PANEL_SEP ${_map%%.*}"
+    printf '%s\n' "$_maw $PANEL_SEP ${_map%%.*}"
 }
 # media_follow -> a line at each change of any player: a track, a pause, a player that came or went. It runs until
 # its reader is gone and it writes again, so who starts it keeps its pid and ends it (bar_media_watch)
@@ -116,22 +151,24 @@ media_title() {   # the section's line: what plays, or why nothing shows
     _mts=playing; case $_mtl in *"${TAB}Paused${TAB}"*) _mts=paused ;; esac
     printf '%s\n' "$(panel_col media)$_mts $PANEL_SEP $(printf '%s' "$_mtl" | cut -f3 | cut_chars 44)"   # a title is a player's words: printed as they are, never read by echo
 }
-# every player (v0.176): the one the bar shows first, what plays a look-only row with its player a column and the dot
-# while it plays, then the one of play and pause that changes it, next, previous and stop; then each other player,
-# newest to start first, under their own heading: its look-only row and its own play or pause, by its name
+# Every visible control keeps the owner discovered for its row, including the primary player.
 panel_rows_media() {
     _mra=$(media_list | media_order); _mrl=$(printf '%s\n' "$_mra" | media_pick)
+    [ -n "$_mrl" ] || _mrl=$(printf '%s\n' "$_mra" | head -n 1)
     [ -n "$_mrl" ] || { printf -- '-\t%s\tshow\n' "$(media_why)"; return 0; }
     printf '%s\n' "$_mrl" | media_rows_of bar
-    printf -- '-\tnext\tnext\n-\tprevious\tprevious\n-\tstop\tstop\n'
     printf '%s\n' "$_mra" | while IFS= read -r _mro; do [ "$_mro" = "$_mrl" ] || [ -z "$_mro" ] || printf '%s\n' "$_mro" | media_rows_of player; done
 }
-media_rows_of() {   # media_rows_of bar|player; stdin: one player's line -> its two rows: a look-only one, then its play or pause; the bar's acts on the player in use, another's by its name
-    IFS="$TAB" read -r _mrn _mrs _mrt || return 0
+media_rows_of() {
+    IFS="$TAB" read -r _mrn _mrs _mrt _mri _mrc || return 0
     _mrt=$(printf '%s' "$_mrt" | cut_chars 44); _mrp=$(printf '%s' "${_mrn%%.*}" | cut_chars 14)
     _mrd=-; _mrw=play; [ "$_mrs" != Playing ] || { _mrd=$PANEL_DOT; _mrw=pause; }
-    if [ "$1" = bar ]; then printf '%s\t%s\tshow\t|%s\n-\t%s\t%s\n' "$_mrd" "$_mrt" "$_mrp" "$_mrw" "$_mrw"
-    else printf '%s\t%s\tshow\tother players|%s||%s\n-\t%s\tplayer %s to=%s\tother players\n' "$_mrd" "$_mrt" "$_mrp" "$_mrn" "$_mrw" "$_mrn" "$_mrw"; fi   # the name tells two players with one title apart
+    _mrlabel=$(printf '%s' "$_mrn / $_mrt" | tr '|' '/')
+    _mrg=''; [ "$1" = bar ] || _mrg='other players'
+    printf '%s\t%s\tshow\t%s|%s||%s\n' "$_mrd" "$_mrt" "$_mrg" "$_mrp" "$_mri"
+    for _mro in "$_mrw" next previous stop; do
+        case ,$_mrc, in *",$_mro,"*) printf -- '-\t%s\tplayer %s to=%s\t%s|%s\n' "$_mro" "$_mri" "$_mro" "$_mrg" "$_mrlabel" ;; esac
+    done
 }
 layout_media() {   # layout_media [ACTION] -- spark-shell desktop media: what plays, or a step of MEDIA_ACTIONS
     [ "$OS" != Darwin ] || refuse "not on macOS, which has its own media keys"
