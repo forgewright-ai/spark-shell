@@ -38,6 +38,7 @@ def wait_for(check, message, seconds=10):
 
 
 def inside():
+    print('native VPN proof: isolated fixture starting', flush=True)
     assert Path('/tmp/repo/test/vpn_tunnel_proof.py').resolve() == Path(__file__).resolve()
     assert os.readlink('/proc/self/ns/net') != os.environ['SPARK_PROOF_PARENT_NET']
     assert any(' /etc ' in line and ' - tmpfs ' in line for line in Path('/proc/self/mountinfo').read_text().splitlines())
@@ -48,12 +49,11 @@ def inside():
     Path('/run/dbus').mkdir()
     Path('/var/tmp').mkdir(mode=0o1777)
     Path('/etc/NetworkManager/system-connections').mkdir(parents=True, mode=0o700)
-    plugins = Path('/etc/NetworkManager/VPN')
-    plugins.mkdir()
+    plugins = Path('/usr/lib/NetworkManager/VPN')
     # System files outside this user namespace have an unmapped owner. Copy
     # only the installed descriptor into the fixture so NM's ownership check
     # can accept it; the native plugin executable remains read-only.
-    descriptor = Path('/usr/lib/NetworkManager/VPN/nm-openvpn-service.name').read_text()
+    descriptor = Path('/tmp/native-vpn-plugin.name').read_text()
     program = next(line.removeprefix('program=') for line in descriptor.splitlines() if line.startswith('program='))
     wrapper = work/'openvpn-service'
     # setgroups is intentionally forbidden in an unprivileged user namespace.
@@ -97,6 +97,7 @@ def inside():
             result = subprocess.run(['nmcli', '-t', '-f', 'RUNNING', 'general'], capture_output=True, timeout=2)
             return result.stdout.strip() == b'running'
         wait_for(ready, 'private native manager did not start')
+        print('native VPN proof: isolated manager ready', flush=True)
         import dbus
         from dbus.mainloop.glib import DBusGMainLoop, threads_init
         from gi.repository import GLib
@@ -163,6 +164,7 @@ def inside():
         client_key = peer_key = b''
         sys.path.insert(0, str(REPO/'test'))
         from vpn_mcp_native import exercise
+        print('native VPN proof: WireGuard MCP lifecycle', flush=True)
         mcp_checks = exercise(REPO, native, wg_path,
             lambda: run('ping', '-n', '-I', 'arc-wg', '-c', '1', '-W', '3', '198.18.0.1'))
         assert native.connect(selected(wg_path))['status'] == 'succeeded'
@@ -175,6 +177,7 @@ def inside():
         run('ping', '-n', '-I', 'arc-wg', '-c', '1', '-W', '3', '198.18.0.1')
         native.disconnect(selected(wg_path))
         native.remove(selected(wg_path))
+        print('PASS: WireGuard native traffic and recovery', flush=True)
         run('ip', '-n', 'peer', 'link', 'delete', 'arc-wg-peer')
         # Native OpenSSL creates a private CA and distinct client/server keys.
         (work/'openssl.cnf').write_text('[req]\ndistinguished_name=dn\n[dn]\n')
@@ -213,12 +216,57 @@ def inside():
         run('ping', '-n', '-I', 'arc-ovpn', '-c', '1', '-W', '3', '198.18.0.1')
         native.disconnect(selected(ovpn_path))
         native.remove(selected(ovpn_path))
+        print('PASS: OpenVPN native traffic and recovery', flush=True)
+        # An encrypted client key requires an actual native agent request.
+        # Generate the passphrase here; OpenSSL receives it only through stdin.
+        import base64
+        from vpn_agent import agent
+        passphrase = base64.b64encode(os.urandom(24)).decode()
+        generated_credentials.append(passphrase)
+        run('openssl', 'pkcs8', '-topk8', '-v2', 'aes-256-cbc', '-in', str(work/'client.key'),
+            '-out', str(work/'client-encrypted.key'), '-passout', 'stdin', data=(passphrase+'\n').encode())
+        ovpn['connection']['uuid'] = str(uuid.uuid4())
+        ovpn['vpn']['data']['key'] = str(work/'client-encrypted.key')
+        ovpn['vpn']['data']['cert-pass-flags'] = '2'
+        private_path = add(ovpn)
+        private_target = selected(private_path)
+        with agent(native, private_target, {'password': '', 'certificate_password': passphrase}) as credentials:
+            original_get = credentials.get
+            def credential_request(*arguments):
+                try:
+                    return original_get(*arguments)
+                except vpn.Refused as error:
+                    # Domain refusals contain only fixed messages; values and
+                    # native server messages never enter fixture diagnostics.
+                    print('native credential refusal: ' + str(error), flush=True)
+                    version, current = native.profile(private_path)
+                    print('native credential revision delta: ' + str(version - credentials.target['version'])
+                          + '; public settings unchanged: ' + str(vpn.settings_digest(current) == credentials.target['digest']), flush=True)
+                    raise
+            credentials.get = credential_request
+            try:
+                assert native.connect(private_target, credentials=credentials)['status'] == 'succeeded'
+            finally:
+                version, current = native.profile(private_path)
+                print('native authenticated revision delta: ' + str(version - credentials.target['version'])
+                      + '; public settings unchanged: ' + str(vpn.settings_digest(current) == credentials.target['digest']), flush=True)
+            assert credentials.supplied, 'the installed native plugin did not request its private credential'
+            run('ping', '-n', '-I', 'arc-ovpn', '-c', '1', '-W', '3', '198.18.0.1')
+        assert credentials.closed and not credentials._values
+        private_settings = native.profile(private_path)[1]
+        assert 'secrets' not in private_settings['vpn']
+        native.disconnect(selected(private_path))
+        from vpn_mcp_native import credentials as credential_mcp
+        mcp_checks += credential_mcp(REPO, native, private_path, passphrase,
+            lambda: run('ping', '-n', '-I', 'arc-ovpn', '-c', '1', '-W', '3', '198.18.0.1'))
+        native.remove(selected(private_path))
         assert str(native.get(vpn.ROOT, vpn.NM, 'PrimaryConnection')) == base_active
         run('ping', '-n', '-c', '1', '-W', '2', '192.0.2.1')
         assert not native.snapshot()
         print(json.dumps({'result': 'passed', 'simulated': True, 'separate_peer_namespace': True,
             'checks': ['WireGuard authenticated peer traffic', 'OpenVPN TLS authenticated peer traffic',
-                       'guarded reconnect for both protocols', 'exact profile removal', 'base connectivity preserved'] + mcp_checks}))
+                       'guarded reconnect for both protocols', 'exact profile removal', 'base connectivity preserved',
+                       'private native credential agent and encrypted client key'] + mcp_checks}))
     finally:
         if observer:
             observer.close()
@@ -242,6 +290,13 @@ def inside():
                                          if len(line) >= 40 and not line.startswith('-'))
         if any(secret in diagnostic for secret in generated_credentials):
             raise AssertionError('a generated fixture credential appeared in native diagnostics') from None
+        if sys.exc_info()[0] is not None:
+            # Fixed categories only: no plugin message, profile metadata or
+            # secret-bearing native diagnostic is copied into test output.
+            categories = ('setgroups', 'setuid', 'uid for user', 'permission denied',
+                'tls error', 'verify error', 'auth_failed', 'service-start-failed',
+                'connect-failed', 'connection-failed', 'invalid option', 'cannot open')
+            print(json.dumps({'native_failure_categories': [key for key in categories if key in diagnostic.lower()]}))
 
 
 def main():
@@ -254,14 +309,27 @@ def main():
             '--cap-add', 'CAP_SYS_ADMIN', '--cap-add', 'CAP_NET_RAW',
             '--die-with-parent', '--ro-bind', '/', '/', '--tmpfs', '/run', '--tmpfs', '/etc', '--tmpfs', '/var', '--tmpfs', '/tmp',
             '--proc', '/proc', '--dev', '/dev', '--dev-bind', '/dev/net/tun', '/dev/net/tun',
+            '--ro-bind', '/usr/lib/NetworkManager/VPN/nm-openvpn-service.name', '/tmp/native-vpn-plugin.name',
+            '--tmpfs', '/usr/lib/NetworkManager/VPN',
             '--bind', temp, '/tmp/work', '--ro-bind', str(REPO), '/tmp/repo', '--chdir', '/tmp/work',
             '--setenv', 'SPARK_PROOF_PARENT_NET', os.readlink('/proc/self/ns/net'),
             '--setenv', 'TMPDIR', '/tmp/work', '--setenv', 'PATH', os.environ['PATH'] + ':/usr/sbin:/sbin']
         if Path('/etc/alternatives').is_dir():
             command += ['--ro-bind', '/etc/alternatives', '/etc/alternatives']
         command += ['--', 'python3', '-B', '-I', '/tmp/repo/test/vpn_tunnel_proof.py', '--inside']
-        return subprocess.run(command, timeout=150).returncode
+        result = subprocess.run(command, timeout=150)
+        if result.returncode:
+            print('native VPN namespace exited with status ' + str(result.returncode), file=sys.stderr)
+        return result.returncode
 
 
 if __name__ == '__main__':
-    sys.exit(main())
+    try:
+        sys.exit(main())
+    except Exception as error:
+        # dbus.service can install a logging exception hook. Credential-safe
+        # production logging must not hide the fixture's failing source line.
+        import traceback
+        traceback.print_tb(error.__traceback__)
+        print('native VPN proof failed: ' + type(error).__name__, file=sys.stderr)
+        raise SystemExit(1) from None

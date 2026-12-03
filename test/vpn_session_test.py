@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 import tempfile
 import unittest
+from contextlib import contextmanager
 from types import SimpleNamespace
 from unittest.mock import patch
 
@@ -276,6 +277,32 @@ class Session(unittest.TestCase):
             with self.assertRaises(vpn.Refused):
                 normalize('vpn_openvpn_endpoint', {'profile': selected, 'host': host, 'port': 1194, 'transport': 'udp'})
         self.assertEqual(self.native.mutations, [])
+
+    def test_private_authentication_uses_the_same_connection_operation_and_revokes_input(self):
+        selected = self.call('list')[1]['id']
+        values = {'password': 'synthetic-private-input', 'certificate_password': ''}
+        request = normalize('vpn_authenticate', {'profile': selected, **values})
+        grant = object()
+        closed = []
+        @contextmanager
+        def scoped(native, target, supplied):
+            self.assertIs(native, self.native)
+            self.assertEqual(target, selected)
+            self.assertEqual(supplied, values)
+            try:
+                yield grant
+            finally:
+                closed.append(True)
+        with patch('vpn_agent.agent', scoped), patch.object(self.native, 'connect',
+                side_effect=vpn.Refused('native authentication refused', 'unconfirmed')) as connect:
+            with self.assertRaises(vpn.Refused):
+                self.executor.dispatch(request, lambda: False)
+        connect.assert_called_once_with(selected, credentials=grant)
+        self.assertEqual(request['value'], {})
+        self.assertEqual(closed, [True])
+        self.assertEqual(self.native.deadline, float('inf'))
+        for field in values:
+            self.assertEqual(schema('vpn_authenticate')['properties'][field]['format'], 'password')
 
     def test_model_contract_rejects_protocol_mismatch_before_mutation(self):
         selected = self.call('list')[0]['id']

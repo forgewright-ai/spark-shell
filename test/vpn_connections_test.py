@@ -97,6 +97,99 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(self.native.mutations[-1], (vpn.ROOT, 'ActivateConnection', ('/profile/0', '/', '/')))
         self.assertEqual(self.native.activations[0]['path'], '/active/base')
 
+    def private_activation(self, extra_edit=False):
+        from vpn_agent import Credentials
+        entry = self.native.entries['/profile/1']
+        entry['settings']['vpn']['data']['password-flags'] = '2'
+        selected = self.selected(1)
+        grant = Credentials(self.native, selected, {'password': 'synthetic-private-password', 'certificate_password': ''})
+        original = self.native.call
+        sent = []
+        def native_call(path, interface, method, *args):
+            if method == 'ActivateConnection':
+                self.assertTrue(grant.armed, 'only the final native dispatch arms the grant')
+            result = original(path, interface, method, *args)
+            if method == 'ActivateConnection':
+                public = self.native.profile('/profile/1')[1]
+                secret = grant.get(self.native.owner, public, '/profile/1', 'vpn', [], 5)
+                grant.deliver(secret, lambda value: sent.append(dict(value)))
+                entry['version'] += 1 + int(extra_edit)
+            return result
+        with patch.object(self.native, 'call', native_call):
+            result = self.native.connect(selected, credentials=grant)
+        self.assertEqual(sent, [{'password': 'synthetic-private-password'}])
+        self.assertTrue(grant.delivered)
+        grant.close()
+        return result
+
+    def test_private_activation_accounts_only_for_its_delivered_native_secret_update(self):
+        result = self.private_activation()
+        self.assertEqual(result['status'], 'succeeded')
+        self.assertEqual(self.native.restore_connection(result['recovery'])['status'], 'succeeded')
+
+    def test_an_extra_secret_edit_cannot_become_private_activation_recovery_state(self):
+        with self.assertRaisesRegex(vpn.Refused, 'profile changed'):
+            self.private_activation(extra_edit=True)
+        self.assertEqual([call[1] for call in self.native.mutations], ['ActivateConnection'])
+
+    def test_private_reply_is_recoverable_after_interruption_and_provider_restart(self):
+        from vpn_connections import load
+        class Interrupted(BaseException):
+            pass
+        wait = self.native.wait_connected
+        def interrupted(*args, **kwargs):
+            wait(*args, **kwargs)
+            raise Interrupted()
+        with patch.object(self.native, 'wait_connected', interrupted), self.assertRaises(Interrupted):
+            self.private_activation()
+        file = next(vpn.receipts().glob('*.json'))
+        token = 'vpn-connection:' + file.stem
+        record = load(vpn.receipts(), token)
+        self.assertEqual(record['phase'], 'connecting')
+        self.assertTrue(record['credential_reply'])
+        self.assertNotIn('synthetic-private-password', file.read_text())
+        self.native.observer.close()
+        self.native.observer = vpn.Lifetime(self.native, 'd'*32)
+        self.addCleanup(self.native.observer.close)
+        self.assertTrue(self.native.connection_recovery_available(record))
+        # Neither missing delivery evidence nor an additional secret-only edit
+        # can explain the authenticated activation's second native revision.
+        for changed in (False, True):
+            uncertain = dict(record)
+            if changed:
+                self.native.entries['/profile/1']['version'] += 1
+            else:
+                uncertain.pop('credential_reply')
+            self.assertFalse(self.native.connection_recovery_available(uncertain))
+            if changed:
+                self.native.entries['/profile/1']['version'] -= 1
+        self.assertEqual(self.native.restore_connection(token)['status'], 'succeeded')
+        self.assertEqual([call[1] for call in self.native.mutations], ['ActivateConnection', 'DeactivateConnection'])
+
+    def test_a_credential_grant_for_another_profile_refuses_before_native_dispatch(self):
+        from vpn_agent import Credentials
+        self.native.entries['/profile/1']['settings']['vpn']['data']['password-flags'] = '2'
+        grant = Credentials(self.native, self.selected(1), {'password': 'synthetic-private-password', 'certificate_password': ''})
+        with self.assertRaisesRegex(vpn.Refused, 'credential target'):
+            self.native.connect(self.selected(0), credentials=grant)
+        self.assertFalse(grant.armed)
+        self.assertEqual(self.native.mutations, [])
+
+    def test_rejected_private_authentication_can_recover_its_pending_activation(self):
+        from vpn_connections import load
+        def reject(activation):
+            self.native.activations[-1]['state'] = 1
+            raise vpn.Refused('authentication rejected', 'unconfirmed')
+        with patch.object(self.native, 'ip_configuration', reject), self.assertRaises(vpn.Refused) as caught:
+            self.private_activation()
+        token = caught.exception.recovery
+        record = load(vpn.receipts(), token)
+        self.assertTrue(record['credential_reply'])
+        self.assertTrue(self.native.connection_recovery_available(record))
+        self.assertEqual(self.native.restore_connection(token)['status'], 'succeeded')
+        self.assertEqual(self.native.activations,
+            [{'path': '/active/base', 'profile': '/profile/base', 'state': 2, 'devices': ['/device/base']}])
+
     def test_disconnection_leaves_a_later_activation_of_the_same_profile_alone(self):
         self.native.connect(self.selected())
         selected = self.selected()

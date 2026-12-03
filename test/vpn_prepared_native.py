@@ -28,9 +28,9 @@ def exercise(repo, native, protocol, source, content, form=None, private_values=
     client.private_values = private_values
     try:
         tools = client.request('tools/list')['result']['tools']
-        assert len(tools) == 16
+        assert len(tools) == 17
         assert {tool['name'] for tool in tools if tool['_meta'].get('spark-shell/person')} == {
-            'vpn_prepare_import', 'vpn_prepare_wireguard', 'vpn_prepare_openvpn', 'vpn_import_create', 'vpn_import_cancel'}
+            'vpn_prepare_import', 'vpn_prepare_wireguard', 'vpn_prepare_openvpn', 'vpn_import_create', 'vpn_import_cancel', 'vpn_authenticate'}
         denied = client.call(tool, arguments, approve=False)
         assert 'authorization' in denied['error']['message']
         prepared = client.call(tool, arguments)['result']['structuredContent']

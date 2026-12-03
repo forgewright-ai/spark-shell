@@ -27,7 +27,7 @@ def load(folder, token):
     record = read_receipt(folder, token, "vpn-connection")
     try:
         required = {"version", "action", "phase", "dispatching", "target", "active"}
-        optional = {"activation_lifetime", "base", "activation", "active_profile_version"}
+        optional = {"activation_lifetime", "base", "activation", "active_profile_version", "credential_reply"}
         target = record["target"]
         if (not required <= set(record) or set(record) - required - optional or record["version"] != 1
             or record["action"] not in ("connect", "disconnect", "remove")
@@ -49,6 +49,9 @@ def load(folder, token):
         if record.get("activation_lifetime") is not None and not lifetime(record["activation_lifetime"]):
             raise ValueError()
         if "active_profile_version" in record and (type(record["active_profile_version"]) is not int or record["active_profile_version"] < 1):
+            raise ValueError()
+        if "credential_reply" in record and (record["credential_reply"] is not True
+            or record["action"] != "connect" or target["type"] != "openvpn"):
             raise ValueError()
         if (record["action"] == "connect" and record["active"] and record["active"][0]["path"] != record.get("activation")
             or record["action"] == "remove" and record["active"]
@@ -236,13 +239,15 @@ class Connections(Profiles):
         return observed
 
     @transaction
-    def connect(self, reference, folder=None):
+    def connect(self, reference, folder=None, credentials=None):
         row, active = self.selected_activation(reference)
         if active is not None:
             if active["state"] == 2:
                 return {"status": "succeeded", "receipt": "the selected native VPN is already active"}
             raise Refused("the selected VPN activation is still changing; refresh its status")
         target = self.binding(row)
+        if credentials is not None and (credentials.closed or credentials.target != target):
+            raise Refused('the VPN activation differs from the authorized credential target')
         _, settings = self.profile_matches(target, unchanged=True)
         base = self.base_connection()
         self.available_interface(settings)
@@ -257,25 +262,36 @@ class Connections(Profiles):
         self.available_interface(settings)
         self.selected(reference, mutable=True)
         self.profile_matches(target, unchanged=True)
+        if credentials is not None:
+            credentials.recovery = self.recovery
+            credentials.arm(target)
         activation = str(self.call(ROOT, NM, "ActivateConnection", self.dbus.ObjectPath(row["path"]),
                                   self.dbus.ObjectPath("/"), self.dbus.ObjectPath(base["path"] if row["type"] == "openvpn" else "/")))
         record["activation"] = activation
         record["activation_lifetime"] = None
         record["phase"] = "connecting"
         save(folder, token, record)
-        active = self.wait_connected(record, folder, token)
+        active = self.wait_connected(record, folder, token, credentials=credentials)
         record["active"] = [active]
-        record["active_profile_version"] = self.activated_profile(target)
+        if credentials is not None and credentials.delivery_complete():
+            record["active_profile_version"] = self.activated_profile(target, credential_reply=True)
+        else:
+            record["active_profile_version"] = self.activated_profile(target)
         self.check()
         record["phase"] = "connected"
         save(folder, token, record)
         return {"status": "succeeded", "receipt": "the native VPN is active with an assigned IP configuration",
                 "peer_reachability": "unconfirmed", "recovery": self.recovery}
 
-    def wait_connected(self, record, folder, token):
+    def wait_connected(self, record, folder, token, credentials=None):
         activation, target = record["activation"], record["target"]
         end = min(self.deadline, time.monotonic() + 35)
         while True:
+            # Persist observed delivery before verifying activation. After a
+            # provider restart, an unexplained second revision is never adopted.
+            if credentials is not None and credentials.delivery_complete() and not record.get("credential_reply"):
+                record["credential_reply"] = True
+                save(folder, token, record)
             self.check()
             candidates = [a for a in self.active() if a["path"] == activation]
             if not candidates:
@@ -304,14 +320,32 @@ class Connections(Profiles):
         if (list(self.observer.version(activation)) != record["activation_lifetime"] or
             [a for a in self.active() if a["path"] == activation] != [active]):
             raise Refused("the native VPN activation changed during verification", "unconfirmed")
+        if credentials is not None and credentials.delivery_complete() and not record.get("credential_reply"):
+            record["credential_reply"] = True
+            save(folder, token, record)
         return active
 
-    def activated_profile(self, target):
+    def activated_profile(self, target, credential_reply=False):
         # NM refreshes the applied connection's native secrets once during a
         # successful activation, even when their values did not change. Permit
         # exactly that revision, with every public setting still unchanged.
+        # A reply from our scoped agent adds one native secret-cache update.
         # Extra edits, including secret-only edits, cannot become an undo baseline.
-        return self.profile_matches({**target, "version": target["version"] + 1}, unchanged=True)[0]
+        expected = target['version'] + 1 + int(credential_reply)
+        return self.profile_matches({**target, "version": expected}, unchanged=True)[0]
+
+    def activation_versions(self, record, active):
+        if "active_profile_version" in record:
+            return [record["active_profile_version"]]
+        version = record["target"]["version"]
+        if record.get("credential_reply"):
+            # The acknowledged agent reply explains this cache revision even
+            # while authentication is pending or being rejected by the plugin.
+            return [version + 2]
+        versions = [version]
+        if active["state"] == 2 and any(values["addresses"] for values in self.ip_configuration(active["path"]).values()):
+            versions.append(version + 1)
+        return versions
 
     def reconnect(self, record, folder, token):
         target = {**record["target"], "version": record.get("active_profile_version", record["target"]["version"])}
@@ -385,10 +419,7 @@ class Connections(Profiles):
         if active is not None:
             if record["phase"] == "recovered":
                 raise Refused("this VPN recovery receipt was already used; refresh its current state")
-            versions = [record["active_profile_version"]] if "active_profile_version" in record else [target["version"]]
-            if ("active_profile_version" not in record and active["state"] == 2
-                and any(values["addresses"] for values in self.ip_configuration(path).values())):
-                versions.append(target["version"] + 1)
+            versions = self.activation_versions(record, active)
             if active["profile"] != target["path"] or version not in versions:
                 raise Refused("the native VPN profile changed; recovery preserves its activation")
             observed = list(self.observer.version(path))
@@ -441,10 +472,7 @@ class Connections(Profiles):
         active = next((a for a in self.active() if a["path"] == path), None)
         if active is None:
             return True  # Idempotent verification closes a lost recovery result.
-        versions = [record["active_profile_version"]] if "active_profile_version" in record else [target["version"]]
-        if ("active_profile_version" not in record and active["state"] == 2
-            and any(values["addresses"] for values in self.ip_configuration(path).values())):
-            versions.append(target["version"] + 1)
+        versions = self.activation_versions(record, active)
         observed, previous = list(self.observer.version(path)), record.get("activation_lifetime")
         return (active["profile"] == target["path"] and version in versions and
                 not (previous and observed[0] == previous[0] and observed != previous or previous is None and observed[1] > 1) and

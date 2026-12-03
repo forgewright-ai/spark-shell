@@ -343,7 +343,7 @@ def serve_native(executor, folder, parent, domain):
                         return bool(select.select([conn], [], [], 0)[0])
                     value = None
                     try:
-                        value = receive(conn, 4096)
+                        value = receive(conn, 8192 if domain == "vpn" else 4096)
                         result = executor.dispatch(value, cancelled)
                     except (WifiRefused, NetworkRefused) as exc:
                         result = {"status": exc.status, "receipt": str(exc)}

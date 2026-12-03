@@ -6354,6 +6354,7 @@ impl App {
             "bt_power" => "adapter",
             "vpn_restore" => "receipt",
             "vpn_connect"
+            | "vpn_authenticate"
             | "vpn_disconnect"
             | "vpn_remove"
             | "vpn_wireguard_endpoint"
@@ -6395,6 +6396,7 @@ impl App {
             "wifi_connect" | "wifi_disconnect" | "wifi_forget" => Some("network"),
             "vpn_restore" => Some("VPN recovery"),
             "vpn_connect"
+            | "vpn_authenticate"
             | "vpn_disconnect"
             | "vpn_remove"
             | "vpn_wireguard_endpoint"

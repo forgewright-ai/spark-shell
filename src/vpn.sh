@@ -35,6 +35,8 @@ provide_vpn_rows() {
             tool:(if .mutable then {name:(if (.active|length)>0 then "vpn_disconnect" else "vpn_connect" end), arguments:{profile:.id}} else null end),
             more:(if .mutable and (.active|length)==0 then
                 [{name:"vpn_remove", arguments:{profile:.id}, said:"remove saved profile"}]
+                + (if .type=="openvpn" then [{name:"vpn_authenticate",arguments:{profile:.id},
+                    ask:["password","certificate_password"],said:"connect with private credentials"}] else [] end)
                 + (if .type=="wireguard" then [.peers[] | select(.public_key!="unavailable") |
                     {name:"vpn_wireguard_endpoint", arguments:{profile:$profile.id,peer:.public_key}, ask:["host","port"], said:("peer endpoint " + .endpoint)}]
                    else [{name:"vpn_openvpn_endpoint", arguments:{profile:.id,transport:.transport}, ask:["host","port"], said:("server " + .endpoint)}] end)
@@ -70,6 +72,7 @@ provide_vpn_call() {   # ID TOOL ARGUMENTS; the caller already consumed one exac
         provide_refuse "$1" 'the complete VPN request was refused'; return 0
     fi
     vpn_request < "$TMP/vpn.request" > "$TMP/vpn.result" || :
+    rm -f "$TMP/vpn.request"
     if ! jq -e 'type=="object" and (.status|IN("succeeded","failed","cancelled","partial","unconfirmed")) and (.receipt|type=="string")' "$TMP/vpn.result" >/dev/null 2>&1; then
         provide_refuse "$1" 'the native VPN result could not be confirmed; refresh its state' unconfirmed; return 0
     fi

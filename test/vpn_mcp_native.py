@@ -78,7 +78,7 @@ def exercise(repo, native, path, traffic):
     client = Client(repo)
     try:
         tools = client.request('tools/list')['result']['tools']
-        assert len(tools) == 16 and all(tool['_meta'].get('spark-shell/approval') or
+        assert len(tools) == 17 and all(tool['_meta'].get('spark-shell/approval') or
             tool['_meta'].get('spark-shell/person') for tool in tools)
         rows = client.rows()
         assert len(rows) == 1 and rows[0]['tool']['name'] == 'vpn_connect', 'native MCP profile discovery failed'
@@ -162,3 +162,50 @@ def exercise(repo, native, path, traffic):
                 'MCP activation and authenticated traffic', 'MCP activation recovery']
     finally:
         client.close()
+
+
+def credentials(repo, native, path, password, traffic):
+    """Human private input crosses the real provider; model discovery cannot see it."""
+    model = Client(repo, human=False)
+    try:
+        tools = model.request('tools/list')['result']['tools']
+        assert 'vpn_authenticate' not in {tool['name'] for tool in tools}
+        selected = next(row['tool']['arguments']['profile'] for row in model.rows() if row['tool'])
+        denied = model.call('vpn_authenticate', {'profile': selected, 'password': '',
+            'certificate_password': 'synthetic-refused-credential'}, approve=False)
+        assert 'authorization' in denied['error']['message']
+        assert not any(a['profile'] == path for a in native.active())
+    finally:
+        model.close()
+    human = Client(repo)
+    wrong = 'synthetic-rejected-certificate-password'
+    human.private_values = password, wrong
+    try:
+        tool = next(tool for tool in human.request('tools/list')['result']['tools'] if tool['name'] == 'vpn_authenticate')
+        assert tool['_meta']['spark-shell/person'] and tool['_meta']['spark-shell/approval']
+        assert all(tool['inputSchema']['properties'][field]['format'] == 'password'
+                   for field in ('password', 'certificate_password'))
+        for secret, success in ((wrong, False), (password, True)):
+            selected = next(row['tool']['arguments']['profile'] for row in human.rows()
+                            if (row.get('tool') or {}).get('name') == 'vpn_connect')
+            response = human.call('vpn_authenticate', {'profile': selected, 'password': '',
+                'certificate_password': secret})['result']['structuredContent']
+            assert (response['status'] == 'succeeded') == success, 'private native authentication outcome differs'
+            if success:
+                traffic()
+                undo = response['undo']
+                assert human.call(undo['name'], undo['arguments'])['result']['structuredContent']['status'] == 'succeeded'
+            else:
+                assert response['status'] in ('failed', 'unconfirmed')
+                assert 'undo' in response, 'failed private activation lost its recovery receipt'
+                undo = response['undo']
+                recovered = human.call(undo['name'], undo['arguments'])['result']['structuredContent']
+                assert recovered['status'] == 'succeeded', 'rejected authentication recovery was not confirmed'
+            assert not any(a['profile'] == path for a in native.active())
+        for file in (Path(os.environ['XDG_STATE_HOME'])/'spark-shell/vpn').glob('*.json'):
+            assert all(secret not in file.read_text() for secret in human.private_values)
+        return ['human-only private MCP discovery', 'MCP credential authorization denial',
+                'rejected credential and fresh human retry', 'private MCP authentication and traffic',
+                'private activation guarded recovery', 'credential-free MCP replies and recovery receipts']
+    finally:
+        human.close()

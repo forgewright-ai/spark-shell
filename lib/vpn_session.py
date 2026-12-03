@@ -2,7 +2,8 @@
 """Provider-owned native VPN observation and bounded public operations.
 
 The host authorizes a complete tool call before sending it here. This transport
-has no command, arbitrary D-Bus method, privileged fallback or secret argument.
+has no command, arbitrary D-Bus method or privileged fallback. Credential
+forms come only from the separately authorized human host operation.
 It exists only while its provider lives, using the established network session.
 """
 import json
@@ -33,7 +34,7 @@ class Executor:
         if not isinstance(value, dict) or set(value) != {"action", "target", "value"}:
             raise Refused("invalid VPN operation")
         action, target, settings = value["action"], value["target"], value["value"]
-        if action not in ("list", "recoveries", "show", "connect", "disconnect", "remove", "endpoint", "dns", "address", "route", "routing", "allowed-ips", "restore",
+        if action not in ("list", "recoveries", "show", "connect", "authenticate", "disconnect", "remove", "endpoint", "dns", "address", "route", "routing", "allowed-ips", "restore",
                           "prepare-import", "prepare-wireguard", "prepare-openvpn", "import-create", "import-cancel"):
             raise Refused("invalid VPN operation")
         if action in ("list", "prepare-import", "prepare-wireguard", "prepare-openvpn"):
@@ -50,7 +51,7 @@ class Executor:
                 raise Refused("choose an exact VPN recovery receipt")
         elif not isinstance(target, str) or not re.fullmatch(r"vpn:" + self.lifetime.locator + r":[0-9a-f]{64}", target):
             raise Refused("select a profile from this live VPN session")
-        if action not in ("endpoint", "dns", "address", "route", "routing", "allowed-ips", "prepare-import", "prepare-wireguard", "prepare-openvpn") and settings is not None:
+        if action not in ("endpoint", "dns", "address", "route", "routing", "allowed-ips", "authenticate", "prepare-import", "prepare-wireguard", "prepare-openvpn") and settings is not None:
             raise Refused("this VPN operation takes no settings or credentials")
         self.native.cancelled, self.native.deadline = cancelled, time.monotonic() + 40
         try:
@@ -62,6 +63,10 @@ class Executor:
                 return discover(self.native, after=target or "")
             if action == "show":
                 return self.native.selected(target)
+            if action == "authenticate":
+                from vpn_agent import agent
+                with agent(self.native, target, settings) as credentials:
+                    return self.native.connect(target, credentials=credentials)
             if action == "prepare-import":
                 return self.imports.prepare(settings)
             if action in ("prepare-wireguard", "prepare-openvpn"):
@@ -78,6 +83,8 @@ class Executor:
             return {"connect": self.native.connect, "disconnect": self.native.disconnect,
                     "remove": self.native.remove}[action](target)
         finally:
+            if action == "authenticate" and isinstance(settings, dict):
+                settings.clear()
             self.native.cancelled, self.native.deadline = lambda: False, float("inf")
 
 
@@ -96,8 +103,8 @@ def main(argv):
         return 0
     if len(argv) != 1 or argv[0] != "call":
         raise Refused("VPN takes a provider session and one structured operation")
-    data = sys.stdin.buffer.read(4097)
-    if len(data) > 4096:
+    data = sys.stdin.buffer.read(8193)
+    if len(data) > 8192:
         raise Refused("the VPN request is too large")
     value = json.loads(data)
     # References carry the observer locator; discovery and recovery use the

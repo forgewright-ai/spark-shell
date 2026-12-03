@@ -230,6 +230,7 @@ jobs:
           python3 -I test/vpn_test.py
           python3 -I test/vpn_ip_test.py
           python3 -I test/vpn_connections_test.py
+          python3 -I test/vpn_agent_test.py
           python3 -I test/vpn_session_test.py
           python3 -I test/vpn_import_test.py
           python3 -I test/vpn_creation_test.py

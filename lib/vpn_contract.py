@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Public VPN tool schemas and whole-request validation shared by CLI and MCP."""
+"""VPN tool schemas and whole-request validation shared by CLI and MCP.
+
+Credential forms are human-only host operations, excluded from model discovery.
+"""
 import copy
 import json
 import re
@@ -39,6 +42,7 @@ IMPORT_OUTPUT = {"prepared": {"type": "string", "minLength": 78, "maxLength": 78
 NAME = {"type": "string", "minLength": 1, "maxLength": 80}
 FILE = {"type": "string", "format": "path", "minLength": 1, "maxLength": 1024}
 KEY = {"type": "string", "format": "password", "minLength": 0, "maxLength": 44}
+PASSWORD = {"type": "string", "format": "password", "minLength": 0, "maxLength": 1024}
 FAMILY = {"type": "string", "enum": ["ipv4", "ipv6"]}
 IP_LIST = {"type": "string", "minLength": 1, "maxLength": 1024, "description": "Comma-separated addresses with prefixes, or none"}
 GATEWAY = {"type": "string", "minLength": 1, "maxLength": 64, "description": "IP gateway, or none"}
@@ -82,6 +86,9 @@ FIELDS = {
     "vpn_import_create": {"prepared": PREPARED},
     "vpn_import_cancel": {"prepared": PREPARED},
     "vpn_connect": {"profile": PROFILE},
+    "vpn_authenticate": {"profile": PROFILE,
+        "password": {**PASSWORD, "description": "VPN password; leave empty when only the certificate needs unlocking"},
+        "certificate_password": {**PASSWORD, "description": "Private-key password; leave empty when the key is not encrypted"}},
     "vpn_disconnect": {"profile": PROFILE},
     "vpn_remove": {"profile": PROFILE},
     "vpn_restore": {"receipt": RECEIPT},
@@ -128,7 +135,9 @@ def normalize(tool, arguments):
     field_value(schema(tool), arguments)
     action, settings = tool.removeprefix("vpn_"), None
     target = arguments.get("profile", arguments.get("receipt"))
-    if action == "address":
+    if action == "authenticate":
+        settings = {key: value for key, value in arguments.items() if key != "profile"}
+    elif action == "address":
         settings = validate("openvpn", action, {"family": 4 if arguments["family"] == "ipv4" else 6,
             "method": arguments["method"], "addresses": [] if arguments["addresses"] == "none" else arguments["addresses"].split(","),
             "gateway": "" if arguments["gateway"] == "none" else arguments["gateway"]})
@@ -169,8 +178,8 @@ def main(argv):
     if argv[0] == "output":
         print(json.dumps(IMPORT_OUTPUT if argv[1] in ("vpn_prepare_import", "vpn_prepare_wireguard", "vpn_prepare_openvpn") else {}))
         return 0
-    data = sys.stdin.buffer.read(4097)
-    if len(data) > 4096:
+    data = sys.stdin.buffer.read(8193)
+    if len(data) > 8192:
         raise Refused("the VPN request is too large")
     result = normalize(argv[1], json.loads(data))
     if argv[0] == "call":

@@ -3922,6 +3922,59 @@ fn native_optional_vpn_keys_can_be_left_empty_without_relaxing_required_input() 
 }
 
 #[test]
+fn private_vpn_authentication_preserves_the_selected_profile_through_secure_entry() {
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().parent().unwrap();
+    let output = std::process::Command::new("sh")
+        .args(["-c", ". \"$REPO/src/rows.sh\"; tool_json vpn_authenticate"])
+        .env("REPO", repo)
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let tool: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(tool["_meta"]["spark-shell/person"], json!(true));
+    let first = format!("vpn:{}:{}", "a".repeat(32), "b".repeat(64));
+    let second = format!("vpn:{}:{}", "a".repeat(32), "c".repeat(64));
+    let rows = json!({"title":"vpn","rows":[
+        {"id":first,"text":"Office","more":[{"name":"vpn_authenticate","arguments":{"profile":first},"ask":["password","certificate_password"]}]},
+        {"id":second,"text":"Office","more":[{"name":"vpn_authenticate","arguments":{"profile":second},"ask":["password","certificate_password"]}]}
+    ]});
+    let (mut app, rx, tx) = app_with(&["vpn"]);
+    app.servers.push(stub(
+        0,
+        "vpn",
+        section_stub("vpn", json!([tool]), rows, 0, |_, _| panic!("private input cannot authorize execution")),
+        tx,
+    ));
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+    let call = spark_dialog::model::call(&json!({"name":"vpn_authenticate","arguments":{"profile":second},
+        "ask":["password","certificate_password"]}))
+    .unwrap();
+    app.run(spark_dialog::app::Step {
+        contract: None,
+        prov: 0,
+        call,
+        who: spark_dialog::app::Who::Person,
+        line: "authenticate VPN".into(),
+        typed: false,
+    });
+    assert!(matches!(&app.mode, Mode::Ask { field, masked:true, .. } if field == "password"));
+    app.keypad.shown = true;
+    app.pad_press(spark_dialog::keypad::Press::Enter);
+    assert!(matches!(&app.mode, Mode::Ask { field, masked:true, .. } if field == "certificate_password"));
+    typed(&mut app, "synthetic-private-passphrase");
+    app.enter();
+    let Mode::Confirm(step) = &app.mode else {
+        panic!("private credentials must reach confirmation");
+    };
+    assert_eq!(step.call.arguments["profile"], second);
+    assert_eq!(step.call.arguments["password"], "");
+    assert_eq!(step.call.arguments["certificate_password"], "synthetic-private-passphrase");
+    assert!(!step.line.contains("synthetic-private-passphrase"));
+    assert!(app.running.is_none());
+}
+
+#[test]
 fn workstation_plans_preserve_exact_targets_and_clarify_collisions() {
     for (provider, tool, key, prefix, noun) in [
         ("wifi", "wifi_connect", "name", "wifi-ap:", "network"),
