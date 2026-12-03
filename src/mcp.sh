@@ -250,6 +250,9 @@ provide_resource_files() {   # provide_resource_files ID METHOD URI -- the files
 }
 provide_resource_special() {   # provide_resource_special ID METHOD URI -- one section's own resources: a read of them, or system's running list watched; false when the uri is not one
     case $sec:$2:$3 in
+        vpn:resources/read:spark-shell://vpn/rows/profiles)
+            provide_vpn_rows > "$TMP/vpn.page"
+            rpc_result "$1" "$(jq -c --arg u "$3" '{contents:[{uri:$u,mimeType:"application/json",text:tojson}]}' "$TMP/vpn.page")" ;;
         vpn:resources/read:spark-shell://vpn/rows/prepared/?*)
             provide_person_ok || { rpc_error "$1" -32002 'prepared VPN reviews are human-only'; return 0; }
             if provide_vpn_prepared "${3#spark-shell://vpn/rows/prepared/}" > "$TMP/vpn.page"; then

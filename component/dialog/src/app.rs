@@ -3237,7 +3237,12 @@ impl App {
             }
             let section = section_name(&prov.label);
             for (i, r) in prov.rows.rows.iter().enumerate() {
-                if self.home_finds(p, r) {
+                // A human-only row may open children and carry its private
+                // operation in More (a prepared VPN). Missing tool metadata
+                // cannot turn that row into model context while tools load.
+                let calls = r.calls();
+                let human_only = !calls.is_empty() && !calls.iter().any(|call| prov.tools.iter().any(|tool| tool.name == call.name && !tool.person));
+                if !human_only && self.home_finds(p, r) {
                     let text = r.line.clone().unwrap_or_else(|| format!("{}: {}", section, r.text));
                     out.push((Item::Row(p, i), text));
                 }

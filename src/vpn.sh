@@ -29,7 +29,8 @@ vpn_request() {
 provide_vpn_rows() {
     if printf '%s\n' '{"action":"list","target":null,"value":null}' | vpn_request > "$TMP/vpn.profiles"; then
         provide_vpn_recoveries > "$TMP/vpn.recoveries"
-        jq -c --slurpfile recovery "$TMP/vpn.recoveries" 'def clean: '"$SCRUB_JQ"'; {title:"vpn", state:"native VPN profiles", rows:[.[] | . as $profile | {
+        provide_vpn_drafts > "$TMP/vpn.drafts"
+        jq -c --slurpfile recovery "$TMP/vpn.recoveries" --slurpfile drafts "$TMP/vpn.drafts" 'def clean: '"$SCRUB_JQ"'; {title:"vpn", state:"native VPN profiles", rows:[.[] | . as $profile | {
             id:.id, text:.name, sign:(if .connected then "on" else "blank" end),
             columns:[.type, (if .connected then "connected" elif (.active|length)>0 then "changing" else "disconnected" end), .uuid],
             tool:(if .mutable then {name:(if (.active|length)>0 then "vpn_disconnect" else "vpn_connect" end), arguments:{profile:.id}} else null end),
@@ -48,11 +49,27 @@ provide_vpn_rows() {
                 + (if .type=="wireguard" then [.peers[] | select(.public_key!="unavailable") |
                     {name:"vpn_wireguard_routes",arguments:{profile:$profile.id,peer:.public_key,networks:(if (.allowed_ips|length)==0 then "none" else .allowed_ips|join(",") end)},ask:["networks"],said:"peer allowed networks"}] else [] end)
                 else [] end)
-        }]} | .rows += $recovery[0].rows |
+        }]} | .rows += $recovery[0].rows + $drafts[0].rows |
         .short=[.rows[].id] | walk(if type=="string" then clean else . end)' "$TMP/vpn.profiles"
     else
         printf '%s\n' '{"title":"vpn","state":"native VPN manager unavailable","rows":[{"id":"vpn:unavailable","text":"native VPN manager unavailable; check the installed network manager","muted":true,"tool":null,"more":[],"columns":[]}],"short":["vpn:unavailable"]}'
     fi
+}
+provide_vpn_drafts() {
+    if ! provide_person_ok; then printf '%s\n' '{"rows":[]}'; return; fi
+    if ! printf '%s\n' '{"action":"prepared-list","target":null,"value":null}' | vpn_request > "$TMP/vpn.pending"; then
+        printf '%s\n' '{"rows":[{"id":"vpn:drafts-unavailable","text":"prepared profiles unavailable; refresh to try again","columns":[],"tool":null,"more":[],"muted":true}]}'
+        return
+    fi
+    jq -c 'def clean: '"$SCRUB_JQ"'; {rows:([.[] | {id:.prepared,text:("review prepared " + .name),columns:[.type,"not saved"],
+        tool:null,more:[{name:"vpn_import_cancel",arguments:{prepared:.prepared},said:"cancel prepared profile"}],
+        children:("spark-shell://vpn/rows/prepared/" + .prepared),sign:"opens"}]
+        + [{id:"vpn:import",text:"import VPN profile",columns:[],more:[],tool:{name:"vpn_prepare_import",arguments:{},ask:["protocol","source","name"]}},
+           {id:"vpn:create-wireguard",text:"create WireGuard profile",columns:[],more:[],tool:{name:"vpn_prepare_wireguard",arguments:{},
+            ask:["name","host","port","address","allowed_ips","peer","private_key","preshared_key"]}},
+           {id:"vpn:create-openvpn",text:"create OpenVPN profile",columns:[],more:[],tool:{name:"vpn_prepare_openvpn",arguments:{},
+            ask:["name","host","port","transport","authentication","username","ca","certificate","private_key_file"]}}])} |
+        walk(if type=="string" then clean else . end)' "$TMP/vpn.pending"
 }
 provide_vpn_recoveries() {   # [CURSOR] -- bounded history pages, including unconfirmed operations
     if ! jq -cn --arg after "${1:-}" '{action:"recoveries",target:(if $after=="" then null else $after end),value:null}' |
@@ -102,7 +119,8 @@ provide_vpn_call() {   # ID TOOL ARGUMENTS; the caller already consumed one exac
     provide_vpn_rows > "$TMP/vpn.rows"
     rpc_result "$1" "$(jq -c --arg tool "$2" --slurpfile rows "$TMP/vpn.rows" '
         (.undo // .recovery // null) as $recovery |
-        {status,receipt,rows:$rows[0]} + (if .prepared!=null then {prepared,review} else {} end) + (if $recovery!=null and $tool!="vpn_remove" then
+        {status,receipt,rows:$rows[0]} + (if .prepared!=null then {prepared,review,open:("spark-shell://vpn/rows/prepared/" + .prepared)}
+            elif .status=="succeeded" and ($tool=="vpn_import_create" or $tool=="vpn_import_cancel") then {open:"spark-shell://vpn/rows/profiles"} else {} end) + (if $recovery!=null and $tool!="vpn_remove" then
             {undo:{name:"vpn_restore", arguments:{receipt:$recovery}}} else {} end) |
         {content:[{type:"text",text:.receipt}], structuredContent:.,isError:(.status!="succeeded")}' "$TMP/vpn.result")"
 }

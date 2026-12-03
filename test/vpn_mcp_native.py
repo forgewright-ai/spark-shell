@@ -81,7 +81,9 @@ def exercise(repo, native, path, traffic):
         assert len(tools) == 17 and all(tool['_meta'].get('spark-shell/approval') or
             tool['_meta'].get('spark-shell/person') for tool in tools)
         rows = client.rows()
-        assert len(rows) == 1 and rows[0]['tool']['name'] == 'vpn_connect', 'native MCP profile discovery failed'
+        assert len([row for row in rows if row.get('tool') and row['tool']['name'] == 'vpn_connect']) == 1, 'native MCP profile discovery failed'
+        assert {row['tool']['name'] for row in rows if row['id'].startswith('vpn:create-') or row['id'] == 'vpn:import'} == {
+            'vpn_prepare_import', 'vpn_prepare_wireguard', 'vpn_prepare_openvpn'}
         selected = rows[0]['tool']['arguments']['profile']
         assert selected.startswith('vpn:') and len(selected.split(':')) == 3
         before = native.profile(path)

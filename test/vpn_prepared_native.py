@@ -44,6 +44,8 @@ def exercise(repo, native, protocol, source, content, form=None, private_values=
                 assert prepared['review']['ipv6']['addresses'] == ['2001:db8:1::2/64']
         reference = prepared['prepared']
         review_uri = 'spark-shell://vpn/rows/prepared/' + reference
+        assert prepared['open'] == review_uri
+        assert any(row.get('children') == review_uri for row in client.rows())
         review_rows = client.rows(review_uri)
         assert [row['tool'] for row in review_rows if row.get('tool')] == [
             {'name': 'vpn_import_create', 'arguments': {'prepared': reference}},
@@ -76,6 +78,8 @@ def exercise(repo, native, protocol, source, content, form=None, private_values=
         source.write_text('replacement after human review')
         created = client.call('vpn_import_create', {'prepared': reference})['result']['structuredContent']
         assert created['status'] == 'succeeded', created
+        assert created['open'] == 'spark-shell://vpn/rows/profiles'
+        assert not any(row['id'] == reference for row in client.rows(created['open']))
         assert 'error' in client.request('resources/read', {'uri': review_uri}), 'submitted draft remained reviewable'
         profiles = [row for row in native.snapshot() if row['uuid'] not in before]
         assert len(profiles) == 1 and profiles[0]['type'] == protocol and not profiles[0]['active']
@@ -110,6 +114,8 @@ def exercise(repo, native, protocol, source, content, form=None, private_values=
         assert len(set(root.iterdir()) - draft) == 1
         cancelled = client.call('vpn_import_cancel', {'prepared': prepared['prepared']})['result']['structuredContent']
         assert cancelled['status'] == 'succeeded' and set(root.iterdir()) == draft
+        assert cancelled['open'] == 'spark-shell://vpn/rows/profiles'
+        assert not any(row['id'] == prepared['prepared'] for row in client.rows(cancelled['open']))
         assert 'error' in client.request('resources/read', {'uri': 'spark-shell://vpn/rows/prepared/' + prepared['prepared']})
         prepared = client.call(tool, arguments)['result']['structuredContent']
         assert prepared['status'] == 'succeeded', prepared

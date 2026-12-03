@@ -4671,3 +4671,202 @@ fn ctrl_up_and_down_move_a_row_that_says_it_can_move() {
     app.hint_key(HintKey::Place(Side::Left));
     assert!(!pump_for(&mut app, &rx, QUIET, |_| sent.lock().unwrap().len() > 5));
 }
+
+#[test]
+fn vpn_creation_rows_open_exact_review_and_require_separate_save_or_cancel() {
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().parent().unwrap();
+    let reference = format!("vpn-prepared:{}:{}", "a".repeat(32), "b".repeat(32));
+    let uri = format!("spark-shell://vpn/rows/prepared/{reference}");
+    let review = json!({"type":"wireguard","name":"Office","interface":"spwgfixture",
+        "public_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","peers":[],
+        "ipv4":{"method":"manual","automatic_dns":true,"addresses":["192.0.2.10/24"],"routes":[],"dns":[],
+            "gateway":"","allow_default_route":false,"automatic_routes":true},
+        "ipv6":{"method":"disabled","automatic_dns":true}});
+    let script = r#"
+. "$REPO/src/rows.sh"
+. "$REPO/src/vpn.sh"
+PROVIDE_PERSON=1; SCRUB_JQ=.
+TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+provide_tools vpn
+vpn_request() { printf '[]'; }
+provide_vpn_drafts | jq '. + {title:"vpn"}'
+vpn_request() { printf '%s' "$REVIEW"; }
+provide_vpn_prepared "$REFERENCE"
+"#;
+    let output = std::process::Command::new("sh")
+        .args(["-c", script])
+        .env("REPO", repo)
+        .env("REFERENCE", &reference)
+        .env("REVIEW", review.to_string())
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "the production rows must render");
+    let values: Vec<Value> = serde_json::Deserializer::from_slice(&output.stdout).into_iter().map(Result::unwrap).collect();
+    let (tools, root, page) = (values[0].clone(), values[1].clone(), values[2].clone());
+    for (pointer, finish) in [(false, "vpn_import_create"), (true, "vpn_import_cancel")] {
+        let calls = Arc::new(Mutex::new(Vec::<Value>::new()));
+        let sent = calls.clone();
+        let tools = tools.clone();
+        let root = root.clone();
+        let page = page.clone();
+        let review = review.clone();
+        let reference = reference.clone();
+        let resource = uri.clone();
+        let expected = reference.clone();
+        let (mut app, rx, tx) = app_with(&["vpn"]);
+        app.servers.push(stub(
+            0,
+            "vpn",
+            Box::new(move |v, send| {
+                if v["method"] == "resources/read" && v["params"]["uri"] == resource {
+                    return send(result(
+                        &v["id"],
+                        json!({"contents":[{"uri":resource,"mimeType":"application/json","text":page.to_string()}]}),
+                    ));
+                }
+                if v["method"] == "resources/read" && v["params"]["uri"] == "spark-shell://vpn/rows/profiles" {
+                    return send(result(
+                        &v["id"],
+                        json!({"contents":[{"uri":"spark-shell://vpn/rows/profiles","mimeType":"application/json","text":root.to_string()}]}),
+                    ));
+                }
+                if let Some(r) = ordinary("vpn", v, &tools, &root) {
+                    return send(r);
+                }
+                if v["method"] != "tools/call" {
+                    return;
+                }
+                sent.lock().unwrap().push(v["params"].clone());
+                let sc = if v["params"]["name"] == "vpn_prepare_wireguard" {
+                    json!({"status":"succeeded","receipt":"VPN prepared for review","prepared":reference,"review":review,"open":resource,"rows":root})
+                } else {
+                    assert_eq!(v["params"]["name"], finish);
+                    assert_eq!(v["params"]["arguments"]["prepared"], reference);
+                    json!({"status":"succeeded","receipt":"prepared profile finished","open":"spark-shell://vpn/rows/profiles","rows":root})
+                };
+                send(result(
+                    &v["id"],
+                    json!({"content":[{"type":"text","text":"done"}],"structuredContent":sc,"isError":false}),
+                ));
+            }),
+            tx,
+        ));
+        app.start();
+        assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+        at_row(&mut app, View::Section(0), 0);
+        let at = app
+            .picks()
+            .iter()
+            .position(|item| matches!(item, Item::Row(_, index) if app.providers[0].rows.rows[*index].id=="vpn:create-wireguard"))
+            .unwrap();
+        app.sel = at;
+        if pointer {
+            app.clicked(at, Instant::now());
+        } else {
+            app.enter();
+        }
+        for (field, value) in [
+            ("name", "Office"),
+            ("host", "vpn.example"),
+            ("port", "51820"),
+            ("address", "192.0.2.10/24"),
+            ("allowed_ips", "192.0.2.0/24"),
+            ("peer", "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="),
+            ("private_key", ""),
+            ("preshared_key", ""),
+        ] {
+            assert!(matches!(&app.mode, Mode::Ask { field: current, .. } if current==field), "must ask {field}");
+            typed(&mut app, value);
+            if field.ends_with("key") && field != "peer" {
+                assert!(matches!(app.mode, Mode::Ask { masked: true, .. }));
+                app.keypad.shown = true;
+                app.pad_press(spark_dialog::keypad::Press::Enter);
+            } else {
+                app.enter();
+            }
+        }
+        assert!(matches!(app.mode, Mode::Confirm(_)));
+        assert!(calls.lock().unwrap().is_empty(), "input cannot grant preparation");
+        app.sel = 0;
+        if pointer {
+            app.clicked(0, Instant::now() + Duration::from_secs(1));
+        } else {
+            app.enter();
+        }
+        assert!(pump(&mut app, &rx, |a| a.folder.as_ref().is_some_and(|(_, page, _)| page == &uri)));
+        assert_eq!(calls.lock().unwrap().len(), 1, "review must not create a native profile");
+        let at = app
+            .picks()
+            .iter()
+            .position(
+                |item| matches!(item, Item::Folder(index) if app.folder.as_ref().unwrap().2.rows[*index].tool.as_ref().is_some_and(|call|call.name==finish)),
+            )
+            .unwrap();
+        app.sel = at;
+        if pointer {
+            app.clicked(at, Instant::now() + Duration::from_secs(2));
+        } else {
+            app.in_list = true;
+            app.enter();
+        }
+        if finish == "vpn_import_create" {
+            assert!(matches!(&app.mode, Mode::Confirm(step) if step.call.arguments["prepared"]==expected));
+            assert_eq!(calls.lock().unwrap().len(), 1, "saving needs separate human approval");
+            app.sel = 0;
+            app.enter();
+        } else {
+            assert_eq!(app.mode, Mode::Normal, "discarding an unsubmitted draft completes on its Cancel action");
+        }
+        assert!(pump(&mut app, &rx, |a| a.running.is_none()
+            && a.folder.as_ref().is_some_and(|(_, page, _)| page == "spark-shell://vpn/rows/profiles")));
+        assert_eq!(calls.lock().unwrap().len(), 2);
+    }
+}
+
+#[test]
+fn pending_vpn_drafts_never_enter_semantic_candidates_but_saved_profiles_do() {
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().parent().unwrap();
+    let reference = format!("vpn-prepared:{}:{}", "a".repeat(32), "b".repeat(32));
+    let script = r#"
+. "$REPO/src/rows.sh"
+. "$REPO/src/vpn.sh"
+PROVIDE_PERSON=1; SCRUB_JQ=.
+TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+provide_tools vpn
+vpn_request() { jq -cn --arg ref "$REFERENCE" '[{prepared:$ref,name:"PRIVATE-DRAFT-MARKER",type:"wireguard"}]'; }
+provide_vpn_drafts | jq '. + {title:"vpn"}'
+"#;
+    let output = std::process::Command::new("sh")
+        .args(["-c", script])
+        .env("REPO", repo)
+        .env("REFERENCE", reference)
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let values: Vec<Value> = serde_json::Deserializer::from_slice(&output.stdout).into_iter().map(Result::unwrap).collect();
+    let tools = values[0].clone();
+    let mut rows = values[1].clone();
+    rows["rows"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id":"saved-profile","text":"SAVED-PROFILE-MARKER",
+        "tool":{"name":"vpn_connect","arguments":{"profile":format!("vpn:{}:{}","a".repeat(32),"c".repeat(64))}},
+        "more":[{"name":"vpn_authenticate","arguments":{},"ask":["password"]}]}));
+    let (mut app, rx, tx) = app_with(&["vpn"]);
+    app.servers
+        .push(stub(0, "vpn", section_stub("vpn", tools, rows, 0, |_, _| panic!("discovery runs nothing")), tx));
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+    assert!(
+        app.providers[0].rows.rows.iter().any(|row| row.text.contains("PRIVATE-DRAFT-MARKER")),
+        "the human still sees the draft"
+    );
+    let candidates = app.candidates();
+    assert!(!candidates.iter().any(|(_, text)| text.contains("PRIVATE-DRAFT-MARKER")));
+    assert!(candidates.iter().any(|(_, text)| text.contains("SAVED-PROFILE-MARKER")));
+    app.providers[0].tools.clear();
+    assert!(
+        !app.candidates().iter().any(|(_, text)| text.contains("PRIVATE-DRAFT-MARKER")),
+        "unknown contracts grant no model context"
+    );
+}
