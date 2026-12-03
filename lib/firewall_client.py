@@ -8,6 +8,7 @@ import time
 
 from firewall_nft import Refused
 from firewall import validate
+from firewall_owners import valid as valid_owners
 from firewall_journal import no_duplicates, invalid_constant
 from firewall_root import HELPER, arguments, installation
 from network import terminal_authentication
@@ -85,11 +86,12 @@ def invoke(request=None, check=lambda: None):
                                         or value['status'] not in ('trial', 'confirmed', 'recovered', 'reconciled', 'adopted')):
                 raise Refused('the native firewall operation receipt did not match', 'unconfirmed')
             if request is None:
-                if (set(value) != {'status', 'reference', 'policy', 'receipt', 'unresolved', 'retired', 'undo_policy', 'saved_policy', 'trial_remaining_ms', 'other_tables', 'other_filter_hooks', 'scope'}
+                if (set(value) != {'status', 'reference', 'policy', 'receipt', 'unresolved', 'retired', 'undo_policy', 'saved_policy', 'trial_remaining_ms', 'other_tables', 'other_filter_hooks', 'scope', 'native_owners'}
                         or value['status'] not in ('unmanaged', 'trial', 'confirmed', 'recovered', 'unresolved', 'adoptable', 'adopted')
                         or not isinstance(value['reference'], str) or not re.fullmatch('firewall:[0-9a-f]{64}', value['reference'])
                         or value['receipt'] is not None and (not isinstance(value['receipt'], str) or not re.fullmatch('[0-9a-f]{64}', value['receipt']))
                         or any(type(value[key]) is not int or value[key] < 0 for key in ('other_tables', 'other_filter_hooks'))
+                        or not valid_owners(value['native_owners'])
                         or type(value['trial_remaining_ms']) is not int or not 0 <= value['trial_remaining_ms'] <= 60000
                         or value['scope'] != 'managed rules; existing native policies remain authoritative'):
                     raise Refused('the public native firewall state is incomplete', 'unconfirmed')

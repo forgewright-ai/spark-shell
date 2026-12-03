@@ -90,19 +90,27 @@ def compile_policy(native, revision, policy):
     return commands
 
 
-def native_json(native, arguments):
-    """Bounded read-only native discovery; stderr never becomes public data."""
-    if arguments not in (['tables'], ['chains'], ['table', 'inet', TABLE]):
+def native_read(native, arguments):
+    """Fixed passive inventories, bounded even after the requesting host dies."""
+    if arguments == ['firewalld-owner']:
+        program, limit = 'dbus-send', 4096
+        command = ['--system', '--print-reply', '--reply-timeout=1500', '--dest=org.freedesktop.DBus',
+                   '/org/freedesktop/DBus', 'org.freedesktop.DBus.NameHasOwner',
+                   'string:org.fedoraproject.FirewallD1']
+    elif arguments in (['tables'], ['chains'], ['table', 'inet', TABLE]):
+        program, limit = 'nft', 4 * 1024 * 1024
+        command = ['--json', '--stateless', 'list', *arguments]
+    else:
         raise Refused('choose a supported native firewall inventory')
-    executable = shutil.which('nft', path='/usr/sbin:/usr/bin:/sbin:/bin')
+    executable = shutil.which(program, path='/usr/sbin:/usr/bin:/sbin:/bin')
     if executable is None:
-        raise Refused('the native nftables command is unavailable')
+        raise Refused('the native firewall inventory command is unavailable')
     native.check()
     try:
         # The fixed child owns both bounds, including after its caller is
         # killed. Its alarm survives exec; no shell or caller program is used.
         process = subprocess.Popen([sys.executable, '-B', '-I', '-c', READ_GUARD, str(os.getpid()),
-            executable, '--json', '--stateless', 'list', *arguments],
+            executable, *command],
             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
             env={'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'LC_ALL': 'C'})
     except OSError:
@@ -117,7 +125,7 @@ def native_json(native, arguments):
             if not part:
                 break
             data.extend(part)
-            if len(data) > 4 * 1024 * 1024:
+            if len(data) > limit:
                 raise Refused('native firewall discovery exceeded its supported size')
         while process.poll() is None:
             native.check()
@@ -127,13 +135,7 @@ def native_json(native, arguments):
                 pass
         if process.returncode:
             raise Refused('the native firewall state could not be read')
-        try:
-            document = json.loads(data)
-            if not isinstance(document, dict) or not isinstance(document.get('nftables'), list):
-                raise ValueError()
-            return document['nftables']
-        except (ValueError, TypeError, RecursionError):
-            raise Refused('the native firewall returned an invalid snapshot') from None
+        return bytes(data)
     finally:
         if process.poll() is None:
             process.terminate()
@@ -143,6 +145,20 @@ def native_json(native, arguments):
                 process.kill()
                 process.wait()
         process.stdout.close()
+
+
+def native_json(native, arguments):
+    """Bounded nftables discovery; stderr never becomes public data."""
+    if arguments not in (['tables'], ['chains'], ['table', 'inet', TABLE]):
+        raise Refused('choose a supported native firewall inventory')
+    data = native_read(native, arguments)
+    try:
+        document = json.loads(data)
+        if not isinstance(document, dict) or not isinstance(document.get('nftables'), list):
+            raise ValueError()
+        return document['nftables']
+    except (ValueError, TypeError, RecursionError):
+        raise Refused('the native firewall returned an invalid snapshot') from None
 
 
 def digest(value):

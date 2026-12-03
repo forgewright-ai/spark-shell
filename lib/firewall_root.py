@@ -16,7 +16,7 @@ from types import ModuleType
 HELPER = Path('/usr/libexec/spark-shell/firewall/firewall_root.py')
 DIRECTORY = Path('/var/lib/spark-shell/firewall')
 MODULES = ('network_root', 'firewall_nft', 'firewall_readback', 'firewall',
-           'firewall_identity', 'firewall_journal', 'firewall_transaction', 'firewall_state')
+           'firewall_owners', 'firewall_identity', 'firewall_journal', 'firewall_transaction', 'firewall_state')
 
 
 class PermissionRefused(ValueError):
@@ -94,6 +94,7 @@ def machine_namespace():
 
 
 def public(domain, observed):
+    from firewall_owners import evidence
     current = domain.state['current']
     managed = observed['snapshot']['table'] is not None
     phase = ('adoptable' if observed.get('adoption') else 'unresolved' if observed.get('unresolved') else
@@ -111,6 +112,7 @@ def public(domain, observed):
             'trial_remaining_ms': remaining[0]['remaining_ms'] if observed['active'] and remaining else 0,
             'other_tables': len(found['other_tables']),
             'other_filter_hooks': sum(1 for row in found['other_chains'] if row.get('type') == 'filter' and 'hook' in row),
+            'native_owners': evidence(domain.native, found),
             'scope': 'managed rules; existing native policies remain authoritative'}
 
 

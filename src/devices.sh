@@ -106,7 +106,7 @@ network_permissions_apply() {
 }
 network_permissions_off() { native_permissions_off network; }
 firewall_permission_files() {
-    for _fp_name in firewall_root network_root firewall_nft firewall_readback firewall firewall_identity firewall_journal firewall_transaction firewall_state; do
+    for _fp_name in firewall_root network_root firewall_nft firewall_readback firewall firewall_owners firewall_identity firewall_journal firewall_transaction firewall_state; do
         printf 'lib/%s.py usr/libexec/spark-shell/firewall/%s.py\n' "$_fp_name" "$_fp_name"
     done
     printf '%s\n' 'template/usr/share/polkit-1/actions/ai.forgewright.spark-shell.firewall.policy usr/share/polkit-1/actions/ai.forgewright.spark-shell.firewall.policy'

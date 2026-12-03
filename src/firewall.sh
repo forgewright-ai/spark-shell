@@ -10,10 +10,11 @@ cmd_firewall() {
 firewall_rows() {   # STATE_FILE -- project verified public state, retaining exact policy and rule identities
     _fw_person=false; provide_person_ok && _fw_person=true
     jq -c --argjson person "$_fw_person" 'def clean: '"$SCRUB_JQ"';
+        def shown: if .=="not-observed" then "not observed" else . // "unknown" end;
         . as $state | .reference as $target |
         (if (.status=="unmanaged" or .status=="unresolved") and .saved_policy!=null then .saved_policy + {enabled:false} else .policy end) as $policy |
         {title:"firewall",state:(if .status=="unresolved" then "interrupted intent; native policy absent" elif .status=="adoptable" then "interrupted intent; managed policy " + (if .policy.enabled then "enabled" else "disabled" end) + "; fresh adoption required" elif .status=="trial" then "trial; confirmation required" elif .status=="unmanaged" then "managed policy inactive" elif .status=="adopted" then "adopted policy " + (if .policy.enabled then "enabled" else "disabled" end) + "; historical outcome unconfirmed" elif .policy.enabled then "managed policy enabled" else "managed policy disabled" end),
-         rows:([{id:$target,text:"managed firewall",columns:[.scope,(.other_tables|tostring) + " other native tables",(.other_filter_hooks|tostring) + " other filter hooks"],tool:null,
+         rows:([{id:$target,text:"managed firewall",columns:[.scope,(.other_tables|tostring) + " other nftables tables",(.other_filter_hooks|tostring) + " other nftables filter hooks"],tool:null,
             more:(if .status=="unresolved" then
                 (if $person then [{name:"firewall_reconcile",arguments:{target:$target},said:"acknowledge native absence; retain unresolved receipt"}] else [] end)
                 elif .status=="adoptable" then
@@ -29,6 +30,18 @@ firewall_rows() {   # STATE_FILE -- project verified public state, retaining exa
             + (if .status=="trial" then [{id:($target+":lease"),text:"automatic recovery",columns:[((.trial_remaining_ms/1000|ceil|tostring)+" seconds remaining"),"previous policy returns unless confirmed"],tool:null,more:[],muted:true}] else [] end)
             + (if .saved_policy!=null then [{id:($target+":saved"),text:"native policy was removed",columns:["saved rules stay inactive until explicitly enabled"],tool:null,more:[],muted:true}] else [] end)
             + (if .unresolved!=null then [{id:($target+":unresolved"),text:"interrupted operation",columns:[.unresolved,"historical outcome unconfirmed; no policy will be replayed"],tool:null,more:[],muted:true}] else [] end)
+            + [{id:($target+":firewalld"),text:"firewalld",columns:[
+                    "service " + (.native_owners.firewalld.service|shown),
+                    "configured backend " + (.native_owners.firewalld.configured_backend|shown),
+                    "named nftables table " + (.native_owners.firewalld.nft_table|shown)],tool:null,more:[]},
+               {id:($target+":ufw"),text:"UFW",columns:[
+                    "configured enabled " + (.native_owners.ufw.configured_enabled|shown),
+                    "IPv4 named nftables chains " + (.native_owners.ufw.ipv4_chains|shown),
+                    "IPv6 named nftables chains " + (.native_owners.ufw.ipv6_chains|shown)],tool:null,more:[]},
+               {id:($target+":legacy"),text:"legacy filter tables",columns:[
+                    "IPv4 " + (.native_owners.legacy.ipv4_filter_table|shown),
+                    "IPv6 " + (.native_owners.legacy.ipv6_filter_table|shown),
+                    "table presence does not verify its rules"],tool:null,more:[]}]
             + [{id:($target+":defaults"),text:"default traffic",columns:["inbound " + $policy.inbound,"outbound " + $policy.outbound],tool:null,more:[]}]
             + [$policy.rules[] | . as $rule | {id:($target+":"+.id),text:(.direction+" "+.verdict+" "+.protocol),
                 columns:[(if .port==null then "all ports" else "port "+(.port|tostring) end),(.interface // "all interfaces")],
