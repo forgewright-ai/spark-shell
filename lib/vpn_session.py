@@ -15,6 +15,8 @@ import uuid
 from vpn import Lifetime, Refused
 from vpn_connections import Connections
 from vpn_recovery import discover
+from vpn_prepared import Imports
+import vpn_creation
 from wifi_session import request, serve_native
 
 
@@ -22,38 +24,53 @@ class Executor:
     def __init__(self, native, lifetime):
         self.native, self.lifetime = native, lifetime
         native.observer = lifetime
+        self.imports = Imports(native, lifetime.locator)
+
+    def close(self):
+        self.imports.close()
 
     def dispatch(self, value, cancelled):
         if not isinstance(value, dict) or set(value) != {"action", "target", "value"}:
             raise Refused("invalid VPN operation")
         action, target, settings = value["action"], value["target"], value["value"]
-        if action not in ("list", "recoveries", "show", "connect", "disconnect", "remove", "endpoint", "dns", "restore"):
+        if action not in ("list", "recoveries", "show", "connect", "disconnect", "remove", "endpoint", "dns", "restore",
+                          "prepare-import", "import-create", "import-cancel"):
             raise Refused("invalid VPN operation")
-        if action == "list":
+        if action in ("list", "prepare-import"):
             if target is not None:
                 raise Refused("VPN discovery takes no target")
         elif action == "recoveries":
             if target is not None and (not isinstance(target, str) or not re.fullmatch(r"[0-9a-f]{32}", target)):
                 raise Refused("choose a valid VPN recovery page")
+        elif action in ("import-create", "import-cancel"):
+            if not isinstance(target, str) or not re.fullmatch(r"vpn-prepared:" + self.lifetime.locator + r":[0-9a-f]{32}", target):
+                raise Refused("choose a private import prepared in this VPN session")
         elif action == "restore":
-            if not isinstance(target, str) or not re.fullmatch(r"vpn-(?:recovery|connection):[0-9a-f]{32}", target):
+            if not isinstance(target, str) or not re.fullmatch(r"vpn-(?:recovery|connection|created):[0-9a-f]{32}", target):
                 raise Refused("choose an exact VPN recovery receipt")
         elif not isinstance(target, str) or not re.fullmatch(r"vpn:" + self.lifetime.locator + r":[0-9a-f]{64}", target):
             raise Refused("select a profile from this live VPN session")
-        if action not in ("endpoint", "dns") and settings is not None:
+        if action not in ("endpoint", "dns", "prepare-import") and settings is not None:
             raise Refused("this VPN operation takes no settings or credentials")
         self.native.cancelled, self.native.deadline = cancelled, time.monotonic() + 40
         try:
             self.native.check()
             if action == "list":
+                self.imports.collect()
                 return self.native.snapshot()
             if action == "recoveries":
                 return discover(self.native, after=target or "")
             if action == "show":
                 return self.native.selected(target)
+            if action == "prepare-import":
+                return self.imports.prepare(settings)
+            if action in ("import-create", "import-cancel"):
+                return (self.imports.commit(target) if action == "import-create" else self.imports.cancel(target))
             if action in ("endpoint", "dns"):
                 return self.native.configure(target, action, settings)
             if action == "restore":
+                if target.startswith("vpn-created:"):
+                    return vpn_creation.recover(self.native, target)
                 return (self.native.restore(target) if target.startswith("vpn-recovery:") else
                         self.native.restore_connection(target))
             return {"connect": self.native.connect, "disconnect": self.native.disconnect,

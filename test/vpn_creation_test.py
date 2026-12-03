@@ -39,6 +39,21 @@ class Recovery(unittest.TestCase):
         self.assertEqual(recover(self.native, self.token, self.folder)['status'], 'succeeded')
         self.assertEqual(len(self.native.mutations), count)
 
+    def test_interrupted_final_removal_receipt_remains_discoverable(self):
+        from vpn_recovery import discover
+        def interrupted(folder, token, record):
+            if record['phase'] == 'removed':
+                raise OSError('fixture interrupted final receipt')
+            save(folder, token, record)
+        with patch('vpn_creation.save', side_effect=interrupted), self.assertRaises(Refused):
+            recover(self.native, self.token, self.folder)
+        rows = discover(self.native, self.folder)['rows']
+        self.assertEqual([(row['id'], row['available']) for row in rows], [(self.token, True)])
+        count = len(self.native.mutations)
+        self.assertEqual(recover(self.native, self.token, self.folder)['status'], 'succeeded')
+        self.assertEqual(len(self.native.mutations), count)
+        self.assertEqual(discover(self.native, self.folder)['rows'], [])
+
     def test_edit_during_final_activation_read_is_preserved(self):
         calls = 0
         active = self.native.active

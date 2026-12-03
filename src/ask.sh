@@ -276,7 +276,7 @@ want_target_question() {   # want_target_question SECTION ACTION ARG -> a choice
                 if (t == "bt_power") return s ~ /^bt-adapter:/
                 if (t ~ /^bt_/) return s ~ /^bt:/
                 if (t ~ /^storage_/) return s ~ /^storage:/
-                if (t == "vpn_restore") return s ~ /^vpn-(recovery|connection):/
+                if (t == "vpn_restore") return s ~ /^vpn-(recovery|connection|created):/
                 if (t ~ /^vpn_/) return s ~ /^vpn:/
                 return 0
             }

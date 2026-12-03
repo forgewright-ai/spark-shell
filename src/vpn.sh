@@ -70,7 +70,7 @@ provide_vpn_call() {   # ID TOOL ARGUMENTS; the caller already consumed one exac
     provide_vpn_rows > "$TMP/vpn.rows"
     rpc_result "$1" "$(jq -c --arg tool "$2" --slurpfile rows "$TMP/vpn.rows" '
         (.undo // .recovery // null) as $recovery |
-        {status,receipt,rows:$rows[0]} + (if $recovery!=null and $tool!="vpn_remove" then
+        {status,receipt,rows:$rows[0]} + (if .prepared!=null then {prepared,review} else {} end) + (if $recovery!=null and $tool!="vpn_remove" then
             {undo:{name:"vpn_restore", arguments:{receipt:$recovery}}} else {} end) |
         {content:[{type:"text",text:.receipt}], structuredContent:.,isError:(.status!="succeeded")}' "$TMP/vpn.result")"
 }

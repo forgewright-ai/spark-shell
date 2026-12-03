@@ -94,6 +94,9 @@ def main(native=None):
         for protocol, content in sources.items():
             source = root/(protocol + '.source')
             source.write_text(content)
+            if native is not None:
+                from vpn_prepared_native import exercise
+                exercise(Path(__file__).resolve().parents[1], native, protocol, source, content)
             private = root/protocol
             private.mkdir(mode=0o700)
             if protocol == 'openvpn':
@@ -175,7 +178,9 @@ def main(native=None):
         print(json.dumps({'simulated': True, 'native_imports': ['wireguard', 'openvpn'],
             'checks': ['inactive', 'account-scoped', 'typed-dbus', 'private-assets', 'staged-selection',
                        'native-quote-guard', 'deadline', 'worker-deadline', 'parent-death']
-                      + (['native-create', 'guarded-removal', 'duplicate-registration', 'lost-creation-reply'] if native is not None else [])}))
+                      + (['native-create', 'guarded-removal', 'duplicate-registration', 'lost-creation-reply',
+                          'human-only-MCP-import', 'MCP-import-review-binding', 'MCP-creation-restart-recovery',
+                          'MCP-import-cancellation-and-cleanup'] if native is not None else [])}))
 
 
 if __name__ == '__main__':

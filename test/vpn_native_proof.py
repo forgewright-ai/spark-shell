@@ -277,7 +277,7 @@ def main():
         if Path('/etc/alternatives').is_dir():
             command += ['--ro-bind', '/etc/alternatives', '/etc/alternatives']
         command += ['--', 'python3', '-B', '-I', '/tmp/repo/test/vpn_native_proof.py', '--inside-imports' if imports else '--inside']
-        return subprocess.run(command, timeout=60).returncode
+        return subprocess.run(command, timeout=240 if imports else 60).returncode
 
 
 if __name__ == '__main__':

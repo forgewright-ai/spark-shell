@@ -6272,6 +6272,7 @@ impl App {
                     "vpn:",
                     "vpn-recovery:",
                     "vpn-connection:",
+                    "vpn-created:",
                 ]
                 .iter()
                 .any(|prefix| typed.to_ascii_lowercase().starts_with(prefix))
@@ -6362,7 +6363,7 @@ impl App {
             (Some("bt"), _) => value.starts_with("bt:"),
             (Some("storage"), _) => value.starts_with("storage:"),
             (Some("vpn"), "profile") => value.starts_with("vpn:"),
-            (Some("vpn"), "receipt") => value.starts_with("vpn-recovery:") || value.starts_with("vpn-connection:"),
+            (Some("vpn"), "receipt") => ["vpn-recovery:", "vpn-connection:", "vpn-created:"].iter().any(|prefix| value.starts_with(prefix)),
             _ => false,
         }
     }

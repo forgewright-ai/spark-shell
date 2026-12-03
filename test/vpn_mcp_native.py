@@ -13,18 +13,20 @@ from mcp_client import Consent
 
 
 class Client:
-    def __init__(self, repo):
-        self.consent = Consent()
-        self.process = self.consent.spawn(['sh', str(repo/'spark-shell'), 'provide', 'vpn'],
-            dict(os.environ, SPARK_SHELL_NO_APPLY='1', SPARK_SHELL_PROVIDE_POLL='0.2'), stdin=subprocess.PIPE,
-            stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+    def __init__(self, repo, human=True):
+        self.consent = Consent() if human else None
+        argv = ['sh', str(repo/'spark-shell'), 'provide', 'vpn']
+        env = dict(os.environ, SPARK_SHELL_NO_APPLY='1', SPARK_SHELL_PROVIDE_POLL='0.2')
+        pipes = dict(stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+        self.process = (self.consent.spawn(argv, env, **pipes) if human else
+                        subprocess.Popen(argv, env=env, **pipes))
         self.messages = queue.Queue()
         self.reader = threading.Thread(target=lambda: [self.messages.put(json.loads(line)) for line in self.process.stdout], daemon=True)
         self.reader.start()
         self.number = 0
         self.notices = []
         self.request('initialize', {'protocolVersion': '2025-06-18', 'capabilities': {},
-                                   'clientInfo': {'name': 'untrusted label', 'version': 'fixture'}})
+                                   'clientInfo': {'name': 'spark-shell', 'version': 'fixture'}})
         self.send({'jsonrpc': '2.0', 'method': 'notifications/initialized'})
 
     def send(self, value):
@@ -36,6 +38,7 @@ class Client:
         self.number += 1
         params = {} if params is None else params
         if approve:
+            assert self.consent is not None
             self.consent.approve(number, params['name'], params['arguments'])
         self.send({'jsonrpc': '2.0', 'id': number, 'method': method, 'params': params})
         while True:
@@ -63,7 +66,8 @@ class Client:
             self.process.wait(timeout=5)
         self.reader.join(timeout=2)
         self.process.stdout.close()
-        self.consent.close()
+        if self.consent:
+            self.consent.close()
         assert self.process.returncode in ((0, -signal.SIGTERM, 128 + signal.SIGTERM) if interrupted else (0,)), 'the VPN provider did not close cleanly'
 
 
@@ -72,7 +76,8 @@ def exercise(repo, native, path, traffic):
     client = Client(repo)
     try:
         tools = client.request('tools/list')['result']['tools']
-        assert len(tools) == 7 and all(tool['_meta']['spark-shell/approval'] for tool in tools)
+        assert len(tools) == 10 and all(tool['_meta'].get('spark-shell/approval') or
+            tool['_meta'].get('spark-shell/person') for tool in tools)
         rows = client.rows()
         assert len(rows) == 1 and rows[0]['tool']['name'] == 'vpn_connect', 'native MCP profile discovery failed'
         selected = rows[0]['tool']['arguments']['profile']

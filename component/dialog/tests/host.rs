@@ -3745,12 +3745,36 @@ fn partial_network_plans_keep_the_original_target_through_native_forms() {
 }
 
 #[test]
+fn prepared_vpn_result_matches_the_production_provider_schema() {
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().parent().unwrap();
+    let output = std::process::Command::new("sh")
+        .args(["-c", ". \"$REPO/src/rows.sh\"; PROVIDE_PERSON=1; tool_json vpn_prepare_import"])
+        .env("REPO", repo).output().unwrap();
+    assert!(output.status.success());
+    let tool: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let result = json!({"status":"succeeded", "receipt":"VPN import prepared for review",
+        "prepared":format!("vpn-prepared:{}:{}", "a".repeat(32), "b".repeat(32)),
+        "review":{"type":"wireguard", "name":"Office", "interface":"spwg1234567890",
+            "ipv4":{"method":"manual", "automatic_dns":true},
+            "ipv6":{"method":"disabled", "automatic_dns":true}, "peers":[]},
+        "rows":{"title":"vpn", "rows":[]}});
+    assert!(spark_dialog::gate::result_ok(&tool["outputSchema"], &result).is_ok());
+    let mut invalid = result.clone();
+    invalid["review"]["private-key"] = json!("synthetic-private-input");
+    assert!(spark_dialog::gate::result_ok(&tool["outputSchema"], &invalid).is_err());
+    invalid = result;
+    invalid.as_object_mut().unwrap().remove("prepared");
+    assert!(spark_dialog::gate::result_ok(&tool["outputSchema"], &invalid).is_err());
+}
+
+#[test]
 fn workstation_plans_preserve_exact_targets_and_clarify_collisions() {
     for (provider, tool, key, prefix, noun) in [
         ("wifi", "wifi_connect", "name", "wifi-ap:", "network"),
         ("wifi", "wifi_forget", "name", "wifi:", "network"),
         ("vpn", "vpn_connect", "profile", "vpn:", "VPN profile"),
         ("vpn", "vpn_restore", "receipt", "vpn-recovery:", "VPN recovery"),
+        ("vpn", "vpn_restore", "receipt", "vpn-created:", "VPN recovery"),
         ("vpn", "vpn_disconnect", "profile", "vpn:", "VPN profile"),
         ("vpn", "vpn_remove", "profile", "vpn:", "VPN profile"),
         ("vpn", "vpn_dns", "profile", "vpn:", "VPN profile"),

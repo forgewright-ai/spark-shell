@@ -9,12 +9,47 @@ from vpn import Refused, validate
 
 PROFILE = {"type": "string", "pattern": r"^vpn:[0-9a-f]{32}:[0-9a-f]{64}$",
            "description": "Exact profile reference from the current VPN rows"}
-RECEIPT = {"type": "string", "pattern": r"^vpn-(recovery|connection):[0-9a-f]{32}$",
+RECEIPT = {"type": "string", "pattern": r"^vpn-(recovery|connection|created):[0-9a-f]{32}$",
            "description": "Exact guarded recovery receipt"}
+PREPARED = {"type": "string", "pattern": r"^vpn-prepared:[0-9a-f]{32}:[0-9a-f]{32}$",
+            "description": "Exact private import prepared for human review in this session"}
 SERVER = {"type": "string", "minLength": 1, "maxLength": 253,
           "description": "Server IP address or DNS name; no URI or credentials"}
 PORT = {"type": "integer", "minimum": 1, "maximum": 65535}
+IP_REVIEW = {"type": "object", "properties": {
+    "method": {"type": "string", "maxLength": 32}, "automatic_dns": {"type": "boolean"}},
+    "required": ["method", "automatic_dns"], "additionalProperties": False}
+IMPORT_OUTPUT = {"prepared": {"type": "string", "minLength": 78, "maxLength": 78,
+    "description": PREPARED["description"]}, "review": {"type": "object", "properties": {
+    "type": {"type": "string", "enum": ["wireguard", "openvpn"]},
+    "name": {"type": "string", "maxLength": 80}, "interface": {"type": "string", "maxLength": 15},
+    "ipv4": IP_REVIEW, "ipv6": IP_REVIEW,
+    "peers": {"type": "array", "maxItems": 128, "items": {"type": "object", "properties": {
+        "public_key": {"type": "string", "maxLength": 44}, "endpoint": {"type": "string", "maxLength": 300},
+        "allowed_ips": {"type": "array", "maxItems": 128, "items": {"type": "string", "maxLength": 64}}},
+        "required": ["public_key", "endpoint", "allowed_ips"], "additionalProperties": False}},
+    "endpoint": {"type": "string", "maxLength": 300}, "transport": {"type": "string", "enum": ["tcp", "udp"]}},
+    "required": ["type", "name", "interface", "ipv4", "ipv6"], "additionalProperties": False}}
+
+
+def review(settings):
+    from vpn import public
+    value = public(settings)
+    if (len(value["name"]) > 80 or len(value["interface"]) > 15 or
+        any(len(value[family]["method"]) > 32 for family in ("ipv4", "ipv6")) or
+        len(value.get("peers", [])) > 128 or len(value.get("endpoint", "")) > 300 or
+        any(len(peer["endpoint"]) > 300 or len(peer["allowed_ips"]) > 128 or
+            any(len(ip) > 64 for ip in peer["allowed_ips"]) for peer in value.get("peers", []))):
+        raise Refused("the VPN import exceeds the supported review size")
+    return value
+
+
 FIELDS = {
+    "vpn_prepare_import": {"protocol": {"type": "string", "enum": ["wireguard", "openvpn"]},
+        "source": {"type": "string", "format": "path", "minLength": 1, "maxLength": 1024},
+        "name": {"type": "string", "minLength": 1, "maxLength": 80}},
+    "vpn_import_create": {"prepared": PREPARED},
+    "vpn_import_cancel": {"prepared": PREPARED},
     "vpn_connect": {"profile": PROFILE},
     "vpn_disconnect": {"profile": PROFILE},
     "vpn_remove": {"profile": PROFILE},
@@ -55,7 +90,13 @@ def normalize(tool, arguments):
             raise Refused("the VPN port must be an integer between 1 and 65535")
     action, settings = tool.removeprefix("vpn_"), None
     target = arguments.get("profile", arguments.get("receipt"))
-    if action in ("wireguard_endpoint", "openvpn_endpoint"):
+    if action == "prepare_import":
+        if not arguments["source"].startswith("/") or not arguments["name"].strip():
+            raise Refused("choose a local VPN file and a profile name")
+        action, settings = "prepare-import", dict(arguments)
+    elif action in ("import_create", "import_cancel"):
+        action, target = action.replace("_", "-"), arguments["prepared"]
+    elif action in ("wireguard_endpoint", "openvpn_endpoint"):
         settings = validate(action.split("_")[0], "endpoint", {k: v for k, v in arguments.items() if k != "profile"})
         action = "endpoint"
     elif action == "dns":
@@ -66,10 +107,13 @@ def normalize(tool, arguments):
 
 
 def main(argv):
-    if len(argv) != 2 or argv[0] not in ("schema", "check", "call"):
+    if len(argv) != 2 or argv[0] not in ("schema", "output", "check", "call"):
         raise Refused("choose a public VPN contract operation")
     if argv[0] == "schema":
         print(json.dumps(schema(argv[1])))
+        return 0
+    if argv[0] == "output":
+        print(json.dumps(IMPORT_OUTPUT if argv[1] == "vpn_prepare_import" else {}))
         return 0
     data = sys.stdin.buffer.read(4097)
     if len(data) > 4096:

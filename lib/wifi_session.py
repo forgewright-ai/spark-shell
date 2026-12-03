@@ -365,6 +365,8 @@ def serve_native(executor, folder, parent, domain):
         loop.quit()
         events.join(timeout=2)
         path.unlink(missing_ok=True)
+        if hasattr(executor, "close"):
+            executor.close()
 
 
 if __name__ == "__main__":
