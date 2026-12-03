@@ -31,6 +31,7 @@ def client(role, identifier):
     sys.path.insert(0, str(REPO/'test'))
     sys.path.insert(0, str(REPO/'lib'))
     from vpn_mcp_native import Client
+    from wifi_session import request
     import vpn
     native = vpn.Profiles()
     paths = [row['path'] for row in native.snapshot() if row['uuid'] == identifier]
@@ -43,6 +44,10 @@ def client(role, identifier):
         target = next(row['tool']['arguments']['profile'] for row in rows
                       if identifier in row.get('columns', []) and row.get('tool'))
         arguments = {'profile': target, 'host': 'changed.example', 'port': 1195, 'transport': 'udp'}
+        preflight = {'action': 'check', 'target': None,
+                     'value': {'name': 'vpn_openvpn_endpoint', 'arguments': arguments}}
+        assert request(target.split(':')[1], preflight, 'vpn') == {'valid': True}
+        assert native.profile(path) == before, 'whole-plan preflight changed native settings'
         denied = host.call('vpn_openvpn_endpoint', arguments, approve=False)
         assert 'authorization' in denied['error']['message']
         assert native.profile(path) == before, 'missing human consent changed native settings'
@@ -59,6 +64,8 @@ def client(role, identifier):
             assert data['username'] == before[1]['vpn']['data']['username']
             assert data['password-flags'] == before[1]['vpn']['data']['password-flags']
             assert observed[1]['user']['data']['org.example.permission-fixture'] == 'preserve'
+            assert request(target.split(':')[1], preflight, 'vpn')['status'] == 'failed'
+            assert native.profile(path) == observed, 'stale preflight changed the updated profile'
             assert host.call(result['undo']['name'], result['undo']['arguments'])['result']['structuredContent']['status'] == 'succeeded'
             restored = native.profile(path)
             assert restored[0] == before[0] + 2 and vpn.settings_digest(restored[1]) == vpn.settings_digest(before[1])

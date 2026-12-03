@@ -30,14 +30,49 @@ class Executor:
     def close(self):
         self.imports.close()
 
+    def preflight(self, value):
+        """Validate a complete public proposal before any plan step runs."""
+        from vpn_contract import normalize
+        if (not isinstance(value, dict) or set(value) != {'name', 'arguments'}
+                or not isinstance(value['name'], str)):
+            raise Refused('provide a complete public VPN proposal')
+        request = normalize(value['name'], value['arguments'])
+        action, target, settings = request['action'], request['target'], request['value']
+        if action in ('endpoint', 'dns', 'address', 'route', 'routing', 'allowed-ips'):
+            self.native.configuration(target, action, settings)
+        elif action in ('connect', 'disconnect', 'remove'):
+            if action == 'connect':
+                self.native.connection(target)
+            elif action == 'disconnect':
+                self.native.disconnection(target)
+            else:
+                row = self.native.selected(target, mutable=True)
+                if row['active']:
+                    raise Refused('disconnect this VPN before removing its saved profile')
+                self.native.binding(row)
+            self.native.selected(target, mutable=True)
+        elif action == 'restore':
+            # Use the same bounded native eligibility used by recovery rows.
+            after = ''
+            while True:
+                history = discover(self.native, after=after)
+                if any(row['id'] == target and row['available'] for row in history['rows']):
+                    break
+                if not history['next']:
+                    raise Refused('the selected VPN recovery is unavailable; refresh its state')
+                after = history['next']
+        else:
+            raise Refused('this VPN operation requires the native human interface')
+        return {'valid': True}
+
     def dispatch(self, value, cancelled):
         if not isinstance(value, dict) or set(value) != {"action", "target", "value"}:
             raise Refused("invalid VPN operation")
         action, target, settings = value["action"], value["target"], value["value"]
-        if action not in ("list", "recoveries", "show", "connect", "authenticate", "disconnect", "remove", "endpoint", "dns", "address", "route", "routing", "allowed-ips", "restore",
+        if action not in ("check", "list", "recoveries", "show", "connect", "authenticate", "disconnect", "remove", "endpoint", "dns", "address", "route", "routing", "allowed-ips", "restore",
                           "prepare-import", "prepare-wireguard", "prepare-openvpn", "prepared-list", "prepared-show", "import-create", "import-cancel"):
             raise Refused("invalid VPN operation")
-        if action in ("list", "prepare-import", "prepare-wireguard", "prepare-openvpn", "prepared-list"):
+        if action in ("check", "list", "prepare-import", "prepare-wireguard", "prepare-openvpn", "prepared-list"):
             if target is not None:
                 raise Refused("VPN discovery takes no target")
         elif action == "recoveries":
@@ -51,11 +86,13 @@ class Executor:
                 raise Refused("choose an exact VPN recovery receipt")
         elif not isinstance(target, str) or not re.fullmatch(r"vpn:" + self.lifetime.locator + r":[0-9a-f]{64}", target):
             raise Refused("select a profile from this live VPN session")
-        if action not in ("endpoint", "dns", "address", "route", "routing", "allowed-ips", "authenticate", "prepare-import", "prepare-wireguard", "prepare-openvpn") and settings is not None:
+        if action not in ("check", "endpoint", "dns", "address", "route", "routing", "allowed-ips", "authenticate", "prepare-import", "prepare-wireguard", "prepare-openvpn") and settings is not None:
             raise Refused("this VPN operation takes no settings or credentials")
         self.native.cancelled, self.native.deadline = cancelled, time.monotonic() + 40
         try:
             self.native.check()
+            if action == 'check':
+                return self.preflight(settings)
             if action == "list":
                 self.imports.collect()
                 return self.native.snapshot()

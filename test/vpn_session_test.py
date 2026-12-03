@@ -43,6 +43,125 @@ class Session(unittest.TestCase):
         self.assertNotIn('synthetic-private-credential', repr(rows))
         self.assertEqual(self.call('show', rows[1]['id'])['path'], '/profile/1')
 
+    def test_public_preflight_validates_exact_profile_and_writes_nothing(self):
+        rows = self.call('list')
+        for row in rows:
+            for name, arguments in (
+                ('vpn_remove', {'profile': row['id']}),
+                ('vpn_dns', {'profile': row['id'], 'family': 'ipv4', 'servers': '198.51.100.53'}),
+                ('vpn_disconnect', {'profile': row['id']})):
+                with self.subTest(name=name, target=row['id']):
+                    self.assertEqual(self.call('check', value={'name': name, 'arguments': arguments}), {'valid': True})
+        self.assertFalse(self.native.mutations)
+        self.assertFalse(list(Path(self.temp.name).rglob('*.json')))
+
+    def test_public_preflight_refuses_stale_profiles_wrong_peers_and_private_forms(self):
+        rows = self.call('list')
+        reference = rows[0]['id']
+        requests = [
+            {'name': 'vpn_dns', 'arguments': {'profile': reference, 'family': 'ipv4', 'servers': 'invalid'}},
+            {'name': 'vpn_wireguard_endpoint', 'arguments': {'profile': reference,
+                'peer': 'AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=', 'host': 'vpn.example', 'port': 51820}},
+            {'name': 'vpn_authenticate', 'arguments': {'profile': rows[1]['id'], 'password': '', 'certificate_password': ''}},
+            {'name': 'vpn_remove', 'arguments': {'profile': reference}, 'extra': True},
+        ]
+        for request in requests:
+            with self.subTest(request=request), self.assertRaises(vpn.Refused):
+                self.call('check', value=request)
+        self.native.entries['/profile/0']['version'] += 1
+        with self.assertRaises(vpn.Refused):
+            self.call('check', value={'name': 'vpn_remove', 'arguments': {'profile': reference}})
+        self.assertFalse(self.native.mutations)
+        self.assertFalse(list(Path(self.temp.name).rglob('*.json')))
+
+    def test_recovery_preflight_reuses_guarded_eligibility_without_writes(self):
+        changed = self.call('dns', self.call('list')[0]['id'], {'family': 4, 'servers': ['198.51.100.53']})
+        before = {path: path.read_bytes() for path in Path(self.temp.name).rglob('*.json')}
+        mutations = list(self.native.mutations)
+        request = {'name': 'vpn_restore', 'arguments': {'receipt': changed['undo']}}
+        self.assertEqual(self.call('check', value=request), {'valid': True})
+        self.assertEqual(self.native.mutations, mutations)
+        self.assertEqual({path: path.read_bytes() for path in before}, before)
+        self.native.entries['/profile/0']['settings']['ipv4']['dns-data'] = ['203.0.113.53']
+        self.native.entries['/profile/0']['version'] += 1
+        with self.assertRaises(vpn.Refused):
+            self.call('check', value=request)
+        self.assertEqual(self.native.mutations, mutations)
+
+    def test_configuration_preflight_rejects_an_unknown_native_recovery_marker(self):
+        entry = self.native.entries['/profile/0']['settings']
+        entry['user'] = {'data': {vpn.MARKER: 'external-unrecognized-marker'}}
+        target = self.call('list')[0]['id']
+        request = {'name': 'vpn_dns', 'arguments': {'profile': target, 'family': 'ipv4', 'servers': '198.51.100.53'}}
+        with self.assertRaisesRegex(vpn.Refused, 'marker'):
+            self.call('check', value=request)
+        self.assertFalse(self.native.mutations)
+        self.assertFalse(list(Path(self.temp.name).rglob('*.json')))
+
+    def test_restore_preflight_preserves_a_later_unrelated_gateway(self):
+        changed = self.call('routing', self.call('list')[0]['id'],
+                            {'family': 4, 'automatic': False, 'default_route': True})
+        request = {'name': 'vpn_restore', 'arguments': {'receipt': changed['undo']}}
+        self.assertEqual(self.call('check', value=request), {'valid': True})
+        self.native.entries['/profile/0']['settings']['ipv4']['gateway'] = '192.0.2.1'
+        self.native.entries['/profile/0']['version'] += 1
+        mutations = list(self.native.mutations)
+        before = {path: path.read_bytes() for path in Path(self.temp.name).rglob('*.json')}
+        with self.assertRaises(vpn.Refused):
+            self.call('check', value=request)
+        with self.assertRaisesRegex(vpn.Refused, 'gateway changed'):
+            self.call('restore', changed['undo'])
+        self.assertEqual(self.native.mutations, mutations)
+        self.assertEqual({path: path.read_bytes() for path in before}, before)
+
+    def test_disconnect_preflight_rejects_a_disappeared_native_base(self):
+        self.call('connect', self.call('list')[1]['id'])
+        self.native.activations = [row for row in self.native.activations if row['path'] != '/active/base']
+        self.native.emit('PropertiesChanged', vpn.NM,
+                         {'ActiveConnections': [row['path'] for row in self.native.activations]}, [])
+        target = self.call('list')[1]['id']
+        mutations = list(self.native.mutations)
+        before = {path: path.read_bytes() for path in Path(self.temp.name).rglob('*.json')}
+        with self.assertRaisesRegex(vpn.Refused, 'base connection changed'):
+            self.call('check', value={'name': 'vpn_disconnect', 'arguments': {'profile': target}})
+        with self.assertRaisesRegex(vpn.Refused, 'base connection changed'):
+            self.call('disconnect', target)
+        self.assertEqual(self.native.mutations, mutations)
+        self.assertEqual({path: path.read_bytes() for path in Path(self.temp.name).rglob('*.json')}, before)
+
+    def pending_reconnection(self):
+        self.call('connect', self.call('list')[0]['id'])
+        disconnected = self.call('disconnect', self.call('list')[0]['id'])
+        with patch.object(self.native, 'wait_connected', side_effect=vpn.Refused('interrupted', 'unconfirmed')):
+            with self.assertRaises(vpn.Refused):
+                self.call('restore', disconnected['recovery'])
+        return {'name': 'vpn_restore', 'arguments': {'receipt': disconnected['recovery']}}
+
+    def test_interrupted_reconnect_preflight_refuses_an_extra_secret_revision(self):
+        request = self.pending_reconnection()
+        self.assertEqual(self.call('check', value=request), {'valid': True})
+        self.native.entries['/profile/0']['version'] += 1
+        mutations = list(self.native.mutations)
+        before = {path: path.read_bytes() for path in Path(self.temp.name).rglob('*.json')}
+        with self.assertRaises(vpn.Refused):
+            self.call('check', value=request)
+        with self.assertRaisesRegex(vpn.Refused, 'profile changed during reconnection'):
+            self.call('restore', request['arguments']['receipt'])
+        self.assertEqual(self.native.mutations, mutations)
+        self.assertEqual({path: path.read_bytes() for path in Path(self.temp.name).rglob('*.json')}, before)
+
+    def test_interrupted_reconnect_preflight_refuses_replaced_activation(self):
+        request = self.pending_reconnection()
+        active = next(row for row in self.native.activations if row['profile'] == '/profile/0')
+        self.native.emit('PropertiesChanged', vpn.NM,
+                         {'ActiveConnections': [row['path'] for row in self.native.activations if row != active]}, [])
+        self.native.emit('PropertiesChanged', vpn.NM,
+                         {'ActiveConnections': [row['path'] for row in self.native.activations]}, [])
+        mutations = list(self.native.mutations)
+        with self.assertRaises(vpn.Refused):
+            self.call('check', value=request)
+        self.assertEqual(self.native.mutations, mutations)
+
     def test_lost_configuration_result_is_discovered_after_provider_restart(self):
         selected = self.call('list')[0]['id']
         result = self.call('dns', selected, {'family': 4, 'servers': ['198.51.100.53']})

@@ -603,8 +603,8 @@ class Profiles:
         self.call(path, SETTINGS, "Update2", settings, self.dbus.UInt32((2 if unsaved else 1) | 64),
                   self.dbus.Dictionary({"version-id": self.dbus.UInt64(version)}, signature="sv"))
 
-    @transaction
-    def configure(self, reference, action, value, folder=None):
+    def configuration(self, reference, action, value):
+        """Prepare the exact public edit without writing a receipt or profile."""
         row = self.selected(reference, mutable=True)
         value = validate(row["type"], action, value)
         if row["active"]:
@@ -613,9 +613,18 @@ class Profiles:
         if version != row["version"]:
             raise Refused("the native VPN profile changed before configuration")
         before, after = owned(original, action, value), desired(row["type"], action, value)
+        settings = None
+        if before != after:
+            marker(original)
+            settings = patched(self, original, action, value, after)
+        self.selected(reference, mutable=True)
+        return row, value, version, original, before, after, settings
+
+    @transaction
+    def configure(self, reference, action, value, folder=None):
+        row, value, version, original, before, after, settings = self.configuration(reference, action, value)
         if before == after:
             return {"status": "succeeded", "receipt": "native VPN settings already match"}
-        settings = patched(self, original, action, value, after)
         folder = receipts() if folder is None else folder
         token = uuid.uuid4().hex
         record = {"version": 1, "phase": "pending", "dispatching": False,
@@ -643,39 +652,45 @@ class Profiles:
         save(folder, token, record)
         return {"status": "succeeded", "receipt": "saved native VPN " + action + " settings", "undo": "vpn-recovery:" + token}
 
-    @transaction
-    def restore(self, token, folder=None):
-        folder = receipts() if folder is None else folder
-        record = load(folder, token)
-        self.recovery = token
+    def restoration(self, record):
+        """Prepare guarded recovery with the same preservation checks as execution."""
         version, settings = self.bind(record)
         action, value = record["action"], validate(record["target"]["type"], record["action"], record["value"])
         current = owned(settings, action, value)
         current_marker = marker(settings)
         if record["phase"] == "restored":
             if current == record["before"] and current_marker == record["previous_marker"]:
-                return {"status": "succeeded", "receipt": "previous native VPN settings already confirmed"}
+                return version, None, "previous native VPN settings already confirmed"
             raise Refused("this VPN recovery receipt was already used; refresh the current settings")
         if not record["dispatching"]:
-            record["phase"] = "restored"
-            save(folder, token.split(":")[1], record)
-            return {"status": "succeeded", "receipt": "no native VPN update was dispatched"}
+            return version, None, "no native VPN update was dispatched"
         if current_marker != record["marker"]:
             if current == record["before"] and current_marker == record["previous_marker"]:
-                record["phase"] = "restored"
-                save(folder, token.split(":")[1], record)
-                return {"status": "succeeded", "receipt": "previous native VPN settings already confirmed"}
+                return version, None, "previous native VPN settings already confirmed"
             raise Refused("this VPN update is not the current native change; recovery preserves its settings")
         if current not in (record["before"], record["after"]):
             raise Refused("native VPN settings changed after this receipt; recovery preserves them")
         updated = marked(self, patched(self, settings, action, value, record["before"]), record["previous_marker"])
+        return version, updated, None
+
+    @transaction
+    def restore(self, token, folder=None):
+        folder = receipts() if folder is None else folder
+        record = load(folder, token)
+        self.recovery = token
+        version, updated, completed = self.restoration(record)
+        if completed is not None:
+            if record['phase'] != 'restored':
+                record['phase'] = 'restored'
+                save(folder, token.split(':')[1], record)
+            return {'status': 'succeeded', 'receipt': completed}
         record["phase"] = "restoring"
         save(folder, token.split(":")[1], record)
         if self.bind(record)[0] != version:
             raise Refused("the native VPN profile changed before recovery")
         self.update(record["target"]["path"], version, updated)
         _, observed = self.bind(record)
-        if owned(observed, action, value) != record["before"] or marker(observed) != record["previous_marker"]:
+        if owned(observed, record['action'], record['value']) != record["before"] or marker(observed) != record["previous_marker"]:
             raise Refused("native VPN recovery is not confirmed", "unconfirmed")
         self.check()
         record["phase"] = "restored"
@@ -686,7 +701,5 @@ class Profiles:
         """Read-only eligibility; restore always repeats these native checks."""
         if record["phase"] == "restored" or not record["dispatching"]:
             return False
-        _, settings = self.bind(record)
-        current = owned(settings, record["action"], record["value"])
-        return ((marker(settings) == record["marker"] and current in (record["before"], record["after"])) or
-                (marker(settings) == record["previous_marker"] and current == record["before"]))
+        self.restoration(record)
+        return True

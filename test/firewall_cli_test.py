@@ -34,6 +34,7 @@ class NativeAgent(unittest.TestCase):
                 while True:
                     sender.send(b'x', socket.MSG_DONTWAIT)
             self.assertIn(full.exception.errno, (errno.EAGAIN, errno.EWOULDBLOCK, errno.ENOBUFS))
+            sender.setblocking(True)
             code = '''import errno,os,sys
 os.dup2(int(sys.argv[1]),8)
 sys.path.insert(0,sys.argv[2])
@@ -70,6 +71,7 @@ except OSError as error:
             with self.assertRaises(BlockingIOError):
                 while True:
                     sender.send(b'x' * 4096, socket.MSG_DONTWAIT)
+            sender.setblocking(True)
             with patch.object(broker, 'current', return_value=True), patch.object(network, 'terminal_authentication', agent):
                 broker.thread = threading.Thread(target=broker.run, daemon=True)
                 broker.thread.start()

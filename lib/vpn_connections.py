@@ -107,16 +107,24 @@ class Connections(Profiles):
         self.recovery = "vpn-connection:" + token
         return token, record
 
+    def disconnection(self, reference):
+        row, active = self.selected_activation(reference)
+        base = None
+        if active is not None:
+            base_path = str(self.get(active["path"], ACTIVE, "SpecificObject")) if row["type"] == "openvpn" else str(self.get(ROOT, NM, "PrimaryConnection"))
+            if base_path != '/':
+                base = self.base_connection(base_path)
+        return row, active, base
+
     @transaction
     def disconnect(self, reference, folder=None):
-        row, active = self.selected_activation(reference)
+        row, active, base = self.disconnection(reference)
         if active is None:
             return {"status": "succeeded", "receipt": "the selected native VPN is already disconnected"}
         folder = receipts() if folder is None else folder
         token, record = self.begin("disconnect", row, folder)
-        base_path = str(self.get(active["path"], ACTIVE, "SpecificObject")) if row["type"] == "openvpn" else str(self.get(ROOT, NM, "PrimaryConnection"))
-        if base_path != "/":
-            record["base"] = self.base_connection(base_path)
+        if base is not None:
+            record['base'] = base
         record["activation_lifetime"] = list(self.observer.version(active["path"]))
         record["dispatching"] = True
         save(folder, token, record)
@@ -238,12 +246,11 @@ class Connections(Profiles):
                                      "routes": self.get(path, interface, "RouteData")}
         return observed
 
-    @transaction
-    def connect(self, reference, folder=None, credentials=None):
+    def connection(self, reference, credentials=None):
         row, active = self.selected_activation(reference)
         if active is not None:
             if active["state"] == 2:
-                return {"status": "succeeded", "receipt": "the selected native VPN is already active"}
+                return row, active, None, None, None
             raise Refused("the selected VPN activation is still changing; refresh its status")
         target = self.binding(row)
         if credentials is not None and (credentials.closed or credentials.target != target):
@@ -251,6 +258,13 @@ class Connections(Profiles):
         _, settings = self.profile_matches(target, unchanged=True)
         base = self.base_connection()
         self.available_interface(settings)
+        return row, None, target, settings, base
+
+    @transaction
+    def connect(self, reference, folder=None, credentials=None):
+        row, active, target, settings, base = self.connection(reference, credentials)
+        if active is not None:
+            return {"status": "succeeded", "receipt": "the selected native VPN is already active"}
         folder = receipts() if folder is None else folder
         token, record = self.begin("connect", row, folder)
         record["base"] = base
@@ -283,8 +297,27 @@ class Connections(Profiles):
         return {"status": "succeeded", "receipt": "the native VPN is active with an assigned IP configuration",
                 "peer_reachability": "unconfirmed", "recovery": self.recovery}
 
+    def connecting_activation(self, record):
+        """Read the acknowledged activation without adopting a replacement."""
+        activation = record['activation']
+        candidates = [a for a in self.active() if a['path'] == activation]
+        if not candidates:
+            raise Refused('the native VPN activation ended before connection was verified', 'unconfirmed')
+        active = candidates[0]
+        if active['profile'] != record['target']['path']:
+            raise Refused('the native VPN activation identity changed', 'unconfirmed')
+        lifetime = None
+        if activation in (self.observer.activations or set()):
+            lifetime = list(self.observer.version(activation))
+            previous = record['activation_lifetime']
+            if lifetime[1] > 1 or previous and previous[0] == lifetime[0] and previous != lifetime:
+                raise Refused('the native VPN activation was replaced', 'unconfirmed')
+        if active['state'] >= 3:
+            raise Refused('the native VPN did not reach its active state; inspect its recovery receipt', 'unconfirmed')
+        return active, lifetime
+
     def wait_connected(self, record, folder, token, credentials=None):
-        activation, target = record["activation"], record["target"]
+        activation = record["activation"]
         end = min(self.deadline, time.monotonic() + 35)
         while True:
             # Persist observed delivery before verifying activation. After a
@@ -293,17 +326,9 @@ class Connections(Profiles):
                 record["credential_reply"] = True
                 save(folder, token, record)
             self.check()
-            candidates = [a for a in self.active() if a["path"] == activation]
-            if not candidates:
-                raise Refused("the native VPN activation ended before connection was verified", "unconfirmed")
-            active = candidates[0]
-            if active["profile"] != target["path"]:
-                raise Refused("the native VPN activation identity changed", "unconfirmed")
-            if activation in (self.observer.activations or set()):
-                lifetime = list(self.observer.version(activation))
+            active, lifetime = self.connecting_activation(record)
+            if lifetime is not None:
                 previous = record["activation_lifetime"]
-                if lifetime[1] > 1 or previous and previous[0] == lifetime[0] and previous != lifetime:
-                    raise Refused("the native VPN activation was replaced", "unconfirmed")
                 if previous != lifetime:
                     record["activation_lifetime"] = lifetime
                     save(folder, token, record)
@@ -312,7 +337,7 @@ class Connections(Profiles):
                 observed = self.ip_configuration(activation)
                 if any(values["addresses"] for values in observed.values()):
                     break
-            if active["state"] >= 3 or time.monotonic() >= end:
+            if time.monotonic() >= end:
                 raise Refused("the native VPN did not reach its active state; inspect its recovery receipt", "unconfirmed")
             time.sleep(.05)
         # Readback comes from the native IP configuration attached to this exact
@@ -347,9 +372,10 @@ class Connections(Profiles):
             versions.append(version + 1)
         return versions
 
-    def reconnect(self, record, folder, token):
+    def reconnection(self, record):
+        """Read-only native eligibility shared by planning and reconnection."""
         target = {**record["target"], "version": record.get("active_profile_version", record["target"]["version"])}
-        _, settings = self.profile_matches(target, unchanged=record["phase"] != "reconnecting")
+        version, settings = self.profile_matches(target, unchanged=record["phase"] != "reconnecting")
         if "base" not in record:
             raise Refused("the original base connection was not recorded; use a fresh native selection")
         self.check_base(record["base"])
@@ -360,16 +386,25 @@ class Connections(Profiles):
             previous, now = record.get("activation_lifetime"), list(self.observer.version(current[0]["path"]))
             if previous and previous[0] == now[0] and previous != now:
                 raise Refused("the recovered VPN activation was replaced; refresh its current state")
-            return {"status": "succeeded", "receipt": "the recovered native VPN remains active"}
-        if record["phase"] == "reconnecting":
+        elif record["phase"] == "reconnecting":
+            if version not in (target['version'], target['version'] + 1):
+                raise Refused('the native VPN profile changed during reconnection; preserve its current settings')
             if not record.get("activation"):
                 raise Refused("VPN reconnection was not acknowledged; refresh its current state", "unconfirmed")
             if len(current) != 1 or current[0]["path"] != record["activation"]:
                 raise Refused("the recovering VPN activation ended or changed; use a fresh native selection", "unconfirmed")
+            self.connecting_activation(record)
         else:
             if record["phase"] != "disconnected" or current:
                 raise Refused("the original disconnection is not confirmed or a later VPN is active; preserve its current state")
             self.available_interface(settings)
+        return target, settings
+
+    def reconnect(self, record, folder, token):
+        target, settings = self.reconnection(record)
+        if record['phase'] == 'recovered':
+            return {"status": "succeeded", "receipt": "the recovered native VPN remains active"}
+        if record['phase'] != 'reconnecting':
             # Write intent before dispatch. A lost activation reply can never
             # adopt a later native activation by UUID or automatically retry.
             record["phase"] = "reconnecting"
@@ -455,16 +490,8 @@ class Connections(Profiles):
             return False
         target = record["target"]
         if record["action"] == "disconnect":
-            self.profile_matches({**target, "version": record.get("active_profile_version", target["version"])},
-                                 unchanged=record["phase"] != "reconnecting")
-            if "base" not in record:
-                return False
-            self.check_base(record["base"])
-            active = [a for a in self.active() if a["profile"] == target["path"]]
-            # Intent alone cannot attribute absence to our request. A missing
-            # disconnect acknowledgement needs a fresh human-selected action.
-            return (record["phase"] == "disconnected" and not active or
-                    record["phase"] == "reconnecting" and len(active) == 1 and active[0]["path"] == record.get("activation"))
+            self.reconnection(record)
+            return True
         version, _ = self.profile_matches(target)
         path = record.get("activation")
         if not path:
