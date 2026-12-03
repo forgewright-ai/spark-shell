@@ -136,6 +136,13 @@ if [ -z "$quick" ]; then
     if command -v pipewire >/dev/null 2>&1 && command -v wireplumber >/dev/null 2>&1 && wireplumber --version | grep -q '0\.5\.'; then
         step 'native audio' apart "$out/audio" timeout 90 python3 -I test/audio_native_proof.py
     else echo 'skip  native audio (requires PipeWire and WirePlumber 0.5)'; fi
+    media_plugin=''
+    for p in /usr/lib/mpv-mpris/mpris.so /usr/lib64/mpv-mpris/mpris.so; do
+        [ ! -f "$p" ] || media_plugin=$p
+    done
+    if command -v mpv >/dev/null 2>&1 && command -v dbus-daemon >/dev/null 2>&1 && [ -n "$media_plugin" ] && python3 -I -c 'import dbus' >/dev/null 2>&1; then
+        step 'native media' apart "$out/media" timeout 120 python3 -I test/media_native_proof.py "$media_plugin"
+    else echo 'skip  native media (requires mpv, mpv-mpris and Python D-Bus)'; fi
     if command -v NetworkManager >/dev/null 2>&1 && command -v nmcli >/dev/null 2>&1 && command -v bwrap >/dev/null 2>&1 && command -v dnsmasq >/dev/null 2>&1; then
         step 'native network' apart "$out/network" timeout 150 python3 -I test/network_native_proof.py
     else echo 'skip  native network (requires NetworkManager, bwrap and dnsmasq for the isolated DHCPv6 server)'; fi
