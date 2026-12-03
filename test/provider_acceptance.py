@@ -34,6 +34,33 @@ def call(number, tool_name, **arguments):
     return rpc(number, "tools/call", name=tool_name, arguments=arguments)
 
 
+def shutdown_state(process):
+    """Only this fixture's session, before forced cleanup destroys the evidence."""
+    result = {'provider': process.pid, 'exit': process.poll(), 'processes': []}
+    if sys.platform != 'linux':
+        return result
+    for entry in Path('/proc').iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            fields = (entry / 'stat').read_text().rsplit(')', 1)[1].split()
+            if int(fields[2]) != process.pid:
+                continue
+            owned = {'pid': int(entry.name), 'parent': int(fields[1]), 'state': fields[0],
+                     'wait': (entry / 'wchan').read_text().strip(), 'fds': {}}
+            for descriptor in (entry / 'fd').iterdir():
+                try:
+                    owned['fds'][descriptor.name] = os.readlink(descriptor)[:200]
+                except OSError:
+                    pass
+            owned['signals'] = [line for line in (entry / 'status').read_text().splitlines()
+                                if line.startswith(('SigBlk:', 'SigIgn:', 'SigCgt:', 'SigPnd:', 'ShdPnd:'))]
+            result['processes'].append(owned)
+        except (OSError, ValueError, IndexError):
+            continue
+    return result
+
+
 def title(name, key):
     """The name home says a bundled theme by (v0.172): its own family's title, its palette's own name, else its
     name's words with capitals. NAME as the curation lists it, KEY its folder."""
@@ -2586,7 +2613,10 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
                         # open while its worker and subscriptions are reaped.
                         os.kill(tickers[0], signal.SIGSTOP)
                         process.terminate()
-                        process.communicate(timeout=5)
+                        try:
+                            process.communicate(timeout=5)
+                        except subprocess.TimeoutExpired:
+                            self.fail('provider shutdown exceeded five seconds: ' + json.dumps(shutdown_state(process)))
                         self.assertNotEqual(process.returncode, 0)
                         self.assert_stopped(int(marker.read_text()))
                         self.assert_stopped(tickers[0])
@@ -2831,7 +2861,9 @@ printf '%s\\0' "$_field1" "$_field2" "$_field3" "$_field4" "$_field5"
                 state.write_text(json.dumps({"level":70,"muted":False,"hold":True}))
                 marker = self.home / "worker.pid"
                 marker.unlink(missing_ok=True)
-                env = dict(self.env, SPARK_SHELL_CALL_TIMEOUT="2")
+                # Cancellation is sent after the native worker starts. A short
+                # timeout must not win that separate test before cancel arrives.
+                env = dict(self.env, SPARK_SHELL_CALL_TIMEOUT="10" if cancel else "2")
                 process = subprocess.Popen([str(PROGRAM),"provide","out"],env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
                 messages = queue.Queue()
                 def receive():
@@ -2846,16 +2878,20 @@ printf '%s\\0' "$_field1" "$_field2" "$_field3" "$_field4" "$_field5"
                     send(rpc(0,"initialize",protocolVersion="2025-06-18",capabilities={},clientInfo={"name":"test","version":"0"}))
                     self.assertEqual(messages.get(timeout=10)["id"],0)
                     send({"jsonrpc":"2.0","method":"notifications/initialized"})
+                    called_at = time.monotonic()
                     send(call(1.0,"out_level",level=30))
                     end = time.monotonic()+10
                     while not marker.exists() and time.monotonic()<end:
                         time.sleep(0.02)
                     self.assertTrue(marker.exists(),"the native mutation started")
+                    worker_at = time.monotonic()
                     if cancel:
+                        cancelled_at = time.monotonic()
                         send({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1}})
                         send(rpc(2,"ping"))
                         result = messages.get(timeout=10)
-                        self.assertEqual(result.get("id"),2,"a cancelled MCP request receives no success response")
+                        self.assertEqual(result.get("id"),2, {'reply': result, 'worker_seconds': worker_at - called_at,
+                            'cancel_seconds': cancelled_at - called_at, 'reply_seconds': time.monotonic() - called_at})
                     else:
                         result = messages.get(timeout=10)
                         self.assertEqual(result["result"]["structuredContent"]["status"],"unconfirmed")
