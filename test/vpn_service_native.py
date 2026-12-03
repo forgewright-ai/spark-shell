@@ -53,6 +53,7 @@ def inside(repo, work):
     Path('/dev/net').mkdir()
     for path, major, minor in (('null', 1, 3), ('zero', 1, 5), ('random', 1, 8), ('urandom', 1, 9), ('net/tun', 10, 200)):
         os.mknod('/dev/' + path, 0o20666, os.makedev(major, minor))
+        os.chmod('/dev/' + path, 0o666)
     Path('/dev/pts').mkdir()
     mount('devpts', '/dev/pts', 'devpts', data='newinstance,ptmxmode=0666,mode=0620')
     Path('/dev/ptmx').symlink_to('pts/ptmx')
@@ -60,7 +61,8 @@ def inside(repo, work):
         Path('/dev', name).symlink_to(target)
     os.chdir('/tmp/work')
     os.environ['TMPDIR'] = '/tmp/work'
-    os.execv(sys.executable, [sys.executable, '-B', '-I', '/tmp/repo/test/vpn_tunnel_proof.py', '--inside'])
+    proof = 'vpn_permissions_native.py' if os.environ.get('SPARK_PROOF_VPN_PERMISSIONS') == '1' else 'vpn_tunnel_proof.py'
+    os.execv(sys.executable, [sys.executable, '-B', '-I', '/tmp/repo/test/' + proof, '--inside'])
 
 
 def main():
@@ -71,15 +73,20 @@ def main():
     if sys.argv[1:2] == ['--inside']:
         inside(*sys.argv[2:])
     else:
-        if sys.argv[1:] not in ([], ['--namespace']):
-            raise RuntimeError('choose the native service-account or namespace proof')
-        service_account = sys.argv[1:] != ['--namespace']
+        if sys.argv[1:] not in ([], ['--namespace'], ['--permissions']):
+            raise RuntimeError('choose the native service-account, namespace or permissions proof')
+        service_account = not sys.argv[1:]
         if service_account:
             account = pwd.getpwnam('nm-openvpn')
             if account.pw_uid <= 0 or account.pw_gid <= 0 or account.pw_dir != '/var/lib/openvpn/chroot':
                 raise RuntimeError('this fixture needs the installed non-root OpenVPN account and chroot')
             os.environ.update(SPARK_PROOF_VPN_UID=str(account.pw_uid), SPARK_PROOF_VPN_GID=str(account.pw_gid))
         os.environ.update(SPARK_PROOF_SERVICE_ACCOUNTS='1' if service_account else '0', SPARK_PROOF_NATIVE_USERS='1')
+        permissions = sys.argv[1:] == ['--permissions']
+        os.environ['SPARK_PROOF_VPN_PERMISSIONS'] = '1' if permissions else '0'
+        if permissions:
+            account = pwd.getpwnam('polkitd')
+            os.environ.update(SPARK_PROOF_POLKIT_UID=str(account.pw_uid), SPARK_PROOF_POLKIT_GID=str(account.pw_gid))
         for namespace in ('mnt', 'pid', 'net'):
             os.environ['SPARK_PROOF_PARENT_' + namespace.upper()] = os.readlink('/proc/self/ns/' + namespace)
         parent = os.getpid()
