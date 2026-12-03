@@ -6260,9 +6260,21 @@ impl App {
             // An explicit stale or shortened reference must never fall back
             // to that label, even when only one current row uses it.
             if Self::native_target(&call.name)
-                && ["wifi:", "wifi-ap:", "wifi-device:", "bt:", "bt-adapter:", "storage:", "net:", "net6:"]
-                    .iter()
-                    .any(|prefix| typed.to_ascii_lowercase().starts_with(prefix))
+                && [
+                    "wifi:",
+                    "wifi-ap:",
+                    "wifi-device:",
+                    "bt:",
+                    "bt-adapter:",
+                    "storage:",
+                    "net:",
+                    "net6:",
+                    "vpn:",
+                    "vpn-recovery:",
+                    "vpn-connection:",
+                ]
+                .iter()
+                .any(|prefix| typed.to_ascii_lowercase().starts_with(prefix))
             {
                 continue;
             }
@@ -6331,12 +6343,14 @@ impl App {
         match tool {
             "lan_address" | "lan_auto" | "lan_dns" | "wifi_address" | "wifi_auto" | "wifi_dns" => "device",
             "bt_power" => "adapter",
+            "vpn_restore" => "receipt",
+            "vpn_connect" | "vpn_disconnect" | "vpn_remove" | "vpn_wireguard_endpoint" | "vpn_openvpn_endpoint" | "vpn_dns" => "profile",
             _ => "name",
         }
     }
 
     fn native_target(tool: &str) -> bool {
-        Self::target_noun(tool).is_some() && matches!(tool.split('_').next(), Some("wifi" | "lan" | "bt" | "storage"))
+        Self::target_noun(tool).is_some() && matches!(tool.split('_').next(), Some("wifi" | "lan" | "bt" | "storage" | "vpn"))
     }
 
     fn target_reference(tool: &str, value: &str) -> bool {
@@ -6347,6 +6361,8 @@ impl App {
             (Some("bt"), "adapter") => value.starts_with("bt-adapter:"),
             (Some("bt"), _) => value.starts_with("bt:"),
             (Some("storage"), _) => value.starts_with("storage:"),
+            (Some("vpn"), "profile") => value.starts_with("vpn:"),
+            (Some("vpn"), "receipt") => value.starts_with("vpn-recovery:") || value.starts_with("vpn-connection:"),
             _ => false,
         }
     }
@@ -6357,6 +6373,8 @@ impl App {
             "mic_use" => Some("microphone"),
             "apps_open" => Some("app"),
             "wifi_connect" | "wifi_disconnect" | "wifi_forget" => Some("network"),
+            "vpn_restore" => Some("VPN recovery"),
+            "vpn_connect" | "vpn_disconnect" | "vpn_remove" | "vpn_wireguard_endpoint" | "vpn_openvpn_endpoint" | "vpn_dns" => Some("VPN profile"),
             "bt_connect" | "bt_disconnect" | "bt_remove" => Some("Bluetooth device"),
             "bt_power" => Some("Bluetooth adapter"),
             "storage_mount" | "storage_unmount" | "storage_open" | "storage_eject" => Some("drive"),

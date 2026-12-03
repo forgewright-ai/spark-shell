@@ -1,0 +1,76 @@
+# shellcheck extended-analysis=false
+# --- native VPN operations, shared by the provider and human clients
+# reads: OS REPO SCRUB_JQ TMP
+vpn_session_start() {
+    VPN_SESSION_PID=''; SPARK_SHELL_VPN_SESSION=''
+    rm -f "$TMP/vpn.session"
+    [ "$OS" != Darwin ] || return 0
+    ( provide_close_authority; exec python3 "$REPO/lib/vpn_session.py" serve "$TMP" "$$" ) </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- 6<&- 7<&- 8>&- & VPN_SESSION_PID=$!
+    _vst=0
+    while [ ! -f "$TMP/vpn.session" ] && kill -0 "$VPN_SESSION_PID" 2>/dev/null && [ "$_vst" -lt 50 ]; do sleep .1; _vst=$((_vst + 1)); done
+    if [ -f "$TMP/vpn.session" ]; then
+        IFS= read -r SPARK_SHELL_VPN_SESSION < "$TMP/vpn.session"; export SPARK_SHELL_VPN_SESSION
+    else vpn_session_stop; fi
+}
+vpn_session_stop() {
+    [ -z "${VPN_SESSION_PID:-}" ] || { kill "$VPN_SESSION_PID" 2>/dev/null || :; wait "$VPN_SESSION_PID" 2>/dev/null || :; }
+    VPN_SESSION_PID=''; unset SPARK_SHELL_VPN_SESSION
+}
+vpn_session_refresh() {
+    if [ -n "${VPN_SESSION_PID:-}" ] && ! proc_ended "$VPN_SESSION_PID"; then return 0; fi
+    vpn_session_stop; vpn_session_start
+}
+vpn_request() {
+    if [ -n "${VPN_SESSION_FILE:-}" ] && [ -f "$VPN_SESSION_FILE" ]; then
+        IFS= read -r SPARK_SHELL_VPN_SESSION < "$VPN_SESSION_FILE"; export SPARK_SHELL_VPN_SESSION
+    fi
+    python3 "$REPO/lib/vpn_session.py" call
+}
+provide_vpn_rows() {
+    if printf '%s\n' '{"action":"list","target":null,"value":null}' | vpn_request > "$TMP/vpn.profiles"; then
+        provide_vpn_recoveries > "$TMP/vpn.recoveries"
+        jq -c --slurpfile recovery "$TMP/vpn.recoveries" 'def clean: '"$SCRUB_JQ"'; {title:"vpn", state:"native VPN profiles", rows:[.[] | . as $profile | {
+            id:.id, text:.name, sign:(if .connected then "on" else "blank" end),
+            columns:[.type, (if .connected then "connected" elif (.active|length)>0 then "changing" else "disconnected" end), .uuid],
+            tool:(if .mutable then {name:(if (.active|length)>0 then "vpn_disconnect" else "vpn_connect" end), arguments:{profile:.id}} else null end),
+            more:(if .mutable and (.active|length)==0 then
+                [{name:"vpn_remove", arguments:{profile:.id}, said:"remove saved profile"}]
+                + (if .type=="wireguard" then [.peers[] | select(.public_key!="unavailable") |
+                    {name:"vpn_wireguard_endpoint", arguments:{profile:$profile.id,peer:.public_key}, ask:["host","port"], said:("peer endpoint " + .endpoint)}]
+                   else [{name:"vpn_openvpn_endpoint", arguments:{profile:.id,transport:.transport}, ask:["host","port"], said:("server " + .endpoint)}] end)
+                + ["ipv4","ipv6" | {name:"vpn_dns", arguments:{profile:$profile.id,family:.,servers:"auto"},ask:["servers"],said:(. + " DNS servers")}]
+                else [] end)
+        }]} | .rows += $recovery[0].rows |
+        .short=[.rows[].id] | walk(if type=="string" then clean else . end)' "$TMP/vpn.profiles"
+    else
+        printf '%s\n' '{"title":"vpn","state":"native VPN manager unavailable","rows":[{"id":"vpn:unavailable","text":"native VPN manager unavailable; check the installed network manager","muted":true,"tool":null,"more":[],"columns":[]}],"short":["vpn:unavailable"]}'
+    fi
+}
+provide_vpn_recoveries() {   # [CURSOR] -- bounded history pages, including unconfirmed operations
+    if ! jq -cn --arg after "${1:-}" '{action:"recoveries",target:(if $after=="" then null else $after end),value:null}' |
+        vpn_request > "$TMP/vpn.history"; then
+        printf '%s\n' '{"rows":[],"unreadable":true,"next":null}' > "$TMP/vpn.history"
+    fi
+    jq -c 'def clean: '"$SCRUB_JQ"'; {title:"vpn recovery",state:"guarded native recovery",rows:
+        ([.rows[] | {id:.id, text:("recover " + .action + ": " + .name),
+            columns:[.uuid, (if .available then "guarded recovery available" else "recovery unconfirmed; refresh the current profile" end)],
+            tool:(if .available then {name:"vpn_restore",arguments:{receipt:.id}} else null end),more:[]}]
+        + (if .next!=null then [{id:("vpn:recovery-page:" + .next),text:"more recovery history",tool:null,more:[],columns:[],children:("spark-shell://vpn/rows/recoveries/" + .next)}] else [] end)
+        + (if .unreadable then [{id:"vpn:recovery-unavailable",text:"some recovery history could not be read; refresh before retrying",tool:null,more:[],columns:[],muted:true}] else [] end))} |
+        .short=[.rows[].id] | walk(if type=="string" then clean else . end)' "$TMP/vpn.history"
+}
+provide_vpn_call() {   # ID TOOL ARGUMENTS; the caller already consumed one exact human grant
+    if ! printf '%s' "$3" | python3 "$REPO/lib/vpn_contract.py" call "$2" > "$TMP/vpn.request"; then
+        provide_refuse "$1" 'the complete VPN request was refused'; return 0
+    fi
+    vpn_request < "$TMP/vpn.request" > "$TMP/vpn.result" || :
+    if ! jq -e 'type=="object" and (.status|IN("succeeded","failed","cancelled","partial","unconfirmed")) and (.receipt|type=="string")' "$TMP/vpn.result" >/dev/null 2>&1; then
+        provide_refuse "$1" 'the native VPN result could not be confirmed; refresh its state' unconfirmed; return 0
+    fi
+    provide_vpn_rows > "$TMP/vpn.rows"
+    rpc_result "$1" "$(jq -c --arg tool "$2" --slurpfile rows "$TMP/vpn.rows" '
+        (.undo // .recovery // null) as $recovery |
+        {status,receipt,rows:$rows[0]} + (if $recovery!=null and $tool!="vpn_remove" then
+            {undo:{name:"vpn_restore", arguments:{receipt:$recovery}}} else {} end) |
+        {content:[{type:"text",text:.receipt}], structuredContent:.,isError:(.status!="succeeded")}' "$TMP/vpn.result")"
+}

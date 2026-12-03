@@ -189,12 +189,40 @@ class Connections(Profiles):
                 raise Refused("the original base device was replaced; refresh its state")
 
     def available_interface(self, settings):
-        name = str(settings["connection"].get("interface-name", ""))
+        wireguard = kind(settings) == "wireguard"
+        name = str(settings["connection"].get("interface-name", "")) if wireguard else str(settings.get("vpn", {}).get("data", {}).get("dev", ""))
+        if not wireguard and name in ("", "tun", "tap"):
+            return  # the native plugin allocates an unused interface name
         if not re.fullmatch(r"[A-Za-z0-9_.-]{1,15}", name) or name in ("lo", ".", ".."):
-            raise Refused("this WireGuard profile needs an explicit native interface name")
-        for path in self.call(ROOT, NM, "GetDevices"):
-            if str(self.get(path, NM + ".Device", "Interface")) == name:
-                raise Refused("the WireGuard interface already exists; preserve its native owner")
+            raise Refused("this VPN profile needs a valid native interface name")
+        end = min(self.deadline, time.monotonic() + (0 if wireguard else 5))
+        while True:
+            paths = self.call(ROOT, NM, "GetDevices")
+            occupied = False
+            try:
+                for path in paths:
+                    if str(self.get(path, NM + ".Device", "Interface")) == name:
+                        occupied = True
+            except Refused:
+                self.check()
+                # As with activations, only a successful fresh enumeration can
+                # prove a failed object read was caused by native removal.
+                if path in self.call(ROOT, NM, "GetDevices") or time.monotonic() >= end:
+                    raise
+                continue
+            if not occupied:
+                if set(paths) != set(self.call(ROOT, NM, "GetDevices")):
+                    if time.monotonic() >= end:
+                        raise Refused("native VPN interfaces changed; refresh their state")
+                    continue
+                return
+            # OpenVPN may acknowledge disconnection before its exit notification
+            # and TUN cleanup finish. Wait read-only; never reuse an occupied
+            # interface or terminate its native owner to make room.
+            if time.monotonic() >= end:
+                raise Refused("the VPN interface already exists; preserve its native owner")
+            self.check()
+            time.sleep(.05)
 
     def ip_configuration(self, activation):
         observed = {}
@@ -217,8 +245,7 @@ class Connections(Profiles):
         target = self.binding(row)
         _, settings = self.profile_matches(target, unchanged=True)
         base = self.base_connection()
-        if row["type"] == "wireguard":
-            self.available_interface(settings)
+        self.available_interface(settings)
         folder = receipts() if folder is None else folder
         token, record = self.begin("connect", row, folder)
         record["base"] = base
@@ -227,8 +254,7 @@ class Connections(Profiles):
         self.selected(reference, mutable=True)
         if self.base_connection() != base:
             raise Refused("the native base connection changed before activation")
-        if row["type"] == "wireguard":
-            self.available_interface(settings)
+        self.available_interface(settings)
         self.selected(reference, mutable=True)
         self.profile_matches(target, unchanged=True)
         activation = str(self.call(ROOT, NM, "ActivateConnection", self.dbus.ObjectPath(row["path"]),
@@ -309,8 +335,7 @@ class Connections(Profiles):
         else:
             if record["phase"] != "disconnected" or current:
                 raise Refused("the original disconnection is not confirmed or a later VPN is active; preserve its current state")
-            if target["type"] == "wireguard":
-                self.available_interface(settings)
+            self.available_interface(settings)
             # Write intent before dispatch. A lost activation reply can never
             # adopt a later native activation by UUID or automatically retry.
             record["phase"] = "reconnecting"
@@ -322,8 +347,7 @@ class Connections(Profiles):
             row = self.selected(reference, mutable=True)
             if row["active"]:
                 raise Refused("another client activated this VPN; preserve its current state")
-            if target["type"] == "wireguard":
-                self.available_interface(settings)
+            self.available_interface(settings)
             self.selected(reference, mutable=True)
             self.profile_matches(target, unchanged=True)
             record["activation"] = str(self.call(ROOT, NM, "ActivateConnection", self.dbus.ObjectPath(target["path"]),
@@ -393,3 +417,35 @@ class Connections(Profiles):
         if any(value["profile"] == target["path"] for value in current):
             return {"status": "partial", "receipt": "the original VPN activation ended; a later native activation was preserved"}
         return {"status": "succeeded", "receipt": "the original VPN activation ended; native base connections were preserved"}
+
+    def connection_recovery_available(self, record):
+        """Read-only eligibility for offering a guarded native recovery."""
+        if record["phase"] in ("recovered", "removed") or not record["dispatching"] or record["action"] == "remove":
+            return False
+        target = record["target"]
+        if record["action"] == "disconnect":
+            self.profile_matches({**target, "version": record.get("active_profile_version", target["version"])},
+                                 unchanged=record["phase"] != "reconnecting")
+            if "base" not in record:
+                return False
+            self.check_base(record["base"])
+            active = [a for a in self.active() if a["profile"] == target["path"]]
+            # Intent alone cannot attribute absence to our request. A missing
+            # disconnect acknowledgement needs a fresh human-selected action.
+            return (record["phase"] == "disconnected" and not active or
+                    record["phase"] == "reconnecting" and len(active) == 1 and active[0]["path"] == record.get("activation"))
+        version, _ = self.profile_matches(target)
+        path = record.get("activation")
+        if not path:
+            return False  # A lost activation reply cannot identify its owner.
+        active = next((a for a in self.active() if a["path"] == path), None)
+        if active is None:
+            return True  # Idempotent verification closes a lost recovery result.
+        versions = [record["active_profile_version"]] if "active_profile_version" in record else [target["version"]]
+        if ("active_profile_version" not in record and active["state"] == 2
+            and any(values["addresses"] for values in self.ip_configuration(path).values())):
+            versions.append(target["version"] + 1)
+        observed, previous = list(self.observer.version(path)), record.get("activation_lifetime")
+        return (active["profile"] == target["path"] and version in versions and
+                not (previous and observed[0] == previous[0] and observed != previous or previous is None and observed[1] > 1) and
+                (not record["active"] or active["devices"] == record["active"][0]["devices"]))

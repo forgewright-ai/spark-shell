@@ -1,0 +1,97 @@
+#!/usr/bin/env python3
+"""Provider-owned native VPN observation and bounded public operations.
+
+The host authorizes a complete tool call before sending it here. This transport
+has no command, arbitrary D-Bus method, privileged fallback or secret argument.
+It exists only while its provider lives, using the established network session.
+"""
+import json
+import os
+import re
+import sys
+import time
+import uuid
+
+from vpn import Lifetime, Refused
+from vpn_connections import Connections
+from vpn_recovery import discover
+from wifi_session import request, serve_native
+
+
+class Executor:
+    def __init__(self, native, lifetime):
+        self.native, self.lifetime = native, lifetime
+        native.observer = lifetime
+
+    def dispatch(self, value, cancelled):
+        if not isinstance(value, dict) or set(value) != {"action", "target", "value"}:
+            raise Refused("invalid VPN operation")
+        action, target, settings = value["action"], value["target"], value["value"]
+        if action not in ("list", "recoveries", "show", "connect", "disconnect", "remove", "endpoint", "dns", "restore"):
+            raise Refused("invalid VPN operation")
+        if action == "list":
+            if target is not None:
+                raise Refused("VPN discovery takes no target")
+        elif action == "recoveries":
+            if target is not None and (not isinstance(target, str) or not re.fullmatch(r"[0-9a-f]{32}", target)):
+                raise Refused("choose a valid VPN recovery page")
+        elif action == "restore":
+            if not isinstance(target, str) or not re.fullmatch(r"vpn-(?:recovery|connection):[0-9a-f]{32}", target):
+                raise Refused("choose an exact VPN recovery receipt")
+        elif not isinstance(target, str) or not re.fullmatch(r"vpn:" + self.lifetime.locator + r":[0-9a-f]{64}", target):
+            raise Refused("select a profile from this live VPN session")
+        if action not in ("endpoint", "dns") and settings is not None:
+            raise Refused("this VPN operation takes no settings or credentials")
+        self.native.cancelled, self.native.deadline = cancelled, time.monotonic() + 40
+        try:
+            self.native.check()
+            if action == "list":
+                return self.native.snapshot()
+            if action == "recoveries":
+                return discover(self.native, after=target or "")
+            if action == "show":
+                return self.native.selected(target)
+            if action in ("endpoint", "dns"):
+                return self.native.configure(target, action, settings)
+            if action == "restore":
+                return (self.native.restore(target) if target.startswith("vpn-recovery:") else
+                        self.native.restore_connection(target))
+            return {"connect": self.native.connect, "disconnect": self.native.disconnect,
+                    "remove": self.native.remove}[action](target)
+        finally:
+            self.native.cancelled, self.native.deadline = lambda: False, float("inf")
+
+
+def serve(folder, parent):
+    from dbus.mainloop.glib import DBusGMainLoop, threads_init
+    threads_init()
+    DBusGMainLoop(set_as_default=True)
+    native = Connections()
+    observer = Lifetime(native, uuid.uuid4().hex)
+    serve_native(Executor(native, observer), folder, parent, "vpn")
+
+
+def main(argv):
+    if len(argv) == 3 and argv[0] == "serve":
+        serve(argv[1], int(argv[2]))
+        return 0
+    if len(argv) != 1 or argv[0] != "call":
+        raise Refused("VPN takes a provider session and one structured operation")
+    data = sys.stdin.buffer.read(4097)
+    if len(data) > 4096:
+        raise Refused("the VPN request is too large")
+    value = json.loads(data)
+    # References carry the observer locator; discovery and recovery use the
+    # current provider's private session, never a new observer for a stale row.
+    locator = os.environ.get("SPARK_SHELL_VPN_SESSION", "")
+    result = request(locator, value, "vpn")
+    print(json.dumps(result))
+    return 1 if isinstance(result, dict) and result.get("status") in ("failed", "cancelled", "unconfirmed", "partial") else 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main(sys.argv[1:]))
+    except Exception:
+        print(json.dumps({"status": "unconfirmed", "receipt": "the native VPN session is unavailable; refresh its state"}))
+        sys.exit(1)

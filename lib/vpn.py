@@ -670,3 +670,12 @@ class Profiles:
         record["phase"] = "restored"
         save(folder, token.split(":")[1], record)
         return {"status": "succeeded", "receipt": "previous native VPN settings verified"}
+
+    def recovery_available(self, record):
+        """Read-only eligibility; restore always repeats these native checks."""
+        if record["phase"] == "restored" or not record["dispatching"]:
+            return False
+        _, settings = self.bind(record)
+        current = owned(settings, record["action"], record["value"])
+        return ((marker(settings) == record["marker"] and current in (record["before"], record["after"])) or
+                (marker(settings) == record["previous_marker"] and current == record["before"]))

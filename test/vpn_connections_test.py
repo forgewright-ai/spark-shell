@@ -6,6 +6,7 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+import time
 from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
@@ -138,6 +139,52 @@ class Lifecycle(unittest.TestCase):
         with self.assertRaisesRegex(vpn.Refused, 'already exists'):
             self.native.connect(self.selected())
         self.assertEqual(self.native.mutations, [])
+
+    def test_openvpn_waits_for_native_tunnel_cleanup_without_reusing_it(self):
+        self.native.entries['/profile/1']['settings']['vpn']['data']['dev'] = 'arc-ovpn'
+        self.native.devices['/device/closing'] = 'arc-ovpn'
+        call, reads = self.native.call, []
+        def cleanup(path, interface, method, *args):
+            if method == 'GetDevices':
+                reads.append(method)
+                if len(reads) == 3:
+                    self.native.devices.pop('/device/closing')
+            return call(path, interface, method, *args)
+        with patch.object(self.native, 'call', side_effect=cleanup):
+            result = self.native.connect(self.selected(1))
+        self.assertEqual(result['status'], 'succeeded')
+        self.assertGreaterEqual(len(reads), 3)
+        self.assertEqual(len(self.native.mutations), 1)
+
+    def test_openvpn_preserves_an_occupied_interface_at_the_deadline(self):
+        self.native.entries['/profile/1']['settings']['vpn']['data']['dev'] = 'arc-ovpn'
+        self.native.devices['/device/external'] = 'arc-ovpn'
+        selected = self.selected(1)
+        self.native.deadline = time.monotonic() + .05
+        with self.assertRaises(vpn.Refused):
+            self.native.connect(selected)
+        self.assertEqual(self.native.mutations, [])
+        self.assertEqual(self.native.devices['/device/external'], 'arc-ovpn')
+
+    def test_disappearing_interface_readback_retries_only_after_confirmed_removal(self):
+        self.native.entries['/profile/1']['settings']['vpn']['data']['dev'] = 'arc-ovpn'
+        call = self.native.call
+        for disappear in (False, True):
+            with self.subTest(disappear=disappear):
+                self.native.devices['/device/closing'] = 'arc-ovpn'
+                def unavailable(path, interface, method, *args):
+                    if method == 'Get' and path == '/device/closing':
+                        if disappear:
+                            self.native.devices.pop(path)
+                        raise vpn.Refused('native interface unavailable', 'unconfirmed')
+                    return call(path, interface, method, *args)
+                with patch.object(self.native, 'call', side_effect=unavailable):
+                    if disappear:
+                        self.assertEqual(self.native.connect(self.selected(1))['status'], 'succeeded')
+                    else:
+                        with self.assertRaises(vpn.Refused):
+                            self.native.connect(self.selected(1))
+                        self.assertEqual(self.native.mutations, [])
 
     def test_profile_edit_during_base_revalidation_refuses_before_activation(self):
         base_connection = self.native.base_connection

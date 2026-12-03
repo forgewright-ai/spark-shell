@@ -256,6 +256,8 @@ fi
 . "$REPO/src/panel.sh"
 # shellcheck source=src/devices.sh
 . "$REPO/src/devices.sh"
+# shellcheck source=src/vpn.sh
+. "$REPO/src/vpn.sh"
 # shellcheck source=src/sections.sh
 . "$REPO/src/sections.sh"
 # shellcheck source=src/notes.sh

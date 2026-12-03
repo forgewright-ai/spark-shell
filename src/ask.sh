@@ -108,6 +108,9 @@ want_name_rows() {   # -> TOOL<tab>TARGET[<tab>LABEL<tab>ARGUMENT] per current t
                     esac
                 fi
             done ;;
+            vpn) provide_vpn_rows | jq -r '.rows[]? | . as $row | ([.tool // empty] + (.more // []))[] |
+                (if .name=="vpn_restore" then "receipt" else "profile" end) as $key |
+                select(.arguments[$key] != null) | [.name, .arguments[$key], ([$row.text] + $row.columns | join(" / ")), $key] | @tsv' ;;
             wifi|bt|storage|lan)
                 panel_rows "$p" full | while IFS="$TAB" read -r _sign _label _act _extra; do
                     action_tool "$p" "$_act" || continue
@@ -248,6 +251,8 @@ want_target_question() {   # want_target_question SECTION ACTION ARG -> a choice
         apps:open) _wn=app ;;
         window:focus|window:close|window:move|window:place) _wn=window; _wt=${_wt%% *} ;;
         wifi:connect|wifi:disconnect|wifi:forget) _wn=network ;;
+        vpn:connect|vpn:disconnect|vpn:remove|vpn:wireguard-endpoint|vpn:openvpn-endpoint|vpn:dns) _wn='VPN profile'; _wt=${_wt%% *} ;;
+        vpn:restore) _wn='VPN recovery' ;;
         bt:connect|bt:disconnect|bt:remove) _wn='Bluetooth device' ;;
         bt:power) _wn='Bluetooth adapter'; _wt=${_wt##* adapter=} ;;
         storage:mount|storage:unmount|storage:open|storage:eject) _wn=drive ;;
@@ -255,13 +260,14 @@ want_target_question() {   # want_target_question SECTION ACTION ARG -> a choice
         *) return 1 ;;
     esac
     [ -f "$TMP/want.names" ] || return 1
+    _wtool=$(printf '%s_%s' "$1" "$2" | tr - _)
     # A known target refused for another reason keeps that reason, such as
     # a device owned by the person's sound configuration.
-    if SPARK_PLAN_TARGET="$_wt" awk -F '\t' -v t="${1}_$2" '$1 == t && $2 == ENVIRON["SPARK_PLAN_TARGET"] { found = 1 } END { exit !found }' "$TMP/want.names"; then
+    if SPARK_PLAN_TARGET="$_wt" awk -F '\t' -v t="$_wtool" '$1 == t && $2 == ENVIRON["SPARK_PLAN_TARGET"] { found = 1 } END { exit !found }' "$TMP/want.names"; then
         [ -n "${4:-}" ] || return 1
         # A valid model name can still be a guess. A shared reference in the
         # person's words stays a choice; a unique full name settles it.
-        SPARK_PLAN_TARGET="$_wt" SPARK_PLAN_WORDS="$4" awk -F '\t' -v t="${1}_$2" '
+        SPARK_PLAN_TARGET="$_wt" SPARK_PLAN_WORDS="$4" awk -F '\t' -v t="$_wtool" '
             function norm(s) { s = tolower(s); gsub(/[^[:alnum:]]+/, " ", s); sub(/^ +/, "", s); sub(/ +$/, "", s); return s }
             function reference(s) {
                 s = tolower(s)
@@ -270,6 +276,8 @@ want_target_question() {   # want_target_question SECTION ACTION ARG -> a choice
                 if (t == "bt_power") return s ~ /^bt-adapter:/
                 if (t ~ /^bt_/) return s ~ /^bt:/
                 if (t ~ /^storage_/) return s ~ /^storage:/
+                if (t == "vpn_restore") return s ~ /^vpn-(recovery|connection):/
+                if (t ~ /^vpn_/) return s ~ /^vpn:/
                 return 0
             }
             function alias(n, a,    j, parts, count) {
@@ -305,7 +313,7 @@ want_target_question() {   # want_target_question SECTION ACTION ARG -> a choice
                 exit !(best > 0 && (score[selected] < best || ties > 1))
             }' "$TMP/want.names" || return 1
     fi
-    _wc=$(awk -F '\t' -v t="${1}_$2" '$1 == t && !seen[$2]++ { n++; if (n <= 6) { if (n > 1) printf ", "; if ($3 != "" && $3 != $2) printf "%s (%s)", $3, $2; else printf "%s", $2 } } END { if (n > 6) printf "; more in the list" }' "$TMP/want.names")
+    _wc=$(awk -F '\t' -v t="$_wtool" '$1 == t && !seen[$2]++ { n++; if (n <= 6) { if (n > 1) printf ", "; if ($3 != "" && $3 != $2) printf "%s (%s)", $3, $2; else printf "%s", $2 } } END { if (n > 6) printf "; more in the list" }' "$TMP/want.names")
     if [ -n "$_wc" ]; then printf 'which %s do you mean? %s\n' "$_wn" "$_wc"
     else printf 'no %s is available in the current list\n' "$_wn"; fi
 }

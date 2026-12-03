@@ -229,6 +229,7 @@ jobs:
           python3 -I test/wifi_session_test.py
           python3 -I test/vpn_test.py
           python3 -I test/vpn_connections_test.py
+          python3 -I test/vpn_session_test.py
           python3 -I test/wifi_join_test.py
           python3 -I test/notifications_test.py
   debian:

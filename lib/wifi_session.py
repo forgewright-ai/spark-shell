@@ -130,11 +130,13 @@ class Lifetime:
         self.matches.clear()
 
 
-def endpoint(locator):
+def endpoint(locator, domain="wifi"):
+    if domain not in ("wifi", "vpn"):
+        raise SessionEnded("invalid native session domain")
     if not re.fullmatch(r"[0-9a-f]{32}", locator):
         raise SessionEnded("invalid Wi-Fi session reference")
     # Independent of TMP's length; Linux's Unix socket path limit is 108 bytes.
-    folder = Path("/var/tmp") / ("spark-shell-wifi-" + str(os.getuid()))
+    folder = Path("/var/tmp") / ("spark-shell-" + domain + "-" + str(os.getuid()))
     try:
         folder.mkdir(mode=0o700)
     except FileExistsError:
@@ -157,15 +159,16 @@ def receive(conn, limit):
     return json.loads(data)
 
 
-def request(locator, value):
+def request(locator, value, domain="wifi"):
     try:
         with socket.socket(socket.AF_UNIX) as conn:
             conn.settimeout(45)
-            conn.connect(str(endpoint(locator)))
+            conn.connect(str(endpoint(locator, domain)))
             conn.sendall(json.dumps(value).encode() + b"\n")
             return receive(conn, 2 * 1024 * 1024)
     except (OSError, ValueError, SessionEnded):
-        return {"status": "unconfirmed", "receipt": "the Wi-Fi session ended; refresh the networks before retrying"}
+        label = "VPN" if domain == "vpn" else "Wi-Fi"
+        return {"status": "unconfirmed", "receipt": "the " + label + " session ended; refresh its native state before retrying"}
 
 
 class Executor:
@@ -279,8 +282,7 @@ def observe(loop, lifetime):
 
 def serve(manager, device, folder, parent):
     from dbus.mainloop.glib import DBusGMainLoop, threads_init
-    from gi.repository import GLib
-    from wifi_profiles import Profiles, Refused
+    from wifi_profiles import Profiles
     threads_init()
     DBusGMainLoop(set_as_default=True)
     native = Profiles(manager, device)
@@ -288,10 +290,20 @@ def serve(manager, device, folder, parent):
     observer = Lifetime(native, locator)
     executor = Executor(native, observer)
     native.call = executor.call
+    serve_native(executor, folder, parent, "wifi")
+
+
+def serve_native(executor, folder, parent, domain):
+    """A provider-owned transport for the two observed network domains."""
+    from gi.repository import GLib
+    from wifi_profiles import Refused as WifiRefused
+    from network import Refused as NetworkRefused
+    observer = executor.lifetime
+    locator = observer.locator
     loop = GLib.MainLoop()
     events = threading.Thread(target=observe, args=(loop, observer), daemon=True)
     events.start()
-    path = endpoint(locator)
+    path = endpoint(locator, domain)
     stopped = threading.Event()
     def stop(*_):
         stopped.set()
@@ -308,7 +320,7 @@ def serve(manager, device, folder, parent):
             path.chmod(0o600)
             server.listen(8)
             server.settimeout(.25)
-            ready = Path(folder) / "wifi.session"
+            ready = Path(folder) / (domain + ".session")
             pending = ready.with_suffix(".new")
             pending.write_text(locator + "\n", encoding="ascii")
             pending.chmod(0o600)
@@ -333,12 +345,14 @@ def serve(manager, device, folder, parent):
                     try:
                         value = receive(conn, 4096)
                         result = executor.dispatch(value, cancelled)
-                    except Refused as exc:
+                    except (WifiRefused, NetworkRefused) as exc:
                         result = {"status": exc.status, "receipt": str(exc)}
+                        if getattr(exc, "recovery", None):
+                            result["recovery"] = exc.recovery
                     except SessionEnded as exc:
                         result = {"status": "unconfirmed", "receipt": str(exc)}
                     except Exception:
-                        result = {"status": "unconfirmed", "receipt": "the native Wi-Fi state could not be confirmed"}
+                        result = {"status": "unconfirmed", "receipt": "the native network state could not be confirmed"}
                     finally:
                         if isinstance(value, dict):
                             value.pop("password", None)

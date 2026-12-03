@@ -130,6 +130,27 @@ class Providers(unittest.TestCase):
         reply = self.provider(section, rpc(1, "resources/read", uri=f"spark-shell://{section}/rows"))
         return json.loads(reply[1]["result"]["contents"][0]["text"])["rows"]
 
+    def test_vpn_mcp_contract_excludes_credentials_and_requires_human_authorization(self):
+        self.env['DBUS_SYSTEM_BUS_ADDRESS'] = 'unix:path=' + str(self.home/'no-native-bus')
+        profile = 'vpn:' + 'a'*32 + ':' + 'b'*64
+        replies = self.provider('vpn', rpc(1, 'tools/list'),
+            rpc(2, 'resources/read', uri='spark-shell://vpn/rows'),
+            call(3, 'vpn_connect', profile=profile), call(4, 'vpn_disconnect', profile=profile),
+            call(5, 'vpn_remove', profile=profile), call(6, 'vpn_dns', profile=profile, family='ipv4', servers='auto'),
+            call(7, 'vpn_restore', receipt='vpn-connection:' + 'c'*32))
+        tools = {tool['name']: tool for tool in replies[1]['result']['tools']}
+        self.assertEqual(set(tools), {'vpn_connect', 'vpn_disconnect', 'vpn_remove', 'vpn_restore',
+                                     'vpn_wireguard_endpoint', 'vpn_openvpn_endpoint', 'vpn_dns'})
+        for tool in tools.values():
+            self.assertTrue(tool['_meta']['spark-shell/approval'])
+            self.assertFalse(tool['inputSchema']['additionalProperties'])
+            self.assertFalse({'password', 'private-key', 'preshared-key', 'token'} & set(tool['inputSchema']['properties']))
+        self.assertEqual(tools['vpn_openvpn_endpoint']['inputSchema']['properties']['port']['type'], 'integer')
+        rows = json.loads(replies[2]['result']['contents'][0]['text'])['rows']
+        self.assertTrue(all(row.get('tool') is None for row in rows))
+        for number in range(3, 8):
+            self.assertIn('human authorization', replies[number]['error']['message'])
+
     def test_bundled_theme_gallery_opens_curated_rooms_and_applies_only_on_request(self):
         cfgdir = self.home / "config/spark-shell"
         cfgdir.mkdir(parents=True)
@@ -1171,13 +1192,14 @@ want_names
             second = "wifi-ap:" + "a" * 32 + ":" + "c" * 64
             drive, bluetooth, adapter = "storage:" + "d" * 64, "bt:" + "e" * 64, "bt-adapter:" + "f" * 64
             network = "net:eth0:" + "1" * 64
-            env = dict(os.environ, FIRST=first, SECOND=second, DRIVE=drive, BLUETOOTH=bluetooth, ADAPTER=adapter, NETWORK=network)
+            vpn = "vpn:" + "a" * 32 + ":" + "d" * 64
+            env = dict(os.environ, VPN=vpn, FIRST=first, SECOND=second, DRIVE=drive, BLUETOOTH=bluetooth, ADAPTER=adapter, NETWORK=network)
             script = r'''
 set -eu
 . "$1/src/rows.sh"
 . "$1/src/ask.sh"
 TMP=$2; TAB=$(printf '\t')
-panel_brief_sections() { printf 'wifi\nbt\nstorage\nlan\n'; }
+panel_brief_sections() { printf 'wifi\nbt\nstorage\nlan\nvpn\n'; }
 bar_wired() { echo eth0; }
 bar_wireless() { :; }
 panel_rows() {
@@ -1188,6 +1210,7 @@ panel_rows() {
     esac
 }
 provide_network_rows() { jq -cn --arg id "$NETWORK" '{rows:[{tool:{name:"lan_auto",arguments:{device:$id}}}]}'; }
+provide_vpn_rows() { jq -cn --arg id "$VPN" '{rows:[{text:"Office",columns:["wireguard"],tool:{name:"vpn_connect",arguments:{profile:$id}},more:[{name:"vpn_dns",arguments:{profile:$id}}]}]}'; }
 want_name_rows > "$TMP/want.names"
 cat "$TMP/want.names"
 want_names
@@ -1198,6 +1221,16 @@ if want_target_question wifi connect "$FIRST" "connect $FIRST"; then exit 9; fi
 # even when the model has already substituted the current ID.
 printf 'wifi_connect\t%s\t%s\tname\n' "$FIRST" "$SECOND" > "$TMP/want.names"
 want_target_question wifi connect "$FIRST" "connect $SECOND"
+for action in connect disconnect remove dns wireguard-endpoint openvpn-endpoint; do
+    tool=$(printf '%s' "$action" | tr - _)
+    printf 'vpn_%s\t%s\tOffice\tprofile\nvpn_%s\t%s\toffice\tprofile\n' "$tool" "$VPN" "$tool" "${VPN}f" > "$TMP/want.names"
+    want_target_question vpn "$action" "$VPN" 'use office'
+    if want_target_question vpn "$action" "$VPN" "use $VPN"; then exit 9; fi
+    want_target_question vpn "$action" "$VPN" "use ${VPN}f"
+    want_target_question vpn "$action" 'missing' 'use office'
+    printf 'vpn_%s\t%s\t%s\tprofile\n' "$tool" "$VPN" "${VPN}f" > "$TMP/want.names"
+    want_target_question vpn "$action" "$VPN" "use ${VPN}f"
+done
 '''
             result = subprocess.run(["sh", "-c", script, "native-target-facts", str(REPO), directory],
                                     env=env, capture_output=True, text=True, timeout=10)
@@ -1207,7 +1240,9 @@ want_target_question wifi connect "$FIRST" "connect $SECOND"
                         "bt_connect\t" + bluetooth + "\tHeadset / USB adapter\tname",
                         "bt_power\t" + adapter + "\tUSB adapter\tadapter",
                         "storage_mount\t" + drive + "\tDocuments\tname",
-                        "lan_auto\t" + network + "\teth0 IPv4\tdevice"):
+                        "lan_auto\t" + network + "\teth0 IPv4\tdevice",
+                        "vpn_connect\t" + vpn + "\tOffice / wireguard\tprofile",
+                        "vpn_dns\t" + vpn + "\tOffice / wireguard\tprofile"):
                 self.assertIn(row, result.stdout)
             self.assertIn("eth0 IPv4 (device: " + network + ")", result.stdout)
             self.assertIn("USB adapter (adapter: " + adapter + ")", result.stdout)
