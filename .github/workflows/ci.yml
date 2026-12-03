@@ -198,6 +198,7 @@ jobs:
           timeout --foreground 1080 sh test/shell_test.sh --parallel   # only the suite told to stop, so its parts still run when it lists them; cut short at 18 minutes, before the job's 25, so a hang says where it is (#172)
           python3 test/apps_test.py
           python3 test/bluetooth_test.py
+          python3 -I test/media_test.py
           python3 -I test/bar_keeper_test.py
           python3 test/provider_acceptance.py
       - name: every glyph of every family is in the curated fonts and one cell wide (#248)
@@ -272,6 +273,7 @@ jobs:
           python3 test/apps_test.py
           python3 -I test/install_test.py
           python3 test/bluetooth_test.py
+          python3 -I test/media_test.py
           python3 test/provider_acceptance.py
   ubuntu:
     # the same suite on Ubuntu 26.04, where sudo is sudo-rs and the
@@ -300,6 +302,7 @@ jobs:
           python3 test/apps_test.py
           python3 -I test/install_test.py
           python3 test/bluetooth_test.py
+          python3 -I test/media_test.py
           python3 test/provider_acceptance.py
   arch:
     # the same suite where the tools come from pacman, its parts in two runners (v0.176.3): with bash as sh the whole
@@ -335,6 +338,7 @@ jobs:
               python3 test/apps_test.py
               python3 -I test/install_test.py
               python3 test/bluetooth_test.py
+          python3 -I test/media_test.py
               python3 test/provider_acceptance.py
           fi
   void:
@@ -373,6 +377,7 @@ jobs:
           python3 test/apps_test.py
           python3 -I test/install_test.py
           python3 test/bluetooth_test.py
+          python3 -I test/media_test.py
           python3 test/provider_acceptance.py
   fedora:
     # the fourth family: dnf over rpm, the names of distro/fedora.env looked
@@ -395,6 +400,7 @@ jobs:
           python3 test/apps_test.py
           python3 -I test/install_test.py
           python3 test/bluetooth_test.py
+          python3 -I test/media_test.py
           python3 test/provider_acceptance.py
   opensuse:
     # the fifth family: zypper over rpm, the names of distro/opensuse.env
@@ -428,6 +434,7 @@ jobs:
           python3 test/apps_test.py
           python3 -I test/install_test.py
           python3 test/bluetooth_test.py
+          python3 -I test/media_test.py
           python3 test/provider_acceptance.py
   desktop:
     # the desktop for real, per family: its packages installed in the
@@ -601,6 +608,7 @@ jobs:
           python3 test/apps_test.py
           python3 -I test/install_test.py
           python3 test/bluetooth_test.py
+          python3 -I test/media_test.py
           python3 test/provider_acceptance.py
       - name: the Terminal.app helper, built and never applied
         run: SPARK_SHELL_NO_APPLY=1 /usr/bin/python3 test/terminal_test.py

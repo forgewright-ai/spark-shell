@@ -231,6 +231,7 @@ noon_tz() {   # -> a zone whose clock reads about noon now, for a test of today 
 }
 py3=$(command -v python3 || :)   # the real one (console_stubs put a fake in $H/lx); a container without it: the stub makes no socket, and the start waits its 5 s
 media_stub() {   # a playerctl of this home: the players are $HOME/players' lines, as spark-shell's format asks for them (the instance, the name, the status, the artist and the title, a tab between); what it is asked goes to $HOME/players.asked; --follow says a line at each change of the file, its pid in $HOME/players.follow
+    native_adapter_fixtures
     cat > "$H/.local/bin/playerctl" <<'PLAYERCTL'
 #!/bin/sh
 printf '%s\n' "$*" >> "$HOME/players.asked"
@@ -551,7 +552,7 @@ snap() { ( cd "$H" && find . -print | LC_ALL=C sort && find . -type f -exec cksu
 A() { SPARK_SHELL_TEST_TTY=1 PATH=$H/lx:$PATH sh "$SH" "$@"; }   # spark-shell with an answer on stdin (the assignments on sh, never kept)
 
 native_adapter_fixtures() {
-    printf '#!/bin/sh\ncase $1 in */lib/bluetooth.py|*/lib/wifi_profiles.py|*/lib/wifi_session.py|*/lib/storage.py) exec "%s" "%s/test/native_cli_fixture.py" "$@" ;; esac\nexec "%s" "$@"\n' "$fixture_python" "$REPO" "$fixture_python" > "$H/.local/bin/python3"
+    printf '#!/bin/sh\ncase $1 in */lib/bluetooth.py|*/lib/wifi_profiles.py|*/lib/wifi_session.py|*/lib/storage.py|*/lib/media.py) exec "%s" "%s/test/native_cli_fixture.py" "$@" ;; esac\nexec "%s" "$@"\n' "$fixture_python" "$REPO" "$fixture_python" > "$H/.local/bin/python3"
     chmod +x "$H/.local/bin/python3"
 }
 bar_fixture() {   # a wire up, wifi up at 49/70, a bluetooth controller with a device, a battery at 80, two ALSA cards (0 plays and captures, 1 plays)
@@ -5705,6 +5706,7 @@ else
         + ([.[1:][] | .name as $n | $order | index($n)] | if . == (sort | unique) then [] else ["order"] end)
         + [.[1:][] | select((
             ((keys_unsorted == ["name", "group", "sign", "icon", "text", "cells", "bold", "state", "level", "set", "pinned", "gauge", "label", "toggle"]) or (keys_unsorted == ["name", "group", "sign", "icon", "text", "cells", "bold", "state", "set", "pinned", "gauge", "label", "toggle"])
+                or (.name == "media" and keys_unsorted == ["name", "group", "sign", "icon", "text", "cells", "bold", "state", "set", "pinned", "gauge", "label", "toggle", "target"] and (.target | type == "string" and test("^media:[0-9a-f]{32}:[0-9]+[.][0-9]+:org[.]mpris[.]MediaPlayer2[.][A-Za-z0-9_.-]+$")))
                 or (.name == "temp" and keys_unsorted == ["name", "group", "sign", "icon", "text", "cells", "bold", "state", "level", "set", "pinned", "gauge", "unit", "label", "toggle"] and .unit == "\u00b0C"))
             and ([.name, .group, .sign, .icon, .text, .state, .label] | all(type == "string")) and (.icon as $i | $i == "" or ($icons | contains(" " + $i + " "))) and ([.bold, .set, .pinned, .gauge, .toggle] | all(type == "boolean")) and (.cells | type == "number" and . >= 0 and . == floor)
             and .toggle == (.name | IN("out", "kb", "pad", "media"))
@@ -5712,7 +5714,7 @@ else
             and ((has("level") | not) or ((.level | type == "number" and . >= 0 and . <= 100 and . == floor) and (.name | IN("out", "mic", "light", "wifi", "cpu", "memory", "temp", "disk"))))
             and ((.set | not) or (has("level") and (.name | IN("out", "mic", "light")))) and ((.pinned | not) or (.name | IN("out", "mic", "light", "wifi", "cpu", "memory", "temp", "disk"))) and ((.gauge | not) or .pinned)
         ) | not) | .name] | join(" ")' 2>/dev/null || echo unread; }
-    fplain() { ! printf '%s' "$1" | jq -c '.[1:]' | grep -q "<span\|foreground\|full_text\|markup\|separator\|instance\|&amp;\|aaaaaa\|ff5555\|555555\|000000\|1e1e1e\|aa5500\|aa0000\|$pm"; }
+    fplain() { ! printf '%s' "$1" | jq -c '.[1:] | map(del(.target))' | grep -q "<span\|foreground\|full_text\|markup\|separator\|instance\|&amp;\|aaaaaa\|ff5555\|555555\|000000\|1e1e1e\|aa5500\|aa0000\|$pm"; }
     frow() { printf '%s' "$line" | jq -r --arg n "$1" '.[1:][] | select(.name == $n) | [.name, .group, .sign, .text, .cells, .bold, .state, (.level // "-"), .set, .pinned, .label] | map(tostring) | join("|")' || echo unread; }   # frow NAME -> that module's fact: its fields in the contract's order, a bar between, - for no level; a line jq cannot read is no pass
     fnames() { printf '%s' "$1" | jq -r '[.[] | .name] | join(" ")' || echo unread; }
     fics() { printf '%s' "$line" | jq -r '[.[1:][] | .name + "=" + .icon] | join(" ")' || echo unread; }   # -> each module of $line and its icon
@@ -5875,7 +5877,7 @@ KBSWAY_STUB
     : > "$H/players"; st5=0; out5=$(sh "$SH" desktop media pause 2>&1) || st5=$?; st6=0; out6=$(sh "$SH" desktop media 2>&1) || st6=$?; st7=0; out7=$(sh "$SH" desktop media rewind 2>&1) || st7=$?
     st8=0; out8=$(SPARK_SHELL_NO_PLAYERCTL=1 sh "$SH" desktop media stop 2>&1) || st8=$?
     [ "$out" = "$(printf 'firefox: A paused page (paused)\nmpv: Nina Simone - Sinnerman (playing)')" ] && [ "$st" = 0 ] && [ "$out2" = "paused $dot mpv" ] && [ "$st3" = 0 ] && [ "$out3" = "next track $dot mpv" ] \
-        && [ "$_a1" = '--no-messages --player mpv play-pause|--no-messages --player mpv next' ] && [ "$st4" = 0 ] && [ "$out4" = "playing $dot firefox" ] && [ "$_a2" = '--no-messages --player firefox.instance_1_42 play-pause' ] \
+        && [ "$_a1" = 'MPRIS --player mpv pause|MPRIS --player mpv next' ] && [ "$st4" = 0 ] && [ "$out4" = "playing $dot firefox" ] && [ "$_a2" = 'MPRIS --player firefox.instance_1_42 play' ] \
         && [ "$st5" = 1 ] && [ "$out5" = 'nothing to pause: no player is running' ] && [ "$st6" = 0 ] && [ "$out6" = 'nothing is playing' ] && [ "$st7" = 1 ] && [ "$out7" = 'media takes play, pause, toggle, next, previous, stop' ] \
         && [ "$st8" = 1 ] && [ "$out8" = 'playerctl is not installed (spark-shell on desktop)' ] \
         && sh "$SH" -h | grep -qx '  spark-shell desktop media \[play|pause|toggle|next|previous|stop\]' \
@@ -5883,7 +5885,8 @@ KBSWAY_STUB
     # the bar's clicks: the sign and the text play or pause, the wheel skips, up to the next track and down to the one
     # before. A player's own change is a line with no click and no tick; the follower ends with the loop
     printf 'firefox.instance_1_42\tfirefox\tPaused\t\tA paused page\nmpv\tmpv\tPlaying\tNina Simone\tSinnerman\n' > "$H/players"; rm -f "$H/players.asked" "$H/players.follow"
-    printf '[\n,{"name":"media","instance":"text","button":1}\n,{"name":"media","instance":"name","button":4}\n,{"name":"media","instance":"text","button":5}\n' > "$H/clicks"
+    _mpvref=$(sb | jq -r '.[1:][] | select(.name == "media") | .target')
+    printf '[\n,{"name":"media","instance":"text@%s","button":1}\n,{"name":"media","instance":"name@%s","button":4}\n,{"name":"media","instance":"text@%s","button":5}\n' "$_mpvref" "$_mpvref" "$_mpvref" > "$H/clicks"
     : > "$H/bar.out"
     SPARK_BAR=1 sh "$SH" bar status < "$H/clicks" > "$H/bar.out" 2> "$H/bar.err" & bp=$!
     for _i in $(seq 1 100); do _c=$(grep -c -- '--player mpv' "$H/players.asked" 2>/dev/null || :); [ "${_c:-0}" -ge 3 ] && [ -s "$H/players.follow" ] && break; sleep .1; done
@@ -5893,8 +5896,17 @@ KBSWAY_STUB
     _mf=$(cat "$H/players.follow" 2>/dev/null || :); _ml=0; ! lives "${_mf:-0}" || _ml=1
     kill "$bp" 2>/dev/null || :; wait "$bp" 2>/dev/null || :
     for _i in $(seq 1 50); do lives "${_mf:-0}" || break; sleep .1; done
-    [ "$_a3" = '--no-messages --player mpv play-pause|--no-messages --player mpv next|--no-messages --player mpv previous' ] && grep -q '"icon":"media-paused"' "$H/bar.out" && [ "$_ml" = 1 ] && ! lives "$_mf" \
+    [ "$_a3" = 'MPRIS --player mpv pause|MPRIS --player mpv next|MPRIS --player mpv previous' ] && grep -q '"icon":"media-paused"' "$H/bar.out" && [ "$_ml" = 1 ] && ! lives "$_mf" \
         && ok "the bar's clicks on what plays: the text plays or pauses, the wheel up skips to the next track and down to the one before, each on the player that plays; a player's own pause is a new line with no click; the follower that says it ends with the loop" || bad "media clicks" "$_a3 | follower ${_mf:-none} was up: $_ml | $(tail -c 300 "$H/bar.out") | $(cat "$H/bar.err")"
+    # A click held from the previous native owner cannot reach a replacement with the same name.
+    printf '{"mpv":":1.99999999"}\n' > "$HOME/players.owners"; rm -f "$HOME/players.asked"
+    printf '[\n,{"name":"media","instance":"text@%s","button":1}\n' "$_mpvref" > "$H/clicks"
+    SPARK_BAR=1 sh "$SH" bar status < "$H/clicks" > "$H/bar.out" 2> "$H/bar.err" & bp=$!
+    for _i in $(seq 1 100); do grep -q '"target":"media:.*:1.99999999:' "$H/bar.out" && break; sleep .1; done
+    sleep .2; kill "$bp" 2>/dev/null || :; wait "$bp" 2>/dev/null || :
+    ! grep -q -- '--player' "$HOME/players.asked" && grep -q '"target":"media:.*:1.99999999:' "$H/bar.out" \
+        && ok "a held media bar click refuses a replacement player and the next frame carries its fresh owner" || bad "stale media bar click"
+    rm -f "$HOME/players.owners"
     # the newest player to start playing takes the bar and the media keys (v0.176), whatever playerctl's order: an older
     # one keeps playing and is asked nothing; one that pauses keeps its place while one that plays shows, and of two
     # paused the one that started last
@@ -5907,9 +5919,9 @@ KBSWAY_STUB
     printf 'firefox.instance_1_42\tfirefox\tPlaying\t\tA talk\nmpv\tmpv\tPaused\tNina Simone\tSinnerman\n' > "$H/players"; _w4=$(mlabel)
     printf 'firefox.instance_1_42\tfirefox\tPaused\t\tA talk\nmpv\tmpv\tPaused\tNina Simone\tSinnerman\n' > "$H/players"; _w5=$(mlabel)
     _wk=$(cut -f1 "$H/.local/state/spark-shell/media.players" 2>/dev/null | paste -sd' ' -)
-    [ "$_w1" = 'playing: A talk' ] && [ "$_w2" = 'playing: Nina Simone - Sinnerman' ] && [ "$_wa" = '--no-messages --player mpv pause' ] && [ "$_w3" = "$_w2" ] \
+    [ "$_w1" = 'playing: A talk' ] && [ "$_w2" = 'playing: Nina Simone - Sinnerman' ] && [ "$_wa" = 'MPRIS --player mpv pause' ] && [ "$_w3" = "$_w2" ] \
         && [ "$_w4" = 'playing: A talk' ] && [ "$_w5" = 'paused: Nina Simone - Sinnerman' ] && [ "$_wk" = 'mpv firefox.instance_1_42' ] \
-        && ok "the newest player to start playing takes the bar and the media keys, whatever playerctl's order (v0.176): the older one plays on and is asked nothing; one paused keeps its place while the other plays, and of two paused the newest shows; the state dir keeps the players' names alone" || bad "media newest" "[$_w1] [$_w2] [$_wa] [$_w3] [$_w4] [$_w5] [$_wk]"
+        && ok "the newest player to start playing takes the bar and the media keys, whatever playerctl's order (v0.176): the older one plays on and is asked nothing; one paused keeps its place while the other plays, and of two paused the newest shows; the state dir keeps public player names and owner identities" || bad "media newest" "[$_w1] [$_w2] [$_wa] [$_w3] [$_w4] [$_w5] [$_wk]"
     rm -f "$H/.local/state/spark-shell/media.players"
     # each writer of the players' order has a temp file of its own: the status loop's subshells share its $$, so a
     # name made of it is another writer's too, and is left alone
@@ -5917,7 +5929,7 @@ KBSWAY_STUB
     _mo=$(sh -c 'STATE_DIR=$1; mkdir_private() { :; }; . "$2"; printf "other\tPlaying\n" > "$MEDIA_PLAYERS.$$"
         printf "mpv\tPlaying\tSinnerman\n" | media_order >/dev/null; cat "$MEDIA_PLAYERS.$$" "$MEDIA_PLAYERS"; ls "$1" | grep -c ""' sh "$H/morder" "$REPO/src/media.sh" 2>&1)
     rm -rf "$H/morder"
-    [ "$_mo" = "$(printf 'other\tPlaying\nmpv\tPlaying\n2')" ] \
+    [ "$_mo" = "$(printf 'other\tPlaying\nmpv\tPlaying\t\n2')" ] \
         && ok "the players' order is written through a temp file of its writer's own, beside it, then renamed: another writer's is never touched (v0.176)" || bad "media order temp" "$_mo"
     rm -f "$H/.local/bin/playerctl" "$H/players" "$H/players.asked" "$H/players.follow"; printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/playerctl"; chmod +x "$H/.local/bin/playerctl"
     # what the loop starts is no bar's line: home opened by a click carries neither spark-bar's word nor the pins and
@@ -11981,8 +11993,8 @@ else
     printf 'mpv\tmpv\tPaused\tNina Simone\tSinnerman\n' > "$HOME/players"; rows media > "$H/m2.json"
     : > "$HOME/players"; rows media > "$H/m3.json"
     jq -e '(.state | startswith("playing ")) and (.state | endswith(" Nina Simone - Sinnerman")) and ([.rows[] | .text] == ["Nina Simone - Sinnerman", "pause", "next", "previous", "stop"])
-        and (.rows[0].tool == null) and (.rows[0].columns == ["mpv"]) and (.rows[0].sign == "dot") and ([.rows[1:][] | .tool] == [{name: "media_pause", arguments: {}}, {name: "media_next", arguments: {}}, {name: "media_previous", arguments: {}}, {name: "media_stop", arguments: {}}])' "$H/m.json" >/dev/null \
-        && jq -e '(.state | startswith("paused ")) and ([.rows[] | .text] == ["Nina Simone - Sinnerman", "play", "next", "previous", "stop"]) and (.rows[0].sign != "dot") and (.rows[1].tool == {name: "media_play", arguments: {}})' "$H/m2.json" >/dev/null \
+        and (.rows[0].tool == null) and (.rows[0].columns == ["mpv"]) and (.rows[0].sign == "dot") and ([.rows[1:][] | .tool.name] == ["media_player", "media_player", "media_player", "media_player"]) and ([.rows[1:][] | .tool.arguments.to] == ["pause", "next", "previous", "stop"]) and ([.rows[1:][] | .tool.arguments.player] | unique | length == 1) and (.rows[1].tool.arguments.player | startswith("media:") and endswith(":org.mpris.MediaPlayer2.mpv"))' "$H/m.json" >/dev/null \
+        && jq -e '(.state | startswith("paused ")) and ([.rows[] | .text] == ["Nina Simone - Sinnerman", "play", "next", "previous", "stop"]) and (.rows[0].sign != "dot") and (.rows[1].tool.name == "media_player" and .rows[1].tool.arguments.to == "play")' "$H/m2.json" >/dev/null \
         && jq -e '.state == "nothing is playing" and ([.rows[] | .text] == ["nothing is playing"]) and (.rows[0].tool == null)' "$H/m3.json" >/dev/null \
         && [ "$(SPARK_SHELL_NO_PLAYERCTL=1 sh "$SH" panel media --list 2>&1 | sed -n 2p | cut -f1 | sed 's/^ *media *//')" = 'playerctl is not installed (spark-shell on desktop)' ] \
         && ok "media rows (v0.170): what plays, the dot while it does, its player a column; then pause or play, whichever changes it, next, previous and stop, each its tool; nothing playing and no playerctl are each the section's one row" || bad "media rows" "$(cat "$H/m.json" "$H/m2.json" "$H/m3.json" | head -c 900)"
@@ -11990,28 +12002,35 @@ else
     mcp media "$(rq 1 tools/list)" "$(call 2 media_pause)" "$(call 3 media_next)" "$(call 4 media_toggle)" "$(call 5 media_rewind)"
     _mt=$(ans 1 | jq -r '[.result.tools[] | .name + ":" + (.annotations.idempotentHint | tostring)] | join(" ")'); _ma=$(grep -- '--player' "$HOME/players.asked" | paste -sd'|' -); cp "$H/mcp.out" "$H/mcp1.out"
     : > "$HOME/players"; mcp media "$(call 6 media_play)" || :; cp "$H/mcp.out" "$H/mcp6.out"
-    [ "$_mt" = 'media_play:true media_pause:true media_toggle:false media_next:false media_previous:false media_stop:true media_player:true' ] \
+    [ "$_mt" = 'media_play:true media_pause:true media_toggle:false media_next:false media_previous:false media_stop:true media_player:false' ] \
         && [ "$(jq -c 'select(.id == 2) | .result.structuredContent | del(.rows, .status) | .receipt | [startswith("paused "), endswith(" mpv")]' "$H/mcp1.out")" = '[true,true]' ] \
         && [ "$(jq -c 'select(.id == 3) | .result.structuredContent | del(.rows, .status) | .receipt | startswith("next track ")' "$H/mcp1.out")" = true ] && [ "$(jq -c 'select(.id == 4) | .result.structuredContent | has("undo")' "$H/mcp1.out")" = false ] \
-        && [ "$_ma" = '--no-messages --player mpv pause|--no-messages --player mpv next|--no-messages --player mpv play-pause' ] && jq -e 'select(.id == 5) | .error' "$H/mcp1.out" >/dev/null \
+        && [ "$_ma" = 'MPRIS --player mpv pause|MPRIS --player mpv next|MPRIS --player mpv play' ] && jq -e 'select(.id == 5) | .error' "$H/mcp1.out" >/dev/null \
         && [ "$(jq -c 'select(.id == 6) | [.result.isError, .result.content[0].text]' "$H/mcp6.out")" = '[true,"nothing to play: no player is running"]' ] \
-        && ok "media tools: seven, play, pause, stop and a player's own step idempotent; a step asks the player that plays and its receipt says what was asked, with nothing to undo; a tool that is none is refused, and with no player a step is not done and says so" || bad "media tools" "$_mt | $_ma | $(cut -c1-500 "$H/mcp1.out") | $(cut -c1-300 "$H/mcp6.out")"
+        && ok "media tools: seven, only fixed play, pause and stop idempotent; a step asks the player that plays and its receipt says what was asked, with nothing to undo; a tool that is none is refused, and with no player a step is not done and says so" || bad "media tools" "$_mt | $_ma | $(cut -c1-500 "$H/mcp1.out") | $(cut -c1-300 "$H/mcp6.out")"
     # home's media page lists every player (v0.176): the bar's first, with next, previous and stop, then each other one,
     # newest first, its own play or pause by its name; media_player asks one player alone, and a name no player has, or
     # a step that is not play or pause, is refused
     rm -f "$H/.local/state/spark-shell/media.players"
     printf 'firefox.instance_1_42\tfirefox\tPlaying\t\tA talk\nmpv\tmpv\tPaused\tNina Simone\tSinnerman\n' > "$HOME/players"; rows media > /dev/null
     printf 'firefox.instance_1_42\tfirefox\tPlaying\t\tA talk\nmpv\tmpv\tPlaying\tNina Simone\tSinnerman\n' > "$HOME/players"; rows media > "$H/m4.json"; rm -f "$HOME/players.asked"
-    mcp media "$(call 1 media_player '{"player":"firefox.instance_1_42","to":"pause"}')" "$(call 2 media_player '{"player":"nosuch","to":"play"}')" "$(call 3 media_player '{"player":"mpv","to":"rewind"}')"
+    _firefoxref=$(jq -r '.rows[6].tool.arguments.player' "$H/m4.json")
+    mcp media "$(call 1 media_player "$(jq -cn --arg p "$_firefoxref" '{player:$p,to:"pause"}')")" "$(call 2 media_player '{"player":"nosuch","to":"play"}')" "$(call 3 media_player '{"player":"mpv","to":"rewind"}')"
     _ma=$(grep -- '--player' "$HOME/players.asked" 2>/dev/null | paste -sd'|' -)
-    jq -e '([.rows[] | .text] == ["Nina Simone - Sinnerman", "pause", "next", "previous", "stop", "A talk", "pause"])
-        and (.rows[0].columns == ["mpv"]) and (.rows[0].sign == "dot") and (.rows[1].tool == {name: "media_pause", arguments: {}})
-        and (.rows[5].columns == ["firefox"]) and (.rows[5].sign == "dot") and (.rows[5].tool == null) and ([.rows[] | .group] == [null, null, null, null, null, "other players", "other players"])
-        and (.rows[6].tool == {name: "media_player", arguments: {player: "firefox.instance_1_42", to: "pause"}}) and ([.rows[].id] | unique | length) == 7' "$H/m4.json" >/dev/null \
-        && [ "$(ans 1 | jq -c '.result.structuredContent.receipt | [startswith("paused "), endswith(" firefox")]')" = '[true,true]' ] && [ "$_ma" = '--no-messages --player firefox.instance_1_42 pause' ] \
-        && ans 2 | jq -e '.result.isError == true and (.result.content[0].text | startswith("no player named nosuch is running"))' >/dev/null \
+    jq -e '([.rows[] | .text] == ["Nina Simone - Sinnerman", "pause", "next", "previous", "stop", "A talk", "pause", "next", "previous", "stop"])
+        and (.rows[0].columns == ["mpv"]) and (.rows[0].sign == "dot") and (.rows[1].tool.name == "media_player" and .rows[1].tool.arguments.to == "pause" and (.rows[1].tool.arguments.player | endswith(":org.mpris.MediaPlayer2.mpv")))
+        and (.rows[5].columns == ["firefox"]) and (.rows[5].sign == "dot") and (.rows[5].tool == null) and ([.rows[] | .group] == [null, null, null, null, null, "other players", "other players", "other players", "other players", "other players"])
+        and (.rows[6].tool.name == "media_player" and .rows[6].tool.arguments.to == "pause" and (.rows[6].tool.arguments.player | endswith(":org.mpris.MediaPlayer2.firefox.instance_1_42"))) and ([.rows[].id] | unique | length) == 10' "$H/m4.json" >/dev/null \
+        && [ "$(ans 1 | jq -c '.result.structuredContent.receipt | [startswith("paused "), endswith(" firefox")]')" = '[true,true]' ] && [ "$_ma" = 'MPRIS --player firefox.instance_1_42 pause' ] \
+        && ans 2 | jq -e '.result.isError == true and (.result.content[0].text | startswith("select the exact native player"))' >/dev/null \
         && ans 3 | jq -e '.error.message | test("to is one of play, pause")' >/dev/null \
         && ok "media rows list every player (v0.176): the bar's first, the newest to start, with pause, next, previous and stop; then the older one under other players, its player a column and its own pause by its name; media_player asks that player alone, and a name no player has or a step that is no play or pause is refused" || bad "media every player" "$(head -c 900 "$H/m4.json") | $_ma | $(cut -c1-300 "$H/mcp.out")"
+    printf '{"firefox.instance_1_42":":1.99999998"}\n' > "$HOME/players.owners"; : > "$HOME/players.asked"
+    mcp media "$(call 1 media_player "$(jq -cn --arg p "$_firefoxref" '{player:$p,to:"play"}')")"
+    ans 1 | jq -e '.result.isError and .result.structuredContent.status == "failed" and (.result.content[0].text | contains("selected player changed"))' >/dev/null \
+        && ! grep -q -- '--player' "$HOME/players.asked" \
+        && ok "MCP refuses a held media row after its native owner is replaced, with no mutation" || bad "stale media MCP row" "$(cat "$H/mcp.out")"
+    rm -f "$HOME/players.owners"
     rm -f "$H/.local/state/spark-shell/media.players" "$H/m4.json"
     rm -f "$H/.local/bin/playerctl" "$HOME/players" "$HOME/players.asked"; printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/playerctl"; chmod +x "$H/.local/bin/playerctl"
     out=$(env -u DBUS_SESSION_BUS_ADDRESS SPARK_SHELL_NO_NOTIFY=1 sh "$SH" panel notifications --list 2>&1 | sed -n 2p)   # a runner has python3 and may have dbus-send: the switch, never PATH

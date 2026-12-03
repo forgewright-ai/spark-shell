@@ -371,6 +371,7 @@ bar_sign() { _bg=$1; _bi=${3:-}; [ -z "$_bw" ] || { _bg=$2; _bi=''; }; }
 # words: a pinned level's number is on the bar, and its gauge too where gauge says so. UNIT follows the number where it
 # is not the percent sign (v0.176): the temperature's degrees
 bar_fact() {   # bar_fact NAME SIGN TEXT CELLS STATE LABEL [LEVEL [SET [UNIT]]] -- added to the line, unless the module is hidden
+    _bftarget=${_bar_target:-}; _bar_target=''
     _bfi=${_bi:-}; _bi=''   # the icon is this fact's alone: the next one names its own, or has none
     case " $_hidden " in *" $1 "*) return 0 ;; esac
     arrange_group "$1" || _ag=pad   # the pad's room is no module of the table
@@ -380,8 +381,9 @@ bar_fact() {   # bar_fact NAME SIGN TEXT CELLS STATE LABEL [LEVEL [SET [UNIT]]] 
     _bfq=false; case " $_gauged " in *" $1 "*) _bfq=true ;; esac
     _bfg=false; case " $BAR_TOGGLES " in *" $1 "*) _bfg=true ;; esac
     _bfu=''; [ -z "${9:-}" ] || _bfu=",\"unit\":\"$9\""   # the table's own sign, never a program's words
+    _bfref=''; [ -z "$_bftarget" ] || { bar_str "$_bftarget"; _bfref=",\"target\":\"$_bs\""; }
     bar_str "$2"; _bfs=$_bs; bar_str "$3"; _bft=$_bs; bar_str "$6"
-    line="$line,{\"name\":\"$1\",\"group\":\"$_ag\",\"sign\":\"$_bfs\",\"icon\":\"$_bfi\",\"text\":\"$_bft\",\"cells\":$4,\"bold\":$_bfb,\"state\":\"$5\"$_bfl,\"set\":${8:-false},\"pinned\":$_bfp,\"gauge\":$_bfq$_bfu,\"label\":\"$_bs\",\"toggle\":$_bfg}"
+    line="$line,{\"name\":\"$1\",\"group\":\"$_ag\",\"sign\":\"$_bfs\",\"icon\":\"$_bfi\",\"text\":\"$_bft\",\"cells\":$4,\"bold\":$_bfb,\"state\":\"$5\"$_bfl,\"set\":${8:-false},\"pinned\":$_bfp,\"gauge\":$_bfq$_bfu,\"label\":\"$_bs\",\"toggle\":$_bfg$_bfref}"
 }
 # here: 0 where this machine has the module, whether or not it has something to say now (the table's third function)
 bar_here_always() { :; }
@@ -437,6 +439,7 @@ bar_fact_wifi() {   # wifi: its signal a level the bar reads and cannot set, and
 # player. Its tone is the muted one while paused
 bar_fact_media() {
     _mdl=$(media_now); [ -n "$_mdl" ] || return 0
+    _bar_target=$(printf '%s' "$_mdl" | cut -f4)
     _mdt=$(printf '%s' "$_mdl" | cut -f3 | cut_chars 100); _mdw=$(printf '%s' "$_mdt" | cut_chars 60)
     case $_mdl in
         *"${TAB}Paused${TAB}"*) bar_sign "$BAR_PLAY_OFF" media media-paused; bar_fact media "$_bg" "$_mdt" 24 muted "paused: $_mdw" ;;
@@ -637,7 +640,9 @@ bar_click_open() { [ "$3" != 1 ] || bar_panel_open "$1"; }   # a module with not
 bar_click_pad() { [ "$3" != 1 ] || sh "$REPO/spark-shell" desktop pad toggle >/dev/null 2>&1 || :; }
 bar_click_due() { [ "$3" != 1 ] || bar_panel_open reminders; }
 bar_click_media() {   # the sign and the text play or pause; the wheel skips, up to the next track and down to the one before
-    case $3 in 1) media_act toggle >/dev/null 2>&1 || : ;; 4) media_act next >/dev/null 2>&1 || : ;; 5) media_act previous >/dev/null 2>&1 || : ;; esac
+    case $2 in name@media:*|text@media:*) _bmref=${2#*@} ;; *) return 0 ;; esac
+    case $3 in 1) _bmact=toggle ;; 4) _bmact=next ;; 5) _bmact=previous ;; *) return 0 ;; esac
+    media_act player "$_bmref to=$_bmact" >/dev/null 2>&1 || :
 }
 bar_click_sound() {   # out and mic: a gauge sets the level, the wheel takes five, the middle button mutes; the right one too on sway's bar, where it opens nothing (bar_click)
     case $2:$3 in
