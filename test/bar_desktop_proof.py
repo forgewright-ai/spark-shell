@@ -82,6 +82,7 @@ from pathlib import Path
 import re
 import resource
 import shutil
+import shlex
 import signal
 import struct
 import subprocess
@@ -825,7 +826,7 @@ class Desk:
         self.stage()
 
     def stage(self):
-        fake, sys_, proc_ = self.work / "bin", self.work / "sys", self.work / "proc"
+        fake, sys_, proc_ = self.home / ".local/bin", self.work / "sys", self.work / "proc"
         for folder in (self.settings.parent, self.theme.parent, self.work / "tmp", fake, self.snd, self.work / "pts", self.work / "dev", self.work / "root",
                        sys_ / "class/net/eth0", sys_ / "class/net/wlan0/wireless", sys_ / "class/power_supply/BAT0", sys_ / "class/bluetooth/hci0", proc_ / "net"):
             folder.mkdir(parents=True)
@@ -833,6 +834,12 @@ class Desk:
         self.real_foot = shutil.which("foot")
         tools = {"wpctl": WPCTL, "foot": FOOT % self.real_foot, "swaymsg": SWAYMSG % shutil.which("swaymsg"), "pw-dump": PWDUMP,
                  "bluetoothctl": BLUETOOTHCTL, "ip": "#!/bin/sh\nexit 0\n"}
+        # Exercise the production audio domain and receipts against the private
+        # controller, including exact device identities and verified mutations.
+        tools["python3"] = ('#!/bin/sh\nif [ "$1" = -I ] && [ "${2##*/}" = sound.py ]; then shift; fi\n'
+                            'case "$1" in ' + shlex.quote(str(REPO / 'lib/sound.py')) + ') exec '
+                            + shlex.quote(sys.executable) + ' ' + shlex.quote(str(REPO / 'test/native_cli_fixture.py'))
+                            + ' "$@" ;; esac\nexec ' + shlex.quote(sys.executable) + ' "$@"\n')
         # no other sound system, the kernel's own link quality, no light to set, and nothing of the machine's that a verb
         # could reach: its tmux, its spark, its players; and no sound and no notification of the proof's reach the machine's
         tools.update((name, "#!/bin/sh\nexit 1\n") for name in ("pactl", "amixer", "iw", "tmux", "spark", "brightnessctl", "ddcutil", "playerctl"))

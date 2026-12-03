@@ -62,7 +62,7 @@ fresh() {   # a new throwaway HOME with the stubs in place
     chmod +x "$H/.local/bin/lpstat"
     # Native audio clients can block on the real host. Tests replace these
     # refusals with their own working backends where audio is exercised.
-    for client in amixer wpctl pactl playerctl; do   # and no player of the session is asked what plays
+    for client in amixer wpctl pactl playerctl pipewire wireplumber pipewire-pulse; do   # services and players remain fixtures too
         printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/$client"
         chmod +x "$H/.local/bin/$client"
     done
@@ -7910,17 +7910,20 @@ mcp theme "$(call 1 theme_palette '{"name":"none"}')"
       tries=$((tries + 1)); [ "$tries" -lt 300 ] || break; sleep 0.1
   done
   sleep 2.5
+  # An already completed thumbnail can legitimately refresh an unprimed
+  # subscription immediately after r1. It is not the later external edit.
+  _subscribe_before=$(jq -s '[.[] | select(.method == "notifications/resources/updated")] | length' "$H/mcp.out")
   printf 'THEME=dracula\n' >> "$HOME/.config/spark-shell/config"
   tries=0
-  until jq -e -s '[.[] | select(.method == "notifications/resources/updated")] | length >= 1' "$H/mcp.out" >/dev/null 2>&1; do
+  until jq -e -s --argjson before "$_subscribe_before" '[.[] | select(.method == "notifications/resources/updated")] | length > $before' "$H/mcp.out" >/dev/null 2>&1; do
       tries=$((tries + 1)); [ "$tries" -lt 300 ] || break; sleep 0.1
   done
   rq 3 resources/unsubscribe '{"uri":"spark-shell://theme/rows"}'; } \
     | SPARK_SHELL_PROVIDE_POLL=1 SPARK_SHELL_PROVIDE_WATCHED=theme sh "$SH" provide theme > "$H/mcp.out" 2> "$H/mcp.err"
 order=$(jq -r 'select(.id != "fixture-initialize") | if .id then "r" + (.id | tostring) else .method end' "$H/mcp.out" | uniq | paste -sd ' ' -)
-case $order in "r1 notifications/progress r2 notifications/resources/updated r3") ok "provide: progress against the token while a step runs, then its result with its rows, then the rows updated by the watcher alone, unsubscribed" ;;
+case $order in "r1 notifications/progress r2 notifications/resources/updated r3"|"r1 notifications/resources/updated notifications/progress r2 notifications/resources/updated r3") ok "provide: progress against the token while a step runs, then its result with its rows, then the rows updated by the watcher alone, unsubscribed" ;;
     *) bad "provide subscribe" "$order $(cat "$H/mcp.err")" ;; esac
-[ "$(jq -s '[.[] | select(.method == "notifications/resources/updated")] | length' "$H/mcp.out")" -eq 1 ] && jq -e -s '[.[] | select(.method == "notifications/progress") | .params.progress] | . == (sort | unique)' "$H/mcp.out" >/dev/null \
+[ "$(jq -s '([.[] | .id] | index(2)) as $result | [.[($result + 1):][] | select(.method == "notifications/resources/updated")] | length' "$H/mcp.out")" -eq 1 ] && jq -e -s '[.[] | select(.method == "notifications/progress") | .params.progress] | . == (sort | unique)' "$H/mcp.out" >/dev/null \
     && jq -e -s 'any(.id == 2 and .result.structuredContent.rows.title == "theme")' "$H/mcp.out" >/dev/null \
     && ok "provide: the watcher said the palette change made outside it once, and never the step's own, whose rows went with its answer (#196); progress only grows" || bad "provide watcher" "$(cat "$H/mcp.out")"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
@@ -12469,6 +12472,7 @@ STUB
 #!/bin/sh
 case "$*" in
     status) printf 'Audio\n |- Devices:\n |      45. Built-in Audio [alsa]\n |\n |- Sinks:\n |  *   52. Fake Speaker [vol: 0.38]\n |      60. HD-Audio Generic Digital Stereo (HDMI 2) [Desk 24] [vol: 1.00]\n |\n |- Sources:\n |\n' ;;
+    inspect\ *) printf ' object.serial = "%s"\n' "$2" ;;
     'get-volume @DEFAULT_AUDIO_SINK@') echo 'Volume: 0.38' ;;
     *) exit 1 ;;
 esac
