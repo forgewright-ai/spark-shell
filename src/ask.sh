@@ -350,7 +350,11 @@ want_gate() {   # SECTION ACTION DISPLAY_ARG TOOL COMPLETE_JSON WORDS -- read-on
                 printf '%s' "$5" | python3 -B -I "$REPO/lib/firewall_service.py" check "$4" > "$TMP/want.preflight" || :
             fi
             if jq -e 'type=="object" and .valid==true' "$TMP/want.preflight" >/dev/null 2>&1; then printf '%s\n' "$3"
-            else jq -r '.receipt // "native proposal could not be validated; refresh its state"' "$TMP/want.preflight" 2>/dev/null; return 1; fi ;;
+            else
+                jq -er 'select(type=="object") | .receipt | select(type=="string" and length>0)' "$TMP/want.preflight" 2>/dev/null ||
+                    echo 'native proposal could not be validated; refresh its state'
+                return 1
+            fi ;;
         *) panel_gate "$1" "$2" "$3" ;;
     esac
 }

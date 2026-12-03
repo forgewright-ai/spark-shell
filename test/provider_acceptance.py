@@ -1088,7 +1088,7 @@ esac
 class PlanHandling(unittest.TestCase):
     """The terminal caller holds a whole proposal before any execution."""
 
-    def native_plan(self, steps, words, duplicate=False, stale=False):
+    def native_plan(self, steps, words, duplicate=False, stale=False, empty=False):
         vpn = 'vpn:' + 'a' * 32 + ':' + 'b' * 64
         policy, rule = 'firewall:' + 'c' * 64, 'd' * 32
         with tempfile.TemporaryDirectory(prefix='native-plan-') as directory:
@@ -1114,6 +1114,7 @@ else:
  from firewall_contract import normalize
 normalize(tool,args)
 with (Path(os.environ['HOME'])/'checks').open('a') as log: log.write(json.dumps({'name':tool,'arguments':args})+'\\n')
+if os.environ['EMPTY_PREFLIGHT']=='1': sys.exit(0)
 print(json.dumps({'status':'failed','receipt':'native selection is stale'} if os.environ['STALE']=='1' and tool.startswith('firewall_') else {'valid':True}))
 ''')
             (home/'lib').mkdir()
@@ -1121,7 +1122,7 @@ print(json.dumps({'status':'failed','receipt':'native selection is stale'} if os
             for name in ('vpn_contract.py', 'firewall_contract.py'):
                 (home/'lib'/name).symlink_to(REPO/'lib'/name)
             env = dict(os.environ, HOME=str(home), REAL_REPO=str(REPO), VPN=vpn, POLICY=policy, RULE=rule,
-                       WORDS=words, DUPLICATE=str(int(duplicate)), STALE=str(int(stale)))
+                       WORDS=words, DUPLICATE=str(int(duplicate)), STALE=str(int(stale)), EMPTY_PREFLIGHT=str(int(empty)))
             script = r'''
 set -eu
 . "$REAL_REPO/src/rows.sh"
@@ -1175,6 +1176,12 @@ cat "$TMP/plan"
         self.assertEqual(checks, steps)
         self.assertFalse(any(row[0] == 'step' for row in plan))
         self.assertIn('native selection is stale', str(plan))
+
+    def test_missing_native_preflight_readback_has_an_explicit_refusal(self):
+        step = dict(name='firewall_remove_rule', arguments=dict(target='firewall:' + 'c'*64, rule='d'*32))
+        plan, _ = self.native_plan([step], 'remove firewall rule ' + 'd'*32, empty=True)
+        self.assertFalse(any(row[0] == 'step' for row in plan))
+        self.assertIn('native proposal could not be validated', str(plan))
 
     def test_duplicate_native_labels_cannot_choose_a_profile_or_firewall_rule(self):
         for step, words, expected in (

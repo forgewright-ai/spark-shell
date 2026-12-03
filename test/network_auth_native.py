@@ -28,17 +28,23 @@ import network_root
 
 
 def children(parent):
-    found = []
+    observed = {}
     for entry in Path('/proc').iterdir():
         if not entry.name.isdecimal():
             continue
         try:
             fields = (entry / 'stat').read_text().rpartition(') ')[2].split()
-            if fields[1] == str(parent):
-                found.append((int(entry.name), fields[19]))
+            observed[int(entry.name)] = (int(fields[1]), fields[19])
         except (OSError, IndexError):
             pass
-    return found
+    # Authorization hosts can borrow an observer several processes below the
+    # original caller. Check the whole captured subtree before terminal close.
+    found, frontier = {}, {parent}
+    while frontier:
+        following = {pid for pid, (owner, _) in observed.items() if owner in frontier and pid not in found}
+        found.update({pid: observed[pid][1] for pid in following})
+        frontier = following
+    return list(found.items())
 
 
 def alive(pid, started):
@@ -118,6 +124,8 @@ for _ in range(int(sys.argv[3])):
         refused = [line[line.index(b'REFUSED'):].decode(errors='replace') for line in output.splitlines() if b'REFUSED' in line]
         assert prompts == wanted, 'native authentication did not ask freshly for each operation: ' + str((prompts, confirmations, refused))
         assert confirmations == (rounds if approve else 0), 'human authorization count changed'
+        if mode != 'cancel':
+            assert os.waitstatus_to_exitcode(status) == 0, 'the native caller or provider cleanup failed after its result'
         if mode == 'success':
             detail = [line[line.index(b'REFUSED'):].decode(errors='replace') for line in output.splitlines() if b'REFUSED' in line]
             detail += [line.decode(errors='replace') for line in output.splitlines()

@@ -51,7 +51,7 @@ def inside(repo, work):
     mount('sysfs', '/sys', 'sysfs', flags=1)
     Path('/tmp/native-vpn-plugin.name').write_bytes(descriptor)
     Path('/dev/net').mkdir()
-    for path, major, minor in (('null', 1, 3), ('zero', 1, 5), ('random', 1, 8), ('urandom', 1, 9), ('net/tun', 10, 200)):
+    for path, major, minor in (('null', 1, 3), ('zero', 1, 5), ('random', 1, 8), ('urandom', 1, 9), ('tty', 5, 0), ('net/tun', 10, 200)):
         os.mknod('/dev/' + path, 0o20666, os.makedev(major, minor))
         os.chmod('/dev/' + path, 0o666)
     Path('/dev/pts').mkdir()
