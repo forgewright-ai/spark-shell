@@ -42,10 +42,17 @@ network_permission_directories() {   # explicit modes for new fixed paths; never
         network_permission_safe "$ROOT/$_np_dir/.spark-shell-network-directory" || return 1
     done
 }
+native_permission_files() {
+    case $1 in
+        network) network_permission_files ;;
+        firewall) firewall_permission_files ;;
+        *) return 1 ;;
+    esac
+}
 native_permissions_apply() {   # install one of the two fixed native helper sets
     case $1 in network|firewall) _np_domain=$1 ;; *) return 1 ;; esac
     command -v pkexec >/dev/null 2>&1 || { row todo "$_np_domain" "native $_np_domain operations need polkit and pkexec"; return 0; }
-    "${_np_domain}_permission_files" > "$TMP/$_np_domain.permissions"
+    native_permission_files "$_np_domain" > "$TMP/$_np_domain.permissions"
     _np_change=''
     while read -r _np_src _np_dst; do
         if ! network_permission_owned "$_np_dst" "$_np_domain"; then
@@ -83,7 +90,7 @@ native_permissions_off() {   # remove only recorded files whose native contents 
     case $1 in network|firewall) _np_domain=$1 ;; *) return 1 ;; esac
     [ -d "$STATE_DIR/$_np_domain.helper" ] || return 0
     need "$_np_domain" "remove the native $_np_domain helper and policy as installed (sudo)" && seat_root off "the $_np_domain helper" || return 0
-    "${_np_domain}_permission_files" > "$TMP/$_np_domain.permissions"
+    native_permission_files "$_np_domain" > "$TMP/$_np_domain.permissions"
     while read -r _np_src _np_dst; do
         [ -f "$STATE_DIR/$_np_domain.helper/${_np_dst##*/}" ] || [ -f "$STATE_DIR/$_np_domain.helper/${_np_dst##*/}.intent" ] || continue
         if ! network_permission_owned "$_np_dst" "$_np_domain"; then
