@@ -41,7 +41,7 @@ esac
 PROOFS='layout window desktop winpad voice bar journeys'   # the desktop job's, in its order; the journeys (test/journeys.py) in a bwrap of their own
 steps() {
     printf '%s\n' gate 'suite'
-    [ -n "$quick" ] || { printf '%s\n' 'suite as root' 'native audio' 'native network' 'native VPN' 'native firewall'; for p in $PROOFS; do printf 'proof %s\n' "$p"; done; }
+    [ -n "$quick" ] || { printf '%s\n' 'suite as root' 'native audio' 'native media' 'native network' 'native VPN' 'native firewall'; for p in $PROOFS; do printf 'proof %s\n' "$p"; done; }
     printf '%s\n' 'nothing left running' "the system's files as they were"
 }
 if [ -n "$list" ]; then steps; exit 0; fi
@@ -141,7 +141,7 @@ if [ -z "$quick" ]; then
         [ ! -f "$p" ] || media_plugin=$p
     done
     if command -v mpv >/dev/null 2>&1 && command -v dbus-daemon >/dev/null 2>&1 && [ -n "$media_plugin" ] && python3 -I -c 'import dbus' >/dev/null 2>&1; then
-        step 'native media' apart "$out/media" timeout 120 python3 -I test/media_native_proof.py "$media_plugin"
+        step 'native media' apart "$out/media" timeout 120 python3 -I "$REPO/test/media_native_proof.py" "$media_plugin"
     else echo 'skip  native media (requires mpv, mpv-mpris and Python D-Bus)'; fi
     if command -v NetworkManager >/dev/null 2>&1 && command -v nmcli >/dev/null 2>&1 && command -v bwrap >/dev/null 2>&1 && command -v dnsmasq >/dev/null 2>&1; then
         step 'native network' apart "$out/network" timeout 150 python3 -I test/network_native_proof.py
