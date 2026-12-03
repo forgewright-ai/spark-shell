@@ -785,21 +785,27 @@ provide_wall_rows() {   # -> the wallpaper list as a rows resource: the drawings
              | if .id == "theme:wallpaper-picture" then .children = "spark-shell://files/rows" | .pick = {tool: "theme_wallpaper_picture", types: ($types | split(" "))} else . end]
             | {title: "wallpaper", state: "", rows: ., short: []}'
 }
-provide_wall_thumbs() {   # the wallpaper list's pictures made apart, one maker at a time; where it made one the provider is poked, so its host reads the list again and the picture shows (the first opening drew an empty box until a key was pressed)
+provide_wall_thumbs() {   # cache makers outlive a read; only the provider's owned watcher sends notifications
     [ -z "$(find "$THUMB_DIR/.making" -mmin +5 2>/dev/null)" ] || lock_drop "$THUMB_DIR/.making"   # a maker that died left its lock
-    _pwi=/dev/null; [ ! -p "$TMP/in" ] || _pwi=$TMP/in
-    ( mkdir_state "$THUMB_DIR" && lock_take "$THUMB_DIR/.making" || exit 0
-      _pwq=$TMP/in; TMP=$(mktemp -d) || { lock_drop "$THUMB_DIR/.making"; exit 0; }   # the read's TMP is gone before the pictures are made
+    ( provide_close_authority; exec 8>&-
+      mkdir_state "$THUMB_DIR" && lock_take "$THUMB_DIR/.making" || exit 0
+      TMP=$(mktemp -d) || { lock_drop "$THUMB_DIR/.making"; exit 0; }   # never use the provider's scratch, lock or pipe
       trap 'lock_drop "$THUMB_DIR/.making"; rm -rf "$TMP"' EXIT; trap 'exit 143' INT TERM HUP
       WALL_THUMB_SAID=provide_thumb_said; wall_thumbs
       _pwm=0; [ ! -f "$TMP/thumbs.made" ] || read -r _pwm < "$TMP/thumbs.made" || :
       _pws=0; [ ! -f "$TMP/thumbs.said" ] || read -r _pws < "$TMP/thumbs.said" || :
-      [ "$_pwm" = "$_pws" ] || [ ! -p "$_pwq" ] || fifo_put poke   # the ones made since the host was last told
-    ) >/dev/null 2>&1 </dev/null 3>&- 4<&- 5>"$_pwi" &
+      [ "$_pwm" = "$_pws" ] || provide_thumb_mark "$_pwm"
+    ) >/dev/null 2>&1 </dev/null 3>&- 4<&- 5>&- &
 }
 provide_thumb_said() {   # provide_thumb_said COUNT -- the host told at the first picture made and at each sixth after it: the list fills as they come, never all at the end
-    case $1 in 1|7|13|19|25|31|37|43|49) [ ! -p "$_pwq" ] || fifo_put poke; echo "$1" > "$TMP/thumbs.said" ;; esac
+    case $1 in 1|7|13|19|25|31|37|43|49) provide_thumb_mark "$1"; echo "$1" > "$TMP/thumbs.said" ;; esac
 }
+provide_thumb_mark() (   # generated cache data: replace the entry, never follow or copy an old marker
+    [ ! -d "$THUMB_DIR/.revision" ] || return 1
+    _thumb_stage=$(mktemp "$THUMB_DIR/.revision.XXXXXX") || return 1
+    trap 'rm -f "$_thumb_stage"' EXIT; trap 'exit 143' INT TERM HUP
+    printf '%s %s\n' "${TMP##*/}" "$1" > "$_thumb_stage" && mv -f "$_thumb_stage" "$THUMB_DIR/.revision"
+)
 provide_anim_rows() {   # -> the dialog's motion as a rows resource: the pieces and none, the one in use checked, each with its folder in the palette in use; then the theme's own opening and closing, each a reel picked from your files
     _ap=$(anim_palette); _an=$(anim_now); _apo=$(anim_for_palette "$_ap"); _anl="$ANIMATION_NAMES none"
     anim_drawn "$_ap" || _apo=''   # no shipped set for this palette: no piece is its own

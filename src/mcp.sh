@@ -34,9 +34,20 @@ provide_seen() {   # [FILE [PAGE]] -- a checksum and delivery key; cancelled wor
     { cksum < "${1:-$TMP/rows.last}" && printf '%s\n' "${_call_key:-none}"; } > "$_seen_file.writing" \
         && mv -f "$_seen_file.writing" "$_seen_file"
 }
-provide_watch() {   # SECTION PAGE CHECKSUM DELIVERY -- baseline captured before the subscribe answer
+provide_thumb_revision() {   # cache contents are external input; read only a bounded regular file
+    [ -f "$THUMB_DIR/.revision" ] && [ ! -L "$THUMB_DIR/.revision" ] || return 0
+    { head -c 128 "$THUMB_DIR/.revision" | cksum; } 2>/dev/null
+}
+provide_thumb_seen() {   # capture BEFORE rendering; a later completion must still refresh the delivered view
+    [ "$sec" = theme ] || return 0
+    _thumb_seen=$TMP/thumbs.seen; [ -z "${PROVIDE_RESULT_FILE:-}" ] || _thumb_seen=$_thumb_seen.next
+    printf '%s\n%s\n' "$(provide_thumb_revision)" "${_call_key:-none}" > "$_thumb_seen.writing" \
+        && mv -f "$_thumb_seen.writing" "$_thumb_seen"
+}
+provide_watch() {   # SECTION PAGE CHECKSUM DELIVERY THUMB_REVISION THUMB_DELIVERY -- before the subscribe answer
     provide_close_authority
     _seen=$TMP/rows.seen${2:+.$2}; _wpage=${2:-}; _last=${3:-}; _delivered=${4:-}
+    _thumb_seen=$TMP/thumbs.seen; _thumb_last=${5:-}; _thumb_delivered=${6:-}
     TMP=$TMP/watch${2:+.$2}; mkdir -p "$TMP"
     _every=$PROVIDE_POLL; [ -n "$_every" ] || case $(panel_cost "$1") in slow) _every=15 ;; fast) _every=5 ;; *) _every=3 ;; esac
     while :; do
@@ -47,6 +58,13 @@ provide_watch() {   # SECTION PAGE CHECKSUM DELIVERY -- baseline captured before
         # Even an equal-content delivery resets what the client knows. A
         # later external return to an earlier poll's value must still notify.
         [ "$_delivery" = "$_delivered" ] || { _last=$_had; _delivered=$_delivery; }
+        if [ "$1" = theme ]; then
+            _thumb_had=''; _thumb_delivery=''
+            [ ! -f "$_thumb_seen" ] || { IFS= read -r _thumb_had; IFS= read -r _thumb_delivery; } < "$_thumb_seen" || :
+            [ "$_thumb_delivery" = "$_thumb_delivered" ] || { _thumb_last=$_thumb_had; _thumb_delivered=$_thumb_delivery; }
+            _thumb_now=$(provide_thumb_revision)
+            [ "$_thumb_now" = "$_thumb_last" ] || { fifo_put "poke ${WATCH_URI:-spark-shell://$sec/rows}" && _thumb_last=$_thumb_now; }
+        fi
         if [ -n "$_wpage" ]; then _now=$(provide_system_page "$_wpage" 2>/dev/null | cksum)
         else config_load; theme_load; _now=$(provide_rows "$1" 2>/dev/null | cksum); fi
         # No delivered baseline means one conservative refresh on the first
@@ -225,7 +243,7 @@ provide_resource() {   # provide_resource ID METHOD URI -- a read, a subscriptio
     provide_resource_special "$@" && return 0
     [ "$3" = "spark-shell://$sec/rows" ] || { rpc_error "$1" -32002 "no resource at that uri"; return 0; }
     case $2 in
-        resources/read) provide_rows "$sec" > "$TMP/rows.last"; provide_seen   # the gate's and the watcher's
+        resources/read) provide_thumb_seen; provide_rows "$sec" > "$TMP/rows.last"; provide_seen   # the gate's and the watcher's
             rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/rows.last")" ;;
 
     esac
@@ -308,7 +326,7 @@ provide_resource_special() {   # provide_resource_special ID METHOD URI -- one s
                 rpc_result "$1" "$(jq -c --arg u "$3" '{contents:[{uri:$u,mimeType:"application/json",text:tojson}]}' "$TMP/theme.detail")"
             else rpc_error "$1" -32002 "no theme at that uri"; fi ;;
         theme:resources/read:spark-shell://theme/rows/wallpapers)
-            provide_wall_rows > "$TMP/wall.last"   # for the gate
+            provide_thumb_seen; provide_wall_rows > "$TMP/wall.last"   # for the gate
             rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/wall.last")" ;;
         theme:resources/read:spark-shell://theme/rows/animations)
             rpc_result "$1" "$(provide_anim_rows | jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}')" ;;
@@ -524,13 +542,13 @@ provide_special() {   # ID OPERATION ARGS -- the same cancellation and deadline 
             return 0
         fi
     fi
-    rm -f "$TMP/special.result" "$TMP/special.error" "$TMP/call.rc" "$TMP/call.ask" "$TMP/call.ask-id" "$TMP/call.answer" "$TMP/rows.seen.next" "$TMP/rows.seen.running.next"
+    rm -f "$TMP/special.result" "$TMP/special.error" "$TMP/call.rc" "$TMP/call.ask" "$TMP/call.ask-id" "$TMP/call.answer" "$TMP/rows.seen.next" "$TMP/rows.seen.running.next" "$TMP/thumbs.seen.next"
     ( provide_close_authority; PROVIDE_RESULT_FILE=$TMP/special.result; PROVIDE_ERROR_FILE=$TMP/special.error; "$@"; echo $? > "$TMP/call.rc" ) 3>&- 4<&- 5>&- 7<&- & _w=$!
     provide_wait_call "$_special_id" || return 0
     if [ -s "$TMP/special.error" ]; then rpc_error "$_special_id" "$(jq -r .code "$TMP/special.error")" "$(jq -r .message "$TMP/special.error")"
     elif [ -s "$TMP/special.result" ]; then
         rpc_result_file "$_special_id" "$TMP/special.result"
-        for _seen_name in rows.seen rows.seen.running; do
+        for _seen_name in rows.seen rows.seen.running thumbs.seen; do
             [ ! -f "$TMP/$_seen_name.next" ] || mv -f "$TMP/$_seen_name.next" "$TMP/$_seen_name"
         done
     elif [ "${_method:-}" = resources/read ]; then rpc_error "$_special_id" -32000 'the resource read ended without a result'
@@ -637,7 +655,7 @@ provide_call_answer() {   # provide_call_answer ID -- the result: the receipt, t
     # the rows go with the answer; gate and watcher take them as seen
     [ -s "$TMP/action.effect" ] || printf 'null' > "$TMP/action.effect"
     if [ -z "$PROVIDE_INLINE_ROWS" ] || [ -f "$TMP/opened" ] || [ "$sec" = system ]; then printf 'null' > "$TMP/rows.last.new"   # system: no rows; the host reads again
-    else provide_rows "$sec" > "$TMP/rows.last.new" && cp "$TMP/rows.last.new" "$TMP/rows.last" && provide_seen; fi
+    else provide_thumb_seen; provide_rows "$sec" > "$TMP/rows.last.new" && cp "$TMP/rows.last.new" "$TMP/rows.last" && provide_seen; fi
     rpc_result "$1" "$(jq -cn --arg r "$_out" --argjson u "$_undo" --argjson p "$_pal" --argjson t "$_trn" --argjson trial "$_try" --argjson o "$([ -f "$TMP/opened" ] && echo true || echo false)" \
         --slurpfile e "$TMP/action.effect" --slurpfile rows "$TMP/rows.last.new" '
         (if $o then {opened: true}
@@ -708,6 +726,7 @@ provide_stop_worker() (   # PID -- stop descendants before their parent; the own
 )
 
 provide_subscription() {   # one watcher per URI; duplicate subscribe is idempotent
+    _thumb_notify=''
     case $3 in "spark-shell://$sec/rows") ;; spark-shell://system/rows/running) [ "$sec" = system ] || { rpc_error "$1" -32002 'no resource at that uri'; return; } ;; *) rpc_error "$1" -32002 'that resource does not support subscriptions'; return ;; esac
     _subpid=$(awk -F '\t' -v u="$3" '$1 == u {print $2}' "$TMP/subscriptions")
     if [ "$2" = resources/unsubscribe ]; then
@@ -719,18 +738,25 @@ provide_subscription() {   # one watcher per URI; duplicate subscribe is idempot
         _subseen=$TMP/rows.seen; [ "$3" != spark-shell://system/rows/running ] || _subseen=$TMP/rows.seen.running
         _subsum=''; _subdelivery=''
         [ ! -f "$_subseen" ] || { IFS= read -r _subsum; IFS= read -r _subdelivery; } < "$_subseen" || :
+        _subthumb=''; _subthumb_delivery=''
+        if [ "$sec" = theme ]; then
+            [ ! -f "$TMP/thumbs.seen" ] || { IFS= read -r _subthumb; IFS= read -r _subthumb_delivery; } < "$TMP/thumbs.seen" || :
+            _thumb_now=$(provide_thumb_revision)
+            [ "$_thumb_now" = "$_subthumb" ] || { _subthumb=$_thumb_now; _thumb_notify=1; }
+        fi
         if [ "$3" = spark-shell://system/rows/running ]; then
             provide_watch system running "$_subsum" "$_subdelivery" 5>"$TMP/in" 3>&- 4<&- & _subpid=$!
         elif [ "$sec" = system ]; then
             _sum=$({ cksum < "$SYSTEM_CHECK"; } 2>/dev/null)
             provide_watch_check "$_sum" 5>"$TMP/in" 3>&- 4<&- & _subpid=$!
         else
-            case " $PROVIDE_WATCHED " in *" $sec "*) provide_watch "$sec" '' "$_subsum" "$_subdelivery" 5>"$TMP/in" 3>&- 4<&- & _subpid=$! ;; esac
+            case " $PROVIDE_WATCHED " in *" $sec "*) provide_watch "$sec" '' "$_subsum" "$_subdelivery" "$_subthumb" "$_subthumb_delivery" 5>"$TMP/in" 3>&- 4<&- & _subpid=$! ;; esac
         fi
         printf '%s\t%s\n' "$3" "$_subpid" >> "$TMP/subscriptions"
     fi
     SUBSCRIBED=''; [ ! -s "$TMP/subscriptions" ] || SUBSCRIBED=1
     rpc_result "$1" '{}'
+    [ -z "$_thumb_notify" ] || provide_poked "$3"
     [ "$2" != resources/subscribe ] || [ -z "$POKE_HELD" ] || { POKE_HELD=''; provide_poked "$3"; }
 }
 provide_unwatch_all() {

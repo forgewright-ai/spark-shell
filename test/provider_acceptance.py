@@ -276,6 +276,157 @@ class Providers(unittest.TestCase):
         self.assertIn("error", bad[1])
         self.assertEqual(cfg.read_text(), before)
 
+    def test_thumbnail_maker_finishes_after_provider_scratch_is_removed(self):
+        provider = self.home / "provider"
+        provider.mkdir()
+        fifo = provider / "in"
+        os.mkfifo(fifo)
+        script = '''set -e
+. "$REPO/src/core.sh"
+. "$REPO/src/console.sh"
+. "$REPO/src/store.sh"
+. "$REPO/src/mcp.sh"
+. "$REPO/src/rows.sh"
+wall_thumbs() {
+    : > "$HOME/ready"
+    while [ ! -e "$HOME/go" ]; do sleep .01; done
+    [ ! -d "$PROVIDER" ] || exit 1
+    if ( : >&5 ) 2>/dev/null; then exit 2; fi
+    provide_thumb_said 1
+    provide_thumb_said 7
+    echo 8 > "$TMP/thumbs.made"
+}
+exec 5<> "$TMP/in"
+provide_wall_thumbs
+wait $!
+'''
+        cache = self.home / "thumbs"
+        cache.mkdir()
+        unrelated = self.home / "unrelated"
+        unrelated.write_text("keep this file\\n" * 100000)
+        (cache / ".revision").symlink_to(unrelated)
+        revisions = []
+        for run in range(2):
+            if run:
+                provider.mkdir(); os.mkfifo(fifo)
+                (self.home / "ready").unlink(); (self.home / "go").unlink()
+            process = subprocess.Popen(["sh", "-c", script], env=dict(self.env,
+                REPO=str(REPO), TMP=str(provider), PROVIDER=str(provider),
+                THUMB_DIR=str(cache), STATE_DIR=str(self.home / "state"), PLOCK=str(provider / "in.lock")),
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            try:
+                end = time.monotonic() + 5
+                while not (self.home / "ready").exists():
+                    self.assertIsNone(process.poll())
+                    self.assertLess(time.monotonic(), end)
+                    time.sleep(.01)
+                fifo.unlink(); provider.rmdir()  # the original cleanup race, at its exact boundary
+                (self.home / "go").touch()
+                out, err = process.communicate(timeout=5)
+                self.assertEqual(process.returncode, 0, out + err)
+                self.assertFalse(provider.exists())
+                self.assertFalse((cache / ".making").exists())
+                self.assertFalse((cache / ".revision").is_symlink())
+                self.assertEqual(unrelated.read_text(), "keep this file\\n" * 100000)
+                revision = (cache / ".revision").read_text()
+                self.assertLess(len(revision), 128)
+                self.assertTrue(revision.endswith(" 8\n"), revision)
+                revisions.append(revision)
+            finally:
+                if process.poll() is None:
+                    process.kill(); process.communicate(timeout=5)
+                process.stdout.close(); process.stderr.close()
+        self.assertNotEqual(*revisions, "equal counts from different makers still refresh")
+
+    def test_thumbnail_progress_survives_late_subscribe_and_delivery_races(self):
+        # Exercise the real dispatcher/watcher with rendering held at exact
+        # boundaries. A picture finishing during a read is newer than that view.
+        for page, during_read in (("", False), ("/wallpapers", True)):
+            with self.subTest(page=page), tempfile.TemporaryDirectory(dir=self.home) as folder:
+                root = Path(folder)
+                tree = root / "tree"
+                tree.mkdir()
+                for entry in REPO.iterdir():
+                    if entry.name == "spark-shell": shutil.copy2(entry, tree / entry.name)
+                    elif entry.name == "src": shutil.copytree(entry, tree / entry.name)
+                    elif entry.name != ".git": (tree / entry.name).symlink_to(entry)
+                source = tree / "src/mcp.sh"
+                code = source.read_text()
+                start, end = code.index("provide_watch() {"), code.index("provide_watch_check() {")
+                watch = code[start:end].replace('sleep "$_every"', "thumbnail_poll")
+                barrier = '''thumbnail_poll() {
+    _poll=$((${_poll:-0} + 1)); : > "$HOME/ready.$_poll"
+    while [ ! -f "$HOME/go.$_poll" ]; do sleep .01; done
+}
+'''
+                source.write_text(code[:start] + barrier + watch + code[end:])
+                source = tree / "src/rows.sh"
+                code = source.read_text().replace("provide_rows() {", "provide_rows() {\n    thumbnail_view; return\n", 1)
+                code = code.replace("provide_wall_rows() {", "provide_wall_rows() {\n    thumbnail_view; return\n", 1)
+                source.write_text('''thumbnail_view() {
+    if [ -f "$HOME/next-revision" ]; then mv "$HOME/next-revision" "$THUMB_DIR/.revision"; fi
+    printf '%s\\n' '{"title":"theme","state":"","rows":[],"short":[]}'
+}
+''' + code)
+                cache = root / "state/spark-shell/thumbs"
+                cache.mkdir(parents=True)
+                marker = cache / ".revision"
+                marker.write_text("maker-A 1\n")
+                env = dict(self.env, HOME=str(root), XDG_STATE_HOME=str(root / "state"))
+                process = subprocess.Popen([str(tree / "spark-shell"), "provide", "theme"], env=env,
+                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+                messages = queue.Queue()
+                reader = threading.Thread(target=lambda: [messages.put(json.loads(line)) for line in process.stdout], daemon=True)
+                reader.start()
+                uri = "spark-shell://theme/rows"
+                def request(number, method, **params):
+                    process.stdin.write(json.dumps(rpc(number, method, **params)) + "\n"); process.stdin.flush()
+                    reply = messages.get(timeout=10)
+                    self.assertEqual(reply.get("id"), number, reply)
+                    self.assertNotIn("error", reply)
+                def notified():
+                    reply = messages.get(timeout=1)
+                    self.assertEqual(reply.get("method"), "notifications/resources/updated", reply)
+                    self.assertEqual(reply["params"]["uri"], uri)
+                def wait_poll(number):
+                    end = time.monotonic() + 10
+                    while not (root / ("ready." + str(number))).exists():
+                        self.assertLess(time.monotonic(), end)
+                        time.sleep(.01)
+                def poll(number):
+                    (root / ("go." + str(number))).touch()
+                    wait_poll(number + 1)
+                try:
+                    request(0, "initialize", protocolVersion="2025-06-18", capabilities={}, clientInfo={"name":"test","version":"1"})
+                    process.stdin.write(json.dumps({"jsonrpc":"2.0","method":"notifications/initialized"}) + "\n"); process.stdin.flush()
+                    if page: request(11, "resources/read", uri=uri)
+                    if during_read: (root / "next-revision").write_text("maker-A 7\n")
+                    request(1, "resources/read", uri=uri + page)
+                    if not during_read: marker.write_text("maker-A 7\n")
+                    request(2, "resources/subscribe", uri=uri)
+                    notified()  # ack first, refresh immediately even before the first watcher poll
+                    request(3, "resources/subscribe", uri=uri)
+                    wait_poll(1)
+                    marker.write_text("maker-B 7\n")
+                    poll(1); notified()  # equal counts, new maker
+                    (root / "next-revision").write_text("maker-B 13\n")
+                    request(4, "resources/read", uri=uri + page)
+                    request(5, "ping")  # delivered baseline committed
+                    poll(2); notified()  # a completion during rendering was not acknowledged by the read
+                    request(6, "resources/read", uri=uri + page)
+                    request(7, "ping")
+                    poll(3)
+                    request(8, "ping")  # no repeated notification once the latest revision was delivered
+                    request(9, "resources/unsubscribe", uri=uri)
+                    marker.write_text("maker-C 1\n")
+                    request(10, "ping")
+                    process.stdin.close()
+                    self.assertEqual(process.wait(timeout=10), 0)
+                finally:
+                    if process.poll() is None: process.terminate(); process.wait(timeout=15)
+                    reader.join(timeout=2)
+                    process.stdin.close(); process.stdout.close()
+
     def test_terminal_palette_copies_colors_and_exports_without_applying(self):
         cfg = self.home / "config/spark-shell/config"
         cfg.parent.mkdir(parents=True)
