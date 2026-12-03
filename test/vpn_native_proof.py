@@ -199,6 +199,13 @@ def inside():
         selected = next(row for row in native.snapshot() if row['uuid'] == uuids[2])['id']
         assert native.connect(selected)['status'] == 'succeeded'
         selected = next(row for row in native.snapshot() if row['uuid'] == uuids[2])['id']
+        disconnected = native.disconnect(selected)
+        assert disconnected['status'] == 'succeeded'
+        observer.close()
+        observer = native.observer = vpn.Lifetime(native, 'e' * 32)
+        assert native.restore_connection(disconnected['recovery'])['status'] == 'succeeded'
+        assert native.restore_connection(disconnected['recovery'])['status'] == 'succeeded'
+        selected = next(row for row in native.snapshot() if row['uuid'] == uuids[2])['id']
         assert native.disconnect(selected)['status'] == 'succeeded'
         selected = next(row for row in native.snapshot() if row['uuid'] == uuids[2])['id']
         assert native.remove(selected)['status'] == 'succeeded'
@@ -210,7 +217,8 @@ def inside():
                        'stale selection and concurrent edit refusal', 'DNS-over-TLS metadata preserved',
                        'guarded endpoint and DNS recovery', 'provider restart recovery', 'later unrelated native edits preserved',
                        'native activation property subscription and invalidation',
-                       'shared WireGuard connect, disconnect and profile removal', 'guarded activation recovery', 'base network preserved']}))
+                       'shared WireGuard connect, disconnect and profile removal', 'guarded activation recovery',
+                       'guarded reconnect after provider restart', 'base network preserved']}))
     finally:
         if observer:
             observer.close()

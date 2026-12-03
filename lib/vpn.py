@@ -120,6 +120,17 @@ def kind(settings):
     return None
 
 
+def settings_digest(settings):
+    # GetSettings excludes native secrets. The timestamp is native history and
+    # changes independently of settings revisions; every configuration field
+    # remains bound without putting plugin data in a receipt.
+    value = {group: {key: value for key, value in fields.items()
+                    if (group, key) != ("connection", "timestamp")}
+             for group, fields in settings.items()}
+    return hashlib.sha256(json.dumps(value, sort_keys=True, separators=(",", ":"),
+        default=lambda value: list(value) if isinstance(value, (bytes, bytearray)) else value).encode()).hexdigest()
+
+
 def host(value):
     """One literal address or DNS name; no URI, userinfo or OpenVPN option."""
     if not isinstance(value, str) or not value or len(value) > 253:
