@@ -198,6 +198,7 @@ jobs:
           timeout --foreground 1080 sh test/shell_test.sh --parallel   # only the suite told to stop, so its parts still run when it lists them; cut short at 18 minutes, before the job's 25, so a hang says where it is (#172)
           python3 test/apps_test.py
           python3 test/bluetooth_test.py
+          python3 -I test/bar_keeper_test.py
           python3 test/provider_acceptance.py
       - name: every glyph of every family is in the curated fonts and one cell wide (#248)
         # the release zip spark-shell pins, fetched and held to its sha256;
