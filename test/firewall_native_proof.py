@@ -143,6 +143,7 @@ def inside(parent_net, parent_pid):
     from firewall_nft import Nft, Refused
     from firewall import compile_policy, snapshot
     from firewall_identity import Module, binding, commit, revalidate
+    from firewall_readback import rules as native_rules, expressions, unique
 
     def nft(script):
         return subprocess.run(['nft', '-f', '-'], input=script, text=True,
@@ -153,6 +154,25 @@ def inside(parent_net, parent_pid):
 
     def handle():
         return next(v['table']['handle'] for v in listed('table', 'inet', 'spark_shell') if 'table' in v)
+
+    def compiled_readback(client, commands):
+        actual = native_rules(client)
+        new = {}
+        for command in commands:
+            if int.from_bytes(command[4:6], sys.byteorder) != 0xa06:
+                continue
+            fields = unique(command[20:])
+            chain, expected = fields[2][1][:-1].decode(), expressions(fields[4][1])
+            if 3 in fields:
+                handle = int.from_bytes(fields[3][1], 'big')
+                selected = [rule['expressions'] for rule in actual if rule['chain'] == chain and rule['handle'] == handle]
+                assert selected == [expected], 'the replaced native dispatcher differs from its compiled expressions'
+            else:
+                new.setdefault(chain, []).append(expected)
+        for chain, expected in new.items():
+            selected = [rule['expressions'] for rule in actual if rule['chain'] == chain]
+            assert selected == expected, ('native expressions differ from the compiled policy', chain,
+                next(((a, b) for a, b in zip(expected, selected) if a != b), (len(expected), len(selected))))
 
     def refused(client, expected, commands, reason):
         try:
@@ -217,6 +237,7 @@ def inside(parent_net, parent_pid):
                 client.filter(candidate, 'accept'), client.chain('input'),
                 client.dispatch('input', candidate, selector), client.dispatch('input', old)]
     client.transaction(client.generation(), commands)
+    compiled_readback(client, commands)
     client.close()
 
     def traffic(family, port=39001, kind=socket.SOCK_DGRAM):
@@ -305,6 +326,7 @@ def inside(parent_net, parent_pid):
     commands += [client.dispatch('input', 'c_' + revision + '_i', handle=permanent),
                  client.dispatch('output', 'c_' + revision + '_o', handle=output_handle)]
     client.transaction(client.generation(), commands)
+    compiled_readback(client, commands)
     client.close()
     assert all(traffic(family) for family in families), 'a nonmatching interface filtered UDP'
     assert all(traffic(family, kind=socket.SOCK_STREAM) for family in families), 'a nonmatching interface filtered TCP'
@@ -322,7 +344,7 @@ def inside(parent_net, parent_pid):
         'exact-handle deletion refusal', 'compiled interface/protocol/port rule',
         'IPv4 and IPv6 candidate traffic', 'kernel expiry recovery after worker SIGKILL',
         'expired confirmation atomic refusal', 'live confirmation', 'prior chain restoration',
-        'outbound TCP and protocol isolation', 'nonmatching interfaces preserved',
+        'outbound TCP and protocol isolation', 'complete native policy expression readback', 'nonmatching interfaces preserved',
         'complete maximum policy and command batch',
         'non-loopback new traffic denied', 'DHCP client reply ports and source ports',
         'established replies allowed', 'explicit drops override established traffic',

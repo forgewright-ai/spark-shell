@@ -223,6 +223,7 @@ jobs:
           python3 -I test/dhcp_test.py
           python3 -I test/network_root_test.py
           python3 -I test/firewall_nft_test.py
+          python3 -I test/firewall_journal_test.py
           python3 -I test/display_test.py
           python3 -I test/layout_test.py
           python3 -I test/home_test.py

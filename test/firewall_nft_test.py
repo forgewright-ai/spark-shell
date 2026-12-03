@@ -20,10 +20,69 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
 from firewall_nft import Nft, Refused, RESTART, generation, messages, name
 from firewall import compile_policy, validate, snapshot, native_json, READ_GUARD
 from firewall_identity import Module, commit, revalidate
+from firewall_readback import attributes, tree, rules as native_rules
 
 
 def message(kind=2, sequence=10, code=0, flags=0):
     return struct.pack('=IHHIIi', 20, kind, flags, sequence, 123, -code)
+
+
+def attribute(kind, value):
+    data = struct.pack('=HH', len(value) + 4, kind) + value
+    return data + b'\0' * (-len(data) % 4)
+
+
+class Readback(unittest.TestCase):
+    def test_malformed_nested_attributes_are_refused(self):
+        for value in (b'x', b'xxx', struct.pack('=HH', 3, 1), struct.pack('=HH', 6, 1) + b'x',
+                      struct.pack('=HH', 5, 1) + b'x'):
+            with self.subTest(value=value), self.assertRaises(Refused):
+                attributes(value)
+        value = attribute(1, b'value')
+        for _ in range(18):
+            value = attribute(0x8001, value)
+        with self.assertRaises(Refused):
+            tree(value)
+
+    def test_nested_expression_order_and_unknown_fields_survive(self):
+        self.assertEqual(tree(attribute(0x8001, attribute(1, b'first') + attribute(1, b'second'))
+                              + attribute(123, b'unknown')),
+                         [[0x8001, [[1, b'first'.hex()], [1, b'second'.hex()]]], [123, b'unknown'.hex()]])
+
+    def native(self, packets, generations=(10, 10)):
+        @contextmanager
+        def object_(*_):
+            yield 1
+        native = Mock(sequence=12)
+        native.error = Nft.error
+        native.generation.side_effect = generations
+        native.object = object_
+        native.header.return_value = bytearray(20)
+        native.bytes.return_value = b'fixed request'
+        native.receive.side_effect = [packets]
+        return native
+
+    def test_dump_waits_for_completion_and_retains_native_expression_bytes(self):
+        payload = (attribute(1, b'spark_shell\0') + attribute(2, b'input\0')
+                   + attribute(3, struct.pack('!Q', 8)) + attribute(0x8004, attribute(0x8001,
+                       attribute(1, b'meta\0') + attribute(0x8002, attribute(1, b'\0\0\0\1')))))
+        reply = struct.pack('=IHHII', 20 + len(payload), 0xa06, 2, 12, 0) + bytes([1, 0, 0, 0]) + payload
+        native = self.native([(0xa06, 12, 0, reply), (3, 12, 0, message(kind=3, sequence=12))])
+        found = native_rules(native)
+        self.assertEqual((found[0]['chain'], found[0]['handle']), ('input', 8))
+        self.assertEqual(found[0]['expressions'], [[[1, b'meta\0'.hex()], [2, [[1, '00000001']]]]])
+        native.close.assert_not_called()
+        self.assertEqual(native.generation.call_count, 2)
+
+    def test_interrupted_or_rejected_dumps_retire_the_socket(self):
+        for packets, generations in (([(3, 11, 0, message(kind=3))], (10, 10)),
+                ([(3, 12, 0, message(kind=3, code=errno.EIO))], (10, 10)),
+                ([(3, 12, 0, message(kind=3))], (10, 11)),
+                ([(3, 12, 0, message(kind=3)), (3, 12, 0, message(kind=3))], (10, 10))):
+            native = self.native(packets, generations)
+            with self.subTest(packets=packets), self.assertRaises(Refused):
+                native_rules(native)
+            native.close.assert_called_once()
 
 
 class Socket:
@@ -211,7 +270,7 @@ class Discovery(unittest.TestCase):
                 native_json(Mock(), args)
             process.assert_not_called()
 
-    def read(self, handle=1, other=False, expires=1000, present=True, cookie=1, generations=(1, 1)):
+    def read(self, handle=1, other=False, expires=1000, present=True, cookie=1, generations=(1, 1), raw_rules=None):
         native = Mock()
         native.socket.getsockopt.return_value = struct.pack('=Q', cookie)
         native.generation.side_effect = generations
@@ -220,6 +279,7 @@ class Discovery(unittest.TestCase):
             'elem': [{'elem': {'val': 1, 'timeout': 10000, 'expires': expires}}] if present else []}}]
         tables = [{'table': table}] + ([{'table': {'family': 'inet', 'name': 'foreign', 'handle': 7}}] if other else [])
         with patch('firewall.native_json', side_effect=[tables, objects, []]), \
+                patch('firewall.native_rules', return_value=raw_rules or []), \
                 patch('firewall.Path.read_text', return_value='11111111-1111-1111-1111-111111111111'):
             return snapshot(native)
 
@@ -230,6 +290,7 @@ class Discovery(unittest.TestCase):
         self.assertNotEqual(before, self.read(present=False)['fingerprint'])
         self.assertNotEqual(before, self.read(handle=2)['fingerprint'])
         self.assertNotEqual(before, self.read(cookie=2)['fingerprint'])
+        self.assertNotEqual(before, self.read(raw_rules=[{'native_predicate': 'omitted by JSON'}])['fingerprint'])
 
     def test_interrupted_discovery_or_missing_namespace_identity_is_refused(self):
         for changes in ({'generations': (1, 2)}, {'cookie': 0}):

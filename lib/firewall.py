@@ -18,6 +18,7 @@ import subprocess
 import sys
 
 from firewall_nft import Refused, TABLE
+from firewall_readback import rules as native_rules
 
 MAX_RULES = 128
 READ_GUARD = '''import ctypes,errno,os,signal,stat,sys
@@ -172,6 +173,7 @@ def snapshot(native):
     if len(selected) > 1:
         raise Refused('the native firewall table identity is ambiguous')
     owned = native_json(native, ['table', 'inet', TABLE]) if selected else []
+    rules = native_rules(native) if selected else []
     chains = [row['chain'] for row in native_json(native, ['chains']) if isinstance(row, dict) and 'chain' in row]
     if before != native.generation():
         raise Refused('native firewall policy changed during discovery; refresh its state')
@@ -184,7 +186,7 @@ def snapshot(native):
         if isinstance(value, list):
             return [stable(item) for item in value]
         return value
-    identity = {'boot': boot, 'namespace': cookie, 'objects': stable(objects)}
+    identity = {'boot': boot, 'namespace': cookie, 'objects': stable(objects), 'native_rules': rules}
     return {'generation': before, 'identity': identity, 'fingerprint': digest(identity),
             'table': selected[0] if selected else None, 'objects': objects,
             'other_tables': [row for row in tables if row not in selected],
