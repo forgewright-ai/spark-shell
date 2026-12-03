@@ -18,7 +18,7 @@ def exercise(repo, native, protocol, source, content, form=None, private_values=
     ordinary.private_values = private_values
     try:
         tools = ordinary.request('tools/list')['result']['tools']
-        assert len(tools) == 10 and not any(tool['_meta'].get('spark-shell/person') for tool in tools)
+        assert len(tools) == 11 and not any(tool['_meta'].get('spark-shell/person') for tool in tools)
         denied = ordinary.call(tool, arguments, approve=False)
         assert 'authorization' in denied['error']['message']
         assert (set(root.iterdir()) if root.exists() else set()) == previous
@@ -28,7 +28,7 @@ def exercise(repo, native, protocol, source, content, form=None, private_values=
     client.private_values = private_values
     try:
         tools = client.request('tools/list')['result']['tools']
-        assert len(tools) == 15
+        assert len(tools) == 16
         assert {tool['name'] for tool in tools if tool['_meta'].get('spark-shell/person')} == {
             'vpn_prepare_import', 'vpn_prepare_wireguard', 'vpn_prepare_openvpn', 'vpn_import_create', 'vpn_import_cancel'}
         denied = client.call(tool, arguments, approve=False)

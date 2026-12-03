@@ -251,7 +251,7 @@ want_target_question() {   # want_target_question SECTION ACTION ARG -> a choice
         apps:open) _wn=app ;;
         window:focus|window:close|window:move|window:place) _wn=window; _wt=${_wt%% *} ;;
         wifi:connect|wifi:disconnect|wifi:forget) _wn=network ;;
-        vpn:connect|vpn:disconnect|vpn:remove|vpn:wireguard-endpoint|vpn:openvpn-endpoint|vpn:dns|vpn:address|vpn:routes|vpn:wireguard-routes) _wn='VPN profile'; _wt=${_wt%% *} ;;
+        vpn:connect|vpn:disconnect|vpn:remove|vpn:wireguard-endpoint|vpn:openvpn-endpoint|vpn:dns|vpn:address|vpn:route|vpn:routing|vpn:wireguard-routes) _wn='VPN profile'; _wt=${_wt%% *} ;;
         vpn:restore) _wn='VPN recovery' ;;
         bt:connect|bt:disconnect|bt:remove) _wn='Bluetooth device' ;;
         bt:power) _wn='Bluetooth adapter'; _wt=${_wt##* adapter=} ;;

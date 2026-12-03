@@ -39,6 +39,12 @@ provide_vpn_rows() {
                     {name:"vpn_wireguard_endpoint", arguments:{profile:$profile.id,peer:.public_key}, ask:["host","port"], said:("peer endpoint " + .endpoint)}]
                    else [{name:"vpn_openvpn_endpoint", arguments:{profile:.id,transport:.transport}, ask:["host","port"], said:("server " + .endpoint)}] end)
                 + ["ipv4","ipv6" | {name:"vpn_dns", arguments:{profile:$profile.id,family:.,servers:"auto"},ask:["servers"],said:(. + " DNS servers")}]
+                + ["ipv4","ipv6" | . as $family |
+                    {name:"vpn_address",arguments:{profile:$profile.id,family:$family},ask:["method","addresses","gateway"],said:($family + " addresses")},
+                    {name:"vpn_route",arguments:{profile:$profile.id,family:$family},ask:["destination","gateway","metric","present"],said:($family + " static route")},
+                    {name:"vpn_routing",arguments:{profile:$profile.id,family:$family},ask:["automatic","default_route"],said:($family + " routing policy")}]
+                + (if .type=="wireguard" then [.peers[] | select(.public_key!="unavailable") |
+                    {name:"vpn_wireguard_routes",arguments:{profile:$profile.id,peer:.public_key,networks:(if (.allowed_ips|length)==0 then "none" else .allowed_ips|join(",") end)},ask:["networks"],said:"peer allowed networks"}] else [] end)
                 else [] end)
         }]} | .rows += $recovery[0].rows |
         .short=[.rows[].id] | walk(if type=="string" then clean else . end)' "$TMP/vpn.profiles"

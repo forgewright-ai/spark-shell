@@ -6345,7 +6345,16 @@ impl App {
             "lan_address" | "lan_auto" | "lan_dns" | "wifi_address" | "wifi_auto" | "wifi_dns" => "device",
             "bt_power" => "adapter",
             "vpn_restore" => "receipt",
-            "vpn_connect" | "vpn_disconnect" | "vpn_remove" | "vpn_wireguard_endpoint" | "vpn_openvpn_endpoint" | "vpn_dns" => "profile",
+            "vpn_connect"
+            | "vpn_disconnect"
+            | "vpn_remove"
+            | "vpn_wireguard_endpoint"
+            | "vpn_openvpn_endpoint"
+            | "vpn_dns"
+            | "vpn_address"
+            | "vpn_route"
+            | "vpn_routing"
+            | "vpn_wireguard_routes" => "profile",
             _ => "name",
         }
     }
@@ -6377,7 +6386,16 @@ impl App {
             "apps_open" => Some("app"),
             "wifi_connect" | "wifi_disconnect" | "wifi_forget" => Some("network"),
             "vpn_restore" => Some("VPN recovery"),
-            "vpn_connect" | "vpn_disconnect" | "vpn_remove" | "vpn_wireguard_endpoint" | "vpn_openvpn_endpoint" | "vpn_dns" => Some("VPN profile"),
+            "vpn_connect"
+            | "vpn_disconnect"
+            | "vpn_remove"
+            | "vpn_wireguard_endpoint"
+            | "vpn_openvpn_endpoint"
+            | "vpn_dns"
+            | "vpn_address"
+            | "vpn_route"
+            | "vpn_routing"
+            | "vpn_wireguard_routes" => Some("VPN profile"),
             "bt_connect" | "bt_disconnect" | "bt_remove" => Some("Bluetooth device"),
             "bt_power" => Some("Bluetooth adapter"),
             "storage_mount" | "storage_unmount" | "storage_open" | "storage_eject" => Some("drive"),

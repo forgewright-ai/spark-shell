@@ -78,7 +78,7 @@ def exercise(repo, native, path, traffic):
     client = Client(repo)
     try:
         tools = client.request('tools/list')['result']['tools']
-        assert len(tools) == 15 and all(tool['_meta'].get('spark-shell/approval') or
+        assert len(tools) == 16 and all(tool['_meta'].get('spark-shell/approval') or
             tool['_meta'].get('spark-shell/person') for tool in tools)
         rows = client.rows()
         assert len(rows) == 1 and rows[0]['tool']['name'] == 'vpn_connect', 'native MCP profile discovery failed'

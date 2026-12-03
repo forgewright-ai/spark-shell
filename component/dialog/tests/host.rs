@@ -3689,6 +3689,10 @@ fn partial_network_plans_keep_the_original_target_through_native_forms() {
         ("lan", "lan_dns", "device", "net", "network interface"),
         ("lan", "lan_dns", "device", "net6", "network interface"),
         ("vpn", "vpn_dns", "profile", "vpn", "VPN profile"),
+        ("vpn", "vpn_address", "profile", "vpn", "VPN profile"),
+        ("vpn", "vpn_route", "profile", "vpn", "VPN profile"),
+        ("vpn", "vpn_routing", "profile", "vpn", "VPN profile"),
+        ("vpn", "vpn_wireguard_routes", "profile", "vpn", "VPN profile"),
     ] {
         let (mut app, rx, tx) = app_with(&[provider]);
         let first = format!("{prefix}:eth0:{}", "a".repeat(64));
@@ -3773,6 +3777,93 @@ fn prepared_vpn_result_matches_the_production_provider_schema() {
 }
 
 #[test]
+fn vpn_ip_calls_match_the_production_provider_input_schemas() {
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().parent().unwrap();
+    let profile = format!("vpn:{}:{}", "a".repeat(32), "b".repeat(64));
+    let directory = std::env::temp_dir().join(format!("spark-dialog-vpn-ip-{}", std::process::id()));
+    std::fs::create_dir(&directory).unwrap();
+    let snapshot = json!([{"id":profile,"name":"Office","uuid":"00000000-1111-2222-3333-444444444444",
+        "type":"wireguard","mutable":true,"connected":false,"active":[],
+        "peers":[{"public_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","endpoint":"vpn.example:51820","allowed_ips":[]}]}]);
+    let output = std::process::Command::new("sh")
+        .args(["-c", r#". "$REPO/src/vpn.sh"; SCRUB_JQ='.'; vpn_request() { printf '%s' "$SNAPSHOT"; }; provide_vpn_recoveries() { printf '{"rows":[]}'; }; provide_vpn_rows"#])
+        .env("REPO", repo)
+        .env("TMP", &directory)
+        .env("SNAPSHOT", snapshot.to_string())
+        .output()
+        .unwrap();
+    std::fs::remove_dir_all(&directory).unwrap();
+    assert!(output.status.success());
+    let rows: Value = serde_json::from_slice(&output.stdout).unwrap();
+    for (name, mut arguments) in [
+        (
+            "vpn_address",
+            json!({"family":"ipv6","method":"manual","addresses":"2001:db8::10/64","gateway":"none"}),
+        ),
+        (
+            "vpn_route",
+            json!({"family":"ipv6","destination":"2001:db8:2::/64","gateway":"none","metric":-1,"present":true}),
+        ),
+        ("vpn_routing", json!({"family":"ipv6","automatic":false,"default_route":false})),
+        (
+            "vpn_wireguard_routes",
+            json!({"peer":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","networks":"0.0.0.0/0,::/0"}),
+        ),
+    ] {
+        let output = std::process::Command::new("sh")
+            .args(["-c", ". \"$REPO/src/rows.sh\"; tool_json \"$TOOL\""])
+            .env("REPO", repo)
+            .env("TOOL", name)
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        let tool: Value = serde_json::from_slice(&output.stdout).unwrap();
+        arguments["profile"] = json!(profile);
+        assert!(
+            spark_dialog::gate::schema_ok(&tool["inputSchema"], arguments.as_object().unwrap()).is_ok(),
+            "{name}"
+        );
+        let (mut app, rx, tx) = app_with(&["vpn"]);
+        app.servers.push(stub(
+            0,
+            "vpn",
+            section_stub("vpn", json!([tool.clone()]), rows.clone(), 0, |_, _| panic!("a proposal cannot execute")),
+            tx,
+        ));
+        app.start();
+        assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+        app.pending = Some((format!("configure {profile}"), None));
+        app.plan(&json!({"answer":"","steps":[{"name":name,"arguments":arguments}]}).to_string());
+        assert!(app.staged.is_some(), "{name} must retain its production row target");
+        if matches!(name, "vpn_address" | "vpn_wireguard_routes") {
+            app.staged = None;
+            app.pending = None;
+            app.mode = Mode::Normal;
+            let call = app.providers[0].rows.rows[0].calls().into_iter().find(|call| call.name == name).unwrap();
+            app.run(spark_dialog::app::Step {
+                contract: None,
+                prov: 0,
+                call,
+                who: spark_dialog::app::Who::Person,
+                line: "configure VPN".into(),
+                typed: false,
+            });
+            let values: &[&str] = if name == "vpn_address" { &["auto", "none", "none"] } else { &["none"] };
+            for value in values {
+                assert!(matches!(app.mode, Mode::Ask { .. }));
+                app.input.clear();
+                app.cursor = 0;
+                typed(&mut app, value);
+                app.enter();
+            }
+            assert!(matches!(app.mode, Mode::Confirm(_)), "{name} must finish its public form before authorization");
+        }
+        arguments["private-key"] = json!("synthetic-private-input");
+        assert!(spark_dialog::gate::schema_ok(&tool["inputSchema"], arguments.as_object().unwrap()).is_err());
+    }
+}
+
+#[test]
 fn workstation_plans_preserve_exact_targets_and_clarify_collisions() {
     for (provider, tool, key, prefix, noun) in [
         ("wifi", "wifi_connect", "name", "wifi-ap:", "network"),
@@ -3783,6 +3874,10 @@ fn workstation_plans_preserve_exact_targets_and_clarify_collisions() {
         ("vpn", "vpn_disconnect", "profile", "vpn:", "VPN profile"),
         ("vpn", "vpn_remove", "profile", "vpn:", "VPN profile"),
         ("vpn", "vpn_dns", "profile", "vpn:", "VPN profile"),
+        ("vpn", "vpn_address", "profile", "vpn:", "VPN profile"),
+        ("vpn", "vpn_route", "profile", "vpn:", "VPN profile"),
+        ("vpn", "vpn_routing", "profile", "vpn:", "VPN profile"),
+        ("vpn", "vpn_wireguard_routes", "profile", "vpn:", "VPN profile"),
         ("vpn", "vpn_wireguard_endpoint", "profile", "vpn:", "VPN profile"),
         ("vpn", "vpn_openvpn_endpoint", "profile", "vpn:", "VPN profile"),
         ("bt", "bt_connect", "name", "bt:", "Bluetooth device"),

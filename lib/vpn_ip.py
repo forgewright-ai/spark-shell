@@ -4,7 +4,7 @@ import re
 
 from network import Refused
 
-ACTIONS = ("address", "routes", "allowed-ips")
+ACTIONS = ("address", "route", "routing", "allowed-ips")
 
 
 def family(value):
@@ -55,8 +55,9 @@ def validate(protocol, action, value):
         if protocol != "wireguard" or set(value) != {"peer", "networks"}:
             raise Refused("choose a WireGuard peer and its allowed networks")
         return {"peer": public_key(value["peer"]), "networks": cidrs(value["networks"], network=True)}
-    required = ({"family", "method", "addresses", "gateway"} if action == "address" else
-                {"family", "routes", "automatic", "default_route"})
+    required = {"address": {"family", "method", "addresses", "gateway"},
+                "route": {"family", "destination", "gateway", "metric", "present"},
+                "routing": {"family", "automatic", "default_route"}}[action]
     if set(value) != required:
         raise Refused("the VPN IP fields are incomplete or unknown")
     version = family(value["family"])
@@ -69,21 +70,28 @@ def validate(protocol, action, value):
         if method == "manual" and not addresses or method == "auto" and (addresses or via):
             raise Refused("manual addressing needs addresses; automatic addressing takes no static address or gateway")
         return {"family": version, "method": method, "addresses": addresses, "gateway": via}
-    if type(value["automatic"]) is not bool or type(value["default_route"]) is not bool:
-        raise Refused("VPN routing choices must be true or false")
-    if not isinstance(value["routes"], list) or len(value["routes"]) > 64:
-        raise Refused("a VPN route list contains at most 64 routes")
-    routes = []
-    for item in value["routes"]:
-        if (not isinstance(item, dict) or set(item) != {"destination", "gateway", "metric"}
-            or type(item["metric"]) is not int or not 0 <= item["metric"] <= 4294967295):
-            raise Refused("each VPN route needs its destination, gateway and unsigned metric")
-        route = {"destination": address(item["destination"], version, network=True),
-                 "gateway": gateway(item["gateway"], version), "metric": item["metric"]}
-        if route in routes:
-            raise Refused("a VPN route list must not repeat a route")
-        routes.append(route)
-    return {**value, "family": version, "routes": routes}
+    if action == "routing":
+        if type(value["automatic"]) is not bool or type(value["default_route"]) is not bool:
+            raise Refused("VPN routing choices must be true or false")
+        return dict(value)
+    if type(value["present"]) is not bool or type(value["metric"]) is not int or not -1 <= value["metric"] <= 4294967295:
+        raise Refused("choose whether the VPN route is present and a metric from -1 to 4294967295")
+    return {**value, "destination": address(value["destination"], version, network=True),
+            "gateway": gateway(value["gateway"], version)}
+
+
+def route_fields(value):
+    ip = ipaddress.ip_network(value["destination"])
+    result = {"dest": str(ip.network_address), "prefix": ip.prefixlen}
+    if value["metric"] != -1:
+        result["metric"] = value["metric"]
+    if value["gateway"]:
+        result["next-hop"] = value["gateway"]
+    return result
+
+
+def route_key(route):
+    return (route.get("dest"), route.get("prefix"), route.get("next-hop", ""), route.get("metric", -1))
 
 
 def desired(action, value):
@@ -93,14 +101,9 @@ def desired(action, value):
         addresses = [ipaddress.ip_interface(ip) for ip in value["addresses"]]
         return {"method": value["method"], "address-data": [
             {"address": str(ip.ip), "prefix": ip.network.prefixlen} for ip in addresses], "gateway": value["gateway"]}
-    routes = []
-    for route in value["routes"]:
-        ip = ipaddress.ip_network(route["destination"])
-        fields = {"dest": str(ip.network_address), "prefix": ip.prefixlen, "metric": route["metric"]}
-        if route["gateway"]:
-            fields["next-hop"] = route["gateway"]
-        routes.append(fields)
-    return {"route-data": routes, "ignore-auto-routes": not value["automatic"], "never-default": not value["default_route"]}
+    if action == "route":
+        return {"route": route_fields(value) if value["present"] else None}
+    return {"ignore-auto-routes": not value["automatic"], "never-default": not value["default_route"]}
 
 
 def validate_fields(action, value, fields):
@@ -111,15 +114,19 @@ def validate_fields(action, value, fields):
         cidrs(fields["allowed-ips"], network=True)
         return
     version = family(value["family"])
+    if action == "route":
+        if fields["route"] is not None and fields["route"] != route_fields(value):
+            raise Refused("the VPN recovery route differs from the selected native route")
+        return
+    if action == "routing":
+        if type(fields["ignore-auto-routes"]) is not bool or type(fields["never-default"]) is not bool:
+            raise Refused("the native VPN route policy cannot be recovered")
+        return
     if action == "address":
         if fields["method"] not in ("auto", "manual", "disabled", "ignore", "link-local", "dhcp", "shared"):
             raise Refused("the native VPN address mode cannot be recovered")
         gateway(fields["gateway"], version)
         items, ipkey, allowed = fields["address-data"], "address", {"address", "prefix", "label"}
-    else:
-        if type(fields["ignore-auto-routes"]) is not bool or type(fields["never-default"]) is not bool:
-            raise Refused("the native VPN route policy cannot be recovered")
-        items, ipkey, allowed = fields["route-data"], "dest", {"dest", "prefix", "next-hop", "metric"}
     if not isinstance(items, list) or len(items) > 64:
         raise Refused("the native VPN IP fields exceed the recovery limit")
     for item in items:
@@ -127,14 +134,10 @@ def validate_fields(action, value, fields):
             or type(item["prefix"]) is not int or not 0 <= item["prefix"] <= (32 if version == 4 else 128)
             or not isinstance(item[ipkey], str) or "/" in item[ipkey]):
             raise Refused("native VPN IP attributes need native-manager configuration")
-        address(item[ipkey] + "/" + str(item["prefix"]), version, network=action == "routes")
+        address(item[ipkey] + "/" + str(item["prefix"]), version)
         if "label" in item and (version != 4 or not isinstance(item["label"], str)
                                 or not re.fullmatch(r"[A-Za-z0-9_.:-]{1,15}", item["label"])):
             raise Refused("the native VPN address label cannot be recovered")
-        if "next-hop" in item:
-            gateway(item["next-hop"], version)
-        if "metric" in item and (type(item["metric"]) is not int or not 0 <= item["metric"] <= 4294967295):
-            raise Refused("the native VPN route metric cannot be recovered")
 
 
 def owned(settings, action, value):
@@ -145,19 +148,30 @@ def owned(settings, action, value):
         result = {"allowed-ips": [str(ip) for ip in matches[0].get("allowed-ips", [])]}
     else:
         group = settings.get("ipv" + str(value["family"]), {})
+        if action == "routing":
+            # NM normalizes never-default=true by deleting gateway. That is
+            # outside this operation: require an explicit address edit first.
+            if not value["default_route"] and group.get("gateway"):
+                raise Refused("remove the explicit VPN gateway before disabling its default route")
+            return {"ignore-auto-routes": bool(group.get("ignore-auto-routes", False)),
+                    "never-default": bool(group.get("never-default", False))}
         key, legacy = ("address-data", "addresses") if action == "address" else ("route-data", "routes")
         if legacy in group and key not in group:
             raise Refused("the native VPN manager does not expose recoverable IP fields")
+        if action == "route":
+            selected = route_fields(value)
+            matches = [item for item in group.get(key, []) if route_key(item) == route_key(selected)]
+            if len(matches) > 1 or matches and dict(matches[0]) != selected:
+                raise Refused("the selected native VPN route is ambiguous or has custom attributes; preserve it in the native manager")
+            return {"route": selected if matches else None}
         # Convert only known public native wire types. Never stringify unknown
         # attributes: they may contain data that does not belong in a receipt.
         items = []
         for item in group.get(key, []):
-            if set(item) - ({"address", "prefix", "label"} if action == "address" else {"dest", "prefix", "next-hop", "metric"}):
+            if set(item) - {"address", "prefix", "label"}:
                 raise Refused("native VPN IP attributes need native-manager configuration")
             items.append({k: int(v) if k in ("prefix", "metric") else str(v) for k, v in item.items()})
-        result = ({"method": str(group.get("method", "")), key: items, "gateway": str(group.get("gateway", ""))}
-                  if action == "address" else {key: items, "ignore-auto-routes": bool(group.get("ignore-auto-routes", False)),
-                                               "never-default": bool(group.get("never-default", False))})
+        result = {"method": str(group.get("method", "")), key: items, "gateway": str(group.get("gateway", ""))}
     validate_fields(action, value, result)
     return result
 
@@ -172,6 +186,18 @@ def patch(dbus, settings, action, value, fields):
         matches[0]["allowed-ips"] = dbus.Array(fields["allowed-ips"], signature="s")
         return
     group = settings.setdefault("ipv" + str(value["family"]), dbus.Dictionary({}, signature="sv"))
+    if action == "route":
+        selected = route_key(route_fields(value))
+        routes = [entry for entry in group.get("route-data", []) if route_key(entry) != selected]
+        if fields["route"] is not None:
+            routes.append(dbus.Dictionary({k: dbus.UInt32(v) if k in ("prefix", "metric") else v
+                for k, v in fields["route"].items()}, signature="sv"))
+        group["route-data"] = dbus.Array(routes, signature="a{sv}")
+        return
+    if action == "address" and fields["gateway"] and group.get("never-default", False):
+        raise Refused("enable the VPN default route before setting an explicit gateway")
+    if action == "routing" and fields["never-default"] and group.get("gateway"):
+        raise Refused("the native VPN gateway changed; preserve its current routing policy")
     for key, item in fields.items():
         if key in ("address-data", "route-data"):
             group[key] = dbus.Array([dbus.Dictionary({k: dbus.UInt32(v) if k in ("prefix", "metric") else v

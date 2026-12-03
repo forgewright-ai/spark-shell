@@ -40,12 +40,8 @@ NAME = {"type": "string", "minLength": 1, "maxLength": 80}
 FILE = {"type": "string", "format": "path", "minLength": 1, "maxLength": 1024}
 KEY = {"type": "string", "format": "password", "minLength": 0, "maxLength": 44}
 FAMILY = {"type": "string", "enum": ["ipv4", "ipv6"]}
-IP_LIST = {"type": "string", "minLength": 0, "maxLength": 1024, "description": "Comma-separated addresses with prefixes; empty for none"}
+IP_LIST = {"type": "string", "minLength": 1, "maxLength": 1024, "description": "Comma-separated addresses with prefixes, or none"}
 GATEWAY = {"type": "string", "minLength": 1, "maxLength": 64, "description": "IP gateway, or none"}
-ROUTE = {"type": "object", "properties": {
-    "destination": {"type": "string", "minLength": 1, "maxLength": 64}, "gateway": GATEWAY,
-    "metric": {"type": "integer", "minimum": 0, "maximum": 4294967295}},
-    "required": ["destination", "gateway", "metric"], "additionalProperties": False}
 
 
 def review(settings):
@@ -63,8 +59,11 @@ def review(settings):
 FIELDS = {
     "vpn_address": {"profile": PROFILE, "family": FAMILY,
         "method": {"type": "string", "enum": ["manual", "auto"]}, "addresses": IP_LIST, "gateway": GATEWAY},
-    "vpn_routes": {"profile": PROFILE, "family": FAMILY,
-        "routes": {"type": "array", "maxItems": 16, "items": ROUTE},
+    "vpn_route": {"profile": PROFILE, "family": FAMILY,
+        "destination": {"type": "string", "minLength": 1, "maxLength": 64}, "gateway": GATEWAY,
+        "metric": {"type": "integer", "minimum": -1, "maximum": 4294967295, "description": "Native route metric; -1 for automatic"},
+        "present": {"type": "boolean"}},
+    "vpn_routing": {"profile": PROFILE, "family": FAMILY,
         "automatic": {"type": "boolean"}, "default_route": {"type": "boolean"}},
     "vpn_wireguard_routes": {"profile": PROFILE,
         "peer": {"type": "string", "minLength": 44, "maxLength": 44}, "networks": IP_LIST},
@@ -109,11 +108,6 @@ def field_value(field, value):
             raise Refused("the VPN arguments are incomplete or contain unknown fields")
         for key, child in field["properties"].items():
             field_value(child, value[key])
-    elif field["type"] == "array":
-        if not isinstance(value, list) or len(value) > field["maxItems"]:
-            raise Refused("the VPN list exceeds its supported size")
-        for item in value:
-            field_value(field["items"], item)
     elif field["type"] == "boolean":
         if type(value) is not bool:
             raise Refused("the VPN choice must be true or false")
@@ -136,16 +130,18 @@ def normalize(tool, arguments):
     target = arguments.get("profile", arguments.get("receipt"))
     if action == "address":
         settings = validate("openvpn", action, {"family": 4 if arguments["family"] == "ipv4" else 6,
-            "method": arguments["method"], "addresses": arguments["addresses"].split(",") if arguments["addresses"] else [],
+            "method": arguments["method"], "addresses": [] if arguments["addresses"] == "none" else arguments["addresses"].split(","),
             "gateway": "" if arguments["gateway"] == "none" else arguments["gateway"]})
-    elif action == "routes":
-        settings = validate("openvpn", action, {"family": 4 if arguments["family"] == "ipv4" else 6,
-            "routes": [{**route, "gateway": "" if route["gateway"] == "none" else route["gateway"]} for route in arguments["routes"]],
-            "automatic": arguments["automatic"], "default_route": arguments["default_route"]})
+    elif action in ("route", "routing"):
+        settings = {key: value for key, value in arguments.items() if key != "profile"}
+        settings["family"] = 4 if arguments["family"] == "ipv4" else 6
+        if action == "route" and settings["gateway"] == "none":
+            settings["gateway"] = ""
+        settings = validate("openvpn", action, settings)
     elif action == "wireguard_routes":
         action = "allowed-ips"
         settings = validate("wireguard", action, {"peer": arguments["peer"],
-            "networks": arguments["networks"].split(",") if arguments["networks"] else []})
+            "networks": [] if arguments["networks"] == "none" else arguments["networks"].split(",")})
     elif action in ("prepare_wireguard", "prepare_openvpn"):
         action, settings = action.replace("_", "-"), dict(arguments)
     elif action == "prepare_import":
