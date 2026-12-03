@@ -566,6 +566,11 @@ jobs:
           # the bar on this family's sway: the frame, the framed workspaces, the pins, the audio controls by pointer and by key, both edges, two screens; and the pad on the bar
           bar-build/spark-bar --version
           su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' SPARK_SHELL_BAR='$GITHUB_WORKSPACE/bar-build/spark-bar' python3 -I '$GITHUB_WORKSPACE/test/bar_desktop_proof.py' \$HOME/proof/bar"
+      - name: native media controls on a private bus with two mpv players and null outputs
+        if: matrix.family == 'debian' || matrix.family == 'void'
+        run: |
+          sh -c "$INSTALL mpv mpv-mpris >/dev/null" || sh -c "$INSTALL mpv mpv-mpris"
+          su ada -c "timeout 120 python3 -I '$GITHUB_WORKSPACE/test/media_native_proof.py' /usr/lib/mpv-mpris/mpris.so"
       - name: the journeys, the desktop whole with the real dialog, bar and pad (test/journeys.py)
         # home opened, reloaded under and re-themed, changes while it runs, and a
         # narrow turned screen: what stands, what is seen, what runs. A verdict
