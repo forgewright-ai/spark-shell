@@ -123,6 +123,11 @@ def inside(imports=False):
         assert len(rows) == 3 and len({row['id'] for row in rows.values()}) == 3
         assert private not in json.dumps(list(rows.values())) and preshared not in json.dumps(list(rows.values()))
         first, openvpn, other = (rows[identifier] for identifier in uuids)
+        sys.path.insert(0, str(REPO/'test'))
+        from vpn_ip_native import exercise as ip_configuration
+        ip_configuration(REPO, native, uuids, (private, preshared))
+        rows = {row['uuid']: row for row in native.snapshot()}
+        first, openvpn, other = (rows[identifier] for identifier in uuids)
         original_other = native.profile(other['path'])
         initial_secrets = native.call(first['path'], vpn.SETTINGS, 'GetSecrets', 'wireguard')['wireguard']
         assert initial_secrets['peers'][0].get('preshared-key') == preshared, 'native fixture did not save its preshared key'

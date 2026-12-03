@@ -19,6 +19,7 @@ import uuid
 
 from network import Refused, canonical_ip_settings, save
 from wifi_session import Lifetime as NetworkLifetime, SessionEnded
+import vpn_ip
 
 NM = "org.freedesktop.NetworkManager"
 ROOT = "/org/freedesktop/NetworkManager"
@@ -202,6 +203,8 @@ def validate(protocol, action, value):
     """Validate the complete public request before reading or mutating a target."""
     if protocol not in ("wireguard", "openvpn"):
         raise Refused("choose a WireGuard or OpenVPN profile")
+    if action in vpn_ip.ACTIONS:
+        return vpn_ip.validate(protocol, action, value)
     if action == "endpoint":
         fields = {"host", "port", "peer"} if protocol == "wireguard" else {"host", "port", "transport"}
         if not isinstance(value, dict) or set(value) != fields:
@@ -263,6 +266,8 @@ def public(settings):
 
 def owned(settings, action, value):
     """Only the fields this operation may restore; never retain plugin data."""
+    if action in vpn_ip.ACTIONS:
+        return vpn_ip.owned(settings, action, value)
     if action == "dns":
         ip = settings.get("ipv" + str(value["family"]), {})
         if not ip.get("method") or ip["method"] in ("disabled", "ignore"):
@@ -305,6 +310,8 @@ def owned(settings, action, value):
 
 
 def desired(protocol, action, value):
+    if action in vpn_ip.ACTIONS:
+        return vpn_ip.desired(action, value)
     if action == "dns":
         automatic = value["servers"] == "auto"
         return {"dns-data": [] if automatic else value["servers"], "ignore-auto-dns": not automatic}
@@ -315,6 +322,8 @@ def desired(protocol, action, value):
 
 def validate_fields(protocol, action, value, fields):
     """Receipt contents can restore only the same bounded public field set."""
+    if action in vpn_ip.ACTIONS:
+        return vpn_ip.validate_fields(action, value, fields)
     if not isinstance(fields, dict) or set(fields) != set(desired(protocol, action, value)):
         raise Refused("the VPN recovery fields are invalid")
     if action == "dns":
@@ -342,7 +351,9 @@ def patched(native, original, action, value, fields):
     # arrays. Copy only dictionaries we edit; preserve the other typed values.
     settings = dbus.Dictionary({group: dbus.Dictionary(entries, signature="sv")
                                 for group, entries in original.items()}, signature="sa{sv}")
-    if action == "dns":
+    if action in vpn_ip.ACTIONS:
+        vpn_ip.patch(dbus, settings, action, value, fields)
+    elif action == "dns":
         group = settings["ipv" + str(value["family"])]
         group["dns-data"] = dbus.Array(fields["dns-data"], signature="s")
         group["ignore-auto-dns"] = dbus.Boolean(fields["ignore-auto-dns"])

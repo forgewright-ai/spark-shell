@@ -39,6 +39,13 @@ IMPORT_OUTPUT = {"prepared": {"type": "string", "minLength": 78, "maxLength": 78
 NAME = {"type": "string", "minLength": 1, "maxLength": 80}
 FILE = {"type": "string", "format": "path", "minLength": 1, "maxLength": 1024}
 KEY = {"type": "string", "format": "password", "minLength": 0, "maxLength": 44}
+FAMILY = {"type": "string", "enum": ["ipv4", "ipv6"]}
+IP_LIST = {"type": "string", "minLength": 0, "maxLength": 1024, "description": "Comma-separated addresses with prefixes; empty for none"}
+GATEWAY = {"type": "string", "minLength": 1, "maxLength": 64, "description": "IP gateway, or none"}
+ROUTE = {"type": "object", "properties": {
+    "destination": {"type": "string", "minLength": 1, "maxLength": 64}, "gateway": GATEWAY,
+    "metric": {"type": "integer", "minimum": 0, "maximum": 4294967295}},
+    "required": ["destination", "gateway", "metric"], "additionalProperties": False}
 
 
 def review(settings):
@@ -54,6 +61,13 @@ def review(settings):
 
 
 FIELDS = {
+    "vpn_address": {"profile": PROFILE, "family": FAMILY,
+        "method": {"type": "string", "enum": ["manual", "auto"]}, "addresses": IP_LIST, "gateway": GATEWAY},
+    "vpn_routes": {"profile": PROFILE, "family": FAMILY,
+        "routes": {"type": "array", "maxItems": 16, "items": ROUTE},
+        "automatic": {"type": "boolean"}, "default_route": {"type": "boolean"}},
+    "vpn_wireguard_routes": {"profile": PROFILE,
+        "peer": {"type": "string", "minLength": 44, "maxLength": 44}, "networks": IP_LIST},
     "vpn_prepare_wireguard": {"name": NAME, "host": SERVER, "port": PORT,
         "address": {"type": "string", "minLength": 1, "maxLength": 1024},
         "allowed_ips": {"type": "string", "minLength": 1, "maxLength": 1024},
@@ -89,26 +103,50 @@ def schema(tool):
             "required": list(FIELDS[tool]), "additionalProperties": False}
 
 
+def field_value(field, value):
+    if field["type"] == "object":
+        if not isinstance(value, dict) or set(value) != set(field["properties"]):
+            raise Refused("the VPN arguments are incomplete or contain unknown fields")
+        for key, child in field["properties"].items():
+            field_value(child, value[key])
+    elif field["type"] == "array":
+        if not isinstance(value, list) or len(value) > field["maxItems"]:
+            raise Refused("the VPN list exceeds its supported size")
+        for item in value:
+            field_value(field["items"], item)
+    elif field["type"] == "boolean":
+        if type(value) is not bool:
+            raise Refused("the VPN choice must be true or false")
+    elif field["type"] == "string":
+        if not isinstance(value, str) or any(ord(c) < 32 or 127 <= ord(c) <= 159 for c in value):
+            raise Refused("VPN text arguments must contain plain text")
+        if not field.get("minLength", 1) <= len(value) <= field.get("maxLength", 256):
+            raise Refused("a VPN text argument has an invalid length")
+        if "pattern" in field and not re.fullmatch(field["pattern"], value):
+            raise Refused("select an exact native VPN profile or recovery receipt")
+        if "enum" in field and value not in field["enum"]:
+            raise Refused("a VPN argument is outside its supported choices")
+    elif type(value) is not int or not field["minimum"] <= value <= field["maximum"]:
+        raise Refused("the VPN number is outside its supported range")
+
+
 def normalize(tool, arguments):
-    fields = schema(tool)["properties"]
-    if not isinstance(arguments, dict) or set(arguments) != set(fields):
-        raise Refused("the VPN arguments are incomplete or contain unknown fields")
-    for key, field in fields.items():
-        value = arguments[key]
-        if field["type"] == "string":
-            if not isinstance(value, str) or any(ord(c) < 32 or 127 <= ord(c) <= 159 for c in value):
-                raise Refused("VPN text arguments must contain plain text")
-            if not field.get("minLength", 1) <= len(value) <= field.get("maxLength", 256):
-                raise Refused("a VPN text argument has an invalid length")
-            if "pattern" in field and not re.fullmatch(field["pattern"], value):
-                raise Refused("select an exact native VPN profile or recovery receipt")
-            if "enum" in field and value not in field["enum"]:
-                raise Refused("a VPN argument is outside its supported choices")
-        elif type(value) is not int or not field["minimum"] <= value <= field["maximum"]:
-            raise Refused("the VPN port must be an integer between 1 and 65535")
+    field_value(schema(tool), arguments)
     action, settings = tool.removeprefix("vpn_"), None
     target = arguments.get("profile", arguments.get("receipt"))
-    if action in ("prepare_wireguard", "prepare_openvpn"):
+    if action == "address":
+        settings = validate("openvpn", action, {"family": 4 if arguments["family"] == "ipv4" else 6,
+            "method": arguments["method"], "addresses": arguments["addresses"].split(",") if arguments["addresses"] else [],
+            "gateway": "" if arguments["gateway"] == "none" else arguments["gateway"]})
+    elif action == "routes":
+        settings = validate("openvpn", action, {"family": 4 if arguments["family"] == "ipv4" else 6,
+            "routes": [{**route, "gateway": "" if route["gateway"] == "none" else route["gateway"]} for route in arguments["routes"]],
+            "automatic": arguments["automatic"], "default_route": arguments["default_route"]})
+    elif action == "wireguard_routes":
+        action = "allowed-ips"
+        settings = validate("wireguard", action, {"peer": arguments["peer"],
+            "networks": arguments["networks"].split(",") if arguments["networks"] else []})
+    elif action in ("prepare_wireguard", "prepare_openvpn"):
         action, settings = action.replace("_", "-"), dict(arguments)
     elif action == "prepare_import":
         if not arguments["source"].startswith("/") or not arguments["name"].strip():
