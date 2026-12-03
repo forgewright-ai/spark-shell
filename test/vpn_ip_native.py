@@ -50,7 +50,7 @@ def exercise(repo, native, identifiers, private_values):
                 native.update(path, version, vpn.canonical_ip_settings(modified))
                 before = native.profile(path)
                 assert before[1]['ipv'+str(family)]['gateway'] == group['gateway'], 'native gateway fixture was not applied'
-                assert not before[1]['ipv'+str(family)]['never-default']
+                assert not before[1]['ipv'+str(family)].get('never-default', False)
                 refused = client.call('vpn_routing', {'profile': selected(), 'family': 'ipv'+str(family),
                     'automatic': False, 'default_route': False})['result']
                 assert refused['structuredContent']['status'] == 'failed', refused
