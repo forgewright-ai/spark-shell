@@ -35,15 +35,15 @@ class Executor:
             raise Refused("invalid VPN operation")
         action, target, settings = value["action"], value["target"], value["value"]
         if action not in ("list", "recoveries", "show", "connect", "authenticate", "disconnect", "remove", "endpoint", "dns", "address", "route", "routing", "allowed-ips", "restore",
-                          "prepare-import", "prepare-wireguard", "prepare-openvpn", "import-create", "import-cancel"):
+                          "prepare-import", "prepare-wireguard", "prepare-openvpn", "prepared-list", "prepared-show", "import-create", "import-cancel"):
             raise Refused("invalid VPN operation")
-        if action in ("list", "prepare-import", "prepare-wireguard", "prepare-openvpn"):
+        if action in ("list", "prepare-import", "prepare-wireguard", "prepare-openvpn", "prepared-list"):
             if target is not None:
                 raise Refused("VPN discovery takes no target")
         elif action == "recoveries":
             if target is not None and (not isinstance(target, str) or not re.fullmatch(r"[0-9a-f]{32}", target)):
                 raise Refused("choose a valid VPN recovery page")
-        elif action in ("import-create", "import-cancel"):
+        elif action in ("prepared-show", "import-create", "import-cancel"):
             if not isinstance(target, str) or not re.fullmatch(r"vpn-prepared:" + self.lifetime.locator + r":[0-9a-f]{32}", target):
                 raise Refused("choose a private import prepared in this VPN session")
         elif action == "restore":
@@ -61,6 +61,10 @@ class Executor:
                 return self.native.snapshot()
             if action == "recoveries":
                 return discover(self.native, after=target or "")
+            if action == "prepared-list":
+                return self.imports.pending()
+            if action == "prepared-show":
+                return self.imports.show(target)
             if action == "show":
                 return self.native.selected(target)
             if action == "authenticate":

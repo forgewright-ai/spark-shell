@@ -1,4 +1,5 @@
 """Provider-owned VPN imports: private preparation before human confirmation."""
+import copy
 import os
 import ipaddress
 from pathlib import Path
@@ -139,6 +140,20 @@ class Imports:
         if token not in self.entries or self.entries[token]["attempted"]:
             raise Refused("this VPN import expired or was already submitted; refresh its native state")
         return token, self.entries[token]
+
+    def pending(self):
+        """Only private references and public review, never connection settings."""
+        self.expire()
+        return [{"prepared": "vpn-prepared:" + self.locator + ":" + token,
+                 "name": entry["review"]["name"], "type": entry["review"]["type"]}
+                for token, entry in self.entries.items() if not entry["attempted"]]
+
+    def show(self, reference):
+        _, entry = self.selected(reference)
+        self.native.check()
+        if manifest(entry["folder"], self.native.check) != entry["assets"]:
+            raise Refused("the prepared VPN files changed; prepare the import again")
+        return copy.deepcopy(entry["review"])
 
     def prepare(self, values):
         if (not isinstance(values, dict) or set(values) != {"protocol", "source", "name"}

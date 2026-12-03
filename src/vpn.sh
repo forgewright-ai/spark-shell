@@ -67,6 +67,29 @@ provide_vpn_recoveries() {   # [CURSOR] -- bounded history pages, including unco
         + (if .unreadable then [{id:"vpn:recovery-unavailable",text:"some recovery history could not be read; refresh before retrying",tool:null,more:[],columns:[],muted:true}] else [] end))} |
         .short=[.rows[].id] | walk(if type=="string" then clean else . end)' "$TMP/vpn.history"
 }
+provide_vpn_prepared() {   # REFERENCE -- private draft, revalidated before every review
+    provide_person_ok || return 1
+    jq -cn --arg reference "$1" '{action:"prepared-show",target:$reference,value:null}' |
+        vpn_request > "$TMP/vpn.review" || return 1
+    jq -c --arg reference "$1" 'def clean: '"$SCRUB_JQ"';
+        def detail($name; $values): {text:$name,columns:$values,tool:null,more:[],muted:true};
+        {title:"review VPN profile",state:"not saved; no connection will be made",rows:
+            ([detail("name";[.name]),detail("type";[.type])]
+            + (if .interface!="" then [detail("interface";[.interface])] else [] end)
+            + (if .type=="openvpn" then [detail("server";[.endpoint,.transport]),detail("authentication";[.authentication])]
+               else [detail("public key";[.public_key // "unavailable"])] + [.peers[] | detail("peer";[.public_key,.endpoint] + .allowed_ips)] end)
+            + (. as $review | ["ipv4","ipv6" | . as $family | $review[$family] |
+                if (has("addresses") and has("routes") and has("dns") and has("gateway") and has("allow_default_route") and has("automatic_routes")) then
+                detail($family + " addressing";[.method] + .addresses + (if .gateway!="" then ["gateway " + .gateway] else [] end)),
+                detail($family + " DNS";[(if .automatic_dns then "automatic DNS allowed" else "explicit DNS only" end)] + .dns),
+                detail($family + " routes";[(if .allow_default_route then "default route allowed" else "no default route" end),
+                    (if .automatic_routes then "automatic routes allowed" else "explicit routes only" end)] + .routes)
+                else detail($family;["native configuration unavailable"]) end])
+            + [{text:"save disconnected profile",columns:[],tool:{name:"vpn_import_create",arguments:{prepared:$reference}},more:[]},
+               {text:"cancel prepared profile",columns:[],tool:{name:"vpn_import_cancel",arguments:{prepared:$reference}},more:[]}])} |
+        .rows |= to_entries | .rows |= map(.value + {id:($reference + ":" + (.key|tostring))}) |
+        .short=[.rows[].id] | walk(if type=="string" then clean else . end)' "$TMP/vpn.review"
+}
 provide_vpn_call() {   # ID TOOL ARGUMENTS; the caller already consumed one exact human grant
     if ! printf '%s' "$3" | python3 "$REPO/lib/vpn_contract.py" call "$2" > "$TMP/vpn.request"; then
         provide_refuse "$1" 'the complete VPN request was refused'; return 0

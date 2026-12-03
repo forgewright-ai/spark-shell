@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Private VPN review binds immutable assets and a single native submission."""
 import json
+import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -61,6 +63,80 @@ class Prepared(unittest.TestCase):
         self.assertFalse(self.store.entries)
         with self.assertRaises(Refused):
             self.store.commit(reference)
+
+    def test_review_refresh_is_private_bound_and_does_not_mutate_the_draft(self):
+        reference = self.prepare()
+        self.assertEqual(self.store.pending(), [{'prepared': reference, 'name': 'Office', 'type': 'wireguard'}])
+        review = self.store.show(reference)
+        self.assertNotIn('private-input', json.dumps(review))
+        self.assertNotIn(str(self.source), json.dumps(review))
+        review['name'] = 'changed by the client'
+        self.assertEqual(self.store.show(reference)['name'], 'Office')
+        self.source.write_text('changed original')
+        self.assertEqual(self.store.show(reference)['name'], 'Office')
+        with self.assertRaises(Refused):
+            self.store.show(reference.replace('a'*32, 'b'*32))
+        self.store.cancel(reference)
+        self.assertEqual(self.store.pending(), [])
+        with self.assertRaises(Refused):
+            self.store.show(reference)
+
+    def test_review_refresh_refuses_changed_expired_or_submitted_drafts(self):
+        for change in ('asset', 'expired', 'submitted'):
+            reference = self.prepare()
+            entry = next(iter(self.store.entries.values()))
+            if change == 'asset':
+                (entry['folder']/'profile.conf').write_text('changed private snapshot')
+            elif change == 'expired':
+                entry['expires'] = 0
+            else:
+                entry['attempted'] = True
+            with self.assertRaises(Refused):
+                self.store.show(reference)
+            if change != 'asset':
+                self.assertEqual(self.store.pending(), [])
+            # Simulate a definite no-write outcome solely to clean this fixture.
+            entry['attempted'] = False
+            self.store.close()
+
+    def test_review_resource_preserves_exact_save_and_cancel_identity(self):
+        reference = self.prepare()
+        value = self.store.show(reference)
+        value.update(public_key='public fixture key', peers=[{'public_key': 'peer fixture key',
+            'endpoint': 'vpn.example:51820', 'allowed_ips': ['198.18.0.0/24']}])
+        for family in ('ipv4', 'ipv6'):
+            value[family].update(addresses=['198.18.0.2/24'] if family == 'ipv4' else [], routes=[], dns=[],
+                gateway='', allow_default_route=False, automatic_routes=True)
+        review = self.root/'review.json'
+        review.write_text(json.dumps(value))
+        script = '''. "$REPO/src/vpn.sh"
+provide_person_ok() { test "$HUMAN" = 1; }
+vpn_request() { cat "$REVIEW"; }
+SCRUB_JQ=.
+provide_vpn_prepared "$REFERENCE"
+'''
+        env = dict(os.environ, REPO=str(Path(__file__).resolve().parents[1]), TMP=str(self.root),
+                   REVIEW=str(review), REFERENCE=reference, HUMAN='1')
+        result = subprocess.run(['sh'], input=script, env=env, text=True, capture_output=True, check=True)
+        rows = json.loads(result.stdout)['rows']
+        self.assertEqual([row['tool'] for row in rows if row['tool']], [
+            {'name': 'vpn_import_create', 'arguments': {'prepared': reference}},
+            {'name': 'vpn_import_cancel', 'arguments': {'prepared': reference}}])
+        self.assertEqual(len({row['id'] for row in rows}), len(rows))
+        self.assertIn('public fixture key', result.stdout)
+        self.assertIn('198.18.0.2/24', result.stdout)
+        review.write_text(json.dumps(self.store.show(reference)))
+        incomplete = subprocess.run(['sh'], input=script, env=env, text=True, capture_output=True, check=True)
+        missing = json.loads(incomplete.stdout)['rows']
+        self.assertTrue(all(isinstance(value, str) for row in missing for value in row['columns']))
+        self.assertTrue(any(row['text'] == 'public key' and row['columns'] == ['unavailable'] for row in missing))
+        self.assertEqual([row['columns'] for row in missing if row['text'] in ('ipv4', 'ipv6')],
+                         [['native configuration unavailable'], ['native configuration unavailable']])
+        self.assertNotIn('no default route', incomplete.stdout)
+        self.assertNotIn('explicit routes only', incomplete.stdout)
+        refused = subprocess.run(['sh'], input=script, env={**env, 'HUMAN': '0'}, text=True, capture_output=True)
+        self.assertNotEqual(refused.returncode, 0)
+        self.assertEqual(refused.stdout, '')
 
     def test_changed_staged_asset_is_refused_before_creation(self):
         reference = self.prepare()

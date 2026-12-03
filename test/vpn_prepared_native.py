@@ -29,6 +29,8 @@ def exercise(repo, native, protocol, source, content, form=None, private_values=
     try:
         tools = client.request('tools/list')['result']['tools']
         assert len(tools) == 17
+        templates = client.request('resources/templates/list')['result']['resourceTemplates']
+        assert any('prepared' in item['uriTemplate'] for item in templates)
         assert {tool['name'] for tool in tools if tool['_meta'].get('spark-shell/person')} == {
             'vpn_prepare_import', 'vpn_prepare_wireguard', 'vpn_prepare_openvpn', 'vpn_import_create', 'vpn_import_cancel', 'vpn_authenticate'}
         denied = client.call(tool, arguments, approve=False)
@@ -41,6 +43,20 @@ def exercise(repo, native, protocol, source, content, form=None, private_values=
             if form:
                 assert prepared['review']['ipv6']['addresses'] == ['2001:db8:1::2/64']
         reference = prepared['prepared']
+        review_uri = 'spark-shell://vpn/rows/prepared/' + reference
+        review_rows = client.rows(review_uri)
+        assert [row['tool'] for row in review_rows if row.get('tool')] == [
+            {'name': 'vpn_import_create', 'arguments': {'prepared': reference}},
+            {'name': 'vpn_import_cancel', 'arguments': {'prepared': reference}}]
+        assert any(prepared['review']['name'] in row['columns'] for row in review_rows)
+        ordinary = Client(repo, human=False)
+        try:
+            refusal = ordinary.request('resources/read', {'uri': review_uri})
+            assert 'human-only' in refusal['error']['message']
+            templates = ordinary.request('resources/templates/list')['result']['resourceTemplates']
+            assert not any('prepared' in item['uriTemplate'] for item in templates)
+        finally:
+            ordinary.close()
         assert str(source) not in json.dumps(prepared) and content not in json.dumps(prepared)
         assert {row['uuid'] for row in native.snapshot()} == before
         draft = set(root.iterdir())
@@ -60,6 +76,7 @@ def exercise(repo, native, protocol, source, content, form=None, private_values=
         source.write_text('replacement after human review')
         created = client.call('vpn_import_create', {'prepared': reference})['result']['structuredContent']
         assert created['status'] == 'succeeded', created
+        assert 'error' in client.request('resources/read', {'uri': review_uri}), 'submitted draft remained reviewable'
         profiles = [row for row in native.snapshot() if row['uuid'] not in before]
         assert len(profiles) == 1 and profiles[0]['type'] == protocol and not profiles[0]['active']
         if protocol == 'openvpn' and form:
@@ -93,6 +110,7 @@ def exercise(repo, native, protocol, source, content, form=None, private_values=
         assert len(set(root.iterdir()) - draft) == 1
         cancelled = client.call('vpn_import_cancel', {'prepared': prepared['prepared']})['result']['structuredContent']
         assert cancelled['status'] == 'succeeded' and set(root.iterdir()) == draft
+        assert 'error' in client.request('resources/read', {'uri': 'spark-shell://vpn/rows/prepared/' + prepared['prepared']})
         prepared = client.call(tool, arguments)['result']['structuredContent']
         assert prepared['status'] == 'succeeded', prepared
         client.close(interrupted=True)

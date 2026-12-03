@@ -210,7 +210,10 @@ provide_initialize() {   # provide_initialize ID PARAMS -- the client's name and
 }
 provide_templates() {   # provide_templates ID -- the resource templates: a row as a page; files its folders, matches and previews; notes its find
     if [ "$sec" = vpn ]; then
-        rpc_result "$1" '{"resourceTemplates":[{"uriTemplate":"spark-shell://vpn/rows/recoveries/{after}","name":"recoveries","title":"next page of guarded native recovery history","mimeType":"application/json"}]}'
+        _vprivate=false; provide_person_ok && _vprivate=true
+        rpc_result "$1" "$(jq -cn --argjson private "$_vprivate" '{resourceTemplates:(
+            [{uriTemplate:"spark-shell://vpn/rows/recoveries/{after}",name:"recoveries",title:"next page of guarded native recovery history",mimeType:"application/json"}]
+            + (if $private then [{uriTemplate:"spark-shell://vpn/rows/prepared/{reference}",name:"prepared",title:"private prepared VPN review",mimeType:"application/json"}] else [] end))}')"
         return
     fi
     if [ "$sec" = files ]; then rpc_result "$1" '{"resourceTemplates":[{"uriTemplate":"spark-shell://files/rows/{folder}{?from}","name":"folder","title":"a folder under the roots, a page of it from an entry","mimeType":"application/json"},{"uriTemplate":"spark-shell://files/rows/match/{words}","name":"match","title":"the names under your home that hold the words","mimeType":"application/json"},{"uriTemplate":"spark-shell://files/preview/{file}{?page}","name":"preview","title":"a file shown as a page","mimeType":"application/json"}]}'
@@ -247,6 +250,11 @@ provide_resource_files() {   # provide_resource_files ID METHOD URI -- the files
 }
 provide_resource_special() {   # provide_resource_special ID METHOD URI -- one section's own resources: a read of them, or system's running list watched; false when the uri is not one
     case $sec:$2:$3 in
+        vpn:resources/read:spark-shell://vpn/rows/prepared/?*)
+            provide_person_ok || { rpc_error "$1" -32002 'prepared VPN reviews are human-only'; return 0; }
+            if provide_vpn_prepared "${3#spark-shell://vpn/rows/prepared/}" > "$TMP/vpn.page"; then
+                rpc_result "$1" "$(jq -c --arg u "$3" '{contents:[{uri:$u,mimeType:"application/json",text:tojson}]}' "$TMP/vpn.page")"
+            else rpc_error "$1" -32002 'this VPN draft is unavailable or changed; prepare it again'; fi ;;
         vpn:resources/read:spark-shell://vpn/rows/recoveries/?*)
             _vpage=${3#spark-shell://vpn/rows/recoveries/}
             if printf '%s\n' "$_vpage" | grep -qxE '[0-9a-f]{32}'; then

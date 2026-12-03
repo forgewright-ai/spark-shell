@@ -137,7 +137,9 @@ class Providers(unittest.TestCase):
             rpc(2, 'resources/read', uri='spark-shell://vpn/rows'),
             call(3, 'vpn_connect', profile=profile), call(4, 'vpn_disconnect', profile=profile),
             call(5, 'vpn_remove', profile=profile), call(6, 'vpn_dns', profile=profile, family='ipv4', servers='auto'),
-            call(7, 'vpn_restore', receipt='vpn-connection:' + 'c'*32))
+            call(7, 'vpn_restore', receipt='vpn-connection:' + 'c'*32),
+            rpc(8, 'resources/read', uri='spark-shell://vpn/rows/prepared/vpn-prepared:' + 'a'*32 + ':' + 'b'*32),
+            rpc(9, 'resources/templates/list'))
         tools = {tool['name']: tool for tool in replies[1]['result']['tools']}
         self.assertEqual(set(tools), {'vpn_connect', 'vpn_disconnect', 'vpn_remove', 'vpn_restore',
                                      'vpn_wireguard_endpoint', 'vpn_openvpn_endpoint', 'vpn_dns',
@@ -151,6 +153,8 @@ class Providers(unittest.TestCase):
         self.assertTrue(all(row.get('tool') is None for row in rows))
         for number in range(3, 8):
             self.assertIn('human authorization', replies[number]['error']['message'])
+        self.assertIn('human-only', replies[8]['error']['message'])
+        self.assertFalse(any('prepared' in entry['uriTemplate'] for entry in replies[9]['result']['resourceTemplates']))
 
     def test_bundled_theme_gallery_opens_curated_rooms_and_applies_only_on_request(self):
         cfgdir = self.home / "config/spark-shell"
