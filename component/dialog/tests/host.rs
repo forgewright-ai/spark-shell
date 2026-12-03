@@ -3922,6 +3922,54 @@ fn native_optional_vpn_keys_can_be_left_empty_without_relaxing_required_input() 
 }
 
 #[test]
+fn password_vpn_creation_accepts_empty_certificate_paths_before_confirmation() {
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().parent().unwrap();
+    let output = std::process::Command::new("sh")
+        .args(["-c", ". \"$REPO/src/rows.sh\"; tool_json vpn_prepare_openvpn"])
+        .env("REPO", repo)
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let tool: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let (mut app, rx, tx) = app_with(&["vpn"]);
+    app.servers.push(stub(
+        0,
+        "vpn",
+        section_stub("vpn", json!([tool]), json!({"title":"vpn","rows":[]}), 0, |_, _| {
+            panic!("private creation cannot execute before authorization")
+        }),
+        tx,
+    ));
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+    let call = spark_dialog::model::call(&json!({"name":"vpn_prepare_openvpn",
+        "arguments":{"name":"Office","host":"vpn.example","port":1194,"transport":"udp",
+            "authentication":"password","username":"fixture-user","ca":"/fixture/ca.crt"},
+        "ask":["certificate","private_key_file"]}))
+    .unwrap();
+    app.run(spark_dialog::app::Step {
+        contract: None,
+        prov: 0,
+        call,
+        who: spark_dialog::app::Who::Person,
+        line: "create VPN".into(),
+        typed: false,
+    });
+    assert!(matches!(&app.mode, Mode::Ask { field, .. } if field == "certificate"));
+    app.enter();
+    assert!(matches!(&app.mode, Mode::Ask { field, .. } if field == "private_key_file"));
+    app.keypad.shown = true;
+    app.pad_press(spark_dialog::keypad::Press::Enter);
+    let Mode::Confirm(step) = &app.mode else {
+        panic!("password-only creation must reach human confirmation: {:?}", app.mode);
+    };
+    assert_eq!(step.call.arguments["certificate"], json!(""));
+    assert_eq!(step.call.arguments["private_key_file"], json!(""));
+    assert_eq!(step.call.arguments["authentication"], json!("password"));
+    assert!(app.running.is_none());
+}
+
+#[test]
 fn private_vpn_authentication_preserves_the_selected_profile_through_secure_entry() {
     let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().parent().unwrap();
     let output = std::process::Command::new("sh")

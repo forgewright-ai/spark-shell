@@ -112,7 +112,7 @@ tool_spec_vpn() {
     _ts=vpn _tp=profile _tk=string _th=fa
     case $1 in
         vpn_prepare_wireguard) _ta=prepare-wireguard _tp=name _th=fpa _tt='vpn prepare-wireguard NAME' _td='Privately prepare a WireGuard profile from human-entered addresses and keys. Empty private key generates one with native WireGuard. Review precedes saving; no connection is made.' ;;
-        vpn_prepare_openvpn) _ta=prepare-openvpn _tp=name _th=fpa _tt='vpn prepare-openvpn NAME' _td='Privately prepare an OpenVPN TLS client from human-selected certificates. Server authentication stays required. Review precedes saving; no connection is made.' ;;
+        vpn_prepare_openvpn) _ta=prepare-openvpn _tp=name _th=fpa _tt='vpn prepare-openvpn NAME' _td='Privately prepare OpenVPN with certificates, a password, or both. Server authentication stays required. Review precedes saving; passwords are entered only when connecting.' ;;
         vpn_prepare_import) _ta=prepare-import _tp=source _tk=path _th=fpa _tt='vpn prepare-import SOURCE' _td='Privately prepare a human-selected native VPN file for review. No profile is saved or activated. Source contents and credentials stay with the host.' ;;
         vpn_import_create) _ta=import-create _tp=prepared _th=fpa _tt='vpn import-create PREPARED' _td='Save the exact privately prepared VPN import after human review. The profile is account-scoped and remains disconnected.' ;;
         vpn_import_cancel) _ta=import-cancel _tp=prepared _th=fip _tt='vpn import-cancel PREPARED' _td='Cancel an unsubmitted private VPN import and remove its staged credential files.' ;;

@@ -21,6 +21,7 @@ class Forms(unittest.TestCase):
             'address': '198.18.0.2/24,2001:db8:1::2/64', 'allowed_ips': '0.0.0.0/0,::/0',
             'peer': self.key, 'private_key': self.key, 'preshared_key': ''}
         self.ovpn = {'name': 'Office', 'host': 'vpn.example', 'port': 1194, 'transport': 'udp',
+            'authentication': 'tls', 'username': '',
             'ca': '/fixture/ca cert.pem', 'certificate': '/fixture/cert.pem', 'private_key_file': '/fixture/key.pem'}
 
     def test_dual_stack_wireguard_form_produces_native_parser_input(self):
@@ -46,6 +47,27 @@ class Forms(unittest.TestCase):
                 with self.assertRaises(Refused):
                     vpn_forms.profile('wireguard', {**self.wg, 'private_key': '', **change})
                 run.assert_not_called()
+
+    def test_password_modes_keep_username_out_of_native_parser_text(self):
+        from vpn_contract import normalize
+        for mode in ('password', 'password-tls'):
+            form = {**self.ovpn, 'authentication': mode, 'username': 'private account; with spaces'}
+            if mode == 'password':
+                form.update(certificate='', private_key_file='')
+            self.assertEqual(normalize('vpn_prepare_openvpn', form)['value'], form)
+            data = vpn_forms.profile('openvpn', form)
+            self.assertIn(b'auth-user-pass\n', data)
+            self.assertNotIn(form['username'].encode(), data)
+            self.assertIn(b'remote-cert-tls server\n', data)
+            self.assertEqual(len(preflight('openvpn', data)), 1 if mode == 'password' else 3)
+
+    def test_incomplete_or_conflicting_authentication_is_refused_before_parsing(self):
+        for change in ({'authentication': 'unknown'}, {'username': 'unexpected'},
+                       {'authentication': 'password-tls'}, {'authentication': 'password', 'username': 'user'},
+                       {'authentication': 'password-tls', 'username': 'bad\nname'},
+                       {'authentication': 'password-tls', 'username': 'user', 'private_key_file': ''}):
+            with self.subTest(change=change), self.assertRaises(Refused):
+                vpn_forms.profile('openvpn', {**self.ovpn, **change})
 
     def test_key_generation_has_no_user_input_or_credential_arguments(self):
         from vpn_contract import normalize, schema

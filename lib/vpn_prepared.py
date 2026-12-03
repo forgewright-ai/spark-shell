@@ -51,6 +51,11 @@ def connection_review(connection, check):
         secret = connection.get_setting_by_name('wireguard').get_private_key()
         if secret:
             result['public_key'] = run('pubkey', secret, check)
+    else:
+        authentication = connection.get_setting_vpn().get_data_item('connection-type')
+        if not isinstance(authentication, str) or not 1 <= len(authentication) <= 32 or not authentication.isprintable():
+            raise Refused('the native VPN authentication method cannot be reviewed')
+        result['authentication'] = authentication
     return result
 
 
@@ -160,9 +165,9 @@ class Imports:
                 return stage(protocol, source, identity(source.lstat()), folder, self.native.check)
             finally:
                 source.unlink(missing_ok=True)
-        return self.begin(protocol, values["name"], load)
+        return self.begin(protocol, values["name"], load, form=values)
 
-    def begin(self, protocol, name, load):
+    def begin(self, protocol, name, load, form=None):
         self.native.check()
         self.collect()
         self.expire()
@@ -173,6 +178,9 @@ class Imports:
             owner, folder, lease = vpn_assets.allocate(self.folder)
             staged = load(folder)
             connection = prepare(protocol, staged, name, folder, self.native.check)
+            if protocol == 'openvpn' and form is not None:
+                from vpn_forms import configure_openvpn
+                configure_openvpn(connection, form)
             assets = manifest(folder, self.native.check)
             public_review = connection_review(connection, self.native.check)
             token = uuid.uuid4().hex

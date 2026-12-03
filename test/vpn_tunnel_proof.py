@@ -295,6 +295,37 @@ def inside():
         generated_credentials.append('synthetic-rejected-certificate-password')
         mcp_checks += credential_mcp(REPO, native, private_path, passphrase, traffic_openvpn)
         native.remove(selected(private_path))
+        # Account-owned credential files require native setgroups support.
+        # The disposable VM runner supplies that without a user namespace.
+        if os.environ.get('SPARK_PROOF_NATIVE_USERS') == '1':
+            # Native password verification stays in a private file, never argv,
+            # environment or diagnostic output. OpenVPN owns the authentication.
+            server.terminate()
+            server.wait(timeout=5)
+            account, password = 'fixture-' + uuid.uuid4().hex, uuid.uuid4().hex + uuid.uuid4().hex
+            generated_credentials.append(password)
+            (work/'expected-auth.json').write_text(json.dumps([account, password]))
+            verifier = work/'verify-auth'
+            verifier.write_text('#!/usr/bin/python3\nimport json,sys\nfrom pathlib import Path\n'
+                'received=Path(sys.argv[-1]).read_text().splitlines()\n'
+                'expected=json.loads(Path("/tmp/work/expected-auth.json").read_text())\n'
+                'sys.exit(0 if received==expected else 1)\n')
+            verifier.chmod(0o700)
+            config = (work/'server.conf').read_text().replace('remote-cert-tls client\n',
+                'verify-client-cert optional\nscript-security 2\nauth-user-pass-verify /tmp/work/verify-auth via-file\n')
+            (work/'password-server.conf').write_text(config)
+            server = subprocess.Popen(['ip', 'netns', 'exec', 'peer', 'openvpn', '--config', str(work/'password-server.conf')],
+                stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            children.append(server)
+            wait_for(lambda: any(i.get('ifname') == 'arc-ovpn-peer' for i in json.loads(run('ip', '-n', 'peer', '-j', 'link'))),
+                     'private password OpenVPN server did not start')
+            def password_traffic():
+                devices = [device['ifname'] for device in json.loads(run('ip', '-j', 'address'))
+                           if any(address.get('local', '').startswith('198.18.0.') for address in device.get('addr_info', []))]
+                assert len(devices) == 1
+                run('ping', '-n', '-I', devices[0], '-c', '1', '-W', '3', '198.18.0.1')
+            from vpn_prepared_native import passwords
+            mcp_checks += passwords(REPO, native, work, account, password, password_traffic)
         assert str(native.get(vpn.ROOT, vpn.NM, 'PrimaryConnection')) == base_active
         run('ping', '-n', '-c', '1', '-W', '2', '192.0.2.1')
         assert not native.snapshot()

@@ -62,6 +62,13 @@ def exercise(repo, native, protocol, source, content, form=None, private_values=
         assert created['status'] == 'succeeded', created
         profiles = [row for row in native.snapshot() if row['uuid'] not in before]
         assert len(profiles) == 1 and profiles[0]['type'] == protocol and not profiles[0]['active']
+        if protocol == 'openvpn' and form:
+            data = native.profile(profiles[0]['path'])[1]['vpn']['data']
+            assert data['connection-type'] == form['authentication'] == prepared['review']['authentication']
+            if form['authentication'] != 'tls':
+                assert data['username'] == form['username'] and data['password-flags'] == '2'
+            if form['authentication'] != 'password':
+                assert data['cert-pass-flags'] == '2'
         assert set(root.iterdir()) == draft
         reused = client.call('vpn_import_create', {'prepared': reference})['result']
         assert reused['isError']
@@ -97,5 +104,47 @@ def exercise(repo, native, protocol, source, content, form=None, private_values=
         client.private_values = private_values
         stale = client.call('vpn_import_create', {'prepared': prepared['prepared']})['result']
         assert stale['isError'] and {row['uuid'] for row in native.snapshot()} == before
+    finally:
+        client.close()
+
+
+def passwords(repo, native, work, username, password, traffic):
+    """Prepare, create and authenticate both password modes through the host."""
+    client = Client(repo)
+    client.private_values = username, password
+    try:
+        for mode in ('password', 'password-tls'):
+            before = {row['uuid'] for row in native.snapshot()}
+            form = {'name': 'Password fixture', 'host': '192.0.2.1', 'port': 1194, 'transport': 'udp',
+                    'authentication': mode, 'username': username, 'ca': str(work/'ca.crt'),
+                    'certificate': '' if mode == 'password' else str(work/'client.crt'),
+                    'private_key_file': '' if mode == 'password' else str(work/'client.key')}
+            prepared = client.call('vpn_prepare_openvpn', form)['result']['structuredContent']
+            assert prepared['status'] == 'succeeded' and prepared['review']['authentication'] == mode
+            created = client.call('vpn_import_create', {'prepared': prepared['prepared']})['result']['structuredContent']
+            assert created['status'] == 'succeeded'
+            profiles = [row for row in native.snapshot() if row['uuid'] not in before]
+            assert len(profiles) == 1 and not profiles[0]['active']
+            profile = profiles[0]
+            selected = next(row['tool']['arguments']['profile'] for row in client.rows()
+                            if profile['uuid'] in row.get('columns', []) and row.get('tool'))
+            authenticated = client.call('vpn_authenticate', {'profile': selected,
+                'password': password, 'certificate_password': ''})['result']['structuredContent']
+            if authenticated['status'] != 'succeeded':
+                print('password-mode outcome: ' + authenticated['status'] + '; ' + authenticated['receipt'], flush=True)
+                raise AssertionError('password-mode activation was not verified')
+            traffic()
+            recovered = client.call(authenticated['undo']['name'], authenticated['undo']['arguments'])['result']['structuredContent']
+            assert recovered['status'] == 'succeeded'
+            # Activation changes the native profile revision. Creation undo
+            # deliberately refuses that changed baseline; remove a fresh row.
+            selected = next(row['tool']['arguments']['profile'] for row in client.rows()
+                            if profile['uuid'] in row.get('columns', []) and row.get('tool'))
+            removed = client.call('vpn_remove', {'profile': selected})['result']['structuredContent']
+            assert removed['status'] == 'succeeded'
+            assert {row['uuid'] for row in native.snapshot()} == before
+        for path in (Path(os.environ['XDG_STATE_HOME'])/'spark-shell/vpn').glob('*.json'):
+            assert password not in path.read_text()
+        return ['MCP password and password-TLS creation, private authentication, traffic and removal']
     finally:
         client.close()

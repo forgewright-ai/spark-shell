@@ -54,7 +54,7 @@ def profile(protocol, values, check=lambda: None):
     """Validate the whole form before generating keys or invoking a parser."""
     common = {'name', 'host', 'port'}
     expected = (common | {'address', 'peer', 'allowed_ips', 'private_key', 'preshared_key'}
-                if protocol == 'wireguard' else common | {'transport', 'ca', 'certificate', 'private_key_file'})
+                if protocol == 'wireguard' else common | {'transport', 'authentication', 'username', 'ca', 'certificate', 'private_key_file'})
     if protocol not in ('wireguard', 'openvpn') or not isinstance(values, dict) or set(values) != expected:
         raise Refused('the private VPN form has incomplete or unknown fields')
     name = values['name']
@@ -77,7 +77,37 @@ def profile(protocol, values, check=lambda: None):
     else:
         if values['transport'] not in ('tcp', 'udp'):
             raise Refused('choose TCP or UDP for OpenVPN')
-        ca, certificate, private = [path(values[field]) for field in ('ca', 'certificate', 'private_key_file')]
+        authentication, username = values['authentication'], values['username']
+        if authentication not in ('tls', 'password', 'password-tls'):
+            raise Refused('choose certificates, password, or password with certificates for OpenVPN')
+        if (not isinstance(username, str) or len(username) > 200 or any(not char.isprintable() for char in username)
+            or (authentication == 'tls' and username != '') or (authentication != 'tls' and not username.strip())):
+            raise Refused('enter the VPN username for password authentication; leave it empty for certificates alone')
+        ca = path(values['ca'])
         text = ('client\ndev tun\nremote-cert-tls server\nproto ' + values['transport'] + '\nremote ' +
-                openvpn_quote(server) + ' ' + str(number) + '\nca ' + ca + '\ncert ' + certificate + '\nkey ' + private + '\n')
+                openvpn_quote(server) + ' ' + str(number) + '\nca ' + ca + '\n')
+        if authentication != 'password':
+            text += 'cert ' + path(values['certificate']) + '\nkey ' + path(values['private_key_file']) + '\n'
+        elif values['certificate'] != '' or values['private_key_file'] != '':
+            raise Refused('password-only authentication takes no client certificate or private-key file')
+        if authentication != 'tls':
+            text += 'auth-user-pass\n'
     return text.encode('utf-8')
+
+
+def configure_openvpn(connection, values):
+    """Finish a validated private form through native typed settings.
+
+    Usernames are account settings, not OpenVPN directives or credential-file
+    arguments. Passwords are requested only during a later human activation.
+    """
+    setting = connection.get_setting_vpn()
+    if setting is None or setting.get_data_item('connection-type') != values['authentication']:
+        raise Refused('the native importer did not preserve the selected VPN authentication method')
+    if values['authentication'] != 'tls':
+        setting.add_data_item('username', values['username'])
+        setting.add_data_item('password-flags', '2')
+    if values['authentication'] != 'password':
+        setting.add_data_item('cert-pass-flags', '2')
+    connection.verify()
+    connection.verify_secrets()

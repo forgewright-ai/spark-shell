@@ -37,7 +37,8 @@ IMPORT_OUTPUT = {"prepared": {"type": "string", "minLength": 78, "maxLength": 78
         "public_key": {"type": "string", "maxLength": 44}, "endpoint": {"type": "string", "maxLength": 300},
         "allowed_ips": {"type": "array", "maxItems": 128, "items": {"type": "string", "maxLength": 64}}},
         "required": ["public_key", "endpoint", "allowed_ips"], "additionalProperties": False}},
-    "endpoint": {"type": "string", "maxLength": 300}, "transport": {"type": "string", "enum": ["tcp", "udp"]}},
+    "endpoint": {"type": "string", "maxLength": 300}, "transport": {"type": "string", "enum": ["tcp", "udp"]},
+    "authentication": {"type": "string", "minLength": 1, "maxLength": 32}},
     "required": ["type", "name", "interface", "ipv4", "ipv6"], "additionalProperties": False}}
 NAME = {"type": "string", "minLength": 1, "maxLength": 80}
 FILE = {"type": "string", "format": "path", "minLength": 1, "maxLength": 1024}
@@ -79,7 +80,11 @@ FIELDS = {
         "preshared_key": {**KEY, "description": "Optional preshared key; leave empty if none"}},
     "vpn_prepare_openvpn": {"name": NAME, "host": SERVER, "port": PORT,
         "transport": {"type": "string", "enum": ["udp", "tcp"]},
-        "ca": FILE, "certificate": FILE, "private_key_file": FILE},
+        "authentication": {"type": "string", "enum": ["tls", "password", "password-tls"],
+                           "description": "Certificates, password, or password with certificates"},
+        "username": {"type": "string", "minLength": 0, "maxLength": 200,
+                     "description": "VPN username; leave empty for certificates alone"},
+        "ca": FILE, "certificate": {**FILE, "minLength": 0}, "private_key_file": {**FILE, "minLength": 0}},
     "vpn_prepare_import": {"protocol": {"type": "string", "enum": ["wireguard", "openvpn"]},
         "source": {"type": "string", "format": "path", "minLength": 1, "maxLength": 1024},
         "name": {"type": "string", "minLength": 1, "maxLength": 80}},

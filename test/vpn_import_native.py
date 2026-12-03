@@ -99,15 +99,22 @@ def main(native=None):
                 'address': '198.18.0.2/24,2001:db8:1::2/64', 'allowed_ips': '198.18.0.0/24,2001:db8:1::/64',
                 'peer': peer, 'private_key': '', 'preshared_key': preshared},
             'openvpn': {'name': 'Office', 'host': 'vpn.example', 'port': 1194, 'transport': 'udp',
+                'authentication': 'tls', 'username': '',
                 'ca': str(root/'client.crt'), 'certificate': str(root/'client.crt'), 'private_key_file': str(root/'client.key')},
         }
-        for protocol, form in forms.items():
-            source = root/(protocol + '.form')
+        password_forms = [('openvpn', {**forms['openvpn'], 'authentication': mode, 'username': 'fixture-private-user',
+            **({'certificate': '', 'private_key_file': ''} if mode == 'password' else {})})
+            for mode in ('password', 'password-tls')]
+        for index, (protocol, form) in enumerate(list(forms.items()) + password_forms):
+            source = root/(protocol + str(index) + '.form')
             source.write_bytes(profile(protocol, form))
-            private = root/('form-' + protocol)
+            private = root/('form-' + protocol + str(index))
             private.mkdir(mode=0o700)
             staged = stage(protocol, source, identity(source.stat()), private)
             connection = prepare(protocol, staged, form['name'], private)
+            if protocol == 'openvpn':
+                from vpn_forms import configure_openvpn
+                configure_openvpn(connection, form)
             if protocol == 'wireguard':
                 assert connection.get_setting_ip4_config().get_address(0).get_address() == '198.18.0.2'
                 assert connection.get_setting_ip6_config().get_address(0).get_address() == '2001:db8:1::2'
@@ -121,7 +128,7 @@ def main(native=None):
                 assert recover(native, result['recovery'])['status'] == 'succeeded'
                 from vpn_prepared_native import exercise
                 exercise(Path(__file__).resolve().parents[1], native, protocol, source, source.read_text(), form=form,
-                         private_values=(preshared, (root/'client.key').read_text().splitlines()[1]))
+                         private_values=(preshared, 'fixture-private-user', (root/'client.key').read_text().splitlines()[1]))
         for protocol, content in sources.items():
             source = root/(protocol + '.source')
             source.write_text(content)

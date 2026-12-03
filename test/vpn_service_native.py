@@ -6,6 +6,8 @@ is reproduced inside private mount, PID and network namespaces. The VM root is
 read-only; only the fixture workspace and new tmpfs mounts accept writes.
 Unlike an unprivileged user namespace, this permits native UID/GID transitions
 and OpenVPN's ambient network capability after its privilege drop.
+Use --namespace where the package has no service account; this still permits
+native supplementary-group changes when opening account-owned credentials.
 """
 import ctypes
 import os
@@ -69,12 +71,15 @@ def main():
     if sys.argv[1:2] == ['--inside']:
         inside(*sys.argv[2:])
     else:
-        if len(sys.argv) != 1:
-            raise RuntimeError('this fixture takes no arguments')
-        account = pwd.getpwnam('nm-openvpn')
-        if account.pw_uid <= 0 or account.pw_gid <= 0 or account.pw_dir != '/var/lib/openvpn/chroot':
-            raise RuntimeError('this fixture needs the installed non-root OpenVPN account and chroot')
-        os.environ.update(SPARK_PROOF_SERVICE_ACCOUNTS='1', SPARK_PROOF_VPN_UID=str(account.pw_uid), SPARK_PROOF_VPN_GID=str(account.pw_gid))
+        if sys.argv[1:] not in ([], ['--namespace']):
+            raise RuntimeError('choose the native service-account or namespace proof')
+        service_account = sys.argv[1:] != ['--namespace']
+        if service_account:
+            account = pwd.getpwnam('nm-openvpn')
+            if account.pw_uid <= 0 or account.pw_gid <= 0 or account.pw_dir != '/var/lib/openvpn/chroot':
+                raise RuntimeError('this fixture needs the installed non-root OpenVPN account and chroot')
+            os.environ.update(SPARK_PROOF_VPN_UID=str(account.pw_uid), SPARK_PROOF_VPN_GID=str(account.pw_gid))
+        os.environ.update(SPARK_PROOF_SERVICE_ACCOUNTS='1' if service_account else '0', SPARK_PROOF_NATIVE_USERS='1')
         for namespace in ('mnt', 'pid', 'net'):
             os.environ['SPARK_PROOF_PARENT_' + namespace.upper()] = os.readlink('/proc/self/ns/' + namespace)
         parent = os.getpid()
