@@ -603,7 +603,8 @@ def main():
             ok(settle(lambda: not parked(b) and parked(a) and focused() == b and at(b, "bottom left quarter", "6")),
                "Enter on the picked entry: that window back at its place with the keyboard, the older one stays (v0.175)", (pad_keys(), focused(), rect(node(b))))
             press("logo", "minus")
-            settle(lambda: pad_keys() is not None)
+            if not settle(lambda: pad_keys() is not None and focused() is None):
+                raise AssertionError("the pad did not take the native keyboard: %r" % ((pad_keys(), focused()),))
             r = node(b)["rect"]
             click(r["x"] + r["width"] // 2, r["y"] + r["height"] // 2)
             ok(settle(lambda: pad_keys() is None and focused() == b),
