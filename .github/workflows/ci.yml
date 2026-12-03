@@ -199,6 +199,7 @@ jobs:
           python3 test/apps_test.py
           python3 test/bluetooth_test.py
           python3 -I test/media_test.py
+          python3 -I test/sound_test.py
           python3 -I test/bar_keeper_test.py
           python3 test/provider_acceptance.py
       - name: every glyph of every family is in the curated fonts and one cell wide (#248)
@@ -274,6 +275,7 @@ jobs:
           python3 -I test/install_test.py
           python3 test/bluetooth_test.py
           python3 -I test/media_test.py
+          python3 -I test/sound_test.py
           python3 test/provider_acceptance.py
   ubuntu:
     # the same suite on Ubuntu 26.04, where sudo is sudo-rs and the
@@ -303,6 +305,7 @@ jobs:
           python3 -I test/install_test.py
           python3 test/bluetooth_test.py
           python3 -I test/media_test.py
+          python3 -I test/sound_test.py
           python3 test/provider_acceptance.py
   arch:
     # the same suite where the tools come from pacman, its parts in two runners (v0.176.3): with bash as sh the whole
@@ -339,6 +342,7 @@ jobs:
               python3 -I test/install_test.py
               python3 test/bluetooth_test.py
           python3 -I test/media_test.py
+          python3 -I test/sound_test.py
               python3 test/provider_acceptance.py
           fi
   void:
@@ -378,6 +382,7 @@ jobs:
           python3 -I test/install_test.py
           python3 test/bluetooth_test.py
           python3 -I test/media_test.py
+          python3 -I test/sound_test.py
           python3 test/provider_acceptance.py
   fedora:
     # the fourth family: dnf over rpm, the names of distro/fedora.env looked
@@ -401,6 +406,7 @@ jobs:
           python3 -I test/install_test.py
           python3 test/bluetooth_test.py
           python3 -I test/media_test.py
+          python3 -I test/sound_test.py
           python3 test/provider_acceptance.py
   opensuse:
     # the fifth family: zypper over rpm, the names of distro/opensuse.env
@@ -435,6 +441,7 @@ jobs:
           python3 -I test/install_test.py
           python3 test/bluetooth_test.py
           python3 -I test/media_test.py
+          python3 -I test/sound_test.py
           python3 test/provider_acceptance.py
   desktop:
     # the desktop for real, per family: its packages installed in the
@@ -566,6 +573,11 @@ jobs:
           # the bar on this family's sway: the frame, the framed workspaces, the pins, the audio controls by pointer and by key, both edges, two screens; and the pad on the bar
           bar-build/spark-bar --version
           su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' SPARK_SHELL_BAR='$GITHUB_WORKSPACE/bar-build/spark-bar' python3 -I '$GITHUB_WORKSPACE/test/bar_desktop_proof.py' \$HOME/proof/bar"
+      - name: native audio controls with private servers and null devices
+        if: matrix.family == 'debian' || matrix.family == 'void'
+        run: |
+          sh -c "$INSTALL pulseaudio >/dev/null" || sh -c "$INSTALL pulseaudio"
+          su ada -c "timeout 150 python3 -I '$GITHUB_WORKSPACE/test/audio_native_proof.py'"
       - name: native media controls on a private bus with two mpv players and null outputs
         if: matrix.family == 'debian' || matrix.family == 'void'
         run: |
@@ -614,6 +626,7 @@ jobs:
           python3 -I test/install_test.py
           python3 test/bluetooth_test.py
           python3 -I test/media_test.py
+          python3 -I test/sound_test.py
           python3 test/provider_acceptance.py
       - name: the Terminal.app helper, built and never applied
         run: SPARK_SHELL_NO_APPLY=1 /usr/bin/python3 test/terminal_test.py

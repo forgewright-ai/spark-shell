@@ -35,6 +35,7 @@ trap '_rc=$?; [ -z "${NSTAND:-}" ] || kill "$NSTAND" 2>/dev/null || :; [ -n "$_e
 # never the person's own session: a test that notifies, locks or asks a compositor must reach none of it,
 # whatever the shell that started the suite carries
 unset WAYLAND_DISPLAY SWAYSOCK I3SOCK DISPLAY DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR TMUX TMUX_PANE
+unset PIPEWIRE_REMOTE PULSE_SERVER PULSE_CLIENTCONFIG PULSE_CONFIG_PATH
 # tmux looks for its server in a folder of the suite's: with TMUX unset it would find the person's own
 TMUX_TMPDIR=$(tmpd); export TMUX_TMPDIR
 exec </dev/null   # no terminal on stdin: a verb that asks for a password asks nobody here
@@ -65,6 +66,7 @@ fresh() {   # a new throwaway HOME with the stubs in place
         printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/$client"
         chmod +x "$H/.local/bin/$client"
     done
+    native_adapter_fixtures sound
     printf 'ID=fixture\n' > "$H/os-release"
     export SPARK_OS_RELEASE=$H/os-release
     # the root files land under a throwaway root, never in this
@@ -552,7 +554,9 @@ snap() { ( cd "$H" && find . -print | LC_ALL=C sort && find . -type f -exec cksu
 A() { SPARK_SHELL_TEST_TTY=1 PATH=$H/lx:$PATH sh "$SH" "$@"; }   # spark-shell with an answer on stdin (the assignments on sh, never kept)
 
 native_adapter_fixtures() {
-    printf '#!/bin/sh\ncase $1 in */lib/bluetooth.py|*/lib/wifi_profiles.py|*/lib/wifi_session.py|*/lib/storage.py|*/lib/media.py) exec "%s" "%s/test/native_cli_fixture.py" "$@" ;; esac\nexec "%s" "$@"\n' "$fixture_python" "$REPO" "$fixture_python" > "$H/.local/bin/python3"
+    _naf='*/lib/sound.py'
+    [ "${1:-}" = sound ] || _naf="$_naf|*/lib/bluetooth.py|*/lib/wifi_profiles.py|*/lib/wifi_session.py|*/lib/storage.py|*/lib/media.py"
+    printf '#!/bin/sh\nif [ "$1" = -I ] && [ "${2##*/}" = sound.py ]; then shift; fi\ncase $1 in %s) exec "%s" "%s/test/native_cli_fixture.py" "$@" ;; esac\nexec "%s" "$@"\n' "$_naf" "$fixture_python" "$REPO" "$fixture_python" > "$H/.local/bin/python3"
     chmod +x "$H/.local/bin/python3"
 }
 bar_fixture() {   # a wire up, wifi up at 49/70, a bluetooth controller with a device, a battery at 80, two ALSA cards (0 plays and captures, 1 plays)

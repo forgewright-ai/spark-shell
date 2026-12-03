@@ -226,9 +226,20 @@ sound_stop() { [ -z "${SOUND_PIDS:-}" ] || { kill $SOUND_PIDS 2>/dev/null; wait 
 # details stay in this domain; the bar only renders state and dispatches input.
 # --- sound
 snd_tool() {   # -> wpctl | pactl | alsa | nothing
-    if command -v wpctl >/dev/null 2>&1 && wpctl status >/dev/null 2>&1; then echo wpctl
-    elif command -v pactl >/dev/null 2>&1 && pactl info >/dev/null 2>&1; then echo pactl
-    elif command -v amixer >/dev/null 2>&1 && grep -q '^ *[0-9]' "$BAR_PROC/asound/cards" 2>/dev/null; then echo alsa
+    # An unavailable explicitly selected server never redirects an operation
+    # to another engine. Native Pulse probing must not autospawn a daemon.
+    if [ "${PIPEWIRE_REMOTE+x}" = x ]; then echo wpctl
+    elif [ "${PULSE_SERVER+x}${PULSE_CLIENTCONFIG+x}" != '' ]; then echo pactl
+    elif command -v wpctl >/dev/null 2>&1 && wpctl status >/dev/null 2>&1; then echo wpctl
+    else
+        if command -v pactl >/dev/null 2>&1; then
+            _st_probe=$(bar_timeout python3 -I "$REPO/lib/sound.py" pactl probe out 2>/dev/null) || _st_probe=''
+            # Only native automatic discovery exhaustion permits ALSA fallback.
+            # Failure, credentials, an explicit client.conf server or a timeout
+            # keep this backend unavailable instead of selecting different sound.
+            if ! printf '%s' "$_st_probe" | jq -e '.status == "absent"' >/dev/null 2>&1; then echo pactl; return; fi
+        fi
+        if command -v amixer >/dev/null 2>&1 && grep -q '^ *[0-9]' "$BAR_PROC/asound/cards" 2>/dev/null; then echo alsa; fi
     fi
 }
 # wpctl status rows: "N. Description [vol:...]", the default starred
@@ -237,11 +248,6 @@ wp_default() { wp_rows "$1" | awk -F '\t' '$1 == 1 {print $3; exit}'; }
 wp_level() { read_once "wpctl.volume$1" wpctl get-volume "$1" 2>/dev/null | awk '{printf "%d", $2 * 100 + 0.5}'; }   # wp_level @DEFAULT_AUDIO_SINK@|SOURCE@
 wp_muted() { _wm=$(read_once "wpctl.volume$1" wpctl get-volume "$1" 2>/dev/null) || return 1; case $_wm in 'Volume: '*) case $_wm in *MUTED*) echo 1 ;; *) echo 0 ;; esac ;; *) return 1 ;; esac; }
 wp_live() { command -v pw-dump >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && pw-dump 2>/dev/null | jq -e 'any(.[]; .info.props["media.class"]? == "Stream/Input/Audio" and .info.state? == "running")' >/dev/null 2>&1 && echo 1 || echo 0; }
-# pactl
-pa_desc() { LC_ALL=C pactl list "$1" 2>/dev/null | awk -v n="$2" '/^\tName: / {cur = $2} /^\tDescription: / && cur == n {sub(/^\tDescription: /, ""); print; exit}' | tr -d '\000-\010\013-\037\177'; }   # pa_desc sinks|sources NAME
-pa_level() { pactl "get-$1-volume" "$2" 2>/dev/null | grep -o '[0-9]*%' | head -1 | tr -d %; }   # pa_level sink|source @DEFAULT_SINK@|@DEFAULT_SOURCE@
-pa_muted() { _pm=$(LC_ALL=C pactl "get-$1-mute" "$2" 2>/dev/null) || return 1; case $_pm in 'Mute: yes') echo 1 ;; 'Mute: no') echo 0 ;; *) return 1 ;; esac; }
-pa_live() { [ -n "$(pactl list short source-outputs 2>/dev/null)" ] && echo 1 || echo 0; }
 # plain ALSA
 al_cards() { awk '/^ *[0-9]+ \[/ { n = $1; id = $0; sub(/^[^[]*\[/, "", id); sub(/ *\].*$/, "", id); long = $0; sub(/^[^:]*: [^ ]* - /, "", long); print n "\t" id "\t" long }' "$BAR_PROC/asound/cards" 2>/dev/null; }   # -> N<tab>ID<tab>LONG NAME; USB-Audio's hyphen is not the dash
 al_name() { al_cards | awk -F '\t' -v n="$1" '$1 == n { if ($2 ~ /^(Device|USB|Generic|PCH|Intel|SB|NVidia|Audio)$/) print $3; else print $2; exit }'; }   # al_name N -> a name
@@ -349,7 +355,8 @@ snd_out() { read_once snd.out snd_out_now; }   # -> three lines: NAME, LEVEL (or
 snd_out_now() {
     case $SND in
         wpctl) n=$(wp_default Sinks); [ -n "$n" ] || return 0; printf '%s\n%s\n%s\n' "$n" "$(wp_level @DEFAULT_AUDIO_SINK@)" "$(wp_muted @DEFAULT_AUDIO_SINK@)" ;;
-        pactl) s=$(pactl get-default-sink 2>/dev/null); [ -n "$s" ] || return 0; n=$(pa_desc sinks "$s"); printf '%s\n%s\n%s\n' "${n:-$s}" "$(pa_level sink @DEFAULT_SINK@)" "$(pa_muted sink @DEFAULT_SINK@)" ;;
+        pactl) _so_native=$(snd_native read out 2>/dev/null) || return 0
+            printf '%s' "$_so_native" | jq -r '.name, .state.level, .state.muted' ;;
         alsa) if [ -n "$(al_bt_routed p)" ]; then
                 if ctl=$(al_bt_ctl p); then printf '%s\n%s\n%s\n' "${ctl% - A2DP}" "$(al_bt_level p "$ctl")" "$(al_bt_muted p "$ctl")"; else printf '%s\n-\n0\n' "$(al_bt_said p)"; fi; return 0
             fi
@@ -361,8 +368,8 @@ snd_mic() { read_once snd.mic snd_mic_now; }   # -> four lines: NAME, LIVE, MUTE
 snd_mic_now() {
     case $SND in
         wpctl) n=$(wp_default Sources); [ -n "$n" ] || return 0; printf '%s\n%s\n%s\n%s\n' "$n" "$(wp_live)" "$(wp_muted @DEFAULT_AUDIO_SOURCE@)" "$(wp_level @DEFAULT_AUDIO_SOURCE@)" ;;
-        pactl) s=$(pactl get-default-source 2>/dev/null); [ -n "$s" ] || return 0; case $s in *.monitor) return 0 ;; esac
-            n=$(pa_desc sources "$s"); printf '%s\n%s\n%s\n%s\n' "${n:-$s}" "$(pa_live)" "$(pa_muted source @DEFAULT_SOURCE@)" "$(pa_level source @DEFAULT_SOURCE@)" ;;
+        pactl) _sm_native=$(snd_native status mic 2>/dev/null) || return 0
+            printf '%s' "$_sm_native" | jq -r '.name, (if .live then 1 else 0 end), .state.muted, .state.level' ;;
         alsa) if [ -n "$(al_bt_routed c)" ]; then
                 if ctl=$(al_bt_ctl c); then printf '%s\n0\n%s\n%s\n' "${ctl% - SCO}" "$(al_bt_muted c "$ctl")" "$(al_bt_level c "$ctl")"; else printf '%s\n0\n0\n-\n' "$(al_bt_said c)"; fi; return 0
             fi
@@ -374,20 +381,6 @@ snd_set() {   # snd_set out|mic LEVEL|+5|-5|mute|muted|unmuted (mute toggles)
     SND=${SND:-$(snd_tool)}
     t=$1; shift
     case $SND in
-        wpctl) n=@DEFAULT_AUDIO_SINK@; [ "$t" = out ] || n=@DEFAULT_AUDIO_SOURCE@
-            n=${SND_TARGET_ID:-$n}
-            case $1 in
-                mute) wpctl set-mute "$n" toggle ;; muted) wpctl set-mute "$n" 1 ;; unmuted) wpctl set-mute "$n" 0 ;;
-                +*|-*) wpctl set-volume -l 1.0 "$n" "${1#[+-]}%${1%"${1#?}"}" ;;
-                *) wpctl set-volume -l 1.0 "$n" "$1%" ;;
-            esac ;;
-        pactl) k=sink; n=@DEFAULT_SINK@; [ "$t" = out ] || { k=source; n=@DEFAULT_SOURCE@; }
-            n=${SND_TARGET_ID:-$n}
-            case $1 in
-                mute) pactl "set-$k-mute" "$n" toggle ;; muted) pactl "set-$k-mute" "$n" 1 ;; unmuted) pactl "set-$k-mute" "$n" 0 ;;
-                +*|-*) pactl "set-$k-volume" "$n" "${1#[+-]}%${1%"${1#?}"}" ;;   # 5%+ / 5%-
-                *) pactl "set-$k-volume" "$n" "$1%" ;;
-            esac ;;
         alsa) k=p; [ "$t" = out ] || k=c
             if [ -n "$(al_bt_routed "$k")" ]; then
                 ctl=$(al_bt_ctl "$k") || return 1
@@ -448,17 +441,61 @@ snd_apply() {   # the shared operation used by keys, pointer, CLI and MCP
     locked "$STATE_DIR/sound.lock" sound 5 snd_change "$@"
 }
 snd_adjust() { snd_apply "$1" "adjust:$2"; }
+snd_native() { python3 -I "$REPO/lib/sound.py" "$SND" "$@"; }
+snd_native_problem() {   # the adapter's public explanation; no raw native errors
+    printf '%s' "$1" | jq -er '.message | select(type == "string" and length > 0)' 2>/dev/null \
+        || echo 'the native audio operation could not be confirmed; refresh the devices'
+    return 1
+}
+snd_server_change() (   # under sound.lock; the existing receipt format owns one native field
+    _ssc_ref=${3:-@default}; _ssc_record=''
+    case $2 in
+        restore:*)
+            _ssc_record=$(receipt_get "${2#restore:}" "sound:$1") || { echo 'that sound receipt is not available'; exit 1; }
+            _ssc_ref=$(printf '%s' "$_ssc_record" | jq -er .target.ref) || exit 1
+            _ssc_now=$(snd_native read "$1" "$_ssc_ref" 2>/dev/null) || { snd_native_problem "$_ssc_now"; exit 1; }
+            printf '%s' "$_ssc_record" | jq -e --argjson current "$_ssc_now" \
+                '.target == $current.target and (.after | to_entries | all(.[]; .value == $current.state[.key]))' >/dev/null \
+                || { echo 'sound changed since this receipt; those changes are preserved'; exit 1; }
+            _ssc_field=$(printf '%s' "$_ssc_record" | jq -r '.before | keys[0]')
+            case $_ssc_field in volume|muted) ;; *) echo 'the native audio recovery format changed; inspect the device'; exit 1 ;; esac
+            _ssc_request=$(printf '%s' "$_ssc_record" | jq -c --arg field "$_ssc_field" '{operation:$field,value:.before[$field]}')
+            _ssc_ref=$(printf '%s' "$_ssc_now" | jq -r .target.ref) ;;
+        muted|unmuted) _ssc_value=1; [ "$2" != unmuted ] || _ssc_value=0
+            _ssc_request=$(jq -cn --argjson value "$_ssc_value" '{operation:"muted",value:$value}') ;;
+        mute) _ssc_request='{"operation":"toggle","value":null}' ;;
+        adjust:*|+*|-*) _ssc_delta=${2#adjust:}; _ssc_delta=${_ssc_delta#+}
+            _ssc_request=$(jq -cn --argjson value "$_ssc_delta" '{operation:"adjust",value:$value}') || exit 1 ;;
+        *) _ssc_request=$(jq -cn --argjson value "$2" '{operation:"level",value:$value}') || exit 1 ;;
+    esac
+    _ssc_plan=$(printf '%s' "$_ssc_request" | snd_native prepare "$1" "$_ssc_ref" 2>/dev/null) || { snd_native_problem "$_ssc_plan"; exit 1; }
+    _ssc_field=$(printf '%s' "$_ssc_plan" | jq -r .field)
+    _ssc_target=$(printf '%s' "$_ssc_plan" | jq -c .before.target)
+    _ssc_ref=$(printf '%s' "$_ssc_plan" | jq -r .before.target.ref)
+    _ssc_before=$(printf '%s' "$_ssc_plan" | jq -c '{(.field):.before.state[.field]}')
+    _ssc_expected=$(printf '%s' "$_ssc_plan" | jq -c '{(.field):.expected}')
+    # Re-check recovery against the fresh preparation, not an earlier read.
+    if [ -n "$_ssc_record" ]; then
+        printf '%s' "$_ssc_record" | jq -e --argjson target "$_ssc_target" --argjson current "$_ssc_before" \
+            '.target == $target and .after == $current' >/dev/null || { echo 'sound changed before recovery; those changes are preserved'; exit 1; }
+    fi
+    _ssc_token=$(receipt_begin "sound:$1" "$_ssc_target" "$_ssc_before" "$_ssc_expected") || exit 1
+    _ssc_request=$(printf '%s' "$_ssc_plan" | jq -c '{before,operation:.field,value:.expected}')
+    printf unconfirmed > "$TMP/action.status" || exit 1
+    _ssc_result=$(printf '%s' "$_ssc_request" | snd_native change "$1" "$_ssc_ref" 2>/dev/null) || { snd_native_problem "$_ssc_result"; exit 1; }
+    _ssc_after=$(printf '%s' "$_ssc_result" | jq -ce --arg field "$_ssc_field" 'select(.status == "succeeded") | {($field):.state[$field]}') || exit 1
+    receipt_finish "$_ssc_token" "$_ssc_after" || { echo 'sound changed, but its recovery record could not be completed'; exit 1; }
+    if [ "$_ssc_before" != "$_ssc_after" ]; then printf '%s' "$_ssc_token" > "$TMP/sound.undo"
+    else : > "$TMP/no-undo"; fi
+    if [ "$_ssc_field" = muted ]; then
+        if [ "$(printf '%s' "$_ssc_result" | jq -r .state.muted)" = 1 ]; then echo "$1 muted"; else echo "$1 unmuted"; fi
+    else printf '%s at %s%%\n' "$1" "$(printf '%s' "$_ssc_result" | jq -r .state.level)"; fi
+    [ -z "${PROVIDE_EFFECT:-}" ] || printf '%s' "$_ssc_result" | jq -c --arg id "$1" --arg operation "$2" \
+        '{kind:"sound",id:$id,title:.name,operation:$operation,level:.state.level,muted:(.state.muted == 1)}' > "$TMP/action.effect"
+)
 snd_identity() {   # the current native target, never a display label alone
     SND=${SND:-$(snd_tool)}
     case $SND in
-        wpctl) _sis=Sinks; [ "$1" = out ] || _sis=Sources
-            _sir=$(wp_rows "$_sis" | awk -F '\t' '$1 == 1 {row=$0; count++} END {if (count == 1) print row}')
-            _sid=$(printf '%s' "$_sir" | cut -f2); _sin=$(printf '%s' "$_sir" | cut -f3)
-            # PipeWire IDs can be recycled. The object serial distinguishes a replacement.
-            _siserial=$(wpctl inspect "$_sid" 2>/dev/null | sed -n 's/^[ *]*object.serial = "\([0-9]*\)".*/\1/p')
-            case $_siserial in ''|*[!0-9]*) return 1 ;; esac ;;
-        pactl) _sik=sink; [ "$1" = out ] || _sik=source
-            _sid=$(pactl "get-default-$_sik" 2>/dev/null); _sin=$(pa_desc "${_sik}s" "$_sid"); _siserial='' ;;
         alsa) _sik=p; [ "$1" = out ] || _sik=c
             _sid=$(al_bt_routed "$_sik"); _siserial=''
             if [ -n "$_sid" ]; then _sin=$(al_bt_ctl "$_sik") || return 1
@@ -485,6 +522,7 @@ snd_change() (   # under sound.lock; child-local variables and caches
     case $2 in restore:*)
         if receipt_get "${2#restore:}" "sound-route:$1" >/dev/null; then snd_switch "$@"; exit $?; fi ;;
     esac
+    case $SND in wpctl|pactl) snd_server_change "$@"; exit $? ;; esac
     _sound_target=$(snd_identity "$1") && _sound_before=$(snd_state "$1") || { echo "$1: current audio target could not be read; nothing changed"; exit 1; }
     _sound_value=$2
     case $2 in
@@ -527,13 +565,8 @@ snd_devices() { read_once "snd.devices.$1" snd_devices_now "$1"; }   # snd_devic
 snd_devices_now() { snd_choices "$1" | cut -f1,2; }
 snd_choices() {   # NAME DEFAULT REFERENCE; references are native identifiers, names need not be unique
     case $SND in
-        wpctl) _s=Sinks; [ "$1" = out ] || _s=Sources
-            wp_rows "$_s" | awk -F '\t' '{print $3 "\t" $1 "\tid:" $2}' ;;
-        pactl) _k=sinks; _d=$(pactl get-default-sink 2>/dev/null); [ "$1" = out ] || { _k=sources; _d=$(pactl get-default-source 2>/dev/null); }
-            pactl list short "$_k" 2>/dev/null | cut -f2 | while IFS= read -r s; do
-                case $s in *.monitor) continue ;; esac
-                n=$(pa_desc "$_k" "$s"); d=0; [ "$s" != "$_d" ] || d=1; printf '%s\t%s\tid:%s\n' "${n:-$s}" "$d" "$s"
-            done ;;
+        wpctl|pactl) _sc_rows=$(snd_native list "$1" 2>/dev/null) || return 1
+            printf '%s' "$_sc_rows" | jq -r '.[] | [.name, (if .default then "1" else "0" end), .ref] | join("\t")' ;;
         alsa) _k=p; _d=$(al_default); [ -n "$_d" ] || _d=$(al_out); [ "$1" = out ] || _k=c
             _b=$(al_bt_routed "$_k"); [ -z "$_b" ] || _d=''
             for c in $(al_with "$_k"); do d=0; [ "$c" != "$_d" ] || d=1; printf '%s\t%s\tid:card:%s\n' "$(al_name "$c")" "$d" "$c"; done
@@ -556,6 +589,7 @@ snd_use() {
     locked "$STATE_DIR/sound.lock" sound 5 snd_switch "$@"
 }
 snd_choice() {   # out|mic NAME|id:N|@default -> one revalidated native identity
+    case $SND in wpctl|pactl) snd_native choice "$@"; return $? ;; esac
     _sch=$(snd_choices "$1" | LOWER=$(panel_lower "$2") PICK="$2" awk -F '\t' '
         ENVIRON["PICK"] == "@default" {if ($2 == 1) {row=$0; n++}; next}
         $3 == ENVIRON["PICK"] {exact=$0; ne++}
@@ -563,17 +597,12 @@ snd_choice() {   # out|mic NAME|id:N|@default -> one revalidated native identity
         END {if (ne == 1) print exact; else if (ne == 0 && n == 1) print row; else exit 1}') || return 1
     _schref=$(printf '%s' "$_sch" | cut -f3); _schserial=''
     case $SND in
-        wpctl) _schserial=$(wpctl inspect "${_schref#id:}" 2>/dev/null | sed -n 's/^[ *]*object.serial = "\([0-9]*\)".*/\1/p')
-            case $_schserial in ''|*[!0-9]*) return 1 ;; esac ;;
         alsa) case $_schref in id:card:*) _schserial=$(al_cards | awk -F '\t' -v id="${_schref#id:card:}" '$1 == id {print $2}') ;; esac ;;
     esac
     jq -cn --arg ref "$_schref" --arg name "$(printf '%s' "$_sch" | cut -f1)" --arg backend "$SND" --arg serial "$_schserial" '{ref:$ref,name:$name,backend:$backend,serial:$serial}'
 }
 snd_select() {   # out|mic resolved-reference -- called only after identity revalidation
     case $SND in
-        wpctl) wpctl set-default "${2#id:}" >/dev/null 2>&1 ;;
-        pactl) _ssv=set-default-sink; [ "$1" = out ] || _ssv=set-default-source
-            pactl "$_ssv" "${2#id:}" >/dev/null 2>&1 ;;
         alsa) _ssc=$(al_default); [ -n "$_ssc" ] || _ssc=$(al_first p)
             _ssp=$(al_bt_routed p); _ssm=$(al_bt_routed c)
             case $1:$2 in
@@ -590,6 +619,7 @@ snd_select() {   # out|mic resolved-reference -- called only after identity reva
 snd_switch() (
     read_once_end
     SND=${SND:-$(snd_tool)}
+    case $SND in wpctl|pactl) snd_server_switch "$@"; exit $? ;; esac
     _switch_before=$(snd_choice "$1" @default) || { echo 'the current audio device is not available'; exit 1; }
     case $2 in
         restore:*)
@@ -613,4 +643,35 @@ snd_switch() (
     _switch_said="$1 $(printf '%s' "$_switch_target" | jq -r .name)"
     [ "$SND" != alsa ] || _switch_said="$_switch_said for programs started from now"
     printf '%s\n' "$_switch_said"
+)
+
+snd_server_switch() (   # native policy and effective selection are guarded independently
+    _ssr_before=$(snd_native route "$1" 2>/dev/null) || { snd_native_problem "$_ssr_before"; exit 1; }
+    _ssr_before=$(printf '%s' "$_ssr_before" | jq -c 'del(.name)') || exit 1
+    _ssr_restore=false
+    case $2 in
+        restore:*)
+            _ssr_record=$(receipt_get "${2#restore:}" "sound-route:$1") || exit 1
+            printf '%s' "$_ssr_record" | jq -e --argjson current "$_ssr_before" '.after == $current' >/dev/null \
+                || { echo 'the audio selection changed; those changes are preserved'; exit 1; }
+            _ssr_ref=$(printf '%s' "$_ssr_record" | jq -er .before.selection.ref) || exit 1
+            _ssr_target=$(printf '%s' "$_ssr_record" | jq -c .before.selection)
+            _ssr_policy=$(printf '%s' "$_ssr_record" | jq -c .before.policy)
+            _ssr_restore=true ;;
+        *) _ssr_ref=$2
+            _ssr_target=$(snd_native choice "$1" "$_ssr_ref" 2>/dev/null) || { snd_native_problem "$_ssr_target"; exit 1; } ;;
+    esac
+    _ssr_ref=$(printf '%s' "$_ssr_target" | jq -r .ref)
+    if [ "$_ssr_restore" = false ]; then _ssr_policy=$(printf '%s' "$_ssr_target" | jq -c '{name:.native_name}'); fi
+    _ssr_wanted=$(printf '%s' "$_ssr_before" | jq -c --argjson chosen "$_ssr_target" --argjson policy "$_ssr_policy" \
+        '.selection = ($chosen | del(.name,.native_name)) | .policy = $policy') || exit 1
+    _ssr_token=$(receipt_begin "sound-route:$1" '{}' "$_ssr_before" "$_ssr_wanted") || exit 1
+    _ssr_request=$(jq -cn --argjson before "$_ssr_before" --argjson policy "$_ssr_policy" --argjson restore "$_ssr_restore" '{before:$before,policy:$policy,restore:$restore}')
+    printf unconfirmed > "$TMP/action.status" || exit 1
+    _ssr_result=$(printf '%s' "$_ssr_request" | snd_native select "$1" "$_ssr_ref" 2>/dev/null) || { snd_native_problem "$_ssr_result"; exit 1; }
+    _ssr_after=$(printf '%s' "$_ssr_result" | jq -ce 'select(.status == "succeeded") | .route | del(.name)') || exit 1
+    receipt_finish "$_ssr_token" "$_ssr_after" || { echo 'the selected audio device changed, but its recovery record could not be completed'; exit 1; }
+    if [ "$_ssr_before" != "$_ssr_after" ]; then printf '%s' "$_ssr_token" > "$TMP/sound.undo"
+    else : > "$TMP/no-undo"; fi
+    printf '%s %s\n' "$1" "$(printf '%s' "$_ssr_result" | jq -r .route.name)"
 )
