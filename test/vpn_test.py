@@ -232,7 +232,7 @@ class Operations(unittest.TestCase):
             self.endpoint(selected)
         self.assertEqual(self.native.mutations, [])
 
-    def test_first_activation_signal_invalidates_a_read_already_in_flight(self):
+    def test_first_activation_signal_discards_a_read_already_in_flight(self):
         get = self.native.get
         def racing_read(path, interface, key):
             value = get(path, interface, key)
@@ -240,10 +240,68 @@ class Operations(unittest.TestCase):
                 self.native.activations = [{"path": "/active/1", "profile": "/profile/0", "state": 2, "devices": ["/device/1"]}]
                 self.native.emit("PropertiesChanged", vpn.NM, {"ActiveConnections": ["/active/1"]}, [])
             return value
-        with patch.object(self.native, "get", side_effect=racing_read), self.assertRaises(vpn.Refused):
-            self.native.snapshot()
+        with patch.object(self.native, "get", side_effect=racing_read):
+            self.assertTrue(self.native.snapshot()[0]["connected"])
         self.assertTrue(self.native.snapshot()[0]["connected"])
         self.assertEqual(self.native.mutations, [])
+
+    def test_snapshot_retry_never_retargets_a_replaced_selection(self):
+        selected = self.selected()
+        profile = self.native.profile
+        replaced = False
+        def racing_profile(path):
+            nonlocal replaced
+            value = profile(path)
+            if not replaced:
+                replaced = True
+                self.native.emit("Removed", path="/profile/0")
+                self.native.emit("NewConnection", "/profile/0")
+            return value
+        with patch.object(self.native, "profile", side_effect=racing_profile):
+            with self.assertRaisesRegex(vpn.Refused, "stale"):
+                self.endpoint(selected)
+        self.assertNotEqual(self.selected(), selected)
+        self.assertEqual(self.native.mutations, [])
+
+    def test_continuous_snapshot_changes_are_bounded_without_writes(self):
+        profile = self.native.profile
+        elapsed = [0]
+        def racing_profile(path):
+            self.native.emit("DeviceRemoved", "/unrelated/device")
+            return profile(path)
+        def sleep(_):
+            elapsed[0] += 1
+        with patch.object(self.native, "profile", side_effect=racing_profile), \
+                patch("vpn.time.monotonic", side_effect=lambda: elapsed[0]), patch("vpn.time.sleep", side_effect=sleep):
+            with self.assertRaisesRegex(vpn.Refused, "objects are changing") as caught:
+                self.native.snapshot()
+        self.assertEqual(caught.exception.status, "unconfirmed")
+        self.assertEqual(self.native.mutations, [])
+
+    def test_snapshot_retry_respects_cancellation_and_monitor_loss(self):
+        for cancelled in (True, False):
+            with self.subTest(cancelled=cancelled):
+                self.native = Native()
+                self.addCleanup(self.native.observer.close)
+                observed = self.native.observed_snapshot
+                def ended():
+                    observed()
+                    if cancelled:
+                        self.native.cancelled = lambda: True
+                    else:
+                        self.native.observer.disconnected()
+                    return None
+                with patch.object(self.native, "observed_snapshot", side_effect=ended) as read:
+                    with self.assertRaises(vpn.Refused):
+                        self.native.snapshot()
+                    self.assertEqual(read.call_count, 1)
+                self.assertEqual(self.native.mutations, [])
+
+    def test_snapshot_does_not_retry_failed_native_readback(self):
+        with patch.object(self.native, "profile", side_effect=vpn.Refused("readback unavailable")) as read:
+            with self.assertRaisesRegex(vpn.Refused, "readback unavailable"):
+                self.native.snapshot()
+            self.assertEqual(read.call_count, 1)
 
     def test_disappearing_activation_readback_retries_only_after_confirmed_removal(self):
         self.native.activations = [{"path": "/active/1", "profile": "/profile/0", "state": 2, "devices": ["/device/1"]}]

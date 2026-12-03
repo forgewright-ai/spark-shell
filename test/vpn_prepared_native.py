@@ -146,7 +146,7 @@ def passwords(repo, native, work, username, password, traffic):
             prepared = client.call('vpn_prepare_openvpn', form)['result']['structuredContent']
             assert prepared['status'] == 'succeeded' and prepared['review']['authentication'] == mode
             created = client.call('vpn_import_create', {'prepared': prepared['prepared']})['result']['structuredContent']
-            assert created['status'] == 'succeeded'
+            assert created['status'] == 'succeeded', created['receipt']
             profiles = [row for row in native.snapshot() if row['uuid'] not in before]
             assert len(profiles) == 1 and not profiles[0]['active']
             profile = profiles[0]

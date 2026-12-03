@@ -537,6 +537,20 @@ class Profiles:
             time.sleep(.02)
 
     def snapshot(self):
+        # Completed native changes can deliver their final lifecycle event
+        # during discovery. Discard that entire read, retaining the observer
+        # and supplied selection; only a fresh, coherent read may be returned.
+        end = min(self.deadline, time.monotonic() + 2)
+        while True:
+            result = self.observed_snapshot()
+            if result is not None:
+                return result
+            self.check()
+            if time.monotonic() >= end:
+                raise Refused("native VPN objects are changing; refresh the profiles", "unconfirmed")
+            time.sleep(.02)
+
+    def observed_snapshot(self):
         self.check()
         before = self.observer.version() if self.observer is not None else None
         active = self.active()
@@ -561,7 +575,7 @@ class Profiles:
                            "connected": len(activations) == 1 and activations[0]["state"] == 2,
                            "mutable": self.observer is not None})
         if self.observer is not None and before != self.observer.version():
-            raise Refused("native VPN objects changed during discovery; refresh the profiles")
+            return None
         self.check()
         return result
 
