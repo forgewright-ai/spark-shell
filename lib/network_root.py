@@ -8,8 +8,11 @@ backend's durable recovery record for an explicitly authorized retry.
 """
 from contextlib import contextmanager
 import json
+import grp
 import os
 from pathlib import Path
+import platform
+import pwd
 import re
 import select
 import signal
@@ -24,6 +27,32 @@ MODULES = ('network_root.py', 'dhcp.py', 'network.py')
 
 class PermissionRefused(ValueError):
     pass
+
+
+def administrator(uid):
+    """Authentication of another identity does not grant the caller its role."""
+    if type(uid) is not int or not 0 <= uid < 2**32:
+        raise PermissionRefused('the native authentication caller is unavailable')
+    if uid == 0:
+        return
+    try:
+        release = platform.freedesktop_os_release()
+        family = next((value for value in [release.get('ID', ''), *release.get('ID_LIKE', '').split()]
+                       if value in ('debian', 'arch', 'void', 'fedora', 'opensuse')), None)
+        if family is None:
+            raise PermissionRefused('the distribution administrator role is unavailable')
+        account = pwd.getpwuid(uid)
+        group_name = 'sudo' if family == 'debian' else 'wheel'
+        group = grp.getgrnam(group_name)
+        memberships = os.getgrouplist(account.pw_name, account.pw_gid)
+        current = pwd.getpwnam(account.pw_name)
+        current_group = grp.getgrnam(group_name)
+        if (account.pw_uid != uid or group.gr_gid not in memberships
+                or (current.pw_uid, current.pw_name, current.pw_gid) != (account.pw_uid, account.pw_name, account.pw_gid)
+                or (current_group.gr_name, current_group.gr_gid) != (group.gr_name, group.gr_gid)):
+            raise PermissionRefused('this fixed native operation requires the caller to be an administrator')
+    except (KeyError, OSError):
+        raise PermissionRefused('the native administrator role could not be verified') from None
 
 
 def trusted(path, directory=False):
@@ -147,9 +176,15 @@ def main():
         os.environ.update(PATH='/usr/sbin:/usr/bin:/sbin:/bin', LC_ALL='C')
         sys.dont_write_bytecode = True
         with lifetime():
+            administrator(int(caller))
             dhcp = backend()
+            def authorized():
+                try:
+                    administrator(int(caller))
+                except PermissionRefused as error:
+                    raise dhcp.Refused(str(error)) from None
             executing = not check
-            output = dhcp.run(action, device, values, check, receipt, caller_uid=int(caller))
+            output = dhcp.run(action, device, values, check, receipt, caller_uid=int(caller), authorized=authorized)
         print(json.dumps(output))
         return 0
     except Cancelled:

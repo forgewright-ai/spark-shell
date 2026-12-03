@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The fixed network permission boundary; no root or system changes."""
 from contextlib import nullcontext, redirect_stderr, redirect_stdout
+import ast
 import io
 import json
 import os
@@ -99,13 +100,73 @@ class Boundary(unittest.TestCase):
                 patch.object(native.sys, 'path', list(sys.path)), patch.object(native.sys, 'dont_write_bytecode', False), \
                 patch.object(native.sys, 'argv', ['helper', '--receipt', 'a' * 64, 'auto', 'net:eth0:' + 'b' * 64]), \
                 patch.object(native, 'lifetime', return_value=nullcontext()), patch.object(native, 'backend', return_value=fake), \
+                patch.object(native, 'administrator') as role, \
                 patch.dict(os.environ, PKEXEC_UID='1001', SUDO_UID='1002', PYTHONPATH='/untrusted'), \
                 redirect_stdout(output), redirect_stderr(errors):
             self.assertEqual(native.main(), 0)
             self.assertEqual(set(os.environ), {'PATH', 'LC_ALL'})
-        self.assertEqual(seen[0][1], {'caller_uid': 1001})
+        self.assertEqual(seen[0][1]['caller_uid'], 1001)
+        role.assert_called_once_with(1001)
+        self.assertTrue(callable(seen[0][1]['authorized']))
         self.assertEqual(json.loads(output.getvalue()), {'receipt': 'confirmed'})
         self.assertEqual(errors.getvalue(), '')
+
+    def test_native_administrator_role_is_the_callers_current_distribution_group(self):
+        account = SimpleNamespace(pw_name='fixture', pw_gid=1001, pw_uid=1001)
+        for family, group in (('debian', 'sudo'), ('void', 'wheel'), ('arch', 'wheel'), ('fedora', 'wheel'), ('opensuse', 'wheel')):
+            with self.subTest(family=family), patch.object(native.platform, 'freedesktop_os_release', return_value={'ID': family}), \
+                    patch.object(native.pwd, 'getpwuid', return_value=account), patch.object(native.pwd, 'getpwnam', return_value=account), \
+                    patch.object(native.grp, 'getgrnam', return_value=SimpleNamespace(gr_name=group, gr_gid=77)) as read_group, \
+                    patch.object(native.os, 'getgrouplist', return_value=[1001, 77]) as groups:
+                native.administrator(1001)
+                self.assertEqual([call.args for call in read_group.call_args_list], [(group,), (group,)])
+                groups.return_value = [1001]
+                with self.assertRaises(native.PermissionRefused):
+                    native.administrator(1001)
+                groups.return_value = [1001, 77]
+                with patch.object(native.pwd, 'getpwnam', return_value=SimpleNamespace(pw_uid=1002, pw_name='fixture', pw_gid=1001)), self.assertRaises(native.PermissionRefused):
+                    native.administrator(1001)
+
+    def test_primary_group_demotion_or_admin_group_replacement_during_role_read_is_refused(self):
+        before = SimpleNamespace(pw_name='fixture', pw_uid=1001, pw_gid=77)
+        for changed in ('account', 'group'):
+            after = SimpleNamespace(pw_name='fixture', pw_uid=1001, pw_gid=1001) if changed == 'account' else before
+            groups = [SimpleNamespace(gr_name='wheel', gr_gid=77),
+                      SimpleNamespace(gr_name='wheel', gr_gid=78 if changed == 'group' else 77)]
+            with self.subTest(changed=changed), patch.object(native.platform, 'freedesktop_os_release', return_value={'ID': 'void'}), \
+                    patch.object(native.pwd, 'getpwuid', return_value=before), patch.object(native.pwd, 'getpwnam', return_value=after), \
+                    patch.object(native.grp, 'getgrnam', side_effect=groups), \
+                    patch.object(native.os, 'getgrouplist', return_value=[77, 1001]), self.assertRaises(native.PermissionRefused):
+                native.administrator(1001)
+
+    def test_authenticated_standard_caller_is_denied_before_backend_or_private_receipt(self):
+        with patch.object(native, '__file__', str(native.HELPER)), patch.object(native, 'installation'), \
+                patch.object(native.os, 'geteuid', return_value=0), patch.object(native.sys, 'flags', SimpleNamespace(isolated=True)), \
+                patch.object(native.sys, 'dont_write_bytecode', False), \
+                patch.object(native.sys, 'argv', ['helper', '--check', 'restore', 'a' * 64]), \
+                patch.object(native, 'lifetime', return_value=nullcontext()), patch.object(native, 'backend') as backend, \
+                patch.object(native, 'administrator', side_effect=native.PermissionRefused('administrator role required')) as role, \
+                patch.dict(os.environ, PKEXEC_UID='1001'), redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            self.assertEqual(native.main(), 1)
+            role.assert_called_once_with(1001)
+            backend.assert_not_called()
+
+    def test_disposable_authentication_fences_survive_optimized_compilation(self):
+        source = ast.parse((REPO / 'test/network_auth_native.py').read_text())
+        main = next(node for node in source.body if isinstance(node, ast.FunctionDef) and node.name == 'main')
+        code = compile(ast.Module(body=[main], type_ignores=[]), 'native-authentication-fence', 'exec', optimize=2)
+        for changes in ({'approval': '0'}, {'euid': 1000}, {'product': 'physical desktop'}, {'uid': '0'}, {'optimize': 2}):
+            values = {'approval': '1', 'euid': 0, 'product': 'QEMU', 'uid': '1000', 'optimize': 0} | changes
+            boundary = Mock()
+            namespace = {'os': SimpleNamespace(environ={'SPARK_SHELL_DISPOSABLE_VM': values['approval'], 'SUDO_UID': values['uid']},
+                            geteuid=lambda: values['euid']),
+                         'sys': SimpleNamespace(flags=SimpleNamespace(optimize=values['optimize'])),
+                         'Path': lambda _: SimpleNamespace(read_text=lambda: values['product']),
+                         'pwd': Mock(), 'network_root': boundary}
+            exec(code, namespace)
+            with self.subTest(changes=changes), self.assertRaises(RuntimeError):
+                namespace['main']()
+            boundary.installation.assert_not_called()
 
 
 class Installation(unittest.TestCase):

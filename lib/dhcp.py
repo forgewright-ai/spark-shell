@@ -396,7 +396,7 @@ def replace_config(before, after, info, guard=lambda: None):
         Path(name).unlink(missing_ok=True)
 
 
-def rebind(device, pid, target, selected):
+def rebind(device, pid, target, selected, authorized=lambda: None):
     owner(device, pid, mutation=True)
     server, version = query('--version')
     if server != pid:
@@ -420,6 +420,7 @@ def rebind(device, pid, target, selected):
             if protocol(sock) != version:
                 raise Refused('the native network owner changed')
             # The CLI can start a daemon. Address only the existing owner.
+            authorized()
             revalidate_interface(device, target)
             revalidate_selection(device, pid, selected)
             sock.sendall(b'dhcpcd\0-n\0' + device.encode() + b'\n\0')
@@ -509,7 +510,8 @@ def restore_config(before, after, guard=lambda: None):
     raise Refused('native network settings changed; inspect them before recovery')
 
 
-def transaction(device, before, after, old, new, settings, pid, uid, target=None, selected=None, edits=None, token=None):
+def transaction(device, before, after, old, new, settings, pid, uid, target=None, selected=None, edits=None, token=None, authorized=lambda: None):
+    authorized()
     owner(device, pid, mutation=True)
     target = interface_identity(device) if target is None else target
     selected = selection_identity(device, pid) if selected is None else selected
@@ -532,10 +534,16 @@ def transaction(device, before, after, old, new, settings, pid, uid, target=None
     owner(device, pid, mutation=True)
     revalidate_interface(device, target)
     revalidate_selection(device, pid, selected)
-    replace_config(before, after, info, lambda: revalidate_selection(device, pid, selected))
+    def apply_guard():
+        authorized()
+        revalidate_selection(device, pid, selected)
+    def recovery_guard():
+        authorized()
+        revalidate_interface(device, target)
+    replace_config(before, after, info, apply_guard)
     try:
         revalidate_interface(device, target)
-        listener = rebind(device, pid, target, selected)
+        listener = rebind(device, pid, target, selected, authorized)
         await_live(device, pid, settings, after, listener)
         revalidate_interface(device, target)
     except (OSError, Refused) as exc:
@@ -544,7 +552,7 @@ def transaction(device, before, after, old, new, settings, pid, uid, target=None
         record.update(restored=False, live=False)
         try:
             revalidate_interface(device, target)
-            restore_config(before, after, lambda: revalidate_interface(device, target))
+            restore_config(before, after, recovery_guard)
             record['restored'] = True
             try:
                 # dhcpcd may have exited or restarted: take the owner again,
@@ -552,7 +560,7 @@ def transaction(device, before, after, old, new, settings, pid, uid, target=None
                 pid, _ = owner(device)
                 recovery_owner = selection_identity(device, pid)
                 revalidate_interface(device, target)
-                listener = rebind(device, pid, target, recovery_owner)
+                listener = rebind(device, pid, target, recovery_owner, authorized)
                 await_live(device, pid, section(before, device)[3], before, listener)
                 revalidate_interface(device, target)
             except (OSError, Refused) as recovery:
@@ -576,7 +584,7 @@ def transaction(device, before, after, old, new, settings, pid, uid, target=None
     return {'receipt': receipt, 'undo': token}
 
 
-def run(action, device, values, check=False, receipt=None, caller_uid=None):
+def run(action, device, values, check=False, receipt=None, caller_uid=None, authorized=lambda: None):
     if action == 'show':
         device_name(device)
         pid, _ = owner(device)
@@ -589,6 +597,7 @@ def run(action, device, values, check=False, receipt=None, caller_uid=None):
                     settings=section(text, device)[3], target=reference(device, target))
     if os.geteuid() != 0 and (not check or action == 'restore'):
         raise Refused('native dhcpcd settings require administrator permission')
+    authorized()
     uid = int(os.environ.get('SUDO_UID', os.getuid())) if caller_uid is None else caller_uid
     if type(uid) is not int or not 0 <= uid < 2**32:
         raise Refused('the native authorization caller is invalid')
@@ -628,7 +637,7 @@ def run(action, device, values, check=False, receipt=None, caller_uid=None):
                 revalidate_selection(device, pid, selected)
                 if check:
                     return {}
-                listener = rebind(device, pid, target, selected)
+                listener = rebind(device, pid, target, selected, authorized)
                 await_live(device, pid, section(before, device)[3], before, listener)
                 revalidate_interface(device, target)
                 return {'receipt': 'previous native network settings confirmed on ' + device}
@@ -661,7 +670,7 @@ def run(action, device, values, check=False, receipt=None, caller_uid=None):
                 raise Refused('finish the last native config line before editing')
             after = prefix + new + suffix
         revalidate_selection(device, pid, selected)
-        return {} if check else transaction(device, before, after, old, new, settings, pid, uid, target, selected, edits, receipt)
+        return {} if check else transaction(device, before, after, old, new, settings, pid, uid, target, selected, edits, receipt, authorized)
 
 
 if __name__ == '__main__':

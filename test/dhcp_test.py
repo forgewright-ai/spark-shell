@@ -12,7 +12,7 @@ import tempfile
 import threading
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
 import dhcp as native
@@ -358,6 +358,16 @@ class Recovery(unittest.TestCase):
         self.assertEqual(self.current, self.before)
         self.assertEqual(self.records, [])
         self.assertEqual(self.rebinds, [])
+
+    def test_revoked_administrator_role_stops_the_final_config_write(self):
+        allowed = Mock(side_effect=[None, native.Refused('administrator role was revoked')])
+        with self.assertRaisesRegex(native.Refused, 'role was revoked'):
+            native.transaction('eth0', self.before, self.after, '', self.new,
+                               self.settings, 123, 1000, authorized=allowed)
+        self.assertEqual(self.current, self.before)
+        self.assertEqual(self.rebinds, [])
+        self.assertTrue(self.records)
+        self.assertFalse(any(record['ready'] for record in self.records))
 
     def test_unsafe_replacement_retains_guarded_file_recovery_without_rebind(self):
         def rebind(*args):

@@ -134,18 +134,38 @@ for _ in range(int(sys.argv[3])):
 
 
 def main():
-    assert os.environ.get('SPARK_SHELL_DISPOSABLE_VM') == '1', 'explicit disposable VM approval required'
-    assert os.geteuid() == 0, 'run inside the disposable guest as root'
+    if sys.flags.optimize or os.environ.get('SPARK_SHELL_DISPOSABLE_VM') != '1' or os.geteuid() != 0:
+        raise RuntimeError('this proof requires unoptimized Python and explicit disposable VM root approval')
     product = Path('/sys/class/dmi/id/product_name').read_text()
-    assert any(name in product for name in ('QEMU', 'KVM', 'Standard PC')), 'this proof requires a disposable VM'
+    if not any(name in product for name in ('QEMU', 'KVM', 'Standard PC')):
+        raise RuntimeError('this proof requires a disposable VM')
     uid = int(os.environ['SUDO_UID'])
-    assert uid >= 1000
+    if uid < 1000:
+        raise RuntimeError('this proof requires an unprivileged fixture caller')
     account = pwd.getpwuid(uid)
     network_root.installation()
     interface = sys.argv[1]
     before, _ = dhcp.read_config()
     pid, _ = dhcp.owner(interface)
     target = dhcp.selection_identity(interface, pid)['device']
+    standard = pwd.getpwnam('nobody')
+    denied = subprocess.Popen([str(network_root.HELPER), '--check', 'auto', dhcp.reference(interface, dhcp.selection_identity(interface, pid))],
+                              env={'PATH': '/usr/sbin:/usr/bin:/sbin:/bin', 'LC_ALL': 'C', 'PKEXEC_UID': str(standard.pw_uid)},
+                              stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        denied.wait(timeout=10)
+        result = json.loads(denied.stdout.read(65536))
+        error = denied.stderr.read(65536)
+        assert denied.returncode != 0 and result.get('status') == 'failed'
+        assert b'requires the caller to be an administrator' in error, 'a root authentication context bypassed the caller role'
+    finally:
+        denied.stdin.close()
+        if denied.poll() is None:
+            denied.kill()
+        denied.wait()
+        denied.stdout.close()
+        denied.stderr.close()
+    print('PASS: standard native caller denied inside the privileged helper before configuration access', flush=True)
     password = secrets.token_urlsafe(32).encode()
     previous = next(line.split(':') for line in Path('/etc/shadow').read_text().splitlines()
                     if line.split(':')[0] == account.pw_name)
@@ -153,7 +173,8 @@ def main():
     created = not dhcp.STATE.exists()
     dhcp.STATE.mkdir(mode=0o700, exist_ok=True)
     info = dhcp.STATE.lstat()
-    assert stat.S_ISDIR(info.st_mode) and info.st_uid == 0 and not info.st_mode & 0o077
+    if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o077:
+        raise RuntimeError('the native fixture receipt directory is unsafe')
     record = dhcp.STATE / (token + '.json')
     # A private pending receipt for unchanged native config: preflight proves
     # caller UID and target without changing routes, DNS, addresses or secrets.
