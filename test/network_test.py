@@ -137,6 +137,7 @@ class NativeRecovery(unittest.TestCase):
             dispatched.append(pointer)
             raise subprocess.TimeoutExpired("helper", 50)
         with patch.object(network, "privileged_dhcp", side_effect=interrupted), \
+                patch('network_root.installation'), \
                 patch('dhcp.require_mutation'), \
                 self.assertRaises(network.Refused) as error:
             network.dhcpcd(self.folder, "dns", network.reference("eth0", self.target), ["192.0.2.53"])
@@ -149,6 +150,7 @@ class NativeRecovery(unittest.TestCase):
     def test_unsafe_dhcp_owner_never_creates_host_receipts_or_authentication(self):
         import dhcp
         with patch.object(dhcp, 'query', return_value=(123, '10.5.3')), \
+                patch('network_root.installation'), \
                 patch.object(network, 'privileged_dhcp') as privileged:
             for action in ('dns', 'restore'):
                 for check in (False, True):

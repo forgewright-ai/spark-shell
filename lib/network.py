@@ -719,13 +719,8 @@ def terminal_authentication():
             tty.close()
 
 
-def privileged_dhcp(options, action, device, values):
-    """Only the installed root-owned helper crosses the OS permission boundary.
-
-    Its stdin remains open until this caller exits or cancels. The helper has
-    its own deadline and watches the pipe, so an unprivileged caller need not
-    have permission to signal a process after pkexec changes its UID.
-    """
+def dhcpcd_permission_helper():
+    """Read-only permission preflight, repeated at privileged dispatch."""
     # The public CLI also runs under -I. Append its own helpers after Python's
     # standard library; privileged execution still uses only the fixed path.
     sys.path.append(str(Path(__file__).resolve().parent))
@@ -734,7 +729,17 @@ def privileged_dhcp(options, action, device, values):
         installation()
     except (OSError, ValueError) as exc:
         raise Refused('install the native network permission helper with spark-shell on desktop') from exc
-    command = [str(HELPER), *options, action, device, *values]
+    return str(HELPER)
+
+
+def privileged_dhcp(options, action, device, values):
+    """Only the installed root-owned helper crosses the OS permission boundary.
+
+    Its stdin remains open until this caller exits or cancels. The helper has
+    its own deadline and watches the pipe, so an unprivileged caller need not
+    have permission to signal a process after pkexec changes its UID.
+    """
+    command = [dhcpcd_permission_helper(), *options, action, device, *values]
     if os.geteuid() != 0:
         command = ['pkexec', '--disable-internal-agent', *command]
     with terminal_authentication():
@@ -771,6 +776,8 @@ def privileged_dhcp(options, action, device, values):
 
 def dhcpcd(folder, action, device, values, check=False):
     helper = dhcpcd_helper()
+    if action != 'show' and (not check or action == 'restore'):
+        dhcpcd_permission_helper()
     if action != 'show':
         # Refuse unsafe native builds before leaving a recovery pointer or
         # requesting administrator authentication. The root helper repeats
@@ -779,7 +786,9 @@ def dhcpcd(folder, action, device, values, check=False):
         from dhcp import require_mutation, Refused as NativeRefused
         try:
             require_mutation()
-        except (OSError, NativeRefused) as exc:
+        except OSError as exc:
+            raise Refused('the native dhcpcd service is unavailable; refresh its state', 'failed') from exc
+        except NativeRefused as exc:
             raise Refused(str(exc), 'failed') from exc
     receipt = None
     if action != "show" and not check:

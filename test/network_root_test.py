@@ -319,6 +319,8 @@ class Invocation(unittest.TestCase):
             for reason in ('missing native receipt', 'different caller UID', 'replaced native target', 'native authorization denied'):
                 result = subprocess.CompletedProcess([], 1, '{"status":"failed"}', reason)
                 with self.subTest(reason=reason), patch.object(network, 'privileged_dhcp', return_value=result) as helper, \
+                        patch.object(native, 'installation'), \
+                        patch('dhcp.query', return_value=(123, '10.3.2')), \
                         self.assertRaisesRegex(network.Refused, reason):
                     network.run(state, 'restore', token, [], check=True)
                 helper.assert_called_once_with(['--check'], 'restore', token, [])
