@@ -1,0 +1,277 @@
+#!/usr/bin/env python3
+"""Native firewall transport failures without privileged sockets or libraries."""
+import errno
+import os
+from pathlib import Path
+import struct
+import subprocess
+import signal
+import select
+import sys
+import time
+import tempfile
+import unittest
+from unittest import skipUnless
+from unittest.mock import Mock, patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
+from firewall_nft import Nft, Refused, RESTART, generation, messages, name
+from firewall import compile_policy, validate, snapshot, native_json, READ_GUARD
+
+
+def message(kind=2, sequence=10, code=0, flags=0):
+    return struct.pack('=IHHIIi', 20, kind, flags, sequence, 123, -code)
+
+
+class Socket:
+    def __init__(self, responses=(), after_send=lambda: None, error=None):
+        self.responses, self.after_send, self.error = list(responses), after_send, error
+        self.sent, self.timeouts, self.closed = [], [], False
+
+    def settimeout(self, seconds):
+        self.timeouts.append(seconds)
+
+    def sendto(self, data, destination):
+        assert self.timeouts and 0 < self.timeouts[-1] <= .1
+        if self.error:
+            raise self.error
+        self.sent.append(data)
+        self.after_send()
+        return len(data)
+
+    def recvmsg(self, limit):
+        if not self.responses:
+            raise TimeoutError()
+        value = self.responses.pop(0)
+        if isinstance(value, Exception):
+            raise value
+        return value, [], 0, (0, 0)
+
+    def close(self):
+        self.closed = True
+
+
+def client(peer, cancelled=lambda: False):
+    native = object.__new__(Nft)
+    native.socket, native.closed = peer, False
+    native.sequence, native.deadline, native.cancelled = 20, time.monotonic() + 1, cancelled
+    def begin(buffer, sequence):
+        struct.pack_into('=IHHII', buffer, 0, 16, 16, 1, sequence, 0)
+    def attribute(buffer, kind, value):
+        struct.pack_into('=I', buffer, 0, 24)
+        struct.pack_into('=HHI', buffer, 16, 8, kind, value)
+    def function(symbol, *_):
+        return attribute if symbol == 'mnl_attr_put_u32' else begin
+    native.function = function
+    return native
+
+
+class Transport(unittest.TestCase):
+    def test_success_waits_for_every_command_acknowledgement(self):
+        peer = Socket([message(sequence=11), message(sequence=10)])
+        native = client(peer)
+        native.transaction(123, [message(kind=0xa00), message(kind=0xa03, sequence=11)])
+        self.assertFalse(peer.closed)
+        self.assertFalse(peer.responses)
+        self.assertEqual(len(peer.sent), 1)
+        self.assertEqual(peer.sent[0][20:24], struct.pack('!I', 123))
+
+    def test_cancellation_before_dispatch_does_not_send(self):
+        peer = Socket()
+        with self.assertRaises(Refused) as caught:
+            client(peer, cancelled=lambda: True).transaction(1, [message(kind=0xa00)])
+        self.assertEqual(caught.exception.status, 'cancelled')
+        self.assertEqual(peer.sent, [])
+
+    def test_cancellation_after_dispatch_is_unconfirmed_and_retires_socket(self):
+        stopped = []
+        peer = Socket(after_send=lambda: stopped.append(True))
+        native = client(peer, cancelled=lambda: bool(stopped))
+        with self.assertRaises(Refused) as caught:
+            native.transaction(1, [message(kind=0xa00)])
+        self.assertEqual(caught.exception.status, 'unconfirmed')
+        self.assertEqual(len(peer.sent), 1)
+        self.assertTrue(peer.closed)
+        with self.assertRaises(Refused):
+            native.check()
+
+    def test_send_and_reply_failures_remain_unconfirmed_without_retry(self):
+        for peer in (Socket(error=OSError(errno.ENOBUFS, 'fixture')),
+                     Socket(error=TimeoutError()), Socket([OSError('fixture')]),
+                     Socket([message(sequence=99)])):
+            with self.subTest(peer=peer), self.assertRaises(Refused) as caught:
+                client(peer).transaction(1, [message(kind=0xa00)])
+            self.assertEqual(caught.exception.status, 'unconfirmed')
+            self.assertTrue(peer.closed)
+            self.assertLessEqual(len(peer.sent), 1)
+
+    def test_rejected_batch_with_queued_acks_cannot_be_reused(self):
+        for code in (errno.EEXIST, RESTART, errno.ENOENT, errno.EPERM):
+            peer = Socket([message(code=code), message(sequence=11)])
+            native = client(peer)
+            with self.subTest(code=code), self.assertRaises(Refused) as caught:
+                native.transaction(1, [message(kind=0xa00), message(kind=0xa03, sequence=11)])
+            self.assertEqual(caught.exception.status, 'failed')
+            self.assertTrue(peer.closed)
+            self.assertEqual(len(peer.responses), 1)
+            with self.assertRaises(Refused):
+                native.check()
+
+    def test_missing_ack_expires_without_another_dispatch(self):
+        peer = Socket()
+        native = client(peer)
+        native.deadline = time.monotonic() + .01
+        with self.assertRaises(Refused) as caught:
+            native.transaction(1, [message(kind=0xa00)])
+        self.assertEqual(caught.exception.status, 'unconfirmed')
+        self.assertEqual(len(peer.sent), 1)
+        self.assertTrue(peer.closed)
+
+    def test_oversize_batches_are_refused_before_dispatch(self):
+        for commands in ([], [message()] * 257, [b'x' * 65537]):
+            peer = Socket()
+            with self.subTest(count=len(commands)), self.assertRaises(Refused):
+                client(peer).transaction(1, commands)
+            self.assertEqual(peer.sent, [])
+
+    def test_zero_missing_or_truncated_generation_cannot_disable_guard(self):
+        for value in (0, -1, 2**32, True, 1.0, None, '1'):
+            with self.subTest(value=value), self.assertRaises(Refused):
+                generation(value)
+        self.assertEqual(generation(2**32 - 1), 2**32 - 1)
+
+    def test_incomplete_datagrams_and_interrupted_dumps_are_refused(self):
+        for data in (b'\0', message()[:-1], message(flags=0x10), message() + b'\0'):
+            with self.subTest(data=data), self.assertRaises(Refused):
+                messages(data)
+        self.assertEqual(len(messages(message() + message(sequence=11))), 2)
+
+    def test_untrusted_object_names_and_rule_fields_are_refused_before_native_calls(self):
+        native = object.__new__(Nft)
+        for value in ('other_table', '../input', 'input; flush ruleset', 'c_' + 'a' * 31, 'input\0'):
+            with self.subTest(value=value), self.assertRaises(Refused):
+                name(value)
+        for options in ({'verdict': 'jump'}, {'protocol': 'exec'}, {'port': 0}, {'port': True},
+                        {'port': 65536}, {'port': 443, 'protocol': 'icmp'},
+                        {'interface': '*'}, {'interface': 'eth0\n'}, {'direction': 'forward'}):
+            with self.subTest(options=options), self.assertRaises(Refused):
+                native.filter('c_' + 'a' * 32, **({'verdict': 'accept', 'protocol': 'tcp'} | options))
+
+
+class Policy(unittest.TestCase):
+    def setUp(self):
+        self.policy = {'enabled': True, 'inbound': 'drop', 'outbound': 'accept', 'rules': [
+            {'id': 'a' * 32, 'direction': 'input', 'verdict': 'accept', 'protocol': 'tcp',
+             'port': 443, 'interface': 'eth0'}]}
+
+    def test_complete_policy_is_validated_before_any_native_allocation(self):
+        for change in ({'port': True}, {'protocol': 'udp; flush ruleset'}, {'direction': 'forward'},
+                       {'interface': 'eth0\n'}, {'id': 'a' * 32}, {'unknown': 1}):
+            policy = {**self.policy, 'rules': [*self.policy['rules'], self.policy['rules'][0] | {'id': 'b' * 32} | change]}
+            native = Mock()
+            with self.subTest(change=change), self.assertRaises(Refused):
+                compile_policy(native, 'c' * 32, policy)
+            self.assertEqual(native.mock_calls, [])
+
+    def test_validation_keeps_a_private_copy_of_the_complete_plan(self):
+        before = validate(self.policy)
+        self.policy['rules'][0]['port'] = 22
+        self.assertEqual(before['rules'][0]['port'], 443)
+        self.assertEqual(self.policy['rules'][0]['port'], 22)
+
+    def test_policy_limits_and_default_choices_are_explicit(self):
+        for change in ({'enabled': 1}, {'inbound': 'allow'}, {'outbound': None},
+                       {'extra': 'setting'}, {'rules': self.policy['rules'] * 129}):
+            with self.subTest(change=change), self.assertRaises(Refused):
+                validate(self.policy | change)
+
+
+class Discovery(unittest.TestCase):
+    def test_inventory_has_no_caller_controlled_command_or_path(self):
+        for args in (['ruleset'], ['table', 'inet', 'foreign'], ['-f', '/etc/nftables.conf'], ['tables', 'extra']):
+            with self.subTest(args=args), patch('firewall.subprocess.Popen') as process, self.assertRaises(Refused):
+                native_json(Mock(), args)
+            process.assert_not_called()
+
+    def read(self, handle=1, other=False, expires=1000, present=True, cookie=1, generations=(1, 1)):
+        native = Mock()
+        native.socket.getsockopt.return_value = struct.pack('=Q', cookie)
+        native.generation.side_effect = generations
+        table = {'family': 'inet', 'name': 'spark_shell', 'handle': handle}
+        objects = [{'table': table}, {'set': {'family': 'inet', 'table': 'spark_shell', 'name': 'trial',
+            'elem': [{'elem': {'val': 1, 'timeout': 10000, 'expires': expires}}] if present else []}}]
+        tables = [{'table': table}] + ([{'table': {'family': 'inet', 'name': 'foreign', 'handle': 7}}] if other else [])
+        with patch('firewall.native_json', side_effect=[tables, objects, []]), \
+                patch('firewall.Path.read_text', return_value='11111111-1111-1111-1111-111111111111'):
+            return snapshot(native)
+
+    def test_target_survives_unrelated_edits_and_timer_countdown_but_not_expiry(self):
+        before = self.read()['fingerprint']
+        self.assertEqual(before, self.read(other=True, generations=(2, 2))['fingerprint'])
+        self.assertEqual(before, self.read(expires=10)['fingerprint'])
+        self.assertNotEqual(before, self.read(present=False)['fingerprint'])
+        self.assertNotEqual(before, self.read(handle=2)['fingerprint'])
+        self.assertNotEqual(before, self.read(cookie=2)['fingerprint'])
+
+    def test_interrupted_discovery_or_missing_namespace_identity_is_refused(self):
+        for changes in ({'generations': (1, 2)}, {'cookie': 0}):
+            with self.subTest(changes=changes), self.assertRaises(Refused):
+                self.read(**changes)
+
+
+@skipUnless(sys.platform.startswith('linux'), 'native reader lifetime uses Linux prctl')
+class ReaderLifetime(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.path = Path(self.folder.name)
+        self.worker = self.path / 'reader'
+        self.worker.write_text('#!' + sys.executable + '\nimport os,time\n'
+            'open(' + repr(str(self.path / 'pid')) + ',"w").write(str(os.getpid()))\ntime.sleep(30)\n')
+        self.worker.chmod(0o700)
+
+    def test_reader_deadline_survives_exec(self):
+        child = subprocess.Popen([sys.executable, '-B', '-I', '-c', READ_GUARD,
+            str(os.getpid()), str(self.worker)], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            self.assertEqual(child.wait(timeout=8), -signal.SIGALRM)
+        finally:
+            if child.poll() is None:
+                child.kill()
+            child.wait()
+
+    def test_reader_cannot_survive_its_requester(self):
+        script = ('import os,subprocess,sys,time; '
+            'child=subprocess.Popen([sys.executable,"-B","-I","-c",sys.argv[1],str(os.getpid()),sys.argv[2]]); '
+            'time.sleep(30)')
+        parent = subprocess.Popen([sys.executable, '-B', '-I', '-c', script, READ_GUARD, str(self.worker)],
+            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        pidfd = None
+        try:
+            end = time.monotonic() + 3
+            while time.monotonic() < end:
+                try:
+                    pid = int((self.path / 'pid').read_text())
+                    break
+                except (FileNotFoundError, ValueError):
+                    time.sleep(.01)
+            else:
+                self.fail('the native reader did not start')
+            pidfd = os.pidfd_open(pid)
+            parent.kill()
+            parent.wait()
+            self.assertTrue(select.select([pidfd], [], [], 2)[0], 'the native reader survived its requesting process')
+        finally:
+            if parent.poll() is None:
+                parent.kill()
+            parent.wait()
+            if pidfd is not None:
+                try:
+                    signal.pidfd_send_signal(pidfd, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                os.close(pidfd)
+
+
+if __name__ == '__main__':
+    unittest.main()

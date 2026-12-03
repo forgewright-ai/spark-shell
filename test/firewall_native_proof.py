@@ -1,0 +1,335 @@
+#!/usr/bin/env python3
+"""Native nftables transactions and traffic in an isolated network namespace.
+
+No host policy is read or changed. Requires installed nftables, libnftnl,
+libmnl, iproute2 and bubblewrap. These are simulated native results.
+"""
+import json
+import os
+from pathlib import Path
+import socket
+import select
+import signal
+import subprocess
+import sys
+import time
+
+REPO = Path(__file__).resolve().parents[1]
+
+
+def nonloopback(Nft, compile_policy, input_handle, output_handle):
+    def run(*args):
+        subprocess.run(args, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, check=True, timeout=3)
+    run('ip', 'netns', 'add', 'firewall-peer')
+    run('ip', 'link', 'add', 'arc-client', 'type', 'veth', 'peer', 'name', 'arc-peer')
+    run('ip', 'link', 'set', 'arc-peer', 'netns', 'firewall-peer')
+    run('ip', 'address', 'add', '198.18.0.1/24', 'dev', 'arc-client')
+    run('ip', '-6', 'address', 'add', '2001:db8:1::1/64', 'dev', 'arc-client', 'nodad')
+    run('ip', 'link', 'set', 'arc-client', 'up')
+    run('ip', '-n', 'firewall-peer', 'address', 'add', '198.18.0.2/24', 'dev', 'arc-peer')
+    run('ip', '-n', 'firewall-peer', '-6', 'address', 'add', '2001:db8:1::2/64', 'dev', 'arc-peer', 'nodad')
+    run('ip', '-n', 'firewall-peer', 'link', 'set', 'arc-peer', 'up')
+    base = {'enabled': True, 'inbound': 'drop', 'outbound': 'accept', 'rules': []}
+
+    def apply(revision, policy):
+        native = Nft()
+        try:
+            commands = compile_policy(native, revision, policy)
+            commands += [native.dispatch('input', 'c_' + revision + '_i', handle=input_handle),
+                         native.dispatch('output', 'c_' + revision + '_o', handle=output_handle)]
+            native.transaction(native.generation(), commands)
+        finally:
+            native.close()
+
+    sender = ('import socket,sys; family,source,destination,port,target=sys.argv[1:]; '
+              's=socket.socket(int(family),socket.SOCK_DGRAM); '
+              's.bind((source,int(port))); s.sendto(b"fixture",(destination,int(target))); s.close()')
+    echo = ('import socket,sys; family,source=sys.argv[1:]; '
+            's=socket.socket(int(family),socket.SOCK_DGRAM); s.settimeout(5); '
+            's.bind((source,39004)); print("ready",flush=True)\n'
+            'for _ in range(2):\n data,peer=s.recvfrom(32); s.sendto(data,peer)\n')
+    dhcp = ('import socket,sys; family,source,port=sys.argv[1:]; '
+            's=socket.socket(int(family),socket.SOCK_DGRAM); s.settimeout(.8); '
+            's.bind((source,int(port))); print("ready",flush=True)\n'
+            'try:\n data,peer=s.recvfrom(32); s.sendto(data,peer); print("received",flush=True)\n'
+            'except TimeoutError:\n print("none",flush=True)\n')
+    for index, (family, address, peer, server_port, client_port) in enumerate((
+            (socket.AF_INET, '198.18.0.1', '198.18.0.2', 67, 68),
+            (socket.AF_INET6, '2001:db8:1::1', '2001:db8:1::2', 547, 546))):
+        apply(format(100 + index * 2, '032x'), base)
+        for source, target, allowed in ((server_port, client_port, True),
+                                         (39003, client_port, False), (server_port, 39002, False),
+                                         (39003, 39002, False)):
+            with socket.socket(family, socket.SOCK_DGRAM) as receiver:
+                receiver.settimeout(.4)
+                receiver.bind((address, target))
+                run('ip', 'netns', 'exec', 'firewall-peer', 'python3', '-I', '-c', sender,
+                    str(family), peer, address, str(source), str(target))
+                try:
+                    received = receiver.recv(32) == b'fixture'
+                except TimeoutError:
+                    received = False
+                assert received == allowed, 'new non-loopback packet did not match the selected default'
+        # A fresh peer address avoids reusing an established DHCP tuple from
+        # the inbound proof. Drop-default output must allow only the port pair.
+        alternate = '198.18.0.3' if family == socket.AF_INET else '2001:db8:1::3'
+        options = ['-6'] if family == socket.AF_INET6 else []
+        run('ip', '-n', 'firewall-peer', *options, 'address', 'add',
+            alternate + ('/24' if family == socket.AF_INET else '/64'), 'dev', 'arc-peer',
+            *(['nodad'] if family == socket.AF_INET6 else []))
+        apply(format(200 + index, '032x'), base | {'outbound': 'drop'})
+        for source, destination, allowed in ((client_port, server_port, True),
+                                             (client_port + 10, server_port, False),
+                                             (client_port, server_port + 10, False)):
+            child = subprocess.Popen(['ip', 'netns', 'exec', 'firewall-peer', 'python3', '-I', '-c',
+                dhcp, str(family), alternate, str(destination)], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+            try:
+                assert select.select([child.stdout], [], [], 3)[0] and child.stdout.readline() == b'ready\n'
+                with socket.socket(family, socket.SOCK_DGRAM) as connection:
+                    connection.settimeout(.4)
+                    connection.bind((address, source))
+                    try:
+                        connection.sendto(b'fixture', (alternate, destination))
+                        received = connection.recv(32) == b'fixture'
+                    except (TimeoutError, PermissionError):
+                        received = False
+                    assert received == allowed, 'outbound DHCP did not match its exact port pair'
+                assert child.wait(timeout=2) == 0
+                assert child.stdout.read() == (b'received\n' if allowed else b'none\n')
+            finally:
+                if child.poll() is None:
+                    child.kill()
+                child.wait()
+                child.stdout.close()
+        apply(format(300 + index, '032x'), base)
+        child = subprocess.Popen(['ip', 'netns', 'exec', 'firewall-peer', 'python3', '-I', '-c', echo, str(family), peer],
+                                 stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        try:
+            assert select.select([child.stdout], [], [], 3)[0] and child.stdout.readline() == b'ready\n'
+            with socket.socket(family, socket.SOCK_DGRAM) as connection:
+                connection.settimeout(.4)
+                connection.bind((address, 39005))
+                connection.sendto(b'first', (peer, 39004))
+                assert connection.recv(32) == b'first', 'established non-loopback reply was dropped'
+                drop = {'id': 'a' * 32, 'direction': 'input', 'verdict': 'drop', 'protocol': 'udp',
+                        'port': 39005, 'interface': 'arc-client'}
+                apply(format(101 + index * 2, '032x'), base | {'rules': [drop]})
+                connection.sendto(b'second', (peer, 39004))
+                try:
+                    connection.recv(32)
+                    raise AssertionError('an established connection bypassed its explicit drop')
+                except TimeoutError:
+                    pass
+            assert child.wait(timeout=3) == 0, 'the native peer did not send both replies'
+        finally:
+            if child.poll() is None:
+                child.kill()
+            child.wait()
+            child.stdout.close()
+
+
+def inside(parent_net, parent_pid):
+    if (sys.flags.optimize or str(Path(__file__)) != '/tmp/repo/test/firewall_native_proof.py'
+            or os.readlink('/proc/self/ns/net') == parent_net
+            or os.readlink('/proc/self/ns/pid') == parent_pid
+            or Path('/proc/1/comm').read_text().strip() != 'bwrap'
+            or len(Path('/proc/self/uid_map').read_text().split()) != 3
+            or Path('/proc/self/uid_map').read_text().split()[0::2] != ['0', '1']
+            or int(Path('/proc/self/uid_map').read_text().split()[1]) <= 0
+            or not any(' /tmp ' in line and ' - tmpfs ' in line
+                       for line in Path('/proc/self/mountinfo').read_text().splitlines())):
+        raise RuntimeError('the firewall proof requires its private namespaces')
+    sys.path.insert(0, str(REPO / 'lib'))
+    from firewall_nft import Nft, Refused
+    from firewall import compile_policy, snapshot
+
+    def nft(script):
+        return subprocess.run(['nft', '-f', '-'], input=script, text=True,
+                              capture_output=True, check=True, timeout=3)
+
+    def listed(*args):
+        return json.loads(subprocess.check_output(['nft', '-j', '-a', 'list', *args], timeout=3))['nftables']
+
+    def handle():
+        return next(v['table']['handle'] for v in listed('table', 'inet', 'spark_shell') if 'table' in v)
+
+    def refused(client, expected, commands, reason):
+        try:
+            client.transaction(expected, commands)
+        except Refused as error:
+            if str(error) != reason:
+                raise
+        else:
+            raise AssertionError('an invalid native transaction was accepted')
+        finally:
+            client.close()
+
+    client = Nft()
+    initial = snapshot(client)
+    assert initial['table'] is None and initial['objects'] == []
+    before = client.generation()
+    client.transaction(before, [client.create_table()])
+    assert client.generation() != before
+    selected, before = handle(), client.generation()
+    selected_snapshot = snapshot(client)
+    assert selected_snapshot['table']['handle'] == selected
+    nft('create table inet unrelated')
+    external_snapshot = snapshot(client)
+    assert external_snapshot['fingerprint'] == selected_snapshot['fingerprint']
+    assert len(external_snapshot['other_tables']) == 1
+    foreign = listed('table', 'inet', 'unrelated')
+    refused(client, before, [client.delete_table(selected)],
+            'native firewall policy changed; refresh the selected target')
+    assert handle() == selected
+    client = Nft()
+    before = client.generation()
+    nft('delete table inet spark_shell\ncreate table inet spark_shell')
+    replacement = handle()
+    assert replacement != selected
+    assert snapshot(client)['fingerprint'] != selected_snapshot['fingerprint']
+    refused(client, before, [client.delete_table(selected)],
+            'native firewall policy changed; refresh the selected target')
+    assert handle() == replacement
+    client = Nft()
+    refused(client, client.generation(), [client.delete_table(selected)],
+            'the selected native firewall object expired or disappeared')
+    assert handle() == replacement
+
+    subprocess.run(['ip', 'link', 'set', 'lo', 'up'], check=True, timeout=3)
+    old, candidate, selector = 'c_' + '1' * 32, 'c_' + '2' * 32, 's_' + '3' * 32
+    client = Nft()
+    commands = [client.chain(old), client.chain(candidate), client.selector(selector),
+                client.filter(old, 'accept'),
+                client.filter(candidate, 'drop', 'udp', 39001, 'lo'),
+                client.filter(candidate, 'accept'), client.chain('input'),
+                client.dispatch('input', candidate, selector), client.dispatch('input', old)]
+    client.transaction(client.generation(), commands)
+    client.close()
+
+    def traffic(family, port=39001, kind=socket.SOCK_DGRAM):
+        address = '127.0.0.1' if family == socket.AF_INET else '::1'
+        with socket.socket(family, kind) as receiver, socket.socket(family, kind) as sender:
+            receiver.settimeout(.15)
+            sender.settimeout(.15)
+            receiver.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            receiver.bind((address, port))
+            try:
+                if kind == socket.SOCK_STREAM:
+                    receiver.listen(1)
+                    sender.connect((address, port))
+                    connected, _ = receiver.accept()
+                    connected.close()
+                    return True
+                sender.sendto(b'fixture', (address, port))
+                return receiver.recv(32) == b'fixture'
+            except TimeoutError:
+                return False
+
+    families = (socket.AF_INET, socket.AF_INET6)
+    assert all(traffic(family) for family in families), 'the prior policy did not pass traffic'
+    read, write = os.pipe()
+    worker = os.fork()
+    if worker == 0:
+        os.close(read)
+        try:
+            client = Nft()
+            client.transaction(client.generation(), [client.selector_element(selector, 1500)])
+            os.write(write, b'ready')
+            time.sleep(30)
+        finally:
+            os._exit(1)
+    os.close(write)
+    try:
+        assert select.select([read], [], [], 3)[0] and os.read(read, 5) == b'ready', 'trial worker did not start'
+        assert not any(traffic(family) for family in families), 'the candidate did not filter both families'
+        assert all(traffic(family, 39002) for family in families), 'another port was filtered'
+        assert all(traffic(family, kind=socket.SOCK_STREAM) for family in families), 'another protocol was filtered'
+    finally:
+        os.close(read)
+        os.kill(worker, signal.SIGKILL)
+        _, ended = os.waitpid(worker, 0)
+        assert os.WIFSIGNALED(ended) and os.WTERMSIG(ended) == signal.SIGKILL, 'the worker did not end through SIGKILL'
+    time.sleep(1.7)
+    assert all(traffic(family) for family in families), 'kernel expiry did not restore traffic'
+    rules = [v['rule'] for v in listed('chain', 'inet', 'spark_shell', 'input') if 'rule' in v]
+    permanent = rules[-1]['handle']
+    client = Nft()
+    refused(client, client.generation(), [client.selector_element(selector),
+        client.dispatch('input', candidate, handle=permanent)],
+        'the selected native firewall object expired or disappeared')
+    assert all(traffic(family) for family in families), 'an expired trial changed permanent policy'
+    client = Nft()
+    client.transaction(client.generation(), [client.selector_element(selector, 10000)])
+    client.transaction(client.generation(), [client.selector_element(selector),
+        client.dispatch('input', candidate, handle=permanent)])
+    client.close()
+    assert not any(traffic(family) for family in families), 'confirmed candidate did not remain active'
+    client = Nft()
+    client.transaction(client.generation(), [client.dispatch('input', old, handle=permanent)])
+    client.close()
+    assert all(traffic(family) for family in families), 'the prior chain could not be restored'
+    outbound = 'c_' + '4' * 32
+    client = Nft()
+    client.transaction(client.generation(), [client.chain(outbound),
+        client.filter(outbound, 'drop', 'tcp', 39001, 'lo', 'output'),
+        client.filter(outbound, 'accept'), client.chain('output'), client.dispatch('output', outbound)])
+    client.close()
+    assert not any(traffic(family, kind=socket.SOCK_STREAM) for family in families), 'outbound TCP was not filtered'
+    assert all(traffic(family) for family in families), 'outbound TCP filtered UDP'
+    for chain, expected in ((candidate, 'iifname'), (outbound, 'oifname')):
+        predicate = next(v['rule']['expr'] for v in listed('chain', 'inet', 'spark_shell', chain) if 'rule' in v)
+        assert any(value.get('match', {}).get('left') == {'meta': {'key': expected}} for value in predicate), 'native interface direction differs'
+    # Compile the largest supported policy and prove a nonmatching interface
+    # cannot filter loopback traffic, even for otherwise matching predicates.
+    revision = '6' * 32
+    policy = {'enabled': True, 'inbound': 'drop', 'outbound': 'drop', 'rules': [
+        {'id': format(index, '032x'), 'direction': 'input' if index % 2 == 0 else 'output',
+         'verdict': 'drop', 'protocol': 'udp' if index % 2 == 0 else 'tcp', 'port': 39001,
+         'interface': 'unused' + str(index)} for index in range(128)]}
+    output_handle = next(v['rule']['handle'] for v in listed('chain', 'inet', 'spark_shell', 'output') if 'rule' in v)
+    client = Nft()
+    commands = compile_policy(client, revision, policy)
+    commands += [client.dispatch('input', 'c_' + revision + '_i', handle=permanent),
+                 client.dispatch('output', 'c_' + revision + '_o', handle=output_handle)]
+    client.transaction(client.generation(), commands)
+    client.close()
+    assert all(traffic(family) for family in families), 'a nonmatching interface filtered UDP'
+    assert all(traffic(family, kind=socket.SOCK_STREAM) for family in families), 'a nonmatching interface filtered TCP'
+    bulk = 'c_' + '5' * 32
+    client = Nft()
+    commands = [client.chain(bulk)] + [client.filter(bulk, 'accept') for _ in range(255)]
+    client.transaction(client.generation(), commands)
+    client.close()
+    assert len([v for v in listed('chain', 'inet', 'spark_shell', bulk) if 'rule' in v]) == 255
+    nonloopback(Nft, compile_policy, permanent, output_handle)
+    assert listed('table', 'inet', 'unrelated') == foreign, 'unrelated native policy changed'
+    print(json.dumps({'result': 'passed', 'simulated_native': True, 'checks': [
+        'full native generation', 'unrelated concurrent edit refusal', 'table replacement refusal',
+        'exact-handle deletion refusal', 'compiled interface/protocol/port rule',
+        'IPv4 and IPv6 candidate traffic', 'kernel expiry recovery after worker SIGKILL',
+        'expired confirmation atomic refusal', 'live confirmation', 'prior chain restoration',
+        'outbound TCP and protocol isolation', 'nonmatching interfaces preserved',
+        'complete maximum policy and command batch',
+        'non-loopback new traffic denied', 'DHCP client reply ports and source ports',
+        'established replies allowed', 'explicit drops override established traffic',
+        'unrelated native policy preservation']}))
+
+
+def main():
+    if len(sys.argv) == 4 and sys.argv[1] == '--inside':
+        inside(sys.argv[2], sys.argv[3])
+        return 0
+    if sys.argv[1:]:
+        raise ValueError('run the isolated native firewall proof without arguments')
+    command = ['bwrap', '--unshare-all', '--uid', '0', '--gid', '0', '--cap-add', 'CAP_NET_ADMIN',
+        '--cap-add', 'CAP_SYS_ADMIN', '--cap-add', 'CAP_NET_BIND_SERVICE',
+        '--die-with-parent', '--ro-bind', '/', '/', '--tmpfs', '/run', '--tmpfs', '/tmp',
+        '--proc', '/proc', '--dev', '/dev', '--ro-bind', str(REPO), '/tmp/repo',
+        '--setenv', 'PATH', os.environ['PATH'] + ':/usr/sbin:/sbin',
+        '--', 'python3', '-B', '-I', '/tmp/repo/test/firewall_native_proof.py', '--inside',
+        os.readlink('/proc/self/ns/net'), os.readlink('/proc/self/ns/pid')]
+    return subprocess.run(command, timeout=40).returncode
+
+
+if __name__ == '__main__':
+    sys.exit(main())
