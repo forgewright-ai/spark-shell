@@ -14,14 +14,14 @@ network_permission_safe() {   # inspect metadata as the caller before any root w
 }
 network_permission_owned() {   # an absent destination or exactly the installed bytes, on a safe native path
     network_permission_safe "$ROOT/$1" || return 1
-    _npo=$(cat "$STATE_DIR/network.helper/${1##*/}" 2>/dev/null) || _npo=absent
+    _npo=$(cat "$STATE_DIR/${2:-network}.helper/${1##*/}" 2>/dev/null) || _npo=absent
     _npo_native=absent
     [ -e "$ROOT/$1" ] || return 0
     _npo_native=$(sha256_of "$ROOT/$1") || return 1
     [ "$_npo_native" != "$_npo" ] || return 0
     # An intent precedes the root write. Retry/removal may recognize only its
     # exact before/after bytes, with the original or completed receipt intact.
-    _npo_intent=$STATE_DIR/network.helper/${1##*/}.intent
+    _npo_intent=$STATE_DIR/${2:-network}.helper/${1##*/}.intent
     [ -f "$_npo_intent" ] && [ "$(wc -l < "$_npo_intent" | tr -d ' ')" = 1 ] || return 1
     read -r _npo_old _npo_before _npo_after _npo_extra < "$_npo_intent" || return 1
     [ -z "$_npo_extra" ] || return 1
@@ -35,61 +35,85 @@ network_permission_owned() {   # an absent destination or exactly the installed 
         { [ "$_npo_native" = "$_npo_before" ] || [ "$_npo_native" = "$_npo_after" ]; }
 }
 network_permission_directories() {   # explicit modes for new fixed paths; never chmod a native directory
-    for _np_dir in '' usr usr/libexec usr/libexec/spark-shell usr/libexec/spark-shell/network usr/share usr/share/polkit-1 usr/share/polkit-1/actions; do
+    case ${1:-network} in network) _np_dirs='' ;; firewall) _np_dirs='var var/lib var/lib/spark-shell' ;; *) return 1 ;; esac
+    for _np_dir in '' usr usr/libexec usr/libexec/spark-shell usr/libexec/spark-shell/${1:-network} usr/share usr/share/polkit-1 usr/share/polkit-1/actions $_np_dirs; do
         network_permission_safe "$ROOT/$_np_dir/.spark-shell-network-directory" || return 1
         [ -d "$ROOT/$_np_dir" ] || root_do mkdir -m 0755 "$ROOT/$_np_dir" || return 1
         network_permission_safe "$ROOT/$_np_dir/.spark-shell-network-directory" || return 1
     done
 }
-network_permissions_apply() {   # the fixed native helper, only where dhcpcd is installed
-    [ "$OS" = Linux ] && command -v dhcpcd >/dev/null 2>&1 || return 0
-    command -v pkexec >/dev/null 2>&1 || { row todo network 'native network changes need polkit and pkexec'; return 0; }
-    network_permission_files > "$TMP/network.permissions"
+native_permissions_apply() {   # install one of the two fixed native helper sets
+    case $1 in network|firewall) _np_domain=$1 ;; *) return 1 ;; esac
+    command -v pkexec >/dev/null 2>&1 || { row todo "$_np_domain" "native $_np_domain operations need polkit and pkexec"; return 0; }
+    "${_np_domain}_permission_files" > "$TMP/$_np_domain.permissions"
     _np_change=''
     while read -r _np_src _np_dst; do
-        if ! network_permission_owned "$_np_dst"; then
-            row todo network "the native helper or policy changed; it is preserved (/$_np_dst)"; return 0
+        if ! network_permission_owned "$_np_dst" "$_np_domain"; then
+            row todo "$_np_domain" "the native helper or policy changed; it is preserved (/$_np_dst)"; return 0
         fi
         [ -e "$ROOT/$_np_dst" ] && [ "$(sha256_of "$ROOT/$_np_dst")" = "$(sha256_of "$REPO/$_np_src")" ] || _np_change=1
-        [ ! -f "$STATE_DIR/network.helper/${_np_dst##*/}.intent" ] || _np_change=1
-    done < "$TMP/network.permissions"
-    [ -n "$_np_change" ] || { ok network 'native network changes use administrator authentication'; return 0; }
-    need network 'install the fixed native network helper and polkit policy (sudo)' && seat_root on 'the network helper' || return 0
-    network_permission_directories || { row todo network 'the native helper directories need administrator review; existing permissions are preserved'; return 1; }
-    mkdir_private "$STATE_DIR/network.helper"
+        [ ! -f "$STATE_DIR/$_np_domain.helper/${_np_dst##*/}.intent" ] || _np_change=1
+    done < "$TMP/$_np_domain.permissions"
+    [ -n "$_np_change" ] || { ok "$_np_domain" "native $_np_domain changes use administrator authentication"; return 0; }
+    need "$_np_domain" "install the fixed native $_np_domain helper and polkit policy (sudo)" && seat_root on "the $_np_domain helper" || return 0
+    network_permission_directories "$_np_domain" || { row todo "$_np_domain" 'the native helper directories need administrator review; existing permissions are preserved'; return 1; }
+    mkdir_private "$STATE_DIR/$_np_domain.helper"
     while read -r _np_src _np_dst; do
-        network_permission_owned "$_np_dst" || { row todo network "the native helper or policy changed during installation; it is preserved (/$_np_dst)"; return 0; }
+        network_permission_owned "$_np_dst" "$_np_domain" || { row todo "$_np_domain" "the native helper or policy changed during installation; it is preserved (/$_np_dst)"; return 0; }
         _np_before=$_npo_native; _np_old=$_npo
         _np_sha=$(sha256_of "$REPO/$_np_src"); _np_mode=0644
-        case $_np_dst in */network_root.py) _np_mode=0755 ;; esac
-        _np_record=$STATE_DIR/network.helper/${_np_dst##*/}
+        case $_np_dst in */network/network_root.py|*/firewall/firewall_root.py) _np_mode=0755 ;; esac
+        _np_record=$STATE_DIR/$_np_domain.helper/${_np_dst##*/}
         # Bind the intent to the bytes and receipt already proved owned.
         # A later arbitrary hash must never become an accepted "before".
-        network_permission_owned "$_np_dst" && [ "$_npo_native" = "$_np_before" ] && [ "$_npo" = "$_np_old" ] \
-            || { row todo network "the native helper changed before installation; it is preserved (/$_np_dst)"; return 0; }
+        network_permission_owned "$_np_dst" "$_np_domain" && [ "$_npo_native" = "$_np_before" ] && [ "$_npo" = "$_np_old" ] \
+            || { row todo "$_np_domain" "the native helper changed before installation; it is preserved (/$_np_dst)"; return 0; }
         printf '%s %s %s\n' "$_np_old" "$_np_before" "$_np_sha" > "$_np_record.intent.new"
         mv "$_np_record.intent.new" "$_np_record.intent"
-        network_permission_owned "$_np_dst" && [ "$_npo_native" = "$_np_before" ] \
-            || { row todo network "the native helper changed before installation; it is preserved (/$_np_dst)"; return 0; }
+        network_permission_owned "$_np_dst" "$_np_domain" && [ "$_npo_native" = "$_np_before" ] \
+            || { row todo "$_np_domain" "the native helper changed before installation; it is preserved (/$_np_dst)"; return 0; }
         root_swap "$REPO/$_np_src" "$ROOT/$_np_dst" "$_np_mode" "$_np_sha" || return 1
-        printf '%s\n' "$_np_sha" > "$STATE_DIR/network.helper/${_np_dst##*/}.new"
-        mv "$STATE_DIR/network.helper/${_np_dst##*/}.new" "$STATE_DIR/network.helper/${_np_dst##*/}"
+        printf '%s\n' "$_np_sha" > "$STATE_DIR/$_np_domain.helper/${_np_dst##*/}.new"
+        mv "$STATE_DIR/$_np_domain.helper/${_np_dst##*/}.new" "$STATE_DIR/$_np_domain.helper/${_np_dst##*/}"
         rm -f "$_np_record.intent"
-    done < "$TMP/network.permissions"
-    ok network 'native network changes require a fresh administrator authorization'
+    done < "$TMP/$_np_domain.permissions"
+    ok "$_np_domain" "native $_np_domain changes require a fresh administrator authorization"
 }
-network_permissions_off() {   # remove only recorded files whose native contents still match
-    [ -d "$STATE_DIR/network.helper" ] || return 0
-    need network 'remove the native network helper and policy as installed (sudo)' && seat_root off 'the network helper' || return 0
-    network_permission_files > "$TMP/network.permissions"
+native_permissions_off() {   # remove only recorded files whose native contents still match
+    case $1 in network|firewall) _np_domain=$1 ;; *) return 1 ;; esac
+    [ -d "$STATE_DIR/$_np_domain.helper" ] || return 0
+    need "$_np_domain" "remove the native $_np_domain helper and policy as installed (sudo)" && seat_root off "the $_np_domain helper" || return 0
+    "${_np_domain}_permission_files" > "$TMP/$_np_domain.permissions"
     while read -r _np_src _np_dst; do
-        [ -f "$STATE_DIR/network.helper/${_np_dst##*/}" ] || [ -f "$STATE_DIR/network.helper/${_np_dst##*/}.intent" ] || continue
-        if ! network_permission_owned "$_np_dst"; then
-            row todo network "the native helper or policy changed; it is preserved (/$_np_dst)"; continue
+        [ -f "$STATE_DIR/$_np_domain.helper/${_np_dst##*/}" ] || [ -f "$STATE_DIR/$_np_domain.helper/${_np_dst##*/}.intent" ] || continue
+        if ! network_permission_owned "$_np_dst" "$_np_domain"; then
+            row todo "$_np_domain" "the native helper or policy changed; it is preserved (/$_np_dst)"; continue
         fi
-        if root_do rm -f "$ROOT/$_np_dst"; then rm -f "$STATE_DIR/network.helper/${_np_dst##*/}" "$STATE_DIR/network.helper/${_np_dst##*/}.intent"
-        else row todo network "/$_np_dst stays -- spark-shell off desktop again"; fi
-    done < "$TMP/network.permissions"
+        if root_do rm -f "$ROOT/$_np_dst"; then rm -f "$STATE_DIR/$_np_domain.helper/${_np_dst##*/}" "$STATE_DIR/$_np_domain.helper/${_np_dst##*/}.intent"
+        else row todo "$_np_domain" "/$_np_dst stays -- spark-shell off desktop again"; fi
+    done < "$TMP/$_np_domain.permissions"
+}
+network_permissions_apply() {
+    [ "$OS" = Linux ] && command -v dhcpcd >/dev/null 2>&1 || return 0
+    native_permissions_apply network
+}
+network_permissions_off() { native_permissions_off network; }
+firewall_permission_files() {
+    for _fp_name in firewall_root network_root firewall_nft firewall_readback firewall firewall_identity firewall_journal firewall_transaction firewall_state; do
+        printf 'lib/%s.py usr/libexec/spark-shell/firewall/%s.py\n' "$_fp_name" "$_fp_name"
+    done
+    printf '%s\n' 'template/usr/share/polkit-1/actions/ai.forgewright.spark-shell.firewall.policy usr/share/polkit-1/actions/ai.forgewright.spark-shell.firewall.policy'
+}
+firewall_permissions_apply() {
+    [ "$OS" = Linux ] && command -v nft >/dev/null 2>&1 || return 0
+    native_permissions_apply firewall
+}
+firewall_permissions_off() {
+    if [ -d "$ROOT/var/lib/spark-shell/firewall" ]; then
+        row todo firewall 'native firewall state and its permission helper are preserved for authorized recovery'
+        return 0
+    fi
+    native_permissions_off firewall
 }
 panel_bars() { bar_bars_plain "$1"; }
 bar_bars_plain() {   # bar_bars_plain LEVEL (0-4) -> the four rising bars as text, the unlit ones as a light shade

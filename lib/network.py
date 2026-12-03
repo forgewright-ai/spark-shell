@@ -690,7 +690,7 @@ def terminal_authentication():
                 # abruptly. This wrapper immediately execs the native binary.
                 guard = ('import ctypes,os,signal,sys; '
                          'libc=ctypes.CDLL(None); '
-                         'ok=libc.prctl(1,signal.SIGTERM,0,0,0)==0 and os.getppid()==int(sys.argv[1]); '
+                         'ok=libc.prctl(1,signal.SIGKILL,0,0,0)==0 and os.getppid()==int(sys.argv[1]); '
                          'sys.exit(1) if not ok else os.execvp("pkttyagent",["pkttyagent",*sys.argv[2:]])')
                 agent = subprocess.Popen([sys.executable, '-I', '-c', guard, str(os.getpid()),
                     '--process', f'{os.getpid()},{started}',

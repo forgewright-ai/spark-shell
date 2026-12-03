@@ -7,6 +7,7 @@ libmnl, iproute2 and bubblewrap. These are simulated native results.
 import json
 import os
 from pathlib import Path
+from unittest.mock import patch
 import socket
 import select
 import signal
@@ -145,6 +146,8 @@ def inside(parent_net, parent_pid):
     from firewall_identity import Module, binding, commit, revalidate
     from firewall_readback import rules as native_rules, expressions, unique, elements
     from firewall_transaction import specification, compile_trial, verify as verify_trial, confirmation, prepare_transition, POLICY_OFF
+    from firewall_journal import Journal
+    from firewall_state import Firewall
 
     def nft(script):
         result = subprocess.run(['nft', '-f', '-'], input=script, text=True, capture_output=True, timeout=3)
@@ -433,6 +436,65 @@ def inside(parent_net, parent_pid):
     finally:
         client.close()
     assert listed('table', 'inet', 'spark_shell') == changed, 'readback overwrote a concurrent native edit'
+    client = Nft()
+    client.transaction(client.generation(), [client.delete_table(handle())])
+    client.close()
+    # The operation layer records intent before dispatch and reconstructs a
+    # completed native trial after its worker dies before saving the result.
+    journal_path = Path('/tmp/firewall-domain')
+    client = Nft(seconds=15)
+    authorized = []
+    with Module() as module, Journal(journal_path, client.check) as journal:
+        domain = Firewall(journal, client, module, lambda: authorized.append(True))
+        selected = domain.select()['reference']
+        assert domain.change('apply', selected, 'a' * 64, POLICY_OFF, 15)['status'] == 'trial'
+        selected = domain.select()['reference']
+        assert domain.change('confirm', selected, 'b' * 64)['status'] == 'confirmed'
+        before_refusal = client.generation()
+        try:
+            domain.change('apply', selected, 'c' * 64, POLICY_OFF)
+        except Refused:
+            pass
+        else:
+            raise AssertionError('a stale domain selection reached mutation')
+        assert client.generation() == before_refusal
+        assert len(authorized) == 4
+        assert domain.change('apply', domain.select()['reference'], 'c' * 64, drop, 15)['status'] == 'trial'
+        assert domain.change('cancel', domain.select()['reference'], 'd' * 64)['status'] == 'recovered'
+        assert domain.select()['policy'] == POLICY_OFF
+    client.close()
+    worker = os.fork()
+    if worker == 0:
+        try:
+            client = Nft(seconds=15)
+            with Module() as module, Journal(journal_path, client.check) as journal:
+                domain = Firewall(journal, client, module, lambda: None)
+                with patch.object(domain, 'settle', side_effect=lambda *_: os.kill(os.getpid(), signal.SIGKILL)):
+                    domain.change('apply', domain.select()['reference'], 'e' * 64, POLICY_OFF, 15)
+        finally:
+            os._exit(1)
+    _, ended = os.waitpid(worker, 0)
+    assert os.WIFSIGNALED(ended) and os.WTERMSIG(ended) == signal.SIGKILL
+    client = Nft(seconds=15)
+    with Module() as module, Journal(journal_path, client.check) as journal:
+        assert journal.read()['pending']['receipt'] == 'e' * 64
+        domain = Firewall(journal, client, module, lambda: None)
+        selected = domain.select()
+        assert selected['active'] and journal.read()['pending'] is None
+        assert journal.read()['last'] == {'receipt': 'e' * 64, 'status': 'trial'}
+        assert domain.change('cancel', selected['reference'], 'f' * 64)['status'] == 'recovered'
+        selected = domain.select()
+        with patch.object(client, 'transaction', side_effect=Refused('fixture dispatch interruption', 'unconfirmed')):
+            try:
+                domain.change('apply', selected['reference'], '1' * 64, POLICY_OFF, 15)
+            except Refused:
+                pass
+            else:
+                raise AssertionError('a failed native dispatch was reported as complete')
+        domain = Firewall(journal, client, module, lambda: None)
+        domain.select()
+        assert journal.read()['last'] == {'receipt': '1' * 64, 'status': 'not-applied'}
+    client.close()
     assert listed('table', 'inet', 'unrelated') == foreign, 'unrelated native policy changed'
     print(json.dumps({'result': 'passed', 'simulated_native': True,
         'two_policy_transaction': {'commands': batch_commands, 'bytes': batch_bytes, 'apply_verify_confirm_seconds': batch_seconds},
@@ -446,6 +508,8 @@ def inside(parent_net, parent_pid):
         'complete maximum policy and command batch', 'two maximum policies atomically trialled and confirmed',
         'base-chain and dispatcher handles preserved', 'equal-priority foreign hook ordering preserved after fallback',
         'new trial after expiry prunes only inactive policy',
+        'durable domain apply/confirm/cancel and stale refusal',
+        'domain recovery after SIGKILL before result journal', 'interrupted pre-dispatch intent reconciliation',
         'non-loopback new traffic denied', 'DHCP client reply ports and source ports',
         'established replies allowed', 'explicit drops override established traffic',
         'unrelated native policy preservation']}))

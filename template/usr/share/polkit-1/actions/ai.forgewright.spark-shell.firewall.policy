@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>spark-shell</vendor>
+  <action id="ai.forgewright.spark-shell.firewall.status">
+    <description>Read native firewall status</description>
+    <message>Authentication is required to read firewall status outside an active local session</message>
+    <defaults>
+      <allow_any>auth_self</allow_any>
+      <allow_inactive>auth_self</allow_inactive>
+      <allow_active>yes</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/spark-shell/firewall/firewall_root.py</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">status</annotate>
+  </action>
+  <action id="ai.forgewright.spark-shell.firewall.change">
+    <description>Change the selected managed firewall policy</description>
+    <message>Administrator authentication is required for this firewall change</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/spark-shell/firewall/firewall_root.py</annotate>
+    <annotate key="org.freedesktop.policykit.exec.argv1">change</annotate>
+  </action>
+</policyconfig>

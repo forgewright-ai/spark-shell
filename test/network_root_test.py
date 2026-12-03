@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import py_compile
+import signal
 import stat
 import subprocess
 import sys
@@ -304,15 +305,18 @@ root_do() { case $* in *"$ROOT"*) "$@" ;; *) exit 99 ;; esac; }
 
 class Lifetime(unittest.TestCase):
     def test_pipe_loss_unexpected_input_and_deadline_stop_the_helper(self):
-        script = ('import sys,time; sys.path.insert(0,sys.argv[1]); import network_root as n\n'
+        script = ('import sys,time,signal; sys.path.insert(0,sys.argv[1]); import network_root as n\n'
+                  'signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGALRM,signal.SIGTERM} if sys.argv[3] == "blocked" else set())\n'
+                  'original = signal.pthread_sigmask(signal.SIG_BLOCK, set())\n'
                   'try:\n'
                   ' with n.lifetime(seconds=float(sys.argv[2])):\n'
                   '  print("ready",flush=True)\n'
                   '  while True: time.sleep(.01)\n'
-                  'except n.Cancelled: print("stopped",flush=True)\n')
-        for reason in ('closed', 'input', 'deadline'):
-            with self.subTest(reason=reason):
-                process = subprocess.Popen([sys.executable, '-I', '-c', script, str(REPO / 'lib'), '.3' if reason == 'deadline' else '5'],
+                  'except n.Cancelled: print("stopped",flush=True)\n'
+                  'assert signal.pthread_sigmask(signal.SIG_BLOCK, set()) == original\n')
+        for reason, mask in ((reason, mask) for reason in ('closed', 'input', 'deadline', 'term') for mask in ('normal', 'blocked')):
+            with self.subTest(reason=reason, mask=mask):
+                process = subprocess.Popen([sys.executable, '-I', '-c', script, str(REPO / 'lib'), '.3' if reason == 'deadline' else '5', mask],
                     stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
                 try:
                     self.assertEqual(process.stdout.readline().strip(), 'ready')
@@ -320,6 +324,8 @@ class Lifetime(unittest.TestCase):
                         process.stdin.close(); process.stdin = None
                     elif reason == 'input':
                         process.stdin.write('unexpected\n'); process.stdin.flush()
+                    elif reason == 'term':
+                        os.kill(process.pid, signal.SIGTERM)
                     process.wait(timeout=2)
                     self.assertEqual(process.stdout.read().strip(), 'stopped')
                     self.assertEqual(process.returncode, 0, process.stderr.read())

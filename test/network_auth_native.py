@@ -49,7 +49,7 @@ def alive(pid, started):
         return False
 
 
-def conversation(account, token, password, mode):
+def conversation(account, token, password, mode, code=None):
     pid, terminal = pty.fork()
     if pid == 0:
         os.setgroups([])
@@ -58,7 +58,7 @@ def conversation(account, token, password, mode):
         os.environ.clear()
         os.environ.update(PATH='/usr/sbin:/usr/bin:/sbin:/bin', LC_ALL='C', HOME=account.pw_dir,
                           SUDO_UID='0')  # pkexec must supply the actual caller instead
-        code = '''import sys
+        code = code or '''import sys
 sys.path.insert(0, sys.argv[1])
 import network
 for _ in range(int(sys.argv[3])):

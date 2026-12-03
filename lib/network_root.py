@@ -150,16 +150,21 @@ def lifetime(fd=0, seconds=45):
         if time.monotonic() >= end or select.select([fd], [], [], 0)[0]:
             cancel()
 
+    owned = {signal.SIGALRM, signal.SIGTERM}
+    old_mask = signal.pthread_sigmask(signal.SIG_BLOCK, owned)
     old_alarm = signal.signal(signal.SIGALRM, tick)
     old_term = signal.signal(signal.SIGTERM, cancel)
     try:
+        signal.pthread_sigmask(signal.SIG_UNBLOCK, owned)
         tick()
         signal.setitimer(signal.ITIMER_REAL, 0.1, 0.1)
         yield
     finally:
+        signal.pthread_sigmask(signal.SIG_BLOCK, owned)
         signal.setitimer(signal.ITIMER_REAL, 0)
         signal.signal(signal.SIGALRM, old_alarm)
         signal.signal(signal.SIGTERM, old_term)
+        signal.pthread_sigmask(signal.SIG_SETMASK, old_mask)
 
 
 def main():
