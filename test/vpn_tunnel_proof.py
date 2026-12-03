@@ -43,6 +43,7 @@ def inside():
     assert os.readlink('/proc/self/ns/net') != os.environ['SPARK_PROOF_PARENT_NET']
     assert any(' /etc ' in line and ' - tmpfs ' in line for line in Path('/proc/self/mountinfo').read_text().splitlines())
     os.umask(0o077)
+    service_accounts = os.environ.get('SPARK_PROOF_SERVICE_ACCOUNTS') == '1'
     work = Path('/tmp/work')
     (work/'home').mkdir()
     Path('/run/user/0').mkdir(parents=True, mode=0o700)
@@ -59,7 +60,8 @@ def inside():
     # setgroups is intentionally forbidden in an unprivileged user namespace.
     # The plugin keeps the fixture's only mapped UID, already isolated from the
     # host, instead of attempting a nonexistent service-account transition.
-    wrapper.write_text('#!/bin/sh\nexport NM_VPN_LOG_SYSLOG=0 NM_VPN_LOG_LEVEL=4 NM_OPENVPN_USER= NM_OPENVPN_GROUP= NM_OPENVPN_CHROOT=\nexec '
+    identity = '' if service_accounts else ' NM_OPENVPN_USER= NM_OPENVPN_GROUP= NM_OPENVPN_CHROOT='
+    wrapper.write_text('#!/bin/sh\nexport TMPDIR=/tmp NM_VPN_LOG_SYSLOG=0 NM_VPN_LOG_LEVEL=4' + identity + '\nexec '
                        + shlex.quote(program) + ' "$@" >>/tmp/work/plugin.log 2>&1\n')
     wrapper.chmod(0o700)
     (plugins/'nm-openvpn-service.name').write_text(descriptor.replace('program=' + program, 'program=' + str(wrapper)))
@@ -67,6 +69,19 @@ def inside():
     Path('/var/run').symlink_to('/run')
     Path('/etc/passwd').write_text('root:x:0:0:fixture:/tmp/work/home:/bin/sh\n')
     Path('/etc/group').write_text('root:x:0:\n')
+    if service_accounts:
+        uid, gid = int(os.environ['SPARK_PROOF_VPN_UID']), int(os.environ['SPARK_PROOF_VPN_GID'])
+        assert uid > 0 and gid > 0
+        with Path('/etc/passwd').open('a') as accounts:
+            accounts.write('nm-openvpn:x:' + str(uid) + ':' + str(gid) + ':fixture:/var/lib/openvpn/chroot:/usr/sbin/nologin\n')
+        with Path('/etc/group').open('a') as groups:
+            groups.write('nm-openvpn:x:' + str(gid) + ':\n')
+        Path('/var/lib/openvpn/chroot/tmp').mkdir(parents=True)
+        for directory in ('/var/lib', '/var/lib/openvpn'):
+            os.chmod(directory, 0o755)
+        for directory in ('/var/lib/openvpn/chroot', '/var/lib/openvpn/chroot/tmp'):
+            os.chown(directory, uid, gid)
+            os.chmod(directory, 0o700)
     Path('/etc/machine-id').write_text('22222222222222222222222222222222\n')
     Path('/etc/resolv.conf').touch()
     Path('/etc/NetworkManager/NetworkManager.conf').write_text(
@@ -208,12 +223,32 @@ def inside():
                 'ca': str(work/'ca.crt'), 'cert': str(work/'client.crt'), 'key': str(work/'client.key'),
                 'remote-cert-tls': 'server', 'dev': 'arc-ovpn', 'dev-type': 'tun'}, signature='ss')}, signature='sv')
         ovpn_path = add(ovpn)
+        def traffic_openvpn(count='1'):
+            run('ping', '-n', '-I', 'arc-ovpn', '-c', count, '-W', '3', '198.18.0.1')
+            if service_accounts:
+                found = []
+                for process in Path('/proc').iterdir():
+                    if not process.name.isdigit():
+                        continue
+                    try:
+                        arguments = (process/'cmdline').read_bytes().split(b'\0')
+                        if b'--dev' not in arguments or arguments[arguments.index(b'--dev')+1] != b'arc-ovpn':
+                            continue
+                        state = (process/'status').read_text().splitlines()
+                        real_uid = next(line.split()[1:] for line in state if line.startswith('Uid:'))
+                        real_gid = next(line.split()[1:] for line in state if line.startswith('Gid:'))
+                        assert real_uid == [str(uid)]*4 and real_gid == [str(gid)]*4, 'native VPN did not drop to the service account'
+                        assert os.readlink(process/'root') == '/var/lib/openvpn/chroot', 'native VPN did not enter its chroot'
+                        found.append(process.name)
+                    except FileNotFoundError:
+                        continue
+                assert len(found) == 1, 'native OpenVPN service process is not uniquely identified'
         assert native.connect(selected(ovpn_path))['status'] == 'succeeded'
-        run('ping', '-n', '-I', 'arc-ovpn', '-c', '2', '-W', '3', '198.18.0.1')
+        traffic_openvpn('2')
         disconnected = native.disconnect(selected(ovpn_path))
         assert disconnected['status'] == 'succeeded'
         assert native.restore_connection(disconnected['recovery'])['status'] == 'succeeded'
-        run('ping', '-n', '-I', 'arc-ovpn', '-c', '1', '-W', '3', '198.18.0.1')
+        traffic_openvpn()
         native.disconnect(selected(ovpn_path))
         native.remove(selected(ovpn_path))
         print('PASS: OpenVPN native traffic and recovery', flush=True)
@@ -251,14 +286,14 @@ def inside():
                 print('native authenticated revision delta: ' + str(version - credentials.target['version'])
                       + '; public settings unchanged: ' + str(vpn.settings_digest(current) == credentials.target['digest']), flush=True)
             assert credentials.supplied, 'the installed native plugin did not request its private credential'
-            run('ping', '-n', '-I', 'arc-ovpn', '-c', '1', '-W', '3', '198.18.0.1')
+            traffic_openvpn()
         assert credentials.closed and not credentials._values
         private_settings = native.profile(private_path)[1]
         assert 'secrets' not in private_settings['vpn']
         native.disconnect(selected(private_path))
         from vpn_mcp_native import credentials as credential_mcp
-        mcp_checks += credential_mcp(REPO, native, private_path, passphrase,
-            lambda: run('ping', '-n', '-I', 'arc-ovpn', '-c', '1', '-W', '3', '198.18.0.1'))
+        generated_credentials.append('synthetic-rejected-certificate-password')
+        mcp_checks += credential_mcp(REPO, native, private_path, passphrase, traffic_openvpn)
         native.remove(selected(private_path))
         assert str(native.get(vpn.ROOT, vpn.NM, 'PrimaryConnection')) == base_active
         run('ping', '-n', '-c', '1', '-W', '2', '192.0.2.1')
@@ -266,7 +301,8 @@ def inside():
         print(json.dumps({'result': 'passed', 'simulated': True, 'separate_peer_namespace': True,
             'checks': ['WireGuard authenticated peer traffic', 'OpenVPN TLS authenticated peer traffic',
                        'guarded reconnect for both protocols', 'exact profile removal', 'base connectivity preserved',
-                       'private native credential agent and encrypted client key'] + mcp_checks}))
+                       'private native credential agent and encrypted client key'] + mcp_checks +
+                       (['native service-account and chroot transition'] if service_accounts else [])}))
     finally:
         if observer:
             observer.close()
