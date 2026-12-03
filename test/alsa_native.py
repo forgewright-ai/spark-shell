@@ -12,11 +12,13 @@ import os
 import signal
 import subprocess
 import sys
+import tempfile
 import time
 import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
 import sound_alsa as adapter
+from sound_alsa_mixer import Mixer
 
 
 def refused(operation):
@@ -25,6 +27,103 @@ def refused(operation):
     except (adapter.Failed, OSError):
         return
     raise AssertionError('a stale or externally changed native control was accepted')
+
+
+def mixer_checks(first, other):
+    """Native simple groups, including an enumeration shared by two inputs."""
+    native, lib = first.library, first.library.lib
+    lib.snd_ctl_elem_add_boolean.argtypes = [C.c_void_p, C.c_void_p, C.c_uint]
+    lib.snd_ctl_elem_add_boolean.restype = C.c_int
+    lib.snd_ctl_elem_add_enumerated.argtypes = [C.c_void_p, C.c_void_p, C.c_uint, C.c_uint, C.POINTER(C.c_char_p)]
+    lib.snd_ctl_elem_add_enumerated.restype = C.c_int
+    names = [('Spark Mix Playback Volume', 2), ('Spark Mix Playback Switch', 1),
+             ('Spark Mic Capture Volume', 2), ('Spark Mic Capture Switch', 1),
+             ('Spark Line Capture Volume', 2), ('Spark Line Capture Switch', 1), ('Capture Source', 3)]
+    ids = {}
+    for name, kind in names:
+        assert all(c['id']['name'] != name for c in first.controls())
+        identity = {'numid': 0, 'interface': 2, 'device': 0, 'subdevice': 0, 'index': 0, 'name': name}
+        with native.element(identity) as element:
+            if kind == 2:
+                adapter.checked(lib.snd_ctl_elem_add_integer(other.handle, element, 2, 0, 100, 1))
+            elif kind == 1:
+                adapter.checked(lib.snd_ctl_elem_add_boolean(other.handle, element, 2))
+            else:
+                items = (C.c_char_p * 2)(b'Spark Mic', b'Spark Line')
+                adapter.checked(lib.snd_ctl_elem_add_enumerated(other.handle, element, 2, 2, items))
+        control = next(c for c in other.controls() if c['id']['name'] == name)
+        ids[name] = control['id']['numid']
+        with native.element(control['id']) as element:
+            adapter.checked(native.elem_unlock(other.handle, element))
+    mixer = Mixer(first)
+    for key, expected in ((('Spark Mix', 0), names[:2]), (('Spark Mic', 0), names[2:4] + names[-1:]),
+                          (('Spark Line', 0), names[4:6] + names[-1:])):
+        state = mixer.inspect('out' if key[0] == 'Spark Mix' else 'mic', key)
+        assert {c['id']['numid'] for c in state['group']['controls']} == {ids[n] for n, _ in expected}
+    before = mixer.inspect('out', ('Spark Mix', 0))
+    after = mixer.change(before, 'volume', [37, 73])
+    assert after['volume'] == [37, 73] and after['switch'] == before['switch']
+    with tempfile.TemporaryDirectory(prefix='spark-alsa-native-') as folder:
+        config = Path(folder) / 'alsa.conf'
+        config.write_text('ctl.selected { type hw card 28 }\n')
+        env = dict(os.environ, ALSA_CONFIG_PATH=str(config))
+        result = subprocess.run(['amixer', '-D', 'selected', 'sget', 'Spark Mix'], env=env,
+                                capture_output=True, text=True, check=True, timeout=3)
+        assert '[37%]' in result.stdout and '[73%]' in result.stdout
+    volume = next(c for c in other.controls() if c['id']['numid'] == ids['Spark Mix Playback Volume'])
+    with native.element(volume['id']) as element:
+        adapter.checked(native.elem_lock(other.handle, element))
+        try:
+            refused(lambda: mixer.change(after, 'volume', [10, 10]))
+        finally:
+            adapter.checked(native.elem_unlock(other.handle, element))
+    other.write(volume, [37, 73], [55, 66])
+    refused(lambda: mixer.change(after, 'volume', [10, 10]))
+    assert first.read(first.info(volume['id'])) == [55, 66]
+
+    # The second native channel write is cancelled. The first is observable;
+    # no success or automatic rollback is inferred for this partial operation.
+    before = mixer.inspect('out', ('Spark Mix', 0))
+    checks = 0
+    def interrupted():
+        nonlocal checks
+        checks += 1
+        if checks == 3:
+            raise TimeoutError('fixture cancellation between native writes')
+    try:
+        mixer.change(before, 'volume', [17, 29], interrupted)
+    except TimeoutError:
+        pass
+    else:
+        raise AssertionError('the cancellation was ignored')
+    partial = mixer.inspect('out', ('Spark Mix', 0))
+    assert partial['volume'] == [17, 66]
+    after = mixer.change(partial, 'volume', before['volume'])
+    assert after == before
+
+    source = next(c for c in other.controls() if c['id']['numid'] == ids['Capture Source'])
+    other.write(source, other.read(source), [1, 1])
+    line = mixer.inspect('mic', ('Spark Line', 0))
+    mic = mixer.inspect('mic', ('Spark Mic', 0))
+    active = mixer.change(mic, 'switch', [1, 1])
+    assert active['switch'] == [1, 1] and first.read(first.info(source['id'])) == [0, 0]
+    refused(lambda: mixer.change(line, 'switch', [1, 1]))
+    assert first.read(first.info(source['id'])) == [0, 0]
+
+    # Native INFO/ADD/REMOVE observation survives repeated mixer reloads.
+    before = mixer.inspect('out', ('Spark Mix', 0))
+    old = next(c for c in before['group']['controls'] if c['id']['numid'] == ids['Spark Mix Playback Switch'])
+    with native.element(old['id']) as element:
+        adapter.checked(lib.snd_ctl_elem_remove(other.handle, element))
+        native.elem_id_set_numid(element, 0)
+        adapter.checked(lib.snd_ctl_elem_add_boolean(other.handle, element, 2))
+    replacement = next(c for c in other.controls() if c['id']['name'] == old['id']['name'])
+    with native.element(replacement['id']) as element:
+        adapter.checked(native.elem_unlock(other.handle, element))
+    replacement_before = other.read(replacement)
+    refused(lambda: mixer.change(before, 'switch', [1, 1]))
+    assert other.read(replacement) == replacement_before
+    print('PASS: native mixer mapping, balance, shared capture source, locks, partial writes and replacement', flush=True)
 
 
 def main():
@@ -102,6 +201,8 @@ def main():
             refused(lambda: first.write(old, [44, 33], [10, 10]))
             assert other.read(replacement) == replacement_before
         print('PASS: other-handle authorization and stale element refusal after identical replacement', flush=True)
+
+        mixer_checks(first, other)
 
         driver = Path('/sys/bus/platform/drivers/snd_dummy')
         devices = [p.name for p in driver.iterdir() if p.is_symlink() and p.name != 'module']

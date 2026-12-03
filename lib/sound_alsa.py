@@ -45,6 +45,12 @@ class Library:
         pointer, integer, uint = C.c_void_p, C.c_int, C.c_uint
         signatures = {
             'snd_ctl_open': (integer, [C.POINTER(pointer), C.c_char_p, integer]),
+            'snd_ctl_open_lconf': (integer, [C.POINTER(pointer), C.c_char_p, integer, pointer]),
+            'snd_config_top': (integer, [C.POINTER(pointer)]),
+            'snd_config_load': (integer, [pointer, pointer]),
+            'snd_config_delete': (integer, [pointer]),
+            'snd_input_buffer_open': (integer, [C.POINTER(pointer), C.c_char_p, C.c_ssize_t]),
+            'snd_input_close': (integer, [pointer]),
             'snd_ctl_close': (integer, [pointer]), 'snd_ctl_type': (integer, [pointer]),
             'snd_ctl_poll_descriptors': (integer, [pointer, C.POINTER(PollFD), uint]),
             'snd_ctl_poll_descriptors_count': (integer, [pointer]),
@@ -71,13 +77,18 @@ class Library:
             'snd_ctl_card_info_get_longname': (C.c_char_p, [pointer]),
             'snd_ctl_elem_info_get_type': (integer, [pointer]),
             'snd_ctl_elem_info_get_count': (uint, [pointer]),
+            'snd_ctl_elem_info_get_items': (uint, [pointer]),
+            'snd_ctl_elem_info_set_item': (None, [pointer, uint]),
+            'snd_ctl_elem_info_get_item_name': (C.c_char_p, [pointer]),
             'snd_ctl_elem_info_set_id': (None, [pointer, pointer]),
             'snd_ctl_elem_info_get_id': (None, [pointer, pointer]),
             'snd_ctl_elem_value_set_id': (None, [pointer, pointer]),
             'snd_ctl_elem_value_get_integer': (C.c_long, [pointer, uint]),
             'snd_ctl_elem_value_get_boolean': (integer, [pointer, uint]),
+            'snd_ctl_elem_value_get_enumerated': (uint, [pointer, uint]),
             'snd_ctl_elem_value_set_integer': (None, [pointer, uint, C.c_long]),
             'snd_ctl_elem_value_set_boolean': (None, [pointer, uint, C.c_long]),
+            'snd_ctl_elem_value_set_enumerated': (None, [pointer, uint, uint]),
         }
         for kind in ('card_info', 'elem_list', 'elem_id', 'elem_info', 'elem_value', 'event'):
             signatures['snd_ctl_' + kind + '_malloc'] = (integer, [C.POINTER(pointer)])
@@ -96,6 +107,24 @@ class Library:
 
     def __getattr__(self, name):
         return getattr(self.lib, 'snd_ctl_' + name)
+
+    def hardware(self, handle, index):
+        # Opening a name through the user's plugin definitions can start a
+        # server or redirect to another card. The selected numeric hardware
+        # control has a minimal private definition; native defaults are read
+        # separately and never used as mutation addresses.
+        config, source = C.c_void_p(), C.c_void_p()
+        data = ('ctl.selected { type hw card ' + str(index) + ' }\n').encode('ascii')
+        try:
+            checked(self.lib.snd_config_top(C.byref(config)))
+            checked(self.lib.snd_input_buffer_open(C.byref(source), data, len(data)))
+            checked(self.lib.snd_config_load(config, source))
+            checked(self.open_lconf(handle, b'selected', 1, config))
+        finally:
+            if source:
+                self.lib.snd_input_close(source)
+            if config:
+                self.lib.snd_config_delete(config)
 
     @contextmanager
     def allocated(self, kind):
@@ -170,6 +199,7 @@ class Card:
     def __init__(self, library, index):
         self.library, self.index = library, index
         self.handle = C.c_void_p()
+        self.release = library.close
         self.nodes = []
         self.epoch, self.generations, self.revision = uuid.uuid4().hex, {}, 0
         self.observed = False
@@ -178,7 +208,7 @@ class Card:
         try:
             for name in ('card' + str(index), 'controlC' + str(index)):
                 self.nodes.append(Incarnation('/sys/class/sound/' + name))
-            checked(library.open(C.byref(self.handle), ('hw:' + str(index)).encode(), 1))
+            library.hardware(C.byref(self.handle), index)
             if library.type(self.handle) != 0 or library.poll_descriptors_count(self.handle) != 1:
                 raise Failed('the selected ALSA control is not a native hardware handle')
             self.descriptor = PollFD()
@@ -258,6 +288,15 @@ class Card:
             if result['type'] == 2:
                 for field in ('min', 'max', 'step'):
                     result[field] = getattr(native, 'elem_info_get_' + field)(info)
+            elif result['type'] == 3:
+                count = native.elem_info_get_items(info)
+                if not 0 < count <= 256:
+                    raise Failed('the native ALSA enumeration exceeds its limit')
+                result['items'] = []
+                for item in range(count):
+                    native.elem_info_set_item(info, item)
+                    checked(native.elem_info(self.handle, info))
+                    result['items'].append(string(native.elem_info_get_item_name(info)))
             self.events()
             if self.generations.get(identity['numid'], 0) != generation:
                 raise Failed('the ALSA element changed during discovery')
@@ -291,7 +330,7 @@ class Card:
         return result
 
     def read(self, control):
-        if (control['type'] not in (1, 2) or not 1 <= control['count'] <= 128
+        if (control['type'] not in (1, 2, 3) or not 1 <= control['count'] <= 128
                 or not control['readable'] or control['inactive']):
             raise Failed('the native ALSA control cannot be read')
         self.check()
@@ -301,7 +340,7 @@ class Card:
         with native.element(control['id']) as identity, native.allocated('elem_value') as value:
             native.elem_value_set_id(value, identity)
             checked(native.elem_read(self.handle, value))
-            read = native.elem_value_get_boolean if control['type'] == 1 else native.elem_value_get_integer
+            read = getattr(native, 'elem_value_get_' + {1: 'boolean', 2: 'integer', 3: 'enumerated'}[control['type']])
             result = [read(value, channel) for channel in range(control['count'])]
         self.check()
         if self.info(control['id']) != control:
@@ -309,10 +348,11 @@ class Card:
         return result
 
     def write(self, control, before, wanted):
-        if (not control['writable'] or control['inactive'] or control['type'] not in (1, 2)
+        if (not control['writable'] or control['inactive'] or control['type'] not in (1, 2, 3)
                 or not 1 <= control['count'] <= 128 or len(wanted) != control['count']):
             raise Failed('the native ALSA control cannot be changed')
-        low, high = (0, 1) if control['type'] == 1 else (control['min'], control['max'])
+        low, high = ((0, 1) if control['type'] == 1 else
+                     (0, len(control['items']) - 1) if control['type'] == 3 else (control['min'], control['max']))
         if any(type(value) is not int or not low <= value <= high for value in wanted):
             raise Failed('the requested native ALSA value is invalid')
         native = self.library
@@ -320,9 +360,11 @@ class Card:
             self.check()
             if self.info(control['id']) != control:
                 raise Failed('the native ALSA selection changed before locking')
-            checked(native.elem_lock(self.handle, identity))
             failed = False
             try:
+                # Cancellation can arrive after the kernel grants the lock,
+                # before ctypes returns. Cleanup covers that interval too.
+                checked(native.elem_lock(self.handle, identity))
                 # Locks belong to this open handle. They preserve other userspace
                 # writes and prevent removal/replacement of a user control until
                 # readback; driver removal still fails through the native handle.
@@ -330,7 +372,7 @@ class Card:
                     raise Failed('the audio control changed before apply; refresh it')
                 with native.allocated('elem_value') as value:
                     native.elem_value_set_id(value, identity)
-                    write = native.elem_value_set_boolean if control['type'] == 1 else native.elem_value_set_integer
+                    write = getattr(native, 'elem_value_set_' + {1: 'boolean', 2: 'integer', 3: 'enumerated'}[control['type']])
                     for channel, number in enumerate(wanted):
                         write(value, channel, number)
                     checked(native.elem_write(self.handle, value))
@@ -350,7 +392,7 @@ class Card:
         self.observed = False
         if self.handle:
             handle, self.handle = self.handle, C.c_void_p()
-            self.library.close(handle)
+            self.release(handle)
         for node in self.nodes:
             node.close()
         self.nodes = []
