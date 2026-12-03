@@ -188,19 +188,11 @@ fn reopening_firewall_cancels_its_old_read_and_ignores_the_late_reply() {
         Box::new(move |v, send| {
             captured.lock().unwrap().push(v.clone());
             if v["method"] == "resources/read" {
-                if held.is_none() {
-                    held = Some(v.clone());
-                } else {
+                if let Some(first) = &held {
                     send(ordinary("firewall", v, &json!([]), &json!({"rows":[{"id":"new","text":"new subscription"}]})).unwrap());
-                    send(
-                        ordinary(
-                            "firewall",
-                            held.as_ref().unwrap(),
-                            &json!([]),
-                            &json!({"rows":[{"id":"old","text":"closed subscription"}]}),
-                        )
-                        .unwrap(),
-                    );
+                    send(ordinary("firewall", first, &json!([]), &json!({"rows":[{"id":"old","text":"closed subscription"}]})).unwrap());
+                } else {
+                    held = Some(v.clone());
                 }
             } else if let Some(reply) = ordinary("firewall", v, &json!([]), &json!({"rows":[]})) {
                 send(reply);
