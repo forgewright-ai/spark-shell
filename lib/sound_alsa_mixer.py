@@ -12,6 +12,10 @@ import signal
 from sound_alsa import Failed, checked, string
 
 
+class Unavailable(Failed):
+    """Successful native enumeration found no conventional mixer for a direction."""
+
+
 Pointer, Integer, Unsigned = C.c_void_p, C.c_int, C.c_uint
 ClassEvent = C.CFUNCTYPE(Integer, Pointer, Unsigned, Pointer, Pointer)
 MixerEvent = C.CFUNCTYPE(Integer, Pointer, Unsigned, Pointer)
@@ -205,6 +209,8 @@ class Mixer:
         if key is None:
             names = ('Master', 'PCM', 'Speaker', 'Headphone') if direction == 'out' else ('Capture', 'Mic')
             key = next(((name, 0) for name in names if (name, 0) in self.mapping), None)
+            if key is None:
+                raise Unavailable('this card has no supported native mixer for that direction')
         if key not in self.mapping:
             raise Failed('the selected native ALSA mixer is unavailable')
         group = self.describe(key, controls, direction)

@@ -8,6 +8,7 @@ import errno
 import importlib.util
 import json
 import os
+import signal
 from pathlib import Path
 import subprocess
 import sys
@@ -30,6 +31,14 @@ with patch.dict(sys.modules, {'sound_alsa': adapter}):
         recovery_spec = importlib.util.spec_from_file_location('sound_alsa_recovery', Path(__file__).resolve().parents[1] / 'lib/sound_alsa_recovery.py')
         recovery = importlib.util.module_from_spec(recovery_spec)
         recovery_spec.loader.exec_module(recovery)
+        with patch.dict(sys.modules, {'sound_alsa_mixer': mixer, 'sound_alsa_recovery': recovery}):
+            backend_spec = importlib.util.spec_from_file_location('sound_alsa_backend', Path(__file__).resolve().parents[1] / 'lib/sound_alsa_backend.py')
+            backend = importlib.util.module_from_spec(backend_spec)
+            backend_spec.loader.exec_module(backend)
+            with patch.dict(sys.modules, {'sound_alsa_backend': backend}):
+                session_spec = importlib.util.spec_from_file_location('sound_session', Path(__file__).resolve().parents[1] / 'lib/sound_session.py')
+                session = importlib.util.module_from_spec(session_spec)
+                session_spec.loader.exec_module(session)
     finally:
         sys.path[:] = previous_path
 
@@ -576,6 +585,209 @@ class RecoveryContracts(unittest.TestCase):
         with self.assertRaises(adapter.Failed):
             held.finish()
         self.assertEqual(held.path.read_bytes(), original + b'\n')
+
+
+class BackendContracts(unittest.TestCase):
+    def setUp(self):
+        self.folder = tempfile.TemporaryDirectory()
+        self.addCleanup(self.folder.cleanup)
+        self.audio = backend.Audio('a' * 32, self.folder.name)
+        self.audio.library = object()
+        self.available = [1, 2]
+        self.audio.discover = lambda: list(self.available)
+        self.audio.route = lambda _: {'kind': 'hardware', 'card': 1}
+        self.states, self.writes, self.epochs = {}, {}, {1: 0, 2: 0}
+        self.labels = {1: 'Desk speakers', 2: 'Desk speakers'}
+        self.audio.open = self.open
+        self.addCleanup(self.audio.close)
+
+    def open(self, index):
+        simple, state, writes = Contracts.recovery_fixture(self)
+        epoch = self.epochs[index]
+        def check():
+            if index not in self.available or self.epochs[index] != epoch:
+                raise adapter.Failed('device replaced')
+            return {'id': 'Card' + str(index), 'name': self.labels[index]}
+        card = SimpleNamespace(identity={'card': index}, epoch=str(index) + ':' + str(epoch),
+                               check=check, events=lambda: None, close=lambda: None)
+        def volume(_, value):
+            writes.append(value)
+            state['volume'] = [value, value]
+            state['raw'] = [[value], [value]]
+            return 0
+        simple.native.snd_mixer_selem_set_playback_volume_all = volume
+        self.states[index], self.writes[index] = state, writes
+        return card, simple
+
+    def test_duplicate_labels_require_exact_live_selection(self):
+        with self.assertRaises(backend.Refused):
+            self.audio.read('out', 'desk SPEAKERS')
+        rows = self.audio.snapshot('out')
+        self.assertNotEqual(rows[0]['ref'], rows[1]['ref'])
+        row = rows[1]
+        plan = self.audio.prepare('out', row['ref'], 'level', 37)
+        result = self.audio.change('out', row['ref'], 'level', 37, plan['before'])
+        self.assertEqual(result['state']['level'], 37)
+        self.assertEqual(self.writes[1], [])
+        self.assertEqual(self.writes[2], [37])
+        self.audio.restore('out', result['recovery'])
+        self.assertEqual(self.states[2]['volume'], [10, 20])
+
+    def test_case_collision_and_malformed_references_cannot_become_labels(self):
+        self.labels[2] = 'DESK SPEAKERS'
+        for target in ('Desk Speakers', 'id:card:1', 'audio:old-reference'):
+            with self.assertRaises(backend.Refused):
+                self.audio.read('out', target)
+        self.labels[1] = 'AUDIO:old-reference'
+        with self.assertRaises(backend.Refused):
+            self.audio.read('out', 'AUDIO:old-reference')
+
+    def test_reused_card_number_and_disappearing_device_never_renew_selection(self):
+        row = self.audio.snapshot('out')[0]
+        plan = self.audio.prepare('out', row['ref'], 'level', 37)
+        self.epochs[1] += 1
+        with self.assertRaises(backend.Refused):
+            self.audio.change('out', row['ref'], 'level', 37, plan['before'])
+        self.assertEqual(self.writes[1], [])
+        self.assertNotEqual(self.audio.snapshot('out')[0]['ref'], row['ref'])
+        self.available.remove(1)
+        with self.assertRaises(backend.Refused):
+            self.audio.read('out', '@default')
+        self.assertEqual(self.writes[2], [])
+
+    def test_external_value_and_default_edits_refuse_before_mutation(self):
+        row = self.audio.snapshot('out')[0]
+        for edit in ('value', 'route'):
+            plan = self.audio.prepare('out', row['ref'], 'level', 37)
+            if edit == 'value':
+                self.states[1]['volume'][0] = 44
+                self.states[1]['raw'][0] = [44]
+            else:
+                self.audio.route = lambda _: {'kind': 'hardware', 'card': 2}
+            with self.assertRaises(backend.Refused):
+                self.audio.change('out', row['ref'], 'level', 37, plan['before'])
+        self.assertEqual(self.writes[1], [])
+
+    def test_configured_plugin_never_falls_back_to_first_hardware_card(self):
+        self.audio.route = lambda _: {'kind': 'plugin', 'plugin': 'pulse'}
+        self.assertFalse(any(row['default'] for row in self.audio.snapshot('out')))
+        with self.assertRaises(backend.Refused):
+            self.audio.prepare('out', '@default', 'level', 37)
+        self.audio.route = lambda _: {'kind': 'hardware', 'card': 'Card2'}
+        self.assertEqual(self.audio.read('out', '@default')['target']['native_id'], 2)
+
+    def test_invalid_operation_is_rejected_before_receipt_or_native_write(self):
+        row = self.audio.snapshot('out')[0]
+        for operation, value in (('level', True), ('level', 101), ('muted', 1), ('volume', [20, 20]), ('toggle', 'ignored')):
+            with self.assertRaises(backend.Refused):
+                self.audio.prepare('out', row['ref'], operation, value)
+        self.assertEqual(list(Path(self.folder.name).iterdir()), [])
+        self.assertEqual(self.writes[1], [])
+
+    def test_restart_does_not_rebind_recovery_to_equal_native_metadata(self):
+        row = self.audio.snapshot('out')[0]
+        plan = self.audio.prepare('out', row['ref'], 'level', 37)
+        result = self.audio.change('out', row['ref'], 'level', 37, plan['before'])
+        self.audio.locator = 'b' * 32
+        with self.assertRaises(backend.Refused):
+            self.audio.restore('out', result['recovery'])
+        self.assertEqual(self.states[1]['volume'], [37, 37])
+
+    def test_failed_discovery_cannot_make_duplicate_names_unique(self):
+        rows = self.audio.snapshot('out')
+        self.audio.cards[1][1].inspect = lambda *_: (_ for _ in ()).throw(adapter.Failed('readback failed'))
+        with self.assertRaises(backend.Refused):
+            self.audio.prepare('out', 'Desk speakers', 'level', 37)
+        plan = self.audio.prepare('out', rows[1]['ref'], 'level', 37)
+        self.audio.change('out', rows[1]['ref'], 'level', 37, plan['before'])
+        self.assertEqual(self.writes[1], [])
+        self.assertEqual(self.writes[2], [37])
+
+    def test_hotplug_during_inventory_invalidates_alias_resolution(self):
+        self.available = [1]
+        self.audio.snapshot('out')
+        inspect = self.audio.cards[1][1].inspect
+        def hotplug(*args):
+            self.available = [1, 2]
+            return inspect(*args)
+        self.audio.cards[1][1].inspect = hotplug
+        with self.assertRaises(backend.Refused):
+            self.audio.read('out', 'Desk speakers')
+        self.assertEqual(self.writes[1], [])
+
+    def test_route_change_during_inspection_and_durable_intent_refuses_dispatch(self):
+        row = self.audio.snapshot('out')[0]
+        plan = self.audio.prepare('out', row['ref'], 'level', 37)
+        native = self.audio.cards[1][1]
+        inspect = native.inspect
+        def changed_route(*args):
+            self.audio.route = lambda _: {'kind': 'hardware', 'card': 2}
+            return inspect(*args)
+        native.inspect = changed_route
+        with self.assertRaises(backend.Refused):
+            self.audio.change('out', row['ref'], 'level', 37, plan['before'])
+        native.inspect = inspect
+        self.audio.route = lambda _: {'kind': 'hardware', 'card': 1}
+        store = recovery.Receipt.store
+        def changed_after_intent(receipt, record):
+            store(receipt, record)
+            if record['native']['dispatching']:
+                self.audio.route = lambda _: {'kind': 'hardware', 'card': 2}
+        with patch.object(recovery.Receipt, 'store', changed_after_intent), self.assertRaises(recovery.Outcome) as result:
+            self.audio.change('out', row['ref'], 'level', 37, plan['before'])
+        self.assertEqual(result.exception.status, 'failed')
+        self.assertEqual(self.writes[1], [])
+
+
+class SessionContracts(unittest.TestCase):
+    open = BackendContracts.open
+
+    def setUp(self):
+        BackendContracts.setUp(self)
+        self.executor = session.Executor(self.audio)
+        self.timer = patch.object(session.signal, 'setitimer').start()
+        self.addCleanup(patch.stopall)
+
+    def call(self, action, target=None, value=None, cancelled=lambda: False):
+        return self.executor.dispatch({'action': action, 'direction': 'out', 'target': target, 'value': value}, cancelled)
+
+    def test_complete_request_validation_precedes_discovery_and_mutation(self):
+        for request in ({}, {'action': 'run', 'direction': 'out', 'target': None, 'value': None},
+                        {'action': 'list', 'direction': 'out', 'target': None, 'value': None, 'command': 'ignored'},
+                        {'action': 'change', 'direction': 'out', 'target': '@default', 'value': {'operation': 'level', 'value': 30}}):
+            self.assertEqual(self.executor.dispatch(request, lambda: False)['status'], 'failed')
+        self.assertEqual(self.audio.cards, {})
+        self.assertEqual(list(Path(self.folder.name).iterdir()), [])
+
+    def test_ping_does_not_load_native_audio_or_start_a_server(self):
+        self.assertEqual(self.call('ping'), {'alive': True})
+        self.assertEqual(self.audio.cards, {})
+
+    def test_closed_client_or_owner_cannot_dispatch_native_changes(self):
+        self.assertEqual(self.call('list', cancelled=lambda: True)['status'], 'cancelled')
+        self.executor.lifetime.disconnected()
+        self.assertEqual(self.call('list')['status'], 'cancelled')
+        self.assertEqual(self.audio.cards, {})
+
+    def test_shared_session_keeps_exact_preparation_and_guarded_undo(self):
+        row = self.call('list')[1]
+        plan = self.call('prepare', row['ref'], {'operation': 'level', 'value': 42})
+        result = self.call('change', row['ref'], {'operation': 'level', 'value': 42, 'before': plan['before']})
+        self.assertEqual(result['status'], 'succeeded')
+        self.assertEqual(self.writes[1], [])
+        self.assertEqual(self.writes[2], [42])
+        self.assertEqual(self.call('restore', result['recovery'])['status'], 'succeeded')
+        self.assertEqual(self.states[2]['volume'], [10, 20])
+        self.assertEqual(self.timer.call_args.args, (session.signal.ITIMER_REAL, 0))
+
+    def test_stalled_native_cleanup_has_an_owned_hard_deadline(self):
+        program = ('import signal,sys,time; from types import SimpleNamespace; '
+                   'sys.path.insert(0,sys.argv[1]); from sound_session import Observation; '
+                   'signal.signal(signal.SIGALRM,signal.SIG_DFL); '
+                   'Observation(SimpleNamespace(locator="a"*32,close=lambda:time.sleep(30))).close()')
+        result = subprocess.run([sys.executable, '-I', '-c', program, str(Path(__file__).resolve().parents[1] / 'lib')],
+                                capture_output=True, timeout=5)
+        self.assertEqual(result.returncode, -signal.SIGALRM, result.stderr.decode())
 
 
 if __name__ == '__main__':
