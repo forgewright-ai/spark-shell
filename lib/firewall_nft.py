@@ -345,6 +345,10 @@ class Nft:
         if interface is not None and (not isinstance(interface, str) or not re.fullmatch(r'[A-Za-z0-9_.:-]{1,15}', interface)):
             raise Refused('choose an exact native firewall interface')
         with self._rule(chain, None) as rule:
+            if protocol in ('icmp', 'icmpv6'):
+                self._expression(rule, 'meta', ((1, 15), (2, 1)))  # NFT_META_NFPROTO
+                self._expression(rule, 'cmp', ((1, 1), (2, 0)),
+                    blobs=((3, bytes([2 if protocol == 'icmp' else 10])),))
             if protocol != 'any':
                 self._expression(rule, 'meta', ((1, 16), (2, 1)))  # NFT_META_L4PROTO
                 self._expression(rule, 'cmp', ((1, 1), (2, 0)),

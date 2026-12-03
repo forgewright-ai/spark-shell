@@ -142,6 +142,7 @@ def inside(parent_net, parent_pid):
     sys.path.insert(0, str(REPO / 'lib'))
     from firewall_nft import Nft, Refused
     from firewall import compile_policy, snapshot
+    from firewall_identity import Module, binding, commit, revalidate
 
     def nft(script):
         return subprocess.run(['nft', '-f', '-'], input=script, text=True,
@@ -165,18 +166,30 @@ def inside(parent_net, parent_pid):
             client.close()
 
     client = Nft()
+    client.generation()  # Load the installed native module before observing its kernfs node.
     initial = snapshot(client)
     assert initial['table'] is None and initial['objects'] == []
     before = client.generation()
-    client.transaction(before, [client.create_table()])
+    with Module() as module:
+        captured = binding(client, module)
+        commit(client, module, captured, [client.create_table()])
     assert client.generation() != before
     selected, before = handle(), client.generation()
     selected_snapshot = snapshot(client)
     assert selected_snapshot['table']['handle'] == selected
+    with Module() as module:
+        captured = binding(client, module)
     nft('create table inet unrelated')
     external_snapshot = snapshot(client)
     assert external_snapshot['fingerprint'] == selected_snapshot['fingerprint']
     assert len(external_snapshot['other_tables']) == 1
+    with Module() as module:
+        try:
+            revalidate(client, module, captured)
+        except Refused as error:
+            assert str(error) == 'native firewall state changed; refresh the selected policy'
+        else:
+            raise AssertionError('equal managed JSON renewed an expired generation binding')
     foreign = listed('table', 'inet', 'unrelated')
     refused(client, before, [client.delete_table(selected)],
             'native firewall policy changed; refresh the selected target')
@@ -305,6 +318,7 @@ def inside(parent_net, parent_pid):
     assert listed('table', 'inet', 'unrelated') == foreign, 'unrelated native policy changed'
     print(json.dumps({'result': 'passed', 'simulated_native': True, 'checks': [
         'full native generation', 'unrelated concurrent edit refusal', 'table replacement refusal',
+        'native module inode and original generation binding',
         'exact-handle deletion refusal', 'compiled interface/protocol/port rule',
         'IPv4 and IPv6 candidate traffic', 'kernel expiry recovery after worker SIGKILL',
         'expired confirmation atomic refusal', 'live confirmation', 'prior chain restoration',

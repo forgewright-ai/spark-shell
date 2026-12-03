@@ -41,7 +41,7 @@ esac
 PROOFS='layout window desktop winpad voice bar journeys'   # the desktop job's, in its order; the journeys (test/journeys.py) in a bwrap of their own
 steps() {
     printf '%s\n' gate 'suite'
-    [ -n "$quick" ] || { printf '%s\n' 'suite as root' 'native audio' 'native network' 'native VPN'; for p in $PROOFS; do printf 'proof %s\n' "$p"; done; }
+    [ -n "$quick" ] || { printf '%s\n' 'suite as root' 'native audio' 'native network' 'native VPN' 'native firewall'; for p in $PROOFS; do printf 'proof %s\n' "$p"; done; }
     printf '%s\n' 'nothing left running' "the system's files as they were"
 }
 if [ -n "$list" ]; then steps; exit 0; fi
@@ -150,6 +150,9 @@ if [ -z "$quick" ]; then
             step 'native VPN traffic' apart "$out/vpn-tunnel" timeout 180 python3 -I test/vpn_tunnel_proof.py
         else echo 'skip  native VPN traffic (requires WireGuard, OpenVPN, its installed NetworkManager plugin, OpenSSL and iproute2)'; fi
     else echo 'skip  native VPN (requires NetworkManager and bwrap)'; fi
+    if command -v nft >/dev/null 2>&1 && command -v ip >/dev/null 2>&1 && command -v bwrap >/dev/null 2>&1 && python3 -I -c 'import ctypes; ctypes.CDLL("libnftnl.so.11"); ctypes.CDLL("libmnl.so.0")' >/dev/null 2>&1; then
+        step 'native firewall' apart "$out/firewall" timeout 180 python3 -I test/firewall_native_proof.py
+    else echo 'skip  native firewall (requires nftables, libnftnl, libmnl, iproute2 and bwrap)'; fi
     if command -v sway >/dev/null 2>&1 && command -v cargo >/dev/null 2>&1; then
         step "the builds the proofs run" builds
         for p in $PROOFS; do

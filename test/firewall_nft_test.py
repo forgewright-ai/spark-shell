@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Native firewall transport failures without privileged sockets or libraries."""
 import errno
+from contextlib import contextmanager
 import os
 from pathlib import Path
 import struct
@@ -13,10 +14,12 @@ import tempfile
 import unittest
 from unittest import skipUnless
 from unittest.mock import Mock, patch
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
 from firewall_nft import Nft, Refused, RESTART, generation, messages, name
 from firewall import compile_policy, validate, snapshot, native_json, READ_GUARD
+from firewall_identity import Module, commit, revalidate
 
 
 def message(kind=2, sequence=10, code=0, flags=0):
@@ -67,6 +70,21 @@ def client(peer, cancelled=lambda: False):
 
 
 class Transport(unittest.TestCase):
+    def test_icmp_builders_bind_the_address_family_before_protocol(self):
+        native = object.__new__(Nft)
+        @contextmanager
+        def rule(*_):
+            yield 'rule'
+        for protocol, family, number in (('icmp', 2, 1), ('icmpv6', 10, 58)):
+            with self.subTest(protocol=protocol), patch.object(native, '_rule', rule), \
+                    patch.object(native, '_expression') as emit, patch.object(native, '_rule_message'):
+                native.filter('input', 'accept', protocol)
+                self.assertEqual([(call.args, call.kwargs) for call in emit.call_args_list[:4]], [
+                    (('rule', 'meta', ((1, 15), (2, 1))), {}),
+                    (('rule', 'cmp', ((1, 1), (2, 0))), {'blobs': ((3, bytes([family])),)}),
+                    (('rule', 'meta', ((1, 16), (2, 1))), {}),
+                    (('rule', 'cmp', ((1, 1), (2, 0))), {'blobs': ((3, bytes([number])),)})])
+
     def test_success_waits_for_every_command_acknowledgement(self):
         peer = Socket([message(sequence=11), message(sequence=10)])
         native = client(peer)
@@ -217,6 +235,66 @@ class Discovery(unittest.TestCase):
         for changes in ({'generations': (1, 2)}, {'cookie': 0}):
             with self.subTest(changes=changes), self.assertRaises(Refused):
                 self.read(**changes)
+
+
+class ModuleIdentity(unittest.TestCase):
+    def module(self):
+        module = object.__new__(Module)
+        module.fd = 11
+        module.identity = {'device': 4, 'inode': 2**32 + 123}
+        return module
+
+    def test_full_kernfs_generation_survives_low_inode_reuse(self):
+        module = self.module()
+        for inode in (module.identity['inode'], 2 * 2**32 + 123):
+            with self.subTest(inode=inode), patch.object(Module, 'open', return_value=12), \
+                    patch.object(Module, 'record', side_effect=[{'device': 4, 'inode': inode}, module.identity]), \
+                    patch('firewall_identity.os.stat', return_value=SimpleNamespace(st_mode=0o040755, st_dev=4, st_ino=inode)), \
+                    patch('firewall_identity.os.close') as close:
+                if inode == module.identity['inode']:
+                    module.check()
+                else:
+                    with self.assertRaises(Refused):
+                        module.check()
+                close.assert_called_once_with(12)
+
+    def test_path_replacement_after_open_is_refused(self):
+        module = self.module()
+        with patch.object(Module, 'open', return_value=12), patch.object(Module, 'record', return_value=module.identity), \
+                patch('firewall_identity.os.stat', return_value=SimpleNamespace(st_mode=0o040755, st_dev=4, st_ino=2**32 + 124)), \
+                patch('firewall_identity.os.close') as close, self.assertRaises(Refused):
+            module.check()
+        close.assert_called_once_with(12)
+
+    def test_missing_or_closed_module_cannot_be_revalidated(self):
+        module = self.module()
+        with patch.object(Module, 'open', side_effect=FileNotFoundError()), self.assertRaises(Refused):
+            module.check()
+        with patch('firewall_identity.os.close') as close:
+            module.close()
+            module.close()
+            close.assert_called_once_with(11)
+        with self.assertRaises(Refused):
+            module.check()
+
+    def test_equal_state_cannot_renew_a_changed_native_generation(self):
+        expected = {'version': 1, 'boot': '11111111-1111-1111-1111-111111111111',
+            'namespace': 12, 'module': {'device': 4, 'inode': 123}, 'generation': 8, 'state': 'a' * 64}
+        for change in ({'generation': 9}, {'module': {'device': 4, 'inode': 2**32 + 123}}, {'namespace': 13}):
+            native = Mock()
+            with self.subTest(change=change), patch('firewall_identity.binding', return_value=expected | change), self.assertRaises(Refused):
+                commit(native, Mock(), expected, [b'fixed command'])
+            native.transaction.assert_not_called()
+        with patch('firewall_identity.binding', return_value=expected):
+            native = Mock()
+            commit(native, Mock(), expected, [b'fixed command'])
+            native.transaction.assert_called_once_with(8, [b'fixed command'])
+
+    def test_binding_validation_precedes_native_discovery(self):
+        for expected in ({}, {'version': True}, {'state': 'a' * 64}, None):
+            with self.subTest(expected=expected), patch('firewall_identity.binding') as read, self.assertRaises(Refused):
+                revalidate(Mock(), Mock(), expected)
+            read.assert_not_called()
 
 
 @skipUnless(sys.platform.startswith('linux'), 'native reader lifetime uses Linux prctl')
