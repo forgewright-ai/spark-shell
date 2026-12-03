@@ -240,6 +240,22 @@ class ReaderLifetime(unittest.TestCase):
                 child.kill()
             child.wait()
 
+    def test_reader_deadline_replaces_inherited_ignore_and_block(self):
+        for setup in ('signal.signal(signal.SIGALRM,signal.SIG_IGN)',
+                      'signal.pthread_sigmask(signal.SIG_BLOCK,{signal.SIGALRM})'):
+            driver = ('import os,signal,sys; ' + setup + '; '
+                'os.execv(sys.executable,[sys.executable,"-B","-I","-c",sys.argv[1],sys.argv[2],sys.argv[3]])')
+            child = subprocess.Popen([sys.executable, '-B', '-I', '-c', driver,
+                READ_GUARD.replace('signal.alarm(5)', 'signal.alarm(1)'), str(os.getpid()), str(self.worker)],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            try:
+                with self.subTest(setup=setup):
+                    self.assertEqual(child.wait(timeout=4), -signal.SIGALRM)
+            finally:
+                if child.poll() is None:
+                    child.kill()
+                child.wait()
+
     def test_reader_cannot_survive_its_requester(self):
         script = ('import os,subprocess,sys,time; '
             'child=subprocess.Popen([sys.executable,"-B","-I","-c",sys.argv[1],str(os.getpid()),sys.argv[2]]); '

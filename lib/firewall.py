@@ -35,6 +35,8 @@ lib.prctl.argtypes = [ctypes.c_int, ctypes.c_ulong, ctypes.c_ulong, ctypes.c_ulo
 lib.prctl.restype = ctypes.c_int
 if lib.prctl(1, signal.SIGKILL, 0, 0, 0) != 0 or os.getppid() != parent:
     os._exit(125)
+signal.signal(signal.SIGALRM, signal.SIG_DFL)
+signal.pthread_sigmask(signal.SIG_UNBLOCK, {signal.SIGALRM})
 signal.alarm(5)
 os.execv(sys.argv[2], sys.argv[2:])
 '''
