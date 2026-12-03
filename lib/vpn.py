@@ -34,6 +34,8 @@ def transaction(method):
     @wraps(method)
     def run(self, *args, **kwargs):
         previous = getattr(self, "dispatched", False), getattr(self, "recovery", None)
+        deadline = self.deadline
+        self.deadline = min(deadline, time.monotonic() + 40)
         self.dispatched, self.recovery = False, None
         try:
             return method(self, *args, **kwargs)
@@ -52,6 +54,7 @@ def transaction(method):
             raise refused from None
         finally:
             self.dispatched, self.recovery = previous
+            self.deadline = deadline
     return run
 
 
@@ -59,8 +62,8 @@ def receipts():
     return Path(os.environ.get("XDG_STATE_HOME", str(Path.home() / ".local/state"))) / "spark-shell/vpn"
 
 
-def load(folder, token):
-    if not isinstance(token, str) or not re.fullmatch(r"vpn-recovery:[0-9a-f]{32}", token):
+def read_receipt(folder, token, prefix):
+    if not isinstance(token, str) or not re.fullmatch(re.escape(prefix) + r":[0-9a-f]{32}", token):
         raise Refused("choose an exact VPN recovery receipt")
     try:
         fd = os.open(folder / (token.split(":")[1] + ".json"), os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
@@ -73,6 +76,16 @@ def load(folder, token):
             if len(data) > 32768:
                 raise ValueError()
             record = json.loads(data)
+        if not isinstance(record, dict):
+            raise ValueError()
+        return record
+    except (OSError, ValueError, KeyError, TypeError):
+        raise Refused("the private VPN recovery receipt is unavailable") from None
+
+
+def load(folder, token):
+    record = read_receipt(folder, token, "vpn-recovery")
+    try:
         if (set(record) != {"version", "phase", "dispatching", "action", "value", "before", "after", "previous_marker", "marker", "target"}
             or record["version"] != 1 or type(record["dispatching"]) is not bool
             or record["phase"] not in ("pending", "ready", "restoring", "restored")
@@ -476,15 +489,30 @@ class Profiles:
         return version, settings
 
     def active(self):
-        result = []
-        paths = self.get(ROOT, NM, "ActiveConnections")
-        if self.observer is not None:
-            self.observer.activation_paths(paths, initial=True)
-        for path in paths:
-            result.append({"path": str(path), "profile": str(self.get(path, ACTIVE, "Connection")),
-                           "state": int(self.get(path, ACTIVE, "State")),
-                           "devices": [str(device) for device in self.get(path, ACTIVE, "Devices")]})
-        return result
+        end = min(self.deadline, time.monotonic() + 2)
+        while True:
+            result = []
+            paths = self.get(ROOT, NM, "ActiveConnections")
+            if self.observer is not None:
+                self.observer.activation_paths(paths, initial=True)
+            try:
+                for path in paths:
+                    result.append({"path": str(path), "profile": str(self.get(path, ACTIVE, "Connection")),
+                                   "state": int(self.get(path, ACTIVE, "State")),
+                                   "devices": [str(device) for device in self.get(path, ACTIVE, "Devices")]})
+            except Refused:
+                self.check()
+                # Removal can complete between enumerating an activation and
+                # reading it. Only a successful new enumeration proves absence.
+                current = self.get(ROOT, NM, "ActiveConnections")
+                if path in current or time.monotonic() >= end:
+                    raise
+            else:
+                if set(paths) == set(self.get(ROOT, NM, "ActiveConnections")):
+                    return result
+            if time.monotonic() >= end:
+                raise Refused("native VPN activations are changing; refresh their state", "unconfirmed")
+            time.sleep(.02)
 
     def snapshot(self):
         self.check()

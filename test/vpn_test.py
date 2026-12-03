@@ -245,6 +245,29 @@ class Operations(unittest.TestCase):
         self.assertTrue(self.native.snapshot()[0]["connected"])
         self.assertEqual(self.native.mutations, [])
 
+    def test_disappearing_activation_readback_retries_only_after_confirmed_removal(self):
+        self.native.activations = [{"path": "/active/1", "profile": "/profile/0", "state": 2, "devices": ["/device/1"]}]
+        get = self.native.get
+        def vanished(path, interface, key):
+            if path == "/active/1":
+                self.native.activations = []
+                self.native.emit("PropertiesChanged", vpn.NM, {"ActiveConnections": []}, [])
+                raise vpn.Refused("object disappeared", "unconfirmed")
+            return get(path, interface, key)
+        with patch.object(self.native, "get", side_effect=vanished):
+            self.assertEqual(self.native.active(), [])
+
+    def test_failed_activation_readback_is_not_mistaken_for_disconnection(self):
+        self.native.activations = [{"path": "/active/1", "profile": "/profile/0", "state": 2, "devices": ["/device/1"]}]
+        get = self.native.get
+        def unreadable(path, interface, key):
+            if path == "/active/1":
+                raise vpn.Refused("readback failed", "unconfirmed")
+            return get(path, interface, key)
+        with patch.object(self.native, "get", side_effect=unreadable), self.assertRaises(vpn.Refused):
+            self.native.active()
+        self.assertEqual(self.native.activations[0]["path"], "/active/1")
+
     def test_configuration_preserves_other_profiles_fields_dns_metadata_and_native_secret_policy(self):
         before = copy.deepcopy(self.native.entries)
         result = self.endpoint()

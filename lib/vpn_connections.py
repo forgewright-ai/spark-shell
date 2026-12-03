@@ -1,0 +1,310 @@
+"""VPN tunnel lifecycle through exact native profile and activation objects."""
+import re
+import time
+import uuid
+
+from vpn import ACTIVE, NM, ROOT, SETTINGS, Profiles, Refused, kind, read_receipt, receipts, save, transaction
+
+
+def object_path(value):
+    return isinstance(value, str) and re.fullmatch(r"(?:/[A-Za-z0-9_]+)+", value)
+
+
+def lifetime(value):
+    return (isinstance(value, list) and len(value) == 2 and isinstance(value[0], str)
+            and re.fullmatch(r"[0-9a-f]{32}", value[0]) and type(value[1]) is int and value[1] >= 0)
+
+
+def activation(value):
+    return (isinstance(value, dict) and set(value) == {"path", "profile", "state", "devices"}
+            and object_path(value["path"]) and object_path(value["profile"])
+            and type(value["state"]) is int and 0 <= value["state"] <= 4
+            and isinstance(value["devices"], list) and len(value["devices"]) <= 32
+            and all(object_path(path) for path in value["devices"]))
+
+
+def load(folder, token):
+    record = read_receipt(folder, token, "vpn-connection")
+    try:
+        required = {"version", "action", "phase", "dispatching", "target", "active"}
+        optional = {"activation_lifetime", "base", "activation", "active_profile_version"}
+        target = record["target"]
+        if (not required <= set(record) or set(record) - required - optional or record["version"] != 1
+            or record["action"] not in ("connect", "disconnect", "remove")
+            or record["phase"] not in ("pending", "connecting", "connected", "disconnected", "removed", "recovering", "recovered")
+            or type(record["dispatching"]) is not bool
+            or set(target) != {"bus", "owner", "path", "uuid", "type", "version", "lifetime"}
+            or not re.fullmatch(r"[0-9a-f]{32}", target["bus"])
+            or not re.fullmatch(r":[0-9]+\.[0-9]+", target["owner"])
+            or not object_path(target["path"]) or not lifetime(target["lifetime"])
+            or not re.fullmatch(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", target["uuid"])
+            or type(target["version"]) is not int or target["version"] < 1
+            or target["type"] not in ("wireguard", "openvpn")
+            or not isinstance(record["active"], list) or len(record["active"]) > 1
+            or any(not activation(value) or value["profile"] != target["path"] for value in record["active"])):
+            raise ValueError()
+        if "activation" in record and not object_path(record["activation"]):
+            raise ValueError()
+        if record.get("activation_lifetime") is not None and not lifetime(record["activation_lifetime"]):
+            raise ValueError()
+        if "active_profile_version" in record and (type(record["active_profile_version"]) is not int or record["active_profile_version"] < 1):
+            raise ValueError()
+        if (record["action"] == "connect" and record["active"] and record["active"][0]["path"] != record.get("activation")
+            or record["action"] == "remove" and record["active"]
+            or record["action"] == "disconnect" and len(record["active"]) != 1):
+            raise ValueError()
+        if "base" in record:
+            base = record["base"]
+            if (set(base) != {"path", "profile", "state", "devices", "lifetime", "device_lifetimes"}
+                or not activation({key: base[key] for key in ("path", "profile", "state", "devices")})
+                or not lifetime(base["lifetime"]) or not isinstance(base["device_lifetimes"], list)
+                or len(base["device_lifetimes"]) != len(base["devices"])
+                or not all(lifetime(value) for value in base["device_lifetimes"])):
+                raise ValueError()
+        return record
+    except (KeyError, TypeError, ValueError):
+        raise Refused("the private VPN connection receipt is invalid") from None
+
+
+class Connections(Profiles):
+    def binding(self, row):
+        return {"bus": self.bus_id, "owner": self.owner, "path": row["path"], "uuid": row["uuid"],
+                "type": row["type"], "version": row["version"],
+                "lifetime": list(self.observer.version(row["path"]))}
+
+    def selected_activation(self, reference):
+        row = self.selected(reference, mutable=True)
+        if len(row["active"]) > 1:
+            raise Refused("this VPN profile has multiple native activations; choose one in the native manager")
+        return row, row["active"][0] if row["active"] else None
+
+    def profile_matches(self, target, unchanged=False):
+        self.check()
+        if self.bus_id != target["bus"] or self.owner != target["owner"] or self.observer is None:
+            raise Refused("the original VPN manager ended; refresh the profiles")
+        lifetime = self.observer.version(target["path"])
+        if lifetime[0] == target["lifetime"][0] and list(lifetime) != target["lifetime"]:
+            raise Refused("the selected VPN profile was replaced")
+        version, settings = self.profile(target["path"])
+        if (settings.get("connection", {}).get("uuid") != target["uuid"] or kind(settings) != target["type"]
+            or unchanged and version != target["version"]):
+            raise Refused("the selected native VPN profile changed")
+        return version, settings
+
+    def begin(self, action, row, folder):
+        token = uuid.uuid4().hex
+        record = {"version": 1, "action": action, "phase": "pending", "dispatching": False,
+                  "target": self.binding(row), "active": row["active"]}
+        save(folder, token, record)
+        self.recovery = "vpn-connection:" + token
+        return token, record
+
+    @transaction
+    def disconnect(self, reference, folder=None):
+        row, active = self.selected_activation(reference)
+        if active is None:
+            return {"status": "succeeded", "receipt": "the selected native VPN is already disconnected"}
+        folder = receipts() if folder is None else folder
+        token, record = self.begin("disconnect", row, folder)
+        record["activation_lifetime"] = list(self.observer.version(active["path"]))
+        record["dispatching"] = True
+        save(folder, token, record)
+        self.selected(reference, mutable=True)
+        self.call(ROOT, NM, "DeactivateConnection", self.dbus.ObjectPath(active["path"]))
+        end = min(self.deadline, time.monotonic() + 15)
+        while True:
+            self.check()
+            now = self.active()
+            remaining = [a for a in now if a["path"] == active["path"]]
+            if not remaining:
+                break
+            if (remaining[0]["profile"] != row["path"] or
+                list(self.observer.version(active["path"])) != record["activation_lifetime"]):
+                raise Refused("the native activation was replaced; its state is unconfirmed", "unconfirmed")
+            if time.monotonic() >= end:
+                raise Refused("the selected VPN is still disconnecting; refresh its status", "unconfirmed")
+            time.sleep(.05)
+        self.profile_matches(record["target"])
+        record["phase"] = "disconnected"
+        save(folder, token, record)
+        if any(a["profile"] == row["path"] for a in now):
+            return {"status": "partial", "receipt": "the selected VPN activation ended; a later native activation was preserved",
+                    "recovery": self.recovery}
+        return {"status": "succeeded", "receipt": "the selected native VPN activation is disconnected", "recovery": self.recovery}
+
+    @transaction
+    def remove(self, reference, folder=None):
+        row = self.selected(reference, mutable=True)
+        if row["active"]:
+            raise Refused("disconnect this VPN before removing its saved profile")
+        folder = receipts() if folder is None else folder
+        token, record = self.begin("remove", row, folder)
+        record["dispatching"] = True
+        save(folder, token, record)
+        self.selected(reference, mutable=True)
+        self.call(row["path"], SETTINGS, "Delete")
+        # Native Delete removes persistence. Read every current profile before
+        # reporting completion; never remove a recreated UUID or equal name.
+        paths = [str(path) for path in self.call(ROOT + "/Settings", NM + ".Settings", "ListConnections")]
+        if row["path"] in paths:
+            raise Refused("the native VPN profile is still present; removal is not confirmed", "unconfirmed")
+        replaced = False
+        for path in paths:
+            _, settings = self.profile(path)
+            if settings.get("connection", {}).get("uuid") == row["uuid"]:
+                replaced = True
+        self.check()
+        record["phase"] = "removed"
+        save(folder, token, record)
+        return {"status": "partial" if replaced else "succeeded",
+                "receipt": ("the selected VPN profile was removed; a recreated native profile was preserved" if replaced else
+                            "the selected saved VPN profile was removed"), "recovery": self.recovery}
+
+    def base_connection(self):
+        path = str(self.get(ROOT, NM, "PrimaryConnection"))
+        if path == "/":
+            raise Refused("connect a native network before connecting this VPN")
+        active = next((a for a in self.active() if a["path"] == path and a["state"] == 2), None)
+        if active is None:
+            raise Refused("the native base connection changed; refresh the VPN profiles")
+        return {**active, "lifetime": list(self.observer.version(path)),
+                "device_lifetimes": [list(self.observer.version(p)) for p in active["devices"]]}
+
+    def available_interface(self, settings):
+        name = str(settings["connection"].get("interface-name", ""))
+        if not re.fullmatch(r"[A-Za-z0-9_.-]{1,15}", name) or name in ("lo", ".", ".."):
+            raise Refused("this WireGuard profile needs an explicit native interface name")
+        for path in self.call(ROOT, NM, "GetDevices"):
+            if str(self.get(path, NM + ".Device", "Interface")) == name:
+                raise Refused("the WireGuard interface already exists; preserve its native owner")
+
+    def ip_configuration(self, activation):
+        observed = {}
+        for family in (4, 6):
+            path = str(self.get(activation, ACTIVE, "Ip" + str(family) + "Config"))
+            if path == "/":
+                continue
+            interface = NM + ".IP" + str(family) + "Config"
+            observed[str(family)] = {"addresses": self.get(path, interface, "AddressData"),
+                                     "routes": self.get(path, interface, "RouteData")}
+        return observed
+
+    @transaction
+    def connect(self, reference, folder=None):
+        row, active = self.selected_activation(reference)
+        if active is not None:
+            if active["state"] == 2:
+                return {"status": "succeeded", "receipt": "the selected native VPN is already active"}
+            raise Refused("the selected VPN activation is still changing; refresh its status")
+        target = self.binding(row)
+        _, settings = self.profile_matches(target, unchanged=True)
+        base = self.base_connection()
+        if row["type"] == "wireguard":
+            self.available_interface(settings)
+        folder = receipts() if folder is None else folder
+        token, record = self.begin("connect", row, folder)
+        record["base"] = base
+        record["dispatching"] = True
+        save(folder, token, record)
+        self.selected(reference, mutable=True)
+        if self.base_connection() != base:
+            raise Refused("the native base connection changed before activation")
+        if row["type"] == "wireguard":
+            self.available_interface(settings)
+        self.selected(reference, mutable=True)
+        self.profile_matches(target, unchanged=True)
+        activation = str(self.call(ROOT, NM, "ActivateConnection", self.dbus.ObjectPath(row["path"]),
+                                  self.dbus.ObjectPath("/"), self.dbus.ObjectPath(base["path"] if row["type"] == "openvpn" else "/")))
+        record["activation"] = activation
+        record["activation_lifetime"] = None
+        record["phase"] = "connecting"
+        save(folder, token, record)
+        end = min(self.deadline, time.monotonic() + 35)
+        while True:
+            self.check()
+            candidates = [a for a in self.active() if a["path"] == activation]
+            if not candidates:
+                raise Refused("the native VPN activation ended before connection was verified", "unconfirmed")
+            active = candidates[0]
+            if active["profile"] != row["path"]:
+                raise Refused("the native VPN activation identity changed", "unconfirmed")
+            if activation in (self.observer.activations or set()):
+                lifetime = list(self.observer.version(activation))
+                if lifetime[1] > 1 or record["activation_lifetime"] not in (None, lifetime):
+                    raise Refused("the native VPN activation was replaced", "unconfirmed")
+                if record["activation_lifetime"] is None:
+                    record["activation_lifetime"] = lifetime
+                    save(folder, token, record)
+            if active["state"] == 2 and record["activation_lifetime"] is not None:
+                # Activation and IP object property delivery need not be atomic.
+                observed = self.ip_configuration(activation)
+                if any(values["addresses"] for values in observed.values()):
+                    break
+            if active["state"] >= 3 or time.monotonic() >= end:
+                raise Refused("the native VPN did not reach its active state; inspect its recovery receipt", "unconfirmed")
+            time.sleep(.05)
+        record["active"] = [active]
+        # Readback comes from the native IP configuration attached to this exact
+        # activation. It describes assigned state, not a claim of peer traffic.
+        if (list(self.observer.version(activation)) != record["activation_lifetime"] or
+            [a for a in self.active() if a["path"] == activation] != [active]):
+            raise Refused("the native VPN activation changed during verification", "unconfirmed")
+        record["active_profile_version"] = self.profile_matches(target)[0]
+        self.check()
+        record["phase"] = "connected"
+        save(folder, token, record)
+        return {"status": "succeeded", "receipt": "the native VPN is active with an assigned IP configuration",
+                "peer_reachability": "unconfirmed", "recovery": self.recovery}
+
+    @transaction
+    def restore_connection(self, token, folder=None):
+        folder = receipts() if folder is None else folder
+        record = load(folder, token)
+        self.recovery = token
+        target = record["target"]
+        self.check()
+        if self.bus_id != target["bus"] or self.owner != target["owner"] or self.observer is None:
+            raise Refused("the original VPN manager ended; recovery preserves current connections")
+        if record["action"] != "connect":
+            raise Refused("use a fresh native profile selection to reconnect; removed VPN credentials require a new import")
+        version, _ = self.profile_matches(target)
+        if not record["dispatching"]:
+            record["phase"] = "recovered"
+            save(folder, token.split(":")[1], record)
+            return {"status": "succeeded", "receipt": "no VPN activation was dispatched"}
+        path = record.get("activation")
+        if not path:
+            raise Refused("the VPN activation was not acknowledged; select its current native state before disconnecting", "unconfirmed")
+        active = next((value for value in self.active() if value["path"] == path), None)
+        if active is not None:
+            if record["phase"] == "recovered":
+                raise Refused("this VPN recovery receipt was already used; refresh its current state")
+            if (active["profile"] != target["path"]
+                or version != record.get("active_profile_version", target["version"])):
+                raise Refused("the native VPN profile changed; recovery preserves its activation")
+            observed = list(self.observer.version(path))
+            previous = record.get("activation_lifetime")
+            if (previous is not None and observed[0] == previous[0] and observed != previous
+                or previous is None and observed[1] > 1):
+                raise Refused("the original VPN activation was replaced; recovery leaves it alone")
+            if record["active"] and active["devices"] != record["active"][0]["devices"]:
+                raise Refused("the VPN devices changed; recovery preserves the current activation")
+            record["phase"] = "recovering"
+            save(folder, token.split(":")[1], record)
+            self.profile_matches({**target, "version": version}, unchanged=True)
+            if [value for value in self.active() if value["path"] == path] != [active]:
+                raise Refused("the VPN activation changed before recovery")
+            self.call(ROOT, NM, "DeactivateConnection", self.dbus.ObjectPath(path))
+            end = min(self.deadline, time.monotonic() + 15)
+            while any(value["path"] == path for value in self.active()):
+                self.check()
+                if time.monotonic() >= end:
+                    raise Refused("the original VPN activation has not ended; recovery is unconfirmed", "unconfirmed")
+                time.sleep(.05)
+        self.profile_matches(target)
+        current = self.active()
+        record["phase"] = "recovered"
+        save(folder, token.split(":")[1], record)
+        if any(value["profile"] == target["path"] for value in current):
+            return {"status": "partial", "receipt": "the original VPN activation ended; a later native activation was preserved"}
+        return {"status": "succeeded", "receipt": "the original VPN activation ended; native base connections were preserved"}

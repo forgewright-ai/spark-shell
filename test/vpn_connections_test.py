@@ -1,0 +1,255 @@
+#!/usr/bin/env python3
+"""VPN lifecycle dispatch and readback stay attached to the selected objects."""
+import copy
+import json
+import os
+from pathlib import Path
+import sys
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO/'test'))
+from vpn_test import Native, vpn
+sys.path.insert(0, str(REPO/'lib'))
+from vpn_connections import Connections
+
+
+class NativeConnections(Native, Connections):
+    def __init__(self):
+        super().__init__()
+        self.dbus.ObjectPath = str
+        self.primary = '/active/base'
+        self.activations = [{'path': self.primary, 'profile': '/profile/base', 'state': 2, 'devices': ['/device/base']}]
+        self.devices = {'/device/base': 'eth0'}
+        self.replace_after_disconnect = False
+        self.sequence = 0
+        for index, entry in enumerate(self.entries.values()):
+            entry['settings']['connection']['interface-name'] = 'arc-vpn' + str(index)
+
+    def call(self, path, interface, method, *args):
+        self.check()
+        if method == 'Get':
+            group, key = args
+            if key == 'PrimaryConnection':
+                return self.primary
+            if key == 'Interface':
+                return self.devices[path]
+            if key in ('Ip4Config', 'Ip6Config'):
+                return '/ip/4' if key == 'Ip4Config' else '/'
+            if key == 'AddressData':
+                return [{'address': '192.0.2.10', 'prefix': 24}]
+            if key == 'RouteData':
+                return [{'dest': '192.0.2.0', 'prefix': 24, 'next-hop': '0.0.0.0'}]
+        if method == 'GetDevices':
+            return list(self.devices)
+        if method not in ('ActivateConnection', 'DeactivateConnection', 'Delete'):
+            return super().call(path, interface, method, *args)
+        if self.deny:
+            raise vpn.Refused('native permission denied')
+        self.dispatched = True
+        self.mutations.append((path, method, args))
+        if self.noop:
+            return '/active/noop'
+        if method == 'ActivateConnection':
+            profile, device, base = args
+            self.sequence += 1
+            active = '/active/vpn' + str(self.sequence)
+            self.activations.append({'path': active, 'profile': profile, 'state': 2, 'devices': ['/device/vpn']})
+            self.emit('PropertiesChanged', vpn.NM, {'ActiveConnections': [a['path'] for a in self.activations]}, [])
+            return active
+        if method == 'DeactivateConnection':
+            active = next(a for a in self.activations if a['path'] == args[0])
+            self.activations.remove(active)
+            self.emit('PropertiesChanged', vpn.NM, {'ActiveConnections': [a['path'] for a in self.activations]}, [])
+            if self.replace_after_disconnect:
+                self.activations.append({**active, 'path': '/active/replacement'})
+                self.emit('PropertiesChanged', vpn.NM, {'ActiveConnections': [a['path'] for a in self.activations]}, [])
+        else:
+            del self.entries[path]
+            self.emit('Removed', path=path)
+
+
+class Lifecycle(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        env = patch.dict(os.environ, XDG_STATE_HOME=self.temp.name)
+        env.start()
+        self.addCleanup(env.stop)
+        self.native = NativeConnections()
+        self.addCleanup(self.native.observer.close)
+
+    def selected(self, index=0):
+        return self.native.snapshot()[index]['id']
+
+    def test_wireguard_and_openvpn_connect_the_exact_duplicate_named_profile(self):
+        first, second = self.selected(0), self.selected(1)
+        self.assertEqual(self.native.connect(second)['status'], 'succeeded')
+        self.assertEqual(self.native.mutations[-1], (vpn.ROOT, 'ActivateConnection', ('/profile/1', '/', '/active/base')))
+        self.assertEqual(self.native.connect(first)['status'], 'succeeded')
+        self.assertEqual(self.native.mutations[-1], (vpn.ROOT, 'ActivateConnection', ('/profile/0', '/', '/')))
+        self.assertEqual(self.native.activations[0]['path'], '/active/base')
+
+    def test_disconnection_leaves_a_later_activation_of_the_same_profile_alone(self):
+        self.native.connect(self.selected())
+        selected = self.selected()
+        self.native.replace_after_disconnect = True
+        result = self.native.disconnect(selected)
+        self.assertEqual(result['status'], 'partial')
+        self.assertEqual(self.native.activations[-1]['path'], '/active/replacement')
+        self.assertEqual(self.native.mutations[-1], (vpn.ROOT, 'DeactivateConnection', ('/active/vpn1',)))
+
+    def test_disconnection_and_repeated_disconnection_use_observed_state(self):
+        self.native.connect(self.selected())
+        self.assertEqual(self.native.disconnect(self.selected())['status'], 'succeeded')
+        count = len(self.native.mutations)
+        self.assertEqual(self.native.disconnect(self.selected())['status'], 'succeeded')
+        self.assertEqual(len(self.native.mutations), count)
+        self.assertEqual([a['path'] for a in self.native.activations], ['/active/base'])
+
+    def test_remove_refuses_active_profiles_and_never_removes_an_equal_name(self):
+        self.native.connect(self.selected())
+        with self.assertRaises(vpn.Refused):
+            self.native.remove(self.selected())
+        before = copy.deepcopy(self.native.entries['/profile/0'])
+        self.assertEqual(self.native.remove(self.selected(1))['status'], 'succeeded')
+        self.assertEqual(self.native.entries['/profile/0'], before)
+        self.assertIn('/profile/2', self.native.entries)
+        self.assertNotIn('/profile/1', self.native.entries)
+
+    def test_stale_replaced_and_ambiguous_activations_never_dispatch(self):
+        selected = self.selected()
+        self.native.emit('Removed', path='/profile/0')
+        with self.assertRaises(vpn.Refused):
+            self.native.connect(selected)
+        self.native.activations.extend([{'path': '/active/' + str(i), 'profile': '/profile/0', 'state': 2, 'devices': []} for i in (1, 2)])
+        with self.assertRaises(vpn.Refused):
+            self.native.disconnect(self.selected())
+        self.assertEqual(self.native.mutations, [])
+
+    def test_wireguard_never_takes_an_existing_native_interface(self):
+        self.native.devices['/device/other'] = 'arc-vpn0'
+        with self.assertRaisesRegex(vpn.Refused, 'already exists'):
+            self.native.connect(self.selected())
+        self.assertEqual(self.native.mutations, [])
+
+    def test_profile_edit_during_base_revalidation_refuses_before_activation(self):
+        base_connection = self.native.base_connection
+        count = [0]
+        def edited():
+            count[0] += 1
+            if count[0] == 2:
+                entry = self.native.entries['/profile/0']
+                entry['settings']['wireguard']['peers'][0]['endpoint'] = 'external.example:5555'
+                entry['version'] += 1
+            return base_connection()
+        with patch.object(self.native, 'base_connection', side_effect=edited), self.assertRaises(vpn.Refused):
+            self.native.connect(self.selected())
+        self.assertEqual(self.native.mutations, [])
+        self.assertEqual(self.native.entries['/profile/0']['settings']['wireguard']['peers'][0]['endpoint'], 'external.example:5555')
+
+    def test_permission_denial_and_cancel_before_dispatch_leave_native_state_alone(self):
+        selected = self.selected()
+        self.native.deny = True
+        with self.assertRaises(vpn.Refused):
+            self.native.connect(selected)
+        self.native.deny = False
+        self.native.cancelled = lambda: True
+        with self.assertRaises(vpn.Refused):
+            self.native.remove(selected)
+        self.assertEqual(self.native.mutations, [])
+
+    def test_failed_remove_readback_is_unconfirmed_and_retains_its_receipt(self):
+        self.native.noop = True
+        with self.assertRaises(vpn.Refused) as caught:
+            self.native.remove(self.selected())
+        self.assertEqual(caught.exception.status, 'unconfirmed')
+        token = caught.exception.recovery
+        record = json.loads((vpn.receipts()/(token.split(':')[1] + '.json')).read_text())
+        self.assertTrue(record['dispatching'])
+        self.assertEqual(record['phase'], 'pending')
+        self.assertEqual(len(self.native.entries), 3)
+
+    def test_activation_waits_for_delayed_native_ip_property_readback(self):
+        readback = self.native.ip_configuration
+        count = [0]
+        def delayed(path):
+            count[0] += 1
+            return {} if count[0] < 3 else readback(path)
+        with patch.object(self.native, 'ip_configuration', side_effect=delayed):
+            result = self.native.connect(self.selected())
+        self.assertEqual(result['status'], 'succeeded')
+        self.assertEqual(count[0], 3)
+
+    def test_connect_recovery_ends_only_its_original_activation_and_is_idempotent(self):
+        result = self.native.connect(self.selected())
+        self.assertEqual(self.native.restore_connection(result['recovery'])['status'], 'succeeded')
+        count = len(self.native.mutations)
+        self.assertEqual(self.native.restore_connection(result['recovery'])['status'], 'succeeded')
+        self.assertEqual(len(self.native.mutations), count)
+        self.assertEqual([a['path'] for a in self.native.activations], ['/active/base'])
+
+    def test_connect_recovery_preserves_reactivation_and_concurrent_profile_changes(self):
+        result = self.native.connect(self.selected())
+        self.native.entries['/profile/0']['version'] += 1
+        with self.assertRaises(vpn.Refused):
+            self.native.restore_connection(result['recovery'])
+        self.assertEqual(self.native.activations[-1]['path'], '/active/vpn1')
+        self.native.activations[-1]['path'] = '/active/replacement'
+        self.assertEqual(self.native.restore_connection(result['recovery'])['status'], 'partial')
+        self.assertEqual(self.native.activations[-1]['path'], '/active/replacement')
+
+    def test_connect_recovery_after_provider_restart_keeps_native_target_binding(self):
+        result = self.native.connect(self.selected())
+        self.native.observer.close()
+        self.native.observer = vpn.Lifetime(self.native, 'd' * 32)
+        self.addCleanup(self.native.observer.close)
+        self.assertEqual(self.native.restore_connection(result['recovery'])['status'], 'succeeded')
+
+    def test_unacknowledged_activation_is_never_adopted_by_profile_name_or_uuid(self):
+        call = self.native.call
+        def lost_reply(path, interface, method, *args):
+            result = call(path, interface, method, *args)
+            if method == 'ActivateConnection':
+                raise vpn.Refused('reply lost', 'unconfirmed')
+            return result
+        with patch.object(self.native, 'call', side_effect=lost_reply), self.assertRaises(vpn.Refused) as caught:
+            self.native.connect(self.selected())
+        count = len(self.native.mutations)
+        with self.assertRaisesRegex(vpn.Refused, 'not acknowledged'):
+            self.native.restore_connection(caught.exception.recovery)
+        self.assertEqual(len(self.native.mutations), count)
+        self.assertEqual(self.native.activations[-1]['path'], '/active/vpn1')
+
+    def test_interrupted_connect_recovery_verifies_the_original_activation_absence(self):
+        result = self.native.connect(self.selected())
+        call = self.native.call
+        def lost_reply(path, interface, method, *args):
+            value = call(path, interface, method, *args)
+            if method == 'DeactivateConnection':
+                raise vpn.Refused('reply lost', 'unconfirmed')
+            return value
+        with patch.object(self.native, 'call', side_effect=lost_reply), self.assertRaises(vpn.Refused) as caught:
+            self.native.restore_connection(result['recovery'])
+        self.assertEqual(caught.exception.status, 'unconfirmed')
+        count = len(self.native.mutations)
+        self.assertEqual(self.native.restore_connection(result['recovery'])['status'], 'succeeded')
+        self.assertEqual(len(self.native.mutations), count)
+
+    def test_receipt_cannot_redirect_its_saved_activation_path(self):
+        result = self.native.connect(self.selected())
+        path = vpn.receipts()/(result['recovery'].split(':')[1] + '.json')
+        record = json.loads(path.read_text())
+        record['activation'] = '/active/base'
+        path.write_text(json.dumps(record))
+        count = len(self.native.mutations)
+        with self.assertRaises(vpn.Refused):
+            self.native.restore_connection(result['recovery'])
+        self.assertEqual(len(self.native.mutations), count)
+
+
+if __name__ == '__main__':
+    unittest.main()

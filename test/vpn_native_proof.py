@@ -59,11 +59,29 @@ def inside():
         DBusGMainLoop(set_as_default=True)
         sys.path.insert(0, str(REPO/'lib'))
         import vpn
-        native = vpn.Profiles()
+        from vpn_connections import Connections
+        native = Connections()
         observer = native.observer = vpn.Lifetime(native, 'c' * 32)
         loop = GLib.MainLoop()
         events = threading.Thread(target=loop.run, daemon=True)
         events.start()
+        base_settings = dbus.Dictionary({
+            'connection': dbus.Dictionary({'id': 'base', 'uuid': str(uuid.uuid4()), 'type': 'dummy',
+                'interface-name': 'arc-base', 'autoconnect': dbus.Boolean(False)}, signature='sv'),
+            'dummy': dbus.Dictionary({}, signature='sv'),
+            'ipv4': dbus.Dictionary({'method': 'manual', 'gateway': '198.51.100.1',
+                'address-data': dbus.Array([dbus.Dictionary({'address': '198.51.100.10', 'prefix': dbus.UInt32(24)}, signature='sv')], signature='a{sv}')}, signature='sv'),
+            'ipv6': dbus.Dictionary({'method': 'disabled'}, signature='sv')}, signature='sa{sv}')
+        base_path, _ = native.call(vpn.ROOT + '/Settings', vpn.NM + '.Settings', 'AddConnection2',
+            base_settings, dbus.UInt32(1), dbus.Dictionary({}, signature='sv'))
+        base_active = str(native.call(vpn.ROOT, vpn.NM, 'ActivateConnection', base_path, dbus.ObjectPath('/'), dbus.ObjectPath('/')))
+        end = time.monotonic() + 10
+        while time.monotonic() < end:
+            if native.get(base_active, vpn.ACTIVE, 'State') == 2 and str(native.get(vpn.ROOT, vpn.NM, 'PrimaryConnection')) == base_active:
+                break
+            time.sleep(.1)
+        else:
+            raise AssertionError('private native base network did not activate')
         private = base64.b64encode(os.urandom(32)).decode()
         preshared = base64.b64encode(os.urandom(32)).decode()
         peer_key = 'AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE='
@@ -173,12 +191,26 @@ def inside():
             raise AssertionError('a disconnected activation retained its selection')
         except vpn.Refused:
             pass
+        selected = next(row for row in native.snapshot() if row['uuid'] == uuids[2])['id']
+        connected = native.connect(selected)
+        assert connected['status'] == 'succeeded' and connected['peer_reachability'] == 'unconfirmed'
+        assert native.restore_connection(connected['recovery'])['status'] == 'succeeded'
+        assert str(native.get(vpn.ROOT, vpn.NM, 'PrimaryConnection')) == base_active
+        selected = next(row for row in native.snapshot() if row['uuid'] == uuids[2])['id']
+        assert native.connect(selected)['status'] == 'succeeded'
+        selected = next(row for row in native.snapshot() if row['uuid'] == uuids[2])['id']
+        assert native.disconnect(selected)['status'] == 'succeeded'
+        selected = next(row for row in native.snapshot() if row['uuid'] == uuids[2])['id']
+        assert native.remove(selected)['status'] == 'succeeded'
+        assert not any(row['uuid'] == uuids[2] for row in native.snapshot())
+        assert str(native.get(vpn.ROOT, vpn.NM, 'PrimaryConnection')) == base_active
         print(json.dumps({'result': 'passed', 'private_network': True, 'native_vpn_profiles': 3,
             'checks': ['duplicate and case-colliding labels', 'WireGuard public endpoint', 'OpenVPN public endpoint and DNS',
                        'private and preshared keys preserved', 'OpenVPN password preserved', 'unrelated profile preserved',
                        'stale selection and concurrent edit refusal', 'DNS-over-TLS metadata preserved',
                        'guarded endpoint and DNS recovery', 'provider restart recovery', 'later unrelated native edits preserved',
-                       'native activation property subscription and invalidation']}))
+                       'native activation property subscription and invalidation',
+                       'shared WireGuard connect, disconnect and profile removal', 'guarded activation recovery', 'base network preserved']}))
     finally:
         if observer:
             observer.close()
