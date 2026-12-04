@@ -873,7 +873,8 @@ provide_title() { [ "$1" != about ] || return 0; [ "$1" != system ] || return 0;
 
 tool_args_bad() {   # tool_args_bad ARGUMENTS -> why they do not fit the tool (tool_spec's _tp, _tk, _tq and _te), nothing when they do
     case $_ts in vpn|firewall)
-        printf '%s' "$1" | python3 "$REPO/lib/${_ts}_contract.py" check "${_ts}_$(printf '%s' "$_ta" | tr - _)" || :
+        _cb=$(printf '%s' "$1" | python3 "$REPO/lib/${_ts}_contract.py" check "${_ts}_$(printf '%s' "$_ta" | tr - _)") && [ -z "$_cb" ] && return
+        printf '%s\n' "${_cb:-the arguments could not be checked}"   # a checker that ends without a reason refuses too
         return ;;
     esac
     case $_ts:$_ta in files:rename|files:move|files:trash|notes:trash)

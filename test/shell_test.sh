@@ -7550,6 +7550,15 @@ mcp system "$(pinit spark)" "$(rq 1 tools/list)" "$(call 2 system_update)"; _ps=
 mcp bt "$(call 1 bt_connect '{"name":"bt:x"}')"
 [ "$(ans 1 | jq -r .error.message)" = 'bt_connect requires local human authorization for this call' ] \
     && ok "provide bt: connecting a device moves the sound and the microphone, so a call without a person's consent is refused" || bad "bt connect consent" "$(ans 1)"
+mkdir -p "$H/contract-crash"
+cat > "$H/contract-crash/python3" <<EOF
+#!/bin/sh
+case "\$*" in *_contract.py\ check*) exit 1 ;; esac
+exec "$fixture_python" "\$@"
+EOF
+chmod +x "$H/contract-crash/python3"
+_cb=$(PATH=$H/contract-crash:$PATH; . "$REPO/src/rows.sh"; _ts=vpn _ta=connect; tool_args_bad '{"profile":"x","password":"x"}')
+[ -n "$_cb" ] && ok "a VPN or firewall call whose contract check ends without a reason is refused, never taken as valid" || bad "contract crash" "$_cb"
 # the account's AI setting (A2): AI_ACCESS=read lists a model the tools that read alone and refuses a call of one that
 # changes; off lists none, runs none and reads no rows; the dialog's own channel (the person) sees everything whatever it says
 printf 'DESKTOP=sway\nAI_ACCESS=read\n' > "$HOME/.config/spark-shell/config"
