@@ -9,9 +9,17 @@ import sys
 REPO = Path(__file__).resolve().parents[1]
 
 
+def virtual():
+    """A VM by its firmware's product name, as network_auth_native checks it: runit has no systemd-detect-virt."""
+    try:
+        product = Path("/sys/class/dmi/id/product_name").read_text()
+    except OSError:
+        return False
+    return any(name in product for name in ("QEMU", "KVM", "Standard PC"))
+
+
 def main():
-    if (os.environ.get("SPARK_SHELL_DISPOSABLE_VM") != "1"
-            or subprocess.run(["systemd-detect-virt", "--vm"], capture_output=True).returncode != 0):
+    if os.environ.get("SPARK_SHELL_DISPOSABLE_VM") != "1" or not virtual():
         raise SystemExit("only an explicitly disposable virtual machine")
     if len(sys.argv) != 2:
         raise SystemExit("choose the disposable simulated Wi-Fi interface")

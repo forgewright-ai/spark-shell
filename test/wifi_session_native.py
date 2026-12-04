@@ -15,9 +15,17 @@ sys.path.insert(0, str(REPO / "lib"))
 from wifi_session import endpoint, request
 
 
+def virtual():
+    """A VM by its firmware's product name, as network_auth_native checks it: runit has no systemd-detect-virt."""
+    try:
+        product = Path("/sys/class/dmi/id/product_name").read_text()
+    except OSError:
+        return False
+    return any(name in product for name in ("QEMU", "KVM", "Standard PC"))
+
+
 def main():
-    if (os.environ.get("SPARK_SHELL_DISPOSABLE_VM") != "1"
-            or subprocess.run(["systemd-detect-virt", "--vm"], capture_output=True).returncode != 0):
+    if os.environ.get("SPARK_SHELL_DISPOSABLE_VM") != "1" or not virtual():
         raise SystemExit("only an explicitly disposable virtual machine")
     if len(sys.argv) != 2:
         raise SystemExit("choose one simulated Wi-Fi interface")
@@ -25,13 +33,25 @@ def main():
     driver = Path("/sys/class/net") / device / "device/driver"
     assert driver.resolve().name == "mac80211_hwsim", "only a simulated radio"
     services = ("NetworkManager", "iwd", "wpa_supplicant")
-    previous = [s for s in services if subprocess.run(["systemctl", "is-active", "--quiet", s]).returncode == 0]
+    systemd = Path("/run/systemd/system").is_dir()
+    def active(s):
+        if systemd:
+            return subprocess.run(["systemctl", "is-active", "--quiet", s]).returncode == 0
+        # runit: a service linked in /var/service whose sv status says run
+        return Path("/var/service", s).exists() and subprocess.run(
+            ["sv", "status", "/var/service/" + s], capture_output=True, text=True).stdout.startswith("run:")
+    previous = [s for s in services if active(s)]
     def run(*args):
         subprocess.run(args, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=20)
+    def control(verb, s):
+        if systemd:
+            run("systemctl", verb, s)
+        elif Path("/var/service", s).exists():
+            run("sv", "-w", "15", "down" if verb == "stop" else "up", "/var/service/" + s)
     native = observer = None
     try:
         for service in services:
-            run("systemctl", "stop", service)
+            control("stop", service)
         with tempfile.TemporaryDirectory(prefix="wifi-lifetime-", dir="/var/tmp") as folder:
             base = Path(folder)
             config = base / "wpa.conf"
@@ -105,7 +125,7 @@ def main():
                 process.terminate()
                 process.wait(timeout=10)
         for service in previous:
-            run("systemctl", "start", service)
+            control("start", service)
 
 
 if __name__ == "__main__":
