@@ -27,6 +27,8 @@ class NativeConnections(Native, Connections):
         self.activations = [{'path': self.primary, 'profile': '/profile/base', 'state': 2, 'devices': ['/device/base']}]
         self.devices = {'/device/base': 'eth0'}
         self.replace_after_disconnect = False
+        self.reuse_path_after_disconnect = False
+        self.change_during_readback = False
         self.sequence = 0
         for index, entry in enumerate(self.entries.values()):
             entry['settings']['connection']['interface-name'] = 'arc-vpn' + str(index)
@@ -44,6 +46,9 @@ class NativeConnections(Native, Connections):
             if key in ('Ip4Config', 'Ip6Config'):
                 return '/ip/4' if key == 'Ip4Config' else '/'
             if key == 'AddressData':
+                if self.change_during_readback:
+                    self.change_during_readback = False
+                    self.activations[-1]['devices'] = ['/device/other']
                 return [{'address': '192.0.2.10', 'prefix': 24}]
             if key == 'RouteData':
                 return [{'dest': '192.0.2.0', 'prefix': 24, 'next-hop': '0.0.0.0'}]
@@ -69,6 +74,9 @@ class NativeConnections(Native, Connections):
             active = next(a for a in self.activations if a['path'] == args[0])
             self.activations.remove(active)
             self.emit('PropertiesChanged', vpn.NM, {'ActiveConnections': [a['path'] for a in self.activations]}, [])
+            if self.reuse_path_after_disconnect:
+                self.activations.append({**active, 'profile': '/profile/1'})
+                self.emit('PropertiesChanged', vpn.NM, {'ActiveConnections': [a['path'] for a in self.activations]}, [])
             if self.replace_after_disconnect:
                 self.activations.append({**active, 'path': '/active/replacement'})
                 self.emit('PropertiesChanged', vpn.NM, {'ActiveConnections': [a['path'] for a in self.activations]}, [])
@@ -442,6 +450,124 @@ class Lifecycle(unittest.TestCase):
         with self.assertRaises(vpn.Refused):
             self.native.restore_connection(result['recovery'])
         self.assertEqual(len(self.native.mutations), count)
+
+    def tamper(self, token, change):
+        path = vpn.receipts()/(token.split(':')[1] + '.json')
+        record = json.loads(path.read_text())
+        change(record)
+        path.write_text(json.dumps(record))
+
+    def refused(self, pattern, token):
+        count = len(self.native.mutations)
+        with self.assertRaisesRegex(vpn.Refused, pattern):
+            self.native.restore_connection(token)
+        self.assertEqual(len(self.native.mutations), count)
+
+    def bump(self, path):
+        """The native manager drops and re-adds an activation at the same path."""
+        paths = [a['path'] for a in self.native.activations]
+        self.native.emit('PropertiesChanged', vpn.NM, {'ActiveConnections': [p for p in paths if p != path]}, [])
+        self.native.emit('PropertiesChanged', vpn.NM, {'ActiveConnections': paths}, [])
+
+    def test_tampered_receipts_are_refused_before_any_native_change(self):
+        def base(record):
+            del record['base']['lifetime']
+        for index, change in ((0, lambda r: r.update(activation_lifetime='later')),
+                              (0, lambda r: r.update(credential_reply='yes')), (1, base)):
+            with self.subTest(index=index):
+                self.setUp()
+                token = self.native.connect(self.selected(index))['recovery']
+                self.tamper(token, change)
+                self.refused('connection receipt is invalid', token)
+
+    def restarted(self):
+        """A new provider bound to a restarted native manager."""
+        self.native.owner = self.native.current_owner = ':1.99'
+
+    def test_recovery_after_the_manager_restarts_preserves_connections(self):
+        token = self.native.connect(self.selected())['recovery']
+        self.restarted()
+        self.refused('manager ended; recovery preserves current connections', token)
+
+    def test_a_binding_from_before_a_manager_restart_is_refused(self):
+        target = self.native.binding(self.native.snapshot()[0])
+        self.restarted()
+        with self.assertRaisesRegex(vpn.Refused, 'manager ended; refresh the profiles'):
+            self.native.profile_matches(target)
+
+    def test_a_closed_credential_grant_never_dispatches(self):
+        target = self.native.binding(self.native.snapshot()[0])
+        with self.assertRaisesRegex(vpn.Refused, 'differs from the authorized credential target'):
+            self.native.connect(self.selected(), credentials=SimpleNamespace(closed=True, target=target))
+        self.assertEqual(self.native.mutations, [])
+
+    def test_a_failed_activation_is_reported_at_once(self):
+        actual = self.native.call
+        def failed(path, interface, method, *args):
+            value = actual(path, interface, method, *args)
+            if method == 'ActivateConnection':
+                self.native.activations[-1]['state'] = 4
+            return value
+        start = time.monotonic()
+        with patch.object(self.native, 'call', failed), self.assertRaisesRegex(vpn.Refused, 'did not reach its active state'):
+            self.native.connect(self.selected())
+        self.assertLess(time.monotonic() - start, 2)
+
+    def test_an_activation_changed_during_readback_is_unconfirmed(self):
+        self.native.change_during_readback = True
+        with self.assertRaisesRegex(vpn.Refused, 'activation changed during verification'):
+            self.native.connect(self.selected())
+
+    def test_a_path_reused_by_another_profile_after_disconnect_is_unconfirmed(self):
+        self.native.connect(self.selected())
+        self.native.reuse_path_after_disconnect = True
+        with self.assertRaisesRegex(vpn.Refused, 'activation was replaced; its state is unconfirmed'):
+            self.native.disconnect(self.selected())
+
+    def test_a_changed_base_connection_is_never_reconnected_over(self):
+        token = self.disconnected(1)
+        self.native.activations[0]['devices'] = ['/device/other']
+        self.refused('original base connection changed', token)
+
+    def test_a_removed_profile_is_never_recreated_from_its_receipt(self):
+        token = self.native.remove(self.selected())['recovery']
+        self.refused('removed VPN credentials require a new human import', token)
+
+    def test_connect_recovery_refuses_a_used_receipt_or_changed_activation(self):
+        for change, pattern in ((lambda: None, 'receipt was already used'),
+                                (lambda: self.bump(self.native.activations[-1]['path']), 'original VPN activation was replaced'),
+                                (lambda: self.native.activations[-1].update(devices=['/device/other']), 'VPN devices changed')):
+            with self.subTest(pattern=pattern):
+                self.setUp()
+                token = self.native.connect(self.selected())['recovery']
+                if pattern == 'receipt was already used':
+                    self.tamper(token, lambda r: r.update(phase='recovered'))
+                change()
+                self.refused(pattern, token)
+
+    def test_connect_recovery_refuses_an_activation_changed_during_its_own_check(self):
+        token = self.native.connect(self.selected())['recovery']
+        actual = self.native.profile_matches
+        def changed(target, unchanged=False):
+            value = actual(target, unchanged)
+            if unchanged:
+                self.native.activations[-1]['state'] = 1
+            return value
+        with patch.object(self.native, 'profile_matches', changed):
+            self.refused('activation changed before recovery', token)
+
+    def test_reconnect_recovery_refuses_a_doubled_or_replaced_activation(self):
+        token = self.disconnected()
+        with patch.object(self.native, 'wait_connected', side_effect=vpn.Refused('readback interrupted', 'unconfirmed')):
+            with self.assertRaises(vpn.Refused):
+                self.native.restore_connection(token)
+        self.native.activations.append({**self.native.activations[-1], 'path': '/active/other'})
+        self.refused('recovering VPN activation ended or changed', token)
+        self.setUp()
+        token = self.disconnected()
+        self.native.restore_connection(token)
+        self.bump(self.native.activations[-1]['path'])
+        self.refused('recovered VPN activation was replaced', token)
 
     def disconnected(self, index=0):
         self.native.connect(self.selected(index))
