@@ -8771,6 +8771,10 @@ fi
 rm -f "$HOME/.config/spark-shell/layouts/work"
 grep -q '^LOCAL_RISK="wifi_forget window_close bt_pair"$' "$SRC" && grep -q 'pub const LOCAL_RISK: \[&str; 3\] = \["wifi_forget", "window_close", "bt_pair"\];' "$REPO/component/dialog/src/app.rs" \
     && ok "the shell and the dialog hold one list of risky steps" || bad "risk lists" "$(grep -n LOCAL_RISK "$SRC" "$REPO/component/dialog/src/app.rs")"
+_rk=$(. "$REPO/src/rows.sh"; . "$REPO/src/ask.sh"
+    step_risky wifi forget wifi:x || echo 'wifi forget'; step_risky wifi address net:x || echo 'wifi address'
+    step_risky wifi restore wifi-join:x || echo 'wifi restore'; step_risky lan dns net:x || echo 'lan dns')
+[ -z "$_rk" ] && ok "a home row's destructive step waits for a typed yes, also one whose model call the authorization host confirms" || bad "risky authorized steps" "$_rk"
 # a character no screen shows makes two names look one: U+00AD, 061C, 115F, 1160, 180E, 2061 to 2064, 3164, FFA0, FFF9 to FFFB and the tag block leave a row, a file's
 # name and a step's argument; an emoji's variation selector stays
 _un='\302\255 \330\234 \341\205\237 \341\205\240 \341\240\216 \342\201\241 \342\201\242 \342\201\243 \342\201\244 \343\205\244 \357\276\240 \357\277\271 \357\277\272 \357\277\273 \363\240\200\200 \363\240\200\201 \363\240\201\201 \363\240\201\277'

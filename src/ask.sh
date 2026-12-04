@@ -392,7 +392,7 @@ LOCAL_RISK="wifi_forget window_close bt_pair"
 step_risky() {   # step_risky SECTION ACTION [ARG] -> 0 when the step waits for a typed yes: its tool's destructive hint, or LOCAL_RISK
     action_tool "$1" "$2${3:+ $3}" || return 1
     tool_spec "$_tool" || return 1
-    case $_th in *a*) return 1 ;; *d*) return 0 ;; esac
+    case $_th in *d*) return 0 ;; esac
     case " $LOCAL_RISK " in *" $_tool "*) return 0 ;; esac
     return 1
 }
@@ -428,7 +428,8 @@ want_run() {   # plays $TMP/plan: a question's steps are proposed, a risky step 
                   if [ -z "$tn" ] && action_tool "$pg" "$ac${ga:+ $ga}" && tool_spec "$_tool"; then
                       case $_th in *a*) tn=$_tool; aj=$(tool_args_json "$_tool" "$_tv") ;; esac
                   fi
-                  if step_risky "$pg" "$ac" "$ga" && ! step_yes "$_wl"; then printf '%s %s: cancelled (it takes a typed yes)\n' "$PANEL_CROSS" "$_wl"; _wf=1; continue; fi
+                  _wa=''; [ -z "$tn" ] || ! tool_spec "$tn" || case $_th in *a*) _wa=1 ;; esac   # the authorization host asks for its own typed yes
+                  if [ -z "$_wa" ] && step_risky "$pg" "$ac" "$ga" && ! step_yes "$_wl"; then printf '%s %s: cancelled (it takes a typed yes)\n' "$PANEL_CROSS" "$_wl"; _wf=1; continue; fi
                   if [ -n "$tn" ]; then
                       # wait is interruptible; the top-level EXIT trap owns
                       # this subtree while its domain operation is running.
