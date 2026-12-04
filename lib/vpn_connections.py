@@ -3,7 +3,7 @@ import re
 import time
 import uuid
 
-from vpn import ACTIVE, NM, ROOT, SETTINGS, Profiles, Refused, kind, read_receipt, receipts, save, settings_digest, transaction
+from vpn import ACTIVE, NM, ROOT, SETTINGS, Denied, Profiles, Refused, kind, read_receipt, receipts, save, settings_digest, transaction
 
 
 def object_path(value):
@@ -169,7 +169,10 @@ class Connections(Profiles):
             raise Refused("the native VPN profile is still present; removal is not confirmed", "unconfirmed")
         replaced = False
         for path in paths:
-            _, settings = self.profile(path)
+            try:
+                _, settings = self.profile(path)
+            except Denied:
+                continue  # another account's private profile; its UUID cannot be read
             if settings.get("connection", {}).get("uuid") == row["uuid"]:
                 replaced = True
         self.check()

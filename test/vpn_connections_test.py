@@ -128,6 +128,20 @@ class Lifecycle(unittest.TestCase):
             self.private_activation(extra_edit=True)
         self.assertEqual([call[1] for call in self.native.mutations], ['ActivateConnection'])
 
+    def test_another_accounts_private_profile_never_hides_or_fails_this_accounts_vpns(self):
+        other = copy.deepcopy(self.native.entries['/profile/0'])
+        other['settings']['connection'].update(uuid='99999999-1111-2222-3333-444444444444', permissions=['user:other:'])
+        self.native.entries['/profile/other'] = other
+        call = self.native.call
+        def private(path, interface, method, *args):
+            if path == '/profile/other' and method == 'GetSettings':
+                raise vpn.Denied('the native VPN manager denied permission')
+            return call(path, interface, method, *args)
+        with patch.object(self.native, 'call', private):
+            self.assertEqual([row['path'] for row in self.native.snapshot()], ['/profile/0', '/profile/1', '/profile/2'])
+            self.assertEqual(self.native.remove(self.selected(1))['status'], 'succeeded')
+        self.assertIn('/profile/other', self.native.entries)
+
     def test_remove_refuses_active_profiles_and_never_removes_an_equal_name(self):
         self.native.connect(self.selected())
         with self.assertRaises(vpn.Refused):

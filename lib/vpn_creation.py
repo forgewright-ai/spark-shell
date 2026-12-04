@@ -8,7 +8,7 @@ import os
 import re
 import uuid
 
-from vpn import NM, ROOT, SETTINGS, Refused, kind, read_receipt, receipts, save, settings_digest, transaction
+from vpn import NM, ROOT, SETTINGS, Denied, Refused, kind, read_receipt, receipts, save, settings_digest, transaction
 from vpn_import import dbus_value
 
 
@@ -168,7 +168,12 @@ def recover(native, token, folder=None):
         if record["path"] in paths:
             raise Refused("the created VPN profile removal is unconfirmed", "unconfirmed")
     # Never follow a reused UUID to another object. Report its preservation.
-    replaced = any(native.profile(path)[1].get("connection", {}).get("uuid") == record["uuid"] for path in paths)
+    replaced = False
+    for path in paths:
+        try:
+            replaced = replaced or native.profile(path)[1].get("connection", {}).get("uuid") == record["uuid"]
+        except Denied:
+            continue  # another account's private profile; its UUID cannot be read
     native.check()
     record["phase"] = "removed"
     save(folder, token.split(":")[1], record)

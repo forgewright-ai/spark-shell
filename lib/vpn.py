@@ -30,6 +30,10 @@ OPENVPN = NM + ".openvpn"
 MARKER = "org.forgewright.spark-shell.vpn-change"
 
 
+class Denied(Refused):
+    """The native manager refused this account; nothing was carried out."""
+
+
 def transaction(method):
     """A cancelled request may already have committed; retain its recovery ID."""
     @wraps(method)
@@ -514,7 +518,7 @@ class Profiles:
             if name.endswith(("NotAuthorized", "PermissionDenied", "AccessDenied")):
                 if writing:
                     self.dispatched = was_dispatched
-                raise Refused("the native VPN manager denied permission") from None
+                raise Denied("the native VPN manager denied permission") from None
             raise Refused("the native VPN manager did not confirm the request", "unconfirmed") from None
         try:
             self.check()
@@ -582,7 +586,7 @@ class Profiles:
         for path in self.call(ROOT + "/Settings", NM + ".Settings", "ListConnections"):
             try:
                 version, settings = self.profile(path)
-            except Refused:
+            except Refused as exc:
                 self.check()
                 # Native cleanup can remove a profile after enumeration but
                 # before its lifecycle signal reaches the observer. A fresh
@@ -590,6 +594,8 @@ class Profiles:
                 # this whole read. Never retry a write or a still-present
                 # profile whose settings could not be read.
                 if path in self.call(ROOT + "/Settings", NM + ".Settings", "ListConnections"):
+                    if isinstance(exc, Denied):
+                        continue  # another account's private profile: listed, never shown
                     raise
                 return None
             if kind(settings) is None:
