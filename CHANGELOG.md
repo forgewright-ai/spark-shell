@@ -22,6 +22,8 @@
   them.
 - One writer for screens.conf; the older beside lines, the Python
   fallback for reading screens and the trial's own records are gone.
+- pin-project-lite is 0.2.19 in the dialog, the bar, the pad and the
+  wallpaper: crates.io yanked 0.2.17.
 
 ## v0.178
 

@@ -4,6 +4,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -23,12 +24,24 @@ def wait_for(read, description):
     raise AssertionError("timed out: " + description)
 
 
+def running(group):   # a process of the group alive; a zombie no container's first process reaps is not
+    for stat in Path("/proc").glob("[0-9]*/stat"):
+        try:
+            state, _, pgrp = stat.read_text().rsplit(")", 1)[1].split()[:3]
+        except (OSError, IndexError, ValueError):
+            continue
+        if state != "Z" and int(pgrp) == group:
+            return True
+    return False
+
+
 def main():
     fenced()
     for command in ("sway", "swaymsg", "foot", "python3"):
         if not shutil.which(command):
             raise SystemExit("missing native tool: " + command)
     children = []
+    groups = []   # each spark-shell the proof starts leads a group: the watcher's pipeline and the refit a change leaves behind
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         runtime = root / "run"
@@ -48,6 +61,7 @@ def main():
         env.update(XDG_DATA_HOME=str(root / "data"), XDG_STATE_HOME=str(root / "state"),
                    SPARK_SHELL_NO_APPLY="1", SPARK_SHELL_PTS_DIR=str(root / "ptys"), SPARK_SHELL_ROOT=str(root / "sysroot"))
         log = open(root / "sway.log", "w")
+        watcher = None
         compositor = subprocess.Popen(["sway", "-c", str(config)], env=env,
                                       stdout=log, stderr=log, start_new_session=True)
         try:
@@ -152,14 +166,19 @@ def main():
                     return None
 
             def screen(*words):
-                done = subprocess.run([str(REPO / "spark-shell"), "desktop", "screen", *words], env=env, capture_output=True, text=True, timeout=60)
-                assert done.returncode == 0, (words, done.stdout, done.stderr)
+                done = subprocess.Popen([str(REPO / "spark-shell"), "desktop", "screen", *words], env=env, text=True,
+                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+                groups.append(done.pid)
+                out, err = done.communicate(timeout=60)
+                assert done.returncode == 0, (words, out, err)
 
             sway("output", "HEADLESS-1", "scale", "1")
             sway("create_output"); sway("create_output")
             sway("output", "HEADLESS-2", "mode", "1920x1080"); sway("output", "HEADLESS-3", "mode", "1024x768")
-            watcher = subprocess.Popen([str(REPO / "spark-shell"), "desktop", "screen", "--watch"], env=env, stdout=log, stderr=log)
+            watcher = subprocess.Popen([str(REPO / "spark-shell"), "desktop", "screen", "--watch"], env=env,
+                                       stdout=log, stderr=log, start_new_session=True)
             children.append(watcher)
+            groups.append(watcher.pid)
             wait_for(lambda: len(at()) == 3 and tidy(), "three screens edge to edge")
             before = at()
             screen("HEADLESS-2", "off")
@@ -188,6 +207,11 @@ def main():
                 print(subprocess.check_output(["swaymsg", "-t", "get_tree"], env=env, text=True)[-8000:])
             raise
         finally:
+            if watcher and watcher.poll() is None:
+                os.killpg(watcher.pid, signal.SIGKILL)   # its leader not yet reaped: the group is still its own
+            deadline = time.monotonic() + 10
+            while any(running(g) for g in groups) and time.monotonic() < deadline:   # a refit ends 1.5 s after its change
+                time.sleep(0.1)
             for child in children:
                 if child.poll() is None:
                     child.kill()
