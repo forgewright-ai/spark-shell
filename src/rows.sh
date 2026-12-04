@@ -527,7 +527,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
     fi
     _pr_network='{}'; _pr_full=$TMP/rows.network; rm -f "$_pr_full"
     case $1 in lan|wifi)   # the whole list read once: its settings rows' tools from it, then its rows (nmcli, ip each time)
-        panel_rows "$1" full > "$_pr_full"
+        ( panel_rows "$1" full ) > "$_pr_full" || :   # as the pipelines it replaced: its own shell, its status not ours
         _pr_network=$(cut -f3 "$_pr_full" | while IFS= read -r _network_row; do
             if [ "${_network_row#network-settings }" != "$_network_row" ]; then
                 provide_network_rows "$1" "${_network_row#network-settings }" |
