@@ -22,6 +22,7 @@ spec = importlib.util.spec_from_file_location("network", REPO / "lib/network.py"
 network = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(network)
 REAPPLY = network.reapply
+VERIFY = network.verify
 UUID = "00000000-1111-2222-3333-444444444444"
 
 
@@ -65,7 +66,7 @@ class NativeRecovery(unittest.TestCase):
         self.applied_version += 1
 
     def Get(self, interface, key, **_):
-        return {"VersionId": self.version, "Unsaved": self.unsaved}[key]
+        return {"VersionId": self.version, "Unsaved": self.unsaved, "State": 100}[key]
 
     def GetSettings(self, **_):
         return copy.deepcopy(self.public)
@@ -303,6 +304,79 @@ class NativeRecovery(unittest.TestCase):
         self.assertEqual(self.applied["ipv4"]["address-data"][0]["label"], "eth0:original")
         self.assertEqual(self.applied["ipv4"]["route-data"][0]["table"], 100)
 
+    def test_an_edit_while_the_dispatch_intent_is_written_is_never_overwritten(self):
+        save = network.save
+        def edited(folder, token, record):
+            save(folder, token, record)
+            if record.get("dispatching") and not self.updates:
+                self.public["ipv4"]["dns-data"] = ["203.0.113.99"]
+                self.version += 1
+        with patch.object(network, "save", side_effect=edited), self.assertRaises(network.Refused):
+            self.act("dns", "198.51.100.53")
+        self.assertEqual(self.public["ipv4"]["dns-data"], ["203.0.113.99"])
+        self.assertEqual(self.updates, [])
+
+    def test_reapply_never_pushes_settings_over_a_newer_saved_edit(self):
+        selected = self.ipv6()
+        self.applied, self.applied_version = copy.deepcopy(self.public), 1
+        original = copy.deepcopy(self.applied)
+        def edited(*args):
+            self.public["ipv6"]["dns-data"] = ["2001:db8::99"]
+            self.version += 1
+            return REAPPLY(*args)
+        with patch.object(network, "reapply", side_effect=edited), self.assertRaises(network.Refused):
+            network.run(self.folder, "dns", selected, ["2001:db8::54"])
+        self.assertEqual(self.applied, original)
+        self.assertEqual(self.public["ipv6"]["dns-data"], ["2001:db8::99"])
+
+    def test_verification_refuses_an_edit_made_while_live_state_is_read(self):
+        expected = self.read(UUID)
+        live = {"IP4.ADDRESS": "192.0.2.5/24", "IP4.GATEWAY": "192.0.2.1", "IP4.DNS": "192.0.2.53"}
+        def edited(*args):
+            self.public["ipv4"]["dns-data"] = ["203.0.113.99"]
+            return live[args[3]]
+        with patch.object(network, "native", side_effect=edited), \
+                patch.object(network, "applied_policy", return_value=expected), \
+                self.assertRaisesRegex(network.Refused, "changed during verification"):
+            VERIFY("eth0", UUID, expected, self.target.copy())
+
+    def test_live_recovery_refuses_a_profile_changed_by_another_editor(self):
+        settings = {**self.read(UUID), "ipv4.dns": "198.51.100.1"}
+        with patch.object(network, "recovery_identity", return_value=self.target.copy()), \
+                self.assertRaisesRegex(network.Refused, "profile changed during recovery"):
+            network.recover_live("eth0", UUID, self.target, settings)
+        network.verify.assert_not_called()
+
+    def test_failed_activation_recovery_preserves_an_edit_made_meanwhile(self):
+        selected = self.ipv6()
+        def revalidate(device, uuid, target):
+            if self.target.get("active") != target.get("active"):
+                raise network.Refused("activation changed")
+        def failed(*_):
+            self.target["active"] = "/new-activation"
+            self.public["ipv6"]["dns-data"] = ["2001:db8::99"]
+            raise network.Refused("native activation failed")
+        with patch.object(network, "reapply", side_effect=failed), \
+                patch.object(network, "revalidate", side_effect=revalidate), \
+                patch.object(network, "recovery_identity", return_value={**self.target, "active": "/new-activation"}), \
+                patch.object(network, "recover_live"), self.assertRaises(network.Refused):
+            network.run(self.folder, "address", selected, ["2001:db8::8/64", "none"])
+        self.assertEqual(self.public["ipv6"]["dns-data"], ["2001:db8::99"])
+        self.assertEqual(self.public["ipv6"]["address-data"], [{"address": "2001:db8::8", "prefix": 64}])
+
+    def test_an_undispatched_receipt_does_not_claim_an_external_edit(self):
+        save = network.save
+        def changed(*args):
+            save(*args)
+            self.target["active"] = "/external-activation"
+        with patch.object(network, "save", side_effect=changed), self.assertRaises(network.Refused):
+            self.act("dns", "198.51.100.53")
+        self.target["active"] = "/active/1"
+        self.public["ipv4"]["dns-data"] = ["203.0.113.99"]
+        path = next(self.folder.glob("*.json"))
+        with self.assertRaisesRegex(network.Refused, "changed before this operation"):
+            network.run(self.folder, "restore", path.stem, [])
+
     def test_failed_activation_recovers_original_profile_and_preserves_other_fields(self):
         selected = self.ipv6()
         original = copy.deepcopy(self.public)
@@ -356,6 +430,33 @@ class NativeRecovery(unittest.TestCase):
             with self.assertRaisesRegex(network.Refused, "settings changed"):
                 network.run(self.folder, "restore", path.stem, [])
             self.assertEqual(self.public["ipv6"]["dns-data"], ["2001:db8::55"])
+
+
+class Identity(unittest.TestCase):
+    def test_only_one_consistent_live_identity_is_recorded(self):
+        values = dict(uuid=UUID, owners=[":1.7"], bus="a" * 32, active="/active/1", connection="/profile/1")
+        def get_object(owner, path, **_):
+            def method(name, interface):
+                def call(*args, **_):
+                    if name == "GetDeviceByIpIface": return "/device/1"
+                    if name == "GetSettings": return {"connection": {"uuid": values["uuid"]}}
+                    if args[1] == "ActiveConnection": return values["active"]
+                    return values["connection"]
+                return call
+            return SimpleNamespace(get_dbus_method=method, GetId=lambda **_: values["bus"])
+        def owner(_):
+            return values["owners"].pop(0) if len(values["owners"]) > 1 else values["owners"][0]
+        dbus = SimpleNamespace(SystemBus=lambda: SimpleNamespace(get_object=get_object, get_name_owner=owner),
+                               Interface=lambda obj, _: obj)
+        with patch.dict(sys.modules, dbus=dbus):
+            self.assertEqual(network.identity("eth0", UUID)["connection"], "/profile/1")
+            for key, changed in (("uuid", "other"), ("owners", [":1.7", ":1.8"]), ("bus", "not-a-bus-id"),
+                                 ("active", "/"), ("connection", "/")):
+                original = values[key]
+                values[key] = changed
+                with self.subTest(key=key), self.assertRaises(network.Refused):
+                    network.identity("eth0", UUID)
+                values[key] = original
 
 
 class RecoveryIdentity(unittest.TestCase):
