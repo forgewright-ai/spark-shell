@@ -486,7 +486,10 @@ want_json() {   # -> the plan as one JSON object for the dialog: {"answer", "que
         case $k in
             say) jq -cn --arg t "$pg" '{answer: $t}' ;;
             no) jq -cn --arg t "$pg" '{refused: $t}' ;;
-            step) if [ -n "$tn" ]; then jq -cn --arg n "$tn" --argjson a "$aj" --arg l "$pg $ac${ar:+ $ar}" '{name:$n, arguments:$a, line:$l}'
+            step) if [ -n "$tn" ]; then   # no line where it leaves an argument out: the dialog then shows each one
+                      _jl="$pg $ac${ar:+ $ar}"
+                      { action_tool "$pg" "$ac${ar:+ $ar}" && [ "$_tool" = "$tn" ] && tool_call_json "$_tool" "$_tv" | jq -e --argjson a "$aj" '(.arguments | keys) == ($a | keys)' >/dev/null 2>&1; } || _jl=''
+                      jq -cn --arg n "$tn" --argjson a "$aj" --arg l "$_jl" '{name:$n, arguments:$a} + (if $l == "" then {} else {line:$l} end)'
                   elif action_tool "$pg" "$ac${ar:+ $ar}"; then tool_call_json "$_tool" "$_tv" "$pg $ac${ar:+ $ar}"
                   else jq -cn --arg t "$PANEL_CROSS $pg: $ac is not a step the dialog takes" '{refused: $t}'; fi ;;
         esac
