@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # -------------------------------------------------------------- packages
 # sets: DISTRO FAMILIES FAMILIES_SAID PM
-# reads: OS REPO
+# reads: OS REPO ROOT TMP
 PM=
 DISTRO=
 pm_detect() {
@@ -66,8 +66,105 @@ pkg_nobody() {   # -> true when no one here can answer: no terminal, and sudo wa
     [ "$(id -u)" -ne 0 ] && ! sudo -n true 2>/dev/null
 }
 pkg_install_on() {
+    # RPM firewall packages apply native service presets. Inspect them with
+    # systemd itself in private scratch before allowing a missing backend in.
+    _firewall_new=''
+    case $PM in dnf|zypper)
+        for _package in "$@"; do
+            if [ "$_package" = nftables ] && ! pkg_installed nftables; then
+                pkg_firewall_preset_safe || return 1
+                _firewall_new=1
+            fi
+        done ;;
+    esac
     # pacman refreshes with the full upgrade and asks before applying it
-    if [ "$PM" = pacman ]; then as_root pacman -Syu --needed "$@"
-    else pkg_install "$@"; fi
+    if [ "$PM" = pacman ]; then as_root pacman -Syu --needed "$@" || return $?
+    else pkg_install "$@" || return $?; fi
+    [ -z "$_firewall_new" ] || pkg_firewall_inactive
+}
+
+pkg_firewall_preset_safe() (
+    command -v systemctl >/dev/null 2>&1 && command -v systemd-analyze >/dev/null 2>&1 && command -v timeout >/dev/null 2>&1 || { echo 'firewall: native service preset verification is unavailable; package installation stopped' >&2; return 1; }
+    _preset=$(mktemp -d "$TMP/firewall-preset.XXXXXX") || return 1
+    trap 'rm -rf "$_preset"' EXIT; trap 'exit 143' INT TERM HUP
+    systemd-analyze --system unit-paths > "$_preset/unit-paths" 2>/dev/null || return 1
+    pkg_firewall_units_clear "$_preset/unit-paths" || return 1
+    for _base in etc run usr/local/lib usr/lib; do
+        _directory=$_base/systemd/system-preset
+        if [ -e "$ROOT/$_directory" ] && { [ ! -d "$ROOT/$_directory" ] || [ ! -r "$ROOT/$_directory" ] || [ ! -x "$ROOT/$_directory" ]; }; then
+            echo 'firewall: native preset directories cannot be inspected; package installation stopped' >&2
+            return 1
+        fi
+        mkdir -p "$_preset/$_directory" || return 1
+        for _file in "$ROOT/$_directory"/*.preset; do
+            [ -e "$_file" ] || [ -L "$_file" ] || continue
+            if [ -f "$_file" ]; then
+                head -c 65537 "$_file" > "$_preset/$_directory/${_file##*/}" || return 1
+                [ "$(wc -c < "$_preset/$_directory/${_file##*/}")" -le 65536 ] || { echo 'firewall: native presets exceed the inspection bound; package installation stopped' >&2; return 1; }
+            elif [ -L "$_file" ] && [ "$(readlink "$_file")" = /dev/null ]; then
+                : > "$_preset/$_directory/${_file##*/}"   # preserve the native basename mask
+            else echo 'firewall: native presets could not be inspected safely; package installation stopped' >&2; return 1; fi
+        done
+    done
+    mkdir -p "$_preset/usr/lib/systemd/system" || return 1
+    printf '%s\n' '[Service]' 'ExecStart=/bin/true' '[Install]' 'WantedBy=multi-user.target' > "$_preset/usr/lib/systemd/system/nftables.service"
+    if ! systemctl --root="$_preset" --no-reload --preset-mode=enable-only preset nftables.service > "$_preset/result" 2>&1; then
+        echo 'firewall: native service presets could not be verified; package installation stopped' >&2
+        return 1
+    fi
+    if [ -L "$_preset/etc/systemd/system/multi-user.target.wants/nftables.service" ]; then
+        echo 'firewall: native presets would enable nftables.service; review that policy before installing the backend' >&2
+        return 1
+    fi
+    # Revalidate the same bounded snapshot immediately before package dispatch.
+    # An administrator can still change system policy afterward; never undo it.
+    for _base in etc run usr/local/lib usr/lib; do
+        _directory=$_base/systemd/system-preset
+        for _file in "$ROOT/$_directory"/*.preset "$_preset/$_directory"/*.preset; do
+            [ -e "$_file" ] || [ -L "$_file" ] || continue
+            if ! cmp -s "$ROOT/$_directory/${_file##*/}" "$_preset/$_directory/${_file##*/}"; then
+                echo 'firewall: native presets changed during review; package installation stopped' >&2
+                return 1
+            fi
+        done
+    done
+    pkg_firewall_units_clear "$_preset/unit-paths"
+)
+
+pkg_firewall_units_clear() {   # native lookup paths include transient, generator and system.control units
+    [ -s "$1" ] || return 1
+    while IFS= read -r _unit_path; do
+        case $_unit_path in /*) ;; *) return 1 ;; esac
+        _units=$ROOT$_unit_path
+        if [ -L "$_units" ]; then
+            echo 'firewall: linked native unit directories need package review; their configuration is preserved' >&2
+            return 1
+        fi
+        if [ -e "$_units/nftables.service" ] || [ -L "$_units/nftables.service" ]; then
+            echo 'firewall: an existing native nftables service needs package review; its configuration is preserved' >&2
+            return 1
+        fi
+        [ -e "$_units" ] || continue
+        [ -d "$_units" ] && [ -r "$_units" ] && [ -x "$_units" ] || return 1
+        _links=$(find "$_units" -type l -exec sh -c '
+            for candidate do
+                if [ -d "$candidate" ]; then echo unknown; continue; fi
+                target=$(readlink -f "$candidate") || target=$(readlink "$candidate") || { echo unknown; continue; }
+                case $target in nftables.service|*/nftables.service) echo present ;; esac
+            done' sh {} + 2>/dev/null) || return 1
+        if [ -n "$_links" ]; then
+            echo 'firewall: a native nftables activation link needs package review; its configuration is preserved' >&2
+            return 1
+        fi
+    done < "$1"
+}
+
+pkg_firewall_inactive() {   # report an unexpected native change; never disable, mask, stop or overwrite it
+    _enable_rc=0; _enabled=$(timeout 3 systemctl --root="${ROOT:-/}" is-enabled nftables.service 2>/dev/null) || _enable_rc=$?
+    _active_rc=0; _active=$(timeout 3 systemctl --no-pager show --property=ActiveState --value nftables.service 2>/dev/null) || _active_rc=$?
+    if [ "$_enable_rc" -ne 1 ] || [ "$_active_rc" -ne 0 ] || [ "$_enabled" != disabled ] || [ "$_active" != inactive ]; then
+        echo 'firewall: package installed, but native service inactivity could not be verified; inspect nftables.service before continuing (native changes are preserved)' >&2
+        return 1
+    fi
 }
 

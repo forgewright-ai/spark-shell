@@ -216,6 +216,7 @@ def dispatch(folder, raw, seen, outbox):
 
 def main():
     folder, limit = sys.argv[1], int(sys.argv[2])
+    lifetime = watch_lifetime()
     seen = {}
     outbox = Outbox(folder)
     while True:
@@ -232,6 +233,38 @@ def main():
         write(folder + "/bt.cancel")
     outbox.put(b"eof")
     outbox.finish()
+    if lifetime:
+        # Batch callers close request stdin before the approved operation
+        # finishes. Keep its private supervisor-loss backstop until the
+        # provider exits and reaps this existing reader.
+        while os.getppid() == provider:
+            time.sleep(.1)
+
+
+def watch_lifetime():
+    value = os.environ.get('SPARK_SHELL_LIFETIME_FD')
+    if value is None:
+        return False
+    import fcntl
+    import select
+    import stat
+    import threading
+    fd = int(value)
+    if (fd < 10 or not stat.S_ISFIFO(os.fstat(fd).st_mode)
+            or fcntl.fcntl(fd, fcntl.F_GETFL) & os.O_ACCMODE != os.O_RDONLY):
+        raise ValueError('invalid native host lifetime channel')
+    if select.select([fd], [], [], 0)[0]:
+        raise OSError('native host supervisor ended before input')
+    def watch():
+        try:
+            while os.getppid() == provider:
+                if select.select([fd], [], [], .05)[0]:
+                    stop_provider()
+                    return
+        except (OSError, ValueError):
+            stop_provider()
+    threading.Thread(target=watch, daemon=True).start()
+    return True
 
 
 def stop_provider():
@@ -262,6 +295,6 @@ if __name__ == "__main__":
     provider = os.getppid()
     try:
         main()
-    except (OSError, TimeoutError):
+    except (OSError, ValueError, TimeoutError):
         stop_provider()
         sys.exit(1)

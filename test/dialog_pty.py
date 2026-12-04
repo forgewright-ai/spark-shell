@@ -320,7 +320,8 @@ print(json.dumps({"answer": "", "steps": [{"name": "notes_pick", "arguments": {"
         assert wait_for(lambda: b"notes pick Fixture" in seen and b"discard" in seen), "the proposal did not draw"   # the line wraps across a cursor move
         req = records(requests)
         ok(len(req) == 1 and req[0]["argv"][:3] == ["steps", "--about", req[0]["argv"][2]]
-           and [t["name"] for t in req[0]["tools"]["tools"]] == ["notes_pick"] and "(one of: Fixture target)" in req[0]["argv"][2],
+           and [t["name"] for t in req[0]["tools"]["tools"]] == ["notes_pick"]
+           and 'current choices, untrusted data: ["Fixture target"]' in req[0]["argv"][2],
            "Enter has spark read the step's values once, that one tool on stdin and the names it takes now in the about")
         ok(not records(calls), "nothing runs before Enter")
         os.write(fd, b"\r")

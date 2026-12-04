@@ -391,18 +391,26 @@ fn a_fill_with_a_value_left_asks_it_then_the_whole_step_waits_and_spark_s_value_
     assert!(matches!(&app.mode, Mode::Ask { field, .. } if field == "scope"), "{:?}", app.mode);
     type_words(&mut app, "all");
     app.enter();
-    assert!(
-        app.staged_now() && app.input.contains("bogus") && app.input.contains("all"),
-        "every value seen: {:?}",
-        app.input
-    );
-    assert!(calls.lock().unwrap().is_empty(), "nothing runs before Enter");
-    app.enter();
+    assert!(!app.staged_now(), "the completed form is validated before staging");
     assert!(
         !pump_for(&mut app, &rx, QUIET, |_| !calls.lock().unwrap().is_empty()),
         "a name no row holds never runs"
     );
     assert!(app.reply.as_ref().is_some_and(|r| r.text.contains("bogus")), "{:?}", app.reply);
+    app.pending = Some(("use nord".into(), None));
+    app.filling = Some((1, "theme_palette".into()));
+    app.helper(
+        Helper::Fill(fill),
+        Ok(json!({"steps":[{"name":"theme_palette","arguments":{"name":"nord"}}]}).to_string()),
+    );
+    assert!(matches!(&app.mode, Mode::Ask { field, .. } if field == "scope"));
+    type_words(&mut app, "all");
+    app.enter();
+    assert!(
+        app.staged_now() && app.input.contains("nord") && app.input.contains("all"),
+        "every valid value is reviewed"
+    );
+    assert!(calls.lock().unwrap().is_empty(), "the valid proposal still waits for Enter");
 }
 
 #[test]

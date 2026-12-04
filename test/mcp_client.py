@@ -9,7 +9,9 @@ import subprocess
 import sys
 import threading
 
-PROTECTED = {"wifi_setup", "wifi_hidden", "bt_pair", "display_keep", "display_back",
+PROTECTED = {"lan_address", "lan_auto", "lan_dns", "lan_restore", "wifi_address", "wifi_auto", "wifi_dns", "wifi_restore",
+             "wifi_connect", "wifi_disconnect", "wifi_forget", "bt_disconnect", "bt_remove", "bt_power",
+             "storage_mount", "storage_unmount", "storage_open", "storage_eject", "wifi_setup", "wifi_hidden", "bt_pair", "display_keep", "display_back",
              "system_fix", "system_update", "system_update_system", "system_clean_packages",
              "passwords_unlock", "passwords_lock", "passwords_add", "passwords_copy", "passwords_rename",
              "passwords_change", "passwords_remove", "accounts_ai", "accounts_own_password", "accounts_add",

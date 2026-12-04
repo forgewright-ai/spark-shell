@@ -196,6 +196,7 @@ impl App {
             let line = self.step_line(p, &call, name);
             let who = Who::Person;
             return self.run(Step {
+                contract: None,
                 prov: p,
                 call,
                 who,
@@ -218,7 +219,7 @@ impl App {
     /// What a step that was done says of a trial: its own, whose card stands until it is kept, put back, or goes back
     /// by itself, its words held to what may be said as a receipt's are; or the verified end of the one shown.
     pub(crate) fn trial_take(&mut self, prov: usize, tool: &str, result: &Value, privacy: &ResultPrivacy, now: Instant) {
-        if let Some(t) = Trial::read(result, prov, now).filter(|t| privacy.text_safe(&t.said)) {
+        if let Some(t) = Trial::read(result, prov, now).filter(|_| result.get("trial").is_some_and(|trial| privacy.value_safe(trial))) {
             self.display.left = t.left(now);
             self.display.ending = None;
             self.display.trial = Some(t);
@@ -259,6 +260,7 @@ impl App {
         let line = self.step_line(t.prov, &call, &t.said);
         self.display.ending = Some(call.clone());
         self.queue.push_front(Step {
+            contract: None,
             prov: t.prov,
             call,
             who: Who::Person,
@@ -324,6 +326,7 @@ mod tests {
             0,
             1,
             Step {
+                contract: None,
                 prov: 0,
                 call: trial.keep.clone(),
                 who: Who::Person,

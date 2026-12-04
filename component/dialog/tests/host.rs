@@ -132,6 +132,93 @@ fn rows_and_tools_come_in_scrubbed_and_a_bad_title_is_not_offered() {
 }
 
 #[test]
+fn firewall_discovery_is_quiet_and_each_visible_session_subscribes_before_reading() {
+    let (mut app, rx, tx) = app_with(&["vpn", "firewall"]);
+    let events = Arc::new(Mutex::new(Vec::<String>::new()));
+    for (index, name) in [(0, "vpn"), (1, "firewall")] {
+        let events = events.clone();
+        app.servers.push(stub(
+            index,
+            name,
+            Box::new(move |v, send| {
+                if name == "firewall" {
+                    if let Some(method) = v["method"].as_str() {
+                        events.lock().unwrap().push(method.into());
+                    }
+                }
+                if let Some(reply) = ordinary(name, v, &json!([]), &json!({"rows":[]})) {
+                    send(reply);
+                }
+            }),
+            tx.clone(),
+        ));
+    }
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers.iter().all(|p| p.ready)));
+    app.view = View::Section(0);
+    pump_for(&mut app, &rx, Duration::from_millis(100), |_| false);
+    assert!(!events.lock().unwrap().iter().any(|event| event.starts_with("resources/")));
+    for _ in 0..2 {
+        events.lock().unwrap().clear();
+        app.view = View::Section(1);
+        assert!(pump(&mut app, &rx, |a| a.providers[1].subscribed.is_some()
+            && a.providers[1].last_read.is_some()
+            && !a.providers[1].reading));
+        assert_eq!(*events.lock().unwrap(), ["resources/subscribe", "resources/read"]);
+        app.view = View::Home;
+        assert!(pump(&mut app, &rx, |a| a.providers[1].subscribed.is_none()));
+        // A native notification already queued when the view closed must not
+        // trigger fresh authentication outside that view.
+        app.providers[1].last_read = None;
+        app.providers[1].dirty = true;
+        pump_for(&mut app, &rx, Duration::from_millis(100), |_| false);
+        assert_eq!(*events.lock().unwrap(), ["resources/subscribe", "resources/read", "resources/unsubscribe"]);
+    }
+}
+
+#[test]
+fn reopening_firewall_cancels_its_old_read_and_ignores_the_late_reply() {
+    let (mut app, rx, tx) = app_with(&["firewall"]);
+    let requests = Arc::new(Mutex::new(Vec::<Value>::new()));
+    let captured = requests.clone();
+    let mut held = None;
+    app.servers.push(stub(
+        0,
+        "firewall",
+        Box::new(move |v, send| {
+            captured.lock().unwrap().push(v.clone());
+            if v["method"] == "resources/read" {
+                if let Some(first) = &held {
+                    send(ordinary("firewall", v, &json!([]), &json!({"rows":[{"id":"new","text":"new subscription"}]})).unwrap());
+                    send(ordinary("firewall", first, &json!([]), &json!({"rows":[{"id":"old","text":"closed subscription"}]})).unwrap());
+                } else {
+                    held = Some(v.clone());
+                }
+            } else if let Some(reply) = ordinary("firewall", v, &json!([]), &json!({"rows":[]})) {
+                send(reply);
+            }
+        }),
+        tx,
+    ));
+    app.view = View::Section(0);
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers[0].read_id.is_some()));
+    let old = app.providers[0].read_id.unwrap();
+    app.view = View::Home;
+    app.tick(Instant::now());
+    assert!(app.providers[0].read_id.is_none() && !app.providers[0].reading);
+    app.view = View::Section(0);
+    assert!(pump(&mut app, &rx, |a| !a.providers[0].rows.rows.is_empty() && !a.providers[0].reading));
+    pump_for(&mut app, &rx, Duration::from_millis(100), |_| false);
+    assert_eq!(app.providers[0].rows.rows[0].id, "new");
+    let requests = requests.lock().unwrap();
+    assert_eq!(requests.iter().filter(|v| v["method"] == "resources/read").count(), 2);
+    assert!(requests
+        .iter()
+        .any(|v| v["method"] == "notifications/cancelled" && v["params"]["requestId"] == old));
+}
+
+#[test]
 fn a_destructive_step_takes_the_typed_yes() {
     let (mut app, rx, calls, reads) = started();
     // a draft typed while a plan comes back: the yes it asks for does not eat it
@@ -195,6 +282,7 @@ fn an_elicitation_is_asked_in_the_composer_and_a_secret_is_declined() {
     );
     // a provider that asks for a password is declined unasked
     let step = spark_dialog::app::Step {
+        contract: None,
         prov: 0,
         call: spark_dialog::model::Call {
             name: "window_ask".into(),
@@ -436,6 +524,7 @@ fn a_secret_typed_for_a_step_at_home_is_not_searched_for() {
     assert_eq!(app.view, View::Home);
     let call = spark_dialog::model::rows(&rows.to_string()).unwrap().rows[0].tool.clone().unwrap();
     app.run(spark_dialog::app::Step {
+        contract: None,
         prov: 1,
         call,
         who: spark_dialog::app::Who::Person,
@@ -729,6 +818,7 @@ fn a_planned_undo_is_the_undo_row_and_a_planned_about_opens_the_about() {
     app.plan(r#"{"answer": "", "steps": [{"name": "undo_all", "arguments": {}, "line": "undo"}], "refused": []}"#);
     assert_eq!(app.reply.as_ref().unwrap().text, "nothing to undo");
     app.undo = Some(spark_dialog::app::Step {
+        contract: None,
         prov: 0,
         call: spark_dialog::model::Call {
             name: "window_focus".into(),
@@ -1137,6 +1227,7 @@ fn words_typed_after_a_step_ask_spark_and_leave_its_undo_alone() {
     r.undo = true;
     app.reply = Some(r);
     app.undo = Some(spark_dialog::app::Step {
+        contract: None,
         prov: 0,
         call: spark_dialog::model::Call {
             name: "window_focus".into(),
@@ -1260,6 +1351,7 @@ fn the_undo_is_at_the_end_of_the_reply_row_and_its_click_runs_it() {
     r.undo = true;
     app.reply = Some(r);
     app.undo = Some(spark_dialog::app::Step {
+        contract: None,
         prov: 0,
         call: spark_dialog::model::Call {
             name: "window_focus".into(),
@@ -1618,6 +1710,7 @@ fn an_overlong_literal_addition_refuses_without_changing_the_draft() {
     app.providers[0].tools[0].schema = json!({"type":"object","properties":{
         "text":{"type":"string","contentMediaType":"text/plain","maxLength":16384}},"required":["text"]});
     app.run(Step {
+        contract: None,
         prov: 0,
         call: Call {
             name: "window_focus".into(),
@@ -2503,6 +2596,7 @@ fn native_pairing_is_bound_to_the_running_native_provider_and_never_echoes_codes
                 0,
                 7,
                 Step {
+                    contract: None,
                     prov: 0,
                     call: Call {
                         name: "bt_pair".into(),
@@ -2847,6 +2941,7 @@ fn a_pick_from_outside_the_files_reads_its_folder_once() {
     let mut arguments = serde_json::Map::new();
     arguments.insert("path".into(), json!(format!("{}/notes.md", home)));
     app.run(spark_dialog::app::Step {
+        contract: None,
         prov: 0,
         call: spark_dialog::model::Call {
             name: "files_move".into(),
@@ -3676,6 +3771,705 @@ fn target_labels_resolve_only_when_one_current_value_fits() {
 }
 
 #[test]
+fn partial_network_plans_keep_the_original_target_through_native_forms() {
+    for (provider, tool, key, prefix, noun) in [
+        ("lan", "lan_dns", "device", "net", "network interface"),
+        ("lan", "lan_dns", "device", "net6", "network interface"),
+        ("vpn", "vpn_dns", "profile", "vpn", "VPN profile"),
+        ("vpn", "vpn_address", "profile", "vpn", "VPN profile"),
+        ("vpn", "vpn_route", "profile", "vpn", "VPN profile"),
+        ("vpn", "vpn_routing", "profile", "vpn", "VPN profile"),
+        ("vpn", "vpn_wireguard_routes", "profile", "vpn", "VPN profile"),
+    ] {
+        let (mut app, rx, tx) = app_with(&[provider]);
+        let first = format!("{prefix}:eth0:{}", "a".repeat(64));
+        let second = format!("{prefix}:eth1:{}", "b".repeat(64));
+        let absent = format!("{prefix}:eth2:{}", "c".repeat(64));
+        let tools = json!([{"name":tool,"title":"lan dns DEVICE","inputSchema":{"type":"object","properties":{key:{"type":"string"},"servers":{"type":"string"}},"required":[key,"servers"],"additionalProperties":false}}]);
+        let rows = json!({"title":provider,"rows":[
+            {"id":"first","text":"Ethernet","more":[{"name":tool,"arguments":{key:first,"servers":"auto"},"ask":["servers"]}]},
+            {"id":"second","text":"ethernet","more":[{"name":tool,"arguments":{key:second,"servers":"auto"},"ask":["servers"]}]}
+        ]});
+        app.servers.push(stub(
+            0,
+            provider,
+            section_stub(provider, tools, rows, 0, |_, _| panic!("target validation cannot execute")),
+            tx,
+        ));
+        app.start();
+        assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+        for target in [&second, &absent] {
+            app.pending = Some((format!("set DNS for {}", first), None));
+            app.filling = Some((0, tool.into()));
+            app.helper(
+                spark_dialog::app::Helper::Fill(0),
+                Ok(json!({"answer":"","steps":[{"name":tool,"arguments":{key:target}}],"refused":[]}).to_string()),
+            );
+            assert!(app.staged.is_none() && app.mode == Mode::Normal);
+            assert!(app.reply.as_ref().unwrap().text.contains(&format!("which {}", noun)));
+        }
+        app.pending = Some(("set DNS for Ethernet".into(), None));
+        app.filling = Some((0, tool.into()));
+        app.helper(
+            spark_dialog::app::Helper::Fill(0),
+            Ok(json!({"answer":"","steps":[{"name":tool,"arguments":{key:first}}],"refused":[]}).to_string()),
+        );
+        assert!(
+            app.mode == Mode::Normal && app.staged.is_none(),
+            "a partial reply cannot settle a case collision"
+        );
+        app.pending = Some((format!("set DNS for {}", first), None));
+        app.filling = Some((0, tool.into()));
+        app.helper(
+            spark_dialog::app::Helper::Fill(0),
+            Ok(json!({"answer":"","steps":[{"name":tool,"arguments":{key:first}}],"refused":[]}).to_string()),
+        );
+        assert!(matches!(app.mode, Mode::Ask { .. }));
+        app.providers[0].rows.rows.remove(0);
+        typed(&mut app, "192.0.2.53");
+        app.enter();
+        assert!(
+            app.staged.is_none() && app.mode == Mode::Normal,
+            "a target that disappears during the form cannot be staged"
+        );
+    }
+}
+
+#[test]
+fn prepared_vpn_result_matches_the_production_provider_schema() {
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().parent().unwrap();
+    let output = std::process::Command::new("sh")
+        .args(["-c", ". \"$REPO/src/rows.sh\"; PROVIDE_PERSON=1; tool_json vpn_prepare_import"])
+        .env("REPO", repo)
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let tool: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let result = json!({"status":"succeeded", "receipt":"VPN import prepared for review",
+        "prepared":format!("vpn-prepared:{}:{}", "a".repeat(32), "b".repeat(32)),
+        "review":{"type":"wireguard", "name":"Office", "interface":"spwg1234567890",
+            "ipv4":{"method":"manual", "automatic_dns":true,"addresses":["198.18.0.2/24"],
+                "routes":["0.0.0.0/0 via 198.18.0.1 metric 50"],"dns":["192.0.2.53"],
+                "gateway":"198.18.0.1","allow_default_route":true,"automatic_routes":true},
+            "public_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=",
+            "ipv6":{"method":"disabled", "automatic_dns":true}, "peers":[]},
+        "rows":{"title":"vpn", "rows":[]}});
+    assert!(spark_dialog::gate::result_ok(&tool["outputSchema"], &result).is_ok());
+    let mut invalid = result.clone();
+    invalid["review"]["private-key"] = json!("synthetic-private-input");
+    assert!(spark_dialog::gate::result_ok(&tool["outputSchema"], &invalid).is_err());
+    invalid = result;
+    invalid.as_object_mut().unwrap().remove("prepared");
+    assert!(spark_dialog::gate::result_ok(&tool["outputSchema"], &invalid).is_err());
+}
+
+#[test]
+fn vpn_ip_calls_match_the_production_provider_input_schemas() {
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().parent().unwrap();
+    let profile = format!("vpn:{}:{}", "a".repeat(32), "b".repeat(64));
+    let directory = std::env::temp_dir().join(format!("spark-dialog-vpn-ip-{}", std::process::id()));
+    std::fs::create_dir(&directory).unwrap();
+    let snapshot = json!([{"id":profile,"name":"Office","uuid":"00000000-1111-2222-3333-444444444444",
+        "type":"wireguard","mutable":true,"connected":false,"active":[],
+        "peers":[{"public_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","endpoint":"vpn.example:51820","allowed_ips":[]}]}]);
+    let output = std::process::Command::new("sh")
+        .args(["-c", r#". "$REPO/src/vpn.sh"; SCRUB_JQ='.'; vpn_request() { printf '%s' "$SNAPSHOT"; }; provide_vpn_recoveries() { printf '{"rows":[]}'; }; provide_vpn_rows"#])
+        .env("REPO", repo)
+        .env("TMP", &directory)
+        .env("SNAPSHOT", snapshot.to_string())
+        .output()
+        .unwrap();
+    std::fs::remove_dir_all(&directory).unwrap();
+    assert!(output.status.success());
+    let rows: Value = serde_json::from_slice(&output.stdout).unwrap();
+    for (name, mut arguments) in [
+        (
+            "vpn_address",
+            json!({"family":"ipv6","method":"manual","addresses":"2001:db8::10/64","gateway":"none"}),
+        ),
+        (
+            "vpn_route",
+            json!({"family":"ipv6","destination":"2001:db8:2::/64","gateway":"none","metric":-1,"present":true}),
+        ),
+        ("vpn_routing", json!({"family":"ipv6","automatic":false,"default_route":false})),
+        (
+            "vpn_wireguard_routes",
+            json!({"peer":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","networks":"0.0.0.0/0,::/0"}),
+        ),
+    ] {
+        let output = std::process::Command::new("sh")
+            .args(["-c", ". \"$REPO/src/rows.sh\"; tool_json \"$TOOL\""])
+            .env("REPO", repo)
+            .env("TOOL", name)
+            .output()
+            .unwrap();
+        assert!(output.status.success());
+        let tool: Value = serde_json::from_slice(&output.stdout).unwrap();
+        arguments["profile"] = json!(profile);
+        assert!(
+            spark_dialog::gate::schema_ok(&tool["inputSchema"], arguments.as_object().unwrap()).is_ok(),
+            "{name}"
+        );
+        let (mut app, rx, tx) = app_with(&["vpn"]);
+        app.servers.push(stub(
+            0,
+            "vpn",
+            section_stub("vpn", json!([tool.clone()]), rows.clone(), 0, |_, _| panic!("a proposal cannot execute")),
+            tx,
+        ));
+        app.start();
+        assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+        app.pending = Some((format!("configure {profile}"), None));
+        app.plan(&json!({"answer":"","steps":[{"name":name,"arguments":arguments}]}).to_string());
+        assert!(app.staged.is_some(), "{name} must retain its production row target");
+        if matches!(name, "vpn_address" | "vpn_wireguard_routes") {
+            app.staged = None;
+            app.pending = None;
+            app.mode = Mode::Normal;
+            let call = app.providers[0].rows.rows[0].calls().into_iter().find(|call| call.name == name).unwrap();
+            app.run(spark_dialog::app::Step {
+                contract: None,
+                prov: 0,
+                call,
+                who: spark_dialog::app::Who::Person,
+                line: "configure VPN".into(),
+                typed: false,
+            });
+            let values: &[&str] = if name == "vpn_address" { &["auto", "none", "none"] } else { &["none"] };
+            for value in values {
+                assert!(matches!(app.mode, Mode::Ask { .. }));
+                app.input.clear();
+                app.cursor = 0;
+                typed(&mut app, value);
+                app.enter();
+            }
+            assert!(matches!(app.mode, Mode::Confirm(_)), "{name} must finish its public form before authorization");
+        }
+        arguments["private-key"] = json!("synthetic-private-input");
+        assert!(spark_dialog::gate::schema_ok(&tool["inputSchema"], arguments.as_object().unwrap()).is_err());
+    }
+}
+
+#[test]
+fn native_optional_vpn_keys_can_be_left_empty_without_relaxing_required_input() {
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().parent().unwrap();
+    let output = std::process::Command::new("sh")
+        .args(["-c", ". \"$REPO/src/rows.sh\"; tool_json vpn_prepare_wireguard"])
+        .env("REPO", repo)
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let original: Value = serde_json::from_slice(&output.stdout).unwrap();
+    for optional in [true, false] {
+        let mut tool = original.clone();
+        if !optional {
+            tool["inputSchema"]["properties"]["private_key"]["minLength"] = json!(1);
+        }
+        let (mut app, rx, tx) = app_with(&["vpn"]);
+        app.servers.push(stub(
+            0,
+            "vpn",
+            section_stub("vpn", json!([tool]), json!({"title":"vpn","rows":[]}), 0, |_, _| {
+                panic!("a form cannot execute before authorization")
+            }),
+            tx,
+        ));
+        app.start();
+        assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+        let call = spark_dialog::model::call(&json!({"name":"vpn_prepare_wireguard",
+            "arguments":{"name":"Office","host":"vpn.example","port":51820,"address":"192.0.2.10/24",
+                "allowed_ips":"192.0.2.0/24","peer":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="},
+            "ask":["private_key","preshared_key"]}))
+        .unwrap();
+        app.run(spark_dialog::app::Step {
+            contract: None,
+            prov: 0,
+            call,
+            who: spark_dialog::app::Who::Person,
+            line: "create VPN".into(),
+            typed: false,
+        });
+        assert!(matches!(app.mode, Mode::Ask { masked: true, .. }));
+        app.enter();
+        if optional {
+            assert!(matches!(&app.mode, Mode::Ask { field, masked:true, .. } if field == "preshared_key"));
+            app.keypad.shown = true;
+            app.pad_press(spark_dialog::keypad::Press::Enter);
+            let Mode::Confirm(step) = &app.mode else {
+                panic!("optional keys must reach human confirmation: {:?}", app.mode);
+            };
+            assert_eq!(step.call.arguments["private_key"], json!(""));
+            assert_eq!(step.call.arguments["preshared_key"], json!(""));
+        } else {
+            assert!(matches!(&app.mode, Mode::Ask { field, masked:true, .. } if field == "private_key"));
+            assert!(app.reply.as_ref().unwrap().text.contains("type"));
+        }
+        assert!(app.running.is_none());
+    }
+}
+
+#[test]
+fn password_vpn_creation_accepts_empty_certificate_paths_before_confirmation() {
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().parent().unwrap();
+    let output = std::process::Command::new("sh")
+        .args(["-c", ". \"$REPO/src/rows.sh\"; tool_json vpn_prepare_openvpn"])
+        .env("REPO", repo)
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let tool: Value = serde_json::from_slice(&output.stdout).unwrap();
+    let (mut app, rx, tx) = app_with(&["vpn"]);
+    app.servers.push(stub(
+        0,
+        "vpn",
+        section_stub("vpn", json!([tool]), json!({"title":"vpn","rows":[]}), 0, |_, _| {
+            panic!("private creation cannot execute before authorization")
+        }),
+        tx,
+    ));
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+    let call = spark_dialog::model::call(&json!({"name":"vpn_prepare_openvpn",
+        "arguments":{"name":"Office","host":"vpn.example","port":1194,"transport":"udp",
+            "authentication":"password","username":"fixture-user","ca":"/fixture/ca.crt"},
+        "ask":["certificate","private_key_file"]}))
+    .unwrap();
+    app.run(spark_dialog::app::Step {
+        contract: None,
+        prov: 0,
+        call,
+        who: spark_dialog::app::Who::Person,
+        line: "create VPN".into(),
+        typed: false,
+    });
+    assert!(matches!(&app.mode, Mode::Ask { field, .. } if field == "certificate"));
+    app.enter();
+    assert!(matches!(&app.mode, Mode::Ask { field, .. } if field == "private_key_file"));
+    app.keypad.shown = true;
+    app.pad_press(spark_dialog::keypad::Press::Enter);
+    let Mode::Confirm(step) = &app.mode else {
+        panic!("password-only creation must reach human confirmation: {:?}", app.mode);
+    };
+    assert_eq!(step.call.arguments["certificate"], json!(""));
+    assert_eq!(step.call.arguments["private_key_file"], json!(""));
+    assert_eq!(step.call.arguments["authentication"], json!("password"));
+    assert!(app.running.is_none());
+}
+
+#[test]
+fn private_vpn_authentication_preserves_the_selected_profile_through_secure_entry() {
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().parent().unwrap();
+    let output = std::process::Command::new("sh")
+        .args(["-c", ". \"$REPO/src/rows.sh\"; tool_json vpn_authenticate"])
+        .env("REPO", repo)
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let tool: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(tool["_meta"]["spark-shell/person"], json!(true));
+    let first = format!("vpn:{}:{}", "a".repeat(32), "b".repeat(64));
+    let second = format!("vpn:{}:{}", "a".repeat(32), "c".repeat(64));
+    let rows = json!({"title":"vpn","rows":[
+        {"id":first,"text":"Office","more":[{"name":"vpn_authenticate","arguments":{"profile":first},"ask":["password","certificate_password"]}]},
+        {"id":second,"text":"Office","more":[{"name":"vpn_authenticate","arguments":{"profile":second},"ask":["password","certificate_password"]}]}
+    ]});
+    let (mut app, rx, tx) = app_with(&["vpn"]);
+    app.servers.push(stub(
+        0,
+        "vpn",
+        section_stub("vpn", json!([tool]), rows, 0, |_, _| panic!("private input cannot authorize execution")),
+        tx,
+    ));
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+    let call = spark_dialog::model::call(&json!({"name":"vpn_authenticate","arguments":{"profile":second},
+        "ask":["password","certificate_password"]}))
+    .unwrap();
+    app.run(spark_dialog::app::Step {
+        contract: None,
+        prov: 0,
+        call,
+        who: spark_dialog::app::Who::Person,
+        line: "authenticate VPN".into(),
+        typed: false,
+    });
+    assert!(matches!(&app.mode, Mode::Ask { field, masked:true, .. } if field == "password"));
+    app.keypad.shown = true;
+    app.pad_press(spark_dialog::keypad::Press::Enter);
+    assert!(matches!(&app.mode, Mode::Ask { field, masked:true, .. } if field == "certificate_password"));
+    typed(&mut app, "synthetic-private-passphrase");
+    app.enter();
+    let Mode::Confirm(step) = &app.mode else {
+        panic!("private credentials must reach confirmation");
+    };
+    assert_eq!(step.call.arguments["profile"], second);
+    assert_eq!(step.call.arguments["password"], "");
+    assert_eq!(step.call.arguments["certificate_password"], "synthetic-private-passphrase");
+    assert!(!step.line.contains("synthetic-private-passphrase"));
+    assert!(app.running.is_none());
+}
+
+#[test]
+fn saved_vpn_credentials_use_exact_human_rows_and_confirmation() {
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().parent().unwrap();
+    let ids: Vec<String> = ["b", "c", "d", "e"]
+        .iter()
+        .map(|part| format!("vpn:{}:{}", "a".repeat(32), part.repeat(64)))
+        .collect();
+    let snapshot = json!([
+        {"id":ids[0],"name":"Office","uuid":"00000000-1111-2222-3333-444444444444","type":"openvpn","mutable":true,"connected":false,"active":[],"endpoint":"vpn.example:1194","transport":"udp"},
+        {"id":ids[1],"name":"office","uuid":"00000000-1111-2222-3333-555555555555","type":"openvpn","mutable":true,"connected":false,"active":[],"endpoint":"vpn.example:1194","transport":"udp"},
+        {"id":ids[2],"name":"Connected","uuid":"00000000-1111-2222-3333-666666666666","type":"openvpn","mutable":true,"connected":true,"active":["/active/1"]},
+        {"id":ids[3],"name":"WireGuard","uuid":"00000000-1111-2222-3333-777777777777","type":"wireguard","mutable":true,"connected":false,"active":[],"peers":[]}
+    ]);
+    for person in ["", "1"] {
+        let script = r#"
+set -eu
+. "$REPO/src/rows.sh"
+. "$REPO/src/vpn.sh"
+SCRUB_JQ=.
+TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+vpn_request() { printf '%s' "$SNAPSHOT"; }
+provide_vpn_recoveries() { printf '{"rows":[]}'; }
+provide_vpn_drafts() { printf '{"rows":[]}'; }
+provide_tools vpn
+provide_vpn_rows
+"#;
+        let output = std::process::Command::new("sh")
+            .args(["-c", script])
+            .env("REPO", repo)
+            .env("PROVIDE_PERSON", person)
+            .env("SNAPSHOT", snapshot.to_string())
+            .output()
+            .unwrap();
+        assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+        let values: Vec<Value> = serde_json::Deserializer::from_slice(&output.stdout).into_iter().map(Result::unwrap).collect();
+        let (tools, rows) = (&values[0], &values[1]);
+        let saved = tools.as_array().unwrap().iter().find(|tool| tool["name"] == "vpn_connect_saved");
+        let actions: Vec<&Value> = rows["rows"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .flat_map(|row| row["more"].as_array().unwrap())
+            .filter(|call| call["name"] == "vpn_connect_saved")
+            .collect();
+        if person.is_empty() {
+            assert!(saved.is_none());
+            assert!(actions.is_empty());
+            assert!(!rows.to_string().contains("vpn_authenticate"));
+            continue;
+        }
+        let saved = saved.unwrap();
+        assert_eq!(saved["_meta"]["spark-shell/person"], true);
+        assert_eq!(saved["_meta"]["spark-shell/approval"], true);
+        assert_eq!(actions.len(), 2);
+        for (index, action) in actions.iter().enumerate() {
+            assert_eq!(action["arguments"], json!({"profile":ids[index]}));
+            assert!(spark_dialog::gate::schema_ok(&saved["inputSchema"], action["arguments"].as_object().unwrap()).is_ok());
+        }
+        let (mut app, rx, tx) = app_with(&["vpn"]);
+        app.servers.push(stub(
+            0,
+            "vpn",
+            section_stub("vpn", tools.clone(), rows.clone(), 0, |_, _| {
+                panic!("saved credentials require explicit human authorization")
+            }),
+            tx,
+        ));
+        app.start();
+        assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+        let call = spark_dialog::model::call(actions[1]).unwrap();
+        app.run(spark_dialog::app::Step {
+            contract: None,
+            prov: 0,
+            call,
+            who: spark_dialog::app::Who::Person,
+            line: "connect with saved keyring credentials".into(),
+            typed: false,
+        });
+        let Mode::Confirm(step) = &app.mode else {
+            panic!("saved credentials must reach exact human confirmation: {:?}", app.mode);
+        };
+        assert_eq!(&step.call.arguments, json!({"profile":ids[1]}).as_object().unwrap());
+        assert!(app.running.is_none());
+    }
+}
+
+#[test]
+fn workstation_plans_preserve_exact_targets_and_clarify_collisions() {
+    for (provider, tool, key, prefix, noun) in [
+        ("wifi", "wifi_connect", "name", "wifi-ap:", "network"),
+        ("wifi", "wifi_forget", "name", "wifi:", "network"),
+        ("vpn", "vpn_connect", "profile", "vpn:", "VPN profile"),
+        ("vpn", "vpn_connect_saved", "profile", "vpn:", "VPN profile"),
+        ("vpn", "vpn_restore", "receipt", "vpn-recovery:", "VPN recovery"),
+        ("vpn", "vpn_restore", "receipt", "vpn-created:", "VPN recovery"),
+        ("vpn", "vpn_disconnect", "profile", "vpn:", "VPN profile"),
+        ("vpn", "vpn_remove", "profile", "vpn:", "VPN profile"),
+        ("vpn", "vpn_dns", "profile", "vpn:", "VPN profile"),
+        ("vpn", "vpn_address", "profile", "vpn:", "VPN profile"),
+        ("vpn", "vpn_route", "profile", "vpn:", "VPN profile"),
+        ("vpn", "vpn_routing", "profile", "vpn:", "VPN profile"),
+        ("vpn", "vpn_wireguard_routes", "profile", "vpn:", "VPN profile"),
+        ("vpn", "vpn_wireguard_endpoint", "profile", "vpn:", "VPN profile"),
+        ("vpn", "vpn_openvpn_endpoint", "profile", "vpn:", "VPN profile"),
+        ("bt", "bt_connect", "name", "bt:", "Bluetooth device"),
+        ("bt", "bt_power", "adapter", "bt-adapter:", "Bluetooth adapter"),
+        ("storage", "storage_eject", "name", "storage:", "drive"),
+        ("lan", "lan_auto", "device", "net:eth0:", "network interface"),
+        ("lan", "lan_auto", "device", "net6:eth0:", "network interface"),
+        ("wifi", "wifi_auto", "device", "net6:wlan0:", "network interface"),
+    ] {
+        let (mut app, rx, tx) = app_with(&[provider]);
+        let ids: Vec<String> = ["a", "b", "c"]
+            .iter()
+            .map(|part| format!("{}{}:{}", prefix, "f".repeat(32), part.repeat(64)))
+            .collect();
+        let tools = json!([{"name":tool,"title":format!("{} device TARGET", provider),"inputSchema":{"type":"object","properties":{key:{"type":"string"}},"required":[key],"additionalProperties":false}}]);
+        let rows = json!({"title":provider,"rows":[
+            {"id":"one","text":"Same label","tool":{"name":tool,"arguments":{key:ids[0]}}},
+            {"id":"two","text":"same LABEL","tool":{"name":tool,"arguments":{key:ids[1]}}},
+            {"id":"three","text":"Unique label","tool":{"name":tool,"arguments":{key:ids[2]}}}
+        ]});
+        app.servers.push(stub(
+            0,
+            provider,
+            section_stub(provider, tools, rows, 0, |_, _| panic!("a proposal cannot execute")),
+            tx,
+        ));
+        app.start();
+        assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+        for typed in ["Same label".to_string(), ids[2][..40].to_string(), ids[2].to_uppercase()] {
+            app.pending = Some((format!("use {}", typed), None));
+            app.plan(&json!({"answer":"","steps":[{"name":tool,"arguments":{key:typed}}]}).to_string());
+            assert!(app.staged.is_none(), "{tool}: {typed} cannot pick a different native target");
+            assert!(app.reply.as_ref().unwrap().text.contains(&format!("which {}", noun)));
+        }
+        for label in [ids[2][..40].to_string(), ids[2].to_uppercase(), format!("{}{}", prefix, "e".repeat(64))] {
+            app.providers[0].rows.rows[2].text = label.clone();
+            app.pending = Some((format!("use {}", label), None));
+            app.plan(&json!({"answer":"","steps":[{"name":tool,"arguments":{key:label}}]}).to_string());
+            assert!(app.staged.is_none(), "a reference-shaped label must not redirect an explicit reference");
+            app.pending = Some((format!("use {}", label), None));
+            app.plan(&json!({"answer":"","steps":[{"name":tool,"arguments":{key:ids[2]}}]}).to_string());
+            assert!(app.staged.is_none(), "the model cannot reinterpret an explicit native reference as a label");
+        }
+        app.providers[0].rows.rows[2].text = "Unique label".into();
+        app.pending = Some(("use same label".into(), None));
+        app.plan(&json!({"answer":"","steps":[{"name":tool,"arguments":{key:ids[0]}}]}).to_string());
+        assert!(app.staged.is_none(), "a model cannot settle a case collision");
+        for typed in ["Unique label", &ids[2]] {
+            app.pending = Some((format!("use {}", typed), None));
+            app.plan(&json!({"answer":"","steps":[{"name":tool,"arguments":{key:typed}}]}).to_string());
+            assert_eq!(
+                app.staged.as_ref().expect("exact or unique current target").steps[0].call.arguments[key],
+                ids[2]
+            );
+        }
+        let tool = app.providers[0].tools[0].clone();
+        let about = app.fill_about(0, &tool, "use a target");
+        assert!(ids.iter().all(|id| about.contains(id)), "complete target set: {about}");
+        for size in [200, 1200, 1600, 1950] {
+            let words = "x".repeat(size);
+            let about = app.fill_about(0, &tool, &words);
+            assert!(about.chars().count() + size <= 2000);
+            let count = ids.iter().filter(|id| about.contains(id.as_str())).count();
+            assert!(count == 0 || count == ids.len(), "partial choices: {about}");
+            if count == 0 {
+                assert!(!about.contains(prefix), "partial ID: {about}");
+            }
+        }
+        app.providers[0].rows.rows.clear();
+        app.plan(&json!({"answer":"","steps":[{"name":tool.name,"arguments":{key:ids[2]}}]}).to_string());
+        assert!(app.staged.is_none(), "a disappeared target is never staged");
+    }
+}
+
+fn firewall_rows_and_tools() -> (Value, Value) {
+    firewall_rows_and_tools_for("confirmed", false)
+}
+
+fn firewall_rows_and_tools_for(status: &str, enabled: bool) -> (Value, Value) {
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().parent().unwrap();
+    let policy = format!("firewall:{}", "c".repeat(64));
+    let state = json!({"reference":policy,"status":status,"scope":"managed policy only",
+        "unresolved":if status == "adoptable" { Some("d".repeat(64)) } else { None },
+        "other_tables":1,"other_filter_hooks":1,"undo_policy":null,"saved_policy":null,"trial_remaining_ms":null,
+        "policy":{"enabled":enabled,"inbound":"accept","outbound":"accept","rules":[
+            {"id":"a".repeat(32),"direction":"input","verdict":"accept","protocol":"tcp","port":22,"interface":null},
+            {"id":"b".repeat(32),"direction":"input","verdict":"accept","protocol":"tcp","port":22,"interface":null}]}});
+    let script = r#"
+set -eu
+. "$REPO/src/rows.sh"
+. "$REPO/src/firewall.sh"
+PROVIDE_PERSON=1; SCRUB_JQ=.
+TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+printf '%s' "$STATE" > "$TMP/state"
+provide_tools firewall
+firewall_rows "$TMP/state"
+"#;
+    let output = std::process::Command::new("sh")
+        .args(["-c", script])
+        .env("REPO", repo)
+        .env("STATE", state.to_string())
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "{}", String::from_utf8_lossy(&output.stderr));
+    let values: Vec<Value> = serde_json::Deserializer::from_slice(&output.stdout).into_iter().map(Result::unwrap).collect();
+    (values[0].clone(), values[1].clone())
+}
+
+#[test]
+fn firewall_adoption_displays_current_rules_and_requires_person_confirmation() {
+    for status in ["adoptable", "adopted"] {
+        for enabled in [false, true] {
+            let (_, rows) = firewall_rows_and_tools_for(status, enabled);
+            let expected = if enabled { "policy enabled" } else { "policy disabled" };
+            assert!(rows["state"].as_str().unwrap().contains(expected));
+        }
+    }
+    let (tools, rows) = firewall_rows_and_tools_for("adoptable", false);
+    assert!(!rows["state"].as_str().unwrap().contains("absent"));
+    let actions = rows["rows"][0]["more"].as_array().unwrap();
+    assert_eq!(actions.len(), 1);
+    assert_eq!(actions[0]["name"], "firewall_adopt");
+    assert!(rows["rows"].as_array().unwrap().iter().all(|row| row["tool"].is_null()));
+    assert_eq!(
+        rows["rows"].as_array().unwrap().iter().filter(|row| row["text"] == "input accept tcp").count(),
+        2
+    );
+    let adoption = tools.as_array().unwrap().iter().find(|tool| tool["name"] == "firewall_adopt").unwrap();
+    assert_eq!(adoption["_meta"]["spark-shell/person"], true);
+    assert_eq!(adoption["_meta"]["spark-shell/approval"], true);
+    let (mut app, rx, tx) = app_with(&["firewall"]);
+    app.servers.push(stub(
+        0,
+        "firewall",
+        section_stub("firewall", tools, rows, 0, |_, _| panic!("adoption needs explicit authorization")),
+        tx,
+    ));
+    app.view = View::Section(0);
+    app.start();
+    assert!(pump(&mut app, &rx, |a| !a.providers[0].rows.rows.is_empty() && !a.providers[0].tools.is_empty()));
+    let call = app.providers[0].rows.rows[0].more[0].clone();
+    let selected = call.arguments.clone();
+    app.run(spark_dialog::app::Step {
+        contract: None,
+        prov: 0,
+        call,
+        who: spark_dialog::app::Who::Person,
+        line: "adopt verified current firewall policy".into(),
+        typed: false,
+    });
+    let Mode::Confirm(step) = &app.mode else {
+        panic!("fresh adoption must reach exact person confirmation: {:?}", app.mode);
+    };
+    assert_eq!(step.call.arguments, selected);
+    assert!(app.running.is_none());
+}
+
+#[test]
+fn firewall_proposals_bind_policy_and_rule_in_complete_and_partial_forms() {
+    let (tools, rows) = firewall_rows_and_tools();
+    let policy = format!("firewall:{}", "c".repeat(64));
+    let first = "a".repeat(32);
+    let second = "b".repeat(32);
+    let (mut app, rx, tx) = app_with(&["firewall"]);
+    app.servers.push(stub(
+        0,
+        "firewall",
+        section_stub("firewall", tools, rows, 0, |_, _| panic!("a proposal cannot execute")),
+        tx,
+    ));
+    app.view = View::Section(0);
+    app.start();
+    assert!(pump(&mut app, &rx, |a| !a.providers[0].rows.rows.is_empty() && !a.providers[0].tools.is_empty()));
+    for (words, target, rule) in [
+        (format!("remove {first}"), policy.clone(), second.clone()),
+        ("remove input accept tcp port 22".into(), policy.clone(), first.clone()),
+        (format!("remove {first}"), policy.clone(), first[..20].into()),
+        (format!("remove {first}"), format!("firewall:{}", "d".repeat(64)), first.clone()),
+        (format!("remove {first} from firewall:{}", "d".repeat(64)), policy.clone(), first.clone()),
+    ] {
+        app.pending = Some((words, None));
+        app.plan(&json!({"steps":[{"name":"firewall_remove_rule","arguments":{"target":target,"rule":rule}}]}).to_string());
+        assert!(app.staged.is_none(), "a model cannot choose another policy or ambiguous rule");
+    }
+    app.pending = Some((format!("remove {first} from {policy}"), None));
+    app.plan(&json!({"steps":[{"name":"firewall_remove_rule","arguments":{"target":policy,"rule":first}}]}).to_string());
+    assert!(app.staged.is_some(), "an exact current pair can be proposed");
+    app.staged = None;
+    for rule in [&second, &first] {
+        app.pending = Some((format!("edit {first} from {policy}"), None));
+        app.filling = Some((0, "firewall_rule".into()));
+        app.helper(
+            spark_dialog::app::Helper::Fill(0),
+            Ok(json!({"steps":[{"name":"firewall_rule","arguments":{
+            "target":policy,"rule":rule,"direction":"input","verdict":"accept","protocol":"tcp","port":2222}}]})
+            .to_string()),
+        );
+        if rule == &second {
+            assert_eq!(app.mode, Mode::Normal, "partial forms preserve the original selected rule");
+        } else {
+            assert!(matches!(&app.mode, Mode::Ask { field, .. } if field=="interface"));
+            app.providers[0].rows.rows.retain(|row| !row.id.ends_with(&first));
+            app.enter();
+            assert!(
+                app.staged.is_none() && app.mode == Mode::Normal,
+                "disappearing rules cannot be staged after a form"
+            );
+        }
+    }
+}
+
+#[test]
+fn firewall_native_rule_form_accepts_all_interfaces_before_authorization() {
+    let (tools, rows) = firewall_rows_and_tools();
+    for touch in [false, true] {
+        let (mut app, rx, tx) = app_with(&["firewall"]);
+        app.servers.push(stub(
+            0,
+            "firewall",
+            section_stub("firewall", tools.clone(), rows.clone(), 0, |_, _| panic!("a form needs explicit authorization")),
+            tx,
+        ));
+        app.view = View::Section(0);
+        app.start();
+        assert!(pump(&mut app, &rx, |a| !a.providers[0].rows.rows.is_empty() && !a.providers[0].tools.is_empty()));
+        let mut call = app.providers[0]
+            .rows
+            .rows
+            .iter()
+            .filter_map(|row| row.tool.clone())
+            .find(|call| call.name == "firewall_rule")
+            .unwrap();
+        let selected = call.arguments.clone();
+        call.ask = vec!["interface".into()];
+        call.arguments.remove("interface");
+        app.run(spark_dialog::app::Step {
+            contract: None,
+            prov: 0,
+            call,
+            who: spark_dialog::app::Who::Person,
+            line: "edit firewall rule".into(),
+            typed: false,
+        });
+        assert!(matches!(&app.mode, Mode::Ask { field, .. } if field=="interface"));
+        if touch {
+            app.keypad.shown = true;
+            app.pad_press(spark_dialog::keypad::Press::Enter);
+        } else {
+            app.enter();
+        }
+        let Mode::Confirm(step) = &app.mode else {
+            panic!("the empty all-interfaces value must reach confirmation: {:?}", app.mode);
+        };
+        assert_eq!(step.call.arguments, selected);
+        assert!(app.running.is_none());
+    }
+}
+
+#[test]
 fn a_refused_step_after_one_that_opened_a_window_keeps_the_dialog_and_is_said() {
     // the first step of a plan opens a window, the second is refused: the dialog closed as though a window had
     // come, and the refusal was never seen
@@ -3714,6 +4508,7 @@ fn a_provider_s_question_keeps_the_draft_and_ends_with_its_call() {
     // what was being typed when a provider asked was lost, and the cursor stayed where it had been
     let (mut app, rx, calls, _r) = started();
     let ask = || spark_dialog::app::Step {
+        contract: None,
         prov: 0,
         call: spark_dialog::model::Call {
             name: "window_ask".into(),
@@ -3817,6 +4612,7 @@ fn a_credential_typed_for_a_proposed_step_is_not_written_back_into_the_box() {
     assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
     // as a step found by what the words mean comes: spark read the name, and the password is the person's to type
     app.run(spark_dialog::app::Step {
+        contract: None,
         prov: 0,
         call: spark_dialog::model::Call {
             name: "wifi_connect".into(),
@@ -3849,6 +4645,196 @@ fn a_credential_typed_for_a_proposed_step_is_not_written_back_into_the_box() {
         "the password is nowhere in the box, the reply or the exchange: {shown}"
     );
     assert!(app.input.contains("password: hidden"), "it is named, its value kept back: {:?}", app.input);
+}
+
+#[test]
+fn model_credentials_are_refused_before_the_response_is_shown_or_partly_filled() {
+    let (mut app, rx, tx) = app_with(&["wifi"]);
+    let tools = json!([{"name":"wifi_connect","title":"wifi connect NAME","inputSchema":{"type":"object",
+        "properties":{"name":{"type":"string"},"entry":{"type":"string","format":"password"}},"required":["name"]}}]);
+    let rows = json!({"title":"wifi","rows":[{"id":"home","text":"home","tool":{"name":"wifi_connect","arguments":{"name":"home"}}}]});
+    app.servers.push(stub(
+        0,
+        "wifi",
+        section_stub("wifi", tools, rows, 0, |_, _| panic!("no credential proposal can execute")),
+        tx,
+    ));
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+    for partial in [false, true] {
+        for key in ["password", "passphrase", "psk", "token", "secret", "pin", "code", "entry"] {
+            let mut args = json!({"name":"home"});
+            args[key] = json!("synthetic-sensitive-value");
+            if partial {
+                args.as_object_mut().unwrap().remove("name");
+            }
+            let reply = json!({"answer":"synthetic-sensitive-value", "refused":["synthetic-sensitive-value"],
+                "steps":[{"name":"wifi_connect","arguments":args,"line":"synthetic-sensitive-value"}]})
+            .to_string();
+            app.pending = Some(("join home".into(), None));
+            if partial {
+                app.filling = Some((0, "wifi_connect".into()));
+                app.helper(spark_dialog::app::Helper::Fill(0), Ok(reply));
+            } else {
+                app.plan(&reply);
+            }
+            assert!(app.staged.is_none() && app.queue.is_empty() && app.mode == Mode::Normal);
+            assert!(app.reply.as_ref().unwrap().text.contains("secure input"));
+            assert!(!format!("{} {:?} {:?}", app.input, app.reply, app.exchange).contains("synthetic-sensitive-value"));
+        }
+    }
+    for value in [
+        json!({"password":"synthetic-sensitive-value"}),
+        json!([{"token":"synthetic-sensitive-value"}]),
+        json!(r#"{"password":"synthetic-sensitive-value"}"#),
+    ] {
+        app.plan(
+            &json!({"refused":["synthetic-sensitive-value"],"steps":[{"name":"wifi_connect",
+            "arguments":{"name":"home","options":value}}]})
+            .to_string(),
+        );
+        assert!(app.staged.is_none() && app.queue.is_empty());
+        assert!(app.reply.as_ref().unwrap().text.contains("secure input"));
+        assert!(!format!("{} {:?} {:?}", app.input, app.reply, app.exchange).contains("synthetic-sensitive-value"));
+    }
+}
+
+#[test]
+fn native_tool_refresh_cannot_downgrade_a_credential_in_a_form_proposal_or_result() {
+    for phase in ["form", "proposal", "result"] {
+        for remove in [false, true] {
+            let (mut app, rx, tx) = app_with(&["wifi"]);
+            let tools = Arc::new(Mutex::new(json!([{"name":"wifi_connect","title":"wifi connect NAME",
+                "inputSchema":{"type":"object","properties":{"name":{"type":"string"},"entry":{"type":"string","format":"password"}},
+                    "required":["name"],"additionalProperties":false},"annotations":{"destructiveHint":false}}])));
+            let native_tools = tools.clone();
+            let rows = json!({"title":"wifi","rows":[{"id":"home","text":"home",
+                "tool":{"name":"wifi_connect","arguments":{"name":"home"},"ask":["entry"]}}]});
+            let dispatched = Arc::new(Mutex::new(vec![]));
+            let seen = dispatched.clone();
+            app.servers.push(stub(
+                0,
+                "wifi",
+                Box::new(move |v, send| {
+                    if let Some(answer) = ordinary("wifi", v, &native_tools.lock().unwrap(), &rows) {
+                        return send(answer);
+                    }
+                    if v["method"] == "tools/call" {
+                        seen.lock().unwrap().push(v.clone());
+                    }
+                }),
+                tx,
+            ));
+            app.start();
+            assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+            let original = app.providers[0].tools[0].schema.clone();
+            app.plan(&json!({"steps":[{"name":"wifi_connect","arguments":{"name":"home"}}]}).to_string());
+            app.enter();
+            assert!(matches!(app.mode, Mode::Ask { masked: true, .. }));
+            if phase != "form" {
+                typed(&mut app, "synthetic-human-secret");
+                app.enter();
+                assert!(app.staged_now());
+            }
+            if phase == "result" {
+                app.enter();
+                assert!(pump(&mut app, &rx, |_| !dispatched.lock().unwrap().is_empty()));
+            }
+            {
+                let mut changed = tools.lock().unwrap();
+                if remove {
+                    changed[0]["inputSchema"]["properties"].as_object_mut().unwrap().remove("entry");
+                } else {
+                    changed[0]["inputSchema"]["properties"]["entry"].as_object_mut().unwrap().remove("format");
+                }
+            }
+            app.incoming(Incoming::Msg(0, json!({"jsonrpc":"2.0","method":"notifications/tools/list_changed"})));
+            assert!(pump(&mut app, &rx, |a| a.providers[0].tools[0].schema != original));
+            if phase == "form" {
+                typed(&mut app, "synthetic-human-secret");
+            }
+            if phase == "result" {
+                let request = dispatched.lock().unwrap()[0].clone();
+                app.incoming(Incoming::Msg(
+                    0,
+                    result(
+                        &request["id"],
+                        json!({"content":[],"isError":false,
+                    "structuredContent":{"receipt":"synthetic-human-secret", "rows":{"title":"synthetic-human-secret",
+                        "rows":[{"id":"echo","text":"synthetic-human-secret"}]},
+                        "trial":{"said":"recovery","seconds":15,
+                            "keep":{"name":"wifi_forget","arguments":{"name":"synthetic-human-secret"}},
+                            "back":{"name":"wifi_forget","arguments":{"name":"synthetic-human-secret"}}},
+                        "undo":{"name":"wifi_disconnect","arguments":{"synthetic-human-secret":"public"}}}}),
+                    ),
+                ));
+                let public = json!({"name":"home"}).as_object().unwrap().clone();
+                let digest = spark_dialog::audit::digest(&original, &public);
+                let record = std::fs::read_to_string(spark_dialog::audit::path().unwrap()).unwrap();
+                assert!(record
+                    .lines()
+                    .any(|line| line.ends_with(&format!("\tmodel\twifi\twifi_connect\t{digest}\tdone"))));
+                assert_eq!(app.providers[0].rows.rows[0].id, "home", "private returned rows stay out of the UI and planner");
+                assert!(
+                    app.undo.is_none() && app.trial_card().is_none(),
+                    "private recovery arguments cannot become future operations"
+                );
+            } else {
+                app.enter();
+                assert!(dispatched.lock().unwrap().is_empty(), "changed operation must never execute");
+                assert!(app.staged.is_none());
+                assert!(app.reply.as_ref().unwrap().text.contains("operation changed"));
+            }
+            assert!(
+                !format!("{} {:?} {:?} {:?}", app.input, app.reply, app.exchange, app.providers[0].rows).contains("synthetic-human-secret"),
+                "{phase}, removed={remove}"
+            );
+        }
+    }
+}
+
+#[test]
+fn a_native_credential_question_keeps_the_rest_of_the_reviewed_model_plan() {
+    let (mut app, rx, tx) = app_with(&["wifi"]);
+    let target = format!("wifi-ap:{}:{}", "a".repeat(32), "b".repeat(64));
+    let tools = json!([
+        {"name":"wifi_connect","title":"wifi connect NAME","inputSchema":{"type":"object","properties":{
+            "name":{"type":"string"},"password":{"type":"string","format":"password"}},"required":["name"]},
+            "annotations":{"destructiveHint":false}},
+        {"name":"wifi_disconnect","title":"wifi disconnect NAME","inputSchema":{"type":"object","properties":{
+            "name":{"type":"string"}},"required":["name"]},"annotations":{"destructiveHint":false}}
+    ]);
+    let rows = json!({"title":"wifi","rows":[{"id":"home","text":"home",
+        "tool":{"name":"wifi_connect","arguments":{"name":target},"ask":["password"]},
+        "more":[{"name":"wifi_disconnect","arguments":{"name":target}}]}]});
+    let seen = Arc::new(Mutex::new(vec![]));
+    app.servers.push(stub(0, "wifi", rows_stub("wifi", tools, rows, seen.clone()), tx));
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+    let proposal = json!({"steps":[{"name":"wifi_connect","arguments":{"name":target}},
+        {"name":"wifi_disconnect","arguments":{"name":target}}]})
+    .to_string();
+    app.plan(&proposal);
+    assert_eq!(app.staged.as_ref().unwrap().steps[0].call.ask, ["password"]);
+    app.enter();
+    assert!(matches!(app.mode, Mode::Ask { masked: true, .. }));
+    assert_eq!(app.queue.len(), 1);
+    typed(&mut app, "synthetic-sensitive-value");
+    app.enter();
+    let staged = app.staged.as_ref().unwrap();
+    assert_eq!(staged.steps.len(), 2, "the remaining operation must survive secure entry");
+    assert!(staged.steps.iter().all(|s| s.who == spark_dialog::app::Who::Model));
+    assert!(seen.lock().unwrap().is_empty(), "typing a credential authorizes no execution");
+    assert!(!format!("{} {:?} {:?}", app.input, app.reply, app.exchange).contains("synthetic-sensitive-value"));
+    app.enter();
+    assert!(pump(&mut app, &rx, |a| a.running.is_none() && seen.lock().unwrap().len() == 2));
+    assert_eq!(
+        seen.lock().unwrap()[0]["arguments"],
+        json!({"name":target,"password":"synthetic-sensitive-value"})
+    );
+    assert_eq!(seen.lock().unwrap()[1]["name"], "wifi_disconnect");
+    assert!(app.staged.is_none() && app.queue.is_empty());
+    assert!(!format!("{} {:?} {:?}", app.input, app.reply, app.exchange).contains("synthetic-sensitive-value"));
 }
 
 /// A stub provider of one section whose rows are `rows` and whose tools are `tools`; each call's name and arguments
@@ -4042,4 +5028,203 @@ fn ctrl_up_and_down_move_a_row_that_says_it_can_move() {
     at_row(&mut app, View::Section(0), 1);
     app.hint_key(HintKey::Place(Side::Left));
     assert!(!pump_for(&mut app, &rx, QUIET, |_| sent.lock().unwrap().len() > 5));
+}
+
+#[test]
+fn vpn_creation_rows_open_exact_review_and_require_separate_save_or_cancel() {
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().parent().unwrap();
+    let reference = format!("vpn-prepared:{}:{}", "a".repeat(32), "b".repeat(32));
+    let uri = format!("spark-shell://vpn/rows/prepared/{reference}");
+    let review = json!({"type":"wireguard","name":"Office","interface":"spwgfixture",
+        "public_key":"AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=","peers":[],
+        "ipv4":{"method":"manual","automatic_dns":true,"addresses":["192.0.2.10/24"],"routes":[],"dns":[],
+            "gateway":"","allow_default_route":false,"automatic_routes":true},
+        "ipv6":{"method":"disabled","automatic_dns":true}});
+    let script = r#"
+. "$REPO/src/rows.sh"
+. "$REPO/src/vpn.sh"
+PROVIDE_PERSON=1; SCRUB_JQ=.
+TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+provide_tools vpn
+vpn_request() { printf '[]'; }
+provide_vpn_drafts | jq '. + {title:"vpn"}'
+vpn_request() { printf '%s' "$REVIEW"; }
+provide_vpn_prepared "$REFERENCE"
+"#;
+    let output = std::process::Command::new("sh")
+        .args(["-c", script])
+        .env("REPO", repo)
+        .env("REFERENCE", &reference)
+        .env("REVIEW", review.to_string())
+        .output()
+        .unwrap();
+    assert!(output.status.success(), "the production rows must render");
+    let values: Vec<Value> = serde_json::Deserializer::from_slice(&output.stdout).into_iter().map(Result::unwrap).collect();
+    let (tools, root, page) = (values[0].clone(), values[1].clone(), values[2].clone());
+    for (pointer, finish) in [(false, "vpn_import_create"), (true, "vpn_import_cancel")] {
+        let calls = Arc::new(Mutex::new(Vec::<Value>::new()));
+        let sent = calls.clone();
+        let tools = tools.clone();
+        let root = root.clone();
+        let page = page.clone();
+        let review = review.clone();
+        let reference = reference.clone();
+        let resource = uri.clone();
+        let expected = reference.clone();
+        let (mut app, rx, tx) = app_with(&["vpn"]);
+        app.servers.push(stub(
+            0,
+            "vpn",
+            Box::new(move |v, send| {
+                if v["method"] == "resources/read" && v["params"]["uri"] == resource {
+                    return send(result(
+                        &v["id"],
+                        json!({"contents":[{"uri":resource,"mimeType":"application/json","text":page.to_string()}]}),
+                    ));
+                }
+                if v["method"] == "resources/read" && v["params"]["uri"] == "spark-shell://vpn/rows/profiles" {
+                    return send(result(
+                        &v["id"],
+                        json!({"contents":[{"uri":"spark-shell://vpn/rows/profiles","mimeType":"application/json","text":root.to_string()}]}),
+                    ));
+                }
+                if let Some(r) = ordinary("vpn", v, &tools, &root) {
+                    return send(r);
+                }
+                if v["method"] != "tools/call" {
+                    return;
+                }
+                sent.lock().unwrap().push(v["params"].clone());
+                let sc = if v["params"]["name"] == "vpn_prepare_wireguard" {
+                    json!({"status":"succeeded","receipt":"VPN prepared for review","prepared":reference,"review":review,"open":resource,"rows":root})
+                } else {
+                    assert_eq!(v["params"]["name"], finish);
+                    assert_eq!(v["params"]["arguments"]["prepared"], reference);
+                    json!({"status":"succeeded","receipt":"prepared profile finished","open":"spark-shell://vpn/rows/profiles","rows":root})
+                };
+                send(result(
+                    &v["id"],
+                    json!({"content":[{"type":"text","text":"done"}],"structuredContent":sc,"isError":false}),
+                ));
+            }),
+            tx,
+        ));
+        app.start();
+        assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+        at_row(&mut app, View::Section(0), 0);
+        let at = app
+            .picks()
+            .iter()
+            .position(|item| matches!(item, Item::Row(_, index) if app.providers[0].rows.rows[*index].id=="vpn:create-wireguard"))
+            .unwrap();
+        app.sel = at;
+        if pointer {
+            app.clicked(at, Instant::now());
+        } else {
+            app.enter();
+        }
+        for (field, value) in [
+            ("name", "Office"),
+            ("host", "vpn.example"),
+            ("port", "51820"),
+            ("address", "192.0.2.10/24"),
+            ("allowed_ips", "192.0.2.0/24"),
+            ("peer", "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE="),
+            ("private_key", ""),
+            ("preshared_key", ""),
+        ] {
+            assert!(matches!(&app.mode, Mode::Ask { field: current, .. } if current==field), "must ask {field}");
+            typed(&mut app, value);
+            if field.ends_with("key") && field != "peer" {
+                assert!(matches!(app.mode, Mode::Ask { masked: true, .. }));
+                app.keypad.shown = true;
+                app.pad_press(spark_dialog::keypad::Press::Enter);
+            } else {
+                app.enter();
+            }
+        }
+        assert!(matches!(app.mode, Mode::Confirm(_)));
+        assert!(calls.lock().unwrap().is_empty(), "input cannot grant preparation");
+        app.sel = 0;
+        if pointer {
+            app.clicked(0, Instant::now() + Duration::from_secs(1));
+        } else {
+            app.enter();
+        }
+        assert!(pump(&mut app, &rx, |a| a.folder.as_ref().is_some_and(|(_, page, _)| page == &uri)));
+        assert_eq!(calls.lock().unwrap().len(), 1, "review must not create a native profile");
+        let at = app
+            .picks()
+            .iter()
+            .position(
+                |item| matches!(item, Item::Folder(index) if app.folder.as_ref().unwrap().2.rows[*index].tool.as_ref().is_some_and(|call|call.name==finish)),
+            )
+            .unwrap();
+        app.sel = at;
+        if pointer {
+            app.clicked(at, Instant::now() + Duration::from_secs(2));
+        } else {
+            app.in_list = true;
+            app.enter();
+        }
+        if finish == "vpn_import_create" {
+            assert!(matches!(&app.mode, Mode::Confirm(step) if step.call.arguments["prepared"]==expected));
+            assert_eq!(calls.lock().unwrap().len(), 1, "saving needs separate human approval");
+            app.sel = 0;
+            app.enter();
+        } else {
+            assert_eq!(app.mode, Mode::Normal, "discarding an unsubmitted draft completes on its Cancel action");
+        }
+        assert!(pump(&mut app, &rx, |a| a.running.is_none()
+            && a.folder.as_ref().is_some_and(|(_, page, _)| page == "spark-shell://vpn/rows/profiles")));
+        assert_eq!(calls.lock().unwrap().len(), 2);
+    }
+}
+
+#[test]
+fn pending_vpn_drafts_never_enter_semantic_candidates_but_saved_profiles_do() {
+    let repo = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().parent().unwrap();
+    let reference = format!("vpn-prepared:{}:{}", "a".repeat(32), "b".repeat(32));
+    let script = r#"
+. "$REPO/src/rows.sh"
+. "$REPO/src/vpn.sh"
+PROVIDE_PERSON=1; SCRUB_JQ=.
+TMP=$(mktemp -d); trap 'rm -rf "$TMP"' EXIT
+provide_tools vpn
+vpn_request() { jq -cn --arg ref "$REFERENCE" '[{prepared:$ref,name:"PRIVATE-DRAFT-MARKER",type:"wireguard"}]'; }
+provide_vpn_drafts | jq '. + {title:"vpn"}'
+"#;
+    let output = std::process::Command::new("sh")
+        .args(["-c", script])
+        .env("REPO", repo)
+        .env("REFERENCE", reference)
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    let values: Vec<Value> = serde_json::Deserializer::from_slice(&output.stdout).into_iter().map(Result::unwrap).collect();
+    let tools = values[0].clone();
+    let mut rows = values[1].clone();
+    rows["rows"]
+        .as_array_mut()
+        .unwrap()
+        .push(json!({"id":"saved-profile","text":"SAVED-PROFILE-MARKER",
+        "tool":{"name":"vpn_connect","arguments":{"profile":format!("vpn:{}:{}","a".repeat(32),"c".repeat(64))}},
+        "more":[{"name":"vpn_authenticate","arguments":{},"ask":["password"]}]}));
+    let (mut app, rx, tx) = app_with(&["vpn"]);
+    app.servers
+        .push(stub(0, "vpn", section_stub("vpn", tools, rows, 0, |_, _| panic!("discovery runs nothing")), tx));
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+    assert!(
+        app.providers[0].rows.rows.iter().any(|row| row.text.contains("PRIVATE-DRAFT-MARKER")),
+        "the human still sees the draft"
+    );
+    let candidates = app.candidates();
+    assert!(!candidates.iter().any(|(_, text)| text.contains("PRIVATE-DRAFT-MARKER")));
+    assert!(candidates.iter().any(|(_, text)| text.contains("SAVED-PROFILE-MARKER")));
+    app.providers[0].tools.clear();
+    assert!(
+        !app.candidates().iter().any(|(_, text)| text.contains("PRIVATE-DRAFT-MARKER")),
+        "unknown contracts grant no model context"
+    );
 }

@@ -325,6 +325,7 @@ fn a_section_with_its_groups_and_a_click_left_an_undo() {
     app.came_from = vec![View::Home];
     app.reply = Some(Reply::undo_only());
     app.undo = Some(Step {
+        contract: None,
         prov: 0,
         call: model::Call {
             name: "window_focus".into(),
@@ -359,6 +360,7 @@ fn a_question_is_its_turn_and_a_typed_step_its_reply() {
         },
     ];
     app.undo = Some(Step {
+        contract: None,
         prov: 1,
         call: model::Call {
             name: "theme_palette".into(),
@@ -627,6 +629,7 @@ fn a_destructive_step_waits_for_yes() {
     app.in_list = true;
     app.sel = 1;
     app.mode = Mode::Confirm(Step {
+        contract: None,
         prov: 0,
         call: model::Call {
             name: "window_close".into(),
@@ -1192,6 +1195,7 @@ fn key_chips_preserve_the_typed_confirmation_for_destructive_actions() {
     use spark_dialog::app::HintKey;
     let mut app = base();
     app.mode = Mode::Confirm(Step {
+        contract: None,
         prov: 0,
         call: model::Call {
             name: "window_close".into(),
@@ -1756,6 +1760,7 @@ fn the_home_has_no_second_undo() {
     let mut app = full();
     app.view = View::Home;
     app.undo = Some(Step {
+        contract: None,
         prov: 0,
         call: model::Call {
             name: "theme_set".into(),

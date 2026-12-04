@@ -198,6 +198,7 @@ jobs:
           timeout --foreground 1080 sh test/shell_test.sh --parallel   # only the suite told to stop, so its parts still run when it lists them; cut short at 18 minutes, before the job's 25, so a hang says where it is (#172)
           python3 test/apps_test.py
           python3 test/bluetooth_test.py
+          python3 -I test/bar_keeper_test.py
           python3 test/provider_acceptance.py
       - name: every glyph of every family is in the curated fonts and one cell wide (#248)
         # the release zip spark-shell pins, fetched and held to its sha256;
@@ -214,15 +215,43 @@ jobs:
           python3 -I test/battery_test.py
           python3 -I test/cleanup_test.py
           python3 -I test/printers_test.py
+          python3 -I test/storage_test.py
           python3 -I test/launch_test.py
           python3 -I test/office_test.py
           python3 -I test/network_test.py
           python3 -I test/install_test.py
           python3 -I test/dhcp_test.py
+          python3 -I test/network_root_test.py
+          python3 -I test/firewall_nft_test.py
+          python3 -I test/firewall_journal_test.py
+          python3 -I test/firewall_transaction_test.py
+          python3 -I test/firewall_state_test.py
+          python3 -I test/firewall_root_test.py
+          python3 -I test/firewall_client_test.py
+          python3 -I test/firewall_contract_test.py
+          python3 -I test/firewall_service_test.py
+          python3 -I test/firewall_cli_test.py
+          python3 -I test/authorization_test.py
           python3 -I test/display_test.py
           python3 -I test/layout_test.py
           python3 -I test/home_test.py
           python3 -I test/wifi_test.py
+          python3 -I test/wifi_profiles_test.py
+          python3 -I test/wifi_session_test.py
+          python3 -I test/vpn_test.py
+          python3 -I test/vpn_ip_test.py
+          python3 -I test/vpn_connections_test.py
+          python3 -I test/vpn_agent_test.py
+          python3 -I test/vpn_saved_test.py
+          python3 -I test/vpn_session_test.py
+          python3 -I test/vpn_import_test.py
+          python3 -I test/vpn_creation_test.py
+          python3 -I test/vpn_prepared_test.py
+          python3 -I test/vpn_assets_test.py
+          python3 -I test/vpn_forms_test.py
+          python3 -I test/wifi_join_test.py
+          python3 -I test/wifi_live_test.py
+          python3 -I test/wifi_iwd_test.py
           python3 -I test/notifications_test.py
   debian:
     # the same suite on Debian itself, where distro/debian.env's names are

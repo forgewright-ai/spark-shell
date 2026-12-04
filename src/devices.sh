@@ -2,6 +2,127 @@
 # --- devices: wifi, bluetooth and sound, as their tools answer
 # reads: BAR_SHADE BAR_STEPS DISTRO MODE OS REPO ROOT STATE_DIR TAB TMP YES
 panel_lower() { printf '%s\n' "$*" | awk '{ print tolower($0) }'; }   # as awk lowers a list's names, so a name outside ASCII matches its own row
+network_permission_files() {   # fixed source/destination pairs; receipts never supply a root path
+    printf '%s\n' \
+        'lib/dhcp.py usr/libexec/spark-shell/network/dhcp.py' \
+        'lib/network.py usr/libexec/spark-shell/network/network.py' \
+        'lib/network_root.py usr/libexec/spark-shell/network/network_root.py' \
+        'template/usr/share/polkit-1/actions/ai.forgewright.spark-shell.network.policy usr/share/polkit-1/actions/ai.forgewright.spark-shell.network.policy'
+}
+network_permission_safe() {   # inspect metadata as the caller before any root write
+    python3 -I -c 'import sys; sys.path.append(sys.argv[1]); from network_root import destination; destination(sys.argv[2])' "$REPO/lib" "$1" >/dev/null 2>&1
+}
+network_permission_owned() {   # an absent destination or exactly the installed bytes, on a safe native path
+    network_permission_safe "$ROOT/$1" || return 1
+    _npo=$(cat "$STATE_DIR/${2:-network}.helper/${1##*/}" 2>/dev/null) || _npo=absent
+    _npo_native=absent
+    [ -e "$ROOT/$1" ] || return 0
+    _npo_native=$(sha256_of "$ROOT/$1") || return 1
+    [ "$_npo_native" != "$_npo" ] || return 0
+    # An intent precedes the root write. Retry/removal may recognize only its
+    # exact before/after bytes, with the original or completed receipt intact.
+    _npo_intent=$STATE_DIR/${2:-network}.helper/${1##*/}.intent
+    [ -f "$_npo_intent" ] && [ "$(wc -l < "$_npo_intent" | tr -d ' ')" = 1 ] || return 1
+    read -r _npo_old _npo_before _npo_after _npo_extra < "$_npo_intent" || return 1
+    [ -z "$_npo_extra" ] || return 1
+    for _npo_hash in "$_npo_old" "$_npo_before" "$_npo_after"; do
+        [ "$_npo_hash" != absent ] || continue
+        case $_npo_hash in ''|*[!0-9a-f]*) return 1 ;; esac
+        [ "${#_npo_hash}" = 64 ] || return 1
+    done
+    [ "$_npo_after" != absent ] || return 1
+    { [ "$_npo" = "$_npo_old" ] || [ "$_npo" = "$_npo_after" ]; } &&
+        { [ "$_npo_native" = "$_npo_before" ] || [ "$_npo_native" = "$_npo_after" ]; }
+}
+network_permission_directories() {   # explicit modes for new fixed paths; never chmod a native directory
+    case ${1:-network} in network) _np_dirs='' ;; firewall) _np_dirs='var var/lib var/lib/spark-shell' ;; *) return 1 ;; esac
+    for _np_dir in '' usr usr/libexec usr/libexec/spark-shell usr/libexec/spark-shell/${1:-network} usr/share usr/share/polkit-1 usr/share/polkit-1/actions $_np_dirs; do
+        network_permission_safe "$ROOT/$_np_dir/.spark-shell-network-directory" || return 1
+        [ -d "$ROOT/$_np_dir" ] || root_do mkdir -m 0755 "$ROOT/$_np_dir" || return 1
+        network_permission_safe "$ROOT/$_np_dir/.spark-shell-network-directory" || return 1
+    done
+}
+native_permission_files() {
+    case $1 in
+        network) network_permission_files ;;
+        firewall) firewall_permission_files ;;
+        *) return 1 ;;
+    esac
+}
+native_permissions_apply() {   # install one of the two fixed native helper sets
+    case $1 in network|firewall) _np_domain=$1 ;; *) return 1 ;; esac
+    command -v pkexec >/dev/null 2>&1 || { row todo "$_np_domain" "native $_np_domain operations need polkit and pkexec"; return 0; }
+    native_permission_files "$_np_domain" > "$TMP/$_np_domain.permissions"
+    _np_change=''
+    while read -r _np_src _np_dst; do
+        if ! network_permission_owned "$_np_dst" "$_np_domain"; then
+            row todo "$_np_domain" "the native helper or policy changed; it is preserved (/$_np_dst)"; return 0
+        fi
+        [ -e "$ROOT/$_np_dst" ] && [ "$(sha256_of "$ROOT/$_np_dst")" = "$(sha256_of "$REPO/$_np_src")" ] || _np_change=1
+        [ ! -f "$STATE_DIR/$_np_domain.helper/${_np_dst##*/}.intent" ] || _np_change=1
+    done < "$TMP/$_np_domain.permissions"
+    [ -n "$_np_change" ] || { ok "$_np_domain" "native $_np_domain changes use administrator authentication"; return 0; }
+    need "$_np_domain" "install the fixed native $_np_domain helper and polkit policy (sudo)" && seat_root on "the $_np_domain helper" || return 0
+    network_permission_directories "$_np_domain" || { row todo "$_np_domain" 'the native helper directories need administrator review; existing permissions are preserved'; return 1; }
+    mkdir_private "$STATE_DIR/$_np_domain.helper"
+    while read -r _np_src _np_dst; do
+        network_permission_owned "$_np_dst" "$_np_domain" || { row todo "$_np_domain" "the native helper or policy changed during installation; it is preserved (/$_np_dst)"; return 0; }
+        _np_before=$_npo_native; _np_old=$_npo
+        _np_sha=$(sha256_of "$REPO/$_np_src"); _np_mode=0644
+        case $_np_dst in */network/network_root.py|*/firewall/firewall_root.py) _np_mode=0755 ;; esac
+        _np_record=$STATE_DIR/$_np_domain.helper/${_np_dst##*/}
+        # Bind the intent to the bytes and receipt already proved owned.
+        # A later arbitrary hash must never become an accepted "before".
+        network_permission_owned "$_np_dst" "$_np_domain" && [ "$_npo_native" = "$_np_before" ] && [ "$_npo" = "$_np_old" ] \
+            || { row todo "$_np_domain" "the native helper changed before installation; it is preserved (/$_np_dst)"; return 0; }
+        printf '%s %s %s\n' "$_np_old" "$_np_before" "$_np_sha" > "$_np_record.intent.new"
+        mv "$_np_record.intent.new" "$_np_record.intent"
+        network_permission_owned "$_np_dst" "$_np_domain" && [ "$_npo_native" = "$_np_before" ] \
+            || { row todo "$_np_domain" "the native helper changed before installation; it is preserved (/$_np_dst)"; return 0; }
+        root_swap "$REPO/$_np_src" "$ROOT/$_np_dst" "$_np_mode" "$_np_sha" || return 1
+        printf '%s\n' "$_np_sha" > "$STATE_DIR/$_np_domain.helper/${_np_dst##*/}.new"
+        mv "$STATE_DIR/$_np_domain.helper/${_np_dst##*/}.new" "$STATE_DIR/$_np_domain.helper/${_np_dst##*/}"
+        rm -f "$_np_record.intent"
+    done < "$TMP/$_np_domain.permissions"
+    ok "$_np_domain" "native $_np_domain changes require a fresh administrator authorization"
+}
+native_permissions_off() {   # remove only recorded files whose native contents still match
+    case $1 in network|firewall) _np_domain=$1 ;; *) return 1 ;; esac
+    [ -d "$STATE_DIR/$_np_domain.helper" ] || return 0
+    need "$_np_domain" "remove the native $_np_domain helper and policy as installed (sudo)" && seat_root off "the $_np_domain helper" || return 0
+    native_permission_files "$_np_domain" > "$TMP/$_np_domain.permissions"
+    while read -r _np_src _np_dst; do
+        [ -f "$STATE_DIR/$_np_domain.helper/${_np_dst##*/}" ] || [ -f "$STATE_DIR/$_np_domain.helper/${_np_dst##*/}.intent" ] || continue
+        if ! network_permission_owned "$_np_dst" "$_np_domain"; then
+            row todo "$_np_domain" "the native helper or policy changed; it is preserved (/$_np_dst)"; continue
+        fi
+        if root_do rm -f "$ROOT/$_np_dst"; then rm -f "$STATE_DIR/$_np_domain.helper/${_np_dst##*/}" "$STATE_DIR/$_np_domain.helper/${_np_dst##*/}.intent"
+        else row todo "$_np_domain" "/$_np_dst stays -- spark-shell off desktop again"; fi
+    done < "$TMP/$_np_domain.permissions"
+}
+network_permissions_apply() {
+    [ "$OS" = Linux ] && command -v dhcpcd >/dev/null 2>&1 || return 0
+    native_permissions_apply network
+}
+network_permissions_off() { native_permissions_off network; }
+firewall_permission_files() {
+    for _fp_name in firewall_root network_root firewall_nft firewall_readback firewall firewall_owners firewall_identity firewall_journal firewall_transaction firewall_state; do
+        printf 'lib/%s.py usr/libexec/spark-shell/firewall/%s.py\n' "$_fp_name" "$_fp_name"
+    done
+    printf '%s\n' 'template/usr/share/polkit-1/actions/ai.forgewright.spark-shell.firewall.policy usr/share/polkit-1/actions/ai.forgewright.spark-shell.firewall.policy'
+}
+firewall_permissions_apply() {
+    [ "$OS" = Linux ] || return 0
+    command -v nft >/dev/null 2>&1 || { row todo firewall 'native firewall operations need the nftables package and its libraries (spark-shell on desktop)'; return 0; }
+    native_permissions_apply firewall
+}
+firewall_permissions_off() {
+    if [ -d "$ROOT/var/lib/spark-shell/firewall" ]; then
+        row todo firewall 'native firewall state and its permission helper are preserved for authorized recovery'
+        return 0
+    fi
+    native_permissions_off firewall
+}
 panel_bars() { bar_bars_plain "$1"; }
 bar_bars_plain() {   # bar_bars_plain LEVEL (0-4) -> the four rising bars as text, the unlit ones as a light shade
     i=1; out=''
@@ -80,13 +201,6 @@ wifi_connected() {   # -> the network in use, or nothing
         wpa_cli) wpa_cli -i "$(wifi_if)" status 2>/dev/null | sed -n 's/^ssid=//p' | sed -n 1p ;;
     esac | scrub_text   # a network's name is anyone's words: no escape reaches a screen
 }
-wifi_known() {   # -> ID<tab>NAME per saved network (ID is the native UUID for nmcli, a name for iwctl, a number for wpa_cli)
-    case $(wifi_tool) in
-        nmcli) nmcli -t -e yes -f UUID,NAME,TYPE con show 2>/dev/null | awk -F: -v OFS=: '$NF ~ /wireless/ { id=$1; $1=""; $NF=""; sub(/^:/, ""); sub(/:$/, ""); gsub(/\\:/, ":"); print id "\t" $0 }' ;;
-        iwctl) iwctl known-networks list 2>/dev/null | wifi_strip | awk 'NR > 4 && NF >= 3 { n = ""; for (i = 1; i <= NF - 3; i++) n = n (n == "" ? "" : " ") $i; if (n != "") print n "\t" n }' ;;
-        wpa_cli) wpa_cli -i "$(wifi_if)" list_networks 2>/dev/null | awk -F '\t' 'NR > 1 && $2 != "" { print $1 "\t" $2 }' ;;
-    esac | scrub_text
-}
 wifi_scan() {   # -> NAME<tab>LEVEL<tab>SECURED per network around, strongest first; kept for a minute, a thin scan for ten seconds
     panel_cache wifi.scan 60 wifi_scan_now | tee "$TMP/wifi.last"
     [ "$(grep -c '' "$TMP/wifi.last")" -ge 2 ] || panel_age wifi.scan 50
@@ -102,64 +216,72 @@ wifi_scan_now() {
             | while IFS="$TAB" read -r n dbm sec; do printf '%s\t%s\t%s\n' "$n" "$(wifi_level "$dbm")" "$sec"; done ;;
     esac | awk -F '\t' '!seen[$1]++ || $2 > best[$1] { best[$1] = $2; sec[$1] = $3 } END { for (n in best) print n "\t" best[n] "\t" sec[n] }' | scrub_text | sort -t "$TAB" -k2,2nr -k1,1
 }
-wifi_known_id() { wifi_known | LOWER=$(panel_lower "$1") awk -F '\t' 'tolower($2) == ENVIRON["LOWER"] {id=$1; n++} END {if (n == 1) print id; else if (n > 1) exit 2}'; }   # wifi_known_id NAME -> its handle, or nothing
-wifi_said() { sed 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/^[ >]*//; s/^Password[^:]*: *//; s/^Passphrase[^:]*: *//; s/ *$//' | grep -v -e '^$' -e '^Type the network passphrase' | tail -1 | scrub_text; }   # a tool's answer -> its last line that says something: no escapes, no prompt of its own
-# a password reaches the tool on stdin, never as an argument: a command line is anyone's to
-# read in /proc. nmcli takes it at its --ask prompt, iwctl at its agent's, wpa_cli on stdin
-wifi_connect() {   # wifi_connect NAME [PASSWORD] [hidden] -> one line
-    _i=$(wifi_if); _id=$(wifi_known_id "$1") || { echo 'more than one saved network has that name; select its native profile'; return 1; }; _r=''; _hidden=${3:-}
-    _join=connect; [ "$_hidden" != hidden ] || _join=connect-hidden
-    [ "$(printf '%s' "${2:-}" | tr -d '\001-\037\177')" = "${2:-}" ] || { echo "a password holds no control character, so not connected"; return 1; }   # a new line would be a second command to wpa_cli
-    case $(wifi_tool) in
-        nmcli) if [ -n "$_id" ]; then
-                   [ "$(nmcli -g connection.uuid con show uuid "$_id" 2>/dev/null)" = "$_id" ] || { echo 'the saved network changed; select it again'; return 1; }
-                   _o=$(nmcli con up uuid "$_id" 2>&1 </dev/null) || { echo "could not connect to $1: $(printf '%s\n' "$_o" | wifi_said)"; return 1; }
-               elif [ -n "${2:-}" ]; then _o=$(printf '%s\n' "$2" | nmcli --ask dev wifi connect "$1" ifname "$_i" hidden "$(if [ "$_hidden" = hidden ]; then echo yes; else echo no; fi)" 2>&1) || { echo "could not connect to $1: native authentication failed; check the connection in the native manager"; return 1; }
-               else _o=$(nmcli dev wifi connect "$1" ifname "$_i" hidden "$(if [ "$_hidden" = hidden ]; then echo yes; else echo no; fi)" 2>&1 </dev/null) || { echo "could not connect to $1: $(printf '%s\n' "$_o" | wifi_said)"; return 1; }; fi ;;
-        iwctl) if [ -n "${2:-}" ]; then _o=$(printf '%s\n' "$2" | python3 "$REPO/lib/wifi.py" "$_i" "$1" ${_hidden:+--hidden} 2>&1) || { echo "could not connect to $1: native authentication failed; check the connection in the native manager"; return 1; }
-               else _o=$(iwctl station "$_i" "$_join" "$1" 2>&1 </dev/null) || { echo "could not connect to $1: $(printf '%s\n' "$_o" | wifi_said)"; return 1; }; fi ;;
-        wpa_cli) if [ -z "$_id" ]; then
-                _psk=''
-                if [ -n "${2:-}" ]; then
-                    if [ "${#2}" = 64 ] && case $2 in *[!a-fA-F0-9]*) false ;; *) true ;; esac; then _psk=$2
-                    else _psk=$(printf '%s\n' "$2" | wpa_passphrase "$1" 2>/dev/null | sed -n 's/^[[:space:]]*psk=\([a-f0-9]\{64\}\)$/\1/p'); fi
-                    [ -n "$_psk" ] || { echo 'the native WPA tool could not derive a key (use an 8 to 63 character password)'; return 1; }
-                fi
-                _id=$(wpa_cli -i "$_i" add_network 2>/dev/null | tail -1)
-                case $_id in ''|*[!0-9]*) echo "could not connect to $1: wpa_cli did not add it"; return 1 ;; esac
-                _ssid=$(printf '%s' "$1" | od -An -v -tx1 | tr -d ' \n')
-                if ! wpa_cli -i "$_i" set_network "$_id" ssid "$_ssid" 2>/dev/null | grep -q '^OK$'; then wpa_cli -i "$_i" remove_network "$_id" >/dev/null 2>&1; echo 'the native tool refused the network name'; return 1; fi
-                if [ -n "$_psk" ]; then
-                    if ! printf 'set_network %s psk %s\n' "$_id" "$_psk" | env -u HOME wpa_cli -i "$_i" 2>/dev/null | grep -q 'OK'; then wpa_cli -i "$_i" remove_network "$_id" >/dev/null 2>&1; echo 'the native tool refused the network key'; return 1; fi
-                    _psk=''
-                else wpa_cli -i "$_i" set_network "$_id" key_mgmt NONE >/dev/null 2>&1; fi
-                wpa_cli -i "$_i" enable_network "$_id" >/dev/null 2>&1
-                wpa_cli -i "$_i" save_config 2>/dev/null | grep -q OK || _r="(kept until the next boot: wpa_supplicant.conf is not writable from here)"
-            fi
-            if [ "$_hidden" = hidden ]; then
-                wpa_cli -i "$_i" set_network "$_id" scan_ssid 1 2>/dev/null | grep -q OK || { echo "could not mark $1 as hidden"; return 1; }
-                wpa_cli -i "$_i" save_config >/dev/null 2>&1 || :
-            fi
-            wpa_cli -i "$_i" select_network "$_id" >/dev/null 2>&1
-            wpa_cli -i "$_i" enable_network all >/dev/null 2>&1   # select_network puts the other saved networks aside
-            wpa_cli -i "$_i" reconnect >/dev/null 2>&1
-            _t=0; while [ "$_t" -lt 15 ]; do [ "$(wifi_connected)" = "$1" ] && break; sleep 1; _t=$((_t + 1)); done
-            [ "$(wifi_connected)" = "$1" ] || { echo "could not connect to $1 (wrong password, or out of reach)"; return 1; } ;;
-        *) echo "no tool answers for wifi (nmcli, iwctl or wpa_cli)"; return 1 ;;
+wifi_session_start() {   # one observer per Wi-Fi provider, before its first discovery
+    WIFI_SESSION_PID=''; SPARK_SHELL_WIFI_SESSION=''
+    rm -f "$TMP/wifi.session"
+    _wsm=$(wifi_tool); _wsi=$(wifi_if)
+    [ -n "$_wsm" ] && [ -n "$_wsi" ] || return 0
+    ( provide_close_authority; exec python3 "$REPO/lib/wifi_session.py" "$_wsm" "$_wsi" "$TMP" "$$" ) </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- 6<&- 7<&- 8>&- & WIFI_SESSION_PID=$!
+    _wst=0
+    while [ ! -f "$TMP/wifi.session" ] && kill -0 "$WIFI_SESSION_PID" 2>/dev/null && [ "$_wst" -lt 50 ]; do sleep .1; _wst=$((_wst + 1)); done
+    if [ -f "$TMP/wifi.session" ]; then
+        IFS= read -r SPARK_SHELL_WIFI_SESSION < "$TMP/wifi.session"
+        export SPARK_SHELL_WIFI_SESSION
+    else wifi_session_stop; fi
+}
+wifi_session_stop() {
+    [ -z "${WIFI_SESSION_PID:-}" ] || { kill "$WIFI_SESSION_PID" 2>/dev/null || :; wait "$WIFI_SESSION_PID" 2>/dev/null || :; }
+    WIFI_SESSION_PID=''; unset SPARK_SHELL_WIFI_SESSION
+}
+wifi_session_refresh() {
+    if [ -n "${WIFI_SESSION_PID:-}" ] && ! proc_ended "$WIFI_SESSION_PID"; then return 0; fi
+    wifi_session_stop; wifi_session_start
+}
+wifi_session_read() {
+    # Watchers have their own TMP; the provider owns this shared locator file.
+    if [ -n "${WIFI_SESSION_FILE:-}" ] && [ -f "$WIFI_SESSION_FILE" ]; then
+        IFS= read -r SPARK_SHELL_WIFI_SESSION < "$WIFI_SESSION_FILE"; export SPARK_SHELL_WIFI_SESSION
+    fi
+}
+wifi_profiles() { read_once wifi.profiles wifi_profiles_now; }
+wifi_profiles_now() { wifi_session_read; python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" list; }
+wifi_access_points() { read_once wifi.points wifi_access_points_now; }
+wifi_access_points_now() { wifi_session_read; python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" around; }
+wifi_interface() { wifi_session_read; python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" interface; }
+wifi_profile_selected() { python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" show "$1"; }
+wifi_is_ref() {   # profile references cannot be confused with a valid 32-byte SSID
+    case $1 in
+        wifi:*:*|wifi-ap:*:*|wifi-device:*:*) _wl=${1#*:}; _wr=${_wl#*:}; _wl=${_wl%%:*}; [ "${#_wl}" = 32 ] && [ "${#_wr}" = 64 ] || return 1; case $_wl$_wr in *[!a-f0-9]*) return 1 ;; esac ;;
+        wifi:*) _wr=${1#wifi:}; [ "${#_wr}" = 64 ] || return 1; case $_wr in *[!a-f0-9]*) return 1 ;; esac ;;
+        *) return 1 ;;
     esac
-    case $(wifi_tool) in
-        nmcli)
-            if [ -n "$_id" ]; then
-                [ "$(nmcli -g GENERAL.CON-UUID device show "$_i" 2>/dev/null)" = "$_id" ] || { echo 'the requested native profile could not be confirmed'; return 1; }
-            else
-                [ "$(wifi_connected)" = "$1" ] || { echo 'the requested wifi connection could not be confirmed'; return 1; }
-            fi ;;
-        iwctl) [ "$(wifi_connected)" = "$1" ] || { echo 'the requested wifi connection could not be confirmed'; return 1; } ;;
-    esac
+}
+wifi_profile_act() {   # ACTION EXACT-REF -- native public profile identity, never its label
+    [ "$MODE" != dry ] || { echo "would $1 the selected native Wi-Fi target"; return 0; }
+    _wpr=0
+    if [ "$1" = hidden ]; then
+        printf '%s\n' "${3:-}" | python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" hidden "$2" "--ssid=$4" --security "$5" > "$TMP/wifi.result" || _wpr=$?
+    elif [ "$1" = join ]; then
+        printf '%s\n' "${3:-}" | python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" join "$2" > "$TMP/wifi.result" || _wpr=$?
+    else
+        wifi_session_read
+        python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" "$1" "$2" > "$TMP/wifi.result" || _wpr=$?
+    fi
+    jq -r '.undo // empty' "$TMP/wifi.result" > "$TMP/network.undo"
+    jq -r '.status // "unconfirmed"' "$TMP/wifi.result" > "$TMP/action.status"
+    jq -r '.receipt // "the Wi-Fi result could not be confirmed"' "$TMP/wifi.result"
     panel_forget wifi.scan
-    echo "connected to $1${_r:+ $_r}"
+    return "$_wpr"
+}
+wifi_connect() {   # an exact native profile or access point; credentials arrive on stdin
+    wifi_is_ref "$1" || { echo 'select an exact native access point or saved profile from the current networks'; return 1; }
+    case $1 in
+        wifi-ap:*) wifi_profile_act join "$1" "${2:-}" ;;
+        *) wifi_profile_act connect "$1" ;;
+    esac
 }
 wifi_disconnect() {   # -> one line
+    if [ -n "${1:-}" ]; then wifi_profile_act disconnect "$1"; return; fi
     _i=$(wifi_if); _c=$(wifi_connected)
     case $(wifi_tool) in
         nmcli) nmcli dev disconnect "$_i" >/dev/null 2>&1 ;;
@@ -170,19 +292,24 @@ wifi_disconnect() {   # -> one line
     [ -z "$(wifi_connected)" ] || { echo 'the wifi disconnect could not be confirmed'; return 1; }
     echo "disconnected${_c:+ from $_c}"
 }
-wifi_forget() {   # wifi_forget NAME -> one line
-    _i=$(wifi_if); _id=$(wifi_known_id "$1") || { echo 'more than one saved network has that name; select its native profile'; return 1; }; [ -n "$_id" ] || { echo "$1 is not a saved network"; return 1; }
-    case $(wifi_tool) in
-        nmcli) nmcli con delete uuid "$_id" >/dev/null 2>&1 ;;
-        iwctl) iwctl known-networks "$_id" forget >/dev/null 2>&1 ;;
-        wpa_cli) wpa_cli -i "$_i" remove_network "$_id" >/dev/null 2>&1 && wpa_cli -i "$_i" save_config >/dev/null 2>&1 ;;
-    esac || { echo "could not forget $1"; return 1; }
-    echo "forgot $1"
+wifi_forget() {   # an exact native profile from discovery, never a label
+    wifi_is_ref "$1" || { echo 'select the exact saved Wi-Fi profile from the current networks'; return 1; }
+    wifi_profile_act forget "$1"
 }
 
 # --- the network settings
-network_action() (   # ACTION "DEVICE key=value..." [check]
+network_action() (   # ACTION "DEVICE key=value..." [check] [SECTION]
     _action=$1; _value=$2; _check=${3:-}
+    case $_action:$_value in
+        restore:wifi-join:*)
+            [ "${4:-}" = wifi ] || { echo 'a Wi-Fi join receipt belongs to Wi-Fi recovery'; return 1; }
+            wifi_session_read
+            if [ "$_check" = check ]; then
+                python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" show-recovery "$_value" >/dev/null
+            elif [ "$MODE" = dry ]; then echo 'would recover the selected native Wi-Fi connection'
+            else wifi_profile_act restore "$_value"; fi
+            return ;;
+    esac
     set -f
     # shellcheck disable=SC2086   # validated tokens; never evaluated as shell
     set -- $_value
@@ -207,30 +334,50 @@ provide_network_rows() {   # SECTION DEVICE -> one connection's settings, JSON
     _ns=$1; _ni=$2
     case $_ns in lan) _interfaces=$(bar_wired) ;; wifi) _interfaces=$(bar_wireless) ;; *) return 1 ;; esac
     printf '%s\n' "$_interfaces" | grep -qxF -- "$_ni" || return 1
-    if python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" show "$_ni" > "$TMP/network.show" 2> "$TMP/network.error"; then
-        jq -c --arg s "$_ns" --arg i "$_ni" '
-            .settings as $v | {title: ("network " + $i), state: "native connection settings", rows: [
-                {id: "method", text: ("IPv4 " + $v["ipv4.method"])},
-                {id: "address", text: ("address " + $v["ipv4.addresses"])},
-                {id: "gateway", text: ("gateway " + $v["ipv4.gateway"])},
-                {id: "dns", text: ("DNS " + (if $v["ipv4.ignore-auto-dns"] == "yes" then $v["ipv4.dns"] else "automatic " + $v["ipv4.dns"] end))},
-                {id: "set-address", text: "set a fixed IPv4 address", tool: {name: ($s + "_address"), arguments: {device: $i, address: "", gateway: "none"}, ask: ["address", "gateway"]}},
-                {id: "automatic", text: "use automatic IPv4 address", tool: {name: ($s + "_auto"), arguments: {device: $i}}},
-                {id: "set-dns", text: "set DNS servers", tool: {name: ($s + "_dns"), arguments: {device: $i, servers: "auto"}, ask: ["servers"]}}]} | .short = [.rows[].id]' "$TMP/network.show"
-    else jq -cn --arg i "$_ni" --arg text "$(cat "$TMP/network.error" | scrub_text)" '{title: ("network " + $i), state: $text, rows: [], short: []}'; fi
+    : > "$TMP/network.families"
+    for _nf in ipv4 ipv6; do
+        _show=show; [ "$_nf" != ipv6 ] || _show=show6
+        if python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" "$_show" "$_ni" > "$TMP/network.show" 2> "$TMP/network.error"; then
+            jq -c --arg s "$_ns" --arg f "$_nf" '
+                .target as $target | .settings as $v | $f as $label |
+                [{id: "method", text: ($label + " " + $v[$f + ".method"])},
+                 {id: "address", text: ("address " + $v[$f + ".addresses"])},
+                 {id: "gateway", text: ("gateway " + $v[$f + ".gateway"])},
+                 {id: "dns", text: ("DNS " + (if $v[$f + ".ignore-auto-dns"] == "yes" then $v[$f + ".dns"] else "automatic " + $v[$f + ".dns"] end))},
+                 {id: "set-address", text: ("set a fixed " + $label + " address"), tool: {name: ($s + "_address"), arguments: {device: $target, address: "", gateway: "none"}, ask: ["address", "gateway"]}},
+                 {id: "automatic", text: ("use automatic " + $label + " address"), tool: {name: ($s + "_auto"), arguments: {device: $target}}},
+                 {id: "set-dns", text: ("set " + $label + " DNS servers"), tool: {name: ($s + "_dns"), arguments: {device: $target, servers: "auto"}, ask: ["servers"]}}] |
+                map(.group = $label | .id = ((if $f == "ipv4" then "" else "ipv6:" end) + .id) |
+                    if .tool then .tool.said = .text else . end)' "$TMP/network.show"
+        else
+            jq -cn --arg f "$_nf" --arg text "$(cat "$TMP/network.error" | scrub_text)" \
+                '[{id: ($f + ":unavailable"), group: $f, text: ("native settings unavailable: " + $text), muted: true}]'
+        fi >> "$TMP/network.families"
+    done
+    jq -cs --arg i "$_ni" '{title: ("network " + $i), state: "native connection settings", rows: add} | .short = [.rows[].id]' "$TMP/network.families"
 }
 layout_network() {
     [ "$OS" != Darwin ] || refuse 'macOS owns its network settings'
+    _network_family=''; _network_show=show
+    case ${1:-} in ipv4|ipv6) _network_family=$1; [ "$1" != ipv6 ] || _network_show=show6; shift ;; esac
     case ${1:-} in
         setup)
             if [ "$MODE" != dry ] && [ "$YES" != 1 ]; then step_yes "install the native network manager" || refuse 'network setup unchanged (use --yes to confirm)'; fi
             wifi_setup; return ;;
-        show) [ "$#" = 2 ] || refuse 'network show takes an interface'; python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" show "$2"; return ;;
+        show) [ "$#" = 2 ] || refuse 'network show takes an interface'; python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" "$_network_show" "$2"; return ;;
         address) [ "$#" = 4 ] || refuse 'network address takes an interface, address with prefix and gateway (or none)'; _nv="$2 address=$3 gateway=$4" ;;
         dns) [ "$#" = 3 ] || refuse 'network dns takes an interface and servers (comma separated, or auto)'; _nv="$2 servers=$3" ;;
         auto|restore) [ "$#" = 2 ] || refuse "network $1 takes one value"; _nv=$2 ;;
         *) refuse 'network takes setup, show, address, auto, dns or restore' ;;
     esac
+    if [ "$1" != restore ]; then
+        _nd=${_nv%% *}
+        case $_network_family:$_nd in ipv6:net:*|ipv4:net6:*) refuse 'the selected native connection belongs to a different IP family' ;; esac
+        case $_nd in net:*:*|net6:*:*) ;; *)
+            _nt=$(python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" "$_network_show" "$_nd" | jq -er .target) || return 1
+            _nv=$_nt${_nv#"$_nd"} ;;
+        esac
+    fi
     network_action "$1" "$_nv" check || return 1
     if [ "$MODE" != dry ] && [ "$YES" != 1 ]; then step_yes "change native network settings (the connection may drop)" || refuse 'network settings unchanged (use --yes to confirm)'; fi
     panel_group_begin; panel_step lan "$1" "$_nv"; _rc=$?; panel_group_end; return "$_rc"
@@ -291,50 +438,27 @@ bt_list_now() {
         printf '%s\t%s\t%s\t%s\n' "$mac" "$name" "$p" "$c"
     done
 }
-bt_mac() { bt_list | LOWER=$(panel_lower "$1") awk -F '\t' 'tolower($2) == ENVIRON["LOWER"] || tolower($1) == ENVIRON["LOWER"] {id=$1; n++} END {if (n == 1) print id; else exit 1}'; }   # bt_mac NAME -> its address, or nothing (the whole list read: no broken pipe)
-bt_step() { if command -v timeout >/dev/null 2>&1; then timeout 12 bluetoothctl "$@"; else bluetoothctl "$@"; fi >/dev/null 2>&1 || :; }   # bt_step WORDS -- a step a person waits for, with the time a speaker takes: three seconds cut a connect short
-bt_listed() { awk -v m="$1" '$1 == "Device" && $2 == m { f = 1 } END { exit !f }'; }   # bt_listed MAC < bluetoothctl's devices -> 0 when it is among them
-# bt_state MAC connected|apart|unpaired, or - on|off for the adapter -> 0 once bluez says so, three seconds at most after a step. A step is
-# judged by this, never by bluetoothctl's sentence: it changes between versions (5.88 says "Disconnection successful").
-# A list that cannot be read is no answer: the device is not said apart or gone by it
-bt_state() {
-    _bsn=0
-    while :; do
-        case $2 in
-            connected) bar_timeout bluetoothctl devices Connected 2>/dev/null | bt_listed "$1" && return 0 ;;
-            apart) _bsl=$(bar_timeout bluetoothctl devices Connected 2>/dev/null) && ! printf '%s\n' "$_bsl" | bt_listed "$1" && return 0 ;;
-            unpaired) _bsl=$(bar_timeout bluetoothctl devices Paired 2>/dev/null) && ! printf '%s\n' "$_bsl" | bt_listed "$1" && return 0 ;;   # the paired list: a device still calling to be paired is listed among all at once
-            on) bar_timeout bluetoothctl show 2>/dev/null | grep -q 'Powered: yes' && return 0 ;;
-            off) bar_timeout bluetoothctl show 2>/dev/null | grep -q 'Powered: no' && return 0 ;;
-        esac
-        [ "$_bsn" -lt 6 ] || return 1
-        sleep 0.5; _bsn=$((_bsn + 1))
-    done
-}
-bt_act() {   # bt_act connect|disconnect|pair|remove NAME | scan | power on|off -> one line
+bt_targets() { python3 "$REPO/lib/bluetooth.py" devices list; }
+bt_target_act() {   # ACTION EXACT-REF [VALUE] -- BlueZ revalidates adapter and device
+    _btr=0
+    python3 "$REPO/lib/bluetooth.py" devices "$@" --bridge "${BT_BRIDGE:-}" > "$TMP/bt.result" || _btr=$?
+    jq -r '.status // "unconfirmed"' "$TMP/bt.result" > "$TMP/action.status"
+    jq -r '.receipt // "the Bluetooth result could not be confirmed"' "$TMP/bt.result"
     panel_forget bt.list
-    bt_running || { echo "bluetoothd is not running (spark-shell on desktop)"; return 1; }
+    return "$_btr"
+}
+bt_act() {
     case $1 in
         connect|disconnect|pair|remove)
-            _m=$(bt_mac "$2"); [ -n "$_m" ] || { echo "no device named $2"; return 1; }
-            case $1 in
-                connect) bt_step connect "$_m"; panel_forget bt.list
-                    bt_state "$_m" connected && echo "connected $2" || { echo "could not connect $2 (is it on, and near?)"; return 1; } ;;
-                disconnect) bt_step disconnect "$_m"; panel_forget bt.list
-                    bt_state "$_m" apart && echo "disconnected $2" || { echo "could not disconnect $2"; return 1; } ;;
-                remove) bt_step remove "$_m"; panel_forget bt.list
-                    bt_state "$_m" unpaired && echo "removed $2" || { echo "could not remove $2"; return 1; } ;;
-                pair) if [ -n "${BT_BRIDGE:-}" ]; then python3 "$REPO/lib/bluetooth.py" "$_m" --bridge "$BT_BRIDGE" || return 1
-                      else python3 "$REPO/lib/bluetooth.py" "$_m" || return 1; fi
-                      bar_timeout bluetoothctl trust "$_m" >/dev/null 2>&1
-                      bt_step connect "$_m"; panel_forget bt.list
-                      bt_state "$_m" connected && echo "paired and connected $2" || echo "paired $2" ;;
-            esac ;;
-        scan) timeout 10 bluetoothctl --timeout 8 scan on >/dev/null 2>&1 || :
-              _n=$(bt_list | awk -F '\t' '$3 == 0 {print $2}' | paste -sd, - | sed 's/,/, /g')
-              if [ -n "$_n" ]; then echo "new: $_n (Enter on one pairs it)"; else echo "nothing new near (put the device in pairing mode)"; fi ;;
-        power) bt_step power "$2"; bt_state - "$2" && echo "bluetooth $2" || { echo "could not turn bluetooth $2"; return 1; } ;;
+            case $2 in bt:*) _btref=$2 ;;
+                *) _btref=$(bt_targets | jq -er --arg name "$2" '[.devices[] | select((.address | ascii_downcase) == ($name | ascii_downcase) or (.name | ascii_downcase) == ($name | ascii_downcase))] | select(length == 1) | .[0].id') || {
+                    echo 'select one exact Bluetooth device and adapter from the current list'; return 1;
+                } ;;
+            esac
+            bt_target_act "$1" "$_btref" ;;
+        power) case $2 in *' adapter='*) bt_target_act power "${2##* adapter=}" "${2%% *}" ;;
+                *) echo 'select the Bluetooth adapter from the current list'; return 1 ;; esac ;;
+        scan) bt_target_act scan ;;
         *) echo "$1 is not something bt does"; return 1 ;;
     esac
 }
-

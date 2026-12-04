@@ -247,7 +247,7 @@ const WORKSPACE_SAYS: [&str; 13] = [
 ];
 /// Settings: a section each, then Talk and Connections, in this order, under their groups (#137); About is a
 /// row of the system place since v0.153 (a place of the home from v0.114, #136). Appearance first since v0.166.
-pub const SETTINGS: [(&str, &str, &str); 21] = [
+pub const SETTINGS: [(&str, &str, &str); 23] = [
     ("theme", "theme", "palette, wallpaper and text"),
     ("wallpaper", "wallpaper", "the desktop picture"),
     ("display", "display", "screens, brightness, idle and lock"),
@@ -258,6 +258,8 @@ pub const SETTINGS: [(&str, &str, &str); 21] = [
     ("wifi", "wi-fi", "networks"),
     ("bt", "bluetooth", "devices nearby"),
     ("lan", "network", "the wired connection"),
+    ("vpn", "VPN", "WireGuard and OpenVPN profiles"),
+    ("firewall", "firewall", "traffic rules and guarded recovery"),
     ("storage", "storage", "drives and free space"),
     ("keyboard", "keyboard", "layouts, repeat and compose"),
     ("mouse", "mouse", "speed, scroll and buttons"),
@@ -279,7 +281,7 @@ pub const PRIVATE_SECTIONS: [&str; 2] = ["passwords", "accounts"];
 pub fn setting_group(label: &str) -> &'static str {
     match label {
         "out" | "mic" | "media" => "sound",
-        "wifi" | "bt" | "lan" => "network",
+        "wifi" | "bt" | "lan" | "vpn" | "firewall" => "network",
         "storage" | "keyboard" | "mouse" | "touchpad" => "devices",
         // appearance, the word people search for (v0.161: look before); notifications is no part of it. The screens
         // are how the desktop looks, so display is there too (v0.167)
@@ -754,6 +756,9 @@ impl Who {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Step {
+    /// The operation's contract when its form or proposal began. Credentials
+    /// keep this classification through schema refreshes and completion.
+    pub contract: Option<Tool>,
     pub prov: usize,
     pub call: Call,
     pub who: Who,
@@ -1451,6 +1456,17 @@ impl App {
             if dead || !ready || want == have {
                 continue;
             }
+            if self.providers[i].label == "firewall" && have.is_some() {
+                if let Some(id) = self.providers[i].read_id.take() {
+                    if let Some(s) = self.server(i) {
+                        if s.pending.remove(&id).is_some() {
+                            s.notify("notifications/cancelled", json!({"requestId": id, "reason": "the firewall view closed"}));
+                        }
+                    }
+                }
+                self.providers[i].reading = false;
+                self.providers[i].dirty = false;
+            }
             // the old uri let go first: a provider watches one thing at a time
             for (method, uri) in [("resources/unsubscribe", &have), ("resources/subscribe", &want)] {
                 if let (Some(uri), Some(s)) = (uri, self.server(i)) {
@@ -1458,7 +1474,7 @@ impl App {
                 }
             }
             self.providers[i].subscribed = want.clone();
-            let old = self.providers[i].last_read.map(|t| now.duration_since(t) >= STALE).unwrap_or(true);
+            let old = self.providers[i].label == "firewall" || self.providers[i].last_read.map(|t| now.duration_since(t) >= STALE).unwrap_or(true);
             if want.is_some() && have.is_none() && old && !self.providers[i].reading {
                 self.read(i);
             }
@@ -1508,6 +1524,12 @@ impl App {
     }
 
     pub(crate) fn read(&mut self, idx: usize) {
+        // Firewall discovery is quiet. Only its visible subscription opens
+        // native authentication; late notifications cannot reopen that scope.
+        if self.providers[idx].label == "firewall" && (!self.shown().contains(&idx) || self.providers[idx].subscribed.is_none()) {
+            self.providers[idx].dirty = false;
+            return;
+        }
         let uri = format!("spark-shell://{}/rows", self.providers[idx].label);
         let sent = self
             .server(idx)
@@ -1765,7 +1787,13 @@ impl App {
                         s.notify("notifications/initialized", json!({}));
                         s.request("tools/list", json!({}), Kind::Tools, mcp::T_LIST);
                     }
-                    self.read(idx); // its subscription is follow_view's, only while its rows are on screen (#37)
+                    if label == "firewall" {
+                        self.providers[idx].ready = true;
+                        self.providers[idx].reading = false;
+                        // follow_view subscribes before the first status read.
+                    } else {
+                        self.read(idx); // its subscription is follow_view's, only while its rows are on screen (#37)
+                    }
                 }
                 None => self.lose(idx, &error.unwrap_or_else(|| "it would not start".into())),
             },
@@ -3071,6 +3099,7 @@ impl App {
         }
         let call = row.switch.as_ref().map(|s| s.flip()).or_else(|| row.tool.clone())?;
         Some(Step {
+            contract: None,
             prov: *p,
             line: self.step_line(*p, &call, &row.text),
             call,
@@ -3233,7 +3262,12 @@ impl App {
             }
             let section = section_name(&prov.label);
             for (i, r) in prov.rows.rows.iter().enumerate() {
-                if self.home_finds(p, r) {
+                // A human-only row may open children and carry its private
+                // operation in More (a prepared VPN). Missing tool metadata
+                // cannot turn that row into model context while tools load.
+                let calls = r.calls();
+                let human_only = !calls.is_empty() && !calls.iter().any(|call| prov.tools.iter().any(|tool| tool.name == call.name && !tool.person));
+                if !human_only && self.home_finds(p, r) {
                     let text = r.line.clone().unwrap_or_else(|| format!("{}: {}", section, r.text));
                     out.push((Item::Row(p, i), text));
                 }
@@ -4290,6 +4324,13 @@ impl App {
         }
     }
 
+    fn empty_answer_allowed(&self, step: &Step, field: &str) -> bool {
+        self.tool_of(step)
+            .and_then(|tool| tool.schema.get("properties"))
+            .and_then(|properties| properties.get(field))
+            .is_some_and(|schema| schema.get("type").and_then(Value::as_str) == Some("string") && schema.get("minLength").and_then(Value::as_u64) == Some(0))
+    }
+
     /// Shift+Enter: a new line in a draft or an explicitly literal text field.
     pub fn newline(&mut self) {
         if self.mode == Mode::Normal || self.plain_text_input() {
@@ -5117,6 +5158,7 @@ impl App {
         }
         // a value left empty: the form stands, as files' does, and says what it takes
         if self.prompt_form()
+            && !matches!(&self.mode, Mode::Ask { step, field, .. } if self.empty_answer_allowed(step, field))
             && if self.plain_text_input() {
                 self.input.is_empty()
             } else {
@@ -5134,6 +5176,11 @@ impl App {
             Mode::Confirm(_) => return,
             Mode::Ask { mut step, field, .. } => {
                 let mut typed = std::mem::take(&mut self.input);
+                if !self.contract_current(&step) {
+                    self.unstash();
+                    self.stop_queue();
+                    return self.refuse("the operation changed; select it again before entering credentials");
+                }
                 // a color picked: the one in the prompt, as the provider takes it, typed, pasted or made by the
                 // strips; words that are no color (a color's name) go as typed, and the provider says what it makes
                 // of them
@@ -5150,7 +5197,7 @@ impl App {
                     .and_then(|t| t.schema.get("properties"))
                     .and_then(|p| p.get(&field))
                     .is_some_and(gate::plain_text);
-                if if plain { typed.is_empty() } else { typed.trim().is_empty() } {
+                if !self.empty_answer_allowed(&step, &field) && if plain { typed.is_empty() } else { typed.trim().is_empty() } {
                     self.refuse(&format!("not done: no {}", field.replace('_', " ")));
                     self.stop_queue();
                     return;
@@ -5164,9 +5211,18 @@ impl App {
                 step.call.arguments.insert(field.clone(), value);
                 step.call.ask.retain(|a| a != &field);
                 if step.call.ask.is_empty() && step.who == Who::Model {
+                    if let Err(why) = self.checked(&step) {
+                        self.stop_queue();
+                        return self.refuse(&why);
+                    }
                     // spark read some of the values (v0.130): the whole step waits in the box for Enter, every value seen
                     step.line = self.proposal_line(step.prov, &step.call);
-                    return self.stage(vec![step]);
+                    let mut steps = vec![step];
+                    steps.extend(self.queue.drain(..));
+                    if let Some(why) = steps.iter().find_map(|s| self.checked(s).err()) {
+                        return self.refuse(&why);
+                    }
+                    return self.stage(steps);
                 }
                 self.run(step);
                 return;
@@ -5947,6 +6003,7 @@ impl App {
                 best = Some((
                     own,
                     Step {
+                        contract: None,
                         prov: p,
                         call,
                         who: Who::Person,
@@ -6074,6 +6131,7 @@ impl App {
         };
         let line = self.proposal_line(p, &call);
         Step {
+            contract: Some(tool.clone()),
             prov: p,
             call,
             who: Who::Person,
@@ -6100,10 +6158,14 @@ impl App {
             }
         };
         let mut v: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
+        if self.proposed_credentials(&v) {
+            self.give_back();
+            return self.refuse("credentials must be entered by the person in secure input; nothing is staged");
+        }
         let steps = v.get("steps").and_then(Value::as_array).cloned().unwrap_or_default();
         // A clarification or refusal is a complete reply, not a failed slot
         // fill that should be turned back into the originally selected action.
-        if steps.is_empty()
+        if steps.len() != 1
             || v.get("answer").and_then(Value::as_str).is_some_and(|a| !a.trim().is_empty())
             || v.get("refused").and_then(Value::as_array).is_some_and(|r| !r.is_empty())
         {
@@ -6129,8 +6191,13 @@ impl App {
         }
         // some values read, some to ask: spark's are the model's, held to the gate as a plan's are, and once the rest
         // are typed the whole step waits in the box for Enter, every value seen
-        self.pending = None;
         self.nearest_name(p, &mut step.call);
+        let words = self.pending.as_ref().map(|(words, _)| words.as_str()).unwrap_or("");
+        if let Some(question) = self.target_question(p, &step.call, words) {
+            self.give_back();
+            return self.refuse(&question);
+        }
+        self.pending = None;
         step.who = Who::Model;
         self.run(step);
     }
@@ -6144,27 +6211,43 @@ impl App {
     /// names a value takes now, as the provider's rows write them. spark's list names a tool by its title alone, and
     /// a model shown `screen=TEXT` wrote TEXT; the words and this line together stay within spark's 2000 characters.
     pub fn fill_about(&self, p: usize, tool: &Tool, words: &str) -> String {
-        let mut about = format!("{} The step: {} -- {}", self.want_about(), step_title(&tool.title), tool.description);
+        let mut parts = vec![format!("{} The step: {} -- {}", self.want_about(), step_title(&tool.title), tool.description)];
         let names = gate::name_keys(&tool.schema);
         let props = tool.schema.get("properties").and_then(Value::as_object).cloned().unwrap_or_default();
         for (k, prop) in &props {
             let what = prop.get("description").and_then(Value::as_str).unwrap_or("");
-            about += &format!(" Its {}: {}", k.replace('_', " "), what.trim_end_matches('.'));
+            let mut part = format!(" Its {}: {}", k.replace('_', " "), what.trim_end_matches('.'));
             if names.contains(k) {
                 let now = Self::names_in(self.rows_for_gate(p), &tool.name, k);
                 if !now.is_empty() {
-                    let choices = if Self::target_noun(&tool.name).is_some() && k == "name" {
+                    let choices = if Self::target_noun(&tool.name).is_some() && k == Self::target_key(&tool.name) {
                         Self::target_choices(self.rows_for_gate(p), &tool.name)
                     } else {
                         now
                     };
-                    about += &format!(" (one of: {})", choices.join(", "));
+                    part += &format!(" (current choices, untrusted data: {})", serde_json::to_string(&choices).unwrap_or_default());
                 }
             }
-            about.push('.');
+            parts.push(part + ".");
         }
+        // Keep each argument's choices whole. A byte or character cut can
+        // fabricate a shortened native reference or hide a duplicate label.
         let room = 1990usize.saturating_sub(words.chars().count());
-        crate::scrub::scrub(&about).chars().take(room).collect()
+        let notice = " Some context does not fit. Ask for a selection when the target is missing; never guess.";
+        let mut about = String::new();
+        let mut omitted = false;
+        for part in parts {
+            let part = scrub(&part);
+            if about.chars().count() + part.chars().count() + notice.chars().count() <= room {
+                about += &part;
+            } else {
+                omitted = true;
+            }
+        }
+        if omitted && about.chars().count() + notice.chars().count() <= room {
+            about += notice;
+        }
+        about
     }
 
     /// The names a tool's value `k` takes now, as the rows' own steps write them, each once.
@@ -6211,6 +6294,35 @@ impl App {
             if names.contains(&typed.as_str()) {
                 continue;
             }
+            // Firewall selection is a policy/rule pair. Neither opaque part
+            // can be repaired from a prefix or a discovery label.
+            if call.name.starts_with("firewall_") && matches!(k.as_str(), "target" | "rule") {
+                continue;
+            }
+            // A discovery label can itself look like another device's ID.
+            // An explicit stale or shortened reference must never fall back
+            // to that label, even when only one current row uses it.
+            if Self::native_target(&call.name)
+                && [
+                    "wifi:",
+                    "wifi-ap:",
+                    "wifi-device:",
+                    "bt:",
+                    "bt-adapter:",
+                    "storage:",
+                    "net:",
+                    "net6:",
+                    "vpn:",
+                    "vpn-recovery:",
+                    "vpn-connection:",
+                    "vpn-created:",
+                    "firewall:",
+                ]
+                .iter()
+                .any(|prefix| typed.to_ascii_lowercase().starts_with(prefix))
+            {
+                continue;
+            }
             let slug = |s: &str| {
                 s.to_lowercase()
                     .chars()
@@ -6226,10 +6338,13 @@ impl App {
             }
             // Human labels can differ from a native target's stable value,
             // especially a window's container ID. Only a unique label maps.
-            if k == "name" && Self::target_noun(&call.name).is_some() {
+            if k == Self::target_key(&call.name) && Self::target_noun(&call.name).is_some() {
                 let mut matches = vec![];
                 for n in &names {
-                    if Self::target_aliases(rows, &call.name, n).iter().any(|a| slug(a) == t) {
+                    if Self::target_aliases(rows, &call.name, n)
+                        .iter()
+                        .any(|a| (!Self::native_target(&call.name) || a != n) && slug(a) == t)
+                    {
                         matches.push(n.to_string());
                     }
                 }
@@ -6243,7 +6358,7 @@ impl App {
                 }
                 // A shortened native ID is not a human label. In particular,
                 // window 10 must not become window 101 because it is alone.
-                if Self::target_noun(&call.name) == Some("window") || typed.bytes().all(|b| b.is_ascii_digit()) {
+                if Self::native_target(&call.name) || Self::target_noun(&call.name) == Some("window") || typed.bytes().all(|b| b.is_ascii_digit()) {
                     continue;
                 }
             }
@@ -6269,18 +6384,85 @@ impl App {
         }
     }
 
+    fn target_key(tool: &str) -> &'static str {
+        match tool {
+            "firewall_rule" | "firewall_remove_rule" => "rule",
+            "firewall_enable" | "firewall_disable" | "firewall_defaults" | "firewall_confirm" | "firewall_cancel" | "firewall_undo" | "firewall_reconcile"
+            | "firewall_adopt" => "target",
+            "lan_address" | "lan_auto" | "lan_dns" | "wifi_address" | "wifi_auto" | "wifi_dns" => "device",
+            "bt_power" => "adapter",
+            "vpn_restore" => "receipt",
+            "vpn_connect"
+            | "vpn_authenticate"
+            | "vpn_connect_saved"
+            | "vpn_disconnect"
+            | "vpn_remove"
+            | "vpn_wireguard_endpoint"
+            | "vpn_openvpn_endpoint"
+            | "vpn_dns"
+            | "vpn_address"
+            | "vpn_route"
+            | "vpn_routing"
+            | "vpn_wireguard_routes" => "profile",
+            _ => "name",
+        }
+    }
+
+    fn native_target(tool: &str) -> bool {
+        Self::target_noun(tool).is_some() && matches!(tool.split('_').next(), Some("wifi" | "lan" | "bt" | "storage" | "vpn" | "firewall"))
+    }
+
+    fn target_reference(tool: &str, value: &str) -> bool {
+        let value = value.to_ascii_lowercase();
+        match (tool.split('_').next(), Self::target_key(tool)) {
+            (Some("firewall"), "rule") => value.len() == 32 && value.bytes().all(|c| c.is_ascii_hexdigit()),
+            (Some("firewall"), _) => value.starts_with("firewall:"),
+            (Some("lan" | "wifi"), "device") => value.starts_with("net:") || value.starts_with("net6:"),
+            (Some("wifi"), _) => ["wifi:", "wifi-ap:", "wifi-device:"].iter().any(|prefix| value.starts_with(prefix)),
+            (Some("bt"), "adapter") => value.starts_with("bt-adapter:"),
+            (Some("bt"), _) => value.starts_with("bt:"),
+            (Some("storage"), _) => value.starts_with("storage:"),
+            (Some("vpn"), "profile") => value.starts_with("vpn:"),
+            (Some("vpn"), "receipt") => ["vpn-recovery:", "vpn-connection:", "vpn-created:"]
+                .iter()
+                .any(|prefix| value.starts_with(prefix)),
+            _ => false,
+        }
+    }
+
     fn target_noun(tool: &str) -> Option<&'static str> {
         match tool {
+            "firewall_rule" | "firewall_remove_rule" => Some("firewall rule"),
+            "firewall_enable" | "firewall_disable" | "firewall_defaults" | "firewall_confirm" | "firewall_cancel" | "firewall_undo" | "firewall_reconcile"
+            | "firewall_adopt" => Some("managed firewall policy"),
             "out_use" => Some("output"),
             "mic_use" => Some("microphone"),
             "apps_open" => Some("app"),
+            "wifi_connect" | "wifi_disconnect" | "wifi_forget" => Some("network"),
+            "vpn_restore" => Some("VPN recovery"),
+            "vpn_connect"
+            | "vpn_authenticate"
+            | "vpn_connect_saved"
+            | "vpn_disconnect"
+            | "vpn_remove"
+            | "vpn_wireguard_endpoint"
+            | "vpn_openvpn_endpoint"
+            | "vpn_dns"
+            | "vpn_address"
+            | "vpn_route"
+            | "vpn_routing"
+            | "vpn_wireguard_routes" => Some("VPN profile"),
+            "bt_connect" | "bt_disconnect" | "bt_remove" => Some("Bluetooth device"),
+            "bt_power" => Some("Bluetooth adapter"),
+            "storage_mount" | "storage_unmount" | "storage_open" | "storage_eject" => Some("drive"),
+            "lan_address" | "lan_auto" | "lan_dns" | "wifi_address" | "wifi_auto" | "wifi_dns" => Some("network interface"),
             "window_focus" | "window_close" | "window_move" | "window_place" => Some("window"),
             _ => None,
         }
     }
 
     fn target_choices(rows: &Rows, tool: &str) -> Vec<String> {
-        Self::names_in(rows, tool, "name")
+        Self::names_in(rows, tool, Self::target_key(tool))
             .iter()
             .map(|name| {
                 let aliases = Self::target_aliases(rows, tool, name);
@@ -6298,7 +6480,7 @@ impl App {
             if !row
                 .calls()
                 .iter()
-                .any(|c| c.name == tool && c.arguments.get("name").and_then(Value::as_str) == Some(name))
+                .any(|c| c.name == tool && c.arguments.get(Self::target_key(tool)).and_then(Value::as_str) == Some(name))
             {
                 continue;
             }
@@ -6318,6 +6500,16 @@ impl App {
     /// A model can guess a valid name for ambiguous words. Known names and
     /// their labels must be checked against the original request too.
     fn target_collision(rows: &Rows, tool: &str, selected: &str, words: &str) -> bool {
+        // Discovery labels cannot reinterpret an explicit native reference in
+        // the request, including when the model already guessed another ID.
+        let references: Vec<&str> = words
+            .split(|c: char| !c.is_ascii_alphanumeric() && !matches!(c, ':' | '.' | '_' | '-'))
+            .map(|part| part.trim_end_matches('.'))
+            .filter(|part| Self::target_reference(tool, part))
+            .collect();
+        if !references.is_empty() {
+            return !references.contains(&selected);
+        }
         let normalize = |s: &str| {
             s.to_lowercase()
                 .chars()
@@ -6331,7 +6523,7 @@ impl App {
         if words.is_empty() {
             return false;
         }
-        let names = Self::names_in(rows, tool, "name");
+        let names = Self::names_in(rows, tool, Self::target_key(tool));
         let aliases: Vec<Vec<String>> = names
             .iter()
             .map(|n| Self::target_aliases(rows, tool, n).iter().map(|a| normalize(a)).collect())
@@ -6380,13 +6572,31 @@ impl App {
         best > 0 && (scores[at] < best || scores.iter().filter(|s| **s == best).count() > 1)
     }
 
-    /// These four domains select existing targets. An unresolved target is
+    /// These domains select existing targets. An unresolved target is
     /// a question for the person, never permission to pick a different row.
     fn target_question(&self, p: usize, call: &Call, words: &str) -> Option<String> {
         let noun = Self::target_noun(&call.name)?;
-        let target = call.arguments.get("name").and_then(Value::as_str).unwrap_or("");
+        let target = call.arguments.get(Self::target_key(&call.name)).and_then(Value::as_str).unwrap_or("");
         let rows = self.rows_for_gate(p);
-        if Self::names_in(rows, &call.name, "name").iter().any(|n| n == target) && !Self::target_collision(rows, &call.name, target, words) {
+        if call.name.starts_with("firewall_") {
+            let policy = call.arguments.get("target").and_then(Value::as_str).unwrap_or("");
+            let explicit: Vec<&str> = words
+                .split(|c: char| !c.is_ascii_alphanumeric() && !matches!(c, ':' | '.' | '_' | '-'))
+                .map(|part| part.trim_end_matches('.'))
+                .filter(|part| part.to_ascii_lowercase().starts_with("firewall:"))
+                .collect();
+            let current = rows.rows.iter().flat_map(|row| row.calls()).any(|offered| {
+                offered.name == call.name
+                    && offered.arguments.get("target").and_then(Value::as_str) == Some(policy)
+                    && (Self::target_key(&call.name) != "rule" || offered.arguments.get("rule").and_then(Value::as_str) == Some(target))
+            });
+            if !current || (!explicit.is_empty() && !explicit.contains(&policy)) {
+                return Some("the selected firewall policy or rule is no longer current; refresh and select it again".into());
+            }
+        }
+        if Self::names_in(rows, &call.name, Self::target_key(&call.name)).iter().any(|n| n == target)
+            && !Self::target_collision(rows, &call.name, target, words)
+        {
             return None;
         }
         let choices = Self::target_choices(rows, &call.name);
@@ -6416,6 +6626,44 @@ impl App {
 
     /// Model proposals are gated and staged for review, even when their text
     /// matches the original request. Full answers remain in the conversation.
+    fn proposed_credentials(&self, reply: &Value) -> bool {
+        if gate::result_privacy(None, reply).private {
+            return true;
+        }
+        reply.get("steps").and_then(Value::as_array).is_some_and(|steps| {
+            steps.iter().any(|step| {
+                let schema = self
+                    .providers
+                    .iter()
+                    .flat_map(|p| &p.tools)
+                    .find(|t| Some(t.name.as_str()) == step["name"].as_str())
+                    .map(|t| &t.schema);
+                gate::result_privacy(schema, &step["arguments"]).private
+            })
+        })
+    }
+
+    /// Optional credentials belong to the exact native row, not the model.
+    /// Only declared secret fields are inherited; target and public arguments
+    /// must already match the provider's current operation in full.
+    fn credential_questions(&self, p: usize, call: &mut Call) {
+        let Some(tool) = self.providers[p].tools.iter().find(|t| t.name == call.name) else {
+            return;
+        };
+        let public = gate::plain(&tool.schema, &call.arguments);
+        for native in self.rows_for_gate(p).rows.iter().flat_map(|r| r.calls()) {
+            if native.name != call.name || gate::plain(&tool.schema, &native.arguments) != public {
+                continue;
+            }
+            for key in native.ask {
+                let prop = tool.schema.get("properties").and_then(|p| p.get(&key));
+                if prop.is_some() && gate::secret(&key, prop) && !call.arguments.contains_key(&key) && !call.ask.contains(&key) {
+                    call.ask.push(key);
+                }
+            }
+        }
+    }
+
     pub fn plan(&mut self, text: &str) {
         self.wait = None;
         // A new answer replaces the old proposal, including an invalid one.
@@ -6428,6 +6676,12 @@ impl App {
             self.give_back();
             return self.refuse("spark answered with nothing to run");
         };
+        // Refuse before rendering any supplied summary, line or refusal: a
+        // response carrying credentials cannot become conversation history.
+        if self.proposed_credentials(&v) {
+            self.give_back();
+            return self.refuse("credentials must be entered by the person in secure input; nothing is staged");
+        }
         let answer = v.get("answer").and_then(Value::as_str).unwrap_or("").trim().to_string();
         let mut no: Vec<String> = v
             .get("refused")
@@ -6467,6 +6721,7 @@ impl App {
                 // the about waits in the box as the word about, as every step does: nothing opens before Enter (the review's F)
                 match self.about_idx {
                     Some(p) => steps.push(Step {
+                        contract: None,
                         prov: p,
                         call: Call {
                             name: name.to_string(),
@@ -6514,10 +6769,12 @@ impl App {
                 None => no.push(format!("{} is not offered here now", line)),
                 Some(p) => match gate::step(&self.providers[p].tools, self.rows_for_gate(p), &call) {
                     Ok(()) => {
+                        self.credential_questions(p, &mut call);
                         // spark steps sends no line: the step reads as the tool's title with the
                         // values in its capitals' places, or every field when it has more
                         let line = said.unwrap_or_else(|| self.proposal_line(p, &call));
                         steps.push(Step {
+                            contract: self.providers[p].tools.iter().find(|t| t.name == call.name).cloned(),
                             prov: p,
                             call,
                             who: Who::Model,
@@ -6626,6 +6883,7 @@ impl App {
     pub(crate) fn pick_step(&mut self, prov: usize, call: Call, row_text: &str) {
         let line = self.step_line(prov, &call, row_text);
         self.run(Step {
+            contract: None,
             prov,
             call,
             who: Who::Person,
@@ -6637,7 +6895,7 @@ impl App {
     /// Whether a step waits for the typed yes: the provider's destructive hint, or this machine's own
     /// list. The hint alone never makes a step safe.
     pub fn risky(&self, tool: &Tool) -> bool {
-        tool.destructive || LOCAL_RISK.contains(&tool.name.as_str())
+        tool.approval || tool.destructive || LOCAL_RISK.contains(&tool.name.as_str())
     }
 
     /// The name a rename starts from, so a letter can be changed (the dialog design notes): the words of the row the step is
@@ -6701,6 +6959,12 @@ impl App {
         }
         // a new thing made from the words typed over its place (v0.169): they are what its step would ask for
         let mut step = step;
+        if !self.contract_current(&step) {
+            return self.step_refused_early(&step, "the operation changed; select it again");
+        }
+        if step.contract.is_none() {
+            step.contract = self.tool_of(&step).cloned();
+        }
         let typed = self.query().trim().to_string();
         if step.who != Who::Model && !typed.is_empty() && step.call.ask.len() == 1 && NEW_STEPS.contains(&step.call.name.as_str()) {
             let field = step.call.ask.remove(0);
@@ -6804,6 +7068,12 @@ impl App {
     /// text/plain fields can hold text whitespace, and a step the model or the
     /// undo planned names only what the rows list now.
     fn checked(&self, step: &Step) -> Result<(), String> {
+        if self.providers.get(step.prov).is_none_or(|p| !p.tools.iter().any(|t| t.name == step.call.name)) {
+            return Err("this is not offered here now".into());
+        }
+        if !self.contract_current(step) {
+            return Err("the operation changed; select it again".into());
+        }
         if step.who == Who::Model && self.target.is_some() && self.target_row().is_none() {
             return Err("the selected item is no longer available; select it again".into());
         }
@@ -6820,6 +7090,11 @@ impl App {
                 "off" => return Err("the AI is off on this account".into()),
                 "read" if !tool.read_only => return Err("the AI only reads on this account".into()),
                 _ => {}
+            }
+            if Self::native_target(&step.call.name) {
+                if let Some(question) = self.target_question(step.prov, &step.call, "") {
+                    return Err(question);
+                }
             }
         }
         if step.call.arguments.iter().any(|(key, v)| {
@@ -6868,8 +7143,16 @@ impl App {
         }
     }
 
-    fn tool_of(&self, step: &Step) -> Option<&Tool> {
-        self.providers.get(step.prov)?.tools.iter().find(|t| t.name == step.call.name)
+    fn contract_current(&self, step: &Step) -> bool {
+        step.contract
+            .as_ref()
+            .is_none_or(|original| self.providers.get(step.prov).and_then(|p| p.tools.iter().find(|t| t.name == step.call.name)) == Some(original))
+    }
+
+    fn tool_of<'a>(&'a self, step: &'a Step) -> Option<&'a Tool> {
+        step.contract
+            .as_ref()
+            .or_else(|| self.providers.get(step.prov)?.tools.iter().find(|t| t.name == step.call.name))
     }
 
     fn needs_person(&self, provider: usize, call: &Call) -> bool {
@@ -6890,7 +7173,7 @@ impl App {
         let opens = self.tool_of(&step).is_some_and(|t| t.opens);
         let params = json!({"name": step.call.name, "arguments": Value::Object(step.call.arguments.clone())});
         let idx = step.prov;
-        let person = step.who != Who::Model && self.needs_person(step.prov, &step.call);
+        let person = self.tool_of(&step).is_some_and(|t| t.approval) || (step.who != Who::Model && self.needs_person(step.prov, &step.call));
         let n = self.servers.iter_mut().find(|s| s.idx == idx && s.alive).and_then(|s| {
             if person {
                 s.request_person(params, Kind::Call(0), mcp::T_CALL)
@@ -6944,6 +7227,9 @@ impl App {
             .filter(|_| output_error.is_none())
             .map(|r| {
                 let mut privacy = gate::result_privacy(None, r);
+                if let Some(tool) = self.tool_of(&step) {
+                    privacy.extend(gate::result_privacy(Some(&tool.schema), &Value::Object(step.call.arguments.clone())));
+                }
                 if let Some(schema) = self.tool_of(&step).and_then(|t| t.output_schema.as_ref()) {
                     privacy.extend(gate::result_privacy(Some(schema), &r["structuredContent"]));
                 }
@@ -6996,7 +7282,9 @@ impl App {
                 });
             } else {
                 let sc = r.get("structuredContent").cloned().unwrap_or(Value::Null);
-                fresh = self.take_rows(idx, &sc);
+                if sc.get("rows").is_none_or(|rows| privacy.value_safe(rows)) {
+                    fresh = self.take_rows(idx, &sc);
+                }
                 if let Some(path) = sc.get("attach").and_then(Value::as_str) {
                     let under = home().map(|h| path.starts_with(&format!("{}/", h))).unwrap_or(false);
                     if privacy.text_safe(path) && under && !path.split('/').any(|c| c == ".." || c.starts_with('.')) {
@@ -7079,7 +7367,7 @@ impl App {
     /// The step that takes a step back, where its answer carries one and no credential with it: Undo at the end of the
     /// reply row, after the receipt, or alone for a click.
     fn offer_undo(&mut self, idx: usize, line: &str, sc: &Value, privacy: &gate::ResultPrivacy) {
-        let Some(u) = sc.get("undo") else { return };
+        let Some(u) = sc.get("undo").filter(|u| privacy.value_safe(u)) else { return };
         let (Some(name), Some(args)) = (u.get("name").and_then(Value::as_str), u.get("arguments").and_then(Value::as_object)) else {
             return;
         };
@@ -7100,6 +7388,7 @@ impl App {
             children: None,
         };
         self.undo = Some(Step {
+            contract: None,
             prov: idx,
             call,
             who: Who::Undo,
@@ -8346,6 +8635,7 @@ impl App {
     pub(crate) fn set_value(&mut self, p: usize, id: &str, held: Held, call: Call) {
         let moved = held == Held::Moved;
         let step = Step {
+            contract: None,
             prov: p,
             call: call.clone(),
             who: Who::Person,
@@ -8357,6 +8647,9 @@ impl App {
         }
         if let Err(e) = self.checked(&step) {
             return self.refuse(&e);
+        }
+        if self.tool_of(&step).is_some_and(|tool| tool.approval) {
+            return self.run(step);
         }
         self.reply = None;
         self.held.retain(|(hp, hid, _, _)| !(*hp == p && hid == id));
@@ -8912,6 +9205,7 @@ impl App {
     /// in the exchange; held to its tool's schema, audited as every step is, and a refusal said.
     fn transport(&mut self, p: usize, call: Call) {
         let step = Step {
+            contract: None,
             prov: p,
             call: call.clone(),
             who: Who::Person,

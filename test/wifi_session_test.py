@@ -1,0 +1,215 @@
+#!/usr/bin/env python3
+"""Native lifetime subscriptions; never retain settings or reuse a selection."""
+import importlib.util
+import json
+import os
+from pathlib import Path
+import socket
+import subprocess
+import sys
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+REPO = Path(__file__).resolve().parents[1]
+spec = importlib.util.spec_from_file_location("wifi_session", REPO / "lib/wifi_session.py")
+session = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(session)
+sys.path.insert(0, str(REPO / "test"))
+from wifi_profiles_test import NativeFixture, RadioFixture, wifi
+sys.modules["wifi_profiles"] = wifi
+
+
+class Lifetime(unittest.TestCase):
+    def setUp(self):
+        self.listeners = []
+        def subscribe(callback, **kwargs):
+            listener = {"callback": callback, **kwargs, "removed": False}
+            self.listeners.append(listener)
+            return SimpleNamespace(remove=lambda: listener.update(removed=True))
+        self.native = SimpleNamespace(manager="wpa_cli", service="fi.w1.wpa_supplicant1", owner=":1.7",
+            bus=SimpleNamespace(add_signal_receiver=subscribe), device_path="/device/1")
+        self.book = session.Lifetime(self.native, "a" * 32)
+        self.addCleanup(lambda: self.book.close())
+
+    def emit(self, name, *args, **kwargs):
+        for listener in self.listeners:
+            if listener["signal_name"] == name and not listener["removed"]:
+                listener["callback"](*args, **kwargs)
+
+    def reference(self, path="/device/1/Networks/0"):
+        return self.book.reference("wifi:" + "b" * 64, path)
+
+    def test_owner_change_and_bus_disconnect_end_monitoring(self):
+        self.emit("NameOwnerChanged", self.native.service, ":1.7", ":1.8")
+        with self.assertRaises(session.SessionEnded):
+            self.reference()
+        self.book.close()
+        self.book = session.Lifetime(self.native, "a" * 32)
+        self.emit("Disconnected")
+        with self.assertRaises(session.SessionEnded):
+            self.reference()
+
+    def test_access_point_reuse_invalidates_the_same_bssid_and_ssid(self):
+        self.book.close()
+        native = RadioFixture()
+        native.bus.add_signal_receiver = self.native.bus.add_signal_receiver
+        self.book = session.Lifetime(native, "a" * 32)
+        native.observer = self.book
+        executor = session.Executor(native, self.book)
+        message = {"manager": "nmcli", "device": "wlan0", "action": "around", "target": None}
+        first, second, third = executor.dispatch(message, lambda: False)
+        self.assertTrue(first["mutable"])
+        self.emit("AccessPointRemoved", first["path"])
+        self.emit("AccessPointAdded", first["path"])
+        with self.assertRaises(wifi.Refused):
+            executor.dispatch({**message, "action": "show", "target": first["id"]}, lambda: False)
+        self.assertEqual(native.selected(second["id"])["id"], second["id"])
+        self.assertEqual(native.selected(third["id"])["id"], third["id"])
+        self.assertEqual(native.mutations, [])
+
+    def test_close_removes_every_subscription_and_refuses_further_reference_use(self):
+        self.book.close()
+        self.assertTrue(all(listener["removed"] for listener in self.listeners))
+        with self.assertRaises(session.SessionEnded):
+            self.reference()
+
+    def test_event_loop_exit_invalidates_monitoring_without_a_bus_signal(self):
+        session.observe(SimpleNamespace(run=lambda: None), self.book)
+        with self.assertRaises(session.SessionEnded):
+            self.reference()
+
+
+class Operations(unittest.TestCase):
+    def fixture(self, manager="nmcli"):
+        native = NativeFixture(manager)
+        native.bus.add_signal_receiver = lambda *args, **kwargs: SimpleNamespace(remove=lambda: None)
+        native.observer = session.Lifetime(native, "a" * 32)
+        self.addCleanup(native.observer.close)
+        self.patch = patch.object(wifi.subprocess, "run", native.command)
+        self.patch.start()
+        self.addCleanup(self.patch.stop)
+        return native
+
+    def test_a_replacement_seen_by_a_retried_read_cannot_renew_a_held_selection(self):
+        native = self.fixture('iwctl')
+        selected = native.snapshot()[1]
+        original, reads = native.call, 0
+        def call(path, interface, method, *args):
+            nonlocal reads
+            result = original(path, interface, method, *args)
+            if method == 'GetManagedObjects':
+                reads += 1
+                if reads == 1:
+                    native.observer.changed(selected['path'])
+            return result
+        native.call = call
+        with self.assertRaises(wifi.Refused):
+            native.act('forget', selected['id'])
+        self.assertEqual(reads, 2)
+        self.assertFalse(native.mutations)
+
+    def test_recreated_identical_profile_is_rejected_after_authorization_delay(self):
+        for manager in ("nmcli", "iwctl", "wpa_cli"):
+            native = self.fixture(manager)
+            held = native.snapshot()[1]
+            native.observer.changed(held["path"])
+            native.observer.changed(held["path"], {"psk": "synthetic-secret"})
+            with self.assertRaises(wifi.Refused):
+                native.act("forget", held["id"])
+            self.assertEqual(native.mutations, [])
+            self.assertNotEqual(native.snapshot()[1]["id"], held["id"])
+
+    def test_replacement_after_final_snapshot_stops_native_dispatch(self):
+        native = self.fixture()
+        held = native.snapshot()[1]
+        native.selected(held["id"])
+        native.observer.changed(held["path"])
+        with self.assertRaises(wifi.Refused):
+            native.check_selection()
+        self.assertEqual(native.mutations, [])
+
+    def test_replacement_between_snapshot_and_selection_bookkeeping_is_rejected(self):
+        native = self.fixture()
+        held = native.snapshot()[1]
+        original = native.snapshot
+        def replaced():
+            result = original()
+            native.observer.changed(held["path"])
+            return result
+        native.snapshot = replaced
+        with self.assertRaises(wifi.Refused):
+            native.selected(held["id"])
+
+    def test_unsubscribed_client_still_gets_protected_lifetime_references(self):
+        native = self.fixture()
+        executor = session.Executor(native, native.observer)
+        message = {"manager": "nmcli", "device": "wlan0", "action": "list", "target": None}
+        held = executor.dispatch(message, lambda: False)[0]
+        native.observer.changed(held["path"])
+        message.update(action="forget", target=held["id"])
+        with self.assertRaises(wifi.Refused):
+            executor.dispatch(message, lambda: False)
+        self.assertEqual(native.mutations, [])
+
+    def test_a_shared_runtime_directory_is_never_used(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(session, "Path", lambda _: Path(directory)):
+                folder = session.endpoint("a" * 32).parent
+                folder.chmod(0o755)
+                with self.assertRaisesRegex(session.SessionEnded, "runtime directory is unavailable"):
+                    session.endpoint("a" * 32)
+
+    def test_fixed_protocol_refuses_wrong_device_extra_keys_and_commands(self):
+        native = self.fixture()
+        executor = session.Executor(native, native.observer)
+        message = {"manager": "nmcli", "device": "wlan0", "action": "list", "target": None}
+        for change in ({"device": "wlan1"}, {"manager": "iwctl"}, {"command": "anything"},
+                       {"action": "exec"}, {"action": "forget", "target": "Cafe"}):
+            with self.assertRaises(wifi.Refused):
+                executor.dispatch({**message, **change}, lambda: False)
+        self.assertEqual(native.mutations, [])
+
+    def test_closed_client_and_deadline_stop_before_native_dispatch(self):
+        native = self.fixture()
+        executor = session.Executor(native, native.observer)
+        message = {"manager": "nmcli", "device": "wlan0", "action": "forget", "target": native.snapshot()[0]["id"]}
+        with self.assertRaises(session.SessionEnded):
+            executor.dispatch(message, lambda: True)
+        executor.deadline = 0
+        with self.assertRaises(session.SessionEnded):
+            executor.check()
+        self.assertEqual(native.mutations, [])
+
+    def test_cancellation_or_replaced_interface_prevents_subsequent_native_writes(self):
+        for cause in ("cancel", "device"):
+            native = self.fixture()
+            executor = session.Executor(native, native.observer)
+            held = native.snapshot()[1]
+            native.selected(held["id"])
+            if cause == "cancel":
+                executor.cancelled = lambda: True
+            else:
+                native.observer.device_changed(native.device_path)
+            with self.assertRaises(session.SessionEnded):
+                executor.call(held["path"], wifi.NM + ".Settings.Connection", "Delete")
+            self.assertEqual(native.mutations, [])
+
+    def test_bounded_socket_input_and_closed_connection(self):
+        left, right = socket.socketpair()
+        with left, right:
+            right.sendall(json.dumps({"action": "list"}).encode() + b"\n")
+            self.assertEqual(session.receive(left, 64), {"action": "list"})
+            right.sendall(b"x" * 65)
+            with self.assertRaises(session.SessionEnded):
+                session.receive(left, 64)
+        left, right = socket.socketpair()
+        with left:
+            right.close()
+            with self.assertRaises(session.SessionEnded):
+                session.receive(left, 64)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -249,6 +249,8 @@ desktop_apply() {
     bt_apply
     light_apply
     storage_apply
+    network_permissions_apply
+    firewall_permissions_apply
     power_apply
     power_sleep_apply
     lock_pam_apply

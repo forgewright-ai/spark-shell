@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the wire: the MCP server on stdio, one process on fd 3
 # sets: PROVIDE_POLL PROVIDE_WATCHED WANT_UNDO
-# reads: ANIMATION_NAMES CONFIG FONT_FACES GLYPH_FAMILIES NL NOTES_DIR OS PROVIDE_LINE_MAX PROVIDE_PROTOCOL PROVIDE_SECTIONS REPO SYSTEM_CHECK TAB THEME_ENV THEME_KEYS TMP
+# reads: ANIMATION_NAMES CONFIG FONT_FACES GLYPH_FAMILIES NL NOTES_DIR OS PROVIDE_LINE_MAX PROVIDE_PROTOCOL PROVIDE_SECTIONS REPO SYSTEM_CHECK TAB THEME_ENV THEME_KEYS THUMB_DIR TMP
 # only MCP on the wire: fd 1 goes to stderr; the loop alone writes fd 3
 rpc_send() { ( printf '%s\n' "$1" >&3 ) 2>/dev/null || :; }   # a subshell: a closed wire ends it, never the provider
 rpc_result_file() {   # ID [FILE] -- a result from a file or stdin, without copying it through a shell argument
@@ -14,13 +14,24 @@ rpc_note() { [ -z "${PROVIDE_RESULT_FILE:-}" ] || return 0; rpc_send "$(jq -cn -
 fifo_put() {
     # Watchers coalesce while a request runs, leaving space for the reader's
     # single short wakeup. Their payloads never fill the shared FIFO.
-    _poke_marker=''
+    _poke_marker=''; _poke_stamp=''
     case $1 in
+        "rows "*) _poke_keys=${1#rows }; _poke_keys=${_poke_keys% *}; _poke_marker=$PLOCK.rows.${1##*/}; _poke_stamp=${_poke_keys% *}.${_poke_keys#* } ;;
         "poke "*) _poke_marker=$PLOCK.poke.${1##*/} ;;
         poke) _poke_marker=$PLOCK.poke.rows ;;
     esac
-    [ -z "$_poke_marker" ] || mkdir "$_poke_marker" 2>/dev/null || return 0
+    if [ -n "$_poke_marker" ] && ! mkdir "$_poke_marker" 2>/dev/null; then
+        # One queued wake per URI, even across many delivered requests. A
+        # different generation must retry its sample after this wake drains.
+        [ -z "$_poke_stamp" ] || [ -f "$_poke_marker/$_poke_stamp" ]
+        return $?
+    fi
+    if [ -n "$_poke_stamp" ] && ! { : > "$_poke_marker/$_poke_stamp"; }; then
+        rmdir "$_poke_marker" 2>/dev/null || :
+        return 1
+    fi
     locked "$PLOCK" input 5 fifo_write "$1" && return 0
+    [ -z "$_poke_stamp" ] || rm -f "$_poke_marker/$_poke_stamp"
     [ -z "$_poke_marker" ] || rmdir "$_poke_marker" 2>/dev/null || :
     return 1
 }
@@ -34,9 +45,20 @@ provide_seen() {   # [FILE [PAGE]] -- a checksum and delivery key; cancelled wor
     { cksum < "${1:-$TMP/rows.last}" && printf '%s\n' "${_call_key:-none}"; } > "$_seen_file.writing" \
         && mv -f "$_seen_file.writing" "$_seen_file"
 }
-provide_watch() {   # SECTION PAGE CHECKSUM DELIVERY -- baseline captured before the subscribe answer
+provide_thumb_revision() {   # cache contents are external input; read only a bounded regular file
+    [ -f "$THUMB_DIR/.revision" ] && [ ! -L "$THUMB_DIR/.revision" ] || return 0
+    { head -c 128 "$THUMB_DIR/.revision" | cksum; } 2>/dev/null
+}
+provide_thumb_seen() {   # capture BEFORE rendering; a later completion must still refresh the delivered view
+    [ "$sec" = theme ] || return 0
+    _thumb_seen=$TMP/thumbs.seen; [ -z "${PROVIDE_RESULT_FILE:-}" ] || _thumb_seen=$_thumb_seen.next
+    printf '%s\n%s\n' "$(provide_thumb_revision)" "${_call_key:-none}" > "$_thumb_seen.writing" \
+        && mv -f "$_thumb_seen.writing" "$_thumb_seen"
+}
+provide_watch() {   # SECTION PAGE CHECKSUM DELIVERY THUMB_REVISION THUMB_DELIVERY -- before the subscribe answer
     provide_close_authority
     _seen=$TMP/rows.seen${2:+.$2}; _wpage=${2:-}; _last=${3:-}; _delivered=${4:-}
+    _thumb_seen=$TMP/thumbs.seen; _thumb_last=${5:-}; _thumb_delivered=${6:-}
     TMP=$TMP/watch${2:+.$2}; mkdir -p "$TMP"
     _every=$PROVIDE_POLL; [ -n "$_every" ] || case $(panel_cost "$1") in slow) _every=15 ;; fast) _every=5 ;; *) _every=3 ;; esac
     while :; do
@@ -47,11 +69,21 @@ provide_watch() {   # SECTION PAGE CHECKSUM DELIVERY -- baseline captured before
         # Even an equal-content delivery resets what the client knows. A
         # later external return to an earlier poll's value must still notify.
         [ "$_delivery" = "$_delivered" ] || { _last=$_had; _delivered=$_delivery; }
+        if [ "$1" = theme ]; then
+            _thumb_had=''; _thumb_delivery=''
+            [ ! -f "$_thumb_seen" ] || { IFS= read -r _thumb_had; IFS= read -r _thumb_delivery; } < "$_thumb_seen" || :
+            [ "$_thumb_delivery" = "$_thumb_delivered" ] || { _thumb_last=$_thumb_had; _thumb_delivered=$_thumb_delivery; }
+            _thumb_now=$(provide_thumb_revision)
+            [ "$_thumb_now" = "$_thumb_last" ] || { fifo_put "poke ${WATCH_URI:-spark-shell://$sec/rows}" && _thumb_last=$_thumb_now; }
+        fi
         if [ -n "$_wpage" ]; then _now=$(provide_system_page "$_wpage" 2>/dev/null | cksum)
         else config_load; theme_load; _now=$(provide_rows "$1" 2>/dev/null | cksum); fi
         # No delivered baseline means one conservative refresh on the first
         # poll. Sampling after the acknowledgement cannot establish a baseline.
-        [ "$_now" = "$_last" ] || { if [ "$_now" = "$_had" ] || fifo_put "poke ${WATCH_URI:-spark-shell://$sec/rows}"; then _last=$_now; fi; }
+        # A render or queued wake can outlive the baseline it sampled. Keep
+        # that delivery and subscription attached until the dispatcher checks
+        # them; a later poll resets _last against any newer delivery above.
+        [ "$_now" = "$_last" ] || { if [ "$_now" = "$_had" ] || fifo_put "rows $WATCH_KEY ${_delivery:-none} ${WATCH_URI:-spark-shell://$sec/rows}"; then _last=$_now; fi; }
     done
 }
 provide_watch_check() {   # provide_watch_check SUM -- polls the check's record; SUM predates the answer so a quick end is not missed
@@ -86,10 +118,13 @@ provide_main() {   # provide_main SECTION
     [ "$sec" != system ] || system_sbom_warm
     exec 3>&1 1>&2 6<&0   # fd 3 the wire out, fd 6 the wire in
     PROVIDE_INITIALIZED=''; PROVIDE_READY=''; CLIENT_ELICITATION=''; WATCH=''; READER=''; CALL_WORKER=''; CALL_TICKER=''; SUBSCRIBED=''; POKE_HELD=''; PLOCK=$TMP/in.lock; PROOTS=$TMP/roots; CLIENT_ROOTS=''; CLIENT_PAIRING=''; : > "$PROOTS"; : > "$TMP/subscriptions"
+    _subscription_index=0
     REM_DELETED=$TMP/deleted   # kept for undo until the provider ends
     LAYOUT_DELETED=$TMP/deleted-layouts
-    trap '{ provide_stop_ticks; [ -z "$CALL_WORKER" ] || { provide_stop_worker "$CALL_WORKER"; wait "$CALL_WORKER" 2>/dev/null || :; }; provide_unwatch_all; [ -z "$READER" ] || { provide_stop_worker "$READER"; wait "$READER" 2>/dev/null || :; }; files_stop; files_sound_stop; } 2>/dev/null || :; rm -rf "$TMP"' EXIT
+    trap '{ provide_stop_ticks; [ -z "$CALL_WORKER" ] || { provide_stop_worker "$CALL_WORKER"; wait "$CALL_WORKER" 2>/dev/null || :; }; provide_unwatch_all; [ -z "$READER" ] || { provide_stop_worker "$READER"; wait "$READER" 2>/dev/null || :; }; wifi_session_stop; vpn_session_stop; firewall_session_stop; files_stop; files_sound_stop; } 2>/dev/null || :; rm -rf "$TMP"' EXIT
     trap 'exit 129' HUP; trap 'exit 130' INT; trap 'exit 143' TERM   # so the EXIT trap runs
+    [ "$sec" != wifi ] || { WIFI_SESSION_FILE=$TMP/wifi.session; export WIFI_SESSION_FILE; wifi_session_start; }
+    [ "$sec" != vpn ] || { VPN_SESSION_FILE=$TMP/vpn.session; export VPN_SESSION_FILE; vpn_session_start; }
     mkfifo "$TMP/in"
     ( provide_input ) <&6 5>"$TMP/in" 3>&- & READER=$!
     exec 4<"$TMP/in" 6<&-
@@ -97,6 +132,7 @@ provide_main() {   # provide_main SECTION
     while IFS= read -r _msg <&4; do
         case $_msg in
             input) rmdir "$TMP/input.wake" 2>/dev/null || :; provide_queued ;;
+            "rows "*) _poke_keys=${_msg#rows }; _poke_keys=${_poke_keys% *}; rm -f "$PLOCK.rows.${_msg##*/}/${_poke_keys% *}.${_poke_keys#* }"; rmdir "$PLOCK.rows.${_msg##*/}" 2>/dev/null || :; provide_dispatch "$_msg" ;;
             "poke "*) rmdir "$PLOCK.poke.${_msg##*/}" 2>/dev/null || :; provide_dispatch "$_msg" ;;
             poke) rmdir "$PLOCK.poke.rows" 2>/dev/null || :; provide_dispatch "$_msg" ;;
             *) provide_dispatch "$_msg" ;;
@@ -118,6 +154,7 @@ provide_dispatch() {
         _msg=$1
         case $_msg in
             eof) INPUT_ENDED=1 ;;
+            "rows "*) _row_wake=${_msg#rows }; _row_keys=${_row_wake% *}; provide_rows_poked "${_row_wake##* }" "${_row_keys% *}" "${_row_keys#* }" ;;
             "duplicate "*) rpc_error "${_msg#duplicate }" -32600 "request IDs cannot be reused within a session" ;;
             "credentials "*) rpc_error "${_msg#credentials }" -32602 'credentials require the native authorization runtime' ;;
             oversize) rpc_error null -32600 "a message is $PROVIDE_LINE_MAX bytes at most" ;;
@@ -126,6 +163,14 @@ provide_dispatch() {
             "call "*) _msg=${_msg#call }; provide_one "${_msg#* }" "${_msg%% *}" || : ;;
             "in "*) provide_one "${_msg#in }" || : ;;
         esac
+}
+provide_rows_poked() {   # URI SUBSCRIPTION DELIVERY -- only the baseline actually sampled
+    awk -F '\t' -v u="$1" -v k="$2" '$1 == u && $3 == k {found=1} END {exit !found}' "$TMP/subscriptions" 2>/dev/null || return 0
+    _row_seen=$TMP/rows.seen; [ "$1" != spark-shell://system/rows/running ] || _row_seen=$TMP/rows.seen.running
+    _row_sum=''; _row_delivery=''
+    [ ! -f "$_row_seen" ] || { IFS= read -r _row_sum; IFS= read -r _row_delivery; } < "$_row_seen" || :
+    [ "${_row_delivery:-none}" = "$3" ] || return 0
+    provide_poked "$1"
 }
 provide_poked() {   # a queued notification is delivered only to a still-subscribed URI
     _pku=${1:-spark-shell://$sec/rows}
@@ -137,17 +182,34 @@ provide_fresh() {   # the settings read again once another process wrote them: a
     : > "$TMP/config.mark"
     for _k in $THEME_KEYS; do unset "$_k"; done; config_load; theme_load
 }
+provide_fields() {   # COUNT: split jq's dot-prefixed, newline-free fields in memory
+    _fields_count=$1; _fields_ifs=${IFS-}; _fields_isset=${IFS+x}; _fields_glob=''
+    case $- in *f*) ;; *) _fields_glob=1; set -f ;; esac
+    IFS=$NL
+    # The prefix keeps empty fields; disabled globbing keeps native JSON
+    # literal. Repeated longest-pattern removal is quadratic on Apple's sh.
+    # shellcheck disable=SC2086
+    set -- $_parts
+    if [ -n "$_fields_isset" ]; then IFS=$_fields_ifs; else unset IFS; fi
+    [ -z "$_fields_glob" ] || set +f
+    [ "$#" = "$_fields_count" ] || return 1
+    _field1=${1#.}; _field2=${2#.}; _field3=${3#.}
+    _field4=${4-}; _field4=${_field4#.}; _field5=${5-}; _field5=${_field5#.}
+    _parts=''
+}
 provide_one() {   # provide_one LINE -- one JSON-RPC message
     _call_key=${2:-none}
     [ "${#1}" -le "$PROVIDE_LINE_MAX" ] || { rpc_error null -32600 "a message is $PROVIDE_LINE_MAX bytes at most"; return 0; }
     # a line each: compact JSON holds no newline, controls become spaces
-    _parts=$(printf '%s' "$1" | jq -r 'if type != "object" or .jsonrpc != "2.0" or (has("method") and (.method | type) != "string") or (has("params") and (.params | type) != "object") or (has("id") and (.id | if type == "string" then false elif type == "number" then (. != floor or . > 9007199254740991 or . < -9007199254740991) else true end)) then "bad", "null", "", "{}", "{}"
+    _parts=$(printf '%s' "$1" | jq -r '(if type != "object" or .jsonrpc != "2.0" or (has("method") and (.method | type) != "string") or (has("params") and (.params | type) != "object") or (has("id") and (.id | if type == "string" then false elif type == "number" then (. != floor or . > 9007199254740991 or . < -9007199254740991) else true end)) then "bad", "null", "", "{}", "{}"
         else (if (has("method") | not) then "answer" elif has("id") then "request" else "note" end),
-            (.id | if type == "number" then floor else . end | tojson), (.method // "" | tostring | gsub("[\u0000-\u001f]"; " ")), (.params // {} | tojson), (.result // {} | tojson) end' 2>/dev/null) \
+            (.id | if type == "number" then floor else . end | tojson), (.method // "" | tostring | gsub("[\u0000-\u001f]"; " ")), (.params // {} | tojson), (.result // {} | tojson) end) | "." + .' 2>/dev/null) \
         || { rpc_error null -32700 "not JSON"; return 0; }
-    { IFS= read -r _kind; IFS= read -r _id; IFS= read -r _method; IFS= read -r _params; IFS= read -r _result; } <<EOF
-$_parts
-EOF
+    # Some supported shells back here-documents with unlinked disk files.
+    # Split these compact JSON fields in memory, including private forms.
+    provide_fields 5 || { rpc_error null -32600 'the request fields are incomplete'; return 0; }
+    _kind=$_field1; _id=$_field2; _method=$_field3; _params=$_field4; _result=$_field5
+    unset _field1 _field2 _field3 _field4 _field5
     case $_kind in
         request) ;;
         answer)   # the one question asked: roots
@@ -169,6 +231,8 @@ EOF
         tools/*|resources/*|logging/*) [ -n "${PROVIDE_READY:-}" ] || { rpc_error "$_id" -32002 'initialize and send notifications/initialized first'; return 0; } ;;
     esac
     provide_fresh
+    [ "$sec" != wifi ] || wifi_session_refresh
+    [ "$sec" != vpn ] || vpn_session_refresh
     [ "$sec" != theme ] || themes_settle
     case $_method in
         initialize) provide_initialize "$_id" "$_params" ;;
@@ -205,6 +269,13 @@ provide_initialize() {   # provide_initialize ID PARAMS -- the client's name and
         '{protocolVersion: $v, capabilities: {tools: {}, resources: {subscribe: true}}, serverInfo: {name: $n, title: $t, version: $ver}}')"
 }
 provide_templates() {   # provide_templates ID -- the resource templates: a row as a page; files its folders, matches and previews; notes its find
+    if [ "$sec" = vpn ]; then
+        _vprivate=false; provide_person_ok && _vprivate=true
+        rpc_result "$1" "$(jq -cn --argjson private "$_vprivate" '{resourceTemplates:(
+            [{uriTemplate:"spark-shell://vpn/rows/recoveries/{after}",name:"recoveries",title:"next page of guarded native recovery history",mimeType:"application/json"}]
+            + (if $private then [{uriTemplate:"spark-shell://vpn/rows/prepared/{reference}",name:"prepared",title:"private prepared VPN review",mimeType:"application/json"}] else [] end))}')"
+        return
+    fi
     if [ "$sec" = files ]; then rpc_result "$1" '{"resourceTemplates":[{"uriTemplate":"spark-shell://files/rows/{folder}{?from}","name":"folder","title":"a folder under the roots, a page of it from an entry","mimeType":"application/json"},{"uriTemplate":"spark-shell://files/rows/match/{words}","name":"match","title":"the names under your home that hold the words","mimeType":"application/json"},{"uriTemplate":"spark-shell://files/preview/{file}{?page}","name":"preview","title":"a file shown as a page","mimeType":"application/json"}]}'
     else rpc_result "$1" "$(jq -cn --arg s "$sec" '{resourceTemplates: ([{uriTemplate: ("spark-shell://" + $s + "/page/{row}"), name: "page", title: "a row shown as a page", mimeType: "application/json"}] + (if $s == "notes" then [{uriTemplate: "spark-shell://notes/rows/find/{words}", name: "find", title: "the notes whose text holds the words", mimeType: "application/json"}] else [] end))}')"; fi
 }
@@ -214,7 +285,7 @@ provide_resource() {   # provide_resource ID METHOD URI -- a read, a subscriptio
     provide_resource_special "$@" && return 0
     [ "$3" = "spark-shell://$sec/rows" ] || { rpc_error "$1" -32002 "no resource at that uri"; return 0; }
     case $2 in
-        resources/read) provide_rows "$sec" > "$TMP/rows.last"; provide_seen   # the gate's and the watcher's
+        resources/read) provide_thumb_seen; provide_rows "$sec" > "$TMP/rows.last"; provide_seen   # the gate's and the watcher's
             rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/rows.last")" ;;
 
     esac
@@ -239,6 +310,20 @@ provide_resource_files() {   # provide_resource_files ID METHOD URI -- the files
 }
 provide_resource_special() {   # provide_resource_special ID METHOD URI -- one section's own resources: a read of them, or system's running list watched; false when the uri is not one
     case $sec:$2:$3 in
+        vpn:resources/read:spark-shell://vpn/rows/profiles)
+            provide_vpn_rows > "$TMP/vpn.page"
+            rpc_result "$1" "$(jq -c --arg u "$3" '{contents:[{uri:$u,mimeType:"application/json",text:tojson}]}' "$TMP/vpn.page")" ;;
+        vpn:resources/read:spark-shell://vpn/rows/prepared/?*)
+            provide_person_ok || { rpc_error "$1" -32002 'prepared VPN reviews are human-only'; return 0; }
+            if provide_vpn_prepared "${3#spark-shell://vpn/rows/prepared/}" > "$TMP/vpn.page"; then
+                rpc_result "$1" "$(jq -c --arg u "$3" '{contents:[{uri:$u,mimeType:"application/json",text:tojson}]}' "$TMP/vpn.page")"
+            else rpc_error "$1" -32002 'this VPN draft is unavailable or changed; prepare it again'; fi ;;
+        vpn:resources/read:spark-shell://vpn/rows/recoveries/?*)
+            _vpage=${3#spark-shell://vpn/rows/recoveries/}
+            if printf '%s\n' "$_vpage" | grep -qxE '[0-9a-f]{32}'; then
+                provide_vpn_recoveries "$_vpage" > "$TMP/vpn.page"
+                rpc_result "$1" "$(jq -c --arg u "$3" '{contents:[{uri:$u,mimeType:"application/json",text:tojson}]}' "$TMP/vpn.page")"
+            else rpc_error "$1" -32002 'no VPN recovery page at that uri'; fi ;;
         theme:resources/read:spark-shell://theme/rows/settings/?*)
             _aps=appearance_section; [ "${3#spark-shell://theme/rows/settings/}" != wallpaper ] || _aps=appearance_wallpaper   # the wallpaper's page holds the screens too
             if provide_rows theme | "$_aps" "${3#spark-shell://theme/rows/settings/}" > "$TMP/theme.section"; then
@@ -283,7 +368,7 @@ provide_resource_special() {   # provide_resource_special ID METHOD URI -- one s
                 rpc_result "$1" "$(jq -c --arg u "$3" '{contents:[{uri:$u,mimeType:"application/json",text:tojson}]}' "$TMP/theme.detail")"
             else rpc_error "$1" -32002 "no theme at that uri"; fi ;;
         theme:resources/read:spark-shell://theme/rows/wallpapers)
-            provide_wall_rows > "$TMP/wall.last"   # for the gate
+            provide_thumb_seen; provide_wall_rows > "$TMP/wall.last"   # for the gate
             rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/wall.last")" ;;
         theme:resources/read:spark-shell://theme/rows/animations)
             rpc_result "$1" "$(provide_anim_rows | jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}')" ;;
@@ -391,11 +476,11 @@ provide_call() {   # provide_call ID PARAMS -- a tool call: the arguments checke
     # a line each: compact JSON holds no newline
     _parts=$(printf '%s' "$2" | jq -er 'select(type == "object" and (.name | type == "string") and ((if has("arguments") then .arguments else {} end) | type == "object")
         and (._meta.progressToken == null or (._meta.progressToken | type == "string" or type == "number")))
-        | (.name | gsub("[\u0000-\u001f]"; " ")), (.arguments // {} | tojson), (._meta.progressToken // "" | if . == "" then "" else tojson end)' 2>/dev/null) \
+        | ((.name | gsub("[\u0000-\u001f]"; " ")), (.arguments // {} | tojson), (._meta.progressToken // "" | if . == "" then "" else tojson end)) | "." + .' 2>/dev/null) \
         || { rpc_error "$1" -32602 'tools/call needs a name, object arguments and a string or number progress token'; return 0; }
-    { IFS= read -r _name; IFS= read -r _args; IFS= read -r _tok; } <<EOF
-$_parts
-EOF
+    provide_fields 3 || { rpc_error "$1" -32602 'the tool fields are incomplete'; return 0; }
+    _name=$_field1; _args=$_field2; _tok=$_field3
+    unset _field1 _field2 _field3 _field4 _field5
     case $_name in *[!a-z0-9_]*|[!a-z]*|'') rpc_error "$1" -32602 "no tool by that name"; return 0 ;; esac
     WIN_LABELS_READ=''   # each call reads the windows anew
     { tool_spec "$_name" && [ "$_ts" = "$sec" ]; } || { rpc_error "$1" -32602 "no tool $_name in $sec"; return 0; }
@@ -405,7 +490,7 @@ EOF
         read:*) rpc_error "$1" -32602 "the AI only reads on this account: $_name changes something"; return 0 ;;
     esac
     _protected=''
-    case $_th in *p*) _protected=1 ;; esac
+    case $_th in *p*|*a*) _protected=1 ;; esac
     if [ -n "$_tq" ] && printf '%s' "$_args" | jq -e --arg k "$_tq" 'type == "object" and has($k)' >/dev/null; then _protected=1; fi
     [ -z "$_protected" ] || provide_authorize "$1" "$_name" "$_args" || { rpc_error "$1" -32602 "$_name requires local human authorization for this call"; return 0; }
     _title=$_tt   # saved: the undo's tool_spec below resets _tt
@@ -417,6 +502,8 @@ EOF
     [ "$sec" != files ] || { provide_special "$1" provide_files_call "$1" "$_name" "$_args"; return 0; }   # files: not the panel's gate
     [ "$sec" != passwords ] || { provide_special "$1" provide_vault_call "$1" "$_name" "$_args"; return 0; }   # the keyring: its own steps, a person's alone
     [ "$sec" != accounts ] || { provide_special "$1" provide_accounts_call "$1" "$_name" "$_args"; return 0; }   # the accounts: the root helper's steps, a person's alone
+    [ "$sec" != vpn ] || { provide_special "$1" provide_vpn_call "$1" "$_name" "$_args"; return 0; }
+    [ "$sec" != firewall ] || { provide_special "$1" provide_firewall_call "$1" "$_name" "$_args"; return 0; }
     provide_special "$1" provide_call_run "$1"
 }
 provide_call_run() {   # native preflight, execution and readback share one monitored lifetime
@@ -439,11 +526,11 @@ provide_call_value() {   # provide_call_value ID -- _v the value, _plain the arg
     _parts=$(printf '%s' "$_args" | jq -r --arg p "$_tp" --arg x "$_te" --arg q "$_tq" '. as $a
         | (if $p == "" then "" else [$a[$p] | tostring] + [$x | split(" ")[] | select(. != "") | split(":") | [(.[0] | rtrimstr("?")), .[1]] | . as $e | select($a[$e[0]] != null) | $e[0] + "=" + (($a[$e[0]] | tostring) | if $e[1] == "text" or $e[1] == "name" then ascii_downcase | gsub("[^a-z0-9]+"; "-") | gsub("^-+|-+$"; "") | .[0:40] else . end)] | join(" ") end),
           (if $q == "" then . else del(.[$q]) end | tojson)')
-    { IFS= read -r _v; IFS= read -r _plain; } <<EOF
-$_parts
-EOF
+    _v=${_parts%%"$NL"*}; _parts=${_parts#*"$NL"}
+    _plain=${_parts%%"$NL"*}; _parts=''
     PANEL_PASS=''; [ -z "$_tq" ] || PANEL_PASS=$(printf '%s' "$_args" | jq -r --arg q "$_tq" '.[$q] // ""')   # a password: never a file, never a line out
     case $_name in
+        wifi_hidden) _v=$_plain ;;
         notes_open) _resolved=$(note_file "$_v") || { provide_refuse "$1" 'select one note by its filename; that name is missing or ambiguous'; return 1; }; _v=${_resolved##*/} ;;
         reminders_done|reminders_snooze|reminders_delete) _resolved=$(rem_find "$_v") || { provide_refuse "$1" 'select one reminder by its UID; that name is missing or ambiguous'; return 1; }; _v=$(printf '%s' "$_resolved" | cut -f2) ;;
         window_focus|window_close) win_label > "$TMP/win.labels"; WIN_LABELS_READ=1   # read once for check, name and step
@@ -496,13 +583,13 @@ provide_special() {   # ID OPERATION ARGS -- the same cancellation and deadline 
             return 0
         fi
     fi
-    rm -f "$TMP/special.result" "$TMP/special.error" "$TMP/call.rc" "$TMP/call.ask" "$TMP/call.ask-id" "$TMP/call.answer" "$TMP/rows.seen.next" "$TMP/rows.seen.running.next"
+    rm -f "$TMP/special.result" "$TMP/special.error" "$TMP/call.rc" "$TMP/call.ask" "$TMP/call.ask-id" "$TMP/call.answer" "$TMP/rows.seen.next" "$TMP/rows.seen.running.next" "$TMP/thumbs.seen.next"
     ( provide_close_authority; PROVIDE_RESULT_FILE=$TMP/special.result; PROVIDE_ERROR_FILE=$TMP/special.error; "$@"; echo $? > "$TMP/call.rc" ) 3>&- 4<&- 5>&- 7<&- & _w=$!
     provide_wait_call "$_special_id" || return 0
     if [ -s "$TMP/special.error" ]; then rpc_error "$_special_id" "$(jq -r .code "$TMP/special.error")" "$(jq -r .message "$TMP/special.error")"
     elif [ -s "$TMP/special.result" ]; then
         rpc_result_file "$_special_id" "$TMP/special.result"
-        for _seen_name in rows.seen rows.seen.running; do
+        for _seen_name in rows.seen rows.seen.running thumbs.seen; do
             [ ! -f "$TMP/$_seen_name.next" ] || mv -f "$TMP/$_seen_name.next" "$TMP/$_seen_name"
         done
     elif [ "${_method:-}" = resources/read ]; then rpc_error "$_special_id" -32000 'the resource read ended without a result'
@@ -609,7 +696,7 @@ provide_call_answer() {   # provide_call_answer ID -- the result: the receipt, t
     # the rows go with the answer; gate and watcher take them as seen
     [ -s "$TMP/action.effect" ] || printf 'null' > "$TMP/action.effect"
     if [ -z "$PROVIDE_INLINE_ROWS" ] || [ -f "$TMP/opened" ] || [ "$sec" = system ]; then printf 'null' > "$TMP/rows.last.new"   # system: no rows; the host reads again
-    else provide_rows "$sec" > "$TMP/rows.last.new" && cp "$TMP/rows.last.new" "$TMP/rows.last" && provide_seen; fi
+    else provide_thumb_seen; provide_rows "$sec" > "$TMP/rows.last.new" && cp "$TMP/rows.last.new" "$TMP/rows.last" && provide_seen; fi
     rpc_result "$1" "$(jq -cn --arg r "$_out" --argjson u "$_undo" --argjson p "$_pal" --argjson t "$_trn" --argjson trial "$_try" --argjson o "$([ -f "$TMP/opened" ] && echo true || echo false)" \
         --slurpfile e "$TMP/action.effect" --slurpfile rows "$TMP/rows.last.new" '
         (if $o then {opened: true}
@@ -621,6 +708,12 @@ provide_call_answer() {   # provide_call_answer ID -- the result: the receipt, t
     rm -f "$TMP/action.effect" "$TMP/rows.last.new"
 }
 provide_quick() {   # provide_quick SECTION TOOL VALUE -> 0 when the rows always list it
+    case $1:$2 in
+        wifi:wifi_connect|wifi:wifi_disconnect|wifi:wifi_forget)
+            wifi_is_ref "$3" || return 1
+            wifi_profile_selected "$3" | jq -e --arg tool "$2" '.mutable and .kind != "interface" and ($tool == "wifi_connect" or .kind != "access-point") and ($tool != "wifi_disconnect" or .connected)' >/dev/null
+            return ;;
+    esac
     [ "$1" = theme ] || return 1
     case $2 in
         theme_palette) case $(theme_kind "$3") in shipped|bundled|yours|saved|none) return 0 ;; look) [ "$3" = "${THEME:-}" ] ;; *) return 1 ;; esac ;;
@@ -641,12 +734,14 @@ provide_quick() {   # provide_quick SECTION TOOL VALUE -> 0 when the rows always
 provide_ai() {   # -> the AI setting that holds on this channel: the person's own channel is no model's (act), any other the account's AI_ACCESS
     # an undo's inverses run as the undo itself was let run: the gate already held for the call that began it. WANT_UNDO
     # is this process's own, set around them alone, never exported
-    if provide_person_ok || [ "${WANT_UNDO:-}" = 1 ]; then echo act; else accounts_ai; fi
+    if [ "${SPARK_SHELL_MODEL_CALL:-}" = 1 ]; then accounts_ai
+    elif provide_person_ok || [ "${WANT_UNDO:-}" = 1 ]; then echo act; else accounts_ai; fi
 }
 provide_refuse() {   # ID SENTENCE [STATUS] -- uncertain mutations are distinct from refusals
     _refused_status=${3:-failed}
     if [ -z "${3:-}" ] && [ -f "$TMP/action.status" ]; then
-        case $(cat "$TMP/action.status") in unconfirmed) _refused_status=unconfirmed ;; esac
+        _operation_status=$(cat "$TMP/action.status")
+        case $_operation_status in failed|cancelled|partial|unconfirmed) _refused_status=$_operation_status ;; esac
     fi
     rpc_result "$1" "$(jq -cn --arg t "$2" --arg s "$_refused_status" '{content: [{type: "text", text: $t}], structuredContent:{status:$s,receipt:$t}, isError: true}')"
 }
@@ -672,33 +767,45 @@ provide_stop_worker() (   # PID -- stop descendants before their parent; the own
 )
 
 provide_subscription() {   # one watcher per URI; duplicate subscribe is idempotent
+    _thumb_notify=''
     case $3 in "spark-shell://$sec/rows") ;; spark-shell://system/rows/running) [ "$sec" = system ] || { rpc_error "$1" -32002 'no resource at that uri'; return; } ;; *) rpc_error "$1" -32002 'that resource does not support subscriptions'; return ;; esac
     _subpid=$(awk -F '\t' -v u="$3" '$1 == u {print $2}' "$TMP/subscriptions")
     if [ "$2" = resources/unsubscribe ]; then
         [ -z "$_subpid" ] || [ "$_subpid" = - ] || { provide_stop_worker "$_subpid"; wait "$_subpid" 2>/dev/null || :; }
+        rm -rf "$PLOCK.rows.${3##*/}"   # the stopped watcher may have died before writing its wake
+        [ "$sec" != firewall ] || firewall_session_stop
         awk -F '\t' -v u="$3" '$1 != u' "$TMP/subscriptions" > "$TMP/subscriptions.new"
         mv "$TMP/subscriptions.new" "$TMP/subscriptions"
     elif [ -z "$_subpid" ]; then
-        WATCH_URI=$3; _subpid=-
+        [ "$sec" != firewall ] || firewall_session_start
+        _subscription_index=$((_subscription_index + 1))
+        WATCH_URI=$3; WATCH_KEY=$_subscription_index; _subpid=-
         _subseen=$TMP/rows.seen; [ "$3" != spark-shell://system/rows/running ] || _subseen=$TMP/rows.seen.running
         _subsum=''; _subdelivery=''
         [ ! -f "$_subseen" ] || { IFS= read -r _subsum; IFS= read -r _subdelivery; } < "$_subseen" || :
+        _subthumb=''; _subthumb_delivery=''
+        if [ "$sec" = theme ]; then
+            [ ! -f "$TMP/thumbs.seen" ] || { IFS= read -r _subthumb; IFS= read -r _subthumb_delivery; } < "$TMP/thumbs.seen" || :
+            _thumb_now=$(provide_thumb_revision)
+            [ "$_thumb_now" = "$_subthumb" ] || { _subthumb=$_thumb_now; _thumb_notify=1; }
+        fi
         if [ "$3" = spark-shell://system/rows/running ]; then
             provide_watch system running "$_subsum" "$_subdelivery" 5>"$TMP/in" 3>&- 4<&- & _subpid=$!
         elif [ "$sec" = system ]; then
             _sum=$({ cksum < "$SYSTEM_CHECK"; } 2>/dev/null)
             provide_watch_check "$_sum" 5>"$TMP/in" 3>&- 4<&- & _subpid=$!
         else
-            case " $PROVIDE_WATCHED " in *" $sec "*) provide_watch "$sec" '' "$_subsum" "$_subdelivery" 5>"$TMP/in" 3>&- 4<&- & _subpid=$! ;; esac
+            case " $PROVIDE_WATCHED " in *" $sec "*) provide_watch "$sec" '' "$_subsum" "$_subdelivery" "$_subthumb" "$_subthumb_delivery" 5>"$TMP/in" 3>&- 4<&- & _subpid=$! ;; esac
         fi
-        printf '%s\t%s\n' "$3" "$_subpid" >> "$TMP/subscriptions"
+        printf '%s\t%s\t%s\n' "$3" "$_subpid" "$WATCH_KEY" >> "$TMP/subscriptions"
     fi
     SUBSCRIBED=''; [ ! -s "$TMP/subscriptions" ] || SUBSCRIBED=1
     rpc_result "$1" '{}'
+    [ -z "$_thumb_notify" ] || provide_poked "$3"
     [ "$2" != resources/subscribe ] || [ -z "$POKE_HELD" ] || { POKE_HELD=''; provide_poked "$3"; }
 }
 provide_unwatch_all() {
-    while IFS="$TAB" read -r _uri _pid; do
+    while IFS="$TAB" read -r _uri _pid _subkey; do
         [ "$_pid" = - ] || { provide_stop_worker "$_pid"; wait "$_pid" 2>/dev/null || :; }
     done < "$TMP/subscriptions"
 }

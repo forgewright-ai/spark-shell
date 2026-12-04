@@ -47,7 +47,9 @@ entry that way, spark-winpad.release.TOKEN gives the keyboard back. Once
 it is carried out the state file says done TOKEN. The state file
 (WINPAD_STATE) says hidden 0|1 and count N for the bar, edge SCREEN
 top|bottom|left|right|none for each screen, and keys SCREEN ID EDGE while
-the pad has the keyboard (keys - when not). A window's focus takes the
+the pad requests the keyboard (keys - when not). keyboard 1 acknowledges
+the compositor's keyboard enter on that pad; keyboard 0 means it has not
+acquired or has released it. A window's focus takes the
 keyboard back from the pad; Esc gives it back while a window is in sight.
 
 spark-shell sets the look and the place in the environment: WINPAD_FG,

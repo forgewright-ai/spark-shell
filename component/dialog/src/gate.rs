@@ -169,8 +169,16 @@ pub fn plain(schema: &Value, args: &Map<String, Value>) -> Map<String, Value> {
 pub const CREDENTIAL_WORDS: &[&str] = &["password", "passphrase", "psk", "token", "secret", "pin", "code"];
 
 pub fn secret(name: &str, prop: Option<&Value>) -> bool {
+    fn annotated(prop: &Value, depth: usize) -> bool {
+        depth > 12
+            || prop.get("format").and_then(Value::as_str) == Some("password")
+            || prop
+                .get("anyOf")
+                .and_then(Value::as_array)
+                .is_some_and(|choices| choices.iter().any(|choice| annotated(choice, depth + 1)))
+    }
     let n = name.to_ascii_lowercase();
-    prop.and_then(|p| p.get("format")).and_then(Value::as_str) == Some("password") || CREDENTIAL_WORDS.iter().any(|w| n.contains(w))
+    prop.is_some_and(|prop| annotated(prop, 0)) || CREDENTIAL_WORDS.iter().any(|w| n.contains(w))
 }
 
 /// A provider result stays local if it carries a named credential. Keep
@@ -192,7 +200,24 @@ impl ResultPrivacy {
     }
 
     pub fn text_safe(&self, text: &str) -> bool {
-        !self.incomplete && !self.values.iter().any(|v| text.contains(v)) && !result_privacy(None, &Value::String(text.into())).private
+        if self.incomplete || self.values.iter().any(|v| text.contains(v)) || result_privacy(None, &Value::String(text.into())).private {
+            return false;
+        }
+        !text.trim_start().starts_with(['{', '[']) || serde_json::from_str::<Value>(text).map(|value| self.value_safe(&value)).unwrap_or(true)
+    }
+
+    /// Inspect decoded strings, including object keys. Comparing serialized
+    /// JSON would miss a credential containing quotes or backslashes.
+    pub fn value_safe(&self, value: &Value) -> bool {
+        fn safe(privacy: &ResultPrivacy, value: &Value) -> bool {
+            match value {
+                Value::Object(fields) => fields.iter().all(|(key, value)| privacy.text_safe(key) && safe(privacy, value)),
+                Value::Array(values) => values.iter().all(|value| safe(privacy, value)),
+                Value::String(text) => privacy.text_safe(text),
+                _ => privacy.text_safe(&value.to_string()),
+            }
+        }
+        !self.incomplete && !result_privacy(None, value).private && safe(self, value)
     }
 }
 
@@ -204,8 +229,16 @@ pub fn result_privacy(schema: Option<&Value>, result: &Value) -> ResultPrivacy {
             return;
         }
         *left -= 1;
-        let marked = marked || schema.and_then(|s| s.get("format")).and_then(Value::as_str) == Some("password");
+        let marked = marked || secret("", schema);
         found.private |= marked;
+        if let Some(choices) = schema.and_then(|s| s.get("anyOf")).and_then(Value::as_array) {
+            for choice in choices {
+                scan(value, Some(choice), marked, depth + 1, left, found);
+                if found.incomplete {
+                    return;
+                }
+            }
+        }
         match value {
             Value::Object(object) => {
                 for (key, value) in object {
@@ -355,6 +388,7 @@ mod tests {
             destructive: true,
             opens: false,
             person: false,
+            approval: false,
         }
     }
     fn args(v: Value) -> Map<String, Value> {
@@ -532,6 +566,7 @@ mod tests {
             destructive: false,
             opens: false,
             person: false,
+            approval: false,
             read_only: false,
         }];
         let r = crate::model::rows(r#"{"title":"theme","rows":[
@@ -564,6 +599,7 @@ mod tests {
             destructive: false,
             opens: false,
             person: false,
+            approval: false,
             read_only: false,
         }];
         let r = crate::model::rows(r#"{"title":"display","rows":[
@@ -603,6 +639,7 @@ mod tests {
             destructive: false,
             opens: false,
             person: false,
+            approval: false,
             read_only: false,
         }];
         let r = crate::model::rows(r#"{"title":"theme","rows":[{"id":"theme:save","sign":"blank","text":"save this look as","tool":{"name":"theme_save","arguments":{"name":""},"ask":["name"]},"more":[],"columns":[],"children":null}]}"#).unwrap();
@@ -635,6 +672,39 @@ mod tests {
 
 #[cfg(test)]
 mod path_tests {
+    #[test]
+    fn supported_schema_alternatives_cannot_remove_credential_privacy() {
+        for field in [
+            json!({"type":"string", "anyOf":[{"type":"string","format":"password"}]}),
+            json!({"type":"object","anyOf":[{"type":"object","properties":{"entry":{"type":"string","format":"password"}}}]}),
+        ] {
+            let value = if field["type"] == "string" {
+                json!("synthetic-output-credential")
+            } else {
+                json!({"entry":"synthetic-output-credential"})
+            };
+            assert!(result_ok(&field, &value).is_ok());
+            let privacy = result_privacy(Some(&field), &value);
+            assert!(privacy.private && !privacy.text_safe("synthetic-output-credential"));
+        }
+        assert!(secret("entry", Some(&json!({"anyOf":[{"type":"string","format":"password"}]}))));
+    }
+
+    #[test]
+    fn echoed_input_credentials_stay_private_after_json_escaping() {
+        let secret = "synthetic-\"quoted\\value";
+        let privacy = result_privacy(Some(&json!({"properties":{"entry":{"format":"password"}}})), &json!({"entry":secret}));
+        for value in [
+            json!({"rows":[{"text":secret}]}),
+            json!({secret:"value"}),
+            json!({"rows":json!({"text":secret}).to_string()}),
+        ] {
+            assert!(!privacy.value_safe(&value));
+            assert!(!privacy.text_safe(&value.to_string()));
+        }
+        assert!(privacy.value_safe(&json!({"rows":[{"text":"safe public status"}]})));
+    }
+
     #[test]
     fn a_result_with_a_long_section_is_read_whole() {
         // a result carries its section's rows: some 240 notes ran the walk out at 4096 values, and every receipt
@@ -670,6 +740,7 @@ mod path_tests {
             destructive: false,
             opens: false,
             person: false,
+            approval: false,
         }];
         let call = |p: &str| Call {
             name: "files_move".into(),

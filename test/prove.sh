@@ -41,7 +41,7 @@ esac
 PROOFS='layout window desktop winpad voice bar journeys'   # the desktop job's, in its order; the journeys (test/journeys.py) in a bwrap of their own
 steps() {
     printf '%s\n' gate 'suite'
-    [ -n "$quick" ] || { printf '%s\n' 'suite as root' 'native audio' 'native network'; for p in $PROOFS; do printf 'proof %s\n' "$p"; done; }
+    [ -n "$quick" ] || { printf '%s\n' 'suite as root' 'native audio' 'native network' 'native VPN' 'native firewall'; for p in $PROOFS; do printf 'proof %s\n' "$p"; done; }
     printf '%s\n' 'nothing left running' "the system's files as they were"
 }
 if [ -n "$list" ]; then steps; exit 0; fi
@@ -136,9 +136,23 @@ if [ -z "$quick" ]; then
     if command -v pipewire >/dev/null 2>&1 && command -v wireplumber >/dev/null 2>&1 && wireplumber --version | grep -q '0\.5\.'; then
         step 'native audio' apart "$out/audio" timeout 90 python3 -I test/audio_native_proof.py
     else echo 'skip  native audio (requires PipeWire and WirePlumber 0.5)'; fi
-    if command -v NetworkManager >/dev/null 2>&1 && command -v nmcli >/dev/null 2>&1 && command -v bwrap >/dev/null 2>&1; then
+    if command -v NetworkManager >/dev/null 2>&1 && command -v nmcli >/dev/null 2>&1 && command -v bwrap >/dev/null 2>&1 && command -v dnsmasq >/dev/null 2>&1; then
         step 'native network' apart "$out/network" timeout 150 python3 -I test/network_native_proof.py
-    else echo 'skip  native network (requires NetworkManager and bwrap)'; fi
+    else echo 'skip  native network (requires NetworkManager, bwrap and dnsmasq for the isolated DHCPv6 server)'; fi
+    if command -v NetworkManager >/dev/null 2>&1 && command -v nmcli >/dev/null 2>&1 && command -v bwrap >/dev/null 2>&1; then
+        if command -v openssl >/dev/null 2>&1 && [ -f /usr/lib/NetworkManager/VPN/nm-openvpn-service.name ] && python3 -I -c 'import gi; gi.require_version("NM", "1.0")' >/dev/null 2>&1; then
+            step 'native VPN and imports' apart "$out/vpn" timeout 90 python3 -I test/vpn_native_proof.py --imports
+        else
+            step 'native VPN' apart "$out/vpn" timeout 90 python3 -I test/vpn_native_proof.py
+            echo 'skip  native VPN imports (requires libnm introspection, the installed OpenVPN importer and OpenSSL)'
+        fi
+        if command -v wg >/dev/null 2>&1 && command -v openvpn >/dev/null 2>&1 && command -v openssl >/dev/null 2>&1 && command -v ip >/dev/null 2>&1; then
+            step 'native VPN traffic' apart "$out/vpn-tunnel" timeout 180 python3 -I test/vpn_tunnel_proof.py
+        else echo 'skip  native VPN traffic (requires WireGuard, OpenVPN, its installed NetworkManager plugin, OpenSSL and iproute2)'; fi
+    else echo 'skip  native VPN (requires NetworkManager and bwrap)'; fi
+    if command -v nft >/dev/null 2>&1 && command -v ip >/dev/null 2>&1 && command -v bwrap >/dev/null 2>&1 && python3 -I -c 'import ctypes; ctypes.CDLL("libnftnl.so.11"); ctypes.CDLL("libmnl.so.0")' >/dev/null 2>&1; then
+        step 'native firewall' apart "$out/firewall" timeout 180 python3 -I test/firewall_native_proof.py
+    else echo 'skip  native firewall (requires nftables, libnftnl, libmnl, iproute2 and bwrap)'; fi
     if command -v sway >/dev/null 2>&1 && command -v cargo >/dev/null 2>&1; then
         step "the builds the proofs run" builds
         for p in $PROOFS; do

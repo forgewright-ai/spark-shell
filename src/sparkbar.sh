@@ -59,7 +59,7 @@ sparkbar_height() {   # -> the bar's height in pixels: 2.25 times its text's, 36
 # the keeper: the bar again when it ends by itself, a crash; a stop on purpose (0) stays a stop, and so do wrong
 # arguments (2), a session that is gone and a bar that ends five times within a minute of its start, where sway's own
 # bar takes the line (sparkbar_fallback)
-SPARKBAR_KEEP='n=0; while :; do t=$(date +%s); "$0" "$@"; rc=$?; case $rc in 0|2) break ;; esac; [ -S "${XDG_RUNTIME_DIR:-/nonexistent}/${WAYLAND_DISPLAY:-none}" ] || break; [ $(( $(date +%s) - t )) -lt 60 ] || n=0; n=$((n + 1)); [ "$n" -le 5 ] || { "$SPARK_SHELL" bar fallback; break; }; echo "spark-bar ended ($rc): started again" >&2; sleep 1; done'
+SPARKBAR_KEEP='n=0; while :; do t=$(date +%s); "$0" "$@"; rc=$?; case $rc in 0|2) break ;; esac; [ -S "${XDG_RUNTIME_DIR:-/nonexistent}/${WAYLAND_DISPLAY:-none}" ] || break; [ $(( $(date +%s) - t )) -lt 60 ] || n=0; n=$((n + 1)); [ "$n" -le 5 ] || { "$SPARK_SHELL" bar fallback; break; }; echo "spark-bar ended ($rc): started again" >&2; sleep 1; [ -S "${XDG_RUNTIME_DIR:-/nonexistent}/${WAYLAND_DISPLAY:-none}" ] || break; done'
 sparkbar_run() {   # spark-bar started in its own session, under its keeper; false when none can run here
     _sbc=$(sparkbar_cmd) || return 1
     theme_load 2>/dev/null || :
