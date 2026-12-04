@@ -362,11 +362,19 @@ touch_devices() {   # -> ID<tab>NAME<tab>SHARED a touchscreen or pen; SHARED 1 w
         | [(.[0].identifier | tostring), (.[0].name // "" | text), (if length > 1 then "1" else "" end)] | @tsv' 2>/dev/null || :
 }
 touch_id_ok() { case $1 in *' '*) return 1 ;; esac; screen_id_ok "$1"; }   # touch_id_ok ID -> 0 for an id screens.conf may hold: a screen id's characters, no space (sway puts _ for one)
-touch_mapped() {   # touch_mapped ID -> the screen screens.conf puts it on, as it names it; nothing for automatic
-    [ -f "$SCREENS_CONF" ] || return 0
-    awk -v p="input \"$1\" map_to_output \"" 'index($0, p) == 1 && substr($0, length($0)) == "\"" { r = substr($0, length(p) + 1, length($0) - length(p) - 1) } END { if (r != "") print r }' "$SCREENS_CONF"
+touch_conf() {   # touch_conf ID < LINES -> the screen ID's last map_to_output line names, quoted or not; touch_conf ID LINE < LINES -> the lines, ID's mapping put in place of the first such line (LINE empty: none)
+    awk -v d="$1" -v n="${2:-}" -v put="$#" '
+        $1 == "input" && ($2 == d || $2 == "\"" d "\"") && $3 == "map_to_output" {
+            r = $0; sub(/^[ \t]*input[ \t]+[^ \t]+[ \t]+map_to_output[ \t]+/, "", r); sub(/[ \t]+$/, "", r)
+            if (r ~ /^".*"$/) r = substr(r, 2, length(r) - 2)
+            last = r; if (put == 2 && !done && n != "") print n; done = 1; next }
+        put == 2 { print }
+        END { if (put == 2 && !done && n != "") print n; if (put == 1 && last != "") print last }'
 }
-touch_port() { screen_rows | awk -F '\t' -v r="$1" '$2 == r || $1 == r { print $1; exit }'; }   # touch_port REF -> the port of the plugged-in screen REF names; nothing for none
+touch_mapped() { [ ! -f "$SCREENS_CONF" ] || touch_conf "$1" < "$SCREENS_CONF"; }   # touch_mapped ID -> the screen screens.conf puts it on, as it names it; nothing for automatic
+touch_port() {   # touch_port REF [on] -> the port of the plugged-in screen REF names, as sway matches it (any case); with on, only an active one
+    screen_rows | awk -F '\t' -v r="$1" -v on="${2:-}" '(tolower($2) == tolower(r) || tolower($1) == tolower(r)) && (on == "" || $3 == "on") { print $1; exit }'
+}
 touch_builtin() {   # touch_builtin ID -> 0 where the device hangs off a platform device, as sway tells a built-in one (udev's ID_PATH platform-...)
     _tbv=${1%%:*}; _tbn=${1#*:}; _tbp=${_tbn%%:*}; _tbn=${_tbn#*:}
     _tbs=$(cd -P "$BAR_SYS/devices" 2>/dev/null && pwd) || return 1
@@ -376,11 +384,13 @@ touch_builtin() {   # touch_builtin ID -> 0 where the device hangs off a platfor
         case $_tbx in *[!0-9a-fA-F\ ]*|'') continue ;; esac
         # shellcheck disable=SC2046,SC2086   # two hex words, split on purpose
         [ "$(printf '%d %d ' $(printf '0x%s ' $_tbx))" = "$_tbv $_tbp " ] || continue   # sysfs says them in hex, sway in decimal
-        _tbd=$(cd -P "$_tbd" 2>/dev/null && pwd) || continue
+        [ "$(cat "$_tbd/id/bustype" 2>/dev/null)" != 0005 ] || continue   # Bluetooth: udev gives it no ID_PATH, so sway never calls it built in
+        _tbd=$(cd -P "$_tbd" 2>/dev/null && pwd) || continue; _tbf=''
         while [ "${_tbd#"$_tbs"/}" != "$_tbd" ]; do
-            case $(cd -P "$_tbd/subsystem" 2>/dev/null && pwd) in */bus/platform) return 0 ;; esac
+            case $(cd -P "$_tbd/subsystem" 2>/dev/null && pwd) in */bus/platform) _tbf=1 ;; */bluetooth) _tbf=''; break ;; esac
             _tbd=${_tbd%/*}
         done
+        [ -z "$_tbf" ] || return 0
     done
     return 1
 }
@@ -401,7 +411,9 @@ touch_json() {   # -> [{id, name, screen, auto, shared, ok}] for the display pag
 touch_words() {   # touch_words ID -> where it is: on a screen, on one unplugged, or automatic and what that means now
     _twr=$(touch_mapped "$1")
     if [ -z "$_twr" ]; then _twa=$(touch_auto "$1"); if [ "$_twa" = '*' ]; then echo 'automatic: all the screens'; else echo "automatic: $_twa"; fi
-    else _twp=$(touch_port "$_twr"); if [ -n "$_twp" ]; then echo "on $_twp"; else echo "on $_twr, unplugged: off till it is back"; fi; fi
+    elif _twp=$(touch_port "$_twr" on) && [ -n "$_twp" ]; then echo "on $_twp"
+    else _twp=$(touch_port "$_twr")
+        if [ -n "$_twp" ]; then echo "on $_twp, which is off: no touch till it is on"; else echo "on $_twr, unplugged: off till it is back"; fi; fi
 }
 layout_touch() (   # layout_touch [DEVICE SCREEN|auto] -- each touchscreen and pen and its screen, or one put on a screen. DEVICE its id, or its name where one has it
     [ "$OS" != Darwin ] || refuse "not on macOS, which maps its own touch"

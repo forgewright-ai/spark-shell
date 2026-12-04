@@ -911,18 +911,25 @@ class Display(unittest.TestCase):
     def inputs(self, *devices):   # sway's inputs: (identifier, name, type)
         (self.root / "inputs").write_text(json.dumps([{"identifier": i, "name": n, "type": t} for i, n, t in devices]))
 
-    def sysfs(self, n, name, vendor, product, bus):   # an input device in the fixture /sys: behind a platform i2c controller, or on USB
-        top = self.root / "sys"
-        parent = top / ("devices/pci0000:00/0000:00:15.0/i2c_designware.0" if bus == "platform" else "devices/pci0000:00/0000:00:14.0/usb1/1-2")
-        parent.mkdir(parents=True, exist_ok=True)
-        (top / "bus" / bus).mkdir(parents=True, exist_ok=True)
-        if not (parent / "subsystem").is_symlink():
-            (parent / "subsystem").symlink_to(os.path.relpath(top / "bus" / bus, parent))
-        dev = parent / "i2c-0/i2c-ELAN0001:00/input" / ("input%d" % n) if bus == "platform" else parent / "1-2:1.0/input" / ("input%d" % n)
+    BUSES = {   # where a device hangs in the fixture /sys: each folder above it that has a subsystem, and that subsystem
+        "i2c": ("devices/pci0000:00/0000:00:15.0", "bus/pci", "i2c_designware.0", "bus/platform", "i2c-0/i2c-ELAN0001:00", "bus/i2c"),
+        "usb": ("devices/pci0000:00/0000:00:14.0", "bus/pci", "usb1/1-2", "bus/usb"),
+        "bluetooth": ("devices/platform/serial8250", "bus/platform", "tty/ttyS1/hci0", "class/bluetooth")}
+
+    def sysfs(self, n, name, vendor, product, bus, bustype="0018"):   # an input device in the fixture /sys
+        top, at, chain = self.root / "sys", self.root / "sys", self.BUSES[bus]
+        for folder, subsystem in zip(chain[::2], chain[1::2]):
+            at = at / folder
+            at.mkdir(parents=True, exist_ok=True)
+            (top / subsystem).mkdir(parents=True, exist_ok=True)
+            if not (at / "subsystem").is_symlink():
+                (at / "subsystem").symlink_to(os.path.relpath(top / subsystem, at))
+        dev = at / ("dev%d/input" % n) / ("input%d" % n)
         (dev / "id").mkdir(parents=True)
         (dev / "name").write_text(name + "\n")
         (dev / "id/vendor").write_text(vendor + "\n")
         (dev / "id/product").write_text(product + "\n")
+        (dev / "id/bustype").write_text(bustype + "\n")
         (top / "class/input").mkdir(parents=True, exist_ok=True)
         (top / "class/input" / ("input%d" % n)).symlink_to(os.path.relpath(dev, top / "class/input"))
 
@@ -938,22 +945,40 @@ class Display(unittest.TestCase):
         self.assertEqual(self.calls(), ['input "%s" map_to_output "Example MB16FC 1"' % self.TOUCH], "by the screen's id, so it follows the screen to any port")
         self.assertEqual(self.mapped(), ['input "%s" map_to_output "Example MB16FC 1"' % self.TOUCH])
         self.assertEqual(self.shell("desktop", "touch").stdout, "ELAN Touchscreen  %s  on DP-3\n" % self.TOUCH)
-        self.assertEqual(self.shell("desktop", "touch", "ELAN Touchscreen", "hdmi-a-1").returncode, 0, "by its name too")
-        self.assertEqual(self.mapped(), ['input "%s" map_to_output "Example T24i-30 2"' % self.TOUCH], "one line a device")
+        self.screens.write_text(self.conf() + 'output "Example T24i-30 2" scale 1.5\n')
+        self.assertEqual(self.shell("desktop", "touch", "ELAN Touchscreen", "hdmi-a-1").returncode, 0, "by its name too, on the command line")
+        self.assertEqual(self.conf().splitlines()[1:], ['input "%s" map_to_output "Example T24i-30 2"' % self.TOUCH, 'output "Example T24i-30 2" scale 1.5'],
+                         "one line a device, in place of the one before")
+        self.put(screen("DP-3", "Example", "MB16FC", "1", size=(1920, 1200, 60000)), screen("HDMI-A-1", "Example", "T24i-30", "2", on=False))
+        self.assertEqual(self.shell("desktop", "touch").stdout, "ELAN Touchscreen  %s  on HDMI-A-1, which is off: no touch till it is on\n" % self.TOUCH)
         self.put(screen("DP-3", "Example", "MB16FC", "1", size=(1920, 1200, 60000)))
         self.assertEqual(self.shell("desktop", "touch").stdout, "ELAN Touchscreen  %s  on Example T24i-30 2, unplugged: off till it is back\n" % self.TOUCH)
         done = self.shell("desktop", "touch", self.TOUCH, "auto")
         self.assertEqual((done.returncode, done.stdout), (0, "ELAN Touchscreen automatic\n"), done.stderr)
         self.assertEqual(self.calls()[-1], 'input "%s" map_to_output "*"' % self.TOUCH, "sway's own choice for one not built in: all the screens")
         self.assertEqual(self.mapped(), [])
+        self.screens.write_text('input %s map_to_output dp-3\ninput type:touch events enabled\n' % self.TOUCH)
+        self.assertEqual(self.shell("desktop", "touch").stdout, "ELAN Touchscreen  %s  on DP-3\n" % self.TOUCH, "a line by hand, bare and in any case, read as sway reads it")
+        self.shell("desktop", "touch", self.TOUCH, "auto")
+        self.assertEqual(self.conf().splitlines()[1:], ["input type:touch events enabled"], "automatic takes it off; no other input line")
 
     def test_a_built_in_touchscreen_is_on_the_built_in_screen(self):
         self.put(screen("eDP-1", "BOE", "0x0BCA", "Unknown"), screen("HDMI-A-1", "Example", "T24i-30", "2", x=1920))
-        self.sysfs(5, "ELAN Touchscreen", "04f3", "3039", "platform")
-        self.sysfs(9, "Wacom One  Pen", "056a", "03a6", "usb")
-        self.inputs(("1267:12345:ELAN_Touchscreen", "ELAN Touchscreen", "touch"), ("1386:934:Wacom_One_Pen", "Wacom One Pen", "tablet_tool"))
-        self.assertEqual(self.shell("desktop", "touch").stdout, "ELAN Touchscreen  1267:12345:ELAN_Touchscreen  automatic: eDP-1\n"
-                         "Wacom One Pen  1386:934:Wacom_One_Pen  automatic: all the screens\n", "on i2c behind a platform device, as sway tells built in; USB is not")
+        self.sysfs(5, "ELAN Touchscreen ", "04f3", "3039", "i2c")
+        self.sysfs(9, "Wacom One Pen", "056a", "03a6", "usb", "0003")
+        self.sysfs(12, "Slim Pen", "045e", "0c1a", "bluetooth", "0005")
+        self.inputs(("1267:12345:ELAN_Touchscreen", "ELAN Touchscreen", "touch"), ("1386:934:Wacom_One_Pen", "Wacom One Pen", "tablet_tool"),
+                    ("1118:3098:Slim_Pen", "Slim Pen", "tablet_tool"))
+        self.assertEqual(self.shell("desktop", "touch").stdout, "Slim Pen  1118:3098:Slim_Pen  automatic: all the screens\n"
+                         "ELAN Touchscreen  1267:12345:ELAN_Touchscreen  automatic: eDP-1\nWacom One Pen  1386:934:Wacom_One_Pen  automatic: all the screens\n",
+                         "on i2c behind a platform device, as sway tells built in; USB is not, nor Bluetooth, which udev gives no path")
+        hci = self.root / "sys/devices/platform/serial8250/tty/ttyS1/hci0"
+        (hci / "subsystem").unlink()
+        self.assertIn("Slim_Pen  automatic: all the screens\n", self.shell("desktop", "touch").stdout, "its bus type alone says Bluetooth")
+        (hci / "dev12/input/input12/id/bustype").write_text("0018\n")
+        self.assertIn("Slim_Pen  automatic: eDP-1\n", self.shell("desktop", "touch").stdout, "with neither, a platform parent is built in")
+        (hci / "subsystem").symlink_to(os.path.relpath(self.root / "sys/class/bluetooth", hci))
+        self.assertIn("Slim_Pen  automatic: all the screens\n", self.shell("desktop", "touch").stdout, "a Bluetooth parent alone says it too")
         self.shell("desktop", "touch", "1267:12345:ELAN_Touchscreen", "auto")
         self.assertEqual(self.calls()[-1], 'input "1267:12345:ELAN_Touchscreen" map_to_output "eDP-1"')
         self.put(screen("eDP-1", "BOE", "0x0BCA", "Unknown", on=False), screen("HDMI-A-1", "Example", "T24i-30", "2"))
@@ -976,12 +1001,12 @@ class Display(unittest.TestCase):
         self.assertEqual(self.mapped(), [], "nothing written when sway refuses")
 
     def test_the_page_has_a_row_a_touchscreen_its_screen_a_step(self):
-        self.inputs((self.TOUCH, "ELAN Touchscreen", "touch"), ("1:2:Twin", "Twin", "touch"), ("1:2:Twin", "Twin", "touch"))
+        self.inputs((self.TOUCH, "ELAN Touchscreen", "touch"), ("1:2:Twin", "Twin", "touch"), ("1:2:Twin", "Twin", "touch"), ("9:9:Pad", "Pad", "touch"))
         with Provider(self) as p:
             rows = p.rows()
             self.steps(rows)
             touch = [r for r in rows["rows"] if r["group"] == "touch"]
-            self.assertEqual([r["id"] for r in touch], ["display:touch:1267:12345:ELAN_Touchscreen", "display:touch:1:2:Twin"])
+            self.assertEqual([r["id"] for r in touch], ["display:touch:1267:12345:ELAN_Touchscreen", "display:touch:1:2:Twin", "display:touch:9:9:Pad"])
             step = touch[0]["step"]
             self.assertEqual(([v["shown"] for v in step["values"]], [v["sent"] for v in step["values"]], step["at"]),
                              (["all screens", "MB16FC", "T24i-30"], ["auto", "DP-3", "HDMI-A-1"], 0))
@@ -996,12 +1021,30 @@ class Display(unittest.TestCase):
             self.tried(p, got["undo"]["name"], **got["undo"]["arguments"])
             self.assertEqual(self.mapped(), ['input "%s" map_to_output "Example MB16FC 1"' % self.TOUCH])
             before = self.calls()
-            for device, where in ((self.TOUCH, "DP-9"), (self.TOUCH, "DP-3;exec x"), ("1:2:Twin", "DP-3"), ('7:8:a"b', "DP-3"), ("9:9:Nope", "DP-3"), (self.TOUCH + " x", "DP-3")):
+            for device, where in ((self.TOUCH, "DP-9"), (self.TOUCH, "DP-3;exec x"), ("1:2:Twin", "DP-3"), ('7:8:a"b', "DP-3"), ("9:9:Nope", "DP-3"), (self.TOUCH + " x", "DP-3"),
+                                  ("ELAN Touchscreen", "DP-3"), ("Pad", "DP-3")):   # by its id alone: a name is the device's own words
                 self.assertTrue(p.call("display_touch", device=device, screen=where).get("isError", True), (device, where))
             self.assertEqual(self.calls(), before)
             self.put(screen("HDMI-A-1", "Example", "T24i-30", "2"))
             row = next(r for r in p.rows()["rows"] if r["id"] == "display:touch:" + self.TOUCH)
             self.assertEqual((row["columns"], [m["arguments"]["screen"] for m in row["more"]]), (["its screen is off or unplugged"], ["auto", "HDMI-A-1"]))
+            self.put(screen("DP-3", "Example", "MB16FC", "1", on=False), screen("HDMI-A-1", "Example", "T24i-30", "2"))
+            self.assertNotIn("undo", self.tried(p, "display_touch", device=self.TOUCH, screen="HDMI-A-1"), "no way back to a screen that is off")
+
+    def test_a_laptops_touch_step_has_labels_the_dialog_takes(self):
+        self.put(screen("eDP-1", "BOE", "0x0BCA", "Unknown"), screen("DP-1", "Example", "VX2758-2KP-MHD", "1", x=1920))
+        self.inputs((self.TOUCH, "ELAN Touchscreen", "touch"))
+        before = HEAD + 'output "Example VX2758-2KP-MHD 1" scale 1.5\n'
+        self.screens.write_text(before)
+        with Provider(self) as p:
+            rows = p.rows()
+            self.steps(rows)
+            step = next(r for r in rows["rows"] if r["id"] == "display:touch:" + self.TOUCH)["step"]
+            self.assertEqual([(v["shown"], v["sent"]) for v in step["values"]], [("all screens", "auto"), ("eDP-1", "eDP-1"), ("DP-1", "DP-1")],
+                             "a name over 12 bytes goes by its port")
+            undo = self.tried(p, "display_touch", device=self.TOUCH, screen="eDP-1")["undo"]
+            self.tried(p, undo["name"], **undo["arguments"])
+        self.assertEqual(self.conf(), before, "a change and its undo leave the file as it was")
 
     def test_the_terminal_panel_says_each_touchscreen_and_undo_puts_it_back(self):
         self.inputs((self.TOUCH, "ELAN Touchscreen", "touch"))

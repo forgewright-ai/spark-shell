@@ -113,11 +113,11 @@ provide_display_rows() {   # -> the display section as the dialog shows it: the 
             + [($on | if length > 0 then .[] | {name, text: called} else {name: "", text: "brightness"} end) | select($light[.name] != null) | $light[.name] as $n | ([range(5; 101; 5), $n] | unique) as $v
                 | {id: ("display:brightness" + (if .name == "" then "" else ":" + .name end)), text, group: "brightness",
                    step: step([$v[] | {shown: "\(.)%", sent: tostring}]; ($n | tostring); "display_brightness"; (if .name == "" then {} else {screen: .name} end); "level"; ["dimmer", "brighter"])} | row]
-            + [$touch[] | . as $d | {id: ("display:touch:" + .id), text: .name, group: "touch"}   # a touchscreen or pen: automatic, or the screen it is on
+            + [$touch[] | . as $d | {id: ("display:touch:" + .id), text: .name, group: "touch"}   # a touchscreen or pen: automatic, or the screen it is on; a step label of 12 bytes, so a long name goes by its port
                 + (if (.ok | not) or .shared then {columns: [if .shared then "two share its id" else "an id sway cannot be told" end], muted: true}
                    elif .screen != "auto" and ([$on[].name] | index([$d.screen])) == null then {columns: ["its screen is off or unplugged"],
                      more: ([{name: "display_touch", arguments: {device: .id, screen: "auto"}, said: "automatic"}] + [$on[] | {name: "display_touch", arguments: {device: $d.id, screen: .name}, said: ("on " + called)}])}
-                   else {step: step([{shown: (if .auto == "*" then "all screens" else "automatic" end), sent: "auto"}] + [$on[] | {shown: called, sent: .name}];
+                   else {step: step([{shown: (if .auto == "*" then "all screens" else "automatic" end), sent: "auto"}] + [$on[] | .name as $p | {shown: (called | if utf8bytelength <= 12 then . else $p[0:12] end), sent: $p}];
                                     .screen; "display_touch"; {device: .id}; "screen"; ["back", "next"])} end) | row]
             + [minutes("idle"; "idle screen"; $idle; "display_idle"),
                ({id: "display:saver", text: "screensaver", group: "idle and lock",
@@ -282,8 +282,8 @@ screen_conf_save_locked() {
             { printf '%s\n' "$SCREEN_MAIN_MARK"; wm_main_screen_lines "$_scw"; } >> "$TMP/screens.add" || return 1
         elif [ "${_scw%% *}" = touch ]; then   # touch REF|auto: a touchscreen or pen, by its id, on that screen; auto, sway's own choice
             touch_id_ok "$_scr" || continue
-            _sct="input \"$_scr\" map_to_output "; awk -v p="$_sct" 'index($0, p) != 1' "$TMP/screens" > "$TMP/screens.drop" || return 1
-            case ${_scw#touch } in auto) ;; *) screen_id_ok "${_scw#touch }" || return 1; printf '%s"%s"\n' "$_sct" "${_scw#touch }" >> "$TMP/screens.add" ;; esac
+            _sct=${_scw#touch }; case $_sct in auto) _sct='' ;; *) screen_id_ok "$_sct" || return 1; _sct="input \"$_scr\" map_to_output \"$_sct\"" ;; esac
+            touch_conf "$_scr" "$_sct" < "$TMP/screens" > "$TMP/screens.drop" || return 1   # in place of its line before, so a change and its undo leave the file as it was
         elif [ "${_scw%% *}" = layout ]; then   # layout KEY X Y: this screen's place in that set's layout
             screen_id_ok "$_scr" && printf '%s\n' "$_scw" | grep -qE '^layout [0-9]{1,10} -?[0-9]{1,5} -?[0-9]{1,5}$' || continue
             _scl=${_scw#layout }; _scl="# layout ${_scl%% *} \"$_scr\" "
