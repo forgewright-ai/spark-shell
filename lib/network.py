@@ -800,21 +800,25 @@ def dhcpcd(folder, action, device, values, check=False):
             raise Refused('the native dhcpcd service is unavailable; refresh its state', 'failed') from exc
         except NativeRefused as exc:
             raise Refused(str(exc), 'failed') from exc
+    if check and action == 'restore':
+        # Planning never asks for administrator authentication, which comes
+        # only after the person's grant. The root helper checks its private
+        # receipt and the current native target at dispatch.
+        return {}
     receipt = None
     if action != "show" and not check:
         receipt = hashlib.sha256(os.urandom(32)).hexdigest()
         save(folder, receipt, {"backend": "dhcpcd"})  # recoverable even if the helper or caller is interrupted
     options = ["--check"] if check else ["--receipt", receipt] if receipt else []
     try:
-        if action == 'show' or check and action != 'restore':
+        if action == 'show' or check:
             # Public ownership/configuration checks run without elevation.
             command = [sys.executable, "-I", str(helper), *options, action, device, *values]
             result = subprocess.run(command, text=True, capture_output=True,
                                     stdin=subprocess.DEVNULL, timeout=50)
         else:
-            # Recovery checks include the root-private receipt and current
-            # native target. Missing native authorization fails closed; a
-            # local pointer alone can never validate an undo operation.
+            # Missing native authorization fails closed; a local pointer
+            # alone can never validate an undo operation.
             result = privileged_dhcp(options, action, device, values)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise Refused("the native dhcpcd helper did not answer; inspect its recovery receipt", "unconfirmed") from exc

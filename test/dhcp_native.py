@@ -94,11 +94,12 @@ for changed in ('missing', 'caller', 'target'):
         else: record['target']['index'] = '99999'
         private.write_text(json.dumps(record))
     try:
-        network.run(state, 'restore', dns['undo'], [], check=True)
+        # The preflight reads only the local pointer; dispatch checks the rest.
+        network.run(state, 'restore', dns['undo'], [])
     except network.Refused:
         pass
     else:
-        raise AssertionError('private undo preflight accepted ' + changed)
+        raise AssertionError('private undo accepted ' + changed)
     finally:
         private.write_text(saved)
         private.chmod(0o600)
