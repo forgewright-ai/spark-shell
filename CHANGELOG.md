@@ -10,8 +10,9 @@
   Bluetooth headsets stay with WirePlumber, which takes the call profile
   while a program records.
 - Outputs and inputs are named by their device and their port, such as
-  MB16FC (HDMI / DisplayPort 4), so two screens of one model are told
-  apart. The device's name alone picks a port where only one has it.
+  a screen's model and its HDMI or DisplayPort port, so two screens of
+  one model are told apart. The device's name alone picks a port where
+  only one has it.
 - A volume step up never lowers a level another mixer set above 100.
 - Dummy Output, PipeWire's stand-in when no device is there, shows as no
   output found, in any language.
