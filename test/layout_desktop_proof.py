@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prove terminal minimums with a separate headless Sway and real foot."""
+"""Prove terminal minimums and screens edge to edge with a separate headless Sway and real foot."""
 import json
 import os
 from pathlib import Path
@@ -128,6 +128,57 @@ def main():
                         child.terminate()
                     child.wait(timeout=5)
                 wait_for(lambda: not window("proof-target") and not window("proof-sibling"), "windows closed")
+
+            # the screens, edge to edge on a real sway: off and on, a scale, a place, a drag and an unplug the watcher alone sees
+            def at():
+                return {o["name"]: (o["rect"]["x"], o["rect"]["y"], o["rect"]["width"], o["rect"]["height"])
+                        for o in sway("-t", "get_outputs") if o["active"]}
+
+            def edge_to_edge():   # the top-left at 0,0, none over another, each touching another
+                where = at()
+                rects = list(where.values())
+                assert min(r[0] for r in rects) == 0 and min(r[1] for r in rects) == 0, where
+                for i, a in enumerate(rects):
+                    others = rects[:i] + rects[i + 1:]
+                    assert not any(a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3] for b in others), ("over", where)
+                    assert not others or any((a[0] in (b[0] + b[2], b[0] - a[2]) and a[1] < b[1] + b[3] and b[1] < a[1] + a[3])
+                                             or (a[1] in (b[1] + b[3], b[1] - a[3]) and a[0] < b[0] + b[2] and b[0] < a[0] + a[2]) for b in others), ("apart", where)
+                return where
+
+            def tidy():   # edge_to_edge, for a wait
+                try:
+                    return edge_to_edge()
+                except AssertionError:
+                    return None
+
+            def screen(*words):
+                done = subprocess.run([str(REPO / "spark-shell"), "desktop", "screen", *words], env=env, capture_output=True, text=True, timeout=60)
+                assert done.returncode == 0, (words, done.stdout, done.stderr)
+
+            sway("output", "HEADLESS-1", "scale", "1")
+            sway("create_output"); sway("create_output")
+            sway("output", "HEADLESS-2", "mode", "1920x1080"); sway("output", "HEADLESS-3", "mode", "1024x768")
+            watcher = subprocess.Popen([str(REPO / "spark-shell"), "desktop", "screen", "--watch"], env=env, stdout=log, stderr=log)
+            children.append(watcher)
+            wait_for(lambda: len(at()) == 3 and tidy(), "three screens edge to edge")
+            before = at()
+            screen("HEADLESS-2", "off")
+            assert at()["HEADLESS-3"][0] == before["HEADLESS-2"][0], edge_to_edge()
+            screen("HEADLESS-2", "on")
+            assert at() == before, (at(), before)
+            screen("HEADLESS-1", "scale", "2")
+            assert at()["HEADLESS-2"][0] == 640, edge_to_edge()
+            screen("HEADLESS-1", "scale", "1")
+            screen("HEADLESS-3", "above", "HEADLESS-2")
+            assert at()["HEADLESS-3"][1] + 768 == at()["HEADLESS-2"][1] and at()["HEADLESS-3"][0] == at()["HEADLESS-2"][0], edge_to_edge()
+            screen("HEADLESS-3", "left-of", "HEADLESS-1")
+            assert at()["HEADLESS-3"][0] == 0, edge_to_edge()
+            screen("HEADLESS-1", "position", "5000", "40")
+            edge_to_edge()
+            sway("output", "HEADLESS-1", "unplug")
+            wait_for(lambda: "HEADLESS-1" not in at() and tidy(), "the watcher closing the gap an unplug left")
+            assert watcher.poll() is None, "the watcher ended"
+            print("ok: screens edge to edge on a real sway: off and on, scale, above, left of, a drag, an unplug", flush=True)
         except Exception:
             log.flush()
             print((root / "sway.log").read_text()[-5000:])

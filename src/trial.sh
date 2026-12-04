@@ -3,7 +3,7 @@
 # kept. A timer in a session of its own puts back what was there, whatever ends the dialog or its provider; screens.conf is
 # left alone until then, so a crash or a logout leaves the next login as it was
 # sets: TRIAL_SECONDS
-# reads: REPO STATE_DIR TAB TMP US WM_NAME
+# reads: REPO STATE_DIR TMP US WM_NAME
 TRIAL_SECONDS=15   # before a change nobody kept goes back
 trial_seconds() { case ${SPARK_SHELL_TRIAL_SECONDS:-} in [1-9]|[1-5][0-9]|60) printf '%s' "$SPARK_SHELL_TRIAL_SECONDS" ;; *) printf '%s' "$TRIAL_SECONDS" ;; esac; }   # the variable is the suite's alone
 # the state, one file a session: KEY US VALUES a line, every value checked or a number before it is written
@@ -13,13 +13,8 @@ trial_seconds() { case ${SPARK_SHELL_TRIAL_SECONDS:-} in [1-9]|[1-5][0-9]|60) pr
 #   tried, said what changed, in the compositor's words and as a person reads it
 #   undo        the step that takes it back once kept
 #   back        what the compositor is told to take it back now
-#   was         PORT REF MODE SCALE TURN X Y of each screen on, before
-#   keep        a line for screens.conf: screen REF WORDS SIDE OTHER, or place REF X Y
-trial_file() {   # -> this session's state in the runtime folder; false with none
-    [ -n "${XDG_RUNTIME_DIR:-}" ] || return 1
-    eval "_tfs=\${$(wm_env_name):-}"
-    printf '%s/spark-shell/trial.%s' "$XDG_RUNTIME_DIR" "$(printf '%s' "$_tfs" | cksum | cut -d' ' -f1)"
-}
+# the other screens' places follow from the arrangement (src/screen.sh): they need no line here
+trial_file() { screen_session_file trial; }   # -> this session's state in the runtime folder; false with none
 trial_controls() (   # exact recovery handles remain available after a provider or timer failed
     _trf=$(trial_file) && [ -s "$_trf" ] || { printf null; exit; }
     cp "$_trf" "$TMP/trial.inspect" 2>/dev/null || { printf null; exit; }
@@ -54,23 +49,15 @@ trial_apply() {   # trial_apply PORT KIND VALUE -- under the lock
         *) _tab=$(printf '%s' "$_tar" | cut -f11); : "${_tab:=normal}" ;;
     esac
     _tat=$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n'); _tas=$(trial_words "$2" "$3")
-    { printf '%s\n' "token$US$_tat" "port$US$_tap" "ref$US$_tai" "identity$US$(screen_target_sum "$_tar")" "tried$US$_cmd" "said$US$_tas" "undo$US$2 $_tap $2=$_tab" "back$US$2 $_tab"; trial_was; } > "$TMP/trial"
+    printf '%s\n' "token$US$_tat" "port$US$_tap" "ref$US$_tai" "identity$US$(screen_target_sum "$_tar")" "tried$US$_cmd" "said$US$_tas" "undo$US$2 $_tap $2=$_tab" "back$US$2 $_tab" > "$TMP/trial"
     # the state, then the timer, then the change: cut short anywhere, what was there comes back
     trial_put < "$TMP/trial" 2>/dev/null || refuse "nothing can be noted in $XDG_RUNTIME_DIR, so no change is tried"
     trial_timer_start "$_tat"; printf '%s\n' "pid$US$_tti" >> "$TMP/trial"
     trial_put < "$TMP/trial" || { trial_end; echo 'the display recovery timer could not be recorded; nothing changed'; return 1; }
     screen_send "$_tai" "$_tap" "$_cmd" || { trial_end; refuse "$WM_NAME refused: output $_tap $_cmd"; }
-    SCREEN_TRIED=$TMP/trial.keep; : > "$SCREEN_TRIED"
-    screen_save "$_tai" "$_cmd" || { SCREEN_TRIED=''; trial_restore; return 1; }
-    [ "$2" != transform ] || screen_beside_again "$_tai" || { SCREEN_TRIED=''; trial_restore; return 1; }
-    screen_origin >/dev/null || { SCREEN_TRIED=''; trial_restore; return 1; }
-    SCREEN_TRIED=''
     read_once_end
     trial_in_use "$(screen_find "$_tap")" "$2" "$3" || { trial_restore; echo 'the display did not confirm the requested setting'; return 1; }
-    trial_was | sed "s/^was$US/after$US/" >> "$TMP/trial"
-    cat "$TMP/trial" "$TMP/trial.keep" > "$TMP/trial.complete" && trial_put < "$TMP/trial.complete" || {
-        trial_restore; echo 'the display recovery record could not be completed'; return 1;
-    }
+    screen_arrange "$_tap" || { trial_restore; echo 'the screens could not be placed edge to edge; the trial went back'; return 1; }   # its size changed: the others move, live alone
     layout_refit_soon screen
     jq -cn --arg said "$_tas" --argjson s "$(trial_seconds)" --arg n "$_tap" --arg trial "$_tat" \
         '{said: $said, seconds: $s, keep: {name: "display_keep", arguments: {screen: $n, trial:$trial}}, back: {name: "display_back", arguments: {screen: $n, trial:$trial}}}' > "$TMP/screen.trial"
@@ -93,14 +80,6 @@ trial_words() {   # trial_words KIND VALUE -> 1920x1080 60 Hz, scale 150%, turne
         transform:270) printf 'turned left' ;;
         *) printf 'upright' ;;
     esac
-}
-trial_was() {   # -> a was line a screen on
-    screen_rows | awk -F '\t' -v OFS='\t' '$3 == "on" { print $1, $2, ($4 == "" ? "-" : $4), $5, ($11 == "" ? "normal" : $11), $6, $7 }' \
-        | while IFS="$TAB" read -r _twn _twi _twm _tws _twt _twx _twy; do
-            _twidentity=$(screen_target_sum "$_twn$TAB$_twi")
-            _twi=$(screen_ref "$_twi" "$_twn") || continue
-            printf '%s\n' "was$US$_twn$US$_twi$US$_twm$US$_tws$US$_twt$US$_twx$US$_twy$US$_twidentity"
-        done
 }
 trial_timer_start() {   # trial_timer_start TOKEN -- _tti its pid: its own session, no wire of the provider's held open
     set -- sh "$REPO/spark-shell" desktop --trial "$1" "$(trial_seconds)"
@@ -138,25 +117,7 @@ trial_restore() {   # undo only the fields this trial changed, and only while th
         read_once_end
         trial_in_use "$(screen_find "$_trp")" "$_trkind" "$_trbefore" || { echo 'display recovery could not be verified; the trial record is retained'; return 1; }
     fi
-    # A turn can reposition other screens. Restore just those positions, comparing
-    # each with its recorded post-change position; unrelated mode/scale edits stay.
-    _trfailed=''; _trconflict=''
-    while IFS="$US" read -r _trk _trn _tri _trm _trs _trt _trx _try _tridentity; do
-        [ "$_trk" = was ] || continue
-        _tra=$(awk -F '\037' -v n="$_trn" '$1 == "after" && $2 == n {print $7 "\t" $8}' "$_trf")
-        [ -n "$_tra" ] && [ "$_tra" != "$_trx$TAB$_try" ] || continue
-        read_once_end
-        _trr=$(screen_find "$_trn")
-        [ "$(screen_target_sum "$_trr")" = "$_tridentity" ] || { _trconflict=1; continue; }
-        _trnow=$(printf '%s' "$_trr" | cut -f6,7)
-        [ "$_trnow" != "$_trx$TAB$_try" ] || continue
-        if [ "$_trnow" != "$_tra" ]; then _trconflict=1; continue; fi
-        screen_send "$_tri" "$_trn" "position $_trx $_try" || { _trfailed=1; continue; }
-        read_once_end
-        [ "$(screen_find "$_trn" | cut -f6,7)" = "$_trx$TAB$_try" ] || _trfailed=1
-    done < "$_trf"
-    [ -z "$_trfailed" ] || { echo 'some screen positions changed or could not be restored; the trial record is retained'; return 1; }
-    [ -z "$_trconflict" ] || { trial_conflict 'other screens changed since this trial'; return 1; }
+    screen_arrange || { echo 'the screens could not be placed again; the trial record is retained'; return 1; }   # the others back where the setting before puts them
     trial_end
     layout_refit_soon screen
 }
@@ -165,7 +126,10 @@ trial_write() {   # under the lock: persist only a trial the native compositor s
     read_once_end
     [ "$(screen_target_sum "$(screen_find "$(trial_get port)")")" = "$(trial_get identity)" ] || { echo 'the display target changed; the trial is not kept'; return 1; }
     trial_in_use "$(screen_find "$(trial_get port)")" "${_twtried%% *}" "${_twtried#* }" || { echo 'the display changed since this trial; inspect it before keeping it'; return 1; }
-    screen_trial_save "$_trf" || return 1
+    printf '%s\n' "$(trial_get ref)$US$_twtried" > "$TMP/trial.edits"
+    screen_arrange "$(trial_get port)" || { echo 'the screens could not be placed edge to edge; inspect them before keeping it'; return 1; }
+    cat "$TMP/arranged" >> "$TMP/trial.edits"
+    screen_conf_save "$TMP/trial.edits" || return 1
     trial_end
     login_screens_follow || return 1
     layout_refit_soon screen

@@ -1,5 +1,28 @@
 # Changelog
 
+## v0.179
+
+- Screens sit edge to edge on every change and every plug: one turned
+  off, unplugged, turned or resized leaves no gap, and one that comes
+  back takes its place again. A watcher keeps them so while the desktop
+  runs. Each set of screens keeps its own layout, so a change made while
+  one is unplugged leaves its place for when it is back.
+- A screen alone in its rows keeps its place along them: a laptop
+  centered below a larger screen stays centered. Above and below put a
+  screen right above or below the one named.
+- Each screen has its own brightness: a laptop's through its backlight,
+  the others through DDC/CI, each found by its port. The brightness keys
+  and the bar set the screen in focus, or one that has brightness when
+  it has none; the dialog has a row a screen.
+- A screen can show another's picture, through wl-mirror (now installed
+  with the desktop). It stops when either screen goes and starts again
+  when both are back.
+- The screen page sets the resolution and the refresh rate apart, and
+  has switches for variable refresh rate and HDR where the screen has
+  them.
+- One writer for screens.conf; the older beside lines, the Python
+  fallback for reading screens and the trial's own records are gone.
+
 ## v0.178
 
 - The login screen and the lock share one card: a band with the time,

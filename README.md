@@ -98,6 +98,13 @@ undo conservatively refuses any later display or configuration change.
 An interrupted or timed-out operation may have changed state: inspect it
 before retrying. A failed undo remains available in the CLI journal.
 
+Screens sit edge to edge: one turned off, unplugged or resized leaves no
+gap, and one that comes back takes its place again. Each screen has its
+own brightness, through its backlight or DDC/CI (ddcutil). A screen can
+show another's picture through wl-mirror. Resolution, refresh rate,
+variable refresh rate and HDR are set apart, the last two only where the
+screen has them. `spark-shell desktop screen` lists them.
+
 Providers use MCP 2025-06-18 over stdio. Initialize, then send
 `notifications/initialized` before discovery or calls. Subscriptions are
 owned by their URI and released on unsubscribe or disconnect. Calls have
@@ -241,7 +248,7 @@ unbound. The defaults:
     Super+Ctrl+space goes to the next keyboard layout.
     The volume and mute keys set the sound, and the mic mute key the mic.
     The media keys play, pause, skip and stop what plays.
-    The brightness keys set the screen's brightness.
+    The brightness keys set the brightness of the screen in focus.
     Super+equal puts the keyboard on the bar: arrows move and set, Enter acts.
     Drag a module of the bar to move it, or use Ctrl+Left and Ctrl+Right there.
     Typing exit in the first window also leaves the desktop.
