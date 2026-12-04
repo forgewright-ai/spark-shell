@@ -105,6 +105,12 @@ show another's picture through wl-mirror. Resolution, refresh rate,
 variable refresh rate and HDR are set apart, the last two only where the
 screen has them. `spark-shell desktop screen` lists them.
 
+The sound page lists every output and input a sound card offers, each
+named by its device and its port: a screen's speakers over HDMI or
+DisplayPort, headphones, a laptop's mic. A card plays through one
+profile at a time, so picking a port of another profile switches the
+card, and undo switches it back. Louder and quieter are on the page too.
+
 Providers use MCP 2025-06-18 over stdio. Initialize, then send
 `notifications/initialized` before discovery or calls. Subscriptions are
 owned by their URI and released on unsubscribe or disconnect. Calls have

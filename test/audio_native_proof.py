@@ -2,7 +2,9 @@
 """Manual native audio proof using private PipeWire, D-Bus and policy daemons.
 
 Run on Linux with PipeWire and WirePlumber 0.5 installed. The policy-only
-profile discovers no hardware. No daemon or configuration is left behind.
+profile discovers no hardware, and SPARK_SHELL_PROC hides the machine's ALSA
+cards, so nothing here reaches a real device. No daemon or configuration is
+left behind.
 The optional argument selects a checkout's spark-shell executable.
 """
 import argparse
@@ -21,7 +23,7 @@ args = parser.parse_args()
 program = str(args.program.resolve())
 with tempfile.TemporaryDirectory(prefix='spark-shell-audio-native-') as temp:
     home = Path(temp)
-    for name in ('run', 'config', 'state', 'data', 'cache', 'bin'):
+    for name in ('run', 'config', 'state', 'data', 'cache', 'bin', 'proc'):
         (home / name).mkdir(mode=0o700)
     for name in ('sudo', 'doas'):
         path = home / 'bin' / name
@@ -31,7 +33,7 @@ with tempfile.TemporaryDirectory(prefix='spark-shell-audio-native-') as temp:
                XDG_STATE_HOME=str(home/'state'), XDG_DATA_HOME=str(home/'data'), XDG_CACHE_HOME=str(home/'cache'),
                PATH=str(home/'bin')+':'+os.environ['PATH'], PIPEWIRE_REMOTE='pipewire-0', SPARK_SHELL_NO_APPLY='1',
                PIPEWIRE_CONFIG_DIR='/usr/share/pipewire', WIREPLUMBER_CONFIG_DIR='/usr/share/wireplumber',
-               DBUS_SYSTEM_BUS_ADDRESS='unix:path='+str(home/'no-system-bus'), PULSE_SERVER='unix:'+str(home/'no-pulse'))
+               DBUS_SYSTEM_BUS_ADDRESS='unix:path='+str(home/'no-system-bus'), PULSE_SERVER='unix:'+str(home/'no-pulse'), SPARK_SHELL_PROC=str(home/'proc'))
     for name in ('SWAYSOCK', 'WAYLAND_DISPLAY', 'DISPLAY', 'DBUS_SESSION_BUS_ADDRESS', 'SPARK_SHELL_AUTH_FD', 'PIPEWIRE_CONFIG_NAME', 'PIPEWIRE_CONFIG_PREFIX', 'WIREPLUMBER_CONFIG_NAME'):
         env.pop(name, None)
     children = []
@@ -89,7 +91,7 @@ with tempfile.TemporaryDirectory(prefix='spark-shell-audio-native-') as temp:
         refused=call(undo['name'],undo['arguments'])
         assert refused['isError'],refused
         assert '0.55' in run('wpctl','get-volume','@DEFAULT_AUDIO_SINK@')
-        if args.spark:
+        if args.spark:   # while the fixture plays at 55%: the steps below leave none
             env.update(PATH=str(args.spark.resolve().parent)+':'+env['PATH'], SPARK_HISTORY='off',
                        SPARK_MEMORY='off', SPARK_KNOWLEDGE='off', SPARK_FORGE='off')
             run(program,'want','Set output volume to 35 percent, then mute the output sound.')
@@ -98,7 +100,53 @@ with tempfile.TemporaryDirectory(prefix='spark-shell-audio-native-') as temp:
             run(program,'panel','undo','all')
             restored=run('wpctl','get-volume','@DEFAULT_AUDIO_SINK@')
             assert '0.55' in restored and '[MUTED]' not in restored, restored
-        print(json.dumps({'private_runtime':True,'hardware_monitoring':False,'initial':before,'cli_level':45,'mcp_level':30,'verified_undo':45,'external_level_preserved':55,'local_planner_execution_and_undo':bool(args.spark),'result':'passed'}))
+        # the page's steps, as the volume keys take them
+        page=run(program,'panel','out')
+        assert 'out        louder\tout adjust 5' in page and 'out        quieter\tout adjust -5' in page, page
+        assert run(program,'panel','out','adjust','5').strip()=='out at 60%'
+        # a level another mixer set above 100: a step up keeps it, a step down lowers it
+        run('wpctl','set-volume','@DEFAULT_AUDIO_SINK@','1.2')
+        run(program,'bar','volume','up')
+        assert '1.20' in run('wpctl','get-volume','@DEFAULT_AUDIO_SINK@')
+        run(program,'bar','volume','down')
+        assert '1.15' in run('wpctl','get-volume','@DEFAULT_AUDIO_SINK@')
+        # a second output: picked from the list by the row's own tool, and taken back by its receipt
+        run('pw-cli','create-node','adapter','{ factory.name=support.null-audio-sink node.name=arc-phones node.description="Arc Phones" media.class=Audio/Sink object.linger=true audio.position=[ FL FR ] }')
+        end=time.monotonic()+10
+        while 'Arc Phones' not in run(program,'panel','out') and time.monotonic()<end:
+            time.sleep(.1)
+        row=next(line for line in run(program,'panel','out').splitlines() if line.startswith('○') and 'Arc Phones' in line)
+        picked=call('out_use',{'name':row.split('\tout use ')[1]})
+        assert not picked['isError'], picked
+        assert '* ' in next(line for line in run('wpctl','status').splitlines() if 'Arc Phones' in line), run('wpctl','status')
+        back=call(picked['structuredContent']['undo']['name'],picked['structuredContent']['undo']['arguments'])
+        assert not back['isError'], back
+        assert '* ' in next(line for line in run('wpctl','status').splitlines() if 'Arc Fixture' in line), run('wpctl','status')
+        # what records: a stream on the mic shows on its page while it runs
+        run('pw-cli','create-node','adapter','{ factory.name=support.null-audio-sink node.name=arc-mic node.description="Arc Mic" media.class=Audio/Source/Virtual object.linger=true audio.position=[ FL FR ] }')
+        end=time.monotonic()+10
+        while 'Arc Mic' not in run(program,'panel','mic') and time.monotonic()<end:
+            time.sleep(.1)
+        recorder=start(['pw-record','--target','arc-mic','/dev/null'])
+        end=time.monotonic()+10
+        while 'recording' not in run(program,'panel','mic') and time.monotonic()<end:
+            time.sleep(.1)
+        assert 'recording' in run(program,'panel','mic'), run(program,'panel','mic')
+        recorder.terminate(); recorder.wait(timeout=5)
+        # unplugged: the default goes to what is left, and with nothing left, Dummy Output is no device to pick
+        ids={o['info']['props'].get('node.name'):o['id'] for o in json.loads(run('pw-dump')) if o.get('type')=='PipeWire:Interface:Node'}
+        run('pw-cli','destroy',str(ids['arc-fixture']))
+        end=time.monotonic()+10
+        while 'Arc Fixture' in run(program,'panel','out') and time.monotonic()<end:
+            time.sleep(.1)
+        assert run(program,'panel','out').splitlines()[0].startswith('out        Arc Phones'), run(program,'panel','out')
+        run('pw-cli','destroy',str(ids['arc-phones']))
+        end=time.monotonic()+10
+        while 'Arc Phones' in run(program,'panel','out') and time.monotonic()<end:
+            time.sleep(.1)
+        assert run(program,'panel','out').splitlines()==['out        nothing found','  out        no output found\tout show'], run(program,'panel','out')
+        assert subprocess.run([program,'bar','volume','up'],env=env,capture_output=True,timeout=20).returncode!=0
+        print(json.dumps({'private_runtime':True,'hardware_monitoring':False,'initial':before,'cli_level':45,'mcp_level':30,'verified_undo':45,'external_level_preserved':55,'page_steps':True,'above_100_kept':True,'output_picked_and_undone':True,'recording_seen':True,'unplug_and_dummy':True,'local_planner_execution_and_undo':bool(args.spark),'result':'passed'}))
     except BaseException:
         for log in logs:
             log.flush(); log.seek(0)

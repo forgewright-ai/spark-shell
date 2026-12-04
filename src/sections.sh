@@ -193,12 +193,15 @@ panel_rows_sound() {   # panel_rows_sound out|mic -- the devices, the one in use
         snd_devices "$1" | while IFS="$TAB" read -r n d; do if [ "$d" = 1 ]; then printf '%s\t%s\tshow\n' "$PANEL_DOT" "$n"; else printf '%s\t%s\tshow\n' "$PANEL_RING" "$n"; fi; done
         printf -- '-\t%s\tshow\t||||own-file\n' "$(al_theirs_said "$_tf")"
     else
-        snd_choices "$1" | while IFS="$TAB" read -r n d ref; do if [ "$d" = 1 ]; then printf '%s\t%s\tshow\n' "$PANEL_DOT" "$n"; else printf '%s\t%s\tuse %s\n' "$PANEL_RING" "$n" "$ref"; fi; done
+        snd_choices "$1" > "$TMP/snd.rows" || :
+        [ -s "$TMP/snd.rows" ] || { if [ "$1" = out ]; then printf -- '-\tno output found\tshow\t||||none\n'; else printf -- '-\tno microphone found\tshow\t||||none\n'; fi; }
+        while IFS="$TAB" read -r n d ref; do if [ "$d" = 1 ]; then printf '%s\t%s\tshow\n' "$PANEL_DOT" "$n"; else printf '%s\t%s\tuse %s\n' "$PANEL_RING" "$n" "$ref"; fi; done < "$TMP/snd.rows"
     fi
     [ "$1" != out ] || snd_bt_silent | while IFS= read -r n; do printf -- '%s\t%s is connected and gives no sound: disconnect it and connect it again\tshow\n' "$PANEL_WARN" "$n"; done
     if [ "$1" = out ]; then _o=$(snd_out); _m=$(printf '%s\n' "$_o" | sed -n 3p); _lv=$(printf '%s\n' "$_o" | sed -n 2p)
     else _o=$(snd_mic); _m=$(printf '%s\n' "$_o" | sed -n 3p); _lv=$(printf '%s\n' "$_o" | sed -n 4p); fi
-    [ "$_lv" = - ] || [ -z "$_lv" ] || { if [ "$_m" = 1 ]; then printf -- '-\tunmute\tunmute\n'; else printf -- '-\tmute\tmute\n'; fi; }
+    [ "$_lv" = - ] || [ -z "$_lv" ] || { if [ "$_m" = 1 ]; then printf -- '-\tunmute\tunmute\n'; else printf -- '-\tmute\tmute\n'; fi
+        [ "${2:-}" != full ] || printf -- '-\tlouder\tadjust 5\n-\tquieter\tadjust -5\n'; }   # the volume keys' steps, on the page: a keyboard with no volume keys has them too
 }
 panel_rows_bat() {   # the charge and its state, the time left, then health, cycles and power on Linux
     if [ "$OS" = Darwin ]; then
