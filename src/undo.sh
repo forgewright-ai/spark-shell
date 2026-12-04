@@ -18,10 +18,8 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
         layout:save) _n=$(layout_name_of "$_arg"); [ -z "$_n" ] || [ -e "$LAYOUTS_DIR/$_n" ] || printf 'delete %s\t%s deleted again\n' "$_n" "$_n" ;;
         layout:delete) [ ! -f "$LAYOUTS_DIR/$_arg" ] || printf 'restore %s\t%s is back\n' "$_arg" "$_arg" ;;
         layout:rename) _n=$(layout_name_of "${_arg#* to=}"); [ -z "$_n" ] || printf 'rename %s to=%s\t%s has its name again\n' "$_n" "${_arg%% *}" "${_arg%% *}" ;;
-        display:touch) _tcd=${_arg%% *}; _tcr=$(touch_mapped "$_tcd")   # back on its screen before, or automatic; none for a screen off or unplugged now
-            _tcn=$(touch_devices | awk -F '\t' -v d="$_tcd" '$1 == d { print $2; exit }'); [ -n "$_tcn" ] || return 0
-            if [ -z "$_tcr" ]; then printf 'touch %s screen=auto\t%s automatic\n' "$_tcd" "$_tcn"
-            else _tcp=$(touch_port "$_tcr" on); [ -z "$_tcp" ] || printf 'touch %s screen=%s\t%s on %s\n' "$_tcd" "$_tcp" "$_tcn" "$_tcp"; fi ;;
+        display:touch) _tcd=${_arg%% *}; [ -z "$(touch_mapped "$_tcd")" ] || return 0   # back to automatic; from a screen, the step's receipt takes it back (none for one off or unplugged)
+            _tcn=$(touch_devices | awk -F '\t' -v d="$_tcd" '$1 == d { print $2; exit }'); [ -z "$_tcn" ] || printf 'touch %s screen=auto\t%s automatic\n' "$_tcd" "$_tcn" ;;
         clock:format) printf 'format %s\tclock format restored\n' "$(time_pref CLOCK_FORMAT 24)" ;;
         clock:week) printf 'week %s\tfirst weekday restored\n' "$(time_pref WEEK_START sunday)" ;;
         clock:zone) _z=$(time_zone); time_zone_valid "$_z" && printf 'zone %s\ttime zone restored\n' "$_z" ;;

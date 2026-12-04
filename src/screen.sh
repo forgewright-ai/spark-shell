@@ -506,6 +506,7 @@ screen_restore() (   # TOKEN -- preserve every later display edit, including con
         enable:1) layout_screen "$_drp" on ;;
         disable:1) layout_screen "$_drp" off ;;
         vrr:2|hdr:2|mirror:2) layout_screen "$_drp" "$@" ;;
+        touch:2) layout_touch "$2" "$_drp" ;;   # a touchscreen or pen back on the screen it was on
         *) echo 'invalid display recovery record'; exit 1 ;;
     esac
 )

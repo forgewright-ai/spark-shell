@@ -415,7 +415,8 @@ touch_words() {   # touch_words ID -> where it is: on a screen, on one unplugged
     else _twp=$(touch_port "$_twr")
         if [ -n "$_twp" ]; then echo "on $_twp, which is off: no touch till it is on"; else echo "on $_twr, unplugged: off till it is back"; fi; fi
 }
-layout_touch() (   # layout_touch [DEVICE SCREEN|auto] -- each touchscreen and pen and its screen, or one put on a screen. DEVICE its id, or its name where one has it
+layout_touch() { if [ "$#" = 0 ]; then layout_touch_now; else display_locked layout_touch_now "$@"; fi; }   # a change under the display's lock, as a screen's; the list takes none
+layout_touch_now() (   # layout_touch [DEVICE SCREEN|auto] -- each touchscreen and pen and its screen, or one put on a screen. DEVICE its id, or its name where one has it
     [ "$OS" != Darwin ] || refuse "not on macOS, which maps its own touch"
     wm_up || refuse "maps the desktop's touchscreens: run it inside it"
     command -v jq >/dev/null 2>&1 || refuse "jq is not installed, and it reads the devices (spark-shell on)"
@@ -439,13 +440,24 @@ layout_touch() (   # layout_touch [DEVICE SCREEN|auto] -- each touchscreen and p
         _tref=$(screen_ref "$(printf '%s' "$_r" | cut -f2)" "$_tp") || refuse "that screen has no name $WM_NAME can be told"
         _tsend=$_tref; _said="$_tn on $_tp"
     fi
+    trial_settle || exit 1
     [ "$(touch_devices | awk -F '\t' -v d="$_ti" '$1 == d')" = "$_tr" ] || refuse 'the device changed before apply; inspect it again'
+    _tkr=$(touch_mapped "$_ti"); _tkp=''; [ -z "$_tkr" ] || _tkp=$(touch_port "$_tkr" on); _tkt=''
+    if [ -n "$_tkp" ]; then   # on a screen now: the way back is a receipt that names that screen, refused once another is on its port (as a screen's own steps)
+        _tkt=$(receipt_begin display "$(jq -cn --arg port "$_tkp" --arg identity "$(screen_find "$_tkp" | cut -f2)" '{port:$port,identity:$identity}')" "$(jq -cn --arg command "touch $_ti" '{command:$command}')" '{}') \
+            || refuse 'display recovery record could not be written; nothing changed'
+    fi
     printf 'unconfirmed\n' > "$TMP/action.status"
     wm_input "\"$_ti\"" map_to_output "\"$_tsend\"" >/dev/null 2>&1 || refuse "$WM_NAME refused to map $_tn"
     printf '%s\n' "$_ti${US}touch ${_tref:-auto}" > "$TMP/touch.edits"
     screen_conf_save "$TMP/touch.edits" || exit 1
     [ "$(touch_mapped "$_ti")" = "$_tref" ] || refuse 'the mapping could not be confirmed in screens.conf'
     login_screens_follow || exit 1
+    if [ -n "$_tkt" ]; then
+        _tkg=$(screen_guard) || refuse 'display readback failed; the result is unconfirmed'
+        receipt_finish "$_tkt" "$(jq -cn --arg guard "$_tkg" '{guard:$guard}')" || refuse 'display changed, but its recovery record is unconfirmed'
+        tool_call_json display_restore "$_tkt" > "$TMP/screen.undo"
+    fi
     echo "$_said"
 )
 

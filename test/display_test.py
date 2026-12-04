@@ -1017,9 +1017,17 @@ class Display(unittest.TestCase):
             row = next(r for r in p.rows()["rows"] if r["id"] == "display:touch:" + self.TOUCH)
             self.assertEqual(row["step"]["at"], 1)
             got = self.tried(p, "display_touch", device=self.TOUCH, screen="HDMI-A-1")
-            self.assertEqual(got["undo"]["arguments"], {"device": self.TOUCH, "screen": "DP-3"}, "the undo puts it on the screen before")
+            self.assertEqual(got["undo"]["name"], "display_restore", "from a screen, a receipt that names it")
             self.tried(p, got["undo"]["name"], **got["undo"]["arguments"])
-            self.assertEqual(self.mapped(), ['input "%s" map_to_output "Example MB16FC 1"' % self.TOUCH])
+            self.assertEqual(self.mapped(), ['input "%s" map_to_output "Example MB16FC 1"' % self.TOUCH], "the undo puts it on the screen before")
+            undo = self.tried(p, "display_touch", device=self.TOUCH, screen="HDMI-A-1")["undo"]
+            self.put(screen("DP-3", "Example", "Other", "9", size=(1920, 1200, 60000), transform="90"),
+                     screen("HDMI-A-1", "Example", "T24i-30", "2", x=1200, more=((1280, 720, 60000), (1920, 1080, 59940), (2560, 1440, 59951))))
+            self.assertTrue(p.call(undo["name"], **undo["arguments"]).get("isError", True), "another monitor on that port: no undo onto it")
+            self.assertEqual(self.mapped(), ['input "%s" map_to_output "Example T24i-30 2"' % self.TOUCH])
+            self.put(screen("DP-3", "Example", "MB16FC", "1", size=(1920, 1200, 60000), transform="90"),
+                     screen("HDMI-A-1", "Example", "T24i-30", "2", x=1200, more=((1280, 720, 60000), (1920, 1080, 59940), (2560, 1440, 59951))))
+            self.tried(p, "display_touch", device=self.TOUCH, screen="DP-3")
             before = self.calls()
             for device, where in ((self.TOUCH, "DP-9"), (self.TOUCH, "DP-3;exec x"), ("1:2:Twin", "DP-3"), ('7:8:a"b', "DP-3"), ("9:9:Nope", "DP-3"), (self.TOUCH + " x", "DP-3"),
                                   ("ELAN Touchscreen", "DP-3"), ("Pad", "DP-3")):   # by its id alone: a name is the device's own words
@@ -1044,7 +1052,11 @@ class Display(unittest.TestCase):
                              "a name over 12 bytes goes by its port")
             undo = self.tried(p, "display_touch", device=self.TOUCH, screen="eDP-1")["undo"]
             self.tried(p, undo["name"], **undo["arguments"])
-        self.assertEqual(self.conf(), before, "a change and its undo leave the file as it was")
+            self.assertEqual(self.conf(), before, "a change and its undo leave the file as it was")
+            self.assertIn("trial", self.tried(p, "display_scale", screen="DP-1", scale="2"))
+            got = p.call("display_touch", device=self.TOUCH, screen="DP-1")
+            self.assertTrue(got.get("isError", True) and "trial is pending" in json.dumps(got), got)
+            self.tried(p, "display_back", screen="DP-1")
 
     def test_the_terminal_panel_says_each_touchscreen_and_undo_puts_it_back(self):
         self.inputs((self.TOUCH, "ELAN Touchscreen", "touch"))
