@@ -241,11 +241,11 @@ idle_restart() {
     wm_exec "$(idle_exec)" >/dev/null 2>&1 || :
 }
 idle_words() { if [ "$1" = 0 ]; then echo never; elif [ "$1" = 1 ]; then echo "after 1 minute"; else echo "after $1 minutes"; fi; }   # idle_words MINUTES
-layout_display() {   # layout_display [idle|lock N | saver [NAME] | brightness N|up|down]
+layout_display() {   # layout_display [idle|lock N | saver [NAME] | brightness N|up|down [NAME]]
     case ${1:-} in
         '') _sv=''; [ "$DISPLAY_SAVER" = clock ] || _sv=" $PANEL_SEP $DISPLAY_SAVER screensaver"
             echo "idle screen $(idle_words "$DISPLAY_IDLE")$_sv $PANEL_SEP lock $(idle_words "$DISPLAY_LOCK")"
-            [ "$OS" = Darwin ] || { _b=$(light_get); [ -z "$_b" ] || echo "brightness ${_b%% *}%"; } ;;
+            [ "$OS" = Darwin ] || if wm_session; then light_levels | jq -r 'to_entries[] | "brightness \(.key) \(.value)%"'; else _b=$(light_get); [ -z "$_b" ] || echo "brightness $_b%"; fi ;;
         idle|lock) _k=DISPLAY_IDLE; [ "$1" = idle ] || _k=DISPLAY_LOCK
             case ${2:-} in 0|[1-9]|[1-9][0-9]|[1-9][0-9][0-9]) ;; never) set -- "$1" 0 ;; *) refuse "display $1 takes minutes, 0 to 999 (0: never)" ;; esac
             [ "$DESKTOP" = sway ] || refuse "DESKTOP=$DESKTOP -- spark-shell on desktop first"
@@ -258,8 +258,8 @@ layout_display() {   # layout_display [idle|lock N | saver [NAME] | brightness N
             [ "$DESKTOP" = sway ] || refuse "DESKTOP=$DESKTOP -- spark-shell on desktop first"
             config_set DISPLAY_SAVER "$2" >/dev/null; DISPLAY_SAVER=$2; export DISPLAY_SAVER   # the idle window reads it at start: nothing to restart
             echo "idle screen shows $(saver_words "$2")" ;;
-        brightness) light_set "${2:-}" ;;
-        *) refuse "display takes idle N, lock N, saver NAME or brightness N|up|down" ;;
+        brightness) light_set "${2:-}" "${3:-}" ;;
+        *) refuse "display takes idle N, lock N, saver NAME or brightness N|up|down [NAME]" ;;
     esac
 }
 
@@ -409,89 +409,91 @@ screen_x11_main() {
     xrandr --output "$_xp" --primary >/dev/null 2>&1 || return 1
     xrandr --listmonitors 2>/dev/null | grep -qF " +*$_xp "
 }
-# X11 has nothing left of or above 0: a window there takes no click
-screen_origin() {   # -> the screens moved, one line each
-    screen_rows | awk -F '\t' '$3 == "on"' > "$TMP/origin"
-    _sox=$(awk -F '\t' 'NR == 1 || $6 + 0 < m { m = $6 + 0 } END { print m + 0 }' "$TMP/origin")
-    _soy=$(awk -F '\t' 'NR == 1 || $7 + 0 < m { m = $7 + 0 } END { print m + 0 }' "$TMP/origin")
-    [ "$_sox" -lt 0 ] || [ "$_soy" -lt 0 ] || return 0
-    [ "$_sox" -lt 0 ] || _sox=0; [ "$_soy" -lt 0 ] || _soy=0
-    while IFS="$TAB" read -r _son _soi _ _ _ _sx _sy _; do
-        _snx=$((_sx - _sox)); _sny=$((_sy - _soy))
-        read_once_end
-        [ "$(screen_find "$_son" | cut -f2)" = "$_soi" ] || return 1
-        _soi=$(screen_ref "$_soi" "$_son") && screen_send "$_soi" "$_son" "position $_snx $_sny" || return 1
-        read_once_end
-        screen_confirm "$_son" "position $_snx $_sny" || return 1
-        screen_place_save "$_soi" "$_snx" "$_sny" || return 1
-        echo "$_son at $_snx,$_sny"
-    done < "$TMP/origin"
-}
-layout_screen() { display_locked screen_operation "$@"; }
-layout_screen_now() {   # layout_screen [NAME [scale N | mode WxH | transform normal|90|180|270 | on | off | left-of|right-of|above|below OTHER]]
+layout_screen() { case ${1:-} in ''|--*) layout_screen_now "$@" ;; *) display_locked screen_operation "$@" ;; esac; }   # a change under the display's lock; the list and the watcher take none
+layout_screen_now() {   # layout_screen [NAME [scale N | mode WxH[@RHz] | transform normal|90|180|270 | on | off | main | vrr on|off | hdr on|off | mirror OTHER|none | position X Y | left-of|right-of|above|below OTHER]]
     [ "$OS" != Darwin ] || refuse "not on macOS, which has its own display settings"
     wm_up || refuse "changes the desktop's screens: run it inside it"
-    if [ "${1:-}" = --ensure-visible ]; then
-        if [ "$(screens_json | jq '[.[] | select(.active)] | length')" = 0 ]; then
-            _first=$(screens_json | jq -r '.[0].name // empty')
-            [ -z "$_first" ] || layout_screen "$_first" on || return 1
-        fi
-        screen_origin >/dev/null
-        return $?
-    fi
-    if [ "${1:-}" = --x11-main ]; then screen_x11_main; return $?; fi
-    if [ -z "${1:-}" ]; then
-        screen_rows | while IFS="$TAB" read -r n id on m sc x y w h _mo tr; do
-            _tw=''; [ "${tr:-normal}" = normal ] || _tw="  turned $tr"
-            if [ "$on" = on ]; then echo "$n  ${id:-a screen}  $m  scale $sc  at $x,$y$_tw"; else echo "$n  ${id:-a screen}  off"; fi
-        done; return 0
-    fi
+    command -v jq >/dev/null 2>&1 || refuse "jq is not installed, and it reads the screens (spark-shell on)"
+    case ${1:-} in
+        --watch) screen_watch; return ;;
+        --ensure-visible) screen_settle; return ;;   # once: one on, all arranged, the mirrors running
+        --x11-main) screen_x11_main; return ;;
+        '') screen_rows | while IFS="$TAB" read -r n id on m sc x y w h _mo tr _; do
+                _tw=''; [ "${tr:-normal}" = normal ] || _tw="  turned $tr"
+                _mw=$(screen_mirror_of "$n"); [ -z "$_mw" ] || _mw="  shows $_mw"
+                if [ "$on" = on ]; then echo "$n  ${id:-a screen}  $m  scale $sc  at $x,$y$_tw$_mw"; else echo "$n  ${id:-a screen}  off"; fi
+            done; return 0 ;;
+    esac
     _r=$(screen_find "$1"); [ -n "$_r" ] || refuse "no screen named $1 (spark-shell desktop screen lists them)"
-    _n=$(printf '%s' "$_r" | cut -f1); _kind=${2:-}   # kept: a place replaces $2
+    _n=$(printf '%s' "$_r" | cut -f1)
     _id=$(screen_ref "$(printf '%s' "$_r" | cut -f2)" "$_n") || refuse "that screen has no name $WM_NAME can be told"
-    [ -n "${SCREEN_TRIED:-}" ] || trial_settle || return 1
+    trial_settle || return 1
     read_once_end
     [ "$(screen_find "$_n" | cut -f1,2)" = "$(printf '%s' "$_r" | cut -f1,2)" ] || refuse 'the screen changed before apply; inspect it again'
+    _on=$(printf '%s' "$_r" | cut -f3); _cmd=''; _edit=''; _at=''; _o=''
     case ${2:-} in
         scale|mode|transform) screen_setting "$_n" "$2" "${3:-}" ;;
-        main) [ "$(printf '%s' "$_r" | cut -f3)" = on ] || refuse "$_n is off: a screen off is no main one"
+        main) [ "$_on" = on ] || refuse "$_n is off: a screen off is no main one"
             printf 'unconfirmed\n' > "$TMP/action.status"
-            screen_main_save "$_id" || return 1
+            printf '%s\n' "main$US$_id" > "$TMP/screen.edits"
+            screen_conf_save "$TMP/screen.edits" || return 1
             wm_workspace 1 output "\"$_id\"" >/dev/null 2>&1 || :   # sway's now too, for a new workspace 1
             login_screens_follow || return 1
             screen_x11_main || return 1
             echo "$_n is the main screen: workspace 1 and the login screen go to it from the next start"; return 0 ;;
         on) _cmd=enable; _said="$_n on" ;;
         off) [ "$(screen_rows | awk -F '\t' '$3 == "on"' | grep -c .)" -gt 1 ] || refuse "$_n is the only screen on: it stays on"
-            _cmd=disable; _said="$_n off" ;;
+            _cmd=disable; _said="$_n off"
+            [ "$_on" != on ] || _edit="$_id${US}position $(printf '%s' "$_r" | cut -f6,7 | tr '\t' ' ')" ;;   # its place, kept for when it comes back
+        vrr|hdr) case ${3:-} in on|off) ;; *) refuse "$2 takes on or off" ;; esac
+            _f=13; _w=HDR; [ "$2" = hdr ] || { _f=12; _w='variable refresh rate'; }
+            [ -n "$(printf '%s' "$_r" | cut -f$_f)" ] || refuse "$_n has no $_w"
+            _cmd="$2 $3"; [ "$2" = hdr ] || _cmd="adaptive_sync $3"; _said="$_n $_w $3" ;;
+        mirror) [ "$_on" = on ] || refuse "$_n is off: turn it on to mirror another screen"
+            case ${3:-} in
+                none) _edit="$_id${US}mirror none"; _said="$_n shows its own picture" ;;
+                *) command -v wl-mirror >/dev/null 2>&1 || refuse "mirroring needs wl-mirror (spark-shell on desktop installs it)"
+                    _o=$(screen_find "${3:-}"); [ -n "$_o" ] || refuse "no screen named ${3:-} (spark-shell desktop screen lists them)"
+                    [ "$(printf '%s' "$_o" | cut -f1)" != "$_n" ] || refuse "a screen does not mirror itself"
+                    [ "$(printf '%s' "$_o" | cut -f3)" = on ] || refuse "the other screen is off"
+                    [ -z "$(screen_mirror_of "$(printf '%s' "$_o" | cut -f1)")" ] || refuse "$(printf '%s' "$_o" | cut -f1) shows another screen already"
+                    _oi=$(screen_ref "$(printf '%s' "$_o" | cut -f2)" "$(printf '%s' "$_o" | cut -f1)") || refuse "that screen has no name $WM_NAME can be told"
+                    _edit="$_id${US}mirror $_oi"; _said="$_n shows $(printf '%s' "$_o" | cut -f1)" ;;
+            esac ;;
         position) printf '%s\n' "${3:-}" "${4:-}" | awk 'BEGIN {ok=1} !/^-?[0-9]+$/ || $0 < -65535 || $0 > 65535 {ok=0} END {exit !ok}' || refuse "position takes two whole coordinates, -65535 to 65535"
-            _cmd="position $3 $4"; _said="$_n at $3,$4" ;;
+            [ "$_on" = on ] || refuse "$_n is off: a screen off has no place"
+            _at="$3 $4"; _said="$_n at" ;;
         left-of|right-of|above|below)
+            [ "$_on" = on ] || refuse "$_n is off: a screen off has no place"
             _o=$(screen_find "${3:-}"); [ -n "$_o" ] || refuse "no screen named ${3:-} (spark-shell desktop screen lists them)"
             [ "$(printf '%s' "$_o" | cut -f3)" = on ] || refuse "the other screen is off"
             [ "$(printf '%s' "$_o" | cut -f1)" != "$_n" ] || refuse "a screen is not placed beside itself"
             # shellcheck disable=SC2046   # six numbers, split on purpose
             set -- "$2" $(printf '%s' "$_o" | cut -f6-9) $(printf '%s' "$_r" | cut -f8-9)   # SIDE OX OY OW OH W H
-            case $1 in left-of) _x=$(($2 - $6)); _y=$3 ;; right-of) _x=$(($2 + $4)); _y=$3 ;; above) _x=$2; _y=$(($3 - $7)) ;; *) _x=$2; _y=$(($3 + $5)) ;; esac
-            _cmd="position $_x $_y"; _said="$_n $1 $(printf '%s' "$_o" | cut -f1)" ;;
-        *) refuse "screen NAME takes scale N, mode WxH, transform normal|90|180|270, on, off, main, or left-of, right-of, above or below another screen" ;;
+            case $1 in left-of) _x=$2; _y=$3 ;; right-of) _x=$(($2 + $4)); _y=$3 ;; above) _x=$2; _y=$(($3 - $7)) ;; *) _x=$2; _y=$(($3 + $5)) ;; esac   # left of it: its place, the other pushed on
+            _at="$_x $_y"; _said="$_n $1 $(printf '%s' "$_o" | cut -f1)" ;;
+        *) refuse "screen NAME takes scale N, mode WxH, transform normal|90|180|270, on, off, main, vrr on|off, hdr on|off, mirror OTHER|none, position X Y, or left-of, right-of, above or below another screen" ;;
     esac
     read_once_end
     [ "$(screen_find "$_n" | cut -f1,2)" = "$(printf '%s' "$_r" | cut -f1,2)" ] || refuse 'the screen changed before apply; inspect it again'
-    case $_kind in left-of|right-of|above|below)
-        [ "$(screen_find "$(printf '%s' "$_o" | cut -f1)")" = "$_o" ] || refuse 'the other screen changed before apply; inspect it again' ;;
-    esac
-    screen_send "$_id" "$_n" "$_cmd" || refuse "$WM_NAME refused: output $_n $_cmd"
-    read_once_end
-    screen_confirm "$_n" "$_cmd" || refuse 'the requested display setting could not be verified; inspect the screen before retrying'
-    case $_kind in left-of|right-of|above|below) _oi=$(screen_ref "$(printf '%s' "$_o" | cut -f2)" "$(printf '%s' "$_o" | cut -f1)") || _oi=''; screen_save "$_id" "$_cmd" "$_kind" "$_oi" ;;
-        *) screen_save "$_id" "$_cmd" ;; esac || return 1
-    [ "$_kind" != transform ] || screen_beside_again "$_id" || return 1   # its width changed: the screens beside it move
-    screen_origin > "$TMP/origin.said" || { cat "$TMP/origin.said"; return 1; }
-    [ -n "${SCREEN_TRIED:-}" ] || login_screens_follow || return 1
+    [ -z "$_o" ] || [ "$(screen_find "$(printf '%s' "$_o" | cut -f1)")" = "$_o" ] || refuse 'the other screen changed before apply; inspect it again'
+    screen_conf_adopt || :
+    printf 'unconfirmed\n' > "$TMP/action.status"
+    if [ -n "$_cmd" ]; then
+        screen_send "$_id" "$_n" "$_cmd" || refuse "$WM_NAME refused: output $_n $_cmd"
+        read_once_end
+        screen_confirm "$_n" "$_cmd" || refuse 'the requested display setting could not be verified; inspect the screen before retrying'
+    fi
+    { [ -z "$_cmd" ] || printf '%s\n' "$_id$US$_cmd"; [ -z "$_edit" ] || printf '%s\n' "$_edit"; } > "$TMP/screen.edits"
+    [ ! -s "$TMP/screen.edits" ] || screen_conf_save "$TMP/screen.edits" || return 1   # the setting kept as it is live, before the others move
+    # shellcheck disable=SC2086   # X Y, split on purpose
+    screen_arrange "$_n" $_at || refuse 'the screens could not be placed edge to edge; inspect them before retrying'
+    screen_conf_save "$TMP/arranged" || return 1   # each screen's place, and this set's layout: a set of screens gets its own back
+    screen_mirrors || :   # on, off or mirrored: each wl-mirror follows
+    login_screens_follow || return 1
     layout_refit_soon
+    [ "$_said" != "$_n at" ] || _said="$_n at $(awk -F '\t' -v n="$_n" '$1 == n { print $3 "," $4 }' "$TMP/arrange")"
     echo "$_said"
-    [ ! -s "$TMP/origin.said" ] || echo "every screen moved by the same amount, so none sits left of or above 0 (X11 apps take clicks there)"
 }
 
 # Notifications, storage and power

@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # Screens: each by its make, model and serial (its place on any port), in screens.conf
-# sets: SCREENS_CONF SCREEN_CALLED_JQ SCREEN_ID_CHARS SCREEN_MAIN_MARK SCREEN_PAGE_JQ
-# reads: BAR_DEV BAR_SYS STATE_DIR CONFIG_DIR OS PANEL_SEP REPO SAVER_NAMES SAVER_OWN TAB THUMB_DIR TMP US
+# sets: SCREENS_CONF SCREEN_CALLED_JQ SCREEN_ARRANGE_JQ SCREEN_ID_CHARS SCREEN_MAIN_MARK SCREEN_PAGE_JQ
+# reads: BAR_DEV BAR_SYS STATE_DIR CONFIG_DIR OS PANEL_SEP SAVER_NAMES SAVER_OWN TAB THUMB_DIR TMP US
 SCREENS_CONF=$CONFIG_DIR/screens.conf
 # a monitor says its own make, model and serial: a quote, a $( ) or a ; in one would be read by the compositor's config and
 # by the sh it starts. An id with any other character is never written and never sent: the screen goes by its port
@@ -17,13 +17,7 @@ screen_ref() {   # screen_ref ID PORT -> the word a screen's lines go by: its id
     elif screen_port_ok "$2"; then printf '%s' "$2"
     else return 1; fi
 }
-screen_send() {   # REF PORT WORDS -- a trial records positional intent before the native write
-    if [ -n "${SCREEN_TRIED:-}" ]; then
-        case $3 in position\ *) trial_record_move "$2" "$3" || return 1 ;; esac
-    fi
-    printf unconfirmed > "$TMP/action.status" || return 1
-    wm_output "\"$1\"" "$3" >/dev/null 2>&1 || { screen_port_ok "$2" && wm_output "$2" "$3" >/dev/null 2>&1; }
-}
+screen_send() { printf unconfirmed > "$TMP/action.status" || return 1; wm_output "\"$1\"" "$3" >/dev/null 2>&1 || { screen_port_ok "$2" && wm_output "$2" "$3" >/dev/null 2>&1; }; }   # screen_send REF PORT WORDS
 screen_scale_valid() { [ "${#1}" -le 16 ] && printf '%s\n' "$1" | awk '/^[0-9]+([.][0-9]+)?$/ && $0 + 0 > 0 {ok=1} END {exit !ok}'; }
 screen_setting() {   # screen_setting PORT scale|mode|transform VALUE -- _cmd what the compositor is told, _said the receipt; refused when that screen cannot
     case $2 in
@@ -37,7 +31,7 @@ screen_setting() {   # screen_setting PORT scale|mode|transform VALUE -- _cmd wh
 }
 screen_action() (   # screen_action ACTION ARGS [check|try] -- check: the arguments alone; try: a trial (src/trial.sh)
     action=$1; value=$2; check=${3:-}
-    set -f; set -- $value
+    set -f; set -- $value; set +f   # its words, never the files of the folder
     [ "$#" -ge 1 ] || { echo "a screen is required"; exit 1; }
     name=$1; shift
     screen_port_ok "$name" && [ -n "$(screen_find "$name")" ] || { echo "no connected screen $name"; exit 1; }
@@ -49,6 +43,8 @@ screen_action() (   # screen_action ACTION ARGS [check|try] -- check: the argume
         transform) [ "$#" = 1 ] && printf '%s\n' "$1" | grep -qE '^transform=(normal|90|180|270)$' || exit 1; set -- transform "${1#*=}" ;;
         screen-on|screen-off) [ "$#" = 0 ] || exit 1; set -- "${action#screen-}" ;;
         main) [ "$#" = 0 ] || exit 1; set -- main ;;
+        vrr|hdr) [ "$#" = 1 ] && printf '%s\n' "$1" | grep -qE '^state=(on|off)$' || exit 1; set -- "$action" "${1#*=}" ;;
+        mirror) [ "$#" = 1 ] && printf '%s\n' "$1" | grep -qE '^source=[A-Za-z0-9_.:-]{1,80}$' || exit 1; set -- mirror "${1#*=}" ;;
         *) exit 1 ;;
     esac
     case $check in check) exit 0 ;; try) trial_start "$name" "$@"; exit ;; esac
@@ -78,6 +74,7 @@ def row: {sign: "blank", tool: null, more: [], columns: [], children: null, grou
 def step($values; $now; $tool; $args; $key; $words):
     {values: $values, at: ($values | map(.sent) | index([$now])), set: {name: $tool, arguments: $args}, key: $key, words: $words};
 def place($a): "spark-shell://display/rows/screen/" + $a;
+def shows: ($mirror[.name] // null) as $m | [outs[] | select(.name == $m) | "shows " + called];
 '
 display_state() {   # -> "2 screens", "1 screen", nothing with no desktop
     wm_session || return 0
@@ -88,11 +85,13 @@ provide_display_rows() {   # -> the display section as the dialog shows it: the 
     if wm_session; then screens_json; fi > "$TMP/display.screens" 2>/dev/null || :
     jq -e 'type == "array"' "$TMP/display.screens" >/dev/null 2>&1 || echo '[]' > "$TMP/display.screens"
     screen_pictures "$TMP/display.screens" > "$TMP/display.pictures" 2>/dev/null || :
-    _pdl=$(light_get); case $_pdl in *[!0-9]*) _pdl='' ;; esac
+    if wm_session; then _pdl=$(light_levels); else _pdl=$(light_get | jq -R 'select(test("^[0-9]+$")) | {"": tonumber}' 2>/dev/null); fi   # off the desktop, the backlight alone
+    [ -n "$_pdl" ] || _pdl='{}'
+    _pdm=$(screen_mirrors_json)
     _pds=$SAVER_OWN; ! saver_can || _pds="$SAVER_OWN $SAVER_NAMES"   # the savers that run here, and the one in use
     case " $_pds " in *" ${DISPLAY_SAVER:-clock} "*) ;; *) _pds="$_pds $DISPLAY_SAVER" ;; esac
     jq -cn --slurpfile screens "$TMP/display.screens" --rawfile pictures "$TMP/display.pictures" --arg main "$(screen_main || :)" --arg sep "$PANEL_SEP" \
-        --argjson trial "$(trial_controls)" --arg light "$_pdl" --arg idle "${DISPLAY_IDLE:-10}" --arg lock "${DISPLAY_LOCK:-15}" --arg saver "${DISPLAY_SAVER:-clock}" --arg savers "$_pds" "$SCREEN_PAGE_JQ"'
+        --argjson trial "$(trial_controls)" --argjson light "$_pdl" --argjson mirror "$_pdm" --arg idle "${DISPLAY_IDLE:-10}" --arg lock "${DISPLAY_LOCK:-15}" --arg saver "${DISPLAY_SAVER:-clock}" --arg savers "$_pds" "$SCREEN_PAGE_JQ"'
         def minutes($id; $text; $now; $tool): ($now | tonumber) as $n
             | (([5, 10, 15, 30, 60] + [$n | select(. > 0)] | unique) + [0]) as $v
             | {id: ("display:" + $id), text: $text, group: "idle and lock",
@@ -106,12 +105,12 @@ provide_display_rows() {   # -> the display section as the dialog shows it: the 
                 screens: [$all[] | {name, text: called, x: (.rect.x // 0), y: (.rect.y // 0), w: (.rect.width // 0), h: (.rect.height // 0), on: on, main: is_main}
                                    + (if $pic[.name] then {picture: $pic[.name]} else {} end) + {children: place(.name)}]} | row]
               + [$all[] | {id: ("display:screen:" + .name), text: called, sign: "opens", children: place(.name), group: "screens",
-                  columns: [(if on then [.current_mode | if . == null then empty else "\(.width)x\(.height)" end] + turned + (if is_main then ["main"] else [] end) else ["off"] end) | join(" \($sep) ")]} | row] end)
+                  columns: [(if on then [.current_mode | if . == null then empty else "\(.width)x\(.height)" end] + turned + (if is_main then ["main"] else [] end) + shows else ["off"] end) | join(" \($sep) ")]} | row] end)
             + (if $trial == null then [] else [{id:"display:trial",text:($trial.screen + " trial awaiting an answer or recovery"),group:"screens",
                 tool:{name:"display_back",arguments:$trial,said:"back"},more:[{name:"display_keep",arguments:$trial,said:"keep"}]} | row] end)
-            + (if $light == "" then [] else ($light | tonumber) as $n | ([range(5; 101; 5), $n] | unique) as $v
-                | [{id: "display:brightness", text: "brightness", group: "light",
-                    step: step([$v[] | {shown: "\(.)%", sent: tostring}]; ($n | tostring); "display_brightness"; {}; "level"; ["dimmer", "brighter"])} | row] end)
+            + [($on | if length > 0 then .[] | {name, text: called} else {name: "", text: "brightness"} end) | select($light[.name] != null) | $light[.name] as $n | ([range(5; 101; 5), $n] | unique) as $v
+                | {id: ("display:brightness" + (if .name == "" then "" else ":" + .name end)), text, group: "brightness",
+                   step: step([$v[] | {shown: "\(.)%", sent: tostring}]; ($n | tostring); "display_brightness"; (if .name == "" then {} else {screen: .name} end); "level"; ["dimmer", "brighter"])} | row]
             + [minutes("idle"; "idle screen"; $idle; "display_idle"),
                ({id: "display:saver", text: "screensaver", group: "idle and lock",
                  step: step([$savers | split(" ")[] | {shown: ., sent: .}]; $saver; "display_saver"; {}; "name"; ["back", "next"])} | row),
@@ -123,7 +122,8 @@ provide_display_rows() {   # -> the display section as the dialog shows it: the 
 provide_screen_rows() {   # provide_screen_rows NAME -> one screen's settings as rows; false for no screen of that name
     screen_port_ok "$1" || return 1
     screens_json > "$TMP/display.screens" 2>/dev/null || :
-    jq -cen --arg n "$1" --slurpfile screens "$TMP/display.screens" --arg main "$(screen_main || :)" "$SCREEN_PAGE_JQ"'
+    _psm=''; ! command -v wl-mirror >/dev/null 2>&1 || _psm=1
+    jq -cen --arg n "$1" --slurpfile screens "$TMP/display.screens" --arg main "$(screen_main || :)" --argjson mirror "$(screen_mirrors_json)" --arg canmirror "$_psm" "$SCREEN_PAGE_JQ"'
         def side($a; $b): if $a.x + $a.width <= $b.x then "left-of" elif $b.x + $b.width <= $a.x then "right-of"
             elif $a.y + $a.height <= $b.y then "above" elif $b.y + $b.height <= $a.y then "below"
             else ($b.x + $b.width / 2 - $a.x - $a.width / 2) as $dx | ($b.y + $b.height / 2 - $a.y - $a.height / 2) as $dy   # one over the other: the way their middles lie
@@ -134,8 +134,14 @@ provide_screen_rows() {   # provide_screen_rows NAME -> one screen's settings as
         | (if $live then [
              ($s | if is_main then {id: ($id + "main"), text: "main screen", columns: ["this one"], muted: true}
                    else {id: ($id + "main"), text: "make it the main screen", tool: {name: "display_main", arguments: {screen: $n}}} end | row),
-             ({id: ($id + "resolution"), text: "resolution", columns: [$res | select(. != "")]}
+             ({id: ($id + "resolution"), text: "resolution", columns: [$s.current_mode | select(. != null) | "\(.width)x\(.height)"]}
                 + (if ($s.modes // [] | length) > 0 then {sign: "opens", choice: true, children: (place($n) + "/modes")} else {muted: true} end) | row),
+             ($s.current_mode | select(. != null and (.refresh // 0) > 0) | . as $cm | sent as $now   # the rates of the size in use, two a hundredth of a Hz apart one
+                | ([$s.modes // [] | .[] | select(.width == $cm.width and .height == $cm.height and (.refresh // 0) > 0) | {hz: (.refresh / 10 | round / 100), sent: sent}]
+                   | group_by(.hz) | map((map(select(.sent == $now)) + .)[0]) | sort_by(.hz)) as $rates
+                | {id: ($id + "refresh"), text: "refresh rate"}
+                  + (if ($rates | length) > 1 and ($rates | map(.sent) | index([$now])) != null then {step: step([$rates[] | {shown: "\(.hz) Hz", sent}]; $now; "display_mode"; {screen: $n}; "mode"; ["slower", "faster"])}
+                     else {columns: ["\($cm.refresh / 10 | round / 100) Hz"], muted: true} end) | row),
              ((($s.scale // 1) * 10000 | round / 10000) as $c | [0.75, 1, 1.25, 1.5, 2] as $usual
                 | ([$usual[] | select(([. - $c, $c - .] | max) < 0.005)][0] // $c) as $c   # the compositor rounds a scale to a 120th
                 | {id: ($id + "scale"), text: "scale",
@@ -144,10 +150,17 @@ provide_screen_rows() {   # provide_screen_rows NAME -> one screen's settings as
                 | {id: ($id + "orientation"), text: "orientation"}
                   + (if ($v | map(.sent) | index([$t])) == null then {columns: ["mirrored"], muted: true}   # the tool makes no mirrored one to go back to
                      else {step: step($v; $t; "display_transform"; {screen: $n}; "transform"; ["turn left", "turn right"])} end) | row)]
+             + [if $s.features.adaptive_sync == true then {id: ($id + "vrr"), text: "variable refresh rate", switch: {on: ($s.adaptive_sync_status == "enabled"),
+                   turn_on: {name: "display_vrr", arguments: {screen: $n, state: "on"}}, turn_off: {name: "display_vrr", arguments: {screen: $n, state: "off"}}}} | row else empty end]
+             + [if $s.features.hdr == true then {id: ($id + "hdr"), text: "HDR", switch: {on: ($s.hdr == true),
+                   turn_on: {name: "display_hdr", arguments: {screen: $n, state: "on"}}, turn_off: {name: "display_hdr", arguments: {screen: $n, state: "off"}}}} | row else empty end]
              + [$all[] | select(on and .name != $n) | .name as $o
                 | {id: ($id + "beside:" + $o), text: ("beside " + called),
                    step: step([{shown: "left", sent: "left-of"}, {shown: "right", sent: "right-of"}, {shown: "above", sent: "above"}, {shown: "below", sent: "below"}];
                               side($s.rect; .rect); "display_place"; {screen: $n, other: $o}; "side"; ["back", "next"])} | row]
+             + (if $canmirror == "" then [] else [$all[] | select(on and .name != $n and $mirror[.name] == null) | .name as $o   # a screen that shows another is shown by none
+                | {id: ($id + "mirror:" + $o), text: ("mirror " + called), switch: {on: ($mirror[$n] == $o),
+                   turn_on: {name: "display_mirror", arguments: {screen: $n, source: $o}}, turn_off: {name: "display_mirror", arguments: {screen: $n, source: "none"}}}} | row] end)
            else [] end) as $rows
         | {title: ($s | called), state: (if $live then $res else "off" end),
            rows: ((if $live and $lit == 1 then [] else
@@ -157,12 +170,13 @@ provide_screen_rows() {   # provide_screen_rows NAME -> one screen's settings as
 provide_screen_modes() {   # provide_screen_modes NAME -> the resolutions it offers as rows, the largest first, the one in use checked
     screen_port_ok "$1" || return 1
     screens_json > "$TMP/display.screens" 2>/dev/null || :
-    jq -cen --arg n "$1" --slurpfile screens "$TMP/display.screens" --arg main '' "$SCREEN_PAGE_JQ"'
-        ([outs[] | select(.name == $n)][0] | select(. != null)) as $s | ($s.current_mode | if . == null then "" else sent end) as $now
-        | ([$s.modes // [] | .[] | select((.width | type) == "number" and (.height | type) == "number") | {sent: sent, said: said, size: [(.width * .height), .width, (.refresh // 0)]}]
-           | group_by(.said) | map((map(select(.sent == $now)) + .)[0]) | sort_by(.size) | reverse) as $modes   # two a hundredth of a Hz apart read the same: one row, the one in use where it is one
+    jq -cen --arg n "$1" --slurpfile screens "$TMP/display.screens" --arg main '' --argjson mirror '{}' "$SCREEN_PAGE_JQ"'
+        ([outs[] | select(.name == $n)][0] | select(. != null)) as $s | ($s.current_mode // {}) as $cm
+        | ([$s.modes // [] | .[] | select((.width | type) == "number" and (.height | type) == "number")] | group_by([.width, .height])
+           | map(([.[] | select(((.refresh // 0) - ($cm.refresh // 0)) | fabs < 10)][0] // max_by(.refresh // 0)) | {size: "\(.width)x\(.height)", sent: sent, area: [(.width * .height), .width]})
+           | sort_by(.area) | reverse) as $sizes   # a size at the rate in use where it has it, else its fastest
         | {title: "resolution", state: ($s | called),
-           rows: [$modes[] | (.sent == $now) as $at | {id: ("display:" + $n + ":mode:" + .sent), text: .said, sign: (if $at then "check" else "blank" end), back: true,
+           rows: [$sizes[] | (.size == "\($cm.width)x\($cm.height)") as $at | {id: ("display:" + $n + ":mode:" + .size), text: .size, sign: (if $at then "check" else "blank" end), back: true,
                tool: (if $at then null else {name: "display_mode", arguments: {screen: $n, mode: .sent}} end)} | row]}
         | .short = [.rows[].id]'
 }
@@ -208,12 +222,14 @@ screen_picture() {   # screen_picture PICTURE WxH OUT -- the picture as a screen
     else pic_png "$1" "$_sqt" 360; fi && [ -s "$_sqt" ] && mv "$_sqt" "$3" || { rm -f "$_sqt"; return 1; }
 }
 
-screens_json() { wm_outputs || echo '[]'; }
-screen_rows() { read_once screens screen_rows_now; }   # -> NAME<tab>ID<tab>ON<tab>MODE<tab>SCALE<tab>X<tab>Y<tab>W<tab>H<tab>MODEL<tab>TRANSFORM per screen (W, H: its place in layout pixels; TRANSFORM normal, 90, 180 or 270)
+screens_json() { read_once outputs screens_json_now; }   # asked once a rows read
+screens_json_now() { wm_outputs || echo '[]'; }
+screen_rows() { read_once screens screen_rows_now; }   # -> NAME<tab>ID<tab>ON<tab>MODE<tab>SCALE<tab>X<tab>Y<tab>W<tab>H<tab>MODEL<tab>TRANSFORM<tab>VRR<tab>HDR per screen (W, H: its place in layout pixels; TRANSFORM normal, 90, 180 or 270; VRR, HDR on, off, or nothing where the screen has none)
 screen_rows_now() {
-    if ! command -v jq >/dev/null 2>&1; then screens_json | python3 "$REPO/lib/screen_rows.py"; return; fi
-    screens_json | jq -r '.[] | [.name, ([.make, .model, .serial] | map(if . == null or . == "" then "Unknown" else . end) | join(" ")), (if .active then "on" else "off" end),
-        (if .current_mode then "\(.current_mode.width)x\(.current_mode.height)" + (if (.current_mode.refresh // 0) > 0 then "@\(.current_mode.refresh / 1000)Hz" else "" end) else "" end), ((.scale // 1) * 10000 | round / 10000 | tostring), (.rect.x | tostring), (.rect.y | tostring), (.rect.width | tostring), (.rect.height | tostring), (.model // ""), (.transform // "normal")] | @tsv' 2>/dev/null || :
+    screens_json | jq -r 'def can($f; $on): if .features[$f] == true then (if $on then "on" else "off" end) else "" end;
+        .[] | [.name, ([.make, .model, .serial] | map(if . == null or . == "" then "Unknown" else . end) | join(" ")), (if .active then "on" else "off" end),
+        (if .current_mode then "\(.current_mode.width)x\(.current_mode.height)" + (if (.current_mode.refresh // 0) > 0 then "@\(.current_mode.refresh / 1000)Hz" else "" end) else "" end), ((.scale // 1) * 10000 | round / 10000 | tostring), (.rect.x | tostring), (.rect.y | tostring), (.rect.width | tostring), (.rect.height | tostring), (.model // ""), (.transform // "normal"),
+        can("adaptive_sync"; .adaptive_sync_status == "enabled"), can("hdr"; .hdr == true)] | @tsv' 2>/dev/null || :
 }
 screen_find() {   # prefer an exact port; a descriptive reference must identify exactly one screen
     screen_rows | awk -F '\t' -v n="$(panel_lower "$1")" '
@@ -226,7 +242,6 @@ screen_id_refused() {   # screen_id_refused PORT -> the id that port's screen ha
     _sir=$(screen_rows | awk -F '\t' -v n="$1" '$1 == n { print $2; exit }')
     [ -z "$_sir" ] || screen_id_ok "$_sir" || printf '%s' "$_sir"
 }
-# SCREEN_TRIED: the file a change being tried keeps its lines in until it is kept (src/trial.sh); screens.conf is left alone
 screen_config_sum() { if [ -e "$SCREENS_CONF" ]; then cksum < "$SCREENS_CONF"; else printf missing; fi; }
 screen_config_read() {   # retain an immutable input and refuse an unreadable or changing original
     _screen_config_before=$(screen_config_sum) || return 1
@@ -240,85 +255,174 @@ screen_config_commit() {
     write_whole "$SCREENS_CONF" cat "$TMP/screens.next" || return 1
     [ "$(screen_config_sum)" = "$_screen_config_next" ] || { echo 'display configuration could not be confirmed'; return 1; }
 }
-screen_save() {
+# screens.conf, its one writer: an edit a line, REF US WORDS, puts REF's line of that kind in place of the one before (enable and
+# disable one kind; mirror SOURCE a comment, mirror none none); main US REF names the main screen. The rest is kept
+screen_conf_save() {   # screen_conf_save EDITS-FILE -- all of them in one write, or none
     mkdir -p "$CONFIG_DIR" || return 1
-    locked "$SCREENS_CONF.lock" screens 5 screen_save_locked "$@"
+    locked "$SCREENS_CONF.lock" screens 5 screen_conf_save_locked "$1"
 }
-screen_save_locked() {   # screen_save REF WORDS [SIDE OTHER-REF] -- the screen's line of that kind in screens.conf, the rest kept; a place beside another is kept as a comment, so a turn places it again
-    screen_id_ok "$1" || return 0
-    [ -z "${3:-}" ] || screen_id_ok "${4:-}" || set -- "$1" "$2"
-    if [ -n "${SCREEN_TRIED:-}" ]; then printf '%s\n' "keep${US}screen$US$1$US$2$US${3:-}$US${4:-}" >> "$SCREEN_TRIED"; return $?; fi
-    mkdir -p "$CONFIG_DIR" || return 1
+screen_conf_save_locked() {
     screen_config_read || return 1
-    _kd=${2%% *}; case $_kd in enable|disable) _kd="enable disable" ;; esac
-    _sso=$(screen_id_refused "$1")
-    { [ -f "$SCREENS_CONF" ] && grep -v '^# rendered' "$TMP/screens.source" | while IFS= read -r _ln; do
-            _drop=''; for _k in $_kd; do case $_ln in "output \"$1\" $_k"|"output \"$1\" $_k "*) _drop=1 ;; esac; done
-            [ -z "$_sso" ] || for _k in $_kd; do case $_ln in "output \"$_sso\" $_k"|"output \"$_sso\" $_k "*) _drop=1 ;; esac; done
-            [ "$_kd" != position ] || case $_ln in "# beside \"$1\" "*|"# beside \"${_sso:-$1}\" "*) _drop=1 ;; esac
-            [ -n "$_drop" ] || printf '%s\n' "$_ln"
-        done || :; } > "$TMP/screens" || return 1
-    { echo '# rendered by spark-shell: the screens, as spark-shell desktop screen set them'; grep . "$TMP/screens" || :; printf 'output "%s" %s\n' "$1" "$2"
-      [ -z "${3:-}" ] || printf '# beside "%s" %s "%s"\n' "$1" "$3" "$4"; } > "$TMP/screens.next" || return 1
+    grep -v -e '^# rendered' -e '^# beside "' "$TMP/screens.source" > "$TMP/screens" || :   # beside: the places of before v0.179, which the arrangement replaced
+    : > "$TMP/screens.add"
+    while IFS="$US" read -r _scr _scw; do
+        if [ "$_scr" = main ]; then
+            screen_id_ok "$_scw" || continue
+            grep -v -e "^$SCREEN_MAIN_MARK" "$TMP/screens" | wm_main_screen_strip > "$TMP/screens.drop" || :
+            { printf '%s\n' "$SCREEN_MAIN_MARK"; wm_main_screen_lines "$_scw"; } >> "$TMP/screens.add" || return 1
+        elif [ "${_scw%% *}" = layout ]; then   # layout KEY X Y: this screen's place in that set's layout
+            screen_id_ok "$_scr" && printf '%s\n' "$_scw" | grep -qE '^layout [0-9]{1,10} -?[0-9]{1,5} -?[0-9]{1,5}$' || continue
+            _scl=${_scw#layout }; _scl="# layout ${_scl%% *} \"$_scr\" "
+            awk -v p="$_scl" 'index($0, p) != 1' "$TMP/screens" > "$TMP/screens.drop" || return 1
+            printf '%s%s\n' "$_scl" "${_scw#layout * }" >> "$TMP/screens.add"
+        else
+            screen_id_ok "$_scr" || continue
+            _sck=${_scw%% *}; case $_sck in enable|disable) _sck='enable disable' ;; esac
+            _sco=$(screen_id_refused "$_scr")   # a line by its refused id, from before, would win over the port's
+            screen_conf_drop "$_scr" "$_sck" < "$TMP/screens" | screen_conf_drop "${_sco:-$_scr}" "$_sck" > "$TMP/screens.drop" || return 1
+            case $_scw in
+                'mirror none') ;;
+                mirror\ *) screen_id_ok "${_scw#mirror }" || return 1; printf '# mirror "%s" "%s"\n' "$_scr" "${_scw#mirror }" >> "$TMP/screens.add" ;;
+                *) printf 'output "%s" %s\n' "$_scr" "$_scw" >> "$TMP/screens.add" ;;
+            esac
+        fi
+        mv "$TMP/screens.drop" "$TMP/screens" || return 1
+    done < "$1"
+    { echo '# rendered by spark-shell: the screens, as spark-shell desktop screen set them'; grep . "$TMP/screens" || :; cat "$TMP/screens.add"; } | screen_layouts_kept > "$TMP/screens.next" || return 1
     screen_config_commit
 }
-screen_place_save() {
-    mkdir -p "$CONFIG_DIR" || return 1
-    locked "$SCREENS_CONF.lock" screens 5 screen_place_save_locked "$@"
+screen_layouts_kept() {   # < LINES -> the lines less the layouts of all but the 8 sets of screens used last
+    awk '{ l[NR] = $0; if ($1 == "#" && $2 == "layout") last[$3] = NR }
+        END { for (k in last) { n = 0; for (j in last) if (last[j] > last[k]) n++; keep[k] = n < 8 }
+              for (i = 1; i <= NR; i++) { split(l[i], f, " "); if (f[1] == "#" && f[2] == "layout" && !keep[f[3]]) continue; print l[i] } }'
 }
-screen_place_save_locked() {   # screen_place_save REF X Y -- its position line; what it stands beside is kept
-    screen_id_ok "$1" || return 0
-    if [ -n "${SCREEN_TRIED:-}" ]; then printf '%s\n' "keep${US}place$US$1$US$2$US$3$US" >> "$SCREEN_TRIED"; return $?; fi
-    mkdir -p "$CONFIG_DIR" || return 1
-    screen_config_read || return 1
-    _sso=$(screen_id_refused "$1")
-    { [ ! -f "$SCREENS_CONF" ] || grep -v -F -e "output \"$1\" position " -e "output \"${_sso:-$1}\" position " -e '# rendered' "$TMP/screens.source" || :; } > "$TMP/screens" || return 1
-    { echo '# rendered by spark-shell: the screens, as spark-shell desktop screen set them'; grep . "$TMP/screens" || :; printf 'output "%s" position %s %s\n' "$1" "$2" "$3"; } > "$TMP/screens.next" || return 1
-    screen_config_commit
+screen_conf_drop() {   # screen_conf_drop REF KINDS < LINES -> the lines less REF's of those kinds
+    awk -v r="$1" -v k="$2" 'BEGIN { n = split(k, ks, " ") }
+        { for (i = 1; i <= n; i++) { p = (ks[i] == "mirror") ? "# mirror \"" r "\"" : "output \"" r "\" " ks[i]; if ($0 == p || index($0, p " ") == 1) next } print }'
 }
 SCREEN_MAIN_MARK='# the main screen (#135): workspace 1 and the focus at the start'
-screen_main_save() {
-    mkdir -p "$CONFIG_DIR" || return 1
-    locked "$SCREENS_CONF.lock" screens 5 screen_main_save_locked "$@"
-}
-screen_main_save_locked() {   # screen_main_save REF -- the main screen in screens.conf: workspace 1 and the focus on it at the start
-    screen_id_ok "$1" || return 0
-    mkdir -p "$CONFIG_DIR" || return 1
-    screen_config_read || return 1
-    { [ -f "$SCREENS_CONF" ] && grep -v -e '^# rendered' -e "^$SCREEN_MAIN_MARK" "$TMP/screens.source" | wm_main_screen_strip || :; } > "$TMP/screens" || return 1
-    { echo '# rendered by spark-shell: the screens, as spark-shell desktop screen set them'; grep . "$TMP/screens" || :
-      printf '%s\n' "$SCREEN_MAIN_MARK"; wm_main_screen_lines "$1"; } > "$TMP/screens.next" || return 1
-    screen_config_commit
-}
-screen_trial_save() { locked "$SCREENS_CONF.lock" screens 5 screen_trial_save_locked "$@"; }
-screen_trial_save_locked() {   # all trial fields become one atomic, guarded configuration write
-    screen_config_read || return 1
-    cp "$TMP/screens.source" "$TMP/trial.config" || return 1
-    (
-        SCREENS_CONF=$TMP/trial.config
-        while IFS="$US" read -r _twk _twa _twb _twc _twd _twe; do
-            case $_twk:$_twa in
-                keep:screen) screen_save "$_twb" "$_twc" "$_twd" "$_twe" || exit 1 ;;
-                keep:place) screen_place_save "$_twb" "$_twc" "$_twd" || exit 1 ;;
-            esac
-        done < "$1"
-    ) || return 1
-    cp "$TMP/trial.config" "$TMP/screens.next" || return 1
-    screen_config_commit
-}
 screen_main() { [ -f "$SCREENS_CONF" ] && wm_main_screen_of "$SCREENS_CONF"; }   # -> the main screen's id, as screens.conf names it; nothing when none is set (sway's order decides)
-screen_beside_again() {   # screen_beside_again REF -- the screens placed beside REF, and REF beside another, placed again (a turn changed its width)
-    [ -f "$SCREENS_CONF" ] || return 0
-    grep '^# beside "' "$SCREENS_CONF" | while IFS= read -r _bl; do
-        _bi=${_bl#\# beside \"}; _bi=${_bi%%\"*}; _bs=${_bl#*\" }; _bs=${_bs%% *}; _bo=${_bl##* \"}; _bo=${_bo%\"}
-        [ "$_bi" = "$1" ] || [ "$_bo" = "$1" ] || continue
-        screen_id_ok "$_bi" && screen_id_ok "$_bo" || continue
-        _bn=$(screen_rows | awk -F '\t' -v i="$_bi" '$2 == i || $1 == i { print $1; exit }'); _bon=$(screen_rows | awk -F '\t' -v i="$_bo" '$2 == i || $1 == i { print $1; exit }')
-        [ -n "$_bn" ] && [ -n "$_bon" ] || continue
-        printf '%s\t%s\t%s\n' "$_bn" "$_bs" "$_bon"
-    done > "$TMP/beside"
-    while IFS="$TAB" read -r _bn _bs _bon; do ( layout_screen "$_bn" "$_bs" "$_bon" ) > "$TMP/beside.said" 2>&1 || { cat "$TMP/beside.said"; return 1; }; done < "$TMP/beside"   # its own shell: the turn's receipt stays the turn's
+screen_mirror_of() {   # screen_mirror_of PORT -> the port of the screen PORT shows, from screens.conf; nothing for none or one not on
+    screen_mirrors_now | awk -F '\t' -v n="$1" '$1 == n { print $2; exit }'
 }
+screen_mirrors_json() { screen_mirrors_now | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}'; }   # -> {TARGET: SOURCE}
+screen_mirrors_now() {   # -> TARGET<tab>SOURCE, the ports of each mirror screens.conf names whose two screens are on
+    [ -f "$SCREENS_CONF" ] || return 0
+    screen_rows | awk -F '\t' -v OFS='\t' '$3 == "on" { print $1, $2 }' > "$TMP/mirror.on"
+    sed -n 's/^# mirror "\([^"]*\)" "\([^"]*\)"$/\1\t\2/p' "$SCREENS_CONF" | while IFS="$TAB" read -r _smt _sms; do
+        _smt=$(awk -F '\t' -v r="$_smt" '$1 == r || $2 == r { print $1; exit }' "$TMP/mirror.on"); _sms=$(awk -F '\t' -v r="$_sms" '$1 == r || $2 == r { print $1; exit }' "$TMP/mirror.on")
+        [ -n "$_smt" ] && [ -n "$_sms" ] && [ "$_smt" != "$_sms" ] && printf '%s\t%s\n' "$_smt" "$_sms" || :
+    done
+}
+
+# the arrangement: the places screens.conf keeps are what the person set, the screens' sizes what they are now. From both
+# the screens on are placed edge to edge, none over another, no gap a pointer cannot cross, the top left at 0,0 (X11 takes
+# no click left of or above it, #171). A screen off or unplugged leaves no hole; back, it finds its place again
+SCREEN_ARRANGE_JQ='
+def ov($a; $al; $b; $bl): $a < $b + $bl and $b < $a + $al;
+def touch($a; $b): (($a.x + $a.w == $b.x or $b.x + $b.w == $a.x) and ov($a.y; $a.h; $b.y; $b.h))
+    or (($a.y + $a.h == $b.y or $b.y + $b.h == $a.y) and ov($a.x; $a.w; $b.x; $b.w));
+def leftward: reduce .[] as $s ([]; . as $p | . + [$s | .x = ([$p[] | select(ov(.y; .h; $s.y; $s.h)) | .x + .w] | max // $s.x)]);   # from the left, each against the ones before it in its rows: no gap, none over another; one alone in its rows keeps its x (a laptop centered below)
+def left: (map(.x) | min) as $m | map(.x -= $m);
+def closed($k; $l): sort_by(.[$k]) | reduce .[] as $s ({end: null, by: 0, out: []};   # a band no screen covers taken out, the first at 0
+    (if .end == null then .by = $s[$k] elif $s[$k] > .end then .by += $s[$k] - .end else . end)
+    | .end = ([.end // ($s[$k] + $s[$l]), $s[$k] + $s[$l]] | max) | .by as $d | .out += [$s | .[$k] -= $d]) | .out;
+def whole: . as $all | length < 2 or (([.[0]] | until(. as $in | [$all[] | select(. as $s | ($in | index([$s])) == null and any($in[]; touch(.; $s)))] | length == 0;
+    . as $in | . + [$all[] | select(. as $s | ($in | index([$s])) == null and any($in[]; touch(.; $s)))])) | length) == ($all | length);
+def row: sort_by(.x, .y) | reduce .[] as $s ({at: 0, out: []}; .at as $a | .out += [$s | .x = $a | .y = 0] | .at += $s.w) | .out;   # touching at a corner alone: in a row
+($refs | split("\n") | map(select(. != "") | split("\t") | {(.[0]): .[1]}) | add // {}) as $ref
+| ([$conf | split("\n")[] | capture("^output \"(?<r>[^\"]+)\" position (?<x>-?[0-9]+) (?<y>-?[0-9]+)$")? | {(.r): [(.x | tonumber), (.y | tonumber)]}] | add // {}) as $saved
+| ([$conf | split("\n")[] | select(startswith("# layout " + $key + " ")) | capture("^# layout [0-9]+ \"(?<r>[^\"]+)\" (?<x>-?[0-9]+) (?<y>-?[0-9]+)$")? | {(.r): [(.x | tonumber), (.y | tonumber)]}] | add // {}) as $layout
+| [.[] | select(.active == true and $ref[.name] != null and (.rect.width // 0) > 0 and (.rect.height // 0) > 0)
+    | {name, ref: $ref[.name], now: [.rect.x, .rect.y], w: .rect.width, h: .rect.height, first: (.name == $first)}
+    | (if .first and $x != "" then [($x | tonumber), ($y | tonumber)] else ($layout[.ref] // $saved[.ref] // .now) end) as $at | .x = $at[0] | .y = $at[1]]
+| sort_by(.x, .y, (if .first then 0 else 1 end), .name) | leftward | left | closed("y"; "h") | if whole then . else row end
+| .[] | [.name, .ref, .x, .y, (if [.x, .y] == .now then "kept" else "moved" end)] | @tsv
+'
+screen_arrange() {   # screen_arrange [PORT [X Y]] -- the screens on arranged, PORT first where two want one place (X Y the place it is given); sent and read back. $TMP/arranged: each one's position line, an edit for screen_conf_save
+    read_once_end; rm -f "$TMP/arranged"
+    screens_json > "$TMP/arrange.outputs" || return 1
+    screen_on_refs > "$TMP/arrange.refs"; _sak=$(screen_set_key < "$TMP/arrange.refs")
+    if [ -f "$SCREENS_CONF" ]; then cat "$SCREENS_CONF"; fi > "$TMP/arrange.conf"
+    jq -r --rawfile refs "$TMP/arrange.refs" --rawfile conf "$TMP/arrange.conf" --arg key "$_sak" --arg first "${1:-}" --arg x "${2:-}" --arg y "${3:-}" "$SCREEN_ARRANGE_JQ" "$TMP/arrange.outputs" > "$TMP/arrange" || return 1
+    # one moved, each is told its place: sway puts a screen it was never told a place for after the others at each change
+    if grep -q 'moved$' "$TMP/arrange"; then
+        while IFS="$TAB" read -r _san _sar _sax _say _; do screen_send "$_sar" "$_san" "position $_sax $_say" || return 1; done < "$TMP/arrange"
+    fi
+    read_once_end
+    screen_rows > "$TMP/arrange.now"
+    awk -F '\t' 'NR == FNR { at[$1] = $6 " " $7; next } at[$1] != $3 " " $4 { bad = 1 } END { exit bad }' "$TMP/arrange.now" "$TMP/arrange" || return 1
+    awk -F '\t' -v us="$US" -v k="$_sak" '{ print $2 us "position " $3 " " $4; print $2 us "layout " k " " $3 " " $4 }' "$TMP/arrange" > "$TMP/arranged"
+}
+screen_on_refs() {   # -> PORT<tab>REF<tab>X<tab>Y for each screen on that has a name the compositor can be told
+    screen_rows | while IFS="$TAB" read -r _sor _soi _soo _ _ _sox _soy _; do
+        [ "$_soo" = on ] || continue
+        _sof=$(screen_ref "$_soi" "$_sor") && printf '%s\t%s\t%s\t%s\n' "$_sor" "$_sof" "$_sox" "$_soy" || :
+    done
+}
+screen_set_key() { cut -f2 | sort | cksum | cut -d' ' -f1; }   # < screen_on_refs -> the number its set of screens goes by: a layout each set
+screen_settle() { display_locked screen_settle_now; }   # the screens as their settings want them, at the start and at each change of theirs: sent, never written
+screen_settle_now() {
+    read_once_end
+    if ! screen_rows | awk -F '\t' '$3 == "on" { on = 1 } END { exit !on }'; then   # a screen unplugged left none on: the first one comes on
+        _ssf=$(screen_rows | awk -F '\t' 'NR == 1 { print $1 }')
+        [ -z "$_ssf" ] || wm_output "$_ssf" enable >/dev/null 2>&1 || :
+        read_once_end
+    fi
+    ! screen_conf_adopt || login_screens_follow || :
+    screen_arrange >/dev/null 2>&1 || :
+    screen_mirrors || :
+    light_ddc_forget || :
+}
+screen_conf_adopt() {   # the places the screens on have now, kept before a change moves them: as this set's layout where it has none, and as a screen's place where it has none. 0 when one was written
+    { [ ! -f "$SCREENS_CONF" ] || cat "$SCREENS_CONF"; } > "$TMP/adopt.conf"
+    screen_on_refs > "$TMP/adopt.refs"; _sak=$(screen_set_key < "$TMP/adopt.refs")
+    grep -q "^# layout $_sak " "$TMP/adopt.conf" && _sal='' || _sal=$_sak
+    while IFS="$TAB" read -r _ _sar _sax _say; do
+        grep -qF "output \"$_sar\" position " "$TMP/adopt.conf" || printf '%s\n' "$_sar${US}position $_sax $_say"
+        [ -z "$_sal" ] || printf '%s\n' "$_sar${US}layout $_sal $_sax $_say"
+    done < "$TMP/adopt.refs" > "$TMP/adopt"
+    [ -s "$TMP/adopt" ] && screen_conf_save "$TMP/adopt" >/dev/null
+}
+screen_session_file() {   # screen_session_file NAME -> NAME's file of this session in the runtime folder; false with none
+    [ -n "${XDG_RUNTIME_DIR:-}" ] || return 1
+    eval "_ssn=\${$(wm_env_name):-}"
+    printf '%s/spark-shell/%s.%s' "$XDG_RUNTIME_DIR" "$1" "$(printf '%s' "$_ssn" | cksum | cut -d' ' -f1)"
+}
+screen_watch() {   # one a session, from the compositor's config: the screens settled at the start and at each change of theirs (a screen plugged, unplugged, turned)
+    _swf=$(screen_session_file screens) || { screen_settle; return; }
+    ( umask 077; mkdir -p "${_swf%/*}" ) 2>/dev/null || return 1
+    case $(lock_state "$_swf") in held|blank) return 0 ;; gone) lock_drop "$_swf" ;; esac   # a reload starts another: the first stays
+    lock_make "$_swf" "$$" || return 0
+    trap 'lock_drop "$_swf"; screen_mirrors_stop' EXIT; trap 'exit 143' TERM INT HUP
+    screen_settle
+    wm_events '["output"]' | while IFS= read -r _; do screen_settle; done
+}
+
+# mirroring: a screen shows another's picture through wl-mirror, full screen on it; screens.conf keeps the pair, the
+# watcher starts and ends wl-mirror as the two come and go
+screen_mirrors() {   # each mirror screens.conf names running where its two screens are on, every other ended
+    command -v wl-mirror >/dev/null 2>&1 || return 0
+    _smd=$(screen_session_file mirror) || return 0   # its lock a screen: .PORT
+    screen_mirrors_now > "$TMP/mirrors"
+    for _smf in "$_smd".*; do
+        [ -e "$_smf" ] || continue
+        _smp=${_smf#"$_smd."}; _sms=$(sed -n 3p "$_smf" 2>/dev/null)
+        awk -F '\t' -v t="$_smp" -v s="$_sms" '$1 == t && $2 == s { found = 1 } END { exit !found }' "$TMP/mirrors" && [ "$(lock_state "$_smf")" = held ] || screen_mirror_end "$_smf"
+    done
+    while IFS="$TAB" read -r _smt _sms; do
+        _smf=$_smd.$_smt; [ ! -e "$_smf" ] || continue
+        ( umask 077; mkdir -p "${_smf%/*}" ) 2>/dev/null || return 1
+        if command -v setsid >/dev/null 2>&1; then setsid wl-mirror --fullscreen-output "$_smt" "$_sms" </dev/null >/dev/null 2>&1 3>&- 4>&- 5>&- &
+        else wl-mirror --fullscreen-output "$_smt" "$_sms" </dev/null >/dev/null 2>&1 3>&- 4>&- 5>&- & fi
+        lock_make "$_smf" "$!" && printf '%s\n' "$_sms" >> "$_smf" || kill "$!" 2>/dev/null || :
+    done < "$TMP/mirrors"
+}
+screen_mirror_end() {   # screen_mirror_end LOCK -- its wl-mirror ended, by its pid and when it began, and the lock gone
+    [ "$(lock_state "$1")" != held ] || kill "$(sed -n 1p "$1")" 2>/dev/null || :
+    lock_drop "$1"
+}
+screen_mirrors_stop() { _smd=$(screen_session_file mirror) || return 0; for _smf in "$_smd".*; do [ ! -e "$_smf" ] || screen_mirror_end "$_smf"; done; }
 
 screen_confirm() {   # PORT COMMAND -- native readback of the field we changed
     _scr=$(screen_find "$1")
@@ -327,6 +431,8 @@ screen_confirm() {   # PORT COMMAND -- native readback of the field we changed
         scale|mode|transform) trial_in_use "$_scr" "${2%% *}" "${2#* }" ;;
         enable) [ "$(printf '%s' "$_scr" | cut -f3)" = on ] ;;
         disable) [ "$(printf '%s' "$_scr" | cut -f3)" = off ] ;;
+        adaptive_sync) [ "$(printf '%s' "$_scr" | cut -f12)" = "${2#* }" ] ;;
+        hdr) [ "$(printf '%s' "$_scr" | cut -f13)" = "${2#* }" ] ;;
         position) printf '%s\n' "$_scr" | awk -F '\t' -v xy="${2#* }" 'BEGIN {split(xy,a," ")} {exit !($6 == a[1]+0 && $7 == a[2]+0)}' ;;
         *) return 1 ;;
     esac
@@ -345,11 +451,14 @@ screen_before_command() {   # KIND ROW -> a native inverse of the single primary
         transform) printf 'transform %s' "$(printf '%s' "$2" | cut -f11)" ;;
         position|left-of|right-of|above|below) printf 'position %s' "$(printf '%s' "$2" | cut -f6,7 | tr '\t' ' ')" ;;
         on|off) if [ "$(printf '%s' "$2" | cut -f3)" = on ]; then printf enable; else printf disable; fi ;;
+        vrr) printf 'vrr %s' "$(printf '%s' "$2" | cut -f12)" ;;
+        hdr) printf 'hdr %s' "$(printf '%s' "$2" | cut -f13)" ;;
+        mirror) _sbm=$(screen_mirror_of "$(printf '%s' "$2" | cut -f1)"); printf 'mirror %s' "${_sbm:-none}" ;;
         *) return 1 ;;
     esac
 }
 screen_operation() (   # the domain transaction surrounding direct CLI, MCP and native changes
-    if [ "${DISPLAY_RECORDING:-}" = 1 ] || [ -n "${SCREEN_TRIED:-}" ]; then layout_screen_now "$@"; exit; fi
+    if [ "${DISPLAY_RECORDING:-}" = 1 ]; then layout_screen_now "$@"; exit; fi
     DISPLAY_RECORDING=1
     read_once_end
     _dor=$(screen_find "${1:-}") || _dor=''
@@ -369,68 +478,99 @@ screen_restore() (   # TOKEN -- preserve every later display edit, including con
     _drp=$(printf '%s' "$_drr" | jq -r .target.port)
     [ "$(screen_find "$_drp" | cut -f2)" = "$(printf '%s' "$_drr" | jq -r .target.identity)" ] || { echo 'the display target changed; recovery is unconfirmed'; exit 1; }
     _drc=$(printf '%s' "$_drr" | jq -r .before.command)
-    set -f; set -- $_drc
+    set -f; set -- $_drc; set +f
     case ${1:-}:$# in
         scale:2|mode:2|transform:2)
             if provide_person_ok; then trial_start "$_drp" "$@"; else layout_screen "$_drp" "$@"; fi ;;
         position:3) layout_screen "$_drp" "$@" ;;
         enable:1) layout_screen "$_drp" on ;;
         disable:1) layout_screen "$_drp" off ;;
+        vrr:2|hdr:2|mirror:2) layout_screen "$_drp" "$@" ;;
         *) echo 'invalid display recovery record'; exit 1 ;;
     esac
 )
 
-# --- brightness
-light_tool() {   # -> backlight | ddc | nothing
-    if ls "$BAR_SYS"/class/backlight/* >/dev/null 2>&1 && command -v brightnessctl >/dev/null 2>&1; then echo backlight
-    elif command -v ddcutil >/dev/null 2>&1 && [ -n "$(light_ddc_bus)" ]; then echo ddc; fi
+# --- brightness: each screen its own, a laptop's backlight through brightnessctl or a monitor's DDC/CI through ddcutil, by
+# its port. With no screen named, the focused one; off the desktop, the backlight, else the first monitor that answers
+light_port() {   # light_port [PORT] -> PORT, else the focused screen's where its brightness can be set, else the first on whose can; nothing off the desktop
+    if [ -n "${1:-}" ]; then printf '%s' "$1"; return; fi
+    wm_session || return 0
+    screens_json | jq -r '[.[] | select(.active == true)] | sort_by(if .focused == true then 0 else 1 end) | .[].name' 2>/dev/null | while IFS= read -r _lpp; do
+        if light_backlit "$_lpp" || [ -n "$(light_ddc_bus "$_lpp")" ]; then printf '%s' "$_lpp"; break; fi
+    done
 }
-light_ddc() {   # light_ddc ARGS... -- ddcutil, locked: a held key would race
-    _b=$(light_ddc_bus); [ -n "$_b" ] || return 1
-    if command -v flock >/dev/null 2>&1; then mkdir_private "$STATE_DIR"; flock -w 3 "$STATE_DIR/ddc.lock" ddcutil --bus "$_b" "$@"; else ddcutil --bus "$_b" "$@"; fi
+light_backlit() {   # light_backlit PORT -> 0 where it is the laptop's own screen and a backlight is there to set (no port: off the desktop)
+    case $1 in ''|eDP-*|LVDS-*|DSI-*) ;; *) return 1 ;; esac
+    ls "$BAR_SYS"/class/backlight/* >/dev/null 2>&1 && command -v brightnessctl >/dev/null 2>&1
 }
-light_ddc_bus() {   # -> the first screen's i2c bus, or nothing
-    _rw=''; for _d in "$BAR_DEV"/i2c-*; do [ ! -r "$_d" ] || [ ! -w "$_d" ] || { _rw=1; break; }; done
-    [ -n "$_rw" ] || return 0   # no i2c access: nothing asked
-    # cached 10 minutes, 1 while a screen sleeps (DPMS)
-    _cd=${XDG_RUNTIME_DIR:+$XDG_RUNTIME_DIR/spark-shell}; _cd=${_cd:-$STATE_DIR}; _f=$_cd/ddc.bus
-    _ttl=600; ! grep -qx asleep "$_f" 2>/dev/null || _ttl=60
-    if [ -f "$_f" ] && [ $(( $(date +%s) - $(stat -c %Y "$_f" 2>/dev/null || stat -f %m "$_f" 2>/dev/null || echo 0) )) -lt "$_ttl" ]; then grep -vx 'none\|asleep' "$_f" || :; return 0; fi
-    mkdir -p "$_cd"
+light_i2c() {   # -> 0 where ddcutil is there and an i2c device is open to you; nothing is asked of a monitor otherwise
+    command -v ddcutil >/dev/null 2>&1 || return 1
+    for _d in "$BAR_DEV"/i2c-*; do [ ! -r "$_d" ] || [ ! -w "$_d" ] || return 0; done
+    return 1
+}
+light_ddc_parse() {   # ddcutil detect --terse -> CONNECTOR<tab>BUS<tab>MONITOR for each display that answers (CONNECTOR its port, or nothing where ddcutil says none)
+    awk -v OFS='\t' 'function emit() { if (bus != "") print port, bus, mon; bus = ""; port = ""; mon = "" }
+        /^Display [0-9]+/ { emit(); on = 1; next } /^[A-Z]/ { emit(); on = 0; next }
+        on && /I2C bus:/ { sub(/.*i2c-/, ""); bus = $0 } on && /DRM connector:/ { sub(/.*DRM connector:[[:space:]]*/, ""); sub(/^card[0-9]+-/, ""); port = $0 }
+        on && /Monitor:/ { sub(/.*Monitor:[[:space:]]*/, ""); mon = $0 } END { emit() }'
+}
+light_ddc_pick() {   # light_ddc_pick PORT < MAP -> PORT's line: by its connector, else by the serial its monitor says; the first line with no port
+    if [ -z "$1" ]; then head -1; return; fi
+    _lps=$(screens_json | jq -r --arg n "$1" 'first(.[] | select(.name == $n) | .serial) // "" | tostring' 2>/dev/null)
+    awk -F '\t' -v n="$1" -v s="$_lps" '$1 == n { print; found = 1; exit } $1 == "" && s != "" && s != "Unknown" && split($3, m, ":") >= 3 && m[3] == s && !alt { alt = $0 } END { if (!found && alt != "") print alt; else if (!found) exit 1 }'
+}
+light_ddc_file() { _cd=${XDG_RUNTIME_DIR:+$XDG_RUNTIME_DIR/spark-shell}; printf '%s/ddc.map' "${_cd:-$STATE_DIR}"; }   # the monitors' map, in the runtime folder a reboot clears
+light_ddc_detect() {   # -> the monitors' map, asked afresh and kept: CONNECTOR<tab>BUS<tab>MONITOR a line, or none, or asleep (DPMS)
+    _f=$(light_ddc_file); mkdir -p "${_f%/*}" || return 1
     { if command -v timeout >/dev/null 2>&1; then timeout 10 ddcutil detect --terse; else ddcutil detect --terse; fi; } > "$_f.out" 2>/dev/null || :
-    awk '/^Display [0-9]+/ {on = 1; next} /^[A-Z]/ {on = 0} on && /I2C bus:/ {sub(/.*i2c-/, ""); print; exit}' "$_f.out" > "$_f.new"
+    light_ddc_parse < "$_f.out" > "$_f.new"
     if [ ! -s "$_f.new" ]; then if grep -q DPMS "$_f.out"; then echo asleep; else echo none; fi > "$_f.new"; fi
-    rm -f "$_f.out"; mv "$_f.new" "$_f"
-    grep -vx 'none\|asleep' "$_f" || :
+    rm -f "$_f.out"; mv "$_f.new" "$_f" && cat "$_f"
 }
-light_get() { read_once light light_get_now; }   # -> PERCENT, or nothing
+light_ddc_forget() {   # the map dropped once the screens plugged in change, so the next read asks afresh
+    _f=$(light_ddc_file); _ldn=$(screens_json | jq -c '[.[] | [.name, .serial]]' 2>/dev/null) || return 0
+    [ "$_ldn" != "$(cat "$_f.screens" 2>/dev/null)" ] || return 0
+    mkdir -p "${_f%/*}" && rm -f "$_f" && printf '%s\n' "$_ldn" > "$_f.screens"
+}
+light_ddc_bus() {   # light_ddc_bus PORT -> the i2c bus of its monitor, or nothing. The map is kept 10 minutes, 1 while a screen sleeps
+    light_i2c || return 0
+    _f=$(light_ddc_file)
+    _age=$(( $(date +%s) - $(stat -c %Y "$_f" 2>/dev/null || stat -f %m "$_f" 2>/dev/null || echo 0) ))
+    if [ -f "$_f" ] && { [ "$_age" -lt 60 ] || { [ "$_age" -lt 600 ] && ! grep -qx asleep "$_f"; }; }; then
+        cat "$_f"
+    else light_ddc_detect; fi | grep -vx 'none\|asleep' | light_ddc_pick "$1" | cut -f2 || :
+}
+light_ddc() {   # light_ddc BUS ARGS... -- ddcutil on that bus, locked: a held key would race
+    _lb=$1; shift
+    if command -v flock >/dev/null 2>&1; then mkdir_private "$STATE_DIR"; flock -w 3 "$STATE_DIR/ddc.lock" ddcutil --bus "$_lb" "$@"; else ddcutil --bus "$_lb" "$@"; fi
+}
+light_get() { _lgp=$(light_port "${1:-}"); read_once "light.$_lgp" light_get_now "$_lgp"; }   # light_get [PORT] -> PERCENT, or nothing
 light_get_now() {
-    case $(light_tool) in
-        backlight) brightnessctl -m -c backlight info 2>/dev/null | awk -F, '{gsub(/%/, "", $4); print $4; exit}' ;;
-        ddc) _f=$STATE_DIR/light
-            if [ -f "$_f" ] && [ $(( $(date +%s) - $(stat -c %Y "$_f" 2>/dev/null || stat -f %m "$_f" 2>/dev/null || echo 0) )) -lt 60 ]; then cat "$_f"; return 0; fi
-            light_ddc getvcp 10 --terse 2>/dev/null | awk '$1 == "VCP" && $2 == "10" && $5 > 0 {printf "%d\n", $4 * 100 / $5 + 0.5}' > "$_f.new" && [ -s "$_f.new" ] && mv "$_f.new" "$_f" || rm -f "$_f.new"
-            cat "$_f" 2>/dev/null || : ;;
-    esac
+    if light_backlit "$1"; then brightnessctl -m -c backlight info 2>/dev/null | awk -F, '{gsub(/%/, "", $4); print $4; exit}'; return 0; fi
+    _lgb=$(light_ddc_bus "$1"); case $_lgb in ''|*[!0-9]*) return 0 ;; esac
+    _f=$STATE_DIR/light.ddc-$_lgb
+    if [ -f "$_f" ] && [ $(( $(date +%s) - $(stat -c %Y "$_f" 2>/dev/null || stat -f %m "$_f" 2>/dev/null || echo 0) )) -lt 60 ]; then cat "$_f"; return 0; fi
+    mkdir_private "$STATE_DIR"
+    light_ddc "$_lgb" getvcp 10 --terse 2>/dev/null | awk '$1 == "VCP" && $2 == "10" && $5 > 0 {printf "%d\n", $4 * 100 / $5 + 0.5}' > "$_f.new" && [ -s "$_f.new" ] && mv "$_f.new" "$_f" || rm -f "$_f.new"
+    cat "$_f" 2>/dev/null || :
 }
-light_target() {   # stable native endpoint, resolved before a mutation
-    case $(light_tool) in
-        backlight) _lt=$(bar_timeout brightnessctl -m -c backlight info 2>/dev/null | cut -d, -f1 | head -1)
-            case $_lt in ''|*[!A-Za-z0-9_.:-]*) return 1 ;; esac
-            printf 'backlight:%s' "$_lt" ;;
-        ddc) _lt=$(light_ddc_bus); case $_lt in ''|*[!0-9]*) return 1 ;; esac
-            # The cached bus may now belong to a different monitor. Read its
-            # EDID identity again for apply and undo, not just its brightness.
-            _ltd=$(bar_timeout ddcutil detect --terse 2>/dev/null) || return 1
-            _ltn=$(printf '%s\n' "$_ltd" | awk -v bus="$_lt" '
-                /^Display [0-9]+/ {valid=1; chosen=0; next}
-                /^[A-Z]/ {valid=0}
-                valid && /I2C bus:/ {sub(/.*i2c-/, ""); chosen=($0 == bus)}
-                chosen && /Monitor:/ {sub(/.*Monitor:[[:space:]]*/, ""); print; exit}')
-            [ -n "$_ltn" ] || return 1
-            printf 'ddc:%s:%s' "$_lt" "$(printf '%s' "$_ltn" | cksum | tr ' ' ':')" ;;
-        *) return 1 ;;
-    esac
+light_levels() {   # -> {PORT: PERCENT} for each screen on whose brightness can be set
+    screen_rows | awk -F '\t' '$3 == "on" { print $1 }' | while IFS= read -r _llp; do
+        _lll=$(light_get "$_llp"); case $_lll in ''|*[!0-9]*) ;; *) printf '%s\t%s\n' "$_llp" "$_lll" ;; esac
+    done | jq -Rn '[inputs | split("\t") | {(.[0]): (.[1] | tonumber)}] | add // {}'
+}
+light_target() {   # light_target PORT -> backlight:DEVICE or ddc:BUS:SUM, read afresh (a bus may now hold another monitor); false for none
+    if light_backlit "$1"; then
+        _lt=$(bar_timeout brightnessctl -m -c backlight info 2>/dev/null | cut -d, -f1 | head -1)
+        case $_lt in ''|*[!A-Za-z0-9_.:-]*) return 1 ;; esac
+        printf 'backlight:%s' "$_lt"; return 0
+    fi
+    light_i2c || return 1
+    _ltl=$(light_ddc_detect | grep -vx 'none\|asleep' | light_ddc_pick "$1") || return 1
+    _lt=$(printf '%s' "$_ltl" | cut -f2); _ltn=$(printf '%s' "$_ltl" | cut -f3)
+    case $_lt in ''|*[!0-9]*) return 1 ;; esac
+    [ -n "$_ltn" ] || return 1
+    printf 'ddc:%s:%s' "$_lt" "$(printf '%s' "$_ltn" | cksum | tr ' ' ':')"
 }
 light_read() {   # TARGET -- a fresh value from the pinned endpoint, never the cache
     case $1 in
@@ -441,17 +581,22 @@ light_read() {   # TARGET -- a fresh value from the pinned endpoint, never the c
         *) return 1 ;;
     esac
 }
-light_set() {   # N|up|down|+5|-5|restore:TOKEN, shared by CLI, MCP and native keys
+light_set() {   # light_set N|up|down|+5|-5|restore:TOKEN [PORT], shared by CLI, MCP and native keys
     mkdir_private "$STATE_DIR" || return 1
     locked "$STATE_DIR/light.lock" brightness 5 light_change "$@"
 }
 light_change() (
-    _light_target=$(light_target) || { echo "no brightness to set here (a laptop's backlight, or a screen that speaks DDC/CI)"; exit 1; }
+    case ${1:-} in
+        restore:*) _light_record=$(receipt_get "${1#restore:}" display-light) || exit 1
+            _light_port=$(printf '%s' "$_light_record" | jq -r '.target.port // ""') ;;
+        *) _light_port=$(light_port "${2:-}")
+            [ -z "${2:-}" ] || screen_port_ok "$2" || { echo 'brightness takes a screen by its port'; exit 1; } ;;
+    esac
+    _light_target=$(light_target "$_light_port") || { echo "no brightness to set${_light_port:+ on $_light_port} (a laptop's backlight, or a screen that speaks DDC/CI)"; exit 1; }
     _light_now=$(light_read "$_light_target")
     bar_whole "$_light_now" && [ "$_light_now" -le 100 ] || { echo 'brightness could not be read; nothing changed'; exit 1; }
     case ${1:-} in
         restore:*)
-            _light_record=$(receipt_get "${1#restore:}" display-light) || exit 1
             printf '%s' "$_light_record" | jq -e --arg id "$_light_target" --argjson level "$_light_now" '.target.id == $id and .after.level == $level' >/dev/null \
                 || { echo 'brightness changed since this receipt; those changes are preserved'; exit 1; }
             _light_to=$(printf '%s' "$_light_record" | jq -r .before.level) ;;
@@ -461,8 +606,8 @@ light_change() (
     esac
     [ "$_light_to" -le 100 ] || _light_to=100
     [ "$_light_to" -ge 1 ] || _light_to=1
-    _light_token=$(receipt_begin display-light "$(jq -cn --arg id "$_light_target" '{id:$id}')" "$(jq -cn --argjson n "$_light_now" '{level:$n}')" "$(jq -cn --argjson n "$_light_to" '{level:$n}')") || exit 1
-    [ "$(light_target)" = "$_light_target" ] && [ "$(light_read "$_light_target")" = "$_light_now" ] || { echo 'brightness changed before apply; inspect it again'; exit 1; }
+    _light_token=$(receipt_begin display-light "$(jq -cn --arg id "$_light_target" --arg port "$_light_port" '{id:$id,port:$port}')" "$(jq -cn --argjson n "$_light_now" '{level:$n}')" "$(jq -cn --argjson n "$_light_to" '{level:$n}')") || exit 1
+    [ "$(light_target "$_light_port")" = "$_light_target" ] && [ "$(light_read "$_light_target")" = "$_light_now" ] || { echo 'brightness changed before apply; inspect it again'; exit 1; }
     printf unconfirmed > "$TMP/action.status" || exit 1
     case $_light_target in
         backlight:*) bar_timeout brightnessctl -q -c backlight --device "${_light_target#*:}" set "$_light_to%" >/dev/null 2>&1 ;;
@@ -473,13 +618,13 @@ light_change() (
             bar_timeout ddcutil --bus "$_light_bus" setvcp 10 "$(((_light_to * _light_max + 50) / 100))" >/dev/null 2>&1 ;;
     esac || { echo 'brightness could not be set; inspect its current value'; exit 1; }
     _light_after=$(light_read "$_light_target")
-    [ "$(light_target)" = "$_light_target" ] && bar_whole "$_light_after" && [ "$_light_after" -le 100 ] || { echo 'brightness readback failed; the result is unconfirmed'; exit 1; }
+    [ "$(light_target "$_light_port")" = "$_light_target" ] && bar_whole "$_light_after" && [ "$_light_after" -le 100 ] || { echo 'brightness readback failed; the result is unconfirmed'; exit 1; }
     _light_diff=$((_light_after - _light_to))
     [ "$_light_diff" -ge -1 ] && [ "$_light_diff" -le 1 ] || { echo 'the display did not confirm the requested brightness'; exit 1; }
     receipt_finish "$_light_token" "$(jq -cn --argjson n "$_light_after" '{level:$n}')" || exit 1
     jq -cn --arg receipt "$_light_token" '{name:"display_restore",arguments:{receipt:$receipt}}' > "$TMP/screen.undo" || exit 1
-    write_whole "$STATE_DIR/light" printf '%s\n' "$_light_after" || exit 1
+    case $_light_target in ddc:*) write_whole "$STATE_DIR/light.ddc-$_light_bus" printf '%s\n' "$_light_after" || exit 1 ;; esac
     read_once_end
     bar_redraw
-    printf 'brightness at %s%%\n' "$_light_after"
+    printf '%sbrightness at %s%%\n' "${_light_port:+$_light_port }" "$_light_after"
 )

@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Prove terminal minimums with a separate headless Sway and real foot."""
+"""Prove terminal minimums and screens edge to edge with a separate headless Sway and real foot."""
 import json
 import os
 from pathlib import Path
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -23,12 +24,24 @@ def wait_for(read, description):
     raise AssertionError("timed out: " + description)
 
 
+def running(group):   # a process of the group alive; a zombie no container's first process reaps is not
+    for stat in Path("/proc").glob("[0-9]*/stat"):
+        try:
+            state, _, pgrp = stat.read_text().rsplit(")", 1)[1].split()[:3]
+        except (OSError, IndexError, ValueError):
+            continue
+        if state != "Z" and int(pgrp) == group:
+            return True
+    return False
+
+
 def main():
     fenced()
     for command in ("sway", "swaymsg", "foot", "python3"):
         if not shutil.which(command):
             raise SystemExit("missing native tool: " + command)
     children = []
+    groups = []   # each spark-shell the proof starts leads a group: the watcher's pipeline and the refit a change leaves behind
     with tempfile.TemporaryDirectory() as tmp:
         root = Path(tmp)
         runtime = root / "run"
@@ -48,6 +61,7 @@ def main():
         env.update(XDG_DATA_HOME=str(root / "data"), XDG_STATE_HOME=str(root / "state"),
                    SPARK_SHELL_NO_APPLY="1", SPARK_SHELL_PTS_DIR=str(root / "ptys"), SPARK_SHELL_ROOT=str(root / "sysroot"))
         log = open(root / "sway.log", "w")
+        watcher = None
         compositor = subprocess.Popen(["sway", "-c", str(config)], env=env,
                                       stdout=log, stderr=log, start_new_session=True)
         try:
@@ -128,6 +142,62 @@ def main():
                         child.terminate()
                     child.wait(timeout=5)
                 wait_for(lambda: not window("proof-target") and not window("proof-sibling"), "windows closed")
+
+            # the screens, edge to edge on a real sway: off and on, a scale, a place, a drag and an unplug the watcher alone sees
+            def at():
+                return {o["name"]: (o["rect"]["x"], o["rect"]["y"], o["rect"]["width"], o["rect"]["height"])
+                        for o in sway("-t", "get_outputs") if o["active"]}
+
+            def edge_to_edge():   # the top-left at 0,0, none over another, each touching another
+                where = at()
+                rects = list(where.values())
+                assert min(r[0] for r in rects) == 0 and min(r[1] for r in rects) == 0, where
+                for i, a in enumerate(rects):
+                    others = rects[:i] + rects[i + 1:]
+                    assert not any(a[0] < b[0] + b[2] and b[0] < a[0] + a[2] and a[1] < b[1] + b[3] and b[1] < a[1] + a[3] for b in others), ("over", where)
+                    assert not others or any((a[0] in (b[0] + b[2], b[0] - a[2]) and a[1] < b[1] + b[3] and b[1] < a[1] + a[3])
+                                             or (a[1] in (b[1] + b[3], b[1] - a[3]) and a[0] < b[0] + b[2] and b[0] < a[0] + a[2]) for b in others), ("apart", where)
+                return where
+
+            def tidy():   # edge_to_edge, for a wait
+                try:
+                    return edge_to_edge()
+                except AssertionError:
+                    return None
+
+            def screen(*words):
+                done = subprocess.Popen([str(REPO / "spark-shell"), "desktop", "screen", *words], env=env, text=True,
+                                        stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
+                groups.append(done.pid)
+                out, err = done.communicate(timeout=60)
+                assert done.returncode == 0, (words, out, err)
+
+            sway("output", "HEADLESS-1", "scale", "1")
+            sway("create_output"); sway("create_output")
+            sway("output", "HEADLESS-2", "mode", "1920x1080"); sway("output", "HEADLESS-3", "mode", "1024x768")
+            watcher = subprocess.Popen([str(REPO / "spark-shell"), "desktop", "screen", "--watch"], env=env,
+                                       stdout=log, stderr=log, start_new_session=True)
+            children.append(watcher)
+            groups.append(watcher.pid)
+            wait_for(lambda: len(at()) == 3 and tidy(), "three screens edge to edge")
+            before = at()
+            screen("HEADLESS-2", "off")
+            assert at()["HEADLESS-3"][0] == before["HEADLESS-2"][0], edge_to_edge()
+            screen("HEADLESS-2", "on")
+            assert at() == before, (at(), before)
+            screen("HEADLESS-1", "scale", "2")
+            assert at()["HEADLESS-2"][0] == 640, edge_to_edge()
+            screen("HEADLESS-1", "scale", "1")
+            screen("HEADLESS-3", "above", "HEADLESS-2")
+            assert at()["HEADLESS-3"][1] + 768 == at()["HEADLESS-2"][1] and at()["HEADLESS-3"][0] == at()["HEADLESS-2"][0], edge_to_edge()
+            screen("HEADLESS-3", "left-of", "HEADLESS-1")
+            assert at()["HEADLESS-3"][0] == 0, edge_to_edge()
+            screen("HEADLESS-1", "position", "5000", "40")
+            edge_to_edge()
+            sway("output", "HEADLESS-1", "unplug")
+            wait_for(lambda: "HEADLESS-1" not in at() and tidy(), "the watcher closing the gap an unplug left")
+            assert watcher.poll() is None, "the watcher ended"
+            print("ok: screens edge to edge on a real sway: off and on, scale, above, left of, a drag, an unplug", flush=True)
         except Exception:
             log.flush()
             print((root / "sway.log").read_text()[-5000:])
@@ -137,6 +207,11 @@ def main():
                 print(subprocess.check_output(["swaymsg", "-t", "get_tree"], env=env, text=True)[-8000:])
             raise
         finally:
+            if watcher and watcher.poll() is None:
+                os.killpg(watcher.pid, signal.SIGKILL)   # its leader not yet reaped: the group is still its own
+            deadline = time.monotonic() + 10
+            while any(running(g) for g in groups) and time.monotonic() < deadline:   # a refit ends 1.5 s after its change
+                time.sleep(0.1)
             for child in children:
                 if child.poll() is None:
                     child.kill()

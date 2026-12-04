@@ -389,10 +389,10 @@ panel_act_display() {   # the display steps: the idle and lock minutes, the save
         saver) _p=$(saver_problem "$_arg"); [ -z "$_p" ] || { echo "$_p"; return 1; }
             config_set DISPLAY_SAVER "$_arg" >/dev/null; DISPLAY_SAVER=$_arg; export DISPLAY_SAVER
             echo "idle screen shows $(saver_words "$_arg")" ;;
-        brightness) light_set "$_arg" ;;
+        brightness) case $_arg in *' screen='*) light_set "${_arg%% *}" "${_arg##* screen=}" ;; *) light_set "$_arg" ;; esac ;;
         restore) display_locked screen_restore "$_arg" ;;
         scale|mode|transform) if provide_person_ok; then screen_action "$_a" "$_arg" try; else screen_action "$_a" "$_arg"; fi ;;
-        position|place|screen-on|screen-off|main) screen_action "$_a" "$_arg" ;;
+        position|place|screen-on|screen-off|main|vrr|hdr|mirror) screen_action "$_a" "$_arg" ;;
         keep|back) trial_answer "$_a" "${_arg%% *}" "${_arg##* trial=}" ;;
         *) echo "$_a is not something display does"; return 1 ;;
     esac

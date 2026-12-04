@@ -236,7 +236,8 @@ want_steps() {   # want_steps WORDS -> $TMP/plan from spark steps; exit 1 when s
         _bad=$(tool_args_bad "$_sj") || _bad='invalid arguments'
         [ -z "$_bad" ] || { want_put no "$PANEL_CROSS $_sn: $_bad"; continue; }
         _sv=''; [ -z "$_tp" ] || _sv=$(jq -r --argjson i "$((_i - 1))" --arg p "$_tp" '.steps[$i].arguments[$p] // "" | tostring' "$TMP/want.json")
-        [ -z "$_te" ] || _sv="$_sv $(jq -r --argjson i "$((_i - 1))" --arg x "$_te" '.steps[$i].arguments as $a | [$x | split(" ")[] | select(. != "") | split(":") | [(.[0] | rtrimstr("?")), .[1], (.[0] | endswith("?"))] | . as $e | select(($a[$e[0]] // "") != "" or ($e[1] != "text" and ($e[2] | not))) | $e[0] + "=" + (($a[$e[0]] // "" | tostring) | if $e[1] == "text" then ascii_downcase | gsub("[^a-z0-9]+"; "-") | gsub("^-+|-+$"; "") | .[0:40] else . end)] | join(" ")' "$TMP/want.json")"
+        _sx=''; [ -z "$_te" ] || _sx=$(jq -r --argjson i "$((_i - 1))" --arg x "$_te" '.steps[$i].arguments as $a | [$x | split(" ")[] | select(. != "") | split(":") | [(.[0] | rtrimstr("?")), .[1], (.[0] | endswith("?"))] | . as $e | select(($a[$e[0]] // "") != "" or ($e[1] != "text" and ($e[2] | not))) | $e[0] + "=" + (($a[$e[0]] // "" | tostring) | if $e[1] == "text" then ascii_downcase | gsub("[^a-z0-9]+"; "-") | gsub("^-+|-+$"; "") | .[0:40] else . end)] | join(" ")' "$TMP/want.json")
+        [ -z "$_sx" ] || _sv="$_sv $_sx"   # no extra given: no space after the value
         printf '%s\n' "$_sn$US$_sv$US$_sj"
     done > "$TMP/steps.raw"
     # one look a request: a second theme_words step is refused, a theme_save before the words step moves after it,

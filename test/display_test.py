@@ -14,6 +14,7 @@ import unittest
 
 REPO = Path(__file__).resolve().parents[1]
 ROWS = "spark-shell://display/rows"
+HEAD = "# rendered by spark-shell: the screens, as spark-shell desktop screen set them\n"
 sys.path.insert(0, str(REPO / "test"))
 from mcp_client import Consent, PROTECTED
 
@@ -29,14 +30,6 @@ elif a and a[0] == "--":
     m = re.match(r'output (?:"([^"]*)"|(\\S+)) (\\S+) ?(.*)$', " ".join(a[1:]), re.S)
     if m:
         ref, (verb, words), outs = m[1] or m[2], (m[3], m[4].split()), json.loads((p / "outputs").read_text())
-        if verb == "position" and (p / "interrupt-position-before").exists():
-            count = p / "position-count"
-            number = int(count.read_text()) + 1 if count.exists() else 1
-            count.write_text(str(number))
-            if number == int((p / "interrupt-position-before").read_text()):
-                import time
-                (p / "interrupt-position-before").rename(p / "position-written")
-                time.sleep(60)
         for o in outs:
             if ref not in (o["name"], " ".join(o[k] or "Unknown" for k in ("make", "model", "serial"))): continue
             if verb == "mode": o["current_mode"] = next(x for x in o["modes"] if words[0] in ("%dx%d" % (x["width"], x["height"]), "%dx%d@%gHz" % (x["width"], x["height"], x["refresh"] / 1000)))
@@ -45,14 +38,12 @@ elif a and a[0] == "--":
             elif verb == "position": o["rect"]["x"], o["rect"]["y"] = int(words[0]), int(words[1])
             elif verb == "enable": o["active"] = True; o["current_mode"] = o["current_mode"] or o["modes"][0]
             elif verb == "disable": o["active"] = False
+            elif verb == "adaptive_sync": o["adaptive_sync_status"] = "enabled" if words[0] == "on" else "disabled"
+            elif verb == "hdr": o["hdr"] = words[0] == "on"
             w, h = (o["current_mode"]["width"], o["current_mode"]["height"])
             if o["transform"] in ("90", "270"): w, h = h, w
             o["rect"]["width"], o["rect"]["height"] = round(w / o["scale"]), round(h / o["scale"])
         (p / ("outputs.%d" % os.getpid())).write_text(json.dumps(outs)); (p / ("outputs.%d" % os.getpid())).replace(p / "outputs")
-        if verb == "position" and (p / "interrupt-position").exists():
-            import time
-            (p / "interrupt-position").rename(p / "position-written")
-            time.sleep(60)
     print('[{"success":true}]')
 else: print("[]")
 '''
@@ -170,8 +161,9 @@ class Display(unittest.TestCase):
         log = self.root / "calls"
         return [" ".join(json.loads(line)[1:]) for line in log.read_text().splitlines()] if log.exists() else []
 
-    def conf(self):
-        return self.screens.read_text() if self.screens.exists() else ""
+    def conf(self, layouts=False):   # screens.conf; its layouts, a set of screens each, only when asked
+        text = self.screens.read_text() if self.screens.exists() else ""
+        return text if layouts else "".join(line for line in text.splitlines(True) if not line.startswith("# layout "))
 
     def state(self):
         folder = self.run / "spark-shell"
@@ -254,9 +246,19 @@ class Display(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)), "each row its own id")
         self.assertEqual(rows["short"], ids)
 
+    def ddc(self, *displays):   # ddcutil for monitors on their own buses: (port, bus, monitor, level of 100)
+        (self.root / "dev").mkdir(exist_ok=True)
+        detect, reads = "", ""
+        for port, bus, monitor, level in displays:
+            (self.root / "dev" / ("i2c-%d" % bus)).touch()
+            detect += "Display %d\\n   I2C bus:  /dev/i2c-%d\\n   DRM connector:  card0-%s\\n   Monitor:  %s\\n\\n" % (bus, bus, port, monitor)
+            reads += '        %d) echo "VCP 10 C %d 100" ;;\n' % (bus, level)
+        self.stub("ddcutil", '#!/bin/sh\nd=$DISPLAY_TEST_ROOT\ncase "$*" in\n    "detect --terse") printf "%s" ;;\n'
+                  '    "--bus "*" getvcp 10 --terse") [ ! -f "$d/level-$2" ] || { echo "VCP 10 C $(cat "$d/level-$2") 100"; exit 0; }\n        case "$2" in\n%s        *) exit 1 ;;\n        esac ;;\n'
+                  '    "--bus "*" setvcp 10 "*) echo "$*" >> "$d/ddc.log"; echo "$5" > "$d/level-$2" ;;\n    *) exit 1 ;;\nesac\n' % (detect, reads))
+
     def test_the_section_is_a_map_a_row_a_screen_the_brightness_and_the_idle_and_lock_steps(self):
-        (self.root / "sys/class/backlight/panel").mkdir(parents=True)
-        self.stub("brightnessctl", "#!/bin/sh\necho 'panel,backlight,120,47%,255'\n")
+        self.ddc(("DP-3", 11, "AUS:MB16FC:1", 47), ("HDMI-A-1", 1, "LEN:T24i-30:2", 80))
         (self.config / "config").write_text("DESKTOP=sway\nWALLPAPER=#204060\nDISPLAY_IDLE=12\nDISPLAY_LOCK=0\nDISPLAY_SAVER=art\n")
         self.screens.write_text('workspace 1 output "Example T24i-30 2"\n')
         self.put(screen("HDMI-A-1", "Example", "T24i-30", "2", x=1200), screen("DP-3", "Example", "MB16FC", "1", size=(1920, 1200, 60000), transform="90"),
@@ -266,8 +268,10 @@ class Display(unittest.TestCase):
         self.steps(rows)
         self.assertEqual((rows["title"], rows["state"]), ("display", "3 screens"))
         self.assertEqual([r["id"] for r in rows["rows"]],
-                         ["display:map", "display:screen:DP-3", "display:screen:HDMI-A-1", "display:screen:DP-1", "display:brightness", "display:idle", "display:saver", "display:lock"])
-        self.assertEqual([r["group"] for r in rows["rows"]], ["screens"] * 4 + ["light"] + ["idle and lock"] * 3)
+                         ["display:map", "display:screen:DP-3", "display:screen:HDMI-A-1", "display:screen:DP-1", "display:brightness:DP-3", "display:brightness:HDMI-A-1",
+                          "display:idle", "display:saver", "display:lock"])
+        self.assertEqual([r["group"] for r in rows["rows"]], ["screens"] * 4 + ["brightness"] * 2 + ["idle and lock"] * 3)
+        self.assertEqual([r["text"] for r in rows["rows"][4:6]], ["MB16FC", "T24i-30"], "a row a screen, each by its own name")
         first = rows["rows"][0]
         self.assertEqual(first["move"], {"name": "display_position", "arguments": {}})
         self.assertEqual(first["screens"], [
@@ -279,10 +283,12 @@ class Display(unittest.TestCase):
                          [("MB16FC", ["1920x1200 · portrait"], "opens", ROWS + "/screen/DP-3"),
                           ("T24i-30", ["1920x1080 · main"], "opens", ROWS + "/screen/HDMI-A-1"), ("Off one", ["off"], "opens", ROWS + "/screen/DP-1")])
         steps = {r["id"]: r["step"] for r in rows["rows"] if "step" in r}
-        level = steps["display:brightness"]
+        level = steps["display:brightness:DP-3"]
         self.assertEqual([v["sent"] for v in level["values"]], [str(n) for n in sorted(list(range(5, 101, 5)) + [47])])
         self.assertEqual((level["values"][level["at"]]["shown"], level["set"], level["key"], level["words"]),
-                         ("47%", {"name": "display_brightness", "arguments": {}}, "level", ["dimmer", "brighter"]))
+                         ("47%", {"name": "display_brightness", "arguments": {"screen": "DP-3"}}, "level", ["dimmer", "brighter"]))
+        other = steps["display:brightness:HDMI-A-1"]
+        self.assertEqual((other["values"][other["at"]]["shown"], other["set"]["arguments"]), ("80%", {"screen": "HDMI-A-1"}), "each screen its own bus")
         idle, lock, saver = steps["display:idle"], steps["display:lock"], steps["display:saver"]
         self.assertEqual([v["sent"] for v in idle["values"]], ["5", "10", "12", "15", "30", "60", "0"])
         self.assertEqual((idle["values"][idle["at"]]["shown"], idle["set"]["name"], idle["key"]), ("12 min", "display_idle", "minutes"))
@@ -302,7 +308,8 @@ class Display(unittest.TestCase):
         self.assertEqual([r["id"] for r in rows["rows"]], ["display:map", "display:screen:eDP-1", "display:idle", "display:saver", "display:lock"])
         self.assertEqual(rows["rows"][1]["text"], "built-in screen")
         self.assertEqual([v["sent"] for v in rows["rows"][3]["step"]["values"]], ["clock", "art"], "without a python3 that runs them, spark-shell's own two")
-        self.assertEqual([r["text"] for r in page["rows"]], ["make it the main screen", "resolution", "scale", "orientation"], "the only screen on has no switch")
+        self.assertEqual([r["text"] for r in page["rows"]], ["make it the main screen", "resolution", "refresh rate", "scale", "orientation"], "the only screen on has no switch")
+        self.assertEqual((page["rows"][2]["columns"], page["rows"][2]["muted"]), (["60 Hz"], True), "one rate: said, nothing to choose")
         del self.env["SWAYSOCK"]
         with Provider(self) as p:
             rows = p.rows()
@@ -318,23 +325,27 @@ class Display(unittest.TestCase):
             self.steps(rows)
             self.assertTrue(all(r["group"] is None for r in rows["rows"]))
         self.assertEqual((page["title"], page["state"]), ("T24i-30", "1920x1080 60 Hz"))
-        use, main, res, scale, turn, beside = page["rows"]
+        use, main, res, rate, scale, turn, beside = page["rows"]
         self.assertEqual((use["text"], use["switch"]), ("in use", {"on": True, "turn_on": {"name": "display_on", "arguments": {"screen": "HDMI-A-1"}},
                                                                    "turn_off": {"name": "display_off", "arguments": {"screen": "HDMI-A-1"}}}))
         self.assertEqual((main["text"], main["columns"], main["muted"], main["tool"]), ("main screen", ["this one"], True, None))
         self.assertEqual((other["rows"][1]["text"], other["rows"][1]["tool"]), ("make it the main screen", {"name": "display_main", "arguments": {"screen": "DP-3"}}))
-        self.assertEqual((res["text"], res["columns"], res["choice"], res["children"]), ("resolution", ["1920x1080 60 Hz"], True, ROWS + "/screen/HDMI-A-1/modes"))
+        self.assertEqual((res["text"], res["columns"], res["choice"], res["children"]), ("resolution", ["1920x1080"], True, ROWS + "/screen/HDMI-A-1/modes"))
+        self.assertEqual((rate["text"], rate["step"]["values"], rate["step"]["at"], rate["step"]["set"], rate["step"]["key"]),
+                         ("refresh rate", [{"shown": "59.94 Hz", "sent": "1920x1080@59.94Hz"}, {"shown": "60 Hz", "sent": "1920x1080@60Hz"}], 1,
+                          {"name": "display_mode", "arguments": {"screen": "HDMI-A-1"}}, "mode"), "the rates of the size in use, apart from the sizes")
         self.assertEqual((scale["step"]["values"], scale["step"]["at"], scale["step"]["set"], scale["step"]["key"]),
                          ([{"shown": s, "sent": v} for s, v in (("75%", "0.75"), ("100%", "1"), ("125%", "1.25"), ("150%", "1.5"), ("200%", "2"))], 1,
                           {"name": "display_scale", "arguments": {"screen": "HDMI-A-1"}}, "scale"))
         self.assertEqual(turn["step"]["values"], [{"shown": s, "sent": v} for s, v in (("left", "270"), ("upright", "normal"), ("right", "90"), ("upside down", "180"))],
                          "the compositor turns the picture clockwise")
-        self.assertEqual((turn["step"]["at"], other["rows"][4]["step"]["at"]), (1, 2))
-        self.assertEqual((beside["text"], beside["step"]["set"], [v["sent"] for v in beside["step"]["values"]], beside["step"]["at"], other["rows"][5]["step"]["at"]),
+        self.assertEqual((turn["step"]["at"], other["rows"][5]["step"]["at"]), (1, 2))
+        self.assertEqual((beside["text"], beside["step"]["set"], [v["sent"] for v in beside["step"]["values"]], beside["step"]["at"], other["rows"][6]["step"]["at"]),
                          ("beside MB16FC", {"name": "display_place", "arguments": {"screen": "HDMI-A-1", "other": "DP-3"}}, ["left-of", "right-of", "above", "below"], 1, 0))
         self.assertEqual([(r["text"], r["sign"], r["back"]) for r in modes_page["rows"]],
-                         [("2560x1440 59.95 Hz", "blank", True), ("1920x1080 60 Hz", "check", True), ("1920x1080 59.94 Hz", "blank", True), ("1280x720 60 Hz", "blank", True)])
-        self.assertEqual([r["tool"] and r["tool"]["arguments"]["mode"] for r in modes_page["rows"]], ["2560x1440@59.951Hz", None, "1920x1080@59.94Hz", "1280x720@60Hz"])
+                         [("2560x1440", "blank", True), ("1920x1080", "check", True), ("1280x720", "blank", True)], "the sizes alone, the largest first")
+        self.assertEqual([r["tool"] and r["tool"]["arguments"]["mode"] for r in modes_page["rows"]], ["2560x1440@59.951Hz", None, "1280x720@60Hz"],
+                         "a size at the rate in use where it has it, else its fastest")
 
     def test_a_scale_of_its_own_a_mirrored_turn_places_and_a_screen_off(self):
         for scale, shown, sent in ((1.2000000476837158, "120%", "1.2"), (1.3333333730697632, "133%", "1.3333"), (1.25, "125%", "1.25"), (3, "300%", "3")):
@@ -351,7 +362,7 @@ class Display(unittest.TestCase):
             page, off = p.rows(ROWS + "/screen/DP-3"), p.rows(ROWS + "/screen/HDMI-A-1")
             rows = p.rows()
         self.assertEqual([(r["columns"], r["muted"], "step" in r) for r in page["rows"] if r["text"] == "orientation"], [(["mirrored"], True, False)])
-        self.assertEqual([r["text"] for r in page["rows"]], ["make it the main screen", "resolution", "scale", "orientation"], "the last one on: no switch, no screen to stand beside")
+        self.assertEqual([r["text"] for r in page["rows"]], ["make it the main screen", "resolution", "refresh rate", "scale", "orientation"], "the last one on: no switch, no screen to stand beside")
         self.assertEqual((off["state"], [(r["text"], r["switch"]["on"]) for r in off["rows"]]), ("off", [("in use", False)]))
         self.assertEqual(rows["rows"][1]["columns"], ["1920x1080 · mirrored"])
         places = {(-1920, 0): "left-of", (1920, 0): "right-of", (0, -1080): "above", (0, 1080): "below", (-1920, -1080): "left-of",
@@ -395,6 +406,157 @@ class Display(unittest.TestCase):
         self.assertEqual({path: path.stat().st_mtime_ns for path in pictures.values()}, made, "once, not at each read")
         self.assertFalse((self.root / "state/spark-shell/thumbs/screens/.making").exists())
 
+    # --- the arrangement: what was set kept, the screens on edge to edge
+    def three(self):
+        self.put(screen("DP-3", "Example", "MB16FC", "1", size=(1920, 1200, 60000), transform="90"),
+                 screen("HDMI-A-1", "Example", "T24i-30", "2", x=1200), screen("DP-1", "Example", "T24i-30", "3", x=3120))
+
+    def xs(self):
+        return {o["name"]: o["rect"]["x"] for o in json.loads((self.root / "outputs").read_text()) if o["active"]}
+
+    def test_a_screen_off_or_unplugged_leaves_no_gap_and_comes_back_to_its_place(self):
+        self.three()
+        with Provider(self, authorized=False) as p:
+            self.tried(p, "display_off", screen="HDMI-A-1")
+            self.assertEqual(self.xs(), {"DP-3": 0, "DP-1": 1200}, "the right one slides over: the pointer crosses")
+            self.assertIn('output "Example T24i-30 2" disable\n', self.conf())
+            self.assertIn('output "Example T24i-30 2" position 1200 0\n', self.conf(), "the one off keeps its place")
+            self.tried(p, "display_on", screen="HDMI-A-1")
+            self.assertEqual(self.xs(), {"DP-3": 0, "HDMI-A-1": 1200, "DP-1": 3120}, "back in the middle, the right one moved on")
+        saved = self.conf()
+        outputs = json.loads((self.root / "outputs").read_text())
+        (self.root / "outputs").write_text(json.dumps([o for o in outputs if o["name"] != "HDMI-A-1"]))   # unplugged
+        self.assertEqual(self.shell("desktop", "screen", "--ensure-visible").returncode, 0)
+        self.assertEqual((self.xs(), self.conf()), ({"DP-3": 0, "DP-1": 1200}, saved), "no gap, live alone: what was set stays")
+        middle = next(o for o in outputs if o["name"] == "HDMI-A-1")
+        middle["rect"]["x"] = 3120   # plugged in again: the compositor puts it at the end
+        (self.root / "outputs").write_text(json.dumps(json.loads((self.root / "outputs").read_text()) + [middle]))
+        self.shell("desktop", "screen", "--ensure-visible")
+        self.assertEqual((self.xs(), self.conf()), ({"DP-3": 0, "HDMI-A-1": 1200, "DP-1": 3120}, saved), "each back at its place")
+        sent = len(self.calls())
+        self.shell("desktop", "screen", "--ensure-visible")
+        self.assertEqual(len(self.calls()), sent, "settled once: nothing sent again")
+        unplugged = [o for o in json.loads((self.root / "outputs").read_text()) if o["name"] != "HDMI-A-1"]
+        (self.root / "outputs").write_text(json.dumps(unplugged))
+        self.shell("desktop", "screen", "--ensure-visible")
+        self.assertEqual(self.shell("desktop", "screen", "dp-1", "scale", "1.5").returncode, 0)   # changed while one is gone
+        (self.root / "outputs").write_text(json.dumps(json.loads((self.root / "outputs").read_text()) + [middle]))
+        self.shell("desktop", "screen", "--ensure-visible")
+        self.assertEqual(self.xs(), {"DP-3": 0, "HDMI-A-1": 1200, "DP-1": 3120}, "a change made while one was gone keeps its place for it")
+
+    def test_a_screen_alone_in_its_rows_keeps_its_place_along_them(self):
+        self.put(screen("DP-3", "Example", "MB16FC", "1", size=(3840, 2160, 60000)), screen("eDP-1", "Example", "Panel", "2", x=960, y=2160))
+        self.assertEqual(self.shell("desktop", "screen", "--ensure-visible").returncode, 0)
+        self.assertEqual(self.out("eDP-1")["rect"]["x"], 960, "a laptop centered below stays centered")
+        self.assertEqual(self.shell("desktop", "screen", "edp-1", "position", "200", "2400").returncode, 0)
+        self.assertEqual((self.out("eDP-1")["rect"]["x"], self.out("eDP-1")["rect"]["y"]), (200, 2160), "dragged along: its x kept, no gap above it")
+
+    def test_a_place_beside_another_and_a_drag_onto_one_land_edge_to_edge(self):
+        self.three()
+        for args, want in ((("dp-3", "right-of", "dp-1"), {"HDMI-A-1": 0, "DP-1": 1920, "DP-3": 3840}),
+                           (("dp-3", "left-of", "hdmi-a-1"), {"DP-3": 0, "HDMI-A-1": 1200, "DP-1": 3120}),
+                           (("dp-1", "left-of", "hdmi-a-1"), {"DP-3": 0, "DP-1": 1200, "HDMI-A-1": 3120}),
+                           (("hdmi-a-1", "position", "1300", "100"), {"DP-3": 0, "DP-1": 1200, "HDMI-A-1": 3120})):
+            done = self.shell("desktop", "screen", *args)
+            self.assertEqual((done.returncode, self.xs()), (0, want), (args, done.stdout))
+        self.assertEqual(self.out("HDMI-A-1")["rect"]["y"], 100, "dropped onto another: past it, its height kept")
+        self.shell("desktop", "screen", "dp-1", "above", "dp-3")
+        ys = {o["name"]: (o["rect"]["x"], o["rect"]["y"]) for o in json.loads((self.root / "outputs").read_text())}
+        self.assertEqual(ys, {"DP-3": (0, 1080), "DP-1": (0, 0), "HDMI-A-1": (1200, 1180)}, "above: the top at 0; the one it left slides over to the next")
+        for line in ('output "Example MB16FC 1" position 0 1080', 'output "Example T24i-30 3" position 0 0', 'output "Example T24i-30 2" position 1200 1180'):
+            self.assertIn(line + "\n", self.conf())
+
+    # --- brightness, a screen at a time
+    def test_each_screen_has_its_own_brightness_and_the_focused_one_takes_a_key(self):
+        self.ddc(("DP-3", 11, "AUS:MB16FC:1", 40), ("HDMI-A-1", 1, "LEN:T24i-30:2", 80))
+        outputs = json.loads((self.root / "outputs").read_text())
+        outputs[1]["focused"] = True
+        (self.root / "outputs").write_text(json.dumps(outputs))
+        with Provider(self, authorized=False) as p:
+            got = self.tried(p, "display_brightness", level="30", screen="DP-3")
+            self.assertEqual(got["receipt"], "DP-3 brightness at 30%")
+            self.assertEqual((self.root / "ddc.log").read_text(), "--bus 11 setvcp 10 30\n", "its own bus alone")
+            undo = got["undo"]
+            self.assertEqual(self.tried(p, "display_brightness", level="down")["receipt"], "HDMI-A-1 brightness at 75%", "no screen named: the focused one")
+            self.assertEqual(p.call("display_brightness", level="30", screen="DP 3")["error"]["message"], "display_brightness: screen is a connected screen port")
+        done = self.shell("desktop", "display", "brightness", "up")
+        self.assertEqual((done.returncode, done.stdout), (0, "HDMI-A-1 brightness at 80%\n"), "the keys too")
+        with Provider(self, authorized=False) as p:
+            self.tried(p, undo["name"], **undo["arguments"])
+        self.assertEqual((self.root / "level-11").read_text(), "40\n", "the undo goes back to its own screen")
+        self.assertEqual(self.shell("desktop", "display").stdout.splitlines()[1:], ["brightness DP-3 40%", "brightness HDMI-A-1 80%"])
+
+    def test_the_keys_reach_a_screen_that_has_brightness_when_the_focused_one_has_none(self):
+        self.ddc(("DP-3", 11, "AUS:MB16FC:1", 40))
+        outputs = json.loads((self.root / "outputs").read_text())
+        for o in outputs:
+            o["focused"] = o["name"] == "HDMI-A-1"
+        (self.root / "outputs").write_text(json.dumps(outputs))
+        done = self.shell("desktop", "display", "brightness", "up")
+        self.assertEqual((done.returncode, done.stdout), (0, "DP-3 brightness at 45%\n"), "HDMI-A-1 has no DDC/CI: the one that has it")
+        done = self.shell("desktop", "display", "brightness", "up", "HDMI-A-1")
+        self.assertNotEqual(done.returncode, 0, "named, it is that one or none")
+
+    # --- variable refresh rate and HDR, where the screen has them
+    def test_vrr_and_hdr_are_switches_where_the_screen_has_them(self):
+        able = screen("DP-3", "Example", "MB16FC", "1")
+        able.update(features={"adaptive_sync": True, "hdr": True}, adaptive_sync_status="disabled", hdr=False)
+        self.put(able, screen("HDMI-A-1", "Example", "T24i-30", "2", x=1920))
+        with Provider(self, authorized=False) as p:
+            rows = {r["text"]: r for r in p.rows(ROWS + "/screen/DP-3")["rows"]}
+            plain = [r["text"] for r in p.rows(ROWS + "/screen/HDMI-A-1")["rows"]]
+            self.assertEqual(rows["variable refresh rate"]["switch"]["turn_on"], {"name": "display_vrr", "arguments": {"screen": "DP-3", "state": "on"}})
+            self.assertFalse(rows["HDR"]["switch"]["on"])
+            self.assertTrue("variable refresh rate" not in plain and "HDR" not in plain, "none on a screen without them")
+            got = self.tried(p, "display_vrr", screen="DP-3", state="on")
+            self.assertEqual((got["receipt"], self.out("DP-3")["adaptive_sync_status"]), ("DP-3 variable refresh rate on", "enabled"))
+            self.assertIn('output "Example MB16FC 1" adaptive_sync on\n', self.conf())
+            self.tried(p, "display_hdr", screen="DP-3", state="on")
+            self.assertTrue(self.out("DP-3")["hdr"])
+            self.assertIn('output "Example MB16FC 1" hdr on\n', self.conf())
+            back = self.tried(p, "display_hdr", screen="DP-3", state="off")["undo"]
+            self.tried(p, back["name"], **back["arguments"])
+            self.assertTrue(self.out("DP-3")["hdr"], "the undo turns it back on")
+            self.assertTrue(p.call("display_vrr", screen="HDMI-A-1", state="on")["isError"])
+        self.assertNotIn("adaptive_sync", "\n".join(c for c in self.calls() if "HDMI-A-1" in c or "T24i" in c))
+
+    # --- mirroring, through wl-mirror
+    def test_a_screen_mirrors_another_through_wl_mirror_and_stops(self):
+        with Provider(self, authorized=False) as p:
+            self.assertFalse(any("mirror" in r["text"] for r in p.rows(ROWS + "/screen/HDMI-A-1")["rows"]), "no wl-mirror, no row")
+            self.assertTrue(p.call("display_mirror", screen="HDMI-A-1", source="DP-3")["isError"])
+        self.stub("wl-mirror", '#!/bin/sh\necho "$*" >> "$DISPLAY_TEST_ROOT/mirror.log"\nexec sleep 60\n')
+        with Provider(self, authorized=False) as p:
+            row = next(r for r in p.rows(ROWS + "/screen/HDMI-A-1")["rows"] if r["text"] == "mirror MB16FC")
+            self.assertEqual((row["switch"]["on"], row["switch"]["turn_on"]), (False, {"name": "display_mirror", "arguments": {"screen": "HDMI-A-1", "source": "DP-3"}}))
+            got = self.tried(p, "display_mirror", screen="HDMI-A-1", source="DP-3")
+            self.assertEqual(got["receipt"], "HDMI-A-1 shows DP-3")
+            self.assertIn('# mirror "Example T24i-30 2" "Example MB16FC 1"\n', self.conf())
+            self.assertTrue(self.until(lambda: (self.root / "mirror.log").exists()))
+            self.assertEqual((self.root / "mirror.log").read_text(), "--fullscreen-output HDMI-A-1 DP-3\n")
+            self.assertEqual(next(r for r in p.rows()["rows"] if r["id"] == "display:screen:HDMI-A-1")["columns"], ["1920x1080 · shows MB16FC"])
+            self.assertTrue(p.call("display_mirror", screen="DP-3", source="HDMI-A-1")["isError"], "a screen that shows another is shown by none")
+            self.shell("desktop", "screen", "--ensure-visible")
+            self.assertEqual(len((self.root / "mirror.log").read_text().splitlines()), 1, "one wl-mirror, however often it settles")
+            undo = self.tried(p, "display_mirror", screen="HDMI-A-1", source="none")["undo"]
+            self.assertNotIn("mirror", self.conf())
+            self.assertTrue(self.until(lambda: not self.mirrors()), "its wl-mirror ended")
+            self.tried(p, undo["name"], **undo["arguments"])
+            self.assertIn('# mirror "Example T24i-30 2" "Example MB16FC 1"\n', self.conf(), "the undo mirrors again")
+            self.tried(p, "display_off", screen="DP-3")
+            self.assertTrue(self.until(lambda: not self.mirrors()), "its picture gone: wl-mirror ends, the line stays for when it is back")
+            self.assertIn("# mirror", self.conf())
+
+    def mirrors(self):
+        found = []
+        for proc in Path("/proc").glob("[0-9]*"):
+            try:
+                if b"sleep\x0060" in (proc / "cmdline").read_bytes() and str(self.root).encode() in (proc / "environ").read_bytes():
+                    found.append(proc.name)
+            except OSError:
+                continue
+        return found
+
     # --- the minutes
     def test_the_minutes_match_the_integer_schema(self):
         with Provider(self) as p:
@@ -418,9 +580,10 @@ class Display(unittest.TestCase):
             got = p.call("display_saver", name="fire")
             self.assertEqual(got.get("error", {}).get("code"), -32602)
             self.assertEqual((self.config / "config").read_text(), before)
-            got = p.call("display_position", screen="DP-3", x=30, y=0)
+            got = p.call("display_position", screen="DP-3", x=3120, y=0)
             self.assertEqual((got["isError"], got["structuredContent"]["undo"]["name"]), (False, "display_restore"))
-        self.assertIn('output "Example MB16FC 1" position 30 0\n', self.conf())
+        self.assertIn('output "Example MB16FC 1" position 1920 0\n', self.conf(), "right of the other, edge to edge")
+        self.assertIn('output "Example T24i-30 2" position 0 0\n', self.conf())
 
     # --- the trial
     def tried(self, p, tool, **arguments):
@@ -448,7 +611,7 @@ class Display(unittest.TestCase):
             kept = self.tried(p, "display_keep", screen="HDMI-A-1")
             self.assertEqual((kept["receipt"], kept["undo"]["name"], "trial" in kept),
                              ("HDMI-A-1 1280x720 60 Hz kept", "display_restore", False))
-            self.assertEqual(self.conf(), first + 'output "Example T24i-30 2" mode 1280x720@60Hz\n')
+            self.assertEqual(self.conf(), HEAD + 'output "Example T24i-30 2" mode 1280x720@60Hz\noutput "Example MB16FC 1" position 0 0\noutput "Example T24i-30 2" position 1200 0\n')
             self.assertEqual(self.state(), [])
             self.assertTrue(self.until(lambda: not self.timers(), 5), "the timer ended with it")
             again, back = p.call("display_keep", screen="HDMI-A-1"), p.call("display_back", screen="HDMI-A-1")
@@ -457,10 +620,10 @@ class Display(unittest.TestCase):
             undone = self.tried(p, kept["undo"]["name"], **kept["undo"]["arguments"])
             self.assertEqual(undone["trial"]["said"], "1920x1080 60 Hz", "an undo from the dialog is tried like any change")
             self.tried(p, "display_keep", screen="HDMI-A-1")
-        self.assertEqual(self.conf(), first + 'output "Example T24i-30 2" mode 1920x1080@60Hz\n')
+        self.assertEqual(self.conf(), HEAD + 'output "Example T24i-30 2" mode 1920x1080@60Hz\noutput "Example MB16FC 1" position 0 0\noutput "Example T24i-30 2" position 1200 0\n')
 
     def test_keep_preserves_changes_made_after_the_trial(self):
-        first = 'output "Example T24i-30 2" position 1200 0\n# beside "Example T24i-30 2" right-of "Example MB16FC 1"\n'
+        first = 'output "Example T24i-30 2" position 1200 0\n'
         self.screens.write_text(first)
         before = (self.root / "outputs").read_text()
         with Provider(self) as p:
@@ -503,63 +666,8 @@ class Display(unittest.TestCase):
             self.tried(p, "display_back", screen="HDMI-A-1")
         self.assertEqual(self.conf(), "", "nothing was written")
 
-    def test_interrupted_neighbor_move_recovers_from_the_prewrite_record(self):
-        self.screens.write_text('output "Example T24i-30 2" position 1200 0\n'
-                               '# beside "Example T24i-30 2" right-of "Example MB16FC 1"\n')
-        before = self.live()
-        self.env["SPARK_SHELL_TRIAL_SECONDS"] = "2"
-        (self.root / "interrupt-position").touch()
-        with Provider(self) as provider:
-            errors = []
-            def change():
-                try:
-                    provider.call("display_transform", screen="DP-3", transform="normal")
-                except AssertionError as error:
-                    errors.append(error)
-            worker = threading.Thread(target=change)
-            worker.start()
-            try:
-                deadline = time.monotonic() + 8
-                while not (self.root / "position-written").exists() and time.monotonic() < deadline:
-                    time.sleep(.02)
-                self.assertTrue((self.root / "position-written").exists(), "the native neighbor move must be reached")
-                pending = next(p for p in (self.run / "spark-shell").glob("trial.*") if p.name.split(".")[-1].isdecimal()).read_text()
-                self.assertIn("after\x1fHDMI-A-1\x1f", pending, "the intended move precedes native completion")
-            finally:
-                provider.p.terminate()
-                worker.join(timeout=10)
-                self.assertFalse(worker.is_alive())
-        deadline = time.monotonic() + 10
-        while self.live() != before and time.monotonic() < deadline:
-            time.sleep(.05)
-        self.assertEqual(self.live(), before)
-
-    def test_interruption_before_second_move_retains_the_first_position(self):
-        self.screens.write_text('# beside "Example MB16FC 1" left-of "Example T24i-30 2"\n')
-        before = self.live()
-        self.env["SPARK_SHELL_TRIAL_SECONDS"] = "2"
-        (self.root / "interrupt-position-before").write_text("2")
-        with Provider(self) as provider:
-            def change():
-                try:
-                    provider.call("display_transform", screen="DP-3", transform="normal")
-                except AssertionError:
-                    pass
-            worker = threading.Thread(target=change)
-            worker.start()
-            try:
-                self.assertTrue(self.until(lambda: (self.root / "position-written").exists()))
-                self.assertEqual(self.out("DP-3")["rect"]["x"], -720)
-            finally:
-                provider.p.terminate()
-                worker.join(timeout=10)
-                self.assertFalse(worker.is_alive())
-        self.assertTrue(self.until(lambda: self.live() == before), self.live())
-        self.assertTrue(self.until(lambda: self.state() == []))
-
     def test_a_turn_moves_the_screens_beside_it_and_goes_back_by_itself_with_the_provider_gone(self):
-        first = ('# rendered by spark-shell: the screens, as spark-shell desktop screen set them\noutput "Example MB16FC 1" transform 90\n'
-                 'output "Example T24i-30 2" position 1200 0\n# beside "Example T24i-30 2" right-of "Example MB16FC 1"\n')
+        first = HEAD + 'output "Example MB16FC 1" transform 90\noutput "Example T24i-30 2" position 1200 0\n'
         self.screens.write_text(first)
         before = self.live()
         self.env["SPARK_SHELL_TRIAL_SECONDS"] = "2"
@@ -575,14 +683,14 @@ class Display(unittest.TestCase):
         with Provider(self) as p:
             self.tried(p, "display_transform", screen="DP-3", transform="normal")
             self.tried(p, "display_keep", screen="DP-3")
-        self.assertEqual(self.conf(), '# rendered by spark-shell: the screens, as spark-shell desktop screen set them\noutput "Example MB16FC 1" transform normal\n'
-                                      'output "Example T24i-30 2" position 1920 0\n# beside "Example T24i-30 2" right-of "Example MB16FC 1"\n', "kept, the neighbor's place with it")
+        self.assertEqual(self.conf(), HEAD + 'output "Example MB16FC 1" transform normal\noutput "Example MB16FC 1" position 0 0\n'
+                                      'output "Example T24i-30 2" position 1920 0\n', "kept, the neighbor's place with it")
         time.sleep(2.5)
         self.assertEqual(self.live()["DP-3"][2], "normal", "a kept change stays")
 
     def test_a_turn_that_puts_a_screen_left_of_zero_moves_every_screen_and_back_puts_each(self):
         self.put(screen("DP-3", "Example", "MB16FC", "1", size=(1920, 1200, 60000), transform="90"), screen("HDMI-A-1", "Example", "T24i-30", "2", x=1200))
-        first = 'output "Example MB16FC 1" position 0 0\n# beside "Example MB16FC 1" left-of "Example T24i-30 2"\n'
+        first = 'output "Example MB16FC 1" position 0 0\n'
         self.screens.write_text(first)
         before = self.live()
         with Provider(self) as p:
@@ -593,8 +701,7 @@ class Display(unittest.TestCase):
             self.assertEqual((self.live(), self.conf()), (before, first))
             self.tried(p, "display_transform", screen="DP-3", transform="normal")
             self.tried(p, "display_keep", screen="DP-3")
-        for line in ('output "Example MB16FC 1" transform normal\n', 'output "Example MB16FC 1" position 0 0\n', 'output "Example T24i-30 2" position 1920 0\n',
-                     '# beside "Example MB16FC 1" left-of "Example T24i-30 2"\n'):
+        for line in ('output "Example MB16FC 1" transform normal\n', 'output "Example MB16FC 1" position 0 0\n', 'output "Example T24i-30 2" position 1920 0\n'):
             self.assertIn(line, self.conf())
 
     def test_pending_trial_needs_an_explicit_answer_before_any_other_change(self):
@@ -638,11 +745,11 @@ class Display(unittest.TestCase):
         self.screens.write_text("# original config\n")
         self.stub("mv", '#!/bin/sh\ncase "$*" in *screens.conf*) exit 1;; esac\nexec /bin/mv "$@"\n')
         with Provider(self, authorized=False) as p:
-            got = p.call("display_position", screen="HDMI-A-1", x=1300, y=0)
+            got = p.call("display_position", screen="HDMI-A-1", x=0, y=1920)
             self.assertTrue(got["isError"], got)
             self.assertEqual(got["structuredContent"]["status"], "unconfirmed")
             self.assertNotIn("undo", got["structuredContent"])
-            self.assertEqual(self.out("HDMI-A-1")["rect"]["x"], 1300)
+            self.assertEqual((self.out("HDMI-A-1")["rect"]["x"], self.out("HDMI-A-1")["rect"]["y"]), (0, 1920))
             got = p.call("display_main", screen="HDMI-A-1")
             self.assertTrue(got["isError"], got)
         done = self.shell("desktop", "screen", "HDMI-A-1", "position", "1400", "0")
@@ -652,7 +759,7 @@ class Display(unittest.TestCase):
             self.assertNotEqual(json.loads(receipt.read_text())["status"], "succeeded")
 
     def test_keep_commits_all_trial_fields_together_or_retains_the_trial(self):
-        first = 'output "Example T24i-30 2" position 1200 0\n# beside "Example T24i-30 2" right-of "Example MB16FC 1"\n'
+        first = 'output "Example T24i-30 2" position 1200 0\n'
         self.screens.write_text(first)
         self.stub("mv", '#!/bin/sh\nif [ -f "$DISPLAY_TEST_ROOT/fail-config" ]; then case "$*" in *screens.conf*) exit 1;; esac; fi\nexec /bin/mv "$@"\n')
         with Provider(self) as p:
@@ -779,21 +886,21 @@ class Display(unittest.TestCase):
                 else:
                     self.assertEqual(self.conf(), config_before)
 
-    def test_the_timer_acts_on_its_own_trial_and_without_jq(self):
+    def test_the_timer_acts_on_its_own_trial_and_a_provider_needs_jq(self):
         before = self.live()
         with Provider(self) as p:
             self.tried(p, "display_transform", screen="DP-3", transform="normal")
             for words in (("0000000000000000", "0"), ("", "0"), ("zz", "0"), ("$(id)", "0")):
                 self.shell("desktop", "--trial", *words)
             self.assertEqual((self.live()["DP-3"][2], len(self.state())), ("normal", 1), "another trial's timer finds nothing")
-            farm = self.root / "farm"
-            farm.mkdir()
-            for folder in self.env["PATH"].split(os.pathsep):
-                for tool in Path(folder).iterdir() if Path(folder).is_dir() else ():
-                    if tool.name != "jq" and not (farm / tool.name).exists() and os.access(tool, os.X_OK):
-                        (farm / tool.name).symlink_to(tool)
-            self.shell("desktop", "--trial", self.token(), "0", PATH=str(farm))
-        self.assertEqual((self.live(), self.state(), self.conf()), (before, [], ""))
+            self.shell("desktop", "--trial", self.token(), "0")
+        self.assertEqual((self.live(), self.state(), self.conf()), (before, [], ""), "the turn back, the neighbor with it")
+        farm = self.root / "farm"
+        farm.mkdir()
+        for folder in self.env["PATH"].split(os.pathsep):
+            for tool in Path(folder).iterdir() if Path(folder).is_dir() else ():
+                if tool.name != "jq" and not (farm / tool.name).exists() and os.access(tool, os.X_OK):
+                    (farm / tool.name).symlink_to(tool)
         done = subprocess.run(["sh", str(REPO / "spark-shell"), "provide", "display"], env={**self.env, "PATH": str(farm)}, input="", capture_output=True, text=True, timeout=30)
         self.assertEqual((done.returncode, done.stdout), (1, ""), "no jq, no provider")
 
@@ -828,9 +935,9 @@ class Display(unittest.TestCase):
             self.assertIn('output "DP-1" transform 180\n', self.conf())
 
     def check_lines(self, word):
-        for line in self.conf().splitlines():
-            self.assertRegex(line, r'^(# rendered by .*|# the main screen .*|output "(DP-1|Example Two 2)" [a-z0-9 .-]+|# beside "(DP-1|Example Two 2)" [a-z-]+ "(DP-1|Example Two 2)"'
-                                   r'|workspace 1 output "DP-1"|exec swaymsg focus output \'"DP-1"\')$', repr(word))
+        for line in self.conf(layouts=True).splitlines():
+            self.assertRegex(line, r'^(# rendered by .*|# the main screen .*|output "(DP-1|Example Two 2)" [a-z0-9 .-]+'
+                                   r'|# layout [0-9]+ "(DP-1|Example Two 2)" -?[0-9]+ -?[0-9]+|workspace 1 output "DP-1"|exec swaymsg focus output \'"DP-1"\')$', repr(word))
         for call in self.calls():
             self.assertRegex(call, r'^(output "?(DP-1|Example Two 2)"? [a-z0-9 .-]+|workspace 1 output "DP-1")$', repr(word))
 
@@ -839,10 +946,8 @@ class Display(unittest.TestCase):
         self.screens.write_text('output "Example One #A&1" scale 1.5\noutput "Example One #A&1" transform 90\noutput "Example One #A&1" position 5 0\n'
                                 '# beside "Example One #A&1" left-of "Example Two 2"\noutput "Example Two 2" scale 1.5\n')
         self.shell("desktop", "screen", "dp-1", "scale", "2")
-        self.assertEqual(self.conf().splitlines()[1:], ['output "Example One #A&1" transform 90', 'output "Example One #A&1" position 5 0',
-                                                        '# beside "Example One #A&1" left-of "Example Two 2"', 'output "Example Two 2" scale 1.5', 'output "DP-1" scale 2'])
-        self.shell("desktop", "screen", "dp-1", "position", "0", "0")
-        self.assertEqual(self.conf().splitlines()[1:], ['output "Example One #A&1" transform 90', 'output "Example Two 2" scale 1.5', 'output "DP-1" scale 2', 'output "DP-1" position 0 0'])
+        self.assertEqual(self.conf().splitlines()[1:], ['output "Example One #A&1" transform 90', 'output "Example Two 2" scale 1.5', 'output "DP-1" scale 2',
+                                                        'output "DP-1" position 0 0', 'output "Example Two 2" position 960 0'], "its place by its port; the old one and the beside line gone")
 
     def test_a_plain_id_is_written_and_two_screens_that_share_one_go_by_their_ports(self):
         good = ("Lenovo Group Limited", "T24i-30 (rev. 1.2) a/b, c+d: e_f", "V30-A1")
