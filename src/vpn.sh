@@ -12,7 +12,8 @@ vpn_session_start() {
     unset SPARK_SHELL_VPN_SESSION
     rm -f "$TMP/vpn.session"
     [ "$OS" != Darwin ] || return 0
-    ( provide_close_authority; exec python3 "$REPO/lib/vpn_session.py" serve "$TMP" "$$" ) </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- 6<&- 7<&- & VPN_SESSION_PID=$!
+    _vsr=$(exec sh -c 'echo "$PPID"')   # this shell's pid, not $$: the observer checks its parent, and a subshell may fork it
+    ( provide_close_authority; exec python3 "$REPO/lib/vpn_session.py" serve "$TMP" "$_vsr" ) </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- 6<&- 7<&- & VPN_SESSION_PID=$!
     _vst=0
     while [ ! -f "$TMP/vpn.session" ] && kill -0 "$VPN_SESSION_PID" 2>/dev/null && [ "$_vst" -lt 50 ]; do sleep .1; _vst=$((_vst + 1)); done
     if [ -f "$TMP/vpn.session" ]; then
