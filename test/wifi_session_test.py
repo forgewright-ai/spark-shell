@@ -281,6 +281,14 @@ class Operations(unittest.TestCase):
             executor.dispatch(message, lambda: False)
         self.assertEqual(native.mutations, [])
 
+    def test_a_shared_runtime_directory_is_never_used(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.object(session, "Path", lambda _: Path(directory)):
+                folder = session.endpoint("a" * 32).parent
+                folder.chmod(0o755)
+                with self.assertRaisesRegex(session.SessionEnded, "runtime directory is unavailable"):
+                    session.endpoint("a" * 32)
+
     def test_fixed_protocol_refuses_wrong_device_extra_keys_and_commands(self):
         native = self.fixture()
         executor = session.Executor(native, native.observer)

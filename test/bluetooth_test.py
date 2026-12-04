@@ -89,6 +89,11 @@ class NativeDevices(unittest.TestCase):
             self.native.act("connect", target)
         self.assertEqual(self.calls, [])
 
+    def test_discovery_from_a_restarted_daemon_is_refused(self):
+        self.native.bus = SimpleNamespace(get_name_owner=lambda _: ":1.8")
+        with self.assertRaisesRegex(agent.DeviceFailure, "Bluetooth restarted"):
+            self.native.snapshot()
+
     def test_disappearing_target_does_not_select_its_twin(self):
         first, second = self.native.snapshot()["devices"]
         del self.objects[second["path"]]
@@ -407,6 +412,14 @@ class PairingIdentity(unittest.TestCase):
         with self.assertRaises(agent.Rejected):
             agent.pair(target["address"], adapter=target["adapter_path"], owner=self.native.owner,
                        expected=target, bus_id=old_bus)
+        self.assertEqual(self.events, [])
+
+    def test_a_restarted_daemon_never_receives_pair(self):
+        target = self.native.snapshot()["devices"][0]
+        old, self.native.owner = self.native.owner, ":1.8"
+        with self.assertRaisesRegex(agent.Rejected, "Bluetooth restarted"):
+            agent.pair(target["address"], adapter=target["adapter_path"], owner=old,
+                       expected=target, bus_id=self.native.bus_id)
         self.assertEqual(self.events, [])
 
     def test_privacy_address_resolves_through_successful_pair_before_connection(self):

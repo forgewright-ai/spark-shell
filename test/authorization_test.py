@@ -11,6 +11,7 @@ from unittest.mock import patch
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "lib"))
 import authorization
+import mcp_input
 
 
 class NoPrompt(Exception):
@@ -47,6 +48,18 @@ class Requests(unittest.TestCase):
                 patch.object(authorization, "human_call", side_effect=AssertionError("parsed oversized input")):
             self.assertEqual(authorization.main(), 1)
         self.assertEqual(json.loads(out.getvalue())["structuredContent"]["status"], "failed")
+
+
+class Lifetime(unittest.TestCase):
+    def test_only_a_read_only_pipe_is_a_host_lifetime_channel(self):
+        import os
+        import tempfile
+        with tempfile.TemporaryFile() as stream:
+            fd = os.dup2(stream.fileno(), 40)
+            self.addCleanup(os.close, fd)
+            with patch.dict(os.environ, SPARK_SHELL_LIFETIME_FD=str(fd)), \
+                    self.assertRaisesRegex(ValueError, "invalid native host lifetime channel"):
+                mcp_input.watch_lifetime()
 
 
 class Callers(unittest.TestCase):

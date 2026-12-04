@@ -192,6 +192,33 @@ class Profiles(unittest.TestCase):
                 native.act("forget", target)
             self.assertEqual(native.mutations, [])
 
+    def test_reads_from_a_restarted_service_are_refused(self):
+        native = RadioFixture()
+        native.current_owner = ":1.9"
+        for read in (native.around, native.interface, native.snapshot):
+            with self.subTest(read=read.__name__), self.assertRaisesRegex(wifi.Refused, "service restarted"):
+                read()
+
+    def cli(self, *args, stdin=b""):
+        import io
+        with patch.object(sys, "path", [str(REPO / "lib"), *sys.path]):
+            import wifi_session
+        out = io.StringIO()
+        with patch.object(sys, "argv", ["wifi_profiles.py", *args]), \
+                patch.object(sys, "stdin", SimpleNamespace(buffer=io.BytesIO(stdin))), \
+                patch.object(wifi_session, "request", side_effect=AssertionError("session reached")), \
+                patch.object(wifi, "Profiles", side_effect=AssertionError("native manager reached")), \
+                patch.dict(os.environ, {"SPARK_SHELL_WIFI_SESSION": ""}), patch("sys.stdout", out):
+            self.assertEqual(wifi.main(), 1)
+        return json.loads(out.getvalue())["receipt"]
+
+    def test_the_cli_bounds_credentials_and_keeps_joins_in_a_live_session(self):
+        target = "wifi-ap:" + "a" * 32 + ":" + "b" * 64
+        self.assertIn("credential is too large", self.cli("nmcli", "wlan0", "join", target, stdin=b"x" * 4097))
+        for action in ("join", "restore"):
+            with self.subTest(action=action):
+                self.assertIn("live native Wi-Fi session", self.cli("nmcli", "wlan0", action, "x"))
+
     def test_recreated_uuid_with_a_new_native_object_is_not_the_selected_profile(self):
         native = self.fixture("nmcli")
         target = native.snapshot()[1]["id"]

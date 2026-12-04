@@ -223,6 +223,28 @@ class Joins(unittest.TestCase):
             wifi_join.recover(self.native, self.folder, token, record)
         self.assertIn("/known/1", self.native.known)
 
+    def test_undo_after_a_daemon_restart_changes_nothing(self):
+        wifi_join.connect(self.native, self.folder, self.row("Cafe", "psk")["id"], "synthetic password")
+        token, _ = self.receipt()
+        self.native.owner = ":1.10"
+        with self.assertRaisesRegex(wifi.Refused, "interface changed"):
+            wifi_join.recover(self.native, self.folder, token, wifi_join.load(self.folder, token))
+        self.assertNotIn("Forget", self.native.calls)
+        self.assertIn("/known/2", self.native.known)
+
+    def test_a_profile_replaced_while_it_settles_is_not_claimed(self):
+        sleep, replaced = wifi_iwd.time.sleep, []
+        def replace(seconds):
+            if "/known/2" in self.native.known and not replaced:
+                replaced.append(1)
+                self.native.observer.interfaces_removed("/known/2", {IWD + ".KnownNetwork": {}})
+                self.native.observer.interfaces_added("/known/2", {IWD + ".KnownNetwork": {}})
+            sleep(seconds)
+        with patch.object(wifi_iwd.time, "sleep", replace), self.assertRaises(wifi.Refused):
+            wifi_join.connect(self.native, self.folder, self.row("Cafe", "psk")["id"], "synthetic password")
+        self.assertEqual(replaced, [1])
+        self.assertIn("/known/2", self.native.known)
+
     def test_saved_network_and_another_active_network_are_left_alone(self):
         with self.assertRaises(wifi.Refused):
             wifi_join.connect(self.native, self.folder, self.row("Home", "open")["id"], "")

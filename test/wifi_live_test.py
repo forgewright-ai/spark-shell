@@ -200,6 +200,41 @@ class LiveJoins(unittest.TestCase):
         self.assertEqual(self.native.calls, [])
         self.assertIn(2, self.native.blocks)
 
+    def joined(self):
+        wifi_join.connect(self.native, self.folder, self.native.around()[1]["id"], self.password)
+        token, _ = self.receipt()
+        return lambda: wifi_join.recover(self.native, self.folder, token, wifi_join.load(self.folder, token))
+
+    def test_undo_after_a_daemon_restart_changes_nothing(self):
+        undo = self.joined()
+        count = len(self.native.calls)
+        self.native.owner = ":1.8"
+        with self.assertRaisesRegex(wifi.Refused, "interface changed"):
+            undo()
+        self.assertEqual(self.native.calls[count:], [])
+
+    def test_a_block_without_this_joins_marker_is_never_selected(self):
+        call = self.native.call
+        def unmarked(path, interface, method, *args):
+            value = call(path, interface, method, *args)
+            if method == "AddNetwork":
+                self.native.blocks[int(value.rsplit("/", 1)[1])]["id_str"] = "other"
+            return value
+        with patch.object(self.native, "call", unmarked), self.assertRaises(wifi.Refused):
+            wifi_join.connect(self.native, self.folder, self.native.around()[1]["id"], self.password)
+        self.assertNotIn("SelectNetwork", self.native.calls)
+
+    def test_an_ignored_removal_is_not_reported_as_recovered(self):
+        undo = self.joined()
+        call = self.native.call
+        def ignored(path, interface, method, *args):
+            if method == "RemoveNetwork":
+                self.native.calls.append(method)
+                return None
+            return call(path, interface, method, *args)
+        with patch.object(self.native, "call", ignored), self.assertRaisesRegex(wifi.Refused, "removal was not confirmed"):
+            undo()
+
     def test_another_active_network_is_left_unchanged_by_recovery(self):
         wifi_join.connect(self.native, self.folder, self.native.around()[0]["id"], self.password)
         token, _ = self.receipt()
