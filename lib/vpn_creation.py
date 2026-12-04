@@ -67,14 +67,21 @@ def create(native, connection, folder=None):
               "path": None, "target": None}
     save(folder, token, record)
     native.recovery = "vpn-created:" + token
-    record["dispatching"] = True
-    save(folder, token, record)
-    with native.observer.lock:
-        epoch = native.observer.epoch
-        generations = native.observer.generations.copy()
     try:
+        native.check()
+        record["dispatching"] = True
+        save(folder, token, record)
+        with native.observer.lock:
+            epoch = native.observer.epoch
+            generations = native.observer.generations.copy()
         path, _ = native.call(ROOT + "/Settings", NM + ".Settings", "AddConnection2", private,
             native.dbus.UInt32(1 | 32), native.dbus.Dictionary({}, signature="sv"))
+    except Refused:
+        if not native.dispatched:
+            # Nothing reached the native manager, so there is no creation to undo.
+            (folder / (token + ".json")).unlink(missing_ok=True)
+            native.recovery = None
+        raise
     finally:
         private.clear()
     path = str(path)
