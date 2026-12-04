@@ -170,6 +170,70 @@ class Boundary(unittest.TestCase):
             boundary.installation.assert_not_called()
 
 
+class Trust(unittest.TestCase):
+    """The root helper refuses callers, roles, paths and code it cannot trust."""
+    def test_an_invalid_caller_or_unknown_distribution_has_no_administrator_role(self):
+        for uid in (-1, 2 ** 32, '1000', True):
+            with self.subTest(uid=uid), self.assertRaisesRegex(native.PermissionRefused, 'caller is unavailable'):
+                native.administrator(uid)
+        with patch.object(native.platform, 'freedesktop_os_release', return_value={'ID': 'unknown'}), \
+                self.assertRaisesRegex(native.PermissionRefused, 'distribution administrator role is unavailable'):
+            native.administrator(1000)
+
+    def test_relative_or_private_helper_paths_are_refused(self):
+        with self.assertRaisesRegex(native.PermissionRefused, 'absolute installation path'):
+            native.trusted('lib/dhcp.py')
+        target = Path('/usr/libexec/spark-shell/network/dhcp.py')
+        def info(path):
+            mode = (stat.S_IFREG | 0o644) if path == target else stat.S_IFDIR | (0o750 if path == target.parent else 0o755)
+            return SimpleNamespace(st_uid=0, st_nlink=1, st_mode=mode)
+        with patch.object(Path, 'lstat', info), self.assertRaisesRegex(native.PermissionRefused, 'not accessible to all'):
+            native.trusted(target)
+
+    def test_a_dangling_link_in_an_install_path_is_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            link = Path(directory)/'link'
+            link.symlink_to(Path(directory)/'missing')
+            with self.assertRaisesRegex(native.PermissionRefused, 'installation path is unavailable'):
+                native.destination(link/'sub'/'network.py')
+
+    def test_an_unexecutable_or_oversized_helper_is_refused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            helper = Path(directory)/'helper'
+            helper.write_text('')
+            helper.chmod(0o644)
+            with patch.object(native, 'trusted'), self.assertRaisesRegex(native.PermissionRefused, 'not executable'):
+                native.installation(helper)
+            (Path(directory)/'network.py').write_bytes(b'#' * (1024 * 1024 + 1))
+            with patch.object(native, 'HELPER', helper), patch.object(native, 'trusted'), patch.dict(sys.modules), \
+                    self.assertRaisesRegex(native.PermissionRefused, 'needs administrator review'):
+                native.backend()
+
+    def test_a_helper_without_a_requesting_host_stops(self):
+        with tempfile.TemporaryFile() as stream, \
+                self.assertRaisesRegex(native.PermissionRefused, 'needs a requesting host'):
+            with native.lifetime(stream.fileno()):
+                self.fail('the helper ran without its host')
+
+    def main(self, euid=0, caller='1001'):
+        output, errors = io.StringIO(), io.StringIO()
+        with patch.object(native, '__file__', str(native.HELPER)), \
+                patch.object(native, 'installation', side_effect=AssertionError('installation read')) if euid else \
+                patch.object(native, 'installation'), \
+                patch.object(native.os, 'geteuid', return_value=euid), patch.object(native.sys, 'flags', SimpleNamespace(isolated=True)), \
+                patch.object(native.sys, 'argv', ['helper', '--receipt', 'a' * 64, 'auto', 'net:eth0:' + 'b' * 64]), \
+                patch.object(native, 'lifetime', side_effect=AssertionError('helper started')), \
+                patch.dict(os.environ, PKEXEC_UID=caller), redirect_stdout(output), redirect_stderr(errors):
+            self.assertEqual(native.main(), 1)
+        return errors.getvalue()
+
+    def test_the_helper_runs_only_as_installed_root_for_a_valid_caller(self):
+        self.assertIn('use the installed native network permission helper', self.main(euid=1000))
+        for caller in ('01', '-1', '4294967296', '1 '):
+            with self.subTest(caller=caller):
+                self.assertIn('authentication caller is unavailable', self.main(caller=caller))
+
+
 class Installation(unittest.TestCase):
     def setUp(self):
         folder = tempfile.TemporaryDirectory()
