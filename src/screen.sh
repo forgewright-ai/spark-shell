@@ -34,7 +34,7 @@ screen_action() (   # screen_action ACTION ARGS [check|try] -- check: the argume
     set -f; set -- $value; set +f   # its words, never the files of the folder
     [ "$#" -ge 1 ] || { echo "a screen is required"; exit 1; }
     name=$1; shift
-    screen_port_ok "$name" && [ -n "$(screen_find "$name")" ] || { echo "no connected screen $name"; exit 1; }
+    screen_port_ok "$name" && screen_is_port "$name" || { echo "no connected screen on port $name"; exit 1; }
     case $action in
         scale) [ "$#" = 1 ] && [ "${1%%=*}" = scale ] && screen_scale_valid "${1#*=}" || exit 1; set -- scale "${1#*=}" ;;
         mode) [ "$#" = 1 ] && printf '%s\n' "$1" | grep -qE '^mode=[0-9]{2,5}x[0-9]{2,5}(@[0-9]{1,4}([.][0-9]{1,3})?Hz)?$' || exit 1; set -- mode "${1#*=}" ;;
@@ -47,6 +47,7 @@ screen_action() (   # screen_action ACTION ARGS [check|try] -- check: the argume
         mirror) [ "$#" = 1 ] && printf '%s\n' "$1" | grep -qE '^source=[A-Za-z0-9_.:-]{1,80}$' || exit 1; set -- mirror "${1#*=}" ;;
         *) exit 1 ;;
     esac
+    case $action in place|mirror) [ "$action:$2" = mirror:none ] || screen_is_port "$2" || { echo "no connected screen on port $2"; exit 1; } ;; esac
     case $check in check) exit 0 ;; try) trial_start "$name" "$@"; exit ;; esac
     layout_screen "$name" "$@"
 )
@@ -237,6 +238,7 @@ screen_find() {   # prefer an exact port; a descriptive reference must identify 
         n != "" && index(tolower($2),n) > 0 {candidate=$0; nc++}
         END {if (ne == 1) print exact; else if (ne == 0 && nc == 1) print candidate; else exit 1}'
 }
+screen_is_port() { screen_rows | awk -F '\t' -v n="$1" '$1 == n { f = 1 } END { exit !f }'; }   # screen_is_port NAME -> 0 for a connected screen's exact port
 screen_target_sum() { printf '%s\n' "$1" | cut -f1,2 | cksum; }   # raw identity, even when compositor commands must use its port
 screen_id_refused() {   # screen_id_refused PORT -> the id that port's screen has, where it is refused: a line by it, from before, would win over the port's at the next login
     _sir=$(screen_rows | awk -F '\t' -v n="$1" '$1 == n { print $2; exit }')
