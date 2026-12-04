@@ -200,6 +200,26 @@ class Lifecycle(unittest.TestCase):
         self.journal.save.assert_not_called()
         self.native.transaction.assert_not_called()
 
+    def test_a_change_not_sent_or_aborted_by_the_kernel_keeps_no_recovery_intent(self):
+        refused = Refused('native firewall state changed; refresh the selected policy')
+        for failure in ('revalidate', 'role', 'kernel'):
+            with self.subTest(failure=failure):
+                self.domain.state = state.record(None)
+                self.authorized.reset_mock(side_effect=True)
+                self.native.transaction.reset_mock(side_effect=True)
+                if failure == 'role': self.authorized.side_effect = [None, refused]
+                if failure == 'kernel': self.native.transaction.side_effect = Refused('the native firewall transaction was refused')
+                with patch.object(state, 'specification', return_value=self.spec), \
+                        patch.object(state, 'compile_trial', return_value=['compiled']), \
+                        patch.object(state, 'revalidate', side_effect=refused if failure == 'revalidate' else None), \
+                        self.assertRaises(Refused) as caught:
+                    self.domain.change('apply', self.reference, 'b' * 64, POLICY_OFF)
+                self.assertEqual(caught.exception.status, 'failed')
+                durable = self.journal.save.call_args.args[0]
+                self.assertIsNone(durable['pending'])
+                self.assertEqual(durable['last'], {'receipt': 'b' * 64, 'status': 'not-applied'})
+                self.assertEqual(self.domain.state, durable)
+
     def test_another_commit_during_dispatch_is_unconfirmed(self):
         with self.assertRaisesRegex(Refused, 'changed before complete verification') as caught:
             self.changed(after=observation(self.spec, active=True, generation=12))
