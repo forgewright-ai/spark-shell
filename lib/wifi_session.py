@@ -156,8 +156,14 @@ def endpoint(locator, domain="wifi"):
         raise SessionEnded("invalid native session domain")
     if not re.fullmatch(r"[0-9a-f]{32}", locator):
         raise SessionEnded("invalid Wi-Fi session reference")
-    # Independent of TMP's length; Linux's Unix socket path limit is 108 bytes.
-    folder = Path("/var/tmp") / ("spark-shell-" + domain + "-" + str(os.getuid()))
+    # The login's private runtime folder, where no other account can make this
+    # folder first. /var/tmp only without one, or where its path would make the
+    # socket's too long: Linux's limit is 108 bytes, macOS's 104.
+    runtime = os.environ.get("XDG_RUNTIME_DIR", "")
+    if runtime.startswith("/") and len(runtime.encode()) <= 40 and os.path.isdir(runtime):
+        folder = Path(runtime) / ("spark-shell-" + domain)
+    else:
+        folder = Path("/var/tmp") / ("spark-shell-" + domain + "-" + str(os.getuid()))
     try:
         folder.mkdir(mode=0o700)
     except FileExistsError:
