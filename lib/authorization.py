@@ -17,6 +17,7 @@ import socket
 import stat
 import subprocess
 import sys
+import termios
 import threading
 import time
 
@@ -93,13 +94,18 @@ def human_call(section, request, model=True):
         raise ValueError("use native secure input")
     try:
         with open("/dev/tty", "r") as answer, open("/dev/tty", "w") as prompt:
+            # Only a line typed after the prompt, at the foreground, answers it.
+            if (os.tcgetpgrp(answer.fileno()) != os.getpgrp()
+                    or not termios.tcgetattr(answer.fileno())[3] & termios.ICANON):
+                return refused("failed", "authorization requires the terminal in the foreground, in line mode")
+            termios.tcflush(answer.fileno(), termios.TCIFLUSH)
             prompt.write("Authorize " + json.dumps(request, ensure_ascii=True) + "? Type yes: ")
             prompt.flush()
             if answer.readline(16).rstrip("\n") != "yes":
                 return refused("cancelled", "cancelled")
     except (KeyboardInterrupt, InterruptedError):
         return refused("cancelled", "cancelled before authorization")
-    except OSError:
+    except (OSError, termios.error):
         return refused("failed", "authorization requires an interactive terminal")
     return _native_call(section, request) if model else _native_call(section, request, model=False)
 
