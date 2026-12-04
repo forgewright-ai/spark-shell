@@ -67,6 +67,16 @@ class NativeDevices(unittest.TestCase):
                 self.native.act("remove", target)
         self.assertEqual(self.calls, [])
 
+    def test_a_step_never_resolves_a_device_by_its_name(self):
+        # bt_act once looked a name up and handed its exact ID on, past the refusal above.
+        script = '''. "$1/src/devices.sh"
+bt_targets() { echo '{"devices": [{"id": "bt:speaker", "name": "Speaker", "address": "00:11:22:33:44:55"}]}'; }
+bt_target_act() { echo "acted $*"; }
+for target in Speaker speaker 00:11:22:33:44:55; do bt_act connect "$target" || echo refused; done
+'''
+        result = subprocess.run(["sh", "-c", script, "bt", str(REPO)], capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.stdout.splitlines(), ["select one exact Bluetooth device and adapter from the current list", "refused"] * 3)
+
     def test_adapter_replacement_and_service_restart_invalidate_selections(self):
         target = self.native.snapshot()["devices"][0]["id"]
         self.objects["/org/bluez/hci0"]["org.bluez.Adapter1"]["Address"] = "00:11:22:33:44:99"

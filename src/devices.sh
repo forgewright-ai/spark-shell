@@ -454,12 +454,8 @@ bt_target_act() {   # ACTION EXACT-REF [VALUE] -- BlueZ revalidates adapter and 
 bt_act() {
     case $1 in
         connect|disconnect|pair|remove)
-            case $2 in bt:*) _btref=$2 ;;
-                *) _btref=$(bt_targets | jq -er --arg name "$2" '[.devices[] | select((.address | ascii_downcase) == ($name | ascii_downcase) or (.name | ascii_downcase) == ($name | ascii_downcase))] | select(length == 1) | .[0].id') || {
-                    echo 'select one exact Bluetooth device and adapter from the current list'; return 1;
-                } ;;
-            esac
-            bt_target_act "$1" "$_btref" ;;
+            case $2 in bt:*) ;; *) echo 'select one exact Bluetooth device and adapter from the current list'; return 1 ;; esac
+            bt_target_act "$1" "$2" ;;
         power) case $2 in *' adapter='*) bt_target_act power "${2##* adapter=}" "${2%% *}" ;;
                 *) echo 'select the Bluetooth adapter from the current list'; return 1 ;; esac ;;
         scan) bt_target_act scan ;;

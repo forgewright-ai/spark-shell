@@ -196,6 +196,16 @@ class Bridge:
         self.busy = False
         self.display_id = None
         if self.folder:
+            with socket.socket(socket.AF_UNIX) as probe:
+                probe.settimeout(1)
+                try:
+                    probe.connect(str(self.folder / "bt.sock"))
+                except ConnectionRefusedError:
+                    # A killed pairing left its socket; a live one still answers.
+                    if (self.folder / "bt.sock").is_socket() and not (self.folder / "bt.sock").is_symlink():
+                        (self.folder / "bt.sock").unlink()
+                except FileNotFoundError:
+                    pass
             self.server = socket.socket(socket.AF_UNIX)
             self.server.bind(str(self.folder / "bt.sock"))
             os.chmod(self.folder / "bt.sock", 0o600)
