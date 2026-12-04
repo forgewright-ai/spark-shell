@@ -81,7 +81,7 @@ dns = action('dns', 'proof0', '198.51.100.53')
 check('192.0.2.8', '198.51.100.53')
 print('PASS: native DNS and private root receipt', flush=True)
 assert (native.STATE / (dns['undo'] + '.json')).stat().st_mode & 0o777 == 0o600
-assert json.loads((state / (dns['undo'] + '.json')).read_text()) == {'backend': 'dhcpcd'}
+assert json.loads((state / (dns['undo'] + '.json')).read_text()) == {'backend': 'dhcpcd', 'device': 'proof0'}
 assert network.run(state, 'restore', dns['undo'], [], check=True) == {}
 private = native.STATE / (dns['undo'] + '.json')
 saved = private.read_text()

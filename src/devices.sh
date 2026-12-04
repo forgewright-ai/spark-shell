@@ -378,10 +378,13 @@ layout_network() {
             _nt=$(python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" "$_network_show" "$_nd" | jq -er .target) || return 1
             _nv=$_nt${_nv#"$_nd"} ;;
         esac
-    fi
+        _ni=${_nv%% *}; _ni=${_ni#*:}; _ni=${_ni%:*}
+    else case $_nv in *[!0-9a-f]*) _ni='' ;; *) _ni=$(jq -r '.device // empty' "$STATE_DIR/network/$_nv.json" 2>/dev/null) || _ni='' ;; esac; fi
+    # the undo is replayed through the gate of the section journaled, which holds a receipt to its own interfaces
+    _nsec=lan; if [ -n "$_ni" ] && bar_wireless | grep -qxF -- "$_ni"; then _nsec=wifi; fi
     network_action "$1" "$_nv" check || return 1
     if [ "$MODE" != dry ] && [ "$YES" != 1 ]; then step_yes "change native network settings (the connection may drop)" || refuse 'network settings unchanged (use --yes to confirm)'; fi
-    panel_group_begin; panel_step lan "$1" "$_nv"; _rc=$?; panel_group_end; return "$_rc"
+    panel_group_begin; panel_step "$_nsec" "$1" "$_nv"; _rc=$?; panel_group_end; return "$_rc"
 }
 
 # --- bluetooth

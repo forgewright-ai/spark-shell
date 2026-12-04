@@ -262,11 +262,14 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
             echo "keyboard: add takes one layout xkb knows (us, br, de, us+intl)"; return 1 ;;
         keyboard:remove) case " $KEYBOARD " in *" ${3:-?} "*) echo "$3"; return 0 ;; esac; echo "keyboard: no layout ${3:-?} to remove"; return 1 ;;
         lan:address|lan:auto|lan:dns|lan:restore|wifi:address|wifi:auto|wifi:dns|wifi:restore)
-            if [ "$2" != restore ]; then
+            case $2:${3:-} in restore:wifi-join:*) ;; *)   # network_action holds a join receipt to wifi
                 case $1 in lan) _ifs=$(bar_wired) ;; wifi) _ifs=$(bar_wireless) ;; esac
-                _selected=${3%% *}; _interface=${_selected#*:}; _interface=${_interface%:*}
-                printf '%s\n' "$_ifs" | grep -qxF -- "$_interface" || { echo 'that interface is not here'; return 1; }
-            fi
+                if [ "$2" = restore ]; then   # the receipt's own interface: a grant for one section never restores another's
+                    case ${3:-} in ''|*[!0-9a-f]*) _interface='' ;; *) _interface=$(jq -r '.device // empty' "$STATE_DIR/network/$3.json" 2>/dev/null) || _interface='' ;; esac
+                else _selected=${3%% *}; _interface=${_selected#*:}; _interface=${_interface%:*}; fi
+                [ -n "$_interface" ] && printf '%s\n' "$_ifs" | grep -qxF -- "$_interface" || {
+                    if [ "$2" = restore ]; then echo "that receipt's interface is not a $1 interface here"; else echo 'that interface is not here'; fi; return 1; } ;;
+            esac
             network_action "$2" "${3:-}" check "$1" || return 1
             echo "$3"; return 0 ;;
         wifi:connect|wifi:forget|wifi:disconnect)

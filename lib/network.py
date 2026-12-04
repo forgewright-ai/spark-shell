@@ -794,7 +794,7 @@ def privileged_dhcp(options, action, device, values):
             process.stderr.close()
 
 
-def dhcpcd(folder, action, device, values, check=False):
+def dhcpcd(folder, action, device, values, check=False, interface=None):
     helper = dhcpcd_helper()
     if action != 'show' and (not check or action == 'restore'):
         dhcpcd_permission_helper()
@@ -816,9 +816,10 @@ def dhcpcd(folder, action, device, values, check=False):
         # receipt and the current native target at dispatch.
         return {}
     receipt = None
+    pointer = {"backend": "dhcpcd", "device": interface} if interface else {"backend": "dhcpcd"}  # the gate binds it to a section
     if action != "show" and not check:
         receipt = hashlib.sha256(os.urandom(32)).hexdigest()
-        save(folder, receipt, {"backend": "dhcpcd"})  # recoverable even if the helper or caller is interrupted
+        save(folder, receipt, pointer)  # recoverable even if the helper or caller is interrupted
     options = ["--check"] if check else ["--receipt", receipt] if receipt else []
     try:
         if action == 'show' or check:
@@ -842,7 +843,7 @@ def dhcpcd(folder, action, device, values, check=False):
     try:
         output = json.loads(result.stdout)
         if "undo" in output:
-            save(folder, output["undo"], {"backend": "dhcpcd"})
+            save(folder, output["undo"], pointer)
         elif receipt:
             (folder / (receipt + ".json")).unlink(missing_ok=True)
         return output
@@ -884,7 +885,7 @@ def run_locked(folder, action, device, values, check=False):
         try:
             record = json.loads((folder / (device + ".json")).read_text())
             if record.get("backend") == "dhcpcd":
-                return dhcpcd(folder, action, device, values, check)
+                return dhcpcd(folder, action, device, values, check, record.get("device"))
             family = family_of(record["before"])
             if family_of(record["after"]) != family:
                 raise ValueError()
@@ -962,7 +963,7 @@ def run_locked(folder, action, device, values, check=False):
         if family == "ipv6":
             raise Refused("this IPv6 interface needs an active native NetworkManager profile")
         if sys.platform == "linux" and any(Path(p).is_socket() for p in ("/run/dhcpcd/unpriv.sock", "/run/dhcpcd/sock")):
-            return dhcpcd(folder, action, selection, values, check)
+            return dhcpcd(folder, action, selection, values, check, device)
         raise
     target = identity(device, uuid)
     if action != "show" and reference(device, target, family) != selection:

@@ -765,6 +765,26 @@ class Network(unittest.TestCase):
 
 
 class Provider(unittest.TestCase):
+    def test_a_restore_grant_holds_the_receipt_to_its_section_interfaces(self):
+        # wifi_restore once restored a wired receipt under a grant naming Wi-Fi.
+        with tempfile.TemporaryDirectory() as tmp:
+            token = "c" * 64
+            (Path(tmp) / "network").mkdir()
+            (Path(tmp) / "network" / (token + ".json")).write_text(json.dumps({"backend": "dhcpcd", "device": "eth0"}))
+            script = '''. "$1/src/undo.sh"
+panel_section_ok() { :; }
+bar_wired() { echo eth0; }
+bar_wireless() { echo wlan0; }
+network_action() { echo "checked $4" >&2; }
+panel_gate "$2" restore "$3"
+'''
+            def gate(section):
+                return subprocess.run(["sh", "-c", script, "gate", str(REPO), section, token], env={**os.environ, "STATE_DIR": tmp},
+                                      capture_output=True, text=True, timeout=10)
+            wifi, lan = gate("wifi"), gate("lan")
+            self.assertEqual((wifi.returncode, wifi.stdout.strip(), wifi.stderr), (1, "that receipt's interface is not a wifi interface here", ""))
+            self.assertEqual((lan.returncode, lan.stdout.strip(), lan.stderr), (0, token, "checked lan\n"))
+
     def test_setup_uses_native_services_and_never_replaces_an_owner(self):
         for family, package, manager in (("debian", "network-manager", "apt-get"),
                                          ("arch", "networkmanager", "pacman"),
