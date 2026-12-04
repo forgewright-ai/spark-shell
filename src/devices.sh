@@ -221,7 +221,8 @@ wifi_session_start() {   # one observer per Wi-Fi provider, before its first dis
     rm -f "$TMP/wifi.session"
     _wsm=$(wifi_tool); _wsi=$(wifi_if)
     [ -n "$_wsm" ] && [ -n "$_wsi" ] || return 0
-    ( provide_close_authority; exec python3 "$REPO/lib/wifi_session.py" "$_wsm" "$_wsi" "$TMP" "$$" ) </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- 6<&- 7<&- 8>&- & WIFI_SESSION_PID=$!
+    _wsp=$(exec sh -c 'echo "$PPID"')   # this shell's pid, the observer's parent: in a subshell $$ names another
+    ( provide_close_authority; exec python3 "$REPO/lib/wifi_session.py" "$_wsm" "$_wsi" "$TMP" "$_wsp" ) </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- 6<&- 7<&- 8>&- & WIFI_SESSION_PID=$!
     _wst=0
     while [ ! -f "$TMP/wifi.session" ] && kill -0 "$WIFI_SESSION_PID" 2>/dev/null && [ "$_wst" -lt 50 ]; do sleep .1; _wst=$((_wst + 1)); done
     if [ -f "$TMP/wifi.session" ]; then
