@@ -108,6 +108,8 @@ def public(domain, observed):
     return {'status': phase, 'reference': observed['reference'], 'policy': observed['policy'],
             'receipt': domain.state['last']['receipt'] if not managed and domain.state['last'] else current['receipt'] if current else None,
             'unresolved': observed.get('unresolved'),
+            # An interrupted change whose outcome this read found; the next change records it.
+            'interrupted': domain.interrupted,
             'retired': domain.state['retired']['pending']['receipt'] if domain.state['retired'] else None,
             'undo_policy': current['spec']['previous'] if managed and current and current['confirmed']
                 and current.get('undo', True) and not observed.get('unresolved') else None,
@@ -127,7 +129,9 @@ def run(request, authorized, domain_module):
     native = Nft(seconds=40)
     try:
         native.generation()  # Native discovery may load nf_tables before its sysfs identity exists.
-        with Module() as module, Journal(DIRECTORY, native.check) as journal:
+        # Status needs no administrator, so it never writes: its journal is
+        # read-only. Only an authorized change opens it for writing.
+        with Module() as module, Journal(DIRECTORY, native.check, writable=request is not None) as journal:
             domain = domain_module.Firewall(journal, native, module, authorized)
             if request is not None:
                 outcome = domain.change(request['action'], request['reference'], request['receipt'],

@@ -179,6 +179,10 @@ def normalize(tool, arguments):
 
 
 def main(argv):
+    if argv == ["schemas"]:   # every operation's input and the prepared outputs at once: one python3 a tools/list
+        print(json.dumps({"schema": {tool: schema(tool) for tool in FIELDS},
+                          "output": {tool: IMPORT_OUTPUT for tool in ("vpn_prepare_import", "vpn_prepare_wireguard", "vpn_prepare_openvpn")}}))
+        return 0
     if len(argv) != 2 or argv[0] not in ("schema", "output", "check", "call"):
         raise Refused("choose a public VPN contract operation")
     if argv[0] == "schema":

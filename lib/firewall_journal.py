@@ -32,8 +32,10 @@ def invalid_constant(_):
 
 
 class Journal:
-    def __init__(self, directory, check):
-        self.directory, self.check = Path(directory), check
+    def __init__(self, directory, check, writable=True):
+        # A status read opens the journal read-only: it creates no directory,
+        # lock or record, and save refuses. Only an authorized change writes.
+        self.directory, self.check, self.writable = Path(directory), check, writable
         self.folder, self.lock = None, None
         self.observed = None
 
@@ -42,31 +44,43 @@ class Journal:
             self.check()
             parent = os.open(self.directory.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
             try:
+                if self.writable:
+                    try:
+                        os.mkdir(self.directory.name, 0o700, dir_fd=parent)
+                    except FileExistsError:
+                        pass
                 try:
-                    os.mkdir(self.directory.name, 0o700, dir_fd=parent)
-                except FileExistsError:
-                    pass
-                self.folder = os.open(self.directory.name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC,
-                                      dir_fd=parent)
-                os.fsync(parent)  # The journal's directory entry must survive before native dispatch.
+                    self.folder = os.open(self.directory.name, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC,
+                                          dir_fd=parent)
+                except FileNotFoundError:
+                    if self.writable:
+                        raise
+                    return self  # No change has started here, so there is no record to read.
+                if self.writable:
+                    os.fsync(parent)  # The journal's directory entry must survive before native dispatch.
             finally:
                 os.close(parent)
             self.identity = self.directory_identity()
             self.verify()
-            self.lock = os.open('.lock', os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK,
-                                0o600, dir_fd=self.folder)
-            self.file_identity(self.lock)
-            while True:
-                self.check()
-                try:
-                    fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-                    break
-                except BlockingIOError:
-                    time.sleep(.025)
-            named = os.stat('.lock', dir_fd=self.folder, follow_symlinks=False)
-            held = os.fstat(self.lock)
-            if (named.st_dev, named.st_ino) != (held.st_dev, held.st_ino):
-                raise Refused('the firewall journal lock changed')
+            try:
+                self.lock = os.open('.lock', (os.O_RDWR | os.O_CREAT if self.writable else os.O_RDONLY)
+                                    | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK, 0o600, dir_fd=self.folder)
+            except FileNotFoundError:
+                if self.writable:
+                    raise
+            if self.lock is not None:
+                self.file_identity(self.lock)
+                while True:
+                    self.check()
+                    try:
+                        fcntl.flock(self.lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+                        break
+                    except BlockingIOError:
+                        time.sleep(.025)
+                named = os.stat('.lock', dir_fd=self.folder, follow_symlinks=False)
+                held = os.fstat(self.lock)
+                if (named.st_dev, named.st_ino) != (held.st_dev, held.st_ino):
+                    raise Refused('the firewall journal lock changed')
             self.verify()
             self.read()
             return self
@@ -96,6 +110,8 @@ class Journal:
         return info.st_dev, info.st_ino, info.st_mtime_ns, info.st_ctime_ns, info.st_size
 
     def contents(self):
+        if self.folder is None:
+            return None, None
         self.verify()
         try:
             fd = os.open('state.json', os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK, dir_fd=self.folder)
@@ -134,6 +150,8 @@ class Journal:
             raise Refused('the firewall journal is invalid; preserve it for administrator review') from None
 
     def save(self, value):
+        if not self.writable:
+            raise Refused('firewall status only reads; the next authorized change records its outcome')
         if not isinstance(value, dict):
             raise Refused('the firewall journal needs a complete public record')
         data = json.dumps(value, sort_keys=True, separators=(',', ':'), allow_nan=False).encode() + b'\n'

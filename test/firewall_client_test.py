@@ -20,7 +20,7 @@ from firewall_transaction import POLICY_OFF
 
 REQUEST = {'action': 'apply', 'reference': 'firewall:' + 'a' * 64, 'receipt': 'b' * 64,
            'policy': POLICY_OFF, 'seconds': 30}
-STATUS = {'status': 'unmanaged', 'reference': REQUEST['reference'], 'receipt': None, 'unresolved': None, 'retired': None, 'policy': POLICY_OFF,
+STATUS = {'status': 'unmanaged', 'reference': REQUEST['reference'], 'receipt': None, 'unresolved': None, 'interrupted': None, 'retired': None, 'policy': POLICY_OFF,
           'undo_policy': None, 'saved_policy': None, 'trial_remaining_ms': 0, 'other_tables': 1, 'other_filter_hooks': 2,
           'native_owners': {'firewalld': {'service': 'unknown', 'configured_backend': 'unknown', 'nft_table': 'not-observed'},
               'ufw': {'configured_enabled': 'unknown', 'ipv4_chains': 'not-observed', 'ipv6_chains': 'not-observed'},
@@ -91,7 +91,7 @@ class Transport(unittest.TestCase):
 
     def test_malformed_recovery_identities_are_unconfirmed(self):
         self.assertEqual(client.state(dict(STATUS, unresolved='c' * 64))['unresolved'], 'c' * 64)
-        for key, value in (('unresolved', 'x'), ('retired', 'C' * 64), ('retired', 7)):
+        for key, value in (('unresolved', 'x'), ('interrupted', 'x'), ('retired', 'C' * 64), ('retired', 7)):
             with self.subTest(key=key, value=value), self.assertRaisesRegex(Refused, 'recovery identity is incomplete'):
                 client.state(dict(STATUS, **{key: value}))
 

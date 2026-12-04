@@ -480,6 +480,29 @@ class Joins(unittest.TestCase):
         self.assertIn("/profile/created", self.native.profiles)
 
 
+class Polling(unittest.TestCase):
+    def test_an_active_connection_replaced_while_read_is_read_again(self):
+        # another client's activation removes the active object between reading its path and its state (VM proof,
+        # wifi_join_native open on Void): the join waits for its own connection instead of saying unconfirmed
+        native = SimpleNamespace()
+        reads = [wifi.Refused("the native Wi-Fi service did not confirm the request", "unconfirmed"),
+                 {"active": "/active/2", "profile": "/profile/mine", "state": 2}]
+        def current(_):
+            read = reads.pop(0)
+            if isinstance(read, Exception):
+                raise read
+            return read
+        with patch.object(join, "current", current), patch.object(join.time, "sleep", lambda _: None):
+            self.assertEqual(join.wait_for(native, "/profile/mine")["active"], "/active/2")
+        self.assertEqual(reads, [])
+
+    def test_a_refusal_that_is_no_lost_read_still_ends_the_wait(self):
+        def current(_):
+            raise wifi.Refused("the native Wi-Fi profile changed; refresh the networks")
+        with patch.object(join, "current", current), self.assertRaisesRegex(wifi.Refused, "refresh"):
+            join.wait_for(SimpleNamespace(), "/profile/mine")
+
+
 class SessionJoins(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()

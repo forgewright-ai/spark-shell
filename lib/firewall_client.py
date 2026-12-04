@@ -16,7 +16,7 @@ from network import terminal_authentication
 
 def state(value):
     """Validate every public field of a complete native status snapshot."""
-    if (not isinstance(value, dict) or set(value) != {'status', 'reference', 'policy', 'receipt', 'unresolved', 'retired', 'undo_policy', 'saved_policy', 'trial_remaining_ms', 'other_tables', 'other_filter_hooks', 'scope', 'native_owners'}
+    if (not isinstance(value, dict) or set(value) != {'status', 'reference', 'policy', 'receipt', 'unresolved', 'interrupted', 'retired', 'undo_policy', 'saved_policy', 'trial_remaining_ms', 'other_tables', 'other_filter_hooks', 'scope', 'native_owners'}
             or value['status'] not in ('unmanaged', 'trial', 'confirmed', 'recovered', 'unresolved', 'adoptable', 'adopted')
             or not isinstance(value['reference'], str) or not re.fullmatch('firewall:[0-9a-f]{64}', value['reference'])
             or value['receipt'] is not None and (not isinstance(value['receipt'], str) or not re.fullmatch('[0-9a-f]{64}', value['receipt']))
@@ -25,7 +25,7 @@ def state(value):
             or type(value['trial_remaining_ms']) is not int or not 0 <= value['trial_remaining_ms'] <= 60000
             or value['scope'] != 'managed rules; existing native policies remain authoritative'):
         raise Refused('the public native firewall state is incomplete', 'unconfirmed')
-    if any(value[key] is not None and (not isinstance(value[key], str) or not re.fullmatch('[0-9a-f]{64}', value[key])) for key in ('unresolved', 'retired')):
+    if any(value[key] is not None and (not isinstance(value[key], str) or not re.fullmatch('[0-9a-f]{64}', value[key])) for key in ('unresolved', 'interrupted', 'retired')):
         raise Refused('the native firewall recovery identity is incomplete', 'unconfirmed')
     validate(value['policy'])
     if value['undo_policy'] is not None:

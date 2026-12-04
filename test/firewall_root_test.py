@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The fixed firewall permission boundary accepts no general root operation."""
-from contextlib import nullcontext, redirect_stdout, redirect_stderr
+from contextlib import ExitStack, nullcontext, redirect_stdout, redirect_stderr
+import copy
 import io
 import json
 import os
@@ -13,7 +14,7 @@ import tempfile
 import time
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 import xml.etree.ElementTree as ET
 
 REPO = Path(__file__).resolve().parents[1]
@@ -150,6 +151,67 @@ class Boundary(unittest.TestCase):
             with self.subTest(changed=changed), patch.object(root.os, 'stat', side_effect=metadata), \
                     self.assertRaises(root.PermissionRefused):
                 root.machine_namespace()
+
+
+class StatusNeverWrites(unittest.TestCase):
+    def test_status_leaves_an_interrupted_change_for_the_next_authorized_change(self):
+        import firewall_client
+        import firewall_state as state
+        from firewall_journal import Journal
+        from firewall_transaction import specification
+        sys.path.insert(0, str(REPO / 'test'))
+        from firewall_state_test import observation
+        stack = ExitStack()
+        self.addCleanup(stack.close)
+        directory = Path(stack.enter_context(tempfile.TemporaryDirectory())) / 'firewall'
+        spec = specification(POLICY_OFF, dict(POLICY_OFF, enabled=True))
+        initial, trial = observation(), observation(spec, active=True, generation=11)
+        confirmed = observation(spec, generation=12, confirmed=True)
+        for fixture in (initial, trial, confirmed):
+            fixture['snapshot'].update(other_tables=[], other_chains=[])
+        # The interrupted apply reached the kernel; its completion write did not.
+        with Journal(directory, lambda: None) as journal:
+            journal.save(state.record({'version': 1, 'current': None, 'last': None, 'pending': {
+                'action': 'apply', 'spec': spec, 'confirmed': False, 'before': initial['binding'],
+                'receipt': 'b' * 64, 'anchor': None}}))
+        world = {'now': trial}
+        native, authorized, module = Mock(), Mock(), MagicMock()
+        module.__enter__.return_value = module
+        native.transaction.side_effect = lambda *_: world.update(now=confirmed)
+        owners = {'firewalld': {'service': 'unknown', 'configured_backend': 'unknown', 'nft_table': 'not-observed'},
+                  'ufw': {'configured_enabled': 'unknown', 'ipv4_chains': 'not-observed', 'ipv6_chains': 'not-observed'},
+                  'legacy': {'ipv4_filter_table': 'unknown', 'ipv6_filter_table': 'unknown'}}
+        for context in (patch.object(root, 'DIRECTORY', directory), patch.object(root, 'trusted'),
+                        patch('firewall_nft.Nft', return_value=native), patch('firewall_identity.Module', return_value=module),
+                        patch('firewall_owners.evidence', return_value=owners),
+                        patch.object(state.Firewall, 'observed', lambda *_, **__: copy.deepcopy(world['now'])),
+                        patch.object(state, 'confirmation', return_value=['compiled']), patch.object(state, 'revalidate')):
+            stack.enter_context(context)
+        def files():
+            return {path.name: (path.read_bytes(), path.stat().st_ino, path.stat().st_mtime_ns) for path in directory.iterdir()}
+        before = files()
+        status = firewall_client.state(root.run(None, authorized, state))
+        self.assertEqual(files(), before, 'status wrote the root journal')
+        native.transaction.assert_not_called()
+        authorized.assert_not_called()
+        self.assertEqual((status['status'], status['interrupted']), ('trial', 'b' * 64))
+        self.assertEqual(root.run(None, authorized, state), status)
+        self.assertEqual(files(), before)
+        # The next authorized change records the interrupted outcome with its own.
+        request = {'action': 'confirm', 'reference': status['reference'], 'receipt': 'c' * 64, 'policy': None, 'seconds': 30}
+        self.assertEqual(root.run(request, authorized, state), {'receipt': 'c' * 64, 'status': 'confirmed'})
+        authorized.assert_called()
+        native.transaction.assert_called_once()
+        durable = json.loads((directory / 'state.json').read_text())
+        self.assertIsNone(durable['pending'])
+        self.assertEqual((durable['current']['receipt'], durable['current']['confirmed']), ('c' * 64, True))
+        after = firewall_client.state(root.run(None, authorized, state))
+        self.assertEqual((after['status'], after['interrupted']), ('confirmed', None))
+        # A first status read creates no journal folder, lock or record.
+        world['now'] = initial
+        with patch.object(root, 'DIRECTORY', directory.with_name('fresh')):
+            self.assertEqual(root.run(None, authorized, state)['status'], 'unmanaged')
+        self.assertFalse(directory.with_name('fresh').exists())
 
 
 class Installation(unittest.TestCase):

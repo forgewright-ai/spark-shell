@@ -45,6 +45,24 @@
   fallback for reading screens and the trial's own records are gone.
 - pin-project-lite is 0.2.19 in the dialog, the bar, the pad and the
   wallpaper: crates.io yanked 0.2.17.
+- Connectivity: an address, DNS, IPv6 and a LAN's settings through
+  NetworkManager; Wi-Fi joins, hidden networks and saved profiles under
+  NetworkManager, iwd and wpa_supplicant (its joins last for the session);
+  Bluetooth connections; WireGuard and OpenVPN profiles, made or imported;
+  and firewall rules on nftables. Each change is read back before it is
+  reported, writes a receipt, and undo puts back only what spark-shell
+  changed, keeping a later change made elsewhere.
+- A change that needs the administrator asks through polkit for that
+  change alone, and a model's call needs the person's consent at the
+  terminal or in the dialog. The consent prompt names the row it comes
+  from. Passwords and keys are typed by the person, never by the model.
+- A firewall, VPN or address change made in the dialog asks for the
+  administrator password at the terminal the dialog runs in, through
+  polkit's own prompt. The dialog reads no keys while the prompt is up.
+- Under dhcpcd 10.5.x an address change refuses (an upstream double
+  free); older dhcpcd takes it. New network features need NetworkManager.
+- On runit with elogind, the drives' polkit rule asks for the local,
+  active session; with no logind it stays the desktop user's, as before.
 
 ## v0.178
 

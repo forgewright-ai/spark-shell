@@ -49,6 +49,9 @@ enum Ev {
     Helper(Helper, Result<String, String>),
     /// The transitions' piece, decoded (#122): None when it could not be.
     Films(Option<animation::Films>),
+    /// A provider's privileged change asks for polkit's password prompt: the terminal is its for a moment (agent.rs).
+    #[cfg(target_os = "linux")]
+    Agent(spark_dialog::agent::Handover),
 }
 
 struct Args {
@@ -786,8 +789,25 @@ fn main() {
     let (tx, rx) = mpsc::channel::<Ev>();
     let films_tx = tx.clone();
     let (mtx, mrx) = mpsc::sync_channel::<Incoming>(256);
+    // a provider's privileged change prompts at the terminal the dialog runs in, never in a window of its own: the
+    // person looks at that window, not at the terminal behind it
+    #[cfg(target_os = "linux")]
+    let agent = (!a.window && spark_dialog::agent::offered()).then(|| {
+        let (atx, arx) = mpsc::channel::<spark_dialog::agent::Handover>();
+        let tx = tx.clone();
+        std::thread::spawn(move || {
+            while let Ok(h) = arx.recv() {
+                if tx.send(Ev::Agent(h)).is_err() {
+                    return;
+                }
+            }
+        });
+        atx
+    });
+    #[cfg(not(target_os = "linux"))]
+    let agent: Option<mpsc::Sender<spark_dialog::agent::Handover>> = None;
     for (i, (label, argv)) in a.providers.iter().enumerate() {
-        match Server::spawn(i, label, argv, mtx.clone()) {
+        match Server::spawn(i, label, argv, mtx.clone(), agent.clone()) {
             Ok(s) => app.servers.push(s),
             Err(e) => app.providers[i].dead = Some(e),
         }
@@ -856,13 +876,19 @@ fn main() {
             );
         }
     }
+    // the keys' reader parks while polkit's agent has the terminal: the password is never read as keys (agent.rs)
+    let hold = Arc::new(spark_dialog::agent::Hold::default());
     if window.is_none() {
         let tx = tx.clone();
+        let hold = hold.clone();
         std::thread::spawn(move || {
             let mut errors = 0;
             loop {
-                match event::read() {
-                    Ok(e) => {
+                hold.gate();
+                // a read waits a moment at most, so a pause is seen between two
+                match event::poll(Duration::from_millis(100)).and_then(|ready| ready.then(event::read).transpose()) {
+                    Ok(None) => {}
+                    Ok(Some(e)) => {
                         errors = 0;
                         if tx.send(Ev::Term(e)).is_err() {
                             return;
@@ -1696,6 +1722,69 @@ fn main() {
                 app.stop_video();
                 shown_preview = None;
                 dirty = true;
+            }
+            #[cfg(target_os = "linux")]
+            Ev::Agent(h) => {
+                // polkit's own agent asks for the administrator password at this terminal: no key is read, the
+                // screen and the terminal's cooked mode are the shell's, until it is over; then all is drawn again
+                let handed = match term.as_mut() {
+                    Some(t) if hold.pause(Duration::from_secs(1)) => {
+                        if kitty {
+                            let _ = execute!(t.backend_mut(), PopKeyboardEnhancementFlags);
+                        }
+                        let _ = execute!(
+                            t.backend_mut(),
+                            DisableFocusChange,
+                            DisableBracketedPaste,
+                            DisableMouseCapture,
+                            LeaveAlternateScreen
+                        );
+                        let _ = terminal::disable_raw_mode();
+                        let _ = t.show_cursor();
+                        let mode = spark_dialog::agent::Mode::now();
+                        spark_dialog::agent::flush_input();
+                        let label: String = h.label.chars().filter(|c| !c.is_control()).take(60).collect();
+                        let _ = write!(out, "\r\n{}: polkit asks for the administrator password here; Ctrl-C cancels.\r\n", label);
+                        let _ = out.flush();
+                        if h.ready.send(true).is_ok() {
+                            let _ = h.done.recv();
+                        }
+                        spark_dialog::agent::flush_input();
+                        if let Some(m) = mode {
+                            m.put_back();
+                        }
+                        let _ = terminal::enable_raw_mode();
+                        let _ = execute!(
+                            t.backend_mut(),
+                            EnterAlternateScreen,
+                            EnableMouseCapture,
+                            EnableBracketedPaste,
+                            EnableFocusChange
+                        );
+                        if kitty {
+                            let _ = execute!(
+                                t.backend_mut(),
+                                PushKeyboardEnhancementFlags(
+                                    KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES | KeyboardEnhancementFlags::REPORT_EVENT_TYPES
+                                )
+                            );
+                        }
+                        true
+                    }
+                    _ => {
+                        let _ = h.ready.send(false);
+                        false
+                    }
+                };
+                hold.resume();
+                if handed {
+                    mouse_at = None;
+                    app.stop_video();
+                    shown_preview = None;
+                    invalidate_frame(&mut term);
+                    shown_icons.clear();
+                    dirty = true;
+                }
             }
             Ev::Term(Event::Resize(cols, rows)) => {
                 // the window says its size in cells; a terminal's is read as the frame is drawn

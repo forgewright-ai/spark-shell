@@ -130,6 +130,9 @@ class Firewall:
     def __init__(self, journal, native, module, authorized):
         self.journal, self.native, self.module, self.authorized = journal, native, module, authorized
         self.state = record(journal.read())
+        # The receipt of an interrupted change whose outcome this read found.
+        # Its record stays durable until the next authorized change writes.
+        self.interrupted = None
 
     def observed(self, spec=None, confirmed=False):
         self.module.check()
@@ -145,7 +148,8 @@ class Firewall:
     def same_lifetime(left, right):
         return all(left[key] == right[key] for key in ('boot', 'namespace', 'module'))
 
-    def settle(self, pending, observed):
+    def outcome(self, pending, observed):
+        """The record a verified native result yields; the caller decides to write it."""
         if pending['anchor'] is not None and anchor(observed['snapshot'], pending['spec'], pending['action']) != pending['anchor']:
             raise Refused('the managed firewall identities were replaced; preserve native state', 'unconfirmed')
         if pending['action'] == 'cancel' and observed['active']:
@@ -153,31 +157,37 @@ class Firewall:
         current = {'spec': pending['spec'], 'confirmed': pending['confirmed'],
                    'binding': observed['binding'], 'layout': layout(observed['snapshot']), 'receipt': pending['receipt']}
         status = 'confirmed' if current['confirmed'] else 'trial' if observed['active'] else 'recovered'
-        state = dict(self.state, current=current, pending=None, last={'receipt': pending['receipt'], 'status': status})
+        return dict(self.state, current=current, pending=None, last={'receipt': pending['receipt'], 'status': status})
+
+    def settle(self, pending, observed):
+        state = self.outcome(pending, observed)
         self.journal.save(state)
         self.state = state
         return observed
 
+    def resolved(self, state):
+        self.interrupted, self.state = self.state['pending']['receipt'], state
+
     def recover(self):
-        """Reconcile an interrupted atomic write; never replay it automatically."""
+        """Find an interrupted atomic write's outcome; never replay or record it.
+
+        Status reads without authorization, so the outcome is held in memory
+        only. The next authorized change writes it with its own intent.
+        """
         pending = self.state['pending']
         if pending is None:
             return
         observed = self.observed()
         before, actual = pending['before'], observed['binding']
         if actual == before:
-            state = dict(self.state, pending=None, last={'receipt': pending['receipt'], 'status': 'not-applied'})
-            self.journal.save(state)
-            self.state = state
+            self.resolved(dict(self.state, pending=None, last={'receipt': pending['receipt'], 'status': 'not-applied'}))
             return
         current = self.state['current']
         if (current is not None and self.same_lifetime(before, actual) and actual['generation'] == before['generation']):
             previous = self.observed(current['spec'], current['confirmed'])
             if (previous['binding'] == actual and not previous['active']
                     and layout(previous['snapshot']) == current['layout']):
-                state = dict(self.state, pending=None, last={'receipt': pending['receipt'], 'status': 'not-applied'})
-                self.journal.save(state)
-                self.state = state
+                self.resolved(dict(self.state, pending=None, last={'receipt': pending['receipt'], 'status': 'not-applied'}))
                 return
         if (not self.same_lifetime(before, actual) or before['generation'] == 2**32 - 1
                 or actual['generation'] != before['generation'] + 1):
@@ -185,7 +195,7 @@ class Firewall:
         verified = self.observed(pending['spec'], pending['confirmed'])
         if verified['binding']['generation'] != actual['generation']:
             raise Refused('native firewall state changed during recovery readback', 'unconfirmed')
-        self.settle(pending, verified)
+        self.resolved(self.outcome(pending, verified))
 
     def select(self):
         try:
@@ -322,8 +332,8 @@ class Firewall:
                    'receipt': receipt, 'anchor': anchor(observed['snapshot'], spec, action) if current else None}
         self.authorized()
         state = dict(self.state, pending=pending)
-        self.journal.save(state)  # Durable before native dispatch.
-        self.state = state
+        self.journal.save(state)  # Durable before native dispatch; it also records an interrupted outcome.
+        self.state, self.interrupted = state, None
         stage = 'before'
         try:
             revalidate(self.native, self.module, pending['before'])

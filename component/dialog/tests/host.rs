@@ -2429,7 +2429,7 @@ fn a_provider_runs_in_a_process_group_of_its_own_and_ends_when_its_input_does() 
     );
     let (tx, _rx) = std::sync::mpsc::sync_channel(64);
     let argv = vec!["/bin/sh".to_string(), "-c".to_string(), script];
-    let mut s = spark_dialog::mcp::Server::spawn(0, "pg", &argv, tx).unwrap();
+    let mut s = spark_dialog::mcp::Server::spawn(0, "pg", &argv, tx, None).unwrap();
     let read = || std::fs::read_to_string(&f).unwrap_or_default();
     let end = Instant::now() + WAIT;
     while read().lines().count() < 2 && Instant::now() < end {

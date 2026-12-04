@@ -70,7 +70,12 @@ storage_notice() {   # a new drive, said once
     )
     _storage_seen=1
 }
-storage_rule() { render_sed "s|@USER@|$(esc "$(id -un)")|g" "$REPO/template/etc/polkit-1/rules.d/50-spark-shell-storage.rules"; }
+# the drives' rule: a local, active session where logind (elogind on runit) tells polkit who sits at the screen; with no
+# logind polkit sees no session, so v0.178's rule, the desktop's user, byte for byte: a machine that has it keeps it as written
+storage_rule() {
+    _sr=50-spark-shell-storage; [ -d "$ROOT/run/systemd/seats" ] || _sr=$_sr-nologind
+    render_sed "s|@USER@|$(esc "$(id -un)")|g" "$REPO/template/etc/polkit-1/rules.d/$_sr.rules"
+}
 storage_apply() {   # on desktop's storage row: the polkit rule
     [ "$(init_shape)" = runit ] || return 0
     storage_rule > "$TMP/storage.rules"; _rs=$(cksum < "$TMP/storage.rules")

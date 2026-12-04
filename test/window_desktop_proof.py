@@ -78,8 +78,11 @@ def settle(read, seconds=6):
     """read() until it holds; False when it never does in that time."""
     end = time.time() + seconds
     while time.time() < end:
-        if read():
-            return True
+        try:
+            if read():
+                return True
+        except (TypeError, KeyError):
+            pass   # a window is out of the tree for a moment while sway moves it between tiled and floating
         time.sleep(0.1)
     return False
 
