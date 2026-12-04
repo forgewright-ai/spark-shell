@@ -232,7 +232,15 @@ def connected_network(native, record):
 def wait_for(native, path, access_point=None):
     deadline = time.monotonic() + 25
     while True:
-        active = current(native)
+        try:
+            active = current(native)
+        except Refused as exc:
+            # Another activation can replace the device's active connection between reading its path and its
+            # state, and the old object is gone: read again until the deadline.
+            if exc.status != "unconfirmed" or time.monotonic() >= deadline:
+                raise
+            time.sleep(.1)
+            continue
         if active["profile"] == path and active["state"] == 2:
             if access_point is not None and str(native.get(native.device_path, DEVICE + ".Wireless", "ActiveAccessPoint")) != access_point:
                 raise Refused("a different access point became active", "unconfirmed")
