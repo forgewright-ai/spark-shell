@@ -80,7 +80,10 @@ def dbus_agent(native, path, passphrase):
             yield
         finally:
             try:
-                native.call(MANAGER, IWD + ".AgentManager", "UnregisterAgent", dbus.ObjectPath(path))
+                # Not through the executor, which refuses every call once the
+                # request is cancelled or late. iwd answers this without the agent.
+                native.bus.get_object(native.owner, MANAGER, introspect=False).get_dbus_method(
+                    "UnregisterAgent", IWD + ".AgentManager")(dbus.ObjectPath(path), timeout=2)
             except Exception:
                 pass  # iwd also drops an agent whose connection ends
     finally:
