@@ -188,6 +188,18 @@ def observed_endpoint(value):
     return endpoint({"host": match[1] or match[2], "port": int(match[3])})
 
 
+def observed_remotes(data):
+    """NM's OpenVPN remote list: "host[:port[:proto]]" items, IPv6 hosts in brackets."""
+    result = []
+    for item in re.split(r"[\s,]+", str(data.get("remote", "")).strip()):
+        match = re.fullmatch(r"(?:\[([^\]]+)\]|([^:\[\]]+))(?::([0-9]+)(?::(udp[46]?|tcp[46]?(?:-client)?))?)?", item)
+        if not match:
+            raise Refused("the native OpenVPN server cannot be safely shown")
+        address = endpoint({"host": match[1] or match[2], "port": int(match[3] or data.get("port", "1194"))})
+        result.append((address, match[4][:3] if match[4] else "tcp" if data.get("proto-tcp") == "yes" else "udp"))
+    return result
+
+
 def public_peer(peer):
     try:
         key = public_key(str(peer.get("public-key", "")))
@@ -198,9 +210,11 @@ def public_peer(peer):
     except Refused:
         address = "configured by the native profile"
     try:
-        allowed = [str(ipaddress.ip_network(str(ip))) for ip in peer.get("allowed-ips", [])]
+        # WireGuard ignores host bits: 0.0.0.1/0 routes everything.
+        allowed = [str(ipaddress.ip_network(str(ip), strict=False)) for ip in peer.get("allowed-ips", [])]
     except (TypeError, ValueError):
-        allowed = []
+        # Unknown networks are never offered as an empty list to edit.
+        key, allowed = "unavailable", []
     return {"public_key": key, "endpoint": address, "allowed_ips": allowed}
 
 
@@ -261,11 +275,14 @@ def public(settings):
         data = settings.get("vpn", {}).get("data", {})
         # Even native public plugin data is untrusted. Do not reflect arbitrary
         # strings from imported remote/port properties into the model catalog.
+        result["transport"] = "tcp" if data.get("proto-tcp") == "yes" else "udp"
         try:
-            result["endpoint"] = endpoint({"host": data.get("remote", ""), "port": int(data.get("port", "1194"))})
+            servers = observed_remotes(data)
+            mixed = len({transport for _, transport in servers}) > 1
+            result["endpoint"] = ", ".join(address + (" " + transport if mixed else "") for address, transport in servers)
+            result["transport"] = servers[0][1]
         except (Refused, TypeError, ValueError):
             result["endpoint"] = "configured by the native profile"
-        result["transport"] = "tcp" if data.get("proto-tcp") == "yes" else "udp"
     return result
 
 
