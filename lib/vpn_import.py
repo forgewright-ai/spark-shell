@@ -163,7 +163,7 @@ def preflight(protocol, data):
             if tag == "crl-verify" and len(words) > 2:
                 raise Refused("choose a CRL file for this imported profile")
             assets.append(words[1])
-        if tag in ("http-proxy", "socks-proxy") and len(words) > 3 and words[3] not in ("auto", "stdin"):
+        if tag in ("http-proxy", "socks-proxy") and len(words) > 3 and words[3] not in ("auto", "auto-nct", "stdin"):
             # Native import reads this file into proxy credentials.
             raise Refused("VPN proxy credential files cannot be imported")
         if tag == "auth-user-pass" and len(words) > 1:
