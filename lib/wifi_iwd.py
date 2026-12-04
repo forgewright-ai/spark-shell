@@ -22,13 +22,13 @@ AGENT = "/org/forgewright/spark_shell/wifi_agent/"
 
 
 class Passphrase:
-    """The answer to one passphrase request for the network it accepts."""
+    """The answer to one passphrase request, from the sender and for the network it accepts."""
     def __init__(self, accept, password):
         self.accept, self.password, self.asked = accept, password, 0
 
-    def answer(self, network):
+    def answer(self, network, sender):
         self.asked += 1
-        if self.asked > 1 or not self.password or not self.accept(str(network)):
+        if self.asked > 1 or not self.password or not self.accept(str(network), str(sender)):
             return None
         value, self.password = self.password, ""
         return value
@@ -50,9 +50,9 @@ def dbus_agent(native, path, passphrase):
         def Release(self):
             passphrase.clear()
 
-        @dbus.service.method(IWD + ".Agent", in_signature="o", out_signature="s")
-        def RequestPassphrase(self, network):
-            value = passphrase.answer(network)
+        @dbus.service.method(IWD + ".Agent", in_signature="o", out_signature="s", sender_keyword="sender")
+        def RequestPassphrase(self, network, sender=None):
+            value = passphrase.answer(network, sender)
             if value is None:
                 raise Canceled("declined")
             return value
@@ -159,8 +159,9 @@ def connect(native, folder, target, password, hidden=None):
               "network": None if hidden is not None else row["path"], "created": None, "lifetime": None,
               "previous": {"network": before[1], "known": previous["known"] if previous else "/"}, "known": saved}
     save(folder, token, record)
-    passphrase = Passphrase((lambda path: path.startswith(native.device_path + "/")) if hidden is not None
-                            else (lambda path: path == row["path"]), password)
+    # iwd names a network by its device, the SSID's bytes in hex and its type.
+    asked = native.device_path + "/" + row["ssid_hex"] + "_psk" if hidden is not None else row["path"]
+    passphrase = Passphrase(lambda path, sender: path == asked and sender == native.owner, password)
     try:
         native.selected(target)
         bind(native, record["device"])

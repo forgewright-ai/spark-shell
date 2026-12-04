@@ -66,13 +66,13 @@ class Iwd(wifi.Profiles):
         self.calls.append(method)
         if method in ("Connect", "ConnectHiddenNetwork"):
             if method == "ConnectHiddenNetwork":
-                path = DEV + "/h"
+                path = DEV + "/" + args[0].encode().hex() + "_" + self.hidden_type
                 self.networks[path] = {"Name": args[0], "Type": self.hidden_type, "Device": DEV, "KnownNetwork": "/"}
             else:
                 path = path
             network = self.networks[path]
             if network["KnownNetwork"] == "/" and network["Type"] == "psk":
-                answer = self.passphrase.answer(path) if self.passphrase else None
+                answer = self.passphrase.answer(*getattr(self, "ask", (path, self.owner))) if self.passphrase else None
                 self.asked.append(answer)
                 if answer != self.passwords.get(path, getattr(self, "hidden_password", None)):
                     raise wifi.Refused("iwd failed", "unconfirmed")
@@ -205,6 +205,18 @@ class Joins(unittest.TestCase):
             wifi_join.connect(self.native, self.folder, radio, "synthetic password", {"name": "Corp", "security": "wpa2"})
         self.assertEqual(self.native.calls, ["ConnectHiddenNetwork", "Forget", "Connect"])
         self.assertEqual((self.native.connected, list(self.native.known)), (DEV + "/9", ["/known/home"]))
+
+    def test_the_agent_answers_only_iwd_and_only_for_the_hidden_network_it_joins(self):
+        radio = self.native.interface()["id"]
+        self.native.hidden_type, self.native.hidden_password = "psk", "synthetic password"
+        hidden = {"name": "Corp", "security": "wpa2"}
+        for asked in ((DEV + "/2", self.native.owner), (DEV + "/" + b"Corp".hex() + "_psk", ":1.99")):
+            self.native.ask = asked
+            with self.subTest(asked=asked), self.assertRaisesRegex(wifi.Refused, "restored"):
+                wifi_join.connect(self.native, self.folder, radio, "synthetic password", hidden)
+        del self.native.ask
+        self.assertEqual(self.native.asked, [None, None])
+        self.assertEqual(wifi_join.connect(self.native, self.folder, radio, "synthetic password", hidden)["status"], "succeeded")
 
 
 if __name__ == "__main__":
