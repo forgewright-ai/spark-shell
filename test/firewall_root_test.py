@@ -187,6 +187,36 @@ raise SystemExit(root.main())
             self.assertEqual(set(os.environ), {'PATH', 'LC_ALL'})
         return code, json.loads(out.getvalue()), err.getvalue(), run, permission
 
+    def test_relative_unexecutable_or_oversized_helpers_are_refused(self):
+        with self.assertRaisesRegex(root.PermissionRefused, 'fixed installation path'):
+            root.trusted('lib/firewall_root.py')
+        with tempfile.TemporaryDirectory() as directory:
+            helper = Path(directory)/'helper'
+            helper.write_text('')
+            helper.chmod(0o644)
+            with patch.object(root, 'HELPER', helper), patch.object(root, 'trusted'):
+                with self.assertRaisesRegex(root.PermissionRefused, 'not executable'):
+                    root.installation()
+                (Path(directory)/(root.MODULES[0] + '.py')).write_bytes(b'#' * (1024 * 1024 + 1))
+                with patch.dict(sys.modules), self.assertRaisesRegex(root.PermissionRefused, 'exceeds its supported size'):
+                    root.backend()
+
+    def refused_main(self, euid=0, caller='1001'):
+        out, err = io.StringIO(), io.StringIO()
+        with patch.object(root, '__file__', str(root.HELPER)), patch.object(root, 'installation'), \
+                patch.object(root.os, 'geteuid', return_value=euid), patch.object(root.sys, 'flags', SimpleNamespace(isolated=True)), \
+                patch.object(root.sys, 'argv', ['helper', 'status']), \
+                patch.object(root, 'machine_namespace', side_effect=AssertionError('helper started')), \
+                patch.dict(os.environ, PKEXEC_UID=caller), redirect_stdout(out), redirect_stderr(err):
+            self.assertEqual(root.main(), 1)
+        return err.getvalue()
+
+    def test_the_helper_runs_only_as_installed_root_for_a_valid_caller(self):
+        self.assertIn('use the installed native firewall permission helper', self.refused_main(euid=1000))
+        for caller in ('01', '-1', '4294967296', '1 '):
+            with self.subTest(caller=caller):
+                self.assertIn('authentication caller is unavailable', self.refused_main(caller=caller))
+
     def test_role_denial_precedes_journal_and_native_access(self):
         permission = SimpleNamespace(administrator=Mock(side_effect=ValueError('private NSS data')),
             lifetime=lambda: nullcontext(), PermissionRefused=ValueError,
