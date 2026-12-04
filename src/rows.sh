@@ -160,7 +160,7 @@ tool_spec_printers() {   # the printers tools
 }
 tool_spec_bt() {   # the bluetooth tools
     case $1 in
-        bt_connect)        _ts=bt _ta=connect _tp=name _tk=string _th=i _tt='bt connect ID' _td='Connect the exact native device and adapter from the current Bluetooth rows.' ;;
+        bt_connect)        _ts=bt _ta=connect _tp=name _tk=string _th=ia _tt='bt connect ID' _td='Connect the exact native device and adapter from the current Bluetooth rows.' ;;
         bt_disconnect)     _ts=bt _ta=disconnect _tp=name _tk=string _th=ia _tt='bt disconnect ID' _td='Disconnect the exact native device and adapter from the current Bluetooth rows.' ;;
         bt_remove)         _ts=bt _ta=remove _tp=name _tk=string _th=ida _tt='bt remove ID' _td='Remove the selected native pairing and saved trust. Pair it again to reconnect.' ;;
         bt_pair)           _ts=bt _ta=pair _tp=name _tk=string _th=p _tt='bt pair ID' _td='Pair the selected native device on its selected adapter and connect it.' ;;

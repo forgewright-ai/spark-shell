@@ -7547,6 +7547,9 @@ mcp system "$(pinit spark)" "$(rq 1 tools/list)" "$(call 2 system_update)"; _ps=
     && [ "$_ps" = 'system_check system_copy_details system_export system_front system_end system_measure' ] \
     && [ "$(ans 2 | jq -r .error.message)" = 'system_update requires local human authorization for this call' ] \
     && ok "provide system: a person's step to the dialog alone; spark, or a client with no name, sees the rest, and a call of one is refused in one line (v0.129.2)" || bad "person steps" "dialog: $_pd | no name: $_pn | spark: $_ps | $(ans 2)"
+mcp bt "$(call 1 bt_connect '{"name":"bt:x"}')"
+[ "$(ans 1 | jq -r .error.message)" = 'bt_connect requires local human authorization for this call' ] \
+    && ok "provide bt: connecting a device moves the sound and the microphone, so a call without a person's consent is refused" || bad "bt connect consent" "$(ans 1)"
 # the account's AI setting (A2): AI_ACCESS=read lists a model the tools that read alone and refuses a call of one that
 # changes; off lists none, runs none and reads no rows; the dialog's own channel (the person) sees everything whatever it says
 printf 'DESKTOP=sway\nAI_ACCESS=read\n' > "$HOME/.config/spark-shell/config"
