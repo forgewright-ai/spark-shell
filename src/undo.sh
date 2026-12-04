@@ -237,7 +237,7 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
     case $1:$2 in out:use|mic:use) SND=${SND:-$(snd_tool)}; if [ "$SND" = alsa ] && _tf=$(al_theirs); then echo "$(al_theirs_said "$_tf"): spark-shell leaves it to that file"; return 1; fi ;; esac   # your own ALSA file picks the device
     if ! panel_section_ok "$1" || [ "$1" = glance ] || [ "$1" = chat ]; then if [ -n "$1" ]; then echo "no $1 here"; else echo "a step with no section"; fi; return 1; fi
     case $1:$2 in
-        display:scale|display:mode|display:position|display:place|display:transform|display:screen-on|display:screen-off|display:main)
+        display:scale|display:mode|display:position|display:place|display:transform|display:screen-on|display:screen-off|display:main|display:vrr|display:hdr|display:mirror)
             screen_action "$2" "${3:-}" check || return 1
             printf '%s\n' "$3"; return 0 ;;
         out:restore|mic:restore|display:restore)
@@ -329,7 +329,9 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         reminders:done|reminders:snooze|reminders:delete) _n=$(rem_find "${3:-}" | cut -f2); [ -n "$_n" ] && { echo "$_n"; return 0; }; echo "reminders: no unique reminder named ${3:-?}; select it in Calendar"; return 1 ;;
         reminders:restore) [ -n "${3:-}" ] && { echo "$3"; return 0; }; echo "reminders: restore takes the reminder's name"; return 1 ;;
         notes:add|notes:find|reminders:add) [ -n "${3:-}" ] && { echo "$3"; return 0; }; echo "$1: $2 takes the words"; return 1 ;;
-        display:brightness) case $3 in up|down|[1-9]|[1-9][0-9]|100) echo "$3"; return 0 ;; *) echo "display: brightness takes 1 to 100, up or down"; return 1 ;; esac ;;
+        display:brightness) case ${3%% screen=*} in up|down|[1-9]|[1-9][0-9]|100) ;; *) echo "display: brightness takes 1 to 100, up or down"; return 1 ;; esac
+            case $3 in *' screen='*) screen_port_ok "${3##* screen=}" || { echo "display: brightness takes a screen by its port"; return 1; } ;; esac
+            echo "$3"; return 0 ;;
         bar:on|bar:off|bar:top|bar:bottom) echo ''; return 0 ;;   # set, never toggled
         media:play|media:pause|media:toggle|media:next|media:previous|media:stop) echo ''; return 0 ;;   # the player says what it takes
         bar:text) case ${3:-} in auto|bigger|smaller|[6-9]|[1-3][0-9]|40) echo "$3"; return 0 ;; *) echo "bar: text takes auto, a size from 6 to 40, bigger or smaller"; return 1 ;; esac ;;

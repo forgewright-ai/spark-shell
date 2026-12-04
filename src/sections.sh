@@ -285,7 +285,7 @@ panel_rows_display() {   # the idle and lock minutes (the other picks in a full 
         if [ "${2:-}" = full ]; then for _n in $SAVER_OWN $SAVER_NAMES; do [ "$_n" = "$DISPLAY_SAVER" ] || printf -- '-\tscreensaver %s\tsaver %s\n' "$_n" "$_n"; done; fi
     fi
     _b=$(light_get); [ -z "$_b" ] || printf -- '-\tbrightness %s%%\tshow\n-\tbrighter\tbrightness up\n-\tdimmer\tbrightness down\n' "$_b"
-    ! wm_session || screen_rows | while IFS="$TAB" read -r _n _id _on _md _sc _x _y _w _h _mo _tr; do   # short, for the dialog's width: the port, the model, the mode, the scale
+    ! wm_session || screen_rows | while IFS="$TAB" read -r _n _id _on _md _sc _x _y _w _h _mo _; do   # short, for the dialog's width: the port, the model, the mode, the scale
         if [ "$_on" = on ]; then printf -- '-\tscreen %s %s %s%s %s scale %s\tshow\n' "$_n" "$PANEL_SEP" "${_mo:+$_mo $PANEL_SEP }" "$_md" "$PANEL_SEP" "$_sc"; else printf -- '-\tscreen %s %s off\tshow\n' "$_n" "$PANEL_SEP"; fi
     done
 }

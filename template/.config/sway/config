@@ -23,9 +23,9 @@ output * bg @WALL_BG@
 exec_always @REPO@/spark-shell desktop --motion
 # The screens as spark-shell desktop screen set them (scale, mode, place, on or off)
 include "@SCREENS_CONF@"
-# A disconnected second screen must never leave the remaining one off, and no screen sits
-# left of or above 0, where an X11 app takes no click (#171).
-exec_always @REPO@/spark-shell desktop screen --ensure-visible
+# The screens watched: one always on, all edge to edge from 0,0 at each plug, unplug or change
+# (X11 takes no click left of or above 0, #171), and the mirrors kept running.
+exec_always @REPO@/spark-shell desktop screen --watch
 # An X11 window's start names the main screen X11's primary, the first screen a game takes (#173).
 for_window [shell="xwayland"] exec @REPO@/spark-shell desktop screen --x11-main
 # The keyboard's layouts, as spark-shell desktop keyboard set them

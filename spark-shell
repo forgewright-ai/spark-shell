@@ -80,7 +80,8 @@
 #   spark-shell desktop display saver [NAME]
 #                                     list the idle screen's savers, or pick one
 #   spark-shell desktop display brightness N|up|down
-#                                     the screen's brightness, 1 to 100
+#                                     a screen's brightness, 1 to 100; a
+#                                     screen's NAME after it, else the focused
 #   spark-shell desktop keyboard [us br|next]
 #                                     the keyboard's layouts, or the next one
 #   spark-shell desktop keyboard add NAME|remove NAME
@@ -100,7 +101,9 @@
 #   spark-shell desktop time [format 12|24|week sunday|monday|zone NAME]
 #                                     clock preferences and native time zone
 #   spark-shell desktop screen [NAME scale N|mode WxH|on|off|left-of NAME]
-#                                     list the screens, or set one
+#                                     list the screens, or set one (transform,
+#                                     main, vrr, hdr and mirror too); they stay
+#                                     edge to edge as screens come and go
 #   spark-shell desktop window float|left|right|up|down|max|min|restore [ID]
 #                                     float or tile the window, snap,
 #                                     maximize or minimize it, or bring back

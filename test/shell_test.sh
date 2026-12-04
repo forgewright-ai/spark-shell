@@ -3410,7 +3410,7 @@ printf '%s\n' "$out" | grep -q '^todo   sound        pulseaudio is installed, an
     && ok "Arch with pulseaudio: pipewire-pulse is left out of the install, one todo says how to take it" || bad "arch pulseaudio" "$out"
 grep -q '^PKG_SOUND=pipewire wireplumber alsa-pipewire libspa-bluetooth$' "$REPO/distro/void.env" && grep -q '^PKG_SOUND=pipewire wireplumber pipewire-pulse pipewire-alsa libspa-0.2-bluetooth$' "$REPO/distro/debian.env" \
     && grep -q '^PKG_SOUND=pipewire wireplumber pipewire-pulse pipewire-alsa$' "$REPO/distro/arch.env" && ok "distro: the sound's packages, each family's names" || bad "PKG_SOUND" "$(grep -h PKG_SOUND "$REPO"/distro/*.env)"
-grep -q '^PKG_DESKTOP=sway swaybg foot foot-terminfo dejavu-fonts-ttf mesa-dri seatd curl openssh swaylock grim slurp wl-clipboard brightnessctl ddcutil i2c-tools librsvg librsvg-utils poppler libnotify udisks2 dbus xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk gsettings-desktop-schemas bluez python3-dbus python3-gobject mpv mpv-mpris playerctl mesa-vaapi python3-numpy xorg-server-xwayland xrandr wtype gnome-keyring$' "$REPO/distro/void.env" && ok "distro/void.env: the desktop's packages, seatd, librsvg and rsvg-convert, poppler, notify-send, udisks2, the session bus, mpv with its MPRIS plugin and playerctl, the VA-API driver, numpy, Xwayland, xrandr and gnome-keyring among them" || bad "void.env desktop"
+grep -q '^PKG_DESKTOP=sway swaybg foot foot-terminfo dejavu-fonts-ttf mesa-dri seatd curl openssh swaylock grim slurp wl-clipboard wl-mirror brightnessctl ddcutil i2c-tools librsvg librsvg-utils poppler libnotify udisks2 dbus xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk gsettings-desktop-schemas bluez python3-dbus python3-gobject mpv mpv-mpris playerctl mesa-vaapi python3-numpy xorg-server-xwayland xrandr wtype gnome-keyring$' "$REPO/distro/void.env" && ok "distro/void.env: the desktop's packages, seatd, librsvg and rsvg-convert, poppler, notify-send, udisks2, the session bus, mpv with its MPRIS plugin and playerctl, the VA-API driver, numpy, Xwayland, xrandr, wl-mirror and gnome-keyring among them" || bad "void.env desktop"
 
 fi
 
@@ -3972,8 +3972,8 @@ rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop screen t24i sca
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop screen hdmi-a-1 left-of edp-1 2>&1) || rc=$?
 SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop screen hdmi-a-1 scale 1 >/dev/null 2>&1 || :
 [ "$rc" = 0 ] && [ "$(printf '%s\n' "$out" | head -1)" = 'HDMI-A-1 left-of eDP-1' ] && grep -qxF 'output "Lenovo Group Limited T24i-30 V30A1" position 0 0' "$HOME/.config/spark-shell/screens.conf" \
-    && [ "$(grep -c 'T24i-30' "$HOME/.config/spark-shell/screens.conf")" = 3 ] && grep -qxF 'output "Lenovo Group Limited T24i-30 V30A1" scale 1' "$HOME/.config/spark-shell/screens.conf" && grep -qxF '# beside "Lenovo Group Limited T24i-30 V30A1" left-of "BOE 0x0BCA Unknown"' "$HOME/.config/spark-shell/screens.conf" \
-    && ok "desktop screen left-of: placed by the other's edge; the file keeps one line per kind (the scale replaced, the place kept) and the two screens as a comment, for a turn to place it again (#109)" || bad "screen place" "rc=$rc $out $(cat "$HOME/.config/spark-shell/screens.conf")"
+    && [ "$(grep -c '^output .*T24i-30' "$HOME/.config/spark-shell/screens.conf")" = 2 ] && grep -qxF 'output "Lenovo Group Limited T24i-30 V30A1" scale 1' "$HOME/.config/spark-shell/screens.conf" && grep -qxF 'output "BOE 0x0BCA Unknown" position 1920 0' "$HOME/.config/spark-shell/screens.conf" \
+    && ok "desktop screen left-of: placed by the other's edge, the other moved over so both start at 0; the file keeps one line per kind (the scale replaced, the place kept) and each screen's place (#109)" || bad "screen place" "rc=$rc $out $(cat "$HOME/.config/spark-shell/screens.conf")"
 # a placed screen reaches the login screen's own copy at once, when root asks no password (#116)
 mkdir -p "$H/root/etc/spark-shell/login"; echo '# a login screen' > "$H/root/etc/spark-shell/login/sway.conf"; printf 'LOGIN=yes\n' >> "$HOME/.config/spark-shell/config"
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop screen hdmi-a-1 left-of edp-1 2>&1) || rc=$?
@@ -4040,9 +4040,10 @@ SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop screen edp-1 on >/dev/null
 # the orientation (#109): sway's transform, kept like the others; a screen placed beside another is placed again after a turn; the dialog offers the four
 rm -f "$HOME/swaymsg.log"; SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop screen hdmi-a-1 left-of edp-1 >/dev/null 2>&1
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop screen hdmi-a-1 transform 90 2>&1) || rc=$?
+_hw=$(jq -r '.[] | select(.name == "HDMI-A-1") | .rect.width' "$HOME/screen-state")
 [ "$rc" = 0 ] && [ "$out" = 'HDMI-A-1 turned 90' ] && grep -qxF -- '-- output "Lenovo Group Limited T24i-30 V30A1" transform 90' "$HOME/swaymsg.log" && grep -qxF 'output "Lenovo Group Limited T24i-30 V30A1" transform 90' "$HOME/.config/spark-shell/screens.conf" \
-    && grep -qxF '# beside "Lenovo Group Limited T24i-30 V30A1" left-of "BOE 0x0BCA Unknown"' "$HOME/.config/spark-shell/screens.conf" && [ "$(grep -c '^-- output "Lenovo Group Limited T24i-30 V30A1" position' "$HOME/swaymsg.log")" = 3 ] \
-    && ok "desktop screen transform 90: sway's own word, kept in screens.conf; the place beside the other screen is a comment there, and the turn places it again" || bad "screen transform" "rc=$rc $out $(cat "$HOME/swaymsg.log") $(cat "$HOME/.config/spark-shell/screens.conf")"
+    && [ "$_hw" -lt 1920 ] && grep -qxF -- "-- output \"BOE 0x0BCA Unknown\" position $_hw 0" "$HOME/swaymsg.log" && grep -qxF "output \"BOE 0x0BCA Unknown\" position $_hw 0" "$HOME/.config/spark-shell/screens.conf" \
+    && ok "desktop screen transform 90: sway's own word, kept in screens.conf; the screen beside it moves to its new edge, no gap left" || bad "screen transform" "rc=$rc $out hw=$_hw $(cat "$HOME/swaymsg.log") $(cat "$HOME/.config/spark-shell/screens.conf")"
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop screen hdmi-a-1 transform flipped 2>&1) || rc=$?
 [ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: transform takes normal, 90, 180 or 270 (clockwise); no mirrored orientation' ] && ok "desktop screen transform: a mirrored orientation is refused" || bad "screen transform flipped" "rc=$rc $out"
 j=$(screen_mcp '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://display/rows/screen/HDMI-A-1"}}')
@@ -4070,7 +4071,7 @@ rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/screens-one:$H/lx:$PATH" sh "$SH" desktop 
 [ "$rc" = 1 ] && [ ! -e "$H/one-screen.log" ] && ok "display: the last active screen cannot be disabled" || bad "display last screen" "$out"
 SCREEN_ACTIVE=false SWAYSOCK=$H/sock PATH="$H/screens-one:$H/lx:$PATH" sh "$SH" desktop screen --ensure-visible >/dev/null
 grep -q 'enable' "$H/one-screen.log" && ok "display: login recovers an all-off set of connected screens" || bad "display recovery"
-# the layout's left and top edges at 0 (#171): a screen left of 0 moves with every other by the same amount
+# the layout's left and top edges at 0 (#171): at the start a screen left of 0 moves with every other, live; a change writes the places
 mkdir -p "$H/screens-left"
 cat > "$H/screens-left/swaymsg" <<'LEFT_STUB'
 #!/bin/sh
@@ -4084,18 +4085,18 @@ esac
 LEFT_STUB
 chmod +x "$H/screens-left/swaymsg"
 cp "$HOME/.config/spark-shell/screens.conf" "$H/screens.keep" 2>/dev/null || :
-printf '%s\n' '# rendered by spark-shell: the screens' 'output "Test Tall 2" transform 270' 'output "Test Tall 2" position -1200 0' '# beside "Test Tall 2" left-of "Test Screen 1"' > "$HOME/.config/spark-shell/screens.conf"
+printf '%s\n' '# rendered by spark-shell: the screens' 'output "Test Tall 2" transform 270' 'output "Test Tall 2" position -1200 0' '# beside "Test Tall 2" left-of "Test Screen 1"' > "$HOME/.config/spark-shell/screens.conf"   # beside: a file of before v0.179
 rm -f "$HOME/left-screen.log"
 SWAYSOCK=$H/sock PATH="$H/screens-left:$H/lx:$PATH" sh "$SH" desktop screen --ensure-visible >/dev/null 2>&1 || :
 _sl=$HOME/.config/spark-shell/screens.conf
 grep -qxF -- '-- output "Test Tall 2" position 0 0' "$HOME/left-screen.log" && grep -qxF -- '-- output "Test Screen 1" position 1200 0' "$HOME/left-screen.log" \
-    && grep -qxF 'output "Test Tall 2" position 0 0' "$_sl" && grep -qxF 'output "Test Screen 1" position 1200 0' "$_sl" && ! grep -q 'position -' "$_sl" \
-    && grep -qxF 'output "Test Tall 2" transform 270' "$_sl" && grep -qxF '# beside "Test Tall 2" left-of "Test Screen 1"' "$_sl" \
-    && ok "desktop screen: at the start a screen left of 0 moves with every other by the same amount, its turn and beside line kept (#171)" || bad "screen origin" "$(cat "$HOME/left-screen.log" 2>&1) | $(cat "$_sl")"
+    && grep -qxF 'output "Test Tall 2" position -1200 0' "$_sl" && grep -qxF 'output "Test Screen 1" position 0 0' "$_sl" && ! grep -q '# beside' "$_sl" \
+    && grep -qxF 'output "Test Tall 2" transform 270' "$_sl" \
+    && ok "desktop screen: at the start a screen left of 0 moves with every other, live; its saved place stays what was set, a screen with none keeps the one it stood at, the beside line of before gone (#171)" || bad "screen origin" "$(cat "$HOME/left-screen.log" 2>&1) | $(cat "$_sl")"
 rm -f "$HOME/screen-left"
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/screens-left:$H/lx:$PATH" sh "$SH" desktop screen hdmi-a-1 scale 1 2>&1) || rc=$?
-[ "$rc" = 0 ] && printf '%s\n' "$out" | grep -qx 'every screen moved by the same amount, so none sits left of or above 0 (X11 apps take clicks there)' \
-    && ok "desktop screen: a change that leaves a screen left of 0 moves them all and says so (#171)" || bad "screen origin said" "rc=$rc $out"
+[ "$rc" = 0 ] && [ "$out" = 'HDMI-A-1 scale 1' ] && grep -qxF 'output "Test Tall 2" position 0 0' "$_sl" && grep -qxF 'output "Test Screen 1" position 1200 0' "$_sl" && ! grep -q 'position -' "$_sl" \
+    && ok "desktop screen: a change writes every screen's place as it stands, none left of 0 (#171)" || bad "screen origin said" "rc=$rc $out $(cat "$_sl")"
 rm -f "$HOME/left-screen.log"; SWAYSOCK=$H/sock PATH="$H/screens-one:$H/lx:$PATH" sh "$SH" desktop screen --ensure-visible >/dev/null 2>&1 || :
 [ ! -e "$HOME/left-screen.log" ] && ! grep -q 'position' "$H/one-screen.log" && ok "desktop screen: a layout already at 0 is left as it is (#171)" || bad "screen origin none" "$(cat "$H/one-screen.log")"
 [ ! -f "$H/screens.keep" ] || cp "$H/screens.keep" "$_sl"
@@ -5124,7 +5125,7 @@ SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" theme family stone >/dev/null 2>&1;
 rm -f "$HOME/ws-test" "$HOME/ws-later"
 SPARK_SHELL_SYS=$H/sysb PATH="$H/lx:$PATH" sh "$SH" bar light down; grep -qx -- '-q -c backlight --device amdgpu_bl1 set 42%' "$HOME/bctl.log" && ok "bar light down: the brightness keys, 5 down" || bad "bar light down" "$(cat "$HOME/bctl.log")"
 rm -f "$HOME/brightness" "$HOME/bctl.log"; rc=0; out=$(SPARK_SHELL_SYS=$H/sysb SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar panel display brightness down 2>&1) || rc=$?
-[ "$rc" = 0 ] && [ "$out" = 'brightness at 42%' ] && grep -qx -- '-q -c backlight --device amdgpu_bl1 set 42%' "$HOME/bctl.log" \
+[ "$rc" = 0 ] && [ "$out" = 'eDP-1 brightness at 42%' ] && grep -qx -- '-q -c backlight --device amdgpu_bl1 set 42%' "$HOME/bctl.log" \
     && ok "panel display brightness down, the step a want plans: 5 down from the level now (47 to 42), never straight to 1 (#31)" || bad "panel brightness down" "rc=$rc $out $(cat "$HOME/bctl.log" 2>&1)"
 # a screen over DDC/CI: no backlight, ddcutil on the screen's bus
 cat > "$H/lx/ddcutil" <<'STUB'
@@ -5136,20 +5137,20 @@ case "$*" in
     "--bus 5 setvcp 10 "*) printf '%s\n' "$5" > "$HOME/ddc-value" ;;
 esac
 STUB
-chmod +x "$H/lx/ddcutil"; export XDG_RUNTIME_DIR=$H/rt; mkdir -p "$H/rt"; rm -f "$H/rt/spark-shell/ddc.bus" "$HOME/.local/state/spark-shell/light"
+chmod +x "$H/lx/ddcutil"; export XDG_RUNTIME_DIR=$H/rt; mkdir -p "$H/rt"; rm -f "$H/rt/spark-shell/ddc.map" "$HOME/.local/state/spark-shell/light.ddc-5"
 rc=0; out=$(SPARK_SHELL_DEV=$H/dev SPARK_SHELL_SYS=$H/sysnone PATH="$H/lx:$PATH" sh "$SH" desktop display brightness 80 2>&1) || rc=$?
-[ "$rc" = 1 ] && [ ! -e "$HOME/ddc.log" ] && [ ! -e "$H/rt/spark-shell/ddc.bus" ] && ok "brightness with no i2c device open to you: ddcutil never asked, nothing kept (the group comes at the next login)" || bad "ddc no device" "rc=$rc $out"
+[ "$rc" = 1 ] && [ ! -e "$HOME/ddc.log" ] && [ ! -e "$H/rt/spark-shell/ddc.map" ] && ok "brightness with no i2c device open to you: ddcutil never asked, nothing kept (the group comes at the next login)" || bad "ddc no device" "rc=$rc $out"
 mkdir -p "$H/dev"; : > "$H/dev/i2c-5"
 rc=0; out=$(SPARK_SHELL_DEV=$H/dev SPARK_SHELL_SYS=$H/sysnone PATH="$H/lx:$PATH" sh "$SH" desktop display brightness 80 2>&1) || rc=$?
 [ "$rc" = 0 ] && [ "$out" = 'brightness at 80%' ] && grep -qx -- '--bus 5 setvcp 10 40' "$HOME/ddc.log" && ok "desktop display brightness 80: the screen's DDC/CI on its own bus (5, the first display that answers), scaled to the native maximum and read back" || bad "brightness ddc" "rc=$rc $out $(cat "$HOME/ddc.log")"
-rm -f "$HOME/ddc-value" "$HOME/.local/state/spark-shell/light"
+rm -f "$HOME/ddc-value" "$HOME/.local/state/spark-shell/light.ddc-5"
 : > "$HOME/ddc.log"
 out=$(SPARK_SHELL_DEV=$H/dev SPARK_SHELL_SYS=$H/sysnone PATH="$H/lx:$PATH" sh "$SH" desktop display 2>&1)
 [ "$(printf '%s\n' "$out" | sed -n 2p)" = 'brightness 60%' ] && [ "$(grep -c '^detect' "$HOME/ddc.log")" = 0 ] && ok "desktop display: the brightness read from the screen (30 of 50, 60%); discovery stays cached for reads" || bad "display show" "$out $(cat "$HOME/ddc.log")"
 # a screen asleep (DPMS) is asked again within a minute, never kept as none; the answer lives in the runtime directory a reboot clears
-printf '#!/bin/sh\necho "$*" >> "$HOME/ddc.log"\nprintf "Invalid display\\n   I2C bus:  /dev/i2c-5\\n   DRM reports the monitor is in a DPMS sleep state\\n"\n' > "$H/lx/ddcutil"; rm -f "$H/rt/spark-shell/ddc.bus"
+printf '#!/bin/sh\necho "$*" >> "$HOME/ddc.log"\nprintf "Invalid display\\n   I2C bus:  /dev/i2c-5\\n   DRM reports the monitor is in a DPMS sleep state\\n"\n' > "$H/lx/ddcutil"; rm -f "$H/rt/spark-shell/ddc.map"
 SPARK_SHELL_DEV=$H/dev SPARK_SHELL_SYS=$H/sysnone PATH="$H/lx:$PATH" sh "$SH" desktop display >/dev/null 2>&1 || :
-[ "$(cat "$H/rt/spark-shell/ddc.bus" 2>/dev/null)" = asleep ] && ok "brightness: a screen asleep is kept as asleep (asked again in a minute), in the runtime directory" || bad "ddc asleep" "$(cat "$H/rt/spark-shell/ddc.bus" 2>&1)"
+[ "$(cat "$H/rt/spark-shell/ddc.map" 2>/dev/null)" = asleep ] && ok "brightness: a screen asleep is kept as asleep (asked again in a minute), in the runtime directory" || bad "ddc asleep" "$(cat "$H/rt/spark-shell/ddc.map" 2>&1)"
 # the dialog's display and keyboard sections
 rm -f "$HOME/brightness"
 rows=$(SPARK_SHELL_SYS=$H/sysb SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar panel display --list 2>&1)
@@ -5376,8 +5377,8 @@ spark-shell on desktop --dry-run shows every change.
 spark-shell changes how this machine works:
 
   packages     sway swaybg foot foot-terminfo ttf-dejavu curl openssh swaylock
-               grim slurp wl-clipboard brightnessctl ddcutil librsvg poppler
-               otf-monaspace libnotify udisks2 xdg-desktop-portal
+               grim slurp wl-clipboard wl-mirror brightnessctl ddcutil librsvg
+               poppler otf-monaspace libnotify udisks2 xdg-desktop-portal
                xdg-desktop-portal-wlr xdg-desktop-portal-gtk
                gsettings-desktop-schemas bluez bluez-utils python-dbus
                python-gobject xorg-xwayland xorg-xrandr mpv mpv-mpris playerctl
@@ -7253,8 +7254,8 @@ for _mf in "$REPO"/lib/motion_*.py; do _mn=${_mf##*/motion_}; wall_n=${_mn%.py};
 # every tool of every section: one name shape, one title shape, the hints spelled out, the destructive and read-only ones named
 : > "$H/tools.all"
 for s in lan wifi bt printers out mic media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar layout apps system about undo files; do mcp_person "$s" "$(pinit spark-dialog)" "$(rq 1 tools/list)"; ans 1 | jq -c '.result.tools[]' >> "$H/tools.all"; done
-[ "$(grep -c '' "$H/tools.all")" = 221 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the twenty-nine sections hold the 221 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+[ "$(grep -c '' "$H/tools.all")" = 224 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the twenty-nine sections hold the 224 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # every word a provider gives the dialog starts lowercase (v0.176): each section's title, rows, groups, actions and the
 # values a step shows, and the pages a row opens; the theme's gallery, a collection and a work's pages too. A name
 # keeps its case: Wi-Fi, Bluetooth, a key, a device, an app, a theme, a collection
@@ -7374,7 +7375,7 @@ case "$t $*" in
         "children":[{"name":"sdb1","path":"/dev/sdb1","type":"part","rm":true,"hotplug":true,"size":31003246592,"label":"STICK","fstype":"exfat","mountpoint":"/run/media/ada/STICK"}]}]}' ;;
     df*) printf 'Filesystem 1024-blocks Used Available Capacity Mounted on\n/dev/x 30000000 27000000 3000000 90%% /\n' ;;
     'swaymsg -t get_inputs') echo '[{"type":"keyboard","xkb_layout_names":["English (US)","Portuguese (Brazil)"],"xkb_active_layout_index":1}]' ;;
-    'swaymsg -t get_outputs') echo '[{"name":"DP-1","active":true,"make":"Fake","model":"Screen","serial":"1","scale":1,"rect":{"x":0,"y":0,"width":2560,"height":1440},"current_mode":{"width":2560,"height":1440,"refresh":60000}}]' ;;
+    'swaymsg -t get_outputs') echo '[{"name":"eDP-1","active":true,"make":"Fake","model":"Screen","serial":"1","scale":1,"rect":{"x":0,"y":0,"width":2560,"height":1440},"current_mode":{"width":2560,"height":1440,"refresh":60000}}]' ;;
     'brightnessctl -m -c backlight info') echo 'panel,backlight,750,75%,1000' ;;
 esac
 STUB
@@ -9394,10 +9395,10 @@ else
         && ok "Void: on login writes the screen's files, the pinned dialog copied for its account" || bad "void login files" "$(ls -la "$le" "$ll" 2>&1)"
     grep -qx 'include "/etc/spark-shell/login/screens.conf"' "$le/sway.conf" && [ -f "$le/screens.conf" ] && ! grep -q '^output ' "$le/screens.conf" \
         && ok "Void: the login's sway includes its own screens.conf, no screen placed yet (#116)" || bad "login screens empty" "$(grep -n include "$le/sway.conf"; cat "$le/screens.conf" 2>&1)"
-    printf '%s\n' '# rendered by spark-shell: the screens' 'output "BOE 0x0BCA Unknown" position -1920 0' '# beside "BOE 0x0BCA Unknown" left-of "Lenovo Group Limited T24i-30 V30A1"' > "$HOME/.config/spark-shell/screens.conf"
+    printf '%s\n' '# rendered by spark-shell: the screens' 'output "BOE 0x0BCA Unknown" position -1920 0' '# mirror "BOE 0x0BCA Unknown" "Lenovo Group Limited T24i-30 V30A1"' > "$HOME/.config/spark-shell/screens.conf"
     _o=$(LC check 2>&1 || :); printf '%s\n' "$_o" | grep -q '^FAIL   login        out of date: screens.conf -- spark-shell on login$' && ok "Void: check says the login's screens are out of date once a screen was placed" || bad "login screens check" "$(printf '%s\n' "$_o" | grep login)"
     _st=0; _o=$(LC on login --yes 2>&1) || _st=$?
-    [ "$_st" -eq 0 ] && grep -qxF 'output "BOE 0x0BCA Unknown" position -1920 0' "$le/screens.conf" && ! grep -q beside "$le/screens.conf" \
+    [ "$_st" -eq 0 ] && grep -qxF 'output "BOE 0x0BCA Unknown" position -1920 0' "$le/screens.conf" && ! grep -q mirror "$le/screens.conf" \
         && ok "Void: on login writes your screens into the login's screens.conf, the output lines alone (#116)" || bad "login screens" "st=$_st $_o $(cat "$le/screens.conf" 2>&1)"
     grep -q '^user = "_greeter"$' "$H/root/etc/greetd/config.toml" && grep -q '^command = "/etc/spark-shell/login/session"$' "$H/root/etc/greetd/config.toml" && grep -q agreety "$H/root/etc/greetd/config.toml.spark-shell-orig" \
         && ok "Void: greetd's config.toml is ours (the session as _greeter), the package's kept" || bad "void greetd conf" "$(cat "$H/root/etc/greetd/config.toml")"
