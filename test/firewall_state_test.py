@@ -235,6 +235,56 @@ class Lifecycle(unittest.TestCase):
             with self.subTest(change=change), self.assertRaises(Refused):
                 state.record(value)
 
+    def test_journal_records_with_unknown_fields_or_orphan_intents_are_refused(self):
+        apply_anchor = state.anchor(self.applied['snapshot'], self.spec, 'apply')
+        undo_anchor = state.anchor(self.applied['snapshot'], self.spec, 'undo')
+        cases = (('confirmed firewall record is invalid', dict(current=dict(self.current(), extra=1))),
+                 ('pending firewall record is invalid', dict(pending=dict(self.pending(), extra=1))),
+                 ('undo has no confirmed selection', dict(current=self.current(), pending=self.pending('undo', undo_anchor))),
+                 ('ownership record is incomplete', dict(pending=self.pending('apply', apply_anchor))),
+                 ('retired firewall intent is incomplete', dict(retired={'current': None, 'pending': None,
+                     'receipt': 'c' * 64, 'absence': self.initial['binding']})))
+        for pattern, change in cases:
+            with self.subTest(pattern=pattern), self.assertRaisesRegex(Refused, pattern):
+                state.record(dict(state.record(None), **change))
+
+    def changed(self, receipt='b' * 64, after=None):
+        with patch.object(state, 'specification', return_value=self.spec), \
+                patch.object(state, 'compile_trial', return_value=['compiled']), patch.object(state, 'revalidate'):
+            reference = self.domain.select()['reference']
+            if after is not None:
+                self.domain.observed.side_effect = [self.initial, after]
+            return self.domain.change('apply', reference, receipt, POLICY_OFF)
+
+    def test_an_unknown_operation_never_acts_on_an_active_trial(self):
+        self.domain.state['current'] = self.current()
+        self.domain.observed.return_value = self.applied
+        with self.assertRaisesRegex(Refused, 'choose a fixed firewall operation'):
+            self.domain.change('remove', self.domain.select()['reference'], 'c' * 64)
+        self.authorized.assert_not_called()
+        self.native.transaction.assert_not_called()
+
+    def test_a_retired_recovery_receipt_cannot_be_reused(self):
+        self.domain.state['retired'] = {'current': None, 'pending': self.pending(), 'receipt': 'c' * 64,
+                                        'absence': self.initial['binding']}
+        with self.assertRaisesRegex(Refused, 'recovery receipt was already used'):
+            self.changed('c' * 64)
+        self.journal.save.assert_not_called()
+        self.native.transaction.assert_not_called()
+
+    def test_an_exhausted_native_generation_never_dispatches(self):
+        self.domain.observed.return_value = observation(generation=2 ** 32 - 1)
+        with self.assertRaisesRegex(Refused, 'refresh the native firewall generation'):
+            self.changed()
+        self.journal.save.assert_not_called()
+        self.native.transaction.assert_not_called()
+
+    def test_another_commit_during_dispatch_is_unconfirmed(self):
+        with self.assertRaisesRegex(Refused, 'changed before complete verification') as caught:
+            self.changed(after=observation(self.spec, active=True, generation=12))
+        self.assertEqual(caught.exception.status, 'unconfirmed')
+        self.assertIsNotNone(self.domain.state['pending'])
+
     def test_native_removal_exposes_absence_without_reactivating_old_policy(self):
         self.domain.state['current'] = self.current(confirmed=True)
         previous = copy.deepcopy(self.domain.state)
