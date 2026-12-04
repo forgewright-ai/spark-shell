@@ -116,6 +116,9 @@ def prepare(tool, arguments, observed, receipt):
 
 
 def main(argv):
+    if argv == ['schemas']:   # every operation's input at once: a tools/list starts one python3, not one a tool
+        print(json.dumps({'schema': {tool: schema(tool) for tool in FIELDS}}))
+        return 0
     if len(argv) != 2 or argv[0] not in ('schema', 'check', 'call'):
         raise Refused('choose a fixed firewall contract operation')
     if argv[0] == 'schema':

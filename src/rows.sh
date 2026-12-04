@@ -428,10 +428,14 @@ tool_call_json() {   # tool_call_json TOOL VALUE [LINE] -> {"name", "arguments",
 tool_json() {   # tool_json NAME -> the tool as tools/list says it
     tool_spec "$1" || return 1
     provide_person_ok || _tq=''   # credentials are never offered to the model
-    _native_schema=null
-    case $_ts in vpn|firewall) _native_schema=$(python3 "$REPO/lib/${_ts}_contract.py" schema "$1") || return 1 ;; esac
-    _vpn_output='{}'; case $1 in vpn_prepare_*) _vpn_output=$(python3 "$REPO/lib/vpn_contract.py" output "$1") || return 1 ;; esac
-    jq -cn --argjson native "$_native_schema" --argjson vpn_output "$_vpn_output" --arg n "$1" --arg t "$_tt" --arg d "$_td" --arg p "$_tp" --arg k "$_tk" --arg q "$_tq" --arg w "$_tw" --arg h "$_th" --arg x "$_te" '
+    _natives=null
+    case $_ts in vpn|firewall)   # the contract's schemas once for a list of its tools, kept while the list is made
+        [ "${_natives_of:-}" = "$_ts" ] || { _natives_all=$(python3 "$REPO/lib/${_ts}_contract.py" schemas) || return 1; _natives_of=$_ts; }
+        _natives=$_natives_all ;;
+    esac
+    jq -cn --argjson natives "$_natives" --arg n "$1" --arg t "$_tt" --arg d "$_td" --arg p "$_tp" --arg k "$_tk" --arg q "$_tq" --arg w "$_tw" --arg h "$_th" --arg x "$_te" '
+        ($natives.schema[$n]?) as $native | ($natives.output[$n]? // {}) as $vpn_output |
+        if $natives != null and $native == null then empty else
         ($x | split(" ") | map(select(. != "") | split(":") | [(.[0] | rtrimstr("?")), .[1], (.[0] | endswith("?"))])) as $xs |   # name, kind, may be left out
         {name: $n, title: $t, description: $d,
          inputSchema: {type: "object",
@@ -470,7 +474,7 @@ tool_json() {   # tool_json NAME -> the tool as tools/list says it
          | if ($n | test("^(files_(rename|move|trash)|notes_trash)$")) then .inputSchema.properties.expected = {type:"string",pattern:"^[0-9a-f]{64}$",description:"File version from an undo receipt; refuse later changes"} else . end
          | if $n == "notes_restore" then .inputSchema.properties.item = {type:"string",minLength:1,maxLength:255,description:"Exact trash entry from an undo receipt"} else . end
          | if $n == "notes_append" then .inputSchema = {type:"object", properties:{name:{type:"string", minLength:1, maxLength:255, description:"Exact existing Markdown filename"}, text:{type:"string", minLength:1, maxLength:16384, contentMediaType:"text/plain", description:"Text to append; spaces and line breaks are preserved"}}, required:["name","text"], additionalProperties:false} else . end
-         | if $n == "notes_rename" then .inputSchema = {type:"object", properties:{name:{type:"string", minLength:1, maxLength:255, description:"Exact existing Markdown filename"}, to:{type:"string", minLength:1, maxLength:255, description:"the new title"}, expected:{type:"string", minLength:1, maxLength:255, description:"Require this current title when undoing a rename"}}, required:["name","to"], additionalProperties:false} else . end'
+         | if $n == "notes_rename" then .inputSchema = {type:"object", properties:{name:{type:"string", minLength:1, maxLength:255, description:"Exact existing Markdown filename"}, to:{type:"string", minLength:1, maxLength:255, description:"the new title"}, expected:{type:"string", minLength:1, maxLength:255, description:"Require this current title when undoing a rename"}}, required:["name","to"], additionalProperties:false} else . end end'
 }
 provide_tools() {   # provide_tools SECTION -> the section's tools as one JSON array; a person's step (p) to the dialog alone
     for _n in $PROVIDE_TOOLS; do tool_spec "$_n" && [ "$_ts" = "$1" ] && { provide_person_ok || case $_th in *p*) false ;; esac; } && tool_json "$_n"; done | jq -cs .
