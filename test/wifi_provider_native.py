@@ -53,7 +53,8 @@ def main():
             (net / device).symlink_to(Path("/sys/class/net") / device)
             targets = choices(provider)
             assert len(targets) == 2 and all(re.fullmatch(r"wifi:[0-9a-f]{32}:[0-9a-f]{64}", t) for t in targets), targets
-            original_socket = endpoint(targets[0].split(":")[1])
+            with patch.dict(os.environ, case.env, clear=True):   # the provider's runtime folder
+                original_socket = endpoint(targets[0].split(":")[1])
             # _native_call creates a separate authorized provider. The selected
             # lifetime must remain the original observer's, even after consent.
             with patch.dict(os.environ, case.env, clear=True):
@@ -73,7 +74,8 @@ def main():
             result = provider.call("wifi_forget", name=targets[0])
             assert result.get("isError") or result.get("error"), result
             assert choices(provider) == fresh, "stale pre-restart reference mutated the current profile"
-            restarted_socket = endpoint(fresh[0].split(":")[1])
+            with patch.dict(os.environ, case.env, clear=True):
+                restarted_socket = endpoint(fresh[0].split(":")[1])
         assert not original_socket.exists() and not restarted_socket.exists(), "provider cleanup left its observer socket"
         print("ok: native provider hotplug, terminal exact authorization, service restart, stale refusal and cleanup (simulated radio)")
     finally:
