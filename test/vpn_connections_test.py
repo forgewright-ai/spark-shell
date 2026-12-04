@@ -98,14 +98,6 @@ class Lifecycle(unittest.TestCase):
     def selected(self, index=0):
         return self.native.snapshot()[index]['id']
 
-    def test_wireguard_and_openvpn_connect_the_exact_duplicate_named_profile(self):
-        first, second = self.selected(0), self.selected(1)
-        self.assertEqual(self.native.connect(second)['status'], 'succeeded')
-        self.assertEqual(self.native.mutations[-1], (vpn.ROOT, 'ActivateConnection', ('/profile/1', '/', '/active/base')))
-        self.assertEqual(self.native.connect(first)['status'], 'succeeded')
-        self.assertEqual(self.native.mutations[-1], (vpn.ROOT, 'ActivateConnection', ('/profile/0', '/', '/')))
-        self.assertEqual(self.native.activations[0]['path'], '/active/base')
-
     def private_activation(self, extra_edit=False):
         from vpn_agent import Credentials
         entry = self.native.entries['/profile/1']
@@ -131,90 +123,10 @@ class Lifecycle(unittest.TestCase):
         grant.close()
         return result
 
-    def test_private_activation_accounts_only_for_its_delivered_native_secret_update(self):
-        result = self.private_activation()
-        self.assertEqual(result['status'], 'succeeded')
-        self.assertEqual(self.native.restore_connection(result['recovery'])['status'], 'succeeded')
-
     def test_an_extra_secret_edit_cannot_become_private_activation_recovery_state(self):
         with self.assertRaisesRegex(vpn.Refused, 'profile changed'):
             self.private_activation(extra_edit=True)
         self.assertEqual([call[1] for call in self.native.mutations], ['ActivateConnection'])
-
-    def test_private_reply_is_recoverable_after_interruption_and_provider_restart(self):
-        from vpn_connections import load
-        class Interrupted(BaseException):
-            pass
-        wait = self.native.wait_connected
-        def interrupted(*args, **kwargs):
-            wait(*args, **kwargs)
-            raise Interrupted()
-        with patch.object(self.native, 'wait_connected', interrupted), self.assertRaises(Interrupted):
-            self.private_activation()
-        file = next(vpn.receipts().glob('*.json'))
-        token = 'vpn-connection:' + file.stem
-        record = load(vpn.receipts(), token)
-        self.assertEqual(record['phase'], 'connecting')
-        self.assertTrue(record['credential_reply'])
-        self.assertNotIn('synthetic-private-password', file.read_text())
-        self.native.observer.close()
-        self.native.observer = vpn.Lifetime(self.native, 'd'*32)
-        self.addCleanup(self.native.observer.close)
-        self.assertTrue(self.native.connection_recovery_available(record))
-        # Neither missing delivery evidence nor an additional secret-only edit
-        # can explain the authenticated activation's second native revision.
-        for changed in (False, True):
-            uncertain = dict(record)
-            if changed:
-                self.native.entries['/profile/1']['version'] += 1
-            else:
-                uncertain.pop('credential_reply')
-            self.assertFalse(self.native.connection_recovery_available(uncertain))
-            if changed:
-                self.native.entries['/profile/1']['version'] -= 1
-        self.assertEqual(self.native.restore_connection(token)['status'], 'succeeded')
-        self.assertEqual([call[1] for call in self.native.mutations], ['ActivateConnection', 'DeactivateConnection'])
-
-    def test_a_credential_grant_for_another_profile_refuses_before_native_dispatch(self):
-        from vpn_agent import Credentials
-        self.native.entries['/profile/1']['settings']['vpn']['data']['password-flags'] = '2'
-        grant = Credentials(self.native, self.selected(1), {'password': 'synthetic-private-password', 'certificate_password': ''})
-        with self.assertRaisesRegex(vpn.Refused, 'credential target'):
-            self.native.connect(self.selected(0), credentials=grant)
-        self.assertFalse(grant.armed)
-        self.assertEqual(self.native.mutations, [])
-
-    def test_rejected_private_authentication_can_recover_its_pending_activation(self):
-        from vpn_connections import load
-        def reject(activation):
-            self.native.activations[-1]['state'] = 1
-            raise vpn.Refused('authentication rejected', 'unconfirmed')
-        with patch.object(self.native, 'ip_configuration', reject), self.assertRaises(vpn.Refused) as caught:
-            self.private_activation()
-        token = caught.exception.recovery
-        record = load(vpn.receipts(), token)
-        self.assertTrue(record['credential_reply'])
-        self.assertTrue(self.native.connection_recovery_available(record))
-        self.assertEqual(self.native.restore_connection(token)['status'], 'succeeded')
-        self.assertEqual(self.native.activations,
-            [{'path': '/active/base', 'profile': '/profile/base', 'state': 2, 'devices': ['/device/base']}])
-
-    def test_disconnection_leaves_a_later_activation_of_the_same_profile_alone(self):
-        self.native.connect(self.selected())
-        selected = self.selected()
-        self.native.replace_after_disconnect = True
-        result = self.native.disconnect(selected)
-        self.assertEqual(result['status'], 'partial')
-        self.assertEqual(self.native.activations[-1]['path'], '/active/replacement')
-        self.assertEqual(self.native.mutations[-1], (vpn.ROOT, 'DeactivateConnection', ('/active/vpn1',)))
-
-    def test_disconnection_and_repeated_disconnection_use_observed_state(self):
-        self.native.connect(self.selected())
-        self.assertEqual(self.native.disconnect(self.selected())['status'], 'succeeded')
-        count = len(self.native.mutations)
-        self.assertEqual(self.native.disconnect(self.selected())['status'], 'succeeded')
-        self.assertEqual(len(self.native.mutations), count)
-        self.assertEqual([a['path'] for a in self.native.activations], ['/active/base'])
 
     def test_remove_refuses_active_profiles_and_never_removes_an_equal_name(self):
         self.native.connect(self.selected())
@@ -267,58 +179,6 @@ class Lifecycle(unittest.TestCase):
             self.native.disconnect(self.selected())
         self.assertEqual(self.native.mutations, [])
 
-    def test_wireguard_never_takes_an_existing_native_interface(self):
-        self.native.devices['/device/other'] = 'arc-vpn0'
-        with self.assertRaisesRegex(vpn.Refused, 'already exists'):
-            self.native.connect(self.selected())
-        self.assertEqual(self.native.mutations, [])
-
-    def test_openvpn_waits_for_native_tunnel_cleanup_without_reusing_it(self):
-        self.native.entries['/profile/1']['settings']['vpn']['data']['dev'] = 'arc-ovpn'
-        self.native.devices['/device/closing'] = 'arc-ovpn'
-        call, reads = self.native.call, []
-        def cleanup(path, interface, method, *args):
-            if method == 'GetDevices':
-                reads.append(method)
-                if len(reads) == 3:
-                    self.native.devices.pop('/device/closing')
-            return call(path, interface, method, *args)
-        with patch.object(self.native, 'call', side_effect=cleanup):
-            result = self.native.connect(self.selected(1))
-        self.assertEqual(result['status'], 'succeeded')
-        self.assertGreaterEqual(len(reads), 3)
-        self.assertEqual(len(self.native.mutations), 1)
-
-    def test_openvpn_preserves_an_occupied_interface_at_the_deadline(self):
-        self.native.entries['/profile/1']['settings']['vpn']['data']['dev'] = 'arc-ovpn'
-        self.native.devices['/device/external'] = 'arc-ovpn'
-        selected = self.selected(1)
-        self.native.deadline = time.monotonic() + .05
-        with self.assertRaises(vpn.Refused):
-            self.native.connect(selected)
-        self.assertEqual(self.native.mutations, [])
-        self.assertEqual(self.native.devices['/device/external'], 'arc-ovpn')
-
-    def test_disappearing_interface_readback_retries_only_after_confirmed_removal(self):
-        self.native.entries['/profile/1']['settings']['vpn']['data']['dev'] = 'arc-ovpn'
-        call = self.native.call
-        for disappear in (False, True):
-            with self.subTest(disappear=disappear):
-                self.native.devices['/device/closing'] = 'arc-ovpn'
-                def unavailable(path, interface, method, *args):
-                    if method == 'Get' and path == '/device/closing':
-                        if disappear:
-                            self.native.devices.pop(path)
-                        raise vpn.Refused('native interface unavailable', 'unconfirmed')
-                    return call(path, interface, method, *args)
-                with patch.object(self.native, 'call', side_effect=unavailable):
-                    if disappear:
-                        self.assertEqual(self.native.connect(self.selected(1))['status'], 'succeeded')
-                    else:
-                        with self.assertRaises(vpn.Refused):
-                            self.native.connect(self.selected(1))
-                        self.assertEqual(self.native.mutations, [])
-
     def test_profile_edit_during_base_revalidation_refuses_before_activation(self):
         base_connection = self.native.base_connection
         count = [0]
@@ -356,25 +216,6 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(record['phase'], 'pending')
         self.assertEqual(len(self.native.entries), 3)
 
-    def test_activation_waits_for_delayed_native_ip_property_readback(self):
-        readback = self.native.ip_configuration
-        count = [0]
-        def delayed(path):
-            count[0] += 1
-            return {} if count[0] < 3 else readback(path)
-        with patch.object(self.native, 'ip_configuration', side_effect=delayed):
-            result = self.native.connect(self.selected())
-        self.assertEqual(result['status'], 'succeeded')
-        self.assertEqual(count[0], 3)
-
-    def test_connect_recovery_ends_only_its_original_activation_and_is_idempotent(self):
-        result = self.native.connect(self.selected())
-        self.assertEqual(self.native.restore_connection(result['recovery'])['status'], 'succeeded')
-        count = len(self.native.mutations)
-        self.assertEqual(self.native.restore_connection(result['recovery'])['status'], 'succeeded')
-        self.assertEqual(len(self.native.mutations), count)
-        self.assertEqual([a['path'] for a in self.native.activations], ['/active/base'])
-
     def test_connect_recovery_preserves_reactivation_and_concurrent_profile_changes(self):
         result = self.native.connect(self.selected())
         self.native.entries['/profile/0']['version'] += 1
@@ -384,13 +225,6 @@ class Lifecycle(unittest.TestCase):
         self.native.activations[-1]['path'] = '/active/replacement'
         self.assertEqual(self.native.restore_connection(result['recovery'])['status'], 'partial')
         self.assertEqual(self.native.activations[-1]['path'], '/active/replacement')
-
-    def test_connect_recovery_after_provider_restart_keeps_native_target_binding(self):
-        result = self.native.connect(self.selected())
-        self.native.observer.close()
-        self.native.observer = vpn.Lifetime(self.native, 'd' * 32)
-        self.addCleanup(self.native.observer.close)
-        self.assertEqual(self.native.restore_connection(result['recovery'])['status'], 'succeeded')
 
     def test_unacknowledged_activation_is_never_adopted_by_profile_name_or_uuid(self):
         call = self.native.call
@@ -423,32 +257,6 @@ class Lifecycle(unittest.TestCase):
         count = len(self.native.mutations)
         with self.assertRaises(vpn.Refused):
             self.native.restore_connection(caught.exception.recovery)
-        self.assertEqual(len(self.native.mutations), count)
-
-    def test_interrupted_connect_recovery_verifies_the_original_activation_absence(self):
-        result = self.native.connect(self.selected())
-        call = self.native.call
-        def lost_reply(path, interface, method, *args):
-            value = call(path, interface, method, *args)
-            if method == 'DeactivateConnection':
-                raise vpn.Refused('reply lost', 'unconfirmed')
-            return value
-        with patch.object(self.native, 'call', side_effect=lost_reply), self.assertRaises(vpn.Refused) as caught:
-            self.native.restore_connection(result['recovery'])
-        self.assertEqual(caught.exception.status, 'unconfirmed')
-        count = len(self.native.mutations)
-        self.assertEqual(self.native.restore_connection(result['recovery'])['status'], 'succeeded')
-        self.assertEqual(len(self.native.mutations), count)
-
-    def test_receipt_cannot_redirect_its_saved_activation_path(self):
-        result = self.native.connect(self.selected())
-        path = vpn.receipts()/(result['recovery'].split(':')[1] + '.json')
-        record = json.loads(path.read_text())
-        record['activation'] = '/active/base'
-        path.write_text(json.dumps(record))
-        count = len(self.native.mutations)
-        with self.assertRaises(vpn.Refused):
-            self.native.restore_connection(result['recovery'])
         self.assertEqual(len(self.native.mutations), count)
 
     def tamper(self, token, change):
@@ -573,16 +381,6 @@ class Lifecycle(unittest.TestCase):
         self.native.connect(self.selected(index))
         return self.native.disconnect(self.selected(index))['recovery']
 
-    def test_disconnect_recovery_reconnects_the_original_profile_and_base(self):
-        for index in (0, 1):
-            token = self.disconnected(index)
-            self.assertEqual(self.native.restore_connection(token)['status'], 'succeeded')
-            self.assertEqual(self.native.mutations[-1], (vpn.ROOT, 'ActivateConnection',
-                ('/profile/' + str(index), '/', '/' if index == 0 else '/active/base')))
-            count = len(self.native.mutations)
-            self.assertEqual(self.native.restore_connection(token)['status'], 'succeeded')
-            self.assertEqual(len(self.native.mutations), count)
-
     def test_disconnect_recovery_preserves_external_profile_changes(self):
         token = self.disconnected()
         self.native.entries['/profile/0']['version'] += 1
@@ -614,49 +412,12 @@ class Lifecycle(unittest.TestCase):
                 self.assertEqual(len(self.native.mutations), count)
                 self.native.disconnect(self.selected(1))
 
-    def test_disconnect_recovery_never_replaces_a_later_activation(self):
-        token = self.disconnected()
-        self.native.connect(self.selected())
-        count = len(self.native.mutations)
-        with self.assertRaises(vpn.Refused):
-            self.native.restore_connection(token)
-        self.assertEqual(len(self.native.mutations), count)
-        self.assertEqual(self.native.activations[-1]['path'], '/active/vpn2')
-
     def test_disconnect_recovery_refuses_base_device_replacement(self):
         token = self.disconnected()
         self.native.emit('DeviceRemoved', '/device/base')
         count = len(self.native.mutations)
         with self.assertRaises(vpn.Refused):
             self.native.restore_connection(token)
-        self.assertEqual(len(self.native.mutations), count)
-
-    def test_disconnect_recovery_after_restart_uses_original_native_objects(self):
-        token = self.disconnected(1)
-        self.native.observer.close()
-        self.native.observer = vpn.Lifetime(self.native, 'd' * 32)
-        self.addCleanup(self.native.observer.close)
-        self.assertEqual(self.native.restore_connection(token)['status'], 'succeeded')
-
-    def test_interrupted_reconnect_resumes_readback_without_replaying_activation(self):
-        token = self.disconnected()
-        with patch.object(self.native, 'wait_connected', side_effect=vpn.Refused('readback interrupted', 'unconfirmed')):
-            with self.assertRaises(vpn.Refused):
-                self.native.restore_connection(token)
-        count = len(self.native.mutations)
-        self.assertEqual(self.native.restore_connection(token)['status'], 'succeeded')
-        self.assertEqual(len(self.native.mutations), count)
-
-    def test_interrupted_reconnect_readback_can_resume_after_observer_restart(self):
-        token = self.disconnected()
-        with patch.object(self.native, 'ip_configuration', side_effect=vpn.Refused('readback interrupted', 'unconfirmed')):
-            with self.assertRaises(vpn.Refused):
-                self.native.restore_connection(token)
-        count = len(self.native.mutations)
-        self.native.observer.close()
-        self.native.observer = vpn.Lifetime(self.native, 'd' * 32)
-        self.addCleanup(self.native.observer.close)
-        self.assertEqual(self.native.restore_connection(token)['status'], 'succeeded')
         self.assertEqual(len(self.native.mutations), count)
 
     def test_lost_reconnect_reply_never_adopts_or_retries_an_activation(self):
@@ -671,18 +432,6 @@ class Lifecycle(unittest.TestCase):
             self.native.restore_connection(token)
         count = len(self.native.mutations)
         with self.assertRaisesRegex(vpn.Refused, 'not acknowledged'):
-            self.native.restore_connection(token)
-        self.assertEqual(len(self.native.mutations), count)
-
-    def test_reconnect_refuses_an_interface_appearing_during_preparation(self):
-        token = self.disconnected()
-        from vpn_connections import save
-        def appeared(folder, name, record):
-            save(folder, name, record)
-            if record['phase'] == 'reconnecting':
-                self.native.devices['/device/external'] = 'arc-vpn0'
-        count = len(self.native.mutations)
-        with patch('vpn_connections.save', side_effect=appeared), self.assertRaisesRegex(vpn.Refused, 'already exists'):
             self.native.restore_connection(token)
         self.assertEqual(len(self.native.mutations), count)
 

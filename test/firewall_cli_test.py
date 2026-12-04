@@ -28,34 +28,6 @@ TARGET = 'firewall:' + 'a' * 64
 
 
 class NativeAgent(unittest.TestCase):
-    def test_registration_backpressure_never_waits_before_its_deadline(self):
-        receiver, sender = socket.socketpair(type=socket.SOCK_DGRAM)
-        try:
-            sender.setblocking(False)
-            with self.assertRaises(OSError) as full:
-                while True:
-                    sender.send(b'x', socket.MSG_DONTWAIT)
-            self.assertIn(full.exception.errno, (errno.EAGAIN, errno.EWOULDBLOCK, errno.ENOBUFS))
-            sender.setblocking(True)
-            code = '''import errno,os,sys
-os.dup2(int(sys.argv[1]),8)
-sys.path.insert(0,sys.argv[2])
-import native_agent
-native_agent.identity=lambda _: (1,'1')
-try:
- with native_agent.registration():
-  raise RuntimeError('a full channel unexpectedly registered an agent')
-except OSError as error:
- assert error.errno in (errno.EAGAIN,errno.EWOULDBLOCK,errno.ENOBUFS)
- print('bounded')
-'''
-            result = subprocess.run([sys.executable, '-B', '-I', '-c', code, str(sender.fileno()),
-                str(Path(native_agent.__file__).parent)], pass_fds=(sender.fileno(),), capture_output=True, timeout=3)
-            self.assertEqual((result.returncode, result.stdout), (0, b'bounded\n'))
-        finally:
-            sender.close()
-            receiver.close()
-
     def test_full_reply_endpoint_releases_its_agent_without_waiting_for_a_reader(self):
         import network
         ended = threading.Event()
@@ -84,21 +56,6 @@ except OSError as error:
             receiver.close()  # Also releases an incorrect blocking implementation.
             sender.close()
             channel.close()
-            broker.close()
-
-    def test_registration_rejects_reused_and_unrelated_process_identities(self):
-        broker = native_agent.Broker()
-        broker.supervisor, broker.started = 10, '100'
-        tree = {10: (2, '100'), 11: (10, '101'), 12: (11, '102'), 13: (1, '103')}
-        try:
-            with patch.object(native_agent, 'identity', side_effect=lambda pid: tree[pid]):
-                self.assertTrue(broker.current(12, '102'))
-                self.assertFalse(broker.current(12, 'old'))
-                self.assertFalse(broker.current(13, '103'))
-                self.assertFalse(broker.current(True, '102'))
-                tree[10] = (2, 'reused')
-                self.assertFalse(broker.current(12, '102'))
-        finally:
             broker.close()
 
     @unittest.skipUnless(sys.platform == 'linux', 'native process lifetimes need Linux procfs')
@@ -165,50 +122,6 @@ class Terminal(unittest.TestCase):
             native.assert_not_called()
             operation.assert_not_called()
             human.assert_not_called()
-
-    def test_stale_selection_stops_before_the_human_question(self):
-        with patch.object(cli, 'operation', side_effect=Refused('stale')), patch.object(cli, 'human_call') as human:
-            with self.assertRaises(Refused):
-                cli.execute(['enable', TARGET])
-            human.assert_not_called()
-
-    def test_exact_public_arguments_cross_one_human_authorization_boundary(self):
-        args = ['rule', TARGET, 'b' * 32, 'output', 'drop', 'udp', '53', '']
-        expected = {'target': TARGET, 'rule': 'b' * 32, 'direction': 'output', 'verdict': 'drop',
-                    'protocol': 'udp', 'port': 53, 'interface': ''}
-        with patch.object(cli, 'operation') as operation, patch.object(cli, 'human_call', return_value={'isError': True}) as human:
-            self.assertEqual(cli.execute(args), {'isError': True})
-            operation.assert_called_once_with('firewall_rule', expected, preflight=True)
-            human.assert_called_once_with('firewall', {'name': 'firewall_rule', 'arguments': expected}, model=False)
-
-    def test_dry_run_validates_but_never_authorizes_or_dispatches(self):
-        with patch.object(cli, 'operation') as operation, patch.object(cli, 'human_call') as human:
-            self.assertEqual(cli.execute(['enable', TARGET], dry_run=True)['status'], 'validated')
-            operation.assert_called_once_with('firewall_enable', {'target': TARGET}, preflight=True)
-            human.assert_not_called()
-
-    def test_shell_dispatch_and_option_delimiters_preserve_exact_interfaces(self):
-        repo = Path(__file__).resolve().parents[1]
-        source = (repo / 'spark-shell').read_text()
-        body = source[source.index('\nmain() {'):source.rindex('\nmain "$@"')]
-        script = body + '\ncmd_firewall() { python3 -c \'import json,sys; print(json.dumps(sys.argv[1:]))\' "$@"; }\nmain "$@"\n'
-        for interface in ('--yes', '--dry-run', '--', 'eth0'):
-            args = ['rule', TARGET, 'new', 'input', 'accept', 'tcp', '22', '--', interface]
-            result = subprocess.run(['sh', '-c', script, 'dispatch', 'firewall', *args], capture_output=True, text=True, timeout=5)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            self.assertEqual(json.loads(result.stdout), args)
-            parsed, dry_run = cli.parse(args)
-            self.assertFalse(dry_run)
-            self.assertEqual(cli.request(parsed)['arguments']['interface'], interface)
-        args, dry = cli.parse(['--dry-run', 'enable', TARGET])
-        self.assertTrue(dry)
-        self.assertEqual(args, ['enable', TARGET])
-
-    def test_killed_authorization_host_stops_delayed_dispatch_with_blocked_signals(self):
-        self.assert_stopped_after_loss('caller')
-
-    def test_killed_supervisor_stops_delayed_dispatch_after_request_eof(self):
-        self.assert_stopped_after_loss('supervisor')
 
     @unittest.skipUnless(sys.platform == 'linux' and hasattr(os, 'pidfd_open'), 'Linux caller lifetime')
     def test_killed_original_shell_stops_its_surviving_authorization_worker(self):

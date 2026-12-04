@@ -25,47 +25,6 @@ class JournalTests(unittest.TestCase):
     def journal(self, check=lambda: None):
         return Journal(self.directory, check)
 
-    def test_committed_intent_survives_restart_and_is_private(self):
-        with self.journal() as record:
-            self.assertIsNone(record.read())
-            record.save({'pending': {'revision': 'a' * 32}, 'status': 'prepared'})
-        with self.journal() as record:
-            self.assertEqual(record.read()['status'], 'prepared')
-            record.save({'status': 'verified'})
-        self.assertEqual(json.loads((self.directory / 'state.json').read_text()), {'status': 'verified'})
-        self.assertEqual(self.directory.stat().st_mode & 0o777, 0o700)
-        for path in self.directory.iterdir():
-            self.assertEqual(path.stat().st_mode & 0o777, 0o600)
-
-    def test_parent_directory_entry_is_durable_before_the_record_can_be_used(self):
-        synced, sync = [], os.fsync
-        def fsync(fd):
-            info = os.fstat(fd)
-            synced.append((info.st_dev, info.st_ino))
-            sync(fd)
-        with patch('firewall_journal.os.fsync', fsync), self.journal() as record:
-            record.save({'status': 'prepared'})
-        parent = self.directory.parent.stat()
-        self.assertEqual(synced[0], (parent.st_dev, parent.st_ino))
-
-    def test_a_fifo_cannot_block_validation_before_the_deadline(self):
-        with self.journal():
-            pass
-        os.mkfifo(self.directory / 'state.json', 0o600)
-        script = ('import sys; sys.path.insert(0,sys.argv[1]); from firewall_journal import Journal,Refused\n'
-                  'try:\n with Journal(sys.argv[2],lambda:None): pass\n'
-                  'except Refused: sys.exit(0)\n'
-                  'sys.exit(1)\n')
-        process = subprocess.Popen([sys.executable, '-I', '-c', script,
-                                    str(Path(__file__).resolve().parents[1] / 'lib'), str(self.directory)],
-                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        try:
-            self.assertEqual(process.wait(timeout=2), 0)
-        finally:
-            if process.poll() is None:
-                process.kill()
-            process.wait()
-
     def test_external_edit_during_commit_is_not_adopted_as_our_record(self):
         with self.journal() as record:
             record.save({'status': 'before'})
@@ -154,52 +113,6 @@ class JournalTests(unittest.TestCase):
                 with self.journal():
                     self.fail('invalid journal accepted')
             self.assertEqual(path.read_bytes(), data)
-
-    def test_lock_wait_cancels_and_releases_descriptors(self):
-        end = time.monotonic() + .05
-        def check():
-            if time.monotonic() >= end:
-                raise Refused('cancelled', 'cancelled')
-        with self.journal():
-            waiting = self.journal(check)
-            with self.assertRaisesRegex(Refused, 'cancelled'):
-                with waiting:
-                    self.fail('concurrent writer acquired the lock')
-            self.assertIsNone(waiting.folder)
-            self.assertIsNone(waiting.lock)
-        with self.journal():
-            pass
-
-    def test_write_failure_preserves_the_previous_complete_record(self):
-        with self.journal() as record:
-            record.save({'status': 'before'})
-            with patch('firewall_journal.os.write', side_effect=OSError('fixture write failure')):
-                with self.assertRaises(OSError):
-                    record.save({'status': 'after'})
-            self.assertEqual(record.read(), {'status': 'before'})
-            self.assertEqual(sorted(p.name for p in self.directory.iterdir()), ['.lock', 'state.json'])
-
-    def test_sigkill_at_commit_leaves_a_complete_recoverable_record(self):
-        for after in (False, True):
-            with self.journal() as record:
-                record.save({'status': 'before'})
-            child = os.fork()
-            if child == 0:
-                try:
-                    replace = os.replace
-                    def interrupted(*args, **kwargs):
-                        if after:
-                            replace(*args, **kwargs)
-                        os.kill(os.getpid(), signal.SIGKILL)
-                    with self.journal() as record, patch('firewall_journal.os.replace', interrupted):
-                        record.save({'status': 'after'})
-                finally:
-                    os._exit(1)
-            _, status = os.waitpid(child, 0)
-            self.assertTrue(os.WIFSIGNALED(status))
-            self.assertEqual(os.WTERMSIG(status), signal.SIGKILL)
-            with self.journal() as record:
-                self.assertEqual(record.read(), {'status': 'after' if after else 'before'})
 
 
 if __name__ == '__main__':

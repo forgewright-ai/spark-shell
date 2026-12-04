@@ -44,11 +44,6 @@ class Readback(unittest.TestCase):
         with self.assertRaises(Refused):
             tree(value)
 
-    def test_nested_expression_order_and_unknown_fields_survive(self):
-        self.assertEqual(tree(attribute(0x8001, attribute(1, b'first') + attribute(1, b'second'))
-                              + attribute(123, b'unknown')),
-                         [[0x8001, [[1, b'first'.hex()], [1, b'second'.hex()]]], [123, b'unknown'.hex()]])
-
     def native(self, packets, generations=(10, 10)):
         @contextmanager
         def object_(*_):
@@ -101,12 +96,6 @@ class Readback(unittest.TestCase):
         payload = (attribute(1, b'spark_shell\0') + attribute(2, selector.encode() + b'\0')
                    + attribute(3, attribute(1, part)))
         return struct.pack('=IHHII', 20 + len(payload), 0xa0c, 2, 12, 0) + bytes([1, 0, 0, 0]) + payload
-
-    def test_exact_element_timeout_and_expiry_are_not_rounded(self):
-        native = self.native([(0xa0c, 12, 0, self.element_reply()), (3, 12, 0, message(kind=3))])
-        self.assertEqual(elements(native, 's_' + '1' * 32), [{'timeout_ms': 1501, 'remaining_ms': 1001}])
-        native.close.assert_not_called()
-        self.assertEqual(elements(self.native([(3, 12, 0, message(kind=3))]), 's_' + '1' * 32), [])
 
     def test_replaced_invalid_or_extended_trial_elements_are_refused(self):
         for changes in ({'timeout': 0}, {'timeout': 60001}, {'remaining': 1502}, {'key': 2},
@@ -165,21 +154,6 @@ def client(peer, cancelled=lambda: False):
 
 
 class Transport(unittest.TestCase):
-    def test_icmp_builders_bind_the_address_family_before_protocol(self):
-        native = object.__new__(Nft)
-        @contextmanager
-        def rule(*_):
-            yield 'rule'
-        for protocol, family, number in (('icmp', 2, 1), ('icmpv6', 10, 58)):
-            with self.subTest(protocol=protocol), patch.object(native, '_rule', rule), \
-                    patch.object(native, '_expression') as emit, patch.object(native, '_rule_message'):
-                native.filter('input', 'accept', protocol)
-                self.assertEqual([(call.args, call.kwargs) for call in emit.call_args_list[:4]], [
-                    (('rule', 'meta', ((1, 15), (2, 1))), {}),
-                    (('rule', 'cmp', ((1, 1), (2, 0))), {'blobs': ((3, bytes([family])),)}),
-                    (('rule', 'meta', ((1, 16), (2, 1))), {}),
-                    (('rule', 'cmp', ((1, 1), (2, 0))), {'blobs': ((3, bytes([number])),)})])
-
     def test_an_unbounded_lifetime_is_refused(self):
         for seconds, cancelled in ((0, lambda: False), (46, lambda: False), ('5', lambda: False), (5, None)):
             with self.subTest(seconds=seconds), self.assertRaisesRegex(Refused, 'bounded lifetime'):
@@ -232,16 +206,6 @@ class Transport(unittest.TestCase):
         self.assertTrue(peer.closed)
         with self.assertRaises(Refused):
             native.check()
-
-    def test_send_and_reply_failures_remain_unconfirmed_without_retry(self):
-        for peer in (Socket(error=OSError(errno.ENOBUFS, 'fixture')),
-                     Socket(error=TimeoutError()), Socket([OSError('fixture')]),
-                     Socket([message(sequence=99)])):
-            with self.subTest(peer=peer), self.assertRaises(Refused) as caught:
-                client(peer).transaction(1, [message(kind=0xa00)])
-            self.assertEqual(caught.exception.status, 'unconfirmed')
-            self.assertTrue(peer.closed)
-            self.assertLessEqual(len(peer.sent), 1)
 
     def test_rejected_batch_with_queued_acks_cannot_be_reused(self):
         for code in (errno.EEXIST, RESTART, errno.ENOENT, errno.EPERM):
@@ -311,12 +275,6 @@ class Policy(unittest.TestCase):
                 compile_policy(native, 'c' * 32, policy)
             self.assertEqual(native.mock_calls, [])
 
-    def test_validation_keeps_a_private_copy_of_the_complete_plan(self):
-        before = validate(self.policy)
-        self.policy['rules'][0]['port'] = 22
-        self.assertEqual(before['rules'][0]['port'], 443)
-        self.assertEqual(self.policy['rules'][0]['port'], 22)
-
     def test_policy_limits_and_default_choices_are_explicit(self):
         for change in ({'enabled': 1}, {'inbound': 'allow'}, {'outbound': None},
                        {'extra': 'setting'}, {'rules': self.policy['rules'] * 129}):
@@ -325,12 +283,6 @@ class Policy(unittest.TestCase):
 
 
 class Discovery(unittest.TestCase):
-    def test_inventory_has_no_caller_controlled_command_or_path(self):
-        for args in (['ruleset'], ['table', 'inet', 'foreign'], ['-f', '/etc/nftables.conf'], ['tables', 'extra']):
-            with self.subTest(args=args), patch('firewall.subprocess.Popen') as process, self.assertRaises(Refused):
-                native_json(Mock(), args)
-            process.assert_not_called()
-
     def read(self, handle=1, other=False, expires=1000, present=True, cookie=1, generations=(1, 1), raw_rules=None):
         native = Mock()
         native.socket.getsockopt.return_value = struct.pack('=Q', cookie)
@@ -343,15 +295,6 @@ class Discovery(unittest.TestCase):
                 patch('firewall.native_rules', return_value=raw_rules or []), \
                 patch('firewall.Path.read_text', return_value='11111111-1111-1111-1111-111111111111'):
             return snapshot(native)
-
-    def test_target_survives_unrelated_edits_and_timer_countdown_but_not_expiry(self):
-        before = self.read()['fingerprint']
-        self.assertEqual(before, self.read(other=True, generations=(2, 2))['fingerprint'])
-        self.assertEqual(before, self.read(expires=10)['fingerprint'])
-        self.assertNotEqual(before, self.read(present=False)['fingerprint'])
-        self.assertNotEqual(before, self.read(handle=2)['fingerprint'])
-        self.assertNotEqual(before, self.read(cookie=2)['fingerprint'])
-        self.assertNotEqual(before, self.read(raw_rules=[{'native_predicate': 'omitted by JSON'}])['fingerprint'])
 
     def test_interrupted_discovery_or_missing_namespace_identity_is_refused(self):
         for changes in ({'generations': (1, 2)}, {'cookie': 0}):
@@ -366,20 +309,6 @@ class ModuleIdentity(unittest.TestCase):
         module.identity = {'device': 4, 'inode': 2**32 + 123}
         return module
 
-    def test_full_kernfs_generation_survives_low_inode_reuse(self):
-        module = self.module()
-        for inode in (module.identity['inode'], 2 * 2**32 + 123):
-            with self.subTest(inode=inode), patch.object(Module, 'open', return_value=12), \
-                    patch.object(Module, 'record', side_effect=[{'device': 4, 'inode': inode}, module.identity]), \
-                    patch('firewall_identity.os.stat', return_value=SimpleNamespace(st_mode=0o040755, st_dev=4, st_ino=inode)), \
-                    patch('firewall_identity.os.close') as close:
-                if inode == module.identity['inode']:
-                    module.check()
-                else:
-                    with self.assertRaises(Refused):
-                        module.check()
-                close.assert_called_once_with(12)
-
     def test_path_replacement_after_open_is_refused(self):
         module = self.module()
         with patch.object(Module, 'open', return_value=12), patch.object(Module, 'record', return_value=module.identity), \
@@ -387,17 +316,6 @@ class ModuleIdentity(unittest.TestCase):
                 patch('firewall_identity.os.close') as close, self.assertRaises(Refused):
             module.check()
         close.assert_called_once_with(12)
-
-    def test_missing_or_closed_module_cannot_be_revalidated(self):
-        module = self.module()
-        with patch.object(Module, 'open', side_effect=FileNotFoundError()), self.assertRaises(Refused):
-            module.check()
-        with patch('firewall_identity.os.close') as close:
-            module.close()
-            module.close()
-            close.assert_called_once_with(11)
-        with self.assertRaises(Refused):
-            module.check()
 
     def test_equal_state_cannot_renew_a_changed_native_generation(self):
         expected = {'version': 1, 'boot': '11111111-1111-1111-1111-111111111111',

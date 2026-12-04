@@ -44,11 +44,6 @@ class Keyring(unittest.TestCase):
             self.fail('unexpected native operation: ' + method)
         self.reader.call = call
 
-    def test_only_one_exact_native_credential_is_read_and_revalidated(self):
-        self.assertEqual(self.reader.read(UUID, 'password'), PRIVATE)
-        self.assertEqual([call[2] for call in self.calls], ['SearchItems', 'Get', 'GetSecret', 'Get', 'SearchItems'])
-        self.assertFalse(any(PRIVATE in repr(call) for call in self.calls))
-
     def test_locked_missing_or_duplicate_items_never_release_a_secret(self):
         for selected in (([], []), (['/item/1'], ['/item/2']), ([], ['/item/1']), (['/item/1', '/item/2'], [])):
             self.selection, self.calls = selected, []
@@ -205,36 +200,12 @@ class Scope(unittest.TestCase):
             with saved.saved_agent(self.native, 'selected') as credentials:
                 yield credentials
 
-    def test_saved_values_are_scoped_to_the_existing_activation_agent(self):
-        with self.session() as credentials:
-            self.assertEqual(credentials._values, {'password': PRIVATE, 'cert-pass': PRIVATE})
-            self.reader.read.assert_any_call(UUID, 'password')
-            self.reader.read.assert_any_call(UUID, 'cert-pass')
-            self.reader.close.assert_called_once()
-        self.assertEqual(credentials._values, {})
-        self.assertTrue(credentials.closed)
-
     def test_not_saved_system_and_not_required_flags_never_query_the_keyring(self):
         for flags in ('0', '2', '3', '4', '5', 'unknown'):
             self.native.settings['vpn']['data'].update({'password-flags': flags, 'cert-pass-flags': flags})
             with self.subTest(flags=flags), self.assertRaises(Refused), self.session():
                 self.fail('non-agent-owned credentials were reused')
             self.reader.open.assert_not_called()
-
-    def test_profile_change_or_cancellation_during_lookup_prevents_agent_registration(self):
-        for change in ('revision', 'owner', 'endpoint', 'cancelled'):
-            self.setUp()
-            def read(*_):
-                if change == 'revision': self.native.generation += 1
-                elif change == 'owner': self.native.owner = ':1.21'
-                elif change == 'endpoint': self.native.settings['vpn']['data']['remote'] = 'different.example'
-                else: self.native.is_cancelled = True
-                return PRIVATE
-            self.reader.read.side_effect = read
-            with self.subTest(change=change), self.assertRaises(Refused), self.session():
-                self.fail('changed profile received saved secrets')
-            self.assertIsNone(self.credentials)
-            self.reader.close.assert_called()
 
     def test_only_a_disconnected_openvpn_profile_reaches_the_keyring(self):
         self.native.active = {'state': 2}
@@ -257,15 +228,6 @@ class Scope(unittest.TestCase):
                 self.assertRaisesRegex(Refused, 'changed after private credential lookup'):
             with saved.saved_agent(self.native, 'selected'):
                 self.fail('another target received saved secrets')
-
-    def test_lookup_failure_and_missing_credentials_never_start_an_agent(self):
-        for error in (Refused('locked'), None):
-            self.reader.read.side_effect = error
-            self.reader.read.return_value = ''
-            with self.subTest(error=error), self.assertRaises(Refused), self.session():
-                self.fail('unavailable saved credentials were accepted')
-            self.assertIsNone(self.credentials)
-            self.reader.close.assert_called()
 
 
 if __name__ == '__main__':

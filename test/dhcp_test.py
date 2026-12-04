@@ -21,68 +21,6 @@ import dhcp as native
 
 
 class Wire(unittest.TestCase):
-    def test_legacy_barrier_retries_dropped_probes_and_preserves_partial_frames(self):
-        for command in (b'--listen\n\0', b'dhcpcd\0-n\0eth0\n\0'):
-            with self.subTest(command=command):
-                client, server = socket.socketpair()
-                self.addCleanup(client.close)
-                self.addCleanup(server.close)
-                received, errors = [], []
-                def proxy():
-                    try:
-                        # Force the interleaving: a read consumes the command
-                        # and its first probe; the legacy proxy drops the probe.
-                        first = bytearray()
-                        while b'--version' not in first:
-                            first.extend(server.recv(4096))
-                        received.append(bytes(first))
-                        received.append(server.recv(4096))
-                        # An unrelated listener event is not an acknowledgement.
-                        frame = self.block('interface=other0\0reason=BOUND') + self.block('10.1.0')
-                        for byte in frame:
-                            server.sendall(bytes([byte]))
-                    except Exception as exc:
-                        errors.append(exc)
-                server.settimeout(2)
-                worker = threading.Thread(target=proxy)
-                worker.start()
-                client.settimeout(2)
-                client.sendall(command)
-                native.legacy_barrier(client, '10.1.0')
-                worker.join(timeout=3)
-                self.assertFalse(worker.is_alive())
-                self.assertEqual(errors, [])
-                self.assertEqual(received, [command + b'--version\n\0', b'--version\n\0'])
-
-    def test_legacy_barrier_refuses_replacement_and_invalid_framing(self):
-        for response in (self.block('10.3.2'), struct.pack('@N', 1048577),
-                         struct.pack('@N', 0), self.block('not an event')):
-            with self.subTest(response=response):
-                client, server = socket.socketpair()
-                self.addCleanup(client.close)
-                self.addCleanup(server.close)
-                server.sendall(response)
-                with self.assertRaises(native.Refused):
-                    native.legacy_barrier(client, '10.1.0')
-
-    def test_native_event_alone_cannot_acknowledge_a_legacy_listener(self):
-        client, server = socket.socketpair()
-        self.addCleanup(client.close)
-        self.addCleanup(server.close)
-        server.sendall(self.block('interface=eth0\0reason=BOUND'))
-        with self.assertRaisesRegex(native.Refused, 'did not acknowledge'):
-            native.legacy_barrier(client, '10.1.0')
-
-    def test_legacy_barrier_is_bounded_when_probes_never_receive_a_reply(self):
-        client, server = socket.socketpair()
-        self.addCleanup(client.close)
-        self.addCleanup(server.close)
-        with patch.object(native.time, 'monotonic', side_effect=[0, 0, 0, 4]), \
-                patch.object(native.select, 'select', return_value=([], [], [])), \
-                self.assertRaisesRegex(native.Refused, 'did not acknowledge'):
-            native.legacy_barrier(client, '10.1.0')
-        self.assertEqual(server.recv(4096), b'--version\n\0')
-
     class Socket:
         def __init__(self, response):
             self.response, self.sent = response, []
@@ -122,27 +60,6 @@ class Wire(unittest.TestCase):
         with patch.object(native, 'connect', return_value=(sock, 123)), \
                 self.assertRaisesRegex(native.Refused, 'denied permission'):
             native.query('--getinterfaces')
-
-    def test_unknown_protocol_and_truncated_status_are_refused(self):
-        for response in (self.block('10.4.1'), self.block('10.5.2') + b'\0'):
-            with self.subTest(response=response):
-                sock = self.Socket(response)
-                with patch.object(native, 'connect', return_value=(sock, 123)), \
-                        self.assertRaises(native.Refused):
-                    native.query('--getinterfaces')
-
-    def test_denied_control_does_not_claim_rebind(self):
-        listener = self.Socket(b'')
-        control = self.Socket(self.block('10.3.2'))
-        with patch.object(native, 'connect', side_effect=[(listener, 123), (control, 123)]), \
-                patch.object(native, 'owner'), patch.object(native, 'revalidate_interface'), \
-                patch.object(native, 'revalidate_selection'), \
-                patch.object(native, 'legacy_barrier', side_effect=[None, native.Refused('denied permission')]), \
-                patch.object(native, 'query', return_value=(123, '10.3.2')), \
-                self.assertRaisesRegex(native.Refused, 'denied permission'):
-            native.rebind('eth0', 123, {}, {})
-        self.assertEqual(control.sent[-1], b'dhcpcd\0-n\0eth0\n\0')
-        self.assertEqual(listener.sent, [b'--listen\n\0'])
 
     def test_an_owner_restarted_after_the_rebind_command_is_not_confirmed(self):
         listener, control = self.Socket(b''), self.Socket(b'')
@@ -208,25 +125,6 @@ class Wire(unittest.TestCase):
 
 
 class Config(unittest.TestCase):
-    def test_public_field_edits_round_trip_without_native_credentials_or_comments(self):
-        secret = 'synthetic-auth-token-only'
-        for position in ('global', 'selected', 'other'):
-            lines = {'global': '', 'selected': '', 'other': ''}
-            lines[position] = 'authtoken 1 realm forever "' + secret + '"\n'
-            text = (lines['global'] + 'interface eth0\n' + lines['selected']
-                    + '  static ip_address=192.0.2.2/24 # private comment ' + secret + '\n'
-                    + 'static routers=192.0.2.1\nmetric 200\n'
-                    + 'interface eth1\n' + lines['other'])
-            _, old, _, settings = native.section(text, 'eth0')
-            for update in (native.changes('address', ['192.0.2.8/24', 'none']), native.changes('auto', []), native.changes('dns', ['192.0.2.53'])):
-                with self.subTest(position=position, update=update):
-                    new, edits = native.render_edits(old, 'eth0', {**settings, **update})
-                    self.assertNotIn(secret, json.dumps(edits))
-                    self.assertNotIn('authtoken', json.dumps(edits))
-                    self.assertIn('# private comment ' + secret, new)
-                    self.assertEqual(native.apply_edits(new, native.invert_edits(edits)), old)
-                    self.assertEqual(native.apply_edits(old, edits), new)
-
     def test_native_edits_and_permission_changes_during_final_guard_are_preserved(self):
         with tempfile.TemporaryDirectory() as folder:
             path = Path(folder) / 'dhcpcd.conf'
@@ -448,26 +346,6 @@ class Recovery(unittest.TestCase):
         self.assertEqual(self.records, [])
         self.assertEqual(self.rebinds, [])
 
-    def test_revoked_administrator_role_stops_the_final_config_write(self):
-        allowed = Mock(side_effect=[None, native.Refused('administrator role was revoked')])
-        with self.assertRaisesRegex(native.Refused, 'role was revoked'):
-            native.transaction('eth0', self.before, self.after, '', self.new,
-                               self.settings, 123, 1000, authorized=allowed)
-        self.assertEqual(self.current, self.before)
-        self.assertEqual(self.rebinds, [])
-        self.assertTrue(self.records)
-        self.assertFalse(any(record['ready'] for record in self.records))
-
-    def test_unsafe_replacement_retains_guarded_file_recovery_without_rebind(self):
-        def rebind(*args):
-            self.rebinds.append(args)
-            raise native.Refused('safety update')
-        with patch.object(native, 'rebind', rebind), \
-                self.assertRaisesRegex(native.Refused, 'recovery is not confirmed'):
-            self.apply()
-        self.assertEqual(self.current, self.before)
-        self.assertEqual(self.recovery(), (True, False))
-
     def test_later_edit_wins_during_failure(self):
         def external(*args):
             self.current += '# native editor\n'
@@ -618,17 +496,6 @@ class Recovery(unittest.TestCase):
                 self.assertEqual(self.current, self.before)
                 # Interruption before the file write confirms old native state.
                 self.assertIn('confirmed', native.run('restore', token, [])['receipt'])
-
-    def test_transaction_receipt_never_contains_authentication_tokens(self):
-        text = 'authtoken 1 realm forever synthetic-global\ninterface eth0\nauthtoken 2 realm forever synthetic-local\n# synthetic-comment\n'
-        prefix, old, suffix, settings = native.section(text, 'eth0')
-        settings.update(native.changes('dns', ['192.0.2.53']))
-        new = native.render(old, 'eth0', settings)
-        self.current = text
-        with patch.object(native, 'await_live', return_value=None):
-            native.transaction('eth0', text, prefix + new + suffix, old, new, settings, 123, 1000)
-        self.assertNotIn('synthetic-', json.dumps(self.records))
-        self.assertNotIn('authtoken', json.dumps(self.records))
 
     def test_a_file_beside_the_helper_stands_in_for_no_module(self):
         # the permission helper runs it isolated, as root

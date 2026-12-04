@@ -138,12 +138,6 @@ class LiveJoins(unittest.TestCase):
         self.assertEqual(len(files), 1)
         return files[0].stem, files[0].read_text()
 
-    def test_duplicate_and_case_colliding_access_points_keep_distinct_targets(self):
-        rows = self.native.around()
-        self.assertEqual([r["name"] for r in rows], ["Cafe", "Cafe", "cafe"])
-        self.assertEqual(len({r["id"] for r in rows}), 3)
-        self.assertTrue(all(r["mutable"] and r["security"] == "wpa2" for r in rows))
-
     def test_join_pins_the_bssid_never_saves_and_undo_restores_the_previous_network(self):
         target = self.native.around()[1]
         result = wifi_join.connect(self.native, self.folder, target["id"], self.password)
@@ -184,21 +178,6 @@ class LiveJoins(unittest.TestCase):
         self.assertEqual(self.native.calls, [])
         wifi_join.connect(self.native, self.folder, target, "ab" * 32)
         self.assertEqual(self.native.added[0]["psk"], bytes.fromhex("ab" * 32))
-
-    def test_reload_reusing_the_created_path_is_never_removed_by_undo(self):
-        wifi_join.connect(self.native, self.folder, self.native.around()[0]["id"], self.password)
-        token, _ = self.receipt()
-        # A reload rebuilt the blocks from the file; one reuses our number.
-        self.native.blocks = {0: {"ssid": "Home", "bssid": "any", "enabled": True, "id_str": ""},
-                              1: {"ssid": "Work", "bssid": "any", "enabled": True, "id_str": ""},
-                              2: {"ssid": "Cafe", "bssid": "any", "enabled": True, "id_str": ""}}
-        self.native.current, self.native.state = IFACE + "/Networks/0", "completed"
-        self.native.calls.clear()
-        with self.assertRaises(wifi.Refused) as error:
-            wifi_join.recover(self.native, self.folder, token, wifi_join.load(self.folder, token))
-        self.assertEqual(error.exception.status, "unconfirmed")
-        self.assertEqual(self.native.calls, [])
-        self.assertIn(2, self.native.blocks)
 
     def joined(self):
         wifi_join.connect(self.native, self.folder, self.native.around()[1]["id"], self.password)

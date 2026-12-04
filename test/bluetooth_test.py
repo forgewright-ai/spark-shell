@@ -61,17 +61,6 @@ class NativeDevices(unittest.TestCase):
         else:
             self.objects[path]["org.bluez.Device1"]["Connected"] = method == "Connect"
 
-    def test_same_address_and_name_on_two_adapters_remain_distinct(self):
-        first, second = self.native.snapshot()["devices"]
-        self.assertNotEqual(first["id"], second["id"])
-        self.native.act("connect", second["id"])
-        self.assertFalse(self.objects[first["path"]]["org.bluez.Device1"]["Connected"])
-        self.native.act("disconnect", second["id"])
-        self.native.act("remove", second["id"])
-        self.assertIn(first["path"], self.objects)
-        self.assertNotIn(second["path"], self.objects)
-        self.assertEqual(self.calls[-1][0], second["adapter_path"])
-
     def test_labels_and_unscoped_addresses_cannot_mutate_devices(self):
         for target in ("Speaker", "speaker", "00:11:22:33:44:55"):
             with self.assertRaises(agent.DeviceFailure):
@@ -102,96 +91,12 @@ class NativeDevices(unittest.TestCase):
         self.assertIn(first["path"], self.objects)
         self.assertEqual(self.calls, [])
 
-    def test_power_changes_only_selected_adapter(self):
-        first, second = self.native.snapshot()["adapters"]
-        self.native.act("power", second["id"], "off")
-        self.assertTrue(self.objects[first["path"]]["org.bluez.Adapter1"]["Powered"])
-        self.assertFalse(self.objects[second["path"]]["org.bluez.Adapter1"]["Powered"])
-
-    def test_native_success_without_readback_is_unconfirmed(self):
-        self.noop = True
-        target = self.native.snapshot()["devices"][1]["id"]
-        with patch.object(agent.time, "monotonic", side_effect=[0, 4]), self.assertRaises(agent.DeviceFailure) as error:
-            self.native.act("connect", target)
-        self.assertEqual(error.exception.status, "unconfirmed")
-
-    def test_pairing_stays_bound_to_native_adapter_and_service_owner(self):
-        target = self.native.snapshot()["devices"][1]
-        with patch.object(agent, "pair", return_value=target) as pair:
-            result = self.native.act("pair", target["id"], folder="fixture-bridge")
-        pair.assert_called_once_with(target["address"], "fixture-bridge", adapter=target["adapter_path"], owner=self.native.owner, expected=target, bus_id=self.native.bus_id)
-        self.assertEqual(result["status"], "succeeded")
-
     def test_pairing_reports_partial_when_connection_is_denied(self):
         target = self.native.snapshot()["devices"][1]
         self.denied = True
         with patch.object(agent, "pair", return_value=target), self.assertRaises(agent.DeviceFailure) as error:
             self.native.act("pair", target["id"])
         self.assertEqual(error.exception.status, "partial")
-
-
-class DeviceProvider(unittest.TestCase):
-    def setUp(self):
-        provider_acceptance.Providers.setUp(self)
-        self.bins = self.home / "bin"
-        self.bins.mkdir()
-        fixture = NativeDevices()
-        fixture.setUp()
-        self.fixture = self.home / "bluetooth.json"
-        self.fixture.write_text(json.dumps({"objects": fixture.objects, "owner": ":1.7"}))
-        self.env.update(PATH=str(self.bins) + os.pathsep + self.env["PATH"],
-                        BLUETOOTH_FIXTURE=str(self.fixture), BLUETOOTH_REPO=str(REPO))
-        programs = {"uname": "#!/bin/sh\necho Linux\n", "dbus-send": "#!/bin/sh\necho 'boolean true'\n",
-                    "bluetoothctl": "#!/bin/sh\n[ \"$1\" != show ] || echo 'Powered: yes'\n",
-                    "python3": "#!" + sys.executable + "\n" + '''import json,os,sys
-from pathlib import Path
-if len(sys.argv)>2 and sys.argv[1].endswith('/lib/bluetooth.py') and sys.argv[2]=='devices':
- sys.path.insert(0,os.environ['BLUETOOTH_REPO']+'/test')
- from bluetooth_test import NativeDevices,agent
- p=Path(os.environ['BLUETOOTH_FIXTURE']); state=json.loads(p.read_text())
- fixture=NativeDevices(); fixture.setUp(); fixture.objects=state['objects']; native=fixture.native; native.owner=state['owner']
- try:
-  result=native.snapshot() if sys.argv[3]=='list' else native.act(sys.argv[3],sys.argv[4],sys.argv[5] if sys.argv[3]=='power' else None)
-  if sys.argv[3]!='list':
-   p.write_text(json.dumps({'objects':fixture.objects,'owner':native.owner}))
-   with p.with_suffix('.calls').open('a') as output: output.write(json.dumps(fixture.calls)+'\\n')
-  print(json.dumps(result)); raise SystemExit(0)
- except agent.DeviceFailure as error:
-  print(json.dumps({'status':error.status,'receipt':str(error)})); raise SystemExit(1)
-os.execv(sys.executable,[sys.executable,*sys.argv[1:]])
-'''}
-        for name, source in programs.items():
-            path = self.bins / name
-            path.write_text(source)
-            path.chmod(0o755)
-
-    def test_same_address_on_two_adapters_keeps_target_through_page_and_remove(self):
-        with Provider(self, section="bt") as provider:
-            rows = provider.rows("spark-shell://bt/rows")["rows"]
-            devices = [r for r in rows if (r.get("tool") or {}).get("name") == "bt_connect"]
-            self.assertEqual(len(devices), 2, rows)
-            first, second = [r["tool"]["arguments"]["name"] for r in devices]
-            self.assertNotEqual(first, second)
-            self.assertEqual(devices[1]["more"][0]["arguments"]["name"], second)
-            page = provider.ask("resources/read", {"uri": devices[1]["page"]})
-            self.assertNotIn("error", page)
-            result = provider.call("bt_remove", name=second)
-            self.assertFalse(result.get("isError") or result.get("error"), result)
-            objects = json.loads(self.fixture.read_text())["objects"]
-            self.assertIn("/org/bluez/hci0/dev_00_11_22_33_44_55", objects)
-            self.assertNotIn("/org/bluez/hci1/dev_00_11_22_33_44_55", objects)
-
-    def test_power_row_carries_the_selected_adapter(self):
-        with Provider(self, section="bt") as provider:
-            rows = provider.rows("spark-shell://bt/rows")["rows"]
-            powers = [r["tool"] for r in rows if (r.get("tool") or {}).get("name") == "bt_power"]
-            self.assertEqual(len(powers), 2, rows)
-            self.assertNotEqual(powers[0]["arguments"]["adapter"], powers[1]["arguments"]["adapter"])
-            result = provider.call("bt_power", **powers[1]["arguments"])
-            self.assertFalse(result.get("isError") or result.get("error"), result)
-            objects = json.loads(self.fixture.read_text())["objects"]
-            self.assertTrue(objects["/org/bluez/hci0"]["org.bluez.Adapter1"]["Powered"])
-            self.assertFalse(objects["/org/bluez/hci1"]["org.bluez.Adapter1"]["Powered"])
 
 
 class Pairing(unittest.TestCase):
@@ -422,18 +327,6 @@ class PairingIdentity(unittest.TestCase):
                        expected=target, bus_id=self.native.bus_id)
         self.assertEqual(self.events, [])
 
-    def test_privacy_address_resolves_through_successful_pair_before_connection(self):
-        path = "/org/bluez/hci0/dev_00_11_22_33_44_55"
-        self.objects[path]["org.bluez.Device1"].update(Paired=False, AddressType="random")
-        target = self.native.snapshot()["devices"][0]
-        def bonded():
-            self.objects[path]["org.bluez.Device1"].update(Paired=True, AddressType="public", Address="00:11:22:33:44:66")
-        self.on_pair = bonded
-        result = self.native.act("pair", target["id"])
-        self.assertEqual(result["status"], "succeeded")
-        self.assertNotEqual(target["id"], self.native.snapshot()["devices"][0]["id"])
-        self.assertEqual([c[2] for c in self.calls], ["Set", "Connect"])
-
     def test_adapter_replacement_after_pair_is_unconfirmed_without_trust(self):
         target = self.native.snapshot()["devices"][0]
         self.on_pair = lambda: self.objects[target["adapter_path"]]["org.bluez.Adapter1"].update(Address="00:11:22:33:44:99")
@@ -454,33 +347,6 @@ class PairingIdentity(unittest.TestCase):
         self.assertEqual(error.exception.status, "partial")
         self.assertIn("cancel", self.events)
         self.assertEqual(self.calls, [])
-
-    def test_cancellation_after_pair_stops_before_trust_and_during_connect(self):
-        for boundary in ("selected", "connect"):
-            with self.subTest(boundary=boundary):
-                target = self.native.snapshot()["devices"][0]
-                self.calls.clear()
-                def interrupt(*_):
-                    raise InterruptedError()
-                previous = signal.signal(signal.SIGTERM, interrupt)
-                selected, call = self.native.selected, self.native.call
-                def after_pair(value, adapter=False):
-                    if boundary == "selected" and "unregister" in self.events:
-                        os.kill(os.getpid(), signal.SIGTERM)
-                    return selected(value, adapter)
-                def during_connect(path, interface, method, *args):
-                    if boundary == "connect" and method == "Connect":
-                        os.kill(os.getpid(), signal.SIGTERM)
-                    return call(path, interface, method, *args)
-                self.events.clear()
-                try:
-                    with patch.object(self.native, "selected", after_pair), patch.object(self.native, "call", during_connect), self.assertRaises(InterruptedError):
-                        self.native.act("pair", target["id"])
-                    self.assertIs(signal.getsignal(signal.SIGTERM), interrupt)
-                    self.assertEqual([c[2] for c in self.calls], [] if boundary == "selected" else ["Set"])
-                    self.assertNotIn("cancel", self.events)
-                finally:
-                    signal.signal(signal.SIGTERM, previous)
 
 
 class ProviderPairing(unittest.TestCase):

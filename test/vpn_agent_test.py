@@ -75,36 +75,6 @@ class ScopedCredentials(unittest.TestCase):
         with self.assertRaisesRegex(Refused, 'different connection settings'):
             self.request(grant, connection=supplied)
 
-    def test_native_replacement_and_cancellation_refuse_before_credential_release(self):
-        for change in ('revision', 'owner', 'endpoint', 'cancelled'):
-            self.native = Native()
-            grant = Credentials(self.native, 'selected', self.values)
-            if change == 'revision':
-                self.native.generation += 2  # Cache clear plus a concurrent secret edit.
-            elif change == 'owner':
-                self.native.owner = ':1.21'
-            elif change == 'endpoint':
-                self.native.settings['vpn']['data']['remote'] = 'changed.example'
-            else:
-                self.native.is_cancelled = True
-            with self.subTest(change=change), self.assertRaises(Refused):
-                self.request(grant)
-
-    def test_interactive_request_requires_exactly_the_native_cache_clear_revision(self):
-        for delta in (0, 1, 2):
-            self.native = Native()
-            grant = Credentials(self.native, 'selected', self.values)
-            grant.arm(grant.target)
-            self.native.generation += delta
-            def request():
-                return grant.get(self.native.owner, self.native.settings, '/profile/1', 'vpn', [], 5)
-            with self.subTest(delta=delta):
-                if delta == 1:
-                    self.assertEqual(request(), {'password': self.values['password']})
-                else:
-                    with self.assertRaises(Refused):
-                        request()
-
     def test_close_revokes_a_request_while_native_readback_is_pending(self):
         grant = Credentials(self.native, 'selected', self.values)
         entered, release = threading.Event(), threading.Event()
@@ -130,53 +100,6 @@ class ScopedCredentials(unittest.TestCase):
             worker.join(3)
         self.assertFalse(worker.is_alive())
         self.assertEqual(result, ['refused'])
-
-    def test_close_revokes_a_prepared_reply_before_it_crosses_the_bus(self):
-        grant = Credentials(self.native, 'selected', self.values)
-        prepared = self.request(grant)
-        grant.close()
-        sent = []
-        with self.assertRaises(Refused):
-            grant.deliver(prepared, sent.append)
-        self.assertEqual(sent, [])
-        self.assertEqual(prepared, {})
-
-    def test_delivery_observation_waits_for_the_native_reply_to_finish(self):
-        grant = Credentials(self.native, 'selected', self.values)
-        accepted, release, observed = threading.Event(), threading.Event(), threading.Event()
-        result = []
-        def reply(value):
-            accepted.set()
-            self.assertTrue(release.wait(2))
-        sender = threading.Thread(target=lambda: grant.deliver(self.request(grant), reply))
-        reader = threading.Thread(target=lambda: (result.append(grant.delivery_complete()), observed.set()))
-        sender.start()
-        try:
-            self.assertTrue(accepted.wait(2))
-            reader.start()
-            self.assertFalse(observed.wait(.05))
-        finally:
-            release.set()
-            sender.join(2)
-            reader.join(2)
-        self.assertEqual(result, [True])
-
-    def test_rejected_password_requires_new_human_input_and_close_revokes_the_grant(self):
-        grant = Credentials(self.native, 'selected', self.values)
-        self.request(grant, flags=7)
-        with self.assertRaisesRegex(Refused, 'fresh human credentials'):
-            self.request(grant, flags=7)
-        grant.close()
-        with self.assertRaises(Refused):
-            self.request(grant)
-        self.assertEqual(grant._values, {})
-
-    def test_native_secrets_and_server_messages_are_never_adopted(self):
-        grant = Credentials(self.native, 'selected', self.values)
-        settings = copy.deepcopy(self.native.settings)
-        settings['vpn']['secrets'] = {'password': 'untrusted-native-value', 'other': 'untrusted-token'}
-        result = self.request(grant, connection=settings, hints=['x-vpn-message:untrusted prompt'])
-        self.assertEqual(result, {'password': self.values['password']})
 
     def test_native_system_storage_and_active_profiles_are_not_silently_changed(self):
         for flag in ('0', '4', 'invalid'):
@@ -277,24 +200,6 @@ class AgentEndpoint(unittest.TestCase):
                     self.assertTrue(grant.closed)
                     self.assertEqual(grant._values, {})
 
-    def test_failed_endpoint_cleanup_still_closes_bus_and_preserves_original_recovery(self):
-        failure = Refused('original native readback failed', 'unconfirmed')
-        failure.recovery = 'vpn-connection:' + 'a'*32
-        with self.assertRaises(Refused) as caught:
-            with self.opened(removal_failure=True):
-                raise failure
-        self.assertIs(caught.exception, failure)
-        self.assertEqual(caught.exception.recovery, 'vpn-connection:' + 'a'*32)
-        self.assertIn('original native readback failed', str(caught.exception))
-        self.assertIn('cleanup is unconfirmed', str(caught.exception))
-
-    def test_cleanup_after_success_reports_uncertainty_with_the_activation_receipt(self):
-        with self.assertRaises(Refused) as caught:
-            with self.opened(removal_failure=True) as (grant, _):
-                grant.recovery = 'vpn-connection:' + 'b'*32
-        self.assertEqual(caught.exception.status, 'unconfirmed')
-        self.assertEqual(caught.exception.recovery, 'vpn-connection:' + 'b'*32)
-
     def invoke(self, endpoint, flags=5, path='/profile/1', wait=True):
         if self.grant.armed and self.native.generation == self.grant.target['version']:
             self.native.generation += 1  # The real daemon clears its cache before GetSecrets.
@@ -343,35 +248,6 @@ class AgentEndpoint(unittest.TestCase):
                 self.assertEqual(self.invoke(endpoint, path='/profile/2')[1], ['NoSecrets'])
             self.assertFalse(grant.supplied)
             self.assertIsInstance(self.invoke(endpoint)[1][0], dict)
-
-    def test_cancellation_and_deadline_win_before_prepared_credentials_are_sent(self):
-        for reason in ('native-cancel', 'caller-cancel', 'deadline'):
-            with self.subTest(reason=reason), self.opened() as (grant, endpoint):
-                grant.arm(grant.target)
-                prepared, release = threading.Event(), threading.Event()
-                original = grant.get
-                def waiting(*args):
-                    value = original(*args)
-                    prepared.set()
-                    self.assertTrue(release.wait(2))
-                    return value
-                grant.get = waiting
-                ready, result = self.invoke(endpoint, wait=False)
-                try:
-                    self.assertTrue(prepared.wait(2))
-                    if reason == 'native-cancel':
-                        endpoint.CancelGetSecrets('/profile/1', 'vpn', sender=self.native.owner)
-                        self.assertTrue(grant.closed)
-                    elif reason == 'caller-cancel':
-                        self.native.is_cancelled = True
-                    else:
-                        self.native.deadline = 0
-                finally:
-                    release.set()
-                self.assertTrue(ready.wait(2))
-                for worker in self.workers:
-                    worker.join(2)
-                self.assertEqual(result, ['NoSecrets'])
 
 
 if __name__ == '__main__':

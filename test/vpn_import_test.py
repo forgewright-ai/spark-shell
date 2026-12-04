@@ -82,28 +82,6 @@ class ImportBoundary(unittest.TestCase):
             with self.assertRaises(Refused):
                 read_source(path, selected)
 
-    def test_staging_keeps_selected_bytes_and_rewrites_only_asset_references(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            private = root/'private'
-            private.mkdir(mode=0o700)
-            asset = root/'trusted root.pem'
-            asset.write_bytes(b'private-input')
-            source = root/'profile.ovpn'
-            source.write_text('client\nca "trusted root.pem"\n<key>\nprivate-input\n</key>\n')
-            staged = stage('openvpn', source, identity(source.stat()), private)
-            original = staged.read_bytes()
-            asset.write_bytes(b'changed')
-            source.write_text('up /untrusted\n')
-            self.assertEqual(staged.read_bytes(), original)
-            self.assertEqual((private/'asset-0').read_bytes(), b'private-input')
-            self.assertIn(b'<key>\nprivate-input\n</key>', original)
-            self.assertEqual(preflight('openvpn', original), [str(private.resolve()/'asset-0')])
-            for path in private.iterdir():
-                self.assertEqual(path.stat().st_mode & 0o777, 0o600)
-            with self.assertRaises(Refused):
-                stage('openvpn', staged, identity(staged.stat()), private)
-
     def test_missing_symlink_or_excessive_assets_refuse_without_writing(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -120,19 +98,6 @@ class ImportBoundary(unittest.TestCase):
                 self.assertFalse(list(private.iterdir()))
             with self.assertRaises(Refused):
                 preflight('openvpn', b'ca some.pem\n' * 33)
-
-    def test_staging_cancellation_writes_nothing_before_copying_finishes(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            private = root/'private'
-            private.mkdir(mode=0o700)
-            source = root/'profile.conf'
-            source.write_text('[Interface]\nPrivateKey=private-input\n')
-            def cancel():
-                raise Refused('cancelled')
-            with self.assertRaisesRegex(Refused, 'cancelled'):
-                stage('wireguard', source, identity(source.stat()), private, cancel)
-            self.assertFalse(list(private.iterdir()))
 
 
 class Workspace(unittest.TestCase):

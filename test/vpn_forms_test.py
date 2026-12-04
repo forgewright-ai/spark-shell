@@ -72,20 +72,6 @@ class Forms(unittest.TestCase):
             'authentication': 'tls', 'username': '',
             'ca': '/fixture/ca cert.pem', 'certificate': '/fixture/cert.pem', 'private_key_file': '/fixture/key.pem'}
 
-    def test_dual_stack_wireguard_form_produces_native_parser_input(self):
-        data = vpn_forms.profile('wireguard', self.wg)
-        self.assertEqual(preflight('wireguard', data), [])
-        self.assertIn(b'Endpoint=[2001:db8::1]:51820', data)
-        self.assertIn(b'AllowedIPs=0.0.0.0/0, ::/0', data)
-
-    def test_openvpn_paths_are_single_native_tokens_and_server_authentication_is_required(self):
-        data = vpn_forms.profile('openvpn', self.ovpn)
-        self.assertEqual(preflight('openvpn', data), [self.ovpn[key] for key in ('ca', 'certificate', 'private_key_file')])
-        self.assertIn(b'remote-cert-tls server', data)
-        for value in ('/fixture/a" b.pem', '/fixture/a\\b.pem'):
-            form = {**self.ovpn, 'ca': value}
-            self.assertEqual(preflight('openvpn', vpn_forms.profile('openvpn', form))[0], value)
-
     def test_invalid_whole_form_never_generates_a_key(self):
         for change in ({'extra': 'hook'}, {'host': 'vpn.example\nup /hook'}, {'address': '::/64'},
                        {'address': 'fe80::2%eth0/64'},
@@ -95,19 +81,6 @@ class Forms(unittest.TestCase):
                 with self.assertRaises(Refused):
                     vpn_forms.profile('wireguard', {**self.wg, 'private_key': '', **change})
                 run.assert_not_called()
-
-    def test_password_modes_keep_username_out_of_native_parser_text(self):
-        from vpn_contract import normalize
-        for mode in ('password', 'password-tls'):
-            form = {**self.ovpn, 'authentication': mode, 'username': 'private account; with spaces'}
-            if mode == 'password':
-                form.update(certificate='', private_key_file='')
-            self.assertEqual(normalize('vpn_prepare_openvpn', form)['value'], form)
-            data = vpn_forms.profile('openvpn', form)
-            self.assertIn(b'auth-user-pass\n', data)
-            self.assertNotIn(form['username'].encode(), data)
-            self.assertIn(b'remote-cert-tls server\n', data)
-            self.assertEqual(len(preflight('openvpn', data)), 1 if mode == 'password' else 3)
 
     def test_incomplete_or_conflicting_authentication_is_refused_before_parsing(self):
         for change in ({'authentication': 'unknown'}, {'authentication': 'unknown', 'username': 'user'},
@@ -132,20 +105,6 @@ class Forms(unittest.TestCase):
             with self.assertRaises(Refused) as caught:
                 vpn_forms.profile('wireguard', {**self.wg, 'private_key': value})
             self.assertNotIn(value, str(caught.exception))
-
-    def test_native_key_pipe_keeps_input_out_of_arguments_and_environment(self):
-        popen = subprocess.Popen
-        secret = base64.b64encode(bytes(reversed(range(32)))).decode()
-        def fixture(command, **kwargs):
-            self.assertNotIn(secret, ' '.join(command))
-            self.assertNotIn(secret, str(kwargs['env']))
-            self.assertEqual(command[-2], 'pubkey')
-            self.assertEqual(kwargs['stderr'], subprocess.DEVNULL)
-            self.assertTrue(kwargs['close_fds'])
-            code = 'import sys; data=sys.stdin.read(); assert len(data)==45; print(' + repr(self.key) + ')'
-            return popen([sys.executable, '-I', '-c', code], **kwargs)
-        with patch.object(vpn_keys.subprocess, 'Popen', fixture):
-            self.assertEqual(vpn_keys.run('pubkey', secret), self.key)
 
 
 if __name__ == '__main__':

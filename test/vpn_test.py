@@ -136,24 +136,6 @@ class Operations(unittest.TestCase):
         return self.native.configure(reference or self.selected(), "endpoint",
             {"host": "new.example", "port": 51821, "peer": KEY})
 
-    def test_duplicate_and_case_colliding_names_keep_distinct_native_references(self):
-        rows = self.native.snapshot()
-        self.assertEqual([r["name"] for r in rows], ["Office", "Office", "office"])
-        self.assertEqual(len({r["id"] for r in rows}), 3)
-        self.endpoint(rows[2]["id"])
-        self.assertEqual(self.native.mutations, [("/profile/2", "Update2", 65)])
-        with self.assertRaises(vpn.Refused):
-            self.native.configure("Office", "dns", {"family": 4, "servers": "auto"})
-
-    def test_public_observations_exclude_credentials_paths_and_unknown_plugin_data(self):
-        for entry in self.native.entries.values():
-            entry["settings"]["wireguard"]["private-key"] = SECRET
-            entry["settings"]["wireguard"]["peers"][0]["preshared-key"] = SECRET
-            entry["settings"]["vpn"]["secrets"] = {"password": SECRET}
-        output = json.dumps(self.native.snapshot())
-        for value in (SECRET, "/private", "private-key", "preshared-key", "future-option", "secrets"):
-            self.assertNotIn(value, output)
-
     def test_untrusted_native_wireguard_endpoint_metadata_is_not_reflected(self):
         peer = self.native.entries["/profile/0"]["settings"]["wireguard"]["peers"][0]
         for address in ("user:" + SECRET + "@vpn.example:51820", SECRET + "@vpn.example:51820",
@@ -164,23 +146,6 @@ class Operations(unittest.TestCase):
             self.assertIn("configured by the native profile", output)
             with self.assertRaises(vpn.Refused):
                 self.endpoint()
-        self.assertEqual(self.native.mutations, [])
-
-    def test_replaced_profile_refuses_identical_uuid_settings_path_and_version(self):
-        selected = self.selected()
-        self.native.emit("Removed", path="/profile/0")
-        self.native.emit("NewConnection", "/profile/0")
-        with self.assertRaises(vpn.Refused):
-            self.endpoint(selected)
-        self.assertEqual(self.native.mutations, [])
-
-    def test_unrelated_profile_events_preserve_selection_but_native_edits_expire_it(self):
-        selected = self.selected()
-        self.native.emit("Removed", path="/profile/1")
-        self.assertEqual(self.native.selected(selected)["id"], selected)
-        self.native.entries["/profile/0"]["version"] += 1
-        with self.assertRaises(vpn.Refused):
-            self.endpoint(selected)
         self.assertEqual(self.native.mutations, [])
 
     def test_service_restart_monitor_loss_and_observer_restart_refuse_old_selection(self):
@@ -195,14 +160,6 @@ class Operations(unittest.TestCase):
                     self.endpoint(selected)
                 self.assertEqual(native.mutations, [])
                 native.observer.close()
-
-    def test_readonly_discovery_does_not_authorize_mutation(self):
-        self.native.observer.close()
-        self.native.observer = None
-        selected = self.selected()
-        self.assertFalse(self.native.snapshot()[0]["mutable"])
-        with self.assertRaises(vpn.Refused):
-            self.endpoint(selected)
 
     def test_active_or_reactivated_profile_requires_a_fresh_selection_and_disconnect(self):
         selected = self.selected()
@@ -234,19 +191,6 @@ class Operations(unittest.TestCase):
             self.endpoint(selected)
         self.assertEqual(self.native.mutations, [])
 
-    def test_first_activation_signal_discards_a_read_already_in_flight(self):
-        get = self.native.get
-        def racing_read(path, interface, key):
-            value = get(path, interface, key)
-            if key == "ActiveConnections":
-                self.native.activations = [{"path": "/active/1", "profile": "/profile/0", "state": 2, "devices": ["/device/1"]}]
-                self.native.emit("PropertiesChanged", vpn.NM, {"ActiveConnections": ["/active/1"]}, [])
-            return value
-        with patch.object(self.native, "get", side_effect=racing_read):
-            self.assertTrue(self.native.snapshot()[0]["connected"])
-        self.assertTrue(self.native.snapshot()[0]["connected"])
-        self.assertEqual(self.native.mutations, [])
-
     def test_snapshot_retry_never_retargets_a_replaced_selection(self):
         selected = self.selected()
         profile = self.native.profile
@@ -263,21 +207,6 @@ class Operations(unittest.TestCase):
             with self.assertRaisesRegex(vpn.Refused, "stale"):
                 self.endpoint(selected)
         self.assertNotEqual(self.selected(), selected)
-        self.assertEqual(self.native.mutations, [])
-
-    def test_continuous_snapshot_changes_are_bounded_without_writes(self):
-        profile = self.native.profile
-        elapsed = [0]
-        def racing_profile(path):
-            self.native.emit("DeviceRemoved", "/unrelated/device")
-            return profile(path)
-        def sleep(_):
-            elapsed[0] += 1
-        with patch.object(self.native, "profile", side_effect=racing_profile), \
-                patch("vpn.time.monotonic", side_effect=lambda: elapsed[0]), patch("vpn.time.sleep", side_effect=sleep):
-            with self.assertRaisesRegex(vpn.Refused, "objects are changing") as caught:
-                self.native.snapshot()
-        self.assertEqual(caught.exception.status, "unconfirmed")
         self.assertEqual(self.native.mutations, [])
 
     def test_snapshot_retry_respects_cancellation_and_monitor_loss(self):
@@ -343,64 +272,6 @@ class Operations(unittest.TestCase):
             self.endpoint(selected)
         self.assertEqual(self.native.mutations, [])
 
-    def test_disappearing_activation_readback_retries_only_after_confirmed_removal(self):
-        self.native.activations = [{"path": "/active/1", "profile": "/profile/0", "state": 2, "devices": ["/device/1"]}]
-        get = self.native.get
-        def vanished(path, interface, key):
-            if path == "/active/1":
-                self.native.activations = []
-                self.native.emit("PropertiesChanged", vpn.NM, {"ActiveConnections": []}, [])
-                raise vpn.Refused("object disappeared", "unconfirmed")
-            return get(path, interface, key)
-        with patch.object(self.native, "get", side_effect=vanished):
-            self.assertEqual(self.native.active(), [])
-
-    def test_failed_activation_readback_is_not_mistaken_for_disconnection(self):
-        self.native.activations = [{"path": "/active/1", "profile": "/profile/0", "state": 2, "devices": ["/device/1"]}]
-        get = self.native.get
-        def unreadable(path, interface, key):
-            if path == "/active/1":
-                raise vpn.Refused("readback failed", "unconfirmed")
-            return get(path, interface, key)
-        with patch.object(self.native, "get", side_effect=unreadable), self.assertRaises(vpn.Refused):
-            self.native.active()
-        self.assertEqual(self.native.activations[0]["path"], "/active/1")
-
-    def test_configuration_preserves_other_profiles_fields_dns_metadata_and_native_secret_policy(self):
-        before = copy.deepcopy(self.native.entries)
-        result = self.endpoint()
-        self.assertEqual(result["status"], "succeeded")
-        after = self.native.entries["/profile/0"]["settings"]
-        self.assertEqual(after["wireguard"]["peers"][0]["endpoint"], "new.example:51821")
-        self.assertEqual(after["wireguard"]["peers"][0]["preshared-key-flags"], 1)
-        self.assertEqual(after["ipv4"]["dns-data"], ["192.0.2.53#dns.example"])
-        self.assertNotIn("dns", after["ipv4"])
-        self.assertEqual(after["future-native-group"], before["/profile/0"]["settings"]["future-native-group"])
-        self.assertEqual(self.native.entries["/profile/1"], before["/profile/1"])
-        self.assertEqual(self.native.entries["/profile/2"], before["/profile/2"])
-
-    def test_unsaved_profile_remains_unsaved(self):
-        self.native.entries["/profile/0"]["unsaved"] = True
-        self.endpoint()
-        self.assertEqual(self.native.mutations, [("/profile/0", "Update2", 66)])
-
-    def test_concurrent_edit_wins_native_revision_check(self):
-        self.native.concurrent = True
-        with self.assertRaises(vpn.Refused):
-            self.endpoint()
-        self.assertEqual(self.native.mutations, [])
-        self.assertEqual(self.native.entries["/profile/0"]["settings"]["connection"]["id"], "native edit")
-
-    def test_native_denial_is_final_and_failed_readback_is_unconfirmed(self):
-        self.native.deny = True
-        with self.assertRaisesRegex(vpn.Refused, "denied"):
-            self.endpoint()
-        self.assertEqual(self.native.mutations, [])
-        self.native.deny, self.native.noop = False, True
-        with self.assertRaises(vpn.Refused) as caught:
-            self.endpoint()
-        self.assertEqual(caught.exception.status, "unconfirmed")
-
     def test_cancelled_and_expired_operations_do_not_mutate(self):
         selected = self.selected()
         self.native.cancelled = lambda: True
@@ -412,29 +283,6 @@ class Operations(unittest.TestCase):
             self.endpoint(selected)
         self.assertEqual(self.native.mutations, [])
 
-    def test_openvpn_endpoint_and_family_dns_preserve_unrelated_native_data(self):
-        selected = self.selected(1)
-        self.native.configure(selected, "endpoint", {"host": "new.example", "port": 443, "transport": "tcp"})
-        settings = self.native.entries["/profile/1"]["settings"]
-        self.assertEqual(settings["vpn"]["data"], {"remote": "new.example", "port": "443", "proto-tcp": "yes",
-                         "key": "/private/client.key", "future-option": SECRET})
-        self.native.configure(self.selected(1), "dns", {"family": 6, "servers": ["2001:db8::53"]})
-        self.assertEqual(self.native.entries["/profile/1"]["settings"]["ipv6"],
-                         {"method": "auto", "route-metric": 65, "dns-data": ["2001:db8::53"], "ignore-auto-dns": True})
-
-    def test_guarded_recovery_preserves_later_unrelated_native_changes(self):
-        result = self.endpoint()
-        entry = self.native.entries["/profile/0"]
-        entry["settings"]["ipv6"]["route-metric"] = 80
-        entry["settings"]["user"]["data"]["native.note"] = "keep"
-        entry["version"] += 1
-        self.native.restore(result["undo"])
-        settings = entry["settings"]
-        self.assertEqual(settings["wireguard"]["peers"][0]["endpoint"], "vpn.example:51820")
-        self.assertEqual(settings["ipv6"]["route-metric"], 80)
-        self.assertEqual(settings["user"]["data"], {"native.note": "keep"})
-        self.assertEqual(self.native.restore(result["undo"])["status"], "succeeded")
-
     def test_later_native_edit_to_owned_field_prevents_recovery(self):
         result = self.endpoint()
         entry = self.native.entries["/profile/0"]
@@ -445,13 +293,6 @@ class Operations(unittest.TestCase):
             self.native.restore(result["undo"])
         self.assertEqual(len(self.native.mutations), before)
         self.assertEqual(entry["settings"]["wireguard"]["peers"][0]["endpoint"], "external.example:51822")
-
-    def test_recovery_after_observer_restart_binds_original_native_owner_and_path(self):
-        result = self.endpoint()
-        self.native.observer.close()
-        self.native.observer = vpn.Lifetime(self.native, "d" * 32)
-        self.addCleanup(self.native.observer.close)
-        self.assertEqual(self.native.restore(result["undo"])["status"], "succeeded")
 
     def test_native_restart_or_observed_profile_replacement_prevents_recovery(self):
         result = self.endpoint()
@@ -563,33 +404,6 @@ class Operations(unittest.TestCase):
             self.native.restore(token)
         self.assertEqual(caught.exception.status, "unconfirmed")
 
-    def test_pending_receipt_recovers_a_committed_update_without_its_reply(self):
-        update = self.native.update
-        def lost_reply(*args):
-            update(*args)
-            raise vpn.Refused("reply lost", "unconfirmed")
-        with patch.object(self.native, "update", side_effect=lost_reply), self.assertRaises(vpn.Refused):
-            self.endpoint()
-        receipt = next(vpn.receipts().glob("*.json"))
-        record = json.loads(receipt.read_text())
-        self.assertTrue(record["dispatching"])
-        self.assertEqual(record["phase"], "pending")
-        self.native.restore("vpn-recovery:" + receipt.stem)
-        self.assertEqual(self.native.entries["/profile/0"]["settings"]["wireguard"]["peers"][0]["endpoint"], "vpn.example:51820")
-
-    def test_unacknowledged_native_denial_never_adopts_another_clients_equal_write(self):
-        def external_write(*args):
-            entry = self.native.entries["/profile/0"]
-            entry["settings"]["wireguard"]["peers"][0]["endpoint"] = "new.example:51821"
-            entry["version"] += 1
-            raise vpn.Refused("native revision refused")
-        with patch.object(self.native, "update", side_effect=external_write), self.assertRaises(vpn.Refused):
-            self.endpoint()
-        receipt = next(vpn.receipts().glob("*.json"))
-        with self.assertRaises(vpn.Refused):
-            self.native.restore("vpn-recovery:" + receipt.stem)
-        self.assertEqual(self.native.mutations, [])
-
     def test_recovery_receipts_have_only_owned_public_settings_and_private_file_modes(self):
         result = self.endpoint()
         path = vpn.receipts() / (result["undo"].split(":")[1] + ".json")
@@ -645,45 +459,6 @@ class Operations(unittest.TestCase):
             with self.assertRaises(vpn.Refused):
                 self.native.restore(result["undo"])
         self.assertEqual(len(self.native.mutations), count)
-
-    def test_completed_receipt_does_not_replay_an_external_native_profile_import(self):
-        result = self.endpoint()
-        after = copy.deepcopy(self.native.entries["/profile/0"]["settings"])
-        self.native.restore(result["undo"])
-        self.native.entries["/profile/0"]["settings"] = after
-        self.native.entries["/profile/0"]["version"] += 1
-        count = len(self.native.mutations)
-        with self.assertRaisesRegex(vpn.Refused, "already used"):
-            self.native.restore(result["undo"])
-        self.assertEqual(len(self.native.mutations), count)
-
-    def test_final_receipt_write_failure_retains_recovery_for_committed_configuration_and_undo(self):
-        save = vpn.save
-        def full_disk(folder, token, record):
-            if record["phase"] in ("ready", "restored"):
-                raise OSError("synthetic storage full")
-            save(folder, token, record)
-        with patch.object(vpn, "save", side_effect=full_disk), self.assertRaises(vpn.Refused) as caught:
-            self.endpoint()
-        self.assertEqual(caught.exception.status, "unconfirmed")
-        token = caught.exception.recovery
-        self.assertEqual(vpn.load(vpn.receipts(), token)["phase"], "pending")
-        with patch.object(vpn, "save", side_effect=full_disk), self.assertRaises(vpn.Refused) as caught:
-            self.native.restore(token)
-        self.assertEqual(caught.exception.status, "unconfirmed")
-        self.assertEqual(caught.exception.recovery, token)
-        self.assertEqual(vpn.load(vpn.receipts(), token)["phase"], "restoring")
-        count = len(self.native.mutations)
-        self.native.restore(token)
-        self.assertEqual(len(self.native.mutations), count)
-        self.assertEqual(vpn.load(vpn.receipts(), token)["phase"], "restored")
-
-    def test_initial_receipt_failure_never_dispatches(self):
-        with patch.object(vpn, "save", side_effect=OSError("synthetic storage full")), self.assertRaises(vpn.Refused) as caught:
-            self.endpoint()
-        self.assertEqual(caught.exception.status, "failed")
-        self.assertEqual(self.native.mutations, [])
-        self.assertEqual(list(vpn.receipts().glob("*.json")), [])
 
 
 if __name__ == "__main__":

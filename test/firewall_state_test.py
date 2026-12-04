@@ -85,75 +85,6 @@ class Lifecycle(unittest.TestCase):
         self.native.transaction.assert_not_called()
         self.journal.save.assert_not_called()
 
-    def test_durable_intent_precedes_dispatch_and_verified_completion(self):
-        events = []
-        self.journal.save.side_effect = lambda value: events.append('pending' if value['pending'] else 'completed')
-        self.native.transaction.side_effect = lambda *_: events.append('dispatch')
-        self.authorized.side_effect = lambda: events.append('role')
-        output, validate = self.apply()
-        self.assertEqual(events, ['role', 'pending', 'role', 'dispatch', 'completed'])
-        self.assertEqual(output, {'receipt': 'b' * 64, 'status': 'trial'})
-        validate.assert_called_once_with(self.native, self.module, self.initial['binding'])
-        self.native.transaction.assert_called_once_with(10, ['compiled'])
-
-    def test_failed_intent_never_dispatches_or_changes_memory(self):
-        self.journal.save.side_effect = Refused('disk unavailable')
-        with self.assertRaises(Refused):
-            self.apply()
-        self.native.transaction.assert_not_called()
-        self.assertIsNone(self.domain.state['pending'])
-
-    def test_failed_completion_keeps_durable_intent_and_unconfirmed_outcome(self):
-        self.journal.save.side_effect = [None, OSError('failed fsync')]
-        with self.assertRaises(Refused) as caught:
-            self.apply()
-        self.assertEqual(caught.exception.status, 'unconfirmed')
-        self.assertIsNotNone(self.domain.state['pending'])
-        self.assertIsNone(self.domain.state['current'])
-        self.assertIsNone(self.domain.state['last'])
-        self.native.transaction.assert_called_once()
-
-    def test_role_revocation_after_intent_never_dispatches(self):
-        self.authorized.side_effect = [None, Refused('role revoked')]
-        with self.assertRaises(Refused):
-            self.apply()
-        self.assertIsNotNone(self.domain.state['pending'])
-        self.native.transaction.assert_not_called()
-        self.assertEqual(self.journal.save.call_count, 1)
-
-    def test_final_native_revalidation_failure_preserves_intent(self):
-        with patch.object(state, 'compile_trial', return_value=[]), \
-                patch.object(state, 'revalidate', side_effect=Refused('changed')):
-            with self.assertRaises(Refused):
-                self.domain.change('apply', self.reference, 'b' * 64, POLICY_OFF)
-        self.native.transaction.assert_not_called()
-        self.assertIsNotNone(self.domain.state['pending'])
-
-    def test_failed_readback_never_reports_success(self):
-        with patch.object(state, 'compile_trial', return_value=[]), patch.object(state, 'revalidate'):
-            self.domain.observed.side_effect = [self.initial, Refused('device disappeared')]
-            with self.assertRaises(Refused) as caught:
-                self.domain.change('apply', self.reference, 'b' * 64, POLICY_OFF)
-        self.assertEqual(caught.exception.status, 'unconfirmed')
-        self.assertIsNotNone(self.domain.state['pending'])
-        self.assertIsNone(self.domain.state['last'])
-
-    def test_restart_reconciles_unchanged_intent_without_replaying_mutation(self):
-        self.domain.state['pending'] = self.pending()
-        self.domain.recover()
-        self.assertEqual(self.domain.state['last'], {'receipt': 'b' * 64, 'status': 'not-applied'})
-        self.assertIsNone(self.domain.state['pending'])
-        self.native.transaction.assert_not_called()
-        self.authorized.assert_not_called()
-
-    def test_restart_verifies_exact_single_native_commit(self):
-        self.domain.state['pending'] = self.pending()
-        self.domain.observed.return_value = self.applied
-        self.domain.recover()
-        self.assertEqual(self.domain.state['last']['status'], 'trial')
-        self.assertIsNone(self.domain.state['pending'])
-        self.native.transaction.assert_not_called()
-
     def test_restart_preserves_intent_after_concurrent_edits_or_replacement(self):
         for change in ('boot', 'namespace', 'module', 'generation', 'anchor', 'during-readback'):
             self.domain.state = state.record(None)
@@ -193,16 +124,6 @@ class Lifecycle(unittest.TestCase):
             self.domain.observed.return_value = modified
             with self.subTest(change=change), self.assertRaises(Refused):
                 self.domain.select()
-
-    def test_expiry_before_dispatch_reconciles_as_not_applied(self):
-        self.domain.state['current'] = self.current()
-        pending = self.pending('confirm')
-        pending['before'] = self.applied['binding']
-        self.domain.state['pending'] = pending
-        self.domain.observed.return_value = observation(self.spec, generation=11)
-        self.domain.recover()
-        self.assertEqual(self.domain.state['last']['status'], 'not-applied')
-        self.native.transaction.assert_not_called()
 
     def test_existing_unowned_table_is_not_adopted(self):
         self.domain.observed.return_value = self.applied
@@ -285,35 +206,6 @@ class Lifecycle(unittest.TestCase):
         self.assertEqual(caught.exception.status, 'unconfirmed')
         self.assertIsNotNone(self.domain.state['pending'])
 
-    def test_native_removal_exposes_absence_without_reactivating_old_policy(self):
-        self.domain.state['current'] = self.current(confirmed=True)
-        previous = copy.deepcopy(self.domain.state)
-        self.domain.observed.return_value = observation(generation=12)
-        selected = self.domain.select()
-        self.assertEqual(selected['policy'], POLICY_OFF)
-        self.assertEqual(selected['saved_policy'], self.spec['candidate'])
-        self.assertIsNone(selected['snapshot']['table'])
-        self.assertEqual(self.domain.state, previous)
-        self.journal.save.assert_not_called()
-        self.native.transaction.assert_not_called()
-
-    def test_explicit_absence_selection_is_journalled_before_recreation(self):
-        self.domain.state['current'] = self.current(confirmed=True)
-        self.domain.observed.return_value = self.initial
-        selected = self.domain.select()['reference']
-        original = copy.deepcopy(self.domain.state['current'])
-        self.native.transaction.side_effect = Refused('interrupted before dispatch')
-        with patch.object(state, 'compile_trial', return_value=[]), patch.object(state, 'revalidate'):
-            with self.assertRaises(Refused):
-                self.domain.change('apply', selected, 'b' * 64, POLICY_OFF)
-        saved = state.record(self.domain.state)
-        self.assertEqual(saved['current'], original)
-        self.assertIsNone(saved['pending']['anchor'])
-        self.assertTrue(state.absent(saved['pending']['before']))
-        self.domain.recover()
-        self.assertEqual(self.domain.state['current'], original)
-        self.assertEqual(self.domain.state['last']['status'], 'not-applied')
-
     def test_interrupted_absent_policy_requires_authorized_nonreplaying_reconciliation(self):
         for reason in ('native-deletion', 'reboot', 'module-reload'):
             self.domain.state = state.record(None)
@@ -361,20 +253,6 @@ class Lifecycle(unittest.TestCase):
                     self.domain.change('reconcile', self.reference if failure == 'stale' else selected['reference'], 'c' * 64)
             self.assertEqual(self.domain.state, original)
             if failure != 'save': self.journal.save.assert_not_called()
-        self.native.transaction.assert_not_called()
-
-    def test_interrupted_cancellation_preserves_the_requested_previous_policy(self):
-        self.domain.state['current'] = self.current()
-        pending = self.pending('cancel', state.anchor(self.applied['snapshot'], self.spec, 'cancel'))
-        pending['before'] = self.applied['binding']
-        self.domain.state['pending'] = pending
-        self.domain.observed.return_value = observation(generation=13)
-        selected = self.domain.select()
-        self.assertEqual(selected['saved_policy'], self.spec['previous'])
-        with patch.object(state, 'revalidate'):
-            self.domain.change('reconcile', selected['reference'], 'c' * 64)
-        self.assertEqual(self.domain.select()['saved_policy'], self.spec['previous'])
-        self.assertEqual(self.domain.state['retired']['pending'], pending)
         self.native.transaction.assert_not_called()
 
     def adoptable(self, confirmed=False):

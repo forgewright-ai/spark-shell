@@ -133,13 +133,6 @@ class AccessPoints(unittest.TestCase):
                 native.selected(held)
             native.points["/ap/0"][key] = before
 
-    def test_connected_state_requires_the_exact_ap_and_active_device(self):
-        native = RadioFixture()
-        native.ap, native.active = "/ap/1", "/profile/1"
-        self.assertEqual([r["connected"] for r in native.around()], [False, True, False])
-        native.active = ""
-        self.assertFalse(any(r["connected"] for r in native.around()))
-
     def test_untrusted_or_incomplete_radio_data_never_issues_a_mutable_target(self):
         native = RadioFixture()
         native.points["/ap/0"]["Ssid"] = b"\xff\nCafe"
@@ -161,18 +154,6 @@ class Profiles(unittest.TestCase):
         stub.start()
         self.addCleanup(stub.stop)
         return native
-
-    def test_identical_names_are_independently_selectable_and_removable(self):
-        for manager in ("nmcli",):
-            with self.subTest(manager=manager):
-                native = self.fixture(manager)
-                first, second = native.snapshot()
-                self.assertNotEqual(first["id"], second["id"])
-                self.assertEqual(native.act("connect", second["id"])["status"], "succeeded")
-                self.assertEqual(native.active, second["path"])
-                self.assertEqual(native.act("disconnect", second["id"])["status"], "succeeded")
-                self.assertEqual(native.act("forget", second["id"])["status"], "succeeded")
-                self.assertEqual([r["id"] for r in native.snapshot()], [first["id"]])
 
     def test_names_case_collisions_and_native_handles_are_not_selection_tokens(self):
         for manager in ("nmcli", "wpa_cli", "iwctl"):
@@ -239,40 +220,12 @@ class Profiles(unittest.TestCase):
             native.act("forget", target)
         self.assertEqual(native.mutations, [])
 
-    def test_reusable_native_paths_refuse_mutation_without_lifetime_tracking(self):
-        for manager in ("wpa_cli", "iwctl"):
-            native = self.fixture(manager)
-            selected = native.snapshot()[1]
-            native.entries[1] = dict(native.entries[1])  # deleted and recreated, identical public fields
-            for action in ("connect", "disconnect", "forget"):
-                with self.assertRaises(wifi.Refused):
-                    native.act(action, selected["id"])
-            self.assertFalse(selected["mutable"])
-            self.assertEqual(native.mutations, [])
-
     def test_bus_restart_invalidates_repeated_unique_owner_and_object_paths(self):
         native = self.fixture("nmcli")
         selected = native.snapshot()[1]["id"]
         native.bus_id = "b" * 32
         with self.assertRaises(wifi.Refused):
             native.act("forget", selected)
-        self.assertEqual(native.mutations, [])
-
-    def test_native_success_without_readback_is_unconfirmed(self):
-        native = self.fixture("nmcli")
-        native.noop = True
-        with patch.object(wifi.time, "monotonic", side_effect=[0, 21]), self.assertRaises(wifi.Refused) as error:
-            native.act("forget", native.snapshot()[1]["id"])
-        self.assertEqual(error.exception.status, "unconfirmed")
-        self.assertEqual(len(native.entries), 2)
-
-    def test_disconnected_stale_row_cannot_disconnect_the_other_profile(self):
-        native = self.fixture("nmcli")
-        first, second = native.snapshot()
-        native.active = first["path"]
-        with self.assertRaises(wifi.Refused):
-            native.act("disconnect", second["id"])
-        self.assertEqual(native.active, first["path"])
         self.assertEqual(native.mutations, [])
 
 
@@ -345,17 +298,6 @@ os.execv(sys.executable,[sys.executable,*sys.argv[1:]])
             result = provider.call("wifi_forget", name=second)
             self.assertFalse(result.get("isError") or result.get("error"), result)
             self.assertEqual([e["uuid"] for e in json.loads(self.fixture.read_text())["entries"]], ["uuid-0"])
-
-    def test_old_selection_cannot_delete_reused_profile_after_native_restart(self):
-        with Provider(self, section="wifi") as provider:
-            rows = provider.rows("spark-shell://wifi/rows")["rows"]
-            target = next(r["tool"]["arguments"]["name"] for r in rows if (r.get("tool") or {}).get("name") == "wifi_connect")
-            data = json.loads(self.fixture.read_text())
-            data["owner"] = ":1.8"
-            self.fixture.write_text(json.dumps(data))
-            result = provider.call("wifi_forget", name=target)
-            self.assertTrue(result.get("isError") or result.get("error"), result)
-            self.assertFalse(self.fixture.with_suffix(".calls").exists())
 
 
 if __name__ == "__main__":

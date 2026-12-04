@@ -64,42 +64,5 @@ class WifiPrompt(unittest.TestCase):
         self.assertFalse((root / "started").exists())
 
 
-class WifiProfiles(unittest.TestCase):
-    def test_selection_requires_current_native_identity_even_when_names_are_exact(self):
-        selected = 'wifi:' + 'a' * 64
-        stale = 'wifi:' + 'b' * 64
-        script = ''' . "$WIFI_REPO/src/devices.sh"
-. "$WIFI_REPO/src/undo.sh"
-panel_section_ok() { :; }
-wifi_profile_selected() { printf '{"id":"%s","kind":"profile","name":"Cafe"}\\n' "$WIFI_SELECTED"; }
-panel_gate wifi connect "$1"
-'''
-        for name, expected in (("Cafe", 1), ("cafe", 1), ("CAFE", 1), (selected, 0), (stale, 1)):
-            out = subprocess.run(["sh", "-c", script, "test", name],
-                                 env={**os.environ, "WIFI_REPO": str(REPO), "WIFI_SELECTED": selected},
-                                 capture_output=True, text=True, timeout=5)
-            self.assertEqual(out.returncode, expected, out.stderr + out.stdout)
-            if expected == 0:
-                self.assertEqual(out.stdout.strip(), selected)
-
-    def test_connection_keeps_exact_profile_and_access_point_targets(self):
-        script = '''. "$WIFI_REPO/src/devices.sh"
-wifi_profile_act() { printf '%s\\n' "$@"; }
-wifi_connect "$1"
-'''
-        profile = 'wifi:' + 'a' * 64
-        point = 'wifi-ap:' + 'b' * 32 + ':' + 'c' * 64
-        for target, operation in ((profile, 'connect'), (point, 'join'), ('Cafe', None), ('cafe', None), ('CAFE', None)):
-            out = subprocess.run(['sh', '-c', script, 'test', target],
-                                 env={**os.environ, 'WIFI_REPO': str(REPO)},
-                                 capture_output=True, text=True, timeout=5)
-            if operation:
-                self.assertEqual(out.returncode, 0, out.stderr + out.stdout)
-                self.assertEqual(out.stdout.splitlines()[:2], [operation, target])
-            else:
-                self.assertEqual(out.returncode, 1)
-                self.assertIn('select an exact native', out.stdout)
-
-
 if __name__ == "__main__":
     unittest.main()

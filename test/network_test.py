@@ -95,15 +95,6 @@ class NativeRecovery(unittest.TestCase):
     def act(self, action, *args):
         return network.run(self.folder, action, network.reference("eth0", self.target), list(args))
 
-    def test_address_label_and_dot_dns_survive_verified_undo(self):
-        original = copy.deepcopy(self.public)
-        address = self.act("address", "192.0.2.8/24", "none")
-        network.run(self.folder, "restore", address["undo"], [])
-        self.assertEqual(self.public["ipv4"], original["ipv4"])
-        dns = self.act("dns", "198.51.100.53")
-        network.run(self.folder, "restore", dns["undo"], [])
-        self.assertEqual(self.public["ipv4"], original["ipv4"])
-
     def test_undo_never_overwrites_an_address_label_set_after_the_change(self):
         address = self.act("address", "192.0.2.8/24", "none")
         self.public["ipv4"]["address-data"][0]["label"] = "eth0:external"
@@ -114,49 +105,12 @@ class NativeRecovery(unittest.TestCase):
         self.assertEqual(self.public["ipv4"]["address-data"], [{"address": "192.0.2.8", "prefix": 24, "label": "eth0:external"}])
         self.assertEqual(self.updates, updates)
 
-    def test_external_change_at_dispatch_wins_native_version_check(self):
-        original = copy.deepcopy(self.public["ipv4"])
-        self.concurrent = True
-        with self.assertRaises(network.Refused):
-            self.act("dns", "198.51.100.53")
-        self.assertEqual(self.public["ipv4"], original)
-        self.assertEqual(self.public["connection"]["id"], "native edit")
-        self.assertEqual(self.updates, [])
-        self.assertEqual(self.versions, [(1, 1)])
-
-    def test_unsaved_native_settings_are_not_persisted_by_a_public_edit(self):
-        self.act("dns", "203.0.113.53")
-        self.unsaved = True
-        self.act("dns", "198.51.100.53")
-        self.assertEqual(self.updates, [1 | 64, 2 | 64])
-
     def test_unknown_address_attributes_refuse_before_mutation(self):
         self.public["ipv4"]["address-data"][0]["future-attribute"] = "native"
         with self.assertRaisesRegex(network.Refused, "cannot yet be recovered"):
             self.act("address", "192.0.2.8/24", "none")
         self.assertEqual(self.updates, [])
         self.assertEqual(self.public["ipv4"]["address-data"][0]["future-attribute"], "native")
-
-    def test_helper_interruption_keeps_the_host_recovery_pointer(self):
-        dispatched = []
-        def interrupted(argv, *_):
-            self.assertEqual(argv.count("--receipt"), 1)
-            token = argv[argv.index("--receipt") + 1]
-            self.assertRegex(token, r"^[0-9a-f]{64}$")
-            pointer = self.folder / (token + ".json")
-            self.assertEqual(json.loads(pointer.read_text()), {"backend": "dhcpcd"})
-            dispatched.append(pointer)
-            raise subprocess.TimeoutExpired("helper", 50)
-        with patch.object(network, "privileged_dhcp", side_effect=interrupted), \
-                patch('network_root.installation'), \
-                patch('dhcp.require_mutation'), \
-                self.assertRaises(network.Refused) as error:
-            network.dhcpcd(self.folder, "dns", network.reference("eth0", self.target), ["192.0.2.53"])
-        self.assertEqual(error.exception.status, "unconfirmed")
-        records = list(self.folder.glob("*.json"))
-        self.assertEqual(len(records), 1)
-        self.assertEqual(records, dispatched)
-        self.assertEqual(json.loads(records[0].read_text()), {"backend": "dhcpcd"})
 
     def test_unsafe_dhcp_owner_never_creates_host_receipts_or_authentication(self):
         import dhcp
@@ -179,39 +133,6 @@ class NativeRecovery(unittest.TestCase):
             "route-data": [{"dest": "2001:db8:1::", "prefix": 64, "next-hop": "fe80::2"}]}
         return network.reference("eth0", self.target, "ipv6")
 
-    def test_ipv6_address_dns_and_undo_preserve_ipv4_and_native_ipv6_policy(self):
-        selected = self.ipv6()
-        original = copy.deepcopy(self.public)
-        self.assertNotEqual(selected, network.reference("eth0", self.target))
-        for action, values in (("address", ["2001:db8::8/64", "fe80::2"]),
-                               ("dns", ["2001:db8::54"]), ("auto", [])):
-            with self.subTest(action=action):
-                result = network.run(self.folder, action, selected, values)
-                self.assertEqual(self.public["ipv4"], original["ipv4"])
-                self.assertEqual(self.public["ipv6"]["route-data"], original["ipv6"]["route-data"])
-                self.assertEqual(self.public["ipv6"]["ip6-privacy"], 2)
-                # A later native edit to the other family is outside this undo.
-                self.public["ipv4"]["route-metric"] = 200
-                original["ipv4"]["route-metric"] = 200
-                network.run(self.folder, "restore", result["undo"], [])
-                self.assertEqual(self.public, original)
-
-    def test_ipv6_interrupted_update_recovers_from_its_family_receipt(self):
-        selected = self.ipv6()
-        original = copy.deepcopy(self.public)
-        update = self.Update2
-        def interrupted(*args, **kwargs):
-            update(*args, **kwargs)
-            raise SystemExit(143)
-        with patch.object(self, "Update2", interrupted), self.assertRaises(SystemExit):
-            network.run(self.folder, "address", selected, ["2001:db8::8/64", "fe80::2"])
-        receipt, = self.folder.glob("*.json")
-        record = json.loads(receipt.read_text())
-        self.assertFalse(record["ready"])
-        self.assertEqual(set(record["before"]), set(network.fields("ipv6")))
-        network.run(self.folder, "restore", receipt.stem, [])
-        self.assertEqual(self.public, original)
-
     def test_ipv6_same_family_external_edit_and_replaced_target_are_preserved(self):
         selected = self.ipv6()
         result = network.run(self.folder, "dns", selected, ["2001:db8::54"])
@@ -224,33 +145,6 @@ class NativeRecovery(unittest.TestCase):
         with self.assertRaisesRegex(network.Refused, "changed"):
             network.run(self.folder, "auto", selected, [])
         self.assertEqual(len(self.updates), count)
-
-    def test_ipv6_fields_cannot_be_written_through_an_ipv4_selection(self):
-        self.ipv6()
-        with self.assertRaises(network.Refused):
-            self.act("address", "2001:db8::8/64", "fe80::1")
-        self.assertEqual(self.updates, [])
-
-    def test_reapply_keeps_pending_saved_and_applied_only_native_settings_separate(self):
-        selected = self.ipv6()
-        self.applied = copy.deepcopy(self.public)
-        self.applied_version = 23
-        self.applied["ipv4"]["address-data"][0]["address"] = "192.0.2.44"
-        self.public["ipv4"]["address-data"][0]["address"] = "192.0.2.77"
-        self.public["ipv6"]["ip6-privacy"] = 1
-        self.public["connection"]["id"] = "pending native rename"
-        old_saved, old_applied = copy.deepcopy(self.public), copy.deepcopy(self.applied)
-        with patch.object(network, "reapply", REAPPLY):
-            result = network.run(self.folder, "dns", selected, ["2001:db8::54"])
-            self.assertEqual(self.applied["ipv4"], old_applied["ipv4"])
-            self.assertEqual(self.applied["connection"], old_applied["connection"])
-            self.assertEqual(self.applied["ipv6"]["ip6-privacy"], old_applied["ipv6"]["ip6-privacy"])
-            self.assertEqual(self.applied["ipv6"]["dns-data"], ["2001:db8::54"])
-            self.assertEqual(self.public["ipv4"], old_saved["ipv4"])
-            network.run(self.folder, "restore", result["undo"], [])
-        self.assertEqual(self.applied, old_applied)
-        self.assertEqual(self.public, old_saved)
-        self.assertEqual(self.applied_version, 25)
 
     def test_same_family_pending_changes_refuse_before_mutation(self):
         selected = self.ipv6()
@@ -296,23 +190,6 @@ class NativeRecovery(unittest.TestCase):
         recovery.assert_not_called()
         self.assertEqual(self.updates, [])
         network.reapply.assert_not_called()
-
-    def test_reapply_uses_modern_native_fields_without_lossy_legacy_overrides(self):
-        selected = self.ipv6()
-        self.applied = copy.deepcopy(self.public)
-        self.applied_version = 1
-        for group in self.applied.values():
-            if "method" in group:
-                group.update(dns=[1], addresses=[[1, 2, 3]], routes=[[1, 2, 3]])
-        self.applied["ipv4"]["route-data"] = [{"dest": "203.0.113.0", "prefix": 24, "table": 100}]
-        self.public["ipv6"]["dns"] = [b"\0" * 16]
-        with patch.object(network, "reapply", REAPPLY):
-            network.run(self.folder, "dns", selected, ["2001:db8::54"])
-        for family in ("ipv4", "ipv6"):
-            self.assertFalse({"dns", "addresses", "routes"} & self.applied[family].keys())
-        self.assertEqual(self.applied["ipv4"]["dns-data"], ["192.0.2.53#dns.example"])
-        self.assertEqual(self.applied["ipv4"]["address-data"][0]["label"], "eth0:original")
-        self.assertEqual(self.applied["ipv4"]["route-data"][0]["table"], 100)
 
     def test_an_edit_while_the_dispatch_intent_is_written_is_never_overwritten(self):
         save = network.save
@@ -506,31 +383,6 @@ class RecoveryIdentity(unittest.TestCase):
 
 
 class IPv6Readback(unittest.TestCase):
-    def test_native_multiple_address_and_dns_formats_agree(self):
-        expected = dict(zip(network.fields("ipv6"), ("manual", "2001:db8::8/64, 2001:db8::9/64", "", "2001:db8::53, 2001:db8::54", "yes")))
-        live = {"IP6.ADDRESS": "2001:db8::8/64\n2001:db8::9/64", "IP6.GATEWAY": "", "IP6.DNS": "2001:db8::53\n2001:db8::54"}
-        policy = {key: value.replace(", ", ",") for key, value in expected.items()}
-        with patch.object(network, "read", return_value=expected), patch.object(network, "profile", return_value=UUID), \
-                patch.object(network, "native", side_effect=lambda *args: live[args[3]]), \
-                patch.object(network, "applied_policy", return_value=policy), patch.object(network, "VERIFY_IPV6_SECONDS", 0), \
-                patch.object(network, "ipv6_addresses", return_value={"2001:db8::8/64", "2001:db8::9/64"}):
-            network.verify("eth0", UUID, expected)
-
-    def test_automatic_dns_waits_for_the_native_lease_and_effective_servers(self):
-        expected = dict(zip(network.fields("ipv6"), ("auto", "", "", "", "no")))
-        live = {"IP6.ADDRESS": "2001:db8::8/64", "IP6.GATEWAY": "fe80::1", "IP6.DNS": "2001:db8::54"}
-        with patch.object(network, "read", return_value=expected), patch.object(network, "profile", return_value=UUID), \
-                patch.object(network, "revalidate"), patch.object(network, "native", side_effect=lambda *args: live[args[3]]), \
-                patch.object(network, "applied_policy", return_value=expected), patch.object(network, "VERIFY_IPV6_SECONDS", 0), \
-                patch.object(network, "ipv6_addresses", return_value={"2001:db8::8/64"}), \
-                patch.object(network, "lease_dns", return_value=None) as lease:
-            for dns in (None, {"2001:db8::53"}):
-                lease.return_value = dns
-                with self.assertRaisesRegex(network.Refused, "DHCP DNS"):
-                    network.verify("eth0", UUID, expected, {"device": "/device/1"}, require_lease=True)
-            live["IP6.DNS"] = "2001:db8::53"
-            network.verify("eth0", UUID, expected, {"device": "/device/1"}, require_lease=True)
-
     def test_address_validation_handles_native_link_local_gateway_and_rejects_mixed_families(self):
         change = network.changes("address", ["2001:0db8::8/64", "fe80:0::1"], "ipv6")
         self.assertEqual(change, {"ipv6.method": "manual", "ipv6.addresses": "2001:db8::8/64", "ipv6.gateway": "fe80::1"})
@@ -556,65 +408,6 @@ class IPv6Readback(unittest.TestCase):
         rows[0]["ifname"] = "replacement0"
         with patch.object(network.subprocess, "run", return_value=SimpleNamespace(stdout=json.dumps(rows))), self.assertRaises(network.Refused):
             network.ipv6_addresses("eth0")
-
-    def test_ipv6_confirmation_needs_native_policy_dns_and_usable_kernel_address(self):
-        expected = dict(zip(network.fields("ipv6"), ("auto", "", "", "2001:db8::53", "yes")))
-        live = {"IP6.ADDRESS": "2001:db8::8/64\nfe80::1/64", "IP6.GATEWAY": "fe80::2", "IP6.DNS": "2001:db8::53"}
-        policy = {k: expected[k] for k in ("ipv6.method", "ipv6.dns", "ipv6.ignore-auto-dns")}
-        with patch.object(network, "read", return_value=expected), patch.object(network, "profile", return_value=UUID), \
-                patch.object(network, "native", side_effect=lambda *args: live[args[3]]), \
-                patch.object(network, "applied_policy", return_value=policy), patch.object(network, "VERIFY_IPV6_SECONDS", 0), \
-                patch.object(network, "ipv6_addresses", return_value={"fe80::1/64"}) as kernel:
-            with self.assertRaisesRegex(network.Refused, "IPv6 address"):
-                network.verify("eth0", UUID, expected)
-            kernel.return_value = {"2001:db8::8/64", "fe80::1/64"}
-            network.verify("eth0", UUID, expected)
-            live["IP6.DNS"] = "2001:db8::54"
-            with self.assertRaisesRegex(network.Refused, "DNS servers"):
-                network.verify("eth0", UUID, expected)
-            live["IP6.DNS"] = "2001:db8::53"
-            policy["ipv6.method"] = "manual"
-            with self.assertRaisesRegex(network.Refused, "applied IPv6 method"):
-                network.verify("eth0", UUID, expected)
-
-    def test_disabled_recovery_waits_for_owned_address_removal_and_keeps_external_addresses(self):
-        expected = dict(zip(network.fields("ipv6"), ("disabled", "", "", "", "no")))
-        live = {"IP6.ADDRESS": "2001:db8::8/64", "IP6.GATEWAY": "", "IP6.DNS": ""}
-        policy = {k: expected[k] for k in ("ipv6.method", "ipv6.dns", "ipv6.ignore-auto-dns")}
-        with patch.object(network, "read", return_value=expected), patch.object(network, "profile", return_value=UUID), \
-                patch.object(network, "native", side_effect=lambda *args: live[args[3]]), \
-                patch.object(network, "applied_policy", return_value=policy), patch.object(network, "VERIFY_IPV6_SECONDS", 0), \
-                patch.object(network, "ipv6_addresses", return_value={"2001:db8::8/64"}) as kernel:
-            with self.assertRaisesRegex(network.Refused, "still present"):
-                network.verify("eth0", UUID, expected, removed={"2001:db8::8/64"})
-            live["IP6.ADDRESS"] = ""
-            with self.assertRaisesRegex(network.Refused, "still present"):
-                network.verify("eth0", UUID, expected, removed={"2001:db8::8/64"})
-            kernel.return_value = {"2001:db8::99/64"}
-            network.verify("eth0", UUID, expected, removed={"2001:db8::8/64"})
-
-    def test_restarted_recovery_of_restored_profile_still_verifies_owned_address_removal(self):
-        before = dict(zip(network.fields("ipv6"), ("disabled", "", "", "", "no")))
-        after = {**before, "ipv6.method": "manual", "ipv6.addresses": "2001:db8::8/64"}
-        target = dict(interface="eth0", device="/device/1", active="/active/1", connection="/profile/1", owner=":1.7", uuid=UUID)
-        live = {"IP6.ADDRESS": "2001:db8::8/64", "IP6.GATEWAY": "", "IP6.DNS": ""}
-        policy = {k: before[k] for k in ("ipv6.method", "ipv6.dns", "ipv6.ignore-auto-dns")}
-        with tempfile.TemporaryDirectory() as directory, patch.object(network, "read", return_value=before), \
-                patch.object(network, "profile", return_value=UUID), patch.object(network, "identity", return_value=target), \
-                patch.object(network, "reapply"), patch.object(network, "native", side_effect=lambda *args: live[args[3]]), \
-                patch.object(network, "applied_policy", return_value=policy), patch.object(network, "VERIFY_IPV6_SECONDS", 0), \
-                patch.object(network, "ipv6_addresses", return_value={"2001:db8::8/64"}) as kernel:
-            folder, token = Path(directory), "e" * 64
-            network.save(folder, token, dict(device="eth0", uuid=UUID, target=target, before=before,
-                after=after, ready=False, dispatching=True, restored=True))
-            with self.assertRaisesRegex(network.Refused, "still present") as error:
-                network.run(folder, "restore", token, [])
-            self.assertEqual(error.exception.status, "unconfirmed")
-            self.assertEqual(json.loads((folder / (token + ".json")).read_text())["status"], "unconfirmed")
-            live["IP6.ADDRESS"] = ""
-            kernel.return_value = {"2001:db8::99/64"}
-            network.run(folder, "restore", token, [])
-            self.assertEqual(json.loads((folder / (token + ".json")).read_text())["status"], "rolled_back")
 
 
 class Network(unittest.TestCase):
@@ -735,22 +528,6 @@ class Network(unittest.TestCase):
         self.assertEqual(self.settings, self.original)
         self.assertEqual(sum(call[:2] == ("device", "reapply") for call in self.calls), 2)
         self.assertFalse(any(json.loads(p.read_text())["ready"] for p in self.folder.glob("*.json")))
-
-    def test_interrupted_normalized_write_recovers_after_restart(self):
-        original_native = self.native
-        def interrupted(*args):
-            result = original_native(*args)
-            if args[:2] == ("connection", "modify"):
-                self.settings["ipv4.dns"] = self.settings["ipv4.dns"].replace(",", ", ")
-                raise KeyboardInterrupt()
-            return result
-        with patch.object(network, "native", interrupted), self.assertRaises(KeyboardInterrupt):
-            network.run(self.folder, "dns", self.selection, ["192.0.2.53,198.51.100.53"])
-        receipt = next(self.folder.glob("*.json"))
-        self.assertFalse(json.loads(receipt.read_text())["ready"])
-        network.run(self.folder, "restore", receipt.stem, [])
-        self.assertEqual(self.settings, self.original)
-        self.assertEqual(self.live, self.original)
 
     def test_interrupted_normalized_write_preserves_external_edit(self):
         original_native = self.native
@@ -1025,44 +802,6 @@ class Provider(unittest.TestCase):
                 self.assertNotEqual(refused.returncode, 0)
                 self.assertIn("keeps control", refused.stdout)
                 self.assertEqual((root / "native.log").read_text(), log)
-
-    def test_hidden_network_label_without_observed_radio_never_reaches_native_backend(self):
-        # Hidden joins now require explicit security and an observed interface.
-        # Native success/credential stdin is covered by wifi_hidden_native.py.
-        for backend in ("nmcli", "iwctl", "wpa_cli"):
-            with self.subTest(backend=backend), tempfile.TemporaryDirectory() as tmp:
-                root = Path(tmp)
-                bins = root / "bin"
-                bins.mkdir()
-                (root / "config/spark-shell").mkdir(parents=True)
-                (root / "config/spark-shell/config").write_text("DESKTOP=sway\n")
-                (root / "sys/class/net/wlan0/wireless").mkdir(parents=True)
-                (root / "os-release").write_text("ID=fixture\n")
-                (bins / "uname").write_text("#!/bin/sh\necho Linux\n")
-                stub = "#!" + sys.executable + "\n" + "import json,os,sys\nfrom pathlib import Path\np=Path(os.environ['NETWORK_TEST_ROOT'])/'native.calls'\nwith p.open('a') as stream: stream.write(json.dumps(sys.argv)+'\\n')\nraise SystemExit(1)\n"
-                for name in ("nmcli", "iwctl", "wpa_cli", "dbus-send"):
-                    (bins / name).write_text(stub)
-                for path in bins.iterdir():
-                    path.chmod(0o755)
-                env = {**os.environ, "PATH": str(bins) + ":" + os.environ["PATH"],
-                       "HOME": tmp, "XDG_CONFIG_HOME": str(root / "config"), "XDG_STATE_HOME": str(root / "state"),
-                       "SPARK_SHELL_SYS": str(root / "sys"), "SPARK_OS_RELEASE": str(root / "os-release"),
-                       "DBUS_SYSTEM_BUS_ADDRESS": "unix:path=" + str(root / "absent-bus"), "NETWORK_TEST_ROOT": tmp}
-                password = 'quoted "password" with spaces'
-                request = json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {
-                    "name": "wifi_hidden", "arguments": {"name": "hidden cafe", "password": password}}})
-                out = subprocess.run([sys.executable, str(REPO / "test/mcp_client.py"), str(REPO / "spark-shell"), "provide", "wifi"],
-                    input=json.dumps({"jsonrpc":"2.0","id":0,"method":"initialize","params":{
-                        "protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"test","version":"0"}}})
-                    + "\n" + '{"jsonrpc":"2.0","method":"notifications/initialized"}\n' + request + "\n",
-                    text=True, capture_output=True, env=env, timeout=20)
-                self.assertEqual(out.returncode, 0, out.stderr)
-                result = next(json.loads(line) for line in out.stdout.splitlines() if json.loads(line).get("id") == 1)
-                self.assertIn("missing device", result["error"]["message"])
-                calls = (root / "native.calls").read_text() if (root / "native.calls").exists() else ""
-                self.assertNotIn(password, calls + out.stdout + out.stderr)
-                for action in ('"connect"', '"connect-hidden"', '"add_network"', '"set_network"'):
-                    self.assertNotIn(action, calls)
 
     def test_native_profile_rows_mutation_receipt_and_guarded_undo(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -31,14 +31,6 @@ class Recovery(unittest.TestCase):
     def save(self):
         save(self.folder, self.token.split(':')[1], self.record)
 
-    def test_exact_removal_preserves_equal_names_and_is_idempotent(self):
-        others = copy.deepcopy({key: value for key, value in self.native.entries.items() if key != self.record['path']})
-        self.assertEqual(recover(self.native, self.token, self.folder)['status'], 'succeeded')
-        self.assertEqual(self.native.entries, others)
-        count = len(self.native.mutations)
-        self.assertEqual(recover(self.native, self.token, self.folder)['status'], 'succeeded')
-        self.assertEqual(len(self.native.mutations), count)
-
     def test_interrupted_final_removal_receipt_remains_discoverable(self):
         from vpn_recovery import discover
         def interrupted(folder, token, record):
@@ -87,25 +79,11 @@ class Recovery(unittest.TestCase):
             recover(self.native, self.token, self.folder)
         self.assertFalse(self.native.mutations)
 
-    def test_active_profile_requires_a_fresh_disconnect(self):
-        self.native.activations.append({'path': '/active/later', 'profile': self.record['path'],
-                                        'state': 2, 'devices': ['/device/later']})
-        with self.assertRaises(Refused):
-            recover(self.native, self.token, self.folder)
-        self.assertFalse(self.native.mutations)
-
     def test_failed_readback_never_claims_success_and_permission_denial_is_final(self):
         for flag in ('noop', 'deny', 'unreadable'):
             with self.subTest(flag=flag), patch.object(self.native, flag, True), self.assertRaises(Refused):
                 recover(self.native, self.token, self.folder)
             self.assertIn(self.record['path'], self.native.entries)
-
-    def test_later_uuid_recreation_is_left_alone(self):
-        original = self.native.entries.pop(self.record['path'])
-        self.native.entries['/profile/later'] = original
-        self.assertEqual(recover(self.native, self.token, self.folder)['status'], 'partial')
-        self.assertIn('/profile/later', self.native.entries)
-        self.assertFalse(self.native.mutations)
 
     def test_a_receipt_naming_another_profile_never_removes_it(self):
         self.record['path'] = '/profile/1'

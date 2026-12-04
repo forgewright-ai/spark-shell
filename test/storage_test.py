@@ -93,11 +93,6 @@ class Storage(unittest.TestCase):
             with self.assertRaises(storage.Refused):
                 storage.act("mount", label)
 
-    def test_labels_can_change_without_changing_native_identity(self):
-        target = self.target("/dev/sdb1")
-        self.devices[0]["children"][0]["label"] = "renamed"
-        self.assertEqual(target, self.target("/dev/sdb1"))
-
     def test_path_uuid_and_major_minor_reuse_on_replacement_refuses_stale_selection(self):
         target = self.target("/dev/sdb1")
         self.sequence["/dev/sdb"] = "boot:3"
@@ -152,26 +147,6 @@ class Storage(unittest.TestCase):
             storage.act("mount", target)
         self.assertEqual(self.mutations(), [])
 
-    def test_mount_open_unmount_and_eject_are_read_back(self):
-        volume = self.target("/dev/sdb1")
-        drive = self.target("/dev/sdb")
-        result = storage.act("open", volume)
-        self.assertEqual(result["mount"], "/media/fixture")
-        self.assertEqual(len(self.mutations()), 1)
-        storage.act("mount", volume)
-        self.assertEqual(len(self.mutations()), 1)
-        storage.act("unmount", volume)
-        storage.act("mount", volume)
-        self.assertEqual(storage.act("eject", drive)["status"], "succeeded")
-        self.assertEqual([d["path"] for d in self.devices], ["/dev/sdc"])
-        self.assertNotIn("native diagnostic", json.dumps(result))
-
-    def test_native_exit_success_without_effect_is_unconfirmed(self):
-        self.noop = "mount"
-        with patch.object(storage.time, "monotonic", side_effect=[0, 4]), self.assertRaises(storage.Refused) as error:
-            storage.act("mount", self.target("/dev/sdb1"))
-        self.assertEqual(error.exception.status, "unconfirmed")
-
     def test_eject_refusal_after_unmount_is_partial(self):
         self.devices[0]["children"][0]["mountpoints"] = ["/media/fixture"]
         self.refuse = "power-off"
@@ -183,17 +158,6 @@ class Storage(unittest.TestCase):
     def test_power_off_without_disappearance_is_unconfirmed(self):
         self.noop = "power-off"
         with self.assertRaises(storage.Refused) as error:
-            storage.act("eject", self.target("/dev/sdb"))
-        self.assertEqual(error.exception.status, "unconfirmed")
-
-    def test_failed_ejection_readback_never_claims_safe_removal(self):
-        native = self.native
-        def unreadable(*args):
-            result = native(*args)
-            if args[:2] == ("udisksctl", "power-off"):
-                self.read_failure = True
-            return result
-        with patch.object(storage, "native", unreadable), self.assertRaises(storage.Refused) as error:
             storage.act("eject", self.target("/dev/sdb"))
         self.assertEqual(error.exception.status, "unconfirmed")
 
@@ -234,19 +198,6 @@ class Storage(unittest.TestCase):
         self.assertEqual(error.exception.status, "partial")
         self.assertFalse(any(c[1] == "power-off" for c in self.mutations()))
 
-    def test_error_after_native_effect_is_reconciled_by_readback(self):
-        native = self.native
-        def error_after_effect(*args):
-            result = native(*args)
-            if args[0] == "udisksctl":
-                raise storage.Refused("native error after changing state")
-            return result
-        volume, drive = self.target("/dev/sdb1"), self.target("/dev/sdb")
-        with patch.object(storage, "native", error_after_effect):
-            self.assertEqual(storage.act("mount", volume)["status"], "succeeded")
-            self.assertEqual(storage.act("eject", drive)["status"], "succeeded")
-        self.assertEqual([d["path"] for d in self.devices], ["/dev/sdc"])
-
     def test_missing_kernel_identity_and_system_mounts_refuse_mutation(self):
         self.sequence["/dev/sdb"] = ""
         with self.assertRaises(storage.Refused):
@@ -264,79 +215,6 @@ class Storage(unittest.TestCase):
         self.assertEqual(error.exception.status, "failed")
         self.assertEqual(len(self.mutations()), 1)
         self.assertEqual(self.mutations()[0][3], "/dev/sdb1")
-
-
-class StoragePolicy(unittest.TestCase):
-    def setUp(self):
-        self.temp = tempfile.TemporaryDirectory()
-        self.addCleanup(self.temp.cleanup)
-        self.root = Path(self.temp.name)
-        self.rule = self.root / "root/etc/polkit-1/rules.d/50-spark-shell-storage.rules"
-        self.record = self.root / "state/storage.polkit"
-        self.script = '''set -eu
-STATE_DIR=$POLKIT_TMP/state; TMP=$POLKIT_TMP; ROOT=$POLKIT_TMP/root
-. "$POLKIT_REPO/src/storage.sh"
-init_shape() { echo runit; }
-storage_rule() { printf 'native policy fixture\n'; }
-need() { [ "${POLKIT_DRY:-}" != yes ]; }
-seat_root() { :; }
-row() { :; }
-ok() { :; }
-mkdir_private() { mkdir -p "$1"; }
-root_try() { mkdir -p "$(dirname "$2")"; cp "$1" "$2"; }
-root_do() { "$@"; }
-"$1"
-'''
-
-    def call(self, action="storage_apply", **env):
-        result = subprocess.run(["sh", "-c", self.script, "test", action], capture_output=True, text=True, timeout=5,
-            env={**os.environ, "POLKIT_TMP": str(self.root), "POLKIT_REPO": str(REPO), **env})
-        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
-
-    def test_first_install_dry_run_survives_a_missing_optional_receipt(self):
-        self.call(POLKIT_DRY="yes")
-        self.assertFalse(self.rule.exists())
-        self.assertFalse(self.record.exists())
-
-    def test_owned_policy_installs_and_removes_with_its_receipt(self):
-        self.call()
-        self.assertTrue(self.rule.exists())
-        self.assertTrue(self.record.exists())
-        self.call("storage_off")
-        self.assertFalse(self.rule.exists())
-        self.assertFalse(self.record.exists())
-
-    def test_external_edits_survive_both_reinstall_and_removal(self):
-        self.call()
-        self.rule.write_text("native administrator policy\n")
-        for action in ("storage_apply", "storage_off"):
-            self.call(action)
-            self.assertEqual(self.rule.read_text(), "native administrator policy\n")
-            self.assertTrue(self.record.exists())
-
-    def test_unowned_existing_policy_is_preserved(self):
-        self.rule.parent.mkdir(parents=True)
-        self.rule.write_text("existing policy\n")
-        self.call()
-        self.assertEqual(self.rule.read_text(), "existing policy\n")
-        self.assertFalse(self.record.exists())
-
-    def test_missing_owned_policy_is_reinstalled(self):
-        self.call()
-        self.rule.unlink()
-        self.call()
-        self.assertEqual(self.rule.read_text(), "native policy fixture\n")
-
-    def test_replaced_symlink_is_preserved_without_following_it(self):
-        self.call()
-        self.rule.unlink()
-        other = self.root / "administrator.rules"
-        other.write_text("unrelated native policy\n")
-        self.rule.symlink_to(other)
-        for action in ("storage_apply", "storage_off"):
-            self.call(action)
-            self.assertTrue(self.rule.is_symlink())
-            self.assertEqual(other.read_text(), "unrelated native policy\n")
 
 
 class StorageProvider(unittest.TestCase):
@@ -388,50 +266,6 @@ p.write_text(json.dumps(data))
 
     def rows(self, provider):
         return provider.rows("spark-shell://storage/rows")["rows"]
-
-    def test_native_selection_survives_rows_more_page_and_mutation(self):
-        with Provider(self, section="storage") as provider:
-            rows = self.rows(provider)
-            volumes = [r for r in rows if (r.get("tool") or {}).get("name") == "storage_mount"]
-            self.assertEqual([r["text"] for r in volumes], ["Photos", "photos"])
-            first, second = [r["tool"]["arguments"]["name"] for r in volumes]
-            self.assertNotEqual(first, second)
-            self.assertTrue(second.startswith("fs:"))
-            self.assertTrue(volumes[1]["more"][0]["arguments"]["name"].startswith("drive:"))
-            result = provider.call("storage_mount", name=second)
-            self.assertFalse(result["isError"], result)
-            self.assertEqual(result["structuredContent"]["undo"]["arguments"]["name"], second)
-            state = json.loads(self.fixture.read_text())["blockdevices"]
-            self.assertEqual(state[0]["children"][0]["mountpoints"], [])
-            self.assertEqual(state[1]["children"][0]["mountpoints"], ["/media/fixture"])
-            page = provider.ask("resources/read", {"uri": volumes[1]["page"]})
-            self.assertNotIn("error", page)
-
-    def test_model_discovers_operation_but_cannot_execute_without_grant(self):
-        with Provider(self, section="storage", authorized=False) as provider:
-            tools = provider.ask("tools/list")["result"]["tools"]
-            mount = next(t for t in tools if t["name"] == "storage_mount")
-            self.assertTrue(mount["_meta"]["spark-shell/approval"])
-            self.assertNotIn("spark-shell/person", mount["_meta"])
-            target = next(r["tool"]["arguments"]["name"] for r in self.rows(provider)
-                          if (r.get("tool") or {}).get("name") == "storage_mount")
-            result = provider.call("storage_mount", name=target)
-            self.assertIn("authorization", result["error"]["message"])
-            self.assertFalse(self.fixture.with_suffix(".calls").exists())
-
-    def test_terminal_grant_preserves_current_account_ai_permissions(self):
-        with Provider(self, section="storage") as provider:
-            target = next(r["tool"]["arguments"]["name"] for r in self.rows(provider)
-                          if (r.get("tool") or {}).get("name") == "storage_mount")
-        config = self.home / "config/spark-shell/config"
-        config.parent.mkdir(parents=True, exist_ok=True)
-        for policy in ("read", "off", "act"):
-            config.write_text("DESKTOP=sway\nAI_ACCESS=" + policy + "\n")
-            with patch.dict(os.environ, self.env, clear=True):
-                result = authorization._native_call("storage", {"name": "storage_mount", "arguments": {"name": target}})
-            self.assertEqual(result.get("isError", False), policy != "act", result)
-            self.assertEqual(result["structuredContent"]["status"], "succeeded" if policy == "act" else "failed")
-            self.assertEqual(self.fixture.with_suffix(".calls").exists(), policy == "act")
 
     def test_partial_ejection_survives_the_provider_contract(self):
         data = json.loads(self.fixture.read_text())

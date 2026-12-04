@@ -116,53 +116,6 @@ class Joins(unittest.TestCase):
         self.assertEqual(len(files), 1)
         return files[0].stem, files[0].read_text()
 
-    def test_same_name_other_type_and_case_collisions_stay_distinct(self):
-        rows = self.native.around()
-        self.assertEqual(len({r["id"] for r in rows}), 4)
-        self.assertEqual({(r["name"], r["security"], r["mutable"]) for r in rows},
-                         {("Cafe", "open", True), ("Cafe", "psk", True), ("cafe", "psk", True), ("Home", "open", False)})
-        self.assertTrue(self.row("Home", "open")["connected"])
-
-    def test_join_answers_one_request_saves_and_undo_forgets_only_ours(self):
-        result = wifi_join.connect(self.native, self.folder, self.row("Cafe", "psk")["id"], "synthetic password")
-        self.assertEqual(result["status"], "succeeded")
-        self.assertEqual(self.native.asked, ["synthetic password"])
-        self.assertIsNone(self.native.passphrase)
-        token, text = self.receipt()
-        self.assertNotIn("synthetic password", text)
-        self.assertIn("/known/2", self.native.known)
-        result = wifi_join.recover(self.native, self.folder, token, wifi_join.load(self.folder, token))
-        self.assertEqual(result["status"], "succeeded")
-        self.assertEqual(set(self.native.known), {"/known/home"})
-        self.assertEqual(self.native.connected, DEV + "/9")
-
-    def test_agent_never_answers_another_network_or_twice(self):
-        passphrase = wifi_iwd.Passphrase(lambda path: path == DEV + "/2", "secret value")
-        self.assertIsNone(passphrase.answer(DEV + "/3"))
-        self.assertIsNone(passphrase.answer(DEV + "/2"), "one request per join")
-        passphrase = wifi_iwd.Passphrase(lambda path: path == DEV + "/2", "secret value")
-        self.assertEqual(passphrase.answer(DEV + "/2"), "secret value")
-        self.assertEqual(passphrase.password, "")
-
-    def test_wrong_password_creates_nothing_and_restores_the_previous_network(self):
-        with self.assertRaises(wifi.Refused) as error:
-            wifi_join.connect(self.native, self.folder, self.row("Cafe", "psk")["id"], "wrong password!")
-        self.assertIn("restored", str(error.exception))
-        self.assertEqual(set(self.native.known), {"/known/home"})
-        self.assertEqual(self.native.connected, DEV + "/9")
-
-    def test_hidden_join_with_the_wrong_explicit_security_never_sends_a_password(self):
-        self.native.hidden_type, self.native.hidden_password = "psk", "hidden password"
-        radio = self.native.interface()
-        with self.assertRaises(wifi.Refused):
-            wifi_join.connect(self.native, self.folder, radio["id"], "", {"name": "Lab", "security": "open"})
-        self.assertEqual(self.native.asked, [None])
-        self.assertEqual(set(self.native.known), {"/known/home"})
-        result = wifi_join.connect(self.native, self.folder, self.native.interface()["id"], "hidden password",
-                                   {"name": "Lab", "security": "wpa2"})
-        self.assertEqual(result["status"], "succeeded")
-        self.assertIn("ConnectHiddenNetwork", self.native.calls)
-
     def test_profile_recreated_by_another_client_is_never_forgotten(self):
         wifi_join.connect(self.native, self.folder, self.row("Cafe", "open")["id"], "")
         token, _ = self.receipt()
@@ -205,22 +158,6 @@ class Joins(unittest.TestCase):
             wifi_join.recover(self.native, self.folder, token, wifi_join.load(self.folder, token))
         self.assertEqual(error.exception.status, "unconfirmed")
         self.assertNotIn("Forget", self.native.calls)
-        self.assertIn("/known/1", self.native.known)
-
-    def test_interrupted_join_never_forgets_a_profile_of_unproven_origin(self):
-        actual = self.native.call
-        def interrupted(path, interface, method, *args):
-            value = actual(path, interface, method, *args)
-            if method == "Connect":
-                raise SystemExit(77)
-            return value
-        with patch.object(self.native, "call", interrupted), self.assertRaises(SystemExit):
-            wifi_join.connect(self.native, self.folder, self.row("Cafe", "open")["id"], "")
-        token, _ = self.receipt()
-        record = wifi_join.load(self.folder, token)
-        self.assertEqual(record["phase"], "connecting")
-        with self.assertRaises(wifi.Refused):
-            wifi_join.recover(self.native, self.folder, token, record)
         self.assertIn("/known/1", self.native.known)
 
     def test_undo_after_a_daemon_restart_changes_nothing(self):

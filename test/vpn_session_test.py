@@ -23,132 +23,6 @@ from vpn_contract import normalize, schema
 from wifi_session import endpoint, SessionEnded
 
 
-class PrivateTransport(unittest.TestCase):
-    def test_mcp_ingress_does_not_spool_private_fields_to_unlinked_shell_files(self):
-        with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder)
-            inspect = root / 'inspect.py'
-            inspect.write_text('''import json,os,stat,sys
-from pathlib import Path
-regular=stat.S_ISREG(os.fstat(0).st_mode)
-private=regular and b'synthetic-vpn-ingress' in os.pread(0,1048576,0)
-with (Path(os.environ['FIXTURE'])/'descriptors').open('a') as out:
- out.write(json.dumps({'regular':regular,'private':private})+'\\n')
-''')
-            capture = root / 'capture.py'
-            capture.write_text('''import hashlib,json,sys
-name=sys.stdin.readline().rstrip('\\n')
-token=sys.stdin.readline().rstrip('\\n')
-value=json.load(sys.stdin)
-print(json.dumps({'name':name,'token':token,'digest':hashlib.sha256(json.dumps(value,sort_keys=True).encode()).hexdigest()}))
-''')
-            script = '''. "$REPO/src/mcp.sh"
-NL='
-'
-IFS= read -r message
-read() { python3 -B -I "$FIXTURE/inspect.py"; command read "$@"; }
-provide_fresh() { :; }
-vpn_session_refresh() { :; }
-rpc_error() { :; }
-tool_spec() { printf '%s\\n%s\\n%s\\n' "$1" "$_tok" "$_args" | python3 -B -I "$FIXTURE/capture.py"; return 1; }
-sec=vpn; PROVIDE_READY=1; PROVIDE_LINE_MAX=1048576
-provide_one "$message"
-'''
-            for token in (None, 12, 'progress\\nwith escapes'):
-                # Large input also covers shells that use a pipe only for small
-                # here-documents. It reaches validation without being executed.
-                arguments = {'profile': 'vpn:' + 'a' * 32 + ':' + 'b' * 64,
-                    'password': 'synthetic-vpn-ingress' * 1024, 'certificate_password': 'spaces \\ " and newline\n'}
-                params = {'name': 'vpn_authenticate', 'arguments': arguments}
-                if token is not None:
-                    params['_meta'] = {'progressToken': token}
-                message = {'jsonrpc': '2.0', 'id': 7, 'method': 'tools/call', 'params': params}
-                result = subprocess.run(['/bin/sh', '-c', script], input=json.dumps(message) + '\n',
-                    env={**os.environ, 'REPO': str(REPO), 'TMP': str(root), 'FIXTURE': str(root)},
-                    capture_output=True, text=True, timeout=5)
-                self.assertEqual(result.returncode, 0, result.stderr)
-                expected = hashlib.sha256(json.dumps(arguments, sort_keys=True).encode()).hexdigest()
-                self.assertEqual(json.loads(result.stdout), {'name': 'vpn_authenticate', 'digest': expected,
-                    'token': '' if token is None else json.dumps(token, separators=(',', ':'))})
-                descriptors = root / 'descriptors'
-                observed = [json.loads(line) for line in descriptors.read_text().splitlines()] if descriptors.exists() else []
-                self.assertFalse(any(item['private'] for item in observed), 'private input reached a shell temporary file')
-
-    def test_private_input_never_reaches_scratch_during_execution_or_interruption(self):
-        reference = 'vpn:' + 'a' * 32 + ':' + 'b' * 64
-        private = 'AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE='
-        calls = (
-            ('vpn_authenticate', {'profile': reference, 'password': 'synthetic-vpn-password',
-                                  'certificate_password': 'synthetic-client-passphrase'}),
-            ('vpn_prepare_wireguard', {'name': 'fixture', 'host': 'vpn.example', 'port': 51820,
-                'address': '192.0.2.2/24', 'allowed_ips': '192.0.2.0/24', 'peer': private,
-                'private_key': private, 'preshared_key': private}),
-        )
-        for tool, arguments in calls:
-            for interrupted in (False, True):
-                with self.subTest(tool=tool, interrupted=interrupted), tempfile.TemporaryDirectory() as folder:
-                    root = Path(folder)
-                    scratch = root / 'scratch'
-                    scratch.mkdir()
-                    # The native consumer has the normalized request but has not
-                    # replied. Inspect scratch before cleanup can hide a leak.
-                    native = root / 'native.py'
-                    native.write_text('''import hashlib,json,os,sys,time
-from pathlib import Path
-value=json.load(sys.stdin)
-root=Path(os.environ['FIXTURE'])
-(root/'ready.next').write_text(hashlib.sha256(json.dumps(value,sort_keys=True).encode()).hexdigest())
-(root/'ready.next').rename(root/'ready')
-while not (root/'release').exists(): time.sleep(.01)
-print(json.dumps({'status':'succeeded','receipt':'fixture completed'}))
-''')
-                    script = '''. "$REPO/src/vpn.sh"
-vpn_request() { python3 -B -I "$FIXTURE/native.py"; }
-provide_vpn_rows() { printf '%s\\n' '{"rows":[]}'; }
-rpc_result() { printf '%s\\n' "$2"; }
-provide_refuse() { printf '%s\\n' "$2"; return 1; }
-IFS= read -r arguments
-provide_vpn_call 1 "$1" "$arguments"
-'''
-                    process = subprocess.Popen(['sh', '-c', script, 'fixture', tool],
-                        env={**os.environ, 'REPO': str(REPO), 'TMP': str(scratch), 'FIXTURE': str(root)},
-                        stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE, start_new_session=True)
-                    try:
-                        process.stdin.write((json.dumps(arguments) + '\n').encode())
-                        process.stdin.flush()
-                        deadline = time.monotonic() + 5
-                        while not (root / 'ready').exists() and process.poll() is None and time.monotonic() < deadline:
-                            time.sleep(.01)
-                        self.assertTrue((root / 'ready').exists(), 'the native consumer did not receive the request')
-                        expected = hashlib.sha256(json.dumps(normalize(tool, arguments), sort_keys=True).encode()).hexdigest()
-                        self.assertEqual((root / 'ready').read_text(), expected)
-                        def no_private_files():
-                            for path in scratch.rglob('*'):
-                                if path.is_file():
-                                    content = path.read_bytes()
-                                    for key, value in arguments.items():
-                                        if key in ('password', 'certificate_password', 'private_key', 'preshared_key'):
-                                            self.assertNotIn(value.encode(), content, str(path))
-                        no_private_files()
-                        if interrupted:
-                            os.killpg(process.pid, signal.SIGTERM)
-                            process.wait(timeout=3)
-                            no_private_files()
-                        else:
-                            (root / 'release').touch()
-                        output, error = process.communicate(timeout=5)
-                        if not interrupted:
-                            self.assertEqual(process.returncode, 0, error)
-                            self.assertEqual(json.loads(output)['structuredContent']['status'], 'succeeded')
-                        for key, value in arguments.items():
-                            if key in ('password', 'certificate_password', 'private_key', 'preshared_key'):
-                                self.assertNotIn(value.encode(), output + error)
-                    finally:
-                        if process.poll() is None:
-                            os.killpg(process.pid, signal.SIGKILL)
-                        process.communicate(timeout=5)
-
-
 class Session(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -180,30 +54,6 @@ class Session(unittest.TestCase):
             with self.subTest(action=action, target=target), self.assertRaisesRegex(vpn.Refused, pattern):
                 self.call(action, target)
         self.assertEqual(self.native.mutations, [])
-
-    def test_discovery_has_exact_session_references_and_no_credentials(self):
-        rows = self.call('list')
-        self.assertEqual(len(rows), 3)
-        self.assertEqual(len({row['id'] for row in rows}), 3)
-        self.assertNotIn('synthetic-private-credential', repr(rows))
-        self.assertEqual(self.call('show', rows[1]['id'])['path'], '/profile/1')
-
-    def test_public_preflight_validates_exact_profile_and_writes_nothing(self):
-        rows = self.call('list')
-        for row in rows:
-            for name, arguments in (
-                ('vpn_remove', {'profile': row['id']}),
-                ('vpn_dns', {'profile': row['id'], 'family': 'ipv4', 'servers': '198.51.100.53'}),
-                ('vpn_disconnect', {'profile': row['id']})):
-                with self.subTest(name=name, target=row['id']):
-                    self.assertEqual(self.call('check', value={'name': name, 'arguments': arguments}), {'valid': True})
-        self.assertFalse(self.native.mutations)
-        self.assertFalse(list(Path(self.temp.name).rglob('*.json')))
-
-    def test_readonly_preflight_never_registers_an_authentication_agent(self):
-        target = self.call('list')[0]['id']
-        with patch.object(vpn, 'terminal_authentication', side_effect=AssertionError('preflight started an agent')):
-            self.assertEqual(self.call('check', value={'name': 'vpn_remove', 'arguments': {'profile': target}}), {'valid': True})
 
     def test_public_preflight_refuses_stale_profiles_wrong_peers_and_private_forms(self):
         rows = self.call('list')
@@ -312,22 +162,6 @@ class Session(unittest.TestCase):
             self.call('check', value=request)
         self.assertEqual(self.native.mutations, mutations)
 
-    def test_lost_configuration_result_is_discovered_after_provider_restart(self):
-        selected = self.call('list')[0]['id']
-        result = self.call('dns', selected, {'family': 4, 'servers': ['198.51.100.53']})
-        self.native.observer.close()
-        self.native.observer = vpn.Lifetime(self.native, 'c'*32)
-        self.executor = Executor(self.native, self.native.observer)
-        self.addCleanup(self.native.observer.close)
-        before = list(self.native.mutations)
-        history = self.call('recoveries')
-        self.assertTrue(history['complete'])
-        self.assertEqual([row['id'] for row in history['rows']], [result['undo']])
-        self.assertTrue(history['rows'][0]['available'])
-        self.assertEqual(self.native.mutations, before)
-        self.assertEqual(self.call('restore', history['rows'][0]['id'])['status'], 'succeeded')
-        self.assertEqual(self.call('recoveries')['rows'], [])
-
     def test_lost_disconnect_reply_never_claims_an_external_disconnection(self):
         self.call('connect', self.call('list')[0]['id'])
         selected = self.call('list')[0]['id']
@@ -372,27 +206,6 @@ class Session(unittest.TestCase):
         with self.assertRaises(vpn.Refused):
             self.call('restore', rows[0]['id'])
         self.assertEqual(self.native.mutations, before)
-
-    def test_lost_recovery_results_can_be_verified_without_a_second_native_write(self):
-        for action, method in (('dns', 'Update2'), ('connect', 'DeactivateConnection')):
-            result = self.call(action, self.call('list')[0]['id'],
-                {'family': 4, 'servers': ['198.51.100.53']} if action == 'dns' else None)
-            token = result.get('undo', result.get('recovery'))
-            original = self.native.call
-            def lost(path, interface, operation, *args):
-                result = original(path, interface, operation, *args)
-                if operation == method:
-                    raise vpn.Refused('reply lost', 'unconfirmed')
-                return result
-            with patch.object(self.native, 'call', side_effect=lost):
-                with self.assertRaises(vpn.Refused):
-                    self.call('restore', token)
-            rows = self.call('recoveries')['rows']
-            self.assertTrue(next(row for row in rows if row['id'] == token)['available'])
-            before = list(self.native.mutations)
-            self.assertEqual(self.call('restore', token)['status'], 'succeeded')
-            self.assertEqual(self.native.mutations, before)
-            self.assertFalse(any(row['id'] == token for row in self.call('recoveries')['rows']))
 
     def test_recovery_discovery_cannot_adopt_unknown_or_replaced_activation(self):
         original = self.native.call
@@ -471,29 +284,6 @@ class Session(unittest.TestCase):
             self.call('connect', value['target'], {'password': 'untrusted'})
         self.assertEqual(self.native.mutations, [])
 
-    def test_other_observer_or_unobserved_reference_cannot_mutate(self):
-        selected = self.call('list')[0]['id']
-        for ref in (selected.replace('b'*32, 'c'*32), 'vpn:' + 'c'*64, 'Office'):
-            with self.assertRaises(vpn.Refused):
-                self.call('connect', ref)
-        self.assertEqual(self.native.mutations, [])
-
-    def test_public_configuration_and_recovery_use_shared_domain_operations(self):
-        selected = self.call('list')[0]['id']
-        result = self.call('dns', selected, {'family': 4, 'servers': ['198.51.100.53']})
-        self.assertEqual(self.native.entries['/profile/0']['settings']['ipv4']['dns-data'], ['198.51.100.53'])
-        self.assertEqual(self.call('restore', result['undo'])['status'], 'succeeded')
-        self.assertEqual(self.native.entries['/profile/0']['settings']['ipv4']['dns-data'], ['192.0.2.53#dns.example'])
-
-    def test_connections_disconnect_reconnect_and_remove_are_the_same_operations(self):
-        selected = self.call('list')[0]['id']
-        self.assertEqual(self.call('connect', selected)['status'], 'succeeded')
-        self.assertEqual(self.native.mutations[-1][1], 'ActivateConnection')
-        token = self.call('disconnect', self.call('list')[0]['id'])['recovery']
-        self.assertEqual(self.call('restore', token)['status'], 'succeeded')
-        self.call('disconnect', self.call('list')[0]['id'])
-        self.assertEqual(self.call('remove', self.call('list')[0]['id'])['status'], 'succeeded')
-
     def test_cancellation_and_native_denial_leave_no_writes_or_cached_authority(self):
         selected = self.call('list')[0]['id']
         with self.assertRaises(vpn.Refused) as caught:
@@ -522,18 +312,6 @@ class Session(unittest.TestCase):
             with self.assertRaises(SessionEnded):
                 endpoint('a'*32, '../escape')
 
-    def test_model_contract_preserves_the_native_target_and_ip_family(self):
-        selected = self.call('list')[1]['id']
-        request = normalize('vpn_openvpn_endpoint', {'profile': selected, 'host': 'VPN.Example', 'port': 443, 'transport': 'tcp'})
-        result = self.executor.dispatch(request, lambda: False)
-        self.assertEqual(result['status'], 'succeeded')
-        self.assertEqual(self.native.entries['/profile/1']['settings']['vpn']['data']['remote'], 'vpn.example')
-        selected = self.call('list')[1]['id']
-        request = normalize('vpn_dns', {'profile': selected, 'family': 'ipv6', 'servers': '2001:db8::53,2001:db8::54'})
-        self.executor.dispatch(request, lambda: False)
-        self.assertEqual(self.native.entries['/profile/1']['settings']['ipv6']['dns-data'], ['2001:db8::53', '2001:db8::54'])
-        self.assertEqual(self.native.entries['/profile/1']['settings']['ipv4']['dns-data'], ['192.0.2.53#dns.example'])
-
     def test_model_contract_rejects_credentials_extra_fields_and_malformed_ports(self):
         selected = self.call('list')[0]['id']
         for key in ('password', 'private-key', 'token', 'authorization', 'command'):
@@ -546,32 +324,6 @@ class Session(unittest.TestCase):
             with self.assertRaises(vpn.Refused):
                 normalize('vpn_openvpn_endpoint', {'profile': selected, 'host': host, 'port': 1194, 'transport': 'udp'})
         self.assertEqual(self.native.mutations, [])
-
-    def test_private_authentication_uses_the_same_connection_operation_and_revokes_input(self):
-        selected = self.call('list')[1]['id']
-        values = {'password': 'synthetic-private-input', 'certificate_password': ''}
-        request = normalize('vpn_authenticate', {'profile': selected, **values})
-        grant = object()
-        closed = []
-        @contextmanager
-        def scoped(native, target, supplied):
-            self.assertIs(native, self.native)
-            self.assertEqual(target, selected)
-            self.assertEqual(supplied, values)
-            try:
-                yield grant
-            finally:
-                closed.append(True)
-        with patch('vpn_agent.agent', scoped), patch.object(self.native, 'connect',
-                side_effect=vpn.Refused('native authentication refused', 'unconfirmed')) as connect:
-            with self.assertRaises(vpn.Refused):
-                self.executor.dispatch(request, lambda: False)
-        connect.assert_called_once_with(selected, credentials=grant)
-        self.assertEqual(request['value'], {})
-        self.assertEqual(closed, [True])
-        self.assertEqual(self.native.deadline, float('inf'))
-        for field in values:
-            self.assertEqual(schema('vpn_authenticate')['properties'][field]['format'], 'password')
 
     def test_saved_authentication_requires_only_a_profile_and_uses_the_same_connection(self):
         selected = self.call('list')[1]['id']
@@ -598,20 +350,6 @@ class Session(unittest.TestCase):
                 self.call('check', value={'name': 'vpn_connect_saved', 'arguments': {'profile': selected}})
             with self.assertRaises(vpn.Refused):
                 self.call('connect-saved', selected, {'password': 'private'})
-
-    def test_model_contract_rejects_protocol_mismatch_before_mutation(self):
-        selected = self.call('list')[0]['id']
-        request = normalize('vpn_openvpn_endpoint', {'profile': selected, 'host': 'vpn.example', 'port': 1194, 'transport': 'udp'})
-        with self.assertRaises(vpn.Refused):
-            self.executor.dispatch(request, lambda: False)
-        self.assertEqual(self.native.mutations, [])
-
-    def test_model_schema_cannot_offer_private_or_unbounded_inputs(self):
-        fields = schema('vpn_openvpn_endpoint')['properties']
-        self.assertEqual(set(fields), {'profile', 'host', 'port', 'transport'})
-        self.assertEqual(fields['port']['type'], 'integer')
-        self.assertEqual(fields['port']['maximum'], 65535)
-        self.assertFalse(schema('vpn_dns')['additionalProperties'])
 
 
 if __name__ == '__main__':

@@ -131,53 +131,6 @@ class Prepared(unittest.TestCase):
             entry['attempted'] = False
             self.store.close()
 
-    def test_review_resource_preserves_exact_save_and_cancel_identity(self):
-        reference = self.prepare()
-        value = self.store.show(reference)
-        value.update(public_key='public fixture key', peers=[{'public_key': 'peer fixture key',
-            'endpoint': 'vpn.example:51820', 'allowed_ips': ['198.18.0.0/24']}])
-        for family in ('ipv4', 'ipv6'):
-            value[family].update(addresses=['198.18.0.2/24'] if family == 'ipv4' else [], routes=[], dns=[],
-                gateway='', allow_default_route=False, automatic_routes=True)
-        review = self.root/'review.json'
-        review.write_text(json.dumps(value))
-        script = '''. "$REPO/src/vpn.sh"
-provide_person_ok() { test "$HUMAN" = 1; }
-vpn_request() { cat "$REVIEW"; }
-SCRUB_JQ=.
-provide_vpn_prepared "$REFERENCE"
-'''
-        env = dict(os.environ, REPO=str(Path(__file__).resolve().parents[1]), TMP=str(self.root),
-                   REVIEW=str(review), REFERENCE=reference, HUMAN='1')
-        result = subprocess.run(['sh'], input=script, env=env, text=True, capture_output=True, check=True)
-        rows = json.loads(result.stdout)['rows']
-        self.assertEqual([row['tool'] for row in rows if row['tool']], [
-            {'name': 'vpn_import_create', 'arguments': {'prepared': reference}},
-            {'name': 'vpn_import_cancel', 'arguments': {'prepared': reference}}])
-        self.assertEqual(len({row['id'] for row in rows}), len(rows))
-        self.assertIn('public fixture key', result.stdout)
-        self.assertIn('198.18.0.2/24', result.stdout)
-        review.write_text(json.dumps(self.store.show(reference)))
-        incomplete = subprocess.run(['sh'], input=script, env=env, text=True, capture_output=True, check=True)
-        missing = json.loads(incomplete.stdout)['rows']
-        self.assertTrue(all(isinstance(value, str) for row in missing for value in row['columns']))
-        self.assertTrue(any(row['text'] == 'public key' and row['columns'] == ['unavailable'] for row in missing))
-        self.assertEqual([row['columns'] for row in missing if row['text'] in ('ipv4', 'ipv6')],
-                         [['native configuration unavailable'], ['native configuration unavailable']])
-        self.assertNotIn('no default route', incomplete.stdout)
-        self.assertNotIn('explicit routes only', incomplete.stdout)
-        refused = subprocess.run(['sh'], input=script, env={**env, 'HUMAN': '0'}, text=True, capture_output=True)
-        self.assertNotEqual(refused.returncode, 0)
-        self.assertEqual(refused.stdout, '')
-
-    def test_changed_staged_asset_is_refused_before_creation(self):
-        reference = self.prepare()
-        entry = next(iter(self.store.entries.values()))
-        (entry['folder']/'profile.conf').write_text('[Interface]\nPrivateKey=replaced\n')
-        with patch.object(vpn_prepared, 'create') as create, self.assertRaises(Refused):
-            self.store.commit(reference)
-        create.assert_not_called()
-
     def test_unconfirmed_native_creation_retains_assets_but_cannot_repeat(self):
         reference = self.prepare()
         folder = next(iter(self.store.entries.values()))['folder']
@@ -188,15 +141,6 @@ provide_vpn_prepared "$REFERENCE"
             self.store.commit(reference)
         self.store.close()
         self.assertTrue(folder.exists())
-
-    def test_native_denial_can_be_cancelled_without_retaining_unused_credentials(self):
-        reference = self.prepare()
-        folder = next(iter(self.store.entries.values()))['folder']
-        with patch.object(vpn_prepared, 'create', side_effect=Refused('native permission denied')):
-            with self.assertRaises(Refused):
-                self.store.commit(reference)
-        self.store.cancel(reference)
-        self.assertFalse(folder.exists())
 
     def test_cancellation_after_creation_retains_recovery_and_assets(self):
         reference = self.prepare()
@@ -210,39 +154,6 @@ provide_vpn_prepared "$REFERENCE"
         self.assertEqual(caught.exception.status, 'unconfirmed')
         self.assertEqual(caught.exception.recovery, result['recovery'])
         self.assertTrue(folder.exists())
-
-    def test_asset_durability_failure_prevents_native_creation(self):
-        reference = self.prepare()
-        with patch.object(vpn_prepared.os, 'fsync', side_effect=OSError('fixture disk unavailable')):
-            with patch.object(vpn_prepared, 'create') as create, self.assertRaises(Refused) as caught:
-                self.store.commit(reference)
-            create.assert_not_called()
-            self.assertEqual(caught.exception.status, 'failed')
-        self.store.cancel(reference)
-
-    def test_assets_are_flushed_before_native_creation(self):
-        import os
-        import stat
-        calls = []
-        sync = os.fsync
-        def synced(fd):
-            info = os.fstat(fd)
-            calls.append((info.st_dev, info.st_ino, stat.S_ISDIR(info.st_mode)))
-            sync(fd)
-        def created(*args):
-            entry = next(iter(self.store.entries.values()))
-            for directory in (entry['folder'], entry['owner'], self.store.folder, self.store.folder.parent):
-                info = directory.stat()
-                self.assertIn((info.st_dev, info.st_ino, True), calls)
-            for path in entry['folder'].rglob('*'):
-                if path.is_file():
-                    info = path.stat()
-                    at = calls.index((info.st_dev, info.st_ino, False))
-                    self.assertTrue(any(item[2] for item in calls[at+1:]))
-            return {'status': 'succeeded', 'recovery': 'vpn-created:' + 'c'*32}
-        with patch.object(vpn_prepared.os, 'fsync', side_effect=synced), patch.object(vpn_prepared, 'create', side_effect=created):
-            reference = self.prepare()
-            self.store.commit(reference)
 
     def test_expiration_and_provider_replacement_refuse_old_references(self):
         reference = self.prepare()

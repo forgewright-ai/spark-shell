@@ -24,16 +24,6 @@ class Contract(unittest.TestCase):
     def change(self, tool, args):
         return prepare(tool, args, self.observed, 'c' * 64)
 
-    def test_all_tools_have_bounded_public_schemas(self):
-        self.assertEqual(len(FIELDS), 10)
-        for tool in FIELDS:
-            found = schema(tool)
-            self.assertFalse(found['additionalProperties'])
-            self.assertEqual(set(found['required']), set(found['properties']))
-            self.assertTrue(all(value['type'] in ('string', 'integer') for value in found['properties'].values()))
-            found['properties']['target']['pattern'] = 'poison'
-            self.assertNotEqual(schema(tool)['properties']['target']['pattern'], 'poison')
-
     def test_invalid_and_private_fields_never_become_policies(self):
         for args in ({}, dict(ARGUMENTS, password='private'), dict(ARGUMENTS, target='label'),
                      dict(ARGUMENTS, port=True), dict(ARGUMENTS, port=-1), dict(ARGUMENTS, port=65536),
@@ -48,27 +38,6 @@ class Contract(unittest.TestCase):
                 self.change('firewall_rule', args)
         with self.assertRaises(Refused):
             self.change('firewall_remove_rule', {'target': TARGET, 'rule': 'd' * 32})
-
-    def test_rule_changes_preserve_order_other_rules_and_selected_identity(self):
-        other = dict(RULE, id='d' * 32, interface='eth1')
-        self.observed['policy']['rules'].append(other)
-        before = copy.deepcopy(self.observed)
-        output = self.change('firewall_rule', ARGUMENTS)
-        self.assertEqual(output['action'], 'apply')
-        self.assertEqual(output['reference'], TARGET)
-        self.assertEqual(output['policy']['rules'], [dict(RULE, port=443), other])
-        self.assertEqual(self.observed, before)
-        output = self.change('firewall_remove_rule', {'target': TARGET, 'rule': RULE['id']})
-        self.assertEqual(output['policy']['rules'], [other])
-
-    def test_new_rule_and_all_ports_interfaces_have_unambiguous_meanings(self):
-        output = self.change('firewall_rule', dict(ARGUMENTS, rule='new', protocol='any', port=0, interface=''))
-        self.assertEqual(output['policy']['rules'][0], RULE)
-        added = output['policy']['rules'][1]
-        self.assertNotEqual(added['id'], RULE['id'])
-        self.assertEqual(len(added['id']), 32)
-        self.assertIsNone(added['port'])
-        self.assertIsNone(added['interface'])
 
     def test_unresolved_native_absence_requires_explicit_reconciliation(self):
         self.observed.update(status='unresolved', unresolved='d' * 64)

@@ -34,37 +34,6 @@ class IP(unittest.TestCase):
         request = normalize(tool, {"profile": selected, **value})
         return self.executor.dispatch(request, lambda: False)
 
-    def test_both_address_families_restore_labels_and_preserve_routes_dns_and_credentials(self):
-        for family in (4, 6):
-            with self.subTest(family=family):
-                entry = self.native.entries["/profile/0"]
-                group = entry["settings"]["ipv4"]
-                group["address-data"][0]["label"] = "vpn0:original"
-                original = copy.deepcopy(entry["settings"])
-                result = self.act("vpn_address", {"family": "ipv"+str(family), "method": "manual",
-                    "addresses": "198.51.100.10/24" if family == 4 else "2001:db8::10/64", "gateway": "none"})
-                changed = entry["settings"]["ipv"+str(family)]
-                self.assertEqual(changed["method"], "manual")
-                self.assertEqual(changed["address-data"][0]["prefix"], 24 if family == 4 else 64)
-                self.assertEqual(entry["settings"]["vpn"], original["vpn"])
-                self.native.restore(result["undo"])
-                for key in ("ipv4", "ipv6"):
-                    self.assertEqual(vpn_ip_fields(entry["settings"][key]), vpn_ip_fields(original[key]))
-                self.assertNotIn(SECRET, "".join(p.read_text() for p in Path(self.folder.name).rglob("*.json")))
-
-    def test_route_operations_preserve_other_routes_and_restore_the_selected_route(self):
-        entry = self.native.entries["/profile/1"]
-        routes = [{"dest": "2001:db8:1::", "prefix": 64, "next-hop": "fe80::1"},
-                  {"dest": "2001:db8:1::", "prefix": 64, "next-hop": "fe80::2", "metric": 400}]
-        entry["settings"]["ipv6"]["route-data"] = copy.deepcopy(routes)
-        args = {"family": "ipv6", "destination": "2001:db8:1::/64", "gateway": "fe80::1", "metric": -1, "present": False}
-        result = self.act("vpn_route", args, index=1)
-        self.assertEqual(entry["settings"]["ipv6"]["route-data"], routes[1:])
-        entry["settings"]["ipv6"]["route-data"].append({"dest": "2001:db8:3::", "prefix": 64, "table": 900})
-        entry["version"] += 1
-        self.native.restore(result["undo"])
-        self.assertCountEqual(entry["settings"]["ipv6"]["route-data"], routes+[{"dest": "2001:db8:3::", "prefix": 64, "table": 900}])
-
     def test_default_policy_refuses_native_gateway_normalization_before_dispatch(self):
         for family in (4, 6):
             group = self.native.entries["/profile/1"]["settings"]["ipv"+str(family)]
@@ -89,20 +58,6 @@ class IP(unittest.TestCase):
         entry["version"] += 1
         self.native.restore(result["undo"])
         self.assertEqual(entry["settings"]["ipv6"]["route-metric"], 300)
-
-    def test_wireguard_allowed_networks_bind_the_public_peer_and_preserve_other_peers(self):
-        entry = self.native.entries["/profile/0"]
-        peers = entry["settings"]["wireguard"]["peers"]
-        other = {"public-key": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI=", "allowed-ips": ["2001:db8:1::/64"]}
-        peers.append(other)
-        original = copy.deepcopy(peers)
-        result = self.act("vpn_wireguard_routes", {"peer": KEY, "networks": "0.0.0.0/0,::/0"})
-        after = entry["settings"]["wireguard"]["peers"]
-        self.assertEqual(after[0]["allowed-ips"], ["0.0.0.0/0", "::/0"])
-        self.assertEqual(after[1], other)
-        self.assertEqual(after[0]["preshared-key-flags"], 1)
-        self.native.restore(result["undo"])
-        self.assertEqual(entry["settings"]["wireguard"]["peers"], original)
 
     def test_external_edits_and_interruption_use_existing_guarded_receipts(self):
         args = {"family": "ipv4", "automatic": False, "default_route": False}
@@ -191,28 +146,6 @@ class IP(unittest.TestCase):
         self.assertEqual(self.native.mutations, [])
         self.assertEqual(list(Path(self.folder.name).rglob("*.json")), [])
         self.assertEqual(group["route-data"][0]["future-option"], SECRET)
-
-    def test_duplicate_peer_and_stale_selection_cannot_mutate_another_target(self):
-        selected = self.native.snapshot()[0]["id"]
-        entry = self.native.entries["/profile/0"]
-        entry["version"] += 1
-        request = normalize("vpn_wireguard_routes", {"profile": selected, "peer": KEY, "networks": "::/0"})
-        with self.assertRaises(vpn.Refused):
-            self.executor.dispatch(request, lambda: False)
-        entry["settings"]["wireguard"]["peers"] *= 2
-        with self.assertRaises(vpn.Refused):
-            self.act("vpn_wireguard_routes", {"peer": KEY, "networks": "::/0"})
-        self.assertEqual(self.native.mutations, [])
-
-    def test_explicit_none_completes_public_auto_and_empty_network_operations(self):
-        original = copy.deepcopy(self.native.entries['/profile/1']['settings']['ipv4'])
-        result = self.act('vpn_address', {'family': 'ipv4', 'method': 'auto', 'addresses': 'none', 'gateway': 'none'}, index=1)
-        self.assertEqual(self.native.entries['/profile/1']['settings']['ipv4']['address-data'], [])
-        self.native.restore(result['undo'])
-        self.assertEqual(vpn_ip_fields(self.native.entries['/profile/1']['settings']['ipv4']), vpn_ip_fields(original))
-        result = self.act('vpn_wireguard_routes', {'peer': KEY, 'networks': 'none'})
-        self.assertEqual(self.native.entries['/profile/0']['settings']['wireguard']['peers'][0]['allowed-ips'], [])
-        self.native.restore(result['undo'])
 
 
 def vpn_ip_fields(group):

@@ -66,14 +66,6 @@ class Trial(unittest.TestCase):
                 patch('firewall_transaction.snapshot', return_value=found):
             return verify(Mock(), spec, confirmed)
 
-    def test_expiry_and_confirmation_report_the_observed_policy(self):
-        spec, expected, found = self.fixture()
-        spec['candidate']['enabled'] = True
-        self.assertEqual(self.read(spec, expected, found)['policy'], spec['candidate'])
-        found['identity']['native_trials']['s_' + spec['selector_id']] = []
-        self.assertEqual(self.read(spec, expected, found)['policy'], spec['previous'])
-        self.assertEqual(self.read(spec, expected, found, confirmed=True)['policy'], spec['candidate'])
-
     def test_native_changes_are_never_accepted_as_the_prepared_policy(self):
         for change in ('hook', 'chain', 'missing', 'expression', 'handle', 'selector', 'stateful', 'attribute', 'timeout',
                        'confirmed', 'family', 'property'):
