@@ -41,9 +41,14 @@ PROVIDE_POLL=${SPARK_SHELL_PROVIDE_POLL:-}   # the watcher's poll seconds; the t
 # another interface or program while the native page is open.
 PROVIDE_WATCHED=${SPARK_SHELL_PROVIDE_WATCHED:-$PROVIDE_SECTIONS}
 provide_seen() {   # [FILE [PAGE]] -- a checksum and delivery key; cancelled workers publish neither
-    _seen_file=$TMP/rows.seen${2:+.$2}; [ -z "${PROVIDE_RESULT_FILE:-}" ] || _seen_file=$_seen_file.next
-    { cksum < "${1:-$TMP/rows.last}" && printf '%s\n' "${_call_key:-none}"; } > "$_seen_file.writing" \
-        && mv -f "$_seen_file.writing" "$_seen_file"
+    _seen_file=$TMP/rows.seen${2:+.$2}
+    # a worker's .next goes in only after its result (provide_special), so it is written in place: one process less a read
+    if [ -n "${PROVIDE_RESULT_FILE:-}" ]; then
+        { cksum < "${1:-$TMP/rows.last}" && printf '%s\n' "${_call_key:-none}"; } > "$_seen_file.next" || { rm -f "$_seen_file.next"; return 1; }
+    else
+        { cksum < "${1:-$TMP/rows.last}" && printf '%s\n' "${_call_key:-none}"; } > "$_seen_file.writing" \
+            && mv -f "$_seen_file.writing" "$_seen_file"
+    fi
 }
 provide_thumb_revision() {   # cache contents are external input; read only a bounded regular file
     [ -f "$THUMB_DIR/.revision" ] && [ ! -L "$THUMB_DIR/.revision" ] || return 0
@@ -51,9 +56,13 @@ provide_thumb_revision() {   # cache contents are external input; read only a bo
 }
 provide_thumb_seen() {   # capture BEFORE rendering; a later completion must still refresh the delivered view
     [ "$sec" = theme ] || return 0
-    _thumb_seen=$TMP/thumbs.seen; [ -z "${PROVIDE_RESULT_FILE:-}" ] || _thumb_seen=$_thumb_seen.next
-    printf '%s\n%s\n' "$(provide_thumb_revision)" "${_call_key:-none}" > "$_thumb_seen.writing" \
-        && mv -f "$_thumb_seen.writing" "$_thumb_seen"
+    _thumb_seen=$TMP/thumbs.seen
+    if [ -n "${PROVIDE_RESULT_FILE:-}" ]; then   # as provide_seen: a worker's .next is written in place
+        printf '%s\n%s\n' "$(provide_thumb_revision)" "${_call_key:-none}" > "$_thumb_seen.next" || { rm -f "$_thumb_seen.next"; return 1; }
+    else
+        printf '%s\n%s\n' "$(provide_thumb_revision)" "${_call_key:-none}" > "$_thumb_seen.writing" \
+            && mv -f "$_thumb_seen.writing" "$_thumb_seen"
+    fi
 }
 provide_watch() {   # SECTION PAGE CHECKSUM DELIVERY THUMB_REVISION THUMB_DELIVERY -- before the subscribe answer
     provide_close_authority
