@@ -188,6 +188,39 @@ class ScopedCredentials(unittest.TestCase):
         with self.assertRaisesRegex(Refused, 'disconnected'):
             Credentials(self.native, 'selected', self.values)
 
+    def test_incomplete_or_extra_credential_fields_are_refused(self):
+        for values in ({'password': 'p'}, {**self.values, 'token': 't'}, ['p']):
+            with self.subTest(values=values), self.assertRaisesRegex(Refused, 'complete the private VPN credential form'):
+                Credentials(self.native, 'selected', values)
+
+    def test_a_grant_arms_only_its_own_target_while_open(self):
+        grant = Credentials(self.native, 'selected', self.values)
+        with self.assertRaisesRegex(Refused, 'differs'):
+            grant.arm({**grant.target, 'path': '/profile/2'})
+        grant.close()
+        with self.assertRaisesRegex(Refused, 'differs'):
+            grant.arm(grant.target)
+
+    def test_a_rejected_password_is_refused_before_any_native_read(self):
+        grant = Credentials(self.native, 'selected', self.values)
+        self.request(grant, flags=7)
+        reads, actual = [], self.native.profile_matches
+        self.native.profile_matches = lambda *args, **kwargs: (reads.append(1), actual(*args, **kwargs))[1]
+        with self.assertRaisesRegex(Refused, 'fresh human credentials'):
+            self.request(grant, flags=7)
+        self.assertEqual(reads, [])
+
+    def test_a_reply_supplied_during_the_native_read_ends_the_grant(self):
+        grant = Credentials(self.native, 'selected', self.values)
+        actual = self.native.profile_matches
+        def concurrent(*args, **kwargs):
+            self.native.profile_matches = actual
+            self.request(grant, flags=7)  # another request is answered meanwhile
+            return actual(*args, **kwargs)
+        self.native.profile_matches = concurrent
+        with self.assertRaisesRegex(Refused, 'fresh human credentials'):
+            self.request(grant, flags=7)
+
     def test_invalid_private_input_never_selects_or_binds_a_native_profile(self):
         def forbidden(*args):
             raise AssertionError('invalid input reached native selection')
@@ -200,10 +233,10 @@ class ScopedCredentials(unittest.TestCase):
 class AgentEndpoint(unittest.TestCase):
     """Call the production D-Bus endpoint with only its transport replaced."""
     @contextmanager
-    def opened(self, removal_failure=False):
+    def opened(self, removal_failure=False, manager_owner=None):
         self.native, self.workers = Native(), []
         transport = SimpleNamespace(closed=False)
-        transport.get_name_owner = lambda name: self.native.owner
+        transport.get_name_owner = lambda name: manager_owner or self.native.owner
         transport.get_object = lambda *args, **kwargs: SimpleNamespace(
             get_dbus_method=lambda *args: lambda *args, **kwargs: None)
         transport.close = lambda: setattr(transport, 'closed', True)
@@ -229,6 +262,7 @@ class AgentEndpoint(unittest.TestCase):
             worker = real_thread(*args, **kwargs)
             self.workers.append(worker)
             return worker
+        grant = None
         with patch.dict(sys.modules, {'dbus': dbus, 'dbus.service': service,
                                      'gi': gi, 'gi.repository': repository}), \
                 patch('vpn_agent.threading.Thread', tracked):
@@ -239,8 +273,9 @@ class AgentEndpoint(unittest.TestCase):
                     yield grant, transport.endpoint
             finally:
                 self.assertTrue(transport.closed)
-                self.assertTrue(grant.closed)
-                self.assertEqual(grant._values, {})
+                if grant is not None:
+                    self.assertTrue(grant.closed)
+                    self.assertEqual(grant._values, {})
 
     def test_failed_endpoint_cleanup_still_closes_bus_and_preserves_original_recovery(self):
         failure = Refused('original native readback failed', 'unconfirmed')
@@ -278,6 +313,19 @@ class AgentEndpoint(unittest.TestCase):
                 worker.join(2)
                 self.assertFalse(worker.is_alive())
         return ready, result
+
+    def test_only_the_selected_manager_may_cancel_credential_entry(self):
+        with self.opened() as (grant, endpoint):
+            grant.arm(grant.target)
+            with self.assertRaises(Exception) as caught:
+                endpoint.CancelGetSecrets('/profile/1', 'vpn', sender=':1.99')
+            self.assertEqual(type(caught.exception).__name__, 'NoSecrets')
+            self.assertFalse(grant.closed)
+
+    def test_a_replaced_manager_gets_no_credential_agent(self):
+        with self.assertRaisesRegex(Refused, 'manager changed before credential entry'):
+            with self.opened(manager_owner=':1.99'):
+                pass
 
     def test_noninteractive_reads_cannot_obtain_or_consume_a_human_activation_grant(self):
         with self.opened() as (grant, endpoint):
