@@ -81,12 +81,15 @@ def refused(status, message):
             "content": [{"type": "text", "text": message}]}
 
 
-def human_call(section, request, model=True):
+def human_call(section, request, model=True, label=""):
     """A terminal host grants exactly the operation the person confirmed."""
     if (not section.isascii() or not section.isalpha() or not isinstance(request, dict)
             or set(request) != {"name", "arguments"} or not isinstance(request["name"], str)
-            or not request["name"].startswith(section + "_") or not isinstance(request["arguments"], dict)):
+            or not request["name"].startswith(section + "_") or not isinstance(request["arguments"], dict)
+            or not isinstance(label, str)):
         raise ValueError("invalid native request")
+    # A row's label can be chosen by others (a network's name): shown escaped, never as the grant.
+    shown = " on the row labeled " + json.dumps(label[:256], ensure_ascii=True) + " (untrusted text)" if label else ""
     # This host never accepts credential fields. Those belong to native secure
     # entry, not a planner, a terminal proposal or its confirmation text.
     if any(any(word in key.lower() for word in ("password", "secret", "token", "private", "credential"))
@@ -99,7 +102,7 @@ def human_call(section, request, model=True):
                     or not termios.tcgetattr(answer.fileno())[3] & termios.ICANON):
                 return refused("failed", "authorization requires the terminal in the foreground, in line mode")
             termios.tcflush(answer.fileno(), termios.TCIFLUSH)
-            prompt.write("Authorize " + json.dumps(request, ensure_ascii=True) + "? Type yes: ")
+            prompt.write("Authorize " + json.dumps(request, ensure_ascii=True) + shown + "? Type yes: ")
             prompt.flush()
             if answer.readline(16).rstrip("\n") != "yes":
                 return refused("cancelled", "cancelled")
@@ -321,7 +324,9 @@ def main():
                 raw = sys.stdin.buffer.read(LIMIT + 1)
                 if len(raw) > LIMIT:
                     raise ValueError()
-                print(json.dumps(human_call(sys.argv[2], json.loads(raw))))
+                request = json.loads(raw)
+                label = request.pop("label", "") if isinstance(request, dict) else ""
+                print(json.dumps(human_call(sys.argv[2], request, label=label)))
             return 0
         except (OSError, ValueError, TypeError, RecursionError, KeyboardInterrupt):
             print(json.dumps(refused("failed", "the native authorization request was invalid")))
