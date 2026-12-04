@@ -124,6 +124,19 @@ class Boundary(unittest.TestCase):
             self.assertEqual(root.main(), 1)
         return err.getvalue()
 
+    def test_the_callers_umask_never_reaches_root_files(self):
+        masks = []
+        def outcome(*_):
+            masks.append(os.umask(0o077))
+            os.umask(masks[-1])
+            return {'status': 'verified'}
+        previous = os.umask(0o277)
+        try:
+            code = self.invoke(['status'], outcome=outcome)[0]
+        finally:
+            os.umask(previous)
+        self.assertEqual((code, masks), (0, [0o077]))
+
     def test_the_helper_runs_only_as_installed_root_for_a_valid_caller(self):
         self.assertIn('use the installed native firewall permission helper', self.refused_main(euid=1000))
         for caller in ('01', '-1', '4294967296', '1 '):

@@ -163,6 +163,7 @@ def observe(authorized, domain_module):
 
 
 def main():
+    os.umask(0o077)  # pkexec keeps the caller's umask; the journal checks exact modes.
     executing, permission, request = False, None, None
     try:
         if os.geteuid() != 0 or not sys.flags.isolated or Path(__file__) != HELPER:
