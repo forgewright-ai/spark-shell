@@ -240,8 +240,10 @@ provide_one() {   # provide_one LINE -- one JSON-RPC message
         tools/*|resources/*|logging/*) [ -n "${PROVIDE_READY:-}" ] || { rpc_error "$_id" -32002 'initialize and send notifications/initialized first'; return 0; } ;;
     esac
     provide_fresh
-    [ "$sec" != wifi ] || wifi_session_refresh
-    [ "$sec" != vpn ] || vpn_session_refresh
+    case $_method in tools/call|resources/read|resources/subscribe)   # what uses the live observation; where it cannot start
+        [ "$sec" != wifi ] || wifi_session_refresh                     # (no NetworkManager) a ping or a list tried a python3 each
+        [ "$sec" != vpn ] || vpn_session_refresh ;;
+    esac
     [ "$sec" != theme ] || themes_settle
     case $_method in
         initialize) provide_initialize "$_id" "$_params" ;;
