@@ -202,6 +202,12 @@ class Transport(unittest.TestCase):
             self.invoke('print(\'{"status":"trial","status":"confirmed"}\')', REQUEST)
         self.assertEqual(caught.exception.status, 'unconfirmed')
 
+    def test_malformed_recovery_identities_are_unconfirmed(self):
+        self.assertEqual(client.state(dict(STATUS, unresolved='c' * 64))['unresolved'], 'c' * 64)
+        for key, value in (('unresolved', 'x'), ('retired', 'C' * 64), ('retired', 7)):
+            with self.subTest(key=key, value=value), self.assertRaisesRegex(Refused, 'recovery identity is incomplete'):
+                client.state(dict(STATUS, **{key: value}))
+
     def test_native_diagnostics_and_authentication_denial_are_not_echoed(self):
         for code, output, expected in ((126, '', 'cancelled'), (127, '', 'failed'),
                 (1, '{"status":"failed"}', 'failed'), (1, 'malformed private content', 'unconfirmed')):

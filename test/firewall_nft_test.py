@@ -74,6 +74,17 @@ class Readback(unittest.TestCase):
         native.close.assert_not_called()
         self.assertEqual(native.generation.call_count, 2)
 
+    def test_rules_outside_the_managed_table_or_with_bad_identities_are_refused(self):
+        for table, chain, handle in ((b'other\0', b'input\0', struct.pack('!Q', 8)),
+                                     (b'spark_shell\0', b'input', struct.pack('!Q', 8)),
+                                     (b'spark_shell\0', b'input\0', struct.pack('!I', 8))):
+            payload = attribute(1, table) + attribute(2, chain) + attribute(3, handle) + attribute(0x8004, b'')
+            reply = struct.pack('=IHHII', 20 + len(payload), 0xa06, 2, 12, 0) + bytes([1, 0, 0, 0]) + payload
+            native = self.native([(0xa06, 12, 0, reply), (3, 12, 0, message(kind=3, sequence=12))])
+            with self.subTest(table=table, chain=chain, handle=handle), \
+                    self.assertRaisesRegex(Refused, 'rule identity is invalid'):
+                native_rules(native)
+
     def test_interrupted_or_rejected_dumps_retire_the_socket(self):
         for packets, generations in (([(3, 11, 0, message(kind=3))], (10, 10)),
                 ([(3, 12, 0, message(kind=3, code=errno.EIO))], (10, 10)),

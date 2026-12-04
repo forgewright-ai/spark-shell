@@ -75,10 +75,17 @@ class Trial(unittest.TestCase):
         self.assertEqual(self.read(spec, expected, found, confirmed=True)['policy'], spec['candidate'])
 
     def test_native_changes_are_never_accepted_as_the_prepared_policy(self):
-        for change in ('hook', 'chain', 'missing', 'expression', 'handle', 'selector', 'stateful', 'attribute', 'timeout', 'confirmed'):
+        for change in ('hook', 'chain', 'missing', 'expression', 'handle', 'selector', 'stateful', 'attribute', 'timeout',
+                       'confirmed', 'family', 'property'):
             spec, expected, found = self.fixture()
+            regular = next(o['chain'] for o in found['objects'] if 'chain' in o and o['chain']['name'].startswith('c_'))
             if change == 'hook':
                 found['objects'][1]['chain']['prio'] = 1
+            elif change == 'family':
+                regular['family'] = 'ip'
+            elif change == 'property':
+                regular['comment'] = 'external'
+
             elif change == 'chain':
                 extra = copy.deepcopy(found['objects'][1])
                 extra['chain']['name'] = 'external'
