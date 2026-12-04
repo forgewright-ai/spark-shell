@@ -314,6 +314,20 @@ class Sound(unittest.TestCase):
         self.assertEqual(self.default(), "desk-speakers")
         self.assertEqual(self.state()["devices"]["47"]["profile"], 1, "T24i-30's node is there again, for a program that plays to it")
 
+    def test_undo_keeps_a_profile_picked_since_on_the_same_port(self):
+        st = self.state()
+        card = st["devices"]["47"]
+        card["profiles"].append([5, "output:hdmi-surround-extra3", "yes", 5600])
+        card["routes"][3]["profiles"], card["routes"][3]["devices"] = [4, 5], [9, 9]
+        card["makes"]["5"] = [[9, "alsa_output.hdmi-surround-extra3", "HD-Audio Generic Surround (HDMI 4) [MB16FC]", "Audio/Sink"]]
+        (self.root / "pipewire.json").write_text(json.dumps(st))
+        self.assertEqual(self.shell("panel", "out", "use", "route:47:3").returncode, 0)
+        subprocess.run([str(self.bins / "pw-cli"), "set-param", "47", "Profile", "{ index: 5, save: true }"], env=self.env, check=True)   # another mixer's pick
+        done = self.shell("panel", "undo", "all")
+        self.assertNotEqual(done.returncode, 0)
+        self.assertIn("its card's profile changed; those changes are preserved", done.stdout + done.stderr)
+        self.assertEqual(self.state()["devices"]["47"]["profile"], 5)
+
     def test_a_card_that_refuses_the_profile_changes_nothing_it_did_not_say(self):
         (self.root / "refuse").write_text("")
         done = self.shell("panel", "out", "use", "route:47:3")
