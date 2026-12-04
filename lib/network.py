@@ -32,6 +32,11 @@ class Refused(Exception):
         self.status = status
 
 
+def unconfirmed(message, token):
+    """Name the recovery receipt: only it reaches what an unconfirmed change left."""
+    return Refused(message + ("; recovery receipt " + token if token else ""), "unconfirmed")
+
+
 def native(*args):
     try:
         result = subprocess.run(["nmcli", "--wait", "15", "--colors", "no", *args],
@@ -651,7 +656,7 @@ def apply(folder, device, uuid, before, after, target=None, addresses=None, requ
                 raise
             record["status"] = "unconfirmed"
             save(folder, token, record)
-            raise Refused(str(recovery), "unconfirmed") from exc
+            raise unconfirmed(str(recovery), token) from exc
         record["status"] = "rolled_back"
         save(folder, token, record)
         raise Refused(str(exc) + "; previous settings restored") from exc
@@ -756,8 +761,13 @@ def privileged_dhcp(options, action, device, values):
         process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                    text=True, env={**os.environ, 'LC_ALL': 'C'})
         try:
+            # The helper writes first once it runs elevated: the time a person
+            # takes to authenticate is not taken from the operation's budget.
+            if not select.select([process.stdout], [], [], 120)[0]:
+                raise subprocess.TimeoutExpired(command, 120)
+            started = process.stdout.read(1)
             process.wait(timeout=50)
-            output = process.stdout.read(65537)
+            output = started + process.stdout.read(65537)
             error = process.stderr.read(65537)
             if len(output) > 65536 or len(error) > 65536:
                 raise Refused('the native network helper returned too much data', 'unconfirmed')
@@ -821,13 +831,14 @@ def dhcpcd(folder, action, device, values, check=False):
             # alone can never validate an undo operation.
             result = privileged_dhcp(options, action, device, values)
     except (OSError, subprocess.TimeoutExpired) as exc:
-        raise Refused("the native dhcpcd helper did not answer; inspect its recovery receipt", "unconfirmed") from exc
+        raise unconfirmed("the native dhcpcd helper did not answer; inspect its recovery receipt", receipt) from exc
     if result.returncode:
         try:
             status = json.loads(result.stdout).get("status", "failed")
         except (ValueError, AttributeError):
             status = "failed"
-        raise Refused(result.stderr.strip() or "native dhcpcd permission is required", status)
+        message = result.stderr.strip() or "native dhcpcd permission is required"
+        raise unconfirmed(message, receipt) if status == "unconfirmed" else Refused(message, status)
     try:
         output = json.loads(result.stdout)
         if "undo" in output:
