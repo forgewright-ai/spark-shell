@@ -226,17 +226,99 @@ sound_stop() { [ -z "${SOUND_PIDS:-}" ] || { kill $SOUND_PIDS 2>/dev/null; wait 
 # details stay in this domain; the bar only renders state and dispatches input.
 # --- sound
 snd_tool() {   # -> wpctl | pactl | alsa | nothing
-    if command -v wpctl >/dev/null 2>&1 && wpctl status >/dev/null 2>&1; then echo wpctl
+    if command -v wpctl >/dev/null 2>&1 && read_once wpctl.status wpctl status >/dev/null 2>&1; then echo wpctl   # the rows ask the same once a read
     elif command -v pactl >/dev/null 2>&1 && pactl info >/dev/null 2>&1; then echo pactl
     elif command -v amixer >/dev/null 2>&1 && grep -q '^ *[0-9]' "$BAR_PROC/asound/cards" 2>/dev/null; then echo alsa
     fi
 }
-# wpctl status rows: "N. Description [vol:...]", the default starred
-wp_rows() { read_once wpctl.status wpctl status 2>/dev/null | awk -v sec="$1:" 'index($0, sec) {on = 1; next} on && !/[0-9]+\. / {exit} on { star = index($0, "*") ? 1 : 0; id = $0; sub(/^[^0-9]*/, "", id); sub(/\..*$/, "", id); d = $0; sub(/^.*[0-9]+\. /, "", d); sub(/[ \t]+\[vol:.*$/, "", d); sub(/[ \t]+$/, "", d); print star "\t" id "\t" d }' | tr -d '\000-\010\013-\037\177'; }   # wp_rows Sinks|Sources -> STAR<tab>ID<tab>DESCRIPTION, a device's own words with no escape in them
+# wpctl status rows: "N. Description [vol:...]", the default starred. A node a card's port makes is named as that port
+# is (wp_routes), and PipeWire's stand-in where no device is (Dummy Output, in the session's language) is none
+wp_rows() { read_once "wp.rows$1" wp_rows_now "$1"; }   # wp_rows Sinks|Sources -> STAR<tab>ID<tab>NAME, a device's own words with no escape in them
+wp_rows_now() {
+    _wrf=$TMP/wp.named.$1; _wrd=Output; [ "$1" = Sinks ] || _wrd=Input
+    read_once wp.graph wp_graph | awk -F '\t' -v d="$_wrd" '$1 == d && $8 != "" && $9 == 1 { print $8 "\t" $10 } $1 == "None" { print $2 "\t" }' > "$_wrf"
+    read_once wpctl.status wpctl status 2>/dev/null | awk -v sec="$1:" -v named="$_wrf" '
+        BEGIN { while ((getline l < named) > 0) { t = index(l, "\t"); name[substr(l, 1, t - 1)] = substr(l, t + 1) } }
+        index($0, sec) {on = 1; next} on && !/[0-9]+\. / {exit}
+        on { star = index($0, "*") ? 1 : 0; id = $0; sub(/^[^0-9]*/, "", id); sub(/\..*$/, "", id); d = $0; sub(/^.*[0-9]+\. /, "", d); sub(/[ \t]+\[vol:.*$/, "", d); sub(/[ \t]+$/, "", d)
+             if (id in name) { if (name[id] == "") next; d = name[id] }
+             print star "\t" id "\t" d }' | tr -d '\000-\010\013-\037\177'
+}
 wp_default() { wp_rows "$1" | awk -F '\t' '$1 == 1 {print $3; exit}'; }
 wp_level() { read_once "wpctl.volume$1" wpctl get-volume "$1" 2>/dev/null | awk '{printf "%d", $2 * 100 + 0.5}'; }   # wp_level @DEFAULT_AUDIO_SINK@|SOURCE@
 wp_muted() { _wm=$(read_once "wpctl.volume$1" wpctl get-volume "$1" 2>/dev/null) || return 1; case $_wm in 'Volume: '*) case $_wm in *MUTED*) echo 1 ;; *) echo 0 ;; esac ;; *) return 1 ;; esac; }
-wp_live() { command -v pw-dump >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 && pw-dump 2>/dev/null | jq -e 'any(.[]; .info.props["media.class"]? == "Stream/Input/Audio" and .info.state? == "running")' >/dev/null 2>&1 && echo 1 || echo 0; }
+wp_live() { read_once wp.graph wp_graph | awk '$0 == "Live" { f = 1 } END { print f ? 1 : 0 }'; }   # 1 while a program records, else 0
+# wp_routes Output|Input -> DEV<tab>SERIAL<tab>ROUTE<tab>PROFILE<tab>NOW<tab>CARD<tab>NODE<tab>SET<tab>NAME, a line a port
+# of a sound card plays or listens through: speakers, headphones, a screen's over HDMI or DisplayPort, a headset's mic.
+# A card plays through the ports of one profile at a time, so a port another profile has is no node until that profile
+# is picked, as GNOME's sound settings pick it. PROFILE: the profile in use where it has the port, else the best one the
+# card offers that does; NOW the one in use; CARD the port's device in PROFILE; NODE its node while PROFILE is in use;
+# SET 1 when the port is the one its device plays through; NAME the screen's or the card's name, then the port's. A
+# port the card says is unplugged is left out, and so is Bluetooth: WirePlumber moves a headset to its call profile
+# while a program records from it, and back after
+wp_routes() { read_once wp.graph wp_graph | awk -F '\t' -v d="$1" '$1 == d { sub(/^[^\t]*\t/, ""); print }'; }
+# wp_graph -> what the sound section reads of PipeWire's objects, in one pass: the dump is too long to keep for another.
+# Output or Input<tab>, then a wp_routes line, a port either way; None<tab>ID for the stand-in; Live while a program records
+wp_graph() {
+    command -v pw-dump >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || return 0
+    pw-dump 2>/dev/null | jq -r '
+        def kv: (.info // [])[1:] | [range(0; length; 2) as $i | {key: (.[$i] | tostring), value: (.[$i + 1] | tostring)}] | from_entries;
+        def text: tostring | explode | map(select(. > 31 and . != 127)) | implode;
+        [.[] | select(.type == "PipeWire:Interface:Node")] as $nodes
+        | (if any(.[]; .info.props["media.class"]? == "Stream/Input/Audio" and .info.state? == "running") then "Live" else empty end),
+          ($nodes[] | select(.info.props["node.name"]? == "auto_null") | ["None", .id] | @tsv),
+          (.[] | select(.type == "PipeWire:Interface:Device" and .info.props["media.class"]? == "Audio/Device" and .info.props["device.api"]? != "bluez5") | . as $d
+           | ($d.info.params.Profile[0].index // -1) as $now | ($d.info.params.EnumProfile // []) as $offered | ($d.info.params.Route // []) as $set
+           | $d.info.params.EnumRoute[]? | select(.available != "no") | . as $r
+           | (if ($r.profiles | index($now)) != null then $now
+              else [$offered[] | select(.index as $i | ($r.profiles | index($i)) != null and .available != "no" and .name != "off" and .name != "pro-audio")] | max_by(.priority) | .index end) as $p
+           | select($p != null)
+           | $r.devices[$r.profiles | index($p)] as $cd | select($cd != null)
+           | (if $p == $now then [$nodes[] | select(.info.props["device.id"] == $d.id and (.info.props["card.profile.device"] | tostring) == ($cd | tostring))][0].id else null end) as $node
+           | (if any($set[]; .index == $r.index and .device == $cd) then 1 else 0 end) as $on
+           | (($r | kv)["device.product.name"] // $d.info.props["device.description"] // $d.info.props["device.nick"] // $d.info.props["device.name"] // "") as $who
+           | [$r.direction, $d.id, ($d.info.props["object.serial"] // ""), $r.index, $p, $now, $cd, ($node // ""), $on,
+              (($who | text) + " (" + ($r.description // $r.name // "" | text) + ")")] | @tsv)' 2>/dev/null || :
+}
+wp_route() { if [ "$1" = out ]; then wp_routes Output; else wp_routes Input; fi | awk -F '\t' -v r="$2" '$1 ":" $3 == r { print; exit }'; }   # wp_route out|mic DEV:ROUTE -> its wp_routes line, fresh
+wp_route_moves() { wp_route "$1" "$2" | awk -F '\t' '$4 != $5 { print $1 "\t" $2 "\t" $5 }'; }   # wp_route_moves out|mic DEV:ROUTE -> DEV<tab>SERIAL<tab>PROFILE, the card's profile now, where picking the port moves it
+wp_card_back() {   # wp_card_back DEV SERIAL PROFILE -- the card on PROFILE again, if it is still that card
+    _wcb=$(read_once wp.graph wp_graph | awk -F '\t' -v d="$1" '($1 == "Output" || $1 == "Input") && $2 == d { print $3 "\t" $6; exit }')
+    [ "${_wcb%%"$TAB"*}" = "$2" ] && [ "${_wcb#*"$TAB"}" != "$3" ] || return 0   # gone, another card under its number, or on it
+    pw-cli set-param "$1" Profile "{ index: $3, save: true }" >/dev/null 2>&1 || { echo "its card did not take its profile back; nothing changed"; return 1; }
+}
+# wp_route_use out|mic DEV:ROUTE -- the card's profile that has the port, then the port, then its node the default; each
+# set as GNOME sets it, kept by WirePlumber for the next start (save). A profile's nodes come a moment after it is set.
+# Where it does not come, the card goes back to the profile it had, and its old node back to the default
+wp_route_use() {
+    _wru=$(wp_route "$1" "$2"); [ -n "$_wru" ] || { echo "that $1 is gone; pick one in the list"; return 1; }
+    _wrv=${2%%:*}; _wri=${2#*:}; _wrp=$(printf '%s' "$_wru" | cut -f4); _wrb=$(printf '%s' "$_wru" | cut -f5); _wrc=$(printf '%s' "$_wru" | cut -f6); _wrw=$(printf '%s' "$_wru" | cut -f9)
+    if [ "$_wrp" = "$_wrb" ]; then _wrb=''
+    else pw-cli set-param "$_wrv" Profile "{ index: $_wrp, save: true }" >/dev/null 2>&1 || { echo "its card did not take the profile $_wrw needs; nothing changed"; return 1; }; fi
+    _wrt=0; _wrs=''
+    while :; do
+        _wrn=$(printf '%s' "$_wru" | cut -f7)
+        if [ -n "$_wrn" ]; then
+            [ "$(printf '%s' "$_wru" | cut -f8)" != 1 ] || break
+            # its node there, on another port of its device: the port set, and again a second on, should WirePlumber
+            # have put back the port it kept for that profile
+            if [ -z "$_wrs" ] || [ "$_wrs" -ge 10 ]; then
+                pw-cli set-param "$_wrv" Route "{ index: $_wri, device: $_wrc, save: true }" >/dev/null 2>&1 || { wp_route_undo "its card did not take the port $_wrw is"; return 1; }
+                _wrs=0
+            fi
+            _wrs=$((_wrs + 1))
+        fi
+        [ "$_wrt" -lt 50 ] || { wp_route_undo "$_wrw did not come up"; return 1; }
+        sleep 0.1; _wrt=$((_wrt + 1)); read_once_end
+        _wru=$(wp_route "$1" "$2"); [ -n "$_wru" ] || { wp_route_undo "$_wrw is gone; pick one in the list"; return 1; }
+    done
+    wpctl set-default "$_wrn" >/dev/null 2>&1
+}
+wp_route_undo() {   # wp_route_undo WHY -- wp_route_use's card on its old profile again, then WHY said
+    if [ -z "$_wrb" ]; then echo "$1; nothing changed"
+    elif pw-cli set-param "$_wrv" Profile "{ index: $_wrb, save: true }" >/dev/null 2>&1; then echo "$1; its card is back as it was"
+    else echo "$1; its card did not take its old profile back"; fi
+}
 # pactl
 pa_desc() { LC_ALL=C pactl list "$1" 2>/dev/null | awk -v n="$2" '/^\tName: / {cur = $2} /^\tDescription: / && cur == n {sub(/^\tDescription: /, ""); print; exit}' | tr -d '\000-\010\013-\037\177'; }   # pa_desc sinks|sources NAME
 pa_level() { pactl "get-$1-volume" "$2" 2>/dev/null | grep -o '[0-9]*%' | head -1 | tr -d %; }   # pa_level sink|source @DEFAULT_SINK@|@DEFAULT_SOURCE@
@@ -379,7 +461,7 @@ snd_set() {   # snd_set out|mic LEVEL|+5|-5|mute|muted|unmuted (mute toggles)
             case $1 in
                 mute) wpctl set-mute "$n" toggle ;; muted) wpctl set-mute "$n" 1 ;; unmuted) wpctl set-mute "$n" 0 ;;
                 +*|-*) wpctl set-volume -l 1.0 "$n" "${1#[+-]}%${1%"${1#?}"}" ;;
-                *) wpctl set-volume -l 1.0 "$n" "$1%" ;;
+                *) wpctl set-volume -l "$(awk -v v="$1" 'BEGIN { if (v > 100) printf "%.2f", v / 100; else printf "1.0" }')" "$n" "$1%" ;;   # above 100 only to keep a level another mixer set
             esac ;;
         pactl) k=sink; n=@DEFAULT_SINK@; [ "$t" = out ] || { k=source; n=@DEFAULT_SOURCE@; }
             n=${SND_TARGET_ID:-$n}
@@ -480,7 +562,7 @@ snd_state() {   # only fields audio operations own
     jq -cn --argjson level "$_ssl" --argjson muted "$_ssm" '{level:$level,muted:$muted}'
 }
 snd_change() (   # under sound.lock; child-local variables and caches
-    read_once_end
+    ROWS_READ=$TMP/snd-once; read_once_end   # each probe asked once until the next change
     SND=${SND:-$(snd_tool)}
     case $2 in restore:*)
         if receipt_get "${2#restore:}" "sound-route:$1" >/dev/null; then snd_switch "$@"; exit $?; fi ;;
@@ -497,13 +579,15 @@ snd_change() (   # under sound.lock; child-local variables and caches
             _sound_value=$(printf '%s' "$_sound_record" | jq -r --arg field "$_sound_field" '.before[$field]')
             if [ "$_sound_field" = muted ]; then if [ "$_sound_value" = 1 ]; then _sound_value=muted; else _sound_value=unmuted; fi; fi ;;
         mute) if [ "$(printf '%s' "$_sound_before" | jq -r .muted)" = 1 ]; then _sound_value=unmuted; else _sound_value=muted; fi ;;
-        adjust:*|+*|-*) _sound_delta=${2#adjust:}; _sound_delta=${_sound_delta#+}; _sound_value=$(printf '%s' "$_sound_before" | jq -r --argjson d "$_sound_delta" '[0, ([100, (.level + $d)] | min)] | max') ;;
+        # a level above 100, set by another mixer, stays until a step down: a step up never lowers it
+        adjust:*|+*|-*) _sound_delta=${2#adjust:}; _sound_delta=${_sound_delta#+}; _sound_value=$(printf '%s' "$_sound_before" | jq -r --argjson d "$_sound_delta" '([100, .level] | max) as $top | [0, ([$top, (.level + $d)] | min)] | max') ;;
     esac
     case $_sound_value in
         muted) _sound_field=muted; _sound_expected='{"muted":1}' ;;
         unmuted) _sound_field=muted; _sound_expected='{"muted":0}' ;;
         *) case $_sound_value in ''|*[!0-9]*) echo 'invalid sound level'; exit 1 ;; esac
-            [ "$_sound_value" -le 100 ] || exit 1
+            case $2 in restore:*) _sound_top=$_sound_value ;; *) _sound_top=$(printf '%s' "$_sound_before" | jq -r '[100, .level] | max') ;; esac   # a receipt's level was the native one
+            [ "$_sound_value" -le "$_sound_top" ] || { echo "$1: level takes 0 to 100"; exit 1; }
             _sound_field=level; _sound_expected=$(jq -cn --argjson level "$_sound_value" '{level:$level}') ;;
     esac
     _sound_prior=$(printf '%s' "$_sound_before" | jq -c --arg f "$_sound_field" '{($f):.[$f]}')
@@ -511,8 +595,7 @@ snd_change() (   # under sound.lock; child-local variables and caches
     read_once_end
     [ "$(snd_identity "$1")" = "$_sound_target" ] && [ "$(snd_state "$1")" = "$_sound_before" ] || { echo 'sound changed before apply; inspect it again'; exit 1; }
     SND_TARGET_ID=$(printf '%s' "$_sound_target" | jq -r .id)
-    snd_apply_raw "$1" "$_sound_value" > "$TMP/sound.said" || { cat "$TMP/sound.said"; exit 1; }
-    read_once_end
+    snd_apply_raw "$1" "$_sound_value" > "$TMP/sound.said" || { cat "$TMP/sound.said"; exit 1; }   # it reads the state again after the change
     [ "$(snd_identity "$1")" = "$_sound_target" ] || { echo 'the audio target changed during apply; the result is unconfirmed'; exit 1; }
     _sound_after=$(snd_state "$1" | jq -ce --arg f "$_sound_field" '{($f):.[$f]}') || exit 1
     receipt_finish "$_sound_token" "$_sound_after" || { echo 'sound changed, but its recovery record could not be completed'; exit 1; }
@@ -527,8 +610,15 @@ snd_devices() { read_once "snd.devices.$1" snd_devices_now "$1"; }   # snd_devic
 snd_devices_now() { snd_choices "$1" | cut -f1,2; }
 snd_choices() {   # NAME DEFAULT REFERENCE; references are native identifiers, names need not be unique
     case $SND in
-        wpctl) _s=Sinks; [ "$1" = out ] || _s=Sources
-            wp_rows "$_s" | awk -F '\t' '{print $3 "\t" $1 "\tid:" $2}' ;;
+        wpctl) _s=Sinks; _sd=Output; [ "$1" = out ] || { _s=Sources; _sd=Input; }
+            # a node a card's port makes is chosen by its port; the ports after the other nodes, in the card's order, so a
+            # pick moves the dot and no row
+            wp_routes "$_sd" > "$TMP/wp.ports" || :
+            wp_rows "$_s" | awk -F '\t' -v ports="$TMP/wp.ports" '
+                BEGIN { while ((getline l < ports) > 0) { split(l, f, "\t"); port[++n] = l; if (f[7] != "" && f[8] == 1) at[f[7]] = n } }
+                $2 in at { star[at[$2]] = $1; next }
+                { print $3 "\t" $1 "\tid:" $2 }
+                END { for (i = 1; i <= n; i++) { split(port[i], f, "\t"); print f[9] "\t" (i in star ? star[i] : 0) "\troute:" f[1] ":" f[3] } }' ;;
         pactl) _k=sinks; _d=$(pactl get-default-sink 2>/dev/null); [ "$1" = out ] || { _k=sources; _d=$(pactl get-default-source 2>/dev/null); }
             pactl list short "$_k" 2>/dev/null | cut -f2 | while IFS= read -r s; do
                 case $s in *.monitor) continue ;; esac
@@ -545,7 +635,7 @@ snd_choices() {   # NAME DEFAULT REFERENCE; references are native identifiers, n
 snd_bt_silent() {
     case ${SND:-} in wpctl|pactl) ;; *) return 0 ;; esac
     command -v bluetoothctl >/dev/null 2>&1 && bt_running || return 0
-    _sbo=$(snd_devices out | cut -f1)
+    if [ "$SND" = wpctl ]; then _sbo=$(wp_rows Sinks | cut -f3); else _sbo=$(snd_devices out | cut -f1); fi   # what gives sound now, not a port a profile would
     bt_list | awk -F '\t' '$4 == 1 { print $1 "\t" $2 }' | while IFS="$TAB" read -r _sbm _sbn; do
         case $(machine_bt_kind "$_sbm") in speaker|headphones|headset) ;; *) continue ;; esac
         printf '%s\n' "$_sbo" | grep -qF -- "${_sbn% (??:??)}" || printf '%s\n' "$_sbn"
@@ -559,11 +649,15 @@ snd_choice() {   # out|mic NAME|id:N|@default -> one revalidated native identity
     _sch=$(snd_choices "$1" | LOWER=$(panel_lower "$2") PICK="$2" awk -F '\t' '
         ENVIRON["PICK"] == "@default" {if ($2 == 1) {row=$0; n++}; next}
         $3 == ENVIRON["PICK"] {exact=$0; ne++}
-        tolower($1) == ENVIRON["LOWER"] {row=$0; n++}
-        END {if (ne == 1) print exact; else if (ne == 0 && n == 1) print row; else exit 1}') || return 1
+        tolower($1) == ENVIRON["LOWER"] {row=$0; n++; next}
+        index(tolower($1), ENVIRON["LOWER"] " (") == 1 {part=$0; np++}   # a port by its device alone: MB16FC for MB16FC (HDMI / DisplayPort 4)
+        END {if (ne == 1) print exact; else if (ne == 0 && n == 1) print row; else if (ne + n == 0 && np == 1) print part; else exit 1}') || return 1
     _schref=$(printf '%s' "$_sch" | cut -f3); _schserial=''
     case $SND in
-        wpctl) _schserial=$(wpctl inspect "${_schref#id:}" 2>/dev/null | sed -n 's/^[ *]*object.serial = "\([0-9]*\)".*/\1/p')
+        wpctl) case $_schref in
+                route:*) _schserial=$(wp_route "$1" "${_schref#route:}" | cut -f2) ;;   # a card's port: the card's serial
+                *) _schserial=$(wpctl inspect "${_schref#id:}" 2>/dev/null | sed -n 's/^[ *]*object.serial = "\([0-9]*\)".*/\1/p') ;;
+            esac
             case $_schserial in ''|*[!0-9]*) return 1 ;; esac ;;
         alsa) case $_schref in id:card:*) _schserial=$(al_cards | awk -F '\t' -v id="${_schref#id:card:}" '$1 == id {print $2}') ;; esac ;;
     esac
@@ -571,7 +665,7 @@ snd_choice() {   # out|mic NAME|id:N|@default -> one revalidated native identity
 }
 snd_select() {   # out|mic resolved-reference -- called only after identity revalidation
     case $SND in
-        wpctl) wpctl set-default "${2#id:}" >/dev/null 2>&1 ;;
+        wpctl) case $2 in route:*) wp_route_use "$1" "${2#route:}" ;; *) wpctl set-default "${2#id:}" >/dev/null 2>&1 ;; esac ;;
         pactl) _ssv=set-default-sink; [ "$1" = out ] || _ssv=set-default-source
             pactl "$_ssv" "${2#id:}" >/dev/null 2>&1 ;;
         alsa) _ssc=$(al_default); [ -n "$_ssc" ] || _ssc=$(al_first p)
@@ -588,23 +682,28 @@ snd_select() {   # out|mic resolved-reference -- called only after identity reva
     esac
 }
 snd_switch() (
-    read_once_end
+    ROWS_READ=$TMP/snd-once; read_once_end   # each probe asked once until the next change
     SND=${SND:-$(snd_tool)}
     _switch_before=$(snd_choice "$1" @default) || { echo 'the current audio device is not available'; exit 1; }
+    _switch_card=''
     case $2 in
         restore:*)
             _switch_record=$(receipt_get "${2#restore:}" "sound-route:$1") || exit 1
             [ "$(printf '%s' "$_switch_record" | jq -c .after.selection)" = "$_switch_before" ] || { echo 'the selected audio device changed; those changes are preserved'; exit 1; }
-            _switch_target=$(printf '%s' "$_switch_record" | jq -c .before.selection) ;;
+            _switch_target=$(printf '%s' "$_switch_record" | jq -c .before.selection)
+            _switch_card=$(printf '%s' "$_switch_record" | jq -r '.before.card // empty | [.dev, .serial, .profile] | @tsv') ;;   # the profile the pick moved its card off
         *) _switch_target=$(snd_choice "$1" "$2") || { echo "no unique $1 named $2; select its device in the list"; exit 1; } ;;
     esac
     _switch_ref=$(printf '%s' "$_switch_target" | jq -r .ref)
-    _switch_old=$(jq -cn --argjson s "$_switch_before" '{selection:$s}')
+    # a port of another profile moves its card off the one it has: the receipt keeps that one, for the undo
+    _switch_moves=''; case $SND:$_switch_ref in wpctl:route:*) _switch_moves=$(wp_route_moves "$1" "${_switch_ref#route:}") ;; esac
+    _switch_old=$(jq -cn --argjson s "$_switch_before" --arg m "$_switch_moves" '{selection:$s} + if $m == "" then {} else ($m | split("\t") | {card: {dev: .[0], serial: .[1], profile: .[2]}}) end')
     _switch_new=$(jq -cn --argjson s "$_switch_target" '{selection:$s}')
     _switch_token=$(receipt_begin "sound-route:$1" '{}' "$_switch_old" "$_switch_new") || exit 1
     read_once_end
     [ "$(snd_choice "$1" "$_switch_ref")" = "$_switch_target" ] && [ "$(snd_choice "$1" @default)" = "$_switch_before" ] || { echo 'the audio devices changed before apply'; exit 1; }
     printf unconfirmed > "$TMP/action.status" || exit 1
+    [ -z "$_switch_card" ] || { wp_card_back $_switch_card || exit 1; read_once_end; }
     snd_select "$1" "$_switch_ref" || exit 1
     read_once_end
     [ "$(snd_choice "$1" @default)" = "$_switch_target" ] || { echo 'the selected audio device could not be confirmed'; exit 1; }

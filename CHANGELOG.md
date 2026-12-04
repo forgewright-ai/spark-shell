@@ -1,5 +1,26 @@
 # Changelog
 
+## v0.180
+
+- The sound page lists every output and input a sound card offers, not
+  only those of the profile in use: each screen's speakers over HDMI or
+  DisplayPort, headphones, a laptop's mic. Picking one switches the
+  card's profile or port, as GNOME's sound settings do. Undo puts the
+  card's profile back, and so does a pick whose port never comes up.
+  Bluetooth headsets stay with WirePlumber, which takes the call profile
+  while a program records.
+- Outputs and inputs are named by their device and their port, such as
+  a screen's model and its HDMI or DisplayPort port, so two screens of
+  one model are told apart. The device's name alone picks a port where
+  only one has it.
+- A volume step up never lowers a level another mixer set above 100.
+- Dummy Output, PipeWire's stand-in when no device is there, shows as no
+  output found, in any language.
+- The sound and microphone pages have louder and quieter, the steps of
+  the volume keys, for a keyboard without them.
+- Fedora and openSUSE install PipeWire's tools: the microphone's
+  recording sign and a card's other ports need them.
+
 ## v0.179
 
 - Screens sit edge to edge on every change and every plug: one turned
