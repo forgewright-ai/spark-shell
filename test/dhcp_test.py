@@ -4,6 +4,7 @@ from pathlib import Path
 import shutil
 import json
 import os
+import stat
 import socket
 import struct
 import subprocess
@@ -12,6 +13,7 @@ import tempfile
 import threading
 import time
 import unittest
+from types import SimpleNamespace
 from unittest.mock import Mock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'lib'))
@@ -301,6 +303,81 @@ class Config(unittest.TestCase):
         self.assertFalse(native.live_matches([row], wanted))
 
 
+class Authority(unittest.TestCase):
+    """Only root, for a valid caller, with a root-only undo directory and the caller's own receipts."""
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.owner = {'uid': 0, 'mode': stat.S_IFDIR | 0o700}
+        owner = self.owner
+        class State(type(Path())):
+            def lstat(self):
+                return SimpleNamespace(st_uid=owner['uid'], st_mode=owner['mode'])
+        self.state = State(temp.name)
+        self.target = dict(boot='a', namespace=1, index='2', incarnation=[1, 2, 3])
+        self.writes = []
+        selection = lambda device, pid: dict(backend='dhcpcd', pid=pid, started='1', device=self.target.copy())
+        for name, value in {'STATE': self.state, 'require_mutation': lambda *_: None,
+                            'owner': lambda *args, **kwargs: (123, []), 'selection_identity': selection,
+                            'read_config': lambda: ('', None), 'interface_identity': lambda _: self.target.copy(),
+                            'replace_config': lambda *args, **kwargs: self.writes.append(args),
+                            'write_record': lambda *args: self.writes.append(args)}.items():
+            mock = patch.object(native, name, value)
+            mock.start()
+            self.addCleanup(mock.stop)
+        euid = patch.object(native.os, 'geteuid', return_value=0)
+        self.euid = euid.start()
+        self.addCleanup(euid.stop)
+
+    def run_dns(self, **kwargs):
+        return native.run('dns', 'net:eth0:' + 'a' * 64, ['192.0.2.53'], caller_uid=1000, **kwargs)
+
+    def receipt(self, **record):
+        token = 'b' * 64
+        (self.state / (token + '.json')).write_text(json.dumps({'uid': 1000, 'edits': [], 'previous': 'x',
+            'device': 'eth0', 'target': self.target, 'ready': True, 'expected': 'y', **record}))
+        return token
+
+    def test_only_root_reaches_authorization(self):
+        self.euid.return_value = 1000
+        with self.assertRaisesRegex(native.Refused, 'require administrator permission'):
+            self.run_dns(authorized=Mock(side_effect=AssertionError('authorization started')))
+
+    def test_an_invalid_caller_is_refused(self):
+        with patch.object(native, 'require_mutation', side_effect=AssertionError('continued')):
+            for uid in (-1, 2 ** 32, '1000', True):
+                with self.subTest(uid=uid), self.assertRaisesRegex(native.Refused, 'authorization caller is invalid'):
+                    native.run('dns', 'net:eth0:' + 'a' * 64, ['192.0.2.53'], caller_uid=uid)
+
+    def test_an_undo_directory_others_can_write_is_refused(self):
+        for uid, mode in ((1000, stat.S_IFDIR | 0o700), (0, stat.S_IFDIR | 0o770), (0, stat.S_IFREG | 0o700)):
+            self.owner.update(uid=uid, mode=mode)
+            with self.subTest(uid=uid, mode=oct(mode)), self.assertRaisesRegex(native.Refused, 'needs administrator review'):
+                self.run_dns()
+        self.assertEqual(self.writes, [])
+
+    def test_a_malformed_or_used_receipt_name_is_refused(self):
+        for receipt in ('../' + 'a' * 61, self.receipt()):
+            with self.subTest(receipt=receipt), self.assertRaisesRegex(native.Refused, 'invalid or already used'):
+                self.run_dns(receipt=receipt)
+        self.assertEqual(self.writes, [])
+
+    def test_another_users_or_an_older_receipt_never_restores(self):
+        for record, pattern in (({'uid': 1001}, 'undo receipt is not available'),
+                                ({'target': None}, 'older receipt has no native device identity')):
+            token = self.receipt(**record)
+            with self.subTest(record=record), self.assertRaisesRegex(native.Refused, pattern):
+                native.run('restore', token, [], caller_uid=1000)
+        self.assertEqual(self.writes, [])
+
+    def test_show_refuses_an_owner_replaced_while_reading(self):
+        started = iter(('1', '2'))
+        with patch.object(native, 'selection_identity',
+                          lambda device, pid: dict(backend='dhcpcd', pid=pid, started=next(started), device=self.target)), \
+                self.assertRaisesRegex(native.Refused, 'owner changed; refresh its settings'):
+            native.run('show', 'eth0', [])
+
+
 class Recovery(unittest.TestCase):
     def setUp(self):
         self.original_owner = native.owner
@@ -472,6 +549,18 @@ class Recovery(unittest.TestCase):
         self.assertEqual(self.current, self.after)
         self.assertEqual(len(self.rebinds), 1)
         self.assertEqual(self.recovery(), (False, False))
+
+    def test_a_receipt_name_outside_the_undo_directory_is_refused(self):
+        with self.assertRaisesRegex(native.Refused, 'invalid native recovery receipt'):
+            native.transaction('eth0', self.before, self.after, '', self.new, self.settings, 123, 1000,
+                               token='../' + 'a' * 61)
+        self.assertEqual((self.current, self.records), (self.before, []))
+
+    def test_stale_receipt_edits_never_apply(self):
+        for edits in ([{'offset': 0, 'before': 'x', 'after': 'y'}], [{'offset': 9, 'before': '', 'after': 'y'}],
+                      [{'offset': '0', 'before': 'a', 'after': 'y'}]):
+            with self.subTest(edits=edits), self.assertRaisesRegex(native.Refused, 'fields changed since this receipt'):
+                native.apply_edits('abc', edits)
 
     def test_success_records_only_target_section_and_config_digest(self):
         with patch.object(native, 'await_live', return_value=None):
