@@ -84,7 +84,7 @@ trial_words() {   # trial_words KIND VALUE -> 1920x1080 60 Hz, scale 150%, turne
 trial_timer_start() {   # trial_timer_start TOKEN -- _tti its pid: its own session, no wire of the provider's held open
     set -- sh "$REPO/spark-shell" desktop --trial "$1" "$(trial_seconds)"
     if command -v setsid >/dev/null 2>&1; then setsid "$@" </dev/null >/dev/null 2>&1 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&- &
-    else ( trap '' HUP; exec "$@" ) </dev/null >/dev/null 2>&1 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&- & fi
+    else python3 -I -c 'import os,sys; os.setsid(); os.execvp(sys.argv[1],sys.argv[1:])' "$@" </dev/null >/dev/null 2>&1 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&- & fi
     _tti=$!
 }
 trial_timer() {   # trial_timer TOKEN SECONDS -- the timer itself: what was there back, when its trial still stands

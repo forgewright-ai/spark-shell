@@ -11,6 +11,8 @@
 #   spark-shell on --yes              do not ask first
 #   spark-shell status                show what is set up
 #   spark-shell check                 test the setup (exit 0 when all is ok)
+#   spark-shell firewall [status]     inspect the native managed firewall
+#   spark-shell firewall --help       exact authorized firewall operations
 #   spark-shell update                move to the newest signed release, then on
 #   spark-shell theme NAME|none       set the colors and the look, or none
 #   spark-shell theme export NAME [FORMAT]  print a palette for a terminal
@@ -259,6 +261,10 @@ fi
 . "$REPO/src/panel.sh"
 # shellcheck source=src/devices.sh
 . "$REPO/src/devices.sh"
+# shellcheck source=src/vpn.sh
+. "$REPO/src/vpn.sh"
+# shellcheck source=src/firewall.sh
+. "$REPO/src/firewall.sh"
 # shellcheck source=src/sections.sh
 . "$REPO/src/sections.sh"
 # shellcheck source=src/notes.sh
@@ -333,6 +339,9 @@ usage() {
 main() {
     sub=${1:-status}
     shift 2>/dev/null || true
+    # Native firewall arguments have their own parser; interface names can
+    # equal legacy global flags and must remain byte-exact.
+    [ "$sub" != firewall ] || { cmd_firewall "$@"; return; }
     # the flags out of the words, every other word kept byte-exact;
     # --windows and --rooms are older spellings of --desktop and --terminal
     n=$#

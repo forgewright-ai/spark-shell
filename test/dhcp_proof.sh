@@ -57,6 +57,31 @@ done
 cp "$work/config" "$work/etc/dhcpcd.conf"
 : > "$work/etc/resolv.conf"
 mount --bind "$work/etc" /etc
+# Initialize only this namespace's resolver file using its native owner.
+# openresolv correctly refuses to overwrite an unowned empty file.
+if command -v resolvconf >/dev/null 2>&1 && command -v resolvectl >/dev/null 2>&1 \
+    && [ "$(readlink -f "$(command -v resolvconf)")" = "$(command -v resolvectl)" ]; then
+    # Debian's native resolvconf compatibility client talks to resolved. Run
+    # that actual resolver on a private bus; no host services can be activated.
+    mkdir -p /run/dbus
+    cat > "$work/bus.conf" <<'BUS'
+<busconfig><type>system</type><listen>unix:path=/run/dbus/system_bus_socket</listen>
+<auth>EXTERNAL</auth><policy context="default"><allow user="*"/>
+<allow own="*"/><allow send_destination="*"/><allow receive_sender="*"/></policy></busconfig>
+BUS
+    dbus-daemon --config-file="$work/bus.conf" --fork --nopidfile
+    install -d -o systemd-resolve -g systemd-resolve /run/systemd/resolve
+    /usr/lib/systemd/systemd-resolved > "$work/resolved.log" 2>&1 &
+    ready=0
+    while ! resolvectl status >/dev/null 2>&1; do
+        ready=$((ready + 1)); [ "$ready" -lt 50 ] || { cat "$work/resolved.log"; exit 1; }
+        sleep .1
+    done
+    SPARK_DHCPCD_PROOF_RESOLVED=1; export SPARK_DHCPCD_PROOF_RESOLVED
+elif command -v resolvconf >/dev/null 2>&1; then
+    rm /etc/resolv.conf
+    resolvconf -u
+fi
 ip link set lo up
 ip link add proof0 type veth peer name server0
 ip addr add 192.0.2.1/24 dev server0

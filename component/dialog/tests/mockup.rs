@@ -637,6 +637,7 @@ fn design_system_preview() {
     r.undo = true;
     a.reply = Some(r);
     a.undo = Some(Step {
+        contract: None,
         prov: th,
         call: model::Call {
             name: "theme_palette".into(),

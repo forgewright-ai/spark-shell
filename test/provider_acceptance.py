@@ -34,6 +34,33 @@ def call(number, tool_name, **arguments):
     return rpc(number, "tools/call", name=tool_name, arguments=arguments)
 
 
+def shutdown_state(process):
+    """Only this fixture's session, before forced cleanup destroys the evidence."""
+    result = {'provider': process.pid, 'exit': process.poll(), 'processes': []}
+    if sys.platform != 'linux':
+        return result
+    for entry in Path('/proc').iterdir():
+        if not entry.name.isdigit():
+            continue
+        try:
+            fields = (entry / 'stat').read_text().rsplit(')', 1)[1].split()
+            if int(fields[2]) != process.pid:
+                continue
+            owned = {'pid': int(entry.name), 'parent': int(fields[1]), 'state': fields[0],
+                     'wait': (entry / 'wchan').read_text().strip(), 'fds': {}}
+            for descriptor in (entry / 'fd').iterdir():
+                try:
+                    owned['fds'][descriptor.name] = os.readlink(descriptor)[:200]
+                except OSError:
+                    pass
+            owned['signals'] = [line for line in (entry / 'status').read_text().splitlines()
+                                if line.startswith(('SigBlk:', 'SigIgn:', 'SigCgt:', 'SigPnd:', 'ShdPnd:'))]
+            result['processes'].append(owned)
+        except (OSError, ValueError, IndexError):
+            continue
+    return result
+
+
 def title(name, key):
     """The name home says a bundled theme by (v0.172): its own family's title, its palette's own name, else its
     name's words with capitals. NAME as the curation lists it, KEY its folder."""
@@ -62,7 +89,7 @@ class Providers(unittest.TestCase):
         # no way to root: on a machine whose sudo asks nothing, a theme step once wrote this home into its /etc/rc.local
         no_root = self.home / "no-root"
         no_root.mkdir()
-        for name in ("sudo", "doas", "brew"):
+        for name in ("sudo", "doas", "brew", "pkexec"):
             (no_root / name).write_text("#!/bin/sh\nexit 1\n")
             (no_root / name).chmod(0o755)
         self.env["PATH"] = str(no_root) + os.pathsep + self.env["PATH"]
@@ -129,6 +156,55 @@ class Providers(unittest.TestCase):
     def rows(self, section):
         reply = self.provider(section, rpc(1, "resources/read", uri=f"spark-shell://{section}/rows"))
         return json.loads(reply[1]["result"]["contents"][0]["text"])["rows"]
+
+    def test_vpn_mcp_contract_excludes_credentials_and_requires_human_authorization(self):
+        self.env['DBUS_SYSTEM_BUS_ADDRESS'] = 'unix:path=' + str(self.home/'no-native-bus')
+        profile = 'vpn:' + 'a'*32 + ':' + 'b'*64
+        replies = self.provider('vpn', rpc(1, 'tools/list'),
+            rpc(2, 'resources/read', uri='spark-shell://vpn/rows'),
+            call(3, 'vpn_connect', profile=profile), call(4, 'vpn_disconnect', profile=profile),
+            call(5, 'vpn_remove', profile=profile), call(6, 'vpn_dns', profile=profile, family='ipv4', servers='auto'),
+            call(7, 'vpn_restore', receipt='vpn-connection:' + 'c'*32),
+            rpc(8, 'resources/read', uri='spark-shell://vpn/rows/prepared/vpn-prepared:' + 'a'*32 + ':' + 'b'*32),
+            rpc(9, 'resources/templates/list'), call(10, 'vpn_connect_saved', profile=profile))
+        tools = {tool['name']: tool for tool in replies[1]['result']['tools']}
+        self.assertEqual(set(tools), {'vpn_connect', 'vpn_disconnect', 'vpn_remove', 'vpn_restore',
+                                     'vpn_wireguard_endpoint', 'vpn_openvpn_endpoint', 'vpn_dns',
+                                     'vpn_address', 'vpn_route', 'vpn_routing', 'vpn_wireguard_routes'})
+        for tool in tools.values():
+            self.assertTrue(tool['_meta']['spark-shell/approval'])
+            self.assertFalse(tool['inputSchema']['additionalProperties'])
+            self.assertFalse({'password', 'private-key', 'preshared-key', 'token'} & set(tool['inputSchema']['properties']))
+        self.assertEqual(tools['vpn_openvpn_endpoint']['inputSchema']['properties']['port']['type'], 'integer')
+        rows = json.loads(replies[2]['result']['contents'][0]['text'])['rows']
+        self.assertTrue(all(row.get('tool') is None for row in rows))
+        for number in range(3, 8):
+            self.assertIn('human authorization', replies[number]['error']['message'])
+        self.assertIn('human-only', replies[8]['error']['message'])
+        self.assertFalse(any('prepared' in entry['uriTemplate'] for entry in replies[9]['result']['resourceTemplates']))
+        self.assertIn('human authorization', replies[10]['error']['message'])
+
+    def test_firewall_mcp_contract_requires_exact_human_authorization(self):
+        target = 'firewall:' + 'a' * 64
+        requests = [rpc(1, 'tools/list'), rpc(2, 'resources/read', uri='spark-shell://firewall/rows')]
+        requests.extend(call(index, name, target=target) for index, name in enumerate(
+            ('firewall_enable', 'firewall_disable', 'firewall_confirm', 'firewall_cancel', 'firewall_undo', 'firewall_adopt'), 3))
+        replies = self.provider('firewall', *requests)
+        tools = {tool['name']: tool for tool in replies[1]['result']['tools']}
+        self.assertEqual(set(tools), {'firewall_enable', 'firewall_disable', 'firewall_defaults',
+                                     'firewall_rule', 'firewall_remove_rule', 'firewall_cancel', 'firewall_undo'})
+        for tool in tools.values():
+            self.assertTrue(tool['_meta']['spark-shell/approval'])
+            self.assertFalse(tool['inputSchema']['additionalProperties'])
+            self.assertEqual(tool['inputSchema']['properties']['target']['pattern'], '^firewall:[0-9a-f]{64}$')
+            self.assertFalse({'command', 'path', 'password', 'private_key'} & set(tool['inputSchema']['properties']))
+        self.assertEqual(tools['firewall_rule']['inputSchema']['properties']['port']['type'], 'integer')
+        rows = json.loads(replies[2]['result']['contents'][0]['text'])['rows']
+        self.assertTrue(all(row.get('tool') is None and not row.get('more') for row in rows))
+        for index in range(3, 8):
+            self.assertIn('human authorization', replies[index]['error']['message'])
+
+        self.assertIn('human authorization', replies[8]['error']['message'])
 
     def test_bundled_theme_gallery_opens_curated_rooms_and_applies_only_on_request(self):
         cfgdir = self.home / "config/spark-shell"
@@ -226,6 +302,157 @@ class Providers(unittest.TestCase):
         bad = self.provider("theme", rpc(1, "resources/read", uri=base+"preview/../nord"))
         self.assertIn("error", bad[1])
         self.assertEqual(cfg.read_text(), before)
+
+    def test_thumbnail_maker_finishes_after_provider_scratch_is_removed(self):
+        provider = self.home / "provider"
+        provider.mkdir()
+        fifo = provider / "in"
+        os.mkfifo(fifo)
+        script = '''set -e
+. "$REPO/src/core.sh"
+. "$REPO/src/console.sh"
+. "$REPO/src/store.sh"
+. "$REPO/src/mcp.sh"
+. "$REPO/src/rows.sh"
+wall_thumbs() {
+    : > "$HOME/ready"
+    while [ ! -e "$HOME/go" ]; do sleep .01; done
+    [ ! -d "$PROVIDER" ] || exit 1
+    if ( : >&5 ) 2>/dev/null; then exit 2; fi
+    provide_thumb_said 1
+    provide_thumb_said 7
+    echo 8 > "$TMP/thumbs.made"
+}
+exec 5<> "$TMP/in"
+provide_wall_thumbs
+wait $!
+'''
+        cache = self.home / "thumbs"
+        cache.mkdir()
+        unrelated = self.home / "unrelated"
+        unrelated.write_text("keep this file\\n" * 100000)
+        (cache / ".revision").symlink_to(unrelated)
+        revisions = []
+        for run in range(2):
+            if run:
+                provider.mkdir(); os.mkfifo(fifo)
+                (self.home / "ready").unlink(); (self.home / "go").unlink()
+            process = subprocess.Popen(["sh", "-c", script], env=dict(self.env,
+                REPO=str(REPO), TMP=str(provider), PROVIDER=str(provider),
+                THUMB_DIR=str(cache), STATE_DIR=str(self.home / "state"), PLOCK=str(provider / "in.lock")),
+                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            try:
+                end = time.monotonic() + 5
+                while not (self.home / "ready").exists():
+                    self.assertIsNone(process.poll())
+                    self.assertLess(time.monotonic(), end)
+                    time.sleep(.01)
+                fifo.unlink(); provider.rmdir()  # the original cleanup race, at its exact boundary
+                (self.home / "go").touch()
+                out, err = process.communicate(timeout=5)
+                self.assertEqual(process.returncode, 0, out + err)
+                self.assertFalse(provider.exists())
+                self.assertFalse((cache / ".making").exists())
+                self.assertFalse((cache / ".revision").is_symlink())
+                self.assertEqual(unrelated.read_text(), "keep this file\\n" * 100000)
+                revision = (cache / ".revision").read_text()
+                self.assertLess(len(revision), 128)
+                self.assertTrue(revision.endswith(" 8\n"), revision)
+                revisions.append(revision)
+            finally:
+                if process.poll() is None:
+                    process.kill(); process.communicate(timeout=5)
+                process.stdout.close(); process.stderr.close()
+        self.assertNotEqual(*revisions, "equal counts from different makers still refresh")
+
+    def test_thumbnail_progress_survives_late_subscribe_and_delivery_races(self):
+        # Exercise the real dispatcher/watcher with rendering held at exact
+        # boundaries. A picture finishing during a read is newer than that view.
+        for page, during_read in (("", False), ("/wallpapers", True)):
+            with self.subTest(page=page), tempfile.TemporaryDirectory(dir=self.home) as folder:
+                root = Path(folder)
+                tree = root / "tree"
+                tree.mkdir()
+                for entry in REPO.iterdir():
+                    if entry.name == "spark-shell": shutil.copy2(entry, tree / entry.name)
+                    elif entry.name == "src": shutil.copytree(entry, tree / entry.name)
+                    elif entry.name != ".git": (tree / entry.name).symlink_to(entry)
+                source = tree / "src/mcp.sh"
+                code = source.read_text()
+                start, end = code.index("provide_watch() {"), code.index("provide_watch_check() {")
+                watch = code[start:end].replace('sleep "$_every"', "thumbnail_poll")
+                barrier = '''thumbnail_poll() {
+    _poll=$((${_poll:-0} + 1)); : > "$HOME/ready.$_poll"
+    while [ ! -f "$HOME/go.$_poll" ]; do sleep .01; done
+}
+'''
+                source.write_text(code[:start] + barrier + watch + code[end:])
+                source = tree / "src/rows.sh"
+                code = source.read_text().replace("provide_rows() {", "provide_rows() {\n    thumbnail_view; return\n", 1)
+                code = code.replace("provide_wall_rows() {", "provide_wall_rows() {\n    thumbnail_view; return\n", 1)
+                source.write_text('''thumbnail_view() {
+    if [ -f "$HOME/next-revision" ]; then mv "$HOME/next-revision" "$THUMB_DIR/.revision"; fi
+    printf '%s\\n' '{"title":"theme","state":"","rows":[],"short":[]}'
+}
+''' + code)
+                cache = root / "state/spark-shell/thumbs"
+                cache.mkdir(parents=True)
+                marker = cache / ".revision"
+                marker.write_text("maker-A 1\n")
+                env = dict(self.env, HOME=str(root), XDG_STATE_HOME=str(root / "state"))
+                process = subprocess.Popen([str(tree / "spark-shell"), "provide", "theme"], env=env,
+                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+                messages = queue.Queue()
+                reader = threading.Thread(target=lambda: [messages.put(json.loads(line)) for line in process.stdout], daemon=True)
+                reader.start()
+                uri = "spark-shell://theme/rows"
+                def request(number, method, **params):
+                    process.stdin.write(json.dumps(rpc(number, method, **params)) + "\n"); process.stdin.flush()
+                    reply = messages.get(timeout=10)
+                    self.assertEqual(reply.get("id"), number, reply)
+                    self.assertNotIn("error", reply)
+                def notified():
+                    reply = messages.get(timeout=1)
+                    self.assertEqual(reply.get("method"), "notifications/resources/updated", reply)
+                    self.assertEqual(reply["params"]["uri"], uri)
+                def wait_poll(number):
+                    end = time.monotonic() + 10
+                    while not (root / ("ready." + str(number))).exists():
+                        self.assertLess(time.monotonic(), end)
+                        time.sleep(.01)
+                def poll(number):
+                    (root / ("go." + str(number))).touch()
+                    wait_poll(number + 1)
+                try:
+                    request(0, "initialize", protocolVersion="2025-06-18", capabilities={}, clientInfo={"name":"test","version":"1"})
+                    process.stdin.write(json.dumps({"jsonrpc":"2.0","method":"notifications/initialized"}) + "\n"); process.stdin.flush()
+                    if page: request(11, "resources/read", uri=uri)
+                    if during_read: (root / "next-revision").write_text("maker-A 7\n")
+                    request(1, "resources/read", uri=uri + page)
+                    if not during_read: marker.write_text("maker-A 7\n")
+                    request(2, "resources/subscribe", uri=uri)
+                    notified()  # ack first, refresh immediately even before the first watcher poll
+                    request(3, "resources/subscribe", uri=uri)
+                    wait_poll(1)
+                    marker.write_text("maker-B 7\n")
+                    poll(1); notified()  # equal counts, new maker
+                    (root / "next-revision").write_text("maker-B 13\n")
+                    request(4, "resources/read", uri=uri + page)
+                    request(5, "ping")  # delivered baseline committed
+                    poll(2); notified()  # a completion during rendering was not acknowledged by the read
+                    request(6, "resources/read", uri=uri + page)
+                    request(7, "ping")
+                    poll(3)
+                    request(8, "ping")  # no repeated notification once the latest revision was delivered
+                    request(9, "resources/unsubscribe", uri=uri)
+                    marker.write_text("maker-C 1\n")
+                    request(10, "ping")
+                    process.stdin.close()
+                    self.assertEqual(process.wait(timeout=10), 0)
+                finally:
+                    if process.poll() is None: process.terminate(); process.wait(timeout=15)
+                    reader.join(timeout=2)
+                    process.stdin.close(); process.stdout.close()
 
     def test_terminal_palette_copies_colors_and_exports_without_applying(self):
         cfg = self.home / "config/spark-shell/config"
@@ -1042,6 +1269,135 @@ esac
 class PlanHandling(unittest.TestCase):
     """The terminal caller holds a whole proposal before any execution."""
 
+    def native_plan(self, steps, words, duplicate=False, stale=False, empty=False):
+        vpn = 'vpn:' + 'a' * 32 + ':' + 'b' * 64
+        policy, rule = 'firewall:' + 'c' * 64, 'd' * 32
+        with tempfile.TemporaryDirectory(prefix='native-plan-') as directory:
+            home = Path(directory)
+            (home/'reply.json').write_text(json.dumps({'steps': steps}))
+            model = home/'model'
+            model.write_text('#!/bin/sh\ncat "$HOME/reply.json"\n')
+            model.chmod(0o700)
+            # Real public contracts, simulated native readback. No authority
+            # endpoint, agent or mutation backend exists in this fixture.
+            native = home/'native.py'
+            native.write_text('''import json,os,sys
+from pathlib import Path
+sys.path.insert(0,os.environ['REAL_REPO']+'/lib')
+value=json.load(sys.stdin)
+if sys.argv[1]=='vpn':
+ assert set(value)=={'action','target','value'} and value['action']=='check' and value['target'] is None
+ tool,args=value['value']['name'],value['value']['arguments']
+ from vpn_contract import normalize
+else:
+ assert sys.argv[1]=='check'
+ tool,args=sys.argv[2],value
+ from firewall_contract import normalize
+normalize(tool,args)
+with (Path(os.environ['HOME'])/'checks').open('a') as log: log.write(json.dumps({'name':tool,'arguments':args})+'\\n')
+if os.environ['EMPTY_PREFLIGHT']=='1': sys.exit(0)
+print(json.dumps({'status':'failed','receipt':'native selection is stale'} if os.environ['STALE']=='1' and tool.startswith('firewall_') else {'valid':True}))
+''')
+            (home/'lib').mkdir()
+            (home/'lib/firewall_service.py').symlink_to(native)
+            for name in ('vpn_contract.py', 'firewall_contract.py'):
+                (home/'lib'/name).symlink_to(REPO/'lib'/name)
+            env = dict(os.environ, HOME=str(home), REAL_REPO=str(REPO), VPN=vpn, POLICY=policy, RULE=rule,
+                       WORDS=words, DUPLICATE=str(int(duplicate)), STALE=str(int(stale)), EMPTY_PREFLIGHT=str(int(empty)))
+            script = r'''
+set -eu
+. "$REAL_REPO/src/rows.sh"
+. "$REAL_REPO/src/ask.sh"
+TMP=$HOME; REPO=$HOME; spark=$HOME/model; OS=Linux; US=$(printf '\037'); TAB=$(printf '\t'); PANEL_CROSS='!'
+scrub_text() { cat; }
+cut_chars() { cut -c "1-$1"; }
+panel_facts() { :; }
+accounts_ai() { echo act; }
+provide_person_ok() { return 1; }
+wifi_session_refresh() { :; }
+vpn_session_refresh() { echo refreshed > "$HOME/observer"; }
+vpn_request() { python3 -B -I "$HOME/native.py" vpn; }
+panel_brief_sections() { echo 'vpn firewall'; }
+PROVIDE_TOOLS='vpn_dns firewall_rule firewall_remove_rule'
+want_name_rows() {
+    printf 'vpn_dns\t%s\tOffice\tprofile\n' "$VPN"
+    [ "$DUPLICATE" != 1 ] || printf 'vpn_dns\t%s\toffice\tprofile\n' "vpn:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee"
+    for tool in firewall_rule firewall_remove_rule; do
+        printf '%s\t%s\tmanaged firewall\ttarget\n' "$tool" "$POLICY"
+        printf '%s\t%s\tinput accept tcp / port 22\trule\t%s\n' "$tool" "$RULE" "$POLICY"
+        [ "$DUPLICATE" != 1 ] || printf '%s\t%s\tinput accept tcp / port 22\trule\t%s\n' "$tool" eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee "$POLICY"
+    done
+    printf 'firewall_rule\tnew\tadd rule\trule\t%s\n' "$POLICY"
+}
+: > "$TMP/plan"
+want_steps "$WORDS"
+cat "$TMP/plan"
+'''
+            result = subprocess.run(['sh', '-c', script], env=env, capture_output=True, text=True, timeout=15)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertTrue((home/'observer').exists())
+            checked = [json.loads(line) for line in (home/'checks').read_text().splitlines()] if (home/'checks').exists() else []
+            return [row.split('\x1f') for row in result.stdout.splitlines()], checked
+
+    def test_native_terminal_preflight_preserves_complete_arguments(self):
+        vpn = 'vpn:' + 'a' * 32 + ':' + 'b' * 64
+        policy, rule = 'firewall:' + 'c' * 64, 'd' * 32
+        steps = [dict(name='vpn_dns', arguments=dict(profile=vpn, family='ipv6', servers='2001:db8::53')),
+                 dict(name='firewall_rule', arguments=dict(target=policy, rule=rule, direction='input',
+                     verdict='accept', protocol='tcp', port=22, interface='--yes'))]
+        plan, checks = self.native_plan(steps, 'change ' + vpn + ' and firewall rule ' + rule)
+        self.assertEqual(checks, steps)
+        self.assertEqual([row[0] for row in plan], ['step', 'step'])
+        self.assertEqual([json.loads(row[6]) for row in plan], [step['arguments'] for step in steps])
+
+    def test_a_stale_native_step_holds_the_entire_terminal_plan(self):
+        steps = [dict(name='vpn_dns', arguments=dict(profile='vpn:' + 'a'*32 + ':' + 'b'*64, family='ipv4', servers='auto')),
+                 dict(name='firewall_remove_rule', arguments=dict(target='firewall:' + 'c'*64, rule='d'*32))]
+        plan, checks = self.native_plan(steps, 'remove firewall rule ' + 'd'*32, stale=True)
+        self.assertEqual(checks, steps)
+        self.assertFalse(any(row[0] == 'step' for row in plan))
+        self.assertIn('native selection is stale', str(plan))
+
+    def test_missing_native_preflight_readback_has_an_explicit_refusal(self):
+        step = dict(name='firewall_remove_rule', arguments=dict(target='firewall:' + 'c'*64, rule='d'*32))
+        plan, _ = self.native_plan([step], 'remove firewall rule ' + 'd'*32, empty=True)
+        self.assertFalse(any(row[0] == 'step' for row in plan))
+        self.assertIn('native proposal could not be validated', str(plan))
+
+    def test_duplicate_native_labels_cannot_choose_a_profile_or_firewall_rule(self):
+        for step, words, expected in (
+            (dict(name='vpn_dns', arguments=dict(profile='vpn:' + 'a'*32 + ':' + 'b'*64, family='ipv4', servers='auto')),
+             'change office DNS', 'which VPN profile'),
+            (dict(name='firewall_remove_rule', arguments=dict(target='firewall:' + 'c'*64, rule='d'*32)),
+             'remove firewall input accept tcp port 22', 'which firewall rule')):
+            with self.subTest(tool=step['name']):
+                plan, checks = self.native_plan([step], words, duplicate=True)
+                self.assertEqual(checks, [step])
+                self.assertFalse(any(row[0] == 'step' for row in plan))
+                self.assertIn(expected, str(plan))
+
+    def test_a_native_looking_rule_label_cannot_redirect_an_explicit_selection_to_new(self):
+        step = dict(name='firewall_rule', arguments=dict(target='firewall:' + 'c'*64, rule='new', direction='input',
+                    verdict='accept', protocol='tcp', port=22, interface=''))
+        plan, _ = self.native_plan([step], 'change firewall rule ' + 'f'*32)
+        self.assertFalse(any(row[0] == 'step' for row in plan))
+        self.assertIn('which firewall rule', str(plan))
+
+    def test_new_firewall_rule_keeps_its_complete_predicates_without_selecting_an_existing_rule(self):
+        step = dict(name='firewall_rule', arguments=dict(target='firewall:' + 'c'*64, rule='new', direction='input',
+                    verdict='accept', protocol='tcp', port=22, interface=''))
+        plan, checked = self.native_plan([step], 'allow firewall tcp port 22', duplicate=True)
+        self.assertEqual(checked, [step])
+        self.assertEqual([row[0] for row in plan], ['step'])
+        self.assertEqual(json.loads(plan[0][6]), step['arguments'])
+
+    def test_unsolicited_firewall_proposal_never_prompts_for_native_preflight(self):
+        step = dict(name='firewall_remove_rule', arguments=dict(target='firewall:' + 'c'*64, rule='d'*32))
+        plan, checks = self.native_plan([step], 'change the volume')
+        self.assertEqual(checks, [])
+        self.assertFalse(any(row[0] == 'step' for row in plan))
+        self.assertIn('open firewall status', str(plan))
+
     def plan(self, reply, known_refused=False, use_entry=False, words="the synthetic request"):
         with tempfile.TemporaryDirectory(prefix="plan-handling-") as directory:
             home = Path(directory)
@@ -1060,7 +1416,7 @@ scrub_text() { cat; }
 cut_chars() { cut -c "1-$1"; }
 panel_facts() { echo 'synthetic desktop'; }
 action_tool() { return 1; }
-want_tools() { printf '%s\n' '{"tools":[{"name":"mic_mute"},{"name":"out_level"},{"name":"out_use"},{"name":"mic_use"},{"name":"apps_open"},{"name":"window_focus"}]}'; }
+want_tools() { printf '%s\n' '{"tools":[{"name":"mic_mute"},{"name":"out_level","inputSchema":{"properties":{"entry":{"type":"string","format":"password"},"alternative":{"type":"string","anyOf":[{"type":"string","format":"password"}]}}}},{"name":"out_use"},{"name":"mic_use"},{"name":"apps_open"},{"name":"window_focus"}]}'; }
 tool_args_bad() { :; }
 want_name_rows() { printf 'out_use\tUSB Headset A\nout_use\tUSB Headset B\nmic_use\tUSB Mic A\nmic_use\tUSB Mic B\napps_open\tEditor A\napps_open\tEditor B\nwindow_focus\t101\tEditor\nwindow_focus\t202\tEditor\n'; }
 spark_bin() { echo "$HOME/model"; }
@@ -1101,6 +1457,27 @@ cat "$TMP/plan"
                                     capture_output=True, text=True, timeout=10)
             self.assertEqual(result.returncode, 0, result.stderr)
             return [line.split("\x1f") for line in result.stdout.splitlines()]
+
+    def test_model_credentials_refuse_the_whole_plan_without_echoing_them(self):
+        for field in ('password', 'passphrase', 'psk', 'token', 'secret', 'pin', 'code', 'entry', 'alternative'):
+            with self.subTest(field=field):
+                reply = dict(answer='synthetic-sensitive-value', refused=['synthetic-sensitive-value'], steps=[
+                    dict(name='mic_mute', arguments={}),
+                    dict(name='out_level', arguments={'level': 20, field: 'synthetic-sensitive-value'},
+                         line='synthetic-sensitive-value')])
+                plan = self.plan(reply)
+                self.assertEqual([row[0] for row in plan], ['no'])
+                self.assertIn('secure input', str(plan))
+                self.assertNotIn('synthetic-sensitive-value', str(plan))
+
+    def test_nested_model_credentials_are_not_displayed_before_argument_validation(self):
+        for value in ({'password': 'synthetic-sensitive-value'}, [{'entry': {'token': 'synthetic-sensitive-value'}}],
+                      '{"password":"synthetic-sensitive-value"}'):
+            reply = dict(refused=['synthetic-sensitive-value'], steps=[
+                dict(name='out_level', arguments={'level': 20, 'options': value})])
+            plan = self.plan(reply)
+            self.assertIn('secure input', str(plan))
+            self.assertNotIn('synthetic-sensitive-value', str(plan))
 
     def test_target_facts_keep_active_devices_and_window_labels(self):
         with tempfile.TemporaryDirectory(prefix="target-facts-") as directory:
@@ -1143,6 +1520,105 @@ want_names
         rows = self.plan(reply)
         self.assertFalse(any(row[0] == "step" for row in rows), rows)
         self.assertTrue(any("volume change unavailable" in str(row) for row in rows), rows)
+
+    def test_connected_workstation_targets_keep_long_ids_labels_and_argument_keys(self):
+        with tempfile.TemporaryDirectory(prefix="native-target-facts-") as directory:
+            first = "wifi-ap:" + "a" * 32 + ":" + "b" * 64
+            second = "wifi-ap:" + "a" * 32 + ":" + "c" * 64
+            drive, bluetooth, adapter = "storage:" + "d" * 64, "bt:" + "e" * 64, "bt-adapter:" + "f" * 64
+            network = "net:eth0:" + "1" * 64
+            vpn = "vpn:" + "a" * 32 + ":" + "d" * 64
+            firewall = "firewall:" + "f" * 64
+            env = dict(os.environ, VPN=vpn, FIREWALL=firewall, FIRST=first, SECOND=second, DRIVE=drive, BLUETOOTH=bluetooth, ADAPTER=adapter, NETWORK=network)
+            script = r'''
+set -eu
+. "$1/src/rows.sh"
+. "$1/src/ask.sh"
+TMP=$2; TAB=$(printf '\t')
+panel_brief_sections() { printf 'wifi\nbt\nstorage\nlan\nvpn\nfirewall\n'; }
+bar_wired() { echo eth0; }
+bar_wireless() { :; }
+panel_rows() {
+    case $1 in
+        wifi) printf -- '-\tCafe\tconnect %s\tnearby|02:00:00:00:00:01\n-\tcafe\tconnect %s\tnearby|02:00:00:00:00:02\n' "$FIRST" "$SECOND" ;;
+        bt) printf -- '-\tHeadset\tconnect %s\tUSB adapter\n-\tturn off\tpower off adapter=%s\tUSB adapter\n' "$BLUETOOTH" "$ADAPTER" ;;
+        storage) printf -- '-\tDocuments\tmount %s\n' "$DRIVE" ;;
+    esac
+}
+provide_network_rows() { jq -cn --arg id "$NETWORK" '{rows:[{tool:{name:"lan_auto",arguments:{device:$id}}}]}'; }
+provide_vpn_rows() { jq -cn --arg id "$VPN" '{rows:[{text:"Office",columns:["wireguard"],tool:{name:"vpn_connect",arguments:{profile:$id}},more:[{name:"vpn_dns",arguments:{profile:$id}}]}]}'; }
+provide_firewall_rows() { echo status >> "$TMP/firewall.reads"; jq -cn --arg id "$FIREWALL" '{rows:[{text:"input accept tcp",columns:["port 22"],tool:{name:"firewall_rule",arguments:{target:$id,rule:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}},more:[{name:"firewall_confirm",arguments:{target:$id}},{name:"firewall_remove_rule",arguments:{target:$id,rule:"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}}]}]}'; }
+want_name_rows 'change the volume' > "$TMP/unrelated.names"
+[ ! -f "$TMP/firewall.reads" ]
+want_name_rows firewall > "$TMP/want.names"
+[ "$(cat "$TMP/firewall.reads")" = status ]
+cat "$TMP/want.names"
+want_names
+printf '\n'
+want_target_question wifi connect "$FIRST" 'connect Cafe'
+if want_target_question wifi connect "$FIRST" "connect $FIRST"; then exit 9; fi
+# A native-looking discovery label cannot redirect an explicit stale ID,
+# even when the model has already substituted the current ID.
+printf 'wifi_connect\t%s\t%s\tname\n' "$FIRST" "$SECOND" > "$TMP/want.names"
+want_target_question wifi connect "$FIRST" "connect $SECOND"
+for action in connect disconnect remove dns wireguard-endpoint openvpn-endpoint; do
+    tool=$(printf '%s' "$action" | tr - _)
+    printf 'vpn_%s\t%s\tOffice\tprofile\nvpn_%s\t%s\toffice\tprofile\n' "$tool" "$VPN" "$tool" "${VPN}f" > "$TMP/want.names"
+    want_target_question vpn "$action" "$VPN" 'use office'
+    if want_target_question vpn "$action" "$VPN" "use $VPN"; then exit 9; fi
+    want_target_question vpn "$action" "$VPN" "use ${VPN}f"
+    want_target_question vpn "$action" 'missing' 'use office'
+    printf 'vpn_%s\t%s\t%s\tprofile\n' "$tool" "$VPN" "${VPN}f" > "$TMP/want.names"
+    want_target_question vpn "$action" "$VPN" "use ${VPN}f"
+done
+'''
+            result = subprocess.run(["sh", "-c", script, "native-target-facts", str(REPO), directory],
+                                    env=env, capture_output=True, text=True, timeout=10)
+            self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+            for row in ("wifi_connect\t" + first + "\tCafe / 02:00:00:00:00:01\tname",
+                        "wifi_connect\t" + second + "\tcafe / 02:00:00:00:00:02\tname",
+                        "bt_connect\t" + bluetooth + "\tHeadset / USB adapter\tname",
+                        "bt_power\t" + adapter + "\tUSB adapter\tadapter",
+                        "storage_mount\t" + drive + "\tDocuments\tname",
+                        "lan_auto\t" + network + "\teth0 IPv4\tdevice",
+                        "firewall_rule\t" + firewall + "\tinput accept tcp / port 22\ttarget",
+                        "firewall_rule\t" + "a" * 32 + "\tinput accept tcp / port 22\trule\t" + firewall,
+                        "vpn_connect\t" + vpn + "\tOffice / wireguard\tprofile",
+                        "vpn_dns\t" + vpn + "\tOffice / wireguard\tprofile"):
+                self.assertIn(row, result.stdout)
+            self.assertIn("eth0 IPv4 (device: " + network + ")", result.stdout)
+            self.assertIn("USB adapter (adapter: " + adapter + ")", result.stdout)
+            self.assertIn("which network do you mean?", result.stdout)
+            self.assertNotIn("firewall_confirm", result.stdout)
+
+    def test_context_keeps_complete_target_groups_with_explicit_omissions(self):
+        with tempfile.TemporaryDirectory(prefix="target-context-") as directory:
+            home = Path(directory)
+            ids = ["wifi-ap:" + "a" * 32 + ":" + c * 64 for c in "bc"]
+            rows = ["notes_open\tnote%d.md\tLong unrelated note %s" % (i, "x" * 120) for i in range(30)]
+            rows += ["wifi_connect\t" + ident + "\tCafe\tname" for ident in ids]
+            (home / "want.names").write_text("\n".join(rows) + "\n")
+            script = r'''
+set -eu
+. "$1/src/ask.sh"
+TMP=$2
+panel_facts() { echo "synthetic desktop"; }
+cut_chars() { cut -c "1-$1"; }
+want_context "$3"
+'''
+            for words in ["connect Cafe", "connect Cafe " + "x" * 1300, "connect Cafe " + "x" * 1800, "x" * 2000]:
+                result = subprocess.run(["sh", "-c", script, "context", str(REPO), directory, words],
+                                        capture_output=True, text=True, timeout=5)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                context = result.stdout.rstrip("\n")
+                self.assertLessEqual(len(context) + len(words), 2000)
+                count = sum(ident in context for ident in ids)
+                self.assertIn(count, (0, 2), context)
+                if words == "connect Cafe":
+                    self.assertEqual(count, 2, "the named targets take priority over unrelated observations")
+                    self.assertIn("omitted", context)
+                if count == 0:
+                    self.assertNotIn("wifi-ap:", context, "no incomplete native identifier")
 
     def test_an_unresolved_target_keeps_the_whole_terminal_plan(self):
         reply = {"answer": "", "steps": [{"name": "mic_mute", "arguments": {}},
@@ -1199,6 +1675,197 @@ want_names
 
 class Foundation(unittest.TestCase):
     provider = Providers.provider
+
+    def test_firewall_subscription_owns_one_bounded_reader_and_never_reauthenticates(self):
+        tree = self.home / 'observer-tree'
+        tree.mkdir()
+        for entry in REPO.iterdir():
+            if entry.name == 'spark-shell':
+                shutil.copy2(entry, tree / entry.name)
+            elif entry.name not in ('.git', 'lib'):
+                (tree / entry.name).symlink_to(entry)
+        (tree / 'lib').mkdir()
+        for entry in (REPO / 'lib').iterdir():
+            if entry.name not in ('firewall_session.py', 'firewall_service.py'):
+                (tree / 'lib' / entry.name).symlink_to(entry)
+        # Only the native permission boundary is simulated. Provider ingress,
+        # subscription ownership, session socket and cache are production code.
+        (tree / 'lib/firewall_session.py').write_text('''import os, sys, time
+from pathlib import Path
+import signal
+import subprocess
+for owned in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT): signal.signal(owned, signal.SIG_IGN)
+signal.pthread_sigmask(signal.SIG_BLOCK, {signal.SIGTERM, signal.SIGHUP, signal.SIGINT})
+sys.path.insert(0, os.environ['OBSERVER_LIB'])
+import firewall_session as session
+def event(value):
+    with open(os.environ['OBSERVER_EVENTS'], 'a') as output: output.write(value + '\\n')
+def observe(publish, check):
+    event('authorized')
+    try:
+        assert not signal.pthread_sigmask(signal.SIG_BLOCK, set()) & {signal.SIGTERM, signal.SIGHUP, signal.SIGINT}
+        subprocess.run([sys.executable, '-I', '-c', 'import signal; assert signal.getsignal(signal.SIGTERM) == signal.SIG_DFL'], check=True)
+        while Path(os.environ['OBSERVER_WAIT']).exists():
+            check(); time.sleep(.03)
+        while not Path(os.environ['OBSERVER_END']).exists():
+            check()
+            publish({'status':'unmanaged','reference':'firewall:'+'a'*64,'policy':{'enabled':False,'inbound':'accept','outbound':'accept','rules':[]},
+                'receipt':None,'unresolved':None,'retired':None,'undo_policy':None,'saved_policy':None,'trial_remaining_ms':0,
+                'other_tables':0,'other_filter_hooks':0,'scope':'fixture native status',
+                'native_owners':{'firewalld':{},'ufw':{},'legacy':{}}})
+            time.sleep(.03)
+    finally: event('closed')
+session.observe = observe
+sys.exit(session.main(sys.argv[1:]))
+''')
+        (tree / 'lib/firewall_service.py').write_text('''import os
+with open(os.environ['OBSERVER_EVENTS'], 'a') as output: output.write('unexpected authentication\\n')
+raise SystemExit(1)
+''')
+        events, ended, held = self.home / 'observer.events', self.home / 'observer.end', self.home / 'observer.wait'
+        held.touch()
+        env = {**self.env, 'OBSERVER_LIB': str(REPO / 'lib'), 'OBSERVER_EVENTS': str(events),
+               'OBSERVER_END': str(ended), 'OBSERVER_WAIT': str(held), 'SPARK_SHELL_PROVIDE_POLL': '.05'}
+        process = subprocess.Popen(['sh', str(tree / 'spark-shell'), 'provide', 'firewall'],
+            env=env, text=True, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        messages = queue.Queue()
+        reader = threading.Thread(target=lambda: [messages.put(json.loads(line)) for line in process.stdout], daemon=True)
+        reader.start()
+        sequence = 0
+        def send(method, **params):
+            nonlocal sequence
+            sequence += 1
+            process.stdin.write(json.dumps(rpc(sequence, method, **params)) + '\n'); process.stdin.flush()
+            end = time.monotonic() + 10
+            while time.monotonic() < end:
+                value = messages.get(timeout=10)
+                if value.get('id') == sequence:
+                    self.assertNotIn('error', value)
+                    return value['result']
+            self.fail('provider did not answer')
+        def history():
+            return events.read_text().splitlines() if events.exists() else []
+        try:
+            send('initialize', protocolVersion='2025-06-18', capabilities={}, clientInfo={'name':'test','version':'0'})
+            process.stdin.write('{"jsonrpc":"2.0","method":"notifications/initialized"}\n'); process.stdin.flush()
+            send('tools/list'); send('resources/list')
+            self.assertEqual(history(), [], 'discovery cannot authenticate')
+            uri = {'uri': 'spark-shell://firewall/rows'}
+            send('resources/subscribe', **uri)
+            send('resources/subscribe', **uri)
+            started = time.monotonic()
+            for _ in range(3):
+                value = send('resources/read', **uri)
+                self.assertEqual(json.loads(value['contents'][0]['text'])['state'], 'native firewall authorization pending')
+            send('resources/unsubscribe', **uri)
+            self.assertLess(time.monotonic() - started, 3, 'closing a view must not wait for native credentials')
+            self.assertEqual(history(), ['authorized', 'closed'])
+            held.unlink()
+            send('resources/subscribe', **uri)
+            send('resources/subscribe', **uri)
+            for _ in range(3):
+                value = send('resources/read', **uri)
+                self.assertEqual(json.loads(value['contents'][0]['text'])['state'], 'managed policy inactive')
+            self.assertEqual(history(), ['authorized', 'closed', 'authorized'])
+            ended.touch()
+            limit = time.monotonic() + 3
+            while history().count('closed') < 2 and time.monotonic() < limit:
+                time.sleep(.03)
+            for _ in range(3):
+                value = send('resources/read', **uri)
+                self.assertEqual(json.loads(value['contents'][0]['text'])['state'], 'firewall recovery unconfirmed')
+            self.assertEqual(history(), ['authorized', 'closed'] * 2, 'expired polling cannot reauthenticate')
+            send('resources/unsubscribe', **uri)
+            ended.unlink()
+            send('resources/subscribe', **uri)
+            send('resources/read', **uri)
+            send('resources/unsubscribe', **uri)
+            self.assertEqual(history(), ['authorized', 'closed'] * 3)
+            send('resources/subscribe', **uri)
+            send('resources/read', **uri)
+            process.kill(); process.wait(timeout=5)
+            limit = time.monotonic() + 5
+            while history() != ['authorized', 'closed'] * 4 and time.monotonic() < limit:
+                time.sleep(.05)
+            self.assertEqual(history(), ['authorized', 'closed'] * 4, 'provider death closes the native reader')
+        finally:
+            if process.poll() is None:
+                process.terminate(); process.wait(timeout=10)
+            process.stdin.close(); reader.join(timeout=3); process.stdout.close()
+
+    def test_connected_settings_start_without_sway_and_terminal_entry_keeps_native_forms(self):
+        script = '''. "$REPO/src/panel.sh"
+. "$REPO/src/sections.sh"
+. "$REPO/src/home.sh"
+. "$REPO/src/semantic.sh"
+panel_blocks_here() { :; }
+config_load() { :; }; theme_load() { :; }; pm_detect() { :; }; snd_tool() { :; }
+cmd_dialog() { printf 'native:%s\\n' "$1"; }
+refuse_in() { exit 3; }
+if [ "$1" = sections ]; then dialog_sections
+else shift; cmd_panel "$@"; fi
+'''
+        def run(*arguments, os_name='Linux'):
+            return subprocess.run(['sh', '-c', script, 'fixture', *arguments],
+                env={**self.env, 'REPO': str(REPO), 'STATE_DIR': str(self.home / 'state'),
+                     'TMP': str(self.home), 'OS': os_name, 'DESKTOP': 'other', 'AI_ACCESS': 'off'},
+                capture_output=True, text=True, timeout=5)
+        linux = run('sections')
+        self.assertEqual(linux.returncode, 0, linux.stderr)
+        for section in ('vpn', 'firewall'):
+            self.assertIn(section, linux.stdout.splitlines())
+            self.assertNotIn(section, run('sections', os_name='Darwin').stdout.splitlines())
+            for suffix in ((), ('open',)):
+                opened = run('panel', section, *suffix)
+                self.assertEqual((opened.returncode, opened.stdout), (0, 'native:' + section + '\n'))
+            # A stale one-shot target is never silently replaced by opening a form.
+            self.assertEqual(run('panel', section, 'connect', 'old-target').returncode, 3)
+
+    def test_legacy_native_handoff_preserves_the_dialog_opened_app_outcome(self):
+        fixture = self.home / 'handoff'
+        fixture.mkdir()
+        evidence = fixture / 'events'
+        dialog = fixture / 'dialog'
+        dialog.write_text('#!/bin/sh\nprintf "opened-native-app\\n" >> "$EVIDENCE"\nexit 3\n')
+        dialog.chmod(0o755)
+        stubs = fixture / 'stubs'
+        stubs.write_text('''. "$SOURCE/src/core.sh"
+. "$SOURCE/src/home.sh"
+. "$SOURCE/src/semantic.sh"
+OS=Linux; PANEL_IN=2; PULSE_W=2; BAR_FULL=fixture
+PANEL_MARK=''; PANEL_UNMARK=''; PANEL_PROMPT=''; PANEL_SEP=''; PANEL_TICK=''; PANEL_CROSS=''
+DIALOG_ATTACH=no; DIALOG_ATTACH_TYPES=''; DIALOG_MODEL=no; DIALOG_TALK=no
+config_load() { :; }; pm_detect() { :; }; theme_load() { :; }; snd_tool() { :; }
+wifi_session_refresh() { :; }; wifi_session_stop() { :; }
+panel_colors() { :; }; panel_own_window() { return 0; }
+panel_full_aside() { FULL_ID=42; printf '42\\n' > "$TMP/full.aside"; printf 'aside\\n' >> "$EVIDENCE"; }
+wm_on() { printf '%s %s\\n' "$1" "$2" >> "$EVIDENCE"; }
+panel_paint() { :; }; panel_glance() { echo fixture; }; panel_fzf_head() { return 1; }
+panel_indent() { cat; }; panel_warm() { :; }; panel_stream_live() { :; }
+panel_tick_start() { :; }; panel_tick_stop() { :; }; panel_pulse_kill() { :; }
+panel_fzf() { printf '\\n-\\tvpn open\\n'; }
+panel_section_ok() { return 0; }; dialog_sections() { echo vpn; }
+accounts_ai() { echo off; }; spark_bin() { :; }; dialog_transitions() { :; }
+semantic_why() { echo unavailable; }; wm_session() { return 1; }; desktop_wanted() { return 1; }
+''')
+        # The fresh process still uses real cmd_dialog and panel_full_back; only
+        # its compositor, executable and discovery are fixture-owned.
+        wrapper = fixture / 'spark-shell'
+        wrapper.write_text('''#!/bin/sh
+[ "$1" = dialog ] && [ "$2" = vpn ] || exit 91
+[ -z "${SPARK_SHELL_ASIDE:-}" ] || exit 92
+. "$FIXTURE/stubs"
+trap 'rm -rf "$TMP"' EXIT
+cmd_dialog "$2"
+''')
+        wrapper.chmod(0o755)
+        result = subprocess.run(['sh', '-c', '. "$FIXTURE/stubs"; panel_loop glance'],
+            env={**self.env, 'REPO': str(fixture), 'SOURCE': str(REPO), 'FIXTURE': str(fixture),
+                 'TMPDIR': str(self.home), 'EVIDENCE': str(evidence), 'SPARK_SHELL_DIALOG': str(dialog)},
+            capture_output=True, text=True, timeout=10)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(evidence.read_text().splitlines(),
+            ['aside', 'con_id=42 fullscreen enable', 'aside', 'opened-native-app'])
 
     @classmethod
     def setUpClass(cls):
@@ -1479,18 +2146,182 @@ al_write 1
         self.assertLessEqual(len(args[args.index("--about") + 1]) + len(words), 2000)
 
     def test_inline_rows_do_not_trigger_a_second_subscription_refresh(self):
-        from mcp_client import session
-        packets = session(rpc(1, 'resources/subscribe', uri='spark-shell://notes/rows'),
-                          call(2, 'notes_add', text='inline row fixture'))
-        got = subprocess.run(['sh', str(PROGRAM), 'provide', 'notes'], env=self.env,
-            input=packets, text=True, capture_output=True, timeout=20)
-        self.assertEqual(got.returncode, 0, got.stderr)
-        replies = [json.loads(line) for line in got.stdout.splitlines()]
-        result = next(reply['result'] for reply in replies if reply.get('id') == 2)
-        self.assertFalse(result['isError'], result)
-        self.assertTrue(any(row['id'] == 'notes:open inline-row-fixture.md'
-            for row in result['structuredContent']['rows']['rows']))
-        self.assertFalse(any(reply.get('method') == 'notifications/resources/updated' for reply in replies))
+        # EOF immediately after tools/call never proves that a watcher polled.
+        # Hold real note operations at delivery and the watcher at sampling;
+        # a FIFO completion message orders every observed notification.
+        for scenario in ('after_delivery', 'held_render', 'queued_poke', 'coalesced_change', 'new_delivery', 'resubscribe'):
+            with self.subTest(scenario=scenario), tempfile.TemporaryDirectory(dir=self.home) as folder:
+                root = Path(folder)
+                tree = root / 'tree'
+                tree.mkdir()
+                for entry in REPO.iterdir():
+                    if entry.name == 'spark-shell':
+                        shutil.copy2(entry, tree / entry.name)
+                    elif entry.name == 'src':
+                        shutil.copytree(entry, tree / entry.name)
+                    elif entry.name != '.git':
+                        (tree / entry.name).symlink_to(entry)
+                source = tree / 'src/mcp.sh'
+                code = source.read_text()
+                start, end = code.index('provide_watch() {'), code.index('provide_watch_check() {')
+                watch = code[start:end].replace('sleep "$_every"', '''
+        _poll=$((${_poll:-0} + 1)); _prefix=poll; [ "$WATCH_KEY" = 1 ] || _prefix=resubpoll
+        fixture_wait "$_prefix.$_poll"
+''')
+                watch = watch.replace('        # No delivered baseline', '''
+        [ ! -f "$HOME/hold-render" ] || { rm "$HOME/hold-render"; fixture_wait render; }
+        # No delivered baseline''')
+                watch = watch.replace('    done\n}', '''        fifo_put "fixture_poll_done $WATCH_KEY $_poll"
+    done
+}''', 1)
+                barrier = '''fixture_wait() {
+    : > "$HOME/ready.$1"
+    while [ ! -f "$HOME/go.$1" ]; do sleep 0.01; done
+}
+'''
+                code = code[:start] + barrier + watch + code[end:]
+                code = code.replace('    _seen_file=$TMP/rows.seen', '''    if [ -f "$HOME/hold-inline" ] && [ -n "${PROVIDE_RESULT_FILE:-}" ]; then
+        rm "$HOME/hold-inline"; fixture_wait inline
+    fi
+    _seen_file=$TMP/rows.seen''', 1)
+                code = code.replace('            eof) INPUT_ENDED=1 ;;', '''            "fixture_poll_done "*) _fixture_poll=${_msg#fixture_poll_done }; rpc_note fixture/poll_done "{\\"watch\\":${_fixture_poll% *},\\"poll\\":${_fixture_poll#* }}" ;;
+            eof) INPUT_ENDED=1 ;;''', 1)
+                code = code.replace('    elif [ "${_method:-}" = resources/read ]; then rpc_error "$_special_id"', '''        [ ! -f "$HOME/hold-delivery" ] || { rm "$HOME/hold-delivery"; fixture_wait delivery; }
+    elif [ "${_method:-}" = resources/read ]; then rpc_error "$_special_id"''', 1)
+                code = code.replace('    if [ "$2" = resources/unsubscribe ]; then', '''    if [ "$2" = resources/unsubscribe ]; then
+        [ ! -f "$HOME/hold-unsubscribe" ] || { rm "$HOME/hold-unsubscribe"; fixture_wait unsubscribe; }
+''', 1)
+                code = code.replace('    [ -z "$_thumb_notify" ] || provide_poked "$3"', '''    [ "$2" != resources/subscribe ] || [ ! -f "$HOME/hold-resubscribe" ] || { rm "$HOME/hold-resubscribe"; fixture_wait resubscribe; }
+    [ -z "$_thumb_notify" ] || provide_poked "$3"''', 1)
+                source.write_text(code)
+                env = dict(self.env, HOME=str(root))
+                for name in ('CONFIG', 'STATE', 'DATA', 'CACHE'):
+                    env['XDG_' + name + '_HOME'] = str(root / name.lower())
+                process = subprocess.Popen([str(tree / 'spark-shell'), 'provide', 'notes'], env=env,
+                    stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
+                messages = queue.Queue()
+                reader = threading.Thread(target=lambda: [messages.put(json.loads(line)) for line in process.stdout], daemon=True)
+                reader.start()
+                replies = []
+                uri = 'spark-shell://notes/rows'
+
+                def send(packet):
+                    process.stdin.write(json.dumps(packet) + '\n'); process.stdin.flush()
+
+                def receive(predicate):
+                    deadline = time.monotonic() + 15
+                    while True:
+                        try:
+                            reply = messages.get(timeout=max(.01, deadline - time.monotonic()))
+                        except queue.Empty:
+                            self.fail('provider did not reach the protocol barrier: ' + scenario)
+                        replies.append(reply)  # no discarded frames when counting zero or one
+                        if predicate(reply):
+                            return reply
+                        self.assertLess(time.monotonic(), deadline)
+
+                def request(number, method, **params):
+                    send(rpc(number, method, **params))
+                    reply = receive(lambda item: item.get('id') == number)
+                    self.assertNotIn('error', reply)
+                    return reply['result']
+
+                def wait(name):
+                    deadline = time.monotonic() + 15
+                    while not (root / ('ready.' + name)).exists() and time.monotonic() < deadline:
+                        time.sleep(.01)
+                    self.assertTrue((root / ('ready.' + name)).exists(), name)
+
+                def release(name):
+                    wait(name)
+                    (root / ('go.' + name)).touch()
+
+                def completed(number, subscription=1):
+                    predicate = lambda item: item.get('method') == 'fixture/poll_done' and item['params'] == {'watch':subscription, 'poll':number}
+                    if not any(predicate(item) for item in replies):
+                        receive(predicate)
+
+                def notifications():
+                    return [item['params']['uri'] for item in replies
+                            if item.get('method') == 'notifications/resources/updated']
+
+                try:
+                    request(0, 'initialize', protocolVersion='2025-06-18', capabilities={}, clientInfo={'name':'fixture','version':'1'})
+                    send({'jsonrpc':'2.0','method':'notifications/initialized'})
+                    request(1, 'resources/read', uri=uri)
+                    request(2, 'resources/subscribe', uri=uri)
+                    wait('poll.1')
+                    if scenario != 'after_delivery':
+                        (root / 'hold-inline').touch()
+                    if scenario == 'held_render':
+                        (root / 'hold-render').touch()
+                    if scenario == 'new_delivery':
+                        (root / 'hold-delivery').touch()
+                    send(call(3, 'notes_add', text='inline row fixture'))
+                    if scenario != 'after_delivery':
+                        wait('inline')
+                        release('poll.1')
+                        wait('render' if scenario == 'held_render' else 'poll.2')
+                        if scenario == 'coalesced_change':
+                            (root / 'notes/external.md').write_text('external change\n')
+                            release('poll.2'); wait('poll.3')
+                        release('inline')
+                    result = receive(lambda item: item.get('id') == 3)['result']
+                    self.assertFalse(result['isError'], result)
+                    self.assertTrue(any(row['id'] == 'notes:open inline-row-fixture.md'
+                        for row in result['structuredContent']['rows']['rows']))
+                    if scenario == 'new_delivery':
+                        wait('delivery')
+                        (root / 'notes/external.md').write_text('external change\n')
+                        release('poll.2'); wait('poll.3')
+                        release('delivery')
+                    request(4, 'ping')  # baseline promotion follows the result write
+                    if scenario == 'held_render':
+                        release('render')
+                    elif scenario == 'after_delivery':
+                        release('poll.1')
+                    completed(1)
+                    if scenario in ('coalesced_change', 'new_delivery'):
+                        completed(2)
+                    self.assertEqual(notifications(), [], scenario)
+                    next_poll = 3 if scenario in ('coalesced_change', 'new_delivery') else 2
+                    if scenario not in ('coalesced_change', 'new_delivery'):
+                        (root / 'notes/external.md').write_text('external change\n')
+                    release('poll.' + str(next_poll)); completed(next_poll)
+                    self.assertEqual(notifications(), [uri])
+                    readback = request(5, 'resources/read', uri=uri)
+                    self.assertTrue(any(row['id'] == 'notes:open external.md'
+                        for row in json.loads(readback['contents'][0]['text'])['rows']))
+                    request(7, 'ping')
+                    release('poll.' + str(next_poll + 1)); completed(next_poll + 1)
+                    self.assertEqual(notifications(), [uri], 'unchanged state must not refresh again')
+                    if scenario == 'resubscribe':
+                        (root / 'hold-unsubscribe').touch()
+                        (root / 'hold-resubscribe').touch()
+                        # Queue the replacement subscription before letting the
+                        # old watcher publish; no new rows are delivered.
+                        send(rpc(6, 'resources/unsubscribe', uri=uri))
+                        send(rpc(8, 'resources/subscribe', uri=uri))
+                        wait('unsubscribe')
+                        (root / 'notes/resubscribed.md').write_text('new subscription\n')
+                        release('poll.' + str(next_poll + 2)); wait('poll.' + str(next_poll + 3))
+                        release('unsubscribe')
+                        receive(lambda item: item.get('id') == 8)
+                        wait('resubscribe')
+                        release('resubpoll.1'); wait('resubpoll.2')
+                        release('resubscribe')
+                        completed(1, subscription=2)
+                        self.assertEqual(notifications(), [uri, uri], 'the retired subscription must not notify or clear the replacement wake')
+                        request(9, 'resources/unsubscribe', uri=uri)
+                    else:
+                        request(6, 'resources/unsubscribe', uri=uri)
+                    process.stdin.close()
+                    self.assertEqual(process.wait(timeout=10), 0)
+                finally:
+                    if process.poll() is None:
+                        process.terminate(); process.wait(timeout=15)
+                    reader.join(timeout=2)
+                    process.stdin.close(); process.stdout.close()
 
     def test_subscriptions_keep_changes_after_ack_and_each_delivery(self):
         # Hold the watcher before its first probe and at every poll. The
@@ -1653,6 +2484,53 @@ al_write 1
         self.assertTrue(authorization.check(peer, later))
         host.sendall((json.dumps(first)+"\n"+json.dumps(later)+"\n").encode())
         self.assertTrue(authorization.check(peer, later), "a cancelled earlier request leaves no permanent blockage")
+
+    def test_terminal_authorization_reads_a_real_tty_and_cancels_without_execution(self):
+        import select
+        script = '''import fcntl, json, os, sys, termios
+from pathlib import Path
+sys.path.insert(0, sys.argv[1])
+import authorization
+os.setsid(); fcntl.ioctl(int(sys.argv[2]), termios.TIOCSCTTY, 0)
+def execute(section, request):
+    Path(sys.argv[3]).write_text(json.dumps(request))
+    return {"status": "succeeded"}
+authorization._native_call = execute
+Path(sys.argv[4]).write_text(json.dumps(authorization.human_call("storage", {"name": "storage_mount", "arguments": {"name": "fs:exact"}})))
+'''
+        for answer in (b"no\n", b"yes\n", b"\x03"):
+            with self.subTest(answer=answer):
+                marker = self.home / "executed"
+                marker.unlink(missing_ok=True)
+                reply = self.home / "authorization-result"
+                reply.unlink(missing_ok=True)
+                master, slave = os.openpty()
+                child = subprocess.Popen([sys.executable, "-I", "-c", script, str(REPO / "lib"), str(slave), str(marker), str(reply)],
+                    stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE, pass_fds=(slave,), env=self.env)
+                os.close(slave)
+                try:
+                    self.assertTrue(select.select([master], [], [], 5)[0], "the native confirmation must be visible")
+                    prompt = os.read(master, 4096)
+                    self.assertIn(b'"name": "fs:exact"', prompt)
+                    os.write(master, answer)
+                    deadline = time.monotonic() + 5
+                    while not reply.exists() and time.monotonic() < deadline:
+                        if select.select([master], [], [], .05)[0]:
+                            try:
+                                os.read(master, 4096)
+                            except OSError:
+                                break
+                    self.assertTrue(reply.exists(), "the consent must finish")
+                    result = json.loads(reply.read_text())
+                    self.assertEqual(marker.exists(), answer == b"yes\n")
+                    if answer != b"yes\n":
+                        self.assertEqual(result["structuredContent"]["status"], "cancelled")
+                finally:
+                    os.close(master)
+                    if child.poll() is None:
+                        child.kill()
+                    child.wait(timeout=5)
+                    child.stdout.close(); child.stderr.close()
 
     def test_native_channel_authorizes_only_the_matching_protected_request(self):
         from mcp_client import Consent
@@ -1826,12 +2704,20 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
                     args = Path(f'/proc/{child}/cmdline').read_bytes().replace(b'\0', b' ').decode(errors='replace')
                     if command in args:
                         matches.append(int(child))
-                except FileNotFoundError:
+                except (FileNotFoundError, ProcessLookupError):
                     pass   # a short-lived sibling may have ended
             return matches
         children = subprocess.check_output(['ps', '-eo', 'pid=,ppid=,args='], text=True)
         return [int(parts[0]) for line in children.splitlines()
                 if len(parts := line.split(None, 2)) == 3 and parts[1] == str(pid) and command in parts[2]]
+
+    def test_child_discovery_survives_native_process_exit(self):
+        with patch('sys.platform', 'linux'), patch.object(Path, 'read_text', return_value='11 12 13'):
+            with patch.object(Path, 'read_bytes', side_effect=[FileNotFoundError(), ProcessLookupError(), b'python3\0lib/mcp_input.py\0']):
+                self.assertEqual(self.children_matching(10, 'lib/mcp_input.py'), [13])
+            with patch.object(Path, 'read_bytes', side_effect=PermissionError()):
+                with self.assertRaises(PermissionError):
+                    self.children_matching(10, 'lib/mcp_input.py')
 
     def test_a_killed_input_reader_closes_subscriptions_and_the_provider(self):
         self.without_process_tools()
@@ -1899,7 +2785,10 @@ elif 'set' in sys.argv and not (p/'noop').exists(): (p/'brightness').write_text(
                         # open while its worker and subscriptions are reaped.
                         os.kill(tickers[0], signal.SIGSTOP)
                         process.terminate()
-                        process.communicate(timeout=5)
+                        try:
+                            process.communicate(timeout=5)
+                        except subprocess.TimeoutExpired:
+                            self.fail('provider shutdown exceeded five seconds: ' + json.dumps(shutdown_state(process)))
                         self.assertNotEqual(process.returncode, 0)
                         self.assert_stopped(int(marker.read_text()))
                         self.assert_stopped(tickers[0])
@@ -2106,6 +2995,31 @@ while IFS= read -r line; do provide_input_portable_line "$line"; done
                     process.stdin.close(); process.wait(timeout=15); reader.join(timeout=2)
                     process.stdout.close(); process.stderr.close()
 
+    def test_memory_field_split_preserves_literals_empty_fields_and_shell_options(self):
+        values = ['request', '"literal *?[a-z] id"', '',
+                  json.dumps({'password': 'synthetic-secret ' + '*?[]\\$(touch should-not-execute)' * 1000}), '']
+        for setting in ('unset IFS', 'IFS=,' ):
+            for glob in ('set -f', 'set +f'):
+                with self.subTest(setting=setting, glob=glob):
+                    script = '''NL='
+'
+PROVIDE_SECTIONS=''
+. "$1/src/mcp.sh"
+saved=$1
+SETTING
+GLOB
+before_ifs=${IFS-}; before_set=${IFS+x}; before_flags=$-
+_parts=$(cat)
+provide_fields 5 || exit 10
+[ "$1" = "$saved" ] && [ "${IFS-}" = "$before_ifs" ] && [ "${IFS+x}" = "$before_set" ] && [ "$-" = "$before_flags" ] || exit 11
+printf '%s\\0' "$_field1" "$_field2" "$_field3" "$_field4" "$_field5"
+'''.replace('SETTING', setting).replace('GLOB', glob)
+                    result = subprocess.run(['sh', '-c', script, 'memory-fields', str(REPO)], cwd=self.home,
+                        env=self.env, input='\n'.join('.' + value for value in values).encode(), capture_output=True, timeout=5)
+                    self.assertEqual(result.returncode, 0, result.stderr)
+                    self.assertEqual(result.stdout.split(b'\0')[:-1], [value.encode() for value in values])
+                    self.assertFalse((self.home / 'should-not-execute').exists())
+
     def test_cancel_and_timeout_stop_the_worker_and_leave_an_unconfirmed_receipt(self):
         self.without_process_tools()
         for cancel in (True, False):
@@ -2119,7 +3033,9 @@ while IFS= read -r line; do provide_input_portable_line "$line"; done
                 state.write_text(json.dumps({"level":70,"muted":False,"hold":True}))
                 marker = self.home / "worker.pid"
                 marker.unlink(missing_ok=True)
-                env = dict(self.env, SPARK_SHELL_CALL_TIMEOUT="2")
+                # Cancellation is sent after the native worker starts. A short
+                # timeout must not win that separate test before cancel arrives.
+                env = dict(self.env, SPARK_SHELL_CALL_TIMEOUT="10" if cancel else "2")
                 process = subprocess.Popen([str(PROGRAM),"provide","out"],env=env,stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True)
                 messages = queue.Queue()
                 def receive():
@@ -2134,16 +3050,20 @@ while IFS= read -r line; do provide_input_portable_line "$line"; done
                     send(rpc(0,"initialize",protocolVersion="2025-06-18",capabilities={},clientInfo={"name":"test","version":"0"}))
                     self.assertEqual(messages.get(timeout=10)["id"],0)
                     send({"jsonrpc":"2.0","method":"notifications/initialized"})
+                    called_at = time.monotonic()
                     send(call(1.0,"out_level",level=30))
                     end = time.monotonic()+10
                     while not marker.exists() and time.monotonic()<end:
                         time.sleep(0.02)
                     self.assertTrue(marker.exists(),"the native mutation started")
+                    worker_at = time.monotonic()
                     if cancel:
+                        cancelled_at = time.monotonic()
                         send({"jsonrpc":"2.0","method":"notifications/cancelled","params":{"requestId":1}})
                         send(rpc(2,"ping"))
                         result = messages.get(timeout=10)
-                        self.assertEqual(result.get("id"),2,"a cancelled MCP request receives no success response")
+                        self.assertEqual(result.get("id"),2, {'reply': result, 'worker_seconds': worker_at - called_at,
+                            'cancel_seconds': cancelled_at - called_at, 'reply_seconds': time.monotonic() - called_at})
                     else:
                         result = messages.get(timeout=10)
                         self.assertEqual(result["result"]["structuredContent"]["status"],"unconfirmed")

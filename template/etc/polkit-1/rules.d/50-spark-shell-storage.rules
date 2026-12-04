@@ -1,16 +1,19 @@
 // rendered by spark-shell from templates/etc/polkit-1/rules.d/50-spark-shell-storage.rules -- spark-shell off desktop removes it
-// With no logind to say who sits at the screen (runit), polkit lets the
-// desktop's user mount, eject and power off a removable drive, as logind's
-// session would (#73). A disk of the system's own, another user's mount and
-// an encrypted drive's key stay the administrator's.
+// Only the active local desktop session may use a removable drive without
+// administrator authentication. A session polkit cannot identify retains
+// native policy. Another seat always requires fresh administrator approval.
 polkit.addRule(function(action, subject) {
-    if (subject.user == "@USER@" &&
+    if (subject.user == "@USER@" && subject.local && subject.active &&
+        action.lookup("drive.removable") == "true" &&
         (action.id == "org.freedesktop.udisks2.filesystem-mount" ||
-         action.id == "org.freedesktop.udisks2.filesystem-mount-other-seat" ||
          action.id == "org.freedesktop.udisks2.eject-media" ||
-         action.id == "org.freedesktop.udisks2.eject-media-other-seat" ||
-         action.id == "org.freedesktop.udisks2.power-off-drive" ||
-         action.id == "org.freedesktop.udisks2.power-off-drive-other-seat")) {
+         action.id == "org.freedesktop.udisks2.power-off-drive")) {
         return polkit.Result.YES;
+    }
+    if (subject.user == "@USER@" &&
+        (action.id == "org.freedesktop.udisks2.filesystem-mount-other-seat" ||
+         action.id == "org.freedesktop.udisks2.eject-media-other-seat" ||
+         action.id == "org.freedesktop.udisks2.power-off-drive-other-seat")) {
+        return polkit.Result.AUTH_ADMIN;
     }
 });

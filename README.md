@@ -161,8 +161,26 @@ or replace that user's programs and files, or create its own host and
 socket. Unix permissions alone do not isolate such processes. Native
 managers also do not offer a transaction shared with every external editor;
 readback and compare-before-write detect conflicting edits but cannot
-eliminate every race with an unrelated process. Private network
-tunnels and firewalls remain separate work.
+eliminate every race with an unrelated process.
+
+On Linux, VPN and firewall are under Settings, Network. In a terminal,
+`spark-shell panel vpn` and `spark-shell panel firewall` open those same
+native forms; `spark-shell dialog vpn` and `spark-shell dialog firewall`
+also open them directly. These workflows need no model. VPN profiles use
+NetworkManager's WireGuard and OpenVPN backends. Private credentials and
+imported profiles stay in the human interface, with a separate review
+before saving or connecting.
+
+`spark-shell firewall status` inspects the native state; `spark-shell firewall
+--help` lists its exact authorized commands. Changes affect Spark's managed
+nftables policy and preserve other native policies. A trial restores the
+previous policy unless the person explicitly keeps it after checking
+connectivity. Installing the backend does not enable the firewall.
+
+Opening Firewall starts one native status authorization, valid for at most
+five minutes. Leaving the view closes it. If it ends or expires, close and
+reopen Firewall to refresh. Background discovery never asks for firewall
+authentication; changes require their own authorization.
 
 The release checks remain `test/gate.sh` and `test/prove.sh`. For manual
 measurements, `python3 test/provider_measure.py PATH/TO/spark-shell`

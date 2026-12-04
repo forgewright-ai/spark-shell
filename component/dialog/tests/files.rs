@@ -1291,6 +1291,7 @@ fn files_batch_golden() {
         0,
         7,
         Step {
+            contract: None,
             prov: 0,
             call: call("photo-0412.jpg"),
             who: Who::Person,
@@ -2702,6 +2703,7 @@ fn keys_outside_files_say_there_is_nothing_for_them() {
     }
     // a question takes its rows, an answer being typed its prompt
     let step = Step {
+        contract: None,
         prov: 0,
         call: model::call(&json!({"name": "files_trash", "arguments": {"path": "/data/me/x"}})).unwrap(),
         who: Who::Person,

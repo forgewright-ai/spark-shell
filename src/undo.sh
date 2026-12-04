@@ -61,16 +61,18 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
         theme:clock) _cl=$(art_of "${THEME:-none}" | jq -r 'if .clock then "on" else "off" end'); printf 'clock %s\tthe clock over the art %s\n' "$_cl" "$_cl" ;;
         theme:pointer) printf 'pointer %s\tpointer %s\n' "${POINTER:-default}" "${POINTER:-default}" ;;
         theme:*) printf '%s\ttheme %s\n' "${THEME:-none}" "${THEME:-none}" ;;
-        wifi:connect|wifi:hidden) _c=$(wifi_connected); if [ -n "$_c" ]; then printf 'connect %s\twifi %s\n' "$_c" "$_c"; else printf 'disconnect\twifi off\n'; fi ;;
-        wifi:disconnect) _c=$(wifi_connected); [ -z "$_c" ] || printf 'connect %s\twifi %s\n' "$_c" "$_c" ;;
+        wifi:connect|wifi:hidden) _c=$(wifi_profiles | jq -r 'if type == "array" then .[] | select(.connected and .mutable) | .id else empty end') || _c=''
+            if [ -n "$_c" ]; then printf 'connect %s\twifi connection restored\n' "$_c"
+            elif wifi_is_ref "$_arg"; then printf 'disconnect %s\twifi disconnected\n' "$_arg"; fi ;;
+        wifi:disconnect) printf 'connect %s\twifi connection restored\n' "$_arg" ;;
         printers:default) _pd=$(printer_status_now | jq -r '.default // empty'); [ -z "$_pd" ] || [ "$_pd" = "$_arg" ] || printf 'default %s\tprevious default printer restored\n' "$_pd" ;;
         printers:pause|printers:resume)
             _pe=$(printer_status_now | jq -r --arg n "$_arg" '.queues[] | select(.name == $n) | .enabled')
             case $_a:$_pe in pause:true) printf 'resume %s\tprinter enabled\n' "$_arg" ;; resume:false) printf 'pause %s\tprinter paused\n' "$_arg" ;; esac ;;
-        bt:connect) bt_list | awk -F '\t' -v d="$_arg" '($1 == d || $2 == d) && $4 == 1 { f = 1 } END { exit !f }' \
+        bt:connect) bt_targets | jq -e --arg id "$_arg" 'any(.devices[]; .id == $id and .connected)' >/dev/null \
             || printf 'disconnect %s\tbt %s off\n' "$_arg" "$_arg" ;;   # connected already: no inverse
         bt:disconnect) printf 'connect %s\tbt %s\n' "$_arg" "$_arg" ;;
-        bt:power) if [ "$_arg" = off ]; then printf 'power on\tbt on\n'; else printf 'power off\tbt off\n'; fi ;;
+        bt:power) if [ "${_arg%% *}" = off ]; then printf 'power on adapter=%s\tBluetooth adapter on\n' "${_arg##* adapter=}"; else printf 'power off adapter=%s\tBluetooth adapter off\n' "${_arg##* adapter=}"; fi ;;
         notifications:do-not-disturb) _nd=off; ! notify_dnd || _nd=on; [ "$_nd" = "$_arg" ] || printf 'do-not-disturb %s\tdo not disturb %s\n' "$_nd" "$_nd" ;;   # already as asked: no inverse
         storage:mount|storage:unmount) storage_list > "$TMP/storage.l"; _im=$(storage_find fs "$_arg" | cut -d "$US" -f5)
             case $_a:$_im in mount:) printf 'unmount %s\t%s unmounted\n' "$_arg" "$_arg" ;; unmount:?*) printf 'mount %s\t%s mounted\n' "$_arg" "$_arg" ;; esac ;;
@@ -262,12 +264,26 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         lan:address|lan:auto|lan:dns|lan:restore|wifi:address|wifi:auto|wifi:dns|wifi:restore)
             if [ "$2" != restore ]; then
                 case $1 in lan) _ifs=$(bar_wired) ;; wifi) _ifs=$(bar_wireless) ;; esac
-                printf '%s\n' "$_ifs" | grep -qxF -- "${3%% *}" || { echo 'that interface is not here'; return 1; }
+                _selected=${3%% *}; _interface=${_selected#*:}; _interface=${_interface%:*}
+                printf '%s\n' "$_ifs" | grep -qxF -- "$_interface" || { echo 'that interface is not here'; return 1; }
             fi
-            network_action "$2" "${3:-}" check || return 1
+            network_action "$2" "${3:-}" check "$1" || return 1
             echo "$3"; return 0 ;;
+        wifi:connect|wifi:forget|wifi:disconnect)
+            if wifi_is_ref "${3:-}"; then
+                if wifi_profile_selected "$3" | jq -e --arg id "$3" --arg action "$2" '.id == $id and .kind != "interface" and ($action == "connect" or .kind != "access-point")' >/dev/null; then printf '%s\n' "$3"; return 0; fi
+                echo 'the selected Wi-Fi profile changed; refresh the networks'; return 1
+            fi
+            echo 'select the exact network or saved profile from the current networks'; return 1 ;;
         wifi:hidden)
-            [ -n "${3:-}" ] && [ "$(printf '%s' "$3" | wc -c)" -le 32 ] && [ "$(printf '%s' "$3" | tr -d '\001-\037\177')" = "$3" ] || { echo 'a network name is 1 to 32 bytes, without control characters'; return 1; }
+            printf '%s' "${3:-}" | jq -e 'keys == ["device","name","security"]
+                and (.device | type == "string" and test("^wifi-device:[0-9a-f]{32}:[0-9a-f]{64}$"))
+                and (.name | type == "string" and utf8bytelength > 0 and utf8bytelength <= 32 and (test("[\u0000-\u001f\u007f]") | not))
+                and (.security == "open" or .security == "wpa2" or .security == "wpa3")' >/dev/null 2>&1 \
+                || { echo 'a hidden network needs an exact interface, a 1 to 32 byte name and explicit open, WPA2 or WPA3 security'; return 1; }
+            _device=$(printf '%s' "$3" | jq -r .device)
+            wifi_profile_selected "$_device" | jq -e '.mutable and .kind == "interface"' >/dev/null \
+                || { echo 'the selected Wi-Fi interface changed; refresh the networks'; return 1; }
             echo "$3"; return 0 ;;
         spark:chat|undo:all|about:open|about:site) echo ''; return 0 ;;
         media:player) printf '%s\n' "${3:-}"; return 0 ;;   # a player by its name (v0.176): media_act holds it to the players that run

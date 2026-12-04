@@ -2519,6 +2519,7 @@ fn the_empty_lines_words_stop_before_its_controls() {
     };
     a.mode = spark_dialog::app::Mode::Ask {
         step: spark_dialog::app::Step {
+            contract: None,
             prov: 0,
             call,
             who: spark_dialog::app::Who::Person,

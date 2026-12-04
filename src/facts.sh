@@ -131,7 +131,7 @@ machine_facts() {   # -> the .facts lines
     _mwi=$(wifi_if)
     if [ -n "$_mwi" ]; then
         _mwt=$(wifi_tool)
-        if [ -n "$_mwt" ]; then _mnl="${_mnl:+$_mnl; }Wi-Fi $_mwi through $_mwt, saved networks: $(wifi_known | cut -f2 | head -8 | machine_names | grep . || echo none)"
+        if [ -n "$_mwt" ]; then _mnl="${_mnl:+$_mnl; }Wi-Fi $_mwi through $_mwt, saved networks: $(wifi_profiles | jq -r 'if type == "array" then .[].name else empty end' | head -8 | machine_names | grep . || echo none)"
         else _mnl="${_mnl:+$_mnl; }Wi-Fi $_mwi, with no tool that answers for it (nmcli, iwctl or wpa_cli)"; fi
     fi
     [ -z "$_mnl" ] || printf -- '- Network: %s.\n' "$_mnl"

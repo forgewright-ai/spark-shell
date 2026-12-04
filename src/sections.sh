@@ -1,10 +1,12 @@
 # shellcheck extended-analysis=false
 # --- the sections: a title, the rows and the act each
-# reads: APPS BAR_SYS LAYOUTS_DIR LAYOUT_LAST OS PANEL_CACHE PANEL_DOT PANEL_GO PANEL_MARK PANEL_RING PANEL_SEP PANEL_TICK PANEL_WARN SAVER_NAMES SAVER_OWN TAB TMP US WALL_GROUND_SAID
+# reads: APPS BAR_SYS LAYOUTS_DIR LAYOUT_LAST OS PANEL_CACHE PANEL_DOT PANEL_GO PANEL_MARK PANEL_RING PANEL_SEP PANEL_TICK PANEL_WARN SAVER_NAMES SAVER_OWN SCRUB_JQ TAB TMP US WALL_GROUND_SAID
 # a row is MARK<tab>TEXT<tab>ACTION [ARG]: the mark a sign or -, a
 # look-only row carries `show`
 panel_title() {   # panel_title SECTION -> the lines that say what opened the panel; glance: the date, the facts, an alarm line
     case $1 in
+        vpn) echo "$(panel_col vpn)WireGuard and OpenVPN profiles" ;;
+        firewall) echo "$(panel_col firewall)traffic rules and guarded recovery" ;;
         printers) if _ps=$(printer_status); then echo "$(panel_col printers)$(printf '%s' "$_ps" | jq '.queues | length') native print queues"
             else echo "$(panel_col printers)native print service unavailable"; fi ;;
         lan) _l=$(bar_lan); case $_l in up*) echo "$(panel_col lan)up $PANEL_SEP ${_l#up }" ;; down) echo "$(panel_col lan)$PANEL_WARN down: no carrier on the wire" ;; *) echo "$(panel_col lan)no wire" ;; esac ;;
@@ -95,6 +97,7 @@ panel_facts() {   # -> what the bar shows now, one title per block, for a questi
 }
 panel_rows() {   # panel_rows SECTION [full] -> the rows; without `full` a long section shows what matters and a `more` row
     case $1 in
+        vpn|firewall) printf '%s\topen %s settings\topen\n' "$PANEL_GO" "$1" ;;
         printers) panel_rows_printers "$@" ;;
         lan) panel_rows_lan "$@" ;;
         wifi) panel_rows_wifi "$@" ;;
@@ -157,34 +160,51 @@ panel_rows_wifi() {   # the network in use, the ones around (the saved and, unle
         else printf -- '-\tno tool answers for wi-fi (nmcli, iwctl or wpa_cli)\tshow\t||||none\n'; fi
         return 0
     }
-    printf -- '-\tjoin a hidden network\thidden network\n'
+    _device=$(wifi_interface | jq -er 'select(.mutable and .kind == "interface") | .id' 2>/dev/null) || _device=''
+    [ -z "$_device" ] || printf -- '-\tjoin a hidden network\thidden %s\n' "$_device"
     [ -z "$(wifi_if)" ] || printf -- '-\tconnection settings\tnetwork-settings %s\n' "$(wifi_if)"
-    _c=$(wifi_connected); wifi_known | cut -f2 > "$TMP/wifi.known"
-    [ -z "$_c" ] || printf '%s\t%s\tdisconnect\n' "$PANEL_DOT" "$_c"
-    # around: the saved ones and, unless full, the strongest three; the rest counts in a `more` row
-    wifi_scan | awk -F '\t' -v c="$_c" '$1 != c' > "$TMP/wifi.around"
+    if ! wifi_profiles > "$TMP/wifi.profiles"; then
+        printf -- '-\t%s\tshow\n' "$(jq -r '.receipt // "native profile discovery failed"' "$TMP/wifi.profiles" | scrub_text)"; return 0
+    fi
+    jq -r '.[] | [.id, (.name | '"$SCRUB_JQ"' | gsub("[\t\n\r]"; " ") | if . == "" then "unnamed network" else . end), (.connected | tostring), (.mutable | tostring)] | join("\t")' "$TMP/wifi.profiles" \
+        | while IFS="$TAB" read -r ref n connected mutable; do
+            if [ "$mutable" != true ]; then printf -- '-\t%s: use the native manager for this saved profile\tshow\n' "$n"; continue; fi
+            if [ "$connected" = true ]; then printf '%s\t%s\tdisconnect %s\n' "$PANEL_DOT" "$n" "$ref"
+            else printf '%s\t%s %s saved\tconnect %s\n' "$PANEL_RING" "$n" "$PANEL_TICK" "$ref"; fi
+            printf -- '-\tforget %s\tforget %s\n' "$n" "$ref"
+        done
+    if ! wifi_access_points > "$TMP/wifi.points"; then
+        printf -- '-\t%s\tshow\n' "$(jq -rs '.[0].receipt // "native access-point discovery failed"' "$TMP/wifi.points" | scrub_text)"
+        return 0
+    fi
+    jq -r 'sort_by(-.strength, .native)[] | select(.connected | not)
+        | [.id, (.name | '"$SCRUB_JQ"' | gsub("[\t\n\r]"; " ") | if . == "" then "hidden network" else . end), .native, (.strength | tostring), .security, (.mutable | tostring)] | join("\t")' \
+        "$TMP/wifi.points" > "$TMP/wifi.around"
     _n=0; _left=0
-    while IFS="$TAB" read -r n l sec; do
-        if grep -qxF -- "$n" "$TMP/wifi.known"; then _k=" $PANEL_TICK saved"; else _k=''; fi
-        if [ "${2:-}" != full ] && [ -z "$_k" ] && [ "$_n" -ge 3 ]; then _left=$((_left + 1)); continue; fi
-        printf '%s\t%s %s%s\tconnect %s\n' "$PANEL_RING" "$n" "$(panel_bars "$l")" "$_k" "$n"
-        [ -n "$_k" ] || _n=$((_n + 1))
+    while IFS="$TAB" read -r ref n address strength security mutable; do
+        if [ "${2:-}" != full ] && [ "$_n" -ge 3 ]; then _left=$((_left + 1)); continue; fi
+        if [ "$mutable" = true ]; then
+            printf '%s\t%s %s\tconnect %s\tnearby|%s\n' "$PANEL_RING" "$n" "$(panel_bars "$(((strength + 12) / 25))")" "$ref" "$address"
+        else printf -- '-\t%s: use an existing native profile (%s)\tshow\tnearby|%s\n' "$n" "$security" "$address"; fi
+        _n=$((_n + 1))
     done < "$TMP/wifi.around"
     [ "$_left" -eq 0 ] || printf -- '-\t%s more\tmore\n' "$_left"
-    while IFS= read -r n; do [ -n "$n" ] && [ "$n" != "$_c" ] && printf -- '-\tforget %s\tforget %s\n' "$n" "$n"; done < "$TMP/wifi.known"
+
 }
-panel_rows_bt() {   # the devices: connected, paired or new, each with its step; then scan and power
-    command -v bluetoothctl >/dev/null 2>&1 || { printf -- '-\tbluetoothctl is not installed\tshow\t||||none\n'; return 0; }
-    bt_running || { printf -- '-\tbluetoothd is not running (spark-shell on desktop)\tshow\t||||off\n'; return 0; }
-    if bt_powered; then
-        bt_list | while IFS="$TAB" read -r mac n p c; do
-            if [ "$c" = 1 ]; then printf '%s\t%s\tdisconnect %s\n' "$PANEL_DOT" "$n" "$n"
-            elif [ "$p" = 1 ]; then printf '%s\t%s\tconnect %s\n' "$PANEL_RING" "$n" "$n"
-            else printf '%s\t%s %s new\tpair %s\n' "$PANEL_RING" "$n" "$PANEL_SEP" "$n"; fi
-            [ "$p" != 1 ] || printf -- '-\tremove %s\tremove %s\n' "$n" "$n"
-        done
-        printf -- '-\tfind new devices\tscan\n-\tturn off\tpower off\n'
-    else printf -- '-\tturn on\tpower on\n'; fi
+panel_rows_bt() {   # native adapter and device references survive every row action
+    if ! bt_targets > "$TMP/bt.targets"; then
+        printf -- '-\t%s\tshow\n' "$(jq -r '.receipt // "Bluetooth discovery failed"' "$TMP/bt.targets" | scrub_text)"; return 0
+    fi
+    jq -r --arg dot "$PANEL_DOT" --arg ring "$PANEL_RING" '
+        . as $all | .adapters[] | . as $adapter
+        | ($adapter.name + " (" + $adapter.address + ")") as $group
+        | ($all.devices[] | select(.adapter == $adapter.id) | . as $d
+            | (.name + (if ([$all.devices[] | select(.name == $d.name and .adapter == $adapter.id)] | length) > 1 then " (" + .address + ")" else "" end)) as $name
+            | ([ (if .connected then $dot else $ring end), $name, ((if .connected then "disconnect " elif .paired then "connect " else "pair " end) + .id), $group ]),
+              (if .paired then ["-", "remove " + $name, "remove " + .id, $group] else empty end)),
+          (["-", (if .powered then "turn off" else "turn on" end), ("power " + (if .powered then "off" else "on" end) + " adapter=" + .id), $group])
+        | map(gsub("[\u0000-\u001f\u007f|]"; " ")) | @tsv' "$TMP/bt.targets"
+    printf -- '-\tfind new devices\tscan\n'
 }
 panel_rows_sound() {   # panel_rows_sound out|mic -- the devices, the one in use marked, then mute or unmute
     [ -n "${SND:-}" ] || { printf -- '-\tno audio system found\tshow\t||||none\n'; return 0; }
@@ -325,18 +345,18 @@ panel_rows_notifications() {   # do not disturb, the ones on the screen, then th
     done < "$TMP/notify.rows"
     [ "${2:-}" = full ] || [ "$_n" -le 5 ] || printf -- '-\t%s more\tmore\tearlier||\n' $((_n - 5))
 }
-panel_rows_storage() {   # a drive is a group: its filesystems, mounted or not, then eject; this computer last
+panel_rows_storage() {   # each row keeps the native volume and parent drive identities
     udisks_here || printf -- '-\tudisksctl is not installed (spark-shell on desktop)\tshow\t||||no-udisks\n'
-    storage_list > "$TMP/storage.l"
+    storage_list > "$TMP/storage.l" || { printf -- '-\tstorage discovery could not be confirmed\tshow\n'; return 0; }
     [ -s "$TMP/storage.l" ] || printf -- '-\tno drive plugged in\tshow\t||||none\n'
-    awk -F '\037' '$1 == "drive" { print $2 }' "$TMP/storage.l" > "$TMP/storage.d"
-    while IFS= read -r _sdn; do
-        awk -F '\037' -v d="$_sdn" '$1 == "fs" && $6 == d' "$TMP/storage.l" | while IFS="$US" read -r _sk _sn _sd _ss _sm _sdr _sf; do
-            if [ "$_sf" = crypto_LUKS ]; then printf -- '-\t%s is encrypted: udisksctl unlock -b %s\tshow\t%s|%s|\n' "$_sn" "$_sd" "$_sdr" "$(files_size "$_ss")"
-            elif [ -n "$_sm" ]; then printf '%s\t%s\topen %s\t%s|%s free|\n-\tunmount %s\tunmount %s\t%s||\n' "$PANEL_DOT" "$_sn" "$_sn" "$_sdr" "$(storage_kb "$(read_once "free.${_sd##*/}" storage_free "$_sm")")" "$_sn" "$_sn" "$_sdr"
-            else printf '%s\t%s\tmount %s\t%s|%s|\n' "$PANEL_RING" "$_sn" "$_sn" "$_sdr" "$(files_size "$_ss")"; fi
+    awk -F '\037' '$1 == "drive" { print $2 "\t" $8 }' "$TMP/storage.l" > "$TMP/storage.d"
+    while IFS="$TAB" read -r _sdn _sdi; do
+        awk -F '\037' -v d="$_sdi" '$1 == "fs" && $9 == d' "$TMP/storage.l" | while IFS="$US" read -r _sk _sn _sd _ss _sm _sdr _sf _sid _sparent; do
+            if [ "$_sf" = crypto_LUKS ]; then printf -- '-\t%s is encrypted\tshow\t%s|%s|\n' "$_sn" "$_sdr" "$(files_size "$_ss")"
+            elif [ -n "$_sm" ]; then printf '%s\t%s\topen %s\t%s|%s free|\n-\tunmount %s\tunmount %s\t%s||\n' "$PANEL_DOT" "$_sn" "$_sid" "$_sdr" "$(storage_kb "$(read_once "free.${_sd##*/}" storage_free "$_sm")")" "$_sn" "$_sid" "$_sdr"
+            else printf '%s\t%s\tmount %s\t%s|%s|\n' "$PANEL_RING" "$_sn" "$_sid" "$_sdr" "$(files_size "$_ss")"; fi
         done
-        printf -- '-\teject %s\teject %s\t%s||\n' "$_sdn" "$_sdn" "$_sdn"
+        printf -- '-\teject %s\teject %s\t%s||\n' "$_sdn" "$_sdi" "$_sdn"
     done < "$TMP/storage.d"
     _sh=$(storage_here); [ -z "$_sh" ] || printf -- '-\t%s\tshow\tthis computer||||here\n' "$_sh"
 }

@@ -3,10 +3,162 @@
 from pathlib import Path
 import shutil
 import subprocess
+import sys
 import tempfile
 import unittest
 
 REPO = Path(__file__).resolve().parents[1]
+
+
+class FirewallDependencies(unittest.TestCase):
+    def setUp(self):
+        self.fixture = Install()
+        self.fixture.setUp()
+        self.addCleanup(self.fixture.doCleanups)
+        self.root = self.fixture.root
+        self.native = self.fixture.native
+        (self.root / 'tmp').mkdir()
+        self.preset = self.native / 'usr/lib/systemd/system-preset/99-default.preset'
+        self.preset.parent.mkdir(parents=True)
+        self.preset.write_text('disable *\n')
+        self.fixture.stub('systemd-analyze', "printf '%s\\n' /etc/systemd/system /run/systemd/transient /run/systemd/generator /etc/systemd/system.control /usr/lib/systemd/system")
+        self.fixture.stub('timeout', 'shift; exec "$@"')
+        self.fixture.stub('systemctl', '''
+if [ "${2:-}" = is-enabled ]; then echo "${POST_ENABLE:-disabled}"; exit 1; fi
+if [ "$1" = --no-pager ]; then echo "${POST_ACTIVE:-inactive}"; exit 0; fi
+case "$1" in --root="$HOME"/tmp/firewall-preset.*) probe=${1#--root=} ;; *) exit 91 ;; esac
+[ "$2 $3 $4 $5" = '--no-reload --preset-mode=enable-only preset nftables.service' ] || exit 92
+echo inspected >> "$HOME/inspections"
+case ${PRESET_FIXTURE:-disabled} in
+ enabled) mkdir -p "$probe/etc/systemd/system/multi-user.target.wants"; ln -s /usr/lib/systemd/system/nftables.service "$probe/etc/systemd/system/multi-user.target.wants/nftables.service" ;;
+ failed) exit 1 ;;
+ changed) echo 'enable nftables.service' > "$ROOT/usr/lib/systemd/system-preset/99-default.preset" ;;
+ added) mkdir -p "$ROOT/etc/systemd/system-preset"; echo 'enable nftables.service' > "$ROOT/etc/systemd/system-preset/00-local.preset" ;;
+ removed) rm "$ROOT/usr/lib/systemd/system-preset/99-default.preset" ;;
+ unit) mkdir -p "$ROOT/run/systemd/transient"; echo native > "$ROOT/run/systemd/transient/nftables.service" ;;
+ alias) mkdir -p "$ROOT/etc/systemd/system/multi-user.target.wants"; ln -s /usr/lib/systemd/system/nftables.service "$ROOT/etc/systemd/system/multi-user.target.wants/local-firewall.service" ;;
+esac
+''')
+
+    def install(self, **environment):
+        script = '''. "$REPO/src/packages.sh"
+PM=${MANAGER:-dnf}
+pkg_installed() { [ "${INSTALLED:-no}" = yes ]; }
+pkg_install() { printf '%s\\n' "$*" >> "$HOME/transactions"; }
+if [ "${PRESET_ONLY:-no}" = yes ]; then pkg_firewall_preset_safe
+else pkg_install_on nftables; fi
+'''
+        return subprocess.run(['/bin/sh', '-c', script], text=True, capture_output=True, timeout=10,
+            env={**self.fixture.env, 'REPO': str(REPO), 'ROOT': str(self.native), 'TMP': str(self.root / 'tmp'), **environment})
+
+    def test_native_preset_probe_stays_private_and_disabled_install_proceeds(self):
+        for manager in ('dnf', 'zypper'):
+            result = self.install(MANAGER=manager)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(self.fixture.transactions(), ['nftables', 'nftables'])
+        self.assertEqual(self.preset.read_text(), 'disable *\n')
+        self.assertEqual(list((self.root / 'tmp').iterdir()), [])
+
+    def test_enable_unknown_and_concurrent_edits_refuse_before_package_dispatch(self):
+        for mode in ('enabled', 'failed', 'changed', 'added', 'removed', 'unit', 'alias'):
+            with self.subTest(mode=mode):
+                self.preset.write_text('disable *\n')
+                result = self.install(PRESET_FIXTURE=mode)
+                self.assertNotEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(self.fixture.transactions(), [])
+                self.assertEqual(list((self.root / 'tmp').iterdir()), [])
+                shutil.rmtree(self.native / 'run/systemd/transient', ignore_errors=True)
+
+    def test_preexisting_native_unit_and_links_are_preserved(self):
+        for suffix in ('nftables.service', 'multi-user.target.wants/nftables.service', 'multi-user.target.wants/local-firewall.service'):
+            file = self.native / 'etc/systemd/system' / suffix
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.symlink_to('/usr/lib/systemd/system/nftables.service')
+            result = self.install()
+            self.assertNotEqual(result.returncode, 0)
+            self.assertTrue(file.is_symlink())
+            self.assertEqual(self.fixture.transactions(), [])
+            file.unlink()
+
+    def test_oversize_and_special_presets_do_not_reach_systemd(self):
+        import os
+        for special in (False, True):
+            if special:
+                self.preset.unlink(); os.mkfifo(self.preset)
+            else:
+                self.preset.write_text('disable *\n' + '#' * 65537)
+            result = self.install()
+            self.assertNotEqual(result.returncode, 0)
+            self.assertFalse((self.root / 'inspections').exists())
+            self.assertEqual(self.fixture.transactions(), [])
+
+    def test_linked_unit_and_dependency_directories_are_preserved_and_refused(self):
+        units = self.native / 'etc/systemd/system'
+        custom = self.native / 'custom-system'
+        custom.mkdir()
+        (custom / 'local-firewall.service').symlink_to('/usr/lib/systemd/system/nftables.service')
+        units.parent.mkdir(parents=True)
+        units.symlink_to(custom, target_is_directory=True)
+        result = self.install()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertTrue(units.is_symlink())
+        self.assertEqual(self.fixture.transactions(), [])
+        units.unlink(); units.mkdir()
+        wanted = units / 'multi-user.target.wants'
+        wanted.symlink_to(custom, target_is_directory=True)
+        result = self.install()
+        self.assertNotEqual(result.returncode, 0)
+        self.assertTrue(wanted.is_symlink())
+        self.assertTrue((custom / 'local-firewall.service').is_symlink())
+        self.assertEqual(self.fixture.transactions(), [])
+
+    def test_installed_backend_skips_initial_install_preset_guard(self):
+        self.fixture.stub('systemctl', 'exit 99')
+        result = self.install(INSTALLED='yes')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(self.fixture.transactions(), ['nftables'])
+
+    def test_unexpected_post_install_enablement_or_runtime_state_is_preserved(self):
+        for settings in ({'POST_ENABLE': 'enabled'}, {'POST_ENABLE': 'unknown'}, {'POST_ACTIVE': 'active'}, {'POST_ACTIVE': 'failed'}):
+            result = self.install(**settings)
+            self.assertNotEqual(result.returncode, 0, result.stderr)
+            self.assertIn('native changes are preserved', result.stderr)
+        self.assertEqual(self.fixture.transactions(), ['nftables'] * 4)
+
+    @unittest.skipUnless(sys.platform.startswith('linux') and shutil.which('systemctl') and shutil.which('systemd-analyze'), 'native systemd preset tool unavailable')
+    def test_real_systemd_resolves_native_order_masks_and_default_enable(self):
+        (self.fixture.bins / 'systemctl').unlink()
+        (self.fixture.bins / 'systemctl').symlink_to(shutil.which('systemctl'))
+        (self.fixture.bins / 'systemd-analyze').unlink()
+        (self.fixture.bins / 'systemd-analyze').symlink_to(shutil.which('systemd-analyze'))
+        local = self.native / 'etc/systemd/system-preset/00-local.preset'
+        local.parent.mkdir(parents=True)
+        for content, allowed in (('disable nftables.service\n', True), ('enable nftables.service\n', False),
+                                 ('ignore nftables.service\n', True), ('enable nft*.service\n', False)):
+            local.write_text(content)
+            result = self.install(PRESET_ONLY='yes')
+            self.assertEqual(result.returncode == 0, allowed, result.stderr)
+        local.unlink()
+        mask = local.with_name(self.preset.name)
+        mask.symlink_to('/dev/null')
+        result = self.install(PRESET_ONLY='yes')  # masking disable * exposes systemd's default-enable policy
+        self.assertNotEqual(result.returncode, 0, result.stderr)
+        self.assertTrue(mask.is_symlink())
+        self.assertEqual(self.preset.read_text(), 'disable *\n')
+        mask.unlink()
+        units = self.native / 'etc/systemd/system'
+        (units / 'multi-user.target.wants').mkdir(parents=True)
+        for alias in (units / 'local-firewall.service', units / 'multi-user.target.wants/local-firewall.service'):
+            alias.symlink_to('/usr/lib/systemd/system/nftables.service')
+        self.assertNotEqual(self.install(PRESET_ONLY='yes').returncode, 0)
+        # Native readback demonstrates why installing the missing target is
+        # unsafe despite a disabling preset: an existing alias is enabled.
+        unit = self.native / 'usr/lib/systemd/system/nftables.service'
+        unit.parent.mkdir(parents=True)
+        unit.write_text('[Service]\nExecStart=/bin/true\n[Install]\nWantedBy=multi-user.target\n')
+        result = subprocess.run([shutil.which('systemctl'), '--root=' + str(self.native), 'is-enabled', 'local-firewall.service'],
+                                capture_output=True, text=True, timeout=5)
+        self.assertIn(result.stdout.strip(), ('enabled', 'alias'), result.stdout + result.stderr)
 
 
 class Install(unittest.TestCase):
@@ -203,6 +355,14 @@ class Families(Install):
         self.os_release.write_text("ID=%s\n" % name)
         for tool, body in self.STUBS[name].items():
             self.stub(tool, body % {"act": self.ACT} if "%(act)s" in body else body)
+        if name in ('fedora', 'opensuse'):
+            self.stub('systemd-analyze', "printf '%s\\n' /etc/systemd/system /usr/lib/systemd/system")
+            self.stub('timeout', 'shift; exec "$@"')
+            self.stub('systemctl', '''
+if [ "${2:-}" = is-enabled ]; then echo disabled; exit 1; fi
+if [ "$1" = --no-pager ]; then echo inactive; exit 0; fi
+printf '%s\\n' "$*" >> "$HOME/services"
+''')
 
     def test_a_failed_install_stops_each_family_and_the_retry_runs_to_the_end(self):
         for name in self.STUBS:

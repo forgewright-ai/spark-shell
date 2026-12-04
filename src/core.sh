@@ -104,7 +104,11 @@ spark_bin() {   # -> spark's path, or nothing: PATH, then ~/.local/bin (a non-lo
 }
 TMP=$(mktemp -d)
 PULSE=''
-core_stop_call() { [ -z "${CALL_WORKER:-}" ] || { provide_stop_worker "$CALL_WORKER"; wait "$CALL_WORKER" 2>/dev/null || :; }; }   # only the full CLI starts a domain worker; its parent reaps it
+core_stop_call() {   # command-owned workers and observers never outlive the CLI
+    [ -z "${CALL_WORKER:-}" ] || { provide_stop_worker "$CALL_WORKER"; wait "$CALL_WORKER" 2>/dev/null || :; }
+    ! command -v wifi_session_stop >/dev/null 2>&1 || wifi_session_stop
+    ! command -v vpn_session_stop >/dev/null 2>&1 || vpn_session_stop
+}
 # an on or an off that ends badly, however it does (a step this program has no row for, a signal), says the ways on too
 trap '_xs=$?; core_stop_call; [ -z "${CURSOR_AWAY:-}" ] || printf "\033[?25h" 2>/dev/null || :; [ -z "$run_verb" ] || [ "$_xs" = 0 ] || run_closing; rm -rf "$TMP"; [ -z "$PULSE" ] || kill "$PULSE" 2>/dev/null' EXIT
 trap 'exit 141' PIPE   # dash otherwise skips EXIT when a caller closes stdout

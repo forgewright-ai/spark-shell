@@ -97,6 +97,7 @@ fn span(buf: &Buffer, y: u16, a: u16, b: u16) -> String {
 
 fn a_step() -> Step {
     Step {
+        contract: None,
         prov: 0,
         call: model::call(&json!({"name": "window_tabs"})).unwrap(),
         who: Who::Person,
@@ -1200,6 +1201,7 @@ fn a_question_is_a_page_of_choices_and_the_typed_yes_is_gone() {
     // working and Esc keep; only the verb's row is the yes
     let mut app = home();
     let step = Step {
+        contract: None,
         prov: 0,
         call: model::call(&json!({"name": "window_close", "arguments": {"name": "terminal"}})).unwrap(),
         who: Who::Person,

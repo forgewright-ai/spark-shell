@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
 """IPv4 settings for dhcpcd's native, single-interface configuration.
 
-The 10.3 control protocol is the one used by dhcpcd's own clients. Read the
+The 10.1, 10.3 and 10.5 control protocols are used by dhcpcd's own clients. Read the
 live owner before editing its fixed config path. Root keeps private undo
 records; the caller gets only a token. No service is started or replaced.
 """
 import fcntl
+from contextlib import nullcontext
 import hashlib
 import json
 import os
@@ -22,7 +23,7 @@ import time
 # Also works when invoked by the permission helper with Python isolation. Last on the path: as root, no file
 # beside this one stands in for a module of Python's own.
 sys.path.append(str(Path(__file__).resolve().parent))
-from network import Refused, changes, device_name, FIELDS
+from network import Refused, changes, device_name, reference, selected_device, FIELDS
 
 CONFIG = Path('/etc/dhcpcd.conf')
 STATE = Path('/var/lib/spark-shell-network')
@@ -34,6 +35,48 @@ DEFAULT = dict(zip(FIELDS, ('auto', '', '', '', 'no')))
 
 def digest(value):
     return hashlib.sha256(value.encode()).hexdigest()
+
+
+def interface_identity(device):
+    """Kernel namespace and sysfs object incarnation, not a reusable name."""
+    device_name(device)
+    try:
+        folder = Path('/sys/class/net') / device
+        before = folder.stat()
+        index = (folder / 'ifindex').read_text().strip()
+        boot = Path('/proc/sys/kernel/random/boot_id').read_text().strip()
+        namespace = Path('/proc/self/ns/net').stat().st_ino
+        after = folder.stat()
+        incarnation = (before.st_dev, before.st_ino, before.st_ctime_ns)
+        if (incarnation != (after.st_dev, after.st_ino, after.st_ctime_ns)
+                or not index.isdecimal() or not re.fullmatch(r'[0-9a-f-]{36}', boot)):
+            raise ValueError()
+        return dict(boot=boot, namespace=namespace, index=index, incarnation=list(incarnation))
+    except (OSError, ValueError) as exc:
+        raise Refused('the native interface identity is unavailable; refresh its settings') from exc
+
+
+def selection_identity(device, pid):
+    try:
+        # comm may contain spaces and parentheses; the numeric fields follow
+        # its last closing parenthesis. Field 22 is the monotonic start time.
+        started = Path('/proc', str(pid), 'stat').read_text().rpartition(') ')[2].split()[19]
+        if not started.isdecimal():
+            raise ValueError()
+        return dict(backend='dhcpcd', pid=pid, started=started, device=interface_identity(device))
+    except (OSError, ValueError, IndexError) as exc:
+        raise Refused('the native network owner changed; refresh its settings') from exc
+
+
+def revalidate_interface(device, expected):
+    if interface_identity(device) != expected:
+        raise Refused('the selected native interface changed; refresh its settings')
+
+
+def revalidate_selection(device, pid, expected):
+    owner(device, pid, mutation=True)
+    if selection_identity(device, pid) != expected:
+        raise Refused('the selected native network owner or interface changed; refresh its settings')
 
 
 def connect(path):
@@ -73,11 +116,79 @@ def block(sock):
     return take(sock, size(sock, 1048576)).decode().rstrip('\0')
 
 
+def legacy_barrier(sock, expected):
+    """Require a native reply after a legacy command, retrying only probes.
+
+    Legacy proxies can discard a version probe read together with --listen
+    or -n. A transmit queue becoming empty does not prove recv has returned.
+    Retry the harmless probe, never the mutation, until an actual version
+    reply confirms that this connection has progressed. This acknowledges
+    listener registration, not rebind completion; await_live still requires
+    the native interface event. Preserve framing across partial reads and
+    ignore complete pre-rebind events on the listener.
+    """
+    deadline = time.monotonic() + 3
+    probe_at = 0
+    header = struct.calcsize('@N')
+    data, length = bytearray(), None
+    while time.monotonic() < deadline:
+        now = time.monotonic()
+        if now >= probe_at:
+            sock.sendall(b'--version\n\0')
+            probe_at = now + .1
+        if not select.select([sock], [], [], min(.05, max(0, deadline - now)))[0]:
+            continue
+        part = sock.recv((header if length is None else length) - len(data))
+        if not part:
+            raise Refused('dhcpcd closed its native control connection')
+        data.extend(part)
+        if length is None and len(data) == header:
+            length = struct.unpack('@N', data)[0]
+            if not 1 <= length <= 1048576:
+                raise Refused('dhcpcd returned an unsupported control response')
+            data.clear()
+        elif length is not None and len(data) == length:
+            try:
+                value = data.decode().rstrip('\0')
+            except UnicodeError as exc:
+                raise Refused('dhcpcd returned an unsupported control response') from exc
+            if value == expected:
+                return
+            if not all('=' in field for field in value.split('\0')):
+                raise Refused('the native network owner changed')
+            data.clear()
+            length = None
+    raise Refused('the native network service did not acknowledge its control request')
+
+
+def read_socket():
+    # 10.5 has one socket with native read/control group authorization.
+    return READ_SOCKET if Path(READ_SOCKET).is_socket() else SOCKET
+
+
+def protocol(sock):
+    sock.sendall(b'--version\n\0')
+    version = block(sock)
+    if not re.fullmatch(r'10\.(1|3|5)\.[0-9]+', version):
+        raise Refused('this dhcpcd control version is not supported yet')
+    return version
+
+
+def permission_result(sock):
+    if struct.unpack('@i', take(sock, struct.calcsize('@i')))[0] != 0:
+        raise Refused('the native network service denied permission')
+
+
 def query(command):
-    sock, pid = connect(READ_SOCKET)
+    sock, pid = connect(read_socket())
     with sock:
+        version = protocol(sock)
+        if command == '--version':
+            return pid, version
         sock.sendall(command.encode() + b'\0')
         if command == '--getinterfaces':
+            if version.startswith('10.5.'):
+                permission_result(sock)
             result = [dict(x.split('=', 1) for x in block(sock).split('\0')
                            if '=' in x) for _ in range(size(sock, 1024))]
         else:
@@ -85,10 +196,26 @@ def query(command):
     return pid, result
 
 
-def owner(device, expected=None):
+def require_mutation(version=None):
+    """Keep unsafe native control writers out of configuration transactions.
+
+    The 10.5 writer frees a failed socket before its callback frees it again.
+    Closing a subscriber (including caller SIGKILL) can terminate the daemon.
+    Keep read protocol support separate; a fixed native build needs explicit
+    interruption validation before this gate can admit it.
+    """
+    if version is None:
+        _, version = query('--version')
+    if not re.fullmatch(r'10\.(1|3)\.[0-9]+', version):
+        raise Refused('this dhcpcd build needs a verified control-socket safety update before settings can change', 'failed')
+
+
+def owner(device, expected=None, mutation=False):
     pid, version = query('--version')
-    if not re.fullmatch(r'10\.3\.[0-9]+', version):
+    if not re.fullmatch(r'10\.(1|3|5)\.[0-9]+', version):
         raise Refused('this dhcpcd control version is not supported yet')
+    if mutation:
+        require_mutation(version)
     config_pid, config = query('--getconfigfile')
     state_pid, rows = query('--getinterfaces')
     if (pid != config_pid or pid != state_pid or
@@ -169,30 +296,80 @@ def section(text, device):
 
 
 def render(old, device, settings):
-    kept = []
+    return render_edits(old, device, settings)[0]
+
+
+def render_edits(old, device, settings):
+    """Edit only public IPv4 directives; comments and native keys stay put.
+
+    The inverse contains only these validated public directives and offsets.
+    Native authentication tokens and even comments never enter a receipt.
+    """
+    wanted = dict.fromkeys(NATIVE)
+    if settings['ipv4.method'] == 'manual':
+        wanted.update(ip_address=settings['ipv4.addresses'], routers=settings['ipv4.gateway'])
+    if settings['ipv4.ignore-auto-dns'] == 'yes':
+        wanted['domain_name_servers'] = settings['ipv4.dns'].replace(',', ' ')
+    kept, edits, offset, seen = [], [], 0, set()
     for line in old.splitlines(keepends=True):
-        words = line.split('#', 1)[0].strip().split(None, 1)
+        public, marker, comment = line.partition('#')
+        words = public.strip().split(None, 1)
         if (len(words) == 2 and words[0] == 'static' and
                 words[1].partition('=')[0] in NATIVE):
-            continue
-        kept.append(line)
+            field = words[1].partition('=')[0]
+            seen.add(field)
+            indent = public[:len(public) - len(public.lstrip())]
+            value = wanted[field]
+            replacement = (indent if marker else '') if value is None else (
+                indent + 'static ' + field + '=' + value + (' ' if marker else '\n'))
+            if replacement != public:
+                edits.append(dict(offset=offset, before=public, after=replacement))
+            kept.append(replacement + marker + comment)
+        else:
+            kept.append(line)
+        offset += len(line)
+    appended = ''
     if not old:
-        kept.append('interface ' + device + '\n')
-    if kept and not kept[-1].endswith('\n'):
-        kept[-1] += '\n'
-    if settings['ipv4.method'] == 'manual':
-        kept.append('static ip_address=' + settings['ipv4.addresses'] + '\n')
-        kept.append('static routers=' + settings['ipv4.gateway'] + '\n')
-    if settings['ipv4.ignore-auto-dns'] == 'yes':
-        kept.append('static domain_name_servers=' +
-                    settings['ipv4.dns'].replace(',', ' ') + '\n')
-    return ''.join(kept)
+        appended = 'interface ' + device + '\n'
+    for field in ('ip_address', 'routers', 'domain_name_servers'):
+        if field not in seen and wanted[field] is not None:
+            appended += 'static ' + field + '=' + wanted[field] + '\n'
+    if appended:
+        if kept and not kept[-1].endswith('\n'):
+            appended = '\n' + appended
+        edits.append(dict(offset=len(old), before='', after=appended))
+        kept.append(appended)
+    return ''.join(kept), edits
 
 
-def replace_config(before, after, info):
+def invert_edits(edits):
+    result, shift = [], 0
+    for edit in edits:
+        result.append(dict(offset=edit['offset'] + shift, before=edit['after'], after=edit['before']))
+        shift += len(edit['after']) - len(edit['before'])
+    return result
+
+
+def apply_edits(text, edits):
+    result, end = [], 0
+    for edit in edits:
+        offset, before, after = edit['offset'], edit['before'], edit['after']
+        if not isinstance(offset, int) or not end <= offset <= len(text) or text[offset:offset + len(before)] != before:
+            raise Refused('native network fields changed since this receipt')
+        result.extend((text[end:offset], after))
+        end = offset + len(before)
+    return ''.join([*result, text[end:]])
+
+
+def config_identity(info):
+    return (info.st_dev, info.st_ino, info.st_ctime_ns, info.st_mtime_ns,
+            info.st_uid, info.st_gid, info.st_mode, info.st_nlink, info.st_size)
+
+
+def replace_config(before, after, info, guard=lambda: None):
     # Never follow a replacement link or silently overwrite a later native edit.
     current, now = read_config()
-    if current != before or (now.st_ino, now.st_dev) != (info.st_ino, info.st_dev):
+    if current != before or config_identity(now) != config_identity(info):
         raise Refused('native network settings changed during apply')
     fd, name = tempfile.mkstemp(prefix='.spark-network-', dir=CONFIG.parent)
     try:
@@ -203,31 +380,56 @@ def replace_config(before, after, info):
             stream.flush()
             os.fsync(stream.fileno())
         current, now = read_config()
-        if current != before or (now.st_ino, now.st_dev) != (info.st_ino, info.st_dev):
+        if current != before or config_identity(now) != config_identity(info):
+            raise Refused('native network settings changed during apply')
+        guard()
+        current, now = read_config()
+        if current != before or config_identity(now) != config_identity(info):
             raise Refused('native network settings changed during apply')
         os.replace(name, CONFIG)
+        directory = os.open(CONFIG.parent, os.O_RDONLY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
     finally:
         Path(name).unlink(missing_ok=True)
 
 
-def rebind(device, pid):
-    owner(device, pid)
-    listener, server = connect(READ_SOCKET)
+def rebind(device, pid, target, selected, authorized=lambda: None):
+    owner(device, pid, mutation=True)
+    server, version = query('--version')
+    if server != pid:
+        raise Refused('the native network owner changed')
+    require_mutation(version)
+    listener, server = connect(read_socket())
     try:
         if server != pid:
             raise Refused('the native network owner changed')
-        listener.sendall(b'--listen\n\0--version\n\0')
-        if not block(listener).startswith('10.3.'):
-            raise Refused('the native network owner changed')
+        # In 10.5 the first command decides whether a socket can listen.
+        # A version query here makes it command-only and silently loses events.
+        listener.sendall(b'--listen\n\0')
+        if version.startswith('10.5.'):
+            permission_result(listener)
+        else:
+            legacy_barrier(listener, version)
         sock, server = connect(SOCKET)
         with sock:
             if server != pid:
                 raise Refused('the native network owner changed')
-            # The CLI can start a daemon. Address only the existing owner.
-            sock.sendall(b'dhcpcd\0-n\0' + device.encode() + b'\n\0'
-                         b'--version\n\0')
-            if not block(sock).startswith('10.3.'):
+            if protocol(sock) != version:
                 raise Refused('the native network owner changed')
+            # The CLI can start a daemon. Address only the existing owner.
+            authorized()
+            revalidate_interface(device, target)
+            revalidate_selection(device, pid, selected)
+            sock.sendall(b'dhcpcd\0-n\0' + device.encode() + b'\n\0')
+            if version.startswith('10.5.'):
+                permission_result(sock)
+                if protocol(sock) != version:
+                    raise Refused('the native network owner changed')
+            else:
+                legacy_barrier(sock, version)
         return listener
     except Exception:
         listener.close()
@@ -282,11 +484,16 @@ def write_record(token, record):
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(name, STATE / (token + '.json'))
+        directory = os.open(STATE, os.O_RDONLY)
+        try:
+            os.fsync(directory)
+        finally:
+            os.close(directory)
     finally:
         Path(name).unlink(missing_ok=True)
 
 
-def restore_config(before, after):
+def restore_config(before, after, guard=lambda: None):
     """Put the prior bytes back while the file is still this apply's write.
 
     dhcpcd is not asked: it may be gone. A later edit stays.
@@ -294,7 +501,7 @@ def restore_config(before, after):
     try:
         current, info = read_config()
         if current == after:
-            replace_config(after, before, info)
+            replace_config(after, before, info, guard)
             return
     except OSError as disk:
         raise Refused('apply failed; prior native network settings could not be restored') from disk
@@ -303,38 +510,67 @@ def restore_config(before, after):
     raise Refused('native network settings changed; inspect them before recovery')
 
 
-def transaction(device, before, after, old, new, settings, pid, uid):
+def transaction(device, before, after, old, new, settings, pid, uid, target=None, selected=None, edits=None, token=None, authorized=lambda: None):
+    authorized()
+    owner(device, pid, mutation=True)
+    target = interface_identity(device) if target is None else target
+    selected = selection_identity(device, pid) if selected is None else selected
+    revalidate_interface(device, target)
     if before == after:
         return {'receipt': 'network settings already match'}
-    token = hashlib.sha256(os.urandom(32)).hexdigest()
-    record = dict(device=device, uid=uid, before=old, after=new,
-                  expected=digest(after), ready=False)
+    token = token or hashlib.sha256(os.urandom(32)).hexdigest()
+    if not re.fullmatch('[0-9a-f]{64}', token):
+        raise Refused('invalid native recovery receipt')
+    if edits is None:
+        rendered, edits = render_edits(old, device, settings)
+        if rendered != new:
+            raise Refused('native network recovery fields do not match the change')
+    record = dict(device=device, target=target, uid=uid, edits=edits,
+                  previous=digest(before), expected=digest(after), ready=False)
     write_record(token, record)
     current, info = read_config()
     if current != before:
         raise Refused('native network settings changed during apply')
-    owner(device, pid)
-    replace_config(before, after, info)
+    owner(device, pid, mutation=True)
+    revalidate_interface(device, target)
+    revalidate_selection(device, pid, selected)
+    def apply_guard():
+        authorized()
+        revalidate_selection(device, pid, selected)
+    def recovery_guard():
+        authorized()
+        revalidate_interface(device, target)
+    replace_config(before, after, info, apply_guard)
     try:
-        listener = rebind(device, pid)
+        revalidate_interface(device, target)
+        listener = rebind(device, pid, target, selected, authorized)
         await_live(device, pid, settings, after, listener)
+        revalidate_interface(device, target)
     except (OSError, Refused) as exc:
         # The record keeps how far recovery got: restored is the file,
         # live is dhcpcd confirming it.
         record.update(restored=False, live=False)
         try:
-            restore_config(before, after)
+            revalidate_interface(device, target)
+            restore_config(before, after, recovery_guard)
             record['restored'] = True
             try:
                 # dhcpcd may have exited or restarted: take the owner again,
                 # with the checks of a first run.
                 pid, _ = owner(device)
-                listener = rebind(device, pid)
+                recovery_owner = selection_identity(device, pid)
+                revalidate_interface(device, target)
+                listener = rebind(device, pid, target, recovery_owner, authorized)
                 await_live(device, pid, section(before, device)[3], before, listener)
+                revalidate_interface(device, target)
             except (OSError, Refused) as recovery:
                 raise Refused('prior config restored; native connection recovery is not confirmed') from recovery
             record['live'] = True
             raise Refused('apply failed; prior native network settings restored and confirmed') from exc
+        except Refused as recovery:
+            if not record['live']:
+                recovery.status = 'unconfirmed'
+            raise
         finally:
             try:
                 write_record(token, record)
@@ -348,45 +584,80 @@ def transaction(device, before, after, old, new, settings, pid, uid):
     return {'receipt': receipt, 'undo': token}
 
 
-def run(action, device, values):
+def run(action, device, values, check=False, receipt=None, caller_uid=None, authorized=lambda: None):
     if action == 'show':
         device_name(device)
-        owner(device)
+        pid, _ = owner(device)
+        target = selection_identity(device, pid)
         text, _ = read_config()
+        owner(device, pid)
+        if selection_identity(device, pid) != target:
+            raise Refused('the native network owner changed; refresh its settings')
         return dict(device=device, profile='dhcpcd:' + device,
-                    settings=section(text, device)[3])
-    if os.geteuid() != 0:
+                    settings=section(text, device)[3], target=reference(device, target))
+    if os.geteuid() != 0 and (not check or action == 'restore'):
         raise Refused('native dhcpcd settings require administrator permission')
-    uid = int(os.environ.get('SUDO_UID', os.getuid()))
-    STATE.mkdir(mode=0o700, parents=True, exist_ok=True)
-    info = STATE.lstat()
-    if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o077:
-        raise Refused('the native network undo directory needs administrator review')
-    fd = os.open(STATE / 'lock', os.O_CREAT | os.O_NOFOLLOW | os.O_RDWR, 0o600)
-    with os.fdopen(fd, 'w') as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
+    authorized()
+    uid = int(os.environ.get('SUDO_UID', os.getuid())) if caller_uid is None else caller_uid
+    if type(uid) is not int or not 0 <= uid < 2**32:
+        raise Refused('the native authorization caller is invalid')
+    require_mutation()
+    if not check:
+        STATE.mkdir(mode=0o700, parents=True, exist_ok=True)
+    if not check or action == 'restore':
+        info = STATE.lstat()
+        if not stat.S_ISDIR(info.st_mode) or info.st_uid != 0 or info.st_mode & 0o077:
+            raise Refused('the native network undo directory needs administrator review')
+    lock = nullcontext() if check else os.fdopen(os.open(STATE / 'lock', os.O_CREAT | os.O_NOFOLLOW | os.O_RDWR, 0o600), 'w')
+    with lock as stream:
+        if not check:
+            fcntl.flock(stream, fcntl.LOCK_EX)
+        edits = None
+        if receipt is not None and (not re.fullmatch('[0-9a-f]{64}', receipt) or (STATE / (receipt + '.json')).exists()):
+            raise Refused('the native recovery receipt is invalid or already used')
         if action == 'restore':
             if values or not re.fullmatch('[0-9a-f]{64}', device):
                 raise Refused('choose a network undo receipt')
             try:
                 record = json.loads((STATE / (device + '.json')).read_text())
-                if not record['ready'] or record['uid'] != uid:
+                if record['uid'] != uid or 'edits' not in record or 'previous' not in record:
                     raise ValueError()
             except (OSError, ValueError, KeyError) as exc:
                 raise Refused('that native network undo receipt is not available') from exc
             device = device_name(record['device'])
+            target = record.get('target')
+            if not isinstance(target, dict):
+                raise Refused('this older receipt has no native device identity; inspect recovery in the native manager')
+            revalidate_interface(device, target)
             pid, _ = owner(device)
+            selected = selection_identity(device, pid)
             before, _ = read_config()
             prefix, old, suffix, _ = section(before, device)
-            if digest(before) != record['expected'] or old != record['after']:
+            if not record['ready'] and digest(before) == record['previous']:
+                revalidate_selection(device, pid, selected)
+                if check:
+                    return {}
+                listener = rebind(device, pid, target, selected, authorized)
+                await_live(device, pid, section(before, device)[3], before, listener)
+                revalidate_interface(device, target)
+                return {'receipt': 'previous native network settings confirmed on ' + device}
+            if digest(before) != record['expected']:
                 raise Refused('native network settings changed since this receipt; undo leaves them alone')
-            new = record['before']
+            edits = invert_edits(record['edits'])
+            new = apply_edits(old, edits)
             after = prefix + new + suffix
+            if digest(after) != record['previous']:
+                raise Refused('the native recovery receipt does not match this configuration')
             settings = section(after, device)[3]
         else:
-            device_name(device)
+            selection = device
+            device = selected_device(selection)
             update = changes(action, values)
             pid, _ = owner(device)
+            selected = selection_identity(device, pid)
+            if reference(device, selected) != selection:
+                raise Refused('the selected native connection changed; refresh its settings')
+            target = selected['device']
             before, _ = read_config()
             prefix, old, suffix, previous = section(before, device)
             settings = {**previous, **update}
@@ -398,14 +669,25 @@ def run(action, device, values):
             if not old and prefix and not prefix.endswith('\n'):
                 raise Refused('finish the last native config line before editing')
             after = prefix + new + suffix
-        return transaction(device, before, after, old, new, settings, pid, uid)
+        revalidate_selection(device, pid, selected)
+        return {} if check else transaction(device, before, after, old, new, settings, pid, uid, target, selected, edits, receipt, authorized)
 
 
 if __name__ == '__main__':
     try:
+        check = sys.argv[1:2] == ['--check']
+        if check:
+            del sys.argv[1]
+        receipt = None
+        if sys.argv[1:2] == ['--receipt']:
+            if len(sys.argv) < 3:
+                raise Refused('native recovery receipt is missing')
+            receipt = sys.argv[2]
+            del sys.argv[1:3]
         if len(sys.argv) < 3:
             raise Refused('network settings need an action and interface')
-        print(json.dumps(run(sys.argv[1], sys.argv[2], sys.argv[3:])))
+        print(json.dumps(run(sys.argv[1], sys.argv[2], sys.argv[3:], check, receipt)))
     except (Refused, OSError, ValueError) as error:
+        print(json.dumps({'status': getattr(error, 'status', 'unconfirmed')}))
         print(str(error), file=sys.stderr)
         sys.exit(1)

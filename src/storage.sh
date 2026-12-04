@@ -1,24 +1,20 @@
 # shellcheck extended-analysis=false
 # --- the storage
 # sets: STORAGE_RULE STORAGE_SEEN
-# reads: BAR_SYS REPO ROOT STATE_DIR TAB TMP US
+# reads: BAR_SYS REPO ROOT STATE_DIR TAB TMP
 STORAGE_SEEN=$STATE_DIR/storage.seen   # a new drive is said once
 STORAGE_RULE=etc/polkit-1/rules.d/50-spark-shell-storage.rules
 storage_list() { read_once storage.list storage_list_now; }   # -> "drive NAME DEV SIZE" and "fs NAME DEV SIZE MOUNT DRIVE FSTYPE" lines, by US
 storage_list_now() {
     command -v lsblk >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || return 0
-    lsblk -J -b -o NAME,PATH,TYPE,RM,HOTPLUG,SIZE,MODEL,VENDOR,LABEL,FSTYPE,MOUNTPOINT 2>/dev/null | jq -r --arg media "${SPARK_SHELL_MEDIA:-/nowhere/}" '
-        def yes: . == true or . == "1" or . == 1;
-        def system: [.. | objects | .mountpoint? // empty | select(. != "" and ((startswith("/run/media/") or startswith("/media/") or startswith($media)) | not))] | length > 0;
-        .blockdevices[]? | select(.type == "disk" and ((.rm | yes) or (.hotplug | yes)) and (system | not))
-        | . as $d | ([(.vendor // ""), (.model // "")] | map(gsub("^\\s+|\\s+$"; "")) | map(select(. != "")) | join(" ")) as $m
-        | ["drive", (if $m == "" then "drive" else $m end), .path, (.size | tostring)],
-          ([$d] + ($d.children // []) | .[] | select((.fstype // "") != "") | ["fs", (.label // ""), .path, (.size | tostring), (.mountpoint // ""), "", .fstype])
-        | @tsv' 2>/dev/null | scrub_text | awk -F '\t' -v OFS='\037' '
-        function hs(n) { if (n < 1024) return sprintf("%d B", n); if (n < 1048576) return sprintf("%d KB", n / 1024); if (n < 1073741824) return sprintf("%.1f MB", n / 1048576); return sprintf("%.1f GB", n / 1073741824) }   # files_size, so a name and its size column agree
-        { gsub(/\|/, "/", $2) }   # a name is a column of a row, where | parts the extras
-        $1 == "drive" { n = $2; if (dn[$2]++) n = n " " dn[$2]; $2 = n; cur = n; print; next }
-        { n = $2; if (n == "") n = cur " " hs($4); if (fn[n]++) n = n " " fn[n]; $2 = n; $6 = cur; print }'
+    python3 "$REPO/lib/storage.py" list > "$TMP/storage.native" || return 1
+    jq -r '
+        . as $all | .[] | select(.removable) | . as $v
+        | ($all[] | select(.id == $v.drive)) as $d
+        | ($d.label + " (" + ($d.path | split("/") | last) + ")") as $group
+        | (if .kind == "drive" then ["drive", $group, .path, (.size | tostring), "", "", "", .id, .drive] else empty end),
+          (if .filesystem != "" then ["fs", .label, .path, (.size | tostring), (.mounts[0] // ""), $group, .filesystem, .id, .drive] else empty end)
+        | map(gsub("[\u0000-\u001f\u007f|]"; " ")) | join("\u001f")' "$TMP/storage.native"
 }
 udisks_here() { [ -z "${SPARK_SHELL_NO_UDISKS:-}" ] && command -v udisksctl >/dev/null 2>&1; }   # SPARK_SHELL_NO_UDISKS: for the tests
 storage_free() { df -Pk "$1" 2>/dev/null | awk 'NR == 2 { printf "%s", $4 }'; }   # storage_free MOUNT -> KB free
@@ -29,33 +25,18 @@ storage_here_now() {
     read -r _st _sf < "$TMP/df.here" 2>/dev/null && [ -n "${_sf:-}" ] || return 0
     printf '%s, %s free\n' "$(storage_kb "$_st")" "$(storage_kb "$_sf")"
 }
-storage_said() { sed 's/.*: //' | grep -v '^$' | tail -1 | scrub_text; }   # udisksctl's error -> its last clause
-storage_find() { awk -F '\037' -v k="$1" -v n="$(panel_lower "$2")" '$1 == k && tolower($2) == n { print; exit }' "$TMP/storage.l"; }   # storage_find drive|fs NAME -> its line
-storage_act() {   # storage_act mount|unmount|open|eject NAME -> one line
+storage_find() { TARGET=$2 awk -F '\037' -v k="$1" '$1 == k && $8 == ENVIRON["TARGET"] { print }' "$TMP/storage.l"; }   # only an exact native selection, never a label
+storage_act() {   # storage_act mount|unmount|open|eject ID -> verified native result
     udisks_here || { echo "udisksctl is not installed (spark-shell on desktop)"; return 1; }
-    storage_list > "$TMP/storage.l"
-    if [ "$1" = eject ]; then _sl=$(storage_find drive "$2"); else _sl=$(storage_find fs "$2"); fi
-    [ -n "$_sl" ] || { echo "no drive named $2 is plugged in"; return 1; }
-    _sd=$(printf '%s\n' "$_sl" | cut -d "$US" -f3); _sm=$(printf '%s\n' "$_sl" | cut -d "$US" -f5)
-    case $1 in
-        mount|open) if [ -z "$_sm" ]; then
-                [ "$(printf '%s\n' "$_sl" | cut -d "$US" -f7)" != crypto_LUKS ] || { echo "$2 is encrypted: udisksctl unlock -b $_sd opens it"; return 1; }
-                _so=$(udisksctl mount -b "$_sd" --no-user-interaction 2>&1) || { echo "could not mount $2: $(printf '%s\n' "$_so" | storage_said)"; return 1; }
-                _sm=$(printf '%s\n' "$_so" | sed -n 's/^Mounted [^ ]* at \(.*\)$/\1/p' | sed 's/\.$//' | head -1)
-                [ "$1" = open ] || { echo "$2 mounted at $_sm"; return 0; }
-            elif [ "$1" = mount ]; then echo "$2 is mounted at $_sm"; return 0; fi
-            storage_open "$_sm" "$2" ;;
-        unmount) [ -n "$_sm" ] || { echo "$2 is not mounted"; return 0; }
-            _so=$(udisksctl unmount -b "$_sd" --no-user-interaction 2>&1) || { echo "could not unmount $2: $(printf '%s\n' "$_so" | storage_said)"; return 1; }
-            echo "$2 unmounted" ;;
-        eject) _sn=$(printf '%s\n' "$_sl" | cut -d "$US" -f2)
-            awk -F '\037' -v d="$_sn" '$1 == "fs" && $6 == d && $5 != "" { print $3 "\t" $2 }' "$TMP/storage.l" | while IFS="$TAB" read -r _fd _fn; do
-                udisksctl unmount -b "$_fd" --no-user-interaction > "$TMP/storage.out" 2>&1 || { echo "could not unmount $_fn: $(storage_said < "$TMP/storage.out")"; exit 1; }
-            done || return 1   # the subshell's exit: one held on
-            if udisksctl power-off -b "$_sd" --no-user-interaction > "$TMP/storage.out" 2>&1; then echo "$2 can be taken out"
-            else echo "$2 is unmounted and can be taken out"; fi ;;   # a reader cannot power off
-        *) echo "$1 is not something storage does"; return 1 ;;
-    esac
+    _sr=0
+    python3 "$REPO/lib/storage.py" "$1" "$2" > "$TMP/storage.result" || _sr=$?
+    jq -r '.status // "unconfirmed"' "$TMP/storage.result" > "$TMP/action.status"
+    if [ "$_sr" != 0 ]; then jq -r '.receipt // "the storage operation could not be confirmed"' "$TMP/storage.result"; return 1; fi
+    if [ "$1" = open ]; then
+        _sm=$(jq -r '.mount // empty' "$TMP/storage.result")
+        [ -n "$_sm" ] || { echo 'the mount point could not be confirmed'; return 1; }
+        storage_open "$_sm" 'the selected volume'
+    else jq -r .receipt "$TMP/storage.result"; fi
 }
 storage_open() {   # storage_open DIR NAME -> a file manager or terminal
     wm_up || { echo "$2 is at $1"; return 0; }
@@ -93,7 +74,13 @@ storage_rule() { render_sed "s|@USER@|$(esc "$(id -un)")|g" "$REPO/template/etc/
 storage_apply() {   # on desktop's storage row: the polkit rule
     [ "$(init_shape)" = runit ] || return 0
     storage_rule > "$TMP/storage.rules"; _rs=$(cksum < "$TMP/storage.rules")
-    if [ "$(cat "$STATE_DIR/storage.polkit" 2>/dev/null)" = "$_rs" ]; then ok storage "you mount and eject drives (/$STORAGE_RULE)"; return 0; fi
+    _recorded=$(cat "$STATE_DIR/storage.polkit" 2>/dev/null) || _recorded=''
+    if [ -e "$ROOT/$STORAGE_RULE" ] || [ -L "$ROOT/$STORAGE_RULE" ]; then
+        if [ -L "$ROOT/$STORAGE_RULE" ] || [ -z "$_recorded" ] || [ "$(cksum < "$ROOT/$STORAGE_RULE" 2>/dev/null)" != "$_recorded" ]; then
+            row todo storage "the native storage policy changed; it is preserved (/$STORAGE_RULE)"; return 0
+        fi
+        if [ "$_recorded" = "$_rs" ]; then ok storage "you mount and eject drives (/$STORAGE_RULE)"; return 0; fi
+    fi
     need storage "let $(id -un) mount and eject USB drives: /$STORAGE_RULE (polkit, sudo)" && seat_root on "the drives" || return 0
     if root_try "$TMP/storage.rules" "$ROOT/$STORAGE_RULE" 0644; then   # it makes the folder too
         mkdir_private "$STATE_DIR"; printf '%s\n' "$_rs" > "$STATE_DIR/storage.polkit"
@@ -102,6 +89,10 @@ storage_apply() {   # on desktop's storage row: the polkit rule
 }
 storage_off() {   # by the record only
     [ -e "$STATE_DIR/storage.polkit" ] || return 0
+    if [ ! -e "$ROOT/$STORAGE_RULE" ] && [ ! -L "$ROOT/$STORAGE_RULE" ]; then rm -f "$STATE_DIR/storage.polkit"; return 0; fi
+    if [ -L "$ROOT/$STORAGE_RULE" ] || [ "$(cksum < "$ROOT/$STORAGE_RULE" 2>/dev/null)" != "$(cat "$STATE_DIR/storage.polkit")" ]; then
+        row todo storage "the native storage policy changed; it is preserved (/$STORAGE_RULE)"; return 0
+    fi
     need storage "the polkit rule for your drives removed, as spark-shell wrote it (sudo)" || return 0
     seat_root off "the drives" || return 0
     if root_do rm -f "$ROOT/$STORAGE_RULE"; then rm -f "$STATE_DIR/storage.polkit"; row ok storage "the polkit rule for your drives is gone"

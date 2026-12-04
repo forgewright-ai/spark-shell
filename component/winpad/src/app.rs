@@ -34,7 +34,7 @@ use wayland_client::protocol::wl_pointer::WlPointer;
 use wayland_client::protocol::wl_seat::WlSeat;
 use wayland_client::protocol::wl_shm;
 use wayland_client::protocol::wl_surface::WlSurface;
-use wayland_client::{Connection, QueueHandle, WEnum};
+use wayland_client::{Connection, Proxy, QueueHandle, WEnum};
 
 mod buttons;
 mod order;
@@ -310,6 +310,8 @@ pub struct App {
     sel: usize,
     pointer: Option<Ptr>,
     keyboard: Option<WlKeyboard>,
+    keyboard_seat: Option<WlSeat>,
+    keyboard_surface: Option<WlSurface>,
     /// The keymap the compositor sent, read with libxkbcommon.
     kb: Keyboard,
     hover: Option<(usize, usize)>,
@@ -419,6 +421,8 @@ impl App {
             sel: 0,
             pointer: None,
             keyboard: None,
+            keyboard_seat: None,
+            keyboard_surface: None,
             kb: Keyboard::new(),
             hover: None,
             press: None,
@@ -674,6 +678,7 @@ impl App {
         }
         self.dirty = true;
         self.refit();
+        self.write_state();
     }
 
     /// A window event from sway: the focus order follows it, and the tree is read again.
@@ -948,6 +953,9 @@ impl App {
         if buffer.attach_to(&surface).is_ok() {
             surface.damage_buffer(0, 0, 1, 1);
             l.commit();
+        } else {
+            self.outs[oi].keyer = None;
+            self.write_state();
         }
     }
 
@@ -1110,9 +1118,32 @@ impl App {
         }
     }
 
-    /// The state file: the hidden state and the count for the bar, the edge on each screen, the keyboard while the pad
-    /// has it (its screen, the window its picked entry stands for, the edge there) and the last order carried out, for
-    /// the window keys; written when it changes. The bar is told to draw again when the first two do.
+    /// Intent is recorded before the compositor maps the keyer. Only its keyboard enter
+    /// acknowledges ownership; a replacement surface must receive an enter of its own.
+    fn keyboard_ready(&self) -> bool {
+        self.keyboard.is_some()
+            && self
+                .keys_out()
+                .and_then(|oi| self.outs[oi].keyer.as_ref())
+                .is_some_and(|keyer| self.keyboard_surface.as_ref() == Some(keyer.wl_surface()))
+    }
+
+    fn drop_keyboard(&mut self, seat: &WlSeat) {
+        if self.keyboard_seat.as_ref() != Some(seat) {
+            return;
+        }
+        self.keyboard_seat = None;
+        self.keyboard_surface = None;
+        if let Some(keyboard) = self.keyboard.take() {
+            if keyboard.version() >= 3 {
+                keyboard.release();
+            }
+        }
+        self.write_state();
+    }
+
+    /// The state file records visibility, window count, edges, keyboard intent and native
+    /// acknowledgement, and the last order carried out. Only count or visibility refresh the bar.
     pub fn write_state(&mut self) {
         let now = (self.hidden && self.keys.is_none(), self.wins.len());
         let mut text = format!("hidden {}\ncount {}\n", u8::from(now.0), now.1);
@@ -1125,6 +1156,7 @@ impl App {
             }
             _ => text.push_str("keys -\n"),
         }
+        text.push_str(&format!("keyboard {}\n", u8::from(self.keyboard_ready())));
         if let Some(t) = &self.done {
             text.push_str(&format!("done {t}\n"));
         }
@@ -2031,6 +2063,8 @@ impl App {
             o.keyer = None;
             o.deco = None;
         }
+        self.keyboard_surface = None;
+        self.write_state();
         if owed {
             let _ = self.conn.roundtrip();
             spawn(&self.cfg.spark_shell, &["desktop", "window", "refit"]);
@@ -2118,6 +2152,7 @@ impl LayerShellHandler for App {
                 o.deco = None;
             }
         }
+        self.write_state();
     }
 
     fn configure(&mut self, _: &Connection, _: &QueueHandle<Self>, layer: &LayerSurface, configure: LayerSurfaceConfigure, _: u32) {
@@ -2261,6 +2296,7 @@ impl OutputHandler for App {
         if self.keys.as_ref().is_some_and(|k| !self.outs.iter().any(|o| o.name == k.out)) {
             self.keys_off();
         }
+        self.write_state();
         self.refit();
     }
 }
@@ -2287,23 +2323,24 @@ impl SeatHandler for App {
             }
         }
         if capability == Capability::Keyboard && self.keyboard.is_none() {
+            self.keyboard_seat = Some(seat.clone());
+            self.keyboard_surface = None;
             self.keyboard = Some(seat.get_keyboard(qh, KeyData));
+            self.write_state();
         }
     }
 
-    fn remove_capability(&mut self, _: &Connection, _: &QueueHandle<Self>, _: WlSeat, capability: Capability) {
+    fn remove_capability(&mut self, _: &Connection, _: &QueueHandle<Self>, seat: WlSeat, capability: Capability) {
         match capability {
             Capability::Pointer => self.pointer = None,
-            Capability::Keyboard => {
-                if let Some(k) = self.keyboard.take() {
-                    k.release();
-                }
-            }
+            Capability::Keyboard => self.drop_keyboard(&seat),
             _ => {}
         }
     }
 
-    fn remove_seat(&mut self, _: &Connection, _: &QueueHandle<Self>, _: WlSeat) {}
+    fn remove_seat(&mut self, _: &Connection, _: &QueueHandle<Self>, seat: WlSeat) {
+        self.drop_keyboard(&seat);
+    }
 }
 
 impl PointerHandler for App {
@@ -2371,8 +2408,21 @@ impl Dispatch2<WlCallback, App> for Synced {
 struct KeyData;
 
 impl Dispatch2<WlKeyboard, App> for KeyData {
-    fn event(&self, app: &mut App, _: &WlKeyboard, event: wl_keyboard::Event, _: &Connection, _: &QueueHandle<App>) {
+    fn event(&self, app: &mut App, keyboard: &WlKeyboard, event: wl_keyboard::Event, _: &Connection, _: &QueueHandle<App>) {
+        if app.keyboard.as_ref() != Some(keyboard) {
+            return;
+        }
         match event {
+            wl_keyboard::Event::Enter { surface, .. } => {
+                app.keyboard_surface = Some(surface);
+                app.write_state();
+            }
+            wl_keyboard::Event::Leave { surface, .. } => {
+                if app.keyboard_surface.as_ref() == Some(&surface) {
+                    app.keyboard_surface = None;
+                    app.write_state();
+                }
+            }
             wl_keyboard::Event::Keymap { fd, size, .. } => app.kb.keymap(fd, size),
             wl_keyboard::Event::Modifiers {
                 mods_depressed,
@@ -2385,7 +2435,7 @@ impl Dispatch2<WlKeyboard, App> for KeyData {
                 key,
                 state: WEnum::Value(KeyState::Pressed),
                 ..
-            } => app.key(key),
+            } if app.keyboard_ready() => app.key(key),
             _ => {}
         }
     }

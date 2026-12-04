@@ -614,6 +614,7 @@ fn a_color_asked_for_anywhere_is_picked_on_the_strips() {
     assert_eq!(app.view, View::Home);
     let call = spark_dialog::model::rows(&page(COLORS).to_string()).unwrap().rows[3].tool.clone().unwrap();
     app.run(spark_dialog::app::Step {
+        contract: None,
         prov: 0,
         call,
         who: spark_dialog::app::Who::Person,

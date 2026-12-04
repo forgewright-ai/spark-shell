@@ -487,9 +487,11 @@ def round_in(palette, binary, evidence):
             x, y, w, h = area()
             return y + h
 
-        def pad_keys():   # the window whose entry has the keyboard, as the pad's state file says it; None while it has none
+        def pad_keys(ready=False):   # intent and native acknowledgement from the same atomic snapshot
             path = runtime / "spark-shell-winpad.state"
             lines = path.read_text().splitlines() if path.exists() else []
+            if ready and "keyboard 1" not in lines:
+                return None
             words = next((line.split() for line in lines if line.startswith("keys ")), [])
             return int(words[2]) if len(words) == 4 else None
 
@@ -579,7 +581,7 @@ def round_in(palette, binary, evidence):
         ok(workspace_of(na["id"])["name"] == "__i3_scratch", "Super+m puts the tiled window on the pad", said)
         ok(any(m.startswith("_spark-shell.min.tiled.") for m in marks), "its mark says it left the tiling", marks)
         wait_for(pad_pid, "spark-winpad started by the minimize")
-        ok(settle(lambda: pad_keys() == na["id"]), "the pad a key started has the keyboard, the minimized window's entry picked (v0.175)", pad_keys())
+        ok(settle(lambda: pad_keys(ready=True) == na["id"]), "the pad a key started has the keyboard, the minimized window's entry picked (v0.175)", pad_keys())
         release()
         given = dict(line.split("=", 1) for line in wait_for(lambda: handed.exists() and handed.read_text(), "the pad's environment").splitlines() if "=" in line)
         gap = int(given.get("WINPAD_GAP") or 8)

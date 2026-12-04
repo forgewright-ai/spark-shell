@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Pairing response policy and the private reply socket, without a radio."""
 import importlib.util
+import copy
 import json
 import os
 import queue
 import shutil
+import signal
 import subprocess
 from pathlib import Path
 import socket
@@ -20,6 +22,81 @@ REPO = Path(__file__).resolve().parents[1]
 spec = importlib.util.spec_from_file_location("bluetooth", REPO / "lib/bluetooth.py")
 agent = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(agent)
+sys.path.insert(0, str(REPO / "test"))
+import provider_acceptance
+from display_test import Provider
+
+
+class NativeDevices(unittest.TestCase):
+    def setUp(self):
+        self.native = agent.Devices.__new__(agent.Devices)
+        self.native.owner = ":1.7"
+        self.native.bus_id = "a" * 32
+        self.native.bus = SimpleNamespace(get_name_owner=lambda _: self.native.owner)
+        self.native.dbus = SimpleNamespace(ObjectPath=str, Boolean=bool)
+        self.objects = {}
+        for index in range(2):
+            adapter = "/org/bluez/hci" + str(index)
+            self.objects[adapter] = {"org.bluez.Adapter1": {"Address": "00:11:22:33:44:0" + str(index), "Alias": "Adapter", "Powered": True}}
+            self.objects[adapter + "/dev_00_11_22_33_44_55"] = {"org.bluez.Device1": {
+                "Address": "00:11:22:33:44:55", "AddressType": "public", "Adapter": adapter,
+                "Alias": "Speaker", "Paired": True, "Trusted": True, "Connected": False}}
+        self.calls, self.unreadable, self.noop, self.denied = [], False, False, False
+        self.native.call = self.call
+
+    def call(self, path, interface, method, *args):
+        if method == "GetManagedObjects":
+            if self.unreadable:
+                raise agent.DeviceFailure("readback failed", "unconfirmed")
+            return copy.deepcopy(self.objects)
+        self.calls.append((path, interface, method, args))
+        if self.denied:
+            raise agent.DeviceFailure("permission denied")
+        if self.noop:
+            return
+        if method == "RemoveDevice":
+            del self.objects[str(args[0])]
+        elif method == "Set":
+            self.objects[path][args[0]][args[1]] = args[2]
+        else:
+            self.objects[path]["org.bluez.Device1"]["Connected"] = method == "Connect"
+
+    def test_labels_and_unscoped_addresses_cannot_mutate_devices(self):
+        for target in ("Speaker", "speaker", "00:11:22:33:44:55"):
+            with self.assertRaises(agent.DeviceFailure):
+                self.native.act("remove", target)
+        self.assertEqual(self.calls, [])
+
+    def test_adapter_replacement_and_service_restart_invalidate_selections(self):
+        target = self.native.snapshot()["devices"][0]["id"]
+        self.objects["/org/bluez/hci0"]["org.bluez.Adapter1"]["Address"] = "00:11:22:33:44:99"
+        with self.assertRaises(agent.DeviceFailure):
+            self.native.act("remove", target)
+        target = self.native.snapshot()["devices"][0]["id"]
+        self.native.owner = ":1.8"
+        with self.assertRaises(agent.DeviceFailure):
+            self.native.act("connect", target)
+        self.assertEqual(self.calls, [])
+
+    def test_discovery_from_a_restarted_daemon_is_refused(self):
+        self.native.bus = SimpleNamespace(get_name_owner=lambda _: ":1.8")
+        with self.assertRaisesRegex(agent.DeviceFailure, "Bluetooth restarted"):
+            self.native.snapshot()
+
+    def test_disappearing_target_does_not_select_its_twin(self):
+        first, second = self.native.snapshot()["devices"]
+        del self.objects[second["path"]]
+        with self.assertRaises(agent.DeviceFailure):
+            self.native.act("remove", second["id"])
+        self.assertIn(first["path"], self.objects)
+        self.assertEqual(self.calls, [])
+
+    def test_pairing_reports_partial_when_connection_is_denied(self):
+        target = self.native.snapshot()["devices"][1]
+        self.denied = True
+        with patch.object(agent, "pair", return_value=target), self.assertRaises(agent.DeviceFailure) as error:
+            self.native.act("pair", target["id"])
+        self.assertEqual(error.exception.status, "partial")
 
 
 class Pairing(unittest.TestCase):
@@ -162,6 +239,116 @@ class NativeAgent(unittest.TestCase):
         self.assertEqual(len(state["questions"]), 3)
 
 
+class PairingIdentity(unittest.TestCase):
+    """Exercise the real Pair boundary with a disposable BlueZ transport."""
+    call = NativeDevices.call
+
+    def setUp(self):
+        NativeDevices.setUp(self)
+        self.events = []
+        self.on_pair = lambda: None
+        dbus = ModuleType("dbus")
+        service = ModuleType("dbus.service")
+        mainloop = ModuleType("dbus.mainloop")
+        glib = ModuleType("dbus.mainloop.glib")
+        gi = ModuleType("gi")
+        repository = ModuleType("gi.repository")
+        fixture = self
+        class Object:
+            def __init__(self, *args):
+                pass
+        class Interface:
+            def __init__(self, path):
+                self.path = path
+            def GetId(self, **kwargs):
+                return fixture.native.bus_id
+            def GetManagedObjects(self):
+                return copy.deepcopy(fixture.objects)
+            def RegisterAgent(self, *args):
+                fixture.events.append("register")
+            def UnregisterAgent(self, *args):
+                fixture.events.append("unregister")
+            def Pair(self, reply_handler, error_handler, **kwargs):
+                fixture.events.append("pair")
+                fixture.done = reply_handler
+            def CancelPairing(self, **kwargs):
+                fixture.events.append("cancel")
+            def Get(self, interface, prop):
+                return fixture.objects[self.path][interface][prop]
+            def get_dbus_method(self, method, interface):
+                return lambda *args, **kwargs: fixture.call(self.path, interface, method, *args)
+        class Loop:
+            def run(self):
+                fixture.on_pair()
+                fixture.done()
+            def quit(self):
+                pass
+        dbus.service, dbus.DBusException = service, Exception
+        dbus.UInt32, dbus.ObjectPath, dbus.Boolean = int, str, bool
+        dbus.SystemBus = lambda: SimpleNamespace(get_object=lambda destination, path, **kwargs: Interface(path),
+                                                 get_name_owner=lambda _: fixture.native.owner)
+        dbus.Interface = lambda obj, interface: obj
+        service.Object = Object
+        service.method = lambda *args, **kwargs: (lambda fn: fn)
+        glib.DBusGMainLoop = lambda **kwargs: None
+        repository.GLib = SimpleNamespace(MainLoop=Loop, timeout_add_seconds=lambda *args: None, timeout_add=lambda *args: None)
+        modules = {"dbus": dbus, "dbus.service": service, "dbus.mainloop": mainloop,
+                   "dbus.mainloop.glib": glib, "gi": gi, "gi.repository": repository}
+        mock = patch.dict(sys.modules, modules)
+        mock.start()
+        self.addCleanup(mock.stop)
+
+    def test_replacement_before_pair_never_receives_pair_or_trust(self):
+        for field, value in (("AddressType", "random"), ("Adapter", "/org/bluez/hci1")):
+            target = self.native.snapshot()["devices"][0]
+            old = self.objects[target["path"]]["org.bluez.Device1"][field]
+            self.objects[target["path"]]["org.bluez.Device1"][field] = value
+            with self.assertRaises(agent.Rejected):
+                agent.pair(target["address"], adapter=target["adapter_path"], owner=self.native.owner,
+                           expected=target, bus_id=self.native.bus_id)
+            self.objects[target["path"]]["org.bluez.Device1"][field] = old
+        self.assertEqual(self.events, [])
+        self.assertEqual(self.calls, [])
+
+    def test_bus_restart_with_same_owner_rejects_pair(self):
+        target = self.native.snapshot()["devices"][0]
+        old_bus = self.native.bus_id
+        self.native.bus_id = "b" * 32
+        with self.assertRaises(agent.Rejected):
+            agent.pair(target["address"], adapter=target["adapter_path"], owner=self.native.owner,
+                       expected=target, bus_id=old_bus)
+        self.assertEqual(self.events, [])
+
+    def test_a_restarted_daemon_never_receives_pair(self):
+        target = self.native.snapshot()["devices"][0]
+        old, self.native.owner = self.native.owner, ":1.8"
+        with self.assertRaisesRegex(agent.Rejected, "Bluetooth restarted"):
+            agent.pair(target["address"], adapter=target["adapter_path"], owner=old,
+                       expected=target, bus_id=self.native.bus_id)
+        self.assertEqual(self.events, [])
+
+    def test_adapter_replacement_after_pair_is_unconfirmed_without_trust(self):
+        target = self.native.snapshot()["devices"][0]
+        self.on_pair = lambda: self.objects[target["adapter_path"]]["org.bluez.Adapter1"].update(Address="00:11:22:33:44:99")
+        with self.assertRaises(agent.DeviceFailure) as error:
+            self.native.act("pair", target["id"])
+        self.assertEqual(error.exception.status, "unconfirmed")
+        self.assertEqual(self.calls, [])
+
+    def test_cancellation_during_identity_readback_stops_before_trust(self):
+        target = self.native.snapshot()["devices"][0]
+        call = self.call
+        def cancelled_readback(path, interface, method, *args):
+            if method == "GetManagedObjects":
+                os.kill(os.getpid(), signal.SIGTERM)
+            return call(path, interface, method, *args)
+        with patch.object(self, "call", cancelled_readback), self.assertRaises(agent.DeviceFailure) as error:
+            self.native.act("pair", target["id"])
+        self.assertEqual(error.exception.status, "partial")
+        self.assertIn("cancel", self.events)
+        self.assertEqual(self.calls, [])
+
+
 class ProviderPairing(unittest.TestCase):
     def test_mcp_question_reaches_the_native_tool_and_cancel_does_not_trust(self):
         for accept in (True, False, None):
@@ -180,12 +367,17 @@ class ProviderPairing(unittest.TestCase):
                     shutil.copy2(REPO / "lib" / helper, repo / "lib" / helper)
                 # A native-agent stand-in asks through the real socket bridge.
                 (repo / "lib/bluetooth.py").write_text(
-                    "import sys\nsys.path.insert(0, %r)\nimport bluetooth\n" % str(REPO / "lib") +
+                    "import sys,json,os\nfrom pathlib import Path\nsys.path.insert(0, %r)\nimport bluetooth\n" % str(REPO / "lib") +
                     "if '--reply' in sys.argv: sys.exit(bluetooth.main())\n"
+                    "log=Path(os.environ['HOME'])/'native.log'\n"
+                    "if sys.argv[1:3] == ['devices','list']:\n"
+                    " print(json.dumps({'adapters':[{'id':'bt-adapter:'+'2'*64,'name':'Adapter','address':'00:11:22:33:44:00','powered':True}], 'devices':[{'id':'bt:'+'1'*64,'adapter':'bt-adapter:'+'2'*64,'name':'Buds','address':'00:11:22:33:44:55','paired':log.exists(),'connected':log.exists()}]})); sys.exit(0)\n"
                     "b = bluetooth.Bridge(sys.argv[sys.argv.index('--bridge') + 1])\n"
                     "try: b.ask('pin', 'Enter the code from the chosen device')\n"
-                    "except bluetooth.Rejected: sys.exit(1)\n"
-                    "finally: b.close()\n")
+                    "except bluetooth.Rejected: print(json.dumps({'status':'cancelled','receipt':'pairing cancelled'})); sys.exit(1)\n"
+                    "finally: b.close()\n"
+                    "log.write_text('trust 00:11:22:33:44:55\\n')\n"
+                    "print(json.dumps({'status':'succeeded','receipt':'selected device paired and connected'}))\n")
                 home = root / "home"
                 config = home / ".config/spark-shell"
                 config.mkdir(parents=True)
@@ -228,7 +420,7 @@ esac""",
                     send({"id": 1, "method": "initialize", "params": {"protocolVersion":"2025-06-18", "clientInfo":{"name":"test","version":"0"}, "capabilities": {"experimental": {"spark-shell/pairing": True}}}})
                     self.assertEqual(messages.get(timeout=10)["id"], 1)
                     send({"method":"notifications/initialized"})
-                    send({"id": 2, "method": "tools/call", "params": {"name": "bt_pair", "arguments": {"name": "Buds"}}})
+                    send({"id": 2, "method": "tools/call", "params": {"name": "bt_pair", "arguments": {"name": "bt:" + "1" * 64}}})
                     question = messages.get(timeout=10)
                     self.assertEqual(question.get("method"), "spark-shell/pairing", question)
                     if accept is None:
@@ -253,6 +445,8 @@ esac""",
                         proc.stdin.close()
                     self.assertEqual(proc.wait(timeout=10), 0)
                 finally:
+                    if not proc.stdin.closed:
+                        proc.stdin.close()
                     if proc.poll() is None:
                         proc.kill()
                         proc.wait()

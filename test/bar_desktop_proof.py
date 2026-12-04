@@ -996,6 +996,34 @@ class Desk:
                 child.kill()
         settle(lambda: self.reap() or not self.ours(), 6)
         self.left = [(pid, " ".join(cmdline(pid))[:120]) for pid in self.ours()]   # what did not end with the sway by itself
+        if self.left:
+            # The lifecycle assertion runs after stop. Preserve evidence now,
+            # before killing survivors and removing their sockets and logs.
+            try:
+                processes = []
+                for pid, _ in self.left:
+                    path = Path('/proc') / str(pid)
+                    details = {'pid': pid, 'command': cmdline(pid)}
+                    for name in ('stat', 'status', 'wchan', 'task/' + str(pid) + '/children'):
+                        try:
+                            details[name] = (path / name).read_text()
+                        except OSError:
+                            details[name] = 'unavailable'
+                    processes.append(details)
+                socket = self.run / self.env.get('WAYLAND_DISPLAY', 'unavailable')
+                try:
+                    info = socket.stat()
+                    socket_state = {'path': str(socket), 'device': info.st_dev, 'inode': info.st_ino, 'mode': info.st_mode}
+                except OSError:
+                    socket_state = {'path': str(socket), 'unavailable': True}
+                (self.evidence / 'failure-lifecycle.json').write_text(json.dumps({'processes': processes, 'socket': socket_state}, indent=2))
+                self.keep_log()
+                try:
+                    shutil.copyfile(str(self.work / 'sway.log'), str(self.evidence / 'failure-sway.log'))
+                except OSError:
+                    pass
+            except OSError:
+                pass
         for sig in (signal.SIGTERM, signal.SIGKILL):
             pids = self.ours()
             for pid in pids:

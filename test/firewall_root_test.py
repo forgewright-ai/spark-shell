@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""The fixed firewall permission boundary accepts no general root operation."""
+from contextlib import nullcontext, redirect_stdout, redirect_stderr
+import io
+import json
+import os
+from pathlib import Path
+import py_compile
+import stat
+import subprocess
+import sys
+import tempfile
+import time
+from types import SimpleNamespace
+import unittest
+from unittest.mock import Mock, patch
+import xml.etree.ElementTree as ET
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / 'lib'))
+import firewall_root as root
+from firewall_nft import Refused
+from firewall_transaction import POLICY_OFF
+
+
+def request(**changes):
+    return dict({'action': 'apply', 'reference': 'firewall:' + 'a' * 64,
+                 'receipt': 'b' * 64, 'policy': POLICY_OFF, 'seconds': 30}, **changes)
+
+
+class Boundary(unittest.TestCase):
+    def test_observation_bounds_snapshots_and_a_consumer_that_stops_reading(self):
+        for size, message in ((70000, 'snapshot exceeds'), (60000, 'consumer stopped')):
+            reader, writer = os.pipe()
+            started = time.monotonic()
+            try:
+                with patch.object(root.sys, 'stdout', SimpleNamespace(fileno=lambda: writer)), \
+                        patch.object(root, 'run', return_value={'fixture': 'x' * size}), \
+                        patch.object(root.time, 'sleep'), self.assertRaisesRegex(root.PermissionRefused, message):
+                    root.observe(Mock(), object())
+                self.assertLess(time.monotonic() - started, 4)
+            finally:
+                os.close(reader); os.close(writer)
+
+    def test_status_is_a_separate_exact_read_operation(self):
+        self.assertIsNone(root.arguments(['status']))
+        self.assertIsNone(root.arguments(['status', 'observe']))
+        for args in ([], ['status', '{}'], ['status', 'change'], ['status '], ['--status'],
+                     ['status', 'observe', '{}'], ['status', 'observe', 'change'], ['status', 'observe', '600'],
+                     ['change'], ['change', '{}', '{}'], ['change', 'x' * 65537]):
+            with self.subTest(args=args[:1]), self.assertRaises(root.PermissionRefused):
+                root.arguments(args)
+
+    def test_only_complete_public_fixed_changes_are_accepted(self):
+        for action in ('apply', 'confirm', 'cancel', 'undo', 'reconcile', 'adopt'):
+            value = request(action=action, policy=POLICY_OFF if action == 'apply' else None)
+            self.assertEqual(root.arguments(['change', json.dumps(value)]), value)
+        for value in (request(action='exec'), request(policy={'command': 'whoami'}),
+                      request(reference='firewall:label'), request(receipt='a' * 63),
+                      request(seconds=True), request(action='confirm'),
+                      request(action='cancel', policy=None, seconds=31),
+                      dict(request(), path='/etc/nftables.conf'), dict(request(), password='private')):
+            with self.subTest(keys=list(value)), self.assertRaises((root.PermissionRefused, Refused)):
+                root.arguments(['change', json.dumps(value)])
+        for value in ('{"action":1,"action":2}', 'NaN', '[', '[' * 2000):
+            with self.assertRaises(root.PermissionRefused):
+                root.arguments(['change', value])
+
+    def test_bootstrap_refuses_links_writable_ancestors_and_foreign_owners(self):
+        target = root.HELPER
+        for where in (target, target.parent, target.parent.parent, Path('/usr')):
+            for kind in ('link', 'writable', 'owner', 'hardlink'):
+                if kind == 'hardlink' and where != target:
+                    continue
+                def metadata(path):
+                    result = SimpleNamespace(st_mode=(stat.S_IFREG | 0o755) if path == target else (stat.S_IFDIR | 0o755),
+                                             st_uid=0, st_nlink=1)
+                    if path == where:
+                        if kind == 'link': result.st_mode = stat.S_IFLNK | 0o777
+                        elif kind == 'writable': result.st_mode |= 0o020
+                        elif kind == 'owner': result.st_uid = 1001
+                        else: result.st_nlink = 2
+                    return result
+                with self.subTest(where=where, kind=kind), patch.object(Path, 'lstat', metadata), \
+                        self.assertRaises(root.PermissionRefused):
+                    root.trusted(target)
+
+    def invoke(self, args, permission=None, outcome=None):
+        permission = permission or SimpleNamespace(administrator=Mock(), lifetime=lambda: nullcontext(),
+            PermissionRefused=ValueError, Cancelled=type('Cancelled', (BaseException,), {}))
+        out, err = io.StringIO(), io.StringIO()
+        with patch.object(root, '__file__', str(root.HELPER)), patch.object(root, 'installation'), \
+                patch.object(root.os, 'geteuid', return_value=0), patch.object(root.sys, 'flags', SimpleNamespace(isolated=True)), \
+                patch.object(root.sys, 'dont_write_bytecode', False), patch.object(root.sys, 'argv', ['helper', *args]), \
+                patch.object(root, 'machine_namespace'), patch.object(root, 'backend', return_value=(permission, SimpleNamespace(Refused=Refused))), \
+                patch.object(root, 'run', side_effect=outcome, return_value={'status': 'verified'}) as run, \
+                patch.dict(os.environ, PKEXEC_UID='1001', SUDO_UID='1002', PYTHONPATH='/untrusted'), \
+                redirect_stdout(out), redirect_stderr(err):
+            code = root.main()
+            self.assertEqual(set(os.environ), {'PATH', 'LC_ALL'})
+        return code, json.loads(out.getvalue()), err.getvalue(), run, permission
+
+    def test_relative_unexecutable_or_oversized_helpers_are_refused(self):
+        with self.assertRaisesRegex(root.PermissionRefused, 'fixed installation path'):
+            root.trusted('lib/firewall_root.py')
+        with tempfile.TemporaryDirectory() as directory:
+            helper = Path(directory)/'helper'
+            helper.write_text('')
+            helper.chmod(0o644)
+            with patch.object(root, 'HELPER', helper), patch.object(root, 'trusted'):
+                with self.assertRaisesRegex(root.PermissionRefused, 'not executable'):
+                    root.installation()
+                (Path(directory)/(root.MODULES[0] + '.py')).write_bytes(b'#' * (1024 * 1024 + 1))
+                with patch.dict(sys.modules), self.assertRaisesRegex(root.PermissionRefused, 'exceeds its supported size'):
+                    root.backend()
+
+    def refused_main(self, euid=0, caller='1001'):
+        out, err = io.StringIO(), io.StringIO()
+        with patch.object(root, '__file__', str(root.HELPER)), patch.object(root, 'installation'), \
+                patch.object(root.os, 'geteuid', return_value=euid), patch.object(root.sys, 'flags', SimpleNamespace(isolated=True)), \
+                patch.object(root.sys, 'argv', ['helper', 'status']), \
+                patch.object(root, 'machine_namespace', side_effect=AssertionError('helper started')), \
+                patch.dict(os.environ, PKEXEC_UID=caller), redirect_stdout(out), redirect_stderr(err):
+            self.assertEqual(root.main(), 1)
+        return err.getvalue()
+
+    def test_the_helper_runs_only_as_installed_root_for_a_valid_caller(self):
+        self.assertIn('use the installed native firewall permission helper', self.refused_main(euid=1000))
+        for caller in ('01', '-1', '4294967296', '1 '):
+            with self.subTest(caller=caller):
+                self.assertIn('authentication caller is unavailable', self.refused_main(caller=caller))
+
+    def test_system_namespace_is_checked_for_both_network_and_user(self):
+        for changed in ('net', 'user'):
+            def metadata(path):
+                return SimpleNamespace(st_dev=1, st_ino=2 if path == '/proc/self/ns/' + changed else 1)
+            with self.subTest(changed=changed), patch.object(root.os, 'stat', side_effect=metadata), \
+                    self.assertRaises(root.PermissionRefused):
+                root.machine_namespace()
+
+
+class Installation(unittest.TestCase):
+    def setUp(self):
+        # Exercise the shared installer through its real shell entry points.
+        sys.path.insert(0, str(REPO / 'test'))
+        import network_root_test
+        self.fixture = network_root_test.Installation()
+        self.fixture.setUp()
+        self.addCleanup(self.fixture.doCleanups)
+        self.fixture.script = self.fixture.script.replace('dhcpcd() { :; }', 'dhcpcd() { :; }\nnft() { exit 98; }')
+        self.folder = self.fixture.root / 'usr/libexec/spark-shell/firewall'
+        self.files = [self.folder / (name + '.py') for name in ('firewall_root', *root.MODULES)]
+        self.files.append(self.fixture.root / 'usr/share/polkit-1/actions/ai.forgewright.spark-shell.firewall.policy')
+
+    def call(self, action='firewall_permissions_apply', **env):
+        self.fixture.call(action, **env)
+
+
+if __name__ == '__main__':
+    unittest.main()
