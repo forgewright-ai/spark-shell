@@ -169,6 +169,31 @@ class Transport(unittest.TestCase):
                     (('rule', 'meta', ((1, 16), (2, 1))), {}),
                     (('rule', 'cmp', ((1, 1), (2, 0))), {'blobs': ((3, bytes([number])),)})])
 
+    def test_an_unbounded_lifetime_is_refused(self):
+        for seconds, cancelled in ((0, lambda: False), (46, lambda: False), ('5', lambda: False), (5, None)):
+            with self.subTest(seconds=seconds), self.assertRaisesRegex(Refused, 'bounded lifetime'):
+                Nft(seconds, cancelled)
+
+    def read_generation(self, reply, parsed=0, present=True):
+        native = client(Socket([reply]))
+        @contextmanager
+        def gen(_):
+            yield None
+        results = {'nftnl_gen_nlmsg_parse': parsed, 'nftnl_gen_is_set': present, 'nftnl_gen_get_u32': 77}
+        native.function = lambda symbol, *_: (lambda *args: results[symbol])
+        with patch.object(native, 'header'), patch.object(native, 'bytes'), patch.object(native, 'send'), \
+                patch.object(native, 'object', gen):
+            return native.generation()
+
+    def test_only_a_complete_generation_reply_is_used(self):
+        reply = struct.pack('=IHHIIi', 28, 10 << 8 | 15, 0, 20, 123, 0) + b'\0' * 8
+        self.assertEqual(self.read_generation(reply), 77)
+        with self.assertRaisesRegex(Refused, 'generation reply is invalid'):
+            self.read_generation(message(kind=10 << 8 | 0, sequence=20))
+        for parsed, present in ((-1, True), (0, False)):
+            with self.subTest(parsed=parsed, present=present), self.assertRaisesRegex(Refused, 'generation is unavailable'):
+                self.read_generation(reply, parsed, present)
+
     def test_success_waits_for_every_command_acknowledgement(self):
         peer = Socket([message(sequence=11), message(sequence=10)])
         native = client(peer)
