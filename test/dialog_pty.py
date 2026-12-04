@@ -139,6 +139,7 @@ def main(binary):
         tools_walk(binary, env, home)
         if os.geteuid() != 0:
             agent_prompt(binary, env, home)
+            agent_prompt(binary, env, home, touch=True)
     print("dialog_pty: %d failed" % failed)
     return 1 if failed else 0
 
@@ -1060,11 +1061,14 @@ def double_click(binary, env, home):
         os.close(fd)
 
 
-def agent_prompt(binary, base_env, home):
+def agent_prompt(binary, base_env, home, touch=False):
     """A provider's privileged change asks for the administrator password (review finding A1). The dialog hands
     its terminal to polkit's agent (a stand-in pkttyagent here) for the provider's own process, only after the
     person's step: the agent is the terminal's foreground in its cooked mode, the password typed reaches it and
-    never the dialog, and the dialog draws again after. A registration before any step is refused."""
+    never the dialog, and the dialog draws again after. A registration before any step is refused.
+    touch: every step a tap, the bytes a terminal sends for a finger (foot sends a touch as the left button), and
+    no key but the password's: typing it needs a keyboard until the on-screen keyboard (A3.2)."""
+    tag = (lambda w: w + ", by touch") if touch else (lambda w: w)
     log, answered = os.path.join(home, "agent-log"), os.path.join(home, "agent-answered")
     for path in (log, answered):
         if os.path.exists(path):
@@ -1153,48 +1157,82 @@ time.sleep(30)   # until the dialog ends it
     def records():
         if not os.path.exists(log): return []
         with open(log) as f: return [json.loads(line) for line in f if line.endswith("\n")]
+    def where(text, below=0):
+        for r, line in enumerate(scr.cells):
+            c = "".join(line).find(text)
+            if r >= below and c >= 0:
+                return r, c
+        return None
+    def tap(text, below=0):
+        at = where(text, below)
+        assert at, "nothing to tap: " + text
+        os.write(fd, ("\x1b[<0;%d;%dM\x1b[<0;%d;%dm" % (at[1] + 2, at[0] + 1, at[1] + 2, at[0] + 1)).encode())
     try:
         assert wait_for(lambda: "notes" in scr.text() and "search" in scr.text()), "home did not draw"
         assert wait_for(lambda: any("early" in r for r in records())), "the provider did not start"
-        os.write(fd, b"notes")
-        time.sleep(0.5)
-        os.write(fd, b"\r")
+        if touch:
+            tap("notes", 1)   # the place on home, below the band
+        else:
+            os.write(fd, b"notes")
+            time.sleep(0.5)
+            os.write(fd, b"\r")
         assert wait_for(lambda: "Fixture vault" in scr.text()), "notes did not open on the fixture's row"
-        os.write(fd, b"\x1b[B")   # opened from words typed, nothing is lit: an arrow lights the first row
-        time.sleep(0.3)
-        mark = len(seen)
-        os.write(fd, b"\r")
-        if wait_for(lambda: b"Password: " in seen or "keep working" in scr.text(), 5) and b"Password: " not in seen:
-            os.write(fd, b"\x1b[A")   # keep working is lit first: Up to the verb, Enter is the yes
+        if touch:
+            time.sleep(0.5)   # past a double tap's time: the row's tap is its own
+            tap("Fixture vault")
+            if not wait_for(lambda: b"Password: " in seen or "keep working" in scr.text(), 1.5):
+                tap("Fixture vault")   # an object's row: the first tap lights it, a second runs it
+                time.sleep(0.15)
+                tap("Fixture vault")
+        else:
+            os.write(fd, b"\x1b[B")   # opened from words typed, nothing is lit: an arrow lights the first row
             time.sleep(0.3)
             os.write(fd, b"\r")
+        if wait_for(lambda: b"Password: " in seen or "keep working" in scr.text(), 5) and b"Password: " not in seen:
+            if touch:
+                time.sleep(0.6)   # a tap within a double tap's time of the question is ignored (v0.129.3)
+                r, _ = where("keep working")
+                verb = next((k for k in range(r - 1, 0, -1) if "".join(scr.cells[k]).strip()), None)
+                assert verb is not None, "no verb above keep working"
+                c = len("".join(scr.cells[verb])) - len("".join(scr.cells[verb]).lstrip())
+                os.write(fd, ("\x1b[<0;%d;%dM\x1b[<0;%d;%dm" % (c + 2, verb + 1, c + 2, verb + 1)).encode())
+            else:
+                os.write(fd, b"\x1b[A")   # keep working is lit first: Up to the verb, Enter is the yes
+                time.sleep(0.3)
+                os.write(fd, b"\r")
         assert wait_for(lambda: b"Password: " in seen, 10), "the agent did not prompt"
         handed = len(seen)
         os.write(fd, b"fixture-secret\r")
         assert wait_for(lambda: any("call" in r for r in records()), 15), "the step did not end"
         # the whole frame is drawn again over the prompt's lines: a section's step ends back on its list
         ok(wait_for(lambda: b"\x1b[?1049h" in seen[handed:] and "Fixture vault" in scr.text() and "Password" not in scr.text()),
-           "the dialog takes its screen back and draws its list again", scr.text()[-600:])
-        os.write(fd, b"\x1b")
-        ok(wait_for(lambda: "places" in scr.text() and "close  Esc" in scr.text()), "and reads keys again: Esc goes home", scr.text()[-600:])
+           tag("the dialog takes its screen back and draws its list again"), scr.text()[-600:])
+        if touch:
+            time.sleep(0.5)
+            tap("notes", 0)   # the header's place name: back a level, home
+            ok(wait_for(lambda: "search" in scr.text() and "settings" in scr.text() and "Fixture vault" not in scr.text()),
+               tag("and takes taps again: the header goes home"), scr.text()[-600:])
+        else:
+            os.write(fd, b"\x1b")
+            ok(wait_for(lambda: "places" in scr.text() and "close  Esc" in scr.text()), tag("and reads keys again: Esc goes home"), scr.text()[-600:])
         said = [r for r in records() if "process" in r]
         notes = {k: r[k] for r in records() for k in ("early", "call", "pid") if k in r}
-        ok(notes.get("early") == "refused", "a registration before any step of the person's gets no prompt", repr(notes))
+        ok(notes.get("early") == "refused", tag("a registration before any step of the person's gets no prompt"), repr(notes))
         ok(notes.get("call") == "registered" and len(said) == 1 and said[0]["process"].split(",")[0] == str(notes.get("pid")),
-           "the person's step gets polkit's agent once, for the provider's own process", repr((notes, said)))
+           tag("the person's step gets polkit's agent once, for the provider's own process"), repr((notes, said)))
         ok(said and said[0]["foreground"] and said[0]["cooked"] and said[0]["line"] == "fixture-secret",
-           "the agent is the terminal's foreground, in its cooked mode, and reads the password typed", repr(said))
-        ok(b"fixture-secret" not in seen, "the password is never echoed nor drawn by the dialog")
-        ok(b"\x1b[?1049l" in seen[:handed], "the dialog leaves its screen for the prompt")
+           tag("the agent is the terminal's foreground, in its cooked mode, and reads the password typed"), repr(said))
+        ok(b"fixture-secret" not in seen, tag("the password is never echoed nor drawn by the dialog"))
+        ok(b"\x1b[?1049l" in seen[:handed], tag("the dialog leaves its screen for the prompt"))
     except (AssertionError, KeyError, IndexError, ValueError) as e:
-        ok(False, "the password prompt at the dialog's terminal", str(e) + " " + scr.text()[-800:] + " " + repr(records()))
+        ok(False, tag("the password prompt at the dialog's terminal"), str(e) + " " + scr.text()[-800:] + " " + repr(records()))
     finally:
         os.write(fd, b"\x11")
         if not wait_for(lambda: os.waitpid(pid, os.WNOHANG)[0] != 0, 5):
             os.kill(pid, signal.SIGKILL)
             os.waitpid(pid, 0)
     ps = subprocess.run(["ps", "-A", "-o", "command="], capture_output=True, text=True, errors="replace").stdout
-    ok(agent not in ps, "no agent outlives its prompt")
+    ok(agent not in ps, tag("no agent outlives its prompt"))
 
 
 def keys(binary, env):
