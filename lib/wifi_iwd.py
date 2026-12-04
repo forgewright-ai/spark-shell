@@ -246,6 +246,9 @@ def recover(native, folder, token, record):
     ours = found is not None and created is not None and found["known"] == created
     if network not in ("/", previous["network"]) and not ours:
         raise Refused("another native network is now active; recovery left it unchanged", "unconfirmed")
+    if record["phase"] == "ready" and network == "/" and created in saved:
+        # A disconnect after a completed join, our profile kept, is the person's: no reconnect.
+        previous = {**previous, "network": "/"}
     if created is not None and created in saved:
         native.call(created, IWD + ".KnownNetwork", "Forget")
         if created in known(objects(native)):

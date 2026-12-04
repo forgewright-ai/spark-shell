@@ -253,6 +253,9 @@ def recover(native, folder, token, record):
     if owned and active["profile"] == owned["path"] and active["active"] != record.get("activation"):
         raise Refused("another native activation now uses the created profile; recovery preserved it", "unconfirmed")
     previous = record["previous"]
+    if record["phase"] == "ready" and active["profile"] == "/" and owned:
+        # A disconnect after a completed join, our profile kept, is the person's: no reconnect.
+        previous = None
     already_previous = previous and active["profile"] == previous["path"] and active["state"] == 2
     if previous:
         observed_previous = profile(native, previous["path"])

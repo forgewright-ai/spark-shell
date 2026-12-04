@@ -429,6 +429,29 @@ class Joins(unittest.TestCase):
         with self.during_recovery(lambda: setattr(self.native, "activation", "/active/other")):
             self.refused(undo, "native connectivity changed during recovery")
 
+    def test_undo_after_a_later_native_disconnect_never_reconnects(self):
+        from wifi_iwd_test import Iwd
+        from wifi_live_test import Supplicant
+        import wifi_live
+        self.connect()
+        self.native.active, self.native.activation, self.native.ap = "", "/", "/"
+        self.assertEqual(self.undo()()[1], ["Delete"])
+        iwd, wpa = Iwd(), Supplicant()
+        self.addCleanup(iwd.observer.close)
+        self.addCleanup(wpa.observer.close)
+        with patch.object(wifi_live.subprocess, "run", wpa.command):
+            for native, password, reconnect in ((iwd, "", "Connect"), (wpa, self.password, "select_network")):
+                with self.subTest(manager=native.manager):
+                    folder = Path(tempfile.mkdtemp(dir=self.folder))
+                    token = join.connect(native, folder, native.around()[0]["id"], password)["undo"]
+                    if native is iwd:
+                        iwd.connected = "/"
+                    else:
+                        wpa.call(wpa.device_path, "", "Disconnect")
+                    native.calls.clear()
+                    join.recover(native, folder, token, join.load(folder, token))
+                    self.assertNotIn(reconnect, native.calls)
+
     def test_a_switch_after_reactivation_keeps_the_created_profile(self):
         self.connect()
         undo = self.undo()

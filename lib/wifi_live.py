@@ -196,6 +196,9 @@ def recover(native, folder, token, record):
     now, network = state(native)
     if network not in ("/", previous["network"], mine):
         raise Refused("another native network is now active; recovery left it unchanged", "unconfirmed")
+    if record["phase"] == "ready" and network == "/" and mine:
+        # A disconnect after a completed join, our block kept, is the person's: no reconnect.
+        previous = {**previous, "network": "/"}
     if mine:
         native.call(native.device_path, INTERFACE, "RemoveNetwork", native.dbus.ObjectPath(mine))
         if owned(native, record) is not None:
