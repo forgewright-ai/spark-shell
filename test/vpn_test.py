@@ -47,6 +47,7 @@ class Native(vpn.Profiles):
                 "future-native-group": {"field": "preserve"}}}
         self.activations, self.mutations = [], []
         self.concurrent, self.noop, self.deny, self.unreadable = False, False, False, False
+        self.after_write = lambda path: None
 
     def call(self, path, interface, method, *args):
         self.check()
@@ -78,6 +79,7 @@ class Native(vpn.Profiles):
             if not self.noop:
                 self.entries[path]["settings"] = copy.deepcopy(value)
                 self.entries[path]["version"] += 1
+            self.after_write(path)
             return {}
         raise AssertionError("unexpected native call " + method)
 
@@ -462,6 +464,104 @@ class Operations(unittest.TestCase):
         self.addCleanup(self.native.observer.close)
         with self.assertRaises(vpn.Refused):
             self.native.restore(result["undo"])
+
+    def openvpn(self):
+        return self.native.configure(self.selected(1), "endpoint", {"host": "new.example", "port": 443, "transport": "tcp"})
+
+    def tamper(self, token, change):
+        path = vpn.receipts() / (token.split(":")[1] + ".json")
+        record = json.loads(path.read_text())
+        change(record)
+        path.write_text(json.dumps(record))
+
+    def refused(self, pattern, token):
+        count = len(self.native.mutations)
+        with self.assertRaisesRegex(vpn.Refused, pattern):
+            self.native.restore(token)
+        self.assertEqual(len(self.native.mutations), count)
+
+    def test_only_an_exact_receipt_token_restores(self):
+        token = self.endpoint()["undo"]
+        self.refused("exact VPN recovery receipt", token + ":again")
+        self.assertEqual(self.native.restore(token)["status"], "succeeded")
+
+    def test_tampered_receipt_fields_never_restore(self):
+        dns = lambda: self.native.configure(self.selected(), "dns", {"family": 4, "servers": ["192.0.2.54"]})
+        cases = ((self.endpoint, lambda r: r["target"].update(extra=1)),
+                 (self.endpoint, lambda r: r["before"].update(endpoint=None)),
+                 (self.openvpn, lambda r: r["before"].update(port=1194)),
+                 (dns, lambda r: r["before"].update({"ignore-auto-dns": "yes"})))
+        for number, (make, change) in enumerate(cases):
+            with self.subTest(case=number):
+                self.setUp()
+                token = make()["undo"]
+                self.tamper(token, change)
+                self.refused("receipt is unavailable|recovery fields are invalid|recovery endpoint is invalid|"
+                             "DNS fields are invalid", token)
+
+    def test_unrecoverable_native_settings_are_never_changed(self):
+        for change, action, value, pattern in (
+                (lambda e: e["settings"]["ipv6"].update(dns=[1]), "dns", {"family": 6, "servers": ["2001:db8::53"]},
+                 "does not expose recoverable DNS"),
+                (lambda e: e["settings"]["ipv4"].update({"dns-data": ["192.0.2.%d" % n for n in range(65)]}), "dns",
+                 {"family": 4, "servers": ["192.0.2.54"]}, "exceed the recovery limit"),
+                (lambda e: e["settings"]["vpn"]["data"].update({"proto-tcp": "maybe"}), "endpoint",
+                 {"host": "new.example", "port": 443, "transport": "tcp"}, "transport cannot be safely recovered")):
+            with self.subTest(pattern=pattern):
+                self.setUp()
+                index = 1 if action == "endpoint" else 0
+                change(self.native.entries["/profile/" + str(index)])
+                with self.assertRaisesRegex(vpn.Refused, pattern):
+                    self.native.configure(self.selected(index), action, value)
+                self.assertEqual(self.native.mutations, [])
+
+    def test_recovery_refuses_without_observation_a_changed_identity_or_an_active_profile(self):
+        token = self.endpoint()["undo"]
+        observer, self.native.observer = self.native.observer, None
+        self.refused("needs a live native VPN observation", token)
+        self.native.observer = observer
+        self.native.entries["/profile/0"]["settings"]["connection"]["uuid"] = "00000000-1111-2222-3333-999999999999"
+        self.refused("original VPN profile changed", token)
+        self.native.entries["/profile/0"]["settings"]["connection"]["uuid"] = "00000000-1111-2222-3333-000000000000"
+        self.native.activations = [{"path": "/active/1", "profile": "/profile/0", "state": 2, "devices": ["/device/1"]}]
+        self.refused("disconnect this VPN before recovering", token)
+
+    def test_a_profile_replaced_during_the_write_is_unconfirmed(self):
+        def replaced(path):
+            self.native.emit("Removed", path=path)
+            self.native.emit("NewConnection", path)
+        self.native.after_write = replaced
+        with self.assertRaisesRegex(vpn.Refused, "readback is incomplete") as caught:
+            self.endpoint()
+        self.assertEqual(caught.exception.status, "unconfirmed")
+
+    def test_another_write_right_after_ours_is_unconfirmed(self):
+        def edited(path):
+            self.native.after_write = lambda path: None
+            entry = self.native.entries[path]
+            entry["settings"]["wireguard"]["peers"][0]["endpoint"] = "external.example:51822"
+            entry["version"] += 1
+        self.native.after_write = edited
+        with self.assertRaisesRegex(vpn.Refused, "settings do not match") as caught:
+            self.endpoint()
+        self.assertEqual(caught.exception.status, "unconfirmed")
+
+    def test_recovery_refuses_a_profile_edited_while_it_starts(self):
+        token = self.endpoint()["undo"]
+        save = vpn.save
+        def edited(folder, name, record):
+            save(folder, name, record)
+            if record["phase"] == "restoring":
+                self.native.entries["/profile/0"]["version"] += 1
+        with patch.object(vpn, "save", edited):
+            self.refused("profile changed before recovery", token)
+
+    def test_a_restore_the_manager_ignored_is_unconfirmed(self):
+        token = self.endpoint()["undo"]
+        self.native.noop = True
+        with self.assertRaisesRegex(vpn.Refused, "recovery is not confirmed") as caught:
+            self.native.restore(token)
+        self.assertEqual(caught.exception.status, "unconfirmed")
 
     def test_pending_receipt_recovers_a_committed_update_without_its_reply(self):
         update = self.native.update
