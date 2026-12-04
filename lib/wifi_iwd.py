@@ -135,6 +135,9 @@ def connect(native, folder, target, password, hidden=None):
         raise Refused("select a current supported native access point")
     if hidden is not None:
         row = wifi_join.hidden_row(row, hidden)
+        if row["security"] == "wpa3":
+            # iwd's hidden join takes no security, and its psk type is WPA2 or WPA3.
+            raise Refused("iwd cannot confirm WPA3 on a hidden network; choose WPA2 or join it with iwctl")
     # iwd stores WPA2 and WPA3 personal networks alike; check the passphrase
     # against the stricter WPA2 form unless the person chose WPA3 explicitly.
     wifi_join.check({**row, "security": "wpa2" if row["security"] == "psk" else row["security"]}, password)
@@ -172,7 +175,7 @@ def connect(native, folder, target, password, hidden=None):
             else:
                 native.call(row["path"], IWD + ".Network", "Connect")
         passphrase.clear()
-        created = wait_created(native, record)
+        created, joined = wait_created(native, record)
         # iwd announces the new profile before it answers Connect. Exactly one
         # add event since the snapshot proves it is this join's profile.
         deadline = time.monotonic() + 5
@@ -192,8 +195,11 @@ def connect(native, folder, target, password, hidden=None):
                 count, quiet = native.observer.updated(created), time.monotonic()
         if native.observer.version(created) != (epoch, generations.get(created, 0) + 1):
             raise Refused("the new iwd profile's origin was not confirmed", "unconfirmed")
-        record.update(created=created, lifetime=[epoch, generations.get(created, 0) + 1], updates=count, phase="ready")
+        record.update(created=created, type=joined, lifetime=[epoch, generations.get(created, 0) + 1], updates=count,
+                      phase="ready" if joined == kind else "connecting")
         save(folder, token, record)
+        if joined != kind:
+            raise Refused("the hidden network is open, not protected", "unconfirmed")
         return {"status": "succeeded", "receipt": "selected Wi-Fi network connected; iwd saved it", "undo": token}
     except Exception:
         passphrase.clear()
@@ -205,6 +211,11 @@ def connect(native, folder, target, password, hidden=None):
         raise Refused("the Wi-Fi join failed; the previous connection was restored") from None
 
 
+def kinds(record):
+    """iwd's hidden join takes a name only: a protected request can meet an open network."""
+    return (record["type"], "open") if record["hidden"] else (record["type"],)
+
+
 def wait_created(native, record):
     """The connected network is the requested one and iwd saved it anew."""
     deadline = time.monotonic() + 25
@@ -213,11 +224,11 @@ def wait_created(native, record):
         state, network = station(values, native.device_path)
         found = network_of(values, network) if network != "/" else None
         if found is not None:
-            if (found["name"], found["type"]) != (record["name"], record["type"]) or (
+            if found["name"] != record["name"] or found["type"] not in kinds(record) or (
                     record["network"] is not None and network != record["network"]):
                 raise Refused("another native network became active", "unconfirmed")
             if found["known"] != "/" and found["known"] not in record["known"]:
-                return found["known"]
+                return found["known"], found["type"]
         if time.monotonic() >= deadline:
             raise Refused("the selected native Wi-Fi connection was not confirmed", "unconfirmed")
         time.sleep(.1)
@@ -234,7 +245,8 @@ def recover(native, folder, token, record):
     if created is None:
         # Interrupted before the receipt named a profile: nothing is ours to
         # forget unless no new profile of this name and type exists.
-        if any(path not in record["known"] and value == [record["name"], record["type"]] for path, value in saved.items()):
+        if any(path not in record["known"] and value[0] == record["name"] and value[1] in kinds(record)
+               for path, value in saved.items()):
             raise Refused("a new iwd profile for this network exists; its origin is unproven, so it was preserved", "unconfirmed")
     elif created in saved:
         if (list(native.observer.version(created)) != record["lifetime"] or saved[created] != [record["name"], record["type"]]

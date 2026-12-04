@@ -195,6 +195,17 @@ class Joins(unittest.TestCase):
         self.assertEqual(self.native.calls, [])
         self.assertEqual(json.loads((self.folder / (token + ".json")).read_text())["phase"], "ready")
 
+    def test_a_protected_hidden_join_never_keeps_an_open_network_or_unconfirmed_wpa3(self):
+        radio = self.native.interface()["id"]
+        self.native.hidden_type = "open"
+        with self.assertRaisesRegex(wifi.Refused, "WPA3"):
+            wifi_join.connect(self.native, self.folder, radio, "synthetic password", {"name": "Corp", "security": "wpa3"})
+        self.assertEqual((self.native.calls, list(self.folder.iterdir())), ([], []))
+        with self.assertRaisesRegex(wifi.Refused, "restored"):
+            wifi_join.connect(self.native, self.folder, radio, "synthetic password", {"name": "Corp", "security": "wpa2"})
+        self.assertEqual(self.native.calls, ["ConnectHiddenNetwork", "Forget", "Connect"])
+        self.assertEqual((self.native.connected, list(self.native.known)), (DEV + "/9", ["/known/home"]))
+
 
 if __name__ == "__main__":
     unittest.main()
