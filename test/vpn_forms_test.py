@@ -50,6 +50,11 @@ class KeyHelper(unittest.TestCase):
         with self.helper(self.KEY + b'more', close=False), self.assertRaisesRegex(Refused, 'key operation failed'):
             vpn_keys.run('genkey')
 
+    def test_a_key_must_be_text(self):
+        for value in (None, 12345, b'x' * 44):
+            with self.subTest(value=value), self.assertRaisesRegex(Refused, 'valid WireGuard key'):
+                vpn_forms.key(value)
+
     def test_profile_references_must_be_exact(self):
         import vpn_contract
         for value in ('vpn:' + '0' * 32 + ':' + 'g' * 64, 'vpn:' + '0' * 32 + ':' + 'A' * 64):
@@ -105,7 +110,8 @@ class Forms(unittest.TestCase):
             self.assertEqual(len(preflight('openvpn', data)), 1 if mode == 'password' else 3)
 
     def test_incomplete_or_conflicting_authentication_is_refused_before_parsing(self):
-        for change in ({'authentication': 'unknown'}, {'username': 'unexpected'},
+        for change in ({'authentication': 'unknown'}, {'authentication': 'unknown', 'username': 'user'},
+                       {'username': 'unexpected'},
                        {'authentication': 'password-tls'}, {'authentication': 'password', 'username': 'user'},
                        {'authentication': 'password-tls', 'username': 'bad\nname'},
                        {'authentication': 'password-tls', 'username': 'user', 'private_key_file': ''}):

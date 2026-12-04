@@ -15,6 +15,38 @@ import vpn_prepared
 from vpn import Refused
 
 
+class Manifest(unittest.TestCase):
+    """Only the private workspace's own files, with private modes, are bound."""
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.folder = Path(temp.name)/'import'
+        self.folder.mkdir(mode=0o700)
+
+    def file(self, name, mode=0o600):
+        path = self.folder/name
+        path.write_text('private-input')
+        path.chmod(mode)
+        return path
+
+    def test_shared_or_linked_assets_are_refused(self):
+        self.file('client.key')
+        self.assertEqual(list(vpn_prepared.manifest(self.folder)), ['client.key'])
+        self.file('ca.pem', 0o644)
+        with self.assertRaisesRegex(Refused, 'asset changed'):
+            vpn_prepared.manifest(self.folder)
+        (self.folder/'ca.pem').unlink()
+        (self.folder/'link.pem').symlink_to(self.folder/'client.key')
+        with self.assertRaisesRegex(Refused, 'asset changed'):
+            vpn_prepared.manifest(self.folder)
+
+    def test_too_many_assets_are_refused(self):
+        for number in range(129):
+            self.file('asset-%d' % number)
+        with self.assertRaisesRegex(Refused, 'too many assets'):
+            vpn_prepared.manifest(self.folder)
+
+
 class Prepared(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()

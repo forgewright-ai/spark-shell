@@ -166,6 +166,21 @@ class Session(unittest.TestCase):
     def call(self, action, target=None, value=None, cancelled=lambda: False):
         return self.executor.dispatch({'action': action, 'target': target, 'value': value}, cancelled)
 
+    def test_targets_from_another_session_or_with_extra_text_are_refused(self):
+        locator = self.executor.lifetime.locator
+        other = 'f' * len(locator) if locator != 'f' * len(locator) else 'e' * len(locator)
+        profile = self.call('list')[0]['id']
+        for action, target, pattern in (
+                ('prepared-show', 'vpn-prepared:' + other + ':' + 'a' * 32, 'prepared in this VPN session'),
+                ('import-cancel', 'vpn-prepared:' + locator + ':' + 'a' * 32 + ':x', 'prepared in this VPN session'),
+                ('restore', 'vpn-other:' + 'a' * 32, 'exact VPN recovery receipt'),
+                ('restore', 'vpn-recovery:' + 'a' * 32 + ':x', 'exact VPN recovery receipt'),
+                ('show', profile.replace(locator, other), 'profile from this live VPN session'),
+                ('disconnect', profile + ':x', 'profile from this live VPN session')):
+            with self.subTest(action=action, target=target), self.assertRaisesRegex(vpn.Refused, pattern):
+                self.call(action, target)
+        self.assertEqual(self.native.mutations, [])
+
     def test_discovery_has_exact_session_references_and_no_credentials(self):
         rows = self.call('list')
         self.assertEqual(len(rows), 3)
