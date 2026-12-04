@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Private form boundaries reject injection before key generation or parsing."""
 import base64
+import io
+import os
 from pathlib import Path
+from types import SimpleNamespace
 import sys
 import subprocess
 import unittest
@@ -12,6 +15,46 @@ import vpn_forms
 import vpn_keys
 from vpn_import import preflight
 from vpn import Refused
+
+
+class KeyHelper(unittest.TestCase):
+    """A key is used only as exactly one clean line from a successful helper."""
+    KEY = base64.b64encode(bytes(range(32))) + b'\n'
+
+    def helper(self, output, code=0, close=True):
+        read, write = os.pipe()
+        os.write(write, output)
+        if close:
+            os.close(write)
+        else:
+            self.addCleanup(os.close, write)
+        process = SimpleNamespace(stdin=io.BytesIO(), stdout=os.fdopen(read, 'rb'), returncode=code,
+                                  poll=lambda: code, kill=lambda: None, wait=lambda timeout=None: code)
+        return patch.object(vpn_keys.subprocess, 'Popen', return_value=process)
+
+    def test_unsupported_operations_never_start_the_helper(self):
+        with patch.object(vpn_keys.subprocess, 'Popen', side_effect=AssertionError('helper started')):
+            for args in (('show',), ('genkey', 'secret')):
+                with self.subTest(args=args), self.assertRaisesRegex(Refused, 'supported WireGuard key operation'):
+                    vpn_keys.run(*args)
+
+    def test_only_one_clean_key_line_from_a_successful_helper_is_used(self):
+        with self.helper(self.KEY):
+            self.assertTrue(vpn_keys.run('genkey'))
+        for output, code in ((self.KEY, 1), (self.KEY[:-1] + b'x', 0), (self.KEY[:-2] + b'\n', 0)):
+            with self.subTest(output=output, code=code), self.helper(output, code), \
+                    self.assertRaisesRegex(Refused, 'key operation failed'):
+                vpn_keys.run('genkey')
+
+    def test_overlong_output_is_refused_without_waiting_for_the_helper(self):
+        with self.helper(self.KEY + b'more', close=False), self.assertRaisesRegex(Refused, 'key operation failed'):
+            vpn_keys.run('genkey')
+
+    def test_profile_references_must_be_exact(self):
+        import vpn_contract
+        for value in ('vpn:' + '0' * 32 + ':' + 'g' * 64, 'vpn:' + '0' * 32 + ':' + 'A' * 64):
+            with self.subTest(value=value), self.assertRaisesRegex(Refused, 'select an exact native VPN profile'):
+                vpn_contract.field_value(vpn_contract.PROFILE, value)
 
 
 class Forms(unittest.TestCase):

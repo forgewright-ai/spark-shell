@@ -103,6 +103,13 @@ class Assets(unittest.TestCase):
         vpn_assets.collect(self.root, self.native)
         self.assertFalse(self.folder.exists())
 
+    def test_ownership_others_can_read_is_never_cleanup_authority(self):
+        self.saved()
+        (self.folder/'.state').chmod(0o644)
+        self.removed()
+        vpn_assets.collect(self.root, self.native)
+        self.assertTrue(self.credential.exists())
+
     def test_unknown_or_symlinked_ownership_is_never_removed(self):
         self.unlock()
         (self.folder/'.state').write_text('{}')
