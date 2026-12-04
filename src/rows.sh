@@ -521,9 +521,10 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
     if [ "$1" = wifi ] && [ -n "$(wifi_tool)" ]; then   # a secured network not saved yet: its password is asked, masked
         _asks=$(wifi_access_points | jq -cs 'if length == 1 and (.[0] | type) == "array" then [.[0][] | select(.mutable and .security != "open") | .id] else [] end' 2>/dev/null) || _asks='[]'
     fi
-    _pr_network='{}'
-    case $1 in lan|wifi)
-        _pr_network=$(panel_rows "$1" full | cut -f3 | while IFS= read -r _network_row; do
+    _pr_network='{}'; _pr_full=$TMP/rows.network; rm -f "$_pr_full"
+    case $1 in lan|wifi)   # the whole list read once: its settings rows' tools from it, then its rows (nmcli, ip each time)
+        panel_rows "$1" full > "$_pr_full"
+        _pr_network=$(cut -f3 "$_pr_full" | while IFS= read -r _network_row; do
             if [ "${_network_row#network-settings }" != "$_network_row" ]; then
                 provide_network_rows "$1" "${_network_row#network-settings }" |
                     jq -c --arg key "$1:$_network_row" '{key:$key,value:[.rows[]?.tool // empty]}'
@@ -531,7 +532,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
         done | jq -cs 'from_entries') ;;
     esac
     panel_rows "$1" | rows_plain | while IFS="$TAB" read -r _m _t _a _x; do case $1:$_a in 'layout:rename '*) continue ;; esac; provide_row_line "$1" "$_m" "$_t" "$_a" "$_x"; done > "$TMP/rows.short"   # the short form, and a more row that opens the rest
-    { panel_rows "$1" full | rows_plain | while IFS="$TAB" read -r _m _t _a _x; do case $1:$_a in 'window:close '*|'layout:rename '*) continue ;; esac; provide_row_line "$1" "$_m" "$_t" "$_a" "$_x"; done; grep "^$1:more$US" "$TMP/rows.short" || :; } \
+    { if [ -s "$_pr_full" ]; then rows_plain < "$_pr_full"; else panel_rows "$1" full | rows_plain; fi | while IFS="$TAB" read -r _m _t _a _x; do case $1:$_a in 'window:close '*|'layout:rename '*) continue ;; esac; provide_row_line "$1" "$_m" "$_t" "$_a" "$_x"; done; grep "^$1:more$US" "$TMP/rows.short" || :; } \
         | jq -Rn --arg s "$1" --arg u "spark-shell://$1/rows" --arg st "$(provide_title "$1")" --rawfile short "$TMP/rows.short" '
             [inputs | split("\u001f") | {id: .[0], sign: .[1], text: .[2], tool: (if .[3] == "" then null else {name: .[3], arguments: (.[4] | fromjson)} end), more: [],
                 columns: ((.[5] // "") | split("|") | .[1:2] | map(select(. != ""))),
