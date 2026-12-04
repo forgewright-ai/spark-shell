@@ -461,7 +461,7 @@ snd_set() {   # snd_set out|mic LEVEL|+5|-5|mute|muted|unmuted (mute toggles)
             case $1 in
                 mute) wpctl set-mute "$n" toggle ;; muted) wpctl set-mute "$n" 1 ;; unmuted) wpctl set-mute "$n" 0 ;;
                 +*|-*) wpctl set-volume -l 1.0 "$n" "${1#[+-]}%${1%"${1#?}"}" ;;
-                *) wpctl set-volume -l "$(awk -v v="$1" 'BEGIN { printf "%.2f", (v > 100 ? v / 100 : 1) }')" "$n" "$1%" ;;   # above 100 only to keep a level another mixer set
+                *) wpctl set-volume -l "$(awk -v v="$1" 'BEGIN { if (v > 100) printf "%.2f", v / 100; else printf "1.0" }')" "$n" "$1%" ;;   # above 100 only to keep a level another mixer set
             esac ;;
         pactl) k=sink; n=@DEFAULT_SINK@; [ "$t" = out ] || { k=source; n=@DEFAULT_SOURCE@; }
             n=${SND_TARGET_ID:-$n}

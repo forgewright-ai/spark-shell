@@ -6420,7 +6420,7 @@ STUB
     [ "$(t mic name)" = "<span foreground='#aa0000'>$(printf '\342\227\217')</span>" ] && ok "PipeWire: a running capture stream turns the mic a red dot" || bad "wp mic live" "$(t mic name)"
     rm -f "$H/wp-rec"
     sh "$SH" bar volume up; sh "$SH" bar volume down; sh "$SH" bar volume mute; sh "$SH" bar volume mic
-    [ "$(cat "$wplog" 2>/dev/null)" = "$(printf '%s\n' 'set-volume -l 1.00 50 45%' 'set-volume -l 1.00 50 40%' 'set-mute 50 1' 'set-mute 52 1')" ] \
+    [ "$(cat "$wplog" 2>/dev/null)" = "$(printf '%s\n' 'set-volume -l 1.0 50 45%' 'set-volume -l 1.0 50 40%' 'set-mute 50 1' 'set-mute 52 1')" ] \
         && ok "PipeWire: the volume keys pin and verify the current device; absolute levels stay capped at 100 and mute follows readback" || bad "wp keys" "$(cat "$wplog" 2>&1)"
     line=$(sh "$SH" bar status --once); g=$(t out gauge)
     [ "$(count "$g" "'#ff5555'")" = 0 ] && ok "PipeWire: a muted output turns its gauge muted" || bad "wp muted" "$g"

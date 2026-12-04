@@ -390,7 +390,7 @@ class Sound(unittest.TestCase):
         self.assertEqual(self.shell("panel", "out", "adjust", "-5").stdout, "out at 115%\n")
         self.assertEqual(self.state()["nodes"]["55"]["vol"], 1.15)
         self.assertEqual(self.shell("panel", "out", "level", "50").stdout, "out at 50%\n")
-        self.assertIn("wpctl set-volume -l 1.00 55 50%", self.calls())
+        self.assertIn("wpctl set-volume -l 1.0 55 50%", self.calls())
         self.assertNotEqual(self.shell("panel", "out", "level", "120").returncode, 0, "a level is 0 to 100 when asked")
 
     def test_the_page_steps_the_level_as_the_keys_do(self):
