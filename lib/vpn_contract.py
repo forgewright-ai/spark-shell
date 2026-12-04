@@ -38,7 +38,8 @@ IMPORT_OUTPUT = {"prepared": {"type": "string", "minLength": 78, "maxLength": 78
         "allowed_ips": {"type": "array", "maxItems": 128, "items": {"type": "string", "maxLength": 64}}},
         "required": ["public_key", "endpoint", "allowed_ips"], "additionalProperties": False}},
     "endpoint": {"type": "string", "maxLength": 300}, "transport": {"type": "string", "enum": ["tcp", "udp"]},
-    "authentication": {"type": "string", "minLength": 1, "maxLength": 32}},
+    "authentication": {"type": "string", "minLength": 1, "maxLength": 32},
+    "proxy": {"type": "string", "maxLength": 300}, "files": {"type": "integer", "minimum": 0, "maximum": 32}},
     "required": ["type", "name", "interface", "ipv4", "ipv6"], "additionalProperties": False}}
 NAME = {"type": "string", "minLength": 1, "maxLength": 80}
 FILE = {"type": "string", "format": "path", "minLength": 1, "maxLength": 1024}

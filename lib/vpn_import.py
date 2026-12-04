@@ -164,7 +164,8 @@ def preflight(protocol, data):
                 raise Refused("choose a CRL file for this imported profile")
             assets.append(words[1])
         if tag in ("http-proxy", "socks-proxy") and len(words) > 3 and words[3] not in ("auto", "stdin"):
-            assets.append(words[3])
+            # Native import reads this file into proxy credentials.
+            raise Refused("VPN proxy credential files cannot be imported")
         if tag == "auth-user-pass" and len(words) > 1:
             # Native import ignores this file's contents. Its credentials must
             # instead be supplied by the human secure-input workflow.
@@ -188,12 +189,14 @@ def private_workspace(workspace):
         raise Refused("the private VPN import workspace is unavailable") from None
 
 
-def stage(protocol, source, selected, workspace, check=lambda: None):
+def stage(protocol, source, selected, workspace, check=lambda: None, form=False):
     """Copy a human-selected input and its exact assets into a fresh workspace.
 
     Nothing is registered or activated. The caller retains the private copies
     through review and persistence; later source edits cannot change the import.
     No file contents or original paths are returned as public metadata.
+    An imported file may name only files in its own folder; a form's file
+    paths are the ones the person typed.
     """
     workspace = private_workspace(workspace)
     source = Path(source)
@@ -204,9 +207,13 @@ def stage(protocol, source, selected, workspace, check=lambda: None):
     try:
         if any(workspace.iterdir()):
             raise Refused("VPN import needs a new empty private workspace")
+        folder = source.parent.resolve(strict=True)
         for asset in dict.fromkeys(assets):
             check()
             original = source.parent / asset
+            if not form and (Path(asset).is_absolute() or ".." in Path(asset).parts or
+                             not original.parent.resolve(strict=True).is_relative_to(folder)):
+                raise Refused("an imported VPN profile can use only credential files in its own folder")
             snapshot = identity(original.lstat())
             copied[asset] = read_source(original, snapshot)
         # Complete validation and copying to memory precede all staging writes.
@@ -223,10 +230,8 @@ def stage(protocol, source, selected, workspace, check=lambda: None):
                 elif stripped and not stripped.startswith(("#", ";")):
                     words = openvpn_words(line)
                     tag = words[0].removeprefix("--") if words else ""
-                    position = (1 if tag in ASSETS else 3 if tag in ("http-proxy", "socks-proxy")
-                                and len(words) > 3 and words[3] in names else None)
-                    if position is not None:
-                        words[position] = str(workspace / names[words[position]])
+                    if tag in ASSETS:
+                        words[1] = str(workspace / names[words[1]])
                     line = " ".join(openvpn_quote(word) for word in words)
                 lines.append(line)
             data = ("\n".join(lines) + "\n").encode()

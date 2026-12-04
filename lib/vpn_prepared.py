@@ -8,7 +8,7 @@ import stat
 import time
 import uuid
 
-from vpn import Refused
+from vpn import Refused, endpoint, host
 from vpn_contract import review
 from vpn_import import identity, private_workspace, prepare, stage
 from vpn_creation import create
@@ -53,10 +53,20 @@ def connection_review(connection, check):
         if secret:
             result['public_key'] = run('pubkey', secret, check)
     else:
-        authentication = connection.get_setting_vpn().get_data_item('connection-type')
+        setting = connection.get_setting_vpn()
+        authentication = setting.get_data_item('connection-type')
         if not isinstance(authentication, str) or not 1 <= len(authentication) <= 32 or not authentication.isprintable():
             raise Refused('the native VPN authentication method cannot be reviewed')
         result['authentication'] = authentication
+        proxy = setting.get_data_item('proxy-server')
+        if proxy:
+            proxy_type, number = setting.get_data_item('proxy-type'), setting.get_data_item('proxy-port')
+            try:
+                if proxy_type not in ('http', 'socks'):
+                    raise ValueError()
+                result['proxy'] = proxy_type + ' ' + (endpoint({'host': proxy, 'port': int(number)}) if number else host(proxy))
+            except (Refused, TypeError, ValueError):
+                raise Refused('the VPN proxy cannot be reviewed') from None
     return result
 
 
@@ -177,7 +187,7 @@ class Imports:
             try:
                 with os.fdopen(fd, 'wb') as stream:
                     stream.write(data)
-                return stage(protocol, source, identity(source.lstat()), folder, self.native.check)
+                return stage(protocol, source, identity(source.lstat()), folder, self.native.check, form=True)
             finally:
                 source.unlink(missing_ok=True)
         return self.begin(protocol, values["name"], load, form=values)
@@ -198,6 +208,8 @@ class Imports:
                 configure_openvpn(connection, form)
             assets = manifest(folder, self.native.check)
             public_review = connection_review(connection, self.native.check)
+            if protocol == 'openvpn':
+                public_review['files'] = sum(name.startswith('asset-') for name in assets)
             token = uuid.uuid4().hex
             reference = "vpn-prepared:" + self.locator + ":" + token
             self.entries[token] = {"owner": owner, "lease": lease, "folder": folder, "connection": connection, "assets": assets,

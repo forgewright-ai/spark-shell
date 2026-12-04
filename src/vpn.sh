@@ -106,6 +106,7 @@ provide_vpn_prepared() {   # REFERENCE -- private draft, revalidated before ever
             ([detail("name";[.name]),detail("type";[.type])]
             + (if .interface!="" then [detail("interface";[.interface])] else [] end)
             + (if .type=="openvpn" then [detail("server";[.endpoint,.transport]),detail("authentication";[.authentication])]
+                + (if .proxy then [detail("proxy";[.proxy])] else [] end) + [detail("credential files";[(.files // 0)|tostring])]
                else [detail("public key";[.public_key // "unavailable"])] + [.peers[] | detail("peer";[.public_key,.endpoint] + .allowed_ips)] end)
             + (. as $review | ["ipv4","ipv6" | . as $family | $review[$family] |
                 if (has("addresses") and has("routes") and has("dns") and has("gateway") and has("allow_default_route") and has("automatic_routes")) then
