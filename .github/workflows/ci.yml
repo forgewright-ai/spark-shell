@@ -251,6 +251,7 @@ jobs:
           python3 -I test/vpn_forms_test.py
           python3 -I test/wifi_join_test.py
           python3 -I test/wifi_live_test.py
+          python3 -I test/wifi_iwd_test.py
           python3 -I test/notifications_test.py
   debian:
     # the same suite on Debian itself, where distro/debian.env's names are

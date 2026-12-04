@@ -148,10 +148,18 @@ def device(native):
             "permanent": str(native.get(native.device_path, DEVICE + ".Wireless", "PermHwAddress"))}
 
 
-def bind(native, expected):
+def standalone(native):
+    """The join module of a manager without NetworkManager's profile API."""
     if native.manager == "wpa_cli":
         import wifi_live
-        return wifi_live.bind(native, expected)
+        return wifi_live
+    import wifi_iwd
+    return wifi_iwd
+
+
+def bind(native, expected):
+    if native.manager in ("wpa_cli", "iwctl"):
+        return standalone(native).bind(native, expected)
     if str(native.bus.get_name_owner(native.service)) != native.owner or device(native) != expected:
         raise Refused("the native Wi-Fi interface changed; recovery needs a current selection", "unconfirmed")
 
@@ -234,9 +242,8 @@ def recover(native, folder, token, record):
         return {"status": "succeeded", "receipt": "this Wi-Fi recovery was already completed"}
     if record.get("manager", "nmcli") != native.manager:
         raise Refused("this Wi-Fi recovery receipt belongs to another network manager", "unconfirmed")
-    if native.manager == "wpa_cli":
-        import wifi_live
-        return wifi_live.recover(native, folder, token, record)
+    if native.manager in ("wpa_cli", "iwctl"):
+        return standalone(native).recover(native, folder, token, record)
     bind(native, record["device"])
     owned = created(native, record)
     if owned and record["phase"] == "connecting" and owned == record["activated"]:
@@ -307,9 +314,8 @@ def recover(native, folder, token, record):
 
 
 def connect(native, folder, target, password, hidden=None):
-    if native.manager == "wpa_cli":
-        import wifi_live
-        return wifi_live.connect(native, folder, target, password, hidden)
+    if native.manager in ("wpa_cli", "iwctl"):
+        return standalone(native).connect(native, folder, target, password, hidden)
     if native.manager != "nmcli" or getattr(native, "observer", None) is None:
         raise Refused("join a network from a live native Wi-Fi session")
     row = native.selected(target)

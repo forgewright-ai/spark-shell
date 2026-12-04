@@ -87,14 +87,14 @@ class Profiles:
 
     def around(self):
         """Public AP observations; equal SSIDs never collapse native targets."""
-        if self.manager not in ("nmcli", "wpa_cli"):
+        if self.manager not in ("nmcli", "wpa_cli", "iwctl"):
             raise Refused("native access-point discovery is not available for this manager")
         observer = getattr(self, "observer", None)
         before = observer.version() if observer is not None else None
         if str(self.bus.get_name_owner(self.service)) != self.owner:
             raise Refused("the native Wi-Fi service restarted; refresh the networks")
-        if self.manager == "wpa_cli":
-            rows = self.around_wpa(observer)
+        if self.manager in ("wpa_cli", "iwctl"):
+            rows = self.around_wpa(observer) if self.manager == "wpa_cli" else self.around_iwd(observer)
             if observer is not None and before != observer.version():
                 raise Refused("native access points changed during discovery; refresh the networks")
             return rows
@@ -170,9 +170,48 @@ class Profiles:
             rows.append(row)
         return rows
 
+    def iwd_device(self):
+        """iwd's objects and this radio's Device path, Station and address."""
+        objects = self.call("/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects")
+        devices = [str(p) for p, values in objects.items() if values.get(IWD + ".Device", {}).get("Name") == self.device]
+        if len(devices) != 1:
+            raise Refused("the selected Wi-Fi interface changed; refresh the networks")
+        self.device_path = devices[0]
+        address = str(objects[self.device_path][IWD + ".Device"].get("Address", "")).upper()
+        if not re.fullmatch(r"(?:[0-9A-F]{2}:){5}[0-9A-F]{2}", address):
+            raise Refused("the native Wi-Fi interface identity is unavailable")
+        return objects, objects[self.device_path].get(IWD + ".Station", {}), address
+
+    def around_iwd(self, observer):
+        """iwd's networks (one per SSID and security type), strongest first.
+
+        iwd chooses the access point within a network and reports a protected
+        personal network as psk, whether it uses WPA2 or WPA3. A network that
+        iwd already knows is connected through its saved profile instead.
+        """
+        objects, station, address = self.iwd_device()
+        rows = []
+        for path, signal in self.call(self.device_path, IWD + ".Station", "GetOrderedNetworks"):
+            network = objects.get(str(path), {}).get(IWD + ".Network")
+            if network is None or str(network.get("Device")) != self.device_path:
+                raise Refused("native access-point discovery was incomplete", "unconfirmed")
+            name, kind = str(network["Name"]), str(network["Type"])
+            if not 1 <= len(name.encode("utf-8")) <= 32:
+                raise Refused("native access-point discovery was incomplete", "unconfirmed")
+            security = {"open": "open", "psk": "psk", "8021x": "enterprise"}.get(kind, "unsupported")
+            known = str(network.get("KnownNetwork", "/")) not in ("", "/")
+            row = self.row(path, str(path), name, name, security, [address, name.encode("utf-8").hex(), kind])
+            row.update(id=row["id"].replace("wifi:", "wifi-ap:", 1), kind="access-point",
+                       ssid_hex=name.encode("utf-8").hex(), security_modes=[security], saved=known,
+                       strength=max(0, min(100, 2 * (int(signal) // 100 + 100))),
+                       connected=str(path) == str(station.get("ConnectedNetwork", "")) and station.get("State") == "connected",
+                       mutable=observer is not None and not known and security in ("open", "psk"))
+            rows.append(row)
+        return rows
+
     def interface(self):
         """The observed radio is the target when a hidden SSID is not visible."""
-        if self.manager not in ("nmcli", "wpa_cli"):
+        if self.manager not in ("nmcli", "wpa_cli", "iwctl"):
             raise Refused("native hidden-network configuration is unavailable for this manager")
         observer = getattr(self, "observer", None)
         before = observer.version() if observer is not None else None
@@ -183,6 +222,8 @@ class Profiles:
             # object lifetime, watched by the observer, is the radio identity.
             self.device_path = str(self.call("/fi/w1/wpa_supplicant1", WPA, "GetInterface", self.device))
             permanent = self.device
+        elif self.manager == "iwctl":
+            permanent = self.iwd_device()[2]
         else:
             self.device_path = str(self.call("/org/freedesktop/NetworkManager", NM, "GetDeviceByIpIface", self.device))
             permanent = str(self.get(self.device_path, NM + ".Device.Wireless", "PermHwAddress"))

@@ -34,6 +34,7 @@ class Lifetime:
         self.prefix = getattr(native, "reference_prefix", "wifi")
         self.epoch = uuid.uuid4().hex
         self.generations = {}
+        self.updates = {}
         self.revision = 0
         self.lock = threading.RLock()
         self.alive = True
@@ -52,6 +53,8 @@ class Lifetime:
             elif native.manager == "iwctl":
                 self.listen(self.interfaces_added, "InterfacesAdded", "org.freedesktop.DBus.ObjectManager", native.owner)
                 self.listen(self.interfaces_removed, "InterfacesRemoved", "org.freedesktop.DBus.ObjectManager", native.owner)
+                self.listen(self.known_updated, "PropertiesChanged", "org.freedesktop.DBus.Properties", native.owner,
+                            arg0="net.connman.iwd.KnownNetwork", path_keyword="path")
             else:
                 self.listen(self.changed, "NewConnection", "org.freedesktop.NetworkManager.Settings", native.owner)
                 self.listen(self.connection_removed, "Removed", "org.freedesktop.NetworkManager.Settings.Connection",
@@ -83,6 +86,7 @@ class Lifetime:
                 # A bounded registry may expire every selection, never reuse one.
                 self.epoch = uuid.uuid4().hex
                 self.generations.clear()
+                self.updates.clear()
             self.generations[path] = self.generations.get(path, 0) + 1
             self.revision += 1
 
@@ -91,22 +95,37 @@ class Lifetime:
             with self.lock:
                 self.epoch = uuid.uuid4().hex
                 self.generations.clear()
+                self.updates.clear()
                 self.revision += 1
 
     def connection_removed(self, *, path):
         self.changed(path)
 
     def interfaces_added(self, path, interfaces):
-        if "net.connman.iwd.KnownNetwork" in interfaces:
+        if "net.connman.iwd.KnownNetwork" in interfaces or "net.connman.iwd.Network" in interfaces:
             self.changed(path)
         if "net.connman.iwd.Device" in interfaces:
             self.device_changed(path)
 
     def interfaces_removed(self, path, interfaces):
-        if "net.connman.iwd.KnownNetwork" in interfaces:
+        if "net.connman.iwd.KnownNetwork" in interfaces or "net.connman.iwd.Network" in interfaces:
             self.changed(path)
         if "net.connman.iwd.Device" in interfaces:
             self.device_changed(path)
+
+    def known_updated(self, interface, *_, path):
+        # iwd reports a profile file another client replaced faster than its
+        # own file watch as one update of the same object, not a remove and add.
+        with self.lock:
+            path = str(path)
+            if path in self.generations or len(self.updates) < 10000:
+                self.updates[path] = self.updates.get(path, 0) + 1
+                self.revision += 1
+
+    def updated(self, path):
+        with self.lock:
+            self.check()
+            return self.updates.get(str(path), 0)
 
     def check(self):
         with self.lock:
