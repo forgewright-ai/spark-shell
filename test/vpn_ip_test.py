@@ -127,6 +127,46 @@ class IP(unittest.TestCase):
             self.native.restore(result["undo"])
         self.assertFalse(entry["settings"]["ipv4"]["ignore-auto-routes"])
 
+    def tampered(self, tool, args, change, index=0):
+        token = self.act(tool, args, index)["undo"]
+        path = vpn.receipts() / (token.split(":")[1] + ".json")
+        record = json.loads(path.read_text())
+        change(record["before"])
+        path.write_text(json.dumps(record))
+        count = len(self.native.mutations)
+        with self.assertRaises(vpn.Refused):
+            self.native.restore(token)
+        self.assertEqual(len(self.native.mutations), count)
+
+    def test_tampered_ip_recovery_fields_never_restore(self):
+        address = {"family": "ipv4", "method": "manual", "addresses": "198.51.100.10/24", "gateway": "none"}
+        routing = {"family": "ipv4", "automatic": False, "default_route": False}
+        many = [{"address": "192.0.2.%d" % n, "prefix": 24} for n in range(1, 66)]
+        for tool, args, change in (
+                ("vpn_routing", routing, lambda before: before.update(extra=1)),
+                ("vpn_routing", routing, lambda before: before.update({"ignore-auto-routes": "yes"})),
+                ("vpn_address", address, lambda before: before.update(method="evil")),
+                ("vpn_address", address, lambda before: before.update({"address-data": many})),
+                ("vpn_address", address, lambda before: before["address-data"][0].update(extra="x")),
+                ("vpn_address", address, lambda before: before["address-data"][0].update(label="bad label!"))):
+            with self.subTest(tool=tool, change=change):
+                self.setUp()
+                self.tampered(tool, args, change)
+        self.setUp()
+        self.native.entries["/profile/1"]["settings"]["ipv6"]["route-data"] = [
+            {"dest": "2001:db8:1::", "prefix": 64, "next-hop": "fe80::1"}]
+        self.tampered("vpn_route", {"family": "ipv6", "destination": "2001:db8:1::/64", "gateway": "fe80::1",
+                                    "metric": -1, "present": False},
+                      lambda before: before["route"].update(dest="2001:db8:9::"), index=1)
+
+    def test_legacy_only_native_fields_are_never_changed(self):
+        group = self.native.entries["/profile/0"]["settings"]["ipv4"]
+        group["addresses"] = group.pop("address-data")
+        with self.assertRaisesRegex(vpn.Refused, "does not expose recoverable IP fields"):
+            self.act("vpn_address", {"family": "ipv4", "method": "manual", "addresses": "198.51.100.10/24",
+                                     "gateway": "none"})
+        self.assertEqual(self.native.mutations, [])
+
     def test_invalid_or_unknown_fields_refuse_the_whole_request(self):
         valid = {"family": "ipv6", "present": True, "destination": "2001:db8:1::/64", "gateway": "none", "metric": 0}
         invalid = [dict(valid, present=1), dict(valid, command="untrusted"), dict(valid, metric=True),
