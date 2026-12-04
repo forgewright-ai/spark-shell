@@ -107,6 +107,33 @@ class Recovery(unittest.TestCase):
         self.assertIn('/profile/later', self.native.entries)
         self.assertFalse(self.native.mutations)
 
+    def test_a_receipt_naming_another_profile_never_removes_it(self):
+        self.record['path'] = '/profile/1'
+        self.save()
+        with self.assertRaisesRegex(Refused, 'creation receipt is unavailable'):
+            recover(self.native, self.token, self.folder)
+        self.assertFalse(self.native.mutations)
+        self.assertIn('/profile/1', self.native.entries)
+
+    def test_removal_waits_for_live_observation(self):
+        observer, self.native.observer = self.native.observer, None
+        self.addCleanup(setattr, self.native, 'observer', observer)
+        with self.assertRaisesRegex(Refused, 'manager ended; preserve its current profiles'):
+            recover(self.native, self.token, self.folder)
+        self.assertFalse(self.native.mutations)
+
+    def test_a_change_observed_during_the_activation_read_refuses_removal(self):
+        active = self.native.active
+        def changed():
+            self.native.activations.append({'path': '/active/other', 'profile': '/profile/1', 'state': 2,
+                                            'devices': ['/device/other']})
+            self.native.emit('PropertiesChanged', 'org.freedesktop.NetworkManager',
+                             {'ActiveConnections': [a['path'] for a in self.native.activations]}, [])
+            return active()
+        with patch.object(self.native, 'active', changed), self.assertRaisesRegex(Refused, 'state changed during recovery'):
+            recover(self.native, self.token, self.folder)
+        self.assertFalse(self.native.mutations)
+
     def test_public_receipts_are_strict_and_contain_no_credentials(self):
         text = (self.folder/('c'*32 + '.json')).read_text()
         self.assertNotIn('synthetic-private-credential', text)
