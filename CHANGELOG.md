@@ -20,6 +20,9 @@
   the volume keys, for a keyboard without them.
 - Fedora and openSUSE install PipeWire's tools: the microphone's
   recording sign and a card's other ports need them.
+- A firewall, VPN or address change made in the dialog asks for the
+  administrator password at the terminal the dialog runs in, through
+  polkit's own prompt. The dialog reads no keys while the prompt is up.
 
 ## v0.179
 
