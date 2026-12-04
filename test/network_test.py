@@ -319,6 +319,22 @@ class NativeRecovery(unittest.TestCase):
             self.assertEqual(self.public["ipv6"]["dns-data"], ["2001:db8::55"])
 
 
+class TerminalAuthentication(unittest.TestCase):
+    def test_no_native_agent_prompts_from_a_background_process_group(self):
+        # The dialog runs providers in their own group: a password prompt
+        # there would hand what the person types to the dialog's input.
+        master, slave = os.openpty()
+        self.addCleanup(os.close, master)
+        tty = os.fdopen(slave, "r+b", buffering=0)
+        with patch.object(network, "open", create=True, return_value=tty), \
+                patch.object(network.os, "geteuid", return_value=1000), \
+                patch.object(network.os, "tcgetpgrp", return_value=os.getpgrp() + 1), \
+                patch.object(network.subprocess, "Popen") as agent:
+            with network.terminal_authentication((os.getpid(), "1")):
+                pass
+        agent.assert_not_called()
+
+
 class Identity(unittest.TestCase):
     def test_only_one_consistent_live_identity_is_recorded(self):
         values = dict(uuid=UUID, owners=[":1.7"], bus="a" * 32, active="/active/1", connection="/profile/1")
@@ -749,6 +765,26 @@ class Network(unittest.TestCase):
 
 
 class Provider(unittest.TestCase):
+    def test_a_restore_grant_holds_the_receipt_to_its_section_interfaces(self):
+        # wifi_restore once restored a wired receipt under a grant naming Wi-Fi.
+        with tempfile.TemporaryDirectory() as tmp:
+            token = "c" * 64
+            (Path(tmp) / "network").mkdir()
+            (Path(tmp) / "network" / (token + ".json")).write_text(json.dumps({"backend": "dhcpcd", "device": "eth0"}))
+            script = '''. "$1/src/undo.sh"
+panel_section_ok() { :; }
+bar_wired() { echo eth0; }
+bar_wireless() { echo wlan0; }
+network_action() { echo "checked $4" >&2; }
+panel_gate "$2" restore "$3"
+'''
+            def gate(section):
+                return subprocess.run(["sh", "-c", script, "gate", str(REPO), section, token], env={**os.environ, "STATE_DIR": tmp},
+                                      capture_output=True, text=True, timeout=10)
+            wifi, lan = gate("wifi"), gate("lan")
+            self.assertEqual((wifi.returncode, wifi.stdout.strip(), wifi.stderr), (1, "that receipt's interface is not a wifi interface here", ""))
+            self.assertEqual((lan.returncode, lan.stdout.strip(), lan.stderr), (0, token, "checked lan\n"))
+
     def test_setup_uses_native_services_and_never_replaces_an_owner(self):
         for family, package, manager in (("debian", "network-manager", "apt-get"),
                                          ("arch", "networkmanager", "pacman"),

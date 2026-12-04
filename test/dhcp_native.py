@@ -81,7 +81,7 @@ dns = action('dns', 'proof0', '198.51.100.53')
 check('192.0.2.8', '198.51.100.53')
 print('PASS: native DNS and private root receipt', flush=True)
 assert (native.STATE / (dns['undo'] + '.json')).stat().st_mode & 0o777 == 0o600
-assert json.loads((state / (dns['undo'] + '.json')).read_text()) == {'backend': 'dhcpcd'}
+assert json.loads((state / (dns['undo'] + '.json')).read_text()) == {'backend': 'dhcpcd', 'device': 'proof0'}
 assert network.run(state, 'restore', dns['undo'], [], check=True) == {}
 private = native.STATE / (dns['undo'] + '.json')
 saved = private.read_text()
@@ -94,11 +94,12 @@ for changed in ('missing', 'caller', 'target'):
         else: record['target']['index'] = '99999'
         private.write_text(json.dumps(record))
     try:
-        network.run(state, 'restore', dns['undo'], [], check=True)
+        # The preflight reads only the local pointer; dispatch checks the rest.
+        network.run(state, 'restore', dns['undo'], [])
     except network.Refused:
         pass
     else:
-        raise AssertionError('private undo preflight accepted ' + changed)
+        raise AssertionError('private undo accepted ' + changed)
     finally:
         private.write_text(saved)
         private.chmod(0o600)

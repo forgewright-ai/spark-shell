@@ -37,6 +37,7 @@ class Native(RadioFixture):
         self.activation = "/active/previous"
         self.calls, self.credentials = [], []
         self.other_ap = self.concurrent = self.leaving = False
+        self.denied = set()
 
     def get(self, path, interface, key):
         if key == "VersionId":
@@ -55,6 +56,8 @@ class Native(RadioFixture):
         if method == "ListConnections":
             return list(self.profiles)
         if method == "GetSettings":
+            if path in self.denied:
+                raise wifi.Refused("the native Wi-Fi service denied permission")
             return copy.deepcopy(self.profiles[path])
         if method == "AddConnection2":
             settings, flags, options = args
@@ -192,6 +195,17 @@ class Joins(unittest.TestCase):
         with self.assertRaises(wifi.Refused):
             join.recover(self.native, self.folder, token, record)
         self.assertEqual(self.native.calls, before)
+
+    def test_another_accounts_private_profile_never_blocks_a_join_or_its_undo(self):
+        # NetworkManager lists every profile but denies GetSettings on one private to another account.
+        self.native.profiles["/profile/private"] = {"connection": {"uuid": "private-uuid", "id": "Theirs"}}
+        self.native.versions["/profile/private"] = 1
+        self.native.denied.add("/profile/private")
+        self.assertEqual(self.connect()["status"], "succeeded")
+        token, record = self.record()
+        self.assertEqual(join.recover(self.native, self.folder, token, record)["status"], "succeeded")
+        self.assertNotIn("/profile/created", self.native.profiles)
+        self.assertIn("/profile/private", self.native.profiles)
 
     def test_later_profile_edits_prevent_undo_and_preserve_native_state(self):
         self.connect()
@@ -428,6 +442,29 @@ class Joins(unittest.TestCase):
         undo = self.undo()
         with self.during_recovery(lambda: setattr(self.native, "activation", "/active/other")):
             self.refused(undo, "native connectivity changed during recovery")
+
+    def test_undo_after_a_later_native_disconnect_never_reconnects(self):
+        from wifi_iwd_test import Iwd
+        from wifi_live_test import Supplicant
+        import wifi_live
+        self.connect()
+        self.native.active, self.native.activation, self.native.ap = "", "/", "/"
+        self.assertEqual(self.undo()()[1], ["Delete"])
+        iwd, wpa = Iwd(), Supplicant()
+        self.addCleanup(iwd.observer.close)
+        self.addCleanup(wpa.observer.close)
+        with patch.object(wifi_live.subprocess, "run", wpa.command):
+            for native, password, reconnect in ((iwd, "", "Connect"), (wpa, self.password, "select_network")):
+                with self.subTest(manager=native.manager):
+                    folder = Path(tempfile.mkdtemp(dir=self.folder))
+                    token = join.connect(native, folder, native.around()[0]["id"], password)["undo"]
+                    if native is iwd:
+                        iwd.connected = "/"
+                    else:
+                        wpa.call(wpa.device_path, "", "Disconnect")
+                    native.calls.clear()
+                    join.recover(native, folder, token, join.load(folder, token))
+                    self.assertNotIn(reconnect, native.calls)
 
     def test_a_switch_after_reactivation_keeps_the_created_profile(self):
         self.connect()

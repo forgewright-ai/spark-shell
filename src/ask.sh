@@ -392,7 +392,7 @@ LOCAL_RISK="wifi_forget window_close bt_pair"
 step_risky() {   # step_risky SECTION ACTION [ARG] -> 0 when the step waits for a typed yes: its tool's destructive hint, or LOCAL_RISK
     action_tool "$1" "$2${3:+ $3}" || return 1
     tool_spec "$_tool" || return 1
-    case $_th in *a*) return 1 ;; *d*) return 0 ;; esac
+    case $_th in *d*) return 0 ;; esac
     case " $LOCAL_RISK " in *" $_tool "*) return 0 ;; esac
     return 1
 }
@@ -428,11 +428,18 @@ want_run() {   # plays $TMP/plan: a question's steps are proposed, a risky step 
                   if [ -z "$tn" ] && action_tool "$pg" "$ac${ga:+ $ga}" && tool_spec "$_tool"; then
                       case $_th in *a*) tn=$_tool; aj=$(tool_args_json "$_tool" "$_tv") ;; esac
                   fi
-                  if step_risky "$pg" "$ac" "$ga" && ! step_yes "$_wl"; then printf '%s %s: cancelled (it takes a typed yes)\n' "$PANEL_CROSS" "$_wl"; _wf=1; continue; fi
+                  _wa=''; [ -z "$tn" ] || ! tool_spec "$tn" || case $_th in *a*) _wa=1 ;; esac   # the authorization host asks for its own typed yes
+                  if [ -z "$_wa" ] && step_risky "$pg" "$ac" "$ga" && ! step_yes "$_wl"; then printf '%s %s: cancelled (it takes a typed yes)\n' "$PANEL_CROSS" "$_wl"; _wf=1; continue; fi
+                  _wb=''
+                  if [ -n "$_wa" ]; then   # the consent prompt shows the row's label beside its reference, as untrusted text
+                      [ ! -s "$TMP/want.names" ] || _wb=$(jq -Rr --arg t "$tn" --argjson a "$aj" 'split("\t") | select(length >= 3 and .[0] == $t and .[2] != "" and .[2] != .[1]
+                          and $a[(.[3] // "") | if . == "" then "name" else . end] == .[1]) | .[2]' "$TMP/want.names" 2>/dev/null | awk '!s[$0]++' | paste -sd ';' -) || _wb=''
+                      [ ! -t 1 ] || printf '%s\n' "$_wl"   # the step before its prompt; captured lines would be drawn over the prompt
+                  fi
                   if [ -n "$tn" ]; then
                       # wait is interruptible; the top-level EXIT trap owns
                       # this subtree while its domain operation is running.
-                      want_call "$pg" "$tn" "$aj" > "$TMP/want.step.out" & CALL_WORKER=$!
+                      want_call "$pg" "$tn" "$aj" "$_wb" > "$TMP/want.step.out" & CALL_WORKER=$!
                       _ws=0; wait "$CALL_WORKER" || _ws=$?; CALL_WORKER=''
                       _l=$(cat "$TMP/want.step.out")
                       if [ "$_ws" = 0 ]; then printf '%s %s\n' "$PANEL_TICK" "$_l"; _wd=$((_wd + 1)); else printf '%s %s\n' "$PANEL_CROSS" "$_l"; _wf=1; fi
@@ -451,7 +458,7 @@ want_play() {   # want_play WORDS -> one line per step with its sign, or the ans
     want_run || _st=$?
     return "$_st"
 }
-want_call() (   # the terminal uses the provider's validated execution contract, with no wire or client authority
+want_call() (   # want_call SECTION TOOL ARGUMENTS [LABEL] -- the terminal uses the provider's validated execution contract, with no wire or client authority
     sec=$1; CLIENT_PAIRING=''; CLIENT_ELICITATION=''; SUBSCRIBED=''; PROVIDE_CLIENT=''; provide_person_clear
     exec 9>&-
     # Recovery can invoke a domain operation from another provider worker.
@@ -462,7 +469,7 @@ want_call() (   # the terminal uses the provider's validated execution contract,
     rm -f "$TMP/want.result" "$TMP/rows.last"
     tool_spec "$2" || exit 1
     case $_th in
-        *a*) jq -cn --arg n "$2" --argjson a "$3" '{name:$n,arguments:$a}' | python3 -B -I "$REPO/lib/authorization.py" call "$sec" "${WANT_CALL_OWNER:-}" > "$TMP/want.result" || : ;;
+        *a*) jq -cn --arg n "$2" --argjson a "$3" --arg l "${4:-}" '{name:$n,arguments:$a} + (if $l == "" then {} else {label:$l} end)' | python3 -B -I "$REPO/lib/authorization.py" call "$sec" "${WANT_CALL_OWNER:-}" > "$TMP/want.result" || : ;;
         *) provide_call 0 "$(jq -cn --arg n "$2" --argjson a "$3" '{name:$n,arguments:$a}')" || : ;;
     esac
     [ -s "$TMP/want.result" ] || { echo 'the action may have happened, but no result was returned'; exit 1; }
@@ -479,7 +486,10 @@ want_json() {   # -> the plan as one JSON object for the dialog: {"answer", "que
         case $k in
             say) jq -cn --arg t "$pg" '{answer: $t}' ;;
             no) jq -cn --arg t "$pg" '{refused: $t}' ;;
-            step) if [ -n "$tn" ]; then jq -cn --arg n "$tn" --argjson a "$aj" --arg l "$pg $ac${ar:+ $ar}" '{name:$n, arguments:$a, line:$l}'
+            step) if [ -n "$tn" ]; then   # no line where it leaves an argument out: the dialog then shows each one
+                      _jl="$pg $ac${ar:+ $ar}"
+                      { action_tool "$pg" "$ac${ar:+ $ar}" && [ "$_tool" = "$tn" ] && tool_call_json "$_tool" "$_tv" | jq -e --argjson a "$aj" '(.arguments | keys) == ($a | keys)' >/dev/null 2>&1; } || _jl=''
+                      jq -cn --arg n "$tn" --argjson a "$aj" --arg l "$_jl" '{name:$n, arguments:$a} + (if $l == "" then {} else {line:$l} end)'
                   elif action_tool "$pg" "$ac${ar:+ $ar}"; then tool_call_json "$_tool" "$_tv" "$pg $ac${ar:+ $ar}"
                   else jq -cn --arg t "$PANEL_CROSS $pg: $ac is not a step the dialog takes" '{refused: $t}'; fi ;;
         esac

@@ -190,10 +190,15 @@ def recover(native, folder, token, record):
     previous = record["previous"]
     listed = {path: value for path, value in networks(native).items() if path != mine}
     same = {path: (v["ssid"], v["bssid"]) for path, v in listed.items()} == {
-        path: (v["ssid"], v["bssid"]) for path, v in previous["networks"].items()}
+        path: (v["ssid"], v["bssid"]) for path, v in previous["networks"].items()} and not any(
+        # Selection only disables blocks: one enabled since was another client's choice.
+        v["enabled"] and not previous["networks"][path]["enabled"] for path, v in listed.items())
     now, network = state(native)
     if network not in ("/", previous["network"], mine):
         raise Refused("another native network is now active; recovery left it unchanged", "unconfirmed")
+    if record["phase"] == "ready" and network == "/" and mine:
+        # A disconnect after a completed join, our block kept, is the person's: no reconnect.
+        previous = {**previous, "network": "/"}
     if mine:
         native.call(native.device_path, INTERFACE, "RemoveNetwork", native.dbus.ObjectPath(mine))
         if owned(native, record) is not None:

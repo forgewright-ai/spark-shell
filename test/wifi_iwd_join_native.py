@@ -49,6 +49,7 @@ def main():
     security = os.environ.get("SPARK_SHELL_TEST_WIFI_SECURITY", "wpa2")
     hidden = os.environ.get("SPARK_SHELL_TEST_WIFI_HIDDEN") == "1"
     assert security in ("open", "wpa2", "wpa3")
+    assert not (hidden and security == "wpa3"), "spark-shell refuses a hidden WPA3 join under iwd, which cannot confirm it"
     bus = dbus.SystemBus()
     assert not bus.name_has_owner(IWD), "iwd already runs on this machine"
     original = Path("/sys/module/mac80211_hwsim/parameters/radios").read_text().strip()

@@ -111,7 +111,7 @@ def main(native=None):
             source.write_bytes(profile(protocol, form))
             private = root/('form-' + protocol + str(index))
             private.mkdir(mode=0o700)
-            staged = stage(protocol, source, identity(source.stat()), private)
+            staged = stage(protocol, source, identity(source.stat()), private, form=True)
             connection = prepare(protocol, staged, form['name'], private)
             if protocol == 'openvpn':
                 from vpn_forms import configure_openvpn

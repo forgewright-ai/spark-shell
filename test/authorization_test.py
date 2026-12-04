@@ -2,9 +2,12 @@
 """The terminal consent host refuses malformed callers and requests before any prompt."""
 import io
 import json
+import os
 from pathlib import Path
+import select
 import subprocess
 import sys
+import time
 import unittest
 from unittest.mock import patch
 
@@ -48,6 +51,49 @@ class Requests(unittest.TestCase):
                 patch.object(authorization, "human_call", side_effect=AssertionError("parsed oversized input")):
             self.assertEqual(authorization.main(), 1)
         self.assertEqual(json.loads(out.getvalue())["structuredContent"]["status"], "failed")
+
+
+class Answers(unittest.TestCase):
+    def test_only_a_line_typed_after_the_prompt_answers_it(self):
+        script = '''import fcntl, json, os, select, sys, termios, tty
+sys.path.insert(0, sys.argv[1])
+import authorization
+terminal = int(sys.argv[2])
+os.setsid(); fcntl.ioctl(terminal, termios.TIOCSCTTY, 0)
+if sys.argv[3] == "raw":
+    tty.setraw(terminal)
+authorization._native_call = lambda section, request: {"isError": False}
+print("ready", flush=True)
+select.select([terminal], [], [], 5)
+print(json.dumps(authorization.human_call("storage", {"name": "storage_mount", "arguments": {"name": "fs:exact"}})))
+'''
+        for mode in ("line", "raw"):
+            with self.subTest(mode=mode):
+                master, slave = os.openpty()
+                child = subprocess.Popen([sys.executable, "-I", "-c", script, str(REPO / "lib"), str(slave), mode],
+                                         stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                         pass_fds=(slave,), text=True)
+                os.close(slave)
+                try:
+                    self.assertEqual(child.stdout.readline(), "ready\n")
+                    os.write(master, b"yes\n")   # typed before any prompt
+                    shown, deadline = b"", time.monotonic() + 10
+                    while child.poll() is None and time.monotonic() < deadline:
+                        if select.select([master], [], [], .05)[0]:
+                            try:
+                                shown += os.read(master, 4096)
+                            except OSError:
+                                break
+                            if b"Type yes: " in shown:
+                                shown = b""
+                                os.write(master, b"no\n")
+                    out, err = child.communicate(timeout=10)
+                    self.assertTrue(json.loads(out)["isError"], out + err)
+                finally:
+                    os.close(master)
+                    if child.poll() is None:
+                        child.kill()
+                        child.wait()
 
 
 class Lifetime(unittest.TestCase):

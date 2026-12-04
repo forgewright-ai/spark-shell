@@ -96,6 +96,14 @@ class Prepared(unittest.TestCase):
         with self.assertRaises(Refused):
             self.store.commit(reference)
 
+    def test_a_verified_save_removes_the_plaintext_parser_input(self):
+        reference = self.prepare()
+        folder = next(iter(self.store.entries.values()))['folder']
+        with patch.object(vpn_prepared, 'create', return_value={'status': 'succeeded', 'recovery': 'vpn-created:' + 'c'*32}):
+            self.store.commit(reference)
+        self.assertTrue(folder.exists())
+        self.assertEqual(list(folder.rglob('*')), [])
+
     def test_review_refresh_is_private_bound_and_does_not_mutate_the_draft(self):
         reference = self.prepare()
         self.assertEqual(self.store.pending(), [{'prepared': reference, 'name': 'Office', 'type': 'wireguard'}])

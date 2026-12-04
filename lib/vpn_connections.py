@@ -3,7 +3,7 @@ import re
 import time
 import uuid
 
-from vpn import ACTIVE, NM, ROOT, SETTINGS, Profiles, Refused, kind, read_receipt, receipts, save, settings_digest, transaction
+from vpn import ACTIVE, NM, ROOT, SETTINGS, Denied, Profiles, Refused, kind, read_receipt, receipts, save, settings_digest, transaction
 
 
 def object_path(value):
@@ -169,7 +169,10 @@ class Connections(Profiles):
             raise Refused("the native VPN profile is still present; removal is not confirmed", "unconfirmed")
         replaced = False
         for path in paths:
-            _, settings = self.profile(path)
+            try:
+                _, settings = self.profile(path)
+            except Denied:
+                continue  # another account's private profile; its UUID cannot be read
             if settings.get("connection", {}).get("uuid") == row["uuid"]:
                 replaced = True
         self.check()
@@ -270,17 +273,25 @@ class Connections(Profiles):
         record["base"] = base
         record["dispatching"] = True
         save(folder, token, record)
-        self.selected(reference, mutable=True)
-        if self.base_connection() != base:
-            raise Refused("the native base connection changed before activation")
-        self.available_interface(settings)
-        self.selected(reference, mutable=True)
-        self.profile_matches(target, unchanged=True)
-        if credentials is not None:
-            credentials.recovery = self.recovery
-            credentials.arm(target)
-        activation = str(self.call(ROOT, NM, "ActivateConnection", self.dbus.ObjectPath(row["path"]),
-                                  self.dbus.ObjectPath("/"), self.dbus.ObjectPath(base["path"] if row["type"] == "openvpn" else "/")))
+        try:
+            self.selected(reference, mutable=True)
+            if self.base_connection() != base:
+                raise Refused("the native base connection changed before activation")
+            self.available_interface(settings)
+            self.selected(reference, mutable=True)
+            self.profile_matches(target, unchanged=True)
+            if credentials is not None:
+                credentials.recovery = self.recovery
+                credentials.arm(target)
+            activation = str(self.call(ROOT, NM, "ActivateConnection", self.dbus.ObjectPath(row["path"]),
+                                      self.dbus.ObjectPath("/"), self.dbus.ObjectPath(base["path"] if row["type"] == "openvpn" else "/")))
+        except Refused:
+            if not self.dispatched:
+                # Nothing was sent, so there is no activation to undo.
+                record["dispatching"] = False
+                save(folder, token, record)
+                self.recovery = None
+            raise
         record["activation"] = activation
         record["activation_lifetime"] = None
         record["phase"] = "connecting"
@@ -407,20 +418,29 @@ class Connections(Profiles):
         if record['phase'] != 'reconnecting':
             # Write intent before dispatch. A lost activation reply can never
             # adopt a later native activation by UUID or automatically retry.
+            previous = dict(record)
             record["phase"] = "reconnecting"
             record.pop("activation", None)
             record["activation_lifetime"] = None
             save(folder, token, record)
-            self.check_base(record["base"])
-            reference = next((row["id"] for row in self.snapshot() if row["path"] == target["path"]), None)
-            row = self.selected(reference, mutable=True)
-            if row["active"]:
-                raise Refused("another client activated this VPN; preserve its current state")
-            self.available_interface(settings)
-            self.selected(reference, mutable=True)
-            self.profile_matches(target, unchanged=True)
-            record["activation"] = str(self.call(ROOT, NM, "ActivateConnection", self.dbus.ObjectPath(target["path"]),
-                self.dbus.ObjectPath("/"), self.dbus.ObjectPath(record["base"]["path"] if target["type"] == "openvpn" else "/")))
+            try:
+                self.check_base(record["base"])
+                reference = next((row["id"] for row in self.snapshot() if row["path"] == target["path"]), None)
+                row = self.selected(reference, mutable=True)
+                if row["active"]:
+                    raise Refused("another client activated this VPN; preserve its current state")
+                self.available_interface(settings)
+                self.selected(reference, mutable=True)
+                self.profile_matches(target, unchanged=True)
+                record["activation"] = str(self.call(ROOT, NM, "ActivateConnection", self.dbus.ObjectPath(target["path"]),
+                    self.dbus.ObjectPath("/"), self.dbus.ObjectPath(record["base"]["path"] if target["type"] == "openvpn" else "/")))
+            except Refused:
+                if not self.dispatched:
+                    # Nothing was sent; the disconnection stays undoable.
+                    record.clear()
+                    record.update(previous)
+                    save(folder, token, record)
+                raise
             save(folder, token, record)
         self.wait_connected(record, folder, token)
         record["active_profile_version"] = self.activated_profile(target)

@@ -282,10 +282,18 @@ wp_graph() {
 }
 wp_route() { if [ "$1" = out ]; then wp_routes Output; else wp_routes Input; fi | awk -F '\t' -v r="$2" '$1 ":" $3 == r { print; exit }'; }   # wp_route out|mic DEV:ROUTE -> its wp_routes line, fresh
 wp_route_moves() { wp_route "$1" "$2" | awk -F '\t' '$4 != $5 { print $1 "\t" $2 "\t" $5 }'; }   # wp_route_moves out|mic DEV:ROUTE -> DEV<tab>SERIAL<tab>PROFILE, the card's profile now, where picking the port moves it
-wp_card_back() {   # wp_card_back DEV SERIAL PROFILE -- the card on PROFILE again, if it is still that card
-    _wcb=$(read_once wp.graph wp_graph | awk -F '\t' -v d="$1" '($1 == "Output" || $1 == "Input") && $2 == d { print $3 "\t" $6; exit }')
-    [ "${_wcb%%"$TAB"*}" = "$2" ] && [ "${_wcb#*"$TAB"}" != "$3" ] || return 0   # gone, another card under its number, or on it
-    pw-cli set-param "$1" Profile "{ index: $3, save: true }" >/dev/null 2>&1 || { echo "its card did not take its profile back; nothing changed"; return 1; }
+wp_card() { read_once wp.graph wp_graph | awk -F '\t' -v d="$1" '($1 == "Output" || $1 == "Input") && $2 == d { print $3 "\t" $6; exit }'; }   # wp_card DEV -> SERIAL<tab>PROFILE, the card's profile now
+# wp_card_back DEV<tab>SERIAL<tab>PROFILE LEFT -- the card on PROFILE again, if it is still that card and still on LEFT,
+# the profile the pick left it on: one picked since is the person's, and kept
+wp_card_back() {
+    _wcv=$(printf '%s' "$1" | cut -f1); _wcp=$(printf '%s' "$1" | cut -f3)
+    case $_wcv in ''|*[!0-9]*) _wcp='' ;; esac
+    case $_wcp in ''|*[!0-9]*) echo "its card's record is not one of ours; nothing changed"; return 1 ;; esac
+    _wcb=$(wp_card "$_wcv")
+    [ "${_wcb%%"$TAB"*}" = "$(printf '%s' "$1" | cut -f2)" ] && [ "${_wcb#*"$TAB"}" != "$_wcp" ] || return 0   # gone, another card under its number, or on it
+    [ -n "$2" ] && [ "${_wcb#*"$TAB"}" = "$2" ] || { echo "its card's profile changed; those changes are preserved"; return 1; }
+    printf unconfirmed > "$TMP/action.status" || return 1
+    pw-cli set-param "$_wcv" Profile "{ index: $_wcp, save: true }" >/dev/null 2>&1 || { echo "its card did not take its profile back; nothing changed"; return 1; }
 }
 # wp_route_use out|mic DEV:ROUTE -- the card's profile that has the port, then the port, then its node the default; each
 # set as GNOME sets it, kept by WirePlumber for the next start (save). A profile's nodes come a moment after it is set.
@@ -685,13 +693,14 @@ snd_switch() (
     ROWS_READ=$TMP/snd-once; read_once_end   # each probe asked once until the next change
     SND=${SND:-$(snd_tool)}
     _switch_before=$(snd_choice "$1" @default) || { echo 'the current audio device is not available'; exit 1; }
-    _switch_card=''
+    _switch_card=''; _switch_left=''
     case $2 in
         restore:*)
             _switch_record=$(receipt_get "${2#restore:}" "sound-route:$1") || exit 1
             [ "$(printf '%s' "$_switch_record" | jq -c .after.selection)" = "$_switch_before" ] || { echo 'the selected audio device changed; those changes are preserved'; exit 1; }
             _switch_target=$(printf '%s' "$_switch_record" | jq -c .before.selection)
-            _switch_card=$(printf '%s' "$_switch_record" | jq -r '.before.card // empty | [.dev, .serial, .profile] | @tsv') ;;   # the profile the pick moved its card off
+            _switch_card=$(printf '%s' "$_switch_record" | jq -r '.before.card // empty | [.dev, .serial, .profile] | @tsv')   # the profile the pick moved its card off
+            _switch_left=$(printf '%s' "$_switch_record" | jq -r '.after.card.profile // empty') ;;   # and the one it left the card on
         *) _switch_target=$(snd_choice "$1" "$2") || { echo "no unique $1 named $2; select its device in the list"; exit 1; } ;;
     esac
     _switch_ref=$(printf '%s' "$_switch_target" | jq -r .ref)
@@ -702,11 +711,13 @@ snd_switch() (
     _switch_token=$(receipt_begin "sound-route:$1" '{}' "$_switch_old" "$_switch_new") || exit 1
     read_once_end
     [ "$(snd_choice "$1" "$_switch_ref")" = "$_switch_target" ] && [ "$(snd_choice "$1" @default)" = "$_switch_before" ] || { echo 'the audio devices changed before apply'; exit 1; }
+    [ -z "$_switch_card" ] || { wp_card_back "$_switch_card" "$_switch_left" || exit 1; read_once_end; }
     printf unconfirmed > "$TMP/action.status" || exit 1
-    [ -z "$_switch_card" ] || { wp_card_back $_switch_card || exit 1; read_once_end; }
     snd_select "$1" "$_switch_ref" || exit 1
     read_once_end
     [ "$(snd_choice "$1" @default)" = "$_switch_target" ] || { echo 'the selected audio device could not be confirmed'; exit 1; }
+    [ -z "$_switch_moves" ] || _switch_new=$(jq -cn --argjson s "$_switch_target" --arg d "${_switch_moves%%"$TAB"*}" --arg c "$(wp_card "${_switch_moves%%"$TAB"*}")" \
+        '{selection:$s, card: ($c | split("\t") | {dev: $d, serial: .[0], profile: .[1]})}')
     receipt_finish "$_switch_token" "$_switch_new" || exit 1
     printf '%s' "$_switch_token" > "$TMP/sound.undo"
     _switch_said="$1 $(printf '%s' "$_switch_target" | jq -r .name)"

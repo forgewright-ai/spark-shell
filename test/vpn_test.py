@@ -92,7 +92,8 @@ class Native(vpn.Profiles):
 class Contracts(unittest.TestCase):
     def test_endpoint_validation_rejects_options_credentials_and_malformed_addresses(self):
         for value in ("--script-security", "you@example.com", "vpn.example\nup bad", "https://vpn.example",
-                      "vpn.example;echo", "127.0.0.1", "::", "ff02::1", "fe80::1%eth0", "256.256.256.256"):
+                      "vpn.example;echo", "127.0.0.1", "::", "ff02::1", "fe80::1%eth0", "256.256.256.256",
+                      "0x7f.1", "0x7f000001", "0x0", "0xe0.1"):
             with self.subTest(value=value), self.assertRaises(vpn.Refused):
                 vpn.endpoint({"host": value, "port": 1194})
         self.assertEqual(vpn.endpoint({"host": "2001:db8::1", "port": 51820}), "[2001:db8::1]:51820")

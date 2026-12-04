@@ -112,6 +112,27 @@ class Recovery(unittest.TestCase):
             recover(self.native, self.token, self.folder)
         self.assertFalse(self.native.mutations)
 
+    def test_a_cancellation_before_dispatch_leaves_no_creation_to_undo(self):
+        import os, pwd
+        from types import SimpleNamespace
+        import vpn_creation
+        flags = SimpleNamespace(ALL='private', NO_SECRETS='public')
+        public = {'connection': {'uuid': '12345678-1234-4234-8234-123456789abc', 'type': 'wireguard', 'autoconnect': False,
+                                 'permissions': ['user:' + pwd.getpwuid(os.getuid()).pw_name + ':']}}
+        connection = SimpleNamespace(verify=lambda: None, verify_secrets=lambda: None, to_dbus=lambda flag: flag)
+        folder = self.folder/'create'
+        def cancel_after(folder, token, record):
+            save(folder, token, record)
+            self.native.cancelled = lambda: True
+        with patch.dict('sys.modules', {'gi.repository': SimpleNamespace(GLib=None, NM=SimpleNamespace(ConnectionSerializationFlags=flags))}), \
+                patch.object(vpn_creation, 'dbus_value', lambda value, _: {} if value == 'private' else public), \
+                patch.object(vpn_creation, 'save', cancel_after), self.assertRaises(Refused) as caught:
+            vpn_creation.create(self.native, connection, folder)
+        self.assertEqual(caught.exception.status, 'cancelled')
+        self.assertIsNone(getattr(caught.exception, 'recovery', None))
+        self.assertEqual(list(folder.iterdir()), [])
+        self.assertFalse(self.native.mutations)
+
     def test_public_receipts_are_strict_and_contain_no_credentials(self):
         text = (self.folder/('c'*32 + '.json')).read_text()
         self.assertNotIn('synthetic-private-credential', text)

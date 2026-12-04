@@ -12,7 +12,8 @@ vpn_session_start() {
     unset SPARK_SHELL_VPN_SESSION
     rm -f "$TMP/vpn.session"
     [ "$OS" != Darwin ] || return 0
-    ( provide_close_authority; exec python3 "$REPO/lib/vpn_session.py" serve "$TMP" "$$" ) </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- 6<&- 7<&- & VPN_SESSION_PID=$!
+    _vsr=$(exec sh -c 'echo "$PPID"')   # this shell's pid, not $$: the observer checks its parent, and a subshell may fork it
+    ( provide_close_authority; exec python3 "$REPO/lib/vpn_session.py" serve "$TMP" "$_vsr" ) </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- 6<&- 7<&- & VPN_SESSION_PID=$!
     _vst=0
     while [ ! -f "$TMP/vpn.session" ] && kill -0 "$VPN_SESSION_PID" 2>/dev/null && [ "$_vst" -lt 50 ]; do sleep .1; _vst=$((_vst + 1)); done
     if [ -f "$TMP/vpn.session" ]; then
@@ -106,6 +107,7 @@ provide_vpn_prepared() {   # REFERENCE -- private draft, revalidated before ever
             ([detail("name";[.name]),detail("type";[.type])]
             + (if .interface!="" then [detail("interface";[.interface])] else [] end)
             + (if .type=="openvpn" then [detail("server";[.endpoint,.transport]),detail("authentication";[.authentication])]
+                + (if .proxy then [detail("proxy";[.proxy])] else [] end) + [detail("credential files";[(.files // 0)|tostring])]
                else [detail("public key";[.public_key // "unavailable"])] + [.peers[] | detail("peer";[.public_key,.endpoint] + .allowed_ips)] end)
             + (. as $review | ["ipv4","ipv6" | . as $family | $review[$family] |
                 if (has("addresses") and has("routes") and has("dns") and has("gateway") and has("allow_default_route") and has("automatic_routes")) then

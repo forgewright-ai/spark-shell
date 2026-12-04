@@ -221,7 +221,8 @@ wifi_session_start() {   # one observer per Wi-Fi provider, before its first dis
     rm -f "$TMP/wifi.session"
     _wsm=$(wifi_tool); _wsi=$(wifi_if)
     [ -n "$_wsm" ] && [ -n "$_wsi" ] || return 0
-    ( provide_close_authority; exec python3 "$REPO/lib/wifi_session.py" "$_wsm" "$_wsi" "$TMP" "$$" ) </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- 6<&- 7<&- 8>&- & WIFI_SESSION_PID=$!
+    _wsp=$(exec sh -c 'echo "$PPID"')   # this shell's pid, the observer's parent: in a subshell $$ names another
+    ( provide_close_authority; exec python3 "$REPO/lib/wifi_session.py" "$_wsm" "$_wsi" "$TMP" "$_wsp" ) </dev/null >/dev/null 2>&1 3>&- 4<&- 5>&- 6<&- 7<&- 8>&- & WIFI_SESSION_PID=$!
     _wst=0
     while [ ! -f "$TMP/wifi.session" ] && kill -0 "$WIFI_SESSION_PID" 2>/dev/null && [ "$_wst" -lt 50 ]; do sleep .1; _wst=$((_wst + 1)); done
     if [ -f "$TMP/wifi.session" ]; then
@@ -377,10 +378,13 @@ layout_network() {
             _nt=$(python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" "$_network_show" "$_nd" | jq -er .target) || return 1
             _nv=$_nt${_nv#"$_nd"} ;;
         esac
-    fi
+        _ni=${_nv%% *}; _ni=${_ni#*:}; _ni=${_ni%:*}
+    else case $_nv in *[!0-9a-f]*) _ni='' ;; *) _ni=$(jq -r '.device // empty' "$STATE_DIR/network/$_nv.json" 2>/dev/null) || _ni='' ;; esac; fi
+    # the undo is replayed through the gate of the section journaled, which holds a receipt to its own interfaces
+    _nsec=lan; if [ -n "$_ni" ] && bar_wireless | grep -qxF -- "$_ni"; then _nsec=wifi; fi
     network_action "$1" "$_nv" check || return 1
     if [ "$MODE" != dry ] && [ "$YES" != 1 ]; then step_yes "change native network settings (the connection may drop)" || refuse 'network settings unchanged (use --yes to confirm)'; fi
-    panel_group_begin; panel_step lan "$1" "$_nv"; _rc=$?; panel_group_end; return "$_rc"
+    panel_group_begin; panel_step "$_nsec" "$1" "$_nv"; _rc=$?; panel_group_end; return "$_rc"
 }
 
 # --- bluetooth
@@ -450,12 +454,8 @@ bt_target_act() {   # ACTION EXACT-REF [VALUE] -- BlueZ revalidates adapter and 
 bt_act() {
     case $1 in
         connect|disconnect|pair|remove)
-            case $2 in bt:*) _btref=$2 ;;
-                *) _btref=$(bt_targets | jq -er --arg name "$2" '[.devices[] | select((.address | ascii_downcase) == ($name | ascii_downcase) or (.name | ascii_downcase) == ($name | ascii_downcase))] | select(length == 1) | .[0].id') || {
-                    echo 'select one exact Bluetooth device and adapter from the current list'; return 1;
-                } ;;
-            esac
-            bt_target_act "$1" "$_btref" ;;
+            case $2 in bt:*) ;; *) echo 'select one exact Bluetooth device and adapter from the current list'; return 1 ;; esac
+            bt_target_act "$1" "$2" ;;
         power) case $2 in *' adapter='*) bt_target_act power "${2##* adapter=}" "${2%% *}" ;;
                 *) echo 'select the Bluetooth adapter from the current list'; return 1 ;; esac ;;
         scan) bt_target_act scan ;;

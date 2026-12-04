@@ -41,7 +41,7 @@ class ImportBoundary(unittest.TestCase):
     def test_external_assets_are_listed_for_private_authorization(self):
         self.assertEqual(preflight('openvpn', b'client\nca "trusted root.pem"\nkey client.key\ncert client.crt\n'),
                          ['trusted root.pem', 'client.key', 'client.crt'])
-        self.assertEqual(preflight('openvpn', b'http-proxy proxy.example 8080 "proxy login"\nsocks-proxy proxy.example 1080 auto\n'), ['proxy login'])
+        self.assertEqual(preflight('openvpn', b'http-proxy proxy.example 8080\nsocks-proxy proxy.example 1080 auto\n'), [])
         with self.assertRaises(Refused):
             preflight('openvpn', b'client\nauth-user-pass credentials.txt\n')
 
@@ -98,6 +98,24 @@ class ImportBoundary(unittest.TestCase):
                 self.assertFalse(list(private.iterdir()))
             with self.assertRaises(Refused):
                 preflight('openvpn', b'ca some.pem\n' * 33)
+
+
+    def test_an_imported_profile_reads_no_file_outside_its_folder(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory).resolve()
+            (root/'secret').write_text('private-input')
+            folder, private = root/'downloads', root/'private'
+            folder.mkdir()
+            private.mkdir(mode=0o700)
+            (folder/'link').symlink_to(root)
+            source = folder/'profile.ovpn'
+            for reference in ('../secret', str(root/'secret'), 'link/secret'):
+                source.write_text('client\nca "' + reference + '"\n')
+                with self.subTest(reference=reference), self.assertRaisesRegex(Refused, 'its own folder'):
+                    stage('openvpn', source, identity(source.stat()), private)
+                self.assertFalse(list(private.iterdir()))
+            with self.assertRaisesRegex(Refused, 'proxy credential files'):
+                preflight('openvpn', b'client\nhttp-proxy proxy.example 8080 secret\n')
 
 
 class Workspace(unittest.TestCase):

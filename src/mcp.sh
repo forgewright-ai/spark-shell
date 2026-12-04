@@ -489,13 +489,13 @@ provide_call() {   # provide_call ID PARAMS -- a tool call: the arguments checke
         read:*r*|act:*) ;;
         read:*) rpc_error "$1" -32602 "the AI only reads on this account: $_name changes something"; return 0 ;;
     esac
+    _title=$_tt   # saved: the undo's tool_spec below resets _tt
+    _bad=$(tool_args_bad "$_args") || _bad='invalid arguments'
+    [ -z "$_bad" ] || { rpc_error "$1" -32602 "$_name: $_bad"; return 0; }
     _protected=''
     case $_th in *p*|*a*) _protected=1 ;; esac
     if [ -n "$_tq" ] && printf '%s' "$_args" | jq -e --arg k "$_tq" 'type == "object" and has($k)' >/dev/null; then _protected=1; fi
     [ -z "$_protected" ] || provide_authorize "$1" "$_name" "$_args" || { rpc_error "$1" -32602 "$_name requires local human authorization for this call"; return 0; }
-    _title=$_tt   # saved: the undo's tool_spec below resets _tt
-    _bad=$(tool_args_bad "$_args") || _bad='invalid arguments'
-    [ -z "$_bad" ] || { rpc_error "$1" -32602 "$_name: $_bad"; return 0; }
     [ "$_name" != notes_append ] || { provide_special "$1" provide_notes_append "$1" "$_args"; return 0; }
     case $_name in notes_rename|notes_trash|notes_restore) provide_special "$1" provide_notes_step "$1" "$_name" "$_args"; return 0 ;; esac
     case $_name in theme_copy_color|theme_export_palette) provide_special "$1" provide_palette_call "$1" "$_name" "$_args"; return 0 ;; esac

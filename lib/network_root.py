@@ -168,6 +168,7 @@ def lifetime(fd=0, seconds=45):
 
 
 def main():
+    print(flush=True)  # authentication is over: the caller's budget starts here
     executing = False
     try:
         if os.geteuid() != 0 or not sys.flags.isolated or Path(__file__) != HELPER:

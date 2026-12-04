@@ -324,17 +324,26 @@ class Firewall:
         state = dict(self.state, pending=pending)
         self.journal.save(state)  # Durable before native dispatch.
         self.state = state
-        revalidate(self.native, self.module, pending['before'])
-        self.authorized()
-        self.module.check()
+        stage = 'before'
         try:
+            revalidate(self.native, self.module, pending['before'])
+            self.authorized()
+            self.module.check()
+            stage = 'dispatch'
             self.native.transaction(pending['before']['generation'], commands)
+            stage = 'readback'
             verified = self.observed(spec, confirmed)
             if verified['binding']['generation'] != pending['before']['generation'] + 1:
                 raise Refused('native firewall state changed before complete verification', 'unconfirmed')
             self.settle(pending, verified)
             return self.state['last']
         except Refused as error:
+            if stage == 'before' or (stage == 'dispatch' and error.status != 'unconfirmed'):
+                # Nothing was sent, or the kernel aborted the whole batch.
+                state = dict(self.state, pending=None, last={'receipt': receipt, 'status': 'not-applied'})
+                self.journal.save(state)
+                self.state = state
+                raise
             error.status = 'unconfirmed'
             raise
         except OSError:

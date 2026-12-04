@@ -30,6 +30,10 @@ OPENVPN = NM + ".openvpn"
 MARKER = "org.forgewright.spark-shell.vpn-change"
 
 
+class Denied(Refused):
+    """The native manager refused this account; nothing was carried out."""
+
+
 def transaction(method):
     """A cancelled request may already have committed; retain its recovery ID."""
     @wraps(method)
@@ -147,7 +151,9 @@ def host(value):
             raise ValueError()
         return str(address)
     except ValueError:
-        if ":" in value or re.fullmatch(r"[0-9.]+", value):
+        # Resolvers read a numeric last label (0x7f.1, 0x0) as an IPv4 address.
+        if ":" in value or re.fullmatch(r"[0-9.]+", value) or re.fullmatch(
+                r"[0-9]+|0[xX][0-9a-fA-F]*", value.rstrip(".").rpartition(".")[2]):
             raise Refused("enter a valid VPN server address") from None
     if not all(re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", label)
                for label in value.rstrip(".").split(".")):
@@ -188,6 +194,18 @@ def observed_endpoint(value):
     return endpoint({"host": match[1] or match[2], "port": int(match[3])})
 
 
+def observed_remotes(data):
+    """NM's OpenVPN remote list: "host[:port[:proto]]" items, IPv6 hosts in brackets."""
+    result = []
+    for item in re.split(r"[\s,]+", str(data.get("remote", "")).strip()):
+        match = re.fullmatch(r"(?:\[([^\]]+)\]|([^:\[\]]+))(?::([0-9]+)(?::(udp[46]?|tcp[46]?(?:-client)?))?)?", item)
+        if not match:
+            raise Refused("the native OpenVPN server cannot be safely shown")
+        address = endpoint({"host": match[1] or match[2], "port": int(match[3] or data.get("port", "1194"))})
+        result.append((address, match[4][:3] if match[4] else "tcp" if data.get("proto-tcp") == "yes" else "udp"))
+    return result
+
+
 def public_peer(peer):
     try:
         key = public_key(str(peer.get("public-key", "")))
@@ -198,9 +216,11 @@ def public_peer(peer):
     except Refused:
         address = "configured by the native profile"
     try:
-        allowed = [str(ipaddress.ip_network(str(ip))) for ip in peer.get("allowed-ips", [])]
+        # WireGuard ignores host bits: 0.0.0.1/0 routes everything.
+        allowed = [str(ipaddress.ip_network(str(ip), strict=False)) for ip in peer.get("allowed-ips", [])]
     except (TypeError, ValueError):
-        allowed = []
+        # Unknown networks are never offered as an empty list to edit.
+        key, allowed = "unavailable", []
     return {"public_key": key, "endpoint": address, "allowed_ips": allowed}
 
 
@@ -261,11 +281,14 @@ def public(settings):
         data = settings.get("vpn", {}).get("data", {})
         # Even native public plugin data is untrusted. Do not reflect arbitrary
         # strings from imported remote/port properties into the model catalog.
+        result["transport"] = "tcp" if data.get("proto-tcp") == "yes" else "udp"
         try:
-            result["endpoint"] = endpoint({"host": data.get("remote", ""), "port": int(data.get("port", "1194"))})
+            servers = observed_remotes(data)
+            mixed = len({transport for _, transport in servers}) > 1
+            result["endpoint"] = ", ".join(address + (" " + transport if mixed else "") for address, transport in servers)
+            result["transport"] = servers[0][1]
         except (Refused, TypeError, ValueError):
             result["endpoint"] = "configured by the native profile"
-        result["transport"] = "tcp" if data.get("proto-tcp") == "yes" else "udp"
     return result
 
 
@@ -495,7 +518,7 @@ class Profiles:
             if name.endswith(("NotAuthorized", "PermissionDenied", "AccessDenied")):
                 if writing:
                     self.dispatched = was_dispatched
-                raise Refused("the native VPN manager denied permission") from None
+                raise Denied("the native VPN manager denied permission") from None
             raise Refused("the native VPN manager did not confirm the request", "unconfirmed") from None
         try:
             self.check()
@@ -563,7 +586,7 @@ class Profiles:
         for path in self.call(ROOT + "/Settings", NM + ".Settings", "ListConnections"):
             try:
                 version, settings = self.profile(path)
-            except Refused:
+            except Refused as exc:
                 self.check()
                 # Native cleanup can remove a profile after enumeration but
                 # before its lifecycle signal reaches the observer. A fresh
@@ -571,6 +594,8 @@ class Profiles:
                 # this whole read. Never retry a write or a still-present
                 # profile whose settings could not be read.
                 if path in self.call(ROOT + "/Settings", NM + ".Settings", "ListConnections"):
+                    if isinstance(exc, Denied):
+                        continue  # another account's private profile: listed, never shown
                     raise
                 return None
             if kind(settings) is None:

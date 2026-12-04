@@ -7547,6 +7547,18 @@ mcp system "$(pinit spark)" "$(rq 1 tools/list)" "$(call 2 system_update)"; _ps=
     && [ "$_ps" = 'system_check system_copy_details system_export system_front system_end system_measure' ] \
     && [ "$(ans 2 | jq -r .error.message)" = 'system_update requires local human authorization for this call' ] \
     && ok "provide system: a person's step to the dialog alone; spark, or a client with no name, sees the rest, and a call of one is refused in one line (v0.129.2)" || bad "person steps" "dialog: $_pd | no name: $_pn | spark: $_ps | $(ans 2)"
+mcp bt "$(call 1 bt_connect '{"name":"bt:x"}')"
+[ "$(ans 1 | jq -r .error.message)" = 'bt_connect requires local human authorization for this call' ] \
+    && ok "provide bt: connecting a device moves the sound and the microphone, so a call without a person's consent is refused" || bad "bt connect consent" "$(ans 1)"
+mkdir -p "$H/contract-crash"
+cat > "$H/contract-crash/python3" <<EOF
+#!/bin/sh
+case "\$*" in *_contract.py\ check*) exit 1 ;; esac
+exec "$fixture_python" "\$@"
+EOF
+chmod +x "$H/contract-crash/python3"
+_cb=$(PATH=$H/contract-crash:$PATH; . "$REPO/src/rows.sh"; _ts=vpn _ta=connect; tool_args_bad '{"profile":"x","password":"x"}')
+[ -n "$_cb" ] && ok "a VPN or firewall call whose contract check ends without a reason is refused, never taken as valid" || bad "contract crash" "$_cb"
 # the account's AI setting (A2): AI_ACCESS=read lists a model the tools that read alone and refuses a call of one that
 # changes; off lists none, runs none and reads no rows; the dialog's own channel (the person) sees everything whatever it says
 printf 'DESKTOP=sway\nAI_ACCESS=read\n' > "$HOME/.config/spark-shell/config"
@@ -8771,6 +8783,10 @@ fi
 rm -f "$HOME/.config/spark-shell/layouts/work"
 grep -q '^LOCAL_RISK="wifi_forget window_close bt_pair"$' "$SRC" && grep -q 'pub const LOCAL_RISK: \[&str; 3\] = \["wifi_forget", "window_close", "bt_pair"\];' "$REPO/component/dialog/src/app.rs" \
     && ok "the shell and the dialog hold one list of risky steps" || bad "risk lists" "$(grep -n LOCAL_RISK "$SRC" "$REPO/component/dialog/src/app.rs")"
+_rk=$(. "$REPO/src/rows.sh"; . "$REPO/src/ask.sh"
+    step_risky wifi forget wifi:x || echo 'wifi forget'; step_risky wifi address net:x || echo 'wifi address'
+    step_risky wifi restore wifi-join:x || echo 'wifi restore'; step_risky lan dns net:x || echo 'lan dns')
+[ -z "$_rk" ] && ok "a home row's destructive step waits for a typed yes, also one whose model call the authorization host confirms" || bad "risky authorized steps" "$_rk"
 # a character no screen shows makes two names look one: U+00AD, 061C, 115F, 1160, 180E, 2061 to 2064, 3164, FFA0, FFF9 to FFFB and the tag block leave a row, a file's
 # name and a step's argument; an emoji's variation selector stays
 _un='\302\255 \330\234 \341\205\237 \341\205\240 \341\240\216 \342\201\241 \342\201\242 \342\201\243 \342\201\244 \343\205\244 \357\276\240 \357\277\271 \357\277\272 \357\277\273 \363\240\200\200 \363\240\200\201 \363\240\201\201 \363\240\201\277'

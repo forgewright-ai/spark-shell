@@ -32,6 +32,11 @@ class Refused(Exception):
         self.status = status
 
 
+def unconfirmed(message, token):
+    """Name the recovery receipt: only it reaches what an unconfirmed change left."""
+    return Refused(message + ("; recovery receipt " + token if token else ""), "unconfirmed")
+
+
 def native(*args):
     try:
         result = subprocess.run(["nmcli", "--wait", "15", "--colors", "no", *args],
@@ -651,7 +656,7 @@ def apply(folder, device, uuid, before, after, target=None, addresses=None, requ
                 raise
             record["status"] = "unconfirmed"
             save(folder, token, record)
-            raise Refused(str(recovery), "unconfirmed") from exc
+            raise unconfirmed(str(recovery), token) from exc
         record["status"] = "rolled_back"
         save(folder, token, record)
         raise Refused(str(exc) + "; previous settings restored") from exc
@@ -687,6 +692,11 @@ def terminal_authentication(subject=None):
         if os.geteuid() != 0:
             try:
                 tty = open('/dev/tty', 'r+b', buffering=0)
+                # Outside the terminal's foreground group (a dialog's provider),
+                # the prompt sits behind the foreground reader, which then takes
+                # the password as its own input. No agent: pkexec refuses.
+                if os.tcgetpgrp(tty.fileno()) != os.getpgrp():
+                    raise ValueError()
                 pid, started = subject or (os.getpid(), Path('/proc/self/stat').read_text().rpartition(') ')[2].split()[19])
                 if not started.isdecimal():
                     raise ValueError()
@@ -751,8 +761,13 @@ def privileged_dhcp(options, action, device, values):
         process = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                    text=True, env={**os.environ, 'LC_ALL': 'C'})
         try:
+            # The helper writes first once it runs elevated: the time a person
+            # takes to authenticate is not taken from the operation's budget.
+            if not select.select([process.stdout], [], [], 120)[0]:
+                raise subprocess.TimeoutExpired(command, 120)
+            started = process.stdout.read(1)
             process.wait(timeout=50)
-            output = process.stdout.read(65537)
+            output = started + process.stdout.read(65537)
             error = process.stderr.read(65537)
             if len(output) > 65536 or len(error) > 65536:
                 raise Refused('the native network helper returned too much data', 'unconfirmed')
@@ -779,7 +794,7 @@ def privileged_dhcp(options, action, device, values):
             process.stderr.close()
 
 
-def dhcpcd(folder, action, device, values, check=False):
+def dhcpcd(folder, action, device, values, check=False, interface=None):
     helper = dhcpcd_helper()
     if action != 'show' and (not check or action == 'restore'):
         dhcpcd_permission_helper()
@@ -795,34 +810,40 @@ def dhcpcd(folder, action, device, values, check=False):
             raise Refused('the native dhcpcd service is unavailable; refresh its state', 'failed') from exc
         except NativeRefused as exc:
             raise Refused(str(exc), 'failed') from exc
+    if check and action == 'restore':
+        # Planning never asks for administrator authentication, which comes
+        # only after the person's grant. The root helper checks its private
+        # receipt and the current native target at dispatch.
+        return {}
     receipt = None
+    pointer = {"backend": "dhcpcd", "device": interface} if interface else {"backend": "dhcpcd"}  # the gate binds it to a section
     if action != "show" and not check:
         receipt = hashlib.sha256(os.urandom(32)).hexdigest()
-        save(folder, receipt, {"backend": "dhcpcd"})  # recoverable even if the helper or caller is interrupted
+        save(folder, receipt, pointer)  # recoverable even if the helper or caller is interrupted
     options = ["--check"] if check else ["--receipt", receipt] if receipt else []
     try:
-        if action == 'show' or check and action != 'restore':
+        if action == 'show' or check:
             # Public ownership/configuration checks run without elevation.
             command = [sys.executable, "-I", str(helper), *options, action, device, *values]
             result = subprocess.run(command, text=True, capture_output=True,
                                     stdin=subprocess.DEVNULL, timeout=50)
         else:
-            # Recovery checks include the root-private receipt and current
-            # native target. Missing native authorization fails closed; a
-            # local pointer alone can never validate an undo operation.
+            # Missing native authorization fails closed; a local pointer
+            # alone can never validate an undo operation.
             result = privileged_dhcp(options, action, device, values)
     except (OSError, subprocess.TimeoutExpired) as exc:
-        raise Refused("the native dhcpcd helper did not answer; inspect its recovery receipt", "unconfirmed") from exc
+        raise unconfirmed("the native dhcpcd helper did not answer; inspect its recovery receipt", receipt) from exc
     if result.returncode:
         try:
             status = json.loads(result.stdout).get("status", "failed")
         except (ValueError, AttributeError):
             status = "failed"
-        raise Refused(result.stderr.strip() or "native dhcpcd permission is required", status)
+        message = result.stderr.strip() or "native dhcpcd permission is required"
+        raise unconfirmed(message, receipt) if status == "unconfirmed" else Refused(message, status)
     try:
         output = json.loads(result.stdout)
         if "undo" in output:
-            save(folder, output["undo"], {"backend": "dhcpcd"})
+            save(folder, output["undo"], pointer)
         elif receipt:
             (folder / (receipt + ".json")).unlink(missing_ok=True)
         return output
@@ -864,7 +885,7 @@ def run_locked(folder, action, device, values, check=False):
         try:
             record = json.loads((folder / (device + ".json")).read_text())
             if record.get("backend") == "dhcpcd":
-                return dhcpcd(folder, action, device, values, check)
+                return dhcpcd(folder, action, device, values, check, record.get("device"))
             family = family_of(record["before"])
             if family_of(record["after"]) != family:
                 raise ValueError()
@@ -942,7 +963,7 @@ def run_locked(folder, action, device, values, check=False):
         if family == "ipv6":
             raise Refused("this IPv6 interface needs an active native NetworkManager profile")
         if sys.platform == "linux" and any(Path(p).is_socket() for p in ("/run/dhcpcd/unpriv.sock", "/run/dhcpcd/sock")):
-            return dhcpcd(folder, action, selection, values, check)
+            return dhcpcd(folder, action, selection, values, check, device)
         raise
     target = identity(device, uuid)
     if action != "show" and reference(device, target, family) != selection:

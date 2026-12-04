@@ -409,16 +409,16 @@ screen_x11_main() {
     xrandr --output "$_xp" --primary >/dev/null 2>&1 || return 1
     xrandr --listmonitors 2>/dev/null | grep -qF " +*$_xp "
 }
-layout_screen() { case ${1:-} in ''|--*) layout_screen_now "$@" ;; *) display_locked screen_operation "$@" ;; esac; }   # a change under the display's lock; the list and the watcher take none
+layout_screen() { case $#:${1:-} in 0:|1:|1:--watch|1:--ensure-visible|1:--x11-main) layout_screen_now "$@" ;; *) display_locked screen_operation "$@" ;; esac; }   # a change under the display's lock; the list and the watcher take none
 layout_screen_now() {   # layout_screen [NAME [scale N | mode WxH[@RHz] | transform normal|90|180|270 | on | off | main | vrr on|off | hdr on|off | mirror OTHER|none | position X Y | left-of|right-of|above|below OTHER]]
     [ "$OS" != Darwin ] || refuse "not on macOS, which has its own display settings"
     wm_up || refuse "changes the desktop's screens: run it inside it"
     command -v jq >/dev/null 2>&1 || refuse "jq is not installed, and it reads the screens (spark-shell on)"
-    case ${1:-} in
-        --watch) screen_watch; return ;;
-        --ensure-visible) screen_settle; return ;;   # once: one on, all arranged, the mirrors running
-        --x11-main) screen_x11_main; return ;;
-        '') screen_rows | while IFS="$TAB" read -r n id on m sc x y w h _mo tr _; do
+    case $#:${1:-} in
+        1:--watch) screen_watch; return ;;
+        1:--ensure-visible) screen_settle; return ;;   # once: one on, all arranged, the mirrors running
+        1:--x11-main) screen_x11_main; return ;;
+        0:|1:) screen_rows | while IFS="$TAB" read -r n id on m sc x y w h _mo tr _; do
                 _tw=''; [ "${tr:-normal}" = normal ] || _tw="  turned $tr"
                 _mw=$(screen_mirror_of "$n"); [ -z "$_mw" ] || _mw="  shows $_mw"
                 if [ "$on" = on ]; then echo "$n  ${id:-a screen}  $m  scale $sc  at $x,$y$_tw$_mw"; else echo "$n  ${id:-a screen}  off"; fi
@@ -492,6 +492,7 @@ layout_screen_now() {   # layout_screen [NAME [scale N | mode WxH[@RHz] | transf
     screen_mirrors || :   # on, off or mirrored: each wl-mirror follows
     login_screens_follow || return 1
     layout_refit_soon
+    [ "${2:-}" != mirror ] || screen_mirror_seen "$_n" "$(printf '%s' "$_o" | cut -f1)" || refuse 'the mirror could not be confirmed; inspect the screen before retrying'
     [ "$_said" != "$_n at" ] || _said="$_n at $(awk -F '\t' -v n="$_n" '$1 == n { print $3 "," $4 }' "$TMP/arrange")"
     echo "$_said"
 }

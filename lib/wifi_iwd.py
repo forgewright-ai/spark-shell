@@ -22,13 +22,13 @@ AGENT = "/org/forgewright/spark_shell/wifi_agent/"
 
 
 class Passphrase:
-    """The answer to one passphrase request for the network it accepts."""
+    """The answer to one passphrase request, from the sender and for the network it accepts."""
     def __init__(self, accept, password):
         self.accept, self.password, self.asked = accept, password, 0
 
-    def answer(self, network):
+    def answer(self, network, sender):
         self.asked += 1
-        if self.asked > 1 or not self.password or not self.accept(str(network)):
+        if self.asked > 1 or not self.password or not self.accept(str(network), str(sender)):
             return None
         value, self.password = self.password, ""
         return value
@@ -50,9 +50,9 @@ def dbus_agent(native, path, passphrase):
         def Release(self):
             passphrase.clear()
 
-        @dbus.service.method(IWD + ".Agent", in_signature="o", out_signature="s")
-        def RequestPassphrase(self, network):
-            value = passphrase.answer(network)
+        @dbus.service.method(IWD + ".Agent", in_signature="o", out_signature="s", sender_keyword="sender")
+        def RequestPassphrase(self, network, sender=None):
+            value = passphrase.answer(network, sender)
             if value is None:
                 raise Canceled("declined")
             return value
@@ -80,7 +80,10 @@ def dbus_agent(native, path, passphrase):
             yield
         finally:
             try:
-                native.call(MANAGER, IWD + ".AgentManager", "UnregisterAgent", dbus.ObjectPath(path))
+                # Not through the executor, which refuses every call once the
+                # request is cancelled or late. iwd answers this without the agent.
+                native.bus.get_object(native.owner, MANAGER, introspect=False).get_dbus_method(
+                    "UnregisterAgent", IWD + ".AgentManager")(dbus.ObjectPath(path), timeout=2)
             except Exception:
                 pass  # iwd also drops an agent whose connection ends
     finally:
@@ -135,6 +138,9 @@ def connect(native, folder, target, password, hidden=None):
         raise Refused("select a current supported native access point")
     if hidden is not None:
         row = wifi_join.hidden_row(row, hidden)
+        if row["security"] == "wpa3":
+            # iwd's hidden join takes no security, and its psk type is WPA2 or WPA3.
+            raise Refused("iwd cannot confirm WPA3 on a hidden network; choose WPA2 or join it with iwctl")
     # iwd stores WPA2 and WPA3 personal networks alike; check the passphrase
     # against the stricter WPA2 form unless the person chose WPA3 explicitly.
     wifi_join.check({**row, "security": "wpa2" if row["security"] == "psk" else row["security"]}, password)
@@ -153,8 +159,9 @@ def connect(native, folder, target, password, hidden=None):
               "network": None if hidden is not None else row["path"], "created": None, "lifetime": None,
               "previous": {"network": before[1], "known": previous["known"] if previous else "/"}, "known": saved}
     save(folder, token, record)
-    passphrase = Passphrase((lambda path: path.startswith(native.device_path + "/")) if hidden is not None
-                            else (lambda path: path == row["path"]), password)
+    # iwd names a network by its device, the SSID's bytes in hex and its type.
+    asked = native.device_path + "/" + row["ssid_hex"] + "_psk" if hidden is not None else row["path"]
+    passphrase = Passphrase(lambda path, sender: path == asked and sender == native.owner, password)
     try:
         native.selected(target)
         bind(native, record["device"])
@@ -172,7 +179,7 @@ def connect(native, folder, target, password, hidden=None):
             else:
                 native.call(row["path"], IWD + ".Network", "Connect")
         passphrase.clear()
-        created = wait_created(native, record)
+        created, joined = wait_created(native, record)
         # iwd announces the new profile before it answers Connect. Exactly one
         # add event since the snapshot proves it is this join's profile.
         deadline = time.monotonic() + 5
@@ -192,8 +199,11 @@ def connect(native, folder, target, password, hidden=None):
                 count, quiet = native.observer.updated(created), time.monotonic()
         if native.observer.version(created) != (epoch, generations.get(created, 0) + 1):
             raise Refused("the new iwd profile's origin was not confirmed", "unconfirmed")
-        record.update(created=created, lifetime=[epoch, generations.get(created, 0) + 1], updates=count, phase="ready")
+        record.update(created=created, type=joined, lifetime=[epoch, generations.get(created, 0) + 1], updates=count,
+                      phase="ready" if joined == kind else "connecting")
         save(folder, token, record)
+        if joined != kind:
+            raise Refused("the hidden network is open, not protected", "unconfirmed")
         return {"status": "succeeded", "receipt": "selected Wi-Fi network connected; iwd saved it", "undo": token}
     except Exception:
         passphrase.clear()
@@ -205,6 +215,11 @@ def connect(native, folder, target, password, hidden=None):
         raise Refused("the Wi-Fi join failed; the previous connection was restored") from None
 
 
+def kinds(record):
+    """iwd's hidden join takes a name only: a protected request can meet an open network."""
+    return (record["type"], "open") if record["hidden"] else (record["type"],)
+
+
 def wait_created(native, record):
     """The connected network is the requested one and iwd saved it anew."""
     deadline = time.monotonic() + 25
@@ -213,11 +228,11 @@ def wait_created(native, record):
         state, network = station(values, native.device_path)
         found = network_of(values, network) if network != "/" else None
         if found is not None:
-            if (found["name"], found["type"]) != (record["name"], record["type"]) or (
+            if found["name"] != record["name"] or found["type"] not in kinds(record) or (
                     record["network"] is not None and network != record["network"]):
                 raise Refused("another native network became active", "unconfirmed")
             if found["known"] != "/" and found["known"] not in record["known"]:
-                return found["known"]
+                return found["known"], found["type"]
         if time.monotonic() >= deadline:
             raise Refused("the selected native Wi-Fi connection was not confirmed", "unconfirmed")
         time.sleep(.1)
@@ -234,7 +249,8 @@ def recover(native, folder, token, record):
     if created is None:
         # Interrupted before the receipt named a profile: nothing is ours to
         # forget unless no new profile of this name and type exists.
-        if any(path not in record["known"] and value == [record["name"], record["type"]] for path, value in saved.items()):
+        if any(path not in record["known"] and value[0] == record["name"] and value[1] in kinds(record)
+               for path, value in saved.items()):
             raise Refused("a new iwd profile for this network exists; its origin is unproven, so it was preserved", "unconfirmed")
     elif created in saved:
         if (list(native.observer.version(created)) != record["lifetime"] or saved[created] != [record["name"], record["type"]]
@@ -246,6 +262,9 @@ def recover(native, folder, token, record):
     ours = found is not None and created is not None and found["known"] == created
     if network not in ("/", previous["network"]) and not ours:
         raise Refused("another native network is now active; recovery left it unchanged", "unconfirmed")
+    if record["phase"] == "ready" and network == "/" and created in saved:
+        # A disconnect after a completed join, our profile kept, is the person's: no reconnect.
+        previous = {**previous, "network": "/"}
     if created is not None and created in saved:
         native.call(created, IWD + ".KnownNetwork", "Forget")
         if created in known(objects(native)):

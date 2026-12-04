@@ -2,7 +2,8 @@
 
 A kernel file lock distinguishes an active preparation from an abandoned one.
 The durable phase is written before dispatch: uncertainty retains credentials.
-Only acknowledged creations are eligible for native absence-based cleanup.
+A submitted or saved creation's files are removed only once no native profile
+has its UUID or reads them; a verified save keeps only the files it reads.
 """
 import fcntl
 import json
@@ -72,6 +73,26 @@ def release(folder, fd, retain):
             shutil.rmtree(folder)
     finally:
         os.close(fd)
+
+
+def prune(folder, settings):
+    """After a verified save, remove what the saved profile never reads."""
+    referenced = set()
+    def paths(value):
+        if isinstance(value, dict):
+            for item in value.values():
+                paths(item)
+        elif isinstance(value, (tuple, list)):
+            for item in value:
+                paths(item)
+        elif isinstance(value, str) and value.startswith('/'):
+            referenced.add(Path(value).resolve())
+    paths(settings)
+    for directory, _, files in os.walk(private_workspace(folder), followlinks=False):
+        for name in files:
+            if (Path(directory)/name).resolve() not in referenced:
+                (Path(directory)/name).unlink()
+        sync_directory(directory)
 
 
 def read(folder):
@@ -161,7 +182,7 @@ def collect(root, native):
                     continue
                 fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
                 record = read(folder)
-                if record['phase'] == 'prepared' or (record['phase'] == 'saved' and
+                if record['phase'] == 'prepared' or (record['phase'] in ('submitting', 'saved') and
                     unreferenced(native, folder, record['uuid'])):
                     shutil.rmtree(folder)
             except (OSError, ValueError, TypeError, Refused):
