@@ -142,6 +142,26 @@ class Lifecycle(unittest.TestCase):
             self.assertEqual(self.native.remove(self.selected(1))['status'], 'succeeded')
         self.assertIn('/profile/other', self.native.entries)
 
+    def test_a_refusal_before_activation_puts_the_receipt_back(self):
+        def busy():
+            calls, real = [], self.native.available_interface
+            def check(settings):
+                calls.append(True)
+                if len(calls) == 2:  # the last check before ActivateConnection
+                    raise vpn.Refused('the VPN interface already exists; preserve its native owner')
+                return real(settings)
+            return patch.object(self.native, 'available_interface', side_effect=check)
+        with busy(), self.assertRaises(vpn.Refused) as caught:
+            self.native.connect(self.selected())
+        self.assertIsNone(getattr(caught.exception, 'recovery', None))
+        self.native.connect(self.selected())
+        token = self.native.disconnect(self.selected())['recovery']
+        with busy(), self.assertRaises(vpn.Refused):
+            self.native.restore_connection(token)
+        self.assertEqual(self.native.restore_connection(token)['status'], 'succeeded')
+        self.assertEqual([call[1] for call in self.native.mutations],
+                         ['ActivateConnection', 'DeactivateConnection', 'ActivateConnection'])
+
     def test_remove_refuses_active_profiles_and_never_removes_an_equal_name(self):
         self.native.connect(self.selected())
         with self.assertRaises(vpn.Refused):
