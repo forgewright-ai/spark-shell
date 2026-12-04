@@ -687,6 +687,11 @@ def terminal_authentication(subject=None):
         if os.geteuid() != 0:
             try:
                 tty = open('/dev/tty', 'r+b', buffering=0)
+                # Outside the terminal's foreground group (a dialog's provider),
+                # the prompt sits behind the foreground reader, which then takes
+                # the password as its own input. No agent: pkexec refuses.
+                if os.tcgetpgrp(tty.fileno()) != os.getpgrp():
+                    raise ValueError()
                 pid, started = subject or (os.getpid(), Path('/proc/self/stat').read_text().rpartition(') ')[2].split()[19])
                 if not started.isdecimal():
                     raise ValueError()

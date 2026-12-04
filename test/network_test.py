@@ -319,6 +319,22 @@ class NativeRecovery(unittest.TestCase):
             self.assertEqual(self.public["ipv6"]["dns-data"], ["2001:db8::55"])
 
 
+class TerminalAuthentication(unittest.TestCase):
+    def test_no_native_agent_prompts_from_a_background_process_group(self):
+        # The dialog runs providers in their own group: a password prompt
+        # there would hand what the person types to the dialog's input.
+        master, slave = os.openpty()
+        self.addCleanup(os.close, master)
+        tty = os.fdopen(slave, "r+b", buffering=0)
+        with patch.object(network, "open", create=True, return_value=tty), \
+                patch.object(network.os, "geteuid", return_value=1000), \
+                patch.object(network.os, "tcgetpgrp", return_value=os.getpgrp() + 1), \
+                patch.object(network.subprocess, "Popen") as agent:
+            with network.terminal_authentication((os.getpid(), "1")):
+                pass
+        agent.assert_not_called()
+
+
 class Identity(unittest.TestCase):
     def test_only_one_consistent_live_identity_is_recorded(self):
         values = dict(uuid=UUID, owners=[":1.7"], bus="a" * 32, active="/active/1", connection="/profile/1")
