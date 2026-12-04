@@ -4,9 +4,12 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+from types import ModuleType, SimpleNamespace
 import unittest
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'lib'))
+import vpn_import
 from vpn_import import MAX_SOURCE, Refused, identity, preflight, read_source, stage, openvpn_words
 
 
@@ -130,6 +133,80 @@ class ImportBoundary(unittest.TestCase):
             with self.assertRaisesRegex(Refused, 'cancelled'):
                 stage('wireguard', source, identity(source.stat()), private, cancel)
             self.assertFalse(list(private.iterdir()))
+
+
+class Workspace(unittest.TestCase):
+    """Staging and parsing use only a fresh private workspace and the files a person authorized."""
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name).resolve()
+        self.private = self.root/'private'
+        self.private.mkdir(mode=0o700)
+        self.source = self.root/'profile.conf'
+        self.source.write_text('[Interface]\nPrivateKey=private-input\n')
+
+    def test_inline_blocks_cannot_nest_a_directive(self):
+        with self.assertRaisesRegex(Refused, 'invalid inline credential block'):
+            preflight('openvpn', b'<key>\n<ca>\nprivate-input\n</key>\n')
+
+    def test_a_credential_option_needs_a_real_file_reference(self):
+        for source in (b'ca\n', b'ca [inline]\n'):
+            with self.subTest(source=source), self.assertRaisesRegex(Refused, 'invalid credential file reference'):
+                preflight('openvpn', source)
+
+    def test_a_shared_or_used_workspace_is_never_staged_into(self):
+        self.private.chmod(0o755)
+        with self.assertRaisesRegex(Refused, 'workspace is unavailable'):
+            stage('wireguard', self.source, identity(self.source.stat()), self.private)
+        self.assertEqual(list(self.private.iterdir()), [])
+        self.private.chmod(0o700)
+        (self.private/'other').write_text('kept')
+        with self.assertRaisesRegex(Refused, 'new empty private workspace'):
+            stage('wireguard', self.source, identity(self.source.stat()), self.private)
+        self.assertEqual([path.name for path in self.private.iterdir()], ['other'])
+
+    def native(self, home=None, permission=True, during=lambda: None):
+        setting = SimpleNamespace(props=SimpleNamespace(), get_num_permissions=lambda: 0,
+                                  add_permission=lambda *_: permission)
+        connection = SimpleNamespace(get_setting_connection=lambda: setting, normalize=lambda: None, verify=during)
+        home = str(self.private if home is None else home)
+        glib = SimpleNamespace(get_home_dir=lambda: home, get_user_data_dir=lambda: home,
+                               get_user_config_dir=lambda: home, get_user_cache_dir=lambda: home)
+        gi, repository = ModuleType('gi'), ModuleType('gi.repository')
+        gi.require_version = lambda *_: None
+        repository.GLib, repository.NM = glib, SimpleNamespace(conn_wireguard_import=lambda _: connection)
+        gi.repository = repository
+        return patch.dict(sys.modules, {'gi': gi, 'gi.repository': repository})
+
+    def staged(self):
+        return stage('wireguard', self.source, identity(self.source.stat()), self.private)
+
+    def test_the_parser_reads_only_files_inside_the_workspace(self):
+        with self.native():
+            self.assertTrue(vpn_import.parse_native('wireguard', self.staged(), 'Office', self.private))
+            with self.assertRaisesRegex(Refused, 'workspace is unavailable'):
+                vpn_import.parse_native('wireguard', self.source, 'Office', self.private)
+        (self.root/'outside.pem').write_text('private-input')
+        profile = self.private/'profile.ovpn'
+        profile.write_text('client\nca ../outside.pem\n')
+        with self.native(), self.assertRaisesRegex(Refused, 'authorize VPN credential files'):
+            vpn_import.parse_native('openvpn', profile, 'Office', self.private)
+
+    def test_the_parser_refuses_a_shared_home_a_failed_permission_or_a_changed_file(self):
+        staged = self.staged()
+        with self.native(home=self.root), self.assertRaisesRegex(Refused, 'own private process environment'):
+            vpn_import.parse_native('wireguard', staged, 'Office', self.private)
+        with self.native(permission=False), self.assertRaisesRegex(Refused, 'account permission could not be set'):
+            vpn_import.parse_native('wireguard', staged, 'Office', self.private)
+        with self.native(during=lambda: staged.write_text('[Interface]\nPrivateKey=other-input-longer\n')), \
+                self.assertRaisesRegex(Refused, 'changed during parsing'):
+            vpn_import.parse_native('wireguard', staged, 'Office', self.private)
+
+    def test_an_oversized_import_request_never_starts_the_importer(self):
+        with patch('subprocess.Popen', side_effect=AssertionError('importer started')), \
+                self.assertRaisesRegex(Refused, 'request is too large'):
+            vpn_import.prepare('wireguard', self.private/('x' * 5000), 'Office', self.private)
 
 
 if __name__ == '__main__':
