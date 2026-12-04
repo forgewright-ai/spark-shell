@@ -168,7 +168,13 @@ def created(native, record):
     paths = native.call(ROOT + "/Settings", NM + ".Settings", "ListConnections")
     matches = []
     for path in paths:
-        public = native.call(path, SETTINGS, "GetSettings")
+        try:
+            public = native.call(path, SETTINGS, "GetSettings")
+        except Refused as exc:
+            # A denial (status failed): another account's private profile. This join's own profile is readable.
+            if exc.status != "failed":
+                raise
+            continue
         if public.get("connection", {}).get("uuid") == record["uuid"]:
             matches.append(str(path))
     if len(matches) > 1:
