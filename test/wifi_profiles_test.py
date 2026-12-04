@@ -220,6 +220,22 @@ class Profiles(unittest.TestCase):
             native.act("forget", target)
         self.assertEqual(native.mutations, [])
 
+    def test_another_accounts_private_profile_is_skipped_and_never_counted_as_removed(self):
+        native = self.fixture("nmcli")
+        call, denied = native.call, {"/device/1/Networks/0"}
+        def private(path, interface, method, *args):
+            if method == "Delete":
+                denied.add(path)
+            if method == "GetSettings" and path in denied:
+                raise wifi.Refused("the native Wi-Fi service denied permission")
+            return call(path, interface, method, *args)
+        native.call, native.noop = private, True
+        held = native.snapshot()
+        self.assertEqual([r["path"] for r in held], ["/device/1/Networks/1"])
+        with self.assertRaisesRegex(wifi.Refused, "can no longer be read") as error:
+            native.act("forget", held[0]["id"])
+        self.assertEqual(error.exception.status, "unconfirmed")
+
     def test_bus_restart_invalidates_repeated_unique_owner_and_object_paths(self):
         native = self.fixture("nmcli")
         selected = native.snapshot()[1]["id"]

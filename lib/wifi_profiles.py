@@ -246,9 +246,16 @@ class Profiles:
             active_path = str(self.get(active, NM + ".Connection.Active", "Connection")) if active != "/" else ""
             state = int(self.get(active, NM + ".Connection.Active", "State")) if active != "/" else 0
             paths = self.call("/org/freedesktop/NetworkManager/Settings", NM + ".Settings", "ListConnections")
-            rows = []
+            rows, self.denied = [], set()
             for path in paths:
-                settings = self.call(path, NM + ".Settings.Connection", "GetSettings")
+                try:
+                    settings = self.call(path, NM + ".Settings.Connection", "GetSettings")
+                except Refused as exc:
+                    # A denial (status failed): another account's private profile, listed but unreadable here.
+                    if exc.status != "failed":
+                        raise
+                    self.denied.add(str(path))
+                    continue
                 connection = settings.get("connection", {})
                 if connection.get("type") != "802-11-wireless":
                     continue
@@ -361,6 +368,8 @@ class Profiles:
                 current = [r for r in self.snapshot() if r["id"] == target]
             except Refused as exc:
                 raise Refused("Wi-Fi changed, but native readback was unavailable", "unconfirmed") from exc
+            if not current and row["path"] in getattr(self, "denied", ()):
+                raise Refused("the selected Wi-Fi profile can no longer be read; the change is unconfirmed", "unconfirmed")
             done = not current if action == "forget" else len(current) == 1 and current[0]["connected"] == (action == "connect")
             if done:
                 break
