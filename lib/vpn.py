@@ -147,7 +147,9 @@ def host(value):
             raise ValueError()
         return str(address)
     except ValueError:
-        if ":" in value or re.fullmatch(r"[0-9.]+", value):
+        # Resolvers read a numeric last label (0x7f.1, 0x0) as an IPv4 address.
+        if ":" in value or re.fullmatch(r"[0-9.]+", value) or re.fullmatch(
+                r"[0-9]+|0[xX][0-9a-fA-F]*", value.rstrip(".").rpartition(".")[2]):
             raise Refused("enter a valid VPN server address") from None
     if not all(re.fullmatch(r"[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", label)
                for label in value.rstrip(".").split(".")):
