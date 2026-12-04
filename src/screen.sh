@@ -396,7 +396,7 @@ screen_watch() {   # one a session, from the compositor's config: the screens se
     ( umask 077; mkdir -p "${_swf%/*}" ) 2>/dev/null || return 1
     case $(lock_state "$_swf") in held|blank) return 0 ;; gone) lock_drop "$_swf" ;; esac   # a reload starts another: the first stays
     lock_make "$_swf" "$$" || return 0
-    trap 'lock_drop "$_swf"; screen_mirrors_stop' EXIT; trap 'exit 143' TERM INT HUP
+    trap 'lock_drop "$_swf"; screen_mirrors_stop; core_stop_call; rm -rf "$TMP"' EXIT; trap 'exit 143' TERM INT HUP
     screen_settle
     wm_events '["output"]' | while IFS= read -r _; do screen_settle; done
 }
