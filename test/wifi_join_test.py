@@ -36,7 +36,7 @@ class Native(RadioFixture):
         self.active, self.ap = "/profile/previous", "/ap/1"
         self.activation = "/active/previous"
         self.calls, self.credentials = [], []
-        self.other_ap = self.concurrent = False
+        self.other_ap = self.concurrent = self.leaving = False
 
     def get(self, path, interface, key):
         if key == "VersionId":
@@ -44,11 +44,11 @@ class Native(RadioFixture):
         if key == "Unsaved":
             return path not in self.saved
         if key == "ActiveConnection":
-            return self.activation if self.active else "/"
+            return self.activation if self.active or self.leaving else "/"
         if key == "Connection":
-            return self.active
+            return "/" if self.leaving else self.active
         if key == "State" and interface == join.ACTIVE:
-            return 2
+            return 3 if self.leaving else 2
         return super().get(path, interface, key)
 
     def call(self, path, interface, method, *args):
@@ -124,6 +124,14 @@ class Joins(unittest.TestCase):
         files = list(self.folder.glob("*.json"))
         self.assertEqual(len(files), 1)
         return files[0].stem, json.loads(files[0].read_text())
+
+    def test_a_deactivating_connection_is_still_changing(self):
+        # NetworkManager keeps a deleted profile's activation while it deactivates.
+        self.native.active, self.native.leaving = None, True
+        with self.assertRaisesRegex(wifi.Refused, "still changing"):
+            self.connect()
+        self.assertEqual(self.native.calls, [])
+        self.assertEqual(list(self.folder.glob("*.json")), [])
 
     def test_create_verify_save_and_exact_undo_without_credentials_in_receipts(self):
         original = copy.deepcopy(self.native.profiles)

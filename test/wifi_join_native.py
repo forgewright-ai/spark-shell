@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 import threading
+import time
 from unittest.mock import patch
 
 REPO = Path(__file__).resolve().parents[1]
@@ -133,7 +134,10 @@ def exercise(folder, station, namespace, radio):
             assert wifi_join.profile(native, previous_path) == previous_observed
             # This fixture created the previous profile as well.
             native.call(previous_path, wifi_join.SETTINGS, "Delete")
-            assert wifi_join.current(native)["profile"] == "/"
+            deadline = time.monotonic() + 10
+            while wifi_join.current(native)["active"] != "/":
+                assert time.monotonic() < deadline, "the deleted profile's activation did not end"
+                time.sleep(.1)
         from wifi_profiles import Refused
         if choices[0]["security"] == "open":
             result = wifi_join.connect(native, folder / "receipts", choices[0]["id"], password)

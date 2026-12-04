@@ -326,7 +326,7 @@ def connect(native, folder, target, password, hidden=None):
     identifier, token = str(uuid.uuid4()), uuid.uuid4().hex
     values = settings(native, row, identifier, password)
     active = current(native)
-    if active["profile"] != "/" and active["state"] != 2:
+    if active["active"] != "/" and active["state"] != 2:
         raise Refused("the native Wi-Fi connection is still changing; refresh the networks")
     previous = profile(native, active["profile"]) if active["profile"] != "/" else None
     values["user"] = native.dbus.Dictionary({"data": native.dbus.Dictionary({MARKER: token}, signature="ss")}, signature="sv")
