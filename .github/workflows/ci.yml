@@ -232,6 +232,7 @@ jobs:
           python3 -I test/firewall_contract_test.py
           python3 -I test/firewall_service_test.py
           python3 -I test/firewall_cli_test.py
+          python3 -I test/authorization_test.py
           python3 -I test/display_test.py
           python3 -I test/layout_test.py
           python3 -I test/home_test.py
