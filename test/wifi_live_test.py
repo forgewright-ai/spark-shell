@@ -223,6 +223,16 @@ class LiveJoins(unittest.TestCase):
             wifi_join.recover(self.native, self.folder, token, wifi_join.load(self.folder, token))
         self.assertEqual(self.native.calls, [])
 
+    def test_a_block_another_client_enabled_after_the_join_stays_enabled(self):
+        self.native.blocks[1]["enabled"] = False
+        undo = self.joined()
+        self.native.blocks[1]["enabled"] = True
+        count = len(self.native.calls)
+        with self.assertRaisesRegex(wifi.Refused, "changed since the join"):
+            undo()
+        self.assertEqual(self.native.calls[count:], ["RemoveNetwork"])
+        self.assertTrue(self.native.blocks[1]["enabled"])
+
     def test_saved_blocks_refuse_changes_with_the_session_only_message(self):
         held = self.native.snapshot()[0]
         for action in ("connect", "forget"):
