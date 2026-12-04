@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.181
+
+- A touchscreen or a pen tablet can be put on one screen, from the
+  display page or `spark-shell desktop touch`, and it turns with that
+  screen. The choice stays for the next login and the login screen, and
+  undo puts it back. Automatic, the default, is sway's own choice: a
+  built-in one on the built-in screen, any other across all the screens.
+- A screen named wrong in `spark-shell desktop screen` is said, not a
+  silent exit.
+
 ## v0.180
 
 - The sound page lists every output and input a sound card offers, not

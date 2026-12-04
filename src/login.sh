@@ -191,7 +191,7 @@ login_render() {   # -> the screen's files in $TMP/login, from template/login in
 }
 # the screens' lines, word for word as spark-shell writes them in your screens.conf: the login account's sway takes no
 # other line of that file, so nothing written there by hand or by a monitor's name reaches it
-LOGIN_SCREEN_LINES='^(output "[A-Za-z0-9 ._:()+/,-]{1,120}" (scale [0-9]+([.][0-9]+)?|mode [0-9]{2,5}x[0-9]{2,5}(@[0-9.]{1,9}Hz)?|position -?[0-9]{1,5} -?[0-9]{1,5}|transform (normal|90|180|270)|enable|disable)|workspace 1 output "[A-Za-z0-9 ._:()+/,-]{1,120}")$'
+LOGIN_SCREEN_LINES='^(output "[A-Za-z0-9 ._:()+/,-]{1,120}" (scale [0-9]+([.][0-9]+)?|mode [0-9]{2,5}x[0-9]{2,5}(@[0-9.]{1,9}Hz)?|position -?[0-9]{1,5} -?[0-9]{1,5}|transform (normal|90|180|270)|enable|disable)|workspace 1 output "[A-Za-z0-9 ._:()+/,-]{1,120}"|input "[A-Za-z0-9._:()+/,-]{1,120}" map_to_output "[A-Za-z0-9 ._:()+/,-]{1,120}")$'
 login_screens() {   # -> the login screen's screens.conf: the screens sit and turn as the desktop's do, the main one too (its form goes there), and each shows the picture it has there
     echo '# rendered by spark-shell from your screens.conf -- the screens as the desktop has them; spark-shell off login removes it'
     [ ! -f "$SCREENS_CONF" ] || grep -E "$LOGIN_SCREEN_LINES" "$SCREENS_CONF" || :

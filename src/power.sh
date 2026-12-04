@@ -394,6 +394,7 @@ panel_act_display() {   # the display steps: the idle and lock minutes, the save
         scale|mode|transform) if provide_person_ok; then screen_action "$_a" "$_arg" try; else screen_action "$_a" "$_arg"; fi ;;
         position|place|screen-on|screen-off|main|vrr|hdr|mirror) screen_action "$_a" "$_arg" ;;
         keep|back) trial_answer "$_a" "${_arg%% *}" "${_arg##* trial=}" ;;
+        touch) layout_touch "${_arg%% *}" "${_arg##* screen=}" ;;
         *) echo "$_a is not something display does"; return 1 ;;
     esac
 }

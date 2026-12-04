@@ -89,10 +89,11 @@ provide_display_rows() {   # -> the display section as the dialog shows it: the 
     if wm_session; then _pdl=$(light_levels); else _pdl=$(light_get | jq -R 'select(test("^[0-9]+$")) | {"": tonumber}' 2>/dev/null); fi   # off the desktop, the backlight alone
     [ -n "$_pdl" ] || _pdl='{}'
     _pdm=$(screen_mirrors_json)
+    _pdt='[]'; ! wm_session || _pdt=$(touch_json) || _pdt='[]'
     _pds=$SAVER_OWN; ! saver_can || _pds="$SAVER_OWN $SAVER_NAMES"   # the savers that run here, and the one in use
     case " $_pds " in *" ${DISPLAY_SAVER:-clock} "*) ;; *) _pds="$_pds $DISPLAY_SAVER" ;; esac
     jq -cn --slurpfile screens "$TMP/display.screens" --rawfile pictures "$TMP/display.pictures" --arg main "$(screen_main || :)" --arg sep "$PANEL_SEP" \
-        --argjson trial "$(trial_controls)" --argjson light "$_pdl" --argjson mirror "$_pdm" --arg idle "${DISPLAY_IDLE:-10}" --arg lock "${DISPLAY_LOCK:-15}" --arg saver "${DISPLAY_SAVER:-clock}" --arg savers "$_pds" "$SCREEN_PAGE_JQ"'
+        --argjson trial "$(trial_controls)" --argjson light "$_pdl" --argjson mirror "$_pdm" --argjson touch "$_pdt" --arg idle "${DISPLAY_IDLE:-10}" --arg lock "${DISPLAY_LOCK:-15}" --arg saver "${DISPLAY_SAVER:-clock}" --arg savers "$_pds" "$SCREEN_PAGE_JQ"'
         def minutes($id; $text; $now; $tool): ($now | tonumber) as $n
             | (([5, 10, 15, 30, 60] + [$n | select(. > 0)] | unique) + [0]) as $v
             | {id: ("display:" + $id), text: $text, group: "idle and lock",
@@ -112,6 +113,12 @@ provide_display_rows() {   # -> the display section as the dialog shows it: the 
             + [($on | if length > 0 then .[] | {name, text: called} else {name: "", text: "brightness"} end) | select($light[.name] != null) | $light[.name] as $n | ([range(5; 101; 5), $n] | unique) as $v
                 | {id: ("display:brightness" + (if .name == "" then "" else ":" + .name end)), text, group: "brightness",
                    step: step([$v[] | {shown: "\(.)%", sent: tostring}]; ($n | tostring); "display_brightness"; (if .name == "" then {} else {screen: .name} end); "level"; ["dimmer", "brighter"])} | row]
+            + [$touch[] | . as $d | {id: ("display:touch:" + .id), text: .name, group: "touch"}   # a touchscreen or pen: automatic, or the screen it is on
+                + (if (.ok | not) or .shared then {columns: [if .shared then "two share its id" else "an id sway cannot be told" end], muted: true}
+                   elif .screen != "auto" and ([$on[].name] | index([$d.screen])) == null then {columns: ["its screen is off or unplugged"],
+                     more: ([{name: "display_touch", arguments: {device: .id, screen: "auto"}, said: "automatic"}] + [$on[] | {name: "display_touch", arguments: {device: $d.id, screen: .name}, said: ("on " + called)}])}
+                   else {step: step([{shown: (if .auto == "*" then "all screens" else "automatic" end), sent: "auto"}] + [$on[] | {shown: called, sent: .name}];
+                                    .screen; "display_touch"; {device: .id}; "screen"; ["back", "next"])} end) | row]
             + [minutes("idle"; "idle screen"; $idle; "display_idle"),
                ({id: "display:saver", text: "screensaver", group: "idle and lock",
                  step: step([$savers | split(" ")[] | {shown: ., sent: .}]; $saver; "display_saver"; {}; "name"; ["back", "next"])} | row),
@@ -258,7 +265,8 @@ screen_config_commit() {
     [ "$(screen_config_sum)" = "$_screen_config_next" ] || { echo 'display configuration could not be confirmed'; return 1; }
 }
 # screens.conf, its one writer: an edit a line, REF US WORDS, puts REF's line of that kind in place of the one before (enable and
-# disable one kind; mirror SOURCE a comment, mirror none none); main US REF names the main screen. The rest is kept
+# disable one kind; mirror SOURCE a comment, mirror none none); main US REF names the main screen; ID US touch REF|auto puts a
+# touchscreen or pen on a screen, or back to sway's own choice. The rest is kept
 screen_conf_save() {   # screen_conf_save EDITS-FILE -- all of them in one write, or none
     mkdir -p "$CONFIG_DIR" || return 1
     locked "$SCREENS_CONF.lock" screens 5 screen_conf_save_locked "$1"
@@ -272,6 +280,10 @@ screen_conf_save_locked() {
             screen_id_ok "$_scw" || continue
             grep -v -e "^$SCREEN_MAIN_MARK" "$TMP/screens" | wm_main_screen_strip > "$TMP/screens.drop" || :
             { printf '%s\n' "$SCREEN_MAIN_MARK"; wm_main_screen_lines "$_scw"; } >> "$TMP/screens.add" || return 1
+        elif [ "${_scw%% *}" = touch ]; then   # touch REF|auto: a touchscreen or pen, by its id, on that screen; auto, sway's own choice
+            touch_id_ok "$_scr" || continue
+            _sct="input \"$_scr\" map_to_output "; awk -v p="$_sct" 'index($0, p) != 1' "$TMP/screens" > "$TMP/screens.drop" || return 1
+            case ${_scw#touch } in auto) ;; *) screen_id_ok "${_scw#touch }" || return 1; printf '%s"%s"\n' "$_sct" "${_scw#touch }" >> "$TMP/screens.add" ;; esac
         elif [ "${_scw%% *}" = layout ]; then   # layout KEY X Y: this screen's place in that set's layout
             screen_id_ok "$_scr" && printf '%s\n' "$_scw" | grep -qE '^layout [0-9]{1,10} -?[0-9]{1,5} -?[0-9]{1,5}$' || continue
             _scl=${_scw#layout }; _scl="# layout ${_scl%% *} \"$_scr\" "

@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # on_console -> 0 on /dev/tty1 and up (not XDG_VTNR: Void has no logind)
 # sets: IDLE_ALPHA IDLE_APP IDLE_FROM IDLE_HUSH IDLE_STILL INPUT_KEYS LOCK_WAIT
-# reads: BAR_PROC BAR_WS_ORDER CONFIG_UNSET KB_RE LAYOUT_PENDING LAYOUT_SEEN OS PANEL_SEP PANEL_TICK REPO SAVER_NAMES SAVER_OWN STATE_DIR TAB TERM_NAME TMP US VAULT_PY WM_NAME
+# reads: BAR_PROC BAR_SYS BAR_WS_ORDER CONFIG_UNSET KB_RE LAYOUT_PENDING LAYOUT_SEEN OS PANEL_SEP PANEL_TICK REPO SAVER_NAMES SAVER_OWN SCREENS_CONF STATE_DIR TAB TERM_NAME TMP US VAULT_PY WM_NAME
 on_console() { case $(tty 2>/dev/null) in /dev/tty[1-9]*) return 0 ;; *) return 1 ;; esac; }
 # runtime_dir -- XDG_RUNTIME_DIR when unset (Void has no logind)
 runtime_dir() {
@@ -62,6 +62,7 @@ cmd_desktop() {
         portals) layout_portals; return ;;
         --machine) case ${2:-all} in all|now|tick) machine_write "${2:-all}"; return ;; *) refuse "--machine takes all, now or tick" ;; esac ;;   # the tests' door to machine_write
         screen|screens) shift; layout_screen "$@"; return ;;
+        touch) shift; layout_touch "$@"; return ;;
         window) shift; layout_window "$@"; return ;;
         pad) shift; layout_pad "$@"; return ;;
         capture) shift; layout_capture "$@"; return ;;
@@ -351,6 +352,91 @@ input_setting() {
     echo "$1 $2 $3"
 }
 
+# TOUCH: a touchscreen or a pen tablet, each on the screen screens.conf maps it to by its id (sway's map_to_output, read at
+# each login and by the login screen). A mapped one turns with its screen and is off while that screen is unplugged.
+# Automatic is sway's own choice: a built-in one on the built-in screen, any other across all the screens
+touch_devices() {   # -> ID<tab>NAME<tab>SHARED a touchscreen or pen; SHARED 1 where two have one id, which sway cannot tell apart
+    wm_session || return 0
+    wm_inputs | jq -r 'def text: tostring | explode | map(select(. > 31 and . != 127)) | implode | .[0:60];
+        [.[]? | select(.type == "touch" or .type == "tablet_tool")] | group_by(.identifier) | .[]
+        | [(.[0].identifier | tostring), (.[0].name // "" | text), (if length > 1 then "1" else "" end)] | @tsv' 2>/dev/null || :
+}
+touch_id_ok() { case $1 in *' '*) return 1 ;; esac; screen_id_ok "$1"; }   # touch_id_ok ID -> 0 for an id screens.conf may hold: a screen id's characters, no space (sway puts _ for one)
+touch_mapped() {   # touch_mapped ID -> the screen screens.conf puts it on, as it names it; nothing for automatic
+    [ -f "$SCREENS_CONF" ] || return 0
+    awk -v p="input \"$1\" map_to_output \"" 'index($0, p) == 1 && substr($0, length($0)) == "\"" { r = substr($0, length(p) + 1, length($0) - length(p) - 1) } END { if (r != "") print r }' "$SCREENS_CONF"
+}
+touch_port() { screen_rows | awk -F '\t' -v r="$1" '$2 == r || $1 == r { print $1; exit }'; }   # touch_port REF -> the port of the plugged-in screen REF names; nothing for none
+touch_builtin() {   # touch_builtin ID -> 0 where the device hangs off a platform device, as sway tells a built-in one (udev's ID_PATH platform-...)
+    _tbv=${1%%:*}; _tbn=${1#*:}; _tbp=${_tbn%%:*}; _tbn=${_tbn#*:}
+    _tbs=$(cd -P "$BAR_SYS/devices" 2>/dev/null && pwd) || return 1
+    for _tbd in "$BAR_SYS"/class/input/input*; do
+        [ "$(LC_ALL=C awk '{ gsub(/^[ \t]+|[ \t]+$/, ""); gsub(/[^[:graph:]]/, "_"); print; exit }' "$_tbd/name" 2>/dev/null)" = "$_tbn" ] || continue   # sway's spelling of a name
+        _tbx=$(cat "$_tbd/id/vendor" "$_tbd/id/product" 2>/dev/null | tr '\n' ' ')
+        case $_tbx in *[!0-9a-fA-F\ ]*|'') continue ;; esac
+        # shellcheck disable=SC2046,SC2086   # two hex words, split on purpose
+        [ "$(printf '%d %d ' $(printf '0x%s ' $_tbx))" = "$_tbv $_tbp " ] || continue   # sysfs says them in hex, sway in decimal
+        _tbd=$(cd -P "$_tbd" 2>/dev/null && pwd) || continue
+        while [ "${_tbd#"$_tbs"/}" != "$_tbd" ]; do
+            case $(cd -P "$_tbd/subsystem" 2>/dev/null && pwd) in */bus/platform) return 0 ;; esac
+            _tbd=${_tbd%/*}
+        done
+    done
+    return 1
+}
+touch_auto() {   # touch_auto ID -> what sway's own choice puts it on now: the one active built-in screen's port for a built-in one, else *
+    if touch_builtin "$1"; then
+        _tab=$(screen_rows | awk -F '\t' '$3 == "on" && $1 ~ /^(eDP|LVDS|DSI)-/ { n++; p = $1 } END { if (n == 1) print p }')
+        [ -z "$_tab" ] || { printf '%s' "$_tab"; return 0; }
+    fi
+    printf '*'
+}
+touch_json() {   # -> [{id, name, screen, auto, shared, ok}] for the display page: screen its port, auto, or nothing where its screen is unplugged
+    touch_devices | while IFS="$TAB" read -r _tji _tjn _tjs; do
+        _tjr=$(touch_mapped "$_tji"); if [ -z "$_tjr" ]; then _tjw=auto; else _tjw=$(touch_port "$_tjr"); fi
+        _tjo=''; ! touch_id_ok "$_tji" || _tjo=1
+        printf '%s\t%s\t%s\t%s\t%s\t%s\n' "$_tji" "$_tjn" "$_tjw" "$(touch_auto "$_tji")" "$_tjs" "$_tjo"
+    done | jq -Rn '[inputs | split("\t") | {id: .[0], name: .[1], screen: .[2], auto: .[3], shared: (.[4] == "1"), ok: (.[5] == "1")}]'
+}
+touch_words() {   # touch_words ID -> where it is: on a screen, on one unplugged, or automatic and what that means now
+    _twr=$(touch_mapped "$1")
+    if [ -z "$_twr" ]; then _twa=$(touch_auto "$1"); if [ "$_twa" = '*' ]; then echo 'automatic: all the screens'; else echo "automatic: $_twa"; fi
+    else _twp=$(touch_port "$_twr"); if [ -n "$_twp" ]; then echo "on $_twp"; else echo "on $_twr, unplugged: off till it is back"; fi; fi
+}
+layout_touch() (   # layout_touch [DEVICE SCREEN|auto] -- each touchscreen and pen and its screen, or one put on a screen. DEVICE its id, or its name where one has it
+    [ "$OS" != Darwin ] || refuse "not on macOS, which maps its own touch"
+    wm_up || refuse "maps the desktop's touchscreens: run it inside it"
+    command -v jq >/dev/null 2>&1 || refuse "jq is not installed, and it reads the devices (spark-shell on)"
+    touch_devices > "$TMP/touch.l"
+    if [ "$#" = 0 ]; then
+        [ -s "$TMP/touch.l" ] || { echo "no touchscreen or pen here"; exit 0; }
+        while IFS="$TAB" read -r _ti _tn _ts; do echo "$_tn  $_ti  $(touch_words "$_ti")"; done < "$TMP/touch.l"; exit 0
+    fi
+    [ "$#" = 2 ] || refuse "touch takes a device and a screen, or auto (spark-shell desktop touch lists them)"
+    _tr=$(awk -F '\t' -v d="$1" '$1 == d' "$TMP/touch.l"); [ -n "$_tr" ] || _tr=$(awk -F '\t' -v d="$1" '$2 == d' "$TMP/touch.l")
+    [ -n "$_tr" ] || refuse "no touchscreen or pen $1 (spark-shell desktop touch lists them)"
+    [ "$(printf '%s\n' "$_tr" | grep -c .)" = 1 ] || refuse "two devices are called $1: name one by its id (spark-shell desktop touch lists them)"
+    _ti=$(printf '%s' "$_tr" | cut -f1); _tn=$(printf '%s' "$_tr" | cut -f2)
+    [ -z "$(printf '%s' "$_tr" | cut -f3)" ] || refuse "two devices share the id $_ti: $WM_NAME cannot put them on screens apart"
+    touch_id_ok "$_ti" || refuse "$_tn has an id $WM_NAME cannot be told"
+    if [ "$2" = auto ]; then _tref=''; _tsend=$(touch_auto "$_ti"); _said="$_tn automatic"
+    else
+        _r=$(screen_find "$2") || _r=''; [ -n "$_r" ] || refuse "no screen named $2 (spark-shell desktop screen lists them)"
+        _tp=$(printf '%s' "$_r" | cut -f1)
+        [ "$(printf '%s' "$_r" | cut -f3)" = on ] || refuse "$_tp is off: turn it on first"
+        _tref=$(screen_ref "$(printf '%s' "$_r" | cut -f2)" "$_tp") || refuse "that screen has no name $WM_NAME can be told"
+        _tsend=$_tref; _said="$_tn on $_tp"
+    fi
+    [ "$(touch_devices | awk -F '\t' -v d="$_ti" '$1 == d')" = "$_tr" ] || refuse 'the device changed before apply; inspect it again'
+    printf 'unconfirmed\n' > "$TMP/action.status"
+    wm_input "\"$_ti\"" map_to_output "\"$_tsend\"" >/dev/null 2>&1 || refuse "$WM_NAME refused to map $_tn"
+    printf '%s\n' "$_ti${US}touch ${_tref:-auto}" > "$TMP/touch.edits"
+    screen_conf_save "$TMP/touch.edits" || exit 1
+    [ "$(touch_mapped "$_ti")" = "$_tref" ] || refuse 'the mapping could not be confirmed in screens.conf'
+    login_screens_follow || exit 1
+    echo "$_said"
+)
+
 # KEYBOARD: layouts by xkb name, a variant after a plus (us br+intl)
 kb_line() {   # kb_line layout|variant -> the template's input line
     if [ -z "${KEYBOARD:-}" ]; then echo "# the keyboard: sway's own layout (spark-shell desktop keyboard us br sets some)"; return; fi
@@ -424,7 +510,7 @@ layout_screen_now() {   # layout_screen [NAME [scale N | mode WxH[@RHz] | transf
                 if [ "$on" = on ]; then echo "$n  ${id:-a screen}  $m  scale $sc  at $x,$y$_tw$_mw"; else echo "$n  ${id:-a screen}  off"; fi
             done; return 0 ;;
     esac
-    _r=$(screen_find "$1"); [ -n "$_r" ] || refuse "no screen named $1 (spark-shell desktop screen lists them)"
+    _r=$(screen_find "$1") || _r=''; [ -n "$_r" ] || refuse "no screen named $1 (spark-shell desktop screen lists them)"
     _n=$(printf '%s' "$_r" | cut -f1)
     _id=$(screen_ref "$(printf '%s' "$_r" | cut -f2)" "$_n") || refuse "that screen has no name $WM_NAME can be told"
     trial_settle || return 1
@@ -453,7 +539,7 @@ layout_screen_now() {   # layout_screen [NAME [scale N | mode WxH[@RHz] | transf
             case ${3:-} in
                 none) _edit="$_id${US}mirror none"; _said="$_n shows its own picture" ;;
                 *) command -v wl-mirror >/dev/null 2>&1 || refuse "mirroring needs wl-mirror (spark-shell on desktop installs it)"
-                    _o=$(screen_find "${3:-}"); [ -n "$_o" ] || refuse "no screen named ${3:-} (spark-shell desktop screen lists them)"
+                    _o=$(screen_find "${3:-}") || _o=''; [ -n "$_o" ] || refuse "no screen named ${3:-} (spark-shell desktop screen lists them)"
                     [ "$(printf '%s' "$_o" | cut -f1)" != "$_n" ] || refuse "a screen does not mirror itself"
                     [ "$(printf '%s' "$_o" | cut -f3)" = on ] || refuse "the other screen is off"
                     [ -z "$(screen_mirror_of "$(printf '%s' "$_o" | cut -f1)")" ] || refuse "$(printf '%s' "$_o" | cut -f1) shows another screen already"
@@ -465,7 +551,7 @@ layout_screen_now() {   # layout_screen [NAME [scale N | mode WxH[@RHz] | transf
             _at="$3 $4"; _said="$_n at" ;;
         left-of|right-of|above|below)
             [ "$_on" = on ] || refuse "$_n is off: a screen off has no place"
-            _o=$(screen_find "${3:-}"); [ -n "$_o" ] || refuse "no screen named ${3:-} (spark-shell desktop screen lists them)"
+            _o=$(screen_find "${3:-}") || _o=''; [ -n "$_o" ] || refuse "no screen named ${3:-} (spark-shell desktop screen lists them)"
             [ "$(printf '%s' "$_o" | cut -f3)" = on ] || refuse "the other screen is off"
             [ "$(printf '%s' "$_o" | cut -f1)" != "$_n" ] || refuse "a screen is not placed beside itself"
             # shellcheck disable=SC2046   # six numbers, split on purpose
