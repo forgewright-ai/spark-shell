@@ -250,6 +250,9 @@ class Imports:
             vpn_assets.state(entry["owner"], "saved", identifier, result["recovery"])
             if manifest(entry["folder"], self.native.check) != entry["assets"]:
                 raise Refused("the private VPN assets changed")
+            from gi.repository import NM
+            # create() verified the saved profile equals this one, secrets aside.
+            vpn_assets.prune(entry["folder"], entry["connection"].to_dbus(NM.ConnectionSerializationFlags.NO_SECRETS).unpack())
             self.discard(token)
         except Exception:
             exc = Refused("VPN creation finished but its final private state is unconfirmed; inspect its recovery", "unconfirmed")
