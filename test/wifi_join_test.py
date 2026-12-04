@@ -520,6 +520,97 @@ class Joins(unittest.TestCase):
         self.assertEqual(self.native.calls, [])
         self.assertEqual(list(self.folder.iterdir()), [])
 
+    def test_only_an_exact_well_formed_receipt_loads(self):
+        self.connect()
+        token, record = self.record()
+        self.assertEqual(join.load(self.folder, token)["phase"], "ready")
+        with self.assertRaisesRegex(wifi.Refused, "exact Wi-Fi recovery receipt"):
+            join.load(self.folder, "../" + self.folder.name + "/" + token)
+        path = self.folder/(token + ".json")
+        for change in ({"version": 2}, {"phase": "unknown"}):
+            path.write_text(json.dumps({**record, **change}))
+            with self.subTest(change=change), self.assertRaisesRegex(wifi.Refused, "receipt is unavailable"):
+                join.load(self.folder, token)
+
+    def test_credentials_must_fit_the_network_security(self):
+        ssid = b"Cafe".hex()
+        for security, password, pattern in (
+                ("wpa3", "line\nbreak", "settings are invalid"),
+                ("open", None, "settings are invalid"),
+                ("open", "unexpected", "open network takes no password"),
+                ("wpa3", "", "WPA3 passphrase"),
+                ("wpa3", "x" * 257, "WPA3 passphrase")):
+            with self.subTest(security=security, password=password), self.assertRaisesRegex(wifi.Refused, pattern):
+                join.check({"kind": "access-point", "security": security, "ssid_hex": ssid}, password)
+
+    def undo(self):
+        token, record = self.record()
+        count = len(self.native.calls)
+        return lambda: (join.recover(self.native, self.folder, token, record), self.native.calls[count:])
+
+    def refused(self, undo, pattern):
+        calls = self.native.calls[:]
+        with self.assertRaisesRegex(wifi.Refused, pattern):
+            undo()
+        self.assertEqual(self.native.calls, calls)
+
+    def test_recovery_after_a_manager_restart_changes_nothing(self):
+        self.connect()
+        undo = self.undo()
+        self.native.current_owner = ":1.9"
+        self.refused(undo, "interface changed")
+
+    def test_a_replaced_created_profile_is_never_removed(self):
+        self.connect()
+        undo = self.undo()
+        self.native.observer.changed("/profile/created")
+        self.refused(undo, "created native profile was replaced")
+
+    def test_a_reactivated_previous_profile_with_another_identity_is_preserved(self):
+        self.connect()
+        undo = self.undo()
+        self.native.active, self.native.activation = "/profile/previous", "/active/restored"
+        self.native.profiles["/profile/previous"]["connection"]["uuid"] = "new-uuid"
+        self.refused(undo, "previous native Wi-Fi identity changed")
+
+    def during_recovery(self, change, calls=2):
+        bind, seen = join.bind, []
+        def changed(native, expected):
+            seen.append(1)
+            if len(seen) == calls:
+                change()
+            return bind(native, expected)
+        return patch.object(join, "bind", changed)
+
+    def test_previous_profile_edited_during_recovery_is_preserved(self):
+        self.connect()
+        undo = self.undo()
+        def edit():
+            self.native.versions["/profile/previous"] += 1
+        with self.during_recovery(edit):
+            self.refused(undo, "native Wi-Fi changed during recovery")
+
+    def test_without_a_previous_profile_a_switch_during_recovery_is_preserved(self):
+        del self.native.profiles["/profile/previous"]
+        self.native.active, self.native.activation = "", "/"
+        self.connect()
+        undo = self.undo()
+        with self.during_recovery(lambda: setattr(self.native, "activation", "/active/other")):
+            self.refused(undo, "native connectivity changed during recovery")
+
+    def test_a_switch_after_reactivation_keeps_the_created_profile(self):
+        self.connect()
+        undo = self.undo()
+        wait_for = join.wait_for
+        def switched(native, path, access_point=None):
+            active = wait_for(native, path, access_point)
+            self.native.active, self.native.activation = "/profile/created", "/active/other"
+            return active
+        with patch.object(join, "wait_for", switched), self.assertRaisesRegex(wifi.Refused, "changed after recovery"):
+            undo()
+        self.assertNotIn("Delete", self.native.calls)
+        self.assertIn("/profile/created", self.native.profiles)
+
     def test_wpa3_requires_sae_and_protected_management_frames(self):
         self.native.points["/ap/0"]["RsnFlags"] = 0x500
         self.target = self.native.around()[0]["id"]
