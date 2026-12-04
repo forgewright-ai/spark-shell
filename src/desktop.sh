@@ -492,6 +492,7 @@ layout_screen_now() {   # layout_screen [NAME [scale N | mode WxH[@RHz] | transf
     screen_mirrors || :   # on, off or mirrored: each wl-mirror follows
     login_screens_follow || return 1
     layout_refit_soon
+    [ "${2:-}" != mirror ] || screen_mirror_seen "$_n" "$(printf '%s' "$_o" | cut -f1)" || refuse 'the mirror could not be confirmed; inspect the screen before retrying'
     [ "$_said" != "$_n at" ] || _said="$_n at $(awk -F '\t' -v n="$_n" '$1 == n { print $3 "," $4 }' "$TMP/arrange")"
     echo "$_said"
 }

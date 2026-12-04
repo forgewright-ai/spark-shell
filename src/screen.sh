@@ -420,6 +420,12 @@ screen_mirrors() {   # each mirror screens.conf names running where its two scre
         lock_make "$_smf" "$!" && printf '%s\n' "$_sms" >> "$_smf" || kill "$!" 2>/dev/null || :
     done < "$TMP/mirrors"
 }
+screen_mirror_seen() {   # screen_mirror_seen TARGET [SOURCE] -- a moment on, wl-mirror runs on TARGET showing SOURCE; with no SOURCE, none runs there
+    _smd=$(screen_session_file mirror) || return 1
+    [ -n "${2:-}" ] || { [ "$(lock_state "$_smd.$1")" != held ]; return; }
+    sleep 0.5   # one that cannot show it ends at once
+    [ "$(lock_state "$_smd.$1")" = held ] && [ "$(sed -n 3p "$_smd.$1" 2>/dev/null)" = "$2" ]
+}
 screen_mirror_end() {   # screen_mirror_end LOCK -- its wl-mirror ended, by its pid and when it began, and the lock gone
     [ "$(lock_state "$1")" != held ] || kill "$(sed -n 1p "$1")" 2>/dev/null || :
     lock_drop "$1"
