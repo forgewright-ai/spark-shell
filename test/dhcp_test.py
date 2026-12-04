@@ -144,6 +144,18 @@ class Wire(unittest.TestCase):
         self.assertEqual(control.sent[-1], b'dhcpcd\0-n\0eth0\n\0')
         self.assertEqual(listener.sent, [b'--listen\n\0'])
 
+    def test_an_owner_restarted_after_the_rebind_command_is_not_confirmed(self):
+        listener, control = self.Socket(b''), self.Socket(b'')
+        with patch.object(native, 'connect', side_effect=[(listener, 123), (control, 123)]), \
+                patch.object(native, 'owner'), patch.object(native, 'require_mutation'), \
+                patch.object(native, 'revalidate_interface'), patch.object(native, 'revalidate_selection'), \
+                patch.object(native, 'permission_result'), \
+                patch.object(native, 'protocol', side_effect=['10.5.4', '10.5.5']), \
+                patch.object(native, 'query', return_value=(123, '10.5.4')), \
+                self.assertRaisesRegex(native.Refused, 'owner changed'):
+            native.rebind('eth0', 123, {}, {})
+        self.assertEqual(control.sent, [b'dhcpcd\0-n\0eth0\n\0'])
+
     def test_replacement_during_protocol_handshake_never_receives_rebind(self):
         listener = self.Socket(b'')
         control = self.Socket(self.block('10.3.2'))

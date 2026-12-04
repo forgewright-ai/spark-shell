@@ -104,6 +104,16 @@ class NativeRecovery(unittest.TestCase):
         network.run(self.folder, "restore", dns["undo"], [])
         self.assertEqual(self.public["ipv4"], original["ipv4"])
 
+    def test_undo_never_overwrites_an_address_label_set_after_the_change(self):
+        address = self.act("address", "192.0.2.8/24", "none")
+        self.public["ipv4"]["address-data"][0]["label"] = "eth0:external"
+        self.version += 1
+        updates = list(self.updates)
+        with self.assertRaisesRegex(network.Refused, "address attributes changed since this receipt"):
+            network.run(self.folder, "restore", address["undo"], [])
+        self.assertEqual(self.public["ipv4"]["address-data"], [{"address": "192.0.2.8", "prefix": 24, "label": "eth0:external"}])
+        self.assertEqual(self.updates, updates)
+
     def test_external_change_at_dispatch_wins_native_version_check(self):
         original = copy.deepcopy(self.public["ipv4"])
         self.concurrent = True
