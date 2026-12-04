@@ -19,6 +19,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'lib'))
 from vpn_import import Refused, dbus_value, identity, prepare, stage
+SETTINGS = 'org.freedesktop.NetworkManager.Settings.Connection'
 
 
 def worker_lifetime(root):
@@ -206,6 +207,25 @@ def main(native=None):
                 else:
                     raise AssertionError('recovery adopted an unacknowledged profile')
                 # Fresh current selection is required after a lost reply.
+                current = next(row for row in native.snapshot() if row['uuid'] == setting.get_uuid())
+                assert native.remove(current['id'])['status'] == 'succeeded'
+                # Another client edits the new profile before its readback.
+                def edited_elsewhere(path, interface, method, *args):
+                    reply = call(path, interface, method, *args)
+                    if method == 'AddConnection2':
+                        created = native.bus.get_object(native.owner, str(reply[0]), introspect=False)
+                        settings = created.get_dbus_method('GetSettings', SETTINGS)(timeout=5)
+                        settings['connection']['id'] = native.dbus.String('edited elsewhere')
+                        created.get_dbus_method('Update2', SETTINGS)(
+                            settings, native.dbus.UInt32(1), native.dbus.Dictionary({}, signature='sv'), timeout=5)
+                    return reply
+                with patch.object(native, 'call', edited_elsewhere):
+                    try:
+                        create(native, connection)
+                    except Refused as exc:
+                        assert exc.status == 'unconfirmed'
+                    else:
+                        raise AssertionError('a profile edited before its readback was claimed')
                 current = next(row for row in native.snapshot() if row['uuid'] == setting.get_uuid())
                 assert native.remove(current['id'])['status'] == 'succeeded'
             try:
