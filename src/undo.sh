@@ -18,6 +18,8 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
         layout:save) _n=$(layout_name_of "$_arg"); [ -z "$_n" ] || [ -e "$LAYOUTS_DIR/$_n" ] || printf 'delete %s\t%s deleted again\n' "$_n" "$_n" ;;
         layout:delete) [ ! -f "$LAYOUTS_DIR/$_arg" ] || printf 'restore %s\t%s is back\n' "$_arg" "$_arg" ;;
         layout:rename) _n=$(layout_name_of "${_arg#* to=}"); [ -z "$_n" ] || printf 'rename %s to=%s\t%s has its name again\n' "$_n" "${_arg%% *}" "${_arg%% *}" ;;
+        display:touch) _tcd=${_arg%% *}; [ -z "$(touch_mapped "$_tcd")" ] || return 0   # back to automatic; from a screen, the step's receipt takes it back (none for one off or unplugged)
+            _tcn=$(touch_devices | awk -F '\t' -v d="$_tcd" '$1 == d { print $2; exit }'); [ -z "$_tcn" ] || printf 'touch %s screen=auto\t%s automatic\n' "$_tcd" "$_tcn" ;;
         clock:format) printf 'format %s\tclock format restored\n' "$(time_pref CLOCK_FORMAT 24)" ;;
         clock:week) printf 'week %s\tfirst weekday restored\n' "$(time_pref WEEK_START sunday)" ;;
         clock:zone) _z=$(time_zone); time_zone_valid "$_z" && printf 'zone %s\ttime zone restored\n' "$_z" ;;
@@ -241,6 +243,12 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
     case $1:$2 in
         display:scale|display:mode|display:position|display:place|display:transform|display:screen-on|display:screen-off|display:main|display:vrr|display:hdr|display:mirror)
             screen_action "$2" "${3:-}" check || return 1
+            printf '%s\n' "$3"; return 0 ;;
+        display:touch)   # DEVICE screen=PORT|auto: its exact id, a connected screen or the compositor's own choice
+            _tcd=${3%% *}; _tcs=${3##* screen=}
+            touch_id_ok "$_tcd" && [ "$3" = "$_tcd screen=$_tcs" ] || { echo 'display touch takes a device id and screen=PORT or auto'; return 1; }
+            touch_devices | cut -f1 | grep -qxF -- "$_tcd" || { echo "no touchscreen or pen has the id $_tcd"; return 1; }   # its exact id: a name is the device's own words
+            [ "$_tcs" = auto ] || { screen_port_ok "$_tcs" && screen_is_port "$_tcs"; } || { echo "no connected screen on port $_tcs"; return 1; }
             printf '%s\n' "$3"; return 0 ;;
         out:restore|mic:restore|display:restore)
             case ${3:-} in ''|*[!0-9a-f]*) echo 'choose an operation receipt'; return 1 ;; esac

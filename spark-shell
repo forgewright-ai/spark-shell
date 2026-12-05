@@ -106,6 +106,9 @@
 #                                     list the screens, or set one (transform,
 #                                     main, vrr, hdr and mirror too); they stay
 #                                     edge to edge as screens come and go
+#   spark-shell desktop touch [ID NAME|auto]
+#                                     touchscreens and pens, or put one by its
+#                                     id on a screen; it turns with that screen
 #   spark-shell desktop window float|left|right|up|down|max|min|restore [ID]
 #                                     float or tile the window, snap,
 #                                     maximize or minimize it, or bring back

@@ -103,7 +103,10 @@ gap, and one that comes back takes its place again. Each screen has its
 own brightness, through its backlight or DDC/CI (ddcutil). A screen can
 show another's picture through wl-mirror. Resolution, refresh rate,
 variable refresh rate and HDR are set apart, the last two only where the
-screen has them. `spark-shell desktop screen` lists them.
+screen has them. `spark-shell desktop screen` lists them. A touchscreen
+or pen goes on one screen and turns with it; left automatic, a built-in
+one stays on the built-in screen and any other spans them all.
+`spark-shell desktop touch` lists them.
 
 The sound page lists every output and input a sound card offers, each
 named by its device and its port: a screen's speakers over HDMI or

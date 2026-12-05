@@ -311,6 +311,7 @@ panel_rows_display() {   # the idle and lock minutes (the other picks in a full 
     ! wm_session || screen_rows | while IFS="$TAB" read -r _n _id _on _md _sc _x _y _w _h _mo _; do   # short, for the dialog's width: the port, the model, the mode, the scale
         if [ "$_on" = on ]; then printf -- '-\tscreen %s %s %s%s %s scale %s\tshow\n' "$_n" "$PANEL_SEP" "${_mo:+$_mo $PANEL_SEP }" "$_md" "$PANEL_SEP" "$_sc"; else printf -- '-\tscreen %s %s off\tshow\n' "$_n" "$PANEL_SEP"; fi
     done
+    ! wm_session || touch_devices | while IFS="$TAB" read -r _ti _tn _; do printf -- '-\ttouch %s %s %s\tshow\n' "$_tn" "$PANEL_SEP" "$(touch_words "$_ti")"; done   # each touchscreen and pen, and its screen
 }
 panel_rows_keyboard() {   # the layouts, the one in use marked, a new one; then typing: each setting a row that changes in place (v0.169)
     if [ -z "$KEYBOARD" ]; then printf -- "-\tsway's own layout\tshow\tlayouts||||own-layout\n"
