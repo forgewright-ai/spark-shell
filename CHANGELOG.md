@@ -9,9 +9,6 @@
   built-in one on the built-in screen, any other across all the screens.
 - A screen named wrong in `spark-shell desktop screen` is said, not a
   silent exit.
-
-## v0.180.1
-
 - Home lists wired networking beside Wi-Fi. It opened only from the bar.
 - A wired or Wi-Fi connection offers its settings only where
   NetworkManager or dhcpcd can show them. Without either, as on a Void
