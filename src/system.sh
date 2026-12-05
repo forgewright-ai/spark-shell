@@ -238,7 +238,7 @@ system_details_facts() {   # -> GROUP<tab>LABEL<tab>VALUE: the machine, the oper
     fi
     _tsk=$(spark_bin); _tskv=''; [ -z "$_tsk" ] || _tskv=$("$_tsk" --version 2>/dev/null | sed -n 's/.*spark \([0-9][0-9.]*\).*/\1/p' | head -1)
     printf 'desktop\tsway\t%s\ndesktop\tscreens\t%s\ndesktop\tspark-shell\t%s\ndesktop\tspark-dialog\t%s\ndesktop\tspark\t%s\n' \
-        "$_tss" "$_tso" "v$(panel_version)" "$(system_dialog_version)" "$_tskv"
+        "$_tss" "$_tso" "$(_tsv=$(panel_version); echo "${_tsv:+v$_tsv}${_tsv:-no release named}")" "$(system_dialog_version)" "$_tskv"
 }
 system_dialog_version() { _tdv=$(sed -n 's/^version = "\(.*\)"$/v\1/p' "$REPO/component/dialog/Cargo.toml" 2>/dev/null | head -1); printf '%s\n' "$_tdv"; }   # -> the dialog's version as Cargo.toml pins it
 system_details_page() {   # -> the details' page: the machine's facts in three groups, then copy details
@@ -253,17 +253,17 @@ system_details_page() {   # -> the details' page: the machine's facts in three g
 system_details_text() {   # -> the system's facts as text, a group under its heading, for a bug report
     system_details_facts | scrub_text | awk -F '\t' '$3 != "" { if ($1 != g) { if (g != "") print ""; print $1; g = $1 } printf "  %-12s %s\n", $2, $3 }'
 }
-system_updates_page() {   # -> the updates page: the releases, update spark-shell, update system
+system_updates_page() {   # -> the updates page: the releases in use as facts, then update spark-shell and update system (v0.182)
     _tuv=$(panel_version); _tud=''
     [ -z "$_tuv" ] || _tud=$(release_day "$_tuv")
-    jq -n --arg sep "$PANEL_SEP" --arg v "v$_tuv${_tud:+, released $_tud}" --arg dv "$(system_dialog_version)" \
+    jq -n --arg sep "$PANEL_SEP" --arg v "${_tuv:+v$_tuv}${_tuv:-no release named}${_tud:+, released $_tud}" --arg dv "$(system_dialog_version)" \
         --arg sys "$(system_os PRETTY_NAME | scrub_text)${PM:+, $PM}" --arg up "$(pkg_upgrade_said)" '
         def row($id; $text): {id: $id, sign: "blank", text: $text, tool: null, more: [], columns: [], children: null, group: null};
         [(row("system:fact:spark-shell"; "spark-shell") | .columns = [$v]),
          (if $dv == "" then empty else (row("system:fact:spark-dialog"; "spark-dialog") | .columns = [$dv]) end),
-         (row("system:update"; "update spark-shell") | .tool = {name: "system_update", arguments: {}} | .line = ("update spark-shell " + $sep + " in a terminal: spark-shell update")),
-         (row("system:gap:1"; "") | .muted = true),
          (row("system:fact:system"; "system") | .columns = [if $up == "" then $sys + " " + $sep + " no supported package manager here" else $sys end]),
+         (row("system:gap:1"; "") | .muted = true),
+         (row("system:update"; "update spark-shell") | .tool = {name: "system_update", arguments: {}} | .line = ("update spark-shell " + $sep + " in a terminal: spark-shell update")),
          (if $up == "" then empty else (row("system:update-system"; "update system") | .tool = {name: "system_update_system", arguments: {}}
              | .line = ("update system " + $sep + " in a terminal: " + $up)) end)]
         | {title: "updates", state: "", rows: ., short: []}'
@@ -470,7 +470,7 @@ system_gate() {   # system_gate ACTION [ARG] -> ARG as the step takes it (exit 0
         front) _tgl=$(system_program "$2"); [ -n "$_tgl" ] || { echo "$2 is not running"; return 1; }
             [ -n "$(printf '%s' "$_tgl" | cut -f10)" ] || { echo "$2 has no window"; return 1; }
             printf '%s\n' "$2"; return 0 ;;
-        end) case " $SYSTEM_KEEP " in *" $2 "*) case $2 in sway) echo "sway is the desktop: use logout in power" ;; spark-dialog) echo "the dialog closes with Esc" ;; *) echo "$2 is part of the desktop: use logout in power" ;; esac; return 1 ;; esac
+        end) case " $SYSTEM_KEEP " in *" $2 "*) case $2 in sway) echo "sway is the desktop: use log out in power" ;; spark-dialog) echo "the dialog closes with Esc" ;; *) echo "$2 is part of the desktop: use log out in power" ;; esac; return 1 ;; esac
             system_running_read; _tgl=$(system_program "$2"); [ -n "$_tgl" ] || { echo "$2 is not running"; return 1; }
             _tgu=$(printf '%s' "$_tgl" | cut -f6)
             [ "$_tgu" = "$(id -u)" ] || { echo "$2 belongs to $(printf '%s\n' "$_tgu" | tr ',' '\n' | grep -vx "$(id -u)" | head -1 | while read -r _u; do awk -F: -v u="$_u" '$3 == u { print $1; f = 1 } END { if (!f) print "user " u }' /etc/passwd; done) and cannot be ended here"; return 1; }

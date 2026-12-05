@@ -270,7 +270,7 @@ fn details_is_three_groups_of_facts_and_copy_details() {
 }
 
 #[test]
-fn updates_is_the_two_versions_and_the_two_updates() {
+fn updates_is_the_versions_then_the_two_updates() {
     let mut app = app();
     let mut up = row("system:update", "update spark-shell");
     up["tool"] = json!({"name": "system_update", "arguments": {}});
@@ -279,8 +279,8 @@ fn updates_is_the_two_versions_and_the_two_updates() {
     sys["tool"] = json!({"name": "system_update_system", "arguments": {}});
     sys["line"] = json!(format!("update system {SEP} in a terminal: sudo xbps-install -Su"));
     let page = json!({"title": "updates", "state": "", "rows": [
-        fact("", "spark-shell", "v0.128, released 6 Nov 2026"), fact("", "spark-dialog", "v0.128.0"), up,
-        gap("1"), fact("", "system", "Void Linux, xbps"), sys
+        fact("", "spark-shell", "v0.128, released 6 Nov 2026"), fact("", "spark-dialog", "v0.128.0"), fact("", "system", "Void Linux, xbps"),
+        gap("1"), up, sys
     ], "short": []});
     let page: Value = serde_json::from_str(&page.to_string().replace("\"group\":\"\"", "\"group\":null")).unwrap();
     at_page(&mut app, "updates", page);

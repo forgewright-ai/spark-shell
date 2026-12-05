@@ -647,6 +647,7 @@ fn design_system_preview() {
             pick: None,
             value: None,
             children: None,
+            key: None,
         },
         who: Who::Undo,
         line: "undo theme nord".into(),

@@ -1276,6 +1276,7 @@ fn files_batch_golden() {
         pick: None,
         value: None,
         children: None,
+        key: None,
     };
     let steps = vec![
         (call("photo-0412.jpg"), "photo-0412.jpg".to_string()),
