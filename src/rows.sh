@@ -544,7 +544,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 children: (if .[0] == ($s + ":more") then $u else null end), group: ((.[5] // "") | split("|") | .[0] | if . == "" or . == null then null else . end)}
                 + ((.[5] // "") | split("|") | .[2] // "" | if . == "" then {} else {date: .} end)
                 + (if ($s == "notes" and .[3] == "notes_open") or ($s == "reminders" and ((.[5] // "") | split("|") | .[2] // "") != "") then {end: true} else {} end)   # a time stands at the end of its row (v0.169)
-                + (if ($s == "power" or $s == "reminders" or (($s == "mouse" or $s == "touchpad") and (.[2] | startswith("no ")))) and .[3] == "" and .[1] == "blank" and .[0] != ($s + ":more") then {muted: true} else {} end)   # what cannot be done or is not there is said, muted
+                + (if ($s == "power" or $s == "reminders" or (($s == "mouse" or $s == "touchpad") and (.[2] | startswith("no "))) or ($s == "wifi" and (.[0] | test(":row:(why|looking)$")))) and .[3] == "" and .[1] == "blank" and .[0] != ($s + ":more") then {muted: true} else {} end)   # what cannot be done or is not there is said, muted
                 + (if $s == "reminders" then ((.[5] // "") | split("|") | .[3] // "") as $id |
                     if ($id | startswith("spark-shell-")) then {more: [{name:"reminders_done", arguments:{name:$id}, said:"done"}, {name:"reminders_snooze", arguments:{name:$id}, said:"again in 10 minutes"}, {name:"reminders_delete", arguments:{name:$id}, said:"delete"}]} else {} end
                    else {} end)] as $rows

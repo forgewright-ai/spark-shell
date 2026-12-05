@@ -11,6 +11,8 @@ from pathlib import Path
 import re
 import shutil
 import socket
+import stat
+import subprocess
 import sys
 import tempfile
 import threading
@@ -25,6 +27,8 @@ from wifi_profiles_test import wifi
 sys.modules["wifi_profiles"] = wifi
 import wifi_session
 import wpa_ctrl
+
+SHIPPED_CLIENT = wpa_ctrl.CLIENT   # read before any test points the client at its own folder
 
 # Made up for these tests: no network's key.
 KEYS = {"Home": "synthetic home key", "Work": "synthetic work key", "Cafe": "synthetic cafe key"}
@@ -78,19 +82,20 @@ class Service:
         self.state, self.current, self.at, self.idle = "INACTIVE", None, None, False
         self.scanning = self.hold_scans = self.broken = self.mute = self.ignore_remove = False
         self.refused, self.force, self.tamper, self.leaving = set(), None, None, None
+        self.slow = None   # (COMMAND, SECONDS): its answer comes that much later
         self.config.write_text("0\n")
         self.sock = self.thread = None
         self.running = False
 
     # --- what a test arranges
-    def point(self, ssid, security="wpa2", key=None, level=-50, hidden=False, raw=None):
-        """An access point in reach -> its scan result's id."""
+    def point(self, ssid, security="wpa2", key=None, level=-50, hidden=False, raw=None, disables=False):
+        """An access point in reach -> its scan result's id. DISABLES: it sends Transition Disable to a station that joins."""
         element, privacy, ways = SECURITY[security]
         with self.lock:
             number, self.next_point = self.next_point, self.next_point + 1
             self.points[number] = {"ssid": ssid, "bssid": "02:00:00:00:%02x:%02x" % (number // 256, number % 256),
                                    "freq": 2412 + 5 * (number % 11), "level": level, "ie": element, "privacy": privacy,
-                                   "ways": ways, "key": key, "raw": raw, "hidden": hidden}
+                                   "ways": ways, "key": key, "raw": raw, "hidden": hidden, "disables": disables}
             self.tell("CTRL-EVENT-BSS-ADDED %d %s" % (number, self.points[number]["bssid"]))
         return number
 
@@ -105,7 +110,7 @@ class Service:
     def known(self, ssid, key=None, at=None, **fields):
         """A block of the file, as an administrator wrote it; AT is its place among the others."""
         block = {"ssid": ssid, "bssid": None, "id_str": None, "scan_ssid": 0, "key_mgmt": "WPA-PSK" if key else "NONE",
-                 "proto": None, "ieee80211w": 0, "key": key, "disabled": 0, "priority": 0, **fields}
+                 "proto": None, "group": None, "ieee80211w": 0, "key": key, "disabled": 0, "priority": 0, **fields}
         self.file.insert(len(self.file) if at is None else at, block)
         return block
 
@@ -223,7 +228,20 @@ class Service:
             self.current, self.at, self.state = number, point, "COMPLETED"
             if block["scan_ssid"]:
                 self.points[point]["hidden"] = False   # it answered to its name
+            # Transition Disable, as wpa_supplicant 2.10 takes it: a block of SAE whose group list still holds TKIP (its
+            # own default) loses it, and the service writes its file whole, by itself, where its file takes changes.
+            if self.points[point]["disables"] and block["key_mgmt"] == "SAE" and "TKIP" in (block["group"] or "CCMP TKIP").split():
+                block["group"] = "CCMP"
+                if self.update_config:
+                    self.write()
             self.tell("CTRL-EVENT-CONNECTED - Connection to %s completed [id=%d id_str=]" % (self.points[point]["bssid"], number))
+
+    def write(self):
+        """The file, whole from memory."""
+        self.file = [{k: v for k, v in self.blocks[n].items() if k != "paused"} for n in sorted(self.blocks)]
+        self.saves += 1
+        self.config.write_text("%d\n" % self.saves)
+        os.utime(self.config, ns=(self.made + 10 ** 9 + self.saves * 10 ** 6,) * 2)
 
     def roam(self):
         """After a scan or a change: the enabled block rated first (priority, then signal), when it is another."""
@@ -252,6 +270,8 @@ class Service:
                 if self.mute or not self.running:
                     continue
                 reply = self.answer(data)
+                if self.slow is not None and data.startswith(self.slow[0]):
+                    time.sleep(self.slow[1])
                 if data == b"ATTACH":
                     self.monitors.append(client)
                 elif data == b"DETACH" and client in self.monitors:
@@ -330,7 +350,7 @@ class Service:
         if text == "ADD_NETWORK":
             number = max(self.blocks, default=-1) + 1   # one past the highest: a removed block's number comes back
             self.blocks[number] = {"ssid": None, "bssid": None, "id_str": None, "scan_ssid": 0, "key_mgmt": "WPA-PSK",
-                                   "proto": None, "ieee80211w": 0, "key": None, "disabled": 1, "priority": 0, "paused": False}
+                                   "proto": None, "group": None, "ieee80211w": 0, "key": None, "disabled": 1, "priority": 0, "paused": False}
             self.tell("CTRL-EVENT-NETWORK-ADDED %d" % number)
             return "%d\n" % number
         if word == "SET_NETWORK":
@@ -374,10 +394,7 @@ class Service:
         if text == "SAVE_CONFIG":
             if not self.update_config:
                 return "FAIL\n"
-            self.file = [{k: v for k, v in self.blocks[n].items() if k != "paused"} for n in sorted(self.blocks)]
-            self.saves += 1
-            self.config.write_text("%d\n" % self.saves)
-            os.utime(self.config, ns=(self.made + 10 ** 9 + self.saves * 10 ** 6,) * 2)
+            self.write()
             return "OK\n"
         if text == "RECONFIGURE":
             if self.broken:
@@ -403,7 +420,7 @@ class Service:
             block["id_str"] = value[1:-1] if quoted else None
         elif field in ("scan_ssid", "ieee80211w", "priority", "disabled") and value.isdecimal():
             block[field] = int(value)
-        elif field in ("key_mgmt", "proto"):
+        elif field in ("key_mgmt", "proto") or field == "group" and set(value.split()) <= {"CCMP", "TKIP"}:
             block[field] = value
         elif field == "psk" and (quoted and 8 <= len(value) - 2 <= 63 or re.fullmatch(r"[0-9a-f]{64}", value)):
             block["key"] = value[1:-1] if quoted else bytes.fromhex(value)   # unquoted: the raw 256-bit key
@@ -429,6 +446,7 @@ def wired(case):
     case.addCleanup(service.stop)
     for stub in (patch.object(wpa_ctrl, "DIRECTORIES", (str(folder / "absent"), str(folder))),
                  patch.object(wpa_ctrl, "OWNERS", (os.getuid(),)), patch.object(wpa_ctrl, "boot", lambda: "b" * 32),
+                 patch.object(wpa_ctrl, "CLIENT", str(folder)),
                  patch.dict(os.environ, {"XDG_RUNTIME_DIR": str(folder), "XDG_STATE_HOME": str(folder / "state")})):
         stub.start()
         case.addCleanup(stub.stop)
@@ -557,12 +575,12 @@ class Requests(Wired):
         self.home()
         bus = self.bus()
         secret = "synthetic key for this test"
-        path = ask(bus, "AddNetwork", {"ssid": b"Cafe", "key_mgmt": "WPA-PSK", "proto": "RSN", "ieee80211w": 1,
+        path = ask(bus, "AddNetwork", {"ssid": b"Cafe", "key_mgmt": "WPA-PSK", "proto": "RSN", "ieee80211w": 1, "group": "CCMP",
                                        "id_str": "c" * 32, "scan_ssid": 0, "bssid": "02:00:00:00:00:02", "psk": secret})
         self.assertEqual(path, bus.device_path + "/Networks/2")
         block = self.service.blocks[2]
-        self.assertEqual((block["ssid"], block["key"], block["bssid"], block["id_str"], block["disabled"]),
-                         (b"Cafe", secret, "02:00:00:00:00:02", "c" * 32, 1))
+        self.assertEqual((block["ssid"], block["key"], block["bssid"], block["id_str"], block["disabled"], block["group"]),
+                         (b"Cafe", secret, "02:00:00:00:00:02", "c" * 32, 1, "CCMP"))
         self.assertEqual(self.service.commands.count("SET_NETWORK 2 psk"), 1)
         for field in ("psk", "sae_password", "password", "wep_key0"):
             with self.subTest(field=field), self.assertRaisesRegex(wpa_ctrl.Failed, "not a request"):
@@ -584,13 +602,39 @@ class Requests(Wired):
         self.assertEqual(self.service.changes(), [])
         # A value the service would read as more than one field ends the block it was for.
         for values in ({"ssid": b"Cafe", "psk": 'eight chars"\nSET_NETWORK 0 disabled 1'}, {"ssid": b"x" * 33},
-                       {"ssid": b"Cafe", "bssid": "any"}, {"ssid": b"Cafe", "key_mgmt": "WPA-EAP"},
+                       {"ssid": b"Cafe", "bssid": "any"}, {"ssid": b"Cafe", "key_mgmt": "WPA-EAP"}, {"ssid": b"Cafe", "group": "CCMP TKIP"},
                        {"ssid": b"Cafe", "id_str": "not a marker"}, {"ssid": b"Cafe", "scan_ssid": 7}):
             with self.subTest(values=values), self.assertRaises(wpa_ctrl.Failed):
                 ask(bus, "AddNetwork", values)
             self.assertEqual(sorted(self.service.blocks), [0, 1])
         self.assertFalse(self.service.blocks[0]["disabled"])
         self.assertFalse([c for c in self.service.commands if "\n" in c])
+
+    def test_a_reply_that_comes_late_is_never_taken_for_another_commands(self):
+        # A reply carries no name of its command. v0.182's first client read the next datagram as its answer: after one
+        # command gave up, every answer was the command before's, for the session's life.
+        self.home()
+        bus = self.bus()
+        first = bus.control.name
+        self.service.slow = (b"STATUS", .3)
+        with self.assertRaisesRegex(wpa_ctrl.Failed, "did not answer"):
+            bus.status(.1)
+        self.service.slow = None
+        time.sleep(.4)   # its answer is sent now, to a socket that is gone
+        self.assertEqual(ask(bus, "Setting"), "1", "GET update_config's own answer")
+        self.assertEqual(bus.status(5)["wpa_state"], "COMPLETED")
+        self.assertEqual([b["id"] for b in bus.blocks(5)], ["0", "1"])
+        self.assertNotEqual(bus.control.name, first)
+        self.assertEqual([p.name for p in Path(bus.control.folder).iterdir()], [Path(bus.control.name).name],
+                         "the socket that gave up left nothing behind")
+
+    def test_the_marker_is_the_first_field_a_new_block_is_given(self):
+        # A block left by an add that was cut short is known as this client's by its marker alone.
+        self.home()
+        bus = self.bus()
+        ask(bus, "AddNetwork", {"ssid": b"Cafe", "psk": "synthetic key for this test", "key_mgmt": "WPA-PSK", "id_str": "c" * 32})
+        changes = self.service.changes()
+        self.assertEqual(changes[:2], ["ADD_NETWORK", 'SET_NETWORK 2 id_str "%s"' % ("c" * 32)])
 
     def test_a_setting_the_service_refuses_removes_the_new_block(self):
         self.home()
@@ -833,6 +877,18 @@ class Endings(Wired):
         self.assertLess(time.monotonic() - started, .5)
         self.assertEqual([p.name for p in self.folder.iterdir() if p.name.startswith("spark-shell-wpa-")], [])
 
+    def test_a_first_command_with_no_answer_leaves_no_socket_behind(self):
+        self.home()
+        self.service.mute = True
+        patient = wpa_ctrl.Control.request
+        with patch.object(wpa_ctrl.Control, "request", lambda control, command, timeout=5: patient(control, command, .1)):
+            with self.assertRaisesRegex(wpa_ctrl.Failed, "did not answer"):
+                wpa_ctrl.Bus("wlan0")
+            with self.assertRaisesRegex(wpa_ctrl.Failed, "did not answer"):
+                wpa_ctrl.Events("wlan0", str(self.folder), lambda event: None, lambda: None)
+        self.assertEqual(sorted(p.name for p in self.folder.iterdir()), ["station.conf", "wlan0"],
+                         "the service's own socket and file, and nothing of the client's")
+
     def test_only_the_services_own_socket_is_spoken_to(self):
         self.home()
         for name in ("../wlan0", "wlan0/x", "", "x" * 16, "wlan0\n"):
@@ -847,6 +903,45 @@ class Endings(Wired):
             wpa_ctrl.Bus("wlan0")
         self.assertEqual(self.service.commands, [], "nothing was sent to a socket that is not the service's")
         self.assertEqual([p.name for p in self.folder.iterdir() if p.name.startswith("spark-shell-wpa-")], [])
+
+    def test_under_a_stand_in_root_the_machines_own_service_is_never_looked_for(self):
+        # the suite gives every root path a throwaway root: on a machine whose radio has the fixture's name, the page
+        # of a test read the real service, and an action of a test would have reached it
+        look = "import sys; sys.path.insert(0, sys.argv[1]); import wpa_ctrl; print(*wpa_ctrl.DIRECTORIES, sep=chr(10))"
+        def folders(**root):
+            env = {k: v for k, v in os.environ.items() if k != "SPARK_SHELL_ROOT"}
+            done = subprocess.run([sys.executable, "-I", "-B", "-c", look, str(REPO / "lib")], env={**env, **root},
+                                  capture_output=True, text=True, check=True)
+            return done.stdout.splitlines()
+        system = ["/run/wpa_supplicant", "/var/run/wpa_supplicant"]
+        self.assertEqual(folders(), system)
+        self.assertEqual(folders(SPARK_SHELL_ROOT=""), system)
+        self.assertEqual(folders(SPARK_SHELL_ROOT="/"), system)
+        self.assertEqual(folders(SPARK_SHELL_ROOT="/a/stand in"), ["/a/stand in" + folder for folder in system])
+        self.assertEqual(folders(SPARK_SHELL_ROOT="/a/stand in/"), ["/a/stand in" + folder for folder in system])
+
+    def test_the_reply_socket_is_made_where_wpa_cli_makes_its_own(self):
+        self.home()
+        self.assertEqual(SHIPPED_CLIENT, "/tmp", "wpa_cli's own folder, which every packaged service answers in")
+        first, later, runtime = (self.folder / name for name in ("first", "later", "runtime"))
+        for made in (first, later, runtime):
+            made.mkdir()
+        with patch.object(wpa_ctrl, "CLIENT", str(first)), patch.object(tempfile, "gettempdir", lambda: str(later)), \
+                patch.dict(os.environ, {"XDG_RUNTIME_DIR": str(runtime)}):
+            for gone, held in ((None, first), (first, later), (later, runtime)):
+                if gone is not None:
+                    gone.rmdir()
+                control = wpa_ctrl.Control("wlan0")
+                try:
+                    self.assertEqual(Path(control.folder).parent, held)
+                    self.assertEqual(stat.S_IMODE(os.stat(control.folder).st_mode), 0o700, "this account's alone")
+                    self.assertEqual(control.request("PING"), "PONG\n")
+                finally:
+                    control.close()
+                self.assertEqual(list(held.iterdir()), [], "nothing is left behind")
+            runtime.rmdir()
+            with self.assertRaisesRegex(wpa_ctrl.Failed, "no folder"):
+                wpa_ctrl.Control("wlan0")
 
     @unittest.skipIf(os.geteuid() == 0, "root is never refused a folder")
     def test_a_socket_this_account_may_not_use_is_a_denial(self):

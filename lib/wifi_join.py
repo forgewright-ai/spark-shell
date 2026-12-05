@@ -430,9 +430,11 @@ def connect(native, folder, target, password, hidden=None):
         record["phase"] = "ready"
         save(folder, token, record)
         return {"status": "succeeded", "receipt": "selected Wi-Fi network connected and profile saved", "undo": token}
-    except Exception:
+    except Exception as exc:
         values.clear()
         try:
+            if not isinstance(exc, Refused):
+                native.undoing()   # cancelled, or out of time: what it made is still taken back
             recover(native, folder, token, record)
         except Exception:
             raise Refused("the Wi-Fi join was not confirmed; inspect recovery receipt wifi-join:" + token + " before retrying", "unconfirmed") from None

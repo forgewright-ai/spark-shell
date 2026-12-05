@@ -758,7 +758,8 @@ class Network(unittest.TestCase):
         # no line about a manager that is not there; v0.181 opened onto two refusals
         def gone(*args):
             raise network.Refused("NetworkManager did not answer; check the native connection")
-        with patch.object(network, "native", gone), patch.object(network.Path, "is_socket", return_value=False):
+        with patch.object(network, "native", gone), patch.object(network.Path, "is_socket", return_value=False), \
+                patch.object(network, "held", lambda device: "absent"):
             for action in ("show", "show6"):
                 with self.subTest(action=action), self.assertRaises(network.Refused) as refused:
                     network.run(self.folder, action, "eth0", [])
@@ -782,6 +783,38 @@ class Network(unittest.TestCase):
                 network.run(self.folder, "show6", "eth0", [])
             self.assertEqual(refused.exception.status, "absent")
         self.assertEqual(list(self.folder.glob("*.json")), [])
+
+    def test_a_read_tells_networkmanager_idle_or_silent_from_no_manager_at_all(self):
+        # v0.182's first read called every refusal "absent": a NetworkManager machine with nothing connected, and one
+        # whose NetworkManager timed out, were told that no manager takes their settings.
+        late = subprocess.TimeoutExpired("nmcli", 10)
+        for answers, status in (
+                ({"RUNNING": FileNotFoundError()}, "absent"),
+                ({"RUNNING": (0, "not running\n")}, "absent"),
+                ({"RUNNING": (8, "")}, "absent"),
+                ({"RUNNING": (0, "running\n"), "STATE": (10, "")}, "absent"),
+                ({"RUNNING": (0, "running\n"), "STATE": (0, "10 (unmanaged)\n")}, "absent"),
+                ({"RUNNING": (0, "running\n"), "STATE": (0, "30 (disconnected)\n")}, "idle"),
+                ({"RUNNING": (0, "running\n"), "STATE": (0, "20 (unavailable)\n")}, "idle"),
+                ({"RUNNING": late}, "failed"),
+                ({"RUNNING": (0, "running\n"), "STATE": late}, "failed")):
+            def nmcli(command, **_):
+                self.assertEqual(command[:5], ["nmcli", "--wait", "5", "--colors", "no"])
+                answer = answers["RUNNING" if "RUNNING" in command else "STATE"]
+                if isinstance(answer, Exception):
+                    raise answer
+                return subprocess.CompletedProcess(command, answer[0], answer[1], "")
+            with self.subTest(answers=answers), patch.object(network.subprocess, "run", nmcli):
+                self.assertEqual(network.held("wlan0"), status)
+        def none(*args):
+            raise network.Refused("this interface has no active NetworkManager profile; its native manager keeps control")
+        for status, words in (("idle", "^this interface has no active NetworkManager profile"), ("failed", "^NetworkManager did not answer")):
+            with patch.object(network, "native", none), patch.object(network, "held", lambda device: status), \
+                    patch.object(network.Path, "is_socket", return_value=False):
+                for action in ("show", "show6"):
+                    with self.subTest(status=status, action=action), self.assertRaisesRegex(network.Refused, words) as refused:
+                        network.run(self.folder, action, "wlan0", [])
+                    self.assertEqual(refused.exception.status, status)
 
     def test_invalid_values_and_unmanaged_interfaces_never_write(self):
         for action, values in [("address", ["192.0.2.8", "192.0.2.1"]), ("address", ["192.0.2.8/24", "198.51.100.1"]), ("dns", ["192.0.2.53;exec"]), ("dns", ["224.0.0.1"]), ("auto", ["extra"])]:
@@ -1045,11 +1078,15 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
         self.assertEqual((page["title"], page["state"]), ("network eth0", "connected"))
         self.assertEqual(rows, [
             ("ipv4", "ipv4 automatic"), ("ipv4", "address 192.0.2.9/24"), ("ipv4", "gateway 192.0.2.1"), ("ipv4", "DNS 192.0.2.53"),
-            ("ipv6", "ipv6 automatic"), ("ipv6", "address 2001:db8::9/64"), ("ipv6", "gateway fe80::1"), ("ipv6", "DNS 2001:db8::53")])
+            ("ipv6", "ipv6 automatic"), ("ipv6", "address 2001:db8::9/64"), ("ipv6", "gateway fe80::1"), ("ipv6", "DNS 2001:db8::53"),
+            (None, "not set from here")])
         self.assertEqual([row["id"] for row in page["rows"]],
-            ["method", "address", "gateway", "dns", "ipv6:method", "ipv6:address", "ipv6:gateway", "ipv6:dns"])
-        self.assertTrue(all(row.get("tool") is None and not row.get("muted") and "columns" not in row for row in page["rows"]),
+            ["method", "address", "gateway", "dns", "ipv6:method", "ipv6:address", "ipv6:gateway", "ipv6:dns", "held"])
+        self.assertTrue(all(row.get("tool") is None and not row.get("muted") and "columns" not in row for row in page["rows"][:-1]),
                         "values, no row that refuses, and nothing called automatic that no manager here set")
+        # the page's last row is its summary, which the dialog sets apart: that no change is taken here, and why
+        self.assertEqual(page["rows"][-1], {"id": "held", "group": None, "text": "not set from here", "muted": True,
+                                            "columns": ["no manager here takes its settings"]})
         # two servers a family: a row each, so none is cut at the window's width
         (self.page / "root/etc/resolv.conf").write_text("nameserver 192.0.2.53\nnameserver 192.0.2.54\nnameserver 2001:db8::53\n")
         self.assertEqual([(row["id"], row["text"]) for row in self.rows()[0]["rows"] if row["id"].startswith("dns")],
@@ -1074,16 +1111,35 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
         self.write("addr.json", [{"ifname": "eth0", "operstate": "DOWN", "addr_info": []}])
         self.write("route4.json", [])
         (self.page / "root/etc/resolv.conf").unlink()
-        self.assertEqual(self.rows()[1], [("ipv4", "ipv4 no address"), ("ipv6", "ipv6 no address")])
+        self.assertEqual(self.rows()[1], [("ipv4", "ipv4 no address"), ("ipv6", "ipv6 no address"), (None, "not set from here")])
         (self.page / "addr.json").write_text("not json")
-        self.assertEqual(self.rows()[1], [("ipv4", "ipv4 no address"), ("ipv6", "ipv6 no address")])
+        self.assertEqual(self.rows()[1], [("ipv4", "ipv4 no address"), ("ipv6", "ipv6 no address"), (None, "not set from here")])
 
     def test_a_local_resolver_is_asked_which_servers_this_link_uses(self):
         (self.page / "root/etc/resolv.conf").write_text("nameserver 127.0.0.53\noptions edns0\n")
         (self.page / "resolved").write_text("Link 2 (eth0): 192.0.2.53 2001:db8::53%2\n")
         self.assertEqual(self.call("network_live", "eth0")["dns"], {"ipv4": ["192.0.2.53"], "ipv6": ["2001:db8::53"]})
+        # A long list wraps onto lines without the link's name. v0.182's first reader cut every line at its first
+        # colon: a wrapped IPv6 server lost its first group.
+        (self.page / "resolved").write_text("Link 2 (eth0): 2001:db8::53%2\n               2001:db8::54\n               192.0.2.53\n")
+        self.assertEqual(self.call("network_live", "eth0")["dns"], {"ipv4": ["192.0.2.53"], "ipv6": ["2001:db8::53", "2001:db8::54"]})
+        # Installed, and not the resolver in use (it answers nothing for the link): the file's own line, not an empty list.
+        for silent in ("", "Link 2 (eth0):\n"):
+            (self.page / "resolved").write_text(silent)
+            self.assertEqual(self.call("network_live", "eth0")["dns"], {"ipv4": ["127.0.0.53"], "ipv6": []})
         (self.page / "resolved").unlink()   # no resolvectl: the file's own line
         self.assertEqual(self.call("network_live", "eth0")["dns"], {"ipv4": ["127.0.0.53"], "ipv6": []})
+
+    def test_a_link_that_never_tells_its_state_is_up_by_its_carrier(self):
+        # USB tethering and some drivers leave operstate UNKNOWN. v0.182's first page said "not connected" above their address.
+        address = [{"family": "inet", "local": "192.0.2.9", "prefixlen": 24, "scope": "global", "dynamic": True}]
+        for state, flags, up in (("UNKNOWN", ["BROADCAST", "UP", "LOWER_UP"], True), ("UNKNOWN", ["BROADCAST", "UP"], False),
+                                 ("UNKNOWN", None, False), ("DOWN", ["BROADCAST", "UP", "LOWER_UP"], False), ("UP", ["UP"], True)):
+            with self.subTest(state=state, flags=flags):
+                link = {"ifname": "eth0", "operstate": state, "addr_info": address}
+                self.write("addr.json", [link if flags is None else {**link, "flags": flags}])
+                self.assertEqual(self.call("network_live", "eth0")["up"], up)
+                self.assertEqual(self.rows()[0]["state"], "connected" if up else "not connected")
 
     def shown(self, family, **more):
         settings = {family + ".method": "auto", family + ".addresses": "", family + ".gateway": "", family + ".dns": "",
@@ -1120,22 +1176,58 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
         self.assertIn(("ipv4", "DNS 192.0.2.5"), self.rows()[1])
 
     def test_a_manager_that_cannot_take_a_change_says_why_once_and_offers_no_row_that_refuses(self):
-        # dhcpcd 10.5.x, as on Void: the values, one muted line, no edit row (v0.181: three rows that refused)
+        # dhcpcd 10.5.x, as on Void: the values, then one muted line for the page, no edit row (v0.181: three rows that refused)
         why = "a fixed address or DNS is not set from here: dhcpcd 10.5.2 can stop when asked to change"
         self.write("show.json", self.shown("ipv4", mutable=False, why=why))
         page, rows = self.rows()
         self.assertEqual([text for group, text in rows if group == "ipv4"],
-            ["ipv4 automatic", "address 192.0.2.9/24", "gateway 192.0.2.1", "DNS 192.0.2.53",
-             "a fixed address or DNS is not set from here", "dhcpcd 10.5.2 can stop when asked to change"])
-        held = [row for row in page["rows"] if row["id"].startswith("held")]
-        self.assertEqual([(row["id"], row.get("muted"), row.get("tool")) for row in held], [("held", True, None), ("held-2", True, None)])
-        self.assertTrue(all(len(row["text"]) <= 46 for row in held), "a row is cut at the window's width")
+            ["ipv4 automatic", "address 192.0.2.9/24", "gateway 192.0.2.1", "DNS 192.0.2.53"])
+        self.assertEqual(page["rows"][-1], {"id": "held", "group": None, "text": "not set from here", "muted": True,
+                                            "columns": ["dhcpcd 10.5.2 can stop when asked to change"]},
+                         "the last row, where the dialog sets a summary apart: the manager's own cause before any other")
+        self.assertEqual([row["id"] for row in page["rows"] if row.get("muted")], ["held"], "said once")
         self.assertFalse([row for row in page["rows"] if row.get("tool")])
-        # any other refusal of the read is said in its own words, under the values
+        # a refusal of the read is said in its own words, under that family's values
         self.write("show6.json", {"status": "unconfirmed"})
         (self.page / "show6.refused").write_text("the native network profile changed; refresh the page\n")
-        rows = self.rows()[1]
-        self.assertEqual([text for group, text in rows if group == "ipv6"][-1], "the native network profile changed; refresh the page")
+        page, rows = self.rows()
+        self.assertEqual([(row["id"], row["text"], row.get("muted")) for row in page["rows"] if row["group"] == "ipv6"][-1],
+                         ("ipv6:unread", "the native network profile changed; refresh the page", True))
+        self.assertEqual(page["rows"][-1]["columns"], ["dhcpcd 10.5.2 can stop when asked to change"])
+        # refused for both: its words under each, and no line that guesses why
+        (self.page / "show.json").write_text(json.dumps({"status": "unconfirmed"}))
+        (self.page / "show.refused").write_text("the native network profile changed; refresh the page\n")
+        self.assertEqual([row["id"] for row in self.rows()[0]["rows"] if row.get("muted")], ["unread", "ipv6:unread"])
+
+    def test_networkmanager_with_no_connection_in_use_says_that_and_one_that_did_not_answer_says_so(self):
+        # Wi-Fi off a network on a NetworkManager machine: its settings are a connection's, and none is in use.
+        # v0.182's first page said "no manager here takes its settings" there.
+        for action in ("show", "show6"):
+            self.write(action + ".json", {"status": "idle"})
+            (self.page / (action + ".refused")).write_text("this interface has no active NetworkManager profile; its native manager keeps control\n")
+        page, rows = self.rows()
+        self.assertEqual(page["rows"][-1], {"id": "held", "group": None, "text": "not set from here", "muted": True,
+                                            "columns": ["no connection is in use"]})
+        self.assertEqual([row["id"] for row in page["rows"] if row.get("muted")], ["held"])
+        self.assertFalse([text for group, text in rows if "NetworkManager" in text or "native" in text])
+        # NetworkManager that did not answer is said as that, under each family, with no line that guesses why.
+        for action in ("show", "show6"):
+            self.write(action + ".json", {"status": "failed"})
+            (self.page / (action + ".refused")).write_text("NetworkManager did not answer; check the native connection\n")
+        page, rows = self.rows()
+        self.assertEqual([(row["id"], row["text"]) for row in page["rows"] if row.get("muted")],
+                         [("unread", "NetworkManager did not answer; check the native connection"),
+                          ("ipv6:unread", "NetworkManager did not answer; check the native connection")])
+
+    def test_a_family_that_takes_no_change_beside_one_that_does_says_so_in_its_own_group(self):
+        # an older dhcpcd sets IPv4 and nothing here sets IPv6: the page still ends in what it takes, or in why not
+        self.write("show.json", self.shown("ipv4"))
+        page, rows = self.rows()
+        self.assertEqual([text for group, text in rows if group == "ipv4"][-3:],
+                         ["set a fixed ipv4 address", "use automatic ipv4 address", "set ipv4 DNS servers"])
+        self.assertEqual(page["rows"][-1], {"id": "ipv6:held", "group": "ipv6", "text": "ipv6 is not set from here", "muted": True,
+                                            "columns": ["no manager here takes its settings"]})
+        self.assertEqual([row["id"] for row in page["rows"] if row.get("muted")], ["ipv6:held"])
 
     def test_only_this_sections_own_interface_has_a_page(self):
         self.call("provide_network_rows", "lan", "wlan0", expected=1)

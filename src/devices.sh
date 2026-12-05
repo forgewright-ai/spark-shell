@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- devices: wifi, bluetooth and sound, as their tools answer
-# sets: FIREWALL_RULE
+# sets: FIREWALL_RULE WIFI_KEYS_ACL WIFI_KEYS_FOLDER
 # reads: BAR_SHADE BAR_STEPS DISTRO MODE OS REPO ROOT STATE_DIR TAB TMP YES
 panel_lower() { printf '%s\n' "$*" | awk '{ print tolower($0) }'; }   # as awk lowers a list's names, so a name outside ASCII matches its own row
 network_permission_files() {   # fixed source/destination pairs; receipts never supply a root path
@@ -112,6 +112,65 @@ firewall_permission_files() {
     done
     printf '%s\n' 'template/usr/share/polkit-1/actions/ai.forgewright.spark-shell.firewall.policy usr/share/polkit-1/actions/ai.forgewright.spark-shell.firewall.policy'
 }
+# wpa_supplicant writes its file again under its own umask, and a stock service's makes a file every account reads:
+# the file its admin closed comes back open, with the Wi-Fi keys in it. Such a save is not made (lib/wifi_live.py), so
+# a joined network would last only until the service restarts. A default ACL on the service's own folder makes every
+# file made there its owner's alone, whatever the maker's umask: the save is made, and the keys stay closed. It is set
+# as the kernel keeps it (u::rwx,g::---,o::---), since setfacl is not on every machine.
+WIFI_KEYS_FOLDER=etc/wpa_supplicant
+wifi_keys_state() {   # -> closed | ours | closable | noacl | open | unknown | fixed, or "exposed", a tab and the file (none where its name cannot stand in a command); nothing where no wpa_supplicant runs this machine's radio from a file
+    [ "$OS" = Linux ] || return 0
+    _wki=$(wifi_if)   # the radio the Wi-Fi page runs: its service's file, as a session there sees it
+    python3 -B "$REPO/lib/wifi_live.py" keys "$ROOT/proc" "$ROOT/$WIFI_KEYS_FOLDER" ${_wki:+"$_wki"} 2>/dev/null || :
+}
+WIFI_KEYS_ACL=0200000001000700ffffffff04000000ffffffff20000000ffffffff   # u::rwx,g::---,o::---, as the kernel keeps it (lib/wifi_live.py OWNER_ONLY)
+wifi_keys_apply() {   # on desktop: the folder's default ACL, where a save would open the file of keys
+    case $(wifi_keys_state) in
+        ours) ok wifi "a Wi-Fi network you join is saved, its key closed to other accounts (/$WIFI_KEYS_FOLDER)"; return 0 ;;
+        closable) ;;
+        *) return 0 ;;
+    esac
+    need wifi "save the Wi-Fi networks you join with their keys closed to other accounts: a default ACL on /$WIFI_KEYS_FOLDER (sudo)" \
+        && seat_root on "saved Wi-Fi networks" || return 0
+    # XATTR_CREATE: never over an ACL set meanwhile
+    if root_do python3 -I -c 'import os, sys; os.setxattr(sys.argv[1], "system.posix_acl_default", bytes.fromhex(sys.argv[2]), os.XATTR_CREATE)' \
+        "$ROOT/$WIFI_KEYS_FOLDER" "$WIFI_KEYS_ACL" 2>/dev/null; then
+        mkdir_private "$STATE_DIR"; : > "$STATE_DIR/wifi.keys"
+        ok wifi "a Wi-Fi network you join is saved, its key closed to other accounts (/$WIFI_KEYS_FOLDER)"
+    else row todo wifi "/$WIFI_KEYS_FOLDER takes no default ACL here: a Wi-Fi network you join lasts until wpa_supplicant restarts"; acting=0; fi
+}
+wifi_keys_off() {   # by the record only, and only the ACL as on set it: one changed since is its admin's
+    [ -e "$STATE_DIR/wifi.keys" ] || return 0
+    case $(python3 -B "$REPO/lib/wifi_live.py" acl "$ROOT/$WIFI_KEYS_FOLDER" 2>/dev/null) in
+        ours) ;;
+        none|other) [ "$MODE" = dry ] || rm -f "$STATE_DIR/wifi.keys"; return 0 ;;   # gone, or its admin's now: nothing of this code's is left there
+        *) return 0 ;;   # not looked at (no python3 here now): the record stays for an off that can look
+    esac
+    need wifi "the default ACL of /$WIFI_KEYS_FOLDER removed, as spark-shell set it (sudo)" || return 0
+    seat_root off "saved Wi-Fi networks" || return 0
+    # one root step: the ACL taken away is the one it looks at, and only where that is still the one on set
+    case $(root_do python3 -I -c 'import os, sys
+try: now = os.getxattr(sys.argv[1], "system.posix_acl_default")
+except OSError: now = None
+if now == bytes.fromhex(sys.argv[2]): os.removexattr(sys.argv[1], "system.posix_acl_default"); print("gone")
+else: print("changed")' "$ROOT/$WIFI_KEYS_FOLDER" "$WIFI_KEYS_ACL" 2>/dev/null) in
+        gone) rm -f "$STATE_DIR/wifi.keys"; row ok wifi "files made in /$WIFI_KEYS_FOLDER take their maker's umask again" ;;
+        changed) rm -f "$STATE_DIR/wifi.keys" ;;   # set anew between the two looks: its admin's
+        *) row todo wifi "the default ACL of /$WIFI_KEYS_FOLDER stays -- spark-shell off desktop again" ;;
+    esac
+}
+wifi_keys_check() {   # the wifi row of check, where wpa_supplicant runs the radio from a file
+    _wkc=$(wifi_keys_state)
+    case $_wkc in
+        closed|ours) chk wifi ok "a Wi-Fi network you join is saved, its key closed to other accounts" ;;
+        fixed) chk wifi ok "a Wi-Fi network you join lasts until wpa_supplicant restarts: its file takes no changes (update_config)" ;;
+        exposed"$TAB") chk wifi warn "every account on this machine can read wpa_supplicant's file of Wi-Fi keys" "close it to other accounts (chmod 600, as root), then spark-shell on desktop" ;;
+        exposed*) chk wifi warn "every account on this machine can read wpa_supplicant's file of Wi-Fi keys" "close it (sudo chmod 600 ${_wkc#*"$TAB"}), then spark-shell on desktop" ;;
+        closable) chk wifi warn "a Wi-Fi network you join lasts until wpa_supplicant restarts: saving it would open the file of keys to other accounts" "spark-shell on desktop" ;;
+        noacl) chk wifi warn "a Wi-Fi network you join lasts until wpa_supplicant restarts: saving it would open the file of keys to other accounts, and /$WIFI_KEYS_FOLDER takes no default ACL" "start wpa_supplicant with umask 077" ;;
+        open|unknown) chk wifi warn "a Wi-Fi network you join lasts until wpa_supplicant restarts: saving it could open the file of keys to other accounts" "keep its one file in /$WIFI_KEYS_FOLDER, then spark-shell on desktop" ;;
+    esac
+}
 FIREWALL_RULE=etc/polkit-1/rules.d/50-spark-shell-firewall.rules
 firewall_permissions_apply() {
     [ "$OS" = Linux ] || return 0
@@ -145,32 +204,47 @@ firewall_check() {   # the firewall row of check
 }
 firewall_rule_needed() { [ ! -d "$ROOT/run/systemd/seats" ]; }   # no logind here (elogind makes the folder too): polkit sees no active session
 firewall_rule_apply() {   # the status read's rule where no logind says who sits at the screen; as storage_apply writes the drives' rule
-    firewall_rule_needed || { firewall_rule_off; return 0; }
+    firewall_rule_needed || { firewall_rule_off on; return 0; }   # a logind is here now: the rule this code wrote goes, and its rows name on
     [ -d "$STATE_DIR/firewall.helper" ] || return 0   # the helper it lets you ask is not here
     render_sed "s|@USER@|$(esc "$(id -un)")|g" "$REPO/template/$FIREWALL_RULE" > "$TMP/firewall.rules"; _fr=$(cksum < "$TMP/firewall.rules")
     _recorded=$(cat "$STATE_DIR/firewall.polkit" 2>/dev/null) || _recorded=''
-    if [ -e "$ROOT/$FIREWALL_RULE" ] || [ -L "$ROOT/$FIREWALL_RULE" ]; then
-        if [ -L "$ROOT/$FIREWALL_RULE" ] || [ -z "$_recorded" ] || [ "$(cksum < "$ROOT/$FIREWALL_RULE" 2>/dev/null)" != "$_recorded" ]; then
-            row todo firewall "the native firewall policy rule changed; it is preserved (/$FIREWALL_RULE)"; return 0
-        fi
-        if [ "$_recorded" = "$_fr" ]; then ok firewall "you read the firewall's status without a password (/$FIREWALL_RULE)"; return 0; fi
-    fi
+    _frs=$(rule_standing "$ROOT/$FIREWALL_RULE" "$_recorded" "$_fr")
+    [ "$_frs" = write ] || [ "$_frs" = look ] || { firewall_rule_said "$_frs" "$_fr"; return 0; }
     need firewall "let $(id -un) read the firewall's status: /$FIREWALL_RULE (polkit, sudo)" && seat_root on "the firewall's status" || return 0
+    if [ "$_frs" = look ]; then   # its folder is closed to you: looked at with the root you just gave, before a write
+        _frs=$(rule_standing "$ROOT/$FIREWALL_RULE" "$_recorded" "$_fr" ask)
+        [ "$_frs" = write ] || { firewall_rule_said "$_frs" "$_fr"; return 0; }
+    fi
     if root_try "$TMP/firewall.rules" "$ROOT/$FIREWALL_RULE" 0644; then
         mkdir_private "$STATE_DIR"; printf '%s\n' "$_fr" > "$STATE_DIR/firewall.polkit"
         ok firewall "you read the firewall's status without a password (/$FIREWALL_RULE)"
     else row todo firewall "the polkit rule could not be written${root_why:+: $root_why} -- spark-shell on desktop again"; acting=0; fi
 }
-firewall_rule_off() {   # by the record only
+firewall_rule_said() {   # firewall_rule_said keep|adopt|preserved|look [CKSUM] -- the row of a rule left as it is. One that is this code's with no record (adopt) gets its record, so off takes it back
+    case $1 in
+        adopt) [ "$MODE" = dry ] || { mkdir_private "$STATE_DIR"; printf '%s\n' "$2" > "$STATE_DIR/firewall.polkit"; }
+            ok firewall "you read the firewall's status without a password (/$FIREWALL_RULE)" ;;
+        keep) ok firewall "you read the firewall's status without a password (/$FIREWALL_RULE)" ;;
+        look) row todo firewall "/$FIREWALL_RULE could not be looked at -- spark-shell on desktop again"; acting=0 ;;
+        *) row todo firewall "the native firewall policy rule changed; it is preserved (/$FIREWALL_RULE)"; acting=0 ;;
+    esac
+}
+firewall_rule_off() {   # firewall_rule_off [VERB] -- by the record only. VERB: the spark-shell verb its rows name to run again (off)
     [ -e "$STATE_DIR/firewall.polkit" ] || return 0
-    if [ ! -e "$ROOT/$FIREWALL_RULE" ] && [ ! -L "$ROOT/$FIREWALL_RULE" ]; then rm -f "$STATE_DIR/firewall.polkit"; return 0; fi
-    if [ -L "$ROOT/$FIREWALL_RULE" ] || [ "$(cksum < "$ROOT/$FIREWALL_RULE" 2>/dev/null)" != "$(cat "$STATE_DIR/firewall.polkit")" ]; then
-        row todo firewall "the native firewall policy rule changed; it is preserved (/$FIREWALL_RULE)"; return 0
-    fi
+    _recorded=$(cat "$STATE_DIR/firewall.polkit")
+    case $(root_rule_state "$ROOT/$FIREWALL_RULE") in   # what can be told before a password is asked for
+        none) [ "$MODE" = dry ] || rm -f "$STATE_DIR/firewall.polkit"; return 0 ;;
+        hidden|"$_recorded") ;;   # closed to you: looked at below, with the root you give; or there, as this code wrote it
+        *) firewall_rule_said preserved; return 0 ;;
+    esac
     need firewall "the polkit rule for the firewall's status removed, as spark-shell wrote it (sudo)" || return 0
-    seat_root off "the firewall's status" || return 0
-    if root_do rm -f "$ROOT/$FIREWALL_RULE"; then rm -f "$STATE_DIR/firewall.polkit"; row ok firewall "the polkit rule for the firewall's status is gone"
-    else row todo firewall "/$FIREWALL_RULE stays -- spark-shell off desktop again"; fi
+    seat_root "${1:-off}" "the firewall's status" || return 0
+    case $(rule_take "$ROOT/$FIREWALL_RULE" "$_recorded") in
+        gone) rm -f "$STATE_DIR/firewall.polkit"; row ok firewall "the polkit rule for the firewall's status is gone" ;;
+        none) rm -f "$STATE_DIR/firewall.polkit" ;;
+        changed) firewall_rule_said preserved ;;
+        *) row todo firewall "/$FIREWALL_RULE stays -- spark-shell ${1:-off} desktop again" ;;
+    esac
 }
 panel_bars() { bar_bars_plain "$1"; }
 bar_bars_plain() {   # bar_bars_plain LEVEL (0-4) -> the four rising bars as text, the unlit ones as a light shade
@@ -202,6 +276,20 @@ wifi_tool() {   # -> nmcli | iwctl | wpa_cli | nothing; asked once a rows read
     elif command -v iwctl >/dev/null 2>&1 && wifi_iwd_running && iwctl station "$_i" show 2>/dev/null | wifi_strip | grep -q '^State[[:space:]]'; then echo iwctl
     elif command -v wpa_cli >/dev/null 2>&1 && wpa_cli -i "$_i" status >/dev/null 2>&1; then echo wpa_cli
     fi
+}
+wifi_why() {   # -> two lines: why no Wi-Fi service answers this account, and whose it is
+    _wy=$(wifi_if)
+    for _wyd in "$ROOT/run/wpa_supplicant" "$ROOT/var/run/wpa_supplicant"; do
+        [ -d "$_wyd" ] || continue
+        if [ ! -x "$_wyd" ] || { [ -S "$_wyd/$_wy" ] && [ ! -w "$_wyd/$_wy" ]; }; then   # wpa_supplicant runs it, for its group alone
+            _wyg=$(ls -ld "$_wyd" 2>/dev/null | awk '{ print $4 }')
+            echo 'this account may not manage Wi-Fi'
+            case $_wyg in root|'') echo 'it is for root alone' ;; *) echo "it is for members of the group $_wyg" ;; esac
+            return 0
+        fi
+    done
+    echo 'no Wi-Fi service answers on this machine'
+    echo 'NetworkManager, iwd or wpa_supplicant'
 }
 wifi_owner() {   # -> the network manager here, or nothing
     for _cmd in nmcli iwctl wpa_cli NetworkManager iwd wpa_supplicant dhcpcd connmand wicked; do
@@ -297,7 +385,8 @@ wifi_profiles() { read_once wifi.profiles wifi_profiles_now; }
 wifi_profiles_now() { wifi_session_read; python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" list; }
 wifi_access_points() { read_once wifi.points wifi_access_points_now; }
 wifi_access_points_now() { wifi_session_read; python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" around; }
-wifi_interface() { wifi_session_read; python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" interface; }
+wifi_interface() { read_once wifi.interface wifi_interface_now; }   # the rows are built twice a read: asked once
+wifi_interface_now() { wifi_session_read; python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" interface; }
 wifi_profile_selected() { python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" show "$1"; }
 wifi_is_ref() {   # profile references cannot be confused with a valid 32-byte SSID
     case $1 in
@@ -337,7 +426,7 @@ wifi_disconnect() {   # -> one line
         nmcli) nmcli dev disconnect "$_i" >/dev/null 2>&1 ;;
         iwctl) iwctl station "$_i" disconnect >/dev/null 2>&1 ;;
         wpa_cli) wpa_cli -i "$_i" disconnect >/dev/null 2>&1 ;;
-        *) echo "no tool answers for wifi (nmcli, iwctl or wpa_cli)"; return 1 ;;
+        *) wifi_why | sed -n 1p; return 1 ;;
     esac || { echo "could not disconnect"; return 1; }
     [ -z "$(wifi_connected)" ] || { echo 'the wifi disconnect could not be confirmed'; return 1; }
     echo "disconnected${_c:+ from $_c}"
@@ -382,10 +471,15 @@ network_action() (   # ACTION "DEVICE key=value..." [check] [SECTION]
 )
 network_live() {   # IF -> what the interface holds now, JSON: {up, ipv4: {addresses, dynamic, local, gateway}, ipv6: {...}, dns: {ipv4, ipv6}}
     # The kernel's own answer, so the page reads the same whoever runs the network. A local resolver in
-    # resolv.conf (systemd-resolved) is asked which servers it uses for this link.
+    # resolv.conf (systemd-resolved) is asked which servers it uses for this link. It wraps a long list onto lines
+    # that do not start with the link's name; where it answers nothing (another local resolver) the file's line stands.
     _nld=$(awk '$1 == "nameserver" { print $2 }' "$ROOT/etc/resolv.conf" 2>/dev/null | paste -sd ' ' -)
     case " $_nld" in
-        *' 127.'*|*' ::1'*) ! command -v resolvectl >/dev/null 2>&1 || _nld=$(resolvectl dns "$1" 2>/dev/null | sed 's/^[^:]*: *//' | paste -sd ' ' -) ;;
+        *' 127.'*|*' ::1'*)
+            if command -v resolvectl >/dev/null 2>&1; then
+                _nlr=$(resolvectl dns "$1" 2>/dev/null | sed 's/^Link [0-9]* ([^)]*)://' | paste -sd ' ' -) || _nlr=''
+                case $_nlr in *[!\ ]*) _nld=$_nlr ;; esac
+            fi ;;
     esac
     { ip -j addr show dev "$1" 2>/dev/null || echo '[]'; ip -j -4 route show default dev "$1" 2>/dev/null || echo '[]'; ip -j -6 route show default dev "$1" 2>/dev/null || echo '[]'; } |
         jq -cs --arg dns "$_nld" '
@@ -396,7 +490,9 @@ network_live() {   # IF -> what the interface holds now, JSON: {up, ipv4: {addre
                 {addresses: [$shown[] | "\(.local)/\(.prefixlen)"], dynamic: any($shown[]; .dynamic == true), local: (($shown | length) > 0 and all($shown[]; .scope == "link")),
                  gateway: (($routes // [])[0].gateway // "")};
             ($dns | split(" ") | map(select(length > 0) | sub("%.*$"; ""))) as $servers |
-            {up: ($link.operstate == "UP"), ipv4: held("inet"; .[1]), ipv6: held("inet6"; .[2]),
+            # a driver that never tells its state (USB tethering) says UNKNOWN: its carrier is the answer then
+            {up: ($link.operstate == "UP" or ($link.operstate == "UNKNOWN" and (($link.flags // []) | index("LOWER_UP")) != null)),
+             ipv4: held("inet"; .[1]), ipv6: held("inet6"; .[2]),
              dns: {ipv4: [$servers[] | select(test(":") | not)], ipv6: [$servers[] | select(test(":"))]}}' 2>/dev/null ||
         echo '{"up":false,"ipv4":{"addresses":[],"dynamic":false,"local":false,"gateway":""},"ipv6":{"addresses":[],"dynamic":false,"local":false,"gateway":""},"dns":{"ipv4":[],"ipv6":[]}}'
 }
@@ -407,13 +503,18 @@ provide_network_rows() {   # SECTION DEVICE -> one connection's page, JSON: what
     network_live "$_ni" > "$TMP/network.live"
     : > "$TMP/network.families"
     for _nf in ipv4 ipv6; do
-        _show=show; [ "$_nf" != ipv6 ] || _show=show6; _nw=''
+        _show=show; [ "$_nf" != ipv6 ] || _show=show6; _nw=''; _nidle=''
         if ! python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" "$_show" "$_ni" > "$TMP/network.show" 2> "$TMP/network.error"; then
-            # where nothing takes this family's settings (absent) the page is what the interface holds; any other refusal is said
-            [ "$(jq -r '.status // empty' "$TMP/network.show" 2>/dev/null)" = absent ] || _nw=$(cat "$TMP/network.error" | scrub_text)
+            # The page is what the interface holds where nothing takes this family's settings (absent), and where
+            # NetworkManager does and no connection is in use (idle). Any other refusal is said in its own words.
+            case $(jq -r '.status // empty' "$TMP/network.show" 2>/dev/null) in
+                absent) ;;
+                idle) _nidle='no connection is in use' ;;
+                *) _nw=$(cat "$TMP/network.error" | scrub_text) ;;
+            esac
             echo null > "$TMP/network.show"
         fi
-        jq -c --arg s "$_ns" --arg f "$_nf" --arg why "$_nw" --slurpfile live "$TMP/network.live" '
+        jq -c --arg s "$_ns" --arg f "$_nf" --arg why "$_nw" --arg idle "$_nidle" --slurpfile live "$TMP/network.live" '
             . as $shown | $live[0] as $live | $live[$f] as $now |
             (if $shown then $shown.settings else null end) as $v |
             (if $shown then $shown.target else null end) as $target |
@@ -434,14 +535,25 @@ provide_network_rows() {   # SECTION DEVICE -> one connection's page, JSON: what
                      {id: "automatic", text: ("use automatic " + $f + " address"), tool: {name: ($s + "_auto"), arguments: {device: $target}}},
                      {id: "set-dns", text: ("set " + $f + " DNS servers"), tool: {name: ($s + "_dns"), arguments: {device: $target, servers: "auto"}, ask: ["servers"]}}]
                 else [] end)
-             + (if $v != null and $shown.mutable == false then   # the reason in its two halves, since a row is cut at the width of the window
-                    [($shown.why // "its settings are not changed from here") | split(": ") | to_entries[]
-                     | {id: (if .key == 0 then "held" else "held-" + (.key + 1 | tostring) end), text: .value, muted: true}]
-                elif $why != "" then [{id: "held", text: $why, muted: true}] else [] end))
-            | map(.group = $f | .id = ((if $f == "ipv4" then "" else "ipv6:" end) + .id) | if .tool then .tool.said = .text else . end)' "$TMP/network.show" >> "$TMP/network.families"
+             + (if $v == null and $why != "" then [{id: "unread", text: $why, muted: true}] else [] end)   # a read that was refused, in its own words
+             | map(.group = $f | .id = ((if $f == "ipv4" then "" else "ipv6:" end) + .id) | if .tool then .tool.said = .text else . end)) as $rows
+            # held: its manager is known and takes no change here, for the cause its reason names after the colon
+            | {family: $f, rows: $rows,
+               takes: (if $v != null and $shown.mutable != false then "changes" elif $v != null then "none" elif $why != "" then "unread" else "nothing" end),
+               cause: (if $v != null and $shown.mutable == false then (($shown.why // "") | split(": ") | last) else $idle end)}' "$TMP/network.show" >> "$TMP/network.families"
     done
-    jq -cs --arg i "$_ni" --slurpfile live "$TMP/network.live" \
-        '{title: ("network " + $i), state: (if $live[0].up then "connected" else "not connected" end), rows: add} | .short = [.rows[].id]' "$TMP/network.families"
+    # The page ends in the changes it takes. Where it takes none, one muted line says so and why: the dialog sets a
+    # page's last plain row apart as its summary, and a DNS server is no summary.
+    jq -cs --arg i "$_ni" --slurpfile live "$TMP/network.live" '
+        def why: if .cause != "" then .cause else "no manager here takes its settings" end;
+        (map(.takes == "changes") | any) as $some
+        | {title: ("network " + $i), state: (if $live[0].up then "connected" else "not connected" end),
+           rows: ((map(.rows + (if $some and (.takes == "none" or .takes == "nothing") then
+                        [{id: ((if .family == "ipv4" then "" else "ipv6:" end) + "held"), group: .family, text: (.family + " is not set from here"), columns: [why], muted: true}]
+                    else [] end)) | add)
+                  + (if $some or all(.[]; .takes == "unread") then [] else
+                        [{id: "held", group: null, text: "not set from here", columns: [(map(select(.takes == "none")) + map(select(.takes == "nothing"))) | first | why], muted: true}] end))}
+        | .short = [.rows[].id]' "$TMP/network.families"
 }
 layout_network() {
     [ "$OS" != Darwin ] || refuse 'macOS owns its network settings'

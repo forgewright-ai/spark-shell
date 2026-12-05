@@ -44,7 +44,8 @@ provide_vpn_rows() {
         provide_vpn_drafts > "$TMP/vpn.drafts"
         jq -c --arg person "${PROVIDE_PERSON:-}" --slurpfile recovery "$TMP/vpn.recoveries" --slurpfile drafts "$TMP/vpn.drafts" 'def clean: '"$SCRUB_JQ"'; {title:"vpn", state:(if any(.[]; .connected) then "connected" elif length==0 then "no profiles" else "not connected" end), rows:[.[] | . as $profile | {
             id:.id, text:.name, sign:(if .connected then "on" else "blank" end),
-            columns:[.type, (if .connected then "connected" elif (.active|length)>0 then "changing" else "disconnected" end), .uuid],
+            columns:[({wireguard:"WireGuard",openvpn:"OpenVPN"}[.type] // .type), (if .connected then "connected" elif (.active|length)>0 then "changing" else "disconnected" end)],
+            uuid:.uuid,   # for a proof to find the row by; a person reads the name, the kind and the state
             tool:(if .mutable then {name:(if (.active|length)>0 then "vpn_disconnect" else "vpn_connect" end), arguments:{profile:.id}} else null end),
             more:(if .mutable and (.active|length)==0 then
                 [{name:"vpn_remove", arguments:{profile:.id}, said:"remove saved profile"}]
@@ -73,10 +74,10 @@ provide_vpn_rows() {
 provide_vpn_drafts() {
     if ! provide_person_ok; then printf '%s\n' '{"rows":[]}'; return; fi
     if ! printf '%s\n' '{"action":"prepared-list","target":null,"value":null}' | vpn_request > "$TMP/vpn.pending"; then
-        printf '%s\n' '{"rows":[{"id":"vpn:drafts-unavailable","text":"prepared profiles unavailable; refresh to try again","columns":[],"tool":null,"more":[],"muted":true}]}'
+        printf '%s\n' '{"rows":[{"id":"vpn:drafts-unavailable","text":"prepared profiles could not be read","columns":[],"tool":null,"more":[],"muted":true}]}'
         return
     fi
-    jq -c 'def clean: '"$SCRUB_JQ"'; {rows:([.[] | {id:.prepared,text:("review prepared " + .name),columns:[.type,"not saved"],
+    jq -c 'def clean: '"$SCRUB_JQ"'; {rows:([.[] | {id:.prepared,text:("review prepared " + .name),columns:[({wireguard:"WireGuard",openvpn:"OpenVPN"}[.type] // .type),"not saved"],
         tool:null,more:[{name:"vpn_import_cancel",arguments:{prepared:.prepared},said:"cancel prepared profile"}],
         children:("spark-shell://vpn/rows/prepared/" + .prepared),sign:"opens"}]
         + [{id:"vpn:import",text:"import VPN profile",columns:[],more:[],tool:{name:"vpn_prepare_import",arguments:{},ask:["protocol","source","name"]}},
@@ -93,10 +94,10 @@ provide_vpn_recoveries() {   # [CURSOR] -- bounded history pages, including unco
     fi
     jq -c 'def clean: '"$SCRUB_JQ"'; {title:"vpn recovery",state:"changes that can be taken back",rows:
         ([.rows[] | {id:.id, text:("recover " + .action + ": " + .name),
-            columns:[.uuid, (if .available then "can be taken back" else "not confirmed; refresh the profile first" end)],
+            columns:[(if .available then "can be taken back" else "not confirmed: refresh the profile" end)], uuid:.uuid,
             tool:(if .available then {name:"vpn_restore",arguments:{receipt:.id}} else null end),more:[]}]
         + (if .next!=null then [{id:("vpn:recovery-page:" + .next),text:"more recovery history",tool:null,more:[],columns:[],children:("spark-shell://vpn/rows/recoveries/" + .next)}] else [] end)
-        + (if .unreadable then [{id:"vpn:recovery-unavailable",text:"some recovery history could not be read; refresh before retrying",tool:null,more:[],columns:[],muted:true}] else [] end))} |
+        + (if .unreadable then [{id:"vpn:recovery-unavailable",text:"some recovery history could not be read",tool:null,more:[],columns:[],muted:true}] else [] end))} |
         .short=[.rows[].id] | walk(if type=="string" then clean else . end)' "$TMP/vpn.history"
 }
 provide_vpn_prepared() {   # REFERENCE -- private draft, revalidated before every review

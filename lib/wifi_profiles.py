@@ -51,8 +51,11 @@ class Profiles:
             if not re.fullmatch(r"[0-9a-f]{32}", self.bus_id):
                 raise ValueError()
             self.owner = str(self.bus.get_name_owner(self.service))
+        except ImportError as exc:
+            raise Refused("Python's D-Bus module is not installed") from exc
         except Exception as exc:
-            raise Refused("the native Wi-Fi service is unavailable") from exc
+            name = {"nmcli": "NetworkManager", "wpa_cli": "wpa_supplicant", "iwctl": "iwd"}[manager]
+            raise Refused(name + " did not answer") from exc
 
     def close(self):
         if self.manager == "wpa_cli":
@@ -68,6 +71,9 @@ class Profiles:
             if name.endswith(("NotAuthorized", "PermissionDenied", "AccessDenied")):
                 raise Refused("the native Wi-Fi service denied permission") from exc
             raise Refused("the native Wi-Fi service did not confirm the request", "unconfirmed") from exc
+
+    def undoing(self):
+        """A session's executor takes this place: there, a cancelled request's undo is let through."""
 
     def get(self, path, interface, name):
         return self.call(path, PROPERTIES, "Get", interface, name)
@@ -95,8 +101,12 @@ class Profiles:
                 return rows
         raise Refused("native Wi-Fi profiles changed during discovery; refresh the networks")
 
-    def around(self):
-        """Public AP observations; equal SSIDs never collapse native targets."""
+    def around(self, page=False):
+        """Public AP observations; equal SSIDs never collapse native targets.
+
+        For a PAGE, a last entry {"kind": "looking"} says a scan is running and no
+        network is in reach yet. It is no access point: only a page is given it.
+        """
         if self.manager not in ("nmcli", "wpa_cli", "iwctl"):
             raise Refused("native access-point discovery is not available for this manager")
         # An open page asks for a scan. A session's first read waits a moment for it when
@@ -116,7 +126,7 @@ class Profiles:
                 changed = 0
                 looking = not any(not row["connected"] for row in rows) and self.looking()
                 if not (fresh and looking) or time.monotonic() - started >= 2:
-                    return rows + ([{"kind": "looking"}] if looking else [])
+                    return rows + ([{"kind": "looking"}] if looking and page else [])
             time.sleep(.25)
 
     def look(self):
@@ -344,7 +354,8 @@ class Profiles:
                 security = str(settings.get("802-11-wireless-security", {}).get("key-mgmt", "none"))
                 row = self.row(path, connection["uuid"], connection["id"], raw_ssid.decode("utf-8", "replace"),
                                security, [raw_ssid.hex(), permanent, str(wireless.get("mode", "infrastructure"))])
-                row.update(ssid_hex=raw_ssid.hex(), connected=str(path) == active_path and state == 2)
+                row.update(ssid_hex=raw_ssid.hex(), connected=str(path) == active_path and state == 2,
+                           modes={"none": ["open"], "wpa-psk": ["wpa2"], "sae": ["wpa3"], "wpa-eap": ["enterprise"]}.get(security))
                 rows.append(row)
             return rows
         if self.manager == "wpa_cli":
@@ -357,7 +368,12 @@ class Profiles:
                 path = self.device_path + "/Networks/" + block["id"]
                 row = self.row(path, block["id"], block["name"], block["name"], "native profile",
                                [block["ssid_hex"], block["bssid"]])
-                row.update(ssid_hex=block["ssid_hex"], connected=path == active and state == "completed")
+                # Its way in is public, as its name is: which access points of that name are this block's.
+                ways = set(str(self.call(self.device_path, WPA + ".Interface", "GetNetwork", path, "key_mgmt") or "").split())
+                modes = ((["open"] if "NONE" in ways else []) + (["wpa2"] if ways & {"WPA-PSK", "WPA-PSK-SHA256", "FT-PSK"} else [])
+                         + (["wpa3"] if ways & {"SAE", "FT-SAE"} else [])
+                         + (["enterprise"] if any("EAP" in way or way == "IEEE8021X" for way in ways) else []))
+                row.update(ssid_hex=block["ssid_hex"], connected=path == active and state == "completed", modes=modes or None)
                 rows.append(row)
             return rows
         objects = self.call("/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects")
@@ -376,7 +392,8 @@ class Profiles:
                 continue
             row = self.row(path, path, known["Name"], known["Name"], known["Type"], [address])
             row.update(ssid_hex=str(known["Name"]).encode("utf-8").hex(),
-                       connected=path == active and station.get("State") == "connected")
+                       connected=path == active and station.get("State") == "connected",
+                       modes={"open": ["open"], "psk": ["psk"], "8021x": ["enterprise"]}.get(str(known["Type"])))
             rows.append(row)
         return rows
 
@@ -501,7 +518,7 @@ def main():
             raise Refused("use a live native Wi-Fi session for this operation")
         native = Profiles(args.manager, args.device)
         try:
-            result = (native.snapshot() if args.action == "list" else native.around() if args.action == "around" else
+            result = (native.snapshot() if args.action == "list" else native.around(page=True) if args.action == "around" else
                       native.interface() if args.action == "interface" else
                       native.selected(args.target) if args.action == "show" else native.act(args.action, args.target))
         finally:
@@ -512,7 +529,7 @@ def main():
         print(json.dumps({"status": exc.status, "receipt": str(exc)}))
         return 1
     except Exception:
-        print(json.dumps({"status": "unconfirmed", "receipt": "native Wi-Fi profile discovery was unavailable"}))
+        print(json.dumps({"status": "unconfirmed", "receipt": "the Wi-Fi networks could not be read"}))   # a page's row, in its words
         return 1
 
 

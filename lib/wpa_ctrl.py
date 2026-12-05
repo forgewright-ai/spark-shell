@@ -22,7 +22,10 @@ ROOT = "/fi/w1/wpa_supplicant1"
 INTERFACE = SERVICE + ".Interface"
 BSS = SERVICE + ".BSS"
 PROPERTIES = "org.freedesktop.DBus.Properties"
-DIRECTORIES = ("/run/wpa_supplicant", "/var/run/wpa_supplicant")
+# A test's stand-in for / (the suite sets it for every root path): its sockets, never this machine's service.
+SYSTEM = os.environ.get("SPARK_SHELL_ROOT", "").rstrip("/")
+DIRECTORIES = (SYSTEM + "/run/wpa_supplicant", SYSTEM + "/var/run/wpa_supplicant")
+CLIENT = "/tmp"   # where wpa_cli binds its own socket: a service that answers wpa_cli can answer there
 OWNERS = (0,)   # the service's socket is root's
 PUBLIC = ("ssid", "bssid", "id_str", "key_mgmt", "scan_ssid", "disabled", "priority")
 # Authentication suites of the RSN element (00-0F-AC) and the WPA one (00-50-F2), named as the service names them.
@@ -158,21 +161,39 @@ class Control:
         self.lock = threading.Lock()
         self.own = folder is None
         self.folder = folder or self.private()
-        self.name = os.path.join(self.folder, os.urandom(6).hex())
-        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        self.name = self.sock = None
         try:
-            self.sock.bind(self.name)
-            # Connected: this socket takes datagrams from the service's socket alone.
-            self.sock.connect(self.path)
+            self.open()
         except OSError as exc:
             self.close()
             raise Failed("the control socket did not open", exc.errno in (errno.EACCES, errno.EPERM)) from None
 
+    def open(self):
+        self.name = os.path.join(self.folder, os.urandom(6).hex())
+        self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM)
+        self.sock.bind(self.name)
+        # Connected: this socket takes datagrams from the service's socket alone.
+        self.sock.connect(self.path)
+
+    def drop(self):
+        """This socket and its name, gone: a reply sent to it now reaches no one."""
+        try:
+            if self.sock is not None:
+                self.sock.close()
+        finally:
+            self.sock = None
+            try:
+                if self.name is not None:
+                    os.unlink(self.name)
+            except OSError:
+                pass
+            self.name = None
+
     @staticmethod
     def private():
         """A folder of this login's own, which the service (root) can still reach to reply."""
-        runtime = os.environ.get("XDG_RUNTIME_DIR", "")
-        for base in (runtime, tempfile.gettempdir(), "/tmp"):
+        # A hardened unit can hide a login's runtime folder from its service (ProtectHome); it comes last.
+        for base in (CLIENT, tempfile.gettempdir(), os.environ.get("XDG_RUNTIME_DIR", "")):
             if base.startswith("/") and len(base.encode()) <= 60 and os.path.isdir(base):
                 return tempfile.mkdtemp(prefix="spark-shell-wpa-", dir=base)
         raise Failed("no folder for the control socket")
@@ -182,6 +203,8 @@ class Control:
         data = command if isinstance(command, bytes) else command.encode("utf-8")
         with self.lock:
             try:
+                if self.sock is None:
+                    self.open()
                 self.sock.settimeout(max(.1, min(float(timeout), 15)))
                 self.sock.send(data)
                 while True:
@@ -189,16 +212,16 @@ class Control:
                     if not reply.startswith(b"<"):
                         return reply.decode("latin-1")
             except OSError:
+                # A reply carries no name of its command. One that comes after this gave up would be read
+                # as the next command's, and every reply after it as the one before: the next command
+                # gets a socket of its own.
+                self.drop()
                 raise Failed("the service did not answer") from None
 
     def close(self):
         try:
-            self.sock.close()
+            self.drop()
         finally:
-            try:
-                os.unlink(self.name)
-            except OSError:
-                pass
             if self.own:
                 try:
                     os.rmdir(self.folder)
@@ -217,15 +240,19 @@ class Events(threading.Thread):
         self.mark = threading.Condition()
         self.sent = self.seen = 0
         self.ended = self.closed = False
-        if self.control.request("ATTACH") != "OK\n":
+        try:
+            if self.control.request("ATTACH") != "OK\n":
+                raise Failed("the service gave no events")
+            self.sock = self.control.sock   # the attached one, for good: closed under a reader, it ends that reader's wait
+            self.sock.settimeout(self.QUIET)
+        except BaseException:
             self.control.close()
-            raise Failed("the service gave no events")
-        self.control.sock.settimeout(self.QUIET)
+            raise
 
     def ping(self):
         with self.mark:
             self.sent += 1
-            self.control.sock.send(b"PING")
+            self.sock.send(b"PING")
             return self.sent
 
     def run(self):
@@ -233,7 +260,7 @@ class Events(threading.Thread):
         try:
             while not self.ended:
                 try:
-                    data = self.control.sock.recv(65536)
+                    data = self.sock.recv(65536)
                 except socket.timeout:
                     # A service that ended without a word answers no mark either.
                     quiet += 1
@@ -283,7 +310,7 @@ class Events(threading.Thread):
             self.closed = self.ended = True
             self.mark.notify_all()
         try:
-            self.control.sock.send(b"DETACH")
+            self.sock.send(b"DETACH")
         except OSError:
             pass
         if self.is_alive() and threading.current_thread() is not self:
@@ -340,9 +367,12 @@ class Bus:
         self.receivers = {}
         self.events = None
         self.scanning = False
-        if self.control.request("PING") != "PONG\n":
+        try:
+            if self.control.request("PING") != "PONG\n":
+                raise Failed("the service did not answer")
+        except BaseException:
             self.control.close()
-            raise Failed("the service did not answer")
+            raise
 
     # --- the bus surface
     def get_name_owner(self, service):
@@ -458,14 +488,15 @@ class Bus:
 
     def add(self, values, timeout):
         """A new, disabled block from explicit fields. Any refusal removes it again."""
-        allowed = {"ssid", "id_str", "scan_ssid", "bssid", "key_mgmt", "proto", "ieee80211w", "psk", "sae_password"}
+        allowed = {"ssid", "id_str", "scan_ssid", "bssid", "key_mgmt", "proto", "group", "ieee80211w", "psk", "sae_password"}
         if not isinstance(values, dict) or not set(values) <= allowed or "ssid" not in values:
             raise Failed("not a network this client writes")
         block = self.ask("ADD_NETWORK", timeout).strip()
         if not block.isdecimal():
             raise Failed("the service added no network")
         try:
-            for key, value in values.items():
+            # The marker first: a block left by an add that was cut short is known as this client's by it.
+            for key, value in sorted(values.items(), key=lambda item: item[0] != "id_str"):
                 if self.ask(b"SET_NETWORK " + block.encode() + b" " + key.encode() + b" " + self.written(key, value), timeout) != "OK\n":
                     raise Failed("the service refused a network setting")
         except Exception:
@@ -490,7 +521,7 @@ class Bus:
             return value.hex().encode()
         if key == "bssid" and isinstance(value, str) and re.fullmatch(r"(?:[0-9a-f]{2}:){5}[0-9a-f]{2}", value):
             return value.encode()
-        if (key, value) in (("key_mgmt", "NONE"), ("key_mgmt", "WPA-PSK"), ("key_mgmt", "SAE"), ("proto", "RSN")):
+        if (key, value) in (("key_mgmt", "NONE"), ("key_mgmt", "WPA-PSK"), ("key_mgmt", "SAE"), ("proto", "RSN"), ("group", "CCMP")):
             return value.encode()
         if key == "id_str" and isinstance(value, str) and re.fullmatch(r"[0-9a-f]{32}", value):
             return b'"' + value.encode() + b'"'

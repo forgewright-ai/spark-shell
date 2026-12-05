@@ -11,7 +11,7 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
             else echo "$(panel_col printers)native print service unavailable"; fi ;;
         lan) _l=$(bar_lan); case $_l in up*) echo "$(panel_col lan)up $PANEL_SEP ${_l#up }" ;; down) echo "$(panel_col lan)$PANEL_WARN down: no carrier on the wire" ;; *) echo "$(panel_col lan)no wire" ;; esac ;;
         wifi) _t=$(wifi_tool); _c=$(wifi_connected); _w=$(bar_wifi)
-            if [ -z "$_t" ]; then echo "$(panel_col wifi)no tool answers"
+            if [ -z "$_t" ]; then echo "$(panel_col wifi)no service answers"
             elif [ -z "$_c" ]; then echo "$(panel_col wifi)not connected"
             else case $_w in *' '*) _a=${_w#* } ;; *) _a='' ;; esac; echo "$(panel_col wifi)$(panel_bars "${_w%% *}") $_c${_a:+ $PANEL_SEP $_a}"; fi ;;
         bt) _b=$(bar_bt); case $_b in name*) echo "$(panel_col bt)$PANEL_DOT ${_b#name }" ;; on) echo "$(panel_col bt)on $PANEL_SEP nothing connected" ;; off) echo "$(panel_col bt)off" ;; *) echo "$(panel_col bt)no controller" ;; esac ;;
@@ -157,21 +157,25 @@ panel_rows_lan() {   # the first wired interface: its settings row, then the add
 panel_rows_wifi() {   # one row a network: the one in use, the saved ones in reach, the strongest others (three unless full), then the saved ones out of reach (a hidden one is joined from there)
     [ -n "$(wifi_tool)" ] || {
         if _package=$(wifi_offer); then printf -- '-\tinstall NetworkManager\tsetup\n'
-        else printf -- '-\tno tool answers for wi-fi (nmcli, iwctl or wpa_cli)\tshow\t||||none\n'; fi
+        else wifi_why | { IFS= read -r _wa; IFS= read -r _wb; printf -- '-\t%s\tshow\t||||none\n-\t%s\tshow\t||||why\n' "$_wa" "$_wb"; }; fi
         return 0
     }
     _device=$(wifi_interface | jq -er 'select(.mutable and .kind == "interface") | .id' 2>/dev/null) || _device=''
     [ -z "$_device" ] || printf -- '-\tjoin a hidden network\thidden %s\n' "$_device"
     [ -z "$(wifi_if)" ] || printf -- '-\tconnection settings\tnetwork-settings %s\n' "$(wifi_if)"
-    if ! wifi_profiles > "$TMP/wifi.profiles"; then
-        printf -- '-\t%s\tshow\n' "$(jq -r '.receipt // "the saved networks could not be read"' "$TMP/wifi.profiles" | scrub_text)"; return 0
+    if ! wifi_profiles > "$TMP/wifi.profiles"; then   # its own words; a read that ended without any (a crash) still gets a name, never a blank row
+        _wpe=$(jq -rs '.[0].receipt // empty' "$TMP/wifi.profiles" 2>/dev/null | scrub_text) || _wpe=''
+        printf -- '-\t%s\tshow\n' "${_wpe:-the saved networks could not be read}"; return 0
     fi
     _wpe=''
     wifi_access_points > "$TMP/wifi.points" || {   # the saved ones still act; the reason is the last row
-        _wpe=$(jq -rs '.[0].receipt // "the networks in reach could not be read"' "$TMP/wifi.points" | scrub_text); echo '[]' > "$TMP/wifi.points"
+        _wpe=$(jq -rs '.[0].receipt // empty' "$TMP/wifi.points" 2>/dev/null | scrub_text) || _wpe=''
+        [ -n "$_wpe" ] || _wpe='the networks in reach could not be read'; echo '[]' > "$TMP/wifi.points"
     }
     # A network is its name and security, as a person sees it: its strongest access point stands for it, and a saved one is
-    # its profile, never a second row to join it again.
+    # its profile, never a second row to join it again. An access point is a saved profile's when it has its name and offers
+    # its kind of security (.modes; any, where the manager does not tell): the open "Cafe" beside a saved protected one is
+    # another network. One that tells no name is joined by name, from the row above, and is no row here.
     jq -r --slurpfile points "$TMP/wifi.points" --arg dot "$PANEL_DOT" --arg ring "$PANEL_RING" --arg tick "$PANEL_TICK" \
         --arg full "${2:-}" --arg failed "$_wpe" --arg b0 "$(panel_bars 0)" --arg b1 "$(panel_bars 1)" --arg b2 "$(panel_bars 2)" \
         --arg b3 "$(panel_bars 3)" --arg b4 "$(panel_bars 4)" '
@@ -179,17 +183,18 @@ panel_rows_wifi() {   # one row a network: the one in use, the saved ones in rea
         def step: ((. + 12) / 25) | floor | if . > 4 then 4 elif . < 0 then 0 else . end;   # the four bars: a signal that wavers inside a step moves no row
         def bars: [$b0, $b1, $b2, $b3, $b4][step];
         def key: .id[-12:];
-        . as $saved | ($points[0] | map(select(.kind == "access-point" and .name != ""))) as $around
-        | ($saved | map(.ssid_hex)) as $mine
+        def fits($p): .ssid_hex == $p.ssid_hex and ($p.modes == null or .security == "unsupported"
+            or any(((.security_modes // []) + [.security])[]; . as $m | $p.modes | index($m) != null));
+        . as $saved | ($points[0] | map(select(.kind == "access-point" and (.ssid_hex | test("^(00)*$") | not)))) as $around
         | [$saved[] | . as $p | (.name | clean | if . == "" then "unnamed network" else . end) as $n
-            | ($around | map(select(.ssid_hex == $p.ssid_hex) | .strength) | max) as $level
+            | ($around | map(select(fits($p)) | .strength) | max) as $level
             | {rank: (if $p.connected then 0 elif $level != null or $failed != "" then 1 else 3 end), level: ($level // 0), name: $n,
                lines: (if ($p.mutable | not) then [[(if $p.connected then $dot else "-" end), $n + (if $p.connected then "" else " " + $tick + " saved" end), "show", "||||saved-" + ($p | key)]]
                        elif $p.connected then [[$dot, $n, "disconnect " + $p.id], ["-", "forget " + $n, "forget " + $p.id]]
                        elif $level != null then [[$ring, $n + " " + ($level | bars) + " " + $tick + " saved", "connect " + $p.id], ["-", "forget " + $n, "forget " + $p.id]]
                        elif $failed != "" then [[$ring, $n + " " + $tick + " saved", "connect " + $p.id], ["-", "forget " + $n, "forget " + $p.id]]
                        else [["-", $n + " " + $tick + " saved", "connect " + $p.id, "|not in reach"], ["-", "forget " + $n, "forget " + $p.id]] end)}] as $known
-        | ($around | map(select((.connected | not) and (.ssid_hex as $h | $mine | index($h) | not)))
+        | ($around | map(select((.connected | not) and (. as $a | any($saved[]; . as $p | $a | fits($p)) | not)))
             | group_by([.ssid_hex, .security]) | map(sort_by(-(.strength | step), .native) | first) | sort_by(-(.strength | step), .name, .security)) as $near
         | (if $full == "full" then $near else $near[:3] end) as $shown
         | ($known | map(select(.rank < 3)) | sort_by(.rank, -(.level | step), .name) | .[].lines[]),

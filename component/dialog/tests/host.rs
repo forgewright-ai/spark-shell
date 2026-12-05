@@ -439,6 +439,136 @@ fn an_undo_that_carries_a_secret_is_not_kept_and_esc_closes() {
     assert_eq!(app.quit, Some(0), "so Esc closes");
 }
 
+/// A section's stub for one tool that asks for the person's grant, and one row with it.
+fn granted_stub(section: &'static str, tool: &str, key: &str, target: &str, destructive: bool, ask: &[&str], seen: Arc<Mutex<Vec<Value>>>) -> Script {
+    let mut properties = json!({key: {"type": "string"}});
+    for field in ask {
+        properties[*field] = json!({"type": "string", "format": "password"});
+    }
+    let tools = json!([{"name": tool, "title": format!("{} TARGET", tool.replace('_', " ")),
+        "inputSchema": {"type": "object", "properties": properties, "required": [key], "additionalProperties": false},
+        "annotations": {"destructiveHint": destructive}, "_meta": {"spark-shell/approval": true}}]);
+    let rows = json!({"title": section, "rows": [{"id": "one", "sign": "ring", "text": "Lab Home",
+        "tool": {"name": tool, "arguments": {key: target}, "ask": ask}, "more": [], "columns": [], "children": null}], "short": []});
+    section_stub(section, tools, rows, 0, move |v, send| {
+        seen.lock().unwrap().push(v["params"].clone());
+        send(result(
+            &v["id"],
+            json!({"content": [], "structuredContent": {"receipt": "done"}, "isError": false}),
+        ));
+    })
+}
+
+#[test]
+fn a_person_s_own_pick_of_a_connection_asks_nothing_and_a_plan_s_step_still_asks() {
+    // v0.179 gave these tools the person's grant, and with the grant a question on every pick: a join asked its
+    // password and then "wifi connect wifi-ap:... / keep working". Until then each ran when picked, as on any desktop
+    for name in spark_dialog::app::OWN_PICK {
+        let section: &'static str = name.split('_').next().unwrap();
+        let (key, prefix) = match name {
+            "bt_power" => ("adapter", "bt-adapter:"),
+            "wifi_connect" => ("name", "wifi-ap:"),
+            _ => (
+                "name",
+                if section == "wifi" {
+                    "wifi:"
+                } else if section == "bt" {
+                    "bt:"
+                } else {
+                    "storage:"
+                },
+            ),
+        };
+        let target = format!("{}{}:{}", prefix, "f".repeat(32), "a".repeat(64));
+        let (mut app, rx, tx) = app_with(&[section]);
+        let seen = Arc::new(Mutex::new(vec![]));
+        app.servers
+            .push(stub(0, section, granted_stub(section, name, key, &target, false, &[], seen.clone()), tx));
+        app.start();
+        assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+        assert!(app.providers[0].tools[0].approval, "{name}: its provider asks for the person's grant");
+        at_row(&mut app, View::Section(0), 0);
+        app.enter();
+        assert!(!matches!(app.mode, Mode::Confirm(_)), "{name}: a person's own pick is its yes: {:?}", app.mode);
+        assert!(
+            pump(&mut app, &rx, |a| a.running.is_none() && !seen.lock().unwrap().is_empty()),
+            "{name} runs when picked"
+        );
+        let first = seen.lock().unwrap()[0].clone();
+        assert_eq!((&first["name"], &first["arguments"]), (&json!(name), &json!({key: target})));
+        // the same step from a plan of spark's, and from an undo, waits for its question: nobody picked it
+        for who in [spark_dialog::app::Who::Model, spark_dialog::app::Who::Undo] {
+            let call = app.providers[0].rows.rows[0].tool.clone().unwrap();
+            app.run(spark_dialog::app::Step {
+                contract: None,
+                prov: 0,
+                call,
+                who: who.clone(),
+                line: format!("{} lab home", name.replace('_', " ")),
+                typed: false,
+            });
+            assert!(
+                matches!(app.mode, Mode::Confirm(_)),
+                "{name} from {who:?} asks first: {:?} {:?}",
+                app.mode,
+                app.reply
+            );
+            app.sel = 1; // keep working
+            app.enter();
+            assert!(matches!(app.mode, Mode::Normal), "{name}: keep working runs nothing");
+        }
+        assert_eq!(seen.lock().unwrap().len(), 1, "{name}: only the person's pick ran");
+    }
+}
+
+#[test]
+fn a_join_asks_its_password_and_nothing_more() {
+    let (mut app, rx, tx) = app_with(&["wifi"]);
+    let target = format!("wifi-ap:{}:{}", "f".repeat(32), "a".repeat(64));
+    let seen = Arc::new(Mutex::new(vec![]));
+    app.servers.push(stub(
+        0,
+        "wifi",
+        granted_stub("wifi", "wifi_connect", "name", &target, false, &["password"], seen.clone()),
+        tx,
+    ));
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+    at_row(&mut app, View::Section(0), 0);
+    app.enter();
+    assert!(matches!(app.mode, Mode::Ask { masked: true, .. }), "the key is asked, masked: {:?}", app.mode);
+    typed(&mut app, "lab-home-key");
+    app.enter();
+    assert!(!matches!(app.mode, Mode::Confirm(_)), "the key typed and Enter is the yes: {:?}", app.mode);
+    assert!(
+        pump(&mut app, &rx, |a| a.running.is_none() && !seen.lock().unwrap().is_empty()),
+        "the join runs"
+    );
+    assert_eq!(seen.lock().unwrap()[0]["arguments"], json!({"name": target, "password": "lab-home-key"}));
+}
+
+#[test]
+fn a_person_s_own_pick_still_asks_where_the_step_is_destructive_or_on_no_list() {
+    let target = format!("wifi-ap:{}:{}", "f".repeat(32), "a".repeat(64));
+    // a tool its provider calls destructive asks whoever picked it; one that only asks for the grant, and is not
+    // one of the steps that ran unasked until v0.179, asks as it did (a VPN's, the firewall's)
+    for (name, destructive) in [("wifi_connect", true), ("wifi_join", false)] {
+        let (mut app, rx, tx) = app_with(&["wifi"]);
+        let seen = Arc::new(Mutex::new(vec![]));
+        app.servers
+            .push(stub(0, "wifi", granted_stub("wifi", name, "name", &target, destructive, &[], seen.clone()), tx));
+        app.start();
+        assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+        at_row(&mut app, View::Section(0), 0);
+        app.enter();
+        assert!(matches!(app.mode, Mode::Confirm(_)), "{name} asks first: {:?}", app.mode);
+        assert!(seen.lock().unwrap().is_empty(), "{name}: nothing ran before its yes");
+    }
+    for name in spark_dialog::app::LOCAL_RISK {
+        assert!(!spark_dialog::app::OWN_PICK.contains(&name), "{name} is risky on this machine: it always asks");
+    }
+}
+
 #[test]
 fn a_row_that_asks_for_words_says_what_they_are() {
     let (mut app, rx, tx) = app_with(&["reminders"]);

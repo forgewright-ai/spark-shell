@@ -167,6 +167,21 @@ class Joins(unittest.TestCase):
                 self.assertNotIn("Update2", native.calls)
                 self.assertNotIn("Delete", native.calls)
 
+    def test_a_scan_still_running_is_no_access_point_to_a_join(self):
+        # A page's read ends with {"kind": "looking"} while a scan runs and nothing else is in reach. v0.182's first
+        # code gave that entry to the join's own reads too: a hidden network joined with no other in reach was
+        # rolled back on a KeyError, as was a join of the only access point there.
+        native = Native()
+        self.addCleanup(native.observer.close)
+        native.points = {"/ap/1": native.points["/ap/1"]}
+        native.around()   # the session's first read, which waits a moment for its scan
+        native.looking = lambda: True
+        result = join.connect(native, self.folder, native.interface()["id"], self.password, {"name": "Cafe", "security": "wpa2"})
+        self.assertEqual(result["status"], "succeeded")
+        self.assertEqual([row.get("kind") for row in native.around(page=True)], ["access-point", "looking"])
+        self.assertEqual([row.get("kind") for row in native.around()], ["access-point"])
+        self.assertEqual(native.selected(native.around()[0]["id"])["path"], "/ap/1")
+
     def test_secret_only_edit_during_activation_is_never_adopted(self):
         actual = self.native.call
         def edited(path, interface, method, *args):

@@ -8,8 +8,13 @@ import io
 import json
 import os
 from pathlib import Path
+import stat
+import struct
+import subprocess
 import sys
+import tempfile
 import time
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -22,6 +27,7 @@ import network
 import wifi_join
 import wifi_live
 import wifi_session
+import wpa_ctrl
 from wpa_ctrl_test import KEYS, RAW, wired
 
 GUEST = "synthetic guest key"
@@ -41,10 +47,16 @@ class Clock:
 
 
 def station(case):
-    """The stand-in service, not yet started, with wifi_live knowing its file and waiting on a clock."""
+    """The stand-in service, not yet started, with wifi_live knowing its file and waiting on a clock.
+
+    The service is one process (4242) that reads that file under a umask a test
+    sets (service.umask): no real service of the machine is ever looked at.
+    """
     service, clock = wired(case), Clock()
+    service.umask = 0o077
     for stub in (patch.object(wifi_live, "time", clock),
-                 patch.object(wifi_live, "config_file", lambda device: str(service.config))):
+                 patch.object(wifi_live, "services", lambda device: {str(service.config): [4242]}),
+                 patch.object(wifi_live, "umask_of", lambda pid: service.umask)):
         stub.start()
         case.addCleanup(stub.stop)
     return service, clock
@@ -303,6 +315,33 @@ class Joins(Live):
         self.ask("forget", self.saved("Guest"))
         self.assertEqual(fresh(), ["REMOVE_NETWORK 2", "SAVE_CONFIG"])
 
+    def test_a_join_is_not_saved_over_a_file_changed_while_it_connected(self):
+        # the file was looked at once, before the join; the save came up to 25 s later and wrote the service's
+        # memory over whatever its admin had put in the file meanwhile
+        self.open()
+        connected = wifi_live.wait_connected
+        def meanwhile(*args, **kwargs):
+            self.service.edit(lambda: self.service.known(b"Guest", GUEST))
+            return connected(*args, **kwargs)
+        with patch.object(wifi_live, "wait_connected", meanwhile):
+            result = self.join()
+        self.assertEqual(result["receipt"], "selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, "
+                                            "as its file was changed outside")
+        self.assertNotIn("SAVE_CONFIG", self.service.changes())
+        self.assertEqual(self.service.names(self.service.file), ["Home", "Work", "Guest"], "the edit stands, not written over")
+        self.assertEqual(self.station(), (2, self.points["Cafe"], [True, True, True]))
+        self.assertFalse(self.record(result["undo"])[0].get("kept"))
+        self.assertEqual(self.ask("restore", result["undo"])["receipt"], "previous Wi-Fi network is active; the joined network was removed")
+
+    def test_the_service_says_itself_whether_its_file_takes_changes(self):
+        self.open()
+        before = sorted(os.listdir(self.service.folder))
+        self.assertIs(wifi_live.takes_changes("wlan0"), True)
+        self.service.update_config = 0
+        self.assertIs(wifi_live.takes_changes("wlan0"), False)
+        self.assertIsNone(wifi_live.takes_changes("wlan9"), "no service answers for it: not known")
+        self.assertEqual(sorted(os.listdir(self.service.folder)), before, "the question leaves no socket of its own behind")
+
     def test_a_file_the_service_cannot_read_again_is_not_written(self):
         self.open()
         self.service.edit(lambda: None)
@@ -474,6 +513,15 @@ class Saved(Live):
         self.ask("connect", self.saved("Home"))
         self.assertEqual(fresh(), ["SELECT_NETWORK 0", "ENABLE_NETWORK 1"])
 
+    def test_a_saved_block_tells_its_way_in_and_no_other_field_is_read(self):
+        for name, way in (("Park", "NONE"), ("Lab", "SAE"), ("Corp", "WPA-EAP"), ("Plain", "WPA-PSK IEEE8021X"), ("Odd", "OWE")):
+            self.service.known(name.encode(), None if way == "NONE" else "synthetic key of " + name, key_mgmt=way)
+        self.open()
+        self.assertEqual({r["name"]: r["modes"] for r in self.ask("list")},
+                         {"Home": ["wpa2"], "Work": ["wpa2"], "Park": ["open"], "Lab": ["wpa3"], "Corp": ["enterprise"],
+                          "Plain": ["wpa2", "enterprise"], "Odd": None})
+        self.assertEqual({c.split()[2] for c in self.service.commands if c.startswith("GET_NETWORK")}, {"key_mgmt"})
+
     def test_a_saved_network_that_does_not_connect_leaves_the_previous_one_connected(self):
         self.service.known(b"Away", "synthetic away key")       # no access point in reach
         self.service.known(b"Cafe", "the cafe's key last year")   # the network turns its key down
@@ -571,6 +619,739 @@ class Saved(Live):
         self.assertNotIn(KEYS["Home"], out.getvalue())
         self.assertEqual([p.name for p in self.service.folder.iterdir() if p.name.startswith("spark-shell-wpa-")], [])
         self.assertEqual(self.service.changes(), [])
+
+
+class Stopped(Live):
+    """A request cancelled, out of time or killed: what it changed is put back, and its half is never written."""
+    def when(self, command, then):
+        """THEN runs once the service has answered COMMAND."""
+        answer = self.service.answer
+        def answered(data):
+            reply = answer(data)
+            if data.startswith(command.encode()):
+                then()
+            return reply
+        self.service.answer = answered
+
+    def cancelled(self, stop, action, target, **more):
+        """The request's ending, cancelled as a closed dialog cancels it once STOP holds a word."""
+        with self.assertRaises(wifi_session.SessionEnded) as error:
+            self.executor.dispatch({"manager": "wpa_cli", "device": "wlan0", "action": action, "target": target, **more},
+                                   lambda: bool(stop))
+        return str(error.exception)
+
+    def receipts(self):
+        return [json.loads(p.read_text()) for p in sorted(wifi_join.receipts().glob("*.json")) if len(p.stem) == 32]
+
+    def test_a_choice_cancelled_puts_the_other_networks_back_at_once(self):
+        # Choosing a block disables every other. v0.182's first code enabled them again only when the network refused:
+        # a dialog closed while it connected left them disabled, and the next save wrote that into the file.
+        self.open()
+        stop, started = [], self.clock.now
+        self.when("SELECT_NETWORK 1", lambda: stop.append(1))
+        self.assertEqual(self.cancelled(stop, "connect", self.saved("Work")), "the Wi-Fi request was cancelled; refresh its observed state")
+        self.assertEqual(self.service.changes(), ["SELECT_NETWORK 1", "SELECT_NETWORK 0", "ENABLE_NETWORK 1"])
+        self.assertEqual(self.station(), (0, self.points["Home"], [True, True]))
+        self.assertEqual(self.clock.now, started, "nothing is waited for: no one is there to tell")
+        self.assertIsNone(wifi_live.noted("wpa-busy"))
+        # The next save writes what a person chose, and nothing of the cancelled choice.
+        self.assertEqual(self.join()["receipt"], wifi_live.KEPT)
+        self.assertNotIn("RECONFIGURE", self.service.changes())
+        self.assertEqual([(b["priority"], b["disabled"]) for b in self.service.file], [(0, 0), (0, 0), (1, 0)])
+
+    def test_a_choice_that_runs_out_of_time_puts_them_back_too(self):
+        self.open()
+        self.when("SELECT_NETWORK 1", lambda: setattr(self.executor, "deadline", 0))
+        with self.assertRaisesRegex(wifi_session.SessionEnded, "^the Wi-Fi request timed out"):
+            self.ask("connect", self.saved("Work"))
+        self.assertEqual(self.service.changes(), ["SELECT_NETWORK 1", "SELECT_NETWORK 0", "ENABLE_NETWORK 1"])
+        self.assertEqual(self.station(), (0, self.points["Home"], [True, True]))
+        self.assertIsNone(wifi_live.noted("wpa-busy"))
+
+    def test_a_choice_whose_process_died_is_never_written_into_the_file(self):
+        # Killed between the choice and its end, a request puts nothing back: the other networks stay disabled in the
+        # service's memory. Its note says that memory is not the file, so the file is read again before the next save.
+        self.open()
+        self.when("SELECT_NETWORK 1", self.native.observer.disconnected)
+        self.refused("the selected network did not connect, and the previous Wi-Fi state was not confirmed; refresh the networks",
+                     "connect", self.saved("Work"))
+        self.assertEqual(self.station(), (1, self.points["Work"], [False, True]))
+        self.assertEqual(wifi_live.noted("wpa-busy"), {"socket": self.native.owner})
+        self.native, self.executor = session(self)   # the next dialog's session, on the same service
+        fresh = self.since()
+        self.assertEqual(self.join()["receipt"], wifi_live.KEPT)
+        self.assertEqual(fresh()[0], "RECONFIGURE")
+        self.assertEqual([(b["priority"], b["disabled"]) for b in self.service.file], [(0, 0), (0, 0), (1, 0)])
+        self.assertEqual(self.station(), (2, self.points["Cafe"], [True, True, True]))
+        self.assertIsNone(wifi_live.noted("wpa-busy"))
+        # A note of a service that has ended since names another socket: it says nothing of this one.
+        network.save(wifi_live.ledger(), "wpa-busy", {"socket": "0:0:1"})
+        fresh = self.since()
+        self.ask("connect", self.saved("Home"))
+        self.assertEqual(fresh()[-1], "SAVE_CONFIG")
+        self.assertNotIn("RECONFIGURE", fresh())
+
+    def test_a_join_cancelled_while_it_connects_is_taken_back(self):
+        self.open()
+        stop = []
+        self.when("SELECT_NETWORK 2", lambda: stop.append(1))
+        self.cancelled(stop, "join", self.around(self.points["Cafe"])["id"], password=KEYS["Cafe"])
+        self.assertEqual(self.service.changes()[-3:], ["REMOVE_NETWORK 2", "SELECT_NETWORK 0", "ENABLE_NETWORK 1"])
+        self.assertEqual((self.service.names(), self.station()), (["Home", "Work"], (0, self.points["Home"], [True, True])))
+        self.assertEqual((self.service.saves, self.service.names(self.service.file)), (0, ["Home", "Work"]))
+        self.assertEqual([r["phase"] for r in self.receipts()], ["recovered"])
+        self.assertIsNone(wifi_live.noted("wpa-busy"))
+
+    def test_a_block_whose_path_never_came_back_is_known_by_its_marker_and_removed(self):
+        # The service made the block and was given its key; the request was cancelled before the block's path was kept.
+        # v0.182's first code knew a block by that path alone: the block stayed, and the next save wrote its key.
+        self.open()
+        stop = []
+        self.when("SET_NETWORK 2 psk", lambda: stop.append(1))
+        self.cancelled(stop, "join", self.around(self.points["Cafe"])["id"], password=KEYS["Cafe"])
+        self.assertEqual(self.service.changes()[-1], "REMOVE_NETWORK 2")
+        self.assertEqual((self.service.names(), self.station()), (["Home", "Work"], (0, self.points["Home"], [True, True])))
+        self.assertEqual([(r["phase"], r["path"]) for r in self.receipts()], [("recovered", None)])
+
+    def test_a_block_made_by_a_request_that_failed_late_is_known_by_its_marker_too(self):
+        # No cancel here: the service's events stalled after the last field, and the request that made the block failed.
+        self.open()
+        settle = wpa_ctrl.Events.settle
+        def stalled(events, timeout=5):
+            if self.service.changes()[-1:] == ["SET_NETWORK 2 psk"]:
+                raise wpa_ctrl.Failed("the service's events stalled")
+            return settle(events, timeout)
+        target = self.around(self.points["Cafe"])["id"]
+        with patch.object(wpa_ctrl.Events, "settle", stalled):
+            self.refused("the Wi-Fi join failed" + RESTORED, "join", target, password=KEYS["Cafe"])
+        self.assertEqual(self.service.changes()[-1], "REMOVE_NETWORK 2")
+        self.assertEqual((self.service.names(), self.station()), (["Home", "Work"], (0, self.points["Home"], [True, True])))
+        self.assertEqual([(r["phase"], r["path"]) for r in self.receipts()], [("recovered", None)])
+        self.assertIsNone(wifi_live.noted("wpa-busy"))
+
+
+class KeysFile(Live):
+    """The service writes its file under its own umask: no save opens a closed file to other accounts."""
+    def closed(self, mode=0o600, umask=0o022, folder=0o755):
+        os.chmod(self.service.config, mode)
+        os.chmod(self.service.folder, folder)
+        self.service.umask = umask
+
+    def test_a_closed_file_stays_closed_and_the_change_stays_in_the_service(self):
+        # wpa_supplicant writes NAME.tmp under its umask and moves it onto the file: 0600 comes back 0644.
+        self.closed()
+        self.open()
+        unkept = "; wpa_supplicant keeps it until it restarts, as saving could open its file of keys to other accounts"
+        result = self.join()
+        self.assertEqual(result["receipt"], "selected Wi-Fi network connected" + unkept)
+        self.assertEqual(self.station(), (2, self.points["Cafe"], [True, True, True]))
+        self.assertRegex(self.service.blocks[2]["id_str"], r"^[0-9a-f]{32}$")   # how its undo still knows the block
+        self.assertEqual(self.ask("restore", result["undo"])["receipt"], "previous Wi-Fi network is active; the joined network was removed")
+        self.assertEqual(self.ask("connect", self.saved("Work"))["receipt"], "selected Wi-Fi profile connected")
+        self.assertEqual(self.ask("forget", self.saved("Home"))["receipt"],
+                         "selected Wi-Fi profile removed until wpa_supplicant restarts, as saving could open its file of keys "
+                         "to other accounts")
+        self.assertFalse([c for c in self.service.changes() if c in ("SAVE_CONFIG", "RECONFIGURE")])
+        self.assertEqual((self.service.saves, self.service.names(self.service.file)), (0, ["Home", "Work"]))
+        self.assertEqual(stat.S_IMODE(os.stat(self.service.config).st_mode), 0o600)
+
+    def test_a_wpa3_join_never_makes_the_service_write_its_file_by_itself(self):
+        # measured on wpa_supplicant 2.10: an access point that sends Transition Disable makes the service drop TKIP from
+        # a block of SAE that still lists it (the service's own default) and write its file again, under its umask. The
+        # closed file came back open with the new key in it, though the join's receipt said nothing was saved
+        self.closed()
+        self.points["Six"] = self.service.point(b"Six", "wpa3", key="synthetic six key", level=-40, disables=True)
+        self.open()
+        result = self.join("Six", key="synthetic six key")
+        self.assertEqual(result["receipt"], "selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, "
+                                            "as saving could open its file of keys to other accounts")
+        self.assertEqual((self.service.saves, self.service.names(self.service.file), self.service.blocks[2]["group"]),
+                         (0, ["Home", "Work"], "CCMP"))
+        self.assertEqual(self.station()[:2], (2, self.points["Six"]))
+
+    def test_a_join_is_not_saved_where_its_file_was_closed_while_it_connected(self):
+        # a file every account read when the join began: a save showed no one anything new. Its admin closed it while
+        # the join connected, and the save, decided before the join, opened it again with the new key in it
+        self.closed(mode=0o644)
+        self.open()
+        connected = wifi_live.wait_connected
+        def meanwhile(*args, **kwargs):
+            os.chmod(self.service.config, 0o600)
+            return connected(*args, **kwargs)
+        with patch.object(wifi_live, "wait_connected", meanwhile):
+            result = self.join()
+        self.assertEqual(result["receipt"], "selected Wi-Fi network connected; wpa_supplicant keeps it until it restarts, "
+                                            "as saving could open its file of keys to other accounts")
+        self.assertNotIn("SAVE_CONFIG", self.service.changes())
+        self.assertEqual((stat.S_IMODE(os.stat(self.service.config).st_mode), self.service.names(self.service.file)), (0o600, ["Home", "Work"]))
+        self.assertFalse(self.record(result["undo"])[0].get("kept"))
+        self.assertEqual(self.ask("restore", result["undo"])["receipt"], "previous Wi-Fi network is active; the joined network was removed")
+
+    def test_a_file_changed_outside_is_not_read_again_for_a_save_that_will_not_happen(self):
+        self.closed()
+        self.open()
+        self.service.edit(lambda: self.service.known(b"Guest", GUEST))
+        self.assertIn("until it restarts", self.join()["receipt"])
+        self.assertNotIn("RECONFIGURE", self.service.changes())
+
+    def test_a_service_that_writes_closed_files_saves_as_before(self):
+        self.closed(umask=0o077)
+        self.open()
+        self.assertEqual(self.join()["receipt"], wifi_live.KEPT)
+        self.assertEqual(self.service.names(self.service.file), ["Home", "Work", "Cafe"])
+
+
+class Opens(unittest.TestCase):
+    """wifi_live.opens: whether the service's own write would let more accounts read its file."""
+    def opens(self, mode, umask, folder, pids=(4242,), found=1, acl=None, left=None, group=None, owned=None):
+        """GROUP: the service's own group, the file's unless given. OWNED: another group the file is given."""
+        with tempfile.TemporaryDirectory() as base:
+            home = Path(base) / "wpa"
+            home.mkdir()
+            path = home / "station.conf"
+            path.write_text("")
+            os.chmod(path, mode)
+            if owned is not None:
+                os.chown(path, -1, owned)
+            if group is None:
+                group = path.stat().st_gid
+            if left == "link":
+                (home / "station.conf.tmp").symlink_to(path)
+            elif left is not None:
+                (home / "station.conf.tmp").write_text("")
+                os.chmod(home / "station.conf.tmp", left)
+            os.chmod(home, folder)
+            files = {str(path) + (str(n) if n else ""): list(pids) for n in range(found)}
+            masks = umask if isinstance(umask, dict) else dict.fromkeys(pids, umask)
+            try:
+                with patch.object(wifi_live, "services", lambda device: files), patch.object(wifi_live, "umask_of", masks.get), \
+                        patch.object(wifi_live, "group_of", lambda pid: group), patch.object(wifi_live, "default_acl", lambda folder: acl):
+                    return wifi_live.opens(SimpleNamespace(device="wlan0"))
+            finally:
+                os.chmod(home, 0o700)
+
+    @staticmethod
+    def acl(*entries, version=2):
+        """A default ACL as the kernel keeps it, from (tag, bits) entries: 1 owner, 4 group, 0x10 mask, 0x20 others."""
+        return struct.pack("<I", version) + b"".join(struct.pack("<HHI", tag, bits, 0xFFFFFFFF) for tag, bits in entries)
+
+    def test_a_save_opens_a_file_when_it_adds_read_for_an_account_that_can_reach_it(self):
+        for mode, umask, folder, expected, why in (
+                (0o600, 0o022, 0o755, True, "every account would read a file only root reads"),
+                (0o640, 0o022, 0o755, True, "the others would read a file root and its group read"),
+                (0o600, 0o027, 0o750, True, "the group would read it, and enters the folder"),
+                (0o600, 0o022, 0o750, True, "an account of the folder's group reads what the others may"),
+                (0o600, None, 0o755, True, "a umask the kernel does not tell is a service's usual 022"),
+                (0o600, 0o022, 0o700, False, "no account but its owner enters the folder"),
+                (0o644, 0o022, 0o755, False, "every account reads it already"),
+                (0o640, 0o027, 0o755, False, "its group reads it already, and no one else would"),
+                (0o600, 0o077, 0o755, False, "the service writes files only root reads"),
+                (0o600, 0o177, 0o755, False, "a tighter umask still")):
+            with self.subTest(why, mode=oct(mode), umask=umask, folder=oct(folder)):
+                self.assertEqual(self.opens(mode, umask, folder), expected)
+
+    def test_a_save_opens_a_file_its_group_reads_when_the_new_one_goes_to_another_group(self):
+        # The mode alone would call these closed: the file's group reads it now and would after. Which group is the point.
+        mine = Path(tempfile.gettempdir()).stat().st_gid
+        another = mine + 1   # the service's group is only read, never used
+        self.assertFalse(self.opens(0o640, 0o027, 0o755), "the service's group is the file's")
+        self.assertTrue(self.opens(0o640, 0o027, 0o755, group=another), "the service's group is another: it would read the keys")
+        self.assertTrue(self.opens(0o640, 0o027, 0o755, group=-1), "a group the kernel does not tell")
+        self.assertFalse(self.opens(0o640, 0o077, 0o755, group=another), "no group reads the new file: whose it is shows nothing")
+        self.assertFalse(self.opens(0o644, 0o022, 0o755, group=another), "every account reads it already: no group gains a thing")
+        self.assertFalse(self.opens(0o640, 0o022, 0o755, acl=wifi_live.OWNER_ONLY, group=another), "nor under the ACL spark-shell on sets")
+        # a folder that hands its group down (setgid) decides in place of the service's group
+        self.assertFalse(self.opens(0o640, 0o027, 0o2755, group=another), "the folder's group is the file's")
+        others = [g for g in os.getgroups() if g != Path(tempfile.gettempdir()).stat().st_gid] if os.getuid() else [54321]
+        if others:
+            with tempfile.TemporaryDirectory() as probe:   # the group a file made here gets, which the folder below hands down
+                handed = Path(probe).stat().st_gid
+            given = next((g for g in others if g != handed), None)
+            if given is not None:
+                self.assertTrue(self.opens(0o640, 0o027, 0o2755, owned=given, group=given),
+                                "the folder hands down its own group, which is not the one that reads the file now")
+        # a file left where the service writes keeps its own group
+        self.assertFalse(self.opens(0o640, 0o027, 0o755, left=0o640, group=another), "one left there, of the file's group")
+
+    def test_a_folders_default_acl_decides_a_new_files_mode_in_place_of_the_umask(self):
+        # spark-shell on sets one on the service's folder, so the file stays closed whatever the service's umask
+        self.assertEqual(wifi_live.OWNER_ONLY, self.acl((1, 7), (4, 0), (0x20, 0)))
+        for acl, umask, expected, why in (
+                (wifi_live.OWNER_ONLY, 0o022, False, "a new file is its owner's alone under a stock service's umask"),
+                (wifi_live.OWNER_ONLY, 0o000, False, "and under no umask at all"),
+                (self.acl((1, 7), (4, 5), (0x20, 5)), 0o077, True, "an ACL that opens new files does, though the umask is tight"),
+                (self.acl((1, 7), (4, 0), (0x20, 4)), 0o077, True, "read for the others"),
+                (self.acl((1, 7), (4, 4), (0x20, 0)), 0o077, True, "read for the group"),
+                (self.acl((1, 7), (4, 0), (0x10, 4), (0x20, 0)), 0o077, True, "a mask: the most a named account gets"),
+                (self.acl((1, 7), (2, 6), (4, 0), (0x10, 0), (0x20, 0)), 0o022, False, "a mask that gives no one anything"),
+                (self.acl((1, 7), (4, 0), (0x20, 0), version=3), 0o077, True, "an ACL in a form not known here"),
+                (self.acl((1, 7), (4, 0)), 0o077, True, "one without an entry for the others"),
+                (b"\x02\x00\x00\x00\x01\x00\x07", 0o077, True, "a cut one"),
+                (b"", 0o077, True, "one that could not be read")):
+            with self.subTest(why):
+                self.assertEqual(self.opens(0o600, umask, 0o755, acl=acl), expected)
+        # An account or a group the ACL names would read the new file: the mode alone shows the same group bits as now.
+        for acl, expected, why in (
+                (self.acl((1, 6), (2, 4), (4, 0), (0x10, 4), (0x20, 0)), True, "an account it names reads"),
+                (self.acl((1, 6), (4, 0), (8, 4), (0x10, 4), (0x20, 0)), True, "a group it names reads"),
+                (self.acl((1, 6), (2, 2), (4, 4), (0x10, 6), (0x20, 0)), False, "one named only to write reads nothing"),
+                (self.acl((1, 6), (2, 4), (4, 4), (0x10, 2), (0x20, 0)), False, "a mask that takes its read away")):
+            with self.subTest(why):
+                self.assertEqual(self.opens(0o640, 0o077, 0o755, acl=acl), expected)
+
+    @unittest.skipUnless(hasattr(os, "setxattr"), "default ACLs as Linux keeps them")
+    def test_the_kernel_makes_a_file_its_owners_alone_under_the_acl_spark_shell_sets(self):
+        with tempfile.TemporaryDirectory() as base:
+            try:
+                os.setxattr(base, wifi_live.ACL, wifi_live.OWNER_ONLY, os.XATTR_CREATE)
+            except OSError as exc:
+                self.skipTest("this filesystem takes no ACL: %s" % exc)
+            self.assertEqual(wifi_live.default_acl(base), wifi_live.OWNER_ONLY, "the kernel keeps it as it was set")
+            before = os.umask(0o022)
+            try:
+                fd = os.open(os.path.join(base, "made"), os.O_WRONLY | os.O_CREAT, 0o666)   # as fopen(NAME, "w") asks
+                os.close(fd)
+            finally:
+                os.umask(before)
+            self.assertEqual(stat.S_IMODE(os.stat(os.path.join(base, "made")).st_mode), 0o600)
+            self.assertEqual(wifi_live.made(base, 0o022), 0o600)
+            os.removexattr(base, wifi_live.ACL)
+            self.assertIsNone(wifi_live.default_acl(base))
+            self.assertEqual(wifi_live.made(base, 0o022), 0o644)
+
+    def test_a_file_left_where_the_service_writes_its_new_one_keeps_the_mode_it_has(self):
+        # the service opens NAME.tmp for writing and moves it onto the file: an open one left there (a save that
+        # died, an admin's copy) would become the file, whatever the umask or the folder's ACL
+        self.assertTrue(self.opens(0o600, 0o077, 0o755, left=0o644))
+        self.assertTrue(self.opens(0o600, 0o022, 0o755, left=0o644, acl=wifi_live.OWNER_ONLY))
+        self.assertFalse(self.opens(0o600, 0o022, 0o755, left=0o600))
+        self.assertTrue(self.opens(0o600, 0o077, 0o755, left="link"), "a link there is written through: not known")
+
+    def test_a_linked_file_is_not_known_to_stay_closed(self):
+        # the service's new file takes the link's place. Keys every account could read, in a folder none of them
+        # enters, read as closed: the save put them in the link's folder, where every account does
+        with tempfile.TemporaryDirectory() as base:
+            closed, home = Path(base) / "closed", Path(base) / "wpa"
+            closed.mkdir()
+            home.mkdir()
+            (closed / "station.conf").write_text("")
+            os.chmod(closed / "station.conf", 0o644)
+            os.chmod(closed, 0o700)
+            os.chmod(home, 0o755)
+            link = home / "station.conf"
+            link.symlink_to(closed / "station.conf")
+            with patch.object(wifi_live, "services", lambda device: {str(link): [1]}), patch.object(wifi_live, "umask_of", lambda pid: 0o022), \
+                    patch.object(wifi_live, "group_of", lambda pid: os.getgid()), patch.object(wifi_live, "default_acl", lambda folder: None):
+                self.assertEqual(wifi_live.standing(wifi_live.services(None)), ("unknown", str(link)))
+                self.assertTrue(wifi_live.opens(SimpleNamespace(device="wlan0")))
+                os.chmod(home, 0o700)
+                self.assertEqual(wifi_live.standing(wifi_live.services(None))[0], "closed", "a link in a folder no one else enters")
+
+    def test_a_file_left_there_by_another_account_would_be_the_new_file_and_its_own(self):
+        # the service writes into the NAME.tmp that is there, and that one becomes the file: its owner's, keys and all
+        real = os.lstat
+        def another(path, *args, **kwargs):
+            got = real(path, *args, **kwargs)
+            if not str(path).endswith(".tmp"):
+                return got
+            return os.stat_result((got.st_mode, got.st_ino, got.st_dev, got.st_nlink, got.st_uid + 1, got.st_gid, got.st_size,
+                                   got.st_atime, got.st_mtime, got.st_ctime))
+        self.assertFalse(self.opens(0o600, 0o077, 0o755, left=0o600))
+        with patch.object(os, "lstat", another):
+            self.assertTrue(self.opens(0o600, 0o077, 0o755, left=0o600))
+
+    def test_a_filesystem_that_keeps_no_acls_has_none_to_set(self):
+        import errno
+        def told(code):
+            def getxattr(path, name):
+                raise OSError(code, os.strerror(code))
+            return getxattr
+        with tempfile.TemporaryDirectory() as base:
+            with patch.object(os, "getxattr", told(errno.ENOTSUP), create=True):
+                self.assertEqual((wifi_live.takes_acl(base), wifi_live.default_acl(base)), (False, None))
+            with patch.object(os, "getxattr", told(errno.ENODATA), create=True):
+                self.assertEqual((wifi_live.takes_acl(base), wifi_live.default_acl(base)), (True, None))
+
+    def test_the_loosest_of_the_services_that_write_the_file_decides(self):
+        self.assertTrue(self.opens(0o600, {1: 0o077, 2: 0o022}, 0o755, pids=(1, 2)))
+        self.assertFalse(self.opens(0o600, {1: 0o077, 2: 0o077}, 0o755, pids=(1, 2)))
+
+    def test_a_file_that_is_not_known_is_not_known_to_stay_closed(self):
+        self.assertTrue(self.opens(0o644, 0o077, 0o755, found=0), "no running service names a file")
+        self.assertTrue(self.opens(0o644, 0o077, 0o755, found=2), "two files for one interface")
+        with patch.object(wifi_live, "services", lambda device: {"/nonexistent/folder/station.conf": [1]}):
+            self.assertTrue(wifi_live.opens(SimpleNamespace(device="wlan0")), "a file that cannot be looked at")
+
+
+def made_group():
+    """The group a file made in the temp folder is given: a stand-in service's own, unless a test says another."""
+    with tempfile.NamedTemporaryFile() as probe:
+        return os.fstat(probe.fileno()).st_gid
+
+
+class Service(unittest.TestCase):
+    """wifi_live.services: the file a running wpa_supplicant reads for an interface, by its command line."""
+    def running(self, *commands):
+        """A process table of COMMANDS, each (name, words, umask[, group[, uids]]) -> its folder.
+
+        UMASK None: a kernel that tells no umask. UIDS: the four user ids as the kernel writes them (root's, unless
+        given), None for a process the kernel tells nothing of.
+        """
+        base = tempfile.TemporaryDirectory()
+        self.addCleanup(base.cleanup)
+        for pid, (name, words, umask, *more) in enumerate(commands, 100):
+            entry = Path(base.name) / str(pid)
+            entry.mkdir()
+            (entry / "comm").write_text(name + "\n")
+            (entry / "cmdline").write_bytes(b"".join(w.encode() + b"\0" for w in [name, *words.split()]))
+            uids = more[1] if len(more) > 1 else "0\t0\t0\t0"
+            if uids is not None:
+                # as the kernel writes it: the real, effective, saved and filesystem ids, the last group being a new file's
+                (entry / "status").write_text("Name:\t%s\n%sState:\tS (sleeping)\nUid:\t%s\nGid:\t7\t8\t9\t%d\n"
+                                              % (name, "" if umask is None else "Umask:\t%04o\n" % umask, uids, more[0] if more else made_group()))
+        (Path(base.name) / "self").mkdir()
+        (Path(base.name) / "uptime").write_text("1 1\n")
+        stub = patch.object(wifi_live, "PROC", base.name)
+        stub.start()
+        self.addCleanup(stub.stop)
+
+    def test_the_file_is_read_from_the_command_line_as_the_service_reads_it(self):
+        for words, device, expected in (
+                ("-M -c /etc/wpa_supplicant/wpa_supplicant.conf", "wlp3s0", {"/etc/wpa_supplicant/wpa_supplicant.conf": [100]}),
+                ("-B -i wlan0 -c /etc/a.conf", "wlan0", {"/etc/a.conf": [100]}),
+                ("-B -i wlan0 -c /etc/a.conf", "wlan1", {}),
+                ("-c/etc/wpa_supplicant/wpa_supplicant-wlan0.conf -iwlan0", "wlan0", {"/etc/wpa_supplicant/wpa_supplicant-wlan0.conf": [100]}),
+                ("-Bc /etc/a.conf -i wlan0", "wlan0", {"/etc/a.conf": [100]}),
+                ("-u -s -O /run/wpa_supplicant", "wlan0", {}),
+                ("-i wlan0 -c relative.conf", "wlan0", {}),
+                ("-i wlan0 -D nl80211,wext -c /etc/a.conf -N -i wlan1 -c /etc/b.conf", "wlan1", {"/etc/b.conf": [100]}),
+                ("-i wlan0 -D nl80211,wext -c /etc/a.conf -N -i wlan1 -c /etc/b.conf", "wlan0", {"/etc/a.conf": [100]}),
+                ("-i wlan0 -c /etc/a.conf -c /etc/b.conf", "wlan0", {})):
+            with self.subTest(words=words, device=device):
+                self.running(("wpa_supplicant", words, 0o022))
+                self.assertEqual(wifi_live.services(device), expected)
+                self.assertEqual(wifi_live.config_file(device), next(iter(expected), None))
+
+    def test_only_a_running_wpa_supplicant_counts_and_two_files_are_no_answer(self):
+        self.running(("sh", "-c /etc/a.conf", 0o022), ("wpa_supplicant", "-i wlan0 -c /etc/a.conf", 0o022),
+                     ("wpa_supplicant", "-i wlan0 -c /etc/a.conf", 0o077), ("wpa_supplicant", "-i wlan0 -c /etc/b.conf", None))
+        self.assertEqual({name: sorted(pids) for name, pids in wifi_live.services("wlan0").items()},
+                         {"/etc/a.conf": [101, 102], "/etc/b.conf": [103]})
+        self.assertIsNone(wifi_live.config_file("wlan0"))
+        self.assertEqual([wifi_live.umask_of(pid) for pid in (100, 101, 102, 103, 999)], [0o022, 0o022, 0o077, None, None])
+
+    def test_a_process_name_that_is_not_text_ends_no_look(self):
+        # any account names its process, and not in UTF-8 if it likes: the look ended there. check had no wifi row,
+        # on did nothing, and every join and forget failed with "the native network state could not be confirmed"
+        self.running(("wpa_supplicant", "-i wlan0 -c /etc/a.conf", 0o022))
+        odd = Path(wifi_live.PROC, "50")
+        odd.mkdir()
+        (odd / "comm").write_bytes(b"\xff\xfe caf\xe9\n")
+        (odd / "cmdline").write_bytes(b"\xff\0-c\0/etc/b.conf\0")
+        (odd / "status").write_bytes(b"Name:\t\xff\xfe caf\xe9\nUid:\t1000\t1000\t1000\t1000\n")
+        self.assertEqual(wifi_live.services("wlan0"), {"/etc/a.conf": [100]})
+        said = subprocess.run([sys.executable, "-B", str(REPO / "lib/wifi_live.py"), "keys", wifi_live.PROC, "/etc/wpa_supplicant"],
+                              capture_output=True, text=True)
+        self.assertEqual((said.returncode, said.stderr), (0, ""), said.stdout)
+
+    def test_only_roots_own_process_is_the_service(self):
+        # a process is any account's to name wpa_supplicant and to give a file. Beside the real service it made the
+        # file unknown, so no join was saved; alone, its file was the one judged, and named in check's sudo remedy
+        mine = ("wpa_supplicant", "-i wlan0 -c /etc/a.conf", 0o022)
+        for uids, whose in (("1000\t1000\t1000\t1000", "another account's"),
+                            ("1000\t0\t0\t0", "another account's, in a program that runs as root"),
+                            ("0\t0\t0\t1000", "one that makes files as another account"),
+                            (None, "one the kernel tells nothing of")):
+            with self.subTest(whose):
+                theirs = ("wpa_supplicant", "-i wlan0 -c /srv/another/b.conf", 0o022, made_group(), uids)
+                self.running(mine, theirs)
+                self.assertEqual((wifi_live.services("wlan0"), wifi_live.config_file("wlan0")), ({"/etc/a.conf": [100]}, "/etc/a.conf"))
+                self.running(theirs)
+                self.assertEqual((wifi_live.services("wlan0"), wifi_live.keys(wifi_live.PROC, "/etc/wpa_supplicant")), ({}, None))
+
+    def test_no_process_table_is_no_service(self):
+        with patch.object(wifi_live, "PROC", "/nonexistent/proc"):
+            self.assertEqual((wifi_live.services("wlan0"), wifi_live.umask_of(1), wifi_live.group_of(1)), ({}, None, None))
+
+    def test_on_and_check_are_told_what_a_save_would_do_to_the_file_of_keys(self):
+        # spark-shell on gives the service's own folder a default ACL where a save would open the file, and only there
+        base = tempfile.TemporaryDirectory()
+        self.addCleanup(base.cleanup)
+        own, elsewhere = Path(base.name).resolve() / "wpa_supplicant", Path(base.name).resolve() / "etc"
+        for folder in (own, elsewhere):
+            folder.mkdir()
+            (folder / "station.conf").write_text("")
+            (folder / "station.conf").chmod(0o600)
+        closable = "closable" if hasattr(os, "setxattr") else "open"
+        def keys(words, umask=0o022, acl=None, extra=(), group=()):
+            self.running(("wpa_supplicant", words, umask, *group), *extra)
+            with patch.object(wifi_live, "default_acl", lambda folder: acl):
+                return wifi_live.keys(wifi_live.PROC, str(own))
+        mine = "-M -c %s/station.conf" % own
+        for words, umask, acl, expected, why in (
+                (mine, 0o022, None, closable, "a stock service would open the file: its folder can be given the ACL"),
+                (mine, 0o022, wifi_live.OWNER_ONLY, "ours", "the folder has the ACL on set"),
+                (mine, 0o077, None, "closed", "the service's own umask keeps it closed"),
+                (mine, 0o077, wifi_live.OWNER_ONLY, "ours", "both"),
+                (mine, 0o022, Opens.acl((1, 7), (4, 5), (0x20, 5)), "open", "the folder has an ACL of its admin's, which is left"),
+                (mine, 0o022, Opens.acl((1, 7), (4, 0), (0x10, 0), (0x20, 0)), "closed", "an ACL of its admin's that closes new files"),
+                ("-i wlan0 -c %s/station.conf" % elsewhere, 0o022, None, "open", "a file outside the service's own folder: no folder to change"),
+                ("-u -s", 0o022, None, None, "a service that reads no file (NetworkManager's) is not asked about")):
+            with self.subTest(why):
+                self.assertEqual(keys(words, umask, acl), expected)
+        self.assertEqual(keys(mine, extra=(("wpa_supplicant", "-i wlan1 -c %s/other.conf" % own, 0o022),)), "unknown", "two files")
+        # a file every account reads already, as a save by wpa_cli or by v0.178 left one: said, with the file, whatever the ACL
+        (own / "station.conf").chmod(0o644)
+        self.assertEqual([keys(mine), keys(mine, acl=wifi_live.OWNER_ONLY), keys(mine, umask=0o077)], ["exposed\t%s/station.conf" % own] * 3)
+        (own / "station.conf").chmod(0o640)
+        self.assertEqual(keys(mine, umask=0o027), "closed", "read by its group alone is as its admin set it")
+        self.assertEqual((wifi_live.umask_of(100), wifi_live.group_of(100)), (0o027, made_group()), "as the kernel tells them")
+        self.assertEqual(keys(mine, umask=0o027, group=(made_group() + 1,)), closable, "a service of another group would hand it the keys")
+        (own / "station.conf").chmod(0o600)
+        # a NAME.tmp left open where the service writes its new file would be the file: said, with that file, as no ACL
+        # changes what it is. on set the ACL there and said saved, and nothing was
+        (own / "station.conf.tmp").write_text("")
+        (own / "station.conf.tmp").chmod(0o644)
+        self.assertEqual([keys(mine), keys(mine, acl=wifi_live.OWNER_ONLY), keys(mine, umask=0o077)], ["exposed\t%s/station.conf.tmp" % own] * 3)
+        (own / "station.conf.tmp").chmod(0o600)
+        self.assertEqual(keys(mine), "closed", "one left closed stays closed")
+        (own / "station.conf.tmp").unlink()
+        # a name that cannot stand in a command a person copies is not printed in one
+        spaced = own / "my station.conf"
+        spaced.write_text("")
+        spaced.chmod(0o644)
+        self.running(("wpa_supplicant", "-i wlan0", 0o022))
+        Path(wifi_live.PROC, "100/cmdline").write_bytes(b"wpa_supplicant\0-i\0wlan0\0-c\0" + str(spaced).encode() + b"\0")
+        self.assertEqual((wifi_live.keys(wifi_live.PROC, str(own)), wifi_live.shown("/etc/a b"), wifi_live.shown("/etc/a;b"), wifi_live.shown("/etc/wpa_supplicant/a-b_c.conf")),
+                         ("exposed\t", "", "", "/etc/wpa_supplicant/a-b_c.conf"))
+        # a folder whose filesystem keeps no ACLs has none to set: on asked for root at every run, and failed
+        if hasattr(os, "setxattr"):
+            with patch.object(wifi_live, "takes_acl", lambda folder: False):
+                self.assertEqual(keys(mine), "noacl")
+        # the radio's own service is the one asked about, as a session on it asks: two radios, two files
+        two = (("wpa_supplicant", "-i wlan1 -c %s/other.conf" % own, 0o022),)
+        with patch.object(wifi_live, "takes_changes", lambda device: None):
+            self.running(("wpa_supplicant", "-i wlan0 -c %s/station.conf" % own, 0o077), *two)
+            self.assertEqual((wifi_live.keys(wifi_live.PROC, str(own)), wifi_live.keys(wifi_live.PROC, str(own), "wlan0")), ("unknown", "closed"))
+        # a service that writes no file at all (update_config) keeps nothing: not called saved, and given no ACL
+        for umask, acl, takes, expected in ((0o077, None, False, "fixed"), (0o022, wifi_live.OWNER_ONLY, False, "fixed"),
+                                            (0o022, None, False, "fixed" if hasattr(os, "setxattr") else "open"),
+                                            (0o077, None, True, "closed"), (0o077, None, None, "closed")):
+            with patch.object(wifi_live, "takes_changes", lambda device: takes), patch.object(wifi_live, "default_acl", lambda folder: acl):
+                self.running(("wpa_supplicant", mine, umask))
+                self.assertEqual(wifi_live.keys(wifi_live.PROC, str(own), "wlan0"), expected, (umask, acl, takes))
+        self.running(("sh", "-c true", 0o022))
+        self.assertIsNone(wifi_live.keys(wifi_live.PROC, str(own)))
+        # the words spark-shell reads
+        self.running(("wpa_supplicant", mine, 0o077))
+        said = subprocess.run([sys.executable, "-B", str(REPO / "lib/wifi_live.py"), "keys", wifi_live.PROC, str(own)], capture_output=True, text=True)
+        self.assertEqual((said.returncode, said.stdout, said.stderr), (0, "closed\n", ""))
+        said = subprocess.run([sys.executable, "-B", str(REPO / "lib/wifi_live.py"), "keys", wifi_live.PROC, str(own), "wlan1"], capture_output=True, text=True)
+        self.assertEqual((said.returncode, said.stdout, said.stderr), (0, "closed\n", ""), "a service named for no radio runs any")
+        said = subprocess.run([sys.executable, "-B", str(REPO / "lib/wifi_live.py"), "acl", str(own)], capture_output=True, text=True)
+        self.assertEqual((said.returncode, said.stdout, said.stderr), (0, "none\n", ""))
+
+
+class KeysFolder(unittest.TestCase):
+    """spark-shell on, off and check: the default ACL on wpa_supplicant's own folder (src/devices.sh)."""
+    SCRIPT = r"""set -eu
+T=$1; ROOT=$T/root; OS=$4; TMP=$T/tmp; STATE_DIR=$T/state; CONFIG_DIR=$T/config; REPO=$2; TAB=$(printf '\t'); BAR_SYS=$T/sys
+MODE=$5; acting=0; todo=0; fails=0
+mkdir_private() { [ -d "$1" ] || (umask 077 && mkdir -p "$1"); }
+row() { printf 'row %s %s: %s\n' "$1" "$2" "${3:-}"; }
+ok() { printf 'ok %s: %s\n' "$1" "$2"; }
+need() { [ "$MODE" != dry ] || { printf 'would %s: %s\n' "$1" "$2"; return 1; }; }
+seat_root() { printf 'asked %s\n' "$1"; }
+root_do() { printf '%s\n' "$1" >> "$T/root.log"; "$@"; }
+chk() { printf 'chk %s %s: %s%s\n' "$1" "$2" "$3" "${4:+ -- $4}"; }
+bar_wireless() { cat "$T/radio" 2>/dev/null || :; }   # this machine's radios, as src/bar.sh lists them
+python3() {   # the real one, but a look a test answers itself ($T/says-keys, $T/says-acl), and none at all ($T/no-python)
+    case ${3:-} in keys|acl)
+        [ ! -e "$T/no-python" ] || return 127
+        [ ! -e "$T/says-$3" ] || { cat "$T/says-$3"; return 0; } ;;
+    esac
+    command python3 "$@"
+}
+. "$REPO/src/devices.sh"
+"$3"
+"""
+    LINUX = hasattr(os, "setxattr")   # default ACLs as Linux keeps them: elsewhere no folder is called closable
+    SET = LINUX   # and this filesystem takes one
+
+    def setUp(self):
+        base = tempfile.TemporaryDirectory()
+        self.addCleanup(base.cleanup)
+        self.base = Path(base.name).resolve()
+        self.folder = self.base / "root/etc/wpa_supplicant"
+        for folder in (self.folder, self.base / "root/proc", self.base / "tmp", self.base / "state"):
+            folder.mkdir(parents=True)
+        self.file = self.folder / "wpa_supplicant.conf"
+        self.file.write_text("")
+        self.file.chmod(0o600)
+        self.folder.chmod(0o755)
+        if self.SET:
+            try:
+                os.setxattr(self.base / "tmp", wifi_live.ACL, wifi_live.OWNER_ONLY)
+            except OSError:
+                self.SET = False   # this filesystem takes no ACL
+
+    def service(self, words=None, umask=0o022):
+        entry = self.base / "root/proc/100"
+        entry.mkdir(exist_ok=True)
+        (entry / "comm").write_text("wpa_supplicant\n")
+        (entry / "cmdline").write_bytes(b"".join(w.encode() + b"\0" for w in ["wpa_supplicant", *(words or "-M -c %s" % self.file).split()]))
+        (entry / "status").write_text("Name:\twpa_supplicant\nUmask:\t%04o\nUid:\t0\t0\t0\t0\nGid:\t0\t0\t0\t%d\n" % (umask, made_group()))
+
+    def says(self, look, word=None):
+        """A look the test answers itself (keys, acl), or the real one again with no word."""
+        (self.base / ("says-" + look)).unlink(missing_ok=True)
+        if word is not None:
+            (self.base / ("says-" + look)).write_text(word + "\n")
+
+    def step(self, name, system="Linux", mode="apply"):
+        got = subprocess.run(["sh", "-c", self.SCRIPT, "keys", str(self.base), str(REPO), name, system, mode],
+                             capture_output=True, text=True, timeout=30)
+        self.assertEqual((got.returncode, got.stderr), (0, ""), got.stdout)
+        return got.stdout.splitlines()
+
+    def asked_root(self):
+        log = self.base / "root.log"
+        return log.read_text().split() if log.exists() else []
+
+    def made(self):
+        """The mode of a file made in the folder as the service makes its new one: under a umask of 022, asking for 0666."""
+        before = os.umask(0o022)
+        try:
+            os.close(os.open(self.folder / "made.tmp", os.O_WRONLY | os.O_CREAT, 0o666))
+        finally:
+            os.umask(before)
+        mode = stat.S_IMODE((self.folder / "made.tmp").stat().st_mode)
+        (self.folder / "made.tmp").unlink()
+        return mode
+
+    def test_on_sets_the_acl_where_a_save_would_open_the_keys_and_off_takes_it_back(self):
+        # A stock wpa_supplicant (umask 022) and a file its admin closed: without this a joined network lasts
+        # until the service restarts, as the save that would keep it would also show every account its key.
+        self.service()
+        self.assertEqual(self.step("wifi_keys_check"), [
+            "chk wifi warn: a Wi-Fi network you join lasts until wpa_supplicant restarts: saving it %s open the file of keys "
+            "to other accounts -- %s" % (("would", "spark-shell on desktop") if self.LINUX else
+                                         ("could", "keep its one file in /etc/wpa_supplicant, then spark-shell on desktop"))])
+        self.assertEqual(self.step("wifi_keys_apply", mode="dry")[0].split(":")[0] if self.LINUX else "would wifi", "would wifi")
+        self.assertEqual((self.asked_root(), self.made()), ([], 0o644), "a dry run changes nothing")
+        if not self.LINUX:
+            self.assertEqual((self.step("wifi_keys_apply"), self.asked_root()), ([], []), "nothing to set here: nothing asked")
+            return
+        if not self.SET:
+            # a filesystem that takes no ACL: said, with what it means, and no record of a thing not done
+            self.assertEqual(self.step("wifi_keys_apply"), ["asked on", "row todo wifi: /etc/wpa_supplicant takes no default ACL here: "
+                                                            "a Wi-Fi network you join lasts until wpa_supplicant restarts"])
+            self.assertFalse((self.base / "state/wifi.keys").exists())
+            return
+        said = self.step("wifi_keys_apply")
+        self.assertEqual(said, ["asked on", "ok wifi: a Wi-Fi network you join is saved, its key closed to other accounts (/etc/wpa_supplicant)"])
+        self.assertEqual(self.asked_root(), ["python3"], "set as root, and by nothing else")
+        self.assertEqual(wifi_live.default_acl(self.folder), wifi_live.OWNER_ONLY, "the shell sets the ACL the save rule knows as ours")
+        self.assertEqual((self.made(), stat.S_IMODE(self.folder.stat().st_mode), stat.S_IMODE(self.file.stat().st_mode)),
+                         (0o600, 0o755, 0o600), "a new file is root's alone; the folder and the file are as they were")
+        self.assertTrue((self.base / "state/wifi.keys").exists())
+        with patch.object(wifi_live, "PROC", str(self.base / "root/proc")):
+            self.assertEqual(wifi_live.standing(wifi_live.services(None))[0], "closed", "the save is made from here on")
+        # again: said, with no root asked; check agrees
+        self.assertEqual(self.step("wifi_keys_apply"), ["ok wifi: a Wi-Fi network you join is saved, its key closed to other accounts (/etc/wpa_supplicant)"])
+        self.assertEqual(self.asked_root(), ["python3"])
+        self.assertEqual(self.step("wifi_keys_check"), ["chk wifi ok: a Wi-Fi network you join is saved, its key closed to other accounts"])
+        # off: by the record, the ACL goes and a new file takes its maker's umask again
+        self.assertEqual(self.step("wifi_keys_off", mode="dry")[0].split(":")[0], "would wifi")
+        self.assertEqual(self.step("wifi_keys_off"), ["asked off", "row ok wifi: files made in /etc/wpa_supplicant take their maker's umask again"])
+        self.assertEqual((wifi_live.default_acl(self.folder), self.made(), (self.base / "state/wifi.keys").exists()), (None, 0o644, False))
+        self.assertEqual(self.step("wifi_keys_off"), [], "nothing recorded: nothing done")
+
+    def test_an_acl_that_is_not_the_one_on_set_is_its_admins(self):
+        if not self.SET:
+            self.skipTest("default ACLs as Linux keeps them")
+        self.service()
+        mine = Opens.acl((1, 7), (4, 5), (0x20, 5))
+        os.setxattr(self.folder, wifi_live.ACL, mine)
+        self.assertEqual((self.step("wifi_keys_apply"), self.asked_root()), ([], []), "a folder with an ACL of its own is left")
+        self.assertEqual(wifi_live.default_acl(self.folder), mine)
+        # set by on, then changed by the admin: off drops its record and leaves the ACL
+        os.removexattr(self.folder, wifi_live.ACL)
+        self.step("wifi_keys_apply")
+        os.setxattr(self.folder, wifi_live.ACL, mine)
+        self.assertEqual(self.step("wifi_keys_off"), [])
+        self.assertEqual((wifi_live.default_acl(self.folder), (self.base / "state/wifi.keys").exists()), (mine, False))
+
+    def test_off_takes_back_only_the_acl_it_looks_at_and_drops_no_record_it_could_not_check(self):
+        if not self.SET:
+            self.skipTest("default ACLs as Linux keeps them")
+        self.service()
+        self.step("wifi_keys_apply")
+        record, mine = self.base / "state/wifi.keys", Opens.acl((1, 7), (4, 5), (0x20, 5))
+        # no look (python3 gone from this login): that read as "not ours", and the record went, the ACL left for good
+        (self.base / "no-python").write_text("")
+        self.assertEqual((self.step("wifi_keys_off"), record.exists(), wifi_live.default_acl(self.folder)), ([], True, wifi_live.OWNER_ONLY))
+        (self.base / "no-python").unlink()
+        # the ACL its admin set between the look and the password: root took away whatever was there
+        os.setxattr(self.folder, wifi_live.ACL, mine)
+        self.says("acl", "ours")
+        self.assertEqual(self.step("wifi_keys_off"), ["asked off"])
+        self.assertEqual((wifi_live.default_acl(self.folder), record.exists()), (mine, False), "its admin's now: left, and no longer recorded")
+        self.says("acl")
+        # a dry run drops no record either
+        os.removexattr(self.folder, wifi_live.ACL)
+        record.write_text("")
+        self.assertEqual((self.step("wifi_keys_off", mode="dry"), record.exists()), ([], True))
+        self.assertEqual((self.step("wifi_keys_off"), record.exists()), ([], False), "none there: nothing of this code's is left")
+
+    def test_what_on_and_check_say_of_each_state_of_the_keys(self):
+        self.service()
+        self.file.chmod(0o644)
+        (self.base / "radio").write_text("wlan0\n")   # the radio is named to the look, and the real look still answers
+        self.assertEqual(self.step("wifi_keys_check")[0].split(" -- ")[0], "chk wifi warn: every account on this machine can read wpa_supplicant's file of Wi-Fi keys")
+        self.file.chmod(0o600)
+        saved = "a Wi-Fi network you join lasts until wpa_supplicant restarts: "
+        for word, row in (
+                ("fixed", "chk wifi ok: " + saved + "its file takes no changes (update_config)"),
+                ("noacl", "chk wifi warn: " + saved + "saving it would open the file of keys to other accounts, and /etc/wpa_supplicant "
+                          "takes no default ACL -- start wpa_supplicant with umask 077"),
+                ("exposed\t", "chk wifi warn: every account on this machine can read wpa_supplicant's file of Wi-Fi keys -- close it to "
+                              "other accounts (chmod 600, as root), then spark-shell on desktop"),
+                ("exposed\t/etc/wpa_supplicant/wpa_supplicant.conf.tmp", "chk wifi warn: every account on this machine can read wpa_supplicant's file of "
+                 "Wi-Fi keys -- close it (sudo chmod 600 /etc/wpa_supplicant/wpa_supplicant.conf.tmp), then spark-shell on desktop")):
+            with self.subTest(word):
+                self.says("keys", word)
+                self.assertEqual(self.step("wifi_keys_check"), [row])
+                # on: nothing to set for any of them, so no root asked
+                self.assertEqual((self.step("wifi_keys_apply"), self.asked_root()), ([], []))
+        self.says("keys")
+
+    def test_nothing_is_asked_where_the_keys_stay_closed_or_no_folder_is_the_services_own(self):
+        self.service(umask=0o077)
+        self.assertEqual((self.step("wifi_keys_apply"), self.asked_root()), ([], []), "the service's own umask keeps the file closed")
+        self.assertEqual(self.step("wifi_keys_check"), ["chk wifi ok: a Wi-Fi network you join is saved, its key closed to other accounts"])
+        other = self.base / "root/etc/wpa.conf"
+        other.write_text("")
+        other.chmod(0o600)
+        self.service("-i wlan0 -c %s" % other)
+        self.assertEqual((self.step("wifi_keys_apply"), self.asked_root()), ([], []), "a file in /etc itself: that folder is never changed")
+        self.assertEqual(self.step("wifi_keys_check"), [
+            "chk wifi warn: a Wi-Fi network you join lasts until wpa_supplicant restarts: saving it could open the file of keys "
+            "to other accounts -- keep its one file in /etc/wpa_supplicant, then spark-shell on desktop"])
+        self.assertIsNone(wifi_live.default_acl(self.base / "root/etc"))
+        # a file every account reads now: its admin's to close, with the command; on changes nothing
+        self.service()
+        self.file.chmod(0o644)
+        self.assertEqual(self.step("wifi_keys_check"), [
+            "chk wifi warn: every account on this machine can read wpa_supplicant's file of Wi-Fi keys -- close it (sudo chmod 600 %s), "
+            "then spark-shell on desktop" % self.file])
+        self.assertEqual((self.step("wifi_keys_apply"), self.asked_root(), stat.S_IMODE(self.file.stat().st_mode)), ([], [], 0o644))
+        self.file.chmod(0o600)
+        # no wpa_supplicant with a file (NetworkManager's, iwd, none): no row, nothing asked
+        self.service("-u -s")
+        self.assertEqual((self.step("wifi_keys_apply"), self.step("wifi_keys_check"), self.asked_root()), ([], [], []))
+        self.service()
+        self.assertEqual((self.step("wifi_keys_apply", system="Darwin"), self.step("wifi_keys_check", system="Darwin")), ([], []))
 
 
 if __name__ == "__main__":

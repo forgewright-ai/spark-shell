@@ -231,7 +231,10 @@ render_sed() { printf '%s\\n' "$1" > "$TMP/render.sed" && sed -f "$TMP/render.se
 esc() { printf '%s' "$1"; }
 root_try() { root_do mkdir -p "$(dirname "$2")" && cp "$1" "$2" && chmod "${3:-0644}" "$2"; }''')
         self.assertIn('render_sed()', self.fixture.script)
-        self.fixture.script = self.fixture.script.replace('. "$REPO/src/devices.sh"\n', '. "$REPO/src/devices.sh"\n. "$REPO/src/rows.sh"\n. "$REPO/src/firewall.sh"\nSCRUB_JQ=.\n')
+        # console.sh holds the look at a rule in a folder closed to other accounts; the stand-ins below come after it
+        self.fixture.script = self.fixture.script.replace('. "$REPO/src/devices.sh"\n',
+            'CONFIG_DIR=$NETWORK_TMP/config\n. "$REPO/src/console.sh"\n. "$REPO/src/devices.sh"\n. "$REPO/src/rows.sh"\n. "$REPO/src/firewall.sh"\nSCRUB_JQ=.\n')
+        self.assertIn('. "$REPO/src/console.sh"', self.fixture.script)
         self.folder = self.fixture.root / 'usr/libexec/spark-shell/firewall'
         self.files = [self.folder / (name + '.py') for name in ('firewall_root', *root.MODULES)]
         self.files.append(self.fixture.root / 'usr/share/polkit-1/actions/ai.forgewright.spark-shell.firewall.policy')

@@ -64,14 +64,25 @@ provide_thumb_seen() {   # capture BEFORE rendering; a later completion must sti
             && mv -f "$_thumb_seen.writing" "$_thumb_seen"
     fi
 }
+provide_wait() {   # provide_wait SECTION SECONDS -- the watcher's pause before its next look
+    # Wi-Fi's read asks for a scan and never waits on one. While one is under way the pause ends after a second, so the
+    # networks show as the scan ends: a page that waited its whole pause listed them up to five seconds late.
+    if [ "$1" != wifi ] || [ -n "$PROVIDE_POLL" ]; then sleep "$2"; return 0; fi
+    _pw=0
+    while [ "$_pw" -lt "$2" ]; do
+        sleep 1; _pw=$((_pw + 1))
+        _pwf=$TMP/wifi.points; [ -f "$_pwf" ] || _pwf=${TMP%/watch}/wifi.points   # this watcher's last look, or before its first the provider's read
+        ! grep -qs '"kind": *"looking"' "$_pwf" || return 0
+    done
+}
 provide_watch() {   # SECTION PAGE CHECKSUM DELIVERY THUMB_REVISION THUMB_DELIVERY -- before the subscribe answer
     provide_close_authority
     _seen=$TMP/rows.seen${2:+.$2}; _wpage=${2:-}; _last=${3:-}; _delivered=${4:-}
     _thumb_seen=$TMP/thumbs.seen; _thumb_last=${5:-}; _thumb_delivered=${6:-}
     TMP=$TMP/watch${2:+.$2}; mkdir -p "$TMP"
-    _every=$PROVIDE_POLL; [ -n "$_every" ] || case $(panel_cost "$1") in slow|fast) _every=5 ;; *) _every=3 ;; esac   # wi-fi's read asks for a scan and never waits on one, so its results show at the next look
+    _every=$PROVIDE_POLL; [ -n "$_every" ] || case $(panel_cost "$1") in slow|fast) _every=5 ;; *) _every=3 ;; esac
     while :; do
-        sleep "$_every"
+        provide_wait "$1" "$_every"
         ! proc_ended "$READER" || return 0
         _had=''; _delivery=''
         [ ! -f "$_seen" ] || { IFS= read -r _had; IFS= read -r _delivery; } < "$_seen" || :

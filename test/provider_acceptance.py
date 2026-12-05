@@ -26,6 +26,15 @@ PROGRAM = REPO / "spark-shell"
 sys.path.insert(0, str(REPO / "test"))   # explicit fixture imports also work under python -I
 
 
+PAUSE = 'provide_wait "$1" "$_every"'   # the watcher's pause before its next look, as src/mcp.sh writes it
+
+
+def paused(watch, step):
+    """The watcher's loop with STEP in place of its pause, for a test that paces each look itself."""
+    assert watch.count(PAUSE) == 1, "the watcher's pause is not written as these tests replace it"
+    return watch.replace(PAUSE, step)
+
+
 def rpc(number, method, **params):
     return {"jsonrpc": "2.0", "id": number, "method": method, "params": params}
 
@@ -380,7 +389,7 @@ wait $!
                 source = tree / "src/mcp.sh"
                 code = source.read_text()
                 start, end = code.index("provide_watch() {"), code.index("provide_watch_check() {")
-                watch = code[start:end].replace('sleep "$_every"', "thumbnail_poll")
+                watch = paused(code[start:end], "thumbnail_poll")
                 barrier = '''thumbnail_poll() {
     _poll=$((${_poll:-0} + 1)); : > "$HOME/ready.$_poll"
     while [ ! -f "$HOME/go.$_poll" ]; do sleep .01; done
@@ -2176,7 +2185,7 @@ al_write 1
                 source = tree / 'src/mcp.sh'
                 code = source.read_text()
                 start, end = code.index('provide_watch() {'), code.index('provide_watch_check() {')
-                watch = code[start:end].replace('sleep "$_every"', '''
+                watch = paused(code[start:end], '''
         _poll=$((${_poll:-0} + 1)); _prefix=poll; [ "$WATCH_KEY" = 1 ] || _prefix=resubpoll
         fixture_wait "$_prefix.$_poll"
 ''')
@@ -2355,7 +2364,7 @@ al_write 1
                     source = tree / "src/mcp.sh"
                     code = source.read_text()
                     start, end = code.index("provide_watch() {"), code.index("provide_watch_check() {")
-                    watch = code[start:end].replace('sleep "$_every"', 'subscription_poll_wait')
+                    watch = paused(code[start:end], 'subscription_poll_wait')
                     watch = watch.replace("provide_watch() {", "provide_watch() {\n    _poll=0; subscription_poll_wait\n", 1)
                     barrier = '''subscription_poll_wait() {
     _poll=$((_poll + 1)); : > "$HOME/ready.$_poll"

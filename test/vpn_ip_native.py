@@ -15,7 +15,7 @@ def exercise(repo, native, identifiers, private_values):
             path, protocol = row['path'], row['type']
             def selected():
                 return next(item['tool']['arguments']['profile'] for item in client.rows()
-                            if item.get('tool') and identifier in item.get('columns', []))
+                            if item.get('tool') and identifier == item.get('uuid'))
             def apply(tool, values):
                 args = {'profile': selected(), **values}
                 before = native.profile(path)

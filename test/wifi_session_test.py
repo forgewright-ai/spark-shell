@@ -208,5 +208,70 @@ class Operations(unittest.TestCase):
                 session.receive(left, 64)
 
 
+class Stopping(unittest.TestCase):
+    """The provider's stop signal while a request is under way."""
+    SERVER = r"""
+import os, sys, time
+sys.path.insert(0, sys.argv[1])
+import wifi_session
+
+class Lifetime:
+    locator, alive = "c" * 32, True
+    def disconnected(self): self.alive = False
+    def close(self): self.alive = False
+
+class Executor:
+    def __init__(self): self.lifetime = Lifetime()
+    def dispatch(self, value, cancelled):
+        open(sys.argv[2] + "/started", "w").close()
+        while not cancelled():
+            time.sleep(.01)
+        # Cancelled by the stop: may this request still reach the service, to put back what it changed?
+        open(sys.argv[2] + "/ending", "w").write("observed" if self.lifetime.alive else "ended")
+        return {"status": "unconfirmed"}
+
+if sys.argv[3] == "undoing":
+    Executor.undoing = lambda self: None
+wifi_session.serve_native(Executor(), sys.argv[2], os.getppid(), "wifi", observe_events=False)
+"""
+
+    def stopped(self, kind):
+        """A session of KIND stopped in mid request -> (what the request still had, exit status, files left)."""
+        import signal
+        import time
+        base = tempfile.gettempdir()
+        folder = tempfile.mkdtemp(dir=base if len(base.encode()) <= 30 else "/tmp")
+        self.addCleanup(__import__("shutil").rmtree, folder, True)
+        env = {**os.environ, "XDG_RUNTIME_DIR": folder}
+        server = subprocess.Popen([sys.executable, "-I", "-B", "-c", self.SERVER, str(REPO / "lib"), folder, kind], env=env)
+        self.addCleanup(server.kill)
+        def wait(path):
+            deadline = time.monotonic() + 10
+            while not os.path.exists(path):
+                self.assertLess(time.monotonic(), deadline, path + " never came")
+                self.assertIsNone(server.poll())
+                time.sleep(.02)
+        wait(folder + "/wifi.session")
+        with patch.dict(os.environ, {"XDG_RUNTIME_DIR": folder}):
+            path = session.endpoint("c" * 32)
+        with socket.socket(socket.AF_UNIX) as client:
+            client.connect(str(path))
+            client.sendall(b"{}\n")
+            wait(folder + "/started")
+            server.send_signal(signal.SIGTERM)
+            status = server.wait(10)
+            answer = client.recv(4096)
+        self.assertEqual(json.loads(answer), {"status": "unconfirmed"}, "the request under way still answers")
+        return Path(folder, "ending").read_text(), status, sorted(p.name for p in path.parent.iterdir())
+
+    def test_a_wifi_request_under_way_can_still_put_back_what_it_changed(self):
+        # A dialog closed while a network connects stops its session. v0.182's first code ended the observer with the
+        # signal, so the request's every later call failed: the networks it had disabled stayed disabled.
+        self.assertEqual(self.stopped("undoing"), ("observed", 0, []))
+
+    def test_a_session_whose_executor_takes_nothing_back_ends_at_once_as_before(self):
+        self.assertEqual(self.stopped("plain"), ("ended", 0, []))
+
+
 if __name__ == "__main__":
     unittest.main()

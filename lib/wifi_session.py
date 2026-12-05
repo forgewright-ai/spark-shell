@@ -203,6 +203,7 @@ class Executor:
     def __init__(self, native, lifetime):
         self.native, self.lifetime = native, lifetime
         native.observer = lifetime
+        native.undoing = self.undoing
         self.cancelled = lambda: False
         self.deadline = float("inf")
         self.epoch = lifetime.epoch
@@ -216,6 +217,14 @@ class Executor:
             raise SessionEnded("the Wi-Fi request was cancelled; refresh its observed state")
         if time.monotonic() >= self.deadline:
             raise SessionEnded("the Wi-Fi request timed out; refresh its observed state")
+
+    def undoing(self):
+        """A request that was cancelled or ran out of time still puts back what it changed.
+
+        Its handler calls this first: the calls that take a half-made change
+        back are let through, for a few seconds and no more.
+        """
+        self.cancelled, self.deadline = (lambda: False), time.monotonic() + 8
 
     def dispatch(self, value, cancelled):
         from wifi_profiles import Refused
@@ -259,7 +268,7 @@ class Executor:
                 else:
                     result = wifi_join.recover(self.native, wifi_join.receipts(), token, record)
             else:
-                result = (self.native.snapshot() if action == "list" else self.native.around() if action == "around" else
+                result = (self.native.snapshot() if action == "list" else self.native.around(page=True) if action == "around" else
                           self.native.interface() if action == "interface" else
                           self.native.selected(target) if action == "show" else self.native.act(action, target))
             self.check()
@@ -341,7 +350,10 @@ def serve_native(executor, folder, parent, domain, observe_events=True):
     stopped = threading.Event()
     def stop(*_):
         stopped.set()
-        observer.disconnected()
+        # A Wi-Fi request under way sees itself cancelled and puts back what it changed,
+        # which it cannot once its observer has ended. The others end at their next call.
+        if not hasattr(executor, "undoing"):
+            observer.disconnected()
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGHUP, stop)
     signal.signal(signal.SIGINT, stop)

@@ -8,6 +8,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 from types import SimpleNamespace
@@ -78,7 +79,7 @@ def wifi():
     sys.path.insert(0, str(REPO / "test"))
     from wifi_profiles_test import NativeFixture
     fixture = NativeFixture(manager)
-    control = HOME / ".local/bin/wpa_cli"
+    control = shutil.which("wpa_cli") or HOME / ".local/bin/wpa_cli"   # where the tree's own PATH finds it: the fixture home, or the system's sbin
     output = subprocess.check_output([str(control), "-i", device, "list_networks"], text=True)
     fixture.entries = []
     for line in output.splitlines():
