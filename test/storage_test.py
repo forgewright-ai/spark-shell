@@ -372,7 +372,7 @@ rm -f "$T/asked"
             self.rules.chmod(0o000)
 
     def test_a_rule_in_a_closed_folder_is_written_once_kept_and_taken_out_by_off(self):
-        # Void and Arch keep /etc/polkit-1/rules.d to polkitd alone. A test of yours sees nothing inside: v0.182's first
+        # Void and Arch keep /etc/polkit-1/rules.d to polkitd alone. A test of yours sees nothing inside: the first
         # code (and the drives' rule since v0.178) wrote the rule again at every on, and off dropped its record and
         # left the rule, a grant no release would ever take back.
         for part, apply, off in (("firewall", "firewall_rule_apply", "firewall_rule_off"), ("storage", "storage_apply", "storage_off")):
@@ -415,7 +415,7 @@ rm -f "$T/asked"
         self.assertFalse((self.base / "state/firewall.polkit").exists())
 
     def test_a_rule_of_this_codes_with_no_record_is_taken_as_its_own(self):
-        # an off before v0.182 dropped its record and left the rule where the folder is closed to you; so does a
+        # an off before v0.183 dropped its record and left the rule where the folder is closed to you; so does a
         # state folder made anew. The rule is byte for byte what on writes: every on said "preserved", check warned
         # for good, and no off ever took it back
         for part, apply, off in (("firewall", "firewall_rule_apply", "firewall_rule_off"), ("storage", "storage_apply", "storage_off")):

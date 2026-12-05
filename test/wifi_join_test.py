@@ -168,7 +168,7 @@ class Joins(unittest.TestCase):
                 self.assertNotIn("Delete", native.calls)
 
     def test_a_scan_still_running_is_no_access_point_to_a_join(self):
-        # A page's read ends with {"kind": "looking"} while a scan runs and nothing else is in reach. v0.182's first
+        # A page's read ends with {"kind": "looking"} while a scan runs and nothing else is in reach. The first
         # code gave that entry to the join's own reads too: a hidden network joined with no other in reach was
         # rolled back on a KeyError, as was a join of the only access point there.
         native = Native()

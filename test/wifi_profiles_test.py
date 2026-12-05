@@ -186,7 +186,7 @@ panel_rows_wifi wifi "${3:-}"
                 "connected": False, "mutable": True, "modes": modes, **more}
 
     def test_an_access_point_that_tells_no_name_is_no_row(self):
-        # A hidden network sends no name, or its length in zero bytes. v0.182's first rows showed the second as a row
+        # A hidden network sends no name, or its length in zero bytes. The first rows showed the second as a row
         # with no words that a click tried to join. It is joined by name, from "join a hidden network".
         around = [self.point("Cafe", "wpa2", 80, "AA"), self.point("", "wpa2", 99, "BB"), self.point("", "wpa2", 98, "CC", raw=bytes(6)),
                   self.point("", "open", 97, "DD", raw=bytes(1))]
@@ -195,7 +195,7 @@ panel_rows_wifi wifi "${3:-}"
         self.assertEqual([row[0] for row in self.rows([], many)], ["Cafe [3]", "b [2]", "c [2]", "1 more"])
 
     def test_a_network_of_a_saved_name_and_another_security_is_another_network(self):
-        # v0.182's first rows dropped every access point named as a saved profile: an open Cafe beside a saved
+        # The first rows dropped every access point named as a saved profile: an open Cafe beside a saved
         # protected one was on no row, and could not be joined.
         saved = [self.profile("Cafe", ["wpa2"])]
         open_cafe, kept = ("Cafe [3]", "connect wifi-ap:AA", "open"), "Cafe v saved"

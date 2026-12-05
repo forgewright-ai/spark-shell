@@ -118,7 +118,7 @@ firewall_permission_files() {
 # file made there its owner's alone, whatever the maker's umask: the save is made, and the keys stay closed. It is set
 # as the kernel keeps it (u::rwx,g::---,o::---), since setfacl is not on every machine.
 WIFI_KEYS_FOLDER=etc/wpa_supplicant
-wifi_keys_state() {   # -> closed | ours | closable | noacl | open | unknown | fixed, or "exposed", a tab and the file (none where its name cannot stand in a command); nothing where no wpa_supplicant runs this machine's radio from a file
+wifi_keys_state() {   # -> closed | ours | closable | noacl | open | unknown | fixed | unseen, or "exposed" or "left", a tab and the file (none where it is not named for a command); nothing where no wpa_supplicant runs this machine's radio from a file
     [ "$OS" = Linux ] || return 0
     _wki=$(wifi_if)   # the radio the Wi-Fi page runs: its service's file, as a session there sees it
     python3 -B "$REPO/lib/wifi_live.py" keys "$ROOT/proc" "$ROOT/$WIFI_KEYS_FOLDER" ${_wki:+"$_wki"} 2>/dev/null || :
@@ -166,6 +166,9 @@ wifi_keys_check() {   # the wifi row of check, where wpa_supplicant runs the rad
         fixed) chk wifi ok "a Wi-Fi network you join lasts until wpa_supplicant restarts: its file takes no changes (update_config)" ;;
         exposed"$TAB") chk wifi warn "every account on this machine can read wpa_supplicant's file of Wi-Fi keys" "close it to other accounts (chmod 600, as root), then spark-shell on desktop" ;;
         exposed*) chk wifi warn "every account on this machine can read wpa_supplicant's file of Wi-Fi keys" "close it (sudo chmod 600 ${_wkc#*"$TAB"}), then spark-shell on desktop" ;;
+        left"$TAB") chk wifi warn "a file left beside wpa_supplicant's file of Wi-Fi keys would open the keys to other accounts at the next save" "remove the .tmp beside it (as root), then spark-shell on desktop" ;;
+        left*) chk wifi warn "a file left beside wpa_supplicant's file of Wi-Fi keys would open the keys to other accounts at the next save" "remove it (sudo rm ${_wkc#*"$TAB"}), then spark-shell on desktop" ;;
+        unseen) chk wifi warn "a Wi-Fi network you join lasts until wpa_supplicant restarts: this account is not shown its process, so a save is not known to keep the keys closed" "let this account see other accounts' processes (the gid option of /proc's hidepid)" ;;
         closable) chk wifi warn "a Wi-Fi network you join lasts until wpa_supplicant restarts: saving it would open the file of keys to other accounts" "spark-shell on desktop" ;;
         noacl) chk wifi warn "a Wi-Fi network you join lasts until wpa_supplicant restarts: saving it would open the file of keys to other accounts, and /$WIFI_KEYS_FOLDER takes no default ACL" "start wpa_supplicant with umask 077" ;;
         open|unknown) chk wifi warn "a Wi-Fi network you join lasts until wpa_supplicant restarts: saving it could open the file of keys to other accounts" "keep its one file in /$WIFI_KEYS_FOLDER, then spark-shell on desktop" ;;

@@ -5885,7 +5885,18 @@ impl App {
             }
         }
         if let Some(steps) = self.commands(words) {
-            self.queue.extend(steps.into_iter().map(|s| Step { typed: true, ..s }));
+            // the steps that waited in the box, changed there, are typed words (#53). A line left as it stood, by its
+            // words or by what it calls, is still the step that waited: one spark chose runs as spark's, held and asked
+            // as its plan's are, never as the person's own pick
+            let planned = self.staged.take().map(|st| st.steps).unwrap_or_default();
+            let stands = |s: Step| {
+                let as_planned = |p: &&Step| {
+                    p.line.split_whitespace().eq(s.line.split_whitespace())
+                        || (p.prov == s.prov && p.call.name == s.call.name && p.call.arguments == s.call.arguments)
+                };
+                planned.iter().find(as_planned).cloned().unwrap_or(s)
+            };
+            self.queue.extend(steps.into_iter().map(|s| Step { typed: true, ..stands(s) }));
             return self.next_step();
         }
         self.set_input(words.to_string());

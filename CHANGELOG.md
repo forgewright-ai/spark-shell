@@ -1,34 +1,10 @@
 # Changelog
 
-## v0.182
+## v0.183
 
-- System's pages (check, updates, space, running, software, details)
-  use home's rows in a window, and full screen the three panes of the
-  menu: the list from the left edge, the lit row's page, its actions.
-  They were a tight table, in a column of its own full screen. A label
-  is small and its value full size, a heading is in the accent, and the
-  lit row spans the list.
-- Updates shows the versions first, then update spark-shell and update
-  system.
-- Running shows each program's memory and process count, whatever the
-  window's size; a long name ends in an ellipsis.
-- A copy with no release tag says "no release named" for its version,
-  not a bare "v".
-- Key chips have an edge at 3:1 contrast or more against what they sit
-  on, in every theme, dark and light, as the web's accessibility
-  guidelines ask of a control's edge.
-- Power groups its rows as session (lock, log out) and system (suspend,
-  restart, shut down), as KDE Plasma does. Log out, restart and shut
-  down name the windows they close.
-- In power, F11 restarts and F12 shuts down, each asking first. Log out
-  shows Super+Shift+e, and that key now logs out through spark-shell,
-  falling back to sway's exit.
-- A window's "capture this window" shows its key, Super+Print.
-- About says "a minimal desktop for Linux".
-- The login card's switch key shows both arrows, left and right.
 - Wi-Fi works again where wpa_supplicant runs the radio, as on a stock
   Void machine: the networks in reach, join, a hidden network,
-  disconnect and forget. From v0.179 to v0.181 the page said "the native
+  disconnect and forget. From v0.179 to v0.182 the page said "the native
   Wi-Fi service is unavailable" there.
 - The Wi-Fi page has one row a network, as other desktops do: the one
   in use, the saved ones in reach, then the others by signal. A network
@@ -48,7 +24,7 @@
   Bluetooth power and a drive's mount, open and eject run when you pick
   them, as before v0.179. Since then each opened a question first, and
   a join opened it after its password. A step spark plans for them
-  still asks.
+  still asks, also when another line of its plan is changed in the box.
 - Where wpa_supplicant runs the radio, a network you join is saved with
   its key closed to other accounts. wpa_supplicant writes its file again
   under its own umask, so a save can leave the file of Wi-Fi keys
@@ -56,9 +32,10 @@
   `spark-shell on` now gives /etc/wpa_supplicant a default ACL that
   keeps a new file there to root. Until it has, a joined or forgotten
   network lasts until wpa_supplicant restarts, and the page says so.
-  `spark-shell check` has a wifi row that says which holds, names a
-  file every account can already read, and says where wpa_supplicant's
-  file takes no changes.
+  `spark-shell check` has a wifi row that says which holds. It names a
+  file every account can already read and one left beside it that a
+  save would open, and says where wpa_supplicant's file takes no
+  changes or its process is hidden from this account.
 - Under NetworkManager, a network joined from the page reconnects by
   itself and roams between its access points. Since v0.179 it was saved
   with autoconnect off and tied to one access point.
@@ -88,6 +65,33 @@
   the rule it wrote. Off used to drop its record and leave the rule; a
   rule left that way is taken as spark-shell's own again at the next on.
 - Debian: Wi-Fi and the firewall find their tools in /usr/sbin.
+
+## v0.182
+
+- System's pages (check, updates, space, running, software, details)
+  use home's rows in a window, and full screen the three panes of the
+  menu: the list from the left edge, the lit row's page, its actions.
+  They were a tight table, in a column of its own full screen. A label
+  is small and its value full size, a heading is in the accent, and the
+  lit row spans the list.
+- Updates shows the versions first, then update spark-shell and update
+  system.
+- Running shows each program's memory and process count, whatever the
+  window's size; a long name ends in an ellipsis.
+- A copy with no release tag says "no release named" for its version,
+  not a bare "v".
+- Key chips have an edge at 3:1 contrast or more against what they sit
+  on, in every theme, dark and light, as the web's accessibility
+  guidelines ask of a control's edge.
+- Power groups its rows as session (lock, log out) and system (suspend,
+  restart, shut down), as KDE Plasma does. Log out, restart and shut
+  down name the windows they close.
+- In power, F11 restarts and F12 shuts down, each asking first. Log out
+  shows Super+Shift+e, and that key now logs out through spark-shell,
+  falling back to sway's exit.
+- A window's "capture this window" shows its key, Super+Print.
+- About says "a minimal desktop for Linux".
+- The login card's switch key shows both arrows, left and right.
 
 ## v0.181
 

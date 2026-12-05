@@ -265,7 +265,7 @@ wifi_session.serve_native(Executor(), sys.argv[2], os.getppid(), "wifi", observe
         return Path(folder, "ending").read_text(), status, sorted(p.name for p in path.parent.iterdir())
 
     def test_a_wifi_request_under_way_can_still_put_back_what_it_changed(self):
-        # A dialog closed while a network connects stops its session. v0.182's first code ended the observer with the
+        # A dialog closed while a network connects stops its session. The first code ended the observer with the
         # signal, so the request's every later call failed: the networks it had disabled stayed disabled.
         self.assertEqual(self.stopped("undoing"), ("observed", 0, []))
 

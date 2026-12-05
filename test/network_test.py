@@ -785,7 +785,7 @@ class Network(unittest.TestCase):
         self.assertEqual(list(self.folder.glob("*.json")), [])
 
     def test_a_read_tells_networkmanager_idle_or_silent_from_no_manager_at_all(self):
-        # v0.182's first read called every refusal "absent": a NetworkManager machine with nothing connected, and one
+        # The first read called every refusal "absent": a NetworkManager machine with nothing connected, and one
         # whose NetworkManager timed out, were told that no manager takes their settings.
         late = subprocess.TimeoutExpired("nmcli", 10)
         for answers, status in (
@@ -1119,7 +1119,7 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
         (self.page / "root/etc/resolv.conf").write_text("nameserver 127.0.0.53\noptions edns0\n")
         (self.page / "resolved").write_text("Link 2 (eth0): 192.0.2.53 2001:db8::53%2\n")
         self.assertEqual(self.call("network_live", "eth0")["dns"], {"ipv4": ["192.0.2.53"], "ipv6": ["2001:db8::53"]})
-        # A long list wraps onto lines without the link's name. v0.182's first reader cut every line at its first
+        # A long list wraps onto lines without the link's name. The first reader cut every line at its first
         # colon: a wrapped IPv6 server lost its first group.
         (self.page / "resolved").write_text("Link 2 (eth0): 2001:db8::53%2\n               2001:db8::54\n               192.0.2.53\n")
         self.assertEqual(self.call("network_live", "eth0")["dns"], {"ipv4": ["192.0.2.53"], "ipv6": ["2001:db8::53", "2001:db8::54"]})
@@ -1131,7 +1131,7 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
         self.assertEqual(self.call("network_live", "eth0")["dns"], {"ipv4": ["127.0.0.53"], "ipv6": []})
 
     def test_a_link_that_never_tells_its_state_is_up_by_its_carrier(self):
-        # USB tethering and some drivers leave operstate UNKNOWN. v0.182's first page said "not connected" above their address.
+        # USB tethering and some drivers leave operstate UNKNOWN. The first page said "not connected" above their address.
         address = [{"family": "inet", "local": "192.0.2.9", "prefixlen": 24, "scope": "global", "dynamic": True}]
         for state, flags, up in (("UNKNOWN", ["BROADCAST", "UP", "LOWER_UP"], True), ("UNKNOWN", ["BROADCAST", "UP"], False),
                                  ("UNKNOWN", None, False), ("DOWN", ["BROADCAST", "UP", "LOWER_UP"], False), ("UP", ["UP"], True)):
@@ -1201,7 +1201,7 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
 
     def test_networkmanager_with_no_connection_in_use_says_that_and_one_that_did_not_answer_says_so(self):
         # Wi-Fi off a network on a NetworkManager machine: its settings are a connection's, and none is in use.
-        # v0.182's first page said "no manager here takes its settings" there.
+        # The first page said "no manager here takes its settings" there.
         for action in ("show", "show6"):
             self.write(action + ".json", {"status": "idle"})
             (self.page / (action + ".refused")).write_text("this interface has no active NetworkManager profile; its native manager keeps control\n")

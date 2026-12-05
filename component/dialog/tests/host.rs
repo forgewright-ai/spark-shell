@@ -522,6 +522,72 @@ fn a_person_s_own_pick_of_a_connection_asks_nothing_and_a_plan_s_step_still_asks
 }
 
 #[test]
+fn a_plan_s_step_left_as_it_stood_still_asks_when_the_box_was_changed() {
+    // a plan of spark's is typed words once the box changes (#53), and typed words are the person's own: a join spark
+    // chose ran with no question when the person changed anything beside it, a line added or one taken out
+    let (mut app, rx, tx) = app_with(&["wifi"]);
+    let target = format!("wifi-ap:{}:{}", "f".repeat(32), "a".repeat(64));
+    let seen = Arc::new(Mutex::new(vec![]));
+    app.servers.push(stub(
+        0,
+        "wifi",
+        granted_stub("wifi", "wifi_connect", "name", &target, false, &[], seen.clone()),
+        tx,
+    ));
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+    // as spark steps sends it, no line: the box shows the tool's title with the value; and with a line of its own
+    let plain = json!({"answer": "", "steps": [{"name": "wifi_connect", "arguments": {"name": target}}], "refused": []}).to_string();
+    let said =
+        json!({"answer": "", "steps": [{"name": "wifi_connect", "arguments": {"name": target}, "line": "wifi connect lab home"}], "refused": []}).to_string();
+    for (plan, change) in [(&plain, "a line's end"), (&plain, "another case"), (&said, "a line's end")] {
+        app.plan(plan);
+        assert!(app.staged_now(), "{change}: the plan waits in the box: {:?} {:?}", app.input, app.reply);
+        if change == "a line's end" {
+            app.paste("\n");
+        } else {
+            app.input = app.input.replacen("wifi", "WIFI", 1); // the same length: the cursor stays where it was
+        }
+        assert!(!app.staged_now(), "{change}: the box no longer holds the plan as it came");
+        app.in_list = false;
+        app.enter();
+        assert!(
+            matches!(&app.mode, Mode::Confirm(step) if step.call.arguments == *json!({"name": target}).as_object().unwrap()),
+            "{change}: the step is still the one spark chose, and asks: {:?} {:?}",
+            app.mode,
+            app.reply
+        );
+        app.sel = 1; // keep working
+        app.enter();
+        assert!(matches!(app.mode, Mode::Normal), "{change}: keep working runs nothing");
+        assert!(app.staged.is_none(), "{change}: the plan is spent, no step of it left to run");
+        while !app.input.is_empty() {
+            app.escape();
+        }
+    }
+    std::thread::sleep(Duration::from_millis(100));
+    assert!(seen.lock().unwrap().is_empty(), "nothing ran: {:?}", seen.lock().unwrap());
+    // the line the person changed is the person's own: it names another network, and runs at Enter
+    app.plan(&plain);
+    assert!(app.staged_now());
+    app.backspace();
+    app.paste("b");
+    app.in_list = false;
+    app.enter();
+    assert!(
+        !matches!(app.mode, Mode::Confirm(_)),
+        "a line the person changed is the person's pick: {:?}",
+        app.mode
+    );
+    assert!(
+        pump(&mut app, &rx, |a| a.running.is_none() && !seen.lock().unwrap().is_empty()),
+        "the changed line runs"
+    );
+    let other = format!("{}b", &target[..target.len() - 1]);
+    assert_eq!(seen.lock().unwrap()[0]["arguments"], json!({"name": other}));
+}
+
+#[test]
 fn a_join_asks_its_password_and_nothing_more() {
     let (mut app, rx, tx) = app_with(&["wifi"]);
     let target = format!("wifi-ap:{}:{}", "f".repeat(32), "a".repeat(64));

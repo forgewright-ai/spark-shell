@@ -15,6 +15,7 @@ that could not (its process was killed) leaves a note: memory then holds its
 half, and the file is read again before anything is written to it.
 """
 import errno
+import fnmatch
 import json
 import os
 from pathlib import Path
@@ -111,6 +112,9 @@ def block(native, row, password, marker):
             # CCMP alone for the group's traffic, all that SAE allows. The service's own list holds TKIP too, and with it
             # an access point that sends Transition Disable makes the service drop TKIP from the block and write its
             # file again by itself: this network's key in it, under the service's umask, whatever was decided here.
+            # One that proves its own key (SAE-PK) and says so in that element makes the service write as well. Only
+            # turning that proof off would stop it here, and the proof is worth more: the folder's ACL keeps such a
+            # file closed (keys), and where none is set check names the file once every account reads it.
             values.update(sae_password=password, group="CCMP")
         elif len(password) == 64:
             # A byte array is written as unquoted hex: the raw 256-bit key.
@@ -155,7 +159,11 @@ def wait_connected(native, path, record=None):
 
 
 def roots(entry):
-    """True for a process that is root's own, by the four user ids the kernel tells."""
+    """True for a process that is root's own, by the four user ids the kernel tells.
+
+    All four: a program that runs as root for an account that names it (sudo, through a link of that name)
+    keeps the account's real id while its command runs, as sudo 1.9.16 was seen to.
+    """
     try:
         for line in Path(entry, "status").read_bytes().splitlines():
             if line.startswith(b"Uid:"):
@@ -184,15 +192,16 @@ def services(device):
             words = [w.decode("utf-8", "replace") for w in Path(entry, "cmdline").read_bytes().split(b"\0")[1:]]
         except OSError:
             continue
-        groups, at = [{}], 0   # -N starts another interface's options
+        # -N starts another interface's options; -M those of every interface whose name matches a pattern
+        groups, at = [{}], 0
         while at < len(words):
             word = words[at]
             at += 1
             if not word.startswith("-") or word.startswith("--"):
                 continue
             for n, letter in enumerate(word[1:], 2):
-                if letter == "N":
-                    groups.append({})
+                if letter in "MN":
+                    groups.append({"match": letter == "M"})
                 elif letter in OPTIONS:
                     value = word[n:]
                     if not value and at < len(words):
@@ -202,7 +211,9 @@ def services(device):
                     break
         for group in groups:
             names, files = group.get("i", []), group.get("c", [])
-            if len(files) == 1 and files[0].startswith("/") and (device is None or device in names or not names):
+            fits = fnmatch.fnmatchcase if group.get("match") else (lambda name, given: name == given)
+            if (len(files) == 1 and files[0].startswith("/")
+                    and (device is None or not names or any(fits(device, name) for name in names))):
                 found.setdefault(files[0], []).append(int(os.path.basename(entry)))
     return found
 
@@ -367,6 +378,24 @@ def shown(path):
     return path if re.fullmatch(r"[A-Za-z0-9_./-]+", path) else ""
 
 
+def named(path, inside):
+    """PATH for a command a person runs as root, or nothing.
+
+    Only a .conf, or the NAME.tmp of one, in the service's own folder (INSIDE), where root alone makes a file:
+    a path is what a process's words say, and such a command is never given any other file to change.
+    """
+    return shown(path) if inside and path.endswith((".conf", ".conf.tmp")) else ""
+
+
+def unshown():
+    """True where this account is shown no other account's processes (/proc's hidepid): root's service is not seen."""
+    try:
+        Path(PROC, "1", "comm").read_bytes()
+    except OSError:
+        return True
+    return False
+
+
 def keys(proc=PROC, folder=KEYS_FOLDER, device=None):
     """For spark-shell on and check: what a save would do to the file of keys of the service running DEVICE.
 
@@ -374,36 +403,49 @@ def keys(proc=PROC, folder=KEYS_FOLDER, device=None):
     ours: closed, by the default ACL spark-shell on set on FOLDER. closable: a save would open the
     file, which is in FOLDER, and FOLDER has no default ACL of its own. noacl: the same, where
     FOLDER's filesystem keeps no ACLs. open, unknown: as standing(). fixed: the service writes
-    no file at all (update_config), so there is nothing to keep closed and nothing to set.
-    "exposed", a tab and a file (none where its name cannot stand in a command): every account
-    reads it now, as a save by wpa_cli or by spark-shell before v0.182 left the file of keys, or
-    a save that died left its NAME.tmp. That is its admin's to close: no save here makes it more open.
+    no file at all (update_config), so there is nothing to keep closed and nothing to set, whatever
+    a save would have done. Where no service is seen by its process and one still answers for
+    DEVICE and says it writes its file: unseen where this account is shown no process of root's
+    (hidepid), else unknown.
+    "exposed", a tab and a file (none where named() gives no name): every account reads the file of
+    keys now, as a save by wpa_cli or by spark-shell before v0.183 left it. That is its admin's to
+    close: no save here makes it more open. "left", a tab and a file: a NAME.tmp left where the
+    service writes its new file, which a save would make the file: open as it is, or a link, or
+    another account's.
     """
     global PROC
     PROC = proc
     found = services(device)
     if not found:
+        # none is seen by its process: one that answers for DEVICE and writes its file keeps no join either
+        if device and takes_changes(device):
+            return "unseen" if unshown() else "unknown"
         return None
     state, path = standing(found)
     inside = path is not None and os.path.realpath(os.path.dirname(path)) == os.path.realpath(folder)
+    left = False
     try:
         if (state == "closed" and stat.S_IMODE(os.stat(path).st_mode) & 0o004
                 and stat.S_IMODE(os.stat(os.path.dirname(path)).st_mode) & 0o001):
-            return "exposed\t" + shown(path)
-        if state == "open" and stat.S_ISREG(os.lstat(path + ".tmp").st_mode):
-            return "exposed\t" + shown(path + ".tmp")   # the one a save would make the file: no ACL changes what it is
+            return "exposed\t" + named(path, inside)
+        if path is not None and state != "closed":
+            # a NAME.tmp decides what a save makes: one left open, or one that is no file of the keys' owner
+            tmp = os.lstat(path + ".tmp")
+            left = state == "open" or not stat.S_ISREG(tmp.st_mode) or tmp.st_uid != os.lstat(path).st_uid
     except FileNotFoundError:
         pass
     except OSError:
         inside = False
+    if device and takes_changes(device) is False:
+        return "fixed"
+    if left:
+        return "left\t" + named(path + ".tmp", inside)   # no ACL changes what it is
     if inside:
         acl = default_acl(folder)
         if state == "closed" and acl == OWNER_ONLY:
             state = "ours"
         elif state == "open" and acl is None and hasattr(os, "setxattr"):
             state = "closable" if takes_acl(folder) else "noacl"
-    if state in ("closed", "ours", "closable") and device and takes_changes(device) is False:
-        return "fixed"
     return state
 
 

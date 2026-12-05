@@ -611,7 +611,7 @@ class Requests(Wired):
         self.assertFalse([c for c in self.service.commands if "\n" in c])
 
     def test_a_reply_that_comes_late_is_never_taken_for_another_commands(self):
-        # A reply carries no name of its command. v0.182's first client read the next datagram as its answer: after one
+        # A reply carries no name of its command. The first client read the next datagram as its answer: after one
         # command gave up, every answer was the command before's, for the session's life.
         self.home()
         bus = self.bus()
