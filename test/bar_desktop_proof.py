@@ -2369,8 +2369,9 @@ def accessibility(d):
     tones_at_rest(d, s)
     rest_strip = d.strip()
     plate_run = (plate.x, plate.w, tones["accent"])
-    ok(rest_strip.runs(inset, ground) == [plate_run] and rest_strip.runs(high - inset - 1, ground) == [plate_run],
-       "at rest nothing is lit: on the first and the last row of the plate's box the plate alone stands", (rest_strip.runs(inset, ground), rest_strip.runs(high - inset - 1, ground)))
+    menu_run = (mark.x, mark.w, tones["text"])   # the menu's top bar and its bottom one stand on the box's first and last rows
+    ok(rest_strip.runs(inset, ground) == [menu_run, plate_run] and rest_strip.runs(high - inset - 1, ground) == [menu_run, plate_run],
+       "at rest nothing is lit: on the first and the last row of the plate's box the menu's outer bars and the plate alone stand", (rest_strip.runs(inset, ground), rest_strip.runs(high - inset - 1, ground)))
     # under the pointer
     lit = rgb(d.line()[0].get("lit", "000000"))
     signs = [t for t in s.targets() if t.id.endswith(".name")]
@@ -2384,7 +2385,7 @@ def accessibility(d):
         def chip(t=t, own=own, pad=pad):
             strip = d.strip()
             box, inked = chip_reads(d, strip, t, lit, own)
-            alone = sorted(strip.runs(inset, ground)) == sorted([plate_run, (t.x - pad, t.w + 2 * pad, lit)])
+            alone = sorted(strip.runs(inset, ground)) == sorted([menu_run, plate_run, (t.x - pad, t.w + 2 * pad, lit)])
             if t.id == "out.gauge":   # its cells keep their tones on the chip: the full ones the text's, the light ones dim
                 full_, dim = strip.part(t.x, inset, 2 * cell, high - 2 * inset).reach(lit, tones["text"]), strip.part(t.x + 2 * cell, inset, 3 * cell, high - 2 * inset).reach(lit, tones["dim"])
                 inked = full_[0] and full_[1] >= 0.5 and dim[0] and dim[1] >= 0.5
@@ -2403,7 +2404,7 @@ def accessibility(d):
     d.shot("accessibility-chip")
     d.over(plate)
     left = s.parts()[0].x   # the menu and the run: the status has the time, which changes by itself
-    good, saw = seen(lambda: (lambda strip: (strip.part(0, 0, left, high).data == rest_strip.part(0, 0, left, high).data and strip.runs(inset, ground) == [plate_run], strip.runs(inset, ground)))(d.strip()))
+    good, saw = seen(lambda: (lambda strip: (strip.part(0, 0, left, high).data == rest_strip.part(0, 0, left, high).data and strip.runs(inset, ground) == [menu_run, plate_run], strip.runs(inset, ground)))(d.strip()))
     ok(good, "the plate does not change under the pointer: the menu and the run are the pixels they are at rest, and nothing is lit", saw)
     d.over(mark)
     good, saw = seen(lambda: (lambda strip: (strip.box(mark.x - 1, 2 * inset + 1, lit) == (mark.x - half, inset, mark.w + 2 * half, high - 2 * inset), strip.box(mark.x - 1, 2 * inset + 1, lit)))(d.strip()))
@@ -2461,7 +2462,7 @@ def names(d):
             for t in strip.targets:
                 lines += 1
                 if not (t.name.strip() and t.id and t.kind in KINDS and t.state in STATES and t.flags <= FLAGS and (t.y, t.h) == (0, strip.height)
-                        and re.fullmatch(r"mark|more|workspace:.+|(%s)\.(name|gauge|pct|text)" % "|".join(MODULES), t.id)):
+                        and re.fullmatch(r"menu|more|workspace:.+|(%s)\.(name|gauge|pct|text)" % "|".join(MODULES), t.id)):
                     bad.append((t.id, t.kind, t.state, sorted(t.flags), t.name))
                 if t.id.endswith(".name"):
                     signs += 1
