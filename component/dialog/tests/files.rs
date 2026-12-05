@@ -977,11 +977,13 @@ fn several_checked_files_copy_one_after_another_with_one_receipt_and_one_undo() 
         app.files.batch
     );
     assert!(app.running.is_some(), "the first step is on its way");
-    // the march once the step is felt: the file and the count, on the status row
+    // the progress indicator once the step is felt: the file and the count, at the top right and nowhere else
     app.files.batch.as_mut().unwrap().since = Instant::now() - Duration::from_millis(400);
     let rows = screen(&app);
     let status = &rows[spark_dialog::ui::status_y(40) as usize];
-    assert!(status.contains("copying notes.md \u{b7} 1 of 3"), "{:?}", status);
+    let top = &rows[spark_dialog::ui::head(&app).prompt as usize - 1];
+    assert!(top.contains("copying notes.md \u{b7} 1 of 3"), "{:?}", top);
+    assert!(!status.contains("copying"), "the status row says results alone: {:?}", status);
     assert!(pump(&mut app, &rx, |a| a.files.batch.is_none() && a.running.is_none()), "the batch ends");
     let c = tool_calls(&calls);
     assert_eq!(c.len(), 3);
@@ -1074,10 +1076,10 @@ fn esc_stops_a_batch_after_the_file_under_way_wherever_you_are_and_so_does_the_x
     assert_eq!(app.view, View::Folder(0, HOME.into()), "Esc stops the batch, and goes nowhere");
     assert!(app.files.batch.as_ref().is_some_and(|b| b.stopping && b.stopped == 2), "{:?}", app.files.batch);
     assert!(app.queue.is_empty(), "the files not yet under way are not run");
-    // the march says so while the step under way lands; Esc and the x change nothing until it has
+    // the indicator says so while the step under way lands; Esc and the x change nothing until it has
     app.files.batch.as_mut().unwrap().since = Instant::now() - Duration::from_millis(400);
-    let status = screen(&app)[spark_dialog::ui::status_y(40) as usize].clone();
-    assert!(status.contains("stopping after notes.md \u{b7} 1 of 3"), "{:?}", status);
+    let top = screen(&app)[spark_dialog::ui::head(&app).prompt as usize - 1].clone();
+    assert!(top.contains("stopping after notes.md"), "at the top right, over the line: {:?}", top);
     app.escape();
     app.close_window();
     assert!(

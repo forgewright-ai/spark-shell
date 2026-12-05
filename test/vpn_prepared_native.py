@@ -152,7 +152,7 @@ def passwords(repo, native, work, username, password, traffic):
             assert len(profiles) == 1 and not profiles[0]['active']
             profile = profiles[0]
             selected = next(row['tool']['arguments']['profile'] for row in client.rows()
-                            if profile['uuid'] in row.get('columns', []) and row.get('tool'))
+                            if profile['uuid'] == row.get('uuid') and row.get('tool'))
             authenticated = client.call('vpn_authenticate', {'profile': selected,
                 'password': password, 'certificate_password': ''})['result']['structuredContent']
             if authenticated['status'] != 'succeeded':
@@ -166,7 +166,7 @@ def passwords(repo, native, work, username, password, traffic):
             # Activation changes the native profile revision. Creation undo
             # deliberately refuses that changed baseline; remove a fresh row.
             selected = next(row['tool']['arguments']['profile'] for row in client.rows()
-                            if profile['uuid'] in row.get('columns', []) and row.get('tool'))
+                            if profile['uuid'] == row.get('uuid') and row.get('tool'))
             removed = client.call('vpn_remove', {'profile': selected})['result']['structuredContent']
             assert removed['status'] == 'succeeded'
             assert {row['uuid'] for row in native.snapshot()} == before

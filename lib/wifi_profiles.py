@@ -9,7 +9,6 @@ import hashlib
 import json
 import os
 import re
-import subprocess
 import sys
 import time
 
@@ -17,12 +16,38 @@ NM = "org.freedesktop.NetworkManager"
 WPA = "fi.w1.wpa_supplicant1"
 IWD = "net.connman.iwd"
 PROPERTIES = "org.freedesktop.DBus.Properties"
+# a saved network that NetworkManager or iwd gave up: neither says which of the two it was
+UNJOINED = "the selected network did not connect (a changed password, or out of reach?)"
 
 
 class Refused(Exception):
-    def __init__(self, message, status="failed"):
+    def __init__(self, message, status="failed", native=""):
         super().__init__(message)
         self.status = status
+        self.native = native   # the native error's name, where one told why
+
+
+class Rejected(Refused):
+    """The network turned the connection down, as it does for a wrong key."""
+
+
+class Denied(Refused):
+    """The native service does not let this account make the change."""
+
+
+def restored(back):
+    """How a failure's words end. BACK: a connection was in use before, and is again; with none before, nothing is said."""
+    return "; the previous connection was restored" if back else ""
+
+
+def ended(native, activation):
+    """True once NetworkManager has given ACTIVATION up: its object is deactivated, or gone from the bus."""
+    try:
+        return int(native.get(activation, NM + ".Connection.Active", "State")) == 4
+    except Refused as exc:
+        if exc.native.endswith((".UnknownObject", ".UnknownMethod")):
+            return True
+        raise
 
 
 def reference(values):
@@ -37,6 +62,13 @@ class Profiles:
         self.manager, self.device = manager, device
         self.service = {"nmcli": NM, "wpa_cli": WPA, "iwctl": IWD}[manager]
         try:
+            if manager == "wpa_cli":
+                # The control socket of every stock service, as wpa_cli uses it. The
+                # service's bus interface needs a start option and a policy most lack.
+                import wpa_ctrl
+                self.dbus, self.bus = wpa_ctrl.types, wpa_ctrl.Bus(device)
+                self.bus_id, self.owner = wpa_ctrl.boot(), str(self.bus.get_name_owner(self.service))
+                return
             import dbus
             self.dbus = dbus
             self.bus = dbus.SystemBus()
@@ -45,8 +77,15 @@ class Profiles:
             if not re.fullmatch(r"[0-9a-f]{32}", self.bus_id):
                 raise ValueError()
             self.owner = str(self.bus.get_name_owner(self.service))
+        except ImportError as exc:
+            raise Refused("Python's D-Bus module is not installed") from exc
         except Exception as exc:
-            raise Refused("the native Wi-Fi service is unavailable") from exc
+            name = {"nmcli": "NetworkManager", "wpa_cli": "wpa_supplicant", "iwctl": "iwd"}[manager]
+            raise Refused(name + " did not answer") from exc
+
+    def close(self):
+        if self.manager == "wpa_cli":
+            self.bus.close()
 
     def call(self, path, interface, method, *args):
         try:
@@ -56,8 +95,11 @@ class Profiles:
             # Native errors and settings can contain private authentication data.
             name = getattr(exc, "get_dbus_name", lambda: "")()
             if name.endswith(("NotAuthorized", "PermissionDenied", "AccessDenied")):
-                raise Refused("the native Wi-Fi service denied permission") from exc
-            raise Refused("the native Wi-Fi service did not confirm the request", "unconfirmed") from exc
+                raise Denied("the native Wi-Fi service denied permission") from exc
+            raise Refused("the native Wi-Fi service did not confirm the request", "unconfirmed", name) from exc
+
+    def undoing(self, failed=False):
+        """A session's executor takes this place: there, a cancelled request's undo is let through."""
 
     def get(self, path, interface, name):
         return self.call(path, PROPERTIES, "Get", interface, name)
@@ -70,7 +112,7 @@ class Profiles:
         return {"id": token,
                 "native": str(native), "path": str(path), "name": str(name), "ssid": str(ssid),
                 "security": str(security), "connected": False,
-                "mutable": self.manager == "nmcli" or self.manager == "iwctl" and observer is not None}
+                "mutable": self.manager == "nmcli" or observer is not None}
 
     def snapshot(self):
         observer = getattr(self, "observer", None)
@@ -85,10 +127,75 @@ class Profiles:
                 return rows
         raise Refused("native Wi-Fi profiles changed during discovery; refresh the networks")
 
-    def around(self):
-        """Public AP observations; equal SSIDs never collapse native targets."""
+    def around(self, page=False):
+        """Public AP observations; equal SSIDs never collapse native targets.
+
+        For a PAGE, a last entry {"kind": "looking"} says a scan is running and no
+        network is in reach yet. It is no access point: only a page is given it.
+        """
         if self.manager not in ("nmcli", "wpa_cli", "iwctl"):
             raise Refused("native access-point discovery is not available for this manager")
+        # An open page asks for a scan. A session's first read waits a moment for it when
+        # nothing else is known; a scan still running is said, and a later read has its
+        # results. A scan adds and removes results in a burst: read again, a few times,
+        # before calling them changed.
+        fresh = getattr(self, "observer", None) is not None and not hasattr(self, "looked")
+        self.look()
+        started, changed = time.monotonic(), 0
+        while True:
+            rows = self.observed()
+            if rows is None:
+                changed += 1
+                if changed > 5:
+                    raise Refused("native access points changed during discovery; refresh the networks")
+            else:
+                changed = 0
+                looking = not any(not row["connected"] for row in rows) and self.looking()
+                if not (fresh and looking) or time.monotonic() - started >= 2:
+                    return rows + ([{"kind": "looking"}] if looking and page else [])
+            time.sleep(.25)
+
+    def look(self):
+        """Ask the manager for a fresh scan, at most every half minute.
+
+        The managers scan on their own only while disconnected, so an open page
+        asks, as every desktop's does. A scan refused (busy, just done, not
+        allowed) leaves the manager's own results: never a failed read.
+        """
+        if getattr(self, "observer", None) is None or time.monotonic() - getattr(self, "looked", -60) < 30:
+            return
+        self.looked, self.mark = time.monotonic(), None
+        try:
+            if self.manager == "nmcli":
+                device = str(self.call("/org/freedesktop/NetworkManager", NM, "GetDeviceByIpIface", self.device))
+                mark = int(self.get(device, NM + ".Device.Wireless", "LastScan"))
+                self.call(device, NM + ".Device.Wireless", "RequestScan", self.dbus.Dictionary({}, signature="sv"))
+                self.mark = mark
+            elif self.manager == "iwctl":
+                self.iwd_device()
+                self.call(self.device_path, IWD + ".Station", "Scan")
+                self.mark = 0
+            else:
+                device = str(self.call("/fi/w1/wpa_supplicant1", WPA, "GetInterface", self.device))
+                self.mark = 0 if self.call(device, WPA + ".Interface", "Scan") else None
+        except Exception:  # whatever the manager answered: the list it already holds is read as before
+            pass
+
+    def looking(self):
+        """Whether the scan look() asked for is still running, for twenty seconds at most."""
+        if getattr(self, "mark", None) is None or time.monotonic() - self.looked > 20:
+            return False
+        try:
+            if self.manager == "nmcli":
+                return int(self.get(self.device_path, NM + ".Device.Wireless", "LastScan")) == self.mark
+            if self.manager == "iwctl":
+                return time.monotonic() - self.looked < .5 or bool(self.iwd_device()[1].get("Scanning"))
+            return bool(self.get(self.device_path, WPA + ".Interface", "Scanning"))
+        except Exception:
+            return False
+
+    def observed(self):
+        """One consistent read of the access points, or None when they changed under it."""
         observer = getattr(self, "observer", None)
         before = observer.version() if observer is not None else None
         if str(self.bus.get_name_owner(self.service)) != self.owner:
@@ -96,7 +203,7 @@ class Profiles:
         if self.manager in ("wpa_cli", "iwctl"):
             rows = self.around_wpa(observer) if self.manager == "wpa_cli" else self.around_iwd(observer)
             if observer is not None and before != observer.version():
-                raise Refused("native access points changed during discovery; refresh the networks")
+                return None
             return rows
         self.device_path = str(self.call("/org/freedesktop/NetworkManager", NM, "GetDeviceByIpIface", self.device))
         wireless = NM + ".Device.Wireless"
@@ -130,7 +237,7 @@ class Profiles:
                                and security in ("open", "wpa2", "wpa3"))
             rows.append(row)
         if observer is not None and before != observer.version():
-            raise Refused("native access points changed during discovery; refresh the networks")
+            return None
         return rows
 
     def around_wpa(self, observer):
@@ -143,9 +250,14 @@ class Profiles:
         self.device_path = str(self.call("/fi/w1/wpa_supplicant1", WPA, "GetInterface", self.device))
         current = str(self.get(self.device_path, interface, "CurrentBSS"))
         state = str(self.get(self.device_path, interface, "State"))
-        rows = []
+        rows, gone = [], False
         for path in self.get(self.device_path, interface, "BSSs"):
-            values = self.call(path, PROPERTIES, "GetAll", WPA + ".BSS")
+            try:
+                values = self.call(path, PROPERTIES, "GetAll", WPA + ".BSS")
+            except Refused:
+                # It left the scan results while they were read: not listed.
+                gone = True
+                continue
             ssid, bssid = bytes(values["SSID"]), bytes(values["BSSID"])
             if len(ssid) > 32 or len(bssid) != 6:
                 raise Refused("native access-point discovery was incomplete", "unconfirmed")
@@ -168,6 +280,8 @@ class Profiles:
                        mutable=observer is not None and bool(ssid) and mode == "infrastructure"
                                and security in ("open", "wpa2", "wpa3"))
             rows.append(row)
+        if gone:
+            self.get(self.device_path, interface, "State")   # a service that ended is an error, not an empty list
         return rows
 
     def iwd_device(self):
@@ -266,35 +380,27 @@ class Profiles:
                 security = str(settings.get("802-11-wireless-security", {}).get("key-mgmt", "none"))
                 row = self.row(path, connection["uuid"], connection["id"], raw_ssid.decode("utf-8", "replace"),
                                security, [raw_ssid.hex(), permanent, str(wireless.get("mode", "infrastructure"))])
-                row["connected"] = str(path) == active_path and state == 2
+                row.update(ssid_hex=raw_ssid.hex(), connected=str(path) == active_path and state == 2,
+                           modes={"none": ["open"], "wpa-psk": ["wpa2"], "sae": ["wpa3"], "wpa-eap": ["enterprise"]}.get(security))
                 rows.append(row)
             return rows
         if self.manager == "wpa_cli":
             self.device_path = str(self.call("/fi/w1/wpa_supplicant1", WPA, "GetInterface", self.device))
-            paths = {str(p) for p in self.get(self.device_path, WPA + ".Interface", "Networks")}
             active = str(self.get(self.device_path, WPA + ".Interface", "CurrentNetwork"))
             state = str(self.get(self.device_path, WPA + ".Interface", "State"))
-            try:
-                output = subprocess.run(["wpa_cli", "-i", self.device, "list_networks"],
-                    stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10,
-                    env={**os.environ, "LC_ALL": "C"}, check=True).stdout
-            except (OSError, subprocess.SubprocessError) as exc:
-                raise Refused("native Wi-Fi profile discovery failed", "unconfirmed") from exc
             rows = []
-            # Network.Properties can include secrets. Read only this public list.
-            for line in output.splitlines():
-                fields = line.split("\t")
-                if len(fields) != 4 or not fields[0].isdecimal():
-                    continue
-                number, ssid, bssid, _ = fields
-                path = self.device_path + "/Networks/" + number
-                if path not in paths:
-                    raise Refused("native Wi-Fi profiles changed during discovery; refresh the networks")
-                row = self.row(path, number, ssid, ssid, "native profile", [bssid])
-                row["connected"] = path == active and state == "completed"
+            # A network block can hold a key. Read only its public list columns.
+            for block in self.call(self.device_path, WPA + ".Interface", "ListNetworks"):
+                path = self.device_path + "/Networks/" + block["id"]
+                row = self.row(path, block["id"], block["name"], block["name"], "native profile",
+                               [block["ssid_hex"], block["bssid"]])
+                # Its way in is public, as its name is: which access points of that name are this block's.
+                ways = set(str(self.call(self.device_path, WPA + ".Interface", "GetNetwork", path, "key_mgmt") or "").split())
+                modes = ((["open"] if "NONE" in ways else []) + (["wpa2"] if ways & {"WPA-PSK", "WPA-PSK-SHA256", "FT-PSK"} else [])
+                         + (["wpa3"] if ways & {"SAE", "FT-SAE"} else [])
+                         + (["enterprise"] if any("EAP" in way or way == "IEEE8021X" for way in ways) else []))
+                row.update(ssid_hex=block["ssid_hex"], connected=path == active and state == "completed", modes=modes or None)
                 rows.append(row)
-            if {r["path"] for r in rows} != paths:
-                raise Refused("native Wi-Fi profile discovery was incomplete", "unconfirmed")
             return rows
         objects = self.call("/", "org.freedesktop.DBus.ObjectManager", "GetManagedObjects")
         devices = [str(p) for p, interfaces in objects.items()
@@ -311,7 +417,9 @@ class Profiles:
             if known is None:
                 continue
             row = self.row(path, path, known["Name"], known["Name"], known["Type"], [address])
-            row["connected"] = path == active and station.get("State") == "connected"
+            row.update(ssid_hex=str(known["Name"]).encode("utf-8").hex(),
+                       connected=path == active and station.get("State") == "connected",
+                       modes={"open": ["open"], "psk": ["psk"], "8021x": ["enterprise"]}.get(str(known["Type"])))
             rows.append(row)
         return rows
 
@@ -341,28 +449,29 @@ class Profiles:
         if row.get("kind") in ("access-point", "interface"):
             raise Refused("a new connection needs the native join operation")
         if not row["mutable"]:
-            if self.manager == "wpa_cli":
-                raise Refused("wpa_supplicant's saved networks are changed with its own tools; spark-shell joins networks for this session only")
-            raise Refused("this manager can reuse profile identities; use its native controls until safe lifetime tracking is available")
+            raise Refused("refresh the networks in a live Wi-Fi session")
         if action == "disconnect" and not row["connected"]:
             raise Refused("the selected profile is no longer connected; refresh the networks")
         # A second authoritative read guards selections held while authorizing.
         row = self.selected(target)
         if action == "disconnect" and not row["connected"]:
             raise Refused("the selected connection changed; refresh the networks")
+        receipt = activation = None
         if self.manager != "nmcli":
-            self.standalone(action, row)
+            receipt = self.standalone(action, row)
         elif action == "forget":
             self.call(row["path"], NM + ".Settings.Connection", "Delete")
         elif action == "connect":
-            self.call("/org/freedesktop/NetworkManager", NM, "ActivateConnection",
+            activation = self.call("/org/freedesktop/NetworkManager", NM, "ActivateConnection",
                       self.dbus.ObjectPath(row["path"]), self.dbus.ObjectPath(self.device_path), self.dbus.ObjectPath("/"))
         else:
             active = self.get(self.device_path, NM + ".Device", "ActiveConnection")
             if str(self.get(active, NM + ".Connection.Active", "Connection")) != row["path"]:
                 raise Refused("the selected connection changed; refresh the networks")
-            self.call("/org/freedesktop/NetworkManager", NM, "DeactivateConnection", active)
-        deadline = time.monotonic() + 20
+            # a property read is a variant, and is sent as one: NetworkManager takes an object path and nothing else
+            self.call("/org/freedesktop/NetworkManager", NM, "DeactivateConnection", self.dbus.ObjectPath(str(active)))
+        # NetworkManager gives a network 25 seconds, then gives it up: a connect waits for its answer
+        deadline = time.monotonic() + (28 if activation else 20)
         while True:
             try:
                 current = [r for r in self.snapshot() if r["id"] == target]
@@ -373,27 +482,21 @@ class Profiles:
             done = not current if action == "forget" else len(current) == 1 and current[0]["connected"] == (action == "connect")
             if done:
                 break
+            if activation and ended(self, str(activation)):
+                raise Refused(UNJOINED)   # NetworkManager then goes back to a network it knows by itself
             if time.monotonic() >= deadline:
                 raise Refused("the native Wi-Fi state did not confirm the request", "unconfirmed")
             time.sleep(.1)
-        return {"status": "succeeded", "receipt": {"connect": "selected Wi-Fi profile connected",
+        return {"status": "succeeded", "receipt": receipt or {"connect": "selected Wi-Fi profile connected",
                 "disconnect": "selected Wi-Fi profile disconnected", "forget": "selected Wi-Fi profile removed"}[action]}
 
     def standalone(self, action, row):
         if getattr(self, "observer", None) is None:
             raise Refused("refresh the networks in a live Wi-Fi session")
         if self.manager == "wpa_cli":
-            if action == "forget":
-                # SaveConfig rewrites the entire native file, whose loaded
-                # revision the public API does not expose. Do not erase
-                # unrelated file edits while that persistence guard is absent.
-                raise Refused("wpa_supplicant's saved networks are changed with its own tools; spark-shell joins networks for this session only")
-            if action == "connect":
-                # SelectNetwork disables unrelated profiles. Connection remains
-                # unavailable until those changes have guarded recovery.
-                raise Refused("wpa_supplicant's saved networks are changed with its own tools; spark-shell joins networks for this session only")
-            self.call(self.device_path, WPA + ".Interface", "Disconnect")
-        elif action == "forget":
+            import wifi_live
+            return {"connect": wifi_live.select, "forget": wifi_live.forget, "disconnect": wifi_live.disconnect}[action](self, row)
+        if action == "forget":
             self.call(row["path"], IWD + ".KnownNetwork", "Forget")
         elif action == "disconnect":
             self.call(self.device_path, IWD + ".Station", "Disconnect")
@@ -405,7 +508,12 @@ class Profiles:
             if len(choices) != 1:
                 raise Refused("the selected Wi-Fi network is unavailable; refresh the networks")
             self.selected(row["id"])
-            self.call(choices[0], IWD + ".Network", "Connect")
+            try:
+                self.call(choices[0], IWD + ".Network", "Connect")
+            except Refused as exc:
+                if exc.native.endswith(".Failed"):
+                    raise Refused(UNJOINED) from None   # iwd's answer once the network has turned the connection down
+                raise
 
 
 def main():
@@ -444,16 +552,19 @@ def main():
         if args.action in ("join", "hidden", "restore", "show-recovery"):
             raise Refused("use a live native Wi-Fi session for this operation")
         native = Profiles(args.manager, args.device)
-        result = (native.snapshot() if args.action == "list" else native.around() if args.action == "around" else
-                  native.interface() if args.action == "interface" else
-                  native.selected(args.target) if args.action == "show" else native.act(args.action, args.target))
+        try:
+            result = (native.snapshot() if args.action == "list" else native.around(page=True) if args.action == "around" else
+                      native.interface() if args.action == "interface" else
+                      native.selected(args.target) if args.action == "show" else native.act(args.action, args.target))
+        finally:
+            native.close()
         print(json.dumps(result))
         return 0
     except Refused as exc:
         print(json.dumps({"status": exc.status, "receipt": str(exc)}))
         return 1
     except Exception:
-        print(json.dumps({"status": "unconfirmed", "receipt": "native Wi-Fi profile discovery was unavailable"}))
+        print(json.dumps({"status": "unconfirmed", "receipt": "the Wi-Fi networks could not be read"}))   # a page's row, in its words
         return 1
 
 

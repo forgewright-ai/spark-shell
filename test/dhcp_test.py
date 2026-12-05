@@ -90,7 +90,7 @@ class Wire(unittest.TestCase):
             with self.subTest(version=version), patch.object(native, 'owner'), \
                     patch.object(native, 'query', return_value=(123, version)), \
                     patch.object(native, 'connect') as connect, \
-                    self.assertRaisesRegex(native.Refused, 'safety update'):
+                    self.assertRaisesRegex(native.Refused, 'can stop when asked to change'):
                 native.rebind('eth0', 123, {}, {})
             connect.assert_not_called()
 
@@ -104,7 +104,7 @@ class Wire(unittest.TestCase):
             for action, values in (('dns', ['192.0.2.53']), ('restore', [])):
                 for check in (False, True):
                     with self.subTest(action=action, check=check), \
-                            self.assertRaisesRegex(native.Refused, 'safety update'):
+                            self.assertRaisesRegex(native.Refused, 'can stop when asked to change'):
                         native.run(action, 'a'*64, values, check=check)
             self.assertFalse(native.STATE.exists())
             write.assert_not_called()
@@ -118,7 +118,7 @@ class Wire(unittest.TestCase):
             with self.subTest(version=version), patch.object(native, 'query', query):
                 self.assertEqual(native.owner('eth0'), (123, [{'interface': 'eth0'}]))
                 if version.startswith('10.5.'):
-                    with self.assertRaisesRegex(native.Refused, 'safety update'):
+                    with self.assertRaisesRegex(native.Refused, 'can stop when asked to change'):
                         native.owner('eth0', 123, mutation=True)
                 else:
                     self.assertEqual(native.owner('eth0', 123, mutation=True)[0], 123)
@@ -280,6 +280,18 @@ class Authority(unittest.TestCase):
                 native.run('restore', token, [], caller_uid=1000)
         self.assertEqual(self.writes, [])
 
+    def test_show_says_whether_a_change_can_be_made_and_why_not(self):
+        # the page offers a change only where one can be made: 10.5's control socket can stop the daemon
+        for version, safe in (('10.1.0', True), ('10.3.2', True), ('10.5.2', False), ('10.5.3', False)):
+            with self.subTest(version=version), patch.object(native, 'query', return_value=(123, version)):
+                shown = native.run('show', 'eth0', [])
+                self.assertEqual((shown['version'], shown['mutable']), (version, safe))
+                self.assertEqual('why' in shown, not safe)
+                if not safe:
+                    self.assertEqual(shown['why'], native.held(version))
+                    self.assertIn('dhcpcd ' + version + ' can stop', shown['why'])
+        self.assertEqual(self.writes, [])
+
     def test_show_refuses_an_owner_replaced_while_reading(self):
         started = iter(('1', '2'))
         with patch.object(native, 'selection_identity',
@@ -340,7 +352,7 @@ class Recovery(unittest.TestCase):
                          '--getinterfaces': [{'interface': 'eth0'}]}[command]
         with patch.object(native, 'owner', self.original_owner), \
                 patch.object(native, 'query', query), \
-                self.assertRaisesRegex(native.Refused, 'safety update'):
+                self.assertRaisesRegex(native.Refused, 'can stop when asked to change'):
             self.apply()
         self.assertEqual(self.current, self.before)
         self.assertEqual(self.records, [])

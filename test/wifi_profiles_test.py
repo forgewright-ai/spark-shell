@@ -18,6 +18,11 @@ import provider_acceptance
 from display_test import Provider
 
 
+class Read(str):
+    """A text or a path as a property read gives it: dbus-python marks it a variant and, sent on, sends it as one."""
+    variant_level = 1
+
+
 class NativeFixture(wifi.Profiles):
     def __init__(self, manager):
         self.manager, self.device = manager, "wlan0"
@@ -25,23 +30,30 @@ class NativeFixture(wifi.Profiles):
         self.bus_id = "a" * 32
         self.owner, self.current_owner = ":1.7", ":1.7"
         self.bus = SimpleNamespace(get_name_owner=lambda _: self.current_owner)
-        self.dbus = SimpleNamespace(ObjectPath=str)
+        self.dbus = SimpleNamespace(ObjectPath=str, Dictionary=lambda value, **_: dict(value))
         self.device_path = "/device/1"
         self.entries = [{"path": "/device/1/Networks/" + str(i), "uuid": "uuid-" + str(i),
                          "name": "Cafe", "ssid": b"Cafe", "bssid": "any"} for i in range(2)]
         self.active, self.mutations = "", []
-        self.unreadable, self.noop, self.save = False, False, "OK\n"
+        self.unreadable, self.noop, self.scans = False, False, 0
 
     def get(self, path, interface, name):
         if self.unreadable:
             raise wifi.Refused("unreadable", "unconfirmed")
-        return {"PermHwAddress": "00:11:22:33:44:55", "ActiveConnection": "/active" if self.active else "/",
-                "Connection": self.active, "State": "completed" if self.manager == "wpa_cli" else 2,
-                "Networks": [e["path"] for e in self.entries], "CurrentNetwork": self.active or "/"}[name]
+        value = {"PermHwAddress": "00:11:22:33:44:55", "ActiveConnection": "/active" if self.active else "/",
+                 "Connection": self.active, "State": "completed" if self.manager == "wpa_cli" else 2,
+                 "Networks": [e["path"] for e in self.entries], "CurrentNetwork": self.active or "/",
+                 "LastScan": self.scans, "Scanning": False}[name]
+        return Read(value) if isinstance(value, str) else value
 
     def call(self, path, interface, method, *args):
         if self.unreadable:
             raise wifi.Refused("unreadable", "unconfirmed")
+        if any(getattr(arg, "variant_level", 0) for arg in args):
+            # the service's own answer to a value sent on as a property read gave it (NetworkManager 1.52: "Type of
+            # message, (v), does not match expected type (o)")
+            raise wifi.Refused("the native Wi-Fi service did not confirm the request", "unconfirmed",
+                               "org.freedesktop.DBus.Error.InvalidArgs")
         if method in ("GetDeviceByIpIface", "GetInterface"):
             return self.device_path
         if method == "ListConnections":
@@ -59,6 +71,17 @@ class NativeFixture(wifi.Profiles):
                 result[entry["path"] + "/visible"] = {wifi.IWD + ".Network": {
                     "KnownNetwork": entry["path"], "Device": self.device_path}}
             return result
+        if method == "ListNetworks":
+            # wpa_supplicant's blocks as its control socket lists them: the public columns.
+            return [{"id": e["path"].rsplit("/", 1)[1], "ssid_hex": e["ssid"].hex(), "name": e["name"], "bssid": e["bssid"],
+                     "enabled": True, "current": e["path"] == self.active, "paused": False} for e in self.entries]
+        if method == "GetNetwork" and args[1:] == ("key_mgmt",):
+            # A block's way in, as public as its name. No other field of a block is read for a list.
+            return "WPA-PSK"
+        if method in ("RequestScan", "Scan"):
+            # An open page's scan, over at once. It changes no profile.
+            self.scans += 1
+            return True
         self.mutations.append((path, interface, method, args))
         if self.noop:
             return
@@ -69,20 +92,8 @@ class NativeFixture(wifi.Profiles):
             self.active = path.removesuffix("/visible") if method == "Connect" else args[0]
         elif method in ("DeactivateConnection", "Disconnect"):
             self.active = ""
-        elif method == "SaveConfig":
-            if self.save != "OK\n":
-                raise wifi.Refused("configuration write refused")
         else:
             raise AssertionError("unexpected native operation: " + method)
-
-    def command(self, args, **kwargs):
-        if args[-1] == "list_networks":
-            output = "network id / ssid / bssid / flags\n" + "".join(
-                e["path"].split("/")[-1] + "\t" + e["name"] + "\t" + e["bssid"] + "\t\n" for e in self.entries)
-            return SimpleNamespace(stdout=output)
-        if args[-1] == "save_config":
-            return SimpleNamespace(stdout=self.save)
-        raise AssertionError(args)
 
 
 class RadioFixture(NativeFixture):
@@ -108,7 +119,130 @@ class RadioFixture(NativeFixture):
         return super().call(path, interface, method, *args)
 
 
+class Pace(unittest.TestCase):
+    """The watcher's pause: a scan under way ends it after a second, so its results show as the scan ends."""
+    SCRIPT = r"""
+TMP=$1/watch; mkdir -p "$TMP"; PROVIDE_SECTIONS=''; SPARK_SHELL_PROVIDE_POLL=${POLL:-}
+. "$REPO/src/mcp.sh"
+sleep() { printf '%s ' "$1"; }
+provide_wait "$2" "$3"
+"""
+
+    def pauses(self, section, seconds, poll="", main=None, own=None):
+        import subprocess
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "watch").mkdir()
+            if main is not None:
+                (Path(folder) / "wifi.points").write_text(json.dumps(main))
+            if own is not None:
+                (Path(folder) / "watch/wifi.points").write_text(json.dumps(own))
+            got = subprocess.run(["sh", "-c", self.SCRIPT, "pace", folder, section, str(seconds)], text=True, capture_output=True,
+                                 cwd=folder, env={"PATH": os.environ["PATH"], "REPO": str(REPO), "POLL": poll}, timeout=20)
+            self.assertEqual(got.returncode, 0, got.stderr)
+            return got.stdout.split()
+
+    def test_a_scan_under_way_ends_the_pause_after_a_second(self):
+        looking, listed = [{"kind": "looking"}], [{"kind": "access-point", "name": "cafe"}]
+        self.assertEqual(self.pauses("wifi", 5, main=listed), ["1"] * 5, "no scan: the whole pause, a second at a time")
+        self.assertEqual(self.pauses("wifi", 5), ["1"] * 5, "nothing read yet: the whole pause")
+        self.assertEqual(self.pauses("wifi", 5, main=looking), ["1"], "the page's own read saw the scan start")
+        self.assertEqual(self.pauses("wifi", 5, own=looking), ["1"], "this watcher's last look saw it")
+        self.assertEqual(self.pauses("wifi", 5, main=looking, own=listed), ["1"] * 5,
+                         "the watcher's own look is the later one: a page not read again never keeps it hurried")
+        self.assertEqual(self.pauses("lan", 3, main=looking), ["3"], "another section's pause is its own")
+        self.assertEqual(self.pauses("wifi", ".1", poll=".1", main=looking), [".1"], "a set pause is kept as set")
+
+
+class Rows(unittest.TestCase):
+    """The Wi-Fi page's rows from what a manager reports: one row a network."""
+    SCRIPT = r"""
+TMP=$1; REPO=$2
+PANEL_DOT=@; PANEL_RING=o; PANEL_TICK=v
+SCRUB_JQ='gsub("[\u0000-\u0008\u000b-\u001f\u007f-\u009f]"; "")'
+scrub_text() { cat; }
+panel_bars() { printf '[%s]' "$1"; }
+wifi_tool() { echo nmcli; }
+wifi_if() { echo wlan0; }
+wifi_interface() { echo '{}'; }
+wifi_profiles() { cat "$TMP/saved.json"; }
+wifi_access_points() { cat "$TMP/around.json"; }
+. "$REPO/src/sections.sh"
+panel_rows_wifi wifi "${3:-}"
+"""
+
+    def rows(self, saved, around, full=""):
+        """The page's lines as (text, action, column) for SAVED profiles and the access points AROUND."""
+        import subprocess
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            (Path(folder) / "saved.json").write_text(json.dumps(saved))
+            (Path(folder) / "around.json").write_text(json.dumps(around))
+            got = subprocess.run(["sh", "-c", self.SCRIPT, "rows", folder, str(REPO), full], text=True, capture_output=True,
+                                 cwd=folder, env={"PATH": os.environ["PATH"]}, timeout=20)
+        self.assertEqual((got.returncode, got.stderr), (0, ""))
+        lines = [line.split("\t") for line in got.stdout.splitlines()]
+        return [(line[1], line[2], (line[3:] or [""])[0].split("|")[1] if len(line) > 3 and "|" in line[3] else "") for line in lines[1:]]
+
+    @staticmethod
+    def point(name, security, strength, address, raw=None, **more):
+        raw = name.encode() if raw is None else raw
+        return {"kind": "access-point", "id": "wifi-ap:" + address, "native": address, "name": raw.decode("utf-8", "replace"),
+                "ssid_hex": raw.hex(), "security": security, "security_modes": [security] if security in ("open", "wpa2", "wpa3", "psk") else [],
+                "strength": strength, "connected": False, "mutable": security in ("open", "wpa2", "wpa3", "psk"), **more}
+
+    @staticmethod
+    def profile(name, modes, **more):
+        return {"id": "wifi:" + name, "name": name, "ssid_hex": name.encode().hex(), "security": "native profile",
+                "connected": False, "mutable": True, "modes": modes, **more}
+
+    def test_an_access_point_that_tells_no_name_is_no_row(self):
+        # A hidden network sends no name, or its length in zero bytes. The first rows showed the second as a row
+        # with no words that a click tried to join. It is joined by name, from "join a hidden network".
+        around = [self.point("Cafe", "wpa2", 80, "AA"), self.point("", "wpa2", 99, "BB"), self.point("", "wpa2", 98, "CC", raw=bytes(6)),
+                  self.point("", "open", 97, "DD", raw=bytes(1))]
+        self.assertEqual(self.rows([], around), [("Cafe [3]", "connect wifi-ap:AA", "")])
+        many = around + [self.point(name, "wpa2", 50, name) for name in ("b", "c", "d")]
+        self.assertEqual([row[0] for row in self.rows([], many)], ["Cafe [3]", "b [2]", "c [2]", "1 more"])
+
+    def test_a_network_of_a_saved_name_and_another_security_is_another_network(self):
+        # The first rows dropped every access point named as a saved profile: an open Cafe beside a saved
+        # protected one was on no row, and could not be joined.
+        saved = [self.profile("Cafe", ["wpa2"])]
+        open_cafe, kept = ("Cafe [3]", "connect wifi-ap:AA", "open"), "Cafe v saved"
+        self.assertEqual(self.rows(saved, [self.point("Cafe", "open", 80, "AA")]),
+                         [open_cafe, (kept, "connect wifi:Cafe", "not in reach"), ("forget Cafe", "forget wifi:Cafe", "")])
+        # Its own access point in reach too: the saved one first, by its profile, and the open one still to join.
+        self.assertEqual(self.rows(saved, [self.point("Cafe", "open", 80, "AA"), self.point("Cafe", "wpa2", 40, "BB")]),
+                         [("Cafe [2] v saved", "connect wifi:Cafe", ""), ("forget Cafe", "forget wifi:Cafe", ""), open_cafe])
+        # An access point that offers both ways is the profile's, whichever of them the profile uses.
+        both = self.point("Cafe", "wpa3", 60, "CC", security_modes=["wpa2", "wpa3"])
+        for modes in (["wpa2"], ["wpa3"], ["wpa2", "enterprise"]):
+            with self.subTest(modes=modes):
+                self.assertEqual([row[0] for row in self.rows([self.profile("Cafe", modes)], [both])], ["Cafe [2] v saved", "forget Cafe"])
+
+    def test_where_the_kind_is_not_told_a_saved_name_stands_for_every_access_point_of_it(self):
+        around = [self.point("Cafe", "open", 80, "AA"), self.point("Cafe", "wpa2", 40, "BB")]
+        self.assertEqual([row[0] for row in self.rows([self.profile("Cafe", None)], around)], ["Cafe [3] v saved", "forget Cafe"])
+        # Security this code cannot name (WEP, WPA1 alone) may still be the profile's: never a second row for it.
+        old = [self.point("Cafe", "unsupported", 80, "AA", mutable=False)]
+        self.assertEqual([row[0] for row in self.rows([self.profile("Cafe", ["wpa2"])], old)], ["Cafe [3] v saved", "forget Cafe"])
+
+
 class AccessPoints(unittest.TestCase):
+    def test_a_service_that_cannot_be_reached_is_named_as_a_person_knows_it(self):
+        # The page shows this line. It names the service, never "the native Wi-Fi service".
+        with patch.dict(sys.modules, {"wpa_ctrl": SimpleNamespace(types=None, Bus=lambda device: 1 / 0, boot=lambda: "b" * 32)}):
+            with self.assertRaisesRegex(wifi.Refused, "^wpa_supplicant did not answer$"):
+                wifi.Profiles("wpa_cli", "wlan0")
+        silent = SimpleNamespace(SystemBus=lambda: 1 / 0)
+        for manager, name in (("nmcli", "NetworkManager"), ("iwctl", "iwd")):
+            with self.subTest(manager=manager), patch.dict(sys.modules, {"dbus": silent}):
+                with self.assertRaisesRegex(wifi.Refused, "^" + name + " did not answer$"):
+                    wifi.Profiles(manager, "wlan0")
+        with patch.dict(sys.modules, {"dbus": None}), self.assertRaisesRegex(wifi.Refused, "^Python's D-Bus module is not installed$"):
+            wifi.Profiles("nmcli", "wlan0")
+
     def test_identical_names_and_case_collisions_retain_distinct_access_points(self):
         native = RadioFixture()
         rows = native.around()
@@ -147,13 +281,39 @@ class AccessPoints(unittest.TestCase):
             native.around()
 
 
+    def test_an_open_page_asks_for_a_scan_and_a_single_read_for_none(self):
+        native = RadioFixture()
+        native.around()
+        self.assertEqual(native.scans, 0)
+        # In a live session: one request, then none for half a minute.
+        native.observer = SimpleNamespace(version=lambda path=None: ("epoch", 0), reference=lambda token, path: token)
+        self.assertEqual(len(native.around() + native.around()), 6)
+        self.assertEqual(native.scans, 1)
+        native.looked -= 31
+        native.around()
+        self.assertEqual(native.scans, 2)
+        # A scan the manager refuses leaves the results it has: never a failed read.
+        call = native.call
+        def busy(path, interface, method, *args):
+            if method == "RequestScan":
+                raise wifi.Refused("scanning is not allowed now")
+            return call(path, interface, method, *args)
+        native.call, native.looked = busy, native.looked - 31
+        self.assertEqual([r["name"] for r in native.around()], ["Cafe", "Cafe", "cafe"])
+        self.assertEqual((native.scans, native.mutations), (2, []))
+
+
 class Profiles(unittest.TestCase):
     def fixture(self, manager):
-        native = NativeFixture(manager)
-        stub = patch.object(wifi.subprocess, "run", native.command)
-        stub.start()
-        self.addCleanup(stub.stop)
-        return native
+        return NativeFixture(manager)
+
+    def test_a_saved_profile_tells_its_kind_of_security_and_nothing_more(self):
+        # The page matches access points to a saved profile by name and by this: never a key, never a setting.
+        for manager, modes in (("nmcli", ["enterprise"]), ("wpa_cli", ["wpa2"]), ("iwctl", ["psk"])):
+            with self.subTest(manager=manager):
+                native = self.fixture(manager)
+                self.assertEqual([row["modes"] for row in native.snapshot()], [modes, modes])
+                self.assertEqual(native.mutations, [])
 
     def test_names_case_collisions_and_native_handles_are_not_selection_tokens(self):
         for manager in ("nmcli", "wpa_cli", "iwctl"):
@@ -219,6 +379,47 @@ class Profiles(unittest.TestCase):
         with patch.object(native, "selected", disappear), self.assertRaises(wifi.Refused):
             native.act("forget", target)
         self.assertEqual(native.mutations, [])
+
+    def test_networkmanager_disconnects_and_connects_a_saved_profile(self):
+        # v0.179 to v0.183 sent the active connection on as its property read gave it, a variant: NetworkManager took
+        # no such argument, the page said "did not confirm the request" and the network stayed in use
+        native = self.fixture("nmcli")
+        native.active = native.entries[0]["path"]
+        home = next(row for row in native.snapshot() if row["connected"])
+        self.assertEqual(native.act("disconnect", home["id"]), {"status": "succeeded", "receipt": "selected Wi-Fi profile disconnected"})
+        path, interface, method, args = native.mutations[-1]
+        self.assertEqual((path, interface, method, args), ("/org/freedesktop/NetworkManager", wifi.NM, "DeactivateConnection", ("/active",)))
+        self.assertIs(type(args[0]), str, "an object path of its own, not the property's variant")
+        self.assertEqual([row["connected"] for row in native.snapshot()], [False, False])
+        self.assertEqual(native.act("connect", home["id"]), {"status": "succeeded", "receipt": "selected Wi-Fi profile connected"})
+        path, interface, method, args = native.mutations[-1]
+        self.assertEqual((method, args), ("ActivateConnection", (home["path"], "/device/1", "/")))
+        self.assertEqual([type(arg) for arg in args], [str, str, str])
+        self.assertTrue(next(row for row in native.snapshot() if row["id"] == home["id"])["connected"])
+
+    def test_a_native_error_keeps_its_kind_and_its_name(self):
+        # a denial is its own kind, and any other error carries the service's name for it: a join and a connect tell a
+        # network the service gave up from a request that got no answer
+        class Error(Exception):
+            def get_dbus_name(self):
+                return self.args[0]
+        def raising(name):
+            def method(*args, timeout):
+                raise Error(name)
+            return SimpleNamespace(get_dbus_method=lambda member, interface: method)
+        for name, kind, status, kept in (
+                ("org.freedesktop.NetworkManager.Settings.PermissionDenied", wifi.Denied, "failed", ""),
+                ("org.freedesktop.DBus.Error.AccessDenied", wifi.Denied, "failed", ""),
+                ("org.freedesktop.DBus.Error.UnknownObject", wifi.Refused, "unconfirmed", "org.freedesktop.DBus.Error.UnknownObject"),
+                ("net.connman.iwd.Failed", wifi.Refused, "unconfirmed", "net.connman.iwd.Failed")):
+            native = SimpleNamespace(owner=":1.7", bus=SimpleNamespace(get_object=lambda owner, path, introspect, name=name: raising(name)))
+            with self.subTest(name=name):
+                with self.assertRaises(wifi.Refused) as failure:
+                    wifi.Profiles.call(native, "/x", "org.example", "Get")
+                self.assertIs(type(failure.exception), kind)
+                self.assertEqual((failure.exception.status, failure.exception.native), (status, kept))
+        self.assertTrue(issubclass(wifi.Denied, wifi.Refused) and issubclass(wifi.Rejected, wifi.Refused))
+        self.assertEqual(wifi.Refused("x").native, "")
 
     def test_another_accounts_private_profile_is_skipped_and_never_counted_as_removed(self):
         native = self.fixture("nmcli")

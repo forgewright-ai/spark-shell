@@ -4,7 +4,7 @@
 # reads: APPS LAYOUTS_DIR OS PANEL_CROSS PANEL_GO PANEL_TICK PROVIDE_TOOLS REPO TAB TERM_OWN TMP WM_OWN
 panel_brief_sections() {   # -> the sections the want path offers here, in the brief's order
     for p in layout apps printers vpn firewall window bar notes reminders display keyboard notifications media storage power $(panel_blocks_here); do
-        case $p in bat|clock) continue ;; window|bar|display|keyboard|notifications|media|storage|power) [ "$OS" != Darwin ] && [ "$DESKTOP" = sway ] || continue ;; printers) command -v lpstat >/dev/null 2>&1 || continue ;; apps|vpn|firewall) [ "$OS" != Darwin ] || continue ;; esac
+        case $p in bat|clock) continue ;; window|bar|display|keyboard|notifications|media|storage|power) [ "$OS" != Darwin ] && [ "$DESKTOP" = sway ] || continue ;; printers) command -v lpstat >/dev/null 2>&1 || continue ;; vpn) [ "$OS" != Darwin ] && vpn_here || continue ;; apps|firewall) [ "$OS" != Darwin ] || continue ;; esac
         printf '%s\n' "$p"
     done
 }

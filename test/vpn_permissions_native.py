@@ -32,7 +32,7 @@ def authenticated_client(identifier):
     host = Client(REPO, human=False)
     try:
         target = next(row['tool']['arguments']['profile'] for row in host.rows()
-                      if identifier in row.get('columns', []) and row.get('tool'))
+                      if identifier == row.get('uuid') and row.get('tool'))
         os.environ['SPARK_SHELL_VPN_SESSION'] = target.split(':')[1]
         result = human_call('vpn', {'name': 'vpn_openvpn_endpoint', 'arguments': {
             'profile': target, 'host': 'auth.example', 'port': 1195, 'transport': 'udp'}}, model=False)['structuredContent']
@@ -76,7 +76,7 @@ def client(role, identifier):
     try:
         rows = host.rows()
         target = next(row['tool']['arguments']['profile'] for row in rows
-                      if identifier in row.get('columns', []) and row.get('tool'))
+                      if identifier == row.get('uuid') and row.get('tool'))
         arguments = {'profile': target, 'host': 'changed.example', 'port': 1195, 'transport': 'udp'}
         preflight = {'action': 'check', 'target': None,
                      'value': {'name': 'vpn_openvpn_endpoint', 'arguments': arguments}}
@@ -106,7 +106,7 @@ def client(role, identifier):
         # A terminal host's fresh authorized provider must borrow this exact
         # observation. Its shutdown must leave the original observer alive.
         target = next(row['tool']['arguments']['profile'] for row in host.rows()
-                      if identifier in row.get('columns', []) and row.get('tool'))
+                      if identifier == row.get('uuid') and row.get('tool'))
         os.environ['SPARK_SHELL_VPN_SESSION'] = target.split(':')[1]
         try:
             before = native.profile(path)

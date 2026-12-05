@@ -7,6 +7,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -222,7 +223,7 @@ time.sleep(.5)
                     "home.main(['open', %r])\n" % (str(REPO / "lib"), str(root / "dialog"), str(root / "shell")))
             done = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, timeout=30)
             self.assertIn("home did not map", done.stderr.decode())
-            state = subprocess.run(["ps", "-o", "stat=", "-p", (root / "dialog").read_text().strip()], capture_output=True, text=True).stdout.strip()
+            state = subprocess.run(["ps", "-o", "stat=", "-p", (root / "dialog").read_text().strip()], capture_output=True, text=True, errors="replace").stdout.strip()   # what ps says beside it is not read: once in 47 runs on a loaded Mac it was not text
             self.assertIn(state[:1], ("", "Z"))   # gone, or a husk nothing reaped
 
     @unittest.skipUnless(os.path.exists("/proc/self/cmdline"), "its program's words are read from /proc")
@@ -232,6 +233,12 @@ time.sleep(.5)
         sleeper = subprocess.Popen(["sleep", "30"])
         own = subprocess.Popen([sys.executable, "-c", "import time; time.sleep(30)", "--app-id", "spark-dialog"])
         try:
+            # a child's words are still its parent's until its own program has started: on a busy machine that is
+            # after Popen is back, and the words read then were this test's own (it failed 5 runs in 12 on a loaded VM)
+            for child, word in ((sleeper, b"sleep\x0030"), (own, b"--app-id")):
+                deadline = time.monotonic() + 10
+                while word not in Path("/proc/%d/cmdline" % child.pid).read_bytes() and time.monotonic() < deadline:
+                    time.sleep(.01)
             self.assertIsNone(home.home_id(tree(pid=sleeper.pid)))
             self.assertEqual(home.home_id(tree(pid=own.pid)), 42)
             self.assertEqual(home.home_id(tree()), 42)   # no pid said, as from a stand-in

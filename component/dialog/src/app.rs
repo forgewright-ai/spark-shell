@@ -100,7 +100,18 @@ impl App {
         }
         let plain = field.replace('_', " ");
         if *masked {
-            return Some(format!("the {}, not shown", plain));
+            // a network's own row: the prompt says whose key it takes. A filter typed to find the row is cleared as
+            // the step asks, and the row then lit may be another network's
+            let whose = (step.call.name == "wifi_connect")
+                .then(|| self.asked_row(step.prov, &step.call))
+                .flatten()
+                .filter(|r| r.tool.as_ref() == Some(&step.call))
+                .map(|r| r.text.trim())
+                .filter(|n| !n.is_empty() && n.chars().count() <= 32 && !n.chars().any(char::is_control));
+            return Some(match whose {
+                Some(name) => format!("the {} for {}, not shown", plain, name),
+                None => format!("the {}, not shown", plain),
+            });
         }
         let said = self
             .tool_of(step)
@@ -167,6 +178,26 @@ pub fn ai_access() -> &'static str {
 /// the risk is decided here): a saved password gone, a window closed with its work, a layout written
 /// over, a new device trusted.
 pub const LOCAL_RISK: [&str; 3] = ["wifi_forget", "window_close", "bt_pair"];
+
+/// Steps a person's own pick runs with no question, though their provider asks for a person's grant: a network
+/// or a device connected or let go, a radio's power, a drive mounted, opened or ejected, a network drive
+/// connected, let go or set to connect at login. They asked nothing until v0.179 (a network drive, new in
+/// v0.183, asked after its password) and ask nothing on any desktop: the pick is the yes, and the grant goes
+/// with it. A plan's step and an undo of the same tools still wait for their question.
+pub const OWN_PICK: [&str; 12] = [
+    "wifi_connect",
+    "wifi_disconnect",
+    "bt_connect",
+    "bt_disconnect",
+    "bt_power",
+    "storage_mount",
+    "storage_unmount",
+    "storage_open",
+    "storage_eject",
+    "storage_connect",
+    "storage_disconnect",
+    "storage_login",
+];
 
 /// The home's destinations: a name, what it is for, the sections it holds. Home rows are places;
 /// commands are verbs; AI is what the prompt does, not a place.
@@ -1400,6 +1431,7 @@ impl App {
             || self.wait.is_some()
             || matches!(self.mode, Mode::Listening)
             || self.shown().iter().any(|&p| self.providers[p].reading && !self.providers[p].ready)
+            || self.folder_coming().is_some()
             || self.servers.iter().any(|s| s.pending.values().any(|p| p.kind == Kind::Page))
             || self.view_wait().is_some()
     }
@@ -1410,15 +1442,81 @@ impl App {
         self.pixels && self.files.peek_asked.is_some() && self.files.peek.as_ref().is_some_and(|pk| pk.page.is_none())
     }
 
-    /// The header's march: spark works on words (#139), or the home's first rows are still coming after the open.
-    /// A step, a page, a place's rows show it on their own row: a page slow to come (#122), a step (#196).
+    /// Spark works on words, or the home's first rows are still coming after the open. progress() is every wait the
+    /// indicator shows: these, a step, a page, a place's rows.
     pub fn thinking(&self) -> bool {
         self.wait.is_some() || self.home_reading()
     }
 
-    /// What the march shows: spark's reply is think, its model loading is swell, the home's rows coming is read.
+    /// The motion of those two waits: spark's reply is think, its model loading is swell, the home's rows are read.
     pub fn work(&self) -> Work {
         self.wait.unwrap_or(if self.home_reading() { Work::Read } else { Work::Think })
+    }
+
+    /// The one progress indicator (2026-12-04): what the dialog waits on now, as its motion and the action's name, once
+    /// the wait is felt. It stands at the top right in a window and full screen; the status row says results alone. A
+    /// new slow action is found here and draws nothing of its own.
+    pub fn progress(&self) -> Option<(Work, String)> {
+        let felt = |t: Instant| t.elapsed() >= crate::ui::LAUNCH_FELT;
+        if let (Some((_, op)), Some(since)) = (&self.apps.pending, self.apps.pending_since) {
+            if op == "launch" && felt(since) && !self.apps.pending_name.is_empty() {
+                return Some((Work::March, format!("opening {}", self.apps.pending_name)));
+            }
+        }
+        if let Some(b) = &self.files.batch {
+            if self.running.is_some() && b.current.is_some() && felt(b.since) {
+                return Some((Work::March, b.march()));
+            }
+        }
+        // a step under way, unless it waits on the person (a password, a pairing code) or put a window in front
+        let asking = matches!(self.mode, Mode::Ask { .. } | Mode::Pair { .. });
+        if let Some((p, id, step)) = self.running.as_ref().filter(|_| !asking && !self.hidden) {
+            if self.servers.iter().find(|s| s.idx == *p).and_then(|s| s.asked_at(*id)).is_some_and(felt) {
+                let words = if step.line.trim().is_empty() {
+                    self.step_words(&step.call)
+                } else {
+                    step.line.clone()
+                };
+                return Some((Work::Steps, words));
+            }
+        }
+        if let Some(words) = self.view_wait() {
+            return Some((Work::March, words));
+        }
+        if let Some(w) = self.wait {
+            return Some((w, if w == Work::Swell { "loading the model" } else { "thinking" }.to_string()));
+        }
+        if self.home_reading() && felt(self.born) {
+            return Some((Work::Read, "loading home".to_string()));
+        }
+        if let Some((name, since)) = self.folder_coming() {
+            if felt(since) {
+                return Some((Work::Read, format!("loading {name}")));
+            }
+        }
+        let first = self.shown().into_iter().find(|&p| {
+            let prov = &self.providers[p];
+            prov.reading && !prov.ready && felt(prov.last_read.unwrap_or(self.born))
+            // the first reads go at the open
+        });
+        first.map(|_| (Work::Read, format!("loading {}", self.title())))
+    }
+
+    /// The folder on screen while its rows have not come yet (System > Software, a big folder of files): its name and
+    /// when it was asked. A folder read again while its rows stand is no wait.
+    fn folder_coming(&self) -> Option<(String, Instant)> {
+        let View::Folder(p, uri) = &self.view else { return None };
+        if matches!(&self.folder, Some((fp, fu, _)) if fp == p && fu == uri) {
+            return None;
+        }
+        let since = self.servers.iter().find(|s| s.idx == *p)?.folder_asked()?;
+        let name = self.providers[*p]
+            .rows
+            .rows
+            .iter()
+            .find(|r| r.children.as_deref() == Some(uri.as_str()))
+            .map(|r| r.text.clone());
+        Some((name.filter(|n| !n.trim().is_empty()).unwrap_or_else(|| self.title()), since))
     }
 
     /// The home on screen, its open played, a provider's first rows still coming: for up to HOME_READ_MS from the
@@ -5869,7 +5967,18 @@ impl App {
             }
         }
         if let Some(steps) = self.commands(words) {
-            self.queue.extend(steps.into_iter().map(|s| Step { typed: true, ..s }));
+            // the steps that waited in the box, changed there, are typed words (#53). A line left as it stood, by its
+            // words or by what it calls, is still the step that waited: one spark chose runs as spark's, held and asked
+            // as its plan's are, never as the person's own pick
+            let planned = self.staged.take().map(|st| st.steps).unwrap_or_default();
+            let stands = |s: Step| {
+                let as_planned = |p: &&Step| {
+                    p.line.split_whitespace().eq(s.line.split_whitespace())
+                        || (p.prov == s.prov && p.call.name == s.call.name && p.call.arguments == s.call.arguments)
+                };
+                planned.iter().find(as_planned).cloned().unwrap_or(s)
+            };
+            self.queue.extend(steps.into_iter().map(|s| Step { typed: true, ..stands(s) }));
             return self.next_step();
         }
         self.set_input(words.to_string());
@@ -6903,6 +7012,13 @@ impl App {
         tool.approval || tool.destructive || LOCAL_RISK.contains(&tool.name.as_str())
     }
 
+    /// Whether this step waits for its question: every risky step but a person's own pick of a tool on OWN_PICK.
+    /// A tool its provider calls destructive asks whoever picked it.
+    pub fn asks(&self, tool: &Tool, step: &Step) -> bool {
+        let own = step.who == Who::Person && !tool.destructive && !LOCAL_RISK.contains(&tool.name.as_str()) && OWN_PICK.contains(&tool.name.as_str());
+        self.risky(tool) && !own
+    }
+
     /// The name a rename starts from, so a letter can be changed (the dialog design notes): the words of the row the step is
     /// on, a note's title and never its file; a step no row holds, what its arguments name.
     fn current_name(&self, prov: usize, call: &Call) -> Option<String> {
@@ -7054,7 +7170,7 @@ impl App {
         if let Err(e) = self.checked(&step) {
             return self.step_refused_early(&step, &e);
         }
-        if self.risky(&tool) {
+        if self.asks(&tool, &step) {
             self.stash_draft();
             self.question_back = Some((self.sel, self.in_list));
             self.mode = Mode::Confirm(step);

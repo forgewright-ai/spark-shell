@@ -8,6 +8,7 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 from types import SimpleNamespace
@@ -78,7 +79,7 @@ def wifi():
     sys.path.insert(0, str(REPO / "test"))
     from wifi_profiles_test import NativeFixture
     fixture = NativeFixture(manager)
-    control = HOME / ".local/bin/wpa_cli"
+    control = shutil.which("wpa_cli") or HOME / ".local/bin/wpa_cli"   # where the tree's own PATH finds it: the fixture home, or the system's sbin
     output = subprocess.check_output([str(control), "-i", device, "list_networks"], text=True)
     fixture.entries = []
     for line in output.splitlines():
@@ -89,8 +90,28 @@ def wifi():
                                     "name": name, "ssid": name.encode(), "bssid": bssid})
     selected = (HOME / "wpa.sel").read_text().strip() if (HOME / "wpa.sel").exists() else "0"
     fixture.active = "" if (HOME / "wpa.down").exists() else "/device/1/Networks/" + selected
+    # What the radio sees, from the same stand-in's scan results: public columns only.
+    points, current = {}, "/"
+    status = subprocess.check_output([str(control), "-i", device, "status"], text=True)
+    joined = next((line[6:].upper() for line in status.splitlines() if line.startswith("bssid=")), "")
+    for line in subprocess.check_output([str(control), "-i", device, "scan_results"], text=True).splitlines()[1:]:
+        fields = line.split("\t")
+        if len(fields) == 5:
+            address, _, signal, flags, name = fields
+            path = "/device/1/BSSs/" + str(len(points))
+            points[path] = {"SSID": name.encode(), "BSSID": bytes.fromhex(address.replace(":", "")), "Signal": int(signal),
+                            "Privacy": "WPA" in flags or "WEP" in flags, "Mode": "infrastructure",
+                            "RSN": {"KeyMgmt": ["wpa-psk"]} if "WPA2-PSK" in flags else {}, "WPA": {}}
+            if address.upper() == joined:
+                current = path
+    get, call = fixture.get, fixture.call
+    fixture.get = lambda path, interface, name: (list(points) if name == "BSSs" else current if name == "CurrentBSS"
+                                                 else get(path, interface, name))
+    fixture.call = lambda path, interface, method, *args: (dict(points[path]) if method == "GetAll" and path in points
+                                                           else call(path, interface, method, *args))
     try:
-        result = fixture.snapshot() if action == "list" else fixture.selected(target[0]) if action == "show" else fixture.act(action, target[0])
+        result = (fixture.snapshot() if action == "list" else fixture.around() if action == "around"
+                  else fixture.selected(target[0]) if action == "show" else fixture.act(action, target[0]))
         print(json.dumps(result))
         return 0
     except Exception as exc:

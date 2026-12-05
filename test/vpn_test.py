@@ -4,6 +4,7 @@ import copy
 import json
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import time
@@ -460,6 +461,79 @@ class Operations(unittest.TestCase):
             with self.assertRaises(vpn.Refused):
                 self.native.restore(result["undo"])
         self.assertEqual(len(self.native.mutations), count)
+
+
+class Page(unittest.TestCase):
+    """The VPN page a person reads: a name, its kind and its state. No identifier is among its words."""
+    SCRIPT = r"""set -eu
+OS=Linux; TMP=$PAGE/tmp; REPO=$PAGE_REPO; SCRUB_JQ=.; PROVIDE_PERSON=${PERSON:-}
+. "$REPO/src/vpn.sh"
+vpn_request() { _action=$(jq -r .action); [ -e "$PAGE/$_action.json" ] && cat "$PAGE/$_action.json"; }
+provide_person_ok() { [ "$PROVIDE_PERSON" = 1 ]; }
+vpn_here() { [ -e "$PAGE/nm" ]; }
+provide_vpn_rows
+"""
+    UUID = "9c4acae9-6974-47b2-a5bd-2dc5da3e279d"
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.page = Path(folder.name).resolve()
+        (self.page / "tmp").mkdir()
+        (self.page / "nm").write_text("")
+
+    def write(self, action, value):
+        (self.page / (action + ".json")).write_text(json.dumps(value))
+
+    def rows(self, person=""):
+        got = subprocess.run(["sh", "-c", self.SCRIPT], capture_output=True, text=True, timeout=20,
+                              env={**os.environ, "PAGE": str(self.page), "PAGE_REPO": str(Path(__file__).resolve().parents[1]), "PERSON": person})
+        self.assertEqual(got.returncode, 0, got.stderr)
+        page = json.loads(got.stdout)
+        self.assertEqual(page["short"], [row["id"] for row in page["rows"]])
+        return page
+
+    def profile(self, **changes):
+        return {"id": "vpn:" + "a" * 32, "uuid": self.UUID, "name": "Office", "type": "wireguard", "connected": False, "active": [],
+                "mutable": True, "peers": [], "transport": "udp", "endpoint": "", **changes}
+
+    def test_a_profile_is_its_name_kind_and_state_and_its_uuid_is_no_word_on_the_page(self):
+        self.write("list", [self.profile(), self.profile(id="vpn:" + "b" * 32, uuid="0" * 8 + self.UUID[8:], name="Home", type="openvpn",
+                                                         connected=True, active=["/a/1"])])
+        self.write("recoveries", {"rows": [{"id": "vpn-undo:1", "uuid": self.UUID, "action": "dns", "name": "Office", "available": True},
+                                           {"id": "vpn-undo:2", "uuid": self.UUID, "action": "remove", "name": "Office", "available": False}],
+                                  "unreadable": True, "next": None})
+        page = self.rows()
+        self.assertEqual((page["title"], page["state"]), ("vpn", "connected"))
+        rows = {row["id"]: row for row in page["rows"]}
+        office, home = rows["vpn:" + "a" * 32], rows["vpn:" + "b" * 32]
+        self.assertEqual((office["text"], office["columns"], office["tool"]["name"]), ("Office", ["WireGuard", "disconnected"], "vpn_connect"))
+        self.assertEqual((home["text"], home["columns"], home["sign"], home["tool"]["name"]), ("Home", ["OpenVPN", "connected"], "on", "vpn_disconnect"))
+        self.assertEqual(office["uuid"], self.UUID, "a proof finds its row by this field")
+        self.assertEqual((rows["vpn-undo:1"]["columns"], rows["vpn-undo:2"]["columns"]), (["can be taken back"], ["not confirmed: refresh the profile"]))
+        self.assertEqual(rows["vpn-undo:2"]["tool"], None)
+        words = [row["text"] for row in page["rows"]] + [word for row in page["rows"] for word in row["columns"]]
+        self.assertFalse([word for word in words if self.UUID[9:] in word], "v0.179 to v0.183 printed each profile's uuid beside its name")
+        self.assertTrue(all(len(word) <= 46 for word in words), "a row is cut at the window's width")
+
+    def test_no_profile_and_a_person_at_the_dialog_are_offered_the_ways_to_add_one(self):
+        self.write("list", [])
+        self.write("recoveries", {"rows": [], "unreadable": False, "next": None})
+        self.assertEqual((self.rows()["state"], self.rows()["rows"]), ("no profiles", []))
+        self.write("prepared-list", [{"prepared": "vpn-draft:1", "name": "Office", "type": "openvpn"}])
+        rows = self.rows(person="1")["rows"]
+        self.assertEqual([(row["text"], row["columns"]) for row in rows], [
+            ("review prepared Office", ["OpenVPN", "not saved"]), ("import VPN profile", []),
+            ("create WireGuard profile", []), ("create OpenVPN profile", [])])
+
+    def test_a_read_that_fails_is_said_once_and_a_machine_without_networkmanager_says_whose_profiles_they_are(self):
+        page = self.rows()
+        self.assertEqual((page["state"], [(row["text"], row["muted"]) for row in page["rows"]]),
+                         ("not read", [("the VPN profiles could not be read", True)]))
+        (self.page / "nm").unlink()
+        page = self.rows()
+        self.assertEqual((page["state"], [(row["text"], row["muted"]) for row in page["rows"]]), ("not available here", [
+            ("VPN profiles are kept by NetworkManager", True), ("it does not run the network on this machine", True)]))
 
 
 if __name__ == "__main__":

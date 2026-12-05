@@ -63,6 +63,43 @@ root_ready() {   # root_ready ROW -- a root to write with, asked once; else a to
 # under /boot (a vfat ESP, dmask 0077) a user cannot see a file: root tests
 # and reads there, and a failed chmod is no error (vfat has no modes)
 root_exists() { [ -e "$1" ] || root_do test -e "$1" 2>/dev/null; }   # root_exists PATH
+# polkit's rules folder is closed to every account but polkitd's on many systems (Void, Arch: 0700 or 0750). A rule
+# there shows nothing to a test of yours: read that way, spark-shell wrote its rule again at every on, over one the
+# admin had changed, and off dropped its record and left the rule. Root looks instead, where root answers without a
+# password or once you gave one (ask).
+seen_absent() {   # seen_absent PATH -> true when you can tell PATH is not there: the nearest folder above it that exists lets you look inside
+    _sa=$1
+    while [ ! -e "$_sa" ] && [ ! -L "$_sa" ]; do
+        _sp=$(dirname "$_sa")
+        if [ -d "$_sp" ]; then [ -x "$_sp" ]; return; fi
+        [ "$_sp" != "$_sa" ] || return 1
+        _sa=$_sp
+    done
+    return 1
+}
+root_rule_state() {   # root_rule_state PATH [ask] -> none, link, its cksum, or hidden: closed to you, and no root looked (none to look without asking, or the one asked gave no answer)
+    if [ -L "$1" ]; then echo link; return 0; fi
+    if [ -f "$1" ] && [ -r "$1" ]; then cksum < "$1"; return 0; fi
+    if seen_absent "$1"; then echo none; return 0; fi
+    [ -n "${2:-}" ] || [ -n "$ROOT" ] || sudo -n true 2>/dev/null || { echo hidden; return 0; }
+    # one look, as root. No answer (sudo refused, or its time ran out) is not "none there": that read as a rule to
+    # write again, and at off as nothing to take back
+    _rr=$(root_do sh -c 'if [ -L "$1" ]; then echo link; elif [ -e "$1" ]; then cksum < "$1"; else echo none; fi' sh "$1" 2>/dev/null) || _rr=''
+    echo "${_rr:-hidden}"
+}
+rule_calls() {   # rule_calls STATE RECORDED NEW -> what a rule this code writes calls for, in STATE (root_rule_state's word): write (none there, or ours and of another release), keep (as NEW, and recorded so), adopt (as NEW, with no record of it: ours all the same), preserved (a link, or neither as NEW nor as RECORDED), look (hidden and not known to be as NEW)
+    case $1 in
+        none) echo write ;;
+        link) echo preserved ;;
+        hidden) if [ -n "$2" ] && [ "$2" = "$3" ]; then echo keep; else echo look; fi ;;
+        "$3") if [ "$2" = "$3" ]; then echo keep; else echo adopt; fi ;;   # byte for byte what this code writes
+        *) if [ -n "$2" ] && [ "$1" = "$2" ]; then echo write; else echo preserved; fi ;;
+    esac
+}
+rule_standing() { rule_calls "$(root_rule_state "$1" "${4:-}")" "$2" "$3"; }   # rule_standing PATH RECORDED NEW [ask] -> rule_calls' word for the rule at PATH, looked at once
+rule_take() {   # rule_take PATH RECORDED -> gone (as RECORDED: removed), none (not there), changed (a link, or not as RECORDED: left), or nothing where root gave no answer. One root step: what is removed is what was looked at
+    root_do sh -c 'if [ -L "$1" ]; then echo changed; elif [ ! -e "$1" ]; then echo none; elif [ "$(cksum < "$1")" = "$2" ]; then rm -f "$1" && echo gone; else echo changed; fi' sh "$1" "$2" 2>/dev/null || :
+}
 root_bytes() { root_do tee "$2" < "$1" 2>&1 >/dev/null; }   # root_bytes SRC DST -> the system's words when DST could not be written. SRC is opened as you, never as root: a link of yours to a file you cannot read is refused here, and is not copied for everyone to read
 root_try() {   # root_try SRC DST [MODE] -- a root file written from SRC; a new one takes MODE (0644). False when it could not be written, root_why the system's words: for a step that has its own row for that
     _new=0; root_exists "$2" || _new=1

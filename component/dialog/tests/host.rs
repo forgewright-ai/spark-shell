@@ -439,6 +439,229 @@ fn an_undo_that_carries_a_secret_is_not_kept_and_esc_closes() {
     assert_eq!(app.quit, Some(0), "so Esc closes");
 }
 
+/// A section's stub for one tool that asks for the person's grant, and one row with it.
+fn granted_stub(section: &'static str, tool: &str, key: &str, target: &str, destructive: bool, ask: &[&str], seen: Arc<Mutex<Vec<Value>>>) -> Script {
+    let mut properties = json!({key: {"type": "string"}});
+    for field in ask {
+        properties[*field] = json!({"type": "string", "format": "password"});
+    }
+    let tools = json!([{"name": tool, "title": format!("{} TARGET", tool.replace('_', " ")),
+        "inputSchema": {"type": "object", "properties": properties, "required": [key], "additionalProperties": false},
+        "annotations": {"destructiveHint": destructive}, "_meta": {"spark-shell/approval": true}}]);
+    let rows = json!({"title": section, "rows": [{"id": "one", "sign": "ring", "text": "Lab Home",
+        "tool": {"name": tool, "arguments": {key: target}, "ask": ask}, "more": [], "columns": [], "children": null}], "short": []});
+    section_stub(section, tools, rows, 0, move |v, send| {
+        seen.lock().unwrap().push(v["params"].clone());
+        send(result(
+            &v["id"],
+            json!({"content": [], "structuredContent": {"receipt": "done"}, "isError": false}),
+        ));
+    })
+}
+
+#[test]
+fn a_person_s_own_pick_of_a_connection_asks_nothing_and_a_plan_s_step_still_asks() {
+    // v0.179 gave these tools the person's grant, and with the grant a question on every pick: a join asked its
+    // password and then "wifi connect wifi-ap:... / keep working". Until then each ran when picked, as on any desktop
+    assert_eq!(
+        spark_dialog::app::OWN_PICK,
+        [
+            "wifi_connect",
+            "wifi_disconnect",
+            "bt_connect",
+            "bt_disconnect",
+            "bt_power",
+            "storage_mount",
+            "storage_unmount",
+            "storage_open",
+            "storage_eject",
+            "storage_connect",
+            "storage_disconnect",
+            "storage_login"
+        ],
+        "the steps that ran unasked until v0.179, and a network drive's: each is tried below"
+    );
+    for name in spark_dialog::app::OWN_PICK {
+        let section: &'static str = name.split('_').next().unwrap();
+        let (key, prefix) = match name {
+            "bt_power" => ("adapter", "bt-adapter:"),
+            "wifi_connect" => ("name", "wifi-ap:"),
+            // a network drive is named by its address
+            "storage_connect" | "storage_disconnect" | "storage_login" => ("address", "smb:"),
+            _ => (
+                "name",
+                if section == "wifi" {
+                    "wifi:"
+                } else if section == "bt" {
+                    "bt:"
+                } else {
+                    "storage:"
+                },
+            ),
+        };
+        let target = format!("{}{}:{}", prefix, "f".repeat(32), "a".repeat(64));
+        let (mut app, rx, tx) = app_with(&[section]);
+        let seen = Arc::new(Mutex::new(vec![]));
+        app.servers
+            .push(stub(0, section, granted_stub(section, name, key, &target, false, &[], seen.clone()), tx));
+        app.start();
+        assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+        assert!(app.providers[0].tools[0].approval, "{name}: its provider asks for the person's grant");
+        at_row(&mut app, View::Section(0), 0);
+        app.enter();
+        assert!(!matches!(app.mode, Mode::Confirm(_)), "{name}: a person's own pick is its yes: {:?}", app.mode);
+        assert!(
+            pump(&mut app, &rx, |a| a.running.is_none() && !seen.lock().unwrap().is_empty()),
+            "{name} runs when picked"
+        );
+        let first = seen.lock().unwrap()[0].clone();
+        assert_eq!((&first["name"], &first["arguments"]), (&json!(name), &json!({key: target})));
+        // the same step from a plan of spark's, and from an undo, waits for its question: nobody picked it
+        for who in [spark_dialog::app::Who::Model, spark_dialog::app::Who::Undo] {
+            let call = app.providers[0].rows.rows[0].tool.clone().unwrap();
+            app.run(spark_dialog::app::Step {
+                contract: None,
+                prov: 0,
+                call,
+                who: who.clone(),
+                line: format!("{} lab home", name.replace('_', " ")),
+                typed: false,
+            });
+            assert!(
+                matches!(app.mode, Mode::Confirm(_)),
+                "{name} from {who:?} asks first: {:?} {:?}",
+                app.mode,
+                app.reply
+            );
+            app.sel = 1; // keep working
+            app.enter();
+            assert!(matches!(app.mode, Mode::Normal), "{name}: keep working runs nothing");
+        }
+        assert_eq!(seen.lock().unwrap().len(), 1, "{name}: only the person's pick ran");
+    }
+}
+
+#[test]
+fn a_plan_s_step_left_as_it_stood_still_asks_when_the_box_was_changed() {
+    // a plan of spark's is typed words once the box changes (#53), and typed words are the person's own: a join spark
+    // chose ran with no question when the person changed anything beside it, a line added or one taken out
+    let (mut app, rx, tx) = app_with(&["wifi"]);
+    let target = format!("wifi-ap:{}:{}", "f".repeat(32), "a".repeat(64));
+    let seen = Arc::new(Mutex::new(vec![]));
+    app.servers.push(stub(
+        0,
+        "wifi",
+        granted_stub("wifi", "wifi_connect", "name", &target, false, &[], seen.clone()),
+        tx,
+    ));
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+    // as spark steps sends it, no line: the box shows the tool's title with the value; and with a line of its own
+    let plain = json!({"answer": "", "steps": [{"name": "wifi_connect", "arguments": {"name": target}}], "refused": []}).to_string();
+    let said =
+        json!({"answer": "", "steps": [{"name": "wifi_connect", "arguments": {"name": target}, "line": "wifi connect lab home"}], "refused": []}).to_string();
+    for (plan, change) in [(&plain, "a line's end"), (&plain, "another case"), (&said, "a line's end")] {
+        app.plan(plan);
+        assert!(app.staged_now(), "{change}: the plan waits in the box: {:?} {:?}", app.input, app.reply);
+        if change == "a line's end" {
+            app.paste("\n");
+        } else {
+            app.input = app.input.replacen("wifi", "WIFI", 1); // the same length: the cursor stays where it was
+        }
+        assert!(!app.staged_now(), "{change}: the box no longer holds the plan as it came");
+        app.in_list = false;
+        app.enter();
+        assert!(
+            matches!(&app.mode, Mode::Confirm(step) if step.call.arguments == *json!({"name": target}).as_object().unwrap()),
+            "{change}: the step is still the one spark chose, and asks: {:?} {:?}",
+            app.mode,
+            app.reply
+        );
+        app.sel = 1; // keep working
+        app.enter();
+        assert!(matches!(app.mode, Mode::Normal), "{change}: keep working runs nothing");
+        assert!(app.staged.is_none(), "{change}: the plan is spent, no step of it left to run");
+        while !app.input.is_empty() {
+            app.escape();
+        }
+    }
+    std::thread::sleep(Duration::from_millis(100));
+    assert!(seen.lock().unwrap().is_empty(), "nothing ran: {:?}", seen.lock().unwrap());
+    // the line the person changed is the person's own: it names another network, and runs at Enter
+    app.plan(&plain);
+    assert!(app.staged_now());
+    app.backspace();
+    app.paste("b");
+    app.in_list = false;
+    app.enter();
+    assert!(
+        !matches!(app.mode, Mode::Confirm(_)),
+        "a line the person changed is the person's pick: {:?}",
+        app.mode
+    );
+    assert!(
+        pump(&mut app, &rx, |a| a.running.is_none() && !seen.lock().unwrap().is_empty()),
+        "the changed line runs"
+    );
+    let other = format!("{}b", &target[..target.len() - 1]);
+    assert_eq!(seen.lock().unwrap()[0]["arguments"], json!({"name": other}));
+}
+
+#[test]
+fn a_join_asks_its_password_and_nothing_more() {
+    let (mut app, rx, tx) = app_with(&["wifi"]);
+    let target = format!("wifi-ap:{}:{}", "f".repeat(32), "a".repeat(64));
+    let seen = Arc::new(Mutex::new(vec![]));
+    app.servers.push(stub(
+        0,
+        "wifi",
+        granted_stub("wifi", "wifi_connect", "name", &target, false, &["password"], seen.clone()),
+        tx,
+    ));
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+    at_row(&mut app, View::Section(0), 0);
+    app.enter();
+    assert!(matches!(app.mode, Mode::Ask { masked: true, .. }), "the key is asked, masked: {:?}", app.mode);
+    // the prompt names the network the key is for (v0.184: it said "the password, not shown" over a list whose lit
+    // row could be another network's, once the filter typed to find this one was cleared)
+    assert_eq!(app.placeholder(), "the password for Lab Home, not shown");
+    typed(&mut app, "lab-home-key");
+    app.enter();
+    assert!(!matches!(app.mode, Mode::Confirm(_)), "the key typed and Enter is the yes: {:?}", app.mode);
+    assert!(
+        pump(&mut app, &rx, |a| a.running.is_none() && !seen.lock().unwrap().is_empty()),
+        "the join runs"
+    );
+    assert_eq!(seen.lock().unwrap()[0]["arguments"], json!({"name": target, "password": "lab-home-key"}));
+}
+
+#[test]
+fn a_person_s_own_pick_still_asks_where_the_step_is_destructive_or_on_no_list() {
+    let target = format!("wifi-ap:{}:{}", "f".repeat(32), "a".repeat(64));
+    // a tool its provider calls destructive asks whoever picked it; one that only asks for the grant, and is not
+    // one of the steps that ran unasked until v0.179, asks as it did (a VPN's, the firewall's)
+    for (name, destructive) in [("wifi_connect", true), ("wifi_join", false)] {
+        let (mut app, rx, tx) = app_with(&["wifi"]);
+        let seen = Arc::new(Mutex::new(vec![]));
+        app.servers
+            .push(stub(0, "wifi", granted_stub("wifi", name, "name", &target, destructive, &[], seen.clone()), tx));
+        app.start();
+        assert!(pump(&mut app, &rx, |a| a.providers[0].ready && !a.providers[0].tools.is_empty()));
+        at_row(&mut app, View::Section(0), 0);
+        app.enter();
+        assert!(matches!(app.mode, Mode::Confirm(_)), "{name} asks first: {:?}", app.mode);
+        assert!(seen.lock().unwrap().is_empty(), "{name}: nothing ran before its yes");
+    }
+    for name in spark_dialog::app::LOCAL_RISK {
+        assert!(!spark_dialog::app::OWN_PICK.contains(&name), "{name} is risky on this machine: it always asks");
+    }
+    // a saved network drive forgotten is its provider's destructive step, and the undo of one is nobody's pick
+    for name in ["storage_forget", "storage_restore"] {
+        assert!(!spark_dialog::app::OWN_PICK.contains(&name), "{name} always asks");
+    }
+}
+
 #[test]
 fn a_row_that_asks_for_words_says_what_they_are() {
     let (mut app, rx, tx) = app_with(&["reminders"]);
@@ -533,7 +756,7 @@ fn a_secret_typed_for_a_step_at_home_is_not_searched_for() {
         typed: false,
     });
     assert!(matches!(app.mode, Mode::Ask { masked: true, .. }), "{:?}", app.mode);
-    assert_eq!(app.placeholder(), "the password, not shown");
+    assert_eq!(app.placeholder(), "the password for net, not shown");
     seen.lock().unwrap().clear();
     typed(&mut app, "hunter2 xyzzy");
     assert!(app.search_at.is_none(), "no search waits on a value typed for a step");
@@ -2453,34 +2676,45 @@ fn a_provider_runs_in_a_process_group_of_its_own_and_ends_when_its_input_does() 
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// The first row of the dialog drawn now: the header, where the bar shows.
-/// The header shows a wait: the cells of Stone's frames, its sign on dots or its gauge pair (#248).
+/// The row shows a wait: the cells of Stone's frames, its sign on dots or its gauge pair (#248).
 fn marching(h: &str) -> bool {
     h.contains(spark_dialog::glyphs::STONE.gauge_on) || h.contains(spark_dialog::glyphs::STONE.gauge_off)
 }
 
-fn header(app: &App) -> String {
+/// The row above the line, drawn now: where the progress indicator stands.
+fn top_row(app: &App) -> String {
     use spark_dialog::grid::Buffer;
     use spark_dialog::grid::Rect;
     let (w, h) = (spark_dialog::app::WIDTH, spark_dialog::app::HEIGHT);
     let mut b = Buffer::empty(Rect::new(0, 0, w, h));
     spark_dialog::ui::draw(app, &palette("tokyonight-night"), "Sun 18 Oct \u{b7} 12:04", &mut b);
-    (0..w).map(|x| b[(x, 0)].symbol().to_string()).collect()
+    let y = spark_dialog::ui::head(app).prompt - 1;
+    (0..w).map(|x| b[(x, y)].symbol().to_string()).collect()
 }
 
 #[test]
-fn the_march_is_sparks_alone() {
+fn every_wait_shows_the_one_indicator_with_its_name_once_it_is_felt() {
     let (mut app, rx, _c, _r) = started();
     assert!(!app.busy(), "nothing asked, nothing shown");
-    assert!(!marching(&header(&app)), "{:?}", header(&app));
+    assert!(!marching(&top_row(&app)), "{:?}", top_row(&app));
 
-    // a step running shows no march: its answer is its toast (#139, #133)
+    // a step running: nothing while a quick answer can still come, then its name and the bar at the top right
     app.plan(r#"{"answer": "", "steps": [{"name": "window_focus", "arguments": {"name": "terminal"}, "line": "window focus terminal"}], "refused": []}"#);
     app.enter();
     assert!(app.running.is_some() && !app.thinking());
     app.frame = 1;
-    assert!(!marching(&header(&app)), "a step marches no more: {:?}", header(&app));
+    assert!(!marching(&top_row(&app)), "a quick step never flashes the wait: {:?}", top_row(&app));
+    let (p, id) = app.running.as_ref().map(|(p, id, _)| (*p, *id)).unwrap();
+    let asked = std::time::Instant::now() - std::time::Duration::from_millis(400);
+    app.servers.iter_mut().find(|s| s.idx == p).unwrap().pending.get_mut(&id).unwrap().since = asked;
+    assert_eq!(app.progress().map(|(w, _)| w), Some(Work::Steps));
+    assert!(
+        marching(&top_row(&app)) && top_row(&app).contains("window focus"),
+        "the step's name and the bar: {:?}",
+        top_row(&app)
+    );
     assert!(pump(&mut app, &rx, |a| a.running.is_none()));
+    assert!(app.progress().is_none() && !marching(&top_row(&app)), "its answer ends it");
 
     // words that go to spark: a light bouncing, until the plan comes
     app.cfg.spark_shell = "/bin/spark-shell".into();
@@ -2492,12 +2726,14 @@ fn the_march_is_sparks_alone() {
     app.frame = 3;
     let mut buffer = spark_dialog::grid::Buffer::empty(spark_dialog::grid::Rect::new(0, 0, 60, 40));
     spark_dialog::ui::draw(&app, &palette("tokyonight-night"), "", &mut buffer);
-    let header: String = (0..60).map(|x| buffer[(x, 0)].symbol()).collect();
+    let top: String = (0..60).map(|x| buffer[(x, spark_dialog::ui::head(&app).prompt - 1)].symbol()).collect();
     assert!(
-        header.contains(&progress::bar(Work::Think, &spark_dialog::glyphs::STONE, 3)),
-        "the march is the header's: {:?}",
-        header
+        top.contains(&progress::bar(Work::Think, &spark_dialog::glyphs::STONE, 3)) && top.contains("thinking"),
+        "the indicator stands over the line: {:?}",
+        top
     );
+    let band: String = (0..60).map(|x| buffer[(x, 0)].symbol()).collect();
+    assert!(!marching(&band), "never on the band, so its title never moves: {:?}", band);
     // the line holds the controls' labels (attach, talk) at its end: the march never stands among them
     let line: String = (0..60).map(|x| buffer[(x, spark_dialog::ui::head(&app).prompt)].symbol()).collect();
     assert!(
@@ -2527,14 +2763,14 @@ fn a_model_that_loads_is_a_swell_and_a_recording_waits_like_a_thought() {
     assert_eq!(app.work(), Work::Swell, "switching the model: spark's server loads it, no estimate");
     app.frame = 3;
     // the family's gauge pair at its widest, all eight lit (#248)
-    assert!(header(&app).contains(&spark_dialog::glyphs::STONE.gauge_on.repeat(8)), "{:?}", header(&app));
+    assert!(top_row(&app).contains(&spark_dialog::glyphs::STONE.gauge_on.repeat(8)), "{:?}", top_row(&app));
     app.frame = 0;
     let swell = format!(
         "{0}{0}{0}{1}{1}{0}{0}{0}",
         spark_dialog::glyphs::STONE.gauge_off,
         spark_dialog::glyphs::STONE.gauge_on
     );
-    assert!(header(&app).contains(&swell), "two lit in the middle: {:?}", header(&app));
+    assert!(top_row(&app).contains(&swell), "two lit in the middle: {:?}", top_row(&app));
     app.helper(spark_dialog::app::Helper::ModelSet, Ok(String::new()));
     assert!(!app.busy());
 
@@ -2543,11 +2779,11 @@ fn a_model_that_loads_is_a_swell_and_a_recording_waits_like_a_thought() {
     app.talk = spark_dialog::app::Talk::Click;
     app.chip(3);
     assert_eq!(app.mode, Mode::Listening);
-    assert!(!app.thinking() && !marching(&header(&app)), "a recording is no AI call yet: no march (#139)");
+    assert!(!app.thinking() && !marching(&top_row(&app)), "a recording is no AI call yet: no march (#139)");
 }
 
 #[test]
-fn the_rows_of_a_place_being_read_show_no_march() {
+fn the_rows_of_a_place_show_the_indicator_once_their_wait_is_felt() {
     let (mut app, rx, tx) = app_with(&["window"]);
     let script: common::Script = Box::new(move |v, send| {
         if let Some(r) = ordinary("window", v, &window_tools(), &window_rows()) {
@@ -2557,10 +2793,57 @@ fn the_rows_of_a_place_being_read_show_no_march() {
     app.servers.push(stub(0, "window", script, tx));
     app.start();
     app.view = View::Section(0);
-    assert!(app.busy() && !app.thinking(), "a place opened while its rows come: busy, and no march (#139)");
-    assert!(!marching(&header(&app)), "{:?}", header(&app));
+    assert!(
+        app.busy() && !app.thinking(),
+        "a place opened while its rows come: busy, and spark is not asked"
+    );
+    assert!(!marching(&top_row(&app)), "rows that come at once never flash the wait: {:?}", top_row(&app));
+    app.providers[0].last_read = Some(std::time::Instant::now() - std::time::Duration::from_millis(400));
+    assert_eq!(app.progress().map(|(w, _)| w), Some(Work::Read));
+    let top = top_row(&app);
+    assert!(marching(&top) && top.contains("loading"), "{:?}", top);
     assert!(pump(&mut app, &rx, |a| a.providers[0].ready));
-    assert!(!app.busy());
+    assert!(!app.busy() && app.progress().is_none());
+}
+
+#[test]
+fn a_folder_slow_to_come_says_loading_and_its_row_name() {
+    let (mut app, rx, tx) = app_with(&["system"]);
+    let section = json!({"title": "system", "rows": [
+        {"id": "system:software", "sign": "opens", "text": "software", "tool": null, "more": [], "columns": [], "children": "spark-shell://system/rows/software", "group": null}
+    ], "short": ["system:software"]});
+    let folder = json!({"title": "software", "rows": [
+        {"id": "system:software:update", "sign": "blank", "text": "update", "tool": null, "more": [], "columns": [], "children": null, "group": null}
+    ], "short": []});
+    let script: common::Script = Box::new(move |v, send| {
+        if v.get("method").and_then(Value::as_str) == Some("resources/read") && v.pointer("/params/uri") != Some(&json!("spark-shell://system/rows")) {
+            return send(result(
+                &v["id"],
+                json!({"contents": [{"uri": v["params"]["uri"], "mimeType": "application/json", "text": folder.to_string()}]}),
+            ));
+        }
+        if let Some(r) = ordinary("system", v, &json!([]), &section) {
+            send(r);
+        }
+    });
+    app.servers.push(stub(0, "system", script, tx));
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers[0].ready));
+    app.view = View::Section(0);
+    app.in_list = true;
+    app.sel = 0;
+    app.enter();
+    assert!(matches!(app.view, View::Folder(0, _)), "{:?}", app.view);
+    assert!(app.busy() && app.progress().is_none(), "a folder that comes at once never flashes the wait");
+    let asked = std::time::Instant::now() - std::time::Duration::from_millis(400);
+    for p in app.servers[0].pending.values_mut() {
+        p.since = asked;
+    }
+    assert_eq!(app.progress(), Some((Work::Read, "loading software".to_string())));
+    let top = top_row(&app);
+    assert!(marching(&top) && top.contains("loading software"), "{:?}", top);
+    assert!(pump(&mut app, &rx, |a| a.folder.is_some()));
+    assert!(!app.busy() && app.progress().is_none() && !marching(&top_row(&app)), "its rows end it");
 }
 
 // Both the attachment reader and the task adapter are inference requests.
