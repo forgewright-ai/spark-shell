@@ -43,6 +43,8 @@ enum Ev {
     /// The dialog's own window says its size in pixels, and where the pointer is, before the event it belongs to.
     Px(u32, u32),
     At(f64, f64),
+    /// A finger came down on the dialog's own window, said before its button.
+    Touch,
     Font(spark_dialog::draw::Cell, spark_dialog::draw::Cell, (f64, f64), [(f64, f64); 5]),
     Mcp(Incoming),
     Tick,
@@ -164,8 +166,7 @@ fn open_window(font: &str, title: &str, tx: mpsc::Sender<Ev>) -> Result<Window, 
             Out::At(x, y) => Ev::At(x, y),
             Out::Drawn => Ev::Drawn,
             Out::Gone => Ev::Gone,
-            // the dialog's keyboard comes on a tap of a hidden answer's line, finger or mouse alike
-            Out::Touch => return,
+            Out::Touch => Ev::Touch,
         });
     })
 }
@@ -679,6 +680,17 @@ fn pressed(app: &App, target: &scene::Target) -> Option<String> {
     }
 }
 
+/// A press in the dialog's window, as the keypad takes it: the finger's or the mouse's, and off the line and the
+/// keypad it takes the keypad away (the keypad is the line's). -> whether it is on the line or the keypad.
+fn keypad_press(app: &mut App, target: Option<&scene::Target>, laid_out: bool, finger: bool) -> bool {
+    app.finger = finger;
+    let on_pad = matches!(target, Some(scene::Target::Prompt | scene::Target::Pad(_) | scene::Target::PadAir));
+    if laid_out && !on_pad {
+        app.keypad_away();
+    }
+    on_pad
+}
+
 /// How far a press may move and still be a click, in pixels: a finger is never still.
 const DRAG_SLOP: f64 = 8.0;
 
@@ -690,6 +702,7 @@ fn act(app: &mut App, target: scene::Target) {
         scene::Target::Chip(c) => app.chip(c),
         scene::Target::Prompt => app.focus_prompt(),
         scene::Target::Pad(p) => app.pad_press(p),
+        scene::Target::PadAir => {}
         scene::Target::Undo => app.undo_now(),
         scene::Target::Head(label) => app.apps_heading(&label),
         scene::Target::Home => app.go_home(),
@@ -728,6 +741,8 @@ fn pointer_in(app: &App, sc: &scene::Scene, drawn: &ui::Drawn, at: (f64, f64), c
     }
     match (sc.hit(at.0, at.1), cell) {
         (Some(scene::Target::Prompt), _) => "text",
+        // the keypad's panel between its keys: nothing acts there
+        (Some(scene::Target::PadAir), _) => "default",
         (Some(_), _) => "pointer",
         (None, Some((c, r))) => pointer_at(app, drawn, c, r, false),
         (None, None) => "default",
@@ -847,6 +862,8 @@ fn main() {
     // place's grid rows stand in it with the first of them
     let mut window_px = window.as_ref().map_or((0.0, 0.0), |w| (w.px.0 as f64, w.px.1 as f64));
     let mut at_px = (-1.0, -1.0);
+    // the next press is a finger's: the window said so before its button
+    let mut finger = false;
     let mut shown: Option<scene::Scene> = None;
     let mut grid_at: Option<(scene::GridBody, u16)> = None;
     // how the lists of the last frame were scrolled: a list keeps its place by it, and a drag moves it there; and
@@ -999,6 +1016,8 @@ fn main() {
     let mut last_clock = String::new();
     let mut prefs_at: Option<Instant> = None;
     loop {
+        // the keypad goes with the question or the page it came up for, before the frame is drawn
+        app.keypad_settle();
         for j in std::mem::take(&mut app.jobs) {
             run_job(j, tx.clone(), listening.clone());
         }
@@ -1343,6 +1362,10 @@ fn main() {
                     steps.push(Step::Unclip);
                 } else {
                     win_peek = None;
+                }
+                // the keypad, over the pictures and the grid's rows
+                if let Some(sc) = shown.as_ref() {
+                    steps.extend(sc.over.iter().cloned());
                 }
                 w.frame(steps, tones.ground);
                 true
@@ -1708,6 +1731,7 @@ fn main() {
                 dirty = true;
             }
             Ev::At(x, y) => at_px = (x, y),
+            Ev::Touch => finger = true,
             Ev::Font(cell, small, ascent, big) => {
                 if let Some(w) = &mut window {
                     (w.cell, w.small, w.ascent, w.big) = (cell, small, ascent, big);
@@ -1887,6 +1911,7 @@ fn main() {
                         app.cut_motion();
                         // the layout's own places: the line, the keys, a row, a name on the location line
                         let target = shown.as_ref().and_then(|sc| sc.hit(at_px.0, at_px.1)).cloned();
+                        let on_pad = keypad_press(&mut app, target.as_ref(), shown.is_some(), std::mem::take(&mut finger));
                         // a click raises the dialog over a video's player: it stops, unless the click is the key that pauses it (#125)
                         if !matches!(target, Some(scene::Target::Key(_))) && !drawn.keys.iter().any(|(a, b, y, _)| row == *y && col >= *a && col < *b) {
                             app.stop_video();
@@ -1900,7 +1925,11 @@ fn main() {
                         }
                         // a press on a list waits: let go where it began it is the click, dragged it scrolls the list,
                         // with the pointer or with a finger
-                        let on = shown.as_ref().and_then(|sc| sc.lists.iter().find(|l| l.holds(at_px.0, at_px.1)));
+                        // a key of the keypad over a list is the keypad's at once, never a drag of the list under it
+                        let on = shown
+                            .as_ref()
+                            .filter(|_| !on_pad)
+                            .and_then(|sc| sc.lists.iter().find(|l| l.holds(at_px.0, at_px.1)));
                         if let Some(l) = on {
                             press = Some(Press {
                                 key: l.at.key.clone(),
@@ -2086,6 +2115,41 @@ fn main() {
 mod tests {
     use super::*;
     use ratatui::crossterm::event::{MouseButton, MouseEventKind};
+
+    #[test]
+    fn a_press_off_the_line_and_the_keypad_takes_the_keypad_away() {
+        let mut app = App::new(Config::default(), &[]);
+        // a finger's tap on the line: the keypad comes, and a key or the panel between keys keeps it
+        assert!(keypad_press(&mut app, Some(&scene::Target::Prompt), true, true));
+        act(&mut app, scene::Target::Prompt);
+        assert!(app.keypad_up());
+        for on in [scene::Target::Pad(spark_dialog::keypad::Press::Char('a')), scene::Target::PadAir] {
+            assert!(keypad_press(&mut app, Some(&on), true, true), "{:?} is the keypad's", on);
+            assert!(app.keypad_up());
+        }
+        // a row, or the header (no target): away
+        assert!(!keypad_press(&mut app, Some(&scene::Target::Pick(0)), true, true));
+        assert!(!app.keypad_up(), "a row tapped takes it away");
+        act(&mut app, scene::Target::Prompt);
+        assert!(!keypad_press(&mut app, None, true, false));
+        assert!(!app.keypad_up(), "a press on the header takes it away");
+        // the mouse's click on the line brings none for typed words
+        assert!(keypad_press(&mut app, Some(&scene::Target::Prompt), true, false));
+        act(&mut app, scene::Target::Prompt);
+        assert!(!app.keypad_up(), "a click is the mouse's, and a mouse comes with a keyboard");
+        // a dialog in a terminal draws no keypad, and a press there takes nothing away: a passkey's, up on a click
+        app.mode = spark_dialog::app::Mode::Pair {
+            prov: 0,
+            id: serde_json::json!(1),
+            message: "pair".into(),
+            kind: "passkey".into(),
+        };
+        assert!(keypad_press(&mut app, Some(&scene::Target::Prompt), false, false));
+        act(&mut app, scene::Target::Prompt);
+        assert!(app.keypad_up());
+        keypad_press(&mut app, None, false, false);
+        assert!(app.keypad_up());
+    }
 
     #[test]
     fn a_photos_full_picture_is_read_though_its_file_is_large() {

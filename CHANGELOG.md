@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.186
+
+- A finger's tap on any line of the dialog brings its keypad: a request,
+  an address, a name, a pairing code, not only a password. A mouse's
+  click brings it for a password, as before, and now for a pairing's PIN
+  or passkey, which opens on the digits.
+- A tap anywhere off the line and the keypad puts it away, and each
+  question starts without it. A press between two keys no longer reaches
+  the row hidden under the keypad.
+
 ## v0.183
 
 - Storage connects network drives: an SMB share or an NFS export, by an

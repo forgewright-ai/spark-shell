@@ -1032,9 +1032,14 @@ pub struct App {
     pub name_lit: Option<String>,
     /// The color being picked for a step that asks for one (v0.172): its strips stand in place of the page.
     pub picker: Option<crate::picker::Picker>,
-    /// The secure keypad under a hidden answer (A2): up once the line is tapped or clicked, for a person with a
-    /// touchscreen alone; each question starts without it.
+    /// The secure keypad under the line, for a person with a touchscreen alone (A2): up once the line is tapped,
+    /// or clicked for a hidden answer; each question starts without it.
     pub keypad: crate::keypad::Keypad,
+    /// What the keypad came up for (App::pad_key): another question or page, or the request line again after a
+    /// question, starts without it. A key, never the question's answers.
+    keypad_for: Option<(u8, String, View)>,
+    /// The press being handled is a finger's: the window says so before its button.
+    pub finger: bool,
     /// Requests from this window only. Forms and confirmations never enter here.
     prompt_history: VecDeque<String>,
     history_at: Option<usize>,
@@ -1255,6 +1260,8 @@ impl App {
             name_lit: None,
             picker: None,
             keypad: crate::keypad::Keypad::default(),
+            keypad_for: None,
+            finger: false,
             left_rows: None,
             prompt_history: VecDeque::new(),
             history_at: None,
@@ -1830,7 +1837,12 @@ impl App {
                     self.workspace_follow(idx);
                     if self.view == View::Section(idx) {
                         if let Some(root) = self.files_root(idx) {
+                            // the section is its first folder: the same page, so a keypad up for it stays
+                            let pad = self.keypad_up();
                             self.view = View::Folder(idx, root.clone());
+                            if pad {
+                                self.keypad_for = Some(self.pad_key());
+                            }
                             self.read_folder(idx, &root);
                         }
                     }
@@ -4338,11 +4350,55 @@ impl App {
         }
     }
 
-    /// Pasted text goes into the draft as it is, its lines kept: a newline in it never sends. Where the
-    /// prompt takes one line, the lines are joined by spaces.
-    /// Whether the keypad stands under the line now: a hidden answer is asked, and the line was tapped.
+    /// Whether the keypad stands under the line now: it came up for the question asked now, on this page.
     pub fn keypad_up(&self) -> bool {
-        self.keypad.shown && matches!(self.mode, Mode::Ask { masked: true, .. })
+        self.keypad.shown && self.keypad_for.as_ref() == Some(&self.pad_key())
+    }
+
+    /// The question on the line and the page it is asked on, as the keypad knows them: the kind of question, which
+    /// field or code, and the view.
+    fn pad_key(&self) -> (u8, String, View) {
+        let (kind, which) = match &self.mode {
+            Mode::Normal => (0, String::new()),
+            Mode::Confirm(_) => (1, String::new()),
+            Mode::Ask { field, .. } => (2, field.clone()),
+            Mode::Pair { kind, .. } => (3, kind.clone()),
+            Mode::Elicit { at, .. } => (4, at.to_string()),
+            Mode::Listening => (5, String::new()),
+            Mode::Apply(_) => (6, String::new()),
+        };
+        (kind, which, self.view.clone())
+    }
+
+    /// The keypad goes with what it came up for: a question asked or ended, a page opened, by a key, a provider or
+    /// a press. Run before each frame, so a question that came and went in between is seen.
+    pub fn keypad_settle(&mut self) {
+        if self.keypad.shown && !self.keypad_up() {
+            self.keypad_away();
+        }
+    }
+
+    /// The line takes a secret: a hidden answer, or a pairing's PIN or passkey.
+    fn secret_line(&self) -> bool {
+        matches!(&self.mode, Mode::Ask { masked: true, .. }) || matches!(&self.mode, Mode::Pair { kind, .. } if kind == "pin" || kind == "passkey")
+    }
+
+    /// The line takes typed words: a request, an answer, a pairing's code or yes, a provider's question. A question
+    /// answered on its rows (a typed yes's, a model's), a code only shown to compare, a color picked on its strips
+    /// and the microphone take none.
+    fn typing_line(&self) -> bool {
+        match &self.mode {
+            Mode::Normal | Mode::Elicit { .. } => true,
+            Mode::Ask { .. } => self.picker.is_none(),
+            Mode::Pair { kind, .. } => kind != "display",
+            Mode::Confirm(_) | Mode::Listening | Mode::Apply(_) => false,
+        }
+    }
+
+    /// The keypad goes away: a press off it and off the line, a request sent, or what it came up for gone.
+    pub fn keypad_away(&mut self) {
+        self.keypad.shown = false;
+        self.keypad_for = None;
     }
 
     /// A key of the keypad: a layer key changes the keypad, a letter types as the keyboard's does, del and the action
@@ -4357,6 +4413,8 @@ impl App {
         }
     }
 
+    /// Pasted text goes into the draft as it is, its lines kept: a newline in it never sends. Where the
+    /// prompt takes one line, the lines are joined by spaces.
     pub fn paste(&mut self, text: &str) {
         // a hidden answer (a password, a code) is typed by hand: no paste lands in it, from the clipboard or the
         // pointer's selection (A2)
@@ -4476,9 +4534,19 @@ impl App {
 
     /// A click in the prompt keeps an explicit row as the request's target.
     pub fn focus_prompt(&mut self) {
-        // a tap on the line of a hidden answer brings the keypad: a finger alone types the password
-        if matches!(self.mode, Mode::Ask { masked: true, .. }) {
+        // a tap on the line brings the keypad, so a finger alone types: a secret's on a click too, as a click is
+        // never a key a keylogger reads; typed words' on a finger's tap alone, as a mouse comes with a keyboard
+        if self.secret_line() || (self.finger && self.typing_line()) {
+            if !self.keypad_up() {
+                // a passkey's or PIN's digits first, three across as on a phone
+                self.keypad.layer = if matches!(&self.mode, Mode::Pair { .. }) && self.secret_line() {
+                    crate::keypad::Layer::Numbers
+                } else {
+                    crate::keypad::Layer::Lower
+                };
+            }
             self.keypad.shown = true;
+            self.keypad_for = Some(self.pad_key());
         }
         self.name_lit = None;
         self.remember_target();
@@ -5118,6 +5186,16 @@ impl App {
     }
 
     pub fn enter(&mut self) {
+        // a request taken, by the keypad's Enter or a keyboard's: the keypad goes, so the page it brings is read. A
+        // refused one leaves the words and the page as they were, and the keypad with them
+        let was = (self.mode == Mode::Normal).then(|| (self.view.clone(), self.input.clone()));
+        self.enter_now();
+        if was.is_some_and(|(view, input)| self.mode == Mode::Normal && (self.view != view || self.input != input)) {
+            self.keypad_away();
+        }
+    }
+
+    fn enter_now(&mut self) {
         // the preview's Enter, nothing typed: the file opens in its app, as Files opens it
         if self.preview_key() {
             let Some(pv) = &self.preview else { return };

@@ -129,8 +129,10 @@ pub enum Target {
     Swatch(crate::picker::Strip, usize),
     /// One of the lit row's own steps, in the actions beside its page (v0.174): its place among its tool and its more.
     Act(usize),
-    /// A key of the secure keypad under a hidden answer (A2).
+    /// A key of the secure keypad under the line (A2).
     Pad(crate::keypad::Press),
+    /// The keypad's panel between its keys: a press there is the keypad's, never a row's hidden under it.
+    PadAir,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -220,6 +222,8 @@ pub struct Scene {
     pub pictures: Vec<PictureAt>,
     /// How the display page's map is laid, where it is drawn: a drag on it is read by it.
     pub map: Option<crate::display::screens::Fit>,
+    /// What stands over everything else, painted last: the keypad.
+    pub over: Vec<Step>,
 }
 
 impl Scene {
@@ -666,15 +670,19 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
         Kind::Place => place(app, &mut pen, &g, &items),
         Kind::Calendar => calendar(app, &mut pen, &g, &items),
     }
-    if app.keypad_up() {
-        keypad(app, &mut pen, &g);
-    }
     if app.trial_card().is_some() {
         card::draw(app, &mut pen, &g);
     } else if g.status {
         status(app, &mut pen, &g, k);
     }
     g.keys.draw(&mut pen, &g);
+    // the keypad stands over all the frame paints, the pictures and a place's grid rows too, its steps apart; and
+    // over the key bar and the message in a short window, its keys the ones a press finds
+    let pad_from = pen.steps.len();
+    if app.keypad_up() {
+        keypad(app, &mut pen, &g);
+    }
+    scene.over = pen.steps.split_off(pad_from);
     scene.steps = pen.steps;
     scene.hits = pen.hits;
     scene.icons = pen.icons;
@@ -684,11 +692,15 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
     scene
 }
 
-/// The secure keypad over the body, under the line, in the panel's ground (A2): each key a target of its own.
+/// The secure keypad over the body, under the line, in the panel's ground (A2): each key a target of its own, and
+/// the panel one under them.
 fn keypad(app: &App, pen: &mut Pen, g: &Geo) {
     use crate::keypad;
     let (kw, kh) = keypad::size();
     let pad = 2.0 * pen.m.cw;
+    // a narrow window: every key inside it, smaller, as the lock's keypad on a small screen
+    let s = ((g.w - 2.0 * g.inset - 2.0 * pad) / kw).clamp(0.3, 1.0);
+    let (kw, kh) = (kw * s, kh * s);
     let x = ((g.w - kw) / 2.0).max(g.inset).round();
     let y = (g.top + pen.m.ch).round();
     pen.steps.push(Step::Fill {
@@ -698,7 +710,14 @@ fn keypad(app: &App, pen: &mut Pen, g: &Geo) {
         h: kh + 2.0 * pad,
         color: pen.t.panel,
     });
-    for (bx, by, bw, bh, k) in keypad::boxes(app.keypad.layer, "enter", x, y) {
+    pen.hits.push(Hit {
+        x: x - pad,
+        y: y - pad,
+        w: kw + 2.0 * pad,
+        h: kh + 2.0 * pad,
+        target: Target::PadAir,
+    });
+    for (bx, by, bw, bh, k) in keypad::boxes_at(app.keypad.layer, "enter", x, y, s) {
         pen.steps.push(Step::Fill {
             x: bx,
             y: by,
