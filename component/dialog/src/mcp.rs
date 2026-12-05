@@ -119,6 +119,8 @@ pub struct Pending {
     pub kind: Kind,
     pub deadline: Instant,
     pub token: Option<String>,
+    /// When it was asked: the progress indicator stands once the wait is felt.
+    pub since: Instant,
 }
 
 /// The lines queued for one provider. The dialog's thread only queues a line and never waits. The provider's
@@ -406,13 +408,14 @@ impl Server {
             }
             token = Some(t);
         }
-        let deadline = Instant::now() + timeout;
+        let since = Instant::now();
+        let deadline = since + timeout;
         let ok = self.write_with_approval(Some(id), &json!({"jsonrpc": "2.0", "id": id, "method": method, "params": params}), approved);
         if !ok {
             self.alive = false;
             return None;
         }
-        self.pending.insert(id, Pending { kind, deadline, token });
+        self.pending.insert(id, Pending { kind, deadline, token, since });
         Some(id)
     }
 
@@ -447,6 +450,16 @@ impl Server {
     /// The token of a request still waiting, so progress is taken only for it.
     pub fn token_active(&self, token: &str) -> bool {
         self.pending.values().any(|p| p.token.as_deref() == Some(token))
+    }
+
+    /// When request `id` was asked, while it waits.
+    pub fn asked_at(&self, id: u64) -> Option<Instant> {
+        self.pending.get(&id).map(|p| p.since)
+    }
+
+    /// When the oldest read of a folder still waiting was asked.
+    pub fn folder_asked(&self) -> Option<Instant> {
+        self.pending.values().filter(|p| p.kind == Kind::Folder).map(|p| p.since).min()
     }
 
     /// Its input closed: the provider ends the request it is answering, reads the end of its input

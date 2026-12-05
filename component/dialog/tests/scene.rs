@@ -2070,14 +2070,21 @@ fn the_view_of_a_file_names_it_where_you_are() {
     assert!(fx < x, "the folder stands before its file");
     assert_eq!(s.hit(fx + 4.0, 78.0), Some(&Target::Back), "the folder goes back to its list");
     assert_eq!(s.hit(x + 4.0, 78.0), None, "the file is where you are");
-    // while its page is on its way the line over the keys says so beside the moving bar, as an app opening has it
+    // while its page is on its way the progress indicator says so at the top right, the name before the moving bar
     a.preview.as_mut().unwrap().asked = std::time::Instant::now() - std::time::Duration::from_secs(2);
     assert_eq!(a.view_wait().as_deref(), Some("loading diagram.png"));
     let s = scene(&mut a, 600.0, 800.0);
     let (lx, ly, size, _) = word(&s, "loading diagram.png");
-    assert_eq!((ly, size), (752.0 - 10.0 - M.sup, Size::Small), "on the message's line");
-    let bar = words(&s).into_iter().find(|w| w.1 == 24.0 && w.2 == ly).expect("the bar at the frame's edge");
-    assert!(lx > bar.1 + M.sw * bar.0.chars().count() as f64, "the words after the bar: {bar:?}");
+    assert_eq!((ly, size), (4.0, Size::Small), "on the top row, over the line");
+    let bar = words(&s).into_iter().find(|w| w.2 == ly && w.1 > lx).expect("the bar after the name");
+    assert!(
+        bar.1 > lx + M.sw * spark_dialog::scrub::cells("loading diagram.png") as f64,
+        "the bar after the words: {bar:?}"
+    );
+    assert!(
+        !words(&s).iter().any(|w| w.0.contains("loading") && w.2 > 700.0),
+        "the message's line says results alone"
+    );
     // a name too long for the line is cut in its middle: its type stays
     a.preview = spark_dialog::preview::Preview::new(
         0,
@@ -2163,6 +2170,16 @@ fn the_scenes_are_painted_with_cairo_and_pango() {
     });
     (panes.in_list, panes.sel, panes.list_keys) = (true, 2, true);
     shots.push(("scene-files-panes", panes));
+    // a file's page on its way: the progress indicator at the top right, the wait's name before the bar
+    let mut wait = files();
+    (wait.in_list, wait.sel, wait.list_keys) = (true, 3, true);
+    let rows = wait.folder.as_ref().unwrap().2.clone();
+    wait.preview = spark_dialog::preview::Preview::new(0, &rows.title, &rows.rows, "files:file:diagram.png");
+    wait.came_from.push(wait.view.clone());
+    wait.view = View::Preview;
+    wait.preview.as_mut().unwrap().asked = std::time::Instant::now() - std::time::Duration::from_secs(2);
+    wait.frame = 3;
+    shots.push(("scene-progress", wait));
     for (name, mut a) in shots {
         a.size = size(&a, &m, w, h);
         let s = build(&a, &nord(), &m, w, h, &[]);

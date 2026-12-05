@@ -1348,7 +1348,7 @@ fn a_long_sound_says_its_waveform_is_being_drawn() {
 /// While a page is slow to come the message's row says so with the march, as an app opening has it, and no
 /// animation plays in the view; a page that did not come ends the wait (#124), and a quick one never shows it.
 #[test]
-fn a_page_slow_to_come_says_loading_with_the_march() {
+fn a_page_slow_to_come_says_loading_at_the_top_right() {
     let mut app = sound_app(false);
     let pv = app.preview.as_mut().unwrap();
     pv.shown = None;
@@ -1360,8 +1360,15 @@ fn a_page_slow_to_come_says_loading_with_the_march() {
     let mut b = Buffer::empty(Rect::new(0, 0, WIDTH, HEIGHT));
     assert!(spark_dialog::ui::draw(&app, &p, CLOCK, &mut b).film.is_none(), "no animation in the view");
     let status: String = (0..WIDTH).map(|x| b[(x, HEIGHT - 5)].symbol().to_string()).collect();
-    assert!(status.contains(&format!("loading {name}")), "on the message's row: {status:?}");
-    assert!(!status.trim_start().starts_with("loading"), "after the march's cells: {status:?}");
+    let top: String = (0..WIDTH)
+        .map(|x| b[(x, spark_dialog::ui::head(&app).prompt - 1)].symbol().to_string())
+        .collect();
+    assert!(
+        top.contains("loading") && !status.contains("loading"),
+        "at the top right, not on the message's row: {top:?} {status:?}"
+    );
+    let bar = spark_dialog::progress::bar(spark_dialog::progress::Work::March, &app.glyphs, app.frame);
+    assert!(top.find("loading") < top.find(bar.as_str()), "the name before the bar: {top:?}");
     // a page just asked for says nothing yet
     app.preview.as_mut().unwrap().asked = std::time::Instant::now();
     assert_eq!(app.view_wait(), None, "a quick page never flashes the wait");
@@ -1642,7 +1649,7 @@ fn a_filtered_file_shows_its_preview_after_the_down_arrow() {
 /// A long sound whose waveform is still being drawn (#164): the message's row says so with the march until the
 /// picture is there, its title stays, and no animation plays.
 #[test]
-fn a_long_sound_says_drawing_the_waveform_with_the_march() {
+fn a_long_sound_says_drawing_the_waveform_at_the_top_right() {
     let mut app = sound_app(false);
     app.films = true;
     app.preview.as_mut().unwrap().heard = None;
@@ -1652,8 +1659,10 @@ fn a_long_sound_says_drawing_the_waveform_with_the_march() {
     let mut b = Buffer::empty(Rect::new(0, 0, WIDTH, HEIGHT));
     let drawn = spark_dialog::ui::draw(&app, &p, CLOCK, &mut b);
     assert!(drawn.film.is_none(), "no animation in the view, though the theme has one");
-    let status: String = (0..WIDTH).map(|x| b[(x, HEIGHT - 5)].symbol().to_string()).collect();
-    assert!(status.contains("drawing the waveform"), "on the message's row: {status:?}");
+    let top: String = (0..WIDTH)
+        .map(|x| b[(x, spark_dialog::ui::head(&app).prompt - 1)].symbol().to_string())
+        .collect();
+    assert!(top.contains("drawing the waveform"), "at the top right: {top:?}");
     let all: String = (0..HEIGHT)
         .flat_map(|y| (0..WIDTH).map(move |x| (x, y)))
         .map(|c| b[c].symbol().to_string())

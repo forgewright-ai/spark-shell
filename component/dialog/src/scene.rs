@@ -748,8 +748,26 @@ fn symbol_at(row: &str, at: usize) -> Option<String> {
     None
 }
 
+/// The one progress indicator (2026-12-04): the glyph family's bar at the top right, over the line's end, and the
+/// action's name before it, in `room` at most. Every wait stands here once it is felt (App::progress); the status row
+/// says results alone.
+fn indicator(app: &App, pen: &mut Pen, right: f64, room: f64) {
+    let Some((work, name)) = app.progress().filter(|_| app.cfg.progress) else {
+        return;
+    };
+    let m = *pen.m;
+    let t = pen.t;
+    let base = m.px(4.0) + m.sup;
+    let bar = crate::progress::bar(work, &app.glyphs, app.frame);
+    let bw = pen.text_end(right, base, &bar, Size::Small, t.accent, false);
+    // cut in its middle: a file's type and a batch's count stay
+    let n = ((room - bw - m.px(12.0)) / m.adv(Size::Small)).floor().max(0.0) as usize;
+    let words = cut_middle(&name, n);
+    pen.text_end(right - bw - m.px(12.0), base, &words, Size::Small, t.muted, false);
+}
+
 /// The line: the sign, the draft or what the empty line takes, the controls at its end, the cursor, and the rule
-/// under it, in the accent while the line holds the keys. The march stands over its end while spark thinks.
+/// under it, in the accent while the line holds the keys. The progress indicator stands over its end.
 fn line(app: &App, pen: &mut Pen, g: &Geo) {
     let m = *pen.m;
     let t = pen.t;
@@ -845,10 +863,7 @@ fn line(app: &App, pen: &mut Pen, g: &Geo) {
     } else {
         pen.fill(g.inset, under + 1.0, g.w - 2.0 * g.inset, 1.0, t.lit);
     }
-    if app.cfg.progress && app.thinking() {
-        let bar = crate::progress::bar(app.work(), &app.glyphs, app.frame);
-        pen.text_end(right, m.px(4.0) + m.sup, &bar, Size::Small, t.accent, false);
-    }
+    indicator(app, pen, right, ((right - g.inset) * 0.6).round());
     // the line's own place, under its controls': the pointer is a text's there
     pen.hits.insert(
         0,
@@ -1042,24 +1057,11 @@ fn crumbs(app: &App) -> Option<Vec<(String, Option<Target>)>> {
 
 // ---------------------------------------------------------------- the message and the keys
 
-/// What the message's line says now, as the grid's status row decides it: an app opening or files under way,
-/// the reply, else a note. The line of the lit object is said for home's finds and for a place's grid rows;
+/// What the message's line says now, as the grid's status row decides it: the reply, else a note. A wait is the
+/// progress indicator's, at the top right (2026-12-04). The line of the lit object is said for home's finds and for a place's grid rows;
 /// a list of apps says it in the row itself.
 fn message(app: &App, k: Kind) -> Option<Message> {
     use crate::reply::Mark;
-    if let (Some((_, op)), Some(since)) = (&app.apps.pending, app.apps.pending_since) {
-        if op == "launch" && since.elapsed() >= crate::ui::LAUNCH_FELT && !app.apps.pending_name.is_empty() {
-            return Some(Message::march(format!("opening {}", app.apps.pending_name)));
-        }
-    }
-    if let Some(b) = &app.files.batch {
-        if app.running.is_some() && b.current.is_some() && b.since.elapsed() >= crate::ui::LAUNCH_FELT {
-            return Some(Message::march(b.march()));
-        }
-    }
-    if let Some(words) = app.view_wait() {
-        return Some(Message::march(words));
-    }
     let Some(r) = &app.reply else {
         // a list of files says the lit file in its row and in its details: the line says the selection alone
         let note = app.target_label().or_else(|| match k {
@@ -1094,7 +1096,6 @@ enum Sign {
     None,
     Done,
     Refused,
-    March,
 }
 
 struct Message {
@@ -1102,17 +1103,6 @@ struct Message {
     text: String,
     muted: bool,
     undo: bool,
-}
-
-impl Message {
-    fn march(text: String) -> Message {
-        Message {
-            sign: Sign::March,
-            text,
-            muted: true,
-            undo: false,
-        }
-    }
 }
 
 /// The message's line, over the keys' rule: its sign at the frame's edge, its words at the text's, Undo at its end.
@@ -1127,17 +1117,13 @@ fn status(app: &App, pen: &mut Pen, g: &Geo, k: Kind) {
         pen.hit(right - w - m.px(6.0), g.foot - m.px(STATUS), w + m.px(12.0), m.px(STATUS), Target::Undo);
         right -= w + m.px(16.0);
     }
-    let mut x = m.px(TEXT);
+    let x = m.px(TEXT);
     match msg.sign {
         Sign::Done => {
             pen.text(g.inset, base, crate::ui::CHECK, Size::Small, t.accent, false);
         }
         Sign::Refused => {
             pen.text(g.inset, base, crate::ui::CROSS, Size::Small, t.alarm, false);
-        }
-        Sign::March => {
-            let bar = crate::progress::bar(crate::progress::Work::March, &app.glyphs, app.frame);
-            x = g.inset + pen.text(g.inset, base, &bar, Size::Small, t.muted, false) + m.sw;
         }
         Sign::None => {}
     }

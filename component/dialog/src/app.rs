@@ -1400,6 +1400,7 @@ impl App {
             || self.wait.is_some()
             || matches!(self.mode, Mode::Listening)
             || self.shown().iter().any(|&p| self.providers[p].reading && !self.providers[p].ready)
+            || self.folder_coming().is_some()
             || self.servers.iter().any(|s| s.pending.values().any(|p| p.kind == Kind::Page))
             || self.view_wait().is_some()
     }
@@ -1410,15 +1411,81 @@ impl App {
         self.pixels && self.files.peek_asked.is_some() && self.files.peek.as_ref().is_some_and(|pk| pk.page.is_none())
     }
 
-    /// The header's march: spark works on words (#139), or the home's first rows are still coming after the open.
-    /// A step, a page, a place's rows show it on their own row: a page slow to come (#122), a step (#196).
+    /// Spark works on words, or the home's first rows are still coming after the open. progress() is every wait the
+    /// indicator shows: these, a step, a page, a place's rows.
     pub fn thinking(&self) -> bool {
         self.wait.is_some() || self.home_reading()
     }
 
-    /// What the march shows: spark's reply is think, its model loading is swell, the home's rows coming is read.
+    /// The motion of those two waits: spark's reply is think, its model loading is swell, the home's rows are read.
     pub fn work(&self) -> Work {
         self.wait.unwrap_or(if self.home_reading() { Work::Read } else { Work::Think })
+    }
+
+    /// The one progress indicator (2026-12-04): what the dialog waits on now, as its motion and the action's name, once
+    /// the wait is felt. It stands at the top right in a window and full screen; the status row says results alone. A
+    /// new slow action is found here and draws nothing of its own.
+    pub fn progress(&self) -> Option<(Work, String)> {
+        let felt = |t: Instant| t.elapsed() >= crate::ui::LAUNCH_FELT;
+        if let (Some((_, op)), Some(since)) = (&self.apps.pending, self.apps.pending_since) {
+            if op == "launch" && felt(since) && !self.apps.pending_name.is_empty() {
+                return Some((Work::March, format!("opening {}", self.apps.pending_name)));
+            }
+        }
+        if let Some(b) = &self.files.batch {
+            if self.running.is_some() && b.current.is_some() && felt(b.since) {
+                return Some((Work::March, b.march()));
+            }
+        }
+        // a step under way, unless it waits on the person (a password, a pairing code) or put a window in front
+        let asking = matches!(self.mode, Mode::Ask { .. } | Mode::Pair { .. });
+        if let Some((p, id, step)) = self.running.as_ref().filter(|_| !asking && !self.hidden) {
+            if self.servers.iter().find(|s| s.idx == *p).and_then(|s| s.asked_at(*id)).is_some_and(felt) {
+                let words = if step.line.trim().is_empty() {
+                    self.step_words(&step.call)
+                } else {
+                    step.line.clone()
+                };
+                return Some((Work::Steps, words));
+            }
+        }
+        if let Some(words) = self.view_wait() {
+            return Some((Work::March, words));
+        }
+        if let Some(w) = self.wait {
+            return Some((w, if w == Work::Swell { "loading the model" } else { "thinking" }.to_string()));
+        }
+        if self.home_reading() && felt(self.born) {
+            return Some((Work::Read, "loading home".to_string()));
+        }
+        if let Some((name, since)) = self.folder_coming() {
+            if felt(since) {
+                return Some((Work::Read, format!("loading {name}")));
+            }
+        }
+        let first = self.shown().into_iter().find(|&p| {
+            let prov = &self.providers[p];
+            prov.reading && !prov.ready && felt(prov.last_read.unwrap_or(self.born))
+            // the first reads go at the open
+        });
+        first.map(|_| (Work::Read, format!("loading {}", self.title())))
+    }
+
+    /// The folder on screen while its rows have not come yet (System > Software, a big folder of files): its name and
+    /// when it was asked. A folder read again while its rows stand is no wait.
+    fn folder_coming(&self) -> Option<(String, Instant)> {
+        let View::Folder(p, uri) = &self.view else { return None };
+        if matches!(&self.folder, Some((fp, fu, _)) if fp == p && fu == uri) {
+            return None;
+        }
+        let since = self.servers.iter().find(|s| s.idx == *p)?.folder_asked()?;
+        let name = self.providers[*p]
+            .rows
+            .rows
+            .iter()
+            .find(|r| r.children.as_deref() == Some(uri.as_str()))
+            .map(|r| r.text.clone());
+        Some((name.filter(|n| !n.trim().is_empty()).unwrap_or_else(|| self.title()), since))
     }
 
     /// The home on screen, its open played, a provider's first rows still coming: for up to HOME_READ_MS from the

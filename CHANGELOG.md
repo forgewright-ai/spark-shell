@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.185
+
+- The dialog shows every wait in one place: the action's name and the
+  moving bar at the top right, over the line, once the wait passes a
+  third of a second. That covers opening an app, copying, moving or
+  trashing files with the count, a page or a waveform on its way, a
+  step running, a place or folder loading, and spark thinking or
+  loading its model. Only spark showed the bar there before; the rest
+  wrote in the status row, or showed nothing.
+- The status row says results alone: receipts, notes and the selected
+  row's line.
+- A long name is cut in its middle, so a file's type and a batch's
+  count stay.
+
 ## v0.183
 
 - Storage connects network drives: an SMB share or an NFS export, by an
