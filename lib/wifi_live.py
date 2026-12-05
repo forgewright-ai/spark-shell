@@ -27,7 +27,7 @@ import time
 import uuid
 
 from network import save
-from wifi_profiles import PROPERTIES, WPA, Refused, Rejected
+from wifi_profiles import PROPERTIES, WPA, Refused, Rejected, restored
 
 ROOT = "/fi/w1/wpa_supplicant1"
 INTERFACE = WPA + ".Interface"
@@ -669,7 +669,7 @@ def connect(native, folder, target, password, hidden=None):
         if stopped:
             raise
         raise Refused(("the network did not accept the connection (check its password)" if turned else "the Wi-Fi join failed")
-                      + "; the previous connection was restored") from None
+                      + restored(record["previous"]["network"] != "/")) from None
 
 
 def recover(native, folder, token, record, wait=True):
@@ -739,7 +739,7 @@ def select(native, row):
         if stopped:
             raise
         raise Refused(("the network did not accept its saved key" if turned else "the selected network did not connect "
-                       "(out of reach?)") + "; the previous connection was restored") from None
+                       "(out of reach?)") + restored(previous["network"] != "/")) from None
     done(native)
     # A raised priority is written only where the file is provably the service's memory.
     if raised and str(request(native, "Setting")) != "0" and not opens(native) and loaded(native):

@@ -24,11 +24,13 @@
   service: "the network did not accept the connection (check its
   password)". Under NetworkManager the join waited 25 seconds, said
   "not confirmed" and left a profile with the wrong key, since v0.179.
-  It now ends when NetworkManager gives the network up, 4 seconds on
-  WPA2, and takes its profile back. A saved network that no longer
-  connects, as after a router's password changed, is told the same way
-  under NetworkManager and iwd. A join the service does not allow this
-  account says that.
+  It now ends when NetworkManager gives the network up, about 4
+  seconds on most networks, and takes its profile back. A saved network
+  that no longer connects, as after a router's password changed, is
+  told the same way under NetworkManager and iwd. A join the service
+  does not allow this account says that. A failed join says "the
+  previous connection was restored" only where one was in use; it said
+  so after a first join too.
 - A join's password prompt names its network: "the password for NAME,
   not shown". It said "the password, not shown" over a list whose lit
   row could be another network's.

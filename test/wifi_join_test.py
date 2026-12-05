@@ -413,7 +413,7 @@ class Joins(unittest.TestCase):
             with self.subTest(change=change), self.assertRaisesRegex(wifi.Refused, "receipt is unavailable"):
                 join.load(self.folder, token)
 
-    def turned(self, pattern="the network did not accept the connection \\(check its password\\); the previous connection"):
+    def turned(self, pattern="the network did not accept the connection \\(check its password\\); the previous connection was restored$"):
         """A join the network turns down: what it says, in how many waits."""
         self.native.turned, waits = True, []
         with patch.object(join.time, "sleep", waits.append), self.assertRaisesRegex(wifi.Refused, "^" + pattern) as failure:
@@ -430,7 +430,9 @@ class Joins(unittest.TestCase):
         # was taken for another client's edit
         del self.native.profiles["/profile/previous"]
         self.native.active, self.native.activation = "", "/"
-        self.turned()
+        # nothing was connected before, and no previous connection is named: it ended "; the previous connection was
+        # restored" all the same (since v0.179), which the dialog's one line cut
+        self.turned("the network did not accept the connection \\(check its password\\)$")
         self.assertEqual(self.native.calls, ["AddConnection2", "ActivateConnection", "Delete"])
         self.assertEqual((self.native.active, self.native.activation), ("", "/"))
 

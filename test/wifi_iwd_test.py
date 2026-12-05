@@ -153,6 +153,12 @@ class Joins(unittest.TestCase):
                 for old in self.folder.glob("*.json"):
                     old.unlink()
                 self.refused(pattern, "Cafe", security, password)
+        with self.subTest("nothing connected before: no previous connection is named"):
+            # a first join ended "; the previous connection was restored" too (since v0.179)
+            for old in self.folder.glob("*.json"):
+                old.unlink()
+            self.native.connected = "/"
+            self.refused("the network did not accept the connection \\(check its password\\)", "Cafe", "psk", "another wrong one")
 
     def test_profile_recreated_by_another_client_is_never_forgotten(self):
         wifi_join.connect(self.native, self.folder, self.row("Cafe", "open")["id"], "")

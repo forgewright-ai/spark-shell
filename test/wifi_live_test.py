@@ -190,6 +190,15 @@ class Joins(Live):
         self.assertEqual([r["phase"] for r in records], ["recovered"])
         self.assertEqual(self.join()["receipt"], wifi_live.KEPT, "and the right one is taken next")
 
+    def test_a_wrong_password_with_nothing_connected_before_names_no_previous_connection(self):
+        # a first join: it ended "; the previous connection was restored" (since v0.179) where there was none
+        self.open()
+        self.ask("disconnect", self.saved("Home"))
+        self.refused("the network did not accept the connection (check its password)",
+                     "join", self.around(self.points["Cafe"])["id"], password="not the cafe's key")
+        self.assertEqual((self.service.state, self.service.current, self.service.names()), ("DISCONNECTED", None, ["Home", "Work"]))
+        self.assertEqual(self.join()["receipt"], wifi_live.KEPT, "and the right one is taken next")
+
     def test_another_access_point_of_the_same_name_is_not_the_one_joined(self):
         other = self.service.point(b"Cafe", key=KEYS["Cafe"], level=-35)
         self.open()
@@ -537,6 +546,13 @@ class Saved(Live):
         self.assertEqual(self.station(), (0, self.points["Home"], [True, True, True, True]))
         self.assertEqual([b["priority"] for b in self.service.blocks.values()], [0, 0, 0, 0], "no rank for a network that did not connect")
         self.assertEqual((self.service.saves, "SAVE_CONFIG" in self.service.changes()), (0, False))
+
+    def test_a_saved_network_that_does_not_connect_with_nothing_connected_before_names_no_previous_connection(self):
+        self.service.known(b"Cafe", "the cafe's key last year")
+        self.open()
+        self.ask("disconnect", self.saved("Home"))
+        self.refused("the network did not accept its saved key", "connect", self.saved("Cafe"))
+        self.assertEqual((self.service.state, self.service.current), ("DISCONNECTED", None))
 
     def test_choosing_never_reads_again_or_writes_a_file_changed_outside(self):
         self.open()

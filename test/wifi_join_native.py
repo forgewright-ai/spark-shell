@@ -135,25 +135,27 @@ def exercise(folder, station, namespace, radio):
             # A wrong key. NetworkManager reads the new profile's key (one revision), the network turns it down
             # and NetworkManager gives the activation up: after the handshake's 4 seconds on WPA2, after its own
             # 25 on WPA3. The join says so and takes its profile back.
-            def turned():
+            def turned(back):
+                """A join with a wrong key. BACK: a network was in use before, and the answer says it is again."""
                 started = time.monotonic()
                 try:
                     wifi_join.connect(native, folder / "receipts", choices[0]["id"], "wrong-disposable-key")
                 except Refused as exc:
-                    assert (exc.status, str(exc)) == ("failed", "the network did not accept the connection (check its password)"
-                                                      "; the previous connection was restored"), (exc.status, str(exc))
+                    told = "the network did not accept the connection (check its password)"
+                    assert (exc.status, str(exc)) == ("failed", told + ("; the previous connection was restored" if back else "")), \
+                        (exc.status, str(exc))
                 else:
                     raise AssertionError("a wrong key joined the network")
                 return time.monotonic() - started
             profiles = lambda: set(str(p) for p in native.call("/org/freedesktop/NetworkManager/Settings", NM + ".Settings", "ListConnections"))
-            took = turned()
+            took = turned(False)
             assert took < (12 if choices[0]["security"] == "wpa2" else 31), "a wrong key took %.1f s" % took
             assert wifi_join.current(native)["profile"] == "/"
             assert profiles() == before, "a join with a wrong key left its profile"
             # The same from a network in use. NetworkManager goes back to it by itself, which advances its revision.
             used = wifi_join.connect(native, folder / "receipts", choices[0]["id"], password)
             used_path = json.loads((folder / "receipts" / (used["undo"] + ".json")).read_text())["created"]["path"]
-            turned()
+            turned(True)
             back = wifi_join.current(native)
             assert back["profile"] == used_path and back["state"] == 2, back
             assert profiles() == before | {used_path}, "a join with a wrong key left its profile beside the one in use"

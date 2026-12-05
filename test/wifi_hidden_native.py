@@ -51,8 +51,10 @@ def exercise(folder, station, namespace, radio):
             if security != "open":
                 # a wrong key: the answer names what to check, and the join leaves nothing
                 wrong = provider.call("wifi_hidden", **{**arguments, "password": "wrong-disposable-key"})
-                assert ("the hidden network did not connect (check its name and password); the previous connection was restored"
-                        in json.dumps(wrong)), wrong
+                # nothing was connected before: no previous connection is named
+                told = json.dumps(wrong)
+                assert "the hidden network did not connect (check its name and password)" in told, wrong
+                assert "previous connection" not in told, wrong
                 assert wifi_join.current(native)["profile"] == "/"
                 assert set(str(p) for p in native.call(wifi_join.ROOT + "/Settings", NM + ".Settings", "ListConnections")) == before, \
                     "a hidden join with a wrong key left its profile"

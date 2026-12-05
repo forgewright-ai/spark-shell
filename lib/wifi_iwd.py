@@ -220,7 +220,7 @@ def connect(native, folder, target, password, hidden=None):
         except Exception:
             raise Refused("the Wi-Fi join was not confirmed; inspect recovery receipt wifi-join:" + token + " before retrying",
                           "unconfirmed") from None
-        raise Refused(wifi_join.failed(exc, kind == "psk", "iwd")) from None
+        raise Refused(wifi_join.failed(exc, kind == "psk", "iwd", back=record["previous"]["network"] != "/")) from None
 
 
 def kinds(record):

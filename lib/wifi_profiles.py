@@ -35,6 +35,11 @@ class Denied(Refused):
     """The native service does not let this account make the change."""
 
 
+def restored(back):
+    """How a failure's words end. BACK: a connection was in use before, and is again; with none before, nothing is said."""
+    return "; the previous connection was restored" if back else ""
+
+
 def ended(native, activation):
     """True once NetworkManager has given ACTIVATION up: its object is deactivated, or gone from the bus."""
     try:
