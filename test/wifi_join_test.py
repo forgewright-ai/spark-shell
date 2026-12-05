@@ -38,6 +38,10 @@ class Native(RadioFixture):
         self.calls, self.credentials = [], []
         self.other_ap = self.concurrent = self.leaving = False
         self.denied = set()
+        # turned: the network takes no connection, as for a wrong key; returns: NetworkManager then goes back to the
+        # previous profile by itself; forbidden: this account may not add a profile
+        self.turned = self.returns = self.forbidden = False
+        self.over, self.starting = set(), 0
 
     def get(self, path, interface, key):
         if key == "VersionId":
@@ -49,6 +53,13 @@ class Native(RadioFixture):
         if key == "Connection":
             return "/" if self.leaving else self.active
         if key == "State" and interface == join.ACTIVE:
+            if path in self.over:
+                # NetworkManager takes a failed activation's object off the bus
+                raise wifi.Refused("the native Wi-Fi service did not confirm the request", "unconfirmed",
+                                   "org.freedesktop.DBus.Error.UnknownObject")
+            if self.starting:
+                self.starting -= 1
+                return 1
             return 3 if self.leaving else 2
         return super().get(path, interface, key)
 
@@ -60,6 +71,8 @@ class Native(RadioFixture):
                 raise wifi.Refused("the native Wi-Fi service denied permission")
             return copy.deepcopy(self.profiles[path])
         if method == "AddConnection2":
+            if self.forbidden:
+                raise wifi.Denied("the native Wi-Fi service denied permission")
             settings, flags, options = args
             assert flags == 34 and options == {}
             self.calls.append(method)
@@ -92,6 +105,14 @@ class Native(RadioFixture):
             public = self.profiles[self.active]
             if "802-11-wireless-security" in public:
                 self.versions[self.active] += 1
+            if self.turned and self.active == "/profile/created":
+                # the key was read (the revision above), the network turned it down, the activation is gone
+                self.over.add(self.activation)
+                started, self.active, self.activation, self.ap = self.activation, "", "/", "/"
+                if self.returns:
+                    self.active, self.activation, self.ap, self.starting = "/profile/previous", "/active/returned", "/ap/1", 6
+                    self.versions["/profile/previous"] += 1
+                return started
             public["connection"]["timestamp"] = 123456
             if "802-11-wireless" in public:
                 public["802-11-wireless"]["seen-bssids"] = ["02:00:00:00:00:01"]
@@ -273,9 +294,9 @@ class Joins(unittest.TestCase):
         token, record = self.record()
         actual = join.created
         reads = 0
-        def switched(native, state):
+        def switched(native, state, **how):
             nonlocal reads
-            result = actual(native, state)
+            result = actual(native, state, **how)
             reads += 1
             if reads == 2:
                 native.active, native.activation = "/profile/external", "/active/external"
@@ -391,6 +412,76 @@ class Joins(unittest.TestCase):
             path.write_text(json.dumps({**record, **change}))
             with self.subTest(change=change), self.assertRaisesRegex(wifi.Refused, "receipt is unavailable"):
                 join.load(self.folder, token)
+
+    def turned(self, pattern="the network did not accept the connection \\(check its password\\); the previous connection"):
+        """A join the network turns down: what it says, in how many waits."""
+        self.native.turned, waits = True, []
+        with patch.object(join.time, "sleep", waits.append), self.assertRaisesRegex(wifi.Refused, "^" + pattern) as failure:
+            self.connect()
+        self.assertEqual(failure.exception.status, "failed")
+        self.assertLess(len(waits), 6, "the join waited on after NetworkManager gave the network up")
+        self.assertNotIn("/profile/created", self.native.profiles)
+        self.assertEqual(self.record()[1]["phase"], "recovered")
+        self.assertNotIn(self.password or "no key", json.dumps(self.record()[1]))
+
+    def test_a_wrong_password_is_told_at_once_and_its_profile_taken_back(self):
+        # v0.179 to v0.183 waited 25 seconds, said "not confirmed; inspect recovery receipt" and left the profile
+        # with the wrong key in NetworkManager (VM, NetworkManager 1.52): its one revision at the activation's start
+        # was taken for another client's edit
+        del self.native.profiles["/profile/previous"]
+        self.native.active, self.native.activation = "", "/"
+        self.turned()
+        self.assertEqual(self.native.calls, ["AddConnection2", "ActivateConnection", "Delete"])
+        self.assertEqual((self.native.active, self.native.activation), ("", "/"))
+
+    def test_a_wrong_password_leaves_networkmanager_s_own_return_to_the_previous_network_alone(self):
+        # NetworkManager goes back by itself, which advances the previous profile's revision: no second activation
+        self.native.profiles["/profile/previous"]["802-11-wireless-security"] = {"key-mgmt": "wpa-psk"}
+        self.native.returns = True
+        self.turned()
+        self.assertEqual(self.native.calls, ["AddConnection2", "ActivateConnection", "Delete"])
+        self.assertEqual((self.native.active, self.native.activation), ("/profile/previous", "/active/returned"))
+        self.assertEqual(self.native.versions["/profile/previous"], 2)
+
+    def test_a_wrong_password_brings_back_a_previous_network_that_does_not_return_by_itself(self):
+        self.turned()
+        self.assertEqual(self.native.calls, ["AddConnection2", "ActivateConnection", "ActivateConnection", "Delete"])
+        self.assertEqual((self.native.active, self.native.activation), ("/profile/previous", "/active/restored"))
+
+    def test_an_open_network_that_does_not_connect_names_no_password(self):
+        self.native.points["/ap/0"].update(Flags=0, RsnFlags=0)
+        self.target, self.password = self.native.around()[0]["id"], ""
+        self.turned("the Wi-Fi join failed; the previous connection was restored$")
+
+    def test_a_hidden_network_that_does_not_connect_names_what_to_check(self):
+        # NetworkManager gives up a name no network answers to as it does a key the network turns down
+        self.native.turned = True
+        interface = self.native.interface()["id"]
+        restored = "; the previous connection was restored$"
+        for security, password, told in (("wpa2", self.password, "the hidden network did not connect \\(check its name and password\\)"),
+                                         ("open", "", "the hidden network did not connect \\(check its name\\)")):
+            with self.subTest(security=security), self.assertRaisesRegex(wifi.Refused, "^" + told + restored) as failure:
+                join.connect(self.native, self.folder, interface, password, {"name": "Cellar", "security": security})
+            self.assertEqual(failure.exception.status, "failed")
+            self.assertNotIn("/profile/created", self.native.profiles)
+
+    def test_a_join_this_account_is_not_allowed_says_so(self):
+        # an account polkit gives no right to change NetworkManager's profiles (VM: over ssh, no local session):
+        # it said only "the Wi-Fi join failed; the previous connection was restored"
+        self.native.forbidden = True
+        with self.assertRaisesRegex(wifi.Refused, "^NetworkManager denied this account permission to join a network$") as failure:
+            self.connect()
+        self.assertEqual(failure.exception.status, "failed")
+        self.assertEqual(self.native.calls, [])
+        self.assertEqual((self.native.active, self.native.activation), ("/profile/previous", "/active/previous"))
+
+    def test_a_revision_is_not_taken_back_while_its_activation_still_holds_the_radio(self):
+        # the join's own activation, still there and on another access point: nothing is removed (as before)
+        self.native.other_ap = True
+        with self.assertRaises(wifi.Refused) as failure:
+            self.connect()
+        self.assertEqual(failure.exception.status, "unconfirmed")
+        self.assertIn("/profile/created", self.native.profiles)
 
     def test_credentials_must_fit_the_network_security(self):
         ssid = b"Cafe".hex()
@@ -519,6 +610,36 @@ class Polling(unittest.TestCase):
             self.assertEqual(join.wait_for(native, "/profile/mine")["active"], "/active/2")
         self.assertEqual(reads, [])
 
+    def test_an_activation_networkmanager_gave_up_ends_the_wait(self):
+        gone = wifi.Refused("the native Wi-Fi service did not confirm the request", "unconfirmed",
+                            "org.freedesktop.DBus.Error.UnknownMethod")
+        for state, over in ((4, True), (gone, True), (0, False), (1, False), (2, False), (3, False)):
+            def get(path, interface, key, state=state):
+                self.assertEqual((path, interface, key), ("/active/mine", join.ACTIVE, "State"))
+                if isinstance(state, Exception):
+                    raise state
+                return state
+            with self.subTest(state=state):
+                self.assertEqual(join.ended(SimpleNamespace(get=get), "/active/mine"), over)
+        def unread(path, interface, key):
+            raise wifi.Refused("the native Wi-Fi service did not confirm the request", "unconfirmed",
+                               "org.freedesktop.DBus.Error.NoReply")
+        with self.assertRaisesRegex(wifi.Refused, "did not confirm"):   # no answer is no end
+            join.ended(SimpleNamespace(get=unread), "/active/mine")
+        # the radio still shows the activation: its state is not asked, and the wait goes on to the profile
+        reads = [{"active": "/active/mine", "profile": "/profile/mine", "state": 1},
+                 {"active": "/active/mine", "profile": "/profile/mine", "state": 2}]
+        def never(*_):
+            raise AssertionError("the activation's state was read while the radio showed it")
+        with patch.object(join, "current", lambda _: reads.pop(0)), patch.object(join.time, "sleep", lambda _: None):
+            self.assertEqual(join.wait_for(SimpleNamespace(get=never), "/profile/mine", None, "/active/mine")["state"], 2)
+        # gone from the radio and given up: the wait ends at once
+        with patch.object(join, "current", lambda _: {"active": "/", "profile": "/", "state": 0}), \
+                patch.object(join.time, "sleep", never), self.assertRaises(wifi.Rejected):
+            join.wait_for(SimpleNamespace(get=lambda *_: 4), "/profile/mine", None, "/active/mine")
+        # without an activation named (the previous network coming back) only the profile counts
+        self.assertEqual(join.WAIT, 28)   # above NetworkManager's 25 seconds for one network, under the session's 35
+
     def test_a_refusal_that_is_no_lost_read_still_ends_the_wait(self):
         def current(_):
             raise wifi.Refused("the native Wi-Fi profile changed; refresh the networks")
@@ -634,7 +755,7 @@ os.execv(sys.executable, [sys.executable, *sys.argv[1:]])
             self.assertTrue(undo["arguments"]["receipt"].startswith("wifi-join:"))
             state = json.loads(self.fixture.read_text())
             # Joined through the access point chosen, saved as any desktop saves a network: it reconnects by itself
-            # and roams between the network's access points (v0.179 to v0.182 saved it tied to one, autoconnect off).
+            # and roams between the network's access points (v0.179 to v0.183 saved it tied to one, autoconnect off).
             saved = state["profiles"]["/profile/created"]
             self.assertNotIn("bssid", saved["802-11-wireless"])
             self.assertNotIn("autoconnect", saved["connection"])

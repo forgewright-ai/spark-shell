@@ -27,7 +27,7 @@ import time
 import uuid
 
 from network import save
-from wifi_profiles import PROPERTIES, WPA, Refused
+from wifi_profiles import PROPERTIES, WPA, Refused, Rejected
 
 ROOT = "/fi/w1/wpa_supplicant1"
 INTERFACE = WPA + ".Interface"
@@ -43,10 +43,6 @@ FIXED = "as its file takes no changes"
 CHANGED = "as its file was changed outside"
 OPENS = "as saving could open its file of keys to other accounts"
 UNKEPT = "; wpa_supplicant keeps it until it restarts, "
-
-
-class Rejected(Refused):
-    """The network turned the connection down, as it does for a wrong key."""
 
 
 def request(native, method, *args):
@@ -408,7 +404,7 @@ def keys(proc=PROC, folder=KEYS_FOLDER, device=None):
     DEVICE and says it writes its file: unseen where this account is shown no process of root's
     (hidepid), else unknown.
     "exposed", a tab and a file (none where named() gives no name): every account reads the file of
-    keys now, as a save by wpa_cli or by spark-shell before v0.183 left it. That is its admin's to
+    keys now, as a save by wpa_cli or by spark-shell before v0.184 left it. That is its admin's to
     close: no save here makes it more open. "left", a tab and a file: a NAME.tmp left where the
     service writes its new file, which a save would make the file: open as it is, or a link, or
     another account's.

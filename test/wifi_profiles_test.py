@@ -18,6 +18,11 @@ import provider_acceptance
 from display_test import Provider
 
 
+class Read(str):
+    """A text or a path as a property read gives it: dbus-python marks it a variant and, sent on, sends it as one."""
+    variant_level = 1
+
+
 class NativeFixture(wifi.Profiles):
     def __init__(self, manager):
         self.manager, self.device = manager, "wlan0"
@@ -35,14 +40,20 @@ class NativeFixture(wifi.Profiles):
     def get(self, path, interface, name):
         if self.unreadable:
             raise wifi.Refused("unreadable", "unconfirmed")
-        return {"PermHwAddress": "00:11:22:33:44:55", "ActiveConnection": "/active" if self.active else "/",
-                "Connection": self.active, "State": "completed" if self.manager == "wpa_cli" else 2,
-                "Networks": [e["path"] for e in self.entries], "CurrentNetwork": self.active or "/",
-                "LastScan": self.scans, "Scanning": False}[name]
+        value = {"PermHwAddress": "00:11:22:33:44:55", "ActiveConnection": "/active" if self.active else "/",
+                 "Connection": self.active, "State": "completed" if self.manager == "wpa_cli" else 2,
+                 "Networks": [e["path"] for e in self.entries], "CurrentNetwork": self.active or "/",
+                 "LastScan": self.scans, "Scanning": False}[name]
+        return Read(value) if isinstance(value, str) else value
 
     def call(self, path, interface, method, *args):
         if self.unreadable:
             raise wifi.Refused("unreadable", "unconfirmed")
+        if any(getattr(arg, "variant_level", 0) for arg in args):
+            # the service's own answer to a value sent on as a property read gave it (NetworkManager 1.52: "Type of
+            # message, (v), does not match expected type (o)")
+            raise wifi.Refused("the native Wi-Fi service did not confirm the request", "unconfirmed",
+                               "org.freedesktop.DBus.Error.InvalidArgs")
         if method in ("GetDeviceByIpIface", "GetInterface"):
             return self.device_path
         if method == "ListConnections":
@@ -368,6 +379,47 @@ class Profiles(unittest.TestCase):
         with patch.object(native, "selected", disappear), self.assertRaises(wifi.Refused):
             native.act("forget", target)
         self.assertEqual(native.mutations, [])
+
+    def test_networkmanager_disconnects_and_connects_a_saved_profile(self):
+        # v0.179 to v0.183 sent the active connection on as its property read gave it, a variant: NetworkManager took
+        # no such argument, the page said "did not confirm the request" and the network stayed in use
+        native = self.fixture("nmcli")
+        native.active = native.entries[0]["path"]
+        home = next(row for row in native.snapshot() if row["connected"])
+        self.assertEqual(native.act("disconnect", home["id"]), {"status": "succeeded", "receipt": "selected Wi-Fi profile disconnected"})
+        path, interface, method, args = native.mutations[-1]
+        self.assertEqual((path, interface, method, args), ("/org/freedesktop/NetworkManager", wifi.NM, "DeactivateConnection", ("/active",)))
+        self.assertIs(type(args[0]), str, "an object path of its own, not the property's variant")
+        self.assertEqual([row["connected"] for row in native.snapshot()], [False, False])
+        self.assertEqual(native.act("connect", home["id"]), {"status": "succeeded", "receipt": "selected Wi-Fi profile connected"})
+        path, interface, method, args = native.mutations[-1]
+        self.assertEqual((method, args), ("ActivateConnection", (home["path"], "/device/1", "/")))
+        self.assertEqual([type(arg) for arg in args], [str, str, str])
+        self.assertTrue(next(row for row in native.snapshot() if row["id"] == home["id"])["connected"])
+
+    def test_a_native_error_keeps_its_kind_and_its_name(self):
+        # a denial is its own kind, and any other error carries the service's name for it: a join and a connect tell a
+        # network the service gave up from a request that got no answer
+        class Error(Exception):
+            def get_dbus_name(self):
+                return self.args[0]
+        def raising(name):
+            def method(*args, timeout):
+                raise Error(name)
+            return SimpleNamespace(get_dbus_method=lambda member, interface: method)
+        for name, kind, status, kept in (
+                ("org.freedesktop.NetworkManager.Settings.PermissionDenied", wifi.Denied, "failed", ""),
+                ("org.freedesktop.DBus.Error.AccessDenied", wifi.Denied, "failed", ""),
+                ("org.freedesktop.DBus.Error.UnknownObject", wifi.Refused, "unconfirmed", "org.freedesktop.DBus.Error.UnknownObject"),
+                ("net.connman.iwd.Failed", wifi.Refused, "unconfirmed", "net.connman.iwd.Failed")):
+            native = SimpleNamespace(owner=":1.7", bus=SimpleNamespace(get_object=lambda owner, path, introspect, name=name: raising(name)))
+            with self.subTest(name=name):
+                with self.assertRaises(wifi.Refused) as failure:
+                    wifi.Profiles.call(native, "/x", "org.example", "Get")
+                self.assertIs(type(failure.exception), kind)
+                self.assertEqual((failure.exception.status, failure.exception.native), (status, kept))
+        self.assertTrue(issubclass(wifi.Denied, wifi.Refused) and issubclass(wifi.Rejected, wifi.Refused))
+        self.assertEqual(wifi.Refused("x").native, "")
 
     def test_another_accounts_private_profile_is_skipped_and_never_counted_as_removed(self):
         native = self.fixture("nmcli")

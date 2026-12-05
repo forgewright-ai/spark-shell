@@ -179,6 +179,92 @@ class Operations(unittest.TestCase):
             executor.check()
         self.assertEqual(native.mutations, [])
 
+    def test_a_saved_network_that_does_not_connect_is_told_when_the_service_gives_it_up(self):
+        # v0.179 to v0.183 (VM, a saved key the network no longer takes): NetworkManager gave the network up after
+        # 4 seconds, the page waited 20 and said "the native Wi-Fi state did not confirm the request"; iwd's own
+        # answer was passed on as "the native Wi-Fi service did not confirm the request"
+        told = r"^the selected network did not connect \(a changed password, or out of reach\?\)$"
+        gone = wifi.Refused("the native Wi-Fi service did not confirm the request", "unconfirmed",
+                            "org.freedesktop.DBus.Error.UnknownObject")
+        def unjoined(native, state):
+            """NATIVE with an activation that never makes the profile the active one; its STATE, or its end."""
+            call, get = native.call, native.get
+            def activating(path, interface, method, *args):
+                return "/active/9" if method == "ActivateConnection" else call(path, interface, method, *args)
+            def read(path, interface, name):
+                if path != "/active/9":
+                    return get(path, interface, name)
+                if isinstance(state, Exception):
+                    raise state
+                return state
+            return patch.object(native, "call", activating), patch.object(native, "get", read)
+        for state in (4, gone):
+            native = self.fixture()
+            held, waits = native.snapshot()[1], []
+            calls, reads = unjoined(native, state)
+            with self.subTest(state=state), calls, reads, patch.object(wifi.time, "sleep", waits.append), \
+                    self.assertRaisesRegex(wifi.Refused, told) as failure:
+                native.act("connect", held["id"])
+            self.assertEqual((failure.exception.status, waits), ("failed", []))
+        # still activating: the wait goes on, 28 seconds for NetworkManager's 25; a disconnect keeps its 20
+        for action, state, seconds in (("connect", 1, 28), ("disconnect", 2, 20)):
+            native = self.fixture()
+            held, clock = native.snapshot()[1], [0]
+            if action == "disconnect":
+                native.active, native.noop = held["path"], True
+                held = native.snapshot()[1]
+            calls, reads = unjoined(native, state)
+            with self.subTest(action=action), calls, reads, patch.object(wifi.time, "monotonic", lambda: clock[0]), \
+                    patch.object(wifi.time, "sleep", lambda _: clock.__setitem__(0, clock[0] + 1)), \
+                    self.assertRaisesRegex(wifi.Refused, "did not confirm the request") as failure:
+                native.act(action, held["id"])
+            self.assertEqual((failure.exception.status, clock[0]), ("unconfirmed", seconds))
+        # iwd answers its Connect with the end itself
+        for name, pattern, status in (("net.connman.iwd.Failed", told, "failed"),
+                                      ("net.connman.iwd.Aborted", "^the native Wi-Fi service did not confirm the request$", "unconfirmed")):
+            native = self.fixture("iwctl")
+            held, call = native.snapshot()[1], native.call
+            def answered(path, interface, method, *args, name=name):
+                if method == "Connect":
+                    raise wifi.Refused("the native Wi-Fi service did not confirm the request", "unconfirmed", name)
+                return call(path, interface, method, *args)
+            with self.subTest(name=name), patch.object(native, "call", answered), self.assertRaisesRegex(wifi.Refused, pattern) as failure:
+                native.act("connect", held["id"])
+            self.assertEqual(failure.exception.status, status)
+
+    def test_a_native_refusal_says_its_kind_and_a_failed_join_keeps_its_time(self):
+        import time
+        native = self.fixture()
+        executor = session.Executor(native, native.observer)
+        class Error(Exception):
+            def get_dbus_name(self):
+                return self.args[0]
+        def answers(name):
+            def method(*args, timeout, reply_handler, error_handler):
+                error_handler(Error(name))
+            return SimpleNamespace(get_dbus_method=lambda member, interface: method)
+        # a join words a denial and an end of its activation differently: the kind and the native name reach it
+        for name, kind, status, kept in (
+                ("org.freedesktop.NetworkManager.Settings.PermissionDenied", wifi.Denied, "failed", ""),
+                ("org.freedesktop.DBus.Error.AccessDenied", wifi.Denied, "failed", ""),
+                ("net.connman.iwd.Failed", wifi.Refused, "unconfirmed", "net.connman.iwd.Failed"),
+                ("org.freedesktop.DBus.Error.UnknownObject", wifi.Refused, "unconfirmed",
+                 "org.freedesktop.DBus.Error.UnknownObject")):
+            native.bus.get_object = lambda owner, path, introspect, name=name: answers(name)
+            with self.subTest(name=name):
+                with self.assertRaises(kind) as failure:
+                    executor.call("/x", "org.example", "Get")
+                self.assertIs(type(failure.exception), kind)
+                self.assertEqual((failure.exception.status, failure.exception.native), (status, kept))
+        # taking a join back: one that failed keeps the time it has left, and at least a few seconds;
+        # one cancelled or out of time gets a few seconds and no more
+        for left, failed, low, high in ((30, True, 29, 30), (1, True, 7, 8), (30, False, 7, 8), (-5, False, 7, 8)):
+            executor.deadline, executor.cancelled = time.monotonic() + left, lambda: True
+            executor.undoing(failed) if failed else executor.undoing()
+            with self.subTest(left=left, failed=failed):
+                self.assertFalse(executor.cancelled())
+                self.assertTrue(low < executor.deadline - time.monotonic() <= high)
+
     def test_cancellation_or_replaced_interface_prevents_subsequent_native_writes(self):
         for cause in ("cancel", "device"):
             native = self.fixture()

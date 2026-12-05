@@ -415,7 +415,7 @@ rm -f "$T/asked"
         self.assertFalse((self.base / "state/firewall.polkit").exists())
 
     def test_a_rule_of_this_codes_with_no_record_is_taken_as_its_own(self):
-        # an off before v0.183 dropped its record and left the rule where the folder is closed to you; so does a
+        # an off before v0.184 dropped its record and left the rule where the folder is closed to you; so does a
         # state folder made anew. The rule is byte for byte what on writes: every on said "preserved", check warned
         # for good, and no off ever took it back
         for part, apply, off in (("firewall", "firewall_rule_apply", "firewall_rule_off"), ("storage", "storage_apply", "storage_off")):

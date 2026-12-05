@@ -14,7 +14,7 @@ import time
 import uuid
 
 from network import save
-from wifi_profiles import IWD, Refused
+from wifi_profiles import IWD, Refused, Rejected
 
 MANAGER = "/net/connman/iwd"
 SETTLE = .5
@@ -174,10 +174,16 @@ def connect(native, folder, target, password, hidden=None):
         save(folder, token, record)
         with agent(native, AGENT + token, passphrase):
             native.check_selection()
-            if hidden is not None:
-                native.call(native.device_path, IWD + ".Station", "ConnectHiddenNetwork", row["name"])
-            else:
-                native.call(row["path"], IWD + ".Network", "Connect")
+            try:
+                if hidden is not None:
+                    native.call(native.device_path, IWD + ".Station", "ConnectHiddenNetwork", row["name"])
+                else:
+                    native.call(row["path"], IWD + ".Network", "Connect")
+            except Refused as exc:
+                if exc.native.endswith(".Failed"):
+                    # iwd answers once the network has taken the connection or turned it down, as for a wrong key
+                    raise Rejected("the selected network did not connect") from None
+                raise
         passphrase.clear()
         created, joined = wait_created(native, record)
         # iwd announces the new profile before it answers Connect. Exactly one
@@ -214,7 +220,7 @@ def connect(native, folder, target, password, hidden=None):
         except Exception:
             raise Refused("the Wi-Fi join was not confirmed; inspect recovery receipt wifi-join:" + token + " before retrying",
                           "unconfirmed") from None
-        raise Refused("the Wi-Fi join failed; the previous connection was restored") from None
+        raise Refused(wifi_join.failed(exc, kind == "psk", "iwd")) from None
 
 
 def kinds(record):

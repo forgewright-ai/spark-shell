@@ -77,7 +77,7 @@ class Iwd(wifi.Profiles):
                 answer = self.passphrase.answer(*getattr(self, "ask", (path, self.owner))) if self.passphrase else None
                 self.asked.append(answer)
                 if answer != self.passwords.get(path, getattr(self, "hidden_password", None)):
-                    raise wifi.Refused("iwd failed", "unconfirmed")
+                    raise wifi.Refused("iwd failed", "unconfirmed", "net.connman.iwd.Failed")
             self.connected = path
             if network["KnownNetwork"] == "/":
                 known = "/known/" + path.rsplit("/", 1)[1]
@@ -117,6 +117,42 @@ class Joins(unittest.TestCase):
         files = list(self.folder.glob("*.json"))
         self.assertEqual(len(files), 1)
         return files[0].stem, files[0].read_text()
+
+    def failing(self, error):
+        """The stand-in with a Connect that fails with ERROR."""
+        actual = self.native.call
+        def call(path, interface, method, *args):
+            if method == "Connect":
+                self.native.calls.append(method)
+                raise error
+            return actual(path, interface, method, *args)
+        return patch.object(self.native, "call", call)
+
+    def refused(self, pattern, name, security, password):
+        before = (dict(self.native.known), self.native.connected)
+        with self.assertRaisesRegex(wifi.Refused, "^" + pattern + "$") as failure:
+            wifi_join.connect(self.native, self.folder, self.row(name, security)["id"], password)
+        self.assertEqual(failure.exception.status, "failed")
+        self.assertEqual((self.native.known, self.native.connected), before)
+        self.assertNotIn(password or "no key", self.receipt()[1])
+
+    def test_a_join_that_fails_says_why(self):
+        restored = "; the previous connection was restored"
+        told = "the network did not accept the connection \\(check its password\\)" + restored
+        unanswered = wifi.Refused("the native Wi-Fi service did not confirm the request", "unconfirmed", "net.connman.iwd.Failed")
+        with self.subTest("a wrong password: it said only that the join failed"):
+            self.refused(told, "Cafe", "psk", "a wrong synthetic password")
+            self.assertEqual(self.native.asked, ["a wrong synthetic password"])
+        for case, error, security, password, pattern in (
+                ("an open network has no password to check", unanswered, "open", "", "the Wi-Fi join failed" + restored),
+                ("another answer of iwd's names none either", wifi.Refused("x", "unconfirmed", "net.connman.iwd.Aborted"),
+                 "psk", "synthetic password", "the Wi-Fi join failed" + restored),
+                ("an account iwd does not let in", wifi.Denied("the native Wi-Fi service denied permission"),
+                 "psk", "synthetic password", "iwd denied this account permission to join a network")):
+            with self.subTest(case), self.failing(error):
+                for old in self.folder.glob("*.json"):
+                    old.unlink()
+                self.refused(pattern, "Cafe", security, password)
 
     def test_profile_recreated_by_another_client_is_never_forgotten(self):
         wifi_join.connect(self.native, self.folder, self.row("Cafe", "open")["id"], "")

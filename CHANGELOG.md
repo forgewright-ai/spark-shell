@@ -1,10 +1,10 @@
 # Changelog
 
-## v0.183
+## v0.184
 
 - Wi-Fi works again where wpa_supplicant runs the radio, as on a stock
   Void machine: the networks in reach, join, a hidden network,
-  disconnect and forget. From v0.179 to v0.182 the page said "the native
+  disconnect and forget. From v0.179 to v0.183 the page said "the native
   Wi-Fi service is unavailable" there.
 - The Wi-Fi page has one row a network, as other desktops do: the one
   in use, the saved ones in reach, then the others by signal. A network
@@ -20,6 +20,18 @@
 - A connect or a join that is cancelled, or runs out of time, puts back
   what it changed: the other saved networks are enabled again and a
   network half joined is removed.
+- A wrong Wi-Fi password is told for what it is, on every Wi-Fi
+  service: "the network did not accept the connection (check its
+  password)". Under NetworkManager the join waited 25 seconds, said
+  "not confirmed" and left a profile with the wrong key, since v0.179.
+  It now ends when NetworkManager gives the network up, 4 seconds on
+  WPA2, and takes its profile back. A saved network that no longer
+  connects, as after a router's password changed, is told the same way
+  under NetworkManager and iwd. A join the service does not allow this
+  account says that.
+- Disconnect works again under NetworkManager. From v0.179 to v0.183
+  the Wi-Fi page answered "the native Wi-Fi service did not confirm the
+  request" and the network stayed in use.
 - Connecting to a network or a Bluetooth device, disconnecting,
   Bluetooth power and a drive's mount, open and eject run when you pick
   them, as before v0.179. Since then each opened a question first, and

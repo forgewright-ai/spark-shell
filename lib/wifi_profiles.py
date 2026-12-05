@@ -16,12 +16,33 @@ NM = "org.freedesktop.NetworkManager"
 WPA = "fi.w1.wpa_supplicant1"
 IWD = "net.connman.iwd"
 PROPERTIES = "org.freedesktop.DBus.Properties"
+# a saved network that NetworkManager or iwd gave up: neither says which of the two it was
+UNJOINED = "the selected network did not connect (a changed password, or out of reach?)"
 
 
 class Refused(Exception):
-    def __init__(self, message, status="failed"):
+    def __init__(self, message, status="failed", native=""):
         super().__init__(message)
         self.status = status
+        self.native = native   # the native error's name, where one told why
+
+
+class Rejected(Refused):
+    """The network turned the connection down, as it does for a wrong key."""
+
+
+class Denied(Refused):
+    """The native service does not let this account make the change."""
+
+
+def ended(native, activation):
+    """True once NetworkManager has given ACTIVATION up: its object is deactivated, or gone from the bus."""
+    try:
+        return int(native.get(activation, NM + ".Connection.Active", "State")) == 4
+    except Refused as exc:
+        if exc.native.endswith((".UnknownObject", ".UnknownMethod")):
+            return True
+        raise
 
 
 def reference(values):
@@ -69,10 +90,10 @@ class Profiles:
             # Native errors and settings can contain private authentication data.
             name = getattr(exc, "get_dbus_name", lambda: "")()
             if name.endswith(("NotAuthorized", "PermissionDenied", "AccessDenied")):
-                raise Refused("the native Wi-Fi service denied permission") from exc
-            raise Refused("the native Wi-Fi service did not confirm the request", "unconfirmed") from exc
+                raise Denied("the native Wi-Fi service denied permission") from exc
+            raise Refused("the native Wi-Fi service did not confirm the request", "unconfirmed", name) from exc
 
-    def undoing(self):
+    def undoing(self, failed=False):
         """A session's executor takes this place: there, a cancelled request's undo is let through."""
 
     def get(self, path, interface, name):
@@ -430,20 +451,22 @@ class Profiles:
         row = self.selected(target)
         if action == "disconnect" and not row["connected"]:
             raise Refused("the selected connection changed; refresh the networks")
-        receipt = None
+        receipt = activation = None
         if self.manager != "nmcli":
             receipt = self.standalone(action, row)
         elif action == "forget":
             self.call(row["path"], NM + ".Settings.Connection", "Delete")
         elif action == "connect":
-            self.call("/org/freedesktop/NetworkManager", NM, "ActivateConnection",
+            activation = self.call("/org/freedesktop/NetworkManager", NM, "ActivateConnection",
                       self.dbus.ObjectPath(row["path"]), self.dbus.ObjectPath(self.device_path), self.dbus.ObjectPath("/"))
         else:
             active = self.get(self.device_path, NM + ".Device", "ActiveConnection")
             if str(self.get(active, NM + ".Connection.Active", "Connection")) != row["path"]:
                 raise Refused("the selected connection changed; refresh the networks")
-            self.call("/org/freedesktop/NetworkManager", NM, "DeactivateConnection", active)
-        deadline = time.monotonic() + 20
+            # a property read is a variant, and is sent as one: NetworkManager takes an object path and nothing else
+            self.call("/org/freedesktop/NetworkManager", NM, "DeactivateConnection", self.dbus.ObjectPath(str(active)))
+        # NetworkManager gives a network 25 seconds, then gives it up: a connect waits for its answer
+        deadline = time.monotonic() + (28 if activation else 20)
         while True:
             try:
                 current = [r for r in self.snapshot() if r["id"] == target]
@@ -454,6 +477,8 @@ class Profiles:
             done = not current if action == "forget" else len(current) == 1 and current[0]["connected"] == (action == "connect")
             if done:
                 break
+            if activation and ended(self, str(activation)):
+                raise Refused(UNJOINED)   # NetworkManager then goes back to a network it knows by itself
             if time.monotonic() >= deadline:
                 raise Refused("the native Wi-Fi state did not confirm the request", "unconfirmed")
             time.sleep(.1)
@@ -478,7 +503,12 @@ class Profiles:
             if len(choices) != 1:
                 raise Refused("the selected Wi-Fi network is unavailable; refresh the networks")
             self.selected(row["id"])
-            self.call(choices[0], IWD + ".Network", "Connect")
+            try:
+                self.call(choices[0], IWD + ".Network", "Connect")
+            except Refused as exc:
+                if exc.native.endswith(".Failed"):
+                    raise Refused(UNJOINED) from None   # iwd's answer once the network has turned the connection down
+                raise
 
 
 def main():

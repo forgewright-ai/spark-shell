@@ -259,7 +259,7 @@ root_try() { root_do mkdir -p "$(dirname "$2")" && cp "$1" "$2" && chmod "${3:-0
 
     def test_no_logind_takes_a_rule_to_read_the_status_and_off_removes_it_by_its_record(self):
         # Void with seatd, the reference machine: polkit sees no active session, so the status read was refused and
-        # the page was one line (v0.179 to v0.182). The rule lets the desktop's user read; a change still asks.
+        # the page was one line (v0.179 to v0.183). The rule lets the desktop's user read; a change still asks.
         self.assertEqual(self.said('firewall_setup_need'), "its helper is missing or out of date")
         self.assertEqual(self.said('firewall_check'),
             "warn firewall the firewall is not set up: its helper is missing or out of date -- spark-shell on desktop")

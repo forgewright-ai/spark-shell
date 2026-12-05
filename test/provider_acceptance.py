@@ -1829,7 +1829,7 @@ else shift; cmd_panel "$@"; fi
         linux = run('sections')
         self.assertEqual(linux.returncode, 0, linux.stderr)
         # VPN profiles are NetworkManager's: the section is listed where it runs the network, and nowhere as a page
-        # of one line about a manager the machine does not use (v0.179 to v0.182). The firewall needs none.
+        # of one line about a manager the machine does not use (v0.179 to v0.183). The firewall needs none.
         elsewhere = run('sections', manager='stopped').stdout.splitlines()
         self.assertNotIn('vpn', elsewhere)
         self.assertIn('firewall', elsewhere)

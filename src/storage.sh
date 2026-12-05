@@ -92,7 +92,7 @@ storage_apply() {   # on desktop's storage row: the polkit rule
         ok storage "you mount and eject drives (/$STORAGE_RULE)"
     else row todo storage "the polkit rule could not be written${root_why:+: $root_why} -- spark-shell on desktop again"; acting=0; fi
 }
-storage_rule_said() {   # storage_rule_said keep|adopt|preserved|look [CKSUM] -- the row of a rule left as it is. One that is this code's with no record (adopt: as an off before v0.183 left it where the folder is closed to you) gets its record, so off takes it back
+storage_rule_said() {   # storage_rule_said keep|adopt|preserved|look [CKSUM] -- the row of a rule left as it is. One that is this code's with no record (adopt: as an off before v0.184 left it where the folder is closed to you) gets its record, so off takes it back
     case $1 in
         adopt) [ "$MODE" = dry ] || { mkdir_private "$STATE_DIR"; printf '%s\n' "$2" > "$STATE_DIR/storage.polkit"; }
             ok storage "you mount and eject drives (/$STORAGE_RULE)" ;;

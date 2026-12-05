@@ -77,6 +77,32 @@ def exercise(folder, station, namespace, radio):
         for receipt in (folder / "state/spark-shell/wifi").glob("*.json"):
             assert receipt.stat().st_mode & 0o777 == 0o600
             assert "disposable-radio-key" not in receipt.read_text()
+        # The page's rows on a saved profile, through the same client: disconnect takes the radio off it and leaves it
+        # saved, connect brings it back, forget removes it. v0.179 to v0.183 failed the disconnect: the active
+        # connection went on as its property read gave it, a variant, where NetworkManager takes an object path.
+        client("join", selected["id"], password)
+        def saved():
+            return [row for row in request(locator, {"manager": "nmcli", "device": station, "action": "list", "target": None})
+                    if row["path"] not in before]
+        def left():
+            deadline = time.monotonic() + 10
+            while wifi_join.current(native)["active"] != "/":
+                assert time.monotonic() < deadline, "the radio did not leave the network"
+                time.sleep(.1)
+        held, = saved()
+        assert held["connected"], held
+        assert client("disconnect", held["id"]) == {"status": "succeeded", "receipt": "selected Wi-Fi profile disconnected"}
+        left()
+        held, = saved()
+        assert not held["connected"], held
+        assert client("connect", held["id"]) == {"status": "succeeded", "receipt": "selected Wi-Fi profile connected"}
+        back = wifi_join.current(native)
+        assert back["profile"] == held["path"] and back["state"] == 2, back
+        held, = saved()
+        assert client("forget", held["id"]) == {"status": "succeeded", "receipt": "selected Wi-Fi profile removed"}
+        left()
+        assert not saved()
+        assert set(str(p) for p in native.call("/org/freedesktop/NetworkManager/Settings", NM + ".Settings", "ListConnections")) == before
         # Reopen durable receipts after interruption at both native boundaries.
         for boundary in ("activated", "persisted"):
             files = set((folder / "receipts").glob("*.json"))
@@ -86,8 +112,8 @@ def exercise(folder, station, namespace, radio):
                 if boundary == "persisted" and method == "Update2":
                     raise SystemExit(77)
                 return result
-            def interrupted_wait(adapter, path, access_point=None):
-                result = actual_wait(adapter, path, access_point)
+            def interrupted_wait(adapter, path, access_point=None, activation=None):
+                result = actual_wait(adapter, path, access_point, activation)
                 if boundary == "activated" and access_point:
                     raise SystemExit(77)
                 return result
@@ -103,6 +129,63 @@ def exercise(folder, station, namespace, radio):
             assert record["phase"] == ("connecting" if boundary == "activated" else "persisting")
             wifi_join.recover(native, folder / "receipts", pending.stem, record)
             assert wifi_join.current(native)["profile"] == "/"
+        from wifi_profiles import Refused
+        wrong_check = None
+        if choices[0]["security"] != "open":
+            # A wrong key. NetworkManager reads the new profile's key (one revision), the network turns it down
+            # and NetworkManager gives the activation up: after the handshake's 4 seconds on WPA2, after its own
+            # 25 on WPA3. The join says so and takes its profile back.
+            def turned():
+                started = time.monotonic()
+                try:
+                    wifi_join.connect(native, folder / "receipts", choices[0]["id"], "wrong-disposable-key")
+                except Refused as exc:
+                    assert (exc.status, str(exc)) == ("failed", "the network did not accept the connection (check its password)"
+                                                      "; the previous connection was restored"), (exc.status, str(exc))
+                else:
+                    raise AssertionError("a wrong key joined the network")
+                return time.monotonic() - started
+            profiles = lambda: set(str(p) for p in native.call("/org/freedesktop/NetworkManager/Settings", NM + ".Settings", "ListConnections"))
+            took = turned()
+            assert took < (12 if choices[0]["security"] == "wpa2" else 31), "a wrong key took %.1f s" % took
+            assert wifi_join.current(native)["profile"] == "/"
+            assert profiles() == before, "a join with a wrong key left its profile"
+            # The same from a network in use. NetworkManager goes back to it by itself, which advances its revision.
+            used = wifi_join.connect(native, folder / "receipts", choices[0]["id"], password)
+            used_path = json.loads((folder / "receipts" / (used["undo"] + ".json")).read_text())["created"]["path"]
+            turned()
+            back = wifi_join.current(native)
+            assert back["profile"] == used_path and back["state"] == 2, back
+            assert profiles() == before | {used_path}, "a join with a wrong key left its profile beside the one in use"
+            # A saved network whose key the network no longer takes, as after a router's password changed: connect
+            # says so when NetworkManager gives the network up.
+            def idle():
+                deadline = time.monotonic() + 10
+                while wifi_join.current(native)["active"] != "/":
+                    assert time.monotonic() < deadline, "the activation did not end"
+                    time.sleep(.1)
+            public = native.call(used_path, wifi_join.SETTINGS, "GetSettings")
+            public["802-11-wireless-security"]["psk"] = "changed-disposable-key"
+            native.call(used_path, wifi_join.SETTINGS, "Update2", public, native.dbus.UInt32(1),
+                        native.dbus.Dictionary({}, signature="sv"))
+            native.call(wifi_join.ROOT, NM, "DeactivateConnection", native.dbus.ObjectPath(back["active"]))
+            idle()
+            saved, = [r for r in native.snapshot() if r["path"] == used_path]
+            started = time.monotonic()
+            try:
+                native.act("connect", saved["id"])
+            except Refused as exc:
+                assert (exc.status, str(exc)) == ("failed", "the selected network did not connect (a changed password, or out of reach?)"), (exc.status, str(exc))
+            else:
+                raise AssertionError("a saved network with a changed key connected")
+            stale = time.monotonic() - started
+            assert stale < (12 if choices[0]["security"] == "wpa2" else 31), "a changed key took %.1f s" % stale
+            # This fixture created the profile in use as well.
+            native.call(used_path, wifi_join.SETTINGS, "Delete")
+            idle()
+            assert profiles() == before
+            wrong_check = ("a wrong key told in %.0f s, its profile taken back, also from a network in use; "
+                           "a saved network with a changed key told in %.0f s" % (took, stale))
         if choices[0]["security"] == "wpa2":
             # Restoring a protected previous connection advances its native
             # revision. Resume after that native commit without reactivating
@@ -189,7 +272,9 @@ def exercise(folder, station, namespace, radio):
             "checks": ["exact AP activation with duplicate SSIDs", "verified persistence", "credential-free receipt",
                        "verified disconnect and created-profile removal", "unrelated native profiles preserved",
                        "CLI credential stdin and observed session join/recovery",
-                       "durable recovery after activation and persistence interruption", external_check]}))
+                       "a saved profile disconnected, connected again and removed through the session's client",
+                       "durable recovery after activation and persistence interruption", external_check]
+                      + ([wrong_check] if wrong_check else [])}))
         if choices[0]["security"] == "wpa2":
             print(json.dumps({"status": "passed", "evidence": "simulated WPA2 radio; native NetworkManager",
                 "check": "resume interrupted protected-previous restoration without further activation or settings changes"}))

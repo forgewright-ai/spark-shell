@@ -218,13 +218,14 @@ class Executor:
         if time.monotonic() >= self.deadline:
             raise SessionEnded("the Wi-Fi request timed out; refresh its observed state")
 
-    def undoing(self):
+    def undoing(self, failed=False):
         """A request that was cancelled or ran out of time still puts back what it changed.
 
         Its handler calls this first: the calls that take a half-made change
-        back are let through, for a few seconds and no more.
+        back are let through, for a few seconds and no more. One that FAILED
+        late keeps the time it has left where that is more.
         """
-        self.cancelled, self.deadline = (lambda: False), time.monotonic() + 8
+        self.cancelled, self.deadline = (lambda: False), max(self.deadline if failed else 0, time.monotonic() + 8)
 
     def dispatch(self, value, cancelled):
         from wifi_profiles import Refused
@@ -279,7 +280,7 @@ class Executor:
             self.selection_required = True
 
     def call(self, path, interface, method, *args):
-        from wifi_profiles import Refused
+        from wifi_profiles import Denied, Refused
         self.check()
         if self.selection_required and method in ("Delete", "Forget", "RemoveNetwork", "ActivateConnection", "DeactivateConnection",
                       "Connect", "Disconnect", "SelectNetwork", "Set"):
@@ -304,8 +305,8 @@ class Executor:
         if errors:
             name = getattr(errors[0], "get_dbus_name", lambda: "")()
             if name.endswith(("NotAuthorized", "PermissionDenied", "AccessDenied")):
-                raise Refused("the native Wi-Fi service denied permission")
-            raise Refused("the native Wi-Fi service did not confirm the request", "unconfirmed")
+                raise Denied("the native Wi-Fi service denied permission")
+            raise Refused("the native Wi-Fi service did not confirm the request", "unconfirmed", name)
         return result[0] if len(result) == 1 else result
 
 
