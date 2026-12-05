@@ -350,7 +350,8 @@ def saved(path):
     """-> the saved shares, each dict(address, key, user, login, name); a line that is not one is left out."""
     out = []
     try:
-        lines = open(path, encoding="utf-8").read().splitlines()
+        with open(path, encoding="utf-8") as fh:
+            lines = fh.read().splitlines()
     except FileNotFoundError:
         return out
     for line in lines:

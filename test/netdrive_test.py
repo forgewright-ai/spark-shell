@@ -3,9 +3,11 @@
 and the storage rows, tools and undo through the real provider."""
 import importlib.util
 import io
+import hashlib
 import json
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -26,9 +28,14 @@ CODES = {"FAILED": 0, "NOT_FOUND": 1, "PERMISSION_DENIED": 14, "ALREADY_MOUNTED"
 SECRET = "pw-fixture-1"
 
 
+def digest(text):
+    """-> a password as the fake world keeps it, hashed, so no file holds the password itself."""
+    return hashlib.pbkdf2_hmac("sha256", text.encode(), b"netdrive-test", 1000).hex()
+
+
 def world():
     """One server with a guest share and a share for fixture alone, and nothing mounted."""
-    return {"servers": {"nas": {"photos": {"user": "fixture", "password": SECRET}, "public": {}}},
+    return {"servers": {"nas": {"photos": {"user": "fixture", "password": digest(SECRET)}, "public": {}}},
             "mounts": [], "keyring": [], "busy": [], "missing": [], "ghost": [], "down": ["offline"], "calls": []}
 
 
@@ -69,9 +76,9 @@ class FakeGio:
                 asked = 1
                 if not password:   # no password to give: the handler aborts at the first ask
                     return CODES["FAILED_HANDLED"], 1, False, ""
-                if password != need["password"] or want != need["user"]:
+                if digest(password) != need["password"] or want != need["user"]:
                     return CODES["FAILED_HANDLED"], 2, False, ""
-                self.world["keyring"].append([host, want, password])   # PERMANENTLY: gvfs keeps it
+                self.world["keyring"].append([host, want, digest(password)])   # PERMANENTLY: gvfs keeps it
         root = "smb://%s/%s/" % (host, netdrive.quote(share.casefold(), safe="")) if share else uri
         if share and share.casefold() not in self.world["ghost"] and not any(m["uri"] == root for m in self.world["mounts"]):
             folder = self.path.parent / "gvfs" / ("smb-share:server=%s,share=%s" % (host, share.casefold()))
@@ -289,7 +296,7 @@ class StorageProvider(unittest.TestCase):
 
     def secret_nowhere(self):
         for path in self.home.rglob("*"):
-            if path.is_file() and path != self.world and "gvfs" not in path.parts:
+            if path.is_file() and "gvfs" not in path.parts:   # the fake world too: it keeps the password hashed
                 self.assertNotIn(SECRET, path.read_text(errors="replace"), path)
 
     def mounted(self):
@@ -402,8 +409,12 @@ class StorageProvider(unittest.TestCase):
             p.call("storage_connect", address="smb://nas/public")
             p.call("storage_disconnect", address="smb://nas/public")
             got = p.call("storage_open", name="smb://nas/public")   # saved: connected first, then opened
-            self.assertEqual((got.get("isError"), got.get("structuredContent", {}).get("opened")), (False, True), got)
         folder = self.home / "gvfs/smb-share:server=nas,share=public"
+        self.assertIs(got.get("isError"), False, got)
+        if shutil.which("timeout", path=self.env["PATH"]):
+            self.assertIs(got.get("structuredContent", {}).get("opened"), True, got)
+        else:   # the new window is seen through sway's events, which need timeout; macOS has none, so it says where the folder is
+            self.assertIn("public on nas is at " + str(folder), got["content"][0]["text"], got)
         words = subprocess.run(["sh", "-c", 'eval "set -- $1"; printf "%s\\n" "$@"', "sh", log.read_text().splitlines()[-1]],
                                capture_output=True, text=True).stdout.splitlines()
         self.assertTrue(words[-1] == str(folder) or words[-1] == "--working-directory=" + str(folder), words)
