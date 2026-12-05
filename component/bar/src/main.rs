@@ -137,7 +137,9 @@ BAR_ALERT and BAR_INK (rrggbb), BAR_ALPHA (0 to 1), BAR_GAUGE_FULL and
 BAR_GAUGE_LIGHT (the gauge pair, a glyph each; the star family's without
 them), BAR_MOTION (yes, the default, or no), BAR_OVERFLOW, BAR_REST (the
 rest name; none: no output rests), BAR_TRAY_WIDTH (pixels kept clear at
-the right end) on BAR_TRAY_OUTPUT (none: every output), and the files
+the right end) on BAR_TRAY_OUTPUT (none: every output), BAR_WORKSPACES
+(the workspaces that always have a place, 1 to 10, 5 by default; one past
+them has a place while it is there), and the files
 BAR_LOCK (XDG_RUNTIME_DIR/spark-shell-bar.pid, held for the bar's life with
 its pid in it: a second bar ends at once) and BAR_STATE
 (XDG_RUNTIME_DIR/spark-shell-bar.state); SPARK_SHELL names spark-shell
@@ -304,7 +306,8 @@ fn config() -> spark_bar::app::Config {
                 .filter(|n| (0..=100_000).contains(n))
                 .unwrap_or(0),
             &env("BAR_TRAY_OUTPUT").unwrap_or_default(),
-        ),
+        )
+        .with_workspaces(&env("BAR_WORKSPACES").unwrap_or_default()),
         rest: env("BAR_REST").unwrap_or_default(),
         spark_shell: env("SPARK_SHELL").unwrap_or_else(|| "spark-shell".into()),
         state_file: runtime_file("BAR_STATE", "spark-shell-bar.state"),

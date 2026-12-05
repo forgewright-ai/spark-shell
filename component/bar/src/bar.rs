@@ -33,8 +33,10 @@ pub const WARNING: &str = "\u{26a0}\u{fe0e}";
 const NOTE_CELLS: i32 = 2;
 /// The most cells one text may keep, and the most characters read of one.
 const CELLS_MOST: usize = 400;
-/// The places the workspaces always have: one for each of 1 to 10.
+/// The most places the workspaces may always have: 1 to 10, the numbers Super+1 to Super+0 go to.
 pub const PLACES: i32 = 10;
+/// The places by default: 1 to 5. A workspace past them has a place while it is there.
+pub const WORKSPACES: i32 = 5;
 /// A place's cells, the plate's too: its two digits stand in the middle two.
 const PLACE_CELLS: i32 = 3;
 /// A gauge's cells.
@@ -778,9 +780,9 @@ impl Workspace {
     }
 }
 
-/// Whether a workspace has one of the ten places that always stand.
-fn placed(w: &Workspace) -> bool {
-    w.num.is_some_and(|n| (1..=PLACES).contains(&n))
+/// Whether a workspace has one of the `count` places that always stand.
+fn placed(w: &Workspace, count: i32) -> bool {
+    w.num.is_some_and(|n| (1..=count).contains(&n))
 }
 
 /// A place in the workspaces' run, on one output's bar.
@@ -813,13 +815,13 @@ impl Place {
     }
 }
 
-/// The run's places on an output's bar: one for each of 1 to 10, whether a workspace is there or not, then
-/// one for every other workspace (a higher number, a name), in the order sway's list was put in. A
+/// The run's places on an output's bar: one for each of 1 to `count`, whether a workspace is there or not,
+/// then one for every other workspace (a higher number, a name), in the order sway's list was put in. A
 /// workspace with a rest name is left out, on every output's bar.
-fn places(workspaces: &[Workspace], output: &str, rest: &str) -> Vec<Place> {
+fn places(workspaces: &[Workspace], output: &str, rest: &str, count: i32) -> Vec<Place> {
     let workspaces: Vec<&Workspace> = workspaces.iter().filter(|w| !rests(rest, &w.name)).collect();
     let mut out = vec![];
-    for n in 1..=PLACES {
+    for n in 1..=count {
         let there: Vec<&Workspace> = workspaces.iter().copied().filter(|w| w.num == Some(n)).collect();
         out.push(Place::of(
             format!("workspace:{n}"),
@@ -830,7 +832,7 @@ fn places(workspaces: &[Workspace], output: &str, rest: &str) -> Vec<Place> {
             output,
         ));
     }
-    for w in workspaces.iter().copied().filter(|w| !placed(w)) {
+    for w in workspaces.iter().copied().filter(|w| !placed(w, count)) {
         // the number names it where no other has it, else its whole name
         let mut by = w.clone();
         by.num = by.num.filter(|n| workspaces.iter().filter(|o| o.num == Some(*n)).count() == 1);
@@ -839,14 +841,16 @@ fn places(workspaces: &[Workspace], output: &str, rest: &str) -> Vec<Place> {
     out
 }
 
-/// What the owner chose for the bar itself: the order modules leave in when the width is short, and the
-/// room kept clear at the right end for another program's tray. What is on the bar, and which controls are
-/// pinned, the status line says.
+/// What the owner chose for the bar itself: the order modules leave in when the width is short, the room
+/// kept clear at the right end for another program's tray, and how many workspaces always have a place. What
+/// is on the bar, and which controls are pinned, the status line says.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Prefs {
     pub overflow: Vec<String>,
     pub tray_width: i32,
     pub tray_output: String,
+    /// The places that always stand, 1 to PLACES; any other (0, the default) is WORKSPACES.
+    pub workspaces: i32,
 }
 
 impl Prefs {
@@ -856,7 +860,19 @@ impl Prefs {
             overflow: overflow.split_whitespace().map(String::from).collect(),
             tray_width: tray_width.max(0),
             tray_output: tray_output.trim().to_string(),
+            workspaces: 0,
         }
+    }
+
+    /// BAR_WORKSPACES, the places that always stand: 1 to PLACES, any other value WORKSPACES.
+    pub fn with_workspaces(self, count: &str) -> Prefs {
+        let workspaces = count.trim().parse::<i32>().ok().filter(|n| (1..=PLACES).contains(n)).unwrap_or(WORKSPACES);
+        Prefs { workspaces, ..self }
+    }
+
+    /// The places that always stand.
+    pub fn places(&self) -> i32 {
+        if (1..=PLACES).contains(&self.workspaces) { self.workspaces } else { WORKSPACES }
     }
 
     /// The pixels kept clear at the right end of an output's bar.
@@ -1270,7 +1286,7 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
 
     // the workspaces' run
     let mut x = cell + m.mark + cell;
-    for p in places(scene.workspaces, scene.output, scene.rest) {
+    for p in places(scene.workspaces, scene.output, scene.rest, prefs.places()) {
         let rect = Rect::new(x, 0, PLACE_CELLS * cell, h);
         x += PLACE_CELLS * cell;
         if rect.right() > scene.width {
@@ -2280,12 +2296,17 @@ mod tests {
         layout(&scene, prefs, &M)
     }
 
+    /// The bar's prefs with ten places that always stand, the most: the run the layout's tests measure.
+    fn ten() -> Prefs {
+        Prefs::default().with_workspaces("10")
+    }
+
     fn lay_with(width: i32, status: Status, modules: &[Module], workspaces: &[Workspace], prefs: &Prefs) -> Layout {
         lay_on("A", width, Edge::Top, status, modules, &levels_of(modules), workspaces, None, prefs)
     }
 
     fn lay(width: i32, modules: &[Module], workspaces: &[Workspace]) -> Layout {
-        lay_with(width, Status::Ok, modules, workspaces, &Prefs::default())
+        lay_with(width, Status::Ok, modules, workspaces, &ten())
     }
 
     fn sheet(width: i32) -> Layout {
@@ -2294,7 +2315,7 @@ mod tests {
 
     /// The 1200 bar on A laid out with the levels as they are drawn now, as the surface lays it out after a change.
     fn laid(modules: &[Module], levels: &Levels) -> Layout {
-        lay_on("A", 1200, Edge::Top, Status::Ok, modules, levels, &five(), None, &Prefs::default())
+        lay_on("A", 1200, Edge::Top, Status::Ok, modules, levels, &five(), None, &ten())
     }
 
     /// Whether a frame of a bar at a time is followed by another: a number on it is on its way.
@@ -2317,7 +2338,7 @@ mod tests {
             rest: "",
             home_minimized: false,
         };
-        layout(&scene, &Prefs::default(), m)
+        layout(&scene, &ten(), m)
     }
 
     fn target<'a>(l: &'a Layout, id: &str) -> &'a Target {
@@ -2618,7 +2639,7 @@ mod tests {
         let places: Vec<Rect> = (0..10).map(|i| Rect::new(44 + i * 30, 0, 30, 36)).collect();
         for n in 1..=10 {
             let here = [ws(n, &n.to_string(), "A", true, true, false)];
-            let l = lay_on("A", 1200, Edge::Top, Status::Ok, &[], &Levels::default(), &here, Some("r"), &Prefs::default());
+            let l = lay_on("A", 1200, Edge::Top, Status::Ok, &[], &Levels::default(), &here, Some("r"), &ten());
             let run: Vec<&Target> = l.targets.iter().filter(|t| t.kind == Kind::Workspace).collect();
             assert_eq!(run.len(), 10);
             let plate = run[n as usize - 1];
@@ -2643,7 +2664,7 @@ mod tests {
     #[test]
     fn each_output_has_its_own_plate_and_the_same_places() {
         let all = five();
-        let on = |output: &str| lay_on(output, 1200, Edge::Top, Status::Ok, &[], &Levels::default(), &all, None, &Prefs::default());
+        let on = |output: &str| lay_on(output, 1200, Edge::Top, Status::Ok, &[], &Levels::default(), &all, None, &ten());
         let (a, b) = (on("A"), on("B"));
         assert_eq!(ids(&a), ids(&b));
         // A shows 2 and sway's focus is there; B shows 4 without it
@@ -2744,7 +2765,7 @@ mod tests {
             (What::Place { full: true }, Tone::Attention)
         );
         // on a plate: the number's last two digits, or the name's first two characters; in the same place
-        let b = lay_on("B", 1200, Edge::Top, Status::Ok, &[], &Levels::default(), &all, None, &Prefs::default());
+        let b = lay_on("B", 1200, Edge::Top, Status::Ok, &[], &Levels::default(), &all, None, &ten());
         assert_eq!(
             (rect_of(&b, "workspace:11").x, rect_of(&b, "workspace:123"), rect_of(&b, "workspace:mail").x),
             (344, Rect::new(374, 0, 30, 36), 404)
@@ -2785,7 +2806,7 @@ mod tests {
         assert_eq!(goes(410.0), Act::Sway("workspace number 12".into()));
         assert_eq!(l.key(l.find("workspace:11:mail").unwrap(), Key::Right, &Levels::default()), KeyAct::Focus(13));
         // the plate says the number, whatever the name
-        let b = lay_on("B", 1200, Edge::Top, Status::Ok, &[], &Levels::default(), &all, None, &Prefs::default());
+        let b = lay_on("B", 1200, Edge::Top, Status::Ok, &[], &Levels::default(), &all, None, &ten());
         assert_eq!(target(&b, "workspace:11:mail").what, What::Plate("11".into()));
     }
 
@@ -3832,7 +3853,7 @@ mod tests {
 
     #[test]
     fn the_overflow_order_names_what_leaves_last_and_the_rest_leave_first() {
-        let prefs = Prefs::new("kb  out clock", 0, "");
+        let prefs = Prefs::new("kb  out clock", 0, "").with_workspaces("10");
         let at = |width: i32| lay_with(width, Status::Ok, &mods(SHEET), &five(), &prefs).dropped;
         // lan, bt, wifi, mic and light are not named: they leave first, from the left
         assert_eq!(at(713)[2..], ["lan", "bt", "wifi", "mic"]);
@@ -3843,24 +3864,24 @@ mod tests {
         assert_eq!(at(524).len(), 9);
         let l = lay_with(524, Status::Ok, &mods(SHEET), &five(), &prefs);
         assert_eq!(status_ids(&l), ["more", "clock.text", "notifications.name"]);
-        assert_eq!(Prefs::new("", 0, "").overflow, Vec::<String>::new());
+        assert_eq!(Prefs::new("", 0, "").with_workspaces("10").overflow, Vec::<String>::new());
     }
 
     #[test]
     fn the_trays_room_is_kept_clear_at_the_right_end() {
-        let prefs = Prefs::new("", 96, "");
+        let prefs = Prefs::new("", 96, "").with_workspaces("10");
         let l = lay_with(1200, Status::Ok, &mods(SHEET), &five(), &prefs);
         assert_eq!(rect_of(&l, "notifications.name").right(), 1094);
         assert_eq!(rect_of(&l, "menu").x, 10);
         // on the named output alone
-        assert_eq!((Prefs::new("", 96, "A").tray_on("A"), Prefs::new("", 96, "B").tray_on("A")), (96, 0));
-        let other = lay_with(1200, Status::Ok, &mods(SHEET), &five(), &Prefs::new("", 96, "B"));
+        assert_eq!((Prefs::new("", 96, "A").with_workspaces("10").tray_on("A"), Prefs::new("", 96, "B").with_workspaces("10").tray_on("A")), (96, 0));
+        let other = lay_with(1200, Status::Ok, &mods(SHEET), &five(), &Prefs::new("", 96, "B").with_workspaces("10"));
         assert_eq!(rect_of(&other, "notifications.name").right(), 1190);
         // the room counts against the width: what fits at 884 does not with 96 px less
         assert_eq!(lay_with(884, Status::Ok, &mods(SHEET), &five(), &prefs).dropped, ["out.pct", "out.gauge"]);
-        assert_eq!(Prefs::new("", -5, "").tray_width, 0);
+        assert_eq!(Prefs::new("", -5, "").with_workspaces("10").tray_width, 0);
         // a tray wider than the bar leaves the mark and the run
-        let l = lay_with(400, Status::Ok, &mods(SHEET), &five(), &Prefs::new("", 5000, ""));
+        let l = lay_with(400, Status::Ok, &mods(SHEET), &five(), &Prefs::new("", 5000, "").with_workspaces("10"));
         assert_eq!(l.targets.len(), 11);
     }
 
@@ -3876,7 +3897,7 @@ mod tests {
                 &levels_of(&mods(SHEET)),
                 &five(),
                 Some("resize"),
-                &Prefs::default(),
+                &ten(),
             )
         };
         let (top, bottom) = (on(Edge::Top), on(Edge::Bottom));
@@ -3930,7 +3951,7 @@ mod tests {
         assert_eq!(id(1189.9, 10.0), Some("notifications.name"));
         assert_eq!(id(1190.0, 10.0), Some("notifications.name"), "the right edge's one cell");
         // the tray's room past that cell is no part's
-        let tray = lay_with(1200, Status::Ok, &mods(SHEET), &five(), &Prefs::new("", 96, ""));
+        let tray = lay_with(1200, Status::Ok, &mods(SHEET), &five(), &Prefs::new("", 96, "").with_workspaces("10"));
         assert_eq!(
             (tray.hit(1103.0, 10.0), tray.hit(1104.0, 10.0)),
             (tray.find("notifications.name"), None),
@@ -4128,13 +4149,13 @@ mod tests {
     fn the_hands_change_is_drawn_at_once_and_the_next_line_is_the_truth() {
         let m = mods(SHEET);
         let mut levels = levels_of(&m);
-        let l = lay_on("A", 1200, Edge::Top, Status::Ok, &m, &levels, &five(), None, &Prefs::default());
+        let l = lay_on("A", 1200, Edge::Top, Status::Ok, &m, &levels, &five(), None, &ten());
         assert_eq!((levels.level("out"), levels.level("mic"), levels.level("kb")), (Some(55), Some(40), None));
         // a wheel step: the level drawn changes before the status says a word
         let (name, level) = l.press(850.0, 20.0, 4, &levels).set.unwrap();
         assert!(levels.set(&name, level, 1000));
         assert_eq!(levels.level("out"), Some(60));
-        let l = lay_on("A", 1200, Edge::Top, Status::Ok, &m, &levels, &five(), None, &Prefs::default());
+        let l = lay_on("A", 1200, Edge::Top, Status::Ok, &m, &levels, &five(), None, &ten());
         assert_eq!(
             target(&l, "out.pct").what,
             What::Number {
@@ -4148,7 +4169,7 @@ mod tests {
         assert_eq!(levels.flow("out", 1000), Some(Flow { from: 55, to: 60, part: 0.0 }));
         // a click at the gauge's end: 100 at once, the gauge full and the number four cells wide
         assert!(levels.set("out", 100, 2000));
-        let l = lay_on("A", 1200, Edge::Top, Status::Ok, &m, &levels, &five(), None, &Prefs::default());
+        let l = lay_on("A", 1200, Edge::Top, Status::Ok, &m, &levels, &five(), None, &ten());
         assert_eq!(
             (target(&l, "out.gauge").what.clone(), rect_of(&l, "out.pct")),
             (What::Gauge { full: 5 }, Rect::new(890, 0, 40, 36))
@@ -4295,7 +4316,7 @@ mod tests {
         let l = laid(&m, &levels);
         assert!(moves(&l, &levels, 1010) && shifted(&l, &levels, 1010) == 4);
         // on a bar that gave up the number for width the same change moves nothing: each output by what it shows
-        let narrow = lay_on("A", 883, Edge::Top, Status::Ok, &m, &levels, &five(), None, &Prefs::default());
+        let narrow = lay_on("A", 883, Edge::Top, Status::Ok, &m, &levels, &five(), None, &ten());
         assert_eq!((narrow.find("out.pct"), narrow.find("out.gauge").is_some()), (None, true));
         assert!(!moves(&narrow, &levels, 1010) && shifted(&narrow, &levels, 1010) == 0);
         // nor where the number is not drawn: muted, or with no device; off draws it, dim, and it moves
@@ -4323,7 +4344,7 @@ mod tests {
         let m = mods(SHEET);
         let mut levels = levels_of(&m);
         levels.set("out", 60, 1000);
-        let l = lay_on("A", 1200, Edge::Top, Status::Ok, &m, &levels, &five(), None, &Prefs::default());
+        let l = lay_on("A", 1200, Edge::Top, Status::Ok, &m, &levels, &five(), None, &ten());
         let cell = |i: i32| Rect::new(890 + i * 10, 4, 10, 28);
         let moving = |rect: Rect, text: &str, shift: f64| Draw::Glyph {
             rect,
@@ -4368,7 +4389,7 @@ mod tests {
         assert_eq!(f[f.len() - 5..], shows(&l, "out.pct", false, &at(1060, true))[..]);
         // a fall goes the other way
         levels.set("out", 55, 2000);
-        let l = lay_on("A", 1200, Edge::Top, Status::Ok, &m, &levels, &five(), None, &Prefs::default());
+        let l = lay_on("A", 1200, Edge::Top, Status::Ok, &m, &levels, &five(), None, &ten());
         let v = View { at: 2060, ..view(&levels) };
         assert_eq!(
             shows(&l, "out.pct", false, &v)[..2],
@@ -4634,7 +4655,7 @@ mod tests {
         assert_eq!((levels.level("out"), levels.flow("out", 1400)), (Some(55), None));
         // the bar laid out through it shows 55 all along, though the line it is laid out from says 45
         let old = speaker_at(45);
-        let l = lay_on("A", 1200, Edge::Top, Status::Ok, &old, &levels, &five(), None, &Prefs::default());
+        let l = lay_on("A", 1200, Edge::Top, Status::Ok, &old, &levels, &five(), None, &ten());
         assert_eq!(
             target(&l, "out.pct").what,
             What::Number {
@@ -5041,7 +5062,7 @@ mod tests {
                 rest,
                 home_minimized: false,
             };
-            layout(&scene, &Prefs::default(), &M)
+            layout(&scene, &ten(), &M)
         };
         // with it the run is the run of 1 and 2 alone, on the bar of the screen that shows it too
         for output in ["A", "DP-1"] {
@@ -5069,7 +5090,7 @@ mod tests {
     fn before_the_first_line_and_after_a_break_a_dim_sign_stands_for_the_status() {
         for (status, sign) in [(Status::Loading, ELLIPSIS), (Status::Error, WARNING)] {
             // the last line's modules are not shown: the mark and the run are
-            let l = lay_with(1200, status, &mods(SHEET), &five(), &Prefs::default());
+            let l = lay_with(1200, status, &mods(SHEET), &five(), &ten());
             assert_eq!(l.targets.len(), 11);
             assert_eq!(l.targets, sheet(1200).targets[..11]);
             assert_eq!(
@@ -5079,8 +5100,8 @@ mod tests {
             );
             assert!(l.dropped.is_empty());
             // no room for it after the run: none
-            assert_eq!(lay_with(414, status, &mods(SHEET), &five(), &Prefs::default()).fixed.len(), 1);
-            assert_eq!(lay_with(413, status, &mods(SHEET), &five(), &Prefs::default()).fixed, []);
+            assert_eq!(lay_with(414, status, &mods(SHEET), &five(), &ten()).fixed.len(), 1);
+            assert_eq!(lay_with(413, status, &mods(SHEET), &five(), &ten()).fixed, []);
         }
         assert!(ELLIPSIS == "\u{2026}" && WARNING.starts_with('\u{26a0}'));
     }
@@ -5091,7 +5112,7 @@ mod tests {
         let mut all = five();
         all[4].urgent = true;
         let levels = levels_of(&m);
-        let l = lay_on("A", 770, Edge::Top, Status::Ok, &m, &levels, &all, None, &Prefs::default());
+        let l = lay_on("A", 770, Edge::Top, Status::Ok, &m, &levels, &all, None, &ten());
         let bars = [Shown {
             output: "A",
             scale: 2,
@@ -5122,7 +5143,7 @@ mod tests {
             target\tA\tnotifications.name\t750\t0\t10\t36\topen\tasks\t-\t2 notifications\n";
         assert_eq!(state_text(Status::Ok, None, &levels, &[], &bars), want);
         // what a bar short of width gave up, in the order it went
-        let l = lay_on("A", 633, Edge::Bottom, Status::Ok, &m, &levels, &all, None, &Prefs::default());
+        let l = lay_on("A", 633, Edge::Bottom, Status::Ok, &m, &levels, &all, None, &ten());
         let bars = [Shown {
             output: "A",
             scale: 1,
@@ -5211,7 +5232,7 @@ mod tests {
             &levels,
             &[ws(-1, "tab\there", "A\tB", true, true, false), ws(-1, "line\nend", "A\tB", false, false, false)],
             None,
-            &Prefs::default(),
+            &ten(),
         );
         let text = state_text(
             Status::Ok,
@@ -5250,7 +5271,7 @@ mod tests {
         let mut many = five();
         many.push(ws(17, "17:writing a long name", "A", false, false, true));
         many.push(ws(-1, "notes", "B", false, false, false));
-        let prefs = [Prefs::default(), Prefs::new("clock lan", 120, ""), Prefs::new("out", 0, "A")];
+        let prefs = [ten(), Prefs::new("clock lan", 120, "").with_workspaces("10"), Prefs::new("out", 0, "A").with_workspaces("10")];
         for width in 0..=2400 {
             for (line, status) in [(SHEET, Status::Ok), (odd, Status::Ok), (SHEET, Status::Loading), ("[]", Status::Error)] {
                 for p in &prefs {
@@ -5309,7 +5330,7 @@ mod tests {
                     &levels,
                     &many,
                     Some("m"),
-                    &Prefs::new("a b", 30, ""),
+                    &Prefs::new("a b", 30, "").with_workspaces("10"),
                 );
                 for i in 0..=l.targets.len() {
                     let v = View {
@@ -5602,7 +5623,7 @@ mod tests {
     /// The sheet's bar on A in a binding mode.
     fn in_mode(width: i32, status: Status, mode: &str, workspaces: &[Workspace]) -> Layout {
         let m = mods(SHEET);
-        lay_on("A", width, Edge::Top, status, &m, &levels_of(&m), workspaces, Some(mode), &Prefs::default())
+        lay_on("A", width, Edge::Top, status, &m, &levels_of(&m), workspaces, Some(mode), &ten())
     }
 
     /// The mode's name as it stands: where its first glyph is, and the glyphs drawn.
@@ -6005,7 +6026,7 @@ mod tests {
         let asks = r#"{"name":"due","group":"tasks","sign":"!","state":"asks"},{"name":"light""#;
         let (room, due) = (mods(&sheet), mods(&sheet.replacen(r#"{"name":"light""#, asks, 1)));
         assert_eq!(due.len(), room.len() + 1);
-        let at = |width: i32, m: &[Module], mode| lay_on("A", width, Edge::Top, Status::Ok, m, &levels_of(m), &five(), mode, &Prefs::default());
+        let at = |width: i32, m: &[Module], mode| lay_on("A", width, Edge::Top, Status::Ok, m, &levels_of(m), &five(), mode, &ten());
         let need = 20 + 36;
         for width in 0..=1300 {
             let least = at(width, &room, None).apps.w.min(need);
@@ -6047,7 +6068,7 @@ mod tests {
         for width in 0..=1300 {
             for status in [Status::Ok, Status::Loading, Status::Error] {
                 let with = in_mode(width, status, long, &five());
-                let without = lay_with(width, status, &mods(SHEET), &five(), &Prefs::default());
+                let without = lay_with(width, status, &mods(SHEET), &five(), &ten());
                 assert_eq!((&with.targets, &with.dropped), (&without.targets, &without.dropped), "at {width}");
                 let rest: Vec<&Draw> = with.fixed.iter().filter(|d| !matches!(d, Draw::Glyph { tone: Tone::Attention, .. })).collect();
                 assert_eq!(rest, without.fixed.iter().collect::<Vec<_>>(), "at {width}");
