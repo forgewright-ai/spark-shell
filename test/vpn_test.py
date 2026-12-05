@@ -513,7 +513,7 @@ provide_vpn_rows
         self.assertEqual((rows["vpn-undo:1"]["columns"], rows["vpn-undo:2"]["columns"]), (["can be taken back"], ["not confirmed: refresh the profile"]))
         self.assertEqual(rows["vpn-undo:2"]["tool"], None)
         words = [row["text"] for row in page["rows"]] + [word for row in page["rows"] for word in row["columns"]]
-        self.assertFalse([word for word in words if self.UUID[9:] in word], "v0.179 to v0.181 printed each profile's uuid beside its name")
+        self.assertFalse([word for word in words if self.UUID[9:] in word], "v0.179 to v0.182 printed each profile's uuid beside its name")
         self.assertTrue(all(len(word) <= 46 for word in words), "a row is cut at the window's width")
 
     def test_no_profile_and_a_person_at_the_dialog_are_offered_the_ways_to_add_one(self):

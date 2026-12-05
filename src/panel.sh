@@ -52,7 +52,7 @@ panel_blocks_here() {   # -> the bar's blocks this machine has, in the bar's ord
         echo "$p"
     done
 }
-vpn_here() { command -v nmcli >/dev/null 2>&1 && nmcli -t -f RUNNING general 2>/dev/null | grep -qx running; }   # VPN profiles are NetworkManager's: the section is listed where it runs the network, as printers is where CUPS is; v0.179 to v0.181 listed it everywhere, a page of one line that named a manager the machine does not use
+vpn_here() { command -v nmcli >/dev/null 2>&1 && nmcli -t -f RUNNING general 2>/dev/null | grep -qx running; }   # VPN profiles are NetworkManager's: the section is listed where it runs the network, as printers is where CUPS is; v0.179 to v0.182 listed it everywhere, a page of one line that named a manager the machine does not use
 panel_sections() {   # panel_sections [FIRST] -> the sections in order, FIRST on top, absent blocks left out (on macOS: spark and layout)
     _f=${1:-glance}; _here=" $(panel_blocks_here | paste -sd ' ' -) "
     [ "$_f" = glance ] || echo "$_f"

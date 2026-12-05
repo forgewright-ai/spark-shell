@@ -24,7 +24,7 @@
   Bluetooth power and a drive's mount, open and eject run when you pick
   them, as before v0.179. Since then each opened a question first, and
   a join opened it after its password. A step spark plans for them
-  still asks, also when another line of its plan is changed in the box.
+  still asks, also when another line of its plan is edited first.
 - Where wpa_supplicant runs the radio, a network you join is saved with
   its key closed to other accounts. wpa_supplicant writes its file again
   under its own umask, so a save can leave the file of Wi-Fi keys

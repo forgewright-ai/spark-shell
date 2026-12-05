@@ -634,7 +634,7 @@ os.execv(sys.executable, [sys.executable, *sys.argv[1:]])
             self.assertTrue(undo["arguments"]["receipt"].startswith("wifi-join:"))
             state = json.loads(self.fixture.read_text())
             # Joined through the access point chosen, saved as any desktop saves a network: it reconnects by itself
-            # and roams between the network's access points (v0.179 to v0.181 saved it tied to one, autoconnect off).
+            # and roams between the network's access points (v0.179 to v0.182 saved it tied to one, autoconnect off).
             saved = state["profiles"]["/profile/created"]
             self.assertNotIn("bssid", saved["802-11-wireless"])
             self.assertNotIn("autoconnect", saved["connection"])
