@@ -223,12 +223,106 @@ class Installation(unittest.TestCase):
         self.fixture.setUp()
         self.addCleanup(self.fixture.doCleanups)
         self.fixture.script = self.fixture.script.replace('dhcpcd() { :; }', 'dhcpcd() { :; }\nnft() { exit 98; }')
+        # the status rule is rendered and written as the drives' rule is; the rows it says are kept to read
+        self.fixture.script = self.fixture.script.replace('row() { :; }\nok() { :; }', '''row() { printf '%s %s %s\\n' "$1" "$2" "$3" >> "$TMP/rows.log"; }
+ok() { printf 'ok %s %s\\n' "$1" "$2" >> "$TMP/rows.log"; }
+chk() { printf '%s %s %s -- %s\\n' "$2" "$1" "$3" "${4:-}"; }
+render_sed() { printf '%s\\n' "$1" > "$TMP/render.sed" && sed -f "$TMP/render.sed" "$2"; }
+esc() { printf '%s' "$1"; }
+root_try() { root_do mkdir -p "$(dirname "$2")" && cp "$1" "$2" && chmod "${3:-0644}" "$2"; }''')
+        self.assertIn('render_sed()', self.fixture.script)
+        self.fixture.script = self.fixture.script.replace('. "$REPO/src/devices.sh"\n', '. "$REPO/src/devices.sh"\n. "$REPO/src/rows.sh"\n. "$REPO/src/firewall.sh"\nSCRUB_JQ=.\n')
         self.folder = self.fixture.root / 'usr/libexec/spark-shell/firewall'
         self.files = [self.folder / (name + '.py') for name in ('firewall_root', *root.MODULES)]
         self.files.append(self.fixture.root / 'usr/share/polkit-1/actions/ai.forgewright.spark-shell.firewall.policy')
+        self.rule = self.fixture.root / 'etc/polkit-1/rules.d/50-spark-shell-firewall.rules'
+        self.record = self.fixture.base / 'state/firewall.polkit'
 
     def call(self, action='firewall_permissions_apply', **env):
         self.fixture.call(action, **env)
+
+    def said(self, action, *arguments, **env):
+        result = subprocess.run(['sh', '-c', self.fixture.script.replace('"$1"\n', '"$@"\n'), 'fixture', action, *arguments],
+            capture_output=True, text=True, timeout=10,
+            env={**os.environ, 'NETWORK_TMP': str(self.fixture.base), 'NETWORK_REPO': str(REPO), **env})
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return result.stdout.strip()
+
+    def rows(self):
+        log = self.fixture.base / 'rows.log'
+        text = log.read_text() if log.exists() else ''
+        log.unlink(missing_ok=True)
+        return text
+
+    def test_no_logind_takes_a_rule_to_read_the_status_and_off_removes_it_by_its_record(self):
+        # Void with seatd, the reference machine: polkit sees no active session, so the status read was refused and
+        # the page was one line (v0.179 to v0.181). The rule lets the desktop's user read; a change still asks.
+        self.assertEqual(self.said('firewall_setup_need'), "its helper is missing or out of date")
+        self.assertEqual(self.said('firewall_check'),
+            "warn firewall the firewall is not set up: its helper is missing or out of date -- spark-shell on desktop")
+        self.call()
+        self.assertTrue(all(path.is_file() for path in self.files))
+        rule = self.rule.read_text()
+        user = subprocess.check_output(['id', '-un'], text=True).strip()
+        self.assertIn('subject.user == "' + user + '"', rule)
+        self.assertIn('action.id == "ai.forgewright.spark-shell.firewall.status"', rule)
+        self.assertNotIn('@', rule.replace('"' + user + '"', ''))
+        self.assertEqual(rule.count('polkit.Result.YES'), 1, 'the status read alone')
+        self.assertNotIn('firewall.change', rule)
+        self.assertTrue(self.record.read_text().strip())
+        self.assertIn("ok firewall you read the firewall's status without a password", self.rows())
+        self.assertEqual(self.said('firewall_setup_need'), '')
+        self.assertEqual(self.said('firewall_check'), 'ok firewall the firewall is read and changed through its helper --')
+        # again: found as written, written by no one
+        before = self.rule.stat().st_mtime_ns
+        self.call()
+        self.assertEqual(self.rule.stat().st_mtime_ns, before)
+        # a rule the administrator changed is theirs: never written over, never removed
+        self.rule.write_text(rule + '// mine\n')
+        self.call()
+        self.assertIn('// mine', self.rule.read_text())
+        self.assertIn('todo firewall the native firewall policy rule changed; it is preserved', self.rows())
+        self.call('firewall_permissions_off')
+        self.assertTrue(self.rule.exists())
+        self.rule.write_text(rule)
+        self.call('firewall_permissions_off')
+        self.assertFalse(self.rule.exists())
+        self.assertFalse(self.record.exists())
+
+    def test_logind_needs_no_rule_and_one_written_before_goes_when_logind_comes(self):
+        self.call()
+        self.assertTrue(self.rule.is_file())
+        (self.fixture.root / 'run/systemd/seats').mkdir(parents=True)   # elogind installed since
+        self.call()
+        self.assertFalse(self.rule.exists())
+        self.assertFalse(self.record.exists())
+        self.assertEqual(self.said('firewall_setup_need'), '')
+        self.call()
+        self.assertFalse(self.rule.exists())
+
+    def test_what_is_missing_is_said_once_with_the_way_to_set_it_up(self):
+        self.assertEqual(self.said('firewall_setup_need'), "its helper is missing or out of date")
+        state = self.fixture.base / 'answer.json'
+        # a helper that is not installed: the page offers the way, system's check, and says the reason whole
+        state.write_text(json.dumps({'status': 'failed', 'receipt': 'install the native firewall permission helper with spark-shell on desktop'}))
+        page = json.loads(self.said('firewall_unavailable', str(state)))
+        self.assertEqual(page['state'], 'not set up')
+        self.assertEqual([(row['id'], row.get('children')) for row in page['rows']],
+            [('firewall:setup', 'spark-shell://system/rows/check'), ('firewall:unavailable', None), ('firewall:how', None)])
+        self.assertEqual([row['text'] for row in page['rows']],
+            ['set up the firewall', 'its helper is missing or out of date', 'spark-shell on desktop sets it up'])
+        self.assertTrue(all(len(row['text']) <= 46 for row in page['rows']), 'a row is cut at the window\'s width')
+        # a helper that answered: what it waits for is the page, never the set-up row
+        for status, words in (('pending', 'waiting for your authorization'), ('unconfirmed', 'recovery unconfirmed')):
+            state.write_text(json.dumps({'status': status, 'receipt': 'r' * 500}))
+            page = json.loads(self.said('firewall_unavailable', str(state)))
+            self.assertEqual((page['state'], len(page['rows'])), (words, 1))
+        # set up, and a read that failed: the reason is the row's own words, whole (it was a column cut short)
+        self.call()
+        reason = 'native firewall authentication was denied or no agent is available'
+        state.write_text(json.dumps({'status': 'failed', 'receipt': reason}))
+        page = json.loads(self.said('firewall_unavailable', str(state)))
+        self.assertEqual((page['state'], [row['text'] for row in page['rows']]), ('unavailable', [reason]))
 
 
 if __name__ == '__main__':

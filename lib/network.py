@@ -839,6 +839,8 @@ def dhcpcd(folder, action, device, values, check=False, interface=None):
         except (ValueError, AttributeError):
             status = "failed"
         message = result.stderr.strip() or "native dhcpcd permission is required"
+        if action == "show" and message == "dhcpcd does not own this interface":
+            status = "absent"  # nothing to read here: the page shows what the interface holds
         raise unconfirmed(message, receipt) if status == "unconfirmed" else Refused(message, status)
     try:
         output = json.loads(result.stdout)
@@ -959,11 +961,15 @@ def run_locked(folder, action, device, values, check=False):
     update = None if action == "show" else changes(action, values, family)
     try:
         uuid = profile(device)
-    except Refused:
-        if family == "ipv6":
-            raise Refused("this IPv6 interface needs an active native NetworkManager profile")
-        if sys.platform == "linux" and any(Path(p).is_socket() for p in ("/run/dhcpcd/unpriv.sock", "/run/dhcpcd/sock")):
+    except Refused as exc:
+        if family == "ipv4" and sys.platform == "linux" and any(Path(p).is_socket() for p in ("/run/dhcpcd/unpriv.sock", "/run/dhcpcd/sock")):
             return dhcpcd(folder, action, selection, values, check, device)
+        if action == "show":
+            # No manager here takes this family's settings. That is no fault of the
+            # page: it shows what the interface holds and offers no change.
+            raise Refused(str(exc), "absent") from None
+        if family == "ipv6":
+            raise Refused("this connection's IPv6 settings are not changed from here: NetworkManager does not run it")
         raise
     target = identity(device, uuid)
     if action != "show" and reference(device, target, family) != selection:

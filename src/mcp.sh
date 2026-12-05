@@ -69,7 +69,7 @@ provide_watch() {   # SECTION PAGE CHECKSUM DELIVERY THUMB_REVISION THUMB_DELIVE
     _seen=$TMP/rows.seen${2:+.$2}; _wpage=${2:-}; _last=${3:-}; _delivered=${4:-}
     _thumb_seen=$TMP/thumbs.seen; _thumb_last=${5:-}; _thumb_delivered=${6:-}
     TMP=$TMP/watch${2:+.$2}; mkdir -p "$TMP"
-    _every=$PROVIDE_POLL; [ -n "$_every" ] || case $(panel_cost "$1") in slow) _every=15 ;; fast) _every=5 ;; *) _every=3 ;; esac
+    _every=$PROVIDE_POLL; [ -n "$_every" ] || case $(panel_cost "$1") in slow|fast) _every=5 ;; *) _every=3 ;; esac   # wi-fi's read asks for a scan and never waits on one, so its results show at the next look
     while :; do
         sleep "$_every"
         ! proc_ended "$READER" || return 0

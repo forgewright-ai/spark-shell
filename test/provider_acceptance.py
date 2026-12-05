@@ -1756,7 +1756,7 @@ raise SystemExit(1)
             started = time.monotonic()
             for _ in range(3):
                 value = send('resources/read', **uri)
-                self.assertEqual(json.loads(value['contents'][0]['text'])['state'], 'native firewall authorization pending')
+                self.assertEqual(json.loads(value['contents'][0]['text'])['state'], 'waiting for your authorization')
             send('resources/unsubscribe', **uri)
             self.assertLess(time.monotonic() - started, 3, 'closing a view must not wait for native credentials')
             self.assertEqual(history(), ['authorized', 'closed'])
@@ -1765,7 +1765,7 @@ raise SystemExit(1)
             send('resources/subscribe', **uri)
             for _ in range(3):
                 value = send('resources/read', **uri)
-                self.assertEqual(json.loads(value['contents'][0]['text'])['state'], 'managed policy inactive')
+                self.assertEqual(json.loads(value['contents'][0]['text'])['state'], 'off')
             self.assertEqual(history(), ['authorized', 'closed', 'authorized'])
             ended.touch()
             limit = time.monotonic() + 3
@@ -1773,7 +1773,7 @@ raise SystemExit(1)
                 time.sleep(.03)
             for _ in range(3):
                 value = send('resources/read', **uri)
-                self.assertEqual(json.loads(value['contents'][0]['text'])['state'], 'firewall recovery unconfirmed')
+                self.assertEqual(json.loads(value['contents'][0]['text'])['state'], 'recovery unconfirmed')
             self.assertEqual(history(), ['authorized', 'closed'] * 2, 'expired polling cannot reauthenticate')
             send('resources/unsubscribe', **uri)
             ended.unlink()
@@ -1805,13 +1805,25 @@ refuse_in() { exit 3; }
 if [ "$1" = sections ]; then dialog_sections
 else shift; cmd_panel "$@"; fi
 '''
-        def run(*arguments, os_name='Linux'):
+        managers = {}
+        for name, answer in (('running', 'echo running'), ('stopped', 'echo "Error: NetworkManager is not running." >&2; exit 8')):
+            managers[name] = self.home / ('manager-' + name)
+            managers[name].mkdir()
+            (managers[name] / 'nmcli').write_text('#!/bin/sh\n' + answer + '\n')
+            (managers[name] / 'nmcli').chmod(0o755)
+        def run(*arguments, os_name='Linux', manager='running'):
             return subprocess.run(['sh', '-c', script, 'fixture', *arguments],
                 env={**self.env, 'REPO': str(REPO), 'STATE_DIR': str(self.home / 'state'),
-                     'TMP': str(self.home), 'OS': os_name, 'DESKTOP': 'other', 'AI_ACCESS': 'off'},
+                     'TMP': str(self.home), 'OS': os_name, 'DESKTOP': 'other', 'AI_ACCESS': 'off',
+                     'PATH': str(managers[manager]) + ':' + self.env['PATH']},
                 capture_output=True, text=True, timeout=5)
         linux = run('sections')
         self.assertEqual(linux.returncode, 0, linux.stderr)
+        # VPN profiles are NetworkManager's: the section is listed where it runs the network, and nowhere as a page
+        # of one line about a manager the machine does not use (v0.179 to v0.181). The firewall needs none.
+        elsewhere = run('sections', manager='stopped').stdout.splitlines()
+        self.assertNotIn('vpn', elsewhere)
+        self.assertIn('firewall', elsewhere)
         for section in ('vpn', 'firewall'):
             self.assertIn(section, linux.stdout.splitlines())
             self.assertNotIn(section, run('sections', os_name='Darwin').stdout.splitlines())

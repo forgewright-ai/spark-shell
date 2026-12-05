@@ -445,26 +445,34 @@ class Joins(unittest.TestCase):
 
     def test_undo_after_a_later_native_disconnect_never_reconnects(self):
         from wifi_iwd_test import Iwd
-        from wifi_live_test import Supplicant
-        import wifi_live
+        import wifi_live_test
         self.connect()
         self.native.active, self.native.activation, self.native.ap = "", "/", "/"
         self.assertEqual(self.undo()()[1], ["Delete"])
-        iwd, wpa = Iwd(), Supplicant()
-        self.addCleanup(iwd.observer.close)
-        self.addCleanup(wpa.observer.close)
-        with patch.object(wifi_live.subprocess, "run", wpa.command):
-            for native, password, reconnect in ((iwd, "", "Connect"), (wpa, self.password, "select_network")):
-                with self.subTest(manager=native.manager):
-                    folder = Path(tempfile.mkdtemp(dir=self.folder))
-                    token = join.connect(native, folder, native.around()[0]["id"], password)["undo"]
-                    if native is iwd:
-                        iwd.connected = "/"
-                    else:
-                        wpa.call(wpa.device_path, "", "Disconnect")
-                    native.calls.clear()
-                    join.recover(native, folder, token, join.load(folder, token))
-                    self.assertNotIn(reconnect, native.calls)
+        with self.subTest(manager="iwctl"):
+            iwd = Iwd()
+            self.addCleanup(iwd.observer.close)
+            folder = Path(tempfile.mkdtemp(dir=self.folder))
+            token = join.connect(iwd, folder, iwd.around()[0]["id"], "")["undo"]
+            iwd.connected = "/"
+            iwd.calls.clear()
+            join.recover(iwd, folder, token, join.load(folder, token))
+            self.assertNotIn("Connect", iwd.calls)
+        with self.subTest(manager="wpa_cli"):
+            # The real client in a live session, on the stand-in service of wpa_ctrl_test.
+            service, _ = wifi_live_test.station(self)
+            service.home()
+            service.start()
+            wpa, _ = wifi_live_test.session(self)
+            folder = Path(tempfile.mkdtemp(dir=self.folder))
+            cafe = next(r for r in wpa.around() if r["name"] == "Cafe")
+            token = join.connect(wpa, folder, cafe["id"], wifi_live_test.KEYS["Cafe"])["undo"]
+            self.assertEqual(service.names()[service.current], "Cafe")
+            service.other("DISCONNECT")
+            asked = len(service.commands)
+            join.recover(wpa, folder, token, join.load(folder, token))
+            self.assertEqual((service.names(), service.current), (["Home", "Work"], None))
+            self.assertFalse([c for c in service.commands[asked:] if c.startswith("SELECT_NETWORK")])
 
     def test_a_switch_after_reactivation_keeps_the_created_profile(self):
         self.connect()
@@ -610,7 +618,11 @@ os.execv(sys.executable, [sys.executable, *sys.argv[1:]])
             self.assertEqual(undo["name"], "wifi_restore")
             self.assertTrue(undo["arguments"]["receipt"].startswith("wifi-join:"))
             state = json.loads(self.fixture.read_text())
-            self.assertEqual(state["profiles"]["/profile/created"]["802-11-wireless"]["bssid"], [2, 0, 0, 0, 0, 0])
+            # Joined through the access point chosen, saved as any desktop saves a network: it reconnects by itself
+            # and roams between the network's access points (v0.179 to v0.181 saved it tied to one, autoconnect off).
+            saved = state["profiles"]["/profile/created"]
+            self.assertNotIn("bssid", saved["802-11-wireless"])
+            self.assertNotIn("autoconnect", saved["connection"])
             restored = provider.call(undo["name"], **undo["arguments"])
             self.assertFalse(restored.get("isError") or restored.get("error"), restored)
             self.assertNotIn("/profile/created", json.loads(self.fixture.read_text())["profiles"])
@@ -652,26 +664,33 @@ os.execv(sys.executable, [sys.executable, *sys.argv[1:]])
                     undo = result["structuredContent"]["undo"]
                     self.assertFalse(provider.call(undo["name"], **undo["arguments"]).get("isError"))
 
-    def test_rows_and_pages_keep_duplicate_and_case_colliding_access_points(self):
+    def test_rows_are_one_a_network_and_a_join_goes_through_one_exact_access_point(self):
         from display_test import Provider
+        native = Native()
+        native.observer.epoch = "b" * 32
+        around = {row["native"]: row["id"] for row in native.around()}
+        native.observer.close()
         with Provider(self, section="wifi") as provider:
             rows = provider.rows("spark-shell://wifi/rows")["rows"]
             points = [row for row in rows if (row.get("tool") or {}).get("name") == "wifi_connect"]
-            self.assertEqual(len(points), 3)
-            self.assertEqual(len({row["tool"]["arguments"]["name"] for row in points}), 3)
-            self.assertEqual(len({tuple(row["columns"]) for row in points}), 3)
-            self.assertEqual(sum(row["text"].startswith("Cafe ") for row in points), 2)
-            self.assertEqual(sum(row["text"].startswith("cafe ") for row in points), 1)
+            # Two access points named Cafe are one network and one row; cafe is another network.
+            self.assertEqual(sorted(row["text"].split(" ")[0] for row in points), ["Cafe", "cafe"])
+            self.assertEqual(len({row["tool"]["arguments"]["name"] for row in points}), 2)
             for row in points:
                 self.assertEqual(row["tool"]["ask"], ["password"])
+                self.assertEqual(row["columns"], [], "a network is not one access point: no address beside it")
                 page = provider.ask("resources/read", {"uri": row["page"]})
                 self.assertNotIn("error", page)
-                self.assertIn(row["columns"][0], json.dumps(page))
-            selected = points[1]["tool"]["arguments"]["name"]
-            result = provider.call("wifi_connect", name=selected, password="synthetic-secret")
+            cafe = next(row for row in points if row["text"].startswith("Cafe "))
+            # Of equal signals the first address stands for the network, the same one at every read.
+            self.assertEqual(cafe["tool"]["arguments"]["name"], around["02:00:00:00:00:00"])
+            again = provider.rows("spark-shell://wifi/rows")["rows"]
+            self.assertEqual([row["id"] for row in again], [row["id"] for row in rows])
+            result = provider.call("wifi_connect", name=cafe["tool"]["arguments"]["name"], password="synthetic-secret")
             self.assertFalse(result.get("isError") or result.get("error"), result)
-            public = json.loads(self.fixture.read_text())["profiles"]["/profile/created"]
-            self.assertEqual(public["802-11-wireless"]["bssid"], [2, 0, 0, 0, 0, 1])
+            state = json.loads(self.fixture.read_text())
+            self.assertEqual(state["ap"], "/ap/0", "activated on the access point the row stood for")
+            self.assertNotIn("bssid", state["profiles"]["/profile/created"]["802-11-wireless"])
 
     def test_discovery_labels_scrub_controls_without_corrupting_target_or_columns(self):
         from display_test import Provider
@@ -688,9 +707,9 @@ os.execv(sys.executable, [sys.executable, *sys.argv[1:]])
             rows = provider.rows("spark-shell://wifi/rows")["rows"]
             row = next(r for r in rows if (r.get("tool") or {}).get("arguments", {}).get("name") == target)
             self.assertTrue(row["text"].startswith("ev[2Jilx\\room "), row)
-            hidden = next(r for r in rows if r.get("columns") == ["02:00:00:00:00:01"])
-            self.assertTrue(hidden["text"].startswith("hidden network:"), hidden)
-            self.assertIsNone(hidden["tool"])
+            # An access point that hides its name is no row: join a hidden network asks for the name.
+            self.assertFalse([r for r in rows if "hidden network:" in r["text"] or r.get("columns") == ["02:00:00:00:00:01"]])
+            self.assertTrue(any((r.get("tool") or {}).get("name") == "wifi_hidden" for r in rows))
             self.assertNotIn("\x1b", str(rows))
             self.assertNotIn("\u202e", str(rows))
 

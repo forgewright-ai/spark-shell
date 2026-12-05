@@ -63,6 +63,8 @@ class Iwd(wifi.Profiles):
             return values
         if method == "GetOrderedNetworks":
             return [(p, -4000) for p in self.networks]
+        if method == "Scan":
+            return None   # an open page's scan: it changes no network
         self.calls.append(method)
         if method in ("Connect", "ConnectHiddenNetwork"):
             if method == "ConnectHiddenNetwork":

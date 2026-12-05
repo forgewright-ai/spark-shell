@@ -120,7 +120,7 @@ class NativeRecovery(unittest.TestCase):
             for action in ('dns', 'restore'):
                 for check in (False, True):
                     with self.subTest(action=action, check=check), \
-                            self.assertRaisesRegex(network.Refused, 'safety update'):
+                            self.assertRaisesRegex(network.Refused, 'can stop when asked to change'):
                         network.dhcpcd(self.folder, action, 'a'*64, [], check=check)
             self.assertEqual(list(self.folder.glob('*.json')), [])
             privileged.assert_not_called()
@@ -753,6 +753,36 @@ class Network(unittest.TestCase):
             network.dhcpcd(self.folder, "show", "eth0", [])
         self.assertEqual(run.call_args.args[0][2], str(helper))
 
+    def test_show_where_nothing_takes_the_settings_is_absent_and_a_change_says_why(self):
+        # no NetworkManager and no dhcpcd socket (iwd, systemd-networkd): the page shows what the interface holds, with
+        # no line about a manager that is not there; v0.181 opened onto two refusals
+        def gone(*args):
+            raise network.Refused("NetworkManager did not answer; check the native connection")
+        with patch.object(network, "native", gone), patch.object(network.Path, "is_socket", return_value=False):
+            for action in ("show", "show6"):
+                with self.subTest(action=action), self.assertRaises(network.Refused) as refused:
+                    network.run(self.folder, action, "eth0", [])
+                self.assertEqual(refused.exception.status, "absent")
+            with self.assertRaises(network.Refused) as refused:
+                network.run(self.folder, "dns", "net6:eth0:" + "a" * 64, ["2001:db8::53"])
+            self.assertEqual(refused.exception.status, "failed")
+            self.assertIn("NetworkManager does not run it", str(refused.exception))
+        with patch.object(network, "native", gone), patch.object(network.Path, "is_socket", return_value=True), \
+                patch.object(network.sys, "platform", "linux"), patch.object(network.subprocess, "run") as run:
+            run.return_value = subprocess.CompletedProcess([], 1, '{"status": "failed"}', "dhcpcd does not own this interface\n")
+            with self.assertRaises(network.Refused) as refused:
+                network.run(self.folder, "show", "eth0", [])
+            self.assertEqual(refused.exception.status, "absent")
+            run.return_value = subprocess.CompletedProcess([], 1, '{"status": "failed"}', "use native dhcpcd settings for this special mode\n")
+            with self.assertRaisesRegex(network.Refused, "special mode") as refused:
+                network.run(self.folder, "show", "eth0", [])
+            self.assertEqual(refused.exception.status, "failed")
+            # IPv6 on a dhcpcd machine: nothing takes it, whatever the socket says
+            with self.assertRaises(network.Refused) as refused:
+                network.run(self.folder, "show6", "eth0", [])
+            self.assertEqual(refused.exception.status, "absent")
+        self.assertEqual(list(self.folder.glob("*.json")), [])
+
     def test_invalid_values_and_unmanaged_interfaces_never_write(self):
         for action, values in [("address", ["192.0.2.8", "192.0.2.1"]), ("address", ["192.0.2.8/24", "198.51.100.1"]), ("dns", ["192.0.2.53;exec"]), ("dns", ["224.0.0.1"]), ("auto", ["extra"])]:
             with self.subTest(action=action, values=values), self.assertRaises(network.Refused):
@@ -836,7 +866,7 @@ panel_gate "$2" restore "$3"
                 (bins / "dhcpcd").chmod(0o755)
                 refused = run("--yes")
                 self.assertNotEqual(refused.returncode, 0)
-                self.assertIn("keeps control", refused.stdout)
+                self.assertIn("a network manager already runs this machine", refused.stdout)
                 self.assertEqual((root / "native.log").read_text(), log)
 
     def test_native_profile_rows_mutation_receipt_and_guarded_undo(self):
@@ -952,6 +982,165 @@ os.execv(sys.executable,[sys.executable,*sys.argv[1:]])
             bad = rpc("tools/call", {"name": "lan_dns", "arguments": {"device": selected, "servers": "192.0.2.53;exec"}})
             self.assertIn("error", bad)
             self.assertEqual(json.loads((root / "profile.json").read_text()), original)
+
+
+class Page(unittest.TestCase):
+    """A connection's page: what the interface holds now on any stack, and a change only where one can be made."""
+    SCRIPT = '''set -eu
+OS=Linux; ROOT=$PAGE/root; TMP=$PAGE/tmp; STATE_DIR=$PAGE/state; REPO=$PAGE_REPO; SCRUB_JQ=.
+. "$REPO/src/devices.sh"
+scrub_text() { cat; }
+bar_wired() { echo eth0; }
+bar_wireless() { echo wlan0; }
+ip() {   # the kernel's answers, as files
+    case "$*" in
+        '-j addr show dev '*) cat "$PAGE/addr.json" ;;
+        '-j -4 route show default dev '*) cat "$PAGE/route4.json" ;;
+        '-j -6 route show default dev '*) cat "$PAGE/route6.json" ;;
+        *) return 1 ;;
+    esac
+}
+if [ -e "$PAGE/resolved" ]; then resolvectl() { [ "$1 $2" = "dns eth0" ] && cat "$PAGE/resolved"; }; fi
+python3() {   # lib/network.py's answer for one family: its JSON on stdout, a refusal's words on stderr
+    _answer=$PAGE/$4.json
+    [ -e "$_answer" ] || { echo '{"status": "absent"}'; echo 'no native network profile takes these settings' >&2; return 1; }
+    cat "$_answer"; [ ! -e "$PAGE/$4.refused" ] || { cat "$PAGE/$4.refused" >&2; return 1; }
+}
+"$@"
+'''
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.page = Path(folder.name).resolve()
+        for name in ("root/etc", "tmp", "state"):
+            (self.page / name).mkdir(parents=True)
+        self.write("addr.json", [{"ifname": "eth0", "operstate": "UP", "addr_info": [
+            {"family": "inet", "local": "192.0.2.9", "prefixlen": 24, "scope": "global", "dynamic": True},
+            {"family": "inet6", "local": "2001:db8::9", "prefixlen": 64, "scope": "global", "dynamic": True},
+            {"family": "inet6", "local": "2001:db8::dead", "prefixlen": 64, "scope": "global", "deprecated": True},
+            {"family": "inet6", "local": "fe80::9", "prefixlen": 64, "scope": "link"}]}])
+        self.write("route4.json", [{"dst": "default", "gateway": "192.0.2.1", "dev": "eth0"}])
+        self.write("route6.json", [{"dst": "default", "gateway": "fe80::1", "dev": "eth0"}])
+        (self.page / "root/etc/resolv.conf").write_text("# made by a manager\nnameserver 192.0.2.53\nnameserver 2001:db8::53\n")
+
+    def write(self, name, value):
+        (self.page / name).write_text(json.dumps(value))
+
+    def call(self, *arguments, expected=0):
+        result = subprocess.run(["sh", "-c", self.SCRIPT, "page", *arguments], capture_output=True, text=True, timeout=20,
+                                env={**os.environ, "PAGE": str(self.page), "PAGE_REPO": str(REPO)})
+        self.assertEqual(result.returncode, expected, result.stderr)
+        return json.loads(result.stdout) if result.stdout.strip() else None
+
+    def rows(self, section="lan", device="eth0"):
+        page = self.call("provide_network_rows", section, device)
+        self.assertEqual(page["short"], [row["id"] for row in page["rows"]])
+        return page, [(row["group"], row["text"]) for row in page["rows"]]
+
+    def test_no_manager_takes_the_settings_and_the_page_is_what_the_interface_holds(self):
+        # systemd-networkd, ifupdown, a dhcp client without its socket: v0.181 opened a blank page with three
+        # rows that refused, and "this IPv6 interface needs an active native NetworkManager profile".
+        page, rows = self.rows()
+        self.assertEqual((page["title"], page["state"]), ("network eth0", "connected"))
+        self.assertEqual(rows, [
+            ("ipv4", "ipv4 automatic"), ("ipv4", "address 192.0.2.9/24"), ("ipv4", "gateway 192.0.2.1"), ("ipv4", "DNS 192.0.2.53"),
+            ("ipv6", "ipv6 automatic"), ("ipv6", "address 2001:db8::9/64"), ("ipv6", "gateway fe80::1"), ("ipv6", "DNS 2001:db8::53")])
+        self.assertEqual([row["id"] for row in page["rows"]],
+            ["method", "address", "gateway", "dns", "ipv6:method", "ipv6:address", "ipv6:gateway", "ipv6:dns"])
+        self.assertTrue(all(row.get("tool") is None and not row.get("muted") and "columns" not in row for row in page["rows"]),
+                        "values, no row that refuses, and nothing called automatic that no manager here set")
+        # two servers a family: a row each, so none is cut at the window's width
+        (self.page / "root/etc/resolv.conf").write_text("nameserver 192.0.2.53\nnameserver 192.0.2.54\nnameserver 2001:db8::53\n")
+        self.assertEqual([(row["id"], row["text"]) for row in self.rows()[0]["rows"] if row["id"].startswith("dns")],
+                         [("dns", "DNS 192.0.2.53"), ("dns-2", "DNS 192.0.2.54")])
+
+    def test_what_the_interface_holds_is_named_in_a_persons_words(self):
+        live = self.call("network_live", "eth0")
+        self.assertEqual(live, {"up": True,
+            "ipv4": {"addresses": ["192.0.2.9/24"], "dynamic": True, "local": False, "gateway": "192.0.2.1"},
+            "ipv6": {"addresses": ["2001:db8::9/64"], "dynamic": True, "local": False, "gateway": "fe80::1"},
+            "dns": {"ipv4": ["192.0.2.53"], "ipv6": ["2001:db8::53"]}})
+        # an address typed by hand; IPv6 with its link address alone; a cable out
+        self.write("addr.json", [{"ifname": "eth0", "operstate": "DOWN", "addr_info": [
+            {"family": "inet", "local": "192.0.2.9", "prefixlen": 24, "scope": "global"},
+            {"family": "inet6", "local": "fe80::9", "prefixlen": 64, "scope": "link"}]}])
+        self.write("route6.json", [])
+        page, rows = self.rows()
+        self.assertEqual(page["state"], "not connected")
+        self.assertEqual(rows[0], ("ipv4", "ipv4 fixed"))
+        self.assertEqual([text for group, text in rows if group == "ipv6"], ["ipv6 link-local only", "address fe80::9/64", "DNS 2001:db8::53"])
+        # nothing held at all, and the kernel's tool not answering: said, never a failed page
+        self.write("addr.json", [{"ifname": "eth0", "operstate": "DOWN", "addr_info": []}])
+        self.write("route4.json", [])
+        (self.page / "root/etc/resolv.conf").unlink()
+        self.assertEqual(self.rows()[1], [("ipv4", "ipv4 no address"), ("ipv6", "ipv6 no address")])
+        (self.page / "addr.json").write_text("not json")
+        self.assertEqual(self.rows()[1], [("ipv4", "ipv4 no address"), ("ipv6", "ipv6 no address")])
+
+    def test_a_local_resolver_is_asked_which_servers_this_link_uses(self):
+        (self.page / "root/etc/resolv.conf").write_text("nameserver 127.0.0.53\noptions edns0\n")
+        (self.page / "resolved").write_text("Link 2 (eth0): 192.0.2.53 2001:db8::53%2\n")
+        self.assertEqual(self.call("network_live", "eth0")["dns"], {"ipv4": ["192.0.2.53"], "ipv6": ["2001:db8::53"]})
+        (self.page / "resolved").unlink()   # no resolvectl: the file's own line
+        self.assertEqual(self.call("network_live", "eth0")["dns"], {"ipv4": ["127.0.0.53"], "ipv6": []})
+
+    def shown(self, family, **more):
+        settings = {family + ".method": "auto", family + ".addresses": "", family + ".gateway": "", family + ".dns": "",
+                    family + ".ignore-auto-dns": "no"}
+        return {"target": ("net:" if family == "ipv4" else "net6:") + "a" * 64, "settings": settings, **more}
+
+    def test_a_manager_that_takes_changes_adds_the_three_rows_with_their_exact_target(self):
+        self.write("show.json", self.shown("ipv4"))
+        self.write("show6.json", self.shown("ipv6"))
+        page, rows = self.rows("wifi", "wlan0")
+        self.assertEqual([text for group, text in rows if group == "ipv4"], [
+            "ipv4 automatic", "address 192.0.2.9/24", "gateway 192.0.2.1", "DNS 192.0.2.53",
+            "set a fixed ipv4 address", "use automatic ipv4 address", "set ipv4 DNS servers"])
+        self.assertEqual({row["id"]: row.get("columns") for row in page["rows"] if "dns" in row["id"] and not row.get("tool")},
+                         {"dns": ["automatic"], "ipv6:dns": ["automatic"]})
+        tools = {row["id"]: row["tool"] for row in page["rows"] if row.get("tool")}
+        self.assertEqual(sorted(tools), ["automatic", "ipv6:automatic", "ipv6:set-address", "ipv6:set-dns", "set-address", "set-dns"])
+        self.assertEqual(tools["set-address"], {"name": "wifi_address", "arguments": {"device": "net:" + "a" * 64, "address": "", "gateway": "none"},
+            "ask": ["address", "gateway"], "said": "set a fixed ipv4 address"})
+        self.assertEqual(tools["ipv6:automatic"], {"name": "wifi_auto", "arguments": {"device": "net6:" + "a" * 64}, "said": "use automatic ipv6 address"})
+        self.assertEqual(tools["ipv6:set-dns"]["arguments"], {"device": "net6:" + "a" * 64, "servers": "auto"})
+        # a fixed profile whose link is down still shows what was typed, and DNS typed by hand is not called automatic
+        fixed = self.shown("ipv4")
+        fixed["settings"].update({"ipv4.method": "manual", "ipv4.addresses": "192.0.2.77/24, 192.0.2.78/24", "ipv4.gateway": "192.0.2.1",
+                                  "ipv4.dns": "192.0.2.5", "ipv4.ignore-auto-dns": "yes"})
+        self.write("show.json", fixed)
+        self.write("addr.json", [{"ifname": "eth0", "operstate": "DOWN", "addr_info": []}])
+        self.write("route4.json", [])
+        page, rows = self.rows()
+        self.assertEqual([text for group, text in rows if group == "ipv4"][:5],
+            ["ipv4 fixed", "address 192.0.2.77/24", "address 192.0.2.78/24", "gateway 192.0.2.1", "DNS 192.0.2.53"])
+        self.assertNotIn("columns", next(row for row in page["rows"] if row["id"] == "dns"))
+        (self.page / "root/etc/resolv.conf").unlink()
+        self.assertIn(("ipv4", "DNS 192.0.2.5"), self.rows()[1])
+
+    def test_a_manager_that_cannot_take_a_change_says_why_once_and_offers_no_row_that_refuses(self):
+        # dhcpcd 10.5.x, as on Void: the values, one muted line, no edit row (v0.181: three rows that refused)
+        why = "a fixed address or DNS is not set from here: dhcpcd 10.5.2 can stop when asked to change"
+        self.write("show.json", self.shown("ipv4", mutable=False, why=why))
+        page, rows = self.rows()
+        self.assertEqual([text for group, text in rows if group == "ipv4"],
+            ["ipv4 automatic", "address 192.0.2.9/24", "gateway 192.0.2.1", "DNS 192.0.2.53",
+             "a fixed address or DNS is not set from here", "dhcpcd 10.5.2 can stop when asked to change"])
+        held = [row for row in page["rows"] if row["id"].startswith("held")]
+        self.assertEqual([(row["id"], row.get("muted"), row.get("tool")) for row in held], [("held", True, None), ("held-2", True, None)])
+        self.assertTrue(all(len(row["text"]) <= 46 for row in held), "a row is cut at the window's width")
+        self.assertFalse([row for row in page["rows"] if row.get("tool")])
+        # any other refusal of the read is said in its own words, under the values
+        self.write("show6.json", {"status": "unconfirmed"})
+        (self.page / "show6.refused").write_text("the native network profile changed; refresh the page\n")
+        rows = self.rows()[1]
+        self.assertEqual([text for group, text in rows if group == "ipv6"][-1], "the native network profile changed; refresh the page")
+
+    def test_only_this_sections_own_interface_has_a_page(self):
+        self.call("provide_network_rows", "lan", "wlan0", expected=1)
+        self.call("provide_network_rows", "wifi", "eth0", expected=1)
+        self.call("provide_network_rows", "vpn", "eth0", expected=1)
 
 
 if __name__ == "__main__":

@@ -25,19 +25,20 @@ class NativeFixture(wifi.Profiles):
         self.bus_id = "a" * 32
         self.owner, self.current_owner = ":1.7", ":1.7"
         self.bus = SimpleNamespace(get_name_owner=lambda _: self.current_owner)
-        self.dbus = SimpleNamespace(ObjectPath=str)
+        self.dbus = SimpleNamespace(ObjectPath=str, Dictionary=lambda value, **_: dict(value))
         self.device_path = "/device/1"
         self.entries = [{"path": "/device/1/Networks/" + str(i), "uuid": "uuid-" + str(i),
                          "name": "Cafe", "ssid": b"Cafe", "bssid": "any"} for i in range(2)]
         self.active, self.mutations = "", []
-        self.unreadable, self.noop, self.save = False, False, "OK\n"
+        self.unreadable, self.noop, self.scans = False, False, 0
 
     def get(self, path, interface, name):
         if self.unreadable:
             raise wifi.Refused("unreadable", "unconfirmed")
         return {"PermHwAddress": "00:11:22:33:44:55", "ActiveConnection": "/active" if self.active else "/",
                 "Connection": self.active, "State": "completed" if self.manager == "wpa_cli" else 2,
-                "Networks": [e["path"] for e in self.entries], "CurrentNetwork": self.active or "/"}[name]
+                "Networks": [e["path"] for e in self.entries], "CurrentNetwork": self.active or "/",
+                "LastScan": self.scans, "Scanning": False}[name]
 
     def call(self, path, interface, method, *args):
         if self.unreadable:
@@ -59,6 +60,14 @@ class NativeFixture(wifi.Profiles):
                 result[entry["path"] + "/visible"] = {wifi.IWD + ".Network": {
                     "KnownNetwork": entry["path"], "Device": self.device_path}}
             return result
+        if method == "ListNetworks":
+            # wpa_supplicant's blocks as its control socket lists them: the public columns.
+            return [{"id": e["path"].rsplit("/", 1)[1], "ssid_hex": e["ssid"].hex(), "name": e["name"], "bssid": e["bssid"],
+                     "enabled": True, "current": e["path"] == self.active, "paused": False} for e in self.entries]
+        if method in ("RequestScan", "Scan"):
+            # An open page's scan, over at once. It changes no profile.
+            self.scans += 1
+            return True
         self.mutations.append((path, interface, method, args))
         if self.noop:
             return
@@ -69,20 +78,8 @@ class NativeFixture(wifi.Profiles):
             self.active = path.removesuffix("/visible") if method == "Connect" else args[0]
         elif method in ("DeactivateConnection", "Disconnect"):
             self.active = ""
-        elif method == "SaveConfig":
-            if self.save != "OK\n":
-                raise wifi.Refused("configuration write refused")
         else:
             raise AssertionError("unexpected native operation: " + method)
-
-    def command(self, args, **kwargs):
-        if args[-1] == "list_networks":
-            output = "network id / ssid / bssid / flags\n" + "".join(
-                e["path"].split("/")[-1] + "\t" + e["name"] + "\t" + e["bssid"] + "\t\n" for e in self.entries)
-            return SimpleNamespace(stdout=output)
-        if args[-1] == "save_config":
-            return SimpleNamespace(stdout=self.save)
-        raise AssertionError(args)
 
 
 class RadioFixture(NativeFixture):
@@ -147,13 +144,31 @@ class AccessPoints(unittest.TestCase):
             native.around()
 
 
+    def test_an_open_page_asks_for_a_scan_and_a_single_read_for_none(self):
+        native = RadioFixture()
+        native.around()
+        self.assertEqual(native.scans, 0)
+        # In a live session: one request, then none for half a minute.
+        native.observer = SimpleNamespace(version=lambda path=None: ("epoch", 0), reference=lambda token, path: token)
+        self.assertEqual(len(native.around() + native.around()), 6)
+        self.assertEqual(native.scans, 1)
+        native.looked -= 31
+        native.around()
+        self.assertEqual(native.scans, 2)
+        # A scan the manager refuses leaves the results it has: never a failed read.
+        call = native.call
+        def busy(path, interface, method, *args):
+            if method == "RequestScan":
+                raise wifi.Refused("scanning is not allowed now")
+            return call(path, interface, method, *args)
+        native.call, native.looked = busy, native.looked - 31
+        self.assertEqual([r["name"] for r in native.around()], ["Cafe", "Cafe", "cafe"])
+        self.assertEqual((native.scans, native.mutations), (2, []))
+
+
 class Profiles(unittest.TestCase):
     def fixture(self, manager):
-        native = NativeFixture(manager)
-        stub = patch.object(wifi.subprocess, "run", native.command)
-        stub.start()
-        self.addCleanup(stub.stop)
-        return native
+        return NativeFixture(manager)
 
     def test_names_case_collisions_and_native_handles_are_not_selection_tokens(self):
         for manager in ("nmcli", "wpa_cli", "iwctl"):

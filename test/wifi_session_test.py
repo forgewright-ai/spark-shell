@@ -87,9 +87,6 @@ class Operations(unittest.TestCase):
         native.bus.add_signal_receiver = lambda *args, **kwargs: SimpleNamespace(remove=lambda: None)
         native.observer = session.Lifetime(native, "a" * 32)
         self.addCleanup(native.observer.close)
-        self.patch = patch.object(wifi.subprocess, "run", native.command)
-        self.patch.start()
-        self.addCleanup(self.patch.stop)
         return native
 
     def test_a_replacement_seen_by_a_retried_read_cannot_renew_a_held_selection(self):

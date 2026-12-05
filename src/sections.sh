@@ -154,9 +154,9 @@ panel_rows_lan() {   # the first wired interface: its settings row, then the add
         break
     done
 }
-panel_rows_wifi() {   # the network in use, the ones around (the saved and, unless full, the strongest three) and the saved ones to forget
+panel_rows_wifi() {   # one row a network: the one in use, the saved ones in reach, the strongest others (three unless full), then the saved ones out of reach (a hidden one is joined from there)
     [ -n "$(wifi_tool)" ] || {
-        if _package=$(wifi_offer); then printf -- '-\tinstall the native network manager\tsetup\n'
+        if _package=$(wifi_offer); then printf -- '-\tinstall NetworkManager\tsetup\n'
         else printf -- '-\tno tool answers for wi-fi (nmcli, iwctl or wpa_cli)\tshow\t||||none\n'; fi
         return 0
     }
@@ -164,32 +164,43 @@ panel_rows_wifi() {   # the network in use, the ones around (the saved and, unle
     [ -z "$_device" ] || printf -- '-\tjoin a hidden network\thidden %s\n' "$_device"
     [ -z "$(wifi_if)" ] || printf -- '-\tconnection settings\tnetwork-settings %s\n' "$(wifi_if)"
     if ! wifi_profiles > "$TMP/wifi.profiles"; then
-        printf -- '-\t%s\tshow\n' "$(jq -r '.receipt // "native profile discovery failed"' "$TMP/wifi.profiles" | scrub_text)"; return 0
+        printf -- '-\t%s\tshow\n' "$(jq -r '.receipt // "the saved networks could not be read"' "$TMP/wifi.profiles" | scrub_text)"; return 0
     fi
-    jq -r '.[] | [.id, (.name | '"$SCRUB_JQ"' | gsub("[\t\n\r]"; " ") | if . == "" then "unnamed network" else . end), (.connected | tostring), (.mutable | tostring)] | join("\t")' "$TMP/wifi.profiles" \
-        | while IFS="$TAB" read -r ref n connected mutable; do
-            if [ "$mutable" != true ]; then printf -- '-\t%s: use the native manager for this saved profile\tshow\n' "$n"; continue; fi
-            if [ "$connected" = true ]; then printf '%s\t%s\tdisconnect %s\n' "$PANEL_DOT" "$n" "$ref"
-            else printf '%s\t%s %s saved\tconnect %s\n' "$PANEL_RING" "$n" "$PANEL_TICK" "$ref"; fi
-            printf -- '-\tforget %s\tforget %s\n' "$n" "$ref"
-        done
-    if ! wifi_access_points > "$TMP/wifi.points"; then
-        printf -- '-\t%s\tshow\n' "$(jq -rs '.[0].receipt // "native access-point discovery failed"' "$TMP/wifi.points" | scrub_text)"
-        return 0
-    fi
-    jq -r 'sort_by(-.strength, .native)[] | select(.connected | not)
-        | [.id, (.name | '"$SCRUB_JQ"' | gsub("[\t\n\r]"; " ") | if . == "" then "hidden network" else . end), .native, (.strength | tostring), .security, (.mutable | tostring)] | join("\t")' \
-        "$TMP/wifi.points" > "$TMP/wifi.around"
-    _n=0; _left=0
-    while IFS="$TAB" read -r ref n address strength security mutable; do
-        if [ "${2:-}" != full ] && [ "$_n" -ge 3 ]; then _left=$((_left + 1)); continue; fi
-        if [ "$mutable" = true ]; then
-            printf '%s\t%s %s\tconnect %s\tnearby|%s\n' "$PANEL_RING" "$n" "$(panel_bars "$(((strength + 12) / 25))")" "$ref" "$address"
-        else printf -- '-\t%s: use an existing native profile (%s)\tshow\tnearby|%s\n' "$n" "$security" "$address"; fi
-        _n=$((_n + 1))
-    done < "$TMP/wifi.around"
-    [ "$_left" -eq 0 ] || printf -- '-\t%s more\tmore\n' "$_left"
-
+    _wpe=''
+    wifi_access_points > "$TMP/wifi.points" || {   # the saved ones still act; the reason is the last row
+        _wpe=$(jq -rs '.[0].receipt // "the networks in reach could not be read"' "$TMP/wifi.points" | scrub_text); echo '[]' > "$TMP/wifi.points"
+    }
+    # A network is its name and security, as a person sees it: its strongest access point stands for it, and a saved one is
+    # its profile, never a second row to join it again.
+    jq -r --slurpfile points "$TMP/wifi.points" --arg dot "$PANEL_DOT" --arg ring "$PANEL_RING" --arg tick "$PANEL_TICK" \
+        --arg full "${2:-}" --arg failed "$_wpe" --arg b0 "$(panel_bars 0)" --arg b1 "$(panel_bars 1)" --arg b2 "$(panel_bars 2)" \
+        --arg b3 "$(panel_bars 3)" --arg b4 "$(panel_bars 4)" '
+        def clean: '"$SCRUB_JQ"' | gsub("[\t\n\r]"; " ");
+        def step: ((. + 12) / 25) | floor | if . > 4 then 4 elif . < 0 then 0 else . end;   # the four bars: a signal that wavers inside a step moves no row
+        def bars: [$b0, $b1, $b2, $b3, $b4][step];
+        def key: .id[-12:];
+        . as $saved | ($points[0] | map(select(.kind == "access-point" and .name != ""))) as $around
+        | ($saved | map(.ssid_hex)) as $mine
+        | [$saved[] | . as $p | (.name | clean | if . == "" then "unnamed network" else . end) as $n
+            | ($around | map(select(.ssid_hex == $p.ssid_hex) | .strength) | max) as $level
+            | {rank: (if $p.connected then 0 elif $level != null or $failed != "" then 1 else 3 end), level: ($level // 0), name: $n,
+               lines: (if ($p.mutable | not) then [[(if $p.connected then $dot else "-" end), $n + (if $p.connected then "" else " " + $tick + " saved" end), "show", "||||saved-" + ($p | key)]]
+                       elif $p.connected then [[$dot, $n, "disconnect " + $p.id], ["-", "forget " + $n, "forget " + $p.id]]
+                       elif $level != null then [[$ring, $n + " " + ($level | bars) + " " + $tick + " saved", "connect " + $p.id], ["-", "forget " + $n, "forget " + $p.id]]
+                       elif $failed != "" then [[$ring, $n + " " + $tick + " saved", "connect " + $p.id], ["-", "forget " + $n, "forget " + $p.id]]
+                       else [["-", $n + " " + $tick + " saved", "connect " + $p.id, "|not in reach"], ["-", "forget " + $n, "forget " + $p.id]] end)}] as $known
+        | ($around | map(select((.connected | not) and (.ssid_hex as $h | $mine | index($h) | not)))
+            | group_by([.ssid_hex, .security]) | map(sort_by(-(.strength | step), .native) | first) | sort_by(-(.strength | step), .name, .security)) as $near
+        | (if $full == "full" then $near else $near[:3] end) as $shown
+        | ($known | map(select(.rank < 3)) | sort_by(.rank, -(.level | step), .name) | .[].lines[]),
+          ($shown[] | (.name | clean) as $n
+            | if .mutable then [$ring, $n + " " + (.strength | bars), "connect " + .id, (if .security == "open" then "|open" else "" end)]
+              else ["-", $n + " " + (.strength | bars), "show", "|" + (if .security == "enterprise" then "enterprise" elif .security == "unsupported" then "unsupported security" else "" end) + "|||near-" + key] end),
+          (if ($near | length) == 0 and ($points[0] | any(.kind == "looking")) then ["-", "looking for networks", "show", "||||looking"] else empty end),
+          (if ($near | length) > ($shown | length) then ["-", (($near | length) - ($shown | length) | tostring) + " more", "more"] else empty end),
+          ($known | map(select(.rank == 3)) | sort_by(.name) | .[].lines[]),
+          (if $failed != "" then ["-", $failed, "show"] else empty end)
+        | join("\t")' "$TMP/wifi.profiles"
 }
 panel_rows_bt() {   # native adapter and device references survive every row action
     if ! bt_targets > "$TMP/bt.targets"; then

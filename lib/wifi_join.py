@@ -396,6 +396,13 @@ def connect(native, folder, target, password, hidden=None):
         observed, public = profile(native, path, with_settings=True)
         if observed != expected:
             raise Refused("the native Wi-Fi profile changed before persistence", "unconfirmed")
+        # The saved profile is a normal one: it connects on its own and follows
+        # its network to any of its access points. The hold on connecting and
+        # the lock to one access point were for this join alone; saved, they
+        # left a network to be picked again after every restart, and a second
+        # access point of the same network unused.
+        public["connection"].pop("autoconnect", None)
+        public["802-11-wireless"].pop("bssid", None)
         # The public nonce identifies this exact persistence transition. A
         # failed CAS cannot claim another writer's version increment as ours.
         public["user"]["data"][MARKER] = uuid.uuid4().hex

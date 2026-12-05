@@ -1,5 +1,6 @@
 # shellcheck extended-analysis=false
 # --- devices: wifi, bluetooth and sound, as their tools answer
+# sets: FIREWALL_RULE
 # reads: BAR_SHADE BAR_STEPS DISTRO MODE OS REPO ROOT STATE_DIR TAB TMP YES
 panel_lower() { printf '%s\n' "$*" | awk '{ print tolower($0) }'; }   # as awk lowers a list's names, so a name outside ASCII matches its own row
 network_permission_files() {   # fixed source/destination pairs; receipts never supply a root path
@@ -111,17 +112,65 @@ firewall_permission_files() {
     done
     printf '%s\n' 'template/usr/share/polkit-1/actions/ai.forgewright.spark-shell.firewall.policy usr/share/polkit-1/actions/ai.forgewright.spark-shell.firewall.policy'
 }
+FIREWALL_RULE=etc/polkit-1/rules.d/50-spark-shell-firewall.rules
 firewall_permissions_apply() {
     [ "$OS" = Linux ] || return 0
-    command -v nft >/dev/null 2>&1 || { row todo firewall 'native firewall operations need the nftables package and its libraries (spark-shell on desktop)'; return 0; }
-    native_permissions_apply firewall
+    command -v nft >/dev/null 2>&1 || { row todo firewall 'the firewall needs the nftables package, which is not installed'; return 0; }
+    native_permissions_apply firewall || return 1
+    firewall_rule_apply
 }
 firewall_permissions_off() {
     if [ -d "$ROOT/var/lib/spark-shell/firewall" ]; then
         row todo firewall 'native firewall state and its permission helper are preserved for authorized recovery'
         return 0
     fi
+    firewall_rule_off
     native_permissions_off firewall
+}
+native_permissions_current() {   # native_permissions_current DOMAIN -> 0 when every helper file is in place as this release has it
+    native_permission_files "$1" | while read -r _nc_src _nc_dst; do
+        [ -f "$ROOT/$_nc_dst" ] && [ "$(sha256_of "$ROOT/$_nc_dst")" = "$(sha256_of "$REPO/$_nc_src")" ] || exit 1
+    done
+}
+firewall_setup_need() {   # -> what the firewall still needs from spark-shell on desktop, in a few words; nothing when it is set up
+    command -v nft >/dev/null 2>&1 || { echo 'the nftables package is not installed'; return 0; }
+    command -v pkexec >/dev/null 2>&1 || { echo 'polkit is not installed'; return 0; }
+    native_permissions_current firewall || { echo 'its helper is missing or out of date'; return 0; }
+    ! firewall_rule_needed || [ -s "$STATE_DIR/firewall.polkit" ] || echo 'its status needs a polkit rule here'
+}
+firewall_check() {   # the firewall row of check
+    _fcn=$(firewall_setup_need)
+    if [ -n "$_fcn" ]; then chk firewall warn "the firewall is not set up: $_fcn" "spark-shell on desktop"
+    else chk firewall ok "the firewall is read and changed through its helper"; fi
+}
+firewall_rule_needed() { [ ! -d "$ROOT/run/systemd/seats" ]; }   # no logind here (elogind makes the folder too): polkit sees no active session
+firewall_rule_apply() {   # the status read's rule where no logind says who sits at the screen; as storage_apply writes the drives' rule
+    firewall_rule_needed || { firewall_rule_off; return 0; }
+    [ -d "$STATE_DIR/firewall.helper" ] || return 0   # the helper it lets you ask is not here
+    render_sed "s|@USER@|$(esc "$(id -un)")|g" "$REPO/template/$FIREWALL_RULE" > "$TMP/firewall.rules"; _fr=$(cksum < "$TMP/firewall.rules")
+    _recorded=$(cat "$STATE_DIR/firewall.polkit" 2>/dev/null) || _recorded=''
+    if [ -e "$ROOT/$FIREWALL_RULE" ] || [ -L "$ROOT/$FIREWALL_RULE" ]; then
+        if [ -L "$ROOT/$FIREWALL_RULE" ] || [ -z "$_recorded" ] || [ "$(cksum < "$ROOT/$FIREWALL_RULE" 2>/dev/null)" != "$_recorded" ]; then
+            row todo firewall "the native firewall policy rule changed; it is preserved (/$FIREWALL_RULE)"; return 0
+        fi
+        if [ "$_recorded" = "$_fr" ]; then ok firewall "you read the firewall's status without a password (/$FIREWALL_RULE)"; return 0; fi
+    fi
+    need firewall "let $(id -un) read the firewall's status: /$FIREWALL_RULE (polkit, sudo)" && seat_root on "the firewall's status" || return 0
+    if root_try "$TMP/firewall.rules" "$ROOT/$FIREWALL_RULE" 0644; then
+        mkdir_private "$STATE_DIR"; printf '%s\n' "$_fr" > "$STATE_DIR/firewall.polkit"
+        ok firewall "you read the firewall's status without a password (/$FIREWALL_RULE)"
+    else row todo firewall "the polkit rule could not be written${root_why:+: $root_why} -- spark-shell on desktop again"; acting=0; fi
+}
+firewall_rule_off() {   # by the record only
+    [ -e "$STATE_DIR/firewall.polkit" ] || return 0
+    if [ ! -e "$ROOT/$FIREWALL_RULE" ] && [ ! -L "$ROOT/$FIREWALL_RULE" ]; then rm -f "$STATE_DIR/firewall.polkit"; return 0; fi
+    if [ -L "$ROOT/$FIREWALL_RULE" ] || [ "$(cksum < "$ROOT/$FIREWALL_RULE" 2>/dev/null)" != "$(cat "$STATE_DIR/firewall.polkit")" ]; then
+        row todo firewall "the native firewall policy rule changed; it is preserved (/$FIREWALL_RULE)"; return 0
+    fi
+    need firewall "the polkit rule for the firewall's status removed, as spark-shell wrote it (sudo)" || return 0
+    seat_root off "the firewall's status" || return 0
+    if root_do rm -f "$ROOT/$FIREWALL_RULE"; then rm -f "$STATE_DIR/firewall.polkit"; row ok firewall "the polkit rule for the firewall's status is gone"
+    else row todo firewall "/$FIREWALL_RULE stays -- spark-shell off desktop again"; fi
 }
 panel_bars() { bar_bars_plain "$1"; }
 bar_bars_plain() {   # bar_bars_plain LEVEL (0-4) -> the four rising bars as text, the unlit ones as a light shade
@@ -171,15 +220,15 @@ wifi_offer() {
     esac
 }
 wifi_setup() {
-    _package=$(wifi_offer) || { echo 'an existing native network manager keeps control; no replacement is installed'; return 1; }
-    if [ "$MODE" = dry ]; then echo "would install $_package and enable its native service"; return; fi
+    _package=$(wifi_offer) || { echo 'a network manager already runs this machine; another is not installed over it'; return 1; }
+    if [ "$MODE" = dry ]; then echo "would install $_package and start its service"; return; fi
     root_can || { echo 'network setup needs system permission: run spark-shell desktop network setup at a terminal'; return 1; }
-    pkg_install "$_package" || { echo 'the native network package could not be installed'; return 1; }
+    pkg_install "$_package" || { echo "$_package could not be installed"; return 1; }
     case $(init_shape) in
         systemd) root_do systemctl enable --now NetworkManager || return 1 ;;
         runit)
             for _service in dbus NetworkManager; do
-                [ -d "$ROOT/etc/sv/$_service" ] || { echo "native $_service service is missing"; return 1; }
+                [ -d "$ROOT/etc/sv/$_service" ] || { echo "the $_service service is missing"; return 1; }
                 root_do mkdir -p "$ROOT/var/service" || return 1
                 [ -e "$ROOT/var/service/$_service" ] || root_do ln -s "$ROOT/etc/sv/$_service" "$ROOT/var/service/$_service" || return 1
                 root_do sv up "$ROOT/var/service/$_service" || return 1
@@ -331,31 +380,68 @@ network_action() (   # ACTION "DEVICE key=value..." [check] [SECTION]
     jq -r .receipt "$TMP/network.result"
     jq -r '.undo // empty' "$TMP/network.result" > "$TMP/network.undo"
 )
-provide_network_rows() {   # SECTION DEVICE -> one connection's settings, JSON
+network_live() {   # IF -> what the interface holds now, JSON: {up, ipv4: {addresses, dynamic, local, gateway}, ipv6: {...}, dns: {ipv4, ipv6}}
+    # The kernel's own answer, so the page reads the same whoever runs the network. A local resolver in
+    # resolv.conf (systemd-resolved) is asked which servers it uses for this link.
+    _nld=$(awk '$1 == "nameserver" { print $2 }' "$ROOT/etc/resolv.conf" 2>/dev/null | paste -sd ' ' -)
+    case " $_nld" in
+        *' 127.'*|*' ::1'*) ! command -v resolvectl >/dev/null 2>&1 || _nld=$(resolvectl dns "$1" 2>/dev/null | sed 's/^[^:]*: *//' | paste -sd ' ' -) ;;
+    esac
+    { ip -j addr show dev "$1" 2>/dev/null || echo '[]'; ip -j -4 route show default dev "$1" 2>/dev/null || echo '[]'; ip -j -6 route show default dev "$1" 2>/dev/null || echo '[]'; } |
+        jq -cs --arg dns "$_nld" '
+            (.[0][0] // {}) as $link |
+            def held($family; $routes):
+                [($link.addr_info // [])[] | select(.family == $family and (.deprecated | not))] as $all |
+                ([$all[] | select(.scope == "global" or .scope == "site")] | if length > 0 or $family == "inet" then . else [$all[] | select(.scope == "link")] end) as $shown |
+                {addresses: [$shown[] | "\(.local)/\(.prefixlen)"], dynamic: any($shown[]; .dynamic == true), local: (($shown | length) > 0 and all($shown[]; .scope == "link")),
+                 gateway: (($routes // [])[0].gateway // "")};
+            ($dns | split(" ") | map(select(length > 0) | sub("%.*$"; ""))) as $servers |
+            {up: ($link.operstate == "UP"), ipv4: held("inet"; .[1]), ipv6: held("inet6"; .[2]),
+             dns: {ipv4: [$servers[] | select(test(":") | not)], ipv6: [$servers[] | select(test(":"))]}}' 2>/dev/null ||
+        echo '{"up":false,"ipv4":{"addresses":[],"dynamic":false,"local":false,"gateway":""},"ipv6":{"addresses":[],"dynamic":false,"local":false,"gateway":""},"dns":{"ipv4":[],"ipv6":[]}}'
+}
+provide_network_rows() {   # SECTION DEVICE -> one connection's page, JSON: what it holds now, then the changes this machine's manager takes
     _ns=$1; _ni=$2
     case $_ns in lan) _interfaces=$(bar_wired) ;; wifi) _interfaces=$(bar_wireless) ;; *) return 1 ;; esac
     printf '%s\n' "$_interfaces" | grep -qxF -- "$_ni" || return 1
+    network_live "$_ni" > "$TMP/network.live"
     : > "$TMP/network.families"
     for _nf in ipv4 ipv6; do
-        _show=show; [ "$_nf" != ipv6 ] || _show=show6
-        if python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" "$_show" "$_ni" > "$TMP/network.show" 2> "$TMP/network.error"; then
-            jq -c --arg s "$_ns" --arg f "$_nf" '
-                .target as $target | .settings as $v | $f as $label |
-                [{id: "method", text: ($label + " " + $v[$f + ".method"])},
-                 {id: "address", text: ("address " + $v[$f + ".addresses"])},
-                 {id: "gateway", text: ("gateway " + $v[$f + ".gateway"])},
-                 {id: "dns", text: ("DNS " + (if $v[$f + ".ignore-auto-dns"] == "yes" then $v[$f + ".dns"] else "automatic " + $v[$f + ".dns"] end))},
-                 {id: "set-address", text: ("set a fixed " + $label + " address"), tool: {name: ($s + "_address"), arguments: {device: $target, address: "", gateway: "none"}, ask: ["address", "gateway"]}},
-                 {id: "automatic", text: ("use automatic " + $label + " address"), tool: {name: ($s + "_auto"), arguments: {device: $target}}},
-                 {id: "set-dns", text: ("set " + $label + " DNS servers"), tool: {name: ($s + "_dns"), arguments: {device: $target, servers: "auto"}, ask: ["servers"]}}] |
-                map(.group = $label | .id = ((if $f == "ipv4" then "" else "ipv6:" end) + .id) |
-                    if .tool then .tool.said = .text else . end)' "$TMP/network.show"
-        else
-            jq -cn --arg f "$_nf" --arg text "$(cat "$TMP/network.error" | scrub_text)" \
-                '[{id: ($f + ":unavailable"), group: $f, text: ("native settings unavailable: " + $text), muted: true}]'
-        fi >> "$TMP/network.families"
+        _show=show; [ "$_nf" != ipv6 ] || _show=show6; _nw=''
+        if ! python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" "$_show" "$_ni" > "$TMP/network.show" 2> "$TMP/network.error"; then
+            # where nothing takes this family's settings (absent) the page is what the interface holds; any other refusal is said
+            [ "$(jq -r '.status // empty' "$TMP/network.show" 2>/dev/null)" = absent ] || _nw=$(cat "$TMP/network.error" | scrub_text)
+            echo null > "$TMP/network.show"
+        fi
+        jq -c --arg s "$_ns" --arg f "$_nf" --arg why "$_nw" --slurpfile live "$TMP/network.live" '
+            . as $shown | $live[0] as $live | $live[$f] as $now |
+            (if $shown then $shown.settings else null end) as $v |
+            (if $shown then $shown.target else null end) as $target |
+            (if $v == null then (if ($now.addresses | length) == 0 then "no address" elif $now.local then "link-local only" elif $now.dynamic then "automatic" else "fixed" end)
+             else ({auto: "automatic", dhcp: "automatic", manual: "fixed", disabled: "off", ignore: "off", "link-local": "link-local only"}[$v[$f + ".method"]] // $v[$f + ".method"]) end) as $method |
+            (if ($now.addresses | length) > 0 then $now.addresses
+             elif $v != null then [($v[$f + ".addresses"] // "") | split(",")[] | gsub("^ +| +$"; "") | select(length > 0)] else [] end) as $addresses |
+            (if $now.gateway != "" then $now.gateway elif $v != null then ($v[$f + ".gateway"] // "") else "" end) as $gateway |
+            ([{id: "method", text: ($f + " " + $method)}]
+             + [$addresses | to_entries[] | {id: (if .key == 0 then "address" else "address-" + (.key + 1 | tostring) end), text: ("address " + .value)}]
+             + (if $gateway != "" then [{id: "gateway", text: ("gateway " + $gateway)}] else [] end)
+             + ((if ($live.dns[$f] | length) > 0 then $live.dns[$f]
+                 elif $v != null then [($v[$f + ".dns"] // "") | split(",")[] | gsub("^ +| +$"; "") | select(length > 0)] else [] end) as $servers
+                | (if ($live.dns[$f] | length) > 0 and $v != null and $v[$f + ".ignore-auto-dns"] != "yes" then {columns: ["automatic"]} else {} end) as $how
+                | [$servers | to_entries[] | {id: (if .key == 0 then "dns" else "dns-" + (.key + 1 | tostring) end), text: ("DNS " + .value)} + $how])
+             + (if $v != null and $shown.mutable != false then
+                    [{id: "set-address", text: ("set a fixed " + $f + " address"), tool: {name: ($s + "_address"), arguments: {device: $target, address: "", gateway: "none"}, ask: ["address", "gateway"]}},
+                     {id: "automatic", text: ("use automatic " + $f + " address"), tool: {name: ($s + "_auto"), arguments: {device: $target}}},
+                     {id: "set-dns", text: ("set " + $f + " DNS servers"), tool: {name: ($s + "_dns"), arguments: {device: $target, servers: "auto"}, ask: ["servers"]}}]
+                else [] end)
+             + (if $v != null and $shown.mutable == false then   # the reason in its two halves, since a row is cut at the width of the window
+                    [($shown.why // "its settings are not changed from here") | split(": ") | to_entries[]
+                     | {id: (if .key == 0 then "held" else "held-" + (.key + 1 | tostring) end), text: .value, muted: true}]
+                elif $why != "" then [{id: "held", text: $why, muted: true}] else [] end))
+            | map(.group = $f | .id = ((if $f == "ipv4" then "" else "ipv6:" end) + .id) | if .tool then .tool.said = .text else . end)' "$TMP/network.show" >> "$TMP/network.families"
     done
-    jq -cs --arg i "$_ni" '{title: ("network " + $i), state: "native connection settings", rows: add} | .short = [.rows[].id]' "$TMP/network.families"
+    jq -cs --arg i "$_ni" --slurpfile live "$TMP/network.live" \
+        '{title: ("network " + $i), state: (if $live[0].up then "connected" else "not connected" end), rows: add} | .short = [.rows[].id]' "$TMP/network.families"
 }
 layout_network() {
     [ "$OS" != Darwin ] || refuse 'macOS owns its network settings'
@@ -363,7 +449,7 @@ layout_network() {
     case ${1:-} in ipv4|ipv6) _network_family=$1; [ "$1" != ipv6 ] || _network_show=show6; shift ;; esac
     case ${1:-} in
         setup)
-            if [ "$MODE" != dry ] && [ "$YES" != 1 ]; then step_yes "install the native network manager" || refuse 'network setup unchanged (use --yes to confirm)'; fi
+            if [ "$MODE" != dry ] && [ "$YES" != 1 ]; then step_yes "install NetworkManager" || refuse 'network setup unchanged (use --yes to confirm)'; fi
             wifi_setup; return ;;
         show) [ "$#" = 2 ] || refuse 'network show takes an interface'; python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" "$_network_show" "$2"; return ;;
         address) [ "$#" = 4 ] || refuse 'network address takes an interface, address with prefix and gateway (or none)'; _nv="$2 address=$3 gateway=$4" ;;

@@ -308,16 +308,21 @@ def observe(loop, lifetime):
 
 
 def serve(manager, device, folder, parent):
-    from dbus.mainloop.glib import DBusGMainLoop, threads_init
     from wifi_profiles import Profiles
-    threads_init()
-    DBusGMainLoop(set_as_default=True)
+    bus = manager != "wpa_cli"   # wpa_supplicant's events arrive on its control socket, not a bus loop
+    if bus:
+        from dbus.mainloop.glib import DBusGMainLoop, threads_init
+        threads_init()
+        DBusGMainLoop(set_as_default=True)
     native = Profiles(manager, device)
-    locator = uuid.uuid4().hex
-    observer = Lifetime(native, locator)
-    executor = Executor(native, observer)
-    native.call = executor.call
-    serve_native(executor, folder, parent, "wifi")
+    try:
+        locator = uuid.uuid4().hex
+        observer = Lifetime(native, locator)
+        executor = Executor(native, observer)
+        native.call = executor.call
+        serve_native(executor, folder, parent, "wifi", observe_events=bus)
+    finally:
+        native.close()
 
 
 def serve_native(executor, folder, parent, domain, observe_events=True):

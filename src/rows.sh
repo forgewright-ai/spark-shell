@@ -652,9 +652,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
             | .rows |= map(if $s == "notes" and (.tool.name // "") == "notes_open" then
                 {name:"notes_append", arguments:{name:.tool.arguments.name}, ask:["text"], said:"append"} as $append |
                 [. + {more:(.more + [$append, {name:"notes_rename", arguments:{name:.tool.arguments.name}, ask:["to"], said:"rename"}, {name:"notes_trash", arguments:{name:.tool.arguments.name}, said:"trash"}])}]
-              else [.] end) | .rows |= (add // [])
-            | [.rows[] | select(($s == "lan" or $s == "wifi") and (.id | startswith($s + ":network-settings")) and ((.more // []) | length) == 0) | .id] as $dead   # no native backend answers (no NetworkManager, no dhcpcd socket): no settings row to open onto two refusals
-            | .rows |= map(select(.id as $i | $dead | index([$i]) | not)) | .short |= map(select(. as $i | $dead | index([$i]) | not))' | provide_rows_more "$1" | provide_rows_place "$1" && _prs=0 || _prs=$?
+              else [.] end) | .rows |= (add // [])' | provide_rows_more "$1" | provide_rows_place "$1" && _prs=0 || _prs=$?
     THEME_ENUM_NOW=''; WIFI_TOOL_READ=''; WIN_FACTS_READ=''   # the next read sees a palette saved, a manager started meanwhile
     read_once_end; ROWS_READ=''   # and a device plugged in meanwhile
     return "$_prs"
@@ -766,7 +764,7 @@ provide_rows_more() {   # provide_rows_more SECTION -- stdin: a rows resource ->
             (.tool.name // "") as $t | (.tool.arguments.name // "") as $n | (.group // "") as $g
             | if $s == "wifi" and $t == "wifi_forget" then
                 (if ($around | index([$n])) then empty
-                 else {id: ("wifi:saved " + $n), sign: "blank", text: $n, tool: null, more: [step("wifi_forget"; {name: $n}; "forget")], columns: ["saved, not around"], children: null, group: null} end)
+                 else {id: ("wifi:saved " + $n), sign: "blank", text: (.text | sub("^forget "; "")), tool: null, more: [step("wifi_forget"; {name: $n}; "forget")], columns: ["saved, not around"], children: null, group: null} end)
               elif $s == "wifi" and ($t == "wifi_connect" or $t == "wifi_disconnect") and ($saved | index([$n])) then .more += [step("wifi_forget"; {name: $n}; "forget")]
               elif $s == "bt" and $t == "bt_remove" then empty
               elif $s == "bt" and ($t == "bt_connect" or $t == "bt_disconnect") and ($paired | index([$n])) then .more += [step("bt_remove"; {name: $n}; "remove")]

@@ -71,6 +71,9 @@ sudo_upfront() {
 # ROOT is empty on a machine; SPARK_SHELL_ROOT=DIR (tests) prefixes every
 # root path and makes root_do a plain call: no sudo, systemctl from PATH
 ROOT=${SPARK_SHELL_ROOT:-}
+# Debian keeps the administrator's tools (nft, wpa_cli, iw, rfkill) in sbin, off a person's PATH: without them the
+# firewall's helper was never installed there and Wi-Fi found no tool. They go last, so a tool of yours still answers first.
+[ "$OS" != Linux ] || case :$PATH: in *:"$ROOT/usr/sbin":*) ;; *) PATH=$PATH:$ROOT/usr/sbin:$ROOT/sbin; export PATH ;; esac
 root_do() { if [ -n "$ROOT" ]; then "$@"; else as_root "$@"; fi; }
 root_said() { printf '%s\n' "$1" | tail -1 | sed 's/.*: //'; }   # root_said TEXT -> what a program said last, without its own name and the path before it
 root_stop() {   # root_stop PATH -- a write as root failed, root_why its reason: one row says it and the run ends there. Nothing is undone and nothing more is tried: what is half done is the person's to see, with the ways on
