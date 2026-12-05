@@ -186,6 +186,18 @@ fn heading(s: &Scene, text: &str) -> (f64, f64) {
         .unwrap_or_else(|| panic!("no heading {text:?}"))
 }
 
+/// Where one of the dialog's drawings stands, its side and its color, each time it is drawn.
+fn drawn(s: &Scene, name: &str) -> Vec<(f64, f64, f64, [u8; 3])> {
+    let want = spark_dialog::icons::shapes(name).unwrap_or_else(|| panic!("no drawing {name:?}"));
+    s.steps
+        .iter()
+        .filter_map(|st| match st {
+            Step::Sign { x, y, side, shapes, color } if *shapes == want => Some((*x, *y, *side, *color)),
+            _ => None,
+        })
+        .collect()
+}
+
 fn fills(s: &Scene, color: [u8; 3]) -> Vec<(f64, f64, f64, f64)> {
     s.steps
         .iter()
@@ -204,9 +216,18 @@ fn home_is_nine_rows_of_44_pixels_with_the_first_lit_at_the_empty_line() {
     assert!(s.grid.is_none(), "home is drawn in pixels");
     // R1: a row is 44 pixels, the name at the text's edge with its baseline 28 under the row's top, the state
     // beside it in the smaller text on the same baseline
-    assert_eq!(word(&s, "apps"), (48.0, 72.0 + 28.0 - M.up, Size::Main, true), "the lit row's name is bold");
-    assert_eq!(word(&s, "files"), (48.0, 116.0 + 28.0 - M.up, Size::Main, false));
+    assert_eq!(word(&s, "apps"), (76.0, 72.0 + 28.0 - M.up, Size::Main, true), "the lit row's name is bold");
+    assert_eq!(word(&s, "files"), (76.0, 116.0 + 28.0 - M.up, Size::Main, false));
     assert_eq!(word(&s, "browse your home"), (200.0, 116.0 + 28.0 - M.sup, Size::Small, false));
+    // phase 3 (sheet 2): each place's drawing at the text's edge, 16 wide in the row's middle, its name 28 on;
+    // the lit row's in the accent, the rest muted
+    assert_eq!(drawn(&s, "apps"), [(48.0, 86.0, 16.0, ACCENT)]);
+    assert_eq!(drawn(&s, "folder"), [(48.0, 130.0, 16.0, [0xae, 0xb5, 0xc2])]);
+    assert_eq!(drawn(&s, "power").len(), 1);
+    // and the line's mark is home's menu, in the accent: spark's sign is gone from the screen
+    assert_eq!(drawn(&s, "menu").len(), 1);
+    assert_eq!((drawn(&s, "menu")[0].0, drawn(&s, "menu")[0].3), (24.0, ACCENT));
+    assert!(!words(&s).iter().any(|w| w.0 == "\u{276f}"), "no spark sign");
     // the second group stands 16 pixels under the first
     assert_eq!(word(&s, "settings").1, 72.0 + 5.0 * 44.0 + 16.0 + 28.0 - M.up);
     assert_eq!(word(&s, "power").1, 72.0 + 8.0 * 44.0 + 16.0 + 28.0 - M.up);
@@ -793,7 +814,12 @@ fn settings_are_rows_of_one_line_under_their_groups() {
     assert_eq!(heading(&s, "appearance"), (48.0, 97.0 + 24.0 - M.sup), "appearance first (v0.166)");
     // v0.169: the first setting under its group, one line as home's: its name, then what it is set to in a column
     let name = words(&s).into_iter().find(|w| w.0 == "theme" && w.3 == Size::Main).expect("the theme setting");
-    assert_eq!(name.1, 48.0);
+    assert_eq!(name.1, 76.0, "after its drawing");
+    assert_eq!(
+        drawn(&s, "theme"),
+        [(48.0, 97.0 + 36.0 + 14.0, 16.0, ACCENT)],
+        "the lit setting's drawing in the accent"
+    );
     assert!(name.4, "the lit setting's name is bold");
     assert!(fills(&s, LIT).contains(&(0.0, 97.0 + 36.0, 600.0, 44.0)), "{:?}", fills(&s, LIT));
     assert!(
@@ -1156,7 +1182,9 @@ fn a_places_row_is_one_line_its_words_in_a_column() {
     let s = scene(&mut a, 600.0, 800.0);
     let (nx, ny, ..) = word(&s, "check");
     let (wx, wy, ws, _) = word(&s, "not checked yet");
-    assert_eq!((nx, wx, ws), (48.0, 200.0, Size::Small), "its words in the column beside its name");
+    assert_eq!((nx, wx, ws), (76.0, 200.0, Size::Small), "its words in the column beside its name");
+    assert_eq!(drawn(&s, "check"), [(48.0, 97.0 + 14.0, 16.0, ACCENT)], "system's check, lit");
+    assert_eq!(drawn(&s, "space").len(), 1);
     assert!((wy - ny).abs() < 8.0, "on the name's line: {ny} {wy}");
     assert!(words(&s).iter().all(|w| w.0 != "\u{203a}"), "no arrow: every row of a place opens or acts");
     assert!(fills(&s, LIT).contains(&(0.0, 97.0, 600.0, 44.0)), "{:?}", fills(&s, LIT));
@@ -1543,7 +1571,8 @@ fn a_larger_text_grows_every_length() {
     };
     a.size = size(&a, &big, 900.0, 1200.0);
     let s = build(&a, &nord(), &big, 900.0, 1200.0, &[]);
-    assert_eq!(word(&s, "apps"), (72.0, 108.0 + 42.0 - 24.0, Size::Main, true));
+    assert_eq!(word(&s, "apps"), (114.0, 108.0 + 42.0 - 24.0, Size::Main, true));
+    assert_eq!(drawn(&s, "apps"), [(72.0, 129.0, 24.0, ACCENT)], "the drawing grows with the text");
     assert!(fills(&s, LIT).contains(&(0.0, 108.0, 900.0, 66.0)));
 }
 
@@ -1557,7 +1586,8 @@ fn files_are_rows_of_one_line_their_size_in_a_column_their_day_at_the_end() {
     let s = scene(&mut a, 600.0, 800.0);
     assert!(s.grid.is_none(), "files are drawn in pixels");
     // the folder above is a bare name: a row of 44 pixels, the name at the text's edge
-    assert_eq!(word(&s, ".."), (48.0, 97.0 + 28.0 - M.up, Size::Main, false));
+    assert_eq!(word(&s, ".."), (76.0, 97.0 + 28.0 - M.up, Size::Main, false));
+    assert_eq!(drawn(&s, "up").first().map(|d| (d.0, d.2)), Some((48.0, 16.0)), "the folder above's drawing");
     // v0.169: no heading names folders or files (a folder's slash says it); a row is 44 pixels, one line: the name,
     // its size or its count in the list's column, its day at the row's end
     assert!(
@@ -1565,9 +1595,10 @@ fn files_are_rows_of_one_line_their_size_in_a_column_their_day_at_the_end() {
         "no heading over folders or files"
     );
     let (x, y, size, _) = word(&s, "figures");
-    assert_eq!((x, y, size), (48.0, 141.0 + 28.0 - M.up, Size::Main));
+    assert_eq!((x, y, size), (76.0, 141.0 + 28.0 - M.up, Size::Main));
+    assert!(drawn(&s, "folder").iter().any(|d| d.0 == 48.0), "a folder's drawing");
     assert!(
-        words(&s).iter().any(|w| w.0 == "/" && (w.1, w.2, w.3) == (48.0 + 7.0 * M.cw, y, Size::Main)),
+        words(&s).iter().any(|w| w.0 == "/" && (w.1, w.2, w.3) == (76.0 + 7.0 * M.cw, y, Size::Main)),
         "the slash after the folder's name"
     );
     let count = word(&s, "2 items");
@@ -1604,7 +1635,7 @@ fn files_are_rows_of_one_line_their_size_in_a_column_their_day_at_the_end() {
     // the lit row's bar from the window's edge to its other edge, its name bold with the line under it
     assert!(fills(&s, LIT).contains(&(0.0, 141.0, 600.0, 44.0)), "{:?}", fills(&s, LIT));
     assert!(word(&s, "figures").3, "the lit name is bold");
-    assert!(fills(&s, ACCENT).contains(&(48.0, y + M.up + 5.0, 70.0, 2.0)), "{:?}", fills(&s, ACCENT));
+    assert!(fills(&s, ACCENT).contains(&(76.0, y + M.up + 5.0, 70.0, 2.0)), "{:?}", fills(&s, ACCENT));
     // the lit file's line is no message: its row says it
     assert!(!words(&s).iter().any(|w| w.0.starts_with("figures \u{b7}")));
     // the app counts the rows the body holds
@@ -1792,7 +1823,7 @@ fn two_panes_of_files_stand_side_by_side_each_under_its_folder() {
     // the rows 40 pixels under the frame's rule, in each pane the folder above, then its rows, no heading over them
     let dots: Vec<_> = words(&s).into_iter().filter(|w| w.0 == "..").collect();
     assert_eq!(dots.len(), 2);
-    assert!(dots.iter().all(|w| w.2 == 137.0 + 28.0 - M.up) && dots[0].1 == 48.0 && dots[1].1 == 324.0);
+    assert!(dots.iter().all(|w| w.2 == 137.0 + 28.0 - M.up) && dots[0].1 == 76.0 && dots[1].1 == 352.0);
     assert!(!words(&s).iter().any(|w| w.0 == "folders" && w.4), "no heading names the folders");
     // v0.169: what a row holds stands in its pane's column beside its name, one line
     let left = word(&s, "2 items");
@@ -1880,8 +1911,8 @@ fn a_files_details_stand_beside_the_list_follow_the_lit_file_and_tab_goes_betwee
     assert!(fills(&s, LIT).contains(&(296.0, 113.0, 280.0, 175.0)), "the box's ground");
     let names: Vec<_> = words(&s).into_iter().filter(|w| w.0 == "diagram.png").collect();
     assert!(
-        names.iter().any(|w| w.1 == 48.0) && names.iter().any(|w| w.1 == 308.0 && w.4),
-        "in the list and, bold, over its details"
+        words(&s).iter().any(|w| w.1 == 76.0 && w.0 == "d\u{2026}gram.png") && names.iter().any(|w| w.1 == 308.0 && w.4),
+        "in the list, after its drawing and cut in its middle in a list this narrow, and, bold, over its details"
     );
     assert_eq!(word(&s, "kind").2, Size::Small);
     let (kx, ..) = word(&s, "picture \u{b7} 640 \u{d7} 400");
@@ -2750,4 +2781,18 @@ fn a_picture_on_its_way_shows_the_bar_never_words() {
     }
     a.files.peek_asked = Some((0, 7, "spark-shell://theme/preview/nord".into()));
     assert!(a.page_coming(), "the frames go on while it comes");
+}
+
+/// Sheet 2: a drawn icon on the lit row stands at 3 to 1 on its bar. Rosé Pine Dawn's accent alone stands at about
+/// 2.7 on its lit row (PANEL_HI: its ground 18 % toward its text), so the icon takes the accent toward the text;
+/// nord's accent stands as it is.
+#[test]
+fn a_drawn_icon_on_the_lit_row_stands_at_3_to_1_even_on_dawn() {
+    use spark_dialog::picker::contrast;
+    use spark_dialog::scene::lit_accent;
+    let (accent, ink, lit) = ([0x90, 0x7a, 0xa9], [0x57, 0x52, 0x79], [0xdc, 0xd6, 0xd8]);
+    assert!(contrast(accent, lit) < 300, "{}", contrast(accent, lit));
+    let c = lit_accent(accent, ink, lit);
+    assert!(contrast(c, lit) >= 300 && c != ink, "{c:?} at {}", contrast(c, lit));
+    assert_eq!(lit_accent(ACCENT, [0xd8, 0xde, 0xe9], LIT), ACCENT);
 }

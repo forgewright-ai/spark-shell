@@ -25,11 +25,13 @@ pub struct Line<A> {
 }
 
 /// An app's icon in its row (#230): the picture the apps adapter cached at the cell's size, drawn as sixel in the
-/// app's own colors, or a tile with the name's first letter for an app that names no icon.
+/// app's own colors, or a tile with the name's first letter for an app that names no icon. Or one of the dialog's
+/// own drawings (icons.rs) by its name, at a row's start in the window: muted at rest, the accent on the lit row.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Icon {
     Picture(String),
     Letter(char),
+    Drawn(&'static str),
 }
 
 /// The cells an icon takes before a row's words: two, and one of air after them.

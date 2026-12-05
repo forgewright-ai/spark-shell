@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """The bar's icons, each drawn in a box of 16: bold and solid, the shapes people know, ends cut flat, a
-diamond only where it helps; solid is live, hollow is silent. These are the drawings; src/icons.rs is
-written from them, and test/icons_check.py holds the two together.
+diamond only where it helps; solid is live, hollow is silent. These are the drawings; src/icons.rs, the
+session's and the dialog's are written from them, and test/icons_check.py holds them together.
 
-  python3 -I component/bar/icons.py                  write src/icons.rs and the session's
-  python3 -I component/bar/icons.py --check          1 unless both are what the drawings give
+  python3 -I component/bar/icons.py                  write src/icons.rs, the session's and the dialog's
+  python3 -I component/bar/icons.py --check          1 unless all three are what the drawings give
   python3 -I component/bar/icons.py --sheet OUT.svg  every drawing three times its size, to look at
 """
 import math
@@ -651,9 +651,18 @@ def const(name):
     return name.upper().replace("-", "_")
 
 
+# the dialog's file: the bar's drawings and its own, on the session's types, so Step::Sign paints either
+DIALOG_HEAD = """//! The dialog's icons, each drawn in a box of 16: the bar's and the dialog's own, written by component/bar/icons.py
+//! (ICONS and DIALOG) from its drawings, never by hand. The types are the session's, so a row's icon and a step's
+//! sign are painted alike.
+
+pub use spark_session::icons::{Ink, Seg, Shape, BOX};
+"""
+
+
 def rust(table=None, who="bar"):
     table = ICONS if table is None else table
-    head = HEAD if who == "bar" else HEAD.replace("The bar's icons", "The session's signs, of the bar's family").replace("component/bar/icons.py", "component/bar/icons.py (SESSION)")
+    head = {"bar": HEAD, "dialog": DIALOG_HEAD}.get(who) or HEAD.replace("The bar's icons", "The session's signs, of the bar's family").replace("component/bar/icons.py", "component/bar/icons.py (SESSION)")
     out = [head]
     names = ", ".join('"%s"' % n for n in table)
     # as rustfmt writes it: one line where it fits, else one name a line
@@ -685,7 +694,8 @@ def sheet():
 def main(args):
     here = os.path.dirname(os.path.abspath(__file__))
     targets = [(os.path.join(here, "src", "icons.rs"), "component/bar/src/icons.rs", rust()),
-               (os.path.join(here, "..", "session", "src", "icons.rs"), "component/session/src/icons.rs", rust(SESSION, "session"))]
+               (os.path.join(here, "..", "session", "src", "icons.rs"), "component/session/src/icons.rs", rust(SESSION, "session")),
+               (os.path.join(here, "..", "dialog", "src", "icons.rs"), "component/dialog/src/icons.rs", rust({**ICONS, **DIALOG}, "dialog"))]
     if args[:1] == ["--sheet"] and len(args) == 2:
         open(args[1], "w").write(sheet())
     elif args == ["--check"]:

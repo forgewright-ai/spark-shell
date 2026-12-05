@@ -493,6 +493,17 @@ struct Tones {
     panel: Rgb,
     /// A key chip's edge (v0.182): see keycap.
     key: Rgb,
+    /// A drawn icon on the lit row: see lit_accent.
+    lit_accent: Rgb,
+}
+
+/// A drawn icon's color on the lit row (sheet 2): the accent moved toward the text by twentieths until it stands at
+/// 3 to 1 or more on the lit row's bar, as WCAG 2.1 asks of a graphic (Dawn's accent alone does not); else the text.
+pub fn lit_accent(accent: Rgb, ink: Rgb, lit: Rgb) -> Rgb {
+    (0..=20)
+        .map(|p| frame::blend(accent, ink, f64::from(p) / 20.0))
+        .find(|c| crate::picker::contrast(*c, lit) >= 300)
+        .unwrap_or(ink)
 }
 
 /// A key chip's edge (v0.182): the muted color moved toward the text by twentieths until it stands at 3 to 1 or more
@@ -602,6 +613,151 @@ impl Pen<'_> {
                     bold: false,
                 });
             }
+            Icon::Drawn(name) => self.drawn(name, x, y, side, self.t.muted),
+        }
+    }
+    /// One of the dialog's drawings in a box of `side`, in one color.
+    fn drawn(&mut self, name: &str, x: f64, y: f64, side: f64, color: Rgb) {
+        self.steps.push(Step::Sign {
+            x,
+            y,
+            side,
+            shapes: crate::icons::shapes(name).unwrap_or(&[]),
+            color,
+        });
+    }
+    /// A row's icon at `x`, its middle on `mid`, and the room it takes with its air: a drawing 16 px wide, muted at
+    /// rest and lit_accent on the lit row, the words 28 px on (sheet 2); an app's picture `side` wide, `air` after it.
+    fn row_icon(&mut self, icon: &Icon, x: f64, mid: f64, side: f64, air: f64, on: bool) -> f64 {
+        match icon {
+            Icon::Drawn(name) => {
+                let s = self.m.px(DRAWN);
+                let color = if on { self.t.lit_accent } else { self.t.muted };
+                self.drawn(name, x, (mid - s / 2.0).round(), s, color);
+                s + self.m.px(DRAWN_AIR)
+            }
+            _ => {
+                self.icon(icon, x, (mid - side / 2.0).round(), side);
+                side + air
+            }
+        }
+    }
+}
+
+/// A drawn icon's side at a row's start, and the air after it (sheet 2).
+const DRAWN: f64 = 16.0;
+const DRAWN_AIR: f64 = 12.0;
+
+/// The room a row's icon takes before its words: a drawing's, or an app's picture of `side` and its `air`.
+fn icon_room(m: &Metrics, icon: &Icon, side: f64, air: f64) -> f64 {
+    match icon {
+        Icon::Drawn(_) => m.px(DRAWN + DRAWN_AIR),
+        _ => m.px(side + air),
+    }
+}
+
+/// Each place of home's drawing (sheet 2); none drawn for a place it does not name.
+fn dest_icon(name: &str) -> &'static str {
+    match name {
+        "apps" => "apps",
+        "files" => "folder",
+        "workspaces" => "tiles",
+        "notes" => "note",
+        "calendar" => "calendar",
+        "settings" => "gear",
+        "system" => "computer",
+        "help" => "question",
+        "power" => "power",
+        _ => "",
+    }
+}
+
+/// Each setting's drawing in settings' list (sheet 2), by its label in app::SETTINGS.
+fn setting_icon(label: &str) -> Option<&'static str> {
+    Some(match label {
+        "theme" => "theme",
+        "wallpaper" => "wallpaper",
+        "display" => "display",
+        "bar" => "statusbar",
+        "out" => "out",
+        "mic" => "mic",
+        "media" => "media",
+        "wifi" => "wifi",
+        "bt" => "bt",
+        "lan" => "lan",
+        "vpn" => "vpn",
+        "firewall" => "wall",
+        "storage" => "harddisk",
+        "keyboard" => "kb",
+        "mouse" => "mouse",
+        "touchpad" => "touchpad",
+        "notifications" => "flag",
+        "power" => "power",
+        "bat" => "battery-full",
+        "passwords" => "key",
+        "accounts" => "person",
+        "talk" => "voice",
+        "connections" => "plug",
+        _ => return None,
+    })
+}
+
+/// A provider's row's drawing, by its id: system's and power's rows (sheet 2); none for the rest.
+fn row_drawing(id: &str) -> Option<&'static str> {
+    Some(match id {
+        "system:check" => "check",
+        "system:updates" => "update",
+        "system:space" => "space",
+        "system:running" => "pulse",
+        "system:software" => "bag",
+        "system:about" => "info",
+        "power:lock" => "lock",
+        "power:logout" => "logout",
+        "power:suspend" => "night",
+        "power:restart" => "restart",
+        "power:shutdown" => "power",
+        _ => return None,
+    })
+}
+
+/// A row of a list of files' drawing (sheet 2): a place by what it is, a folder's entry by its kind. A drive's row
+/// says only whether it is on the network, so a USB stick and an SD card take the disk's.
+fn file_icon(r: &crate::model::Row) -> &'static str {
+    let id = r.id.as_str();
+    let network = r.columns.iter().any(|c| c == "network drive");
+    if id == "files:up" {
+        "up"
+    } else if id == "files:more" {
+        "more"
+    } else if id == "files:trash" {
+        "trash"
+    } else if id == "files:here" || id == "files:total" {
+        "folder-open"
+    } else if id.starts_with("files:dir:") || (id.starts_with("files:root:") && r.text == "~") {
+        "folder"
+    } else if id.starts_with("files:link:") {
+        "link"
+    } else if id.starts_with("files:root:") || id.starts_with("files:drive:") {
+        if network {
+            "share"
+        } else {
+            "harddisk"
+        }
+    } else {
+        match files::kind_word(&r.text) {
+            "markdown" => "markdown",
+            "JSON" => "json",
+            "code" => "code",
+            "text" => "text",
+            "picture" => "picture",
+            "PDF" => "pdf",
+            "sound" => "music",
+            "video" => "video",
+            "document" => "document",
+            "slides" => "slides",
+            "spreadsheet" => "spreadsheet",
+            "archive" => "archive",
+            _ => "page",
         }
     }
 }
@@ -629,6 +785,7 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
                 let (ground, lit) = (rgb(pal.surface, [0x1f; 3]), rgb(pal.lit, [0x44; 3]));
                 keycap(rgb(pal.muted, ink), ink, &[ground, lit, frame::blend(ground, lit, 0.5)])
             },
+            lit_accent: lit_accent(rgb(pal.accent, ink), ink, rgb(pal.lit, [0x44; 3])),
         },
         steps: vec![],
         hits: vec![],
@@ -756,7 +913,9 @@ fn line(app: &App, pen: &mut Pen, g: &Geo) {
     let (top, base) = (m.px(LINE_TOP), m.px(LINE_TOP) + m.up);
     let tx = m.px(TEXT);
     let right = g.w - g.inset;
-    pen.text(g.inset, base, crate::ui::PROMPT, Size::Main, t.accent, false);
+    // home's mark (phase 3): the menu's three bars, as the bar draws them, in the accent; spark's sign no more
+    let s = m.px(DRAWN);
+    pen.drawn("menu", g.inset, (top + (m.ch - s) / 2.0).round(), s, t.accent);
     // the controls, from the line's end backward: talk, remove, attach or the attached file's name
     let chips = app.chips();
     let mut x = right;
@@ -1265,8 +1424,8 @@ enum K {
     /// A group's name, small and in the accent (v0.169: one size in every list); the category a click on it
     /// shows alone.
     Head(String, Option<String>),
-    /// A place of home: its name, and what it holds now.
-    Dest(String, String),
+    /// A place of home: its name, what it holds now, its drawing.
+    Dest(String, String, &'static str),
     /// An app in the list of apps: its name over what it is.
     App(String, String, Option<Icon>, String),
     /// A row of one line: a picture, a sign, a sample, its name, the words beside it, what stands at its end, an
@@ -1317,6 +1476,7 @@ enum K {
         when: String,
         check: bool,
         muted: bool,
+        icon: &'static str,
     },
     /// What a file shows, in a box over its details: its picture, a sound's picture with the waveform's height in
     /// it, its first lines, or the words that say why nothing is shown.
@@ -1472,7 +1632,7 @@ fn of_row(r: &crate::model::Row) -> K {
         String::new()
     };
     K::One {
-        icon: None,
+        icon: row_drawing(&r.id).map(Icon::Drawn),
         sign,
         swatch: r.swatch.map(|c| vec![c]).unwrap_or_else(|| r.chip.clone()),
         name: if r.id.starts_with("files:") {
@@ -1502,6 +1662,7 @@ fn file_row(r: &crate::model::Row, check: bool) -> K {
         when: col(1).to_string(),
         check,
         muted: r.muted,
+        icon: file_icon(r),
     }
 }
 
@@ -1572,16 +1733,30 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
             Item::Heading(h) => Some((m.px(36.0), K::Head(h.clone(), None))),
             Item::Dest(d) => {
                 let words = app.dest_state(*d).unwrap_or_else(|| DESTS[*d].purpose.to_string());
-                Some((m.px(44.0), K::Dest(DESTS[*d].name.to_string(), words)))
+                Some((m.px(44.0), K::Dest(DESTS[*d].name.to_string(), words, dest_icon(DESTS[*d].name))))
             }
             Item::Setting(i) => {
                 let (label, name, purpose) = SETTINGS[*i];
                 let words = crate::ui::setting_words(app, label, purpose);
                 // settings' own list (v0.161): two lines, as an app's row, its state under its name
+                let icon = setting_icon(label).map(Icon::Drawn);
                 if shape.two {
-                    Some((m.px(52.0), K::App(name.to_string(), words, None, String::new())))
+                    Some((m.px(52.0), K::App(name.to_string(), words, icon, String::new())))
                 } else {
-                    Some((one, plain(name, words, false)))
+                    Some((
+                        one,
+                        K::One {
+                            icon,
+                            sign: "",
+                            swatch: vec![],
+                            name: name.to_string(),
+                            muted: false,
+                            words,
+                            end: End::None,
+                            tail: false,
+                            key: String::new(),
+                        },
+                    ))
                 }
             }
             Item::Step(p, name) => app
@@ -2065,10 +2240,12 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
             let names = group()
                 .filter_map(|r| match &r.k {
                     K::One { name, icon, sign, words, .. } if !words.is_empty() => Some(
-                        cells(name) as f64 * m.cw + if icon.is_some() { m.px(36.0) } else { 0.0 } + if !sign.is_empty() || checked { 2.0 * m.cw } else { 0.0 },
+                        cells(name) as f64 * m.cw
+                            + icon.as_ref().map_or(0.0, |i| icon_room(&m, i, 24.0, 12.0))
+                            + if !sign.is_empty() || checked { 2.0 * m.cw } else { 0.0 },
                     ),
-                    K::Dest(name, words) if !words.is_empty() => Some(cells(name) as f64 * m.cw),
-                    K::File { name, dir, .. } => Some((cells(name) + usize::from(*dir)).min(30) as f64 * m.cw),
+                    K::Dest(name, words, _) if !words.is_empty() => Some(cells(name) as f64 * m.cw + m.px(DRAWN + DRAWN_AIR)),
+                    K::File { name, dir, .. } => Some((cells(name) + usize::from(*dir)).min(30) as f64 * m.cw + m.px(DRAWN + DRAWN_AIR)),
                     _ => None,
                 })
                 .fold(0.0, f64::max);
@@ -2150,8 +2327,9 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                     pen.hit(x - m.px(6.0), a, w + m.px(12.0), b - a, Target::Head(label.clone()));
                 }
             }
-            K::Dest(name, words) => {
+            K::Dest(name, words, icon) => {
                 let base = mid + m.px(6.0);
+                let x = x + pen.row_icon(&Icon::Drawn(icon), x, mid, 0.0, 0.0, on);
                 let w = pen.text(x, base, name, Size::Main, t.ink, on);
                 let wx = area.left + column;
                 let words = pen.fit(words, Size::Small, end - wx);
@@ -2164,8 +2342,7 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                 let side = m.px(32.0);
                 let mut nx = x;
                 if let Some(icon) = icon {
-                    pen.icon(icon, x, (mid - side / 2.0).round(), side);
-                    nx += side + m.px(16.0);
+                    nx += pen.row_icon(icon, x, mid, side, m.px(16.0), on);
                 }
                 let (nb, rb) = if role.is_empty() {
                     (mid + m.px(6.0), 0.0)
@@ -2205,9 +2382,7 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                 let base = mid + m.px(6.0);
                 let mut nx = x;
                 if let Some(icon) = icon {
-                    let side = m.px(24.0);
-                    pen.icon(icon, x, (mid - side / 2.0).round(), side);
-                    nx += side + m.px(12.0);
+                    nx += pen.row_icon(icon, x, mid, m.px(24.0), m.px(12.0), on);
                 }
                 if !sign.is_empty() {
                     let (glyph, color) = match *sign {
@@ -2398,11 +2573,13 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                 when,
                 check,
                 muted,
+                icon,
             } => {
                 let base = mid + m.px(6.0);
                 if *check {
                     pen.text(x - 2.0 * m.cw, base, crate::ui::CHECK, Size::Main, t.accent, false);
                 }
+                let x = x + pen.row_icon(&Icon::Drawn(icon), x, mid, 0.0, 0.0, on);
                 // from the end backward: its day; then the name, cut in its middle so its type stays, a folder's slash
                 // after it, muted; then what it holds in the list's column
                 let e = if when.is_empty() {
@@ -4398,5 +4575,67 @@ mod tests {
         assert_eq!(s.hit(7.0, 2.0), Some(&Target::Undo), "the later of two over a point");
         assert_eq!(s.hit(15.0, 2.0), None, "its right edge is outside");
         assert_eq!(s.hit(2.0, 10.0), None);
+    }
+
+    #[test]
+    fn every_place_setting_and_row_named_for_a_drawing_has_one() {
+        let mut names: Vec<&str> = crate::app::DESTS.iter().map(|d| dest_icon(d.name)).collect();
+        for (label, ..) in crate::app::SETTINGS {
+            names.push(setting_icon(label).unwrap_or_else(|| panic!("the setting {label} has no drawing")));
+        }
+        for id in ["check", "updates", "space", "running", "software", "about"] {
+            names.extend(row_drawing(&format!("system:{id}")));
+        }
+        for id in ["lock", "logout", "suspend", "restart", "shutdown"] {
+            names.extend(row_drawing(&format!("power:{id}")));
+        }
+        assert_eq!(names.len(), 9 + 23 + 6 + 5);
+        for n in names {
+            assert!(crate::icons::shapes(n).is_some(), "{n:?} is drawn nowhere");
+        }
+        assert_eq!(row_drawing("power:row:none"), None, "a row that only says something has none");
+    }
+
+    #[test]
+    fn a_row_of_files_takes_the_drawing_of_what_it_is() {
+        let rows = crate::model::rows(
+            &serde_json::json!({"title": "files", "rows": [
+                {"id": "files:root:fg==", "text": "~"},
+                {"id": "files:root:L21lZGlhL2E=", "text": "kingston", "columns": ["28 GB free"]},
+                {"id": "files:drive:L21udC9uYXM=", "text": "photos", "columns": ["network drive"]},
+                {"id": "files:up", "text": ".."},
+                {"id": "files:dir:YQ==", "text": "Letters"},
+                {"id": "files:link:Yg==", "text": "latest -> Letters"},
+                {"id": "files:file:Yw==", "text": "beach.jpg"},
+                {"id": "files:file:ZA==", "text": "song.flac"},
+                {"id": "files:file:ZQ==", "text": "data.json"},
+                {"id": "files:file:Zg==", "text": "LICENSE"},
+                {"id": "files:more", "text": "the next page"},
+                {"id": "files:trash", "text": "trash"},
+                {"id": "files:here", "text": "this folder"}
+            ]})
+            .to_string(),
+        )
+        .expect("rows");
+        let drawn: Vec<&str> = rows.rows.iter().map(file_icon).collect();
+        assert_eq!(
+            drawn,
+            [
+                "folder",
+                "harddisk",
+                "share",
+                "up",
+                "folder",
+                "link",
+                "picture",
+                "music",
+                "json",
+                "page",
+                "more",
+                "trash",
+                "folder-open"
+            ]
+        );
+        assert!(drawn.iter().all(|n| crate::icons::shapes(n).is_some()));
     }
 }
