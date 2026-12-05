@@ -1,5 +1,22 @@
 # Changelog
 
+## v0.183
+
+- Storage connects network drives: an SMB share or an NFS export, by an
+  address such as smb://server/share, \\server\share or
+  nfs://server/path. A server alone names its shares. The password goes
+  to the keyring through gvfs, as in GNOME Files, and never to a file.
+- A connected share opens in files and is listed among its drives. A
+  saved share connects again with one click, or at each login when asked;
+  at login it tries again for a minute while the network comes up. Each
+  step's undo puts the share back as it was: saved or not, connected or
+  not.
+- A drive whose label has a comma, a quote or a semicolon opens in files.
+  It was only said where it is.
+- `spark-shell desktop storage connect`, `disconnect`, `forget` and
+  `login` do the same in a terminal, asking for the password there.
+- spark-shell on desktop installs gvfs with its SMB and NFS backends.
+
 ## v0.182
 
 - System's pages (check, updates, space, running, software, details)

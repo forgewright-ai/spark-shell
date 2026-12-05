@@ -114,6 +114,11 @@ DisplayPort, headphones, a laptop's mic. A card plays through one
 profile at a time, so picking a port of another profile switches the
 card, and undo switches it back. Louder and quieter are on the page too.
 
+Storage connects network drives through gvfs, as GNOME Files does: an
+SMB share or an NFS export, by its address. The password goes to the
+keyring, never to a file. A saved share can connect at each login.
+`spark-shell desktop storage` lists them.
+
 Providers use MCP 2025-06-18 over stdio. Initialize, then send
 `notifications/initialized` before discovery or calls. Subscriptions are
 owned by their URI and released on unsubscribe or disconnect. Calls have

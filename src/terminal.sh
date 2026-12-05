@@ -24,7 +24,7 @@ term_own_process() { [ "${1##*/}" = foot ]; }                                 # 
 term_runs() { [ "${1:-}" = foot ] && [ "${2:-}" = -e ]; }                      # term_runs WORD1 WORD2: a line that runs a command in a window
 term_run() { printf 'foot -e %s' "$1"; }                                       # -> the line that runs COMMAND in a window
 term_run_bare() { printf 'foot %s' "$1"; }                                     # the same without -e (a stub sees the difference)
-term_in_dir() { printf "foot --working-directory='%s'" "$1"; }
+term_in_dir() { printf 'foot --working-directory=%s' "$(sh_q "$1")"; }
 term_window_cmd() {   # term_window_cmd APP-ID FACE SIZE ALPHA BACKGROUND COMMAND -> the line that opens a bare window
     _tcs=$(term_colors_section)
     printf "foot --app-id %s -o 'font=%s:size=%s' -o %s.alpha=%s -o %s.background=%s -o pad=0x0 -e %s" "$1" "$2" "$3" "$_tcs" "$4" "$_tcs" "$5" "$6"
