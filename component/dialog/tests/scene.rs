@@ -228,9 +228,11 @@ fn home_is_nine_rows_of_44_pixels_with_the_first_lit_at_the_empty_line() {
     assert_eq!(drawn(&s, "menu").len(), 1);
     assert_eq!((drawn(&s, "menu")[0].0, drawn(&s, "menu")[0].3), (24.0, ACCENT));
     assert!(!words(&s).iter().any(|w| w.0 == "\u{276f}"), "no spark sign");
-    // the second group stands 16 pixels under the first
+    // the second group stands 16 pixels under the first, the third, help and power, 16 under the second
     assert_eq!(word(&s, "settings").1, 72.0 + 5.0 * 44.0 + 16.0 + 28.0 - M.up);
-    assert_eq!(word(&s, "power").1, 72.0 + 8.0 * 44.0 + 16.0 + 28.0 - M.up);
+    assert_eq!(word(&s, "system").1, 72.0 + 6.0 * 44.0 + 16.0 + 28.0 - M.up);
+    assert_eq!(word(&s, "help").1, 72.0 + 7.0 * 44.0 + 32.0 + 28.0 - M.up);
+    assert_eq!(word(&s, "power").1, 72.0 + 8.0 * 44.0 + 32.0 + 28.0 - M.up);
     // the lit row's bar fills the line from the window's edge to its other edge; the line holds the keys, so its
     // rule is the accent's and no line stands under the row's name
     assert!(fills(&s, LIT).contains(&(0.0, 72.0, 600.0, 44.0)), "the bar: {:?}", fills(&s, LIT));

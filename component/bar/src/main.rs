@@ -40,7 +40,7 @@ When the width is short every pinned control gives up its number, then its
 gauge; then whole modules go (BAR_OVERFLOW names the order; the modules it
 does not name go before, from the left) and three dots stand for them: a
 click on the dots opens home. The menu, the workspaces and the group time
-stay. Home's menu is three bars as tall as the plate; while home is
+stay. Home's menu is three bars in an icon's square; while home is
 minimized (its window, app id spark-dialog, wears sway's mark
 _spark-shell.min.*) it wears the pad's count of one at its top right.
 The bar reads sway's tree for it at the start and after each window event

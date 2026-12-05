@@ -2936,14 +2936,14 @@ impl App {
             }
             View::Home => {
                 if self.query().trim().is_empty() {
-                    // the places in two groups: the everyday places, then the machine's, power last (v0.153). A
-                    // menu breathes: a row of air between its rows when the window has the rows for it, two between
+                    // the places in three groups: the everyday places, the machine's, then help and power (v0.187.1).
+                    // A menu breathes: a row of air between its rows when the window has the rows for it, two between
                     // its groups; the minimum window single spaces, a row of air between the groups, and scrolls
                     let dests = self.dests();
                     let room = self.list_room() as usize;
                     let airy = !self.pixels && room > dests.len() * 2;
                     for (k, d) in dests.iter().enumerate() {
-                        let group = *d == SETTINGS_DEST;
+                        let group = *d == SETTINGS_DEST || *d == HELP_DEST;
                         if k > 0 && (airy || group) {
                             list.push(Item::Blank);
                         }
