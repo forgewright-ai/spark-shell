@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.180.1
+
+- Home lists wired networking beside Wi-Fi. It opened only from the bar.
+- A wired or Wi-Fi connection offers its settings only where
+  NetworkManager or dhcpcd can show them. Without either, as on a Void
+  machine running dhcpcd without its control socket, the section keeps its
+  address, speed, gateway and name server and no longer opens onto two
+  errors.
+- System > Software lists the packages on Void again. Reading 733
+  packages took 22 s, past the dialog's wait; it takes half a second.
+
 ## v0.180
 
 - The sound page lists every output and input a sound card offers, not
