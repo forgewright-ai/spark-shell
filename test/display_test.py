@@ -114,7 +114,28 @@ class Provider:
         return result
 
 
+HOST_HIDDEN = {"wl-mirror"}   # a test stubs these itself; the host's own would add rows the tests do not expect
+
+
 class Display(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):   # the host's PATH, each folder holding a HOST_HIDDEN tool swapped for links to the rest of it
+        farm = Path(tempfile.mkdtemp(prefix="display-test-host."))
+        cls.addClassCleanup(shutil.rmtree, farm, ignore_errors=True)
+        folders, farmed = [], {}
+        for folder in os.environ["PATH"].split(os.pathsep):
+            real = os.path.realpath(folder)
+            if real not in farmed:
+                farmed[real] = folder
+                if os.path.isdir(real) and any(os.path.lexists(os.path.join(real, n)) for n in HOST_HIDDEN):
+                    farmed[real] = str(farm / str(len(farmed)))
+                    os.mkdir(farmed[real])
+                    for tool in os.listdir(real):
+                        if tool not in HOST_HIDDEN:
+                            os.symlink(os.path.join(real, tool), os.path.join(farmed[real], tool))
+            folders.append(farmed[real])
+        cls.host = os.pathsep.join(folders)
+
     def setUp(self):
         self.trials = {}
         self.root = Path(tempfile.mkdtemp(prefix="display-test."))
@@ -131,7 +152,7 @@ class Display(unittest.TestCase):
         self.stub("swaymsg", "#!" + sys.executable + "\n" + SWAYMSG)
         for name in ("sudo", "doas", "pkill", "brightnessctl", "ddcutil", "fc-list"):   # nothing of this machine's
             self.stub(name, "#!/bin/sh\nexit 1\n")
-        self.env = {**os.environ, "PATH": str(self.bins) + ":" + os.environ["PATH"], "HOME": str(self.root),
+        self.env = {**os.environ, "PATH": str(self.bins) + ":" + self.host, "HOME": str(self.root),
                     "XDG_CONFIG_HOME": str(self.root / "config"), "XDG_STATE_HOME": str(self.root / "state"),
                     "XDG_DATA_HOME": str(self.root / "data"), "XDG_RUNTIME_DIR": str(self.run),
                     "SPARK_OS_RELEASE": str(self.root / "os-release"), "SPARK_SHELL_ROOT": str(self.root / "native"),
