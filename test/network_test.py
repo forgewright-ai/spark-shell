@@ -1033,7 +1033,8 @@ ip() {   # the kernel's answers, as files; with a file named late, the routes a 
         *) return 1 ;;
     esac
 }
-if [ -e "$PAGE/resolved" ]; then resolvectl() { [ "$1 $2" = "dns eth0" ] && cat "$PAGE/resolved"; }; fi
+# the page's own resolver, never the machine's (CI's runner has one, and an eth0): with no file it answers nothing
+resolvectl() { [ "$1 $2" = "dns eth0" ] && [ -e "$PAGE/resolved" ] && cat "$PAGE/resolved"; }
 python3() {   # lib/network.py's answer for one family: its JSON on stdout, a refusal's words on stderr
     _answer=$PAGE/$4.json
     [ -e "$_answer" ] || { echo '{"status": "absent"}'; echo 'no native network profile takes these settings' >&2; return 1; }
@@ -1140,7 +1141,7 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
         for silent in ("", "Link 2 (eth0):\n"):
             (self.page / "resolved").write_text(silent)
             self.assertEqual(self.call("network_live", "eth0")["dns"], {"ipv4": ["127.0.0.53"], "ipv6": []})
-        (self.page / "resolved").unlink()   # no resolvectl: the file's own line
+        (self.page / "resolved").unlink()   # no answer at all: the file's own line
         self.assertEqual(self.call("network_live", "eth0")["dns"], {"ipv4": ["127.0.0.53"], "ipv6": []})
 
     def test_a_link_that_never_tells_its_state_is_up_by_its_carrier(self):
