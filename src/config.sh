@@ -101,6 +101,7 @@ config_load() {
     : "${BAR_POSITION:=top}"               # where the bar sits: top or bottom
     : "${BAR_TEXT:=auto}"                  # the bar's text size: auto (the text size, larger on a screen of many pixels) or 6 to 40
     : "${BAR_TRAY:=no}"                    # the apps' own icons (the tray) at the bar's end: yes or no
+    : "${BAR_WORKSPACES:=5}"               # the workspaces that always have a place on the bar: 1 to 10
     : "${BAR_PINS:=out}"                   # the levels whose control is on the bar, a space between, or none; a line that names a module with no level is v0.147's (bar_shown)
     : "${BAR_HIDE:=}"                      # the modules hidden from the bar, a space between
     : "${BAR_OVERFLOW:=media due pad light bt lan wifi kb bat mic out}"   # the modules that leave a bar short of width, the first first; the time and the notifications never leave
@@ -111,6 +112,8 @@ config_load() {
         *) echo "spark-shell: WINDOWS=$WINDOWS in $CONFIG: split, tabs or stacked" >&2; exit 1 ;; esac
     case $BAR_POSITION in top|bottom) ;; *) echo "spark-shell: BAR_POSITION=$BAR_POSITION in $CONFIG: top or bottom" >&2; exit 1 ;; esac
     case $BAR_TEXT in auto|[6-9]|[1-3][0-9]|40) ;; *) echo "spark-shell: BAR_TEXT=$BAR_TEXT in $CONFIG: auto, or a size from 6 to 40" >&2; exit 1 ;; esac
+    case $BAR_WORKSPACES in [1-9]|10) ;; *[!0-9]*) BAR_WORKSPACES=5 ;;   # a word: the glyph style this key held before v0.135
+        *) echo "spark-shell: BAR_WORKSPACES=$BAR_WORKSPACES in $CONFIG: a count from 1 to 10" >&2; exit 1 ;; esac
     [ "$BAR_PINS" = none ] || words_in "$BAR_PINS" "$BAR_MODULES" || { echo "spark-shell: BAR_PINS=$BAR_PINS in $CONFIG: levels of the bar, a space between ($BAR_LEVELS), or none" >&2; exit 1; }
     words_in "$BAR_HIDE" "${BAR_MODULES#workspaces }" || { echo "spark-shell: BAR_HIDE=$BAR_HIDE in $CONFIG: modules of the bar, a space between (${BAR_MODULES#workspaces }), or nothing" >&2; exit 1; }
     words_in "$BAR_OVERFLOW" "${BAR_MODULES#workspaces }" || { echo "spark-shell: BAR_OVERFLOW=$BAR_OVERFLOW in $CONFIG: modules of the bar, a space between, the first to leave first (${BAR_MODULES#workspaces })" >&2; exit 1; }
@@ -146,7 +149,7 @@ config_load() {
     case $DIALOG_SPACING in none|groups|rows) ;; *) config_bad DIALOG_SPACING groups "none, groups or rows" ;; esac
     : "${BAR_GLYPHS:=signs}"   # the bar's glyphs: signs or words
     case $BAR_GLYPHS in signs|words) ;; *) config_bad BAR_GLYPHS signs "signs or words" ;; esac
-    : "${GLYPH_FAMILY:=stone}"   # the theme's glyph family: the dialog's signs and waits, the bar's gauges and workspaces; BAR_WORKSPACES is ignored
+    : "${GLYPH_FAMILY:=stone}"   # the theme's glyph family: the dialog's signs and waits, the bar's gauges and workspaces
     case " $GLYPH_FAMILIES " in *" $GLYPH_FAMILY "*) ;; *) config_bad GLYPH_FAMILY stone "stone, star or banner" ;; esac
     : "${WALLPAPER_MOTION:=off}"   # a moving wallpaper where the drawing has one: on or off
     case $WALLPAPER_MOTION in on|off) ;; *) config_bad WALLPAPER_MOTION off "on or off" ;; esac
@@ -203,7 +206,7 @@ config_load() {
         input_valid "$k" "$v" || { echo "spark-shell: invalid $k in $CONFIG" >&2; exit 1; }
     done
     export $INPUT_KEYS
-    export PROMPT PROMPT_STYLE DESKTOP FONT WALLPAPER ALPHA THEME CONSOLE_FONT QUIET_LOGIN QUIET_BOOT DESKTOP_BAR BAR_POSITION BAR_TEXT BAR_TRAY BAR_PINS BAR_HIDE BAR_OVERFLOW BAR_MOTION WINDOWS DIALOG_ATTACH DIALOG_ATTACH_TYPES DIALOG_MODEL DIALOG_TALK DIALOG_SEMANTIC DIALOG_ANIMATION DIALOG_ICONS DIALOG_SPACING BAR_GLYPHS GLYPH_FAMILY WALLPAPER_MOTION LOGIN DISPLAY_IDLE DISPLAY_LOCK DISPLAY_SAVER KEYBOARD POINTER DO_NOT_DISTURB VOICE VOICE_ENGINE VOICE_PREFIX VOICE_SUFFIX WINPAD_PLACE WINPAD_WIDTH WINPAD_SIDE_WIDTH WINPAD_BAND WINPAD_VIEW WINPAD_HEIGHT
+    export PROMPT PROMPT_STYLE DESKTOP FONT WALLPAPER ALPHA THEME CONSOLE_FONT QUIET_LOGIN QUIET_BOOT DESKTOP_BAR BAR_POSITION BAR_TEXT BAR_TRAY BAR_WORKSPACES BAR_PINS BAR_HIDE BAR_OVERFLOW BAR_MOTION WINDOWS DIALOG_ATTACH DIALOG_ATTACH_TYPES DIALOG_MODEL DIALOG_TALK DIALOG_SEMANTIC DIALOG_ANIMATION DIALOG_ICONS DIALOG_SPACING BAR_GLYPHS GLYPH_FAMILY WALLPAPER_MOTION LOGIN DISPLAY_IDLE DISPLAY_LOCK DISPLAY_SAVER KEYBOARD POINTER DO_NOT_DISTURB VOICE VOICE_ENGINE VOICE_PREFIX VOICE_SUFFIX WINPAD_PLACE WINPAD_WIDTH WINPAD_SIDE_WIDTH WINPAD_BAND WINPAD_VIEW WINPAD_HEIGHT
 }
 words_in() { for _wi in $1; do case " $2 " in *" $_wi "*) ;; *) return 1 ;; esac; done; }   # words_in WORDS KNOWN -> 0 when each of WORDS is one of KNOWN
 winpad_place_ok() { printf '%s\n' "$1" | grep -qE '^(bar|(top|bottom|left|right) (center|start|end|[0-9]{1,5})|free [0-9]{1,5} [0-9]{1,5})$'; }   # winpad_place_ok PLACE -> 0 for the bar, an edge and where along it (bottom center, left 300), or free X Y

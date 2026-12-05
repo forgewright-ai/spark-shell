@@ -1147,7 +1147,9 @@ impl App {
             return;
         }
         let scale = self.outs[oi].scale.max(1);
-        let Some((buffer, bw, bh, moving, roll)) = self.paint(oi, false) else { return };
+        let Some((buffer, bw, bh, moving, roll)) = self.paint(oi, false) else {
+            return;
+        };
         if let Some(wait) = roll.filter(|_| !self.outs[oi].rolling) {
             self.outs[oi].rolling = true;
             let name = self.outs[oi].name.clone();

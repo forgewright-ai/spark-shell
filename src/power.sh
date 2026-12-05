@@ -412,7 +412,7 @@ panel_act_keyboard() {   # the keyboard steps: the repeat and caps settings, the
         *) echo "$_a is not something keyboard does"; return 1 ;;
     esac
 }
-panel_act_bar() {   # the bar steps: off, on, the place, the text size, the tray; a module's value, a move, an arrangement put back
+panel_act_bar() {   # the bar steps: off, on, the place, the text size, the tray, the workspaces; a module's value, a move, an arrangement put back
     case $_a in
         module) arrange_module "$_arg" ;;
         move) arrange_step "$_arg" ;;
@@ -422,6 +422,7 @@ panel_act_bar() {   # the bar steps: off, on, the place, the text size, the tray
         top|bottom) bar_where "$_a" >/dev/null || return 1; echo "bar $(bar_place_words "$_a")" ;;
         text) bar_text_step "$_arg" ;;
         tray) case $_arg in on|off) bar_tray_step "$_arg" ;; *) echo "tray takes on or off"; return 1 ;; esac ;;
+        workspaces) bar_workspaces_step "$_arg" ;;
         *) echo "$_a is not something bar does"; return 1 ;;
     esac
 }

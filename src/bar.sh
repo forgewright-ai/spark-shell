@@ -922,6 +922,17 @@ bar_text_step() {   # bar_text_step auto|N|bigger|smaller -> the receipt, or exi
     _bts=$(bar_line_font "$(font_spec)"); _bts=${_bts##* }
     if [ "$_btn" = auto ]; then echo "bar text auto, $_bts now $PANEL_SEP it follows the screen"; else echo "bar text $_btn"; fi
 }
+bar_workspaces() {   # bar_workspaces [COUNT]
+    bar_desktop_here
+    [ -n "${1:-}" ] || { echo "bar workspaces $BAR_WORKSPACES $PANEL_SEP the workspaces that always have a place on the bar"; return 0; }
+    bar_workspaces_step "$1" || exit 1
+}
+bar_workspaces_step() {   # bar_workspaces_step COUNT -> the receipt, or 1
+    case $1 in [1-9]|10) ;; *) echo "bar workspaces takes a count from 1 to 10"; return 1 ;; esac
+    config_set BAR_WORKSPACES "$1" >/dev/null; BAR_WORKSPACES=$1; export BAR_WORKSPACES
+    sparkbar_again   # spark's bar reads the count at its start
+    echo "bar workspaces $1"
+}
 bar_tray() {   # bar_tray [on|off]
     bar_desktop_here
     case ${1:-} in
@@ -956,7 +967,7 @@ bar_move_verb() {   # bar_move_verb WORD... -> 0 where the words are a move's: d
         *) return 1 ;;
     esac
 }
-cmd_bar() {   # cmd_bar [on|off] [--terminal|--desktop] | top|bottom | text [auto|N|bigger|smaller] | tray [on|off] | pin [MODULE...] | unpin|hide|show MODULE... | gauge MODULE... [on|off] | move NAME WHERE [OTHER] | keys | start | again | status [--once] | due | volume up|down|mute|mic | panel [PAGE] ... | WORDS
+cmd_bar() {   # cmd_bar [on|off] [--terminal|--desktop] | top|bottom | text [auto|N|bigger|smaller] | tray [on|off] | workspaces [COUNT] | pin [MODULE...] | unpin|hide|show MODULE... | gauge MODULE... [on|off] | move NAME WHERE [OTHER] | keys | start | again | status [--once] | due | volume up|down|mute|mic | panel [PAGE] ... | WORDS
     config_load
     # pin, unpin, hide, show, gauge and move are verbs before their own words alone: modules' names, a gauge's on or
     # off, a move's place. A sentence that begins with one (show the clock, move the bar down) is words, below
@@ -975,13 +986,14 @@ cmd_bar() {   # cmd_bar [on|off] [--terminal|--desktop] | top|bottom | text [aut
         top|bottom) bar_where "$1"; return ;;
         text) shift; bar_text "$@"; return ;;
         tray) shift; bar_tray "$@"; return ;;
+        workspaces) shift; bar_workspaces "$@"; return ;;
         keys) bar_desktop_here; sparkbar_keys; return ;;   # Super+equal
         start) [ "$OS" = Darwin ] || sparkbar_wake; return ;;   # sway's, at login: resident
         fallback) [ "$OS" = Darwin ] || sparkbar_fallback; return ;;   # the keeper's, when it gives up
         seen) return 0 ;;   # v0.169's mako config says it at each one it shows, until that mako ends: the server counts them now
         again) [ "$OS" = Darwin ] || { [ "${2:-}" = font ] && sparkbar_has_font; } || { sparkbar_again; layout_refit_soon; }; return 0 ;;   # the status loop's, apart from it: a new font, which a verb may have given the bar already
         on|off|'') ;;
-        -*) refuse_in bar "$1 is not a bar command: on, off, top, bottom, text, tray, pin, unpin, hide, show, gauge, move, keys, status, volume, panel, or words for what you want" ;;
+        -*) refuse_in bar "$1 is not a bar command: on, off, top, bottom, text, tray, workspaces, pin, unpin, hide, show, gauge, move, keys, status, volume, panel, or words for what you want" ;;
         *) [ "$OS" != Darwin ] || refuse_in bar "not on macOS, which has its own desktop"; bar_want "$*"; return ;;
     esac
     which=both; case ${LAYOUT_ON:-} in terminal) which=rooms ;; desktop) which=windows ;; esac

@@ -31,11 +31,9 @@ brings that window back; Super+minus, Enter on the group and Enter on its list b
 Then the band on, the bar at the bottom: the band stands across the pad's top, the grip's room under it at the
 row's left, over a strip of the band and the row, and the bar where it was. Last the titled view (desktop pad
 view titles): slots of 228 px past the grip's room, an item's words read as the dialog's, the edge and the grip
-as on the icons. Then the dialog on the pad (v0.134.3): a foot whose app id is spark-dialog wears spark's own
-mark, the diamond in the chevron of the assets beside spark-shell, in its light ink on a dark ground and its
-dark ink on a light one, in both views, and its words are spark, then its title, the same pixels as a window
-named spark with that title, whose icon holds none of that ink. The screen is captured at each step into the
-evidence directory.
+as on the icons. Then home off the pad: a foot whose app id is spark-dialog, home's window, minimized waits
+on the bar's menu and never on the pad, where a window named spark minimized beside it is the one item. The
+screen is captured at each step into the evidence directory.
 
 Nothing here rests on a number read at the start: a bar in a fallback font grows a pixel once its line is
 drawn, so every length is read from the edge the bar does not touch, or as the pad's own.
@@ -169,7 +167,7 @@ def shim(root, binary):
     """spark-winpad as spark-shell starts it, read on the way: a script named spark-winpad writes the environment
     spark-shell hands the pad (its colors, WINPAD_GAP, WINPAD_BAND, WINPAD_VIEW, WINPAD_HEIGHT) and points the pad's
     SPARK_SHELL at a second one, which writes each call the pad makes and runs spark-shell with it. The apps
-    adapter and the assets stay beside it, for the icons and the dialog's mark."""
+    adapter and the assets stay beside it, for the icons."""
     folder = root / "shim"
     folder.mkdir()
     (folder / "lib").symlink_to(REPO / "lib")
@@ -1156,66 +1154,21 @@ def round_in(palette, binary, evidence):
         wait_for(lambda: foot(lone.pid) is None and foot(mate.pid) is None, "the two windows of the container gone")
         settle(lambda: pad_empty() and bottom() == edge - GAP)
 
-        # 17. the dialog on the pad (v0.134.3): a foot whose app id is spark-dialog, as the dialog's window, wears
-        #     spark's own mark, the diamond in the chevron of the assets beside spark-shell (v0.148), in one ink:
-        #     the light one (#e9e7dc) on a dark ground, the dark one (#080a0f) on a light one, never recolored.
-        #     Its words are spark, then its title: the same pixels as a window whose app is named spark with that
-        #     title, whose icon, the letter tile, holds none of that ink: the mark is the dialog's alone
+        # 17. home off the pad: a foot whose app id is spark-dialog, as home's window, minimized waits on the bar's
+        #     menu, never on the pad; a window named spark minimized beside it is the pad's one window
+        state = runtime / "spark-shell-winpad.state"
         dialog = open_foot("HOME", app="spark-dialog")
         twin = open_foot("HOME", app="org.example.spark")
         minimize(dialog.pid)
         minimize(twin.pid)
-        wait_for(pad_pid, "spark-winpad started for the dialog")
-        settle(lambda: bottom() == edge - gap - titled - GAP)
-        move(W // 2, 200)
-        time.sleep(0.8)
-        img = capture("dialog-titles")
-        top = edge - gap - titled
-        row = [r for r in runs(img, top + 3, body, 6) if r[1] >= 2 * SLOT]
-        left = row[0][0] if row else (W - titled_w) // 2
-        cell_x = left + LEAD
-        stands_on = pixel(img, cell_x + SLOT // 2, top + 2)   # the ground the mark stands on, as the screen shows it
-        dark = (stands_on[0] * 299 + stands_on[1] * 587 + stands_on[2] * 114) // 1000 < 128
-        ink = rgb("e9e7dc" if dark else "080a0f")
-        icon = m["icon"]
-
-        def inks(box, color, tolerance):
-            x0, y0, w, h = box
-            return sum(1 for y in range(y0, y0 + h) for x in range(x0, x0 + w) if near(pixel(img, x, y), color, tolerance))
-
-        def icon_box(x, y):
-            return (x - 2, y - 2, icon + 4, icon + 4)
-
-        def the_mark(box):
-            """The mark's ink in a box, a count of pixels: its two solid shapes fill a good part of an icon."""
-            return inks(box, ink, 24)
-
-        def reads_mark(found):
-            return found >= 24
-
-        titled_icon = icon_box(cell_x + inset, top + (CELL - icon) // 2)
-        twin_icon = icon_box(cell_x + SLOT + inset, top + (CELL - icon) // 2)
-        found, twin_found = the_mark(titled_icon), the_mark(twin_icon)
-        ok(reads_mark(found), "the dialog's icon is spark's mark for a %s ground, in its own ink #%02x%02x%02x: %d pixels of it"
-           % (("dark" if dark else "light",) + ink + (found,)), found)
-        ok(twin_found == 0, "the window named spark beside it holds none of that ink: the mark is the dialog's", twin_found)
-        words = [mask(img, (cell_x + i * SLOT + text_dx, top + 2, text_w, CELL - 4), fg, 60) for i in (0, 1)]
-        ink_w = [max((x for x, _ in w_), default=-1) + 1 for w_ in words]
-        ok(words[0] and likeness(words[0], words[1]) >= 0.9 and abs(ink_w[0] - ink_w[1]) <= 1,
-           "its words read as a window named spark with its title: spark, then home (%d px of ink, the same as %d)" % tuple(ink_w),
-           (likeness(words[0], words[1]) if words[0] else None, ink_w))
+        wait_for(pad_pid, "spark-winpad started for the window named spark")
+        settle(lambda: state.exists() and "count 1\n" in state.read_text(), 5)
+        said = state.read_text() if state.exists() else ""
+        ok("count 1\n" in said and on_pad(dialog.pid),
+           "home minimized waits in sway's scratchpad and not on the pad: of it and a window named spark, the pad holds one", said)
+        capture("dialog-off-pad")
         said = shell("desktop", "pad", "view", "icons")
         wait_for(lambda: handed_env().get("WINPAD_VIEW") in (None, "icons") and pad_pid(), "the pad in the icons view (%s)" % said)
-        settle(lambda: bottom() == edge - gap - ROW - GAP)
-        move(W // 2, 200)
-        time.sleep(0.8)
-        img = capture("dialog-icons")
-        top = edge - gap - ROW
-        row = [r for r in runs(img, top + 2, body, 6) if r[1] >= 2 * TOOL]
-        left = row[0][0] if row else (W - want_w) // 2
-        cell_icon = icon_box(left + LEAD + (TOOL - icon) // 2, top + (TOOL - icon) // 2)
-        found = the_mark(cell_icon)
-        ok(reads_mark(found), "and in the icons view, the default, its cell is the same mark: %d pixels of its ink" % found, found)
         # the keeper (v0.143): a winpad that ends by itself is started again; one stopped on purpose stays stopped
         was = pad_pid()
         os.kill(was, signal.SIGKILL)

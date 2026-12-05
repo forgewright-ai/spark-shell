@@ -872,7 +872,11 @@ impl Prefs {
 
     /// The places that always stand.
     pub fn places(&self) -> i32 {
-        if (1..=PLACES).contains(&self.workspaces) { self.workspaces } else { WORKSPACES }
+        if (1..=PLACES).contains(&self.workspaces) {
+            self.workspaces
+        } else {
+            WORKSPACES
+        }
     }
 
     /// The pixels kept clear at the right end of an output's bar.
@@ -2747,6 +2751,25 @@ mod tests {
     }
 
     #[test]
+    fn the_run_is_five_places_by_default_and_a_workspace_past_them_has_one_while_it_is_there() {
+        let all = vec![ws(2, "2", "A", true, true, false), ws(7, "7", "A", false, false, false)];
+        let l = lay_with(1200, Status::Ok, &[], &all, &Prefs::default());
+        let run: Vec<&str> = ids(&l).into_iter().filter(|i| i.starts_with("workspace:")).collect();
+        assert_eq!(run, ["workspace:1", "workspace:2", "workspace:3", "workspace:4", "workspace:5", "workspace:7"]);
+        // right after the fifth place, three cells, as any place
+        assert_eq!(rect_of(&l, "workspace:7"), Rect::new(194, 0, 30, 36));
+        let gone = lay_with(1200, Status::Ok, &[], &all[..1], &Prefs::default());
+        assert!(!ids(&gone).contains(&"workspace:7"));
+    }
+
+    #[test]
+    fn bar_workspaces_is_1_to_10_and_any_other_value_five() {
+        let n = |v: &str| Prefs::default().with_workspaces(v).places();
+        assert_eq!([n("1"), n("10"), n(" 7 "), n("0"), n("11"), n("numbers"), n("")], [1, 10, 7, 5, 5, 5, 5]);
+        assert_eq!(Prefs::default().places(), WORKSPACES);
+    }
+
+    #[test]
     fn a_workspace_outside_1_to_10_gets_a_place_after_the_tenth() {
         let all = vec![
             ws(2, "2", "A", true, true, false),
@@ -3874,7 +3897,13 @@ mod tests {
         assert_eq!(rect_of(&l, "notifications.name").right(), 1094);
         assert_eq!(rect_of(&l, "menu").x, 10);
         // on the named output alone
-        assert_eq!((Prefs::new("", 96, "A").with_workspaces("10").tray_on("A"), Prefs::new("", 96, "B").with_workspaces("10").tray_on("A")), (96, 0));
+        assert_eq!(
+            (
+                Prefs::new("", 96, "A").with_workspaces("10").tray_on("A"),
+                Prefs::new("", 96, "B").with_workspaces("10").tray_on("A")
+            ),
+            (96, 0)
+        );
         let other = lay_with(1200, Status::Ok, &mods(SHEET), &five(), &Prefs::new("", 96, "B").with_workspaces("10"));
         assert_eq!(rect_of(&other, "notifications.name").right(), 1190);
         // the room counts against the width: what fits at 884 does not with 96 px less
@@ -5271,7 +5300,11 @@ mod tests {
         let mut many = five();
         many.push(ws(17, "17:writing a long name", "A", false, false, true));
         many.push(ws(-1, "notes", "B", false, false, false));
-        let prefs = [ten(), Prefs::new("clock lan", 120, "").with_workspaces("10"), Prefs::new("out", 0, "A").with_workspaces("10")];
+        let prefs = [
+            ten(),
+            Prefs::new("clock lan", 120, "").with_workspaces("10"),
+            Prefs::new("out", 0, "A").with_workspaces("10"),
+        ];
         for width in 0..=2400 {
             for (line, status) in [(SHEET, Status::Ok), (odd, Status::Ok), (SHEET, Status::Loading), ("[]", Status::Error)] {
                 for p in &prefs {

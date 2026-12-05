@@ -23,15 +23,16 @@ thing takes, what is drawn while a number flows or before the shell answers, how
 unit tests', which hand the clock in (component/bar/src/bar.rs). The five gates of the bar's review, each check
 named by its gate:
 
-1 identity       the logo is the asset's own pixels at 24 px, one ink, the dark ground's or the light one's; the
-                 workspaces are ten places of three cells in the glyph family's pair, stone, star and banner,
+1 identity       the menu is three bars in the text's color across 24 px, level with the plate's box; the
+                 workspaces are ten places here (BAR_WORKSPACES=10; five by default, and spark-shell bar workspaces
+                 sets the count) of three cells in the glyph family's pair, stone, star and banner,
                  star's one unbroken line; the plate, in its place, says where you are in two digits; a gauge
                  is the same pair; the signs are icons, the bar's own drawings; a family, a palette, a preview and a theme are drawn
                  by the same process
 2 behavior       by the pointer and by the keys, through the real status loop and the stand-in sound tool: the
                  sign mutes, a click on the gauge sets the level where it was, the wheel and Up and Down step
                  it, Home and End set its ends, Left and Right move past it; a change that fails comes back; a
-                 place shows its workspace; the number and the other modules open their section, the logo
+                 place shows its workspace; the number and the other modules open their section, the menu
                  home; pin, unpin, hide and show; a button on a window, or the pointer's travel, gives the keys back
 3 states         muted, off, the wire down, a microphone that records, a reminder and a window that ask, no
                  sound device, the status shell killed while its jobs hold its pipe and back with none of them
@@ -97,7 +98,7 @@ from desk import Pointer, fenced  # noqa: E402  the repo's virtual pointer: moti
 
 W, H = 1920, 1080
 OUT = "HEADLESS-1"
-BAR, TEXT, MARK, CELL = 36, 16, 24, 10       # the spec's sizes at 12 points: the bar, its text, the logo, a cell
+BAR, TEXT, MARK, CELL = 36, 16, 24, 10       # the spec's sizes at 12 points: the bar, its text, the menu's width, a cell
 OVERFLOW = "kb wifi mic out bat"             # the config's order here, not the default one; lan and bt are not named
 MODULES = "pad due media lan bt wifi out mic light kb bat cpu memory temp disk clock notifications".split()   # the shipped order, a group's modules together (src/arrange.sh)
 GROUPS = dict(pad="now", due="now", media="now", lan="network", bt="network", wifi="network", out="sound", mic="sound",
@@ -107,11 +108,11 @@ SLOTS = ("BAR_FG", "BAR_ACCENT", "BAR_MUTED", "BAR_GROUND", "BAR_LIT", "BAR_ATTE
 RESTS = "idle"                               # the rest name spark-shell hands the bar (BAR_REST): the idle screen's workspaces
 FACT = {"name", "group", "sign", "icon", "text", "cells", "bold", "state", "set", "pinned", "gauge", "label", "toggle"}   # a module's fields; level where it has one
 ICONS = set(re.findall(r'^    "([a-z-]+)",$', (REPO / "component" / "bar" / "src" / "icons.rs").read_text(), re.M))   # the drawings the bar has, by name
-KINDS = ("mark", "workspace", "level", "open", "toggle")
+KINDS = ("menu", "workspace", "level", "open", "toggle")
 STATES = ("ok", "muted", "off", "missing", "wrong", "asks", "records")
 FLAGS = {"focused", "hover", "selected", "visible", "urgent", "empty"}
 FAMILIES = (("stone", "\u25b0", "\u25b1"), ("star", "\u2501", "\u2500"), ("banner", "\u25ae", "\u25af"))   # each family's gauge pair, full and light
-REST = (["mark"] + ["workspace:%d" % n for n in range(1, 11)]
+REST = (["menu"] + ["workspace:%d" % n for n in range(1, 11)]
         + ["lan.name", "bt.name", "wifi.name", "out.name", "out.gauge", "out.pct", "mic.name", "kb.name", "kb.text", "bat.name", "bat.text", "clock.text", "notifications.name"])
 # the proof's own palettes, a dark ground and a light one: BG, FG, ACCENT, MUTED and the sixteen slots. The tones the
 # bar draws in (the text, the muted, the accent, slot 1 the red, slot 3 the attention) are hues apart on each
@@ -441,81 +442,12 @@ def inside(points, rects):
     return [(x, y) for x, y in points if not any(r[0] <= x < r[0] + r[2] and r[1] <= y < r[1] + r[3] for r in rects)]
 
 
-def read_png(path):
-    """An 8-bit RGBA PNG as (width, height, rows): the logo's files."""
-    data = Path(path).read_bytes()
-    i, idat, head = 8, b"", None
-    while i < len(data):
-        n, kind = struct.unpack(">I4s", data[i:i + 8])
-        body = data[i + 8:i + 8 + n]
-        if kind == b"IHDR":
-            head = struct.unpack(">IIBBBBB", body)
-        elif kind == b"IDAT":
-            idat += body
-        i += 12 + n
-    w, h, depth, color, _, _, lace = head
-    if (depth, color, lace) != (8, 6, 0):
-        raise ValueError("%s is not an 8-bit RGBA PNG" % path)
-    raw, stride, rows, prev = zlib.decompress(idat), w * 4, [], bytearray(w * 4)
-    for y in range(h):
-        f = raw[y * (stride + 1)]
-        line = bytearray(raw[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
-        for x in range(stride):
-            a = line[x - 4] if x >= 4 else 0
-            b = prev[x]
-            c = prev[x - 4] if x >= 4 else 0
-            if f == 1:
-                line[x] = (line[x] + a) & 255
-            elif f == 2:
-                line[x] = (line[x] + b) & 255
-            elif f == 3:
-                line[x] = (line[x] + (a + b) // 2) & 255
-            elif f == 4:
-                p = a + b - c
-                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
-                line[x] = (line[x] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
-        rows.append(line)
-        prev = line
-    return w, h, rows
-
-
 def write_png(path, side, color):
     """A square RGB PNG whose pixel at (x, y) is color(x, y)."""
     def chunk(kind, body):
         return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
     raw = b"".join(b"\0" + b"".join(bytes(color(x, y)) for x in range(side)) for y in range(side))
     Path(path).write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", side, side, 8, 2, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b""))
-
-
-def drawn(asset, size, box, center, ground):
-    """A picture scaled to size by size, centered at `center` in a box (w, h), over a ground: rows of colors."""
-    aw, ah, rows = asset
-    out = [[ground] * box[0] for _ in range(box[1])]
-    x0, y0, k = center[0] - size / 2.0, center[1] - size / 2.0, aw / float(size)
-    for yy in range(box[1]):
-        for xx in range(box[0]):
-            u, v = (xx + 0.5 - x0) * k - 0.5, (yy + 0.5 - y0) * k - 0.5
-            if u <= -1 or v <= -1 or u >= aw or v >= ah:
-                continue
-            ui, vi = int(u // 1), int(v // 1)
-            fu, fv = u - ui, v - vi
-            acc = [0.0, 0.0, 0.0, 0.0]
-            for dy, wy in ((0, 1 - fv), (1, fv)):
-                for dx, wx in ((0, 1 - fu), (1, fu)):
-                    sx, sy = ui + dx, vi + dy
-                    if 0 <= sx < aw and 0 <= sy < ah:
-                        r, g, b, a = rows[sy][sx * 4:sx * 4 + 4]
-                        part = wx * wy * a / 255.0
-                        acc = [acc[0] + r * part, acc[1] + g * part, acc[2] + b * part, acc[3] + part]
-            cover = min(acc[3], 1.0)
-            out[yy][xx] = tuple(int(acc[i] + ground[i] * (1 - cover) + 0.5) for i in range(3))
-    return out
-
-
-def apart(img, picture):
-    """The mean difference of a piece of the screen and a picture, a channel, 0 to 255."""
-    total = sum(abs(p - q) for y in range(img.h) for x in range(img.w) for p, q in zip(img.px(x, y), picture[y][x]))
-    return total / float(img.w * img.h * 3)
 
 
 def glyphs(text):
@@ -566,7 +498,7 @@ def plan(line, levels, width, run_end, overflow, cell):
     def fits():
         return cells() == 0 or run_end + (4 + cells()) * cell <= width - cell
     for m in line:
-        if m.get("name") in ("look", "logo"):
+        if m.get("name") in ("look", "menu"):
             continue
         level = levels.get(m["name"], m.get("level"))
         p = {"m": m, "sign": 2 if m.get("icon") in ICONS else len(glyphs(m.get("sign", ""))), "level": level or 0}
@@ -706,8 +638,8 @@ class State:
         return [t for t in self.targets(output) if t.kind == "workspace"]
 
     def parts(self, output=OUT):
-        """The status's targets: all but the logo and the workspaces."""
-        return [t for t in self.targets(output) if t.kind not in ("mark", "workspace")]
+        """The status's targets: all but the menu and the workspaces."""
+        return [t for t in self.targets(output) if t.kind not in ("menu", "workspace")]
 
     def plate(self, output=OUT):
         return next((t for t in self.targets(output) if "visible" in t.flags), None)
@@ -860,7 +792,7 @@ class Desk:
         # 12 points is the spec's size; ALPHA 1 so the bar's ground is the palette's own color on the screen; two layouts,
         # so the keyboard's module is on the line
         face = self.face = os.environ.get("BAR_PROOF_FONT", "").strip()
-        self.config_text = ("DESKTOP=sway\nALPHA=1\nBAR_TEXT=12\nWALLPAPER=none\nPOINTER=proof-blank 24\nBAR_OVERFLOW=%s\nKEYBOARD=us de\n" % OVERFLOW
+        self.config_text = ("DESKTOP=sway\nALPHA=1\nBAR_TEXT=12\nBAR_WORKSPACES=10\nWALLPAPER=none\nPOINTER=proof-blank 24\nBAR_OVERFLOW=%s\nKEYBOARD=us de\n" % OVERFLOW
                             + ("FONT=%s:size=12\n" % face if face else ""))
         self.configure()
         # the home asks fontconfig for subpixel rendering, with Ubuntu's three settings (slight hinting, rgb, the default
@@ -1436,30 +1368,26 @@ class Desk:
         return self.told(self.at_rest, "the bar at rest: the whole line, out at 40 and the mic at 50, workspace 1 shown, no key and no pointer on it", seconds)
 
 
-def mark_reads(d, x, y, side):
-    """How the screen reads at the logo's square (its left, its top, its side), against the asset drawn there at
-    five sizes, against the other ground's asset, and against no logo at all; and whether it is one ink."""
-    ground = d.ground
-    own, other = ("favicon", "favicon-light") if dark(ground) else ("favicon-light", "favicon")
-    asset = read_png(REPO / "asset" / (own + "-26.png"))   # the PNG at or above 24 px: bar::mark_file
-    img = d.grab(x - 2, y - 2, side + 4, side + 4)
-    box, center = (side + 4, side + 4), ((side + 4) / 2.0, (side + 4) / 2.0)
-    fits = {size: round(apart(img, drawn(asset, size, box, center, ground)), 2) for size in (side - 4, side - 2, side, side + 2, side + 4)}
-    ink = collections.Counter(tuple(row[i:i + 3]) for row in asset[2] for i in range(0, len(row), 4) if row[i + 3] == 255).most_common(1)[0][0]
-    return {"file": own + "-26.png", "fits": fits, "best": min(fits, key=fits.get), "ink": "%02x%02x%02x" % ink, "one": img.reach(ground, ink),
-            "other": round(apart(img, drawn(read_png(REPO / "asset" / (other + "-26.png")), side, box, center, ground)), 2),
-            "blank": round(apart(img, [[ground] * box[0] for _ in range(box[1])]), 2)}
+def menu_reads(d, x, top, ground, ink):
+    """How the screen reads at the menu (its left, the bar's top), a row at a time down the plate's box: three bars of
+    the bar's ninth in the text's color across its width, the top one on the box's top row, the last on its last, the
+    middle one centered, and the ground between them. Whether it is so, and the colors of each row."""
+    inset = BAR // 9
+    h = BAR - 2 * inset
+    img = d.grab(x, top + inset, MARK, h)
+    bars = {y for b in (0, (h - inset) // 2, h - inset) for y in range(b, b + inset)}
+    rows = [img.part(0, y, MARK, 1).colors() for y in range(h)]
+    good = all(all(far(c, ink if y in bars else ground) <= 12 for c in row) for y, row in enumerate(rows))
+    return good, [sorted(r)[:2] for r in rows]
 
 
-def mark_is(r, side):
-    return r["best"] == side and r["fits"][side] <= 2.5 and r["fits"][side] * 3 <= min(r["other"], r["blank"]) and r["one"][0] and r["one"][1] >= 0.9
+def menu_seen(d, x, top, there=True, ground=None, ink=None):
+    """Whether the menu stands at x on the bar whose top is at top (or, with there False, does not), and how it read."""
+    ground, ink = ground or d.ground, ink or d.tones["text"]
 
-
-def mark_seen(d, x, y, there=True):
-    """Whether the logo stands in the square at x, y (or, with there False, does not), and how it read."""
     def read():
-        r = mark_reads(d, x, y, MARK)
-        return mark_is(r, MARK) == there, r
+        good, rows = menu_reads(d, x, top, ground, ink)
+        return good == there, rows
     return seen(read)
 
 
@@ -1586,7 +1514,7 @@ def lifecycle(d):
        "sway's template has one line that starts the bar, exec_always spark-shell bar start, binds Super+%s to spark-shell bar keys, and has the resize mode on Super+r: the proof's sway reads them from it" % d.keys_key,
        (d.own, d.keys_line, d.mode_lines[-1:]))
     s = d.until(lambda s: s.status == "ok" and s.find("out.gauge") and s.find("clock.text"), "the bar's first line", 30)
-    d.cell, d.high = s.find("mark").x, s.bar().height
+    d.cell, d.high = s.find("menu").x, s.bar().height
     pid = d.bar_pid()
     ok(pid and cmdline(pid)[:1] == [str(d.binary)] and s.text.startswith("bar\t1\nstatus\tok\n") and "\noutput\t%s\t%d\t" % (OUT, W) in s.text and not s.odd,
        "sway's exec line started spark-bar, the build SPARK_SHELL_BAR names; it holds its lock and writes its state file", (pid, cmdline(pid or 0), s.text[:80], s.odd))
@@ -1596,7 +1524,7 @@ def lifecycle(d):
     env, pal = d.bar_env(), d.pal
     want = {"SPARK_SHELL": d.shell_path, "BAR_POSITION": "top", "BAR_FG": pal["FG"], "BAR_ACCENT": pal["ACCENT"], "BAR_MUTED": pal["MUTED"], "BAR_GROUND": pal["BG"],
             "BAR_ATTENTION": pal["ANSI"][3], "BAR_ALERT": pal["ANSI"][1], "BAR_INK": pal["BG"], "BAR_ALPHA": "1", "BAR_GAUGE_FULL": FAMILIES[0][1], "BAR_GAUGE_LIGHT": FAMILIES[0][2],
-            "BAR_MOTION": "yes", "BAR_OVERFLOW": OVERFLOW, "BAR_REST": RESTS, "BAR_TRAY_WIDTH": "0", "BAR_LOCK": str(d.lock), "BAR_STATE": str(d.state_file)}
+            "BAR_MOTION": "yes", "BAR_OVERFLOW": OVERFLOW, "BAR_REST": RESTS, "BAR_TRAY_WIDTH": "0", "BAR_WORKSPACES": "10", "BAR_LOCK": str(d.lock), "BAR_STATE": str(d.state_file)}
     ok(all(env.get(k) == v for k, v in want.items()) and env.get("BAR_FONT", "").endswith(" 12") and (not d.face or env.get("BAR_FONT") == d.face + " 12")
        and re.fullmatch("[0-9a-f]{6}", env.get("BAR_LIT", "")) and "BAR_PINS" not in env and "BAR_HIDE" not in env,
        "spark-shell starts it with the look of its first line: the proof's own palette, its muted and its red as they are, the ground as the ink, for it reads on this accent, stone's gauge pair, motion, 12 point text; the config's overflow order, the rest name %s, its two files, and no pins: those are each line's to say" % RESTS,
@@ -1640,21 +1568,19 @@ def lifecycle(d):
 
 
 def identity(d):
-    enter("identity", "the logo, the workspaces in the three families, the plate, the gauge, real glyphs")
+    enter("identity", "the menu, the workspaces in the three families and their count, the plate, the gauge, real glyphs")
     s = d.rest()
     pid, cell, high, ground, tones = d.bar_pid(), d.cell, d.high, d.ground, d.tones
-    mark, gauge, one = s.find("mark"), s.find("out.gauge"), s.find("workspace:1")
-    good, r = mark_seen(d, mark.x, (high - mark.w) // 2)
-    ok(mark.w == MARK and good,
-       "the logo is the asset's own pixels (%s, the %s ground's) drawn at %d px: of five sizes that one fits, %.2f a channel off; the other ground's logo is %.2f off, no logo %.2f"
-       % (r["file"], d.pal["name"], MARK, r["fits"].get(MARK, -1), r["other"], r["blank"]), r)
-    ok(r["one"][0] and r["one"][1] >= 0.9 and rgb(r["ink"]) not in tones.values(),
-       "it is drawn as the file is, in the file's one ink (#%s) thinned by the ground and in no tone of the look" % r["ink"], r)
-    d.shot("identity-logo")
+    menu, gauge, one = s.find("menu"), s.find("out.gauge"), s.find("workspace:1")
+    good, rows = menu_seen(d, menu.x, 0)
+    ok(menu.w == MARK and menu.name == "home" and good,
+       "the menu, named home, is three bars in the text's color (#%s) across its %d px, %d rows each: the top one on the plate's box's top row, the last on its last, the middle one centered, the ground between"
+       % (d.pal["FG"], MARK, BAR // 9), rows)
+    d.shot("identity-menu")
     spaces = s.spaces()
     ok([t.id for t in spaces] == ["workspace:%d" % n for n in range(1, 11)] and [t.w for t in spaces] == [3 * cell] * 10
        and [t.id for t in spaces if "empty" not in t.flags] == ["workspace:1", "workspace:2"],
-       "the workspaces are ten places, always: the two that exist and eight with none, three cells each, the one this screen shows too", s.brief())
+       "the workspaces are ten places, always, at BAR_WORKSPACES=10: the two that exist and eight with none, three cells each, the one this screen shows too", s.brief())
     refs, last = {}, None
     for name, full_glyph, light_glyph in FAMILIES:
         if name != "stone":
@@ -1724,6 +1650,20 @@ def identity(d):
     d.shot("identity-plate-10")
     d.sway("workspace", "number", "1")
     d.until(lambda s: "visible" in s.find("workspace:1").flags and "empty" in s.find("workspace:10").flags, "workspace 1 shown again, and no workspace 10")
+    # the count is the owner's, five by default: the verb keeps it in the config and starts the bar again with it
+    said = d.shell("bar", "workspaces", "5")
+    five = ["workspace:%d" % n for n in range(1, 6)]
+    s5 = d.until(lambda s: d.bar_pid() not in (None, pid) and [t.id for t in s.spaces()] == five, "five places after spark-shell bar workspaces 5", 30)
+    ok(said.returncode == 0 and said.said == "bar workspaces 5" and d.conf("BAR_WORKSPACES") == "5" and d.bar_env().get("BAR_WORKSPACES") == "5"
+       and [t.rect for t in s5.spaces()] == [t.rect for t in spaces[:5]],
+       "spark-shell bar workspaces 5: BAR_WORKSPACES=5 in the config, the bar started again with it, and the run is five places where the first five stood", (said.said, s5.brief()))
+    d.sway("workspace", "number", "7")
+    s7 = d.until(lambda s: [t.id for t in s.spaces()] == five + ["workspace:7"] and "visible" in s.find("workspace:7").flags, "workspace 7 past the five")
+    ok(s7.find("workspace:7").x == spaces[5].x, "a workspace past the five has a place while it is there, right after them", s7.brief())
+    d.sway("workspace", "number", "1")
+    said = d.shell("bar", "workspaces", "10")
+    d.until(lambda s: [t.id for t in s.spaces()] == ["workspace:%d" % n for n in range(1, 11)], "ten places again after spark-shell bar workspaces 10", 30)
+    ok(said.returncode == 0 and d.conf("BAR_WORKSPACES") == "10", "spark-shell bar workspaces 10 puts the ten back", said.said)
 
 
 def behavior(d):
@@ -1732,7 +1672,7 @@ def behavior(d):
     pid, cell, ground = d.bar_pid(), d.cell, d.ground
     sign, gauge, mic = s.find("out.name"), s.find("out.gauge"), s.find("mic.name")
     base = s.rects()
-    want = {"mark": "mark", "workspace:1": "workspace", "workspace:7": "workspace", "lan.name": "open", "bt.name": "open", "wifi.name": "open", "out.name": "toggle", "out.gauge": "level",
+    want = {"menu": "menu", "workspace:1": "workspace", "workspace:7": "workspace", "lan.name": "open", "bt.name": "open", "wifi.name": "open", "out.name": "toggle", "out.gauge": "level",
             "out.pct": "open", "mic.name": "open", "kb.name": "toggle", "kb.text": "toggle", "bat.text": "open", "clock.text": "open", "notifications.name": "open"}
     kinds = {t.id: t.kind for t in s.targets()}
     ok(all(kinds.get(k) == v for k, v in want.items()),
@@ -1830,14 +1770,14 @@ def behavior(d):
     dialog = "--config %s/.config/foot/dialog.ini --app-id spark-dialog -e %s dialog" % (d.home, d.shell_path)
     changes, got = len(d.log()), []
     doors = (("out.pct", "out"), ("mic.name", "mic"), ("lan.name", "lan"), ("bt.name", "bt"), ("wifi.name", "wifi"), ("bat.text", "bat"), ("clock.text", "clock"),
-             ("notifications.name", "notifications"), ("mark", ""))
+             ("notifications.name", "notifications"), ("menu", ""))
     for ident, section in doors:
         n = len(d.opened())
         d.click(s.find(ident).mid)
         got.append((ident, (settle(lambda: d.opened()[n:], 8) or ["nothing opened"])[-1], dialog + (" " + section if section else "")))
     d.away()
     ok(all(found == wanted for _, found, wanted in got) and len(d.opened()) == len(doors) and len(d.log()) == changes,
-       "pointer: out's number opens the dialog's out section, the mic's sign mic, and the wire, bluetooth, wifi, the battery, the time and the notifications each their own; the logo opens home, with no section; no sound is changed",
+       "pointer: out's number opens the dialog's out section, the mic's sign mic, and the wire, bluetooth, wifi, the battery, the time and the notifications each their own; the menu opens home, with no section; no sound is changed",
        [g for g in got if g[1] != g[2]] or (d.opened(), d.log()[changes:]))
     # the keyboard's layout, switched in place. The shell switches a layout only where every keyboard under an identifier has
     # one, for a sway asked to switch a keyboard with no keymap ends; the proof's lasting keyboard has none, and all
@@ -1947,7 +1887,7 @@ def behavior(d):
     # the same move by the keys: Ctrl+Right steps the module the keys are on, and from its group's end the group
     # passes the next one; the keys stay on it. F9 there is the right button: home's bar section
     d.keys_on()
-    d.until(lambda s: s.focused() == "mark", "Super+%s to put the keys on the bar" % d.keys_key)
+    d.until(lambda s: s.focused() == "menu", "Super+%s to put the keys on the bar" % d.keys_key)
     d.focus("kb.name")
     d.chord("ctrl", "Right")
     stepped = d.until(lambda s: s.find("kb.name").x > s.find("out.name").x and d.conf("BAR_ORDER") == "pad due media lan bt wifi mic out light kb bat cpu memory temp disk",
@@ -1973,14 +1913,14 @@ def behavior(d):
 
     # the keys
     d.keys_on()
-    s = d.until(lambda s: s.focused() == "mark", "Super+%s to put the keys on the bar" % d.keys_key)
-    good, saw = seen(lambda: line_reads(d, d.strip(), s.find("mark"), s.plate()))
-    ok(good, "keys: Super+%s, sway's binding of spark-shell bar keys, picks the logo: a 2 px line in the accent at the plate's foot under it" % d.keys_key, saw)
+    s = d.until(lambda s: s.focused() == "menu", "Super+%s to put the keys on the bar" % d.keys_key)
+    good, saw = seen(lambda: line_reads(d, d.strip(), s.find("menu"), s.plate()))
+    ok(good, "keys: Super+%s, sway's binding of spark-shell bar keys, picks the menu: a 2 px line in the accent at the plate's foot under it" % d.keys_key, saw)
     d.shot("behavior-keys")
     d.key("Right")
     d.until(lambda s: s.focused() == "workspace:1", "Right to move the keys to the first place")
     d.key("Left")
-    d.until(lambda s: s.focused() == "mark", "Left to move them back to the logo")
+    d.until(lambda s: s.focused() == "menu", "Left to move them back to the menu")
     ok(True, "keys: Right and Left move along the bar")
     # the keyboards configured again while the bar has the keys, as a layout changed or a keyboard plugged in does: an
     # older sway takes the keyboard off the surface and gives it back, and each key here is a keyboard of its own
@@ -1988,7 +1928,7 @@ def behavior(d):
     d.key("Right")
     d.until(lambda s: s.focused() == "workspace:1", "Right to move the keys after the keyboards were configured again")
     d.key("Left")
-    d.until(lambda s: s.focused() == "mark", "Left to move them back")
+    d.until(lambda s: s.focused() == "menu", "Left to move them back")
     ok(True, "keys: the keyboards configured again while the bar has them: the bar keeps the keys")
     d.focus("out.name")
     d.key("Return")
@@ -2032,7 +1972,7 @@ def behavior(d):
     s = d.until(lambda s: not s.focused(), "Enter on the number to give the keyboard back")
     ok((settle(lambda: d.opened()[n:], 8) or [""])[-1] == dialog + " out", "keys: Enter on the number opens the out section and gives the keyboard back: an opener", d.opened()[n:])
     said = d.shell("bar", "keys")
-    d.until(lambda s: s.focused() == "mark", "spark-shell bar keys to put the keys on the bar")
+    d.until(lambda s: s.focused() == "menu", "spark-shell bar keys to put the keys on the bar")
     d.focus("kb.text")
     n, asked = len(d.opened()), len(d.asked())
     # what the shell may ask of sway here: a switch for each identifier under which every keyboard has a layout,
@@ -2042,17 +1982,17 @@ def behavior(d):
     d.key("Return")
     d.key("Tab", shift=True)
     kept = d.until(lambda s: s.focused() == "kb.name", "the keys still on the bar after Enter on the keyboard's layout: Shift+Tab moves them to its sign", 5)
-    d.focus("mark")
+    d.focus("menu")
     d.key("Return")
-    d.until(lambda s: not s.focused(), "Enter on the logo to give the keyboard back")
+    d.until(lambda s: not s.focused(), "Enter on the menu to give the keyboard back")
     home = settle(lambda: d.opened()[n:], 8) or []
     ok(kept and home == [dialog] and d.asked()[asked:] == switch and not [a for a in d.asked() if "type:" in a],
        "keys: Enter on the keyboard's layout, a toggle, keeps the keys on the bar and opens nothing; the shell asks sway to switch only where every keyboard under an identifier has a layout (%d here), never every keyboard at once" % len(switch),
        (home, d.asked(), seat))
     ok(said.said == "the bar has the keys: the arrows move, Enter acts, Esc leaves" and home[-1:] == [dialog],
-       "keys: spark-shell bar keys says so, and Enter on the logo opens home", (said.said, home))
+       "keys: spark-shell bar keys says so, and Enter on the menu opens home", (said.said, home))
     d.keys_on()
-    d.until(lambda s: s.focused() == "mark", "Super+%s again" % d.keys_key)
+    d.until(lambda s: s.focused() == "menu", "Super+%s again" % d.keys_key)
     # the bar says the keys are on before the compositor gives it the keyboard: a key before that goes to a window
     for _ in range(4):
         d.key("Right")
@@ -2064,7 +2004,7 @@ def behavior(d):
     s = d.until(lambda s: "selected" in s.find("workspace:2").flags and not s.focused(), "Enter on the second place to show its workspace")
     ok(d.focused_space() == 2, "keys: Enter on a place shows its workspace and gives the keyboard back", d.focused_space())
     d.keys_on()
-    d.until(lambda s: s.focused() == "mark", "Super+%s once more" % d.keys_key)
+    d.until(lambda s: s.focused() == "menu", "Super+%s once more" % d.keys_key)
     n = len(d.opened())
     d.key("Escape")
     s = d.until(lambda s: not s.focused(), "Escape to give the keyboard back")
@@ -2075,7 +2015,7 @@ def behavior(d):
     win = d.node(d.windows[1].pid)["rect"]
     on_window = win["x"] <= x < win["x"] + win["width"] - 8 * cell and win["y"] <= y < win["y"] + win["height"]
     d.keys_on()
-    d.until(lambda s: s.focused() == "mark", "Super+%s, the pointer on a window" % d.keys_key)
+    d.until(lambda s: s.focused() == "menu", "Super+%s, the pointer on a window" % d.keys_key)
     n, changes = len(d.opened()), len(d.log())
     d.button(True)
     d.button(False)
@@ -2091,7 +2031,7 @@ def behavior(d):
        "pointer: while the bar has the keys a button pressed on a window gives the keyboard back, as Escape does, and does nothing else", (on_window, win, d.focused_space(), d.opened()[n:]))
     # and its travel: a cell keeps the keys, more than three cells gives them back
     d.keys_on()
-    d.until(lambda s: s.focused() == "mark", "Super+%s again, the pointer on a window" % d.keys_key)
+    d.until(lambda s: s.focused() == "menu", "Super+%s again, the pointer on a window" % d.keys_key)
     d.move(x + cell, y)
     d.key("Right")
     kept = d.until(lambda s: s.focused() == "workspace:1", "Right to move the keys, after the pointer moved a cell", 5)
@@ -2100,10 +2040,10 @@ def behavior(d):
     ok(kept and d.focused_space() == 2, "pointer: the pointer moved a cell off the bar, the keys stay, and Right still moves them; moved %d px more, past three cells, it gives the keyboard back" % (6 * cell), s.brief())
     # a click on the bar itself still reaches the bar, and a toggle keeps the keys
     d.keys_on()
-    d.until(lambda s: s.focused() == "mark", "Super+%s once again" % d.keys_key)
+    d.until(lambda s: s.focused() == "menu", "Super+%s once again" % d.keys_key)
     d.click(sign.mid)
     s = d.until(lambda s: s.named("out.name") == "output muted", "a click on out's sign, the bar having the keys")
-    ok(d.muted("out") and s.focused() == "mark", "pointer: while the bar has the keys a click on the bar still reaches it: out's sign mutes, and the keys stay where they were", (d.muted("out"), s.focused()))
+    ok(d.muted("out") and s.focused() == "menu", "pointer: while the bar has the keys a click on the bar still reaches it: out's sign mutes, and the keys stay where they were", (d.muted("out"), s.focused()))
     d.click(sign.mid)
     d.until(lambda s: s.named("out.name") == "output 10%", "out unmuted")
     d.key("Escape")
@@ -2115,7 +2055,7 @@ def states(d):
     enter("states", "muted, off, down, recording, asking, no device, the status gone, a crash, a stop, loading, a binding mode")
     s = d.rest()
     base, high, cell, ground, tones = s.rects(), d.high, d.cell, d.ground, d.tones
-    frame = collections.OrderedDict((k, v) for k, v in base.items() if k == "mark" or k.startswith("workspace:"))
+    frame = collections.OrderedDict((k, v) for k, v in base.items() if k == "menu" or k.startswith("workspace:"))
     run_end = frame["workspace:10"][0] + frame["workspace:10"][2]
     gauge, pct, plate = s.find("out.gauge"), s.find("out.pct"), s.plate()
     box = (plate.x, high // 9, plate.w, high - 2 * (high // 9))
@@ -2157,7 +2097,7 @@ def states(d):
        "the state file: out muted with its level and no number, the wire and the low battery wrong, bluetooth, wifi and the pad off, the mic records, the notifications counted; each says so in words, and no target that was there has moved",
        (words, hard.brief(), stays(base, hard.rects())))
     d.line()   # its signs, the hollow ones too, for the fonts to be asked for
-    x0 = 2 * cell + MARK   # past the logo, whose ink is the file's own
+    x0 = 2 * cell + MARK   # past the menu, read on its own
 
     def hard_look():
         strip = d.strip()
@@ -2257,7 +2197,7 @@ def states(d):
         return seen(read)
     good, saw = notice()
     ok(s.rects() == frame and d.bar_pid() == bar and good,
-       "the status shell killed while its jobs hold the pipe: the bar hears its end, the state file says error, the frame stays, the logo and the ten places where they were, and a dim sign stands where the status ended, one cell from the edge",
+       "the status shell killed while its jobs hold the pipe: the bar hears its end, the state file says error, the frame stays, the menu and the ten places where they were, and a dim sign stands where the status ended, one cell from the edge",
        (s.brief(), d.bar_pid(), bar, saw))
     d.shot("states-status-ended")
     s = d.until(lambda s: s.status == "ok" and s.find("clock.text"), "the status started again", 15)
@@ -2303,10 +2243,10 @@ def states(d):
     d.move(W // 4, H // 2)
     d.flag("slow", True)
     started = d.shell("bar", "start")
-    s = d.until(lambda s: s.status == "loading" and s.find("mark") and s.find("workspace:10"), "the bar up before its first line", 10)
+    s = d.until(lambda s: s.status == "loading" and s.find("menu") and s.find("workspace:10"), "the bar up before its first line", 10)
     good, saw = notice()
     ok(started.returncode == 0 and s.rects() == frame and not s.levels and good,
-       "loading: spark-shell bar start, and before the first line the frame is there, the logo and the ten places where they stay, and three dim dots where the status will end; nothing else", (started.said, s.brief(), saw))
+       "loading: spark-shell bar start, and before the first line the frame is there, the menu and the ten places where they stay, and three dim dots where the status will end; nothing else", (started.said, s.brief(), saw))
     d.shot("states-loading")
     # a binding mode before the first line: its name ends four cells before the dots
     d.sway("mode", "resize")
@@ -2345,7 +2285,7 @@ def states(d):
     ok(good and under and not stays(base, on_it.rects()) and d.bar_pid() == pid,
        "a workspace named %s is not the rest one: the bar stays, its plate on that workspace's place, and the windows' area begins under it" % near_, (saw, area(near_), on_it.brief()))
     d.shell("bar", "keys")
-    d.until(lambda s: s.focused() == "mark", "the keys on the bar")
+    d.until(lambda s: s.focused() == "menu", "the keys on the bar")
     d.sway("workspace", RESTS)
     gone = d.until(lambda s: s.resting == [OUT] and not s.outputs, "the screen at rest in the state file")
     whole = settle(lambda: area(RESTS) == (0, 0, W, H), 5)
@@ -2379,7 +2319,7 @@ def states(d):
 
 
 def tones_at_rest(d, s):
-    """The bar at rest, as the screen has it: every pixel past the logo lies between the ground and the text's
+    """The bar at rest, as the screen has it: every pixel past the menu lies between the ground and the text's
     color or the dim one, or, in the plate's box, the accent; and the text itself reads as the palette has it."""
     cell, high, ground, tones = d.cell, d.high, d.ground, d.tones
     plate, x0 = s.plate(), 2 * cell + MARK
@@ -2396,7 +2336,7 @@ def tones_at_rest(d, s):
         return (not accent and not only["alert"] and not only["attention"] and not stray and only["text"] and only["dim"] and only["accent"]
                 and clock[0] and clock[1] >= 0.97 and dim[0] and dim[1] >= 0.5), saw
     good, saw = seen(read)
-    ok(good, "the %s palette on the screen, the bar at rest: every pixel past the logo is the text's color, the dim one or, on the plate alone, the accent, each thinned by the ground; no red, no attention color, no other color"
+    ok(good, "the %s palette on the screen, the bar at rest: every pixel past the menu is the text's color, the dim one or, on the plate alone, the accent, each thinned by the ground; no red, no attention color, no other color"
        % d.pal["name"], saw)
     ratio = contrast(tones["text"], ground)
     ok(saw["the time"][0] and saw["the time"][1] >= 0.97 and ratio >= 4.5, "on the screen the time's strongest ink is the text's color itself, #%02x%02x%02x on #%02x%02x%02x: %.1f to 1" % (tones["text"] + ground + (ratio,)), saw)
@@ -2424,7 +2364,7 @@ def accessibility(d):
     enter("accessibility", "the tones, contrast, the pointer's chip, the keys' line and order, names, no motion")
     s = d.rest()
     cell, high, ground, tones = d.cell, d.high, d.ground, d.tones
-    inset, half, plate, mark = high // 9, cell // 2, s.plate(), s.find("mark")
+    inset, half, plate, mark = high // 9, cell // 2, s.plate(), s.find("menu")
     contrasts(d)
     tones_at_rest(d, s)
     rest_strip = d.strip()
@@ -2462,37 +2402,37 @@ def accessibility(d):
        (off, sizes))
     d.shot("accessibility-chip")
     d.over(plate)
-    left = s.parts()[0].x   # the logo and the run: the status has the time, which changes by itself
+    left = s.parts()[0].x   # the menu and the run: the status has the time, which changes by itself
     good, saw = seen(lambda: (lambda strip: (strip.part(0, 0, left, high).data == rest_strip.part(0, 0, left, high).data and strip.runs(inset, ground) == [plate_run], strip.runs(inset, ground)))(d.strip()))
-    ok(good, "the plate does not change under the pointer: the logo and the run are the pixels they are at rest, and nothing is lit", saw)
+    ok(good, "the plate does not change under the pointer: the menu and the run are the pixels they are at rest, and nothing is lit", saw)
     d.over(mark)
-    good, saw = seen(lambda: (lambda strip: (strip.box(mark.x - 1, inset, lit) == (mark.x - half, inset, mark.w + 2 * half, high - 2 * inset), strip.box(mark.x - 1, inset, lit)))(d.strip()))
-    ok(good, "the logo, a picture, stands on a chip of the lit tone too, its square and half a cell at each side", saw)
+    good, saw = seen(lambda: (lambda strip: (strip.box(mark.x - 1, 2 * inset + 1, lit) == (mark.x - half, inset, mark.w + 2 * half, high - 2 * inset), strip.box(mark.x - 1, 2 * inset + 1, lit)))(d.strip()))
+    ok(good, "the menu stands on a chip of the lit tone too, its width and half a cell at each side", saw)
     d.away()
     # the keys' order, and their line
     d.shell("bar", "keys")
-    s = d.until(lambda s: s.focused() == "mark", "the keys on the bar")
+    s = d.until(lambda s: s.focused() == "menu", "the keys on the bar")
     order, visual, went, lines = s.ids(), [t.id for t in sorted(s.targets(), key=lambda t: t.x)], [], {}
     for _ in order:
         was = s.focused()
         d.key("Tab")
         s = d.until(lambda s: s.focused() not in (None, was), "Tab to move the keys on from %s" % was, 5)
         went.append(s.focused())
-        if s.focused() in ("workspace:1", "workspace:2", "out.name", "out.gauge", "clock.text", "mark"):
+        if s.focused() in ("workspace:1", "workspace:2", "out.name", "out.gauge", "clock.text", "menu"):
             lines[s.focused()] = seen(lambda t=s.find(s.focused()): line_reads(d, d.strip(), t, plate), 3)
         if s.focused() == "out.gauge":
             d.shot("accessibility-keys")
     ok(order == visual and went == visual[1:] + visual[:1] and len(set(went)) == len(visual),
-       "the keys: Tab goes through all %d targets, each once, left to right as they stand, and comes round to the logo" % len(visual), (went, visual))
+       "the keys: Tab goes through all %d targets, each once, left to right as they stand, and comes round to the menu" % len(visual), (went, visual))
     ok(len(lines) == 6 and all(good for good, _ in lines.values()),
-       "the keys' line: under the part that has the keys, 2 px of the accent in the last rows of the plate's box, the part's width and half a cell at each side, a place's own three cells; on the plate, 2 px of the ground's color across it, 2 px above its foot; read under the logo, a place, a sign, a gauge and the time, and on the plate",
+       "the keys' line: under the part that has the keys, 2 px of the accent in the last rows of the plate's box, the part's width and half a cell at each side, a place's own three cells; on the plate, 2 px of the ground's color across it, 2 px above its foot; read under the menu, a place, a sign, a gauge and the time, and on the plate",
        {k: v for k, v in lines.items() if not v[0]} or lines)
     only, _ = census(d.strip(), ground, tones)
     thick = max((cell + 2) // 5, 1)
     foot = inside(only["accent"], [(plate.x, inset, plate.w, high - 2 * inset), (mark.x - half, high - inset - thick, mark.w + 2 * half, thick)])
     ok(not foot, "with the keys on the bar the accent is the plate and the keys' line, and nowhere else", foot[:6])
     d.key("Tab", shift=True)
-    s = d.until(lambda s: s.focused() == visual[-1], "Shift+Tab to go back, from the logo round to the last target", 5)
+    s = d.until(lambda s: s.focused() == visual[-1], "Shift+Tab to go back, from the menu round to the last target", 5)
     d.key("Escape")
     d.until(lambda s: not s.focused(), "Escape to give the keyboard back")
     ok(True, "the keys: Shift+Tab goes back, round to the last one")
@@ -2547,11 +2487,11 @@ def geometry(d):
     base, strip_, env = s.rects(), s.bar(), d.bar_env()
     cell, high, ground, tones = d.cell, d.high, d.ground, d.tones
     inset = high // 9
-    mark, plate, spaces, parts = s.find("mark"), s.plate(), s.spaces(), s.parts()
+    mark, plate, spaces, parts = s.find("menu"), s.plate(), s.spaces(), s.parts()
     run_end = spaces[-1].x + spaces[-1].w
     ok((strip_.height, strip_.scale, strip_.edge, mark.rect, cell, inset) == (BAR, 1, "top", (CELL, 0, MARK, BAR), CELL, 4) and env.get("BAR_FONT", "").endswith(" 12")
        and round(TEXT * 2.25) == BAR and round(TEXT * 1.5) == MARK,
-       "the state file, at 16 px text (12 points): the bar is %d px high, a cell, the font's 0, is %d px, the logo %d px one cell from the edge" % (BAR, CELL, MARK),
+       "the state file, at 16 px text (12 points): the bar is %d px high, a cell, the font's 0, is %d px, the menu %d px wide one cell from the edge" % (BAR, CELL, MARK),
        (strip_.height, mark.rect, env.get("BAR_FONT"), cell))
     ok(spaces[0].x == mark.x + mark.w + cell == 44 and [t.rect for t in spaces] == [(44 + 30 * i, 0, 30, BAR) for i in range(10)] and plate.rect == (44, 0, 30, BAR) and run_end == 344
        and run_end - (mark.x + mark.w + cell) == 300,
@@ -2659,7 +2599,7 @@ def geometry(d):
         d.layout()
         now = settle(lambda: (lambda s: s and s.bar() and s.bar().width == width and s.bar().dropped == gone and s)(d.state()), 8) or d.state()
         orders.append(gone)
-        ok(width and now.bar().width == width and now.bar().dropped == gone and [(t.id, t.x, t.w) for t in now.parts()] == want and now.rects().get("mark") == base["mark"]
+        ok(width and now.bar().width == width and now.bar().dropped == gone and [(t.id, t.x, t.w) for t in now.parts()] == want and now.rects().get("menu") == base["menu"]
            and [t.rect for t in now.spaces()] == [t.rect for t in spaces] and (not want or min(x for _, x, _ in want) >= run_end + 4 * cell),
            "a bar %s px wide: %s (%s)" % (width, words, " ".join(gone)), (gone, now.brief()))
     ok(all(steps[i][1] and steps[i][1] > steps[i + 1][1] for i in range(3)) and orders[0] == ["wifi.pct", "out.pct", "mic.pct"] and orders[1] == orders[0] + ["wifi.gauge", "out.gauge", "mic.gauge"]
@@ -2711,10 +2651,10 @@ def geometry(d):
        and d.bar_pid() != pid,
        "spark-shell bar bottom: the bar is started again there, through sway; the state file says bottom, every target at the same place along it; the windows' area ends %d px over the screen's edge and a tiled window's rect with it, clear of the bar" % BAR,
        (said.said[-200:], s.bar().edge, moved(base, s.rects()), area, win))
-    low, saw = mark_seen(d, mark.x, H - BAR + (BAR - MARK) // 2)
-    up, _ = mark_seen(d, mark.x, (BAR - MARK) // 2, False)
+    low, saw = menu_seen(d, mark.x, H - BAR)
+    up, _ = menu_seen(d, mark.x, 0, False)
     good, box = seen(lambda: (lambda b: (b == (plate.x, inset, plate.w, high - 2 * inset), b))(plate_reads(d, d.strip((0, H - BAR)), plate)[0]))
-    ok(low and up and good, "on the screen the logo stands in the bottom %d rows, and no longer at the top; the plate is in its box there too" % BAR, (saw, box))
+    ok(low and up and good, "on the screen the menu stands in the bottom %d rows, and no longer at the top; the plate is in its box there too" % BAR, (saw, box))
     d.shot("geometry-bottom")
     good, saw = half()
     ok(good, "the bar at the bottom: the placed window stands at the left half of the area the bar leaves it, whole", saw)
@@ -2764,9 +2704,10 @@ def geometry(d):
     # held a second before it is let go, the accent looked for at the other edge all the while; and the bar's copy
     # under the pointer, its top as far above it as the press was into the bar (v0.151)
     held_at = H // 2 - 2 * high
-    copy_y = held_at - high // 2 + (BAR - MARK) // 2
+    copy_y = held_at - high // 2
+
     def held_in_its_half():
-        copied = mark_seen(d, mark.x, copy_y)
+        copied = menu_seen(d, mark.x, copy_y)
         d.shot("geometry-dragged-copy")
         return copied, seen(lambda: (not guide("bottom")[1], None), 1)[0]
     (copied, copy_saw), lit = drag(high // 2, held_at, held_in_its_half)
@@ -2781,9 +2722,9 @@ def geometry(d):
        "the bar pressed on its own ground, where no target is, dragged down and let go in the screen's upper half stays: the same process at the top, the config's BAR_POSITION as it was, and spark-shell was asked nothing",
        (pid, d.bar_pid(), s.bar().edge, was, d.conf("BAR_POSITION"), moving))
     ok(not lit, "held there for a second before it was let go, the pointer in the bar's own half of the screen, no line showed: none of the screen's last four rows had the accent in it")
-    gone, gone_saw = mark_seen(d, mark.x, copy_y, False)
+    gone, gone_saw = menu_seen(d, mark.x, copy_y, False)
     ok(copied and gone,
-       "while it was held there a copy of the bar followed the pointer, as a dragged pad does: the logo stood %d rows down, the copy's top as far over the pointer as the press was into the bar; let go, the copy is gone" % copy_y,
+       "while it was held there a copy of the bar followed the pointer, as a dragged pad does: its top stood %d rows down, the menu on it, the copy's top as far over the pointer as the press was into the bar; let go, the copy is gone" % copy_y,
        (copy_saw, gone_saw))
     d.away()
 
@@ -2800,19 +2741,19 @@ def geometry(d):
        "dragged the same way and held with the pointer in the screen's lower half, a line says where the bar would land: the screen's last three rows are the accent from side to side, and the row over them has none of it; "
        "the pointer back in the upper half, the button still down, the line goes; down again, it is back", lines)
     s = d.until(lambda s: s.bar().edge == "bottom" and s.status == "ok" and s.find("clock.text"), "the bar at the bottom, dragged there", 30)
-    low, saw = mark_seen(d, mark.x, H - BAR + (BAR - MARK) // 2)
+    low, saw = menu_seen(d, mark.x, H - BAR)
     lower = d.bar_pid()
     ok(d.conf("BAR_POSITION") == "bottom" and lower not in (None, pid) and d.bar_env().get("BAR_POSITION") == "bottom" and s.rects() == base and low,
-       "dragged the same way and let go in the screen's lower half, the bar stands at the bottom: its click named bar reached spark-shell, which keeps BAR_POSITION=bottom in the config and started the bar again there; the state file says bottom, and the logo is drawn in the bottom %d rows" % BAR,
+       "dragged the same way and let go in the screen's lower half, the bar stands at the bottom: its click named bar reached spark-shell, which keeps BAR_POSITION=bottom in the config and started the bar again there; the state file says bottom, and the menu is drawn in the bottom %d rows" % BAR,
        (d.conf("BAR_POSITION"), pid, lower, s.bar().edge, moved(base, s.rects()), saw))
     left = lined("bottom", False, 1), lined("top", False, 1)
     ok(all(left), "let go there, the line is gone: none of the screen's last four rows, the bar's now, has the accent in it, and none of the first four, where no bar is", left)
     d.shot("geometry-dragged")
     above = drag(H - high // 2, H // 4, lambda: lined("top"))
     s = d.until(lambda s: s.bar().edge == "top" and s.status == "ok" and s.find("clock.text"), "the bar at the top again, dragged there", 30)
-    up, saw = mark_seen(d, mark.x, (BAR - MARK) // 2)
+    up, saw = menu_seen(d, mark.x, 0)
     ok(d.conf("BAR_POSITION") == "top" and d.bar_pid() not in (None, lower) and s.rects() == base and up,
-       "and from the bottom, dragged up and let go in the upper half, it stands at the top again: BAR_POSITION=top, another process, the logo in the top rows", (d.conf("BAR_POSITION"), lower, d.bar_pid(), moved(base, s.rects()), saw))
+       "and from the bottom, dragged up and let go in the upper half, it stands at the top again: BAR_POSITION=top, another process, the menu in the top rows", (d.conf("BAR_POSITION"), lower, d.bar_pid(), moved(base, s.rects()), saw))
     left = lined("top", False, 1), lined("bottom", False, 1)
     ok(above and all(left), "while it was held there the line was at the top: the screen's first three rows the accent from side to side, the row under them with none of it; let go, no line is left at either edge", (above, left))
     d.away()
@@ -2827,7 +2768,7 @@ def geometry(d):
        and [t.id for t in s.spaces(other)] == [t.id for t in s.spaces()] == REST[1:11] and [t.id for t in s.parts(other)] == [t.id for t in s.parts()] == REST[11:]
        and s.rects() == base and here.id == "workspace:1" and here.flags == {"selected", "visible"} and there.id == "workspace:%d" % theirs and there.flags == {"visible"}
        and "empty" not in s.find(there.id).flags and [t.rect for t in s.spaces(other)] == [t.rect for t in s.spaces()] and [t.id for t in s.spaces(other) if "empty" not in t.flags] == [t.id for t in s.spaces() if "empty" not in t.flags],
-       "two screens (swaymsg create_output): a bar on each, %d px, the logo, the ten places in the same cells and the same status on both; each has its own plate, on the workspace it shows, and the other screen's workspace is a full place; the first screen's bar has not moved" % BAR,
+       "two screens (swaymsg create_output): a bar on each, %d px, the menu, the ten places in the same cells and the same status on both; each has its own plate, on the workspace it shows, and the other screen's workspace is a full place; the first screen's bar has not moved" % BAR,
        s.brief())
 
     def second():
@@ -2837,8 +2778,8 @@ def geometry(d):
         mine = plate_reads(d, d.strip(width=W), here)[0]
         return box == (there.x, inset, 3 * cell, high - 2 * inset) and lies and label_stands(cols, cell) and good and mine == (here.x, inset, 3 * cell, high - 2 * inset), (box, lies, off, mine)
     good, saw = seen(second)
-    logo, r = mark_seen(d, at_["x"] + mark.x, at_["y"] + (BAR - MARK) // 2)
-    ok(good and logo, "on the second screen the logo is drawn too, the same pixels, its plate stands on its own workspace, %d, and the run around it is the pair; the first screen's plate is where it was" % theirs, (saw, r))
+    logo, r = menu_seen(d, at_["x"] + mark.x, at_["y"])
+    ok(good and logo, "on the second screen the menu is drawn too, the same pixels, its plate stands on its own workspace, %d, and the run around it is the pair; the first screen's plate is where it was" % theirs, (saw, r))
     d.sway("mode", "resize")
     s = d.until(lambda s: s.mode == "resize", "the binding mode in the state file")
     letters = len(glyphs(s.mode))
@@ -2850,7 +2791,7 @@ def geometry(d):
     d.until(lambda s: not s.mode, "the default mode again")
     d.sway("focus", "output", other)
     d.shell("bar", "keys")
-    s = d.until(lambda s: s.focused(other) == "mark", "the keys on the second screen's bar")
+    s = d.until(lambda s: s.focused(other) == "menu", "the keys on the second screen's bar")
     sign = s.find("out.name", other)
     d.key("Escape")
     d.until(lambda s: not s.focused(other), "Escape to give the keyboard back")
@@ -2877,13 +2818,13 @@ def geometry(d):
     # the keys, the pointer travels on the second screen, and the keys stay
     d.sway("focus", "output", OUT)
     d.shell("bar", "keys")
-    d.until(lambda s: s.focused() == "mark", "the keys on the first screen's bar")
+    d.until(lambda s: s.focused() == "menu", "the keys on the first screen's bar")
     for step in (0, 7 * cell):
         d.move(at_["x"] + at_["width"] // 4 + step, at_["y"] + at_["height"] // 2)
     on = lambda ident: (lambda s: bool(s) and s.focused() == ident)(d.state())   # noqa: E731  the keys on that target now
     d.key("Right")
-    if not settle(lambda: on("workspace:1"), 3) and on("mark"):
-        d.key("Right")   # a key lost on the way, as focus() allows for: the keys are still on the bar, on the logo
+    if not settle(lambda: on("workspace:1"), 3) and on("menu"):
+        d.key("Right")   # a key lost on the way, as focus() allows for: the keys are still on the bar, on the menu
     held = d.until(lambda s: s.focused() == "workspace:1", "Right to move the keys, after the pointer travelled on the screen at rest", 5)
     d.key("Escape")
     d.until(lambda s: not s.focused(), "Escape to give the keyboard back")
@@ -3190,7 +3131,7 @@ def pad(d):
 
 def relook(d):
     """The look travels in the line: another palette while the bar runs, written as a theme's change writes it,
-    then previewed and applied through spark-shell; the logo and the tones again on the light ground."""
+    then previewed and applied through spark-shell; the menu and the tones again on the light ground."""
     enter("identity", "the look travels in the line: another palette, the bar running")
     s = d.rest()
     bar, high, clock = d.bar_pid(), d.high, s.find("clock.text")
@@ -3216,10 +3157,9 @@ def relook(d):
     ok(good and d.bar_pid() == bar and [look.get(k) for k in ("ground", "fg", "accent", "muted", "alert", "attention")] == [pal["BG"], pal["FG"], pal["ACCENT"], pal["MUTED"], pal["ANSI"][1], pal["ANSI"][3]],
        "another palette written while the bar runs: the next line carries its look, and the bar's ground and text are its colors on the screen, the same process (pid %s)" % bar,
        (saw, look, bar, d.bar_pid()))
-    mark = s.find("mark")
-    good, r = mark_seen(d, mark.x, (high - mark.w) // 2)
-    ok(good, "on the light ground the logo is the light ground's asset (%s, ink #%s) at %d px, %.2f a channel off; the dark ground's logo is %.2f off"
-       % (r["file"], r["ink"], MARK, r["fits"].get(MARK, -1), r["other"]), r)
+    menu = s.find("menu")
+    good, r = menu_seen(d, menu.x, 0, ground=mine[0], ink=mine[1])
+    ok(good, "on the light ground the menu is the light palette's text color (#%s) on its ground (#%s)" % (pal["FG"], pal["BG"]), r)
     d.shot("look-light")
     enter("accessibility", "the light palette")
     contrasts(d)

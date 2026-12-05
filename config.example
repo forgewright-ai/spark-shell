@@ -171,6 +171,11 @@ BAR_TEXT=auto
 # spark-shell bar tray on|off sets this.
 BAR_TRAY=no
 
+# The workspaces that always have a place on the bar, empty or not: a
+# count from 1 to 10. A workspace past them has a place while it is
+# there. spark-shell bar workspaces sets this.
+BAR_WORKSPACES=5
+
 # The pad, where minimized windows wait as icons: where it sits. bar is
 # on the bar, after the workspaces. Or an edge, top, bottom, left or
 # right, then where along it: center, start, end, or pixels from the
@@ -294,8 +299,7 @@ BAR_GLYPHS=signs
 # The icon set: stone (the default), star or banner. It sets the
 # dialog's signs, the bar's gauges, the frame around a workspace's
 # number, and the animations while the dialog waits. Settings > theme
-# changes it, and a saved theme keeps it. BAR_WORKSPACES, the setting
-# before it, is ignored.
+# changes it, and a saved theme keeps it.
 GLYPH_FAMILY=stone
 
 # Clock presentation on the bar, Calendar and idle screen.
