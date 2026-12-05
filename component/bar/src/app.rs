@@ -1068,7 +1068,7 @@ impl App {
             return;
         };
         let scale = self.outs.get(oi).map_or(1, |o| o.scale.max(1));
-        let Some((buffer, bw, bh, ..)) = self.paint(oi) else { return };
+        let Some((buffer, bw, bh, ..)) = self.paint(oi, true) else { return };
         let Some((layer, _)) = self.pointer.as_ref().and_then(|p| p.held.as_ref()).and_then(|h| h.copy.as_ref()) else {
             return;
         };
@@ -1147,7 +1147,7 @@ impl App {
             return;
         }
         let scale = self.outs[oi].scale.max(1);
-        let Some((buffer, bw, bh, moving, roll)) = self.paint(oi) else { return };
+        let Some((buffer, bw, bh, moving, roll)) = self.paint(oi, false) else { return };
         if let Some(wait) = roll.filter(|_| !self.outs[oi].rolling) {
             self.outs[oi].rolling = true;
             let name = self.outs[oi].name.clone();
@@ -1192,8 +1192,9 @@ impl App {
 
     /// An output's bar painted into a buffer of its own: the frame the pure half says for now, each thing in its
     /// tone's color. The buffer, its size in pixels, whether a number on it is on its way, and the milliseconds
-    /// to the next step of a text that rolls on it.
-    fn paint(&mut self, oi: usize) -> Option<(Buffer, i32, i32, bool, Option<u64>)> {
+    /// to the next step of a text that rolls on it. `copy` is the bar that follows the pointer in a drag: it wears
+    /// the pad's 1 px edge.
+    fn paint(&mut self, oi: usize, copy: bool) -> Option<(Buffer, i32, i32, bool, Option<u64>)> {
         if self.outs.get(oi).is_none_or(|o| o.width <= 0) {
             return None;
         }
@@ -1246,6 +1247,14 @@ impl App {
                             c.icon(shapes, r.x as f64, r.y as f64, r.w as f64, look.color(tone));
                         }
                     }
+                }
+            }
+            if copy {
+                // the copy that follows the pointer stands off the screen's edge as the pad does there: a 1 px edge
+                // in the lit tone all round
+                let (w, h) = (w as f64, h as f64);
+                for (x, y, ew, eh) in [(0.0, 0.0, w, 1.0), (0.0, h - 1.0, w, 1.0), (0.0, 0.0, 1.0, h), (w - 1.0, 0.0, 1.0, h)] {
+                    c.fill(x, y, ew, eh, look.lit, 1.0);
                 }
             }
         }
