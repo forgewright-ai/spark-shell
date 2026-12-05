@@ -328,8 +328,9 @@ def menu():
 
 
 def apps():
-    """Applications: three shapes, a triangle over a square and a diamond."""
-    return poly("8,0.8 12.6,7.4 3.4,7.4") + rect(1.2, 9, 6.2, 6.2) + diamond(11.9, 12.1, 3.5)
+    """Applications: a rocket to launch one, its nose cut at 45 degrees, a diamond window, two fins."""
+    return (poly("8,0.6 11,3.6 11,11.4 5,11.4 5,3.6") + diamond(8, 6.2, 1.5, OFF)
+            + poly("4,7.6 4,12.6 1.4,15.2 1.4,10.2") + poly("12,7.6 12,12.6 14.6,15.2 14.6,10.2") + rect(6.4, 12.6, 3.2, 2.6))
 
 
 FOLDER = "1,1.8 6.4,1.8 8.4,3.8 15,3.8 15,14.2 1,14.2"
