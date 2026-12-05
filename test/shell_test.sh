@@ -3127,7 +3127,7 @@ if command -v jq >/dev/null 2>&1; then
 case "$1" in
     -m) echo tmux-3.7c_1 ;;
     -l) echo 'ii tmux-3.7c_1                        Terminal Multiplexer'; echo 'ii ncurses-libs-6.6_1                Libraries' ;;
-    -p) [ "$3" = tmux ] && echo ISC ;;
+    -p) [ "$3" = -s ] && echo 'tmux-3.7c_1: ISC' ;;
 esac
 exit 0
 EOF

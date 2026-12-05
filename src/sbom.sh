@@ -51,16 +51,17 @@ sbom_collect() {   # -> $TMP/sbom: NAME VERSION LICENSE REASON DESCRIPTION COMMA
                 printf '%s\t%s\t%s\t%s\t%s\n' "$n" "$v" "${lic:-?}" "$r" "$d"
                 grep -E '^/usr/bin/[^/]+$|/applications/[^/]+\.desktop$' "/var/lib/dpkg/info/$n.list" 2>/dev/null | sed "s/^/$n\t/" >> "$TMP/files"
             done < "$TMP/pkgs.raw" > "$TMP/pkgs" ;;
-        xbps)
+        xbps)   # every license in one query and every file list in one grep: a query and a grep a package took 22 s for 733, past the dialog's read
             xbps-query -m 2>/dev/null | sort > "$TMP/manual"
-            xbps-query -l 2>/dev/null | while read -r _ pv d; do
-                n=${pv%-*}
-                lic=$(xbps-query -p license "$n" 2>/dev/null | head -1)
-                if grep -qx "$pv" "$TMP/manual"; then r=chosen; else r=dependency; fi
-                printf '%s\t%s\t%s\t%s\t%s\n' "$n" "${pv##*-}" "${lic:-?}" "$r" "$d"
-                grep -oE '/usr/bin/[^<]+|/usr/share/applications/[^<]+\.desktop' "$ROOT/var/db/xbps/.$n-files.plist" 2>/dev/null \
-                    | awk -v n="$n" '{print n "\t" $0}' >> "$TMP/files"
-            done > "$TMP/pkgs" ;;
+            xbps-query -p license -s '' 2>/dev/null > "$TMP/licenses"   # PKGVER: LICENSE, the first line of each
+            xbps-query -l 2>/dev/null | awk -v lic="$TMP/licenses" -v man="$TMP/manual" '
+                BEGIN { while ((getline l < lic) > 0) { i = index(l, ": "); if (i && !(substr(l, 1, i - 1) in L)) L[substr(l, 1, i - 1)] = substr(l, i + 2) }
+                        while ((getline m < man) > 0) M[m] = 1 }
+                { pv = $2; d = $0; sub(/^[ \t]*[^ \t]+[ \t]+[^ \t]+[ \t]*/, "", d); sub(/[ \t]+$/, "", d)
+                  n = pv; sub(/-[^-]*$/, "", n); v = pv; sub(/.*-/, "", v)
+                  printf "%s\t%s\t%s\t%s\t%s\n", n, v, ((pv in L) && L[pv] != "" ? L[pv] : "?"), ((pv in M) ? "chosen" : "dependency"), d }' > "$TMP/pkgs"
+            cut -f1 "$TMP/pkgs" | sed "s|^|$ROOT/var/db/xbps/.|; s|\$|-files.plist|" | xargs grep -oHE '/usr/bin/[^<]+|/usr/share/applications/[^<]+\.desktop' 2>/dev/null \
+                | awk -v p="$ROOT/var/db/xbps/." '{ i = index($0, "-files.plist:"); print substr($0, length(p) + 1, i - length(p) - 1) "\t" substr($0, i + 13) }' >> "$TMP/files" ;;
         dnf|zypper)   # one rpm database under both; dnf keeps who asked for a package, zypper does not
             if [ "$PM" = dnf ]; then dnf -q repoquery --userinstalled --qf '%{name}\n' 2>/dev/null | sort > "$TMP/manual"; else : > "$TMP/manual"; fi
             rpm -qa --qf '%{NAME}\t%{VERSION}-%{RELEASE}\t%{LICENSE}\t?\t%{SUMMARY}\n' 2>/dev/null | while IFS='	' read -r n v l _ d; do
