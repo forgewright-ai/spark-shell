@@ -463,11 +463,31 @@ fn granted_stub(section: &'static str, tool: &str, key: &str, target: &str, dest
 fn a_person_s_own_pick_of_a_connection_asks_nothing_and_a_plan_s_step_still_asks() {
     // v0.179 gave these tools the person's grant, and with the grant a question on every pick: a join asked its
     // password and then "wifi connect wifi-ap:... / keep working". Until then each ran when picked, as on any desktop
+    assert_eq!(
+        spark_dialog::app::OWN_PICK,
+        [
+            "wifi_connect",
+            "wifi_disconnect",
+            "bt_connect",
+            "bt_disconnect",
+            "bt_power",
+            "storage_mount",
+            "storage_unmount",
+            "storage_open",
+            "storage_eject",
+            "storage_connect",
+            "storage_disconnect",
+            "storage_login"
+        ],
+        "the steps that ran unasked until v0.179, and a network drive's: each is tried below"
+    );
     for name in spark_dialog::app::OWN_PICK {
         let section: &'static str = name.split('_').next().unwrap();
         let (key, prefix) = match name {
             "bt_power" => ("adapter", "bt-adapter:"),
             "wifi_connect" => ("name", "wifi-ap:"),
+            // a network drive is named by its address
+            "storage_connect" | "storage_disconnect" | "storage_login" => ("address", "smb:"),
             _ => (
                 "name",
                 if section == "wifi" {
@@ -632,6 +652,10 @@ fn a_person_s_own_pick_still_asks_where_the_step_is_destructive_or_on_no_list() 
     }
     for name in spark_dialog::app::LOCAL_RISK {
         assert!(!spark_dialog::app::OWN_PICK.contains(&name), "{name} is risky on this machine: it always asks");
+    }
+    // a saved network drive forgotten is its provider's destructive step, and the undo of one is nobody's pick
+    for name in ["storage_forget", "storage_restore"] {
+        assert!(!spark_dialog::app::OWN_PICK.contains(&name), "{name} always asks");
     }
 }
 

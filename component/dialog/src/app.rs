@@ -169,10 +169,11 @@ pub fn ai_access() -> &'static str {
 pub const LOCAL_RISK: [&str; 3] = ["wifi_forget", "window_close", "bt_pair"];
 
 /// Steps a person's own pick runs with no question, though their provider asks for a person's grant: a network
-/// or a device connected or let go, a radio's power, a drive mounted, opened or ejected. They asked nothing
-/// until v0.179 and ask nothing on any desktop: the pick is the yes, and the grant goes with it. A plan's step
-/// and an undo of the same tools still wait for their question.
-pub const OWN_PICK: [&str; 9] = [
+/// or a device connected or let go, a radio's power, a drive mounted, opened or ejected, a network drive
+/// connected, let go or set to connect at login. They asked nothing until v0.179 (a network drive, new in
+/// v0.183, asked after its password) and ask nothing on any desktop: the pick is the yes, and the grant goes
+/// with it. A plan's step and an undo of the same tools still wait for their question.
+pub const OWN_PICK: [&str; 12] = [
     "wifi_connect",
     "wifi_disconnect",
     "bt_connect",
@@ -182,6 +183,9 @@ pub const OWN_PICK: [&str; 9] = [
     "storage_unmount",
     "storage_open",
     "storage_eject",
+    "storage_connect",
+    "storage_disconnect",
+    "storage_login",
 ];
 
 /// The home's destinations: a name, what it is for, the sections it holds. Home rows are places;
