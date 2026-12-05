@@ -26,6 +26,15 @@ PROGRAM = REPO / "spark-shell"
 sys.path.insert(0, str(REPO / "test"))   # explicit fixture imports also work under python -I
 
 
+PAUSE = 'provide_wait "$1" "$_every"'   # the watcher's pause before its next look, as src/mcp.sh writes it
+
+
+def paused(watch, step):
+    """The watcher's loop with STEP in place of its pause, for a test that paces each look itself."""
+    assert watch.count(PAUSE) == 1, "the watcher's pause is not written as these tests replace it"
+    return watch.replace(PAUSE, step)
+
+
 def rpc(number, method, **params):
     return {"jsonrpc": "2.0", "id": number, "method": method, "params": params}
 
@@ -200,7 +209,10 @@ class Providers(unittest.TestCase):
             self.assertFalse({'command', 'path', 'password', 'private_key'} & set(tool['inputSchema']['properties']))
         self.assertEqual(tools['firewall_rule']['inputSchema']['properties']['port']['type'], 'integer')
         rows = json.loads(replies[2]['result']['contents'][0]['text'])['rows']
-        self.assertTrue(all(row.get('tool') is None and not row.get('more') for row in rows))
+        # a test has no way to the firewall, and its page offers no step. Root is the exception, on a machine where
+        # `on desktop` put the helper: the page read is then that machine's own (it failed there, as root)
+        if os.geteuid() or not Path('/usr/libexec/spark-shell/firewall/firewall_root.py').exists():
+            self.assertTrue(all(row.get('tool') is None and not row.get('more') for row in rows))
         for index in range(3, 8):
             self.assertIn('human authorization', replies[index]['error']['message'])
 
@@ -380,7 +392,7 @@ wait $!
                 source = tree / "src/mcp.sh"
                 code = source.read_text()
                 start, end = code.index("provide_watch() {"), code.index("provide_watch_check() {")
-                watch = code[start:end].replace('sleep "$_every"', "thumbnail_poll")
+                watch = paused(code[start:end], "thumbnail_poll")
                 barrier = '''thumbnail_poll() {
     _poll=$((${_poll:-0} + 1)); : > "$HOME/ready.$_poll"
     while [ ! -f "$HOME/go.$_poll" ]; do sleep .01; done
@@ -1756,7 +1768,7 @@ raise SystemExit(1)
             started = time.monotonic()
             for _ in range(3):
                 value = send('resources/read', **uri)
-                self.assertEqual(json.loads(value['contents'][0]['text'])['state'], 'native firewall authorization pending')
+                self.assertEqual(json.loads(value['contents'][0]['text'])['state'], 'waiting for your authorization')
             send('resources/unsubscribe', **uri)
             self.assertLess(time.monotonic() - started, 3, 'closing a view must not wait for native credentials')
             self.assertEqual(history(), ['authorized', 'closed'])
@@ -1765,7 +1777,7 @@ raise SystemExit(1)
             send('resources/subscribe', **uri)
             for _ in range(3):
                 value = send('resources/read', **uri)
-                self.assertEqual(json.loads(value['contents'][0]['text'])['state'], 'managed policy inactive')
+                self.assertEqual(json.loads(value['contents'][0]['text'])['state'], 'off')
             self.assertEqual(history(), ['authorized', 'closed', 'authorized'])
             ended.touch()
             limit = time.monotonic() + 3
@@ -1773,7 +1785,7 @@ raise SystemExit(1)
                 time.sleep(.03)
             for _ in range(3):
                 value = send('resources/read', **uri)
-                self.assertEqual(json.loads(value['contents'][0]['text'])['state'], 'firewall recovery unconfirmed')
+                self.assertEqual(json.loads(value['contents'][0]['text'])['state'], 'recovery unconfirmed')
             self.assertEqual(history(), ['authorized', 'closed'] * 2, 'expired polling cannot reauthenticate')
             send('resources/unsubscribe', **uri)
             ended.unlink()
@@ -1805,13 +1817,25 @@ refuse_in() { exit 3; }
 if [ "$1" = sections ]; then dialog_sections
 else shift; cmd_panel "$@"; fi
 '''
-        def run(*arguments, os_name='Linux'):
+        managers = {}
+        for name, answer in (('running', 'echo running'), ('stopped', 'echo "Error: NetworkManager is not running." >&2; exit 8')):
+            managers[name] = self.home / ('manager-' + name)
+            managers[name].mkdir()
+            (managers[name] / 'nmcli').write_text('#!/bin/sh\n' + answer + '\n')
+            (managers[name] / 'nmcli').chmod(0o755)
+        def run(*arguments, os_name='Linux', manager='running'):
             return subprocess.run(['sh', '-c', script, 'fixture', *arguments],
                 env={**self.env, 'REPO': str(REPO), 'STATE_DIR': str(self.home / 'state'),
-                     'TMP': str(self.home), 'OS': os_name, 'DESKTOP': 'other', 'AI_ACCESS': 'off'},
+                     'TMP': str(self.home), 'OS': os_name, 'DESKTOP': 'other', 'AI_ACCESS': 'off',
+                     'PATH': str(managers[manager]) + ':' + self.env['PATH']},
                 capture_output=True, text=True, timeout=5)
         linux = run('sections')
         self.assertEqual(linux.returncode, 0, linux.stderr)
+        # VPN profiles are NetworkManager's: the section is listed where it runs the network, and nowhere as a page
+        # of one line about a manager the machine does not use (v0.179 to v0.183). The firewall needs none.
+        elsewhere = run('sections', manager='stopped').stdout.splitlines()
+        self.assertNotIn('vpn', elsewhere)
+        self.assertIn('firewall', elsewhere)
         for section in ('vpn', 'firewall'):
             self.assertIn(section, linux.stdout.splitlines())
             self.assertNotIn(section, run('sections', os_name='Darwin').stdout.splitlines())
@@ -2164,7 +2188,7 @@ al_write 1
                 source = tree / 'src/mcp.sh'
                 code = source.read_text()
                 start, end = code.index('provide_watch() {'), code.index('provide_watch_check() {')
-                watch = code[start:end].replace('sleep "$_every"', '''
+                watch = paused(code[start:end], '''
         _poll=$((${_poll:-0} + 1)); _prefix=poll; [ "$WATCH_KEY" = 1 ] || _prefix=resubpoll
         fixture_wait "$_prefix.$_poll"
 ''')
@@ -2343,7 +2367,7 @@ al_write 1
                     source = tree / "src/mcp.sh"
                     code = source.read_text()
                     start, end = code.index("provide_watch() {"), code.index("provide_watch_check() {")
-                    watch = code[start:end].replace('sleep "$_every"', 'subscription_poll_wait')
+                    watch = paused(code[start:end], 'subscription_poll_wait')
                     watch = watch.replace("provide_watch() {", "provide_watch() {\n    _poll=0; subscription_poll_wait\n", 1)
                     barrier = '''subscription_poll_wait() {
     _poll=$((_poll + 1)); : > "$HOME/ready.$_poll"

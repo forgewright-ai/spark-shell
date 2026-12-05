@@ -1,0 +1,10 @@
+// rendered by spark-shell from template/etc/polkit-1/rules.d/50-spark-shell-firewall.rules -- spark-shell off desktop removes it
+// With no logind to say who sits at the screen (runit), polkit sees no active
+// session and would ask for a password each time the firewall's status is
+// read. The desktop's user reads it, as an active session does. Every change
+// to the firewall still needs administrator authentication.
+polkit.addRule(function(action, subject) {
+    if (subject.user == "@USER@" && action.id == "ai.forgewright.spark-shell.firewall.status") {
+        return polkit.Result.YES;
+    }
+});

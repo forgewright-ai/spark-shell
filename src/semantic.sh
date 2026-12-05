@@ -151,6 +151,7 @@ cmd_dialog() {   # cmd_dialog [SECTION|about|chat] -- home, its conversation, or
     pm_detect; theme_load; SND=$(snd_tool)
     _first=${1:-}
     case $_first in ''|about|help|chat|files) ;; *) panel_section_ok "$_first" || refuse_in dialog "$_first is not a section of the dialog" ;; esac
+    [ "$_first" != vpn ] || vpn_here || refuse_in dialog 'VPN profiles are kept by NetworkManager, which does not run the network here'
     _db=${SPARK_SHELL_DIALOG:-$DIALOG_BIN}
     if [ -n "${SPARK_SHELL_DIALOG:-}" ]; then
         [ -x "$_db" ] || refuse_in dialog "SPARK_SHELL_DIALOG is not executable"

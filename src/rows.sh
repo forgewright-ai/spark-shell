@@ -549,7 +549,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 children: (if .[0] == ($s + ":more") then $u else null end), group: ((.[5] // "") | split("|") | .[0] | if . == "" or . == null then null else . end)}
                 + ((.[5] // "") | split("|") | .[2] // "" | if . == "" then {} else {date: .} end)
                 + (if ($s == "notes" and .[3] == "notes_open") or ($s == "reminders" and ((.[5] // "") | split("|") | .[2] // "") != "") then {end: true} else {} end)   # a time stands at the end of its row (v0.169)
-                + (if ($s == "power" or $s == "reminders" or (($s == "mouse" or $s == "touchpad") and (.[2] | startswith("no ")))) and .[3] == "" and .[1] == "blank" and .[0] != ($s + ":more") then {muted: true} else {} end)   # what cannot be done or is not there is said, muted
+                + (if ($s == "power" or $s == "reminders" or (($s == "mouse" or $s == "touchpad") and (.[2] | startswith("no "))) or ($s == "wifi" and (.[0] | test(":row:(why|looking)$")))) and .[3] == "" and .[1] == "blank" and .[0] != ($s + ":more") then {muted: true} else {} end)   # what cannot be done or is not there is said, muted
                 + (if $s == "reminders" then ((.[5] // "") | split("|") | .[3] // "") as $id |
                     if ($id | startswith("spark-shell-")) then {more: [{name:"reminders_done", arguments:{name:$id}, said:"done"}, {name:"reminders_snooze", arguments:{name:$id}, said:"again in 10 minutes"}, {name:"reminders_delete", arguments:{name:$id}, said:"delete"}]} else {} end
                    else {} end)] as $rows
@@ -660,9 +660,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
             | .rows |= map(if $s == "notes" and (.tool.name // "") == "notes_open" then
                 {name:"notes_append", arguments:{name:.tool.arguments.name}, ask:["text"], said:"append"} as $append |
                 [. + {more:(.more + [$append, {name:"notes_rename", arguments:{name:.tool.arguments.name}, ask:["to"], said:"rename"}, {name:"notes_trash", arguments:{name:.tool.arguments.name}, said:"trash"}])}]
-              else [.] end) | .rows |= (add // [])
-            | [.rows[] | select(($s == "lan" or $s == "wifi") and (.id | startswith($s + ":network-settings")) and ((.more // []) | length) == 0) | .id] as $dead   # no native backend answers (no NetworkManager, no dhcpcd socket): no settings row to open onto two refusals
-            | .rows |= map(select(.id as $i | $dead | index([$i]) | not)) | .short |= map(select(. as $i | $dead | index([$i]) | not))' | provide_rows_more "$1" | provide_rows_place "$1" && _prs=0 || _prs=$?
+              else [.] end) | .rows |= (add // [])' | provide_rows_more "$1" | provide_rows_place "$1" && _prs=0 || _prs=$?
     THEME_ENUM_NOW=''; WIFI_TOOL_READ=''; WIN_FACTS_READ=''   # the next read sees a palette saved, a manager started meanwhile
     read_once_end; ROWS_READ=''   # and a device plugged in meanwhile
     return "$_prs"
@@ -777,7 +775,7 @@ provide_rows_more() {   # provide_rows_more SECTION -- stdin: a rows resource ->
             (.tool.name // "") as $t | (.tool.arguments.name // "") as $n | (.group // "") as $g
             | if $s == "wifi" and $t == "wifi_forget" then
                 (if ($around | index([$n])) then empty
-                 else {id: ("wifi:saved " + $n), sign: "blank", text: $n, tool: null, more: [step("wifi_forget"; {name: $n}; "forget")], columns: ["saved, not around"], children: null, group: null} end)
+                 else {id: ("wifi:saved " + $n), sign: "blank", text: (.text | sub("^forget "; "")), tool: null, more: [step("wifi_forget"; {name: $n}; "forget")], columns: ["saved, not around"], children: null, group: null} end)
               elif $s == "wifi" and ($t == "wifi_connect" or $t == "wifi_disconnect") and ($saved | index([$n])) then .more += [step("wifi_forget"; {name: $n}; "forget")]
               elif $s == "bt" and $t == "bt_remove" then empty
               elif $s == "bt" and ($t == "bt_connect" or $t == "bt_disconnect") and ($paired | index([$n])) then .more += [step("bt_remove"; {name: $n}; "remove")]

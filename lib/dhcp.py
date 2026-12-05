@@ -196,6 +196,15 @@ def query(command):
     return pid, result
 
 
+def mutation_safe(version):
+    return bool(re.fullmatch(r'10\.(1|3)\.[0-9]+', version))
+
+
+def held(version):
+    # one sentence for a refused change; the page shows its two halves, a row each (a row is cut at the window's width)
+    return 'a fixed address or DNS is not set from here: dhcpcd ' + version + ' can stop when asked to change'
+
+
 def require_mutation(version=None):
     """Keep unsafe native control writers out of configuration transactions.
 
@@ -206,8 +215,8 @@ def require_mutation(version=None):
     """
     if version is None:
         _, version = query('--version')
-    if not re.fullmatch(r'10\.(1|3)\.[0-9]+', version):
-        raise Refused('this dhcpcd build needs a verified control-socket safety update before settings can change', 'failed')
+    if not mutation_safe(version):
+        raise Refused(held(version), 'failed')
 
 
 def owner(device, expected=None, mutation=False):
@@ -593,8 +602,12 @@ def run(action, device, values, check=False, receipt=None, caller_uid=None, auth
         owner(device, pid)
         if selection_identity(device, pid) != target:
             raise Refused('the native network owner changed; refresh its settings')
+        # the page offers a change only where one can be made: this release's own answer, with its reason
+        _, version = query('--version')
+        safe = mutation_safe(version)
         return dict(device=device, profile='dhcpcd:' + device,
-                    settings=section(text, device)[3], target=reference(device, target))
+                    settings=section(text, device)[3], target=reference(device, target),
+                    version=version, mutable=safe, **({} if safe else {'why': held(version)}))
     if os.geteuid() != 0 and (not check or action == 'restore'):
         raise Refused('native dhcpcd settings require administrator permission')
     authorized()

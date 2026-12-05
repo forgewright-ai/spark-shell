@@ -232,10 +232,11 @@ class Rules(unittest.TestCase):
         self.assertEqual(self.run_main("drop", str(path), "smb://nas/public")[0], 0)
         self.assertEqual(path.read_text(), "smb://nas/photos\tjo smith\tlogin\tphotos on nas\n")
         self.assertEqual([p.name for p in self.dir.iterdir() if p.name.startswith(".netdrives")], [], "no file left from a write")
-        path.chmod(0)
-        rc, got = self.run_main("save", str(path), "smb://nas/x")
-        path.chmod(0o600)
-        self.assertEqual((rc, path.read_text()), (1, "smb://nas/photos\tjo smith\tlogin\tphotos on nas\n"), "a file that cannot be read is never written over")
+        if os.geteuid():   # root reads a closed file all the same
+            path.chmod(0)
+            rc, got = self.run_main("save", str(path), "smb://nas/x")
+            path.chmod(0o600)
+            self.assertEqual((rc, path.read_text()), (1, "smb://nas/photos\tjo smith\tlogin\tphotos on nas\n"), "a file that cannot be read is never written over")
         path.write_bytes(b"smb://nas/\xff\t\t-\tx\n")
         out = io.StringIO()
         with patch.object(sys, "argv", ["netdrive.py", "rows", str(path)]), patch.object(sys, "stdout", out):

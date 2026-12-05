@@ -64,7 +64,7 @@ pub fn keys_y(h: u16) -> u16 {
 }
 /// Where a destination's purpose starts: past the longest name (notifications) at column 4 and two cells of air.
 pub const PURPOSE_X: u16 = 19;
-/// How long a launch waits before the status row says so with the march: a quick one shows its receipt alone.
+/// How long a wait goes before the progress indicator shows it: a quick answer shows its receipt alone.
 pub const LAUNCH_FELT: std::time::Duration = std::time::Duration::from_millis(300);
 /// A palette's chip: a small terminal in the palette's own colors, this many cells wide.
 pub const CHIP: u16 = 9;
@@ -496,21 +496,16 @@ fn draw_layout(app: &App, pal: &Palette, clock: &str, buf: &mut Buffer) -> Drawn
 }
 
 /// The header (the dialog design notes, v0.124.4): back at the left where there is a level above this one, the place's
-/// name centered with its state after it, minimize and the x at the right (v0.134.3), and the march before them
-/// while spark thinks on the words. No clock: the bar has it. In a window wider than the column it takes the
-/// window's width. The row is a band (v0.124.5): the band slot, the accent at a quarter over the surface, from the
-/// window's first cell to its last; its words are in the text color, since muted does not read on the tint, the
-/// title bold, the march in the accent.
+/// name centered with its state after it, minimize and the x at the right (v0.134.3). No clock: the bar has it. In
+/// a window wider than the column it takes the window's width. The row is a band (v0.124.5): the band slot, the
+/// accent at a quarter over the surface, from the window's first cell to its last; its words are in the text color,
+/// since muted does not read on the tint, the title bold.
 fn header(app: &App, pen: &mut Pen, drawn: &mut Drawn) {
+    indicator(app, pen);
     let w = pen.w;
     let pal = pen.pal.clone();
     if !app.cfg.band {
-        // the window wears the band: no row of the dialog's own, and nothing on the first row to click. The march
-        // keeps that row's right end, above the line and never on it, where the controls' labels stand
-        if app.cfg.progress && app.thinking() {
-            let bar = progress::bar(app.work(), &app.glyphs, app.frame);
-            pen.put(w.saturating_sub(2 + cells(&bar) as u16), 0, &bar, pal.accent, false, false);
-        }
+        // the window wears the band: no row of the dialog's own, and nothing on the first row to click
         return;
     }
     pen.buf.set_style(Rect::new(0, 0, w, 1), Style::default().bg(pal.band));
@@ -534,17 +529,7 @@ fn header(app: &App, pen: &mut Pen, drawn: &mut Drawn) {
         drawn.back = Some((2, e));
         left = e + 2;
     }
-    // spark at work on the words: the march is the header's alone, never a label's and never the status row's. A
-    // read of the machine (a place's rows, Apps' catalog or an app's facts) shows none, as #139 has it: its rows
-    // come when they come
-    let end = if app.cfg.progress && app.thinking() {
-        // the family's eight cells (#248) where the ten of the bracketed march stood: the title keeps its room
-        let mx = right.saturating_sub(13);
-        pen.put(mx + 1, 0, &progress::bar(app.work(), &app.glyphs, app.frame), pal.accent, false, false);
-        mx.saturating_sub(1)
-    } else {
-        right.saturating_sub(air)
-    };
+    let end = right.saturating_sub(air);
     // the title centered in the frame, its state plain after it; cut at a word where the room is short
     let title = app.title();
     let sub = app.subtitle();
@@ -558,6 +543,22 @@ fn header(app: &App, pen: &mut Pen, drawn: &mut Drawn) {
     if shown.len() > title.len() && shown.starts_with(title.as_str()) {
         pen.put(tx, 0, &shown[title.len()..], pal.fg, false, false);
     }
+}
+
+/// The one progress indicator (2026-12-04): every wait once it is felt, its name muted before the family's eight
+/// cells (#248), at the right end of the row above the line, where the controls' labels end. Under the band where
+/// the dialog draws one, so the title never moves; never a label's and never the status row's. The name is cut in
+/// its middle: a file's type and a batch's count stay.
+fn indicator(app: &App, pen: &mut Pen) {
+    let Some((work, name)) = app.progress().filter(|_| app.cfg.progress) else {
+        return;
+    };
+    let y = head(app).prompt - 1;
+    let bar = progress::bar(work, &app.glyphs, app.frame);
+    let bx = pen.w.saturating_sub(2 + cells(&bar) as u16);
+    pen.put(bx, y, &bar, pen.pal.accent, false, false);
+    let words = cut_middle(&name, bx.saturating_sub(5) as usize);
+    pen.put(bx.saturating_sub(cells(&words) as u16 + 1), y, &words, pen.pal.muted, false, false);
 }
 
 /// Whether the header has room for minimize beside the x (v0.134.3): the place's name whole between back's room and
@@ -906,36 +907,6 @@ fn reply_row(app: &App, pen: &mut Pen, y: u16, drawn: &mut Drawn) {
         }
         let words = format!("{}{}{}", said, SEP, crate::scene::card::seconds(left));
         pen.put(4, y, &cut_words(&words, x.saturating_sub(5) as usize), pen.pal.fg, false, false);
-        return;
-    }
-    // an action on a thing, waited on out loud (the dialog design notes): an app opening shows the header's march with the
-    // words once the wait is felt, a third of a second in, so a launch that answers at once shows its receipt alone
-    if let (Some((_, op)), Some(since)) = (&app.apps.pending, app.apps.pending_since) {
-        if op == "launch" && since.elapsed() >= LAUNCH_FELT && !app.apps.pending_name.is_empty() {
-            let x = pen.put(2, y, &progress::bar(progress::Work::March, &app.glyphs, app.frame), pen.pal.muted, false, false);
-            pen.put(x + 1, y, &format!("opening {}", app.apps.pending_name), pen.pal.muted, false, false);
-            return;
-        }
-    }
-    // several files being copied, moved or trashed: the march with the file and the count once the step is felt
-    if let Some(b) = &app.files.batch {
-        if app.running.is_some() && b.current.is_some() && b.since.elapsed() >= LAUNCH_FELT {
-            let x = pen.put(2, y, &progress::bar(progress::Work::March, &app.glyphs, app.frame), pen.pal.muted, false, false);
-            pen.put(
-                x + 1,
-                y,
-                &cut_words(&b.march(), pen.w.saturating_sub(x + 3) as usize),
-                pen.pal.muted,
-                false,
-                false,
-            );
-            return;
-        }
-    }
-    // the view waits for a file's page, or for a long sound's waveform: the march with the words, as an app opening
-    if let Some(words) = app.view_wait() {
-        let x = pen.put(2, y, &progress::bar(progress::Work::March, &app.glyphs, app.frame), pen.pal.muted, false, false);
-        pen.put(x + 1, y, &cut_words(&words, pen.w.saturating_sub(x + 3) as usize), pen.pal.muted, false, false);
         return;
     }
     let Some(r) = &app.reply else {

@@ -327,13 +327,13 @@ with tempfile.TemporaryDirectory(prefix='firewall-observer-pam-') as home:
     while True:
      result=send('resources/read',**uri)
      state=json.loads(result['contents'][0]['text'])['state']
-     if state!='native firewall authorization pending': break
+     if state!='waiting for your authorization': break
      assert time.monotonic()<deadline
      time.sleep(.05)
     states.append(state)
     if index==0: time.sleep(3.2)
    send('resources/unsubscribe',**uri)
-   print('VERIFIED' if all(state=='managed policy inactive' for state in states) else 'REFUSED',flush=True)
+   print('VERIFIED' if all(state=='off' for state in states) else 'REFUSED',flush=True)
  finally:
   process.stdin.close()
   process.wait(timeout=10);reader.join(timeout=2);process.stdout.close()

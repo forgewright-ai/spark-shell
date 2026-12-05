@@ -35,13 +35,22 @@ cmd_firewall() {
     exec python3 -B -I "$REPO/lib/firewall_cli.py" "$@"
 }
 firewall_rows() {   # STATE_FILE -- project verified public state, retaining exact policy and rule identities
+    # The page in a person's words: the firewall on or off, its default traffic, its rules, and a way to add one. What
+    # else filters traffic here is one quiet row, said only when something is there. A change under trial or one that
+    # was interrupted keeps its own exact steps.
     _fw_person=false; provide_person_ok && _fw_person=true
     jq -c --argjson person "$_fw_person" 'def clean: '"$SCRUB_JQ"';
-        def shown: if .=="not-observed" then "not observed" else . // "unknown" end;
         . as $state | .reference as $target |
         (if (.status=="unmanaged" or .status=="unresolved") and .saved_policy!=null then .saved_policy + {enabled:false} else .policy end) as $policy |
-        {title:"firewall",state:(if .status=="unresolved" then "interrupted intent; native policy absent" elif .status=="adoptable" then "interrupted intent; managed policy " + (if .policy.enabled then "enabled" else "disabled" end) + "; fresh adoption required" elif .status=="trial" then "trial; confirmation required" elif .status=="unmanaged" then "managed policy inactive" elif .status=="adopted" then "adopted policy " + (if .policy.enabled then "enabled" else "disabled" end) + "; historical outcome unconfirmed" elif .policy.enabled then "managed policy enabled" else "managed policy disabled" end),
-         rows:([{id:$target,text:"managed firewall",columns:[.scope,(.other_tables|tostring) + " other nftables tables",(.other_filter_hooks|tostring) + " other nftables filter hooks"],tool:null,
+        ((.status|IN("trial","unresolved","adoptable"))|not) as $normal |
+        ([(.native_owners.firewalld | select(type=="object" and (.service=="present" or .nft_table=="observed")) | "firewalld"),
+          (.native_owners.ufw | select(type=="object" and (.configured_enabled=="yes" or .ipv4_chains!="not-observed" or .ipv6_chains!="not-observed")) | "UFW"),
+          (.native_owners.legacy | select(type=="object" and (.ipv4_filter_table=="observed" or .ipv6_filter_table=="observed")) | "iptables")]
+         | if length==0 and ($state.other_tables>0 or $state.other_filter_hooks>0) then ["other nftables rules"] else . end) as $others |
+        {title:"firewall",state:(if .status=="unresolved" then "interrupted intent; native policy absent" elif .status=="adoptable" then "interrupted intent; managed policy " + (if .policy.enabled then "enabled" else "disabled" end) + "; fresh adoption required" elif .status=="trial" then "trial; confirmation required" elif .status=="adopted" then "adopted policy " + (if .policy.enabled then "enabled" else "disabled" end) + "; historical outcome unconfirmed" elif .policy.enabled then "on" else "off" end),
+         rows:([{id:$target,sign:(if $normal|not then "blank" elif .policy.enabled then "dot" else "ring" end),text:"firewall",
+            columns:(if $normal then [(if .policy.enabled then "on" else "off" end)] else [] end),
+            tool:(if $normal then {name:(if .policy.enabled then "firewall_disable" else "firewall_enable" end),arguments:{target:$target}} else null end),
             more:(if .status=="unresolved" then
                 (if $person then [{name:"firewall_reconcile",arguments:{target:$target},said:"acknowledge native absence; retain unresolved receipt"}] else [] end)
                 elif .status=="adoptable" then
@@ -49,7 +58,7 @@ firewall_rows() {   # STATE_FILE -- project verified public state, retaining exa
                 elif .status=="trial" then
                 (if $person then [{name:"firewall_confirm",arguments:{target:$target},said:"keep after checking connectivity"}] else [] end)
                 + [{name:"firewall_cancel",arguments:{target:$target},said:"return to previous policy"}]
-                else [{name:(if .policy.enabled then "firewall_disable" else "firewall_enable" end),arguments:{target:$target}},
+                else [{name:(if .policy.enabled then "firewall_disable" else "firewall_enable" end),arguments:{target:$target},said:(if .policy.enabled then "turn off" else "turn on" end)},
                       {name:"firewall_defaults",arguments:{target:$target,inbound:$policy.inbound,outbound:$policy.outbound},ask:["inbound","outbound"],said:"inbound and outbound defaults"},
                       {name:"firewall_rule",arguments:{target:$target,rule:"new",direction:"input",verdict:"accept",protocol:"tcp",port:0,interface:""},
                        ask:["direction","verdict","protocol","port","interface"],said:"add rule"}]
@@ -58,24 +67,18 @@ firewall_rows() {   # STATE_FILE -- project verified public state, retaining exa
             + (if .saved_policy!=null then [{id:($target+":saved"),text:"native policy was removed",columns:["saved rules stay inactive until explicitly enabled"],tool:null,more:[],muted:true}] else [] end)
             + (if .unresolved!=null then [{id:($target+":unresolved"),text:"interrupted operation",columns:[.unresolved,"historical outcome unconfirmed; no policy will be replayed"],tool:null,more:[],muted:true}] else [] end)
             + (if .interrupted!=null then [{id:($target+":interrupted"),text:"interrupted change",columns:[.interrupted,"its outcome is shown; the next change records it"],tool:null,more:[],muted:true}] else [] end)
-            + [{id:($target+":firewalld"),text:"firewalld",columns:[
-                    "service " + (.native_owners.firewalld.service|shown),
-                    "configured backend " + (.native_owners.firewalld.configured_backend|shown),
-                    "named nftables table " + (.native_owners.firewalld.nft_table|shown)],tool:null,more:[]},
-               {id:($target+":ufw"),text:"UFW",columns:[
-                    "configured enabled " + (.native_owners.ufw.configured_enabled|shown),
-                    "IPv4 named nftables chains " + (.native_owners.ufw.ipv4_chains|shown),
-                    "IPv6 named nftables chains " + (.native_owners.ufw.ipv6_chains|shown)],tool:null,more:[]},
-               {id:($target+":legacy"),text:"legacy filter tables",columns:[
-                    "IPv4 " + (.native_owners.legacy.ipv4_filter_table|shown),
-                    "IPv6 " + (.native_owners.legacy.ipv6_filter_table|shown),
-                    "table presence does not verify its rules"],tool:null,more:[]}]
-            + [{id:($target+":defaults"),text:"default traffic",columns:["inbound " + $policy.inbound,"outbound " + $policy.outbound],tool:null,more:[]}]
+            + [{id:($target+":defaults"),text:"default traffic",columns:["inbound " + $policy.inbound,"outbound " + $policy.outbound],
+                tool:(if $normal then {name:"firewall_defaults",arguments:{target:$target,inbound:$policy.inbound,outbound:$policy.outbound},ask:["inbound","outbound"]} else null end),more:[]}]
             + [$policy.rules[] | . as $rule | {id:($target+":"+.id),text:(.direction+" "+.verdict+" "+.protocol),
                 columns:[(if .port==null then "all ports" else "port "+(.port|tostring) end),(.interface // "all interfaces")],
-                tool:(if ($state.status|IN("trial","unresolved","adoptable")) then null else {name:"firewall_rule",arguments:{target:$target,rule:.id,direction:.direction,verdict:.verdict,protocol:.protocol,port:(.port // 0),interface:(.interface // "")},
-                    ask:["direction","verdict","protocol","port","interface"]} end),
-                more:(if ($state.status|IN("trial","unresolved","adoptable")) then [] else [{name:"firewall_remove_rule",arguments:{target:$target,rule:$rule.id},said:"remove rule"}] end)}])} |
+                tool:(if $normal then {name:"firewall_rule",arguments:{target:$target,rule:.id,direction:.direction,verdict:.verdict,protocol:.protocol,port:(.port // 0),interface:(.interface // "")},
+                    ask:["direction","verdict","protocol","port","interface"]} else null end),
+                more:(if $normal then [{name:"firewall_remove_rule",arguments:{target:$target,rule:$rule.id},said:"remove rule"}] else [] end)}]
+            + (if $normal then [{id:($target+":add"),text:"add a rule",columns:[],
+                tool:{name:"firewall_rule",arguments:{target:$target,rule:"new",direction:"input",verdict:"accept",protocol:"tcp",port:0,interface:""},
+                      ask:["direction","verdict","protocol","port","interface"]},more:[]}] else [] end)
+            + (if ($others|length)>0 then [{id:($target+":others"),text:("also in force here: " + ($others|join(", "))),
+                columns:[],tool:null,more:[],muted:true}] else [] end))} |
         .short=[.rows[].id] | walk(if type=="string" then clean else . end)' "$1"
 }
 provide_firewall_rows() {
@@ -86,12 +89,22 @@ provide_firewall_rows() {
     fi
 }
 firewall_unavailable() {   # A failed call cannot trigger another native authentication prompt.
-    jq -c 'def clean: '"$SCRUB_JQ"';
-        {title:"firewall",state:(if .status=="pending" then "native firewall authorization pending" elif .status=="unconfirmed" then "firewall recovery unconfirmed" else "native firewall unavailable" end),
-         rows:[{id:"firewall:unavailable",text:(if .status=="pending" then "waiting for native authorization" else "refresh native firewall status" end),columns:[
-            (if (.receipt|type)=="string" then .receipt[:400]|clean else "the native firewall result could not be verified" end)],
-            tool:null,more:[],muted:true}],short:["firewall:unavailable"]}' "$1" 2>/dev/null ||
-        printf '%s\n' '{"title":"firewall","state":"native firewall unavailable","rows":[],"short":[]}'
+    # What spark-shell on desktop still has to set up is said whole, with the way there: system's check runs the fix
+    # in a terminal window. Any other reason is the row's own words, never a column cut short.
+    case $(jq -r '.status // empty' "$1" 2>/dev/null) in
+        pending|unconfirmed) _fun='' ;;   # its helper answered: what it waits for is the page
+        *) _fun=$(firewall_setup_need) ;;
+    esac
+    jq -c --arg need "$_fun" 'def clean: '"$SCRUB_JQ"';
+        (if (.receipt|type)=="string" then .receipt[:400]|clean else "the firewall did not answer" end) as $why |
+        {title:"firewall",state:(if $need!="" then "not set up" elif .status=="pending" then "waiting for your authorization" elif .status=="unconfirmed" then "recovery unconfirmed" else "unavailable" end),
+         rows:(if $need!="" then
+                [{id:"firewall:setup",sign:"opens",text:"set up the firewall",columns:[],tool:null,more:[],children:"spark-shell://system/rows/check",group:null},
+                 {id:"firewall:unavailable",text:$need,columns:[],tool:null,more:[],muted:true},
+                 {id:"firewall:how",text:"spark-shell on desktop sets it up",columns:[],tool:null,more:[],muted:true}]
+               else [{id:"firewall:unavailable",text:(if .status=="pending" then "waiting for your authorization" else $why end),columns:[],tool:null,more:[],muted:true}] end)} |
+        .short=[.rows[].id]' "$1" 2>/dev/null ||
+        printf '%s\n' '{"title":"firewall","state":"unavailable","rows":[],"short":[]}'
 }
 provide_firewall_call() {   # ID TOOL ARGUMENTS -- the host already consumed the exact single-use grant
     printf '%s' "$3" | python3 -B -I "$REPO/lib/firewall_service.py" call "$2" > "$TMP/firewall.result" || :

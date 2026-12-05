@@ -10,6 +10,105 @@
   question starts without it. A press between two keys no longer reaches
   the row hidden under the keypad.
 
+## v0.185
+
+- The dialog shows every wait in one place: the action's name and the
+  moving bar at the top right, over the line, once the wait passes a
+  third of a second. That covers opening an app, copying, moving or
+  trashing files with the count, a page or a waveform on its way, a
+  step running, a place or folder loading, and spark thinking or
+  loading its model. Only spark showed the bar there before; the rest
+  wrote in the status row, or showed nothing.
+- The status row says results alone: receipts, notes and the selected
+  row's line.
+- A long name is cut in its middle, so a file's type and a batch's
+  count stay.
+
+## v0.184
+
+- Wi-Fi works again where wpa_supplicant runs the radio, as on a stock
+  Void machine: the networks in reach, join, a hidden network,
+  disconnect and forget. From v0.179 to v0.183 the page said "the native
+  Wi-Fi service is unavailable" there.
+- The Wi-Fi page has one row a network, as other desktops do: the one
+  in use, the saved ones in reach, then the others by signal. A network
+  with several access points is one row. A saved network out of reach
+  comes last and keeps connect and forget.
+- The Wi-Fi page asks for a scan when it opens, says "looking for
+  networks" until the first results are in, and lists them within about
+  a second of the scan's end.
+- Two networks of one name and different security are two rows: a saved
+  network with a key no longer stands for an open one of its name. An
+  access point that hides its name is not listed; "join a hidden
+  network" takes the name.
+- A connect or a join that is cancelled, or runs out of time, puts back
+  what it changed: the other saved networks are enabled again and a
+  network half joined is removed.
+- A wrong Wi-Fi password is told for what it is, on every Wi-Fi
+  service: "the network did not accept the connection (check its
+  password)". Under NetworkManager the join waited 25 seconds, said
+  "not confirmed" and left a profile with the wrong key, since v0.179.
+  It now ends when NetworkManager gives the network up, about 5
+  seconds on most networks, and takes its profile back. A saved network
+  that no longer connects, as after a router's password changed, is
+  told the same way under NetworkManager and iwd. A join the service
+  does not allow this account says that. A failed join says "the
+  previous connection was restored" only where one was in use; it said
+  so after a first join too.
+- A join's password prompt names its network: "the password for NAME,
+  not shown". It said "the password, not shown" over a list whose lit
+  row could be another network's.
+- Disconnect works again under NetworkManager. From v0.179 to v0.183
+  the Wi-Fi page answered "the native Wi-Fi service did not confirm the
+  request" and the network stayed in use.
+- Connecting to a network or a Bluetooth device, disconnecting,
+  Bluetooth power and a drive's mount, open and eject run when you pick
+  them, as before v0.179. Since then each opened a question first, and
+  a join opened it after its password. A network drive's connect,
+  disconnect and connect at login run the same way. A step spark plans
+  for them still asks, also when another line of its plan is edited
+  first.
+- Where wpa_supplicant runs the radio, a network you join is saved with
+  its key closed to other accounts. wpa_supplicant writes its file again
+  under its own umask, so a save can leave the file of Wi-Fi keys
+  readable by every account, as a save by wpa_cli or by v0.178 does.
+  `spark-shell on` now gives /etc/wpa_supplicant a default ACL that
+  keeps a new file there to root. Until it has, a joined or forgotten
+  network lasts until wpa_supplicant restarts, and the page says so.
+  `spark-shell check` has a wifi row that says which holds. It names a
+  file every account can already read and one left beside it that a
+  save would open, and says where wpa_supplicant's file takes no
+  changes or its process is hidden from this account.
+- Under NetworkManager, a network joined from the page reconnects by
+  itself and roams between its access points. Since v0.179 it was saved
+  with autoconnect off and tied to one access point.
+- Where no Wi-Fi service answers, the page says so and names the three
+  it works with. Where wpa_supplicant keeps Wi-Fi to a group the account
+  is not in, the page says that and names the group. It said "no tool
+  answers for wi-fi (nmcli, iwctl or wpa_cli)".
+- The firewall page reads on a machine without logind, such as Void
+  with seatd, and on Debian. It showed one line there. It says on or
+  off, the default traffic, a row a rule and add a rule. What is not set
+  up is said, with a row that opens System's check to set it up.
+- A wired or Wi-Fi connection's settings show what the interface holds
+  now, for IPv4 and IPv6: the address, the gateway and DNS, whoever runs
+  the network. A fixed address, automatic and DNS are offered only where
+  the change can be made. Elsewhere the page ends with one line that
+  says why, as where dhcpcd 10.5 runs the network on Void; v0.181 showed
+  three rows that refused. Under NetworkManager with nothing connected
+  the line is "no connection is in use".
+- VPN is listed only where NetworkManager runs the network, since its
+  profiles are NetworkManager's. Elsewhere it was one line, "native VPN
+  manager unavailable"; `spark-shell dialog vpn` now says why in one
+  line. Its page says connected or not connected, and a profile's row
+  shows its name and kind without its long id.
+- Where polkit's rules folder is closed to other accounts, as on Void
+  and Arch, `spark-shell on` no longer writes the drives' rule again at
+  every run or over one its admin changed, and `spark-shell off` removes
+  the rule it wrote. Off used to drop its record and leave the rule; a
+  rule left that way is taken as spark-shell's own again at the next on.
+- Debian: Wi-Fi and the firewall find their tools in /usr/sbin.
+
 ## v0.183
 
 - Storage connects network drives: an SMB share or an NFS export, by an

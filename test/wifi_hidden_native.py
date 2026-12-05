@@ -48,6 +48,16 @@ def exercise(folder, station, namespace, radio):
                 denied = untrusted.call("wifi_hidden", **arguments)
                 assert denied.get("isError") or denied.get("error"), denied
                 assert wifi_join.current(native)["profile"] == "/"
+            if security != "open":
+                # a wrong key: the answer names what to check, and the join leaves nothing
+                wrong = provider.call("wifi_hidden", **{**arguments, "password": "wrong-disposable-key"})
+                # nothing was connected before: no previous connection is named
+                told = json.dumps(wrong)
+                assert "the hidden network did not connect (check its name and password)" in told, wrong
+                assert "previous connection" not in told, wrong
+                assert wifi_join.current(native)["profile"] == "/"
+                assert set(str(p) for p in native.call(wifi_join.ROOT + "/Settings", NM + ".Settings", "ListConnections")) == before, \
+                    "a hidden join with a wrong key left its profile"
             result = provider.call("wifi_hidden", **arguments)
             assert result.get("structuredContent", {}).get("status") == "succeeded", result
             active = wifi_join.current(native)

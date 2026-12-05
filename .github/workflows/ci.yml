@@ -252,6 +252,7 @@ jobs:
           python3 -I test/vpn_assets_test.py
           python3 -I test/vpn_forms_test.py
           python3 -I test/wifi_join_test.py
+          python3 -I test/wpa_ctrl_test.py
           python3 -I test/wifi_live_test.py
           python3 -I test/wifi_iwd_test.py
           python3 -I test/notifications_test.py

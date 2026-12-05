@@ -137,7 +137,7 @@ for _ in range(int(sys.argv[3])):
                 # dhcpcd 10.5.x refuses every change after authentication (a recorded limit, its control-socket
                 # double free): each round authenticates, then the helper refuses it, and nothing is verified.
                 assert (output.count(b'AUTHENTICATION COMPLETE') == rounds and b'VERIFIED' not in output
-                        and len(refused) == rounds and all('safety update' in line for line in refused)), \
+                        and len(refused) == rounds and all('can stop when asked to change' in line for line in refused)), \
                     'dhcpcd 10.5.x did not refuse after authentication: ' + str(detail)
             else:
                 assert output.count(b'VERIFIED') == rounds and b'REFUSED' not in output, 'native private preflight was not authorized: ' + str(detail)

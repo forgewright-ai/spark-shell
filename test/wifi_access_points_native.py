@@ -94,7 +94,9 @@ def main(exercise=None, hidden=False):
                     time.sleep(.2)
                     continue
                 assert isinstance(rows, list), rows
-                points = [r for r in rows if r["name"] in (("", "Arc3 other AP") if hidden else ("Arc3 duplicate AP",))]
+                # a page's read: a last entry that says a scan is still running is no access point
+                points = [r for r in rows if r.get("kind") == "access-point"
+                          and r["name"] in (("", "Arc3 other AP") if hidden else ("Arc3 duplicate AP",))]
                 if len(points) == 2 and all(r["security"] == advertised for r in points):
                     break
                 if attempt and attempt % 20 == 0:
