@@ -313,6 +313,177 @@ ICONS = {
 # the session's signs (component/session/src/icons.rs): the bar's lock at rest, and the devices a step waits for
 SESSION = {"lock": lock(), "finger": finger(), "token": token(), "card": card()}
 
+
+# the dialog's own (phase 3 sheet): home's places, settings, system, power and the file types, in the same box and weight
+def home():
+    """A house: roof and walls one shape, the door cut in it."""
+    return poly("8,0.8 15.4,7.4 13.4,7.4 13.4,15.2 2.6,15.2 2.6,7.4 0.6,7.4") + rect(6.5, 10, 3, 5.2, ink=OFF)
+
+
+def apps():
+    return [s for x in (1.2, 9) for y in (1.2, 9) for s in rect(x, y, 5.8, 5.8, 1.4)]
+
+
+def folder():
+    return (path("M1,3.2 A1.4,1.4 0 0 1 2.4,1.8 H6.2 L7.8,3.8 H13.6 A1.4,1.4 0 0 1 15,5.2 V12.8 A1.4,1.4 0 0 1 13.6,14.2 H2.4 A1.4,1.4 0 0 1 1,12.8 Z")
+            + rect(1, 5.6, 14, 1.2, ink=OFF))
+
+
+def tiles():
+    """Workspaces: a window tiled beside two."""
+    return rect(1, 1.6, 7.4, 12.8, 1.4) + rect(9.8, 1.6, 5.2, 5.7, 1.4) + rect(9.8, 8.7, 5.2, 5.7, 1.4)
+
+
+def note():
+    """A note with its corner folded, two lines and a short one cut in it."""
+    body = path("M1.6,2.6 A1.4,1.4 0 0 1 3,1.2 H13 A1.4,1.4 0 0 1 14.4,2.6 V9.6 H9.6 V14.8 H3 A1.4,1.4 0 0 1 1.6,13.4 Z")
+    return body + poly("11,11 14.4,11 11,14.4") + rect(4, 4.2, 8, 1.4, ink=OFF) + rect(4, 7.2, 8, 1.4, ink=OFF) + rect(4, 10.2, 3.8, 1.4, ink=OFF)
+
+
+def gear():
+    pts = []
+    for i in range(8):
+        a = 45 * i
+        for d, r in ((-12, 5.6), (-8, 7.4), (8, 7.4), (12, 5.6), (22.5, 5.6)):
+            pts.append("%.3f,%.3f" % (8 + r * math.cos(math.radians(a + d)), 8 + r * math.sin(math.radians(a + d))))
+    return poly(" ".join(pts)) + disc(8, 8, 2.4, OFF)
+
+
+def computer():
+    """The machine: a tower, two bays and its button."""
+    return rect(3.4, 0.8, 9.2, 14.4, 1.4) + rect(5.4, 3, 5.2, 1.3, ink=OFF) + rect(5.4, 5.5, 5.2, 1.3, ink=OFF) + diamond(8, 11.4, 1.6, OFF)
+
+
+def question():
+    """A question mark cut in a disc; a diamond for its dot."""
+    return disc(8, 8, 7.2) + path("M5.6,6.2 A2.4,2.4 0 1 1 10.08,7.4 C9.5,8.4 8,8.6 8,10 V10.6", OFF, 1.8) + diamond(8, 12.9, 1.25, OFF)
+
+
+def info():
+    return disc(8, 8, 7.2) + diamond(8, 4.5, 1.3, OFF) + rect(7.1, 6.8, 1.8, 5.8, ink=OFF)
+
+
+def palette():
+    return (path("M8,0.8 C3.9,0.8 0.8,4 0.8,8 C0.8,12 4,15.2 8,15.2 C9.3,15.2 10,14.4 10,13.4 C10,12.5 9.4,12 9.4,11.1 C9.4,10.1 10.2,9.4 11.2,9.4 "
+                 "H12.4 C14,9.4 15.2,8.2 15.2,6.6 C15.2,3.3 12,0.8 8,0.8 Z")
+            + disc(4.4, 8.6, 1.35, OFF) + disc(4.9, 4.9, 1.35, OFF) + disc(8.4, 3.4, 1.35, OFF) + disc(11.8, 4.9, 1.35, OFF))
+
+
+def wallpaper():
+    """The screen with a landscape cut in it."""
+    return display() + poly("2.6,10 6.2,5.4 8.8,8.4 10.2,7 13.4,10", OFF)
+
+
+def statusbar():
+    """A screen drawn open, its bar solid along the top."""
+    return rect(1.75, 2.75, 12.5, 10.5, 1.2, sw=1.5) + path("M1,3.6 A1.6,1.6 0 0 1 2.6,2 H13.4 A1.6,1.6 0 0 1 15,3.6 V6.2 H1 Z")
+
+
+def wall():
+    """The firewall: a wall of bricks, three courses."""
+    h, m = 3.53, 1.1
+    rows = [1.6, 1.6 + h + m, 1.6 + 2 * (h + m)]
+    o = rect(1, 1.6, 14, 12.8, 1.2) + rect(1, rows[1] - m, 14, m, ink=OFF) + rect(1, rows[2] - m, 14, m, ink=OFF)
+    return o + rect(7.45, rows[0], m, h, ink=OFF) + rect(3.9, rows[1], m, h, ink=OFF) + rect(11, rows[1], m, h, ink=OFF) + rect(7.45, rows[2], m, h, ink=OFF)
+
+
+def mouse():
+    return rect(3.6, 0.8, 8.8, 14.4, 4.4) + rect(7.45, 0.8, 1.1, 5.6, ink=OFF) + rect(3.6, 6.4, 8.8, 1.1, ink=OFF)
+
+
+def touchpad():
+    return rect(1, 2, 14, 12, 1.8) + rect(1, 10.2, 14, 1.1, ink=OFF) + rect(7.45, 10.2, 1.1, 3.8, ink=OFF)
+
+
+def person():
+    return disc(8, 4.4, 3.4) + path("M1.4,15.2 C1.4,11.1 4.4,9.2 8,9.2 C11.6,9.2 14.6,11.1 14.6,15.2 Z")
+
+
+def voice():
+    """Voice input: a voice as five bars."""
+    return [s for x, h in ((1.2, 4.4), (4.2, 9.6), (7.1, 13.6), (10, 8), (13, 4)) for s in rect(x, 8 - h / 2, 1.8, h)]
+
+
+def plug():
+    """Connections: a plug, its two pins and its cord."""
+    return (rect(4.6, 0.8, 1.8, 4.2) + rect(9.6, 0.8, 1.8, 4.2) + path("M2.4,4.6 H13.6 V7.4 A5.6,5.6 0 0 1 2.4,7.4 Z")
+            + rect(7.1, 12.6, 1.8, 2.6))
+
+
+def pie():
+    """Space: a pie with one slice cut out of the whole."""
+    return disc(8, 8, 7.2) + line("8,0.4 8,8 14.6,11.8", 1.3, OFF)
+
+
+def bag():
+    """Software: a shopping bag, as the app stores draw it."""
+    return poly("1.8,5 14.2,5 13.2,15.2 2.8,15.2") + path("M5,5 V4.2 A3,3 0 0 1 11,4.2 V5", w=1.7)
+
+
+def logout():
+    return line("7,1.4 2,1.4 2,14.6 7,14.6", 2) + line("5.6,8 10.6,8", 2) + poly("10,3.8 15,8 10,12.2")
+
+
+def restart():
+    """An arrow round a circle, open at the top, its head turning into the gap."""
+    cx, cy, r = 8, 8.4, 5.8
+
+    def at(d, k=r):
+        return cx + k * math.cos(math.radians(d)), cy + k * math.sin(math.radians(d))
+    s, e = at(-60), at(-130)
+    t = (-math.sin(math.radians(-130)), math.cos(math.radians(-130)))
+    n = (math.cos(math.radians(-130)), math.sin(math.radians(-130)))
+    tip = (e[0] + 4.2 * t[0], e[1] + 4.2 * t[1])
+    b1 = (e[0] - 0.2 * t[0] + 3.4 * n[0], e[1] - 0.2 * t[1] + 3.4 * n[1])
+    b2 = (e[0] - 0.2 * t[0] - 3.4 * n[0], e[1] - 0.2 * t[1] - 3.4 * n[1])
+    return path("M%.3f,%.3f A%g,%g 0 1 1 %.3f,%.3f" % (s[0], s[1], r, r, e[0], e[1]), w=2) + poly("%.3f,%.3f %.3f,%.3f %.3f,%.3f" % (tip + b1 + b2))
+
+
+def picture():
+    return rect(1, 2, 14, 12, 1.6) + poly("2.6,12.4 6.4,7.4 9,10.4 10.6,8.8 13.4,12.4", OFF) + disc(11, 5.6, 1.6, OFF)
+
+
+def video():
+    return rect(1, 2.4, 14, 11.2, 1.8) + poly("6.2,5.2 11.2,8 6.2,10.8", OFF)
+
+
+def music():
+    return disc(5.4, 12, 3.1) + rect(6.7, 1.2, 1.8, 10.8) + poly("8.5,1.2 13.8,3.6 13.8,6.8 8.5,4.4")
+
+
+def page():
+    """A page with its corner folded: the files' kinds are cut in it."""
+    return path("M2.6,0.8 H9.2 V4.8 H13.4 V15.2 H2.6 Z") + poly("10.6,0.8 13.4,3.6 10.6,3.6")
+
+
+def text():
+    return page() + rect(4.6, 7, 6.8, 1.3, ink=OFF) + rect(4.6, 9.7, 6.8, 1.3, ink=OFF) + rect(4.6, 12.4, 4.4, 1.3, ink=OFF)
+
+
+def code():
+    return page() + line("6.6,7.2 4.6,9.8 6.6,12.4", 1.4, OFF) + line("9.4,7.2 11.4,9.8 9.4,12.4", 1.4, OFF)
+
+
+def slides():
+    return page() + rect(4.4, 7, 7.2, 5, 0.6, ink=OFF) + rect(5.8, 8.4, 4.4, 1.6)
+
+
+def spreadsheet():
+    return page() + rect(2.6, 8.4, 10.8, 1.1, ink=OFF) + rect(2.6, 11.6, 10.8, 1.1, ink=OFF) + rect(7.45, 5.8, 1.1, 9.4, ink=OFF)
+
+
+def archive():
+    return rect(0.8, 1.6, 14.4, 3.8, 1.2) + rect(1.8, 6.6, 12.4, 8.6, 1.2) + rect(5.6, 8.2, 4.8, 1.6, 0.8, ink=OFF)
+
+
+DIALOG = {
+    "home": home(), "apps": apps(), "folder": folder(), "tiles": tiles(), "note": note(), "gear": gear(), "computer": computer(),
+    "question": question(), "info": info(), "palette": palette(), "wallpaper": wallpaper(), "statusbar": statusbar(), "wall": wall(),
+    "mouse": mouse(), "touchpad": touchpad(), "person": person(), "voice": voice(), "plug": plug(), "pie": pie(), "bag": bag(),
+    "logout": logout(), "restart": restart(), "picture": picture(), "video": video(), "music": music(), "page": page(),
+    "text": text(), "code": code(), "slides": slides(), "spreadsheet": spreadsheet(), "archive": archive(),
+}
+
 HEAD = """//! The bar's icons, each drawn in a box of 16: written by component/bar/icons.py from its drawings, never by
 //! hand. A shape is a path, filled or stroked with flat ends and sharp corners; its ink is the part's tone,
 //! the tone faint (a wifi band the signal does not reach), or none: a hole cut in what is under it.
