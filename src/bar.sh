@@ -623,7 +623,7 @@ bar_line() {   # -> a refresh's JSON array: the facts for spark's bar, the block
     # the date and the time, one block
     _cd=$(date '+%a %d %b'); _ct=$(clock_text); bar_cells "$_cd $_ct"
     bar_add "$(bar_block clock '' "$(bar_span "$HEX_MUTED" "$_cd") $_ct" "$_bc" "date $_cd, time $_ct")"
-    bar_add "$(bar_block logo '' "$(bar_span "$HEX_ANSI_3" "$PANEL_PROMPT")" 1 home)"
+    bar_add "$(bar_block menu '' "$(bar_span "$HEX_ANSI_3" "$PANEL_PROMPT")" 1 home)"
     bar_group
     printf '[%s],\n' "$line"
 }
@@ -679,7 +679,7 @@ bar_click() {   # bar_click NAME INSTANCE BUTTON RELX WIDTH X; 4 and 5 are the w
         bar:top:1|bar:bottom:1) if command -v setsid >/dev/null 2>&1; then setsid sh "$REPO/spark-shell" bar "$2" </dev/null >/dev/null 2>&1 &
             else ( trap '' HUP; sh "$REPO/spark-shell" bar "$2" </dev/null >/dev/null 2>&1 & ); fi ;;
         bar:*) ;;
-        logo:*:1) bar_panel_open '' ;;
+        menu:*:1) bar_panel_open '' ;;
         # the right button on a module of spark's bar, and F9 with the keys on it: home's bar section, where its row
         # is. Sway's own bar keeps what the button did: it has no arrangement
         *:*:3) if ! arrange_row "$1"; then :; elif [ -n "${SPARK_BAR:-}" ]; then bar_panel_open bar; else "$_ac" "$1" "$2" "$3" "$4" "$5"; fi ;;
@@ -842,7 +842,7 @@ bar_volume_key() {   # bar_volume_key up|down|mute|mic
 }
 bar_names() {   # -> the block names present, without the ones hidden on spark's bar
     _hidden=''; ! sparkbar_draws || arrange_read
-    REM_LOOK=1 bar_status --once 2>/dev/null | jq -r --arg h " div logo $_hidden " '[.[].name | select(. as $n | $h | contains(" \($n) ") | not)] | unique | join(", ")' 2>/dev/null || :
+    REM_LOOK=1 bar_status --once 2>/dev/null | jq -r --arg h " div menu $_hidden " '[.[].name | select(. as $n | $h | contains(" \($n) ") | not)] | unique | join(", ")' 2>/dev/null || :
 }
 bar_tmux() {   # bar_tmux [on|off] WHICH
     if ! command -v tmux >/dev/null 2>&1; then [ "$2" = both ] || refuse_in bar "no tmux here (spark-shell on installs it)"; return 0; fi

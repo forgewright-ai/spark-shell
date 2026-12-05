@@ -176,13 +176,6 @@ fn look_of(get: &impl Fn(&str) -> Option<String>) -> (spark_winpad::app::Look, s
     (look, spark_winpad::buttons::Style::read(get))
 }
 
-/// Spark's mark wants the dark ground's S on a dark ground, the light one's on a light one.
-#[cfg(target_os = "linux")]
-fn dark_of(ground: spark_winpad::paint::Rgb) -> bool {
-    let byte = |v: f64| (v * 255.0).round().clamp(0.0, 255.0) as u8;
-    spark_winpad::pad::dark_ground(byte(ground.0), byte(ground.1), byte(ground.2))
-}
-
 #[cfg(target_os = "linux")]
 fn config() -> spark_winpad::app::Config {
     use spark_winpad::app::{Config, Titles};
@@ -286,57 +279,6 @@ fn icons(spark_shell: &str, px: i32) -> Vec<(String, String)> {
     serde_json::from_str(&out).map(|v| spark_winpad::pad::icon_paths(&v)).unwrap_or_default()
 }
 
-/// Spark's mark for the dialog's icon at `px`, from the assets next to spark-shell, the dark ground's or the light
-/// one's: the PNG nearest the size at or above it; past the largest, the SVG drawn at the size by rsvg-convert
-/// into a cache under XDG_RUNTIME_DIR, else the largest PNG, scaled. None when the assets are not there.
-#[cfg(target_os = "linux")]
-fn mark(spark_shell: &str, dark: bool, px: i32) -> Option<String> {
-    use spark_winpad::pad;
-    let dir = std::path::Path::new(spark_shell).parent().filter(|d| !d.as_os_str().is_empty())?.join("asset");
-    let file = dir.join(pad::mark_file(dark, px));
-    let largest = dir.join(pad::mark_file(dark, pad::MARK_PNGS[pad::MARK_PNGS.len() - 1]));
-    let drawn = if file.extension().is_some_and(|e| e == "svg") {
-        svg_at(&file, px)
-    } else {
-        Some(file).filter(|f| f.is_file())
-    };
-    drawn
-        .or_else(|| Some(largest).filter(|f| f.is_file()))
-        .map(|f| f.to_string_lossy().into_owned())
-}
-
-/// An SVG drawn at `px` square by rsvg-convert, kept under XDG_RUNTIME_DIR and drawn again only when the SVG is
-/// newer than what is kept. None without rsvg-convert, the runtime folder or a PNG out of it.
-#[cfg(target_os = "linux")]
-fn svg_at(svg: &std::path::Path, px: i32) -> Option<std::path::PathBuf> {
-    use std::os::unix::fs::DirBuilderExt;
-    use std::process::{Command, Stdio};
-    let run = std::env::var_os("XDG_RUNTIME_DIR").filter(|d| !d.is_empty())?;
-    let made = std::fs::metadata(svg).and_then(|m| m.modified()).ok()?;
-    let dir = std::path::PathBuf::from(run).join("spark-shell-app.icons");
-    std::fs::DirBuilder::new().recursive(true).mode(0o700).create(&dir).ok()?;
-    let name = format!("{}-{px}.png", svg.file_stem()?.to_string_lossy());
-    let out = dir.join(&name);
-    if std::fs::metadata(&out).and_then(|m| m.modified()).is_ok_and(|kept| kept >= made) {
-        return Some(out);
-    }
-    let size = px.clamp(8, 512).to_string();
-    let got = Command::new("rsvg-convert")
-        .args(["-w", &size, "-h", &size])
-        .arg(svg)
-        .stdin(Stdio::null())
-        .stderr(Stdio::null())
-        .output()
-        .ok()?;
-    if !got.status.success() || !got.stdout.starts_with(b"\x89PNG\r\n\x1a\n") {
-        return None;
-    }
-    let part = dir.join(format!(".{name}.{}", std::process::id()));
-    std::fs::write(&part, &got.stdout).ok()?;
-    std::fs::rename(&part, &out).ok()?;
-    Some(out)
-}
-
 /// Shows the pad until SIGTERM or SIGINT (Ok), or until the compositor or sway goes (Err).
 #[cfg(target_os = "linux")]
 fn run(keys: bool, to: Option<i64>) -> Result<(), String> {
@@ -366,8 +308,6 @@ fn run(keys: bool, to: Option<i64>) -> Result<(), String> {
     // thread starts: the threads inherit the blocked mask, so the signals reach this loop
     let signals = Signals::new(&[Signal::SIGUSR1, Signal::SIGUSR2, Signal::SIGHUP, Signal::SIGTERM, Signal::SIGINT]).map_err(|e| format!("signals: {e}"))?;
     let Some(_lock) = lock()? else { return Ok(()) };
-    // the ground spark's mark stands on, the pad's own and the bar's: the dark S on a dark ground, the light one on a light one
-    let dark = dark_of(cfg.look.ground);
     if !wayland_sys::client::is_lib_available() {
         return Err("libwayland-client.so.0 is missing (Wayland's client library)".into());
     }
@@ -393,7 +333,6 @@ fn run(keys: bool, to: Option<i64>) -> Result<(), String> {
         .insert(handle.clone())
         .map_err(|e| format!("event loop: {}", e.error))?;
     let stop = event_loop.get_signal();
-    let marks = spark_shell.clone();
     handle
         .insert_source(signals, move |ev, &mut (), app: &mut App| match ev.signal() {
             Signal::SIGUSR1 => app.keys_on(),
@@ -401,8 +340,7 @@ fn run(keys: bool, to: Option<i64>) -> Result<(), String> {
             Signal::SIGHUP => {
                 // a new theme worn in place: spark-shell wrote it to WINPAD_LOOK_FILE first
                 let (look, style) = look_of(&look_source());
-                let mark = mark(&marks, dark_of(look.ground), app.icon_px());
-                app.relook(look, style, mark);
+                app.relook(look, style);
             }
             _ => app.stop = true,
         })
@@ -464,13 +402,6 @@ fn run(keys: bool, to: Option<i64>) -> Result<(), String> {
         .map_err(|e| format!("event loop: {}", e.error))?;
     let px = app.icon_px();
     std::thread::spawn(move || {
-        // the dialog's mark first, spark's own: a file at hand, where the catalog takes its time
-        if let Some(path) = mark(&spark_shell, dark, px) {
-            let key = spark_winpad::pad::icon_key(spark_winpad::pad::DIALOG);
-            if tx.send(vec![(key, path)]).is_err() {
-                return;
-            }
-        }
         if tx.send(icons(&spark_shell, px)).is_ok() {
             std::thread::sleep(Duration::from_secs(5));
             let _ = tx.send(icons(&spark_shell, px));

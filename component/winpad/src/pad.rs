@@ -665,13 +665,8 @@ pub fn app_name(app: &str) -> String {
     }
 }
 
-/// The dialog's app id: on the pad it wears spark's own mark, the block-letter S, never an icon theme's.
+/// The dialog's app id: home's window, never on the pad. Minimized, it waits on the bar's menu.
 pub const DIALOG: &str = "spark-dialog";
-
-/// The heights spark's mark comes in as a PNG next to spark-shell (asset/favicon-N.png and its -light twin).
-pub const MARK_PNGS: [i32; 4] = [16, 19, 22, 26];
-
-pub use spark_theme::dark_ground;
 
 /// The look's variables a look file may set (WINPAD_LOOK_FILE): its colors, its transparency and its font, never
 /// the place, the files or what the pad runs.
@@ -706,17 +701,6 @@ pub fn look_lines(text: &str) -> std::collections::HashMap<String, String> {
         }
     }
     out
-}
-
-/// Spark's mark for an icon of `px` pixels on a ground: its file in the assets, favicon for a dark ground and
-/// favicon-light for a light one, never recolored. The PNG nearest the size at or above it; above the largest,
-/// the SVG, drawn at the size.
-pub fn mark_file(dark: bool, px: i32) -> String {
-    let stem = if dark { "favicon" } else { "favicon-light" };
-    match MARK_PNGS.iter().find(|&&n| n >= px) {
-        Some(n) => format!("{stem}-{n}.png"),
-        None => format!("{stem}.svg"),
-    }
 }
 
 /// An item's words, the dialog's rule: the app's name, then the window's title when it is not the name, both
@@ -1036,7 +1020,8 @@ pub struct Win {
 pub const MARK: &str = "_spark-shell.min.";
 
 /// The windows spark-shell minimized: in sway's scratchpad, with its mark, oldest first. A window that stood in
-/// a floating container went there with the container, so the mark is read at any depth under a node.
+/// a floating container went there with the container, so the mark is read at any depth under a node. Home, the
+/// dialog's window, is never the pad's: minimized, it waits on the bar's menu.
 pub fn minimized(tree: &Value) -> Vec<Win> {
     fn scratch(v: &Value) -> Option<&Value> {
         if v["type"] == "workspace" && v["name"] == "__i3_scratch" {
@@ -1074,6 +1059,7 @@ pub fn minimized(tree: &Value) -> Vec<Win> {
                 title: text(&c["name"]),
             })
         })
+        .filter(|w| w.app != DIALOG)
         .collect()
 }
 
@@ -1910,6 +1896,7 @@ mod tests {
               {"type":"output","name":"__i3","nodes":[{"type":"workspace","name":"__i3_scratch","nodes":[],"floating_nodes":[
                 {"type":"floating_con","id":10,"app_id":"foot","name":"~/projects/spark","marks":["_spark-shell.min.FB.10"]},
                 {"type":"floating_con","id":12,"app_id":"spark-dialog","name":"spark","marks":[]},
+                {"type":"floating_con","id":13,"app_id":"spark-dialog","name":"home","marks":["_spark-shell.min.float.13"]},
                 {"type":"floating_con","id":14,"app_id":null,"window_properties":{"class":"Steam"},"name":"Steam","marks":["x","_spark-shell.min.tiled.14"]}
               ]}]},
               {"type":"output","name":"HDMI-A-1","nodes":[{"type":"workspace","name":"1","nodes":[],"floating_nodes":[]}]}
@@ -1991,21 +1978,7 @@ mod tests {
     }
 
     #[test]
-    fn the_dialog_wears_sparks_mark_by_its_ground_at_the_size_or_above() {
-        // spark-shell's theme_is_dark: luminance under half
-        assert!(dark_ground(0x28, 0x2a, 0x38), "tokyonight-night's surface");
-        assert!(!dark_ground(0xf0, 0xeb, 0xdb), "solarized-light's");
-        assert!(!dark_ground(0xeb, 0xeb, 0xec), "the pad's own default");
-        assert!(dark_ground(127, 127, 127) && !dark_ground(128, 128, 128), "the line at half");
-        // the PNG nearest the icon at or above it; past the largest, the SVG at the size
-        assert_eq!(mark_file(true, Metrics::for_text(16.0).icon), "favicon-26.png");
-        assert_eq!(mark_file(false, 24), "favicon-light-26.png");
-        assert_eq!(mark_file(true, 18), "favicon-19.png");
-        assert_eq!(mark_file(true, 16), "favicon-16.png");
-        assert_eq!(mark_file(false, 12), "favicon-light-16.png");
-        assert_eq!(mark_file(true, 26), "favicon-26.png");
-        assert_eq!(mark_file(true, 27), "favicon.svg");
-        assert_eq!(mark_file(false, 48), "favicon-light.svg");
+    fn the_dialogs_icon_key_is_its_app_id() {
         assert_eq!(icon_key(DIALOG), "spark-dialog");
     }
 

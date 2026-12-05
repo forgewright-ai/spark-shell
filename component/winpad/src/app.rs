@@ -705,9 +705,9 @@ impl App {
     }
 
     /// A new theme from spark-shell (SIGHUP): its colors, its transparency and its font worn in place, where the pad
-    /// was once started again for it and blinked out. A font of another size lays the pad out again; spark's mark
-    /// (MARK, its file) follows the ground, dark or light; every title band is drawn again in the new buttons.
-    pub fn relook(&mut self, look: Look, style: crate::buttons::Style, mark: Option<String>) {
+    /// was once started again for it and blinked out. A font of another size lays the pad out again; every title
+    /// band is drawn again in the new buttons.
+    pub fn relook(&mut self, look: Look, style: crate::buttons::Style) {
         if look.font != self.cfg.look.font {
             let fonts = Fonts::new(&self.lib, &look.font);
             std::mem::replace(&mut self.fonts, fonts).free(&self.lib);
@@ -719,9 +719,6 @@ impl App {
         }
         self.cfg.look = look;
         self.cfg.titles.style = style;
-        if let Some(path) = mark {
-            self.icon_paths.insert(crate::pad::icon_key(crate::pad::DIALOG), path);
-        }
         for p in self.pictures.drain() {
             if let (_, Some(p)) = p {
                 p.free(&self.lib);
@@ -1620,7 +1617,8 @@ impl App {
                 }
                 // a group's count, circled and filled, in the accent over the icon's top right corner
                 if let Some(ch) = pad::badge(it.wins.len()) {
-                    c.badge(ix + side_px - 2.0, iy + 2.0, &ch.to_string(), look.accent);
+                    let under = if lit_here { look.lit } else { look.ground };
+                    c.badge(ix + side_px - 2.0, iy + 2.0, &ch.to_string(), under, look.accent);
                 }
                 if lay.view == View::Titles {
                     // the app's name in the text color, then the title muted; a lit item both in the text color
