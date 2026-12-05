@@ -621,7 +621,7 @@ layout_notifications() {   # layout_notifications [do-not-disturb on|off | dismi
         *) refuse "notifications takes do-not-disturb on|off, dismiss, restore or open" ;;
     esac
 }
-layout_storage() {   # layout_storage [mount|unmount|open|eject NAME]
+layout_storage() {   # layout_storage [mount|unmount|open|eject NAME | connect|disconnect|forget URL | login URL on|off]
     [ "$OS" != Darwin ] || refuse "not on macOS, which has its own Finder"
     case ${1:-} in
         '') storage_list > "$TMP/storage.l"
@@ -631,10 +631,26 @@ layout_storage() {   # layout_storage [mount|unmount|open|eject NAME]
                 elif [ -n "$_sm" ]; then echo "  $_sn  mounted at $_sm"
                 else echo "  $_sn  $(files_size "$_ss")"; fi
             done < "$TMP/storage.l"
+            netdrive_rows | while IFS="$US" read -r _na _nn _np _nu _nl _; do   # a share's name is the server's words: printed as they are
+                case $_np in '') _nw='not connected' ;; -) _nw=connected ;; *) _nw="connected at $_np" ;; esac
+                [ "$_nl" != login ] || _nw="$_nw, at login"
+                printf '%s  %s  %s\n' "$_nn" "$_nw" "$_na"
+            done
             _sh=$(storage_here); [ -z "$_sh" ] || echo "this computer  $_sh" ;;
         mount|unmount|open|eject) [ -n "${2:-}" ] || refuse "$1 takes a drive's name (spark-shell desktop storage lists them)"
             _sa=$1; shift; storage_act "$_sa" "$*" || exit 1 ;;
-        *) refuse "storage takes mount, unmount, open or eject, and a drive's name" ;;
+        connect) [ -n "${2:-}" ] && [ "$#" -eq 2 ] || refuse "connect takes a share's address: smb://server/share, smb://user@server/share or nfs://server/path"
+            _src=0; _sout=$(storage_act connect "$2") || _src=$?
+            if [ "$_src" -ne 0 ] && [ "$(jq -r .status "$TMP/netdrive.result" 2>/dev/null)" = needs-password ] && netdrive_password "$(jq -r .name "$TMP/netdrive.item")"; then
+                _src=0; _sout=$(storage_act connect "$2") || _src=$?   # PANEL_PASS from the terminal: never an argument, never a file
+            fi
+            printf '%s\n' "$_sout"; [ "$_src" -eq 0 ] || exit 1 ;;
+        disconnect|forget) [ -n "${2:-}" ] && [ "$#" -eq 2 ] || refuse "$1 takes a share's address (spark-shell desktop storage lists them)"
+            storage_act "$1" "$2" || exit 1 ;;
+        --login) netdrive_login ;;   # the desktop's start: the shares saved to connect at login
+        login) case ${3:-} in on|off) [ "$#" -eq 3 ] ;; *) false ;; esac || refuse "login takes a saved share's address and on or off"
+            storage_act login "$2 state=$3" || exit 1 ;;
+        *) refuse "storage takes mount, unmount, open or eject and a drive's name, or connect, disconnect, forget or login and a share's address" ;;
     esac
 }
 layout_power() {   # layout_power [lock|suspend|logout|restart|shutdown]

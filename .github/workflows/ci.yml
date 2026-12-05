@@ -216,6 +216,7 @@ jobs:
           python3 -I test/cleanup_test.py
           python3 -I test/printers_test.py
           python3 -I test/storage_test.py
+          python3 -I test/netdrive_test.py
           python3 -I test/launch_test.py
           python3 -I test/office_test.py
           python3 -I test/network_test.py

@@ -132,6 +132,13 @@
 #                                     what plays, and its controls
 #   spark-shell desktop storage [mount|unmount|open|eject NAME]
 #                                     the drives plugged in, the free space
+#   spark-shell desktop storage connect|disconnect|forget URL
+#                                     a network drive: smb://server/share,
+#                                     smb://user@server/share or
+#                                     nfs://server/path; its password goes
+#                                     to the keyring
+#   spark-shell desktop storage login URL on|off
+#                                     connect a saved one at each login
 #   spark-shell desktop power [lock|suspend|logout|restart|shutdown]
 #                                     lock, log out, suspend, restart, shut down
 #   spark-shell bar on|off            show or hide the status line and the bar
@@ -280,6 +287,8 @@ fi
 . "$REPO/src/arrange.sh"
 # shellcheck source=src/storage.sh
 . "$REPO/src/storage.sh"
+# shellcheck source=src/netdrive.sh
+. "$REPO/src/netdrive.sh"
 # shellcheck source=src/power.sh
 . "$REPO/src/power.sh"
 # shellcheck source=src/vault.sh
