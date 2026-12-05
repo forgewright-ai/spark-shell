@@ -29,6 +29,9 @@
   connects, as after a router's password changed, is told the same way
   under NetworkManager and iwd. A join the service does not allow this
   account says that.
+- A join's password prompt names its network: "the password for NAME,
+  not shown". It said "the password, not shown" over a list whose lit
+  row could be another network's.
 - Disconnect works again under NetworkManager. From v0.179 to v0.183
   the Wi-Fi page answered "the native Wi-Fi service did not confirm the
   request" and the network stayed in use.

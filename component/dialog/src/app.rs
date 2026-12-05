@@ -100,7 +100,18 @@ impl App {
         }
         let plain = field.replace('_', " ");
         if *masked {
-            return Some(format!("the {}, not shown", plain));
+            // a network's own row: the prompt says whose key it takes. A filter typed to find the row is cleared as
+            // the step asks, and the row then lit may be another network's
+            let whose = (step.call.name == "wifi_connect")
+                .then(|| self.asked_row(step.prov, &step.call))
+                .flatten()
+                .filter(|r| r.tool.as_ref() == Some(&step.call))
+                .map(|r| r.text.trim())
+                .filter(|n| !n.is_empty() && n.chars().count() <= 32 && !n.chars().any(char::is_control));
+            return Some(match whose {
+                Some(name) => format!("the {} for {}, not shown", plain, name),
+                None => format!("the {}, not shown", plain),
+            });
         }
         let said = self
             .tool_of(step)

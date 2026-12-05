@@ -623,6 +623,9 @@ fn a_join_asks_its_password_and_nothing_more() {
     at_row(&mut app, View::Section(0), 0);
     app.enter();
     assert!(matches!(app.mode, Mode::Ask { masked: true, .. }), "the key is asked, masked: {:?}", app.mode);
+    // the prompt names the network the key is for (v0.184: it said "the password, not shown" over a list whose lit
+    // row could be another network's, once the filter typed to find this one was cleared)
+    assert_eq!(app.placeholder(), "the password for Lab Home, not shown");
     typed(&mut app, "lab-home-key");
     app.enter();
     assert!(!matches!(app.mode, Mode::Confirm(_)), "the key typed and Enter is the yes: {:?}", app.mode);
@@ -753,7 +756,7 @@ fn a_secret_typed_for_a_step_at_home_is_not_searched_for() {
         typed: false,
     });
     assert!(matches!(app.mode, Mode::Ask { masked: true, .. }), "{:?}", app.mode);
-    assert_eq!(app.placeholder(), "the password, not shown");
+    assert_eq!(app.placeholder(), "the password for net, not shown");
     seen.lock().unwrap().clear();
     typed(&mut app, "hunter2 xyzzy");
     assert!(app.search_at.is_none(), "no search waits on a value typed for a step");
