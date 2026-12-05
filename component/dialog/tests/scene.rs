@@ -2783,7 +2783,7 @@ fn a_picture_on_its_way_shows_the_bar_never_words() {
     assert!(a.page_coming(), "the frames go on while it comes");
 }
 
-/// Sheet 2: a drawn icon on the lit row stands at 3 to 1 on its bar. Rosé Pine Dawn's accent alone stands at about
+/// Sheet 2: a drawn icon on the lit row stands at 3 to 1 on its bar. Rose Pine Dawn's accent alone stands at about
 /// 2.7 on its lit row (PANEL_HI: its ground 18 % toward its text), so the icon takes the accent toward the text;
 /// nord's accent stands as it is.
 #[test]
