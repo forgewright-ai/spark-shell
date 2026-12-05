@@ -76,7 +76,7 @@ fn semantic_search_on_the_frozen_requests() {
     let mut app = App::new(cfg, &labels);
     for (i, label) in SECTIONS.iter().enumerate() {
         let argv = vec![format!("{}/spark-shell", repo), "provide".into(), label.to_string()];
-        if let Ok(s) = Server::spawn(i, label, &argv, tx.clone()) {
+        if let Ok(s) = Server::spawn(i, label, &argv, tx.clone(), None) {
             app.servers.push(s);
         }
     }

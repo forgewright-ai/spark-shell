@@ -12388,6 +12388,14 @@ EOF
         && ok "runit: on desktop writes the sudo rule (zzz, reboot, poweroff, no argument, 0440, checked by visudo) and the polkit rule for your drives alone (#72, #73)" || bad "runit rules" "$out $(cat "$sud" "$pol" 2>&1)"
     _vs=$(grep -c . "$HOME/root.log"); out=$(sh "$SH" on desktop --yes -v 2>&1 || :)
     [ "$(grep -c . "$HOME/root.log")" = "$_vs" ] && printf '%s\n' "$out" | grep -q '^ok     power ' && ok "runit: on again finds both rules as written and writes neither" || bad "runit rules again" "$out"
+    # the drives' rule follows logind: elogind's seats make polkit see the local, active session; with none it sees no session
+    sed "s|@USER@|$me|g" "$REPO/template/etc/polkit-1/rules.d/50-spark-shell-storage-nologind.rules" | cmp -s - "$pol" \
+        && ok "runit with no logind: the drives' rule is v0.178's, byte for byte, for the desktop's user" || bad "storage rule no logind" "$(cat "$pol" 2>&1)"
+    mkdir -p "$H/root/run/systemd/seats"; out=$(sh "$SH" on desktop --yes 2>&1 || :)
+    grep -qF 'subject.local && subject.active' "$pol" && printf '%s\n' "$out" | grep -q '^ok     storage ' \
+        && ok "runit with elogind: on desktop rewrites the drives' rule for the local, active session polkit now sees" || bad "storage rule elogind" "$out $(cat "$pol" 2>&1)"
+    rm -rf "$H/root/run/systemd"; out=$(sh "$SH" on desktop --yes 2>&1 || :)
+    ! grep -q 'subject.active' "$pol" && printf '%s\n' "$out" | grep -q '^ok     storage ' && ok "runit with elogind gone: the rule is v0.178's again" || bad "storage rule back" "$out $(cat "$pol" 2>&1)"
     out=$(pw sh "$SH" panel power --list 2>&1 | sed -n '2,6p' | cut -f2)
     [ "$out" = "$(printf 'power lock\npower suspend\npower logout\npower restart\npower shutdown')" ] && ok "power rows on runit with the rule: suspend, restart and shut down through sudo" || bad "power runit rows" "$out"
     rm -f "$HOME/power.log"; out=$(pw sh "$SH" desktop power suspend 2>&1 || :)

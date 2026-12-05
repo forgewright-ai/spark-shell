@@ -137,6 +137,9 @@ def main(binary):
     minimize(binary, env, home)
     if sys.platform.startswith("linux"):
         tools_walk(binary, env, home)
+        if os.geteuid() != 0:
+            agent_prompt(binary, env, home)
+            agent_prompt(binary, env, home, touch=True)
     print("dialog_pty: %d failed" % failed)
     return 1 if failed else 0
 
@@ -1056,6 +1059,180 @@ def double_click(binary, env, home):
             os.kill(pid, signal.SIGKILL)
             os.waitpid(pid, 0)
         os.close(fd)
+
+
+def agent_prompt(binary, base_env, home, touch=False):
+    """A provider's privileged change asks for the administrator password (review finding A1). The dialog hands
+    its terminal to polkit's agent (a stand-in pkttyagent here) for the provider's own process, only after the
+    person's step: the agent is the terminal's foreground in its cooked mode, the password typed reaches it and
+    never the dialog, and the dialog draws again after. A registration before any step is refused.
+    touch: every step a tap, the bytes a terminal sends for a finger (foot sends a touch as the left button), and
+    no key but the password's: typing it needs a keyboard until the on-screen keyboard (A3.2)."""
+    tag = (lambda w: w + ", by touch") if touch else (lambda w: w)
+    log, answered = os.path.join(home, "agent-log"), os.path.join(home, "agent-answered")
+    for path in (log, answered):
+        if os.path.exists(path):
+            os.unlink(path)
+    fixture = os.path.join(home, "vault-provider.py")
+    with open(fixture, "w") as f:
+        f.write(r"""
+import json, os, sys, time
+sys.path.insert(0, sys.argv[2])
+from native_agent import registration
+log, answered = sys.argv[1], sys.argv[3]
+def note(**k):
+    with open(log, "a") as f: f.write(json.dumps(k) + "\n")
+def asks():
+    try:
+        with registration():
+            end = time.time() + 20   # as pkexec would: its answer comes from the agent
+            while time.time() < end and not os.path.exists(answered): time.sleep(.05)
+            return "registered"
+    except (OSError, ValueError) as e:
+        return "refused"
+note(early=asks(), pid=os.getpid())
+tool = {"name":"vault_open","title":"vault open","inputSchema":{"type":"object","properties":{}},"_meta":{"spark-shell/approval":True}}   # as a privileged change is
+rows = {"title":"Notes","rows":[{"id":"open","text":"Fixture vault","tool":{"name":"vault_open","arguments":{}}}]}
+for line in sys.stdin:
+    v = json.loads(line)
+    if "id" not in v: continue
+    m, result = v["method"], {}
+    if m == "initialize": result = {"protocolVersion":"2025-06-18","capabilities":{"tools":{},"resources":{}},"serverInfo":{"name":"notes","version":"1"}}
+    elif m == "tools/list": result = {"tools":[tool]}
+    elif m == "resources/read": result = {"contents":[{"uri":"spark-shell://notes/rows","mimeType":"application/json","text":json.dumps(rows)}]}
+    elif m == "tools/call":
+        note(call=asks())
+        result = {"isError":False,"structuredContent":{"receipt":"vault opened"},"content":[{"type":"text","text":"vault opened"}]}
+    print(json.dumps({"jsonrpc":"2.0","id":v["id"],"result":result}), flush=True)
+""")
+    # the provider is a shell that runs the process asking, as spark-shell provide does: a descendant, not itself
+    provider = os.path.join(home, "vault-provider")
+    with open(provider, "w") as f:
+        f.write('#!/bin/sh\n"%s" "%s" "$1" "%s" "%s"\n' % (sys.executable, fixture, os.path.join(REPO, "lib"), answered))
+    bin_dir = os.path.join(home, "agent-bin")
+    os.makedirs(bin_dir, exist_ok=True)
+    agent = os.path.join(bin_dir, "pkttyagent")
+    with open(agent, "w") as f:
+        f.write("#!" + sys.executable + "\n" + r"""
+import json, os, sys, termios, time
+a = sys.argv[1:]
+os.close(int(a[a.index("--notify-fd") + 1]))   # registered
+mode = termios.tcgetattr(0)
+quiet = termios.tcgetattr(0)
+quiet[3] &= ~termios.ECHO
+termios.tcsetattr(0, termios.TCSANOW, quiet)
+os.write(1, b"Password: ")
+line = b""
+while not line.endswith(b"\n"):
+    got = os.read(0, 1)
+    if not got: break
+    line += got
+termios.tcsetattr(0, termios.TCSANOW, mode)
+with open(os.environ["AGENT_LOG"], "a") as f:
+    f.write(json.dumps({"process": a[a.index("--process") + 1], "foreground": os.tcgetpgrp(0) == os.getpgrp(),
+                        "cooked": bool(mode[3] & termios.ICANON), "line": line.decode().strip()}) + "\n")
+open(os.environ["AGENT_ANSWERED"], "w").close()
+time.sleep(30)   # until the dialog ends it
+""")
+    for path in (provider, agent):
+        os.chmod(path, 0o700)
+    env = dict(base_env, PATH=bin_dir + ":" + base_env["PATH"], AGENT_LOG=log, AGENT_ANSWERED=answered)
+    argv = [binary, "--provider", provider + " " + log + " notes", "--composer", "", "--spark-shell", SS]   # a home place's name
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.execve(binary, argv, env)
+    fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 60, 0, 0))
+    seen = bytearray()
+    scr = Screen()
+    def wait_for(test, secs=10):
+        end = time.monotonic() + secs
+        while time.monotonic() < end:
+            if test(): return True
+            if select.select([fd], [], [], .1)[0]:
+                try: data = os.read(fd, 65536)
+                except OSError: break
+                seen.extend(data)
+                scr.feed(data)
+        return test()
+    def records():
+        if not os.path.exists(log): return []
+        with open(log) as f: return [json.loads(line) for line in f if line.endswith("\n")]
+    def where(text, below=0):
+        for r, line in enumerate(scr.cells):
+            c = "".join(line).find(text)
+            if r >= below and c >= 0:
+                return r, c
+        return None
+    def tap(text, below=0):
+        at = where(text, below)
+        assert at, "nothing to tap: " + text
+        os.write(fd, ("\x1b[<0;%d;%dM\x1b[<0;%d;%dm" % (at[1] + 2, at[0] + 1, at[1] + 2, at[0] + 1)).encode())
+    try:
+        assert wait_for(lambda: "notes" in scr.text() and "search" in scr.text()), "home did not draw"
+        assert wait_for(lambda: any("early" in r for r in records())), "the provider did not start"
+        if touch:
+            tap("notes", 1)   # the place on home, below the band
+        else:
+            os.write(fd, b"notes")
+            time.sleep(0.5)
+            os.write(fd, b"\r")
+        assert wait_for(lambda: "Fixture vault" in scr.text()), "notes did not open on the fixture's row"
+        if touch:
+            time.sleep(0.5)   # past a double tap's time: the row's tap is its own
+            tap("Fixture vault")
+            if not wait_for(lambda: b"Password: " in seen or "keep working" in scr.text(), 1.5):
+                tap("Fixture vault")   # an object's row: the first tap lights it, a second runs it
+                time.sleep(0.15)
+                tap("Fixture vault")
+        else:
+            os.write(fd, b"\x1b[B")   # opened from words typed, nothing is lit: an arrow lights the first row
+            time.sleep(0.3)
+            os.write(fd, b"\r")
+        if wait_for(lambda: b"Password: " in seen or "keep working" in scr.text(), 5) and b"Password: " not in seen:
+            if touch:
+                time.sleep(0.6)   # a tap within a double tap's time of the question is ignored (v0.129.3)
+                r, _ = where("keep working")
+                verb = next((k for k in range(r - 1, 0, -1) if "".join(scr.cells[k]).strip()), None)
+                assert verb is not None, "no verb above keep working"
+                c = len("".join(scr.cells[verb])) - len("".join(scr.cells[verb]).lstrip())
+                os.write(fd, ("\x1b[<0;%d;%dM\x1b[<0;%d;%dm" % (c + 2, verb + 1, c + 2, verb + 1)).encode())
+            else:
+                os.write(fd, b"\x1b[A")   # keep working is lit first: Up to the verb, Enter is the yes
+                time.sleep(0.3)
+                os.write(fd, b"\r")
+        assert wait_for(lambda: b"Password: " in seen, 10), "the agent did not prompt"
+        handed = len(seen)
+        os.write(fd, b"fixture-secret\r")
+        assert wait_for(lambda: any("call" in r for r in records()), 15), "the step did not end"
+        # the whole frame is drawn again over the prompt's lines: a section's step ends back on its list
+        ok(wait_for(lambda: b"\x1b[?1049h" in seen[handed:] and "Fixture vault" in scr.text() and "Password" not in scr.text()),
+           tag("the dialog takes its screen back and draws its list again"), scr.text()[-600:])
+        if touch:
+            time.sleep(0.5)
+            tap("notes", 0)   # the header's place name: back a level, home
+            ok(wait_for(lambda: "search" in scr.text() and "settings" in scr.text() and "Fixture vault" not in scr.text()),
+               tag("and takes taps again: the header goes home"), scr.text()[-600:])
+        else:
+            os.write(fd, b"\x1b")
+            ok(wait_for(lambda: "places" in scr.text() and "close  Esc" in scr.text()), tag("and reads keys again: Esc goes home"), scr.text()[-600:])
+        said = [r for r in records() if "process" in r]
+        notes = {k: r[k] for r in records() for k in ("early", "call", "pid") if k in r}
+        ok(notes.get("early") == "refused", tag("a registration before any step of the person's gets no prompt"), repr(notes))
+        ok(notes.get("call") == "registered" and len(said) == 1 and said[0]["process"].split(",")[0] == str(notes.get("pid")),
+           tag("the person's step gets polkit's agent once, for the provider's own process"), repr((notes, said)))
+        ok(said and said[0]["foreground"] and said[0]["cooked"] and said[0]["line"] == "fixture-secret",
+           tag("the agent is the terminal's foreground, in its cooked mode, and reads the password typed"), repr(said))
+        ok(b"fixture-secret" not in seen, tag("the password is never echoed nor drawn by the dialog"))
+        ok(b"\x1b[?1049l" in seen[:handed], tag("the dialog leaves its screen for the prompt"))
+    except (AssertionError, KeyError, IndexError, ValueError) as e:
+        ok(False, tag("the password prompt at the dialog's terminal"), str(e) + " " + scr.text()[-800:] + " " + repr(records()))
+    finally:
+        os.write(fd, b"\x11")
+        if not wait_for(lambda: os.waitpid(pid, os.WNOHANG)[0] != 0, 5):
+            os.kill(pid, signal.SIGKILL)
+            os.waitpid(pid, 0)
+    ps = subprocess.run(["ps", "-A", "-o", "command="], capture_output=True, text=True, errors="replace").stdout
+    ok(agent not in ps, tag("no agent outlives its prompt"))
 
 
 def keys(binary, env):

@@ -26,6 +26,9 @@ sys.path.insert(0, str(REPO / 'lib'))
 import dhcp
 import network_root
 
+# dhcpcd 10.5.x: the helper refuses every change (dhcp.require_mutation), so success is authentication then that refusal
+UNSAFE_DHCPCD = False
+
 
 def children(parent):
     observed = {}
@@ -130,7 +133,14 @@ for _ in range(int(sys.argv[3])):
             detail = [line[line.index(b'REFUSED'):].decode(errors='replace') for line in output.splitlines() if b'REFUSED' in line]
             detail += [line.decode(errors='replace') for line in output.splitlines()
                        if any(word in line.lower() for word in (b'failed', b'error', b'failure', b'complete'))]
-            assert output.count(b'VERIFIED') == rounds and b'REFUSED' not in output, 'native private preflight was not authorized: ' + str(detail)
+            if UNSAFE_DHCPCD:
+                # dhcpcd 10.5.x refuses every change after authentication (a recorded limit, its control-socket
+                # double free): each round authenticates, then the helper refuses it, and nothing is verified.
+                assert (output.count(b'AUTHENTICATION COMPLETE') == rounds and b'VERIFIED' not in output
+                        and len(refused) == rounds and all('safety update' in line for line in refused)), \
+                    'dhcpcd 10.5.x did not refuse after authentication: ' + str(detail)
+            else:
+                assert output.count(b'VERIFIED') == rounds and b'REFUSED' not in output, 'native private preflight was not authorized: ' + str(detail)
         elif mode == 'deny':
             assert b'REFUSED' in output and b'VERIFIED' not in output, 'native authentication denial did not propagate'
         else:
@@ -162,6 +172,8 @@ def main():
     account = pwd.getpwuid(uid)
     network_root.installation()
     interface = sys.argv[1]
+    global UNSAFE_DHCPCD
+    UNSAFE_DHCPCD = dhcp.query('--version')[1].startswith('10.5.')
     before, _ = dhcp.read_config()
     pid, _ = dhcp.owner(interface)
     target = dhcp.selection_identity(interface, pid)['device']
@@ -212,7 +224,8 @@ def main():
         for mode in ('success', 'deny', 'cancel'):
             conversation(account, token, password, mode)
             assert dhcp.read_config()[0] == before, 'read-only authentication proof changed native configuration'
-            print('PASS: native authentication ' + mode + ', private caller check and credential isolation', flush=True)
+            print('PASS: native authentication ' + mode + ', private caller check and credential isolation'
+                  + (' (dhcpcd 10.5.x: refused after authentication)' if UNSAFE_DHCPCD and mode == 'success' else ''), flush=True)
     finally:
         restored = subprocess.run(['chpasswd', '-e'], input=(account.pw_name + ':' + previous[1] + '\n').encode(),
                                   stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=5)

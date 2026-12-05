@@ -61,7 +61,10 @@ pub const ENV_KEEP_PREFIX: &[(&str, &str)] = &[
 ];
 
 pub fn env_kept(name: &str) -> bool {
-    name != "SPARK_SHELL_AUTH_FD" && (ENV_KEEP.iter().any(|(k, _)| *k == name) || ENV_KEEP_PREFIX.iter().any(|(p, _)| name.starts_with(p)))
+    // the two private channels are the dialog's own to give, never passed through
+    name != "SPARK_SHELL_AUTH_FD"
+        && name != "SPARK_SHELL_AUTH_AGENT_FD"
+        && (ENV_KEEP.iter().any(|(k, _)| *k == name) || ENV_KEEP_PREFIX.iter().any(|(p, _)| name.starts_with(p)))
 }
 
 /// What a provider says, as the reader thread hands it on.
@@ -229,7 +232,14 @@ pub fn argv_ok(argv: &[String]) -> Result<(), String> {
 }
 
 impl Server {
-    pub fn spawn(idx: usize, label: &str, argv: &[String], tx: SyncSender<Incoming>) -> Result<Server, String> {
+    /// `agent`: where a privileged change asks for the terminal, when the dialog may hand it over (agent.rs).
+    pub fn spawn(
+        idx: usize,
+        label: &str,
+        argv: &[String],
+        tx: SyncSender<Incoming>,
+        agent: Option<std::sync::mpsc::Sender<crate::agent::Handover>>,
+    ) -> Result<Server, String> {
         argv_ok(argv)?;
         let mut cmd = Command::new(&argv[0]);
         cmd.args(&argv[1..])
@@ -254,10 +264,28 @@ impl Server {
         approval.set_write_timeout(Some(Duration::from_secs(1))).map_err(|e| e.to_string())?;
         let fd = child_approval.as_raw_fd();
         cmd.env("SPARK_SHELL_AUTH_FD", "9");
+        // and one where its process asks for polkit's password prompt, the terminal's for a moment (agent.rs)
+        #[cfg(target_os = "linux")]
+        let channel = match agent {
+            Some(hand) => Some((crate::agent::channel().map_err(|e| e.to_string())?, hand)),
+            None => None,
+        };
+        #[cfg(target_os = "linux")]
+        let agent_fd = channel.as_ref().map(|((_, remote), _)| remote.as_raw_fd());
+        #[cfg(not(target_os = "linux"))]
+        let agent_fd: Option<std::os::fd::RawFd> = agent.and(None);
+        if agent_fd.is_some() {
+            cmd.env("SPARK_SHELL_AUTH_AGENT_FD", "8");
+        }
         unsafe {
             cmd.pre_exec(move || {
                 if libc::dup2(fd, 9) < 0 || libc::fcntl(9, libc::F_SETFD, 0) < 0 {
                     return Err(std::io::Error::last_os_error());
+                }
+                if let Some(a) = agent_fd {
+                    if libc::dup2(a, 8) < 0 || libc::fcntl(8, libc::F_SETFD, 0) < 0 {
+                        return Err(std::io::Error::last_os_error());
+                    }
                 }
                 Ok(())
             });
@@ -266,7 +294,13 @@ impl Server {
         let mut child = cmd.spawn().map_err(|e| format!("{}: {}", label, e))?;
         let out = child.stdout.take().ok_or("no stdout")?;
         let to = child.stdin.take().ok_or("no stdin")?;
-        let mut server = Server::on_pipes_with_approval(idx, label, out, to, tx, Some(approval));
+        let granted = Arc::new(Mutex::new(None));
+        #[cfg(target_os = "linux")]
+        if let Some(((local, remote), hand)) = channel {
+            drop(remote);
+            crate::agent::serve(local, child.id(), label.to_string(), granted.clone(), hand);
+        }
+        let mut server = Server::on_pipes_with_approval(idx, label, out, to, tx, Some(approval), granted);
         // Reap the child without blocking the UI thread.
         std::thread::spawn(move || {
             let _ = child.wait();
@@ -277,7 +311,7 @@ impl Server {
 
     /// A provider on a pair of pipes already open (the tests' stub servers).
     pub fn on_pipes(idx: usize, label: &str, from: impl Read + Send + 'static, to: impl Write + Send + 'static, tx: SyncSender<Incoming>) -> Server {
-        Self::on_pipes_with_approval(idx, label, from, to, tx, None)
+        Self::on_pipes_with_approval(idx, label, from, to, tx, None, Arc::new(Mutex::new(None)))
     }
 
     fn on_pipes_with_approval(
@@ -287,6 +321,7 @@ impl Server {
         to: impl Write + Send + 'static,
         tx: SyncSender<Incoming>,
         approval: Option<UnixStream>,
+        granted: Arc<Mutex<Option<Instant>>>,
     ) -> Server {
         let outbox = Arc::new(Outbox::default());
         std::thread::spawn({
@@ -295,7 +330,7 @@ impl Server {
         });
         std::thread::spawn({
             let (outbox, tx) = (outbox.clone(), tx.clone());
-            move || write_lines(idx, to, outbox, tx, approval)
+            move || write_lines(idx, to, outbox, tx, approval, granted)
         });
         Server {
             argv: vec![],
@@ -426,7 +461,15 @@ impl Server {
 
 /// A provider's writer thread: it writes the queued lines in order, a piece at a time. It ends when the queue
 /// closes or a write fails, and the provider's input closes with it. A failed write reports the provider gone.
-fn write_lines(idx: usize, mut to: impl Write, outbox: Arc<Outbox>, tx: SyncSender<Incoming>, mut approval: Option<UnixStream>) {
+/// `granted`: when the person's last grant went out, the only window in which its provider may ask for a password.
+fn write_lines(
+    idx: usize,
+    mut to: impl Write,
+    outbox: Arc<Outbox>,
+    tx: SyncSender<Incoming>,
+    mut approval: Option<UnixStream>,
+    granted: Arc<Mutex<Option<Instant>>>,
+) {
     loop {
         let line = {
             let mut q = outbox.state();
@@ -443,7 +486,9 @@ fn write_lines(idx: usize, mut to: impl Write, outbox: Arc<Outbox>, tx: SyncSend
         let bytes = line.bytes();
         let Outbound { line, approval: grant, .. } = line;
         let mut sent = match (grant, approval.as_mut()) {
-            (Some(g), Some(channel)) => channel.write_all(&g),
+            (Some(g), Some(channel)) => channel.write_all(&g).inspect(|_| {
+                *granted.lock().unwrap_or_else(PoisonError::into_inner) = Some(Instant::now());
+            }),
             // A generic MCP provider does not implement this local extension.
             // Its own authorization still applies; the host already checks consent.
             _ => Ok(()),
@@ -544,7 +589,8 @@ mod tests {
         let (approval, grants) = UnixStream::pair().unwrap();
         grants.set_read_timeout(Some(Duration::from_millis(50))).unwrap();
         let (tx, _said) = std::sync::mpsc::sync_channel(8);
-        let mut server = Server::on_pipes_with_approval(0, "fixture", from, to, tx, Some(approval));
+        let granted = Arc::new(Mutex::new(None));
+        let mut server = Server::on_pipes_with_approval(0, "fixture", from, to, tx, Some(approval), granted.clone());
         let mut input = BufReader::new(input);
         let mut grants = BufReader::new(grants);
         let params = json!({"name":"wifi_hidden","arguments":{"name":"fixture","password":"fixture secret"}});
@@ -553,6 +599,7 @@ mod tests {
         input.read_line(&mut line).unwrap();
         let mut grant = String::new();
         assert!(grants.read_line(&mut grant).is_err(), "model calls have no grant");
+        assert!(granted.lock().unwrap().is_none(), "nor open the window for a password prompt (agent.rs)");
         let id = server.request_person(params.clone(), Kind::Set, T_CALL).unwrap();
         line.clear();
         input.read_line(&mut line).unwrap();
@@ -561,7 +608,9 @@ mod tests {
             serde_json::from_str::<Value>(&grant).unwrap(),
             json!({"id":id,"name":params["name"],"arguments":params["arguments"]})
         );
+        assert!(granted.lock().unwrap().is_some(), "the person's grant opens it");
         assert!(!env_kept("SPARK_SHELL_AUTH_FD"));
+        assert!(!env_kept("SPARK_SHELL_AUTH_AGENT_FD"));
         server.close_stdin();
     }
 

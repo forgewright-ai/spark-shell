@@ -481,9 +481,11 @@ def inside(parent_net, parent_pid):
         assert journal.read()['pending']['receipt'] == 'e' * 64
         domain = Firewall(journal, client, module, lambda: None)
         selected = domain.select()
-        assert selected['active'] and journal.read()['pending'] is None
-        assert journal.read()['last'] == {'receipt': 'e' * 64, 'status': 'trial'}
+        # Status finds the outcome but never writes it; the next change does.
+        assert selected['active'] and journal.read()['pending']['receipt'] == 'e' * 64
+        assert domain.interrupted == 'e' * 64 and domain.state['last'] == {'receipt': 'e' * 64, 'status': 'trial'}
         assert domain.change('cancel', selected['reference'], 'f' * 64)['status'] == 'recovered'
+        assert journal.read()['pending'] is None
         selected = domain.select()
         with patch.object(client, 'transaction', side_effect=Refused('fixture dispatch interruption', 'unconfirmed')):
             try:
@@ -494,7 +496,8 @@ def inside(parent_net, parent_pid):
                 raise AssertionError('a failed native dispatch was reported as complete')
         domain = Firewall(journal, client, module, lambda: None)
         domain.select()
-        assert journal.read()['last'] == {'receipt': '1' * 64, 'status': 'not-applied'}
+        assert journal.read()['pending']['receipt'] == '1' * 64
+        assert domain.state['last'] == {'receipt': '1' * 64, 'status': 'not-applied'}
     client.close()
     assert listed('table', 'inet', 'unrelated') == foreign, 'unrelated native policy changed'
     # Lost completion plus an unrelated native edit must not silently infer

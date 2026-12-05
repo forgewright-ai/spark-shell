@@ -42,6 +42,8 @@ class ImportBoundary(unittest.TestCase):
         self.assertEqual(preflight('openvpn', b'client\nca "trusted root.pem"\nkey client.key\ncert client.crt\n'),
                          ['trusted root.pem', 'client.key', 'client.crt'])
         self.assertEqual(preflight('openvpn', b'http-proxy proxy.example 8080\nsocks-proxy proxy.example 1080 auto\n'), [])
+        # auto-nct is OpenVPN's keyword (auto with no cleartext password), never a file
+        self.assertEqual(preflight('openvpn', b'http-proxy proxy.example 8080 auto-nct\n'), [])
         with self.assertRaises(Refused):
             preflight('openvpn', b'client\nauth-user-pass credentials.txt\n')
 
