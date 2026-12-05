@@ -24,7 +24,7 @@
   service: "the network did not accept the connection (check its
   password)". Under NetworkManager the join waited 25 seconds, said
   "not confirmed" and left a profile with the wrong key, since v0.179.
-  It now ends when NetworkManager gives the network up, about 4
+  It now ends when NetworkManager gives the network up, about 5
   seconds on most networks, and takes its profile back. A saved network
   that no longer connects, as after a router's password changed, is
   told the same way under NetworkManager and iwd. A join the service

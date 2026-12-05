@@ -1025,10 +1025,10 @@ OS=Linux; ROOT=$PAGE/root; TMP=$PAGE/tmp; STATE_DIR=$PAGE/state; REPO=$PAGE_REPO
 scrub_text() { cat; }
 bar_wired() { echo eth0; }
 bar_wireless() { echo wlan0; }
-ip() {   # the kernel's answers, as files
+ip() {   # the kernel's answers, as files; with a file named late, the routes a moment after the addresses
     case "$*" in
         '-j addr show dev '*) cat "$PAGE/addr.json" ;;
-        '-j -4 route show default dev '*) cat "$PAGE/route4.json" ;;
+        '-j -4 route show default dev '*) [ ! -e "$PAGE/late" ] || sleep .3; cat "$PAGE/route4.json" ;;
         '-j -6 route show default dev '*) cat "$PAGE/route6.json" ;;
         *) return 1 ;;
     esac
@@ -1114,6 +1114,19 @@ python3() {   # lib/network.py's answer for one family: its JSON on stdout, a re
         self.assertEqual(self.rows()[1], [("ipv4", "ipv4 no address"), ("ipv6", "ipv6 no address"), (None, "not set from here")])
         (self.page / "addr.json").write_text("not json")
         self.assertEqual(self.rows()[1], [("ipv4", "ipv4 no address"), ("ipv6", "ipv6 no address"), (None, "not set from here")])
+
+    def test_an_answer_that_is_not_json_says_nothing_where_sigpipe_is_ignored(self):
+        # A service manager and GitHub's runners start a program with SIGPIPE ignored: a write into a pipe whose
+        # reader left is then told on stderr. The first reader piped its three answers into one jq, which leaves at
+        # an answer that is not JSON: the next answer's write failed, and `want --json` held "printf: I/O error".
+        (self.page / "addr.json").write_text("2: eth0    inet 192.0.2.10/24 brd 192.0.2.255 scope global eth0\n")
+        (self.page / "late").touch()
+        result = subprocess.run(["sh", "-c", "trap '' PIPE\n" + self.SCRIPT, "page", "network_live", "eth0"], capture_output=True,
+                                text=True, timeout=20, env={**os.environ, "PAGE": str(self.page), "PAGE_REPO": str(REPO)})
+        self.assertEqual((result.returncode, result.stderr), (0, ""))
+        self.assertEqual(json.loads(result.stdout), {"up": False,
+            "ipv4": {"addresses": [], "dynamic": False, "local": False, "gateway": ""},
+            "ipv6": {"addresses": [], "dynamic": False, "local": False, "gateway": ""}, "dns": {"ipv4": [], "ipv6": []}})
 
     def test_a_local_resolver_is_asked_which_servers_this_link_uses(self):
         (self.page / "root/etc/resolv.conf").write_text("nameserver 127.0.0.53\noptions edns0\n")

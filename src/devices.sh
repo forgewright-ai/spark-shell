@@ -484,9 +484,13 @@ network_live() {   # IF -> what the interface holds now, JSON: {up, ipv4: {addre
                 case $_nlr in *[!\ ]*) _nld=$_nlr ;; esac
             fi ;;
     esac
-    { ip -j addr show dev "$1" 2>/dev/null || echo '[]'; ip -j -4 route show default dev "$1" 2>/dev/null || echo '[]'; ip -j -6 route show default dev "$1" 2>/dev/null || echo '[]'; } |
-        jq -cs --arg dns "$_nld" '
-            (.[0][0] // {}) as $link |
+    # Each answer in a file of its own, never three down one pipe: jq leaves at an answer that is not JSON, and the
+    # next write into its pipe is an error on stderr wherever SIGPIPE is ignored (under a service manager).
+    ip -j addr show dev "$1" > "$TMP/network.link" 2>/dev/null || echo '[]' > "$TMP/network.link"
+    ip -j -4 route show default dev "$1" > "$TMP/network.route4" 2>/dev/null || echo '[]' > "$TMP/network.route4"
+    ip -j -6 route show default dev "$1" > "$TMP/network.route6" 2>/dev/null || echo '[]' > "$TMP/network.route6"
+    jq -cn --arg dns "$_nld" --slurpfile links "$TMP/network.link" --slurpfile route4 "$TMP/network.route4" --slurpfile route6 "$TMP/network.route6" '
+            ($links[0][0] // {}) as $link |
             def held($family; $routes):
                 [($link.addr_info // [])[] | select(.family == $family and (.deprecated | not))] as $all |
                 ([$all[] | select(.scope == "global" or .scope == "site")] | if length > 0 or $family == "inet" then . else [$all[] | select(.scope == "link")] end) as $shown |
@@ -495,7 +499,7 @@ network_live() {   # IF -> what the interface holds now, JSON: {up, ipv4: {addre
             ($dns | split(" ") | map(select(length > 0) | sub("%.*$"; ""))) as $servers |
             # a driver that never tells its state (USB tethering) says UNKNOWN: its carrier is the answer then
             {up: ($link.operstate == "UP" or ($link.operstate == "UNKNOWN" and (($link.flags // []) | index("LOWER_UP")) != null)),
-             ipv4: held("inet"; .[1]), ipv6: held("inet6"; .[2]),
+             ipv4: held("inet"; $route4[0]), ipv6: held("inet6"; $route6[0]),
              dns: {ipv4: [$servers[] | select(test(":") | not)], ipv6: [$servers[] | select(test(":"))]}}' 2>/dev/null ||
         echo '{"up":false,"ipv4":{"addresses":[],"dynamic":false,"local":false,"gateway":""},"ipv6":{"addresses":[],"dynamic":false,"local":false,"gateway":""},"dns":{"ipv4":[],"ipv6":[]}}'
 }
