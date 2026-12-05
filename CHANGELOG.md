@@ -1,5 +1,32 @@
 # Changelog
 
+## v0.182
+
+- System's pages (check, updates, space, running, software, details)
+  use home's rows in a window, and full screen the three panes of the
+  menu: the list from the left edge, the lit row's page, its actions.
+  They were a tight table, in a column of its own full screen. A label
+  is small and its value full size, a heading is in the accent, and the
+  lit row spans the list.
+- Updates shows the versions first, then update spark-shell and update
+  system.
+- Running shows each program's memory and process count, whatever the
+  window's size; a long name ends in an ellipsis.
+- A copy with no release tag says "no release named" for its version,
+  not a bare "v".
+- Key chips have an edge at 3:1 contrast or more against what they sit
+  on, in every theme, dark and light, as the web's accessibility
+  guidelines ask of a control's edge.
+- Power groups its rows as session (lock, log out) and system (suspend,
+  restart, shut down), as KDE Plasma does. Log out, restart and shut
+  down name the windows they close.
+- In power, F11 restarts and F12 shuts down, each asking first. Log out
+  shows Super+Shift+e, and that key now logs out through spark-shell,
+  falling back to sway's exit.
+- A window's "capture this window" shows its key, Super+Print.
+- About says "a minimal desktop for Linux".
+- The login card's switch key shows both arrows, left and right.
+
 ## v0.181
 
 - A touchscreen or a pen tablet can be put on one screen, from the

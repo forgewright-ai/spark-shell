@@ -1831,6 +1831,9 @@ fn main() {
                 }
                 if let Some(action) = app.cfg.keys.action(k) {
                     app.hint_key(action);
+                } else if let (KeyCode::F(n), event::KeyEventKind::Press, true) = (k.code, k.kind, k.modifiers.is_empty()) {
+                    // a function key no action holds runs the row of the place that names it (v0.182: power's F11, F12)
+                    app.function_key(&format!("F{n}"));
                 } else if let KeyCode::Char(c) = k.code {
                     if !k.modifiers.intersects(KeyModifiers::CONTROL | KeyModifiers::ALT | KeyModifiers::SUPER) {
                         // Space rebound from select keeps what else it does: the player's play, a switch's flip

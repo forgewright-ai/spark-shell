@@ -819,6 +819,7 @@ fn a_refused_undo_remains_available_after_native_readback_fails() {
             pick: None,
             value: None,
             children: None,
+            key: None,
         },
     };
     app.undo = Some(undo.clone());

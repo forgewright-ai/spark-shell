@@ -260,20 +260,12 @@ pub fn kind(app: &App) -> Kind {
     }
     match app.view {
         View::Home | View::Apps => kind_of(app, &app.list_items()),
-        View::Folder(..)
-            if app.files_pane_view().is_some()
-                || crate::appearance::gallery(&app.view)
-                || crate::appearance::section(&app.view)
-                || crate::appearance::screen(&app.view) =>
-        {
-            kind_of(app, &app.list_items())
-        }
+        // every folder and a row's steps: kind_of gives each its section's body (v0.182)
+        View::Folder(..) | View::Steps(_) => kind_of(app, &app.list_items()),
         View::Dest(d) if d == crate::app::SETTINGS_DEST => kind_of(app, &app.list_items()),
         View::Section(_) | View::Help => kind_of(app, &app.list_items()),
         View::Dest(d) if d == crate::app::WORKSPACE_DEST || d == crate::app::CALENDAR_DEST => kind_of(app, &app.list_items()),
-        View::Steps(_) if theme_steps(app) => kind_of(app, &app.list_items()),
         View::About => kind_of(app, &app.list_items()),
-        View::Folder(_, ref uri) if uri.as_str() == CLOCK => kind_of(app, &app.list_items()),
         _ => Kind::Grid,
     }
 }
@@ -318,6 +310,13 @@ fn kind_of(app: &App, items: &[Item]) -> Kind {
         View::About if items.iter().all(known) => Kind::Place,
         View::Folder(_, ref uri) if uri.as_str() == CLOCK && items.iter().all(known) => Kind::Place,
         View::Steps(_) if theme_steps(app) && items.iter().all(known) => Kind::Page,
+        // every other folder, and a row's steps, in its section's body (v0.182: system's pages drew the grid's tight
+        // lines, in a column of their own when full screen). Files' finds stay the grid's: they are home's, not a view
+        View::Folder(p, _) | View::Steps(p) if items.iter().all(known) => match app.providers.get(p).map(|x| x.label.as_str()) {
+            Some("files") | None => Kind::Grid,
+            Some(l) if PLACES.contains(&l) || l == "window" || l == "layout" => Kind::Place,
+            Some(_) => Kind::Page,
+        },
         _ => Kind::Grid,
     }
 }
@@ -492,6 +491,19 @@ struct Tones {
     alarm: Rgb,
     /// The ground of the list and of the actions beside a page (v0.174): half a step from the window's to the lit row's.
     panel: Rgb,
+    /// A key chip's edge (v0.182): see keycap.
+    key: Rgb,
+}
+
+/// A key chip's edge (v0.182): the muted color moved toward the text by twentieths until it stands at 3 to 1 or more
+/// against every ground a chip sits on, as WCAG 2.1 asks of a control's edge; else black or white, whichever stands
+/// further from them.
+pub fn keycap(muted: Rgb, ink: Rgb, grounds: &[Rgb]) -> Rgb {
+    let least = |c: Rgb| grounds.iter().map(|g| crate::picker::contrast(c, *g)).min().unwrap_or(2100);
+    (0..=20)
+        .map(|p| frame::blend(muted, ink, f64::from(p) / 20.0))
+        .find(|c| least(*c) >= 300)
+        .unwrap_or_else(|| if least([0; 3]) >= least([0xff; 3]) { [0; 3] } else { [0xff; 3] })
 }
 
 fn rgb(c: Color, or: Rgb) -> Rgb {
@@ -523,6 +535,15 @@ impl Pen<'_> {
         if w > 0.0 && h > 0.0 {
             self.steps.push(Step::Fill { x, y, w, h, color });
         }
+    }
+    /// A key's chip: its ground, and its edge in the key tone, a pixel wide, so the chip stands out wherever it sits.
+    fn chip(&mut self, x: f64, y: f64, w: f64, h: f64, ground: Rgb) {
+        let edge = self.t.key;
+        self.fill(x, y, w, h, ground);
+        self.fill(x, y, w, 1.0, edge);
+        self.fill(x, y + h - 1.0, w, 1.0, edge);
+        self.fill(x, y + 1.0, 1.0, h - 2.0, edge);
+        self.fill(x + w - 1.0, y + 1.0, 1.0, h - 2.0, edge);
     }
     fn width(&self, s: &str, size: Size) -> f64 {
         cells(s) as f64 * self.m.adv(size)
@@ -604,6 +625,10 @@ pub fn build(app: &App, pal: &Palette, m: &Metrics, w: f64, h: f64, was: &[Scrol
             band: rgb(pal.band, [0x44; 3]),
             alarm: rgb(pal.alarm, ink),
             panel: frame::blend(rgb(pal.surface, [0x1f; 3]), rgb(pal.lit, [0x44; 3]), 0.5),
+            key: {
+                let (ground, lit) = (rgb(pal.surface, [0x1f; 3]), rgb(pal.lit, [0x44; 3]));
+                keycap(rgb(pal.muted, ink), ink, &[ground, lit, frame::blend(ground, lit, 0.5)])
+            },
         },
         steps: vec![],
         hits: vec![],
@@ -1195,7 +1220,7 @@ impl Keys {
                 if *key {
                     let w = pen.width(text, Size::Small) + m.px(16.0);
                     if !dim {
-                        pen.fill(x, base - m.px(15.0), w, m.px(21.0), t.lit);
+                        pen.chip(x, base - m.px(15.0), w, m.px(21.0), t.lit);
                     }
                     pen.text(x + m.px(8.0), base, text, Size::Small, ink, false);
                     x += w;
@@ -1331,6 +1356,9 @@ struct Shape {
     bare: bool,
     /// A setting is one row, its options side by side (C3, v0.161): a page of settings.
     c3: bool,
+    /// A fact (a value nothing acts on) is a line of its own, its label small and its value in the text's size, and
+    /// a row says its wide words where they fit (v0.182): a place's rows, as its page has them.
+    facts: bool,
 }
 
 /// What an app is, beside or under its name: the entry's own word for its kind, else its comment.
@@ -1367,6 +1395,51 @@ fn note(r: &crate::model::Row) -> bool {
         && r.columns.is_empty()
         && r.key.is_none()
         && r.map.is_none()
+}
+
+/// A row nothing acts on that says a value: a fact, a small label beside its value as a page has it (v0.182: updates'
+/// releases, space's disk, about's machine).
+fn fact(r: &crate::model::Row) -> bool {
+    !App::pickable(r) && !r.muted && r.key.is_none() && r.columns.iter().any(|c| !c.is_empty())
+}
+
+/// Whether the item at `at` stands among facts alone: nothing in its block (the rows between two breaks, a heading or
+/// air) can be lit. A count among folders stays a row as they are (v0.182).
+fn among_facts(app: &App, items: &[Item], at: usize) -> bool {
+    let brk = |it: &Item| matches!(it, Item::Blank | Item::Heading(_)) || app.row_ref(it).is_some_and(|r| r.text.trim().is_empty() && note(r));
+    let start = items[..at].iter().rposition(brk).map_or(0, |i| i + 1);
+    let end = items[at..].iter().position(brk).map_or(items.len(), |i| at + i);
+    !items[start..end].iter().any(|it| app.pickable_item(it))
+}
+
+/// A row's columns as one line of words, the empty ones left out.
+fn said(columns: &[String]) -> String {
+    columns
+        .iter()
+        .filter(|c| !c.trim().is_empty())
+        .cloned()
+        .collect::<Vec<_>>()
+        .join(crate::ui::SEP)
+}
+
+/// The words column of a place whose rows carry wide words (a program's processes, v0.182): past the longest name,
+/// as list() sets it, but never so far that the widest words lose their end; a longer name ends in an ellipsis.
+/// `width` is the list's, end to end. A folder's only: the workspaces keep their windows' columns, a group each.
+fn wide_column(app: &App, m: &Metrics, items: &[Item], width: f64) -> Option<f64> {
+    if !matches!(app.view, View::Folder(..)) {
+        return None;
+    }
+    let rows: Vec<&crate::model::Row> = items.iter().filter_map(|it| app.row_ref(it)).collect();
+    let widest = rows.iter().filter_map(|r| r.wide.as_ref()).map(|w| cells(&said(w))).max()? as f64 * m.sw;
+    let names = rows
+        .iter()
+        .filter(|r| r.columns.iter().any(|c| !c.is_empty()))
+        .map(|r| cells(&r.text))
+        .max()
+        .unwrap_or(0) as f64
+        * m.cw;
+    let column = (m.px(48.0) + names).clamp(m.px(176.0), (width * 0.55).round().max(m.px(176.0)));
+    Some(column.min((width - m.px(12.0)).min(m.px(ROW_MAX)) - widest).max(m.px(176.0)))
 }
 
 fn of_row(r: &crate::model::Row) -> K {
@@ -1463,6 +1536,12 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
     let pick = |k: usize| picks.iter().position(|p| *p == k);
     let one = m.px(shape.one);
     let rhythm = shape.c3.then(|| choice::rhythm(app, m, items, room));
+    // the room a row's second words have past the longest name, as the list sets their column: a place's rows say
+    // their wide words only where these hold them
+    let wide_room = match shape.facts.then(|| wide_column(app, m, items, room + m.px(36.0))).flatten() {
+        Some(column) => (room + m.px(24.0)).min(m.px(ROW_MAX)) - column,
+        None => 0.0,
+    };
     let mut out: Vec<Row> = vec![];
     let gap = |out: &mut Vec<Row>, h: f64| {
         if !out.is_empty() && !matches!(out.last(), Some(Row { k: K::Gap(_), .. })) {
@@ -1511,11 +1590,13 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 .and_then(|x| x.tools.iter().find(|t| &t.name == name))
                 .map(|t| (one, plain(&crate::app::step_title(&t.title), t.description.clone(), false))),
             Item::More(_, n) => Some((one, plain(&format!("{} more", n), String::new(), true))),
-            Item::StepOf(n) => app
-                .steps_row
-                .as_ref()
-                .and_then(|r| r.tool.iter().chain(r.more.iter()).nth(*n))
-                .map(|c| (one, plain(&app.step_words(c), String::new(), c.children.is_some()))),
+            Item::StepOf(n) => app.steps_row.as_ref().and_then(|r| r.tool.iter().chain(r.more.iter()).nth(*n)).map(|c| {
+                let mut k = plain(&app.step_words(c), String::new(), c.children.is_some());
+                if let K::One { key, .. } = &mut k {
+                    *key = c.key.clone().unwrap_or_default();
+                }
+                (one, k)
+            }),
             Item::Ask => {
                 let words: String = app.input.split_whitespace().collect::<Vec<_>>().join(" ");
                 Some((one, plain("ask spark", words, false)))
@@ -1541,6 +1622,26 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 }
                 None
             }
+            // a place's row of no words is air, as a blank is (v0.182: the providers' gap rows stood 44 pixels each)
+            Item::Row(..) | Item::Folder(_) if shape.facts && app.row_ref(it).is_some_and(|r| r.text.trim().is_empty() && note(r)) => {
+                gap(&mut out, m.px(16.0));
+                None
+            }
+            // a fact among facts: its label small, its value in the text's size at the facts' column, a long value on
+            // lines under it, never cut (v0.182: updates' releases, about's machine, check's problems)
+            Item::Row(..) | Item::Folder(_) if shape.facts && app.row_ref(it).is_some_and(fact) && among_facts(app, items, at) => {
+                if let Some(r) = app.row_ref(it) {
+                    let n = (((room + m.px(24.0)).min(m.px(ROW_MAX)) - m.px(192.0)) / m.cw).floor().max(8.0) as usize;
+                    for (i, line) in crate::ui::wrap(&said(&r.columns), n).into_iter().enumerate() {
+                        out.push(Row {
+                            h: m.px(if i == 0 { 30.0 } else { 24.0 }),
+                            pick: None,
+                            k: K::Pair(if i == 0 { r.text.clone() } else { String::new() }, line),
+                        });
+                    }
+                }
+                None
+            }
             Item::Row(..) | Item::Folder(_) if shape.c3 => app.row_ref(it).map(|row| {
                 if let Some(map) = &row.map {
                     (screens::height(m, 0.0), K::Map(Box::new(map.clone())))
@@ -1557,6 +1658,13 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                     // a row that makes a new thing shows the words typed as what it will make (v0.169)
                     if let (Some(typed), K::One { words, .. }) = (app.takes_words(row), &mut k) {
                         *words = typed;
+                    } else if let (Some(wide), K::One { words, .. }) = (row.wide.as_ref().filter(|_| wide_room > 0.0), &mut k) {
+                        // what the provider says in a wide list, where it fits beside the names: a program's
+                        // processes (v0.182). Else its columns, which a narrow window holds whole
+                        let wide = said(wide);
+                        if cells(&wide) as f64 * m.sw <= wide_room {
+                            *words = wide;
+                        }
                     }
                     (one, k)
                 }
@@ -2130,7 +2238,7 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                     e -= pen.text_end(e, base, key, Size::Small, t.muted, false) + m.px(8.0);
                 } else if !key.is_empty() {
                     let w = pen.width(key, Size::Small) + m.px(16.0);
-                    pen.fill(e - w, base - m.px(15.0), w, m.px(21.0), if on { t.ground } else { t.lit });
+                    pen.chip(e - w, base - m.px(15.0), w, m.px(21.0), if on { t.ground } else { t.lit });
                     pen.text(e - w + m.px(8.0), base, key, Size::Small, t.ink, false);
                     e -= w + m.px(8.0);
                 }
@@ -2414,6 +2522,7 @@ fn home(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         pad: 24.0,
         bare: false,
         c3: false,
+        facts: false,
     };
     let key = format!("home\u{1f}{}", app.input);
     // a wide window (v0.174): the places at the left, the lit one's page beside them, a glimpse of what it holds
@@ -2458,6 +2567,7 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         pad: 24.0,
         bare: false,
         c3: false,
+        facts: false,
     };
     // the details beside the list: the list a narrow column of names, the details the rest
     let beside = app.apps.pane && splits(&m, g.w);
@@ -2497,6 +2607,7 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         pad: 24.0,
         bare: false,
         c3: false,
+        facts: false,
     };
     let page = Shape {
         two: false,
@@ -2506,6 +2617,7 @@ fn apps(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         pad: 12.0,
         bare: false,
         c3: false,
+        facts: false,
     };
     let room = |a: Area| a.right - a.left - m.px(36.0);
     // a list by its name: the page, the words that search it, the category shown alone. The list beside the
@@ -2851,6 +2963,7 @@ fn page(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         pad: 24.0,
         bare: true,
         c3: true,
+        facts: false,
     };
     if let Some(p) = &app.picker {
         return picker(app, pen, whole, p);
@@ -3259,6 +3372,7 @@ const PLACE_SHAPE: Shape = Shape {
     pad: 24.0,
     bare: true,
     c3: true,
+    facts: true,
 };
 
 /// A place of home in the new type (v0.162): workspaces, notes, system, help and power.
@@ -3277,12 +3391,14 @@ fn place(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     if wide(&m, g.w) {
         let f = frame::Frame::new(pen, g);
         let rows = place_rows(app, pen, items, f.list.right - f.list.left - m.px(36.0));
+        pen.column = wide_column(app, &m, items, f.list.right - f.list.left);
         list(app, pen, &rows, f.list, lit(app), list_focus(app), PLACE_SHAPE, app.scroll, key.clone());
         let look = frame::place(app, pen, &f, items);
         frame::draw(app, pen, &f, look, &key);
         return;
     }
     let rows = place_rows(app, pen, items, whole.right - whole.left - m.px(36.0));
+    pen.column = wide_column(app, &m, items, whole.right - whole.left);
     list(app, pen, &rows, whole, lit(app), list_focus(app), PLACE_SHAPE, app.scroll, key);
 }
 
@@ -3435,6 +3551,7 @@ fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         pad: 24.0,
         bare: false,
         c3: false,
+        facts: false,
     };
     // a wide window (v0.161): the list keeps its column, the lit setting's page stands beside it in large type, as an
     // app's and a file's do; a click on it opens the setting
@@ -3475,6 +3592,7 @@ fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         pad: 12.0,
         bare: true,
         c3: true,
+        facts: false,
     };
     out.push(Row {
         h: m.px(8.0),
@@ -3732,6 +3850,7 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
         pad: 12.0,
         bare: true,
         c3: false,
+        facts: false,
     };
     let lines: Vec<Item> = if details {
         items.to_vec()
@@ -3946,6 +4065,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         pad: 24.0,
         bare: false,
         c3: false,
+        facts: false,
     };
     let room = |a: Area, s: Shape| a.right - a.left - m.px(s.pad) - m.px(12.0);
     // a page over the list (the actions, a conflict): the items are its lines, and the list stands as it stood
@@ -4031,6 +4151,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
                 pad: 24.0,
                 bare: false,
                 c3: false,
+                facts: false,
             };
             let rows = page_rows(pen, shape, act);
             list(
@@ -4118,6 +4239,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             pad: 12.0,
             bare: false,
             c3: false,
+            facts: false,
         };
         let lines: Vec<Item> = if details {
             items.to_vec()
@@ -4144,6 +4266,7 @@ fn files_body(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             pad: 24.0,
             bare: false,
             c3: false,
+            facts: false,
         };
         let rows = page_rows(pen, shape, whole);
         list(

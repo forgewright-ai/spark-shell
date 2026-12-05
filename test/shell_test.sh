@@ -7636,11 +7636,11 @@ if [ "$(uname -s)" != Darwin ]; then
             ["udevd", ["0%", "1.6 MB"], "", "udevd \($s) 0% cpu \($s) 1.6 MB \($s) 1 process \($s) user \($o)"]]')" ] \
         && [ "$(rows 4 | jq -r .state)" = '8 processes' ] && [ "$(ans 5 | jq -r '.result.contents[0].text | fromjson | .lines[2:5] | join("|")')" = 'processes   2|ids         4194405, 4194406|user        you' ] \
         && ok "system running: a program its command's name (a script by its script), its processes one row, a kernel thread left out; end on the person's own alone, not the desktop's parts or the dialog; its view" || bad "system running" "$(rows 4) $(ans 5)"
-    [ "$(said 6)" = 'sway is the desktop: use logout in power' ] && [ "$(said 7)" = 'the dialog closes with Esc' ] && [ "$(said 8)" = "udevd belongs to $_on and cannot be ended here" ] \
+    [ "$(said 6)" = 'sway is the desktop: use log out in power' ] && [ "$(said 7)" = 'the dialog closes with Esc' ] && [ "$(said 8)" = "udevd belongs to $_on and cannot be ended here" ] \
         && [ "$(said 9)" = 'nosuch is not running' ] && [ "$(said 10)" = 'firefox has no window' ] && [ "$(said 11)" = 'rm -rf / is not a fix the last check gave' ] \
         && [ "$(said 12)" = 'a terminal window needs the desktop' ] && [ "$(said 13)" = 'no supported package manager here' ] \
-        && [ "$(said 16)" = 'swaybar is part of the desktop: use logout in power' ] && [ "$(said 17)" = 'spark-bar is part of the desktop: use logout in power' ] \
-        && [ "$(said 18)" = 'spark-winpad is part of the desktop: use logout in power' ] && [ "$(said 19)" = 'spark-wallpaper is part of the desktop: use logout in power' ] \
+        && [ "$(said 16)" = 'swaybar is part of the desktop: use log out in power' ] && [ "$(said 17)" = 'spark-bar is part of the desktop: use log out in power' ] \
+        && [ "$(said 18)" = 'spark-winpad is part of the desktop: use log out in power' ] && [ "$(said 19)" = 'spark-wallpaper is part of the desktop: use log out in power' ] \
         && ans 8 | jq -e '.result.isError' >/dev/null && ok "system: end refuses the desktop and its parts, the dialog, another user's program and one not running; front one with no window; a fix the check did not give; a terminal with no desktop; a clean with no package manager" \
         || bad "system refusals" "$(for i in 6 7 8 9 10 11 12 13; do said $i; done | paste -sd '|' -)"
     [ "$(rows 14 | jq -c '[.rows[] | .group] | unique')" != '[null]' ] && rows 14 | jq -e 'any(.rows[]; .id == "system:copy-details" and .tool.name == "system_copy_details") and all(.rows[]; .group == null or .group == "hardware" or .group == "operating system" or .group == "desktop")' >/dev/null \
@@ -12347,17 +12347,18 @@ STUB
     mkdir -p "$S/power" "$H/proc"; echo 'freeze mem disk' > "$S/power/state"; echo '273000.12 100.0' > "$H/proc/uptime"
     pw() { SPARK_SHELL_SYS=$S SPARK_SHELL_PROC=$H/proc WAYLAND_DISPLAY=wayland-1 SWAYSOCK=$H/sock "$@"; }
     out=$(pw sh "$SH" panel power --list 2>&1 | sed -n '1,3p')
-    [ "$out" = "$(printf 'power      up 3 days\n  power      lock\tpower lock\n  power      logout\tpower logout')" ] && pw sh "$SH" panel power --list 2>&1 | grep -qF 'restart and shut down: no logind or sudo rule here' \
-        && ok "power: up 3 days; lock and logout always, one word each; restart and shutdown where something does them, said when nothing does (#72)" || bad "power none" "$(pw sh "$SH" panel power --list 2>&1 | head -6)"
+    [ "$out" = "$(printf 'power      up 3 days\n  power      lock\tpower lock\n  power      log out\tpower logout')" ] && pw sh "$SH" panel power --list 2>&1 | grep -qF 'restart and shut down: no logind or sudo rule here' \
+        && ok "power: up 3 days; lock and log out always; restart and shut down where something does them, said when nothing does (#72)" || bad "power none" "$(pw sh "$SH" panel power --list 2>&1 | head -6)"
     mkdir -p "$H/root/run/systemd/system" "$H/root/etc/systemd" "$H/proc/acpi/button/lid/LID0"; printf '[Login]\nHandlePowerKey=ignore\n' > "$H/root/etc/systemd/logind.conf"; echo 'state: open' > "$H/proc/acpi/button/lid/LID0/state"
     pw sh -c 'sh "$1" provide power' _ "$SH" > "$H/mcp.out" 2>/dev/null <<EOF
 $(mcp_wire)
 $(rq 1 resources/read '{"uri":"spark-shell://power/rows"}')
 EOF
-    [ "$(ans 1 | jq -r '.result.contents[0].text' | jq -c '[.rows[] | .text]')" = '["lock","suspend","logout","restart","shutdown"]' ] \
-        && ans 1 | jq -r '.result.contents[0].text' | jq -e '(.state == "up 3 days") and ([.rows[0:2][] | .group] | unique == ["keeps your windows"])
-            and ([.rows[2:5][] | .group] | unique | length == 1 and (.[0] | test("^(closes |nothing open)"))) and (.rows[0].key == "Super+Escape")' >/dev/null \
-        && ok "power rows with logind: lock and suspend keep your windows, logout, restart and shutdown under what they close, lock's key at its end, the uptime the state; what the buttons do is no row (#143)" || bad "power systemd rows" "$(cat "$H/mcp.out")"
+    [ "$(ans 1 | jq -r '.result.contents[0].text' | jq -c '[.rows[] | .text]')" = '["lock","log out","suspend","restart","shut down"]' ] \
+        && ans 1 | jq -r '.result.contents[0].text' | jq -e '(.state == "up 3 days") and ([.rows[0:2][] | .group] | unique == ["session"])
+            and ([.rows[2:5][] | .group] | unique == ["system"]) and ([.rows[1,3,4] | .columns[0]] | all(test("^(closes |nothing open)")))
+            and ([.rows[] | .key] == ["Super+Escape", "Super+Shift+e", null, "F11", "F12"])' >/dev/null \
+        && ok "power rows with logind: session (lock, log out) and system (suspend, restart, shut down) as KDE names them; log out, restart and shut down say what they close; each key at its row's end, F11 and F12 for restart and shut down; the uptime the state (#143, v0.182)" || bad "power systemd rows" "$(cat "$H/mcp.out")"
     rm -f "$HOME/power.log" "$HOME/swaymsg.log"
     pw sh -c 'sh "$1" provide power' _ "$SH" > "$H/mcp.out" 2>/dev/null <<EOF
 $(mcp_wire)
@@ -12404,7 +12405,7 @@ EOF
     rm -rf "$H/root/run/systemd"; out=$(sh "$SH" on desktop --yes 2>&1 || :)
     ! grep -q 'subject.active' "$pol" && printf '%s\n' "$out" | grep -q '^ok     storage ' && ok "runit with elogind gone: the rule is v0.178's again" || bad "storage rule back" "$out $(cat "$pol" 2>&1)"
     out=$(pw sh "$SH" panel power --list 2>&1 | sed -n '2,6p' | cut -f2)
-    [ "$out" = "$(printf 'power lock\npower suspend\npower logout\npower restart\npower shutdown')" ] && ok "power rows on runit with the rule: suspend, restart and shut down through sudo" || bad "power runit rows" "$out"
+    [ "$out" = "$(printf 'power lock\npower logout\npower suspend\npower restart\npower shutdown')" ] && ok "power rows on runit with the rule: session first, then suspend, restart and shut down through sudo" || bad "power runit rows" "$out"
     rm -f "$HOME/power.log"; out=$(pw sh "$SH" desktop power suspend 2>&1 || :)
     [ "$out" = 'suspending' ] && [ "$(cat "$HOME/power.log")" = "$(printf 'swaylock\nsudo /usr/bin/zzz')" ] && ok "desktop power suspend: the screen locks first, then zzz through the rule (#72)" || bad "power suspend" "$out $(cat "$HOME/power.log" 2>&1)"
     printf '#!/bin/sh\ncase "$*" in *"-x sway") echo 4242 ;; *) exit 1 ;; esac\n' > "$H/.local/bin/pgrep"; chmod +x "$H/.local/bin/pgrep"
