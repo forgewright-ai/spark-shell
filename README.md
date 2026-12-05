@@ -236,7 +236,8 @@ The lock is spark-shell's own, on the compositor's session lock, once
 (`/etc/pam.d/spark-shell-lock`, which includes the system's own stack);
 swaylock locks where it did not. The login screen asks every question an
 account's PAM stack has after the password. A touchscreen types a
-password on a keypad drawn by the login screen, the lock and the dialog.
+password on a keypad drawn by the login screen, the lock and the dialog;
+in the dialog, a tap on any line brings it, for a request or an answer.
 
 ## Keys
 

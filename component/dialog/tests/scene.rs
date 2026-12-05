@@ -2201,6 +2201,11 @@ fn the_scenes_are_painted_with_cairo_and_pango() {
     });
     (panes.in_list, panes.sel, panes.list_keys) = (true, 2, true);
     shots.push(("scene-files-panes", panes));
+    // the keypad a finger's tap brings over the apps and their pictures
+    let mut pad = apps();
+    pad.finger = true;
+    pad.focus_prompt();
+    shots.push(("scene-apps-keypad", pad));
     // a file's page on its way: the progress indicator at the top right, the wait's name before the bar
     let mut wait = files();
     (wait.in_list, wait.sel, wait.list_keys) = (true, 3, true);
@@ -2222,6 +2227,7 @@ fn the_scenes_are_painted_with_cairo_and_pango() {
             color: [0x3d, 0x43, 0x4f],
         }];
         steps.extend(s.steps);
+        steps.extend(s.over);
         let path = format!("{dir}/{name}.png");
         assert!(png(&lib, &font, w as i32, h as i32, &steps, &path), "{path} written");
         if std::env::var("NATIVE_PNG").is_err() {
@@ -2812,4 +2818,228 @@ fn a_drawn_icon_on_the_lit_row_stands_at_3_to_1_even_on_dawn() {
     let c = lit_accent(accent, ink, lit);
     assert!(contrast(c, lit) >= 300 && c != ink, "{c:?} at {}", contrast(c, lit));
     assert_eq!(lit_accent(ACCENT, [0xd8, 0xde, 0xe9], LIT), ACCENT);
+}
+
+/// The keypad's keys and its panel in a scene, by their targets.
+fn pad_hits(s: &Scene) -> (Vec<spark_dialog::scene::Hit>, Vec<spark_dialog::scene::Hit>) {
+    let keys = s.hits.iter().filter(|h| matches!(h.target, Target::Pad(_))).cloned().collect();
+    let air = s.hits.iter().filter(|h| h.target == Target::PadAir).cloned().collect();
+    (keys, air)
+}
+
+#[test]
+fn a_finger_on_the_request_line_brings_the_keypad_and_a_click_does_not() {
+    use spark_dialog::keypad::Press;
+    let mut a = home();
+    a.finger = false;
+    a.focus_prompt();
+    assert!(!a.keypad_up(), "a mouse comes with a keyboard: a click on the line brings no keypad");
+    assert!(pad_hits(&scene(&mut a, 600.0, 800.0)).0.is_empty());
+    a.finger = true;
+    a.focus_prompt();
+    assert!(a.keypad_up(), "a finger's tap on the line brings it");
+    let s = scene(&mut a, 600.0, 800.0);
+    let (keys, air) = pad_hits(&s);
+    assert!(keys.len() > 20 && air.len() == 1, "the keys, and the panel under them");
+    // painted last, over the pictures and a place's grid rows the window paints after the frame's steps
+    let over_words: Vec<String> = s
+        .over
+        .iter()
+        .filter_map(|st| if let Step::Text { text, .. } = st { Some(text.clone()) } else { None })
+        .collect();
+    assert!(
+        over_words.iter().any(|t| t == "enter") && !words(&s).iter().any(|t| t.0 == "enter"),
+        "the keypad's steps stand apart, to be painted last"
+    );
+    // a press between two keys is the keypad's, never the row hidden under it
+    let (k1, k2) = (&keys[0], keys.iter().find(|k| k.y == keys[0].y && k.x > keys[0].x).unwrap());
+    let gap = ((k1.x + k1.w + k2.x) / 2.0, k1.y + k1.h / 2.0);
+    assert!(gap.0 >= k1.x + k1.w && gap.0 < k2.x, "the keys stand apart");
+    assert_eq!(s.hit(gap.0, gap.1), Some(&Target::PadAir));
+    for c in "wi".chars() {
+        a.pad_press(Press::Char(c));
+    }
+    assert_eq!(a.input, "wi", "the keys type on the line");
+    a.keypad_settle();
+    assert!(a.keypad_up(), "typing keeps it: what the words find is on the same line ({:?})", a.view);
+    a.pad_press(Press::Delete);
+    assert_eq!(a.input, "w");
+    a.keypad_away();
+    assert!(!a.keypad_up(), "a press off the keypad and the line takes it away");
+    a.focus_prompt();
+    assert!(a.keypad_up(), "and a tap brings it back");
+    for c in "zzqx".chars() {
+        a.pad_press(Press::Char(c));
+    }
+    let view = a.view.clone();
+    a.pad_press(Press::Enter);
+    assert!(
+        a.keypad_up() && a.view == view,
+        "a request refused keeps the words, the page and the keypad: {:?}",
+        a.reply
+    );
+    a.set_draft("apps");
+    a.pad_press(Press::Enter);
+    assert_ne!(a.view, view, "the row the words find opens its page");
+    assert!(!a.keypad_up(), "a request taken takes it away, so the page it opens is read");
+    a.view = view;
+    // another page, opened by a key, the bar or a provider: away
+    a.focus_prompt();
+    a.view = View::Apps;
+    a.keypad_settle();
+    a.view = View::Home;
+    assert!(!a.keypad_up(), "a page opened takes it away, and coming back does not bring it");
+    // a question that came and went between two frames: the request line starts without it
+    a.focus_prompt();
+    a.mode = spark_dialog::app::Mode::Listening;
+    a.keypad_settle();
+    a.mode = spark_dialog::app::Mode::Normal;
+    assert!(!a.keypad_up(), "the microphone came and went: no keypad back");
+}
+
+#[test]
+fn in_the_narrowest_window_every_key_of_the_keypad_is_inside_it() {
+    let mut a = home();
+    a.finger = true;
+    a.focus_prompt();
+    let w = spark_dialog::app::MIN_WIDTH as f64 * M.cw;
+    let s = scene(&mut a, w, 800.0);
+    let (keys, _) = pad_hits(&s);
+    assert!(!keys.is_empty());
+    assert!(
+        keys.iter().all(|k| k.x >= 0.0 && k.x + k.w <= w),
+        "every key within {w} px: {:?}",
+        keys.iter().map(|k| k.x + k.w).fold(0.0, f64::max)
+    );
+    // each label fits its key, smaller as it is
+    let boxes: Vec<(f64, f64)> = s
+        .over
+        .iter()
+        .filter_map(|st| if let Step::Fill { x, w, .. } = st { Some((*x, *w)) } else { None })
+        .skip(1)
+        .collect();
+    let labels: Vec<(f64, String, Size)> = s
+        .over
+        .iter()
+        .filter_map(|st| {
+            if let Step::Text { x, text, size, .. } = st {
+                Some((*x, text.clone(), *size))
+            } else {
+                None
+            }
+        })
+        .collect();
+    assert_eq!(boxes.len(), labels.len(), "a label on each key");
+    for ((bx, bw), (tx, text, size)) in boxes.iter().zip(&labels) {
+        let cw = if *size == Size::Small { M.sw } else { M.cw };
+        assert!(
+            *tx >= bx - 0.5 && tx + text.chars().count() as f64 * cw <= bx + bw + 0.5,
+            "{text} inside its key"
+        );
+    }
+}
+
+#[test]
+fn each_question_starts_without_the_keypad_a_secret_on_a_click_too() {
+    use spark_dialog::app::{Mode, Step, Who};
+    use spark_dialog::keypad::Layer;
+    let pair = |kind: &str| Mode::Pair {
+        prov: 0,
+        id: json!(1),
+        message: "pair the keyboard".into(),
+        kind: kind.into(),
+    };
+    let mut a = home();
+    a.mode = pair("passkey");
+    a.finger = false;
+    a.focus_prompt();
+    assert!(
+        a.keypad_up(),
+        "a passkey is a secret: a click brings the keypad, as a keylogger never reads a click"
+    );
+    assert_eq!(a.keypad.layer, Layer::Numbers, "its digits first");
+    a.mode = Mode::Normal;
+    assert!(!a.keypad_up(), "the question ended: the request line starts without it");
+    a.mode = pair("display");
+    a.finger = true;
+    a.focus_prompt();
+    assert!(!a.keypad_up(), "a code shown to compare takes nothing typed");
+    a.finger = false;
+    a.mode = pair("confirm");
+    a.focus_prompt();
+    assert!(!a.keypad_up(), "a typed yes is no secret: a click brings nothing");
+    a.finger = true;
+    a.focus_prompt();
+    assert!(a.keypad_up() && a.keypad.layer == Layer::Lower, "a finger's tap brings the letters");
+    let step = Step {
+        contract: None,
+        prov: 0,
+        call: spark_dialog::model::call(&json!({"name": "storage_connect", "arguments": {}})).unwrap(),
+        who: Who::Person,
+        line: "connect to server".into(),
+        typed: false,
+    };
+    a.mode = Mode::Ask {
+        step: step.clone(),
+        field: "address".into(),
+        masked: false,
+    };
+    assert!(!a.keypad_up(), "another question starts without it");
+    a.focus_prompt();
+    assert!(a.keypad_up(), "an address is typed with a finger alone");
+    a.keypad_away();
+    a.picker = Some(spark_dialog::picker::Picker::new([0x88, 0xc0, 0xd0], None, vec![]));
+    a.focus_prompt();
+    assert!(!a.keypad_up(), "a color is picked on its strips, which the keypad would cover");
+    a.picker = None;
+    a.mode = Mode::Ask {
+        step,
+        field: "user".into(),
+        masked: false,
+    };
+    assert!(!a.keypad_up(), "the next field starts without it");
+    a.mode = Mode::Elicit {
+        prov: 0,
+        id: json!(2),
+        message: "a name".into(),
+        fields: vec![("name".into(), "string".into())],
+        answers: Default::default(),
+        at: 0,
+    };
+    a.focus_prompt();
+    assert!(a.keypad_up(), "a provider's question too");
+    for mode in [Mode::Listening, Mode::Apply("gemma".into())] {
+        a.mode = mode;
+        a.focus_prompt();
+        assert!(!a.keypad_up(), "the microphone and a model to apply take no typing: {:?}", a.mode);
+    }
+}
+
+#[test]
+fn over_the_key_bar_in_a_short_window_a_press_is_the_keypads() {
+    let mut a = apps();
+    a.finger = true;
+    a.focus_prompt();
+    let s = scene(&mut a, 600.0, 400.0);
+    let panel = s.hits.iter().find(|h| h.target == Target::PadAir).expect("the keypad is up").clone();
+    let under: Vec<_> = s
+        .hits
+        .iter()
+        .filter(|h| !matches!(h.target, Target::Pad(_) | Target::PadAir))
+        .filter(|h| h.x < panel.x + panel.w && h.x + h.w > panel.x && h.y < panel.y + panel.h && h.y + h.h > panel.y)
+        .filter(|h| matches!(h.target, Target::Key(_)))
+        .cloned()
+        .collect();
+    assert!(!under.is_empty(), "in 400 px the key bar stands under the keypad's panel");
+    for h in under {
+        let (x0, x1) = (h.x.max(panel.x), (h.x + h.w).min(panel.x + panel.w));
+        let (y0, y1) = (h.y.max(panel.y), (h.y + h.h).min(panel.y + panel.h));
+        let at = s.hit((x0 + x1) / 2.0, (y0 + y1) / 2.0);
+        assert!(
+            matches!(at, Some(Target::Pad(_) | Target::PadAir)),
+            "{:?} under the keypad takes no press: {:?}",
+            h.target,
+            at
+        );
+    }
 }
