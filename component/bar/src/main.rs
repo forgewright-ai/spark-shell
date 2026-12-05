@@ -1,11 +1,11 @@
-//! spark-bar: the desktop's status bar on a sway desktop, a layer of its own on each output: spark's
-//! mark, the workspaces' ten places, and the status spark-shell says, each module's facts drawn in the
+//! spark-bar: the desktop's status bar on a sway desktop, a layer of its own on each output: home's
+//! menu, the workspaces' ten places, and the status spark-shell says, each module's facts drawn in the
 //! bar's own look. Started with the desktop by spark-shell, for the session. `spark-bar notifications` is its
 //! other job, a process of its own: the notifications' stack, drawn for spark-shell's server.
 
 use std::process::ExitCode;
 
-const USAGE: &str = "spark-bar -- the desktop's status bar: spark's mark, the workspaces, the status spark-shell says (run by spark-shell)
+const USAGE: &str = "spark-bar -- the desktop's status bar: home's menu, the workspaces, the status spark-shell says (run by spark-shell)
 
   spark-bar
   spark-bar notifications   the notifications' stack, drawn for spark-shell's server (below)
@@ -13,7 +13,7 @@ const USAGE: &str = "spark-bar -- the desktop's status bar: spark's mark, the wo
   --version  the version
 
 One bar on each output, along the top or the bottom, laid out in cells of
-its font. From the left: spark's mark, then ten places for the workspaces 1
+its font. From the left: home's menu, then ten places for the workspaces 1
 to 10, three cells each, in the glyph family's gauge pair: the full glyph
 where a workspace is, on any output, the light one where none is, the full
 one in the attention color where a window asks for you. The workspace the
@@ -39,8 +39,12 @@ place's chip is its three cells; the plate does not change.
 When the width is short every pinned control gives up its number, then its
 gauge; then whole modules go (BAR_OVERFLOW names the order; the modules it
 does not name go before, from the left) and three dots stand for them: a
-click on the dots opens home. The mark, the workspaces and the group time
-stay.
+click on the dots opens home. The menu, the workspaces and the group time
+stay. Home's menu is three bars as tall as the plate; while home is
+minimized (its window, app id spark-dialog, wears sway's mark
+_spark-shell.min.*) it wears the pad's count of one at its top right.
+The bar reads sway's tree for it at the start and after each window event
+of home's.
 
 While sway is in a binding mode other than default, the mode's name stands
 five cells before the status, in the attention color, as plain text. It
@@ -76,8 +80,8 @@ asks; a module with no sign says its state on its text.
 Clicks go to its stdin as sway's bar writes them (name, instance, button,
 x, y, relative_x, relative_y, width, height; buttons 1 left, 2 middle, 3
 right, 4 wheel up, 5 wheel down): name is the module and instance its part,
-name (the sign), gauge, pct (the number) or text; the mark and the three
-dots send logo. A bar dragged by its own ground, where no target is, and
+name (the sign), gauge, pct (the number) or text; the menu and the three
+dots send menu. A bar dragged by its own ground, where no target is, and
 let go in its screen's other half sends bar with the edge, top or bottom,
 as its instance: spark-shell stands the bar there. Through the drag an
 accent line across the screen's other edge says the bar will land there,
@@ -133,12 +137,13 @@ BAR_ALERT and BAR_INK (rrggbb), BAR_ALPHA (0 to 1), BAR_GAUGE_FULL and
 BAR_GAUGE_LIGHT (the gauge pair, a glyph each; the star family's without
 them), BAR_MOTION (yes, the default, or no), BAR_OVERFLOW, BAR_REST (the
 rest name; none: no output rests), BAR_TRAY_WIDTH (pixels kept clear at
-the right end) on BAR_TRAY_OUTPUT (none: every output), and the files
+the right end) on BAR_TRAY_OUTPUT (none: every output), BAR_WORKSPACES
+(the workspaces that always have a place, 1 to 10, 5 by default; one past
+them has a place while it is there), and the files
 BAR_LOCK (XDG_RUNTIME_DIR/spark-shell-bar.pid, held for the bar's life with
 its pid in it: a second bar ends at once) and BAR_STATE
 (XDG_RUNTIME_DIR/spark-shell-bar.state); SPARK_SHELL names spark-shell
-itself, and the assets beside it give the mark, the dark one or the light
-one by the ground. The environment's look is the look until a status line
+itself. The environment's look is the look until a status line
 says its own, and after it for each value the line leaves out or gets
 wrong.
 
@@ -160,11 +165,11 @@ name; a level line for each module that has a level, as it is drawn; a rest
 line for each output that rests, which has no output line and no target; an
 apps line for each output that has a bar, the room after the workspaces it
 keeps for the pad's windows, from X and W wide, in the bar's pixels. ID
-is mark, workspace:N, MODULE.PART (name, gauge, pct or text) or more; X Y W
-H is the part as wide as it is drawn, the bar's whole height; KIND is mark,
+is menu, workspace:N, MODULE.PART (name, gauge, pct or text) or more; X Y W
+H is the part as wide as it is drawn, the bar's whole height; KIND is menu,
 workspace, toggle (the sign or the text of a module that says toggle),
 level (a gauge that can be set) or open; STATE is the module's (ok for the
-mark, a workspace and more); FLAGS are focused, hover, selected, urgent,
+menu, a workspace and more); FLAGS are focused, hover, selected, urgent,
 visible (the plate), empty (a place with no workspace), joined by commas,
 or -; NAME is the control's name. A dropped line names a number
 (MODULE.pct), a gauge (MODULE.gauge) or a module left out for width.
@@ -301,7 +306,8 @@ fn config() -> spark_bar::app::Config {
                 .filter(|n| (0..=100_000).contains(n))
                 .unwrap_or(0),
             &env("BAR_TRAY_OUTPUT").unwrap_or_default(),
-        ),
+        )
+        .with_workspaces(&env("BAR_WORKSPACES").unwrap_or_default()),
         rest: env("BAR_REST").unwrap_or_default(),
         spark_shell: env("SPARK_SHELL").unwrap_or_else(|| "spark-shell".into()),
         state_file: runtime_file("BAR_STATE", "spark-shell-bar.state"),
@@ -364,7 +370,7 @@ fn run() -> Result<(), String> {
         ConnectError::InvalidFd => "WAYLAND_SOCKET is not a socket".to_string(),
     })?;
     let ipc = Ipc::connect().map_err(|e| format!("sway: {e}"))?;
-    let events = sway::subscribe(&["workspace", "output", "mode"]).map_err(|e| format!("sway: {e}"))?;
+    let events = sway::subscribe(&["workspace", "output", "mode", "window"]).map_err(|e| format!("sway: {e}"))?;
     let (globals, mut queue) = registry_queue_init::<App>(&conn).map_err(|e| format!("the compositor's globals: {e}"))?;
     let mut event_loop: EventLoop<'static, App> = EventLoop::try_new().map_err(|e| format!("event loop: {e}"))?;
     let handle = event_loop.handle();
@@ -372,6 +378,7 @@ fn run() -> Result<(), String> {
     let mut app = App::new(&globals, &queue.handle(), handle.clone(), lib, cfg, ipc, tx)?;
     // sway's workspaces, then the outputs' names and scales, before the first surface: an output at rest gets none
     app.read_workspaces();
+    app.read_home();
     queue.roundtrip(&mut app).map_err(|e| format!("the compositor: {e}"))?;
     WaylandSource::new(conn.clone(), queue)
         .insert(handle.clone())
@@ -404,10 +411,15 @@ fn run() -> Result<(), String> {
             // a workspace or an output changed: the workspaces are read again, once. The mode is read after any
             // event: a reload puts it back to default and says so with a workspace event alone
             let events = sway::split(&mut buf);
-            if events.iter().any(|(kind, _)| *kind != sway::EVENT_MODE) {
+            if events.iter().any(|(kind, _)| *kind != sway::EVENT_MODE && *kind != sway::EVENT_WINDOW) {
                 app.read_workspaces();
             }
-            if !events.is_empty() && !app.stop {
+            // a window event about home's window: whether home is minimized on the menu is read again
+            let home = |body: &[u8]| serde_json::from_slice(body).is_ok_and(|v| spark_bar::bar::about_home(&v));
+            if events.iter().any(|(kind, body)| *kind == sway::EVENT_WINDOW && home(body)) && !app.stop {
+                app.read_home();
+            }
+            if events.iter().any(|(kind, _)| *kind != sway::EVENT_WINDOW) && !app.stop {
                 app.read_mode();
             }
             Ok(PostAction::Continue)

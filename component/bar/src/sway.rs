@@ -17,6 +17,7 @@ pub const GET_BINDING_STATE: u32 = 12;
 pub const EVENT_WORKSPACE: u32 = 0x8000_0000;
 pub const EVENT_OUTPUT: u32 = 0x8000_0001;
 pub const EVENT_MODE: u32 = 0x8000_0002;
+pub const EVENT_WINDOW: u32 = 0x8000_0003;
 
 fn socket() -> io::Result<UnixStream> {
     let path = std::env::var_os("SWAYSOCK").ok_or_else(|| io::Error::new(io::ErrorKind::NotFound, "no sway here (SWAYSOCK)"))?;

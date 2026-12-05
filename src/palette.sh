@@ -130,7 +130,7 @@ look_ok() {   # look_ok DIR -> 0, or why and 1
     _lv=$(look_get "$1" DRAWING); [ -z "$_lv" ] || wall_shipped "$_lv" || { echo "its DRAWING is not one of the drawings"; return 1; }
     _lv=$(look_get "$1" PALETTE); case $_lv in .*|*[!A-Za-z0-9._-]*) echo "its PALETTE is not a palette's name"; return 1 ;; esac
     _lv=$(look_get "$1" BAR_GLYPHS); case $_lv in ''|signs|words) ;; *) echo "its BAR_GLYPHS is not signs or words"; return 1 ;; esac
-    _lv=$(look_get "$1" GLYPH_FAMILY); case $_lv in *[!a-z]*) _lv=-- ;; esac; case " $GLYPH_FAMILIES " in *" ${_lv:-stone} "*) ;; *) echo "its GLYPH_FAMILY is not stone, star or banner"; return 1 ;; esac   # BAR_WORKSPACES: any value, never read
+    _lv=$(look_get "$1" GLYPH_FAMILY); case $_lv in *[!a-z]*) _lv=-- ;; esac; case " $GLYPH_FAMILIES " in *" ${_lv:-stone} "*) ;; *) echo "its GLYPH_FAMILY is not stone, star or banner"; return 1 ;; esac   # a theme's BAR_WORKSPACES (a glyph style before v0.135): never read
     _lv=$(look_get "$1" WALLPAPER_MOTION); case $_lv in ''|on|off) ;; *) echo "its WALLPAPER_MOTION is not on or off"; return 1 ;; esac
     _lv=$(look_get "$1" DIALOG_ICONS); case $_lv in ''|on|off) ;; *) echo "its DIALOG_ICONS is not on or off"; return 1 ;; esac
     _lv=$(look_get "$1" DIALOG_SPACING); case $_lv in ''|none|groups|rows) ;; *) echo "its DIALOG_SPACING is not none, groups or rows"; return 1 ;; esac

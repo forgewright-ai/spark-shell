@@ -5536,7 +5536,7 @@ else
     # one line: every block present, in its group, groups parted by air
     st=0; line=$(sh "$SH" bar status --once 2>&1) || st=$?
     names=$(printf '%s' "$line" | jq -r '[.[] | .name + ":" + .instance] | join(" ")' 2>/dev/null || :)
-    [ "$st" -eq 0 ] && [ "$names" = 'lan: bt: wifi:name wifi:gauge out:name out:gauge mic:name mic:gauge bat: clock: logo:' ] \
+    [ "$st" -eq 0 ] && [ "$names" = 'lan: bt: wifi:name wifi:gauge out:name out:gauge mic:name mic:gauge bat: clock: menu:' ] \
         && ok "bar status --once: lan, bt, wifi (sign, gauge) | out (sign, gauge), mic (sign, gauge) | bat | clock, one JSON array; no theme block (the palette is the panel's)" || bad "bar line" "st=$st $names $line"
     printf '%s' "$line" | jq -e 'all(.[]; .markup == "pango" and .separator == false)' >/dev/null 2>&1 && ok "bar: every block is pango markup with swaybar's own separator off" || bad "bar markup" "$line"
     t() { printf '%s' "$line" | jq -r --arg n "$1" --arg i "${2:-}" '.[] | select(.name == $n and .instance == $i) | .full_text'; }   # t NAME [INSTANCE] -> its text
@@ -5559,9 +5559,9 @@ else
     printf '%s' "$line" | jq -e 'all(.[]; (keys_unsorted == ["name", "instance", "full_text", "cells", "label", "control", "state", "markup", "separator", "separator_block_width"]) and .name != "look" and .instance != "pct" and .instance != "date")' >/dev/null \
         && [ "$(printf '%s' "$line" | jq -r '.[] | select(.name == "clock") | [.cells, .label | tostring] | join("|")' | sed 's/[0-9][0-9]:[0-9][0-9]$/HH:MM/; s/date [A-Za-z]* [0-9]* [A-Za-z]*/date DAY/')" = '16|date DAY, time HH:MM' ] \
         && ok "sway's bar: every block is the six fields it had before and its cells, label, control and state, no other; no look, no percent, no block that may leave; the clock is one block of 16 cells" || bad "sway bar line" "$line"
-    printf '%s' "$(t logo)" | grep -Eq "^<span foreground='#[0-9a-f]{6}'>$(printf '\342\235\257')</span>$" && ok "logo: spark-shell's sign, the prompt sign in the palette's yellow, one cell" || bad "logo block" "$(t logo)"
-    [ "$(printf '%s' "$line" | jq -r '[.[] | select(.separator_block_width == 28) | .name + ":" + .instance] | join(" ")')" = 'wifi:gauge mic:gauge bat: logo:' ] && [ "$(printf '%s' "$line" | jq -r '[.[] | select(.name == "div")] | length')" = 0 ] && [ "$(printf '%s' "$line" | jq -r '.[-1].name')" = logo ] \
-        && ok "bar: no dividers, each group's last block takes 28 px of air, the sign last" || bad "group air" "$line"
+    [ "$(t menu)" = "<span foreground='#aaaaaa'>$(printf '\342\211\241')</span>" ] && ok "menu: home's menu, three bars in the text color, one cell; no brand on the bar" || bad "menu block" "$(t menu)"
+    [ "$(printf '%s' "$line" | jq -r '[.[] | select(.separator_block_width == 28) | .name + ":" + .instance] | join(" ")')" = 'wifi:gauge mic:gauge bat: menu:' ] && [ "$(printf '%s' "$line" | jq -r '[.[] | select(.name == "div")] | length')" = 0 ] && [ "$(printf '%s' "$line" | jq -r '.[-1].name')" = menu ] \
+        && ok "bar: no dividers, each group's last block takes 28 px of air, the menu last" || bad "group air" "$line"
     LC_ALL=C grep -q "[^ -~${tab}]" "$SRC" && bad "the script holds a byte outside ASCII (the glyphs must be built from their bytes)" || ok "the script stays ASCII: the glyphs are built from their bytes"
     # the states: mute, a recording mic, a low battery, a charging one, sound on another card
     touch "$H/muted"; line=$(sh "$SH" bar status --once)
@@ -5616,7 +5616,7 @@ else
     # present-only: a machine with none of it shows the clock alone, and no divider
     mv "$S" "$S.full"; mv "$P" "$P.full"; mkdir -p "$S" "$P"
     line=$(sh "$SH" bar status --once)
-    [ "$(printf '%s' "$line" | jq -r '[.[] | .name] | join(" ")')" = 'clock logo' ] && ok "present-only: no hardware, no block for it and no divider; the clock and the sign alone" || bad "bare machine" "$line"
+    [ "$(printf '%s' "$line" | jq -r '[.[] | .name] | join(" ")')" = 'clock menu' ] && ok "present-only: no hardware, no block for it and no divider; the clock and the menu alone" || bad "bare machine" "$line"
     rm -rf "$S" "$P"; mv "$S.full" "$S"; mv "$P.full" "$P"
     # clicks: swaybar's stream on stdin; the gauges set the levels, any other block opens the panel; each redraws the bar at once
     rm -f "$amlog" "$H/.local/state/foot.log"
@@ -5687,7 +5687,7 @@ else
     pm=$(lifted)
     printf 'BAR_GLYPHS=words\n' >> "$cfg"; touch "$H/muted"; echo 'state: RUNNING' > "$P/asound/card0/pcm0c/sub0/status"; echo 0 > "$S/class/net/eth0/carrier"; l3=$(sb); l4=$(sh "$SH" bar status --once)
     sed -i.bak '/^BAR_GLYPHS=/d' "$cfg"; rm -f "$cfg.bak" "$H/muted"; echo closed > "$P/asound/card0/pcm0c/sub0/status"; echo 1 > "$S/class/net/eth0/carrier"
-    [ -n "$l1" ] && [ -n "$l4" ] && [ -z "$(over "$l1")$(over "$l4")" ] && [ "$(printf '%s' "$l1" | jq -r '[.[] | select(.name == "wifi" or .name == "bat" or .name == "logo" or .name == "lan") | .cells] | join(" ")')" = '3 1 5 9 1' ] \
+    [ -n "$l1" ] && [ -n "$l4" ] && [ -z "$(over "$l1")$(over "$l4")" ] && [ "$(printf '%s' "$l1" | jq -r '[.[] | select(.name == "wifi" or .name == "bat" or .name == "menu" or .name == "lan") | .cells] | join(" ")')" = '3 1 5 9 1' ] \
         && [ "$(printf '%s' "$l1" | jq -r '[.[] | select(.name == "wifi" or .name == "bat" or .name == "lan" or .name == "bt") | .label] | unique | join("; ")')" = 'battery 80%; bluetooth MAJOR V connected; lan connected; wifi 70%' ] \
         && ok "sway's bar: every block keeps its cells and has a label, a control and a state, and none a level; no text is wider than its cells, in signs and in words (v0.147)" || bad "bar cells" "$(over "$l1") | $(over "$l4") | $l1"
     # the facts' shape, the contract with spark-bar; fbad names what is not it. A module is the fourteen fields in their
@@ -6782,6 +6782,11 @@ STUB
     st=0; out=$(sh "$SH" panel bar text auto 2>&1) || st=$?
     [ "$st" -eq 0 ] && [ "$out" = "bar text auto, 13 now $SEP it follows the screen" ] && grep -q '^    font pango:DejaVu Sans Mono 13$' "$sway" \
         && ok "panel bar text auto: with no sway to ask, the text size (13)" || bad "bar text auto" "st=$st $out $(grep -n font "$sway")"
+    st=0; out=$(sh "$SH" panel bar workspaces 7 2>&1) || st=$?
+    [ "$st" -eq 0 ] && [ "$out" = 'bar workspaces 7' ] && grep -q '^BAR_WORKSPACES=7$' "$HOME/.config/spark-shell/config" \
+        && ok "panel bar workspaces 7: BAR_WORKSPACES=7" || bad "bar workspaces" "st=$st $out"
+    st=0; out=$(sh "$SH" panel bar workspaces 11 2>&1) || st=$?
+    [ "$st" -eq 1 ] && grep -q '^BAR_WORKSPACES=7$' "$HOME/.config/spark-shell/config" && ok "panel bar workspaces 11: refused, nothing written" || bad "bar workspaces 11" "st=$st $out"
     # the windows: how new ones sit, this workspace now and the default for new ones
     rm -f "$H/.local/state/swaymsg.log"; st=0; out=$(SWAYSOCK=/tmp/x sh "$SH" panel window tabs 2>&1) || st=$?
     [ "$st" -eq 0 ] && [ "$out" = 'windows in tabs' ] && grep -q '^WINDOWS=tabs$' "$HOME/.config/spark-shell/config" && grep -q '^workspace_layout tabbed$' "$sway" && grep -qxF '[workspace=__focused__ tiling] layout tabbed' "$H/.local/state/swaymsg.log" \
@@ -6972,8 +6977,11 @@ STUB
         && ok "check: no audio system is a warn with the package to install, never a FAIL" || bad "check sound warn" "$out"
     printf 'DESKTOP_BAR=maybe\n' > "$HOME/.config/spark-shell/config"
     sh "$SH" status >/dev/null 2>&1 && bad "DESKTOP_BAR=maybe accepted" || ok "config: DESKTOP_BAR=maybe is refused"
-    _br=''; for _bk in BAR_POSITION=left BAR_TEXT=5 BAR_TEXT=big BAR_TRAY=maybe; do printf '%s\n' "$_bk" > "$HOME/.config/spark-shell/config"; ! sh "$SH" status >/dev/null 2>&1 || _br="$_br $_bk"; done
-    [ -z "$_br" ] && ok "config: BAR_POSITION=left, BAR_TEXT=5 and big, BAR_TRAY=maybe are refused" || bad "bar keys accepted" "$_br"
+    _br=''; for _bk in BAR_POSITION=left BAR_TEXT=5 BAR_TEXT=big BAR_TRAY=maybe BAR_WORKSPACES=0 BAR_WORKSPACES=11; do printf '%s\n' "$_bk" > "$HOME/.config/spark-shell/config"; ! sh "$SH" status >/dev/null 2>&1 || _br="$_br $_bk"; done
+    [ -z "$_br" ] && ok "config: BAR_POSITION=left, BAR_TEXT=5 and big, BAR_TRAY=maybe, BAR_WORKSPACES=0 and 11 are refused" || bad "bar keys accepted" "$_br"
+    printf 'BAR_WORKSPACES=numbers\n' > "$HOME/.config/spark-shell/config"
+    st=0; out=$(sh "$SH" status 2>&1) || st=$?
+    [ "$st" -eq 0 ] && ok "config: BAR_WORKSPACES=numbers, the glyph style before v0.135, is read (as the default 5)" || bad "old BAR_WORKSPACES" "st=$st $out"
     # the bar's text, auto: the text size on 1080 rows, by the square root of the rows over 1080 on a taller screen, the shortest side of the shortest screen on deciding
     printf 'DESKTOP=sway\nFONT=DejaVu Sans Mono:size=11\n' > "$HOME/.config/spark-shell/config"
     if command -v python3 >/dev/null 2>&1; then
@@ -7293,8 +7301,8 @@ for _mf in "$REPO"/lib/motion_*.py; do _mn=${_mf##*/motion_}; wall_n=${_mn%.py};
 # every tool of every section: one name shape, one title shape, the hints spelled out, the destructive and read-only ones named
 : > "$H/tools.all"
 for s in lan wifi vpn firewall bt printers out mic media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar layout apps system about undo files; do mcp_person "$s" "$(pinit spark-dialog)" "$(rq 1 tools/list)"; ans 1 | jq -c '.result.tools[]' >> "$H/tools.all"; done
-[ "$(grep -c '' "$H/tools.all")" = 258 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the thirty-one sections hold the 258 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+[ "$(grep -c '' "$H/tools.all")" = 259 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the thirty-one sections hold the 259 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # every word a provider gives the dialog starts lowercase (v0.176): each section's title, rows, groups, actions and the
 # values a step shows, and the pages a row opens; the theme's gallery, a collection and a work's pages too. A name
 # keeps its case: Wi-Fi, Bluetooth, a key, a device, an app, a theme, a collection
@@ -7813,9 +7821,9 @@ _w=$(ans 21 | jq -r '.result.contents[0].text')
 ans 22 | jq -r '.result.contents[0].text' > "$H/ws.arrange"; ans 23 | jq -r '.result.contents[0].text' > "$H/ws.move"; ans 24 | jq -r '.result.contents[0].text' > "$H/ws.place"
 [ "$(jq -c '[.rows[] | [.text, .sign, .key, (.tool.name // "")]]' "$H/ws.arrange")" = '[["side by side","blank","Super+e","window_split"],["tabs","check","Super+w",""],["stacked","blank","Super+Shift+s","window_stacked"],["this workspace now, and every new workspace","blank",null,""]]' ] \
     && [ "$(jq -r .title "$H/ws.move")" = foot ] && [ "$(jq -c '[.rows[] | select(.sign == "check") | .text]' "$H/ws.move")" = '["2 t"]' ] && [ "$(jq -c '.rows[0].columns' "$H/ws.move")" = '["firefox, foot"]' ] \
-    && [ "$(jq -c '.rows[2] | [.columns, .tool.arguments]' "$H/ws.move")" = '[["empty"],{"name":"21","to":"3"}]' ] && [ "$(jq '[.rows[] | select(.back)] | length' "$H/ws.move")" = 10 ] \
+    && [ "$(jq -c '.rows[2] | [.columns, .tool.arguments]' "$H/ws.move")" = '[["empty"],{"name":"21","to":"3"}]' ] && [ "$(jq '[.rows[] | select(.back)] | length' "$H/ws.move")" = 5 ] \
     && [ "$(jq -c '[.rows[] | .text]' "$H/ws.place")" = '["tiled","floating","full screen","left half","right half","top half","bottom half"]' ] && [ "$(jq -c '[.rows[] | select(.sign == "check") | .text]' "$H/ws.place")" = '["floating"]' ] \
-    && ok "provide window pickers: arrange with its keys and its note, move to workspace with what each holds, placement with the one in use checked, each pick going back" || bad "workspace pickers" "$(cat "$H/ws.arrange" "$H/ws.move" "$H/ws.place")"
+    && ok "provide window pickers: arrange with its keys and its note, move to workspace with what each holds (the bar's five), placement with the one in use checked, each pick going back" || bad "workspace pickers" "$(cat "$H/ws.arrange" "$H/ws.move" "$H/ws.place")"
 [ "$(ans 5 | jq -r '.result.structuredContent.receipt')" = 'foot moved to workspace 3' ] && [ "$(ans 5 | jq -c '.result.structuredContent.undo')" = '{"name":"window_move","arguments":{"name":"21","to":"2"}}' ] && grep -qx -- '-- \[con_id=21\] move container to workspace number 3' "$HOME/ls.log" \
     && [ "$(ans 6 | jq -r '.result.structuredContent.receipt')" = 'foot floating' ] && [ "$(ans 6 | jq -c '.result.structuredContent.undo')" = '{"name":"window_place","arguments":{"name":"21","how":"tiled"}}' ] \
     && [ "$(ans 7 | jq -r '.result.structuredContent.receipt')" = 'windows stacked' ] && [ "$(ans 7 | jq -c '.result.structuredContent.undo')" = '{"name":"window_restore","arguments":{"to":"split","now":"tabs"}}' ] \
@@ -8472,8 +8480,8 @@ ok "config: DIALOG_ATTACH, DIALOG_MODEL and DIALOG_TALK take yes or no, DIALOG_A
 printf 'DESKTOP=sway\nAI_ACCESS=maybe\n' > "$HOME/.config/spark-shell/config"; st=0; out=$(sh "$SH" status 2>&1) || st=$?
 [ "$st" -eq 1 ] && printf '%s\n' "$out" | grep -q '^spark-shell: AI_ACCESS=maybe in .*: off, read or act$' && ok "config: AI_ACCESS takes off, read or act; anything else is refused in one line (A2)" || bad "AI_ACCESS refused" "st=$st $out"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
-grep -q "^CONFIG_UNSET=.* -u DIALOG_ATTACH -u DIALOG_ATTACH_TYPES -u DIALOG_MODEL -u DIALOG_TALK -u DIALOG_ANIMATION -u DIALOG_ICONS -u DIALOG_SPACING -u BAR_GLYPHS -u BAR_WORKSPACES -u GLYPH_FAMILY -u WALLPAPER_MOTION -u DISPLAY_IDLE -u DISPLAY_LOCK -u DISPLAY_SAVER -u KEYBOARD -u DO_NOT_DISTURB -u CLOCK_FORMAT -u WEEK_START -u WINPAD_PLACE -u WINPAD_WIDTH -u WINPAD_SIDE_WIDTH -u WINPAD_BAND -u WINPAD_VIEW -u WINPAD_HEIGHT -u VOICE -u VOICE_ENGINE -u VOICE_PREFIX -u VOICE_SUFFIX -u AI_ACCESS'" "$SRC" && grep -q '^AI_ACCESS=act$' "$REPO/config.example" && grep -q '^WINPAD_PLACE=bar$' "$REPO/config.example" && grep -q '^WINPAD_WIDTH=0$' "$REPO/config.example" && grep -q '^WINPAD_SIDE_WIDTH=36$' "$REPO/config.example" && grep -q '^WINPAD_BAND=off$' "$REPO/config.example" && grep -q '^WINPAD_VIEW=icons$' "$REPO/config.example" && grep -q '^WINPAD_HEIGHT=0$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH=yes$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH_TYPES=txt md$' "$REPO/config.example" && grep -q '^DIALOG_MODEL=yes$' "$REPO/config.example" && grep -q '^DIALOG_TALK=yes$' "$REPO/config.example" && grep -q '^DIALOG_ANIMATION=$' "$REPO/config.example" && grep -q '^DIALOG_ICONS=on$' "$REPO/config.example" && grep -q '^DIALOG_SPACING=groups$' "$REPO/config.example" && grep -q '^BAR_GLYPHS=signs$' "$REPO/config.example" && grep -q '^GLYPH_FAMILY=stone$' "$REPO/config.example" && ! grep -q '^BAR_WORKSPACES=' "$REPO/config.example" && grep -q '^WALLPAPER_MOTION=off$' "$REPO/config.example" \
-    && ok "config: the dialog's keys, the bar's set (#160) and the glyph family (#248) are unset for what spark-shell starts, and config.example shows their defaults, BAR_WORKSPACES no more" || bad "dialog keys" "$(grep -n DIALOG "$REPO/config.example")"
+grep -q "^CONFIG_UNSET=.* -u DIALOG_ATTACH -u DIALOG_ATTACH_TYPES -u DIALOG_MODEL -u DIALOG_TALK -u DIALOG_ANIMATION -u DIALOG_ICONS -u DIALOG_SPACING -u BAR_GLYPHS -u BAR_WORKSPACES -u GLYPH_FAMILY -u WALLPAPER_MOTION -u DISPLAY_IDLE -u DISPLAY_LOCK -u DISPLAY_SAVER -u KEYBOARD -u DO_NOT_DISTURB -u CLOCK_FORMAT -u WEEK_START -u WINPAD_PLACE -u WINPAD_WIDTH -u WINPAD_SIDE_WIDTH -u WINPAD_BAND -u WINPAD_VIEW -u WINPAD_HEIGHT -u VOICE -u VOICE_ENGINE -u VOICE_PREFIX -u VOICE_SUFFIX -u AI_ACCESS'" "$SRC" && grep -q '^AI_ACCESS=act$' "$REPO/config.example" && grep -q '^WINPAD_PLACE=bar$' "$REPO/config.example" && grep -q '^WINPAD_WIDTH=0$' "$REPO/config.example" && grep -q '^WINPAD_SIDE_WIDTH=36$' "$REPO/config.example" && grep -q '^WINPAD_BAND=off$' "$REPO/config.example" && grep -q '^WINPAD_VIEW=icons$' "$REPO/config.example" && grep -q '^WINPAD_HEIGHT=0$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH=yes$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH_TYPES=txt md$' "$REPO/config.example" && grep -q '^DIALOG_MODEL=yes$' "$REPO/config.example" && grep -q '^DIALOG_TALK=yes$' "$REPO/config.example" && grep -q '^DIALOG_ANIMATION=$' "$REPO/config.example" && grep -q '^DIALOG_ICONS=on$' "$REPO/config.example" && grep -q '^DIALOG_SPACING=groups$' "$REPO/config.example" && grep -q '^BAR_GLYPHS=signs$' "$REPO/config.example" && grep -q '^GLYPH_FAMILY=stone$' "$REPO/config.example" && grep -q '^BAR_WORKSPACES=5$' "$REPO/config.example" && grep -q '^WALLPAPER_MOTION=off$' "$REPO/config.example" \
+    && ok "config: the dialog's keys, the bar's set (#160) and the glyph family (#248) are unset for what spark-shell starts, and config.example shows their defaults, BAR_WORKSPACES the bar's five workspaces" || bad "dialog keys" "$(grep -n DIALOG "$REPO/config.example")"
 # the local gate (#155): every python3 test ci.yml runs is in the gate's list, read from ci.yml itself, with the lint and the
 # dialog's checks; the pre-push hook runs its quick part
 _gl=$(sh "$REPO/test/gate.sh" --list 2>/dev/null || :)
@@ -11144,14 +11152,21 @@ if [ "$(uname -s)" != Darwin ]; then
         and (.rows[1] | .tool == {name: "bar_bottom", arguments: {}} and .group == "place") and (.rows[2] | .text == "hidden" and .tool == {name: "bar_off", arguments: {}})
         and (.rows[] | select(.id == "bar:row:text-size") | (.step.values | length) == 36 and .step.at == 0 and .step.values[0].sent == "auto" and (.step.values[0].shown | test("^auto [0-9]+$"))
             and .step.values[1].sent == "6" and .step.values[35].sent == "40" and .step.set == {name: "bar_text", arguments: {}} and .step.key == "size")
+        and (.rows[] | select(.id == "bar:row:workspaces") | (.step.values | length) == 10 and .step.at == 4 and .step.values[4].sent == "5"
+            and .step.set == {name: "bar_workspaces", arguments: {}} and .step.key == "count")
         and (.rows[] | select(.id == "bar:row:tray") | .switch == {on: false, turn_on: {name: "bar_tray", arguments: {state: "on"}}, turn_off: {name: "bar_tray", arguments: {state: "off"}}})' "$H/brows.json" >/dev/null \
-        && ok "provide bar rows: the top checked, the bottom and hidden a tool each; the text size a step, auto first with its own size, then 6 to 40; the tray a switch, off" || bad "bar section rows" "$(cut -c1-600 "$H/brows.json")"
+        && ok "provide bar rows: the top checked, the bottom and hidden a tool each; the text size a step, auto first with its own size, then 6 to 40; the workspaces 1 to 10, at 5; the tray a switch, off" || bad "bar section rows" "$(cut -c1-600 "$H/brows.json")"
     _bauto=$(jq -r '.rows[] | select(.id == "bar:row:text-size") | .step.values[0].shown' "$H/brows.json")
     mcp bar "$(call 1 bar_text '{"size":"14"}')" "$(call 2 bar_text '{"size":"huge"}')" "$(rq 3 resources/read '{"uri":"spark-shell://bar/rows"}')"
     [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'bar text 14' ] && ans 1 | jq -e '.result.structuredContent.undo == {name: "bar_text", arguments: {size: "auto"}}' >/dev/null && grep -qx 'BAR_TEXT=14' "$cfg" \
         && ans 2 | jq -e '.error.message | startswith("bar_text: size is one of auto, bigger, smaller, 6")' >/dev/null \
         && ans 3 | jq -r '.result.contents[0].text' | jq -e --arg auto "$_bauto" '.rows[] | select(.id == "bar:row:text-size") | .step.values[.step.at].sent == "14" and .step.values[0].shown == $auto and (.step.values | length) == 36' >/dev/null \
         && ok "provide bar_text: a size kept in the config, its undo back to auto, the list the same with 14 in use and auto still its own size; a word that is no size refused" || bad "bar_text call" "$(cut -c1-400 "$H/mcp.out")"
+    mcp bar "$(call 1 bar_workspaces '{"count":"7"}')" "$(call 2 bar_workspaces '{"count":"11"}')"
+    [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'bar workspaces 7' ] && ans 1 | jq -e '.result.structuredContent.undo == {name: "bar_workspaces", arguments: {count: "5"}}' >/dev/null && grep -qx 'BAR_WORKSPACES=7' "$cfg" \
+        && ans 2 | jq -e '.error.message | startswith("bar_workspaces: count is one of 1, 2, 3")' >/dev/null \
+        && ok "provide bar_workspaces: a count kept in the config, its undo back to 5; 11 refused" || bad "bar_workspaces call" "$(cut -c1-400 "$H/mcp.out")"
+    sed -i.bak '/^BAR_WORKSPACES=/d' "$cfg"; rm -f "$cfg.bak"
     # the bar's modules in its section (v0.171), where spark-bar draws: each a row under its group, in the bar's order,
     # after the rows the section had. A row's value is a step, hidden, shown and, for a level, pinned and pinned with
     # gauge; a module of the status has its two moves, the time none; one more row is the shipped order. bar_module
@@ -11224,7 +11239,7 @@ if [ "$(uname -s)" != Darwin ]; then
     printf 'BAR_WORKSPACES=numbers\n' >> "$cfg"; st=0; out=$(sh "$SH" theme family 2>&1) || st=$?
     st2=0; sed -i.bak 's/^BAR_WORKSPACES=numbers$/BAR_WORKSPACES=anything/' "$cfg"; rm -f "$cfg.bak"; out2=$(sh "$SH" theme family 2>&1) || st2=$?
     [ "$st" -eq 0 ] && [ "$out" = "icon set stone $(printf '\302\267') stone, star or banner" ] && [ "$st2" -eq 0 ] && [ "$out2" = "$out" ] \
-        && ok "config: BAR_WORKSPACES, the setting before the families, loads whatever its value and is ignored (#248)" || bad "old config loads" "st=$st $out st2=$st2 $out2"
+        && ok "config: BAR_WORKSPACES holding a word, the setting before the families, loads and leaves the icon set alone (#248); a word is the count's default, 5" || bad "old config loads" "st=$st $out st2=$st2 $out2"
     sed -i.bak '/^BAR_WORKSPACES=/d' "$cfg"; rm -f "$cfg.bak"
     rc=0; out=$(sh "$SH" theme workspaces numbers 2>&1) || rc=$?
     [ "$rc" -ne 0 ] && [ "$out" = 'spark-shell theme: the glyph family names the workspaces now -- spark-shell theme family stone, star or banner' ] \

@@ -10,7 +10,7 @@
 use crate::arrange::{self, Move};
 use crate::bar::{self, Act, Astray, Draw, Edge, KeyAct, Layout, Levels, Metrics, Module, Off, Prefs, Press, Scene, Shown, Status, Tone, View, Workspace};
 use crate::keys::Keyboard;
-use crate::paint::{Canvas, Font, Lib, Picture, Rgb, Ruler};
+use crate::paint::{Canvas, Font, Lib, Rgb, Ruler};
 use crate::status::{Feed, Said};
 use crate::sway::Ipc;
 use calloop::channel::Sender;
@@ -31,7 +31,6 @@ use smithay_client_toolkit::shell::WaylandSurface;
 use smithay_client_toolkit::shm::slot::{Buffer, SlotPool};
 use smithay_client_toolkit::shm::{Shm, ShmHandler};
 use smithay_client_toolkit::{delegate_dispatch2, delegate_registry, registry_handlers};
-use std::collections::HashMap;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 use wayland_client::globals::GlobalList;
@@ -112,13 +111,6 @@ impl Look {
             Tone::Lit => self.lit,
             Tone::Raised => self.muted.toward(self.fg, bar::RAISE),
         }
-    }
-
-    /// Whether its ground is dark: which of spark's marks stands on it.
-    fn dark(&self) -> bool {
-        let byte = |v: f64| (v * 255.0).round().clamp(0.0, 255.0) as u8;
-        let g = self.ground;
-        bar::dark_ground(byte(g.0), byte(g.1), byte(g.2))
     }
 }
 
@@ -293,8 +285,8 @@ pub struct App {
     keyboard: Option<WlKeyboard>,
     /// The keymap the compositor sent, read with libxkbcommon.
     kb: Keyboard,
-    /// Spark's mark at each scale in use; None where the assets have none.
-    marks: HashMap<i32, Option<Picture>>,
+    /// Whether home is minimized, as sway's tree last said: it waits on the menu with the pad's count.
+    home_minimized: bool,
     /// The state file as last written.
     written: String,
     pub dirty: bool,
@@ -363,7 +355,7 @@ impl App {
             pointer: None,
             keyboard: None,
             kb: Keyboard::new(),
-            marks: HashMap::new(),
+            home_minimized: false,
             written: String::new(),
             dirty: true,
             stop: false,
@@ -427,14 +419,10 @@ impl App {
         }
     }
 
-    /// A new look: every bar is drawn again in it. The mark is the dark ground's or the light one's, so
-    /// a ground that changed sides takes the other, loaded at the next draw.
+    /// A new look: every bar is drawn again in it.
     fn set_look(&mut self, look: Look) {
         if look == self.look {
             return;
-        }
-        if look.dark() != self.look.dark() {
-            self.drop_marks();
         }
         self.look = look;
         self.dirty = true;
@@ -451,9 +439,6 @@ impl App {
         std::mem::replace(&mut self.font, font).free(&self.lib);
         self.font_name = name.to_string();
         let taller = m.height != self.m.height;
-        if m.mark != self.m.mark {
-            self.drop_marks(); // the mark is loaded at its side, so another side loads again at the next draw
-        }
         self.m = m;
         if taller {
             for layer in self.outs.iter().filter_map(|o| o.layer.as_ref()) {
@@ -465,11 +450,16 @@ impl App {
         self.relayout();
     }
 
-    fn drop_marks(&mut self) {
-        for (_, p) in self.marks.drain() {
-            if let Some(p) = p {
-                p.free(&self.lib);
-            }
+    /// Whether home is minimized read again from sway's tree: at the start and after each event of home's window.
+    pub fn read_home(&mut self) {
+        let Ok(tree) = self.ipc.tree() else {
+            self.missed(Some(App::read_home));
+            return;
+        };
+        let minimized = bar::home_minimized(&tree);
+        if minimized != self.home_minimized {
+            self.home_minimized = minimized;
+            self.relayout();
         }
     }
 
@@ -591,6 +581,7 @@ impl App {
                 workspaces: &self.workspaces,
                 mode: self.mode.as_deref(),
                 rest: &self.cfg.rest,
+                home_minimized: self.home_minimized,
             };
             o.layout = bar::layout(&scene, &self.cfg.prefs, &self.m);
             // the pointer stays where it is: what is under it now
@@ -1077,7 +1068,7 @@ impl App {
             return;
         };
         let scale = self.outs.get(oi).map_or(1, |o| o.scale.max(1));
-        let Some((buffer, bw, bh, ..)) = self.paint(oi) else { return };
+        let Some((buffer, bw, bh, ..)) = self.paint(oi, true) else { return };
         let Some((layer, _)) = self.pointer.as_ref().and_then(|p| p.held.as_ref()).and_then(|h| h.copy.as_ref()) else {
             return;
         };
@@ -1137,15 +1128,6 @@ impl App {
         self.act(press);
     }
 
-    /// Spark's mark at a scale, loaded once: the mark's side in that scale's pixels.
-    fn load_mark(&mut self, scale: i32) {
-        if self.marks.contains_key(&scale) {
-            return;
-        }
-        let picture = crate::mark::file(&self.cfg.spark_shell, self.look.dark(), self.m.mark * scale).and_then(|path| Picture::png(&self.lib, &path));
-        self.marks.insert(scale, picture);
-    }
-
     /// Every configured bar drawn again.
     pub fn draw_all(&mut self) {
         self.dirty = false;
@@ -1165,7 +1147,9 @@ impl App {
             return;
         }
         let scale = self.outs[oi].scale.max(1);
-        let Some((buffer, bw, bh, moving, roll)) = self.paint(oi) else { return };
+        let Some((buffer, bw, bh, moving, roll)) = self.paint(oi, false) else {
+            return;
+        };
         if let Some(wait) = roll.filter(|_| !self.outs[oi].rolling) {
             self.outs[oi].rolling = true;
             let name = self.outs[oi].name.clone();
@@ -1210,13 +1194,13 @@ impl App {
 
     /// An output's bar painted into a buffer of its own: the frame the pure half says for now, each thing in its
     /// tone's color. The buffer, its size in pixels, whether a number on it is on its way, and the milliseconds
-    /// to the next step of a text that rolls on it.
-    fn paint(&mut self, oi: usize) -> Option<(Buffer, i32, i32, bool, Option<u64>)> {
+    /// to the next step of a text that rolls on it. `copy` is the bar that follows the pointer in a drag: it wears
+    /// the pad's 1 px edge.
+    fn paint(&mut self, oi: usize, copy: bool) -> Option<(Buffer, i32, i32, bool, Option<u64>)> {
         if self.outs.get(oi).is_none_or(|o| o.width <= 0) {
             return None;
         }
         let scale = self.outs[oi].scale.max(1);
-        self.load_mark(scale);
         let focus = self.focus_on(oi);
         let now = self.now();
         let o = &self.outs[oi];
@@ -1251,11 +1235,7 @@ impl App {
             for draw in lay.frame(&view) {
                 match draw {
                     Draw::Fill { rect: r, tone } => c.fill(r.x as f64, r.y as f64, r.w as f64, r.h as f64, look.color(tone), 1.0),
-                    Draw::Mark { rect: r } => {
-                        if let Some(p) = self.marks.get(&scale).and_then(Option::as_ref) {
-                            c.picture(p, r.x as f64, r.y as f64, r.w as f64);
-                        }
-                    }
+                    Draw::Badge { rect: r, chip } => c.badge(r.x as f64, r.y as f64, r.w as f64, if chip { look.lit } else { look.ground }, look.accent),
                     Draw::Glyph {
                         rect: r,
                         text,
@@ -1269,6 +1249,14 @@ impl App {
                             c.icon(shapes, r.x as f64, r.y as f64, r.w as f64, look.color(tone));
                         }
                     }
+                }
+            }
+            if copy {
+                // the copy that follows the pointer stands off the screen's edge as the pad does there: a 1 px edge
+                // in the lit tone all round
+                let (w, h) = (w as f64, h as f64);
+                for (x, y, ew, eh) in [(0.0, 0.0, w, 1.0), (0.0, h - 1.0, w, 1.0), (0.0, 0.0, 1.0, h), (w - 1.0, 0.0, 1.0, h)] {
+                    c.fill(x, y, ew, eh, look.lit, 1.0);
                 }
             }
         }
@@ -1303,7 +1291,6 @@ impl App {
         if let Some(p) = self.pointer.as_mut() {
             (p.held, p.part) = (None, None);
         }
-        self.drop_marks();
         self.ruler.free(&self.lib);
         self.font.free(&self.lib);
     }

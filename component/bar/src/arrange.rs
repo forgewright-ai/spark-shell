@@ -3,7 +3,7 @@
 //! screen. The shell makes the same move in src/arrange.sh, and one table of cases (test/move_cases.json) holds
 //! the two to one answer.
 
-use crate::bar::{Layout, Module, LOGO, PAD_ROOM, TIME};
+use crate::bar::{Layout, Module, MENU, PAD_ROOM, TIME};
 
 /// A module as it stands on a bar: from its first part's left to its last part's right.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -59,7 +59,7 @@ impl Move {
 pub fn spans(layout: &Layout, modules: &[Module]) -> Vec<Span> {
     modules
         .iter()
-        .filter(|m| m.group != TIME && m.name != LOGO && m.name != PAD_ROOM)
+        .filter(|m| m.group != TIME && m.name != MENU && m.name != PAD_ROOM)
         .filter_map(|m| {
             let lead = format!("{}.", m.name);
             let parts = layout.targets.iter().filter(|t| t.id.starts_with(&lead)).map(|t| t.rect);
@@ -181,7 +181,7 @@ pub fn moved(modules: &[Module], mv: &Move) -> Vec<Module> {
 pub fn names(modules: &[Module]) -> Vec<String> {
     modules
         .iter()
-        .filter(|m| m.name != LOGO && m.name != PAD_ROOM)
+        .filter(|m| m.name != MENU && m.name != PAD_ROOM)
         .map(|m| m.name.clone())
         .collect()
 }

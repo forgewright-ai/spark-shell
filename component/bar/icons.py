@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """The bar's icons, each drawn in a box of 16: bold and solid, the shapes people know, ends cut flat, a
-diamond only where it helps; solid is live, hollow is silent. These are the drawings; src/icons.rs is
-written from them, and test/icons_check.py holds the two together.
+diamond only where it helps; solid is live, hollow is silent. These are the drawings; src/icons.rs, the
+session's and the dialog's are written from them, and test/icons_check.py holds them together.
 
-  python3 -I component/bar/icons.py                  write src/icons.rs and the session's
-  python3 -I component/bar/icons.py --check          1 unless both are what the drawings give
+  python3 -I component/bar/icons.py                  write src/icons.rs, the session's and the dialog's
+  python3 -I component/bar/icons.py --check          1 unless all three are what the drawings give
   python3 -I component/bar/icons.py --sheet OUT.svg  every drawing three times its size, to look at
 """
 import math
@@ -313,6 +313,266 @@ ICONS = {
 # the session's signs (component/session/src/icons.rs): the bar's lock at rest, and the devices a step waits for
 SESSION = {"lock": lock(), "finger": finger(), "token": token(), "card": card()}
 
+
+# the dialog's own (phase 3): home's menu, settings, system, power, the places and the file kinds, in the bar's box
+# and weight and sharp as the logo: straight edges, corners square or cut at 45 degrees, a diamond for a dot or a head
+def cut(x, y, w, h, c, ink=ON, sw=0.0):
+    """A rect with its four corners cut at 45 degrees, c deep."""
+    return poly("%g,%g %g,%g %g,%g %g,%g %g,%g %g,%g %g,%g %g,%g" % (x + c, y, x + w - c, y, x + w, y + c, x + w, y + h - c,
+                                                                  x + w - c, y + h, x + c, y + h, x, y + h - c, x, y + c), ink, sw)
+
+
+def menu():
+    """Home's mark: three bars, as the bar draws them 24 by 28 beside the workspaces."""
+    return rect(2, 1, 12, 2) + rect(2, 7, 12, 2) + rect(2, 13, 12, 2)
+
+
+def apps():
+    """Applications: a rocket to launch one, its nose cut at 45 degrees, a diamond window, two fins."""
+    return (poly("8,0.6 11,3.6 11,11.4 5,11.4 5,3.6") + diamond(8, 6.2, 1.5, OFF)
+            + poly("4,7.6 4,12.6 1.4,15.2 1.4,10.2") + poly("12,7.6 12,12.6 14.6,15.2 14.6,10.2") + rect(6.4, 12.6, 3.2, 2.6))
+
+
+FOLDER = "1,1.8 6.4,1.8 8.4,3.8 15,3.8 15,14.2 1,14.2"
+
+
+def folder():
+    """A folder: its tab cut at 45 degrees, the front's edge cut across."""
+    return poly(FOLDER) + rect(1, 5.6, 14, 1.2, ink=OFF)
+
+
+def folder_open():
+    """This folder, open: the front tipped forward off its back; the back ends at the front's edges, so no corner of
+    it shows past the front."""
+    front = "4.2,7.6 15.6,7.6 12.4,14.2 1,14.2"
+    return poly("1,1.8 6.4,1.8 8.4,3.8 14.4,3.8 14.4,7.6 4.2,7.6 1,14.2") + poly(front, OFF, 2.4) + poly(front)
+
+
+def archive():
+    """A compressed folder: the folder, a zip down its middle and the zip's pull."""
+    teeth = [s for x, y in ((6.8, 4.4), (8, 6.8), (6.8, 8), (8, 9.2)) for s in rect(x, y, 1.2, 1.2, ink=OFF)]
+    return folder() + teeth + rect(6.6, 10.4, 2.8, 2.8, ink=OFF)
+
+
+def tiles():
+    """Workspaces: a window tiled beside two."""
+    return rect(1, 1.6, 7.4, 12.8) + rect(9.8, 1.6, 5.2, 5.7) + rect(9.8, 8.7, 5.2, 5.7)
+
+
+def note():
+    """A note, its corner folded up, two lines and a short one cut in it."""
+    body = poly("1.6,1.2 14.4,1.2 14.4,9.6 9.6,9.6 9.6,14.8 1.6,14.8")
+    return body + poly("11,11 14.4,11 11,14.4") + rect(4, 4.2, 8, 1.4, ink=OFF) + rect(4, 7.2, 8, 1.4, ink=OFF) + rect(4, 10.2, 3.8, 1.4, ink=OFF)
+
+
+def gear():
+    """Settings: a gear of eight square teeth, a diamond cut in its middle."""
+    pts = []
+    for i in range(8):
+        for d, r in ((-13, 5.4), (-9.5, 7.6), (9.5, 7.6), (13, 5.4)):
+            a = math.radians(45 * i + d)
+            pts.append("%.3f,%.3f" % (8 + r * math.cos(a), 8 + r * math.sin(a)))
+    return poly(" ".join(pts)) + diamond(8, 8, 2.6, OFF)
+
+
+def computer():
+    """The machine: a tower, two bays and its button."""
+    return rect(3.4, 0.8, 9.2, 14.4) + rect(5.4, 3, 5.2, 1.3, ink=OFF) + rect(5.4, 5.5, 5.2, 1.3, ink=OFF) + diamond(8, 11.4, 1.6, OFF)
+
+
+def question():
+    """Help: a question mark of straight strokes cut in a cut-cornered square, a diamond for its dot."""
+    return cut(0.8, 0.8, 14.4, 14.4, 2.4) + line("5,6.2 5,3.6 11,3.6 11,6.6 8,9.6 8,10.8", 1.8, OFF) + diamond(8, 12.9, 1.3, OFF)
+
+
+def info():
+    return cut(0.8, 0.8, 14.4, 14.4, 2.4) + diamond(8, 4.5, 1.4, OFF) + rect(7.1, 6.9, 1.8, 5.9, ink=OFF)
+
+
+def theme():
+    """Theme: a diamond, its light half open and its dark half solid."""
+    return diamond(8, 8, 6.4, w=1.6) + poly("8,1.6 8,14.4 1.6,8")
+
+
+def wallpaper():
+    """The screen with a landscape cut in it, a diamond for its sun."""
+    return display() + poly("2.6,10 6.2,5.4 8.8,8.4 10.2,7 13.4,10", OFF) + diamond(11.6, 4.6, 1.2, OFF)
+
+
+def statusbar():
+    """A screen drawn open, its bar solid along the top."""
+    return rect(1.75, 2.75, 12.5, 10.5, sw=1.5) + rect(1, 2, 14, 4.2)
+
+
+def wall():
+    """The firewall: a wall of bricks, three courses."""
+    h, m = 3.53, 1.1
+    rows = [1.6, 1.6 + h + m, 1.6 + 2 * (h + m)]
+    o = rect(1, 1.6, 14, 12.8) + rect(1, rows[1] - m, 14, m, ink=OFF) + rect(1, rows[2] - m, 14, m, ink=OFF)
+    return o + rect(7.45, rows[0], m, h, ink=OFF) + rect(3.9, rows[1], m, h, ink=OFF) + rect(11, rows[1], m, h, ink=OFF) + rect(7.45, rows[2], m, h, ink=OFF)
+
+
+def mouse():
+    return cut(3.6, 0.8, 8.8, 14.4, 3) + rect(7.45, 0.8, 1.1, 5.6, ink=OFF) + rect(3.6, 6.4, 8.8, 1.1, ink=OFF)
+
+
+def touchpad():
+    return rect(1, 2, 14, 12) + rect(1, 10.2, 14, 1.1, ink=OFF) + rect(7.45, 10.2, 1.1, 3.8, ink=OFF)
+
+
+def person():
+    """An account: a diamond for the head over square-cut shoulders."""
+    return diamond(8, 4.4, 3.8) + poly("1.6,15.2 4.4,9.8 11.6,9.8 14.4,15.2")
+
+
+def voice():
+    """Voice input: a voice as five bars."""
+    return [s for x, h in ((1.2, 4.4), (4.2, 9.6), (7.1, 13.6), (10, 8), (13, 4)) for s in rect(x, 8 - h / 2, 1.8, h)]
+
+
+def plug():
+    """Connections: a plug, its two pins and its cord."""
+    return rect(4.6, 0.8, 1.8, 4.2) + rect(9.6, 0.8, 1.8, 4.2) + poly("2.4,4.6 13.6,4.6 13.6,8.4 10,12 6,12 2.4,8.4") + rect(7.1, 11.6, 1.8, 3.6)
+
+
+def space():
+    """Space: a diamond with its top right quarter drawn out of it."""
+    return poly("7.4,2 7.4,8.6 14,8.6 7.4,15.2 0.8,8.6") + poly("8.8,0.6 15.4,7.2 8.8,7.2")
+
+
+def bag():
+    """Software: a shopping bag, as the app stores draw it, its handle square."""
+    return poly("1.8,5 14.2,5 13.2,15.2 2.8,15.2") + line("5,5.4 5,1.6 11,1.6 11,5.4", 1.7)
+
+
+def logout():
+    return line("7,1.4 2,1.4 2,14.6 7,14.6", 2) + line("5.6,8 10.6,8", 2) + poly("10,3.8 15,8 10,12.2")
+
+
+def restart():
+    """Restart: an arrow round an octagon, its head chasing its tail."""
+    def v(k, r=6.2):
+        a = math.radians(-112.5 + 45 * k)
+        return 8 + r * math.cos(a), 8.6 + r * math.sin(a)
+    d, n = (K, K), (K, -K)   # along the edge from vertex 1 to 2, and across it
+    tip = (v(1)[0] + 3.8 * d[0], v(1)[1] + 3.8 * d[1])
+    b1 = (v(1)[0] - 0.2 * d[0] + 2.8 * n[0], v(1)[1] - 0.2 * d[1] + 2.8 * n[1])
+    b2 = (v(1)[0] - 0.2 * d[0] - 2.8 * n[0], v(1)[1] - 0.2 * d[1] - 2.8 * n[1])
+    loop = [(v(3)[0], 8.2)] + [v(k % 8) for k in (3, 4, 5, 6, 7, 8, 9)]
+    return line(" ".join("%.3f,%.3f" % p for p in loop), 2) + poly("%.3f,%.3f %.3f,%.3f %.3f,%.3f" % (tip + b1 + b2))
+
+
+def up():
+    """Up a folder: an arrow from the left, turning up."""
+    return line("2.4,14.2 9.6,14.2 9.6,6", 2) + poly("9.6,1 14.2,6.4 5,6.4")
+
+
+def trash():
+    """The trash: a bin, its lid and handle, two slots cut in it."""
+    return (rect(6, 0.8, 4, 1.6) + rect(1.6, 2.4, 12.8, 1.8) + poly("2.8,5.4 13.2,5.4 12.2,15.2 3.8,15.2")
+            + rect(6.1, 7.4, 1.2, 5.8, ink=OFF) + rect(8.7, 7.4, 1.2, 5.8, ink=OFF))
+
+
+def link():
+    """A link: an arrow out of a frame's open corner."""
+    return line("6.6,2 2,2 2,14 14,14 14,9.4", 1.8) + line("6.4,9.6 12,4", 2) + poly("8.4,1.2 14.8,1.2 14.8,7.6")
+
+
+def harddisk():
+    """A drive in the machine: its case, a slot and a diamond light cut in it."""
+    return rect(0.8, 4, 14.4, 8) + rect(2.6, 7.4, 6.4, 1.2, ink=OFF) + diamond(12.2, 8, 1.4, OFF)
+
+
+def usb():
+    """A USB stick: its plug with two holes, the body under it, a diamond cut in it."""
+    return (rect(5.2, 0.8, 5.6, 4.8) + rect(6.4, 2.2, 1.2, 1.4, ink=OFF) + rect(8.4, 2.2, 1.2, 1.4, ink=OFF)
+            + rect(3.6, 6.4, 8.8, 8.8) + diamond(8, 10.8, 1.8, OFF))
+
+
+def sdcard():
+    """A memory card: its corner cut, the contacts cut along its top."""
+    return poly("6.2,0.8 13,0.8 13,15.2 3,15.2 3,4") + [s for x in (5.4, 7.6, 9.8) for s in rect(x, 2.6, 1.4, 3.6, ink=OFF)]
+
+
+def share():
+    """A network drive: the drive, a cable down to the network's line."""
+    return (rect(0.8, 1.2, 14.4, 7.6) + rect(2.6, 4.4, 6.4, 1.2, ink=OFF) + diamond(12.2, 5, 1.4, OFF)
+            + rect(7.1, 8.8, 1.8, 4) + rect(0.8, 12.8, 14.4, 1.8))
+
+
+def server():
+    """A server: two machines in a rack, each with its slot and light."""
+    return (rect(1, 1.4, 14, 5.8) + rect(2.8, 3.7, 5.6, 1.2, ink=OFF) + diamond(12, 4.3, 1.3, OFF)
+            + rect(1, 8.8, 14, 5.8) + rect(2.8, 11.1, 5.6, 1.2, ink=OFF) + diamond(12, 11.7, 1.3, OFF))
+
+
+def page():
+    """A file of a kind the dialog has no sign for: a page, its corner cut. The kinds are cut in it."""
+    return poly("2.4,0.8 9.6,0.8 13.6,4.8 13.6,15.2 2.4,15.2")
+
+
+def text():
+    return page() + rect(4.6, 6.4, 6.8, 1.3, ink=OFF) + rect(4.6, 9.2, 6.8, 1.3, ink=OFF) + rect(4.6, 12, 4.4, 1.3, ink=OFF)
+
+
+def document():
+    """A document: a heading over two lines."""
+    return page() + rect(4.6, 5.6, 4.6, 2.4, ink=OFF) + rect(4.6, 9.4, 6.8, 1.3, ink=OFF) + rect(4.6, 12, 6.8, 1.3, ink=OFF)
+
+
+def pdf():
+    """A PDF: a page set for print, a band across its foot."""
+    return page() + rect(4.6, 6.4, 6.8, 1.3, ink=OFF) + rect(2.4, 9.4, 11.2, 3.8, ink=OFF) + rect(4.6, 10.7, 4.4, 1.2)
+
+
+def markdown():
+    """Markdown: its mark, an M and a down arrow."""
+    return page() + line("3.8,13 3.8,7.4 5.8,9.6 7.8,7.4 7.8,13", 1.3, OFF) + rect(9.95, 7.4, 1.3, 3.2, ink=OFF) + poly("9.2,10.4 12,10.4 10.6,12.8", OFF)
+
+
+def code():
+    return page() + line("6.6,7.2 4.4,9.4 6.6,11.6", 1.4, OFF) + line("9.4,7.2 11.6,9.4 9.4,11.6", 1.4, OFF)
+
+
+def braces():
+    """JSON: a pair of braces, drawn straight."""
+    return (page() + line("6.6,6.6 5.4,6.6 5.4,8.6 4.2,9.8 5.4,11 5.4,13 6.6,13", 1.2, OFF)
+            + line("9.4,6.6 10.6,6.6 10.6,8.6 11.8,9.8 10.6,11 10.6,13 9.4,13", 1.2, OFF))
+
+
+def slides():
+    return page() + rect(4.4, 6.6, 7.2, 5.4, ink=OFF) + rect(5.8, 8, 4.4, 2.6) + rect(7.4, 12, 1.2, 1.6, ink=OFF)
+
+
+def spreadsheet():
+    return page() + rect(2.4, 8.4, 11.2, 1.1, ink=OFF) + rect(2.4, 11.6, 11.2, 1.1, ink=OFF) + rect(7.45, 5.8, 1.1, 9.4, ink=OFF)
+
+
+def picture():
+    return rect(1, 2, 14, 12) + poly("2.6,12.4 6.4,7.4 9,10.4 10.6,8.8 13.4,12.4", OFF) + diamond(11, 5.4, 1.5, OFF)
+
+
+def video():
+    return rect(1, 2.4, 14, 11.2) + poly("6.2,5.2 11.2,8 6.2,10.8", OFF)
+
+
+def music():
+    """A note: a diamond for its head, the stem and its flag."""
+    return diamond(5.2, 11.8, 3.4) + rect(7.2, 1.2, 1.8, 10.6) + poly("9,1.2 14,3.6 14,6.8 9,4.4")
+
+
+DIALOG = {
+    "menu": menu(), "apps": apps(), "folder": folder(), "folder-open": folder_open(), "archive": archive(), "tiles": tiles(),
+    "note": note(), "gear": gear(), "computer": computer(), "question": question(), "info": info(), "theme": theme(),
+    "wallpaper": wallpaper(), "statusbar": statusbar(), "wall": wall(), "mouse": mouse(), "touchpad": touchpad(),
+    "person": person(), "voice": voice(), "plug": plug(), "space": space(), "bag": bag(), "logout": logout(),
+    "restart": restart(), "up": up(), "trash": trash(), "link": link(), "harddisk": harddisk(), "usb": usb(),
+    "sdcard": sdcard(), "share": share(), "server": server(), "page": page(), "text": text(), "document": document(),
+    "pdf": pdf(), "markdown": markdown(), "code": code(), "json": braces(), "slides": slides(), "spreadsheet": spreadsheet(),
+    "picture": picture(), "video": video(), "music": music(),
+}
+
+
 HEAD = """//! The bar's icons, each drawn in a box of 16: written by component/bar/icons.py from its drawings, never by
 //! hand. A shape is a path, filled or stroked with flat ends and sharp corners; its ink is the part's tone,
 //! the tone faint (a wifi band the signal does not reach), or none: a hole cut in what is under it.
@@ -391,9 +651,18 @@ def const(name):
     return name.upper().replace("-", "_")
 
 
+# the dialog's file: the bar's drawings and its own, on the session's types, so Step::Sign paints either
+DIALOG_HEAD = """//! The dialog's icons, each drawn in a box of 16: the bar's and the dialog's own, written by component/bar/icons.py
+//! (ICONS and DIALOG) from its drawings, never by hand. The types are the session's, so a row's icon and a step's
+//! sign are painted alike.
+
+pub use spark_session::icons::{Ink, Seg, Shape, BOX};
+"""
+
+
 def rust(table=None, who="bar"):
     table = ICONS if table is None else table
-    head = HEAD if who == "bar" else HEAD.replace("The bar's icons", "The session's signs, of the bar's family").replace("component/bar/icons.py", "component/bar/icons.py (SESSION)")
+    head = {"bar": HEAD, "dialog": DIALOG_HEAD}.get(who) or HEAD.replace("The bar's icons", "The session's signs, of the bar's family").replace("component/bar/icons.py", "component/bar/icons.py (SESSION)")
     out = [head]
     names = ", ".join('"%s"' % n for n in table)
     # as rustfmt writes it: one line where it fits, else one name a line
@@ -425,7 +694,8 @@ def sheet():
 def main(args):
     here = os.path.dirname(os.path.abspath(__file__))
     targets = [(os.path.join(here, "src", "icons.rs"), "component/bar/src/icons.rs", rust()),
-               (os.path.join(here, "..", "session", "src", "icons.rs"), "component/session/src/icons.rs", rust(SESSION, "session"))]
+               (os.path.join(here, "..", "session", "src", "icons.rs"), "component/session/src/icons.rs", rust(SESSION, "session")),
+               (os.path.join(here, "..", "dialog", "src", "icons.rs"), "component/dialog/src/icons.rs", rust({**ICONS, **DIALOG}, "dialog"))]
     if args[:1] == ["--sheet"] and len(args) == 2:
         open(args[1], "w").write(sheet())
     elif args == ["--check"]:

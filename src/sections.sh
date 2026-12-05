@@ -429,14 +429,14 @@ panel_rows_reminders() {   # the ones due (the first with done and a snooze), th
     [ -s "$TMP/rem.rows" ] || printf -- '-\tno reminders ahead\tshow\t||||none\n'
     printf '%s\tnew reminder\tadd\n' "$PANEL_GO"
 }
-panel_rows_bar() {   # the place, a check; then the text size and the tray. A place is one word under its group, so
+panel_rows_bar() {   # the place, a check; then the text size, the workspaces and the tray. A place is one word under its group, so
     # the dialog sets the three side by side on one row (v0.161); the state line keeps the words of a sentence
     _bpn=$(bar_place)
     for _bp in top bottom hidden; do
         _bpa=$_bp; [ "$_bp" != hidden ] || _bpa=off
         if [ "$_bp" = "$_bpn" ]; then printf '%s\t%s\tshow\tplace\n' "$PANEL_TICK" "$_bp"; else printf -- '-\t%s\t%s\tplace\n' "$_bp" "$_bpa"; fi
     done
-    printf -- '-\ttext size\tshow\tappearance||||text-size\n-\tapp icons (the tray)\tshow\tappearance||||tray\n'
+    printf -- '-\ttext size\tshow\tappearance||||text-size\n-\tworkspaces\tshow\tappearance||||workspaces\n-\tapp icons (the tray)\tshow\tappearance||||tray\n'
     # the status's modules this machine has, a group's under its words, in the bar's order (v0.171): left and right
     # change how much of one the bar shows, Ctrl+Up and Ctrl+Down move it. Where sway's bar draws, it shows every one
     [ -z "$(sparkbar_no_pins pin)" ] || return 0

@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.187
+
+- The bar's left end is a menu icon, three bars, where spark's sign
+  stood: no brand on screen. A click opens home, as before. Sway's own
+  bar shows the same three bars.
+- A minimized home goes to the menu icon and wears the pad's count
+  badge. That badge, here and on the pad, sits on a disc of the bar's
+  ground so its digit reads.
+- A bar dragged to another edge shows the pad's thin 1 px edge.
+- The bar keeps 5 workspace places by default, empty or not. Bar
+  settings sets 1 to 10, and so does `spark-shell bar workspaces COUNT`
+  or BAR_WORKSPACES in the config. A workspace past the count has a
+  place while it is there.
+- Home's places, settings, system, power and files show an icon before
+  each row's name: muted at rest, in the accent on the lit row. Where a
+  theme's accent is too faint on the lit row, as on Rose Pine Dawn, the
+  icon takes a darker accent that reads.
+- Files pick their icon by kind: folders, archives, links, pictures,
+  sound, video, documents, slides, spreadsheets, PDF, Markdown, JSON
+  and code. Network drives show a share; other drives a disk.
+- Home's line starts with the menu's three bars, not spark's sign.
+
 ## v0.186
 
 - A finger's tap on any line of the dialog brings its keypad: a request,

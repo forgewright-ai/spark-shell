@@ -178,6 +178,6 @@ sparkbar_off() {   # off, off desktop: the bar ended, its binary and its runtime
     wm_bar_end "$WM_TRAY" || :
     rm -f "$SPARKBAR_BIN"
     for _sbx in pid state log font tray tray.lock failed.out failed.mic; do rm -f "$(sparkbar_file "$_sbx")"; done
-    [ -z "${XDG_RUNTIME_DIR:-}" ] || rm -rf "${XDG_RUNTIME_DIR:?}/spark-shell-bar.icons"   # the logo spark-bar drew and kept
+    [ -z "${XDG_RUNTIME_DIR:-}" ] || rm -rf "${XDG_RUNTIME_DIR:?}/spark-shell-bar.icons"   # the logo older bars drew and kept
     row ok bar "spark-bar ended and removed ($SPARKBAR_BIN)"
 }
