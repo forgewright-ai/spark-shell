@@ -5536,7 +5536,7 @@ else
     # one line: every block present, in its group, groups parted by air
     st=0; line=$(sh "$SH" bar status --once 2>&1) || st=$?
     names=$(printf '%s' "$line" | jq -r '[.[] | .name + ":" + .instance] | join(" ")' 2>/dev/null || :)
-    [ "$st" -eq 0 ] && [ "$names" = 'lan: bt: wifi:name wifi:gauge out:name out:gauge mic:name mic:gauge bat: clock: logo:' ] \
+    [ "$st" -eq 0 ] && [ "$names" = 'lan: bt: wifi:name wifi:gauge out:name out:gauge mic:name mic:gauge bat: clock: menu:' ] \
         && ok "bar status --once: lan, bt, wifi (sign, gauge) | out (sign, gauge), mic (sign, gauge) | bat | clock, one JSON array; no theme block (the palette is the panel's)" || bad "bar line" "st=$st $names $line"
     printf '%s' "$line" | jq -e 'all(.[]; .markup == "pango" and .separator == false)' >/dev/null 2>&1 && ok "bar: every block is pango markup with swaybar's own separator off" || bad "bar markup" "$line"
     t() { printf '%s' "$line" | jq -r --arg n "$1" --arg i "${2:-}" '.[] | select(.name == $n and .instance == $i) | .full_text'; }   # t NAME [INSTANCE] -> its text
@@ -5559,9 +5559,9 @@ else
     printf '%s' "$line" | jq -e 'all(.[]; (keys_unsorted == ["name", "instance", "full_text", "cells", "label", "control", "state", "markup", "separator", "separator_block_width"]) and .name != "look" and .instance != "pct" and .instance != "date")' >/dev/null \
         && [ "$(printf '%s' "$line" | jq -r '.[] | select(.name == "clock") | [.cells, .label | tostring] | join("|")' | sed 's/[0-9][0-9]:[0-9][0-9]$/HH:MM/; s/date [A-Za-z]* [0-9]* [A-Za-z]*/date DAY/')" = '16|date DAY, time HH:MM' ] \
         && ok "sway's bar: every block is the six fields it had before and its cells, label, control and state, no other; no look, no percent, no block that may leave; the clock is one block of 16 cells" || bad "sway bar line" "$line"
-    printf '%s' "$(t logo)" | grep -Eq "^<span foreground='#[0-9a-f]{6}'>$(printf '\342\235\257')</span>$" && ok "logo: spark-shell's sign, the prompt sign in the palette's yellow, one cell" || bad "logo block" "$(t logo)"
-    [ "$(printf '%s' "$line" | jq -r '[.[] | select(.separator_block_width == 28) | .name + ":" + .instance] | join(" ")')" = 'wifi:gauge mic:gauge bat: logo:' ] && [ "$(printf '%s' "$line" | jq -r '[.[] | select(.name == "div")] | length')" = 0 ] && [ "$(printf '%s' "$line" | jq -r '.[-1].name')" = logo ] \
-        && ok "bar: no dividers, each group's last block takes 28 px of air, the sign last" || bad "group air" "$line"
+    [ "$(t menu)" = "<span foreground='#aaaaaa'>$(printf '\342\211\241')</span>" ] && ok "menu: home's menu, three bars in the text color, one cell; no brand on the bar" || bad "menu block" "$(t menu)"
+    [ "$(printf '%s' "$line" | jq -r '[.[] | select(.separator_block_width == 28) | .name + ":" + .instance] | join(" ")')" = 'wifi:gauge mic:gauge bat: menu:' ] && [ "$(printf '%s' "$line" | jq -r '[.[] | select(.name == "div")] | length')" = 0 ] && [ "$(printf '%s' "$line" | jq -r '.[-1].name')" = menu ] \
+        && ok "bar: no dividers, each group's last block takes 28 px of air, the menu last" || bad "group air" "$line"
     LC_ALL=C grep -q "[^ -~${tab}]" "$SRC" && bad "the script holds a byte outside ASCII (the glyphs must be built from their bytes)" || ok "the script stays ASCII: the glyphs are built from their bytes"
     # the states: mute, a recording mic, a low battery, a charging one, sound on another card
     touch "$H/muted"; line=$(sh "$SH" bar status --once)
@@ -5616,7 +5616,7 @@ else
     # present-only: a machine with none of it shows the clock alone, and no divider
     mv "$S" "$S.full"; mv "$P" "$P.full"; mkdir -p "$S" "$P"
     line=$(sh "$SH" bar status --once)
-    [ "$(printf '%s' "$line" | jq -r '[.[] | .name] | join(" ")')" = 'clock logo' ] && ok "present-only: no hardware, no block for it and no divider; the clock and the sign alone" || bad "bare machine" "$line"
+    [ "$(printf '%s' "$line" | jq -r '[.[] | .name] | join(" ")')" = 'clock menu' ] && ok "present-only: no hardware, no block for it and no divider; the clock and the menu alone" || bad "bare machine" "$line"
     rm -rf "$S" "$P"; mv "$S.full" "$S"; mv "$P.full" "$P"
     # clicks: swaybar's stream on stdin; the gauges set the levels, any other block opens the panel; each redraws the bar at once
     rm -f "$amlog" "$H/.local/state/foot.log"
@@ -5687,7 +5687,7 @@ else
     pm=$(lifted)
     printf 'BAR_GLYPHS=words\n' >> "$cfg"; touch "$H/muted"; echo 'state: RUNNING' > "$P/asound/card0/pcm0c/sub0/status"; echo 0 > "$S/class/net/eth0/carrier"; l3=$(sb); l4=$(sh "$SH" bar status --once)
     sed -i.bak '/^BAR_GLYPHS=/d' "$cfg"; rm -f "$cfg.bak" "$H/muted"; echo closed > "$P/asound/card0/pcm0c/sub0/status"; echo 1 > "$S/class/net/eth0/carrier"
-    [ -n "$l1" ] && [ -n "$l4" ] && [ -z "$(over "$l1")$(over "$l4")" ] && [ "$(printf '%s' "$l1" | jq -r '[.[] | select(.name == "wifi" or .name == "bat" or .name == "logo" or .name == "lan") | .cells] | join(" ")')" = '3 1 5 9 1' ] \
+    [ -n "$l1" ] && [ -n "$l4" ] && [ -z "$(over "$l1")$(over "$l4")" ] && [ "$(printf '%s' "$l1" | jq -r '[.[] | select(.name == "wifi" or .name == "bat" or .name == "menu" or .name == "lan") | .cells] | join(" ")')" = '3 1 5 9 1' ] \
         && [ "$(printf '%s' "$l1" | jq -r '[.[] | select(.name == "wifi" or .name == "bat" or .name == "lan" or .name == "bt") | .label] | unique | join("; ")')" = 'battery 80%; bluetooth MAJOR V connected; lan connected; wifi 70%' ] \
         && ok "sway's bar: every block keeps its cells and has a label, a control and a state, and none a level; no text is wider than its cells, in signs and in words (v0.147)" || bad "bar cells" "$(over "$l1") | $(over "$l4") | $l1"
     # the facts' shape, the contract with spark-bar; fbad names what is not it. A module is the fourteen fields in their
@@ -7297,8 +7297,8 @@ for _mf in "$REPO"/lib/motion_*.py; do _mn=${_mf##*/motion_}; wall_n=${_mn%.py};
 # every tool of every section: one name shape, one title shape, the hints spelled out, the destructive and read-only ones named
 : > "$H/tools.all"
 for s in lan wifi vpn firewall bt printers out mic media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar layout apps system about undo files; do mcp_person "$s" "$(pinit spark-dialog)" "$(rq 1 tools/list)"; ans 1 | jq -c '.result.tools[]' >> "$H/tools.all"; done
-[ "$(grep -c '' "$H/tools.all")" = 258 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the thirty-one sections hold the 258 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+[ "$(grep -c '' "$H/tools.all")" = 259 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the thirty-one sections hold the 259 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # every word a provider gives the dialog starts lowercase (v0.176): each section's title, rows, groups, actions and the
 # values a step shows, and the pages a row opens; the theme's gallery, a collection and a work's pages too. A name
 # keeps its case: Wi-Fi, Bluetooth, a key, a device, an app, a theme, a collection
@@ -11184,7 +11184,7 @@ if [ "$(uname -s)" != Darwin ]; then
     printf 'BAR_WORKSPACES=numbers\n' >> "$cfg"; st=0; out=$(sh "$SH" theme family 2>&1) || st=$?
     st2=0; sed -i.bak 's/^BAR_WORKSPACES=numbers$/BAR_WORKSPACES=anything/' "$cfg"; rm -f "$cfg.bak"; out2=$(sh "$SH" theme family 2>&1) || st2=$?
     [ "$st" -eq 0 ] && [ "$out" = "icon set stone $(printf '\302\267') stone, star or banner" ] && [ "$st2" -eq 0 ] && [ "$out2" = "$out" ] \
-        && ok "config: BAR_WORKSPACES, the setting before the families, loads whatever its value and is ignored (#248)" || bad "old config loads" "st=$st $out st2=$st2 $out2"
+        && ok "config: BAR_WORKSPACES holding a word, the setting before the families, loads and leaves the icon set alone (#248); a word is the count's default, 5" || bad "old config loads" "st=$st $out st2=$st2 $out2"
     sed -i.bak '/^BAR_WORKSPACES=/d' "$cfg"; rm -f "$cfg.bak"
     rc=0; out=$(sh "$SH" theme workspaces numbers 2>&1) || rc=$?
     [ "$rc" -ne 0 ] && [ "$out" = 'spark-shell theme: the glyph family names the workspaces now -- spark-shell theme family stone, star or banner' ] \

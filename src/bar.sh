@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # ---------------------------------------------------------------- the bar
 # sets: BAR_BT BAR_BT_OFF BAR_CPU BAR_DEGREES BAR_DEV BAR_DISK BAR_DND BAR_DND_PLAIN BAR_DUE BAR_DUE_PLAIN BAR_FULL BAR_GAP BAR_GROUP_GAP BAR_KB BAR_KB_PLAIN BAR_LAN BAR_LIGHT BAR_MEMORY BAR_MIC BAR_MIC_OFF BAR_NOTE BAR_OUT BAR_OUT_OFF BAR_PAD BAR_PALETTE BAR_PID BAR_PLAY BAR_PLAY_OFF BAR_PROC BAR_SHADE BAR_STEPS BAR_SYS BAR_TEMP BAR_VITALS BAR_WIFI BAR_WS_ORDER
-# reads: BAR_GROUPS BAR_MODULES BAR_TOGGLES CONFIG GLYPH_FAMILIES LAYOUT_ON OS PANEL_DOT PANEL_PROMPT PANEL_SEP PANEL_WARN REPO STATE_DIR TAB THEME_KEYS TMP WM_TRAY
+# reads: BAR_GROUPS BAR_MODULES BAR_TOGGLES CONFIG GLYPH_FAMILIES LAYOUT_ON OS PANEL_DOT PANEL_SEP PANEL_WARN REPO STATE_DIR TAB THEME_KEYS TMP WM_TRAY
 # spark's bar, or sway's own where it cannot run, reads `spark-shell bar status`:
 # i3bar JSON every 15 s and on SIGUSR1 to the pid in STATE_DIR/bar.pid
 BAR_SYS=${SPARK_SHELL_SYS:-/sys}      # tests: a fixture /sys and /proc
@@ -623,7 +623,7 @@ bar_line() {   # -> a refresh's JSON array: the facts for spark's bar, the block
     # the date and the time, one block
     _cd=$(date '+%a %d %b'); _ct=$(clock_text); bar_cells "$_cd $_ct"
     bar_add "$(bar_block clock '' "$(bar_span "$HEX_MUTED" "$_cd") $_ct" "$_bc" "date $_cd, time $_ct")"
-    bar_add "$(bar_block menu '' "$(bar_span "$HEX_ANSI_3" "$PANEL_PROMPT")" 1 home)"
+    bar_add "$(bar_block menu '' "$(bar_span "$HEX_FG" "$(printf '\342\211\241')")" 1 home)"   # U+2261, home's menu: three bars as spark-bar draws them
     bar_group
     printf '[%s],\n' "$line"
 }
