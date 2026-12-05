@@ -32,6 +32,7 @@ link_one() {   # link_one SRC DST
     ln -sfn "$1" "$2"
     row link rc "$2"
 }
+sh_q() { printf "'%s'" "$(printf '%s' "$1" | sed "s/'/'\\\\''/g")"; }   # sh_q TEXT -> it as one word for sh, in single quotes
 esc() { case $1 in *[\\\&\|]*) printf '%s' "$1" | sed -e 's/[\\&|]/\\&/g' ;; *) printf '%s' "$1" ;; esac; }   # esc TEXT -> it as a sed replacement
 bar_mode() { if [ "$DESKTOP_BAR" = yes ]; then echo dock; else echo invisible; fi; }   # sway bar mode: shown, or there but never drawn
 bar_tray_output() { if [ "$BAR_TRAY" = yes ]; then echo '*'; else echo none; fi; }   # sway's tray_output: every screen's bar, or none

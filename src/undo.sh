@@ -76,6 +76,14 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
         bt:disconnect) printf 'connect %s\tbt %s\n' "$_arg" "$_arg" ;;
         bt:power) if [ "${_arg%% *}" = off ]; then printf 'power on adapter=%s\tBluetooth adapter on\n' "${_arg##* adapter=}"; else printf 'power off adapter=%s\tBluetooth adapter off\n' "${_arg##* adapter=}"; fi ;;
         notifications:do-not-disturb) _nd=off; ! notify_dnd || _nd=on; [ "$_nd" = "$_arg" ] || printf 'do-not-disturb %s\tdo not disturb %s\n' "$_nd" "$_nd" ;;   # already as asked: no inverse
+        storage:connect|storage:disconnect|storage:forget|storage:login|storage:restore)   # the share put back whole: saved or not, at login or not, connected or not
+            netdrive_parse "${_arg%% *}" > "$TMP/netdrive.inv" || return 0   # the gate's address: one word, its user inside
+            _ir=$(netdrive_find "$(jq -r .key "$TMP/netdrive.inv")"); _ip=''; _iu=''; _il=''
+            if [ -n "$_ir" ]; then printf '%s\n' "$_ir" > "$TMP/netdrive.irow"; IFS="$US" read -r _iad _in _ip _iu _il _ < "$TMP/netdrive.irow" || :
+            else _iad=$(jq -r .address "$TMP/netdrive.inv"); _in=$(jq -r .name "$TMP/netdrive.inv"); fi
+            case $_il in login) _is=login ;; -) _is=yes ;; *) _is=no ;; esac
+            _ic=no; [ -z "$_ip" ] || _ic=yes
+            printf 'restore %s saved=%s connected=%s\t%s as it was\n' "$(netdrive_target "$_iad" "$_iu")" "$_is" "$_ic" "$_in" ;;
         storage:mount|storage:unmount) storage_list > "$TMP/storage.l"; _im=$(storage_find fs "$_arg" | cut -d "$US" -f5)
             case $_a:$_im in mount:) printf 'unmount %s\t%s unmounted\n' "$_arg" "$_arg" ;; unmount:?*) printf 'mount %s\t%s mounted\n' "$_arg" "$_arg" ;; esac ;;
         reminders:done|reminders:delete) _rl=$(rem_find "$_arg"); [ -z "$_rl" ] || printf 'restore %s\treminder %s\n' "$(printf '%s' "$_rl" | cut -f2)" "$(printf '%s' "$_rl" | cut -f3)" ;;   # by its uid, not by name
@@ -365,7 +373,10 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         bar:tray) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "bar: tray takes on or off"; return 1 ;; esac ;;
         bar:module|bar:move|bar:restore) printf '%s\n' "${3:-}"; return 0 ;;   # the step's own function says what it does not take
         notifications:do-not-disturb) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "notifications: do-not-disturb takes on or off"; return 1 ;; esac ;;
-        storage:open) storage_list > "$TMP/storage.l"; [ -n "$(storage_find fs "${3:-}")" ] && { echo "$3"; return 0; }; echo "storage: no drive named ${3:-?} is plugged in"; return 1 ;;   # an unmounted drive mounts first
+        storage:open) case ${3:-} in smb://*|nfs://*) netdrive_gate "${3:-}" known; return ;; esac
+            storage_list > "$TMP/storage.l"; [ -n "$(storage_find fs "${3:-}")" ] && { echo "$3"; return 0; }; echo "storage: no drive named ${3:-?} is plugged in"; return 1 ;;   # an unmounted drive mounts first
+        storage:connect) netdrive_gate "${3:-}" any; return ;;
+        storage:disconnect|storage:forget|storage:login|storage:restore) netdrive_gate "${3:-}" "$2"; return ;;
         display:idle|display:lock) case $3 in 0|[1-9]|[1-9][0-9]|[1-9][0-9][0-9]) echo "$3"; return 0 ;; *) echo "display: $2 takes minutes, 0 to 999"; return 1 ;; esac ;;
     esac
     if [ "$1" = theme ] && [ -z "${3:-}" ]; then   # a palette's step is its name alone

@@ -216,6 +216,7 @@ jobs:
           python3 -I test/cleanup_test.py
           python3 -I test/printers_test.py
           python3 -I test/storage_test.py
+          python3 -I test/netdrive_test.py
           python3 -I test/launch_test.py
           python3 -I test/office_test.py
           python3 -I test/network_test.py
@@ -606,6 +607,7 @@ jobs:
           python3 -I test/install_test.py
           python3 test/bluetooth_test.py
           python3 test/provider_acceptance.py
+          python3 -I test/netdrive_test.py
       - name: the Terminal.app helper, built and never applied
         run: SPARK_SHELL_NO_APPLY=1 /usr/bin/python3 test/terminal_test.py
   dialog-build:

@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the storage
 # sets: STORAGE_RULE STORAGE_SEEN
-# reads: BAR_SYS MODE REPO ROOT STATE_DIR TAB TMP
+# reads: BAR_SYS MODE NL REPO ROOT STATE_DIR TAB TMP
 STORAGE_SEEN=$STATE_DIR/storage.seen   # a new drive is said once
 STORAGE_RULE=etc/polkit-1/rules.d/50-spark-shell-storage.rules
 storage_list() { read_once storage.list storage_list_now; }   # -> "drive NAME DEV SIZE" and "fs NAME DEV SIZE MOUNT DRIVE FSTYPE" lines, by US
@@ -26,7 +26,8 @@ storage_here_now() {
     printf '%s, %s free\n' "$(storage_kb "$_st")" "$(storage_kb "$_sf")"
 }
 storage_find() { TARGET=$2 awk -F '\037' -v k="$1" '$1 == k && $8 == ENVIRON["TARGET"] { print }' "$TMP/storage.l"; }   # only an exact native selection, never a label
-storage_act() {   # storage_act mount|unmount|open|eject ID -> verified native result
+storage_act() {   # storage_act mount|unmount|open|eject ID -> verified native result; connect|disconnect|forget|login|restore ADDRESS and open ADDRESS: a network drive
+    case $1:$2 in connect:*|disconnect:*|forget:*|login:*|restore:*|open:smb://*|open:nfs://*) netdrive_act "$@"; return ;; esac
     udisks_here || { echo "udisksctl is not installed (spark-shell on desktop)"; return 1; }
     _sr=0
     python3 "$REPO/lib/storage.py" "$1" "$2" > "$TMP/storage.result" || _sr=$?
@@ -40,9 +41,9 @@ storage_act() {   # storage_act mount|unmount|open|eject ID -> verified native r
 }
 storage_open() {   # storage_open DIR NAME -> a file manager or terminal
     wm_up || { echo "$2 is at $1"; return 0; }
-    case $1 in *[,\;\'\"]*) echo "$2 is at $1 (a comma, a quote or a semicolon in it, which sway would split)"; return 0 ;; esac
+    case $1 in *"$NL"*|*\\*) echo "$2 is at $1"; return 0 ;; esac   # sway ends its command at a line break and reads a backslash as an escape inside quotes, sh does not: a drive's label never reaches sway with either. A comma, a semicolon or a quote is safe in sh's quotes (gvfs-fuse names a share's folder with a comma)
     _so=$(term_in_dir "$1")
-    if command -v xdg-open >/dev/null 2>&1 && [ -n "$(xdg-mime query default inode/directory 2>/dev/null)" ]; then _so="xdg-open '$1'"; fi
+    if command -v xdg-open >/dev/null 2>&1 && [ -n "$(xdg-mime query default inode/directory 2>/dev/null)" ]; then _so="xdg-open $(sh_q "$1")"; fi
     _wr=0; win_exec "$_so" || _wr=$?
     [ "$_wr" -ne 2 ] || { echo "could not open $2"; return 1; }
     [ "$_wr" -eq 0 ] || { echo "$2 is at $1"; return 0; }

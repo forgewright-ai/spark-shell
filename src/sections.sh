@@ -42,7 +42,10 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
             elif notify_dnd; then echo "$(panel_col notifications)do not disturb"
             else _nn=$(notify_list list | grep -c . || :); if [ "${_nn:-0}" -gt 0 ]; then echo "$(panel_col notifications)$_nn on the screen"; else echo "$(panel_col notifications)on"; fi; fi ;;   # short
         storage) _sn=$(storage_drives | grep -c . || :)   # the drives alone: free space is a row
-            case ${_sn:-0} in 0) echo "$(panel_col storage)no drive plugged in" ;; 1) echo "$(panel_col storage)1 drive" ;; *) echo "$(panel_col storage)$_sn drives" ;; esac ;;
+            _snn=$(netdrive_rows | awk -F '\037' '$3 != ""' | grep -c . || :)   # and the network drives connected
+            case ${_sn:-0} in 0) _sw='no drive plugged in' ;; 1) _sw='1 drive' ;; *) _sw="$_sn drives" ;; esac
+            case ${_snn:-0} in 0) ;; 1) _sw="$_sw, 1 network drive" ;; *) _sw="$_sw, $_snn network drives" ;; esac
+            echo "$(panel_col storage)$_sw" ;;
         power) _pu=$(power_up); echo "$(panel_col power)${_pu:-lock, suspend, restart}" ;;
         about) echo "$(panel_col about)spark-shell $(panel_version) $PANEL_SEP the project, the license, the credits" ;;
         system) echo "$(panel_col system)$(system_check_state)" ;;
@@ -375,6 +378,18 @@ panel_rows_storage() {   # each row keeps the native volume and parent drive ide
         done
         printf -- '-\teject %s\teject %s\t%s||\n' "$_sdn" "$_sdi" "$_sdn"
     done < "$TMP/storage.d"
+    netdrive_rows > "$TMP/netdrive.r"   # each share by its address; its other steps follow it, for the dialog to fold
+    while IFS="$US" read -r _na _nn _np _nu _nl _; do
+        _nw='not connected'; [ -z "$_np" ] || _nw=connected; [ "$_nl" != login ] || _nw="$_nw, at login"
+        if [ -n "$_np" ]; then printf '%s\t%s\topen %s\tnetwork drives|%s|\n-\tdisconnect %s\tdisconnect %s\tnetwork drives||\n' "$PANEL_DOT" "$_nn" "$_na" "$_nw" "$_nn" "$_na"
+        else printf '%s\t%s\tconnect %s\tnetwork drives|%s|\n' "$PANEL_RING" "$_nn" "$_na" "$_nw"; fi
+        case $_nl in
+            login) printf -- '-\tstop connecting %s at login\tlogin %s state=off\tnetwork drives||\n' "$_nn" "$_na" ;;
+            -) printf -- '-\tconnect %s at login\tlogin %s state=on\tnetwork drives||\n' "$_nn" "$_na" ;;
+        esac
+        [ -z "$_nl" ] || printf -- '-\tforget %s\tforget %s\tnetwork drives||\n' "$_nn" "$_na"
+    done < "$TMP/netdrive.r"
+    ! netdrive_here || printf -- '-\tconnect to server\tconnect\tnetwork drives||\n'
     _sh=$(storage_here); [ -z "$_sh" ] || printf -- '-\t%s\tshow\tthis computer||||here\n' "$_sh"
 }
 panel_rows_power() {   # two groups as KDE Plasma's Leave menu names them (v0.182): session (lock, log out) and system

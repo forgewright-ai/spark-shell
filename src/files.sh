@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the files provider
 # sets: FILES_DEPTH FILES_FOUND_MAX FILES_MATCH_MAX FILES_NAMES FILES_NAMES_AGE FILES_RECENT_DAYS FILES_RECENT_MAX FILES_ROWS_BYTES FILES_ROWS_MAX FILES_SEARCH_T FILES_SHOW_LINES FILES_SHOW_MAX FILES_SKIP FILES_THUMB_DIR FILES_WALK_T
-# reads: NOTES_DIR OS REPO SCRUB_AWK STATE_DIR TAB THUMB_DIR TMP US
+# reads: NETDRIVES NOTES_DIR OS REPO SCRUB_AWK STATE_DIR TAB THUMB_DIR TMP US
 FILES_SHOW_MAX=1048576   # a file shown or attached: a megabyte at most
 FILES_SHOW_LINES=12      # the lines a show puts in the exchange
 FILES_RECENT_DAYS=7      # the files touched in the last days, at the top of your home
@@ -56,11 +56,24 @@ $_private
 PRIVATE
     return 0
 }
-files_drives() {   # -> NAME<tab>MOUNT<tab>FREE per drive mounted now, each its own realpath
-    [ "$OS" != Darwin ] && udisks_here || return 0
-    storage_list | awk -F '\037' '$1 == "fs" && $5 != "" { print $2 "\t" $5 }' | while IFS="$TAB" read -r _dn _dm; do
+files_drives() {   # -> NAME<tab>MOUNT<tab>FREE per drive mounted now, each its own realpath; a network drive says so: no df on a server that may not answer
+    [ "$OS" != Darwin ] || return 0
+    ! udisks_here || storage_list | awk -F '\037' '$1 == "fs" && $5 != "" { print $2 "\t" $5 }' | while IFS="$TAB" read -r _dn _dm; do
         _dm=$(realpath "$_dm" 2>/dev/null) && [ "$_dm" != / ] && [ -d "$_dm" ] && printf '%s\t%s\t%s\n' "$_dn" "$_dm" "$(storage_kb "$(storage_free "$_dm")") free" || :
     done
+    files_netdrives | while IFS="$TAB" read -r _dn _dm; do printf '%s\t%s\tnetwork drive\n' "$_dn" "$_dm"; done
+}
+files_netdrives() {   # -> NAME<tab>FOLDER per share gvfs-fuse holds; gvfs is asked only when its folder holds one, and again only when they change
+    _fnk=''; for _fnf in "${XDG_RUNTIME_DIR:-/nonexistent}"/gvfs/smb-share:* "${XDG_RUNTIME_DIR:-/nonexistent}"/gvfs/nfs:*; do
+        case $_fnf in *'*') ;; *) _fnk="$_fnk$_fnf$TAB" ;; esac   # the names alone: a stat would wait on a server that may not answer
+    done
+    [ -n "$_fnk" ] || return 0
+    _fnk="$_fnk$(cksum < "$NETDRIVES" 2>/dev/null)"   # and the saved names
+    if [ "$(cat "$TMP/netdrive.fuse.key" 2>/dev/null)" != "$_fnk" ]; then
+        netdrive_rows | awk -F '\037' '$3 ~ /^\// { print $2 "\t" $3 }' > "$TMP/netdrive.fuse"
+        if [ -s "$TMP/netdrive.fuse" ]; then printf '%s' "$_fnk" > "$TMP/netdrive.fuse.key"; else rm -f "$TMP/netdrive.fuse.key"; fi   # none read: asked again next time
+    fi
+    cat "$TMP/netdrive.fuse"
 }
 files_home_root() { realpath "$HOME" 2>/dev/null || printf '%s\n' "$HOME"; }   # -> your home as a root names it
 files_b64() { printf '%s' "$1" | base64 | tr -d '\n=' | tr '+/' '-_'; }   # files_b64 PATH -> the folder's part of its uri

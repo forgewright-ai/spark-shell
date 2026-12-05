@@ -133,7 +133,8 @@ bt_page() {   # an exact native reference, including its adapter
         "battery\t" + (if .battery == null then "" else (.battery | tostring) + "%" end)' \
         | page_of "$(printf '%s' "$_bpp" | jq -r .name)" 'a Bluetooth device'
 }
-storage_page() {   # storage_page ID -> a drive's page
+storage_page() {   # storage_page ID -> a drive's page; a network drive's by its address
+    case $1 in smb://*|nfs://*) netdrive_page "$1"; return ;; esac
     storage_list > "$TMP/storage.p"
     _spl=$(awk -F "$US" -v n="$1" '$1 == "fs" && $8 == n { print; exit }' "$TMP/storage.p"); [ -n "$_spl" ] || return 1
     _spm=$(printf '%s' "$_spl" | cut -d "$US" -f5)
