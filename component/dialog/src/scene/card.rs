@@ -28,7 +28,7 @@ pub(super) fn draw(app: &App, pen: &mut Pen, g: &Geo) {
     let mut x = g.w - g.inset;
     for (word, key, keep) in [("back", "Esc", false), ("keep", "Enter", true)] {
         let kw = pen.width(key, Size::Small) + 2.0 * chip;
-        pen.fill(x - kw, base - m.px(15.0), kw, m.px(21.0), t.lit);
+        pen.chip(x - kw, base - m.px(15.0), kw, m.px(21.0), t.lit);
         pen.text(x - kw + chip, base, key, Size::Small, t.ink, false);
         let ww = pen.width(word, Size::Small);
         pen.text(x - kw - chip - ww, base, word, Size::Small, t.accent, false);

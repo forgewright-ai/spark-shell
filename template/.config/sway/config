@@ -174,7 +174,7 @@ bindsym $mod+q kill
 bindsym $mod+Shift+c reload
 # key: Super+Shift+e leaves the desktop.
 # action: desktop.exit
-bindsym $mod+Shift+e exit
+bindsym $mod+Shift+e exec @REPO@/spark-shell desktop power logout || swaymsg exit
 
 # key: Super+arrow moves the focus to the window in sight, and Super+h/j/k/l too.
 # key: Super+Tab goes back to the window before, and again to the one before that.

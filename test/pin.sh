@@ -40,8 +40,8 @@ rm -rf "$P/tree" "$P/cargo"; mkdir -p "$P/tree" "$P/root/__w/spark-shell/spark-s
 { git ls-files -z --cached; git ls-files -z --others --exclude-standard -- component; } > "$P/files"
 tar --null -T "$P/files" -cf "$P/tree.tar" || no "the tree could not be read whole"
 tar -xf "$P/tree.tar" -C "$P/tree"; rm -f "$P/tree.tar"
-cp -r "$P/root/usr/local/cargo" "$P/cargo"; rm -rf "$P/cargo/registry"; mkdir -p "$P/cargo/registry"
-for d in index cache; do cp -r "${CARGO_HOME:-$HOME/.cargo}/registry/$d" "$P/cargo/registry/$d"; done   # unpacked anew from the crates
+cp -R "$P/root/usr/local/cargo" "$P/cargo"; rm -rf "$P/cargo/registry"; mkdir -p "$P/cargo/registry"
+for d in index cache; do cp -R "${CARGO_HOME:-$HOME/.cargo}/registry/$d" "$P/cargo/registry/$d"; done   # unpacked anew from the crates
 python3 -I test/pin_image.py --crates "$P/cargo/registry/cache" "$P"/tree/component/Cargo.lock "$P"/tree/component/*/Cargo.lock || no "a crate is not the one Cargo.lock names"
 rc=0
 for c in ${parts:-dialog bar winpad ear wallpaper}; do

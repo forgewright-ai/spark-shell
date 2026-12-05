@@ -510,7 +510,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
     THEME_ENUM_NOW=''; [ "$1" != theme ] || THEME_ENUM_NOW=$(theme_enum)   # the palette names once for this read, not once a row
     WIFI_TOOL_READ=''; [ "$1" != wifi ] || { WIFI_TOOL_NOW=$(wifi_tool); WIFI_TOOL_READ=1; }   # the wifi manager once for this read
     ROWS_READ=$TMP/once; read_once_end   # asked once a read; none left from a read cut short
-    _pr_keys='{}'; [ "$1" != window ] || _pr_keys=$(python3 "$REPO/lib/home.py" map "$(wm_config_template)")
+    _pr_keys='{}'; case $1 in window|power) _pr_keys=$(python3 "$REPO/lib/home.py" map "$(wm_config_template)") ;; esac
     case $1 in window|layout) win_facts > "$TMP/win.facts"; WIN_FACTS_READ=1 ;; esac   # the tree read once a read
     printf '{}' > "$TMP/rows.chips"; _pr_size=''; _pr_anim=''; _pr_trn=0; _pr_tr=''
     if [ "$1" = theme ]; then
@@ -545,7 +545,6 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 + ((.[5] // "") | split("|") | .[2] // "" | if . == "" then {} else {date: .} end)
                 + (if ($s == "notes" and .[3] == "notes_open") or ($s == "reminders" and ((.[5] // "") | split("|") | .[2] // "") != "") then {end: true} else {} end)   # a time stands at the end of its row (v0.169)
                 + (if ($s == "power" or $s == "reminders" or (($s == "mouse" or $s == "touchpad") and (.[2] | startswith("no ")))) and .[3] == "" and .[1] == "blank" and .[0] != ($s + ":more") then {muted: true} else {} end)   # what cannot be done or is not there is said, muted
-                + (if $s == "power" and .[3] == "power_lock" then {key: "Super+Escape"} else {} end)
                 + (if $s == "reminders" then ((.[5] // "") | split("|") | .[3] // "") as $id |
                     if ($id | startswith("spark-shell-")) then {more: [{name:"reminders_done", arguments:{name:$id}, said:"done"}, {name:"reminders_snooze", arguments:{name:$id}, said:"again in 10 minutes"}, {name:"reminders_delete", arguments:{name:$id}, said:"delete"}]} else {} end
                    else {} end)] as $rows
@@ -638,7 +637,6 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 elif $s == "theme" and .id == "theme:row:dialog-motion" then .children = "spark-shell://theme/rows/animations" | .tool = null | .columns = [$anim]
                 elif $s == "theme" and .id == "theme:row:pointer" then .children = "spark-shell://theme/rows/pointers" | .tool = null | .columns = [$pointer]
                 elif ($s == "lan" or $s == "wifi") and (.id | startswith($s + ":network-settings")) then .sign = "opens" | .children = ("spark-shell://" + $s + "/rows/network/" + (.id | split(":network-settings ")[1])) | .more = ($network[.id] // [])
-                elif $s == "power" and (.columns | length) > 0 then .wide = .columns | .columns = []   # what each does: the status row while lit, a column in a wide list
                 elif $s == "window" and (.tool.name // "") == "window_capture" then .key = ($desktopkeys["desktop.desktop-capture-" + .tool.arguments.what] // null)
                 elif (.tool.name // "") == "layout_save" then .tool.ask = ["name"]
                 elif (.tool.name // "") == "layout_rename" then .tool.ask = ["to"]
@@ -649,6 +647,10 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                 elif (.tool.name // "") == "wifi_hidden" then .tool.ask = ["name", "security", "password"]
                 elif (.tool.name // "") == "wifi_connect" and (.tool.arguments.name as $n | $asks | index([$n])) then .tool.ask = ["password"]
                 else . end)
+            | .rows |= map(if $s == "power" then   # a key for each step (v0.182): the desktop keys for lock and log out, F11 and F12 for restart and shut down
+                ({power_lock: $desktopkeys["desktop.desktop-lock"], power_logout: $desktopkeys["desktop.exit"], power_restart: "F11", power_shutdown: "F12"}[.tool.name // ""] // null) as $k
+                | if $k == null then . else .key = $k end
+              else . end)
             | .rows |= map(if $s == "notes" and (.tool.name // "") == "notes_open" then
                 {name:"notes_append", arguments:{name:.tool.arguments.name}, ask:["text"], said:"append"} as $append |
                 [. + {more:(.more + [$append, {name:"notes_rename", arguments:{name:.tool.arguments.name}, ask:["to"], said:"rename"}, {name:"notes_trash", arguments:{name:.tool.arguments.name}, said:"trash"}])}]
@@ -673,6 +675,7 @@ provide_rows_window() {   # stdin: the window section's rows -> the same with th
           else (($f.windows | map({key: (.id | tostring), value: .})) | from_entries) as $by
             | ($f.windows | length) as $n
             | .state = (if $n == 0 then "no windows" elif $n == 1 then "1 window" else "\($n) windows" end)
+            | ([.rows[] | select(.tool.name == "window_capture" and .tool.arguments.what == "window") | .key // empty][0] // null) as $capkey
             | ([.rows[] | select(.tool.name == "window_focus") | . as $r | $r.tool.arguments.name as $id | $by[$id] as $w | select($w != null)
                 | $r + {group: ($w.group | screened), ws: $w.ws, front: $w.front,
                     wide: ([($r.columns[0] // ""), $w.placed]),
@@ -680,7 +683,7 @@ provide_rows_window() {   # stdin: the window section's rows -> the same with th
                     tool: ($r.tool + {said: "put in front"}),
                     more: [step("window_move"; {name: $id}; "move to workspace") + {value: $w.place, children: ("spark-shell://window/rows/move/" + $id)},
                            step("window_place"; {name: $id}; "placement") + {value: $w.placed, children: ("spark-shell://window/rows/place/" + $id)},
-                           step("window_capture"; {what: "window", name: $id}; "capture this window"),
+                           step("window_capture"; {what: "window", name: $id}; "capture this window") + (if $capkey == null then {} else {key: $capkey} end),
                            step("window_close"; {name: $id}; "close")]}]
                + (if ($f.here.empty // false) then [{id: "window:none", sign: "blank", text: "no windows here", tool: null, more: [], columns: [], children: null, group: ($f.here.group | screened), muted: true, ws: $f.here.ws}] else [] end)
                | sort_by([.ws < 0, .ws]) | map(del(.ws))) as $wins

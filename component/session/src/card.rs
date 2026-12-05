@@ -414,7 +414,7 @@ pub fn login(l: &Login, clock: &str, cols: f64) -> Card {
                 hit: Hit::Session(s),
             });
         }
-        let arrows = [("\u{2190}\u{2192}", "", Key::Right)];
+        let arrows = [("\u{2190} \u{2192}", "", Key::Right)];
         c.keys((c.cols - INNER - Card::keys_width(&arrows)).max(INNER + 21.0), SESSION, &arrows);
     }
     let hint: Vec<(&str, &str, Key)> = match l.view {

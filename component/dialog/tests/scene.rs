@@ -2516,6 +2516,7 @@ fn the_empty_lines_words_stop_before_its_controls() {
         pick: None,
         value: None,
         children: None,
+        key: None,
     };
     a.mode = spark_dialog::app::Mode::Ask {
         step: spark_dialog::app::Step {
@@ -2577,8 +2578,8 @@ fn powers_page_names_the_windows_a_step_closes() {
     ]}));
     power.rows = spark_dialog::model::rows(
         &json!({"title": "power", "rows": [
-            {"id": "power:lock", "sign": "blank", "text": "lock", "group": "keeps your windows", "key": "Super+Escape", "tool": {"name": "power_lock", "arguments": {}}},
-            {"id": "power:shutdown", "sign": "blank", "text": "shutdown", "group": "closes 2 windows: firefox, foot", "tool": {"name": "power_shutdown", "arguments": {}}}
+            {"id": "power:lock", "sign": "blank", "text": "lock", "group": "session", "key": "Super+Escape", "tool": {"name": "power_lock", "arguments": {}}},
+            {"id": "power:shutdown", "sign": "blank", "text": "shut down", "group": "system", "columns": ["closes 2 windows: firefox, foot"], "key": "F12", "tool": {"name": "power_shutdown", "arguments": {}}}
         ]})
         .to_string(),
     )
@@ -2607,6 +2608,79 @@ fn powers_page_names_the_windows_a_step_closes() {
     }
     word(&s, "2 closed");
     word(&s, "up 2 days");
+}
+
+/// v0.182: power's groups are session and system, as KDE names them; F11 lights restart and F12 shut down, and each asks
+/// first, as Enter on the row does.
+#[test]
+fn f11_and_f12_light_restart_and_shut_down_and_each_asks_first() {
+    let mut a = home();
+    let mut power = Provider::new("power");
+    power.ready = true;
+    power.tools = spark_dialog::model::tools(&json!({"tools": [
+        {"name": "power_lock", "annotations": {"readOnlyHint": false, "destructiveHint": false}},
+        {"name": "power_logout", "annotations": {"readOnlyHint": false, "destructiveHint": true}},
+        {"name": "power_restart", "annotations": {"readOnlyHint": false, "destructiveHint": true}},
+        {"name": "power_shutdown", "annotations": {"readOnlyHint": false, "destructiveHint": true}}
+    ]}));
+    power.rows = spark_dialog::model::rows(
+        &json!({"title": "power", "rows": [
+            {"id": "power:lock", "sign": "blank", "text": "lock", "group": "session", "key": "Super+Escape", "tool": {"name": "power_lock", "arguments": {}}},
+            {"id": "power:logout", "sign": "blank", "text": "log out", "group": "session", "key": "Super+Shift+e", "tool": {"name": "power_logout", "arguments": {}}},
+            {"id": "power:restart", "sign": "blank", "text": "restart", "group": "system", "key": "F11", "tool": {"name": "power_restart", "arguments": {}}},
+            {"id": "power:shutdown", "sign": "blank", "text": "shut down", "group": "system", "key": "F12", "tool": {"name": "power_shutdown", "arguments": {}}}
+        ]})
+        .to_string(),
+    )
+    .unwrap();
+    a.providers = vec![power];
+    a.view = View::Section(0);
+    a.came_from = vec![View::Home];
+    for (key, verb) in [("F11", "restart"), ("F12", "shut down")] {
+        (a.in_list, a.sel) = (false, 0);
+        assert!(a.function_key(key), "{key} is a row's key here");
+        assert!(matches!(a.mode, spark_dialog::app::Mode::Confirm(_)), "{key} asks first: {:?}", a.mode);
+        assert_eq!(a.question_verb(), verb, "{key} asks of its row");
+        a.escape();
+        assert!(matches!(a.mode, spark_dialog::app::Mode::Normal), "Esc keeps working");
+    }
+    assert!(!a.function_key("F10"), "a key no row has does nothing");
+    // the keys stand at the rows' ends, the groups named as KDE names them
+    let s = scene(&mut a, 600.0, 834.0);
+    for w in ["session", "system", "log out", "shut down", "F11", "F12", "Super+Shift+e"] {
+        word(&s, w);
+    }
+}
+
+/// v0.182: a window's actions say capture this window with the key the desktop binds to it.
+#[test]
+fn a_windows_capture_step_names_its_key() {
+    let mut a = home();
+    let mut window = Provider::new("window");
+    window.ready = true;
+    window.tools = spark_dialog::model::tools(&json!({"tools": [
+        {"name": "window_focus", "annotations": {"readOnlyHint": false, "destructiveHint": false}},
+        {"name": "window_capture", "annotations": {"readOnlyHint": false, "destructiveHint": false}},
+        {"name": "window_close", "annotations": {"readOnlyHint": false, "destructiveHint": true}}
+    ]}));
+    window.rows = spark_dialog::model::rows(
+        &json!({"title": "window", "rows": [
+            {"id": "window:focus 1", "sign": "opens", "text": "firefox", "group": "workspace 1 \u{b7} this one", "columns": ["the news"],
+             "tool": {"name": "window_focus", "arguments": {"name": "1"}},
+             "more": [{"name": "window_capture", "arguments": {"what": "window", "name": "1"}, "said": "capture this window", "key": "Super+Print"},
+                      {"name": "window_close", "arguments": {"name": "1"}, "said": "close"}]}
+        ]})
+        .to_string(),
+    )
+    .unwrap();
+    a.providers = vec![window];
+    a.view = View::Section(0);
+    a.came_from = vec![View::Home];
+    (a.in_list, a.sel) = (true, 0);
+    let s = scene(&mut a, 1920.0, 1080.0);
+    let (x, y, ..) = word(&s, "capture this window");
+    let (kx, ky, ..) = word(&s, "Super+Print");
+    assert!(kx > x && (ky - y).abs() < 8.0, "the key on its step's line: {x},{y} and {kx},{ky}");
 }
 
 /// v0.174: the workspaces place's page is a map of the screens with their windows, the lit one in the accent, the

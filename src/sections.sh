@@ -361,14 +361,14 @@ panel_rows_storage() {   # each row keeps the native volume and parent drive ide
     done < "$TMP/storage.d"
     _sh=$(storage_here); [ -z "$_sh" ] || printf -- '-\t%s\tshow\tthis computer||||here\n' "$_sh"
 }
-panel_rows_power() {   # two groups by what becomes of your work (v0.169): lock and suspend keep the windows; logout,
-    # restart and shutdown close them, their group named by what is open. The uptime is the section's state
-    _pt=$(power_tool); _pk='keeps your windows'; _pc=$(power_closes)
-    [ -z "${WAYLAND_DISPLAY:-}" ] || printf -- '-\tlock\tlock\t%s|\n' "$_pk"
-    if [ -n "$_pt" ] && power_sleeps; then printf -- '-\tsuspend\tsuspend\t%s|\n' "$_pk"
-    elif [ -n "$_pt" ]; then printf -- '-\tsuspend: this machine cannot suspend\tshow\t%s||||no-suspend\n' "$_pk"; fi
-    ! wm_session || printf -- '-\tlogout\tlogout\t%s|\n' "$_pc"
-    if [ -n "$_pt" ]; then printf -- '-\trestart\trestart\t%s|\n-\tshutdown\tshutdown\t%s|\n' "$_pc" "$_pc"; else printf -- '-\t%s\tshow\t%s||||none\n' "$(power_why)" "$_pc"; fi   # what the machine's buttons do is no step here
+panel_rows_power() {   # two groups as KDE Plasma's Leave menu names them (v0.182): session (lock, log out) and system
+    # (suspend, restart, shut down); log out, restart and shut down say the windows they close. The uptime is the section's state
+    _pt=$(power_tool); _pc=$(power_closes)
+    [ -z "${WAYLAND_DISPLAY:-}" ] || printf -- '-\tlock\tlock\tsession|\n'
+    ! wm_session || printf -- '-\tlog out\tlogout\tsession|%s\n' "$_pc"
+    if [ -n "$_pt" ] && power_sleeps; then printf -- '-\tsuspend\tsuspend\tsystem|\n'
+    elif [ -n "$_pt" ]; then printf -- '-\tsuspend: this machine cannot suspend\tshow\tsystem||||no-suspend\n'; fi
+    if [ -n "$_pt" ]; then printf -- '-\trestart\trestart\tsystem|%s\n-\tshut down\tshutdown\tsystem|%s\n' "$_pc" "$_pc"; else printf -- '-\t%s\tshow\tsystem||||none\n' "$(power_why)"; fi   # what the machine's buttons do is no step here
 }
 panel_rows_notes() {   # a new note, the newest five and a more row; full, all of them; a search from Home keeps the notes that say every word
     printf '%s\tnew note\tnew\n' "$PANEL_GO"

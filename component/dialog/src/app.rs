@@ -220,7 +220,7 @@ pub const DESTS: [Dest; 9] = [
     },
     Dest {
         name: "power",
-        purpose: "lock, logout, restart, shutdown",
+        purpose: "lock, log out, restart, shut down",
         sections: &["power"],
     },
 ];
@@ -2574,7 +2574,7 @@ impl App {
         list.push(Item::Text(format!("  {}", first), false));
         list.push(Item::Text(format!("  {:<13}v{}", "spark-dialog", env!("CARGO_PKG_VERSION")), false));
         list.push(Item::Blank);
-        list.push(Item::Text("  a lightweight sway shell".into(), true));
+        list.push(Item::Text("  a minimal desktop for Linux".into(), true));
         list.push(Item::Blank);
         for (i, r) in rows.iter().enumerate() {
             if matches!(r.id.as_str(), "about:project" | "about:license" | "about:credits") {
@@ -5605,6 +5605,7 @@ impl App {
                         pick: None,
                         value: None,
                         children: None,
+                        key: None,
                     };
                     self.pick_step(pk.prov, call, &row.text);
                     return;
@@ -5999,6 +6000,7 @@ impl App {
                     pick: None,
                     value: None,
                     children: None,
+                    key: None,
                 };
                 best = Some((
                     own,
@@ -6128,6 +6130,7 @@ impl App {
             pick: None,
             value: None,
             children: None,
+            key: None,
         };
         let line = self.proposal_line(p, &call);
         Step {
@@ -6731,6 +6734,7 @@ impl App {
                             pick: None,
                             value: None,
                             children: None,
+                            key: None,
                         },
                         who: Who::Model,
                         line: "about".into(),
@@ -6748,6 +6752,7 @@ impl App {
                 pick: None,
                 value: None,
                 children: None,
+                key: None,
             };
             let at = self
                 .providers
@@ -7386,6 +7391,7 @@ impl App {
             pick: None,
             value: None,
             children: None,
+            key: None,
         };
         self.undo = Some(Step {
             contract: None,
@@ -7920,6 +7926,23 @@ impl App {
             View::Found(_, words) => words.clone(),
             _ => String::new(),
         }
+    }
+
+    /// A function key no action holds, named by a row of the place shown (v0.182: power's F11 restart and F12 shut down,
+    /// as on the login card): that row is lit and Enter goes to it, so a step that asks first asks. False when no row
+    /// names it, or a question or a value is waiting.
+    pub fn function_key(&mut self, label: &str) -> bool {
+        if !matches!(self.mode, Mode::Normal) || self.picker.is_some() {
+            return false;
+        }
+        let picks = self.picks();
+        let Some(n) = picks.iter().position(|it| self.row_ref(it).is_some_and(|r| r.key.as_deref() == Some(label))) else {
+            return false;
+        };
+        self.in_list = true;
+        self.sel = n;
+        self.enter();
+        true
     }
 
     /// The row under the prompt: what a key does now, a key named as a chip and nothing else as one.

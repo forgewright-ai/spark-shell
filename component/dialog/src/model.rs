@@ -18,6 +18,8 @@ pub struct Call {
     pub value: Option<String>,
     /// The provider's list this step opens to choose from, in place of running.
     pub children: Option<String>,
+    /// The desktop key bound to the same action, shown beside the step (v0.182: capture this window, Super+Print).
+    pub key: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -435,6 +437,11 @@ pub fn call(v: &Value) -> Option<Call> {
             .and_then(Value::as_str)
             .filter(|u| u.starts_with("spark-shell://") && !u.chars().any(char::is_control))
             .map(str::to_string),
+        key: v
+            .get("key")
+            .and_then(Value::as_str)
+            .map(scrub)
+            .filter(|k| !k.is_empty() && k.chars().count() <= 24),
     })
 }
 

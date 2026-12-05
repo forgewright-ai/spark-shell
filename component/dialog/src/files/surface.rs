@@ -31,6 +31,7 @@ impl App {
             pick: None,
             value: None,
             children: None,
+            key: None,
         };
         let line = format!("sort by {}", by.word());
         self.run(Step {
@@ -1086,6 +1087,7 @@ impl App {
             pick: None,
             value: None,
             children: None,
+            key: None,
         }))
     }
 

@@ -24,6 +24,7 @@ pub(super) const STILL: Shape = Shape {
     pad: 12.0,
     bare: true,
     c3: false,
+    facts: false,
 };
 
 /// Where the three areas stand.
@@ -491,10 +492,11 @@ pub(super) fn row_acts(app: &App, r: &model::Row) -> Vec<Act> {
     }
     let first = usize::from(r.tool.is_some());
     for (k, c) in r.more.iter().enumerate() {
+        // a step's key: rename's F2, else the desktop's key for the same action where the provider names one (v0.182)
         let key = if c.name.ends_with("_rename") {
             keys.label(HintKey::Rename).to_string()
         } else {
-            String::new()
+            c.key.clone().unwrap_or_default()
         };
         out.push(Act::Do {
             words: app.step_words(c),
@@ -718,7 +720,9 @@ fn power(app: &App, pen: &Pen, p: usize, r: &model::Row, room: f64) -> Look {
         look.body.push(air(&m, 12.0));
     }
     let windows = windows(app);
-    let keeps = r.group.as_deref().is_some_and(|g| g.starts_with("keeps"));
+    // lock and suspend keep the windows; log out, restart and shut down close them (v0.182: by the step, the groups are
+    // session and system as KDE Plasma names them)
+    let keeps = r.tool.as_ref().is_some_and(|t| matches!(t.name.as_str(), "power_lock" | "power_suspend"));
     look.facts = vec![
         (
             "windows".to_string(),
@@ -737,7 +741,12 @@ fn power(app: &App, pen: &Pen, p: usize, r: &model::Row, room: f64) -> Look {
             look.body.push(named(&m, &name, &title));
         }
     }
-    if let Some(k) = &r.key {
+    // a desktop key works anywhere; a function key (restart's F11, shut down's F12) is the dialog's own, beside the row
+    if let Some(k) = r
+        .key
+        .as_ref()
+        .filter(|k| !(k.len() > 1 && k.starts_with('F') && k[1..].bytes().all(|b| b.is_ascii_digit())))
+    {
         look.acts.push(Act::Gap);
         look.acts.push(Act::Note(format!("anywhere on the desktop: {k}")));
     }

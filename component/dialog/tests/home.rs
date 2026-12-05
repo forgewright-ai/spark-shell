@@ -410,6 +410,7 @@ fn conversation_shows_the_answer_once_and_keeps_other_feedback() {
             pick: None,
             value: None,
             children: None,
+            key: None,
         },
         who: Who::Undo,
         line: "undo".into(),
