@@ -342,9 +342,10 @@ def folder():
 
 
 def folder_open():
-    """This folder, open: the front tipped forward off its back."""
+    """This folder, open: the front tipped forward off its back; the back ends at the front's edges, so no corner of
+    it shows past the front."""
     front = "4.2,7.6 15.6,7.6 12.4,14.2 1,14.2"
-    return poly(FOLDER) + poly(front, OFF, 2.4) + poly(front)
+    return poly("1,1.8 6.4,1.8 8.4,3.8 14.4,3.8 14.4,7.6 4.2,7.6 1,14.2") + poly(front, OFF, 2.4) + poly(front)
 
 
 def archive():
