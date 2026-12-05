@@ -251,6 +251,7 @@ desktop_apply() {
     light_apply
     storage_apply
     network_permissions_apply
+    wifi_keys_apply
     firewall_permissions_apply
     power_apply
     power_sleep_apply

@@ -6530,9 +6530,12 @@ STUB
         && ok "panel wifi: the open section shows every native access point" || bad "wifi full" "$(sh "$SH" panel wifi --list)"
     printf '[{"name":"home","security":"wpa2","strength":100},{"name":"-c","security":"wpa2","strength":75},{"name":"Cafe","security":"wpa2","strength":60},{"name":"Cafe","security":"wpa2","strength":50},{"name":"cafe","security":"wpa2","strength":40}]' > "$H/wifi.points.json"
     _wo=$(sh "$SH" panel wifi --list 2>&1)
-    printf '%s\n' "$_wo" | grep -q 'wifi       -c .*	wifi connect wifi-ap:' && [ "$(printf '%s\n' "$_wo" | grep -c '	wifi connect wifi-ap:')" = 4 ] \
-        && [ "$(printf '%s\n' "$_wo" | sed -n 's/.*	wifi connect \(wifi-ap:.*\)/\1/p' | sort -u | wc -l | tr -d ' ')" = 4 ] \
-        && ok "panel wifi: option-shaped names, identical names and case collisions keep distinct targets" || bad "wifi option and duplicate names" "$_wo"
+    # One row a network, as a person sees it: the two access points named Cafe are one row, joined through the stronger.
+    printf '%s\n' "$_wo" | grep -q 'wifi       -c .*	wifi connect wifi-ap:' && [ "$(printf '%s\n' "$_wo" | grep -c '	wifi connect wifi-ap:')" = 3 ] \
+        && [ "$(printf '%s\n' "$_wo" | sed -n 's/.*	wifi connect \(wifi-ap:.*\)/\1/p' | sort -u | wc -l | tr -d ' ')" = 3 ] \
+        && [ "$(printf '%s\n' "$_wo" | grep -c 'wifi       Cafe .*	wifi connect wifi-ap:')" = 1 ] \
+        && [ "$(printf '%s\n' "$_wo" | sed -n 's/.*wifi       Cafe .*	wifi connect \(wifi-ap:.*\)/\1/p')" = "$(python3 "$REPO/lib/wifi_profiles.py" nmcli wlan0 around | jq -r '[.[] | select(.name == "Cafe")] | max_by(.strength) | .id')" ] \
+        && ok "panel wifi: option-shaped names and case collisions keep distinct targets; a network with two access points is one row, its stronger one" || bad "wifi option and duplicate names" "$_wo"
     _stale_ref=$(python3 "$REPO/lib/wifi_profiles.py" nmcli wlan0 around | jq -r '.[] | select(.name == "-c") | .id')
     { echo "$(date +%s)"; printf 'stale\t4\t1\n'; } > "$cache/wifi.scan"
     rm -f "$H/wifi.points.json" "$H/wifi.mutations"
@@ -6597,8 +6600,9 @@ STUB
     _cafe=$(printf '%s' "$_ap" | jq -r '.[] | select(.name == "cafe") | .id')
     _open=$(printf '%s' "$_ap" | jq -r '.[] | select(.name == "open") | .id')
     out=$(sh "$SH" bar panel wifi --list)
-    printf '%s\n' "$out" | grep -q "^$DOT wifi       home	wifi disconnect $_home$" && printf '%s\n' "$out" | grep -q "^$RING wifi       old .*	wifi connect $_old$" && printf '%s\n' "$out" | grep -q "^$RING wifi       cafe .*	wifi connect $_cafe$" \
-        && ok "panel wifi: saved profiles and nearby APs retain native identities in each action" || bad "panel wifi" "$out"
+    printf '%s\n' "$out" | grep -q "^$DOT wifi       home	wifi disconnect $_home$" && printf '%s\n' "$out" | grep -q "^  wifi       old $TICK saved	wifi connect $_old$" && printf '%s\n' "$out" | grep -q "^$RING wifi       cafe .*	wifi connect $_cafe$" \
+        && [ "$(printf '%s\n' "$out" | grep -n "wifi connect $_old$" | cut -d: -f1)" -gt "$(printf '%s\n' "$out" | grep -n "wifi connect $_cafe$" | cut -d: -f1)" ] \
+        && ok "panel wifi: saved profiles and nearby APs retain native identities in each action; a saved one out of reach keeps its connect (a hidden network's way back) and its forget, after the networks in reach, with no ring" || bad "panel wifi" "$out"
     rm -f "$H/wifi.mutations"
     st=0; out=$(sh "$SH" bar panel wifi connect "$_cafe" 2>&1 </dev/null) || st=$?
     [ "$st" = 1 ] && [ "$out" = 'no password given, so not connected' ] && [ ! -s "$H/wifi.mutations" ] \
@@ -8837,7 +8841,15 @@ printf 'DESKTOP=sway\nAI_ACCESS=read\n' > "$HOME/.config/spark-shell/config"
 st=0; out=$(sh "$SH" want --json mute everything 2>&1) || st=$?
 [ "$st" -eq 0 ] && jq -e '(.tools | length) > 0 and all(.tools[]; .annotations.readOnlyHint == true) and ([.tools[].name] | index("notes_find") != null and index("out_mute") == null)' "$HOME/spark.stdin" >/dev/null \
     && ok "want with AI_ACCESS=read: the planner is handed the tools that read alone, never one that changes (A2)" || bad "want ai read" "st=$st $out $(jq -c '[.tools[].name]' "$HOME/spark.stdin" 2>&1)"
-printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"; mv "$H/spark.keep" "$H/.local/bin/spark"
+printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
+if [ "$(uname -s)" != Darwin ]; then   # the planner is handed VPN's tools where NetworkManager runs the network, and none elsewhere
+    vpn_tools() { jq '[.tools[].name | select(startswith("vpn_"))] | length' "$HOME/spark.stdin" 2>/dev/null || echo unread; }
+    rm -f "$HOME/spark.stdin"; sh "$SH" want --json mute everything >/dev/null 2>&1 || :; t0=$(vpn_tools); t2=$(jq '.tools | length' "$HOME/spark.stdin" 2>/dev/null || echo unread)
+    touch "$H/nm.on"; rm -f "$HOME/spark.stdin"; sh "$SH" want --json mute everything >/dev/null 2>&1 || :; t1=$(vpn_tools); rm -f "$H/nm.on"
+    [ "$t0" = 0 ] && [ "$t2" != unread ] && [ "$t2" -gt 0 ] && [ "$t1" != unread ] && [ "$t1" -gt 0 ] \
+        && ok "want: VPN's tools are in the planner's catalog where NetworkManager runs the network, and not where it does not" || bad "want vpn tools" "without=$t0 of $t2 with=$t1"
+fi
+mv "$H/spark.keep" "$H/.local/bin/spark"
 if [ "$(uname -s)" != Darwin ]; then
     export SWAYSOCK=$H/sway.sock
     bar_fixture
@@ -8845,10 +8857,13 @@ if [ "$(uname -s)" != Darwin ]; then
     # Unobserved standalone profiles remain visible but cannot be mutated.
     # Observed NetworkManager selection is exercised by the native provider proof.
     mcp wifi "$(rq 3 resources/read '{"uri":"spark-shell://wifi/rows"}')" "$(call 2 wifi_forget '{"name":"nowhere"}')"
-    ans 3 | jq -r '.result.contents[0].text' | jq -e 'any(.rows[]; .text == "home: use the native manager for this saved profile" and .tool == null)' >/dev/null \
-        && ok "provide wifi rows: a saved profile without reload identity is shown read only" || bad "provide wifi rows" "$(ans 3 | head -c 400)"
-    ans 3 | jq -r '.result.contents[0].text' | jq -e 'any(.rows[]; .text == "old: use the native manager for this saved profile" and .tool == null) and all(.rows[]; all(.more[]; .name != "wifi_forget"))' >/dev/null \
+    ans 3 | jq -r '.result.contents[0].text' | jq -e 'any(.rows[]; .text == "home" and .sign == "dot" and .tool == null) and all(.rows[]; .text | test("native manager") | not)' >/dev/null \
+        && ok "provide wifi rows: a saved profile without reload identity is shown read only: the one in use by its name and its dot, no line that sends you to another tool" || bad "provide wifi rows" "$(ans 3 | head -c 400)"
+    ans 3 | jq -r '.result.contents[0].text' | jq -e --arg t "$(printf '\342\234\223')" 'any(.rows[]; .text == ("old " + $t + " saved") and .tool == null) and all(.rows[]; all(.more[]; .name != "wifi_forget"))' >/dev/null \
         && ok "provide wifi rows: unobserved saved profiles have no deletion action" || bad "wifi forget behind" "$(ans 3 | head -c 1200)"
+    ans 3 | jq -r '.result.contents[0].text' | jq -e '([.rows[] | select(.text | test("^(open|cafe) "))] | length == 2 and all(.[]; .tool == null and (.columns | index("unsupported security") | not)))
+            and ([.rows[].text | select(test("^home"))] | length == 1)' >/dev/null \
+        && ok "provide wifi rows: the networks in reach are listed beside the saved ones, one row a network (home once, not again as a network to join); one read without a session offers no join and blames no security" || bad "wifi around unobserved" "$(ans 3 | head -c 1600)"
     [ "$(ans 2 | jq -r '.error.message')" = 'wifi_forget requires local human authorization for this call' ] && ok "provide wifi: deletion without exact human consent is refused" || bad "provide forget" "$(ans 2)"
     rm -f "$H/.local/state/wpa.log"; mcp_person wifi "$(call 1 wifi_connect '{"name":"cafe","password":"s3cret-pass"}')"
     ! grep -q 'set_network' "$H/.local/state/wpa.log" 2>/dev/null && ans 1 | jq -e '.result.isError == true' >/dev/null && ! grep -rq 's3cret-pass' "$H/mcp.out" "$H/mcp.err" "$H/.local/state/spark-shell" \
@@ -8864,6 +8879,36 @@ if [ "$(uname -s)" != Darwin ]; then
     grep -q 'ev\[2Jilx' "$H/wifi.list" && ! grep -q "$esc" "$H/wifi.list" && ! grep -q "$rlo" "$H/wifi.list" && ans 1 | jq -r '.result.contents[0].text' | jq -e 'any(.rows[]; .text | startswith("ev[2Jilx")) and all(.rows[]; .text | test("[\u001b\u202e]") | not)' >/dev/null \
         && ok "scrub: a network named with an escape and a bidi control is listed without them, in the panel and in the rows" || bad "scrub" "$(cat -v "$H/wifi.list" | grep ev)"
     mv "$H/wpa_cli.keep" "$H/.local/bin/wpa_cli"; rm -f "$H/.local/state/spark-shell/panel/wifi.scan"
+    # no service answers this account: said in a person's words, never as a list of tools; a socket kept to a group names the group
+    mv "$H/.local/bin/wpa_cli" "$H/wpa_cli.keep"; printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/wpa_cli"; chmod +x "$H/.local/bin/wpa_cli"
+    mcp wifi "$(rq 3 resources/read '{"uri":"spark-shell://wifi/rows"}')"
+    ans 3 | jq -r '.result.contents[0].text' | jq -e '[.rows[] | [.text, (.muted // false), .tool]] == [["no Wi-Fi service answers on this machine", false, null], ["NetworkManager, iwd or wpa_supplicant", true, null]]' >/dev/null \
+        && ok "provide wifi rows: with no service answering, the page says so and names the three services in a muted line, not their tools" || bad "wifi no service" "$(ans 3 | head -c 900)"
+    if [ "$(id -u)" != 0 ]; then   # root opens every folder, so a closed one is a user's case only
+        mkdir -p "$H/root/run/wpa_supplicant"; chmod 000 "$H/root/run/wpa_supplicant"
+        _wg=$(ls -ld "$H/root/run/wpa_supplicant" | awk '{ print $4 }')
+        mcp wifi "$(rq 3 resources/read '{"uri":"spark-shell://wifi/rows"}')"
+        chmod 700 "$H/root/run/wpa_supplicant"; rmdir "$H/root/run/wpa_supplicant"
+        ans 3 | jq -r '.result.contents[0].text' | jq -e --arg g "$_wg" '[.rows[] | [.text, (.muted // false), .tool]] == [["this account may not manage Wi-Fi", false, null], ["it is for " + (if $g == "root" then "root alone" else "members of the group " + $g end), true, null]]' >/dev/null \
+            && ok "provide wifi rows: where wpa_supplicant keeps its socket to a group this account is not in, the page says so and names the group" || bad "wifi not this account" "$(ans 3 | head -c 900)"
+    fi
+    mv "$H/wpa_cli.keep" "$H/.local/bin/wpa_cli"; rm -f "$H/.local/state/spark-shell/panel/wifi.scan"
+    # the library ends without a word, as a crash does: the page names what it could not read, never a row with no name
+    cp "$H/.local/bin/python3" "$H/python3.keep"
+    printf '#!/bin/sh\ncase $1 in */lib/wifi_profiles.py) exit 1 ;; esac\nexec "%s" "$@"\n' "$H/python3.keep" > "$H/.local/bin/python3"
+    mcp wifi "$(rq 3 resources/read '{"uri":"spark-shell://wifi/rows"}')"
+    mv "$H/python3.keep" "$H/.local/bin/python3"; rm -f "$H/.local/state/spark-shell/panel/wifi.scan"
+    ans 3 | jq -r '.result.contents[0].text' | jq -e '[.rows[] | [.text, .tool]] == [["connection settings", null], ["the saved networks could not be read", null]]' >/dev/null \
+        && ok "provide wifi rows: a read that ends without a word is named (the saved networks could not be read), never a blank row" || bad "wifi unread" "$(ans 3 | head -c 700)"
+    # Debian keeps wpa_cli, iw and nft in /usr/sbin, off a person's PATH: a tool there answers all the same. This
+    # machine's own wpa_cli, where it has one, is off the PATH of this read too: it would answer first, for its real radio
+    mkdir -p "$H/root/usr/sbin"; mv "$H/.local/bin/wpa_cli" "$H/root/usr/sbin/wpa_cli"
+    without_tools "$H/no-wpa-cli" wpa_cli
+    # shellcheck disable=SC2123   # the search path itself, on purpose
+    ( PATH=$H/no-wpa-cli; export PATH; mcp wifi "$(rq 3 resources/read '{"uri":"spark-shell://wifi/rows"}')" )
+    mv "$H/root/usr/sbin/wpa_cli" "$H/.local/bin/wpa_cli"; rm -rf "$H/no-wpa-cli"; rm -f "$H/.local/state/spark-shell/panel/wifi.scan"
+    ans 3 | jq -r '.result.contents[0].text' | jq -e 'any(.rows[]; .text == "home" and .sign == "dot")' >/dev/null \
+        && ok "provide wifi rows: a tool kept in the system's sbin, off a person's PATH (Debian), is found" || bad "wifi sbin" "$(ans 3 | head -c 600)"
     # Credential prompts now use observed AP references. wifi_join_test.py
     # covers protected/open/hidden forms, identical names and exact selection.
     # a layout by the name it was saved under, a rename row that asks the new name, made as a save makes one (#51, #54)
@@ -9132,6 +9177,16 @@ STUB
         && ok "dialog about: the about first, and no logo on it (#40)" || bad "dialog about" "$(cat "$HOME/dialog.argv")"
     sh "$C/spark-shell" dialog wifi >/dev/null 2>&1; [ "$(grep -A1 -x -- --home "$HOME/dialog.argv" | tail -1)" = wifi ] && [ "$(grep -x -- "--provider" "$HOME/dialog.argv" | wc -l)" -ge 3 ] && [ "$(grep -A1 -x -- --provider "$HOME/dialog.argv" | sed -n 2p)" = "$C/spark-shell provide wifi" ] \
         && ok "dialog wifi: the section that opened it first" || bad "dialog wifi" "$(cat "$HOME/dialog.argv")"
+    # VPN's profiles are NetworkManager's: its section is started where NetworkManager runs the network, and nowhere else
+    _nm=0; [ ! -e "$HOME/nm.on" ] || _nm=1; rm -f "$HOME/nm.on"
+    sh "$C/spark-shell" dialog >/dev/null 2>&1; v0=$(grep -cx -- "$C/spark-shell provide vpn" "$HOME/dialog.argv" || :); f0=$(grep -cx -- "$C/spark-shell provide firewall" "$HOME/dialog.argv" || :)
+    : > "$HOME/dialog.argv"; st=0; out=$(sh "$C/spark-shell" dialog vpn 2>&1) || st=$?; v9=$(cat "$HOME/dialog.argv")
+    touch "$HOME/nm.on"
+    sh "$C/spark-shell" dialog >/dev/null 2>&1; v1=$(grep -cx -- "$C/spark-shell provide vpn" "$HOME/dialog.argv" || :)
+    sh "$C/spark-shell" dialog vpn >/dev/null 2>&1; v2=$(grep -A1 -x -- --home "$HOME/dialog.argv" | tail -1)
+    [ "$_nm" = 1 ] || rm -f "$HOME/nm.on"
+    [ "$v0" = 0 ] && [ "$f0" = 1 ] && [ "$v1" = 1 ] && [ "$v2" = vpn ] && [ "$st" -eq 1 ] && [ -z "$v9" ] && [ "$out" = 'spark-shell dialog: VPN profiles are kept by NetworkManager, which does not run the network here' ] \
+        && ok "dialog: vpn is a section where NetworkManager runs the network; elsewhere it is not started (the firewall is), and dialog vpn says why in one line" || bad "dialog vpn" "v0=$v0 f0=$f0 v1=$v1 v2=$v2 st=$st $out"
     sh "$C/spark-shell" dialog >/dev/null 2>&1; c1=$(grep -cx -- "$C/spark-shell provide clock" "$HOME/dialog.argv"); sh "$C/spark-shell" dialog clock >/dev/null 2>&1; c2=$(grep -cx -- "$C/spark-shell provide clock" "$HOME/dialog.argv")
     [ "$c1" = 1 ] && [ "$c2" = 1 ] && [ "$(grep -A1 -x -- --home "$HOME/dialog.argv" | tail -1)" = clock ] \
         && ok "dialog: the clock is started once however the dialog opens, so the Calendar opens from any view" || bad "dialog clock" "$c1 $c2 $(cat "$HOME/dialog.argv")"

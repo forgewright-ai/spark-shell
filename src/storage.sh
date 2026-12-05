@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the storage
 # sets: STORAGE_RULE STORAGE_SEEN
-# reads: BAR_SYS NL REPO ROOT STATE_DIR TAB TMP
+# reads: BAR_SYS MODE NL REPO ROOT STATE_DIR TAB TMP
 STORAGE_SEEN=$STATE_DIR/storage.seen   # a new drive is said once
 STORAGE_RULE=etc/polkit-1/rules.d/50-spark-shell-storage.rules
 storage_list() { read_once storage.list storage_list_now; }   # -> "drive NAME DEV SIZE" and "fs NAME DEV SIZE MOUNT DRIVE FSTYPE" lines, by US
@@ -81,27 +81,42 @@ storage_apply() {   # on desktop's storage row: the polkit rule
     [ "$(init_shape)" = runit ] || return 0
     storage_rule > "$TMP/storage.rules"; _rs=$(cksum < "$TMP/storage.rules")
     _recorded=$(cat "$STATE_DIR/storage.polkit" 2>/dev/null) || _recorded=''
-    if [ -e "$ROOT/$STORAGE_RULE" ] || [ -L "$ROOT/$STORAGE_RULE" ]; then
-        if [ -L "$ROOT/$STORAGE_RULE" ] || [ -z "$_recorded" ] || [ "$(cksum < "$ROOT/$STORAGE_RULE" 2>/dev/null)" != "$_recorded" ]; then
-            row todo storage "the native storage policy changed; it is preserved (/$STORAGE_RULE)"; return 0
-        fi
-        if [ "$_recorded" = "$_rs" ]; then ok storage "you mount and eject drives (/$STORAGE_RULE)"; return 0; fi
-    fi
+    _srs=$(rule_standing "$ROOT/$STORAGE_RULE" "$_recorded" "$_rs")
+    [ "$_srs" = write ] || [ "$_srs" = look ] || { storage_rule_said "$_srs" "$_rs"; return 0; }
     need storage "let $(id -un) mount and eject USB drives: /$STORAGE_RULE (polkit, sudo)" && seat_root on "the drives" || return 0
+    if [ "$_srs" = look ]; then   # its folder is closed to you: looked at with the root you just gave, before a write
+        _srs=$(rule_standing "$ROOT/$STORAGE_RULE" "$_recorded" "$_rs" ask)
+        [ "$_srs" = write ] || { storage_rule_said "$_srs" "$_rs"; return 0; }
+    fi
     if root_try "$TMP/storage.rules" "$ROOT/$STORAGE_RULE" 0644; then   # it makes the folder too
         mkdir_private "$STATE_DIR"; printf '%s\n' "$_rs" > "$STATE_DIR/storage.polkit"
         ok storage "you mount and eject drives (/$STORAGE_RULE)"
     else row todo storage "the polkit rule could not be written${root_why:+: $root_why} -- spark-shell on desktop again"; acting=0; fi
 }
+storage_rule_said() {   # storage_rule_said keep|adopt|preserved|look [CKSUM] -- the row of a rule left as it is. One that is this code's with no record (adopt: as an off before v0.184 left it where the folder is closed to you) gets its record, so off takes it back
+    case $1 in
+        adopt) [ "$MODE" = dry ] || { mkdir_private "$STATE_DIR"; printf '%s\n' "$2" > "$STATE_DIR/storage.polkit"; }
+            ok storage "you mount and eject drives (/$STORAGE_RULE)" ;;
+        keep) ok storage "you mount and eject drives (/$STORAGE_RULE)" ;;
+        look) row todo storage "/$STORAGE_RULE could not be looked at -- spark-shell on desktop again"; acting=0 ;;
+        *) row todo storage "the native storage policy changed; it is preserved (/$STORAGE_RULE)"; acting=0 ;;
+    esac
+}
 storage_off() {   # by the record only
     [ -e "$STATE_DIR/storage.polkit" ] || return 0
-    if [ ! -e "$ROOT/$STORAGE_RULE" ] && [ ! -L "$ROOT/$STORAGE_RULE" ]; then rm -f "$STATE_DIR/storage.polkit"; return 0; fi
-    if [ -L "$ROOT/$STORAGE_RULE" ] || [ "$(cksum < "$ROOT/$STORAGE_RULE" 2>/dev/null)" != "$(cat "$STATE_DIR/storage.polkit")" ]; then
-        row todo storage "the native storage policy changed; it is preserved (/$STORAGE_RULE)"; return 0
-    fi
+    _recorded=$(cat "$STATE_DIR/storage.polkit")
+    case $(root_rule_state "$ROOT/$STORAGE_RULE") in   # what can be told before a password is asked for
+        none) [ "$MODE" = dry ] || rm -f "$STATE_DIR/storage.polkit"; return 0 ;;
+        hidden|"$_recorded") ;;   # closed to you: looked at below, with the root you give; or there, as this code wrote it
+        *) storage_rule_said preserved; return 0 ;;
+    esac
     need storage "the polkit rule for your drives removed, as spark-shell wrote it (sudo)" || return 0
     seat_root off "the drives" || return 0
-    if root_do rm -f "$ROOT/$STORAGE_RULE"; then rm -f "$STATE_DIR/storage.polkit"; row ok storage "the polkit rule for your drives is gone"
-    else row todo storage "/$STORAGE_RULE stays -- spark-shell off desktop again"; fi
+    case $(rule_take "$ROOT/$STORAGE_RULE" "$_recorded") in
+        gone) rm -f "$STATE_DIR/storage.polkit"; row ok storage "the polkit rule for your drives is gone" ;;
+        none) rm -f "$STATE_DIR/storage.polkit" ;;
+        changed) storage_rule_said preserved ;;
+        *) row todo storage "/$STORAGE_RULE stays -- spark-shell off desktop again" ;;
+    esac
 }
 

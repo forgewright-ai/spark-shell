@@ -14,7 +14,7 @@ import time
 import uuid
 
 from network import save
-from wifi_profiles import NM, Refused
+from wifi_profiles import NM, Denied, Refused, Rejected, ended, restored
 
 SETTINGS = NM + ".Settings.Connection"
 DEVICE = NM + ".Device"
@@ -22,6 +22,7 @@ ACTIVE = NM + ".Connection.Active"
 ROOT = "/org/freedesktop/NetworkManager"
 MARKER = "org.forgewright.spark-shell.join"
 INITIAL_VERSION = 2  # new native object (1), then its initial settings update
+WAIT = 28  # NetworkManager gives a network 25 seconds, then gives it up: wait for its answer
 
 
 def receipts():
@@ -164,7 +165,7 @@ def bind(native, expected):
         raise Refused("the native Wi-Fi interface changed; recovery needs a current selection", "unconfirmed")
 
 
-def created(native, record):
+def created(native, record, recovering=False):
     paths = native.call(ROOT + "/Settings", NM + ".Settings", "ListConnections")
     matches = []
     for path in paths:
@@ -202,14 +203,20 @@ def created(native, record):
         return observed
     if record["phase"] == "connecting" and observed == record["activated"]:
         # NetworkManager clears the applied connection's secrets, then obtains
-        # them from native storage. One successful WPA2/SAE activation performs
-        # one settings update even when the stored secret is unchanged. Only
+        # them from native storage. One WPA2/SAE activation performs one
+        # settings update even when the stored secret is unchanged. Only
         # accept that exact revision after the exact AP is active; an extra
         # native edit, retry or unconfirmed activation cannot be adopted.
         active = current(native)
         if (active["active"] == record.get("activation")
             and active["profile"] == observed["path"] and active["state"] == 2
             and connected_network(native, record)):
+            return observed
+        # The update is made when the activation starts, so one the network
+        # turned down (a wrong key) leaves the same revision. Taking the join
+        # back, it is the revision of the activation this join itself started,
+        # once NetworkManager has given that activation up.
+        if recovering and record.get("activation") and active["active"] != record["activation"]:
             return observed
     if observed != expected:
         raise Refused("the created Wi-Fi profile changed; its native settings were preserved", "unconfirmed")
@@ -229,8 +236,9 @@ def connected_network(native, record):
             and hidden["security"] in points[0]["security_modes"])
 
 
-def wait_for(native, path, access_point=None):
-    deadline = time.monotonic() + 25
+def wait_for(native, path, access_point=None, activation=None):
+    """Until the profile at PATH is connected. With ACTIVATION, the wait ends when NetworkManager gives that one up."""
+    deadline = time.monotonic() + WAIT
     while True:
         try:
             active = current(native)
@@ -245,6 +253,9 @@ def wait_for(native, path, access_point=None):
             if access_point is not None and str(native.get(native.device_path, DEVICE + ".Wireless", "ActiveAccessPoint")) != access_point:
                 raise Refused("a different access point became active", "unconfirmed")
             return active
+        if activation is not None and active["active"] != activation and ended(native, activation):
+            # as for a wrong key: after 4 seconds on WPA2, after NetworkManager's 25 on WPA3
+            raise Rejected("the selected network did not connect")
         if time.monotonic() >= deadline:
             raise Refused("the selected native Wi-Fi connection was not confirmed", "unconfirmed")
         time.sleep(.1)
@@ -259,7 +270,7 @@ def recover(native, folder, token, record):
     if native.manager in ("wpa_cli", "iwctl"):
         return standalone(native).recover(native, folder, token, record)
     bind(native, record["device"])
-    owned = created(native, record)
+    owned = created(native, record, recovering=True)
     if owned and record["phase"] == "connecting" and owned == record["activated"]:
         record.update(created=owned, phase="connected")
         save(folder, token, record)
@@ -271,9 +282,11 @@ def recover(native, folder, token, record):
         # A disconnect after a completed join, our profile kept, is the person's: no reconnect.
         previous = None
     already_previous = previous and active["profile"] == previous["path"] and active["state"] == 2
+    # NetworkManager goes back to the previous profile by itself when the new one fails.
+    returning = previous and active["profile"] == previous["path"] and active["state"] == 1
     if previous:
         observed_previous = profile(native, previous["path"])
-        if already_previous:
+        if already_previous or returning:
             # Recovery may have been interrupted after native activation. That
             # activation can advance its version. Leave this already-active
             # profile entirely alone, including later native settings changes;
@@ -289,7 +302,9 @@ def recover(native, folder, token, record):
         allowed.add(owned["path"])
     if active["profile"] not in allowed:
         raise Refused("another native connection is now active; recovery left it unchanged", "unconfirmed")
-    if previous and not already_previous:
+    if returning:
+        wait_for(native, previous["path"])
+    elif previous and not already_previous:
         bind(native, record["device"])
         if profile(native, previous["path"]) != previous:
             raise Refused("native Wi-Fi changed during recovery", "unconfirmed")
@@ -383,7 +398,7 @@ def connect(native, folder, target, password, hidden=None):
             native.dbus.ObjectPath(native.device_path), native.dbus.ObjectPath(row["path"]))
         record["activation"] = str(connection)
         save(folder, token, record)
-        result = wait_for(native, str(path), row["path"] if hidden is None else None)
+        result = wait_for(native, str(path), row["path"] if hidden is None else None, str(connection))
         if result["active"] != str(connection) or not connected_network(native, record):
             raise Refused("the native activation was replaced", "unconfirmed")
         native.selected(target)
@@ -396,6 +411,13 @@ def connect(native, folder, target, password, hidden=None):
         observed, public = profile(native, path, with_settings=True)
         if observed != expected:
             raise Refused("the native Wi-Fi profile changed before persistence", "unconfirmed")
+        # The saved profile is a normal one: it connects on its own and follows
+        # its network to any of its access points. The hold on connecting and
+        # the lock to one access point were for this join alone; saved, they
+        # left a network to be picked again after every restart, and a second
+        # access point of the same network unused.
+        public["connection"].pop("autoconnect", None)
+        public["802-11-wireless"].pop("bssid", None)
         # The public nonce identifies this exact persistence transition. A
         # failed CAS cannot claim another writer's version increment as ours.
         public["user"]["data"][MARKER] = uuid.uuid4().hex
@@ -423,10 +445,27 @@ def connect(native, folder, target, password, hidden=None):
         record["phase"] = "ready"
         save(folder, token, record)
         return {"status": "succeeded", "receipt": "selected Wi-Fi network connected and profile saved", "undo": token}
-    except Exception:
+    except Exception as exc:
         values.clear()
         try:
+            # cancelled, or out of time: what it made is still taken back; failed: in the time it has left
+            native.undoing(isinstance(exc, Refused))
             recover(native, folder, token, record)
         except Exception:
             raise Refused("the Wi-Fi join was not confirmed; inspect recovery receipt wifi-join:" + token + " before retrying", "unconfirmed") from None
-        raise Refused("the Wi-Fi join failed; the previous connection was restored") from None
+        raise Refused(failed(exc, row["security"] != "open", "NetworkManager", hidden is not None,
+                             record["previous"] is not None)) from None
+
+
+def failed(exc, protected, service, unseen=False, back=True):
+    """What a join that failed says once what it made is taken back. UNSEEN: a hidden network the service gave up.
+    BACK: a connection was in use before the join."""
+    if isinstance(exc, Denied):
+        return service + " denied this account permission to join a network"
+    told = "the Wi-Fi join failed"
+    if isinstance(exc, Rejected) and unseen:
+        # NetworkManager gives up a name no network answers to as it does a key the network turns down
+        told = "the hidden network did not connect (check its name" + (" and password)" if protected else ")")
+    elif isinstance(exc, Rejected) and protected:
+        told = "the network did not accept the connection (check its password)"
+    return told + restored(back)

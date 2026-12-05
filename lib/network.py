@@ -55,6 +55,28 @@ def device_name(value):
     return value
 
 
+def held(device):
+    """Why a read found no NetworkManager profile on DEVICE, as the status its page goes by.
+
+    absent: NetworkManager does not run this interface (not installed, not
+    running, not its device). idle: it does, and no connection is in use.
+    failed: it did not answer.
+    """
+    def ask(*args):
+        result = subprocess.run(["nmcli", "--wait", "5", "--colors", "no", *args], text=True, capture_output=True,
+                                stdin=subprocess.DEVNULL, timeout=10, env={**os.environ, "LC_ALL": "C"})
+        return result.stdout.strip() if result.returncode == 0 else None
+    try:
+        if ask("-t", "-f", "RUNNING", "general") != "running":
+            return "absent"
+        state = ask("-g", "GENERAL.STATE", "device", "show", device)
+    except FileNotFoundError:
+        return "absent"
+    except (OSError, subprocess.TimeoutExpired):
+        return "failed"
+    return "absent" if state is None or state.startswith("10 ") or "unmanaged" in state else "idle"
+
+
 def profile(device):
     value = native("-g", "GENERAL.CON-UUID", "device", "show", device_name(device))
     if not re.fullmatch(r"[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}", value):
@@ -839,6 +861,8 @@ def dhcpcd(folder, action, device, values, check=False, interface=None):
         except (ValueError, AttributeError):
             status = "failed"
         message = result.stderr.strip() or "native dhcpcd permission is required"
+        if action == "show" and message == "dhcpcd does not own this interface":
+            status = "absent"  # nothing to read here: the page shows what the interface holds
         raise unconfirmed(message, receipt) if status == "unconfirmed" else Refused(message, status)
     try:
         output = json.loads(result.stdout)
@@ -959,11 +983,18 @@ def run_locked(folder, action, device, values, check=False):
     update = None if action == "show" else changes(action, values, family)
     try:
         uuid = profile(device)
-    except Refused:
-        if family == "ipv6":
-            raise Refused("this IPv6 interface needs an active native NetworkManager profile")
-        if sys.platform == "linux" and any(Path(p).is_socket() for p in ("/run/dhcpcd/unpriv.sock", "/run/dhcpcd/sock")):
+    except Refused as exc:
+        if family == "ipv4" and sys.platform == "linux" and any(Path(p).is_socket() for p in ("/run/dhcpcd/unpriv.sock", "/run/dhcpcd/sock")):
             return dhcpcd(folder, action, selection, values, check, device)
+        if action == "show":
+            # No fault of the page, which shows what the interface holds and offers no change: no
+            # manager here takes this family's settings (absent), or NetworkManager does and no
+            # connection is in use (idle). A NetworkManager that did not answer is said as that.
+            status = held(device)
+            raise Refused("NetworkManager did not answer; check the native connection" if status == "failed" else str(exc),
+                          status) from None
+        if family == "ipv6":
+            raise Refused("this connection's IPv6 settings are not changed from here: NetworkManager does not run it")
         raise
     target = identity(device, uuid)
     if action != "show" and reference(device, target, family) != selection:

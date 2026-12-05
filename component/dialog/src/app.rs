@@ -100,7 +100,18 @@ impl App {
         }
         let plain = field.replace('_', " ");
         if *masked {
-            return Some(format!("the {}, not shown", plain));
+            // a network's own row: the prompt says whose key it takes. A filter typed to find the row is cleared as
+            // the step asks, and the row then lit may be another network's
+            let whose = (step.call.name == "wifi_connect")
+                .then(|| self.asked_row(step.prov, &step.call))
+                .flatten()
+                .filter(|r| r.tool.as_ref() == Some(&step.call))
+                .map(|r| r.text.trim())
+                .filter(|n| !n.is_empty() && n.chars().count() <= 32 && !n.chars().any(char::is_control));
+            return Some(match whose {
+                Some(name) => format!("the {} for {}, not shown", plain, name),
+                None => format!("the {}, not shown", plain),
+            });
         }
         let said = self
             .tool_of(step)
@@ -167,6 +178,26 @@ pub fn ai_access() -> &'static str {
 /// the risk is decided here): a saved password gone, a window closed with its work, a layout written
 /// over, a new device trusted.
 pub const LOCAL_RISK: [&str; 3] = ["wifi_forget", "window_close", "bt_pair"];
+
+/// Steps a person's own pick runs with no question, though their provider asks for a person's grant: a network
+/// or a device connected or let go, a radio's power, a drive mounted, opened or ejected, a network drive
+/// connected, let go or set to connect at login. They asked nothing until v0.179 (a network drive, new in
+/// v0.183, asked after its password) and ask nothing on any desktop: the pick is the yes, and the grant goes
+/// with it. A plan's step and an undo of the same tools still wait for their question.
+pub const OWN_PICK: [&str; 12] = [
+    "wifi_connect",
+    "wifi_disconnect",
+    "bt_connect",
+    "bt_disconnect",
+    "bt_power",
+    "storage_mount",
+    "storage_unmount",
+    "storage_open",
+    "storage_eject",
+    "storage_connect",
+    "storage_disconnect",
+    "storage_login",
+];
 
 /// The home's destinations: a name, what it is for, the sections it holds. Home rows are places;
 /// commands are verbs; AI is what the prompt does, not a place.
@@ -5936,7 +5967,18 @@ impl App {
             }
         }
         if let Some(steps) = self.commands(words) {
-            self.queue.extend(steps.into_iter().map(|s| Step { typed: true, ..s }));
+            // the steps that waited in the box, changed there, are typed words (#53). A line left as it stood, by its
+            // words or by what it calls, is still the step that waited: one spark chose runs as spark's, held and asked
+            // as its plan's are, never as the person's own pick
+            let planned = self.staged.take().map(|st| st.steps).unwrap_or_default();
+            let stands = |s: Step| {
+                let as_planned = |p: &&Step| {
+                    p.line.split_whitespace().eq(s.line.split_whitespace())
+                        || (p.prov == s.prov && p.call.name == s.call.name && p.call.arguments == s.call.arguments)
+                };
+                planned.iter().find(as_planned).cloned().unwrap_or(s)
+            };
+            self.queue.extend(steps.into_iter().map(|s| Step { typed: true, ..stands(s) }));
             return self.next_step();
         }
         self.set_input(words.to_string());
@@ -6970,6 +7012,13 @@ impl App {
         tool.approval || tool.destructive || LOCAL_RISK.contains(&tool.name.as_str())
     }
 
+    /// Whether this step waits for its question: every risky step but a person's own pick of a tool on OWN_PICK.
+    /// A tool its provider calls destructive asks whoever picked it.
+    pub fn asks(&self, tool: &Tool, step: &Step) -> bool {
+        let own = step.who == Who::Person && !tool.destructive && !LOCAL_RISK.contains(&tool.name.as_str()) && OWN_PICK.contains(&tool.name.as_str());
+        self.risky(tool) && !own
+    }
+
     /// The name a rename starts from, so a letter can be changed (the dialog design notes): the words of the row the step is
     /// on, a note's title and never its file; a step no row holds, what its arguments name.
     fn current_name(&self, prov: usize, call: &Call) -> Option<String> {
@@ -7121,7 +7170,7 @@ impl App {
         if let Err(e) = self.checked(&step) {
             return self.step_refused_early(&step, &e);
         }
-        if self.risky(&tool) {
+        if self.asks(&tool, &step) {
             self.stash_draft();
             self.question_back = Some((self.sel, self.in_list));
             self.mode = Mode::Confirm(step);

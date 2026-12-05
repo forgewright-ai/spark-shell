@@ -178,7 +178,8 @@ def exercise(bus, folder, station, security, hidden):
             try:
                 wifi_join.connect(native, receipts, target(), "wrong-radio-key", request_hidden)
             except Refused as exc:
-                assert "restored" in str(exc), exc
+                assert (exc.status, str(exc)) == ("failed", "the network did not accept the connection (check its password)"
+                                                  "; the previous connection was restored"), (exc.status, str(exc))
             else:
                 raise AssertionError("a wrong password joined")
             assert not saved_file.exists()

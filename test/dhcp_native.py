@@ -60,7 +60,7 @@ if native.query('--version')[1].startswith('10.5.'):
                 try:
                     operation()
                 except network.Refused as exc:
-                    assert 'safety update' in str(exc), exc
+                    assert 'can stop when asked to change' in str(exc), exc
                 else:
                     raise AssertionError('an unsafe native writer received a mutation')
             assert native.CONFIG.read_text() == original
