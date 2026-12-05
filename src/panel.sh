@@ -37,7 +37,7 @@ panel_colors() {   # the SGRs from our own render; a pipe gets none
 }
 
 # --- the sections
-PANEL_ORDER="undo spark apps printers layout notes reminders window display keyboard mouse touchpad notifications media out mic bt wifi vpn firewall storage theme bar power passwords accounts system about"   # by use; undo only while there is one
+PANEL_ORDER="undo spark apps printers layout notes reminders window display keyboard mouse touchpad notifications media out mic bt lan wifi vpn firewall storage theme bar power passwords accounts system about"   # by use; undo only while there is one
 PANEL_BLOCKS="lan wifi bt out mic bat clock theme"      # the bar's blocks in the bar's order, and the palette
 PANEL_LOOKS="lan bat clock"                            # blocks with nothing to set: shown only when they opened the panel
 panel_blocks_here() {   # -> the bar's blocks this machine has, in the bar's order
