@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.189
+## v0.190
 
 - Title bars are neutral: every band is the panel's gray, and the
   window with the focus is a step lighter with a brighter title. Its

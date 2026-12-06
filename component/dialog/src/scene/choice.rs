@@ -3,7 +3,7 @@
 //! size as an A that large, a glyph family by its signs) over its small caption. A page sets its rows of options to
 //! one rhythm: they start at one column, and specimens stand the same distance apart in every row. An amount is the
 //! glyph family's gauge with its value after it, as the bar draws a level; names that do not fit their row are the one
-//! in use and the list's arrow: Enter or a tap opens them (v0.189).
+//! in use and the list's arrow: Enter or a tap opens them (v0.190).
 
 use super::{frame, Area, Metrics, Pen, Target, Tones};
 use crate::app::{App, Item, View};
@@ -25,7 +25,7 @@ struct Opt {
     on: bool,
 }
 
-/// An amount as the family's gauge (v0.189): its full cell, its light one and the mark at the value; the stop in use
+/// An amount as the family's gauge (v0.190): its full cell, its light one and the mark at the value; the stop in use
 /// among how many; the value said after it, and the widest of the values, so the gauge stands still as it changes;
 /// the cells it takes, as its row's room gives them.
 #[derive(Clone, Debug, PartialEq)]
@@ -127,7 +127,7 @@ const UNDER: f64 = 24.0;
 /// A name's second line under its first.
 const LINE: f64 = 24.0;
 
-/// A target a finger hits: 44 pixels at least, as Apple asks and whatever the text's size (v0.189: 35 at 10 points).
+/// A target a finger hits: 44 pixels at least, as Apple asks and whatever the text's size (v0.190: 35 at 10 points).
 fn finger(m: &Metrics) -> f64 {
     m.px(TARGET).max(TARGET)
 }
@@ -283,7 +283,7 @@ fn parts(app: &App, item: &Item) -> Option<Parts> {
             ..words(&row.text, values)
         });
     }
-    // an amount: the family's gauge to the value, its mark there, the value after it (v0.189: "slower 25 a second
+    // an amount: the family's gauge to the value, its mark there, the value after it (v0.190: "slower 25 a second
     // faster" and four numbers side by side before)
     if st.amount() {
         let g = app.glyphs;
@@ -302,7 +302,7 @@ fn parts(app: &App, item: &Item) -> Option<Parts> {
             ..words(&row.text, vec![])
         });
     }
-    // names that do not fit: the one in use, and the list's arrow (v0.189: "back none next" before)
+    // names that do not fit: the one in use, and the list's arrow (v0.190: "back none next" before)
     let short = vec![word(st.value(), st.at, true)];
     // the one in use may stand past the six a list has: a page that keeps its lists side by side keeps it too
     let most = if spread(app) { 8 } else { 6 };
@@ -613,7 +613,7 @@ fn unlit(t: &Tones) -> crate::draw::Rgb {
 }
 
 /// An amount as the family's gauge, from its left edge: its full cells in the accent to the value, the mark there a
-/// size larger, light cells after, and the value two cells on (v0.189).
+/// size larger, light cells after, and the value two cells on (v0.190).
 fn gauge_at(pen: &mut Pen, g: &Gauge, x: f64, base: f64) {
     let m = *pen.m;
     let (accent, light) = (pen.t.accent, unlit(&pen.t));
@@ -705,7 +705,7 @@ mod tests {
         assert_eq!(one.more_lines(), 0, "one long word keeps its line");
     }
 
-    /// v0.189: a gauge's stops stand on its ends and evenly between, and each takes the cells halfway to its neighbors,
+    /// v0.190: a gauge's stops stand on its ends and evenly between, and each takes the cells halfway to its neighbors,
     /// so a tap anywhere on it sets one.
     #[test]
     fn a_gauge_spreads_its_stops_over_its_cells() {

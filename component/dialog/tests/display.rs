@@ -245,7 +245,7 @@ fn the_page_starts_with_the_screens_to_scale_and_names_its_groups_small() {
     assert!(fills(&s, MUTED).contains(&(off.0, off.1, off.2, 1.0)));
     let row = words(&s).into_iter().find(|w| w.0 == "LG TV" && w.3 == Size::Main).unwrap();
     assert_eq!(row.4, MUTED);
-    // the words of a screen's row stand on the options' column, where the brightness's gauge starts (v0.189)
+    // the words of a screen's row stand on the options' column, where the brightness's gauge starts (v0.190)
     let gauge = words(&s).into_iter().find(|w| w.0.starts_with('\u{25b0}')).unwrap();
     assert_eq!(word(&s, "1920x1080 \u{b7} main").0, gauge.1);
 }
@@ -577,7 +577,7 @@ fn a_screens_page_is_its_settings_on_one_column() {
     for w in ["this one", "1920x1080 60 Hz", "upright"] {
         assert_eq!(word(&s, w).0, column, "{w}");
     }
-    // the scale is an amount: the family's gauge from the column, the value after it (v0.189)
+    // the scale is an amount: the family's gauge from the column, the value after it (v0.190)
     let gauge = words(&s).into_iter().find(|w| w.0.starts_with('\u{25b0}')).unwrap();
     assert_eq!((gauge.1, gauge.4), (column, ACCENT), "the scale's gauge");
     let side = words(&s).into_iter().filter(|w| w.0 == "left").map(|w| w.1).fold(f64::MAX, f64::min);
@@ -873,7 +873,7 @@ fn the_grid_says_the_trial_on_its_status_row() {
 
 // ---------------------------------------------------------------- a setting of names
 
-/// v0.189: a setting of names opens them as a list, the one in use checked; a pick comes back to the page and is set
+/// v0.190: a setting of names opens them as a list, the one in use checked; a pick comes back to the page and is set
 /// there, as a tap on its row sets it.
 #[test]
 fn a_setting_of_names_opens_as_a_list_and_a_pick_sets_it() {

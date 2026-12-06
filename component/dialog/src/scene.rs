@@ -2678,7 +2678,7 @@ fn lit(app: &App) -> Option<usize> {
 }
 
 /// Whether the list holds the keys: a lit row then wears the line under its name, and the line shows no cursor.
-/// A row lit by a key; never the row a view keeps lit at its empty line (v0.189: every place, as home), nor the one
+/// A row lit by a key; never the row a view keeps lit at its empty line (v0.190: every place, as home), nor the one
 /// the words typed light, where the line still holds them.
 /// Nor while a step asks for a value: the prompt holds the keys then, and the row that asked stays lit under it.
 fn list_focus(app: &App) -> bool {
@@ -3997,7 +3997,7 @@ fn about_file(app: &App, pen: &Pen, a: &files::Actions, body: Vec<Row>, room: f6
     out
 }
 
-/// A folder as a page names it: the home folder by that name, as GNOME Files and Windows name it, not "~" (v0.189).
+/// A folder as a page names it: the home folder by that name, as GNOME Files and Windows name it, not "~" (v0.190).
 fn folder_name(title: &str) -> &str {
     if title == "~" {
         "home folder"

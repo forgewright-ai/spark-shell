@@ -1343,7 +1343,7 @@ fn an_apps_details_stand_beside_the_list_and_tab_goes_between_them() {
         [&Target::Key(HintKey::Escape), &Target::Key(HintKey::Enter), &Target::Key(HintKey::Tab)],
         "back to list, open, list"
     );
-    // a list come back to with its row lit and no key lit it rests, as a place opens (v0.189): the line holds the
+    // a list come back to with its row lit and no key lit it rests, as a place opens (v0.190): the line holds the
     // keys, so the row wears no line; Down hands them to the list, and then it does
     let mut back = apps();
     (back.in_list, back.sel, back.list_keys) = (true, 1, false);

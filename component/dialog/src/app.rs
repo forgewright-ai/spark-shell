@@ -408,7 +408,7 @@ pub const STALE: Duration = Duration::from_secs(5);
 /// The lists under a section that change by themselves: subscribed by their own uri while on screen (v0.129).
 pub const WATCHED_LISTS: &[&str] = &["spark-shell://system/rows/running"];
 
-/// A setting's names as a list (v0.189): the dialog makes its rows from the row's step, so no provider serves it.
+/// A setting's names as a list (v0.190): the dialog makes its rows from the row's step, so no provider serves it.
 pub const VALUES: &str = "spark-dialog://values/";
 /// The sections whose rows the home's places say (#36): read again when the home comes back.
 /// How long a launch no window confirmed may still bring its window (the desktop's own wait for a slow app).
@@ -1039,7 +1039,7 @@ pub struct App {
     pub folder: Option<(usize, String, Rows)>,
     /// The row whose steps are shown (View::Steps), as it was when F9 opened them.
     pub steps_row: Option<model::Row>,
-    /// The row whose names are shown as a list (v0.189), with its provider: what VALUES lists.
+    /// The row whose names are shown as a list (v0.190), with its provider: what VALUES lists.
     pub values_row: Option<(usize, model::Row)>,
     /// The heading shown alone in the workspace place (the dialog design notes).
     pub ws_filter: Option<String>,
@@ -3952,7 +3952,7 @@ impl App {
         self.pixels && self.rests() && self.in_list && !self.list_keys && self.input.is_empty()
     }
 
-    /// A view that keeps a row lit at its empty line (v0.189): home, and every place that is a list, so Enter acts the
+    /// A view that keeps a row lit at its empty line (v0.190): home, and every place that is a list, so Enter acts the
     /// moment it opens, as Spotlight, KRunner, GNOME Settings and the Start menu do. Not the talk or a preview, nor a
     /// theme's pages, whose Enter takes the row the picture is of with no row lit (v0.172).
     fn rests(&self) -> bool {
@@ -5607,7 +5607,7 @@ impl App {
             self.keep_lit = self.row_ref(&item).map(|r| r.id.clone());
             return self.follow_lit();
         }
-        // a setting of names (a compose key, a caps lock key): its names as a list, the one in use checked (v0.189)
+        // a setting of names (a compose key, a caps lock key): its names as a list, the one in use checked (v0.190)
         if let (Some(row), Some(p)) = (self.row_ref(&item).cloned(), self.prov_of(&item)) {
             if row.step.as_ref().is_some_and(model::Step::names) {
                 return self.open_values(p, row);
@@ -5756,7 +5756,7 @@ impl App {
                     if let Some(v) = self.came_from.pop() {
                         self.go_back(v);
                     }
-                    // a name of a setting's list: set in place on its row, as a tap on the row sets it (v0.189)
+                    // a name of a setting's list: set in place on its row, as a tap on the row sets it (v0.190)
                     if let (Some(id), Some(call)) = (uri.strip_prefix(VALUES), row.tool.clone()) {
                         self.keep_lit = Some(id.to_string());
                         self.set_value(p, id, Held::At(i), call);
@@ -5873,7 +5873,7 @@ impl App {
         self.refresh_folder(p, uri);
     }
 
-    /// A setting's names as a list of their own (v0.189): a name a row, the one in use the family's dot and the others
+    /// A setting's names as a list of their own (v0.190): a name a row, the one in use the family's dot and the others
     /// its ring, as sound's outputs are, each one's call the row's own; a pick comes back to the row, as a resolution
     /// does.
     pub(crate) fn open_values(&mut self, p: usize, row: model::Row) {

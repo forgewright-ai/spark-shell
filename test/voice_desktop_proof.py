@@ -124,7 +124,7 @@ def apart(p, q):
 
 def hue_apart(p, q):
     """How far two colors' hues stand, in degrees: a thin glyph's pixels blend with its band, so its color is darker
-    than the theme's but its hue is the same (v0.189: minimize's yellow measured olive, nearer fill's green)."""
+    than the theme's but its hue is the same (v0.190: minimize's yellow measured olive, nearer fill's green)."""
     hue = [colorsys.rgb_to_hsv(*(v / 255 for v in c))[0] * 360 for c in (p, q)]
     d = abs(hue[0] - hue[1]) % 360
     return min(d, 360 - d)

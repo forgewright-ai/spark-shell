@@ -191,7 +191,7 @@ impl Step {
         self.values.iter().map(|v| crate::scrub::cells(&v.shown)).max().unwrap_or(0)
     }
 
-    /// An amount, drawn as the glyph family's gauge (v0.189): three values or more, between two words that are no
+    /// An amount, drawn as the glyph family's gauge (v0.190): three values or more, between two words that are no
     /// list's (back, next) nor a size's (smaller, bigger), that go to the tool as numbers or are numbers mostly (a
     /// speed, a delay, a brightness, 0.5x to 3x).
     pub fn amount(&self) -> bool {
@@ -201,7 +201,7 @@ impl Step {
         !listed && self.values.len() >= 3 && (self.number || 2 * numbers > self.values.len())
     }
 
-    /// Names to choose among (v0.189): no amount, no size, nothing drawn as itself. Enter opens them as a list.
+    /// Names to choose among (v0.190): no amount, no size, nothing drawn as itself. Enter opens them as a list.
     pub fn names(&self) -> bool {
         let size = (self.words.0.as_str(), self.words.1.as_str()) == ("smaller", "bigger");
         self.values.len() >= 2 && !size && !self.amount() && self.values.iter().all(|v| v.specimen.is_none())

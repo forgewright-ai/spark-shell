@@ -336,12 +336,12 @@ pub(super) fn named(m: &Metrics, name: &str, words: &str) -> Row {
     }
 }
 
-/// The most characters a line of a page holds, wrapped: a common reading measure (v0.189).
+/// The most characters a line of a page holds, wrapped: a common reading measure (v0.190).
 pub(super) const MEASURE: usize = 90;
 
 /// A page's lines as rows: a line in bold a group's name, an empty one air, the rest in the text's own size, wrapped to
 /// the room with the same margin at each side and at most MEASURE characters, its spaces kept (a check's columns, a
-/// license's indent). As many lines as `most`. A full screen cut every line at the list's 640 pixels (v0.189).
+/// license's indent). As many lines as `most`. A full screen cut every line at the list's 640 pixels (v0.190).
 pub(super) fn lines(m: &Metrics, pg: &Page, skip: usize, most: usize, room: f64) -> Vec<Row> {
     let n = (((room - m.px(48.0)) / m.cw).floor().max(8.0) as usize).min(MEASURE);
     let mut out: Vec<Row> = vec![];

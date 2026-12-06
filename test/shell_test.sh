@@ -1104,7 +1104,7 @@ else
     sh "$SH" on --yes >/dev/null
     grep -q '^\[colors-dark\]$' "$foot" && ! grep -q '^\[colors\]$' "$foot" && ok "foot.ini: foot 1.28 gets [colors-dark] alone" || bad "foot 1.28 section" "$(grep -n '^\[' "$foot")"
     grep -q '^client.focused *#0f0f0f #0f0f0f #aaaaaa #0f0f0f #0f0f0f$' "$sway" && grep -q '^client.unfocused *#060606 #060606 #555555 #060606 #060606$' "$sway" && ! grep -q '^client\..*#ff5555' "$sway" && grep -q '^default_border normal 1$' "$sway" && grep -q '^default_floating_border normal 1$' "$sway" && grep -q '^titlebar_border_thickness 1$' "$sway" && grep -q '^title_align left$' "$sway" && ! grep -q '^smart_borders' "$sway" \
-        && ok "sway: the chrome (v0.140, v0.189): a title band and a one-pixel frame in one shade, the surface shade on the focused window (#0f0f0f) with the palette's text, four percent above the ground on the others (#060606) with muted text; no accent on any band; the drop area of a moving window (#47), at a quarter: #ff5555 halved with alpha 80, as sway takes it (#49)" || bad "sway focused" "$(grep -n 'client\|border' "$sway")"
+        && ok "sway: the chrome (v0.140, v0.190): a title band and a one-pixel frame in one shade, the surface shade on the focused window (#0f0f0f) with the palette's text, four percent above the ground on the others (#060606) with muted text; no accent on any band; the drop area of a moving window (#47), at a quarter: #ff5555 halved with alpha 80, as sway takes it (#49)" || bad "sway focused" "$(grep -n 'client\|border' "$sway")"
     grep -qxF 'for_window [shell=".*"] title_format "&#x200E;  %title"' "$sway" && grep -qxF 'for_window [app_id="^(foot|spark-shell-.*)$"] title_format "  terminal   %title"' "$sway" \
         && ok "sway: with no winpad on the machine the titles are plain: no button is drawn that does not click (v0.143)" || bad "band plain" "$(grep -n title_format "$sway")"
     printf '#!/bin/sh\n' > "$HOME/winpad-here"; chmod +x "$HOME/winpad-here"
@@ -1359,7 +1359,7 @@ else
     SWAYSOCK=/nonexistent sh "$SH" on --yes >/dev/null
     grep -q "; seat \* xcursor_theme spark-white $((sz + 1)); seat \* xcursor_theme spark-white $sz; " "$cmds" && [ "$(cat "$seen" 2>&1)" = "$(cat "$pd/spark-white/version")" ] \
         && ok "on: a drawing sway has not loaded reaches it, the pointer one pixel up, then back, its version kept (#48)" || bad "pointer fresh" "sz=$sz $(cat "$cmds" "$seen" 2>&1)"
-    grep -q '^client.focused #0f0f0f #0f0f0f #aaaaaa #0f0f0f #0f0f0f; ' "$cmds" && ok "on: a running sway takes the focused band, its frame and its indicator, one neutral shade on every side, with no reload (#49, v0.150, v0.189)" || bad "live drop area" "$(cut -c1-160 "$cmds")"
+    grep -q '^client.focused #0f0f0f #0f0f0f #aaaaaa #0f0f0f #0f0f0f; ' "$cmds" && ok "on: a running sway takes the focused band, its frame and its indicator, one neutral shade on every side, with no reload (#49, v0.150, v0.190)" || bad "live drop area" "$(cut -c1-160 "$cmds")"
     grep -q '; gaps inner all set 8; gaps outer all set 8; \[tiling\] border normal 1$' "$cmds" && ok "on: a running sway takes the gaps of 8 and the title band on the open workspaces at once, with no reload (#265)" || bad "live gaps" "$(cut -c1-400 "$cmds")"
     : > "$cmds"; SWAYSOCK=/nonexistent sh "$SH" on --yes >/dev/null
     grep -q "; seat \* xcursor_theme spark-white $sz; " "$cmds" && ! grep -q "xcursor_theme spark-white $((sz + 1))" "$cmds" && ok "on: a drawing sway loaded goes once, the size alone after" || bad "pointer fresh again" "$(cat "$cmds")"
@@ -1556,7 +1556,7 @@ if [ "$(uname -s)" != Darwin ]; then
     [ ! -e "$REPO/gallery/wallpapers" ] && ok "wallpapers/: no picture ships with the repo; the ground is the default" || bad "wallpapers dir" "$(ls "$REPO/gallery/wallpapers")"
     sh "$SH" theme wallpaper none >/dev/null
     grep -q '^output \* bg #000000 solid_color$' "$sway" && grep -q '^gaps inner 8$' "$sway" && grep -q '^gaps outer 8$' "$sway" && grep -q '^alpha=0.95$' "$foot" && grep -q '^default_border normal 1$' "$sway" && grep -q '^client.focused *#0f0f0f #0f0f0f #aaaaaa #0f0f0f #0f0f0f$' "$sway" \
-        && ok "wallpaper none: the ground (#35), the windows apart and as transparent as ALPHA says, their band and frame in one neutral shade (v0.189)" || bad "wallpaper none render" "$(grep -n 'bg\|gaps\|border' "$sway"; grep -n alpha "$foot")"
+        && ok "wallpaper none: the ground (#35), the windows apart and as transparent as ALPHA says, their band and frame in one neutral shade (v0.190)" || bad "wallpaper none render" "$(grep -n 'bg\|gaps\|border' "$sway"; grep -n alpha "$foot")"
     out=$(sh "$SH" theme wallpaper)
     printf '%s\n' "$out" | grep -q '^wallpaper default -- the background' && ok "theme wallpaper (bare): none is said as the background" || bad "wallpaper bare" "$out"
     sh "$SH" theme wallpaper default >/dev/null
@@ -3481,7 +3481,7 @@ for _lt in "$REPO"/gallery/theme/*.env; do
         if [ $# = 2 ] && [ "$(reads "$1" "$2")" -ge 450 ]; then _seen=$((_seen + 1)); else _low="$_low $_lt:$_lk:$*"; fi
     done
 done
-[ -z "$_low" ] && [ "$_seen" -ge 32 ] && ok "the contrast lift: in each of the $((_seen / 2)) palettes the title of the band with the focus and of an urgent band read at 4.5 to 1 (v0.148.2, v0.189)" || bad "contrast lift" "$_seen read;$_low"
+[ -z "$_low" ] && [ "$_seen" -ge 32 ] && ok "the contrast lift: in each of the $((_seen / 2)) palettes the title of the band with the focus and of an urgent band read at 4.5 to 1 (v0.148.2, v0.190)" || bad "contrast lift" "$_seen read;$_low"
 L theme dracula >/dev/null 2>&1 || :
 [ "$(SPARK_BAR=1 L bar status --once 2>/dev/null | jq -r '.[0].ink')" = 282a36 ] && ok "the contrast lift: where the ground already reads on the accent it stays the plate's ink (dracula)" || bad "contrast lift, no change" "$(SPARK_BAR=1 L bar status --once 2>&1 | head -c 300)"
 L theme everforest-light >/dev/null 2>&1 || :
@@ -7878,14 +7878,14 @@ mv "$HOME/ls.tree.keep" "$HOME/ls.tree"
     && printf '%s' "$_n" | jq -e '.rows[] | select(.tool.arguments.name == "41") | (.line | test("workspace notes")) and (.more[0].value == "notes")' >/dev/null \
     && [ "$(printf '%s' "$_m" | jq -c '[.rows[] | select(.text | startswith("-"))] | length')" = 0 ] && [ "$(printf '%s' "$_m" | jq -c '[.rows[] | select(.sign == "check")] | length')" = 0 ] && [ "$_u" = null ] \
     && ok "provide window: a workspace with no number reads by its name, after the numbered ones; the move list holds no -1, and a move from it has no undo to refuse" || bad "workspace named" "$_n | $_m | undo=$_u"
-# two screens of one model: a number tells them apart, as macOS numbers them (v0.162.1, v0.189)
+# two screens of one model: a number tells them apart, as macOS numbers them (v0.162.1, v0.190)
 cp "$HOME/ls.tree" "$HOME/ls.tree.keep"
 echo '[{"name":"DP-1","model":"U2723QE"},{"name":"DP-2","model":"U2723QE"}]' > "$HOME/ls.outputs"
 printf '{"type":"root","nodes":[{"type":"output","name":"DP-1","nodes":[{"type":"workspace","id":60,"name":"1","num":1,"nodes":[{"id":61,"type":"con","pid":7,"app_id":"foot","name":"a","nodes":[]}],"floating_nodes":[]}]},{"type":"output","name":"DP-2","nodes":[{"type":"workspace","id":70,"name":"2","num":2,"nodes":[{"id":71,"type":"con","pid":8,"app_id":"foot","name":"b","focused":true,"nodes":[]}],"floating_nodes":[]}]}]}\n' > "$HOME/ls.tree"
 mcp window "$(rq 51 resources/read '{"uri":"spark-shell://window/rows"}')"
 _g=$(ans 51 | jq -r '.result.contents[0].text' | jq -r '[.rows[] | select(.tool.name == "window_focus") | .group] | join("/")')
 mv "$HOME/ls.tree.keep" "$HOME/ls.tree"
-[ "$_g" = "workspace 1 $_d U2723QE (1)/workspace 2 $_d current $_d U2723QE (2)" ] && ok "provide window: two screens of one model are numbered (v0.162.1, v0.189)" || bad "workspace same model" "$_g"
+[ "$_g" = "workspace 1 $_d U2723QE (1)/workspace 2 $_d current $_d U2723QE (2)" ] && ok "provide window: two screens of one model are numbered (v0.162.1, v0.190)" || bad "workspace same model" "$_g"
 # no sway: the window section says so, and a layout says tmux
 unset SWAYSOCK; mkdir -p "$H/nosway"; printf '#!/bin/sh\nexit 1\n' > "$H/nosway/swaymsg"; chmod +x "$H/nosway/swaymsg"; PATH=$H/nosway:$_lp   # as swaymsg does with no socket
 mcp window "$(rq 1 resources/read '{"uri":"spark-shell://window/rows"}')"

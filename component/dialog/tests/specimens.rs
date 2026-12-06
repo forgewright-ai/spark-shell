@@ -219,7 +219,7 @@ fn a_narrow_window_wraps_the_specimens_and_cuts_none() {
 }
 
 /// An amount is the family's gauge from the page's column, its value after it, as every row's first word stands on
-/// the column; a tap anywhere on a gauge sets one of its stops (v0.189: numbers of one unit side by side before).
+/// the column; a tap anywhere on a gauge sets one of its stops (v0.190: numbers of one unit side by side before).
 #[test]
 fn an_amount_is_a_gauge_from_the_column_and_every_stop_a_tap() {
     let mut a = App::new(Config::default(), &[]);

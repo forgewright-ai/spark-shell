@@ -2022,7 +2022,7 @@ fn main() {
                             .filter(|p| !p.moved && matches!(p.target, Some(scene::Target::Option(..))) && (at_px.0 - p.x0).abs() > (at_px.1 - p.y0).abs())
                         {
                             // a press on a setting's options moved along them more than up or down slides: the option
-                            // under the pointer, a gauge's stop or a word, as a slider follows a finger (v0.189)
+                            // under the pointer, a gauge's stop or a word, as a slider follows a finger (v0.190)
                             if let (Some(scene::Target::Option(n, _)), Some(scene::Target::Option(on, k))) =
                                 (p.target.clone(), shown.as_ref().and_then(|sc| sc.hit(at_px.0, p.y0)).cloned())
                             {
