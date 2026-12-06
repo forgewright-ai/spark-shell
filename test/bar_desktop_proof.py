@@ -23,7 +23,7 @@ thing takes, what is drawn while a number flows or before the shell answers, how
 unit tests', which hand the clock in (component/bar/src/bar.rs). The five gates of the bar's review, each check
 named by its gate:
 
-1 identity       the menu is three bars in the text's color across 24 px, level with the plate's box; the
+1 identity       the menu is three bars in the text's color in a 16 px square, the status's icons' size; the
                  workspaces are ten places here (BAR_WORKSPACES=10; five by default, and spark-shell bar workspaces
                  sets the count) of three cells in the glyph family's pair, stone, star and banner,
                  star's one unbroken line; the plate, in its place, says where you are in two digits; a gauge
@@ -1368,17 +1368,26 @@ class Desk:
         return self.told(self.at_rest, "the bar at rest: the whole line, out at 40 and the mic at 50, workspace 1 shown, no key and no pointer on it", seconds)
 
 
+def menu_bars():
+    """The menu's three bars, from its room's left and the bar's top: an icon's square (four ninths of the bar, 16 px)
+    in the middle of the room, the bars an eighth of it thick and in from its sides, a sixteenth in from its top and
+    bottom, the middle one centered: 12 by 2 at 11, 17 and 23. -> (left, width, first rows, thickness)"""
+    side = round(BAR * 4 / 9)
+    sx, sy = (MARK - side) // 2, (BAR - side) // 2
+    bar, edge = max(1, round(side / 8)), round(side / 16)
+    return sx + bar, side - 2 * bar, (sy + edge, sy + (side - bar) // 2, sy + side - edge - bar), bar
+
+
 def menu_reads(d, x, top, ground, ink):
-    """How the screen reads at the menu (its left, the bar's top), a row at a time down the plate's box: three bars of
-    the bar's ninth in the text's color across its width, the top one on the box's top row, the last on its last, the
-    middle one centered, and the ground between them. Whether it is so, and the colors of each row."""
+    """How the screen reads at the menu (its left, the bar's top), a row at a time down the plate's box: its three bars
+    in the text's color (menu_bars) and the ground all round them. Whether it is so, and the colors of each row."""
     inset = BAR // 9
     h = BAR - 2 * inset
     img = d.grab(x, top + inset, MARK, h)
-    bars = {y for b in (0, (h - inset) // 2, h - inset) for y in range(b, b + inset)}
-    rows = [img.part(0, y, MARK, 1).colors() for y in range(h)]
-    good = all(all(far(c, ink if y in bars else ground) <= 12 for c in row) for y, row in enumerate(rows))
-    return good, [sorted(r)[:2] for r in rows]
+    left, width, firsts, bar = menu_bars()
+    rows = {y - inset for b in firsts for y in range(b, b + bar)}
+    good = all(far(img.px(c, y), ink if y in rows and left <= c < left + width else ground) <= 12 for y in range(h) for c in range(MARK))
+    return good, [sorted(img.part(0, y, MARK, 1).colors())[:2] for y in range(h)]
 
 
 def menu_seen(d, x, top, there=True, ground=None, ink=None):
@@ -1574,8 +1583,8 @@ def identity(d):
     menu, gauge, one = s.find("menu"), s.find("out.gauge"), s.find("workspace:1")
     good, rows = menu_seen(d, menu.x, 0)
     ok(menu.w == MARK and menu.name == "home" and good,
-       "the menu, named home, is three bars in the text's color (#%s) across its %d px, %d rows each: the top one on the plate's box's top row, the last on its last, the middle one centered, the ground between"
-       % (d.pal["FG"], MARK, BAR // 9), rows)
+       "the menu, named home, is three bars in the text's color (#%s), %d by %d in a %d px square in the middle of its %d px, the status's icons' size, the ground all round them"
+       % (d.pal["FG"], menu_bars()[1], menu_bars()[3], round(BAR * 4 / 9), MARK), rows)
     d.shot("identity-menu")
     spaces = s.spaces()
     ok([t.id for t in spaces] == ["workspace:%d" % n for n in range(1, 11)] and [t.w for t in spaces] == [3 * cell] * 10
@@ -2369,9 +2378,8 @@ def accessibility(d):
     tones_at_rest(d, s)
     rest_strip = d.strip()
     plate_run = (plate.x, plate.w, tones["accent"])
-    menu_run = (mark.x, mark.w, tones["text"])   # the menu's top bar and its bottom one stand on the box's first and last rows
-    ok(rest_strip.runs(inset, ground) == [menu_run, plate_run] and rest_strip.runs(high - inset - 1, ground) == [menu_run, plate_run],
-       "at rest nothing is lit: on the first and the last row of the plate's box the menu's outer bars and the plate alone stand", (rest_strip.runs(inset, ground), rest_strip.runs(high - inset - 1, ground)))
+    ok(rest_strip.runs(inset, ground) == [plate_run] and rest_strip.runs(high - inset - 1, ground) == [plate_run],
+       "at rest nothing is lit: on the first and the last row of the plate's box the plate alone stands", (rest_strip.runs(inset, ground), rest_strip.runs(high - inset - 1, ground)))
     # under the pointer
     lit = rgb(d.line()[0].get("lit", "000000"))
     signs = [t for t in s.targets() if t.id.endswith(".name")]
@@ -2385,7 +2393,7 @@ def accessibility(d):
         def chip(t=t, own=own, pad=pad):
             strip = d.strip()
             box, inked = chip_reads(d, strip, t, lit, own)
-            alone = sorted(strip.runs(inset, ground)) == sorted([menu_run, plate_run, (t.x - pad, t.w + 2 * pad, lit)])
+            alone = sorted(strip.runs(inset, ground)) == sorted([plate_run, (t.x - pad, t.w + 2 * pad, lit)])
             if t.id == "out.gauge":   # its cells keep their tones on the chip: the full ones the text's, the light ones dim
                 full_, dim = strip.part(t.x, inset, 2 * cell, high - 2 * inset).reach(lit, tones["text"]), strip.part(t.x + 2 * cell, inset, 3 * cell, high - 2 * inset).reach(lit, tones["dim"])
                 inked = full_[0] and full_[1] >= 0.5 and dim[0] and dim[1] >= 0.5
@@ -2404,7 +2412,7 @@ def accessibility(d):
     d.shot("accessibility-chip")
     d.over(plate)
     left = s.parts()[0].x   # the menu and the run: the status has the time, which changes by itself
-    good, saw = seen(lambda: (lambda strip: (strip.part(0, 0, left, high).data == rest_strip.part(0, 0, left, high).data and strip.runs(inset, ground) == [menu_run, plate_run], strip.runs(inset, ground)))(d.strip()))
+    good, saw = seen(lambda: (lambda strip: (strip.part(0, 0, left, high).data == rest_strip.part(0, 0, left, high).data and strip.runs(inset, ground) == [plate_run], strip.runs(inset, ground)))(d.strip()))
     ok(good, "the plate does not change under the pointer: the menu and the run are the pixels they are at rest, and nothing is lit", saw)
     d.over(mark)
     good, saw = seen(lambda: (lambda strip: (strip.box(mark.x - 1, 2 * inset + 1, lit) == (mark.x - half, inset, mark.w + 2 * half, high - 2 * inset), strip.box(mark.x - 1, 2 * inset + 1, lit)))(d.strip()))

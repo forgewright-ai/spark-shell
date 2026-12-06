@@ -264,10 +264,11 @@ fn the_frame_is_one_shape_at_the_top_and_the_bottom_in_both_views() {
     );
     assert_eq!(positions[5] - positions[4], 3, "two rows of air before settings: {:?}", positions);
     assert!(
-        positions[5..].windows(2).all(|ys| ys[1] - ys[0] == 2),
-        "settings, system, help and power are one group, power its last: {:?}",
+        positions[5..7].windows(2).all(|ys| ys[1] - ys[0] == 2) && positions[7..].windows(2).all(|ys| ys[1] - ys[0] == 2),
+        "settings and system are one group, help and power another, power its last: {:?}",
         positions
     );
+    assert_eq!(positions[7] - positions[6], 3, "two rows of air before help: {:?}", positions);
     assert_eq!(buffer[(spark_dialog::ui::PURPOSE_X, positions[0])].fg, palette.muted, "a purpose is muted");
 
     app.set_draft("unfinished request");

@@ -708,7 +708,7 @@ fn a_places_second_column_is_its_state_from_what_the_dialog_already_holds() {
 }
 
 #[test]
-fn the_home_is_nine_lowercase_places_in_two_groups_that_breathe_when_the_window_has_the_rows() {
+fn the_home_is_nine_lowercase_places_in_three_groups_that_breathe_when_the_window_has_the_rows() {
     let mut app = home();
     let shape = |app: &App| -> Vec<String> {
         app.items()
@@ -739,6 +739,7 @@ fn the_home_is_nine_lowercase_places_in_two_groups_that_breathe_when_the_window_
             "-",
             "system",
             "-",
+            "-",
             "help",
             "-",
             "power"
@@ -748,7 +749,19 @@ fn the_home_is_nine_lowercase_places_in_two_groups_that_breathe_when_the_window_
     app.size = (36, 20);
     assert_eq!(
         shape(&app),
-        ["apps", "files", "workspaces", "notes", "calendar", "-", "settings", "system", "help", "power"]
+        [
+            "apps",
+            "files",
+            "workspaces",
+            "notes",
+            "calendar",
+            "-",
+            "settings",
+            "system",
+            "-",
+            "help",
+            "power"
+        ]
     );
     assert!(
         DESTS.iter().all(|d| d.name == d.name.to_lowercase()),

@@ -1041,7 +1041,7 @@ enum To {
 /// What a target shows.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum What {
-    /// Home's menu: three bars in its box, as tall as a workspace's plate; `minimized` when home waits on it.
+    /// Home's menu: three bars in an icon's square; `minimized` when home waits on it.
     Menu { rect: Rect, minimized: bool },
     /// A workspace's place: three cells of the pair's full glyph where a workspace exists, of its light one
     /// where none does.
@@ -1273,8 +1273,9 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
         name: MENU.into(),
         instance: String::new(),
     };
-    // home's menu: as tall as the plate's box, its top bar on the box's top row and its bottom bar on the last
-    let menu = Rect::new(cell, m.inset(), m.mark, h - 2 * m.inset());
+    // home's menu: an icon's square, the size of the status's icons, in the middle of the mark's room
+    let side = m.icon();
+    let menu = Rect::new(cell + (m.mark - side) / 2, (h - side) / 2, side, side);
     lay.targets.push(Target::new(
         "menu".into(),
         Rect::new(cell, 0, m.mark, h),
@@ -1918,11 +1919,13 @@ impl Layout {
         let slot = |i: i32| Rect::new(t.rect.x + i * cell, 0, cell, h);
         match &t.what {
             What::Menu { rect, minimized } => {
-                // three bars as thick as the plate's inset, 4 px of 36: the top and bottom ones on the box's edges
-                let (r, bar) = (*rect, self.inset.max(1));
-                for y in [r.y, r.y + (r.h - bar) / 2, r.y + r.h - bar] {
+                // three bars as the dialog's menu drawing: an eighth of the square thick and in from its sides, a
+                // sixteenth in from its top and bottom, 12 by 2 at y 1, 7 and 13 of 16
+                let r = *rect;
+                let (bar, edge) = (((r.w as f64 / 8.0).round() as i32).max(1), (r.h as f64 / 16.0).round() as i32);
+                for y in [r.y + edge, r.y + (r.h - bar) / 2, r.y + r.h - edge - bar] {
                     out.push(Draw::Fill {
-                        rect: Rect::new(r.x, y, r.w, bar),
+                        rect: Rect::new(r.x + bar, y, r.w - 2 * bar, bar),
                         tone,
                     });
                 }
@@ -2560,11 +2563,11 @@ mod tests {
             (menu.id.as_str(), menu.rect, menu.kind, menu.name.as_str()),
             ("menu", Rect::new(10, 0, 24, 36), Kind::Menu, "home")
         );
-        // as tall as the plate's box: 4 to 32
+        // an icon's square, 16 px, in the middle of the mark's room: 14 to 30 across, 10 to 26 down
         assert_eq!(
             menu.what,
             What::Menu {
-                rect: Rect::new(10, 4, 24, 28),
+                rect: Rect::new(14, 10, 16, 16),
                 minimized: false
             }
         );
@@ -2582,18 +2585,18 @@ mod tests {
         let bars = |l: &Layout, hover: Option<usize>| {
             let f = l.frame(&View { hover, ..view(&levels) });
             f.into_iter()
-                .filter(|d| matches!(d, Draw::Badge { .. }) || matches!(d, Draw::Fill { rect, .. } if rect.x == 10))
+                .filter(|d| matches!(d, Draw::Badge { .. }) || matches!(d, Draw::Fill { rect, .. } if rect.x == 16))
                 .collect::<Vec<_>>()
         };
-        let three = [4, 16, 28].map(|y| fill(Rect::new(10, y, 24, 4), Tone::Text));
+        let three = [11, 17, 23].map(|y| fill(Rect::new(16, y, 12, 2), Tone::Text));
         assert_eq!(bars(&l, None), three.to_vec(), "open: three bars, no count");
         l.targets[0].what = What::Menu {
-            rect: Rect::new(10, 4, 24, 28),
+            rect: Rect::new(14, 10, 16, 16),
             minimized: true,
         };
         let mut minimized = three.to_vec();
         minimized.push(Draw::Badge {
-            rect: Rect::new(10, 4, 24, 28),
+            rect: Rect::new(14, 10, 16, 16),
             chip: false,
         });
         assert_eq!(bars(&l, None), minimized, "the count after the bars, over them");
@@ -2602,7 +2605,7 @@ mod tests {
         assert_eq!(
             on_chip.last(),
             Some(&Draw::Badge {
-                rect: Rect::new(10, 4, 24, 28),
+                rect: Rect::new(14, 10, 16, 16),
                 chip: true
             })
         );
@@ -3341,13 +3344,13 @@ mod tests {
         assert_eq!((Metrics::for_text(12.0, 7.2), M8.inset()), (M8, 3));
         let l = sized(&M8, 1000, &five(), Some("resize"));
         assert_eq!((l.height, l.targets.iter().all(|t| (t.rect.y, t.rect.h) == (0, 27))), (27, true));
-        // a cell, the mark in the bar's middle, a cell
+        // a cell, the mark in the bar's middle, a cell; the menu an icon's square of 12 in the middle of it
         assert_eq!(
             (l.targets[0].rect, l.targets[0].what.clone()),
             (
                 Rect::new(8, 0, 18, 27),
                 What::Menu {
-                    rect: Rect::new(8, 3, 18, 21),
+                    rect: Rect::new(11, 7, 12, 12),
                     minimized: false
                 }
             )
@@ -3585,9 +3588,9 @@ mod tests {
             f[f.len() - 4..],
             [
                 fill(Rect::new(5, 4, 34, 28), Lit),
-                fill(Rect::new(10, 4, 24, 4), Text),
-                fill(Rect::new(10, 16, 24, 4), Text),
-                fill(Rect::new(10, 28, 24, 4), Text),
+                fill(Rect::new(16, 11, 12, 2), Text),
+                fill(Rect::new(16, 17, 12, 2), Text),
+                fill(Rect::new(16, 23, 12, 2), Text),
             ]
         );
         // a sign keeps its tone on its chip whatever it is: red for what is wrong, the attention color for what asks;
