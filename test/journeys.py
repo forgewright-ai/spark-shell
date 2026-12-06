@@ -65,7 +65,7 @@ def live(d):
     for _ in range(2):
         d.sway("exec foot --app-id desk-window")
     d.until(lambda: sum(w.get("app_id") == "desk-window" for w in d.windows()) == 2, "two windows")
-    for verb in (("bar", "text", "20"), ("bar", "text", "12"), ("theme", "gruvbox-dark"), ("theme", "nord"),
+    for verb in (("bar", "size", "20"), ("bar", "size", "12"), ("theme", "gruvbox-dark"), ("theme", "nord"),
                  ("bar", "bottom"), ("bar", "top")):
         d.shell(*verb)
         d.ground()
@@ -148,7 +148,7 @@ def matrix(d):
     if not all(rect["x"] <= w["rect"]["x"] < rect["x"] + rect["width"] for w in here):
         raise NotRun("the windows did not open on the narrow screen")
     for size in ("12", "14", "16", "20", "24"):
-        d.shell("bar", "text", size)
+        d.shell("bar", "size", size)
         d.ground()
         ids, areas = {w["id"] for w in d.windows()}, d.quiet()["areas"]
         d.sway("[con_id=%d] focus" % here[0]["id"])

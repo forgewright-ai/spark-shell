@@ -1,5 +1,27 @@
 # Changelog
 
+## v0.193
+
+- Each setting has one page. Theme keeps the look: wallpaper,
+  screensaver, fonts and icons, interface, colors and your themes.
+  Display keeps the screens, brightness, idle and lock. Bar keeps the
+  bar and the pad. Home is a new page for home's apps, search and the
+  composer.
+- The screensaver moved from display to theme, on its own page, with
+  the clock over the art beside it.
+- Bar: size, workspaces, text labels, system tray and motion under one
+  heading, then the modules. The pad's place, width, height, view and
+  band are rows of its own group.
+- Home: app icons, app spacing, search by meaning, attach, file types,
+  model and talk. A change shows in an open dialog at once. Where spark
+  is missing, its rows are muted and a line says why.
+- Talk is a row of home now, not of Settings, and its page is named
+  talk. Settings has no wallpaper entry; theme's page holds it.
+- New verbs: spark-shell theme saver, bar size, bar labels, bar motion
+  and home. The old ones (theme glyphs, theme icons, theme spacing, bar
+  text, desktop display saver) still work for one update and name the
+  new verb. Config keys are unchanged.
+
 ## v0.192
 
 - The bar has a grip, the pad's thin line, before every group. Drag it

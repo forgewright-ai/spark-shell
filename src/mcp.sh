@@ -743,6 +743,7 @@ provide_quick() {   # provide_quick SECTION TOOL VALUE -> 0 when the rows always
             wifi_is_ref "$3" || return 1
             wifi_profile_selected "$3" | jq -e --arg tool "$2" '.mutable and .kind != "interface" and ($tool == "wifi_connect" or .kind != "access-point") and ($tool != "wifi_disconnect" or .connected)' >/dev/null
             return ;;
+        home:home_types) return 0 ;;   # typed in its own row: home_types_step checks it
     esac
     [ "$1" = theme ] || return 1
     case $2 in

@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # Screens: each by its make, model and serial (its place on any port), in screens.conf
 # sets: SCREENS_CONF SCREEN_CALLED_JQ SCREEN_ARRANGE_JQ SCREEN_ID_CHARS SCREEN_MAIN_MARK SCREEN_PAGE_JQ
-# reads: BAR_DEV BAR_SYS STATE_DIR CONFIG_DIR OS PANEL_SEP SAVER_NAMES SAVER_OWN TAB THUMB_DIR TMP US
+# reads: BAR_DEV BAR_SYS STATE_DIR CONFIG_DIR OS PANEL_SEP TAB THUMB_DIR TMP US
 SCREENS_CONF=$CONFIG_DIR/screens.conf
 # a monitor says its own make, model and serial: a quote, a $( ) or a ; in one would be read by the compositor's config and
 # by the sh it starts. An id with any other character is never written and never sent: the screen goes by its port
@@ -92,7 +92,7 @@ display_state() {   # -> "2 screens", "1 screen", nothing with no desktop
     _dsn=$(screens_json | jq -r 'if type == "array" then length else 0 end' 2>/dev/null) || _dsn=0
     case ${_dsn:-0} in 0|'') ;; 1) tl '1 screen'; echo ;; *) tl '%s screens' "$_dsn"; echo ;; esac
 }
-provide_display_rows() {   # -> the display section as the dialog shows it: the map and a row a screen, the brightness, then idle and lock
+provide_display_rows() {   # -> the display section as the dialog shows it: the map and a row a screen, the brightness, then idle and lock (the screensaver theme's since v0.193)
     ROWS_READ=$TMP/once; read_once_end
     if wm_session; then screens_json; fi > "$TMP/display.screens" 2>/dev/null || :
     jq -e 'type == "array"' "$TMP/display.screens" >/dev/null 2>&1 || echo '[]' > "$TMP/display.screens"
@@ -101,10 +101,8 @@ provide_display_rows() {   # -> the display section as the dialog shows it: the 
     [ -n "$_pdl" ] || _pdl='{}'
     _pdm=$(screen_mirrors_json)
     _pdt='[]'; ! wm_session || _pdt=$(touch_json) || _pdt='[]'
-    _pds=$SAVER_OWN; ! saver_can || _pds="$SAVER_OWN $SAVER_NAMES"   # the savers that run here, and the one in use
-    case " $_pds " in *" ${DISPLAY_SAVER:-clock} "*) ;; *) _pds="$_pds $DISPLAY_SAVER" ;; esac
     jq -cn --slurpfile T "$(lang_json)" --slurpfile screens "$TMP/display.screens" --rawfile pictures "$TMP/display.pictures" --arg main "$(screen_main || :)" --arg sep "$PANEL_SEP" \
-        --argjson trial "$(trial_controls)" --argjson light "$_pdl" --argjson mirror "$_pdm" --argjson touch "$_pdt" --arg idle "${DISPLAY_IDLE:-10}" --arg lock "${DISPLAY_LOCK:-15}" --arg saver "${DISPLAY_SAVER:-clock}" --arg savers "$_pds" "$SCREEN_PAGE_JQ"'
+        --argjson trial "$(trial_controls)" --argjson light "$_pdl" --argjson mirror "$_pdm" --argjson touch "$_pdt" --arg idle "${DISPLAY_IDLE:-10}" --arg lock "${DISPLAY_LOCK:-15}" "$SCREEN_PAGE_JQ"'
         def minutes($id; $text; $now; $tool): ($now | tonumber) as $n
             | (([5, 10, 15, 30, 60] + [$n | select(. > 0)] | unique) + [0]) as $v
             | {id: ("display:" + $id), text: $text, group: "idle and lock",
@@ -131,8 +129,6 @@ provide_display_rows() {   # -> the display section as the dialog shows it: the 
                    else {step: step([{shown: (if .auto == "*" then "all screens" else "automatic" end), sent: "auto"}] + [$on[] | .name as $p | {shown: (own as $d | called | if utf8bytelength <= 12 then . elif $d != "" and ($d | utf8bytelength) <= 12 and ([outs[] | select(own == $d)] | length) == 1 then $d else $p[0:12] end), sent: $p}];
                                     .screen; "display_touch"; {device: .id}; "screen"; ["back", "next"])} end) | row]
             + [minutes("idle"; "idle screen"; $idle; "display_idle"),
-               ({id: "display:saver", text: "screensaver", group: "idle and lock",
-                 step: step([$savers | split(" ")[] | {shown: ., sent: .}]; $saver; "display_saver"; {}; "name"; ["back", "next"])} | row),
                minutes("lock"; "lock"; $lock; "display_lock")])}
         | .short = [.rows[].id]' && _pdr=0 || _pdr=$?
     read_once_end; ROWS_READ=''

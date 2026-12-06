@@ -3890,36 +3890,41 @@ if [ -n "$py3" ]; then   # a bare container has no python3 (debian, arch, void):
     chmod +x "$H/nopy/python3" "$H/pyl/python3" "$H/clk/python3" "$H/clk/sleep" "$H/clk/stty"
     out=$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" desktop display 2>&1 | sed -n 1p)
     [ "$out" = "idle screen after 10 minutes $dot lock after 15 minutes" ] && ok "desktop display: with no saver chosen the line reads as it always did" || bad "display default line" "$out"
-    out=$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" desktop display saver 2>&1)
-    [ "$out" = "$(printf '\342\234\223 clock\n  art\n  spark\n  starfield\n  drift')" ] && ok "desktop display saver: the savers listed, the one in use ticked, as the keyboard lists its layouts" || bad "saver list" "$out"
-    rc=0; out=$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" desktop display saver spark 2>&1) || rc=$?
+    out=$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" theme saver 2>&1)
+    [ "$out" = "$(printf '\342\234\223 clock\n  art\n  spark\n  starfield\n  drift')" ] && ok "theme saver: the savers listed, the one in use ticked, as the keyboard lists its layouts" || bad "saver list" "$out"
+    rc=0; out=$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" theme saver spark 2>&1) || rc=$?
     [ "$rc" = 0 ] && [ "$out" = 'idle screen shows the spark screensaver' ] && grep -qx 'DISPLAY_SAVER=spark' "$HOME/.config/spark-shell/config" \
-        && ok "desktop display saver spark: said in one line, kept in the config" || bad "saver set" "rc=$rc $out"
+        && ok "theme saver spark: said in one line, kept in the config" || bad "saver set" "rc=$rc $out"
     out=$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" desktop display 2>&1 | sed -n 1p)
     [ "$out" = "idle screen after 10 minutes $dot spark screensaver $dot lock after 15 minutes" ] && ok "desktop display: a chosen saver is named between the idle and the lock" || bad "display with saver" "$out"
-    [ "$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" desktop display saver 2>&1 | sed -n 3p)" = "$(printf '\342\234\223 spark')" ] && ok "desktop display saver: the tick moves to the one chosen" || bad "saver tick" "$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" desktop display saver 2>&1)"
-    rc=0; out=$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" desktop display saver nope 2>&1) || rc=$?
-    [ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: display saver takes clock, art, spark, starfield or drift' ] && grep -qx 'DISPLAY_SAVER=spark' "$HOME/.config/spark-shell/config" \
-        && ok "desktop display saver: a wrong name refused in one line, the config left as it was" || bad "saver word" "rc=$rc $out"
-    rc=0; out=$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" desktop display saver 'spark drift' 2>&1) || rc=$?
-    [ "$rc" = 1 ] && grep -qx 'DISPLAY_SAVER=spark' "$HOME/.config/spark-shell/config" && ok "desktop display saver: two names in one word are no name" || bad "saver two words" "rc=$rc $out"
-    rc=0; out=$(PATH="$H/nopy:$H/lx:$PATH" sh "$SH" desktop display saver starfield 2>&1) || rc=$?
-    [ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: display saver starfield needs python3, which cannot run it here' ] && grep -qx 'DISPLAY_SAVER=spark' "$HOME/.config/spark-shell/config" \
-        && ok "desktop display saver: without a python3 that runs it, a saver is refused, the config left" || bad "saver no python" "rc=$rc $out"
-    rc=0; out=$(PATH="$H/nopy:$H/lx:$PATH" sh "$SH" desktop display saver clock 2>&1) || rc=$?
-    [ "$rc" = 0 ] && [ "$out" = 'idle screen shows the clock alone' ] && grep -qx 'DISPLAY_SAVER=clock' "$HOME/.config/spark-shell/config" && ok "desktop display saver clock: always possible, python3 or not" || bad "saver clock" "rc=$rc $out"
-    # the dialog's rows: one row for the saver in use, the others in a full list, none where no saver can run
-    rows=$(SWAYSOCK=$H/sock PATH="$H/svx:$H/lx:$PATH" sh "$SH" bar panel display --list 2>&1)
-    printf '%s\n' "$rows" | grep -q "saver clock${tb}display show\$" && printf '%s\n' "$rows" | grep -q "idle screen after 10 minutes${tb}display show\$" && printf '%s\n' "$rows" | grep -q "lock after 15 minutes${tb}display show\$" \
-        && ok "the dialog's display section: the saver in use ticked beside the idle and lock rows, which read as they did" || bad "saver rows" "$rows"
-    rows=$(SWAYSOCK=$H/sock PATH="$H/svx:$H/lx:$PATH" sh "$SH" bar panel display --list full 2>&1)
-    [ "$(printf '%s\n' "$rows" | grep -c "${tb}display saver ")" = 4 ] && printf '%s\n' "$rows" | grep -q "saver spark${tb}display saver spark\$" && ! printf '%s\n' "$rows" | grep -q "saver clock${tb}display saver clock" \
-        && ok "the dialog's display section, full: the four other choices one Enter away, never the one in use" || bad "saver rows full" "$rows"
-    rows=$(SWAYSOCK=$H/sock PATH="$H/nopy:$H/lx:$PATH" sh "$SH" bar panel display --list full 2>&1)
-    ! printf '%s\n' "$rows" | grep -q 'saver' && ok "the dialog's display section: no saver rows where python3 cannot run one" || bad "saver rows no python" "$rows"
-    rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/svx:$H/lx:$PATH" sh "$SH" bar panel display saver starfield 2>&1) || rc=$?
-    [ "$rc" = 0 ] && [ "$out" = 'idle screen shows the starfield screensaver' ] && grep -qx 'DISPLAY_SAVER=starfield' "$HOME/.config/spark-shell/config" && ok "the dialog: display saver starfield sets it, and says so" || bad "saver from dialog" "rc=$rc $out"
-    rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/svx:$H/lx:$PATH" sh "$SH" bar panel display saver fire 2>&1) || rc=$?
+    [ "$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" theme saver 2>&1 | sed -n 3p)" = "$(printf '\342\234\223 spark')" ] && ok "theme saver: the tick moves to the one chosen" || bad "saver tick" "$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" theme saver 2>&1)"
+    rc=0; out=$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" theme saver nope 2>&1) || rc=$?
+    [ "$rc" = 1 ] && [ "$out" = 'spark-shell theme: saver takes clock, art, spark, starfield or drift' ] && grep -qx 'DISPLAY_SAVER=spark' "$HOME/.config/spark-shell/config" \
+        && ok "theme saver: a wrong name refused in one line, the config left as it was" || bad "saver word" "rc=$rc $out"
+    rc=0; out=$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" theme saver 'spark drift' 2>&1) || rc=$?
+    [ "$rc" = 1 ] && grep -qx 'DISPLAY_SAVER=spark' "$HOME/.config/spark-shell/config" && ok "theme saver: two names in one word are no name" || bad "saver two words" "rc=$rc $out"
+    rc=0; out=$(PATH="$H/nopy:$H/lx:$PATH" sh "$SH" theme saver starfield 2>&1) || rc=$?
+    [ "$rc" = 1 ] && [ "$out" = 'spark-shell theme: saver starfield needs python3, which cannot run it here' ] && grep -qx 'DISPLAY_SAVER=spark' "$HOME/.config/spark-shell/config" \
+        && ok "theme saver: without a python3 that runs it, a saver is refused, the config left" || bad "saver no python" "rc=$rc $out"
+    rc=0; out=$(PATH="$H/nopy:$H/lx:$PATH" sh "$SH" theme saver clock 2>&1) || rc=$?
+    [ "$rc" = 0 ] && [ "$out" = 'idle screen shows the clock alone' ] && grep -qx 'DISPLAY_SAVER=clock' "$HOME/.config/spark-shell/config" && ok "theme saver clock: always possible, python3 or not" || bad "saver clock" "rc=$rc $out"
+    # the verb before v0.193 still sets it, and names the new one on stderr
+    rc=0; out=$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" desktop display saver art 2>"$H/saver.err") || rc=$?
+    [ "$rc" = 0 ] && [ "$out" = 'idle screen shows the art, the clock over it' ] && grep -qx 'DISPLAY_SAVER=art' "$HOME/.config/spark-shell/config" \
+        && [ "$(cat "$H/saver.err")" = 'spark-shell desktop display saver is spark-shell theme saver now; the old words go in a later update' ] \
+        && ok "desktop display saver: the verb before v0.193 still sets the saver, and names theme saver" || bad "saver old verb" "rc=$rc $out $(cat "$H/saver.err")"
+    PATH="$H/svx:$H/lx:$PATH" sh "$SH" theme saver clock >/dev/null 2>&1
+    # the dialog's rows: theme's screensaver rows, the one in use ticked, none on display; no animation where no saver can run
+    rows=$(SWAYSOCK=$H/sock PATH="$H/svx:$H/lx:$PATH" sh "$SH" bar panel theme --list 2>&1)
+    printf '%s\n' "$rows" | grep -q "clock${tb}theme saver clock\$" && printf '%s\n' "$rows" | grep -q "spark${tb}theme saver spark\$" \
+        && ! SWAYSOCK=$H/sock PATH="$H/svx:$H/lx:$PATH" sh "$SH" bar panel display --list full 2>&1 | grep -q 'saver' \
+        && ok "the dialog's theme section: a row a saver beside the others, display holds none (v0.193)" || bad "saver rows" "$rows"
+    [ "$(printf '%s\n' "$rows" | grep -c "${tb}theme saver ")" = 5 ] && ok "the dialog's theme section: the five savers, one Enter each" || bad "saver rows full" "$rows"
+    rows=$(SWAYSOCK=$H/sock PATH="$H/nopy:$H/lx:$PATH" sh "$SH" bar panel theme --list 2>&1)
+    [ "$(printf '%s\n' "$rows" | grep -c "${tb}theme saver ")" = 2 ] && ! printf '%s\n' "$rows" | grep -q 'theme saver starfield' && ok "the dialog's theme section: clock and art alone where python3 cannot run a saver" || bad "saver rows no python" "$rows"
+    rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/svx:$H/lx:$PATH" sh "$SH" bar panel theme saver starfield 2>&1) || rc=$?
+    [ "$rc" = 0 ] && [ "$out" = 'idle screen shows the starfield screensaver' ] && grep -qx 'DISPLAY_SAVER=starfield' "$HOME/.config/spark-shell/config" && ok "the dialog: theme saver starfield sets it, and says so" || bad "saver from dialog" "rc=$rc $out"
+    rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/svx:$H/lx:$PATH" sh "$SH" bar panel theme saver fire 2>&1) || rc=$?
     [ "$rc" = 1 ] && grep -qx 'DISPLAY_SAVER=starfield' "$HOME/.config/spark-shell/config" && ok "the dialog: a saver that is not in the list (fire) is refused, the config left" || bad "saver from dialog bad" "rc=$rc $out"
     # the window: the saver in the clock's place; the clock when it cannot run or fails
     rm -f "$HOME/py.log"
@@ -3949,7 +3954,7 @@ if [ -n "$py3" ]; then   # a bare container has no python3 (debian, arch, void):
     out=$(PATH="$H/nopy:$H/lx:$PATH" sh "$SH" check 2>&1) || :
     printf '%s\n' "$out" | grep -q '^FAIL   desktop .*cannot render: .config/sway/config' \
         && ok "check: an unavailable binding renderer reports failure and continues diagnostics" || bad "check missing renderer" "$out"
-    printf '%s\n' "$out" | grep -q '^warn   saver  *python3 cannot run the drift screensaver: the idle screen shows the clock -- install python3, or spark-shell desktop display saver clock$' && ok "check: a chosen saver python3 cannot run is a warn with its remedy" || bad "check saver warn" "$(printf '%s\n' "$out" | grep saver)"
+    printf '%s\n' "$out" | grep -q '^warn   saver  *python3 cannot run the drift screensaver: the idle screen shows the clock -- install python3, or spark-shell theme saver clock$' && ok "check: a chosen saver python3 cannot run is a warn with its remedy" || bad "check saver warn" "$(printf '%s\n' "$out" | grep saver)"
     # the key
     printf 'DESKTOP=sway\nDISPLAY_SAVER=mystery\n' > "$HOME/.config/spark-shell/config"
     rc=0; out=$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" status 2>&1) || rc=$?
@@ -3961,7 +3966,7 @@ if [ -n "$py3" ]; then   # a bare container has no python3 (debian, arch, void):
 else
     printf '  note saver: python3 not found; the saver section is skipped\n'
 fi
-grep -q '^DISPLAY_SAVER=clock$' "$REPO/config.example" && sh "$SH" -h | grep -qF 'spark-shell desktop display saver [NAME]' \
+grep -q '^DISPLAY_SAVER=clock$' "$REPO/config.example" && sh "$SH" -h | grep -qF 'spark-shell theme saver [NAME]' \
     && ok "docs: config.example shows DISPLAY_SAVER and the help lists the saver command" || bad "saver docs" "$(grep -n SAVER "$REPO/config.example")"
 # the keyboard
 mkdir -p "$H/xkb"; printf '! model\n  pc105  Generic\n\n! layout\n  us              English (US)\n  br              Portuguese (Brazil)\n\n! variant\n  intl            us: English (US, intl.)\n' > "$H/xkb/evdev.lst"
@@ -4113,8 +4118,8 @@ j=$(screen_mcp '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri
 printf '%s' "$j" | jq -e '.result.contents[0].text | fromjson | .state == "2 screens" and .rows[0].move == {name: "display_position", arguments: {}}
         and ([.rows[0].screens[] | [.name, .text, .x, .w, .on, .main]] == [["eDP-1", "built-in screen", 0, 1920, true, false], ["HDMI-A-1", "Lenovo T24i-30", 1920, 1920, true, true]])
         and ([.rows[] | select(.group == "screens") | [.text, .columns[0] // "", .children]] == [["screens", "", null], ["built-in screen", "1920x1080", "spark-shell://display/rows/screen/eDP-1"], ["Lenovo T24i-30", "1920x1080 '"$dot"' main", "spark-shell://display/rows/screen/HDMI-A-1"]])
-        and ([.rows[] | select(.group == "idle and lock") | [.text, .step.set.name, .step.values[.step.at].sent]] == [["idle screen", "display_idle", "10"], ["screensaver", "display_saver", "clock"], ["lock", "display_lock", "15"]])
-        and all(.rows[]; (.text | test("brighter|dimmer|after|never") | not) and .tool == null)' >/dev/null     && ok "display: the map and a row a screen, from the left, by their models, the main one said; the idle screen, the saver and the lock each a step; no row for a value" || bad "display rows read" "$j"
+        and ([.rows[] | select(.group == "idle and lock") | [.text, .step.set.name, .step.values[.step.at].sent]] == [["idle screen", "display_idle", "10"], ["lock", "display_lock", "15"]])
+        and all(.rows[]; (.text | test("brighter|dimmer|after|never") | not) and .tool == null)' >/dev/null     && ok "display: the map and a row a screen, from the left, by their models, the main one said; the idle screen and the lock each a step, the screensaver theme's; no row for a value" || bad "display rows read" "$j"
 j=$(screen_mcp '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://display/rows/screen/HDMI-A-1"}}')
 printf '%s' "$j" | jq -e '.result.contents[0].text | fromjson | [.title, .state] == ["Lenovo T24i-30", "1920x1080"] and [.rows[].text] == ["in use", "main screen", "resolution", "scale", "orientation", "beside built-in screen"]
         and .rows[0].switch.turn_off == {name: "display_off", arguments: {screen: "HDMI-A-1"}} and .rows[1].columns == ["this one"] and .rows[2].children == "spark-shell://display/rows/screen/HDMI-A-1/modes"
@@ -5014,9 +5019,9 @@ _rsk=$H/rs.sock; "$py3" -c 'import socket, sys; socket.socket(socket.AF_UNIX).bi
 if [ -S "$_rsk" ]; then
     rf_tree 1276 42 1828 1022 '' "$(rf_win 7 floating_con 0 1216 42 944 1022 "$(pa LF 7 "$_A")")" ''
     _rfl="-- [con_id=7] resize set width 914 px height 1022 px, move absolute position 1276 42, unmark _spark-shell.area.$_A.7, mark --add _spark-shell.area.$_A2.7"
-    rm -f "$HOME/win.log"; rc=0; out=$(XDG_RUNTIME_DIR=$H/run SWAYSOCK=$_rsk PATH="$H/win:$H/lx:$PATH" sh "$SH" bar text 14 2>&1) || rc=$?
+    rm -f "$HOME/win.log"; rc=0; out=$(XDG_RUNTIME_DIR=$H/run SWAYSOCK=$_rsk PATH="$H/win:$H/lx:$PATH" sh "$SH" bar size 14 2>&1) || rc=$?
     _pi=0; while [ "$_pi" -lt 40 ] && ! grep -qxF -- "$_rfl" "$HOME/win.log" 2>/dev/null; do sleep 0.1; _pi=$((_pi + 1)); done
-    [ "$rc" = 0 ] && grep -qxF -- "$_rfl" "$HOME/win.log" && ok "bar text: the bar's new height, then a refit of the windows the keys placed (#264)" || bad "bar text refit" "rc=$rc $out | $(cat "$HOME/win.log" 2>&1)"
+    [ "$rc" = 0 ] && grep -qxF -- "$_rfl" "$HOME/win.log" && ok "bar size: the bar's new height, then a refit of the windows the keys placed (#264)" || bad "bar size refit" "rc=$rc $out | $(cat "$HOME/win.log" 2>&1)"
     sleep 2   # the second refit of the first, before the next
     rm -f "$HOME/win.log"; rc=0; out=$(XDG_RUNTIME_DIR=$H/run SWAYSOCK=$_rsk PATH="$H/win:$H/lx:$PATH" sh "$SH" bar bottom 2>&1) || rc=$?
     _pi=0; while [ "$_pi" -lt 40 ] && ! grep -qxF -- "$_rfl" "$HOME/win.log" 2>/dev/null; do sleep 0.1; _pi=$((_pi + 1)); done
@@ -5030,7 +5035,7 @@ if [ -S "$_rsk" ]; then
     sleep 2
     sh "$SH" bar top >/dev/null 2>&1 || :
 else
-    ok "bar text, bar bottom: no unix socket can be made here, the refit after them is proven in test/window_desktop_proof.py"
+    ok "bar size, bar bottom: no unix socket can be made here, the refit after them is proven in test/window_desktop_proof.py"
 fi
 cp "$H/cfg.pad" "$cfg"
 # the moving wallpaper (#180, #187): a drawing's loop made in the background from its frames, played by spark-wallpaper on
@@ -6864,14 +6869,14 @@ STUB
     [ "$st" -eq 0 ] && [ "$out" = "tray on $SEP the apps' icons show at the bar's end" ] && grep -q '^BAR_TRAY=yes$' "$HOME/.config/spark-shell/config" && grep -q '^    tray_output \*$' "$sway" && sh "$SH" panel --list | grep -q "^  undo       tray off	undo all$" \
         && ok "panel bar tray on: BAR_TRAY=yes, the tray on every screen's bar in the render, the undo turns it off" || bad "bar tray on" "st=$st $out $(grep -n tray "$sway")"
     SWAYSOCK=/tmp/x sh "$SH" panel bar tray off >/dev/null 2>&1 || :
-    st=0; out=$(sh "$SH" panel bar text 15 2>&1) || st=$?
-    [ "$st" -eq 0 ] && [ "$out" = 'bar text 15' ] && grep -q '^BAR_TEXT=15$' "$HOME/.config/spark-shell/config" && grep -q '^    font pango:DejaVu Sans Mono 15$' "$sway" \
-        && ok "panel bar text 15: BAR_TEXT=15, the bar's font at 15, the text at the text size" || bad "bar text" "st=$st $out $(grep -n font "$sway")"
-    st=0; out=$(sh "$SH" panel bar text 41 2>&1) || st=$?
-    [ "$st" -eq 1 ] && grep -q '^BAR_TEXT=15$' "$HOME/.config/spark-shell/config" && ok "panel bar text 41: refused, nothing written" || bad "bar text 41" "st=$st $out"
-    st=0; out=$(sh "$SH" panel bar text auto 2>&1) || st=$?
-    [ "$st" -eq 0 ] && [ "$out" = "bar text auto, 13 now $SEP it follows the screen" ] && grep -q '^    font pango:DejaVu Sans Mono 13$' "$sway" \
-        && ok "panel bar text auto: with no sway to ask, the text size (13)" || bad "bar text auto" "st=$st $out $(grep -n font "$sway")"
+    st=0; out=$(sh "$SH" panel bar size 15 2>&1) || st=$?
+    [ "$st" -eq 0 ] && [ "$out" = 'bar size 15' ] && grep -q '^BAR_TEXT=15$' "$HOME/.config/spark-shell/config" && grep -q '^    font pango:DejaVu Sans Mono 15$' "$sway" \
+        && ok "panel bar size 15: BAR_TEXT=15, the bar's font at 15, the text at the text size" || bad "bar text" "st=$st $out $(grep -n font "$sway")"
+    st=0; out=$(sh "$SH" panel bar size 41 2>&1) || st=$?
+    [ "$st" -eq 1 ] && grep -q '^BAR_TEXT=15$' "$HOME/.config/spark-shell/config" && ok "panel bar size 41: refused, nothing written" || bad "bar size 41" "st=$st $out"
+    st=0; out=$(sh "$SH" panel bar size auto 2>&1) || st=$?
+    [ "$st" -eq 0 ] && [ "$out" = "bar size auto, 13 now $SEP it follows the screen" ] && grep -q '^    font pango:DejaVu Sans Mono 13$' "$sway" \
+        && ok "panel bar size auto: with no sway to ask, the text size (13)" || bad "bar text auto" "st=$st $out $(grep -n font "$sway")"
     st=0; out=$(sh "$SH" panel bar workspaces 7 2>&1) || st=$?
     [ "$st" -eq 0 ] && [ "$out" = 'bar workspaces 7' ] && grep -q '^BAR_WORKSPACES=7$' "$HOME/.config/spark-shell/config" \
         && ok "panel bar workspaces 7: BAR_WORKSPACES=7" || bad "bar workspaces" "st=$st $out"
@@ -7077,13 +7082,13 @@ STUB
     if command -v python3 >/dev/null 2>&1; then
         mkdir -p "$H/bt-sway"; rm -f "$H/bt.sock"; python3 -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$H/bt.sock"
         printf '#!/bin/sh\ncase "$*" in "-t get_outputs") printf %%s "$BT_OUTPUTS" ;; esac\n' > "$H/bt-sway/swaymsg"; chmod +x "$H/bt-sway/swaymsg"
-        _bto() { BT_OUTPUTS=$1 SWAYSOCK=$H/bt.sock PATH=$H/bt-sway:$PATH sh "$SH" bar text 2>&1; }
+        _bto() { BT_OUTPUTS=$1 SWAYSOCK=$H/bt.sock PATH=$H/bt-sway:$PATH sh "$SH" bar size 2>&1; }
         _b1=$(_bto '[{"active":true,"rect":{"width":1920,"height":1080}}]'); _b2=$(_bto '[{"active":true,"rect":{"width":2560,"height":1440}}]')
         _b3=$(_bto '[{"active":true,"rect":{"width":3840,"height":2160}}]'); _b4=$(_bto '[{"active":true,"rect":{"width":3840,"height":2160}},{"active":true,"rect":{"width":1920,"height":1080}},{"active":false,"rect":{"width":800,"height":600}}]')
         _b5=$(_bto '[{"active":true,"rect":{"width":1080,"height":1920}}]'); _b6=$(_bto '[{"active":true,"rect":{"width":1920,"height":1080}}]' | head -1)
         _bw="$SEP the text size, larger on a screen of many pixels"
-        [ "$_b1" = "bar text auto, 11 now $_bw" ] && [ "$_b2" = "bar text auto, 13 now $_bw" ] && [ "$_b3" = "bar text auto, 16 now $_bw" ] && [ "$_b4" = "bar text auto, 11 now $_bw" ] && [ "$_b5" = "bar text auto, 11 now $_bw" ] \
-            && ok "bar text auto: 11 on 1080 rows, 13 on 1440, 16 on 2160; beside a 1080 screen and an inactive one, 11; a screen on its side counts its shorter side" || bad "bar text auto" "$_b1 | $_b2 | $_b3 | $_b4 | $_b5"
+        [ "$_b1" = "bar size auto, 11 now $_bw" ] && [ "$_b2" = "bar size auto, 13 now $_bw" ] && [ "$_b3" = "bar size auto, 16 now $_bw" ] && [ "$_b4" = "bar size auto, 11 now $_bw" ] && [ "$_b5" = "bar size auto, 11 now $_bw" ] \
+            && ok "bar size auto: 11 on 1080 rows, 13 on 1440, 16 on 2160; beside a 1080 screen and an inactive one, 11; a screen on its side counts its shorter side" || bad "bar text auto" "$_b1 | $_b2 | $_b3 | $_b4 | $_b5"
         rm -rf "$H/bt-sway" "$H/bt.sock"
     fi
     printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
@@ -7390,9 +7395,9 @@ for _mf in "$REPO"/lib/motion_*.py; do _mn=${_mf##*/motion_}; wall_n=${_mn%.py};
 [ -z "$_wb" ] && [ "$(ls "$REPO/gallery/wallpaper" | wc -l | tr -d ' ')" = 72 ] && ok "gallery/wallpaper/: the 18 drawings, each its SVG, its portrait and second landscape SVGs and a 3840 by 2160 PNG; lib/motion_NAME.py a script of a shipped one alone, lib/wallpaper.py the scenes'" || bad "wallpaper files" "$_wb $(ls "$REPO/gallery/wallpaper")"
 # every tool of every section: one name shape, one title shape, the hints spelled out, the destructive and read-only ones named
 : > "$H/tools.all"
-for s in lan wifi vpn firewall bt printers scanners out mic media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar language layout apps system about undo files; do mcp_person "$s" "$(pinit spark-dialog)" "$(rq 1 tools/list)"; ans 1 | jq -c '.result.tools[]' >> "$H/tools.all"; done
-[ "$(grep -c '' "$H/tools.all")" = 268 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the thirty-four sections hold the 268 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+for s in lan wifi vpn firewall bt printers scanners out mic media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar home language layout apps system about undo files; do mcp_person "$s" "$(pinit spark-dialog)" "$(rq 1 tools/list)"; ans 1 | jq -c '.result.tools[]' >> "$H/tools.all"; done
+[ "$(grep -c '' "$H/tools.all")" = 277 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the thirty-five sections hold the 277 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # every word a provider gives the dialog starts lowercase (v0.176): each section's title, rows, groups, actions and the
 # values a step shows, and the pages a row opens; the theme's gallery, a collection and a work's pages too. A name
 # keeps its case: Wi-Fi, Bluetooth, a key, a device, an app, a theme, a collection
@@ -7425,9 +7430,9 @@ _wb=$(jq -rs --slurpfile cur "$REPO/gallery/core/curation.json" '
     && ok "provide: every title, row, group, action and value of every section and the pages its rows open starts lowercase, names aside ($(grep -c '' "$H/words.all") words)" \
     || bad "provide words lowercase" "$(grep -c '' "$H/words.all") words: $_wb"
 _wt=$(jq -rs '[.[] | select(.f != "name" and (.id | test("^theme:(entry|room|pointer|export|pair|colors):") | not))
-    | select(.t | test("\\b(ground|turned|glyphs?|typeface|text face|words on the bar|shipped order|saver|drawings|loops|it brings|compositions|talk)\\b"; "i"))
+    | select(.t | test("\\b(ground|turned|glyphs?|typeface|text face|words on the bar|shipped order|saver|drawings|loops|it brings|compositions)\\b"; "i"))
     | "\(.s): \(.t)"] | unique | join(" | ")' "$H/words.all")
-[ -z "$_wt" ] && ok "provide: no row, group or page says a word v0.176 replaced: the ground, turned, glyphs, typeface, words on the bar, the shipped order, saver, drawings, loops, it brings, compositions, talk" \
+[ -z "$_wt" ] && ok "provide: no row, group or page says a word v0.176 replaced: the ground, turned, glyphs, typeface, words on the bar, the shipped order, saver, drawings, loops, it brings, compositions (talk is home's word again in v0.193: home names it so)" \
     || bad "provide old words" "$_wt"
 jq -e -s 'any(.name == "mouse_speed" and .inputSchema.properties.value.type == "number" and .inputSchema.properties.value.minimum == -1 and .inputSchema.properties.value.maximum == 1) and any(.name == "keyboard_repeat_delay" and .inputSchema.properties.value.minimum == 100)' "$H/tools.all" >/dev/null \
     && ok "input tools: numeric bounds reach the decision model" || bad "input schemas"
@@ -7619,8 +7624,8 @@ jq -e -s 'all(.[]; (.name | test("^[a-z][a-z0-9_]{0,63}$")) and (.title | test("
     && ok "provide: every tool name is lower case with underscores, every title a sentence of plain words with its argument in capitals, 60 at most" || bad "tool shapes" "$(jq -r '.name + " | " + .title' "$H/tools.all")"
 jq -e -s 'all(.[]; .annotations | (.readOnlyHint | type) == "boolean" and (.destructiveHint | type) == "boolean" and (.idempotentHint | type) == "boolean" and .openWorldHint == false)' "$H/tools.all" >/dev/null \
     && [ "$(jq -r 'select(.annotations.destructiveHint) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_disable accounts_group_remove accounts_member_remove accounts_remove bt_remove clock_zone files_empty files_purge firewall_defaults firewall_disable firewall_enable firewall_remove_rule firewall_rule firewall_undo keyboard_remove lan_address lan_auto lan_dns lan_restore passwords_remove power_logout power_restart power_shutdown printers_cancel printers_remove storage_forget storage_restore system_end theme_delete vpn_remove wifi_address wifi_auto wifi_dns wifi_forget wifi_hidden wifi_restore wifi_setup window_close' ] \
-    && [ "$(jq -r 'select(.annotations.readOnlyHint) | .name' "$H/tools.all" | paste -sd ' ' -)" = 'printers_find scanners_find notes_find system_check system_measure about_open files_show files_attach files_find files_say' ] \
-    && ok "provide: every hint spelled out (the spec's default is destructive); destructive where something is lost (#112): forget, close, remove, delete, delete for good and empty the trash (#130), the power steps, a print job cancelled or a printer removed, the network manager installed, a program ended (v0.129), a network drive forgotten or put back as it was; and where the typed verb asks for a yes: the network's address and DNS, a hidden network, the time zone; the printer settings carry undo instead; read only: printers find, scanners find, notes find, the check and the measure of system, about, files show, attach, find and say" || bad "tool hints" "$(jq -c '[.name, .annotations]' "$H/tools.all")"
+    && [ "$(jq -r 'select(.annotations.readOnlyHint) | .name' "$H/tools.all" | paste -sd ' ' -)" = 'printers_find scanners_find notes_find home_talk system_check system_measure about_open files_show files_attach files_find files_say' ] \
+    && ok "provide: every hint spelled out (the spec's default is destructive); destructive where something is lost (#112): forget, close, remove, delete, delete for good and empty the trash (#130), the power steps, a print job cancelled or a printer removed, the network manager installed, a program ended (v0.129), a network drive forgotten or put back as it was; and where the typed verb asks for a yes: the network's address and DNS, a hidden network, the time zone; the printer settings carry undo instead; read only: printers find, scanners find, notes find, home talk, the check and the measure of system, about, files show, attach, find and say" || bad "tool hints" "$(jq -c '[.name, .annotations]' "$H/tools.all")"
 [ "$(jq -r 'select(._meta["spark-shell/opens"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'about_site accounts_own_password apps_open apps_terminal files_app files_browse files_open files_reveal notes_open power_lock storage_open system_clean_packages system_fix system_front system_update system_update_system window_focus' ] \
     && jq -se 'all(.[]; (._meta // {}) | to_entries | all(.[]; (.key == "spark-shell/opens" or .key == "spark-shell/person" or .key == "spark-shell/approval") and .value == true))' "$H/tools.all" >/dev/null \
     && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bt_pair display_back display_keep firewall_adopt firewall_confirm firewall_reconcile passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock system_clean_packages system_fix system_update system_update_system vpn_authenticate vpn_connect_saved vpn_import_cancel vpn_import_create vpn_prepare_import vpn_prepare_openvpn vpn_prepare_wireguard wifi_hidden wifi_setup' ] \
@@ -8017,7 +8022,7 @@ jq -e -s '[.[] | select(.method == "notifications/progress")] | length > 0 and a
     && ok "provide: progress only grows and the step's answer contains its rows (#196)" || bad "provide progress and inline rows" "$(cat "$H/mcp.out")"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 st=0; out=$(sh "$SH" provide spark 2>&1 >/dev/null) || st=$?
-[ "$st" -eq 1 ] && [ "$out" = 'spark-shell provide: spark is not one: lan, wifi, vpn, firewall, bt, printers, scanners, out, mic, media, bat, clock, theme, window, display, keyboard, mouse, touchpad, notifications, storage, power, passwords, accounts, notes, reminders, bar, language, layout, apps, system, about, undo, files' ] && ok "provide spark: no provider (the dialog holds the chat itself), the list on stderr, exit 1" || bad "provide spark" "st=$st $out"
+[ "$st" -eq 1 ] && [ "$out" = 'spark-shell provide: spark is not one: lan, wifi, vpn, firewall, bt, printers, scanners, out, mic, media, bat, clock, theme, window, display, keyboard, mouse, touchpad, notifications, storage, power, passwords, accounts, notes, reminders, bar, home, language, layout, apps, system, about, undo, files' ] && ok "provide spark: no provider (the dialog holds the chat itself), the list on stderr, exit 1" || bad "provide spark" "st=$st $out"
 st=0; out=$(sh "$SH" provide theme wifi 2>&1 >/dev/null) || st=$?
 [ "$st" -eq 1 ] && printf '%s\n' "$out" | grep -q '^spark-shell provide: one section: lan, ' && ok "provide with two words: one section, refused on stderr" || bad "provide two" "st=$st $out"
 # the dialog exits without waiting for its providers (#60): an answer that finds the reader gone (SIGPIPE)
@@ -9867,7 +9872,7 @@ case $d1 in *sea-copy-landscape-1.jpg*sea-copy-portrait.mp4*) _d1=1 ;; *) _d1=''
 mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows"}')" "$(rq 2 resources/read '{"uri":"spark-shell://theme/rows/yours"}')" "$(rq 3 resources/read '{"uri":"spark-shell://theme/rows/gallery/sea-two"}')" "$(rq 4 resources/read '{"uri":"spark-shell://theme/rows/gallery/nord"}')" \
     "$(call 5 theme_rename '{"name":"nord-mine","to":"nord-two"}')"
 y1=$(ans 1 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.id | startswith("theme:settings:")) | .text] | join("|")')
-_settings='wallpaper and screens|fonts and icons|interface|colors|your themes'   # six places with the gallery (v0.172); a Mac has no desktop: no wallpaper, no screens
+_settings='wallpaper|screensaver|fonts and icons|interface|colors|your themes'   # seven places with the gallery (v0.193); a Mac has no desktop: no wallpaper, no screensaver
 [ "$(uname -s)" != Darwin ] || _settings='fonts and icons|interface|colors|your themes'
 y2=$(ans 2 | jq -r '.result.contents[0].text | fromjson | [.rows[] | .group + ":" + .text + ":" + ((.more // []) | map(.said) | join(","))] | join("|")')
 y3=$(ans 3 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.group == "manage") | .tool.name] | join(" ")')
@@ -9938,13 +9943,13 @@ _fbg=$(sed -n 's/^THEME_BG=//p' "$_fl/palette.env"); _ffg=$(sed -n 's/^THEME_FG=
 f1=$(page 1 | jq -r '[(.rows | length), .rows[0].children, (.rows[1] | .id + "=" + .columns[0] + ">" + .children), (.rows[4] | .id + " " + .text + "=" + .swatch + ":" + .tool.name + ":" + .tool.arguments.word), (.rows[14] | .id + " " + .text)] | map(tostring) | join(" ")')
 f1a=$(page 1 | jq -r '[.rows[] | select(.id | startswith("theme:color:")) | (.id | ltrimstr("theme:color:")) + "=" + (.against // "-")] | (.[0:5] + .[12:13]) | join(" ")')
 f2=$(page 2 | jq -r '(.title // "") + "|" + ([.rows[] | .group + "/" + .id + ":" + (.pick.tool // "")] | join(" "))')
-f2w='wallpaper and screens|wallpaper/theme:wallpaper: wallpaper/theme:wallpaper-color: wallpaper/theme:wallpaper-picture:theme_wallpaper_picture wallpaper/theme:row:wallpaper-motion: animated wallpapers/theme:screens:loop:landscape-1:theme_loop animated wallpapers/theme:screens:loop:landscape-2:theme_loop animated wallpapers/theme:screens:loop:landscape-3:theme_loop animated wallpapers/theme:screens:loop:portrait:theme_loop idle and lock/theme:screens:clock:'
+f2w='wallpaper|/theme:wallpaper: /theme:wallpaper-color: /theme:wallpaper-picture:theme_wallpaper_picture /theme:row:wallpaper-motion: animated wallpapers/theme:screens:loop:landscape-1:theme_loop animated wallpapers/theme:screens:loop:landscape-2:theme_loop animated wallpapers/theme:screens:loop:landscape-3:theme_loop animated wallpapers/theme:screens:loop:portrait:theme_loop'
 [ "$(uname -s)" != Darwin ] || f2w='|'   # a Mac has no wallpaper of spark-shell's: no such page
 f3=$(page 3 | jq -r '[.rows[] | select(.id | startswith("theme:settings:")) | .text] | join("|")')
 f3a=$(page 3 | jq -r '.state + "|" + ([.rows[] | select(.id == "theme:gallery:open") | .columns[0] + "/" + (.chip | length | tostring) + "/" + (.page // "")] | first) + "|" + ([.rows[] | select(.id == "theme:settings:yours") | .columns[0]] | first)')
 f6=$(page 6 | jq -r '[.title, .rows[0].id, ([.rows[] | select(.id == "theme:pair:solarized-light") | .text] | first)] | join("|")')
 f8=$(page 8 | jq -r '[.rows[] | .id | ltrimstr("theme:row:")] | join("|")'); f8a=$(page 8 | jq -r '[.rows[] | select(.id == "theme:row:dialog-motion") | .text + ">" + .children] | first // ""')
-f8w='transparency|pointer|text-labels|app-icons|app-spacing|dialog-motion'; f8aw='dialog motion>spark-shell://theme/rows/animations'
+f8w='transparency|pointer|dialog-motion'; f8aw='dialog motion>spark-shell://theme/rows/animations'
 [ "$(uname -s)" != Darwin ] || { f8w=$f8; f8aw=''; }   # the desktop's rows: none of them on a Mac
 f9=$(page 9 | jq -r '[.rows[] | select(.group == "this look") | .id + "=" + .text + ":" + .tool.name + ":" + (.tool.arguments.name // (.tool.ask | join(",")))] | join("|")')
 [ "$f1" = "22 spark-shell://theme/rows/colors/from theme:colors:pair=Solarized light>spark-shell://theme/rows/colors/pair theme:color:ACCENT accent=#c88850:theme_color:accent theme:color:ANSI_8 8  black" ] \
@@ -9952,7 +9957,7 @@ f9=$(page 9 | jq -r '[.rows[] | select(.group == "this look") | .id + "=" + .tex
     && [ "$f2" = "$f2w" ] && [ "$f3" = "$_settings" ] \
     && ans 4 | jq -e '.result.isError == false and .result.structuredContent.undo == {"name": "theme_color", "arguments": {"word": "accent", "color": "#c88850"}}' >/dev/null \
     && ans 5 | jq -e '.result.isError == false' >/dev/null && jq -e '.variants.dark.panels["3"] | length == 3 and .[2].landscape == .[0].landscape and .[1].landscape != .[0].landscape' "$_fl/family.json" >/dev/null \
-    && ok "provide theme: Colors (20, each with the color it is read against, none for the two blacks; another theme's; the other variant by its title); the wallpaper's page holds the loops and the clock; a color's undo its value before; a third screen's picture taken away leaves the second its own" \
+    && ok "provide theme: Colors (20, each with the color it is read against, none for the two blacks; another theme's; the other variant by its title); the wallpaper's page holds the loops, its first rows under no heading, the clock the screensaver's; a color's undo its value before; a third screen's picture taken away leaves the second its own" \
     || bad "theme fields provide" "$f1 | $f1a | $f2 | $f3 | $(ans 4 | head -c 300) | $(ans 5 | head -c 200) $(jq -c '.variants.dark.panels' "$_fl/family.json" 2>&1)"
 [ "$f6" = 'other variant|theme:pair:none|Solarized light' ] && ans 7 | jq -e '.error != null' >/dev/null && [ "$f8" = "$f8w" ] && [ "$f8a" = "$f8aw" ] \
     && ok "provide theme: the other variant's list is under Colors, the dialog's motion under Interface, and Screens and art is no page any more" \
@@ -11235,34 +11240,42 @@ if [ "$(uname -s)" != Darwin ]; then
         && ok "provide theme_wallpaper_color: a color by its name or #rrggbb, a word that is no color refused" || bad "wallpaper color call" "$(cat "$H/mcp.out" | cut -c1-300)"
     # the bar's set (#160) and the glyph family (#248): a switch and a value left and right change in Settings > theme; a
     # step with its undo, the same value again a refusal; a saved theme keeps both and brings them back
-    jq -e '(.rows[] | select(.id == "theme:row:text-labels") | .switch == {on: false, turn_on: {name: "theme_glyphs", arguments: {to: "words"}}, turn_off: {name: "theme_glyphs", arguments: {to: "signs"}}} and .tool == null and .group == "text and bar")
+    jq -e '([.rows[] | select(.id == "theme:row:text-labels" or .id == "theme:row:app-icons" or .id == "theme:row:app-spacing")] | length == 0)
         and (.rows[] | select(.id == "theme:row:icon-set") | .step == {values: [{shown: "stone", sent: "stone", sample: "'"$(printf '\342\226\260\342\226\261\342\226\260\342\226\261 \342\226\260')"'"}, {shown: "star", sent: "star", sample: "'"$(printf '\342\224\201\342\224\200\342\224\201\342\224\200 \342\234\246')"'"}, {shown: "banner", sent: "banner", sample: "'"$(printf '\342\226\256\342\226\257\342\226\256\342\226\257 \342\236\244')"'"}], at: 0, set: {name: "theme_family", arguments: {}}, key: "to", words: ["back", "next"]} and .tool == null and .group == "text and bar")
         and ([.rows[] | select(.id | test("[Ww]orkspaces"))] | length == 0)' "$H/trows.json" >/dev/null \
-        && ok "provide theme rows (#160, #183, #248): words on the bar a switch, the glyph family a value, stone first, each with its own signs; no workspaces row" || bad "bar rows" "$(jq -c '[.rows[] | select(.group == "text and bar")]' "$H/trows.json")"
+        && ok "provide theme rows (#183, #248, v0.193): the glyph family a value, stone first, each with its own signs; no text labels, app icons or spacing, which moved; no workspaces row" || bad "bar rows" "$(jq -c '[.rows[] | select(.group == "text and bar")]' "$H/trows.json")"
     mcp theme "$(call 1 theme_glyphs '{"to":"words"}')" "$(call 2 theme_glyphs '{"to":"words"}')" "$(call 3 theme_family '{"to":"star"}')" "$(call 4 theme_family '{"to":"star"}')" "$(call 5 theme_family '{"to":"runes"}')" "$(call 6 theme_workspaces '{"to":"numbers"}')"
-    [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'the bar in words' ] && ans 1 | jq -e '.result.structuredContent.undo | .name == "theme_glyphs" and .arguments.to == "signs"' >/dev/null \
-        && [ "$(ans 2 | jq -r '.result.content[0].text')" = 'the bar is in words already' ] \
+    [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'text labels on' ] \
+        && [ "$(ans 2 | jq -r '.result.content[0].text')" = 'text labels are on already' ] \
         && [ "$(ans 3 | jq -r '.result.structuredContent.receipt')" = 'icon set star' ] && ans 3 | jq -e '.result.structuredContent.undo == {name: "theme_family", arguments: {to: "stone"}} and .result.structuredContent.palette.GLYPH_FAMILY == "star"' >/dev/null \
         && [ "$(ans 4 | jq -r '.result.content[0].text')" = 'the icon set is star already' ] && ans 5 | jq -e '.error.message | startswith("theme_family: to is one of stone, star, banner")' >/dev/null \
         && ans 6 | jq -e '.error != null' >/dev/null && grep -qx 'BAR_GLYPHS=words' "$cfg" && grep -qx 'GLYPH_FAMILY=star' "$cfg" \
-        && ok "provide theme_glyphs and theme_family (#160, #248): each a step with its receipt and undo, kept in the config, the family in the palette the dialog wears; the same value again refused, a family not of the three refused, theme_workspaces gone" || bad "bar steps" "$(cut -c1-400 "$H/mcp.out")"
+        && ok "provide theme_glyphs, bar_labels before v0.193, and theme_family (#160, #248): each a step with its receipt, kept in the config, the family in the palette the dialog wears; the same value again refused, a family not of the three refused, theme_workspaces gone" || bad "bar steps" "$(cut -c1-400 "$H/mcp.out")"
     # the bar's own section: where it sits, a check on the place it has; its text size a value left and right change,
     # auto first with its own size, then every size, one list whatever is in use (v0.166); the tray a switch, off
     mcp bar "$(rq 1 resources/read '{"uri":"spark-shell://bar/rows"}')"; ans 1 | jq -r '.result.contents[0].text' > "$H/brows.json"
     jq -e '(.rows[0] | .id == "bar:show:top" and .text == "top" and .sign == "check" and .group == "place")
         and (.rows[1] | .tool == {name: "bar_bottom", arguments: {}} and .group == "place") and (.rows[2] | .text == "hidden" and .tool == {name: "bar_off", arguments: {}})
-        and (.rows[] | select(.id == "bar:row:text-size") | (.step.values | length) == 36 and .step.at == 0 and .step.values[0].sent == "auto" and (.step.values[0].shown | test("^auto [0-9]+$"))
-            and .step.values[1].sent == "6" and .step.values[35].sent == "40" and .step.set == {name: "bar_text", arguments: {}} and .step.key == "size")
+        and (.rows[] | select(.id == "bar:row:size") | .text == "size" and .group == null and (.step.values | length) == 36 and .step.at == 0 and .step.values[0].sent == "auto" and (.step.values[0].shown | test("^auto [0-9]+$"))
+            and .step.values[1].sent == "6" and .step.values[35].sent == "40" and .step.set == {name: "bar_size", arguments: {}} and .step.key == "size")
+        and (.rows[] | select(.id == "bar:row:text-labels") | .switch == {on: true, turn_on: {name: "bar_labels", arguments: {state: "on"}}, turn_off: {name: "bar_labels", arguments: {state: "off"}}})
+        and (.rows[] | select(.id == "bar:row:motion") | .switch.on == true and .switch.turn_off == {name: "bar_motion", arguments: {state: "off"}})
+        and ([.rows[] | select(.group == "pad") | .id] == ["bar:row:pad-place", "bar:row:pad-width", "bar:row:pad-side", "bar:row:pad-height", "bar:row:pad-view", "bar:row:pad-band"])
+        and (.rows[] | select(.id == "bar:row:pad-place") | .step.values[.step.at].sent == "bar" and .step.set.name == "pad_place")
+        and ([.rows[] | select(.group == "appearance")] | length == 0)
         and (.rows[] | select(.id == "bar:row:workspaces") | (.step.values | length) == 10 and .step.at == 4 and .step.values[4].sent == "5"
             and .step.set == {name: "bar_workspaces", arguments: {}} and .step.key == "count")
         and (.rows[] | select(.id == "bar:row:tray") | .switch == {on: false, turn_on: {name: "bar_tray", arguments: {state: "on"}}, turn_off: {name: "bar_tray", arguments: {state: "off"}}})' "$H/brows.json" >/dev/null \
-        && ok "provide bar rows: the top checked, the bottom and hidden a tool each; the text size a step, auto first with its own size, then 6 to 40; the workspaces 1 to 10, at 5; the tray a switch, off" || bad "bar section rows" "$(cut -c1-600 "$H/brows.json")"
-    _bauto=$(jq -r '.rows[] | select(.id == "bar:row:text-size") | .step.values[0].shown' "$H/brows.json")
-    mcp bar "$(call 1 bar_text '{"size":"14"}')" "$(call 2 bar_text '{"size":"huge"}')" "$(rq 3 resources/read '{"uri":"spark-shell://bar/rows"}')"
-    [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'bar text 14' ] && ans 1 | jq -e '.result.structuredContent.undo == {name: "bar_text", arguments: {size: "auto"}}' >/dev/null && grep -qx 'BAR_TEXT=14' "$cfg" \
-        && ans 2 | jq -e '.error.message | startswith("bar_text: size is one of auto, bigger, smaller, 6")' >/dev/null \
-        && ans 3 | jq -r '.result.contents[0].text' | jq -e --arg auto "$_bauto" '.rows[] | select(.id == "bar:row:text-size") | .step.values[.step.at].sent == "14" and .step.values[0].shown == $auto and (.step.values | length) == 36' >/dev/null \
-        && ok "provide bar_text: a size kept in the config, its undo back to auto, the list the same with 14 in use and auto still its own size; a word that is no size refused" || bad "bar_text call" "$(cut -c1-400 "$H/mcp.out")"
+        && ok "provide bar rows (v0.193): the top checked, the bottom and hidden a tool each; under no heading the size a step, auto first with its own size, then 6 to 40; the workspaces 1 to 10, at 5; text labels, on (theme set words above); the tray a switch, off; motion on; the pad's six rows, its place on the bar; no group named appearance" || bad "bar section rows" "$(cut -c1-600 "$H/brows.json")"
+    _bauto=$(jq -r '.rows[] | select(.id == "bar:row:size") | .step.values[0].shown' "$H/brows.json")
+    mcp bar "$(call 1 bar_size '{"size":"14"}')" "$(call 2 bar_size '{"size":"huge"}')" "$(rq 3 resources/read '{"uri":"spark-shell://bar/rows"}')" "$(call 4 bar_text '{"size":"15"}')" "$(call 5 bar_motion '{"state":"off"}')" "$(call 6 bar_labels '{"state":"off"}')"
+    [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'bar size 14' ] && ans 1 | jq -e '.result.structuredContent.undo == {name: "bar_size", arguments: {size: "auto"}}' >/dev/null \
+        && ans 2 | jq -e '.error.message | startswith("bar_size: size is one of auto, bigger, smaller, 6")' >/dev/null \
+        && ans 3 | jq -r '.result.contents[0].text' | jq -e --arg auto "$_bauto" '.rows[] | select(.id == "bar:row:size") | .step.values[.step.at].sent == "14" and .step.values[0].shown == $auto and (.step.values | length) == 36' >/dev/null \
+        && [ "$(ans 4 | jq -r '.result.structuredContent.receipt')" = 'bar size 15' ] && grep -qx 'BAR_TEXT=15' "$cfg" \
+        && [ "$(ans 5 | jq -r '.result.structuredContent.receipt')" = 'bar motion off' ] && ans 5 | jq -e '.result.structuredContent.undo == {name: "bar_motion", arguments: {state: "on"}}' >/dev/null && grep -qx 'BAR_MOTION=no' "$cfg" \
+        && [ "$(ans 6 | jq -r '.result.structuredContent.receipt')" = 'text labels off' ] && grep -qx 'BAR_GLYPHS=signs' "$cfg" \
+        && ok "provide bar_size, bar_text its name before v0.193, bar_motion and bar_labels: a size kept in the config, its undo back to auto, the list the same with 14 in use and auto still its own size; a word that is no size refused; motion and labels a step with its undo" || bad "bar_size call" "$(cut -c1-400 "$H/mcp.out")"
     mcp bar "$(call 1 bar_workspaces '{"count":"7"}')" "$(call 2 bar_workspaces '{"count":"11"}')"
     [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'bar workspaces 7' ] && ans 1 | jq -e '.result.structuredContent.undo == {name: "bar_workspaces", arguments: {count: "5"}}' >/dev/null && grep -qx 'BAR_WORKSPACES=7' "$cfg" \
         && ans 2 | jq -e '.error.message | startswith("bar_workspaces: count is one of 1, 2, 3")' >/dev/null \
@@ -11377,33 +11390,41 @@ if [ "$(uname -s)" != Darwin ]; then
         sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme delete facelook </dev/null >/dev/null 2>&1
         sed -i.bak '/^FONT=/d' "$cfg"; rm -f "$cfg.bak"
     fi
-    # the apps' icons (#230): a switch in Settings > theme, the dialog's group; a step with its undo, the same value again a
+    # the apps' icons (#230): a switch in Settings > home's apps (v0.193); a step with its undo, the same value again a
     # refusal; kept with a saved theme and brought back; a wrong word in the config refused in one line
-    jq -e '.rows[] | select(.id == "theme:row:app-icons") | .switch == {on: true, turn_on: {name: "theme_icons", arguments: {to: "on"}}, turn_off: {name: "theme_icons", arguments: {to: "off"}}} and .tool == null and .group == "dialog"' "$H/trows.json" >/dev/null \
-        && ok "provide theme rows (#230): app icons a switch, on" || bad "icons row" "$(jq -c '[.rows[] | select(.id | test("icons"))]' "$H/trows.json")"
-    mcp theme "$(call 1 theme_icons '{"to":"off"}')" "$(call 2 theme_icons '{"to":"off"}')" "$(call 3 theme_icons '{"to":"maybe"}')"
-    [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'app icons off' ] && ans 1 | jq -e '.result.structuredContent.undo | .name == "theme_icons" and .arguments.to == "on"' >/dev/null \
-        && [ "$(ans 2 | jq -r '.result.content[0].text')" = 'app icons are off already' ] && ans 3 | jq -e '.error.message | startswith("theme_icons:")' >/dev/null && grep -qx 'DIALOG_ICONS=off' "$cfg" \
-        && ok "provide theme_icons (#230): a step with its receipt and undo, kept in the config; the same value again refused, a wrong word too" || bad "icons steps" "$(cut -c1-400 "$H/mcp.out")"
-    sh "$SH" theme save iconlook >/dev/null 2>&1; sh "$SH" theme icons on >/dev/null 2>&1; sh "$SH" theme iconlook >/dev/null 2>&1
+    mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')"; ans 1 | jq -r '.result.contents[0].text' > "$H/hrows.json"
+    jq -e '.rows[] | select(.id == "home:row:app-icons") | .switch == {on: true, turn_on: {name: "home_icons", arguments: {to: "on"}}, turn_off: {name: "home_icons", arguments: {to: "off"}}} and .tool == null and .group == "apps"' "$H/hrows.json" >/dev/null \
+        && ok "provide home rows (#230, v0.193): app icons a switch, on, under apps" || bad "icons row" "$(cut -c1-600 "$H/hrows.json")"
+    mcp home "$(call 1 home_icons '{"to":"off"}')" "$(call 2 home_icons '{"to":"off"}')" "$(call 3 home_icons '{"to":"maybe"}')"
+    [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'app icons off' ] && ans 1 | jq -e '.result.structuredContent.undo | .name == "home_icons" and .arguments.to == "on"' >/dev/null \
+        && [ "$(ans 2 | jq -r '.result.content[0].text')" = 'app icons are off already' ] && ans 3 | jq -e '.error.message | startswith("home_icons:")' >/dev/null && grep -qx 'DIALOG_ICONS=off' "$cfg" \
+        && ok "provide home_icons (#230): a step with its receipt and undo, kept in the config; the same value again refused, a wrong word too" || bad "icons steps" "$(cut -c1-400 "$H/mcp.out")"
+    sh "$SH" theme save iconlook >/dev/null 2>&1; sh "$SH" home icons on >/dev/null 2>&1; sh "$SH" theme iconlook >/dev/null 2>&1
     grep -qx 'DIALOG_ICONS=off' "$th_dir/iconlook/look.env" && grep -qx 'DIALOG_ICONS=off' "$cfg" \
         && ok "theme save keeps the app icons, and the theme brings them back (#230)" || bad "icons look kept" "$(cat "$th_dir/iconlook/look.env" 2>&1; grep DIALOG_ICONS "$cfg")"
-    sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme delete iconlook </dev/null >/dev/null 2>&1; sh "$SH" theme icons on >/dev/null 2>&1
+    sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme delete iconlook </dev/null >/dev/null 2>&1; sh "$SH" home icons on >/dev/null 2>&1
+    # a saved theme carries its screensaver (v0.193): saved with art, the clock chosen after, the theme brings art back;
+    # a theme saved before, with no DISPLAY_SAVER line, leaves the one in use
+    sh "$SH" theme saver art >/dev/null 2>&1; sh "$SH" theme save saverlook >/dev/null 2>&1; sh "$SH" theme saver clock >/dev/null 2>&1; sh "$SH" theme saverlook >/dev/null 2>&1
+    _sv1=$(sed -n 's/^DISPLAY_SAVER=//p' "$cfg"); sed -i.bak '/^DISPLAY_SAVER=/d' "$th_dir/saverlook/look.env"; rm -f "$th_dir/saverlook/look.env.bak"
+    sh "$SH" theme saver clock >/dev/null 2>&1; sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme saverlook >/dev/null 2>&1; _sv2=$(sed -n 's/^DISPLAY_SAVER=//p' "$cfg")
+    [ "$_sv1" = art ] && [ "$_sv2" = clock ] && ok "theme save keeps the screensaver, and the theme brings it back; one saved without it leaves yours (v0.193)" || bad "saver look kept" "$_sv1 $_sv2 $(cat "$th_dir/saverlook/look.env" 2>&1)"
+    sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme delete saverlook </dev/null >/dev/null 2>&1
     printf 'DIALOG_ICONS=yes\n' >> "$cfg"; st=0; out=$(sh "$SH" status 2>&1) || st=$?
     [ "$st" -eq 1 ] && printf '%s' "$out" | grep -q 'DIALOG_ICONS=yes in .*: on or off' && ok "config: DIALOG_ICONS other than on or off is refused in one line (#230)" || bad "icons refuse" "st=$st $out"
     sed -i.bak '/^DIALOG_ICONS=yes$/d' "$cfg"; rm -f "$cfg.bak"
-    # their space (#232): a value in Settings > theme that left and right change, groups to begin with; a step with its
+    # their space (#232): a value in Settings > home's apps that left and right change, groups to begin with; a step with its
     # undo, the same value again a refusal; kept with a saved theme and brought back; a wrong word refused in one line
-    jq -e '.rows[] | select(.id == "theme:row:app-spacing") | .step == {values: [{shown: "none", sent: "none"}, {shown: "groups", sent: "groups"}, {shown: "rows", sent: "rows"}], at: 1, set: {name: "theme_spacing", arguments: {}}, key: "to", words: ["less", "more"]} and .group == "dialog"' "$H/trows.json" >/dev/null \
-        && ok "provide theme rows (#232): app spacing a value, none, groups or rows, at groups" || bad "spacing row" "$(jq -c '[.rows[] | select(.id | test("spacing"))]' "$H/trows.json")"
-    mcp theme "$(call 1 theme_spacing '{"to":"rows"}')" "$(call 2 theme_spacing '{"to":"rows"}')" "$(call 3 theme_spacing '{"to":"lots"}')"
-    [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'app spacing rows' ] && ans 1 | jq -e '.result.structuredContent.undo | .name == "theme_spacing" and .arguments.to == "groups"' >/dev/null \
-        && [ "$(ans 2 | jq -r '.result.content[0].text')" = 'app spacing is rows already' ] && ans 3 | jq -e '.error.message | startswith("theme_spacing:")' >/dev/null && grep -qx 'DIALOG_SPACING=rows' "$cfg" \
-        && ok "provide theme_spacing (#232): a step with its receipt and undo, kept in the config; the same value again refused, a wrong word too" || bad "spacing steps" "$(cut -c1-400 "$H/mcp.out")"
-    sh "$SH" theme save roomlook >/dev/null 2>&1; sh "$SH" theme spacing none >/dev/null 2>&1; sh "$SH" theme roomlook >/dev/null 2>&1
+    jq -e '.rows[] | select(.id == "home:row:app-spacing") | .step == {values: [{shown: "none", sent: "none"}, {shown: "groups", sent: "groups"}, {shown: "rows", sent: "rows"}], at: 1, set: {name: "home_spacing", arguments: {}}, key: "to", words: ["less", "more"]} and .group == "apps"' "$H/hrows.json" >/dev/null \
+        && ok "provide home rows (#232, v0.193): app spacing a value, none, groups or rows, at groups" || bad "spacing row" "$(cut -c1-600 "$H/hrows.json")"
+    mcp home "$(call 1 home_spacing '{"to":"rows"}')" "$(call 2 home_spacing '{"to":"rows"}')" "$(call 3 home_spacing '{"to":"lots"}')"
+    [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'app spacing rows' ] && ans 1 | jq -e '.result.structuredContent.undo | .name == "home_spacing" and .arguments.to == "groups"' >/dev/null \
+        && [ "$(ans 2 | jq -r '.result.content[0].text')" = 'app spacing is rows already' ] && ans 3 | jq -e '.error.message | startswith("home_spacing:")' >/dev/null && grep -qx 'DIALOG_SPACING=rows' "$cfg" \
+        && ok "provide home_spacing (#232): a step with its receipt and undo, kept in the config; the same value again refused, a wrong word too" || bad "spacing steps" "$(cut -c1-400 "$H/mcp.out")"
+    sh "$SH" theme save roomlook >/dev/null 2>&1; sh "$SH" home spacing none >/dev/null 2>&1; sh "$SH" theme roomlook >/dev/null 2>&1
     grep -qx 'DIALOG_SPACING=rows' "$th_dir/roomlook/look.env" && grep -qx 'DIALOG_SPACING=rows' "$cfg" \
         && ok "theme save keeps the app spacing, and the theme brings it back (#232)" || bad "spacing look kept" "$(cat "$th_dir/roomlook/look.env" 2>&1; grep DIALOG_SPACING "$cfg")"
-    sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme delete roomlook </dev/null >/dev/null 2>&1; sh "$SH" theme spacing groups >/dev/null 2>&1
+    sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme delete roomlook </dev/null >/dev/null 2>&1; sh "$SH" home spacing groups >/dev/null 2>&1
     printf 'DIALOG_SPACING=lots\n' >> "$cfg"; st=0; out=$(sh "$SH" status 2>&1) || st=$?
     [ "$st" -eq 1 ] && printf '%s' "$out" | grep -q 'DIALOG_SPACING=lots in .*: none, groups or rows' && ok "config: DIALOG_SPACING other than none, groups or rows is refused in one line (#232)" || bad "spacing refuse" "st=$st $out"
     sed -i.bak '/^DIALOG_SPACING=lots$/d' "$cfg"; rm -f "$cfg.bak"
@@ -11433,6 +11454,40 @@ if [ "$(uname -s)" != Darwin ]; then
         && [ "$(ans 3 | jq -r '.result.structuredContent.receipt')" = 'the wallpaper is sunset' ] && [ "$(ans 4 | jq -r '.result.structuredContent.receipt')" = 'Dracula is on' ] \
         && ok "provide theme_wallpaper: a row of the list is a step with its undo; a name no row holds is refused; what is in use, chosen again, is a receipt (#29), and dracula chosen again brings dunes back over sunset" || bad "theme_wallpaper call" "$(cat "$H/mcp.out")"
 fi
+# One name across the pages (v0.193): theme, display, bar and home each hold their own settings. No row's words, no
+# group heading and no setter shows on two of them, a row of a screen or a device aside; each DIALOG_, BAR_, WINPAD_
+# and DISPLAY_ key of config.example is set by a row, BAR_OVERFLOW and DIALOG_TALK aside. It fails on v0.192's rows,
+# where text size stood on theme and bar, and the screensaver on display and theme
+cp "$cfg" "$H/cfg.guard"; printf 'DESKTOP=sway\nTHEME=nord\nDISPLAY_SAVER=art\n' > "$cfg"
+for _gp in theme display bar home; do
+    mcp "$_gp" "$(rq 1 resources/read "{\"uri\":\"spark-shell://$_gp/rows\"}")" && ans 1 | jq -c --arg p "$_gp" '.result.contents[0].text | fromjson | {page: $p, rows: .rows}'
+done > "$H/guard.json"
+cp "$H/cfg.guard" "$cfg"
+_gd=$(jq -rs '
+    def own: select(.id | test("^(display|theme):(screen|brightness|touch)[:/]|^theme:settings:|^theme:show:|^theme:more$") | not);
+    [.[] | .page as $p | .rows[] | own | ({p: $p, t: (.text | ascii_downcase)}, (.group // empty | {p: $p, t: ascii_downcase}),
+        ([.tool.name?, .step.set.name?, .switch.turn_on.name?, .switch.turn_off.name?][] | select(. != null) | {p: $p, t: ("setter " + .)}))] as $r
+    | [$r | group_by(.t)[] | select((map(.p) | unique | length) > 1) | "\(.[0].t): \(map(.p) | unique | join(" "))"] | join("; ")' "$H/guard.json")
+# the setters of each key: what a row of its page sends; the bar modules' keys where the page has modules (sway's own bar has none)
+_gm=''; _gmods=$(jq -s '[.[] | select(.page == "bar") | .rows[] | select(.id | startswith("bar:row:module-"))] | length' "$H/guard.json")
+for _gk in $(grep -oE '^(DIALOG|BAR|WINPAD|DISPLAY)_[A-Z_]+' "$REPO/config.example" | sort -u); do
+    case $_gk in
+        BAR_OVERFLOW|DIALOG_TALK) continue ;;   # the allow list: a narrow bar's order, and talk, which spark's voice gates
+        BAR_GAUGES|BAR_HIDE|BAR_ORDER|BAR_PINS) [ "$_gmods" -gt 0 ] || continue; _gt='bar_module bar_move' ;;
+        BAR_GLYPHS) _gt=bar_labels ;; BAR_MOTION) _gt=bar_motion ;; BAR_POSITION) _gt='bar_top bar_bottom' ;; BAR_TEXT) _gt=bar_size ;;
+        BAR_TRAY) _gt=bar_tray ;; BAR_WORKSPACES) _gt=bar_workspaces ;; DIALOG_ANIMATION) _gt=animations ;;
+        DIALOG_ATTACH) _gt=home_attach ;; DIALOG_ATTACH_TYPES) _gt=home_types ;; DIALOG_ICONS) _gt=home_icons ;; DIALOG_MODEL) _gt=home_model ;;
+        DIALOG_SEMANTIC) _gt=home_semantic ;; DIALOG_SPACING) _gt=home_spacing ;; DISPLAY_IDLE) _gt=display_idle ;; DISPLAY_LOCK) _gt=display_lock ;;
+        DISPLAY_SAVER) _gt=theme_saver ;; WINPAD_BAND) _gt=pad_band ;; WINPAD_VIEW) _gt=pad_view ;; WINPAD_*) _gt=pad_place ;;
+        *) _gm="$_gm $_gk"; continue ;;   # a key the guard has never seen: a row for it, or the allow list
+    esac
+    # a Mac has no desktop: its pages hold no pad, no text labels, no screensaver, no dialog motion
+    case $(uname -s):$_gk in Darwin:WINPAD_*|Darwin:BAR_GLYPHS|Darwin:DISPLAY_SAVER|Darwin:DIALOG_ANIMATION) continue ;; esac
+    jq -e -s --arg t "$_gt" '($t | split(" ")) as $want | [.[] | .rows[] | .tool.name?, .step.set.name?, .switch.turn_on.name?, (.children // "" | select(endswith("/animations")) | "animations")] | any(. as $n | $want | index($n))' "$H/guard.json" >/dev/null || _gm="$_gm $_gk"
+done
+[ -z "$_gd" ] && [ -z "$_gm" ] && [ "$(jq -s length "$H/guard.json")" = 4 ] \
+    && ok "one name across the pages (v0.193): no row's words, group or setter on two of theme, display, bar and home; every key of theirs in config.example has its row" \
+    || bad "one name across the pages" "shared: ${_gd:-none} | keys with no row:${_gm:- none}"
 mcp theme "$(rq 1 tools/list)" "$(call 2 theme_words '{"hue":"blue","accent":"same","warmth":"cool","contrast":"normal"}')" "$(call 3 theme_words '{"hue":"blue","accent":"same","warmth":"cool","contrast":"normal","light":"dim","face":"neon","family":"stone","animation":"tide","drawing":"fjord"}')" "$(call 4 theme_delete '{"name":"nord"}')" "$(call 5 theme_back '{}')" "$(call 6 theme_words '{"hue":"blue","accent":"same","warmth":"cool","contrast":"normal","light":"dark","face":"neon","family":"stone","animation":"tide","drawing":"fjord","name":"a name that runs on and on past forty letters"}')" "$(call 7 theme_words '{"hue":"blue","accent":"same","warmth":"cool","contrast":"normal","light":"dark","face":"comic","family":"stone","animation":"tide","drawing":"fjord"}')"
 ans 1 | jq -e '.result.tools[] | select(.name == "theme_words") | .inputSchema.required == ["hue", "accent", "warmth", "contrast", "light", "face", "family", "animation", "drawing"] and .inputSchema.properties.light.enum == ["dark", "light"] and .inputSchema.properties.hue.enum[0] == "red" and .inputSchema.properties.accent.enum[-1] == "same" and .inputSchema.properties.name.maxLength == 40
         and .inputSchema.properties.face.enum == ["neon", "argon", "xenon", "radon", "krypton"] and .inputSchema.properties.family.enum == ["stone", "star", "banner"] and .inputSchema.properties.animation.enum == ["moon", "ripple", "tide", "embers", "sun", "flight", "atlas"] and (.inputSchema.properties.drawing.enum | index("fjord") != null and index("onsen") == null)' >/dev/null \

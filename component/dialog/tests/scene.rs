@@ -502,7 +502,7 @@ fn the_grid_keeps_its_rows_inside_the_frame_for_a_place_not_drawn_yet() {
     assert_eq!(word(&s, "home").2, Size::Small);
     assert_eq!(s.hit(30.0, 78.0), Some(&Target::Home));
     assert_eq!(
-        words(&s).iter().filter(|w| w.0.starts_with("voice")).map(|w| w.1).min_by(f64::total_cmp),
+        words(&s).iter().filter(|w| w.0 == "talk").map(|w| w.1).min_by(f64::total_cmp),
         Some(24.0 + 7.0 * M.sw),
         "after home and its bar"
     );

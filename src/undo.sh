@@ -38,6 +38,7 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
         theme:animation) pair_row "$(printf 'animation %s' "$(anim_now)")" "$(tl 'animation %s' "$(anim_now)")" ;;
         theme:glyphs) _tlw=off; [ "$BAR_GLYPHS" != words ] || _tlw=on; pair_row "$(printf 'glyphs %s' "$BAR_GLYPHS")" "$(tl 'text labels %s' "$_tlw")" ;;
         theme:icons) pair_row "$(printf 'icons %s' "$DIALOG_ICONS")" "$(tl 'app icons %s' "$DIALOG_ICONS")" ;;
+        theme:saver|display:saver) pair_row "$(printf 'saver %s' "${DISPLAY_SAVER:-clock}")" "$(tl 'screensaver %s' "${DISPLAY_SAVER:-clock}")" ;;
         theme:spacing) pair_row "$(printf 'spacing %s' "$DIALOG_SPACING")" "$(tl 'app spacing %s' "$DIALOG_SPACING")" ;;
         theme:family) pair_row "$(printf 'family %s' "$GLYPH_FAMILY")" "$(tl 'icon set %s' "$GLYPH_FAMILY")" ;;
         theme:face) _fw=$(face_word "${FONT%%:*}") && pair_row "$(printf 'face %s' "$_fw")" "$(tl 'font %s' "$_fw")" ;;   # a face of your own: no inverse
@@ -50,7 +51,17 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
         bar:off) pair_row "on" "$(tl 'bar shown')" ;;
         bar:on) pair_row "off" "$(tl 'bar hidden')" ;;
         bar:top|bar:bottom) case $(bar_place) in hidden) pair_row "off" "$(tl 'bar hidden')" ;; *) pair_row "$(printf '%s' "$BAR_POSITION")" "$(tl 'bar %s' "$(bar_place_words "$BAR_POSITION")")" ;; esac ;;
-        bar:text) pair_row "$(printf 'text %s' "$BAR_TEXT")" "$(tl 'bar text %s' "$BAR_TEXT")" ;;
+        bar:text|bar:size) pair_row "$(printf 'size %s' "$BAR_TEXT")" "$(tl 'bar size %s' "$BAR_TEXT")" ;;
+        bar:labels) _tlw=off; [ "$BAR_GLYPHS" != words ] || _tlw=on; pair_row "$(printf 'labels %s' "$_tlw")" "$(tl 'text labels %s' "$(tl "$_tlw")")" ;;
+        bar:motion) _bmo=on; [ "$BAR_MOTION" != no ] || _bmo=off; pair_row "$(printf 'motion %s' "$_bmo")" "$(tl 'bar motion %s' "$(tl "$_bmo")")" ;;
+        bar:pad-place) pair_row "$(printf 'pad-place %s width=%s side=%s height=%s' "${WINPAD_PLACE:-bar}" "${WINPAD_WIDTH:-0}" "${WINPAD_SIDE_WIDTH:-36}" "${WINPAD_HEIGHT:-0}")" "$(tl 'the pad as it was')" ;;
+        bar:pad-view) pair_row "$(printf 'pad-view %s' "${WINPAD_VIEW:-icons}")" "$(tl 'pad view %s' "${WINPAD_VIEW:-icons}")" ;;
+        bar:pad-band) pair_row "$(printf 'pad-band %s' "${WINPAD_BAND:-off}")" "$(tl 'pad band %s' "${WINPAD_BAND:-off}")" ;;
+        home:icons) pair_row "$(printf 'icons %s' "$DIALOG_ICONS")" "$(tl 'app icons %s' "$DIALOG_ICONS")" ;;
+        home:spacing) pair_row "$(printf 'spacing %s' "$DIALOG_SPACING")" "$(tl 'app spacing %s' "$DIALOG_SPACING")" ;;
+        home:semantic|home:attach|home:model) case $_a in semantic) _hv=$DIALOG_SEMANTIC; _hw='search by meaning' ;; attach) _hv=$DIALOG_ATTACH; _hw=attach ;; *) _hv=$DIALOG_MODEL; _hw=model ;; esac
+            _hv=$(home_onoff "$_hv"); pair_row "$(printf '%s %s' "$_a" "$_hv")" "$(tl '%s %s' "$(tl "$_hw")" "$(tl "$_hv")")" ;;
+        home:types) pair_row "$(printf 'types %s' "$DIALOG_ATTACH_TYPES")" "$(tl 'attach takes %s' "$DIALOG_ATTACH_TYPES")" ;;
         bar:workspaces) pair_row "$(printf 'workspaces %s' "$BAR_WORKSPACES")" "$(tl 'bar workspaces %s' "$BAR_WORKSPACES")" ;;
         bar:tray) if [ "$BAR_TRAY" = yes ]; then pair_row "tray on" "$(tl 'tray on')"; else pair_row "tray off" "$(tl 'tray off')"; fi ;;
         theme:wallpaper|theme:wallpaper-picture|theme:wallpaper-color) _cur=$(wall_name); if [ -n "$_cur" ]; then pair_row "$(printf 'wallpaper %s' "$_cur")" "$(tl 'wallpaper %s' "$_cur")"; else pair_row "$(printf 'wallpaper-picture %s' "$WALLPAPER")" "$(tl 'wallpaper %s' "${WALLPAPER##*/}")"; fi ;;
@@ -342,6 +353,7 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         theme:transparency) case ${3%\%} in more|less|[0-9]|[1-4][0-9]|50) echo "${3%\%}"; return 0 ;; *) echo "$(tl 'theme: transparency takes more or less, or a percent from 0 to 50')"; return 1 ;; esac ;;
         theme:preview) case "|$(theme_enum)|off|" in *"|${3:-}|"*) echo "$3"; return 0 ;; esac; echo "$(tl "theme: preview takes a palette's name, or off")"; return 1 ;;
         theme:glyphs) case ${3:-} in signs|words) echo "$3"; return 0 ;; *) echo "$(tl 'theme: glyphs takes signs or words')"; return 1 ;; esac ;;
+        theme:saver|display:saver) _p=$(saver_problem "${3:-}"); [ -z "$_p" ] && { echo "$3"; return 0; }; echo "$1: $_p"; return 1 ;;
         theme:icons) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl 'theme: icons takes on or off')"; return 1 ;; esac ;;
         theme:spacing) case ${3:-} in none|groups|rows) echo "$3"; return 0 ;; *) echo "$(tl 'theme: spacing takes none, groups or rows')"; return 1 ;; esac ;;
         theme:family) case " $GLYPH_FAMILIES " in *" ${3:-none} "*) echo "$3"; return 0 ;; *) echo "$(tl 'theme: family takes stone, star or banner')"; return 1 ;; esac ;;
@@ -376,7 +388,13 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
             echo "$3"; return 0 ;;
         bar:on|bar:off|bar:top|bar:bottom) echo ''; return 0 ;;   # set, never toggled
         media:play|media:pause|media:toggle|media:next|media:previous|media:stop) echo ''; return 0 ;;   # the player says what it takes
-        bar:text) case ${3:-} in auto|bigger|smaller|[6-9]|[1-3][0-9]|40) echo "$3"; return 0 ;; *) echo "$(tl 'bar: text takes auto, a size from 6 to 40, bigger or smaller')"; return 1 ;; esac ;;
+        bar:text|bar:size) case ${3:-} in auto|bigger|smaller|[6-9]|[1-3][0-9]|40) echo "$3"; return 0 ;; *) echo "$(tl 'bar: size takes auto, a size from 6 to 40, bigger or smaller')"; return 1 ;; esac ;;
+        bar:labels|bar:motion|bar:pad-band|home:semantic|home:attach|home:model) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl '%s: %s takes on or off' "$1" "$2")"; return 1 ;; esac ;;
+        bar:pad-view) case ${3:-} in icons|titles) echo "$3"; return 0 ;; *) echo "$(tl 'bar: pad view takes icons or titles')"; return 1 ;; esac ;;
+        bar:pad-place) winpad_place_ok "${3%% width=*}" && { echo "$3"; return 0; }; echo "$(tl 'pad place: bar, or top, bottom, left or right and center, start, end or pixels along that edge, or free X Y')"; return 1 ;;
+        home:icons) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl 'home: icons takes on or off')"; return 1 ;; esac ;;
+        home:spacing) case ${3:-} in none|groups|rows) echo "$3"; return 0 ;; *) echo "$(tl 'home: spacing takes none, groups or rows')"; return 1 ;; esac ;;
+        home:types) [ -n "${3:-}" ] && { echo "$3"; return 0; }; echo "$(tl 'home: types takes file endings: txt md')"; return 1 ;;
         bar:tray) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl 'bar: tray takes on or off')"; return 1 ;; esac ;;
         bar:workspaces) case ${3:-} in [1-9]|10) echo "$3"; return 0 ;; *) echo "$(tl 'bar: workspaces takes a count from 1 to 10')"; return 1 ;; esac ;;
         bar:module|bar:move|bar:restore) printf '%s\n' "${3:-}"; return 0 ;;   # the step's own function says what it does not take

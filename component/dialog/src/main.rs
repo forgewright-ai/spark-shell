@@ -795,6 +795,7 @@ fn main() {
     let mut colors = Palette::from(|k| std::env::var(k).ok());
     let mut pal = if a.window { colors.clone() } else { Palette::from_env() };
     let labels: Vec<String> = a.providers.iter().map(|(l, _)| l.clone()).collect();
+    let launch = (a.cfg.plus, a.cfg.model, a.cfg.semantic.clone()); // what the launch offers; home's switches gate it (v0.193)
     let mut app = App::new(a.cfg, &labels);
     app.glyphs = spark_dialog::glyphs::Glyphs::from_env();
     unsafe {
@@ -1064,6 +1065,19 @@ fn main() {
                 if again && app.apps.loaded && app.apps.pending.is_none() {
                     app.apps_request(serde_json::json!({"op":"catalog"}));
                 }
+                dirty = true;
+            }
+            // home's switches (v0.193): what the launch offered, turned off and on again by the config while the dialog runs
+            let (plus, model) = (launch.0 && !prefs.attach_off, launch.1 && !prefs.model_off);
+            let semantic = launch.2.clone().filter(|_| !prefs.semantic_off);
+            if plus != app.cfg.plus || model != app.cfg.model || semantic != app.cfg.semantic {
+                app.cfg.plus = plus;
+                app.cfg.model = model;
+                app.cfg.semantic = semantic;
+                dirty = true;
+            }
+            if let Some(t) = prefs.attach_types.as_ref().filter(|t| **t != app.cfg.attach) {
+                app.cfg.attach = t.clone();
                 dirty = true;
             }
             if app.monday_first != prefs.monday {

@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # ---------------------------------------------- verbs: theme, font, quiet
 # sets: MOTION_DIR MOTION_NOW THEME_COLOR_WORDS THEME_WORDS WORDS_TAKE
-# reads: ANIMATION_NAMES CONFIG CONFIG_DIR CONSOLE_AGAIN CONSOLE_COLORS CONSOLE_RGB CONSOLE_UNIT FONT_FACES GALLERY_KEYS GLYPH_FAMILIES LOOKS_DIR LOOK_FORMAT MODE NEON NEON_OLD NL OS PALETTE_DIR PALETTE_MARK PALETTE_WHY PANEL_SEP PATH_REFUSED PM RENDERED REPO ROOT SCENE_MAKE STATE_DIR TAB TERMINAL_SEEN TERM_PALETTE_FORMATS THEME_ENV THEME_FILE_PICTURE_MAX THEME_KEYS THEME_TRASH TMP WALL_NAMES WALL_SCENES WALL_SHIPPED
+# reads: ANIMATION_NAMES CONFIG CONFIG_DIR CONSOLE_AGAIN CONSOLE_COLORS CONSOLE_RGB CONSOLE_UNIT FONT_FACES GALLERY_KEYS GLYPH_FAMILIES LOOKS_DIR LOOK_FORMAT MODE NEON NEON_OLD NL OS PALETTE_DIR PALETTE_MARK PALETTE_WHY PANEL_SEP PANEL_TICK PATH_REFUSED PM RENDERED REPO ROOT SCENE_MAKE STATE_DIR TAB TERMINAL_SEEN TERM_PALETTE_FORMATS THEME_ENV THEME_FILE_PICTURE_MAX THEME_KEYS THEME_TRASH TMP WALL_NAMES WALL_SCENES WALL_SHIPPED
 refuse_in() { echo "spark-shell $1: $2"; exit 1; }   # refuse_in VERB SENTENCE
 seat_on() { _r=$(rc_files); _r=${_r%% *}; [ -L "$HOME/$_r" ] && [ "$(readlink "$HOME/$_r")" = "$(rc_tree)/$_r" ]; }
 look_now() {   # after a palette change
@@ -30,7 +30,7 @@ verb_close() {   # verb_close SENTENCE -> a verb's last line
     else echo "$1"; fi
 }
 
-THEME_WORDS='none show list save delete back wallpaper text transparency animation glyphs icons spacing family face workspaces motion picture gallery install preview variant screens rename duplicate restore color colors pointer clock pair portrait panel loop reel export'   # no theme may be named one
+THEME_WORDS='none show list save delete back wallpaper text transparency animation saver glyphs icons spacing family face workspaces motion picture gallery install preview variant screens rename duplicate restore color colors pointer clock pair portrait panel loop reel export'   # no theme may be named one
 cmd_theme() {   # cmd_theme [NAME|none|show|list|WORD ARG...|"WORDS"]
     config_mend; [ -n "${THEME_LOCKED:-}" ] || config_load   # under the lock it is read already
     [ "$MODE" != dry ] || theme_dry_takes "$@"
@@ -50,7 +50,7 @@ cmd_theme() {   # cmd_theme [NAME|none|show|list|WORD ARG...|"WORDS"]
         install) shift; [ -n "${LOGIN_ACCOUNT+set}" ] || pm_detect; theme_install "$@"; return ;;   # a gallery's wallpaper reaches the login screen's step, which reads its account
         screens) shift; theme_screens "$@"; return ;;
         workspaces) refuse_in theme "the glyph family names the workspaces now -- spark-shell theme family stone, star or banner" ;;   # not a theme name
-        rename|duplicate|restore|color|colors|pointer|clock|pair|portrait|panel|loop|reel|back|wallpaper|text|transparency|animation|glyphs|icons|spacing|family|face|motion|picture|variant)
+        rename|duplicate|restore|color|colors|pointer|clock|pair|portrait|panel|loop|reel|back|wallpaper|text|transparency|animation|saver|glyphs|icons|spacing|family|face|motion|picture|variant)
             if [ $# -gt 1 ] || [ "$1" = back ]; then theme_locked theme_change "$@"; else theme_change "$@"; fi   # bare, it is a question
             return ;;
     esac
@@ -76,6 +76,7 @@ theme_change() {   # theme_change WORD ARG... -- one of the theme's words that c
         text) shift; theme_text "$@" ;;
         transparency) shift; theme_transparency "$@" ;;
         animation) shift; theme_animation "$@" ;;
+        saver) shift; theme_saver "$@" ;;
         glyphs) shift; theme_glyphs "$@" ;;
         icons) shift; theme_icons "$@" ;;
         spacing) shift; theme_spacing "$@" ;;
@@ -132,6 +133,8 @@ theme_apply() {   # theme_apply NAME|none [back] -- back keeps the history
         for _k in BAR_GLYPHS GLYPH_FAMILY DIALOG_ICONS DIALOG_SPACING; do   # never WALLPAPER_MOTION: moving or still is yours, whatever the theme (v0.174.1)
             _v=$(look_get "$_td" "$_k"); [ -z "$_v" ] || look_take "$_k" "$_v"
         done
+        # its screensaver (v0.193), where one runs here; a theme saved before keeps yours
+        _v=$(look_get "$_td" DISPLAY_SAVER); [ -z "$_v" ] || [ -n "$(saver_problem "$_v")" ] || look_take DISPLAY_SAVER "$_v"
     elif [ "$name" != none ] && [ "$OS" != Darwin ] && [ "$DESKTOP" = sway ] && ! wall_yours && _w=$(wall_for_palette "$name") && [ "$_w" != "$WALLPAPER" ]; then look_take WALLPAPER "$_w"   # the palette's drawing, unless a picture of yours
     else _w=''; fi
     # none is yours, and stays, unless the theme in use asked for it: then the next theme brings its own (a theme with no motion
@@ -247,7 +250,7 @@ look_write() {   # look_write DIR -- the look in use as the theme DIR, its pictu
     else _lwl="$_lwl${NL}WALLPAPER=$WALLPAPER"; fi
     _lwo=$(face_word "${FONT%%:*}") || _lwo=''; _lwl="$_lwl${_lwo:+${NL}FACE=$_lwo}"   # your own face stays out
     _lwo=$(look_font_size); case $_lwo in [6-9]|[1-3][0-9]|40) _lwl="$_lwl${NL}TEXT_SIZE=$_lwo" ;; esac   # only a size theme text sets
-    _lwl="$_lwl${NL}ALPHA=$ALPHA${NL}POINTER=${POINTER:-}${NL}ANIMATION=$(anim_now)${NL}BAR_GLYPHS=$BAR_GLYPHS${NL}GLYPH_FAMILY=$GLYPH_FAMILY${NL}DIALOG_ICONS=$DIALOG_ICONS${NL}DIALOG_SPACING=$DIALOG_SPACING"
+    _lwl="$_lwl${NL}ALPHA=$ALPHA${NL}POINTER=${POINTER:-}${NL}ANIMATION=$(anim_now)${NL}BAR_GLYPHS=$BAR_GLYPHS${NL}GLYPH_FAMILY=$GLYPH_FAMILY${NL}DIALOG_ICONS=$DIALOG_ICONS${NL}DIALOG_SPACING=$DIALOG_SPACING${NL}DISPLAY_SAVER=${DISPLAY_SAVER:-clock}"
     if look_write_files "$_lws" "$_lwp" "$_lwn" "$_dsn" && write_whole "$_dsn/look.env" printf '%s\n' "$_lwl" && dir_swap "$1"; then
         look_take THEME "$_lwn"; [ -z "$_lww" ] || look_take WALLPAPER "$1/$_lww"   # the folder's copy from now on
         if look_taken 2>"$TMP/store.why"; then
@@ -770,38 +773,33 @@ family_step() {   # family_step stone|star|banner -> the receipt; 1 when refused
     dialog_look   # a home that is open takes the family too
     echo "$(tl 'icon set %s' "$1")"
 }
-theme_glyphs() {   # theme_glyphs [signs|words] -- the bar's
+theme_saver() {   # theme_saver [NAME] -- what the idle screen shows behind its clock: the savers that run here, the one in use checked
+    if [ -z "${1:-}" ]; then
+        for _x in $(saver_list); do if [ "$_x" = "$DISPLAY_SAVER" ]; then echo "$PANEL_TICK $_x"; else echo "  $_x"; fi; done; return 0
+    fi
+    [ $# -eq 1 ] || refuse_in theme "saver takes one name: $(saver_list | sed 's/ /, /g')"
+    _p=$(saver_problem "$1"); [ -z "$_p" ] || refuse_in theme "$_p"
+    saver_step "$1" || exit 1   # the idle window reads it at start: nothing to restart
+}
+verb_moved() { printf '%s\n' "$(tl 'spark-shell %s is spark-shell %s now; the old words go in a later update' "$1" "$2")" >&2; }   # verb_moved OLD NEW -- a verb that moved (v0.193) still answers, and says where it went
+theme_glyphs() {   # theme_glyphs [signs|words] -- the bar's; bar labels since v0.193
+    verb_moved 'theme glyphs' 'bar labels'
     [ -n "${1:-}" ] || { echo "$(tl 'the bar in %s %s signs or words' "$BAR_GLYPHS" "$PANEL_SEP")"; return; }
     [ $# -eq 1 ] || refuse_in theme "glyphs takes one word: signs or words"
-    glyphs_step "$1" || exit 1
+    case $1 in words) set -- on ;; signs) set -- off ;; *) echo "$(tl 'glyphs takes signs or words')"; exit 1 ;; esac
+    bar_labels_step "$1" || exit 1
 }
-theme_icons() {   # theme_icons [on|off] -- home's app icons
+theme_icons() {   # theme_icons [on|off] -- home's app icons; home icons since v0.193
+    verb_moved 'theme icons' 'home icons'
     [ -n "${1:-}" ] || { echo "$(tl 'app icons %s %s on or off' "$DIALOG_ICONS" "$PANEL_SEP")"; return; }
     [ $# -eq 1 ] || refuse_in theme "icons takes one word: on or off"
-    icons_step "$1" || exit 1
+    home_icons_step "$1" || exit 1
 }
-icons_step() {   # icons_step on|off -> the receipt; 1 when refused
-    case $1 in on|off) ;; *) echo "$(tl 'icons takes on or off')"; return 1 ;; esac
-    ! config_is DIALOG_ICONS "$1" || { echo "$(tl 'app icons are %s already' "$1")"; return 1; }
-    config_set DIALOG_ICONS "$1" >/dev/null; DIALOG_ICONS=$1; export DIALOG_ICONS
-    echo "$(tl 'app icons %s' "$1")"
-}
-theme_spacing() {   # theme_spacing [none|groups|rows] -- home's apps
+theme_spacing() {   # theme_spacing [none|groups|rows] -- home's apps; home spacing since v0.193
+    verb_moved 'theme spacing' 'home spacing'
     [ -n "${1:-}" ] || { echo "$(tl 'app spacing %s %s none, groups or rows' "$DIALOG_SPACING" "$PANEL_SEP")"; return; }
     [ $# -eq 1 ] || refuse_in theme "spacing takes one word: none, groups or rows"
-    spacing_step "$1" || exit 1
-}
-spacing_step() {   # spacing_step none|groups|rows -> the receipt; 1 when refused
-    case $1 in none|groups|rows) ;; *) echo "$(tl 'spacing takes none, groups or rows')"; return 1 ;; esac
-    ! config_is DIALOG_SPACING "$1" || { echo "$(tl 'app spacing is %s already' "$1")"; return 1; }
-    config_set DIALOG_SPACING "$1" >/dev/null; DIALOG_SPACING=$1; export DIALOG_SPACING
-    echo "$(tl 'app spacing %s' "$1")"
-}
-glyphs_step() {   # glyphs_step signs|words -> the receipt; 1 when refused
-    case $1 in signs|words) ;; *) echo "$(tl 'glyphs takes signs or words')"; return 1 ;; esac
-    ! config_is BAR_GLYPHS "$1" || { echo "$(tl 'the bar is in %s already' "$1")"; return 1; }
-    config_set BAR_GLYPHS "$1" >/dev/null; BAR_GLYPHS=$1; export BAR_GLYPHS; bar_redraw
-    echo "$(tl 'the bar in %s' "$1")"
+    home_spacing_step "$1" || exit 1
 }
 # the loop cache; a player of yours is never stopped
 MOTION_DIR=${XDG_CACHE_HOME:-$HOME/.cache}/spark-shell/motion

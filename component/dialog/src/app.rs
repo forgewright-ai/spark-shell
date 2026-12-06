@@ -287,13 +287,14 @@ const WORKSPACE_SAYS: [&str; 13] = [
     "layout_restore",
     "layout_add",
 ];
-/// Settings: a section each, then Talk and Connections, in this order, under their groups (#137); About is a
-/// row of the system place since v0.153 (a place of the home from v0.114, #136). Appearance first since v0.166.
-pub const SETTINGS: [(&str, &str, &str); 26] = [
+/// Settings: a section each, then Connections, in this order, under their groups (#137); About is a row of the
+/// system place since v0.153 (a place of the home from v0.114, #136). Appearance first since v0.166; home's own page
+/// since v0.193, which holds talk, and no wallpaper entry (theme's page has it).
+pub const SETTINGS: [(&str, &str, &str); 25] = [
     ("theme", "theme", "palette, wallpaper and text"),
-    ("wallpaper", "wallpaper", "the desktop picture"),
     ("display", "display", "screens, brightness, idle and lock"),
     ("bar", "bar", "the status bar"),
+    ("home", "home", "apps, search and ask"),
     ("out", "sound", "output and volume"),
     ("mic", "microphone", "input and level"),
     ("media", "media", "what plays, and its controls"),
@@ -314,7 +315,6 @@ pub const SETTINGS: [(&str, &str, &str); 26] = [
     ("passwords", "passwords", "saved passwords and the keyring"),
     ("accounts", "accounts", "people, their roles, the AI's reach"),
     ("language", "language & region", "words, dates and units"),
-    ("talk", "voice input", "click the mic, or off"),
     ("connections", "connections", "tools and the model"),
 ];
 
@@ -330,7 +330,7 @@ pub fn setting_group(label: &str) -> &'static str {
         "storage" | "keyboard" | "mouse" | "touchpad" | "printers" | "scanners" => "devices",
         // appearance, the word people search for (v0.161: look before); notifications is no part of it. The screens
         // are how the desktop looks, so display is there too (v0.167)
-        "theme" | "wallpaper" | "display" | "bar" => "appearance",
+        "theme" | "display" | "bar" | "home" => "appearance",
         "notifications" => "notifications",
         // power and spark since v0.153: system is a place of the home now, and no group of settings shares its name
         "power" | "bat" => "power",
@@ -2335,12 +2335,12 @@ impl App {
             .collect()
     }
 
-    /// The rows of Settings shown here: a section that runs, Talk where talk is offered, Connections always.
+    /// The rows of Settings shown here: a section that runs, Connections always.
     pub fn settings(&self) -> Vec<usize> {
         SETTINGS
             .iter()
             .enumerate()
-            .filter(|(_, (l, _, _))| *l == "connections" || (*l == "talk" && self.cfg.talk) || self.providers.iter().any(|p| &p.label == l && p.dead.is_none()))
+            .filter(|(_, (l, _, _))| *l == "connections" || self.providers.iter().any(|p| &p.label == l && p.dead.is_none()))
             .map(|(i, _)| i)
             .collect()
     }
@@ -2495,7 +2495,7 @@ impl App {
             ("general", "ask spark", k(HintKey::Ask)),
             ("general", "new line in the prompt", k(HintKey::Newline)),
             ("general", "open or close the conversation", k(HintKey::Conversation)),
-            ("general", "move between attach, model, voice input", k(HintKey::Tab)),
+            ("general", "move between attach, model, talk", k(HintKey::Tab)),
             ("general", "view the selected row", k(HintKey::View)),
             ("general", "show actions", k(HintKey::Actions)),
             ("general", "rename the selected row", k(HintKey::Rename)),
@@ -5798,9 +5798,6 @@ impl App {
                 if label == "connections" {
                     return self.go(View::Connections);
                 }
-                if label == "talk" {
-                    return self.go(View::Talk);
-                }
                 if let Some(v) = self.place(label) {
                     self.go(v);
                 }
@@ -5865,6 +5862,9 @@ impl App {
                 } else if let Some(call) = row.tool {
                     if call.name == "about_open" {
                         return self.go(View::About);
+                    }
+                    if call.name == "home_talk" && self.cfg.talk {
+                        return self.go(View::Talk); // home's talk row: the dialog's own page (v0.193)
                     }
                     self.pick_step(p, call, &row.text);
                 } else if !row.more.is_empty() {
@@ -6121,7 +6121,7 @@ impl App {
             }
             // a control that cannot act says why, on the status row: Enter or a click is never silent (v0.124.4)
             3 if self.cfg.talk => self.refuse(&if self.voice_on {
-                spark_theme::lang::tr("voice input is off: the voice input page turns it on")
+                spark_theme::lang::tr("talk is off: the talk row of home turns it on")
             } else {
                 spark_theme::lang::tr("spark's voice is off: spark voice clear turns it on")
             }),
@@ -8275,7 +8275,7 @@ impl App {
             View::Section(p) | View::Folder(p, _) | View::Steps(p) => section_name(&self.providers[*p].label).to_lowercase(),
             View::About => "about".into(),
             View::Models => "model".into(),
-            View::Talk => "voice input".into(),
+            View::Talk => "talk".into(),
             View::Connections => "connections".into(),
             View::Preview => "view".into(),
             View::Found(k, _) => k.name().into(),
