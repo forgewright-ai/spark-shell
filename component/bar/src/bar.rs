@@ -289,6 +289,9 @@ pub struct Module {
     pub toggle: bool,
     /// Its name and state in words.
     pub label: Option<String>,
+    /// A level for each screen, by its port, where the line says one: the brightness. Each output's bar shows its own
+    /// screen's, and a screen the line does not name has none of it.
+    pub outputs: Vec<(String, i32)>,
 }
 
 impl Module {
@@ -319,7 +322,38 @@ impl Module {
             unit: unit(o.get("unit").and_then(Value::as_str)),
             toggle: flag("toggle"),
             label: Some(said("label").trim().to_string()).filter(|s| !s.is_empty()),
+            outputs: o
+                .get("outputs")
+                .and_then(Value::as_object)
+                .map(|ports| {
+                    ports
+                        .iter()
+                        .filter_map(|(port, level)| Some((plain(port), level.as_i64()?.clamp(0, 100) as i32)))
+                        .filter(|(port, _)| !port.is_empty())
+                        .collect()
+                })
+                .unwrap_or_default(),
         })
+    }
+
+    /// The module on an output's bar: the key its level is kept under and its level. A module with a level for each
+    /// screen is kept as name@port, at that screen's level; on a screen the line does not name it is not on the bar.
+    pub fn on(&self, output: &str) -> Option<(String, Option<i32>)> {
+        if self.outputs.is_empty() {
+            return Some((self.name.clone(), self.level));
+        }
+        self.outputs
+            .iter()
+            .find(|(port, _)| port == output)
+            .map(|(port, level)| (format!("{}@{port}", self.name), Some(*level)))
+    }
+
+    /// Every level the module has, each under its key: its own, or one for each screen.
+    fn keyed(&self) -> Vec<(String, i32)> {
+        if self.outputs.is_empty() {
+            return self.level.map(|l| (self.name.clone(), l)).into_iter().collect();
+        }
+        self.outputs.iter().map(|(port, level)| (format!("{}@{port}", self.name), *level)).collect()
     }
 
     /// The module's name and state in words: its label, else its name; never empty.
@@ -512,12 +546,11 @@ impl Levels {
     pub fn said(&mut self, modules: &[Module], at: u64) -> bool {
         let mut all: Vec<Drawn> = vec![];
         let mut changed = false;
-        for m in modules {
-            let Some(level) = m.level else { continue };
-            let mut d = self.all.iter().find(|d| d.name == m.name).cloned().unwrap_or_else(|| {
+        for (name, level) in modules.iter().flat_map(Module::keyed) {
+            let mut d = self.all.iter().find(|d| d.name == name).cloned().unwrap_or_else(|| {
                 changed = true;
                 Drawn {
-                    name: m.name.clone(),
+                    name: name.clone(),
                     level,
                     from: level,
                     since: None,
@@ -970,6 +1003,7 @@ pub fn stand_at(edge: Edge) -> Click {
         relative_y: 0,
         width: 0,
         height: 0,
+        output: String::new(),
     }
 }
 
@@ -985,6 +1019,7 @@ pub fn move_click(mv: &crate::arrange::Move) -> Click {
         relative_y: 0,
         width: 0,
         height: 0,
+        output: String::new(),
     }
 }
 
@@ -1171,6 +1206,8 @@ pub struct Grip {
 /// pointer and the keys do (the binding mode, a note), and what was left out for width, in the order it went.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Layout {
+    /// The output it is laid out for: a click says it, so a level for each screen is set on this one.
+    pub output: String,
     pub width: i32,
     pub height: i32,
     pub edge: Edge,
@@ -1189,6 +1226,8 @@ pub struct Layout {
 /// its number, then its gauge.
 struct Piece<'a> {
     m: &'a Module,
+    /// The key its level is kept under on this output: its name, or name@port.
+    key: String,
     /// Its sign is an icon the bar has a drawing of: it stands for the sign's glyphs.
     icon: bool,
     sign: Vec<String>,
@@ -1291,6 +1330,7 @@ fn drop_order(pieces: &[Piece], overflow: &[String]) -> Vec<String> {
 pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
     let (cell, h) = (m.cell.max(1), m.height);
     let mut lay = Layout {
+        output: scene.output.to_string(),
         width: scene.width,
         height: h,
         edge: scene.edge,
@@ -1347,11 +1387,14 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
     let mut pieces: Vec<Piece> = vec![];
     if scene.status == Status::Ok {
         for module in scene.modules.iter().filter(|module| module.name != MENU && module.name != PAD_ROOM) {
-            let level = scene.levels.level(&module.name).or(module.level);
+            // a level for each screen: this output's, and none of the module on a screen the line does not name
+            let Some((key, said)) = module.on(scene.output) else { continue };
+            let level = scene.levels.level(&key).or(said);
             let control = module.pinned && level.is_some();
             let icon = crate::icons::shapes(&module.icon).is_some();
             let piece = Piece {
                 m: module,
+                key,
                 icon,
                 sign: if icon { vec![] } else { glyphs(&module.sign) },
                 level: level.unwrap_or(0),
@@ -1499,7 +1542,7 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
         }
         before = Some(p.m);
         let state = p.m.state;
-        let sets = (p.m.set && scene.levels.level(&p.m.name).is_some()).then(|| p.m.name.clone());
+        let sets = (p.m.set && scene.levels.level(&p.key).is_some()).then(|| p.key.clone());
         let part = |word: &str, rect: Rect, kind: Kind, tone: Tone, what: What| Target {
             state,
             sets: sets.clone(),
@@ -1562,7 +1605,7 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
                 // as wide as it is drawn: its digits and its unit, from the left
                 let shown = number(p.level, &unit).iter().filter(|g| g.is_some()).count() as i32;
                 let number = What::Number {
-                    module: p.m.name.clone(),
+                    module: p.key.clone(),
                     level: p.level,
                     x,
                     unit,
@@ -1610,14 +1653,22 @@ pub struct Click {
     pub relative_y: i32,
     pub width: i32,
     pub height: i32,
+    /// The output whose bar it is on, after swaybar's keys: a level for each screen is set on that one. Empty for a
+    /// click of no bar's own, a move or a drop.
+    pub output: String,
 }
 
 impl Click {
-    /// The click as one JSON object, its keys in swaybar's order.
+    /// The click as one JSON object, its keys in swaybar's order, then the output where it has one.
     pub fn json(&self) -> String {
         let text = |s: &str| serde_json::to_string(s).unwrap_or_else(|_| "\"\"".into());
+        let output = if self.output.is_empty() {
+            String::new()
+        } else {
+            format!(",\"output\":{}", text(&self.output))
+        };
         format!(
-            "{{\"name\":{},\"instance\":{},\"button\":{},\"x\":{},\"y\":{},\"relative_x\":{},\"relative_y\":{},\"width\":{},\"height\":{}}}",
+            "{{\"name\":{},\"instance\":{},\"button\":{},\"x\":{},\"y\":{},\"relative_x\":{},\"relative_y\":{},\"width\":{},\"height\":{}{output}}}",
             text(&self.name),
             text(&self.instance),
             self.button,
@@ -1866,6 +1917,7 @@ impl Layout {
                 relative_y: ry,
                 width: t.rect.w,
                 height: t.rect.h,
+                output: self.output.clone(),
             }),
         };
         let set = t.sets.as_ref().and_then(|module| {
@@ -4220,9 +4272,10 @@ mod tests {
         let l = sheet(1200);
         let levels = levels_of(&mods(SHEET));
         let c = send(l.press(882.6, 9.2, 1, &levels).act);
+        // swaybar's keys, then the output whose bar it is
         assert_eq!(
             c.json(),
-            r#"{"name":"out","instance":"gauge","button":1,"x":882,"y":9,"relative_x":22,"relative_y":9,"width":50,"height":36}"#
+            r#"{"name":"out","instance":"gauge","button":1,"x":882,"y":9,"relative_x":22,"relative_y":9,"width":50,"height":36,"output":"A"}"#
         );
         // each part under its word: the sign is name, then gauge, pct and text
         let part = |x: f64| {
@@ -4845,6 +4898,51 @@ mod tests {
         assert!(text.contains("target\tA\tout.name\t840\t0\t10\t36\ttoggle\tok\t-\toutput 55%\n"), "{text}");
         assert!(text.contains("target\tA\tkb.text\t1060\t0\t20\t36\ttoggle\tok\t-\tkeyboard us\n"));
         assert_eq!(text.matches("\ttoggle\t").count(), 3);
+    }
+
+    #[test]
+    fn each_screen_shows_and_sets_its_own_brightness() {
+        // the line says a level for each screen: A at 30, B at 80; the focused one's is the module's own
+        let line = r#"[{"name":"light","group":"screen","sign":"\u263c","level":80,"set":true,"pinned":true,"outputs":{"A":30,"B":80,"":5,"C":"x"}}]"#;
+        let m = mods(line);
+        assert_eq!(
+            m[0].outputs,
+            [("A".to_string(), 30), ("B".to_string(), 80)],
+            "a port with no name or no level is none"
+        );
+        let mut levels = levels_of(&m);
+        assert_eq!(
+            (levels.level("light@A"), levels.level("light@B"), levels.level("light")),
+            (Some(30), Some(80), None)
+        );
+        let on = |output: &str, levels: &Levels| lay_on(output, 1200, Edge::Top, Status::Ok, &m, levels, &five(), None, &ten());
+        let number = |l: &Layout| match &target(l, "light.pct").what {
+            What::Number { module, level, .. } => (module.clone(), *level),
+            other => panic!("{other:?}"),
+        };
+        let (a, b) = (on("A", &levels), on("B", &levels));
+        assert_eq!((number(&a), number(&b)), (("light@A".to_string(), 30), ("light@B".to_string(), 80)));
+        assert_eq!(target(&a, "light.gauge").what, What::Gauge { full: 2 });
+        // a screen the line does not name has no brightness on its bar
+        assert_eq!(on("C", &levels).find("light.name"), None);
+        // the wheel on A's bar steps A's level, and its click says A
+        let x = target(&a, "light.name").rect.x as f64 + 5.0;
+        let up = a.press(x, 18.0, 4, &levels);
+        assert_eq!(up.set, Some(("light@A".to_string(), 35)));
+        let c = send(up.act);
+        assert_eq!((c.name.as_str(), c.output.as_str()), ("light", "A"));
+        assert!(c.json().ends_with(r#""height":36,"output":"A"}"#), "{}", c.json());
+        assert!(levels.set("light@A", 35, 1000));
+        assert_eq!((number(&on("A", &levels)).1, number(&on("B", &levels)).1), (35, 80), "B stays");
+        // a click of no output's own says none: the shell takes the focused screen
+        assert!(!stand_at(Edge::Top).json().contains("output"));
+        // a line with no screens' levels is one level for every bar, as before
+        let plain = mods(r#"[{"name":"light","group":"screen","sign":"\u263c","level":60,"set":true,"pinned":true}]"#);
+        let levels = levels_of(&plain);
+        for output in ["A", "C"] {
+            let l = lay_on(output, 1200, Edge::Top, Status::Ok, &plain, &levels, &five(), None, &ten());
+            assert_eq!(number(&l), ("light".to_string(), 60), "{output}");
+        }
     }
 
     /// The sheet's line with the speaker at a level.

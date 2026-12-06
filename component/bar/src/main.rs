@@ -74,8 +74,10 @@ sign's tone), text and cells (the cells kept for the text), bold, state (ok, mut
 pinned (its number is on the bar), unit (one or two glyphs after the
 number; the percent sign when none), gauge (its gauge too; a line that does
 not say is as pinned says), toggle (a click on its sign or its text
-changes something in place and opens nothing) and label (its
-name and state in words). The bar picks every tone by the state: the text's
+changes something in place and opens nothing), label (its
+name and state in words) and outputs (a level for each screen, by its port,
+as an object of port and level: each output's bar shows its own screen's level, and a
+screen it does not name has no such module on its bar). The bar picks every tone by the state: the text's
 color for what is well; muted dims its sign and its gauge, and its number
 is not drawn; off and missing are dim; the sign is red for wrong and
 records, and the attention color for
@@ -84,7 +86,8 @@ that is missing shows its gauge empty and a dash in its number's cells.
 
 Clicks go to its stdin as sway's bar writes them (name, instance, button,
 x, y, relative_x, relative_y, width, height; buttons 1 left, 2 middle, 3
-right, 4 wheel up, 5 wheel down): name is the module and instance its part,
+right, 4 wheel up, 5 wheel down), then output, the port of the screen whose
+bar it is: name is the module and instance its part,
 name (the sign), gauge, pct (the number) or text; the menu and the three
 dots send menu. A bar dragged by its own ground, where no target is, and
 let go in its screen's other half sends bar with the edge, top or bottom,

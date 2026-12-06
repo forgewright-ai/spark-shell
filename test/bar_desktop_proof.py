@@ -37,7 +37,7 @@ named by its gate:
 3 states         muted, off, the wire down, a microphone that records, a reminder and a window that ask, no
                  sound device, the status shell killed while its jobs hold its pipe and back with none of them
                  left, the bar ended with ABRT and started again by its keeper, stopped on purpose, loading
-                 before the first line, a binding mode, its name's end four cells before the status or the
+                 before the first line, a binding mode, its name's end three cells before the status or the
                  dots, and a screen at rest: no bar and no room kept while it shows the rest workspace
 4 accessibility  the tones on the screen are the look's, the accent on the plate and the keys' line alone; the
                  text reads at 4.5 to 1 on the ground and on a chip, and the plate's digits are the look's ink;
@@ -46,8 +46,8 @@ named by its gate:
                  a line at the plate's foot under the one they are on; every control has a name; nothing moves
                  at rest
 5 geometry       the spec's numbers at 16 px, by the state file and by the screen: the run of 300 px, the plate
-                 of 30 by 28 in its place, the room kept for the pad's windows, gaps of one, two and four
-                 cells, the hairline before the time; no cell moves with a value, a state or the workspace
+                 of 30 by 28 in its place, the room kept for the pad's windows, gaps of one, two and three
+                 cells, a grip before each group; no cell moves with a value, a state or the workspace
                  shown; what a bar short of width gives up, in order; the bottom edge, by the verb and by the
                  bar dragged by its own ground, an accent line across the edge it would land at while it is
                  held there; a placed window at its half of the area after each move; two screens, each with
@@ -100,9 +100,9 @@ W, H = 1920, 1080
 OUT = "HEADLESS-1"
 BAR, TEXT, MARK, CELL = 36, 16, 24, 10       # the spec's sizes at 12 points: the bar, its text, the menu's width, a cell
 OVERFLOW = "kb wifi mic out bat"             # the config's order here, not the default one; lan and bt are not named
-MODULES = "pad due media lan bt wifi out mic light kb bat cpu memory temp disk clock notifications".split()   # the shipped order, a group's modules together (src/arrange.sh)
-GROUPS = dict(pad="now", due="now", media="now", lan="network", bt="network", wifi="network", out="sound", mic="sound",
-              light="screen", kb="screen", bat="power", clock="time", notifications="time")
+MODULES = "pad due media lan bt wifi light mic out cpu memory temp disk kb bat clock notifications".split()   # the shipped order, a group's modules together (src/arrange.sh)
+GROUPS = dict(pad="now", due="now", media="now", lan="network", bt="network", wifi="network", light="screen", mic="sound", out="sound",
+              cpu="power", memory="power", temp="power", disk="power", kb="time", bat="time", clock="time", notifications="time")
 LOOK = ("fg", "accent", "muted", "ground", "lit", "attention", "alert", "alpha", "full", "light", "motion", "ink")   # the look's slots, as BAR_FG and the rest
 SLOTS = ("BAR_FG", "BAR_ACCENT", "BAR_MUTED", "BAR_GROUND", "BAR_LIT", "BAR_ATTENTION", "BAR_ALERT", "BAR_ALPHA", "BAR_GAUGE_FULL", "BAR_GAUGE_LIGHT", "BAR_MOTION", "BAR_INK")
 RESTS = "idle"                               # the rest name spark-shell hands the bar (BAR_REST): the idle screen's workspaces
@@ -113,7 +113,7 @@ STATES = ("ok", "muted", "off", "missing", "wrong", "asks", "records")
 FLAGS = {"focused", "hover", "selected", "visible", "urgent", "empty"}
 FAMILIES = (("stone", "\u25b0", "\u25b1"), ("star", "\u2501", "\u2500"), ("banner", "\u25ae", "\u25af"))   # each family's gauge pair, full and light
 REST = (["menu"] + ["workspace:%d" % n for n in range(1, 11)]
-        + ["lan.name", "bt.name", "wifi.name", "out.name", "out.gauge", "out.pct", "mic.name", "kb.name", "kb.text", "bat.name", "bat.text", "clock.text", "notifications.name"])
+        + ["lan.name", "bt.name", "wifi.name", "mic.name", "out.name", "out.gauge", "out.pct", "kb.name", "kb.text", "bat.name", "bat.text", "clock.text", "notifications.name"])
 # the proof's own palettes, a dark ground and a light one: BG, FG, ACCENT, MUTED and the sixteen slots. The tones the
 # bar draws in (the text, the muted, the accent, slot 1 the red, slot 3 the attention) are hues apart on each
 PALETTES = {
@@ -476,44 +476,47 @@ def level_at(into, width):
 def plan(line, levels, width, run_end, overflow, cell):
     """The status as the spec lays it on a bar of that width, from the facts of a line and the levels drawn: from
     the right edge leftward with one cell of room, one cell between a module's parts, two between the modules of
-    a group, four between groups; a sign a cell a glyph, or two where it is an icon the bar draws; a pinned level's
-    number in four cells, the digits at the right, and before it a gauge of five where the fact says gauge; a text
-    as wide as it is drawn in the cells kept for it. Short of width, with four cells kept after the
-    workspaces: every number goes, then every gauge, then whole modules, the ones the overflow order does not
-    name first, from the left, then in its order, never the time's group; three dots stand for them at the left
-    end. -> (the targets as (id, x, w), what was left out in the order it went, the hairline's x or None)"""
+    a group, three between groups, each group's grip in the middle of the three cells before it; a sign a cell a
+    glyph, or two where it is an icon the bar draws; a pinned level's number in two cells and its unit's, the digits
+    from the left (100 takes the unit's cell), and before it a gauge of five where the fact says gauge; with no device
+    the gauge empty and a dash in the middle of the number's cells; a text as wide as it is drawn in the cells kept
+    for it. Short of width, with three cells kept after the workspaces: every gauge goes, then every number, then
+    whole modules, the ones the overflow order does not name first, from the left, then in its order; of the time's
+    group only the ones it names, and never the clock or the notifications; three dots stand for them at the left
+    end. -> (the targets as (id, x, w), what was left out in the order it went, each grip's line x)"""
     pieces = []
 
     def size(p):
-        parts = [p["sign"], 5 if p["gauge"] else 0, 4 if p["number"] else 0, p["m"].get("cells", 0)]
+        parts = [p["sign"], 5 if p["gauge"] else 0, 2 + p["unit"] if p["number"] else 0, p["m"].get("cells", 0)]
         return sum(parts) + max(sum(1 for n in parts if n > 0) - 1, 0)
 
     def gap(a, b):
-        return 2 if a["m"]["group"] == b["m"]["group"] else 4
+        return 2 if a["m"]["group"] == b["m"]["group"] else 3
 
     def cells():
         n = sum(size(p) for p in pieces) + sum(gap(a, b) for a, b in zip(pieces, pieces[1:]))
-        return n + ((1 + (4 if pieces else 0)) if more else 0)
+        return n + ((1 + (3 if pieces else 0)) if more else 0)
 
     def fits():
-        return cells() == 0 or run_end + (4 + cells()) * cell <= width - cell
+        return cells() == 0 or run_end + (3 + cells()) * cell <= width - cell
     for m in line:
         if m.get("name") in ("look", "menu"):
             continue
         level = levels.get(m["name"], m.get("level"))
-        p = {"m": m, "sign": 2 if m.get("icon") in ICONS else len(glyphs(m.get("sign", ""))), "level": level or 0}
+        p = {"m": m, "sign": 2 if m.get("icon") in ICONS else len(glyphs(m.get("sign", ""))), "level": level or 0,
+             "unit": len(glyphs(m.get("unit") or "%"))}
         p["number"] = bool(m.get("pinned")) and level is not None
         p["gauge"] = p["number"] and bool(m.get("gauge", m.get("pinned")))
         if size(p) > 0:
             pieces.append(p)
     gone, more = [], False
-    for part in ("number", "gauge"):
+    for part in ("gauge", "number"):
         if not fits():
             for p in pieces:
                 if p[part]:
                     p[part] = False
                     gone.append(p["m"]["name"] + (".pct" if part == "number" else ".gauge"))
-    may = [p["m"]["name"] for p in pieces if p["m"]["group"] != "time"]
+    may = [p["m"]["name"] for p in pieces if p["m"]["name"] not in ("clock", "notifications") and (p["m"]["group"] != "time" or p["m"]["name"] in overflow)]
     for name in [n for n in may if n not in overflow] + sorted((n for n in may if n in overflow), key=overflow.index):
         if fits():
             break
@@ -522,34 +525,37 @@ def plan(line, levels, width, run_end, overflow, cell):
         more = True
     if not fits():
         pieces, more = [], False
-    x, out, hair, before = width - cell - cells() * cell, [], None, None
+    x, out, grips, before = width - cell - cells() * cell, [], [], None
     if more:
         out.append(("more", x, cell))
-        x += 5 * cell
+        x += 4 * cell
+    wide = max((cell + 5) // 10, 1)
     for p in pieces:
         m = p["m"]
         if before:
             x += gap(before, p) * cell
-        if m["group"] == "time" and (before["m"]["group"] != "time" if before else more):
-            hair = x - 4 * cell + 4 * cell // 2
+        if before is None or before["m"]["group"] != m["group"]:
+            grips.append(x - 3 * cell + (3 * cell - wide + 1) // 2)
         before, end, state = p, x + size(p) * cell, m.get("state", "ok")
         if p["sign"]:
             out.append((m["name"] + ".name", x, p["sign"] * cell))
             x += (p["sign"] + 1) * cell
         if p["gauge"]:
-            if state != "missing":
-                out.append((m["name"] + ".gauge", x, 5 * cell))
+            out.append((m["name"] + ".gauge", x, 5 * cell))
             x += 6 * cell
         if p["number"]:
-            if state not in ("muted", "missing"):
-                blank = 3 - len(str(p["level"]))
-                out.append((m["name"] + ".pct", x + blank * cell, (4 - blank) * cell))
-            x += 5 * cell
+            room = 2 + p["unit"]
+            if state == "missing":
+                out.append((m["name"] + ".pct", x + (room - 1) // 2 * cell, cell))
+            elif state != "muted":
+                digits = len(str(max(0, min(p["level"], 999))))
+                out.append((m["name"] + ".pct", x, (digits + (p["unit"] if digits + p["unit"] <= room else 0)) * cell))
+            x += (room + 1) * cell
         text = glyphs(m.get("text", ""))[:max(m.get("cells", 0), 0)]
         if text and m.get("text", "").strip():
             out.append((m["name"] + ".text", x, len(text) * cell))
         x = end
-    return out, gone, hair
+    return out, gone, grips
 
 
 class Target:
@@ -668,13 +674,12 @@ def moved(a, b):
 
 def stays(base, now, but=()):
     """What moved of the targets that two states both have: nothing, when no cell moves with a value or a state.
-    A number is as wide as its digits, so its right edge is what stays; a text as wide as it says, so its left one."""
+    A number is as wide as its digits and a text as wide as it says, both from the left, so their left edges stay."""
     out = {}
     for k, r in now.items():
         if k in base and k not in but:
             was = base[k]
-            same = ((was[0] + was[2], was[1], was[3]) == (r[0] + r[2], r[1], r[3]) if k.endswith(".pct")
-                    else (was[0], was[1], was[3]) == (r[0], r[1], r[3]) if k.endswith(".text") else was == r)
+            same = (was[0], was[1], was[3]) == (r[0], r[1], r[3]) if k.endswith((".pct", ".text")) else was == r
             if not same:
                 out[k] = (was, r)
     return out
@@ -1808,19 +1813,19 @@ def behavior(d):
     typing.wait(timeout=5)
     d.away()
     # pins and what is hidden: the config's, said by the next line to the same bar
-    shown = "workspaces, pad, due, media, lan, bt, wifi, out, mic, light, kb, bat, clock, notifications"   # what the config does not hide
-    left = ("lan.name", "bt.name", "wifi.name", "out.name", "out.gauge", "out.pct", "mic.name")
+    shown = "workspaces, pad, due, media, lan, bt, wifi, light, mic, out, kb, bat, clock, notifications"   # what the config does not hide
+    left = ("lan.name", "bt.name", "wifi.name", "mic.name")
     said = d.shell("bar", "pin", "mic")
     both = d.until(lambda s: s.find("mic.gauge") and s.find("mic.pct"), "the mic's gauge and number on the bar")
-    ok(said.returncode == 0 and said.said.startswith("pinned mic") and d.conf("BAR_PINS") == "out mic" and d.bar_pid() == pid
-       and all(both.rects()[k][0] == base[k][0] - 11 * cell for k in left) and not stays(base, both.rects(), left)
-       and (both.find("mic.gauge").x, both.find("mic.gauge").w, both.find("mic.pct").x + both.find("mic.pct").w) == (base["mic.name"][0] - 8 * cell, 5 * cell, base["mic.name"][0] + 2 * cell),
-       "spark-shell bar pin mic: its gauge and its number come beside its sign, eleven cells; its sign and what stands left of it move that far, and what stands right stays; the same process",
+    ok(said.returncode == 0 and said.said.startswith("pinned mic") and d.conf("BAR_PINS") == "mic out" and d.bar_pid() == pid
+       and all(both.rects()[k][0] == base[k][0] - 10 * cell for k in left) and not stays(base, both.rects(), left)
+       and (both.find("mic.gauge").x, both.find("mic.gauge").w, both.find("mic.pct").x, both.find("mic.pct").w) == (base["mic.name"][0] - 7 * cell, 5 * cell, base["mic.name"][0] - cell, 3 * cell),
+       "spark-shell bar pin mic: its gauge and its number come beside its sign, ten cells, the number's two digits and its percent sign in its three; its sign and what stands left of it move that far, and what stands right stays; the same process",
        (said.said, d.conf("BAR_PINS"), pid, d.bar_pid(), both.brief()))
     said = d.shell("bar", "unpin", "out")
     bare = d.until(lambda s: not s.find("out.gauge") and not s.find("out.pct") and s.find("mic.gauge"), "out's gauge and number off the bar")
-    ok(said.returncode == 0 and said.said.startswith("unpinned out") and d.conf("BAR_PINS") == "mic" and d.bar_pid() == pid and bare.find("out.name").x == sign.x and bare.levels.get("out") == 40,
-       "spark-shell bar unpin out: its gauge and its number go, its sign and its level stay; the device is not touched; the same process", (said.said, d.conf("BAR_PINS"), bare.brief()))
+    ok(said.returncode == 0 and said.said.startswith("unpinned out") and d.conf("BAR_PINS") == "mic" and d.bar_pid() == pid and bare.find("out.name").x == sign.x + 10 * cell and bare.levels.get("out") == 40,
+       "spark-shell bar unpin out: its gauge and its number go, ten cells its sign closes up toward the time; its level stays and the device is not touched; the same process", (said.said, d.conf("BAR_PINS"), bare.brief()))
     said = d.shell("bar", "unpin", "mic")
     none = d.until(lambda s: not s.find("mic.gauge") and not s.find("out.gauge"), "no gauge on the bar")
     ok(said.returncode == 0 and "no gauge now" in said.said and d.conf("BAR_PINS") == "none" and not [t for t in none.targets() if t.kind == "level"] and d.bar_pid() == pid,
@@ -1830,9 +1835,9 @@ def behavior(d):
     ok(said.returncode == 0 and said.said.startswith("pinned out") and d.conf("BAR_PINS") == "out" and d.bar_pid() == pid, "spark-shell bar pin out: it is back, and every target is where it first was", (said.said, again.brief()))
     said = d.shell("bar", "hide", "bat")
     gone = d.until(lambda s: not s.find("bat.text"), "the battery off the bar")
-    ok(said.returncode == 0 and said.said.startswith("hidden bat") and shown.replace(" bat,", "") in said.said and d.conf("BAR_HIDE") == "bat cpu memory temp disk" and d.bar_pid() == pid
-       and gone.find("kb.text").x - base["kb.text"][0] == 11 * cell and not stays(base, gone.rects(), [k for k in base if base[k][0] < base["bat.text"][0]]),
-       "spark-shell bar hide bat: the battery, a group of its own, is off the bar and what stood left of it closes up to the time, eleven cells; the same process", (said.said, d.conf("BAR_HIDE"), gone.brief()))
+    ok(said.returncode == 0 and said.said.startswith("hidden bat") and shown.replace(" bat,", "") in said.said and d.conf("BAR_HIDE") == "cpu memory temp disk bat" and d.bar_pid() == pid
+       and gone.find("kb.text").x - base["kb.text"][0] == 9 * cell and not stays(base, gone.rects(), [k for k in base if base[k][0] < base["bat.text"][0]]),
+       "spark-shell bar hide bat: the battery, beside the keyboard in the time's group, is off the bar and what stood left of it closes up toward the time, nine cells; the same process", (said.said, d.conf("BAR_HIDE"), gone.brief()))
     said = d.shell("bar", "show", "bat")
     again = d.until(lambda s: s.rects() == base, "the battery back, every target where it was")
     ok(said.returncode == 0 and said.said.startswith("shown bat") and shown in said.said and d.conf("BAR_HIDE") == "cpu memory temp disk" and d.bar_pid() == pid and len(d.log()) == changes,
@@ -1842,7 +1847,7 @@ def behavior(d):
     said = d.shell("bar", "gauge", "out", "off")
     plain = d.until(lambda s: not s.find("out.gauge") and s.find("out.pct") and s.find("out.name").x == base["out.name"][0] + 6 * cell, "out pinned with its number alone")
     ok(said.returncode == 0 and "a number for out" in said.said and (d.conf("BAR_PINS"), d.conf("BAR_GAUGES")) == ("out", "none") and d.bar_pid() == pid
-       and plain.find("lan.name").x == base["lan.name"][0] + 6 * cell and not stays(base, plain.rects(), ("lan.name", "bt.name", "wifi.name", "out.name")),
+       and plain.find("lan.name").x == base["lan.name"][0] + 6 * cell and not stays(base, plain.rects(), ("lan.name", "bt.name", "wifi.name", "mic.name", "out.name")),
        "spark-shell bar gauge out off: out stays pinned with its number alone, the config says no gauge, its sign and what stands left of it close up six cells and what stands right stays; the same process",
        (said.said, d.conf("BAR_PINS"), d.conf("BAR_GAUGES"), plain.brief()))
     said = d.shell("bar", "gauge", "out", "on")
@@ -1853,13 +1858,14 @@ def behavior(d):
     # down is the click, as every click above was. Inside its group the module takes the place where it is let go;
     # while it is held, a line in the accent stands in the room where it would land. Nothing is clicked by a drag
     def pull(t, to, held=None):
-        """The left button down on a target's middle, the pointer moved 8 px and on to column `to`, let go there.
-        What `held` reads of the screen first, the button still down, is given back."""
-        d.move(t.mid, d.high // 2)
+        """The left button down on a target's middle, or on a column, the pointer moved 8 px and on to column `to`,
+        let go there. What `held` reads of the screen first, the button still down, is given back."""
+        at = t if isinstance(t, int) else t.mid
+        d.move(at, d.high // 2)
         time.sleep(0.08)
         d.button(True)
         try:
-            d.move(t.mid + (8 if to > t.mid else -8), d.high // 2)
+            d.move(at + (8 if to > at else -8), d.high // 2)
             d.move(to, d.high // 2)
             return held and held()
         finally:
@@ -1873,51 +1879,55 @@ def behavior(d):
         """The status's modules as a state has them, left to right."""
         return [m for i, m in enumerate(t.module for t in s.parts()) if m not in [t.module for t in s.parts()][:i]]
 
-    shipped = "pad due media lan bt wifi out mic light kb bat cpu memory temp disk"
-    n, changes, line_x = len(d.opened()), len(d.log()), base["out.name"][0] - cell
+    shipped = "pad due media lan bt wifi light mic out cpu memory temp disk"
+    n, changes, line_x = len(d.opened()), len(d.log()), base["mic.name"][0] - cell
     was = lined(line_x)
-    showed = pull(again.find("mic.name"), base["out.name"][0] + cell // 2, lambda: lined(line_x))
-    swapped = d.until(lambda s: s.find("mic.name").x < s.find("out.name").x and d.conf("BAR_ORDER") != shipped, "the microphone before the volume, by a drag")
-    ok(showed and not was and d.conf("BAR_ORDER") == "pad due media lan bt wifi mic out light kb bat cpu memory temp disk" and swapped.find("mic.name").x == base["out.name"][0]
-       and swapped.find("out.name").x == base["out.name"][0] + 4 * cell and not stays(base, swapped.rects(), ("mic.name", "out.name", "out.gauge", "out.pct"))
+    showed = pull(again.find("out.name"), base["mic.name"][0] + cell // 2, lambda: lined(line_x))
+    swapped = d.until(lambda s: s.find("out.name").x < s.find("mic.name").x and d.conf("BAR_ORDER") != shipped, "the volume before the microphone, by a drag")
+    ok(showed and not was and d.conf("BAR_ORDER") == "pad due media lan bt wifi light out mic cpu memory temp disk" and swapped.find("out.name").x == base["mic.name"][0]
+       and swapped.find("mic.name").x == base["mic.name"][0] + 14 * cell and not stays(base, swapped.rects(), ("mic.name", "out.name", "out.gauge", "out.pct"))
        and d.bar_pid() == pid and len(d.opened()) == n and len(d.log()) == changes,
-       "pointer: the microphone pressed on its sign, dragged left of the volume and let go there stands before it: a line in the accent showed where it would land, the config keeps the order, "
+       "pointer: the volume pressed on its sign, dragged left of the microphone and let go there stands before it: a line in the accent showed where it would land, the config keeps the order, "
        "the two have changed places and nothing else moved; no section opened, no sound changed, the same process",
        (showed, was, d.conf("BAR_ORDER"), swapped.brief(), d.opened()[n:], d.log()[changes:]))
     d.shot("behavior-dragged")
-    # past its group's reach the whole group goes: the keyboard, alone of its group here, let go left of the sound
-    pull(swapped.find("kb.name"), swapped.find("mic.name").x - cell)
-    grouped = d.until(lambda s: s.find("kb.name").x < s.find("mic.name").x and d.conf("BAR_ORDER") == "pad due media lan bt wifi light kb mic out bat cpu memory temp disk",
-                      "the keyboard's group before the sound, by a drag, on the bar and in the config")
-    ok(d.conf("BAR_ORDER") == "pad due media lan bt wifi light kb mic out bat cpu memory temp disk" and order(grouped) == ["lan", "bt", "wifi", "kb", "mic", "out", "bat", "clock", "notifications"]
-       and grouped.find("kb.name").x - (grouped.find("wifi.name").x + 2 * cell) == 4 * cell and len(d.opened()) == n,
-       "pointer: the keyboard dragged past its group and let go left of the sound takes its whole group there: the config's order has brightness and the keyboard before the microphone, "
-       "and on the bar the keyboard stands four cells after the network; nothing opened", (d.conf("BAR_ORDER"), grouped.brief(), d.opened()[n:]))
-    # the same move by the keys: Ctrl+Right steps the module the keys are on, and from its group's end the group
+    # a group held by its grip, the pad's line in the middle of the three cells before it, goes among the groups: the
+    # sound's, let go left of the network, takes the whole group there
+    grip = swapped.find("out.name").x - 3 * cell // 2
+    pull(grip, swapped.find("lan.name").x - 2 * cell)
+    grouped = d.until(lambda s: s.find("mic.name").x < s.find("lan.name").x and d.conf("BAR_ORDER") == "pad due media out mic lan bt wifi light cpu memory temp disk",
+                      "the sound before the network, held by its grip, on the bar and in the config")
+    ok(order(grouped) == ["out", "mic", "lan", "bt", "wifi", "kb", "bat", "clock", "notifications"]
+       and grouped.find("lan.name").x - (grouped.find("mic.name").x + 2 * cell) == 3 * cell and len(d.opened()) == n and d.bar_pid() == pid,
+       "pointer: the sound held by its grip and let go left of the network takes its whole group there: the config's order has the volume and the microphone before the network, "
+       "and on the bar the network stands three cells after the microphone; nothing opened", (d.conf("BAR_ORDER"), grouped.brief(), d.opened()[n:]))
+    # the same moves by the keys: Ctrl+Right steps the module the keys are on, and from its group's end the group
     # passes the next one; the keys stay on it. F9 there is the right button: home's bar section
     d.keys_on()
     d.until(lambda s: s.focused() == "menu", "Super+%s to put the keys on the bar" % d.keys_key)
-    d.focus("kb.name")
+    d.focus("out.name")
     d.chord("ctrl", "Right")
-    stepped = d.until(lambda s: s.find("kb.name").x > s.find("out.name").x and d.conf("BAR_ORDER") == "pad due media lan bt wifi mic out light kb bat cpu memory temp disk",
-                      "Ctrl+Right to step the keyboard's group past the sound, on the bar and in the config")
-    ok(d.conf("BAR_ORDER") == "pad due media lan bt wifi mic out light kb bat cpu memory temp disk" and stepped.focused() == "kb.name" and len(d.opened()) == n,
-       "keys: Ctrl+Right on the keyboard's sign, the last of its group, takes the group past the sound: the config has the order, and the keys are still on the sign", (d.conf("BAR_ORDER"), stepped.focused(), stepped.brief()))
-    d.focus("mic.name")
+    stepped = d.until(lambda s: s.find("out.name").x > s.find("mic.name").x and d.conf("BAR_ORDER") == "pad due media mic out lan bt wifi light cpu memory temp disk",
+                      "Ctrl+Right to step the volume past the microphone, on the bar and in the config")
+    ok(stepped.focused() == "out.name" and len(d.opened()) == n,
+       "keys: Ctrl+Right on the volume's sign steps it past the microphone, inside its group: the config has the order, and the keys are still on the sign", (d.conf("BAR_ORDER"), stepped.focused(), stepped.brief()))
     d.chord("ctrl", "Right")
-    back = d.until(lambda s: s.find("out.name").x < s.find("mic.name").x and d.conf("BAR_ORDER") == shipped, "Ctrl+Right to step the microphone past the volume, on the bar and in the config")
-    ok(d.conf("BAR_ORDER") == shipped and back.focused() == "mic.name" and not stays(base, back.rects()),
-       "keys: Ctrl+Right on the microphone steps it past the volume, inside its group: the order is the shipped one again, every target where it first was, the keys on the microphone", (d.conf("BAR_ORDER"), back.brief()))
+    back = d.until(lambda s: s.find("mic.name").x > s.find("wifi.name").x and d.conf("BAR_ORDER") == "pad due media lan bt wifi mic out light cpu memory temp disk",
+                   "Ctrl+Right again to step the sound past the network, on the bar and in the config")
+    ok(back.focused() == "out.name" and not stays(base, back.rects()),
+       "keys: Ctrl+Right on the volume, now the last of its group, takes the group past the network: every target where it first was, the keys on the volume", (d.conf("BAR_ORDER"), back.brief()))
     d.key("F9")
     ok((settle(lambda: d.opened()[n:], 8) or [""])[-1] == dialog + " bar",
        "keys: F9 on a module is the right button on it: home opens at the bar's section, where its row is, and the keyboard goes back", d.opened()[n:])
     d.until(lambda s: not s.focused(), "the keyboard given back after F9", 5)
-    said = d.shell("bar", "move", "mic", "first")
-    d.until(lambda s: s.find("mic.name").x < s.find("out.name").x, "the microphone first in its group, by the verb")
+    reset = d.shell("bar", "move", "default")
+    said = d.shell("bar", "move", "out", "first")
+    d.until(lambda s: s.find("out.name").x < s.find("mic.name").x, "the volume first in its group, by the verb")
     undone = d.shell("bar", "panel", "undo", "all")
     restored = d.until(lambda s: s.rects() == base, "the arrangement put back by the undo")
-    ok(said.returncode == 0 and said.said == "microphone moved first in sound" and undone.returncode == 0 and "the bar is as it was" in undone.said and d.conf("BAR_ORDER") == shipped,
-       "spark-shell bar move mic first, and the undo home keeps for it: the microphone stood first in its group, and the undo put every target back where it was", (said.said, undone.said, d.conf("BAR_ORDER"), restored.brief()))
+    ok(reset.returncode == 0 and said.returncode == 0 and said.said == "volume moved first in sound" and undone.returncode == 0 and "the bar is as it was" in undone.said and d.conf("BAR_ORDER") == shipped,
+       "spark-shell bar move default, then move out first, and the undo home keeps for it: the volume stood first in its group, and the undo put the shipped order back, every target where it was",
+       (reset.said, said.said, undone.said, d.conf("BAR_ORDER"), restored.brief()))
     d.away()
 
     # the keys
@@ -2074,15 +2084,16 @@ def states(d):
     status, letters = min(t.x for t in s.parts()), len(glyphs("resize"))   # where the status begins at rest; the cells of the mode's name
 
     def mode(there, before):
-        """The binding mode's name on the screen: its cells end four cells before `before`, where the status or its
-        note begins, and nothing else stands between the workspaces and there; or, with there False, no name does."""
-        end = before - 4 * cell
+        """The binding mode's name on the screen: its cells end three cells before `before`, where the status or its
+        note begins, and nothing else stands between the workspaces and there, but the first group's grip in the middle
+        of those three; or, with there False, no name does."""
+        end = before - 3 * cell
 
         def read():
             strip = d.strip()
             name = strip.part(end - letters * cell, 0, letters * cell, high)
             cols = sorted({x // cell for x, _ in name.ink(ground, 40)})
-            room = strip.part(run_end, 0, end - letters * cell - run_end, high).colors() == {ground} and strip.part(end, 0, 4 * cell, high).colors() == {ground}
+            room = strip.part(run_end, 0, end - letters * cell - run_end, high).colors() == {ground} and all(strip.part(end + dx, 0, cell, high).colors() == {ground} for dx in (0, 2 * cell))
             return (name.tone(ground, tones) == ["attention"] and cols == list(range(letters)) and room) if there else (name.colors() == {ground} and room), (name.tone(ground, tones), cols, room)
         return seen(read)
     # what is not well, all at once: out muted, the wire down, bluetooth and wifi off, the battery low, the mic
@@ -2115,7 +2126,7 @@ def states(d):
         dims = [c.tone(ground, tones) for c in cells[:2]]
         shape = [alike(c.cover(ground, tones["dim"]), full.cover(ground, tones["text"])) for c in cells[:2]]
         rest_ = [c.data == light.data for c in cells[2:]]
-        blank = strip.part(gauge.x + gauge.w + cell, 0, 4 * cell, high).colors() == {ground}
+        blank = strip.part(gauge.x + gauge.w + cell, 0, 3 * cell, high).colors() == {ground}
         solid = [i for i in ("out.name", "bt.name", "mic.name") if place(strip, hard.find(i)).data == calm[i].data]
         only, stray = census(strip.part(x0, 0, strip.w - x0, high), ground, tones)
         red = inside(only["alert"], [(hard.find(i).x - cell // 2 - x0, 0, hard.find(i).w + cell, high) for i in ("lan.name", "mic.name", "bat.name")])
@@ -2164,8 +2175,8 @@ def states(d):
        "bluetooth on with nothing connected says missing: its icon is not the one with a device, and dim", (saw, asks.brief()))
     ok(quiet.state == "ok" and quiet.rect == (base["notifications.name"][0], 0, 2 * cell, high) and saw[0][3] == ["text"] and saw[1][2],
        "do not disturb: the notifications' icon is another one, in the text's color, in the flag's cells", (saw, asks.brief()))
-    ok(asks.find("lan.name").x == due.x + 2 * cell + 4 * cell and [t.id for t in asks.parts()][0] == "due.name" and not stays(base, asks.rects()),
-       "the reminder stands first in the status, in the group of what happens now (v0.171), four cells before the network: it came, and nothing that stood on the bar moved", asks.brief())
+    ok(asks.find("lan.name").x == due.x + 2 * cell + 3 * cell and [t.id for t in asks.parts()][0] == "due.name" and not stays(base, asks.rects()),
+       "the reminder stands first in the status, in the group of what happens now (v0.171), three cells before the network: it came, and nothing that stood on the bar moved", asks.brief())
     d.shot("states-asking")
     d.sway("[pid=%d]" % d.windows[1].pid, "urgent", "disable")
     # no sound device
@@ -2173,19 +2184,22 @@ def states(d):
     d.flag("down", True)
     lost = d.told(lambda s: s.find("out.name").state == "missing" and s.find("mic.name").state == "missing", "out and the mic to say missing")
     d.line()
-    ok(lost.status == "ok" and not lost.find("out.gauge") and not lost.find("out.pct") and not stays(base, lost.rects())
+    ok(lost.status == "ok" and lost.find("out.gauge").rect == gauge.rect and lost.find("out.gauge").kind == "open" and lost.find("out.pct").rect == (gauge.x + 7 * cell, 0, cell, high)
+       and lost.find("out.pct").kind == "open" and not stays(base, lost.rects(), ("out.pct",))
        and lost.named("out.name") == "output not available: no audio system found" and lost.named("mic.name") == "microphone not available: no audio system found"
        and lost.find("out.name").kind == "toggle" and all(t.state == "ok" for t in lost.targets() if t.module not in ("out", "mic")),
-       "no sound device: out and the mic say missing and why; out's gauge and number are no targets, and every other target is where it was and as it was", (stays(base, lost.rects()), lost.brief()))
+       "no sound device: out and the mic say missing and why; out's gauge stands empty and its number is a dash in the middle of its three cells, neither sets anything, and every other target is where it was and as it was",
+       (stays(base, lost.rects(), ("out.pct",)), lost.brief()))
 
     def hollow():
         strip = d.strip()
         got = [place(strip, lost.find(i)).tone(ground, tones) for i in ("out.name", "mic.name")]
-        blank = strip.part(gauge.x, 0, pct.x + pct.w - gauge.x, high).colors() == {ground}
+        empty = [strip.part(gauge.x + i * cell, 0, cell, high).data == light.data for i in range(5)]
+        number = [strip.part(gauge.x + (6 + i) * cell, 0, cell, high).tone(ground, tones) for i in range(3)]
         same = [i for i in ("out.name", "mic.name") if place(strip, lost.find(i)).data == calm[i].data]
-        return got == [["dim"], ["dim"]] and blank and not same, (got, blank, same)
+        return got == [["dim"], ["dim"]] and all(empty) and number == [[], ["dim"], []] and not same, (got, empty, number, same)
     good, saw = seen(hollow)
-    ok(good, "on the screen the two icons are the hollow ones, dim, and the cells of out's gauge and number are empty", saw)
+    ok(good, "on the screen the two icons are the hollow ones, dim; out's gauge is its five light cells, and its number's three cells hold a dim dash in the middle", saw)
     d.shot("states-missing")
     d.flag("down", False)
     d.told(lambda s: s.rects() == base and all(t.state == "ok" for t in s.targets()), "out and the mic back")
@@ -2257,12 +2271,12 @@ def states(d):
     ok(started.returncode == 0 and s.rects() == frame and not s.levels and good,
        "loading: spark-shell bar start, and before the first line the frame is there, the menu and the ten places where they stay, and three dim dots where the status will end; nothing else", (started.said, s.brief(), saw))
     d.shot("states-loading")
-    # a binding mode before the first line: its name ends four cells before the dots
+    # a binding mode before the first line: its name ends three cells before the dots
     d.sway("mode", "resize")
     s = d.until(lambda s: s.mode == "resize" and s.status == "loading", "the binding mode in the state file, the status loading", 10)
     good, saw = mode(True, W - 3 * cell)
-    ok(good and s.rects() == frame and s.apps() == (run_end + cell, W - 3 * cell - (4 + letters + 1) * cell - run_end - cell),
-       "a binding mode while the status loads: its name ends four cells before the dots, and the pad's room one cell before the name", (s.brief(), s.apps(), saw))
+    ok(good and s.rects() == frame and s.apps() == (run_end + cell, W - 3 * cell - (3 + letters + 1) * cell - run_end - cell),
+       "a binding mode while the status loads: its name ends three cells before the dots, and the pad's room one cell before the name", (s.brief(), s.apps(), saw))
     d.sway("mode", "default")
     d.until(lambda s: not s.mode, "the default mode again, the status loading", 10)
     d.flag("slow", False)
@@ -2273,15 +2287,15 @@ def states(d):
     d.chord("logo", "r")
     s = d.until(lambda s: s.mode == "resize", "the binding mode in the state file")
     good, saw = mode(True, status)
-    ok(good and s.rects() == base and not any(t.module == "mode" for t in s.targets()) and s.apps() == (run_end + cell, status - (4 + letters + 1) * cell - run_end - cell),
-       "a binding mode (Super+r, the template's resize): the state file says mode resize and its name stands in the room the status leaves, its end four cells before the status, a glyph a cell, in the attention color, as plain text; it is no target, every target is where it was, and the room kept for the pad's windows ends one cell before the name",
+    ok(good and s.rects() == base and not any(t.module == "mode" for t in s.targets()) and s.apps() == (run_end + cell, status - (3 + letters + 1) * cell - run_end - cell),
+       "a binding mode (Super+r, the template's resize): the state file says mode resize and its name stands in the room the status leaves, its end three cells before the status, a glyph a cell, in the attention color, as plain text; it is no target, every target is where it was, and the room kept for the pad's windows ends one cell before the name",
        (s.brief(), s.apps(), saw))
     d.shot("states-mode")
     d.key("Escape")
     s = d.until(lambda s: not s.mode, "the default mode again")
     good, saw = mode(False, status)
-    ok(good and s.rects() == base and s.apps() == (run_end + cell, status - 4 * cell - run_end - cell),
-       "back in the default mode the name is gone, and the pad's room runs up to four cells before the status again", (s.brief(), s.apps(), saw))
+    ok(good and s.rects() == base and s.apps() == (run_end + cell, status - 3 * cell - run_end - cell),
+       "back in the default mode the name is gone, and the pad's room runs up to three cells before the status again", (s.brief(), s.apps(), saw))
     # a screen at rest: the workspace it shows has the rest name, as the idle screen's has; a name that only begins
     # with it is a workspace as any other
     pid, inset, near_ = d.bar_pid(), high // 9, RESTS + "r"
@@ -2505,9 +2519,9 @@ def geometry(d):
     ok(spaces[0].x == mark.x + mark.w + cell == 44 and [t.rect for t in spaces] == [(44 + 30 * i, 0, 30, BAR) for i in range(10)] and plate.rect == (44, 0, 30, BAR) and run_end == 344
        and run_end - (mark.x + mark.w + cell) == 300,
        "the run: from 44 px, ten places of 30 px with none between, the plate one of them, 300 px in all", [t.rect for t in spaces])
-    room = (run_end + cell, parts[0].x - 4 * cell - run_end - cell)
+    room = (run_end + cell, parts[0].x - 3 * cell - run_end - cell)
     ok(s.apps() == room and "\noutput\t%s\t%d\t%d\ttop\t1\napps\t%s\t%d\t%d\ntarget\t" % ((OUT, W, BAR, OUT) + room) in s.text,
-       "the room for the pad's windows: the apps line, the one after the output's, names it from one cell after the run, %d px, up to four cells before the status, %d px wide" % room,
+       "the room for the pad's windows: the apps line, the one after the output's, names it from one cell after the run, %d px, up to three cells before the status, %d px wide" % room,
        (s.apps(), room, s.text[:160]))
     area = next(w["rect"] for w in d.ask("get_workspaces") if w["num"] == 1)
     win = d.node(d.windows[0].pid)["rect"]
@@ -2522,47 +2536,50 @@ def geometry(d):
     ok(good and (area["x"], area["y"], area["width"], area["height"]) == (0, BAR, W, H - BAR) and win["y"] == BAR,
        "the screen: the bar's ground is %d rows at the top, and the windows' area begins under it; the plate is 30 by 28 px, 4 px from the bar's top and bottom, over its place's three cells, a cell of bare ground before the run" % BAR, (saw, area, win))
     line = d.line()
-    want, gone, hair = plan(line, s.levels, W, run_end, OVERFLOW.split(), cell)
+    want, gone, grips = plan(line, s.levels, W, run_end, OVERFLOW.split(), cell)
     ok([(t.id, t.x, t.w) for t in parts] == want and not gone and not strip_.dropped,
        "the status stands as the spec lays it from the line's facts: every part in its cells, counted from the right edge", (moved(dict((i, (x, w)) for i, x, w in want), dict((t.id, (t.x, t.w)) for t in parts)), gone))
     at = {t.id: t for t in parts}
     icon = 2 * cell   # a sign is an icon, in two cells
-    gaps = {"out's sign to its gauge": at["out.gauge"].x - at["out.name"].x - icon, "its gauge to its number's cells": at["out.pct"].x + at["out.pct"].w - 4 * cell - at["out.gauge"].x - 5 * cell,
+    gaps = {"out's sign to its gauge": at["out.gauge"].x - at["out.name"].x - icon, "its gauge to its number": at["out.pct"].x - at["out.gauge"].x - 5 * cell,
             "the keyboard's sign to its layout": at["kb.text"].x - at["kb.name"].x - icon, "the battery's sign to its number": at["bat.text"].x - at["bat.name"].x - icon,
             "the wire to bluetooth": at["bt.name"].x - at["lan.name"].x - icon,
-            "bluetooth to wifi": at["wifi.name"].x - at["bt.name"].x - icon, "out to the mic": at["mic.name"].x - at["out.pct"].x - at["out.pct"].w,
-            "the keyboard to the battery": at["bat.name"].x - at["kb.text"].x - 2 * cell, "wifi to out": at["out.name"].x - at["wifi.name"].x - icon,
-            "the mic to the keyboard": at["kb.name"].x - at["mic.name"].x - icon, "the battery to the time": at["clock.text"].x - at["bat.text"].x - 4 * cell,
+            "bluetooth to wifi": at["wifi.name"].x - at["bt.name"].x - icon, "the mic to out": at["out.name"].x - at["mic.name"].x - icon,
+            "the keyboard to the battery": at["bat.name"].x - at["kb.text"].x - 2 * cell, "wifi to the mic": at["mic.name"].x - at["wifi.name"].x - icon,
+            "out's number to the keyboard": at["kb.name"].x - at["out.pct"].x - 3 * cell, "the battery to the time": at["clock.text"].x - at["bat.text"].x - 4 * cell,
             "the time to the flag": at["notifications.name"].x - at["clock.text"].x - 5 * cell, "the flag's cells to the edge": W - at["notifications.name"].x - icon - cell - 2 * cell}
-    ok(gaps == {"out's sign to its gauge": cell, "its gauge to its number's cells": cell, "the keyboard's sign to its layout": cell, "the battery's sign to its number": cell,
-                "the wire to bluetooth": 2 * cell, "bluetooth to wifi": 2 * cell,
-                "out to the mic": 2 * cell, "the keyboard to the battery": 4 * cell, "wifi to out": 4 * cell, "the mic to the keyboard": 4 * cell, "the battery to the time": 4 * cell,
+    ok(gaps == {"out's sign to its gauge": cell, "its gauge to its number": cell, "the keyboard's sign to its layout": cell, "the battery's sign to its number": cell,
+                "the wire to bluetooth": 2 * cell, "bluetooth to wifi": 2 * cell, "the mic to out": 2 * cell, "the keyboard to the battery": 2 * cell,
+                "wifi to the mic": 3 * cell, "out's number to the keyboard": 3 * cell, "the battery to the time": 2 * cell,
                 "the time to the flag": 2 * cell, "the flag's cells to the edge": cell}
        and at["out.gauge"].w == 5 * cell and at["out.pct"].w == 3 * cell and at["clock.text"].w == 5 * cell and {at[i].w for i in at if i.endswith(".name")} == {icon},
-       "the gaps: one cell between a module's parts, two between the modules of a group, four between groups; the time and the flag two cells apart; one cell of room at the edge; a sign's icon two cells, a gauge five, a number its digits and the percent sign",
+       "the gaps: one cell between a module's parts, two between the modules of a group, the keyboard, the battery, the time and the flag of the time's; three between groups; one cell of room at the edge; "
+       "a sign's icon two cells, a gauge five, a number its two digits and the percent sign, from the left of its three cells",
        gaps)
-    x = at["clock.text"].x - 4 * cell + 4 * cell // 2
+    xs = [at[i].x - 3 * cell // 2 for i in ("lan.name", "mic.name", "kb.name")]   # each group's first module: the network, the sound, the time
 
-    def hairline():
+    def grip_lines():
         shot = d.strip()
-        line_ = shot.fall(x, high // 2, tones["dim"])
-        sides = [shot.part(x + dx, 0, 1, high).colors() == {ground} for dx in (-1, 1)]
-        return line_ == (high // 4, high * 3 // 4 - high // 4) and all(sides) and shot.run(x, high // 2, tones["dim"]) == (x, 1), (line_, sides)
-    good, saw = seen(hairline)
-    ok(good and hair == x and x == at["bat.text"].x + 4 * cell + 4 * cell // 2,
-       "the hairline before the time: 1 px wide, the dim color, from a quarter to three quarters of the bar's height, in the middle of the four cells before it", (saw, hair, x))
+        got = [(shot.fall(x, high // 2, tones["dim"]), [shot.part(x + dx, 0, 1, high).colors() == {ground} for dx in (-1, 1)], shot.run(x, high // 2, tones["dim"])) for x in xs]
+        return all(g[0] == (high // 4, high * 3 // 4 - high // 4) and all(g[1]) and g[2] == (x, 1) for g, x in zip(got, xs)), got
+    good, saw = seen(grip_lines)
+    ok(good and grips == xs,
+       "a grip before each group, the pad's line: 1 px wide, the dim color, from a quarter to three quarters of the bar's height, in the middle of the three cells before the group's first module", (saw, grips, xs))
     # no shift
     kept, shots = collections.OrderedDict(), {}
-    slot = (at["out.gauge"].x + 6 * cell, 0, 4 * cell, high)
-    for label, level, off, cells in (("5%", 5, False, 2), ("100%", 100, False, 4), ("muted", 100, True, 0)):
+    slot = (at["out.gauge"].x + 6 * cell, 0, 3 * cell, high)
+    for label, level, off, cells in (("40%", 40, False, 3), ("5%", 5, False, 2), ("100%", 100, False, 3), ("muted", 100, True, 0)):
         now = d.says(level, off)
         kept[label] = now.rects()
         got = {}
 
         def number():
+            # read twice, 200 ms apart: a number that changes flows for 120 ms, its sign with its digits
+            first = d.grab(*slot)
+            time.sleep(0.2)
             got["img"] = d.grab(*slot)
-            inked = [bool(got["img"].part(i * cell, 0, cell, high).ink(ground, 40)) for i in range(4)]
-            return inked == [False] * (4 - cells) + [True] * cells and (now.find("out.pct").w if cells else 0) == cells * cell, inked
+            inked = [bool(got["img"].part(i * cell, 0, cell, high).ink(ground, 40)) for i in range(3)]
+            return first.data == got["img"].data and inked == [True] * cells + [False] * (3 - cells) and (now.find("out.pct").w if cells else 0) == cells * cell, inked
         good, saw = seen(number)
         shots[label] = got["img"] if good else None
     d.flag("down", True)
@@ -2571,11 +2588,16 @@ def geometry(d):
     d.machine("class/net/eth0/carrier", "0\n")
     kept["the wire down"] = d.told(lambda s: s.find("lan.name").state == "wrong" and s.find("out.name").state == "muted", "the wire to say wrong").rects()
     s = d.rest()
-    ok(all(not stays(base, r) for r in kept.values()) and len(kept) == 5,
-       "no shift: every target that stays is in the same rectangle at 5%, at 100%, muted, with no sound device and with the wire down; a number's right edge stays", {k: stays(base, r) for k, r in kept.items() if stays(base, r)})
-    ok(all(shots.values()) and shots["5%"].part(3 * cell, 0, cell, high).data == shots["100%"].part(3 * cell, 0, cell, high).data
-       and shots["5%"].part(2 * cell, 0, cell, high).data != shots["100%"].part(2 * cell, 0, cell, high).data,
-       "no shift on the screen: the percent sign stands in the same pixels at 5% and at 100%, the digits at the right of the three cells kept for them, a cell each; muted, the four cells are empty", {k: bool(v) for k, v in shots.items()})
+    moves = {k: stays(base, r, ("out.pct",) if k == "no device" else ()) for k, r in kept.items()}
+    ok(not any(moves.values()) and len(kept) == 6,
+       "no shift: every target that stays is in the same rectangle at 40%, 5%, 100%, muted, with no sound device and with the wire down; a number's left edge stays, and with no device its dash stands in the middle cell",
+       {k: v for k, v in moves.items() if v})
+    same = all(shots.values()) and {"the sign after one digit and after two": shots["5%"].part(cell, 0, cell, high).data == shots["40%"].part(2 * cell, 0, cell, high).data,
+                                    "100's last two digits": shots["100%"].part(2 * cell, 0, cell, high).data == shots["100%"].part(cell, 0, cell, high).data,
+                                    "no sign at 100": shots["100%"].part(2 * cell, 0, cell, high).data != shots["40%"].part(2 * cell, 0, cell, high).data}
+    ok(same and all(same.values()),
+       "no shift on the screen: the digits from the left of the three cells, the percent sign right after them, at 5% in the second cell and at 40% in the third; at 100 the third cell is a 0 and the sign gives way; muted, the three cells are empty",
+       ({k: bool(v) for k, v in shots.items()}, same))
     # a workspace outside 1 to 10
     d.sway("workspace", "number", "23")
     far_ = d.until(lambda s: s.find("workspace:23") and "visible" in s.find("workspace:23").flags, "workspace 23 shown")
@@ -2597,8 +2619,8 @@ def geometry(d):
     plans = collections.OrderedDict((w, plan(line, pinned.levels, w, run_end, OVERFLOW.split(), cell)) for w in range(W, 20 * cell, -cell))
     def first(test):
         return next((w for w, p in plans.items() if test(p[1])), None)
-    steps = (("the numbers go first, all of them, and nothing else", first(lambda g: g and all(i.endswith(".pct") for i in g))),
-             ("then the gauges, all of them, and still no module", first(lambda g: any(i.endswith(".gauge") for i in g) and all("." in i for i in g))),
+    steps = (("the gauges go first, all of them, and nothing else", first(lambda g: g and all(i.endswith(".gauge") for i in g))),
+             ("then the numbers, all of them, and still no module", first(lambda g: any(i.endswith(".pct") for i in g) and all("." in i for i in g))),
              ("then whole modules, the ones the config's order does not name first, from the left, and three dots stand for them", first(lambda g: len([i for i in g if "." not in i]) == 3)),
              ("at the narrowest every module that may leave has left: the workspaces and the time's group stay, with the dots", first(lambda g: len([i for i in g if "." not in i]) == 7)))
     orders = []
@@ -2609,23 +2631,23 @@ def geometry(d):
         now = settle(lambda: (lambda s: s and s.bar() and s.bar().width == width and s.bar().dropped == gone and s)(d.state()), 8) or d.state()
         orders.append(gone)
         ok(width and now.bar().width == width and now.bar().dropped == gone and [(t.id, t.x, t.w) for t in now.parts()] == want and now.rects().get("menu") == base["menu"]
-           and [t.rect for t in now.spaces()] == [t.rect for t in spaces] and (not want or min(x for _, x, _ in want) >= run_end + 4 * cell),
+           and [t.rect for t in now.spaces()] == [t.rect for t in spaces] and (not want or min(x for _, x, _ in want) >= run_end + 3 * cell),
            "a bar %s px wide: %s (%s)" % (width, words, " ".join(gone)), (gone, now.brief()))
-    ok(all(steps[i][1] and steps[i][1] > steps[i + 1][1] for i in range(3)) and orders[0] == ["wifi.pct", "out.pct", "mic.pct"] and orders[1] == orders[0] + ["wifi.gauge", "out.gauge", "mic.gauge"]
+    ok(all(steps[i][1] and steps[i][1] > steps[i + 1][1] for i in range(3)) and orders[0] == ["wifi.gauge", "mic.gauge", "out.gauge"] and orders[1] == orders[0] + ["wifi.pct", "mic.pct", "out.pct"]
        and orders[2] == orders[1] + ["lan", "bt", "kb"] and orders[3] == orders[1] + ["lan", "bt", "kb", "wifi", "mic", "out", "bat"],
-       "the order is the spec's and the config's (BAR_OVERFLOW=%s): numbers, gauges, then lan and bt, which it does not name, then kb, wifi, mic, out and bat" % OVERFLOW, (steps, orders))
+       "the order is the spec's and the config's (BAR_OVERFLOW=%s): gauges, numbers, then lan and bt, which it does not name, then kb, wifi, mic, out and bat" % OVERFLOW, (steps, orders))
     more, clock = now.find("more"), now.find("clock.text")
     n = len(d.opened())
 
     def dots():
         shot = d.strip(width=now.bar().width)
-        return bool(more) and place(shot, more).tone(ground, tones) == ["dim"] and shot.fall(clock.x - 4 * cell + 4 * cell // 2, high // 2, tones["dim"])[1] == high * 3 // 4 - high // 4, None
+        return bool(more) and place(shot, more).tone(ground, tones) == ["dim"] and shot.fall(clock.x - 3 * cell // 2, high // 2, tones["dim"])[1] == high * 3 // 4 - high // 4, None
     good, _ = seen(dots)
     if more:
         d.click(more.mid)
         d.away()
-    ok(more and (more.kind, more.name, more.w, more.state) == ("open", "more", cell, "ok") and clock.x - more.x == 5 * cell and good and (settle(lambda: d.opened()[n:], 8) or [""])[-1].endswith(" dialog"),
-       "the three dots: one dim cell at the status's left end, four cells before the time with the hairline between, named more; a click on it opens home, where the modules are", (more and more.rect, d.opened()[n:]))
+    ok(more and (more.kind, more.name, more.w, more.state) == ("open", "more", cell, "ok") and clock.x - more.x == 4 * cell and good and (settle(lambda: d.opened()[n:], 8) or [""])[-1].endswith(" dialog"),
+       "the three dots: one dim cell at the status's left end, three cells before the time with the time's grip between, named more; a click on it opens home, where the modules are", (more and more.rect, d.opened()[n:]))
     d.shot("geometry-narrow")
     d.sway("output", OUT, "mode", "%dx%d" % (W, H))
     d.layout()
@@ -2794,7 +2816,7 @@ def geometry(d):
     letters = len(glyphs(s.mode))
     good, saw = seen(lambda: (lambda found: (found == [["attention"]] * 2, found))(
         [d.grab(outs[n]["rect"]["x"] + min(t.x for t in s.parts(n)) - (4 + letters) * cell, outs[n]["rect"]["y"], letters * cell, high).tone(ground, tones) for n in (OUT, other)]))
-    ok(good, "a binding mode stands on both screens' bars, its name's end four cells before the status", saw)
+    ok(good, "a binding mode stands on both screens' bars, its name's end three cells before the status", saw)
     d.shot("geometry-second-screen", other)
     d.sway("mode", "default")
     d.until(lambda s: not s.mode, "the default mode again")
