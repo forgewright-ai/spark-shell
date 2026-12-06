@@ -77,8 +77,8 @@ system_package_count() {   # -> how many packages the package manager has instal
 }
 system_software_state() { _tpc=$(panel_cache system.packages 3600 system_package_count); case $_tpc in ''|0|*[!0-9]*) tl 'no package list'; echo ;; *) tln "$_tpc" '%s package' '%s packages'; echo ;; esac; }
 provide_system_rows() {   # -> the system section's rows resource: the five, each with its page as children, then about: the machine, whose page holds its details and the license; each with a glance of what it holds (v0.174)
-    { system_menu; printf 'about\t%s\t%s\n' "$(system_details_state)" "$(tl 'the machine, the project, the license, the credits')"; } | jq -Rn --arg sep "$PANEL_SEP" --argjson T "$(lang_json)" '
-        def tr: ($T[.] // .);
+    { system_menu; printf 'about\t%s\t%s\n' "$(system_details_state)" "$(tl 'the machine, the project, the license, the credits')"; } | jq -Rn --arg sep "$PANEL_SEP" --slurpfile T "$(lang_json)" '
+        def tr: ($T[0][.] // .);
         def b64: @base64 | gsub("="; "") | gsub("[+]"; "-") | gsub("/"; "_");
         [inputs | split("\t") | {id: ("system:" + .[0]), sign: "blank", text: .[0], tool: null, more: [], columns: [.[1]],
             children: (if .[0] == "about" then "spark-shell://system/rows/details" else "spark-shell://system/rows/" + .[0] end), group: null, line: ((.[0] | tr) + " " + $sep + " " + .[2])}
@@ -183,9 +183,9 @@ system_check_page() {   # -> the check's page: problems, fixes, passed, check ag
     done < "$TMP/check.rows" > "$TMP/check.problems"
     _tcp=$(awk -F '\t' '$1 == "ok" && $4 !~ /^na( |$)/' "$TMP/check.rows" | grep -c . || :)
     _tcna=$(awk -F '\t' '$1 == "ok" && $4 ~ /^na( |$)/' "$TMP/check.rows" | grep -c . || :)
-    jq -Rn --arg sep "$PANEL_SEP" --arg passed "$_tcp" --arg na "$_tcna" --arg when "$_tcw" --arg state "$(system_check_state)" --argjson T "$(lang_json)" \
+    jq -Rn --arg sep "$PANEL_SEP" --arg passed "$_tcp" --arg na "$_tcna" --arg when "$_tcw" --arg state "$(system_check_state)" --slurpfile T "$(lang_json)" \
         --arg passedw "$(tln "$_tcp" '%s passed' '%s passed')" --arg naw "$(tl '%s not applicable' "$_tcna")" '
-        def tr: ($T[.] // .);
+        def tr: ($T[0][.] // .);
         def row($id; $text): {id: $id, sign: "blank", text: $text, tool: null, more: [], columns: [], children: null, group: null};
         def gap($n): row("system:gap:" + $n; "") | .muted = true;
         [inputs | split("\t") | {name: .[0], label: .[1], detail: .[2], fix: .[3], command: .[4]}] as $p
@@ -244,8 +244,8 @@ system_details_facts() {   # -> GROUP<tab>LABEL<tab>VALUE: the machine, the oper
 }
 system_dialog_version() { _tdv=$(sed -n 's/^version = "\(.*\)"$/v\1/p' "$REPO/component/dialog/Cargo.toml" 2>/dev/null | head -1); printf '%s\n' "$_tdv"; }   # -> the dialog's version as Cargo.toml pins it
 system_details_page() {   # -> the details' page: the machine's facts in three groups, then copy details
-    system_details_facts | scrub_text | system_rows_of | jq -c --arg sep "$PANEL_SEP" --argjson T "$(lang_json)" '
-        def tr: ($T[.] // .);
+    system_details_facts | scrub_text | system_rows_of | jq -c --arg sep "$PANEL_SEP" --slurpfile T "$(lang_json)" '
+        def tr: ($T[0][.] // .);
         . + [{id: "system:gap:1", sign: "blank", text: "", tool: null, more: [], columns: [], children: null, group: null, muted: true},
              {id: "system:copy-details", sign: "blank", text: "copy details", tool: {name: "system_copy_details", arguments: {}}, more: [], columns: [], children: null, group: null,
               line: (("copy details" | tr) + " " + $sep + " " + ("to the clipboard, for bug reports" | tr))},
@@ -260,8 +260,8 @@ system_updates_page() {   # -> the updates page: the releases in use as facts, t
     _tuv=$(panel_version); _tud=''
     [ -z "$_tuv" ] || _tud=$(release_day "$_tuv")
     jq -n --arg sep "$PANEL_SEP" --arg v "${_tuv:+v$_tuv}${_tuv:-no release named}${_tud:+, released $_tud}" --arg dv "$(system_dialog_version)" \
-        --arg sys "$(system_os PRETTY_NAME | scrub_text)${PM:+, $PM}" --arg up "$(pkg_upgrade_said)" --argjson T "$(lang_json)" '
-        def tr: ($T[.] // .);
+        --arg sys "$(system_os PRETTY_NAME | scrub_text)${PM:+, $PM}" --arg up "$(pkg_upgrade_said)" --slurpfile T "$(lang_json)" '
+        def tr: ($T[0][.] // .);
         def row($id; $text): {id: $id, sign: "blank", text: $text, tool: null, more: [], columns: [], children: null, group: null};
         [(row("system:fact:spark-shell"; "spark-shell") | .columns = [$v]),
          (if $dv == "" then empty else (row("system:fact:spark-dialog"; "spark-dialog") | .columns = [$dv]) end),
@@ -288,8 +288,8 @@ system_sbom() {   # -> $TMP/sbom, the kept list; one being built ahead is waited
 }
 system_software_page() {   # -> apps, tools and parts, each its count and its list; export
     system_sbom || { jq -n '{title: "software", state: "", rows: [{id: "system:fact:none", sign: "blank", text: "no supported package manager here", tool: null, more: [], columns: [], children: null, group: null, muted: true}], short: []}'; return 0; }
-    jq -n --arg sep "$PANEL_SEP" --arg a "$(grep -c '^app	' "$TMP/sbom" || :)" --arg t "$(grep -c '^tool	' "$TMP/sbom" || :)" --arg p "$(grep -c '^part	' "$TMP/sbom" || :)" --argjson T "$(lang_json)" '
-        def tr: ($T[.] // .);
+    jq -n --arg sep "$PANEL_SEP" --arg a "$(grep -c '^app	' "$TMP/sbom" || :)" --arg t "$(grep -c '^tool	' "$TMP/sbom" || :)" --arg p "$(grep -c '^part	' "$TMP/sbom" || :)" --slurpfile T "$(lang_json)" '
+        def tr: ($T[0][.] // .);
         def row($id; $text): {id: $id, sign: "blank", text: $text, tool: null, more: [], columns: [], children: null, group: null};
         def kind($k; $n; $what): row("system:software:" + $k; $k) | .columns = [$n] | .children = ("spark-shell://system/rows/software/" + $k) | .line = (($k | tr) + " " + $sep + " " + ($what | tr));
         [kind("apps"; $a; "packages with a desktop entry"), kind("tools"; $t; "packages with commands"), kind("parts"; $p; "libraries and data"),
@@ -377,8 +377,8 @@ system_space_page() {   # -> the space page: the disk, cleanup, home's folders, 
         --arg loose "$([ -z "$_tsl" ] || files_size $((_tsl * 1024)))" --arg home "$(files_uri "$(files_home_root)")" \
         --arg rest "$(awk -F '\t' -v n="$SYSTEM_SPACE_SHOWN" 'NR > n { c++; k += $1 } END { if (c) printf "%d\t%d\n", c, k }' "$TMP/space.folders")" \
         --arg restsize "$(awk -F '\t' -v n="$SYSTEM_SPACE_SHOWN" 'NR > n { k += $1 } END { print k * 1024 }' "$TMP/space.folders" | { read -r _b; files_size "${_b:-0}"; })" \
-        --arg part "$_tsp" --arg more1 "$(tl '1 more folder')" --arg moren "$(tl '%s more folders')" --argjson T "$(lang_json)" --arg at "$([ -z "$_tsw" ] || date -d "@$_tsw" +%H:%M 2>/dev/null || date -r "$_tsw" +%H:%M 2>/dev/null)" '
-        def tr: ($T[.] // .);
+        --arg part "$_tsp" --arg more1 "$(tl '1 more folder')" --arg moren "$(tl '%s more folders')" --slurpfile T "$(lang_json)" --arg at "$([ -z "$_tsw" ] || date -d "@$_tsw" +%H:%M 2>/dev/null || date -r "$_tsw" +%H:%M 2>/dev/null)" '
+        def tr: ($T[0][.] // .);
         def b64: @base64 | gsub("="; "") | gsub("[+]"; "-") | gsub("/"; "_");
         def row($id; $text): {id: $id, sign: "blank", text: $text, tool: null, more: [], columns: [], children: null, group: null};
         [inputs | split("\t") | {name: .[0], size: .[1], hidden: (.[2] == "1"), uri: .[3], path: .[4]}] as $f
@@ -426,8 +426,8 @@ system_users() { awk -F: '{ printf "%s\t%s\n", $3, $1 }' /etc/passwd 2>/dev/null
 SYSTEM_KEEP="$WM_OWN spark-shell spark-dialog spark-bar spark-winpad spark-wallpaper dbus-daemon pipewire pipewire-pulse wireplumber"   # never ended from here: the desktop's own parts and the dialog
 system_running_page() {   # -> every program, the busiest first, with put in front and end
     system_running_read
-    jq -Rn --arg sep "$PANEL_SEP" --arg me "$(id -u)" --argjson users "$(system_users)" --arg keep " $SYSTEM_KEEP " --arg state "$(system_running_state)" --argjson T "$(lang_json)" --arg p1 "$(tl '1 process')" --arg pn "$(tl '%s processes')" '
-        def tr: ($T[.] // .);
+    jq -Rn --arg sep "$PANEL_SEP" --arg me "$(id -u)" --argjson users "$(system_users)" --arg keep " $SYSTEM_KEEP " --arg state "$(system_running_state)" --slurpfile T "$(lang_json)" --arg p1 "$(tl '1 process')" --arg pn "$(tl '%s processes')" '
+        def tr: ($T[0][.] // .);
         def procs($n): if $n == "1" then $p1 else ($pn | sub("%s"; $n)) end;
         def b64: @base64 | gsub("="; "") | gsub("[+]"; "-") | gsub("/"; "_");
         def one: (. * 10 | round) as $t | "\($t / 10 | floor).\($t % 10)";
@@ -569,8 +569,8 @@ provide_about_rows() {   # -> the about section's rows resource: the facts, proj
     _an=$(grep -c '^- ' "$REPO/CREDITS.md" 2>/dev/null || echo 0)
     # the keys as sway loaded its config and the files it includes, else as the config file or the template binds them
     help_keys | python3 "$REPO/lib/home.py" help "$(wm_config_template)" "$(wm_config_file)" 2>/dev/null \
-        | scrub_text | jq -Rn --arg v "$_av" --arg d "$_ad" --arg p "$_ap" --arg n "$_an" --argjson T "$(lang_json)" '
-        def tr: ($T[.] // .);
+        | scrub_text | jq -Rn --arg v "$_av" --arg d "$_ad" --arg p "$_ap" --arg n "$_an" --slurpfile T "$(lang_json)" '
+        def tr: ($T[0][.] // .);
         def trf($a): tr | sub("%s"; $a);
         def b64: @base64 | gsub("="; "") | gsub("[+]"; "-") | gsub("/"; "_");
         def row(id; text; tool; cols): {id: id, sign: "blank", text: text, tool: tool, more: [], columns: cols, children: null, group: null};

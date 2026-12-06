@@ -521,8 +521,8 @@ provide_network_rows() {   # SECTION DEVICE -> one connection's page, JSON: what
             esac
             echo null > "$TMP/network.show"
         fi
-        jq -c --arg s "$_ns" --arg f "$_nf" --arg why "$_nw" --arg idle "$_nidle" --argjson T "$(lang_json)" --slurpfile live "$TMP/network.live" '
-            def tr: ($T[.] // .);
+        jq -c --arg s "$_ns" --arg f "$_nf" --arg why "$_nw" --arg idle "$_nidle" --slurpfile T "$(lang_json)" --slurpfile live "$TMP/network.live" '
+            def tr: ($T[0][.] // .);
             . as $shown | $live[0] as $live | $live[$f] as $now |
             (if $shown then $shown.settings else null end) as $v |
             (if $shown then $shown.target else null end) as $target |
@@ -552,8 +552,8 @@ provide_network_rows() {   # SECTION DEVICE -> one connection's page, JSON: what
     done
     # The page ends in the changes it takes. Where it takes none, one muted line says so and why: the dialog sets a
     # page's last plain row apart as its summary, and a DNS server is no summary.
-    jq -cs --arg i "$_ni" --slurpfile live "$TMP/network.live" --argjson T "$(lang_json)" '
-        def tr: ($T[.] // .);
+    jq -cs --arg i "$_ni" --slurpfile live "$TMP/network.live" --slurpfile T "$(lang_json)" '
+        def tr: ($T[0][.] // .);
         def why: if .cause != "" then .cause else "no manager here takes its settings" end;
         (map(.takes == "changes") | any) as $some
         | {title: ("network %s" | tr | sub("%s"; $i)), state: (if $live[0].up then "connected" else "not connected" end),

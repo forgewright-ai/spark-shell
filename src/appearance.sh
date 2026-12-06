@@ -45,7 +45,7 @@ appearance_gallery_entries() {   # the colors and the index go by file: a thousa
 # permanent collection, and your own. Each shows a lead work's picture, a note and its count;
 # looking changes nothing.
 APPEARANCE_CURATION='
-def tr: ($T[.] // .);
+def tr: ($T[0][.] // .);
 def trf($a): tr | sub("%s"; $a);
 .rows as $all |
 def onview($name): (($c[0].dispositions // {})[$name].status // "exhibited") == "exhibited";
@@ -67,7 +67,7 @@ def collection($title; $state; $works):
 '
 appearance_gallery() {
     art_index > "$TMP/theme.index"
-    appearance_gallery_entries | jq -c --slurpfile c "$CORE_DIR/curation.json" --slurpfile idx "$TMP/theme.index" --arg sep "$PANEL_SEP" --argjson T "$(lang_json)" "$APPEARANCE_CURATION"'
+    appearance_gallery_entries | jq -c --slurpfile c "$CORE_DIR/curation.json" --slurpfile idx "$TMP/theme.index" --arg sep "$PANEL_SEP" --slurpfile T "$(lang_json)" "$APPEARANCE_CURATION"'
         [$c[0].sections[] as $s | works($s.works) as $w | lead($s.lead; $w) as $l
             | {id: ("theme:room:permanent:" + $s.id), text: $s.title, group: $c[0].title, columns: [count($w)], line: $s.description,
                children: ("spark-shell://theme/rows/gallery/collection/permanent/" + $s.id), page: $l.page, chip: $l.chip, choice: true, sign: "opens", _n: ($w | length)}] as $sections
@@ -93,7 +93,7 @@ appearance_gallery() {
 # palette and apply, and a theme of yours keeps its precedence by name.
 appearance_gallery_collection() {
     art_index > "$TMP/theme.index"
-    appearance_gallery_entries | jq -ec --arg room "$1" --slurpfile c "$CORE_DIR/curation.json" --slurpfile idx "$TMP/theme.index" --arg sep "$PANEL_SEP" --argjson T "$(lang_json)" "$APPEARANCE_CURATION"'
+    appearance_gallery_entries | jq -ec --arg room "$1" --slurpfile c "$CORE_DIR/curation.json" --slurpfile idx "$TMP/theme.index" --arg sep "$PANEL_SEP" --slurpfile T "$(lang_json)" "$APPEARANCE_CURATION"'
         if ($room | startswith("permanent/")) then
             ($c[0].sections[] | select(.id == ($room | ltrimstr("permanent/")))) as $s
             | collection($s.title; $s.description; works($s.works))

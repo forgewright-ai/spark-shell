@@ -40,13 +40,15 @@ lang_build() {   # lang_build CODE -- sets _lgf to the generated catalog of CODE
         if awk -f "$LANG_DIR/po2sh.awk" "$LANG_DIR/$1.po" > "$_lgf.$$"; then mv "$_lgf.$$" "$_lgf"; else rm -f "$_lgf.$$"; return 1; fi
     fi
 }
-lang_json() {   # lang_json -> a JSON object of the language's words (message -> words) for jq's $T; {} in English
-    if [ -z "$LANG_FN" ]; then echo '{}'; return 0; fi
-    _lgj=$STATE_DIR/lang/$LANG_NOW.json
-    if [ ! -f "$_lgj" ] || [ "$LANG_DIR/$LANG_NOW.po" -nt "$_lgj" ]; then
-        if awk -f "$LANG_DIR/po2json.awk" "$LANG_DIR/$LANG_NOW.po" > "$_lgj.$$"; then mv "$_lgj.$$" "$_lgj"; else rm -f "$_lgj.$$"; echo '{}'; return 0; fi
+lang_json() {   # lang_json -> the path of a JSON file of the language's words (message -> words) for jq --slurpfile T, read as $T[0]; {} in English. A file, not an argument: the catalog is past the 128 KB one argument may be
+    _lgj=$STATE_DIR/lang/${LANG_NOW:-en}.json
+    [ -n "$LANG_FN" ] || _lgj=$STATE_DIR/lang/none.json
+    if [ ! -f "$_lgj" ] || { [ -n "$LANG_FN" ] && [ "$LANG_DIR/$LANG_NOW.po" -nt "$_lgj" ]; }; then
+        mkdir_private "$STATE_DIR/lang"
+        if [ -z "$LANG_FN" ]; then echo '{}' > "$_lgj"
+        elif awk -f "$LANG_DIR/po2json.awk" "$LANG_DIR/$LANG_NOW.po" > "$_lgj.$$"; then mv "$_lgj.$$" "$_lgj"; else rm -f "$_lgj.$$"; _lgj=$STATE_DIR/lang/none.json; echo '{}' > "$_lgj"; fi
     fi
-    cat "$_lgj"
+    printf '%s\n' "$_lgj"
 }
 lang_init() {   # lang_init -- pick the language and load its words; SPARK_UI_LANG and SPARK_LANG_DIR tell the programs it starts
     LANG_FN=''; lang_resolve
