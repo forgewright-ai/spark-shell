@@ -38,7 +38,8 @@ sys.path.insert(0, str(REPO / "lib"))
 from spark_lang import parse as parse_po  # noqa: E402
 
 WORD = re.compile(r"[A-Za-z]{2,}")
-PROSE = re.compile(r"^[A-Za-z][A-Za-z'.,:;!?%()/&-]*(?: [A-Za-z0-9'.,:;!?%()/&{}$\\-]+)+$")   # two words or more
+PROSE = re.compile(r"^[A-Za-z][A-Za-z'.,:;!?%()/&-]*(?: [A-Za-z0-9'.,:;!?%()/&{}$\\-]+)+$")
+PROSE_SH = re.compile(r"^[A-Za-z@][A-Za-z'.,:;!?%()/&@-]*(?: [A-Za-z0-9'.,:;!?%()/&{}$@\\-]+)+$")   # a sh line with a variable in it: @ stands for it   # two words or more
 UI_WORDS = set("""ok cancel close back open off on yes no settings home apps files search save delete remove apply next done
 retry quit lock restart sleep rename add edit copy paste share undo redo help about update install connect disconnect
 forget pair join scan allow deny continue skip reset enable disable""".split())
@@ -218,13 +219,13 @@ QUIET_CALLS = {"assert", "assert_eq", "assert_ne", "debug_assert", "debug_assert
                "unwrap_or_default", "or"}
 
 
-def prose_like(s):
+def prose_like(s, rx=None):
     t = re.sub(r"\{[^}]*\}|%[sd]|%\d*[sd]", "@", s).strip()
     if len(t) < 3 or "_" in t or "::" in t or "--" in t or t.startswith(("/", "-", ".", "~", "#", "$", "http")) or "=" in t:
         return False
     if not re.search(r"[a-z]", t):
         return False
-    if PROSE.match(t) and len(t.split()) >= 2:
+    if (rx or PROSE).match(t) and len(t.split()) >= 2:
         words = [w for w in t.split() if re.fullmatch(r"[a-z][a-z'.,:;!?()/&-]+", w)]
         return len(words) >= 2
     return t.lower() in UI_WORDS and t.islower()
@@ -425,7 +426,7 @@ def sh_leaks(path):
         line = raw.strip()
         if not line or line.startswith("#"):
             continue
-        code = re.sub(r"\s#\s.*$", "", line) if " #" in line else line
+        code = drop_calls(re.sub(r"\s#\s.*$", "", line) if " #" in line else line)
         for m in re.finditer(r"\b(echo|printf|say|row|refuse\w*|rpc_error|provide_refuse)\b((?:\s+-[-\w]+)*)\s+(?P<arg>[\"'].*)", code):
             lit = SH_LIT.match(m.group("arg"))
             if not lit:
@@ -433,11 +434,9 @@ def sh_leaks(path):
             s = lit.group(1) if lit.group(1) is not None else lit.group(2)
             if m.group(1) == "printf" and s in ("%s", "%s\\n", "%s\n"):
                 continue
-            if re.search(r"\b(tl|tln)\b", code[:m.end("arg")]) and m.group(1) != "printf":
-                continue
             t = re.sub(r"\$\{[^}]*\}|\$\([^)]*\)|\$[A-Za-z_0-9]+|\\[nt]|%[sd]", " @ ", s)
             t = " ".join(t.split())
-            if prose_like(t) and not allowed(s) and not allowed(t):
+            if prose_like(t, PROSE_SH) and not allowed(s) and not allowed(t):
                 out.append((n, s))
     return out
 
