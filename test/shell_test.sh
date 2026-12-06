@@ -1073,6 +1073,11 @@ _lg=$(sh -c "REPO='$REPO'; . '$REPO/src/home.sh'; glance_row 20 '  ' '#' '$H/gla
 # the generated catalog is the .po: a stale one is made again
 _lg=$(SPARK_LANG=es sh "$SH" panel notes --list 2>&1 | sed -n 1p); _lf=$H/.local/state/spark-shell/lang/es.sh
 [ -s "$_lf" ] && ok "language: the catalog is generated once into the state folder" || bad "language: state file" "$(ls -R "$H/.local/state" 2>&1 | head -5)"
+# the jq pages take the catalog by file: as an argument it passed 128 KB and System stood empty in Spanish
+_lgrows() { printf '%s\n' '{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"spark-shell://system/rows"}}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://system/rows/space"}}' | SPARK_LANG=$1 sh "$SH" provide system 2>/dev/null | jq -rs '[.[] | select(.id == 1 or .id == 2) | .result.contents[0].text | fromjson | .rows | length] | join(" ")' 2>/dev/null || :; }
+_lges=$(_lgrows es); _lgen=$(_lgrows en)
+case $_lges in ''|'0 0') _lgok='' ;; *) _lgok=1 ;; esac
+[ -n "$_lgok" ] && [ "$_lges" = "$_lgen" ] && ok "language: System and its space page have rows in Spanish as in English ($_lges)" || bad "language: system provider empty in es" "es=$_lges en=$_lgen"
 fi
 
 # --- 13. spark's own palettes, when its clone is at hand -------------------
