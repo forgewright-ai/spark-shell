@@ -263,9 +263,9 @@ impl Card {
         match n {
             Some(Note::Wrong(t)) => {
                 self.text(INNER, NOTE, CROSS, Tone::Alarm, false);
-                self.text(INNER + 2.0, NOTE, &cut(t, self.room() as usize - 2), Tone::Fg, false);
+                self.text(INNER + 2.0, NOTE, &cut(&spark_theme::lang::tr(t), self.room() as usize - 2), Tone::Fg, false);
             }
-            Some(Note::Plain(t)) => self.text(INNER, NOTE, &cut(t, self.room() as usize), Tone::Muted, false),
+            Some(Note::Plain(t)) => self.text(INNER, NOTE, &cut(&spark_theme::lang::tr(t), self.room() as usize), Tone::Muted, false),
             None => {}
         }
     }

@@ -269,8 +269,8 @@ kept_when() {   # kept_when EPOCH -> today 10:12, yesterday 18:40, monday 09:15,
 }
 kept_delete_ok() {   # kept_delete_ok KIND NAME -> 0 to go on; a terminal asks
     [ -t 0 ] && { : < /dev/tty; } 2>/dev/null || return 0
-    printf 'delete the %s %s? [y/N] ' "$1" "$2" > /dev/tty; IFS= read -r _y < /dev/tty || _y=''
-    case $_y in y|Y|yes) return 0 ;; *) echo "kept"; return 1 ;; esac
+    tl 'delete the %s %s? [y/N] ' "$1" "$2" > /dev/tty; IFS= read -r _y < /dev/tty || _y=''
+    case $_y in y|Y|yes|s|S|si|"$(printf 's\303\255')") return 0 ;; *) echo "$(tl kept)"; return 1 ;; esac
 }
 palette_names() { for _p in "$REPO"/gallery/theme/*.env "$PALETTE_DIR"/*.env; do [ -f "$_p" ] || continue; _n=${_p##*/}; printf '%s\n' "${_n%.env}"; done | sort -u; }
 palette_get() { sed -n "s/^$2=//p" "$1" | tail -1 | tr -d '"\r'; }   # palette_get FILE KEY
@@ -323,7 +323,7 @@ console_render() {   # console_render RRGGBB... (16) -> $TMP/console-colors and 
     printf '\033]P%s%s' $_esc > "$TMP/console-colors" && printf '%s\n%s\n%s\n' "${_r#,}" "${_g#,}" "${_b#,}" > "$TMP/console-colors.rgb"
 }
 palette_render() {   # palette_render NAME -> $TMP's three files; 1 and PALETTE_WHY when they cannot be
-    if ! _f=$(palette_file "$1"); then PALETTE_WHY="no palette named $1 (spark-shell theme list)"; return 1; fi
+    if ! _f=$(palette_file "$1"); then PALETTE_WHY=$(tl 'no palette named %s (spark-shell theme list)' "$1"); return 1; fi
     if [ ! -r "$_f" ]; then PALETTE_WHY="$_f cannot be read"; return 1; fi
     _prk=$(palette_lines "$1" "$_f") || { PALETTE_WHY="$_f: $_prk"; return 1; }
     # shellcheck disable=SC2046   # sixteen colors, split on purpose

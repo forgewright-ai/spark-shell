@@ -111,7 +111,7 @@ theme_animation_for() {   # NAME DIRECTORY -> the transition the theme requests
 }
 theme_apply() {   # theme_apply NAME|none [back] -- back keeps the history
     name=$1; _w=''; _ltk=''
-    [ -n "$(theme_kind "$name")" ] || refuse_in theme "no palette named $name -- spark-shell theme list shows them"
+    [ -n "$(theme_kind "$name")" ] || refuse_in theme "$(tl 'no palette named %s -- spark-shell theme list shows them' "$name")"
     _td=$(theme_dir "$name")
     if [ -n "$_td" ]; then _lw=$(look_ok "$_td") || refuse_in theme "$name cannot be used: $_lw. Nothing was changed"; fi
     [ "$name" = none ] || palette_render "$name" || refuse_in theme "$PALETTE_WHY"
@@ -219,7 +219,7 @@ theme_save_now() {   # theme_save_now NAME [over]
     [ -n "${THEME:-}" ] && [ "$THEME" != none ] || refuse_in theme "no palette is in use -- spark-shell theme NAME first"
     if [ -z "$name" ]; then case $(theme_kind "$THEME") in look) name=$THEME ;; *) refuse_in theme "save NAME -- a name for this look" ;; esac; fi
     case " $THEME_WORDS " in *" $name "*) refuse_in theme "$name is a word of spark-shell theme, so no theme can go by it" ;; esac
-    [ -n "$(palette_file "$THEME")" ] || refuse_in theme "no palette named $THEME -- spark-shell theme list shows them"
+    [ -n "$(palette_file "$THEME")" ] || refuse_in theme "$(tl 'no palette named %s -- spark-shell theme list shows them' "$THEME")"
     case $(theme_kind "$name") in
         shipped|yours) refuse_in theme "$name is a palette's name -- give the theme another" ;;
         saved) [ "$name" = "$THEME" ] || [ "${2:-}" = over ] || refuse_in theme "$name is saved already -- spark-shell theme delete $name first, or another name" ;;
@@ -342,7 +342,7 @@ theme_export_file() {   # theme_export_file NAME -- the theme as NAME.spark-them
     [ ${#1} -le 40 ] || refuse_in theme "a theme file takes a name of 40 letters at most -- spark-shell theme duplicate $1 NEW first"
     command -v python3 >/dev/null 2>&1 || refuse_in theme "python3 is not installed, and it writes a theme file"
     _txs=$TMP/theme.export/$1; rm -rf "$TMP/theme.export"
-    _txf=$(palette_file "$1") || refuse_in theme "no palette named $1"
+    _txf=$(palette_file "$1") || refuse_in theme "$(tl 'no palette named %s' "$1")"
     _txw=$(look_get "$_txd" WALLPAPER); _txp=''; [ "$_txw" != picture ] || _txp=$(look_get "$_txd" PICTURE)
     _txl="FORMAT=$LOOK_FORMAT"
     for _txk in $GALLERY_KEYS; do

@@ -626,7 +626,7 @@ bar_line() {   # -> a refresh's JSON array: the facts for spark's bar, the block
             cpu) _bvk=$BAR_CPU ;; memory) _bvk=$BAR_MEMORY; _bvl=$(tl 'memory %s%% in use' "$_vl") ;; disk) _bvk=$BAR_DISK; _bvl=$(tl 'disk %s%% full' "$_vl") ;;
             temp) _bvk=$BAR_TEMP; _bvu=$BAR_DEGREES; _bvc=2; _bvh=85; _bvl=$(tl 'temperature %s' "$_vl$BAR_DEGREES") ;;
         esac
-        [ -z "$_bw" ] || _bvk=$_bvm
+        [ -z "$_bw" ] || { bar_word "$_bvm"; _bvk=$_lgt; }
         c=$HEX_FG; [ "$_vl" -lt "$_bvh" ] || c=$HEX_ANSI_1; bar_kw "$_bvk"
         bar_add "$(bar_block "$_bvm" '' "$(bar_span "$HEX_MUTED" "$_bvk") $(bar_span "$c" "$_vl$_bvu")" "$((_kw + 4 + _bvc))" "$_bvl")"   # the sign, a cell, three digits and the unit
     done

@@ -3636,7 +3636,7 @@ impl App {
     fn question_note(&self, step: &Step) -> Option<String> {
         let d = self.tool_of(step)?.description.trim().trim_end_matches('.').to_string();
         let last = d.rsplit(". ").next().unwrap_or(&d).trim().to_lowercase();
-        (!last.is_empty()).then_some(last)
+        (!last.is_empty()).then(|| spark_theme::lang::tr(&last))
     }
 
     /// The question's words: the row's own text where the step is a row's (`shutdown`), else the step's line

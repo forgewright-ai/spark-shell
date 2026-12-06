@@ -6584,13 +6584,13 @@ msgid "an MP4 with a track beside its video"
 msgstr "un MP4 con una pista junto a su vídeo"
 
 msgid "lan"
-msgstr "lan"
+msgstr "cable"
 
 msgid "bt"
 msgstr "bt"
 
 msgid "bt off"
-msgstr "bt off"
+msgstr "bt no"
 
 msgid "wifi"
 msgstr "wifi"
@@ -7860,7 +7860,7 @@ msgid "the pad's view is %s already"
 msgstr "la vista del pad ya es %s"
 
 msgid "type yes to %s: "
-msgstr "escribe yes para %s: "
+msgstr "escribe sí para %s: "
 
 msgid "%s %s more"
 msgstr "%s %s más"
@@ -9163,3 +9163,87 @@ msgstr "%s min"
 
 msgid "saved %s"
 msgstr "guardado el %s"
+
+msgid "the job cannot be restored"
+msgstr "el trabajo no se puede restaurar"
+
+msgid "it cannot be undone"
+msgstr "no se puede deshacer"
+
+msgid "remove a keyboard layout; the last one stays"
+msgstr "quitar una distribución de teclado; la última se queda"
+
+msgid "every window closes and the session ends"
+msgstr "se cierran todas las ventanas y termina la sesión"
+
+msgid "everything open closes and it starts again"
+msgstr "se cierra todo lo abierto y vuelve a iniciar"
+
+msgid "everything open closes and the machine turns off"
+msgstr "se cierra todo lo abierto y el equipo se apaga"
+
+msgid "delete for good a file or folder in the trash: item, a trash row"
+msgstr "borrar para siempre un archivo o carpeta de la papelera: elemento, una fila de la papelera"
+
+msgid "empty the trash of your home folder: every file and folder in it is deleted for good"
+msgstr "vaciar la papelera de tu carpeta personal: todos los archivos y carpetas se borran para siempre"
+
+msgid "Wrong password."
+msgstr "Contraseña incorrecta."
+
+msgid "Wrong user name or password."
+msgstr "Usuario o contraseña incorrectos."
+
+msgid "Checking."
+msgstr "Comprobando."
+
+msgid "Cancelled. Nothing started."
+msgstr "Cancelado. No se inició nada."
+
+msgid "no palette named %s -- spark-shell theme list shows them"
+msgstr "no hay ninguna paleta llamada %s -- spark-shell theme list las muestra"
+
+msgid "no palette named %s"
+msgstr "no hay ninguna paleta llamada %s"
+
+msgid "administrator"
+msgstr "administrador"
+
+msgid "disabled"
+msgstr "deshabilitada"
+
+msgid "active"
+msgstr "activa"
+
+msgid "signed in"
+msgstr "con sesión iniciada"
+
+msgid "signed in now"
+msgstr "con sesión iniciada ahora"
+
+msgid "name"
+msgstr "nombre"
+
+msgid "make standard"
+msgstr "hacer estándar"
+
+msgid "make administrator"
+msgstr "hacer administrador"
+
+msgid "less"
+msgstr "menos"
+
+msgid "more"
+msgstr "más"
+
+msgid "in %s"
+msgstr "en %s"
+
+msgid "kept"
+msgstr "conservado"
+
+msgid "delete the %s %s? [y/N] "
+msgstr "¿borrar %s %s? [s/N] "
+
+msgid "Continue? [y/N] "
+msgstr "¿Continuar? [s/N] "

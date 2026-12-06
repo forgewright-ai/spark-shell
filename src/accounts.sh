@@ -79,14 +79,15 @@ provide_accounts_rows() {   # -> the accounts section's rows resource: the AI se
     _ap=''; ! provide_person_ok || _ap=1
     _aask='[]'; [ -z "$_ap" ] || ! accounts_sudo_asks || _aask='["password"]'
     _aok=''; ! accounts_ready || _aok=1
-    jq -Rn --arg me "$(id -un)" --arg ai "$(accounts_ai)" --arg person "$_ap" --argjson auth "$_aask" --arg ready "$_aok" --arg sep "$PANEL_SEP" --arg a1 "$(tl '1 account')" --arg an "$(tl '%s accounts')" \
+    jq -Rn --slurpfile T "$(lang_json)" --arg me "$(id -un)" --arg ai "$(accounts_ai)" --arg person "$_ap" --argjson auth "$_aask" --arg ready "$_aok" --arg sep "$PANEL_SEP" --arg a1 "$(tl '1 account')" --arg an "$(tl '%s accounts')" \
         --rawfile groups "$TMP/accounts.groups" '
+        def tr: ($T[0][.] // .);
         def b64: @base64 | gsub("="; "") | gsub("[+]"; "-") | gsub("/"; "_");
-        def step($n; $a; $ask; $w): {name: $n, arguments: $a, ask: ($ask + $auth), said: $w};
+        def step($n; $a; $ask; $w): {name: $n, arguments: $a, ask: ($ask + $auth), said: ($w | tr)};
         [inputs | split("\t") | select(length >= 6)] as $p
         | ($groups | split("\n") | map(select(. != "") | split("\t"))) as $g
         | (if $person == "" then
-            [$p[] | {id: ("accounts:" + .[0]), sign: "blank", text: .[0], columns: [.[2]], tool: null, more: []}]
+            [$p[] | {id: ("accounts:" + .[0]), sign: "blank", text: .[0], columns: [.[2] | tr], tool: null, more: []}]
           else
             [{id: "accounts:ai", sign: "blank", text: "the AI on your account", group: "you", more: [], tool: null, columns: [],
               step: {values: [{shown: "off", sent: "off"}, {shown: "read only", sent: "read"}, {shown: "acts with your approval", sent: "act"}],
@@ -94,8 +95,8 @@ provide_accounts_rows() {   # -> the accounts section's rows resource: the AI se
              {id: "accounts:password", sign: "opens", text: "change your password", group: "you", columns: [], more: [], tool: {name: "accounts_own_password", arguments: {}}}]
             + [$p[] | . as $a | {id: ("accounts:" + $a[0]), sign: "blank", group: "people",
                 text: (if $a[1] != "" then $a[0] + " " + $sep + " " + $a[1] else $a[0] end),
-                columns: [([(if $a[2] == "admin" then "administrator" else "standard" end)]
-                    + (if $a[3] == "disabled" then ["disabled"] else [] end) + (if $a[4] == "yes" then ["signed in"] else [] end)) | join(" " + $sep + " ")],
+                columns: [([(if $a[2] == "admin" then "administrator" | tr else "standard" | tr end)]
+                    + (if $a[3] == "disabled" then ["disabled" | tr] else [] end) + (if $a[4] == "yes" then ["signed in" | tr] else [] end)) | join(" " + $sep + " ")],
                 tool: null,
                 more: (if $ready == "" then [] else
                     [(if $a[2] == "admin" then step("accounts_role"; {name: $a[0], role: "standard"}; []; "make standard")
@@ -126,10 +127,10 @@ accounts_page() {   # accounts_page NAME -> the account's page: its role, its st
     _an=$(cut -f1 "$TMP/accounts.one"); _af=$(cut -f2 "$TMP/accounts.one"); _ar=$(cut -f3 "$TMP/accounts.one")   # cut: an empty field stays one
     _ast=$(cut -f4 "$TMP/accounts.one"); _ai=$(cut -f5 "$TMP/accounts.one"); _ag=$(cut -f6 "$TMP/accounts.one")
     {
-        printf 'fact\tname\t%s\n' "$_an"
+        printf 'fact\t%s\t%s\n' "$(tl 'name')" "$_an"
         [ -z "$_af" ] || printf 'fact\t%s\t%s\n' "$(tl 'full name')" "$_af"
-        printf 'fact\t%s\t%s\n' "$(tl 'role')" "$(if [ "$_ar" = admin ]; then echo administrator; else echo standard; fi)"
-        printf 'fact\t%s\t%s\n' "$(tl 'state')" "$_ast$([ "$_ai" != yes ] || printf ', signed in now')"
+        printf 'fact\t%s\t%s\n' "$(tl 'role')" "$(if [ "$_ar" = admin ]; then tl administrator; else tl standard; fi)"
+        printf 'fact\t%s\t%s\n' "$(tl 'state')" "$(tl "$_ast")$([ "$_ai" != yes ] || printf ', %s' "$(tl 'signed in now')")"
         printf 'head\t%s\n' "$(tl 'what it may do')"
         printf 'text\t%s\n' "$(accounts_can "$_ag")"
         printf 'head\t%s\n' "$(tl 'groups')"

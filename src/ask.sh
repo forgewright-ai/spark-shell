@@ -401,7 +401,7 @@ step_yes() {   # step_yes LINE -> 0 when yes was typed for this step at a termin
     if [ -n "${SPARK_SHELL_TEST_TTY:-}" ]; then tl 'type yes to %s: ' "$1"; IFS= read -r _y || _y=''
     elif [ -t 0 ] && { : < /dev/tty; } 2>/dev/null; then tl 'type yes to %s: ' "$1" > /dev/tty; IFS= read -r _y < /dev/tty || _y=''
     else return 1; fi
-    [ "$_y" = yes ]
+    case $_y in yes|si|"$(printf 's\303\255')") return 0 ;; *) return 1 ;; esac   # yes, or si with its accent: a person answers in the language they read
 }
 want_ai_lets() {   # want_ai_lets SECTION ACTION ARG -- the account's AI setting lets a model's step run: act, or read and a step that reads
     case $(accounts_ai) in
