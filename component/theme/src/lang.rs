@@ -203,6 +203,26 @@ pub fn trn(n: u64, one: &str, many: &str) -> String {
     form.replacen("%s", &n.to_string(), 1)
 }
 
+/// A number as the person writes it: the point between two digits is the language's decimal mark (the catalog's "decimal
+/// point"), the one place every size and measure goes through.
+pub fn num(text: &str) -> String {
+    let mark = tr("decimal point");
+    if mark == "." {
+        return text.to_string();
+    }
+    let c: Vec<char> = text.chars().collect();
+    let mut out = String::with_capacity(text.len());
+    for (i, ch) in c.iter().enumerate() {
+        let between = *ch == '.' && i > 0 && c[i - 1].is_ascii_digit() && c.get(i + 1).is_some_and(char::is_ascii_digit);
+        if between {
+            out.push_str(&mark);
+        } else {
+            out.push(*ch);
+        }
+    }
+    out
+}
+
 /// A message with one %s filled.
 pub fn trf(msg: &str, arg: &str) -> String {
     tr(msg).replacen("%s", arg, 1)

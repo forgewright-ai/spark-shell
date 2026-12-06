@@ -263,7 +263,7 @@ panel_rows_bat() {   # the charge and its state, the time left, then health, cyc
     _f=$(bat_num energy_full); _fd=$(bat_num energy_full_design); [ -n "$_f" ] || { _f=$(bat_num charge_full); _fd=$(bat_num charge_full_design); }
     [ -z "$_f" ] || [ -z "$_fd" ] || [ "$_fd" -le 0 ] 2>/dev/null || printf -- '-\thealth %s%% of new\tshow\t||||health\n' $(( _f * 100 / _fd ))
     _cy=$(bat_num cycle_count); [ -z "$_cy" ] || printf -- '-\tcycles %s\tshow\t||||cycles\n' "$_cy"
-    _r=$(bat_num power_now); [ -z "$_r" ] || [ "$_r" -le 0 ] 2>/dev/null || printf -- '-\tpower %s W\tshow\t||||power\n' "$(awk -v r="$_r" 'BEGIN { printf "%.1f", r / 1000000 }')"
+    _r=$(bat_num power_now); [ -z "$_r" ] || [ "$_r" -le 0 ] 2>/dev/null || printf -- '-\tpower %s W\tshow\t||||power\n' "$(lang_num "$(awk -v r="$_r" 'BEGIN { printf "%.1f", r / 1000000 }')")"
 }
 panel_rows_theme() {   # the look: the palettes, the saved themes, the custom rows, then the settings; one `more` row unless full
     _sz=$(look_font_size)

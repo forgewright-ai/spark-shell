@@ -1061,6 +1061,13 @@ for _lgs in about system display; do
     _lgn2=$(mcp_wire "$(rq 1 resources/read "{\"uri\":\"spark-shell://$_lgs/rows\"}")" | SPARK_LANG=es sh "$SH" provide "$_lgs" | jq -r 'select(.id == 1) | .result.contents[0].text' | jq '.rows | length' 2>/dev/null || :)
     [ -n "$_lgn1" ] && [ "$_lgn1" -gt 0 ] && [ "$_lgn1" = "$_lgn2" ] && ok "language: the $_lgs page has the same $_lgn1 rows in English and Spanish" || bad "language: $_lgs rows en/es" "en=$_lgn1 es=$_lgn2"
 done
+# a size or a measure takes the language's decimal mark through one helper: a point between digits only
+_lg=$(SPARK_LANG=es sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; lang_num '467.4 GB, 127.5 GB free a.b 2 . 5'")
+[ "$_lg" = '467,4 GB, 127,5 GB free a.b 2 . 5' ] && ok "language: lang_num puts the decimal comma between digits in Spanish" || bad "language: lang_num es" "$_lg"
+_lg=$(SPARK_LANG=en sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; lang_num '467.4 GB'")
+[ "$_lg" = '467.4 GB' ] && ok "language: lang_num leaves English as it is" || bad "language: lang_num en" "$_lg"
+_lg=$(SPARK_LANG=es sh -c "REPO='$REPO'; . '$REPO/src/core.sh'; . '$REPO/test/lang_fixture.sh'; . '$REPO/src/files.sh'; files_size 3355443200; printf ' '; files_size 2048")
+[ "$_lg" = '3,1 GB 2 KB' ] && ok "language: a size in Spanish has the decimal comma (3,1 GB)" || bad "language: files_size es" "$_lg"
 # text measured where it is shown: an accented word counts its characters, not its bytes (dash counts bytes)
 _lg=$(sh -c "REPO='$REPO'; . '$REPO/src/core.sh'; text_width \"\$(printf 'bater\303\255a')\"; printf '%s ' \"\$_tw\"; text_width abc; printf '%s' \"\$_tw\"")
 [ "$_lg" = '7 3' ] && ok "language: text_width counts characters (bateria with an accent is 7, abc is 3)" || bad "language: text_width" "$_lg"

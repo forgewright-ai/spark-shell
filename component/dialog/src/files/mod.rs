@@ -541,7 +541,7 @@ pub fn folder_actions(rows: &Rows) -> Vec<Call> {
 /// A size column as bytes: "2 KB", "4.8 MB", "3 B", "14.2 GB free"; a count is none.
 pub fn bytes(col: &str) -> Option<u64> {
     let mut it = col.split_whitespace();
-    let n: f64 = it.next()?.parse().ok()?;
+    let n: f64 = it.next()?.replace(',', ".").parse().ok()?; // a decimal comma in a language that writes one
     let unit = match it.next()? {
         "B" => 1.0,
         "KB" => 1024.0,
@@ -560,9 +560,9 @@ pub fn size_words(n: u64) -> String {
     } else if n < 1024.0 * 1024.0 {
         format!("{} KB", (n / 1024.0) as u64)
     } else if n < 1024.0 * 1024.0 * 1024.0 {
-        format!("{:.1} MB", n / 1024.0 / 1024.0)
+        spark_theme::lang::num(&format!("{:.1} MB", n / 1024.0 / 1024.0))
     } else {
-        format!("{:.1} GB", n / 1024.0 / 1024.0 / 1024.0)
+        spark_theme::lang::num(&format!("{:.1} GB", n / 1024.0 / 1024.0 / 1024.0))
     }
 }
 

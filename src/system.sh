@@ -60,7 +60,7 @@ system_os() { sed -n "s/^$1=//p" "${SPARK_OS_RELEASE:-/etc/os-release}" 2>/dev/n
 system_space_state() { _tsh=$(storage_here); case $_tsh in *', '*) printf '%s\n' "${_tsh#*, }" ;; *) tl 'the system disk'; echo ;; esac; }   # -> "120.3 GB free"
 system_running_state() {   # -> "3.1 of 15 GB in use": the memory the running programs hold; the processes where no meminfo says it
     _trt=$(system_mem_kb MemTotal); _tra=$(system_mem_kb MemAvailable)
-    if [ -n "$_trt" ] && [ -n "$_tra" ]; then _trv=$(awk -v t="$_trt" -v a="$_tra" 'BEGIN { printf "%.1f %d", (t - a) / 1048576, t / 1048576 + 0.5 }'); tl '%s of %s GB in use' "${_trv% *}" "${_trv#* }"; echo; return 0; fi
+    if [ -n "$_trt" ] && [ -n "$_tra" ]; then _trv=$(awk -v t="$_trt" -v a="$_tra" 'BEGIN { printf "%.1f %d", (t - a) / 1048576, t / 1048576 + 0.5 }'); tl '%s of %s GB in use' "$(lang_num "${_trv% *}")" "${_trv#* }"; echo; return 0; fi
     _trn=0; for _trp in "$BAR_PROC"/[0-9]*; do [ ! -d "$_trp" ] || _trn=$((_trn + 1)); done; tln "$_trn" '%s process' '%s processes'; echo
 }
 system_mem_kb() { awk -v k="$1" '$1 == k ":" { print $2; exit }' "$BAR_PROC/meminfo" 2>/dev/null || :; }   # system_mem_kb MemTotal -> kB
@@ -426,11 +426,11 @@ system_users() { awk -F: '{ printf "%s\t%s\n", $3, $1 }' /etc/passwd 2>/dev/null
 SYSTEM_KEEP="$WM_OWN spark-shell spark-dialog spark-bar spark-winpad spark-wallpaper dbus-daemon pipewire pipewire-pulse wireplumber"   # never ended from here: the desktop's own parts and the dialog
 system_running_page() {   # -> every program, the busiest first, with put in front and end
     system_running_read
-    jq -Rn --arg sep "$PANEL_SEP" --arg me "$(id -u)" --argjson users "$(system_users)" --arg keep " $SYSTEM_KEEP " --arg state "$(system_running_state)" --slurpfile T "$(lang_json)" --arg p1 "$(tl '1 process')" --arg pn "$(tl '%s processes')" '
+    jq -Rn --arg sep "$PANEL_SEP" --arg me "$(id -u)" --argjson users "$(system_users)" --arg keep " $SYSTEM_KEEP " --arg state "$(system_running_state)" --slurpfile T "$(lang_json)" --arg p1 "$(tl '1 process')" --arg pn "$(tl '%s processes')" --arg pt "${LANG_POINT:-.}" '
         def tr: ($T[0][.] // .);
         def procs($n): if $n == "1" then $p1 else ($pn | sub("%s"; $n)) end;
         def b64: @base64 | gsub("="; "") | gsub("[+]"; "-") | gsub("/"; "_");
-        def one: (. * 10 | round) as $t | "\($t / 10 | floor).\($t % 10)";
+        def one: (. * 10 | round) as $t | "\($t / 10 | floor)\($pt)\($t % 10)";
         def size: if . < 1024 then "\(.) B" elif . < 1048576 then "\(. / 1024 | floor) KB" elif . < 1073741824 then "\(. / 1048576 | one) MB" else "\(. / 1073741824 | one) GB" end;
         [inputs | split("\t") | {name: .[0], cpu: (.[1] | tonumber), private: (.[2] | tonumber), count: .[4], uids: (.[5] | split(",")), window: .[9]}
             | . as $g | ($g.uids == [$me]) as $mine | ("system:program:" + $g.name) as $id

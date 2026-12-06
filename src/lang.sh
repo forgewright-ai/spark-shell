@@ -1,13 +1,14 @@
 # shellcheck extended-analysis=false
 # --- lang: the person's words, from lang/CODE.po (English is the key: a message with no entry says itself)
 # reads: CONFIG MODE PANEL_DOT REPO STATE_DIR
-# sets: LANG_DIR LANG_FN LANG_NOW
+# sets: LANG_DIR LANG_FN LANG_NOW LANG_POINT
 # The language is, in order: SPARK_LANG (a process's own word, as the suite sets it), LANG_UI in the config (en, es or
 # auto), then the first of LC_ALL, LC_MESSAGES, LANGUAGE and LANG that names a language with a catalog. No system locale
 # needs to exist: the catalog is read here, never through gettext.
 LANG_DIR=$REPO/lang
 LANG_FN=''    # the generated catalog file; empty in English
 LANG_NOW=en
+LANG_POINT=.   # the decimal mark of the language: a size or a measure goes through lang_num
 lang_have() { [ -f "$LANG_DIR/$1.po" ]; }   # lang_have CODE -- a catalog for CODE is shipped
 lang_codes() {   # -> the codes with a catalog, one a line
     for _lgc in "$LANG_DIR"/*.po; do [ -f "$_lgc" ] || continue; _lgc=${_lgc##*/}; printf '%s\n' "${_lgc%.po}"; done
@@ -51,10 +52,11 @@ lang_json() {   # lang_json -> the path of a JSON file of the language's words (
     printf '%s\n' "$_lgj"
 }
 lang_init() {   # lang_init -- pick the language and load its words; SPARK_UI_LANG and SPARK_LANG_DIR tell the programs it starts
-    LANG_FN=''; lang_resolve
+    LANG_FN=''; LANG_POINT=.; lang_resolve
     if [ "$LANG_NOW" != en ] && lang_build "$LANG_NOW"; then
         # shellcheck source=/dev/null   # generated from lang/CODE.po
         . "$_lgf"; LANG_FN=$_lgf
+        _lgt='decimal point'; _tr "$_lgt" && LANG_POINT=$_lgt
     else LANG_NOW=en; fi
     SPARK_UI_LANG=$LANG_NOW; SPARK_LANG_DIR=$LANG_DIR
     export SPARK_UI_LANG SPARK_LANG_DIR
@@ -71,6 +73,16 @@ tln() {   # tln N ONE MANY [ARGS] -> ONE or MANY as the language counts N, N its
     if [ -n "$LANG_FN" ] && _trn "$_lgo"; then _lplural "$_lgn"; eval "_lgt=\$_lgp$_lgpi"
     elif [ "$_lgn" = 1 ]; then _lgt=$_lgo; else _lgt=$_lgm; fi
     printf "$_lgt" "$_lgn" "$@"
+}
+lang_num() {   # lang_num TEXT -> TEXT with the language's decimal mark where a point stands between two digits (467.4 GB, 467,4 GB); no process
+    _lgq=$1
+    if [ "${LANG_POINT:-.}" = . ]; then printf '%s' "$_lgq"; return; fi
+    _lgo=''
+    while case $_lgq in *[0-9].[0-9]*) : ;; *) false ;; esac; do
+        _lgh=${_lgq%%[0-9].[0-9]*}; _lgk=${_lgq#"$_lgh"}
+        _lgo="$_lgo$_lgh${_lgk%"${_lgk#?}"}$LANG_POINT"; _lgq=${_lgk#??}
+    done
+    printf '%s%s' "$_lgo" "$_lgq"
 }
 lang_names() {   # lang_names -- sets LANG_MON and LANG_DOW to the short month and weekday names in the language (Jan to Dec, Sun to Sat); no process
     LANG_MON='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'; LANG_DOW='Sun Mon Tue Wed Thu Fri Sat'

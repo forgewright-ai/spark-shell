@@ -121,7 +121,7 @@ files_is_root() { files_roots | grep -qxF -- "$1"; }   # files_is_root PATH -> 0
 files_stat() {   # files_stat PATH -> "SIZE EPOCH" (GNU stat, else BSD's)
     stat -c '%s %Y' "$1" 2>/dev/null || stat -f '%z %m' "$1" 2>/dev/null || echo '0 0'
 }
-files_size() { awk -v n="$1" 'BEGIN { if (n < 1024) printf "%d B", n; else if (n < 1048576) printf "%d KB", n / 1024; else if (n < 1073741824) printf "%.1f MB", n / 1048576; else printf "%.1f GB", n / 1073741824 }'; }   # files_size BYTES -> 14 KB, 2.1 MB
+files_size() { _fz=$(awk -v n="$1" 'BEGIN { if (n < 1024) printf "%d B", n; else if (n < 1048576) printf "%d KB", n / 1024; else if (n < 1073741824) printf "%.1f MB", n / 1048576; else printf "%.1f GB", n / 1073741824 }'); lang_num "$_fz"; }   # files_size BYTES -> 14 KB, 2.1 MB
 files_when() {   # files_when EPOCH -> today, yesterday, 18 Oct, or the year
     _fd=$(date -d "@$1" +%Y%m%d 2>/dev/null || date -r "$1" +%Y%m%d 2>/dev/null) || { echo ''; return 0; }
     _now=$(date +%s); _today=$(date +%Y%m%d); _yday=$(date -d "@$((_now - 86400))" +%Y%m%d 2>/dev/null || date -r "$((_now - 86400))" +%Y%m%d 2>/dev/null)
@@ -156,7 +156,7 @@ files_counts() {   # files_counts [FOLDER] -> PATH US COUNT a line, for each fol
 files_rows_fmt() {   # files_rows_fmt GROUP FOLDERS [COUNTS] < files_stats' lines -> KEY US ID US SIGN US TEXT US CHILDREN US PATH US SIZE US DATE US GROUP US COLUMN3 US KIND US PREVIEW US KIND-WORD US DATE-AND-TIME a row (KEY 1 file, 0 folder, 2 link); FOLDERS yes fills COLUMN3; $TMP/files.sum "FILES FOLDERS BYTES"
     _frs=''; [ ! -e "$TMP/walk.stopped" ] || _frs=1
     lang_names   # the month names the rows say
-    LC_ALL=C awk -F "$US" -v us="$US" -v group="$1" -v folders="$2" -v counts="${3:-}" -v cstop="$_frs" -v home="$(files_home_root)" \
+    LC_ALL=C awk -F "$US" -v dp="${LANG_POINT:-.}" -v us="$US" -v group="$1" -v folders="$2" -v counts="${3:-}" -v cstop="$_frs" -v home="$(files_home_root)" \
         -v M="$LANG_MON" -v today="$(date +%Y%m%d)" -v yday="$(date -d "@$(( $(date +%s) - 86400 ))" +%Y%m%d 2>/dev/null || date -r "$(( $(date +%s) - 86400 ))" +%Y%m%d)" \
         -v year="$(date +%Y)" -v w1="$(tln 1 '%s item' '%s items')" -v wn="$(tln 2 '%s item' '%s items')" -v sum="$TMP/files.sum" -v links="$TMP/files.links" '
         function b64(s,   r, i, n, t) {   # base64url, no padding: files_b64
@@ -171,7 +171,8 @@ files_rows_fmt() {   # files_rows_fmt GROUP FOLDERS [COUNTS] < files_stats' line
         }
         '"$SCRUB_AWK"'
         function cnt_words(n,   t) { t = (n == 1 ? w1 : wn); sub(/[0-9]+/, n, t); return t }   # "1 item" or "2 items" as the language says them, the number put in
-        function size(n) { if (n < 1024) return sprintf("%d B", n); if (n < 1048576) return sprintf("%d KB", n / 1024); if (n < 1073741824) return sprintf("%.1f MB", n / 1048576); return sprintf("%.1f GB", n / 1073741824) }
+        function size(n) { if (n < 1024) return sprintf("%d B", n); if (n < 1048576) return sprintf("%d KB", n / 1024); if (n < 1073741824) return pt(sprintf("%.1f MB", n / 1048576)); return pt(sprintf("%.1f GB", n / 1073741824)) }
+        function pt(s) { sub(/\./, dp, s); return s }   # the decimal mark of the language
         function when(d) { if (d == today) return "today"; if (d == yday) return "yesterday"; if (substr(d, 1, 4) == year) return substr(d, 7, 2) " " mon[substr(d, 5, 2) + 0]; return substr(d, 1, 4) }
         function stamp(s,   d) { d = substr(s, 1, 4) substr(s, 6, 2) substr(s, 9, 2); if (substr(d, 1, 4) != year) return substr(d, 7, 2) " " mon[substr(d, 5, 2) + 0] " " substr(d, 1, 4); return when(d) " " substr(s, 12, 5) }   # a wide list: the date with the time, the year in place of the time for another year
         function kindof(n,   e) {   # what a file is, by its type: a word a person says, never a MIME type

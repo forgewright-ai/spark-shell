@@ -9247,3 +9247,6 @@ msgstr "¿borrar %s %s? [s/N] "
 
 msgid "Continue? [y/N] "
 msgstr "¿Continuar? [s/N] "
+
+msgid "decimal point"
+msgstr ","
