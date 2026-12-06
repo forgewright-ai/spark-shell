@@ -6582,3 +6582,150 @@ msgstr "un WebP con un bloque %s, que un carrete no tiene"
 
 msgid "an MP4 with a track beside its video"
 msgstr "un MP4 con una pista junto a su vídeo"
+
+msgid "lan"
+msgstr "lan"
+
+msgid "bt"
+msgstr "bt"
+
+msgid "bt off"
+msgstr "bt off"
+
+msgid "wifi"
+msgstr "wifi"
+
+msgid "out"
+msgstr "audio"
+
+msgid "mic"
+msgstr "mic"
+
+msgid "brightness"
+msgstr "brillo"
+
+msgid "kb"
+msgstr "tec"
+
+msgid "due"
+msgstr "aviso"
+
+msgid "pad"
+msgstr "pad"
+
+msgid "cpu"
+msgstr "cpu"
+
+msgid "temp"
+msgstr "temp"
+
+msgid "quiet"
+msgstr "silencio"
+
+msgid "lan connected"
+msgstr "lan conectada"
+
+msgid "lan not connected"
+msgstr "lan sin conexión"
+
+msgid "bluetooth %s connected"
+msgstr "bluetooth conectado a %s"
+
+msgid "bluetooth on"
+msgstr "bluetooth activado"
+
+msgid "bluetooth off"
+msgstr "bluetooth desactivado"
+
+msgid "wifi %s%%"
+msgstr "wifi %s%%"
+
+msgid "wifi not connected"
+msgstr "wifi sin conexión"
+
+msgid "paused: %s"
+msgstr "en pausa: %s"
+
+msgid "playing: %s"
+msgstr "reproduciendo: %s"
+
+msgid "reminder due: %s"
+msgstr "recordatorio vencido: %s"
+
+msgid "keyboard %s"
+msgstr "teclado %s"
+
+msgid "battery %s%%"
+msgstr "batería %s%%"
+
+msgid "battery %s%%, charging"
+msgstr "batería %s%%, cargando"
+
+msgid "battery %s%%, low"
+msgstr "batería %s%%, baja"
+
+msgid "cpu %s%%"
+msgstr "cpu %s%%"
+
+msgid "memory %s%% in use"
+msgstr "memoria %s%% en uso"
+
+msgid "temperature %s"
+msgstr "temperatura %s"
+
+msgid "disk %s%% full"
+msgstr "disco %s%% lleno"
+
+msgid "time %s"
+msgstr "hora %s"
+
+msgid "date %s, time %s"
+msgstr "fecha %s, hora %s"
+
+msgid "do not disturb, %s not seen"
+msgstr "no molestar, %s sin ver"
+
+msgid "notifications, %s not seen"
+msgstr "notificaciones, %s sin ver"
+
+msgid "output %s%%"
+msgstr "salida %s%%"
+
+msgid "output muted"
+msgstr "salida silenciada"
+
+msgid "output not available: %s"
+msgstr "salida no disponible: %s"
+
+msgid "microphone %s%%"
+msgstr "micrófono %s%%"
+
+msgid "microphone muted"
+msgstr "micrófono silenciado"
+
+msgid "microphone not available: %s"
+msgstr "micrófono no disponible: %s"
+
+msgid ", recording"
+msgstr ", grabando"
+
+msgid "output could not be changed"
+msgstr "no se pudo cambiar la salida"
+
+msgid "microphone could not be changed"
+msgstr "no se pudo cambiar el micrófono"
+
+msgid "the pad on the bar, %s window"
+msgid_plural "the pad on the bar, %s windows"
+msgstr[0] "el pad en la barra, %s ventana"
+msgstr[1] "el pad en la barra, %s ventanas"
+
+msgid "pad hidden, %s window"
+msgid_plural "pad hidden, %s windows"
+msgstr[0] "pad oculto, %s ventana"
+msgstr[1] "pad oculto, %s ventanas"
+
+msgid "pad, %s window"
+msgid_plural "pad, %s windows"
+msgstr[0] "pad, %s ventana"
+msgstr[1] "pad, %s ventanas"

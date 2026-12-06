@@ -451,6 +451,67 @@ def source_sh():
     return res
 
 
+def drop_calls(code):
+    """CODE with every $(tl ...) and $(tln ...) gone: what those say is the catalog's."""
+    out, i = [], 0
+    while i < len(code):
+        m = re.compile(r"\$\(tln? ").match(code, i)
+        if not m:
+            out.append(code[i])
+            i += 1
+            continue
+        depth, j = 1, m.end()
+        while j < len(code) and depth:
+            depth += (code[j] == "(") - (code[j] == ")")
+            j += 1
+        i = j
+    return "".join(out)
+
+
+BAR_LINE = re.compile(r"\b(?:bar_fact\w*|bar_block|bar_vital)\b|\b_(?:btl|bvl|pdl|nl|aut)=")
+
+
+def bar_leaks(path):
+    """What the bar draws that sh sends: a word of a bar in words (k_NAME=WORD, bar_sign's second argument, which bar_sign says
+    through bar_word and the catalog) and a label's literal, outside tl/tln."""
+    text = path.read_text(encoding="utf-8")
+    via_word = re.search(r"^bar_sign\(\).*\bbar_word\b", text, re.M) is not None
+    out = []
+    for n, raw in enumerate(text.splitlines(), 1):
+        line = raw.strip()
+        if not line or line.startswith("#"):
+            continue
+        code = drop_calls(re.sub(r"\s#\s.*$", "", line))
+        if re.match(r"bar_sign\(\)", code):
+            continue
+        for m in re.finditer(r"\bk_\w+=(?:'([^']*)'|(\w+))", code):
+            w = m.group(1) or m.group(2)
+            if not via_word and w not in EXACT:
+                out.append((n, w))
+        for m in re.finditer(r"\bbar_sign\s+(?:\"[^\"]*\"|'[^']*'|\S+)\s+([a-z][a-z-]*)\b", code):
+            if not via_word and m.group(1) not in EXACT:
+                out.append((n, m.group(1)))
+        for m in re.finditer(r"\bbar_vital\s+\w+\s+\S+\s+([a-z]+)\b", code):
+            if not via_word and m.group(1) not in EXACT:
+                out.append((n, m.group(1)))
+        if BAR_LINE.search(code):
+            for m in SH_LIT.finditer(code):
+                lit = m.group(1) if m.group(1) is not None else m.group(2)
+                t = " ".join(re.sub(r"\$\{[^}]*\}|\$\([^)]*\)|\$[A-Za-z_0-9]+|%[sd]", " @ ", lit).split())
+                if prose_like(t) and lit not in EXACT and not any(r.search(lit) for r in REGEX):
+                    out.append((n, lit))
+    return out
+
+
+def source_bar():
+    res = {}
+    p = REPO / "src" / "bar.sh"
+    found = bar_leaks(p)
+    if found:
+        res[str(p.relative_to(REPO))] = found
+    return res
+
+
 # ---------------------------------------------------------------- report
 
 def report(title, groups, quiet):
@@ -484,12 +545,14 @@ def main():
     if not only or "--source" in only:
         sh = source_sh()
         totals["sh source"] = report("sh source literals", sh, quiet)
+        bar = source_bar()
+        totals["sh bar"] = report("the bar's words and labels (src/bar.sh)", bar, quiet)
         rs = source_rust()
         for d in ("dialog", "session", "keyboard"):
             totals[f"Rust {d}"] = report(f"Rust literals, component/{d}", {k: v for k, v in rs.items() if k[0] == d}, quiet)
         py = source_python()
         totals["Python"] = report("Python messages", py, quiet)
-        for g in (sh, py):
+        for g in (sh, bar, py):
             for k, v in g.items():
                 per_file[k] += len(v)
         for k, v in rs.items():

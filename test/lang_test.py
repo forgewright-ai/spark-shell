@@ -46,6 +46,8 @@ def used():
                 add(m.group(1), where)
             for m in re.finditer(r"""\btln .*?\s'([^']+)' '([^']+)'""", line):
                 add(m.group(1), where)
+    for w in ("lan", "bt", "bt off", "wifi", "out", "mic", "brightness", "kb", "due", "pad", "cpu", "temp", "quiet", "new", "media", "notes", "memory", "disk"):
+        add(w, "src/bar.sh bar_word: the words a bar in words draws")
     rust = [p for p in glob.glob(os.path.join(REPO, "component", "*", "src", "**", "*.rs"), recursive=True)]
     for path in sorted(rust) + sorted(glob.glob(os.path.join(REPO, "lib", "*.py"))):
         rel = os.path.relpath(path, REPO)
