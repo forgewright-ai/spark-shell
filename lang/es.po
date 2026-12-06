@@ -3776,3 +3776,2724 @@ msgstr "fija"
 # --- network page title
 msgid "network %s"
 msgstr "red %s"
+
+# --- python messages (lib/*.py): what a refusal says
+msgid "Unknown application operation"
+msgstr "operación de aplicación desconocida"
+
+msgid "Window inspection requires the compositor session"
+msgstr "inspeccionar ventanas requiere la sesión del compositor"
+
+msgid "Cannot reliably order matching windows in separate groups; choose a window in Workspace or use Application default"
+msgstr "no se puede ordenar con fiabilidad ventanas iguales en grupos distintos; elige una ventana en el espacio de trabajo o usa la aplicación predeterminada"
+
+msgid "Application request must be an object"
+msgstr "la solicitud de la aplicación debe ser un objeto"
+
+msgid "Application discovery needs the system GLib/GIO library"
+msgstr "descubrir aplicaciones necesita la biblioteca GLib/GIO del sistema"
+
+msgid "Invalid application identity"
+msgstr "identidad de aplicación no válida"
+
+msgid "This application is no longer available; refresh Apps"
+msgstr "esta aplicación ya no está disponible; actualiza Aplicaciones"
+
+msgid "that is too much to copy"
+msgstr "es demasiado para copiar"
+
+msgid "the clipboard did not take it"
+msgstr "el portapapeles no lo aceptó"
+
+msgid "an icon's size is 8 to 256 pixels"
+msgstr "el tamaño de un icono va de 8 a 256 píxeles"
+
+msgid "Application request is too large"
+msgstr "la solicitud de la aplicación es demasiado grande"
+
+msgid "This app does not declare a reliable window identity"
+msgstr "esta aplicación no declara una identidad de ventana fiable"
+
+msgid "Unknown launch preference"
+msgstr "preferencia de inicio desconocida"
+
+msgid "Focus existing requires a working Sway session"
+msgstr "enfocar la existente requiere una sesión de Sway en marcha"
+
+msgid "The compositor could not focus this window"
+msgstr "el compositor no pudo enfocar esta ventana"
+
+msgid "Focus was requested, but could not be confirmed"
+msgstr "se pidió enfocar, pero no se pudo confirmar"
+
+msgid "This app does not declare a New window action"
+msgstr "esta aplicación no declara una acción de ventana nueva"
+
+msgid "invalid native caller identity"
+msgstr "identidad del proceso que llama no válida"
+
+msgid "native caller monitoring is unavailable"
+msgstr "la supervisión del proceso que llama no está disponible"
+
+msgid "invalid native request"
+msgstr "solicitud nativa no válida"
+
+msgid "use native secure input"
+msgstr "usa la entrada segura nativa"
+
+msgid "the provider returned no operation result"
+msgstr "el proveedor no devolvió ningún resultado de la operación"
+
+msgid "no local authorization channel"
+msgstr "no hay canal de autorización local"
+
+msgid "not a local stream"
+msgstr "no es un flujo local"
+
+msgid "the original native caller ended"
+msgstr "el proceso original que llamaba terminó"
+
+msgid "the native caller ancestry is unavailable"
+msgstr "la ascendencia del proceso que llama no está disponible"
+
+msgid "the native caller is not an ancestor"
+msgstr "el proceso que llama no es un ancestro"
+
+msgid "the provider refused the approved request"
+msgstr "el proveedor rechazó la solicitud aprobada"
+
+msgid "pairing cancelled"
+msgstr "emparejamiento cancelado"
+
+msgid "pairing response is invalid"
+msgstr "la respuesta de emparejamiento no es válida"
+
+msgid "a pairing code is required"
+msgstr "se necesita un código de emparejamiento"
+
+msgid "the PIN is one to sixteen plain characters"
+msgstr "el PIN tiene de uno a dieciséis caracteres simples"
+
+msgid "pairing timed out"
+msgstr "se agotó el tiempo del emparejamiento"
+
+msgid "the Bluetooth bus restarted; choose the device again"
+msgstr "el bus de Bluetooth se reinició; elige el dispositivo de nuevo"
+
+msgid "Bluetooth restarted; choose the device again"
+msgstr "Bluetooth se reinició; elige el dispositivo de nuevo"
+
+msgid "the chosen device is missing or belongs to more than one adapter"
+msgstr "el dispositivo elegido falta o pertenece a más de un adaptador"
+
+msgid "the native Bluetooth bus identity is unavailable"
+msgstr "la identidad del bus de Bluetooth nativo no está disponible"
+
+msgid "Bluetooth restarted; refresh the devices"
+msgstr "Bluetooth se reinició; actualiza los dispositivos"
+
+msgid "the selected Bluetooth target changed or disappeared; refresh the devices"
+msgstr "el dispositivo Bluetooth elegido cambió o desapareció; actualiza los dispositivos"
+
+msgid "choose a supported Bluetooth operation"
+msgstr "elige una operación de Bluetooth compatible"
+
+msgid "Bluetooth power is on or off"
+msgstr "Bluetooth está encendido o apagado"
+
+msgid "pairing declined"
+msgstr "emparejamiento rechazado"
+
+msgid "the passkey is one to six digits"
+msgstr "la clave de acceso tiene de uno a seis dígitos"
+
+msgid "another pairing question is pending"
+msgstr "hay otra pregunta de emparejamiento pendiente"
+
+msgid "the selected Bluetooth identity changed before pairing"
+msgstr "la identidad Bluetooth elegida cambió antes del emparejamiento"
+
+msgid "the native device did not report a completed pairing"
+msgstr "el dispositivo nativo no informó de un emparejamiento completado"
+
+msgid "the device paired; cancellation stopped trust and connection"
+msgstr "el dispositivo se emparejó; al cancelar se detuvieron la confianza y la conexión"
+
+msgid "choose a Bluetooth device first"
+msgstr "elige primero un dispositivo Bluetooth"
+
+msgid "the native Bluetooth operation could not be confirmed"
+msgstr "no se pudo confirmar la operación de Bluetooth nativa"
+
+msgid "Bluetooth discovery changed; refresh the devices"
+msgstr "la detección de Bluetooth cambió; actualiza los dispositivos"
+
+msgid "turn on a Bluetooth adapter before discovery"
+msgstr "enciende un adaptador Bluetooth antes de buscar"
+
+msgid "pairing finished without a confirmed device identity"
+msgstr "el emparejamiento terminó sin una identidad de dispositivo confirmada"
+
+msgid "the native Bluetooth state did not confirm the request"
+msgstr "el estado de Bluetooth nativo no confirmó la solicitud"
+
+msgid "this agent belongs to the chosen device only"
+msgstr "este agente pertenece solo al dispositivo elegido"
+
+msgid "pairing finished, but the target changed before readback"
+msgstr "el emparejamiento terminó, pero el dispositivo cambió antes de la lectura"
+
+msgid "the native Bluetooth service denied permission"
+msgstr "el servicio de Bluetooth nativo denegó el permiso"
+
+msgid "pairing finished, but its device identity could not be confirmed"
+msgstr "el emparejamiento terminó, pero no se pudo confirmar la identidad del dispositivo"
+
+msgid "Bluetooth changed, but native readback was unavailable"
+msgstr "Bluetooth cambió, pero la lectura nativa no estaba disponible"
+
+msgid "the Bluetooth target disappeared before readback"
+msgstr "el dispositivo Bluetooth desapareció antes de la lectura"
+
+msgid "pairing needs an interactive client"
+msgstr "el emparejamiento necesita un cliente interactivo"
+
+msgid "pairing finished, but native identity readback failed"
+msgstr "el emparejamiento terminó, pero falló la lectura de la identidad nativa"
+
+msgid "the device paired, but trust or connection did not complete"
+msgstr "el dispositivo se emparejó, pero la confianza o la conexión no se completaron"
+
+msgid "the native network service did not acknowledge its control request"
+msgstr "el servicio de red nativo no confirmó su solicitud de control"
+
+msgid "dhcpcd did not confirm the requested IPv4 settings"
+msgstr "dhcpcd no confirmó los ajustes IPv4 pedidos"
+
+msgid "native network settings changed; inspect them before recovery"
+msgstr "los ajustes de red nativos cambiaron; revísalos antes de recuperar"
+
+msgid "the selected native interface changed; refresh its settings"
+msgstr "la interfaz nativa elegida cambió; actualiza sus ajustes"
+
+msgid "the selected native network owner or interface changed; refresh its settings"
+msgstr "el responsable o la interfaz de red nativos elegidos cambiaron; actualiza sus ajustes"
+
+msgid "dhcpcd returned an unsupported control response"
+msgstr "dhcpcd devolvió una respuesta de control no compatible"
+
+msgid "this dhcpcd control version is not supported yet"
+msgstr "esta versión de control de dhcpcd aún no es compatible"
+
+msgid "the native network service denied permission"
+msgstr "el servicio de red nativo denegó el permiso"
+
+msgid "the native network owner or config changed"
+msgstr "el responsable o la configuración de red nativos cambiaron"
+
+msgid "dhcpcd does not own this interface"
+msgstr "dhcpcd no gestiona esta interfaz"
+
+msgid "use native dhcpcd settings for custom DHCP routes"
+msgstr "usa los ajustes nativos de dhcpcd para rutas DHCP personalizadas"
+
+msgid "native network settings changed during apply"
+msgstr "los ajustes de red nativos cambiaron durante la aplicación"
+
+msgid "the native network owner changed"
+msgstr "el responsable de la red nativa cambió"
+
+msgid "invalid native recovery receipt"
+msgstr "recibo de recuperación nativo no válido"
+
+msgid "native dhcpcd settings require administrator permission"
+msgstr "los ajustes nativos de dhcpcd requieren permiso de administrador"
+
+msgid "the native authorization caller is invalid"
+msgstr "el proceso de autorización nativo que llama no es válido"
+
+msgid "the native interface identity is unavailable; refresh its settings"
+msgstr "la identidad de la interfaz nativa no está disponible; actualiza sus ajustes"
+
+msgid "the native network owner changed; refresh its settings"
+msgstr "el responsable de la red nativa cambió; actualiza sus ajustes"
+
+msgid "the native network socket is not root owned"
+msgstr "el socket de red nativo no es propiedad de root"
+
+msgid "dhcpcd closed its native control connection"
+msgstr "dhcpcd cerró su conexión de control nativa"
+
+msgid "the native network config needs administrator review"
+msgstr "la configuración de red nativa necesita revisión del administrador"
+
+msgid "use native dhcpcd settings for profiles or special scopes"
+msgstr "usa los ajustes nativos de dhcpcd para perfiles o ámbitos especiales"
+
+msgid "use native dhcpcd settings for this special mode"
+msgstr "usa los ajustes nativos de dhcpcd para este modo especial"
+
+msgid "native DNS hooks are disabled for this connection"
+msgstr "los hooks de DNS nativos están desactivados para esta conexión"
+
+msgid "use native dhcpcd settings for custom static options"
+msgstr "usa los ajustes nativos de dhcpcd para opciones estáticas personalizadas"
+
+msgid "use native dhcpcd settings for shared or repeated IPv4 fields"
+msgstr "usa los ajustes nativos de dhcpcd para campos IPv4 compartidos o repetidos"
+
+msgid "native network fields changed since this receipt"
+msgstr "los campos de red nativos cambiaron desde este recibo"
+
+msgid "apply failed; prior native network settings could not be restored"
+msgstr "la aplicación falló; no se pudieron restaurar los ajustes de red nativos anteriores"
+
+msgid "native network recovery fields do not match the change"
+msgstr "los campos de recuperación de red nativos no coinciden con el cambio"
+
+msgid "the native network undo directory needs administrator review"
+msgstr "la carpeta de deshacer de red nativa necesita revisión del administrador"
+
+msgid "the native recovery receipt is invalid or already used"
+msgstr "el recibo de recuperación nativo no es válido o ya se usó"
+
+msgid "network settings need an action and interface"
+msgstr "los ajustes de red necesitan una acción y una interfaz"
+
+msgid "use native dhcpcd settings for interface patterns"
+msgstr "usa los ajustes nativos de dhcpcd para patrones de interfaz"
+
+msgid "apply failed; prior native network settings restored and confirmed"
+msgstr "la aplicación falló; los ajustes de red nativos anteriores se restauraron y confirmaron"
+
+msgid "choose a network undo receipt"
+msgstr "elige un recibo para deshacer un cambio de red"
+
+msgid "this older receipt has no native device identity; inspect recovery in the native manager"
+msgstr "este recibo antiguo no tiene identidad de dispositivo nativo; revisa la recuperación en el gestor nativo"
+
+msgid "native network settings changed since this receipt; undo leaves them alone"
+msgstr "los ajustes de red nativos cambiaron desde este recibo; deshacer los deja como están"
+
+msgid "the native recovery receipt does not match this configuration"
+msgstr "el recibo de recuperación nativo no coincide con esta configuración"
+
+msgid "the selected native connection changed; refresh its settings"
+msgstr "la conexión nativa elegida cambió; actualiza sus ajustes"
+
+msgid "finish the last native config line before editing"
+msgstr "termina la última línea de configuración nativa antes de editar"
+
+msgid "native recovery receipt is missing"
+msgstr "falta el recibo de recuperación nativo"
+
+msgid "the native interface has more than one section"
+msgstr "la interfaz nativa tiene más de una sección"
+
+msgid "use native dhcpcd settings for explicitly disabled DNS"
+msgstr "usa los ajustes nativos de dhcpcd para DNS desactivado de forma explícita"
+
+msgid "that native network undo receipt is not available"
+msgstr "ese recibo para deshacer de red nativa no está disponible"
+
+msgid "prior config restored; native connection recovery is not confirmed"
+msgstr "se restauró la configuración anterior; la recuperación de la conexión nativa no está confirmada"
+
+msgid "file changed during observation"
+msgstr "el archivo cambió durante la observación"
+
+msgid "provide a complete, bounded managed firewall policy"
+msgstr "indica una política de cortafuegos administrada, completa y acotada"
+
+msgid "the managed firewall revision is invalid"
+msgstr "la revisión del cortafuegos administrado no es válida"
+
+msgid "the native firewall inventory command is unavailable"
+msgstr "el comando de inventario del cortafuegos nativo no está disponible"
+
+msgid "choose a supported native firewall inventory"
+msgstr "elige un inventario de cortafuegos nativo compatible"
+
+msgid "the native firewall boot identity is unavailable"
+msgstr "la identidad de arranque del cortafuegos nativo no está disponible"
+
+msgid "the kernel firewall namespace identity is unavailable"
+msgstr "la identidad del espacio de nombres del cortafuegos del kernel no está disponible"
+
+msgid "the native firewall table identity is ambiguous"
+msgstr "la identidad de la tabla del cortafuegos nativo es ambigua"
+
+msgid "native firewall policy changed during discovery; refresh its state"
+msgstr "la política del cortafuegos nativo cambió durante la detección; actualiza su estado"
+
+msgid "each firewall rule needs a unique identity and supported traffic predicate"
+msgstr "cada regla de cortafuegos necesita una identidad única y un predicado de tráfico compatible"
+
+msgid "choose a valid TCP or UDP firewall port"
+msgstr "elige un puerto TCP o UDP del cortafuegos válido"
+
+msgid "choose an exact interface name or all interfaces"
+msgstr "elige un nombre de interfaz exacto o todas las interfaces"
+
+msgid "the native firewall inventory could not start"
+msgstr "no se pudo iniciar el inventario del cortafuegos nativo"
+
+msgid "the native firewall state could not be read"
+msgstr "no se pudo leer el estado del cortafuegos nativo"
+
+msgid "the native firewall returned an invalid snapshot"
+msgstr "el cortafuegos nativo devolvió una instantánea no válida"
+
+msgid "the kernel cannot bind this firewall network namespace"
+msgstr "el kernel no puede asociar este espacio de nombres de red del cortafuegos"
+
+msgid "native firewall discovery exceeded its supported size"
+msgstr "la detección del cortafuegos nativo superó su tamaño admitido"
+
+msgid "choose a TCP/UDP port, or zero for all ports"
+msgstr "elige un puerto TCP/UDP, o cero para todos los puertos"
+
+msgid "the public native firewall state is incomplete"
+msgstr "el estado público del cortafuegos nativo está incompleto"
+
+msgid "the native firewall recovery identity is incomplete"
+msgstr "la identidad de recuperación del cortafuegos nativo está incompleta"
+
+msgid "install the fixed firewall helper with spark-shell on desktop"
+msgstr "instala el ayudante fijo del cortafuegos con spark-shell on desktop"
+
+msgid "firewall observation ended; reopen firewall to refresh"
+msgstr "la observación del cortafuegos terminó; vuelve a abrir cortafuegos para actualizar"
+
+msgid "provide a complete fixed firewall operation with public policy fields"
+msgstr "indica una operación de cortafuegos fija y completa con campos públicos de política"
+
+msgid "the native firewall observation is unavailable; reopen firewall to refresh"
+msgstr "la observación del cortafuegos nativo no está disponible; vuelve a abrir cortafuegos para actualizar"
+
+msgid "the native firewall operation receipt did not match"
+msgstr "el recibo de la operación del cortafuegos nativo no coincide"
+
+msgid "the native firewall connection ended before verified readback"
+msgstr "la conexión del cortafuegos nativo terminó antes de una lectura verificada"
+
+msgid "firewall observation timed out; reopen firewall to refresh"
+msgstr "se agotó el tiempo de la observación del cortafuegos; vuelve a abrir cortafuegos para actualizar"
+
+msgid "native firewall authorization or readback timed out"
+msgstr "se agotó el tiempo de la autorización o la lectura del cortafuegos nativo"
+
+msgid "the native firewall result could not be verified"
+msgstr "no se pudo verificar el resultado del cortafuegos nativo"
+
+msgid "the native firewall error receipt did not match"
+msgstr "el recibo de error del cortafuegos nativo no coincide"
+
+msgid "native firewall work did not complete; refresh its status and recovery receipt"
+msgstr "el trabajo del cortafuegos nativo no se completó; actualiza su estado y el recibo de recuperación"
+
+msgid "the native firewall snapshot exceeded its bound"
+msgstr "la instantánea del cortafuegos nativo superó su límite"
+
+msgid "the native firewall reply exceeded its bound"
+msgstr "la respuesta del cortafuegos nativo superó su límite"
+
+msgid "the native firewall diagnostic exceeded its bound"
+msgstr "el diagnóstico del cortafuegos nativo superó su límite"
+
+msgid "choose a fixed firewall operation"
+msgstr "elige una operación de cortafuegos fija"
+
+msgid "provide all and only the public fields of this firewall operation"
+msgstr "indica todos los campos públicos de esta operación de cortafuegos, y solo ellos"
+
+msgid "a firewall port requires TCP or UDP"
+msgstr "un puerto del cortafuegos requiere TCP o UDP"
+
+msgid "the firewall policy changed; refresh and select it again"
+msgstr "la política del cortafuegos cambió; actualiza y selecciónala de nuevo"
+
+msgid "acknowledge the interrupted firewall intent before another change"
+msgstr "reconoce la intención de cortafuegos interrumpida antes de otro cambio"
+
+msgid "confirm or cancel the current firewall trial before another change"
+msgstr "confirma o cancela la prueba de cortafuegos actual antes de otro cambio"
+
+msgid "choose a fixed firewall contract operation"
+msgstr "elige una operación de contrato de cortafuegos fija"
+
+msgid "the firewall request exceeds its supported size"
+msgstr "la solicitud del cortafuegos supera su tamaño admitido"
+
+msgid "select verified native absence for reconciliation or the current inactive trial for fresh adoption"
+msgstr "elige la ausencia nativa verificada para reconciliar, o la prueba inactiva actual para una adopción nueva"
+
+msgid "the selected firewall trial is no longer active"
+msgstr "la prueba de cortafuegos elegida ya no está activa"
+
+msgid "select a confirmed firewall change with guarded recovery"
+msgstr "elige un cambio de cortafuegos confirmado con recuperación protegida"
+
+msgid "choose a valid firewall port, or zero for all ports"
+msgstr "elige un puerto de cortafuegos válido, o cero para todos los puertos"
+
+msgid "the firewall selection or public predicate is invalid"
+msgstr "la selección del cortafuegos o el predicado público no es válido"
+
+msgid "the exact selected firewall rule is no longer present"
+msgstr "la regla de cortafuegos elegida ya no existe"
+
+msgid "choose the exact firewall selection and supported public predicates"
+msgstr "elige la selección exacta del cortafuegos y predicados públicos compatibles"
+
+msgid "choose a supported firewall traffic predicate"
+msgstr "elige un predicado de tráfico de cortafuegos compatible"
+
+msgid "select an exact native firewall observation"
+msgstr "elige una observación exacta del cortafuegos nativo"
+
+msgid "native firewall state changed; refresh the selected policy"
+msgstr "el estado del cortafuegos nativo cambió; actualiza la política elegida"
+
+msgid "firewall mutation needs a verified 64-bit Linux module lifetime"
+msgstr "cambiar el cortafuegos necesita un módulo de Linux de 64 bits con vida verificada"
+
+msgid "native sysfs identity needs the supported Linux ABI"
+msgstr "la identidad nativa de sysfs necesita la ABI de Linux compatible"
+
+msgid "the firewall module identity must come from native sysfs"
+msgstr "la identidad del módulo del cortafuegos debe venir de sysfs nativo"
+
+msgid "the firewall module identity is invalid"
+msgstr "la identidad del módulo del cortafuegos no es válida"
+
+msgid "the native firewall module observation ended"
+msgstr "terminó la observación del módulo del cortafuegos nativo"
+
+msgid "the native firewall module lifetime is unavailable"
+msgstr "la vida del módulo del cortafuegos nativo no está disponible"
+
+msgid "the native firewall module was replaced; refresh its state"
+msgstr "el módulo del cortafuegos nativo fue reemplazado; actualiza su estado"
+
+msgid "the native firewall module changed during validation"
+msgstr "el módulo del cortafuegos nativo cambió durante la validación"
+
+msgid "the native firewall module disappeared; refresh its state"
+msgstr "el módulo del cortafuegos nativo desapareció; actualiza su estado"
+
+msgid "non-finite journal value"
+msgstr "valor del diario no finito"
+
+msgid "duplicate journal field"
+msgstr "campo del diario duplicado"
+
+msgid "the firewall journal directory needs administrator review"
+msgstr "la carpeta del diario del cortafuegos necesita revisión del administrador"
+
+msgid "the firewall journal directory changed"
+msgstr "la carpeta del diario del cortafuegos cambió"
+
+msgid "the firewall journal file needs administrator review"
+msgstr "el archivo del diario del cortafuegos necesita revisión del administrador"
+
+msgid "firewall status only reads; the next authorized change records its outcome"
+msgstr "el estado del cortafuegos solo lee; el siguiente cambio autorizado registra su resultado"
+
+msgid "the firewall journal needs a complete public record"
+msgstr "el diario del cortafuegos necesita un registro público completo"
+
+msgid "the firewall journal exceeded its bound"
+msgstr "el diario del cortafuegos superó su límite"
+
+msgid "the firewall journal changed during readback"
+msgstr "el diario del cortafuegos cambió durante la lectura"
+
+msgid "the firewall journal is invalid; preserve it for administrator review"
+msgstr "el diario del cortafuegos no es válido; consérvalo para revisión del administrador"
+
+msgid "the firewall journal changed; preserve the newer record"
+msgstr "el diario del cortafuegos cambió; conserva el registro más nuevo"
+
+msgid "the pending firewall journal changed; preserve the newer record"
+msgstr "el diario pendiente del cortafuegos cambió; conserva el registro más nuevo"
+
+msgid "the committed firewall journal changed; preserve the newer record"
+msgstr "el diario confirmado del cortafuegos cambió; conserva el registro más nuevo"
+
+msgid "the firewall journal lock changed"
+msgstr "el bloqueo del diario del cortafuegos cambió"
+
+msgid "the firewall journal write stopped"
+msgstr "la escritura del diario del cortafuegos se detuvo"
+
+msgid "the native firewall reply had invalid padding"
+msgstr "la respuesta del cortafuegos nativo tenía un relleno no válido"
+
+msgid "the native firewall generation is unavailable"
+msgstr "la generación del cortafuegos nativo no está disponible"
+
+msgid "the managed firewall object is invalid"
+msgstr "el objeto de cortafuegos administrado no es válido"
+
+msgid "the native firewall reply was truncated"
+msgstr "la respuesta del cortafuegos nativo se truncó"
+
+msgid "the native firewall snapshot was interrupted"
+msgstr "la instantánea del cortafuegos nativo se interrumpió"
+
+msgid "the native firewall operation needs a bounded lifetime"
+msgstr "la operación del cortafuegos nativo necesita una vida acotada"
+
+msgid "the native nftables backend requires Linux"
+msgstr "el backend nftables nativo requiere Linux"
+
+msgid "refresh native firewall state with a new connection"
+msgstr "actualiza el estado del cortafuegos nativo con una conexión nueva"
+
+msgid "the firewall operation was cancelled"
+msgstr "la operación del cortafuegos se canceló"
+
+msgid "the native firewall deadline expired"
+msgstr "venció el plazo del cortafuegos nativo"
+
+msgid "native firewall memory is unavailable"
+msgstr "la memoria del cortafuegos nativo no está disponible"
+
+msgid "the native firewall message exceeded its bound"
+msgstr "el mensaje del cortafuegos nativo superó su límite"
+
+msgid "the native firewall reply is unavailable"
+msgstr "la respuesta del cortafuegos nativo no está disponible"
+
+msgid "the native firewall acknowledgement was truncated"
+msgstr "la confirmación del cortafuegos nativo se truncó"
+
+msgid "the native firewall transaction was refused"
+msgstr "se rechazó la transacción del cortafuegos nativo"
+
+msgid "the managed firewall transaction exceeds its bound"
+msgstr "la transacción del cortafuegos administrado supera su límite"
+
+msgid "the managed firewall transaction repeats a request"
+msgstr "la transacción del cortafuegos administrado repite una solicitud"
+
+msgid "select an exact native firewall table"
+msgstr "elige una tabla exacta del cortafuegos nativo"
+
+msgid "select an exact managed firewall chain"
+msgstr "elige una cadena exacta del cortafuegos administrado"
+
+msgid "select an exact managed firewall trial selector"
+msgstr "elige un selector exacto de prueba del cortafuegos administrado"
+
+msgid "the firewall trial needs a bounded native timeout"
+msgstr "la prueba del cortafuegos necesita un tiempo límite nativo acotado"
+
+msgid "select an exact native firewall rule"
+msgstr "elige una regla exacta del cortafuegos nativo"
+
+msgid "choose a supported firewall protocol and verdict"
+msgstr "elige un protocolo y un veredicto de cortafuegos compatibles"
+
+msgid "a firewall port needs TCP or UDP and a valid port number"
+msgstr "un puerto del cortafuegos necesita TCP o UDP y un número de puerto válido"
+
+msgid "choose inbound or outbound firewall traffic"
+msgstr "elige tráfico de cortafuegos entrante o saliente"
+
+msgid "choose an exact native firewall interface"
+msgstr "elige una interfaz exacta del cortafuegos nativo"
+
+msgid "choose a native DHCP client traffic direction"
+msgstr "elige una dirección de tráfico del cliente DHCP nativo"
+
+msgid "install the native nftables libraries before using this backend"
+msgstr "instala las bibliotecas nftables nativas antes de usar este backend"
+
+msgid "the native firewall reply was lost"
+msgstr "se perdió la respuesta del cortafuegos nativo"
+
+msgid "the native firewall dispatch could not be confirmed"
+msgstr "no se pudo confirmar el envío al cortafuegos nativo"
+
+msgid "native firewall policy changed; refresh the selected target"
+msgstr "la política del cortafuegos nativo cambió; actualiza el destino elegido"
+
+msgid "native firewall permission was denied"
+msgstr "se denegó el permiso del cortafuegos nativo"
+
+msgid "the selected native firewall object expired or disappeared"
+msgstr "el objeto de cortafuegos nativo elegido caducó o desapareció"
+
+msgid "the native firewall reply has a different request"
+msgstr "la respuesta del cortafuegos nativo corresponde a otra solicitud"
+
+msgid "the native firewall generation reply is invalid"
+msgstr "la respuesta de generación del cortafuegos nativo no es válida"
+
+msgid "the native firewall transaction reply is invalid"
+msgstr "la respuesta de transacción del cortafuegos nativo no es válida"
+
+msgid "the native firewall attribute padding is invalid"
+msgstr "el relleno del atributo del cortafuegos nativo no es válido"
+
+msgid "the native firewall expression is too deeply nested"
+msgstr "la expresión del cortafuegos nativo está demasiado anidada"
+
+msgid "choose an exact managed firewall trial selector"
+msgstr "elige un selector exacto de prueba del cortafuegos administrado"
+
+msgid "the native firewall attribute was truncated"
+msgstr "el atributo del cortafuegos nativo se truncó"
+
+msgid "the native firewall attribute has an invalid size"
+msgstr "el atributo del cortafuegos nativo tiene un tamaño no válido"
+
+msgid "the native firewall reply repeats an attribute"
+msgstr "la respuesta del cortafuegos nativo repite un atributo"
+
+msgid "the native firewall expression list is invalid"
+msgstr "la lista de expresiones del cortafuegos nativo no es válida"
+
+msgid "the native firewall expression is incomplete"
+msgstr "la expresión del cortafuegos nativo está incompleta"
+
+msgid "native firewall policy changed during rule discovery; refresh its state"
+msgstr "la política del cortafuegos nativo cambió durante la detección de reglas; actualiza su estado"
+
+msgid "the native firewall rule identity is invalid"
+msgstr "la identidad de la regla del cortafuegos nativo no es válida"
+
+msgid "the native firewall trial selector changed"
+msgstr "el selector de prueba del cortafuegos nativo cambió"
+
+msgid "native firewall rule discovery exceeded its bound"
+msgstr "la detección de reglas del cortafuegos nativo superó su límite"
+
+msgid "the native firewall dump has a different request"
+msgstr "el volcado del cortafuegos nativo corresponde a otra solicitud"
+
+msgid "the native firewall dump contains a different object"
+msgstr "el volcado del cortafuegos nativo contiene otro objeto"
+
+msgid "the managed firewall chain is unsupported"
+msgstr "la cadena del cortafuegos administrado no es compatible"
+
+msgid "the native firewall trial element is invalid"
+msgstr "el elemento de prueba del cortafuegos nativo no es válido"
+
+msgid "the native firewall trial element is unsupported"
+msgstr "el elemento de prueba del cortafuegos nativo no es compatible"
+
+msgid "the native firewall trial lifetime changed"
+msgstr "la vida de la prueba del cortafuegos nativo cambió"
+
+msgid "the native firewall trial element is ambiguous"
+msgstr "el elemento de prueba del cortafuegos nativo es ambiguo"
+
+msgid "the native firewall dump completion is invalid"
+msgstr "el final del volcado del cortafuegos nativo no es válido"
+
+msgid "the firewall helper needs its fixed installation path"
+msgstr "el ayudante del cortafuegos necesita su ruta de instalación fija"
+
+msgid "the installed firewall helper is not executable"
+msgstr "el ayudante del cortafuegos instalado no es ejecutable"
+
+msgid "choose a fixed firewall status or change operation"
+msgstr "elige una operación fija de estado o de cambio del cortafuegos"
+
+msgid "choose a complete fixed firewall change"
+msgstr "elige un cambio de cortafuegos fijo y completo"
+
+msgid "the firewall helper installation needs administrator review"
+msgstr "la instalación del ayudante del cortafuegos necesita revisión del administrador"
+
+msgid "the installed firewall helper exceeds its supported size"
+msgstr "el ayudante del cortafuegos instalado supera su tamaño admitido"
+
+msgid "the public firewall request is invalid"
+msgstr "la solicitud pública del cortafuegos no es válida"
+
+msgid "confirmation and cancellation accept only the selected trial"
+msgstr "confirmar y cancelar solo aceptan la prueba elegida"
+
+msgid "the fixed firewall helper requires the system namespace"
+msgstr "el ayudante fijo del cortafuegos requiere el espacio de nombres del sistema"
+
+msgid "the native firewall snapshot exceeds its supported size"
+msgstr "la instantánea del cortafuegos nativo supera su tamaño admitido"
+
+msgid "use the installed native firewall permission helper"
+msgstr "usa el ayudante de permisos del cortafuegos nativo instalado"
+
+msgid "the native authentication caller is unavailable"
+msgstr "el proceso de autenticación nativo que llama no está disponible"
+
+msgid "the firewall status consumer stopped reading"
+msgstr "el consumidor del estado del cortafuegos dejó de leer"
+
+msgid "this firewall change requires the caller to be an administrator"
+msgstr "este cambio de cortafuegos requiere que quien lo pide sea administrador"
+
+msgid "the managed firewall changed before final readback; retain its recovery receipt"
+msgstr "el cortafuegos administrado cambió antes de la lectura final; conserva su recibo de recuperación"
+
+msgid "firewall work was cancelled; refresh native state"
+msgstr "el trabajo del cortafuegos se canceló; actualiza el estado nativo"
+
+msgid "the firewall operation deadline expired; refresh native state"
+msgstr "venció el plazo de la operación del cortafuegos; actualiza el estado nativo"
+
+msgid "choose a fixed firewall domain operation"
+msgstr "elige una operación de dominio del cortafuegos fija"
+
+msgid "the native firewall transport ended; retain its recovery receipt"
+msgstr "el transporte del cortafuegos nativo terminó; conserva su recibo de recuperación"
+
+msgid "firewall observation needs its requesting provider"
+msgstr "la observación del cortafuegos necesita al proveedor que la pidió"
+
+msgid "firewall observation closed"
+msgstr "la observación del cortafuegos se cerró"
+
+msgid "choose an exact firewall operation receipt"
+msgstr "elige un recibo exacto de la operación del cortafuegos"
+
+msgid "the original managed firewall identities are incomplete"
+msgstr "las identidades originales del cortafuegos administrado están incompletas"
+
+msgid "the firewall journal needs administrator review"
+msgstr "el diario del cortafuegos necesita revisión del administrador"
+
+msgid "the current native firewall does not match a complete recorded policy; preserve it"
+msgstr "el cortafuegos nativo actual no coincide con una política registrada completa; consérvalo"
+
+msgid "the confirmed firewall record is invalid"
+msgstr "el registro confirmado del cortafuegos no es válido"
+
+msgid "the pending firewall record is invalid"
+msgstr "el registro pendiente del cortafuegos no es válido"
+
+msgid "the pending firewall phase is inconsistent"
+msgstr "la fase pendiente del cortafuegos es incoherente"
+
+msgid "the pending firewall trial is not the recorded selection"
+msgstr "la prueba de cortafuegos pendiente no es la selección registrada"
+
+msgid "the pending firewall undo has no confirmed selection"
+msgstr "el deshacer de cortafuegos pendiente no tiene selección confirmada"
+
+msgid "the pending initial firewall policy was not selected as absent"
+msgstr "la política inicial de cortafuegos pendiente no se eligió como ausente"
+
+msgid "the pending firewall ownership record is incomplete"
+msgstr "el registro de propiedad del cortafuegos pendiente está incompleto"
+
+msgid "the firewall outcome record is invalid"
+msgstr "el registro de resultado del cortafuegos no es válido"
+
+msgid "the retired firewall intent is incomplete"
+msgstr "la intención de cortafuegos retirada está incompleta"
+
+msgid "the retired firewall intent has no verified native absence"
+msgstr "la intención de cortafuegos retirada no tiene ausencia nativa verificada"
+
+msgid "the managed firewall identities were replaced; preserve native state"
+msgstr "las identidades del cortafuegos administrado fueron reemplazadas; conserva el estado nativo"
+
+msgid "the native firewall trial cancellation is unconfirmed"
+msgstr "la cancelación de la prueba del cortafuegos nativo no está confirmada"
+
+msgid "the interrupted firewall change has concurrent native edits; preserve its recovery record"
+msgstr "el cambio de cortafuegos interrumpido tiene ediciones nativas simultáneas; conserva su registro de recuperación"
+
+msgid "native firewall state changed during recovery readback"
+msgstr "el estado del cortafuegos nativo cambió durante la lectura de recuperación"
+
+msgid "refresh and select the current firewall policy"
+msgstr "actualiza y elige la política de cortafuegos actual"
+
+msgid "the selected firewall state changed; refresh its policy"
+msgstr "el estado del cortafuegos elegido cambió; actualiza su política"
+
+msgid "this firewall operation receipt was already used"
+msgstr "este recibo de operación del cortafuegos ya se usó"
+
+msgid "this firewall recovery receipt was already used"
+msgstr "este recibo de recuperación del cortafuegos ya se usó"
+
+msgid "acknowledge native absence or explicitly adopt the current policy before another change"
+msgstr "reconoce la ausencia nativa o adopta la política actual de forma explícita antes de otro cambio"
+
+msgid "refresh the native firewall generation before another change"
+msgstr "actualiza la generación del cortafuegos nativo antes de otro cambio"
+
+msgid "the pending firewall identities are invalid"
+msgstr "las identidades del cortafuegos pendiente no son válidas"
+
+msgid "the pending firewall handles are invalid"
+msgstr "los identificadores del cortafuegos pendiente no son válidos"
+
+msgid "an existing native table is not owned by this journal; preserve it"
+msgstr "una tabla nativa existente no pertenece a este diario; consérvala"
+
+msgid "the managed firewall changed outside this record; preserve native policy"
+msgstr "el cortafuegos administrado cambió fuera de este registro; conserva la política nativa"
+
+msgid "the native firewall trial changed; wait for verified expiry or inspect native recovery"
+msgstr "la prueba del cortafuegos nativo cambió; espera a que caduque de forma verificada o revisa la recuperación nativa"
+
+msgid "wait for the native firewall trial to expire before fresh adoption"
+msgstr "espera a que caduque la prueba del cortafuegos nativo antes de una adopción nueva"
+
+msgid "confirmation and cancellation take only the selected firewall trial"
+msgstr "confirmar y cancelar solo aceptan la prueba de cortafuegos elegida"
+
+msgid "only the current confirmed firewall change can be undone"
+msgstr "solo se puede deshacer el cambio de cortafuegos confirmado más reciente"
+
+msgid "native firewall state changed before complete verification"
+msgstr "el estado del cortafuegos nativo cambió antes de la verificación completa"
+
+msgid "the firewall result could not be durably verified; retain its recovery receipt"
+msgstr "no se pudo verificar de forma duradera el resultado del cortafuegos; conserva su recibo de recuperación"
+
+msgid "firewall intent reconciliation could not be verified; retain both receipts"
+msgstr "no se pudo verificar la reconciliación de la intención del cortafuegos; conserva ambos recibos"
+
+msgid "native firewall state changed while preparing the complete policy"
+msgstr "el estado del cortafuegos nativo cambió al preparar la política completa"
+
+msgid "choose a firewall recovery period between 15 and 60 seconds"
+msgstr "elige un período de recuperación del cortafuegos entre 15 y 60 segundos"
+
+msgid "the firewall trial record is invalid"
+msgstr "el registro de la prueba del cortafuegos no es válido"
+
+msgid "the firewall trial identities are invalid"
+msgstr "las identidades de la prueba del cortafuegos no son válidas"
+
+msgid "choose a valid firewall trial phase"
+msgstr "elige una fase de prueba del cortafuegos válida"
+
+msgid "the managed firewall table disappeared"
+msgstr "la tabla del cortafuegos administrado desapareció"
+
+msgid "the managed firewall structure is incomplete"
+msgstr "la estructura del cortafuegos administrado está incompleta"
+
+msgid "native firewall rules differ from the prepared policy"
+msgstr "las reglas del cortafuegos nativo difieren de la política preparada"
+
+msgid "the native firewall trial lifetime differs from the prepared policy"
+msgstr "la vida de la prueba del cortafuegos nativo difiere de la política preparada"
+
+msgid "select exact native firewall dispatchers"
+msgstr "elige despachadores exactos del cortafuegos nativo"
+
+msgid "the managed firewall contains an unsupported object"
+msgstr "el cortafuegos administrado contiene un objeto no compatible"
+
+msgid "the managed firewall rule has unsupported native attributes"
+msgstr "la regla del cortafuegos administrado tiene atributos nativos no compatibles"
+
+msgid "the managed firewall table properties changed"
+msgstr "las propiedades de la tabla del cortafuegos administrado cambiaron"
+
+msgid "the managed firewall chain identity changed"
+msgstr "la identidad de la cadena del cortafuegos administrado cambió"
+
+msgid "the managed firewall chain properties changed"
+msgstr "las propiedades de la cadena del cortafuegos administrado cambiaron"
+
+msgid "the native firewall hook changed"
+msgstr "el hook del cortafuegos nativo cambió"
+
+msgid "unknown or repeated desktop modifier"
+msgstr "modificador del escritorio desconocido o repetido"
+
+msgid "desktop-keys.json must be an object of action: key"
+msgstr "desktop-keys.json debe ser un objeto de acción: tecla"
+
+msgid "the compositor could not focus home"
+msgstr "el compositor no pudo enfocar el inicio"
+
+msgid "a section is one word in lowercase letters"
+msgstr "una sección es una palabra en letras minúsculas"
+
+msgid "home did not map; the incomplete launch was stopped"
+msgstr "el inicio no se mostró; se detuvo el arranque incompleto"
+
+msgid "expected open, render, keys, map or help"
+msgstr "se esperaba open, render, keys, map o help"
+
+msgid "cannot identify this terminal window to size it"
+msgstr "no se puede identificar esta ventana de terminal para ajustar su tamaño"
+
+msgid "the terminal has no usable size"
+msgstr "la terminal no tiene un tamaño utilizable"
+
+msgid "the native window manager did not accept the size"
+msgstr "el gestor de ventanas nativo no aceptó el tamaño"
+
+msgid "the terminal window closed while sizing it"
+msgstr "la ventana de la terminal se cerró al ajustar su tamaño"
+
+msgid "invalid terminal minimum or command"
+msgstr "mínimo o comando de terminal no válido"
+
+msgid "the layout did not finish opening"
+msgstr "la distribución no terminó de abrirse"
+
+msgid "a PNG with no end"
+msgstr "un PNG sin final"
+
+msgid "a JPEG with no end"
+msgstr "un JPEG sin final"
+
+msgid "not a PNG or a JPEG"
+msgstr "no es un PNG ni un JPEG"
+
+msgid "a WebP with a broken frame"
+msgstr "un WebP con un fotograma roto"
+
+msgid "not a PNG with a picture in it"
+msgstr "no es un PNG con una imagen dentro"
+
+msgid "an interlaced PNG is not read"
+msgstr "no se lee un PNG entrelazado"
+
+msgid "the PNG is cut short"
+msgstr "el PNG está cortado"
+
+msgid "the PNG holds more than its header says"
+msgstr "el PNG contiene más de lo que dice su cabecera"
+
+msgid "the PNG holds no pixel"
+msgstr "el PNG no contiene ningún píxel"
+
+msgid "a JPEG with a broken frame header"
+msgstr "un JPEG con una cabecera de fotograma rota"
+
+msgid "a picture of no size"
+msgstr "una imagen sin tamaño"
+
+msgid "no H.264 video"
+msgstr "sin vídeo H.264"
+
+msgid "an MP4 that names another file"
+msgstr "un MP4 que nombra otro archivo"
+
+msgid "an MP4 with a broken H.264 header"
+msgstr "un MP4 con una cabecera H.264 rota"
+
+msgid "an MP4 whose video is not all in it"
+msgstr "un MP4 cuyo vídeo no está todo dentro"
+
+msgid "a WebP cut short"
+msgstr "un WebP cortado"
+
+msgid "a WebP with data after its end"
+msgstr "un WebP con datos después de su final"
+
+msgid "a still WebP, no animation"
+msgstr "un WebP fijo, sin animación"
+
+msgid "a WebP with no clear ground (no alpha)"
+msgstr "un WebP sin fondo transparente (sin alfa)"
+
+msgid "a WebP with a frame outside its picture"
+msgstr "un WebP con un fotograma fuera de su imagen"
+
+msgid "a WebP whose frame is not the size its header says"
+msgstr "un WebP cuyo fotograma no tiene el tamaño que dice su cabecera"
+
+msgid "it holds no theme"
+msgstr "no contiene ningún tema"
+
+msgid "the picture has clear pixels, so its rows are not whole"
+msgstr "la imagen tiene píxeles transparentes, así que sus filas no están completas"
+
+msgid "a palette PNG under 8 bits is not read"
+msgstr "no se lee un PNG de paleta de menos de 8 bits"
+
+msgid "not a plain file"
+msgstr "no es un archivo normal"
+
+msgid "a PNG whose first chunk is not its header"
+msgstr "un PNG cuyo primer bloque no es su cabecera"
+
+msgid "a JPEG with a broken marker"
+msgstr "un JPEG con un marcador roto"
+
+msgid "a PNG with data after its end"
+msgstr "un PNG con datos después de su final"
+
+msgid "a JPEG with data after its end"
+msgstr "un JPEG con datos después de su final"
+
+msgid "a JPEG with no frame header"
+msgstr "un JPEG sin cabecera de fotograma"
+
+msgid "a photo turned by its EXIF alone, which a theme drops: save it upright"
+msgstr "una foto girada solo por su EXIF, que un tema descarta: guárdala derecha"
+
+msgid "a JPEG in CMYK or RGB, which a plain one is not: save it in sRGB"
+msgstr "un JPEG en CMYK o RGB, que uno normal no es: guárdalo en sRGB"
+
+msgid "it is not a theme file"
+msgstr "no es un archivo de tema"
+
+msgid "a JPEG with a small picture in it, which a still picture has not"
+msgstr "un JPEG con una imagen pequeña dentro, que una imagen fija no tiene"
+
+msgid "its files are not in one folder"
+msgstr "sus archivos no están en una sola carpeta"
+
+msgid "its folder is not a theme's name (a to z, 0 to 9 and -, 40 at most)"
+msgstr "su carpeta no es un nombre de tema (a a z, 0 a 9 y -, 40 como máximo)"
+
+msgid "not a PNG, a JPEG, a WebP or a GIF"
+msgstr "no es un PNG, un JPEG, un WebP ni un GIF"
+
+msgid "it holds more than one theme"
+msgstr "contiene más de un tema"
+
+msgid "it is cut short"
+msgstr "está cortado"
+
+msgid "number outside the finite range"
+msgstr "número fuera del rango finito"
+
+msgid "invalid native host lifetime channel"
+msgstr "canal de vida del anfitrión nativo no válido"
+
+msgid "native host supervisor ended before input"
+msgstr "el supervisor del anfitrión nativo terminó antes de la entrada"
+
+msgid "input queue is full"
+msgstr "la cola de entrada está llena"
+
+msgid "input writer did not release its lock"
+msgstr "el escritor de entrada no liberó su bloqueo"
+
+msgid "the native authentication subject ended"
+msgstr "el sujeto de autenticación nativo terminó"
+
+msgid "the native terminal agent was unavailable"
+msgstr "el agente de terminal nativo no estaba disponible"
+
+msgid "invalid native authentication channel"
+msgstr "canal de autenticación nativo no válido"
+
+msgid "native authentication acknowledgement was unavailable"
+msgstr "la confirmación de autenticación nativa no estaba disponible"
+
+msgid "that address has a part no share can have"
+msgstr "esa dirección tiene una parte que ningún recurso compartido puede tener"
+
+msgid "give a share's address: smb://server/share or nfs://server/path"
+msgstr "indica la dirección de un recurso compartido: smb://servidor/recurso o nfs://servidor/ruta"
+
+msgid "network drives take smb:// and nfs:// addresses"
+msgstr "las unidades de red usan direcciones smb:// y nfs://"
+
+msgid "that user name cannot be used"
+msgstr "ese nombre de usuario no se puede usar"
+
+msgid "an NFS export takes no user"
+msgstr "una exportación NFS no lleva usuario"
+
+msgid "that address is not one a share has"
+msgstr "esa dirección no es la de un recurso compartido"
+
+msgid "that address names no server"
+msgstr "esa dirección no nombra ningún servidor"
+
+msgid "network drives need python3's gobject module (spark-shell on desktop)"
+msgstr "las unidades de red necesitan el módulo gobject de python3 (spark-shell on desktop)"
+
+msgid "only a share is saved"
+msgstr "solo se guarda un recurso compartido"
+
+msgid "native recovery needs complete settings from one IP family"
+msgstr "la recuperación nativa necesita ajustes completos de una sola familia IP"
+
+msgid "network settings take address, auto or dns with their values"
+msgstr "los ajustes de red admiten address, auto o dns con sus valores"
+
+msgid "NetworkManager refused the change; check native permissions and connection settings"
+msgstr "NetworkManager rechazó el cambio; revisa los permisos nativos y los ajustes de la conexión"
+
+msgid "this interface has no active NetworkManager profile; its native manager keeps control"
+msgstr "esta interfaz no tiene un perfil activo de NetworkManager; su gestor nativo conserva el control"
+
+msgid "select the exact native connection from its current settings"
+msgstr "elige la conexión nativa exacta de sus ajustes actuales"
+
+msgid "choose IPv4 or IPv6 settings"
+msgstr "elige ajustes IPv4 o IPv6"
+
+msgid "native settings must use the selected IP family"
+msgstr "los ajustes nativos deben usar la familia IP elegida"
+
+msgid "previous native address attributes could not be confirmed"
+msgstr "no se pudieron confirmar los atributos de dirección nativos anteriores"
+
+msgid "this connection uses a special native mode; change it in the native manager"
+msgstr "esta conexión usa un modo nativo especial; cámbialo en el gestor nativo"
+
+msgid "native saved and applied IP settings differ; reconcile them in the native manager before editing"
+msgstr "los ajustes IP nativos guardados y aplicados difieren; reconcílialos en el gestor nativo antes de editar"
+
+msgid "NetworkManager did not answer; check the native connection"
+msgstr "NetworkManager no respondió; revisa la conexión nativa"
+
+msgid "the native connection identity could not be confirmed; refresh its settings"
+msgstr "no se pudo confirmar la identidad de la conexión nativa; actualiza sus ajustes"
+
+msgid "the original native device or profile changed; recovery leaves the current connection alone"
+msgstr "el dispositivo o perfil nativo original cambió; la recuperación deja la conexión actual como está"
+
+msgid "the original native connection did not confirm recovery activation"
+msgstr "la conexión nativa original no confirmó la activación de la recuperación"
+
+msgid "native address recovery attributes could not be read"
+msgstr "no se pudieron leer los atributos de recuperación de la dirección nativa"
+
+msgid "the native profile cannot guard concurrent updates"
+msgstr "el perfil nativo no puede proteger las actualizaciones simultáneas"
+
+msgid "native address attributes changed before update"
+msgstr "los atributos de dirección nativos cambiaron antes de actualizar"
+
+msgid "the native connection changed before update"
+msgstr "la conexión nativa cambió antes de actualizar"
+
+msgid "the selected native connection did not confirm the update"
+msgstr "la conexión nativa elegida no confirmó la actualización"
+
+msgid "the applied native IP settings changed; reapply leaves them alone"
+msgstr "los ajustes IP nativos aplicados cambiaron; volver a aplicar los deja como están"
+
+msgid "the native profile changed before reapply"
+msgstr "el perfil nativo cambió antes de volver a aplicar"
+
+msgid "the native device did not confirm reapply; inspect connection recovery"
+msgstr "el dispositivo nativo no confirmó la nueva aplicación; revisa la recuperación de la conexión"
+
+msgid "the applied network connection changed"
+msgstr "la conexión de red aplicada cambió"
+
+msgid "the applied network policy could not be read"
+msgstr "no se pudo leer la política de red aplicada"
+
+msgid "the native DHCP DNS policy could not be read"
+msgstr "no se pudo leer la política de DNS de DHCP nativa"
+
+msgid "the kernel IPv6 addresses could not be confirmed"
+msgstr "no se pudieron confirmar las direcciones IPv6 del kernel"
+
+msgid "the native connection changed during verification"
+msgstr "la conexión nativa cambió durante la verificación"
+
+msgid "native address attributes changed; recovery leaves them alone"
+msgstr "los atributos de dirección nativos cambiaron; la recuperación los deja como están"
+
+msgid "network settings changed since this receipt; recovery leaves them alone"
+msgstr "los ajustes de red cambiaron desde este recibo; la recuperación los deja como están"
+
+msgid "the native connection changed; read its settings again"
+msgstr "la conexión nativa cambió; vuelve a leer sus ajustes"
+
+msgid "the native connection changed during apply"
+msgstr "la conexión nativa cambió durante la aplicación"
+
+msgid "native address attributes changed during apply"
+msgstr "los atributos de dirección nativos cambiaron durante la aplicación"
+
+msgid "native address attributes changed during verification"
+msgstr "los atributos de dirección nativos cambiaron durante la verificación"
+
+msgid "install the native network permission helper with spark-shell on desktop"
+msgstr "instala el ayudante de permisos de red nativo con spark-shell on desktop"
+
+msgid "the native dhcpcd helper did not answer; inspect its recovery receipt"
+msgstr "el ayudante nativo de dhcpcd no respondió; revisa su recibo de recuperación"
+
+msgid "the native dhcpcd helper returned an invalid receipt"
+msgstr "el ayudante nativo de dhcpcd devolvió un recibo no válido"
+
+msgid "choose an undo receipt from a network change"
+msgstr "elige un recibo para deshacer un cambio de red"
+
+msgid "native saved and applied IP settings differ; undo leaves the current connection alone"
+msgstr "los ajustes IP nativos guardados y aplicados difieren; deshacer deja la conexión actual como está"
+
+msgid "the native profile changed during recovery; external settings remain"
+msgstr "el perfil nativo cambió durante la recuperación; se conservan los ajustes externos"
+
+msgid "prior profile restored; native reconnection is unconfirmed; reconnect it in the native manager"
+msgstr "se restauró el perfil anterior; la reconexión nativa no está confirmada; reconéctala en el gestor nativo"
+
+msgid "this address has native attributes that cannot yet be recovered; use its native manager"
+msgstr "esta dirección tiene atributos nativos que aún no se pueden recuperar; usa su gestor nativo"
+
+msgid "the native network helper returned too much data"
+msgstr "el ayudante de red nativo devolvió demasiados datos"
+
+msgid "the native dhcpcd service is unavailable; refresh its state"
+msgstr "el servicio nativo dhcpcd no está disponible; actualiza su estado"
+
+msgid "network settings changed since this receipt; undo leaves those changes alone"
+msgstr "los ajustes de red cambiaron desde este recibo; deshacer deja esos cambios como están"
+
+msgid "that network undo receipt is not available"
+msgstr "ese recibo para deshacer de red no está disponible"
+
+msgid "this connection's IPv6 settings are not changed from here: NetworkManager does not run it"
+msgstr "los ajustes IPv6 de esta conexión no se cambian desde aquí: NetworkManager no la gestiona"
+
+msgid "native address attributes changed again; inspect recovery in the native manager"
+msgstr "los atributos de dirección nativos cambiaron otra vez; revisa la recuperación en el gestor nativo"
+
+msgid "native settings changed before this operation; recovery leaves them alone"
+msgstr "los ajustes nativos cambiaron antes de esta operación; la recuperación los deja como están"
+
+msgid "native address attributes changed since this receipt; undo leaves them alone"
+msgstr "los atributos de dirección nativos cambiaron desde este recibo; deshacer los deja como están"
+
+msgid "another network change is still running; inspect it before retrying"
+msgstr "otro cambio de red sigue en marcha; revísalo antes de reintentar"
+
+msgid "the native network helper needs an absolute installation path"
+msgstr "el ayudante de red nativo necesita una ruta de instalación absoluta"
+
+msgid "the native network helper is not executable"
+msgstr "el ayudante de red nativo no es ejecutable"
+
+msgid "choose a supported native network operation"
+msgstr "elige una operación de red nativa compatible"
+
+msgid "the native network arguments are invalid"
+msgstr "los argumentos de red nativos no son válidos"
+
+msgid "the native network operation needs its recovery receipt"
+msgstr "la operación de red nativa necesita su recibo de recuperación"
+
+msgid "the native network arguments are incomplete"
+msgstr "los argumentos de red nativos están incompletos"
+
+msgid "choose a native recovery receipt"
+msgstr "elige un recibo de recuperación nativo"
+
+msgid "the native network operation needs a requesting host"
+msgstr "la operación de red nativa necesita un host que la pida"
+
+msgid "the distribution administrator role is unavailable"
+msgstr "el rol de administrador de la distribución no está disponible"
+
+msgid "this fixed native operation requires the caller to be an administrator"
+msgstr "esta operación nativa fija requiere que quien la pide sea administrador"
+
+msgid "the native administrator role could not be verified"
+msgstr "no se pudo verificar el rol de administrador nativo"
+
+msgid "the native network helper installation needs administrator review"
+msgstr "la instalación del ayudante de red nativo necesita revisión del administrador"
+
+msgid "the native network helper directory is not accessible to all local accounts"
+msgstr "la carpeta del ayudante de red nativo no es accesible para todas las cuentas locales"
+
+msgid "the native network helper needs administrator review"
+msgstr "el ayudante de red nativo necesita revisión del administrador"
+
+msgid "the native network installation path is unavailable"
+msgstr "la ruta de instalación de red nativa no está disponible"
+
+msgid "use the installed native network permission helper"
+msgstr "usa el ayudante de permisos de red nativo instalado"
+
+msgid "printers take default, pause, resume or cancel"
+msgstr "las impresoras admiten default, pause, resume o cancel"
+
+msgid "that printer is not in the configured native queues"
+msgstr "esa impresora no está en las colas nativas configuradas"
+
+msgid "the native CUPS tools are not installed"
+msgstr "las herramientas CUPS nativas no están instaladas"
+
+msgid "the native print service did not answer"
+msgstr "el servicio de impresión nativo no respondió"
+
+msgid "that job is no longer in your native print queue"
+msgstr "ese trabajo ya no está en tu cola de impresión nativa"
+
+msgid "the print service still lists that job; cancellation is not confirmed"
+msgstr "el servicio de impresión aún lista ese trabajo; la cancelación no está confirmada"
+
+msgid "a printer environment override is active; change it before choosing a default"
+msgstr "hay una variable de entorno de impresora activa; cámbiala antes de elegir una predeterminada"
+
+msgid "the native service did not report the chosen default printer"
+msgstr "el servicio nativo no informó de la impresora predeterminada elegida"
+
+msgid "the native service did not confirm the printer state"
+msgstr "el servicio nativo no confirmó el estado de la impresora"
+
+msgid "printers take status or an action and a native queue or job"
+msgstr "las impresoras admiten status, o una acción y una cola o trabajo nativos"
+
+msgid "the scanners could not be listed"
+msgstr "no se pudieron listar los escáneres"
+
+msgid "the scanner could not be opened; it may be off or busy"
+msgstr "no se pudo abrir el escáner; puede estar apagado u ocupado"
+
+msgid "the JPEG names no size or color"
+msgstr "el JPEG no indica tamaño ni color"
+
+msgid "that scanner is no longer found; look for scanners again"
+msgstr "ese escáner ya no se encuentra; busca escáneres de nuevo"
+
+msgid "scanimage, the scanner program of SANE, is not installed"
+msgstr "scanimage, el programa de escáner de SANE, no está instalado"
+
+msgid "the scanner did not answer in time"
+msgstr "el escáner no respondió a tiempo"
+
+msgid "scanimage could not be run"
+msgstr "no se pudo ejecutar scanimage"
+
+msgid "the scanner did not finish the scan"
+msgstr "el escáner no terminó el escaneo"
+
+msgid "the scanner is busy; try again when it is done"
+msgstr "el escáner está ocupado; inténtalo de nuevo cuando termine"
+
+msgid "scanners take status, or document or photo and a scanner"
+msgstr "los escáneres admiten status, o document o photo y un escáner"
+
+msgid "the scanner's page could not be read"
+msgstr "no se pudo leer la página del escáner"
+
+msgid "the native storage service refused the request; check permissions and open files"
+msgstr "el servicio de almacenamiento nativo rechazó la solicitud; revisa los permisos y los archivos abiertos"
+
+msgid "the selected volume changed or disappeared; refresh the devices"
+msgstr "el volumen elegido cambió o desapareció; actualiza los dispositivos"
+
+msgid "the kernel disk identity is unavailable; refresh the devices"
+msgstr "la identidad del disco del kernel no está disponible; actualiza los dispositivos"
+
+msgid "this drive holds a system filesystem"
+msgstr "esta unidad contiene un sistema de archivos del sistema"
+
+msgid "the selected volume's mounts changed; refresh the devices"
+msgstr "los puntos de montaje del volumen elegido cambiaron; actualiza los dispositivos"
+
+msgid "the selected drive changed in UDisks; refresh the devices"
+msgstr "la unidad elegida cambió en UDisks; actualiza los dispositivos"
+
+msgid "the native drive does not support safe power-off"
+msgstr "la unidad nativa no admite el apagado seguro"
+
+msgid "powering off this enclosure would affect another drive; disconnect its volumes using native controls"
+msgstr "apagar esta carcasa afectaría a otra unidad; desconecta sus volúmenes con los controles nativos"
+
+msgid "storage takes mount, open, unmount or eject"
+msgstr "el almacenamiento admite mount, open, unmount o eject"
+
+msgid "choose an unlocked native filesystem"
+msgstr "elige un sistema de archivos nativo desbloqueado"
+
+msgid "the native storage service did not answer"
+msgstr "el servicio de almacenamiento nativo no respondió"
+
+msgid "native storage discovery was incomplete; refresh the devices"
+msgstr "la detección de almacenamiento nativo quedó incompleta; actualiza los dispositivos"
+
+msgid "native drive power-off information is unavailable"
+msgstr "la información de apagado de la unidad nativa no está disponible"
+
+msgid "the native volume state did not confirm the request"
+msgstr "el estado del volumen nativo no confirmó la solicitud"
+
+msgid "choose the drive's exact identity to eject it"
+msgstr "elige la identidad exacta de la unidad para expulsarla"
+
+msgid "power-off was requested, but the device is still present; refresh the devices"
+msgstr "se pidió el apagado, pero el dispositivo sigue presente; actualiza los dispositivos"
+
+msgid "the volume has multiple mount points; choose one in the native file manager"
+msgstr "el volumen tiene varios puntos de montaje; elige uno en el gestor de archivos nativo"
+
+msgid "storage changed, but its result could not be confirmed"
+msgstr "el almacenamiento cambió, pero no se pudo confirmar el resultado"
+
+msgid "the drive changed during ejection; refresh the devices"
+msgstr "la unidad cambió durante la expulsión; actualiza los dispositivos"
+
+msgid "power-off was requested, but ejection could not be confirmed"
+msgstr "se pidió el apagado, pero no se pudo confirmar la expulsión"
+
+msgid "the native mount request failed and its effect could not be confirmed"
+msgstr "la solicitud de montaje nativa falló y no se pudo confirmar su efecto"
+
+msgid "the drive's partitions changed; refresh the devices"
+msgstr "las particiones de la unidad cambiaron; actualiza los dispositivos"
+
+msgid "some volumes were unmounted; drive ejection did not complete"
+msgstr "se desmontaron algunos volúmenes; la expulsión de la unidad no terminó"
+
+msgid "power-off failed and its effect could not be confirmed"
+msgstr "el apagado falló y no se pudo confirmar su efecto"
+
+msgid "a password is one line"
+msgstr "una contraseña es una línea"
+
+msgid "no session bus here"
+msgstr "no hay bus de sesión aquí"
+
+msgid "this keyring has no default collection: unlock it once (sign in again)"
+msgstr "este llavero no tiene colección predeterminada: desbloquéalo una vez (inicia sesión de nuevo)"
+
+msgid "an entry's id is a number"
+msgstr "el id de una entrada es un número"
+
+msgid "no such entry (it may have been removed)"
+msgstr "no existe esa entrada (puede haberse eliminado)"
+
+msgid "that entry is an app's, not one of your saved passwords"
+msgstr "esa entrada es de una aplicación, no una de tus contraseñas guardadas"
+
+msgid "the keyring is locked"
+msgstr "el llavero está bloqueado"
+
+msgid "a saved password needs a name"
+msgstr "una contraseña guardada necesita un nombre"
+
+msgid "the keyring asked for a prompt: unlock it first"
+msgstr "el llavero pidió una confirmación: desbloquéalo primero"
+
+msgid "the keyring asked for a prompt to remove it"
+msgstr "el llavero pidió una confirmación para eliminarla"
+
+msgid "wrong password"
+msgstr "contraseña incorrecta"
+
+msgid "no Secret Service on this session (gnome-keyring)"
+msgstr "no hay Secret Service en esta sesión (gnome-keyring)"
+
+msgid "the entry's line is an object"
+msgstr "la línea de la entrada es un objeto"
+
+msgid "choose a supported public VPN setting"
+msgstr "elige un ajuste público de VPN compatible"
+
+msgid "choose an exact VPN recovery receipt"
+msgstr "elige un recibo exacto de recuperación de VPN"
+
+msgid "enter a VPN server address or DNS name"
+msgstr "escribe la dirección o el nombre DNS del servidor VPN"
+
+msgid "enter a valid VPN server DNS name"
+msgstr "escribe un nombre DNS de servidor VPN válido"
+
+msgid "the VPN server port must be between 1 and 65535"
+msgstr "el puerto del servidor VPN debe estar entre 1 y 65535"
+
+msgid "a VPN endpoint needs only its host and port"
+msgstr "un extremo de VPN solo necesita su host y su puerto"
+
+msgid "the native WireGuard endpoint cannot be safely recovered"
+msgstr "el extremo WireGuard nativo no se puede recuperar con seguridad"
+
+msgid "choose a WireGuard or OpenVPN profile"
+msgstr "elige un perfil WireGuard u OpenVPN"
+
+msgid "that native profile is not a supported VPN"
+msgstr "ese perfil nativo no es una VPN compatible"
+
+msgid "the native OpenVPN transport cannot be safely recovered"
+msgstr "el transporte OpenVPN nativo no se puede recuperar con seguridad"
+
+msgid "the VPN recovery fields are invalid"
+msgstr "los campos de recuperación de VPN no son válidos"
+
+msgid "the native VPN recovery marker is not recognized; preserve its configuration"
+msgstr "no se reconoce la marca de recuperación de VPN nativa; conserva su configuración"
+
+msgid "the private VPN recovery receipt is unavailable"
+msgstr "el recibo privado de recuperación de VPN no está disponible"
+
+msgid "choose a valid WireGuard peer public key"
+msgstr "elige una clave pública de par WireGuard válida"
+
+msgid "the native OpenVPN server cannot be safely shown"
+msgstr "el servidor OpenVPN nativo no se puede mostrar con seguridad"
+
+msgid "the VPN endpoint fields are incomplete or unknown"
+msgstr "los campos del extremo de VPN están incompletos o son desconocidos"
+
+msgid "choose an IP family and its DNS servers"
+msgstr "elige una familia IP y sus servidores DNS"
+
+msgid "that IP family is disabled in the native VPN profile"
+msgstr "esa familia IP está desactivada en el perfil de VPN nativo"
+
+msgid "the native VPN manager does not expose recoverable DNS settings"
+msgstr "el gestor de VPN nativo no expone ajustes DNS recuperables"
+
+msgid "the native VPN DNS settings exceed the recovery limit"
+msgstr "los ajustes DNS de la VPN nativa superan el límite de recuperación"
+
+msgid "the selected WireGuard peer is missing or ambiguous"
+msgstr "el par WireGuard elegido falta o es ambiguo"
+
+msgid "the VPN recovery DNS fields are invalid"
+msgstr "los campos DNS de recuperación de VPN no son válidos"
+
+msgid "the VPN request was cancelled; refresh its observed state"
+msgstr "la solicitud de VPN se canceló; actualiza su estado observado"
+
+msgid "the VPN request timed out; refresh its observed state"
+msgstr "se agotó el tiempo de la solicitud de VPN; actualiza su estado observado"
+
+msgid "the native VPN manager restarted; refresh the profiles"
+msgstr "el gestor de VPN nativo se reinició; actualiza los perfiles"
+
+msgid "the native VPN profile changed; refresh the profiles"
+msgstr "el perfil de VPN nativo cambió; actualiza los perfiles"
+
+msgid "choose an exact native VPN profile reference"
+msgstr "elige una referencia exacta de perfil de VPN nativo"
+
+msgid "the VPN selection is stale; refresh the profiles"
+msgstr "la selección de VPN está obsoleta; actualiza los perfiles"
+
+msgid "the original VPN manager ended; recovery leaves the current profiles alone"
+msgstr "el gestor de VPN original terminó; la recuperación deja los perfiles actuales como están"
+
+msgid "recovery needs a live native VPN observation"
+msgstr "la recuperación necesita una observación de VPN nativa en vivo"
+
+msgid "the original VPN profile was replaced; recovery leaves it alone"
+msgstr "el perfil de VPN original fue reemplazado; la recuperación lo deja como está"
+
+msgid "the original VPN profile changed; recovery leaves it alone"
+msgstr "el perfil de VPN original cambió; la recuperación lo deja como está"
+
+msgid "disconnect this VPN before recovering its saved settings"
+msgstr "desconecta esta VPN antes de recuperar sus ajustes guardados"
+
+msgid "disconnect this VPN before changing its saved settings"
+msgstr "desconecta esta VPN antes de cambiar sus ajustes guardados"
+
+msgid "the native VPN profile changed before configuration"
+msgstr "el perfil de VPN nativo cambió antes de la configuración"
+
+msgid "VPN configuration readback is incomplete"
+msgstr "la lectura de la configuración de VPN está incompleta"
+
+msgid "the native VPN settings do not match"
+msgstr "los ajustes de VPN nativos no coinciden"
+
+msgid "this VPN recovery receipt was already used; refresh the current settings"
+msgstr "este recibo de recuperación de VPN ya se usó; actualiza los ajustes actuales"
+
+msgid "this VPN update is not the current native change; recovery preserves its settings"
+msgstr "esta actualización de VPN no es el cambio nativo actual; la recuperación conserva sus ajustes"
+
+msgid "native VPN settings changed after this receipt; recovery preserves them"
+msgstr "los ajustes de VPN nativos cambiaron después de este recibo; la recuperación los conserva"
+
+msgid "the native VPN profile changed before recovery"
+msgstr "el perfil de VPN nativo cambió antes de la recuperación"
+
+msgid "native VPN recovery is not confirmed"
+msgstr "la recuperación de la VPN nativa no está confirmada"
+
+msgid "enter a valid VPN server address"
+msgstr "escribe una dirección de servidor VPN válida"
+
+msgid "OpenVPN transport must be udp or tcp"
+msgstr "el transporte de OpenVPN debe ser udp o tcp"
+
+msgid "enter up to three VPN DNS servers, or auto"
+msgstr "escribe hasta tres servidores DNS de VPN, o auto"
+
+msgid "the native VPN DNS settings cannot be safely recovered"
+msgstr "los ajustes DNS de la VPN nativa no se pueden recuperar con seguridad"
+
+msgid "the native OpenVPN port cannot be safely recovered"
+msgstr "el puerto OpenVPN nativo no se puede recuperar con seguridad"
+
+msgid "the VPN recovery endpoint is invalid"
+msgstr "el extremo de recuperación de VPN no es válido"
+
+msgid "the native VPN manager is unavailable"
+msgstr "el gestor de VPN nativo no está disponible"
+
+msgid "the native VPN manager did not confirm the request"
+msgstr "el gestor de VPN nativo no confirmó la solicitud"
+
+msgid "native VPN activations are changing; refresh their state"
+msgstr "las activaciones de VPN nativas están cambiando; actualiza su estado"
+
+msgid "native VPN objects are changing; refresh the profiles"
+msgstr "los objetos de VPN nativos están cambiando; actualiza los perfiles"
+
+msgid "the native VPN profile identity is incomplete"
+msgstr "la identidad del perfil de VPN nativo está incompleta"
+
+msgid "enter valid DNS addresses for the selected IP family"
+msgstr "escribe direcciones DNS válidas para la familia IP elegida"
+
+msgid "VPN monitoring ended; refresh the profiles"
+msgstr "la supervisión de VPN terminó; actualiza los perfiles"
+
+msgid "the native VPN manager denied permission"
+msgstr "el gestor de VPN nativo denegó el permiso"
+
+msgid "the VPN request ended after native dispatch; inspect its recovery receipt"
+msgstr "la solicitud de VPN terminó tras el envío nativo; revisa su recibo de recuperación"
+
+msgid "complete the private VPN credential form"
+msgstr "completa el formulario privado de credenciales de VPN"
+
+msgid "enter a VPN password or certificate password"
+msgstr "escribe una contraseña de VPN o la contraseña de un certificado"
+
+msgid "select a disconnected OpenVPN profile for private authentication"
+msgstr "elige un perfil OpenVPN desconectado para la autenticación privada"
+
+msgid "configure these native VPN credentials as agent-owned or not-saved before private entry"
+msgstr "configura estas credenciales de VPN nativas como propiedad del agente o sin guardar antes de la entrada privada"
+
+msgid "credential storage needs a separate human request"
+msgstr "guardar credenciales necesita una solicitud humana aparte"
+
+msgid "credential removal needs a separate human request"
+msgstr "quitar credenciales necesita una solicitud humana aparte"
+
+msgid "the native VPN manager changed before credential entry"
+msgstr "el gestor de VPN nativo cambió antes de la entrada de credenciales"
+
+msgid "the native VPN credential agent could not complete authentication"
+msgstr "el agente de credenciales de VPN nativo no pudo completar la autenticación"
+
+msgid "a VPN credential must be one line of at most 1024 bytes"
+msgstr "una credencial de VPN debe ser una línea de 1024 bytes como máximo"
+
+msgid "the VPN activation differs from the authorized credential target"
+msgstr "la activación de VPN difiere del destino de credenciales autorizado"
+
+msgid "the native VPN credential request does not match this authorized activation"
+msgstr "la solicitud de credenciales de VPN nativa no coincide con esta activación autorizada"
+
+msgid "the native VPN requires fresh human credentials"
+msgstr "la VPN nativa requiere credenciales humanas nuevas"
+
+msgid "the native VPN credential request has different connection settings"
+msgstr "la solicitud de credenciales de VPN nativa tiene otros ajustes de conexión"
+
+msgid "this private VPN credential request has ended"
+msgstr "esta solicitud privada de credenciales de VPN terminó"
+
+msgid "only the selected native manager may cancel credential entry"
+msgstr "solo el gestor nativo elegido puede cancelar la entrada de credenciales"
+
+msgid "the private VPN connection receipt is invalid"
+msgstr "el recibo privado de conexión de VPN no es válido"
+
+msgid "the selected native VPN profile changed"
+msgstr "el perfil de VPN nativo elegido cambió"
+
+msgid "this VPN profile has multiple native activations; choose one in the native manager"
+msgstr "este perfil de VPN tiene varias activaciones nativas; elige una en el gestor nativo"
+
+msgid "the original VPN manager ended; refresh the profiles"
+msgstr "el gestor de VPN original terminó; actualiza los perfiles"
+
+msgid "the selected VPN profile was replaced"
+msgstr "el perfil de VPN elegido fue reemplazado"
+
+msgid "disconnect this VPN before removing its saved profile"
+msgstr "desconecta esta VPN antes de quitar su perfil guardado"
+
+msgid "the native VPN profile is still present; removal is not confirmed"
+msgstr "el perfil de VPN nativo sigue presente; la eliminación no está confirmada"
+
+msgid "connect a native network before connecting this VPN"
+msgstr "conéctate a una red nativa antes de conectar esta VPN"
+
+msgid "the native base connection changed; refresh the VPN profiles"
+msgstr "la conexión base nativa cambió; actualiza los perfiles de VPN"
+
+msgid "the original base connection changed; preserve its current state"
+msgstr "la conexión base original cambió; conserva su estado actual"
+
+msgid "this VPN profile needs a valid native interface name"
+msgstr "este perfil de VPN necesita un nombre de interfaz nativa válido"
+
+msgid "the selected VPN activation is still changing; refresh its status"
+msgstr "la activación de VPN elegida sigue cambiando; actualiza su estado"
+
+msgid "the native VPN activation ended before connection was verified"
+msgstr "la activación de VPN nativa terminó antes de verificar la conexión"
+
+msgid "the native VPN activation identity changed"
+msgstr "la identidad de la activación de VPN nativa cambió"
+
+msgid "the native VPN did not reach its active state; inspect its recovery receipt"
+msgstr "la VPN nativa no llegó a su estado activo; revisa su recibo de recuperación"
+
+msgid "the native VPN activation changed during verification"
+msgstr "la activación de VPN nativa cambió durante la verificación"
+
+msgid "the original base connection was not recorded; use a fresh native selection"
+msgstr "no se registró la conexión base original; usa una selección nativa nueva"
+
+msgid "the original VPN manager ended; recovery preserves current connections"
+msgstr "el gestor de VPN original terminó; la recuperación conserva las conexiones actuales"
+
+msgid "removed VPN credentials require a new human import; the profile cannot be recreated from this public receipt"
+msgstr "las credenciales de VPN quitadas requieren una importación humana nueva; el perfil no se puede recrear con este recibo público"
+
+msgid "the VPN activation was not acknowledged; select its current native state before disconnecting"
+msgstr "no se confirmó la activación de VPN; elige su estado nativo actual antes de desconectar"
+
+msgid "the native activation was replaced; its state is unconfirmed"
+msgstr "la activación nativa fue reemplazada; su estado no está confirmado"
+
+msgid "the selected VPN is still disconnecting; refresh its status"
+msgstr "la VPN elegida sigue desconectándose; actualiza su estado"
+
+msgid "the original base device was replaced; refresh its state"
+msgstr "el dispositivo base original fue reemplazado; actualiza su estado"
+
+msgid "the VPN interface already exists; preserve its native owner"
+msgstr "la interfaz de VPN ya existe; conserva a su propietario nativo"
+
+msgid "the native base connection changed before activation"
+msgstr "la conexión base nativa cambió antes de la activación"
+
+msgid "the native VPN activation was replaced"
+msgstr "la activación de VPN nativa fue reemplazada"
+
+msgid "this VPN recovery receipt was already used; refresh the current connection"
+msgstr "este recibo de recuperación de VPN ya se usó; actualiza la conexión actual"
+
+msgid "the recovered VPN activation was replaced; refresh its current state"
+msgstr "la activación de VPN recuperada fue reemplazada; actualiza su estado actual"
+
+msgid "this VPN recovery receipt was already used; refresh its current state"
+msgstr "este recibo de recuperación de VPN ya se usó; actualiza su estado actual"
+
+msgid "the native VPN profile changed; recovery preserves its activation"
+msgstr "el perfil de VPN nativo cambió; la recuperación conserva su activación"
+
+msgid "the original VPN activation was replaced; recovery leaves it alone"
+msgstr "la activación de VPN original fue reemplazada; la recuperación la deja como está"
+
+msgid "the VPN devices changed; recovery preserves the current activation"
+msgstr "los dispositivos de VPN cambiaron; la recuperación conserva la activación actual"
+
+msgid "the VPN activation changed before recovery"
+msgstr "la activación de VPN cambió antes de la recuperación"
+
+msgid "the native VPN profile changed during reconnection; preserve its current settings"
+msgstr "el perfil de VPN nativo cambió durante la reconexión; conserva sus ajustes actuales"
+
+msgid "VPN reconnection was not acknowledged; refresh its current state"
+msgstr "no se confirmó la reconexión de VPN; actualiza su estado actual"
+
+msgid "the recovering VPN activation ended or changed; use a fresh native selection"
+msgstr "la activación de VPN en recuperación terminó o cambió; usa una selección nativa nueva"
+
+msgid "the original disconnection is not confirmed or a later VPN is active; preserve its current state"
+msgstr "la desconexión original no está confirmada o hay una VPN posterior activa; conserva su estado actual"
+
+msgid "another client activated this VPN; preserve its current state"
+msgstr "otro cliente activó esta VPN; conserva su estado actual"
+
+msgid "the original VPN activation has not ended; recovery is unconfirmed"
+msgstr "la activación de VPN original no ha terminado; la recuperación no está confirmada"
+
+msgid "native VPN interfaces changed; refresh their state"
+msgstr "las interfaces de VPN nativas cambiaron; actualiza su estado"
+
+msgid "the VPN import exceeds the supported review size"
+msgstr "la importación de VPN supera el tamaño de revisión admitido"
+
+msgid "unknown VPN operation"
+msgstr "operación de VPN desconocida"
+
+msgid "choose a public VPN contract operation"
+msgstr "elige una operación pública del contrato de VPN"
+
+msgid "the VPN request is too large"
+msgstr "la solicitud de VPN es demasiado grande"
+
+msgid "the VPN arguments are incomplete or contain unknown fields"
+msgstr "los argumentos de VPN están incompletos o contienen campos desconocidos"
+
+msgid "the VPN choice must be true or false"
+msgstr "la opción de VPN debe ser verdadera o falsa"
+
+msgid "VPN text arguments must contain plain text"
+msgstr "los argumentos de texto de VPN deben contener texto simple"
+
+msgid "a VPN text argument has an invalid length"
+msgstr "un argumento de texto de VPN tiene una longitud no válida"
+
+msgid "select an exact native VPN profile or recovery receipt"
+msgstr "elige un perfil de VPN nativo exacto o un recibo de recuperación"
+
+msgid "a VPN argument is outside its supported choices"
+msgstr "un argumento de VPN está fuera de sus opciones admitidas"
+
+msgid "the VPN number is outside its supported range"
+msgstr "el número de VPN está fuera de su rango admitido"
+
+msgid "choose a local VPN file and a profile name"
+msgstr "elige un archivo de VPN local y un nombre de perfil"
+
+msgid "creating a VPN needs live native observation"
+msgstr "crear una VPN necesita observación nativa en vivo"
+
+msgid "prepare an inactive VPN profile for this account before creating it"
+msgstr "prepara un perfil de VPN inactivo para esta cuenta antes de crearlo"
+
+msgid "this prepared VPN was already registered; refresh the profiles"
+msgstr "esta VPN preparada ya se registró; actualiza los perfiles"
+
+msgid "the native manager did not acknowledge a new VPN profile"
+msgstr "el gestor nativo no confirmó un perfil de VPN nuevo"
+
+msgid "the saved VPN profile did not match its prepared state; inspect its current state"
+msgstr "el perfil de VPN guardado no coincidía con su estado preparado; revisa su estado actual"
+
+msgid "the new native VPN profile lifetime is unconfirmed; refresh its state"
+msgstr "la vida del nuevo perfil de VPN nativo no está confirmada; actualiza su estado"
+
+msgid "native VPN state changed during recovery; refresh its state"
+msgstr "el estado de la VPN nativa cambió durante la recuperación; actualiza su estado"
+
+msgid "the original VPN manager ended; preserve its current profiles"
+msgstr "el gestor de VPN original terminó; conserva sus perfiles actuales"
+
+msgid "VPN creation was not verified; select its current native state before removing it"
+msgstr "no se verificó la creación de la VPN; elige su estado nativo actual antes de quitarla"
+
+msgid "the observed native VPN settings are too deeply nested"
+msgstr "los ajustes de VPN nativos observados están demasiado anidados"
+
+msgid "the private VPN creation receipt is unavailable"
+msgstr "el recibo privado de creación de VPN no está disponible"
+
+msgid "the created VPN changed or is active; preserve its current state"
+msgstr "la VPN creada cambió o está activa; conserva su estado actual"
+
+msgid "the created VPN changed before recovery"
+msgstr "la VPN creada cambió antes de la recuperación"
+
+msgid "the created VPN profile removal is unconfirmed"
+msgstr "la eliminación del perfil de VPN creado no está confirmada"
+
+msgid "the observed native VPN setting type is unsupported"
+msgstr "el tipo de ajuste de VPN nativo observado no es compatible"
+
+msgid "enter a valid WireGuard key"
+msgstr "escribe una clave WireGuard válida"
+
+msgid "enter comma-separated VPN addresses or networks"
+msgstr "escribe direcciones o redes de VPN separadas por comas"
+
+msgid "enter up to sixteen addresses or networks with prefix lengths"
+msgstr "escribe hasta dieciséis direcciones o redes con longitud de prefijo"
+
+msgid "choose a local VPN certificate or private-key file"
+msgstr "elige un archivo local de certificado o de clave privada de VPN"
+
+msgid "the private VPN form has incomplete or unknown fields"
+msgstr "el formulario privado de VPN tiene campos incompletos o desconocidos"
+
+msgid "enter a VPN profile name of up to eighty characters"
+msgstr "escribe un nombre de perfil de VPN de hasta ochenta caracteres"
+
+msgid "the native importer did not preserve the selected VPN authentication method"
+msgstr "el importador nativo no conservó el método de autenticación de VPN elegido"
+
+msgid "enter valid VPN addresses or canonical networks with prefix lengths"
+msgstr "escribe direcciones de VPN válidas o redes canónicas con longitud de prefijo"
+
+msgid "choose TCP or UDP for OpenVPN"
+msgstr "elige TCP o UDP para OpenVPN"
+
+msgid "choose certificates, password, or password with certificates for OpenVPN"
+msgstr "elige certificados, contraseña, o contraseña con certificados para OpenVPN"
+
+msgid "enter the VPN username for password authentication; leave it empty for certificates alone"
+msgstr "escribe el usuario de VPN para la autenticación con contraseña; déjalo vacío si solo usas certificados"
+
+msgid "password-only authentication takes no client certificate or private-key file"
+msgstr "la autenticación solo con contraseña no lleva certificado de cliente ni archivo de clave privada"
+
+msgid "choose a regular VPN profile of at most one MiB"
+msgstr "elige un perfil de VPN normal de como máximo un MiB"
+
+msgid "choose a supported VPN profile of at most one MiB"
+msgstr "elige un perfil de VPN compatible de como máximo un MiB"
+
+msgid "the VPN profile contains unsupported control characters"
+msgstr "el perfil de VPN contiene caracteres de control no admitidos"
+
+msgid "the VPN profile has an unfinished inline credential block"
+msgstr "el perfil de VPN tiene un bloque de credenciales en línea sin terminar"
+
+msgid "enter a VPN profile name of at most 80 characters"
+msgstr "escribe un nombre de perfil de VPN de como máximo 80 caracteres"
+
+msgid "VPN import needs its own private process environment"
+msgstr "la importación de VPN necesita su propio entorno de proceso privado"
+
+msgid "the native VPN settings are too deeply nested"
+msgstr "los ajustes de VPN nativos están demasiado anidados"
+
+msgid "the native VPN setting type is unsupported"
+msgstr "el tipo de ajuste de VPN nativo no es compatible"
+
+msgid "the native VPN importer timed out"
+msgstr "se agotó el tiempo del importador de VPN nativo"
+
+msgid "the private VPN import request is too large"
+msgstr "la solicitud privada de importación de VPN es demasiado grande"
+
+msgid "the OpenVPN profile contains invalid or mixed quoting"
+msgstr "el perfil OpenVPN contiene comillas no válidas o mezcladas"
+
+msgid "the selected VPN file is unavailable; select it again"
+msgstr "el archivo de VPN elegido no está disponible; elígelo de nuevo"
+
+msgid "the VPN profile must contain UTF-8 text"
+msgstr "el perfil de VPN debe contener texto UTF-8"
+
+msgid "a VPN profile line is too long"
+msgstr "una línea del perfil de VPN es demasiado larga"
+
+msgid "the OpenVPN profile contains an unsupported option; hooks cannot be imported"
+msgstr "el perfil OpenVPN contiene una opción no admitida; no se pueden importar hooks"
+
+msgid "VPN proxy credential files cannot be imported"
+msgstr "no se pueden importar archivos de credenciales de proxy de VPN"
+
+msgid "enter VPN authentication through native secure input"
+msgstr "escribe la autenticación de VPN con la entrada segura nativa"
+
+msgid "a VPN profile can reference at most 32 credential files"
+msgstr "un perfil de VPN puede referirse como máximo a 32 archivos de credenciales"
+
+msgid "the private VPN import workspace is unavailable"
+msgstr "el espacio de trabajo privado de importación de VPN no está disponible"
+
+msgid "VPN import needs a new empty private workspace"
+msgstr "la importación de VPN necesita un espacio de trabajo privado vacío y nuevo"
+
+msgid "a selected VPN file is unavailable; select it again"
+msgstr "un archivo de VPN elegido no está disponible; elígelo de nuevo"
+
+msgid "a private VPN import file is unavailable"
+msgstr "un archivo privado de importación de VPN no está disponible"
+
+msgid "the installed NetworkManager import library is unavailable"
+msgstr "la biblioteca de importación de NetworkManager instalada no está disponible"
+
+msgid "the native VPN account permission could not be set"
+msgstr "no se pudo fijar el permiso de la cuenta de VPN nativa"
+
+msgid "the native VPN parser refused this profile"
+msgstr "el analizador de VPN nativo rechazó este perfil"
+
+msgid "the native VPN parser returned invalid settings"
+msgstr "el analizador de VPN nativo devolvió ajustes no válidos"
+
+msgid "the native VPN import could not be prepared"
+msgstr "no se pudo preparar la importación de VPN nativa"
+
+msgid "the OpenVPN profile contains mixed quoting"
+msgstr "el perfil OpenVPN contiene comillas mezcladas"
+
+msgid "the selected VPN file changed; select it again"
+msgstr "el archivo de VPN elegido cambió; elígelo de nuevo"
+
+msgid "the selected VPN file changed while being read"
+msgstr "el archivo de VPN elegido cambió mientras se leía"
+
+msgid "the WireGuard profile contains an unsupported option; hooks cannot be imported"
+msgstr "el perfil WireGuard contiene una opción no admitida; no se pueden importar hooks"
+
+msgid "the OpenVPN profile contains an unsupported inline block"
+msgstr "el perfil OpenVPN contiene un bloque en línea no admitido"
+
+msgid "the OpenVPN profile has an invalid credential file reference"
+msgstr "el perfil OpenVPN tiene una referencia a archivo de credenciales no válida"
+
+msgid "choose a CRL file for this imported profile"
+msgstr "elige un archivo CRL para este perfil importado"
+
+msgid "an imported VPN profile can use only credential files in its own folder"
+msgstr "un perfil de VPN importado solo puede usar archivos de credenciales de su propia carpeta"
+
+msgid "authorize VPN credential files before importing them"
+msgstr "autoriza los archivos de credenciales de VPN antes de importarlos"
+
+msgid "the installed native OpenVPN import plugin is unavailable"
+msgstr "el complemento de importación de OpenVPN nativo instalado no está disponible"
+
+msgid "a private VPN import file changed during parsing"
+msgstr "un archivo privado de importación de VPN cambió durante el análisis"
+
+msgid "the OpenVPN profile contains invalid escaping"
+msgstr "el perfil OpenVPN contiene un escape no válido"
+
+msgid "the VPN profile has an invalid inline credential block"
+msgstr "el perfil de VPN tiene un bloque de credenciales en línea no válido"
+
+msgid "the WireGuard profile contains an unsupported section"
+msgstr "el perfil WireGuard contiene una sección no admitida"
+
+msgid "the native VPN import result is too large"
+msgstr "el resultado de la importación de VPN nativa es demasiado grande"
+
+msgid "choose the VPN IPv4 or IPv6 family"
+msgstr "elige la familia IPv4 o IPv6 de la VPN"
+
+msgid "a VPN IP list contains at most 64 entries"
+msgstr "una lista de IP de VPN contiene como máximo 64 entradas"
+
+msgid "a VPN IP list must not repeat an address or network"
+msgstr "una lista de IP de VPN no debe repetir una dirección ni una red"
+
+msgid "the VPN IP settings must be a complete object"
+msgstr "los ajustes IP de la VPN deben ser un objeto completo"
+
+msgid "the VPN IP fields are incomplete or unknown"
+msgstr "los campos IP de la VPN están incompletos o son desconocidos"
+
+msgid "choose whether the VPN route is present and a metric from -1 to 4294967295"
+msgstr "elige si la ruta de la VPN está presente y una métrica de -1 a 4294967295"
+
+msgid "the VPN IP recovery fields are invalid"
+msgstr "los campos de recuperación IP de la VPN no son válidos"
+
+msgid "the native VPN IP fields exceed the recovery limit"
+msgstr "los campos IP de la VPN nativa superan el límite de recuperación"
+
+msgid "enable the VPN default route before setting an explicit gateway"
+msgstr "activa la ruta predeterminada de la VPN antes de fijar una puerta de enlace explícita"
+
+msgid "the native VPN gateway changed; preserve its current routing policy"
+msgstr "la puerta de enlace de la VPN nativa cambió; conserva su política de rutas actual"
+
+msgid "enter a valid address and prefix for the selected VPN IP family"
+msgstr "escribe una dirección y un prefijo válidos para la familia IP de VPN elegida"
+
+msgid "enter a valid VPN gateway, or none"
+msgstr "escribe una puerta de enlace de VPN válida, o none"
+
+msgid "choose a WireGuard peer and its allowed networks"
+msgstr "elige un par WireGuard y sus redes permitidas"
+
+msgid "WireGuard needs manual addresses; OpenVPN accepts automatic or manual addressing"
+msgstr "WireGuard necesita direcciones manuales; OpenVPN admite direccionamiento automático o manual"
+
+msgid "manual addressing needs addresses; automatic addressing takes no static address or gateway"
+msgstr "el direccionamiento manual necesita direcciones; el automático no lleva dirección estática ni puerta de enlace"
+
+msgid "VPN routing choices must be true or false"
+msgstr "las opciones de rutas de VPN deben ser verdadero o falso"
+
+msgid "the VPN recovery route differs from the selected native route"
+msgstr "la ruta de recuperación de VPN difiere de la ruta nativa elegida"
+
+msgid "the native VPN route policy cannot be recovered"
+msgstr "la política de rutas de la VPN nativa no se puede recuperar"
+
+msgid "the native VPN address mode cannot be recovered"
+msgstr "el modo de direcciones de la VPN nativa no se puede recuperar"
+
+msgid "native VPN IP attributes need native-manager configuration"
+msgstr "los atributos IP de la VPN nativa necesitan configuración en el gestor nativo"
+
+msgid "the native VPN address label cannot be recovered"
+msgstr "la etiqueta de dirección de la VPN nativa no se puede recuperar"
+
+msgid "the native VPN manager does not expose recoverable IP fields"
+msgstr "el gestor de VPN nativo no expone campos IP recuperables"
+
+msgid "remove the explicit VPN gateway before disabling its default route"
+msgstr "quita la puerta de enlace de VPN explícita antes de desactivar su ruta predeterminada"
+
+msgid "the selected native VPN route is ambiguous or has custom attributes; preserve it in the native manager"
+msgstr "la ruta de VPN nativa elegida es ambigua o tiene atributos personalizados; consérvala en el gestor nativo"
+
+msgid "choose a supported WireGuard key operation"
+msgstr "elige una operación de clave WireGuard compatible"
+
+msgid "the native WireGuard key operation failed"
+msgstr "falló la operación de clave WireGuard nativa"
+
+msgid "the native WireGuard key operation timed out"
+msgstr "se agotó el tiempo de la operación de clave WireGuard nativa"
+
+msgid "the prepared VPN files changed; prepare the import again"
+msgstr "los archivos de VPN preparados cambiaron; prepara la importación de nuevo"
+
+msgid "the native VPN authentication method cannot be reviewed"
+msgstr "el método de autenticación de la VPN nativa no se puede revisar"
+
+msgid "choose a prepared import from this VPN session"
+msgstr "elige una importación preparada de esta sesión de VPN"
+
+msgid "this VPN import expired or was already submitted; refresh its native state"
+msgstr "esta importación de VPN caducó o ya se envió; actualiza su estado nativo"
+
+msgid "choose a local WireGuard or OpenVPN file and a profile name"
+msgstr "elige un archivo WireGuard u OpenVPN local y un nombre de perfil"
+
+msgid "finish or cancel a prepared VPN import before preparing another"
+msgstr "termina o cancela una importación de VPN preparada antes de preparar otra"
+
+msgid "the private VPN import has too many assets"
+msgstr "la importación privada de VPN tiene demasiados recursos"
+
+msgid "a private VPN import asset changed; prepare the import again"
+msgstr "un recurso de importación privada de VPN cambió; prepara la importación de nuevo"
+
+msgid "the private VPN import could not be prepared; select its source again"
+msgstr "no se pudo preparar la importación privada de VPN; elige de nuevo su origen"
+
+msgid "the private VPN files could not be persisted; no profile was created"
+msgstr "no se pudieron conservar los archivos privados de VPN; no se creó ningún perfil"
+
+msgid "the private VPN assets changed"
+msgstr "los recursos privados de VPN cambiaron"
+
+msgid "the native VPN route metric is unsupported"
+msgstr "la métrica de ruta de la VPN nativa no es compatible"
+
+msgid "the VPN proxy cannot be reviewed"
+msgstr "el proxy de VPN no se puede revisar"
+
+msgid "VPN creation finished but its final private state is unconfirmed; inspect its recovery"
+msgstr "la creación de la VPN terminó, pero su estado privado final no está confirmado; revisa su recuperación"
+
+msgid "choose a valid VPN recovery page"
+msgstr "elige una página de recuperación de VPN válida"
+
+msgid "private VPN recovery history is unavailable"
+msgstr "el historial privado de recuperación de VPN no está disponible"
+
+msgid "select a disconnected OpenVPN profile for saved credential authentication"
+msgstr "elige un perfil OpenVPN desconectado para la autenticación con credenciales guardadas"
+
+msgid "this VPN has no agent-owned credentials; use private human entry"
+msgstr "esta VPN no tiene credenciales propiedad del agente; usa la entrada humana privada"
+
+msgid "saved VPN credential lookup timed out"
+msgstr "se agotó el tiempo de la búsqueda de credenciales de VPN guardadas"
+
+msgid "open the native keyring in this desktop session before using saved VPN credentials"
+msgstr "abre el llavero nativo en esta sesión de escritorio antes de usar credenciales de VPN guardadas"
+
+msgid "the native keyring returned an invalid VPN selection"
+msgstr "el llavero nativo devolvió una selección de VPN no válida"
+
+msgid "unlock the native keyring before using saved VPN credentials"
+msgstr "desbloquea el llavero nativo antes de usar credenciales de VPN guardadas"
+
+msgid "multiple saved credentials match this VPN; resolve them in the native keyring"
+msgstr "varias credenciales guardadas coinciden con esta VPN; resuélvelo en el llavero nativo"
+
+msgid "the saved VPN credential changed; refresh before retrying"
+msgstr "la credencial de VPN guardada cambió; actualiza antes de reintentar"
+
+msgid "the saved VPN credential changed during private lookup"
+msgstr "la credencial de VPN guardada cambió durante la búsqueda privada"
+
+msgid "the native keyring returned an unsupported VPN credential"
+msgstr "el llavero nativo devolvió una credencial de VPN no compatible"
+
+msgid "the private keyring lookup could not be verified"
+msgstr "no se pudo verificar la búsqueda en el llavero privado"
+
+msgid "the private keyring returned unsupported VPN values"
+msgstr "el llavero privado devolvió valores de VPN no compatibles"
+
+msgid "no saved credential matches this VPN; use private human entry"
+msgstr "ninguna credencial guardada coincide con esta VPN; usa la entrada humana privada"
+
+msgid "the native keyring did not complete this private VPN request"
+msgstr "el llavero nativo no completó esta solicitud privada de VPN"
+
+msgid "the native keyring owner is unavailable"
+msgstr "el propietario del llavero nativo no está disponible"
+
+msgid "the native keyring session is unavailable"
+msgstr "la sesión del llavero nativo no está disponible"
+
+msgid "the native keyring is unavailable in this desktop session"
+msgstr "el llavero nativo no está disponible en esta sesión de escritorio"
+
+msgid "the saved VPN credential is not supported text"
+msgstr "la credencial de VPN guardada no es texto admitido"
+
+msgid "the native keyring could not supply this VPN credential"
+msgstr "el llavero nativo no pudo dar esta credencial de VPN"
+
+msgid "the VPN changed after private credential lookup"
+msgstr "la VPN cambió después de la búsqueda privada de credenciales"
+
+msgid "the private keyring connection could not be closed"
+msgstr "no se pudo cerrar la conexión privada con el llavero"
+
+msgid "the private keyring reply exceeded its supported size"
+msgstr "la respuesta del llavero privado superó su tamaño admitido"
+
+msgid "VPN takes a provider session and one structured operation"
+msgstr "VPN admite una sesión de proveedor y una operación estructurada"
+
+msgid "provide a complete public VPN proposal"
+msgstr "indica una propuesta pública de VPN completa"
+
+msgid "invalid VPN operation"
+msgstr "operación de VPN no válida"
+
+msgid "this VPN operation takes no settings or credentials"
+msgstr "esta operación de VPN no admite ajustes ni credenciales"
+
+msgid "VPN discovery takes no target"
+msgstr "la detección de VPN no admite un destino"
+
+msgid "this VPN operation requires the native human interface"
+msgstr "esta operación de VPN requiere la interfaz humana nativa"
+
+msgid "choose a private import prepared in this VPN session"
+msgstr "elige una importación privada preparada en esta sesión de VPN"
+
+msgid "the selected VPN recovery is unavailable; refresh its state"
+msgstr "la recuperación de VPN elegida no está disponible; actualiza su estado"
+
+msgid "select a profile from this live VPN session"
+msgstr "elige un perfil de esta sesión de VPN en vivo"
+
+msgid "the native Wi-Fi interface changed; recovery needs a current selection"
+msgstr "la interfaz Wi-Fi nativa cambió; la recuperación necesita una selección actual"
+
+msgid "the native Wi-Fi interface changed; refresh the networks"
+msgstr "la interfaz Wi-Fi nativa cambió; actualiza las redes"
+
+msgid "join a network from a live native Wi-Fi session"
+msgstr "únete a una red desde una sesión Wi-Fi nativa en vivo"
+
+msgid "select a current supported native access point"
+msgstr "elige un punto de acceso nativo compatible y actual"
+
+msgid "the native Wi-Fi connection is still changing; refresh the networks"
+msgstr "la conexión Wi-Fi nativa sigue cambiando; actualiza las redes"
+
+msgid "iwd already saved this network; connect to its saved profile"
+msgstr "iwd ya guardó esta red; conéctate a su perfil guardado"
+
+msgid "another native network is now active; recovery left it unchanged"
+msgstr "ahora hay otra red nativa activa; la recuperación la dejó como estaba"
+
+msgid "a saved iwd profile for this network exists again; it was preserved"
+msgstr "vuelve a existir un perfil iwd guardado para esta red; se conservó"
+
+msgid "iwd cannot confirm WPA3 on a hidden network; choose WPA2 or join it with iwctl"
+msgstr "iwd no puede confirmar WPA3 en una red oculta; elige WPA2 o únete con iwctl"
+
+msgid "native Wi-Fi changed; refresh the networks"
+msgstr "el Wi-Fi nativo cambió; actualiza las redes"
+
+msgid "the new iwd profile's origin was not confirmed"
+msgstr "no se confirmó el origen del nuevo perfil de iwd"
+
+msgid "the hidden network is open, not protected"
+msgstr "la red oculta es abierta, no protegida"
+
+msgid "the selected native Wi-Fi connection was not confirmed"
+msgstr "no se confirmó la conexión Wi-Fi nativa elegida"
+
+msgid "a new iwd profile for this network exists; its origin is unproven, so it was preserved"
+msgstr "existe un perfil iwd nuevo para esta red; su origen no está probado, así que se conservó"
+
+msgid "the joined Wi-Fi profile's removal was not confirmed"
+msgstr "no se confirmó la eliminación del perfil Wi-Fi al que te uniste"
+
+msgid "the previous Wi-Fi network is unavailable; reconnect it from the networks"
+msgstr "la red Wi-Fi anterior no está disponible; vuelve a conectarla desde las redes"
+
+msgid "the previous Wi-Fi state was not confirmed"
+msgstr "no se confirmó el estado Wi-Fi anterior"
+
+msgid "the new iwd profile did not settle"
+msgstr "el nuevo perfil de iwd no se estabilizó"
+
+msgid "another native network became active"
+msgstr "otra red nativa pasó a estar activa"
+
+msgid "the iwd profile changed since the join; it was preserved"
+msgstr "el perfil de iwd cambió desde la unión; se conservó"
+
+msgid "the selected network did not connect"
+msgstr "la red elegida no se conectó"
+
+msgid "choose an exact Wi-Fi recovery receipt"
+msgstr "elige un recibo exacto de recuperación de Wi-Fi"
+
+msgid "use an existing native profile for this network's authentication"
+msgstr "usa un perfil nativo existente para la autenticación de esta red"
+
+msgid "the native Wi-Fi settings are invalid"
+msgstr "los ajustes Wi-Fi nativos no son válidos"
+
+msgid "a hidden network needs a 1 to 32 byte name and explicit open, WPA2 or WPA3 security"
+msgstr "una red oculta necesita un nombre de 1 a 32 bytes y seguridad abierta, WPA2 o WPA3 explícita"
+
+msgid "the native Wi-Fi profile changed; refresh the networks"
+msgstr "el perfil Wi-Fi nativo cambió; actualiza las redes"
+
+msgid "the created Wi-Fi profile identity is ambiguous"
+msgstr "la identidad del perfil Wi-Fi creado es ambigua"
+
+msgid "the new profile's native path was not confirmed; refresh before removing it"
+msgstr "no se confirmó la ruta nativa del perfil nuevo; actualiza antes de quitarlo"
+
+msgid "the created native profile was replaced; refresh the networks"
+msgstr "el perfil nativo creado fue reemplazado; actualiza las redes"
+
+msgid "the created Wi-Fi profile changed; its native settings were preserved"
+msgstr "el perfil Wi-Fi creado cambió; se conservaron sus ajustes nativos"
+
+msgid "this Wi-Fi recovery receipt belongs to another network manager"
+msgstr "este recibo de recuperación de Wi-Fi pertenece a otro gestor de red"
+
+msgid "another native activation now uses the created profile; recovery preserved it"
+msgstr "otra activación nativa usa ahora el perfil creado; la recuperación lo conservó"
+
+msgid "another native connection is now active; recovery left it unchanged"
+msgstr "ahora hay otra conexión nativa activa; la recuperación la dejó como estaba"
+
+msgid "the private Wi-Fi recovery receipt is unavailable"
+msgstr "el recibo privado de recuperación de Wi-Fi no está disponible"
+
+msgid "an open network takes no password"
+msgstr "una red abierta no lleva contraseña"
+
+msgid "the new native Wi-Fi profile changed before ownership was established"
+msgstr "el nuevo perfil Wi-Fi nativo cambió antes de establecer la propiedad"
+
+msgid "the native persistence result is inconsistent"
+msgstr "el resultado de persistencia nativo es incoherente"
+
+msgid "native connectivity changed after recovery; the created profile was preserved"
+msgstr "la conectividad nativa cambió después de la recuperación; se conservó el perfil creado"
+
+msgid "the temporary Wi-Fi profile removal was not confirmed"
+msgstr "no se confirmó la eliminación del perfil Wi-Fi temporal"
+
+msgid "the active native Wi-Fi connection changed; refresh the networks"
+msgstr "la conexión Wi-Fi nativa activa cambió; actualiza las redes"
+
+msgid "the native service returned a different Wi-Fi profile"
+msgstr "el servicio nativo devolvió un perfil Wi-Fi distinto"
+
+msgid "native Wi-Fi changed before activation; refresh the networks"
+msgstr "el Wi-Fi nativo cambió antes de la activación; actualiza las redes"
+
+msgid "the native activation was replaced"
+msgstr "la activación nativa fue reemplazada"
+
+msgid "the native Wi-Fi activation revision was not confirmed"
+msgstr "no se confirmó la revisión de la activación Wi-Fi nativa"
+
+msgid "the native Wi-Fi profile changed before persistence"
+msgstr "el perfil Wi-Fi nativo cambió antes de la persistencia"
+
+msgid "native Wi-Fi changed before persistence; refresh the networks"
+msgstr "el Wi-Fi nativo cambió antes de la persistencia; actualiza las redes"
+
+msgid "native Wi-Fi settings changed during persistence; they were preserved"
+msgstr "los ajustes Wi-Fi nativos cambiaron durante la persistencia; se conservaron"
+
+msgid "native Wi-Fi persistence was not confirmed"
+msgstr "no se confirmó la persistencia del Wi-Fi nativo"
+
+msgid "the native activation changed after persistence"
+msgstr "la activación nativa cambió después de la persistencia"
+
+msgid "enter a WPA3 passphrase of at most 256 bytes"
+msgstr "escribe una frase de contraseña WPA3 de 256 bytes como máximo"
+
+msgid "a different access point became active"
+msgstr "pasó a estar activo otro punto de acceso"
+
+msgid "the previous native Wi-Fi identity changed; recovery preserved it"
+msgstr "la identidad Wi-Fi nativa anterior cambió; la recuperación la conservó"
+
+msgid "the previous native Wi-Fi profile changed; recovery preserved it"
+msgstr "el perfil Wi-Fi nativo anterior cambió; la recuperación lo conservó"
+
+msgid "native Wi-Fi changed during recovery"
+msgstr "el Wi-Fi nativo cambió durante la recuperación"
+
+msgid "the created native profile changed during recovery"
+msgstr "el perfil nativo creado cambió durante la recuperación"
+
+msgid "native connectivity changed during recovery"
+msgstr "la conectividad nativa cambió durante la recuperación"
+
+msgid "Wi-Fi disconnection recovery was not confirmed"
+msgstr "no se confirmó la recuperación de la desconexión Wi-Fi"
+
+msgid "the joined Wi-Fi network is no longer known as this join's; forget it from the networks"
+msgstr "la red Wi-Fi a la que te uniste ya no se conoce como de esta unión; olvídala desde las redes"
+
+msgid "native Wi-Fi networks changed since the join; their settings were preserved"
+msgstr "las redes Wi-Fi nativas cambiaron desde la unión; se conservaron sus ajustes"
+
+msgid "the network did not accept the connection"
+msgstr "la red no aceptó la conexión"
+
+msgid "the native service returned a different Wi-Fi network"
+msgstr "el servicio nativo devolvió una red Wi-Fi distinta"
+
+msgid "the joined Wi-Fi network's removal was not confirmed"
+msgstr "no se confirmó la eliminación de la red Wi-Fi a la que te uniste"
+
+msgid "the saved networks changed when their file was read again; refresh the networks"
+msgstr "las redes guardadas cambiaron al volver a leer su archivo; actualiza las redes"
+
+msgid "the selected network did not connect, and the previous Wi-Fi state was not confirmed; refresh the networks"
+msgstr "la red elegida no se conectó y no se confirmó el estado Wi-Fi anterior; actualiza las redes"
+
+msgid "native Wi-Fi profiles changed during discovery; refresh the networks"
+msgstr "los perfiles Wi-Fi nativos cambiaron durante la detección; actualiza las redes"
+
+msgid "choose a native Wi-Fi interface"
+msgstr "elige una interfaz Wi-Fi nativa"
+
+msgid "native access-point discovery is not available for this manager"
+msgstr "la detección de puntos de acceso nativos no está disponible para este gestor"
+
+msgid "the native Wi-Fi service restarted; refresh the networks"
+msgstr "el servicio Wi-Fi nativo se reinició; actualiza las redes"
+
+msgid "the native Wi-Fi interface identity is unavailable"
+msgstr "la identidad de la interfaz Wi-Fi nativa no está disponible"
+
+msgid "native hidden-network configuration is unavailable for this manager"
+msgstr "la configuración de redes ocultas nativa no está disponible para este gestor"
+
+msgid "the selected Wi-Fi profile changed or disappeared; refresh the networks"
+msgstr "el perfil Wi-Fi elegido cambió o desapareció; actualiza las redes"
+
+msgid "choose a supported Wi-Fi profile operation"
+msgstr "elige una operación de perfil Wi-Fi compatible"
+
+msgid "a new connection needs the native join operation"
+msgstr "una conexión nueva necesita la operación de unión nativa"
+
+msgid "refresh the networks in a live Wi-Fi session"
+msgstr "actualiza las redes en una sesión Wi-Fi en vivo"
+
+msgid "the selected profile is no longer connected; refresh the networks"
+msgstr "el perfil elegido ya no está conectado; actualiza las redes"
+
+msgid "the selected connection changed; refresh the networks"
+msgstr "la conexión elegida cambió; actualiza las redes"
+
+msgid "hidden-network configuration needs an explicit name and security"
+msgstr "la configuración de una red oculta necesita un nombre y una seguridad explícitos"
+
+msgid "use a live native Wi-Fi session for this operation"
+msgstr "usa una sesión Wi-Fi nativa en vivo para esta operación"
+
+msgid "Python's D-Bus module is not installed"
+msgstr "el módulo D-Bus de Python no está instalado"
+
+msgid "the native Wi-Fi service did not confirm the request"
+msgstr "el servicio Wi-Fi nativo no confirmó la solicitud"
+
+msgid "native access-point discovery was incomplete"
+msgstr "la detección de puntos de acceso nativos quedó incompleta"
+
+msgid "the selected Wi-Fi profile can no longer be read; the change is unconfirmed"
+msgstr "el perfil Wi-Fi elegido ya no se puede leer; el cambio no está confirmado"
+
+msgid "the native Wi-Fi state did not confirm the request"
+msgstr "el estado Wi-Fi nativo no confirmó la solicitud"
+
+msgid "the native Wi-Fi service denied permission"
+msgstr "el servicio Wi-Fi nativo denegó el permiso"
+
+msgid "native access points changed during discovery; refresh the networks"
+msgstr "los puntos de acceso nativos cambiaron durante la detección; actualiza las redes"
+
+msgid "Wi-Fi changed, but native readback was unavailable"
+msgstr "el Wi-Fi cambió, pero la lectura nativa no estaba disponible"
+
+msgid "the selected Wi-Fi network is unavailable; refresh the networks"
+msgstr "la red Wi-Fi elegida no está disponible; actualiza las redes"
+
+msgid "the Wi-Fi credential is too large"
+msgstr "la credencial Wi-Fi es demasiado grande"
+
+msgid "invalid native session domain"
+msgstr "dominio de sesión nativo no válido"
+
+msgid "invalid Wi-Fi session reference"
+msgstr "referencia de sesión Wi-Fi no válida"
+
+msgid "the private Wi-Fi runtime directory is unavailable"
+msgstr "la carpeta privada de ejecución de Wi-Fi no está disponible"
+
+msgid "the Wi-Fi request is too large"
+msgstr "la solicitud de Wi-Fi es demasiado grande"
+
+msgid "invalid Wi-Fi session locator"
+msgstr "localizador de sesión Wi-Fi no válido"
+
+msgid "the Wi-Fi request ended"
+msgstr "la solicitud de Wi-Fi terminó"
+
+msgid "the Wi-Fi interface changed; refresh the networks"
+msgstr "la interfaz Wi-Fi cambió; actualiza las redes"
+
+msgid "the Wi-Fi request was cancelled; refresh its observed state"
+msgstr "la solicitud de Wi-Fi se canceló; actualiza su estado observado"
+
+msgid "the Wi-Fi request timed out; refresh its observed state"
+msgstr "se agotó el tiempo de la solicitud de Wi-Fi; actualiza su estado observado"
+
+msgid "invalid Wi-Fi operation"
+msgstr "operación de Wi-Fi no válida"
+
+msgid "select a profile from this live Wi-Fi session"
+msgstr "elige un perfil de esta sesión Wi-Fi en vivo"
+
+msgid "profile discovery takes no target"
+msgstr "la detección de perfiles no admite un destino"
+
+msgid "the native Wi-Fi request could not be dispatched"
+msgstr "no se pudo enviar la solicitud Wi-Fi nativa"
+
+msgid "the Wi-Fi credential is invalid"
+msgstr "la credencial Wi-Fi no es válida"
+
+msgid "the control socket is unavailable"
+msgstr "el socket de control no está disponible"
+
+msgid "no boot identity"
+msgstr "sin identidad de arranque"
+
+msgid "not a native object"
+msgstr "no es un objeto nativo"
+
+msgid "no folder for the control socket"
+msgstr "no hay carpeta para el socket de control"
+
+msgid "not a network setting this client writes"
+msgstr "no es un ajuste de red que este cliente escriba"
+
+msgid "not a request this client makes"
+msgstr "no es una solicitud que este cliente haga"
+
+msgid "an unreadable network name"
+msgstr "un nombre de red ilegible"
+
+msgid "an unreadable access point"
+msgstr "un punto de acceso ilegible"
+
+msgid "not an interface name"
+msgstr "no es un nombre de interfaz"
+
+msgid "the service refused the change"
+msgstr "el servicio rechazó el cambio"
+
+msgid "not a network this client writes"
+msgstr "no es una red que este cliente escriba"
+
+msgid "the service added no network"
+msgstr "el servicio no añadió ninguna red"
+
+msgid "the control socket did not open"
+msgstr "el socket de control no se abrió"
+
+msgid "the service gave no events"
+msgstr "el servicio no dio eventos"
+
+msgid "the service's events ended"
+msgstr "terminaron los eventos del servicio"
+
+msgid "the service did not answer"
+msgstr "el servicio no respondió"
+
+msgid "the access point is no longer listed"
+msgstr "el punto de acceso ya no aparece en la lista"
+
+msgid "another interface"
+msgstr "otra interfaz"
+
+msgid "the service's events stalled"
+msgstr "los eventos del servicio se detuvieron"
+
+msgid "the service refused a network setting"
+msgstr "el servicio rechazó un ajuste de red"
+
+# --- scanners
+msgid "printers"
+msgstr "impresoras"
+
+msgid "queues, jobs and the default"
+msgstr "colas, trabajos y la predeterminada"
+
+msgid "scanners"
+msgstr "escáneres"
+
+msgid "scan a document or a photo"
+msgstr "escanear un documento o una foto"
+
+msgid "no scanner found"
+msgstr "no se encontró ningún escáner"
+
+msgid "no scanner answers"
+msgstr "ningún escáner responde"
+
+msgid "%s scanner"
+msgid_plural "%s scanners"
+msgstr[0] "%s escáner"
+msgstr[1] "%s escáneres"
+
+msgid "%s scanner found"
+msgid_plural "%s scanners found"
+msgstr[0] "%s escáner encontrado"
+msgstr[1] "%s escáneres encontrados"
+
+msgid "scan a document with %s"
+msgstr "escanear un documento con %s"
+
+msgid "scan a photo with %s"
+msgstr "escanear una foto con %s"
+
+msgid "look for scanners again"
+msgstr "buscar escáneres de nuevo"
+
+msgid "scanners take document, photo or find"
+msgstr "los escáneres admiten document, photo o find"

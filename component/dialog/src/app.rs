@@ -2077,6 +2077,7 @@ impl App {
                         .and_then(|r| r.pointer("/content/0/text"))
                         .and_then(Value::as_str)
                         .map(scrub)
+                        .map(|t| spark_theme::lang::tr(&t))
                         .filter(|t| !t.is_empty())
                         .or(error)
                         .unwrap_or_else(|| spark_theme::lang::tr("not played"));
@@ -2108,6 +2109,7 @@ impl App {
                     .and_then(|r| r.pointer("/content/0/text"))
                     .and_then(Value::as_str)
                     .map(scrub)
+                    .map(|t| spark_theme::lang::tr(&t))
                     .filter(|t| !t.is_empty())
                     .or(error)
                     .unwrap_or_else(|| spark_theme::lang::tr("not changed"));

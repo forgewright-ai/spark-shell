@@ -155,12 +155,15 @@ panel_rows_printers() {   # the queues, each with its default, pause and resume 
 }
 panel_rows_scanners() {   # each scanner's two scans, a document and a photo, then the row that looks for them again
     if scanner_status > "$TMP/scanners.json" 2> "$TMP/scanners.error"; then
-        jq -r 'if (.scanners | length) == 0 then ["-", "no scanner found", "show"] | @tsv else
-            (.scanners[] | (.name | '"$SCRUB_JQ"') as $n |
-                (["-", "scan a document with " + $n, "document " + .id] | @tsv),
-                (["-", "scan a photo with " + $n, "photo " + .id] | @tsv)) end' "$TMP/scanners.json"
+        if [ "$(jq '.scanners | length' "$TMP/scanners.json")" = 0 ]; then printf -- '-\t%s\tshow\n' "$(tl 'no scanner found')"
+        else
+            jq -r '.scanners[] | [.id, (.name | '"$SCRUB_JQ"')] | @tsv' "$TMP/scanners.json" | while IFS="$TAB" read -r _sid _sn; do
+                printf -- '-\t%s\tdocument %s\n' "$(tl 'scan a document with %s' "$_sn")" "$_sid"
+                printf -- '-\t%s\tphoto %s\n' "$(tl 'scan a photo with %s' "$_sn")" "$_sid"
+            done
+        fi
     else printf -- '-\t%s\tshow\n' "$(scrub_text < "$TMP/scanners.error")"; fi
-    printf -- '-\tlook for scanners again\tfind\n'
+    printf -- '-\t%s\tfind\n' "$(tl 'look for scanners again')"
 }
 panel_rows_lan() {   # the first wired interface: its settings row, then the address, speed, gateway and name server
     for i in $(bar_wired); do

@@ -12,31 +12,33 @@ lang_have() { [ -f "$LANG_DIR/$1.po" ]; }   # lang_have CODE -- a catalog for CO
 lang_codes() {   # -> the codes with a catalog, one a line
     for _lgc in "$LANG_DIR"/*.po; do [ -f "$_lgc" ] || continue; _lgc=${_lgc##*/}; printf '%s\n' "${_lgc%.po}"; done
 }
-lang_from() {   # lang_from LOCALE -> the code of the catalog a locale names (es_MX.UTF-8, es, es:en), else en
-    for _lgw in $(printf '%s' "$1" | tr ':' ' '); do
-        _lgw=${_lgw%%.*}; _lgw=${_lgw%%@*}; _lgw=${_lgw%%_*}
-        case $_lgw in C|POSIX|'') continue ;; esac
-        if lang_have "$_lgw"; then printf '%s\n' "$_lgw"; return 0; fi
-        case $_lgw in en) printf 'en\n'; return 0 ;; esac
+lang_from() {   # lang_from LOCALE -- sets LANG_NOW to the code of the catalog a locale names (es_MX.UTF-8, es, es:en), else en; no process
+    LANG_NOW=en; _lgw=$1
+    while [ -n "$_lgw" ]; do
+        case $_lgw in *:*) _lgx=${_lgw%%:*}; _lgw=${_lgw#*:} ;; *) _lgx=$_lgw; _lgw='' ;; esac
+        _lgx=${_lgx%%.*}; _lgx=${_lgx%%@*}; _lgx=${_lgx%%_*}
+        case $_lgx in C|POSIX|'') continue ;; esac
+        if lang_have "$_lgx"; then LANG_NOW=$_lgx; return 0; fi
+        case $_lgx in en) return 0 ;; esac
     done
-    printf 'en\n'
 }
-lang_resolve() {   # lang_resolve -> the code in use now
+lang_resolve() {   # lang_resolve -- sets LANG_NOW to the code in use now; no process
     _lgr=${SPARK_LANG:-}
-    if [ -z "$_lgr" ]; then   # the config's word, read as text: this runs before the config is loaded
-        _lgr=$(awk -F= '$1 == "LANG_UI" { v = substr($0, index($0, "=") + 1) } END { print v }' "$CONFIG" 2>/dev/null) || _lgr=''
+    if [ -z "$_lgr" ] && [ -r "$CONFIG" ]; then   # the config's word, read as text: this runs before the config is loaded
+        while IFS= read -r _lgl || [ -n "$_lgl" ]; do
+            case $_lgl in LANG_UI=*) _lgr=${_lgl#LANG_UI=} ;; esac
+        done < "$CONFIG"
         case $_lgr in [a-z][a-z]) ;; *) _lgr='' ;; esac
     fi
-    if [ -n "$_lgr" ]; then if lang_have "$_lgr"; then printf '%s\n' "$_lgr"; else printf 'en\n'; fi; return 0; fi
+    if [ -n "$_lgr" ]; then if lang_have "$_lgr"; then LANG_NOW=$_lgr; else LANG_NOW=en; fi; return 0; fi
     lang_from "${LC_ALL:-${LC_MESSAGES:-${LANGUAGE:-${LANG:-}}}}"
 }
-lang_build() {   # lang_build CODE -> the generated catalog of CODE.po, in the state folder (made again when the .po is newer)
-    _lgb=$STATE_DIR/lang/$1.sh
-    if [ ! -f "$_lgb" ] || [ "$LANG_DIR/$1.po" -nt "$_lgb" ]; then
+lang_build() {   # lang_build CODE -- sets _lgf to the generated catalog of CODE.po, in the state folder (made again when the .po is newer)
+    _lgf=$STATE_DIR/lang/$1.sh
+    if [ ! -f "$_lgf" ] || [ "$LANG_DIR/$1.po" -nt "$_lgf" ]; then
         mkdir_private "$STATE_DIR/lang"
-        if awk -f "$LANG_DIR/po2sh.awk" "$LANG_DIR/$1.po" > "$_lgb.$$"; then mv "$_lgb.$$" "$_lgb"; else rm -f "$_lgb.$$"; return 1; fi
+        if awk -f "$LANG_DIR/po2sh.awk" "$LANG_DIR/$1.po" > "$_lgf.$$"; then mv "$_lgf.$$" "$_lgf"; else rm -f "$_lgf.$$"; return 1; fi
     fi
-    printf '%s\n' "$_lgb"
 }
 lang_json() {   # lang_json -> a JSON object of the language's words (message -> words) for jq's $T; {} in English
     if [ -z "$LANG_FN" ]; then echo '{}'; return 0; fi
@@ -47,8 +49,8 @@ lang_json() {   # lang_json -> a JSON object of the language's words (message ->
     cat "$_lgj"
 }
 lang_init() {   # lang_init -- pick the language and load its words; SPARK_UI_LANG and SPARK_LANG_DIR tell the programs it starts
-    LANG_NOW=$(lang_resolve); LANG_FN=''
-    if [ "$LANG_NOW" != en ] && _lgf=$(lang_build "$LANG_NOW"); then
+    LANG_FN=''; lang_resolve
+    if [ "$LANG_NOW" != en ] && lang_build "$LANG_NOW"; then
         # shellcheck source=/dev/null   # generated from lang/CODE.po
         . "$_lgf"; LANG_FN=$_lgf
     else LANG_NOW=en; fi
