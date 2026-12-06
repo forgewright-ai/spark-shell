@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.192.1
+
+- A language chosen in home takes effect at once: home, the bar and every
+  open page switch to it without a reopen.
+- Home's lines for files, power, the screens and the last check say the
+  new language too, and the files line counts a new file without a reopen.
+
 ## v0.191.2
 
 - Pictures open in home's view, with zoom and drag, wherever you
