@@ -9169,10 +9169,12 @@ impl App {
     /// A step's words in a list of steps: the provider's own ("move to a folder"), else its verb; the word for a page
     /// shown is view, everywhere.
     pub fn step_words(&self, call: &Call) -> String {
-        if call.name.ends_with("_preview") {
-            return "view".into();
-        }
-        call.said.clone().unwrap_or_else(|| verb_of(&call.name).to_lowercase())
+        let words = if call.name.ends_with("_preview") {
+            "view".to_string()
+        } else {
+            call.said.clone().unwrap_or_else(|| verb_of(&call.name).to_lowercase())
+        };
+        spark_theme::lang::tr(&words)
     }
 
     /// The words of the k-th step shown (the tests read them).

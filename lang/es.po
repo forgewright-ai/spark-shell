@@ -9067,3 +9067,99 @@ msgstr "trabajos"
 
 msgid "again"
 msgstr "otra vez"
+
+msgid "select"
+msgstr "seleccionar"
+
+msgid "capture this window"
+msgstr "capturar esta ventana"
+
+msgid "change the password"
+msgstr "cambiar la contraseña"
+
+msgid "eject"
+msgstr "expulsar"
+
+msgid "empty the trash"
+msgstr "vaciar la papelera"
+
+msgid "forget"
+msgstr "olvidar"
+
+msgid "move to workspace"
+msgstr "mover al espacio de trabajo"
+
+msgid "open in the system file manager"
+msgstr "abrir en el gestor de archivos del sistema"
+
+msgid "placement"
+msgstr "posición"
+
+msgid "play"
+msgstr "reproducir"
+
+msgid "restore"
+msgstr "restaurar"
+
+msgid "reveal in the system file manager"
+msgstr "mostrar en el gestor de archivos del sistema"
+
+msgid "save as"
+msgstr "guardar como"
+
+msgid "take it away"
+msgstr "quitarlo"
+
+msgid "unmount"
+msgstr "desmontar"
+
+msgid "capture"
+msgstr "capturar"
+
+msgid "connect"
+msgstr "conectar"
+
+msgid "disconnect"
+msgstr "desconectar"
+
+msgid "dismiss"
+msgstr "descartar"
+
+msgid "empty"
+msgstr "vaciar"
+
+msgid "find"
+msgstr "buscar"
+
+msgid "make"
+msgstr "crear"
+
+msgid "mount"
+msgstr "montar"
+
+msgid "reveal"
+msgstr "mostrar"
+
+msgid "show"
+msgstr "mostrar"
+
+msgid "snooze"
+msgstr "posponer"
+
+msgid "use"
+msgstr "usar"
+
+msgid "wallpaper and screens"
+msgstr "fondo de pantalla y pantallas"
+
+msgid "two screens"
+msgstr "dos pantallas"
+
+msgid "three screens"
+msgstr "tres pantallas"
+
+msgid "%s min"
+msgstr "%s min"
+
+msgid "saved %s"
+msgstr "guardado el %s"

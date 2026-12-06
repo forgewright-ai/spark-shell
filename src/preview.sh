@@ -143,12 +143,15 @@ storage_page() {   # storage_page ID -> a drive's page; a network drive's by its
     _spo='not mounted'; [ -z "$_spm" ] || _spo=$(files_home "$_spm")
     printf '%s\t%s\n%s\t%s\nfree\t%s\n%s\t%s\n%s\t%s\n' "$(tl 'drive')" "$(printf '%s' "$_spl" | cut -d "$US" -f6)" "$(tl 'size')" "$(files_size "$(printf '%s' "$_spl" | cut -d "$US" -f4)")" "$_spf" "$(tl 'mounted at')" "$_spo" "$(tl 'format')" "$(printf '%s' "$_spl" | cut -d "$US" -f7)" | page_of "$(printf '%s' "$_spl" | cut -d "$US" -f2)" 'a drive'
 }
+files_count() {   # files_count N ONE MANY -> ONE or MANY as the language counts, the number written with its thousands
+    if [ "$1" = 1 ]; then tl "$2"; else tl "$3" "$(files_num "$1")"; fi
+}
 files_folder_page() {   # files_folder_page PATH -> a folder's page: what it holds, then (v0.174) its files by kind with their sizes, the newest and the largest, from it and its folders a level down
     find "$1" -mindepth 1 -maxdepth 1 ! -name '.*' -type d 2>/dev/null | wc -l | tr -d ' ' > "$TMP/fold.d"
     find "$1" -mindepth 1 -maxdepth 1 ! -name '.*' ! -type d 2>/dev/null | wc -l | tr -d ' ' > "$TMP/fold.f"
     read -r _fpd < "$TMP/fold.d"; read -r _fpf < "$TMP/fold.f"
-    _fph=''; [ "$_fpd" -eq 0 ] || { _fph="$(files_num "$_fpd") folder"; [ "$_fpd" = 1 ] || _fph="${_fph}s"; }
-    [ "$_fpf" -eq 0 ] || { _fpx="$(files_num "$_fpf") file"; [ "$_fpf" = 1 ] || _fpx="${_fpx}s"; _fph="${_fph:+$_fph, }$_fpx"; }
+    _fph=''; [ "$_fpd" -eq 0 ] || _fph=$(files_count "$_fpd" '1 folder' '%s folders')
+    [ "$_fpf" -eq 0 ] || { _fpx=$(files_count "$_fpf" '1 file' '%s files'); _fph="${_fph:+$_fph, }$_fpx"; }
     # the files in it and a level down, as many as a moment finds: each one's kind, size, day and place
     rm -f "$TMP/walk.stopped"
     files_timed 2 find "$1" -mindepth 1 -maxdepth 2 ! -path '*/.*' -type f -print0 2>/dev/null | files_nul | tr '\000' '\n' | head -n 4000 | tr '\n' '\000' | files_stats \
@@ -161,12 +164,12 @@ files_folder_page() {   # files_folder_page PATH -> a folder's page: what it hol
               d = p; sub(/\/[^\/]*$/, "", d); if (d == root) d = ""; else sub(/.*\//, "", d)
               print k us $2 us $3 us name us d }' > "$TMP/fold.all"
     awk -F "$US" -v us="$US" '{ n[$1]++; b[$1] += $2 } END { for (k in n) print n[k] us b[k] us k }' "$TMP/fold.all" | sort -t "$US" -k1,1nr > "$TMP/fold.kinds"
-    {   [ ! -s "$TMP/fold.kinds" ] || printf 'head\tby kind\n'
-        while IFS="$US" read -r _n _b _k; do _fpw=files; [ "$_n" != 1 ] || _fpw=file; printf 'pair\t%s\t%s %s, %s\n' "$_k" "$(files_num "$_n")" "$_fpw" "$(files_size "$_b")"; done < "$TMP/fold.kinds"
+    {   [ ! -s "$TMP/fold.kinds" ] || printf 'head\t%s\n' "$(tl 'by kind')"
+        while IFS="$US" read -r _n _b _k; do printf 'pair\t%s\t%s, %s\n' "$(tl "$_k")" "$(files_count "$_n" '1 file' '%s files')" "$(files_size "$_b")"; done < "$TMP/fold.kinds"
         [ ! -s "$TMP/fold.all" ] || printf 'head\t%s\n' "$(tl 'newest')"
-        sort -t "$US" -k3,3nr "$TMP/fold.all" | head -n 6 | while IFS="$US" read -r _k _b _t _n _d; do printf 'pair\t%s\t%s%s\n' "$(files_when "${_t%.*}")" "$_n" "${_d:+ in $_d}"; done
+        sort -t "$US" -k3,3nr "$TMP/fold.all" | head -n 6 | while IFS="$US" read -r _k _b _t _n _d; do printf 'pair\t%s\t%s%s\n' "$(files_when "${_t%.*}")" "$_n" "${_d:+ $(tl 'in %s' "$_d")}"; done
         [ "$(grep -c . "$TMP/fold.all" || :)" -lt 4 ] || { printf 'head\t%s\n' "$(tl 'largest')"
-            sort -t "$US" -k2,2nr "$TMP/fold.all" | head -n 4 | while IFS="$US" read -r _k _b _t _n _d; do printf 'pair\t%s\t%s%s\n' "$(files_size "$_b")" "$_n" "${_d:+ in $_d}"; done; }
+            sort -t "$US" -k2,2nr "$TMP/fold.all" | head -n 4 | while IFS="$US" read -r _k _b _t _n _d; do printf 'pair\t%s\t%s%s\n' "$(files_size "$_b")" "$_n" "${_d:+ $(tl 'in %s' "$_d")}"; done; }
         [ ! -e "$TMP/walk.stopped" ] || printf 'gap\ntext\t%s\n' "$(tl 'a large folder: these are the files a moment found')"
     } | page_blocks "${1##*/}" "${_fph:-empty}" | jq -c --arg w "$(files_home "$1" | scrub_text)" '. + {facts: [$w]}'
 }

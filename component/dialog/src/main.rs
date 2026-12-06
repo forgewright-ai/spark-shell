@@ -224,20 +224,18 @@ fn clock(twelve: bool) -> String {
         let mut tm: libc::tm = std::mem::zeroed();
         libc::localtime_r(&t, &mut tm);
         let mut b = [0u8; 96];
-        let f: &[u8] = if twelve {
-            b"%a %d %b \xc2\xb7 %I:%M %p\0"
-        } else {
-            b"%a %d %b \xc2\xb7 %H:%M\0"
-        };
+        let f: &[u8] = if twelve { b"%I:%M %p\0" } else { b"%H:%M\0" };
         let n = libc::strftime(b.as_mut_ptr() as *mut libc::c_char, b.len(), f.as_ptr() as *const libc::c_char, &tm);
-        let s = String::from_utf8_lossy(&b[..n]).into_owned();
-        // no leading zero on the day or a twelve-hour hour: "Tue 5 Oct", "9:05 AM"
-        let s = s.replacen(" 0", " ", 1);
-        if twelve {
-            s.replace("\u{b7} 0", "\u{b7} ")
-        } else {
-            s
-        }
+        let hm = String::from_utf8_lossy(&b[..n]).into_owned();
+        // the day and month names are the catalog's, not the machine locale's (the box has only en_US)
+        let day = format!(
+            "{} {} {}",
+            spark_dialog::calendar::weekday_short(tm.tm_wday as usize),
+            tm.tm_mday,
+            spark_dialog::calendar::month_short(tm.tm_mon as usize)
+        );
+        // no leading zero on a twelve-hour hour: "9:05 AM"
+        format!("{} \u{b7} {}", day, hm.strip_prefix('0').unwrap_or(&hm))
     }
 }
 

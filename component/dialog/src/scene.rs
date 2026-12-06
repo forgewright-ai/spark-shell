@@ -2507,6 +2507,7 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
             }
             K::Fact(label, value) => {
                 let base = mid + m.px(5.0);
+                let label = &spark_theme::lang::tr(label);
                 let w = pen.text(x, base, label, Size::Small, t.muted, false);
                 // a value longer than its room is cut in its middle: both its ends are kept
                 let n = ((end - x - w - m.px(16.0)) / m.sw).floor().max(4.0) as usize;
@@ -2571,6 +2572,7 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                     if right - fx < 6.0 * m.cw {
                         break;
                     }
+                    let label = &spark_theme::lang::tr(label);
                     pen.text(fx, top + m.px(28.0), label, Size::Small, t.muted, false);
                     let value = pen.fit(value, Size::Main, right - fx);
                     let w = pen.text(fx, top + m.px(54.0), &value, Size::Main, t.ink, false);
@@ -3942,6 +3944,7 @@ fn about_file(app: &App, pen: &Pen, a: &files::Actions, body: Vec<Row>, room: f6
                 .unwrap_or_default()
         };
         let (kind, size, when) = (wide.first().cloned().unwrap_or_default(), or(1, 0), or(2, 1));
+        let kind = spark_theme::lang::tr(&kind);
         // what its page says of it and its row does not: a picture's size, how many pages, a sound's length. A
         // path is where it is, which the list says
         let said = |f: &String| f.contains('/') || [&kind, &size, &when].into_iter().chain(r.columns.iter()).any(|v| v.eq_ignore_ascii_case(f));

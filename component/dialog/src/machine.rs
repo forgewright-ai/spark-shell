@@ -43,7 +43,7 @@ pub fn clock() -> String {
         // the day's number with no leading zero: %-d is not every libc's
         format!(
             "{} {} \u{b7} {}",
-            f(b"%A, %B\0"),
+            format!("{}, {}", crate::calendar::weekday_name(tm.tm_wday as usize), crate::calendar::month(tm.tm_mon as usize)),
             tm.tm_mday,
             f(if crate::preferences::read().twelve { b"%I:%M %p\0" } else { b"%H:%M\0" })
         )

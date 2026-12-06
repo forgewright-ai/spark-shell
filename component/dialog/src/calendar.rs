@@ -34,6 +34,18 @@ pub fn date_said(fmt: &str, weekday: usize, day: u32, month: usize, year: i32) -
         .replace("%B", self::month(month))
         .replace("%Y", &year.to_string())
 }
+/// A short month name, 0 for January: the catalog holds the twelve as one message, English the key.
+pub fn month_short(i: usize) -> String {
+    short_names("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec", i % 12)
+}
+/// A short weekday name, 0 for Sunday.
+pub fn weekday_short(i: usize) -> String {
+    short_names("Sun Mon Tue Wed Thu Fri Sat", i % 7)
+}
+fn short_names(msg: &str, i: usize) -> String {
+    let words = spark_theme::lang::tr(msg);
+    words.split(' ').nth(i).map(str::to_string).unwrap_or_else(|| msg.split(' ').nth(i).unwrap_or("").to_string())
+}
 /// A month's name, 0 for January.
 pub fn month(i: usize) -> &'static str {
     &said().0[i % 12]

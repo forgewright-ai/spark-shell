@@ -204,7 +204,7 @@ idle_clock() {   # the time and the date, each minute
     while :; do
         # shellcheck disable=SC2046   # two numbers, split on purpose
         set -- $(stty size 2>/dev/null || echo 24 80)
-        _h=${1:-24}; _d=$(date '+%A %e %B' | tr -s ' ')
+        _h=${1:-24}; _d=$(lang_date '%A %e %B' | tr -s ' ')
         printf '\033[2J'
         if [ "$_h" -ge 9 ] && [ "${2:-80}" -ge 38 ] && [ -n "$_pl" ]; then   # over the art: each line on its plate, a cell of it either side
             clock_rows | { _y=$((_h - 7)); while IFS= read -r _l; do printf '\033[%s;2H\033[%s;%sm %s ' "$_y" "$_pl" "$_pa" "$_l"; _y=$((_y + 1)); done; }

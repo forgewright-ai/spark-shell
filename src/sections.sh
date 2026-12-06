@@ -37,8 +37,8 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
             else _td=$(awk -F '\t' -v n="$_now" -v d="$(date +%Y%m%d)" '$1 > n && substr($1, 1, 8) == d' "$TMP/rem.t" | grep -c . || :); _all=$(grep -c . "$TMP/rem.t" || :)
                 if [ "${_all:-0}" -eq 0 ]; then echo "$(panel_col reminders)$(tl 'none ahead')"; else echo "$(panel_col reminders)$(tl '%s today, %s after' "${_td:-0}" "$((_all - ${_td:-0}))")"; fi; fi ;;
         display) _b=$(light_get); if [ -n "$_b" ]; then echo "$(panel_col display)$(tl 'brightness %s%%' "$_b")"; else echo "$(panel_col display)$(tl 'idle %s' "$(idle_words "$DISPLAY_IDLE")")"; fi ;;   # short: the rows say the minutes
-        mouse) echo "$(panel_col mouse)$(tl 'speed %s' "$MOUSE_SPEED") $PANEL_SEP $(tl 'natural scroll %s' "$MOUSE_SCROLL")" ;;
-        touchpad) echo "$(panel_col touchpad)$(tl 'tap to click %s' "$TOUCHPAD_TAP") $PANEL_SEP $(tl 'natural scroll %s' "$TOUCHPAD_SCROLL")" ;;
+        mouse) echo "$(panel_col mouse)$(tl 'speed %s' "$MOUSE_SPEED") $PANEL_SEP $(tl 'natural scroll %s' "$(tl "$MOUSE_SCROLL")")" ;;
+        touchpad) echo "$(panel_col touchpad)$(tl 'tap to click %s' "$(tl "$TOUCHPAD_TAP")") $PANEL_SEP $(tl 'natural scroll %s' "$(tl "$TOUCHPAD_SCROLL")")" ;;
         keyboard) _k=$(kb_active); if [ -n "$_k" ]; then echo "$(panel_col keyboard)$_k $PANEL_SEP $(tln "$(printf '%s\n' $KEYBOARD | grep -c .)" '%s layout' '%s layouts')"; elif [ -n "$KEYBOARD" ]; then echo "$(panel_col keyboard)$KEYBOARD"; else echo "$(panel_col keyboard)$(tl "sway's own layout")"; fi ;;
         bar) if [ "$DESKTOP_BAR" = yes ]; then echo "$(panel_col bar)$(tl 'shown %s' "$(bar_place_words "$BAR_POSITION")")"; else echo "$(panel_col bar)$(tl hidden) $PANEL_SEP $(tl '%s opens the dialog' "$(panel_keys "$(layout_keys | awk '$2 == "home.open." {print $1; exit}')")")"; fi ;;
         media) media_title ;;
@@ -64,9 +64,9 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
             _a=$(panel_alarms); [ -z "$_a" ] || echo "$_a" ;;
     esac
 }
-panel_glance_line() { echo "$(date '+%A %d %B') $PANEL_SEP $(clock_text)"; }   # -> the date and the time on a pipe (the window draws the clock instead)
+panel_glance_line() { echo "$(lang_date '%A %d %B') $PANEL_SEP $(clock_text)"; }   # -> the date and the time on a pipe (the window draws the clock instead)
 panel_glance() {   # panel_glance WIDTH -> the lines over the list: the date, the clock, an alarm in red when there is one
-    date '+%A %d %B'; echo
+    lang_date '%A %d %B'; echo
     clock_view "$PANEL_MARK" "$PANEL_UNMARK"
     _a=$(panel_alarms); [ -z "$_a" ] || { echo; printf '%s\n' "$_a" | wrap_text "$1" | sed "s/.*/$PANEL_RED&$PANEL_UNMARK/"; }
 }

@@ -605,7 +605,7 @@ panel_layout_save() {   # panel_layout_save NAME -> this workspace, as a layout
     _name=$(layout_name_of "$1"); [ -n "$_name" ] || { echo "$(tl 'a name for it, in letters')"; return 1; }
     [ ! -e "$LAYOUTS_DIR/$_name" ] || { echo "$(tl '%s is a layout already: rename it, or delete it first' "$_name")"; return 1; }   # never over a layout: no yes needed
     mkdir -p "$LAYOUTS_DIR"
-    jq -R -s --arg w "$1" --arg why "saved $(date '+%e %b %Y' | sed 's/^ *//')" --arg ar "$(win_now)" 'split("\n") | map(select(. != "")) | {words: $w, why: $why, main: {app: .[0]}, side: [.[1:][] | {app: .}]} + (if $ar == "split" then {} else {arrange: $ar} end)' "$TMP/open.apps" > "$LAYOUTS_DIR/$_name"
+    jq -R -s --arg w "$1" --arg why "$(tl 'saved %s' "$(lang_date '%e %b %Y' | sed 's/^ *//')")" --arg ar "$(win_now)" 'split("\n") | map(select(. != "")) | {words: $w, why: $why, main: {app: .[0]}, side: [.[1:][] | {app: .}]} + (if $ar == "split" then {} else {arrange: $ar} end)' "$TMP/open.apps" > "$LAYOUTS_DIR/$_name"
     echo "saved $_name: $(paste -sd, "$TMP/open.apps" | sed 's/,/, /g')"
 }
 panel_undo() {   # retain uncompleted inverses; failure stops the recovery plan

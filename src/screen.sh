@@ -61,6 +61,8 @@ def called: own as $d | if builtin and ([outs[] | select(builtin)] | length) == 
     elif $d != "" and ([outs[] | select(own == $d)] | length) == 1 then $d else .name end;
 '
 SCREEN_PAGE_JQ='
+def tr: ($T[0][.] // .);
+def trf($a): tr | sub("%s"; $a);
 def outs: ($screens[0] // []) | if type == "array" then . else [] end
     | map(select(type == "object" and (.name | type) == "string" and (.name | test("^[A-Za-z0-9_.:-]{1,80}$"))));
 '"$SCREEN_CALLED_JQ"'
@@ -93,16 +95,16 @@ provide_display_rows() {   # -> the display section as the dialog shows it: the 
     _pdt='[]'; ! wm_session || _pdt=$(touch_json) || _pdt='[]'
     _pds=$SAVER_OWN; ! saver_can || _pds="$SAVER_OWN $SAVER_NAMES"   # the savers that run here, and the one in use
     case " $_pds " in *" ${DISPLAY_SAVER:-clock} "*) ;; *) _pds="$_pds $DISPLAY_SAVER" ;; esac
-    jq -cn --slurpfile screens "$TMP/display.screens" --rawfile pictures "$TMP/display.pictures" --arg main "$(screen_main || :)" --arg sep "$PANEL_SEP" \
+    jq -cn --slurpfile T "$(lang_json)" --slurpfile screens "$TMP/display.screens" --rawfile pictures "$TMP/display.pictures" --arg main "$(screen_main || :)" --arg sep "$PANEL_SEP" \
         --argjson trial "$(trial_controls)" --argjson light "$_pdl" --argjson mirror "$_pdm" --argjson touch "$_pdt" --arg idle "${DISPLAY_IDLE:-10}" --arg lock "${DISPLAY_LOCK:-15}" --arg saver "${DISPLAY_SAVER:-clock}" --arg savers "$_pds" "$SCREEN_PAGE_JQ"'
         def minutes($id; $text; $now; $tool): ($now | tonumber) as $n
             | (([5, 10, 15, 30, 60] + [$n | select(. > 0)] | unique) + [0]) as $v
             | {id: ("display:" + $id), text: $text, group: "idle and lock",
-               step: step([$v[] | {shown: (if . == 0 then "never" else "\(.) min" end), sent: tostring}]; ($n | tostring); $tool; {}; "minutes"; ["sooner", "later"])} | row;
+               step: step([$v[] | {shown: (if . == 0 then ("never" | tr) else ("%s min" | trf(tostring)) end), sent: tostring}]; ($n | tostring); $tool; {}; "minutes"; ["sooner", "later"])} | row;
         ($pictures | split("\n") | map(select(. != "") | split("\t") | {(.[0]): .[1]}) | add // {}) as $pic
         | ([outs[] | select(on)] | sort_by(.rect.x, .rect.y)) as $on
         | ($on + ([outs[] | select(on | not)] | sort_by(.name))) as $all
-        | {title: "display", state: (if ($all | length) == 0 then "" elif ($all | length) == 1 then "1 screen" else "\($all | length) screens" end),
+        | {title: "display", state: (if ($all | length) == 0 then "" elif ($all | length) == 1 then ("1 screen" | tr) else ("%s screens" | trf($all | length | tostring)) end),
            rows: ((if ($all | length) == 0 then [] else
               [{id: "display:map", text: "screens", group: "screens", move: {name: "display_position", arguments: {}},
                 screens: [$all[] | {name, text: called, x: (.rect.x // 0), y: (.rect.y // 0), w: (.rect.width // 0), h: (.rect.height // 0), on: on, main: is_main}
@@ -132,7 +134,7 @@ provide_screen_rows() {   # provide_screen_rows NAME -> one screen's settings as
     screen_port_ok "$1" || return 1
     screens_json > "$TMP/display.screens" 2>/dev/null || :
     _psm=''; ! command -v wl-mirror >/dev/null 2>&1 || _psm=1
-    jq -cen --arg n "$1" --slurpfile screens "$TMP/display.screens" --arg main "$(screen_main || :)" --argjson mirror "$(screen_mirrors_json)" --arg canmirror "$_psm" "$SCREEN_PAGE_JQ"'
+    jq -cen --slurpfile T "$(lang_json)" --arg n "$1" --slurpfile screens "$TMP/display.screens" --arg main "$(screen_main || :)" --argjson mirror "$(screen_mirrors_json)" --arg canmirror "$_psm" "$SCREEN_PAGE_JQ"'
         def side($a; $b): if $a.x + $a.width <= $b.x then "left-of" elif $b.x + $b.width <= $a.x then "right-of"
             elif $a.y + $a.height <= $b.y then "above" elif $b.y + $b.height <= $a.y then "below"
             else ($b.x + $b.width / 2 - $a.x - $a.width / 2) as $dx | ($b.y + $b.height / 2 - $a.y - $a.height / 2) as $dy   # one over the other: the way their middles lie
@@ -179,7 +181,7 @@ provide_screen_rows() {   # provide_screen_rows NAME -> one screen's settings as
 provide_screen_modes() {   # provide_screen_modes NAME -> the resolutions it offers as rows, the largest first, the one in use checked
     screen_port_ok "$1" || return 1
     screens_json > "$TMP/display.screens" 2>/dev/null || :
-    jq -cen --arg n "$1" --slurpfile screens "$TMP/display.screens" --arg main '' --argjson mirror '{}' "$SCREEN_PAGE_JQ"'
+    jq -cen --slurpfile T "$(lang_json)" --arg n "$1" --slurpfile screens "$TMP/display.screens" --arg main '' --argjson mirror '{}' "$SCREEN_PAGE_JQ"'
         ([outs[] | select(.name == $n)][0] | select(. != null)) as $s | ($s.current_mode // {}) as $cm
         | ([$s.modes // [] | .[] | select((.width | type) == "number" and (.height | type) == "number")] | group_by([.width, .height])
            | map(([.[] | select(((.refresh // 0) - ($cm.refresh // 0)) | fabs < 10)][0] // max_by(.refresh // 0)) | {size: "\(.width)x\(.height)", sent: sent, area: [(.width * .height), .width]})
