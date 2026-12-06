@@ -7302,7 +7302,7 @@ for _mf in "$REPO"/lib/motion_*.py; do _mn=${_mf##*/motion_}; wall_n=${_mn%.py};
 : > "$H/tools.all"
 for s in lan wifi vpn firewall bt printers out mic media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar layout apps system about undo files; do mcp_person "$s" "$(pinit spark-dialog)" "$(rq 1 tools/list)"; ans 1 | jq -c '.result.tools[]' >> "$H/tools.all"; done
 [ "$(grep -c '' "$H/tools.all")" = 264 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the thirty-one sections hold the 259 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+    && ok "provide: the thirty-one sections hold the 264 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # every word a provider gives the dialog starts lowercase (v0.176): each section's title, rows, groups, actions and the
 # values a step shows, and the pages a row opens; the theme's gallery, a collection and a work's pages too. A name
 # keeps its case: Wi-Fi, Bluetooth, a key, a device, an app, a theme, a collection
