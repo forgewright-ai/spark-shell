@@ -1,0 +1,9 @@
+# rendered by spark-shell from templates/.local/share/applications/spark-shell-pictures.desktop -- home's view as the pictures' app; mimeapps.list beside it makes it the default where you chose none
+[Desktop Entry]
+Type=Application
+Name=picture viewer
+Comment=A picture in home's view, with zoom and drag
+Exec=@REPO@/spark-shell desktop home --file %f
+Terminal=false
+NoDisplay=true
+MimeType=image/png;image/jpeg;image/gif;image/webp;image/bmp;image/tiff;
