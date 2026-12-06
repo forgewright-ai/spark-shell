@@ -246,7 +246,7 @@ impl Card {
                 });
             }
             Step::Wait(d) => {
-                self.text(INNER, PROMPT, d.label(), Tone::Muted, false);
+                self.text(INNER, PROMPT, &d.label(), Tone::Muted, false);
                 self.marks.push(Mark::Sign {
                     col: INNER,
                     row: FIELD + (2.0 - SIGN_ROWS) / 2.0,
@@ -254,7 +254,7 @@ impl Card {
                     sign: Sign::of(*d),
                     tone: Tone::Fg,
                 });
-                self.text(INNER + 5.0, FIELD + 0.5, d.words(), Tone::Fg, false);
+                self.text(INNER + 5.0, FIELD + 0.5, &d.words(), Tone::Fg, false);
             }
         }
     }
@@ -349,12 +349,19 @@ pub fn lock(l: &Lock, clock: &str, cols: f64) -> Card {
     };
     c.step(&l.step, l.busy.unwrap_or(l.answer.len()), &shown, l.busy.is_some());
     c.note(l.note.as_ref());
-    let hint: Vec<(&str, &str, Key)> = match (l.stage, &l.step) {
-        (Stage::Vault, _) => vec![("Enter", "open", Key::Enter), ("Esc", "not now", Key::Esc)],
-        (_, Step::Wait(_)) => vec![("Esc", "cancel", Key::Esc)],
-        (_, Step::Field { .. }) => vec![("Enter", "unlock", Key::Enter), ("Esc", "clear", Key::Esc)],
-        _ => vec![("Esc", "back", Key::Esc)],
+    let said: Vec<(&str, String, Key)> = match (l.stage, &l.step) {
+        (Stage::Vault, _) => vec![
+            ("Enter", spark_theme::lang::tr("open"), Key::Enter),
+            ("Esc", spark_theme::lang::tr("not now"), Key::Esc),
+        ],
+        (_, Step::Wait(_)) => vec![("Esc", spark_theme::lang::tr("cancel"), Key::Esc)],
+        (_, Step::Field { .. }) => vec![
+            ("Enter", spark_theme::lang::tr("unlock"), Key::Enter),
+            ("Esc", spark_theme::lang::tr("clear"), Key::Esc),
+        ],
+        _ => vec![("Esc", spark_theme::lang::tr("back"), Key::Esc)],
     };
+    let hint: Vec<(&str, &str, Key)> = said.iter().map(|(k, w, e)| (*k, w.as_str(), *e)).collect();
     c.keys(INNER, LOCK_HINT, &hint);
     c
 }
@@ -369,28 +376,28 @@ pub fn login(l: &Login, clock: &str, cols: f64) -> Card {
     let machine = format!("{} \u{b7} {}", l.host, l.distro);
     match l.view {
         View::Name => {
-            c.band("log in", clock);
+            c.band(&spark_theme::lang::tr("log in"), clock);
             c.title(&l.name, true, false);
             c.sub(&machine);
-            c.text(INNER, PROMPT, "account name", Tone::Muted, false);
+            c.text(INNER, PROMPT, &spark_theme::lang::tr("account name"), Tone::Muted, false);
         }
         View::Talk => {
-            c.band("log in", clock);
+            c.band(&spark_theme::lang::tr("log in"), clock);
             c.title(&l.user, false, true);
             c.sub(&machine);
             c.step(&l.step, l.busy.unwrap_or(l.answer.len()), &shown, l.busy.is_some());
         }
         View::Confirm(p) => {
             let (word, says) = match p {
-                Power::Restart => ("restart", "type yes to restart"),
-                Power::Shutdown => ("shut down", "type yes to shut down"),
+                Power::Restart => ("restart", spark_theme::lang::tr("type yes to restart")),
+                Power::Shutdown => ("shut down", spark_theme::lang::tr("type yes to shut down")),
             };
             c.band(word, clock);
             c.title(&l.host, false, false);
             c.sub(&l.distro);
             c.step(
                 &Step::Field {
-                    prompt: says.into(),
+                    prompt: says,
                     shown: true,
                     pin: false,
                 },
@@ -417,17 +424,36 @@ pub fn login(l: &Login, clock: &str, cols: f64) -> Card {
         let arrows = [("\u{2190} \u{2192}", "", Key::Right)];
         c.keys((c.cols - INNER - Card::keys_width(&arrows)).max(INNER + 21.0), SESSION, &arrows);
     }
-    let hint: Vec<(&str, &str, Key)> = match l.view {
-        View::Name if l.user.is_empty() => vec![("Enter", "continue", Key::Enter)],
-        View::Name => vec![("Enter", "continue", Key::Enter), ("Esc", "back", Key::Esc)],
-        View::Confirm(Power::Restart) => vec![("Enter", "restart", Key::Enter), ("Esc", "back", Key::Esc)],
-        View::Confirm(Power::Shutdown) => vec![("Enter", "shut down", Key::Enter), ("Esc", "back", Key::Esc)],
+    let said: Vec<(&str, String, Key)> = match l.view {
+        View::Name if l.user.is_empty() => vec![("Enter", spark_theme::lang::tr("continue"), Key::Enter)],
+        View::Name => vec![
+            ("Enter", spark_theme::lang::tr("continue"), Key::Enter),
+            ("Esc", spark_theme::lang::tr("back"), Key::Esc),
+        ],
+        View::Confirm(Power::Restart) => vec![
+            ("Enter", spark_theme::lang::tr("restart"), Key::Enter),
+            ("Esc", spark_theme::lang::tr("back"), Key::Esc),
+        ],
+        View::Confirm(Power::Shutdown) => vec![
+            ("Enter", spark_theme::lang::tr("shut down"), Key::Enter),
+            ("Esc", spark_theme::lang::tr("back"), Key::Esc),
+        ],
         View::Talk => match &l.step {
-            Step::Wait(_) => vec![("Esc", "cancel", Key::Esc), ("Tab", "another account", Key::Tab)],
-            Step::Field { prompt, .. } if prompt != "password" => vec![("Enter", "continue", Key::Enter), ("Tab", "another account", Key::Tab)],
-            _ => vec![("Enter", "log in", Key::Enter), ("Tab", "another account", Key::Tab)],
+            Step::Wait(_) => vec![
+                ("Esc", spark_theme::lang::tr("cancel"), Key::Esc),
+                ("Tab", spark_theme::lang::tr("another account"), Key::Tab),
+            ],
+            Step::Field { prompt, .. } if prompt != "password" => vec![
+                ("Enter", spark_theme::lang::tr("continue"), Key::Enter),
+                ("Tab", spark_theme::lang::tr("another account"), Key::Tab),
+            ],
+            _ => vec![
+                ("Enter", spark_theme::lang::tr("log in"), Key::Enter),
+                ("Tab", spark_theme::lang::tr("another account"), Key::Tab),
+            ],
         },
     };
+    let hint: Vec<(&str, &str, Key)> = said.iter().map(|(k, w, e)| (*k, w.as_str(), *e)).collect();
     c.keys(INNER, LOGIN_HINT, &hint);
     if let Some(ready) = l.spark {
         c.text(INNER, FOOT, if ready { DOT } else { RING }, if ready { Tone::Ok } else { Tone::Muted }, false);

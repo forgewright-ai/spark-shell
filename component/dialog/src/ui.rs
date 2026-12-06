@@ -939,7 +939,7 @@ fn reply_row(app: &App, pen: &mut Pen, y: u16, drawn: &mut Drawn) {
     // undo is a control, not a key's chip (the dialog design notes, v0.124.4): the controls' own brush, lowercase, at
     // the row's right
     let undo = r.undo && (app.undo.is_some() || app.apps.undo.is_some());
-    let undo_x = w.saturating_sub(2 + cells(" undo ") as u16);
+    let undo_x = w.saturating_sub(2 + cells(&format!(" {} ", spark_theme::lang::tr("undo"))) as u16);
     match r.mark {
         Mark::Done if !r.text.is_empty() => {
             pen.put(2, y, CHECK, pal.accent, false, false);
@@ -959,7 +959,7 @@ fn reply_row(app: &App, pen: &mut Pen, y: u16, drawn: &mut Drawn) {
         false,
     );
     if undo {
-        let e = pen.control(undo_x, y, "undo", false, false, false);
+        let e = pen.control(undo_x, y, &spark_theme::lang::tr("undo"), false, false, false);
         drawn.reply_undo = Some((undo_x, e, y));
     }
 }
@@ -1054,9 +1054,9 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
         Item::Model(i) => {
             let (n, st) = &app.models[*i];
             let (g, c, said) = match st.as_str() {
-                "serving" => (app.glyphs.dot, pal.accent, "in use"),
-                "downloaded" => (app.glyphs.ring, pal.fg, "installed"),
-                _ => (" ", pal.muted, "not downloaded"),
+                "serving" => (app.glyphs.dot, pal.accent, spark_theme::lang::tr("in use")),
+                "downloaded" => (app.glyphs.ring, pal.fg, spark_theme::lang::tr("installed")),
+                _ => (" ", pal.muted, spark_theme::lang::tr("not downloaded")),
             };
             pen.put(4, y, g, c, false, lit);
             let x = pen.put(6, y, n, if st == "-" { pal.muted } else { pal.fg }, false, lit);
@@ -1066,37 +1066,56 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
             let on = app.talk == *t;
             let (g, c) = if on { (app.glyphs.dot, pal.accent) } else { (app.glyphs.ring, pal.fg) };
             pen.put(4, y, g, c, false, lit);
-            let words = if *t == Talk::Click { "click the mic to talk" } else { "off" };
-            pen.put(6, y, words, if app.voice_on { pal.fg } else { pal.muted }, false, lit);
+            let words = if *t == Talk::Click {
+                spark_theme::lang::tr("click the mic to talk")
+            } else {
+                spark_theme::lang::tr("off")
+            };
+            pen.put(6, y, &words, if app.voice_on { pal.fg } else { pal.muted }, false, lit);
         }
         Item::ModelOpt(on) => {
             // asking, as the Talk page draws its ways: the chosen one's dot, the other's ring
             let chosen = app.model_on == *on;
             let (g, c) = if chosen { (app.glyphs.dot, pal.accent) } else { (app.glyphs.ring, pal.fg) };
             pen.put(4, y, g, c, false, lit);
-            pen.put(6, y, if *on { "a model answers what you ask" } else { "off" }, pal.fg, false, lit);
+            pen.put(
+                6,
+                y,
+                &if *on {
+                    spark_theme::lang::tr("a model answers what you ask")
+                } else {
+                    spark_theme::lang::tr("off")
+                },
+                pal.fg,
+                false,
+                lit,
+            );
         }
         Item::Question(verb) => {
             // the question's rows (the dialog design notes, v0.127): the verb, then keep working; a menu's rows at the row
             // column, nothing drawn beside them
-            let words = if *verb { app.question_verb() } else { "keep working".to_string() };
+            let words = if *verb {
+                app.question_verb()
+            } else {
+                spark_theme::lang::tr("keep working").to_string()
+            };
             pen.put(4, y, &words, pal.fg, false, lit);
         }
         Item::Conn(k) => {
             if *k == 0 {
                 pen.put(4, y, app.glyphs.dot, pal.accent, false, false);
                 let at = match &app.server {
-                    Some(s) => format!("your spark server, {}", s),
-                    None => "this computer".to_string(),
+                    Some(s) => spark_theme::lang::trf("your spark server, %s", s),
+                    None => spark_theme::lang::tr("this computer"),
                 };
                 let x = pen.put(6, y, &cut(&at, (w - 18) as usize), pal.fg, false, false);
-                pen.put(x, y, &format!("{}in use", SEP), pal.muted, false, false);
+                pen.put(x, y, &format!("{}{}", SEP, spark_theme::lang::tr("in use")), pal.muted, false, false);
             } else {
-                let x = pen.put(6, y, "another server, a cloud provider", pal.muted, false, false);
+                let x = pen.put(6, y, &spark_theme::lang::tr("another server, a cloud provider"), pal.muted, false, false);
                 pen.put(
                     x,
                     y,
-                    &cut(&format!("{}not yet", SEP), (w.saturating_sub(x + 2)) as usize),
+                    &cut(&format!("{}{}", SEP, spark_theme::lang::tr("not yet")), (w.saturating_sub(x + 2)) as usize),
                     pal.muted,
                     false,
                     false,
@@ -1106,14 +1125,14 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
         Item::Provider(i) => {
             let p = &app.providers[*i];
             pen.put(4, y, &p.label, pal.fg, false, false);
-            pen.put(PURPOSE_X, y, "this computer, spark-shell", pal.muted, false, false);
+            pen.put(PURPOSE_X, y, &spark_theme::lang::tr("this computer, spark-shell"), pal.muted, false, false);
         }
         Item::OpenModels => {
             let name = app.model_name.clone().unwrap_or_else(|| "spark".into());
             let x = pen.put(4, y, &name, pal.fg, false, lit);
             let at = match &app.server {
                 Some(s) => s.clone(),
-                None => "this computer".to_string(),
+                None => spark_theme::lang::tr("this computer"),
             };
             pen.put(x, y, &cut(&format!("{}{}", SEP, at), (w.saturating_sub(x + 4)) as usize), pal.muted, false, lit);
             pen.put(w - 3, y, MORE, pal.muted, false, lit);
@@ -1605,7 +1624,7 @@ fn picker(app: &App, pen: &mut Pen, top: u16, bottom: u16, drawn: &mut Drawn, p:
             Strip::Hue => "hue",
             Strip::Shade => "shade",
             Strip::Strength => "strength",
-            Strip::Theirs => "this theme",
+            Strip::Theirs => &spark_theme::lang::tr("this theme"),
         };
         let on = p.strip == strip;
         pen.put(4, y, words, pal.fg, on, on);

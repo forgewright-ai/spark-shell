@@ -95,7 +95,7 @@ impl Preferences {
             .as_array()
             .ok_or("Apps categories must be a list")?
             .iter()
-            .map(|x| x.as_str().ok_or("Invalid category").and_then(valid_name))
+            .map(|x| x.as_str().ok_or_else(|| "Invalid category".to_string()).and_then(valid_name))
             .collect::<Result<Vec<_>, _>>()?;
         if !categories.iter().any(|x| x == OTHER) {
             return Err("Apps categories must include Other".into());
@@ -185,7 +185,7 @@ impl Preferences {
     pub fn add(&mut self, name: &str) -> Result<(), String> {
         let name = valid_name(name)?;
         if self.categories.iter().any(|c| c.eq_ignore_ascii_case(&name)) {
-            return Err("That category already exists".into());
+            return Err(spark_theme::lang::tr("That category already exists"));
         }
         self.categories.insert(self.categories.len().saturating_sub(1), name);
         Ok(())
@@ -193,13 +193,17 @@ impl Preferences {
 
     pub fn rename(&mut self, from: &str, to: &str) -> Result<(), String> {
         if from == OTHER {
-            return Err("Other is the fallback category".into());
+            return Err(spark_theme::lang::tr("Other is the fallback category"));
         }
         let to = valid_name(to)?;
         if self.categories.iter().any(|c| c != from && c.eq_ignore_ascii_case(&to)) {
-            return Err("That category already exists".into());
+            return Err(spark_theme::lang::tr("That category already exists"));
         }
-        let old = self.categories.iter_mut().find(|c| *c == from).ok_or("Category no longer exists")?;
+        let old = self
+            .categories
+            .iter_mut()
+            .find(|c| *c == from)
+            .ok_or(spark_theme::lang::tr("Category no longer exists"))?;
         *old = to.clone();
         for target in self.mappings.values_mut() {
             if target == from {
@@ -218,24 +222,36 @@ impl Preferences {
     /// A category put where another stands, the others closing up behind it (a name dragged onto another's):
     /// true when it went up.
     pub fn place(&mut self, name: &str, at: &str) -> Result<bool, String> {
-        let from = self.categories.iter().position(|c| c == name).ok_or("Category no longer exists")?;
-        let to = self.categories.iter().position(|c| c == at).ok_or("Category no longer exists")?;
+        let from = self
+            .categories
+            .iter()
+            .position(|c| c == name)
+            .ok_or(spark_theme::lang::tr("Category no longer exists"))?;
+        let to = self
+            .categories
+            .iter()
+            .position(|c| c == at)
+            .ok_or(spark_theme::lang::tr("Category no longer exists"))?;
         let moved = self.categories.remove(from);
         self.categories.insert(to, moved);
         Ok(to < from)
     }
 
     pub fn shift(&mut self, name: &str, up: bool) -> Result<(), String> {
-        let at = self.categories.iter().position(|c| c == name).ok_or("Category no longer exists")?;
+        let at = self
+            .categories
+            .iter()
+            .position(|c| c == name)
+            .ok_or(spark_theme::lang::tr("Category no longer exists"))?;
         let to = if up {
             at.checked_sub(1)
         } else {
             Some(at + 1).filter(|&t| t < self.categories.len())
         };
         let to = to.ok_or(if up {
-            "That category is first already"
+            spark_theme::lang::tr("That category is first already")
         } else {
-            "That category is last already"
+            spark_theme::lang::tr("That category is last already")
         })?;
         self.categories.swap(at, to);
         Ok(())
@@ -243,10 +259,10 @@ impl Preferences {
 
     pub fn delete(&mut self, name: &str) -> Result<(), String> {
         if name == OTHER {
-            return Err("Other is the fallback category".into());
+            return Err(spark_theme::lang::tr("Other is the fallback category"));
         }
         if !self.categories.iter().any(|c| c == name) {
-            return Err("Category no longer exists".into());
+            return Err(spark_theme::lang::tr("Category no longer exists"));
         }
         self.categories.retain(|c| c != name);
         self.mappings.retain(|_, c| c != name);
@@ -259,10 +275,10 @@ impl Preferences {
     }
 }
 
-fn valid_name(name: &str) -> Result<String, &'static str> {
+fn valid_name(name: &str) -> Result<String, String> {
     let name = name.trim();
     if name.is_empty() || name.chars().count() > 40 || name.chars().any(char::is_control) || name.eq_ignore_ascii_case("All apps") {
-        return Err("Use a category name of 1 to 40 characters; All apps is reserved");
+        return Err(spark_theme::lang::tr("Use a category name of 1 to 40 characters; All apps is reserved"));
     }
     Ok(name.into())
 }

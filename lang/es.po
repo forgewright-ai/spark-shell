@@ -1313,3 +1313,734 @@ msgstr "por tamaño"
 msgid "by date"
 msgstr "por fecha"
 
+
+# the dialog and the login card
+
+msgid "Category no longer exists"
+msgstr "la categoría ya no existe"
+
+msgid "Enter runs the planned commands, Esc drops them"
+msgstr "Intro ejecuta los comandos previstos, Esc los descarta"
+
+msgid "Esc goes back to the list first"
+msgstr "Esc vuelve primero a la lista"
+
+msgid "Invalid native Apps response"
+msgstr "respuesta de aplicaciones no válida"
+
+msgid "Listening, a pause ends it"
+msgstr "escuchando, una pausa lo termina"
+
+msgid "Other is the fallback category"
+msgstr "otras es la categoría de reserva"
+
+msgid "That category already exists"
+msgstr "esa categoría ya existe"
+
+msgid "That category is first already"
+msgstr "esa categoría ya es la primera"
+
+msgid "That category is last already"
+msgstr "esa categoría ya es la última"
+
+msgid "The restart did not run: %s"
+msgstr "el reinicio no se ejecutó: %s"
+
+msgid "The shut down did not run: %s"
+msgstr "el apagado no se ejecutó: %s"
+
+msgid "Type yes, or Esc to go back."
+msgstr "escribe sí, o Esc para volver."
+
+msgid "Use a category name of 1 to 40 characters; All apps is reserved"
+msgstr "usa un nombre de categoría de 1 a 40 caracteres; «todas las aplicaciones» está reservado"
+
+msgid "a desktop category is one word, such as Network"
+msgstr "una categoría del escritorio es una palabra, como Network"
+
+msgid "a desktop category, such as Network"
+msgstr "una categoría del escritorio, como Network"
+
+msgid "a minimal desktop for Linux"
+msgstr "un escritorio mínimo para Linux"
+
+msgid "a model answers what you ask"
+msgstr "un modelo responde lo que preguntas"
+
+msgid "a name"
+msgstr "un nombre"
+
+msgid "a name for the category"
+msgstr "un nombre para la categoría"
+
+msgid "a name for this layout"
+msgstr "un nombre para esta disposición"
+
+msgid "a password is typed, not pasted"
+msgstr "una contraseña se escribe, no se pega"
+
+msgid "a password longer than 1024 bytes is not copied"
+msgstr "una contraseña de más de 1024 bytes no se copia"
+
+msgid "account name"
+msgstr "nombre de cuenta"
+
+msgid "add mapping"
+msgstr "añadir asignación"
+
+msgid "an app"
+msgstr "una aplicación"
+
+msgid "an argument holds a control character"
+msgstr "un argumento contiene un carácter de control"
+
+msgid "another account"
+msgstr "otra cuenta"
+
+msgid "another server, a cloud provider"
+msgstr "otro servidor, un proveedor en la nube"
+
+msgid "application default"
+msgstr "predeterminado de la aplicación"
+
+msgid "base colors"
+msgstr "colores base"
+
+msgid "choose a row, or Esc cancels"
+msgstr "elige una fila, o Esc cancela"
+
+msgid "clear"
+msgstr "borrar"
+
+msgid "click the mic to talk"
+msgstr "pulsa el micrófono para hablar"
+
+msgid "close pane"
+msgstr "cerrar panel"
+
+msgid "closes"
+msgstr "cierra"
+
+msgid "code hidden"
+msgstr "código oculto"
+
+msgid "continue"
+msgstr "continuar"
+
+msgid "copy launcher path"
+msgstr "copiar la ruta del lanzador"
+
+msgid "credentials must be entered by the person in secure input; nothing is staged"
+msgstr "las credenciales las debe escribir la persona en la entrada segura; no se prepara nada"
+
+msgid "current model"
+msgstr "modelo actual"
+
+msgid "delete"
+msgstr "eliminar"
+
+msgid "deselect all"
+msgstr "deseleccionar todo"
+
+msgid "edit categories"
+msgstr "editar categorías"
+
+msgid "enter the device code in the requested form"
+msgstr "escribe el código del dispositivo en el formulario pedido"
+
+msgid "every client of this computer's spark"
+msgstr "todos los clientes del spark de este equipo"
+
+msgid "everyone who uses that server"
+msgstr "todos los que usan ese servidor"
+
+msgid "file name"
+msgstr "nombre del archivo"
+
+msgid "fingerprint"
+msgstr "huella digital"
+
+msgid "finish the category edit first: Enter saves it, Esc cancels"
+msgstr "termina primero la edición de la categoría: Intro la guarda, Esc cancela"
+
+msgid "finish this first: Enter or Esc"
+msgstr "termina esto primero: Intro o Esc"
+
+msgid "finish this first: Enter picks, Esc cancels"
+msgstr "termina esto primero: Intro elige, Esc cancela"
+
+msgid "finish this first: Enter saves, Esc cancels"
+msgstr "termina esto primero: Intro guarda, Esc cancela"
+
+msgid "firewall rule"
+msgstr "regla del cortafuegos"
+
+msgid "focus existing"
+msgstr "enfocar la existente"
+
+msgid "focus existing is unavailable here; choose application default in its details"
+msgstr "enfocar la existente no está disponible aquí; elige el predeterminado de la aplicación en sus detalles"
+
+msgid "focus existing needs sway and a window identity this app does not declare"
+msgstr "enfocar la existente necesita sway y una identidad de ventana que esta aplicación no declara"
+
+msgid "folder"
+msgstr "carpeta"
+
+msgid "folder name"
+msgstr "nombre de la carpeta"
+
+msgid "hidden apps"
+msgstr "aplicaciones ocultas"
+
+msgid "hide this app"
+msgstr "ocultar esta aplicación"
+
+msgid "holding a key for voice input needs a newer spark."
+msgstr "mantener una tecla para la entrada de voz necesita un spark más reciente."
+
+msgid "in use"
+msgstr "en uso"
+
+msgid "insert your smart card"
+msgstr "inserta tu tarjeta inteligente"
+
+msgid "installed"
+msgstr "instalado"
+
+msgid "installed via"
+msgstr "instalado con"
+
+msgid "it did not answer"
+msgstr "no respondió"
+
+msgid "it did not answer in time"
+msgstr "no respondió a tiempo"
+
+msgid "it gave another name than the one it was started as"
+msgstr "dio otro nombre distinto del que se le pidió"
+
+msgid "it would not start"
+msgstr "no arrancó"
+
+msgid "its rows are over 512 kB"
+msgstr "sus filas superan 512 kB"
+
+msgid "keep both"
+msgstr "conservar ambos"
+
+msgid "keep working"
+msgstr "seguir trabajando"
+
+msgid "listening: Esc cancels"
+msgstr "escuchando: Esc cancela"
+
+msgid "log in"
+msgstr "iniciar sesión"
+
+msgid "manage themes"
+msgstr "administrar temas"
+
+msgid "managed firewall policy"
+msgstr "política de cortafuegos administrada"
+
+msgid "minimize needs spark-shell, and this dialog was started without it"
+msgstr "minimizar necesita spark-shell, y este diálogo se inició sin él"
+
+msgid "model changed"
+msgstr "modelo cambiado"
+
+msgid "month after"
+msgstr "mes siguiente"
+
+msgid "month before"
+msgstr "mes anterior"
+
+msgid "move down"
+msgstr "bajar"
+
+msgid "move up"
+msgstr "subir"
+
+msgid "network interface"
+msgstr "interfaz de red"
+
+msgid "new category"
+msgstr "nueva categoría"
+
+msgid "new file"
+msgstr "nuevo archivo"
+
+msgid "new name"
+msgstr "nuevo nombre"
+
+msgid "new window"
+msgstr "ventana nueva"
+
+msgid "new window is no longer declared; choose application default in its details"
+msgstr "la ventana nueva ya no se declara; elige el predeterminado de la aplicación en sus detalles"
+
+msgid "new window: this app declares no such action"
+msgstr "ventana nueva: esta aplicación no declara esa acción"
+
+msgid "no action by these words"
+msgstr "ninguna acción con esas palabras"
+
+msgid "no action by these words: Esc clears them"
+msgstr "ninguna acción con esas palabras: Esc las borra"
+
+msgid "no actions here"
+msgstr "aquí no hay acciones"
+
+msgid "no app by these words: Esc clears them"
+msgstr "ninguna aplicación con esas palabras: Esc las borra"
+
+msgid "no app in this category"
+msgstr "ninguna aplicación en esta categoría"
+
+msgid "no app is hidden"
+msgstr "ninguna aplicación oculta"
+
+msgid "no app is installed"
+msgstr "ninguna aplicación instalada"
+
+msgid "no app matches these words"
+msgstr "ninguna aplicación coincide con esas palabras"
+
+msgid "no description in its desktop entry"
+msgstr "sin descripción en su entrada de escritorio"
+
+msgid "no details here"
+msgstr "aquí no hay detalles"
+
+msgid "no files to pick a folder from"
+msgstr "no hay archivos de donde elegir una carpeta"
+
+msgid "no files to pick from"
+msgstr "no hay archivos para elegir"
+
+msgid "no folder to attach from"
+msgstr "no hay carpeta de donde adjuntar"
+
+msgid "no folder to pick from"
+msgstr "no hay carpeta para elegir"
+
+msgid "no hidden app matches these words"
+msgstr "ninguna aplicación oculta coincide con esas palabras"
+
+msgid "no model is available: the draft stays, and the rows still work"
+msgstr "no hay modelo disponible: el borrador se queda y las filas siguen funcionando"
+
+msgid "no new folder here"
+msgstr "aquí no se puede crear una carpeta"
+
+msgid "no other pane here"
+msgstr "aquí no hay otro panel"
+
+msgid "no other screen to move it beside"
+msgstr "no hay otra pantalla junto a la cual moverla"
+
+msgid "no result"
+msgstr "sin resultado"
+
+msgid "no row by these words, and no model to ask"
+msgstr "ninguna fila con esas palabras, y no hay modelo al que preguntar"
+
+msgid "no row by these words, and the model is off: the model control turns it on"
+msgstr "ninguna fila con esas palabras, y el modelo está desactivado: el control del modelo lo activa"
+
+msgid "no spark to read the words"
+msgstr "no hay spark que lea las palabras"
+
+msgid "none open"
+msgstr "ninguna abierta"
+
+msgid "not changed"
+msgstr "sin cambios"
+
+msgid "not changed: the part of the desktop that does it stopped"
+msgstr "sin cambios: la parte del escritorio que lo hace se detuvo"
+
+msgid "not done: the part of the desktop that does it stopped"
+msgstr "no se hizo: la parte del escritorio que lo hace se detuvo"
+
+msgid "not downloaded"
+msgstr "sin descargar"
+
+msgid "not now"
+msgstr "ahora no"
+
+msgid "not played"
+msgstr "no se reprodujo"
+
+msgid "not yet"
+msgstr "todavía no"
+
+msgid "nothing heard"
+msgstr "no se oyó nada"
+
+msgid "nothing is lit: an arrow or a click lights a row"
+msgstr "ninguna fila marcada: una flecha o un clic marca una"
+
+msgid "nothing to act on: light a file or a folder, or select some"
+msgstr "nada sobre lo que actuar: marca un archivo o una carpeta, o selecciona algunos"
+
+msgid "nothing to attach from: the files section is not here"
+msgstr "nada de donde adjuntar: aquí no está la sección de archivos"
+
+msgid "nothing to copy"
+msgstr "nada que copiar"
+
+msgid "nothing to copy here"
+msgstr "aquí no hay nada que copiar"
+
+msgid "nothing to move here"
+msgstr "aquí no hay nada que mover"
+
+msgid "nothing to open here"
+msgstr "aquí no hay nada que abrir"
+
+msgid "nothing to rename here"
+msgstr "aquí no hay nada que renombrar"
+
+msgid "nothing to select here"
+msgstr "aquí no hay nada que seleccionar"
+
+msgid "nothing to select here: Esc goes back to the list"
+msgstr "aquí no hay nada que seleccionar: Esc vuelve a la lista"
+
+msgid "nothing to show"
+msgstr "nada que mostrar"
+
+msgid "nothing to sort here"
+msgstr "aquí no hay nada que ordenar"
+
+msgid "nothing to trash here"
+msgstr "aquí no hay nada que enviar a la papelera"
+
+msgid "nothing to view here"
+msgstr "aquí no hay nada que ver"
+
+msgid "only a file or a folder can be selected"
+msgstr "solo se puede seleccionar un archivo o una carpeta"
+
+msgid "open in app"
+msgstr "abrir en la aplicación"
+
+msgid "or type a desktop category in the prompt, such as Network, then Enter"
+msgstr "o escribe una categoría del escritorio en el prompt, como Network, y pulsa Intro"
+
+msgid "other is where an app goes when no mapping and no choice places it"
+msgstr "otras es donde va una aplicación cuando ninguna asignación ni elección la coloca"
+
+msgid "palette reference"
+msgstr "referencia de la paleta"
+
+msgid "path copied"
+msgstr "ruta copiada"
+
+msgid "place your finger on the reader"
+msgstr "coloca el dedo en el lector"
+
+msgid "read the details again"
+msgstr "volver a leer los detalles"
+
+msgid "refresh apps"
+msgstr "actualizar aplicaciones"
+
+msgid "release unknown here"
+msgstr "versión desconocida aquí"
+
+msgid "remove mapping"
+msgstr "quitar asignación"
+
+msgid "rename"
+msgstr "renombrar"
+
+msgid "rename category"
+msgstr "renombrar categoría"
+
+msgid "rename layout"
+msgstr "renombrar disposición"
+
+msgid "replace all"
+msgstr "reemplazar todo"
+
+msgid "save layout"
+msgstr "guardar disposición"
+
+msgid "screen position"
+msgstr "posición de la pantalla"
+
+msgid "second pane"
+msgstr "segundo panel"
+
+msgid "security key"
+msgstr "llave de seguridad"
+
+msgid "seen in installed apps"
+msgstr "visto en las aplicaciones instaladas"
+
+msgid "skip"
+msgstr "omitir"
+
+msgid "skip all"
+msgstr "omitir todo"
+
+msgid "smart card"
+msgstr "tarjeta inteligente"
+
+msgid "spark answered nothing"
+msgstr "spark no respondió nada"
+
+msgid "spark answered with no valid plan"
+msgstr "spark respondió sin un plan válido"
+
+msgid "spark answered with nothing to run"
+msgstr "spark respondió sin nada que ejecutar"
+
+msgid "spark did not answer"
+msgstr "spark no respondió"
+
+msgid "spark found nothing to do for that"
+msgstr "spark no encontró nada que hacer para eso"
+
+msgid "spark's voice is off: spark voice clear turns it on"
+msgstr "la voz de spark está desactivada: spark voice clear la activa"
+
+msgid "spark's voice is off: spark voice clear turns it on."
+msgstr "la voz de spark está desactivada: spark voice clear la activa."
+
+msgid "stays open"
+msgstr "sigue abierta"
+
+msgid "stopped before it answered, so it may or may not have happened"
+msgstr "se detuvo antes de responder, así que puede que se haya hecho o no"
+
+msgid "stopping after"
+msgstr "deteniendo después de"
+
+msgid "technical details"
+msgstr "detalles técnicos"
+
+msgid "that category is first already"
+msgstr "esa categoría ya es la primera"
+
+msgid "that category is last already"
+msgstr "esa categoría ya es la última"
+
+msgid "that file is not under your home: not attached"
+msgstr "ese archivo no está en tu carpeta personal: no se adjunta"
+
+msgid "that folder could not be read"
+msgstr "no se pudo leer esa carpeta"
+
+msgid "that folder holds too much to show"
+msgstr "esa carpeta tiene demasiado para mostrar"
+
+msgid "that runs from its row, never from a plan"
+msgstr "eso se ejecuta desde su fila, nunca desde un plan"
+
+msgid "that screen is off"
+msgstr "esa pantalla está apagada"
+
+msgid "the AI is off on this account"
+msgstr "la IA está desactivada en esta cuenta"
+
+msgid "the AI is off on this account (settings, accounts)"
+msgstr "la IA está desactivada en esta cuenta (configuración, cuentas)"
+
+msgid "the AI only reads on this account"
+msgstr "la IA solo lee en esta cuenta"
+
+msgid "the action completed; private details withheld"
+msgstr "la acción se completó; los detalles privados no se muestran"
+
+msgid "the action did not complete"
+msgstr "la acción no se completó"
+
+msgid "the app's details could not be read"
+msgstr "no se pudieron leer los detalles de la aplicación"
+
+msgid "the apps answered something unknown"
+msgstr "las aplicaciones respondieron algo desconocido"
+
+msgid "the apps are busy: a moment"
+msgstr "las aplicaciones están ocupadas: un momento"
+
+msgid "the apps could not be read"
+msgstr "no se pudieron leer las aplicaciones"
+
+msgid "the apps could not be read: refresh apps, at the end of the list, reads them again"
+msgstr "no se pudieron leer las aplicaciones: actualizar aplicaciones, al final de la lista, las vuelve a leer"
+
+msgid "the apps have not been read yet"
+msgstr "las aplicaciones aún no se han leído"
+
+msgid "the controls are still loading; press Enter when they appear"
+msgstr "los controles aún se están cargando; pulsa Intro cuando aparezcan"
+
+msgid "the dialog does not answer that"
+msgstr "el diálogo no responde a eso"
+
+msgid "the list did not come in time: Esc goes back"
+msgstr "la lista no llegó a tiempo: Esc vuelve"
+
+msgid "the model is off: the model control turns it on"
+msgstr "el modelo está desactivado: el control del modelo lo activa"
+
+msgid "the model stays"
+msgstr "el modelo se queda"
+
+msgid "the move"
+msgstr "el movimiento"
+
+msgid "the operation changed; select it again"
+msgstr "la operación cambió; selecciónala de nuevo"
+
+msgid "the operation changed; select it again before entering credentials"
+msgstr "la operación cambió; selecciónala de nuevo antes de escribir las credenciales"
+
+msgid "the other pane is not a folder"
+msgstr "el otro panel no es una carpeta"
+
+msgid "the other pane shows this folder: open another there"
+msgstr "el otro panel muestra esta carpeta: abre otra allí"
+
+msgid "the other pane's rows have not come yet: a moment"
+msgstr "las filas del otro panel aún no han llegado: un momento"
+
+msgid "the preferences could not be read: a change is refused, the file left as it is"
+msgstr "no se pudieron leer las preferencias: se rechaza el cambio y el archivo queda como está"
+
+msgid "the provider could not report the result; the action may have happened"
+msgstr "el proveedor no pudo informar del resultado; puede que la acción se haya hecho"
+
+msgid "the provider returned an invalid protocol reply"
+msgstr "el proveedor devolvió una respuesta de protocolo no válida"
+
+msgid "the provider returned an invalid tool result; the action may have happened"
+msgstr "el proveedor devolvió un resultado de herramienta no válido; puede que la acción se haya hecho"
+
+msgid "the question takes Enter on a row"
+msgstr "la pregunta se responde con Intro en una fila"
+
+msgid "the selected firewall policy or rule is no longer current; refresh and select it again"
+msgstr "la política o regla del cortafuegos seleccionada ya no está vigente; actualiza y selecciónala de nuevo"
+
+msgid "the selected item is no longer available; select it again"
+msgstr "el elemento seleccionado ya no está disponible; selecciónalo de nuevo"
+
+msgid "the sound did not answer in time"
+msgstr "el sonido no respondió a tiempo"
+
+msgid "the structured result does not match its declared schema; the action may have happened"
+msgstr "el resultado estructurado no coincide con su esquema declarado; puede que la acción se haya hecho"
+
+msgid "the technical details are unavailable"
+msgstr "los detalles técnicos no están disponibles"
+
+msgid "the view did not come in time: Enter opens the file"
+msgstr "la vista no llegó a tiempo: Intro abre el archivo"
+
+msgid "the window stays: spark-shell did not run"
+msgstr "la ventana se queda: spark-shell no se ejecutó"
+
+msgid "this app is no longer installed"
+msgstr "esta aplicación ya no está instalada"
+
+msgid "this application is no longer installed"
+msgstr "esta aplicación ya no está instalada"
+
+msgid "this cannot be opened here"
+msgstr "esto no se puede abrir aquí"
+
+msgid "this capability is unavailable in this session."
+msgstr "esta función no está disponible en esta sesión."
+
+msgid "this computer, spark-shell"
+msgstr "este equipo, spark-shell"
+
+msgid "this file is gone: read the list again"
+msgstr "este archivo ya no está: vuelve a leer la lista"
+
+msgid "this folder"
+msgstr "esta carpeta"
+
+msgid "this is not offered here now"
+msgstr "esto no se ofrece aquí ahora"
+
+msgid "this machine"
+msgstr "este equipo"
+
+msgid "this month"
+msgstr "este mes"
+
+msgid "this session"
+msgstr "esta sesión"
+
+msgid "this theme"
+msgstr "este tema"
+
+msgid "touch your security key"
+msgstr "toca tu llave de seguridad"
+
+msgid "turn off"
+msgstr "desactivar"
+
+msgid "turn on"
+msgstr "activar"
+
+msgid "two panes need a window 60 cells wide"
+msgstr "dos paneles necesitan una ventana de 60 celdas de ancho"
+
+msgid "type a name, or Esc cancels"
+msgstr "escribe un nombre, o Esc cancela"
+
+msgid "type yes or no"
+msgstr "escribe sí o no"
+
+msgid "type yes to restart"
+msgstr "escribe sí para reiniciar"
+
+msgid "type yes to shut down"
+msgstr "escribe sí para apagar"
+
+msgid "undo"
+msgstr "deshacer"
+
+msgid "unlock"
+msgstr "desbloquear"
+
+msgid "voice input is off: the voice input page turns it on"
+msgstr "la entrada de voz está desactivada: la página de entrada de voz la activa"
+
+msgid "wait for the current action's result"
+msgstr "espera el resultado de la acción actual"
+
+msgid "wait for the current request"
+msgstr "espera la solicitud actual"
+
+msgid "waiting for the device"
+msgstr "esperando al dispositivo"
+
+msgid "wallpaper and motion"
+msgstr "fondo de pantalla y movimiento"
+
+msgid "where it runs"
+msgstr "dónde se ejecuta"
+
+msgid "write a request here: the words typed in the list stay"
+msgstr "escribe aquí una solicitud: las palabras escritas en la lista se quedan"
+
+msgid "your home folder"
+msgstr "tu carpeta personal"
+
+msgid "your screens"
+msgstr "tus pantallas"
+
+msgid "your spark server, %s"
+msgstr "tu servidor de spark, %s"
+
+msgid "Back to list"
+msgstr "volver a la lista"

@@ -229,7 +229,7 @@ impl Batch {
     pub fn march(&self) -> String {
         let name = self.current.clone().unwrap_or_default();
         let doing = if self.stopping {
-            "stopping after".to_string()
+            spark_theme::lang::tr("stopping after").to_string()
         } else {
             self.verb.doing().to_string()
         };
@@ -528,7 +528,7 @@ pub fn folder_actions(rows: &Rows) -> Vec<Call> {
             v.extend(r.more.iter().cloned());
         }
     }
-    for r in rows.rows.iter().filter(|r| r.group.as_deref() == Some("this folder")) {
+    for r in rows.rows.iter().filter(|r| r.group.as_deref() == Some(&spark_theme::lang::tr("this folder"))) {
         if let Some(t) = &r.tool {
             if !v.iter().any(|c| c.name == t.name) {
                 v.push(t.clone());

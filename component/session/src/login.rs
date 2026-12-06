@@ -320,7 +320,7 @@ impl Login {
                     ));
                     return Some(Action::Power(p));
                 }
-                self.note = Some(Note::Plain("Type yes, or Esc to go back.".into()));
+                self.note = Some(Note::Plain(spark_theme::lang::tr("Type yes, or Esc to go back.")));
             }
             Key::Backspace => {
                 self.confirm.pop();
@@ -430,11 +430,11 @@ impl Login {
 
     /// A restart or a shut down that did not run.
     pub fn power_failed(&mut self, p: Power, why: &str) {
-        let what = match p {
-            Power::Restart => "The restart",
-            Power::Shutdown => "The shut down",
+        let said = match p {
+            Power::Restart => spark_theme::lang::trf("The restart did not run: %s", why),
+            Power::Shutdown => spark_theme::lang::trf("The shut down did not run: %s", why),
         };
-        self.note = Some(Note::Wrong(one_line(&format!("{} did not run: {}", what, why))));
+        self.note = Some(Note::Wrong(one_line(&said)));
     }
 }
 
@@ -469,7 +469,7 @@ pub fn distro(os_release: &str, kernel: &str) -> String {
 pub fn short_host(h: &str) -> String {
     let s = scrub(h.split('.').next().unwrap_or("").trim());
     if s.is_empty() {
-        "this machine".into()
+        spark_theme::lang::tr("this machine")
     } else {
         cut(&s, 40)
     }

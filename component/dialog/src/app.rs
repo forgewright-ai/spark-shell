@@ -94,8 +94,8 @@ impl App {
     fn asked_words(&self) -> Option<String> {
         let Mode::Ask { step, field, masked } = &self.mode else { return None };
         match step.call.name.as_str() {
-            "layout_save" => return Some("a name for this layout".into()),
-            "layout_rename" | "notes_rename" | "files_rename" => return Some("new name".into()),
+            "layout_save" => return Some(spark_theme::lang::tr("a name for this layout")),
+            "layout_rename" | "notes_rename" | "files_rename" => return Some(spark_theme::lang::tr("new name")),
             _ => {}
         }
         let plain = field.replace('_', " ");
@@ -129,15 +129,14 @@ impl App {
         if self.view == View::Apps {
             if let crate::apps::Page::Form(form) = &self.apps.page {
                 return match form {
-                    crate::apps::Form::AddCategory => "a name for the category",
-                    crate::apps::Form::RenameCategory(_) => "new name",
-                    crate::apps::Form::AddMapping => "a desktop category, such as Network",
-                }
-                .into();
+                    crate::apps::Form::AddCategory => spark_theme::lang::tr("a name for the category"),
+                    crate::apps::Form::RenameCategory(_) => spark_theme::lang::tr("new name"),
+                    crate::apps::Form::AddMapping => spark_theme::lang::tr("a desktop category, such as Network"),
+                };
             }
         }
         if let Some(p) = self.files_placeholder() {
-            return p.into();
+            return p;
         }
         let answers = self.answers();
         // a place says what its words search (v0.169): search notes or ask
@@ -781,6 +780,11 @@ pub enum Held {
 
 /// How long a value set in place is held over the rows read after its call came back.
 const HOLD: Duration = Duration::from_millis(1500);
+
+/// The person typed the undo word, in English or in their language.
+fn said_undo(w: &str) -> bool {
+    w.eq_ignore_ascii_case("undo") || w.eq_ignore_ascii_case(&spark_theme::lang::tr("undo"))
+}
 
 impl Who {
     pub fn word(&self) -> &'static str {
@@ -1682,7 +1686,13 @@ impl App {
         // its deadline, it held the switches of every other section for two minutes. What waited for it goes too
         self.set_next.retain(|(np, _, _)| *np != idx);
         if let Some(n) = self.setting.as_ref().filter(|(_, p, _, _)| *p == idx).map(|(n, ..)| *n) {
-            self.set_done(idx, n, true, "not changed: the part of the desktop that does it stopped", false);
+            self.set_done(
+                idx,
+                n,
+                true,
+                &spark_theme::lang::tr("not changed: the part of the desktop that does it stopped"),
+                false,
+            );
         }
         self.held.retain(|(hp, _, _, _)| *hp != idx);
         self.trial_lost(idx);
@@ -1698,7 +1708,7 @@ impl App {
             self.opened = false;
             self.hidden = false;
             let why = format!("{} stopped before it answered, so it may or may not have happened", label);
-            if step.is_some_and(|s| self.files_batch_broken(&s, "stopped before it answered, so it may or may not have happened")) {
+            if step.is_some_and(|s| self.files_batch_broken(&s, &spark_theme::lang::tr("stopped before it answered, so it may or may not have happened"))) {
                 return;
             }
             self.refuse(&why);
@@ -1786,7 +1796,7 @@ impl App {
             }
             _ => {
                 if let Some(s) = self.server(idx) {
-                    s.refuse(&id, -32601, "the dialog does not answer that");
+                    s.refuse(&id, -32601, &spark_theme::lang::tr("the dialog does not answer that"));
                 }
             }
         }
@@ -1879,7 +1889,7 @@ impl App {
         let error = if valid {
             v.get("error").and_then(|e| e.get("message")).and_then(Value::as_str).map(scrub)
         } else {
-            Some("the provider returned an invalid protocol reply".into())
+            Some(spark_theme::lang::tr("the provider returned an invalid protocol reply"))
         };
         match p.kind {
             Kind::Init => match result {
@@ -1891,7 +1901,7 @@ impl App {
                         return self.lose(idx, &format!("it speaks {}, not {}", scrub(ver), mcp::PROTOCOL));
                     }
                     if name != label {
-                        return self.lose(idx, "it gave another name than the one it was started as");
+                        return self.lose(idx, &spark_theme::lang::tr("it gave another name than the one it was started as"));
                     }
                     self.providers[idx].title = scrub(r.pointer("/serverInfo/title").and_then(Value::as_str).unwrap_or(""));
                     self.providers[idx].version = scrub(r.pointer("/serverInfo/version").and_then(Value::as_str).unwrap_or(""));
@@ -1907,7 +1917,7 @@ impl App {
                         self.read(idx); // its subscription is follow_view's, only while its rows are on screen (#37)
                     }
                 }
-                None => self.lose(idx, &error.unwrap_or_else(|| "it would not start".into())),
+                None => self.lose(idx, &error.unwrap_or_else(|| spark_theme::lang::tr("it would not start"))),
             },
             Kind::Tools => {
                 if let Some(r) = result {
@@ -1926,7 +1936,7 @@ impl App {
                     .and_then(Value::as_str)
                     .unwrap_or("");
                 if text.len() > mcp::RESOURCE_MAX {
-                    return self.lose(idx, "its rows are over 512 kB");
+                    return self.lose(idx, &spark_theme::lang::tr("its rows are over 512 kB"));
                 }
                 if let Some(mut rows) = model::rows(text) {
                     if let Some(st) = &rows.state {
@@ -1960,7 +1970,7 @@ impl App {
                     .and_then(Value::as_str)
                     .unwrap_or("");
                 if text.len() > mcp::RESOURCE_MAX {
-                    return self.refuse("that folder holds too much to show");
+                    return self.refuse(&spark_theme::lang::tr("that folder holds too much to show"));
                 }
                 // the rows of the folder on screen, or of the other pane: an answer for a folder neither shows lands
                 // nowhere (#112); a pick kept in a list (a wallpaper) stays checked over the read (#191)
@@ -2067,7 +2077,7 @@ impl App {
                         .map(scrub)
                         .filter(|t| !t.is_empty())
                         .or(error)
-                        .unwrap_or_else(|| "not played".into());
+                        .unwrap_or_else(|| spark_theme::lang::tr("not played"));
                     self.refuse(&said);
                 }
             }
@@ -2083,7 +2093,7 @@ impl App {
                         let error = if valid {
                             v.get("error").and_then(|e| e.get("message")).and_then(Value::as_str).map(scrub)
                         } else {
-                            Some("the provider returned an invalid protocol reply".into())
+                            Some(spark_theme::lang::tr("the provider returned an invalid protocol reply"))
                         };
                         self.called(idx, n, result, error)
                     }
@@ -2098,7 +2108,7 @@ impl App {
                     .map(scrub)
                     .filter(|t| !t.is_empty())
                     .or(error)
-                    .unwrap_or_else(|| "not changed".into());
+                    .unwrap_or_else(|| spark_theme::lang::tr("not changed"));
                 let mut fresh = false;
                 if !refused {
                     if let Some(sc) = result.as_ref().and_then(|r| r.get("structuredContent")) {
@@ -2113,12 +2123,12 @@ impl App {
                                 .iter()
                                 .find(|(p, h, ..)| *p == idx && *h == id)
                                 .and_then(|(_, _, held, _)| match held {
-                                    Held::Placed(..) => Some("screen position"),
-                                    Held::Moved => Some("the move"),
+                                    Held::Placed(..) => Some(spark_theme::lang::tr("screen position")),
+                                    Held::Moved => Some(spark_theme::lang::tr("the move")),
                                     _ => None,
                                 });
                             if let Some(line) = moved {
-                                self.offer_undo(idx, line, sc, &privacy);
+                                self.offer_undo(idx, &line, sc, &privacy);
                             }
                         }
                         self.wear_theme(idx, sc);
@@ -2206,13 +2216,13 @@ impl App {
                 }
                 Kind::Folder => {
                     self.files.folder_reads.retain(|(p, i, _)| !(*p == idx && *i == id));
-                    self.refuse("the list did not come in time: Esc goes back")
+                    self.refuse(&spark_theme::lang::tr("the list did not come in time: Esc goes back"))
                 }
                 Kind::Page => {
                     if let Some(pv) = self.preview.as_mut() {
                         pv.failed = true; // the wait ends with the words (#124)
                     }
-                    self.refuse("the view did not come in time: Enter opens the file")
+                    self.refuse(&spark_theme::lang::tr("the view did not come in time: Enter opens the file"))
                 }
                 Kind::Peek => {
                     // the details say nothing of what the file shows, and ask no more
@@ -2222,15 +2232,15 @@ impl App {
                         }
                     }
                 }
-                Kind::Set => self.set_done(idx, id, true, "it did not answer in time", false),
+                Kind::Set => self.set_done(idx, id, true, &spark_theme::lang::tr("it did not answer in time"), false),
                 Kind::Quiet => {
                     self.quiet.retain(|(q, p, _)| !(*q == id && *p == idx));
                     if let Some(pv) = self.preview.as_mut() {
                         pv.playing = None;
                     }
-                    self.refuse("the sound did not answer in time");
+                    self.refuse(&spark_theme::lang::tr("the sound did not answer in time"));
                 }
-                Kind::Init => self.lose(idx, "it did not answer"),
+                Kind::Init => self.lose(idx, &spark_theme::lang::tr("it did not answer")),
                 _ => {}
             }
         }
@@ -2521,7 +2531,7 @@ impl App {
         }
         for (w, key) in [
             ("search this list", "type words"),
-            ("undo the last change", "undo"),
+            ("undo the last change", &spark_theme::lang::tr("undo")),
             ("run a command", "display brightness 30"),
         ] {
             rows.push((
@@ -2681,7 +2691,7 @@ impl App {
             "{:<13}{}",
             "spark-shell",
             if version.is_empty() {
-                "release unknown here".to_string()
+                spark_theme::lang::tr("release unknown here").to_string()
             } else {
                 format!("v{}", version)
             }
@@ -2695,7 +2705,7 @@ impl App {
         list.push(Item::Text(format!("  {}", first), false));
         list.push(Item::Text(format!("  {:<13}v{}", "spark-dialog", env!("CARGO_PKG_VERSION")), false));
         list.push(Item::Blank);
-        list.push(Item::Text("  a minimal desktop for Linux".into(), true));
+        list.push(Item::Text(format!("  {}", spark_theme::lang::tr("a minimal desktop for Linux")), true));
         list.push(Item::Blank);
         for (i, r) in rows.iter().enumerate() {
             if matches!(r.id.as_str(), "about:project" | "about:license" | "about:credits") {
@@ -2723,7 +2733,7 @@ impl App {
         // words the dialog runs itself are never a question: undo with an undo at hand, and a command in the dialog's
         // own words (theme dracula, display brightness 30) run on Enter with no model, as they always did. A place's
         // name selects its row, and the ask row stands under it as under any match
-        let runs_here = (words.eq_ignore_ascii_case("undo") && (self.undo.is_some() || self.apps.undo.is_some())) || self.commands(&words).is_some();
+        let runs_here = (said_undo(&words) && (self.undo.is_some() || self.apps.undo.is_some())) || self.commands(&words).is_some();
         searching_view
             && self.mode == Mode::Normal
             && self.cfg.model
@@ -2799,12 +2809,12 @@ impl App {
                 list.push(Item::Blank);
                 if let Some(name) = &self.model_name {
                     if cells(name) > self.col_w().saturating_sub(12) as usize {
-                        list.push(Item::Heading("current model".into()));
+                        list.push(Item::Heading(spark_theme::lang::tr("current model")));
                         self.text(&mut list, name, true);
                         list.push(Item::Blank);
                     }
                 }
-                list.push(Item::Heading("where it runs".into()));
+                list.push(Item::Heading(spark_theme::lang::tr("where it runs")));
                 list.push(Item::Conn(0));
                 list.push(Item::Conn(1));
                 list.push(Item::Blank);
@@ -2814,9 +2824,9 @@ impl App {
                 }
                 list.push(Item::Blank);
                 let who = if self.server.is_some() {
-                    "everyone who uses that server"
+                    spark_theme::lang::tr("everyone who uses that server")
                 } else {
-                    "every client of this computer's spark"
+                    spark_theme::lang::tr("every client of this computer's spark")
                 };
                 self.text(&mut list, &format!("a change restarts the model for {}.", who), true);
             }
@@ -2824,9 +2834,9 @@ impl App {
                 list.push(Item::TalkOpt(Talk::Click));
                 list.push(Item::TalkOpt(Talk::Off));
                 list.push(Item::Blank);
-                self.text(&mut list, "holding a key for voice input needs a newer spark.", true);
+                self.text(&mut list, &spark_theme::lang::tr("holding a key for voice input needs a newer spark."), true);
                 if !self.voice_on {
-                    self.text(&mut list, "spark's voice is off: spark voice clear turns it on.", true);
+                    self.text(&mut list, &spark_theme::lang::tr("spark's voice is off: spark voice clear turns it on."), true);
                 }
             }
             View::Connections => {
@@ -2928,7 +2938,7 @@ impl App {
                 let secs = self.dest_sections(*d);
                 let one = secs.len() == 1;
                 if secs.is_empty() {
-                    self.text(&mut list, "this capability is unavailable in this session.", true);
+                    self.text(&mut list, &spark_theme::lang::tr("this capability is unavailable in this session."), true);
                 }
                 for p in secs {
                     self.section_rows(p, &mut list, !one);
@@ -3373,7 +3383,11 @@ impl App {
                 .into_iter()
                 .filter(|s| !s.is_empty())
                 .collect();
-            let what = if what.is_empty() { "an app".to_string() } else { what.join(". ") };
+            let what = if what.is_empty() {
+                spark_theme::lang::tr("an app").to_string()
+            } else {
+                what.join(". ")
+            };
             out.push((self.found_app(a), format!("{}: {}", a.name, what)));
         }
         for (p, prov) in self.providers.iter().enumerate() {
@@ -4183,7 +4197,8 @@ impl App {
                 return self.files_check();
             }
             if self.in_list && self.input.is_empty() && !self.at_rest() {
-                return self.refuse("nothing to select here"); // a lit row: Space is no letter of a search not begun (#196)
+                return self.refuse(&spark_theme::lang::tr("nothing to select here"));
+                // a lit row: Space is no letter of a search not begun (#196)
             }
         }
         self.text_key(c);
@@ -4207,10 +4222,10 @@ impl App {
                 return self.files_check();
             }
             if !self.space_selects() {
-                return self.refuse("nothing to select here: Esc goes back to the list");
+                return self.refuse(&spark_theme::lang::tr("nothing to select here: Esc goes back to the list"));
             }
         } else if !self.space_selects() {
-            return self.refuse("nothing to select here");
+            return self.refuse(&spark_theme::lang::tr("nothing to select here"));
         }
         self.typed(' ');
     }
@@ -4292,15 +4307,15 @@ impl App {
     pub(crate) fn key_held(&mut self) -> bool {
         let why = match self.mode {
             Mode::Normal if (self.view == View::Apps && self.apps.form()) || (self.files_page_open() && self.files.form()) => {
-                "finish this first: Enter saves, Esc cancels"
+                spark_theme::lang::tr("finish this first: Enter saves, Esc cancels")
             }
-            Mode::Normal if self.picking.is_some() || self.attaching.is_some() => "finish this first: Enter picks, Esc cancels",
+            Mode::Normal if self.picking.is_some() || self.attaching.is_some() => spark_theme::lang::tr("finish this first: Enter picks, Esc cancels"),
             Mode::Normal => return false,
-            Mode::Confirm(_) => "the question takes Enter on a row",
-            Mode::Listening => "listening: Esc cancels",
-            _ => "finish this first: Enter or Esc",
+            Mode::Confirm(_) => spark_theme::lang::tr("the question takes Enter on a row"),
+            Mode::Listening => spark_theme::lang::tr("listening: Esc cancels"),
+            _ => spark_theme::lang::tr("finish this first: Enter or Esc"),
         };
-        self.refuse(why);
+        self.refuse(&why);
         true
     }
 
@@ -4324,7 +4339,7 @@ impl App {
                     self.light(k);
                     self.enter()
                 }
-                None => self.refuse("nothing to rename here"),
+                None => self.refuse(&spark_theme::lang::tr("nothing to rename here")),
             };
         }
         let lit = self.lit_row().filter(|_| self.in_list);
@@ -4355,7 +4370,7 @@ impl App {
         }
         if self.view == View::Apps {
             if !self.apps_details() {
-                self.refuse("no details here");
+                self.refuse(&spark_theme::lang::tr("no details here"));
             }
             return;
         }
@@ -4369,13 +4384,13 @@ impl App {
         });
         if let Some(id) = found {
             if self.apps.pending.as_ref().is_some_and(|(_, op)| op != "details") {
-                return self.refuse("the apps are busy: a moment");
+                return self.refuse(&spark_theme::lang::tr("the apps are busy: a moment"));
             }
             self.go(View::Apps);
             return self.apps_activate(crate::apps::Action::Details(id));
         }
         if !self.open_steps() {
-            self.refuse("no actions here");
+            self.refuse(&spark_theme::lang::tr("no actions here"));
         }
     }
 
@@ -4425,7 +4440,7 @@ impl App {
         }
         // the question takes no words: its rows answer it
         if matches!(self.mode, Mode::Confirm(_)) {
-            self.refuse("the question takes Enter on a row");
+            self.refuse(&spark_theme::lang::tr("the question takes Enter on a row"));
             return;
         }
         // typing is the prompt's: a control's focus (Tab) lets go, so Enter goes with the words, not the control
@@ -4533,7 +4548,7 @@ impl App {
         // a hidden answer (a password, a code) is typed by hand: no paste lands in it, from the clipboard or the
         // pointer's selection (A2)
         if matches!(self.mode, Mode::Ask { masked: true, .. } | Mode::Pair { .. }) {
-            self.refuse("a password is typed, not pasted");
+            self.refuse(&spark_theme::lang::tr("a password is typed, not pasted"));
             return;
         }
         let plain = self.plain_text_input();
@@ -5048,10 +5063,10 @@ impl App {
     /// the row's tool at its own provider, and the view the row is on comes back.
     fn start_pick(&mut self, p: usize, pk: &crate::model::Pick) {
         let Some(f) = self.files() else {
-            return self.refuse("no files to pick from");
+            return self.refuse(&spark_theme::lang::tr("no files to pick from"));
         };
         let Some(root) = self.providers[f].rows.rows.iter().find_map(|r| r.children.clone()) else {
-            return self.refuse("no folder to pick from");
+            return self.refuse(&spark_theme::lang::tr("no folder to pick from"));
         };
         self.picking = Some(Picking {
             back: self.view.clone(),
@@ -5371,7 +5386,7 @@ impl App {
                 if !self.contract_current(&step) {
                     self.unstash();
                     self.stop_queue();
-                    return self.refuse("the operation changed; select it again before entering credentials");
+                    return self.refuse(&spark_theme::lang::tr("the operation changed; select it again before entering credentials"));
                 }
                 // a color picked: the one in the prompt, as the provider takes it, typed, pasted or made by the
                 // strips; words that are no color (a color's name) go as typed, and the provider says what it makes
@@ -5430,7 +5445,7 @@ impl App {
                 self.cursor = 0;
                 let answer = match kind.as_str() {
                     "confirm" | "display" => match typed.trim() {
-                        "yes" => Some(Value::Bool(true)),
+                        "yes" | "si" | "s\u{ed}" => Some(Value::Bool(true)),
                         "no" => Some(Value::Bool(false)),
                         _ => None,
                     },
@@ -5444,10 +5459,10 @@ impl App {
                     }
                     self.unstash();
                 } else {
-                    self.refuse(if kind == "confirm" || kind == "display" {
-                        "type yes or no"
+                    self.refuse(&if kind == "confirm" || kind == "display" {
+                        spark_theme::lang::tr("type yes or no")
                     } else {
-                        "enter the device code in the requested form"
+                        spark_theme::lang::tr("enter the device code in the requested form")
                     });
                     self.mode = Mode::Pair { prov, id, message, kind };
                 }
@@ -5514,7 +5529,7 @@ impl App {
         }
         // a page of files is a menu: words that name no row of it ask nothing, and the status row says so
         if self.files_page_open() && !self.in_list && !self.input.trim().is_empty() {
-            return self.refuse("no action by these words: Esc clears them");
+            return self.refuse(&spark_theme::lang::tr("no action by these words: Esc clears them"));
         }
         // the commands spark planned, as they stand in the box: Enter runs them, in order (#53)
         if self.staged_now() && !self.in_list {
@@ -5528,7 +5543,7 @@ impl App {
         if !self.in_list && (self.attaching.is_some() || self.picking.is_some()) {
             // picking a file or a folder, the words typed find one: Enter picks the best, it never leaves the pick
             if self.input.trim().is_empty() || self.picks().is_empty() {
-                return self.refuse("nothing is lit: an arrow or a click lights a row");
+                return self.refuse(&spark_theme::lang::tr("nothing is lit: an arrow or a click lights a row"));
             }
             self.in_list = true;
             self.sel = self.best().unwrap_or(0);
@@ -5542,11 +5557,11 @@ impl App {
                 // does it with no row lit, on the row the picture is of. The keys' line said apply and Enter
                 // answered that nothing was lit (v0.172)
                 let Some(id) = crate::appearance::candidate(self).map(|(_, r)| r.id.clone()) else {
-                    return self.refuse("nothing is lit: an arrow or a click lights a row");
+                    return self.refuse(&spark_theme::lang::tr("nothing is lit: an arrow or a click lights a row"));
                 };
                 self.light_row(&id);
                 if !self.in_list {
-                    return self.refuse("nothing is lit: an arrow or a click lights a row");
+                    return self.refuse(&spark_theme::lang::tr("nothing is lit: an arrow or a click lights a row"));
                 }
             } else {
                 self.set_input(String::new());
@@ -5698,7 +5713,7 @@ impl App {
                 // browsing changed nothing; this is the review: what changes, and for whom
                 let who = match &self.server {
                     Some(s) => format!("everyone who uses {}", s),
-                    None => "every client of this computer's spark".to_string(),
+                    None => spark_theme::lang::tr("every client of this computer's spark").to_string(),
                 };
                 self.reply(
                     Mark::Note,
@@ -5905,10 +5920,10 @@ impl App {
             0 if self.cfg.plus => {
                 self.reply = None; // a new action: what the status row said about the last one is gone
                 let Some(f) = self.files() else {
-                    return self.refuse("nothing to attach from: the files section is not here");
+                    return self.refuse(&spark_theme::lang::tr("nothing to attach from: the files section is not here"));
                 };
                 let Some(root) = self.providers[f].rows.rows.iter().find_map(|r| r.children.clone()) else {
-                    return self.refuse("no folder to attach from");
+                    return self.refuse(&spark_theme::lang::tr("no folder to attach from"));
                 };
                 self.attaching = Some((self.view.clone(), self.came_from.len()));
                 self.open_children(f, &root);
@@ -5930,10 +5945,10 @@ impl App {
                 }
             }
             // a control that cannot act says why, on the status row: Enter or a click is never silent (v0.124.4)
-            3 if self.cfg.talk => self.refuse(if self.voice_on {
-                "voice input is off: the voice input page turns it on"
+            3 if self.cfg.talk => self.refuse(&if self.voice_on {
+                spark_theme::lang::tr("voice input is off: the voice input page turns it on")
             } else {
-                "spark's voice is off: spark voice clear turns it on"
+                spark_theme::lang::tr("spark's voice is off: spark voice clear turns it on")
             }),
             _ => {}
         }
@@ -6028,7 +6043,7 @@ impl App {
     fn request(&mut self, words: &str) {
         if self.running.is_some() {
             self.set_input(words.into());
-            return self.reply(Mark::Note, "wait for the current action's result");
+            return self.reply(Mark::Note, &spark_theme::lang::tr("wait for the current action's result"));
         }
         let visible = self.shown();
         let first = words.split_whitespace().next().unwrap_or("");
@@ -6039,16 +6054,19 @@ impl App {
         });
         if loading {
             self.set_input(words.into());
-            return self.reply(Mark::Note, "the controls are still loading; press Enter when they appear");
+            return self.reply(
+                Mark::Note,
+                &spark_theme::lang::tr("the controls are still loading; press Enter when they appear"),
+            );
         }
         self.remember_prompt(words);
         // undo of a batch of files: every step back, as one (the dialog design notes)
-        if words.trim().eq_ignore_ascii_case("undo") && self.files_undo_batch() {
+        if said_undo(words.trim()) && self.files_undo_batch() {
             self.set_input(String::new());
             return;
         }
         // undo with no provider step at hand: the last change of Apps, whose receipt Esc may have cleared
-        if words.trim().eq_ignore_ascii_case("undo") && self.undo.is_none() && self.apps.undo.is_some() {
+        if said_undo(words.trim()) && self.undo.is_none() && self.apps.undo.is_some() {
             self.set_input(String::new());
             return self.apps_undo();
         }
@@ -6082,39 +6100,42 @@ impl App {
             return self.ask();
         }
         if self.cfg.model && !self.model_on {
-            return self.reply(Mark::Note, "no row by these words, and the model is off: the model control turns it on");
+            return self.reply(
+                Mark::Note,
+                &spark_theme::lang::tr("no row by these words, and the model is off: the model control turns it on"),
+            );
         }
-        self.reply(Mark::Note, "no row by these words, and no model to ask");
+        self.reply(Mark::Note, &spark_theme::lang::tr("no row by these words, and no model to ask"));
     }
 
     /// Explicit model request. Forms, confirmation text and previews grant no context authority.
     pub fn ask(&mut self) {
         if self.view == View::Apps && self.apps.form() {
-            return self.refuse("finish the category edit first: Enter saves it, Esc cancels");
+            return self.refuse(&spark_theme::lang::tr("finish the category edit first: Enter saves it, Esc cancels"));
         }
         if self.mode != Mode::Normal {
             return;
         }
         if self.staged_now() {
             // the box holds the commands spark planned: Enter runs them, Esc drops them; asking waits for that
-            return self.reply(Mark::Note, "Enter runs the planned commands, Esc drops them");
+            return self.reply(Mark::Note, &spark_theme::lang::tr("Enter runs the planned commands, Esc drops them"));
         }
         if !self.request_prompt() {
             self.conversation();
-            return self.reply(Mark::Note, "write a request here: the words typed in the list stay");
+            return self.reply(Mark::Note, &spark_theme::lang::tr("write a request here: the words typed in the list stay"));
         }
         if self.pending.is_some() || self.running.is_some() || self.wait.is_some() {
-            return self.reply(Mark::Note, "wait for the current request");
+            return self.reply(Mark::Note, &spark_theme::lang::tr("wait for the current request"));
         }
         let words = self.input.trim().to_string();
         if words.is_empty() {
             return;
         }
         if self.model_name.is_none() {
-            return self.refuse("no model is available: the draft stays, and the rows still work");
+            return self.refuse(&spark_theme::lang::tr("no model is available: the draft stays, and the rows still work"));
         }
         if !self.model_on {
-            return self.refuse("the model is off: the model control turns it on");
+            return self.refuse(&spark_theme::lang::tr("the model is off: the model control turns it on"));
         }
         self.reply = None;
         self.remember_prompt(&words);
@@ -6160,7 +6181,7 @@ impl App {
         if words.is_empty() {
             return None;
         }
-        if words.len() == 1 && words[0].eq_ignore_ascii_case("undo") {
+        if words.len() == 1 && said_undo(words[0]) {
             return self.undo.clone();
         }
         let capital = |w: &str| !w.is_empty() && w.bytes().all(|c| c.is_ascii_uppercase());
@@ -6225,11 +6246,11 @@ impl App {
         if ai_access() == "off" {
             // the AI turned off on this account since the dialog opened: no model is asked anything
             self.set_input(words.to_string());
-            return self.refuse("the AI is off on this account (settings, accounts)");
+            return self.refuse(&spark_theme::lang::tr("the AI is off on this account (settings, accounts)"));
         }
         if self.cfg.spark.is_empty() && self.cfg.spark_shell.is_empty() {
             self.set_input(words.to_string());
-            return self.refuse("no spark to read the words");
+            return self.refuse(&spark_theme::lang::tr("no spark to read the words"));
         }
         self.want_cancel();
         self.wait = Some(Work::Think);
@@ -6263,7 +6284,10 @@ impl App {
             Ok(t) => t,
             Err(e) => {
                 self.give_back();
-                return self.refuse(&plain_words(e.lines().find(|l| !l.trim().is_empty()), "spark did not answer"));
+                return self.refuse(&plain_words(
+                    e.lines().find(|l| !l.trim().is_empty()),
+                    &spark_theme::lang::tr("spark did not answer"),
+                ));
             }
         };
         // each line scrubbed, the paragraphs kept; a mark spark puts before an answer goes
@@ -6271,7 +6295,7 @@ impl App {
         let answer = answer.trim().trim_start_matches("* ").trim().to_string();
         if answer.is_empty() {
             self.give_back();
-            return self.refuse("spark answered nothing");
+            return self.refuse(&spark_theme::lang::tr("spark answered nothing"));
         }
         self.pending = None;
         self.reply(Mark::Answer, &answer);
@@ -6360,13 +6384,18 @@ impl App {
             Err(e) if serde_json::from_str::<Value>(&e).is_ok() => e,
             Err(e) => {
                 self.give_back();
-                return self.refuse(&plain_words(e.lines().find(|l| !l.trim().is_empty()), "spark did not answer"));
+                return self.refuse(&plain_words(
+                    e.lines().find(|l| !l.trim().is_empty()),
+                    &spark_theme::lang::tr("spark did not answer"),
+                ));
             }
         };
         let mut v: Value = serde_json::from_str(&text).unwrap_or(Value::Null);
         if self.proposed_credentials(&v) {
             self.give_back();
-            return self.refuse("credentials must be entered by the person in secure input; nothing is staged");
+            return self.refuse(&spark_theme::lang::tr(
+                "credentials must be entered by the person in secure input; nothing is staged",
+            ));
         }
         let steps = v.get("steps").and_then(Value::as_array).cloned().unwrap_or_default();
         // A clarification or refusal is a complete reply, not a failed slot
@@ -6797,7 +6826,9 @@ impl App {
                     && (Self::target_key(&call.name) != "rule" || offered.arguments.get("rule").and_then(Value::as_str) == Some(target))
             });
             if !current || (!explicit.is_empty() && !explicit.contains(&policy)) {
-                return Some("the selected firewall policy or rule is no longer current; refresh and select it again".into());
+                return Some(spark_theme::lang::tr(
+                    "the selected firewall policy or rule is no longer current; refresh and select it again",
+                ));
             }
         }
         if Self::names_in(rows, &call.name, Self::target_key(&call.name)).iter().any(|n| n == target)
@@ -6880,13 +6911,15 @@ impl App {
         let words = self.pending.as_ref().map(|(w, _)| w.clone()).unwrap_or_default();
         let Ok(v) = serde_json::from_str::<Value>(text) else {
             self.give_back();
-            return self.refuse("spark answered with nothing to run");
+            return self.refuse(&spark_theme::lang::tr("spark answered with nothing to run"));
         };
         // Refuse before rendering any supplied summary, line or refusal: a
         // response carrying credentials cannot become conversation history.
         if self.proposed_credentials(&v) {
             self.give_back();
-            return self.refuse("credentials must be entered by the person in secure input; nothing is staged");
+            return self.refuse(&spark_theme::lang::tr(
+                "credentials must be entered by the person in secure input; nothing is staged",
+            ));
         }
         let answer = v.get("answer").and_then(Value::as_str).unwrap_or("").trim().to_string();
         let mut no: Vec<String> = v
@@ -6901,7 +6934,7 @@ impl App {
             .unwrap_or_default();
         let Some(proposed) = v.get("steps").and_then(Value::as_array) else {
             self.give_back();
-            return self.refuse("spark answered with no valid plan");
+            return self.refuse(&spark_theme::lang::tr("spark answered with no valid plan"));
         };
         if !answer.is_empty() && !proposed.is_empty() {
             no.push("spark answered while also proposing actions; nothing is staged".into());
@@ -6918,7 +6951,10 @@ impl App {
             // two steps are the dialog's own: undo is the undo at hand, about opens its about
             if name == "undo_all" {
                 match self.undo.clone() {
-                    Some(u) => steps.push(Step { line: "undo".into(), ..u }),
+                    Some(u) => steps.push(Step {
+                        line: spark_theme::lang::tr("undo"),
+                        ..u
+                    }),
                     None => no.push("nothing to undo".into()),
                 }
                 continue;
@@ -7027,7 +7063,7 @@ impl App {
         if steps.is_empty() {
             if answer.is_empty() {
                 if no.is_empty() {
-                    self.refuse("spark found nothing to do for that");
+                    self.refuse(&spark_theme::lang::tr("spark found nothing to do for that"));
                 }
                 return self.give_back(); // the words come back to be said again
             }
@@ -7165,7 +7201,7 @@ impl App {
     /// drawn for it: a refusal lands in the reply row, a typed step's receipt too (#196).
     pub fn run(&mut self, step: Step) {
         if self.running.is_some() {
-            return self.reply(Mark::Note, "wait for the current action's result");
+            return self.reply(Mark::Note, &spark_theme::lang::tr("wait for the current action's result"));
         }
         self.reply = None;
         if step.who != Who::Model {
@@ -7175,7 +7211,7 @@ impl App {
         // a new thing made from the words typed over its place (v0.169): they are what its step would ask for
         let mut step = step;
         if !self.contract_current(&step) {
-            return self.step_refused_early(&step, "the operation changed; select it again");
+            return self.step_refused_early(&step, &spark_theme::lang::tr("the operation changed; select it again"));
         }
         if step.contract.is_none() {
             step.contract = self.tool_of(&step).cloned();
@@ -7217,7 +7253,7 @@ impl App {
             // a folder picked in the files for the step's argument (a move's to): the list stays where it
             // is with a row that lands the step here, and only folders open; Esc cancels (#112)
             let Some(f) = self.files() else {
-                return self.refuse("no files to pick a folder from");
+                return self.refuse(&spark_theme::lang::tr("no files to pick a folder from"));
             };
             let name = step
                 .call
@@ -7230,7 +7266,7 @@ impl App {
             let what = format!("{} {} here", verb_of(&step.call.name).to_lowercase(), name);
             if !matches!(&self.view, View::Folder(p, _) if *p == f) {
                 let Some(root) = self.files_root(f) else {
-                    return self.refuse("no folder to pick from");
+                    return self.refuse(&spark_theme::lang::tr("no folder to pick from"));
                 };
                 self.go(View::Folder(f, root.clone()));
             } else {
@@ -7259,7 +7295,7 @@ impl App {
             self.undo = None; // the undo at hand is taken, wherever it came from (its row, "undo", spark)
         }
         let Some(tool) = self.tool_of(&step).cloned() else {
-            return self.step_refused_early(&step, "this is not offered here now");
+            return self.step_refused_early(&step, &spark_theme::lang::tr("this is not offered here now"));
         };
         if let Err(e) = self.checked(&step) {
             return self.step_refused_early(&step, &e);
@@ -7284,26 +7320,26 @@ impl App {
     /// undo planned names only what the rows list now.
     fn checked(&self, step: &Step) -> Result<(), String> {
         if self.providers.get(step.prov).is_none_or(|p| !p.tools.iter().any(|t| t.name == step.call.name)) {
-            return Err("this is not offered here now".into());
+            return Err(spark_theme::lang::tr("this is not offered here now"));
         }
         if !self.contract_current(step) {
-            return Err("the operation changed; select it again".into());
+            return Err(spark_theme::lang::tr("the operation changed; select it again"));
         }
         if step.who == Who::Model && self.target.is_some() && self.target_row().is_none() {
-            return Err("the selected item is no longer available; select it again".into());
+            return Err(spark_theme::lang::tr("the selected item is no longer available; select it again"));
         }
         let Some(tool) = self.tool_of(step) else {
-            return Err("this is not offered here now".into());
+            return Err(spark_theme::lang::tr("this is not offered here now"));
         };
         if step.who == Who::Model && tool.person {
-            return Err("that runs from its row, never from a plan".into());
+            return Err(spark_theme::lang::tr("that runs from its row, never from a plan"));
         }
         // the account's AI setting (accounts, A2), as its config says it now: off, the model's steps run nothing; read,
         // only the ones that read
         if step.who == Who::Model {
             match ai_access() {
-                "off" => return Err("the AI is off on this account".into()),
-                "read" if !tool.read_only => return Err("the AI only reads on this account".into()),
+                "off" => return Err(spark_theme::lang::tr("the AI is off on this account")),
+                "read" if !tool.read_only => return Err(spark_theme::lang::tr("the AI only reads on this account")),
                 _ => {}
             }
             if Self::native_target(&step.call.name) {
@@ -7316,7 +7352,7 @@ impl App {
             let prop = tool.schema.get("properties").and_then(|p| p.get(key)).unwrap_or(&Value::Null);
             v.as_str().is_some_and(|text| !gate::text_controls_ok(prop, text))
         }) {
-            return Err("an argument holds a control character".into());
+            return Err(spark_theme::lang::tr("an argument holds a control character"));
         }
         match step.who {
             Who::Model => gate::step(&self.providers[step.prov].tools, self.rows_for_gate(step.prov), &step.call)?,
@@ -7382,7 +7418,7 @@ impl App {
 
     fn call(&mut self, step: Step) {
         if self.running.is_some() {
-            return self.reply(Mark::Note, "wait for the current action's result");
+            return self.reply(Mark::Note, &spark_theme::lang::tr("wait for the current action's result"));
         }
         // a step that puts a window in front: the dialog steps aside at once, and closes when it is done (#196)
         let opens = self.tool_of(&step).is_some_and(|t| t.opens);
@@ -7403,7 +7439,7 @@ impl App {
                 self.running = Some((idx, id, step));
                 self.hidden = opens;
             }
-            None => self.step_refused_early(&step, "not done: the part of the desktop that does it stopped"),
+            None => self.step_refused_early(&step, &spark_theme::lang::tr("not done: the part of the desktop that does it stopped")),
         }
     }
 
@@ -7429,11 +7465,11 @@ impl App {
         let Some((_, _, step)) = self.running.take() else { return };
         let task_result = result
             .clone()
-            .unwrap_or_else(|| json!({"isError": true, "message": error.clone().unwrap_or_else(|| "no result".into())}));
+            .unwrap_or_else(|| json!({"isError": true, "message": error.clone().unwrap_or_else(|| spark_theme::lang::tr("no result"))}));
         let mut output_error = if error.is_some() {
-            Some("the provider could not report the result; the action may have happened".to_string())
+            Some(spark_theme::lang::tr("the provider could not report the result; the action may have happened").to_string())
         } else if !result.as_ref().is_some_and(mcp::tool_result_ok) {
-            Some("the provider returned an invalid tool result; the action may have happened".to_string())
+            Some(spark_theme::lang::tr("the provider returned an invalid tool result; the action may have happened").to_string())
         } else {
             None
         };
@@ -7491,7 +7527,7 @@ impl App {
                 self.opened = false;
                 self.hidden = false;
                 outcome = Err(if text.is_empty() || !privacy.text_safe(text) {
-                    "the action did not complete".to_string()
+                    spark_theme::lang::tr("the action did not complete").to_string()
                 } else {
                     text.to_string()
                 });
@@ -7515,7 +7551,7 @@ impl App {
                             }
                         }
                     } else {
-                        self.refuse("that file is not under your home: not attached");
+                        self.refuse(&spark_theme::lang::tr("that file is not under your home: not attached"));
                     }
                 }
                 // a list of the provider's own to open (a search's rows): opened as a row's children are
@@ -7553,7 +7589,7 @@ impl App {
                     if privacy.text_safe(&receipt) {
                         self.reply(Mark::Done, &receipt);
                     } else {
-                        self.reply(Mark::Done, "the action completed; private details withheld");
+                        self.reply(Mark::Done, &spark_theme::lang::tr("the action completed; private details withheld"));
                     }
                 }
                 self.undo = None;
@@ -7733,10 +7769,10 @@ impl App {
         });
         match (&self.apps.page, next) {
             (Page::List, Some(other)) => self.apps_activate(Action::PlaceCategory(name, other.clone())),
-            (Page::List, None) => self.refuse(if side == Side::Above {
-                "that category is first already"
+            (Page::List, None) => self.refuse(&if side == Side::Above {
+                spark_theme::lang::tr("that category is first already")
             } else {
-                "that category is last already"
+                spark_theme::lang::tr("that category is last already")
             }),
             _ => self.apps_activate(Action::MoveCategory(name, side == Side::Above)),
         }
@@ -7893,7 +7929,7 @@ impl App {
     pub fn helper(&mut self, h: Helper, out: Result<String, String>) {
         if let Helper::Apps(serial) = h {
             let value = out
-                .and_then(|text| serde_json::from_str::<Value>(&text).map_err(|_| "Invalid native Apps response".into()))
+                .and_then(|text| serde_json::from_str::<Value>(&text).map_err(|_| spark_theme::lang::tr("Invalid native Apps response")))
                 .unwrap_or_else(|error| json!({"error":error}));
             let launching = self.apps.pending.as_ref().is_some_and(|(s, op)| *s == serial && op == "launch");
             let opened = launching && value["confirmed"].as_bool() == Some(true);
@@ -7933,7 +7969,7 @@ impl App {
                         Ok(_) => self.plan(&e),
                         Err(_) => {
                             self.give_back();
-                            self.refuse(&plain_words(e.lines().next(), "spark did not answer"))
+                            self.refuse(&plain_words(e.lines().next(), &spark_theme::lang::tr("spark did not answer")))
                         }
                     }
                 }
@@ -7964,13 +8000,13 @@ impl App {
                 self.wait = None;
                 match out {
                     Ok(_) => {
-                        self.reply(Mark::Done, "model changed");
+                        self.reply(Mark::Done, &spark_theme::lang::tr("model changed"));
                         self.jobs.push(Job::Run(
                             Helper::Models,
                             vec![self.cfg.spark.clone(), "model".into(), "list".into(), "--porcelain".into()],
                         ));
                     }
-                    Err(e) => self.refuse(&plain_words(e.lines().last(), "the model stays")),
+                    Err(e) => self.refuse(&plain_words(e.lines().last(), &spark_theme::lang::tr("the model stays"))),
                 }
             }
             Helper::Listen => {
@@ -7994,7 +8030,7 @@ impl App {
                     }
                     Ok(_) => {}
                     Err(_) if cancelled => {}
-                    Err(e) => self.refuse(&plain_words(e.lines().next(), "nothing heard")),
+                    Err(e) => self.refuse(&plain_words(e.lines().next(), &spark_theme::lang::tr("nothing heard"))),
                 }
             }
             Helper::Voice => {
@@ -8012,7 +8048,7 @@ impl App {
                     let first = e.lines().map(str::trim).find(|l| !l.is_empty()).unwrap_or("");
                     let said = first.strip_prefix("spark-shell ").and_then(|l| l.split_once(": ")).map_or(first, |(_, r)| r);
                     if said.is_empty() || said.contains("(os error") {
-                        self.refuse("the window stays: spark-shell did not run");
+                        self.refuse(&spark_theme::lang::tr("the window stays: spark-shell did not run"));
                     } else {
                         self.refuse(&scrub(said));
                     }
@@ -8098,17 +8134,17 @@ impl App {
                     Page::Category(c) => c.to_lowercase(),
                     Page::Mappings => "mappings".into(),
                     Page::Mapping(s) => s.clone(), // the desktop's own word, as it is spelled
-                    Page::Form(Form::AddCategory) => "new category".into(),
-                    Page::Form(Form::RenameCategory(_)) => "rename category".into(),
-                    Page::Form(Form::AddMapping) => "add mapping".into(),
+                    Page::Form(Form::AddCategory) => spark_theme::lang::tr("new category"),
+                    Page::Form(Form::RenameCategory(_)) => spark_theme::lang::tr("rename category"),
+                    Page::Form(Form::AddMapping) => spark_theme::lang::tr("add mapping"),
                 }
             }
             View::Dest(d) if *d == WORKSPACE_DEST => {
                 // a form says what it is for, a heading shown alone says which, else what the place holds now
                 if let Mode::Ask { step, .. } = &self.mode {
                     match step.call.name.as_str() {
-                        "layout_save" => return "save layout".into(),
-                        "layout_rename" => return "rename layout".into(),
+                        "layout_save" => return spark_theme::lang::tr("save layout"),
+                        "layout_rename" => return spark_theme::lang::tr("rename layout"),
                         _ => {}
                     }
                 }
@@ -8266,11 +8302,11 @@ impl App {
             }
             Mode::Pair { message, kind, .. } => {
                 let suffix = if kind == "display" {
-                    "waiting for the device"
+                    spark_theme::lang::tr("waiting for the device")
                 } else if kind == "confirm" {
-                    "type yes or no"
+                    spark_theme::lang::tr("type yes or no")
                 } else {
-                    "code hidden"
+                    spark_theme::lang::tr("code hidden")
                 };
                 let mut v = vec![(format!("{} ({})", message, suffix), false)];
                 v.extend(esc("Cancel"));
@@ -8287,7 +8323,7 @@ impl App {
                 return v;
             }
             Mode::Listening => {
-                let mut v = vec![("Listening, a pause ends it".to_string(), false)];
+                let mut v = vec![(spark_theme::lang::tr("Listening, a pause ends it").to_string(), false)];
                 v.extend(esc("Cancel"));
                 return v;
             }
@@ -8877,7 +8913,7 @@ impl App {
             typed: false,
         };
         if self.tool_of(&step).is_none() {
-            return self.refuse("this is not offered here now");
+            return self.refuse(&spark_theme::lang::tr("this is not offered here now"));
         }
         if let Err(e) = self.checked(&step) {
             return self.refuse(&e);
@@ -8912,7 +8948,7 @@ impl App {
             Some(n) => self.setting = Some((n, p, id.to_string(), call)),
             None => {
                 self.held.retain(|(hp, hid, _, _)| !(*hp == p && hid == id));
-                self.refuse("not changed: the part of the desktop that does it stopped");
+                self.refuse(&spark_theme::lang::tr("not changed: the part of the desktop that does it stopped"));
             }
         }
     }
@@ -9447,7 +9483,8 @@ impl App {
             typed: false,
         };
         if self.tool_of(&step).is_none_or(|t| self.risky(t)) {
-            return self.refuse("this is not offered here now"); // a preview's key runs no tool that needs its question
+            return self.refuse(&spark_theme::lang::tr("this is not offered here now"));
+            // a preview's key runs no tool that needs its question
         }
         if let Err(e) = self.checked(&step) {
             return self.refuse(&e);
@@ -9547,7 +9584,7 @@ impl App {
     /// was; a refusal says why the window stays.
     pub fn minimize(&mut self) {
         if self.cfg.spark_shell.is_empty() {
-            return self.refuse("minimize needs spark-shell, and this dialog was started without it");
+            return self.refuse(&spark_theme::lang::tr("minimize needs spark-shell, and this dialog was started without it"));
         }
         self.jobs.push(Job::Run(
             Helper::Minimize,

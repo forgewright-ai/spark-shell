@@ -1308,7 +1308,7 @@ fn status(app: &App, pen: &mut Pen, g: &Geo, k: Kind) {
     let base = g.foot - m.px(10.0);
     let mut right = g.w - g.inset;
     if msg.undo {
-        let w = pen.text_end(right, base, "undo", Size::Small, t.accent, false);
+        let w = pen.text_end(right, base, &spark_theme::lang::tr("undo"), Size::Small, t.accent, false);
         pen.hit(right - w - m.px(6.0), g.foot - m.px(STATUS), w + m.px(12.0), m.px(STATUS), Target::Undo);
         right -= w + m.px(16.0);
     }
@@ -1660,7 +1660,7 @@ fn of_row(r: &crate::model::Row) -> K {
         name: if r.id.starts_with("files:") {
             cut_middle(&r.text, 28)
         } else if r.id.starts_with("theme:apply:") && r.sign == "check" {
-            "in use".into()
+            spark_theme::lang::tr("in use")
         } else {
             r.text.clone()
         },
@@ -2040,7 +2040,7 @@ fn about_app(app: &App, pen: &Pen, id: &str, rows: Vec<Row>, room: f64, wide: bo
         .map_or(usize::from(titled), |k| k + 1);
     let body: Vec<Row> = rows.into_iter().skip(skip).collect();
     let what = if a.description.is_empty() {
-        "no description in its desktop entry".to_string()
+        spark_theme::lang::tr("no description in its desktop entry").to_string()
     } else {
         a.description.trim_end_matches('.').to_lowercase()
     };
@@ -3394,7 +3394,7 @@ fn picker(app: &App, pen: &mut Pen, whole: Area, p: &crate::picker::Picker) {
             Strip::Hue => "hue",
             Strip::Shade => "shade",
             Strip::Strength => "strength",
-            Strip::Theirs => "this theme",
+            Strip::Theirs => &spark_theme::lang::tr("this theme"),
         };
         let (swatches, at, on) = (p.swatches(strip), p.at(strip), p.strip == strip);
         let mid = (top + one / 2.0).floor();
@@ -3435,7 +3435,7 @@ fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
         pick: None,
         k: K::Head(s.into(), None),
     };
-    let mut columns = [vec![head("base colors")], vec![head("accents")]];
+    let mut columns = [vec![head(&spark_theme::lang::tr("base colors"))], vec![head("accents")]];
     let mut export = Vec::new();
     // the theme's other variant: beside another theme's colors, in the second column (v0.172)
     let mut beside = Vec::new();
@@ -3495,7 +3495,7 @@ fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
     {
         let x = whole.left + m.px(8.0);
         let y = controls.top + m.px(21.0);
-        let label = pen.text(x, y, "palette reference", Size::Small, pen.t.muted, false);
+        let label = pen.text(x, y, &spark_theme::lang::tr("palette reference"), Size::Small, pen.t.muted, false);
         let start = x + label + m.cw;
         let value = pen.fit(reference, Size::Small, whole.right - start);
         pen.text(start, y, &value, Size::Small, pen.t.ink, true);
@@ -3918,7 +3918,7 @@ fn about_file(app: &App, pen: &Pen, a: &files::Actions, body: Vec<Row>, room: f6
                 Some(pg) => K::Shown {
                     picture: None,
                     lines: vec![],
-                    say: pg.say.clone().unwrap_or_else(|| "nothing to show".to_string()),
+                    say: pg.say.clone().unwrap_or_else(|| spark_theme::lang::tr("nothing to show").to_string()),
                     large: false,
                 },
                 None => none(),
@@ -4142,7 +4142,11 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
             .filter(|_| about.checked.is_empty());
         if own.is_some() {
             if let Some(Row { k: K::Name { what, .. }, .. }) = rows.first_mut() {
-                *what = if about.title == "~" { "your home folder" } else { "folder" }.to_string();
+                *what = if about.title == "~" {
+                    spark_theme::lang::tr("your home folder")
+                } else {
+                    spark_theme::lang::tr("folder")
+                };
             }
         }
         let over = Area {

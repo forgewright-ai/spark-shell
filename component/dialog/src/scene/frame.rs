@@ -481,7 +481,15 @@ pub(super) fn row_acts(app: &App, r: &model::Row) -> Vec<Act> {
     if let Some(t) = &r.tool {
         out.push(Act::key(&app.step_words(t), &enter, Target::Key(HintKey::Enter)));
     } else if let Some(sw) = &r.switch {
-        out.push(Act::key(if sw.on { "turn off" } else { "turn on" }, &enter, Target::Key(HintKey::Enter)));
+        out.push(Act::key(
+            &if sw.on {
+                spark_theme::lang::tr("turn off")
+            } else {
+                spark_theme::lang::tr("turn on")
+            },
+            &enter,
+            Target::Key(HintKey::Enter),
+        ));
     } else if r.pick.is_some() {
         out.push(Act::key("choose", &enter, Target::Key(HintKey::Enter))); // as the key bar says it
     } else if r.children.is_some() {
@@ -727,16 +735,23 @@ fn power(app: &App, pen: &Pen, p: usize, r: &model::Row, room: f64) -> Look {
         (
             "windows".to_string(),
             match (windows.len(), keeps) {
-                (0, _) => "none open".to_string(),
+                (0, _) => spark_theme::lang::tr("none open").to_string(),
                 (n, true) => format!("{n} kept"),
                 (n, false) => format!("{n} closed"),
             },
         ),
-        ("this session".to_string(), app.providers[p].title.trim().to_string()),
+        (spark_theme::lang::tr("this session").to_string(), app.providers[p].title.trim().to_string()),
     ];
     look.facts.retain(|(_, v)| !v.is_empty());
     if !windows.is_empty() && r.tool.is_some() {
-        look.body.push(head(&m, if keeps { "stays open" } else { "closes" }));
+        look.body.push(head(
+            &m,
+            &if keeps {
+                spark_theme::lang::tr("stays open")
+            } else {
+                spark_theme::lang::tr("closes")
+            },
+        ));
         for (name, title, _) in windows {
             look.body.push(named(&m, &name, &title));
         }
@@ -938,7 +953,7 @@ fn workspace(app: &App, pen: &Pen, p: usize, r: &model::Row, room: f64) -> Look 
         if !look.body.is_empty() {
             look.body.push(air(&m, 16.0));
         }
-        look.body.push(head(&m, "your screens"));
+        look.body.push(head(&m, &spark_theme::lang::tr("your screens")));
         look.body.push(Row {
             h: desk.height(&m, room - m.px(24.0)),
             pick: None,
@@ -1146,7 +1161,10 @@ pub(super) fn calendar(app: &App, pen: &Pen, f: &Frame, items: &[Item]) -> Look 
     let mut look = Look {
         name: format!("{} {}", crate::calendar::month((month - 1) as usize), year),
         what,
-        facts: vec![("this month".to_string(), count(mine.len())), ("ahead".to_string(), count(ahead))],
+        facts: vec![
+            (spark_theme::lang::tr("this month").to_string(), count(mine.len())),
+            ("ahead".to_string(), count(ahead)),
+        ],
         ..Look::default()
     };
     if let Some(zone) = app
@@ -1177,8 +1195,10 @@ pub(super) fn calendar(app: &App, pen: &Pen, f: &Frame, items: &[Item]) -> Look 
     let _ = (room, items);
     let keys = &app.cfg.keys;
     look.acts.push(Act::key("new reminder", keys.label(HintKey::New), Target::Key(HintKey::New)));
-    look.acts.push(Act::key("month before", "\u{2190}", Target::Key(HintKey::Left)));
-    look.acts.push(Act::key("month after", "\u{2192}", Target::Key(HintKey::Right)));
+    look.acts
+        .push(Act::key(&spark_theme::lang::tr("month before"), "\u{2190}", Target::Key(HintKey::Left)));
+    look.acts
+        .push(Act::key(&spark_theme::lang::tr("month after"), "\u{2192}", Target::Key(HintKey::Right)));
     if let Some((_, r)) = lit_row.filter(|_| lit_day.is_some()) {
         look.acts.push(Act::Gap);
         look.acts.extend(row_acts(app, r));
@@ -1255,7 +1275,7 @@ pub(super) fn dest(app: &App, pen: &Pen, d: usize, room: f64) -> Look {
                 vec![]
             } else {
                 vec![
-                    head(&m, "your screens"),
+                    head(&m, &spark_theme::lang::tr("your screens")),
                     Row {
                         h: desk.height(&m, room - m.px(24.0)),
                         pick: None,
