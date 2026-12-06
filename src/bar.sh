@@ -409,12 +409,12 @@ bar_here_notifications() { notify_up; }
 bar_fact_pad() {   # the windows that wait on the pad, and how many; off while the pad is hidden. While the pad is on the bar and in sight it says itself there, and spark's bar is told to keep its room (v0.166)
     _pdn=$(winpad_count); [ "${_pdn:-0}" -gt 0 ] 2>/dev/null || return 0
     if [ "$(bar_style WINPAD_PLACE bar)" = bar ] && ! winpad_hidden; then   # the place as the config has it now: a drag changes it while this loop runs
-        [ -z "${SPARK_BAR:-}" ] || bar_fact room '' '' "$_pdn" ok "$(tln "$_pdn" 'the pad on the bar, %s window' 'the pad on the bar, %s windows')"   # drawn as nothing: its grip and one cell kept before the bar's own modules; its cells say the windows, for the room what plays leaves them
+        [ -z "${SPARK_BAR:-}" ] || bar_fact room '' '' "$_pdn" ok "$(tln "$_pdn" 'the pad on the bar, %s windows' 'the pad on the bar, %s windows')"   # drawn as nothing: its grip and one cell kept before the bar's own modules; its cells say the windows, for the room what plays leaves them
         return 0
     fi
     bar_sign "$BAR_PAD" pad pad; _pdw=2; [ "${#_pdn}" -le 2 ] || _pdw=${#_pdn}
-    if winpad_hidden; then bar_fact pad "$_bg" "$_pdn" "$_pdw" off "$(tln "$_pdn" 'pad hidden, %s window' 'pad hidden, %s windows')"
-    else bar_fact pad "$_bg" "$_pdn" "$_pdw" ok "$(tln "$_pdn" 'pad, %s window' 'pad, %s windows')"; fi
+    if winpad_hidden; then bar_fact pad "$_bg" "$_pdn" "$_pdw" off "$(tln "$_pdn" 'pad hidden, %s windows' 'pad hidden, %s windows')"
+    else bar_fact pad "$_bg" "$_pdn" "$_pdw" ok "$(tln "$_pdn" 'pad, %s windows' 'pad, %s windows')"; fi
 }
 bar_fact_lan() {   # the wire: wrong when it is down
     bar_sign "$BAR_LAN" lan lan
@@ -550,7 +550,7 @@ bar_line() {   # -> a refresh's JSON array: the facts for spark's bar, the block
     # the pad
     _pdn=$(winpad_count)
     if [ "${_pdn:-0}" -gt 0 ] 2>/dev/null; then
-        _pdc=$HEX_MUTED; _pdl=$(tln "$_pdn" 'pad, %s window' 'pad, %s windows'); ! winpad_hidden || { _pdc=$HEX_ACCENT; _pdl=$(tln "$_pdn" 'pad hidden, %s window' 'pad hidden, %s windows'); }
+        _pdc=$HEX_MUTED; _pdl=$(tln "$_pdn" 'pad, %s windows' 'pad, %s windows'); ! winpad_hidden || { _pdc=$HEX_ACCENT; _pdl=$(tln "$_pdn" 'pad hidden, %s windows' 'pad hidden, %s windows'); }
         bar_kw "$k_pad"; _pdw=2; [ "${#_pdn}" -le 2 ] || _pdw=${#_pdn}
         bar_add "$(bar_block pad '' "$(bar_span "$_pdc" "$k_pad") $_pdn" "$((_kw + 1 + _pdw))" "$_pdl" '' control=toggle)"; bar_group
     fi

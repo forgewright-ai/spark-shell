@@ -313,9 +313,9 @@ config, then the first of `LC_ALL`, `LC_MESSAGES`, `LANGUAGE` and `LANG`
 that names a language it has. No system locale is needed.
 
 Every on-screen word goes through the catalog. Numbers use the language's
-decimal mark, dates and clocks use its names, and Spanish accepts the accented "si" as
-yes. Each language is one gettext file, `lang/es.po`, with English as the
-key. To add one, copy `lang/es.po`, translate it and run
+decimal comma or point, dates and clocks use its names, and Spanish accepts
+the accented "si" as yes. Each language is one gettext file, `lang/es.po`,
+with English as the key. To add one, copy `lang/es.po`, translate it and run
 `python3 -I test/lang_test.py`. `test/lang_leaks.py` lists any English left
 on a page in that language.
 
