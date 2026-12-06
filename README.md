@@ -305,6 +305,20 @@ unbound. The defaults:
 The settings live in `~/.config/spark-shell/config`. `config.example`
 lists every key with its default, and the commands write them.
 
+## Language
+
+Open **settings > language & region** to choose English, Spanish or the
+system's language. Spark-shell reads `SPARK_LANG`, then `LANG_UI` in the
+config, then the first of `LC_ALL`, `LC_MESSAGES`, `LANGUAGE` and `LANG`
+that names a language it has. No system locale is needed.
+
+Every on-screen word goes through the catalog. Numbers use the language's
+decimal comma or point, dates and clocks use its names, and Spanish accepts
+the accented "si" as yes. Each language is one gettext file, `lang/es.po`,
+with English as the key. To add one, copy `lang/es.po`, translate it and run
+`python3 -I test/lang_test.py`. `test/lang_leaks.py` lists any English left
+on a page in that language.
+
 ## Theme settings
 
 Open **settings > theme > The Gallery**. 34 bundled themes hang in the six

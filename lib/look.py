@@ -43,6 +43,9 @@ import sys
 import tarfile
 import zlib
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # a loader that runs this file by path (python3 -I) has no lib on its path
+from spark_lang import tr  # noqa: E402
+
 VERSION = "3"
 
 HUES = {"red": 0, "orange": 30, "yellow": 55, "green": 130, "teal": 175, "blue": 220, "violet": 270, "pink": 335, "grey": None}
@@ -471,7 +474,7 @@ def picture_size(path):
     if is_png(data):
         for kind, start, end in png_parts(data):
             if kind not in PNG_CHUNKS:
-                raise ValueError("a PNG with a %r chunk, which a still picture has not" % kind.decode("latin-1"))
+                raise ValueError(tr("a PNG with a %s chunk, which a still picture has not") % repr(kind.decode("latin-1")))
         if end != len(data):
             raise ValueError("a PNG with data after its end")
         return ("png",) + struct.unpack(">II", data[16:24])
@@ -479,7 +482,7 @@ def picture_size(path):
         size = None
         for m, start, end in jpeg_parts(data):
             if m not in JPEG_MARKERS:
-                raise ValueError("a JPEG with a 0x%02X marker, which a still picture has not" % m)
+                raise ValueError(tr("a JPEG with a %s marker, which a still picture has not") % ("0x%02X" % m))
             if m == 0xE0 and jpeg_jfif(data, start, end) != data[start:end]:
                 raise ValueError("a JPEG with a small picture in it, which a still picture has not")
             if m in JPEG_SOF and size is None:
@@ -607,7 +610,7 @@ def mp4_in(data, holder, a, b, bare):
         elif bare is not None:
             mp4_free(bare, start, inside, end)
         elif kind not in MP4_PAST:
-            raise ValueError("an MP4 with a %r box, which a loop has not" % kind.decode("latin-1"))
+            raise ValueError(tr("an MP4 with a %s box, which a loop has not") % repr(kind.decode("latin-1")))
     return own
 
 
@@ -696,7 +699,7 @@ def loop_read(data, bare=None):
             mp4_free(bare, *t)
             tracks = [x for x in tracks if x != t]
     if len(tracks) != 1:
-        raise ValueError("an MP4 with a track beside its video" if tracks else "no H.264 video")
+        raise ValueError(tr("an MP4 with a track beside its video") if tracks else tr("no H.264 video"))
     trak = mp4_in(data, "trak", *tracks[0][1:], bare)
     mdia = mp4_in(data, "mdia", *mp4_one(trak, b"mdia"), bare)
     hdlr = mp4_one(mdia, b"hdlr")
@@ -850,7 +853,7 @@ def reel_read(data, strict=True):
                 raise ValueError("a WebP of over %d frames" % REEL_FRAMES)
             out.append(webp_chunk(kind, reel_frame(data, a, b, w, h, strict)))
         elif strict and kind not in WEBP_PAST:
-            raise ValueError("a WebP with a %r chunk, which a reel has not" % kind.decode("latin-1"))
+            raise ValueError(tr("a WebP with a %s chunk, which a reel has not") % repr(kind.decode("latin-1")))
     if not frames:
         raise ValueError("a still WebP, no animation")
     body = b"WEBP" + b"".join(out)

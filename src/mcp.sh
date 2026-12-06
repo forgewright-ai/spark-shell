@@ -402,7 +402,7 @@ provide_resource_special() {   # provide_resource_special ID METHOD URI -- one s
             else rpc_error "$1" -32002 "no screen at that uri"; fi ;;
         lan:resources/read:spark-shell://lan/rows/network/?*|wifi:resources/read:spark-shell://wifi/rows/network/?*)
             if provide_network_rows "$sec" "${3##*/}" > "$TMP/network.rows"; then rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/network.rows")"
-            else rpc_error "$1" -32002 "no network interface at that uri"; fi ;;
+            else rpc_error "$1" -32002 "$(tl "no network interface at that uri")"; fi ;;
         printers:resources/read:spark-shell://printers/rows/add)
             provide_printers_add > "$TMP/printers.page"; rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/printers.page")" ;;
         printers:resources/read:spark-shell://printers/rows/printer/?*)

@@ -7,6 +7,21 @@
   for a place to start, so scanners now start at once and their count
   comes with the rows.
 
+## v0.191
+
+- Spark-shell speaks Spanish, the first language. Choose English, Spanish
+  or the system's in settings > language & region.
+- The language follows `SPARK_LANG`, then `LANG_UI` in the config, then
+  `LC_ALL`, `LC_MESSAGES`, `LANGUAGE` and `LANG`. No system locale is needed.
+- Every on-screen word goes through the catalog: home, settings, the dialog,
+  the bar, the lock card, files, system, help and about.
+- Numbers use the decimal comma, and dates and clocks use the language's
+  month and weekday names.
+- In Spanish, a yes question also takes "si", with or without the accent.
+- A language is one gettext file, `lang/es.po`, with English as the key. CI
+  runs `test/lang_test.py`, which checks every message and placeholder;
+  `test/lang_leaks.py` lists any English left on a page in Spanish.
+
 ## v0.190
 
 - Title bars are neutral: every band is the panel's gray, and the

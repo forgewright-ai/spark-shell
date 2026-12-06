@@ -21,6 +21,13 @@ import sys
 import tempfile
 import time
 
+try:
+    sys.path.append(os.path.dirname(os.path.abspath(__file__)))   # after the standard library, as the root helper reads its own modules
+    from spark_lang import tr
+except ImportError:   # the installed root helper has no catalog and speaks English
+    def tr(message):
+        return message
+
 VERIFY_SECONDS = 5
 VERIFY_IPV6_SECONDS = 15  # router discovery, DHCPv6 and duplicate-address detection
 FIELDS = ("ipv4.method", "ipv4.addresses", "ipv4.gateway", "ipv4.dns", "ipv4.ignore-auto-dns")
@@ -518,7 +525,7 @@ def changes(action, values, family="ipv4"):
                         or not (route in net.network or version == 6 and route.is_link_local)):
                     raise ValueError()
         except ValueError as exc:
-            raise Refused("use an " + family.replace("ipv", "IPv") + " address with prefix and an on-link gateway, or none") from exc
+            raise Refused(tr("use an %s address with prefix and an on-link gateway, or none") % family.replace("ipv", "IPv")) from exc
         return {family + ".method": "manual", family + ".addresses": str(net), family + ".gateway": "" if gateway == "none" else str(route)}
     if action == "dns" and len(values) == 1:
         if values[0] == "auto":
@@ -528,7 +535,7 @@ def changes(action, values, family="ipv4"):
             if not 1 <= len(servers) <= 3 or any(x.version != version or x.is_unspecified or x.is_multicast or "%" in str(x) for x in servers):
                 raise ValueError()
         except ValueError as exc:
-            raise Refused("DNS is auto or one to three " + family.replace("ipv", "IPv") + " addresses separated by commas") from exc
+            raise Refused(tr("DNS is auto or one to three %s addresses separated by commas") % family.replace("ipv", "IPv")) from exc
         return {family + ".dns": ",".join(map(str, servers)), family + ".ignore-auto-dns": "yes"}
     raise Refused("network settings take address, auto or dns with their values")
 
@@ -991,7 +998,7 @@ def run_locked(folder, action, device, values, check=False):
             # manager here takes this family's settings (absent), or NetworkManager does and no
             # connection is in use (idle). A NetworkManager that did not answer is said as that.
             status = held(device)
-            raise Refused("NetworkManager did not answer; check the native connection" if status == "failed" else str(exc),
+            raise Refused(tr("NetworkManager did not answer; check the native connection") if status == "failed" else str(exc),
                           status) from None
         if family == "ipv6":
             raise Refused("this connection's IPv6 settings are not changed from here: NetworkManager does not run it")

@@ -42,8 +42,8 @@ stage_clear() {   # stage_clear FILE -- stage_of FILE, and what a killed writer 
 }
 file_stage() {   # file_stage FILE CMD ARG... -- what CMD prints waits beside FILE, with FILE's mode, for file_commit; 1 when CMD or a write fails, and nothing waits
     stage_clear "$1"; shift
-    if [ -d "$_sgf" ]; then echo "it is a folder" > "$TMP/store.why"; return 1; fi
-    if [ -e "$_sgf" ] && [ ! -w "$_sgf" ]; then echo "it is read only" > "$TMP/store.why"; return 1; fi
+    if [ -d "$_sgf" ]; then echo "$(tl 'it is a folder')" > "$TMP/store.why"; return 1; fi
+    if [ -e "$_sgf" ] && [ ! -w "$_sgf" ]; then echo "$(tl 'it is read only')" > "$TMP/store.why"; return 1; fi
     { { [ ! -f "$_sgf" ] || cp "$_sgf" "$_sgn"; } && "$@" > "$_sgn"; } 2>"$TMP/store.why" && return 0
     rm -f "$_sgn"; return 1
 }
@@ -54,7 +54,7 @@ env_with() {   # env_with FILE KEY VALUE... -> FILE's lines, each KEY's replaced
     _ewf=$1; shift; _ewl=''
     while [ $# -ge 2 ]; do _ewl="$_ewl${_ewl:+$NL}$1=$2"; shift 2; done
     [ -e "$_ewf" ] || { printf '%s\n' "$_ewl"; return; }
-    [ -f "$_ewf" ] && [ -r "$_ewf" ] || { echo "$_ewf cannot be read" >&2; return 1; }
+    [ -f "$_ewf" ] && [ -r "$_ewf" ] || { echo "$(tl '%s cannot be read' "$_ewf")" >&2; return 1; }
     EW=$_ewl LC_ALL=C awk 'function key(s) { sub(/=.*/, "", s); return s }
         BEGIN { n = split(ENVIRON["EW"], line, "\n"); for (i = 1; i <= n; i++) at[key(line[i])] = i }
         index($0, "=") && ((k = key($0)) in at) { print line[at[k]]; put[at[k]] = 1; next }
@@ -144,7 +144,7 @@ locked() (   # locked LOCK WHAT SECONDS CMD ARG... -- CMD run while holding LOCK
         _lkr=0; lock_make "$_lkf" "$_lkp" || _lkr=$?
         case $_lkr in
             0) break ;;
-            2) printf "spark-shell: the %s's lock could not be written, so nothing was (%s)\n" "$_lkw" "$_lkf" >&2; exit 1 ;;
+            2) echo "$(tl "spark-shell: the %s's lock could not be written, so nothing was (%s)" "$_lkw" "$_lkf")" >&2; exit 1 ;;
         esac
         [ -z "${SPARK_SHELL_CONFIG_HOLD:-}" ] || : > "$SPARK_SHELL_CONFIG_HOLD.waits"   # tests only: this writer waits for a lock
         _lks=$(lock_state "$_lkf")
@@ -153,8 +153,8 @@ locked() (   # locked LOCK WHAT SECONDS CMD ARG... -- CMD run while holding LOCK
             ! lock_clear "$_lkf" "$_lks" "$_lkp" || continue
         fi
         if [ "$_lkn" -le 0 ]; then
-            if dir_there "$_lkf"; then printf 'spark-shell: another change holds the %s, so nothing was written. Try again (%s)\n' "$_lkw" "$_lkf" >&2
-            else printf "spark-shell: the %s's lock could not be made, so nothing was written (%s)\n" "$_lkw" "$_lkf" >&2; fi
+            if dir_there "$_lkf"; then echo "$(tl 'spark-shell: another change holds the %s, so nothing was written. Try again (%s)' "$_lkw" "$_lkf")" >&2
+            else echo "$(tl "spark-shell: the %s's lock could not be made, so nothing was written (%s)" "$_lkw" "$_lkf")" >&2; fi
             exit 1
         fi
         _lkn=$((_lkn - 1)); sleep 0.05

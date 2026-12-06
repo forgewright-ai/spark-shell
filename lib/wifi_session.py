@@ -18,6 +18,9 @@ import struct
 import threading
 import time
 import uuid
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # a loader that runs this file by path has no lib on its path
+from spark_lang import tr  # noqa: E402
 
 
 class SessionEnded(Exception):
@@ -130,7 +133,7 @@ class Lifetime:
     def check(self):
         with self.lock:
             if not self.alive:
-                raise SessionEnded(self.label + " monitoring ended; refresh the networks")
+                raise SessionEnded(tr("%s monitoring ended; refresh the networks") % self.label)
 
     def reference(self, native_id, path):
         with self.lock:

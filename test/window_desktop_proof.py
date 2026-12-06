@@ -558,10 +558,17 @@ def main():
 
         pointer = Pointer(env)
 
+        def span():   # the box around every screen: motion_absolute places the pointer by its share of it
+            rects = [o["rect"] for o in json.loads(subprocess.run(["swaymsg", "-t", "get_outputs"], env=env, capture_output=True,
+                                                                  text=True).stdout or "[]") if o.get("active")]
+            x0, y0 = min(r["x"] for r in rects), min(r["y"] for r in rects)
+            return x0, y0, max(r["x"] + r["width"] for r in rects) - x0, max(r["y"] + r["height"] for r in rects) - y0
+
         def click(x, y):
             def stamp():
                 return int(time.monotonic() * 1000) & 0xffffffff
-            pointer.send(5, 1, stamp(), int(x), int(y), 1920, 1080)   # motion_absolute, one screen of 1920x1080
+            x0, y0, w, h = span()
+            pointer.send(5, 1, stamp(), int(x - x0), int(y - y0), w, h)   # motion_absolute
             pointer.send(5, 4)
             pointer.sync()
             time.sleep(0.1)
@@ -802,18 +809,9 @@ def main():
            (node(home)["type"], rect(node(home)), node(grouped)["type"]))
         msg("[con_id=%d] kill" % home)
 
-        # the second screen emptied before it goes: on Ubuntu 26.04 (sway 1.11 on wlroots 0.19.2) an unplug that moved
-        # its windows to the first screen crashed sway in a run in four (status -11 or -6, from v0.176.2 on); an empty
-        # screen's unplug, as the layout and bar proofs make, never has
-        def on_second():
-            out = next((o for o in tree().get("nodes", []) if o.get("name") == second), {})
-            return [n["id"] for n in nodes(out) if n.get("pid")]
-        for ident in on_second():
-            msg("[con_id=%d] kill" % ident)
-        settle(lambda: not on_second() and not any(n.get("id") == home for n in nodes(tree())))
-        msg("output %s unplug" % second)
-        settle(lambda: all(o.get("name") != second for o in tree().get("nodes", [])))
-        time.sleep(1)
+        # the second screen stays to the end: on wlroots 0.19.0 to 0.19.2 (Ubuntu 26.04) a headless screen's old buffers
+        # are freed with sway's damage tracking still hooked to them when its mode changes, and its unplug then writes
+        # into that freed memory; sway aborted or segfaulted a few steps later in a run in four (fixed in 0.19.3, 4279ee50)
         if pad and shutil.which("grim"):
             # the tile-or-float button (v0.176.2), at the right end of every title, as far from the border as close is
             # from the left: a click floats the window and its sign says so in the same cells; dragged by its title the
@@ -833,7 +831,9 @@ def main():
             def drag(x, y, dx, dy):   # a press on the title, the pointer moved with the button held, let go
                 def stamp():
                     return int(time.monotonic() * 1000) & 0xffffffff
-                pointer.send(5, 1, stamp(), int(x), int(y), 1920, 1080)
+                x0, y0, w, h = span()
+                x, y = x - x0, y - y0
+                pointer.send(5, 1, stamp(), int(x), int(y), w, h)
                 pointer.send(5, 4)
                 pointer.sync()
                 pointer.send(5, 2, stamp(), 272, 1)
@@ -841,7 +841,7 @@ def main():
                 pointer.sync()
                 for i in range(1, 21):
                     time.sleep(0.03)
-                    pointer.send(5, 1, stamp(), int(x + dx * i / 20), int(y + dy * i / 20), 1920, 1080)
+                    pointer.send(5, 1, stamp(), int(x + dx * i / 20), int(y + dy * i / 20), w, h)
                     pointer.send(5, 4)
                     pointer.sync()
                 pointer.send(5, 2, stamp(), 272, 0)

@@ -57,31 +57,31 @@ family_files() {   # -> the family files, yours first, one a line; an id once: a
         | awk -F/ '{ k = ($NF == "family.json") ? $(NF - 1) ".json" : $NF } !seen[k]++'
 }
 family_why() {   # family_why FILE [AS] -> nothing and 0 for a family this spark-shell reads (one about to be AS); else why in one line and 1
-    [ -f "$1" ] && [ ! -L "$1" ] || { echo "it is not a plain file"; return 1; }
-    [ "$(wc -c < "$1" | tr -d ' ')" -le "$FAMILY_MAX" ] || { echo "it is over $((FAMILY_MAX / 1024)) KiB"; return 1; }
-    [ "$(LC_ALL=C tr -d '\n\t -~' < "$1" | wc -c)" -eq 0 ] || { echo "it holds a byte that is not plain text"; return 1; }   # counted: to grep a NUL ends the line
-    command -v jq >/dev/null 2>&1 || { echo "jq is not installed, and it reads a family"; return 1; }
-    _fw=$(jq -r --argjson fmt "$ART_FORMAT" "$FAMILY_RULES" "$1" 2>/dev/null) || { echo "it is not JSON"; return 1; }
-    _fw=$(printf '%s\n' "$_fw" | scrub_text | sed -n 1p | cut -c1-200)   # a key of its own may be in it
+    [ -f "$1" ] && [ ! -L "$1" ] || { echo "$(tl 'it is not a plain file')"; return 1; }
+    [ "$(wc -c < "$1" | tr -d ' ')" -le "$FAMILY_MAX" ] || { echo "$(tl 'it is over %s KiB' "$((FAMILY_MAX / 1024))")"; return 1; }
+    [ "$(LC_ALL=C tr -d '\n\t -~' < "$1" | wc -c)" -eq 0 ] || { echo "$(tl 'it holds a byte that is not plain text')"; return 1; }   # counted: to grep a NUL ends the line
+    command -v jq >/dev/null 2>&1 || { echo "$(tl 'jq is not installed, and it reads a family')"; return 1; }
+    _fw=$(jq -r --argjson fmt "$ART_FORMAT" "$FAMILY_RULES" "$1" 2>/dev/null) || { echo "$(tl 'it is not JSON')"; return 1; }
+    _fw=$(printf '%s\n' "$_fw" | scrub_text | sed -n 1p | cut_chars 200)   # a key of its own may be in it
     [ -z "$_fw" ] || { echo "$_fw"; return 1; }
     set -- "$1" "${2:-$1}"; _fi=${2##*/}; [ "$_fi" != family.json ] || { _fi=${2%/family.json}; _fi=${_fi##*/}.json; }
-    [ "$_fi" = "$(jq -r .id "$1").json" ] || { echo "its id is not its file's name"; return 1; }
+    [ "$_fi" = "$(jq -r .id "$1").json" ] || { echo "$(tl "its id is not its file's name")"; return 1; }
     # a theme's own names that theme among its variants: a theme that came from someone else speaks for itself alone
-    [ "${2##*/}" != family.json ] || jq -e --arg t "${_fi%.json}" 'any(.variants[]; .theme == $t)' "$1" >/dev/null 2>&1 || { echo "it is in the folder of a theme it does not name"; return 1; }
+    [ "${2##*/}" != family.json ] || jq -e --arg t "${_fi%.json}" 'any(.variants[]; .theme == $t)' "$1" >/dev/null 2>&1 || { echo "$(tl 'it is in the folder of a theme it does not name')"; return 1; }
     # the themes it names are here, and each picture is a plain PNG or JPEG in its variant's folder
     jq -r '.variants | to_entries[] | .key as $v | .value as $x
-        | ([$v, $x.theme, ""] | @tsv), ([$x.portrait // empty, ($x.panels // {} | .[][] | .[])] | unique[] | [$v, $x.theme, .] | @tsv)' "$1" > "$TMP/family.files" || { echo "it could not be read"; return 1; }
+        | ([$v, $x.theme, ""] | @tsv), ([$x.portrait // empty, ($x.panels // {} | .[][] | .[])] | unique[] | [$v, $x.theme, .] | @tsv)' "$1" > "$TMP/family.files" || { echo "$(tl 'it could not be read')"; return 1; }
     while IFS="$TAB" read -r _fv _ft _fp; do
         if [ "${2##*/}" = family.json ] && [ "$_ft" = "${_fi%.json}" ]; then _fd=${2%/family.json}   # its own theme: the folder it is in, there or on its way in
         else
             case $(theme_kind "$_ft") in ''|none) [ "${2##*/}" != family.json ] || continue   # the theme goes on without a variant that is gone
-                echo "its $_fv variant names $_ft, which is no theme here"; return 1 ;; esac
+                echo "$(tl 'its %s variant names %s, which is no theme here' "$_fv" "$_ft")"; return 1 ;; esac
             [ -n "$_fp" ] || continue
-            _fd=$(theme_dir "$_ft"); [ -n "$_fd" ] || { echo "its $_fv variant names $_fp, and $_ft has no folder to hold it"; return 1; }
+            _fd=$(theme_dir "$_ft"); [ -n "$_fd" ] || { echo "$(tl 'its %s variant names %s, and %s has no folder to hold it' "$_fv" "$_fp" "$_ft")"; return 1; }
         fi
         [ -n "$_fp" ] || continue
-        [ -f "$_fd/$_fp" ] && [ ! -L "$_fd/$_fp" ] || { echo "its $_fv variant names $_fp, which is not a plain file in the folder of $_ft"; return 1; }
-        _fq=$(gallery_picture_ok "$_fd/$_fp" "$THEME_FILE_PICTURE_MAX") || { echo "its $_fv variant names $_fp: ${_fq#its picture is }"; return 1; }
+        [ -f "$_fd/$_fp" ] && [ ! -L "$_fd/$_fp" ] || { echo "$(tl 'its %s variant names %s, which is not a plain file in the folder of %s' "$_fv" "$_fp" "$_ft")"; return 1; }
+        _fq=$(gallery_picture_ok "$_fd/$_fp" "$THEME_FILE_PICTURE_MAX") || { echo "$(tl 'its %s variant names %s: %s' "$_fv" "$_fp" "${_fq#its picture is }")"; return 1; }
     done < "$TMP/family.files"
 }
 family_for() {   # family_for THEME -> the file of the family it is a variant of, or false; a theme from a file someone shared speaks for itself alone, whatever it names
@@ -128,7 +128,7 @@ art_drawn() {   # art_drawn WALLPAPER VIEW -> 0 when a shipped drawing has its o
 }
 scene_second() { scene_info "$1" 1920x1080 2>/dev/null | jq -e '(.views // [1]) | index(2) != null' >/dev/null 2>&1; }   # scene_second SCENE -> 0 when the scene draws a second landscape
 art_views() {   # art_views WALLPAPER -> "PORTRAIT SECOND": authored (a scene's own), drawn (a drawing's own) or fitted; scene, drawing or none. A theme is three pictures: a portrait and two landscapes
-    if wall_scene "$1"; then if scene_second "$1"; then echo 'authored scene'; else echo 'authored none'; fi; return 0; fi
+    if wall_scene "$1"; then if scene_second "$1"; then echo "$(tl 'authored scene')"; else echo "$(tl 'authored none')"; fi; return 0; fi
     _avp=fitted; ! art_drawn "$1" portrait || _avp=drawn
     _avs=none; ! art_drawn "$1" 2 || _avs=drawing
     echo "$_avp $_avs"
@@ -167,7 +167,7 @@ theme_variant() {   # theme_variant [dark|light] -- the theme in use in its othe
     [ -n "${1:-}" ] || { printf 'variant %s %s %s\n' "$_tvn" "$PANEL_SEP" "$(printf '%s' "$_tva" | jq -r '.variants | keys | join(" or ")')"; return 0; }
     [ $# -eq 1 ] || refuse_in theme "variant takes one word: dark or light"
     case $1 in dark|light) ;; *) refuse_in theme "variant takes dark or light" ;; esac
-    [ "$1" != "$_tvn" ] || { echo "$(theme_label "$THEME") is the $1 variant already"; return 0; }
+    [ "$1" != "$_tvn" ] || { echo "$(tl '%s is the %s variant already' "$(theme_label "$THEME")" "$1")"; return 0; }
     _tvt=$(printf '%s' "$_tva" | jq -r --arg v "$1" '.variants[$v] // empty')
     [ -n "$_tvt" ] || refuse_in theme "$(theme_label "$THEME") has no $1 variant"
     theme_apply "$_tvt"
@@ -327,31 +327,31 @@ art_wall_theirs() {   # -> 0 when the wallpaper is a picture or a color of the p
     if [ -n "$_awt" ]; then case ${WALLPAPER:-} in "$_awt"/*) return 1 ;; esac; fi
     wall_yours || wall_color
 }
-file_named() { printf '%s' "${1##*/}" | tr -d '\001-\037\177' | cut -c1-80; }   # file_named PATH -> its name, as plain words: it may be a stranger's
+file_named() { printf '%s' "${1##*/}" | tr -d '\001-\037\177' | cut_chars 80; }   # file_named PATH -> its name, as plain words: it may be a stranger's
 pic_why() {   # pic_why FILE -> nothing and 0 for a whole picture a screen can show (a PNG, JPEG, WebP or GIF, none that takes too long to show); else "FILE is why" in one line and 1
-    _pwn=$(file_named "$1"); [ -f "$1" ] && [ -r "$1" ] || { echo "$_pwn is not a file that can be read"; return 1; }
-    pic_magic "$1" || { echo "$_pwn is not a PNG, a JPEG, a WebP or a GIF"; return 1; }
+    _pwn=$(file_named "$1"); [ -f "$1" ] && [ -r "$1" ] || { echo "$(tl '%s is not a file that can be read' "$_pwn")"; return 1; }
+    pic_magic "$1" || { echo "$(tl '%s is not a PNG, a JPEG, a WebP or a GIF' "$_pwn")"; return 1; }
     command -v python3 >/dev/null 2>&1 || return 0   # its first bytes alone, then
     _pwo=$(python3 -I "$REPO/lib/look.py" shown "$1" 2>&1) || { echo "$_pwn is $(art_media_why "$_pwo")"; return 1; }
 }
 art_media_ok() {   # art_media_ok FILE mp4|webp -> nothing and 0 for a loop (an MP4 of one H.264 video, every byte of it in the file, 7680 by 4320 and 64 MiB at most) or a reel (an animated WebP of frames the size they say, 16 MiB at most); else why in one line and 1
-    [ -f "$1" ] && [ ! -L "$1" ] && [ -r "$1" ] || { echo "it is not a plain file"; return 1; }
+    [ -f "$1" ] && [ ! -L "$1" ] && [ -r "$1" ] || { echo "$(tl 'it is not a plain file')"; return 1; }
     command -v python3 >/dev/null 2>&1 || { echo "python3 is not installed, and it reads a loop and a reel"; return 1; }
     _mos=$(wc -c < "$1" | tr -d ' ')
     case $2 in
-        mp4) [ "$_mos" -le 67108864 ] || { echo "a loop is 64 MiB at most"; return 1; }
-            _moc=$(python3 -I "$REPO/lib/look.py" loop "$1" 2>&1) || { echo "it is $(art_media_why "$_moc")"; return 1; }
+        mp4) [ "$_mos" -le 67108864 ] || { echo "$(tl 'a loop is 64 MiB at most')"; return 1; }
+            _moc=$(python3 -I "$REPO/lib/look.py" loop "$1" 2>&1) || { echo "$(tl 'it is %s' "$(art_media_why "$_moc")")"; return 1; }
             command -v ffprobe >/dev/null 2>&1 || return 0
             _moc=$(ffprobe -v error -protocol_whitelist file -select_streams v:0 -show_entries stream=codec_name,width,height -of csv=p=0 "$1" 2>/dev/null | head -1)
-            case $_moc in h264,[0-9]*,[0-9]*) ;; *) echo "its video is not H.264"; return 1 ;; esac
+            case $_moc in h264,[0-9]*,[0-9]*) ;; *) echo "$(tl 'its video is not H.264')"; return 1 ;; esac
             _mow=${_moc#h264,}; _mow=${_mow%%,*}; _moh=${_moc##*,}
-            [ "$_mow" -le 7680 ] && [ "$_moh" -le 7680 ] && [ $((_mow * _moh)) -le $((7680 * 4320)) ] || { echo "it is ${_mow}x$_moh, past 7680x4320"; return 1; } ;;
-        webp) [ "$_mos" -le 16777216 ] || { echo "a reel is 16 MiB at most"; return 1; }
-            _moc=$(python3 -I "$REPO/lib/look.py" reel "$1" 2>&1) || { echo "it is $(art_media_why "$_moc")"; return 1; } ;;
-        *) echo "no such kind"; return 1 ;;
+            [ "$_mow" -le 7680 ] && [ "$_moh" -le 7680 ] && [ $((_mow * _moh)) -le $((7680 * 4320)) ] || { echo "$(tl 'it is %sx%s, past 7680x4320' "${_mow}" "$_moh")"; return 1; } ;;
+        webp) [ "$_mos" -le 16777216 ] || { echo "$(tl 'a reel is 16 MiB at most')"; return 1; }
+            _moc=$(python3 -I "$REPO/lib/look.py" reel "$1" 2>&1) || { echo "$(tl 'it is %s' "$(art_media_why "$_moc")")"; return 1; } ;;
+        *) echo "$(tl 'no such kind')"; return 1 ;;
     esac
 }
-art_media_why() { printf '%s\n' "$1" | scrub_text | sed -n 1p | cut -c1-120; }   # art_media_why WHAT look.py SAID -> its first line, as plain words
+art_media_why() { printf '%s\n' "$1" | scrub_text | sed -n 1p | cut_chars 120; }   # art_media_why WHAT look.py SAID -> its first line, as plain words
 art_loop_of() {   # art_loop_of PICTURE -> the loop beside a picture of the theme's own (NAME.mp4 beside NAME.jpg), a plain MP4; else false
     _ald=$(theme_dir "${THEME:-none}"); [ -n "$_ald" ] || return 1
     case $1 in "$_ald"/*) ;; *) return 1 ;; esac

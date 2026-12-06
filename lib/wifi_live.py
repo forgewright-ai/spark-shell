@@ -28,6 +28,8 @@ import uuid
 
 from network import save
 from wifi_profiles import PROPERTIES, WPA, Refused, Rejected, restored
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # a loader that runs this file by path has no lib on its path
+from spark_lang import tr  # noqa: E402
 
 ROOT = "/fi/w1/wpa_supplicant1"
 INTERFACE = WPA + ".Interface"
@@ -664,11 +666,11 @@ def connect(native, folder, target, password, hidden=None):
                 native.undoing()   # cancelled, or out of time: what it made is still taken back, at once
             recover(native, folder, token, record, wait=not stopped)
         except Exception:
-            raise Refused("the Wi-Fi join was not confirmed; inspect recovery receipt wifi-join:" + token + " before retrying",
+            raise Refused(tr("the Wi-Fi join was not confirmed; inspect recovery receipt %s before retrying") % ("wifi-join:" + token),
                           "unconfirmed") from None
         if stopped:
             raise
-        raise Refused(("the network did not accept the connection (check its password)" if turned else "the Wi-Fi join failed")
+        raise Refused((tr("the network did not accept the connection (check its password)") if turned else tr("the Wi-Fi join failed"))
                       + restored(record["previous"]["network"] != "/")) from None
 
 
@@ -738,8 +740,7 @@ def select(native, row):
         done(native)
         if stopped:
             raise
-        raise Refused(("the network did not accept its saved key" if turned else "the selected network did not connect "
-                       "(out of reach?)") + restored(previous["network"] != "/")) from None
+        raise Refused((tr("the network did not accept its saved key") if turned else tr("the selected network did not connect (out of reach?)")) + restored(previous["network"] != "/")) from None
     done(native)
     # A raised priority is written only where the file is provably the service's memory.
     if raised and str(request(native, "Setting")) != "0" and not opens(native) and loaded(native):

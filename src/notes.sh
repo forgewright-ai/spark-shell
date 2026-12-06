@@ -3,6 +3,7 @@
 # sets: NOTES_DIR
 # reads: PANEL_SEP TAB TMP
 NOTES_DIR=$HOME/notes
+when_said() { lang_date "$2" -d "@$1" 2>/dev/null || lang_date "$2" -r "$1" 2>/dev/null; }   # when_said EPOCH FORMAT -> the date in the person's words (lang_date)
 when_of() { date -d "@$1" "+$2" 2>/dev/null || date -r "$1" "+$2" 2>/dev/null; }   # when_of EPOCH FORMAT (GNU date, else BSD's)
 mtime_of() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null || echo 0; }
 note_name() {   # note_name FILE -> its first non-empty line, the heading's hashes off; else the file's name
@@ -31,9 +32,9 @@ note_file() {   # note_file ID -> the note's path; a title must name exactly one
 }
 note_when() {   # note_when EPOCH -> today 09:12, yesterday, Oct 17, or the year
     _d=$(when_of "$1" %Y%m%d); _now=$(date +%s)
-    if [ "$_d" = "$(date +%Y%m%d)" ]; then echo "today $(when_of "$1" %H:%M)"
-    elif [ "$_d" = "$(when_of "$((_now - 86400))" %Y%m%d)" ]; then echo yesterday
-    elif [ "${_d%????}" = "$(date +%Y)" ]; then when_of "$1" '%b %d' | sed 's/ 0/ /'
+    if [ "$_d" = "$(date +%Y%m%d)" ]; then echo "$(tl 'today %s' "$(when_of "$1" %H:%M)")"
+    elif [ "$_d" = "$(when_of "$((_now - 86400))" %Y%m%d)" ]; then echo "$(tl 'yesterday')"
+    elif [ "${_d%????}" = "$(date +%Y)" ]; then when_said "$1" '%b %d' | sed 's/ 0/ /'
     else echo "${_d%????}"; fi
 }
 editor_entry() {   # -> PROGRAM<tab>EXEC<tab>yes|no (runs in a terminal) for the text/plain desktop entry, read once; false without one
@@ -68,41 +69,41 @@ editor_exec() {   # editor_exec FILE -> the exec line sway runs to open FILE in 
 }
 note_slug() { printf '%s' "$1" | tr 'A-Z' 'a-z' | tr -cs 'a-z0-9' '-' | sed 's/^-*//; s/-*$//' | cut -c1-40; }   # note_slug WORDS -> a file name
 note_open_file() {   # note_open_file FILE NAME -> one line; the note opens in the editor
-    wm_up || { echo "a note opens in the desktop's terminal: ${1#"$HOME"/} is the file"; return 1; }
-    case $1 in *[,\;\'\"]*) echo "the file's name holds a comma, a quote or a semicolon, which sway would split: ${1##*/}"; return 1 ;; esac
+    wm_up || { echo "$(tl "a note opens in the desktop's terminal: %s is the file" "${1#"$HOME"/}")"; return 1; }
+    case $1 in *[,\;\'\"]*) echo "$(tl "the file's name holds a comma, a quote or a semicolon, which sway would split: %s" "${1##*/}")"; return 1 ;; esac
     _ed=$(editor_exec "$1") || { echo "no editor here: set EDITOR in ~/.config/spark-shell/rc"; return 1; }
-    wm_exec "$_ed" >/dev/null 2>&1 || { echo "could not open $2"; return 1; }
+    wm_exec "$_ed" >/dev/null 2>&1 || { echo "$(tl 'could not open %s' "$2")"; return 1; }
     : > "$TMP/opened"; echo "opened $2"
 }
 notes_act() {   # notes_act new|open|add|find [ARG]
     case $1 in
         new) _f=$(note_create '' "$(date +%Y-%m-%d-%H%M%S)") || return 1
             note_open_file "$_f" "a new note" ;;
-        open) _f=$(note_file "$2") || { echo "no unique note named $2; select its file in Notes"; return 1; }; note_open_file "$_f" "$(note_name "$_f")" ;;
-        add) [ -n "$2" ] || { echo "add takes the words of the note"; return 1; }
+        open) _f=$(note_file "$2") || { echo "$(tl 'no unique note named %s; select its file in Notes' "$2")"; return 1; }; note_open_file "$_f" "$(note_name "$_f")" ;;
+        add) [ -n "$2" ] || { echo "$(tl 'add takes the words of the note')"; return 1; }
             mkdir_private "$NOTES_DIR"
             case $2 in *": "*) _f=$(note_file "${2%%: *}") || {
-                    _nf=$?; [ "$_nf" -ne 2 ] || { echo "more than one note has that title; use its filename before the colon"; return 1; }
-                    case ${2%%: *} in *.md) echo "that note file is no longer available"; return 1 ;; esac
+                    _nf=$?; [ "$_nf" -ne 2 ] || { echo "$(tl 'more than one note has that title; use its filename before the colon')"; return 1; }
+                    case ${2%%: *} in *.md) echo "$(tl 'that note file is no longer available')"; return 1 ;; esac
                 } ;; *) _f='' ;; esac
             if [ -n "$_f" ]; then
                 printf '%s' "${2#*: }" > "$TMP/note.add" || return 1
-                note_append "${_f##*/}" "$TMP/note.add" >/dev/null || { echo 'could not write the note'; return 1; }
-                echo "added to ${2%%: *}: ${2#*: }"; return 0
+                note_append "${_f##*/}" "$TMP/note.add" >/dev/null || { echo "$(tl 'could not write the note')"; return 1; }
+                echo "$(tl 'added to %s: %s' "${2%%: *}" "${2#*: }")"; return 0
             fi
             _s=$(note_slug "$2"); [ -n "$_s" ] || _s=$(date +%Y-%m-%d-%H%M%S)
-            _f=$(note_create "$2" "$_s") || { echo 'could not write the note'; return 1; }
+            _f=$(note_create "$2" "$_s") || { echo "$(tl 'could not write the note')"; return 1; }
             note_effect "$_f" created
-            echo "new note: $2" ;;
-        find) [ -n "$2" ] || { echo "find takes the words to look for"; return 1; }
+            echo "$(tl 'new note: %s' "$2")" ;;
+        find) [ -n "$2" ] || { echo "$(tl 'find takes the words to look for')"; return 1; }
             notes_list | while IFS="$TAB" read -r _e _n _f; do
-                _l=$({ tail -n +2 "$_f" | grep -i -m1 -F -- "$2" || head -1 "$_f" | grep -i -F -- "$2"; } 2>/dev/null | sed 's/^[#*-]*[[:space:]]*//' | scrub_text | cut -c1-120) || continue
+                _l=$({ tail -n +2 "$_f" | grep -i -m1 -F -- "$2" || head -1 "$_f" | grep -i -F -- "$2"; } 2>/dev/null | sed 's/^[#*-]*[[:space:]]*//' | scrub_text | cut_chars 120) || continue
                 [ -z "$_l" ] || printf '%s\t%s\n' "$_n" "$_l"   # not false at the end: a last note with no match is no failure
             done > "$TMP/notes.found"
             _c=$(grep -c . "$TMP/notes.found" || :)
-            if [ "${_c:-0}" -eq 0 ]; then echo "no note says $2"
+            if [ "${_c:-0}" -eq 0 ]; then echo "$(tl 'no note says %s' "$2")"
             else _w='notes say'; [ "$_c" != 1 ] || _w='note says'; IFS="$TAB" read -r _n _l < "$TMP/notes.found"; echo "$_c $_w $2 $PANEL_SEP $_n: $_l"; fi ;;
-        *) echo "$1 is not something notes does"; return 1 ;;
+        *) echo "$(tl '%s is not something notes does' "$1")"; return 1 ;;
     esac
 }
 note_create() (   # TITLE SLUG -- publish a complete new file without replacing any existing name
@@ -129,24 +130,24 @@ note_effect() {   # note_effect FILE OPERATION -- the effect record for the prov
         '{kind: "note", id: $id, title: $title, operation: $operation}' > "$TMP/action.effect"
 }
 note_append() {   # FILENAME PAYLOAD -- preserve the exact payload, commit it whole
-    _nap=$(note_file "$1") || { echo 'select an existing note by its exact filename'; return 1; }
+    _nap=$(note_file "$1") || { echo "$(tl 'select an existing note by its exact filename')"; return 1; }
     [ "${_nap##*/}" = "$1" ] || return 1
     locked "$NOTES_DIR/.edit.lock" notes 5 note_edit "$_nap" note_append_lines "$2" || return 1
     note_effect "$_nap" appended
-    printf 'added to %s\n' "$1"
+    printf '%s\n' "$(tl 'added to %s' "$1")"
 }
 note_append_lines() { cat "$1" && printf '%s' '- ' && cat "$2" && printf '\n'; }
 note_edit() (   # FILE WRITER ARGS -- serialize our editors, detect external edits, and verify the atomic commit
     _nef=$1; shift
-    [ -f "$_nef" ] && [ ! -L "$_nef" ] || { echo 'the note is no longer a regular file'; exit 1; }
+    [ -f "$_nef" ] && [ ! -L "$_nef" ] || { echo "$(tl 'the note is no longer a regular file')"; exit 1; }
     _neb=$(cksum < "$_nef") || exit 1
     _new=$1; shift
-    file_stage "$_nef" "$_new" "$_nef" "$@" || { echo 'could not prepare the note; nothing was written'; exit 1; }
+    file_stage "$_nef" "$_new" "$_nef" "$@" || { echo "$(tl 'could not prepare the note; nothing was written')"; exit 1; }
     _nea=$(cksum < "$_sgn") || { file_unstage "$_nef"; exit 1; }
-    [ ! -L "$_nef" ] && [ "$(cksum < "$_nef")" = "$_neb" ] || { file_unstage "$_nef"; echo 'the note changed during editing; those changes are preserved'; exit 1; }
+    [ ! -L "$_nef" ] && [ "$(cksum < "$_nef")" = "$_neb" ] || { file_unstage "$_nef"; echo "$(tl 'the note changed during editing; those changes are preserved')"; exit 1; }
     printf unconfirmed > "$TMP/action.status" || { file_unstage "$_nef"; exit 1; }
-    file_commit "$_nef" || { echo 'could not commit the note'; exit 1; }
-    [ "$(cksum < "$_nef")" = "$_nea" ] || { echo 'the note changed before readback; the result is unconfirmed'; exit 1; }
+    file_commit "$_nef" || { echo "$(tl 'could not commit the note')"; exit 1; }
+    [ "$(cksum < "$_nef")" = "$_nea" ] || { echo "$(tl 'the note changed before readback; the result is unconfirmed')"; exit 1; }
 )
 note_retitle() {   # FILE TITLE [EXPECTED-TITLE] -- rename and guarded undo share this operation
     locked "$NOTES_DIR/.edit.lock" notes 5 note_edit "$1" note_retitle_lines "$2" "${3:-}"
@@ -154,7 +155,7 @@ note_retitle() {   # FILE TITLE [EXPECTED-TITLE] -- rename and guarded undo shar
 note_retitle_lines() {
     if [ -n "${3:-}" ]; then
         _nro=$(awk 'NF {sub(/^#+[ \t]*/, ""); print; exit}' "$1")
-        [ "$_nro" = "$3" ] || { echo 'the note title changed since this receipt' >&2; return 1; }
+        [ "$_nro" = "$3" ] || { echo "$(tl 'the note title changed since this receipt')" >&2; return 1; }
     fi
     T=$2 awk 'BEGIN { t = ENVIRON["T"] } !done && NF { if (match($0, /^#+[ \t]*/)) print substr($0, 1, RLENGTH) t; else print t; done = 1; next } { print } END { if (!done) print "# " t }' "$1"
 }

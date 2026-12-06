@@ -176,9 +176,9 @@ winpad_arrow() {
         *) _wad=toward ;;
     esac
     case $_wad/$1 in
-        along/*) winpad_order "step.$2" || refuse "the pad did not answer"; echo "the pad picks the window $2 of it" ;;
+        along/*) winpad_order "step.$2" || refuse "$(tl 'the pad did not answer')"; echo "$(tl 'the pad picks the window %s of it' "$2")" ;;
         away/place) layout_window_restore "$4" "$3"; winpad_order release || : ;;
-        *) echo "the pad keeps the keyboard: Enter brings the picked window back, Esc leaves" ;;
+        *) echo "$(tl 'the pad keeps the keyboard: Enter brings the picked window back, Esc leaves')" ;;
     esac
 }
 winpad_end() {   # winpad_end PID -- that pad ended, waited for two seconds at most; the between file says another is on its way
@@ -208,78 +208,78 @@ winpad_restart() {   # winpad_again's, where sway answers. In a shell apart sway
 }
 winpad_place_words() {   # winpad_place_words PLACE -> where it sits, in words
     case $1 in
-        bar) echo 'on the bar, after the workspaces' ;;
-        free\ *) echo 'where you left it' ;;
-        *\ center) echo "at the ${1% *} edge, in the middle" ;;
-        top\ start|bottom\ start) echo "at the ${1% *} edge, at its left end" ;;
-        top\ end|bottom\ end) echo "at the ${1% *} edge, at its right end" ;;
-        *\ start) echo "at the ${1% *} edge, at its top" ;;
-        *\ end) echo "at the ${1% *} edge, at its bottom" ;;
-        *) echo "at the ${1% *} edge" ;;
+        bar) echo "$(tl 'on the bar, after the workspaces')" ;;
+        free\ *) echo "$(tl 'where you left it')" ;;
+        *\ center) echo "$(tl 'at the %s edge, in the middle' "${1% *}")" ;;
+        top\ start|bottom\ start) echo "$(tl 'at the %s edge, at its left end' "${1% *}")" ;;
+        top\ end|bottom\ end) echo "$(tl 'at the %s edge, at its right end' "${1% *}")" ;;
+        *\ start) echo "$(tl 'at the %s edge, at its top' "${1% *}")" ;;
+        *\ end) echo "$(tl 'at the %s edge, at its bottom' "${1% *}")" ;;
+        *) echo "$(tl 'at the %s edge' "${1% *}")" ;;
     esac
 }
 winpad_kept() { [ "$WINPAD_PLACE" != bar ] || ! sparkbar_draws || printf '; kept for a place off the bar'; }   # what a band or a view is while the pad is on the bar, which shows neither
-winpad_band_words() { if [ "$1" = on ]; then echo "its band says pad and how many wait"; else echo "no band, its grip and its icons alone"; fi; }   # winpad_band_words on|off -> what the pad shows, in words
-winpad_view_words() { if [ "$1" = titles ]; then echo "a slot a window, its icon, its app and its title"; else echo "one icon a window, its title beside it on hover"; fi; }   # winpad_view_words icons|titles -> how the pad shows its windows, in words
+winpad_band_words() { if [ "$1" = on ]; then echo "$(tl 'its band says pad and how many wait')"; else echo "$(tl 'no band, its grip and its icons alone')"; fi; }   # winpad_band_words on|off -> what the pad shows, in words
+winpad_view_words() { if [ "$1" = titles ]; then echo "$(tl 'a slot a window, its icon, its app and its title')"; else echo "$(tl 'one icon a window, its title beside it on hover')"; fi; }   # winpad_view_words icons|titles -> how the pad shows its windows, in words
 layout_pad() {   # layout_pad [keys|toggle|place PLACE WIDTH SIDE [HEIGHT]|band [on|off]|view [icons|titles]|start|again] -- the pad
-    [ "$OS" != Darwin ] || refuse "not on macOS, which has its own Dock"
+    [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own Dock')"
     case ${1:-} in
         place) shift
             # a pad sends three; the height in the config stays then
             case $# in 3|4) ;; *) refuse "pad place takes PLACE WIDTH SIDE [HEIGHT]: \"bottom center\" 0 36 0" ;; esac
-            winpad_place_ok "$1" || refuse "pad place: bar, or top, bottom, left or right and center, start, end or pixels along that edge, or free X Y"
-            winpad_width_ok "$2" 0 || refuse "pad place: the width is pixels, 0 to 9999 (0: as wide as the screen allows)"
-            winpad_width_ok "$3" 36 || refuse "pad place: the width at a side is pixels, 36 to 9999"
-            [ "$#" = 3 ] || winpad_width_ok "$4" 0 || refuse "pad place: the height is pixels, 0 to 9999 (0: as many rows as needed)"
+            winpad_place_ok "$1" || refuse "$(tl 'pad place: bar, or top, bottom, left or right and center, start, end or pixels along that edge, or free X Y')"
+            winpad_width_ok "$2" 0 || refuse "$(tl 'pad place: the width is pixels, 0 to 9999 (0: as wide as the screen allows)')"
+            winpad_width_ok "$3" 36 || refuse "$(tl 'pad place: the width at a side is pixels, 36 to 9999')"
+            [ "$#" = 3 ] || winpad_width_ok "$4" 0 || refuse "$(tl 'pad place: the height is pixels, 0 to 9999 (0: as many rows as needed)')"
             config_set WINPAD_PLACE "$1" >/dev/null; config_set WINPAD_WIDTH "$2" >/dev/null; config_set WINPAD_SIDE_WIDTH "$3" >/dev/null
             [ "$#" = 3 ] || config_set WINPAD_HEIGHT "$4" >/dev/null
             WINPAD_PLACE=$1; WINPAD_WIDTH=$2; WINPAD_SIDE_WIDTH=$3; [ "$#" = 3 ] || WINPAD_HEIGHT=$4; export WINPAD_PLACE WINPAD_WIDTH WINPAD_SIDE_WIDTH WINPAD_HEIGHT
             [ -n "${WINPAD_LOCK:-}" ] || winpad_again   # drawn again at its place; the pad's own save after a drag keeps it as it is
             bar_redraw   # the bar's line says the pad while it is off the bar, and not while it is on it
-            echo "the pad sits $(winpad_place_words "$1")"; return ;;
-        band) [ "$#" -le 2 ] || refuse "pad band takes on or off"
+            echo "$(tl 'the pad sits %s' "$(winpad_place_words "$1")")"; return ;;
+        band) [ "$#" -le 2 ] || refuse "$(tl 'pad band takes on or off')"
             case ${2:-} in
-                '') echo "pad band $WINPAD_BAND $PANEL_SEP $(winpad_band_words "$WINPAD_BAND")$(winpad_kept)"; return ;;
+                '') echo "$(tl 'pad band %s %s %s%s' "$WINPAD_BAND" "$PANEL_SEP" "$(winpad_band_words "$WINPAD_BAND")" "$(winpad_kept)")"; return ;;
                 on|off) ;;
-                *) refuse "pad band takes on or off" ;;
+                *) refuse "$(tl 'pad band takes on or off')" ;;
             esac
-            [ "$2" != "$WINPAD_BAND" ] || refuse "the pad's band is $2 already"
+            [ "$2" != "$WINPAD_BAND" ] || refuse "$(tl "the pad's band is %s already" "$2")"
             config_set WINPAD_BAND "$2" >/dev/null; WINPAD_BAND=$2; export WINPAD_BAND
             winpad_again   # drawn again, with the band or without it
-            echo "pad band $2 $PANEL_SEP $(winpad_band_words "$2")$(winpad_kept)"; return ;;
-        view) [ "$#" -le 2 ] || refuse "pad view takes icons or titles"   # WINPAD_VIEW
+            echo "$(tl 'pad band %s %s %s%s' "$2" "$PANEL_SEP" "$(winpad_band_words "$2")" "$(winpad_kept)")"; return ;;
+        view) [ "$#" -le 2 ] || refuse "$(tl 'pad view takes icons or titles')"   # WINPAD_VIEW
             case ${2:-} in
-                '') echo "pad view $WINPAD_VIEW $PANEL_SEP $(winpad_view_words "$WINPAD_VIEW")$(winpad_kept)"; return ;;
+                '') echo "$(tl 'pad view %s %s %s%s' "$WINPAD_VIEW" "$PANEL_SEP" "$(winpad_view_words "$WINPAD_VIEW")" "$(winpad_kept)")"; return ;;
                 icons|titles) ;;
-                *) refuse "pad view takes icons or titles" ;;
+                *) refuse "$(tl 'pad view takes icons or titles')" ;;
             esac
-            [ "$2" != "$WINPAD_VIEW" ] || refuse "the pad's view is $2 already"
+            [ "$2" != "$WINPAD_VIEW" ] || refuse "$(tl "the pad's view is %s already" "$2")"
             config_set WINPAD_VIEW "$2" >/dev/null; WINPAD_VIEW=$2; export WINPAD_VIEW
             winpad_again   # drawn again in that view
-            echo "pad view $2 $PANEL_SEP $(winpad_view_words "$2")$(winpad_kept)"; return ;;
+            echo "$(tl 'pad view %s %s %s%s' "$2" "$PANEL_SEP" "$(winpad_view_words "$2")" "$(winpad_kept)")"; return ;;
         ''|keys|toggle|start|again) ;;
         *) refuse "pad takes keys, toggle, place PLACE WIDTH SIDE [HEIGHT], band on|off or view icons|titles" ;;
     esac
     [ "${1:-}" != again ] || { winpad_again; return 0; }
-    wm_up || { [ "${1:-}" != start ] || return 0; refuse "the pad is the desktop's: run it inside it"; }
-    wm_tree > "$TMP/tree" || refuse "$WM_NAME did not answer"
+    wm_up || { [ "${1:-}" != start ] || return 0; refuse "$(tl "the pad is the desktop's: run it inside it")"; }
+    wm_tree > "$TMP/tree" || refuse "$(tl '%s did not answer' "$WM_NAME")"
     winpad_list "$TMP/tree" > "$TMP/pad"
     _pdn=$(grep -c '' "$TMP/pad" || :)
     case ${1:-} in
-        '') if [ "$_pdn" = 0 ]; then echo "no window is on the pad"
+        '') if [ "$_pdn" = 0 ]; then echo "$(tl 'no window is on the pad')"
             else _pdw=window; [ "$_pdn" = 1 ] || _pdw=windows
-                echo "the pad has $_pdn $_pdw: $(cut -f2 "$TMP/pad" | paste -sd, - | sed 's/,/, /g')"; fi ;;
+                echo "$(tl 'the pad has %s %s: %s' "$_pdn" "$_pdw" "$(cut -f2 "$TMP/pad" | paste -sd, - | sed 's/,/, /g')")"; fi ;;
         start) winpad_pid >/dev/null || ! winpad_here || ! sparkbar_draws || sparkbar_wait   # sway starts the bar and the pad at once at login: where spark's bar draws, its lock first, two seconds at most, so a pad keeping its strip starts after the bar
             winpad_wake ;;   # resident: it sets the buttons on each title and keeps the focus order
-        keys) [ "$_pdn" != 0 ] || refuse "no window is on the pad"
+        keys) [ "$_pdn" != 0 ] || refuse "$(tl 'no window is on the pad')"
             if _pdp=$(winpad_pid); then kill -USR1 "$_pdp" 2>/dev/null || :
             elif ! winpad_run --keys; then layout_window restore; return; fi   # no pad here: the window minimized last comes back
-            echo "the pad has the keys: Enter brings the window back, Esc leaves" ;;
-        toggle) [ "$_pdn" != 0 ] || refuse "no window is on the pad"
+            echo "$(tl 'the pad has the keys: Enter brings the window back, Esc leaves')" ;;
+        toggle) [ "$_pdn" != 0 ] || refuse "$(tl 'no window is on the pad')"
             if _pdp=$(winpad_pid); then
                 if winpad_hidden; then _pds='back in sight'; else _pds=hidden; fi
                 kill -USR2 "$_pdp" 2>/dev/null || :
             else winpad_run || refuse "spark-winpad is not installed -- spark-shell on desktop"; _pds='back in sight'; fi
-            echo "the pad is $_pds" ;;
+            echo "$(tl 'the pad is %s' "$_pds")" ;;
     esac
 }

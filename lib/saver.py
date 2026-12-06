@@ -39,6 +39,9 @@ import sys
 import termios
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # a loader that runs this file by path has no lib on its path
+from spark_lang import tr  # noqa: E402
+
 VERSION = "1"
 FPS = 10                 # frames a second; a saver is a light, not a load
 FADE = 15                # frames a played saver takes to come in: a second and a half
@@ -388,7 +391,7 @@ def date_now():
     """The date the idle screen shows: `date '+%A %e %B'` with its runs of spaces squeezed, so the day
     has no leading zero or space. The weekday and the month follow the machine's locale."""
     t = time.localtime()
-    return "%s %d %s" % (time.strftime("%A", t), t.tm_mday, time.strftime("%B", t))
+    return "%s %d %s" % (tr(time.strftime("%A", t)), t.tm_mday, tr(time.strftime("%B", t)))
 
 
 def parse_size(s):
