@@ -2044,3 +2044,15 @@ msgstr "tu servidor de spark, %s"
 
 msgid "Back to list"
 msgstr "volver a la lista"
+
+msgid "sort by name, kind, date, size"
+msgstr "ordenar por nombre, tipo, fecha, tamaño"
+
+msgid "zoom in, zoom out, fit"
+msgstr "acercar, alejar, ajustar"
+
+msgid "previous page, next page"
+msgstr "página anterior, página siguiente"
+
+msgid "move the lit app's category up or down"
+msgstr "subir o bajar la categoría de la aplicación marcada"
