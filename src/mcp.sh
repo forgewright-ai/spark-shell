@@ -287,7 +287,9 @@ provide_initialize() {   # provide_initialize ID PARAMS -- the client's name and
     [ "$(printf '%s' "$2" | jq -r '.capabilities.roots != null')" != true ] || CLIENT_ROOTS=1
     CLIENT_ELICITATION=''
     [ "$(printf '%s' "$2" | jq -r '.capabilities.elicitation | type == "object"')" != true ] || CLIENT_ELICITATION=1
-    rpc_result "$1" "$(jq -cn --arg v "$PROVIDE_PROTOCOL" --arg n "$sec" --arg t "$(provide_title "$sec")" --arg ver "$(panel_version)" \
+    # the scanners' title asks SANE, 8 s on the box, and the dialog gives initialize 5 s: a list not kept waits for the rows, which bring the title
+    _ititle=''; [ "$sec" = scanners ] && ! panel_slow_fresh scanners || _ititle=$(provide_title "$sec")
+    rpc_result "$1" "$(jq -cn --arg v "$PROVIDE_PROTOCOL" --arg n "$sec" --arg t "$_ititle" --arg ver "$(panel_version)" \
         '{protocolVersion: $v, capabilities: {tools: {}, resources: {subscribe: true}}, serverInfo: {name: $n, title: $t, version: $ver}}')"
 }
 provide_templates() {   # provide_templates ID -- the resource templates: a row as a page; files its folders, matches and previews; notes its find
@@ -325,6 +327,7 @@ provide_resource_files() {   # provide_resource_files ID METHOD URI -- the files
                 case "&$_pq&" in *'&full=1&'*) _ppf=full ;; esac ;;
             esac
             if _pp=$(files_unb64 "$_pu") && files_page "$_pp" "$_ppg" "$_ppf" > "$TMP/page.out"; then rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/page.out")"
+            elif [ -n "${_pp:-}" ]; then rpc_error "$1" -32002 "$(files_why "$_pp")"   # a file handed to home from outside: the view says why
             else rpc_error "$1" -32002 "no file at that uri"; fi ;;
         *) return 1 ;;
     esac
@@ -400,7 +403,7 @@ provide_resource_special() {   # provide_resource_special ID METHOD URI -- one s
             else rpc_error "$1" -32002 "no screen at that uri"; fi ;;
         lan:resources/read:spark-shell://lan/rows/network/?*|wifi:resources/read:spark-shell://wifi/rows/network/?*)
             if provide_network_rows "$sec" "${3##*/}" > "$TMP/network.rows"; then rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/network.rows")"
-            else rpc_error "$1" -32002 "no network interface at that uri"; fi ;;
+            else rpc_error "$1" -32002 "$(tl "no network interface at that uri")"; fi ;;
         printers:resources/read:spark-shell://printers/rows/add)
             provide_printers_add > "$TMP/printers.page"; rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/printers.page")" ;;
         printers:resources/read:spark-shell://printers/rows/printer/?*)

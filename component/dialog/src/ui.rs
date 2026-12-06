@@ -793,6 +793,7 @@ pub(crate) fn key_groups(app: &App, pages: usize) -> Vec<KeyGroup> {
             group
                 .into_iter()
                 .map(|(t, key)| {
+                    let t = if key { t } else { hint_words(&t) };
                     let named: Vec<_> = if key { t.split(' ').filter_map(key_of).collect() } else { vec![] };
                     // an action a person's own keys left with no key has no chip: its label goes with it
                     let actions: Vec<_> = named.iter().copied().filter(|a| !app.cfg.keys.label(*a).is_empty()).collect();
@@ -803,6 +804,17 @@ pub(crate) fn key_groups(app: &App, pages: usize) -> Vec<KeyGroup> {
         })
         .filter(|group: &KeyGroup| group.iter().all(|(t, k, _)| !*k || !t.is_empty()))
         .collect()
+}
+
+/// The words of a key hint in the person's language: the catalog holds them in lowercase, as the bar draws them; a
+/// sentence it does not hold stays as it is, its trailing space too.
+fn hint_words(t: &str) -> String {
+    let low = t.trim_end().to_lowercase();
+    let said = spark_theme::lang::trc("hint", &low); // an action's word, where the same word is a noun elsewhere (view, trash)
+    if said == low {
+        return t.to_string();
+    }
+    format!("{}{}", said, &t[t.trim_end().len()..])
 }
 
 /// Whether a group of the key bar is one of the keys a change on trial takes: Enter, Esc.
@@ -851,7 +863,8 @@ pub const DRAFT_MIN: u16 = 8;
 fn tools(app: &App, pen: &mut Pen, y: u16, drawn: &mut Drawn) -> u16 {
     let w = pen.w;
     let chips = app.chips();
-    let mic = if app.mode == Mode::Listening { "cancel" } else { "talk" };
+    let mic_said = spark_theme::lang::tr(if app.mode == Mode::Listening { "cancel" } else { "talk" });
+    let mic = mic_said.as_str();
     // the mic while talk is click to talk; how talk works is a setting
     let mic_on = app.cfg.talk && app.talk == Talk::Click;
     let mic_w = if mic_on { cells(mic) as u16 + 2 } else { 0 };
@@ -866,7 +879,8 @@ fn tools(app: &App, pen: &mut Pen, y: u16, drawn: &mut Drawn) -> u16 {
         let left = end.saturating_sub(remove_w).saturating_sub(4 + 1 + DRAFT_MIN + 2);
         let room = (w / 4).min(left) as usize;
         let name = app.attachment.as_deref().map(|a| cut_middle(a.rsplit('/').next().unwrap_or(""), room));
-        let words = name.as_deref().unwrap_or("attach");
+        let attach = spark_theme::lang::tr("attach");
+        let words = name.as_deref().unwrap_or(&attach);
         if !words.is_empty() {
             let x = end.saturating_sub(remove_w + cells(words) as u16 + 2);
             let e = pen.control(x, y, words, app.chip_focus == Some(0), name.is_some(), false);
@@ -925,7 +939,7 @@ fn reply_row(app: &App, pen: &mut Pen, y: u16, drawn: &mut Drawn) {
     // undo is a control, not a key's chip (the dialog design notes, v0.124.4): the controls' own brush, lowercase, at
     // the row's right
     let undo = r.undo && (app.undo.is_some() || app.apps.undo.is_some());
-    let undo_x = w.saturating_sub(2 + cells(" undo ") as u16);
+    let undo_x = w.saturating_sub(2 + cells(&format!(" {} ", spark_theme::lang::tr("undo"))) as u16);
     match r.mark {
         Mark::Done if !r.text.is_empty() => {
             pen.put(2, y, CHECK, pal.accent, false, false);
@@ -945,7 +959,7 @@ fn reply_row(app: &App, pen: &mut Pen, y: u16, drawn: &mut Drawn) {
         false,
     );
     if undo {
-        let e = pen.control(undo_x, y, "undo", false, false, false);
+        let e = pen.control(undo_x, y, &spark_theme::lang::tr("undo"), false, false, false);
         drawn.reply_undo = Some((undo_x, e, y));
     }
 }
@@ -994,7 +1008,7 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
             }
         }
         Item::Heading(h) => {
-            pen.put(2, y, h, pal.muted, false, false);
+            pen.put(2, y, &spark_theme::lang::tr(h), pal.muted, false, false);
         }
         Item::Blank => {}
         Item::Said(s, text, first) => said_line(pen, s, text, *first, y, false),
@@ -1002,8 +1016,8 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
             // a place's name at the row column, 4; what it holds now, else what it is for, both muted: one color for
             // the column, so the name leads and the words after it read as its line (the dialog design notes). No arrow at
             // its end: every row here opens
-            pen.put(4, y, DESTS[*d].name, pal.fg, false, lit);
-            let words = app.dest_state(*d).unwrap_or_else(|| DESTS[*d].purpose.to_string());
+            pen.put(4, y, &spark_theme::lang::tr(DESTS[*d].name), pal.fg, false, lit);
+            let words = app.dest_state(*d).unwrap_or_else(|| spark_theme::lang::tr(DESTS[*d].purpose));
             let e = pen.end(y);
             // among the about's rows (help, the dialog design notes v0.127) its column is theirs, so the four line up
             let px = if app.view == View::About {
@@ -1017,7 +1031,7 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
             let (label, name, purpose) = SETTINGS[*i];
             // a setting's row sits under its group's heading in Settings (#137) and under the settings' heading when
             // found from the home (#169): the row column either way, its state or its purpose muted after it
-            pen.put(4, y, name, pal.fg, false, lit);
+            pen.put(4, y, &spark_theme::lang::trc("setting", name), pal.fg, false, lit);
             let words = setting_words(app, label, purpose);
             pen.put(
                 PURPOSE_X,
@@ -1040,9 +1054,9 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
         Item::Model(i) => {
             let (n, st) = &app.models[*i];
             let (g, c, said) = match st.as_str() {
-                "serving" => (app.glyphs.dot, pal.accent, "in use"),
-                "downloaded" => (app.glyphs.ring, pal.fg, "installed"),
-                _ => (" ", pal.muted, "not downloaded"),
+                "serving" => (app.glyphs.dot, pal.accent, spark_theme::lang::tr("in use")),
+                "downloaded" => (app.glyphs.ring, pal.fg, spark_theme::lang::tr("installed")),
+                _ => (" ", pal.muted, spark_theme::lang::tr("not downloaded")),
             };
             pen.put(4, y, g, c, false, lit);
             let x = pen.put(6, y, n, if st == "-" { pal.muted } else { pal.fg }, false, lit);
@@ -1052,37 +1066,56 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
             let on = app.talk == *t;
             let (g, c) = if on { (app.glyphs.dot, pal.accent) } else { (app.glyphs.ring, pal.fg) };
             pen.put(4, y, g, c, false, lit);
-            let words = if *t == Talk::Click { "click the mic to talk" } else { "off" };
-            pen.put(6, y, words, if app.voice_on { pal.fg } else { pal.muted }, false, lit);
+            let words = if *t == Talk::Click {
+                spark_theme::lang::tr("click the mic to talk")
+            } else {
+                spark_theme::lang::tr("off")
+            };
+            pen.put(6, y, &words, if app.voice_on { pal.fg } else { pal.muted }, false, lit);
         }
         Item::ModelOpt(on) => {
             // asking, as the Talk page draws its ways: the chosen one's dot, the other's ring
             let chosen = app.model_on == *on;
             let (g, c) = if chosen { (app.glyphs.dot, pal.accent) } else { (app.glyphs.ring, pal.fg) };
             pen.put(4, y, g, c, false, lit);
-            pen.put(6, y, if *on { "a model answers what you ask" } else { "off" }, pal.fg, false, lit);
+            pen.put(
+                6,
+                y,
+                &if *on {
+                    spark_theme::lang::tr("a model answers what you ask")
+                } else {
+                    spark_theme::lang::tr("off")
+                },
+                pal.fg,
+                false,
+                lit,
+            );
         }
         Item::Question(verb) => {
             // the question's rows (the dialog design notes, v0.127): the verb, then keep working; a menu's rows at the row
             // column, nothing drawn beside them
-            let words = if *verb { app.question_verb() } else { "keep working".to_string() };
+            let words = if *verb {
+                app.question_verb()
+            } else {
+                spark_theme::lang::tr("keep working").to_string()
+            };
             pen.put(4, y, &words, pal.fg, false, lit);
         }
         Item::Conn(k) => {
             if *k == 0 {
                 pen.put(4, y, app.glyphs.dot, pal.accent, false, false);
                 let at = match &app.server {
-                    Some(s) => format!("your spark server, {}", s),
-                    None => "this computer".to_string(),
+                    Some(s) => spark_theme::lang::trf("your spark server, %s", s),
+                    None => spark_theme::lang::tr("this computer"),
                 };
                 let x = pen.put(6, y, &cut(&at, (w - 18) as usize), pal.fg, false, false);
-                pen.put(x, y, &format!("{}in use", SEP), pal.muted, false, false);
+                pen.put(x, y, &format!("{}{}", SEP, spark_theme::lang::tr("in use")), pal.muted, false, false);
             } else {
-                let x = pen.put(6, y, "another server, a cloud provider", pal.muted, false, false);
+                let x = pen.put(6, y, &spark_theme::lang::tr("another server, a cloud provider"), pal.muted, false, false);
                 pen.put(
                     x,
                     y,
-                    &cut(&format!("{}not yet", SEP), (w.saturating_sub(x + 2)) as usize),
+                    &cut(&format!("{}{}", SEP, spark_theme::lang::tr("not yet")), (w.saturating_sub(x + 2)) as usize),
                     pal.muted,
                     false,
                     false,
@@ -1092,14 +1125,14 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
         Item::Provider(i) => {
             let p = &app.providers[*i];
             pen.put(4, y, &p.label, pal.fg, false, false);
-            pen.put(PURPOSE_X, y, "this computer, spark-shell", pal.muted, false, false);
+            pen.put(PURPOSE_X, y, &spark_theme::lang::tr("this computer, spark-shell"), pal.muted, false, false);
         }
         Item::OpenModels => {
             let name = app.model_name.clone().unwrap_or_else(|| "spark".into());
             let x = pen.put(4, y, &name, pal.fg, false, lit);
             let at = match &app.server {
                 Some(s) => s.clone(),
-                None => "this computer".to_string(),
+                None => spark_theme::lang::tr("this computer"),
             };
             pen.put(x, y, &cut(&format!("{}{}", SEP, at), (w.saturating_sub(x + 4)) as usize), pal.muted, false, lit);
             pen.put(w - 3, y, MORE, pal.muted, false, lit);
@@ -1591,7 +1624,7 @@ fn picker(app: &App, pen: &mut Pen, top: u16, bottom: u16, drawn: &mut Drawn, p:
             Strip::Hue => "hue",
             Strip::Shade => "shade",
             Strip::Strength => "strength",
-            Strip::Theirs => "this theme",
+            Strip::Theirs => &spark_theme::lang::tr("this theme"),
         };
         let on = p.strip == strip;
         pen.put(4, y, words, pal.fg, on, on);
@@ -1958,7 +1991,7 @@ fn pane_row(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, base: u16
 /// name).
 pub(crate) fn setting_words(app: &App, label: &str, purpose: &str) -> String {
     let state = if label == "talk" {
-        Some(if app.talk == Talk::Off { "off" } else { "click the mic" }.to_string())
+        Some(spark_theme::lang::tr(if app.talk == Talk::Off { "off" } else { "click the mic" }))
     } else {
         app.providers
             .iter()
@@ -1966,7 +1999,7 @@ pub(crate) fn setting_words(app: &App, label: &str, purpose: &str) -> String {
             .map(|p| p.title.clone())
             .filter(|t| !t.is_empty())
     };
-    state.unwrap_or_else(|| purpose.to_string())
+    state.unwrap_or_else(|| spark_theme::lang::tr(purpose))
 }
 
 /// Where a wide list's words end (#141): a place's or a setting's name and state, a row's name and columns, then its
@@ -1977,7 +2010,7 @@ fn list_end(app: &App, items: &[Item], widths: &[usize], samples: bool, base: u1
     let words = items
         .iter()
         .filter_map(|it| match it {
-            Item::Dest(d) => Some(PURPOSE_X as usize + cells(&app.dest_state(*d).unwrap_or_else(|| DESTS[*d].purpose.to_string())) + 3),
+            Item::Dest(d) => Some(PURPOSE_X as usize + cells(&app.dest_state(*d).unwrap_or_else(|| spark_theme::lang::tr(DESTS[*d].purpose))) + 3),
             Item::Setting(i) => Some(PURPOSE_X as usize + cells(&setting_words(app, SETTINGS[*i].0, SETTINGS[*i].2)) + 3),
             _ => None,
         })
@@ -2099,14 +2132,16 @@ fn row_line(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, cols: Col
     }
     if let Some(sw) = &row.switch {
         // a switch: on is the accent's dot and the word, off a ring and the word muted (#183)
-        let x0 = if controls { end.saturating_sub(5) } else { name_end + 2 };
+        let (on, off) = (spark_theme::lang::tr("on"), spark_theme::lang::tr("off"));
+        let room = cells(&on).max(cells(&off)) as u16 + 2; // the glyph, a cell, and the longer word
+        let x0 = if controls { end.saturating_sub(room) } else { name_end + 2 };
         let (g, gc, word, wc) = if sw.on {
-            (pen.g.dot, pal.accent, "on", pal.fg)
+            (pen.g.dot, pal.accent, on, pal.fg)
         } else {
-            (pen.g.ring, pal.muted, "off", pal.muted)
+            (pen.g.ring, pal.muted, off, pal.muted)
         };
         pen.put(x0, y, g, gc, false, lit);
-        pen.put(x0 + 2, y, word, wc, false, lit);
+        pen.put(x0 + 2, y, &word, wc, false, lit);
         return None;
     }
     if (controls || row.choice) && row.children.is_some() && !columns.is_empty() {
@@ -2225,7 +2260,7 @@ fn calendar(app: &App, pen: &mut Pen, clock: &str, top: u16, bottom: u16) -> u16
 /// One month as weeks at (x0, top), `k` months after the first the Calendar shows: today a chip, a day with a
 /// reminder in the accent. Returns the row after it; None before the day is known.
 fn month(app: &App, pen: &mut Pen, x0: u16, top: u16, bottom: u16, k: i32) -> Option<u16> {
-    use crate::calendar::{shift, weeks_from, ymd, DAYS, MONTHS};
+    use crate::calendar::{shift, weeks_from, ymd};
     let pal = pen.pal.clone();
     // the reminders provider's rows that are for a day
     let dated: Vec<(i32, u32, u32)> = app
@@ -2237,10 +2272,10 @@ fn month(app: &App, pen: &mut Pen, x0: u16, top: u16, bottom: u16, k: i32) -> Op
     let (ty, tm, td) = app.today?;
     let (yr, mo) = shift(ty, tm, app.month_offset + k);
     let mut y = top;
-    pen.put(x0, y, &format!("{} {}", MONTHS[(mo - 1) as usize], yr), pal.muted, false, false);
+    pen.put(x0, y, &format!("{} {}", crate::calendar::month((mo - 1) as usize), yr), pal.muted, false, false);
     y += 1;
     for i in 0..7 {
-        let d = DAYS[(i + usize::from(app.monday_first)) % 7];
+        let d = crate::calendar::day_head((i + usize::from(app.monday_first)) % 7);
         pen.put(x0 + i as u16 * 4, y, d, pal.muted, false, false);
     }
     y += 1;

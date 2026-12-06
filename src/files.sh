@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the files provider
 # sets: FILES_DEPTH FILES_FOUND_MAX FILES_MATCH_MAX FILES_NAMES FILES_NAMES_AGE FILES_RECENT_DAYS FILES_RECENT_MAX FILES_ROWS_BYTES FILES_ROWS_MAX FILES_SEARCH_T FILES_SHOW_LINES FILES_SHOW_MAX FILES_SKIP FILES_THUMB_DIR FILES_WALK_T
-# reads: NETDRIVES NOTES_DIR OS REPO SCRUB_AWK STATE_DIR TAB THUMB_DIR TMP US
+# reads: LANG_POINT NETDRIVES NOTES_DIR OS REPO SCRUB_AWK STATE_DIR TAB THUMB_DIR TMP US
 FILES_SHOW_MAX=1048576   # a file shown or attached: a megabyte at most
 FILES_SHOW_LINES=12      # the lines a show puts in the exchange
 FILES_RECENT_DAYS=7      # the files touched in the last days, at the top of your home
@@ -99,15 +99,21 @@ files_ok() {   # files_ok PATH dir|file|any -> the path when it passes the four 
     case $2 in dir) [ -d "$_fp" ] && [ ! -L "$_fp" ] ;; file) [ -f "$_fp" ] && [ ! -L "$_fp" ] ;; *) { [ -d "$_fp" ] || [ -f "$_fp" ]; } && [ ! -L "$_fp" ] ;; esac || return 1
     printf '%s\n' "$_fp"
 }
+files_why() {   # files_why PATH -> why files_ok refuses it, short enough for the view's one line (a file handed to home from outside; its name is in the header)
+    _fwp=$(realpath "$1" 2>/dev/null) && { [ -f "$_fwp" ] || [ -d "$_fwp" ]; } || { tl 'the file is gone'; echo; return 0; }
+    if ! files_public_path "$_fwp"; then tl 'hidden or private: home does not show it'; echo
+    elif ! files_root_of "$_fwp" >/dev/null; then tl 'not in your home or on a drive: home does not show it'; echo
+    else tl 'home cannot show this file'; echo; fi
+}
 files_name_ok() {   # files_name_ok NAME -> 0 for one plain name: not hidden, no slash, no control character, 255 bytes at most
     [ -n "$1" ] && [ "${#1}" -le 255 ] || return 1
     case $1 in .*|*/*) return 1 ;; esac
     [ "$(printf '%s' "$1" | tr -d '\000-\037\177')" = "$1" ] && [ "$(printf '%s' "$1" | wc -c | tr -d ' ')" -le 255 ]
 }
 files_new_ok() {   # files_new_ok FOLDER NAME -> FOLDER/NAME when a file may be made there, else the reason on stdout
-    _fnd=$(files_ok "$1" dir) || { echo "that is not a folder in the folders given"; return 1; }
-    files_name_ok "$2" || { echo "a name is one plain name: no slash, not hidden, 255 characters at most"; return 1; }
-    [ ! -e "$_fnd/$2" ] && [ ! -L "$_fnd/$2" ] || { echo "$2 already exists"; return 1; }
+    _fnd=$(files_ok "$1" dir) || { echo "$(tl 'that is not a folder in the folders given')"; return 1; }
+    files_name_ok "$2" || { echo "$(tl 'a name is one plain name: no slash, not hidden, 255 characters at most')"; return 1; }
+    [ ! -e "$_fnd/$2" ] && [ ! -L "$_fnd/$2" ] || { echo "$(tl '%s already exists' "$2")"; return 1; }
     printf '%s\n' "$_fnd/$2"
 }
 files_free() {   # files_free FOLDER NAME dir|file -> NAME 2.EXT, NAME 3.EXT, ... the first not in FOLDER
@@ -121,12 +127,12 @@ files_is_root() { files_roots | grep -qxF -- "$1"; }   # files_is_root PATH -> 0
 files_stat() {   # files_stat PATH -> "SIZE EPOCH" (GNU stat, else BSD's)
     stat -c '%s %Y' "$1" 2>/dev/null || stat -f '%z %m' "$1" 2>/dev/null || echo '0 0'
 }
-files_size() { awk -v n="$1" 'BEGIN { if (n < 1024) printf "%d B", n; else if (n < 1048576) printf "%d KB", n / 1024; else if (n < 1073741824) printf "%.1f MB", n / 1048576; else printf "%.1f GB", n / 1073741824 }'; }   # files_size BYTES -> 14 KB, 2.1 MB
+files_size() { _fz=$(awk -v n="$1" 'BEGIN { if (n < 1024) printf "%d B", n; else if (n < 1048576) printf "%d KB", n / 1024; else if (n < 1073741824) printf "%.1f MB", n / 1048576; else printf "%.1f GB", n / 1073741824 }'); lang_num "$_fz"; }   # files_size BYTES -> 14 KB, 2.1 MB
 files_when() {   # files_when EPOCH -> today, yesterday, 18 Oct, or the year
     _fd=$(date -d "@$1" +%Y%m%d 2>/dev/null || date -r "$1" +%Y%m%d 2>/dev/null) || { echo ''; return 0; }
     _now=$(date +%s); _today=$(date +%Y%m%d); _yday=$(date -d "@$((_now - 86400))" +%Y%m%d 2>/dev/null || date -r "$((_now - 86400))" +%Y%m%d 2>/dev/null)
-    if [ "$_fd" = "$_today" ]; then echo today; elif [ "$_fd" = "$_yday" ]; then echo yesterday
-    elif [ "${_fd%????}" = "$(date +%Y)" ]; then date -d "@$1" '+%d %b' 2>/dev/null || date -r "$1" '+%d %b' 2>/dev/null
+    if [ "$_fd" = "$_today" ]; then tl today; echo; elif [ "$_fd" = "$_yday" ]; then tl yesterday; echo
+    elif [ "${_fd%????}" = "$(date +%Y)" ]; then lang_date '%d %b' -d "@$1" 2>/dev/null || lang_date '%d %b' -r "$1" 2>/dev/null
     else echo "${_fd%????}"; fi
 }
 files_home() { _tl='~'; _fhr=$(files_home_root); case $1 in "$HOME"|"$_fhr") echo "$_tl" ;; "$HOME"/*) echo "$_tl/${1#"$HOME"/}" ;; "$_fhr"/*) echo "$_tl/${1#"$_fhr"/}" ;; *) echo "$1" ;; esac; }   # files_home PATH -> with ~ for your home
@@ -155,9 +161,10 @@ files_counts() {   # files_counts [FOLDER] -> PATH US COUNT a line, for each fol
 }
 files_rows_fmt() {   # files_rows_fmt GROUP FOLDERS [COUNTS] < files_stats' lines -> KEY US ID US SIGN US TEXT US CHILDREN US PATH US SIZE US DATE US GROUP US COLUMN3 US KIND US PREVIEW US KIND-WORD US DATE-AND-TIME a row (KEY 1 file, 0 folder, 2 link); FOLDERS yes fills COLUMN3; $TMP/files.sum "FILES FOLDERS BYTES"
     _frs=''; [ ! -e "$TMP/walk.stopped" ] || _frs=1
-    LC_ALL=C awk -F "$US" -v us="$US" -v group="$1" -v folders="$2" -v counts="${3:-}" -v cstop="$_frs" -v home="$(files_home_root)" \
-        -v today="$(date +%Y%m%d)" -v yday="$(date -d "@$(( $(date +%s) - 86400 ))" +%Y%m%d 2>/dev/null || date -r "$(( $(date +%s) - 86400 ))" +%Y%m%d)" \
-        -v year="$(date +%Y)" -v sum="$TMP/files.sum" -v links="$TMP/files.links" '
+    lang_names   # the month names the rows say
+    LC_ALL=C awk -F "$US" -v dp="${LANG_POINT:-.}" -v us="$US" -v group="$1" -v folders="$2" -v counts="${3:-}" -v cstop="$_frs" -v home="$(files_home_root)" \
+        -v M="$LANG_MON" -v today="$(date +%Y%m%d)" -v yday="$(date -d "@$(( $(date +%s) - 86400 ))" +%Y%m%d 2>/dev/null || date -r "$(( $(date +%s) - 86400 ))" +%Y%m%d)" \
+        -v year="$(date +%Y)" -v w1="$(tln 1 '%s item' '%s items')" -v wn="$(tln 2 '%s item' '%s items')" -v sum="$TMP/files.sum" -v links="$TMP/files.links" '
         function b64(s,   r, i, n, t) {   # base64url, no padding: files_b64
             r = ""; n = length(s)
             for (i = 1; i <= n; i += 3) {
@@ -169,7 +176,9 @@ files_rows_fmt() {   # files_rows_fmt GROUP FOLDERS [COUNTS] < files_stats' line
             return r
         }
         '"$SCRUB_AWK"'
-        function size(n) { if (n < 1024) return sprintf("%d B", n); if (n < 1048576) return sprintf("%d KB", n / 1024); if (n < 1073741824) return sprintf("%.1f MB", n / 1048576); return sprintf("%.1f GB", n / 1073741824) }
+        function cnt_words(n,   t) { t = (n == 1 ? w1 : wn); sub(/[0-9]+/, n, t); return t }   # "1 item" or "2 items" as the language says them, the number put in
+        function size(n) { if (n < 1024) return sprintf("%d B", n); if (n < 1048576) return sprintf("%d KB", n / 1024); if (n < 1073741824) return pt(sprintf("%.1f MB", n / 1048576)); return pt(sprintf("%.1f GB", n / 1073741824)) }
+        function pt(s) { sub(/\./, dp, s); return s }   # the decimal mark of the language
         function when(d) { if (d == today) return "today"; if (d == yday) return "yesterday"; if (substr(d, 1, 4) == year) return substr(d, 7, 2) " " mon[substr(d, 5, 2) + 0]; return substr(d, 1, 4) }
         function stamp(s,   d) { d = substr(s, 1, 4) substr(s, 6, 2) substr(s, 9, 2); if (substr(d, 1, 4) != year) return substr(d, 7, 2) " " mon[substr(d, 5, 2) + 0] " " substr(d, 1, 4); return when(d) " " substr(s, 12, 5) }   # a wide list: the date with the time, the year in place of the time for another year
         function kindof(n,   e) {   # what a file is, by its type: a word a person says, never a MIME type
@@ -186,7 +195,7 @@ files_rows_fmt() {   # files_rows_fmt GROUP FOLDERS [COUNTS] < files_stats' line
         }
         BEGIN {
             B = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_"; for (i = 1; i < 256; i++) ord[sprintf("%c", i)] = i
-            split("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec", mon, " ")
+            split(M, mon, " ")
             if (counts != "") while ((getline l < counts) > 0) { k = index(l, us); if (k) cnt[substr(l, 1, k - 1)] = substr(l, k + 1) }
             while ((getline l < links) > 0) { k = index(l, us); if (k) to[substr(l, 1, k - 1)] = substr(l, k + 1) }   # a link and where it points (readlink: stat quotes its %N its own way)
         }
@@ -197,7 +206,7 @@ files_rows_fmt() {   # files_rows_fmt GROUP FOLDERS [COUNTS] < files_stats' line
             if (folders == "yes") { d = p; sub(/\/[^\/]*$/, "", d); if (d == home) c3 = "~"; else { c3 = d; sub(/.*\//, "", c3); c3 = clean(c3) } }
             if (t ~ /^dir/) {
                 nd++; c = (p in cnt) ? cnt[p] : (counts != "" && !cstop ? 0 : "")
-                print "0" us "files:dir:" id us "opens" us text us "spark-shell://files/rows/" id us p us (c == "" ? "" : c " " (c == 1 ? "item" : "items")) us "" us group us c3 us "dir" us "" us "folder" us ""
+                print "0" us "files:dir:" id us "opens" us text us "spark-shell://files/rows/" id us p us (c == "" ? "" : cnt_words(c)) us "" us group us c3 us "dir" us "" us "folder" us ""
             } else if (t ~ /^regular/) {
                 nf++; nb += $2
                 print "1" us "files:file:" id us "blank" us text us "" us p us size($2) us when(substr($4, 1, 4) substr($4, 6, 2) substr($4, 9, 2)) us group us c3 us "file" us "" us kindof(name) us stamp($4)
@@ -221,8 +230,8 @@ files_order() {   # files_order FOLDER -> its order: the one kept for it, else d
     printf '%s\n' "$_fod"
 }
 files_order_words() {   # files_order_words ORDER -> how the location line says it
-    case $1 in name) echo 'by name' ;; name-) echo 'by name, z to a' ;; kind) echo 'by kind' ;; kind-) echo 'by kind, z to a' ;;
-        date) echo 'newest first' ;; date-) echo 'oldest first' ;; size) echo 'largest first' ;; size-) echo 'smallest first' ;; esac
+    case $1 in name) echo 'by name' ;; name-) echo "$(tl 'by name, z to a')" ;; kind) echo 'by kind' ;; kind-) echo "$(tl 'by kind, z to a')" ;;
+        date) echo "$(tl 'newest first')" ;; date-) echo "$(tl 'oldest first')" ;; size) echo "$(tl 'largest first')" ;; size-) echo "$(tl 'smallest first')" ;; esac
 }
 files_order_set() {   # files_order_set FOLDER BY -> the folder's order kept: BY, or BY reversed where BY is its order now
     _fos=$(files_order "$1"); if [ "$_fos" = "$2" ]; then _fos="$2-"; else _fos=$2; fi

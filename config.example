@@ -306,6 +306,10 @@ GLYPH_FAMILY=stone
 CLOCK_FORMAT=24
 WEEK_START=sunday
 
+# The words of the screen: auto follows the locale of the system, or a language
+# code: en, es. Settings > language & region changes it.
+LANG_UI=auto
+
 # Home and desktop shortcuts use named actions in separate JSON files beside
 # this config: home-keys.json and desktop-keys.json. See Home's Help and
 # `spark-shell desktop keys`. Default home entry: Super+Space; floating/tiled

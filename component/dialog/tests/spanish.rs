@@ -1,0 +1,159 @@
+// The dialog's own words in Spanish: the catalog is read from lang/es.po (SPARK_LANG_DIR, SPARK_LANG), which a process
+// reads once, so these tests stand alone in their own process and set it before anything is said. Spanish words
+// are the catalog's own, read back through it; the English goldens are untouched.
+mod common;
+use serde_json::json;
+use spark_dialog::app::{App, Config, Provider, View};
+use spark_dialog::draw::{Size, Step};
+use spark_dialog::scene::{build, size, Metrics, Scene};
+use spark_theme::lang::{tr, trf};
+
+const M: Metrics = Metrics::SHEET;
+
+fn spanish() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let dir = format!("{}/../../lang", env!("CARGO_MANIFEST_DIR"));
+        std::env::set_var("SPARK_LANG_DIR", dir);
+        std::env::set_var("SPARK_LANG", "es");
+        std::env::remove_var("SPARK_UI_LANG");
+    });
+    assert_eq!(tr("on"), "activado", "the catalog is read");
+}
+
+fn home() -> App {
+    let mut a = App::new(
+        Config {
+            band: false,
+            ..Config::default()
+        },
+        &[],
+    );
+    a.pixels = true;
+    a.pane_fits = true;
+    a.window_focused = true;
+    a.rest_light();
+    a
+}
+
+fn scene(a: &mut App, w: f64, h: f64) -> Scene {
+    a.size = size(a, &M, w, h);
+    build(a, &common::nord(), &M, w, h, &[])
+}
+
+fn texts(s: &Scene) -> Vec<(String, f64, f64, Size)> {
+    s.steps
+        .iter()
+        .filter_map(|st| match st {
+            Step::Text { x, y, text, size, .. } => Some((text.clone(), *x, *y, *size)),
+            _ => None,
+        })
+        .collect()
+}
+
+/// A page of a provider named `label`, its rows as given, its state as the shell words it (the section's state
+/// is the header's detail).
+fn page(label: &str, state: &str, rows: serde_json::Value) -> App {
+    let mut a = home();
+    let mut p = Provider::new(label);
+    p.ready = true;
+    p.rows = spark_dialog::model::rows(&json!({"title": label, "state": state, "rows": rows}).to_string()).unwrap();
+    p.title = state.into();
+    a.providers = vec![p];
+    a.view = View::Section(0);
+    a.came_from = vec![View::Home];
+    (a.in_list, a.sel) = (true, 0);
+    a
+}
+
+fn switch(id: &str, text: &str, on: bool) -> serde_json::Value {
+    json!({"id": id, "sign": "blank", "text": text, "tool": null, "group": "settings",
+        "switch": {"on": on, "turn_on": {"name": "set", "arguments": {"to": "on"}}, "turn_off": {"name": "set", "arguments": {"to": "off"}}}})
+}
+
+/// The two-word switch (a tray, a screen's in use and duplicate, a pointer's natural scroll) says its words in the
+/// person's language, as the dot-and-word switch does; the English ids it sends are not touched.
+#[test]
+fn the_two_word_switch_says_its_words_in_spanish() {
+    spanish();
+    let mut a = page(
+        "mouse",
+        "",
+        json!([switch("mouse:natural-scroll", "natural scroll", false), switch("mouse:tray", "app icons", true)]),
+    );
+    let s = scene(&mut a, 600.0, 800.0);
+    let t = texts(&s);
+    let (on, off) = (tr("on"), tr("off"));
+    assert_eq!(t.iter().filter(|w| w.0 == on).count(), 2, "activado on both rows: {t:?}");
+    assert_eq!(t.iter().filter(|w| w.0 == off).count(), 2, "desactivado on both rows");
+    assert!(!t.iter().any(|w| w.0 == "on" || w.0 == "off"), "no English word left: {t:?}");
+}
+
+/// A workspace's heading says "current" in the language; the window facts write that word, not "this one".
+#[test]
+fn a_workspace_headings_current_says_itself_in_spanish() {
+    spanish();
+    let group = "workspace 2 \u{b7} current \u{b7} eDP-1";
+    let mut a = page(
+        "window",
+        "1 window",
+        json!([{"id": "window:focus 11", "sign": "opens", "text": "firefox", "group": group, "columns": ["docs"], "children": null,
+            "tool": {"name": "window_focus", "arguments": {"name": "11"}}, "more": []}]),
+    );
+    let s = scene(&mut a, 1280.0, 800.0);
+    let want = format!("{} \u{b7} eDP-1", tr("current"));
+    assert_ne!(tr("current"), "current");
+    assert!(texts(&s).iter().any(|w| w.0 == want), "{want:?} in {:?}", texts(&s));
+    assert!(!texts(&s).iter().any(|w| w.0.contains("current")), "no English word left");
+}
+
+/// The mouse's and the touchpad's page headers (their state, on the line under the title) are whole words at any
+/// window width: cut at a word with an ellipsis, never in the middle of one.
+#[test]
+fn a_pointer_pages_header_is_never_cut_inside_a_word() {
+    spanish();
+    let off = tr("off");
+    let mouse = format!("{} \u{b7} {}", trf("speed %s", "0"), trf("natural scroll %s", &off));
+    let touchpad = format!("{} \u{b7} {}", trf("tap to click %s", &off), trf("natural scroll %s", &off));
+    for (label, state) in [("mouse", mouse), ("touchpad", touchpad)] {
+        for w in [480.0, 600.0, 1280.0] {
+            let mut a = page(label, &state, json!([switch("p:natural-scroll", "natural scroll", false)]));
+            let s = scene(&mut a, w, 800.0);
+            let shown = texts(&s)
+                .into_iter()
+                .find(|t| t.3 == Size::Small && t.0.starts_with(state.split(' ').next().unwrap()))
+                .unwrap_or_else(|| panic!("no header detail at {w}: {:?}", texts(&s)));
+            let words: Vec<&str> = state.split(' ').collect();
+            for word in shown.0.trim_end_matches('\u{2026}').split(' ').filter(|x| !x.is_empty()) {
+                assert!(words.contains(&word), "{word:?} is cut inside a word at {w}: {:?} of {state:?}", shown.0);
+            }
+            // cut at a whole setting: a name never stands without its state
+            let dot = '\u{b7}';
+            let parts = shown.0.trim_end_matches('\u{2026}').split(dot).count();
+            assert!(parts == state.split(dot).count() || shown.0.ends_with('\u{2026}'), "{:?}", shown.0);
+            if shown.0.ends_with('\u{2026}') {
+                let kept = shown.0.trim_end_matches('\u{2026}').trim_end();
+                assert!(
+                    state.starts_with(kept) && state[kept.len()..].starts_with(" \u{b7} "),
+                    "a whole setting kept: {:?}",
+                    shown.0
+                );
+            }
+            if w >= 1280.0 {
+                assert_eq!(shown.0, state, "whole at {w}");
+            }
+        }
+    }
+    // the mouse's whole header fits at the window the walk uses
+    let mut a = page(
+        "mouse",
+        &format!("{} \u{b7} {}", trf("speed %s", "0"), trf("natural scroll %s", &off)),
+        json!([]),
+    );
+    let s = scene(&mut a, 480.0, 800.0);
+    assert!(
+        texts(&s).iter().any(|t| t.0.starts_with("velocidad 0") && !t.0.ends_with('\u{2026}')),
+        "{:?}",
+        texts(&s)
+    );
+}

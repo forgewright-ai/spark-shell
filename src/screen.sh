@@ -21,20 +21,20 @@ screen_send() { printf unconfirmed > "$TMP/action.status" || return 1; wm_output
 screen_scale_valid() { [ "${#1}" -le 16 ] && printf '%s\n' "$1" | awk '/^[0-9]+([.][0-9]+)?$/ && $0 + 0 > 0 {ok=1} END {exit !ok}'; }
 screen_setting() {   # screen_setting PORT scale|mode|transform VALUE -- _cmd what the compositor is told, _said the receipt; refused when that screen cannot
     case $2 in
-        scale) screen_scale_valid "$3" || refuse "scale takes a positive decimal"
+        scale) screen_scale_valid "$3" || refuse "$(tl 'scale takes a positive decimal')"
             _cmd="scale $3"; _said="$1 scale $3" ;;
         mode) screens_json | jq -e --arg n "$1" --arg m "$3" '.[] | select(.name == $n) | .modes[] | select("\(.width)x\(.height)" == $m or ("\(.width)x\(.height)@\((.refresh // 0) / 1000)Hz" == $m))' >/dev/null 2>&1 || refuse "$1 has no mode $3: $(screens_json | jq -r --arg n "$1" '[.[] | select(.name == $n) | .modes[] | "\(.width)x\(.height)"] | unique | join(", ")')"
             _cmd="mode $3"; _said="$1 $3" ;;
-        transform) case $3 in normal|90|180|270) ;; *) refuse "transform takes normal, 90, 180 or 270 (clockwise); no mirrored orientation" ;; esac
+        transform) case $3 in normal|90|180|270) ;; *) refuse "$(tl 'transform takes normal, 90, 180 or 270 (clockwise); no mirrored orientation')" ;; esac
             _cmd="transform $3"; if [ "$3" = normal ]; then _said="$1 upright"; else _said="$1 turned $3"; fi ;;
     esac
 }
 screen_action() (   # screen_action ACTION ARGS [check|try] -- check: the arguments alone; try: a trial (src/trial.sh)
     action=$1; value=$2; check=${3:-}
     set -f; set -- $value; set +f   # its words, never the files of the folder
-    [ "$#" -ge 1 ] || { echo "a screen is required"; exit 1; }
+    [ "$#" -ge 1 ] || { echo "$(tl 'a screen is required')"; exit 1; }
     name=$1; shift
-    screen_port_ok "$name" && screen_is_port "$name" || { echo "no connected screen on port $name"; exit 1; }
+    screen_port_ok "$name" && screen_is_port "$name" || { echo "$(tl 'no connected screen on port %s' "$name")"; exit 1; }
     case $action in
         scale) [ "$#" = 1 ] && [ "${1%%=*}" = scale ] && screen_scale_valid "${1#*=}" || exit 1; set -- scale "${1#*=}" ;;
         mode) [ "$#" = 1 ] && printf '%s\n' "$1" | grep -qE '^mode=[0-9]{2,5}x[0-9]{2,5}(@[0-9]{1,4}([.][0-9]{1,3})?Hz)?$' || exit 1; set -- mode "${1#*=}" ;;
@@ -47,7 +47,7 @@ screen_action() (   # screen_action ACTION ARGS [check|try] -- check: the argume
         mirror) [ "$#" = 1 ] && printf '%s\n' "$1" | grep -qE '^source=[A-Za-z0-9_.:-]{1,80}$' || exit 1; set -- mirror "${1#*=}" ;;
         *) exit 1 ;;
     esac
-    case $action in place|mirror) [ "$action:$2" = mirror:none ] || screen_is_port "$2" || { echo "no connected screen on port $2"; exit 1; } ;; esac
+    case $action in place|mirror) [ "$action:$2" = mirror:none ] || screen_is_port "$2" || { echo "$(tl 'no connected screen on port %s' "$2")"; exit 1; } ;; esac
     case $check in check) exit 0 ;; try) trial_start "$name" "$@"; exit ;; esac
     layout_screen "$name" "$@"
 )
@@ -56,6 +56,7 @@ screen_action() (   # screen_action ACTION ARGS [check|try] -- check: the argume
 # number tells two alike apart (Lenovo T24i-30 (2)), in get_outputs' order; a laptop's own is the built-in screen; one that
 # says no model goes by its port; outs is get_outputs' list
 SCREEN_CALLED_JQ='
+def tr: ($T[0][.] // .);
 def own: (.model // "") as $d | if ($d | type) != "string" or $d == "" or $d == "Unknown" or ($d | test("^0x[0-9A-Fa-f]+$")) then "" else $d | gsub("[|]"; "/") end;
 def brand: (.make // "") as $m | if ($m | type) != "string" or $m == "" then "" else ($m | split(" ") | .[0] // "" | gsub("[,.]+$"; "")) as $w
     | ({ASUSTek: "ASUS", Ancor: "ASUS", AUS: "ASUS", Goldstar: "LG", GSM: "LG", Microstep: "MSI", Hewlett: "HP", HWP: "HP", "GIGA-BYTE": "Gigabyte",
@@ -63,11 +64,13 @@ def brand: (.make // "") as $m | if ($m | type) != "string" or $m == "" then "" 
     | gsub("[|]"; "/") end;
 def named: own as $d | brand as $b | if $d == "" then "" elif $b == "" or ($d | ascii_downcase | startswith($b | ascii_downcase)) then $d else $b + " " + $d end;
 def builtin: .name | test("^(eDP|LVDS|DSI)-");
-def called: named as $d | .name as $n | if builtin and ([outs[] | select(builtin)] | length) == 1 then "built-in screen"
+def called: named as $d | .name as $n | if builtin and ([outs[] | select(builtin)] | length) == 1 then ("built-in screen" | tr)
     elif $d == "" then $n
     else [outs[] | select(named == $d) | .name] as $alike | if ($alike | length) < 2 then $d else $d + " (" + ($alike | index($n) + 1 | tostring) + ")" end end;
 '
 SCREEN_PAGE_JQ='
+def tr: ($T[0][.] // .);
+def trf($a): tr | sub("%s"; $a);
 def outs: ($screens[0] // []) | if type == "array" then . else [] end
     | map(select(type == "object" and (.name | type) == "string" and (.name | test("^[A-Za-z0-9_.:-]{1,80}$"))));
 '"$SCREEN_CALLED_JQ"'
@@ -77,16 +80,17 @@ def on: .active == true;
 def sent: "\(.width)x\(.height)" + (if (.refresh // 0) > 0 then "@\(.refresh / 1000)Hz" else "" end);
 def said: "\(.width)x\(.height)" + (if (.refresh // 0) > 0 then " \(.refresh / 10 | round / 100) Hz" else "" end);
 def turn: .transform // "normal";
-def turned: turn as $t | if $t == "normal" then [] elif $t == "90" or $t == "270" then ["portrait"] elif $t == "180" then ["upside down"] else ["mirrored"] end;
+def turned: turn as $t | if $t == "normal" then [] elif $t == "90" or $t == "270" then ["portrait" | tr] elif $t == "180" then ["upside down" | tr] else ["mirrored" | tr] end;
 def row: {sign: "blank", tool: null, more: [], columns: [], children: null, group: null} + .;
 def step($values; $now; $tool; $args; $key; $words):
     {values: $values, at: ($values | map(.sent) | index([$now])), set: {name: $tool, arguments: $args}, key: $key, words: $words};
 def place($a): "spark-shell://display/rows/screen/" + $a;
-def shows: ($mirror[.name] // null) as $m | [outs[] | select(.name == $m) | "shows " + called];
+def shows: ($mirror[.name] // null) as $m | [outs[] | select(.name == $m) | called as $c | ("shows %s" | trf($c))];
 '
 display_state() {   # -> "2 screens", "1 screen", nothing with no desktop
     wm_session || return 0
-    screens_json | jq -r 'if type == "array" and length > 0 then (if length == 1 then "1 screen" else "\(length) screens" end) else empty end' 2>/dev/null || :
+    _dsn=$(screens_json | jq -r 'if type == "array" then length else 0 end' 2>/dev/null) || _dsn=0
+    case ${_dsn:-0} in 0|'') ;; 1) tl '1 screen'; echo ;; *) tl '%s screens' "$_dsn"; echo ;; esac
 }
 provide_display_rows() {   # -> the display section as the dialog shows it: the map and a row a screen, the brightness, then idle and lock
     ROWS_READ=$TMP/once; read_once_end
@@ -99,31 +103,31 @@ provide_display_rows() {   # -> the display section as the dialog shows it: the 
     _pdt='[]'; ! wm_session || _pdt=$(touch_json) || _pdt='[]'
     _pds=$SAVER_OWN; ! saver_can || _pds="$SAVER_OWN $SAVER_NAMES"   # the savers that run here, and the one in use
     case " $_pds " in *" ${DISPLAY_SAVER:-clock} "*) ;; *) _pds="$_pds $DISPLAY_SAVER" ;; esac
-    jq -cn --slurpfile screens "$TMP/display.screens" --rawfile pictures "$TMP/display.pictures" --arg main "$(screen_main || :)" --arg sep "$PANEL_SEP" \
+    jq -cn --slurpfile T "$(lang_json)" --slurpfile screens "$TMP/display.screens" --rawfile pictures "$TMP/display.pictures" --arg main "$(screen_main || :)" --arg sep "$PANEL_SEP" \
         --argjson trial "$(trial_controls)" --argjson light "$_pdl" --argjson mirror "$_pdm" --argjson touch "$_pdt" --arg idle "${DISPLAY_IDLE:-10}" --arg lock "${DISPLAY_LOCK:-15}" --arg saver "${DISPLAY_SAVER:-clock}" --arg savers "$_pds" "$SCREEN_PAGE_JQ"'
         def minutes($id; $text; $now; $tool): ($now | tonumber) as $n
             | (([5, 10, 15, 30, 60] + [$n | select(. > 0)] | unique) + [0]) as $v
             | {id: ("display:" + $id), text: $text, group: "idle and lock",
-               step: step([$v[] | {shown: (if . == 0 then "never" else "\(.) min" end), sent: tostring}]; ($n | tostring); $tool; {}; "minutes"; ["sooner", "later"])} | row;
+               step: step([$v[] | {shown: (if . == 0 then ("never" | tr) else (tostring as $t | "%s min" | trf($t)) end), sent: tostring}]; ($n | tostring); $tool; {}; "minutes"; ["sooner", "later"])} | row;
         ($pictures | split("\n") | map(select(. != "") | split("\t") | {(.[0]): .[1]}) | add // {}) as $pic
         | ([outs[] | select(on)] | sort_by(.rect.x, .rect.y)) as $on
         | ($on + ([outs[] | select(on | not)] | sort_by(.name))) as $all
-        | {title: "display", state: (if ($all | length) == 0 then "" elif ($all | length) == 1 then "1 screen" else "\($all | length) screens" end),
+        | {title: "display", state: (if ($all | length) == 0 then "" elif ($all | length) == 1 then ("1 screen" | tr) else ("%s screens" | trf($all | length | tostring)) end),
            rows: ((if ($all | length) == 0 then [] else
               [{id: "display:map", text: "screens", group: "screens", move: {name: "display_position", arguments: {}},
                 screens: [$all[] | {name, text: called, x: (.rect.x // 0), y: (.rect.y // 0), w: (.rect.width // 0), h: (.rect.height // 0), on: on, main: is_main}
                                    + (if $pic[.name] then {picture: $pic[.name]} else {} end) + {children: place(.name)}]} | row]
               + [$all[] | {id: ("display:screen:" + .name), text: called, sign: "opens", children: place(.name), group: "screens",
-                  columns: [(if on then [.current_mode | if . == null then empty else "\(.width)x\(.height)" end] + turned + (if is_main then ["main"] else [] end) + shows else ["off"] end) | join(" \($sep) ")]} | row] end)
+                  columns: [(if on then [.current_mode | if . == null then empty else "\(.width)x\(.height)" end] + turned + (if is_main then ["main" | tr] else [] end) + shows else ["off" | tr] end) | join(" \($sep) ")]} | row] end)
             + (if $trial == null then [] else [{id:"display:trial",text:($trial.screen + " trial awaiting an answer or recovery"),group:"screens",
                 tool:{name:"display_back",arguments:$trial,said:"back"},more:[{name:"display_keep",arguments:$trial,said:"keep"}]} | row] end)
             + [($on | if length > 0 then .[] | {name, text: called} else {name: "", text: "brightness"} end) | select($light[.name] != null) | $light[.name] as $n | ([range(5; 101; 5), $n] | unique) as $v
                 | {id: ("display:brightness" + (if .name == "" then "" else ":" + .name end)), text, group: "brightness",
                    step: step([$v[] | {shown: "\(.)%", sent: tostring}]; ($n | tostring); "display_brightness"; (if .name == "" then {} else {screen: .name} end); "level"; ["dimmer", "brighter"])} | row]
             + [$touch[] | . as $d | {id: ("display:touch:" + .id), text: .name, group: "touch"}   # a touchscreen or pen: automatic, or the screen it is on; a step label of 12 bytes, so a long name goes by its port
-                + (if (.ok | not) or .shared then {columns: [if .shared then "two share its id" else "an id sway cannot be told" end], muted: true}
-                   elif .screen != "auto" and ([$on[].name] | index([$d.screen])) == null then {columns: ["its screen is off or unplugged"],
-                     more: ([{name: "display_touch", arguments: {device: .id, screen: "auto"}, said: "automatic"}] + [$on[] | {name: "display_touch", arguments: {device: $d.id, screen: .name}, said: ("on " + called)}])}
+                + (if (.ok | not) or .shared then {columns: [if .shared then "two share its id" else "an id sway cannot be told" end | tr], muted: true}
+                   elif .screen != "auto" and ([$on[].name] | index([$d.screen])) == null then {columns: ["its screen is off or unplugged" | tr],
+                     more: ([{name: "display_touch", arguments: {device: .id, screen: "auto"}, said: "automatic"}] + [$on[] | {name: "display_touch", arguments: {device: $d.id, screen: .name}, said: (called as $c | "on %s" | trf($c))}])}
                    else {step: step([{shown: (if .auto == "*" then "all screens" else "automatic" end), sent: "auto"}] + [$on[] | .name as $p | {shown: (own as $d | called | if utf8bytelength <= 12 then . elif $d != "" and ($d | utf8bytelength) <= 12 and ([outs[] | select(own == $d)] | length) == 1 then $d else $p[0:12] end), sent: $p}];
                                     .screen; "display_touch"; {device: .id}; "screen"; ["back", "next"])} end) | row]
             + [minutes("idle"; "idle screen"; $idle; "display_idle"),
@@ -138,7 +142,7 @@ provide_screen_rows() {   # provide_screen_rows NAME -> one screen's settings as
     screen_port_ok "$1" || return 1
     screens_json > "$TMP/display.screens" 2>/dev/null || :
     _psm=''; ! command -v wl-mirror >/dev/null 2>&1 || _psm=1
-    jq -cen --arg n "$1" --slurpfile screens "$TMP/display.screens" --arg main "$(screen_main || :)" --argjson mirror "$(screen_mirrors_json)" --arg canmirror "$_psm" "$SCREEN_PAGE_JQ"'
+    jq -cen --slurpfile T "$(lang_json)" --arg n "$1" --slurpfile screens "$TMP/display.screens" --arg main "$(screen_main || :)" --argjson mirror "$(screen_mirrors_json)" --arg canmirror "$_psm" "$SCREEN_PAGE_JQ"'
         def side($a; $b): if $a.x + $a.width <= $b.x then "left-of" elif $b.x + $b.width <= $a.x then "right-of"
             elif $a.y + $a.height <= $b.y then "above" elif $b.y + $b.height <= $a.y then "below"
             else ($b.x + $b.width / 2 - $a.x - $a.width / 2) as $dx | ($b.y + $b.height / 2 - $a.y - $a.height / 2) as $dy   # one over the other: the way their middles lie
@@ -163,18 +167,18 @@ provide_screen_rows() {   # provide_screen_rows NAME -> one screen's settings as
                    step: step([$usual + [$c] | unique[] | {shown: "\(. * 100 | round)%", sent: tostring}]; ($c | tostring); "display_scale"; {screen: $n}; "scale"; ["smaller", "larger"])} | row),
              ($s | turn as $t | [{shown: "left", sent: "270"}, {shown: "upright", sent: "normal"}, {shown: "right", sent: "90"}, {shown: "upside down", sent: "180"}] as $v   # sway turns the picture clockwise: 90 is a quarter to the right. Each turn beside the one it is reached from: a step shows the screen so, and keeps what it passes
                 | {id: ($id + "orientation"), text: "orientation"}
-                  + (if ($v | map(.sent) | index([$t])) == null then {columns: ["mirrored"], muted: true}   # the tool makes no mirrored one to go back to
+                  + (if ($v | map(.sent) | index([$t])) == null then {columns: ["mirrored" | tr], muted: true}   # the tool makes no mirrored one to go back to
                      else {step: step($v; $t; "display_transform"; {screen: $n}; "transform"; ["turn left", "turn right"])} end) | row)]
              + [if $s.features.adaptive_sync == true then {id: ($id + "vrr"), text: "variable refresh rate", switch: {on: ($s.adaptive_sync_status == "enabled"),
                    turn_on: {name: "display_vrr", arguments: {screen: $n, state: "on"}}, turn_off: {name: "display_vrr", arguments: {screen: $n, state: "off"}}}} | row else empty end]
              + [if $s.features.hdr == true then {id: ($id + "hdr"), text: "HDR", switch: {on: ($s.hdr == true),
                    turn_on: {name: "display_hdr", arguments: {screen: $n, state: "on"}}, turn_off: {name: "display_hdr", arguments: {screen: $n, state: "off"}}}} | row else empty end]
              + [$all[] | select(on and .name != $n) | .name as $o
-                | {id: ($id + "beside:" + $o), text: ("beside " + called),
+                | {id: ($id + "beside:" + $o), text: (called as $c | "beside %s" | trf($c)),
                    step: step([{shown: "left", sent: "left-of"}, {shown: "right", sent: "right-of"}, {shown: "above", sent: "above"}, {shown: "below", sent: "below"}];
                               side($s.rect; .rect); "display_place"; {screen: $n, other: $o}; "side"; ["back", "next"])} | row]
              + (if $canmirror == "" then [] else [$all[] | select(on and .name != $n and $mirror[.name] == null) | .name as $o   # a screen that shows another is shown by none
-                | {id: ($id + "mirror:" + $o), text: ("mirror " + called), switch: {on: ($mirror[$n] == $o),
+                | {id: ($id + "mirror:" + $o), text: (called as $c | "mirror %s" | trf($c)), switch: {on: ($mirror[$n] == $o),
                    turn_on: {name: "display_mirror", arguments: {screen: $n, source: $o}}, turn_off: {name: "display_mirror", arguments: {screen: $n, source: "none"}}}} | row] end)
            else [] end) as $rows
         | {title: ($s | called), state: (if $live then $res else "off" end),
@@ -185,7 +189,7 @@ provide_screen_rows() {   # provide_screen_rows NAME -> one screen's settings as
 provide_screen_modes() {   # provide_screen_modes NAME -> the resolutions it offers as rows, the largest first, the one in use checked
     screen_port_ok "$1" || return 1
     screens_json > "$TMP/display.screens" 2>/dev/null || :
-    jq -cen --arg n "$1" --slurpfile screens "$TMP/display.screens" --arg main '' --argjson mirror '{}' "$SCREEN_PAGE_JQ"'
+    jq -cen --slurpfile T "$(lang_json)" --arg n "$1" --slurpfile screens "$TMP/display.screens" --arg main '' --argjson mirror '{}' "$SCREEN_PAGE_JQ"'
         ([outs[] | select(.name == $n)][0] | select(. != null)) as $s | ($s.current_mode // {}) as $cm
         | ([$s.modes // [] | .[] | select((.width | type) == "number" and (.height | type) == "number")] | group_by([.width, .height])
            | map(([.[] | select(((.refresh // 0) - ($cm.refresh // 0)) | fabs < 10)][0] // max_by(.refresh // 0)) | {size: "\(.width)x\(.height)", sent: sent, area: [(.width * .height), .width]})
@@ -266,10 +270,10 @@ screen_config_read() {   # retain an immutable input and refuse an unreadable or
     [ "$(screen_config_sum)" = "$_screen_config_before" ]
 }
 screen_config_commit() {
-    [ "$(screen_config_sum)" = "$_screen_config_before" ] || { echo 'display configuration changed during apply; those changes are preserved'; return 1; }
+    [ "$(screen_config_sum)" = "$_screen_config_before" ] || { echo "$(tl 'display configuration changed during apply; those changes are preserved')"; return 1; }
     _screen_config_next=$(cksum < "$TMP/screens.next") || return 1
     write_whole "$SCREENS_CONF" cat "$TMP/screens.next" || return 1
-    [ "$(screen_config_sum)" = "$_screen_config_next" ] || { echo 'display configuration could not be confirmed'; return 1; }
+    [ "$(screen_config_sum)" = "$_screen_config_next" ] || { echo "$(tl 'display configuration could not be confirmed')"; return 1; }
 }
 # screens.conf, its one writer: an edit a line, REF US WORDS, puts REF's line of that kind in place of the one before (enable and
 # disable one kind; mirror SOURCE a comment, mirror none none); main US REF names the main screen; ID US touch REF|auto puts a
@@ -492,18 +496,18 @@ screen_operation() (   # the domain transaction surrounding direct CLI, MCP and 
     _doc=$(screen_before_command "${2:-}" "$_dor") || { layout_screen_now "$@"; exit; }
     [ -n "$_dor" ] || { layout_screen_now "$@"; exit; }
     _don=$(printf '%s' "$_dor" | cut -f1); _doi=$(printf '%s' "$_dor" | cut -f2)
-    _dot=$(receipt_begin display "$(jq -cn --arg port "$_don" --arg identity "$_doi" '{port:$port,identity:$identity}')" "$(jq -cn --arg command "$_doc" '{command:$command}')" '{}') || { echo 'display recovery record could not be written; nothing changed'; exit 1; }
+    _dot=$(receipt_begin display "$(jq -cn --arg port "$_don" --arg identity "$_doi" '{port:$port,identity:$identity}')" "$(jq -cn --arg command "$_doc" '{command:$command}')" '{}') || { echo "$(tl 'display recovery record could not be written; nothing changed')"; exit 1; }
     layout_screen_now "$@" || exit 1
-    _dog=$(screen_guard) || { echo 'display readback failed; the result is unconfirmed'; exit 1; }
-    receipt_finish "$_dot" "$(jq -cn --arg guard "$_dog" '{guard:$guard}')" || { echo 'display changed, but its recovery record is unconfirmed'; exit 1; }
+    _dog=$(screen_guard) || { echo "$(tl 'display readback failed; the result is unconfirmed')"; exit 1; }
+    receipt_finish "$_dot" "$(jq -cn --arg guard "$_dog" '{guard:$guard}')" || { echo "$(tl 'display changed, but its recovery record is unconfirmed')"; exit 1; }
     tool_call_json display_restore "$_dot" > "$TMP/screen.undo"
 )
 screen_restore() (   # TOKEN -- preserve every later display edit, including configuration edits
     if receipt_get "$1" display-light >/dev/null; then light_set "restore:$1"; exit $?; fi
-    _drr=$(receipt_get "$1" display) || { echo 'that display receipt is not available'; exit 1; }
-    [ "$(printf '%s' "$_drr" | jq -r .after.guard)" = "$(screen_guard)" ] || { echo 'display settings changed since this receipt; those changes are preserved'; exit 1; }
+    _drr=$(receipt_get "$1" display) || { echo "$(tl 'that display receipt is not available')"; exit 1; }
+    [ "$(printf '%s' "$_drr" | jq -r .after.guard)" = "$(screen_guard)" ] || { echo "$(tl 'display settings changed since this receipt; those changes are preserved')"; exit 1; }
     _drp=$(printf '%s' "$_drr" | jq -r .target.port)
-    [ "$(screen_find "$_drp" | cut -f2)" = "$(printf '%s' "$_drr" | jq -r .target.identity)" ] || { echo 'the display target changed; recovery is unconfirmed'; exit 1; }
+    [ "$(screen_find "$_drp" | cut -f2)" = "$(printf '%s' "$_drr" | jq -r .target.identity)" ] || { echo "$(tl 'the display target changed; recovery is unconfirmed')"; exit 1; }
     _drc=$(printf '%s' "$_drr" | jq -r .before.command)
     set -f; set -- $_drc; set +f
     case ${1:-}:$# in
@@ -514,7 +518,7 @@ screen_restore() (   # TOKEN -- preserve every later display edit, including con
         disable:1) layout_screen "$_drp" off ;;
         vrr:2|hdr:2|mirror:2) layout_screen "$_drp" "$@" ;;
         touch:2) layout_touch "$2" "$_drp" ;;   # a touchscreen or pen back on the screen it was on
-        *) echo 'invalid display recovery record'; exit 1 ;;
+        *) echo "$(tl 'invalid display recovery record')"; exit 1 ;;
     esac
 )
 
@@ -618,24 +622,24 @@ light_change() (
         restore:*) _light_record=$(receipt_get "${1#restore:}" display-light) || exit 1
             _light_port=$(printf '%s' "$_light_record" | jq -r '.target.port // ""') ;;
         *) _light_port=$(light_port "${2:-}")
-            [ -z "${2:-}" ] || screen_port_ok "$2" || { echo 'brightness takes a screen by its port'; exit 1; } ;;
+            [ -z "${2:-}" ] || screen_port_ok "$2" || { echo "$(tl 'brightness takes a screen by its port')"; exit 1; } ;;
     esac
-    _light_target=$(light_target "$_light_port") || { echo "no brightness to set${_light_port:+ on $_light_port} (a laptop's backlight, or a screen that speaks DDC/CI)"; exit 1; }
+    _light_target=$(light_target "$_light_port") || { echo "$(tl "no brightness to set%s (a laptop's backlight, or a screen that speaks DDC/CI)" "${_light_port:+ on $_light_port}")"; exit 1; }
     _light_now=$(light_read "$_light_target")
-    bar_whole "$_light_now" && [ "$_light_now" -le 100 ] || { echo 'brightness could not be read; nothing changed'; exit 1; }
+    bar_whole "$_light_now" && [ "$_light_now" -le 100 ] || { echo "$(tl 'brightness could not be read; nothing changed')"; exit 1; }
     case ${1:-} in
         restore:*)
             printf '%s' "$_light_record" | jq -e --arg id "$_light_target" --argjson level "$_light_now" '.target.id == $id and .after.level == $level' >/dev/null \
-                || { echo 'brightness changed since this receipt; those changes are preserved'; exit 1; }
+                || { echo "$(tl 'brightness changed since this receipt; those changes are preserved')"; exit 1; }
             _light_to=$(printf '%s' "$_light_record" | jq -r .before.level) ;;
         up|+5) _light_to=$((_light_now + 5)) ;; down|-5) _light_to=$((_light_now - 5)) ;;
         [1-9]|[1-9][0-9]|100) _light_to=$1 ;;
-        *) echo 'brightness takes 1 to 100, up or down'; exit 1 ;;
+        *) echo "$(tl 'brightness takes 1 to 100, up or down')"; exit 1 ;;
     esac
     [ "$_light_to" -le 100 ] || _light_to=100
     [ "$_light_to" -ge 1 ] || _light_to=1
     _light_token=$(receipt_begin display-light "$(jq -cn --arg id "$_light_target" --arg port "$_light_port" '{id:$id,port:$port}')" "$(jq -cn --argjson n "$_light_now" '{level:$n}')" "$(jq -cn --argjson n "$_light_to" '{level:$n}')") || exit 1
-    [ "$(light_target "$_light_port")" = "$_light_target" ] && [ "$(light_read "$_light_target")" = "$_light_now" ] || { echo 'brightness changed before apply; inspect it again'; exit 1; }
+    [ "$(light_target "$_light_port")" = "$_light_target" ] && [ "$(light_read "$_light_target")" = "$_light_now" ] || { echo "$(tl 'brightness changed before apply; inspect it again')"; exit 1; }
     printf unconfirmed > "$TMP/action.status" || exit 1
     case $_light_target in
         backlight:*) bar_timeout brightnessctl -q -c backlight --device "${_light_target#*:}" set "$_light_to%" >/dev/null 2>&1 ;;
@@ -644,15 +648,15 @@ light_change() (
             _light_max=$(printf '%s\n' "$_light_raw" | awk '$1 == "VCP" && $2 == "10" {print $5}')
             bar_whole "$_light_max" && [ "$_light_max" -gt 0 ] && [ "$_light_max" -le 65535 ] || exit 1
             bar_timeout ddcutil --bus "$_light_bus" setvcp 10 "$(((_light_to * _light_max + 50) / 100))" >/dev/null 2>&1 ;;
-    esac || { echo 'brightness could not be set; inspect its current value'; exit 1; }
+    esac || { echo "$(tl 'brightness could not be set; inspect its current value')"; exit 1; }
     _light_after=$(light_read "$_light_target")
-    [ "$(light_target "$_light_port")" = "$_light_target" ] && bar_whole "$_light_after" && [ "$_light_after" -le 100 ] || { echo 'brightness readback failed; the result is unconfirmed'; exit 1; }
+    [ "$(light_target "$_light_port")" = "$_light_target" ] && bar_whole "$_light_after" && [ "$_light_after" -le 100 ] || { echo "$(tl 'brightness readback failed; the result is unconfirmed')"; exit 1; }
     _light_diff=$((_light_after - _light_to))
-    [ "$_light_diff" -ge -1 ] && [ "$_light_diff" -le 1 ] || { echo 'the display did not confirm the requested brightness'; exit 1; }
+    [ "$_light_diff" -ge -1 ] && [ "$_light_diff" -le 1 ] || { echo "$(tl 'the display did not confirm the requested brightness')"; exit 1; }
     receipt_finish "$_light_token" "$(jq -cn --argjson n "$_light_after" '{level:$n}')" || exit 1
     jq -cn --arg receipt "$_light_token" '{name:"display_restore",arguments:{receipt:$receipt}}' > "$TMP/screen.undo" || exit 1
     case $_light_target in ddc:*) write_whole "$STATE_DIR/light.ddc-$_light_bus" printf '%s\n' "$_light_after" || exit 1 ;; esac
     read_once_end
     bar_redraw
-    printf '%sbrightness at %s%%\n' "${_light_port:+$_light_port }" "$_light_after"
+    printf '%s\n' "$(tl '%sbrightness at %s%%' "${_light_port:+$_light_port }" "$_light_after")"
 )

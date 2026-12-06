@@ -138,14 +138,14 @@ sparkbar_no_pins() {   # sparkbar_no_pins pin|unpin|hide|show|gauge|ungauge|move
     ! sparkbar_draws || return 0
     case $1 in hide|show) _snw='hide and show need' ;; move) _snw='a move needs' ;; gauge|ungauge) _snw='gauges need' ;; *) _snw='pins need' ;; esac
     if [ "$DESKTOP_BAR" != yes ]; then echo "$_snw the bar shown: it is hidden (spark-shell bar on --desktop shows it)"
-    else echo "$_snw spark-bar: sway's bar draws the bar here, and it shows every module (spark-shell on desktop)"; fi
+    else echo "$(tl "%s spark-bar: sway's bar draws the bar here, and it shows every module (spark-shell on desktop)" "$_snw")"; fi
 }
 sparkbar_keys() {   # Super+equal: the keyboard on the bar
     [ "$DESKTOP_BAR" = yes ] || refuse_in bar "the bar is hidden (spark-shell bar on --desktop shows it)"
     _sbp=$(sparkbar_pid) || refuse_in bar "the bar takes no keys here: spark-bar is not running (spark-shell on desktop)"
     ! wm_covered || refuse_in bar "a full-screen window covers the bar: it takes no keys there"
     kill -USR1 "$_sbp" 2>/dev/null || :
-    echo "the bar has the keys: the arrows move, Enter acts, Esc leaves"
+    echo "$(tl 'the bar has the keys: the arrows move, Enter acts, Esc leaves')"
 }
 # the tray: a bar of sway's own hosts the apps' icons alone, over the strip spark-bar leaves clear at its right end, on
 # the first screen. It is made where the bar stands, at login, after a reload, which drops it, and by the verbs; a change

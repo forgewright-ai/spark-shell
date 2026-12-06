@@ -488,7 +488,15 @@ pub(super) fn row_acts(app: &App, r: &model::Row) -> Vec<Act> {
     if let Some(t) = &r.tool {
         out.push(Act::key(&app.step_words(t), &enter, Target::Key(HintKey::Enter)));
     } else if let Some(sw) = &r.switch {
-        out.push(Act::key(if sw.on { "turn off" } else { "turn on" }, &enter, Target::Key(HintKey::Enter)));
+        out.push(Act::key(
+            &if sw.on {
+                spark_theme::lang::tr("turn off")
+            } else {
+                spark_theme::lang::tr("turn on")
+            },
+            &enter,
+            Target::Key(HintKey::Enter),
+        ));
     } else if r.pick.is_some() {
         out.push(Act::key("choose", &enter, Target::Key(HintKey::Enter))); // as the key bar says it
     } else if r.children.is_some() {
@@ -734,16 +742,23 @@ fn power(app: &App, pen: &Pen, p: usize, r: &model::Row, room: f64) -> Look {
         (
             "windows".to_string(),
             match (windows.len(), keeps) {
-                (0, _) => "none open".to_string(),
+                (0, _) => spark_theme::lang::tr("none open").to_string(),
                 (n, true) => format!("{n} kept"),
                 (n, false) => format!("{n} closed"),
             },
         ),
-        ("this session".to_string(), app.providers[p].title.trim().to_string()),
+        (spark_theme::lang::tr("this session").to_string(), app.providers[p].title.trim().to_string()),
     ];
     look.facts.retain(|(_, v)| !v.is_empty());
     if !windows.is_empty() && r.tool.is_some() {
-        look.body.push(head(&m, if keeps { "stays open" } else { "closes" }));
+        look.body.push(head(
+            &m,
+            &if keeps {
+                spark_theme::lang::tr("stays open")
+            } else {
+                spark_theme::lang::tr("closes")
+            },
+        ));
         for (name, title, _) in windows {
             look.body.push(named(&m, &name, &title));
         }
@@ -820,7 +835,9 @@ impl Desk {
             let words = super::heading_words(g);
             let (name, rest) = super::heading_parts(&words);
             let screen = rest.rsplit(" \u{b7} ").next().unwrap_or("").trim().to_string();
-            let this = rest.split(" \u{b7} ").any(|w| w.trim() == "this one");
+            let this = rest
+                .split(" \u{b7} ")
+                .any(|w| w.trim() == "this one" || w.trim() == spark_theme::lang::tr("this one"));
             if !screens.iter().any(|s| s.0 == screen) {
                 screens.push((screen.clone(), shape(&screen), vec![]));
             }
@@ -943,7 +960,7 @@ fn workspace(app: &App, pen: &Pen, p: usize, r: &model::Row, room: f64) -> Look 
         if !look.body.is_empty() {
             look.body.push(air(&m, 16.0));
         }
-        look.body.push(head(&m, "your screens"));
+        look.body.push(head(&m, &spark_theme::lang::tr("your screens")));
         look.body.push(Row {
             h: desk.height(&m, room - m.px(24.0)),
             pick: None,
@@ -1052,7 +1069,7 @@ impl Month {
 /// The month drawn as a page has it: the days' initials, then a week a line, each day its number at its corner, today
 /// in the accent and underlined, the day lit on the lit row's ground, a day's first reminder under its number.
 pub(super) fn draw_month(pen: &mut Pen, mo: &Month, x: f64, top: f64, w: f64, bottom: f64) {
-    use crate::calendar::{weeks_from, DAYS};
+    use crate::calendar::weeks_from;
     let m = *pen.m;
     let t = pen.t;
     let cw = (w / 7.0).floor();
@@ -1060,7 +1077,7 @@ pub(super) fn draw_month(pen: &mut Pen, mo: &Month, x: f64, top: f64, w: f64, bo
         return;
     }
     for i in 0..7 {
-        let d = DAYS[(i + usize::from(mo.monday)) % 7];
+        let d = crate::calendar::day_head((i + usize::from(mo.monday)) % 7);
         pen.text(x + i as f64 * cw + m.px(10.0), top + m.px(20.0), d, Size::Small, t.muted, false);
     }
     pen.fill(x, top + m.px(DAYS_H) - 1.0, cw * 7.0, 1.0, t.lit);
@@ -1104,8 +1121,7 @@ pub(super) fn draw_month(pen: &mut Pen, mo: &Month, x: f64, top: f64, w: f64, bo
 /// The Calendar's page: the month of the reminder lit, else the month shown, large, each day's reminders in it; over it
 /// the day lit or today; beside it a new reminder, the months before and after, and the lit reminder's own steps.
 pub(super) fn calendar(app: &App, pen: &Pen, f: &Frame, items: &[Item]) -> Look {
-    use crate::calendar::{shift, weekday, ymd, MONTHS};
-    const WEEKDAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    use crate::calendar::{shift, weekday, ymd};
     let m = *pen.m;
     let room = f.page.right - f.page.left;
     let Some((ty, tm, td)) = app.today else { return Look::default() };
@@ -1141,14 +1157,21 @@ pub(super) fn calendar(app: &App, pen: &Pen, f: &Frame, items: &[Item]) -> Look 
     };
     let (dy, dm, dd) = lit_day.unwrap_or((ty, tm, td));
     let _ = lit_row;
-    let named = format!("{} {} {}", WEEKDAYS[weekday(dy, dm, dd) as usize % 7], dd, MONTHS[(dm - 1) as usize]);
-    let what = if (dy, dm, dd) == (ty, tm, td) { format!("today, {named}") } else { named };
-    let count = |n: usize| if n == 1 { "1 reminder".to_string() } else { format!("{n} reminders") };
+    let named = crate::calendar::date_said("%A %d %B", weekday(dy, dm, dd) as usize % 7, dd, (dm - 1) as usize, dy);
+    let what = if (dy, dm, dd) == (ty, tm, td) {
+        spark_theme::lang::trf("today, %s", &named)
+    } else {
+        named
+    };
+    let count = |n: usize| spark_theme::lang::trn(n as u64, "%s reminder", "%s reminders");
     let ahead = reminders.iter().filter(|r| (r.0, r.1, r.2) >= (ty, tm, td)).count();
     let mut look = Look {
-        name: format!("{} {}", MONTHS[(month - 1) as usize], year),
+        name: format!("{} {}", crate::calendar::month((month - 1) as usize), year),
         what,
-        facts: vec![("this month".to_string(), count(mine.len())), ("ahead".to_string(), count(ahead))],
+        facts: vec![
+            (spark_theme::lang::tr("this month").to_string(), count(mine.len())),
+            ("ahead".to_string(), count(ahead)),
+        ],
         ..Look::default()
     };
     if let Some(zone) = app
@@ -1179,8 +1202,10 @@ pub(super) fn calendar(app: &App, pen: &Pen, f: &Frame, items: &[Item]) -> Look 
     let _ = (room, items);
     let keys = &app.cfg.keys;
     look.acts.push(Act::key("new reminder", keys.label(HintKey::New), Target::Key(HintKey::New)));
-    look.acts.push(Act::key("month before", "\u{2190}", Target::Key(HintKey::Left)));
-    look.acts.push(Act::key("month after", "\u{2192}", Target::Key(HintKey::Right)));
+    look.acts
+        .push(Act::key(&spark_theme::lang::tr("month before"), "\u{2190}", Target::Key(HintKey::Left)));
+    look.acts
+        .push(Act::key(&spark_theme::lang::tr("month after"), "\u{2192}", Target::Key(HintKey::Right)));
     if let Some((_, r)) = lit_row.filter(|_| lit_day.is_some()) {
         look.acts.push(Act::Gap);
         look.acts.extend(row_acts(app, r));
@@ -1257,7 +1282,7 @@ pub(super) fn dest(app: &App, pen: &Pen, d: usize, room: f64) -> Look {
                 vec![]
             } else {
                 vec![
-                    head(&m, "your screens"),
+                    head(&m, &spark_theme::lang::tr("your screens")),
                     Row {
                         h: desk.height(&m, room - m.px(24.0)),
                         pick: None,

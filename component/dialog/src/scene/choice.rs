@@ -255,7 +255,10 @@ fn parts(app: &App, item: &Item) -> Option<Parts> {
         }
     }
     if let Some(sw) = &row.switch {
-        return Some(words(&row.text, vec![word("on", 0, sw.on), word("off", 1, !sw.on)]));
+        return Some(words(
+            &row.text,
+            vec![word(&spark_theme::lang::tr("on"), 0, sw.on), word(&spark_theme::lang::tr("off"), 1, !sw.on)],
+        ));
     }
     // a choice with a list behind it: the one in use stands where the options do
     if row.choice && row.children.is_some() && crate::appearance::display(app) {

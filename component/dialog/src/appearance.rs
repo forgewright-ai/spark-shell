@@ -126,7 +126,7 @@ pub(crate) fn overview(p: usize, source: &Rows, out: &mut Vec<Item>) -> bool {
     }
     let groups: &[(&str, &[&str])] = &[
         (
-            "wallpaper and motion",
+            &spark_theme::lang::tr("wallpaper and motion"),
             &["theme:wallpaper", "theme:row:wallpaper-motion", "theme:row:dialog-motion"],
         ),
         ("fonts and icons", &["theme:row:font", "theme:row:text-size", "theme:row:icon-set"]),
@@ -139,7 +139,7 @@ pub(crate) fn overview(p: usize, source: &Rows, out: &mut Vec<Item>) -> bool {
                 "theme:row:app-spacing",
             ],
         ),
-        ("manage themes", &["theme:save", "theme:picture", "theme:none"]),
+        (&spark_theme::lang::tr("manage themes"), &["theme:save", "theme:picture", "theme:none"]),
     ];
     for (group, ids) in groups {
         let mut rows = ids.iter().filter_map(|id| index(id)).peekable();

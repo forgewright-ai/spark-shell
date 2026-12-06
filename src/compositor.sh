@@ -254,12 +254,12 @@ wm_erase() {   # wm_erase N -- N characters back
 }
 wm_missing() {   # wm_missing lock|capture|pick|copy|capture-failed -> the line that says so
     case $1 in
-        lock) echo 'no lock here: neither spark-shell on desktop nor swaylock (spark-shell on desktop)' ;;
-        capture) echo 'grim is not installed: run spark-shell on desktop' ;;
-        pick) echo 'slurp is not installed: run spark-shell on desktop' ;;
-        copy) echo 'cannot copy: wl-copy is not installed (spark-shell on desktop)' ;;
-        type) echo 'wtype is not installed (spark-shell on desktop)' ;;
-        capture-failed) echo 'grim could not take the picture' ;;
+        lock) echo "$(tl 'no lock here: neither spark-shell on desktop nor swaylock (spark-shell on desktop)')" ;;
+        capture) echo "$(tl 'grim is not installed: run spark-shell on desktop')" ;;
+        pick) echo "$(tl 'slurp is not installed: run spark-shell on desktop')" ;;
+        copy) echo "$(tl 'cannot copy: wl-copy is not installed (spark-shell on desktop)')" ;;
+        type) echo "$(tl 'wtype is not installed (spark-shell on desktop)')" ;;
+        capture-failed) echo "$(tl 'grim could not take the picture')" ;;
     esac
 }
 
@@ -272,4 +272,4 @@ wm_tools_said() {
 }
 wm_client() { printf 'swaymsg'; }
 wm_queries_said() { printf 'swaymsg -t get_outputs|get_workspaces|get_tree|get_inputs'; }
-wm_workspace_said() { printf 'swaymsg workspace number N goes to one'; }
+wm_workspace_said() { printf '%s' "$(tl 'swaymsg workspace number N goes to one')"; }

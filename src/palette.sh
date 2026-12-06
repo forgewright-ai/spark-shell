@@ -114,21 +114,21 @@ look_set() { env_put "$1/look.env" "$2" "$3"; }   # look_set DIR KEY VALUE -- in
 # a saved theme may come from another machine
 look_ok() {   # look_ok DIR -> 0, or why and 1
     _lf=$1/look.env
-    [ -f "$_lf" ] || { ! dir_there "$_lf" || { echo "its look.env is not a file"; return 1; }; return 0; }
-    [ -r "$_lf" ] || { echo "its look.env cannot be read"; return 1; }
+    [ -f "$_lf" ] || { ! dir_there "$_lf" || { echo "$(tl 'its look.env is not a file')"; return 1; }; return 0; }
+    [ -r "$_lf" ] || { echo "$(tl 'its look.env cannot be read')"; return 1; }
     _lb=$(grep -nEv '^[[:space:]]*(#|$)|^[A-Z_0-9]+=[^;`$()|&<>]*$' "$_lf" | head -1 | cut -d: -f1)
     [ -z "$_lb" ] || { echo "line $_lb of its look.env is not KEY=value"; return 1; }
-    [ "$(LC_ALL=C tr -d '\n -~\200-\377' < "$_lf" | wc -c)" -eq 0 ] || { echo "its look.env holds a control character"; return 1; }   # counted: to grep a NUL ends the line
-    _lv=$(look_get "$1" FORMAT); case $_lv in ''|1|2) ;; [1-9]|[1-9][0-9]) echo "it was made by a newer spark-shell (format $_lv, this one reads $LOOK_FORMAT) -- spark-shell update"; return 1 ;; *) echo "its FORMAT is not a number"; return 1 ;; esac
+    [ "$(LC_ALL=C tr -d '\n -~\200-\377' < "$_lf" | wc -c)" -eq 0 ] || { echo "$(tl 'its look.env holds a control character')"; return 1; }   # counted: to grep a NUL ends the line
+    _lv=$(look_get "$1" FORMAT); case $_lv in ''|1|2) ;; [1-9]|[1-9][0-9]) echo "it was made by a newer spark-shell (format $_lv, this one reads $LOOK_FORMAT) -- spark-shell update"; return 1 ;; *) echo "$(tl 'its FORMAT is not a number')"; return 1 ;; esac
     _lv=$(look_get "$1" FONT); [ -z "$_lv" ] || font_ok "$_lv" || { echo "its FONT is not a face and a size (letters, digits, spaces and : = . + _ -)"; return 1; }
-    _lv=$(look_get "$1" FACE); case $_lv in *[!a-z]*) _lv=-- ;; esac; case " $FONT_FACES " in *" ${_lv:-neon} "*) ;; *) echo "its FACE is not neon, argon, xenon, radon or krypton"; return 1 ;; esac
+    _lv=$(look_get "$1" FACE); case $_lv in *[!a-z]*) _lv=-- ;; esac; case " $FONT_FACES " in *" ${_lv:-neon} "*) ;; *) echo "$(tl 'its FACE is not neon, argon, xenon, radon or krypton')"; return 1 ;; esac
     _lv=$(look_get "$1" TEXT_SIZE); case $_lv in ''|[6-9]|[1-3][0-9]|40) ;; *) echo "its TEXT_SIZE is not 6 to 40"; return 1 ;; esac
-    _lv=$(look_get "$1" ANIMATION); case $_lv in *[!a-z]*) _lv=-- ;; esac; case " none own $ANIMATION_NAMES " in *" ${_lv:-none} "*) ;; *) echo "its ANIMATION is not none, own or one of $(printf '%s' "$ANIMATION_NAMES" | sed 's/ /, /g')"; return 1 ;; esac
-    _lv=$(look_get "$1" GALLERY); [ -z "$_lv" ] || gallery_num "$_lv" >/dev/null || { echo "its GALLERY is not a gallery release (gallery-v1, gallery-v2...)"; return 1; }
-    _lv=$(look_get "$1" ALPHA); [ -z "$_lv" ] || alpha_ok "$_lv" || { echo "its ALPHA is not 0 to 1"; return 1; }
-    _lv=$(look_get "$1" POINTER); pointer_ok "$_lv" || { echo "its POINTER is not a cursor theme's NAME and SIZE"; return 1; }
-    _lv=$(look_get "$1" DRAWING); [ -z "$_lv" ] || wall_shipped "$_lv" || { echo "its DRAWING is not one of the drawings"; return 1; }
-    _lv=$(look_get "$1" PALETTE); case $_lv in .*|*[!A-Za-z0-9._-]*) echo "its PALETTE is not a palette's name"; return 1 ;; esac
+    _lv=$(look_get "$1" ANIMATION); case $_lv in *[!a-z]*) _lv=-- ;; esac; case " none own $ANIMATION_NAMES " in *" ${_lv:-none} "*) ;; *) echo "$(tl 'its ANIMATION is not none, own or one of %s' "$(printf '%s' "$ANIMATION_NAMES" | sed 's/ /, /g')")"; return 1 ;; esac
+    _lv=$(look_get "$1" GALLERY); [ -z "$_lv" ] || gallery_num "$_lv" >/dev/null || { echo "$(tl 'its GALLERY is not a gallery release (gallery-v1, gallery-v2...)')"; return 1; }
+    _lv=$(look_get "$1" ALPHA); [ -z "$_lv" ] || alpha_ok "$_lv" || { echo "$(tl 'its ALPHA is not 0 to 1')"; return 1; }
+    _lv=$(look_get "$1" POINTER); pointer_ok "$_lv" || { echo "$(tl "its POINTER is not a cursor theme's NAME and SIZE")"; return 1; }
+    _lv=$(look_get "$1" DRAWING); [ -z "$_lv" ] || wall_shipped "$_lv" || { echo "$(tl 'its DRAWING is not one of the drawings')"; return 1; }
+    _lv=$(look_get "$1" PALETTE); case $_lv in .*|*[!A-Za-z0-9._-]*) echo "$(tl "its PALETTE is not a palette's name")"; return 1 ;; esac
     _lv=$(look_get "$1" BAR_GLYPHS); case $_lv in ''|signs|words) ;; *) echo "its BAR_GLYPHS is not signs or words"; return 1 ;; esac
     _lv=$(look_get "$1" GLYPH_FAMILY); case $_lv in *[!a-z]*) _lv=-- ;; esac; case " $GLYPH_FAMILIES " in *" ${_lv:-stone} "*) ;; *) echo "its GLYPH_FAMILY is not stone, star or banner"; return 1 ;; esac   # a theme's BAR_WORKSPACES (a glyph style before v0.135): never read
     _lv=$(look_get "$1" WALLPAPER_MOTION); case $_lv in ''|on|off) ;; *) echo "its WALLPAPER_MOTION is not on or off"; return 1 ;; esac
@@ -138,16 +138,16 @@ look_ok() {   # look_ok DIR -> 0, or why and 1
     case $_lv in
         '') ;;
         picture) _lp=$(look_get "$1" PICTURE)
-            case $_lp in ''|.*|*/*) echo "its PICTURE is not a file name in the folder"; return 1 ;; esac
-            path_ok "$1/$_lp" && [ -f "$1/$_lp" ] && [ ! -L "$1/$_lp" ] || { echo "its PICTURE is not a file of the folder's own"; return 1; }
-            [ -r "$1/$_lp" ] || { echo "its $_lp cannot be read"; return 1; }
-            pic_magic "$1/$_lp" || { echo "its $_lp is not a PNG, a JPEG, a WebP or a GIF"; return 1; }
-            case " $WALL_TYPES " in *" $(printf '%s' "${_lp##*.}" | tr 'A-Z' 'a-z') "*) ;; *) echo "its PICTURE is not a picture ($WALL_TYPES)"; return 1 ;; esac ;;
+            case $_lp in ''|.*|*/*) echo "$(tl 'its PICTURE is not a file name in the folder')"; return 1 ;; esac
+            path_ok "$1/$_lp" && [ -f "$1/$_lp" ] && [ ! -L "$1/$_lp" ] || { echo "$(tl "its PICTURE is not a file of the folder's own")"; return 1; }
+            [ -r "$1/$_lp" ] || { echo "$(tl 'its %s cannot be read' "$_lp")"; return 1; }
+            pic_magic "$1/$_lp" || { echo "$(tl 'its %s is not a PNG, a JPEG, a WebP or a GIF' "$_lp")"; return 1; }
+            case " $WALL_TYPES " in *" $(printf '%s' "${_lp##*.}" | tr 'A-Z' 'a-z') "*) ;; *) echo "$(tl 'its PICTURE is not a picture (%s)' "$WALL_TYPES")"; return 1 ;; esac ;;
         *) wall_value_ok "$_lv" || { echo "its WALLPAPER is not default, a drawing's name, #rrggbb or a picture's full path with $PATH_SAID"; return 1; } ;;
     esac
 }
 theme_usable() {   # theme_usable NAME -> 0 when it can be used (palette_render's files made), or why in one line and 1
-    theme_at "$1" || { echo "no palette named $1 (spark-shell theme list)"; return 1; }
+    theme_at "$1" || { echo "$(tl 'no palette named %s (spark-shell theme list)' "$1")"; return 1; }
     [ -z "$_tad" ] || look_ok "$_tad" || return 1
     palette_render "$1" || { echo "$PALETTE_WHY"; return 1; }
 }
@@ -213,7 +213,7 @@ themes_recover() {   # the caller holds the themes' lock
     done
 }
 theme_name_free() {   # theme_name_free NAME -> 0 when a theme can be made by that name, or why not in one line and 1
-    case " $THEME_WORDS " in *" $1 "*) echo "$1 is a word of spark-shell theme, so no theme can go by it"; return 1 ;; esac
+    case " $THEME_WORDS " in *" $1 "*) echo "$(tl '%s is a word of spark-shell theme, so no theme can go by it' "$1")"; return 1 ;; esac
     [ -z "$(theme_kind "$1")" ] || { echo "$1 is taken -- another name"; return 1; }
     ! dir_there "$PALETTE_DIR/$1" || { echo "$PALETTE_DIR/$1 is there and is no theme -- move it, or another name"; return 1; }
 }
@@ -262,15 +262,15 @@ kept_back() {   # kept_back KIND [NAME] -> the one before NAME in the history (t
 }
 kept_when() {   # kept_when EPOCH -> today 10:12, yesterday 18:40, monday 09:15, else 3 oct
     _kd=$(when_of "$1" %Y%m%d); _kt=$(when_of "$1" %H:%M); _now=$(date +%s)
-    if [ "$_kd" = "$(date +%Y%m%d)" ]; then printf 'today %s' "$_kt"
-    elif [ "$_kd" = "$(when_of $((_now - 86400)) %Y%m%d)" ]; then printf 'yesterday %s' "$_kt"
-    elif [ $((_now - $1)) -lt $((6 * 86400)) ]; then printf '%s %s' "$(when_of "$1" %A | tr 'A-Z' 'a-z')" "$_kt"
-    else printf '%s' "$(when_of "$1" '%e %b' | sed 's/^ *//' | tr 'A-Z' 'a-z')"; fi
+    if [ "$_kd" = "$(date +%Y%m%d)" ]; then tl 'today %s' "$_kt"
+    elif [ "$_kd" = "$(when_of $((_now - 86400)) %Y%m%d)" ]; then tl 'yesterday %s' "$_kt"
+    elif [ $((_now - $1)) -lt $((6 * 86400)) ]; then printf '%s %s' "$(when_said "$1" %A | tr 'A-Z' 'a-z')" "$_kt"
+    else printf '%s' "$(when_said "$1" '%e %b' | sed 's/^ *//' | tr 'A-Z' 'a-z')"; fi
 }
 kept_delete_ok() {   # kept_delete_ok KIND NAME -> 0 to go on; a terminal asks
     [ -t 0 ] && { : < /dev/tty; } 2>/dev/null || return 0
-    printf 'delete the %s %s? [y/N] ' "$1" "$2" > /dev/tty; IFS= read -r _y < /dev/tty || _y=''
-    case $_y in y|Y|yes) return 0 ;; *) echo "kept"; return 1 ;; esac
+    tl 'delete the %s %s? [y/N] ' "$1" "$2" > /dev/tty; IFS= read -r _y < /dev/tty || _y=''
+    case $_y in y|Y|yes|s|S|si|"$(printf 's\303\255')") return 0 ;; *) echo "$(tl kept)"; return 1 ;; esac
 }
 palette_names() { for _p in "$REPO"/gallery/theme/*.env "$PALETTE_DIR"/*.env; do [ -f "$_p" ] || continue; _n=${_p##*/}; printf '%s\n' "${_n%.env}"; done | sort -u; }
 palette_get() { sed -n "s/^$2=//p" "$1" | tail -1 | tr -d '"\r'; }   # palette_get FILE KEY
@@ -305,7 +305,7 @@ palette_reference() (
     printf '%s (custom)\n' "$_label"
 )
 palette_export() (
-    case ${2:-env} in env|"$TERM_NAME"|kitty|ghostty|alacritty) ;; *) echo "choose a palette format: $TERM_PALETTE_FORMATS" >&2; return 1 ;; esac
+    case ${2:-env} in env|"$TERM_NAME"|kitty|ghostty|alacritty) ;; *) echo "$(tl 'choose a palette format: %s' "$TERM_PALETTE_FORMATS")" >&2; return 1 ;; esac
     TMP=$TMP/terminal-palette
     mkdir -p "$TMP" || return 1
     palette_render "$1" || { echo "$PALETTE_WHY" >&2; return 1; }
@@ -323,7 +323,7 @@ console_render() {   # console_render RRGGBB... (16) -> $TMP/console-colors and 
     printf '\033]P%s%s' $_esc > "$TMP/console-colors" && printf '%s\n%s\n%s\n' "${_r#,}" "${_g#,}" "${_b#,}" > "$TMP/console-colors.rgb"
 }
 palette_render() {   # palette_render NAME -> $TMP's three files; 1 and PALETTE_WHY when they cannot be
-    if ! _f=$(palette_file "$1"); then PALETTE_WHY="no palette named $1 (spark-shell theme list)"; return 1; fi
+    if ! _f=$(palette_file "$1"); then PALETTE_WHY=$(tl 'no palette named %s (spark-shell theme list)' "$1"); return 1; fi
     if [ ! -r "$_f" ]; then PALETTE_WHY="$_f cannot be read"; return 1; fi
     _prk=$(palette_lines "$1" "$_f") || { PALETTE_WHY="$_f: $_prk"; return 1; }
     # shellcheck disable=SC2046   # sixteen colors, split on purpose
@@ -596,11 +596,11 @@ desktop_live_cmd() {   # -> one compositor command; not the wallpaper
     printf '%s' "$_c"
 }
 theme_preview() (   # theme_preview NAME|off -- nothing written; a subshell: the caller's palette stays
-    case ${1:-} in '') echo "preview takes a palette's name, or off"; exit 1 ;; esac
+    case ${1:-} in '') echo "$(tl "preview takes a palette's name, or off")"; exit 1 ;; esac
     MODE=apply; LOOK_PREVIEW=1
     if [ "$1" = off ]; then config_load; theme_load
     else
-        [ "$1" != none ] || { echo "none has no colors to show"; exit 1; }
+        [ "$1" != none ] || { echo "$(tl 'none has no colors to show')"; exit 1; }
         palette_render "$1" || { echo "$PALETTE_WHY"; exit 1; }
         [ "$OS" = Darwin ] || [ "$DESKTOP" != sway ] || wall_yours || ! _pw=$(wall_for_palette "$1") || WALLPAPER=$_pw   # its own drawing, unless your picture is on
         for _k in $THEME_KEYS; do unset "$_k"; done
@@ -611,7 +611,7 @@ theme_preview() (   # theme_preview NAME|off -- nothing written; a subshell: the
     # for the dialog to wear
     [ "$1" = off ] || { panel_load; jq -cn --arg f "$HEX_FG" --arg a "$HEX_ACCENT" --arg m "$PANEL_MUTED" --arg b "$PANEL_BG" --arg h "$PANEL_HI" --arg r "${HEX_ANSI_1:-}" --arg g "${HEX_ANSI_2:-}" \
         '{HEX_FG: $f, HEX_ACCENT: $a, PANEL_MUTED: $m, PANEL_BG: $b, PANEL_HI: $h, HEX_ANSI_1: $r, HEX_ANSI_2: $g}' > "$TMP/preview.palette" 2>/dev/null || :; }
-    if [ "$1" = off ]; then echo "the look in use is on the screen again"; else echo "$1 on the screen"; fi
+    if [ "$1" = off ]; then echo "$(tl 'the look in use is on the screen again')"; else echo "$(tl '%s on the screen' "$1")"; fi
 )
 look_burst() {   # one frame: all made ready, then sent while the wallpaper draws
     _painted=0

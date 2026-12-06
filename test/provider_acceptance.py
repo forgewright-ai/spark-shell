@@ -1320,6 +1320,7 @@ print(json.dumps({'status':'failed','receipt':'native selection is stale'} if os
 set -eu
 . "$REAL_REPO/src/rows.sh"
 . "$REAL_REPO/src/ask.sh"
+tl() { _t=$1; shift; if [ $# -eq 0 ]; then printf '%s' "$_t"; else printf "$_t" "$@"; fi; }   # lang.sh's tl, in English
 TMP=$HOME; REPO=$HOME; spark=$HOME/model; OS=Linux; US=$(printf '\037'); TAB=$(printf '\t'); PANEL_CROSS='!'
 scrub_text() { cat; }
 cut_chars() { cut -c "1-$1"; }
@@ -1423,6 +1424,7 @@ cat "$TMP/plan"
             script = r'''
 set -eu
 . "$1/src/ask.sh"
+tl() { _t=$1; shift; if [ $# -eq 0 ]; then printf '%s' "$_t"; else printf "$_t" "$@"; fi; }   # lang.sh's tl, in English
 TMP=$HOME; spark=$HOME/model; TAB=$(printf '\t'); PANEL_CROSS='!'
 scrub_text() { cat; }
 cut_chars() { cut -c "1-$1"; }
@@ -1497,6 +1499,7 @@ cat "$TMP/plan"
 set -eu
 . "$1/src/rows.sh"
 . "$1/src/ask.sh"
+tl() { _t=$1; shift; if [ $# -eq 0 ]; then printf '%s' "$_t"; else printf "$_t" "$@"; fi; }   # lang.sh's tl, in English
 TMP=$2; TAB=$(printf '\t'); PANEL_DOT=dot; PANEL_RING=ring
 panel_brief_sections() { printf 'out\nmic\nwindow\napps\n'; }
 panel_apps_known() { echo 'Editor App'; }
@@ -1546,6 +1549,7 @@ want_names
 set -eu
 . "$1/src/rows.sh"
 . "$1/src/ask.sh"
+tl() { _t=$1; shift; if [ $# -eq 0 ]; then printf '%s' "$_t"; else printf "$_t" "$@"; fi; }   # lang.sh's tl, in English
 TMP=$2; TAB=$(printf '\t')
 panel_brief_sections() { printf 'wifi\nbt\nstorage\nlan\nvpn\nfirewall\n'; }
 bar_wired() { echo eth0; }
@@ -1613,6 +1617,7 @@ done
             script = r'''
 set -eu
 . "$1/src/ask.sh"
+tl() { _t=$1; shift; if [ $# -eq 0 ]; then printf '%s' "$_t"; else printf "$_t" "$@"; fi; }   # lang.sh's tl, in English
 TMP=$2
 panel_facts() { echo "synthetic desktop"; }
 cut_chars() { cut -c "1-$1"; }
@@ -2032,6 +2037,7 @@ if files_public_path "$HOME/private.txt"; then exit 1; fi
     def test_legacy_planner_cannot_reach_native_only_operations(self):
         script = r'''set -eu
 . "$1/src/ask.sh"
+tl() { _t=$1; shift; if [ $# -eq 0 ]; then printf '%s' "$_t"; else printf "$_t" "$@"; fi; }   # lang.sh's tl, in English
 TMP=$HOME; TAB=$(printf '\t'); PANEL_CROSS='!'; PANEL_GO='>'; PANEL_TICK='+'; WANT_Q=''
 scrub_text() { cat; }
 action_tool() { _tool=system_update; }
@@ -2060,6 +2066,7 @@ want_run
         mixer = self.home / "no-root/amixer"
         harness = '''set -eu
 TMP=$HOME SPARK_CONFIG_DIR=$HOME
+tl() { _t=$1; shift; if [ $# -eq 0 ]; then printf '%s' "$_t"; else printf "$_t" "$@"; fi; }   # lang.sh's tl, in English
 . "$1/src/store.sh"
 . "$1/src/sound.sh"
 al_cards() { printf '1\tFixture\n'; }

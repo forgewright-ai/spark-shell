@@ -593,6 +593,37 @@ impl Pen<'_> {
             s.to_string()
         }
     }
+    /// Words cut to a room in pixels at a whole part (the parts the middle dot joins) or, where one part alone is too
+    /// long, at a word: an ellipsis where they are cut, never in the middle of a word.
+    fn fit_words(&self, s: &str, size: Size, room: f64) -> String {
+        let n = (room / self.m.adv(size)).floor().max(0.0) as usize;
+        if cells(s) <= n {
+            return s.to_string();
+        }
+        let room = n.saturating_sub(1);
+        let mut kept = String::new();
+        for part in s.split(crate::ui::SEP) {
+            let next = if kept.is_empty() {
+                part.to_string()
+            } else {
+                format!("{}{}{}", kept, crate::ui::SEP, part)
+            };
+            if cells(&next) > room {
+                break;
+            }
+            kept = next;
+        }
+        if kept.is_empty() {
+            let head = cut(s, room);
+            let whole = s[head.len()..].starts_with(' ');
+            kept = if whole {
+                head.trim_end().to_string()
+            } else {
+                head.rsplit_once(' ').map_or(head.clone(), |(a, _)| a.trim_end().to_string())
+            };
+        }
+        format!("{kept}\u{2026}")
+    }
     fn hit(&mut self, x: f64, y: f64, w: f64, h: f64, target: Target) {
         self.hits.push(Hit { x, y, w, h, target });
     }
@@ -702,6 +733,7 @@ fn setting_icon(label: &str) -> Option<&'static str> {
         "bat" => "battery-full",
         "passwords" => "key",
         "accounts" => "person",
+        "language" => "gear",
         "talk" => "voice",
         "connections" => "plug",
         _ => return None,
@@ -730,7 +762,7 @@ fn row_drawing(id: &str) -> Option<&'static str> {
 /// says only whether it is on the network, so a USB stick and an SD card take the disk's.
 fn file_icon(r: &crate::model::Row) -> &'static str {
     let id = r.id.as_str();
-    let network = r.columns.iter().any(|c| c == "network drive");
+    let network = r.columns.iter().any(|c| c == "network drive" || *c == spark_theme::lang::tr("network drive"));
     if id == "files:up" {
         "up"
     } else if id == "files:more" {
@@ -975,14 +1007,30 @@ fn line(app: &App, pen: &mut Pen, g: &Geo) {
     if app.cfg.talk && app.talk == Talk::Click {
         let listening = app.mode == Mode::Listening;
         let live = chips.contains(&3);
-        control(pen, &mut x, if listening { "cancel" } else { "talk" }, 3, listening, !live, live);
+        control(
+            pen,
+            &mut x,
+            &spark_theme::lang::tr(if listening { "cancel" } else { "talk" }),
+            3,
+            listening,
+            !live,
+            live,
+        );
     }
     if chips.contains(&4) {
         control(pen, &mut x, "remove", 4, false, false, true);
     }
     if chips.contains(&0) {
         let name = app.attachment.as_deref().map(|a| cut_middle(a.rsplit('/').next().unwrap_or(""), 16));
-        control(pen, &mut x, name.as_deref().unwrap_or("attach"), 0, name.is_some(), false, true);
+        control(
+            pen,
+            &mut x,
+            name.as_deref().unwrap_or(&spark_theme::lang::tr("attach")),
+            0,
+            name.is_some(),
+            false,
+            true,
+        );
     }
     // the draft: the row the cursor is on, each symbol in its cell so the cursor stands on it
     let room = ((x - tx) / m.cw).floor().max(crate::ui::DRAFT_MIN as f64) as usize;
@@ -1122,7 +1170,7 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
                 .unwrap_or_default();
             [count, order].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(crate::ui::SEP)
         }
-        (View::Help, _) => format!("{} shortcuts", app.shortcuts()),
+        (View::Help, _) => spark_theme::lang::trf("%s shortcuts", &app.shortcuts().to_string()),
         _ => String::new(),
     };
     // what a place holds now is no level under it: it stands at the line's end, where a list's count does (v0.169)
@@ -1130,7 +1178,9 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
     let (place, mut sub) = (app.title(), if beside { String::new() } else { app.subtitle() });
     let count = if holds && count.is_empty() { std::mem::take(&mut sub) } else { count };
     let right = g.w - g.inset;
-    let count = pen.fit(&count, Size::Small, ((right - g.inset) / 2.0).floor()); // a long state leaves the place its names
+    // a long state takes what the place's names leave, never less than half the line, and is cut at a word, never in one
+    let names_w = pen.width(&spark_theme::lang::tr("home"), Size::Small) + pen.width(&place, Size::Small) + 8.0 * m.sw;
+    let count = pen.fit_words(&count, Size::Small, ((right - g.inset) / 2.0).max(right - g.inset - names_w).floor());
     let said = pen.text_end(right, base, &count, Size::Small, t.muted, false);
     if k == Kind::Files && app.files_pane_view().is_some() && app.folder.as_ref().is_some_and(|(_, _, rows)| rows.state.is_some()) {
         pen.hit(
@@ -1142,7 +1192,7 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
         );
     }
     let end = right - said - if count.is_empty() { 0.0 } else { m.px(16.0) };
-    let mut names = vec![("home".to_string(), Some(Target::Home))];
+    let mut names = vec![(spark_theme::lang::tr("home"), Some(Target::Home))];
     // the view of a file: its folder, then the file's own name, which is where you are
     let viewed = (app.view == View::Preview)
         .then(|| app.preview.as_ref().map(|pv| pv.row().text.clone()))
@@ -1293,7 +1343,7 @@ fn status(app: &App, pen: &mut Pen, g: &Geo, k: Kind) {
     let base = g.foot - m.px(10.0);
     let mut right = g.w - g.inset;
     if msg.undo {
-        let w = pen.text_end(right, base, "undo", Size::Small, t.accent, false);
+        let w = pen.text_end(right, base, &spark_theme::lang::tr("undo"), Size::Small, t.accent, false);
         pen.hit(right - w - m.px(6.0), g.foot - m.px(STATUS), w + m.px(12.0), m.px(STATUS), Target::Undo);
         right -= w + m.px(16.0);
     }
@@ -1645,7 +1695,7 @@ fn of_row(r: &crate::model::Row) -> K {
         name: if r.id.starts_with("files:") {
             cut_middle(&r.text, 28)
         } else if r.id.starts_with("theme:apply:") && r.sign == "check" {
-            "in use".into()
+            spark_theme::lang::tr("in use")
         } else {
             r.text.clone()
         },
@@ -1737,10 +1787,10 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 gap(&mut out, m.px(16.0));
                 None
             }
-            Item::Heading(h) => Some((m.px(36.0), K::Head(h.clone(), None))),
+            Item::Heading(h) => Some((m.px(36.0), K::Head(spark_theme::lang::tr(h), None))),
             Item::Dest(d) => {
-                let words = app.dest_state(*d).unwrap_or_else(|| DESTS[*d].purpose.to_string());
-                Some((m.px(44.0), K::Dest(DESTS[*d].name.to_string(), words, dest_icon(DESTS[*d].name))))
+                let words = app.dest_state(*d).unwrap_or_else(|| spark_theme::lang::tr(DESTS[*d].purpose));
+                Some((m.px(44.0), K::Dest(spark_theme::lang::tr(DESTS[*d].name), words, dest_icon(DESTS[*d].name))))
             }
             Item::Setting(i) => {
                 let (label, name, purpose) = SETTINGS[*i];
@@ -1748,7 +1798,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 // settings' own list (v0.161): two lines, as an app's row, its state under its name
                 let icon = setting_icon(label).map(Icon::Drawn);
                 if shape.two {
-                    Some((m.px(52.0), K::App(name.to_string(), words, icon, String::new())))
+                    Some((m.px(52.0), K::App(spark_theme::lang::trc("setting", name), words, icon, String::new())))
                 } else {
                     Some((
                         one,
@@ -1756,7 +1806,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                             icon,
                             sign: "",
                             swatch: vec![],
-                            name: name.to_string(),
+                            name: spark_theme::lang::trc("setting", name),
                             muted: false,
                             words,
                             end: End::None,
@@ -2025,7 +2075,7 @@ fn about_app(app: &App, pen: &Pen, id: &str, rows: Vec<Row>, room: f64, wide: bo
         .map_or(usize::from(titled), |k| k + 1);
     let body: Vec<Row> = rows.into_iter().skip(skip).collect();
     let what = if a.description.is_empty() {
-        "no description in its desktop entry".to_string()
+        spark_theme::lang::tr("no description in its desktop entry").to_string()
     } else {
         a.description.trim_end_matches('.').to_lowercase()
     };
@@ -2314,7 +2364,7 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                 // name (this one, its screen) stands after it, muted, both cut to the room. One the list's edge
                 // would cut is left out: its rows say where they are
                 let w = if top + m.px(8.0) >= area.top && top + m.px(30.0) <= area.bottom {
-                    let words = heading_words(text);
+                    let words = heading_said(&heading_words(text));
                     let (name, rest) = heading_parts(&words);
                     let base = top + m.px(24.0);
                     let name = pen.fit(name, Size::Small, end - x);
@@ -2441,7 +2491,7 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                         } else {
                             (app.glyphs.ring, t.muted, "off", t.muted)
                         };
-                        e -= pen.text_end(e, base, word, Size::Small, wc, false) + m.sw;
+                        e -= pen.text_end(e, base, &spark_theme::lang::tr(word), Size::Small, wc, false) + m.sw;
                         e -= pen.text_end(e, base, glyph, Size::Small, gc, false) + m.px(8.0);
                     }
                     End::Stepper(v, less, more, widest) => {
@@ -2483,7 +2533,7 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
             }
             K::Pair(label, value) => {
                 let base = mid + m.px(6.0);
-                let label = pen.fit(label, Size::Small, m.px(150.0));
+                let label = pen.fit(&spark_theme::lang::tr(label), Size::Small, m.px(150.0));
                 pen.text(x, base, &label, Size::Small, t.muted, false);
                 let vx = x + m.px(168.0);
                 let value = pen.fit(value, Size::Main, (end - vx).max(4.0 * m.cw));
@@ -2491,6 +2541,7 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
             }
             K::Fact(label, value) => {
                 let base = mid + m.px(5.0);
+                let label = &spark_theme::lang::tr(label);
                 let w = pen.text(x, base, label, Size::Small, t.muted, false);
                 // a value longer than its room is cut in its middle: both its ends are kept
                 let n = ((end - x - w - m.px(16.0)) / m.sw).floor().max(4.0) as usize;
@@ -2555,6 +2606,7 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                     if right - fx < 6.0 * m.cw {
                         break;
                     }
+                    let label = &spark_theme::lang::tr(label);
                     pen.text(fx, top + m.px(28.0), label, Size::Small, t.muted, false);
                     let value = pen.fit(value, Size::Main, right - fx);
                     let w = pen.text(fx, top + m.px(54.0), &value, Size::Main, t.ink, false);
@@ -3380,7 +3432,7 @@ fn picker(app: &App, pen: &mut Pen, whole: Area, p: &crate::picker::Picker) {
             Strip::Hue => "hue",
             Strip::Shade => "shade",
             Strip::Strength => "strength",
-            Strip::Theirs => "this theme",
+            Strip::Theirs => &spark_theme::lang::tr("this theme"),
         };
         let (swatches, at, on) = (p.swatches(strip), p.at(strip), p.strip == strip);
         let mid = (top + one / 2.0).floor();
@@ -3421,7 +3473,7 @@ fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
         pick: None,
         k: K::Head(s.into(), None),
     };
-    let mut columns = [vec![head("base colors")], vec![head("accents")]];
+    let mut columns = [vec![head(&spark_theme::lang::tr("base colors"))], vec![head("accents")]];
     let mut export = Vec::new();
     // the theme's other variant: beside another theme's colors, in the second column (v0.172)
     let mut beside = Vec::new();
@@ -3481,7 +3533,7 @@ fn terminal_colors(app: &App, pen: &mut Pen, whole: Area, shape: Shape) {
     {
         let x = whole.left + m.px(8.0);
         let y = controls.top + m.px(21.0);
-        let label = pen.text(x, y, "palette reference", Size::Small, pen.t.muted, false);
+        let label = pen.text(x, y, &spark_theme::lang::tr("palette reference"), Size::Small, pen.t.muted, false);
         let start = x + label + m.cw;
         let value = pen.fit(reference, Size::Small, whole.right - start);
         pen.text(start, y, &value, Size::Small, pen.t.ink, true);
@@ -3614,6 +3666,20 @@ fn heading_words(text: &str) -> String {
     out.join(" ")
 }
 
+/// A workspace group's fixed words in the person's language: "workspace 3" and "current" (one msgid, as the window
+/// facts say it); its label and its screen are the person's own and stay.
+fn heading_said(words: &str) -> String {
+    words
+        .split(" \u{b7} ")
+        .map(|p| match p.strip_prefix("workspace ") {
+            Some(n) => spark_theme::lang::trf("workspace %s", n),
+            None if p == "current" => spark_theme::lang::tr(p),
+            None => p.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join(" \u{b7} ")
+}
+
 /// A group's name and what follows it, split at the first middle dot the provider joins them with:
 /// "workspace 1", then its label, "current" and its screen (v0.162.1).
 fn heading_parts(words: &str) -> (&str, &str) {
@@ -3638,8 +3704,7 @@ const DAY_H: f64 = 84.0;
 /// and underlined, a day with a reminder in the accent; then its rows (the reminders, a new reminder, the time).
 /// Left and Right move the months.
 fn calendar(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
-    use crate::calendar::{shift, weekday, weeks_from, ymd, DAYS, MONTHS};
-    const WEEKDAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    use crate::calendar::{shift, weekday, weeks_from, ymd};
     let m = *pen.m;
     let t = pen.t;
     // a wide window (v0.174): the frame, the month large in the page with each day's reminders, the rows at the left
@@ -3655,8 +3720,15 @@ fn calendar(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     let x0 = g.inset + m.px(24.0);
     let mut y = g.top;
     if let Some((ty, tm, td)) = app.today {
-        pen.text(x0, y + m.px(24.0), WEEKDAYS[weekday(ty, tm, td) as usize % 7], Size::Small, t.accent, true);
-        let day = format!("{} {} {}", td, MONTHS[(tm - 1) as usize], ty);
+        pen.text(
+            x0,
+            y + m.px(24.0),
+            crate::calendar::weekday_name(weekday(ty, tm, td) as usize % 7),
+            Size::Small,
+            t.accent,
+            true,
+        );
+        let day = crate::calendar::date_said("%d %B %Y", 0, td, (tm - 1) as usize, ty);
         let day = pen.fit(&day, Size::Title3, g.w - g.inset - x0);
         pen.text(x0, y + m.px(64.0), &day, Size::Title3, t.ink, false);
         y += m.px(DAY_H);
@@ -3677,13 +3749,13 @@ fn calendar(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             pen.text(
                 mx,
                 y + m.px(24.0),
-                &format!("{} {}", MONTHS[(mo - 1) as usize], yr),
+                &format!("{} {}", crate::calendar::month((mo - 1) as usize), yr),
                 Size::Small,
                 t.accent,
                 true,
             );
             for i in 0..7 {
-                let d = DAYS[(i + usize::from(app.monday_first)) % 7];
+                let d = crate::calendar::day_head((i + usize::from(app.monday_first)) % 7);
                 pen.text_end(mx + (i + 1) as f64 * cw - m.px(10.0), y + m.px(62.0), d, Size::Small, t.muted, false);
             }
             for (w, wk) in weeks_from(yr, mo, app.monday_first).iter().enumerate() {
@@ -3765,7 +3837,7 @@ fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         pick: None,
         k: K::Name {
             icon: None,
-            name: name.to_string(),
+            name: spark_theme::lang::trc("setting", name),
             what: crate::ui::setting_words(app, label, purpose),
         },
     }];
@@ -3898,7 +3970,7 @@ fn about_file(app: &App, pen: &Pen, a: &files::Actions, body: Vec<Row>, room: f6
                 Some(pg) => K::Shown {
                     picture: None,
                     lines: vec![],
-                    say: pg.say.clone().unwrap_or_else(|| "nothing to show".to_string()),
+                    say: pg.say.clone().unwrap_or_else(|| spark_theme::lang::tr("nothing to show").to_string()),
                     large: false,
                 },
                 None => none(),
@@ -3920,6 +3992,7 @@ fn about_file(app: &App, pen: &Pen, a: &files::Actions, body: Vec<Row>, room: f6
                 .unwrap_or_default()
         };
         let (kind, size, when) = (wide.first().cloned().unwrap_or_default(), or(1, 0), or(2, 1));
+        let kind = spark_theme::lang::tr(&kind);
         // what its page says of it and its row does not: a picture's size, how many pages, a sound's length. A
         // path is where it is, which the list says
         let said = |f: &String| f.contains('/') || [&kind, &size, &when].into_iter().chain(r.columns.iter()).any(|v| v.eq_ignore_ascii_case(f));
@@ -4000,17 +4073,18 @@ fn about_file(app: &App, pen: &Pen, a: &files::Actions, body: Vec<Row>, room: f6
 }
 
 /// A folder as a page names it: the home folder by that name, as GNOME Files and Windows name it, not "~" (v0.190).
-fn folder_name(title: &str) -> &str {
+fn folder_name(title: &str) -> String {
     if title == "~" {
-        "home folder"
+        spark_theme::lang::tr("home folder")
     } else {
-        title
+        title.to_string()
     }
 }
 
 /// A pane's folder over its rows, where two stand: bright over the pane that holds the keys, muted over the other.
 fn pane_head(pen: &mut Pen, a: Area, top: f64, title: &str, active: bool) {
     let title = folder_name(title);
+    let title = title.as_str();
     let m = *pen.m;
     let x = a.left + m.px(24.0);
     let n = ((a.right - x) / m.sw).floor().max(4.0) as usize;
@@ -4109,7 +4183,7 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
         193.0,
         K::Name {
             icon: None,
-            name: folder_name(&name).to_string(),
+            name: folder_name(&name),
             what: what.join(crate::ui::SEP),
         },
     )];
@@ -4132,7 +4206,7 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
             .filter(|_| about.checked.is_empty());
         if own.is_some() {
             if let Some(Row { k: K::Name { what, .. }, .. }) = rows.first_mut() {
-                *what = "folder".to_string();
+                *what = spark_theme::lang::tr("folder");
             }
         }
         let over = Area {
@@ -4607,7 +4681,7 @@ mod tests {
         for id in ["lock", "logout", "suspend", "restart", "shutdown"] {
             names.extend(row_drawing(&format!("power:{id}")));
         }
-        assert_eq!(names.len(), 9 + 25 + 6 + 5);
+        assert_eq!(names.len(), 9 + 26 + 6 + 5);
         for n in names {
             assert!(crate::icons::shapes(n).is_some(), "{n:?} is drawn nowhere");
         }

@@ -312,7 +312,7 @@ fn step(v: Option<&Value>) -> Option<Step> {
     if !ok {
         return None;
     }
-    let st = Step {
+    let mut st = Step {
         values,
         at,
         set: call(v.get("set")?)?,
@@ -320,7 +320,19 @@ fn step(v: Option<&Value>) -> Option<Step> {
         words: (word(0, "less"), word(1, "more")),
         number: v.get("number").and_then(Value::as_bool).unwrap_or(false),
     };
-    (st.names() || st.values.iter().all(|v| v.shown.len() <= 12)).then_some(st)
+    // a step of words keeps each short; names are cut to fit the row (v0.191.3): both judged on the provider's English
+    if !(st.names() || st.values.iter().all(|v| v.shown.len() <= 12)) {
+        return None;
+    }
+    // the words the person reads come after the checks, which hold the provider's English; the step's key is the
+    // context, where one English word needs two (left of a button, left of a screen)
+    let key = st.key.clone();
+    let said = |x: &str| spark_theme::lang::trc(&key, x);
+    for x in st.values.iter_mut() {
+        x.shown = said(&x.shown);
+    }
+    st.words = (said(&st.words.0), said(&st.words.1));
+    Some(st)
 }
 
 /// A switch: its state and both calls.
@@ -528,6 +540,32 @@ fn filled(c: &Call, args: Option<&Map<String, Value>>) -> Call {
     c
 }
 
+/// Rows whose words are the person's own (a note, a file, an app, a network, a drive, a window): never translated.
+const OWN_WORDS: [&str; 8] = [
+    "notes:",
+    "files:",
+    "window:",
+    "layout:",
+    "system:process",
+    "system:program",
+    "system:package",
+    "system:folder",
+];
+
+/// A row's fixed words in the person's language: its text (unless the row is the person's own), its columns and its group.
+fn said(r: &mut Row) {
+    use spark_theme::lang::tr;
+    if !OWN_WORDS.iter().any(|p| r.id.starts_with(p)) {
+        r.text = tr(&r.text);
+    }
+    for c in r.columns.iter_mut() {
+        *c = tr(c);
+    }
+    if let Some(g) = r.group.as_mut() {
+        *g = tr(g);
+    }
+}
+
 /// The rows resource's JSON text.
 pub fn rows(text: &str) -> Option<Rows> {
     let v: Value = serde_json::from_str(text).ok()?;
@@ -604,15 +642,24 @@ pub fn rows(text: &str) -> Option<Rows> {
             when_model: r.get("when_model").and_then(Value::as_bool),
             map: crate::display::screens::read(r),
         })
-        .collect();
-    let short = v
+        .collect::<Vec<Row>>();
+    let mut rows = rows;
+    for r in rows.iter_mut() {
+        said(r);
+    }
+    let short: Vec<String> = v
         .get("short")
         .and_then(Value::as_array)
-        .map(|a| a.iter().filter_map(Value::as_str).map(scrub).collect())
+        .map(|a| a.iter().filter_map(Value::as_str).map(scrub).map(|t| spark_theme::lang::tr(&t)).collect())
         .unwrap_or_default();
     Some(Rows {
-        title: s(&v, "title"),
-        state: v.get("state").and_then(Value::as_str).map(scrub).filter(|t| !t.is_empty()),
+        title: spark_theme::lang::tr(&s(&v, "title")),
+        state: v
+            .get("state")
+            .and_then(Value::as_str)
+            .map(scrub)
+            .filter(|t| !t.is_empty())
+            .map(|t| spark_theme::lang::tr(&t)),
         here: v
             .get("here")
             .and_then(Value::as_str)

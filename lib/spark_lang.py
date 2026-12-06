@@ -1,0 +1,126 @@
+"""The person's words in Python: lang/CODE.po read once, English the key (a message with no entry says itself).
+
+The language is SPARK_UI_LANG (what spark-shell chose and exported), then SPARK_LANG, then the first of LC_ALL,
+LC_MESSAGES, LANGUAGE and LANG that names one. The catalog is found in SPARK_LANG_DIR, else lang/ beside this
+folder. No gettext and no system locale: the reader takes the subset spark-shell writes (msgid, msgid_plural,
+msgstr, msgstr[N], continued quoted lines, the escapes \\ \" \\n \\t).
+
+    from spark_lang import tr, trn
+    raise Refused(tr("the selected volume changed or disappeared; refresh the devices"))
+    trn(3, "%s file", "%s files")
+"""
+import os
+import re
+
+_ESC = {"n": "\n", "t": "\t"}
+
+
+def _unquote(text):
+    text = text.strip()
+    if text.startswith('"'):
+        text = text[1:]
+    if text.endswith('"'):
+        text = text[:-1]
+    return re.sub(r"\\(.)", lambda m: _ESC.get(m.group(1), m.group(1)), text)
+
+
+def parse(text):
+    """The .po text as ({msgid: [forms]}, plural rule words)."""
+    forms, rule = {}, ""
+    entry = {"id": "", "strs": [], "started": False, "plural": False}
+    cur, idx = "", 0
+
+    def flush():
+        nonlocal rule
+        if entry["started"]:
+            if entry["id"] == "":
+                for line in (entry["strs"][0] if entry["strs"] else "").splitlines():
+                    if line.startswith("Plural-Forms:") and "plural=" in line:
+                        rule = line.split("plural=", 1)[1].split(";")[0].strip()
+            elif entry["strs"] and all(entry["strs"]) and (entry["plural"] or len(entry["strs"]) == 1):
+                forms[entry["id"]] = list(entry["strs"])
+        entry.update({"id": "", "strs": [], "started": False, "plural": False})
+
+    for raw in text.splitlines():
+        line = raw.rstrip()
+        if line.startswith("#"):
+            continue
+        if not line.strip():
+            flush()
+        elif line.startswith("msgid_plural "):
+            entry["plural"], cur = True, "p"
+        elif line.startswith("msgid "):
+            flush()
+            entry["started"], cur, entry["id"] = True, "i", _unquote(line[6:])
+        elif line.startswith("msgstr["):
+            close = line.index("] ")
+            idx = int(line[7:close])
+            entry["strs"].extend([""] * (idx + 1 - len(entry["strs"])))
+            entry["strs"][idx] = _unquote(line[close + 2:])
+            cur = "s"
+        elif line.startswith("msgstr "):
+            idx, entry["strs"], cur = 0, [_unquote(line[7:])], "s"
+        elif line.startswith('"'):
+            if cur == "i":
+                entry["id"] += _unquote(line)
+            elif cur == "s" and idx < len(entry["strs"]):
+                entry["strs"][idx] += _unquote(line)
+    flush()
+    return forms, rule
+
+
+def code():
+    for key in ("SPARK_UI_LANG", "SPARK_LANG"):
+        if os.environ.get(key):
+            return os.environ[key]
+    for key in ("LC_ALL", "LC_MESSAGES", "LANGUAGE", "LANG"):
+        for word in os.environ.get(key, "").split(":"):
+            word = re.split(r"[.@_]", word)[0]
+            if word and word not in ("C", "POSIX"):
+                return word
+    return "en"
+
+
+_loaded = None
+
+
+def _catalog():
+    global _loaded
+    if _loaded is None:
+        _loaded = ({}, "")
+        lang = code()
+        folder = os.environ.get("SPARK_LANG_DIR") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lang")
+        if re.fullmatch(r"[a-z]{2}", lang) and lang != "en":
+            try:
+                with open(os.path.join(folder, lang + ".po"), encoding="utf-8") as handle:
+                    _loaded = parse(handle.read())
+            except OSError:
+                pass
+    return _loaded
+
+
+def _index(rule, n):
+    flat = rule.replace(" ", "").replace("(", "").replace(")", "")
+    if flat == "0":
+        return 0
+    if flat == "n>1":
+        return int(n > 1)
+    return int(n != 1)
+
+
+def tr(message):
+    """The message in the person's language, or itself."""
+    forms, _ = _catalog()
+    found = forms.get(message)
+    return found[0] if found else message
+
+
+def trn(n, one, many):
+    """A counted message: ONE has %s for the count, MANY is the English plural."""
+    forms, rule = _catalog()
+    found = forms.get(one)
+    if found:
+        text = found[min(_index(rule, n), len(found) - 1)]
+    else:
+        text = one if n == 1 else many
+    return text.replace("%s", str(n), 1)

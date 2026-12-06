@@ -1,0 +1,254 @@
+//! The person's words: lang/CODE.po read once, English the key (a message with no entry says itself).
+//!
+//! The language comes from SPARK_UI_LANG (what spark-shell chose and exported), then SPARK_LANG, then the first of
+//! LC_ALL, LC_MESSAGES, LANGUAGE and LANG. The catalog is found in SPARK_LANG_DIR. No system locale needs to exist
+//! and no gettext tool is used: the reader takes the subset spark-shell writes (msgid, msgid_plural, msgstr,
+//! msgstr[N], continued quoted lines, the escapes \\ \" \n \t).
+
+use std::collections::HashMap;
+use std::sync::OnceLock;
+
+/// One language's messages: the singular key to its forms, and the plural rule.
+#[derive(Debug, Default)]
+pub struct Catalog {
+    forms: HashMap<String, Vec<String>>,
+    /// The plural rule's own words (the right side of plural=), for [`Catalog::index`].
+    rule: String,
+}
+
+fn unquote(s: &str) -> String {
+    let s = s.trim();
+    let s = s.strip_prefix('"').unwrap_or(s);
+    let s = s.strip_suffix('"').unwrap_or(s);
+    let mut out = String::new();
+    let mut it = s.chars();
+    while let Some(c) = it.next() {
+        if c != '\\' {
+            out.push(c);
+            continue;
+        }
+        match it.next() {
+            Some('n') => out.push('\n'),
+            Some('t') => out.push('\t'),
+            Some(d) => out.push(d),
+            None => {}
+        }
+    }
+    out
+}
+
+impl Catalog {
+    /// Read a .po text.
+    pub fn parse(text: &str) -> Catalog {
+        let mut cat = Catalog::default();
+        let (mut id, mut started, mut plural) = (String::new(), false, false);
+        let mut strs: Vec<String> = Vec::new();
+        let mut cur = ' '; // i: msgid, s: msgstr
+        let mut idx = 0usize;
+        let flush = |cat: &mut Catalog, id: &mut String, started: &mut bool, plural: &mut bool, strs: &mut Vec<String>| {
+            if *started {
+                if id.is_empty() {
+                    if let Some(h) = strs.first() {
+                        for l in h.lines() {
+                            if let Some(r) = l.strip_prefix("Plural-Forms:") {
+                                if let Some(p) = r.split("plural=").nth(1) {
+                                    cat.rule = p.split(';').next().unwrap_or("").trim().to_string();
+                                }
+                            }
+                        }
+                    }
+                } else if !strs.is_empty() && strs.iter().all(|s| !s.is_empty()) && (*plural || strs.len() == 1) {
+                    cat.forms.insert(std::mem::take(id), std::mem::take(strs));
+                }
+            }
+            id.clear();
+            strs.clear();
+            *started = false;
+            *plural = false;
+        };
+        for line in text.lines() {
+            let l = line.trim_end();
+            if l.starts_with('#') {
+                continue;
+            }
+            if l.trim().is_empty() {
+                flush(&mut cat, &mut id, &mut started, &mut plural, &mut strs);
+            } else if l.starts_with("msgid_plural ") {
+                plural = true;
+                cur = 'p';
+            } else if let Some(r) = l.strip_prefix("msgid ") {
+                flush(&mut cat, &mut id, &mut started, &mut plural, &mut strs);
+                started = true;
+                cur = 'i';
+                id = unquote(r);
+            } else if l.starts_with("msgstr[") {
+                if let Some(close) = l.find("] ") {
+                    idx = l[7..close].parse().unwrap_or(0);
+                    if strs.len() <= idx {
+                        strs.resize(idx + 1, String::new());
+                    }
+                    strs[idx] = unquote(&l[close + 2..]);
+                    cur = 's';
+                }
+            } else if let Some(r) = l.strip_prefix("msgstr ") {
+                idx = 0;
+                strs = vec![unquote(r)];
+                cur = 's';
+            } else if l.starts_with('"') {
+                let v = unquote(l);
+                match cur {
+                    'i' => id.push_str(&v),
+                    's' => {
+                        if let Some(s) = strs.get_mut(idx) {
+                            s.push_str(&v);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+        flush(&mut cat, &mut id, &mut started, &mut plural, &mut strs);
+        cat
+    }
+
+    /// The form a count takes: the rules spark-shell ships (n != 1, n > 1, one form); anything else, n != 1.
+    pub fn index(&self, n: u64) -> usize {
+        let r: String = self.rule.chars().filter(|c| !c.is_whitespace() && *c != '(' && *c != ')').collect();
+        match r.as_str() {
+            "0" => 0,
+            "n>1" => usize::from(n > 1),
+            _ => usize::from(n != 1),
+        }
+    }
+
+    pub fn get(&self, msg: &str) -> Option<&str> {
+        self.forms.get(msg).and_then(|f| f.first()).map(String::as_str)
+    }
+
+    pub fn get_n(&self, one: &str, n: u64) -> Option<&str> {
+        let f = self.forms.get(one)?;
+        f.get(self.index(n)).or_else(|| f.last()).map(String::as_str)
+    }
+}
+
+/// The language code in use: SPARK_UI_LANG, SPARK_LANG, then the locale's first word that names one.
+pub fn code() -> String {
+    for k in ["SPARK_UI_LANG", "SPARK_LANG"] {
+        if let Ok(v) = std::env::var(k) {
+            if !v.is_empty() {
+                return v;
+            }
+        }
+    }
+    for k in ["LC_ALL", "LC_MESSAGES", "LANGUAGE", "LANG"] {
+        if let Ok(v) = std::env::var(k) {
+            for w in v.split(':') {
+                let w = w.split(['.', '@', '_']).next().unwrap_or("");
+                if !w.is_empty() && w != "C" && w != "POSIX" {
+                    return w.to_string();
+                }
+            }
+        }
+    }
+    "en".into()
+}
+
+fn load() -> Option<Catalog> {
+    let code = code();
+    if code == "en" || !code.chars().all(|c| c.is_ascii_lowercase()) || code.len() != 2 {
+        return None;
+    }
+    let dir = std::env::var("SPARK_LANG_DIR").ok()?;
+    let text = std::fs::read_to_string(std::path::Path::new(&dir).join(format!("{code}.po"))).ok()?;
+    Some(Catalog::parse(&text))
+}
+
+static CATALOG: OnceLock<Option<Catalog>> = OnceLock::new();
+
+fn catalog() -> Option<&'static Catalog> {
+    CATALOG.get_or_init(load).as_ref()
+}
+
+/// The language in use: "en" when no catalog is read.
+pub fn current() -> String {
+    if catalog().is_some() {
+        code()
+    } else {
+        "en".into()
+    }
+}
+
+/// A message in the person's language, or itself.
+pub fn tr(msg: &str) -> String {
+    catalog().and_then(|c| c.get(msg)).unwrap_or(msg).to_string()
+}
+
+/// A message said under a context: the catalog may hold "context|message" where one English word needs two words in
+/// another language (the group network and the wired connection's row); without it, the plain message.
+pub fn trc(ctx: &str, msg: &str) -> String {
+    let key = format!("{ctx}|{msg}");
+    match catalog().and_then(|c| c.get(&key)) {
+        Some(s) => s.to_string(),
+        None => tr(msg),
+    }
+}
+
+/// A counted message: `one` has %s for the count (as the sh side writes it), `many` is the English plural.
+pub fn trn(n: u64, one: &str, many: &str) -> String {
+    let form = match catalog().and_then(|c| c.get_n(one, n)) {
+        Some(f) => f,
+        None if n == 1 => one,
+        None => many,
+    };
+    form.replacen("%s", &n.to_string(), 1)
+}
+
+/// A number as the person writes it: the point between two digits is the language's decimal mark (the catalog's "decimal
+/// point"), the one place every size and measure goes through.
+pub fn num(text: &str) -> String {
+    let mark = tr("decimal point");
+    if mark == "." || mark == "decimal point" {
+        // English has no catalog: the key comes back as it is
+        return text.to_string();
+    }
+    let c: Vec<char> = text.chars().collect();
+    let mut out = String::with_capacity(text.len());
+    for (i, ch) in c.iter().enumerate() {
+        let between = *ch == '.' && i > 0 && c[i - 1].is_ascii_digit() && c.get(i + 1).is_some_and(char::is_ascii_digit);
+        if between {
+            out.push_str(&mark);
+        } else {
+            out.push(*ch);
+        }
+    }
+    out
+}
+
+/// A message with one %s filled.
+pub fn trf(msg: &str, arg: &str) -> String {
+    tr(msg).replacen("%s", arg, 1)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PO: &str = "msgid \"\"\nmsgstr \"\"\n\"Plural-Forms: nplurals=2; plural=(n != 1);\\n\"\n\nmsgid \"no notes yet\"\nmsgstr \"a\u{fa}n no\"\n\nmsgid \"%s note\"\nmsgid_plural \"%s notes\"\nmsgstr[0] \"%s nota\"\nmsgstr[1] \"%s notas\"\n\nmsgid \"say \\\"hi\\\"\"\nmsgstr \"di \\\"hola\\\"\"\n";
+
+    #[test]
+    fn the_reader_takes_singulars_plurals_and_escapes() {
+        let c = Catalog::parse(PO);
+        assert_eq!(c.get("say \"hi\""), Some("di \"hola\""));
+        assert_eq!(c.get_n("%s note", 1), Some("%s nota"));
+        assert_eq!(c.get_n("%s note", 0), Some("%s notas"));
+        assert_eq!(c.get_n("%s note", 5), Some("%s notas"));
+        assert_eq!(c.get("missing"), None);
+    }
+
+    #[test]
+    fn english_says_itself() {
+        assert_eq!(tr("no such message in any catalog"), "no such message in any catalog");
+        assert_eq!(trn(1, "%s file", "%s files"), "1 file");
+        assert_eq!(trn(3, "%s file", "%s files"), "3 files");
+    }
+}

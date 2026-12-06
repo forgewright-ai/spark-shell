@@ -25,13 +25,33 @@ failed_said=''
 row_part=''   # the part the step under way names in its rows: a write as root that fails is said under it
 run_verb=''   # an on or an off under way, as it was asked ("on desktop"): when it stops at a failure its last lines say the ways on
 root_why=''   # the system's last words on a write as root that failed
+text_width() {   # text_width TEXT -> _tw, the characters it shows (a cell each), not its bytes: ${#TEXT} counts bytes in dash; plain ASCII costs no process; the printable characters by name, as title_plain does (a range follows the locale in macOS's sh)
+    case $1 in *[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789\ \!\"\#\$\%\&\'\(\)\*+,./:\;\<=\>\?@\[\\\]^_\`\{\|\}~-]*) _tw=$(printf '%s' "$1" | LC_ALL=C tr -d '\200-\277' | wc -c); _tw=$((_tw)) ;; *) _tw=${#1} ;; esac
+}
+wrap_text() {   # wrap_text WIDTH -> stdin's lines broken at spaces, WIDTH characters at most (not bytes); one longer word breaks at the width, never inside a character
+    LC_ALL=C awk -v w="$1" '
+        function cw(s,   t) { t = s; gsub(/[\200-\277]/, "", t); return length(t) }
+        { n = split($0, a, " "); out = ""; ow = 0
+          if (n == 0) { print ""; next }
+          for (k = 1; k <= n; k++) {
+              x = a[k]; xw = cw(x)
+              while (xw > w) {
+                  if (out != "") { print out; out = ""; ow = 0 }
+                  c = 0; p = 0
+                  for (j = 1; j <= length(x); j++) { b = substr(x, j, 1); if (b !~ /[\200-\277]/) { if (c == w) break; c++ } p = j }
+                  print substr(x, 1, p); x = substr(x, p + 1); xw = cw(x)
+              }
+              if (out == "") { out = x; ow = xw } else if (ow + 1 + xw <= w) { out = out " " x; ow += 1 + xw } else { print out; out = x; ow = xw }
+          }
+          print out }'
+}
 row() {
     printf '%-6s %-12s %s\n' "$1" "$2" "${3:-}"
     [ "$1" != would ] || would=$((would + 1))
     [ "$1" != todo ] || todos=$((todos + 1))
 }
 write_failed() { row todo "$1" "$2"; [ "$failed" -gt 0 ] || failed_said=$2; failed=$((failed + 1)); }   # write_failed PART WORDS
-dry_close() { if [ "$would" -eq 0 ]; then echo "Nothing to do"; else echo "$would to do"; fi; }
+dry_close() { if [ "$would" -eq 0 ]; then echo "$(tl 'Nothing to do')"; else echo "$(tl '%s to do' "$would")"; fi; }
 loud() { [ "$MODE" = dry ] || [ "$VERBOSE" = 1 ]; }
 ok() { if loud || [ "$acting" = 1 ]; then row ok "$1" "${2:-}"; fi; acting=0; }
 skip() { if loud; then row skip "$1" "${2:-}"; fi; acting=0; }
@@ -65,8 +85,8 @@ sudo_upfront() {
     if desktop_wanted; then pm_detect; seat_needed && what="the packages and seatd for the desktop"; fi
     if login_wanted; then what="$what and the login screen"; fi
     if [ -n "$THEME$CONSOLE_FONT" ] || [ "$QUIET_LOGIN$QUIET_BOOT" != nono ]; then what="$what and the console"; fi
-    printf 'spark-shell needs sudo once, now: %s.\n' "$what"
-    sudo -v || { echo "spark-shell: sudo refused. Nothing was changed." >&2; exit 1; }
+    printf '%s\n' "$(tl 'spark-shell needs sudo once, now: %s.' "$what")"
+    sudo -v || { echo "$(tl 'spark-shell: sudo refused. Nothing was changed.')" >&2; exit 1; }
 }
 # ROOT is empty on a machine; SPARK_SHELL_ROOT=DIR (tests) prefixes every
 # root path and makes root_do a plain call: no sudo, systemctl from PATH
@@ -98,7 +118,7 @@ root_sudo_once() {   # root_sudo_once [WHAT] -- the password, once, said why (a 
     [ -z "$ROOT" ] || return 0
     [ "$(id -u)" -ne 0 ] || return 0
     sudo -n true 2>/dev/null && return 0
-    printf 'spark-shell needs sudo once, now: %s.\n' "${1:-the console}"
+    printf '%s\n' "$(tl 'spark-shell needs sudo once, now: %s.' "${1:-the console}")"
     sudo -v
 }
 spark_bin() {   # -> spark's path, or nothing: PATH, then ~/.local/bin (a non-login ssh shell lacks it)

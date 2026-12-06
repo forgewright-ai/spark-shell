@@ -243,12 +243,12 @@ wall_name() {   # -> default, a name or hex; nothing for a path
 }
 wall_picture_ok() {   # wall_picture_ok PATH [picture] -> its real path (no link, under home, nothing hidden; a picture or an MP4 video, with picture a picture alone) or one line and exit 1
     _rk='a picture or a video'; _rt=$WALL_MEDIA_TYPES; [ "${2:-}" != picture ] || { _rk='a picture'; _rt=$WALL_TYPES; }
-    _rp=$(realpath "$1" 2>/dev/null) && [ ! -L "$1" ] || { echo "wallpaper: $1 is not a file of yours"; return 1; }
+    _rp=$(realpath "$1" 2>/dev/null) && [ ! -L "$1" ] || { echo "$(tl 'wallpaper: %s is not a file of yours' "$1")"; return 1; }
     _hr=$(realpath "$HOME" 2>/dev/null) || _hr=$HOME
-    case $_rp in "$_hr"/*) ;; *) echo "wallpaper: $_rk comes from under your home"; return 1 ;; esac
-    case ${_rp#"$_hr"/} in .*|*/.*) echo "wallpaper: a hidden file is not offered"; return 1 ;; esac
-    [ -f "$_rp" ] && [ -r "$_rp" ] || { echo "wallpaper: $1 is not a file that can be read"; return 1; }
-    case " $_rt " in *" $(printf '%s' "${_rp##*.}" | tr 'A-Z' 'a-z') "*) ;; *) echo "wallpaper: $_rk is $_rt"; return 1 ;; esac
+    case $_rp in "$_hr"/*) ;; *) echo "$(tl 'wallpaper: %s comes from under your home' "$_rk")"; return 1 ;; esac
+    case ${_rp#"$_hr"/} in .*|*/.*) echo "$(tl 'wallpaper: a hidden file is not offered')"; return 1 ;; esac
+    [ -f "$_rp" ] && [ -r "$_rp" ] || { echo "$(tl 'wallpaper: %s is not a file that can be read' "$1")"; return 1; }
+    case " $_rt " in *" $(printf '%s' "${_rp##*.}" | tr 'A-Z' 'a-z') "*) ;; *) echo "$(tl 'wallpaper: %s is %s' "$_rk" "$_rt")"; return 1 ;; esac
     path_ok "$_rp" || { echo "wallpaper: $PATH_REFUSED"; return 1; }   # the config's shape, before any write
     if wall_video "$_rp"; then _rw=$(art_media_ok "$_rp" mp4) || { echo "wallpaper: $(file_named "$_rp"): $_rw"; return 1; }
     else _rw=$(pic_why "$_rp") || { echo "wallpaper: $_rw"; return 1; }; fi
@@ -365,8 +365,8 @@ win_load() {
     case ${WINDOWS:-split} in tabs) WS_LAYOUT=tabbed ;; stacked) WS_LAYOUT=stacking ;; *) WS_LAYOUT=default ;; esac
     export WS_LAYOUT
 }
-win_words() { case ${1:-split} in split) echo 'side by side' ;; *) echo "$1" ;; esac; }   # win_words WINDOWS -> the row's words
-win_said() { case ${1:-split} in tabs) echo 'in tabs' ;; *) win_words "$1" ;; esac; }   # win_said WINDOWS -> the words after "windows"
+win_words() { case ${1:-split} in split) echo "$(tl 'side by side')" ;; *) echo "$1" ;; esac; }   # win_words WINDOWS -> the row's words
+win_said() { case ${1:-split} in tabs) echo "$(tl 'in tabs')" ;; *) win_words "$1" ;; esac; }   # win_said WINDOWS -> the words after "windows"
 transparency_of() { awk -v a="${1:-1}" 'BEGIN { printf "%d", (1 - a) * 100 + 0.5 }'; }   # transparency_of ALPHA -> a percent
 
 # PANEL_PAD 0x0: the dialog draws the margins

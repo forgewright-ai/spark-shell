@@ -12,6 +12,7 @@ import unittest
 from unittest.mock import patch
 
 REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "lib"))
 spec = importlib.util.spec_from_file_location("storage", REPO / "lib/storage.py")
 storage = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(storage)
