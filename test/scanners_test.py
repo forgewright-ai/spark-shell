@@ -193,41 +193,79 @@ for d, m in ((b"pixma:1", b"LiDE \\xff"), (b"airscan:e0:Caf\\xe9", b"Caf\\xe9"))
 
 
 class Provider(unittest.TestCase):
-    def test_rows_tools_and_a_scan_from_a_terminal(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            home = root / "home"
-            bin_dir = root / "bin"
-            bin_dir.mkdir()
-            (home / ".config/spark-shell").mkdir(parents=True)
-            (home / ".config/spark-shell/config").write_text("DESKTOP=sway\n")
-            (root / "os-release").write_text("ID=fixture\n")
-            (bin_dir / "uname").write_text("#!/bin/sh\necho Linux\n")
-            (bin_dir / "scanimage").write_text("#!" + sys.executable + "\n" + '''import os, sys
+    def fixture(self, root):
+        """A home on a Linux sway desktop; a scanimage that logs each call, lists test:0 and a webcam, scans a gray page."""
+        home = root / "home"
+        bin_dir = root / "bin"
+        bin_dir.mkdir()
+        (home / ".config/spark-shell").mkdir(parents=True)
+        (home / ".config/spark-shell/config").write_text("DESKTOP=sway\n")
+        (root / "os-release").write_text("ID=fixture\n")
+        (bin_dir / "uname").write_text("#!/bin/sh\necho Linux\n")
+        (bin_dir / "scanimage").write_text("#!" + sys.executable + "\n" + '''import os, sys
 from pathlib import Path
 with open(os.environ["SCAN_TEST_LOG"], "a") as f: f.write(" ".join(sys.argv[1:]) + "\\n")
 a = sys.argv[1:]
 if os.environ.get("SCAN_TEST_FAIL"): sys.exit(1)
 if a[0].startswith("--formatted-device-list="):
+    import time; time.sleep(float(os.environ.get("SCAN_TEST_SLEEP", "0")))
     for d in ("test:0", "Noname", "frontend-tester"), ("v4l:/dev/video0", "Noname", "cam"):
         sys.stdout.write(a[0].split("=", 1)[1].replace("%d", d[0]).replace("%v", d[1]).replace("%m", d[2]).replace("%n", "\\n"))
 elif "--all-options" in a: print("    --mode Gray|Color [Gray]\\n    --resolution 1..1200dpi (in steps of 1) [50]")
 else: Path(next(x.split("=", 1)[1] for x in a if x.startswith("--output-file="))).write_bytes(GRAY_PAGE)
 '''.replace("GRAY_PAGE", repr(GRAY_PAGE)))
-            for path in bin_dir.iterdir():
-                path.chmod(0o755)
-            log = root / "scanimage.log"
-            env = {**os.environ, "PATH": str(bin_dir) + ":" + os.environ["PATH"], "HOME": str(home),
-                   "XDG_CONFIG_HOME": str(home / ".config"), "XDG_STATE_HOME": str(home / ".local/state"),
-                   "XDG_CACHE_HOME": str(home / ".cache"), "SPARK_OS_RELEASE": str(root / "os-release"),
-                   "SCAN_TEST_LOG": str(log), "SPARK_SHELL_NO_APPLY": "1"}
+        for path in bin_dir.iterdir():
+            path.chmod(0o755)
+        log = root / "scanimage.log"
+        env = {**os.environ, "PATH": str(bin_dir) + ":" + os.environ["PATH"], "HOME": str(home),
+               "XDG_CONFIG_HOME": str(home / ".config"), "XDG_STATE_HOME": str(home / ".local/state"),
+               "XDG_CACHE_HOME": str(home / ".cache"), "SPARK_OS_RELEASE": str(root / "os-release"),
+               "SCAN_TEST_LOG": str(log), "SPARK_SHELL_NO_APPLY": "1"}
+        return home, log, env
 
-            def rpc(method, params):
-                payload = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
-                out = subprocess.run([str(REPO / "spark-shell"), "provide", "scanners"], input=session(payload), text=True,
-                                     capture_output=True, env=env, timeout=30)
-                self.assertEqual(out.returncode, 0, out.stderr)
-                return next(json.loads(line) for line in out.stdout.splitlines() if json.loads(line).get("id") == 1)
+    def rpc(self, env, method, params):
+        payload = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
+        out = subprocess.run([str(REPO / "spark-shell"), "provide", "scanners"], input=session(payload), text=True,
+                             capture_output=True, env=env, timeout=30)
+        self.assertEqual(out.returncode, 0, out.stderr)
+        return next(json.loads(line) for line in out.stdout.splitlines() if json.loads(line).get("id") == 1)
+
+    def initialize(self, env):
+        """Seconds until the provider answers initialize, and its answer."""
+        started = time.monotonic()
+        with subprocess.Popen([str(REPO / "spark-shell"), "provide", "scanners"], stdin=subprocess.PIPE,
+                              stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, env=env) as provider:
+            try:
+                provider.stdin.write(session())
+                provider.stdin.flush()
+                line = provider.stdout.readline()
+                took = time.monotonic() - started
+            finally:
+                provider.kill()
+        return took, json.loads(line)["result"]
+
+    def test_a_slow_list_leaves_initialize_within_the_dialogs_wait(self):
+        """scanimage -L took 8.4 s on the box; the dialog waits T_INIT for initialize and dropped the section past it."""
+        wait = int(re.search(r"T_INIT: Duration = Duration::from_secs\((\d+)\)",
+                             (REPO / "component/dialog/src/mcp.rs").read_text()).group(1))
+        with tempfile.TemporaryDirectory() as tmp:
+            home, log, env = self.fixture(Path(tmp))
+            env["SCAN_TEST_SLEEP"] = str(wait + 3)
+            took, first = self.initialize(env)
+            self.assertLess(took, wait, "initialize waited for the list")
+            self.assertEqual(first["serverInfo"]["title"], "", "the title comes with the rows")
+            self.assertFalse(log.exists(), "initialize asked SANE for the list")
+            print("scanners answered initialize in %.2f s, the list %d s away, T_INIT %d s" % (took, wait + 3, wait), file=sys.stderr)
+            del env["SCAN_TEST_SLEEP"]
+            rows = json.loads(self.rpc(env, "resources/read", {"uri": "spark-shell://scanners/rows"})["result"]["contents"][0]["text"])
+            self.assertEqual(rows["state"], "1 scanner")
+            took, again = self.initialize(env)
+            self.assertEqual(again["serverInfo"]["title"], "1 scanner", "a kept list names the scanners at once")
+
+    def test_rows_tools_and_a_scan_from_a_terminal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            home, log, env = self.fixture(Path(tmp))
+            rpc = lambda method, params: self.rpc(env, method, params)
             tools = {t["name"]: t for t in rpc("tools/list", {})["result"]["tools"]}
             self.assertEqual(sorted(tools), ["scanners_document", "scanners_find", "scanners_photo"])
             self.assertTrue(tools["scanners_find"]["annotations"]["readOnlyHint"])
