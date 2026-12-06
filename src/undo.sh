@@ -1,6 +1,7 @@
 # shellcheck extended-analysis=false
 # --- undo: the step and its journal
 # reads: ANIMATION_NAMES BAR_FULL BAR_SYS CONFIG FONT_FACES GLYPH_FAMILIES KB_RE LAYOUTS_DIR LAYOUT_LAST MODE OS ROOT STATE_DIR TAB THEME_COLOR_WORDS TMP US WALL_NAMES WORDS_TAKE YES
+pair_row() { printf '%s\t%s\n' "$1" "$2"; }   # pair_row COMMAND WORDS -> one receipt line: the command, then what the person reads
 panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORDS" that takes the step back, or nothing
     _p=$1; _a=$2; shift 2; _arg=$*
     case $_p:$_a in
@@ -14,69 +15,69 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
                 position|place) _back="position $_name x=$(printf '%s' "$_row" | cut -f6) y=$(printf '%s' "$_row" | cut -f7)" ;;
                 *) _back="screen-$(printf '%s' "$_row" | cut -f3) $_name" ;;
             esac
-            printf '%s\t%s restored\n' "$_back" "$_name" ;;
-        layout:save) _n=$(layout_name_of "$_arg"); [ -z "$_n" ] || [ -e "$LAYOUTS_DIR/$_n" ] || printf 'delete %s\t%s deleted again\n' "$_n" "$_n" ;;
-        layout:delete) [ ! -f "$LAYOUTS_DIR/$_arg" ] || printf 'restore %s\t%s is back\n' "$_arg" "$_arg" ;;
-        layout:rename) _n=$(layout_name_of "${_arg#* to=}"); [ -z "$_n" ] || printf 'rename %s to=%s\t%s has its name again\n' "$_n" "${_arg%% *}" "${_arg%% *}" ;;
+            pair_row "$(printf '%s' "$_back")" "$(tl '%s restored' "$_name")" ;;
+        layout:save) _n=$(layout_name_of "$_arg"); [ -z "$_n" ] || [ -e "$LAYOUTS_DIR/$_n" ] || pair_row "$(printf 'delete %s' "$_n")" "$(tl '%s deleted again' "$_n")" ;;
+        layout:delete) [ ! -f "$LAYOUTS_DIR/$_arg" ] || pair_row "$(printf 'restore %s' "$_arg")" "$(tl '%s is back' "$_arg")" ;;
+        layout:rename) _n=$(layout_name_of "${_arg#* to=}"); [ -z "$_n" ] || pair_row "$(printf 'rename %s to=%s' "$_n" "${_arg%% *}")" "$(tl '%s has its name again' "${_arg%% *}")" ;;
         display:touch) _tcd=${_arg%% *}; [ -z "$(touch_mapped "$_tcd")" ] || return 0   # back to automatic; from a screen, the step's receipt takes it back (none for one off or unplugged)
-            _tcn=$(touch_devices | awk -F '\t' -v d="$_tcd" '$1 == d { print $2; exit }'); [ -z "$_tcn" ] || printf 'touch %s screen=auto\t%s automatic\n' "$_tcd" "$_tcn" ;;
-        clock:format) printf 'format %s\tclock format restored\n' "$(time_pref CLOCK_FORMAT 24)" ;;
-        clock:week) printf 'week %s\tfirst weekday restored\n' "$(time_pref WEEK_START sunday)" ;;
-        clock:zone) _z=$(time_zone); time_zone_valid "$_z" && printf 'zone %s\ttime zone restored\n' "$_z" ;;
+            _tcn=$(touch_devices | awk -F '\t' -v d="$_tcd" '$1 == d { print $2; exit }'); [ -z "$_tcn" ] || pair_row "$(printf 'touch %s screen=auto' "$_tcd")" "$(tl '%s automatic' "$_tcn")" ;;
+        clock:format) pair_row "$(printf 'format %s' "$(time_pref CLOCK_FORMAT 24)")" "$(tl 'clock format restored')" ;;
+        clock:week) pair_row "$(printf 'week %s' "$(time_pref WEEK_START sunday)")" "$(tl 'first weekday restored')" ;;
+        clock:zone) _z=$(time_zone); time_zone_valid "$_z" && pair_row "$(printf 'zone %s' "$_z")" "$(tl 'time zone restored')" ;;
         mouse:*|touchpad:*|keyboard:repeat-delay|keyboard:repeat-rate|keyboard:caps|keyboard:compose)
             input_spec "$_p" "$_a" || return 0
             eval "_old=\$$input_key"
-            printf '%s %s\t%s %s %s\n' "$_a" "$_old" "$_p" "$_a" "$_old" ;;
+            pair_row "$(printf '%s %s' "$_a" "$_old")" "$(printf '%s %s %s' "$_p" "$_a" "$_old")" ;;
         out:mute|mic:mute|out:unmute|mic:unmute) SND=${SND:-$(snd_tool)}; if [ "$_p" = out ]; then _mu=$(snd_out | sed -n 3p); else _mu=$(snd_mic | sed -n 3p); fi
-            case $_a:$_mu in mute:0) printf 'unmute\t%s unmute\n' "$_p" ;; unmute:1) printf 'mute\t%s mute\n' "$_p" ;; esac ;;   # already as asked: no inverse, so the undo before it stays
+            case $_a:$_mu in mute:0) pair_row "unmute" "$(tl '%s unmute' "$_p")" ;; unmute:1) pair_row "mute" "$(tl '%s mute' "$_p")" ;; esac ;;   # already as asked: no inverse, so the undo before it stays
         out:level|mic:level|out:adjust|mic:adjust) if [ "$_p" = out ]; then _lv=$(snd_out | sed -n 2p); else _lv=$(snd_mic | sed -n 4p); fi
-            case $_lv in ''|-) ;; *) printf 'level %s\t%s at %s%%\n' "$_lv" "$_p" "$_lv" ;; esac ;;
-        out:use|mic:use) _cur=$(snd_devices "$_p" | awk -F '\t' '$2 == 1 && !d {print $1; d = 1}'); [ -z "$_cur" ] || printf 'use %s\t%s %s\n' "$_cur" "$_p" "$_cur" ;;   # the whole list read: no broken pipe
-        theme:text|theme:font) case $_arg in bigger) printf 'text smaller\ttext smaller\n' ;; smaller) printf 'text bigger\ttext bigger\n' ;; *) printf 'text %s\ttext %s\n' "$(look_font_size)" "$(look_font_size)" ;; esac ;;
-        theme:alpha|theme:transparency|theme:see-through) printf 'alpha %s\ttransparency %s%%\n' "$ALPHA" "$(transparency_of "$ALPHA")" ;;
-        theme:animation) printf 'animation %s\tanimation %s\n' "$(anim_now)" "$(anim_now)" ;;
-        theme:glyphs) _tlw=off; [ "$BAR_GLYPHS" != words ] || _tlw=on; printf 'glyphs %s\ttext labels %s\n' "$BAR_GLYPHS" "$_tlw" ;;
-        theme:icons) printf 'icons %s\tapp icons %s\n' "$DIALOG_ICONS" "$DIALOG_ICONS" ;;
-        theme:spacing) printf 'spacing %s\tapp spacing %s\n' "$DIALOG_SPACING" "$DIALOG_SPACING" ;;
-        theme:family) printf 'family %s\ticon set %s\n' "$GLYPH_FAMILY" "$GLYPH_FAMILY" ;;
-        theme:face) _fw=$(face_word "${FONT%%:*}") && printf 'face %s\tfont %s\n' "$_fw" "$_fw" ;;   # a face of your own: no inverse
-        theme:motion) printf 'motion %s\twallpaper motion %s\n' "$WALLPAPER_MOTION" "$WALLPAPER_MOTION" ;;
+            case $_lv in ''|-) ;; *) pair_row "$(printf 'level %s' "$_lv")" "$(tl '%s at %s%%' "$_p" "$_lv")" ;; esac ;;
+        out:use|mic:use) _cur=$(snd_devices "$_p" | awk -F '\t' '$2 == 1 && !d {print $1; d = 1}'); [ -z "$_cur" ] || pair_row "$(printf 'use %s' "$_cur")" "$(printf '%s %s' "$_p" "$_cur")" ;;   # the whole list read: no broken pipe
+        theme:text|theme:font) case $_arg in bigger) pair_row "text smaller" "$(tl 'text smaller')" ;; smaller) pair_row "text bigger" "$(tl 'text bigger')" ;; *) pair_row "$(printf 'text %s' "$(look_font_size)")" "$(tl 'text %s' "$(look_font_size)")" ;; esac ;;
+        theme:alpha|theme:transparency|theme:see-through) pair_row "$(printf 'alpha %s' "$ALPHA")" "$(tl 'transparency %s%%' "$(transparency_of "$ALPHA")")" ;;
+        theme:animation) pair_row "$(printf 'animation %s' "$(anim_now)")" "$(tl 'animation %s' "$(anim_now)")" ;;
+        theme:glyphs) _tlw=off; [ "$BAR_GLYPHS" != words ] || _tlw=on; pair_row "$(printf 'glyphs %s' "$BAR_GLYPHS")" "$(tl 'text labels %s' "$_tlw")" ;;
+        theme:icons) pair_row "$(printf 'icons %s' "$DIALOG_ICONS")" "$(tl 'app icons %s' "$DIALOG_ICONS")" ;;
+        theme:spacing) pair_row "$(printf 'spacing %s' "$DIALOG_SPACING")" "$(tl 'app spacing %s' "$DIALOG_SPACING")" ;;
+        theme:family) pair_row "$(printf 'family %s' "$GLYPH_FAMILY")" "$(tl 'icon set %s' "$GLYPH_FAMILY")" ;;
+        theme:face) _fw=$(face_word "${FONT%%:*}") && pair_row "$(printf 'face %s' "$_fw")" "$(tl 'font %s' "$_fw")" ;;   # a face of your own: no inverse
+        theme:motion) pair_row "$(printf 'motion %s' "$WALLPAPER_MOTION")" "$(tl 'wallpaper motion %s' "$WALLPAPER_MOTION")" ;;
         window:close|window:focus|window:capture|window:restore) ;;   # no inverse
-        window:move) _n=$(win_facts | jq -r --argjson i "${_arg%% *}" '.windows[] | select(.id == $i) | .ws'); [ -z "$_n" ] || [ "$_n" -lt 1 ] || printf 'move %s to=%s\tback on workspace %s\n' "${_arg%% *}" "$_n" "$_n" ;;
-        window:place) _n=$(win_facts | jq -r --argjson i "${_arg%% *}" '.windows[] | select(.id == $i) | .placed | if . == "full screen" then "full" else . end'); [ -z "$_n" ] || printf 'place %s how=%s\tas it was\n' "${_arg%% *}" "$_n" ;;
-        window:*) _n=$(win_now); printf 'restore %s now=%s\twindows %s\n' "${WINDOWS:-split}" "$_n" "$(win_said "$_n")" ;;
-        bar:module|bar:move|bar:restore) printf 'restore %s\tthe bar as it was\n' "$(arrange_kept)" ;;   # the whole arrangement, as it is before the step
-        bar:off) printf 'on\tbar shown\n' ;;
-        bar:on) printf 'off\tbar hidden\n' ;;
-        bar:top|bar:bottom) case $(bar_place) in hidden) printf 'off\tbar hidden\n' ;; *) printf '%s\tbar %s\n' "$BAR_POSITION" "$(bar_place_words "$BAR_POSITION")" ;; esac ;;
-        bar:text) printf 'text %s\tbar text %s\n' "$BAR_TEXT" "$BAR_TEXT" ;;
-        bar:workspaces) printf 'workspaces %s\tbar workspaces %s\n' "$BAR_WORKSPACES" "$BAR_WORKSPACES" ;;
-        bar:tray) if [ "$BAR_TRAY" = yes ]; then printf 'tray on\ttray on\n'; else printf 'tray off\ttray off\n'; fi ;;
-        theme:wallpaper|theme:wallpaper-picture|theme:wallpaper-color) _cur=$(wall_name); if [ -n "$_cur" ]; then printf 'wallpaper %s\twallpaper %s\n' "$_cur" "$_cur"; else printf 'wallpaper-picture %s\twallpaper %s\n' "$WALLPAPER" "${WALLPAPER##*/}"; fi ;;
-        theme:theme) printf '%s\ttheme %s\n' "${THEME:-none}" "${THEME:-none}" ;;
-        theme:delete) [ "$(theme_kind "$_arg")" != saved ] || printf 'restore %s\t%s is back\n' "$_arg" "$_arg" ;;
-        theme:rename) _n=$(layout_name_of "${_arg#* to=}"); [ -z "$_n" ] || [ "$(layout_name_of "${_arg%% *}")" != "${_arg%% *}" ] || printf 'rename %s to=%s\t%s has its name again\n' "$_n" "${_arg%% *}" "${_arg%% *}" ;;
-        theme:duplicate) _n=$(layout_name_of "${_arg#* to=}"); [ -z "$_n" ] || printf 'delete %s\t%s deleted again\n' "$_n" "$_n" ;;
+        window:move) _n=$(win_facts | jq -r --argjson i "${_arg%% *}" '.windows[] | select(.id == $i) | .ws'); [ -z "$_n" ] || [ "$_n" -lt 1 ] || pair_row "$(printf 'move %s to=%s' "${_arg%% *}" "$_n")" "$(tl 'back on workspace %s' "$_n")" ;;
+        window:place) _n=$(win_facts | jq -r --argjson i "${_arg%% *}" '.windows[] | select(.id == $i) | .placed | if . == "full screen" then "full" else . end'); [ -z "$_n" ] || pair_row "$(printf 'place %s how=%s' "${_arg%% *}" "$_n")" "$(tl 'as it was')" ;;
+        window:*) _n=$(win_now); pair_row "$(printf 'restore %s now=%s' "${WINDOWS:-split}" "$_n")" "$(tl 'windows %s' "$(win_said "$_n")")" ;;
+        bar:module|bar:move|bar:restore) pair_row "$(printf 'restore %s' "$(arrange_kept)")" "$(tl 'the bar as it was')" ;;   # the whole arrangement, as it is before the step
+        bar:off) pair_row "on" "$(tl 'bar shown')" ;;
+        bar:on) pair_row "off" "$(tl 'bar hidden')" ;;
+        bar:top|bar:bottom) case $(bar_place) in hidden) pair_row "off" "$(tl 'bar hidden')" ;; *) pair_row "$(printf '%s' "$BAR_POSITION")" "$(tl 'bar %s' "$(bar_place_words "$BAR_POSITION")")" ;; esac ;;
+        bar:text) pair_row "$(printf 'text %s' "$BAR_TEXT")" "$(tl 'bar text %s' "$BAR_TEXT")" ;;
+        bar:workspaces) pair_row "$(printf 'workspaces %s' "$BAR_WORKSPACES")" "$(tl 'bar workspaces %s' "$BAR_WORKSPACES")" ;;
+        bar:tray) if [ "$BAR_TRAY" = yes ]; then pair_row "tray on" "$(tl 'tray on')"; else pair_row "tray off" "$(tl 'tray off')"; fi ;;
+        theme:wallpaper|theme:wallpaper-picture|theme:wallpaper-color) _cur=$(wall_name); if [ -n "$_cur" ]; then pair_row "$(printf 'wallpaper %s' "$_cur")" "$(tl 'wallpaper %s' "$_cur")"; else pair_row "$(printf 'wallpaper-picture %s' "$WALLPAPER")" "$(tl 'wallpaper %s' "${WALLPAPER##*/}")"; fi ;;
+        theme:theme) pair_row "$(printf '%s' "${THEME:-none}")" "$(tl 'theme %s' "${THEME:-none}")" ;;
+        theme:delete) [ "$(theme_kind "$_arg")" != saved ] || pair_row "$(printf 'restore %s' "$_arg")" "$(tl '%s is back' "$_arg")" ;;
+        theme:rename) _n=$(layout_name_of "${_arg#* to=}"); [ -z "$_n" ] || [ "$(layout_name_of "${_arg%% *}")" != "${_arg%% *}" ] || pair_row "$(printf 'rename %s to=%s' "$_n" "${_arg%% *}")" "$(tl '%s has its name again' "${_arg%% *}")" ;;
+        theme:duplicate) _n=$(layout_name_of "${_arg#* to=}"); [ -z "$_n" ] || pair_row "$(printf 'delete %s' "$_n")" "$(tl '%s deleted again' "$_n")" ;;
         theme:restore|theme:colors|theme:pair|theme:portrait|theme:panel|theme:loop|theme:reel) ;;   # no inverse: the look before is theme back's
         theme:export|theme:install) ;;   # a file kept in Downloads; a theme of yours, which Your themes deletes
         theme:color) _cw=${_arg%% *}; _ck=''; for _e in $THEME_COLOR_WORDS; do [ "${_e%%:*}" != "$_cw" ] || _ck=THEME_${_e#*:}; done
-            _cp=$(palette_file "${THEME:-none}") && [ -n "$_ck" ] && _co=$(palette_get "$_cp" "$_ck") && [ -n "$_co" ] && printf 'color %s color=%s\t%s %s\n' "$_cw" "$_co" "$_cw" "$_co" ;;
-        theme:clock) _cl=$(art_of "${THEME:-none}" | jq -r 'if .clock then "on" else "off" end'); printf 'clock %s\tthe clock over the art %s\n' "$_cl" "$_cl" ;;
-        theme:pointer) printf 'pointer %s\tpointer %s\n' "${POINTER:-default}" "${POINTER:-default}" ;;
-        theme:*) printf '%s\ttheme %s\n' "${THEME:-none}" "${THEME:-none}" ;;
+            _cp=$(palette_file "${THEME:-none}") && [ -n "$_ck" ] && _co=$(palette_get "$_cp" "$_ck") && [ -n "$_co" ] && pair_row "$(printf 'color %s color=%s' "$_cw" "$_co")" "$(printf '%s %s' "$_cw" "$_co")" ;;
+        theme:clock) _cl=$(art_of "${THEME:-none}" | jq -r 'if .clock then "on" else "off" end'); pair_row "$(printf 'clock %s' "$_cl")" "$(tl 'the clock over the art %s' "$_cl")" ;;
+        theme:pointer) pair_row "$(printf 'pointer %s' "${POINTER:-default}")" "$(tl 'pointer %s' "${POINTER:-default}")" ;;
+        theme:*) pair_row "$(printf '%s' "${THEME:-none}")" "$(tl 'theme %s' "${THEME:-none}")" ;;
         wifi:connect|wifi:hidden) _c=$(wifi_profiles | jq -r 'if type == "array" then .[] | select(.connected and .mutable) | .id else empty end') || _c=''
-            if [ -n "$_c" ]; then printf 'connect %s\twifi connection restored\n' "$_c"
-            elif wifi_is_ref "$_arg"; then printf 'disconnect %s\twifi disconnected\n' "$_arg"; fi ;;
-        wifi:disconnect) printf 'connect %s\twifi connection restored\n' "$_arg" ;;
-        printers:default) _pd=$(printer_status_now | jq -r '.default // empty'); [ -z "$_pd" ] || [ "$_pd" = "$_arg" ] || printf 'default %s\tprevious default printer restored\n' "$_pd" ;;
+            if [ -n "$_c" ]; then pair_row "$(printf 'connect %s' "$_c")" "$(tl 'wifi connection restored')"
+            elif wifi_is_ref "$_arg"; then pair_row "$(printf 'disconnect %s' "$_arg")" "$(tl 'wifi disconnected')"; fi ;;
+        wifi:disconnect) pair_row "$(printf 'connect %s' "$_arg")" "$(tl 'wifi connection restored')" ;;
+        printers:default) _pd=$(printer_status_now | jq -r '.default // empty'); [ -z "$_pd" ] || [ "$_pd" = "$_arg" ] || pair_row "$(printf 'default %s' "$_pd")" "$(tl 'previous default printer restored')" ;;
         printers:pause|printers:resume)
             _pe=$(printer_status_now | jq -r --arg n "$_arg" '.queues[] | select(.name == $n) | .enabled')
-            case $_a:$_pe in pause:true) printf 'resume %s\tprinter enabled\n' "$_arg" ;; resume:false) printf 'pause %s\tprinter paused\n' "$_arg" ;; esac ;;
+            case $_a:$_pe in pause:true) pair_row "$(printf 'resume %s' "$_arg")" "$(tl 'printer enabled')" ;; resume:false) pair_row "$(printf 'pause %s' "$_arg")" "$(tl 'printer paused')" ;; esac ;;
         bt:connect) bt_targets | jq -e --arg id "$_arg" 'any(.devices[]; .id == $id and .connected)' >/dev/null \
-            || printf 'disconnect %s\tbt %s off\n' "$_arg" "$_arg" ;;   # connected already: no inverse
-        bt:disconnect) printf 'connect %s\tbt %s\n' "$_arg" "$_arg" ;;
-        bt:power) if [ "${_arg%% *}" = off ]; then printf 'power on adapter=%s\tBluetooth adapter on\n' "${_arg##* adapter=}"; else printf 'power off adapter=%s\tBluetooth adapter off\n' "${_arg##* adapter=}"; fi ;;
-        notifications:do-not-disturb) _nd=off; ! notify_dnd || _nd=on; [ "$_nd" = "$_arg" ] || printf 'do-not-disturb %s\tdo not disturb %s\n' "$_nd" "$_nd" ;;   # already as asked: no inverse
+            || pair_row "$(printf 'disconnect %s' "$_arg")" "$(tl 'bt %s off' "$_arg")" ;;   # connected already: no inverse
+        bt:disconnect) pair_row "$(printf 'connect %s' "$_arg")" "$(tl 'bt %s' "$_arg")" ;;
+        bt:power) if [ "${_arg%% *}" = off ]; then pair_row "$(printf 'power on adapter=%s' "${_arg##* adapter=}")" "$(tl 'Bluetooth adapter on')"; else pair_row "$(printf 'power off adapter=%s' "${_arg##* adapter=}")" "$(tl 'Bluetooth adapter off')"; fi ;;
+        notifications:do-not-disturb) _nd=off; ! notify_dnd || _nd=on; [ "$_nd" = "$_arg" ] || pair_row "$(printf 'do-not-disturb %s' "$_nd")" "$(tl 'do not disturb %s' "$_nd")" ;;   # already as asked: no inverse
         storage:connect|storage:disconnect|storage:forget|storage:login|storage:restore)   # the share put back whole: saved or not, at login or not, connected or not
             netdrive_parse "${_arg%% *}" > "$TMP/netdrive.inv" || return 0   # the gate's address: one word, its user inside
             _ir=$(netdrive_find "$(jq -r .key "$TMP/netdrive.inv")"); _ip=''; _iu=''; _il=''
@@ -84,10 +85,10 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
             else _iad=$(jq -r .address "$TMP/netdrive.inv"); _in=$(jq -r .name "$TMP/netdrive.inv"); fi
             case $_il in login) _is=login ;; -) _is=yes ;; *) _is=no ;; esac
             _ic=no; [ -z "$_ip" ] || _ic=yes
-            printf 'restore %s saved=%s connected=%s\t%s as it was\n' "$(netdrive_target "$_iad" "$_iu")" "$_is" "$_ic" "$_in" ;;
+            pair_row "$(printf 'restore %s saved=%s connected=%s' "$(netdrive_target "$_iad" "$_iu")" "$_is" "$_ic")" "$(tl '%s as it was' "$_in")" ;;
         storage:mount|storage:unmount) storage_list > "$TMP/storage.l"; _im=$(storage_find fs "$_arg" | cut -d "$US" -f5)
-            case $_a:$_im in mount:) printf 'unmount %s\t%s unmounted\n' "$_arg" "$_arg" ;; unmount:?*) printf 'mount %s\t%s mounted\n' "$_arg" "$_arg" ;; esac ;;
-        reminders:done|reminders:delete) _rl=$(rem_find "$_arg"); [ -z "$_rl" ] || printf 'restore %s\treminder %s\n' "$(printf '%s' "$_rl" | cut -f2)" "$(printf '%s' "$_rl" | cut -f3)" ;;   # by its uid, not by name
+            case $_a:$_im in mount:) pair_row "$(printf 'unmount %s' "$_arg")" "$(tl '%s unmounted' "$_arg")" ;; unmount:?*) pair_row "$(printf 'mount %s' "$_arg")" "$(tl '%s mounted' "$_arg")" ;; esac ;;
+        reminders:done|reminders:delete) _rl=$(rem_find "$_arg"); [ -z "$_rl" ] || pair_row "$(printf 'restore %s' "$(printf '%s' "$_rl" | cut -f2)")" "$(tl 'reminder %s' "$(printf '%s' "$_rl" | cut -f3)")" ;;   # by its uid, not by name
     esac
 }
 panel_step() {   # panel_step SECTION ACTION [ARG] -> panel_act's line; a step done is remembered as recent, its inverse kept for undo
@@ -112,7 +113,7 @@ bat_dir() { for b in "$BAR_SYS"/class/power_supply/*; do [ -f "$b/capacity" ] &&
 bat_num() { cat "$(bat_dir)/$1" 2>/dev/null || :; }
 bat_left() {   # -> "H:MM left" or "H:MM to full"; nothing when it cannot tell
     if [ "$OS" = Darwin ]; then
-        mac_battery | awk -F '\t' '$3 != "" {if ($2 == "charging") print $3 " to full"; else if ($2 == "discharging") print $3 " left"}'
+        mac_battery | awk -F '\t' -v f="$(tl '%s to full' '#')" -v l="$(tl '%s left' '#')" '$3 != "" {x = ($2 == "charging") ? f : ($2 == "discharging") ? l : ""; if (x != "") {sub("#", $3, x); print x}}'
         return
     fi
     _d=$(bat_dir); [ -n "$_d" ] || return 0
@@ -120,8 +121,8 @@ bat_left() {   # -> "H:MM left" or "H:MM to full"; nothing when it cannot tell
     [ -n "$_now" ] || { _now=$(bat_num charge_now); _full=$(bat_num charge_full); _rate=$(bat_num current_now); }
     [ -n "$_now" ] && [ -n "$_rate" ] && [ "$_rate" -gt 0 ] 2>/dev/null || return 0
     case $(bat_num status) in
-        Discharging) _m=$(( _now * 60 / _rate )); printf '%d:%02d left\n' $((_m / 60)) $((_m % 60)) ;;
-        Charging) [ -n "$_full" ] && [ "$_full" -gt "$_now" ] || return 0; _m=$(( (_full - _now) * 60 / _rate )); printf '%d:%02d to full\n' $((_m / 60)) $((_m % 60)) ;;
+        Discharging) _m=$(( _now * 60 / _rate )); echo "$(tl '%d:%02d left' $((_m / 60)) $((_m % 60)))" ;;
+        Charging) [ -n "$_full" ] && [ "$_full" -gt "$_now" ] || return 0; _m=$(( (_full - _now) * 60 / _rate )); echo "$(tl '%d:%02d to full' $((_m / 60)) $((_m % 60)))" ;;
     esac
 }
 time_pref() {   # KEY DEFAULT -> the config value, never sourced
@@ -164,8 +165,8 @@ time_sync_probe() {
     echo "$(tl 'clock sync is not reported')"
 }
 time_setting() {
-    time_valid "$1" "$2" || { echo "invalid time $1: $2"; return 1; }
-    if [ "$MODE" = dry ]; then echo "would set time $1 $2"; return; fi
+    time_valid "$1" "$2" || { echo "$(tl 'invalid time %s: %s' "$1" "$2")"; return 1; }
+    if [ "$MODE" = dry ]; then echo "$(tl 'would set time %s %s' "$1" "$2")"; return; fi
     case $1 in
         format) config_set CLOCK_FORMAT "$2" ;;
         week) config_set WEEK_START "$2" ;;
@@ -182,8 +183,8 @@ layout_time() {
     case ${1:-} in
         '') printf 'zone %s\nformat %s\nweek %s\n%s\n' "$(time_zone)" "$(time_pref CLOCK_FORMAT 24)" "$(time_pref WEEK_START sunday)" "$(time_sync)" ;;
         format|week|zone)
-            [ "$#" = 2 ] || refuse "time $1 takes one value"
-            time_valid "$1" "$2" || refuse "invalid time $1: $2"
+            [ "$#" = 2 ] || refuse "$(tl 'time %s takes one value' "$1")"
+            time_valid "$1" "$2" || refuse "$(tl 'invalid time %s: %s' "$1" "$2")"
             if [ "$1" = zone ] && [ "$MODE" != dry ] && [ "$YES" != 1 ]; then
                 step_yes "change the system time zone to $2" || refuse "time zone unchanged (use --yes to confirm)"
             fi
@@ -248,7 +249,7 @@ look_font_size() { case $FONT in *size=[0-9]*) _lfs=${FONT##*size=}; printf '%s'
 panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0), or why not (exit 1)
     [ "$1:$2" != theme:see-through ] || set -- theme transparency "${3:-}"   # synonym
     case $1:$2 in out:use|mic:use) SND=${SND:-$(snd_tool)}; if [ "$SND" = alsa ] && _tf=$(al_theirs); then echo "$(al_theirs_said "$_tf"): spark-shell leaves it to that file"; return 1; fi ;; esac   # your own ALSA file picks the device
-    if ! panel_section_ok "$1" || [ "$1" = glance ] || [ "$1" = chat ]; then if [ -n "$1" ]; then echo "no $1 here"; else echo "a step with no section"; fi; return 1; fi
+    if ! panel_section_ok "$1" || [ "$1" = glance ] || [ "$1" = chat ]; then if [ -n "$1" ]; then echo "$(tl 'no %s here' "$1")"; else echo "a step with no section"; fi; return 1; fi
     case $1:$2 in
         display:scale|display:mode|display:position|display:place|display:transform|display:screen-on|display:screen-off|display:main|display:vrr|display:hdr|display:mirror)
             screen_action "$2" "${3:-}" check || return 1
@@ -256,25 +257,25 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         display:touch)   # DEVICE screen=PORT|auto: its exact id, a connected screen or the compositor's own choice
             _tcd=${3%% *}; _tcs=${3##* screen=}
             touch_id_ok "$_tcd" && [ "$3" = "$_tcd screen=$_tcs" ] || { echo 'display touch takes a device id and screen=PORT or auto'; return 1; }
-            touch_devices | cut -f1 | grep -qxF -- "$_tcd" || { echo "no touchscreen or pen has the id $_tcd"; return 1; }   # its exact id: a name is the device's own words
-            [ "$_tcs" = auto ] || { screen_port_ok "$_tcs" && screen_is_port "$_tcs"; } || { echo "no connected screen on port $_tcs"; return 1; }
+            touch_devices | cut -f1 | grep -qxF -- "$_tcd" || { echo "$(tl 'no touchscreen or pen has the id %s' "$_tcd")"; return 1; }   # its exact id: a name is the device's own words
+            [ "$_tcs" = auto ] || { screen_port_ok "$_tcs" && screen_is_port "$_tcs"; } || { echo "$(tl 'no connected screen on port %s' "$_tcs")"; return 1; }
             printf '%s\n' "$3"; return 0 ;;
         out:restore|mic:restore|display:restore)
             case ${3:-} in ''|*[!0-9a-f]*) echo "$(tl 'choose an operation receipt')"; return 1 ;; esac
             [ "${#3}" = 64 ] || { echo "$(tl 'choose an operation receipt')"; return 1; }
             echo "$3"; return 0 ;;
         display:keep|display:back)
-            provide_person_ok || { echo "display $2 needs the person who sees the screen"; return 1; }
+            provide_person_ok || { echo "$(tl 'display %s needs the person who sees the screen' "$2")"; return 1; }
             _trial_port=${3%% *}; _trial_token=${3#* trial=}
-            screen_port_ok "$_trial_port" && [ "${#_trial_token}" = 16 ] || { echo "display $2 takes a connected screen and its trial token"; return 1; }
+            screen_port_ok "$_trial_port" && [ "${#_trial_token}" = 16 ] || { echo "$(tl 'display %s takes a connected screen and its trial token' "$2")"; return 1; }
             case $_trial_token in *[!0-9a-f]*) echo "$(tl 'invalid display trial token')"; return 1 ;; esac
             printf '%s\n' "$3"; return 0 ;;
         clock:format|clock:week|clock:zone)
-            time_valid "$2" "${3:-}" || { echo "invalid time $2"; return 1; }
+            time_valid "$2" "${3:-}" || { echo "$(tl 'invalid time %s' "$2")"; return 1; }
             echo "$3"; return 0 ;;
         mouse:*|touchpad:*|keyboard:repeat-delay|keyboard:repeat-rate|keyboard:caps|keyboard:compose)
             if input_spec "$1" "$2" && input_valid "$input_key" "${3:-}"; then echo "$3"; return 0; fi
-            echo "$1: invalid $2 value"; return 1 ;;
+            echo "$(tl '%s: invalid %s value' "$1" "$2")"; return 1 ;;
         keyboard:add) case ${3:-} in *' '*|'') ;; *) if printf '%s\n' "$3" | grep -qE "$KB_RE" && kb_known "$3"; then echo "$3"; return 0; fi ;; esac
             echo "keyboard: add takes one layout xkb knows (us, br, de, us+intl)"; return 1 ;;
         keyboard:remove) case " $KEYBOARD " in *" ${3:-?} "*) echo "$3"; return 0 ;; esac; echo "keyboard: no layout ${3:-?} to remove"; return 1 ;;
@@ -285,7 +286,7 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
                     case ${3:-} in ''|*[!0-9a-f]*) _interface='' ;; *) _interface=$(jq -r '.device // empty' "$STATE_DIR/network/$3.json" 2>/dev/null) || _interface='' ;; esac
                 else _selected=${3%% *}; _interface=${_selected#*:}; _interface=${_interface%:*}; fi
                 [ -n "$_interface" ] && printf '%s\n' "$_ifs" | grep -qxF -- "$_interface" || {
-                    if [ "$2" = restore ]; then echo "that receipt's interface is not a $1 interface here"; else echo 'that interface is not here'; fi; return 1; } ;;
+                    if [ "$2" = restore ]; then echo "$(tl 'that receipt has no %s interface here' "$1")"; else echo 'that interface is not here'; fi; return 1; } ;;
             esac
             network_action "$2" "${3:-}" check "$1" || return 1
             echo "$3"; return 0 ;;
@@ -312,7 +313,7 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         layout:add) _n=$(jq -r '.suggested // [] | .[]' "$LAYOUT_LAST" 2>/dev/null | awk -v w="$(panel_lower "$3")" 'tolower($0) == w && !d {print; d = 1}'); [ -n "$_n" ] && { echo "$_n"; return 0; }; echo "layout: $3 was not suggested for the last layout"; return 1 ;;
         apps:open) panel_apps_read "$TMP/apps.gate"   # the step opens from this list too: one read
             _n=$(panel_apps_names < "$TMP/apps.gate" | awk -v w="$(panel_lower "$3")" 'tolower($0) == w && !d {print; d = 1}'); [ -n "$_n" ] && { echo "$_n"; return 0; }
-            rm -f "$TMP/apps.gate"; echo "apps: no app named $3 here"; return 1 ;;
+            rm -f "$TMP/apps.gate"; echo "$(tl 'apps: no app named %s here' "$3")"; return 1 ;;
         layout:open) _n=$(layout_name_of "$3"); if [ -n "$_n" ] && layout_kept_file "$_n" >/dev/null; then echo "$_n"; return 0; fi; echo "layout: no saved layout named $3"; return 1 ;;
         layout:new) [ -n "$3" ] && { echo "$3"; return 0; }; echo "layout: new takes the words for it"; return 1 ;;
         apps:pick|apps:terminal) echo ''; return 0 ;;
@@ -347,7 +348,7 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         theme:restore) [ -n "${3:-}" ] && { echo "$3"; return 0; }; echo 'theme: restore takes the name'; return 1 ;;
         theme:color|theme:colors|theme:pointer|theme:clock|theme:pair|theme:portrait|theme:panel|theme:loop|theme:reel|theme:export|theme:install) [ -n "${3:-}" ] && { echo "$3"; return 0; }; echo "theme: $2 takes a word"; return 1 ;;
         theme:rename) [ "$(theme_kind "${3%% *}")" = saved ] && { echo "$3"; return 0; }; echo "theme: no theme of yours named ${3%% *}"; return 1 ;;
-        theme:duplicate) case $(theme_kind "${3%% *}") in ''|none) echo "theme: no theme named ${3%% *}"; return 1 ;; *) echo "$3"; return 0 ;; esac ;;
+        theme:duplicate) case $(theme_kind "${3%% *}") in ''|none) echo "$(tl 'theme: no theme named %s' "${3%% *}")"; return 1 ;; *) echo "$3"; return 0 ;; esac ;;
         theme:back) [ -s "$(kept_hist theme)" ] && { echo ''; return 0; }; echo "theme: no look before this one"; return 1 ;;
         theme:words) case $3 in *[!a-z0-9=\ -]*) echo "$WORDS_TAKE"; return 1 ;; [a-z]*' accent='[a-z]*' warmth='[a-z]*' contrast='[a-z]*' light='[a-z]*|[a-z]*' accent='[a-z]*' warmth='[a-z]*' contrast='[a-z]*' light='[a-z]*' name='*) echo "$3"; return 0 ;; *) echo "theme: words take a hue, then accent, warmth, contrast and light"; return 1 ;; esac ;;
         layout:delete) { layout_kept_file "${3:-}" >/dev/null || kept_names layout | grep -qxF -- "${3:-}"; } && { echo "$3"; return 0; }; echo "layout: no saved or recent layout named ${3:-?}"; return 1 ;;
@@ -356,7 +357,7 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         theme:alpha) case $3 in 1|1.0|0|0.[0-9]|0.[0-9][0-9]) echo "$3"; return 0 ;; *) echo "theme: alpha takes 0 to 1"; return 1 ;; esac ;;
         out:use|mic:use)
             _choice=$(snd_choice "$1" "${3:-}") && { printf '%s' "$_choice" | jq -r .ref; return 0; }
-            echo "$1: select one unique audio device from the list"; return 1 ;;
+            echo "$(tl '%s: select one unique audio device from the list' "$1")"; return 1 ;;
         notes:new) echo ''; return 0 ;;
         notes:open) _n=$(note_file "${3:-}") && { echo "${_n##*/}"; return 0; }; echo "notes: no unique note named ${3:-?}; select its file in Notes"; return 1 ;;
         notes:append|notes:rename)
@@ -392,7 +393,7 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         _tx=$(panel_lower "${3:-$2}")
         { panel_rows "$1" full; [ "$1" != theme ] || panel_rows wallpapers full; } | awk -F '\t' -v t="$_tx" '$3 == "show" && tolower($2) == t { f = 1; exit } END { exit !f }' && { echo "${3:-}"; return 0; }
     fi
-    [ -n "$_m" ] && [ "$_m" != show ] || { echo "${3:-$2} is not in the list now"; return 1; }
+    [ -n "$_m" ] && [ "$_m" != show ] || { echo "$(tl '%s is not in the list now' "${3:-$2}")"; return 1; }
     printf '%s\n' "${_m#* }" | awk -v a="$2" '$0 == a { print ""; exit } { print }'
 }
 panel_list() {   # panel_list [SECTION] -> the glance, then the one list as text

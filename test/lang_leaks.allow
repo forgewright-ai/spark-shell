@@ -150,3 +150,4 @@ re:^address $ -- a word and an address
 re:^github\.com/ -- a web address
 re:^spark-shell [0-9.]+$ -- the program's name and its version
 =español -- a language's own name, in its own words
+=zone %s\nformat %s\nweek %s\n%s\n -- the time verb's listing: its labels are the verb's own words (zone, format, week), command words stay English

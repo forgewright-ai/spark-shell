@@ -6784,3 +6784,204 @@ msgstr "la distribución propia de sway"
 
 msgid "lock, suspend, restart"
 msgstr "bloquear, suspender, reiniciar"
+
+msgid "%d:%02d left"
+msgstr "quedan %d:%02d"
+
+msgid "%d:%02d to full"
+msgstr "%d:%02d para cargar"
+
+msgid "%s left"
+msgstr "quedan %s"
+
+msgid "%s to full"
+msgstr "%s para cargar"
+
+msgid "%s at %s%%"
+msgstr "%s al %s%%"
+
+msgid "%s automatic"
+msgstr "%s automático"
+
+msgid "%s deleted again"
+msgstr "%s eliminado de nuevo"
+
+msgid "%s has its name again"
+msgstr "%s recupera su nombre"
+
+msgid "%s is back"
+msgstr "%s ha vuelto"
+
+msgid "%s is not in the list now"
+msgstr "%s ya no está en la lista"
+
+msgid "%s mounted"
+msgstr "%s montado"
+
+msgid "%s mute"
+msgstr "%s silenciado"
+
+msgid "%s restored"
+msgstr "%s restaurado"
+
+msgid "%s unmounted"
+msgstr "%s desmontado"
+
+msgid "%s unmute"
+msgstr "%s con sonido"
+
+msgid "%s: invalid %s value"
+msgstr "%s: valor de %s no válido"
+
+msgid "%s: select one unique audio device from the list"
+msgstr "%s: elige un solo dispositivo de audio de la lista"
+
+msgid "Bluetooth adapter off"
+msgstr "adaptador bluetooth apagado"
+
+msgid "Bluetooth adapter on"
+msgstr "adaptador bluetooth encendido"
+
+msgid "animation %s"
+msgstr "animación %s"
+
+msgid "app icons %s"
+msgstr "iconos de apps %s"
+
+msgid "app spacing %s"
+msgstr "espaciado de apps %s"
+
+msgid "apps: no app named %s here"
+msgstr "apps: no hay ninguna app llamada %s aquí"
+
+msgid "as it was"
+msgstr "como estaba"
+
+msgid "%s as it was"
+msgstr "%s como estaba"
+
+msgid "back on workspace %s"
+msgstr "de vuelta en el espacio de trabajo %s"
+
+msgid "bar text %s"
+msgstr "texto de la barra %s"
+
+msgid "bar workspaces %s"
+msgstr "espacios de trabajo de la barra %s"
+
+msgid "bt %s"
+msgstr "bluetooth %s"
+
+msgid "bt %s off"
+msgstr "bluetooth %s apagado"
+
+msgid "clock format restored"
+msgstr "formato del reloj restaurado"
+
+msgid "display %s needs the person who sees the screen"
+msgstr "pantalla %s necesita a quien ve la pantalla"
+
+msgid "display %s takes a connected screen and its trial token"
+msgstr "pantalla %s toma una pantalla conectada y su código de prueba"
+
+msgid "do not disturb %s"
+msgstr "no molestar %s"
+
+msgid "first weekday restored"
+msgstr "primer día de la semana restaurado"
+
+msgid "font %s"
+msgstr "fuente %s"
+
+msgid "icon set %s"
+msgstr "conjunto de iconos %s"
+
+msgid "invalid time %s"
+msgstr "hora %s no válida"
+
+msgid "invalid time %s: %s"
+msgstr "hora %s no válida: %s"
+
+msgid "no %s here"
+msgstr "no hay %s aquí"
+
+msgid "no connected screen on port %s"
+msgstr "no hay ninguna pantalla conectada en el puerto %s"
+
+msgid "no touchscreen or pen has the id %s"
+msgstr "ninguna pantalla táctil ni lápiz tiene el id %s"
+
+msgid "pointer %s"
+msgstr "puntero %s"
+
+msgid "previous default printer restored"
+msgstr "impresora predeterminada anterior restaurada"
+
+msgid "printer enabled"
+msgstr "impresora activada"
+
+msgid "printer paused"
+msgstr "impresora en pausa"
+
+msgid "reminder %s"
+msgstr "recordatorio %s"
+
+msgid "text %s"
+msgstr "texto %s"
+
+msgid "text bigger"
+msgstr "texto más grande"
+
+msgid "text smaller"
+msgstr "texto más pequeño"
+
+msgid "text labels %s"
+msgstr "etiquetas de texto %s"
+
+msgid "that receipt has no %s interface here"
+msgstr "ese recibo no tiene interfaz %s aquí"
+
+msgid "the bar as it was"
+msgstr "la barra como estaba"
+
+msgid "the clock over the art %s"
+msgstr "el reloj sobre la imagen %s"
+
+msgid "theme %s"
+msgstr "tema %s"
+
+msgid "theme: no theme named %s"
+msgstr "tema: no hay ningún tema llamado %s"
+
+msgid "time %s takes one value"
+msgstr "time %s toma un valor"
+
+msgid "time zone restored"
+msgstr "zona horaria restaurada"
+
+msgid "transparency %s%%"
+msgstr "transparencia %s%%"
+
+msgid "tray off"
+msgstr "bandeja apagada"
+
+msgid "tray on"
+msgstr "bandeja encendida"
+
+msgid "wallpaper %s"
+msgstr "fondo de pantalla %s"
+
+msgid "wallpaper motion %s"
+msgstr "movimiento del fondo de pantalla %s"
+
+msgid "wifi connection restored"
+msgstr "conexión wifi restaurada"
+
+msgid "wifi disconnected"
+msgstr "wifi desconectado"
+
+msgid "windows %s"
+msgstr "ventanas %s"
+
+msgid "would set time %s %s"
+msgstr "se pondría time %s %s"
