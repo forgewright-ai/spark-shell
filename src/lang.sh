@@ -38,6 +38,14 @@ lang_build() {   # lang_build CODE -> the generated catalog of CODE.po, in the s
     fi
     printf '%s\n' "$_lgb"
 }
+lang_json() {   # lang_json -> a JSON object of the language's words (message -> words) for jq's $T; {} in English
+    if [ -z "$LANG_FN" ]; then echo '{}'; return 0; fi
+    _lgj=$STATE_DIR/lang/$LANG_NOW.json
+    if [ ! -f "$_lgj" ] || [ "$LANG_DIR/$LANG_NOW.po" -nt "$_lgj" ]; then
+        if awk -f "$LANG_DIR/po2json.awk" "$LANG_DIR/$LANG_NOW.po" > "$_lgj.$$"; then mv "$_lgj.$$" "$_lgj"; else rm -f "$_lgj.$$"; echo '{}'; return 0; fi
+    fi
+    cat "$_lgj"
+}
 lang_init() {   # lang_init -- pick the language and load its words; SPARK_UI_LANG and SPARK_LANG_DIR tell the programs it starts
     LANG_NOW=$(lang_resolve); LANG_FN=''
     if [ "$LANG_NOW" != en ] && _lgf=$(lang_build "$LANG_NOW"); then
@@ -81,7 +89,7 @@ lang_rows() {   # the language page: one row a language, the one in use marked, 
     printf -- '-\t%s\tshow\n' "$(tl 'dates, numbers and sizes follow the language')"
 }
 lang_setting() {   # lang_setting use CODE -- keep the language in the config; windows opened after it speak it
-    case $1 in use) ;; *) echo "language takes use"; return 1 ;; esac
+    case $1 in use) ;; *) echo "$(tl 'language takes use')"; return 1 ;; esac
     case $2 in auto|en) ;; *) lang_have "$2" || { echo "no language $2: auto, en or $(lang_codes | grep -vx en | paste -sd ' ' -)"; return 1; } ;; esac
     if [ "$MODE" = dry ]; then echo "would set language $2"; return 0; fi
     config_set LANG_UI "$2" >/dev/null || return 1

@@ -102,7 +102,7 @@ panel_step() {   # panel_step SECTION ACTION [ARG] -> panel_act's line; a step d
         [ "${PANEL_JOURNAL:-}" != off ] || return 0   # a host's step: no recent pick, no journal
         case $2 in show|all|pick|chat|more|save|close|focus) ;; *) panel_recent_add "$1" "$(printf '%s' "$2${3:+ $3}${4:+ $4}${5:+ $5}" | sed 's/ *$//')" ;; esac
         [ -z "$_inv" ] || { printf '%s\t%s\n' "$1" "$_inv" >> "$TMP/group"; } 2>/dev/null || {
-            echo 'the action completed, but its undo could not be recorded' >&2; return 1;
+            echo "$(tl 'the action completed, but its undo could not be recorded')" >&2; return 1;
         }
         return 0
     fi
@@ -144,7 +144,7 @@ time_sync() { panel_cache time_sync 60 time_sync_probe; }   # once a minute: a p
 time_sync_probe() {
     if command -v timedatectl >/dev/null 2>&1; then
         _sync=$(timedatectl show -p NTPSynchronized --value 2>/dev/null || :)
-        case $_sync in yes) echo 'clock synced'; return ;; no) echo 'clock not synced'; return ;; esac
+        case $_sync in yes) echo "$(tl 'clock synced')"; return ;; no) echo 'clock not synced'; return ;; esac
     fi
     if command -v chronyc >/dev/null 2>&1; then
         _sync=$(LC_ALL=C chronyc -n tracking 2>/dev/null || :)   # -n: no name lookup of the reference server, which can hang 5 s
@@ -154,14 +154,14 @@ time_sync_probe() {
     fi
     if command -v ntpctl >/dev/null 2>&1; then
         _sync=$(LC_ALL=C ntpctl -s status 2>/dev/null || :)
-        case $_sync in *'clock synced'*) echo 'clock synced by ntpd'; return ;; *'clock unsynced'*) echo 'clock not synced by ntpd'; return ;; esac
+        case $_sync in *'clock synced'*) echo "$(tl 'clock synced by ntpd')"; return ;; *'clock unsynced'*) echo 'clock not synced by ntpd'; return ;; esac
     fi
     if command -v ntpq >/dev/null 2>&1; then
         _sync=$(LC_ALL=C ntpq -pn 2>/dev/null || :)
         if printf '%s\n' "$_sync" | grep -q '^\*'; then echo 'clock synced by ntpd'; return; fi
-        [ -z "$_sync" ] || { echo 'clock not synced by ntpd'; return; }
+        [ -z "$_sync" ] || { echo "$(tl 'clock not synced by ntpd')"; return; }
     fi
-    echo 'clock sync is not reported'
+    echo "$(tl 'clock sync is not reported')"
 }
 time_setting() {
     time_valid "$1" "$2" || { echo "invalid time $1: $2"; return 1; }
@@ -170,7 +170,7 @@ time_setting() {
         format) config_set CLOCK_FORMAT "$2" ;;
         week) config_set WEEK_START "$2" ;;
         zone)
-            root_can || { echo 'changing the time zone needs system permission: run spark-shell desktop time zone at a terminal'; return 1; }
+            root_can || { echo "$(tl 'changing the time zone needs system permission: run spark-shell desktop time zone at a terminal')"; return 1; }
             if [ "$(init_shape)" = systemd ] && command -v timedatectl >/dev/null 2>&1; then
                 root_do timedatectl set-timezone "$2" || return 1
             else root_do ln -sfn "$ROOT/usr/share/zoneinfo/$2" "$ROOT/etc/localtime" || return 1; fi ;;
@@ -188,7 +188,7 @@ layout_time() {
                 step_yes "change the system time zone to $2" || refuse "time zone unchanged (use --yes to confirm)"
             fi
             time_setting "$1" "$2" ;;
-        *) refuse "time takes format, week or zone" ;;
+        *) refuse "$(tl 'time takes format, week or zone')" ;;
     esac
 }
 
@@ -260,14 +260,14 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
             [ "$_tcs" = auto ] || { screen_port_ok "$_tcs" && screen_is_port "$_tcs"; } || { echo "no connected screen on port $_tcs"; return 1; }
             printf '%s\n' "$3"; return 0 ;;
         out:restore|mic:restore|display:restore)
-            case ${3:-} in ''|*[!0-9a-f]*) echo 'choose an operation receipt'; return 1 ;; esac
-            [ "${#3}" = 64 ] || { echo 'choose an operation receipt'; return 1; }
+            case ${3:-} in ''|*[!0-9a-f]*) echo "$(tl 'choose an operation receipt')"; return 1 ;; esac
+            [ "${#3}" = 64 ] || { echo "$(tl 'choose an operation receipt')"; return 1; }
             echo "$3"; return 0 ;;
         display:keep|display:back)
             provide_person_ok || { echo "display $2 needs the person who sees the screen"; return 1; }
             _trial_port=${3%% *}; _trial_token=${3#* trial=}
             screen_port_ok "$_trial_port" && [ "${#_trial_token}" = 16 ] || { echo "display $2 takes a connected screen and its trial token"; return 1; }
-            case $_trial_token in *[!0-9a-f]*) echo 'invalid display trial token'; return 1 ;; esac
+            case $_trial_token in *[!0-9a-f]*) echo "$(tl 'invalid display trial token')"; return 1 ;; esac
             printf '%s\n' "$3"; return 0 ;;
         clock:format|clock:week|clock:zone)
             time_valid "$2" "${3:-}" || { echo "invalid time $2"; return 1; }
@@ -292,18 +292,18 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         wifi:connect|wifi:forget|wifi:disconnect)
             if wifi_is_ref "${3:-}"; then
                 if wifi_profile_selected "$3" | jq -e --arg id "$3" --arg action "$2" '.id == $id and .kind != "interface" and ($action == "connect" or .kind != "access-point")' >/dev/null; then printf '%s\n' "$3"; return 0; fi
-                echo 'the selected Wi-Fi profile changed; refresh the networks'; return 1
+                echo "$(tl 'the selected Wi-Fi profile changed; refresh the networks')"; return 1
             fi
-            echo 'select the exact network or saved profile from the current networks'; return 1 ;;
+            echo "$(tl 'select the exact network or saved profile from the current networks')"; return 1 ;;
         wifi:hidden)
             printf '%s' "${3:-}" | jq -e 'keys == ["device","name","security"]
                 and (.device | type == "string" and test("^wifi-device:[0-9a-f]{32}:[0-9a-f]{64}$"))
                 and (.name | type == "string" and utf8bytelength > 0 and utf8bytelength <= 32 and (test("[\u0000-\u001f\u007f]") | not))
                 and (.security == "open" or .security == "wpa2" or .security == "wpa3")' >/dev/null 2>&1 \
-                || { echo 'a hidden network needs an exact interface, a 1 to 32 byte name and explicit open, WPA2 or WPA3 security'; return 1; }
+                || { echo "$(tl 'a hidden network needs an exact interface, a 1 to 32 byte name and explicit open, WPA2 or WPA3 security')"; return 1; }
             _device=$(printf '%s' "$3" | jq -r .device)
             wifi_profile_selected "$_device" | jq -e '.mutable and .kind == "interface"' >/dev/null \
-                || { echo 'the selected Wi-Fi interface changed; refresh the networks'; return 1; }
+                || { echo "$(tl 'the selected Wi-Fi interface changed; refresh the networks')"; return 1; }
             echo "$3"; return 0 ;;
         spark:chat|undo:all|about:open|about:site) echo ''; return 0 ;;
         media:player) printf '%s\n' "${3:-}"; return 0 ;;   # a player by its name (v0.176): media_act holds it to the players that run
@@ -316,11 +316,11 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         layout:open) _n=$(layout_name_of "$3"); if [ -n "$_n" ] && layout_kept_file "$_n" >/dev/null; then echo "$_n"; return 0; fi; echo "layout: no saved layout named $3"; return 1 ;;
         layout:new) [ -n "$3" ] && { echo "$3"; return 0; }; echo "layout: new takes the words for it"; return 1 ;;
         apps:pick|apps:terminal) echo ''; return 0 ;;
-        window:move) _n=$(win_named "${3%% *}") || { echo 'that window is no longer open'; return 1; }; case ${3##* to=} in [1-9]|[1-9][0-9]) ;; *) echo 'a workspace is a number, 1 to 99'; return 1 ;; esac; echo "$_n to=${3##* to=}"; return 0 ;;
-        window:place) _n=$(win_named "${3%% *}") || { echo 'that window is no longer open'; return 1; }; case ${3##* how=} in tiled|floating|full|left|right|up|down|min) ;; *) echo 'place takes tiled, floating, full, left, right, up, down or min'; return 1 ;; esac; echo "$_n how=${3##* how=}"; return 0 ;;
+        window:move) _n=$(win_named "${3%% *}") || { echo "$(tl 'that window is no longer open')"; return 1; }; case ${3##* to=} in [1-9]|[1-9][0-9]) ;; *) echo 'a workspace is a number, 1 to 99'; return 1 ;; esac; echo "$_n to=${3##* to=}"; return 0 ;;
+        window:place) _n=$(win_named "${3%% *}") || { echo "$(tl 'that window is no longer open')"; return 1; }; case ${3##* how=} in tiled|floating|full|left|right|up|down|min) ;; *) echo 'place takes tiled, floating, full, left, right, up, down or min'; return 1 ;; esac; echo "$_n how=${3##* how=}"; return 0 ;;
         window:restore) case ${3%% *}:${3##* now=} in split:split|split:tabs|split:stacked|tabs:split|tabs:tabs|tabs:stacked|stacked:split|stacked:tabs|stacked:stacked) echo "$3"; return 0 ;; esac; echo 'restore takes split, tabs or stacked'; return 1 ;;
-        window:capture) case ${3%% *} in screen|area|window) ;; *) echo 'capture takes screen, area or window'; return 1 ;; esac
-            case $3 in *' name='*) _n=$(win_named "${3##* name=}") || { echo 'that window is no longer open'; return 1; }; echo "${3%% *} name=$_n" ;; *) echo "${3%% *}" ;; esac; return 0 ;;
+        window:capture) case ${3%% *} in screen|area|window) ;; *) echo "$(tl 'capture takes screen, area or window')"; return 1 ;; esac
+            case $3 in *' name='*) _n=$(win_named "${3##* name=}") || { echo "$(tl 'that window is no longer open')"; return 1; }; echo "${3%% *} name=$_n" ;; *) echo "${3%% *}" ;; esac; return 0 ;;
         layout:restore) _n=$(layout_name_of "${3:-}"); [ -n "$_n" ] && { echo "$_n"; return 0; }; echo 'layout: restore takes the name'; return 1 ;;
         window:close|window:focus|apps:close|apps:focus) if _n=$(win_named "${3:-}"); then echo "$_n"; return 0; fi; echo "window: no unique window named ${3:-?} is open; select it in Workspace"; return 1 ;;
         out:level|mic:level) case $3 in [0-9]|[1-9][0-9]|100) snd_settable "$1" || return 1; echo "$3"; return 0 ;; *) echo "$1: level takes 0 to 100"; return 1 ;; esac ;;
@@ -361,12 +361,12 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         notes:open) _n=$(note_file "${3:-}") && { echo "${_n##*/}"; return 0; }; echo "notes: no unique note named ${3:-?}; select its file in Notes"; return 1 ;;
         notes:append|notes:rename)
             _n=$(note_file "${3:-}") && [ "${_n##*/}" = "$3" ] && { printf '%s\n' "$3"; return 0; }
-            echo 'select an existing note by its exact filename'; return 1 ;;
+            echo "$(tl 'select an existing note by its exact filename')"; return 1 ;;
         reminders:done|reminders:snooze|reminders:delete) _n=$(rem_find "${3:-}" | cut -f2); [ -n "$_n" ] && { echo "$_n"; return 0; }; echo "reminders: no unique reminder named ${3:-?}; select it in Calendar"; return 1 ;;
         reminders:restore) [ -n "${3:-}" ] && { echo "$3"; return 0; }; echo "reminders: restore takes the reminder's name"; return 1 ;;
         notes:add|notes:find|reminders:add) [ -n "${3:-}" ] && { echo "$3"; return 0; }; echo "$1: $2 takes the words"; return 1 ;;
-        display:brightness) case ${3%% screen=*} in up|down|[1-9]|[1-9][0-9]|100) ;; *) echo "display: brightness takes 1 to 100, up or down"; return 1 ;; esac
-            case $3 in *' screen='*) screen_port_ok "${3##* screen=}" || { echo "display: brightness takes a screen by its port"; return 1; } ;; esac
+        display:brightness) case ${3%% screen=*} in up|down|[1-9]|[1-9][0-9]|100) ;; *) echo "$(tl 'display: brightness takes 1 to 100, up or down')"; return 1 ;; esac
+            case $3 in *' screen='*) screen_port_ok "${3##* screen=}" || { echo "$(tl 'display: brightness takes a screen by its port')"; return 1; } ;; esac
             echo "$3"; return 0 ;;
         bar:on|bar:off|bar:top|bar:bottom) echo ''; return 0 ;;   # set, never toggled
         media:play|media:pause|media:toggle|media:next|media:previous|media:stop) echo ''; return 0 ;;   # the player says what it takes

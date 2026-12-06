@@ -87,7 +87,7 @@ media_why() { if media_here; then echo "nothing is playing"; else echo "playerct
 media_act() {
     if [ "$1" = player ]; then
         _man=${2%% *}; _mat=${2##*to=}
-        case $_mat in play|pause) ;; *) echo "a player is asked to play or pause"; return 1 ;; esac
+        case $_mat in play|pause) ;; *) echo "$(tl 'a player is asked to play or pause')"; return 1 ;; esac
         media_here || { media_why; return 1; }
         _mal=$(media_list | awk -F '\t' -v n="$_man" '$1 == n { print; exit }')
         [ -n "$_mal" ] || { echo "no player named $(printf '%s' "$_man" | tr -cd 'A-Za-z0-9_.-' | cut_chars 40) is running"; return 1; }
@@ -134,7 +134,7 @@ media_rows_of() {   # media_rows_of bar|player; stdin: one player's line -> its 
     else printf '%s\t%s\tshow\tother players|%s||%s\n-\t%s\tplayer %s to=%s\tother players\n' "$_mrd" "$_mrt" "$_mrp" "$_mrn" "$_mrw" "$_mrn" "$_mrw"; fi   # the name tells two players with one title apart
 }
 layout_media() {   # layout_media [ACTION] -- spark-shell desktop media: what plays, or a step of MEDIA_ACTIONS
-    [ "$OS" != Darwin ] || refuse "not on macOS, which has its own media keys"
+    [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own media keys')"
     if [ "$#" = 0 ]; then
         _lml=$(media_list); [ -n "$_lml" ] || { media_why; return 0; }
         printf '%s\n' "$_lml" | awk -F '\t' '{ n = $1; sub(/[.].*/, "", n); printf "%s: %s (%s)\n", n, $3, tolower($2) }'

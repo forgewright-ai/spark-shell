@@ -69,7 +69,7 @@ rem_group() {   # rem_group START NOW [TOMORROW SIXTH] -> due, today, tomorrow, 
     if [ "$1" -le "$2" ]; then echo due
     elif [ "${1%????}" = "${2%????}" ]; then echo today
     elif [ "${1%????}" = "${3:-$(rem_day 1)}" ]; then echo tomorrow
-    elif [ "${1%????}" -le "${4:-$(rem_day 6)}" ]; then echo 'this week'
+    elif [ "${1%????}" -le "${4:-$(rem_day 6)}" ]; then echo "$(tl 'this week')"
     else echo later; fi
 }
 rem_hm() { _rhm=${1#????????}; printf '%s:%s' "${_rhm%??}" "${_rhm#??}"; }   # rem_hm START -> HH:MM
@@ -188,7 +188,7 @@ rem_match() {   # rem_match ID -> the line by UID or unique title
 }
 rem_find() { rem_list | rem_match "$1"; }   # rem_find NAME|UID -> one line
 rem_time_check() {   # rem_time_check START [TEXT] -> 0 when the local time is unambiguous
-    command -v python3 >/dev/null 2>&1 || { echo 'Reminders need Python 3 to verify the local time before saving.'; return 1; }
+    command -v python3 >/dev/null 2>&1 || { echo "$(tl 'Reminders need Python 3 to verify the local time before saving.')"; return 1; }
     if _rtc=$(python3 "$REPO/lib/reminders.py" "$1" "${2:-}" 2>/dev/null) && [ "$_rtc" = ok ]; then return 0; fi
     printf '%s\n' "${_rtc:-The local time could not be verified; check the time settings before saving.}"
     return 1
@@ -205,9 +205,9 @@ rem_ours() {   # rem_ours LINE -> 0 when spark-shell wrote that event (its uid, 
 REM_DONE_DAYS=30   # a reminder done is kept this long in ~/calendar/done for undo
 rem_restore() {   # rem_restore NAME|UID -> the reminder back from done, or from the provider's keep of deletes (REM_DELETED)
     _rrd=''; [ -z "${REM_DELETED:-}" ] || [ ! -d "$REM_DELETED" ] || _rrd=$( ( CAL_DIR=$REM_DELETED; rem_all ) | rem_match "$1" 2>/dev/null) || :
-    [ -n "$_rrd" ] || [ -d "$CAL_DIR/done" ] || { echo "no reminder done to bring back"; return 1; }
+    [ -n "$_rrd" ] || [ -d "$CAL_DIR/done" ] || { echo "$(tl 'no reminder done to bring back')"; return 1; }
     _rr=$_rrd; [ -n "$_rr" ] || _rr=$( ( CAL_DIR=$CAL_DIR/done; rem_all ) | rem_match "$1") || { echo "no unique reminder done named $1; use its UID"; return 1; }
-    rem_ours "$_rr" || { echo 'another calendar owns that event'; return 1; }
+    rem_ours "$_rr" || { echo "$(tl 'another calendar owns that event')"; return 1; }
     _rp=$(printf '%s' "$_rr" | cut -f4); _rf=${_rp##*/}; _rt=$(printf '%s' "$_rr" | cut -f3)
     [ ! -e "$CAL_DIR/$_rf" ] && [ ! -L "$CAL_DIR/$_rf" ] || { echo "$_rt is in your reminders already"; return 1; }
     mv "$_rp" "$CAL_DIR/$_rf" || { echo "could not bring $_rt back"; return 1; }
@@ -217,12 +217,12 @@ rem_restore() {   # rem_restore NAME|UID -> the reminder back from done, or from
 rem_act() {   # rem_act add|done|snooze|restore ARG
     rem_forget
     case $1 in
-        add) _p=$(rem_parse "$2") || { echo "a reminder takes a day and a time, then the words (tomorrow 09:00 call the dentist), a time alone for today or else tomorrow (5pm gym), or a while from now (gym in 10 minutes)"; return 1; }
+        add) _p=$(rem_parse "$2") || { echo "$(tl 'a reminder takes a day and a time, then the words (tomorrow 09:00 call the dentist), a time alone for today or else tomorrow (5pm gym), or a while from now (gym in 10 minutes)')"; return 1; }
             _s=${_p%%"$TAB"*}; _t=${_p#*"$TAB"}
             rem_time_check "$_s" "$_t" || return 1
             [ "$_s" -gt "$(date +%Y%m%d%H%M)" ] || { echo "$(rem_said "$_s") has passed: say a time to come"; return 1; }
             _rd=$(rem_list | awk -F '\t' -v s="$_s" -v t="$(panel_lower "$_t")" '$1 == s && tolower($3) == t { print $3; exit }'); [ -z "$_rd" ] || { echo "$(rem_said "$_s") $_rd is a reminder already"; return 1; }   # the same words at the same minute: once
-            _u=$(python3 "$REPO/lib/reminders.py" --uid 2>/dev/null) || { echo 'could not create a private reminder identity; nothing saved'; return 1; }
+            _u=$(python3 "$REPO/lib/reminders.py" --uid 2>/dev/null) || { echo "$(tl 'could not create a private reminder identity; nothing saved')"; return 1; }
             [ "${#_u}" = 48 ] && printf '%s\n' "$_u" | LC_ALL=C grep -Eq '^spark-shell-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' || { echo 'could not create a private reminder identity; nothing saved'; return 1; }
             mkdir_private "$CAL_DIR"
             _rb=$CAL_DIR/$(date +%s)-$$; _f=$_rb.ics; _rn=2

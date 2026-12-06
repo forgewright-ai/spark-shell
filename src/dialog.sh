@@ -73,15 +73,15 @@ patch_fits() {   # patch_fits TAG -- of a trusted TAG: a release key's, or nothi
 cmd_update() {   # the clone moves forward to the newest signed tag that holds its commit; then on --yes when the seat is on
     REFUSE_AS=update
     config_load
-    command -v git >/dev/null 2>&1 || refuse "git is not installed"
-    command -v ssh-keygen >/dev/null 2>&1 || refuse "ssh-keygen is not installed: a release tag's signature cannot be read (the openssh package)"
-    [ -f "$REPO/allowed-signers" ] || refuse "no allowed-signers beside spark-shell: not a clone of spark-shell"
+    command -v git >/dev/null 2>&1 || refuse "$(tl 'git is not installed')"
+    command -v ssh-keygen >/dev/null 2>&1 || refuse "$(tl "ssh-keygen is not installed: a release tag's signature cannot be read (the openssh package)")"
+    [ -f "$REPO/allowed-signers" ] || refuse "$(tl 'no allowed-signers beside spark-shell: not a clone of spark-shell')"
     git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1 || refuse "$REPO is not a git clone"
     [ "$(git -C "$REPO" rev-parse --is-shallow-repository 2>/dev/null)" != true ] || refuse "the clone is shallow, and a release is checked against its history -- nothing moved; git -C $REPO fetch --unshallow gets it"
     # a tag moved on origin fails the whole fetch: it stays as first seen, and is said
     _fo=$(LC_ALL=C git -C "$REPO" fetch origin 'refs/tags/*:refs/tags/*' 2>&1) || {
         _moved=$(printf '%s\n' "$_fo" | sed -n 's/.*\[rejected\] *\([^ ]*\) .*would clobber existing tag.*/\1/p' | paste -sd' ' -)
-        [ -n "$_moved" ] || refuse "could not fetch the tags from origin"
+        [ -n "$_moved" ] || refuse "$(tl 'could not fetch the tags from origin')"
         echo "spark-shell update: $_moved moved on origin: the copy here stays"
     }
     _here=$(tag_floor tag_trusted || echo none)

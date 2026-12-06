@@ -10,10 +10,10 @@ SYSTEM_CHECK=$STATE_DIR/check.last   # the epoch, then spark-shell check's own l
 SYSTEM_CHECK_FRESH=10                # a check younger than this many seconds is read, not run again
 system_label() {   # system_label NAME -> the plain name of a check row
     case $1 in
-        rc) echo 'shell startup' ;; tools) echo programs ;; terminfo) echo terminal ;; look) echo 'config files' ;;
-        font) echo 'console font' ;; quiet) echo 'boot messages' ;; saver) echo 'screensaver' ;; mcp) echo 'spark tools' ;;
-        login) echo 'login screen' ;; bar) echo 'status line' ;; top) echo bar ;; storage) echo drives ;; notify) echo notifications ;;
-        semantic) echo 'semantic search' ;;
+        rc) echo "$(tl 'shell startup')" ;; tools) echo programs ;; terminfo) echo terminal ;; look) echo 'config files' ;;
+        font) echo "$(tl 'console font')" ;; quiet) echo 'boot messages' ;; saver) echo 'screensaver' ;; mcp) echo 'spark tools' ;;
+        login) echo "$(tl 'login screen')" ;; bar) echo 'status line' ;; top) echo bar ;; storage) echo drives ;; notify) echo notifications ;;
+        semantic) echo "$(tl 'semantic search')" ;;
         *) printf '%s\n' "$1" ;;
     esac
 }
@@ -77,10 +77,11 @@ system_package_count() {   # -> how many packages the package manager has instal
 }
 system_software_state() { _tpc=$(panel_cache system.packages 3600 system_package_count); case $_tpc in ''|0|*[!0-9]*) tl 'no package list'; echo ;; *) tln "$_tpc" '%s package' '%s packages'; echo ;; esac; }
 provide_system_rows() {   # -> the system section's rows resource: the five, each with its page as children, then about: the machine, whose page holds its details and the license; each with a glance of what it holds (v0.174)
-    { system_menu; printf 'about\t%s\t%s\n' "$(system_details_state)" "$(tl 'the machine, the project, the license, the credits')"; } | jq -Rn --arg sep "$PANEL_SEP" '
+    { system_menu; printf 'about\t%s\t%s\n' "$(system_details_state)" "$(tl 'the machine, the project, the license, the credits')"; } | jq -Rn --arg sep "$PANEL_SEP" --argjson T "$(lang_json)" '
+        def tr: ($T[.] // .);
         def b64: @base64 | gsub("="; "") | gsub("[+]"; "-") | gsub("/"; "_");
         [inputs | split("\t") | {id: ("system:" + .[0]), sign: "blank", text: .[0], tool: null, more: [], columns: [.[1]],
-            children: (if .[0] == "about" then "spark-shell://system/rows/details" else "spark-shell://system/rows/" + .[0] end), group: null, line: (.[0] + " " + $sep + " " + .[2])}
+            children: (if .[0] == "about" then "spark-shell://system/rows/details" else "spark-shell://system/rows/" + .[0] end), group: null, line: ((.[0] | tr) + " " + $sep + " " + .[2])}
             | .page = ("spark-shell://system/page/" + (.id | b64))]
         | {title: "system", state: "", rows: ., short: [.[].id]}'
 }
@@ -182,7 +183,9 @@ system_check_page() {   # -> the check's page: problems, fixes, passed, check ag
     done < "$TMP/check.rows" > "$TMP/check.problems"
     _tcp=$(awk -F '\t' '$1 == "ok" && $4 !~ /^na( |$)/' "$TMP/check.rows" | grep -c . || :)
     _tcna=$(awk -F '\t' '$1 == "ok" && $4 ~ /^na( |$)/' "$TMP/check.rows" | grep -c . || :)
-    jq -Rn --arg sep "$PANEL_SEP" --arg passed "$_tcp" --arg na "$_tcna" --arg when "$_tcw" --arg state "$(system_check_state)" '
+    jq -Rn --arg sep "$PANEL_SEP" --arg passed "$_tcp" --arg na "$_tcna" --arg when "$_tcw" --arg state "$(system_check_state)" --argjson T "$(lang_json)" \
+        --arg passedw "$(tln "$_tcp" '%s passed' '%s passed')" --arg naw "$(tl '%s not applicable' "$_tcna")" '
+        def tr: ($T[.] // .);
         def row($id; $text): {id: $id, sign: "blank", text: $text, tool: null, more: [], columns: [], children: null, group: null};
         def gap($n): row("system:gap:" + $n; "") | .muted = true;
         [inputs | split("\t") | {name: .[0], label: .[1], detail: .[2], fix: .[3], command: .[4]}] as $p
@@ -191,15 +194,15 @@ system_check_page() {   # -> the check's page: problems, fixes, passed, check ag
         | ($p | map(select(.command != "") | .command) | reduce .[] as $c ([]; if index([$c]) then . else . + [$c] end)) as $order
         | [$order[] as $c
             | row("system:fix:" + $c; "fix") | .columns = [$c] | .tool = {name: "system_fix", arguments: {command: $c}}
-            | .line = ("fix " + $sep + " in a terminal: " + $c)] as $fixes
+            | .line = (("fix" | tr) + " " + $sep + " " + ("in a terminal: %s" | tr | sub("%s"; $c)))] as $fixes
         | ($problems
            + (if ($fixes | length) > 0 then [gap("1")] + $fixes else [] end)
            + (if ($problems | length) > 0 then [gap("2")] else [] end)
-           + (if $passed != "0" then [row("system:passed"; "\($passed) passed") | .children = "spark-shell://system/rows/check/passed"
-                | .line = ("\($passed) passed " + $sep + " the checks with no problem")] else [] end)
-           + (if $na != "0" then [row("system:na"; "\($na) not applicable") | .muted = true] else [] end)
-           + [gap("3"), (row("system:check-again"; "check again") | .columns = (if $when == "" then [] else ["checked at " + $when] end)
-                | .tool = {name: "system_check", arguments: {}} | .line = ("check again " + $sep + " runs every test again"))]) as $rows
+           + (if $passed != "0" then [row("system:passed"; $passedw) | .children = "spark-shell://system/rows/check/passed"
+                | .line = ($passedw + " " + $sep + " " + ("the checks with no problem" | tr))] else [] end)
+           + (if $na != "0" then [row("system:na"; $naw) | .muted = true] else [] end)
+           + [gap("3"), (row("system:check-again"; "check again") | .columns = (if $when == "" then [] else [("checked at %s" | tr | sub("%s"; $when))] end)
+                | .tool = {name: "system_check", arguments: {}} | .line = (("check again" | tr) + " " + $sep + " " + ("runs every test again" | tr)))]) as $rows
         | {title: "check", state: $state, rows: $rows, short: []}' < "$TMP/check.problems"
 }
 system_check_passed() {   # -> the passed checks as a rows resource
@@ -217,9 +220,9 @@ system_details_facts() {   # -> GROUP<tab>LABEL<tab>VALUE: the machine, the oper
     _tsc=$(awk -F ': *' '$1 ~ /^model name/ { print $2; exit }' "$BAR_PROC/cpuinfo" 2>/dev/null | sed 's/([RTMrtm]*)//g; s/ CPU//; s/ @ .*//; s/ with .*//; s/  */ /g; s/ *$//')
     _tsco=$(awk -F ': *' '$1 ~ /^cpu cores/ { print $2; exit }' "$BAR_PROC/cpuinfo" 2>/dev/null || :); _tsth=$(grep -c '^processor' "$BAR_PROC/cpuinfo" 2>/dev/null || :)   # cores where the processor says them, else its threads
     [ -n "$_tsc" ] || _tsc=$(uname -m)
-    [ -n "$_tsco" ] || _tsco=$_tsth; [ -z "$_tsco" ] || [ "$_tsco" = 0 ] || _tsc="$_tsc, $_tsco cores"
+    [ -n "$_tsco" ] || _tsco=$_tsth; [ -z "$_tsco" ] || [ "$_tsco" = 0 ] || _tsc="$_tsc, $(tl '%s cores' "$_tsco")"
     _tst=$(system_mem_kb MemTotal); _tsa=$(system_mem_kb MemAvailable); _tsm=''
-    [ -z "$_tst" ] || _tsm="$(storage_kb "$_tst")${_tsa:+, $(storage_kb $((_tst - _tsa))) used}"
+    [ -z "$_tst" ] || _tsm="$(storage_kb "$_tst")${_tsa:+, $(tl '%s used' "$(storage_kb $((_tst - _tsa)))")}"
     _tsg=$(for _d in "$BAR_SYS"/class/drm/card[0-9]*; do [ -L "$_d/device/driver" ] && basename "$(readlink "$_d/device/driver")"; done 2>/dev/null | sort -u | paste -sd, - | sed 's/,/, /g')
     _tsb=''; for _b in "$BAR_SYS"/class/power_supply/BAT*; do
         [ -r "$_b/capacity" ] || continue; _tsb="$(cat "$_b/capacity")%"
@@ -242,12 +245,13 @@ system_details_facts() {   # -> GROUP<tab>LABEL<tab>VALUE: the machine, the oper
 }
 system_dialog_version() { _tdv=$(sed -n 's/^version = "\(.*\)"$/v\1/p' "$REPO/component/dialog/Cargo.toml" 2>/dev/null | head -1); printf '%s\n' "$_tdv"; }   # -> the dialog's version as Cargo.toml pins it
 system_details_page() {   # -> the details' page: the machine's facts in three groups, then copy details
-    system_details_facts | scrub_text | system_rows_of | jq -c --arg sep "$PANEL_SEP" '
+    system_details_facts | scrub_text | system_rows_of | jq -c --arg sep "$PANEL_SEP" --argjson T "$(lang_json)" '
+        def tr: ($T[.] // .);
         . + [{id: "system:gap:1", sign: "blank", text: "", tool: null, more: [], columns: [], children: null, group: null, muted: true},
              {id: "system:copy-details", sign: "blank", text: "copy details", tool: {name: "system_copy_details", arguments: {}}, more: [], columns: [], children: null, group: null,
-              line: ("copy details " + $sep + " to the clipboard, for bug reports")},
+              line: (("copy details" | tr) + " " + $sep + " " + ("to the clipboard, for bug reports" | tr))},
              {id: "system:license", sign: "blank", text: "license and credits", tool: null, more: [], columns: [], children: "spark-shell://about/rows", group: null,
-              line: ("license and credits " + $sep + " the project, the license, the credits")}]
+              line: (("license and credits" | tr) + " " + $sep + " " + ("the project, the license, the credits" | tr))}]
         | {title: "about", state: "", rows: ., short: []}'
 }
 system_details_text() {   # -> the system's facts as text, a group under its heading, for a bug report
@@ -257,15 +261,16 @@ system_updates_page() {   # -> the updates page: the releases in use as facts, t
     _tuv=$(panel_version); _tud=''
     [ -z "$_tuv" ] || _tud=$(release_day "$_tuv")
     jq -n --arg sep "$PANEL_SEP" --arg v "${_tuv:+v$_tuv}${_tuv:-no release named}${_tud:+, released $_tud}" --arg dv "$(system_dialog_version)" \
-        --arg sys "$(system_os PRETTY_NAME | scrub_text)${PM:+, $PM}" --arg up "$(pkg_upgrade_said)" '
+        --arg sys "$(system_os PRETTY_NAME | scrub_text)${PM:+, $PM}" --arg up "$(pkg_upgrade_said)" --argjson T "$(lang_json)" '
+        def tr: ($T[.] // .);
         def row($id; $text): {id: $id, sign: "blank", text: $text, tool: null, more: [], columns: [], children: null, group: null};
         [(row("system:fact:spark-shell"; "spark-shell") | .columns = [$v]),
          (if $dv == "" then empty else (row("system:fact:spark-dialog"; "spark-dialog") | .columns = [$dv]) end),
-         (row("system:fact:system"; "system") | .columns = [if $up == "" then $sys + " " + $sep + " no supported package manager here" else $sys end]),
+         (row("system:fact:system"; "system") | .columns = [if $up == "" then $sys + " " + $sep + ("no supported package manager here" | tr) else $sys end]),
          (row("system:gap:1"; "") | .muted = true),
-         (row("system:update"; "update spark-shell") | .tool = {name: "system_update", arguments: {}} | .line = ("update spark-shell " + $sep + " in a terminal: spark-shell update")),
+         (row("system:update"; "update spark-shell") | .tool = {name: "system_update", arguments: {}} | .line = (("update spark-shell" | tr) + " " + $sep + " " + ("in a terminal: %s" | tr | sub("%s"; "spark-shell update")))),
          (if $up == "" then empty else (row("system:update-system"; "update system") | .tool = {name: "system_update_system", arguments: {}}
-             | .line = ("update system " + $sep + " in a terminal: " + $up)) end)]
+             | .line = (("update system" | tr) + " " + $sep + " " + ("in a terminal: %s" | tr | sub("%s"; $up)))) end)]
         | {title: "updates", state: "", rows: ., short: []}'
 }
 SYSTEM_SBOM=$STATE_DIR/system/sbom   # the installed list, kept for an hour: reading every license takes seconds
@@ -284,12 +289,13 @@ system_sbom() {   # -> $TMP/sbom, the kept list; one being built ahead is waited
 }
 system_software_page() {   # -> apps, tools and parts, each its count and its list; export
     system_sbom || { jq -n '{title: "software", state: "", rows: [{id: "system:fact:none", sign: "blank", text: "no supported package manager here", tool: null, more: [], columns: [], children: null, group: null, muted: true}], short: []}'; return 0; }
-    jq -n --arg sep "$PANEL_SEP" --arg a "$(grep -c '^app	' "$TMP/sbom" || :)" --arg t "$(grep -c '^tool	' "$TMP/sbom" || :)" --arg p "$(grep -c '^part	' "$TMP/sbom" || :)" '
+    jq -n --arg sep "$PANEL_SEP" --arg a "$(grep -c '^app	' "$TMP/sbom" || :)" --arg t "$(grep -c '^tool	' "$TMP/sbom" || :)" --arg p "$(grep -c '^part	' "$TMP/sbom" || :)" --argjson T "$(lang_json)" '
+        def tr: ($T[.] // .);
         def row($id; $text): {id: $id, sign: "blank", text: $text, tool: null, more: [], columns: [], children: null, group: null};
-        def kind($k; $n; $what): row("system:software:" + $k; $k) | .columns = [$n] | .children = ("spark-shell://system/rows/software/" + $k) | .line = ($k + " " + $sep + " " + $what);
+        def kind($k; $n; $what): row("system:software:" + $k; $k) | .columns = [$n] | .children = ("spark-shell://system/rows/software/" + $k) | .line = (($k | tr) + " " + $sep + " " + ($what | tr));
         [kind("apps"; $a; "packages with a desktop entry"), kind("tools"; $t; "packages with commands"), kind("parts"; $p; "libraries and data"),
          (row("system:gap:1"; "") | .muted = true),
-         (row("system:export"; "export") | .columns = ["CycloneDX 1.5"] | .tool = {name: "system_export", arguments: {}} | .line = ("export " + $sep + " save the list as a CycloneDX file"))]
+         (row("system:export"; "export") | .columns = ["CycloneDX 1.5"] | .tool = {name: "system_export", arguments: {}} | .line = (("export" | tr) + " " + $sep + " " + ("save the list as a CycloneDX file" | tr)))]
         | {title: "software", state: "", rows: ., short: []}'
 }
 system_software_list() {   # system_software_list apps|tools|parts -> the packages of that kind, a row each
@@ -373,30 +379,31 @@ system_space_page() {   # -> the space page: the disk, cleanup, home's folders, 
         --arg loose "$([ -z "$_tsl" ] || files_size $((_tsl * 1024)))" --arg home "$(files_uri "$(files_home_root)")" \
         --arg rest "$(awk -F '\t' -v n="$SYSTEM_SPACE_SHOWN" 'NR > n { c++; k += $1 } END { if (c) printf "%d\t%d\n", c, k }' "$TMP/space.folders")" \
         --arg restsize "$(awk -F '\t' -v n="$SYSTEM_SPACE_SHOWN" 'NR > n { k += $1 } END { print k * 1024 }' "$TMP/space.folders" | { read -r _b; files_size "${_b:-0}"; })" \
-        --arg part "$_tsp" --arg at "$([ -z "$_tsw" ] || date -d "@$_tsw" +%H:%M 2>/dev/null || date -r "$_tsw" +%H:%M 2>/dev/null)" '
+        --arg part "$_tsp" --arg more1 "$(tl '1 more folder')" --arg moren "$(tl '%s more folders')" --argjson T "$(lang_json)" --arg at "$([ -z "$_tsw" ] || date -d "@$_tsw" +%H:%M 2>/dev/null || date -r "$_tsw" +%H:%M 2>/dev/null)" '
+        def tr: ($T[.] // .);
         def b64: @base64 | gsub("="; "") | gsub("[+]"; "-") | gsub("/"; "_");
         def row($id; $text): {id: $id, sign: "blank", text: $text, tool: null, more: [], columns: [], children: null, group: null};
         [inputs | split("\t") | {name: .[0], size: .[1], hidden: (.[2] == "1"), uri: .[3], path: .[4]}] as $f
         | ($shown | tonumber) as $n
         | [(row("system:fact:system disk"; "system disk") | .columns = [if $disk == "" then "?" else $disk end]),
            (row("system:trash"; "trash") | .group = "cleanup" | .columns = [$trash] | .children = "spark-shell://files/rows/trash"
-               | .line = ("trash " + $sep + " open in files to restore or empty")),
+               | .line = (("trash" | tr) + " " + $sep + " " + ("open in files to restore or empty" | tr))),
            (if $clean == "" then empty else (row("system:clean-packages"; "package cache") | .group = "cleanup" | .columns = [$pkg]
-               | .tool = {name: "system_clean_packages", arguments: {}} | .line = ("package cache " + $sep + " clean: " + $clean)) end),
+               | .tool = {name: "system_clean_packages", arguments: {}} | .line = (("package cache" | tr) + " " + $sep + " " + ("clean: %s" | tr | sub("%s"; $clean)))) end),
            (row("system:caches"; "app caches") | .group = "cleanup" | .columns = [$cache] | .page = ("spark-shell://system/page/" + ("system:space:caches" | b64))
-               | .line = ("app caches " + $sep + " " + $cached + " by folder")),
+               | .line = (("app caches" | tr) + " " + $sep + " " + ("%s by folder" | tr | sub("%s"; $cached)))),
            ($f[:$n][] | . as $d | ("system:folder:" + $d.name) as $id
                | row($id; $d.name) | .group = "home" | .columns = [$d.size]
-               | .line = ([$d.name, $d.size, (if $d.hidden then "hidden folder" else "folder" end)] | join(" " + $sep + " "))
+               | .line = ([$d.name, $d.size, (if $d.hidden then ("hidden folder" | tr) else ("folder" | tr) end)] | join(" " + $sep + " "))
                | .page = ("spark-shell://system/page/" + ($id | b64))
                | (if $d.hidden then . else .children = $d.uri end)),
            (if $loose == "" then empty else (row("system:folder:~"; "files in home") | .group = "home" | .columns = [$loose] | .children = $home
-               | .line = ("files in home " + $sep + " " + $loose + " " + $sep + " files directly in ~")) end),
-           (if $rest == "" then empty else ($rest | split("\t")) as $r | (row("system:space:more"; (if $r[0] == "1" then "1 more folder" else $r[0] + " more folders" end)) | .group = "home" | .columns = [$restsize]) end),
+               | .line = (("files in home" | tr) + " " + $sep + " " + $loose + " " + $sep + " " + ("files directly in ~" | tr))) end),
+           (if $rest == "" then empty else ($rest | split("\t")) as $r | (row("system:space:more"; (if $r[0] == "1" then $more1 else ($moren | sub("%s"; $r[0])) end)) | .group = "home" | .columns = [$restsize]) end),
            (if $part == "part" then (row("system:space:part"; "some folders took too long to measure") | .group = "home" | .muted = true) else empty end),
            (row("system:gap:1"; "") | .muted = true),
-           (row("system:measure"; "measure again") | .columns = [if $at == "" then "not measured yet" else "measured at " + $at end]
-               | .tool = {name: "system_measure", arguments: {}} | .line = ("measure again " + $sep + " what uses the disk now"))]
+           (row("system:measure"; "measure again") | .columns = [if $at == "" then ("not measured yet" | tr) else ("measured at %s" | tr | sub("%s"; $at)) end]
+               | .tool = {name: "system_measure", arguments: {}} | .line = (("measure again" | tr) + " " + $sep + " " + ("what uses the disk now" | tr)))]
         | {title: "space", state: (if $disk == "" then "" else ($disk | sub("^[^,]*, "; "")) end), rows: ., short: []}' < "$TMP/space.rows"
 }
 system_space_view() {   # system_space_view caches|folder:NAME -> a page of its largest folders; a home folder is measured now
@@ -421,7 +428,9 @@ system_users() { awk -F: '{ printf "%s\t%s\n", $3, $1 }' /etc/passwd 2>/dev/null
 SYSTEM_KEEP="$WM_OWN spark-shell spark-dialog spark-bar spark-winpad spark-wallpaper dbus-daemon pipewire pipewire-pulse wireplumber"   # never ended from here: the desktop's own parts and the dialog
 system_running_page() {   # -> every program, the busiest first, with put in front and end
     system_running_read
-    jq -Rn --arg sep "$PANEL_SEP" --arg me "$(id -u)" --argjson users "$(system_users)" --arg keep " $SYSTEM_KEEP " --arg state "$(system_running_state)" '
+    jq -Rn --arg sep "$PANEL_SEP" --arg me "$(id -u)" --argjson users "$(system_users)" --arg keep " $SYSTEM_KEEP " --arg state "$(system_running_state)" --argjson T "$(lang_json)" --arg p1 "$(tl '1 process')" --arg pn "$(tl '%s processes')" '
+        def tr: ($T[.] // .);
+        def procs($n): if $n == "1" then $p1 else ($pn | sub("%s"; $n)) end;
         def b64: @base64 | gsub("="; "") | gsub("[+]"; "-") | gsub("/"; "_");
         def one: (. * 10 | round) as $t | "\($t / 10 | floor).\($t % 10)";
         def size: if . < 1024 then "\(.) B" elif . < 1048576 then "\(. / 1024 | floor) KB" elif . < 1073741824 then "\(. / 1048576 | one) MB" else "\(. / 1073741824 | one) GB" end;
@@ -430,12 +439,12 @@ system_running_page() {   # -> every program, the busiest first, with put in fro
             | ($g.uids | map($users[.] // .) | join(", ")) as $who
             | {id: $id, sign: "blank", text: $g.name, more: [], children: null, group: null,
                columns: ["\($g.cpu)%", ($g.private | size)],
-               wide: ["\($g.cpu)% cpu", ($g.private | size), (if $g.count == "1" then "1 process" else $g.count + " processes" end)],
-               line: ([$g.name, "\($g.cpu)% cpu", ($g.private | size), (if $g.count == "1" then "1 process" else $g.count + " processes" end)]
-                   + (if $mine then [] else ["user " + $who] end) | join(" " + $sep + " ")),
+               wide: ["\($g.cpu)% cpu", ($g.private | size), procs($g.count)],
+               line: ([$g.name, "\($g.cpu)% cpu", ($g.private | size), procs($g.count)]
+                   + (if $mine then [] else [("user %s" | tr | sub("%s"; $who))] end) | join(" " + $sep + " ")),
                page: ("spark-shell://system/page/" + ($id | b64)),
-               tool: (if $g.window != "" then {name: "system_front", arguments: {name: $g.name}, said: "put in front"} else null end)}
-            | .more = (if $mine and ($keep | contains(" " + $g.name + " ") | not) then [{name: "system_end", arguments: {name: $g.name}, said: "end"}] else [] end)]
+               tool: (if $g.window != "" then {name: "system_front", arguments: {name: $g.name}, said: ("put in front" | tr)} else null end)}
+            | .more = (if $mine and ($keep | contains(" " + $g.name + " ") | not) then [{name: "system_end", arguments: {name: $g.name}, said: ("end" | tr)}] else [] end)]
         | {title: "running", state: $state, rows: ., short: []}' < "$TMP/running.tsv"
 }
 system_program() {   # system_program NAME -> its line of the last read (read now when there is none)
@@ -465,12 +474,12 @@ system_dialog_tree() {   # -> the pids never ended from here: this provider's an
 system_gate() {   # system_gate ACTION [ARG] -> ARG as the step takes it (exit 0), or why not (exit 1)
     case $1 in
         check|copy-details|update|export|measure) echo ''; return 0 ;;
-        clean-packages) [ -n "$(pkg_clean_said)" ] || { echo "no supported package manager here"; return 1; }; echo ''; return 0 ;;
-        update-system) [ -n "$(pkg_upgrade_said)" ] || { echo "no supported package manager here"; return 1; }; echo ''; return 0 ;;
+        clean-packages) [ -n "$(pkg_clean_said)" ] || { echo "$(tl 'no supported package manager here')"; return 1; }; echo ''; return 0 ;;
+        update-system) [ -n "$(pkg_upgrade_said)" ] || { echo "$(tl 'no supported package manager here')"; return 1; }; echo ''; return 0 ;;
         front) _tgl=$(system_program "$2"); [ -n "$_tgl" ] || { echo "$2 is not running"; return 1; }
             [ -n "$(printf '%s' "$_tgl" | cut -f10)" ] || { echo "$2 has no window"; return 1; }
             printf '%s\n' "$2"; return 0 ;;
-        end) case " $SYSTEM_KEEP " in *" $2 "*) case $2 in sway) echo "sway is the desktop: use log out in power" ;; spark-dialog) echo "the dialog closes with Esc" ;; *) echo "$2 is part of the desktop: use log out in power" ;; esac; return 1 ;; esac
+        end) case " $SYSTEM_KEEP " in *" $2 "*) case $2 in sway) echo "$(tl 'sway is the desktop: use log out in power')" ;; spark-dialog) echo "the dialog closes with Esc" ;; *) echo "$2 is part of the desktop: use log out in power" ;; esac; return 1 ;; esac
             system_running_read; _tgl=$(system_program "$2"); [ -n "$_tgl" ] || { echo "$2 is not running"; return 1; }
             _tgu=$(printf '%s' "$_tgl" | cut -f6)
             [ "$_tgu" = "$(id -u)" ] || { echo "$2 belongs to $(printf '%s\n' "$_tgu" | tr ',' '\n' | grep -vx "$(id -u)" | head -1 | while read -r _u; do awk -F: -v u="$_u" '$3 == u { print $1; f = 1 } END { if (!f) print "user " u }' /etc/passwd; done) and cannot be ended here"; return 1; }
@@ -485,7 +494,7 @@ system_gate() {   # system_gate ACTION [ARG] -> ARG as the step takes it (exit 0
 system_act() {   # system_act ACTION [ARG] -> one line; exit 1 when it was not done
     case $1 in
         check) "$REPO/spark-shell" check > /dev/null 2>&1 || :
-            [ -s "$SYSTEM_CHECK" ] || { echo "the check printed nothing"; return 1; }
+            [ -s "$SYSTEM_CHECK" ] || { echo "$(tl 'the check printed nothing')"; return 1; }
             echo "checked: $(system_check_state)" ;;
         fix) system_terminal "$2" 'spark-shell check' ;;   # the check runs again when the fix ends: the menu's count is the fix's result
         update) system_terminal 'spark-shell update' ;;
@@ -506,8 +515,8 @@ system_act() {   # system_act ACTION [ARG] -> one line; exit 1 when it was not d
             echo "$2 ended" ;;
         update-system) system_terminal "$(pkg_upgrade_said)" ;;
         copy-details) wm_copy_here || { echo "$(wm_missing copy)"; return 1; }
-            system_details_text | wm_copy 2>/dev/null || { echo "cannot copy: the clipboard did not take it"; return 1; }
-            echo "details copied" ;;
+            system_details_text | wm_copy 2>/dev/null || { echo "$(tl 'cannot copy: the clipboard did not take it')"; return 1; }
+            echo "$(tl 'details copied')" ;;
         export) _tex=$("$REPO/spark-shell" sbom --json 2>&1) || { printf '%s
 ' "$_tex" | tail -1; return 1; }
             _tep=${SBOM_JSON#"$HOME"}; [ "$_tep" = "$SBOM_JSON" ] || _tep="~$_tep"; echo "saved $_tep" ;;
@@ -515,9 +524,9 @@ system_act() {   # system_act ACTION [ARG] -> one line; exit 1 when it was not d
     esac
 }
 system_terminal() {   # system_terminal LINE [THEN] -- LINE in a terminal window that waits for Enter; THEN a spark-shell command run after it
-    wm_up || { echo "a terminal window needs the desktop"; return 1; }
+    wm_up || { echo "$(tl 'a terminal window needs the desktop')"; return 1; }
     mkdir_private "$STATE_DIR/system"
-    _tts=$(mktemp "$STATE_DIR/system/run.XXXXXX") || { echo "could not open a terminal"; return 1; }
+    _tts=$(mktemp "$STATE_DIR/system/run.XXXXXX") || { echo "$(tl 'could not open a terminal')"; return 1; }
     case $1 in spark-shell|'spark-shell '*) _ttc="$REPO/$1" ;; *) _ttc=$1 ;; esac
     {
         printf '#!/bin/sh\nrm -f "$0"\nprintf %s\n%s\n' "'%s\\n\\n' '$1'" "$_ttc"
@@ -525,8 +534,8 @@ system_terminal() {   # system_terminal LINE [THEN] -- LINE in a terminal window
         printf 'printf %s\nread _\n' "'\\npress Enter to close\\n'"
     } > "$_tts"
     _wr=0; win_exec "$(term_run_bare "sh $_tts")" || _wr=$?
-    [ "$_wr" -ne 2 ] || { rm -f "$_tts"; echo "could not open a terminal"; return 1; }
-    [ "$_wr" -eq 0 ] || { echo "the terminal opened no window"; return 1; }
+    [ "$_wr" -ne 2 ] || { rm -f "$_tts"; echo "$(tl 'could not open a terminal')"; return 1; }
+    [ "$_wr" -eq 0 ] || { echo "$(tl 'the terminal opened no window')"; return 1; }
     : > "$TMP/opened"; echo "opened a terminal: $1"
 }
 help_keys() {   # -> SUBJECT<tab>WHAT<tab>ACTIONS[<tab>WORDS], a desktop key a row by its actions' names in the sway config (# action:); home.py help says the keys they have now
@@ -563,16 +572,18 @@ provide_about_rows() {   # -> the about section's rows resource: the facts, proj
     _an=$(grep -c '^- ' "$REPO/CREDITS.md" 2>/dev/null || echo 0)
     # the keys as sway loaded its config and the files it includes, else as the config file or the template binds them
     help_keys | python3 "$REPO/lib/home.py" help "$(wm_config_template)" "$(wm_config_file)" 2>/dev/null \
-        | scrub_text | jq -Rn --arg v "$_av" --arg d "$_ad" --arg p "$_ap" --arg n "$_an" '
+        | scrub_text | jq -Rn --arg v "$_av" --arg d "$_ad" --arg p "$_ap" --arg n "$_an" --argjson T "$(lang_json)" '
+        def tr: ($T[.] // .);
+        def trf($a): tr | sub("%s"; $a);
         def b64: @base64 | gsub("="; "") | gsub("[+]"; "-") | gsub("/"; "_");
         def row(id; text; tool; cols): {id: id, sign: "blank", text: text, tool: tool, more: [], columns: cols, children: null, group: null};
         [inputs | split("\t") | select(length == 3)] | to_entries | map(.key as $i | .value as $r
             | row("about:key:" + ($i | tostring); $r[1]; null; []) | .group = $r[0] | .key = $r[2]) as $keys
-        | (if $d == "" then [] else [row("about:released"; "released " + $d; null; [])] end)
-          + [(row("about:project"; "project"; {name: "about_site", arguments: {}}; ["github.com/forgewright-ai/spark-shell"]) | .sign = "opens" | .wide = ["opens in the browser"]),
-             (row("about:license"; "license"; null; ["MIT"]) | .wide = ["MIT", "LICENSE in " + $p] | .page = ("spark-shell://about/page/" + ("about:license" | b64))),
-             (row("about:credits"; "credits"; null; [$n + " projects and their licenses"]) | .wide = [$n + " projects and their licenses", "CREDITS.md in " + $p] | .page = ("spark-shell://about/page/" + ("about:credits" | b64))),
-             row("about:installed"; "installed at " + $p; null; []),
+        | (if $d == "" then [] else [row("about:released"; ("released %s" | trf($d)); null; [])] end)
+          + [(row("about:project"; "project"; {name: "about_site", arguments: {}}; ["github.com/forgewright-ai/spark-shell"]) | .sign = "opens" | .wide = [("opens in the browser" | tr)]),
+             (row("about:license"; "license"; null; ["MIT"]) | .wide = ["MIT", ("LICENSE in %s" | trf($p))] | .page = ("spark-shell://about/page/" + ("about:license" | b64))),
+             (row("about:credits"; "credits"; null; [("%s projects and their licenses" | trf($n))]) | .wide = [("%s projects and their licenses" | trf($n)), ("CREDITS.md in %s" | trf($p))] | .page = ("spark-shell://about/page/" + ("about:credits" | b64))),
+             row("about:installed"; ("installed at %s" | trf($p)); null; []),
              (row("about:open"; "spark-shell " + $v; {name: "about_open", arguments: {}}; []) | .sign = "opens")]
           + $keys
         | {title: "about", rows: ., short: ["about:open"]}'

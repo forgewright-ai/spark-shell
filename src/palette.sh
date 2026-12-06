@@ -114,21 +114,21 @@ look_set() { env_put "$1/look.env" "$2" "$3"; }   # look_set DIR KEY VALUE -- in
 # a saved theme may come from another machine
 look_ok() {   # look_ok DIR -> 0, or why and 1
     _lf=$1/look.env
-    [ -f "$_lf" ] || { ! dir_there "$_lf" || { echo "its look.env is not a file"; return 1; }; return 0; }
-    [ -r "$_lf" ] || { echo "its look.env cannot be read"; return 1; }
+    [ -f "$_lf" ] || { ! dir_there "$_lf" || { echo "$(tl 'its look.env is not a file')"; return 1; }; return 0; }
+    [ -r "$_lf" ] || { echo "$(tl 'its look.env cannot be read')"; return 1; }
     _lb=$(grep -nEv '^[[:space:]]*(#|$)|^[A-Z_0-9]+=[^;`$()|&<>]*$' "$_lf" | head -1 | cut -d: -f1)
     [ -z "$_lb" ] || { echo "line $_lb of its look.env is not KEY=value"; return 1; }
-    [ "$(LC_ALL=C tr -d '\n -~\200-\377' < "$_lf" | wc -c)" -eq 0 ] || { echo "its look.env holds a control character"; return 1; }   # counted: to grep a NUL ends the line
+    [ "$(LC_ALL=C tr -d '\n -~\200-\377' < "$_lf" | wc -c)" -eq 0 ] || { echo "$(tl 'its look.env holds a control character')"; return 1; }   # counted: to grep a NUL ends the line
     _lv=$(look_get "$1" FORMAT); case $_lv in ''|1|2) ;; [1-9]|[1-9][0-9]) echo "it was made by a newer spark-shell (format $_lv, this one reads $LOOK_FORMAT) -- spark-shell update"; return 1 ;; *) echo "its FORMAT is not a number"; return 1 ;; esac
     _lv=$(look_get "$1" FONT); [ -z "$_lv" ] || font_ok "$_lv" || { echo "its FONT is not a face and a size (letters, digits, spaces and : = . + _ -)"; return 1; }
-    _lv=$(look_get "$1" FACE); case $_lv in *[!a-z]*) _lv=-- ;; esac; case " $FONT_FACES " in *" ${_lv:-neon} "*) ;; *) echo "its FACE is not neon, argon, xenon, radon or krypton"; return 1 ;; esac
+    _lv=$(look_get "$1" FACE); case $_lv in *[!a-z]*) _lv=-- ;; esac; case " $FONT_FACES " in *" ${_lv:-neon} "*) ;; *) echo "$(tl 'its FACE is not neon, argon, xenon, radon or krypton')"; return 1 ;; esac
     _lv=$(look_get "$1" TEXT_SIZE); case $_lv in ''|[6-9]|[1-3][0-9]|40) ;; *) echo "its TEXT_SIZE is not 6 to 40"; return 1 ;; esac
     _lv=$(look_get "$1" ANIMATION); case $_lv in *[!a-z]*) _lv=-- ;; esac; case " none own $ANIMATION_NAMES " in *" ${_lv:-none} "*) ;; *) echo "its ANIMATION is not none, own or one of $(printf '%s' "$ANIMATION_NAMES" | sed 's/ /, /g')"; return 1 ;; esac
-    _lv=$(look_get "$1" GALLERY); [ -z "$_lv" ] || gallery_num "$_lv" >/dev/null || { echo "its GALLERY is not a gallery release (gallery-v1, gallery-v2...)"; return 1; }
-    _lv=$(look_get "$1" ALPHA); [ -z "$_lv" ] || alpha_ok "$_lv" || { echo "its ALPHA is not 0 to 1"; return 1; }
-    _lv=$(look_get "$1" POINTER); pointer_ok "$_lv" || { echo "its POINTER is not a cursor theme's NAME and SIZE"; return 1; }
-    _lv=$(look_get "$1" DRAWING); [ -z "$_lv" ] || wall_shipped "$_lv" || { echo "its DRAWING is not one of the drawings"; return 1; }
-    _lv=$(look_get "$1" PALETTE); case $_lv in .*|*[!A-Za-z0-9._-]*) echo "its PALETTE is not a palette's name"; return 1 ;; esac
+    _lv=$(look_get "$1" GALLERY); [ -z "$_lv" ] || gallery_num "$_lv" >/dev/null || { echo "$(tl 'its GALLERY is not a gallery release (gallery-v1, gallery-v2...)')"; return 1; }
+    _lv=$(look_get "$1" ALPHA); [ -z "$_lv" ] || alpha_ok "$_lv" || { echo "$(tl 'its ALPHA is not 0 to 1')"; return 1; }
+    _lv=$(look_get "$1" POINTER); pointer_ok "$_lv" || { echo "$(tl "its POINTER is not a cursor theme's NAME and SIZE")"; return 1; }
+    _lv=$(look_get "$1" DRAWING); [ -z "$_lv" ] || wall_shipped "$_lv" || { echo "$(tl 'its DRAWING is not one of the drawings')"; return 1; }
+    _lv=$(look_get "$1" PALETTE); case $_lv in .*|*[!A-Za-z0-9._-]*) echo "$(tl "its PALETTE is not a palette's name")"; return 1 ;; esac
     _lv=$(look_get "$1" BAR_GLYPHS); case $_lv in ''|signs|words) ;; *) echo "its BAR_GLYPHS is not signs or words"; return 1 ;; esac
     _lv=$(look_get "$1" GLYPH_FAMILY); case $_lv in *[!a-z]*) _lv=-- ;; esac; case " $GLYPH_FAMILIES " in *" ${_lv:-stone} "*) ;; *) echo "its GLYPH_FAMILY is not stone, star or banner"; return 1 ;; esac   # a theme's BAR_WORKSPACES (a glyph style before v0.135): never read
     _lv=$(look_get "$1" WALLPAPER_MOTION); case $_lv in ''|on|off) ;; *) echo "its WALLPAPER_MOTION is not on or off"; return 1 ;; esac
@@ -138,8 +138,8 @@ look_ok() {   # look_ok DIR -> 0, or why and 1
     case $_lv in
         '') ;;
         picture) _lp=$(look_get "$1" PICTURE)
-            case $_lp in ''|.*|*/*) echo "its PICTURE is not a file name in the folder"; return 1 ;; esac
-            path_ok "$1/$_lp" && [ -f "$1/$_lp" ] && [ ! -L "$1/$_lp" ] || { echo "its PICTURE is not a file of the folder's own"; return 1; }
+            case $_lp in ''|.*|*/*) echo "$(tl 'its PICTURE is not a file name in the folder')"; return 1 ;; esac
+            path_ok "$1/$_lp" && [ -f "$1/$_lp" ] && [ ! -L "$1/$_lp" ] || { echo "$(tl "its PICTURE is not a file of the folder's own")"; return 1; }
             [ -r "$1/$_lp" ] || { echo "its $_lp cannot be read"; return 1; }
             pic_magic "$1/$_lp" || { echo "its $_lp is not a PNG, a JPEG, a WebP or a GIF"; return 1; }
             case " $WALL_TYPES " in *" $(printf '%s' "${_lp##*.}" | tr 'A-Z' 'a-z') "*) ;; *) echo "its PICTURE is not a picture ($WALL_TYPES)"; return 1 ;; esac ;;
@@ -596,11 +596,11 @@ desktop_live_cmd() {   # -> one compositor command; not the wallpaper
     printf '%s' "$_c"
 }
 theme_preview() (   # theme_preview NAME|off -- nothing written; a subshell: the caller's palette stays
-    case ${1:-} in '') echo "preview takes a palette's name, or off"; exit 1 ;; esac
+    case ${1:-} in '') echo "$(tl "preview takes a palette's name, or off")"; exit 1 ;; esac
     MODE=apply; LOOK_PREVIEW=1
     if [ "$1" = off ]; then config_load; theme_load
     else
-        [ "$1" != none ] || { echo "none has no colors to show"; exit 1; }
+        [ "$1" != none ] || { echo "$(tl 'none has no colors to show')"; exit 1; }
         palette_render "$1" || { echo "$PALETTE_WHY"; exit 1; }
         [ "$OS" = Darwin ] || [ "$DESKTOP" != sway ] || wall_yours || ! _pw=$(wall_for_palette "$1") || WALLPAPER=$_pw   # its own drawing, unless your picture is on
         for _k in $THEME_KEYS; do unset "$_k"; done
@@ -611,7 +611,7 @@ theme_preview() (   # theme_preview NAME|off -- nothing written; a subshell: the
     # for the dialog to wear
     [ "$1" = off ] || { panel_load; jq -cn --arg f "$HEX_FG" --arg a "$HEX_ACCENT" --arg m "$PANEL_MUTED" --arg b "$PANEL_BG" --arg h "$PANEL_HI" --arg r "${HEX_ANSI_1:-}" --arg g "${HEX_ANSI_2:-}" \
         '{HEX_FG: $f, HEX_ACCENT: $a, PANEL_MUTED: $m, PANEL_BG: $b, PANEL_HI: $h, HEX_ANSI_1: $r, HEX_ANSI_2: $g}' > "$TMP/preview.palette" 2>/dev/null || :; }
-    if [ "$1" = off ]; then echo "the look in use is on the screen again"; else echo "$1 on the screen"; fi
+    if [ "$1" = off ]; then echo "$(tl 'the look in use is on the screen again')"; else echo "$1 on the screen"; fi
 )
 look_burst() {   # one frame: all made ready, then sent while the wallpaper draws
     _painted=0

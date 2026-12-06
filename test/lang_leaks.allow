@@ -99,3 +99,54 @@ re:^(sudo |spark-shell |xbps-)[a-z-]+( [-A-Za-z]+)*$ -- a command to type
 =a power command needs a program -- a power command config error, logged
 =a power command holds a control character -- a power command config error, logged
 re:^(off|on)$ -- a state file value, read back by code
+re:^ ?The person reads Spanish: write -- a sentence of the model brief, not drawn
+=fullscreen enable -- a sway command in the layout stream, not drawn
+=focus left -- a sway command in the layout stream, not drawn
+=layout tabbed -- a sway command in the layout stream, not drawn
+=window shell -- a layout line verb and its word, read back by code
+=sudo apt-get update && sudo apt-get upgrade -- a command to type
+# sh rendered pages: the person's own and the machine's own names
+re:^\.[a-z]+$ -- a hidden folder's own name
+re:\.(py|sh)$ -- a program's file name
+=bash -- a program's own name
+=dracula -- a theme's own name
+=nord -- a theme's own name
+=duckpond -- a theme's own name
+=harbor -- a theme's own name
+=meadowlark -- a theme's own name
+=nightswim -- a theme's own name
+=Earth & Pigment -- an exhibition's own title, from the gallery's manifest
+=Light & Color Studies -- an exhibition's own title, from the gallery's manifest
+re:^(Original illustrated|City light, circuits|Playful narrative|Water, weather, horizons|Cartography, organic|Dark color fields|Luminosity, airy) -- an exhibition's note, written in the gallery's manifest
+re:^Void Linux, [a-z]+$ -- the distribution's own name and its package manager
+re:^Micro Computer \(HK\) -- the machine's vendor string, read from its firmware
+re:^AMD Ryzen -- the processor's own name
+=amdgpu -- a driver's own name
+=runit -- an init system's own name
+=xbps -- a package manager's own name
+=english -- a language's own name, in its own words
+re:^(terminal|aerc|chromium|pyradio|steam|mpv|micro|btop|demo)$ -- an app's or an account's own name
+=lan -- a section's id, shown as its title when the page is empty
+=bat -- a section's id, shown as its title when the page is empty
+=bt -- a section's id, shown as its title when the page is empty
+=layout -- a section's id, shown as its title when the page is empty
+=mic -- a section's id, shown as its title when the page is empty
+=out -- a section's id, shown as its title when the page is empty
+=printers -- a section's id, shown as its title when the page is empty
+=vpn -- a section's id, shown as its title when the page is empty
+=wifi -- a section's id, shown as its title when the page is empty
+=window -- a section's id, shown as its title when the page is empty
+=language -- a section's id, shown as its title when the page is empty
+=name -- a tool's argument key
+=to -- a tool's argument key
+re:^ipv[46]$ -- a protocol's own name
+re:^DNS [0-9a-f:.]+$ -- a protocol name and an address
+re:^\[Errno -- an operating system's error text, read by a developer
+re:^up · $ -- a word and an address
+re:^address $ -- a word and an address
+=ugrep -- a running program's own name
+=head -- a running program's own name
+=cut -- a running program's own name
+re:^github\.com/ -- a web address
+re:^spark-shell [0-9.]+$ -- the program's name and its version
+=español -- a language's own name, in its own words

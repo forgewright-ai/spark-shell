@@ -31,7 +31,7 @@ row() {
     [ "$1" != todo ] || todos=$((todos + 1))
 }
 write_failed() { row todo "$1" "$2"; [ "$failed" -gt 0 ] || failed_said=$2; failed=$((failed + 1)); }   # write_failed PART WORDS
-dry_close() { if [ "$would" -eq 0 ]; then echo "Nothing to do"; else echo "$would to do"; fi; }
+dry_close() { if [ "$would" -eq 0 ]; then echo "$(tl 'Nothing to do')"; else echo "$would to do"; fi; }
 loud() { [ "$MODE" = dry ] || [ "$VERBOSE" = 1 ]; }
 ok() { if loud || [ "$acting" = 1 ]; then row ok "$1" "${2:-}"; fi; acting=0; }
 skip() { if loud; then row skip "$1" "${2:-}"; fi; acting=0; }
@@ -66,7 +66,7 @@ sudo_upfront() {
     if login_wanted; then what="$what and the login screen"; fi
     if [ -n "$THEME$CONSOLE_FONT" ] || [ "$QUIET_LOGIN$QUIET_BOOT" != nono ]; then what="$what and the console"; fi
     printf 'spark-shell needs sudo once, now: %s.\n' "$what"
-    sudo -v || { echo "spark-shell: sudo refused. Nothing was changed." >&2; exit 1; }
+    sudo -v || { echo "$(tl 'spark-shell: sudo refused. Nothing was changed.')" >&2; exit 1; }
 }
 # ROOT is empty on a machine; SPARK_SHELL_ROOT=DIR (tests) prefixes every
 # root path and makes root_do a plain call: no sudo, systemctl from PATH

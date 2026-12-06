@@ -29,9 +29,9 @@ gallery_signed() {   # gallery_signed TAG -> 0 when a key in allowed-signers sig
     case $GALLERY_TREE in *[!0-9a-f]*|'') return 1 ;; esac
 }
 gallery_fetch() {   # -> GALLERY_TAG the newest signed release, GALLERY_TREE its tree, GALLERY_SKIPPED the newer unsigned ones; the index read and the floor raised; one line and 1 when none can be had
-    command -v git >/dev/null 2>&1 || { echo "git is not installed, and it fetches the gallery"; return 1; }
-    command -v ssh-keygen >/dev/null 2>&1 || { echo "ssh-keygen (openssh) is not installed, and it checks the gallery's signature"; return 1; }
-    [ -f "$REPO/allowed-signers" ] || { echo "no allowed-signers beside spark-shell: no key can vouch for the gallery"; return 1; }
+    command -v git >/dev/null 2>&1 || { echo "$(tl 'git is not installed, and it fetches the gallery')"; return 1; }
+    command -v ssh-keygen >/dev/null 2>&1 || { echo "$(tl "ssh-keygen (openssh) is not installed, and it checks the gallery's signature")"; return 1; }
+    [ -f "$REPO/allowed-signers" ] || { echo "$(tl 'no allowed-signers beside spark-shell: no key can vouch for the gallery')"; return 1; }
     _gf=''; if [ -e "$GALLERY_FLOOR" ]; then _gf=$(sed -n 1p "$GALLERY_FLOOR" 2>/dev/null); gallery_num "$_gf" >/dev/null || { echo "the gallery's floor ($GALLERY_FLOOR) names no release: remove it to start over"; return 1; }; fi
     mkdir_private "$STATE_DIR"; [ -d "$GALLERY_GIT" ] || gallery_git -C "$STATE_DIR" init -q --bare "$GALLERY_GIT" >/dev/null 2>&1 || { echo "the gallery's folder could not be made: $GALLERY_GIT"; return 1; }
     gallery_git -C "$GALLERY_GIT" ls-remote --tags --refs "$GALLERY_URL" 'refs/tags/gallery-v*' > "$TMP/gallery.refs" 2>"$TMP/gallery.err" || { echo "the gallery could not be reached ($(gallery_said)): $(head -1 "$TMP/gallery.err" | tr -d '\001-\037\177' | cut -c1-120)"; return 1; }
@@ -83,27 +83,27 @@ gallery_take() {   # gallery_take NAME DIR -> the entry's files in DIR, each che
     done < "$TMP/gallery.entry"
 }
 gallery_picture_ok() {   # gallery_picture_ok FILE [MAX] -> 0 for a PNG or a JPEG as its name says, within the size (MAX bytes, the gallery's by default) and the pixels allowed, read from its header before anything decodes it; else one line and 1
-    [ -f "$1" ] && [ -r "$1" ] || { echo "its picture is not a file that can be read"; return 1; }
+    [ -f "$1" ] && [ -r "$1" ] || { echo "$(tl 'its picture is not a file that can be read')"; return 1; }
     command -v python3 >/dev/null 2>&1 || { echo "python3 is not installed, and it reads a picture's header"; return 1; }
     _gpm=${2:-$GALLERY_PICTURE_MAX}
     [ "$(wc -c < "$1" | tr -d ' ')" -le "$_gpm" ] || { echo "its picture is over $((_gpm / 1048576)) MiB"; return 1; }
     _gq=$(python3 -I "$REPO/lib/look.py" picture "$1" 2>&1) || { echo "its picture is $(printf '%s' "$_gq" | tr -d '\001-\037\177' | cut -c1-80)"; return 1; }
     set -- "$1" $_gq
-    [ $# -ge 4 ] || { echo "its picture is not one that can be read"; return 1; }
+    [ $# -ge 4 ] || { echo "$(tl 'its picture is not one that can be read')"; return 1; }
     case $(printf '%s' "${1##*.}" | tr 'A-Z' 'a-z'):$2 in png:png|jpg:jpeg|jpeg:jpeg) ;; *) echo "its picture is a $2 named ${1##*/}"; return 1 ;; esac
     [ "$3" -ge 1 ] && [ "$4" -ge 1 ] && { { [ "$3" -le "${GALLERY_PIXELS_MAX%x*}" ] && [ "$4" -le "${GALLERY_PIXELS_MAX#*x}" ]; } || { [ "$4" -le "${GALLERY_PIXELS_MAX%x*}" ] && [ "$3" -le "${GALLERY_PIXELS_MAX#*x}" ]; }; } \
         || { echo "its picture is $3x$4, past $GALLERY_PIXELS_MAX"; return 1; }
 }
 gallery_named() { case ${1:+$2} in "its picture "*) printf 'its %s %s\n' "$1" "${2#its picture }" ;; *) printf '%s\n' "$2" ;; esac; }   # gallery_named FILE WHY -> a picture's why with its file's name: a theme file may hold several; no FILE, WHY as it is
 gallery_theme_ok() {   # gallery_theme_ok DIR [NAME] -> 0 when a theme from the gallery holds data alone, as its format says; NAME's: a theme file's, its own stills, loops, reels and family too; else one line and 1
-    [ -f "$1/look.env" ] && [ -f "$1/palette.env" ] || { echo "it has no look.env or no palette.env"; return 1; }
-    [ "$(cat "$1/look.env" "$1/palette.env" | LC_ALL=C tr -d '\n -~' | wc -c)" -eq 0 ] || { echo "its look.env or palette.env is not plain ASCII"; return 1; }   # counted: to grep a NUL ends the line
+    [ -f "$1/look.env" ] && [ -f "$1/palette.env" ] || { echo "$(tl 'it has no look.env or no palette.env')"; return 1; }
+    [ "$(cat "$1/look.env" "$1/palette.env" | LC_ALL=C tr -d '\n -~' | wc -c)" -eq 0 ] || { echo "$(tl 'its look.env or palette.env is not plain ASCII')"; return 1; }   # counted: to grep a NUL ends the line
     _gw=$(look_ok "$1") || { echo "$_gw"; return 1; }
-    [ "$(look_get "$1" FORMAT)" = 2 ] || { echo "its look.env is not of format 2"; return 1; }
+    [ "$(look_get "$1" FORMAT)" = 2 ] || { echo "$(tl 'its look.env is not of format 2')"; return 1; }
     _gb=$(grep -Ev '^[[:space:]]*(#|$)' "$1/look.env" | cut -d= -f1 | awk -v ok=" $GALLERY_KEYS " '!/^[A-Z_0-9]+$/ || index(ok, " " $0 " ") == 0 { print "holds " $0 ", which a shared theme never sets"; exit } seen[$0]++ { print "names " $0 " twice"; exit }')
     [ -z "$_gb" ] || { echo "its look.env $_gb"; return 1; }
     _gv=$(look_get "$1" WALLPAPER); case $_gv in ''|default|picture) ;; *) hex_rgb "$_gv" >/dev/null || wall_shipped "$_gv" || { echo "its WALLPAPER is not default, picture, #rrggbb or one of the drawings"; return 1; } ;; esac
-    _gv=$(look_get "$1" ALPHA); case $_gv in ''|1|1.0|0.[5-9]|0.[5-9][0-9]) ;; *) echo "its ALPHA is not 0.5 to 1: a shared theme keeps windows readable"; return 1 ;; esac
+    _gv=$(look_get "$1" ALPHA); case $_gv in ''|1|1.0|0.[5-9]|0.[5-9][0-9]) ;; *) echo "$(tl 'its ALPHA is not 0.5 to 1: a shared theme keeps windows readable')"; return 1 ;; esac
     _gb=$(awk -v keys=" $THEME_KEYS " '/^[[:space:]]*(#|$)/ { next }
         { k = $0; sub(/=.*/, "", k); v = substr($0, length(k) + 2)
           if (k !~ /^[A-Z_0-9]+$/ || index(keys, " " k " ") == 0 || v !~ /^#[0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F][0-9a-fA-F]$/ || seen[k]++) { print NR; b = 1; exit }
@@ -124,9 +124,9 @@ gallery_theme_ok() {   # gallery_theme_ok DIR [NAME] -> 0 when a theme from the 
             *) echo "it holds a file that is none of its own: $_gb"; return 1 ;;
         esac
     done
-    [ "$(look_get "$1" ANIMATION)" != own ] || { [ -f "$1/$_gn-dialog-open.webp" ] && [ -f "$1/$_gn-dialog-close.webp" ]; } || { echo "its ANIMATION is own, and it has no opening and closing of its own"; return 1; }
+    [ "$(look_get "$1" ANIMATION)" != own ] || { [ -f "$1/$_gn-dialog-open.webp" ] && [ -f "$1/$_gn-dialog-close.webp" ]; } || { echo "$(tl 'its ANIMATION is own, and it has no opening and closing of its own')"; return 1; }
     if [ "$(look_get "$1" WALLPAPER)" = picture ]; then _gw=$(gallery_picture_ok "$1/$_gp" ${_gn:+"$THEME_FILE_PICTURE_MAX"}) || { gallery_named "${_gn:+$_gp}" "$_gw"; return 1; }
-    elif [ -n "$_gp" ]; then echo "it names a PICTURE its WALLPAPER does not use"; return 1; fi
+    elif [ -n "$_gp" ]; then echo "$(tl 'it names a PICTURE its WALLPAPER does not use')"; return 1; fi
 }
 theme_gallery() {   # theme_gallery -- what the gallery's release offers: the themes and the wallpapers
     [ $# -eq 0 ] || refuse_in theme "gallery takes no word"
@@ -150,7 +150,7 @@ theme_gallery() {   # theme_gallery -- what the gallery's release offers: the th
         done
     fi
     [ -z "$GALLERY_SKIPPED" ] || echo "Not taken, as no key in allowed-signers signed them:$GALLERY_SKIPPED."
-    echo "spark-shell theme install NAME puts one in place and uses it."
+    echo "$(tl 'spark-shell theme install NAME puts one in place and uses it.')"
 }
 theme_install() {   # theme_install NAME|FILE -- a theme or a wallpaper from the gallery, or a theme file; checked, put in place and used
     [ $# -eq 1 ] || refuse_in theme "install takes one name or one theme file -- spark-shell theme gallery lists them"
@@ -173,7 +173,7 @@ theme_install() {   # theme_install NAME|FILE -- a theme or a wallpaper from the
         echo "installed the wallpaper $1 from the gallery's $GALLERY_TAG, signed and its sha256 checked ($GALLERY_WALLS/$_gf)"
         config_set WALLPAPER "$GALLERY_WALLS/$_gf" >/dev/null; WALLPAPER=$GALLERY_WALLS/$_gf; export WALLPAPER
         theme_load; wall_follow; look_apply "the wallpaper is $1"; login_follow
-        echo "a running sway shows it now"
+        echo "$(tl 'a running sway shows it now')"
         return 0
     fi
     case $(theme_kind "$1") in

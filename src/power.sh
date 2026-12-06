@@ -5,10 +5,10 @@
 POWER_SUDOERS=etc/sudoers.d/spark-shell-power
 about_site() {
     _as=https://github.com/forgewright-ai/spark-shell
-    if [ "$OS" = Darwin ]; then open "$_as" >/dev/null 2>&1 || { echo "the browser did not open"; return 1; }
-    else command -v xdg-open >/dev/null 2>&1 || { echo "xdg-open is not installed, so nothing opens the page"; return 1; }
+    if [ "$OS" = Darwin ]; then open "$_as" >/dev/null 2>&1 || { echo "$(tl 'the browser did not open')"; return 1; }
+    else command -v xdg-open >/dev/null 2>&1 || { echo "$(tl 'xdg-open is not installed, so nothing opens the page')"; return 1; }
         ( xdg-open "$_as" >/dev/null 2>&1 </dev/null 3>&- 4<&- 5>&- & ); fi
-    : > "$TMP/opened"; echo "opened in the browser"
+    : > "$TMP/opened"; echo "$(tl 'opened in the browser')"
 }
 power_tool() {   # -> systemd | sudo | nothing
     if [ "$(init_shape)" = systemd ] && command -v systemctl >/dev/null 2>&1; then echo systemd
@@ -38,7 +38,7 @@ power_logind() {   # power_logind KEY DEFAULT -> logind's setting, last drop-in 
     done
     printf '%s' "$_pv"
 }
-power_words() { case $1 in poweroff|halt) echo "shuts down" ;; reboot|kexec) echo restarts ;; suspend|sleep|hybrid-sleep|suspend-then-hibernate) echo suspends ;; hibernate) echo hibernates ;; lock) echo "locks the screen" ;; ignore) echo "does nothing" ;; *) echo "does $1" ;; esac; }   # power_words ACTION -> "shuts down"
+power_words() { case $1 in poweroff|halt) echo "$(tl 'shuts down')" ;; reboot|kexec) echo restarts ;; suspend|sleep|hybrid-sleep|suspend-then-hibernate) echo suspends ;; hibernate) echo hibernates ;; lock) echo "locks the screen" ;; ignore) echo "does nothing" ;; *) echo "does $1" ;; esac; }   # power_words ACTION -> "shuts down"
 power_keys() {   # -> what the power button and lid do
     if [ "$(init_shape)" = systemd ]; then
         echo "the power button $(power_words "$(power_logind HandlePowerKey poweroff)")"
@@ -60,13 +60,13 @@ power_lock_first() {   # from outside (ssh, a sleep hook): through sway's socket
 power_now() {   # power_now lock|suspend|logout|restart|shutdown -> one line
     case $1 in
         lock) "$REPO/spark-shell" desktop lock || return 1; echo "locked" ;;
-        suspend) power_sleeps || { echo "this machine cannot suspend"; return 1; }
+        suspend) power_sleeps || { echo "$(tl 'this machine cannot suspend')"; return 1; }
             _pt=$(power_tool); [ -n "$_pt" ] || { power_why; return 1; }
-            power_lock_first || { echo "the desktop could not be locked, so the machine did not suspend"; return 1; }   # locked on waking, or no suspend
+            power_lock_first || { echo "$(tl 'the desktop could not be locked, so the machine did not suspend')"; return 1; }   # locked on waking, or no suspend
             echo "suspending"
-            if [ "$_pt" = systemd ]; then systemctl suspend >/dev/null 2>&1; else sudo -n /usr/bin/zzz >/dev/null 2>&1; fi || { echo "the machine did not suspend"; return 1; } ;;
+            if [ "$_pt" = systemd ]; then systemctl suspend >/dev/null 2>&1; else sudo -n /usr/bin/zzz >/dev/null 2>&1; fi || { echo "$(tl 'the machine did not suspend')"; return 1; } ;;
         logout) wm_up || { echo "log out is the desktop's: Super+Shift+e, or exit in its first window"; return 1; }
-            echo "logging out"; wm_exit >/dev/null 2>&1 || { echo "$WM_NAME did not exit"; return 1; } ;;
+            echo "$(tl 'logging out')"; wm_exit >/dev/null 2>&1 || { echo "$WM_NAME did not exit"; return 1; } ;;
         restart|shutdown) _pt=$(power_tool); [ -n "$_pt" ] || { power_why; return 1; }
             _pc=reboot; _pw=restarting; [ "$1" = restart ] || { _pc=poweroff; _pw="shutting down"; }
             if [ "$_pt" = systemd ]; then _po=$(systemctl "$_pc" 2>&1) || { echo "could not: $(printf '%s\n' "$_po" | grep . | tail -1 | scrub_text)"; return 1; }   # logind refuses while another login is open
@@ -81,12 +81,12 @@ power_act() {   # power_act ACTION -> one line; lock once the dialog closes
             # the lock runs in the session, apart from this step: "locked" only once the compositor says it is, never at
             # the launch. A lock that did not come up in time may come still: unconfirmed, not failed
             printf 'unconfirmed\n' > "$TMP/action.status"
-            wm_exec "$REPO/spark-shell desktop power lock" >/dev/null 2>&1 || { echo "could not lock"; return 1; }
+            wm_exec "$REPO/spark-shell desktop power lock" >/dev/null 2>&1 || { echo "$(tl 'could not lock')"; return 1; }
             : > "$TMP/opened"
             _pal=0; while [ "$_pal" -lt 28 ]; do wm_lock_up && { rm -f "$TMP/action.status"; echo "locked"; return 0; }; sleep 0.25; _pal=$((_pal + 1)); done
-            echo "the lock did not come up"; return 1 ;;
+            echo "$(tl 'the lock did not come up')"; return 1 ;;
         suspend) power_now suspend > "$TMP/suspend.out" 2>&1 || { cat "$TMP/suspend.out"; return 1; }
-            echo "back from suspend" ;;
+            echo "$(tl 'back from suspend')" ;;
         *) power_now "$1" ;;
     esac
 }
@@ -267,7 +267,7 @@ panel_act_wifi() {   # the wifi steps: setup, hidden, connect (a password asked 
             fi
             wifi_profile_act hidden "$_device" "$_pw" "$_ssid" "$_security" ;;
         connect)
-            wifi_is_ref "$_arg" || { echo 'select an exact native Wi-Fi target from the current networks'; return 1; }
+            wifi_is_ref "$_arg" || { echo "$(tl 'select an exact native Wi-Fi target from the current networks')"; return 1; }
             case $_arg in
                 wifi-ap:*)
                     _sec=$(wifi_profile_selected "$_arg" | jq -er '.security') || return 1
@@ -275,7 +275,7 @@ panel_act_wifi() {   # the wifi steps: setup, hidden, connect (a password asked 
                     _pw=${PANEL_PASS:-}
                     if [ "$_sec" != open ]; then
                         [ -n "$_pw" ] || _pw=$(panel_secret 'password for the selected Wi-Fi network: ')
-                        [ -n "$_pw" ] || { echo 'no password given, so not connected'; return 1; }
+                        [ -n "$_pw" ] || { echo "$(tl 'no password given, so not connected')"; return 1; }
                     fi
                     wifi_connect "$_arg" "$_pw" ;;
                 *) wifi_profile_act connect "$_arg" ;;
@@ -321,10 +321,10 @@ panel_act_theme() {   # the theme steps: the text, the wallpaper, save, delete, 
         back) _r=$(cmd_theme back 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | sed -n 1p ;;
         picture) _r=$(cmd_theme picture "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | sed -n 1p ;;
         words) theme_words_step "$_arg" ;;
-        alpha) case $_arg in 1|1.0|0|0.[0-9]|0.[0-9][0-9]) ;; *) echo "alpha is 0 to 1, as 0.95"; return 1 ;; esac
+        alpha) case $_arg in 1|1.0|0|0.[0-9]|0.[0-9][0-9]) ;; *) echo "$(tl 'alpha is 0 to 1, as 0.95')"; return 1 ;; esac
             config_set ALPHA "$_arg" >/dev/null; ALPHA=$_arg; export ALPHA; look_apply "alpha is $_arg" || return 1
             echo "alpha at $_arg" ;;
-        transparency|see-through) case ${_arg%\%} in more|less|[0-9]|[1-4][0-9]|50) alpha_step "${_arg%\%}" ;; *) echo "transparency takes more or less, or a percent from 0 to 50"; return 1 ;; esac ;;   # see-through: synonym
+        transparency|see-through) case ${_arg%\%} in more|less|[0-9]|[1-4][0-9]|50) alpha_step "${_arg%\%}" ;; *) echo "$(tl 'transparency takes more or less, or a percent from 0 to 50')"; return 1 ;; esac ;;   # see-through: synonym
         preview) theme_preview "$_arg" ;;
         animation) anim_step "$_arg" ;;
         glyphs) glyphs_step "$_arg" ;;
@@ -346,7 +346,7 @@ panel_act_layout() {   # the layout steps: open, delete, restore, rename, back, 
         rename) _rn=''; case $_arg in *' to='*) _rn=${_arg#* to=} ;; esac
             ( REFUSE_AS=layout; layout_rename "${_arg%% *}" "$_rn" ) </dev/null ;;
         back) ( [ "$OS" = Darwin ] || pm_detect; REFUSE_AS=layout; layout_back ) ;;
-        new) [ -n "$_arg" ] || { echo "say what you want to do"; return 1; }
+        new) [ -n "$_arg" ] || { echo "$(tl 'say what you want to do')"; return 1; }
             ( [ "$OS" = Darwin ] || pm_detect; REFUSE_AS=layout; layout_need "$_arg" ) ;;
         save) panel_layout_save "$_arg" ;;
         add) panel_app_open "$_arg" || return 1
@@ -359,11 +359,11 @@ panel_act_apps() {   # the apps steps: close and focus done to the window, pick,
         close|focus) panel_act window "$_a" "$_arg" ;;   # done to its window
         pick) ( cmd_apps_verb ) ;;
         open) panel_app_open "$_arg" ;;
-        terminal) wm_up || { echo "a terminal window needs the desktop"; return 1; }
+        terminal) wm_up || { echo "$(tl 'a terminal window needs the desktop')"; return 1; }
             _wr=0; win_exec "$TERM_NAME" || _wr=$?
-            [ "$_wr" -ne 2 ] || { echo "could not open a terminal"; return 1; }
-            [ "$_wr" -eq 0 ] || { echo "the terminal opened no window"; return 1; }
-            : > "$TMP/opened"; echo "opened a terminal" ;;
+            [ "$_wr" -ne 2 ] || { echo "$(tl 'could not open a terminal')"; return 1; }
+            [ "$_wr" -eq 0 ] || { echo "$(tl 'the terminal opened no window')"; return 1; }
+            : > "$TMP/opened"; echo "$(tl 'opened a terminal')" ;;
         *) echo "$_a is not something apps does"; return 1 ;;
     esac
 }
@@ -380,8 +380,8 @@ panel_act_window() {   # the window steps: the arrangement and its undo, move, p
         place) win_place "${_arg%% *}" "${_arg##* how=}" ;;
         close) win_change close "$_arg" ;;
         capture) _cw=${_arg%% *}; _ci=''; case $_arg in *' name='*) _ci=${_arg##* name=} ;; esac
-            case $_cw in screen|area|window) ;; *) echo "capture takes screen, area or window"; return 1 ;; esac
-            wm_up || { echo "capture needs the desktop: run spark-shell on desktop"; return 1; }
+            case $_cw in screen|area|window) ;; *) echo "$(tl 'capture takes screen, area or window')"; return 1 ;; esac
+            wm_up || { echo "$(tl 'capture needs the desktop: run spark-shell on desktop')"; return 1; }
             win_capture "$_cw" "$_ci" ;;
         focus) win_change focus "$_arg" ;;
         *) echo "$_a is not something window does"; return 1 ;;
@@ -409,10 +409,10 @@ panel_act_keyboard() {   # the keyboard steps: the repeat and caps settings, the
     case $_a in
         repeat-delay|repeat-rate|caps|compose) input_setting keyboard "$_a" "$_arg" ;;
         add|remove) _kr=$(layout_keyboard "$_a" "$_arg" 2>&1) || { printf '%s\n' "$_kr" | tail -1; return 1; }; printf '%s\n' "$_kr" | tail -1 ;;
-        next) wm_up || { echo "a layout switch needs the desktop"; return 1; }
+        next) wm_up || { echo "$(tl 'a layout switch needs the desktop')"; return 1; }
             wm_kb_layout next >/dev/null 2>&1 || { echo "$WM_NAME took no layout switch"; return 1; }
             bar_redraw; echo "the keyboard is $(kb_active)" ;;
-        use) wm_up || { echo "a layout switch needs the desktop"; return 1; }
+        use) wm_up || { echo "$(tl 'a layout switch needs the desktop')"; return 1; }
             _i=$(printf '%s\n' $KEYBOARD | awk -v n="$(panel_lower "$_arg")" 'tolower($0) == n {print NR - 1; exit}'); [ -n "$_i" ] || { echo "no layout $_arg in KEYBOARD ($KEYBOARD)"; return 1; }
             wm_kb_layout "$_i" >/dev/null 2>&1 || { echo "$WM_NAME took no layout switch"; return 1; }
             bar_redraw; echo "the keyboard is $_arg" ;;
@@ -425,16 +425,16 @@ panel_act_bar() {   # the bar steps: off, on, the place, the text size, the tray
         move) arrange_step "$_arg" ;;
         restore) arrange_restore "$_arg" ;;
         off) bar_desktop off desktop >/dev/null || return 1; echo "bar hidden $PANEL_SEP $(panel_keys "$(layout_keys | awk '$2 == "home.open." {print $1; exit}')") opens the dialog" ;;
-        on) bar_desktop on desktop >/dev/null || return 1; echo "bar shown" ;;
+        on) bar_desktop on desktop >/dev/null || return 1; echo "$(tl 'bar shown')" ;;
         top|bottom) bar_where "$_a" >/dev/null || return 1; echo "bar $(bar_place_words "$_a")" ;;
         text) bar_text_step "$_arg" ;;
-        tray) case $_arg in on|off) bar_tray_step "$_arg" ;; *) echo "tray takes on or off"; return 1 ;; esac ;;
+        tray) case $_arg in on|off) bar_tray_step "$_arg" ;; *) echo "$(tl 'tray takes on or off')"; return 1 ;; esac ;;
         workspaces) bar_workspaces_step "$_arg" ;;
         *) echo "$_a is not something bar does"; return 1 ;;
     esac
 }
 panel_app_open() {   # panel_app_open NAME -> the app opens here
-    wm_up || { echo "opening an app needs the desktop"; return 1; }
+    wm_up || { echo "$(tl 'opening an app needs the desktop')"; return 1; }
     mv -f "$TMP/apps.gate" "$TMP/apps" 2>/dev/null || panel_apps_read "$TMP/apps"   # the gate's list, if any
     _n=$(sed -n "s/^\($(printf '%s' "$1" | sed 's/[.[\*^$]/\\&/g')\): .*/\1/Ip" "$TMP/apps" | head -1); [ -n "$_n" ] || { echo "no app named $1 here"; return 1; }
     _l=$(layout_launch "$_n" ''); ! layout_app_term "$_n" || _l=$(term_run "$_l")
@@ -504,12 +504,12 @@ win_arrange() {   # win_arrange split|tabs|stacked -- this workspace; true with 
     return 1
 }
 win_move() {   # win_move ID N -- to workspace N, as Super+Shift+N
-    _wmn=$(win_name_of "$1"); [ -n "$_wmn" ] || { echo 'that window is no longer open'; return 1; }
+    _wmn=$(win_name_of "$1"); [ -n "$_wmn" ] || { echo "$(tl 'that window is no longer open')"; return 1; }
     wm_on "con_id=$1" "move container to workspace number $2" >/dev/null 2>&1 || { echo "$_wmn did not move: look at its window, then try again"; return 1; }
     echo "$_wmn moved to workspace $2"
 }
 win_place() {   # win_place ID tiled|floating|full|left|right|up|down
-    _wpn=$(win_name_of "$1"); [ -n "$_wpn" ] || { echo 'that window is no longer open'; return 1; }
+    _wpn=$(win_name_of "$1"); [ -n "$_wpn" ] || { echo "$(tl 'that window is no longer open')"; return 1; }
     _wpw=$(win_facts | jq -r --argjson i "$1" '.windows[] | select(.id == $i) | .floating')
     case $2 in
         tiled) wm_on "con_id=$1" "fullscreen disable, floating disable" >/dev/null 2>&1 || { echo "$_wpn did not move: look at its window, then try again"; return 1; }
@@ -560,7 +560,7 @@ win_rows() {   # LABEL<tab>ID lines -> APP<tab>ID<tab>TITLE
 }
 win_name_of() { win_labels | win_rows | awk -F '\t' -v i="$1" '$2 == i { print $1; exit }'; }   # win_name_of ID -> its app's name
 win_change() {   # win_change focus|close ID -> one line
-    _wc_name=$(win_name_of "$2"); [ -n "$_wc_name" ] || { echo 'that window is no longer open'; return 1; }
+    _wc_name=$(win_name_of "$2"); [ -n "$_wc_name" ] || { echo "$(tl 'that window is no longer open')"; return 1; }
     _wc_cmd=focus; [ "$1" != close ] || _wc_cmd='kill'
     wm_on "con_id=$2" "$_wc_cmd" >/dev/null 2>&1 || { echo "$_wc_name did not $1"; return 1; }
     # a close is the app's: 50 ms a try, 2 s at most
@@ -580,10 +580,10 @@ win_change() {   # win_change focus|close ID -> one line
 }
 layout_windows_all() { wm_tree | jq '[.. | objects | select(.pid? != null)] | length' 2>/dev/null || echo 0; }   # -> how many windows
 panel_layout_save() {   # panel_layout_save NAME -> this workspace, as a layout
-    wm_up || { echo "saving what is open needs the desktop"; return 1; }
-    [ -n "$1" ] || { echo "a name for it"; return 1; }
+    wm_up || { echo "$(tl 'saving what is open needs the desktop')"; return 1; }
+    [ -n "$1" ] || { echo "$(tl 'a name for it')"; return 1; }
     wm_tree | jq -r '.. | objects | select(.type? == "workspace" and (.. | objects | select(.focused? == true)) != null) | .. | objects | select(.app_id? != null or .window_properties? != null) | "\(.app_id // .window_properties.class)\t\(.pid // 0)"' > "$TMP/open" 2>/dev/null
-    [ -s "$TMP/open" ] || { echo "nothing is open on this workspace"; return 1; }
+    [ -s "$TMP/open" ] || { echo "$(tl 'nothing is open on this workspace')"; return 1; }
     panel_apps_known > "$TMP/known"
     ps -eo pid=,ppid=,comm= > "$TMP/ps" 2>/dev/null || : > "$TMP/ps"
     # a terminal's app: its first child, else shell
@@ -594,8 +594,8 @@ panel_layout_save() {   # panel_layout_save NAME -> this workspace, as a layout
           a = f[1]; if (a == tn) { a = (f[2] in kid) ? kid[f[2]] : ""; if (a ~ /^(sh|bash|zsh|dash|fish)?$/) a = "shell" }
           w = tolower(a); if (w in known) a = known[w]
           if (a != "") print a }' "$TMP/ps" "$TMP/known" "$TMP/open" > "$TMP/open.apps"
-    [ -s "$TMP/open.apps" ] || { echo "nothing is open on this workspace"; return 1; }
-    _name=$(layout_name_of "$1"); [ -n "$_name" ] || { echo "a name for it, in letters"; return 1; }
+    [ -s "$TMP/open.apps" ] || { echo "$(tl 'nothing is open on this workspace')"; return 1; }
+    _name=$(layout_name_of "$1"); [ -n "$_name" ] || { echo "$(tl 'a name for it, in letters')"; return 1; }
     [ ! -e "$LAYOUTS_DIR/$_name" ] || { echo "$_name is a layout already: rename it, or delete it first"; return 1; }   # never over a layout: no yes needed
     mkdir -p "$LAYOUTS_DIR"
     jq -R -s --arg w "$1" --arg why "saved $(date '+%e %b %Y' | sed 's/^ *//')" --arg ar "$(win_now)" 'split("\n") | map(select(. != "")) | {words: $w, why: $why, main: {app: .[0]}, side: [.[1:][] | {app: .}]} + (if $ar == "split" then {} else {arrange: $ar} end)' "$TMP/open.apps" > "$LAYOUTS_DIR/$_name"
@@ -608,7 +608,7 @@ panel_undo() {   # retain uncompleted inverses; failure stops the recovery plan
     return "$_undo_rc"
 }
 panel_undo_locked() {
-    [ -s "$PANEL_CACHE/undo" ] || { echo "nothing to undo"; return 1; }
+    [ -s "$PANEL_CACHE/undo" ] || { echo "$(tl 'nothing to undo')"; return 1; }
     cp "$PANEL_CACHE/undo" "$TMP/undo" || return 1
     : > "$TMP/undo.calls"
     # A journal is persisted data, never authority or executable shell.
@@ -626,24 +626,24 @@ panel_undo_locked() {
             return "$_urc"
         fi
         printf '%s %s\n' "$PANEL_TICK" "$_l"
-        write_whole "$PANEL_CACHE/undo" sed '1d' "$PANEL_CACHE/undo" || { echo 'recovery ran, but its journal could not be updated'; return 1; }
+        write_whole "$PANEL_CACHE/undo" sed '1d' "$PANEL_CACHE/undo" || { echo "$(tl 'recovery ran, but its journal could not be updated')"; return 1; }
     done < "$TMP/undo.calls"
     rm -f "$PANEL_CACHE/undo" "$TMP/network.undo" "$TMP/sound.undo" "$TMP/screen.undo"
 }
 panel_undo_call() (   # SECTION STEP -> one validated, unprivileged tool call
     if [ "$1" = @tool ]; then _uc=$2
     elif action_tool "$1" "$2"; then _uc=$(tool_call_json "$_tool" "$_tv") || exit 1
-    else echo 'the undo journal names an unavailable operation; no recovery was started' >&2; exit 1; fi
+    else echo "$(tl 'the undo journal names an unavailable operation; no recovery was started')" >&2; exit 1; fi
     printf '%s' "$_uc" | jq -e 'type=="object" and (.name|type)=="string" and (.arguments|type)=="object" and (keys- ["name","arguments"] | length)==0' >/dev/null 2>&1 \
-        || { echo 'the undo journal contains an invalid call; no recovery was started' >&2; exit 1; }
+        || { echo "$(tl 'the undo journal contains an invalid call; no recovery was started')" >&2; exit 1; }
     _un=$(printf '%s' "$_uc" | jq -r .name)
-    { [ "$_un" != undo_all ] && tool_spec "$_un"; } || { echo 'the undo journal names an unavailable operation; no recovery was started' >&2; exit 1; }
+    { [ "$_un" != undo_all ] && tool_spec "$_un"; } || { echo "$(tl 'the undo journal names an unavailable operation; no recovery was started')" >&2; exit 1; }
     _ua=$(printf '%s' "$_uc" | jq -c .arguments)
-    case $_th in *p*) echo 'recovery requires local human authorization; use the native action' >&2; exit 1 ;; esac
+    case $_th in *p*) echo "$(tl 'recovery requires local human authorization; use the native action')" >&2; exit 1 ;; esac
     if [ -n "$_tq" ] && printf '%s' "$_ua" | jq -e --arg k "$_tq" 'has($k)' >/dev/null; then
-        echo 'recovery cannot take credentials from a journal' >&2; exit 1
+        echo "$(tl 'recovery cannot take credentials from a journal')" >&2; exit 1
     fi
     _ub=$(tool_args_bad "$_ua") || exit 1
-    [ -z "$_ub" ] || { echo 'the undo journal has invalid arguments; no recovery was started' >&2; exit 1; }
+    [ -z "$_ub" ] || { echo "$(tl 'the undo journal has invalid arguments; no recovery was started')" >&2; exit 1; }
     printf '%s\n' "$_uc"
 )

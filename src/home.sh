@@ -45,8 +45,8 @@ panel_paint() {   # the panel's window takes the palette and the surface the set
 }
 panel_pulse_kill() { [ -f "$TMP/pulse.pid" ] && kill "$(cat "$TMP/pulse.pid")" 2>/dev/null; rm -f "$TMP/pulse.pid"; :; }   # a march left by a list that fzf stopped reading
 panel_chat_why() {   # -> why there is no chat here, or nothing
-    [ -n "$(spark_bin)" ] || { echo "spark is not installed, so there is no chat (github.com/forgewright-ai/spark)"; return 0; }
-    [ "$(accounts_ai)" != off ] || echo "the AI is off on this account (settings, accounts): no chat"
+    [ -n "$(spark_bin)" ] || { echo "$(tl 'spark is not installed, so there is no chat (github.com/forgewright-ai/spark)')"; return 0; }
+    [ "$(accounts_ai)" != off ] || echo "$(tl 'the AI is off on this account (settings, accounts): no chat')"
 }
 panel_chat() {   # spark chat takes this window; without spark, one line that waits to be read
     _why=$(panel_chat_why)
@@ -176,9 +176,9 @@ panel_loop() {   # panel_loop SECTION -- the window: the glance, the receipt and
                 *:more) what=$pg; said='' ;;   # the section in full
                 about:open) view=about; said='' ;;   # the splash, in this window
                 *:show) ;;
-                layout:save) printf 'a name for it: '; IFS= read -r _nm </dev/tty || _nm=''; [ -n "$_nm" ] || { said="not saved: no name"; continue; }
+                layout:save) printf '%s' "$(tl 'a name for it: ')"; IFS= read -r _nm </dev/tty || _nm=''; [ -n "$_nm" ] || { said=$(tl 'not saved: no name'); continue; }
                    if panel_run march panel_step layout save "$_nm"; then said="$PANEL_TICK $(cat "$TMP/run.out")"; else said="$PANEL_CROSS $(cat "$TMP/run.out")"; fi ;;
-                reminders:add) printf 'when and what (fri 9am call the vet): '; IFS= read -r _nm </dev/tty || _nm=''; [ -n "$_nm" ] || { said="no reminder: no words"; continue; }
+                reminders:add) printf '%s' "$(tl 'when and what (fri 9am call the vet): ')"; IFS= read -r _nm </dev/tty || _nm=''; [ -n "$_nm" ] || { said=$(tl 'no reminder: no words'); continue; }
                    if panel_run march panel_step reminders add "$_nm"; then said="$PANEL_TICK $(cat "$TMP/run.out")"; else said="$PANEL_CROSS $(cat "$TMP/run.out")"; fi ;;
                 *) kind=march; [ "$pg" != layout ] || kind=steps
                    if step_risky "$pg" "$a" "$*" && ! step_yes "$pg $a${*:+ $*}"; then said="$PANEL_CROSS $pg $a${*:+ $*}: kept, not done (it takes a typed yes)"; continue; fi

@@ -58,7 +58,7 @@ cmd_desktop() {
             [ "$OS" != Darwin ] || refuse "not on macOS, which has its own $_di settings"
             if [ "$#" = 0 ]; then panel_title "$_di"; else [ "$#" = 2 ] || refuse "$_di takes a setting and its value: $(input_said "$_di")"; input_setting "$_di" "$1" "$2"; fi
             return ;;
-        pointer) refuse "the pointer's settings are the mouse's and the touchpad's: spark-shell desktop mouse or touchpad" ;;
+        pointer) refuse "$(tl "the pointer's settings are the mouse's and the touchpad's: spark-shell desktop mouse or touchpad")" ;;
         portals) layout_portals; return ;;
         --machine) case ${2:-all} in all|now|tick) machine_write "${2:-all}"; return ;; *) refuse "--machine takes all, now or tick" ;; esac ;;   # the tests' door to machine_write
         screen|screens) shift; layout_screen "$@"; return ;;
@@ -102,10 +102,10 @@ layout_idle() {   # layout_idle [off|--clock|--side]
             idle_back
             return 0 ;;
         '') ;;
-        *) refuse "idle takes off, or nothing: the idle screen now" ;;
+        *) refuse "$(tl 'idle takes off, or nothing: the idle screen now')" ;;
     esac
-    [ "$OS" != Darwin ] || refuse "not on macOS, which has its own desktop"
-    wm_up || refuse "the idle screen is the desktop's: run it inside it"
+    [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own desktop')"
+    wm_up || refuse "$(tl "the idle screen is the desktop's: run it inside it")"
     term_here || refuse "$(term_missing)"
     ! idle_up || return 0
     theme_load
@@ -125,7 +125,7 @@ layout_idle() {   # layout_idle [off|--clock|--side]
         wm_send "mouse_warping none; focus output \"$_o\"; workspace \"idle $_o\"; gaps inner current set 0; gaps outer current set 0; exec $_foot --side; mouse_warping output" >/dev/null 2>&1 || :
     done
     _at=''; case $_main in ''|*[\"\\]*) ;; *) _at="focus output \"$_main\"; " ;; esac
-    wm_send "mouse_warping none; ${_at}workspace idle; exec $_foot --clock; mouse_warping output" >/dev/null 2>&1 || refuse "could not open the idle screen"
+    wm_send "mouse_warping none; ${_at}workspace idle; exec $_foot --clock; mouse_warping output" >/dev/null 2>&1 || refuse "$(tl 'could not open the idle screen')"
 }
 idle_main() {   # -> the main screen when on, else the focused one
     screens_json | jq -r --arg m "$(screen_main || :)" '[.[] | select(.active)] as $on
@@ -184,9 +184,9 @@ idle_clock_end() { { printf '\033[?1003l\033[?25h\033[0m'; [ -z "${_ist:-}" ] ||
 saver_version() { sed -n 's/^VERSION = "\(.*\)".*/\1/p' "$REPO/lib/saver.py" 2>/dev/null; }   # read without python3
 saver_can() { case ${SAVER_CAN_NOW:-} in 1) return 0 ;; 0) return 1 ;; esac; _sver=$(saver_version); [ -n "$_sver" ] && [ "$(python3 "$REPO/lib/saver.py" --version 2>/dev/null)" = "$_sver" ]; }   # a real python3, not a stub
 saver_known() { for _sn in $SAVER_OWN $SAVER_NAMES; do [ "$_sn" != "$1" ] || return 0; done; return 1; }   # saver_known NAME
-saver_words() { case $1 in clock) echo "the clock alone" ;; art) echo "the art, the clock over it" ;; *) echo "the $1 screensaver" ;; esac; }   # saver_words NAME
+saver_words() { case $1 in clock) echo "$(tl 'the clock alone')" ;; art) echo "the art, the clock over it" ;; *) echo "the $1 screensaver" ;; esac; }   # saver_words NAME
 saver_problem() {   # saver_problem NAME -> why not, or nothing
-    if ! saver_known "$1"; then echo "saver takes clock, art, spark, starfield or drift"; return 0; fi
+    if ! saver_known "$1"; then echo "$(tl 'saver takes clock, art, spark, starfield or drift')"; return 0; fi
     case " $SAVER_OWN " in *" $1 "*) return 0 ;; esac
     saver_can || echo "saver $1 needs python3, which cannot run it here"
 }
@@ -241,7 +241,7 @@ idle_restart() {
     wm_idle_stop "$REPO/spark-shell desktop lock"
     wm_exec "$(idle_exec)" >/dev/null 2>&1 || :
 }
-idle_words() { if [ "$1" = 0 ]; then echo never; elif [ "$1" = 1 ]; then echo "after 1 minute"; else echo "after $1 minutes"; fi; }   # idle_words MINUTES
+idle_words() { if [ "$1" = 0 ]; then echo never; elif [ "$1" = 1 ]; then echo "$(tl 'after 1 minute')"; else echo "after $1 minutes"; fi; }   # idle_words MINUTES
 layout_display() {   # layout_display [idle|lock N | saver [NAME] | brightness N|up|down [NAME]]
     case ${1:-} in
         '') _sv=''; [ "$DISPLAY_SAVER" = clock ] || _sv=" $PANEL_SEP $DISPLAY_SAVER screensaver"
@@ -336,7 +336,7 @@ input_live() {
     done
 }
 input_setting() {
-    [ "$OS" != Darwin ] && [ "$DESKTOP" = sway ] || { echo "input settings need the sway desktop"; return 1; }
+    [ "$OS" != Darwin ] && [ "$DESKTOP" = sway ] || { echo "$(tl 'input settings need the sway desktop')"; return 1; }
     input_spec "$1" "$2" && input_valid "$input_key" "$3" || { echo "$1: invalid $2 value"; return 1; }
     input_old=
     eval "input_old=\$$input_key"
@@ -410,22 +410,22 @@ touch_json() {   # -> [{id, name, screen, auto, shared, ok}] for the display pag
 }
 touch_words() {   # touch_words ID -> where it is: on a screen, on one unplugged, or automatic and what that means now
     _twr=$(touch_mapped "$1")
-    if [ -z "$_twr" ]; then _twa=$(touch_auto "$1"); if [ "$_twa" = '*' ]; then echo 'automatic: all the screens'; else echo "automatic: $_twa"; fi
+    if [ -z "$_twr" ]; then _twa=$(touch_auto "$1"); if [ "$_twa" = '*' ]; then echo "$(tl 'automatic: all the screens')"; else echo "automatic: $_twa"; fi
     elif _twp=$(touch_port "$_twr" on) && [ -n "$_twp" ]; then echo "on $_twp"
     else _twp=$(touch_port "$_twr")
         if [ -n "$_twp" ]; then echo "on $_twp, which is off: no touch till it is on"; else echo "on $_twr, unplugged: off till it is back"; fi; fi
 }
 layout_touch() { if [ "$#" = 0 ]; then layout_touch_now; else display_locked layout_touch_now "$@"; fi; }   # a change under the display's lock, as a screen's; the list takes none
 layout_touch_now() (   # layout_touch [DEVICE SCREEN|auto] -- each touchscreen and pen and its screen, or one put on a screen. DEVICE its id, or its name where one has it
-    [ "$OS" != Darwin ] || refuse "not on macOS, which maps its own touch"
-    wm_up || refuse "maps the desktop's touchscreens: run it inside it"
-    command -v jq >/dev/null 2>&1 || refuse "jq is not installed, and it reads the devices (spark-shell on)"
+    [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which maps its own touch')"
+    wm_up || refuse "$(tl "maps the desktop's touchscreens: run it inside it")"
+    command -v jq >/dev/null 2>&1 || refuse "$(tl 'jq is not installed, and it reads the devices (spark-shell on)')"
     touch_devices > "$TMP/touch.l"
     if [ "$#" = 0 ]; then
-        [ -s "$TMP/touch.l" ] || { echo "no touchscreen or pen here"; exit 0; }
+        [ -s "$TMP/touch.l" ] || { echo "$(tl 'no touchscreen or pen here')"; exit 0; }
         while IFS="$TAB" read -r _ti _tn _ts; do echo "$_tn  $_ti  $(touch_words "$_ti")"; done < "$TMP/touch.l"; exit 0
     fi
-    [ "$#" = 2 ] || refuse "touch takes a device and a screen, or auto (spark-shell desktop touch lists them)"
+    [ "$#" = 2 ] || refuse "$(tl 'touch takes a device and a screen, or auto (spark-shell desktop touch lists them)')"
     _tr=$(awk -F '\t' -v d="$1" '$1 == d' "$TMP/touch.l"); [ -n "$_tr" ] || _tr=$(awk -F '\t' -v d="$1" '$2 == d' "$TMP/touch.l")
     [ -n "$_tr" ] || refuse "no touchscreen or pen $1 (spark-shell desktop touch lists them)"
     [ "$(printf '%s\n' "$_tr" | grep -c .)" = 1 ] || refuse "two devices are called $1: name one by its id (spark-shell desktop touch lists them)"
@@ -441,21 +441,21 @@ layout_touch_now() (   # layout_touch [DEVICE SCREEN|auto] -- each touchscreen a
         _tsend=$_tref; _said="$_tn on $_tp"
     fi
     trial_settle || exit 1
-    [ "$(touch_devices | awk -F '\t' -v d="$_ti" '$1 == d')" = "$_tr" ] || refuse 'the device changed before apply; inspect it again'
+    [ "$(touch_devices | awk -F '\t' -v d="$_ti" '$1 == d')" = "$_tr" ] || refuse "$(tl 'the device changed before apply; inspect it again')"
     _tkr=$(touch_mapped "$_ti"); _tkp=''; [ -z "$_tkr" ] || _tkp=$(touch_port "$_tkr" on); _tkt=''
     if [ -n "$_tkp" ]; then   # on a screen now: the way back is a receipt that names that screen, refused once another is on its port (as a screen's own steps)
         _tkt=$(receipt_begin display "$(jq -cn --arg port "$_tkp" --arg identity "$(screen_find "$_tkp" | cut -f2)" '{port:$port,identity:$identity}')" "$(jq -cn --arg command "touch $_ti" '{command:$command}')" '{}') \
-            || refuse 'display recovery record could not be written; nothing changed'
+            || refuse "$(tl 'display recovery record could not be written; nothing changed')"
     fi
     printf 'unconfirmed\n' > "$TMP/action.status"
     wm_input "\"$_ti\"" map_to_output "\"$_tsend\"" >/dev/null 2>&1 || refuse "$WM_NAME refused to map $_tn"
     printf '%s\n' "$_ti${US}touch ${_tref:-auto}" > "$TMP/touch.edits"
     screen_conf_save "$TMP/touch.edits" || exit 1
-    [ "$(touch_mapped "$_ti")" = "$_tref" ] || refuse 'the mapping could not be confirmed in screens.conf'
+    [ "$(touch_mapped "$_ti")" = "$_tref" ] || refuse "$(tl 'the mapping could not be confirmed in screens.conf')"
     login_screens_follow || exit 1
     if [ -n "$_tkt" ]; then
-        _tkg=$(screen_guard) || refuse 'display readback failed; the result is unconfirmed'
-        receipt_finish "$_tkt" "$(jq -cn --arg guard "$_tkg" '{guard:$guard}')" || refuse 'display changed, but its recovery record is unconfirmed'
+        _tkg=$(screen_guard) || refuse "$(tl 'display readback failed; the result is unconfirmed')"
+        receipt_finish "$_tkt" "$(jq -cn --arg guard "$_tkg" '{guard:$guard}')" || refuse "$(tl 'display changed, but its recovery record is unconfirmed')"
         tool_call_json display_restore "$_tkt" > "$TMP/screen.undo"
     fi
     echo "$_said"
@@ -481,18 +481,18 @@ kb_known() {   # kb_known LAYOUT -> 0 when xkb lists it (or has no list)
     awk -v n="${1%%+*}" '/^! layout/ {on = 1; next} /^!/ {on = 0} on && $1 == n {f = 1} END {exit !f}' "$_lst"
 }
 layout_keyboard() {   # layout_keyboard [next | add LAYOUT | remove LAYOUT | LAYOUT...]
-    [ "$OS" != Darwin ] || refuse "not on macOS, which has its own keyboard settings"
+    [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own keyboard settings')"
     case ${1:-} in
         repeat-delay|repeat-rate|caps|compose) [ "$#" = 2 ] || refuse "keyboard $1 takes one value"; input_setting keyboard "$1" "$2" ;;
         add) [ "$#" = 2 ] || refuse "keyboard add takes one layout (us, br, de+nodeadkeys)"
             case " $KEYBOARD " in *" $2 "*) echo "keyboard $KEYBOARD"; return 0 ;; esac
             layout_keyboard ${KEYBOARD:-${XKB_DEFAULT_LAYOUT:-us}} "$2" ;;   # sway's own layout stays, the new one beside it
-        remove) [ "$#" = 2 ] || refuse "keyboard remove takes one layout"
+        remove) [ "$#" = 2 ] || refuse "$(tl 'keyboard remove takes one layout')"
             case " $KEYBOARD " in *" $2 "*) ;; *) refuse "no layout $2 in KEYBOARD (${KEYBOARD:-none})" ;; esac
             _kr=$(printf '%s\n' $KEYBOARD | grep -vxF -- "$2" | tr '\n' ' ' | sed 's/ $//')
             [ -n "$_kr" ] || refuse "$2 is the only layout: add another first"
             layout_keyboard $_kr ;;
-        '') if [ -z "$KEYBOARD" ]; then echo "keyboard: sway's own layout (spark-shell desktop keyboard us br sets some)"; return 0; fi
+        '') if [ -z "$KEYBOARD" ]; then echo "$(tl "keyboard: sway's own layout (spark-shell desktop keyboard us br sets some)")"; return 0; fi
             _a=$(kb_names | cut -f1); _i=0
             for _x in $KEYBOARD; do if [ "$_i" = "${_a:-0}" ]; then echo "$PANEL_TICK $_x"; else echo "  $_x"; fi; _i=$((_i + 1)); done ;;
         next) wm_up || refuse "switches the desktop's keyboard: run it inside it (Super+Ctrl+space)"
@@ -521,9 +521,9 @@ screen_x11_main() {
 }
 layout_screen() { case $#:${1:-} in 0:|1:|1:--watch|1:--ensure-visible|1:--x11-main) layout_screen_now "$@" ;; *) display_locked screen_operation "$@" ;; esac; }   # a change under the display's lock; the list and the watcher take none
 layout_screen_now() {   # layout_screen [NAME [scale N | mode WxH[@RHz] | transform normal|90|180|270 | on | off | main | vrr on|off | hdr on|off | mirror OTHER|none | position X Y | left-of|right-of|above|below OTHER]]
-    [ "$OS" != Darwin ] || refuse "not on macOS, which has its own display settings"
-    wm_up || refuse "changes the desktop's screens: run it inside it"
-    command -v jq >/dev/null 2>&1 || refuse "jq is not installed, and it reads the screens (spark-shell on)"
+    [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own display settings')"
+    wm_up || refuse "$(tl "changes the desktop's screens: run it inside it")"
+    command -v jq >/dev/null 2>&1 || refuse "$(tl 'jq is not installed, and it reads the screens (spark-shell on)')"
     case $#:${1:-} in
         1:--watch) screen_watch; return ;;
         1:--ensure-visible) screen_settle; return ;;   # once: one on, all arranged, the mirrors running
@@ -562,7 +562,7 @@ layout_screen_now() {   # layout_screen [NAME [scale N | mode WxH[@RHz] | transf
         mirror) [ "$_on" = on ] || refuse "$_n is off: turn it on to mirror another screen"
             case ${3:-} in
                 none) _edit="$_id${US}mirror none"; _said="$_n shows its own picture" ;;
-                *) command -v wl-mirror >/dev/null 2>&1 || refuse "mirroring needs wl-mirror (spark-shell on desktop installs it)"
+                *) command -v wl-mirror >/dev/null 2>&1 || refuse "$(tl 'mirroring needs wl-mirror (spark-shell on desktop installs it)')"
                     _o=$(screen_find "${3:-}") || _o=''; [ -n "$_o" ] || refuse "no screen named ${3:-} (spark-shell desktop screen lists them)"
                     [ "$(printf '%s' "$_o" | cut -f1)" != "$_n" ] || refuse "a screen does not mirror itself"
                     [ "$(printf '%s' "$_o" | cut -f3)" = on ] || refuse "the other screen is off"
@@ -592,12 +592,12 @@ layout_screen_now() {   # layout_screen [NAME [scale N | mode WxH[@RHz] | transf
     if [ -n "$_cmd" ]; then
         screen_send "$_id" "$_n" "$_cmd" || refuse "$WM_NAME refused: output $_n $_cmd"
         read_once_end
-        screen_confirm "$_n" "$_cmd" || refuse 'the requested display setting could not be verified; inspect the screen before retrying'
+        screen_confirm "$_n" "$_cmd" || refuse "$(tl 'the requested display setting could not be verified; inspect the screen before retrying')"
     fi
     { [ -z "$_cmd" ] || printf '%s\n' "$_id$US$_cmd"; [ -z "$_edit" ] || printf '%s\n' "$_edit"; } > "$TMP/screen.edits"
     [ ! -s "$TMP/screen.edits" ] || screen_conf_save "$TMP/screen.edits" || return 1   # the setting kept as it is live, before the others move
     # shellcheck disable=SC2086   # X Y, split on purpose
-    screen_arrange "$_n" $_at || refuse 'the screens could not be placed edge to edge; inspect them before retrying'
+    screen_arrange "$_n" $_at || refuse "$(tl 'the screens could not be placed edge to edge; inspect them before retrying')"
     screen_conf_save "$TMP/arranged" || return 1   # each screen's place, and this set's layout: a set of screens gets its own back
     screen_mirrors || :   # on, off or mirrored: each wl-mirror follows
     login_screens_follow || return 1
@@ -609,20 +609,20 @@ layout_screen_now() {   # layout_screen [NAME [scale N | mode WxH[@RHz] | transf
 
 # Notifications, storage and power
 layout_notifications() {   # layout_notifications [do-not-disturb on|off | dismiss | restore | open | start]
-    [ "$OS" != Darwin ] || refuse "not on macOS, which has its own notifications"
+    [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own notifications')"
     case ${1:-} in
         start) shift; notify_serve "$@" || exit 1 ;;   # sway's at login, and the bus's (--bus) when a program notifies and no server runs
         '') notify_up && [ -z "$(notify_other)" ] || { notify_why; return 0; }
-            if notify_dnd; then echo "do not disturb on"; else echo "do not disturb off"; fi
+            if notify_dnd; then echo "$(tl 'do not disturb on')"; else echo "do not disturb off"; fi
             notify_list history | while IFS="$US" read -r _ni _na _ns; do printf '  %s: %s\n' "${_na:-an app}" "$_ns"; done ;;   # an app's words: printed as they are, never read by echo
-        do-not-disturb) case ${2:-} in on|off) ;; *) refuse "do-not-disturb takes on or off" ;; esac
+        do-not-disturb) case ${2:-} in on|off) ;; *) refuse "$(tl 'do-not-disturb takes on or off')" ;; esac
             notify_act do-not-disturb "$2" || exit 1 ;;
         dismiss|restore|open) notify_act "$1" || exit 1 ;;
         *) refuse "notifications takes do-not-disturb on|off, dismiss, restore or open" ;;
     esac
 }
 layout_storage() {   # layout_storage [mount|unmount|open|eject NAME | connect|disconnect|forget URL | login URL on|off]
-    [ "$OS" != Darwin ] || refuse "not on macOS, which has its own Finder"
+    [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own Finder')"
     case ${1:-} in
         '') storage_list > "$TMP/storage.l"
             [ -s "$TMP/storage.l" ] || echo "no drive plugged in"
@@ -648,24 +648,24 @@ layout_storage() {   # layout_storage [mount|unmount|open|eject NAME | connect|d
         disconnect|forget) [ -n "${2:-}" ] && [ "$#" -eq 2 ] || refuse "$1 takes a share's address (spark-shell desktop storage lists them)"
             storage_act "$1" "$2" || exit 1 ;;
         --login) netdrive_login ;;   # the desktop's start: the shares saved to connect at login
-        login) case ${3:-} in on|off) [ "$#" -eq 3 ] ;; *) false ;; esac || refuse "login takes a saved share's address and on or off"
+        login) case ${3:-} in on|off) [ "$#" -eq 3 ] ;; *) false ;; esac || refuse "$(tl "login takes a saved share's address and on or off")"
             storage_act login "$2 state=$3" || exit 1 ;;
-        *) refuse "storage takes mount, unmount, open or eject and a drive's name, or connect, disconnect, forget or login and a share's address" ;;
+        *) refuse "$(tl "storage takes mount, unmount, open or eject and a drive's name, or connect, disconnect, forget or login and a share's address")" ;;
     esac
 }
 layout_power() {   # layout_power [lock|suspend|logout|restart|shutdown]
-    [ "$OS" != Darwin ] || refuse "not on macOS, which has its own power menu"
+    [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own power menu')"
     case ${1:-} in
         '') _pu=$(power_up); [ -z "$_pu" ] || echo "$_pu"
             _pt=$(power_tool)
             if [ -z "$_pt" ]; then power_why
-            elif power_sleeps; then echo "suspend, restart and shut down from the dialog"
-            else echo "restart and shut down from the dialog; this machine cannot suspend"; fi
+            elif power_sleeps; then echo "$(tl 'suspend, restart and shut down from the dialog')"
+            else echo "$(tl 'restart and shut down from the dialog; this machine cannot suspend')"; fi
             power_keys ;;
         lock|suspend|logout|restart|shutdown) power_now "$1" || exit 1 ;;
         lock-first) power_lock_first || exit 1 ;;   # the sleep hook's, from outside the desktop
         sleep-watch) power_sleep_watch ;;   # the session's own, under logind: the lock before a suspend
-        *) refuse "power takes lock, suspend, logout, restart or shutdown" ;;
+        *) refuse "$(tl 'power takes lock, suspend, logout, restart or shutdown')" ;;
     esac
 }
 
@@ -684,7 +684,7 @@ lock_awaited() {   # -> 0 when this session is locked, or as soon as a lock that
 # spark-shell did not set the native lock up) reads them before it locks: past LOCK_WAIT it is ended and one with no
 # picture takes its place. Never two at once, and the first one's end opens nothing
 layout_lock() {
-    [ "$OS" != Darwin ] || refuse "not on macOS, which has its own lock"
+    [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own lock')"
     [ -n "${WAYLAND_DISPLAY:-}" ] || refuse "locks the desktop: run it inside it (Super+Escape)"
     wm_lock_here || refuse "$(wm_missing lock)"
     ! lock_awaited || return 0
@@ -746,10 +746,10 @@ layout_capture() {   # layout_capture screen|area|window [--wait N]
     CAPTURE_DIR=$(user_pictures)/screenshots
     _what=${1:-screen}; _wait=0
     if [ "${2:-}" = --wait ]; then _wait=${3:-}; fi
-    case $_what in screen|area|window) ;; *) refuse "capture takes screen, area or window" ;; esac
+    case $_what in screen|area|window) ;; *) refuse "$(tl 'capture takes screen, area or window')" ;; esac
     case $_wait in ''|*[!0-9]*) refuse "--wait takes whole seconds" ;; esac
     [ "$OS" != Darwin ] || refuse "not on macOS, which has its own (Shift+Command+5)"
-    [ -n "${WAYLAND_DISPLAY:-}" ] || refuse "captures the desktop: run it inside it (Print)"
+    [ -n "${WAYLAND_DISPLAY:-}" ] || refuse "$(tl 'captures the desktop: run it inside it (Print)')"
     wm_capture_here || refuse "$(wm_missing capture)"
     [ "$_what" != area ] || wm_pick_here || refuse "$(wm_missing pick)"
     [ "$_wait" = 0 ] || sleep "$_wait"
@@ -759,10 +759,10 @@ layout_capture() {   # layout_capture screen|area|window [--wait N]
     case $_what in
         screen) _o=$(wm_outputs | jq -r '.[] | select(.focused) | .name' 2>/dev/null | head -1)
             if [ -n "$_o" ]; then set -- -o "$_o"; else set --; fi ;;
-        area) _g=$(wm_pick) && [ -n "$_g" ] || { echo "no area picked: nothing captured"; return 1; }
+        area) _g=$(wm_pick) && [ -n "$_g" ] || { echo "$(tl 'no area picked: nothing captured')"; return 1; }
             set -- -g "$_g" ;;
         window) _g=$(wm_tree | jq -r '[.. | objects | select(.focused? == true and .type? != "workspace" and .type? != "output")][0] | if . == null then "" else "\(.rect.x),\(.rect.y) \(.rect.width)x\(.rect.height)" end' 2>/dev/null || :)
-            [ -n "$_g" ] || refuse "no window in front to capture"
+            [ -n "$_g" ] || refuse "$(tl 'no window in front to capture')"
             set -- -g "$_g" ;;
     esac
     wm_capture "$@" "$_f" || { rm -f "$_f"; refuse "$(wm_missing capture-failed)"; }   # -c: the pointer in the picture
@@ -776,7 +776,7 @@ layout_start() {   # layout_start PENDING -- sway on this console, PENDING a lay
     [ -z "$(desktop_na)" ] || refuse "$(desktop_na)"
     # the login screen still runs this: your shell, not a dead end
     if [ "$DESKTOP" != sway ] && on_console && [ -z "${WAYLAND_DISPLAY:-}" ]; then
-        echo "The desktop is off (spark-shell on desktop brings it back). This is your shell."
+        echo "$(tl 'The desktop is off (spark-shell on desktop brings it back). This is your shell.')"
         rm -rf "$TMP"; trap - EXIT
         # shellcheck disable=SC2086   # the -u words, split on purpose
         exec env $CONFIG_UNSET "${SHELL:-/bin/sh}" -l
@@ -785,7 +785,7 @@ layout_start() {   # layout_start PENDING -- sway on this console, PENDING a lay
     [ -z "$(desktop_tools)" ] || refuse "not installed:$(desktop_tools) (spark-shell on)"
     [ -f "$(wm_config_file)" ] && [ -f "$(term_config_file)" ] || refuse "the $WM_NAME and $TERM_NAME settings are missing (spark-shell on)"
     if [ -n "${WAYLAND_DISPLAY:-}" ]; then layout_list; return 0; fi
-    on_console || refuse "needs a console login (tty1 to tty9): ssh and terminal windows cannot start sway"
+    on_console || refuse "$(tl 'needs a console login (tty1 to tty9): ssh and terminal windows cannot start sway')"
     runtime_dir
     log_dir=${XDG_STATE_HOME:-$HOME/.local/state}/spark-shell
     mkdir_private "$log_dir"

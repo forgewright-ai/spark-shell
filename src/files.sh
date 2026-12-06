@@ -105,8 +105,8 @@ files_name_ok() {   # files_name_ok NAME -> 0 for one plain name: not hidden, no
     [ "$(printf '%s' "$1" | tr -d '\000-\037\177')" = "$1" ] && [ "$(printf '%s' "$1" | wc -c | tr -d ' ')" -le 255 ]
 }
 files_new_ok() {   # files_new_ok FOLDER NAME -> FOLDER/NAME when a file may be made there, else the reason on stdout
-    _fnd=$(files_ok "$1" dir) || { echo "that is not a folder in the folders given"; return 1; }
-    files_name_ok "$2" || { echo "a name is one plain name: no slash, not hidden, 255 characters at most"; return 1; }
+    _fnd=$(files_ok "$1" dir) || { echo "$(tl 'that is not a folder in the folders given')"; return 1; }
+    files_name_ok "$2" || { echo "$(tl 'a name is one plain name: no slash, not hidden, 255 characters at most')"; return 1; }
     [ ! -e "$_fnd/$2" ] && [ ! -L "$_fnd/$2" ] || { echo "$2 already exists"; return 1; }
     printf '%s\n' "$_fnd/$2"
 }
@@ -222,7 +222,7 @@ files_order() {   # files_order FOLDER -> its order: the one kept for it, else d
 }
 files_order_words() {   # files_order_words ORDER -> how the location line says it
     case $1 in name) echo 'by name' ;; name-) echo 'by name, z to a' ;; kind) echo 'by kind' ;; kind-) echo 'by kind, z to a' ;;
-        date) echo 'newest first' ;; date-) echo 'oldest first' ;; size) echo 'largest first' ;; size-) echo 'smallest first' ;; esac
+        date) echo "$(tl 'newest first')" ;; date-) echo 'oldest first' ;; size) echo 'largest first' ;; size-) echo 'smallest first' ;; esac
 }
 files_order_set() {   # files_order_set FOLDER BY -> the folder's order kept: BY, or BY reversed where BY is its order now
     _fos=$(files_order "$1"); if [ "$_fos" = "$2" ]; then _fos="$2-"; else _fos=$2; fi

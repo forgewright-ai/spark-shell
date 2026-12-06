@@ -102,9 +102,9 @@ files_trash() {   # files_trash PATH -> one line: PATH in the trash, by gio wher
         ( files_trash_in info && printf '[Trash Info]\nPath=%s\nDeletionDate=%s\n' "$(files_urlenc "$_ftp")" "$(date +%Y-%m-%dT%H:%M:%S)" > "./$_ftn.trashinfo" ) && ( files_trash_in files && mv -- "$1" "./$_ftn" ) \
             || { ( files_trash_in info && rm -f -- "./$_ftn.trashinfo" ) 2>/dev/null || :; echo "could not trash ${1##*/}"; return 1; }
     fi
-    [ ! -e "$1" ] && [ ! -L "$1" ] || { echo "could not confirm the trash operation"; return 1; }
+    [ ! -e "$1" ] && [ ! -L "$1" ] || { echo "$(tl 'could not confirm the trash operation')"; return 1; }
     _ftn=$(files_trashed "$1" "${_ftn:-}")
-    [ -n "$_ftn" ] || { echo 'the file was moved, but its trash entry could not be confirmed'; return 1; }
+    [ -n "$_ftn" ] || { echo "$(tl 'the file was moved, but its trash entry could not be confirmed')"; return 1; }
     printf '%s\n' "$_ftn" > "$TMP/trash.item" || return 1
     echo "${1##*/} is in the trash"
 }
@@ -142,9 +142,9 @@ files_purge() {   # files_purge PATH [ITEM] -> one line: ITEM, else the newest f
 files_empty() {   # -> one line: your home's trash emptied; a drive's own stays
     _ftd=${XDG_DATA_HOME:-$HOME/.local/share}/Trash
     _fen=$(find "$_ftd/files" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l | tr -d ' ')
-    [ "${_fen:-0}" -gt 0 ] || { echo "the trash is empty already"; return 0; }
-    ( files_trash_safe "$_ftd" && files_trash_in files && find . -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + ) 2>/dev/null || { echo "could not empty the trash"; return 1; }
-    [ ! -e "$_ftd/info" ] && [ ! -L "$_ftd/info" ] || ( files_trash_in info && find . -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + ) 2>/dev/null || { echo "could not empty the trash"; return 1; }
+    [ "${_fen:-0}" -gt 0 ] || { echo "$(tl 'the trash is empty already')"; return 0; }
+    ( files_trash_safe "$_ftd" && files_trash_in files && find . -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + ) 2>/dev/null || { echo "$(tl 'could not empty the trash')"; return 1; }
+    [ ! -e "$_ftd/info" ] && [ ! -L "$_ftd/info" ] || ( files_trash_in info && find . -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + ) 2>/dev/null || { echo "$(tl 'could not empty the trash')"; return 1; }
     rm -f -- "$_ftd/directorysizes"
     echo "the trash is empty: $(files_num "$_fen") deleted for good"
 }

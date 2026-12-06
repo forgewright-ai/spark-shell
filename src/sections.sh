@@ -9,7 +9,7 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
         firewall) echo "$(panel_col firewall)$(tl 'traffic rules and guarded recovery')" ;;
         printers) if _ps=$(printer_status); then echo "$(panel_col printers)$(tln "$(printf '%s' "$_ps" | jq '.queues | length')" '%s native print queue' '%s native print queues')"
             else echo "$(panel_col printers)$(tl 'native print service unavailable')"; fi ;;
-        lan) _l=$(bar_lan); case $_l in up*) echo "$(panel_col lan)up $PANEL_SEP ${_l#up }" ;; down) echo "$(panel_col lan)$PANEL_WARN $(tl 'down: no carrier on the wire')" ;; *) echo "$(panel_col lan)$(tl 'no wire')" ;; esac ;;
+        lan) _l=$(bar_lan); case $_l in up*) echo "$(panel_col lan)$(tl 'up') $PANEL_SEP ${_l#up }" ;; down) echo "$(panel_col lan)$PANEL_WARN $(tl 'down: no carrier on the wire')" ;; *) echo "$(panel_col lan)$(tl 'no wire')" ;; esac ;;
         wifi) _t=$(wifi_tool); _c=$(wifi_connected); _w=$(bar_wifi)
             if [ -z "$_t" ]; then echo "$(panel_col wifi)$(tl 'no service answers')"
             elif [ -z "$_c" ]; then echo "$(panel_col wifi)$(tl 'not connected')"
@@ -150,12 +150,12 @@ panel_rows_printers() {   # the queues, each with its default, pause and resume 
 }
 panel_rows_lan() {   # the first wired interface: its settings row, then the address, speed, gateway and name server
     for i in $(bar_wired); do
-        printf -- '-\tsettings for %s\tnetwork-settings %s\n' "$i" "$i"
-        [ "$(cat "$BAR_SYS/class/net/$i/carrier" 2>/dev/null)" = 1 ] || { printf -- '-\twire %s: no carrier\tshow\t||||carrier\n' "$i"; continue; }
-        printf -- '-\taddress %s\tshow\t||||address\n' "$(bar_addr "$i")"
-        _sp=$(cat "$BAR_SYS/class/net/$i/speed" 2>/dev/null); [ -z "$_sp" ] || [ "$_sp" -le 0 ] 2>/dev/null || printf -- '-\tspeed %s Mb/s\tshow\t||||speed\n' "$_sp"
-        _gw=$(ip -4 route show default dev "$i" 2>/dev/null | awk '{print $3; exit}'); [ -z "$_gw" ] || printf -- '-\tgateway %s\tshow\t||||gateway\n' "$_gw"
-        _ns=$(awk '$1 == "nameserver" {print $2; exit}' /etc/resolv.conf 2>/dev/null); [ -z "$_ns" ] || printf -- '-\tname server %s\tshow\t||||name-server\n' "$_ns"
+        printf -- '-\t%s\tnetwork-settings %s\n' "$(tl 'settings for %s' "$i")" "$i"
+        [ "$(cat "$BAR_SYS/class/net/$i/carrier" 2>/dev/null)" = 1 ] || { printf -- '-\t%s\tshow\t||||carrier\n' "$(tl 'wire %s: no carrier' "$i")"; continue; }
+        printf -- '-\t%s\tshow\t||||address\n' "$(tl 'address %s' "$(bar_addr "$i")")"
+        _sp=$(cat "$BAR_SYS/class/net/$i/speed" 2>/dev/null); [ -z "$_sp" ] || [ "$_sp" -le 0 ] 2>/dev/null || printf -- '-\t%s\tshow\t||||speed\n' "$(tl 'speed %s Mb/s' "$_sp")"
+        _gw=$(ip -4 route show default dev "$i" 2>/dev/null | awk '{print $3; exit}'); [ -z "$_gw" ] || printf -- '-\t%s\tshow\t||||gateway\n' "$(tl 'gateway %s' "$_gw")"
+        _ns=$(awk '$1 == "nameserver" {print $2; exit}' /etc/resolv.conf 2>/dev/null); [ -z "$_ns" ] || printf -- '-\t%s\tshow\t||||name-server\n' "$(tl 'name server %s' "$_ns")"
         break
     done
 }
@@ -365,7 +365,7 @@ panel_rows_notifications() {   # do not disturb, the ones on the screen, then th
         _n=$((_n + 1)); if [ "${2:-}" != full ] && [ "$_n" -gt 5 ]; then continue; fi
         printf -- '-\t%s\tshow\tearlier|%s||%s\n' "$(printf '%s' "${_ns:-$_na}" | cut_chars 44)" "$(printf '%s' "$_na" | cut_chars 14)" "$_ni"
     done < "$TMP/notify.rows"
-    [ "${2:-}" = full ] || [ "$_n" -le 5 ] || printf -- '-\t%s more\tmore\tearlier||\n' $((_n - 5))
+    [ "${2:-}" = full ] || [ "$_n" -le 5 ] || printf -- '-\t%s\tmore\tearlier||\n' "$(tl '%s more' $((_n - 5)))"
 }
 panel_rows_storage() {   # each row keeps the native volume and parent drive identities
     udisks_here || printf -- '-\tudisksctl is not installed (spark-shell on desktop)\tshow\t||||no-udisks\n'
@@ -471,6 +471,6 @@ panel_rows_apps() {   # a terminal window (as Super+Return), the apps a layout m
     read_once apps.grouped panel_apps_grouped | { _n=0; while IFS="$TAB" read -r _ao o a; do
             _n=$((_n + 1)); if [ "${2:-}" != full ] && [ "$_n" -gt 3 ]; then continue; fi
             printf '%s\t%s\topen %s\t%s\n' "$PANEL_GO" "$a" "$a" "$o"
-        done; [ "${2:-}" = full ] || [ "$_n" -le 3 ] || printf -- '-\t%s more\tmore\n' $((_n - 3)); }
+        done; [ "${2:-}" = full ] || [ "$_n" -le 3 ] || printf -- '-\t%s\tmore\n' "$(tl '%s more' $((_n - 3)))"; }
     printf '%s\tchoose the allowed apps\tpick\n' "$PANEL_GO"
 }

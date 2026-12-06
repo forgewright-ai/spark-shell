@@ -110,9 +110,9 @@ cmd_sbom() {   # sbom [apps|tools|parts|NAME] [--json]
     config_load
     json=0; pick=''
     for a in "$@"; do case $a in --json) json=1 ;; -*) ;; *) pick=$a ;; esac; done
-    command -v jq >/dev/null 2>&1 || { echo "spark-shell sbom: jq is not installed (spark-shell on)"; return 1; }
+    command -v jq >/dev/null 2>&1 || { echo "$(tl 'spark-shell sbom: jq is not installed (spark-shell on)')"; return 1; }
     sbom_collect
-    [ -s "$TMP/sbom" ] || { echo "spark-shell sbom: no package manager here that this repo knows (pacman, apt, xbps, brew)"; return 1; }
+    [ -s "$TMP/sbom" ] || { echo "$(tl 'spark-shell sbom: no package manager here that this repo knows (pacman, apt, xbps, brew)')"; return 1; }
     if [ "$json" = 1 ]; then
         mkdir_private "$(dirname "$SBOM_JSON")"
         sbom_json > "$SBOM_JSON"

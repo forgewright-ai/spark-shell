@@ -118,7 +118,7 @@ panel_group_begin() { : > "$TMP/group"; }   # one group, one undo
 panel_group_end() {   # the group's inverses become the undo; none: the old undo stays
     [ -s "$TMP/group" ] || return 0
     panel_dir; locked "$PANEL_CACHE/undo.lock" undo 5 write_whole "$PANEL_CACHE/undo" awk '{ l[NR] = $0 } END { for (i = NR; i >= 1; i--) print l[i] }' "$TMP/group" || {
-        echo 'the action completed, but its undo journal could not be saved' >&2; return 1;
+        echo "$(tl 'the action completed, but its undo journal could not be saved')" >&2; return 1;
     }
 }
 panel_recent_add() {   # panel_recent_add SECTION "ACTION ARG" -- the newest first, once, five kept

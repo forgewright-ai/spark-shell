@@ -339,23 +339,23 @@ cmd_font() {   # font [FACE SIZE|list|none]
 font_show() {
     if [ "$OS" = Darwin ]; then
         echo "font  $(term_font): Terminal.app's profile$([ -n "$CONSOLE_FONT" ] || printf ' (the default)')"
-    elif is_wsl; then echo "font  WSL has no console: the font is Windows Terminal's"
-    elif [ -z "$(console_shape)" ]; then echo "font  there is no console-setup, vconsole.conf or rc.conf here"
-    elif [ -z "$CONSOLE_FONT" ]; then echo "font  unset: the console keeps its font (spark-shell font list shows the faces)"
+    elif is_wsl; then echo "$(tl "font  WSL has no console: the font is Windows Terminal's")"
+    elif [ -z "$(console_shape)" ]; then echo "$(tl 'font  there is no console-setup, vconsole.conf or rc.conf here')"
+    elif [ -z "$CONSOLE_FONT" ]; then echo "$(tl 'font  unset: the console keeps its font (spark-shell font list shows the faces)')"
     else echo "font  $CONSOLE_FONT ($(font_file "$(console_shape)"))"; fi
 }
 font_list() {
     if [ "$OS" = Darwin ]; then
-        echo "The monospace faces here, by PostScript name (the size is points, 13):"
+        echo "$(tl 'The monospace faces here, by PostScript name (the size is points, 13):')"
         for f in $MAC_FACES; do mac_face_here "$f" && printf '  %s\n' "$f"; done
-        echo "Font Book shows any other font's PostScript name."
+        echo "$(tl "Font Book shows any other font's PostScript name.")"
         return 0
     fi
-    is_wsl && { echo "WSL has no console: the font is Windows Terminal's."; return 0; }
+    is_wsl && { echo "$(tl "WSL has no console: the font is Windows Terminal's.")"; return 0; }
     shape=$(console_shape)
-    [ -n "$shape" ] || { echo "There is no console-setup, vconsole.conf or rc.conf here."; return 0; }
+    [ -n "$shape" ] || { echo "$(tl 'There is no console-setup, vconsole.conf or rc.conf here.')"; return 0; }
     console_fonts > "$TMP/fonts"
-    if [ ! -s "$TMP/fonts" ]; then echo "No console fonts under /usr/share/kbd/consolefonts or /usr/share/consolefonts."; return 0; fi
+    if [ ! -s "$TMP/fonts" ]; then echo "$(tl 'No console fonts under /usr/share/kbd/consolefonts or /usr/share/consolefonts.')"; return 0; fi
     echo "The console fonts in $(consolefonts_dir), as spark-shell font takes them:"
     awk '{ s[$1] = s[$1] " " $2 } END { for (f in s) printf "  %-24s%s\n", f, s[f] }' "$TMP/fonts" | sort
     echo "spark-shell font FACE SIZE puts one in $(font_file "$shape")."

@@ -145,7 +145,7 @@ sparkbar_keys() {   # Super+equal: the keyboard on the bar
     _sbp=$(sparkbar_pid) || refuse_in bar "the bar takes no keys here: spark-bar is not running (spark-shell on desktop)"
     ! wm_covered || refuse_in bar "a full-screen window covers the bar: it takes no keys there"
     kill -USR1 "$_sbp" 2>/dev/null || :
-    echo "the bar has the keys: the arrows move, Enter acts, Esc leaves"
+    echo "$(tl 'the bar has the keys: the arrows move, Enter acts, Esc leaves')"
 }
 # the tray: a bar of sway's own hosts the apps' icons alone, over the strip spark-bar leaves clear at its right end, on
 # the first screen. It is made where the bar stands, at login, after a reload, which drops it, and by the verbs; a change

@@ -28,14 +28,14 @@ storage_here_now() {
 storage_find() { TARGET=$2 awk -F '\037' -v k="$1" '$1 == k && $8 == ENVIRON["TARGET"] { print }' "$TMP/storage.l"; }   # only an exact native selection, never a label
 storage_act() {   # storage_act mount|unmount|open|eject ID -> verified native result; connect|disconnect|forget|login|restore ADDRESS and open ADDRESS: a network drive
     case $1:$2 in connect:*|disconnect:*|forget:*|login:*|restore:*|open:smb://*|open:nfs://*) netdrive_act "$@"; return ;; esac
-    udisks_here || { echo "udisksctl is not installed (spark-shell on desktop)"; return 1; }
+    udisks_here || { echo "$(tl 'udisksctl is not installed (spark-shell on desktop)')"; return 1; }
     _sr=0
     python3 "$REPO/lib/storage.py" "$1" "$2" > "$TMP/storage.result" || _sr=$?
     jq -r '.status // "unconfirmed"' "$TMP/storage.result" > "$TMP/action.status"
     if [ "$_sr" != 0 ]; then jq -r '.receipt // "the storage operation could not be confirmed"' "$TMP/storage.result"; return 1; fi
     if [ "$1" = open ]; then
         _sm=$(jq -r '.mount // empty' "$TMP/storage.result")
-        [ -n "$_sm" ] || { echo 'the mount point could not be confirmed'; return 1; }
+        [ -n "$_sm" ] || { echo "$(tl 'the mount point could not be confirmed')"; return 1; }
         storage_open "$_sm" 'the selected volume'
     else jq -r .receipt "$TMP/storage.result"; fi
 }

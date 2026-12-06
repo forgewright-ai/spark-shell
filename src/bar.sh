@@ -716,7 +716,7 @@ bar_status() {   # bar_status [--once]
     _bar_pipe=''; [ ! -p /dev/stdin ] || _bar_pipe=1   # the clicks come on a pipe from the bar: its end is the bar's
     theme_load; al_mend_file
     if [ "${1:-}" = --once ]; then bar_line | sed 's/,$//'; return 0; fi
-    command -v jq >/dev/null 2>&1 || echo "spark-shell bar status: jq is not installed, so the bar takes no clicks (spark-shell on)" >&2
+    command -v jq >/dev/null 2>&1 || echo "$(tl 'spark-shell bar status: jq is not installed, so the bar takes no clicks (spark-shell on)')" >&2
     # This process takes the signals and, from its first trap on, expands no command substitution: the lines are a
     # child's work, and the child holds no trap. bash 5.2 runs a pending trap inside the parse of a command substitution,
     # the trap's text fails to parse there and the shell ends (5.3 does not): a loop that took its redraw as a trap
@@ -847,7 +847,7 @@ bar_names() {   # -> the block names present, without the ones hidden on spark's
 bar_tmux() {   # bar_tmux [on|off] WHICH
     if ! command -v tmux >/dev/null 2>&1; then [ "$2" = both ] || refuse_in bar "no tmux here (spark-shell on installs it)"; return 0; fi
     if ! tmux list-sessions >/dev/null 2>&1; then
-        if [ "$2" = both ]; then echo "status line: tmux is not running (it shows inside tmux)"; else refuse_in bar "tmux is not running -- start tmux first"; fi; return 0
+        if [ "$2" = both ]; then echo "$(tl 'status line: tmux is not running (it shows inside tmux)')"; else refuse_in bar "tmux is not running -- start tmux first"; fi; return 0
     fi
     case $1 in
         on) tmux set -g status on; echo "status line: shown in tmux (spark-shell bar off --terminal hides it)" ;;
@@ -906,7 +906,7 @@ bar_text_step() {   # bar_text_step auto|N|bigger|smaller -> the receipt, or exi
         bigger) _btn=$((_bts + 1)) ;;
         smaller) _btn=$((_bts - 1)) ;;
         [6-9]|[1-3][0-9]|40) _btn=$1 ;;
-        *) echo "bar text takes auto, a size from 6 to 40, bigger or smaller"; return 1 ;;
+        *) echo "$(tl 'bar text takes auto, a size from 6 to 40, bigger or smaller')"; return 1 ;;
     esac
     [ "$_btn" = auto ] || { [ "$_btn" -ge 6 ] && [ "$_btn" -le 40 ]; } || { echo "bar text $_bts stays (6 to 40)"; return 1; }
     BAR_TEXT=$_btn; export BAR_TEXT
@@ -928,7 +928,7 @@ bar_workspaces() {   # bar_workspaces [COUNT]
     bar_workspaces_step "$1" || exit 1
 }
 bar_workspaces_step() {   # bar_workspaces_step COUNT -> the receipt, or 1
-    case $1 in [1-9]|10) ;; *) echo "bar workspaces takes a count from 1 to 10"; return 1 ;; esac
+    case $1 in [1-9]|10) ;; *) echo "$(tl 'bar workspaces takes a count from 1 to 10')"; return 1 ;; esac
     config_set BAR_WORKSPACES "$1" >/dev/null; BAR_WORKSPACES=$1; export BAR_WORKSPACES
     sparkbar_again   # spark's bar reads the count at its start
     echo "bar workspaces $1"
@@ -936,7 +936,7 @@ bar_workspaces_step() {   # bar_workspaces_step COUNT -> the receipt, or 1
 bar_tray() {   # bar_tray [on|off]
     bar_desktop_here
     case ${1:-} in
-        '') if [ "$BAR_TRAY" = yes ]; then echo "tray: the apps' icons show at the bar's end (spark-shell bar tray off hides them)"; else echo "tray: off, the bar wears its own glyphs alone (spark-shell bar tray on shows the apps' icons)"; fi ;;
+        '') if [ "$BAR_TRAY" = yes ]; then echo "$(tl "tray: the apps' icons show at the bar's end (spark-shell bar tray off hides them)")"; else echo "tray: off, the bar wears its own glyphs alone (spark-shell bar tray on shows the apps' icons)"; fi ;;
         on|off) bar_tray_step "$1" ;;
         --place) sparkbar_tray_place || : ;;   # sway's, at login and at each reload
         *) refuse_in bar "tray takes on or off" ;;

@@ -906,12 +906,12 @@ tool_args_bad() {   # tool_args_bad ARGUMENTS -> why they do not fit the tool (t
     esac
     case $_ts:$_ta in files:rename|files:move|files:trash|notes:trash)
         printf '%s' "$1" | jq -e 'if has("expected") then (.expected | type == "string" and test("^[0-9a-f]{64}$")) else true end' >/dev/null 2>&1 \
-            || { echo 'expected is a file version from an undo receipt'; return; }
+            || { echo "$(tl 'expected is a file version from an undo receipt')"; return; }
         set -- "$(printf '%s' "$1" | jq -c 'del(.expected)')" ;;
     esac
     if [ "$_ts:$_ta" = notes:restore ]; then
         printf '%s' "$1" | jq -e 'if has("item") then (.item | type == "string" and length > 0 and length <= 255 and (test("[/\u0000-\u001f\u007f]") | not)) else true end' >/dev/null 2>&1 \
-            || { echo 'item is the trash entry from an undo receipt'; return; }
+            || { echo "$(tl 'item is the trash entry from an undo receipt')"; return; }
         set -- "$(printf '%s' "$1" | jq -c 'del(.item)')"
     fi
     case $_ts:$_ta in

@@ -1,0 +1,26 @@
+# po2json.awk -- a gettext .po file as one JSON object, message -> translation (plural entries left out): jq programs read it as $T
+# The same .po subset as po2sh.awk. A message with no translation is left out.
+function unq(s,   o, i, c, d) {
+    s = substr(s, 2, length(s) - 2); o = ""
+    for (i = 1; i <= length(s); i++) {
+        c = substr(s, i, 1)
+        if (c == "\\") { i++; d = substr(s, i, 1); o = o (d == "n" ? "\n" : d == "t" ? "\t" : d) } else o = o c
+    }
+    return o
+}
+function js(s) {
+    gsub(/\\/, "\\\\", s); gsub(/"/, "\\\"", s); gsub(/\n/, "\\n", s); gsub(/\t/, "\\t", s)
+    return "\"" s "\""
+}
+function flush() {
+    if (started && id != "" && !hasplural && str != "") { out = out (n++ ? "," : "") js(id) ":" js(str) }
+    id = ""; str = ""; hasplural = 0; started = 0
+}
+/^#/ { next }
+/^[ \t]*$/ { flush(); next }
+/^msgid_plural / { cur = "plural"; hasplural = 1; next }
+/^msgid / { flush(); started = 1; cur = "id"; id = unq(substr($0, 7)); next }
+/^msgstr\[/ { cur = "plural"; next }
+/^msgstr / { cur = "str"; str = unq(substr($0, 8)); next }
+/^"/ { v = unq($0); if (cur == "id") id = id v; else if (cur == "str") str = str v; next }
+END { flush(); print "{" out "}" }

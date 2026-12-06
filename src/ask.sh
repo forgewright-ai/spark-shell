@@ -217,7 +217,7 @@ want_steps() {   # want_steps WORDS -> $TMP/plan from spark steps; exit 1 when s
         [ ! -s "$TMP/want.refused" ] || return 0
         _ans=$(jq -r '.answer // "" | gsub("[\\n\\r]+"; " ")' "$TMP/want.json")
         if [ -n "$_ans" ]; then want_put say "$_ans"
-        elif want_is_question "$1"; then want_put say "nothing here answers that"
+        elif want_is_question "$1"; then want_put say "$(tl 'nothing here answers that')"
         else want_put no "$PANEL_CROSS no step on the panel does that"; fi
         return 0
     fi
@@ -343,18 +343,18 @@ want_target_question() {   # want_target_question SECTION ACTION ARG -> a choice
 want_gate() {   # SECTION ACTION DISPLAY_ARG TOOL COMPLETE_JSON WORDS -- read-only domain preflight
     case $1 in
         vpn|firewall)
-            [ -n "${4:-}" ] && [ -n "${5:-}" ] || { echo 'this operation requires a complete native tool proposal'; return 1; }
+            [ -n "${4:-}" ] && [ -n "${5:-}" ] || { echo "$(tl 'this operation requires a complete native tool proposal')"; return 1; }
             if [ "$1" = vpn ]; then
                 jq -cn --arg name "$4" --argjson arguments "$5" '{action:"check",target:null,value:{name:$name,arguments:$arguments}}' |
                     vpn_request > "$TMP/want.preflight" || :
             else
-                want_firewall_requested "${6:-}" || { echo 'open firewall status before proposing a firewall change'; return 1; }
+                want_firewall_requested "${6:-}" || { echo "$(tl 'open firewall status before proposing a firewall change')"; return 1; }
                 printf '%s' "$5" | python3 -B -I "$REPO/lib/firewall_service.py" check "$4" > "$TMP/want.preflight" || :
             fi
             if jq -e 'type=="object" and .valid==true' "$TMP/want.preflight" >/dev/null 2>&1; then printf '%s\n' "$3"
             else
                 jq -er 'select(type=="object") | .receipt | select(type=="string" and length>0)' "$TMP/want.preflight" 2>/dev/null ||
-                    echo 'native proposal could not be validated; refresh its state'
+                    echo "$(tl 'native proposal could not be validated; refresh its state')"
                 return 1
             fi ;;
         *) panel_gate "$1" "$2" "$3" ;;
@@ -473,7 +473,7 @@ want_call() (   # want_call SECTION TOOL ARGUMENTS [LABEL] -- the terminal uses 
         *a*) jq -cn --arg n "$2" --argjson a "$3" --arg l "${4:-}" '{name:$n,arguments:$a} + (if $l == "" then {} else {label:$l} end)' | python3 -B -I "$REPO/lib/authorization.py" call "$sec" "${WANT_CALL_OWNER:-}" > "$TMP/want.result" || : ;;
         *) provide_call 0 "$(jq -cn --arg n "$2" --argjson a "$3" '{name:$n,arguments:$a}')" || : ;;
     esac
-    [ -s "$TMP/want.result" ] || { echo 'the action may have happened, but no result was returned'; exit 1; }
+    [ -s "$TMP/want.result" ] || { echo "$(tl 'the action may have happened, but no result was returned')"; exit 1; }
     jq -r '.structuredContent.receipt // (.content[]? | select(.type == "text") | .text)' "$TMP/want.result"
     jq -e '.isError == false' "$TMP/want.result" >/dev/null || exit 1
     if [ "${WANT_JOURNAL:-}" != off ]; then

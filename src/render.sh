@@ -37,7 +37,7 @@ esc() { case $1 in *[\\\&\|]*) printf '%s' "$1" | sed -e 's/[\\&|]/\\&/g' ;; *) 
 bar_mode() { if [ "$DESKTOP_BAR" = yes ]; then echo dock; else echo invisible; fi; }   # sway bar mode: shown, or there but never drawn
 bar_tray_output() { if [ "$BAR_TRAY" = yes ]; then echo '*'; else echo none; fi; }   # sway's tray_output: every screen's bar, or none
 bar_place() { if [ "$DESKTOP_BAR" != yes ]; then echo hidden; else echo "$BAR_POSITION"; fi; }   # -> top, bottom or hidden: the one place the bar's section and its verb say
-bar_place_words() { case $1 in top) echo 'at the top of the screen' ;; bottom) echo 'at the bottom of the screen' ;; *) echo hidden ;; esac; }
+bar_place_words() { case $1 in top) echo "$(tl 'at the top of the screen')" ;; bottom) echo 'at the bottom of the screen' ;; *) echo hidden ;; esac; }
 bar_font() {   # bar_font [SPEC] -- foot's FONT ("Face:size=N", or :pixelsize=N) in pango's words: "Face N", "Face Npx"; no size, 12
     _bf=${1:-$FONT}; face=${_bf%%:*}; opts=""; case $_bf in *:*) opts=${_bf#*:} ;; esac
     size=$(printf '%s' "$opts" | tr ':' '\n' | sed -n 's/^size=\([0-9.]*\)$/\1/p' | head -1)
@@ -145,9 +145,9 @@ rc_tree() { if [ "$OS" = Darwin ]; then echo "$REPO/template/macos"; else echo "
 # back whatever the config says
 DESKTOP_RENDERED="$TERM_CONFIG_REL $TERM_DIALOG_REL $WM_CONFIG_REL .local/share/applications/spark-shell-tmux.desktop .config/fontconfig/conf.d/50-spark-shell.conf .local/share/dbus-1/services/org.freedesktop.Notifications.service .config/xdg-desktop-portal/sway-portals.conf"   # fontconfig: the wifi bars' family, unhinted; the service file: the bus starts the notifications' server
 desktop_na() {   # -> why this machine has no desktop of spark-shell's, or nothing: macOS draws its own, WSL has no seat and Windows draws it
-    if [ "$OS" = Darwin ]; then echo "not on macOS, which has its own desktop"; elif is_wsl; then echo "not on WSL, where Windows draws the desktop"; fi
+    if [ "$OS" = Darwin ]; then echo "$(tl 'not on macOS, which has its own desktop')"; elif is_wsl; then echo "not on WSL, where Windows draws the desktop"; fi
 }
-login_na() { if [ "$OS" = Darwin ]; then echo "not on macOS, which has its own login screen"; elif is_wsl; then echo "not on WSL, which has no tty1 for a login screen"; fi; }   # -> why no login screen here, or nothing
+login_na() { if [ "$OS" = Darwin ]; then echo "$(tl 'not on macOS, which has its own login screen')"; elif is_wsl; then echo "not on WSL, which has no tty1 for a login screen"; fi; }   # -> why no login screen here, or nothing
 desktop_wanted() { [ -z "$(desktop_na)" ] && [ "$DESKTOP" = sway ]; }
 desktop_tools() {   # -> the missing ones, if any (PATH or ~/.local/bin)
     _miss=''

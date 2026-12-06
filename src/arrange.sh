@@ -229,7 +229,7 @@ arrange_levels_said() {   # -> what the bar shows of the pinned levels, in words
     if [ -n "$_alg" ] && [ -n "$_aln" ]; then echo "the bar shows a gauge and a number for $(arrange_list "$_alg"), and a number for $(arrange_list "$_aln")"
     elif [ -n "$_alg" ]; then echo "the bar shows a gauge and a number for $(arrange_list "$_alg")"
     elif [ -n "$_aln" ]; then echo "the bar shows a number for $(arrange_list "$_aln")"
-    else echo 'the bar shows no gauge now'; fi
+    else echo "$(tl 'the bar shows no gauge now')"; fi
 }
 # the modules, a line each, in the bar's order, a group's together: its name, its value and what it shows
 arrange_listing() {
@@ -339,7 +339,7 @@ arrange_move() {   # arrange_move NAME first|last|left|right | NAME before|after
         _order="$BAR_STATUS $BAR_FRAME"; arrange_norm
         [ "$_now" != "$_kept" ] || refuse_in bar "the bar's order is the shipped one already"
         arrange_write
-        echo "the bar's order is the shipped one again"; return 0
+        echo "$(tl "the bar's order is the shipped one again")"; return 0
     fi
     _amn=${1:-}; _amw=${2:-}; _amo=${3:-}
     _amsay="spark-shell bar move NAME first, last, left, right, before NAME or after NAME; a NAME is a module (${BAR_STATUS}) or a group ($BAR_GROUPS)"
@@ -403,7 +403,7 @@ arrange_module() {   # arrange_module "NAME to=VALUE" -> the receipt
     case $_mov in
         hidden|shown) ;;
         pinned|gauge) [ -n "$_mol" ] || { echo "$_mop has no level to pin: a pin is for $BAR_LEVELS"; return 1; } ;;
-        *) echo 'a module is hidden, shown, pinned or gauge'; return 1 ;;
+        *) echo "$(tl 'a module is hidden, shown, pinned or gauge')"; return 1 ;;
     esac
     arrange_read
     arrange_without "$_hidden" "$_mon"; _hidden=$_without
@@ -439,7 +439,7 @@ arrange_restore() {   # arrange_restore ORDER/HIDDEN/PINNED/GAUGED -> the receip
     arrange_words "$_rep"; _pinned=$_words
     arrange_words "$_reg"; _gauged=$_words
     _arrange_back=1; arrange_write; _arrange_back=''
-    echo 'the bar is as it was'
+    echo "$(tl 'the bar is as it was')"
 }
 # the modules this machine has, for home's rows, in the bar's order and the time's two after: its name, its row's
 # words (lowercase, as every label, a name in its own case), its group's words, its value, 1 where it has a level, 1

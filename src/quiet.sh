@@ -107,11 +107,11 @@ boot_shape() {   # -> grub | void | uki, or a refusal word: mac | wsl | arch | g
 }
 boot_refusal() {   # boot_refusal SHAPE -> the one sentence, or nothing when spark-shell may quiet it
     case $1 in
-        mac) echo "macOS has no boot menu or kernel line to quiet." ;;
-        wsl) echo "WSL has no boot of its own: Windows boots it." ;;
-        arch) echo "This Arch has no unified kernel image, so its kernel line is the boot loader's and stays as it is." ;;
-        grub2) echo "This Linux boots through grub2-mkconfig, whose boot entries spark-shell does not edit, so the boot stays as it is (Fedora and openSUSE boot quiet already)." ;;
-        nogrub) echo "There is no GRUB with update-grub here, so the boot loader stays as it is." ;;
+        mac) echo "$(tl 'macOS has no boot menu or kernel line to quiet.')" ;;
+        wsl) echo "$(tl 'WSL has no boot of its own: Windows boots it.')" ;;
+        arch) echo "$(tl "This Arch has no unified kernel image, so its kernel line is the boot loader's and stays as it is.")" ;;
+        grub2) echo "$(tl 'This Linux boots through grub2-mkconfig, whose boot entries spark-shell does not edit, so the boot stays as it is (Fedora and openSUSE boot quiet already).')" ;;
+        nogrub) echo "$(tl 'There is no GRUB with update-grub here, so the boot loader stays as it is.')" ;;
     esac
 }
 pending_has() { grep -qx "$1" "$REBUILD" 2>/dev/null; }
@@ -279,21 +279,21 @@ cmd_quiet() {   # quiet [login|boot [on|off]]
 quiet_show() {   # quiet_show login|boot -- one row
     if [ "$OS" = Darwin ]; then printf '%-6s na: macOS has no login notice or boot menu to quiet\n' "$1"; return 0; fi
     if [ "$1" = login ]; then
-        if [ "$QUIET_LOGIN" = yes ]; then echo "login  on: a bare login prompt, no notice, no kernel line"
-        else echo "login  off: the distro's notice and the kernel line (spark-shell quiet login on)"; fi
+        if [ "$QUIET_LOGIN" = yes ]; then echo "$(tl 'login  on: a bare login prompt, no notice, no kernel line')"
+        else echo "$(tl "login  off: the distro's notice and the kernel line (spark-shell quiet login on)")"; fi
         return 0
     fi
     why=$(boot_refusal "$(boot_shape)")
     if [ -n "$why" ]; then echo "boot   na: $why"
-    elif [ "$QUIET_BOOT" = yes ]; then echo "boot   on: no boot menu, no kernel messages"
-    else echo "boot   off: the boot menu and the kernel's messages (spark-shell quiet boot on)"; fi
+    elif [ "$QUIET_BOOT" = yes ]; then echo "$(tl 'boot   on: no boot menu, no kernel messages')"
+    else echo "$(tl "boot   off: the boot menu and the kernel's messages (spark-shell quiet boot on)")"; fi
 }
 check_quiet() {
     if [ "$OS" = Darwin ]; then chk quiet ok "na (macOS)"; return; fi
     st=ok; say=''
     if [ "$QUIET_LOGIN" = yes ]; then
         if login_quiet; then say="login quiet"; else say="login loud"; st=fail; fi
-    elif login_traces; then say="login still quiet (QUIET_LOGIN=no)"; st=fail
+    elif login_traces; then say=$(tl 'login still quiet (QUIET_LOGIN=no)'); st=fail
     else say="login loud"; fi
     shape=$(boot_shape); kind=$(boot_kind "$shape")
     if [ "$QUIET_BOOT" = yes ]; then
@@ -312,7 +312,7 @@ check_quiet() {
         esac
     elif [ -e "$ROOT/$GRUB_DROPIN" ] || [ -e "$ROOT/$CMDLINE_DROPIN" ] || pending_has grub || pending_has uki \
          || [ -n "$(marked "$ROOT/etc/default/grub" "$QUIET_MARK")$(marked "$ROOT/etc/rc.conf" "$QUIET_MARK")" ]; then
-        say="$say, boot still quiet (QUIET_BOOT=no)"; st=fail
+        say="$say, $(tl 'boot still quiet (QUIET_BOOT=no)')"; st=fail
     else say="$say, boot loud"; fi
     case $st in
         ok) chk quiet ok "$say" ;;

@@ -360,7 +360,7 @@ files_video_here() { wm_session && wm_here && wm_version >/dev/null; }   # files
 files_play_video() {   # files_play_video PATH AT X Y W H -- X Y W H in terminal pixels, or in sway's units
     _fvt=$(wm_tree) || { echo "$WM_NAME does not answer"; return 1; }
     _fvd=$(printf '%s' "$_fvt" | jq -r 'first(.. | objects | select(.app_id? == "spark-dialog" and .focused? == true) | "\(.rect.x + .window_rect.x) \(.rect.y + .window_rect.y) \(.fullscreen_mode // 0)") // empty')
-    [ -n "$_fvd" ] || { echo "the dialog's window is not found"; return 1; }
+    [ -n "$_fvd" ] || { echo "$(tl "the dialog's window is not found")"; return 1; }
     _fvo=$(printf '%s' "$_fvt" | jq -r 'first(.nodes[] | select(.type == "output") | select(any(.. | objects; .app_id? == "spark-dialog" and .focused? == true)) | .name) // empty')
     _fvs=$(wm_outputs | jq -r --arg o "$_fvo" 'first(.[] | select(.name == $o) | .scale) // 1')
     case ${SPARK_DIALOG_OWN_WINDOW:-} in 1) _fvs=1 ;; esac   # a window the dialog draws itself says its box in sway's units
@@ -372,14 +372,14 @@ files_play_video() {   # files_play_video PATH AT X Y W H -- X Y W H in terminal
         case $_fvd in *' 0') ;; *)
             _fvsw=$(printf '%s' "$_fvt" | jq -r 'first(.. | objects | select(.app_id? == "spark-dialog" and .focused? == true) | "\(.id) \(.geometry.width // 0) \(.geometry.height // 0) \(.border // "none") \(.current_border_width // 0)") // empty')
             _fvr=$(wm_outputs | jq -r --arg o "$_fvo" 'first(.[] | select(.name == $o) | "\(.rect.width) \(.rect.height) \(.rect.x) \(.rect.y)") // empty')
-            [ -n "$_fvsw" ] && [ -n "$_fvr" ] || { echo "the dialog's window is not found"; return 1; }
+            [ -n "$_fvsw" ] && [ -n "$_fvr" ] || { echo "$(tl "the dialog's window is not found")"; return 1; }
             # the height of a band, for the way back: full screen wears none, so any window that wears one says it
             _fvsw="$_fvsw $(printf '%s' "$_fvt" | jq -r '[.. | objects | .deco_rect?.height // 0] | max // 0')"
             # shellcheck disable=SC2086   # four numbers
             set -- "$1" "$2" "$3" "$4" "$5" "$6" $_fvr
             wm_bars_mode invisible >/dev/null 2>&1 || :
             wm_act "con_id=${_fvsw%% *}" "fullscreen disable, border none, resize set $7 $8, move absolute position $9 ${10}" >/dev/null 2>&1 \
-                || { wm_bars_mode "$(bar_mode)" >/dev/null 2>&1 || :; echo "full screen could not make room for the video"; return 1; }
+                || { wm_bars_mode "$(bar_mode)" >/dev/null 2>&1 || :; echo "$(tl 'full screen could not make room for the video')"; return 1; }
             printf '%s\n' "$_fvsw" > "$TMP/play.swap" ;;
         esac
     fi

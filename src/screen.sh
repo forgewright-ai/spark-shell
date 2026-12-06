@@ -21,18 +21,18 @@ screen_send() { printf unconfirmed > "$TMP/action.status" || return 1; wm_output
 screen_scale_valid() { [ "${#1}" -le 16 ] && printf '%s\n' "$1" | awk '/^[0-9]+([.][0-9]+)?$/ && $0 + 0 > 0 {ok=1} END {exit !ok}'; }
 screen_setting() {   # screen_setting PORT scale|mode|transform VALUE -- _cmd what the compositor is told, _said the receipt; refused when that screen cannot
     case $2 in
-        scale) screen_scale_valid "$3" || refuse "scale takes a positive decimal"
+        scale) screen_scale_valid "$3" || refuse "$(tl 'scale takes a positive decimal')"
             _cmd="scale $3"; _said="$1 scale $3" ;;
         mode) screens_json | jq -e --arg n "$1" --arg m "$3" '.[] | select(.name == $n) | .modes[] | select("\(.width)x\(.height)" == $m or ("\(.width)x\(.height)@\((.refresh // 0) / 1000)Hz" == $m))' >/dev/null 2>&1 || refuse "$1 has no mode $3: $(screens_json | jq -r --arg n "$1" '[.[] | select(.name == $n) | .modes[] | "\(.width)x\(.height)"] | unique | join(", ")')"
             _cmd="mode $3"; _said="$1 $3" ;;
-        transform) case $3 in normal|90|180|270) ;; *) refuse "transform takes normal, 90, 180 or 270 (clockwise); no mirrored orientation" ;; esac
+        transform) case $3 in normal|90|180|270) ;; *) refuse "$(tl 'transform takes normal, 90, 180 or 270 (clockwise); no mirrored orientation')" ;; esac
             _cmd="transform $3"; if [ "$3" = normal ]; then _said="$1 upright"; else _said="$1 turned $3"; fi ;;
     esac
 }
 screen_action() (   # screen_action ACTION ARGS [check|try] -- check: the arguments alone; try: a trial (src/trial.sh)
     action=$1; value=$2; check=${3:-}
     set -f; set -- $value; set +f   # its words, never the files of the folder
-    [ "$#" -ge 1 ] || { echo "a screen is required"; exit 1; }
+    [ "$#" -ge 1 ] || { echo "$(tl 'a screen is required')"; exit 1; }
     name=$1; shift
     screen_port_ok "$name" && screen_is_port "$name" || { echo "no connected screen on port $name"; exit 1; }
     case $action in
@@ -260,10 +260,10 @@ screen_config_read() {   # retain an immutable input and refuse an unreadable or
     [ "$(screen_config_sum)" = "$_screen_config_before" ]
 }
 screen_config_commit() {
-    [ "$(screen_config_sum)" = "$_screen_config_before" ] || { echo 'display configuration changed during apply; those changes are preserved'; return 1; }
+    [ "$(screen_config_sum)" = "$_screen_config_before" ] || { echo "$(tl 'display configuration changed during apply; those changes are preserved')"; return 1; }
     _screen_config_next=$(cksum < "$TMP/screens.next") || return 1
     write_whole "$SCREENS_CONF" cat "$TMP/screens.next" || return 1
-    [ "$(screen_config_sum)" = "$_screen_config_next" ] || { echo 'display configuration could not be confirmed'; return 1; }
+    [ "$(screen_config_sum)" = "$_screen_config_next" ] || { echo "$(tl 'display configuration could not be confirmed')"; return 1; }
 }
 # screens.conf, its one writer: an edit a line, REF US WORDS, puts REF's line of that kind in place of the one before (enable and
 # disable one kind; mirror SOURCE a comment, mirror none none); main US REF names the main screen; ID US touch REF|auto puts a
@@ -486,15 +486,15 @@ screen_operation() (   # the domain transaction surrounding direct CLI, MCP and 
     _doc=$(screen_before_command "${2:-}" "$_dor") || { layout_screen_now "$@"; exit; }
     [ -n "$_dor" ] || { layout_screen_now "$@"; exit; }
     _don=$(printf '%s' "$_dor" | cut -f1); _doi=$(printf '%s' "$_dor" | cut -f2)
-    _dot=$(receipt_begin display "$(jq -cn --arg port "$_don" --arg identity "$_doi" '{port:$port,identity:$identity}')" "$(jq -cn --arg command "$_doc" '{command:$command}')" '{}') || { echo 'display recovery record could not be written; nothing changed'; exit 1; }
+    _dot=$(receipt_begin display "$(jq -cn --arg port "$_don" --arg identity "$_doi" '{port:$port,identity:$identity}')" "$(jq -cn --arg command "$_doc" '{command:$command}')" '{}') || { echo "$(tl 'display recovery record could not be written; nothing changed')"; exit 1; }
     layout_screen_now "$@" || exit 1
-    _dog=$(screen_guard) || { echo 'display readback failed; the result is unconfirmed'; exit 1; }
-    receipt_finish "$_dot" "$(jq -cn --arg guard "$_dog" '{guard:$guard}')" || { echo 'display changed, but its recovery record is unconfirmed'; exit 1; }
+    _dog=$(screen_guard) || { echo "$(tl 'display readback failed; the result is unconfirmed')"; exit 1; }
+    receipt_finish "$_dot" "$(jq -cn --arg guard "$_dog" '{guard:$guard}')" || { echo "$(tl 'display changed, but its recovery record is unconfirmed')"; exit 1; }
     tool_call_json display_restore "$_dot" > "$TMP/screen.undo"
 )
 screen_restore() (   # TOKEN -- preserve every later display edit, including configuration edits
     if receipt_get "$1" display-light >/dev/null; then light_set "restore:$1"; exit $?; fi
-    _drr=$(receipt_get "$1" display) || { echo 'that display receipt is not available'; exit 1; }
+    _drr=$(receipt_get "$1" display) || { echo "$(tl 'that display receipt is not available')"; exit 1; }
     [ "$(printf '%s' "$_drr" | jq -r .after.guard)" = "$(screen_guard)" ] || { echo 'display settings changed since this receipt; those changes are preserved'; exit 1; }
     _drp=$(printf '%s' "$_drr" | jq -r .target.port)
     [ "$(screen_find "$_drp" | cut -f2)" = "$(printf '%s' "$_drr" | jq -r .target.identity)" ] || { echo 'the display target changed; recovery is unconfirmed'; exit 1; }
@@ -508,7 +508,7 @@ screen_restore() (   # TOKEN -- preserve every later display edit, including con
         disable:1) layout_screen "$_drp" off ;;
         vrr:2|hdr:2|mirror:2) layout_screen "$_drp" "$@" ;;
         touch:2) layout_touch "$2" "$_drp" ;;   # a touchscreen or pen back on the screen it was on
-        *) echo 'invalid display recovery record'; exit 1 ;;
+        *) echo "$(tl 'invalid display recovery record')"; exit 1 ;;
     esac
 )
 
@@ -612,24 +612,24 @@ light_change() (
         restore:*) _light_record=$(receipt_get "${1#restore:}" display-light) || exit 1
             _light_port=$(printf '%s' "$_light_record" | jq -r '.target.port // ""') ;;
         *) _light_port=$(light_port "${2:-}")
-            [ -z "${2:-}" ] || screen_port_ok "$2" || { echo 'brightness takes a screen by its port'; exit 1; } ;;
+            [ -z "${2:-}" ] || screen_port_ok "$2" || { echo "$(tl 'brightness takes a screen by its port')"; exit 1; } ;;
     esac
     _light_target=$(light_target "$_light_port") || { echo "no brightness to set${_light_port:+ on $_light_port} (a laptop's backlight, or a screen that speaks DDC/CI)"; exit 1; }
     _light_now=$(light_read "$_light_target")
-    bar_whole "$_light_now" && [ "$_light_now" -le 100 ] || { echo 'brightness could not be read; nothing changed'; exit 1; }
+    bar_whole "$_light_now" && [ "$_light_now" -le 100 ] || { echo "$(tl 'brightness could not be read; nothing changed')"; exit 1; }
     case ${1:-} in
         restore:*)
             printf '%s' "$_light_record" | jq -e --arg id "$_light_target" --argjson level "$_light_now" '.target.id == $id and .after.level == $level' >/dev/null \
-                || { echo 'brightness changed since this receipt; those changes are preserved'; exit 1; }
+                || { echo "$(tl 'brightness changed since this receipt; those changes are preserved')"; exit 1; }
             _light_to=$(printf '%s' "$_light_record" | jq -r .before.level) ;;
         up|+5) _light_to=$((_light_now + 5)) ;; down|-5) _light_to=$((_light_now - 5)) ;;
         [1-9]|[1-9][0-9]|100) _light_to=$1 ;;
-        *) echo 'brightness takes 1 to 100, up or down'; exit 1 ;;
+        *) echo "$(tl 'brightness takes 1 to 100, up or down')"; exit 1 ;;
     esac
     [ "$_light_to" -le 100 ] || _light_to=100
     [ "$_light_to" -ge 1 ] || _light_to=1
     _light_token=$(receipt_begin display-light "$(jq -cn --arg id "$_light_target" --arg port "$_light_port" '{id:$id,port:$port}')" "$(jq -cn --argjson n "$_light_now" '{level:$n}')" "$(jq -cn --argjson n "$_light_to" '{level:$n}')") || exit 1
-    [ "$(light_target "$_light_port")" = "$_light_target" ] && [ "$(light_read "$_light_target")" = "$_light_now" ] || { echo 'brightness changed before apply; inspect it again'; exit 1; }
+    [ "$(light_target "$_light_port")" = "$_light_target" ] && [ "$(light_read "$_light_target")" = "$_light_now" ] || { echo "$(tl 'brightness changed before apply; inspect it again')"; exit 1; }
     printf unconfirmed > "$TMP/action.status" || exit 1
     case $_light_target in
         backlight:*) bar_timeout brightnessctl -q -c backlight --device "${_light_target#*:}" set "$_light_to%" >/dev/null 2>&1 ;;
@@ -638,11 +638,11 @@ light_change() (
             _light_max=$(printf '%s\n' "$_light_raw" | awk '$1 == "VCP" && $2 == "10" {print $5}')
             bar_whole "$_light_max" && [ "$_light_max" -gt 0 ] && [ "$_light_max" -le 65535 ] || exit 1
             bar_timeout ddcutil --bus "$_light_bus" setvcp 10 "$(((_light_to * _light_max + 50) / 100))" >/dev/null 2>&1 ;;
-    esac || { echo 'brightness could not be set; inspect its current value'; exit 1; }
+    esac || { echo "$(tl 'brightness could not be set; inspect its current value')"; exit 1; }
     _light_after=$(light_read "$_light_target")
-    [ "$(light_target "$_light_port")" = "$_light_target" ] && bar_whole "$_light_after" && [ "$_light_after" -le 100 ] || { echo 'brightness readback failed; the result is unconfirmed'; exit 1; }
+    [ "$(light_target "$_light_port")" = "$_light_target" ] && bar_whole "$_light_after" && [ "$_light_after" -le 100 ] || { echo "$(tl 'brightness readback failed; the result is unconfirmed')"; exit 1; }
     _light_diff=$((_light_after - _light_to))
-    [ "$_light_diff" -ge -1 ] && [ "$_light_diff" -le 1 ] || { echo 'the display did not confirm the requested brightness'; exit 1; }
+    [ "$_light_diff" -ge -1 ] && [ "$_light_diff" -le 1 ] || { echo "$(tl 'the display did not confirm the requested brightness')"; exit 1; }
     receipt_finish "$_light_token" "$(jq -cn --argjson n "$_light_after" '{level:$n}')" || exit 1
     jq -cn --arg receipt "$_light_token" '{name:"display_restore",arguments:{receipt:$receipt}}' > "$TMP/screen.undo" || exit 1
     case $_light_target in ddc:*) write_whole "$STATE_DIR/light.ddc-$_light_bus" printf '%s\n' "$_light_after" || exit 1 ;; esac

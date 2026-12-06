@@ -51,14 +51,14 @@ layout_apps() {   # layout_apps NEED -> the lines
         [ -z "$1" ] || for w in $(layout_need_words "$1"); do   # no need, as the list of apps asks: no process for it
             ! layout_on_path "$w" || layout_not_app "$w" || printf '%s: %s\n' "$w" "$LAYOUT_NAMED"
         done
-        echo "shell: a terminal with a prompt, terminal"   # a layout word, not an app
+        echo "$(tl 'shell: a terminal with a prompt, terminal')"   # a layout word, not an app
     } | grep -v "^\\($(printf '%s' "$WM_OWN $TERM_OWN xdg-open $LAYOUT_SHELLS" | sed 's/ /\\|/g')\\):" \
       | sort -t: -s -u -k1,1   # the desktop itself: not apps
 }
 REFUSE_AS=desktop   # the verb a refusal names
 refuse() { echo "spark-shell $REFUSE_AS: $1"; exit 1; }
 cmd_apps() {   # the picker: fzf over the apps and tools
-    command -v fzf >/dev/null 2>&1 || refuse "fzf is not installed (spark-shell on)"
+    command -v fzf >/dev/null 2>&1 || refuse "$(tl 'fzf is not installed (spark-shell on)')"
     [ -t 0 ] || refuse "the picker needs a terminal -- the file is $APPS (name[: your words], one per line)"
     sbom_collect
     # apps, chosen tools, dependency tools; an allowed row wears a *
@@ -81,8 +81,8 @@ cmd_apps() {   # the picker: fzf over the apps and tools
              | fzf --multi --prompt "apps> " --layout=reverse --no-info --color=16 --no-unicode \
                    --header "The allowed apps: what a layout may open. A tool opens in a terminal window.
 Tab flips a row, Enter saves, Esc leaves the list as it was. A * row is allowed.
-Allowed now: ${marks:-no list, so every app with a desktop entry}") || { echo "nothing changed"; return 0; }
-    [ -n "$picked" ] || { echo "nothing changed"; return 0; }
+Allowed now: ${marks:-no list, so every app with a desktop entry}") || { echo "$(tl 'nothing changed')"; return 0; }
+    [ -n "$picked" ] || { echo "$(tl 'nothing changed')"; return 0; }
     flipped=$(printf '%s\n' "$picked" | sed 's/^..//; s/[:(].*//; s/ *$//')
     mkdir -p "$CONFIG_DIR"
     {
@@ -122,18 +122,18 @@ note_here() {   # note_here FILE NAME
         _ed=$(editor_pick) || refuse_in notes "no editor here: set EDITOR in ~/.config/spark-shell/rc"
         # shellcheck disable=SC2086   # EDITOR may carry its flags
         $_ed "$1"
-        [ "$2" != "a new note" ] || [ "$(cat "$1" 2>/dev/null)" != '# ' ] || { rm -f "$1"; echo "nothing written, so no new note"; }
+        [ "$2" != "a new note" ] || [ "$(cat "$1" 2>/dev/null)" != '# ' ] || { rm -f "$1"; echo "$(tl 'nothing written, so no new note')"; }
     else _l=$(note_open_file "$1" "$2") || refuse_in notes "$_l"; echo "$_l"; fi
 }
 cmd_reminders() {   # spark-shell reminders [add DAY TIME WORDS | done NAME | snooze NAME | delete NAME|UID | restore NAME]
     config_load
     case ${1:-} in
         '') _now=$(date +%Y%m%d%H%M); rem_list > "$TMP/rem.l"
-            [ -s "$TMP/rem.l" ] || { echo "no reminders ahead (spark-shell reminders add tomorrow 9:00 call the dentist sets one)"; return 0; }
+            [ -s "$TMP/rem.l" ] || { echo "$(tl 'no reminders ahead (spark-shell reminders add tomorrow 9:00 call the dentist sets one)')"; return 0; }
             _gp=''
             while IFS="$TAB" read -r _s _u _t _f; do   # a shared name carries its UID
                 _g=$(rem_group "$_s" "$_now")
-                [ "$_g" = "$_gp" ] || { [ -z "$_gp" ] || echo; if [ "$_g" = due ]; then echo 'due now'; else echo "$_g"; fi; _gp=$_g; }
+                [ "$_g" = "$_gp" ] || { [ -z "$_gp" ] || echo; if [ "$_g" = due ]; then echo "$(tl 'due now')"; else echo "$_g"; fi; _gp=$_g; }
                 _tw=''; [ "$(awk -F '\t' -v t="$(panel_lower "$_t")" 'tolower($3) == t' "$TMP/rem.l" | grep -c .)" -le 1 ] || _tw="  $_u"
                 printf '  %-16s %s%s\n' "$(rem_column "$_s" "$_g")" "$_t" "$_tw"
             done < "$TMP/rem.l" ;;
@@ -146,7 +146,7 @@ cmd_reminders() {   # spark-shell reminders [add DAY TIME WORDS | done NAME | sn
 cmd_apps_verb() {   # spark-shell apps: the picker
     config_load
     [ "$OS" = Darwin ] || pm_detect
-    [ "$OS" != Darwin ] || refuse "not on macOS, which has its own desktop"
+    [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own desktop')"
     cmd_apps
 }
 layout_on_path() { case $(command -v "$1" 2>/dev/null) in /*) return 0 ;; *) return 1 ;; esac; }   # a program, not a keyword or builtin
@@ -170,8 +170,8 @@ layout_screens() {
 }
 layout_said() { paste -sd, - | sed "s/,\([^,]*\)\$/ $1 \1/; s/,/, /g"; }   # layout_said and|or, stdin lines -> "a, b and c"
 layout_screens_say() {   # -> the brief's words
-    if [ "$(wc -l < "$TMP/screens")" -le 1 ]; then echo "one screen, $(cut -d' ' -f2 "$TMP/screens")"
-    else echo "screens: $(awk '{print $3, $2}' "$TMP/screens" | paste -sd, - | sed 's/,/, /g')"; fi
+    if [ "$(wc -l < "$TMP/screens")" -le 1 ]; then echo "$(tl 'one screen, %s' "$(cut -d' ' -f2 "$TMP/screens")")"
+    else echo "$(tl 'screens: %s' "$(awk '{print $3, $2}' "$TMP/screens" | paste -sd, - | sed 's/,/, /g')")"; fi
 }
 layout_ws_said() { sed -n 's/^workspace number //p' "$1" | layout_said and; }   # layout_ws_said FILE -> "3" or "3 and 4"
 layout_next_ws() {   # layout_next_ws [SKIP...] -> the lowest free workspace not in SKIP
@@ -186,35 +186,35 @@ layout_windows() {   # layout_windows N -> its window count
 layout_gate() {   # the gate: layout_gate LINE -> '' or why not
     verb=${1%% *}
     if [ "$verb" = window-rule ]; then
-        case $1 in 'window-rule floating enable'|'window-rule floating disable'|'window-rule border normal'|'window-rule border none'|'window-rule border pixel') return ;; *) echo 'invalid window rule'; return ;; esac
+        case $1 in 'window-rule floating enable'|'window-rule floating disable'|'window-rule border normal'|'window-rule border none'|'window-rule border pixel') return ;; *) echo "$(tl 'invalid window rule')"; return ;; esac
     fi
     case " $LAYOUT_VERBS " in *" $verb "*) ;; *) echo "$verb is not a layout command"; return ;; esac
     bad=$(printf '%s' "$1" | LC_ALL=C tr -d 'A-Za-z0-9 _.:/=,%~@#+?[]"-' | head -c 1)   # what a sway line may hold; the rest is sh's
-    [ -z "$bad" ] || { echo "shell syntax or a control character"; return; }
+    [ -z "$bad" ] || { echo "$(tl 'shell syntax or a control character')"; return; }
     # sway splits at a comma too: the rest of an exec would go unchecked
-    case $verb in exec|window) case $1 in *,*) echo "a comma starts a second sway command"; return ;; esac ;; esac
+    case $verb in exec|window) case $1 in *,*) echo "$(tl 'a comma starts a second sway command')"; return ;; esac ;; esac
     case $1 in 'focus output '*) grep -q "^${1#focus output } " "$TMP/screens" 2>/dev/null || echo "${1#focus output } is not a screen here"; return ;; esac
     [ "$verb" = exec ] || [ "$verb" = window ] || return 0
     set -f; set -- $1; set +f; shift   # its words, never the files of the folder
     if [ "$verb" = window ]; then   # window NAME [CMD ARGS]: bare is a shell
-        [ $# -gt 0 ] || { echo "window with no name"; return; }
+        [ $# -gt 0 ] || { echo "$(tl 'window with no name')"; return; }
         shift; [ $# -gt 0 ] || return 0
     elif [ "${1:-}" = "$TERM_NAME" ]; then   # foot -e CMD is judged as CMD
         [ $# -gt 1 ] || return 0
         [ "${2:-}" != -e ] || shift 2
     fi
     if [ "${1:-}" = python3 ] && [ "${2:-}" = "$REPO/lib/layout.py" ]; then
-        [ "$#" -ge 6 ] || { echo "invalid terminal launch"; return; }
-        case $3 in "$TMP"/term.*) ;; *) echo "invalid terminal lease"; return ;; esac
-        case $4:$5 in *[!0-9:]*) echo "invalid terminal size"; return ;; esac
-        [ "$4" -ge 20 ] && [ "$4" -le 240 ] && [ "$5" -ge 5 ] && [ "$5" -le 100 ] || { echo "invalid terminal size"; return; }
+        [ "$#" -ge 6 ] || { echo "$(tl 'invalid terminal launch')"; return; }
+        case $3 in "$TMP"/term.*) ;; *) echo "$(tl 'invalid terminal lease')"; return ;; esac
+        case $4:$5 in *[!0-9:]*) echo "$(tl 'invalid terminal size')"; return ;; esac
+        [ "$4" -ge 20 ] && [ "$4" -le 240 ] && [ "$5" -ge 5 ] && [ "$5" -le 100 ] || { echo "$(tl 'invalid terminal size')"; return; }
         shift 5
     fi
     # a = makes the word a variable, not the program
-    case ${1:-} in *=*) echo "a variable before a program is shell syntax"; return ;; esac
-    [ -n "${KEPT:-}" ] || case ${1:-} in */*) echo "an app is named, not a path"; return ;; esac
+    case ${1:-} in *=*) echo "$(tl 'a variable before a program is shell syntax')"; return ;; esac
+    [ -n "${KEPT:-}" ] || case ${1:-} in */*) echo "$(tl 'an app is named, not a path')"; return ;; esac
     app=${1:-}; app=${app##*/}
-    [ -n "$app" ] || { echo "exec of nothing"; return; }
+    [ -n "$app" ] || { echo "$(tl 'exec of nothing')"; return; }
     case " $LAYOUT_SHELLS " in *" $app "*) echo "$app is not an app"; return ;; esac
     if [ -z "${KEPT:-}" ]; then layout_gate_model "$@"
     else layout_on_path "$app" || layout_app_known "$app" || echo "$app is not on this machine"; fi
@@ -236,7 +236,7 @@ layout_gate_model() {   # layout_gate_model APP WORD... -> '' when a window of t
             *://*) ;;
             *) continue ;;
         esac
-        case $_gmo in *" $_gm "*) ;; *) echo "a page or a file, not a flag"; return ;; esac
+        case $_gmo in *" $_gm "*) ;; *) echo "$(tl 'a page or a file, not a flag')"; return ;; esac
     done
 }
 layout_bare_why() {   # layout_bare_why APP -> why a model's window of it takes nothing after its name; nothing when it takes a page or a file
@@ -283,7 +283,7 @@ layout_terminal_ready() {   # false when a lease did not confirm
         case $_lease in *.result) continue ;; esac
         _wait=0
         while [ ! -s "$_lease.result" ] && [ "$_wait" -lt 100 ]; do sleep 0.05; _wait=$((_wait + 1)); done
-        if [ ! -s "$_lease.result" ]; then echo '  terminal app did not confirm its minimum size'; _dtr_failed=1
+        if [ ! -s "$_lease.result" ]; then echo "$(tl '  terminal app did not confirm its minimum size')"; _dtr_failed=1
         elif [ "$(cat "$_lease.result")" != ready ]; then printf '  %s\n' "$(cat "$_lease.result" | scrub_text)"; _dtr_failed=1; fi
     done
     [ "$_dtr_failed" = 0 ]
@@ -313,11 +313,11 @@ layout_lines() {   # layout_lines WS JSONFILE -> the sway lines
                 jq -r --argjson n "$index" '[.main] + (.side // []) | .[$n] |
                     (if (.floating | type) == "boolean" then "window-rule floating " + (if .floating then "enable" else "disable" end) else empty end),
                     (if (.border as $b | ["normal", "none", "pixel"] | index($b)) != null then "window-rule border " + .border else empty end)' "$2"
-                [ "$i" -ne 0 ] || [ -z "$main" ] || [ "$(jq -r '.main.fullscreen // false' "$2")" != true ] || echo "fullscreen enable"
+                [ "$i" -ne 0 ] || [ -z "$main" ] || [ "$(jq -r '.main.fullscreen // false' "$2")" != true ] || echo 'fullscreen enable'
                 i=$((i + 1))
             done
             if [ -n "$main" ] && [ "$i" -gt 1 ]; then
-                echo "focus left"
+                echo 'focus left'
                 printf 'resize set width %s ppt\n' "$(jq -r '.main.width // 70 | if . < 20 then 20 elif . > 90 then 90 else floor end' "$2")"
             fi
             [ -z "$main" ] || case $(jq -r '.arrange // ""' "$2") in tabs) echo 'layout tabbed' ;; stacked) echo 'layout stacking' ;; esac
@@ -328,7 +328,7 @@ layout_lines() {   # layout_lines WS JSONFILE -> the sway lines
 layout_room_line() {   # layout_room_line "APP ARGS" -> the tmux window's line; nothing for an editor this machine lacks
     _rla=${1%% *}; _rlw=''; case $1 in *' '*) _rlw=${1#* } ;; esac
     case $_rla in
-        shell) echo "window shell" ;;
+        shell) echo 'window shell' ;;
         editor) [ -z "$ED" ] || printf 'window editor %s\n' "$(layout_launch "$ED" "$_rlw")" ;;
         *) printf 'window %s %s\n' "$_rla" "$(layout_launch "$_rla" "$_rlw")" ;;
     esac
@@ -449,17 +449,17 @@ layout_render() {   # layout_render JSONFILE -> $TMP/layout.lines; ws the main's
 layout_show() {   # layout_show WHOSE -- KEPT=1 for a kept one
     if [ "$LAYOUT_ON" = terminal ]; then
         name=$(sed -n 's/^session //p' "$TMP/layout.lines" | head -1)
-        layout_play_rooms "$TMP/layout.lines" || refuse "nothing ran"
+        layout_play_rooms "$TMP/layout.lines" || refuse "$(tl 'nothing ran')"
         echo "tmux session $name -- $1"
         if wm_up; then   # a foot window of its own
             _w=$(layout_next_ws); printf 'workspace number %s\nrename workspace to "%s %s"\nexec %s\n' "$_w" "$_w" "$(layout_ws_label "$name")" "$(term_run "tmux attach-session -t =$name")" > "$TMP/layout.win"
-            KEPT=1 LAYOUT_REFUSED=0 layout_play "$TMP/layout.win" >/dev/null || refuse 'the layout workspace could not be opened'; : > "$TMP/opened"
+            KEPT=1 LAYOUT_REFUSED=0 layout_play "$TMP/layout.win" >/dev/null || refuse "$(tl 'the layout workspace could not be opened')"; : > "$TMP/opened"
         else layout_join "$name"; fi
         return
     fi
     # the panel's window goes with the layout
     [ -z "${ASKED:-}" ] || wm_on "app_id=$PANEL_APP" "move container to workspace number $ws" >/dev/null 2>&1 || true
-    layout_play "$TMP/layout.lines" || refuse "the layout did not finish; some windows may already be open"
+    layout_play "$TMP/layout.lines" || refuse "$(tl 'the layout did not finish; some windows may already be open')"
     : > "$TMP/opened"   # the panel's window closes on it
     echo "on workspace $(layout_ws_said "$TMP/layout.lines")${1:+ -- $1}"
     [ -z "${ASKED:-}" ] || wm_on "app_id=$PANEL_APP" "focus" >/dev/null 2>&1 || true   # the keys stay the panel's
@@ -476,8 +476,8 @@ layout_play() {   # layout_play FILE -> the lines sent to sway
         [ "$VERBOSE" != 1 ] || echo "  $line"
         case $line in 'workspace number '*) _ws=${line#workspace number } ;; esac
         case $line in 'window-rule '*)
-            if [ -n "$_new_id" ]; then wm_on "con_id=$_new_id" "${line#window-rule }" >/dev/null || { echo "  window rule refused"; _dp_failed=1; }
-            else echo "  window rule skipped: no single new window"; _dp_failed=1; fi
+            if [ -n "$_new_id" ]; then wm_on "con_id=$_new_id" "${line#window-rule }" >/dev/null || { echo "$(tl '  window rule refused')"; _dp_failed=1; }
+            else echo "$(tl '  window rule skipped: no single new window')"; _dp_failed=1; fi
             continue ;;
         esac
         case $line in exec*) wm_tree | jq '[.. | objects | select(.pid? != null) | .id]' > "$TMP/old.windows" ;; esac
@@ -506,20 +506,20 @@ layout_play() {   # layout_play FILE -> the lines sent to sway
 }
 
 layout_make() {   # layout_make NEED -> the layout laid out
-    command -v jq >/dev/null 2>&1 || refuse "jq is not installed (spark-shell on)"
+    command -v jq >/dev/null 2>&1 || refuse "$(tl 'jq is not installed (spark-shell on)')"
     spark=$(spark_bin)
     [ -n "$spark" ] || refuse "spark is not installed -- spark picks the apps for a layout (github.com/forgewright-ai/spark)"
-    [ "$LAYOUT_ON" != terminal ] || command -v tmux >/dev/null 2>&1 || refuse "tmux is not installed (spark-shell on)"
+    [ "$LAYOUT_ON" != terminal ] || command -v tmux >/dev/null 2>&1 || refuse "$(tl 'tmux is not installed (spark-shell on)')"
     layout_apps "$1" > "$TMP/apps"
-    [ -s "$TMP/apps" ] || refuse "no apps found on this machine (no desktop entries, no chosen packages)"
+    [ -s "$TMP/apps" ] || refuse "$(tl 'no apps found on this machine (no desktop entries, no chosen packages)')"
     [ "$LAYOUT_ON" = terminal ] || layout_screens
     about=$(layout_brief)
     [ -n "${ASKED:-}" ] || printf 'layout> %s\n' "$1"
     layout_pulse
     st=0; "$spark" edit --type json --name layout.json --about "$about" -- "write the layout for this need: $1" </dev/null > "$TMP/layout.json" 2>"$TMP/layout.err" || st=$?
     layout_pulse_stop
-    [ "$st" -eq 0 ] || refuse "spark did not answer: $(head -1 "$TMP/layout.err")"
-    jq -e '.main.app | strings' "$TMP/layout.json" >/dev/null 2>&1 || refuse "the answer was not a layout (spark-shell layout -v shows it)"
+    [ "$st" -eq 0 ] || refuse "$(tl 'spark did not answer: %s' "$(head -1 "$TMP/layout.err")")"
+    jq -e '.main.app | strings' "$TMP/layout.json" >/dev/null 2>&1 || refuse "$(tl 'the answer was not a layout (spark-shell layout -v shows it)')"
     # never the model's: the need's words, the mark, what was suggested, window rules and minimum sizes; each of its texts is one plain line
     jq 'def window: del(.floating, .border, .min_columns, .min_rows);
         (.. | strings) |= (gsub("[\t\n]"; " ") | '"$SCRUB_JQ"') | del(.words, .by, .suggested) | .main |= window | .side = [.side[]? | objects | window]' "$TMP/layout.json" > "$TMP/layout.clean"
@@ -537,7 +537,7 @@ layout_make() {   # layout_make NEED -> the layout laid out
         else printf '  %s is not on this machine -- laid out without it\n' "$a"; fi
     done
     cat "$TMP/named.say"
-    layout_refuse_windows "$TMP/layout.json" || refuse "no window of the answer may open"   # before a file holds it
+    layout_refuse_windows "$TMP/layout.json" || refuse "$(tl 'no window of the answer may open')"   # before a file holds it
     LAYOUT_REFUSED=0; [ ! -s "$TMP/refused" ] || LAYOUT_REFUSED=1
     mkdir_private "$(dirname "$LAYOUT_LAST")"
     jq --arg w "$1" --arg ch "$changed" --argjson full "$(layout_words_full "$1")" '{words: $w, by: "spark"} + . | if $ch == "" then . else del(.why) end | if $full then .main.fullscreen = true else . end' "$TMP/layout.json" > "$LAYOUT_LAST"
@@ -572,7 +572,7 @@ layout_replay() {   # layout_replay NAME -- no model call
 }
 layout_back() {   # one step back each time
     while :; do
-        _n=$(kept_back layout) || refuse "no layout before this one in the last ten"
+        _n=$(kept_back layout) || refuse "$(tl 'no layout before this one in the last ten')"
         ! layout_kept_file "$_n" >/dev/null || break
     done
     echo "back to $_n"
@@ -675,11 +675,11 @@ layout_label() {   # layout_label FILE -> its words when the name is only those
     if [ -n "$_dw" ] && [ "$(layout_name_of "$_dw")" = "$_dn" ]; then printf '%s' "$_dw"; else printf '%s' "$_dn"; fi
 }
 layout_need() {   # layout_need WORDS... -- a saved layout first, else the model
-    command -v jq >/dev/null 2>&1 || refuse "jq is not installed (spark-shell on)"
+    command -v jq >/dev/null 2>&1 || refuse "$(tl 'jq is not installed (spark-shell on)')"
     case " $* " in *" -"*|" layout "*|" help "|" save "*|" delete "*|" rename "*|" back "*) refuse "\"$*\" is a command, not what a layout is for (spark-shell layout save|delete|rename|back)" ;; esac
     LAYOUT_ON=$(layout_on)
     if [ "$LAYOUT_ON" = desktop ] && ! wm_up; then layout_start "$*"; return; fi
-    [ "$LAYOUT_ON" = terminal ] || [ "$OS" != Darwin ] || refuse "not on macOS, which has its own desktop"
+    [ "$LAYOUT_ON" = terminal ] || [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own desktop')"
     [ "$LAYOUT_ON" = terminal ] || [ "$DESKTOP" = sway ] || refuse "DESKTOP=$DESKTOP -- spark-shell on desktop first"
     kept=$(layout_name_of "$*")
     if [ -n "$kept" ] && [ -f "$LAYOUTS_DIR/$kept" ]; then layout_replay "$kept"
@@ -696,7 +696,7 @@ cmd_layout() {   # cmd_layout [save [NAME] | delete NAME | rename NAME NEW | NAM
         save) shift; layout_save "$@" ;;
         delete) shift; layout_delete "$@" ;;
         rename) shift; layout_rename "$@" ;;
-        back) [ $# -le 1 ] || refuse "back takes no word"; layout_back ;;
+        back) [ $# -le 1 ] || refuse "$(tl 'back takes no word')"; layout_back ;;
         --ask) cmd_panel layout ;;
         --pending) layout_pending ;;
         -*) refuse "$1 is not an option here (spark-shell -h)" ;;

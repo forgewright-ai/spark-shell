@@ -2056,3 +2056,1723 @@ msgstr "página anterior, página siguiente"
 
 msgid "move the lit app's category up or down"
 msgstr "subir o bajar la categoría de la aplicación marcada"
+
+# --- sh messages: the commands' refusals and answers (step 3)
+msgid "the accounts helper is not set up: spark-shell on desktop"
+msgstr "el asistente de cuentas no está configurado: spark-shell on desktop"
+
+msgid "your password is needed for this change"
+msgstr "se necesita tu contraseña para este cambio"
+
+msgid "the AI setting is off, read or act"
+msgstr "el ajuste de IA está desactivado, léelo o cámbialo"
+
+msgid "no terminal to change it in"
+msgstr "no hay terminal para cambiarlo"
+
+msgid "could not open a terminal"
+msgstr "no se pudo abrir una terminal"
+
+msgid "passwd asks your password, then the new one, in its terminal"
+msgstr "passwd pide tu contraseña y luego la nueva, en su terminal"
+
+msgid "the bar shows no gauge now"
+msgstr "la barra ya no muestra indicadores"
+
+msgid "the bar's order is the shipped one again"
+msgstr "el orden de la barra vuelve al de fábrica"
+
+msgid "a module is hidden, shown, pinned or gauge"
+msgstr "un módulo se oculta, se muestra, se fija o es un indicador"
+
+msgid "the bar is as it was"
+msgstr "la barra está como estaba"
+
+msgid "it is not a plain file"
+msgstr "no es un archivo normal"
+
+msgid "it holds a byte that is not plain text"
+msgstr "contiene un byte que no es texto plano"
+
+msgid "jq is not installed, and it reads a family"
+msgstr "jq no está instalado y lee una familia"
+
+msgid "it is not JSON"
+msgstr "no es JSON"
+
+msgid "its id is not its file's name"
+msgstr "su id no es el nombre de su archivo"
+
+msgid "it is in the folder of a theme it does not name"
+msgstr "está en la carpeta de un tema que no nombra"
+
+msgid "it could not be read"
+msgstr "no se pudo leer"
+
+msgid "authored scene"
+msgstr "escena propia"
+
+msgid "a loop is 64 MiB at most"
+msgstr "un bucle pesa 64 MiB como máximo"
+
+msgid "its video is not H.264"
+msgstr "su video no es H.264"
+
+msgid "a reel is 16 MiB at most"
+msgstr "un carrete pesa 16 MiB como máximo"
+
+msgid "no such kind"
+msgstr "no existe ese tipo"
+
+msgid "nothing here answers that"
+msgstr "nada aquí responde a eso"
+
+msgid "this operation requires a complete native tool proposal"
+msgstr "esta operación requiere una propuesta nativa completa"
+
+msgid "open firewall status before proposing a firewall change"
+msgstr "abre el estado del cortafuegos antes de proponer un cambio en él"
+
+msgid "native proposal could not be validated; refresh its state"
+msgstr "no se pudo validar la propuesta nativa; actualiza su estado"
+
+msgid "the action may have happened, but no result was returned"
+msgstr "la acción pudo haberse hecho, pero no se devolvió ningún resultado"
+
+msgid "spark-shell bar status: jq is not installed, so the bar takes no clicks (spark-shell on)"
+msgstr "barra de estado de spark-shell: jq no está instalado, así que la barra no recibe clics (spark-shell on)"
+
+msgid "status line: tmux is not running (it shows inside tmux)"
+msgstr "línea de estado: tmux no se está ejecutando (se muestra dentro de tmux)"
+
+msgid "bar text takes auto, a size from 6 to 40, bigger or smaller"
+msgstr "el texto de la barra admite auto, un tamaño de 6 a 40, mayor o menor"
+
+msgid "bar workspaces takes a count from 1 to 10"
+msgstr "los espacios de trabajo de la barra admiten una cantidad de 1 a 10"
+
+msgid "tray: the apps' icons show at the bar's end (spark-shell bar tray off hides them)"
+msgstr "bandeja: los iconos de las aplicaciones se muestran al final de la barra (spark-shell bar tray off los oculta)"
+
+msgid "no lock here: neither spark-shell on desktop nor swaylock (spark-shell on desktop)"
+msgstr "no hay bloqueo de pantalla: ni spark-shell on desktop ni swaylock (spark-shell on desktop)"
+
+msgid "grim is not installed: run spark-shell on desktop"
+msgstr "grim no está instalado: ejecuta spark-shell on desktop"
+
+msgid "slurp is not installed: run spark-shell on desktop"
+msgstr "slurp no está instalado: ejecuta spark-shell on desktop"
+
+msgid "cannot copy: wl-copy is not installed (spark-shell on desktop)"
+msgstr "no se puede copiar: wl-copy no está instalado (spark-shell on desktop)"
+
+msgid "wtype is not installed (spark-shell on desktop)"
+msgstr "wtype no está instalado (spark-shell on desktop)"
+
+msgid "grim could not take the picture"
+msgstr "grim no pudo tomar la imagen"
+
+msgid "swaymsg workspace number N goes to one"
+msgstr "swaymsg workspace number N va a uno"
+
+msgid "Nothing to do"
+msgstr "nada que hacer"
+
+msgid "spark-shell: sudo refused. Nothing was changed."
+msgstr "spark-shell: sudo rechazado. No se cambió nada."
+
+msgid "the pointer's settings are the mouse's and the touchpad's: spark-shell desktop mouse or touchpad"
+msgstr "los ajustes del puntero son los del ratón y del panel táctil: spark-shell desktop mouse o touchpad"
+
+msgid "idle takes off, or nothing: the idle screen now"
+msgstr "inactivo admite off o nada: la pantalla de inactividad ahora"
+
+msgid "not on macOS, which has its own desktop"
+msgstr "no en macOS, que tiene su propio escritorio"
+
+msgid "the idle screen is the desktop's: run it inside it"
+msgstr "la pantalla de inactividad es del escritorio: ejecútala dentro de él"
+
+msgid "could not open the idle screen"
+msgstr "no se pudo abrir la pantalla de inactividad"
+
+msgid "the clock alone"
+msgstr "solo el reloj"
+
+msgid "saver takes clock, art, spark, starfield or drift"
+msgstr "el protector admite clock, art, spark, starfield o drift"
+
+msgid "after 1 minute"
+msgstr "después de 1 minuto"
+
+msgid "input settings need the sway desktop"
+msgstr "los ajustes de entrada necesitan el escritorio sway"
+
+msgid "automatic: all the screens"
+msgstr "automático: todas las pantallas"
+
+msgid "not on macOS, which maps its own touch"
+msgstr "no en macOS, que asigna su propio táctil"
+
+msgid "maps the desktop's touchscreens: run it inside it"
+msgstr "asigna las pantallas táctiles del escritorio: ejecútalo dentro de él"
+
+msgid "jq is not installed, and it reads the devices (spark-shell on)"
+msgstr "jq no está instalado y lee los dispositivos (spark-shell on)"
+
+msgid "no touchscreen or pen here"
+msgstr "no hay pantalla táctil ni lápiz aquí"
+
+msgid "touch takes a device and a screen, or auto (spark-shell desktop touch lists them)"
+msgstr "touch admite un dispositivo y una pantalla, o auto (spark-shell desktop touch los lista)"
+
+msgid "the device changed before apply; inspect it again"
+msgstr "el dispositivo cambió antes de aplicar; revísalo de nuevo"
+
+msgid "display recovery record could not be written; nothing changed"
+msgstr "no se pudo escribir el registro de recuperación de la pantalla; no se cambió nada"
+
+msgid "the mapping could not be confirmed in screens.conf"
+msgstr "no se pudo confirmar la asignación en screens.conf"
+
+msgid "display readback failed; the result is unconfirmed"
+msgstr "falló la lectura de la pantalla; el resultado no está confirmado"
+
+msgid "display changed, but its recovery record is unconfirmed"
+msgstr "la pantalla cambió, pero su registro de recuperación no está confirmado"
+
+msgid "not on macOS, which has its own keyboard settings"
+msgstr "no en macOS, que tiene sus propios ajustes de teclado"
+
+msgid "keyboard remove takes one layout"
+msgstr "keyboard remove admite una distribución"
+
+msgid "keyboard: sway's own layout (spark-shell desktop keyboard us br sets some)"
+msgstr "teclado: la distribución propia de sway (spark-shell desktop keyboard us br establece algunas)"
+
+msgid "not on macOS, which has its own display settings"
+msgstr "no en macOS, que tiene sus propios ajustes de pantalla"
+
+msgid "changes the desktop's screens: run it inside it"
+msgstr "cambia las pantallas del escritorio: ejecútalo dentro de él"
+
+msgid "jq is not installed, and it reads the screens (spark-shell on)"
+msgstr "jq no está instalado y lee las pantallas (spark-shell on)"
+
+msgid "mirroring needs wl-mirror (spark-shell on desktop installs it)"
+msgstr "el espejo necesita wl-mirror (spark-shell on desktop lo instala)"
+
+msgid "the requested display setting could not be verified; inspect the screen before retrying"
+msgstr "no se pudo verificar el ajuste de pantalla pedido; revisa la pantalla antes de reintentar"
+
+msgid "the screens could not be placed edge to edge; inspect them before retrying"
+msgstr "no se pudieron colocar las pantallas borde con borde; revísalas antes de reintentar"
+
+msgid "not on macOS, which has its own notifications"
+msgstr "no en macOS, que tiene sus propias notificaciones"
+
+msgid "do not disturb on"
+msgstr "no molestar activado"
+
+msgid "do-not-disturb takes on or off"
+msgstr "no-molestar admite on u off"
+
+msgid "not on macOS, which has its own Finder"
+msgstr "no en macOS, que tiene su propio Finder"
+
+msgid "login takes a saved share's address and on or off"
+msgstr "login admite la dirección de un recurso guardado y on u off"
+
+msgid "storage takes mount, unmount, open or eject and a drive's name, or connect, disconnect, forget or login and a share's address"
+msgstr "storage admite mount, unmount, open o eject y el nombre de una unidad, o connect, disconnect, forget o login y la dirección de un recurso"
+
+msgid "not on macOS, which has its own power menu"
+msgstr "no en macOS, que tiene su propio menú de energía"
+
+msgid "suspend, restart and shut down from the dialog"
+msgstr "suspender, reiniciar y apagar desde el diálogo"
+
+msgid "restart and shut down from the dialog; this machine cannot suspend"
+msgstr "reiniciar y apagar desde el diálogo; este equipo no puede suspender"
+
+msgid "power takes lock, suspend, logout, restart or shutdown"
+msgstr "power admite lock, suspend, logout, restart o shutdown"
+
+msgid "not on macOS, which has its own lock"
+msgstr "no en macOS, que tiene su propio bloqueo"
+
+msgid "capture takes screen, area or window"
+msgstr "capture admite screen, area o window"
+
+msgid "captures the desktop: run it inside it (Print)"
+msgstr "captura el escritorio: ejecútalo dentro de él (Print)"
+
+msgid "no area picked: nothing captured"
+msgstr "no se eligió ningún área: no se capturó nada"
+
+msgid "no window in front to capture"
+msgstr "no hay ninguna ventana al frente que capturar"
+
+msgid "The desktop is off (spark-shell on desktop brings it back). This is your shell."
+msgstr "El escritorio está apagado (spark-shell on desktop lo trae de vuelta). Este es tu shell."
+
+msgid "needs a console login (tty1 to tty9): ssh and terminal windows cannot start sway"
+msgstr "necesita un inicio de sesión en consola (tty1 a tty9): ssh y las ventanas de terminal no pueden iniciar sway"
+
+msgid "the nftables package is not installed"
+msgstr "el paquete nftables no está instalado"
+
+msgid "polkit is not installed"
+msgstr "polkit no está instalado"
+
+msgid "its helper is missing or out of date"
+msgstr "falta su ayudante o está desactualizado"
+
+msgid "this account may not manage Wi-Fi"
+msgstr "esta cuenta no puede administrar el Wi-Fi"
+
+msgid "it is for root alone"
+msgstr "es solo para root"
+
+msgid "a network manager already runs this machine; another is not installed over it"
+msgstr "ya hay un administrador de red en este equipo; no se instala otro encima"
+
+msgid "network setup needs system permission: run spark-shell desktop network setup at a terminal"
+msgstr "la configuración de red necesita permiso del sistema: ejecuta spark-shell desktop network setup en una terminal"
+
+msgid "network group membership takes effect at the next login"
+msgstr "la pertenencia al grupo de red surte efecto en el próximo inicio de sesión"
+
+msgid "installed; enable NetworkManager with the native service manager"
+msgstr "instalado; activa NetworkManager con el administrador de servicios nativo"
+
+msgid "the native network manager is installed and running"
+msgstr "el administrador de red nativo está instalado y en ejecución"
+
+msgid "select an exact native access point or saved profile from the current networks"
+msgstr "elige un punto de acceso nativo exacto o un perfil guardado de las redes actuales"
+
+msgid "could not disconnect"
+msgstr "no se pudo desconectar"
+
+msgid "the wifi disconnect could not be confirmed"
+msgstr "no se pudo confirmar la desconexión del Wi-Fi"
+
+msgid "select the exact saved Wi-Fi profile from the current networks"
+msgstr "elige el perfil de Wi-Fi guardado exacto de las redes actuales"
+
+msgid "a Wi-Fi join receipt belongs to Wi-Fi recovery"
+msgstr "un recibo de conexión Wi-Fi pertenece a la recuperación del Wi-Fi"
+
+msgid "would recover the selected native Wi-Fi connection"
+msgstr "recuperaría la conexión Wi-Fi nativa elegida"
+
+msgid "choose a native network interface"
+msgstr "elige una interfaz de red nativa"
+
+msgid "address takes a prefix and gateway"
+msgstr "address admite un prefijo y una puerta de enlace"
+
+msgid "dns takes servers"
+msgstr "dns admite servidores"
+
+msgid "macOS owns its network settings"
+msgstr "macOS gestiona sus propios ajustes de red"
+
+msgid "network show takes an interface"
+msgstr "network show admite una interfaz"
+
+msgid "network address takes an interface, address with prefix and gateway (or none)"
+msgstr "network address admite una interfaz, una dirección con prefijo y una puerta de enlace (o none)"
+
+msgid "network dns takes an interface and servers (comma separated, or auto)"
+msgstr "network dns admite una interfaz y servidores (separados por comas, o auto)"
+
+msgid "network takes setup, show, address, auto, dns or restore"
+msgstr "network admite setup, show, address, auto, dns o restore"
+
+msgid "the selected native connection belongs to a different IP family"
+msgstr "la conexión nativa elegida pertenece a otra familia de IP"
+
+msgid "select one exact Bluetooth device and adapter from the current list"
+msgstr "elige un dispositivo Bluetooth y un adaptador exactos de la lista actual"
+
+msgid "select the Bluetooth adapter from the current list"
+msgstr "elige el adaptador Bluetooth de la lista actual"
+
+msgid "git is not installed"
+msgstr "git no está instalado"
+
+msgid "ssh-keygen is not installed: a release tag's signature cannot be read (the openssh package)"
+msgstr "ssh-keygen no está instalado: no se puede leer la firma de una etiqueta de versión (el paquete openssh)"
+
+msgid "no allowed-signers beside spark-shell: not a clone of spark-shell"
+msgstr "no hay allowed-signers junto a spark-shell: no es un clon de spark-shell"
+
+msgid "could not fetch the tags from origin"
+msgstr "no se pudieron traer las etiquetas de origin"
+
+msgid "media player"
+msgstr "reproductor multimedia"
+
+msgid "that is not a folder in the folders given"
+msgstr "eso no es una carpeta de las indicadas"
+
+msgid "a name is one plain name: no slash, not hidden, 255 characters at most"
+msgstr "un nombre es un nombre simple: sin barra, no oculto, de 255 caracteres como máximo"
+
+msgid "newest first"
+msgstr "más recientes primero"
+
+msgid "could not confirm the trash operation"
+msgstr "no se pudo confirmar la operación de papelera"
+
+msgid "the file was moved, but its trash entry could not be confirmed"
+msgstr "el archivo se movió, pero no se pudo confirmar su entrada en la papelera"
+
+msgid "the trash is empty already"
+msgstr "la papelera ya está vacía"
+
+msgid "could not empty the trash"
+msgstr "no se pudo vaciar la papelera"
+
+msgid "font  WSL has no console: the font is Windows Terminal's"
+msgstr "fuente  WSL no tiene consola: la fuente es la de Windows Terminal"
+
+msgid "font  there is no console-setup, vconsole.conf or rc.conf here"
+msgstr "fuente  aquí no hay console-setup, vconsole.conf ni rc.conf"
+
+msgid "font  unset: the console keeps its font (spark-shell font list shows the faces)"
+msgstr "fuente  sin definir: la consola conserva su fuente (spark-shell font list muestra las tipografías)"
+
+msgid "The monospace faces here, by PostScript name (the size is points, 13):"
+msgstr "Las tipografías monoespaciadas de aquí, por nombre PostScript (el tamaño es en puntos, 13):"
+
+msgid "Font Book shows any other font's PostScript name."
+msgstr "Font Book muestra el nombre PostScript de cualquier otra fuente."
+
+msgid "WSL has no console: the font is Windows Terminal's."
+msgstr "WSL no tiene consola: la fuente es la de Windows Terminal."
+
+msgid "There is no console-setup, vconsole.conf or rc.conf here."
+msgstr "Aquí no hay console-setup, vconsole.conf ni rc.conf."
+
+msgid "No console fonts under /usr/share/kbd/consolefonts or /usr/share/consolefonts."
+msgstr "No hay fuentes de consola en /usr/share/kbd/consolefonts ni en /usr/share/consolefonts."
+
+msgid "git is not installed, and it fetches the gallery"
+msgstr "git no está instalado y trae la galería"
+
+msgid "ssh-keygen (openssh) is not installed, and it checks the gallery's signature"
+msgstr "ssh-keygen (openssh) no está instalado y comprueba la firma de la galería"
+
+msgid "no allowed-signers beside spark-shell: no key can vouch for the gallery"
+msgstr "no hay allowed-signers junto a spark-shell: ninguna clave puede avalar la galería"
+
+msgid "its picture is not a file that can be read"
+msgstr "su imagen no es un archivo que se pueda leer"
+
+msgid "its picture is not one that can be read"
+msgstr "su imagen no es de las que se pueden leer"
+
+msgid "it has no look.env or no palette.env"
+msgstr "no tiene look.env o palette.env"
+
+msgid "its look.env or palette.env is not plain ASCII"
+msgstr "su look.env o palette.env no es ASCII simple"
+
+msgid "its look.env is not of format 2"
+msgstr "su look.env no es del formato 2"
+
+msgid "its ALPHA is not 0.5 to 1: a shared theme keeps windows readable"
+msgstr "su ALPHA no está entre 0.5 y 1: un tema compartido mantiene las ventanas legibles"
+
+msgid "its ANIMATION is own, and it has no opening and closing of its own"
+msgstr "su ANIMATION es own y no tiene apertura ni cierre propios"
+
+msgid "it names a PICTURE its WALLPAPER does not use"
+msgstr "nombra una PICTURE que su WALLPAPER no usa"
+
+msgid "spark-shell theme install NAME puts one in place and uses it."
+msgstr "spark-shell theme install NAME instala uno y lo usa."
+
+msgid "a running sway shows it now"
+msgstr "un sway en ejecución lo muestra ahora"
+
+msgid "spark is not installed, so there is no chat (github.com/forgewright-ai/spark)"
+msgstr "spark no está instalado, así que no hay chat (github.com/forgewright-ai/spark)"
+
+msgid "the AI is off on this account (settings, accounts): no chat"
+msgstr "la IA está desactivada en esta cuenta (ajustes, cuentas): sin chat"
+
+msgid "a name for it: "
+msgstr "un nombre para ella: "
+
+msgid "not saved: no name"
+msgstr "no se guardó: sin nombre"
+
+msgid "when and what (fri 9am call the vet): "
+msgstr "cuándo y qué (vie 9am llamar al veterinario): "
+
+msgid "no reminder: no words"
+msgstr "sin recordatorio: sin palabras"
+
+msgid "language takes use"
+msgstr "language admite use"
+
+msgid "shell: a terminal with a prompt, terminal"
+msgstr "shell: una terminal con un prompt, terminal"
+
+msgid "fzf is not installed (spark-shell on)"
+msgstr "fzf no está instalado (spark-shell on)"
+
+msgid "nothing changed"
+msgstr "nada cambió"
+
+msgid "nothing written, so no new note"
+msgstr "no se escribió nada, así que no hay nota nueva"
+
+msgid "no reminders ahead (spark-shell reminders add tomorrow 9:00 call the dentist sets one)"
+msgstr "no hay recordatorios próximos (spark-shell reminders add tomorrow 9:00 call the dentist crea uno)"
+
+msgid "due now"
+msgstr "vence ahora"
+
+msgid "one screen, %s"
+msgstr "una pantalla, %s"
+
+msgid "screens: %s"
+msgstr "pantallas: %s"
+
+msgid "invalid window rule"
+msgstr "regla de ventana no válida"
+
+msgid "shell syntax or a control character"
+msgstr "sintaxis de shell o un carácter de control"
+
+msgid "a comma starts a second sway command"
+msgstr "una coma inicia un segundo comando de sway"
+
+msgid "window with no name"
+msgstr "ventana sin nombre"
+
+msgid "invalid terminal launch"
+msgstr "inicio de terminal no válido"
+
+msgid "invalid terminal lease"
+msgstr "concesión de terminal no válida"
+
+msgid "invalid terminal size"
+msgstr "tamaño de terminal no válido"
+
+msgid "a variable before a program is shell syntax"
+msgstr "una variable antes de un programa es sintaxis de shell"
+
+msgid "an app is named, not a path"
+msgstr "se nombra una aplicación, no una ruta"
+
+msgid "exec of nothing"
+msgstr "exec de nada"
+
+msgid "a page or a file, not a flag"
+msgstr "una página o un archivo, no una opción"
+
+msgid "  terminal app did not confirm its minimum size"
+msgstr "  la aplicación de terminal no confirmó su tamaño mínimo"
+
+msgid "nothing ran"
+msgstr "nada se ejecutó"
+
+msgid "the layout workspace could not be opened"
+msgstr "no se pudo abrir el espacio de trabajo de la disposición"
+
+msgid "the layout did not finish; some windows may already be open"
+msgstr "la disposición no terminó; puede que ya haya ventanas abiertas"
+
+msgid "  window rule refused"
+msgstr "  regla de ventana rechazada"
+
+msgid "  window rule skipped: no single new window"
+msgstr "  regla de ventana omitida: no hay una única ventana nueva"
+
+msgid "jq is not installed (spark-shell on)"
+msgstr "jq no está instalado (spark-shell on)"
+
+msgid "tmux is not installed (spark-shell on)"
+msgstr "tmux no está instalado (spark-shell on)"
+
+msgid "no apps found on this machine (no desktop entries, no chosen packages)"
+msgstr "no se encontraron aplicaciones en este equipo (sin entradas de escritorio ni paquetes elegidos)"
+
+msgid "spark did not answer: %s"
+msgstr "spark no respondió: %s"
+
+msgid "the answer was not a layout (spark-shell layout -v shows it)"
+msgstr "la respuesta no era una disposición (spark-shell layout -v la muestra)"
+
+msgid "no window of the answer may open"
+msgstr "no puede abrirse ninguna ventana de la respuesta"
+
+msgid "no layout before this one in the last ten"
+msgstr "no hay una disposición anterior a esta entre las últimas diez"
+
+msgid "back takes no word"
+msgstr "back no admite palabras"
+
+msgid "portals need the sway desktop"
+msgstr "los portales necesitan el escritorio sway"
+
+msgid "portals need the running desktop and its session bus"
+msgstr "los portales necesitan el escritorio en ejecución y su bus de sesión"
+
+msgid "the desktop bus tools are missing (spark-shell on desktop)"
+msgstr "faltan las herramientas del bus del escritorio (spark-shell on desktop)"
+
+msgid "the desktop portal environment is ready"
+msgstr "el entorno de portales del escritorio está listo"
+
+msgid "the login screen takes the screens at spark-shell on login (sudo)"
+msgstr "la pantalla de inicio toma las pantallas con spark-shell on login (sudo)"
+
+msgid "wallpaper: a hidden file is not offered"
+msgstr "fondo de pantalla: no se ofrece un archivo oculto"
+
+msgid "side by side"
+msgstr "lado a lado"
+
+msgid "in tabs"
+msgstr "en pestañas"
+
+msgid "a player is asked to play or pause"
+msgstr "se pide a un reproductor que reproduzca o pause"
+
+msgid "not on macOS, which has its own media keys"
+msgstr "no en macOS, que tiene sus propias teclas multimedia"
+
+msgid "the network drive could not be connected"
+msgstr "no se pudo conectar la unidad de red"
+
+msgid "the network drive could not be disconnected"
+msgstr "no se pudo desconectar la unidad de red"
+
+msgid "network drives need gvfs (spark-shell on desktop installs it)"
+msgstr "las unidades de red necesitan gvfs (spark-shell on desktop lo instala)"
+
+msgid "login takes on or off"
+msgstr "login admite on u off"
+
+msgid "restore takes saved login, yes or no and connected yes or no"
+msgstr "restore admite inicio de sesión guardado, yes o no y conectado yes o no"
+
+msgid "network drives take connect, disconnect, forget, login, restore or open"
+msgstr "las unidades de red admiten connect, disconnect, forget, login, restore u open"
+
+msgid "storage: login takes a share's address and state on or off"
+msgstr "storage: login admite la dirección de un recurso y el estado on u off"
+
+msgid "storage: restore takes a share's address, saved login, yes or no and connected yes or no"
+msgstr "storage: restore admite la dirección de un recurso, inicio de sesión guardado, yes o no y conectado yes o no"
+
+msgid "storage: no network drive %s is saved or connected"
+msgstr "storage: no hay una unidad de red %s guardada ni conectada"
+
+msgid "add takes the words of the note"
+msgstr "add admite las palabras de la nota"
+
+msgid "more than one note has that title; use its filename before the colon"
+msgstr "más de una nota tiene ese título; usa su nombre de archivo antes de los dos puntos"
+
+msgid "that note file is no longer available"
+msgstr "ese archivo de nota ya no está disponible"
+
+msgid "could not write the note"
+msgstr "no se pudo escribir la nota"
+
+msgid "find takes the words to look for"
+msgstr "find admite las palabras que buscar"
+
+msgid "select an existing note by its exact filename"
+msgstr "elige una nota existente por su nombre de archivo exacto"
+
+msgid "the note is no longer a regular file"
+msgstr "la nota ya no es un archivo normal"
+
+msgid "could not prepare the note; nothing was written"
+msgstr "no se pudo preparar la nota; no se escribió nada"
+
+msgid "the note changed during editing; those changes are preserved"
+msgstr "la nota cambió durante la edición; esos cambios se conservan"
+
+msgid "could not commit the note"
+msgstr "no se pudo guardar la nota"
+
+msgid "the note changed before readback; the result is unconfirmed"
+msgstr "la nota cambió antes de la lectura; el resultado no está confirmado"
+
+msgid "the note title changed since this receipt"
+msgstr "el título de la nota cambió desde este recibo"
+
+msgid "do not disturb on: notifications wait out of sight"
+msgstr "no molestar activado: las notificaciones esperan fuera de la vista"
+
+msgid "do not disturb off"
+msgstr "no molestar desactivado"
+
+msgid "nothing to dismiss"
+msgstr "nada que descartar"
+
+msgid "nothing in the history"
+msgstr "nada en el historial"
+
+msgid "the last one is on the screen again"
+msgstr "la última vuelve a estar en pantalla"
+
+msgid "the last one stays in the list: nothing pops up now"
+msgstr "la última se queda en la lista: nada aparece ahora"
+
+msgid "nothing on the screen to open"
+msgstr "nada en pantalla que abrir"
+
+msgid "the notifications have the keys"
+msgstr "las notificaciones tienen las teclas"
+
+msgid "firewall: native service preset verification is unavailable; package installation stopped"
+msgstr "cortafuegos: la verificación de preajustes de servicios nativos no está disponible; se detuvo la instalación del paquete"
+
+msgid "firewall: native preset directories cannot be inspected; package installation stopped"
+msgstr "cortafuegos: no se pueden inspeccionar los directorios de preajustes nativos; se detuvo la instalación del paquete"
+
+msgid "firewall: native presets exceed the inspection bound; package installation stopped"
+msgstr "cortafuegos: los preajustes nativos superan el límite de inspección; se detuvo la instalación del paquete"
+
+msgid "firewall: native presets could not be inspected safely; package installation stopped"
+msgstr "cortafuegos: los preajustes nativos no se pudieron inspeccionar con seguridad; se detuvo la instalación del paquete"
+
+msgid "firewall: native service presets could not be verified; package installation stopped"
+msgstr "cortafuegos: los preajustes de servicios nativos no se pudieron verificar; se detuvo la instalación del paquete"
+
+msgid "firewall: native presets would enable nftables.service; review that policy before installing the backend"
+msgstr "cortafuegos: los preajustes nativos activarían nftables.service; revisa esa política antes de instalar el motor"
+
+msgid "firewall: native presets changed during review; package installation stopped"
+msgstr "cortafuegos: los preajustes nativos cambiaron durante la revisión; se detuvo la instalación del paquete"
+
+msgid "firewall: linked native unit directories need package review; their configuration is preserved"
+msgstr "cortafuegos: los directorios de unidades nativas enlazados necesitan revisión del paquete; su configuración se conserva"
+
+msgid "firewall: an existing native nftables service needs package review; its configuration is preserved"
+msgstr "cortafuegos: un servicio nftables nativo existente necesita revisión del paquete; su configuración se conserva"
+
+msgid "firewall: a native nftables activation link needs package review; its configuration is preserved"
+msgstr "cortafuegos: un enlace de activación nativo de nftables necesita revisión del paquete; su configuración se conserva"
+
+msgid "firewall: package installed, but native service inactivity could not be verified; inspect nftables.service before continuing (native changes are preserved)"
+msgstr "cortafuegos: paquete instalado, pero no se pudo verificar la inactividad del servicio nativo; revisa nftables.service antes de continuar (los cambios nativos se conservan)"
+
+msgid "its look.env is not a file"
+msgstr "su look.env no es un archivo"
+
+msgid "its look.env cannot be read"
+msgstr "no se puede leer su look.env"
+
+msgid "its look.env holds a control character"
+msgstr "su look.env contiene un carácter de control"
+
+msgid "its FACE is not neon, argon, xenon, radon or krypton"
+msgstr "su FACE no es neon, argon, xenon, radon ni krypton"
+
+msgid "its GALLERY is not a gallery release (gallery-v1, gallery-v2...)"
+msgstr "su GALLERY no es una versión de galería (gallery-v1, gallery-v2...)"
+
+msgid "its ALPHA is not 0 to 1"
+msgstr "su ALPHA no está entre 0 y 1"
+
+msgid "its POINTER is not a cursor theme's NAME and SIZE"
+msgstr "su POINTER no es el NAME y el SIZE de un tema de cursor"
+
+msgid "its DRAWING is not one of the drawings"
+msgstr "su DRAWING no es uno de los dibujos"
+
+msgid "its PALETTE is not a palette's name"
+msgstr "su PALETTE no es el nombre de una paleta"
+
+msgid "its PICTURE is not a file name in the folder"
+msgstr "su PICTURE no es un nombre de archivo de la carpeta"
+
+msgid "its PICTURE is not a file of the folder's own"
+msgstr "su PICTURE no es un archivo propio de la carpeta"
+
+msgid "preview takes a palette's name, or off"
+msgstr "preview admite el nombre de una paleta, u off"
+
+msgid "none has no colors to show"
+msgstr "none no tiene colores que mostrar"
+
+msgid "the look in use is on the screen again"
+msgstr "el aspecto en uso vuelve a estar en pantalla"
+
+msgid "the action completed, but its undo journal could not be saved"
+msgstr "la acción se completó, pero no se pudo guardar su registro de deshacer"
+
+msgid "the browser did not open"
+msgstr "el navegador no se abrió"
+
+msgid "xdg-open is not installed, so nothing opens the page"
+msgstr "xdg-open no está instalado, así que nada abre la página"
+
+msgid "opened in the browser"
+msgstr "abierto en el navegador"
+
+msgid "shuts down"
+msgstr "se apaga"
+
+msgid "this machine cannot suspend"
+msgstr "este equipo no puede suspender"
+
+msgid "the desktop could not be locked, so the machine did not suspend"
+msgstr "no se pudo bloquear el escritorio, así que el equipo no se suspendió"
+
+msgid "the machine did not suspend"
+msgstr "el equipo no se suspendió"
+
+msgid "logging out"
+msgstr "cerrando sesión"
+
+msgid "could not lock"
+msgstr "no se pudo bloquear"
+
+msgid "the lock did not come up"
+msgstr "el bloqueo no apareció"
+
+msgid "back from suspend"
+msgstr "de vuelta de la suspensión"
+
+msgid "select an exact native Wi-Fi target from the current networks"
+msgstr "elige un destino Wi-Fi nativo exacto de las redes actuales"
+
+msgid "no password given, so not connected"
+msgstr "no se dio contraseña, así que no se conectó"
+
+msgid "alpha is 0 to 1, as 0.95"
+msgstr "alpha va de 0 a 1, como 0.95"
+
+msgid "transparency takes more or less, or a percent from 0 to 50"
+msgstr "transparency admite more o less, o un porcentaje de 0 a 50"
+
+msgid "say what you want to do"
+msgstr "di lo que quieres hacer"
+
+msgid "a terminal window needs the desktop"
+msgstr "una ventana de terminal necesita el escritorio"
+
+msgid "the terminal opened no window"
+msgstr "la terminal no abrió ninguna ventana"
+
+msgid "opened a terminal"
+msgstr "se abrió una terminal"
+
+msgid "capture needs the desktop: run spark-shell on desktop"
+msgstr "capture necesita el escritorio: ejecuta spark-shell on desktop"
+
+msgid "a layout switch needs the desktop"
+msgstr "un cambio de disposición necesita el escritorio"
+
+msgid "bar shown"
+msgstr "barra mostrada"
+
+msgid "tray takes on or off"
+msgstr "tray admite on u off"
+
+msgid "opening an app needs the desktop"
+msgstr "abrir una aplicación necesita el escritorio"
+
+msgid "that window is no longer open"
+msgstr "esa ventana ya no está abierta"
+
+msgid "saving what is open needs the desktop"
+msgstr "guardar lo que está abierto necesita el escritorio"
+
+msgid "a name for it"
+msgstr "un nombre para ella"
+
+msgid "nothing is open on this workspace"
+msgstr "no hay nada abierto en este espacio de trabajo"
+
+msgid "a name for it, in letters"
+msgstr "un nombre para ella, en letras"
+
+msgid "nothing to undo"
+msgstr "nada que deshacer"
+
+msgid "recovery ran, but its journal could not be updated"
+msgstr "la recuperación se ejecutó, pero no se pudo actualizar su registro"
+
+msgid "the undo journal names an unavailable operation; no recovery was started"
+msgstr "el registro de deshacer nombra una operación no disponible; no se inició ninguna recuperación"
+
+msgid "the undo journal contains an invalid call; no recovery was started"
+msgstr "el registro de deshacer contiene una llamada no válida; no se inició ninguna recuperación"
+
+msgid "recovery requires local human authorization; use the native action"
+msgstr "la recuperación requiere autorización humana local; usa la acción nativa"
+
+msgid "recovery cannot take credentials from a journal"
+msgstr "la recuperación no puede tomar credenciales de un registro"
+
+msgid "the undo journal has invalid arguments; no recovery was started"
+msgstr "el registro de deshacer tiene argumentos no válidos; no se inició ninguna recuperación"
+
+msgid "the dialog's window is not found"
+msgstr "no se encuentra la ventana del diálogo"
+
+msgid "full screen could not make room for the video"
+msgstr "la pantalla completa no pudo hacer espacio para el video"
+
+msgid "macOS has no boot menu or kernel line to quiet."
+msgstr "macOS no tiene menú de arranque ni línea de kernel que silenciar."
+
+msgid "WSL has no boot of its own: Windows boots it."
+msgstr "WSL no tiene arranque propio: lo arranca Windows."
+
+msgid "This Arch has no unified kernel image, so its kernel line is the boot loader's and stays as it is."
+msgstr "Este Arch no tiene imagen de kernel unificada, así que su línea de kernel es la del cargador de arranque y queda como está."
+
+msgid "This Linux boots through grub2-mkconfig, whose boot entries spark-shell does not edit, so the boot stays as it is (Fedora and openSUSE boot quiet already)."
+msgstr "Este Linux arranca con grub2-mkconfig, cuyas entradas de arranque spark-shell no edita, así que el arranque queda como está (Fedora y openSUSE ya arrancan en silencio)."
+
+msgid "There is no GRUB with update-grub here, so the boot loader stays as it is."
+msgstr "Aquí no hay GRUB con update-grub, así que el cargador de arranque queda como está."
+
+msgid "login  on: a bare login prompt, no notice, no kernel line"
+msgstr "login  on: un inicio de sesión simple, sin aviso ni línea de kernel"
+
+msgid "login  off: the distro's notice and the kernel line (spark-shell quiet login on)"
+msgstr "login  off: el aviso de la distribución y la línea de kernel (spark-shell quiet login on)"
+
+msgid "boot   on: no boot menu, no kernel messages"
+msgstr "boot   on: sin menú de arranque ni mensajes del kernel"
+
+msgid "boot   off: the boot menu and the kernel's messages (spark-shell quiet boot on)"
+msgstr "boot   off: el menú de arranque y los mensajes del kernel (spark-shell quiet boot on)"
+
+msgid "this week"
+msgstr "esta semana"
+
+msgid "Reminders need Python 3 to verify the local time before saving."
+msgstr "Los recordatorios necesitan Python 3 para verificar la hora local antes de guardar."
+
+msgid "no reminder done to bring back"
+msgstr "no hay recordatorio hecho que recuperar"
+
+msgid "another calendar owns that event"
+msgstr "otro calendario es dueño de ese evento"
+
+msgid "a reminder takes a day and a time, then the words (tomorrow 09:00 call the dentist), a time alone for today or else tomorrow (5pm gym), or a while from now (gym in 10 minutes)"
+msgstr "un recordatorio admite un día y una hora, luego las palabras (tomorrow 09:00 call the dentist), una hora sola para hoy o si no mañana (5pm gym), o un rato desde ahora (gym in 10 minutes)"
+
+msgid "could not create a private reminder identity; nothing saved"
+msgstr "no se pudo crear una identidad privada de recordatorio; no se guardó nada"
+
+msgid "at the top of the screen"
+msgstr "en la parte superior de la pantalla"
+
+msgid "not on macOS, which has its own login screen"
+msgstr "no en macOS, que tiene su propia pantalla de inicio de sesión"
+
+msgid "expected is a file version from an undo receipt"
+msgstr "expected es una versión de archivo de un recibo de deshacer"
+
+msgid "item is the trash entry from an undo receipt"
+msgstr "item es la entrada de papelera de un recibo de deshacer"
+
+msgid "spark-shell sbom: jq is not installed (spark-shell on)"
+msgstr "spark-shell sbom: jq no está instalado (spark-shell on)"
+
+msgid "spark-shell sbom: no package manager here that this repo knows (pacman, apt, xbps, brew)"
+msgstr "spark-shell sbom: aquí no hay un administrador de paquetes que este repositorio conozca (pacman, apt, xbps, brew)"
+
+msgid "scale takes a positive decimal"
+msgstr "scale admite un decimal positivo"
+
+msgid "transform takes normal, 90, 180 or 270 (clockwise); no mirrored orientation"
+msgstr "transform admite normal, 90, 180 o 270 (en sentido horario); sin orientación en espejo"
+
+msgid "a screen is required"
+msgstr "se requiere una pantalla"
+
+msgid "display configuration changed during apply; those changes are preserved"
+msgstr "la configuración de pantalla cambió durante la aplicación; esos cambios se conservan"
+
+msgid "display configuration could not be confirmed"
+msgstr "no se pudo confirmar la configuración de pantalla"
+
+msgid "that display receipt is not available"
+msgstr "ese recibo de pantalla no está disponible"
+
+msgid "invalid display recovery record"
+msgstr "registro de recuperación de pantalla no válido"
+
+msgid "brightness takes a screen by its port"
+msgstr "brightness admite una pantalla por su puerto"
+
+msgid "brightness could not be read; nothing changed"
+msgstr "no se pudo leer el brillo; no se cambió nada"
+
+msgid "brightness changed since this receipt; those changes are preserved"
+msgstr "el brillo cambió desde este recibo; esos cambios se conservan"
+
+msgid "brightness takes 1 to 100, up or down"
+msgstr "brightness admite de 1 a 100, up o down"
+
+msgid "brightness changed before apply; inspect it again"
+msgstr "el brillo cambió antes de aplicar; revísalo de nuevo"
+
+msgid "brightness could not be set; inspect its current value"
+msgstr "no se pudo ajustar el brillo; revisa su valor actual"
+
+msgid "brightness readback failed; the result is unconfirmed"
+msgstr "falló la lectura del brillo; el resultado no está confirmado"
+
+msgid "the display did not confirm the requested brightness"
+msgstr "la pantalla no confirmó el brillo pedido"
+
+msgid "spark is not installed"
+msgstr "spark no está instalado"
+
+msgid "spark's engine is not installed (llama-server)"
+msgstr "el motor de spark no está instalado (llama-server)"
+
+msgid "the model is not installed (spark-shell on)"
+msgstr "el modelo no está instalado (spark-shell on)"
+
+msgid "no Wayland compositor here: the dialog opens no window of its own"
+msgstr "no hay compositor Wayland aquí: el diálogo no abre ventana propia"
+
+msgid "spark-shell: nothing was changed."
+msgstr "spark-shell: no se cambió nada."
+
+msgid "It adds a GRUB settings file and runs update-grub (sudo)."
+msgstr "Agrega un archivo de ajustes de GRUB y ejecuta update-grub (sudo)."
+
+msgid "It edits the kernel command line and runs mkinitcpio -P (sudo)."
+msgstr "Edita la línea de comandos del kernel y ejecuta mkinitcpio -P (sudo)."
+
+msgid "It edits the GRUB settings and the runit boot files (sudo)."
+msgstr "Edita los ajustes de GRUB y los archivos de arranque de runit (sudo)."
+
+msgid "spark-shell quiet boot off puts it back."
+msgstr "spark-shell quiet boot off lo deja como estaba."
+
+msgid "spark-shell: the packages are not in; setup stopped before changing shell or desktop files."
+msgstr "spark-shell: los paquetes no están; la instalación se detuvo antes de cambiar archivos del shell o del escritorio."
+
+msgid "spark-shell: package installation failed; setup stopped before changing shell or desktop files."
+msgstr "spark-shell: falló la instalación de paquetes; la instalación se detuvo antes de cambiar archivos del shell o del escritorio."
+
+msgid "its card's record is not one of ours; nothing changed"
+msgstr "el registro de su tarjeta no es de los nuestros; no se cambió nada"
+
+msgid "its card's profile changed; those changes are preserved"
+msgstr "el perfil de su tarjeta cambió; esos cambios se conservan"
+
+msgid "its card did not take its profile back; nothing changed"
+msgstr "su tarjeta no recuperó su perfil; no se cambió nada"
+
+msgid "asoundrc is yours"
+msgstr "asoundrc es tuyo"
+
+msgid "the audio configuration changed; those changes are preserved"
+msgstr "la configuración de audio cambió; esos cambios se conservan"
+
+msgid "ALSA refused the file"
+msgstr "ALSA rechazó el archivo"
+
+msgid "ALSA refused the file; recovery could not be confirmed"
+msgstr "ALSA rechazó el archivo; no se pudo confirmar la recuperación"
+
+msgid "no audio system found"
+msgstr "no se encontró un sistema de audio"
+
+msgid "no output found"
+msgstr "no se encontró una salida"
+
+msgid "that sound receipt is not available"
+msgstr "ese recibo de sonido no está disponible"
+
+msgid "sound changed since this receipt; those changes are preserved"
+msgstr "el sonido cambió desde este recibo; esos cambios se conservan"
+
+msgid "invalid sound level"
+msgstr "nivel de sonido no válido"
+
+msgid "sound recovery record could not be written; nothing changed"
+msgstr "no se pudo escribir el registro de recuperación del sonido; no se cambió nada"
+
+msgid "sound changed before apply; inspect it again"
+msgstr "el sonido cambió antes de aplicar; revísalo de nuevo"
+
+msgid "the audio target changed during apply; the result is unconfirmed"
+msgstr "el destino de audio cambió durante la aplicación; el resultado no está confirmado"
+
+msgid "sound changed, but its recovery record could not be completed"
+msgstr "el sonido cambió, pero no se pudo completar su registro de recuperación"
+
+msgid "on plain ALSA the mic follows the output's card"
+msgstr "en ALSA simple el micrófono sigue la tarjeta de la salida"
+
+msgid "the current audio device is not available"
+msgstr "el dispositivo de audio actual no está disponible"
+
+msgid "the audio devices changed before apply"
+msgstr "los dispositivos de audio cambiaron antes de aplicar"
+
+msgid "the selected audio device could not be confirmed"
+msgstr "no se pudo confirmar el dispositivo de audio elegido"
+
+msgid "the bar has the keys: the arrows move, Enter acts, Esc leaves"
+msgstr "la barra tiene las teclas: las flechas mueven, Enter actúa, Esc sale"
+
+msgid "udisksctl is not installed (spark-shell on desktop)"
+msgstr "udisksctl no está instalado (spark-shell on desktop)"
+
+msgid "the mount point could not be confirmed"
+msgstr "no se pudo confirmar el punto de montaje"
+
+msgid "it is a folder"
+msgstr "es una carpeta"
+
+msgid "it is read only"
+msgstr "es de solo lectura"
+
+msgid "shell startup"
+msgstr "inicio del shell"
+
+msgid "console font"
+msgstr "fuente de la consola"
+
+msgid "login screen"
+msgstr "pantalla de inicio de sesión"
+
+msgid "semantic search"
+msgstr "búsqueda semántica"
+
+msgid "no supported package manager here"
+msgstr "no hay un administrador de paquetes compatible aquí"
+
+msgid "sway is the desktop: use log out in power"
+msgstr "sway es el escritorio: usa cerrar sesión en energía"
+
+msgid "the check printed nothing"
+msgstr "la comprobación no imprimió nada"
+
+msgid "cannot copy: the clipboard did not take it"
+msgstr "no se puede copiar: el portapapeles no lo tomó"
+
+msgid "details copied"
+msgstr "detalles copiados"
+
+msgid "foot is not installed (spark-shell on desktop)"
+msgstr "foot no está instalado (spark-shell on desktop)"
+
+msgid "Not all of it is done: the todo rows above say what is left."
+msgstr "No todo está hecho: las filas de tareas de arriba dicen lo que falta."
+
+msgid "Repainted 1 open terminal."
+msgstr "Se repintó 1 terminal abierta."
+
+msgid "theme  unset: the palette stays as it is (spark-shell theme list shows them)"
+msgstr "theme  sin definir: la paleta queda como está (spark-shell theme list las muestra)"
+
+msgid "  none: the console's and the terminal's default colors"
+msgstr "  ninguno: los colores predeterminados de la consola y de la terminal"
+
+msgid "The last looks (spark-shell theme back steps through them):"
+msgstr "Los últimos aspectos (spark-shell theme back los recorre):"
+
+msgid "spark-shell theme NAME uses one everywhere; theme save NAME keeps the look in use."
+msgstr "spark-shell theme NAME usa uno en todas partes; theme save NAME guarda el aspecto en uso."
+
+msgid "jq is not installed, and it reads a theme's family"
+msgstr "jq no está instalado y lee la familia de un tema"
+
+msgid "the wallpaper in use cannot be read"
+msgstr "no se puede leer el fondo de pantalla en uso"
+
+msgid "the background"
+msgstr "el fondo"
+
+msgid "the theme plays its own opening and closing"
+msgstr "el tema reproduce su propia apertura y cierre"
+
+msgid "face takes neon, argon, xenon, radon or krypton"
+msgstr "face admite neon, argon, xenon, radon o krypton"
+
+msgid "on a Mac the text is Terminal.app's: spark-shell font FACE SIZE"
+msgstr "en un Mac el texto es el de Terminal.app: spark-shell font FACE SIZE"
+
+msgid "family takes stone, star or banner"
+msgstr "family admite stone, star o banner"
+
+msgid "icons takes on or off"
+msgstr "icons admite on u off"
+
+msgid "spacing takes none, groups or rows"
+msgstr "spacing admite none, groups o rows"
+
+msgid "glyphs takes signs or words"
+msgstr "glyphs admite signs o words"
+
+msgid "the moving wallpaper is the Linux desktop's: macOS has its own"
+msgstr "el fondo animado es del escritorio Linux: macOS tiene el suyo"
+
+msgid "the moving wallpaper is the desktop's: spark-shell on desktop first"
+msgstr "el fondo animado es del escritorio: primero spark-shell on desktop"
+
+msgid "motion takes on or off"
+msgstr "motion admite on u off"
+
+msgid "moving wallpaper off"
+msgstr "fondo animado desactivado"
+
+msgid "transparency off"
+msgstr "transparencia desactivada"
+
+msgid "transparency is off already"
+msgstr "la transparencia ya está desactivada"
+
+msgid "no palette from those words: %s"
+msgstr "no hay paleta con esas palabras: %s"
+
+msgid "the display recovery timer could not be recorded; nothing changed"
+msgstr "no se pudo registrar el temporizador de recuperación de la pantalla; no se cambió nada"
+
+msgid "the display did not confirm the requested setting"
+msgstr "la pantalla no confirmó el ajuste pedido"
+
+msgid "the screens could not be placed edge to edge; the trial went back"
+msgstr "no se pudieron colocar las pantallas borde con borde; la prueba se revirtió"
+
+msgid "turned right"
+msgstr "girada a la derecha"
+
+msgid "upside down"
+msgstr "boca abajo"
+
+msgid "turned left"
+msgstr "girada a la izquierda"
+
+msgid "upright"
+msgstr "vertical"
+
+msgid "the display refused recovery; the trial record is retained"
+msgstr "la pantalla rechazó la recuperación; el registro de la prueba se conserva"
+
+msgid "display recovery could not be verified; the trial record is retained"
+msgstr "no se pudo verificar la recuperación de la pantalla; el registro de la prueba se conserva"
+
+msgid "the screens could not be placed again; the trial record is retained"
+msgstr "no se pudieron colocar de nuevo las pantallas; el registro de la prueba se conserva"
+
+msgid "the display target changed; the trial is not kept"
+msgstr "el destino de la pantalla cambió; la prueba no se conserva"
+
+msgid "the display changed since this trial; inspect it before keeping it"
+msgstr "la pantalla cambió desde esta prueba; revísala antes de conservarla"
+
+msgid "the screens could not be placed edge to edge; inspect them before keeping it"
+msgstr "no se pudieron colocar las pantallas borde con borde; revísalas antes de conservarla"
+
+msgid "a display trial is pending: explicitly keep it or go back before another change"
+msgstr "hay una prueba de pantalla pendiente: consérvala o vuelve atrás antes de otro cambio"
+
+msgid "that display trial is no longer current; inspect the screen again"
+msgstr "esa prueba de pantalla ya no está vigente; revisa la pantalla de nuevo"
+
+msgid "display kept, but its recovery record is unconfirmed"
+msgstr "pantalla conservada, pero su registro de recuperación no está confirmado"
+
+msgid "the action completed, but its undo could not be recorded"
+msgstr "la acción se completó, pero no se pudo registrar su deshacer"
+
+msgid "clock synced"
+msgstr "reloj sincronizado"
+
+msgid "clock synced by ntpd"
+msgstr "reloj sincronizado por ntpd"
+
+msgid "clock not synced by ntpd"
+msgstr "reloj no sincronizado por ntpd"
+
+msgid "clock sync is not reported"
+msgstr "no se informa de la sincronización del reloj"
+
+msgid "changing the time zone needs system permission: run spark-shell desktop time zone at a terminal"
+msgstr "cambiar la zona horaria necesita permiso del sistema: ejecuta spark-shell desktop time zone en una terminal"
+
+msgid "time takes format, week or zone"
+msgstr "time admite format, week o zone"
+
+msgid "choose an operation receipt"
+msgstr "elige un recibo de operación"
+
+msgid "invalid display trial token"
+msgstr "token de prueba de pantalla no válido"
+
+msgid "the selected Wi-Fi profile changed; refresh the networks"
+msgstr "el perfil Wi-Fi elegido cambió; actualiza las redes"
+
+msgid "select the exact network or saved profile from the current networks"
+msgstr "elige la red o el perfil guardado exactos de las redes actuales"
+
+msgid "a hidden network needs an exact interface, a 1 to 32 byte name and explicit open, WPA2 or WPA3 security"
+msgstr "una red oculta necesita una interfaz exacta, un nombre de 1 a 32 bytes y seguridad explícita: abierta, WPA2 o WPA3"
+
+msgid "the selected Wi-Fi interface changed; refresh the networks"
+msgstr "la interfaz Wi-Fi elegida cambió; actualiza las redes"
+
+msgid "display: brightness takes 1 to 100, up or down"
+msgstr "pantalla: brightness admite de 1 a 100, up o down"
+
+msgid "display: brightness takes a screen by its port"
+msgstr "pantalla: brightness admite una pantalla por su puerto"
+
+msgid "the dialog is not installed: nothing can hold the copy"
+msgstr "el diálogo no está instalado: nada puede guardar la copia"
+
+msgid "no such entry, or the keyring is locked"
+msgstr "no existe esa entrada, o el llavero está bloqueado"
+
+msgid "not copied: the clipboard's holder did not start"
+msgstr "no se copió: el titular del portapapeles no arrancó"
+
+msgid "voice: off"
+msgstr "voz: apagada"
+
+msgid "voice: listening"
+msgstr "voz: escuchando"
+
+msgid "voice: nothing can hear here (spark-shell on desktop)"
+msgstr "voz: aquí nada puede oír (spark-shell on desktop)"
+
+msgid "not on macOS, which has its own dictation"
+msgstr "no en macOS, que tiene su propio dictado"
+
+msgid "voice takes press, release, toggle, off or status; press and release take wrap"
+msgstr "voice admite press, release, toggle, off o status; press y release admiten wrap"
+
+msgid "on the left half"
+msgstr "en la mitad izquierda"
+
+msgid "in the top left quarter"
+msgstr "en el cuarto superior izquierdo"
+
+msgid "no window in sight has a place the keys gave it"
+msgstr "ninguna ventana a la vista tiene un lugar que le dieron las teclas"
+
+msgid "no window opened just now"
+msgstr "no se abrió ninguna ventana hace un momento"
+
+msgid "window resize takes left or right"
+msgstr "window resize admite left o right"
+
+msgid "cannot read the focused split"
+msgstr "no se puede leer la división con el foco"
+
+msgid "no window has the focus"
+msgstr "ninguna ventana tiene el foco"
+
+msgid "not on macOS, which has its own window keys"
+msgstr "no en macOS, que tiene sus propias teclas de ventana"
+
+msgid "window takes float, left, right, up, down, max, min, toggle, restore, move, focus, tap, resize, back or refit"
+msgstr "window admite float, left, right, up, down, max, min, toggle, restore, move, focus, tap, resize, back o refit"
+
+msgid "moves the desktop's windows: run it inside it"
+msgstr "mueve las ventanas del escritorio: ejecútalo dentro de él"
+
+msgid "window takes a window's ID, its digits, after the word"
+msgstr "window admite el ID de una ventana, sus dígitos, después de la palabra"
+
+msgid "the window does not float on a screen: the tiling sizes it"
+msgstr "la ventana no flota en una pantalla: el mosaico le da tamaño"
+
+msgid "the window places itself"
+msgstr "la ventana se coloca sola"
+
+msgid "the window fills the screen"
+msgstr "la ventana llena la pantalla"
+
+msgid "the window fits its screen"
+msgstr "la ventana cabe en su pantalla"
+
+msgid "the window is as large as its screen allows, centered there"
+msgstr "la ventana es tan grande como su pantalla permite, centrada allí"
+
+msgid "no window came before"
+msgstr "no hubo ninguna ventana antes"
+
+msgid "the window before"
+msgstr "la ventana anterior"
+
+msgid "window restore takes a screen's name"
+msgstr "window restore admite el nombre de una pantalla"
+
+msgid "the windows are back, floating"
+msgstr "las ventanas vuelven, flotando"
+
+msgid "no workspace has the focus"
+msgstr "ningún espacio de trabajo tiene el foco"
+
+msgid "the tap was for a window that no longer has the keyboard: nothing moved"
+msgstr "el toque era para una ventana que ya no tiene el teclado: nada se movió"
+
+msgid "the pad did not answer"
+msgstr "el pad no respondió"
+
+msgid "the pad keeps the keyboard: Enter brings the picked window back, Esc leaves"
+msgstr "el pad conserva el teclado: Enter trae de vuelta la ventana elegida, Esc sale"
+
+msgid "on the bar, after the workspaces"
+msgstr "en la barra, tras los espacios de trabajo"
+
+msgid "where you left it"
+msgstr "donde la dejaste"
+
+msgid "its band says pad and how many wait"
+msgstr "su banda dice pad y cuántas esperan"
+
+msgid "a slot a window, its icon, its app and its title"
+msgstr "un espacio con una ventana, su icono, su aplicación y su título"
+
+msgid "not on macOS, which has its own Dock"
+msgstr "no en macOS, que tiene su propio Dock"
+
+msgid "pad place: bar, or top, bottom, left or right and center, start, end or pixels along that edge, or free X Y"
+msgstr "pad place: bar, o top, bottom, left o right y center, start, end o píxeles a lo largo de ese borde, o free X Y"
+
+msgid "pad place: the width is pixels, 0 to 9999 (0: as wide as the screen allows)"
+msgstr "pad place: el ancho son píxeles, de 0 a 9999 (0: tan ancho como permita la pantalla)"
+
+msgid "pad place: the width at a side is pixels, 36 to 9999"
+msgstr "pad place: el ancho en un lado son píxeles, de 36 a 9999"
+
+msgid "pad place: the height is pixels, 0 to 9999 (0: as many rows as needed)"
+msgstr "pad place: el alto son píxeles, de 0 a 9999 (0: tantas filas como haga falta)"
+
+msgid "pad band takes on or off"
+msgstr "pad band admite on u off"
+
+msgid "pad view takes icons or titles"
+msgstr "pad view admite icons o titles"
+
+msgid "the pad is the desktop's: run it inside it"
+msgstr "el pad es del escritorio: ejecútalo dentro de él"
+
+msgid "no window is on the pad"
+msgstr "no hay ninguna ventana en el pad"
+
+msgid "the pad has the keys: Enter brings the window back, Esc leaves"
+msgstr "el pad tiene las teclas: Enter trae de vuelta la ventana, Esc sale"
+
+# --- the system page and its lines (step 3)
+msgid "an rc file is not spark-shell's"
+msgstr "un archivo rc no es de spark-shell"
+
+msgid "the rc files are spark-shell's"
+msgstr "los archivos rc son de spark-shell"
+
+msgid "boot messages"
+msgstr "mensajes de arranque"
+
+msgid "config files"
+msgstr "archivos de configuración"
+
+msgid "copy details"
+msgstr "copiar detalles"
+
+msgid "to the clipboard, for bug reports"
+msgstr "al portapapeles, para informes de errores"
+
+msgid "license and credits"
+msgstr "licencia y créditos"
+
+msgid "fix"
+msgstr "arreglar"
+
+msgid "in a terminal: %s"
+msgstr "en una terminal: %s"
+
+
+msgid "the checks with no problem"
+msgstr "las comprobaciones sin problemas"
+
+msgid "%s not applicable"
+msgstr "%s no aplicables"
+
+msgid "check again"
+msgstr "comprobar de nuevo"
+
+msgid "runs every test again"
+msgstr "ejecuta todas las pruebas de nuevo"
+
+msgid "checked at %s"
+msgstr "comprobado a las %s"
+
+msgid "update spark-shell"
+msgstr "actualizar spark-shell"
+
+msgid "update system"
+msgstr "actualizar el sistema"
+
+msgid "app caches"
+msgstr "cachés de aplicaciones"
+
+msgid "package cache"
+msgstr "caché de paquetes"
+
+msgid "system disk"
+msgstr "disco del sistema"
+
+msgid "cleanup"
+msgstr "limpieza"
+
+msgid "open in files to restore or empty"
+msgstr "abrir en archivos para restaurar o vaciar"
+
+msgid "clean: %s"
+msgstr "limpiar: %s"
+
+msgid "%s by folder"
+msgstr "%s por carpeta"
+
+msgid "hidden folder"
+msgstr "carpeta oculta"
+
+msgid "files in home"
+msgstr "archivos en la carpeta personal"
+
+msgid "files directly in ~"
+msgstr "archivos directamente en ~"
+
+msgid "measure again"
+msgstr "medir de nuevo"
+
+msgid "what uses the disk now"
+msgstr "qué usa el disco ahora"
+
+msgid "not measured yet"
+msgstr "aún sin medir"
+
+msgid "measured at %s"
+msgstr "medido a las %s"
+
+msgid "1 more folder"
+msgstr "1 carpeta más"
+
+msgid "%s more folders"
+msgstr "%s carpetas más"
+
+msgid "1 process"
+msgstr "1 proceso"
+
+msgid "%s processes"
+msgstr "%s procesos"
+
+msgid "user %s"
+msgstr "usuario %s"
+
+msgid "put in front"
+msgstr "poner al frente"
+
+msgid "end"
+msgstr "terminar"
+
+msgid "packages with a desktop entry"
+msgstr "paquetes con una entrada de escritorio"
+
+msgid "tools"
+msgstr "herramientas"
+
+msgid "packages with commands"
+msgstr "paquetes con comandos"
+
+msgid "parts"
+msgstr "componentes"
+
+msgid "libraries and data"
+msgstr "bibliotecas y datos"
+
+msgid "save the list as a CycloneDX file"
+msgstr "guardar la lista como archivo CycloneDX"
+
+msgid "operating system"
+msgstr "sistema operativo"
+
+msgid "move to a folder"
+msgstr "mover a una carpeta"
+
+msgid "copy to a folder"
+msgstr "copiar a una carpeta"
+
+msgid "delete for good"
+msgstr "eliminar definitivamente"
+
+msgid "new theme"
+msgstr "tema nuevo"
+
+msgid "from the look in use"
+msgstr "del aspecto en uso"
+
+msgid "from a picture"
+msgstr "de una imagen"
+
+msgid "from a theme file"
+msgstr "de un archivo de tema"
+
+msgid "not set from here"
+msgstr "no se define desde aquí"
+
+msgid "no manager here takes its settings"
+msgstr "ningún administrador de aquí toma sus ajustes"
+
+msgid "opens in the browser"
+msgstr "se abre en el navegador"
+
+msgid "%s passed"
+msgid_plural "%s passed"
+msgstr[0] "%s superada"
+msgstr[1] "%s superadas"
+
+# --- pages: network, about, gallery, system facts (step 3)
+msgid "1 account"
+msgstr "1 cuenta"
+
+msgid "%s accounts"
+msgstr "%s cuentas"
+
+msgid "1 theme"
+msgstr "1 tema"
+
+msgid "%s themes"
+msgstr "%s temas"
+
+msgid "up"
+msgstr "activa"
+
+msgid "settings for %s"
+msgstr "ajustes de %s"
+
+msgid "wire %s: no carrier"
+msgstr "cable %s: sin señal"
+
+msgid "address %s"
+msgstr "dirección %s"
+
+msgid "speed %s Mb/s"
+msgstr "velocidad %s Mb/s"
+
+msgid "gateway %s"
+msgstr "puerta de enlace %s"
+
+msgid "name server %s"
+msgstr "servidor de nombres %s"
+
+msgid "released %s"
+msgstr "publicada el %s"
+
+msgid "LICENSE in %s"
+msgstr "LICENSE en %s"
+
+msgid "%s projects and their licenses"
+msgstr "%s proyectos y sus licencias"
+
+msgid "CREDITS.md in %s"
+msgstr "CREDITS.md en %s"
+
+msgid "installed at %s"
+msgstr "instalada en %s"
+
+msgid "%s work"
+msgstr "%s obra"
+
+msgid "%s works"
+msgstr "%s obras"
+
+msgid "%s works in %s sections"
+msgstr "%s obras en %s secciones"
+
+msgid "%s exhibition"
+msgstr "%s exposición"
+
+msgid "%s exhibitions"
+msgstr "%s exposiciones"
+
+msgid "%s cores"
+msgstr "%s núcleos"
+
+msgid "%s used"
+msgstr "%s en uso"
+
+msgid "login still quiet (QUIET_LOGIN=no)"
+msgstr "el inicio de sesión sigue en silencio (QUIET_LOGIN=no)"
+
+msgid "boot still quiet (QUIET_BOOT=no)"
+msgstr "el arranque sigue en silencio (QUIET_BOOT=no)"
+
+msgid "out of date:%s"
+msgstr "desactualizado:%s"
+
+msgid "problems"
+msgstr "problemas"
+
+msgid "hardware"
+msgstr "hardware"
+
+msgid "processor"
+msgstr "procesador"
+
+msgid "memory"
+msgstr "memoria"
+
+msgid "disk"
+msgstr "disco"
+
+msgid "graphics"
+msgstr "gráficos"
+
+msgid "kernel"
+msgstr "kernel"
+
+msgid "init"
+msgstr "init"
+
+msgid "packages"
+msgstr "paquetes"
+
+msgid "uptime"
+msgstr "tiempo encendido"
+
+msgid "%s theme"
+msgid_plural "%s themes"
+msgstr[0] "%s tema"
+msgstr[1] "%s temas"
+
+msgid "exhibitions"
+msgstr "exposiciones"
+
+# --- network methods
+msgid "no address"
+msgstr "sin dirección"
+
+msgid "link-local only"
+msgstr "solo enlace local"
+
+msgid "automatic"
+msgstr "automática"
+
+msgid "fixed"
+msgstr "fija"
+
+# --- network page title
+msgid "network %s"
+msgstr "red %s"

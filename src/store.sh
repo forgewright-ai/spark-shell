@@ -42,8 +42,8 @@ stage_clear() {   # stage_clear FILE -- stage_of FILE, and what a killed writer 
 }
 file_stage() {   # file_stage FILE CMD ARG... -- what CMD prints waits beside FILE, with FILE's mode, for file_commit; 1 when CMD or a write fails, and nothing waits
     stage_clear "$1"; shift
-    if [ -d "$_sgf" ]; then echo "it is a folder" > "$TMP/store.why"; return 1; fi
-    if [ -e "$_sgf" ] && [ ! -w "$_sgf" ]; then echo "it is read only" > "$TMP/store.why"; return 1; fi
+    if [ -d "$_sgf" ]; then echo "$(tl 'it is a folder')" > "$TMP/store.why"; return 1; fi
+    if [ -e "$_sgf" ] && [ ! -w "$_sgf" ]; then echo "$(tl 'it is read only')" > "$TMP/store.why"; return 1; fi
     { { [ ! -f "$_sgf" ] || cp "$_sgf" "$_sgn"; } && "$@" > "$_sgn"; } 2>"$TMP/store.why" && return 0
     rm -f "$_sgn"; return 1
 }
