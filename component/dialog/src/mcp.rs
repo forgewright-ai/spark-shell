@@ -121,6 +121,8 @@ pub struct Pending {
     pub token: Option<String>,
     /// When it was asked: the progress indicator stands once the wait is felt.
     pub since: Instant,
+    /// How many times it was asked again after running out of time.
+    pub tries: u8,
 }
 
 /// The lines queued for one provider. The dialog's thread only queues a line and never waits. The provider's
@@ -415,7 +417,27 @@ impl Server {
             self.alive = false;
             return None;
         }
-        self.pending.insert(id, Pending { kind, deadline, token, since });
+        self.pending.insert(
+            id,
+            Pending {
+                kind,
+                deadline,
+                token,
+                since,
+                tries: 0,
+            },
+        );
+        Some(id)
+    }
+
+    /// A request that ran out of time asked once more: the same words, the first ask's time kept, so the progress
+    /// indicator stays up through both.
+    pub fn ask_again(&mut self, method: &str, params: Value, late: &Pending, timeout: Duration) -> Option<u64> {
+        let id = self.request(method, params, late.kind.clone(), timeout)?;
+        if let Some(p) = self.pending.get_mut(&id) {
+            p.since = late.since;
+            p.tries = late.tries.saturating_add(1);
+        }
         Some(id)
     }
 

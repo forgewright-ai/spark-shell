@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.192.2
+
+- A list or a file view that is slow to load is asked for once more before
+  the dialog gives up. The system page no longer stays empty after one slow
+  read.
+
 ## v0.191
 
 - Spark-shell speaks Spanish, the first language. Choose English, Spanish
