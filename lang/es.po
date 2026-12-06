@@ -9446,8 +9446,8 @@ msgstr "el sonido, su icono lo silencia; fijo, un número ajusta el nivel, con m
 msgid "the microphone, a red dot while something records; pinned, its level"
 msgstr "el micrófono, un punto rojo mientras algo graba; fijo, su nivel"
 
-msgid "the brightness of the screen; pinned, a number sets it, with a gauge or none"
-msgstr "el brillo de la pantalla; fijo, un número lo ajusta, con medidor o sin él"
+msgid "the brightness of the screen the bar is on; pinned, a number sets it, with a gauge or none"
+msgstr "el brillo de la pantalla donde está la barra; fijo, un número lo ajusta, con medidor o sin él"
 
 msgid "the keyboard layout in use"
 msgstr "la distribución de teclado en uso"
@@ -9479,14 +9479,11 @@ msgstr "las notificaciones sin ver; una luna en no molestar"
 msgid "now"
 msgstr "ahora"
 
-msgid "screen and keys"
-msgstr "pantalla y teclas"
+msgid "vitals"
+msgstr "rendimiento"
 
-msgid "power and health"
-msgstr "energía y salud"
-
-msgid "time and notifications"
-msgstr "hora y notificaciones"
+msgid "keyboard, battery, time and notifications"
+msgstr "teclado, batería, hora y notificaciones"
 
 msgid "workspace %s"
 msgstr "espacio de trabajo %s"
