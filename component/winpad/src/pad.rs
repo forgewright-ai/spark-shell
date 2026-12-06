@@ -670,7 +670,7 @@ pub const DIALOG: &str = "spark-dialog";
 
 /// The look's variables a look file may set (WINPAD_LOOK_FILE): its colors, its transparency and its font, never
 /// the place, the files or what the pad runs.
-pub const LOOK_KEYS: [&str; 17] = [
+pub const LOOK_KEYS: [&str; 16] = [
     "WINPAD_FG",
     "WINPAD_ACCENT",
     "WINPAD_MUTED",
@@ -685,7 +685,6 @@ pub const LOOK_KEYS: [&str; 17] = [
     "WINPAD_MIN",
     "WINPAD_FILL",
     "WINPAD_CLOSE_INK",
-    "WINPAD_BAND_LIT",
     "WINPAD_URGENT_LIT",
     "WINPAD_HALF",
 ];

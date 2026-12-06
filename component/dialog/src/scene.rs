@@ -2475,7 +2475,8 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
             }
             K::Words(text, size, muted, bold) => {
                 let base = mid + if *size == Size::Main { m.px(6.0) } else { m.px(5.0) };
-                let text = pen.fit(text, *size, end - x);
+                // words alone in a row reach the list's own edge: a page's wrapped lines are its measure, not ROW_MAX's
+                let text = pen.fit(text, *size, end.max(right - m.px(12.0)) - x);
                 pen.text(x, base, &text, *size, if *muted { t.muted } else { t.ink }, *bold);
             }
             K::Pair(label, value) => {
@@ -2677,11 +2678,11 @@ fn lit(app: &App) -> Option<usize> {
 }
 
 /// Whether the list holds the keys: a lit row then wears the line under its name, and the line shows no cursor.
-/// A row lit by a key, or lit with nothing typed in a place; never the row home keeps lit at its empty line, nor
-/// the one the words typed light, where the line still holds them.
+/// A row lit by a key; never the row a view keeps lit at its empty line (v0.189: every place, as home), nor the one
+/// the words typed light, where the line still holds them.
 /// Nor while a step asks for a value: the prompt holds the keys then, and the row that asked stays lit under it.
 fn list_focus(app: &App) -> bool {
-    app.in_list && app.chip_focus.is_none() && !app.prompt_form() && (app.list_keys || (app.input.is_empty() && app.view != View::Home))
+    app.in_list && app.chip_focus.is_none() && !app.prompt_form() && (app.list_keys || (app.input.is_empty() && !app.at_rest()))
 }
 
 // ---------------------------------------------------------------- the bodies
@@ -3612,7 +3613,7 @@ fn heading_words(text: &str) -> String {
 }
 
 /// A group's name and what follows it, split at the first middle dot the provider joins them with:
-/// "workspace 1", then its label, "this one" and its screen (v0.162.1).
+/// "workspace 1", then its label, "current" and its screen (v0.162.1).
 fn heading_parts(words: &str) -> (&str, &str) {
     words.split_once(" \u{b7} ").unwrap_or((words, ""))
 }
@@ -3996,8 +3997,18 @@ fn about_file(app: &App, pen: &Pen, a: &files::Actions, body: Vec<Row>, room: f6
     out
 }
 
+/// A folder as a page names it: the home folder by that name, as GNOME Files and Windows name it, not "~" (v0.189).
+fn folder_name(title: &str) -> &str {
+    if title == "~" {
+        "home folder"
+    } else {
+        title
+    }
+}
+
 /// A pane's folder over its rows, where two stand: bright over the pane that holds the keys, muted over the other.
 fn pane_head(pen: &mut Pen, a: Area, top: f64, title: &str, active: bool) {
+    let title = folder_name(title);
     let m = *pen.m;
     let x = a.left + m.px(24.0);
     let n = ((a.right - x) / m.sw).floor().max(4.0) as usize;
@@ -4096,7 +4107,7 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
         193.0,
         K::Name {
             icon: None,
-            name: name.clone(),
+            name: folder_name(&name).to_string(),
             what: what.join(crate::ui::SEP),
         },
     )];
@@ -4119,7 +4130,7 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
             .filter(|_| about.checked.is_empty());
         if own.is_some() {
             if let Some(Row { k: K::Name { what, .. }, .. }) = rows.first_mut() {
-                *what = if about.title == "~" { "your home folder" } else { "folder" }.to_string();
+                *what = "folder".to_string();
             }
         }
         let over = Area {
@@ -4139,11 +4150,11 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
             }
             (Some(K::Shown { lines, .. }), Some(pg)) if !lines.is_empty() && about.checked.is_empty() => {
                 let skip = usize::from(pg.lines.first().is_some_and(|l| l.trim() == name.trim()));
-                frame::lines(&m, pg, skip, 400)
+                frame::lines(&m, pg, skip, 400, area.right - area.left)
             }
             (None, Some(pg)) => {
                 let skip = usize::from(pg.lines.first().is_some_and(|l| l.trim() == about.title.trim() || l.trim() == pg.title.trim()));
-                frame::lines(&m, pg, skip, 400)
+                frame::lines(&m, pg, skip, 400, area.right - area.left)
             }
             (Some(k), _) => vec![Row {
                 h: (area.bottom - area.top - head).max(m.px(160.0)),

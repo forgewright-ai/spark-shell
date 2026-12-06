@@ -1343,17 +1343,30 @@ fn an_apps_details_stand_beside_the_list_and_tab_goes_between_them() {
         [&Target::Key(HintKey::Escape), &Target::Key(HintKey::Enter), &Target::Key(HintKey::Tab)],
         "back to list, open, list"
     );
-    // a list come back to with its row lit holds the keys though no key lit it: the row wears the line
+    // a list come back to with its row lit and no key lit it rests, as a place opens (v0.189): the line holds the
+    // keys, so the row wears no line; Down hands them to the list, and then it does
     let mut back = apps();
     (back.in_list, back.sel, back.list_keys) = (true, 1, false);
     let s2 = scene(&mut back, 600.0, 800.0);
     let (fx, fy, ..) = word(&s2, "foot");
     assert!(
-        fills(&s2, ACCENT).contains(&(fx, fy + M.up + 4.0, 40.0, 2.0)),
+        !fills(&s2, ACCENT).contains(&(fx, fy + M.up + 4.0, 40.0, 2.0)),
         "under foot: {:?}",
         fills(&s2, ACCENT)
     );
-    assert!(!fills(&s2, ACCENT).contains(&(24.0, 55.0, 552.0, 2.0)), "and the line's rule is quiet");
+    back.list_keys = true;
+    let s3 = scene(&mut back, 600.0, 800.0);
+    let (fx, fy, ..) = word(&s3, "foot");
+    assert!(
+        fills(&s3, ACCENT).contains(&(fx, fy + M.up + 4.0, 40.0, 2.0)),
+        "under foot: {:?}",
+        fills(&s3, ACCENT)
+    );
+    assert!(fills(&s2, ACCENT).contains(&(24.0, 55.0, 552.0, 2.0)), "at rest the line's rule is lit");
+    assert!(
+        !fills(&s3, ACCENT).contains(&(24.0, 55.0, 552.0, 2.0)),
+        "and quiet while the list holds the keys"
+    );
     let _ = std::fs::remove_dir_all(back.apps.path.parent().unwrap());
     // Tab: the list holds the keys, the details stay and follow the lit app
     a.tab(false);

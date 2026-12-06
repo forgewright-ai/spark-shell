@@ -1,5 +1,32 @@
 # Changelog
 
+## v0.189
+
+- Title bars are neutral: every band is the panel's gray, and the
+  window with the focus is a step lighter with a brighter title. Its
+  close, minimize and maximize buttons keep their colors; the others
+  gray out, as macOS and GNOME do. No accent around windows.
+- Every place opens with its first row lit, as home does: Enter opens
+  it at once. Typing still searches, Up still recalls, Down hands the
+  keys to the list.
+- A page in full screen wraps its lines to the window, at most 90
+  characters, instead of cutting them at 640 pixels.
+- Settings show an amount as the glyph family's gauge, filled to the
+  value, with the value after it: speed, scroll speed, repeat delay and
+  rate, brightness, idle and lock, scale, transparency, workspaces. A
+  tap anywhere on the gauge sets it, and a drag follows the finger.
+- A setting of names that does not fit its row shows the one in use
+  and an arrow. Enter or a tap opens the names as a list, the one in
+  use with the family's dot, as sound's outputs; a pick comes back and
+  sets it. Gone: back, next, slower, faster.
+- A setting's row is 44 pixels tall at least, whatever the text size.
+- Screens go by maker and model, as macOS and GNOME name them; two
+  alike are numbered (Lenovo T24i-30 (1), (2)).
+- Plainer words: "wi-fi is not available: no service is running" and
+  the same for bluetooth; a fresh keyboard says "us (default)"; the
+  workspace you are on says "current"; the firewall row says "set up"
+  or "not set up"; full-screen files call ~ the home folder.
+
 ## v0.187.1
 
 - The bar's menu icon is the size of its other icons: three 2 px bars

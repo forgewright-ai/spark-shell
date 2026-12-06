@@ -506,7 +506,7 @@ def main():
         except (KeyboardInterrupt, InterruptedError):
             print(json.dumps({"status": "cancelled" if args.action in ("list", "scan") else "unconfirmed", "receipt": "Bluetooth operation interrupted; refresh the devices"}))
         except Exception:
-            print(json.dumps({"status": "unconfirmed", "receipt": "the native Bluetooth service was unavailable"}))
+            print(json.dumps({"status": "unconfirmed", "receipt": "bluetooth is not available: no service is running"}))
         return 1
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("address", nargs="?")

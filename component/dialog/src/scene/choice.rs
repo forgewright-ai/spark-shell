@@ -1,17 +1,18 @@
 //! A setting in one row (C3, v0.161): its name, then its options side by side, the one in use in the accent with the
 //! line under it. An option is a word; or a specimen (v0.167), drawn as what it is (a typeface in its own face, a
 //! size as an A that large, a glyph family by its signs) over its small caption. A page sets its rows of options to
-//! one rhythm: they start at one column, and specimens stand the same distance apart in every row.
+//! one rhythm: they start at one column, and specimens stand the same distance apart in every row. An amount is the
+//! glyph family's gauge with its value after it, as the bar draws a level; names that do not fit their row are the one
+//! in use and the list's arrow: Enter or a tap opens them (v0.189).
 
-use super::{Area, Metrics, Pen, Target};
+use super::{frame, Area, Metrics, Pen, Target, Tones};
 use crate::app::{App, Item, View};
 use crate::draw::{Size, Step};
 use crate::model::{self, Specimen};
 use crate::scrub::cells;
 
 /// An option: what is drawn for it, its size and, for a typeface, its family and its width there; the caption under
-/// it, where it is no word of its own; the option App::option_at takes; whether it is the one in use, and whether it
-/// is a word of the step (less, more) rather than a value.
+/// it, where it is no word of its own; the option App::option_at takes, and whether it is the one in use.
 #[derive(Clone, Debug, PartialEq)]
 struct Opt {
     word: String,
@@ -22,7 +23,42 @@ struct Opt {
     unit: String,
     k: usize,
     on: bool,
-    verb: bool,
+}
+
+/// An amount as the family's gauge (v0.189): its full cell, its light one and the mark at the value; the stop in use
+/// among how many; the value said after it, and the widest of the values, so the gauge stands still as it changes;
+/// the cells it takes, as its row's room gives them.
+#[derive(Clone, Debug, PartialEq)]
+struct Gauge {
+    on: String,
+    off: String,
+    mark: String,
+    at: usize,
+    stops: usize,
+    value: String,
+    widest: usize,
+    cells: usize,
+}
+
+impl Gauge {
+    /// The cell a stop stands on: the first and the last at the ends, the others spread evenly between.
+    fn cell(&self, k: usize) -> usize {
+        if self.stops < 2 || self.cells < 2 {
+            return 0;
+        }
+        ((k * (self.cells - 1)) as f64 / (self.stops - 1) as f64).round() as usize
+    }
+    /// The part of the gauge a stop takes, in cells from its left edge: halfway to the stops beside it.
+    fn span(&self, k: usize) -> (f64, f64) {
+        let mid = |k: usize| self.cell(k) as f64 + 0.5;
+        let left = if k == 0 { 0.0 } else { (mid(k - 1) + mid(k)) / 2.0 };
+        let right = if k + 1 >= self.stops {
+            self.cells as f64
+        } else {
+            (mid(k) + mid(k + 1)) / 2.0
+        };
+        (left, right)
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -43,6 +79,8 @@ pub(super) struct Choice {
     tail: bool,
     /// Where the name's baseline stands under the row's top.
     base: f64,
+    /// An amount: its gauge, and where it stands in the row.
+    gauge: Option<(Gauge, f64, f64)>,
 }
 
 /// How a page sets its rows of options: where the options start, how far apart its specimens stand, and whether they
@@ -54,8 +92,8 @@ pub(super) struct Rhythm {
     beside: bool,
 }
 
-/// A row's options before they are laid: specimens or words, and the two words around the value for a list of words
-/// that does not fit its line.
+/// A row's options before they are laid: specimens, words or a gauge, and the value alone for a list of words that
+/// does not fit its line, its list a tap away.
 struct Parts {
     name: String,
     opts: Vec<Opt>,
@@ -67,6 +105,7 @@ struct Parts {
     tail: bool,
     /// Its page keeps its lists side by side.
     spread: bool,
+    gauge: Option<Gauge>,
 }
 
 /// In the sheets' pixels: the options' column, the air beside an option's word, a target a finger hits, a specimen's
@@ -80,10 +119,18 @@ const TALL_BASE: f64 = 45.0;
 const TALL_CAPTION: f64 = 69.0;
 const PITCH: f64 = 92.0;
 const PART: f64 = 10.0;
+/// A gauge's cells: as many as the room holds up to CELLS, CELLS_LEAST at the fewest on its name's line.
+const CELLS: usize = 18;
+const CELLS_LEAST: usize = 8;
 /// How far under its name's line a row of specimens starts that does not stand on it.
 const UNDER: f64 = 24.0;
 /// A name's second line under its first.
 const LINE: f64 = 24.0;
+
+/// A target a finger hits: 44 pixels at least, as Apple asks and whatever the text's size (v0.189: 35 at 10 points).
+fn finger(m: &Metrics) -> f64 {
+    m.px(TARGET).max(TARGET)
+}
 
 /// The pages whose short lists always stand side by side, on a second line where the first is too short.
 fn spread(app: &App) -> bool {
@@ -99,7 +146,6 @@ fn word(word: &str, k: usize, on: bool) -> Opt {
         unit: String::new(),
         k,
         on,
-        verb: false,
     }
 }
 
@@ -199,6 +245,7 @@ fn parts(app: &App, item: &Item) -> Option<Parts> {
         short: None,
         tail: false,
         spread: shown,
+        gauge: None,
     };
     if let Item::Row(p, r) = item {
         if let Some(run) = app.choice_group(*p, *r) {
@@ -236,19 +283,34 @@ fn parts(app: &App, item: &Item) -> Option<Parts> {
             ..words(&row.text, values)
         });
     }
-    let verb = |w: &str, k: usize| Opt {
-        verb: true,
-        ..word(w, k, false)
-    };
-    let short = vec![
-        verb(&st.words.0, st.at.saturating_sub(1)),
-        word(st.value(), st.at, true),
-        verb(&st.words.1, (st.at + 1).min(n.saturating_sub(1))),
-    ];
+    // an amount: the family's gauge to the value, its mark there, the value after it (v0.189: "slower 25 a second
+    // faster" and four numbers side by side before)
+    if st.amount() {
+        let g = app.glyphs;
+        let gauge = Gauge {
+            on: g.gauge_on.to_string(),
+            off: g.gauge_off.to_string(),
+            mark: if g.name == "star" { g.dot } else { g.gauge_on }.to_string(),
+            at: st.at,
+            stops: n,
+            value: st.value().to_string(),
+            widest: st.width(),
+            cells: CELLS,
+        };
+        return Some(Parts {
+            gauge: Some(gauge),
+            ..words(&row.text, vec![])
+        });
+    }
+    // names that do not fit: the one in use, and the list's arrow (v0.189: "back none next" before)
+    let short = vec![word(st.value(), st.at, true)];
     // the one in use may stand past the six a list has: a page that keeps its lists side by side keeps it too
     let most = if spread(app) { 8 } else { 6 };
     if n > most || st.values.iter().any(|v| cells(&v.shown) > 14) {
-        return Some(words(&row.text, short));
+        return Some(Parts {
+            tail: true,
+            ..words(&row.text, short)
+        });
     }
     Some(Parts {
         short: Some(short),
@@ -258,9 +320,12 @@ fn parts(app: &App, item: &Item) -> Option<Parts> {
 
 /// A setting's options as words, in the order its row draws them (v0.174, the actions beside a page): each one's
 /// words, the option App::option_at takes, and whether it is the one in use. A size's A and a typeface's letters are
-/// said by their captions.
+/// said by their captions; an amount's and a list's values each by its own words.
 pub(super) fn opts(app: &App, item: &Item) -> Vec<(String, usize, bool)> {
     let Some(p) = parts(app, item) else { return vec![] };
+    if let (false, Some(st)) = (p.specimens, app.row_ref(item).and_then(|r| r.step.as_ref())) {
+        return st.values.iter().enumerate().map(|(k, v)| (v.shown.clone(), k, k == st.at)).collect();
+    }
     p.opts
         .into_iter()
         .filter(|o| !(p.tail && o.on))
@@ -272,7 +337,7 @@ pub(super) fn opts(app: &App, item: &Item) -> Vec<(String, usize, bool)> {
             } else {
                 format!("{} {}", o.word, o.unit)
             };
-            (words, o.k, o.on && !o.verb)
+            (words, o.k, o.on)
         })
         .collect()
 }
@@ -294,7 +359,7 @@ impl Opt {
     }
     /// A word's place: its own width with air at both sides, a target a finger hits at least.
     fn width(&self, m: &Metrics, air: f64) -> f64 {
-        (self.drawn(m) + self.unit_w(m) + 2.0 * air).max(m.px(TARGET))
+        (self.drawn(m) + self.unit_w(m) + 2.0 * air).max(finger(m))
     }
 }
 
@@ -325,8 +390,12 @@ impl Parts {
     fn more_lines(&self) -> usize {
         self.name.lines().count().saturating_sub(1)
     }
-    /// What the options' words take on one line, the last one's air let go.
+    /// What the options' words take on one line, the last one's air let go; a gauge at its fewest cells, two cells'
+    /// air and its widest value.
     fn need(&self, m: &Metrics, air: f64) -> f64 {
+        if let Some(g) = &self.gauge {
+            return (CELLS_LEAST + 2 + g.widest) as f64 * m.cw;
+        }
         self.opts.iter().map(|o| o.width(m, air) + m.px(AIR)).sum::<f64>() - 2.0 * m.px(AIR)
     }
     /// Where its words start: the page's column, or past a longer name.
@@ -353,7 +422,7 @@ pub(super) fn rhythm(app: &App, m: &Metrics, items: &[Item], room: f64) -> Rhyth
     let rows: Vec<Parts> = items.iter().filter_map(|it| parts(app, it)).collect();
     let (shown, lists): (Vec<&Parts>, Vec<&Parts>) = rows.iter().partition(|p| p.specimens);
     let slots = shown.iter().map(|p| p.slots).max().unwrap_or(1).max(1) as f64;
-    let least = shown.iter().map(|p| p.widest(m) + m.px(PART)).fold(m.px(TARGET), f64::max);
+    let least = shown.iter().map(|p| p.widest(m) + m.px(PART)).fold(finger(m), f64::max);
     let at = |column: f64| {
         let from = shown.iter().map(|p| p.column(m, column)).fold(column, f64::max);
         let pitch = |room: f64| (room / slots).floor().min(m.px(PITCH));
@@ -395,7 +464,27 @@ pub(super) fn of(app: &App, m: &Metrics, item: &Item, room: f64, r: &Rhythm) -> 
     let mut p = parts(app, item)?;
     p.wrap(m, r.column);
     let column = p.column(m, r.column);
-    let target = m.px(TARGET);
+    let target = finger(m);
+    if let Some(mut g) = p.gauge.take() {
+        // on its name's line where its fewest cells stand there, else under the name; as many cells as the room holds
+        let lines = p.more_lines() as f64 * m.px(LINE);
+        let room_at = |x: f64| ((room - x) / m.cw).floor() as i64 - 2 - g.widest as i64;
+        let (x, y) = if room_at(column) >= CELLS_LEAST as i64 {
+            (column, 0.0)
+        } else {
+            (0.0, target + lines)
+        };
+        g.cells = room_at(x).clamp(CELLS_LEAST as i64, CELLS as i64) as usize;
+        let choice = Choice {
+            name: p.name,
+            opts: vec![],
+            specimens: false,
+            tail: false,
+            base: m.px(28.0),
+            gauge: Some((g, x, y)),
+        };
+        return Some(((y + target).max(target + lines), choice));
+    }
     if p.specimens {
         // on the name's own line, or in lines of their own under it, as many to a line as the room holds
         let (x0, y0, pitch, per) = if r.beside {
@@ -418,12 +507,14 @@ pub(super) fn of(app: &App, m: &Metrics, item: &Item, room: f64, r: &Rhythm) -> 
             specimens: true,
             tail: false,
             base,
+            gauge: None,
         };
         return Some((bottom, choice));
     }
     if p.fits(m, r.column, room).is_none() && !p.spread {
         if let Some(short) = p.short.take() {
             p.opts = short;
+            p.tail = true;
         }
     }
     // every option stays visible in a narrow window, its target with it: under the options before it where half the
@@ -450,6 +541,7 @@ pub(super) fn of(app: &App, m: &Metrics, item: &Item, room: f64, r: &Rhythm) -> 
         specimens: false,
         tail: p.tail,
         base: m.px(28.0),
+        gauge: None,
     };
     Some(((y + target).max(target + lines), choice))
 }
@@ -476,14 +568,28 @@ pub(super) fn draw(pen: &mut Pen, c: &Choice, at: At) {
             pen.fill(at.x, b + m.px(5.0), w, 2.0, accent);
         }
     }
+    if let Some((g, gx, gy)) = &c.gauge {
+        let (x, y) = (at.x + gx, at.top + gy);
+        gauge_at(pen, g, x, y + m.px(28.0));
+        // a tap anywhere on the gauge sets the stop nearest it, and a drag follows the pointer (main.rs)
+        if let Some(n) = at.pick {
+            let (top, bottom) = (y.max(at.area.top), (y + finger(&m)).min(at.area.bottom));
+            for k in 0..g.stops {
+                let (a, b) = g.span(k);
+                let left = if k == 0 { x - m.px(AIR) } else { x + a * m.cw };
+                let right = if k + 1 == g.stops { x + b * m.cw + m.px(AIR) } else { x + b * m.cw };
+                pen.hit(left, top, right - left, bottom - top, Target::Option(n, k));
+            }
+        }
+    }
     for placed in &c.opts {
         let (x, y) = (at.x + placed.x, at.top + placed.y);
         let high = if c.specimens {
             specimen_at(pen, &placed.opt, x, y);
             m.px(TALL)
         } else {
-            word_at(pen, &placed.opt, x, y + m.px(28.0));
-            m.px(TARGET)
+            word_at(pen, &placed.opt, x, y + m.px(28.0), !c.tail);
+            finger(&m)
         };
         if let Some(n) = at.pick.filter(|_| !c.tail) {
             let (top, bottom) = (y.max(at.area.top), (y + high).min(at.area.bottom));
@@ -496,19 +602,39 @@ pub(super) fn draw(pen: &mut Pen, c: &Choice, at: At) {
     }
 }
 
-/// A word among words, from its place's left edge: the first of every row stands on the page's column.
-fn word_at(pen: &mut Pen, o: &Opt, x: f64, base: f64) {
+/// The cells past an amount's value: the muted color toward the list's ground as far as it still stands at 3 to 1
+/// there and on the lit row, as WCAG 2.1 asks of a control's parts; the muted color where nothing dimmer does.
+fn unlit(t: &Tones) -> crate::draw::Rgb {
+    (0..=10)
+        .rev()
+        .map(|p| frame::blend(t.muted, t.panel, f64::from(p) / 20.0))
+        .find(|c| [t.panel, t.lit].iter().all(|g| crate::picker::contrast(*c, *g) >= 300))
+        .unwrap_or(t.muted)
+}
+
+/// An amount as the family's gauge, from its left edge: its full cells in the accent to the value, the mark there a
+/// size larger, light cells after, and the value two cells on (v0.189).
+fn gauge_at(pen: &mut Pen, g: &Gauge, x: f64, base: f64) {
     let m = *pen.m;
-    let used = o.on && !o.verb;
-    let color = if used {
-        pen.t.accent
-    } else if o.verb {
-        pen.t.ink
-    } else {
-        pen.t.muted
-    };
+    let (accent, light) = (pen.t.accent, unlit(&pen.t));
+    let at = g.cell(g.at).min(g.cells.saturating_sub(1));
+    pen.text(x, base, &g.on.repeat(at), Size::Main, accent, false);
+    // the mark's middle on the cells' middle: its baseline as far under theirs as its larger size asks
+    let lead = Size::Lead;
+    let down = m.rise(lead) - m.rise(Size::Main) - m.ch * (lead.times() - 1.0) / 2.0;
+    pen.text(x + at as f64 * m.cw + (m.cw - m.adv(lead)) / 2.0, base + down, &g.mark, lead, accent, false);
+    pen.text(x + (at + 1) as f64 * m.cw, base, &g.off.repeat(g.cells - at - 1), Size::Main, light, false);
+    pen.text(x + (g.cells + 2) as f64 * m.cw, base, &g.value, Size::Main, accent, false);
+}
+
+/// A word among words, from its place's left edge: the first of every row stands on the page's column. The one in use
+/// wears the line where it stands among others (`among`); alone before its list's arrow it is the accent alone.
+fn word_at(pen: &mut Pen, o: &Opt, x: f64, base: f64, among: bool) {
+    let m = *pen.m;
+    let used = o.on;
+    let color = if used { pen.t.accent } else { pen.t.muted };
     let w = pen.text(x, base, &o.word, o.size, color, false);
-    if used {
+    if used && among {
         pen.fill(x.round(), base + m.px(5.0), w, 2.0, color);
     }
     pen.text(x + w + m.px(AIR / 2.0), base, &o.unit, Size::Small, pen.t.muted, false);
@@ -559,6 +685,7 @@ mod tests {
             short: None,
             tail: false,
             spread: false,
+            gauge: None,
         }
     }
 
@@ -576,5 +703,29 @@ mod tests {
         let mut one = named("supercalifragilisticexpialidocious");
         one.wrap(&m, m.px(COLUMN));
         assert_eq!(one.more_lines(), 0, "one long word keeps its line");
+    }
+
+    /// v0.189: a gauge's stops stand on its ends and evenly between, and each takes the cells halfway to its neighbors,
+    /// so a tap anywhere on it sets one.
+    #[test]
+    fn a_gauge_spreads_its_stops_over_its_cells() {
+        let g = Gauge {
+            on: "\u{25b0}".into(),
+            off: "\u{25b1}".into(),
+            mark: "\u{25b0}".into(),
+            at: 2,
+            stops: 4,
+            value: "600 ms".into(),
+            widest: 7,
+            cells: 18,
+        };
+        assert_eq!((0..4).map(|k| g.cell(k)).collect::<Vec<_>>(), vec![0, 6, 11, 17]);
+        assert_eq!(g.span(0), (0.0, 3.5));
+        assert_eq!(g.span(3), (14.5, 18.0));
+        let spans: Vec<(f64, f64)> = (0..4).map(|k| g.span(k)).collect();
+        assert!(spans.windows(2).all(|w| w[0].1 == w[1].0), "no gap and no overlap between stops: {spans:?}");
+        let m = Metrics { ch: 16.0, ..Metrics::SHEET };
+        assert_eq!((m.px(TARGET), finger(&m)), (35.0, 44.0), "a row a finger takes at 10 points too");
+        assert_eq!(finger(&Metrics::SHEET), 44.0);
     }
 }

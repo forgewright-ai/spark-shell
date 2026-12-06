@@ -123,7 +123,7 @@ wifi_page() {   # wifi_page ROW-ID -> a network's page
         "in use\t" + (if .connected then "yes" else "no" end),
         "native identity\t" + .native, "security\t" + .security,
         (if .kind == "access-point" then "signal\t" + (.strength | tostring) + "%", "saved\tno"
-         else "saved\tyes", "network\t" + .ssid end)' | scrub_text | page_of "$_wpt" 'a Wi-Fi network'
+         else "saved\tyes", "network\t" + .ssid end)' | scrub_text | page_of "$_wpt" 'a wi-fi network'
 
 }
 bt_page() {   # an exact native reference, including its adapter
@@ -131,7 +131,7 @@ bt_page() {   # an exact native reference, including its adapter
     printf '%s' "$_bpp" | jq -r '"connected\t" + (if .connected then "yes" else "no" end),
         "paired\t" + (if .paired then "yes" else "no" end), "address\t" + .address,
         "battery\t" + (if .battery == null then "" else (.battery | tostring) + "%" end)' \
-        | page_of "$(printf '%s' "$_bpp" | jq -r .name)" 'a Bluetooth device'
+        | page_of "$(printf '%s' "$_bpp" | jq -r .name)" 'a bluetooth device'
 }
 storage_page() {   # storage_page ID -> a drive's page; a network drive's by its address
     case $1 in smb://*|nfs://*) netdrive_page "$1"; return ;; esac

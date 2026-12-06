@@ -104,13 +104,12 @@ pub fn mic_state(text: &str, before: &Mic) -> Mic {
 }
 
 /// What the buttons wear, as spark-shell hands it: close, minimize and fill's colors, the glyph's on close's
-/// chip, the chip's tone on the focused window's band, on an urgent one's and on the others, all rrggbb, and
-/// pango's size for the half space at a glyph's sides (none: whole spaces).
+/// chip, the chip's tone on an urgent band and on the others, all rrggbb, and pango's size for the half space
+/// at a glyph's sides (none: whole spaces).
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Style {
     pub colors: [String; 3],
     pub close_ink: String,
-    pub band_lit: String,
     pub urgent_lit: String,
     pub lit: String,
     pub half: Option<String>,
@@ -118,7 +117,7 @@ pub struct Style {
 
 impl Style {
     /// The style from spark-shell's environment, `get` a variable's value: WINPAD_CLOSE_INK falls back to
-    /// WINPAD_GROUND, WINPAD_BAND_LIT and WINPAD_URGENT_LIT to WINPAD_LIT.
+    /// WINPAD_GROUND, WINPAD_URGENT_LIT to WINPAD_LIT.
     pub fn read(get: impl Fn(&str) -> Option<String>) -> Style {
         let color = |k: &str, d: &str| hex(get(k).as_deref()).unwrap_or_else(|| d.into());
         let lit = color("WINPAD_LIT", "dcdcdd");
@@ -126,7 +125,6 @@ impl Style {
         Style {
             colors: [color("WINPAD_CLOSE", "e45649"), color("WINPAD_MIN", "c18401"), color("WINPAD_FILL", "50a14f")],
             close_ink: color("WINPAD_CLOSE_INK", &ground),
-            band_lit: color("WINPAD_BAND_LIT", &lit),
             urgent_lit: color("WINPAD_URGENT_LIT", &lit),
             lit,
             half: half_size(get("WINPAD_HALF").as_deref()),
@@ -149,21 +147,22 @@ pub fn half_size(v: Option<&str>) -> Option<String> {
 }
 
 /// The start of a title, sway's title_format: the four buttons and, where something can hear, the mic, a
-/// space at each side of each. On the focused window's band and on an urgent one's they wear the title's
-/// own color; on the others close, minimize and fill wear each its control color, and tile-or-float and the
-/// mic the title's. Tile-or-float's sign says the window's state, `floating`, in the same three cells.
+/// space at each side of each. Every band is neutral: on the focused window's close, minimize and fill wear
+/// each its control color, and tile-or-float and the mic the title's; on the others, and on an urgent band,
+/// all wear the title's own color, as macOS and GNOME gray a window in the back. Tile-or-float's sign says
+/// the window's state, `floating`, in the same three cells.
 /// The one under the pointer gets a chip: close's in its control color with the glyph in close's ink, the
-/// others' in the band's lit tone with the glyph as it was. An urgent band is close's own color, so every
+/// others' in the lit tone with the glyph as it was. An urgent band is close's own color, so every
 /// chip there, close's too, is the urgent lit tone and its glyph keeps the title's color. With a half space
 /// the chip is the glyph and half a cell at each side, the other halves outside it; a button is as wide at
 /// rest and under the pointer, three cells: sway places a title's glyphs unrounded, so two half spaces are
 /// one cell at any size.
 pub fn buttons(kind: Kind, hover: Option<Glyph>, style: &Style, mic: Option<&Mic>) -> String {
-    let plain = kind == Kind::Plain;
+    let focus = kind == Kind::Focus;
     let mut all: Vec<(Glyph, &str, Option<&str>)> = [Glyph::Close, Glyph::Min, Glyph::Fill]
         .into_iter()
         .enumerate()
-        .map(|(i, g)| (g, GLYPH_REFS[i], plain.then_some(style.colors[i].as_str())))
+        .map(|(i, g)| (g, GLYPH_REFS[i], focus.then_some(style.colors[i].as_str())))
         .collect();
     if let Some(m) = mic {
         all.push((Glyph::Mic, MIC_REFS[usize::from(m.listening)], None));
@@ -186,8 +185,7 @@ fn button(kind: Kind, hover: Option<Glyph>, style: &Style, g: Glyph, r: &str, ow
         let (chip, on) = match (kind, g) {
             (Kind::Urgent, _) => (&style.urgent_lit, None),
             (_, Glyph::Close) => (&style.colors[0], Some(style.close_ink.as_str())),
-            (Kind::Focus, _) => (&style.band_lit, own),
-            (Kind::Plain, _) => (&style.lit, own),
+            _ => (&style.lit, own),
         };
         format!("{outer}<span background='#{chip}'{}>{inner}{r}{inner}</span>{outer}", ink(on))
     } else if let Some(c) = own {
@@ -611,7 +609,6 @@ mod tests {
         Style {
             colors: ["bf616a".into(), "ebcb8b".into(), "a3be8c".into()],
             close_ink: "eceff4".into(),
-            band_lit: "9db0cc".into(),
             urgent_lit: "d08770".into(),
             lit: "4c566a".into(),
             half: half.map(Into::into),
@@ -619,12 +616,12 @@ mod tests {
     }
 
     #[test]
-    fn the_buttons_wear_the_title_color_with_the_focus_and_their_own_without() {
+    fn the_buttons_wear_their_own_colors_with_the_focus_and_the_title_color_without() {
         let s = a_style(None);
-        assert_eq!(buttons(Kind::Focus, None, &s, None), " &#x2715;  &#x25B3;  &#x25A1; ");
+        assert_eq!(buttons(Kind::Plain, None, &s, None), " &#x2715;  &#x25B3;  &#x25A1; ");
         // tile-or-float wears the title's color on every band, as the mic does
         assert_eq!(
-            buttons(Kind::Plain, None, &s, None),
+            buttons(Kind::Focus, None, &s, None),
             " <span foreground='#bf616a'>&#x2715;</span>  <span foreground='#ebcb8b'>&#x25B3;</span>  <span foreground='#a3be8c'>&#x25A1;</span> "
         );
     }
@@ -633,10 +630,10 @@ mod tests {
     fn tile_or_float_says_the_state_in_the_same_three_cells() {
         let s = a_style(None);
         let rest = Mic::default();
-        assert_eq!(buttons(Kind::Focus, None, &s, None), " &#x2715;  &#x25B3;  &#x25A1; ");
-        assert!(buttons(Kind::Plain, None, &s, Some(&rest)).ends_with("</span>  &#x25CB; "));
-        // under the pointer: the band's lit tone, with the focus and without, and the urgent tone on an urgent band
-        assert!(corner(Kind::Focus, Some(Glyph::Float), &s, false).ends_with("<span background='#9db0cc'> &#x25EB; </span>"));
+        assert_eq!(buttons(Kind::Plain, None, &s, None), " &#x2715;  &#x25B3;  &#x25A1; ");
+        assert!(buttons(Kind::Focus, None, &s, Some(&rest)).ends_with("</span>  &#x25CB; "));
+        // under the pointer: the lit tone, with the focus and without, and the urgent tone on an urgent band
+        assert!(corner(Kind::Focus, Some(Glyph::Float), &s, false).ends_with("<span background='#4c566a'> &#x25EB; </span>"));
         assert!(corner(Kind::Plain, Some(Glyph::Float), &s, true).ends_with("<span background='#4c566a'> &#x25F0; </span>"));
         assert!(corner(Kind::Urgent, Some(Glyph::Float), &s, true).ends_with("<span background='#d08770'> &#x25F0; </span>"));
         // nothing moves when the state changes: the mic after it stands where it stood
@@ -654,22 +651,22 @@ mod tests {
         let s = a_style(None);
         // close: its control color, the glyph in close's ink, with the focus and without
         assert_eq!(
-            buttons(Kind::Focus, Some(Glyph::Close), &s, None),
+            buttons(Kind::Plain, Some(Glyph::Close), &s, None),
             "<span background='#bf616a' foreground='#eceff4'> &#x2715; </span> &#x25B3;  &#x25A1; "
         );
-        assert!(buttons(Kind::Plain, Some(Glyph::Close), &s, None)
+        assert!(buttons(Kind::Focus, Some(Glyph::Close), &s, None)
             .starts_with("<span background='#bf616a' foreground='#eceff4'> &#x2715; </span> <span foreground='#ebcb8b'>"));
-        // the others keep their color at rest: the title's on the focused band's lit tone, their own on the others'
-        assert_eq!(
-            buttons(Kind::Focus, Some(Glyph::Min), &s, None),
-            " &#x2715; <span background='#9db0cc'> &#x25B3; </span> &#x25A1; "
-        );
-        assert_eq!(
-            buttons(Kind::Focus, Some(Glyph::Fill), &s, None),
-            " &#x2715;  &#x25B3; <span background='#9db0cc'> &#x25A1; </span>"
-        );
+        // the others keep their color at rest on the lit tone: the title's without the focus, their own with it
         assert_eq!(
             buttons(Kind::Plain, Some(Glyph::Min), &s, None),
+            " &#x2715; <span background='#4c566a'> &#x25B3; </span> &#x25A1; "
+        );
+        assert_eq!(
+            buttons(Kind::Plain, Some(Glyph::Fill), &s, None),
+            " &#x2715;  &#x25B3; <span background='#4c566a'> &#x25A1; </span>"
+        );
+        assert_eq!(
+            buttons(Kind::Focus, Some(Glyph::Min), &s, None),
             " <span foreground='#bf616a'>&#x2715;</span> <span background='#4c566a' foreground='#ebcb8b'> &#x25B3; </span> <span foreground='#a3be8c'>&#x25A1;</span> "
         );
     }
@@ -678,9 +675,9 @@ mod tests {
     fn on_an_urgent_band_the_buttons_wear_the_title_color_and_every_chip_the_urgent_tone() {
         let s = a_style(None);
         let rest = Mic::default();
-        // at rest as on the band with the focus: close's own color is the urgent band's
+        // at rest as on a band without the focus: close's own color is the urgent band's
         assert_eq!(buttons(Kind::Urgent, None, &s, None), " &#x2715;  &#x25B3;  &#x25A1; ");
-        assert_eq!(buttons(Kind::Urgent, None, &s, Some(&rest)), buttons(Kind::Focus, None, &s, Some(&rest)));
+        assert_eq!(buttons(Kind::Urgent, None, &s, Some(&rest)), buttons(Kind::Plain, None, &s, Some(&rest)));
         // under the pointer the chip is the urgent tone, close's too, and the glyph keeps the title's color
         assert_eq!(
             buttons(Kind::Urgent, Some(Glyph::Close), &s, None),
@@ -732,18 +729,17 @@ mod tests {
         fn read(vars: &[(&str, &str)]) -> Style {
             Style::read(|k| vars.iter().find(|v| v.0 == k).map(|v| v.1.to_string()))
         }
-        // none handed: the ground on close's chip, the lit tone on an urgent band and on the focused one
+        // none handed: the ground on close's chip, the lit tone on an urgent band
         let s = read(&[("WINPAD_CLOSE", "#BF616A"), ("WINPAD_GROUND", "2e3440"), ("WINPAD_LIT", " 4c566a ")]);
         assert_eq!(s.colors[0], "bf616a");
-        assert_eq!([&s.close_ink, &s.band_lit, &s.urgent_lit, &s.lit], ["2e3440", "4c566a", "4c566a", "4c566a"]);
+        assert_eq!([&s.close_ink, &s.urgent_lit, &s.lit], ["2e3440", "4c566a", "4c566a"]);
         let s = read(&[
             ("WINPAD_GROUND", "2e3440"),
             ("WINPAD_LIT", "4c566a"),
             ("WINPAD_CLOSE_INK", "eceff4"),
-            ("WINPAD_BAND_LIT", "9db0cc"),
             ("WINPAD_URGENT_LIT", "d08770"),
         ]);
-        assert_eq!([&s.close_ink, &s.band_lit, &s.urgent_lit, &s.lit], ["eceff4", "9db0cc", "d08770", "4c566a"]);
+        assert_eq!([&s.close_ink, &s.urgent_lit, &s.lit], ["eceff4", "d08770", "4c566a"]);
         // what is no color stays out of the title, and its fallback stands
         let s = read(&[
             ("WINPAD_GROUND", "2e3440"),
@@ -759,22 +755,22 @@ mod tests {
     fn the_mic_wears_the_title_color_and_takes_the_same_cells_at_rest_and_listening() {
         let s = a_style(None);
         let rest = Mic::default();
-        assert_eq!(buttons(Kind::Focus, None, &s, Some(&rest)), " &#x2715;  &#x25B3;  &#x25A1;  &#x25CB; ");
-        assert!(buttons(Kind::Plain, None, &s, Some(&rest)).ends_with(" <span foreground='#a3be8c'>&#x25A1;</span>  &#x25CB; "));
+        assert_eq!(buttons(Kind::Plain, None, &s, Some(&rest)), " &#x2715;  &#x25B3;  &#x25A1;  &#x25CB; ");
+        assert!(buttons(Kind::Focus, None, &s, Some(&rest)).ends_with(" <span foreground='#a3be8c'>&#x25A1;</span>  &#x25CB; "));
         let live = Mic {
             listening: true,
             bars: [0, 2, 5, 7, 3, 1, 0, 6],
         };
-        assert_eq!(buttons(Kind::Focus, None, &s, Some(&live)), " &#x2715;  &#x25B3;  &#x25A1;  &#x25CF; ");
-        // under the pointer: the band's lit tone, never close's red
+        assert_eq!(buttons(Kind::Plain, None, &s, Some(&live)), " &#x2715;  &#x25B3;  &#x25A1;  &#x25CF; ");
+        // under the pointer: the lit tone, never close's red
         assert_eq!(
-            buttons(Kind::Focus, Some(Glyph::Mic), &s, Some(&live)),
-            " &#x2715;  &#x25B3;  &#x25A1; <span background='#9db0cc'> &#x25CF; </span>"
+            buttons(Kind::Plain, Some(Glyph::Mic), &s, Some(&live)),
+            " &#x2715;  &#x25B3;  &#x25A1; <span background='#4c566a'> &#x25CF; </span>"
         );
-        assert!(buttons(Kind::Plain, Some(Glyph::Mic), &s, Some(&rest)).ends_with("<span background='#4c566a'> &#x25CB; </span>"));
-        assert_eq!(cells(&buttons(Kind::Focus, None, &s, Some(&rest))), 12);
-        assert_eq!(cells(&buttons(Kind::Focus, Some(Glyph::Mic), &s, Some(&live))), 12);
-        assert_eq!(cells(&buttons(Kind::Plain, None, &s, None)), 9);
+        assert!(buttons(Kind::Focus, Some(Glyph::Mic), &s, Some(&rest)).ends_with("<span background='#4c566a'> &#x25CB; </span>"));
+        assert_eq!(cells(&buttons(Kind::Plain, None, &s, Some(&rest))), 12);
+        assert_eq!(cells(&buttons(Kind::Plain, Some(Glyph::Mic), &s, Some(&live))), 12);
+        assert_eq!(cells(&buttons(Kind::Focus, None, &s, None)), 9);
         // the meter is the band's own color, nothing at rest, one cell a level
         assert_eq!(meter(None), "");
         assert_eq!(meter(Some(&rest)), "");
@@ -788,28 +784,28 @@ mod tests {
         let h = "<span size='6144'> </span>";
         let rest = Mic::default();
         assert_eq!(
-            buttons(Kind::Focus, None, &s, Some(&rest)),
+            buttons(Kind::Plain, None, &s, Some(&rest)),
             format!("{h}{h}&#x2715;{h}{h}{h}{h}&#x25B3;{h}{h}{h}{h}&#x25A1;{h}{h}{h}{h}&#x25CB;{h}{h}")
         );
         assert_eq!(
-            buttons(Kind::Plain, None, &s, Some(&rest)),
+            buttons(Kind::Focus, None, &s, Some(&rest)),
             format!(
                 "{h}{h}<span foreground='#bf616a'>&#x2715;</span>{h}{h}{h}{h}<span foreground='#ebcb8b'>&#x25B3;</span>{h}{h}{h}{h}<span foreground='#a3be8c'>&#x25A1;</span>{h}{h}{h}{h}&#x25CB;{h}{h}"
             )
         );
         // the chip takes the inner half at each side, the outer ones stay outside it
         assert_eq!(
-            buttons(Kind::Focus, Some(Glyph::Close), &s, None),
+            buttons(Kind::Plain, Some(Glyph::Close), &s, None),
             format!("{h}<span background='#bf616a' foreground='#eceff4'>{h}&#x2715;{h}</span>{h}{h}{h}&#x25B3;{h}{h}{h}{h}&#x25A1;{h}{h}")
         );
         assert_eq!(
-            buttons(Kind::Focus, Some(Glyph::Min), &s, None),
-            format!("{h}{h}&#x2715;{h}{h}{h}<span background='#9db0cc'>{h}&#x25B3;{h}</span>{h}{h}{h}&#x25A1;{h}{h}")
+            buttons(Kind::Plain, Some(Glyph::Min), &s, None),
+            format!("{h}{h}&#x2715;{h}{h}{h}<span background='#4c566a'>{h}&#x25B3;{h}</span>{h}{h}{h}&#x25A1;{h}{h}")
         );
-        assert!(buttons(Kind::Plain, Some(Glyph::Fill), &s, None)
+        assert!(buttons(Kind::Focus, Some(Glyph::Fill), &s, None)
             .ends_with(&format!("{h}<span background='#4c566a' foreground='#a3be8c'>{h}&#x25A1;{h}</span>{h}")));
-        assert!(corner(Kind::Plain, Some(Glyph::Float), &s, true).ends_with(&format!("{h}<span background='#4c566a'>{h}&#x25F0;{h}</span>{h}")));
-        assert!(buttons(Kind::Plain, Some(Glyph::Mic), &s, Some(&rest)).ends_with(&format!("{h}<span background='#4c566a'>{h}&#x25CB;{h}</span>{h}")));
+        assert!(corner(Kind::Focus, Some(Glyph::Float), &s, true).ends_with(&format!("{h}<span background='#4c566a'>{h}&#x25F0;{h}</span>{h}")));
+        assert!(buttons(Kind::Focus, Some(Glyph::Mic), &s, Some(&rest)).ends_with(&format!("{h}<span background='#4c566a'>{h}&#x25CB;{h}</span>{h}")));
         // a button is as wide at rest and under the pointer: four halves and its glyph, three cells
         for kind in [Kind::Focus, Kind::Urgent, Kind::Plain] {
             for hover in [

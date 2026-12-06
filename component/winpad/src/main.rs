@@ -57,9 +57,8 @@ WINPAD_ACCENT, WINPAD_MUTED, WINPAD_DIM (the grip's line, the bar's dim tone;
 none: WINPAD_MUTED's), WINPAD_SURFACE, WINPAD_LIT, WINPAD_BAND_HEX (rrggbb),
 WINPAD_CLOSE, WINPAD_MIN, WINPAD_FILL and WINPAD_GROUND (the buttons' colors and the
 ground's), WINPAD_CLOSE_INK (the glyph on close's chip, rrggbb; none: the
-ground's), WINPAD_BAND_LIT and WINPAD_URGENT_LIT (the chip under the pointer on
-the focused window's band and on an urgent one's, rrggbb; none: WINPAD_LIT's, as
-on the others), WINPAD_HALF (half the title's size in 1024ths of a point, for
+ground's), WINPAD_URGENT_LIT (the chip under the pointer on an urgent band,
+rrggbb; none: WINPAD_LIT's, as on the others), WINPAD_HALF (half the title's size in 1024ths of a point, for
 half a space at a button's sides; none: whole spaces), WINPAD_TERM (the
 terminal's app), WINPAD_TITLE and WINPAD_TERM_TITLE (the title format after
 the buttons),

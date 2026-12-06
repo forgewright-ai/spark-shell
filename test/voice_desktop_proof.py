@@ -3,14 +3,16 @@
 the window that has the focus, the mic on every title band in the title's color, and the meter at the band's
 right end while it listens, in cells kept for it, so nothing on the band moves and the meter follows the
 window. The voice is a window's capability, like its buttons: what the words mean is the window's own affair.
-The pointer on a button or on the mic draws its chip, the glyph and a cell at each side: close's in its
-own color, the others' in the band's lit tone, and nothing on the band moves for it. An urgent window's band
-is close's own red: its buttons and the mic wear the title's color there, and every chip the urgent lit tone.
+Every band is neutral: the focused window's buttons wear their own colors, the others' the title's muted
+color. The pointer on a button or on the mic draws its chip, the glyph and a cell at each side: close's in its
+own color, the others' in the lit tone, and nothing on the band moves for it. An urgent window's band is
+close's own red: its buttons and the mic wear the title's color there, and every chip the urgent lit tone.
 
 python3 test/voice_desktop_proof.py [EVIDENCE_DIRECTORY]. A throwaway HOME and a sway of its own.
 SPARK_SHELL_WINPAD names the pad's build, which draws the mic. Needs sway, swaymsg, foot, grim, wtype, python3."""
 
 import collections
+import colorsys
 import json
 import os
 from pathlib import Path
@@ -118,6 +120,19 @@ def rgb(hexa):
 
 def apart(p, q):
     return sum(abs(a - b) for a, b in zip(p, q))
+
+
+def hue_apart(p, q):
+    """How far two colors' hues stand, in degrees: a thin glyph's pixels blend with its band, so its color is darker
+    than the theme's but its hue is the same (v0.189: minimize's yellow measured olive, nearer fill's green)."""
+    hue = [colorsys.rgb_to_hsv(*(v / 255 for v in c))[0] * 360 for c in (p, q)]
+    d = abs(hue[0] - hue[1]) % 360
+    return min(d, 360 - d)
+
+
+def gray(c):
+    """A glyph with no color of its own: its channels within a few steps of each other, as a neutral title is."""
+    return max(c) - min(c) < 32
 
 
 def band_glyphs(all_ink):
@@ -273,7 +288,8 @@ def main():
         time.sleep(1.5)
         shot("1-at-rest")
         look = handed()
-        close, title = rgb(look["WINPAD_CLOSE"]), band_text("focused")
+        close, title, behind = rgb(look["WINPAD_CLOSE"]), band_text("focused"), band_text("unfocused")
+        own = [rgb(look[k]) for k in ("WINPAD_CLOSE", "WINPAD_MIN", "WINPAD_FILL")]
         close_ink = rgb(look.get("WINPAD_CLOSE_INK") or look["WINPAD_GROUND"])   # the glyph on close's chip
         marks, after = band_glyphs(glyphs(env, band("shell")))
         ok(len(marks) == 4, "the focused terminal's band: the three buttons and the mic, four single glyphs", [(c[0], c[1]) for c in marks])
@@ -283,8 +299,9 @@ def main():
             ok(gap < 40, "the title follows the mic, with no room left empty between them", (mic_end, gap))
             buttons = [c[3] for c in marks[:3]]
             mic = marks[3][3]
-            ok(min(apart(mic, c) for c in buttons) < apart(mic, close),
-               "the mic wears the title's color, as the buttons do with the focus, not close's red", (buttons, mic, close))
+            ok(all(not gray(buttons[i]) and hue_apart(buttons[i], own[i]) == min(hue_apart(buttons[i], o) for o in own) for i in range(3))
+               and gray(mic), "with the focus the three buttons wear their own colors and the mic the title's, not close's red",
+               (buttons, mic, own, title))
             cell = (marks[1][0] - marks[0][0]) / 3.0   # one character of a title, from the glyphs the pad places three cells apart
         rest_end = glyphs(env, band("shell", "right"))
         ok(not rest_end, "at rest the band's right end is empty: the meter's cells are kept for it, not drawn",
@@ -295,26 +312,23 @@ def main():
            "a window running something of its own carries the mic as well: the capability is the window's",
            ([(c[0], c[1]) for c in busy[:4]], [(c[0], c[1]) for c in marks[:4]]))
         if len(marks) == 4 and len(busy) >= 4 and busy_after:
-            own = [rgb(look[k]) for k in ("WINPAD_CLOSE", "WINPAD_MIN", "WINPAD_FILL")]
-            ok(all(apart(busy[i][3], own[i]) < apart(busy[3][3], own[i]) for i in range(3))
-               and apart(busy[3][3], busy_after[0][3]) < min(apart(busy[3][3], c) for c in own),
-               "without the focus the three buttons keep their own colors and the mic wears that band's title color",
-               ([c[3] for c in busy[:4]], busy_after[0][3], own))
+            ok(all(gray(c[3]) for c in busy[:4]),
+               "without the focus the three buttons and the mic wear that band's muted title color, as macOS and GNOME gray a window in the back",
+               ([c[3] for c in busy[:4]], behind, own))
             # the pointer on a button: its chip, the glyph and a cell at each side, and nothing on the band moves. A chip
             # of half cells is not a clean rectangle on every family's pango, so the room stays whole cells
-            ok(look.get("WINPAD_BAND_LIT") and not look.get("WINPAD_HALF"),
-               "spark-shell hands the pad the lit tone of the band with the focus",
-               {k: look.get(k) for k in ("WINPAD_HALF", "WINPAD_BAND_LIT", "WINPAD_LIT", "WINPAD_FONT")})
+            ok(look.get("WINPAD_LIT") and not look.get("WINPAD_HALF"),
+               "spark-shell hands the pad the lit tone, the chip's on every band but an urgent one",
+               {k: look.get(k) for k in ("WINPAD_HALF", "WINPAD_LIT", "WINPAD_FONT")})
             lit_tone = rgb(look["WINPAD_LIT"])
-            band_tone = rgb(look.get("WINPAD_BAND_LIT") or look["WINPAD_LIT"])
             at_rest = marks + after
             tall = band("shell")[3] - 4   # the title's line: the band less sway's padding over and under it
             pointer = Pointer(env)
-            for i, what, tone in ((0, "close", close), (1, "minimize", band_tone), (2, "fill", band_tone), (3, "the mic", band_tone)):
-                ink = close_ink if i == 0 else title
+            for i, what, tone in ((0, "close", close), (1, "minimize", lit_tone), (2, "fill", lit_tone), (3, "the mic", lit_tone)):
+                ink = (close_ink, own[1], own[2], title)[i]
                 found = hover("shell", marks[i], tone, ink)
                 ok(found and found[5] >= 4, "the pointer on %s, with the focus: a chip in %s"
-                   % (what, "close's color, the glyph in close's ink" if i == 0 else "the band's lit tone, the glyph in the title's color"), (found, tone, ink))
+                   % (what, "close's color, the glyph in close's ink" if i == 0 else "the lit tone, the glyph as it was"), (found, tone, ink))
                 if not found:
                     continue
                 ok(three_cells(found[1]) and abs(found[0] + found[1] / 2 - 1.5 * cell) <= cell / 3,
@@ -325,10 +339,10 @@ def main():
             red = chip_on("shell", marks[3], close)
             ok(not red, "the mic's chip is never close's red", red)
             shot("1-the-mic-under-the-pointer")
-            beside = hover("shell", marks[2], band_tone, off=1.2) and not chip_on("shell", marks[3], band_tone)
-            ok(beside and hover("shell", marks[3], band_tone, off=-1.2) and not chip_on("shell", marks[2], band_tone),
+            beside = hover("shell", marks[2], lit_tone, off=1.2) and not chip_on("shell", marks[3], lit_tone)
+            ok(beside and hover("shell", marks[3], lit_tone, off=-1.2) and not chip_on("shell", marks[2], lit_tone),
                "a button takes the pointer across its three cells: beside fill's chip it is fill's, a cell on the mic's", beside)
-            for i, what, ink in ((1, "minimize", own[1]), (0, "close", close_ink), (3, "the mic", None)):
+            for i, what, ink in ((1, "minimize", behind), (0, "close", close_ink), (3, "the mic", None)):
                 found = hover(LONG, busy[i], close if i == 0 else lit_tone, ink)
                 ok(found and (ink is None or found[5] >= 4) and three_cells(found[1]),
                    "the pointer on %s, without the focus: a chip in %s, %s"
@@ -340,7 +354,7 @@ def main():
                "the pointer gone, the chips go and the band stands as it stood", (sorted(c[0] for c in glyphs(env, band("shell"))), sorted(c[0] for c in at_rest)))
             shot("1-pointer-gone")
             # an urgent window's band is close's own red, where close's color could not be seen: the three buttons
-            # and the mic wear the title's color there, as on the band with the focus, and under the pointer every
+            # and the mic wear the title's color there, as on a band without the focus, and under the pointer every
             # chip, close's too, is the urgent lit tone with the glyph as it was
             ok(look.get("WINPAD_URGENT_LIT") and look.get("WINPAD_CLOSE_INK"),
                "spark-shell hands the pad the lit tone of an urgent band and the ink on close's chip",
@@ -383,12 +397,12 @@ def main():
             sway("[title=shell]", "focus")
             wait_for(lambda: terminal("shell")["focused"], "the focus back on the shell")
 
-            def calm_band():   # the band as it stood before: all four where they stood, the three buttons in their own colors
+            def calm_band():   # the band as it stood before: all four where they stood, in the muted title color
                 found = band_glyphs(glyphs(env, band(LONG)))[0][:4]
                 stood = len(found) == 4 and all(abs(a[0] - b[0]) <= 2 for a, b in zip(found, busy))
-                return stood and all(apart(found[i][3], own[i]) < apart(found[3][3], own[i]) for i in range(3))
+                return stood and all(gray(c[3]) for c in found)
 
-            ok(settle(calm_band), "the urgency over, the three buttons wear their own colors again",
+            ok(settle(calm_band), "the urgency over, the buttons wear the muted title color again",
                [(c[0], c[3]) for c in band_glyphs(glyphs(env, band(LONG)))[0][:4]])
         spill = glyphs(env, band(LONG, "right"))
         ok(sum(c[1] for c in spill) <= 4,
