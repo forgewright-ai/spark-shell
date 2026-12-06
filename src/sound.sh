@@ -76,8 +76,8 @@ sound_off() {   # by the records alone, as seat_off: the service and PipeWire's 
 sound_rd() { _r=${TMPDIR:-/tmp}; printf '%s/%s-runtime-dir' "${_r%/}" "$(id -u)"; }   # -> the private runtime dir runtime_dir makes, the service's too
 sound_svc_ours() { [ -d "$SOUND_SV" ] && [ ! -L "$SOUND_SV" ] && grep -qs 'rendered by spark-shell' "$SOUND_SV/run"; }   # the service is spark-shell's: the marker in its run
 sound_svc_why() {   # -> why PipeWire does not run from boot on this runit machine, or nothing
-    if [ ! -d "$SPARK_CONFIG_DIR/sv" ]; then echo "spark's supervisor is not here ($SPARK_CONFIG_DIR/sv)"
-    elif [ -n "${XDG_RUNTIME_DIR:-}" ] && [ "$XDG_RUNTIME_DIR" != "$(sound_rd)" ]; then echo "a login manager set the runtime dir ($XDG_RUNTIME_DIR)"; fi
+    if [ ! -d "$SPARK_CONFIG_DIR/sv" ]; then echo "$(tl "spark's supervisor is not here (%s/sv)" "$SPARK_CONFIG_DIR")"
+    elif [ -n "${XDG_RUNTIME_DIR:-}" ] && [ "$XDG_RUNTIME_DIR" != "$(sound_rd)" ]; then echo "$(tl 'a login manager set the runtime dir (%s)' "$XDG_RUNTIME_DIR")"; fi
 }
 sound_svc_render() {   # -> the service's files in $TMP/sound, from its templates
     _se="s|@SND_DIR@|$(esc "$ROOT/dev/snd")|g${NL}s|@SOUND_LOG@|$(esc "$STATE_DIR/log/sound")|g"
@@ -299,10 +299,10 @@ wp_card_back() {
 # set as GNOME sets it, kept by WirePlumber for the next start (save). A profile's nodes come a moment after it is set.
 # Where it does not come, the card goes back to the profile it had, and its old node back to the default
 wp_route_use() {
-    _wru=$(wp_route "$1" "$2"); [ -n "$_wru" ] || { echo "that $1 is gone; pick one in the list"; return 1; }
+    _wru=$(wp_route "$1" "$2"); [ -n "$_wru" ] || { echo "$(tl 'that %s is gone; pick one in the list' "$1")"; return 1; }
     _wrv=${2%%:*}; _wri=${2#*:}; _wrp=$(printf '%s' "$_wru" | cut -f4); _wrb=$(printf '%s' "$_wru" | cut -f5); _wrc=$(printf '%s' "$_wru" | cut -f6); _wrw=$(printf '%s' "$_wru" | cut -f9)
     if [ "$_wrp" = "$_wrb" ]; then _wrb=''
-    else pw-cli set-param "$_wrv" Profile "{ index: $_wrp, save: true }" >/dev/null 2>&1 || { echo "its card did not take the profile $_wrw needs; nothing changed"; return 1; }; fi
+    else pw-cli set-param "$_wrv" Profile "{ index: $_wrp, save: true }" >/dev/null 2>&1 || { echo "$(tl 'its card did not take the profile %s needs; nothing changed' "$_wrw")"; return 1; }; fi
     _wrt=0; _wrs=''
     while :; do
         _wrn=$(printf '%s' "$_wru" | cut -f7)
@@ -323,9 +323,9 @@ wp_route_use() {
     wpctl set-default "$_wrn" >/dev/null 2>&1
 }
 wp_route_undo() {   # wp_route_undo WHY -- wp_route_use's card on its old profile again, then WHY said
-    if [ -z "$_wrb" ]; then echo "$1; nothing changed"
-    elif pw-cli set-param "$_wrv" Profile "{ index: $_wrb, save: true }" >/dev/null 2>&1; then echo "$1; its card is back as it was"
-    else echo "$1; its card did not take its old profile back"; fi
+    if [ -z "$_wrb" ]; then echo "$(tl '%s; nothing changed' "$1")"
+    elif pw-cli set-param "$_wrv" Profile "{ index: $_wrb, save: true }" >/dev/null 2>&1; then echo "$(tl '%s; its card is back as it was' "$1")"
+    else echo "$(tl '%s; its card did not take its old profile back' "$1")"; fi
 }
 # pactl
 pa_desc() { LC_ALL=C pactl list "$1" 2>/dev/null | awk -v n="$2" '/^\tName: / {cur = $2} /^\tDescription: / && cur == n {sub(/^\tDescription: /, ""); print; exit}' | tr -d '\000-\010\013-\037\177'; }   # pa_desc sinks|sources NAME
@@ -358,7 +358,7 @@ al_muted() { amixer -c "$1" sget "$2" 2>/dev/null | grep -o '\[\(on\|off\)\]' | 
 al_write() (   # al_write N [PLAYDEV] [CAPDEV] -- atomic persistence under the sound lock
     id=$(al_cards | awk -F '\t' -v n="$1" '$1 == n {print $2; exit}')
     if [ -f "$BAR_ASOUNDRC" ] && ! grep -q 'rendered by spark-shell' "$BAR_ASOUNDRC"; then echo "$(tl 'asoundrc is yours')"; return 1; fi
-    if _tf=$(al_theirs); then echo "$(al_theirs_said "$_tf"): spark-shell leaves it to that file"; return 1; fi
+    if _tf=$(al_theirs); then echo "$(tl '%s: spark-shell leaves it to that file' "$(al_theirs_said "$_tf")")"; return 1; fi
     [ ! -L "$BAR_ASOUNDRC" ] || { echo "$(tl 'asoundrc is yours')"; exit 1; }
     mkdir -p "$(dirname "$BAR_ASOUNDRC")" || exit 1
     _al_before=absent
@@ -503,9 +503,9 @@ snd_set() {   # snd_set out|mic LEVEL|+5|-5|mute|muted|unmuted (mute toggles)
 }
 snd_why() {   # snd_why out|mic LINES -> why it cannot be muted or set, from snd_out's or snd_mic's LINES; nothing when it can
     [ -n "${SND:-}" ] || { echo "$(tl 'no audio system found')"; return 0; }
-    [ -n "$2" ] || { if [ "$1" = out ]; then echo "$(tl 'no output found')"; else echo "no microphone found"; fi; return 0; }
+    [ -n "$2" ] || { if [ "$1" = out ]; then echo "$(tl 'no output found')"; else echo "$(tl 'no microphone found')"; fi; return 0; }
     if [ "$1" = out ]; then _sl=$(printf '%s\n' "$2" | sed -n 2p); else _sl=$(printf '%s\n' "$2" | sed -n 4p); fi
-    [ "$_sl" != - ] && [ -n "$_sl" ] || echo "$(printf '%s\n' "$2" | sed -n 1p) has no volume control here, so it cannot be muted or set"
+    [ "$_sl" != - ] && [ -n "$_sl" ] || echo "$(tl '%s has no volume control here, so it cannot be muted or set' "$(printf '%s\n' "$2" | sed -n 1p)")"
 }
 snd_settable() {   # snd_settable out|mic -> 0, or why not and exit 1
     SND=${SND:-$(snd_tool)}
@@ -515,18 +515,18 @@ snd_settable() {   # snd_settable out|mic -> 0, or why not and exit 1
 }
 snd_apply_raw() {   # snd_apply out|mic LEVEL|muted|unmuted -> the state read back
     printf unconfirmed > "$TMP/action.status" || return 1
-    snd_set "$1" "$2" || { echo "$1 could not be changed; check its current state"; return 1; }
+    snd_set "$1" "$2" || { echo "$(tl '%s could not be changed; check its current state' "$1")"; return 1; }
     read_once_end
     if [ "$1" = out ]; then _sa=$(snd_out); _sl=$(printf '%s\n' "$_sa" | sed -n 2p)
     else _sa=$(snd_mic); _sl=$(printf '%s\n' "$_sa" | sed -n 4p); fi
     _sn=$(printf '%s\n' "$_sa" | sed -n 1p); _sm=$(printf '%s\n' "$_sa" | sed -n 3p)
-    case $_sl:$_sm in *:0|*:1) ;; *) echo "$1 changed, but its current state could not be verified"; return 1 ;; esac
-    case $_sl in ''|*[!0-9]*) echo "$1 changed, but its level could not be read back"; return 1 ;; esac
-    case $2:$_sm in muted:0|unmuted:1) echo "$1 is not $2: the audio system did not take it"; return 1 ;; esac
+    case $_sl:$_sm in *:0|*:1) ;; *) echo "$(tl '%s changed, but its current state could not be verified' "$1")"; return 1 ;; esac
+    case $_sl in ''|*[!0-9]*) echo "$(tl '%s changed, but its level could not be read back' "$1")"; return 1 ;; esac
+    case $2:$_sm in muted:0|unmuted:1) echo "$(tl '%s is not %s: the audio system did not take it' "$1" "$2")"; return 1 ;; esac
     case $2 in muted|unmuted) ;; *)
         # mixers quantize: one point of slack
         _sd=$((_sl - $2)); [ "$_sd" -ge -1 ] && [ "$_sd" -le 1 ] || {
-            echo "$1 is at $_sl%, not the requested $2%; the audio system did not take that level"; return 1;
+            echo "$(tl '%s is at %s%%, not the requested %s%%; the audio system did not take that level' "$1" "$_sl" "$2")"; return 1;
         } ;;
     esac
     case $2 in muted|unmuted) echo "$1 $2" ;; *) echo "$1 at $_sl%" ;; esac
@@ -575,7 +575,7 @@ snd_change() (   # under sound.lock; child-local variables and caches
     case $2 in restore:*)
         if receipt_get "${2#restore:}" "sound-route:$1" >/dev/null; then snd_switch "$@"; exit $?; fi ;;
     esac
-    _sound_target=$(snd_identity "$1") && _sound_before=$(snd_state "$1") || { echo "$1: current audio target could not be read; nothing changed"; exit 1; }
+    _sound_target=$(snd_identity "$1") && _sound_before=$(snd_state "$1") || { echo "$(tl '%s: current audio target could not be read; nothing changed' "$1")"; exit 1; }
     _sound_value=$2
     case $2 in
         restore:*)
@@ -595,7 +595,7 @@ snd_change() (   # under sound.lock; child-local variables and caches
         unmuted) _sound_field=muted; _sound_expected='{"muted":0}' ;;
         *) case $_sound_value in ''|*[!0-9]*) echo "$(tl 'invalid sound level')"; exit 1 ;; esac
             case $2 in restore:*) _sound_top=$_sound_value ;; *) _sound_top=$(printf '%s' "$_sound_before" | jq -r '[100, .level] | max') ;; esac   # a receipt's level was the native one
-            [ "$_sound_value" -le "$_sound_top" ] || { echo "$1: level takes 0 to 100"; exit 1; }
+            [ "$_sound_value" -le "$_sound_top" ] || { echo "$(tl '%s: level takes 0 to 100' "$1")"; exit 1; }
             _sound_field=level; _sound_expected=$(jq -cn --argjson level "$_sound_value" '{level:$level}') ;;
     esac
     _sound_prior=$(printf '%s' "$_sound_before" | jq -c --arg f "$_sound_field" '{($f):.[$f]}')
@@ -697,11 +697,11 @@ snd_switch() (
     case $2 in
         restore:*)
             _switch_record=$(receipt_get "${2#restore:}" "sound-route:$1") || exit 1
-            [ "$(printf '%s' "$_switch_record" | jq -c .after.selection)" = "$_switch_before" ] || { echo 'the selected audio device changed; those changes are preserved'; exit 1; }
+            [ "$(printf '%s' "$_switch_record" | jq -c .after.selection)" = "$_switch_before" ] || { echo "$(tl 'the selected audio device changed; those changes are preserved')"; exit 1; }
             _switch_target=$(printf '%s' "$_switch_record" | jq -c .before.selection)
             _switch_card=$(printf '%s' "$_switch_record" | jq -r '.before.card // empty | [.dev, .serial, .profile] | @tsv')   # the profile the pick moved its card off
             _switch_left=$(printf '%s' "$_switch_record" | jq -r '.after.card.profile // empty') ;;   # and the one it left the card on
-        *) _switch_target=$(snd_choice "$1" "$2") || { echo "no unique $1 named $2; select its device in the list"; exit 1; } ;;
+        *) _switch_target=$(snd_choice "$1" "$2") || { echo "$(tl 'no unique %s named %s; select its device in the list' "$1" "$2")"; exit 1; } ;;
     esac
     _switch_ref=$(printf '%s' "$_switch_target" | jq -r .ref)
     # a port of another profile moves its card off the one it has: the receipt keeps that one, for the undo

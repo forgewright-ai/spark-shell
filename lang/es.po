@@ -7753,3 +7753,108 @@ msgstr "la ventana %s no está en el pad"
 
 msgid "window %s takes left, right, up or down"
 msgstr "window %s toma left, right, up o down"
+
+msgid "%s changed, but its current state could not be verified"
+msgstr "%s cambió, pero no se pudo verificar su estado actual"
+
+msgid "%s changed, but its level could not be read back"
+msgstr "%s cambió, pero no se pudo volver a leer su nivel"
+
+msgid "%s could not be changed; check its current state"
+msgstr "no se pudo cambiar %s; revisa su estado actual"
+
+msgid "%s has no volume control here, so it cannot be muted or set"
+msgstr "%s no tiene control de volumen aquí, así que no se puede silenciar ni ajustar"
+
+msgid "%s is at %s%%, not the requested %s%%; the audio system did not take that level"
+msgstr "%s está al %s%%, no al %s%% pedido; el sistema de audio no tomó ese nivel"
+
+msgid "%s is not %s: the audio system did not take it"
+msgstr "%s no está %s: el sistema de audio no lo tomó"
+
+msgid "%s: current audio target could not be read; nothing changed"
+msgstr "%s: no se pudo leer el destino de audio actual; nada cambió"
+
+msgid "%s: level takes 0 to 100"
+msgstr "%s: level toma de 0 a 100"
+
+msgid "%s: spark-shell leaves it to that file"
+msgstr "%s: spark-shell lo deja a ese archivo"
+
+msgid "%s; its card did not take its old profile back"
+msgstr "%s; su tarjeta no recuperó su perfil anterior"
+
+msgid "%s; its card is back as it was"
+msgstr "%s; su tarjeta está como estaba"
+
+msgid "%s; nothing changed"
+msgstr "%s; nada cambió"
+
+msgid "a login manager set the runtime dir (%s)"
+msgstr "un gestor de inicio de sesión fijó el directorio de ejecución (%s)"
+
+msgid "its card did not take the profile %s needs; nothing changed"
+msgstr "su tarjeta no tomó el perfil que %s necesita; nada cambió"
+
+msgid "no microphone found"
+msgstr "no se encontró ningún micrófono"
+
+msgid "no unique %s named %s; select its device in the list"
+msgstr "no hay un %s único llamado %s; elige su dispositivo en la lista"
+
+msgid "spark's supervisor is not here (%s/sv)"
+msgstr "el supervisor de spark no está aquí (%s/sv)"
+
+msgid "that %s is gone; pick one in the list"
+msgstr "ese %s ya no está; elige uno de la lista"
+
+msgid "the selected audio device changed; those changes are preserved"
+msgstr "el dispositivo de audio elegido cambió; esos cambios se conservan"
+
+msgid "at the %s edge"
+msgstr "en el borde %s"
+
+msgid "at the %s edge, at its bottom"
+msgstr "en el borde %s, abajo"
+
+msgid "at the %s edge, at its left end"
+msgstr "en el borde %s, en su extremo izquierdo"
+
+msgid "at the %s edge, at its right end"
+msgstr "en el borde %s, en su extremo derecho"
+
+msgid "at the %s edge, at its top"
+msgstr "en el borde %s, arriba"
+
+msgid "at the %s edge, in the middle"
+msgstr "en el borde %s, en el centro"
+
+msgid "no band, its grip and its icons alone"
+msgstr "sin banda, solo su asa y sus iconos"
+
+msgid "one icon a window, its title beside it on hover"
+msgstr "un icono por ventana, su título al lado al pasar el puntero"
+
+msgid "pad band %s %s %s%s"
+msgstr "pad band %s %s %s%s"
+
+msgid "pad view %s %s %s%s"
+msgstr "pad view %s %s %s%s"
+
+msgid "the pad has %s %s: %s"
+msgstr "el pad tiene %s %s: %s"
+
+msgid "the pad is %s"
+msgstr "el pad está %s"
+
+msgid "the pad picks the window %s of it"
+msgstr "el pad elige la ventana %s de él"
+
+msgid "the pad sits %s"
+msgstr "el pad está %s"
+
+msgid "the pad's band is %s already"
+msgstr "la banda del pad ya está %s"
+
+msgid "the pad's view is %s already"
+msgstr "la vista del pad ya es %s"

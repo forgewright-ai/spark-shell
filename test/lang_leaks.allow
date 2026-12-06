@@ -157,3 +157,6 @@ re:^spark-shell [0-9.]+$ -- the program's name and its version
 =pair -- a provider row's kind word (the dialog reads it, nobody sees it)
 =gap -- a provider row's kind word (the dialog reads it, nobody sees it)
 re:^(focus output|workspace number|resize set width|window editor|layout (tabbed|stacking)) -- a sway command the layout builds (sway reads it, nobody sees it)
+re:^pcm\.!default -- an ALSA config the sound code writes to a file
+re:unrendered placeholder -- a developer error: a template of the build kept a placeholder
+re:^spark-(winpad|bar) ended \( -- a log line of the keeper that starts the program again
