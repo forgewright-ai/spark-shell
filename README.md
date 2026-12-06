@@ -127,6 +127,12 @@ and paper, source, two-sided, color and quality, kept for your account
 alone. Adding and removing printers is for CUPS's administrators, the
 lpadmin group on most systems. `spark-shell panel printers` lists them.
 
+Scanners scans one page through SANE: a document in gray to a PDF in
+documents/scans, a photo in color to a JPEG in pictures/scans. A network
+scanner is found through sane-airscan, as GNOME's Document Scanner does,
+and a person allows each scan a model asks for.
+`spark-shell panel scanners` lists them.
+
 Providers use MCP 2025-06-18 over stdio. Initialize, then send
 `notifications/initialized` before discovery or calls. Subscriptions are
 owned by their URI and released on unsubscribe or disconnect. Calls have

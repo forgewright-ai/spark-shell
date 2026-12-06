@@ -289,7 +289,7 @@ fn every_system_page_is_homes_rows_in_every_size() {
 
 /// Every section the shell provides, as src/rows.sh's PROVIDE_SECTIONS names them, files apart: files' folders are
 /// the files view, and its finds home's.
-const SECTIONS: &str = "lan wifi vpn firewall bt printers out mic media bat clock theme window display keyboard mouse touchpad \
+const SECTIONS: &str = "lan wifi vpn firewall bt printers scanners out mic media bat clock theme window display keyboard mouse touchpad \
     notifications storage power passwords accounts notes reminders bar layout apps system about undo";
 
 #[test]

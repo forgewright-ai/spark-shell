@@ -37,7 +37,7 @@ panel_colors() {   # the SGRs from our own render; a pipe gets none
 }
 
 # --- the sections
-PANEL_ORDER="undo spark apps printers layout notes reminders window display keyboard mouse touchpad notifications media out mic bt lan wifi vpn firewall storage theme bar power passwords accounts system about"   # by use; undo only while there is one
+PANEL_ORDER="undo spark apps printers scanners layout notes reminders window display keyboard mouse touchpad notifications media out mic bt lan wifi vpn firewall storage theme bar power passwords accounts system about"   # by use; undo only while there is one
 PANEL_BLOCKS="lan wifi bt out mic bat clock theme"      # the bar's blocks in the bar's order, and the palette
 PANEL_LOOKS="lan bat clock"                            # blocks with nothing to set: shown only when they opened the panel
 panel_blocks_here() {   # -> the bar's blocks this machine has, in the bar's order
@@ -58,13 +58,14 @@ panel_sections() {   # panel_sections [FIRST] -> the sections in order, FIRST on
     [ "$_f" = glance ] || echo "$_f"
     for s in $PANEL_ORDER; do
         [ "$s" != "$_f" ] || continue
-        case $s in undo) [ -s "$PANEL_CACHE/undo" ] || continue ;; spark|layout|about) ;; vpn) [ "$OS" = Linux ] && vpn_here || continue ;; firewall) [ "$OS" = Linux ] || continue ;; system) [ "$OS" != Darwin ] || continue ;; printers) command -v lpstat >/dev/null 2>&1 || continue ;; apps) [ "$OS" != Darwin ] || continue ;; window|bar|display|keyboard|mouse|touchpad|notes|reminders|notifications|media|storage|power|passwords|accounts) [ "$OS" != Darwin ] && [ "$DESKTOP" = sway ] || continue ;; *) case $_here in *" $s "*) ;; *) continue ;; esac ;; esac
+        case $s in undo) [ -s "$PANEL_CACHE/undo" ] || continue ;; spark|layout|about) ;; vpn) [ "$OS" = Linux ] && vpn_here || continue ;; firewall) [ "$OS" = Linux ] || continue ;; system) [ "$OS" != Darwin ] || continue ;; printers) command -v lpstat >/dev/null 2>&1 || continue ;; scanners) [ "$OS" = Linux ] && command -v scanimage >/dev/null 2>&1 || continue ;; apps) [ "$OS" != Darwin ] || continue ;; window|bar|display|keyboard|mouse|touchpad|notes|reminders|notifications|media|storage|power|passwords|accounts) [ "$OS" != Darwin ] && [ "$DESKTOP" = sway ] || continue ;; *) case $_here in *" $s "*) ;; *) continue ;; esac ;; esac
         echo "$s"
     done
 }
 panel_cost() {   # panel_cost SECTION -> instant | fast | slow: what its rows cost to know
-    case $1 in wifi) echo slow ;; bt|printers|out|mic|media|apps|display|notifications|storage) echo fast ;; *) echo instant ;; esac
+    case $1 in wifi|scanners) echo slow ;; bt|printers|out|mic|media|apps|display|notifications|storage) echo fast ;; *) echo instant ;; esac
 }
+panel_slow_fresh() { case $1 in wifi) panel_fresh wifi.scan 60 ;; scanners) panel_fresh scanners.status 300 ;; *) false ;; esac; }   # panel_slow_fresh SECTION -> 0 when a slow section's probe would answer from its cache
 panel_section_ok() { case " glance chat $PANEL_ORDER $PANEL_BLOCKS " in *" $1 "*) return 0 ;; *) return 1 ;; esac; }   # panel_section_ok WORD
 
 # --- the cache
@@ -77,7 +78,7 @@ panel_cache() {   # panel_cache NAME AGE CMD... -> CMD's output, from the cache 
     { echo "$_pc_now"; "$@"; } > "$_pct" 2>/dev/null && mv "$_pct" "$_pc_file" || { rm -f "$_pct"; "$@"; return; }
     sed 1d "$_pc_file"
 }
-panel_kept() {   # panel_kept NAME AGE CMD -> CMD's output kept AGE seconds, a failure too ("!" and its words): a slow look around that a page reads again in a quarter second runs once
+panel_kept() {   # panel_kept NAME AGE CMD [WORDS] -> CMD's output kept AGE seconds, a failure too ("!" and its last line, else WORDS): a slow look around that a page reads again in a quarter second runs once
     _pk=$PANEL_CACHE/$1
     if [ -f "$_pk" ] && [ $(( $(date +%s) - $(sed -n 1p "$_pk") )) -lt "$2" ] 2>/dev/null; then
         case $(sed -n 2p "$_pk") in '!'*) sed -n '2s/^!//p' "$_pk" >&2; return 1 ;; esac
@@ -85,7 +86,7 @@ panel_kept() {   # panel_kept NAME AGE CMD -> CMD's output kept AGE seconds, a f
     fi
     panel_dir; _pkt=$_pk.$$; case $TMP in */watch) _pkt=${_pkt}w ;; esac
     if { date +%s; "$3"; } > "$_pkt" 2> "$_pkt.e"; then rm -f "$_pkt.e"; mv "$_pkt" "$_pk" && sed 1d "$_pk"; return 0; fi
-    _pke=$(sed -n '$p' "$_pkt.e"); rm -f "$_pkt.e"; [ -n "$_pke" ] || _pke="$1 could not be read"
+    _pke=$(sed -n '$p' "$_pkt.e"); rm -f "$_pkt.e"; [ -n "$_pke" ] || _pke=${4:-"$1 could not be read"}
     printf '%s\n!%s\n' "$(date +%s)" "$_pke" > "$_pkt" && mv "$_pkt" "$_pk"
     printf '%s\n' "$_pke" >&2; return 1
 }

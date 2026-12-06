@@ -291,3 +291,9 @@ rem_due_line() {   # -> "due: WORDS  " for tmux's status line while a reminder i
     _dl=$(rem_due 2>/dev/null || :); [ -n "$_dl" ] || return 0
     printf 'due: %s  ' "$(printf '%s' "${_dl#*"$TAB"}" | tr -d '#' | cut_chars 28)"   # no # for tmux to read as a format
 }
+
+# --- scanners
+scanner_status_now() { python3 "$REPO/lib/scanners.py" status; }
+# five minutes, a failure too: SANE asks every backend in turn, about seven seconds, and the dialog reads again in a
+# quarter second. Looking again forgets it
+scanner_status() { panel_kept scanners.status 300 scanner_status_now 'the scanners could not be listed'; }
