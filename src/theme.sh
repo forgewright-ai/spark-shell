@@ -164,7 +164,7 @@ wall_now() {   # -> the wallpaper's word, a theme's own picture by its role (Lan
     [ -n "$_wn" ] || ! wall_video "${WALLPAPER:-}" || _wn=$(file_named "$WALLPAPER")   # a video by its own name, not its frame's
     printf '%s' "${_wn:-$(basename "$(wall_path)")}"
 }
-theme_look_words() { printf '%s, text %s, transparency %s%%' "$(wall_now)" "$(look_font_size)" "$(transparency_of "$ALPHA")"; }   # -> "skyline, text 12, transparency 15%"
+theme_look_words() { tl '%s, text %s, transparency %s%%' "$(wall_now)" "$(look_font_size)" "$(transparency_of "$ALPHA")"; }   # -> "skyline, text 12, transparency 15%"
 theme_show() {
     if [ -z "$THEME" ]; then echo "$(tl 'theme  unset: the palette stays as it is (spark-shell theme list shows them)')"
     else echo "theme  $THEME ($CONFIG)"; fi
@@ -460,7 +460,7 @@ theme_colors() {   # theme_colors NAME -- the theme in use in another theme's co
             || { file_unstage "$_ted/palette.env"; refuse_in theme "could not take the colors of $1$(store_said)"; }
     fi
     theme_wear "the colors are those of $1"
-    echo "the colors of $(theme_title "$1")"
+    echo "$(tl 'the colors of %s' "$(theme_title "$1")")"
 }
 theme_pointer() {   # theme_pointer NAME [SIZE]|default -- the pointer of the look in use: a cursor theme and its size, or spark's own
     case ${1:-} in '') echo "$(tl 'pointer %s %s default, or a cursor theme and its size' "${POINTER:-default}" "$PANEL_SEP")"; return ;; default) _tpv='' ;; *) _tpv=$1${2:+ $2} ;; esac
@@ -497,7 +497,7 @@ theme_pair() {   # theme_pair NAME|none -- the theme in use's other variant: a t
         [ "$_tpw" != "$(art_of "${THEME:-none}" | jq -r .variant)" ] || refuse_in theme "$_tpo is $_tpw too: a pair is one dark and one light" ;;
     esac
     theme_family_edit '.variants |= with_entries(select(.value.theme == $me)) | if $o == "" then . else .variants[$w] = {theme: $o} end' --arg o "$_tpo" --arg w "$_tpw"
-    if [ -n "$_tpo" ]; then echo "its $_tpw variant is $_tpo -- spark-shell theme variant $_tpw"; else echo "no other variant"; fi
+    if [ -n "$_tpo" ]; then echo "its $_tpw variant is $_tpo -- spark-shell theme variant $_tpw"; else echo "$(tl 'no other variant')"; fi
 }
 theme_look_over() {   # theme_look_over FILE picture|loop|reel -- FILE with no metadata and checked, in the run's own folder (_tkt), _tke its kind. Nothing of the theme's is touched and no look is kept for a file that is refused
     _tkn=$(file_named "$1"); [ -f "$1" ] && [ -r "$1" ] || refuse_in theme "$_tkn not taken: not a file that can be read"
@@ -529,7 +529,7 @@ theme_wall_kind() {   # -> what the wallpaper in use is: ground, color, drawing,
     case ${WALLPAPER:-default} in default|none) echo ground; return 0 ;; esac
     if wall_color; then echo color; elif wall_scene "$WALLPAPER"; then echo scene; elif wall_shipped "$WALLPAPER"; then echo drawing; else echo picture; fi
 }
-theme_wall_same() { case $(theme_wall_kind) in ground) printf '%s' "$(tl 'the background')" ;; color) printf 'the color %s' "$(wall_name)" ;; *) printf '%s' "$WALLPAPER" ;; esac; }   # -> the ground or the color, as a refusal says the wallpaper that is one thing on every screen
+theme_wall_same() { case $(theme_wall_kind) in ground) printf '%s' "$(tl 'the background')" ;; color) tl 'the color %s' "$(wall_name)" ;; *) printf '%s' "$WALLPAPER" ;; esac; }   # -> the ground or the color, as a refusal says the wallpaper that is one thing on every screen
 theme_portrait() {   # theme_portrait PICTURE|none -- the picture a turned screen shows, copied into the theme as NAME-portrait. It stands beside the wallpaper in use, which becomes the theme's own
     [ -n "${1:-}" ] || refuse_in theme "portrait takes a picture, or none"
     if [ "$1" != none ]; then
@@ -665,7 +665,7 @@ theme_back() {   # one look further back each call
         _n=$(kept_back theme "$_n") || refuse_in theme "no look before this one in the last ten"
         [ "$_n" = none ] || ! theme_usable "$_n" >/dev/null || break   # gone looks, broken ones and none skipped
     done
-    echo "back to $(theme_words_of "$_n")"
+    echo "$(tl 'back to %s' "$(theme_words_of "$_n")")"
     theme_apply "$_n" back
 }
 theme_place() {   # theme_place DIR NAME RECEIPT -- a theme from elsewhere, checked, put in place as NAME and used; the gallery's own newer one over its older
@@ -714,7 +714,7 @@ theme_wallpaper() {   # theme_wallpaper [PATH|DRAWING|COLOR|default]
 }
 theme_text() {   # theme_text [N|bigger|smaller] -- the pointer follows
     _sz=$(look_font_size); [ -n "$_sz" ] || refuse_in theme "FONT=$FONT has no size to change (the config)"
-    [ -n "${1:-}" ] || { echo "text $_sz $PANEL_SEP the pointer $(pointer_size_for "$_sz") pixels"; return; }
+    [ -n "${1:-}" ] || { echo "$(tl 'text %s %s the pointer %s pixels' "$_sz" "$PANEL_SEP" "$(pointer_size_for "$_sz")")"; return; }
     case $1 in bigger|smaller) ;; [6-9]|[1-3][0-9]|40) ;; *) refuse_in theme "text takes a size, 6 to 40, or bigger or smaller" ;; esac
     text_step "$1" || exit 1
 }
@@ -724,10 +724,10 @@ text_step() {   # text_step N|bigger|smaller -> the receipt; 1 when refused
     [ "$_new" -ge 6 ] && [ "$_new" -le 40 ] || { echo "$(tl 'text size %s stays (6 to 40)' "$_sz")"; return 1; }
     _f=$(printf '%s' "$FONT" | sed "s/size=$_sz/size=$_new/")
     config_set FONT "$_f" >/dev/null; FONT=$_f; export FONT; look_apply "the text is at $_new" || return 1; [ -n "${LOGIN_ACCOUNT+set}" ] || pm_detect; login_follow >/dev/null 2>&1 || :
-    echo "text at $_new $PANEL_SEP new windows and the bar take it; the pointer $(pointer_size_for "$_new") pixels"
+    echo "$(tl 'text at %s %s new windows and the bar take it; the pointer %s pixels' "$_new" "$PANEL_SEP" "$(pointer_size_for "$_new")")"
 }
 theme_face() {   # theme_face [neon|argon|xenon|radon|krypton]
-    [ -n "${1:-}" ] || { echo "font $(face_word "${FONT%%:*}" || printf '%s' "${FONT%%:*}") $PANEL_SEP neon, argon, xenon, radon or krypton"; return; }
+    [ -n "${1:-}" ] || { echo "$(tl 'font %s %s neon, argon, xenon, radon or krypton' "$(face_word "${FONT%%:*}" || printf '%s' "${FONT%%:*}")" "$PANEL_SEP")"; return; }
     [ $# -eq 1 ] || refuse_in theme "face takes one word: neon, argon, xenon, radon or krypton"
     face_step "$1" || exit 1
 }
@@ -742,7 +742,7 @@ face_step() {   # face_step NAME -> the receipt; 1 when refused
     else echo "$(tl 'text in %s %s from spark-shell on, which installs it; neon until then' "$1" "$PANEL_SEP")"; fi
 }
 theme_animation() {   # theme_animation [NAME|none|next|back] -- the dialog's transitions
-    [ -n "${1:-}" ] || { echo "animation $(anim_now) $PANEL_SEP none, $(printf '%s' "$ANIMATION_NAMES" | sed 's/ /, /g')"; return; }
+    [ -n "${1:-}" ] || { echo "$(tl 'animation %s %s none, %s' "$(anim_now)" "$PANEL_SEP" "$(printf '%s' "$ANIMATION_NAMES" | sed 's/ /, /g')")"; return; }
     [ $# -eq 1 ] || refuse_in theme "animation takes one word"
     anim_step "$1" || exit 1
 }
@@ -751,11 +751,11 @@ anim_step() {   # anim_step NAME|none|next|back -> the receipt; 1 when refused
     case $1 in
         next|back) _an=$(printf '%s\n' none $ANIMATION_NAMES | awk -v c="$(anim_now)" -v d="$1" '{ n[NR] = $0; if ($0 == c) i = NR } END { if (!i) i = 1; print n[d == "next" ? i % NR + 1 : (i + NR - 2) % NR + 1] }') ;;
         own) anim_folder own '' >/dev/null || { echo "the theme has no opening and closing of its own -- spark-shell theme reel open|close FILE"; return 1; }; _an=own ;;
-        *) case " none $ANIMATION_NAMES " in *" $1 "*) _an=$1 ;; *) echo "animation takes none, $(printf '%s' "$ANIMATION_NAMES" | sed 's/ /, /g'), next or back"; return 1 ;; esac ;;
+        *) case " none $ANIMATION_NAMES " in *" $1 "*) _an=$1 ;; *) echo "$(tl 'animation takes none, %s, next or back' "$(printf '%s' "$ANIMATION_NAMES" | sed 's/ /, /g')")"; return 1 ;; esac ;;
     esac
     config_set DIALOG_ANIMATION "$_an" >/dev/null; DIALOG_ANIMATION=$_an; export DIALOG_ANIMATION
     dialog_look   # a home that is open, in another window, closes with it
-    if [ "$_an" = none ]; then echo "$(tl 'animation none %s the dialog opens and closes with no motion' "$PANEL_SEP")"; else echo "animation $_an $PANEL_SEP from the dialog's next opening"; fi
+    if [ "$_an" = none ]; then echo "$(tl 'animation none %s the dialog opens and closes with no motion' "$PANEL_SEP")"; else echo "$(tl 'animation %s %s from the next opening of the dialog' "$_an" "$PANEL_SEP")"; fi
 }
 theme_family() {   # theme_family [stone|star|banner]
     [ -n "${1:-}" ] || { echo "$(tl 'icon set %s %s stone, star or banner' "$GLYPH_FAMILY" "$PANEL_SEP")"; return; }
@@ -998,7 +998,7 @@ motion_step() {   # motion_step on|off -> the receipt; 1 when refused
     config_set WALLPAPER_MOTION "$1" >/dev/null; WALLPAPER_MOTION=$1; export WALLPAPER_MOTION
     MOTION_STILLS_KEPT=1 motion_follow
     if [ "$1" = off ]; then echo "$(tl 'moving wallpaper off')"
-    elif motion_has "$WALLPAPER"; then case $MOTION_NOW in making) echo "$(tl 'moving wallpaper on %s %s moves once its loop is made' "$PANEL_SEP" "$WALLPAPER")" ;; playing) echo "moving wallpaper on $PANEL_SEP $WALLPAPER moves" ;; elsewhere) echo "moving wallpaper on $PANEL_SEP no picture on a screen now has a loop" ;; *) echo "moving wallpaper on $PANEL_SEP $WALLPAPER moves on the desktop" ;; esac
+    elif motion_has "$WALLPAPER"; then case $MOTION_NOW in making) echo "$(tl 'moving wallpaper on %s %s moves once its loop is made' "$PANEL_SEP" "$WALLPAPER")" ;; playing) echo "$(tl 'moving wallpaper on %s %s moves' "$PANEL_SEP" "$WALLPAPER")" ;; elsewhere) echo "$(tl 'moving wallpaper on %s no picture on a screen now has a loop' "$PANEL_SEP")" ;; *) echo "$(tl 'moving wallpaper on %s %s moves on the desktop' "$PANEL_SEP" "$WALLPAPER")" ;; esac
     else echo "$(tl 'moving wallpaper on %s %s is still; %s wallpapers move' "$PANEL_SEP" "$WALLPAPER" "$(motion_names | grep -c '')")"; fi
 }
 theme_transparency() {   # theme_transparency [N|more|less] -- 0 to 50, steps of 10
@@ -1013,9 +1013,9 @@ alpha_step() {   # alpha_step N|more|less -> the receipt; 1 when refused
         *) _d=$(awk -v n="$1" 'BEGIN { printf "%.2f", 1 - n / 100 }'); _d=$(awk -v a="$ALPHA" -v v="$_d" 'BEGIN { printf "%.2f", v - a }') ;;
     esac
     _new=$(awk -v a="$ALPHA" -v d="$_d" 'BEGIN { v = a + d; if (v > 1) v = 1; if (v < 0.5) v = 0.5; s = sprintf("%.2f", v); sub(/0$/, "", s); print s }')
-    ! config_is ALPHA "$_new" || { if [ "$1" = less ]; then echo "$(tl 'transparency is off already')"; elif [ "$1" = more ]; then echo "transparency stops at 50%"; else echo "transparency is $(transparency_of "$ALPHA")% already"; fi; return 1; }
+    ! config_is ALPHA "$_new" || { if [ "$1" = less ]; then echo "$(tl 'transparency is off already')"; elif [ "$1" = more ]; then echo "$(tl 'transparency stops at 50%')"; else echo "$(tl 'transparency is %s%% already' "$(transparency_of "$ALPHA")")"; fi; return 1; }
     config_set ALPHA "$_new" >/dev/null; ALPHA=$_new; export ALPHA; look_apply "transparency is $(transparency_of "$_new")%" || return 1
-    _st=$(transparency_of "$_new"); if [ "$_st" -eq 0 ]; then echo "$(tl 'transparency off')"; else echo "transparency at $_st%"; fi
+    _st=$(transparency_of "$_new"); if [ "$_st" -eq 0 ]; then echo "$(tl 'transparency off')"; else echo "$(tl 'transparency at %s%%' "$_st")"; fi
 }
 look_small() {   # look_small PICTURE -> a small PNG, or the PNG itself
     if pic_small "$1" "$TMP/small.png"; then printf '%s' "$TMP/small.png"; return 0; fi
@@ -1038,7 +1038,7 @@ look_pick_list() {   # look_pick_list KIND -> the list as a|b|c
     case $1 in face) _lpl=$FONT_FACES ;; family) _lpl=$GLYPH_FAMILIES ;; animation) _lpl=$ANIMATION_NAMES ;; drawing) _lpl=''; for _e in $WALL_SHIPPED; do _lpl="$_lpl ${_e%%:*}"; done ;; *) _lpl='' ;; esac
     _lpo=''; for _e in $_lpl; do _lpo="$_lpo|$_e"; done; printf '%s' "${_lpo#|}"
 }
-look_pick_why() { echo "$1 takes $(look_pick_list "$1" | sed 's/|/, /g; s/, \([a-z]*\)$/ or \1/')"; }   # look_pick_why KIND -> "face takes neon, argon,... or krypton"
+look_pick_why() { echo "$(tl '%s takes %s' "$1" "$(look_pick_list "$1" | sed 's/|/, /g; s/, \([a-z]*\)$/ or \1/')")"; }   # look_pick_why KIND -> "face takes neon, argon,... or krypton"
 look_picks() {   # look_picks 'WORDS [KIND=V]...' -> _lpr the words, _lp_KIND each pick
     _lpr=$1; _lp_face=''; _lp_family=''; _lp_animation=''; _lp_drawing=''
     while :; do
@@ -1119,7 +1119,7 @@ theme_words_apply() {   # theme_words_apply HUE ACCENT WARMTH CONTRAST LIGHT [NA
     { write_whole "$_dsn/look.env" printf '%s\n' "FORMAT=$LOOK_FORMAT${NL}PALETTE=words${NL}WORDS=$(printf '%s' "$_words" | tr -cd 'A-Za-z0-9 ,.-' | cut -c1-80)${NL}WALLPAPER=$_lw" "$(look_picked "$_dsn/palette.env" "${8:-}" "${9:-}" "${10:-}")" && dir_swap "$_d"; } \
         || { dir_unstage "$_d"; echo "$(tl 'the look could not be made%s' "$(store_said)")"; return 1; }
     _twl=$(theme_apply "$name" 2>&1) || { printf '%s\n' "$_twl" | tail -n 1; return 1; }
-    echo "$(theme_words_of "$name") is on $PANEL_SEP spark-shell theme save NAME keeps it, theme back returns"
+    echo "$(tl '%s is on %s spark-shell theme save NAME keeps it, theme back returns' "$(theme_words_of "$name")" "$PANEL_SEP")"
 }
 
 

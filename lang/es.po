@@ -7093,3 +7093,60 @@ msgstr "el texto ya está en %s"
 
 msgid "the theme could not keep the wallpaper%s"
 msgstr "el tema no pudo conservar el fondo de pantalla%s"
+
+msgid "%s is on %s spark-shell theme save NAME keeps it, theme back returns"
+msgstr "%s está activo %s spark-shell theme save NAME lo guarda, theme back vuelve"
+
+msgid "%s takes %s"
+msgstr "%s toma %s"
+
+msgid "%s, text %s, transparency %s%%"
+msgstr "%s, texto %s, transparencia %s%%"
+
+msgid "animation %s %s from the next opening of the dialog"
+msgstr "animation %s %s desde la próxima apertura del diálogo"
+
+msgid "animation %s %s none, %s"
+msgstr "animation %s %s none, %s"
+
+msgid "animation takes none, %s, next or back"
+msgstr "animation toma none, %s, next o back"
+
+msgid "back to %s"
+msgstr "de vuelta a %s"
+
+msgid "font %s %s neon, argon, xenon, radon or krypton"
+msgstr "font %s %s neon, argon, xenon, radon o krypton"
+
+msgid "moving wallpaper on %s %s moves"
+msgstr "moving wallpaper on %s %s se mueve"
+
+msgid "moving wallpaper on %s %s moves on the desktop"
+msgstr "moving wallpaper on %s %s se mueve en el escritorio"
+
+msgid "moving wallpaper on %s no picture on a screen now has a loop"
+msgstr "moving wallpaper on %s ninguna imagen de una pantalla tiene un bucle ahora"
+
+msgid "no other variant"
+msgstr "ninguna otra variante"
+
+msgid "text %s %s the pointer %s pixels"
+msgstr "text %s %s el puntero %s píxeles"
+
+msgid "text at %s %s new windows and the bar take it; the pointer %s pixels"
+msgstr "text at %s %s las ventanas nuevas y la barra lo toman; el puntero %s píxeles"
+
+msgid "the color %s"
+msgstr "el color %s"
+
+msgid "the colors of %s"
+msgstr "los colores de %s"
+
+msgid "transparency at %s%%"
+msgstr "transparencia al %s%%"
+
+msgid "transparency is %s%% already"
+msgstr "la transparencia ya es %s%%"
+
+msgid "transparency stops at 50%"
+msgstr "la transparencia llega hasta 50%"
