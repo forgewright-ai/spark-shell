@@ -2458,7 +2458,7 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                         } else {
                             (app.glyphs.ring, t.muted, "off", t.muted)
                         };
-                        e -= pen.text_end(e, base, word, Size::Small, wc, false) + m.sw;
+                        e -= pen.text_end(e, base, &spark_theme::lang::tr(word), Size::Small, wc, false) + m.sw;
                         e -= pen.text_end(e, base, glyph, Size::Small, gc, false) + m.px(8.0);
                     }
                     End::Stepper(v, less, more, widest) => {

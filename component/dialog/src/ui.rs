@@ -2132,14 +2132,16 @@ fn row_line(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, cols: Col
     }
     if let Some(sw) = &row.switch {
         // a switch: on is the accent's dot and the word, off a ring and the word muted (#183)
-        let x0 = if controls { end.saturating_sub(5) } else { name_end + 2 };
+        let (on, off) = (spark_theme::lang::tr("on"), spark_theme::lang::tr("off"));
+        let room = cells(&on).max(cells(&off)) as u16 + 2; // the glyph, a cell, and the longer word
+        let x0 = if controls { end.saturating_sub(room) } else { name_end + 2 };
         let (g, gc, word, wc) = if sw.on {
-            (pen.g.dot, pal.accent, "on", pal.fg)
+            (pen.g.dot, pal.accent, on, pal.fg)
         } else {
-            (pen.g.ring, pal.muted, "off", pal.muted)
+            (pen.g.ring, pal.muted, off, pal.muted)
         };
         pen.put(x0, y, g, gc, false, lit);
-        pen.put(x0 + 2, y, word, wc, false, lit);
+        pen.put(x0 + 2, y, &word, wc, false, lit);
         return None;
     }
     if (controls || row.choice) && row.children.is_some() && !columns.is_empty() {

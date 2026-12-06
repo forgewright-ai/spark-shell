@@ -8,6 +8,7 @@ re:^(/|~/|https?://) -- a path or a link
 =ripple -- a theme's glyph family word
 =sun -- a theme's glyph family word
 re:\d+% cpu · -- a process row: the program's own name and its numbers
+re:^(tail|sleep|cat|sort|head|cut|find|timeout|watch|top) -- a running program named for an English word (the running page lists the machine's own)
 re:^v\d+\.\d+ -- a version line
 re:^(sudo |spark-shell |xbps-)[a-z-]+( [-A-Za-z]+)*$ -- a command to type
 # Rust: text that is never drawn (logs, protocol, file formats, icon names)
