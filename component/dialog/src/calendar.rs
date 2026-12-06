@@ -44,7 +44,11 @@ pub fn weekday_short(i: usize) -> String {
 }
 fn short_names(msg: &str, i: usize) -> String {
     let words = spark_theme::lang::tr(msg);
-    words.split(' ').nth(i).map(str::to_string).unwrap_or_else(|| msg.split(' ').nth(i).unwrap_or("").to_string())
+    words
+        .split(' ')
+        .nth(i)
+        .map(str::to_string)
+        .unwrap_or_else(|| msg.split(' ').nth(i).unwrap_or("").to_string())
 }
 /// A month's name, 0 for January.
 pub fn month(i: usize) -> &'static str {
