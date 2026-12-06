@@ -2563,7 +2563,7 @@ mod tests {
             (menu.id.as_str(), menu.rect, menu.kind, menu.name.as_str()),
             ("menu", Rect::new(10, 0, 24, 36), Kind::Menu, "home")
         );
-        // as tall as the plate's box: 4 to 32
+        // an icon's square, 16 px, in the middle of the mark's room: 14 to 30 across, 10 to 26 down
         assert_eq!(
             menu.what,
             What::Menu {
