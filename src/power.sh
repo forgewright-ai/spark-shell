@@ -38,12 +38,12 @@ power_logind() {   # power_logind KEY DEFAULT -> logind's setting, last drop-in 
     done
     printf '%s' "$_pv"
 }
-power_words() { case $1 in poweroff|halt) echo "$(tl 'shuts down')" ;; reboot|kexec) echo restarts ;; suspend|sleep|hybrid-sleep|suspend-then-hibernate) echo suspends ;; hibernate) echo hibernates ;; lock) echo "locks the screen" ;; ignore) echo "does nothing" ;; *) echo "does $1" ;; esac; }   # power_words ACTION -> "shuts down"
+power_words() { case $1 in poweroff|halt) echo "$(tl 'shuts down')" ;; reboot|kexec) echo restarts ;; suspend|sleep|hybrid-sleep|suspend-then-hibernate) echo suspends ;; hibernate) echo hibernates ;; lock) echo "$(tl 'locks the screen')" ;; ignore) echo "$(tl 'does nothing')" ;; *) echo "does $1" ;; esac; }   # power_words ACTION -> "shuts down"
 power_keys() {   # -> what the power button and lid do
     if [ "$(init_shape)" = systemd ]; then
         echo "the power button $(power_words "$(power_logind HandlePowerKey poweroff)")"
         ! ls "$BAR_PROC"/acpi/button/lid/*/state >/dev/null 2>&1 || echo "closing the lid $(power_words "$(power_logind HandleLidSwitch suspend)")"
-    elif pgrep -x acpid >/dev/null 2>&1; then echo "the power button and the lid: acpid decides (/etc/acpi/handler.sh)$([ ! -s "$STATE_DIR/power.sleep" ] || printf ', the desktop locked before a suspend')"; fi
+    elif pgrep -x acpid >/dev/null 2>&1; then echo "$(tl 'the power button and the lid: acpid decides (/etc/acpi/handler.sh)%s' "$([ ! -s "$STATE_DIR/power.sleep" ] || printf ', the desktop locked before a suspend')")"; fi
 }
 power_lock_first() {   # from outside (ssh, a sleep hook): through sway's socket
     if [ -n "${WAYLAND_DISPLAY:-}" ]; then "$REPO/spark-shell" desktop lock >/dev/null 2>&1; return; fi
@@ -66,13 +66,13 @@ power_now() {   # power_now lock|suspend|logout|restart|shutdown -> one line
             echo "suspending"
             if [ "$_pt" = systemd ]; then systemctl suspend >/dev/null 2>&1; else sudo -n /usr/bin/zzz >/dev/null 2>&1; fi || { echo "$(tl 'the machine did not suspend')"; return 1; } ;;
         logout) wm_up || { echo "log out is the desktop's: Super+Shift+e, or exit in its first window"; return 1; }
-            echo "$(tl 'logging out')"; wm_exit >/dev/null 2>&1 || { echo "$WM_NAME did not exit"; return 1; } ;;
+            echo "$(tl 'logging out')"; wm_exit >/dev/null 2>&1 || { echo "$(tl '%s did not exit' "$WM_NAME")"; return 1; } ;;
         restart|shutdown) _pt=$(power_tool); [ -n "$_pt" ] || { power_why; return 1; }
             _pc=reboot; _pw=restarting; [ "$1" = restart ] || { _pc=poweroff; _pw="shutting down"; }
-            if [ "$_pt" = systemd ]; then _po=$(systemctl "$_pc" 2>&1) || { echo "could not: $(printf '%s\n' "$_po" | grep . | tail -1 | scrub_text)"; return 1; }   # logind refuses while another login is open
-            else _po=$(sudo -n "/usr/bin/$_pc" 2>&1) || { echo "could not: $(printf '%s\n' "$_po" | grep . | tail -1 | scrub_text)"; return 1; }; fi
+            if [ "$_pt" = systemd ]; then _po=$(systemctl "$_pc" 2>&1) || { echo "$(tl 'could not: %s' "$(printf '%s\n' "$_po" | grep . | tail -1 | scrub_text)")"; return 1; }   # logind refuses while another login is open
+            else _po=$(sudo -n "/usr/bin/$_pc" 2>&1) || { echo "$(tl 'could not: %s' "$(printf '%s\n' "$_po" | grep . | tail -1 | scrub_text)")"; return 1; }; fi
             echo "$_pw" ;;
-        *) echo "$1 is not something power does"; return 1 ;;
+        *) echo "$(tl '%s is not something power does' "$1")"; return 1 ;;
     esac
 }
 power_act() {   # power_act ACTION -> one line; lock once the dialog closes
@@ -216,7 +216,7 @@ look_apply() {   # look_apply [DONE] -- a look change, on the screen now; one li
     wall_follow >/dev/null
     look_burst
     ! desktop_wanted || desktop_files >/dev/null 2>&1 || :   # never a desktop's files where there is none
-    [ "$failed" -eq 0 ] || { echo "${1:+$1, but }not all of it could be written: $failed_said"; return 1; }
+    [ "$failed" -eq 0 ] || { echo "$(tl '%snot all of it could be written: %s' "${1:+$1, but }" "$failed_said")"; return 1; }
 }
 panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not done. The steps read _p, _a and _arg
     _p=$1; _a=$2; shift 2; _arg=$*
@@ -242,7 +242,7 @@ panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not do
             case $_a in preview|export|install) panel_act_theme ;; *) theme_locked panel_act_theme ;; esac ;;   # an install fetches first, and takes the lock itself
         layout) panel_act_layout ;;
         apps) panel_act_apps ;;
-        spark) case $_a in chat) panel_chat ;; *) echo "$_a is not something spark does here"; return 1 ;; esac ;;
+        spark) case $_a in chat) panel_chat ;; *) echo "$(tl '%s is not something spark does here' "$_a")"; return 1 ;; esac ;;
         window) panel_act_window ;;
         notes) notes_act "$_a" "$_arg" ;;
         reminders) rem_act "$_a" "$_arg" ;;
@@ -256,11 +256,11 @@ panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not do
         mouse) input_setting mouse "$_a" "$_arg" ;;
         touchpad) input_setting touchpad "$_a" "$_arg" ;;
         keyboard) panel_act_keyboard ;;
-        about) case $_a in open) panel_about 72 ;; site) about_site ;; *) echo "$_a is not something about does"; return 1 ;; esac ;;
+        about) case $_a in open) panel_about 72 ;; site) about_site ;; *) echo "$(tl '%s is not something about does' "$_a")"; return 1 ;; esac ;;
         system) system_act "$_a" "$_arg" ;;
         bar) panel_act_bar ;;
-        undo) case $_a in all) panel_undo ;; *) echo "$_a is not something undo does"; return 1 ;; esac ;;
-        *) echo "$_p takes no action"; return 1 ;;
+        undo) case $_a in all) panel_undo ;; *) echo "$(tl '%s is not something undo does' "$_a")"; return 1 ;; esac ;;
+        *) echo "$(tl '%s takes no action' "$_p")"; return 1 ;;
     esac
 }
 panel_act_wifi() {   # the wifi steps: setup, hidden, connect (a password asked for when the network needs one), disconnect, forget
@@ -291,7 +291,7 @@ panel_act_wifi() {   # the wifi steps: setup, hidden, connect (a password asked 
             esac ;;
         disconnect) wifi_disconnect "$_arg" ;;
         forget) wifi_forget "$_arg" ;;
-        *) echo "$_a is not something wifi does"; return 1 ;;
+        *) echo "$(tl '%s is not something wifi does' "$_a")"; return 1 ;;
     esac
 }
 panel_act_sound() {   # the out and mic steps: the device, the level, mute and unmute; the bar's next line says the change at once
@@ -302,19 +302,19 @@ panel_act_sound() {   # the out and mic steps: the device, the level, mute and u
         adjust) snd_adjust "$_p" "$_arg" ;;
         mute) snd_apply "$_p" muted ;;
         unmute) snd_apply "$_p" unmuted ;;
-        *) echo "$_a is not something $_p does"; return 1 ;;
+        *) echo "$(tl '%s is not something %s does' "$_a" "$_p")"; return 1 ;;
     esac || return 1
     bar_redraw   # as after the bar's own keys: without it the bar showed the level at its next line, up to 15 s later
 }
 panel_act_theme() {   # the theme steps: the text, the wallpaper, save, delete, back, a picture, words, the settings, else a palette's name
     case $_a in
         text|font) text_step "$_arg" ;;   # font: synonym
-        wallpaper) _r=$(cmd_theme wallpaper "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "the wallpaper is $_arg" ;;
+        wallpaper) _r=$(cmd_theme wallpaper "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl 'the wallpaper is %s' "$_arg")" ;;
         wallpaper-color) _h=$(wall_hex "$_arg") || { echo "a color is a name ($(printf '%s' "$WALL_NAMES" | sed 's/ /, /g')) or #rrggbb"; return 1; }
-            _r=$(cmd_theme wallpaper "$_h" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "the wallpaper is $_arg" ;;
+            _r=$(cmd_theme wallpaper "$_h" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl 'the wallpaper is %s' "$_arg")" ;;
         wallpaper-picture) _pp=$(wall_picture_ok "$_arg") || { echo "$_pp"; return 1; }
-            _r=$(cmd_theme wallpaper "$_pp" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "the wallpaper is ${_pp##*/}" ;;
-        save) _r=$(cmd_theme save "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "saved $(layout_name_of "$_arg") $PANEL_SEP spark-shell theme $(layout_name_of "$_arg") brings it back" ;;
+            _r=$(cmd_theme wallpaper "$_pp" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl 'the wallpaper is %s' "${_pp##*/}")" ;;
+        save) _r=$(cmd_theme save "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl 'saved %s %s spark-shell theme %s brings it back' "$(layout_name_of "$_arg")" "$PANEL_SEP" "$(layout_name_of "$_arg")")" ;;
         delete) _r=$(THEME_UNDO=1; cmd_theme delete "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         restore) _r=$(cmd_theme restore "$_arg" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         color) _r=$(cmd_theme color "${_arg%% *}" "${_arg#* color=}" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
@@ -325,14 +325,14 @@ panel_act_theme() {   # the theme steps: the text, the wallpaper, save, delete, 
             _r=$(cmd_theme pointer $_arg 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         panel|loop|reel) _r=$(cmd_theme "$_a" "${_arg%% *}" "${_arg#* path=}" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         rename|duplicate) _rn=''; case $_arg in *' to='*) _rn=${_arg#* to=} ;; esac
-            [ -n "$_rn" ] || { echo "$_a takes a new name"; return 1; }
+            [ -n "$_rn" ] || { echo "$(tl '%s takes a new name' "$_a")"; return 1; }
             _r=$(cmd_theme "$_a" "${_arg%% *}" "$_rn" 2>&1 </dev/null) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | tail -1 ;;
         back) _r=$(cmd_theme back 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | sed -n 1p ;;
         picture) _r=$(cmd_theme picture "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; printf '%s\n' "$_r" | sed -n 1p ;;
         words) theme_words_step "$_arg" ;;
         alpha) case $_arg in 1|1.0|0|0.[0-9]|0.[0-9][0-9]) ;; *) echo "$(tl 'alpha is 0 to 1, as 0.95')"; return 1 ;; esac
             config_set ALPHA "$_arg" >/dev/null; ALPHA=$_arg; export ALPHA; look_apply "alpha is $_arg" || return 1
-            echo "alpha at $_arg" ;;
+            echo "$(tl 'alpha at %s' "$_arg")" ;;
         transparency|see-through) case ${_arg%\%} in more|less|[0-9]|[1-4][0-9]|50) alpha_step "${_arg%\%}" ;; *) echo "$(tl 'transparency takes more or less, or a percent from 0 to 50')"; return 1 ;; esac ;;   # see-through: synonym
         preview) theme_preview "$_arg" ;;
         animation) anim_step "$_arg" ;;
@@ -342,13 +342,13 @@ panel_act_theme() {   # the theme steps: the text, the wallpaper, save, delete, 
         family) family_step "$_arg" ;;
         face) face_step "$_arg" ;;
         motion) motion_step "$_arg" ;;
-        theme) _r=$(cmd_theme "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$_arg is on" ;;   # an older spelling
-        *) _r=$(cmd_theme "$_a" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(theme_title "$_a") is on" ;;   # a palette's name, said by its title
+        theme) _r=$(cmd_theme "$_arg" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl '%s is on' "$_arg")" ;;   # an older spelling
+        *) _r=$(cmd_theme "$_a" 2>&1) || { printf '%s\n' "$_r" | tail -1; return 1; }; echo "$(tl '%s is on' "$(theme_title "$_a")")" ;;   # a palette's name, said by its title
     esac
 }
 panel_act_layout() {   # the layout steps: open, delete, restore, rename, back, new, save, add
     case $_a in
-        open) layout_kept_file "$_arg" >/dev/null || { echo "no saved layout named $_arg"; return 1; }
+        open) layout_kept_file "$_arg" >/dev/null || { echo "$(tl 'no saved layout named %s' "$_arg")"; return 1; }
             ( [ "$OS" = Darwin ] || pm_detect; REFUSE_AS=layout; KEPT_ALSO=1 layout_need "$_arg" ) ;;
         delete) ( REFUSE_AS=layout; layout_delete "$_arg" ) </dev/null ;;
         restore) layout_restore "$_arg" ;;
@@ -360,7 +360,7 @@ panel_act_layout() {   # the layout steps: open, delete, restore, rename, back, 
         save) panel_layout_save "$_arg" ;;
         add) panel_app_open "$_arg" || return 1
             jq --arg a "$_arg" '.suggested = ((.suggested // []) - [$a])' "$LAYOUT_LAST" > "$LAYOUT_LAST.new" && mv "$LAYOUT_LAST.new" "$LAYOUT_LAST" ;;
-        *) echo "$_a is not something layout does"; return 1 ;;
+        *) echo "$(tl '%s is not something layout does' "$_a")"; return 1 ;;
     esac
 }
 panel_act_apps() {   # the apps steps: close and focus done to the window, pick, open, a terminal
@@ -373,17 +373,17 @@ panel_act_apps() {   # the apps steps: close and focus done to the window, pick,
             [ "$_wr" -ne 2 ] || { echo "$(tl 'could not open a terminal')"; return 1; }
             [ "$_wr" -eq 0 ] || { echo "$(tl 'the terminal opened no window')"; return 1; }
             : > "$TMP/opened"; echo "$(tl 'opened a terminal')" ;;
-        *) echo "$_a is not something apps does"; return 1 ;;
+        *) echo "$(tl '%s is not something apps does' "$_a")"; return 1 ;;
     esac
 }
 panel_act_window() {   # the window steps: the arrangement and its undo, move, place, close, capture, focus
     case $_a in
         split|tabs|stacked) config_set WINDOWS "$_a" >/dev/null; WINDOWS=$_a; export WINDOWS; desktop_file_apply
-            win_arrange "$_a" || { echo "could not arrange this workspace: new workspaces will use $(win_words "$_a")"; return 1; }
+            win_arrange "$_a" || { echo "$(tl 'could not arrange this workspace: new workspaces will use %s' "$(win_words "$_a")")"; return 1; }
             echo "windows $(win_said "$_a")" ;;
         restore) _rd=${_arg%% *}; _rw=${_arg##* now=}   # undo: the default and this workspace
             config_set WINDOWS "$_rd" >/dev/null; WINDOWS=$_rd; export WINDOWS; desktop_file_apply
-            win_arrange "$_rw" || { echo "could not arrange this workspace: new workspaces will use $(win_words "$_rd")"; return 1; }
+            win_arrange "$_rw" || { echo "$(tl 'could not arrange this workspace: new workspaces will use %s' "$(win_words "$_rd")")"; return 1; }
             echo "windows $(win_said "$_rw")" ;;
         move) win_move "${_arg%% *}" "${_arg##* to=}" ;;
         place) win_place "${_arg%% *}" "${_arg##* how=}" ;;
@@ -393,25 +393,25 @@ panel_act_window() {   # the window steps: the arrangement and its undo, move, p
             wm_up || { echo "$(tl 'capture needs the desktop: run spark-shell on desktop')"; return 1; }
             win_capture "$_cw" "$_ci" ;;
         focus) win_change focus "$_arg" ;;
-        *) echo "$_a is not something window does"; return 1 ;;
+        *) echo "$(tl '%s is not something window does' "$_a")"; return 1 ;;
     esac
 }
 panel_act_display() {   # the display steps: the idle and lock minutes, the saver, the brightness, the screens; a resolution, scale or turn of the dialog's is tried
     case $_a in
-        idle|lock) case $_arg in 0|[1-9]|[1-9][0-9]|[1-9][0-9][0-9]) ;; *) echo "$_a takes minutes, 0 to 999 (0: never)"; return 1 ;; esac
+        idle|lock) case $_arg in 0|[1-9]|[1-9][0-9]|[1-9][0-9][0-9]) ;; *) echo "$(tl '%s takes minutes, 0 to 999 (0: never)' "$_a")"; return 1 ;; esac
             _k=DISPLAY_IDLE; [ "$_a" = idle ] || _k=DISPLAY_LOCK
             config_set "$_k" "$_arg" >/dev/null; eval "$_k=\$_arg"; export "${_k?}"; desktop_file_apply; idle_restart
-            if [ "$_a" = idle ]; then echo "idle screen $(idle_words "$_arg")"; else echo "lock $(idle_words "$_arg")"; fi ;;
+            if [ "$_a" = idle ]; then echo "$(tl 'idle screen %s' "$(idle_words "$_arg")")"; else echo "lock $(idle_words "$_arg")"; fi ;;
         saver) _p=$(saver_problem "$_arg"); [ -z "$_p" ] || { echo "$_p"; return 1; }
             config_set DISPLAY_SAVER "$_arg" >/dev/null; DISPLAY_SAVER=$_arg; export DISPLAY_SAVER
-            echo "idle screen shows $(saver_words "$_arg")" ;;
+            echo "$(tl 'idle screen shows %s' "$(saver_words "$_arg")")" ;;
         brightness) case $_arg in *' screen='*) light_set "${_arg%% *}" "${_arg##* screen=}" ;; *) light_set "$_arg" ;; esac ;;
         restore) display_locked screen_restore "$_arg" ;;
         scale|mode|transform) if provide_person_ok; then screen_action "$_a" "$_arg" try; else screen_action "$_a" "$_arg"; fi ;;
         position|place|screen-on|screen-off|main|vrr|hdr|mirror) screen_action "$_a" "$_arg" ;;
         keep|back) trial_answer "$_a" "${_arg%% *}" "${_arg##* trial=}" ;;
         touch) layout_touch "${_arg%% *}" "${_arg##* screen=}" ;;
-        *) echo "$_a is not something display does"; return 1 ;;
+        *) echo "$(tl '%s is not something display does' "$_a")"; return 1 ;;
     esac
 }
 panel_act_keyboard() {   # the keyboard steps: the repeat and caps settings, the next layout, one by name
@@ -419,13 +419,13 @@ panel_act_keyboard() {   # the keyboard steps: the repeat and caps settings, the
         repeat-delay|repeat-rate|caps|compose) input_setting keyboard "$_a" "$_arg" ;;
         add|remove) _kr=$(layout_keyboard "$_a" "$_arg" 2>&1) || { printf '%s\n' "$_kr" | tail -1; return 1; }; printf '%s\n' "$_kr" | tail -1 ;;
         next) wm_up || { echo "$(tl 'a layout switch needs the desktop')"; return 1; }
-            wm_kb_layout next >/dev/null 2>&1 || { echo "$WM_NAME took no layout switch"; return 1; }
-            bar_redraw; echo "the keyboard is $(kb_active)" ;;
+            wm_kb_layout next >/dev/null 2>&1 || { echo "$(tl '%s took no layout switch' "$WM_NAME")"; return 1; }
+            bar_redraw; echo "$(tl 'the keyboard is %s' "$(kb_active)")" ;;
         use) wm_up || { echo "$(tl 'a layout switch needs the desktop')"; return 1; }
-            _i=$(printf '%s\n' $KEYBOARD | awk -v n="$(panel_lower "$_arg")" 'tolower($0) == n {print NR - 1; exit}'); [ -n "$_i" ] || { echo "no layout $_arg in KEYBOARD ($KEYBOARD)"; return 1; }
-            wm_kb_layout "$_i" >/dev/null 2>&1 || { echo "$WM_NAME took no layout switch"; return 1; }
-            bar_redraw; echo "the keyboard is $_arg" ;;
-        *) echo "$_a is not something keyboard does"; return 1 ;;
+            _i=$(printf '%s\n' $KEYBOARD | awk -v n="$(panel_lower "$_arg")" 'tolower($0) == n {print NR - 1; exit}'); [ -n "$_i" ] || { echo "$(tl 'no layout %s in KEYBOARD (%s)' "$_arg" "$KEYBOARD")"; return 1; }
+            wm_kb_layout "$_i" >/dev/null 2>&1 || { echo "$(tl '%s took no layout switch' "$WM_NAME")"; return 1; }
+            bar_redraw; echo "$(tl 'the keyboard is %s' "$_arg")" ;;
+        *) echo "$(tl '%s is not something keyboard does' "$_a")"; return 1 ;;
     esac
 }
 panel_act_bar() {   # the bar steps: off, on, the place, the text size, the tray, the workspaces; a module's value, a move, an arrangement put back
@@ -514,25 +514,25 @@ win_arrange() {   # win_arrange split|tabs|stacked -- this workspace; true with 
 }
 win_move() {   # win_move ID N -- to workspace N, as Super+Shift+N
     _wmn=$(win_name_of "$1"); [ -n "$_wmn" ] || { echo "$(tl 'that window is no longer open')"; return 1; }
-    wm_on "con_id=$1" "move container to workspace number $2" >/dev/null 2>&1 || { echo "$_wmn did not move: look at its window, then try again"; return 1; }
-    echo "$_wmn moved to workspace $2"
+    wm_on "con_id=$1" "move container to workspace number $2" >/dev/null 2>&1 || { echo "$(tl '%s did not move: look at its window, then try again' "$_wmn")"; return 1; }
+    echo "$(tl '%s moved to workspace %s' "$_wmn" "$2")"
 }
 win_place() {   # win_place ID tiled|floating|full|left|right|up|down
     _wpn=$(win_name_of "$1"); [ -n "$_wpn" ] || { echo "$(tl 'that window is no longer open')"; return 1; }
     _wpw=$(win_facts | jq -r --argjson i "$1" '.windows[] | select(.id == $i) | .floating')
     case $2 in
-        tiled) wm_on "con_id=$1" "fullscreen disable, floating disable" >/dev/null 2>&1 || { echo "$_wpn did not move: look at its window, then try again"; return 1; }
+        tiled) wm_on "con_id=$1" "fullscreen disable, floating disable" >/dev/null 2>&1 || { echo "$(tl '%s did not move: look at its window, then try again' "$_wpn")"; return 1; }
             echo "$_wpn tiled" ;;
         floating) if [ "$_wpw" = true ]; then wm_on "con_id=$1" "fullscreen disable" >/dev/null 2>&1 || :
             else _wpr=$( REFUSE_AS=window; layout_window float "$1" ) || { echo "${_wpr#spark-shell window: }"; return 1; }; fi
             echo "$_wpn floating" ;;
-        full) wm_on "con_id=$1" "focus, fullscreen enable" >/dev/null 2>&1 || { echo "$_wpn did not go full screen: look at its window, then try again"; return 1; }
-            : > "$TMP/opened"; echo "$_wpn full screen" ;;   # drawn over the dialog: it closes
+        full) wm_on "con_id=$1" "focus, fullscreen enable" >/dev/null 2>&1 || { echo "$(tl '%s did not go full screen: look at its window, then try again' "$_wpn")"; return 1; }
+            : > "$TMP/opened"; echo "$(tl '%s full screen' "$_wpn")" ;;   # drawn over the dialog: it closes
         left|right|up|down) _wpr=$( REFUSE_AS=window; layout_window "$2" "$1" ) || { echo "${_wpr#spark-shell window: }"; return 1; }
             case $2 in up) _wpw=top ;; down) _wpw=bottom ;; *) _wpw=$2 ;; esac
-            echo "$_wpn on the $_wpw half" ;;
+            echo "$(tl '%s on the %s half' "$_wpn" "$_wpw")" ;;
         min) _wpr=$( REFUSE_AS=window; layout_window min "$1" ) || { echo "${_wpr#spark-shell window: }"; return 1; }
-            echo "$_wpn on the pad" ;;
+            echo "$(tl '%s on the pad' "$_wpn")" ;;
     esac
     [ "$2" = full ] || [ "$(win_aside)" != "$1" ] || : > "$SPARK_SHELL_ASIDE"   # placed: it stays so
 }
@@ -548,7 +548,7 @@ win_capture() {   # win_capture WHAT [ID] -> the picture's name
     wm_on "app_id=\"$PANEL_APP\"" "scratchpad show" >/dev/null 2>&1 || :
     [ "$_wcr" -eq 0 ] || { printf '%s\n' "${_wco#spark-shell *: }"; return 1; }
     _wcn=${_wco%%,*}; _wcn=${_wcn##*/}
-    case $_wco in *clipboard*) echo "$_wcn $PANEL_SEP on the clipboard" ;; *) echo "$_wcn" ;; esac
+    case $_wco in *clipboard*) echo "$(tl '%s %s on the clipboard' "$_wcn" "$PANEL_SEP")" ;; *) echo "$_wcn" ;; esac
 }
 win_labels() { if [ -n "${WIN_LABELS_READ:-}" ]; then cat "$TMP/win.labels"; else win_label; fi; }   # -> win_label's lines, read once
 win_named() {   # win_named ID|WORDS -> its ID
@@ -571,7 +571,7 @@ win_name_of() { win_labels | win_rows | awk -F '\t' -v i="$1" '$2 == i { print $
 win_change() {   # win_change focus|close ID -> one line
     _wc_name=$(win_name_of "$2"); [ -n "$_wc_name" ] || { echo "$(tl 'that window is no longer open')"; return 1; }
     _wc_cmd=focus; [ "$1" != close ] || _wc_cmd='kill'
-    wm_on "con_id=$2" "$_wc_cmd" >/dev/null 2>&1 || { echo "$_wc_name did not $1"; return 1; }
+    wm_on "con_id=$2" "$_wc_cmd" >/dev/null 2>&1 || { echo "$(tl '%s did not %s' "$_wc_name" "$1")"; return 1; }
     # a close is the app's: 50 ms a try, 2 s at most
     _wc_tries=0; _wc_ok=''
     while :; do
@@ -582,8 +582,8 @@ win_change() {   # win_change focus|close ID -> one line
         [ "$_wc_rc" -eq 1 ] && [ "$1" = close ] && [ "$_wc_tries" -lt 40 ] || break   # only a close reads again
         sleep 0.05; _wc_tries=$((_wc_tries + 1))
     done
-    [ -n "$_wc_ok" ] || { if [ "$1" = close ]; then echo "$_wc_name did not close: it may be asking something, look at its window"; else echo "$1 was requested, but the window state did not confirm it; check the window before trying again"; fi; return 1; }
-    if [ "$1" = close ]; then echo "$_wc_name closed"; else : > "$TMP/opened"; echo "$_wc_name in front"; fi
+    [ -n "$_wc_ok" ] || { if [ "$1" = close ]; then echo "$(tl '%s did not close: it may be asking something, look at its window' "$_wc_name")"; else echo "$(tl '%s was requested, but the window state did not confirm it; check the window before trying again' "$1")"; fi; return 1; }
+    if [ "$1" = close ]; then echo "$_wc_name closed"; else : > "$TMP/opened"; echo "$(tl '%s in front' "$_wc_name")"; fi
     [ -z "${PROVIDE_EFFECT:-}" ] || jq -cn --arg id "$2" --arg title "$_wc_name" --arg operation "$1" \
         '{kind:"window", id:$id, title:$title, operation:$operation}' > "$TMP/action.effect"
 }
@@ -605,7 +605,7 @@ panel_layout_save() {   # panel_layout_save NAME -> this workspace, as a layout
           if (a != "") print a }' "$TMP/ps" "$TMP/known" "$TMP/open" > "$TMP/open.apps"
     [ -s "$TMP/open.apps" ] || { echo "$(tl 'nothing is open on this workspace')"; return 1; }
     _name=$(layout_name_of "$1"); [ -n "$_name" ] || { echo "$(tl 'a name for it, in letters')"; return 1; }
-    [ ! -e "$LAYOUTS_DIR/$_name" ] || { echo "$_name is a layout already: rename it, or delete it first"; return 1; }   # never over a layout: no yes needed
+    [ ! -e "$LAYOUTS_DIR/$_name" ] || { echo "$(tl '%s is a layout already: rename it, or delete it first' "$_name")"; return 1; }   # never over a layout: no yes needed
     mkdir -p "$LAYOUTS_DIR"
     jq -R -s --arg w "$1" --arg why "saved $(date '+%e %b %Y' | sed 's/^ *//')" --arg ar "$(win_now)" 'split("\n") | map(select(. != "")) | {words: $w, why: $why, main: {app: .[0]}, side: [.[1:][] | {app: .}]} + (if $ar == "split" then {} else {arrange: $ar} end)' "$TMP/open.apps" > "$LAYOUTS_DIR/$_name"
     echo "saved $_name: $(paste -sd, "$TMP/open.apps" | sed 's/,/, /g')"

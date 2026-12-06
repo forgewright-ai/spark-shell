@@ -7432,3 +7432,117 @@ msgstr "dos dispositivos comparten el id %s: %s no puede ponerlos en pantallas d
 
 msgid "a screen"
 msgstr "una pantalla"
+
+msgid "%s %s on the clipboard"
+msgstr "%s %s en el portapapeles"
+
+msgid "%s did not %s"
+msgstr "%s no %s"
+
+msgid "%s did not close: it may be asking something, look at its window"
+msgstr "%s no se cerró: puede que esté preguntando algo, mira su ventana"
+
+msgid "%s did not exit"
+msgstr "%s no salió"
+
+msgid "%s did not go full screen: look at its window, then try again"
+msgstr "%s no pasó a pantalla completa: mira su ventana y vuelve a intentarlo"
+
+msgid "%s did not move: look at its window, then try again"
+msgstr "%s no se movió: mira su ventana y vuelve a intentarlo"
+
+msgid "%s full screen"
+msgstr "%s pantalla completa"
+
+msgid "%s is a layout already: rename it, or delete it first"
+msgstr "%s ya es una distribución: renómbrala o elimínala primero"
+
+msgid "%s is not something %s does"
+msgstr "%s no es algo que haga %s"
+
+msgid "%s is not something about does"
+msgstr "%s no es algo que haga about"
+
+msgid "%s is not something apps does"
+msgstr "%s no es algo que haga apps"
+
+msgid "%s is not something display does"
+msgstr "%s no es algo que haga display"
+
+msgid "%s is not something keyboard does"
+msgstr "%s no es algo que haga keyboard"
+
+msgid "%s is not something layout does"
+msgstr "%s no es algo que haga layout"
+
+msgid "%s is not something power does"
+msgstr "%s no es algo que haga power"
+
+msgid "%s is not something spark does here"
+msgstr "%s no es algo que haga spark aquí"
+
+msgid "%s is not something undo does"
+msgstr "%s no es algo que haga undo"
+
+msgid "%s is not something wifi does"
+msgstr "%s no es algo que haga wifi"
+
+msgid "%s is not something window does"
+msgstr "%s no es algo que haga window"
+
+msgid "%s is on"
+msgstr "%s está activo"
+
+msgid "%s moved to workspace %s"
+msgstr "%s pasó al espacio de trabajo %s"
+
+msgid "%s on the %s half"
+msgstr "%s en la mitad %s"
+
+msgid "%s on the pad"
+msgstr "%s en el pad"
+
+msgid "%s takes a new name"
+msgstr "%s toma un nombre nuevo"
+
+msgid "%s takes minutes, 0 to 999 (0: never)"
+msgstr "%s toma minutos, de 0 a 999 (0: nunca)"
+
+msgid "%s takes no action"
+msgstr "%s no toma ninguna acción"
+
+msgid "%s was requested, but the window state did not confirm it; check the window before trying again"
+msgstr "se pidió %s, pero el estado de la ventana no lo confirmó; revisa la ventana antes de volver a intentarlo"
+
+msgid "%snot all of it could be written: %s"
+msgstr "%sno se pudo escribir todo: %s"
+
+msgid "alpha at %s"
+msgstr "alfa al %s"
+
+msgid "could not arrange this workspace: new workspaces will use %s"
+msgstr "no se pudo ordenar este espacio de trabajo: los nuevos usarán %s"
+
+msgid "could not: %s"
+msgstr "no se pudo: %s"
+
+msgid "does nothing"
+msgstr "no hace nada"
+
+msgid "locks the screen"
+msgstr "bloquea la pantalla"
+
+msgid "no saved layout named %s"
+msgstr "no hay ninguna distribución guardada llamada %s"
+
+msgid "saved %s %s spark-shell theme %s brings it back"
+msgstr "%s guardado %s spark-shell theme %s lo devuelve"
+
+msgid "the keyboard is %s"
+msgstr "el teclado es %s"
+
+msgid "the power button and the lid: acpid decides (/etc/acpi/handler.sh)%s"
+msgstr "el botón de encendido y la tapa: decide acpid (/etc/acpi/handler.sh)%s"
+
+msgid "the wallpaper is %s"
+msgstr "el fondo de pantalla es %s"
