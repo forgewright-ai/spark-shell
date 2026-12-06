@@ -206,13 +206,13 @@ REM_DONE_DAYS=30   # a reminder done is kept this long in ~/calendar/done for un
 rem_restore() {   # rem_restore NAME|UID -> the reminder back from done, or from the provider's keep of deletes (REM_DELETED)
     _rrd=''; [ -z "${REM_DELETED:-}" ] || [ ! -d "$REM_DELETED" ] || _rrd=$( ( CAL_DIR=$REM_DELETED; rem_all ) | rem_match "$1" 2>/dev/null) || :
     [ -n "$_rrd" ] || [ -d "$CAL_DIR/done" ] || { echo "$(tl 'no reminder done to bring back')"; return 1; }
-    _rr=$_rrd; [ -n "$_rr" ] || _rr=$( ( CAL_DIR=$CAL_DIR/done; rem_all ) | rem_match "$1") || { echo "no unique reminder done named $1; use its UID"; return 1; }
+    _rr=$_rrd; [ -n "$_rr" ] || _rr=$( ( CAL_DIR=$CAL_DIR/done; rem_all ) | rem_match "$1") || { echo "$(tl 'no unique reminder done named %s; use its UID' "$1")"; return 1; }
     rem_ours "$_rr" || { echo "$(tl 'another calendar owns that event')"; return 1; }
     _rp=$(printf '%s' "$_rr" | cut -f4); _rf=${_rp##*/}; _rt=$(printf '%s' "$_rr" | cut -f3)
-    [ ! -e "$CAL_DIR/$_rf" ] && [ ! -L "$CAL_DIR/$_rf" ] || { echo "$_rt is in your reminders already"; return 1; }
-    mv "$_rp" "$CAL_DIR/$_rf" || { echo "could not bring $_rt back"; return 1; }
+    [ ! -e "$CAL_DIR/$_rf" ] && [ ! -L "$CAL_DIR/$_rf" ] || { echo "$(tl '%s is in your reminders already' "$_rt")"; return 1; }
+    mv "$_rp" "$CAL_DIR/$_rf" || { echo "$(tl 'could not bring %s back' "$_rt")"; return 1; }
     rem_effect "$(printf '%s' "$_rr" | cut -f2)" restored
-    bar_redraw; echo "$_rt is back"
+    bar_redraw; echo "$(tl '%s is back' "$_rt")"
 }
 rem_act() {   # rem_act add|done|snooze|restore ARG
     rem_forget
@@ -220,41 +220,41 @@ rem_act() {   # rem_act add|done|snooze|restore ARG
         add) _p=$(rem_parse "$2") || { echo "$(tl 'a reminder takes a day and a time, then the words (tomorrow 09:00 call the dentist), a time alone for today or else tomorrow (5pm gym), or a while from now (gym in 10 minutes)')"; return 1; }
             _s=${_p%%"$TAB"*}; _t=${_p#*"$TAB"}
             rem_time_check "$_s" "$_t" || return 1
-            [ "$_s" -gt "$(date +%Y%m%d%H%M)" ] || { echo "$(rem_said "$_s") has passed: say a time to come"; return 1; }
-            _rd=$(rem_list | awk -F '\t' -v s="$_s" -v t="$(panel_lower "$_t")" '$1 == s && tolower($3) == t { print $3; exit }'); [ -z "$_rd" ] || { echo "$(rem_said "$_s") $_rd is a reminder already"; return 1; }   # the same words at the same minute: once
+            [ "$_s" -gt "$(date +%Y%m%d%H%M)" ] || { echo "$(tl '%s has passed: say a time to come' "$(rem_said "$_s")")"; return 1; }
+            _rd=$(rem_list | awk -F '\t' -v s="$_s" -v t="$(panel_lower "$_t")" '$1 == s && tolower($3) == t { print $3; exit }'); [ -z "$_rd" ] || { echo "$(tl '%s %s is a reminder already' "$(rem_said "$_s")" "$_rd")"; return 1; }   # the same words at the same minute: once
             _u=$(python3 "$REPO/lib/reminders.py" --uid 2>/dev/null) || { echo "$(tl 'could not create a private reminder identity; nothing saved')"; return 1; }
             [ "${#_u}" = 48 ] && printf '%s\n' "$_u" | LC_ALL=C grep -Eq '^spark-shell-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$' || { echo 'could not create a private reminder identity; nothing saved'; return 1; }
             mkdir_private "$CAL_DIR"
             _rb=$CAL_DIR/$(date +%s)-$$; _f=$_rb.ics; _rn=2
             while [ -e "$_f" ] || [ -L "$_f" ]; do _f=$_rb-$_rn.ics; _rn=$((_rn + 1)); done
-            rem_write "$_f" "$_u" "$_s" "$_t" || { rm -f "$_f.new"; echo "could not write the reminder in ${CAL_DIR#"$HOME"/}"; return 1; }
+            rem_write "$_f" "$_u" "$_s" "$_t" || { rm -f "$_f.new"; echo "$(tl 'could not write the reminder in %s' "${CAL_DIR#"$HOME"/}")"; return 1; }
             rem_effect "$_u"
             bar_redraw; echo "reminder $(rem_said "$_s") $_t" ;;
-        done|snooze|delete) _l=$(rem_find "$2") || { echo "no unique reminder named $2; select it in Calendar"; return 1; }
+        done|snooze|delete) _l=$(rem_find "$2") || { echo "$(tl 'no unique reminder named %s; select it in Calendar' "$2")"; return 1; }
             _t=$(printf '%s' "$_l" | cut -f3)
-            rem_ours "$_l" || { echo "$_t is an event another calendar wrote: change it there"; return 1; }
+            rem_ours "$_l" || { echo "$(tl '%s is an event another calendar wrote: change it there' "$_t")"; return 1; }
             if [ "$1" = delete ]; then   # REM_DELETED: the provider's keep, so undo brings it back
                 _f=$(printf '%s' "$_l" | cut -f4)
-                if [ -n "${REM_DELETED:-}" ]; then mkdir -p "$REM_DELETED" && mv "$_f" "$REM_DELETED/${_f##*/}" || { echo "could not delete $_t"; return 1; }
-                else rm -f "$_f" || { echo "could not delete $_t"; return 1; }; fi
+                if [ -n "${REM_DELETED:-}" ]; then mkdir -p "$REM_DELETED" && mv "$_f" "$REM_DELETED/${_f##*/}" || { echo "$(tl 'could not delete %s' "$_t")"; return 1; }
+                else rm -f "$_f" || { echo "$(tl 'could not delete %s' "$_t")"; return 1; }; fi
                 rem_effect "$(printf '%s' "$_l" | cut -f2)" deleted "${REM_DELETED:-}"
                 bar_redraw; echo "deleted: $_t"; return 0
             fi
             if [ "$1" = 'done' ]; then   # put aside for REM_DONE_DAYS
                 mkdir -p "$CAL_DIR/done"; _f=$(printf '%s' "$_l" | cut -f4)
-                [ ! -e "$CAL_DIR/done/${_f##*/}" ] && [ ! -L "$CAL_DIR/done/${_f##*/}" ] || { echo "could not mark $_t done: that saved filename is already in use"; return 1; }
-                mv "$_f" "$CAL_DIR/done/" && touch "$CAL_DIR/done/${_f##*/}" || { echo "could not mark $_t done"; return 1; }
+                [ ! -e "$CAL_DIR/done/${_f##*/}" ] && [ ! -L "$CAL_DIR/done/${_f##*/}" ] || { echo "$(tl 'could not mark %s done: that saved filename is already in use' "$_t")"; return 1; }
+                mv "$_f" "$CAL_DIR/done/" && touch "$CAL_DIR/done/${_f##*/}" || { echo "$(tl 'could not mark %s done' "$_t")"; return 1; }
                 find "$CAL_DIR/done" -name '*.ics' -mtime +"$REM_DONE_DAYS" -exec rm -f {} + 2>/dev/null || :
                 rem_effect "$(printf '%s' "$_l" | cut -f2)" 'done' "$CAL_DIR/done"
                 bar_redraw; echo "done: $_t"; return 0
             fi
             _e=$(( $(date +%s) + 600 )); _s=$(when_of "$_e" %Y%m%d%H%M)
             rem_time_check "$_s" || return 1
-            rem_write "$(printf '%s' "$_l" | cut -f4)" "$(printf '%s' "$_l" | cut -f2)" "$_s" "$_t" || { echo "could not move the reminder; check its time before trying again"; return 1; }
+            rem_write "$(printf '%s' "$_l" | cut -f4)" "$(printf '%s' "$_l" | cut -f2)" "$_s" "$_t" || { echo "$(tl 'could not move the reminder; check its time before trying again')"; return 1; }
             rem_effect "$(printf '%s' "$_l" | cut -f2)" rescheduled
-            bar_redraw; echo "$_t again at $(rem_hm "$_s")" ;;
+            bar_redraw; echo "$(tl '%s again at %s' "$_t" "$(rem_hm "$_s")")" ;;
         restore) rem_restore "$2" ;;
-        *) echo "$1 is not something reminders does"; return 1 ;;
+        *) echo "$(tl '%s is not something reminders does' "$1")"; return 1 ;;
     esac
 }
 rem_effect() {   # rem_effect UID [OPERATION [DIR]] -- the effect record for the provider, from the event as saved

@@ -8140,3 +8140,90 @@ msgstr "theme: words toma un tono, luego accent, warmth, contrast y light"
 
 msgid "window: no unique window named %s is open; select it in Workspace"
 msgstr "window: no hay una ventana única llamada %s abierta; elígela en espacio de trabajo"
+
+msgid "password for %s: "
+msgstr "contraseña de %s: "
+
+msgid "%s connects at login"
+msgstr "%s se conecta al iniciar sesión"
+
+msgid "%s could not be forgotten"
+msgstr "no se pudo olvidar %s"
+
+msgid "%s could not be saved"
+msgstr "no se pudo guardar %s"
+
+msgid "%s is as it was"
+msgstr "%s está como estaba"
+
+msgid "%s is connected; it has no folder on this computer (gvfs-fuse)"
+msgstr "%s está conectado; no tiene carpeta en este equipo (gvfs-fuse)"
+
+msgid "%s is neither connected nor saved"
+msgstr "%s no está conectado ni guardado"
+
+msgid "%s is neither saved nor connected: connect to it first"
+msgstr "%s no está guardado ni conectado: conéctate primero"
+
+msgid "%s is not saved: connect to it first"
+msgstr "%s no está guardado: conéctate primero"
+
+msgid "%s is saved again; %s"
+msgstr "%s se guardó de nuevo; %s"
+
+msgid "%s no longer connects at login"
+msgstr "%s ya no se conecta al iniciar sesión"
+
+msgid "address"
+msgstr "dirección"
+
+msgid "connected"
+msgstr "conectado"
+
+msgid "connected %s, but it could not be saved"
+msgstr "se conectó %s, pero no se pudo guardar"
+
+msgid "connected %s; it has no folder on this computer (gvfs-fuse)"
+msgstr "se conectó %s; no tiene carpeta en este equipo (gvfs-fuse)"
+
+msgid "saved"
+msgstr "guardado"
+
+msgid "storage: %s is not saved: connect to it first"
+msgstr "storage: %s no está guardado: conéctate primero"
+
+msgid "%s %s is a reminder already"
+msgstr "%s %s ya es un recordatorio"
+
+msgid "%s again at %s"
+msgstr "%s de nuevo a las %s"
+
+msgid "%s has passed: say a time to come"
+msgstr "%s ya pasó: di una hora futura"
+
+msgid "%s is an event another calendar wrote: change it there"
+msgstr "%s es un evento que escribió otro calendario: cámbialo allí"
+
+msgid "%s is in your reminders already"
+msgstr "%s ya está en tus recordatorios"
+
+msgid "%s is not something reminders does"
+msgstr "%s no es algo que haga reminders"
+
+msgid "could not mark %s done"
+msgstr "no se pudo marcar %s como hecho"
+
+msgid "could not mark %s done: that saved filename is already in use"
+msgstr "no se pudo marcar %s como hecho: ese nombre de archivo guardado ya está en uso"
+
+msgid "could not move the reminder; check its time before trying again"
+msgstr "no se pudo mover el recordatorio; revisa su hora antes de volver a intentarlo"
+
+msgid "could not write the reminder in %s"
+msgstr "no se pudo escribir el recordatorio en %s"
+
+msgid "no unique reminder done named %s; use its UID"
+msgstr "no hay un recordatorio hecho único llamado %s; usa su UID"
+
+msgid "no unique reminder named %s; select it in Calendar"
+msgstr "no hay un recordatorio único llamado %s; elígelo en calendario"
