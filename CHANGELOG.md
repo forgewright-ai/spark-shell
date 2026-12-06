@@ -10,10 +10,10 @@
   the bar, the lock card, files, system, help and about.
 - Numbers use the decimal comma, and dates and clocks use the language's
   month and weekday names.
-- Spanish asks accept the accented "si" as yes.
-- A language is one gettext file, `lang/es.po`, with English as the key. A
-  leak check in CI fails on any English word left on a page in Spanish, and
-  `test/lang_test.py` checks every message and placeholder.
+- In Spanish, a yes question also takes "si", with or without the accent.
+- A language is one gettext file, `lang/es.po`, with English as the key. CI
+  runs `test/lang_test.py`, which checks every message and placeholder;
+  `test/lang_leaks.py` lists any English left on a page in Spanish.
 
 ## v0.190
 
