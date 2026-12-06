@@ -6985,3 +6985,111 @@ msgstr "ventanas %s"
 
 msgid "would set time %s %s"
 msgstr "se pondría time %s %s"
+
+msgid "%s could not be read"
+msgstr "no se pudo leer %s"
+
+msgid "%s; the theme plays its own once both are there"
+msgstr "%s; el tema reproduce el suyo cuando ambos están"
+
+msgid "Not all of it could be written: %s"
+msgstr "no se pudo escribir todo: %s"
+
+msgid "Repainted %s open terminals."
+msgstr "se repintaron %s terminales abiertas."
+
+msgid "Saved themes (folders in %s):"
+msgstr "temas guardados (carpetas en %s):"
+
+msgid "The palettes (yours in %s come first):"
+msgstr "las paletas (las tuyas en %s van primero):"
+
+msgid "a picture is read through rsvg-convert (the %s package), which is not installed; a PNG is read without it"
+msgstr "una imagen se lee con rsvg-convert (el paquete %s), que no está instalado; un PNG se lee sin él"
+
+msgid "a running sway plays it now, and %s"
+msgstr "un sway en marcha lo reproduce ahora, y %s"
+
+msgid "a running sway shows %s now, and %s; a palette with a drawing of its own replaces it"
+msgstr "un sway en marcha muestra %s ahora, y %s; una paleta con un dibujo propio lo reemplaza"
+
+msgid "a running sway shows it now, and %s"
+msgstr "un sway en marcha lo muestra ahora, y %s"
+
+msgid "a running sway shows its first frame now, and %s; spark-shell theme motion on plays it"
+msgstr "un sway en marcha muestra su primer cuadro ahora, y %s; spark-shell theme motion on lo reproduce"
+
+msgid "animation none %s the dialog opens and closes with no motion"
+msgstr "animation none %s el diálogo se abre y se cierra sin movimiento"
+
+msgid "app icons %s %s on or off"
+msgstr "app icons %s %s on u off"
+
+msgid "app icons are %s already"
+msgstr "los iconos de apps ya están en %s"
+
+msgid "app spacing %s %s none, groups or rows"
+msgstr "app spacing %s %s none, groups o rows"
+
+msgid "app spacing is %s already"
+msgstr "el espaciado de apps ya es %s"
+
+msgid "icon set %s %s stone, star or banner"
+msgstr "icon set %s %s stone, star o banner"
+
+msgid "moving wallpaper %s %s on or off; %s wallpapers move"
+msgstr "moving wallpaper %s %s on u off; %s fondos se mueven"
+
+msgid "moving wallpaper on %s %s is still; %s wallpapers move"
+msgstr "moving wallpaper on %s %s está quieto; %s fondos se mueven"
+
+msgid "moving wallpaper on %s %s moves once its loop is made"
+msgstr "moving wallpaper on %s %s se mueve cuando su bucle está hecho"
+
+msgid "pointer %s %s default, or a cursor theme and its size"
+msgstr "pointer %s %s default, o un tema de cursor y su tamaño"
+
+msgid "renamed %s to %s"
+msgstr "%s renombrado a %s"
+
+msgid "text in %s %s from spark-shell on, which installs it; neon until then"
+msgstr "text in %s %s desde spark-shell on, que lo instala; neon mientras tanto"
+
+msgid "text in %s %s new windows and the bar take it"
+msgstr "text in %s %s las ventanas nuevas y la barra lo toman"
+
+msgid "text size %s stays (6 to 40)"
+msgstr "el tamaño de texto %s se mantiene (de 6 a 40)"
+
+msgid "the %s screen has no picture of its own: it shows the wallpaper"
+msgstr "la pantalla %s no tiene imagen propia: muestra el fondo de pantalla"
+
+msgid "the background is back: none is the background now, and %s"
+msgstr "el fondo ha vuelto: none es el fondo ahora, y %s"
+
+msgid "the bar in %s"
+msgstr "la barra en %s"
+
+msgid "the bar in %s %s signs or words"
+msgstr "la barra en %s %s signs o words"
+
+msgid "the bar is in %s already"
+msgstr "la barra ya está en %s"
+
+msgid "the icon set is %s already"
+msgstr "el conjunto de iconos ya es %s"
+
+msgid "the look could not be made%s"
+msgstr "no se pudo crear el aspecto%s"
+
+msgid "the moving wallpaper is %s already"
+msgstr "el fondo en movimiento ya está %s"
+
+msgid "the moving wallpaper needs %s: spark-shell on desktop installs it"
+msgstr "el fondo en movimiento necesita %s: spark-shell on desktop lo instala"
+
+msgid "the text is in %s already"
+msgstr "el texto ya está en %s"
+
+msgid "the theme could not keep the wallpaper%s"
+msgstr "el tema no pudo conservar el fondo de pantalla%s"

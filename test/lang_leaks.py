@@ -420,6 +420,30 @@ SH_SAY = re.compile(r"""(?:^|[;&|({]|\bthen\b|\belse\b|\bdo\b)\s*(?:echo|printf|
 SH_LIT = re.compile(r'''"((?:[^"\\]|\\.)*)"|'([^']*)\'''')
 
 
+def sh_dq(text):
+    """TEXT starts with a double quote: its inner text up to the closing quote, a $( ) or ${ } inside kept whole; None when it never closes."""
+    i = 1
+    while i < len(text):
+        c = text[i]
+        if c == "\\":
+            i += 2
+            continue
+        if c == '"':
+            return text[1:i]
+        if c == "$" and text[i + 1:i + 2] == "(":
+            depth, i = 1, i + 2
+            while i < len(text) and depth:
+                depth += (text[i] == "(") - (text[i] == ")")
+                i += 1
+            continue
+        if c == "$" and text[i + 1:i + 2] == "{":
+            j = text.find("}", i)
+            i = len(text) if j < 0 else j + 1
+            continue
+        i += 1
+    return None
+
+
 def sh_leaks(path):
     out = []
     for n, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
@@ -427,11 +451,15 @@ def sh_leaks(path):
         if not line or line.startswith("#"):
             continue
         code = drop_calls(re.sub(r"\s#\s.*$", "", line) if " #" in line else line)
-        for m in re.finditer(r"\b(echo|printf|say|row|refuse\w*|rpc_error|provide_refuse)\b((?:\s+-[-\w]+)*)\s+(?P<arg>[\"'].*)", code):
-            lit = SH_LIT.match(m.group("arg"))
-            if not lit:
+        for m in re.finditer(r"\b(echo|printf|say|row|refuse\w*|rpc_error|provide_refuse)\b((?:\s+-[-\w]+)*)\s+(?=(?P<arg>[\"'].*))", code):
+            arg = m.group("arg")
+            if arg[0] == '"':
+                s = sh_dq(arg)
+            else:
+                lit = SH_LIT.match(arg)
+                s = lit.group(2) if lit else None
+            if s is None:
                 continue
-            s = lit.group(1) if lit.group(1) is not None else lit.group(2)
             if m.group(1) == "printf" and s in ("%s", "%s\\n", "%s\n"):
                 continue
             t = re.sub(r"\$\{[^}]*\}|\$\([^)]*\)|\$[A-Za-z_0-9]+|\\[nt]|%[sd]", " @ ", s)
