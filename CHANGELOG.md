@@ -1,12 +1,24 @@
 # Changelog
 
-## v0.192.2
+## v0.192.3
 
 - A printer's paper size, paper type and color show the one in use and
   open their choices as a list again. They stood blank and took no key
   when one choice was longer than 12 letters, such as "photo, glossy"
   or "grayscale, 16 bit". The row shows a name past 16 letters with an
   ellipsis; its list shows it whole.
+
+## v0.192.2
+
+- A list or a file view that is slow to load is asked for once more before
+  the dialog gives up. The system page no longer stays empty after one slow
+  read.
+
+## v0.192.1
+
+- Connecting a saved Wi-Fi network while another one is in use waits for
+  NetworkManager to finish the switch. Under NetworkManager it could say
+  "native readback was unavailable" at once while the switch went on.
 
 ## v0.192
 

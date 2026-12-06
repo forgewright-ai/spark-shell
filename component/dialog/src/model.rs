@@ -275,7 +275,7 @@ pub const STEP_CELLS: usize = 16;
 /// A step: every value as shown and as sent, the one in use, the tool and its argument; a value far too
 /// long, a list too long or an index past its end is no step. A value drawn beside the others is 12 bytes at
 /// most; names open as a list of their own (v0.190), so a name may be 32: a printer's "grayscale, 16 bit"
-/// (v0.192.2: the whole row was dropped, so paper size, paper type and color stood blank).
+/// (v0.192.3: the whole row was dropped, so paper size, paper type and color stood blank).
 fn step(v: Option<&Value>) -> Option<Step> {
     let v = v?;
     let word = |k: usize, d: &str| {
@@ -320,7 +320,7 @@ fn step(v: Option<&Value>) -> Option<Step> {
         words: (word(0, "less"), word(1, "more")),
         number: v.get("number").and_then(Value::as_bool).unwrap_or(false),
     };
-    // a step of words keeps each short; names are cut to fit the row (v0.192.2): both judged on the provider's English
+    // a step of words keeps each short; names are cut to fit the row (v0.192.3): both judged on the provider's English
     if !(st.names() || st.values.iter().all(|v| v.shown.len() <= 12)) {
         return None;
     }

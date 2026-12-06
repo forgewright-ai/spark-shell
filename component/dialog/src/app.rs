@@ -2208,11 +2208,11 @@ impl App {
         let mut late = vec![];
         for s in self.servers.iter_mut() {
             for (id, p) in s.expired(now) {
-                late.push((s.idx, id, p.kind));
+                late.push((s.idx, id, p));
             }
         }
-        for (idx, id, kind) in late {
-            match kind {
+        for (idx, id, ask) in late {
+            match ask.kind.clone() {
                 Kind::Call(_) => {
                     self.clear_pair(idx);
                     if self.running.as_ref().is_some_and(|(p, n, _)| *p == idx && *n == id) {
@@ -2248,10 +2248,42 @@ impl App {
                     }
                 }
                 Kind::Folder => {
-                    self.files.folder_reads.retain(|(p, i, _)| !(*p == idx && *i == id));
+                    let Some(k) = self.files.folder_reads.iter().position(|(p, i, _)| *p == idx && *i == id) else {
+                        continue;
+                    };
+                    let landing = self.files.folder_reads.remove(k).2;
+                    // a list no longer on screen is let go; one still there is asked once more before the words, so
+                    // a read held once past the limit fills it (the system page on the box, v0.191)
+                    let uri = match &landing {
+                        crate::files::Landing::Active(u) if self.view == View::Folder(idx, u.clone()) => u.clone(),
+                        crate::files::Landing::Other(u) if self.files.other.as_ref().is_some_and(|o| o.uri == *u) => u.clone(),
+                        _ => continue,
+                    };
+                    if ask.tries == 0 {
+                        if let Some(n) = self
+                            .server(idx)
+                            .and_then(|s| s.ask_again("resources/read", json!({"uri": uri}), &ask, mcp::T_READ))
+                        {
+                            self.files.folder_reads.push((idx, n, landing));
+                            continue;
+                        }
+                    }
                     self.refuse(&spark_theme::lang::tr("the list did not come in time: Esc goes back"))
                 }
                 Kind::Page => {
+                    // the page on screen alone: one left, or one a newer read of the same provider covers, is let go
+                    let newer = self.server(idx).is_some_and(|s| s.pending.values().any(|q| q.kind == Kind::Page));
+                    let Some(uri) = self.preview.as_ref().filter(|pv| pv.prov == idx && !newer).map(|pv| pv.uri()) else {
+                        continue;
+                    };
+                    if ask.tries == 0
+                        && self
+                            .server(idx)
+                            .and_then(|s| s.ask_again("resources/read", json!({"uri": uri}), &ask, mcp::T_READ))
+                            .is_some()
+                    {
+                        continue; // asked once more, the wait still shown
+                    }
                     if let Some(pv) = self.preview.as_mut() {
                         pv.failed = true; // the wait ends with the words (#124)
                     }
