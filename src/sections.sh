@@ -1,61 +1,61 @@
 # shellcheck extended-analysis=false
 # --- the sections: a title, the rows and the act each
-# reads: APPS BAR_SYS LAYOUTS_DIR LAYOUT_LAST OS PANEL_CACHE PANEL_DOT PANEL_GO PANEL_MARK PANEL_RING PANEL_SEP PANEL_TICK PANEL_WARN SAVER_NAMES SAVER_OWN SCRUB_JQ TAB TMP US WALL_GROUND_SAID
+# reads: APPS BAR_SYS LANG_NOW LAYOUTS_DIR LAYOUT_LAST OS PANEL_CACHE PANEL_DOT PANEL_GO PANEL_MARK PANEL_RING PANEL_SEP PANEL_TICK PANEL_WARN SAVER_NAMES SAVER_OWN SCRUB_JQ TAB TMP US WALL_GROUND_SAID
 # a row is MARK<tab>TEXT<tab>ACTION [ARG]: the mark a sign or -, a
 # look-only row carries `show`
 panel_title() {   # panel_title SECTION -> the lines that say what opened the panel; glance: the date, the facts, an alarm line
     case $1 in
-        vpn) echo "$(panel_col vpn)$(t 'WireGuard and OpenVPN profiles')" ;;
-        firewall) echo "$(panel_col firewall)$(t 'traffic rules and guarded recovery')" ;;
-        printers) if _ps=$(printer_status); then echo "$(panel_col printers)$(tn "$(printf '%s' "$_ps" | jq '.queues | length')" '%s native print queue' '%s native print queues')"
-            else echo "$(panel_col printers)$(t 'native print service unavailable')"; fi ;;
-        lan) _l=$(bar_lan); case $_l in up*) echo "$(panel_col lan)up $PANEL_SEP ${_l#up }" ;; down) echo "$(panel_col lan)$PANEL_WARN $(t 'down: no carrier on the wire')" ;; *) echo "$(panel_col lan)$(t 'no wire')" ;; esac ;;
+        vpn) echo "$(panel_col vpn)$(tl 'WireGuard and OpenVPN profiles')" ;;
+        firewall) echo "$(panel_col firewall)$(tl 'traffic rules and guarded recovery')" ;;
+        printers) if _ps=$(printer_status); then echo "$(panel_col printers)$(tln "$(printf '%s' "$_ps" | jq '.queues | length')" '%s native print queue' '%s native print queues')"
+            else echo "$(panel_col printers)$(tl 'native print service unavailable')"; fi ;;
+        lan) _l=$(bar_lan); case $_l in up*) echo "$(panel_col lan)up $PANEL_SEP ${_l#up }" ;; down) echo "$(panel_col lan)$PANEL_WARN $(tl 'down: no carrier on the wire')" ;; *) echo "$(panel_col lan)$(tl 'no wire')" ;; esac ;;
         wifi) _t=$(wifi_tool); _c=$(wifi_connected); _w=$(bar_wifi)
-            if [ -z "$_t" ]; then echo "$(panel_col wifi)$(t 'no service answers')"
-            elif [ -z "$_c" ]; then echo "$(panel_col wifi)$(t 'not connected')"
+            if [ -z "$_t" ]; then echo "$(panel_col wifi)$(tl 'no service answers')"
+            elif [ -z "$_c" ]; then echo "$(panel_col wifi)$(tl 'not connected')"
             else case $_w in *' '*) _a=${_w#* } ;; *) _a='' ;; esac; echo "$(panel_col wifi)$(panel_bars "${_w%% *}") $_c${_a:+ $PANEL_SEP $_a}"; fi ;;
-        bt) _b=$(bar_bt); case $_b in name*) echo "$(panel_col bt)$PANEL_DOT ${_b#name }" ;; on) echo "$(panel_col bt)$(t on) $PANEL_SEP $(t 'nothing connected')" ;; off) echo "$(panel_col bt)$(t off)" ;; *) echo "$(panel_col bt)$(t 'no controller')" ;; esac ;;
+        bt) _b=$(bar_bt); case $_b in name*) echo "$(panel_col bt)$PANEL_DOT ${_b#name }" ;; on) echo "$(panel_col bt)$(tl on) $PANEL_SEP $(tl 'nothing connected')" ;; off) echo "$(panel_col bt)$(tl off)" ;; *) echo "$(panel_col bt)$(tl 'no controller')" ;; esac ;;
         out|mic) if [ "$1" = out ]; then _o=$(snd_out); else _o=$(snd_mic); fi
-            [ -n "$_o" ] || { echo "$(panel_col "$1")$(t 'nothing found')"; return 0; }
+            [ -n "$_o" ] || { echo "$(panel_col "$1")$(tl 'nothing found')"; return 0; }
             _n=$(printf '%s\n' "$_o" | sed -n 1p); _lv=$(printf '%s\n' "$_o" | sed -n 2p); _m=$(printf '%s\n' "$_o" | sed -n 3p); _live=0
             if [ "$1" = mic ]; then _lv=$(printf '%s\n' "$_o" | sed -n 4p); _live=$(printf '%s\n' "$_o" | sed -n 2p); fi
-            _s="$(panel_col "$1")$_n"; [ "$_lv" = - ] || [ -z "$_lv" ] || _s="$_s $PANEL_SEP $_lv%"; [ "$_m" != 1 ] || _s="$_s $PANEL_SEP $(t muted)"; [ "${_live:-0}" != 1 ] || _s="$_s $PANEL_SEP $PANEL_DOT $(t recording)"
+            _s="$(panel_col "$1")$_n"; [ "$_lv" = - ] || [ -z "$_lv" ] || _s="$_s $PANEL_SEP $_lv%"; [ "$_m" != 1 ] || _s="$_s $PANEL_SEP $(tl muted)"; [ "${_live:-0}" != 1 ] || _s="$_s $PANEL_SEP $PANEL_DOT $(tl recording)"
             echo "$_s" ;;
-        bat) _b=$(bar_power); [ -n "$_b" ] || { echo "$(panel_col bat)$(t 'no battery')"; return 0; }
+        bat) _b=$(bar_power); [ -n "$_b" ] || { echo "$(panel_col bat)$(tl 'no battery')"; return 0; }
             _cap=${_b%% *}; _st=$(panel_lower "${_b#* }"); _w=''; [ "$_cap" -ge 15 ] 2>/dev/null || [ "$_st" = charging ] || _w="$PANEL_WARN "
             _s="$(panel_col bat)$_w$_cap% $PANEL_SEP $_st"; _left=$(bat_left); [ -z "$_left" ] || _s="$_s $PANEL_SEP $_left"; echo "$_s" ;;
         clock) lang_date '%A %d %B %Y' ;;   # the time and the month are drawn under it (clock_view)
         language) echo "$(panel_col language)$(lang_name "$LANG_NOW")" ;;
         theme) echo "$(panel_col theme)$(theme_words_of "${THEME:-none}")" ;;   # the palette or the theme alone
         window) echo "$(panel_col window)$(win_words "$WINDOWS")" ;;
-        notes) _n=$(notes_list | grep -c . || :); case ${_n:-0} in 0) echo "$(panel_col notes)$(t 'no notes yet')" ;; *) echo "$(panel_col notes)$(tn "$_n" '%s note' '%s notes')" ;; esac ;;
+        notes) _n=$(notes_list | grep -c . || :); case ${_n:-0} in 0) echo "$(panel_col notes)$(tl 'no notes yet')" ;; *) echo "$(panel_col notes)$(tln "$_n" '%s note' '%s notes')" ;; esac ;;
         reminders) _now=$(date +%Y%m%d%H%M); rem_list > "$TMP/rem.t"; _d=$(awk -F '\t' -v n="$_now" '$1 <= n {t = $3} END {print t}' "$TMP/rem.t")
-            if [ -n "$_d" ]; then echo "$(panel_col reminders)$(t 'due now: %s' "$_d")"
+            if [ -n "$_d" ]; then echo "$(panel_col reminders)$(tl 'due now: %s' "$_d")"
             else _td=$(awk -F '\t' -v n="$_now" -v d="$(date +%Y%m%d)" '$1 > n && substr($1, 1, 8) == d' "$TMP/rem.t" | grep -c . || :); _all=$(grep -c . "$TMP/rem.t" || :)
-                if [ "${_all:-0}" -eq 0 ]; then echo "$(panel_col reminders)$(t 'none ahead')"; else echo "$(panel_col reminders)$(t '%s today, %s after' "${_td:-0}" "$((_all - ${_td:-0}))")"; fi; fi ;;
-        display) _b=$(light_get); if [ -n "$_b" ]; then echo "$(panel_col display)$(t 'brightness %s%%' "$_b")"; else echo "$(panel_col display)idle $(idle_words "$DISPLAY_IDLE")"; fi ;;   # short: the rows say the minutes
-        mouse) echo "$(panel_col mouse)$(t 'speed %s' "$MOUSE_SPEED") $PANEL_SEP $(t 'natural scroll %s' "$MOUSE_SCROLL")" ;;
-        touchpad) echo "$(panel_col touchpad)$(t 'tap to click %s' "$TOUCHPAD_TAP") $PANEL_SEP $(t 'natural scroll %s' "$TOUCHPAD_SCROLL")" ;;
+                if [ "${_all:-0}" -eq 0 ]; then echo "$(panel_col reminders)$(tl 'none ahead')"; else echo "$(panel_col reminders)$(tl '%s today, %s after' "${_td:-0}" "$((_all - ${_td:-0}))")"; fi; fi ;;
+        display) _b=$(light_get); if [ -n "$_b" ]; then echo "$(panel_col display)$(tl 'brightness %s%%' "$_b")"; else echo "$(panel_col display)idle $(idle_words "$DISPLAY_IDLE")"; fi ;;   # short: the rows say the minutes
+        mouse) echo "$(panel_col mouse)$(tl 'speed %s' "$MOUSE_SPEED") $PANEL_SEP $(tl 'natural scroll %s' "$MOUSE_SCROLL")" ;;
+        touchpad) echo "$(panel_col touchpad)$(tl 'tap to click %s' "$TOUCHPAD_TAP") $PANEL_SEP $(tl 'natural scroll %s' "$TOUCHPAD_SCROLL")" ;;
         keyboard) _k=$(kb_active); if [ -n "$_k" ]; then echo "$(panel_col keyboard)$_k $PANEL_SEP $(printf '%s\n' $KEYBOARD | grep -c .) layouts"; elif [ -n "$KEYBOARD" ]; then echo "$(panel_col keyboard)$KEYBOARD"; else echo "$(panel_col keyboard)sway's own layout"; fi ;;
         bar) if [ "$DESKTOP_BAR" = yes ]; then echo "$(panel_col bar)shown $(bar_place_words "$BAR_POSITION")"; else echo "$(panel_col bar)hidden $PANEL_SEP $(panel_keys "$(layout_keys | awk '$2 == "home.open." {print $1; exit}')") opens the dialog"; fi ;;
         media) media_title ;;
         notifications) if ! notify_up || [ -n "$(notify_other)" ]; then echo "$(panel_col notifications)$(notify_why)"
-            elif notify_dnd; then echo "$(panel_col notifications)$(t 'do not disturb')"
-            else _nn=$(notify_list list | grep -c . || :); if [ "${_nn:-0}" -gt 0 ]; then echo "$(panel_col notifications)$(t '%s on the screen' "$_nn")"; else echo "$(panel_col notifications)$(t 'on')"; fi; fi ;;   # short
+            elif notify_dnd; then echo "$(panel_col notifications)$(tl 'do not disturb')"
+            else _nn=$(notify_list list | grep -c . || :); if [ "${_nn:-0}" -gt 0 ]; then echo "$(panel_col notifications)$(tl '%s on the screen' "$_nn")"; else echo "$(panel_col notifications)$(tl 'on')"; fi; fi ;;   # short
         storage) _sn=$(storage_drives | grep -c . || :)   # the drives alone: free space is a row
             _snn=$(netdrive_rows | awk -F '\037' '$3 != ""' | grep -c . || :)   # and the network drives connected
-            case ${_sn:-0} in 0) _sw=$(t 'no drive plugged in') ;; 1) _sw=$(t '1 drive') ;; *) _sw=$(t '%s drives' "$_sn") ;; esac
-            case ${_snn:-0} in 0) ;; 1) _sw="$_sw, $(t '1 network drive')" ;; *) _sw="$_sw, $(t '%s network drives' "$_snn")" ;; esac
+            case ${_sn:-0} in 0) _sw=$(tl 'no drive plugged in') ;; 1) _sw=$(tl '1 drive') ;; *) _sw=$(tl '%s drives' "$_sn") ;; esac
+            case ${_snn:-0} in 0) ;; 1) _sw="$_sw, $(tl '1 network drive')" ;; *) _sw="$_sw, $(tl '%s network drives' "$_snn")" ;; esac
             echo "$(panel_col storage)$_sw" ;;
         power) _pu=$(power_up); echo "$(panel_col power)${_pu:-lock, suspend, restart}" ;;
-        about) echo "$(panel_col about)spark-shell $(panel_version) $PANEL_SEP $(t 'the project, the license, the credits')" ;;
+        about) echo "$(panel_col about)spark-shell $(panel_version) $PANEL_SEP $(tl 'the project, the license, the credits')" ;;
         system) echo "$(panel_col system)$(system_check_state)" ;;
         layout) _n=$(ls -A "$LAYOUTS_DIR" 2>/dev/null | wc -l | tr -d ' '); _last=''; [ ! -f "$LAYOUT_LAST" ] || _last=$(layout_words "$LAYOUT_LAST")
-            if [ "$_n" -eq 0 ]; then echo "$(panel_col layout)$(t 'none saved yet')"
-            else echo "$(panel_col layout)$(t '%s saved' "$_n")${_last:+ $PANEL_SEP $(t 'last: %s' "$_last")}"; fi ;;
-        apps) if apps_marked; then echo "$(panel_col apps)$(t '%s allowed' "$(grep -c '^[A-Za-z0-9]' "$APPS")") $PANEL_SEP $(t 'Enter opens one')"; else echo "$(panel_col apps)$(t 'every app allowed') $PANEL_SEP $(t 'Enter opens one')"; fi ;;
-        spark) echo "$(panel_col spark)$(t 'a conversation, in this window')" ;;
-        undo) echo "$(panel_col undo)$(t 'the last thing done, taken back')" ;;
+            if [ "$_n" -eq 0 ]; then echo "$(panel_col layout)$(tl 'none saved yet')"
+            else echo "$(panel_col layout)$(tl '%s saved' "$_n")${_last:+ $PANEL_SEP $(tl 'last: %s' "$_last")}"; fi ;;
+        apps) if apps_marked; then echo "$(panel_col apps)$(tl '%s allowed' "$(grep -c '^[A-Za-z0-9]' "$APPS")") $PANEL_SEP $(tl 'Enter opens one')"; else echo "$(panel_col apps)$(tl 'every app allowed') $PANEL_SEP $(tl 'Enter opens one')"; fi ;;
+        spark) echo "$(panel_col spark)$(tl 'a conversation, in this window')" ;;
+        undo) echo "$(panel_col undo)$(tl 'the last thing done, taken back')" ;;
         glance) panel_glance_line
             _f=$(panel_facts_short); [ -z "$_f" ] || echo "$_f"
             _a=$(panel_alarms); [ -z "$_a" ] || echo "$_a" ;;
@@ -108,10 +108,10 @@ panel_rows() {   # panel_rows SECTION [full] -> the rows; without `full` a long 
         bt) panel_rows_bt "$@" ;;
         out|mic) panel_rows_sound "$@" ;;
         bat) panel_rows_bat "$@" ;;
-        clock) printf -- '-\t%s\tshow\t||||zone\n-\t%s\tshow\t||||sync\n' "$(t 'zone %s' "$(time_zone)")" "$(time_sync)"
-            for _v in 12 24; do printf -- '-\t%s\tformat %s\n' "$(t '%s hour clock' "$_v")" "$_v"; done
-            for _v in sunday monday; do printf -- '-\t%s\tweek %s\n' "$(t 'week starts on %s' "$(t "$_v")")" "$_v"; done
-            [ "$OS" = Darwin ] || printf -- '-\t%s\tzone\n' "$(t 'change time zone')" ;;
+        clock) printf -- '-\t%s\tshow\t||||zone\n-\t%s\tshow\t||||sync\n' "$(tl 'zone %s' "$(time_zone)")" "$(time_sync)"
+            for _v in 12 24; do printf -- '-\t%s\tformat %s\n' "$(tl '%s hour clock' "$_v")" "$_v"; done
+            for _v in sunday monday; do printf -- '-\t%s\tweek %s\n' "$(tl 'week starts on %s' "$(tl "$_v")")" "$_v"; done
+            [ "$OS" = Darwin ] || printf -- '-\t%s\tzone\n' "$(tl 'change time zone')" ;;
         language) lang_rows ;;
         theme) panel_rows_theme "$@" ;;
         wallpapers) panel_rows_wallpapers "$@" ;;
@@ -397,22 +397,22 @@ panel_rows_storage() {   # each row keeps the native volume and parent drive ide
 panel_rows_power() {   # two groups as KDE Plasma's Leave menu names them (v0.182): session (lock, log out) and system
     # (suspend, restart, shut down); log out, restart and shut down say the windows they close. The uptime is the section's state
     _pt=$(power_tool); _pc=$(power_closes)
-    [ -z "${WAYLAND_DISPLAY:-}" ] || printf -- '-\t%s\tlock\tsession|\n' "$(t lock)"
-    ! wm_session || printf -- '-\t%s\tlogout\tsession|%s\n' "$(t 'log out')" "$_pc"
-    if [ -n "$_pt" ] && power_sleeps; then printf -- '-\t%s\tsuspend\tsystem|\n' "$(t suspend)"
-    elif [ -n "$_pt" ]; then printf -- '-\t%s\tshow\tsystem||||no-suspend\n' "$(t 'suspend: this machine cannot suspend')"; fi
-    if [ -n "$_pt" ]; then printf -- '-\t%s\trestart\tsystem|%s\n-\t%s\tshutdown\tsystem|%s\n' "$(t restart)" "$_pc" "$(t 'shut down')" "$_pc"; else printf -- '-\t%s\tshow\tsystem||||none\n' "$(power_why)"; fi   # what the machine's buttons do is no step here
+    [ -z "${WAYLAND_DISPLAY:-}" ] || printf -- '-\t%s\tlock\tsession|\n' "$(tl lock)"
+    ! wm_session || printf -- '-\t%s\tlogout\tsession|%s\n' "$(tl 'log out')" "$_pc"
+    if [ -n "$_pt" ] && power_sleeps; then printf -- '-\t%s\tsuspend\tsystem|\n' "$(tl suspend)"
+    elif [ -n "$_pt" ]; then printf -- '-\t%s\tshow\tsystem||||no-suspend\n' "$(tl 'suspend: this machine cannot suspend')"; fi
+    if [ -n "$_pt" ]; then printf -- '-\t%s\trestart\tsystem|%s\n-\t%s\tshutdown\tsystem|%s\n' "$(tl restart)" "$_pc" "$(tl 'shut down')" "$_pc"; else printf -- '-\t%s\tshow\tsystem||||none\n' "$(power_why)"; fi   # what the machine's buttons do is no step here
 }
 panel_rows_notes() {   # a new note, the newest five and a more row; full, all of them; a search from Home keeps the notes that say every word
-    printf '%s\t%s\tnew\n' "$PANEL_GO" "$(t 'new note')"
+    printf '%s\t%s\tnew\n' "$PANEL_GO" "$(tl 'new note')"
     notes_list > "$TMP/notes.l"; _n=0
     while IFS="$TAB" read -r _e _nm _f; do
         [ -z "${NOTES_WORDS:-}" ] || note_says "$_f" "$NOTES_WORDS" || continue   # a search from Home: the notes that say every word
         _n=$((_n + 1)); if [ "${2:-}" != full ] && [ "$_n" -gt 5 ]; then continue; fi
-        grep -q '[^[:space:]]' "$_f" 2>/dev/null || _nm=$(t 'empty note')   # nothing written: its file's stamp is no title
+        grep -q '[^[:space:]]' "$_f" 2>/dev/null || _nm=$(tl 'empty note')   # nothing written: its file's stamp is no title
         printf -- '-\t%s\topen %s\t|%s|\n' "$_nm" "${_f##*/}" "$(read_once "when.$_e" note_when "$_e")"   # its day once a read
     done < "$TMP/notes.l"
-    [ "${2:-}" = full ] || [ "$_n" -le 5 ] || printf -- '-\t%s\tmore\t||\n' "$(t '%s more' $((_n - 5)))"
+    [ "${2:-}" = full ] || [ "$_n" -le 5 ] || printf -- '-\t%s\tmore\t||\n' "$(tl '%s more' $((_n - 5)))"
 }
 panel_rows_reminders() {   # the ones due (the first with done and a snooze), then the ones ahead: all when full, else the next one; a muted line when none is; then a new reminder (v0.169)
     _first=1; _next=1
@@ -421,7 +421,7 @@ panel_rows_reminders() {   # the ones due (the first with done and a snooze), th
         if [ "${_x%%|*}" = due ]; then
             if [ "$_o" = 1 ]; then
                 printf '%s\t%s\tdone %s\t%s\n' "$PANEL_DOT" "$_t" "$_u" "$_x"
-                [ -z "$_first" ] || printf -- '-\t%s\tdone %s\tdue||\n-\t%s\tsnooze %s\tdue||\n' "$(t done)" "$_u" "$(t 'again in 10 minutes')" "$_u"
+                [ -z "$_first" ] || printf -- '-\t%s\tdone %s\tdue||\n-\t%s\tsnooze %s\tdue||\n' "$(tl done)" "$_u" "$(tl 'again in 10 minutes')" "$_u"
                 _first=''
             else printf '%s\t%s\tshow\t%s\n' "$PANEL_DOT" "$_t" "$_x"; fi
         elif [ "${2:-}" = full ]; then   # one ahead: done on Enter when spark-shell wrote it; another calendar's is shown alone

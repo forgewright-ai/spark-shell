@@ -1048,12 +1048,12 @@ printf '%s' "$_lg" | grep -Eq ' de [a-z]+ de [0-9]{4}' && ok "language: the cloc
 _lg=$(SPARK_LANG=en sh "$SH" panel clock --list 2>&1 | sed -n 1p)
 printf '%s' "$_lg" | grep -Eq '[A-Z][a-z]+day [0-9]+ [A-Z][a-z]+ [0-9]{4}' && ok "language: the clock's date reads in English" || bad "language: date en" "$_lg"
 # a count: the catalog's plural rule, one form for 1 and the other for the rest
-_lg=$(SPARK_LANG=es sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; tn 1 '%s note' '%s notes'; printf ' '; tn 3 '%s note' '%s notes'; printf ' '; tn 0 '%s note' '%s notes'")
-[ "$_lg" = '1 nota 3 notas 0 notas' ] && ok "language: tn takes the catalog's plural rule (1 nota, 3 notas, 0 notas)" || bad "language: plural" "$_lg"
-_lg=$(SPARK_LANG=en sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; tn 1 '%s note' '%s notes'; printf ' '; tn 3 '%s note' '%s notes'")
-[ "$_lg" = '1 note 3 notes' ] && ok "language: tn in English is one and many" || bad "language: plural en" "$_lg"
+_lg=$(SPARK_LANG=es sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; tln 1 '%s note' '%s notes'; printf ' '; tln 3 '%s note' '%s notes'; printf ' '; tln 0 '%s note' '%s notes'")
+[ "$_lg" = '1 nota 3 notas 0 notas' ] && ok "language: tln takes the catalog's plural rule (1 nota, 3 notas, 0 notas)" || bad "language: plural" "$_lg"
+_lg=$(SPARK_LANG=en sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; tln 1 '%s note' '%s notes'; printf ' '; tln 3 '%s note' '%s notes'")
+[ "$_lg" = '1 note 3 notes' ] && ok "language: tln in English is one and many" || bad "language: plural en" "$_lg"
 # a message with no entry says itself, and a quote or a percent keeps its meaning
-_lg=$(SPARK_LANG=es sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; t 'a message with no entry %s' 5; printf ' '; t 'brightness %s%%' 70")
+_lg=$(SPARK_LANG=es sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; tl 'a message with no entry %s' 5; printf ' '; tl 'brightness %s%%' 70")
 [ "$_lg" = 'a message with no entry 5 brillo 70%' ] && ok "language: no entry says itself; %s and %% keep their meaning" || bad "language: fallback" "$_lg"
 # the generated catalog is the .po: a stale one is made again
 _lg=$(SPARK_LANG=es sh "$SH" panel notes --list 2>&1 | sed -n 1p); _lf=$H/.local/state/spark-shell/lang/es.sh

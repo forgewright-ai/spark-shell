@@ -38,13 +38,13 @@ def used():
             if line.lstrip().startswith("#"):
                 continue
             where = "%s:%d" % (rel, number)
-            for m in re.finditer(r"""(?<![-\w])t '([^']*)'""", line):
+            for m in re.finditer(r"""(?<![-\w])tl '([^']*)'""", line):
                 add(m.group(1), where)
-            for m in re.finditer(r"""(?<![-\w])t "([^"$`\\]*)\"""", line):
+            for m in re.finditer(r"""(?<![-\w])tl "([^"$`\\]*)\"""", line):
                 add(m.group(1), where)
-            for m in re.finditer(r"""\$\(t ([a-z]+)\)""", line):
+            for m in re.finditer(r"""\$\(tl ([a-z]+)\)""", line):
                 add(m.group(1), where)
-            for m in re.finditer(r"""\btn .*?\s'([^']+)' '([^']+)'""", line):
+            for m in re.finditer(r"""\btln .*?\s'([^']+)' '([^']+)'""", line):
                 add(m.group(1), where)
     rust = [p for p in glob.glob(os.path.join(REPO, "component", "*", "src", "**", "*.rs"), recursive=True)]
     for path in sorted(rust) + sorted(glob.glob(os.path.join(REPO, "lib", "*.py"))):

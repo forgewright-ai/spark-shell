@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- lang: the person's words, from lang/CODE.po (English is the key: a message with no entry says itself)
-# reads: REPO STATE_DIR
+# reads: CONFIG MODE PANEL_DOT REPO STATE_DIR
 # sets: LANG_DIR LANG_FN LANG_NOW
 # The language is, in order: SPARK_LANG (a process's own word, as the suite sets it), LANG_UI in the config (en, es or
 # auto), then the first of LC_ALL, LC_MESSAGES, LANGUAGE and LANG that names a language with a catalog. No system locale
@@ -48,20 +48,20 @@ lang_init() {   # lang_init -- pick the language and load its words; SPARK_UI_LA
     export SPARK_UI_LANG SPARK_LANG_DIR
 }
 # shellcheck disable=SC2059   # the message is the format: the catalog check holds its placeholders
-t() {   # t MESSAGE [ARGS] -> the message in the person's language; with ARGS, MESSAGE is a printf format
+tl() {   # tl MESSAGE [ARGS] -> the message in the person's language; with ARGS, MESSAGE is a printf format
     _lgt=$1; shift
     if [ -n "$LANG_FN" ]; then _tr "$_lgt" || :; fi
     if [ $# -eq 0 ]; then printf '%s' "$_lgt"; else printf "$_lgt" "$@"; fi
 }
 # shellcheck disable=SC2059
-tn() {   # tn N ONE MANY [ARGS] -> ONE or MANY as the language counts N, N its first %s, then ARGS
+tln() {   # tln N ONE MANY [ARGS] -> ONE or MANY as the language counts N, N its first %s, then ARGS
     _lgn=$1; _lgo=$2; _lgm=$3; shift 3
     if [ -n "$LANG_FN" ] && _trn "$_lgo"; then _lplural "$_lgn"; eval "_lgt=\$_lgp$_lgpi"
     elif [ "$_lgn" = 1 ]; then _lgt=$_lgo; else _lgt=$_lgm; fi
     printf "$_lgt" "$_lgn" "$@"
 }
 lang_date() {   # lang_date FORMAT [DATE ARGS] -> date's words in the language: FORMAT is itself a message, its day and month names too
-    _lgdf=$(t "$1"); shift
+    _lgdf=$(tl "$1"); shift
     _lgdo=$(LC_ALL=C date "$@" "+$_lgdf") || return 1
     [ -n "$LANG_FN" ] || { printf '%s\n' "$_lgdo"; return 0; }
     _lgdr=''
@@ -77,8 +77,8 @@ lang_rows() {   # the language page: one row a language, the one in use marked, 
         printf '%s\t%s\tuse %s\n' "$_lgm" "$(lang_name "$_lgc")" "$_lgc"
     done
     if [ "${LANG_UI:-auto}" = auto ]; then _lgm=$PANEL_DOT; else _lgm=-; fi
-    printf '%s\t%s\tuse auto\n' "$_lgm" "$(t 'follow the system')"
-    printf -- '-\t%s\tshow\n' "$(t 'dates, numbers and sizes follow the language')"
+    printf '%s\t%s\tuse auto\n' "$_lgm" "$(tl 'follow the system')"
+    printf -- '-\t%s\tshow\n' "$(tl 'dates, numbers and sizes follow the language')"
 }
 lang_setting() {   # lang_setting use CODE -- keep the language in the config; windows opened after it speak it
     case $1 in use) ;; *) echo "language takes use"; return 1 ;; esac
