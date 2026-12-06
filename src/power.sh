@@ -472,7 +472,7 @@ win_open() {   # -> APP<tab>TITLE<tab>ID per window
 }
 win_label() { win_open | awk -F '\t' -v tc="$TERM_CLIENT" -v tn="$TERM_NAME" '{ n = split($1, p, "."); a = tolower(p[n]); if (a == tc) a = tn; l = a; if ($2 != "" && tolower($2) != a) l = l ": " $2; print l "\t" $3 }'; }   # -> LABEL<tab>ID
 win_facts() {   # -> JSON: .windows, .here (this workspace), .spaces
-    wm_tree | jq -c --arg me "$PANEL_APP" --arg sep "$PANEL_SEP" --arg def "${WINDOWS:-split}" --arg aside "$(win_aside)" --arg tc "$TERM_CLIENT" --arg tn "$TERM_NAME" '
+    wm_tree | jq -c --arg me "$PANEL_APP" --arg sep "$PANEL_SEP" --arg def "${WINDOWS:-split}" --arg aside "$(win_aside)" --arg tc "$TERM_CLIENT" --arg tn "$TERM_NAME" --arg cur "$(tl current)" '
         def kids: (.nodes // []) + (.floating_nodes // []);
         def leaves: if (kids | length) == 0 then . else kids[] | leaves end;
         def app: (.app_id // .window_properties.class // "") | split(".") | last | ascii_downcase | if . == $tc then $tn else . end;
@@ -488,7 +488,7 @@ win_facts() {   # -> JSON: .windows, .here (this workspace), .spaces
         | def place: if (.num // 0) < 0 then .name else (.num | tostring) end;   # a name and no number: sway says -1
         def heading: named as $m | "workspace " + place + (if (.num // 0) < 0 then "" else (if $m.mark != "" then " " + $m.mark else "" end)
             + (if $m.label != "" then " \($sep) " + $m.label else "" end) end)
-            + (if .id == $here.id then " \($sep) current" else "" end)
+            + (if .id == $here.id then " \($sep) " + $cur else "" end)
             + (if $many > 1 then " \($sep) " + .screen else "" end) | gsub("[|]"; "/");
         def windows: [leaves | select(.pid? != null and (.app_id // .window_properties.class // "") != "" and .app_id != $me)];
         ($all | sort_by([(.num // 0) < 0, .num])) as $sorted

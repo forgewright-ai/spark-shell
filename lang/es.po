@@ -3549,7 +3549,7 @@ msgid "hidden folder"
 msgstr "carpeta oculta"
 
 msgid "files in home"
-msgstr "archivos en la carpeta personal"
+msgstr "archivos en inicio"
 
 msgid "files directly in ~"
 msgstr "archivos directamente en ~"
@@ -9490,6 +9490,9 @@ msgstr "hora y notificaciones"
 
 msgid "workspace %s"
 msgstr "espacio de trabajo %s"
+
+msgid "current"
+msgstr "actual"
 
 msgid "workspace|this one"
 msgstr "actual"

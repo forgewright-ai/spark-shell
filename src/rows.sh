@@ -694,6 +694,7 @@ provide_rows_place() { case $1 in theme) appearance_sections ;; window) provide_
 provide_rows_window() {   # stdin: the window section's rows -> the same with the workspace facts in; no sway: no rows
     screens_json | jq -c 'if type == "array" then . else [] end' > "$TMP/win.screens" 2>/dev/null || echo '[]' > "$TMP/win.screens"   # the screens' models, for the headings
     jq -c --slurpfile T "$(lang_json)" --slurpfile facts "$TMP/win.facts" --slurpfile screens "$TMP/win.screens" --arg sep "$PANEL_SEP" --arg w_none "$(tl 'no windows')" --arg w_one "$(tl '1 window')" --arg w_many "$(tl '%s windows')" --arg w_nodesk "$(tl 'no desktop')" '
+        def tr: ($T[0][.] // .);
         def step($n; $a; $w): {name: $n, arguments: $a, said: $w};
         def outs: $screens[0] // [] | map(select(type == "object" and (.name | type) == "string"));
         '"$SCREEN_CALLED_JQ"'
@@ -707,18 +708,18 @@ provide_rows_window() {   # stdin: the window section's rows -> the same with th
             | ([.rows[] | select(.tool.name == "window_capture" and .tool.arguments.what == "window") | .key // empty][0] // null) as $capkey
             | ([.rows[] | select(.tool.name == "window_focus") | . as $r | $r.tool.arguments.name as $id | $by[$id] as $w | select($w != null)
                 | $r + {group: ($w.group | screened), ws: $w.ws, front: $w.front,
-                    wide: ([($r.columns[0] // ""), $w.placed]),
-                    line: (([$r.text] + $r.columns + ["workspace \($w.place)", $w.placed]) | map(select(. != "")) | join(" \($sep) ")),
+                    wide: ([($r.columns[0] // ""), ($w.placed | tr)]),
+                    line: (([$r.text] + $r.columns + [("workspace %s" | tr | sub("%s"; $w.place)), ($w.placed | tr)]) | map(select(. != "")) | join(" \($sep) ")),
                     tool: ($r.tool + {said: "put in front"}),
                     more: [step("window_move"; {name: $id}; "move to workspace") + {value: $w.place, children: ("spark-shell://window/rows/move/" + $id)},
                            step("window_place"; {name: $id}; "placement") + {value: $w.placed, children: ("spark-shell://window/rows/place/" + $id)},
                            step("window_capture"; {what: "window", name: $id}; "capture this window") + (if $capkey == null then {} else {key: $capkey} end),
                            step("window_close"; {name: $id}; "close")]}]
-               + (if ($f.here.empty // false) then [{id: "window:none", sign: "blank", text: "no windows here", tool: null, more: [], columns: [], children: null, group: ($f.here.group | screened), muted: true, ws: $f.here.ws}] else [] end)
+               + (if ($f.here.empty // false) then [{id: "window:none", sign: "blank", text: ("no windows here" | tr), tool: null, more: [], columns: [], children: null, group: ($f.here.group | screened), muted: true, ws: $f.here.ws}] else [] end)
                | sort_by([.ws < 0, .ws]) | map(del(.ws))) as $wins
             | ([.rows[] | select(.tool.name == "window_capture" and .tool.arguments.what != "window")]) as $caps
             | ($f.here.arrange // "split") as $a
-            | .rows = $wins + $caps + [{id: "window:arrange", sign: "opens", text: "arrange windows", tool: null, more: [], choice: true,
+            | .rows = $wins + $caps + [{id: "window:arrange", sign: "opens", text: ("arrange windows" | tr), tool: null, more: [], choice: true,
                 columns: [if $a == "split" then "side by side" else $a end], children: "spark-shell://window/rows/arrange", group: null}]
           end'
 }
@@ -767,7 +768,8 @@ layout_meta() {   # -> {NAME: {apps, why}}, a layout saved or kept for the histo
 }
 provide_rows_layout() {   # stdin: the layout section's rows -> the same with each layout's apps and why
     _prl=''; [ ! -f "$LAYOUT_LAST" ] || _prl=$(layout_words "$LAYOUT_LAST")
-    jq -c --slurpfile facts "$TMP/win.facts" --argjson meta "$(layout_meta)" --arg sep "$PANEL_SEP" --arg last "$_prl" '
+    jq -c --slurpfile T "$(lang_json)" --slurpfile facts "$TMP/win.facts" --argjson meta "$(layout_meta)" --arg sep "$PANEL_SEP" --arg last "$_prl" '
+        def tr: ($T[0][.] // .);
         ($facts[0] // null) as $f | ($f.here != null) as $desk
         | .rows |= ([.[] | (.tool.name // "") as $t
             | if $t == "layout_open" then
@@ -780,8 +782,8 @@ provide_rows_layout() {   # stdin: the layout section's rows -> the same with ea
               elif $t == "layout_add" then .text = .tool.arguments.name | .group = "also open" | .columns = (if $last == "" then [] else ["suggested for " + $last] end)
               elif $t == "layout_save" and ($f.here.empty != false) then .tool = null | .muted = true
               elif .id == "layout:row:none-saved" then
-                (.group = "layouts" | .muted = true | .when_model = true | (if $desk then . else .text = "none saved: ask at the prompt" end)),
-                (.id = "layout:row:none" | .text = (if $desk then "none saved: save this workspace to keep one" else "none saved" end) | .group = "layouts" | .muted = true | .when_model = false)
+                (.group = "layouts" | .muted = true | .when_model = true | (if $desk then . else .text = ("none saved: ask at the prompt" | tr) end)),
+                (.id = "layout:row:none" | .text = (if $desk then "none saved: save this workspace to keep one" else "none saved" end | tr) | .group = "layouts" | .muted = true | .when_model = false)
               else . end]
           | map(select(.group == "also open")) + map(select(.group != "also open")))'
 }

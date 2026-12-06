@@ -395,7 +395,7 @@ system_space_page() {   # -> the space page: the disk, cleanup, home's folders, 
                | .line = ([$d.name, $d.size, (if $d.hidden then ("hidden folder" | tr) else ("folder" | tr) end)] | join(" " + $sep + " "))
                | .page = ("spark-shell://system/page/" + ($id | b64))
                | (if $d.hidden then . else .children = $d.uri end)),
-           (if $loose == "" then empty else (row("system:folder:~"; "files in home") | .group = "home" | .columns = [$loose] | .children = $home
+           (if $loose == "" then empty else (row("system:folder:~"; ("files in home" | tr)) | .group = "home" | .columns = [$loose] | .children = $home
                | .line = (("files in home" | tr) + " " + $sep + " " + $loose + " " + $sep + " " + ("files directly in ~" | tr))) end),
            (if $rest == "" then empty else ($rest | split("\t")) as $r | (row("system:space:more"; (if $r[0] == "1" then $more1 else ($moren | sub("%s"; $r[0])) end)) | .group = "home" | .columns = [$restsize]) end),
            (if $part == "part" then (row("system:space:part"; "some folders took too long to measure") | .group = "home" | .muted = true) else empty end),
