@@ -430,6 +430,9 @@ const LAUNCH_WAIT: Duration = Duration::from_secs(30);
 pub const DOUBLE_CLICK: Duration = Duration::from_millis(400);
 
 pub const HOME_STATES: [&str; 6] = ["window", "layout", "notes", "reminders", "wifi", "theme"];
+/// The other sections whose state the home's lines say (dest_state): files, power, the screens beside the look, the
+/// last check. Read again at once when the person chooses another language, so the home's first screen says it.
+pub const HOME_LINES: [&str; 4] = ["files", "power", "display", "system"];
 
 /// What Enter does to a row, in a word, from its tool's name: the hint says it (Use dracula, Connect a
 /// network). A row that opens more is Open.
@@ -9103,6 +9106,11 @@ impl App {
     /// every place reads its rows again, in the language its provider now speaks, and the page is drawn again.
     pub fn wear_language(&mut self) {
         self.read_places_again();
+        for p in self.providers.iter_mut() {
+            if p.ready && p.dead.is_none() && HOME_LINES.contains(&p.label.as_str()) {
+                p.dirty = true;
+            }
+        }
     }
 
     /// A place in view reads again now; any other when it is next opened, once it is watched: what its provider
