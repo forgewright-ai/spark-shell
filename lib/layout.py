@@ -10,6 +10,8 @@ import sys
 import time
 
 import compositor
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # a loader that runs this file by path has no lib on its path
+from spark_lang import tr  # noqa: E402
 
 
 class Refused(Exception):
@@ -98,7 +100,7 @@ def fit(columns, rows):
         size = os.get_terminal_size(0)
         if size.columns >= columns and size.lines >= rows:
             return
-    raise Refused(f"this screen cannot provide {columns} columns and {rows} rows (got {size.columns}x{size.lines})")
+    raise Refused(tr("this screen cannot provide %s columns and %s rows (got %s)") % (columns, rows, f"{size.columns}x{size.lines}"))
 
 
 def main():

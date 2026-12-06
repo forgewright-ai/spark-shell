@@ -11,6 +11,8 @@ import os
 import re
 import sys
 import time
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # a loader that runs this file by path has no lib on its path
+from spark_lang import tr  # noqa: E402
 
 NM = "org.freedesktop.NetworkManager"
 WPA = "fi.w1.wpa_supplicant1"
@@ -37,7 +39,7 @@ class Denied(Refused):
 
 def restored(back):
     """How a failure's words end. BACK: a connection was in use before, and is again; with none before, nothing is said."""
-    return "; the previous connection was restored" if back else ""
+    return tr("; the previous connection was restored") if back else ""
 
 
 def ended(native, activation):
@@ -81,7 +83,7 @@ class Profiles:
             raise Refused("Python's D-Bus module is not installed") from exc
         except Exception as exc:
             name = {"nmcli": "NetworkManager", "wpa_cli": "wpa_supplicant", "iwctl": "iwd"}[manager]
-            raise Refused(name + " did not answer") from exc
+            raise Refused(tr("%s did not answer") % name) from exc
 
     def close(self):
         if self.manager == "wpa_cli":

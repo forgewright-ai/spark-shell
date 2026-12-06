@@ -1,9 +1,9 @@
 # shellcheck extended-analysis=false
 # --- the files provider: the rows, the trash, opening, the calls
-# reads: NOTES_DIR FILES_SHOW_LINES FILES_SHOW_MAX FILES_THUMB_DIR OS PANEL_SEP REPO SCRUB_AWK SCRUB_JQ TAB TMP US
+# reads: LANG_POINT NOTES_DIR FILES_SHOW_LINES FILES_SHOW_MAX FILES_THUMB_DIR OS PANEL_SEP REPO SCRUB_AWK SCRUB_JQ TAB TMP US
 files_home_state() {   # -> "11 items in ~": what your home holds at its top, one read of the folder, for home's line
     _fhn=0; for _fhe in "$(files_home_root)"/*; do { [ -e "$_fhe" ] || [ -L "$_fhe" ]; } || continue; _fhn=$((_fhn + 1)); done
-    case $_fhn in 0) echo 'nothing in ~ yet' ;; 1) echo '1 item in ~' ;; *) echo "$_fhn items in ~" ;; esac
+    case $_fhn in 0) tl 'nothing in ~ yet' ;; 1) tl '1 item in ~' ;; *) tl '%s items in ~' "$_fhn" ;; esac; echo
 }
 provide_files_rows() {   # provide_files_rows [URI] -> the rows the uri names: the roots', a folder's, the trash's, a search's; false when it names no folder files_ok allows
     _fu=${1:-spark-shell://files/rows}; _fhere=''; _fst=''; FILES_N=0; FILES_B=0; FILES_D=0
@@ -92,21 +92,21 @@ files_trash_in() {   # files_trash_in files|info -- the shell stands in that fol
 }
 files_trash() {   # files_trash PATH -> one line: PATH in the trash, by gio where it is, else by the spec by hand
     _ftn=''; rm -f "$TMP/trash.item"
-    _ftd=$(files_trash_dir "$1") || { echo "no trash can be made for ${1##*/}"; return 1; }
+    _ftd=$(files_trash_dir "$1") || { echo "$(tl 'no trash can be made for %s' "${1##*/}")"; return 1; }
     if [ -z "${SPARK_SHELL_NO_GIO:-}" ] && command -v gio >/dev/null 2>&1; then
-        gio trash -- "$1" >/dev/null 2>&1 || { echo "could not trash ${1##*/}"; return 1; }
+        gio trash -- "$1" >/dev/null 2>&1 || { echo "$(tl 'could not trash %s' "${1##*/}")"; return 1; }
     else
         _ftn=${1##*/}; _ftk=2
         while [ -e "$_ftd/files/$_ftn" ] || [ -L "$_ftd/files/$_ftn" ] || [ -e "$_ftd/info/$_ftn.trashinfo" ]; do _ftn="${1##*/}.$_ftk"; _ftk=$((_ftk + 1)); done
         _ftp=$1; [ "$_ftd" = "${XDG_DATA_HOME:-$HOME/.local/share}/Trash" ] || _ftp=${1#"${_ftd%/.Trash-*}"/}   # on a drive the spec keeps the path from the drive's top
         ( files_trash_in info && printf '[Trash Info]\nPath=%s\nDeletionDate=%s\n' "$(files_urlenc "$_ftp")" "$(date +%Y-%m-%dT%H:%M:%S)" > "./$_ftn.trashinfo" ) && ( files_trash_in files && mv -- "$1" "./$_ftn" ) \
-            || { ( files_trash_in info && rm -f -- "./$_ftn.trashinfo" ) 2>/dev/null || :; echo "could not trash ${1##*/}"; return 1; }
+            || { ( files_trash_in info && rm -f -- "./$_ftn.trashinfo" ) 2>/dev/null || :; echo "$(tl 'could not trash %s' "${1##*/}")"; return 1; }
     fi
-    [ ! -e "$1" ] && [ ! -L "$1" ] || { echo "could not confirm the trash operation"; return 1; }
+    [ ! -e "$1" ] && [ ! -L "$1" ] || { echo "$(tl 'could not confirm the trash operation')"; return 1; }
     _ftn=$(files_trashed "$1" "${_ftn:-}")
-    [ -n "$_ftn" ] || { echo 'the file was moved, but its trash entry could not be confirmed'; return 1; }
+    [ -n "$_ftn" ] || { echo "$(tl 'the file was moved, but its trash entry could not be confirmed')"; return 1; }
     printf '%s\n' "$_ftn" > "$TMP/trash.item" || return 1
-    echo "${1##*/} is in the trash"
+    echo "$(tl '%s is in the trash' "${1##*/}")"
 }
 files_trash_holds() {   # files_trash_holds RECORD PATH -> true when RECORD (NAME.trashinfo) is the trash's own, with its file, and says PATH
     _frp=$(files_urldec "$(sed -n 's/^Path=//p' "$_ftd/info/$1" 2>/dev/null | head -1)")
@@ -126,27 +126,27 @@ files_trashed() {   # files_trashed PATH [ITEM] -> the name under files/ the tra
     done
 }
 files_restore() {   # files_restore PATH [ITEM] -> one line: ITEM, else the newest file the trash holds from PATH, put back where it was
-    _ftd=$(files_trash_dir "$1") || { echo "no trash holds ${1##*/}"; return 1; }
-    [ ! -e "$1" ] && [ ! -L "$1" ] || { echo "${1##*/} already exists"; return 1; }
-    _frn=$(files_trashed "$1" "${2:-}"); [ -n "$_frn" ] || { echo "the trash holds nothing from ${1##*/}"; return 1; }
-    ( files_trash_in files && mv -- "./$_frn" "$1" ) || { echo "could not bring ${1##*/} back"; return 1; }
+    _ftd=$(files_trash_dir "$1") || { echo "$(tl 'no trash holds %s' "${1##*/}")"; return 1; }
+    [ ! -e "$1" ] && [ ! -L "$1" ] || { echo "$(tl '%s already exists' "${1##*/}")"; return 1; }
+    _frn=$(files_trashed "$1" "${2:-}"); [ -n "$_frn" ] || { echo "$(tl 'the trash holds nothing from %s' "${1##*/}")"; return 1; }
+    ( files_trash_in files && mv -- "./$_frn" "$1" ) || { echo "$(tl 'could not bring %s back' "${1##*/}")"; return 1; }
     ( files_trash_in info && rm -f -- "./$_frn.trashinfo" ) || :
-    echo "${1##*/} is back"
+    echo "$(tl '%s is back' "${1##*/}")"
 }
 files_purge() {   # files_purge PATH [ITEM] -> one line: ITEM, else the newest file the trash holds from PATH, deleted for good, its record with it
-    _ftd=$(files_trash_dir "$1") || { echo "no trash holds ${1##*/}"; return 1; }
-    _frn=$(files_trashed "$1" "${2:-}"); [ -n "$_frn" ] || { echo "the trash holds nothing from ${1##*/}"; return 1; }
-    ( files_trash_in files && rm -rf -- "./$_frn" ) && ( files_trash_in info && rm -f -- "./$_frn.trashinfo" ) || { echo "could not delete ${1##*/}"; return 1; }
-    echo "${1##*/} is deleted for good"
+    _ftd=$(files_trash_dir "$1") || { echo "$(tl 'no trash holds %s' "${1##*/}")"; return 1; }
+    _frn=$(files_trashed "$1" "${2:-}"); [ -n "$_frn" ] || { echo "$(tl 'the trash holds nothing from %s' "${1##*/}")"; return 1; }
+    ( files_trash_in files && rm -rf -- "./$_frn" ) && ( files_trash_in info && rm -f -- "./$_frn.trashinfo" ) || { echo "$(tl 'could not delete %s' "${1##*/}")"; return 1; }
+    echo "$(tl '%s is deleted for good' "${1##*/}")"
 }
 files_empty() {   # -> one line: your home's trash emptied; a drive's own stays
     _ftd=${XDG_DATA_HOME:-$HOME/.local/share}/Trash
     _fen=$(find "$_ftd/files" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l | tr -d ' ')
-    [ "${_fen:-0}" -gt 0 ] || { echo "the trash is empty already"; return 0; }
-    ( files_trash_safe "$_ftd" && files_trash_in files && find . -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + ) 2>/dev/null || { echo "could not empty the trash"; return 1; }
-    [ ! -e "$_ftd/info" ] && [ ! -L "$_ftd/info" ] || ( files_trash_in info && find . -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + ) 2>/dev/null || { echo "could not empty the trash"; return 1; }
+    [ "${_fen:-0}" -gt 0 ] || { echo "$(tl 'the trash is empty already')"; return 0; }
+    ( files_trash_safe "$_ftd" && files_trash_in files && find . -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + ) 2>/dev/null || { echo "$(tl 'could not empty the trash')"; return 1; }
+    [ ! -e "$_ftd/info" ] && [ ! -L "$_ftd/info" ] || ( files_trash_in info && find . -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + ) 2>/dev/null || { echo "$(tl 'could not empty the trash')"; return 1; }
     rm -f -- "$_ftd/directorysizes"
-    echo "the trash is empty: $(files_num "$_fen") deleted for good"
+    echo "$(tl 'the trash is empty: %s deleted for good' "$(files_num "$_fen")")"
 }
 files_trash_count() {   # -> the things in your home's trash, in words: 2 files, empty
     _ftc=$(find "${XDG_DATA_HOME:-$HOME/.local/share}/Trash/files" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l | tr -d ' ')
@@ -158,16 +158,18 @@ files_trash_rows() {   # -> the rows of your home's trash, the newest first, the
     # each record: when, its name under files/, the path it had
     xargs -0 awk -F= '/^Path=/ && !p[FILENAME] { p[FILENAME] = substr($0, 6) } /^DeletionDate=/ && !d[FILENAME] { d[FILENAME] = substr($0, 14) }
         END { for (f in p) { n = f; sub(/.*\//, "", n); sub(/\.trashinfo$/, "", n); print d[f] "\t" n "\t" p[f] } }' < "$TMP/trash.infos" 2>/dev/null | sort -t "$TAB" -k1,1r -k2,2 > "$TMP/trash.list"
+    lang_names   # the month names the rows say
     cut -f2 "$TMP/trash.list" | while IFS= read -r _ftn; do printf '%s/files/%s\0' "$_ftd" "$_ftn"; done | files_stats > "$TMP/trash.stats"
-    LC_ALL=C awk -F '\t' -v us="$US" -v sep="$PANEL_SEP" -v home="$(files_home_root)" -v stats="$TMP/trash.stats" -v sum="$TMP/files.sum" \
-        -v today="$(date +%Y%m%d)" -v yday="$(date -d "@$(( $(date +%s) - 86400 ))" +%Y%m%d 2>/dev/null || date -r "$(( $(date +%s) - 86400 ))" +%Y%m%d)" -v year="$(date +%Y)" '
+    LC_ALL=C awk -F '\t' -v dp="${LANG_POINT:-.}" -v us="$US" -v sep="$PANEL_SEP" -v home="$(files_home_root)" -v stats="$TMP/trash.stats" -v sum="$TMP/files.sum" \
+        -v M="$LANG_MON" -v today="$(date +%Y%m%d)" -v yday="$(date -d "@$(( $(date +%s) - 86400 ))" +%Y%m%d 2>/dev/null || date -r "$(( $(date +%s) - 86400 ))" +%Y%m%d)" -v year="$(date +%Y)" '
         function hex(c) { return index("0123456789abcdef", tolower(c)) - 1 }
         function dec(s,   r, i) { r = ""; for (i = 1; i <= length(s); i++) if (substr(s, i, 1) == "%" && i + 2 <= length(s)) { r = r sprintf("%c", hex(substr(s, i + 1, 1)) * 16 + hex(substr(s, i + 2, 1))); i += 2 } else r = r substr(s, i, 1); return r }
         '"$SCRUB_AWK"'
-        function size(n) { if (n < 1024) return sprintf("%d B", n); if (n < 1048576) return sprintf("%d KB", n / 1024); if (n < 1073741824) return sprintf("%.1f MB", n / 1048576); return sprintf("%.1f GB", n / 1073741824) }
+        function size(n) { if (n < 1024) return sprintf("%d B", n); if (n < 1048576) return sprintf("%d KB", n / 1024); if (n < 1073741824) return pt(sprintf("%.1f MB", n / 1048576)); return pt(sprintf("%.1f GB", n / 1073741824)) }
+        function pt(s) { sub(/\./, dp, s); return s }   # the decimal mark of the language
         function when(d) { if (d == today) return "today"; if (d == yday) return "yesterday"; if (substr(d, 1, 4) == year) return substr(d, 7, 2) " " mon[substr(d, 5, 2) + 0]; return substr(d, 1, 4) }
         BEGIN {
-            split("Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec", mon, " ")
+            split(M, mon, " ")
             while ((getline l < stats) > 0) { split(l, sf, us); q = substr(l, length(sf[1] sf[2] sf[3] sf[4] sf[5]) + 6); k = q; sub(/.*\//, "", k); t[k] = tolower(sf[1]); z[k] = sf[2] }
         }
         {
@@ -180,8 +182,8 @@ files_trash_rows() {   # -> the rows of your home's trash, the newest first, the
         }
         END { printf "%d 0 %.0f\n", n, b > sum }' "$TMP/trash.list"
     read -r _ftn _ftx _ftb < "$TMP/files.sum"
-    _ftw=empty; [ "$_ftn" -eq 0 ] || { _ftw="item"; [ "$_ftn" = 1 ] || _ftw="items"; _ftw="$(files_num "$_ftn") $_ftw $PANEL_SEP $(files_size "$_ftb")"; }
-    printf 'files:here\037opens\037the trash %s %s\037\037\037\037\037\037\037trash-here\037\n' "$PANEL_SEP" "$_ftw"
+    _ftw=$(tl "nothing in it"); [ "$_ftn" -eq 0 ] || _ftw="$(tln "$_ftn" '%s item' '%s items' | sed "s/^$_ftn/$(files_num "$_ftn")/") $PANEL_SEP $(files_size "$_ftb")"
+    printf 'files:here\037opens\037%s %s %s\037\037\037\037\037\037\037trash-here\037\n' "$(tl 'the trash')" "$PANEL_SEP" "$_ftw"
 }
 files_unreplace() { [ -z "${_fend:-}" ] || files_restore "$_fone" >/dev/null 2>&1 || :; }   # a replace whose move or copy failed: the one there comes back from the trash
 files_call_sort() {   # files_call_sort ID TOOL ARGUMENTS -- the folder's order kept, said as the location line says it; the list read again in it

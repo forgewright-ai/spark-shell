@@ -19,6 +19,9 @@ import tempfile
 import time
 from urllib.parse import quote, unquote, urlsplit
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # a loader that runs this file by path (python3 -I) has no lib on its path
+from spark_lang import tr  # noqa: E402
+
 SCHEMES = ("smb", "nfs")
 CONNECT_SECONDS = 30
 UNMOUNT_SECONDS = 20
@@ -66,7 +69,7 @@ def parse(text, user=""):
     if scheme not in SCHEMES:
         raise Refused("network drives take smb:// and nfs:// addresses")
     if u.query or u.fragment or u.password is not None:
-        raise Refused("a password never goes in the address" if u.password is not None else "that address is not one a share has")
+        raise Refused(tr("a password never goes in the address") if u.password is not None else tr("that address is not one a share has"))
     host = (u.hostname or "").lower()
     try:
         ip = ipaddress.ip_address(host)

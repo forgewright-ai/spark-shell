@@ -243,21 +243,23 @@ impl State {
         match page {
             Page::List => {
                 if self.preference_error.is_some() {
-                    l.note("the preferences could not be read: a change is refused, the file left as it is");
+                    l.note(&spark_theme::lang::tr(
+                        "the preferences could not be read: a change is refused, the file left as it is",
+                    ));
                     l.blank();
                 }
                 let apps = self.visible(query);
                 if apps.is_empty() && self.pending.is_none() {
-                    l.note(if self.failed {
-                        "the apps could not be read: refresh apps, at the end of the list, reads them again"
+                    l.note(&if self.failed {
+                        spark_theme::lang::tr("the apps could not be read: refresh apps, at the end of the list, reads them again")
                     } else if !self.loaded {
-                        "the apps have not been read yet"
+                        spark_theme::lang::tr("the apps have not been read yet")
                     } else if self.entries.is_empty() {
-                        "no app is installed"
+                        spark_theme::lang::tr("no app is installed")
                     } else if !query.trim().is_empty() {
-                        "no app matches these words"
+                        spark_theme::lang::tr("no app matches these words")
                     } else {
-                        "no app in this category"
+                        spark_theme::lang::tr("no app in this category")
                     });
                 }
                 self.grouped(&mut l, apps, air);
@@ -267,62 +269,66 @@ impl State {
                 // with nothing hidden the row is a fact, muted, and opens nothing
                 let hidden = self.hidden().len();
                 if hidden == 0 {
-                    l.row("", "hidden apps", "none", None);
+                    l.row("", &spark_theme::lang::tr("hidden apps"), "none", None);
                 } else {
-                    l.choice("hidden apps", &hidden.to_string(), Action::Hidden);
+                    l.choice(&spark_theme::lang::tr("hidden apps"), &hidden.to_string(), Action::Hidden);
                 }
-                l.choice("edit categories", "", Action::Categories);
-                l.row("", "refresh apps", "", Some(Action::Refresh));
+                l.choice(&spark_theme::lang::tr("edit categories"), "", Action::Categories);
+                l.row("", &spark_theme::lang::tr("refresh apps"), "", Some(Action::Refresh));
             }
             Page::Hidden => {
                 // the hidden apps in the list's own shape, under their categories, searched by the words typed
                 // (the dialog design notes, v0.124.4): hidden is a state of the same apps, not another kind of list
                 let hidden = self.hidden_matching(query);
                 if hidden.is_empty() {
-                    l.note(if query.trim().is_empty() {
-                        "no app is hidden"
+                    l.note(&if query.trim().is_empty() {
+                        spark_theme::lang::tr("no app is hidden")
                     } else {
-                        "no hidden app matches these words"
+                        spark_theme::lang::tr("no hidden app matches these words")
                     });
                 }
                 self.grouped(&mut l, hidden, air);
             }
             Page::Details(id) => {
                 let Some(app) = self.entry(id) else {
-                    l.note("this application is no longer installed");
+                    l.note(&spark_theme::lang::tr("this application is no longer installed"));
                     return l.rows;
                 };
                 // the name as a label: lowercase, as every name in a list is; the entry's own text is in the technical
                 // details (the dialog design notes)
                 l.title(&app.name.to_lowercase());
                 l.note(&if app.description.is_empty() {
-                    "no description in its desktop entry".to_string()
+                    spark_theme::lang::tr("no description in its desktop entry").to_string()
                 } else {
                     app.description.trim_end_matches('.').to_lowercase()
                 });
                 l.blank();
                 if let Some(details) = self.details.get(id) {
-                    for (label, key) in [("version", "version"), ("installed via", "installed"), ("source", "source")] {
+                    for (label, key) in [
+                        ("version", "version"),
+                        (&spark_theme::lang::tr("installed via"), "installed"),
+                        ("source", "source"),
+                    ] {
                         l.fact(label, details[key].as_str().unwrap_or("unavailable"));
                     }
                     l.blank();
                 } else if self.pending.is_none() {
-                    l.row("", "read the details again", "", Some(Action::RetryDetails(id.clone())));
+                    l.row("", &spark_theme::lang::tr("read the details again"), "", Some(Action::RetryDetails(id.clone())));
                     l.blank();
                 }
                 l.row("", "open", "", Some(Action::Launch(id.clone())));
-                l.choice("technical details", "", Action::Technical(id.clone()));
+                l.choice(&spark_theme::lang::tr("technical details"), "", Action::Technical(id.clone()));
                 l.blank();
                 l.heading("preferences");
                 let pref = self.preference(id);
-                l.switch("hide this app", pref.hidden, Action::Visibility(id.clone()));
+                l.switch(&spark_theme::lang::tr("hide this app"), pref.hidden, Action::Visibility(id.clone()));
                 let category = pref.category.clone().unwrap_or_else(|| self.category_of(app));
                 l.choice("category", &category.to_lowercase(), Action::ChooseCategory(id.clone()));
-                l.choice("launch", launch_name(pref.mode()), Action::ChooseLaunch(id.clone()));
+                l.choice("launch", &launch_name(pref.mode()), Action::ChooseLaunch(id.clone()));
             }
             Page::Technical(id) => {
                 let Some(app) = self.entry(id) else {
-                    l.note("this application is no longer installed");
+                    l.note(&spark_theme::lang::tr("this application is no longer installed"));
                     return l.rows;
                 };
                 l.title(&app.name.to_lowercase());
@@ -335,10 +341,10 @@ impl State {
                             }
                         }
                     }
-                    None => l.note("the technical details are unavailable"),
+                    None => l.note(&spark_theme::lang::tr("the technical details are unavailable")),
                 }
                 l.blank();
-                l.row("", "copy launcher path", "", Some(Action::Copy(app.launcher.clone())));
+                l.row("", &spark_theme::lang::tr("copy launcher path"), "", Some(Action::Copy(app.launcher.clone())));
             }
             Page::CategoryPicker(id) => {
                 l.heading("category");
@@ -365,12 +371,12 @@ impl State {
                         .entry(id)
                         .is_some_and(|a| mode == "default" || (mode == "focus" && a.focus) || (mode == "new" && a.new_window));
                     if supported {
-                        l.pick(pref.mode() == mode, launch_name(mode), Action::SetLaunch(id.clone(), mode.into()));
+                        l.pick(pref.mode() == mode, &launch_name(mode), Action::SetLaunch(id.clone(), mode.into()));
                     } else {
-                        l.note(if mode == "focus" {
-                            "focus existing needs sway and a window identity this app does not declare"
+                        l.note(&if mode == "focus" {
+                            spark_theme::lang::tr("focus existing needs sway and a window identity this app does not declare")
                         } else {
-                            "new window: this app declares no such action"
+                            spark_theme::lang::tr("new window: this app declares no such action")
                         });
                     }
                 }
@@ -381,26 +387,26 @@ impl State {
                     l.choice(c, "", Action::Category(c.clone()));
                 }
                 l.blank();
-                l.row("", "new category", "", Some(Action::AddCategory));
+                l.row("", &spark_theme::lang::tr("new category"), "", Some(Action::AddCategory));
                 l.choice("mappings", "", Action::Mappings);
             }
             Page::Category(c) => {
                 l.title(&c.to_lowercase());
                 l.blank();
                 if c != OTHER {
-                    l.row("", "rename", "", Some(Action::Rename(c.clone())));
-                    l.row("", "delete", "", Some(Action::Delete(c.clone())));
+                    l.row("", &spark_theme::lang::tr("rename"), "", Some(Action::Rename(c.clone())));
+                    l.row("", &spark_theme::lang::tr("delete"), "", Some(Action::Delete(c.clone())));
                 } else {
-                    l.note("other is where an app goes when no mapping and no choice places it");
+                    l.note(&spark_theme::lang::tr("other is where an app goes when no mapping and no choice places it"));
                 }
                 // its place among the categories (#233): the list of apps shows them in this order; the first can go
                 // no higher and the last no lower, so that row stands muted
                 let at = self.prefs.categories.iter().position(|x| x == c);
-                l.row("", "move up", "", Some(Action::MoveCategory(c.clone(), true)));
+                l.row("", &spark_theme::lang::tr("move up"), "", Some(Action::MoveCategory(c.clone(), true)));
                 if at == Some(0) {
                     l.rows.last_mut().unwrap().disabled = true;
                 }
-                l.row("", "move down", "", Some(Action::MoveCategory(c.clone(), false)));
+                l.row("", &spark_theme::lang::tr("move down"), "", Some(Action::MoveCategory(c.clone(), false)));
                 if at.is_none_or(|k| k + 1 >= self.prefs.categories.len()) {
                     l.rows.last_mut().unwrap().disabled = true;
                 }
@@ -420,7 +426,7 @@ impl State {
                     }
                 }
                 l.blank();
-                l.row("", "add mapping", "", Some(Action::AddMapping));
+                l.row("", &spark_theme::lang::tr("add mapping"), "", Some(Action::AddMapping));
             }
             Page::Mapping(source) => {
                 l.heading(&format!("{} maps to", source));
@@ -432,16 +438,16 @@ impl State {
                     l.pick(current == Some(c), c, Action::Map(source.clone(), Some(c.clone())));
                 }
                 l.blank();
-                l.row("", "remove mapping", "", Some(Action::Map(source.clone(), None)));
+                l.row("", &spark_theme::lang::tr("remove mapping"), "", Some(Action::Map(source.clone(), None)));
                 if current.is_none() {
                     l.rows.last_mut().unwrap().disabled = true;
                 }
             }
             Page::Form(form) => {
-                l.title(match form {
-                    Form::AddCategory => "new category",
-                    Form::RenameCategory(_) => "rename category",
-                    Form::AddMapping => "add mapping",
+                l.title(&match form {
+                    Form::AddCategory => spark_theme::lang::tr("new category"),
+                    Form::RenameCategory(_) => spark_theme::lang::tr("rename category"),
+                    Form::AddMapping => spark_theme::lang::tr("add mapping"),
                 });
                 l.blank();
                 if *form == Form::AddMapping {
@@ -449,7 +455,7 @@ impl State {
                     // recalled (the dialog design notes, v0.124.4); a word the catalog does not have is typed
                     let sources = self.unmapped_sources();
                     if !sources.is_empty() {
-                        l.heading("seen in installed apps");
+                        l.heading(&spark_theme::lang::tr("seen in installed apps"));
                         for s in &sources {
                             l.choice(s, "", Action::Mapping(s.clone()));
                             if let Some(row) = l.rows.last_mut() {
@@ -461,7 +467,7 @@ impl State {
                 }
                 // the prompt's placeholder says what to type and the key bar says Enter saves: no note repeats them
                 if *form == Form::AddMapping {
-                    l.note("or type a desktop category in the prompt, such as Network, then Enter");
+                    l.note(&spark_theme::lang::tr("or type a desktop category in the prompt, such as Network, then Enter"));
                 }
                 if let Form::RenameCategory(from) = form {
                     l.blank();

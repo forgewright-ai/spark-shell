@@ -18,7 +18,7 @@ impl App {
         }
         let here = self.folder.as_ref().and_then(|(_, _, rows)| rows.here.clone());
         let (Some((p, _)), Some(path)) = (self.files_pane_view(), here) else {
-            return self.refuse("nothing to sort here");
+            return self.refuse(&spark_theme::lang::tr("nothing to sort here"));
         };
         let mut arguments = serde_json::Map::new();
         arguments.insert("path".into(), Value::String(path));
@@ -158,7 +158,7 @@ impl App {
             return true;
         };
         if !self.files.offers(&actions, &self.cfg.keys) {
-            self.refuse("no actions here");
+            self.refuse(&spark_theme::lang::tr("no actions here"));
             return true;
         }
         // the layout in pixels shows them beside the list where the window holds both, with what the file shows
@@ -405,16 +405,16 @@ impl App {
     /// Ctrl+Tab: the other pane, opening the second if there is none.
     pub(crate) fn files_pane_key(&mut self) {
         if self.files_pane_view().is_none() {
-            return self.refuse("no other pane here");
+            return self.refuse(&spark_theme::lang::tr("no other pane here"));
         }
         if self.files.page != Page::List {
-            return self.refuse("Esc goes back to the list first");
+            return self.refuse(&spark_theme::lang::tr("Esc goes back to the list first"));
         }
         if self.files.other.is_none() {
             return self.files_second_pane();
         }
         if self.col_w() < WIDTH {
-            return self.refuse("two panes need a window 60 cells wide");
+            return self.refuse(&spark_theme::lang::tr("two panes need a window 60 cells wide"));
         }
         self.files_pane();
     }
@@ -439,7 +439,7 @@ impl App {
         let stands = |id: &String| self.folder.as_ref().is_some_and(|(_, _, rows)| rows.rows.iter().any(|r| r.id == *id));
         let there = set.iter().all(stands) && row.as_ref().is_none_or(stands);
         if !there || !row.is_none_or(|id| self.files_light_id(&id)) {
-            self.refuse("this file is gone: read the list again");
+            self.refuse(&spark_theme::lang::tr("this file is gone: read the list again"));
             return false;
         }
         true
@@ -477,7 +477,7 @@ impl App {
             Action::View => {
                 self.files_to_list();
                 if !self.open_preview() {
-                    self.refuse("nothing to view here");
+                    self.refuse(&spark_theme::lang::tr("nothing to view here"));
                 }
             }
             Action::Ask(call, words) => {
@@ -539,7 +539,7 @@ impl App {
             return;
         }
         if self.picking.is_some() || self.attaching.is_some() {
-            return self.refuse("finish this first: Enter picks, Esc cancels");
+            return self.refuse(&spark_theme::lang::tr("finish this first: Enter picks, Esc cancels"));
         }
         match &self.files.page {
             Page::List => {}
@@ -547,17 +547,17 @@ impl App {
                 let id = a.row.as_ref().map(|r| r.id.clone()).unwrap_or_default();
                 return self.files_activate(Action::Check(id));
             }
-            _ => return self.refuse("nothing to select here: Esc goes back to the list"),
+            _ => return self.refuse(&spark_theme::lang::tr("nothing to select here: Esc goes back to the list")),
         }
         if !self.in_list {
-            return self.refuse("nothing is lit: an arrow or a click lights a row");
+            return self.refuse(&spark_theme::lang::tr("nothing is lit: an arrow or a click lights a row"));
         }
         let row = match self.picks().get(self.sel) {
             Some(Item::Folder(i)) => self.folder.as_ref().and_then(|(_, _, r)| r.rows.get(*i)).cloned(),
             _ => None,
         };
         let Some(row) = row.filter(checkable) else {
-            return self.refuse("only a file or a folder can be selected");
+            return self.refuse(&spark_theme::lang::tr("only a file or a folder can be selected"));
         };
         self.reply = None;
         self.files_toggle(&row.id);
@@ -675,7 +675,7 @@ impl App {
     fn files_second_pane(&mut self) {
         let Some((p, uri)) = self.files_pane_view() else { return };
         if self.col_w() < WIDTH {
-            return self.refuse("two panes need a window 60 cells wide");
+            return self.refuse(&spark_theme::lang::tr("two panes need a window 60 cells wide"));
         }
         let lit = self.lit_row().filter(|_| self.in_list).map(|(_, r)| r.id);
         let rows = self.folder.as_ref().map(|(_, _, r)| r.clone());
@@ -878,7 +878,7 @@ impl App {
         let Some(uri) = uri else { return };
         let Some(rows) = rows else {
             if !to_other {
-                self.refuse(&error.unwrap_or_else(|| "that folder could not be read".into()));
+                self.refuse(&error.unwrap_or_else(|| spark_theme::lang::tr("that folder could not be read")));
             }
             return;
         };
@@ -939,9 +939,9 @@ impl App {
         }
         // the header's words: the dialog's own for what it names, else the provider's
         let words = match step.call.name.as_str() {
-            "files_rename" => "rename".to_string(),
+            "files_rename" => spark_theme::lang::tr("rename").to_string(),
             "files_new_folder" => "new folder".to_string(),
-            "files_new_text" => "new file".to_string(),
+            "files_new_text" => spark_theme::lang::tr("new file").to_string(),
             _ => step.call.said.clone().unwrap_or_else(|| crate::app::verb_of(&step.call.name).to_lowercase()),
         };
         let current = if step.call.name == "files_rename" {
@@ -977,7 +977,7 @@ impl App {
         let f = *f;
         let typed = self.input.trim().to_string();
         if typed.is_empty() {
-            return self.refuse("type a name, or Esc cancels");
+            return self.refuse(&spark_theme::lang::tr("type a name, or Esc cancels"));
         }
         let mut step = f.step;
         step.call.arguments.insert(f.field.clone(), Value::String(typed));
@@ -988,14 +988,14 @@ impl App {
     }
 
     /// What the form's empty prompt takes.
-    pub fn files_placeholder(&self) -> Option<&'static str> {
+    pub fn files_placeholder(&self) -> Option<String> {
         let Page::Form(f) = &self.files.page else { return None };
         self.files_pane_view()?;
         Some(match f.step.call.name.as_str() {
-            "files_rename" => "new name",
-            "files_new_folder" => "folder name",
-            "files_new_text" => "file name",
-            _ => "a name",
+            "files_rename" => spark_theme::lang::tr("new name"),
+            "files_new_folder" => spark_theme::lang::tr("folder name"),
+            "files_new_text" => spark_theme::lang::tr("file name"),
+            _ => spark_theme::lang::tr("a name"),
         })
     }
 
@@ -1039,7 +1039,7 @@ impl App {
             }
             // the details beside the list: Enter does the row lit, which says what; Tab is the list's
             Page::Actions(_) if beside => {
-                let mut k = pair("Back to list", "Esc");
+                let mut k = pair(&spark_theme::lang::tr("Back to list"), "Esc");
                 let lit = match self.picks().get(self.sel).filter(|_| self.in_list) {
                     Some(Item::Files(l)) if l.action.is_some() && crate::scrub::cells(&l.label) <= 12 => Some(l.label.clone()),
                     _ => None,
@@ -1064,7 +1064,7 @@ impl App {
     fn files_view_open(&mut self) {
         let call = self.files_viewed_app();
         let Some(call) = call.filter(|_| self.view == View::Preview) else {
-            return self.refuse("nothing to open here");
+            return self.refuse(&spark_theme::lang::tr("nothing to open here"));
         };
         self.stop_sound();
         self.files_activate(Action::Step(call));
@@ -1092,16 +1092,16 @@ impl App {
     }
 
     /// The key's refusal where it has nothing to act on.
-    fn files_key_words(key: HintKey) -> &'static str {
+    fn files_key_words(key: HintKey) -> String {
         match key {
-            HintKey::Rename => "nothing to rename here",
-            HintKey::View => "nothing to view here",
-            HintKey::Open => "this cannot be opened here",
-            HintKey::Copy | HintKey::CopyPath => "nothing to copy here",
-            HintKey::Move => "nothing to move here",
-            HintKey::New => "no new folder here",
-            HintKey::Trash => "nothing to trash here",
-            _ => "no actions here",
+            HintKey::Rename => spark_theme::lang::tr("nothing to rename here"),
+            HintKey::View => spark_theme::lang::tr("nothing to view here"),
+            HintKey::Open => spark_theme::lang::tr("this cannot be opened here"),
+            HintKey::Copy | HintKey::CopyPath => spark_theme::lang::tr("nothing to copy here"),
+            HintKey::Move => spark_theme::lang::tr("nothing to move here"),
+            HintKey::New => spark_theme::lang::tr("no new folder here"),
+            HintKey::Trash => spark_theme::lang::tr("nothing to trash here"),
+            _ => spark_theme::lang::tr("no actions here"),
         }
     }
 
@@ -1111,7 +1111,7 @@ impl App {
         match self.files.page {
             Page::List | Page::Form(_) => false,
             Page::Conflict(_) => {
-                self.refuse("choose a row, or Esc cancels");
+                self.refuse(&spark_theme::lang::tr("choose a row, or Esc cancels"));
                 true
             }
             Page::Actions(_) => {
@@ -1119,7 +1119,7 @@ impl App {
                 let lines = self.files.lines(self.files_page_width(), &self.cfg.keys, "");
                 match lines.into_iter().find(|l| !label.is_empty() && l.key == label).and_then(|l| l.action) {
                     Some(action) => self.files_activate(action),
-                    None => self.refuse(Self::files_key_words(key)),
+                    None => self.refuse(&Self::files_key_words(key)),
                 }
                 true
             }
@@ -1129,9 +1129,9 @@ impl App {
     /// A key that wants a row, with none lit, says how to light one; else its own words.
     pub(crate) fn files_nothing(&mut self, key: HintKey) {
         if self.files_pane_view().is_some() && self.files.page == Page::List && !self.in_list {
-            return self.refuse("nothing is lit: an arrow or a click lights a row");
+            return self.refuse(&spark_theme::lang::tr("nothing is lit: an arrow or a click lights a row"));
         }
-        self.refuse(Self::files_key_words(key));
+        self.refuse(&Self::files_key_words(key));
     }
 
     /// F4 to F8 and Ctrl+C in a files folder: outside one each says there is nothing for it.
@@ -1139,7 +1139,7 @@ impl App {
         let Some((p, _)) = self.files_pane_view() else {
             return match key {
                 HintKey::Open => self.files_view_open(),
-                _ => self.refuse(Self::files_key_words(key)),
+                _ => self.refuse(&Self::files_key_words(key)),
             };
         };
         if self.files_page_key(key) {
@@ -1151,7 +1151,7 @@ impl App {
                 let Some(row) = lit else { return self.files_nothing(key) };
                 match row.tool.iter().chain(row.more.iter()).find(|c| c.name == "files_app") {
                     Some(call) => self.files_activate(Action::Step(call.clone())),
-                    None => self.refuse(Self::files_key_words(key)),
+                    None => self.refuse(&Self::files_key_words(key)),
                 }
             }
             HintKey::Copy => self.files_transfer_now(Verb::Copy),
@@ -1173,7 +1173,7 @@ impl App {
                         };
                         self.files_form(step);
                     }
-                    None => self.refuse(Self::files_key_words(key)),
+                    None => self.refuse(&Self::files_key_words(key)),
                 }
             }
             _ => {}
@@ -1198,10 +1198,14 @@ impl App {
             return self.files_nothing(HintKey::CopyPath);
         }
         if self.apps.pending.is_some() {
-            return self.refuse("the apps are busy: a moment");
+            return self.refuse(&spark_theme::lang::tr("the apps are busy: a moment"));
         }
         let n = paths.len();
-        self.apps.copy_said = Some(if n == 1 { "path copied".into() } else { format!("{} paths copied", n) });
+        self.apps.copy_said = Some(if n == 1 {
+            spark_theme::lang::tr("path copied")
+        } else {
+            format!("{} paths copied", n)
+        });
         self.apps_request(json!({"op": "copy", "text": paths.join("\n")}));
     }
 
@@ -1215,7 +1219,7 @@ impl App {
             return self.refuse(NOT_COME);
         };
         if self.running.is_some() || self.files.batch.is_some() {
-            return self.reply(Mark::Note, "wait for the current action's result");
+            return self.reply(Mark::Note, &spark_theme::lang::tr("wait for the current action's result"));
         }
         if self.files_hidden_refused() {
             return;
@@ -1229,7 +1233,7 @@ impl App {
             }
         }
         if chosen.is_empty() {
-            return self.refuse("nothing to act on: light a file or a folder, or select some");
+            return self.refuse(&spark_theme::lang::tr("nothing to act on: light a file or a folder, or select some"));
         }
         if verb == Verb::Trash {
             let transfers = self.files_steps(p, verb, &chosen, None);
@@ -1239,13 +1243,13 @@ impl App {
             return self.files_pick_folder(p, verb, chosen);
         };
         if other.rows.is_none() {
-            return self.refuse("the other pane's rows have not come yet: a moment");
+            return self.refuse(&spark_theme::lang::tr("the other pane's rows have not come yet: a moment"));
         }
         let Some(here) = other.here() else {
-            return self.refuse("the other pane is not a folder");
+            return self.refuse(&spark_theme::lang::tr("the other pane is not a folder"));
         };
         if Some(here.as_str()) == rows.here.as_deref() {
-            return self.refuse("the other pane shows this folder: open another there");
+            return self.refuse(&spark_theme::lang::tr("the other pane shows this folder: open another there"));
         }
         let transfers = self.files_steps(p, verb, &chosen, Some(&here));
         let dest = other.rows.clone().unwrap_or_default();
@@ -1555,7 +1559,7 @@ impl App {
             return false;
         }
         if self.running.is_some() {
-            self.reply(Mark::Note, "wait for the current action's result");
+            self.reply(Mark::Note, &spark_theme::lang::tr("wait for the current action's result"));
             return true;
         }
         let Some(head) = self.undo.take() else {

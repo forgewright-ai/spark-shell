@@ -66,18 +66,18 @@ impl Drop for Held {
 
 /// One line of stdin, its newline off: the secret, or why not (empty, or longer than MOST, which is refused rather
 /// than cut short).
-fn read_line(r: &mut impl Read) -> Result<Held, &'static str> {
+fn read_line(r: &mut impl Read) -> Result<Held, String> {
     let mut held = Held(Vec::with_capacity(MOST + 1));
     let mut b = [0u8; 1];
     while r.read(&mut b).unwrap_or(0) == 1 && b[0] != b'\n' {
         if held.0.len() == MOST {
-            return Err("a password longer than 1024 bytes is not copied");
+            return Err(spark_theme::lang::tr("a password longer than 1024 bytes is not copied"));
         }
         held.0.push(b[0]);
     }
     crate::secret::wipe(&mut b);
     if held.0.is_empty() {
-        return Err("nothing to copy");
+        return Err(spark_theme::lang::tr("nothing to copy"));
     }
     Ok(held)
 }
@@ -226,7 +226,7 @@ pub fn main() -> ! {
     let mut stdin = std::mem::ManuallyDrop::new(unsafe { std::fs::File::from_raw_fd(0) });
     let held = match read_line(&mut *stdin) {
         Ok(h) => h,
-        Err(why) => fail(why, 1),
+        Err(why) => fail(&why, 1),
     };
     if !wayland_sys::client::is_lib_available() {
         fail("libwayland-client.so.0 is missing", 3);
@@ -318,7 +318,7 @@ mod tests {
     fn a_line_is_read_whole_or_refused_never_cut_short() {
         assert_eq!(read_line(&mut &b"pw\nmore"[..]).unwrap().0, b"pw");
         assert_eq!(read_line(&mut &b"pw"[..]).unwrap().0, b"pw");
-        assert_eq!(read_line(&mut &b"\n"[..]).err(), Some("nothing to copy"));
+        assert_eq!(read_line(&mut &b"\n"[..]).err(), Some("nothing to copy".to_string()));
         let long = vec![b'x'; MOST];
         assert_eq!(read_line(&mut &long[..]).unwrap().0.len(), MOST);
         let longer = vec![b'x'; MOST + 1];

@@ -193,7 +193,7 @@ arrange_join() { _join=''; for _ajw in $1; do _join="${_join:+$_join,}$_ajw"; do
 arrange_kept() ( arrange_read; printf '%s\n' "$_kept" )   # -> the arrangement the config has now, in one word, as arrange_restore takes it: ORDER/HIDDEN/PINNED/GAUGED
 # the arrangement as it was becomes home's undo, whoever changed it: a row or a tool of home, a verb at the prompt, a drop
 # on the bar. Home keeps its own step's undo the same way (panel_inverse), so the two say one thing
-arrange_undo() { panel_dir && write_whole "$PANEL_CACHE/undo" printf 'bar\trestore %s\tthe bar as it was\n' "$1" || rm -f "$PANEL_CACHE/undo"; }
+arrange_undo() { panel_dir && write_whole "$PANEL_CACHE/undo" printf 'bar\trestore %s\t%s\n' "$1" "$(tl 'the bar as it was')" || rm -f "$PANEL_CACHE/undo"; }
 arrange_value() {   # arrange_value NAME -> hidden, shown, pinned or gauge, by what arrange_read read
     case " $_hidden " in *" $1 "*) echo hidden; return ;; esac
     case " $_gauged " in *" $1 "*) echo gauge; return ;; esac
@@ -227,10 +227,10 @@ arrange_levels_said() {   # -> what the bar shows of the pinned levels, in words
         case " $_gauged " in *" $_alm "*) _alg="${_alg:+$_alg }$_alm"; continue ;; esac
         case " $_pinned " in *" $_alm "*) _aln="${_aln:+$_aln }$_alm" ;; esac
     done
-    if [ -n "$_alg" ] && [ -n "$_aln" ]; then echo "the bar shows a gauge and a number for $(arrange_list "$_alg"), and a number for $(arrange_list "$_aln")"
-    elif [ -n "$_alg" ]; then echo "the bar shows a gauge and a number for $(arrange_list "$_alg")"
-    elif [ -n "$_aln" ]; then echo "the bar shows a number for $(arrange_list "$_aln")"
-    else echo 'the bar shows no gauge now'; fi
+    if [ -n "$_alg" ] && [ -n "$_aln" ]; then echo "$(tl 'the bar shows a gauge and a number for %s, and a number for %s' "$(arrange_list "$_alg")" "$(arrange_list "$_aln")")"
+    elif [ -n "$_alg" ]; then echo "$(tl 'the bar shows a gauge and a number for %s' "$(arrange_list "$_alg")")"
+    elif [ -n "$_aln" ]; then echo "$(tl 'the bar shows a number for %s' "$(arrange_list "$_aln")")"
+    else echo "$(tl 'the bar shows no gauge now')"; fi
 }
 # the modules, a line each, in the bar's order, a group's together: its name, its value and what it shows
 arrange_listing() {
@@ -340,7 +340,7 @@ arrange_move() {   # arrange_move NAME first|last|left|right | NAME before|after
         _order="$BAR_STATUS $BAR_FRAME"; arrange_norm
         [ "$_now" != "$_kept" ] || refuse_in bar "the bar's order is the shipped one already"
         arrange_write
-        echo "the bar's order is the shipped one again"; return 0
+        echo "$(tl "the bar's order is the shipped one again")"; return 0
     fi
     _amn=${1:-}; _amw=${2:-}; _amo=${3:-}
     _amsay="spark-shell bar move NAME first, last, left, right, before NAME or after NAME; a NAME is a module (${BAR_STATUS}) or a group ($BAR_GROUPS)"
@@ -387,7 +387,7 @@ arrange_move() {   # arrange_move NAME first|last|left|right | NAME before|after
     arrange_write
     arrange_named "$_amn"; _amsaid=$_named
     case $_amw in
-        first|last) if [ -n "$_amg" ]; then echo "$_amsaid moved $_amw"; else echo "$_amsaid moved $_amw in $(arrange_group_words "$_amgr")"; fi ;;
+        first|last) if [ -n "$_amg" ]; then echo "$_amsaid moved $_amw"; else echo "$(tl '%s moved %s in %s' "$_amsaid" "$_amw" "$(arrange_group_words "$_amgr")")"; fi ;;
         *) arrange_named "$_amo"; echo "$_amsaid moved $_amw $_named" ;;
     esac
 }
@@ -398,13 +398,13 @@ arrange_without() { _without=''; for _aww in $1; do [ "$_aww" = "$2" ] || _witho
 # gauge (the number and its gauge)
 arrange_module() {   # arrange_module "NAME to=VALUE" -> the receipt
     _mon=${1%% *}; _mov=${1##* to=}
-    arrange_row "$_mon" || { echo "$_mon is no module of the bar"; return 1; }
+    arrange_row "$_mon" || { echo "$(tl '%s is no module of the bar' "$_mon")"; return 1; }
     _mop=$_an; _mol=$_al
     _moy=$(sparkbar_no_pins pin); [ -z "$_moy" ] || { echo "$_moy"; return 1; }
     case $_mov in
         hidden|shown) ;;
-        pinned|gauge) [ -n "$_mol" ] || { echo "$_mop has no level to pin: a pin is for $BAR_LEVELS"; return 1; } ;;
-        *) echo 'a module is hidden, shown, pinned or gauge'; return 1 ;;
+        pinned|gauge) [ -n "$_mol" ] || { echo "$(tl '%s has no level to pin: a pin is for %s' "$_mop" "$BAR_LEVELS")"; return 1; } ;;
+        *) echo "$(tl 'a module is hidden, shown, pinned or gauge')"; return 1 ;;
     esac
     arrange_read
     arrange_without "$_hidden" "$_mon"; _hidden=$_without
@@ -412,7 +412,7 @@ arrange_module() {   # arrange_module "NAME to=VALUE" -> the receipt
     arrange_without "$_gauged" "$_mon"; _gauged=$_without
     case $_mov in hidden) _hidden="$_hidden $_mon" ;; pinned) _pinned="$_pinned $_mon" ;; gauge) _pinned="$_pinned $_mon"; _gauged="$_gauged $_mon" ;; esac
     arrange_write
-    case $_mov in gauge) echo "$_mop pinned with gauge" ;; *) echo "$_mop $_mov" ;; esac
+    case $_mov in gauge) echo "$(tl '%s pinned with gauge' "$_mop")" ;; *) echo "$_mop $_mov" ;; esac
 }
 arrange_step() {   # arrange_step "NAME to=WHERE [other=OTHER]" | default -> the move's receipt; 1 with why when it is not made
     _stn=${1%% *}; _stw=''; _sto=''
@@ -432,7 +432,7 @@ arrange_restore() {   # arrange_restore ORDER/HIDDEN/PINNED/GAUGED -> the receip
     for _rew in "$_reo" "$_reh" "$_rep" "$_reg"; do
         [ -n "$_rew" ] || { echo "$_resay"; return 1; }
         arrange_words "$_rew"
-        for _ren in $_words; do arrange_group "$_ren" || { echo "$_ren is no module of the bar"; return 1; }; done
+        for _ren in $_words; do arrange_group "$_ren" || { echo "$(tl '%s is no module of the bar' "$_ren")"; return 1; }; done
     done
     arrange_read   # what is there now: one that is the same is not written again
     arrange_words "$_reo"; arrange_order "$_words"
@@ -440,7 +440,7 @@ arrange_restore() {   # arrange_restore ORDER/HIDDEN/PINNED/GAUGED -> the receip
     arrange_words "$_rep"; _pinned=$_words
     arrange_words "$_reg"; _gauged=$_words
     _arrange_back=1; arrange_write; _arrange_back=''
-    echo 'the bar is as it was'
+    echo "$(tl 'the bar is as it was')"
 }
 # the modules this machine has, for home's rows, in the bar's order and the time's two after: its name, its row's
 # words (lowercase, as every label, a name in its own case), its group's words, its value, 1 where it has a level, 1

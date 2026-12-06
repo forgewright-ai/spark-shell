@@ -35,6 +35,8 @@ trap '_rc=$?; [ -z "${NSTAND:-}" ] || kill "$NSTAND" 2>/dev/null || :; [ -n "$_e
 # never the person's own session: a test that notifies, locks or asks a compositor must reach none of it,
 # whatever the shell that started the suite carries
 unset WAYLAND_DISPLAY SWAYSOCK I3SOCK DISPLAY DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR TMUX TMUX_PANE
+# the words in English whatever the machine speaks: the asserts below read English; the Spanish ones set SPARK_LANG=es themselves
+SPARK_LANG=en; export SPARK_LANG
 # tmux looks for its server in a folder of the suite's: with TMUX unset it would find the person's own
 TMUX_TMPDIR=$(tmpd); export TMUX_TMPDIR
 exec </dev/null   # no terminal on stdin: a verb that asks for a password asks nobody here
@@ -154,9 +156,9 @@ PARTS="base layout console screen bar providers theme+art state"
 [ "$(uname -s)" != Darwin ] || PARTS="base+layout console screen bar+providers theme+art+state"
 sections_of() {   # sections_of PART -- the sections a part holds
     case $1 in
-        base) echo "1 2 3 4 5 8 9 10 13 14" ;;
+        base) echo "1 2 3 4 5 8 9 10 10b 13 14" ;;
         layout) echo "15 16 17 18" ;;
-        base+layout) echo "1 2 3 4 5 8 9 10 13 14 15 16 17 18" ;;
+        base+layout) echo "1 2 3 4 5 8 9 10 10b 13 14 15 16 17 18" ;;
         console) echo "19" ;;
         screen) echo "19b" ;;
         bar) echo "20" ;;
@@ -1013,6 +1015,82 @@ for t in minimal full; do
     grep -q 'custom' "$st_t" && bad "starship $t: a segment of spark's" || ok "starship $t: no spark segment on the prompt"
 done
 
+fi
+
+# --- 10b. the language: English is the key, a catalog turns the words, nothing forks per word -----------
+if want 10b; then
+fresh
+# the language is SPARK_LANG, then the config's LANG_UI, then the locale's first word that has a catalog
+_lg=$(env -u SPARK_LANG -u LC_ALL -u LC_MESSAGES -u LANGUAGE LANG=es_MX.UTF-8 sh "$SH" panel notes --list 2>&1 | sed -n 1p)
+[ "${_lg#notes }" != "$_lg" ] && printf '%s' "$_lg" | grep -q 'a.*n no hay notas' && ok "language: the locale es_MX.UTF-8 turns the words with no system locale made" || bad "language: locale" "$_lg"
+_lg=$(env -u SPARK_LANG -u LC_ALL -u LC_MESSAGES -u LANGUAGE LANG=C sh "$SH" panel notes --list 2>&1 | sed -n 1p)
+printf '%s' "$_lg" | grep -q 'no notes yet' && ok "language: the C locale says English" || bad "language: C locale" "$_lg"
+_lg=$(env -u SPARK_LANG LANG=es_ES.UTF-8 LC_ALL=fr_FR.UTF-8 sh "$SH" panel notes --list 2>/dev/null | sed -n 1p)
+printf '%s' "$_lg" | grep -q 'no notes yet' && ok "language: a locale with no catalog says English" || bad "language: no catalog" "$_lg"
+_lg=$(SPARK_LANG=es sh "$SH" panel clock --list 2>&1 | grep -c 'reloj de 12 horas.*la semana empieza el lunes\|reloj de 12 horas\|la semana empieza el lunes' || :)
+[ "$_lg" -ge 2 ] && ok "language: SPARK_LANG=es turns the clock's rows (reloj de 12 horas, la semana empieza el lunes)" || bad "language: clock rows" "$(SPARK_LANG=es sh "$SH" panel clock --list 2>&1)"
+mkdir -p "$H/.config/spark-shell"; printf 'LANG_UI=es\n' > "$H/.config/spark-shell/config"
+_lg=$(env -u SPARK_LANG -u LC_ALL -u LC_MESSAGES -u LANGUAGE LANG=C sh "$SH" panel notes --list 2>&1 | sed -n 1p)
+printf '%s' "$_lg" | grep -q 'a.*n no hay notas' && ok "language: LANG_UI=es in the config wins over the locale" || bad "language: config" "$_lg"
+_lg=$(SPARK_LANG=en sh "$SH" panel notes --list 2>&1 | sed -n 1p)
+printf '%s' "$_lg" | grep -q 'no notes yet' && ok "language: SPARK_LANG=en wins over the config (a test pins English)" || bad "language: pin" "$_lg"
+rm -f "$H/.config/spark-shell/config"
+# the page: english, espanol and follow the system, the one in use marked; a choice is kept in the config
+_lg=$(SPARK_LANG=en sh "$SH" panel language --list 2>&1)
+printf '%s\n' "$_lg" | grep -q 'language use es' && printf '%s\n' "$_lg" | grep -q 'language use auto' && printf '%s\n' "$_lg" | grep -q 'language use en' && ok "language: the page lists english, the catalogs and follow the system" || bad "language: page" "$_lg"
+_lg=$(SPARK_LANG=en sh "$SH" panel language use es 2>&1); _lc=$(grep -c '^LANG_UI=es$' "$H/.config/spark-shell/config" 2>/dev/null || :)
+[ "$_lc" = 1 ] && ok "language: use es keeps LANG_UI=es in the config ($_lg)" || bad "language: use es" "$_lg"
+st=0; _lg=$(SPARK_LANG=en sh "$SH" panel language use xx 2>&1) || st=$?
+[ "$st" -ne 0 ] && ! grep -q 'LANG_UI=xx' "$H/.config/spark-shell/config" && ok "language: a language with no catalog is refused and not kept" || bad "language: refuse" "st=$st $_lg"
+# the date: its format and its names come from the catalog; English stays the system's English
+_lg=$(SPARK_LANG=es sh "$SH" panel clock --list 2>&1 | sed -n 1p)
+printf '%s' "$_lg" | grep -Eq ' de [a-z]+ de [0-9]{4}' && ok "language: the clock's date reads in Spanish (day de month de year)" || bad "language: date" "$_lg"
+_lg=$(SPARK_LANG=en sh "$SH" panel clock --list 2>&1 | sed -n 1p)
+printf '%s' "$_lg" | grep -Eq '[A-Z][a-z]+day [0-9]+ [A-Z][a-z]+ [0-9]{4}' && ok "language: the clock's date reads in English" || bad "language: date en" "$_lg"
+# a count: the catalog's plural rule, one form for 1 and the other for the rest
+_lg=$(SPARK_LANG=es sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; tln 1 '%s note' '%s notes'; printf ' '; tln 3 '%s note' '%s notes'; printf ' '; tln 0 '%s note' '%s notes'")
+[ "$_lg" = '1 nota 3 notas 0 notas' ] && ok "language: tln takes the catalog's plural rule (1 nota, 3 notas, 0 notas)" || bad "language: plural" "$_lg"
+_lg=$(SPARK_LANG=en sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; tln 1 '%s note' '%s notes'; printf ' '; tln 3 '%s note' '%s notes'")
+[ "$_lg" = '1 note 3 notes' ] && ok "language: tln in English is one and many" || bad "language: plural en" "$_lg"
+# a message with no entry says itself, and a quote or a percent keeps its meaning
+_lg=$(SPARK_LANG=es sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; tl 'a message with no entry %s' 5; printf ' '; tl 'brightness %s%%' 70")
+[ "$_lg" = 'a message with no entry 5 brillo 70%' ] && ok "language: no entry says itself; %s and %% keep their meaning" || bad "language: fallback" "$_lg"
+# a catalog past the 128 KB one argument may be once emptied the about and system pages in Spanish (no rows, no help keys): each language reads the same rows
+for _lgs in about system display; do
+    _lgn1=$(mcp_wire "$(rq 1 resources/read "{\"uri\":\"spark-shell://$_lgs/rows\"}")" | SPARK_LANG=en sh "$SH" provide "$_lgs" | jq -r 'select(.id == 1) | .result.contents[0].text' | jq '.rows | length' 2>/dev/null || :)
+    _lgn2=$(mcp_wire "$(rq 1 resources/read "{\"uri\":\"spark-shell://$_lgs/rows\"}")" | SPARK_LANG=es sh "$SH" provide "$_lgs" | jq -r 'select(.id == 1) | .result.contents[0].text' | jq '.rows | length' 2>/dev/null || :)
+    [ -n "$_lgn1" ] && [ "$_lgn1" -gt 0 ] && [ "$_lgn1" = "$_lgn2" ] && ok "language: the $_lgs page has the same $_lgn1 rows in English and Spanish" || bad "language: $_lgs rows en/es" "en=$_lgn1 es=$_lgn2"
+done
+# a size or a measure takes the language's decimal mark through one helper: a point between digits only
+_lg=$(SPARK_LANG=es sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; lang_num '467.4 GB, 127.5 GB free a.b 2 . 5'")
+[ "$_lg" = '467,4 GB, 127,5 GB free a.b 2 . 5' ] && ok "language: lang_num puts the decimal comma between digits in Spanish" || bad "language: lang_num es" "$_lg"
+_lg=$(SPARK_LANG=en sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; lang_num '467.4 GB'")
+[ "$_lg" = '467.4 GB' ] && ok "language: lang_num leaves English as it is" || bad "language: lang_num en" "$_lg"
+_lg=$(SPARK_LANG=es sh -c "REPO='$REPO'; . '$REPO/src/core.sh'; . '$REPO/test/lang_fixture.sh'; . '$REPO/src/files.sh'; files_size 3355443200; printf ' '; files_size 2048")
+[ "$_lg" = '3,1 GB 2 KB' ] && ok "language: a size in Spanish has the decimal comma (3,1 GB)" || bad "language: files_size es" "$_lg"
+# text measured where it is shown: an accented word counts its characters, not its bytes (dash counts bytes)
+_lg=$(sh -c "REPO='$REPO'; . '$REPO/src/core.sh'; text_width \"\$(printf 'bater\303\255a')\"; printf '%s ' \"\$_tw\"; text_width abc; printf '%s' \"\$_tw\"")
+[ "$_lg" = '7 3' ] && ok "language: text_width counts characters (bateria with an accent is 7, abc is 3)" || bad "language: text_width" "$_lg"
+_lg=$(sh -c "REPO='$REPO'; . '$REPO/src/core.sh'; printf 'una canci\303\263n muy larga\n' | wrap_text 11")
+[ "$_lg" = "$(printf 'una canci\303\263n\nmuy larga')" ] && ok "language: wrap_text breaks at the width in characters, an accented word whole (fold -w counts bytes)" || bad "language: wrap_text" "$_lg"
+_lg=$(sh -c "REPO='$REPO'; . '$REPO/src/core.sh'; printf 'xxxxx\303\251\303\251\303\251\303\251\303\251\n' | wrap_text 7")
+[ "$_lg" = "$(printf 'xxxxx\303\251\303\251\n\303\251\303\251\303\251')" ] && ok "language: wrap_text cuts a long word between characters, never inside one" || bad "language: wrap_text long word" "$_lg"
+eval "$(grep '^cut_chars()' "$REPO/src/reminders.sh")"
+_lg=$(printf 'canci\303\263n\n' | cut_chars 6)
+[ "$_lg" = "$(printf 'canci\303\263')" ] && ok "language: cut_chars keeps a character whole (cut -c cuts bytes)" || bad "language: cut_chars" "$_lg"
+_lg=$(grep -n 'file_named()\|gallery_why()\|art_media_why()' "$REPO/src/art.sh" "$REPO/src/gallery.sh" | grep -c 'cut_chars')
+[ "$_lg" = 3 ] && ok "language: a file's name and a reason shown to the person are cut by characters (file_named, gallery_why, art_media_why)" || bad "language: shown text cut by bytes" "$_lg"
+printf 'bater\303\255a 80%%\n' > "$H/glance.txt"
+_lg=$(sh -c "REPO='$REPO'; . '$REPO/src/home.sh'; glance_row 20 '  ' '#' '$H/glance.txt'")
+[ "${#_lg}" -gt 0 ] && [ "$(printf '%s' "$_lg" | LC_ALL=C tr -d '\200-\277' | wc -c | tr -d ' ')" = 20 ] && ok "language: the glance puts its glyph in the last cell with an accent in the line (awk length counts bytes)" || bad "language: glance width" "$_lg"
+# the generated catalog is the .po: a stale one is made again
+_lg=$(SPARK_LANG=es sh "$SH" panel notes --list 2>&1 | sed -n 1p); _lf=$H/.local/state/spark-shell/lang/es.sh
+[ -s "$_lf" ] && ok "language: the catalog is generated once into the state folder" || bad "language: state file" "$(ls -R "$H/.local/state" 2>&1 | head -5)"
+# the jq pages take the catalog by file: as an argument it passed 128 KB and System stood empty in Spanish
+_lgrows() { printf '%s\n' '{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"spark-shell://system/rows"}}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://system/rows/space"}}' | SPARK_LANG=$1 sh "$SH" provide system 2>/dev/null | jq -rs '[.[] | select(.id == 1 or .id == 2) | .result.contents[0].text | fromjson | .rows | length] | join(" ")' 2>/dev/null || :; }
+_lges=$(_lgrows es); _lgen=$(_lgrows en)
+case $_lges in ''|'0 0') _lgok='' ;; *) _lgok=1 ;; esac
+[ -n "$_lgok" ] && [ "$_lges" = "$_lgen" ] && ok "language: System and its space page have rows in Spanish as in English ($_lges)" || bad "language: system provider empty in es" "es=$_lges en=$_lgen"
 fi
 
 # --- 13. spark's own palettes, when its clone is at hand -------------------
@@ -7312,9 +7390,9 @@ for _mf in "$REPO"/lib/motion_*.py; do _mn=${_mf##*/motion_}; wall_n=${_mn%.py};
 [ -z "$_wb" ] && [ "$(ls "$REPO/gallery/wallpaper" | wc -l | tr -d ' ')" = 72 ] && ok "gallery/wallpaper/: the 18 drawings, each its SVG, its portrait and second landscape SVGs and a 3840 by 2160 PNG; lib/motion_NAME.py a script of a shipped one alone, lib/wallpaper.py the scenes'" || bad "wallpaper files" "$_wb $(ls "$REPO/gallery/wallpaper")"
 # every tool of every section: one name shape, one title shape, the hints spelled out, the destructive and read-only ones named
 : > "$H/tools.all"
-for s in lan wifi vpn firewall bt printers scanners out mic media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar layout apps system about undo files; do mcp_person "$s" "$(pinit spark-dialog)" "$(rq 1 tools/list)"; ans 1 | jq -c '.result.tools[]' >> "$H/tools.all"; done
-[ "$(grep -c '' "$H/tools.all")" = 267 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the thirty-two sections hold the 267 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+for s in lan wifi vpn firewall bt printers scanners out mic media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar language layout apps system about undo files; do mcp_person "$s" "$(pinit spark-dialog)" "$(rq 1 tools/list)"; ans 1 | jq -c '.result.tools[]' >> "$H/tools.all"; done
+[ "$(grep -c '' "$H/tools.all")" = 268 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the thirty-four sections hold the 268 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # every word a provider gives the dialog starts lowercase (v0.176): each section's title, rows, groups, actions and the
 # values a step shows, and the pages a row opens; the theme's gallery, a collection and a work's pages too. A name
 # keeps its case: Wi-Fi, Bluetooth, a key, a device, an app, a theme, a collection
@@ -7939,7 +8017,7 @@ jq -e -s '[.[] | select(.method == "notifications/progress")] | length > 0 and a
     && ok "provide: progress only grows and the step's answer contains its rows (#196)" || bad "provide progress and inline rows" "$(cat "$H/mcp.out")"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 st=0; out=$(sh "$SH" provide spark 2>&1 >/dev/null) || st=$?
-[ "$st" -eq 1 ] && [ "$out" = 'spark-shell provide: spark is not one: lan, wifi, vpn, firewall, bt, printers, scanners, out, mic, media, bat, clock, theme, window, display, keyboard, mouse, touchpad, notifications, storage, power, passwords, accounts, notes, reminders, bar, layout, apps, system, about, undo, files' ] && ok "provide spark: no provider (the dialog holds the chat itself), the list on stderr, exit 1" || bad "provide spark" "st=$st $out"
+[ "$st" -eq 1 ] && [ "$out" = 'spark-shell provide: spark is not one: lan, wifi, vpn, firewall, bt, printers, scanners, out, mic, media, bat, clock, theme, window, display, keyboard, mouse, touchpad, notifications, storage, power, passwords, accounts, notes, reminders, bar, language, layout, apps, system, about, undo, files' ] && ok "provide spark: no provider (the dialog holds the chat itself), the list on stderr, exit 1" || bad "provide spark" "st=$st $out"
 st=0; out=$(sh "$SH" provide theme wifi 2>&1 >/dev/null) || st=$?
 [ "$st" -eq 1 ] && printf '%s\n' "$out" | grep -q '^spark-shell provide: one section: lan, ' && ok "provide with two words: one section, refused on stderr" || bad "provide two" "st=$st $out"
 # the dialog exits without waiting for its providers (#60): an answer that finds the reader gone (SIGPIPE)
@@ -8492,7 +8570,7 @@ ok "config: DIALOG_ATTACH, DIALOG_MODEL and DIALOG_TALK take yes or no, DIALOG_A
 printf 'DESKTOP=sway\nAI_ACCESS=maybe\n' > "$HOME/.config/spark-shell/config"; st=0; out=$(sh "$SH" status 2>&1) || st=$?
 [ "$st" -eq 1 ] && printf '%s\n' "$out" | grep -q '^spark-shell: AI_ACCESS=maybe in .*: off, read or act$' && ok "config: AI_ACCESS takes off, read or act; anything else is refused in one line (A2)" || bad "AI_ACCESS refused" "st=$st $out"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
-grep -q "^CONFIG_UNSET=.* -u DIALOG_ATTACH -u DIALOG_ATTACH_TYPES -u DIALOG_MODEL -u DIALOG_TALK -u DIALOG_ANIMATION -u DIALOG_ICONS -u DIALOG_SPACING -u BAR_GLYPHS -u BAR_WORKSPACES -u GLYPH_FAMILY -u WALLPAPER_MOTION -u DISPLAY_IDLE -u DISPLAY_LOCK -u DISPLAY_SAVER -u KEYBOARD -u DO_NOT_DISTURB -u CLOCK_FORMAT -u WEEK_START -u WINPAD_PLACE -u WINPAD_WIDTH -u WINPAD_SIDE_WIDTH -u WINPAD_BAND -u WINPAD_VIEW -u WINPAD_HEIGHT -u VOICE -u VOICE_ENGINE -u VOICE_PREFIX -u VOICE_SUFFIX -u AI_ACCESS'" "$SRC" && grep -q '^AI_ACCESS=act$' "$REPO/config.example" && grep -q '^WINPAD_PLACE=bar$' "$REPO/config.example" && grep -q '^WINPAD_WIDTH=0$' "$REPO/config.example" && grep -q '^WINPAD_SIDE_WIDTH=36$' "$REPO/config.example" && grep -q '^WINPAD_BAND=off$' "$REPO/config.example" && grep -q '^WINPAD_VIEW=icons$' "$REPO/config.example" && grep -q '^WINPAD_HEIGHT=0$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH=yes$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH_TYPES=txt md$' "$REPO/config.example" && grep -q '^DIALOG_MODEL=yes$' "$REPO/config.example" && grep -q '^DIALOG_TALK=yes$' "$REPO/config.example" && grep -q '^DIALOG_ANIMATION=$' "$REPO/config.example" && grep -q '^DIALOG_ICONS=on$' "$REPO/config.example" && grep -q '^DIALOG_SPACING=groups$' "$REPO/config.example" && grep -q '^BAR_GLYPHS=signs$' "$REPO/config.example" && grep -q '^GLYPH_FAMILY=stone$' "$REPO/config.example" && grep -q '^BAR_WORKSPACES=5$' "$REPO/config.example" && grep -q '^WALLPAPER_MOTION=off$' "$REPO/config.example" \
+grep -q "^CONFIG_UNSET=.* -u DIALOG_ATTACH -u DIALOG_ATTACH_TYPES -u DIALOG_MODEL -u DIALOG_TALK -u DIALOG_ANIMATION -u DIALOG_ICONS -u DIALOG_SPACING -u BAR_GLYPHS -u BAR_WORKSPACES -u GLYPH_FAMILY -u WALLPAPER_MOTION -u DISPLAY_IDLE -u DISPLAY_LOCK -u DISPLAY_SAVER -u KEYBOARD -u DO_NOT_DISTURB -u CLOCK_FORMAT -u WEEK_START -u WINPAD_PLACE -u WINPAD_WIDTH -u WINPAD_SIDE_WIDTH -u WINPAD_BAND -u WINPAD_VIEW -u WINPAD_HEIGHT -u VOICE -u VOICE_ENGINE -u VOICE_PREFIX -u VOICE_SUFFIX -u AI_ACCESS -u LANG_UI'" "$SRC" && grep -q '^AI_ACCESS=act$' "$REPO/config.example" && grep -q '^WINPAD_PLACE=bar$' "$REPO/config.example" && grep -q '^WINPAD_WIDTH=0$' "$REPO/config.example" && grep -q '^WINPAD_SIDE_WIDTH=36$' "$REPO/config.example" && grep -q '^WINPAD_BAND=off$' "$REPO/config.example" && grep -q '^WINPAD_VIEW=icons$' "$REPO/config.example" && grep -q '^WINPAD_HEIGHT=0$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH=yes$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH_TYPES=txt md$' "$REPO/config.example" && grep -q '^DIALOG_MODEL=yes$' "$REPO/config.example" && grep -q '^DIALOG_TALK=yes$' "$REPO/config.example" && grep -q '^DIALOG_ANIMATION=$' "$REPO/config.example" && grep -q '^DIALOG_ICONS=on$' "$REPO/config.example" && grep -q '^DIALOG_SPACING=groups$' "$REPO/config.example" && grep -q '^BAR_GLYPHS=signs$' "$REPO/config.example" && grep -q '^GLYPH_FAMILY=stone$' "$REPO/config.example" && grep -q '^BAR_WORKSPACES=5$' "$REPO/config.example" && grep -q '^WALLPAPER_MOTION=off$' "$REPO/config.example" \
     && ok "config: the dialog's keys, the bar's set (#160) and the glyph family (#248) are unset for what spark-shell starts, and config.example shows their defaults, BAR_WORKSPACES the bar's five workspaces" || bad "dialog keys" "$(grep -n DIALOG "$REPO/config.example")"
 # the local gate (#155): every python3 test ci.yml runs is in the gate's list, read from ci.yml itself, with the lint and the
 # dialog's checks; the pre-push hook runs its quick part
@@ -9170,21 +9248,21 @@ STUB
     chmod +x "$H/.local/bin/spark"; mcpf=$HOME/.config/spark/mcp.env; mkdir -p "$HOME/.config/spark"; rm -f "$HOME/mcp.log"
     printf 'MCP_SERVER_FILES="/opt/mine/files-server"\nMCP_SERVER_WIFI="/old/clone/spark-shell provide wifi"\nMCP_SERVER_TOOLS="/old/clone/spark-shell provide tools"\nMCP_SERVER_POINTER="/old/clone/spark-shell provide pointer"\n' > "$mcpf"   # tools: the system section's name through v0.152; pointer: mouse and touchpad's through v0.168
     out=$(SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" on --yes 2>&1 || :)
-    printf '%s\n' "$out" | grep -q "^ok     mcp          31 providers on spark's MCP list: the prompt line and spark do know the desktop's tools$" \
+    printf '%s\n' "$out" | grep -q "^ok     mcp          32 providers on spark's MCP list: the prompt line and spark do know the desktop's tools$" \
         && printf '%s\n' "$out" | grep -q "^todo   mcp          already on spark's MCP list as servers of yours, left as they are: files$" \
         && grep -qx 'MCP_SERVER_FILES="/opt/mine/files-server"' "$mcpf" && grep -qx "MCP_SERVER_WIFI=\"$C/spark-shell provide wifi\"" "$mcpf" && grep -qx "MCP_SERVER_CLOCK=\"$C/spark-shell provide clock\"" "$mcpf" \
-        && [ "$(grep -c '^MCP_SERVER_' "$mcpf")" = 32 ] && grep -qx 'mcp rm wifi' "$HOME/mcp.log" && ! grep -q 'mcp add files' "$HOME/mcp.log" \
+        && [ "$(grep -c '^MCP_SERVER_' "$mcpf")" = 33 ] && grep -qx 'mcp rm wifi' "$HOME/mcp.log" && ! grep -q 'mcp add files' "$HOME/mcp.log" \
         && grep -qx 'mcp rm tools' "$HOME/mcp.log" && ! grep -q '^MCP_SERVER_TOOLS=' "$mcpf" && grep -qx "MCP_SERVER_SYSTEM=\"$C/spark-shell provide system\"" "$mcpf" \
         && grep -qx 'mcp rm pointer' "$HOME/mcp.log" && ! grep -q '^MCP_SERVER_POINTER=' "$mcpf" && grep -qx "MCP_SERVER_TOUCHPAD=\"$C/spark-shell provide touchpad\"" "$mcpf" \
         && ok "on desktop: each provider on spark's MCP list through spark mcp add; a server of yours under one of the names stays; an older clone's line replaced; our line under a name a section had before (tools, system since v0.153) taken off, so spark starts no provider that is no section" || bad "mcp add" "$(printf '%s\n' "$out" | grep mcp); $(cat "$mcpf")"
     rm -f "$HOME/mcp.log"; SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" on --yes >/dev/null 2>&1 || :
-    [ ! -e "$HOME/mcp.log" ] && sh "$C/spark-shell" check 2>&1 | grep -q "^warn   mcp          31 of 32 providers on spark's MCP list -- spark-shell on desktop$" \
+    [ ! -e "$HOME/mcp.log" ] && sh "$C/spark-shell" check 2>&1 | grep -q "^warn   mcp          32 of 33 providers on spark's MCP list -- spark-shell on desktop$" \
         && ok "on desktop again: nothing asked of spark; check counts the providers on the list" || bad "mcp again" "$(cat "$HOME/mcp.log" 2>&1); $(sh "$C/spark-shell" check 2>&1 | grep mcp)"
     out=$(sh "$C/spark-shell" off desktop --dry-run 2>&1 || :)
-    printf '%s\n' "$out" | grep -q "^would  mcp          take lan wifi vpn firewall bt printers scanners out mic media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar layout apps system about undo off spark's MCP list$" \
+    printf '%s\n' "$out" | grep -q "^would  mcp          take lan wifi vpn firewall bt printers scanners out mic media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar language layout apps system about undo off spark's MCP list$" \
         && ok "off desktop --dry-run: the lines that are ours, by name; a server of yours is not among them" || bad "mcp off would" "$(printf '%s\n' "$out" | grep mcp)"
     st=0; out=$(sh "$C/spark-shell" off desktop 2>&1) || st=$?
-    printf '%s\n' "$out" | grep -q "^ok     mcp          31 providers off spark's MCP list$" && [ "$(cat "$mcpf")" = 'MCP_SERVER_FILES="/opt/mine/files-server"' ] \
+    printf '%s\n' "$out" | grep -q "^ok     mcp          32 providers off spark's MCP list$" && [ "$(cat "$mcpf")" = 'MCP_SERVER_FILES="/opt/mine/files-server"' ] \
         && ok "off desktop: spark-shell's lines off spark's MCP list through spark mcp rm, a server of yours left" || bad "mcp off" "st=$st $(printf '%s\n' "$out" | grep mcp); $(cat "$mcpf")"
     printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"; rm -f "$mcpf" "$H/.local/bin/spark"
     SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" on --yes >/dev/null 2>&1 || :

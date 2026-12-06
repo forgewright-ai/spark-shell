@@ -12,6 +12,9 @@ from firewall_owners import valid as valid_owners
 from firewall_journal import no_duplicates, invalid_constant
 from firewall_root import HELPER, arguments, installation
 from network import terminal_authentication
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # a loader that runs this file by path has no lib on its path
+from spark_lang import tr  # noqa: E402
 
 
 def state(value):
@@ -102,8 +105,8 @@ def observe(publish, check=lambda: None):
                     if len(pending) > 65536:
                         raise Refused('the native firewall snapshot exceeded its bound', 'unconfirmed')
             if first and process.returncode in (126, 127):
-                raise Refused('native firewall authentication was cancelled' if process.returncode == 126 else
-                              'native firewall authentication was denied or no agent is available',
+                raise Refused(tr('native firewall authentication was cancelled') if process.returncode == 126 else
+                              tr('native firewall authentication was denied or no agent is available'),
                               'cancelled' if process.returncode == 126 else 'failed')
             raise Refused('firewall observation ended; reopen firewall to refresh', 'unconfirmed')
         except OSError:
@@ -159,8 +162,8 @@ def invoke(request=None, check=lambda: None):
                     if len(streams[stream]) > 65536:
                         raise Refused('the native firewall reply exceeded its bound', 'unconfirmed')
             if process.returncode in (126, 127) and not output.strip():
-                raise Refused('native firewall authentication was cancelled' if process.returncode == 126 else
-                              'native firewall authentication was denied or no agent is available',
+                raise Refused(tr('native firewall authentication was cancelled') if process.returncode == 126 else
+                              tr('native firewall authentication was denied or no agent is available'),
                               'cancelled' if process.returncode == 126 else 'failed')
             try:
                 value = json.loads(output, object_pairs_hook=no_duplicates, parse_constant=invalid_constant)

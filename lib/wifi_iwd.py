@@ -15,6 +15,10 @@ import uuid
 
 from network import save
 from wifi_profiles import IWD, Refused, Rejected
+import os
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # a loader that runs this file by path has no lib on its path
+from spark_lang import tr  # noqa: E402
 
 MANAGER = "/net/connman/iwd"
 SETTLE = .5
@@ -218,7 +222,7 @@ def connect(native, folder, target, password, hidden=None):
                 native.undoing()   # cancelled, or out of time: what it made is still taken back
             recover(native, folder, token, record)
         except Exception:
-            raise Refused("the Wi-Fi join was not confirmed; inspect recovery receipt wifi-join:" + token + " before retrying",
+            raise Refused(tr("the Wi-Fi join was not confirmed; inspect recovery receipt %s before retrying") % ("wifi-join:" + token),
                           "unconfirmed") from None
         raise Refused(wifi_join.failed(exc, kind == "psk", "iwd", back=record["previous"]["network"] != "/")) from None
 

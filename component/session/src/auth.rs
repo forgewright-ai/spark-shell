@@ -102,20 +102,20 @@ pub enum Device {
 
 impl Device {
     /// The step's name over the field.
-    pub fn label(self) -> &'static str {
+    pub fn label(self) -> String {
         match self {
-            Device::Finger => "fingerprint",
-            Device::Token => "security key",
-            Device::Card => "smart card",
+            Device::Finger => spark_theme::lang::tr("fingerprint"),
+            Device::Token => spark_theme::lang::tr("security key"),
+            Device::Card => spark_theme::lang::tr("smart card"),
         }
     }
 
     /// What the person does, in this file's words.
-    pub fn words(self) -> &'static str {
+    pub fn words(self) -> String {
         match self {
-            Device::Finger => "place your finger on the reader",
-            Device::Token => "touch your security key",
-            Device::Card => "insert your smart card",
+            Device::Finger => spark_theme::lang::tr("place your finger on the reader"),
+            Device::Token => spark_theme::lang::tr("touch your security key"),
+            Device::Card => spark_theme::lang::tr("insert your smart card"),
         }
     }
 
