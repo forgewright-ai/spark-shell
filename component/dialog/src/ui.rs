@@ -994,7 +994,7 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
             }
         }
         Item::Heading(h) => {
-            pen.put(2, y, h, pal.muted, false, false);
+            pen.put(2, y, &spark_theme::lang::tr(h), pal.muted, false, false);
         }
         Item::Blank => {}
         Item::Said(s, text, first) => said_line(pen, s, text, *first, y, false),
@@ -1002,8 +1002,8 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
             // a place's name at the row column, 4; what it holds now, else what it is for, both muted: one color for
             // the column, so the name leads and the words after it read as its line (the dialog design notes). No arrow at
             // its end: every row here opens
-            pen.put(4, y, DESTS[*d].name, pal.fg, false, lit);
-            let words = app.dest_state(*d).unwrap_or_else(|| DESTS[*d].purpose.to_string());
+            pen.put(4, y, &spark_theme::lang::tr(DESTS[*d].name), pal.fg, false, lit);
+            let words = app.dest_state(*d).unwrap_or_else(|| spark_theme::lang::tr(DESTS[*d].purpose));
             let e = pen.end(y);
             // among the about's rows (help, the dialog design notes v0.127) its column is theirs, so the four line up
             let px = if app.view == View::About {
@@ -1017,7 +1017,7 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
             let (label, name, purpose) = SETTINGS[*i];
             // a setting's row sits under its group's heading in Settings (#137) and under the settings' heading when
             // found from the home (#169): the row column either way, its state or its purpose muted after it
-            pen.put(4, y, name, pal.fg, false, lit);
+            pen.put(4, y, &spark_theme::lang::tr(name), pal.fg, false, lit);
             let words = setting_words(app, label, purpose);
             pen.put(
                 PURPOSE_X,
@@ -1958,7 +1958,7 @@ fn pane_row(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, base: u16
 /// name).
 pub(crate) fn setting_words(app: &App, label: &str, purpose: &str) -> String {
     let state = if label == "talk" {
-        Some(if app.talk == Talk::Off { "off" } else { "click the mic" }.to_string())
+        Some(spark_theme::lang::tr(if app.talk == Talk::Off { "off" } else { "click the mic" }))
     } else {
         app.providers
             .iter()
@@ -1966,7 +1966,7 @@ pub(crate) fn setting_words(app: &App, label: &str, purpose: &str) -> String {
             .map(|p| p.title.clone())
             .filter(|t| !t.is_empty())
     };
-    state.unwrap_or_else(|| purpose.to_string())
+    state.unwrap_or_else(|| spark_theme::lang::tr(purpose))
 }
 
 /// Where a wide list's words end (#141): a place's or a setting's name and state, a row's name and columns, then its
@@ -1977,7 +1977,7 @@ fn list_end(app: &App, items: &[Item], widths: &[usize], samples: bool, base: u1
     let words = items
         .iter()
         .filter_map(|it| match it {
-            Item::Dest(d) => Some(PURPOSE_X as usize + cells(&app.dest_state(*d).unwrap_or_else(|| DESTS[*d].purpose.to_string())) + 3),
+            Item::Dest(d) => Some(PURPOSE_X as usize + cells(&app.dest_state(*d).unwrap_or_else(|| spark_theme::lang::tr(DESTS[*d].purpose))) + 3),
             Item::Setting(i) => Some(PURPOSE_X as usize + cells(&setting_words(app, SETTINGS[*i].0, SETTINGS[*i].2)) + 3),
             _ => None,
         })
@@ -2225,7 +2225,7 @@ fn calendar(app: &App, pen: &mut Pen, clock: &str, top: u16, bottom: u16) -> u16
 /// One month as weeks at (x0, top), `k` months after the first the Calendar shows: today a chip, a day with a
 /// reminder in the accent. Returns the row after it; None before the day is known.
 fn month(app: &App, pen: &mut Pen, x0: u16, top: u16, bottom: u16, k: i32) -> Option<u16> {
-    use crate::calendar::{shift, weeks_from, ymd, DAYS, MONTHS};
+    use crate::calendar::{shift, weeks_from, ymd};
     let pal = pen.pal.clone();
     // the reminders provider's rows that are for a day
     let dated: Vec<(i32, u32, u32)> = app
@@ -2237,10 +2237,10 @@ fn month(app: &App, pen: &mut Pen, x0: u16, top: u16, bottom: u16, k: i32) -> Op
     let (ty, tm, td) = app.today?;
     let (yr, mo) = shift(ty, tm, app.month_offset + k);
     let mut y = top;
-    pen.put(x0, y, &format!("{} {}", MONTHS[(mo - 1) as usize], yr), pal.muted, false, false);
+    pen.put(x0, y, &format!("{} {}", crate::calendar::month((mo - 1) as usize), yr), pal.muted, false, false);
     y += 1;
     for i in 0..7 {
-        let d = DAYS[(i + usize::from(app.monday_first)) % 7];
+        let d = crate::calendar::day_head((i + usize::from(app.monday_first)) % 7);
         pen.put(x0 + i as u16 * 4, y, d, pal.muted, false, false);
     }
     y += 1;

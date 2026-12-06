@@ -485,7 +485,7 @@ impl SortBy {
             SortBy::Size
         } else if s.contains("largest") || s.contains("smallest") {
             SortBy::Kind
-        } else if s.contains("by kind") {
+        } else if s.contains("by kind") || s.contains(&spark_theme::lang::tr("by kind").to_lowercase()) {
             SortBy::Name
         } else {
             SortBy::Date

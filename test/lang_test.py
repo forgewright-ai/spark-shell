@@ -1,0 +1,170 @@
+#!/usr/bin/env python3
+"""The catalogs hold: every message the source says is in each lang/CODE.po, no msgstr is empty, a translation keeps
+its message's placeholders and its plural forms, and the generated shell catalog and the Python reader say the same.
+
+    python3 -I test/lang_test.py
+"""
+import glob
+import os
+import re
+import subprocess
+import sys
+import tempfile
+
+REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(REPO, "lib"))
+import spark_lang  # noqa: E402
+
+
+def read(path):
+    with open(os.path.join(REPO, path), encoding="utf-8") as handle:
+        return handle.read()
+
+
+def unrust(text):
+    return re.sub(r"\\(.)", lambda m: {"n": "\n", "t": "\t"}.get(m.group(1), m.group(1)), text)
+
+
+def used():
+    """Every message the source says through the catalog: {message: [where]}."""
+    found = {}
+
+    def add(msg, where):
+        found.setdefault(msg, []).append(where)
+
+    for path in sorted(glob.glob(os.path.join(REPO, "src", "*.sh"))):
+        rel = os.path.relpath(path, REPO)
+        for number, line in enumerate(read(rel).splitlines(), 1):
+            if line.lstrip().startswith("#"):
+                continue
+            where = "%s:%d" % (rel, number)
+            for m in re.finditer(r"""(?<![-\w])t '([^']*)'""", line):
+                add(m.group(1), where)
+            for m in re.finditer(r"""(?<![-\w])t "([^"$`\\]*)\"""", line):
+                add(m.group(1), where)
+            for m in re.finditer(r"""\$\(t ([a-z]+)\)""", line):
+                add(m.group(1), where)
+            for m in re.finditer(r"""\btn .*?\s'([^']+)' '([^']+)'""", line):
+                add(m.group(1), where)
+    rust = [p for p in glob.glob(os.path.join(REPO, "component", "*", "src", "**", "*.rs"), recursive=True)]
+    for path in sorted(rust) + sorted(glob.glob(os.path.join(REPO, "lib", "*.py"))):
+        rel = os.path.relpath(path, REPO)
+        if rel.endswith("lang.rs") or rel.endswith("spark_lang.py"):
+            continue
+        for number, line in enumerate(read(rel).splitlines(), 1):
+            where = "%s:%d" % (rel, number)
+            for m in re.finditer(r"""\b(?:tr|trf)\("((?:[^"\\]|\\.)*)"[,)]""", line):
+                add(unrust(m.group(1)), where)
+            for m in re.finditer(r"""\btrn\([^,]+,\s*"((?:[^"\\]|\\.)*)",""", line):
+                add(unrust(m.group(1)), where)
+    # the dialog's tables: a place's name and purpose, a setting's name and purpose, a group's heading
+    app = read("component/dialog/src/app.rs")
+    for m in re.finditer(r"""^\s*(?:name|purpose): "([^"]+)",$""", app, re.M):
+        add(m.group(1), "component/dialog/src/app.rs DESTS")
+    block = app[app.index("pub const SETTINGS:"):app.index("];", app.index("pub const SETTINGS:"))]
+    for m in re.finditer(r"""\("([a-z]+)", "([^"]+)", "([^"]+)"\)""", block):
+        add(m.group(2), "component/dialog/src/app.rs SETTINGS")
+        add(m.group(3), "component/dialog/src/app.rs SETTINGS")
+    group = app[app.index("pub fn setting_group"):app.index("/// What a search from Home finds")]
+    for m in re.finditer(r"""=> "([a-z ]+)",""", group):
+        add(m.group(1), "component/dialog/src/app.rs setting_group")
+    cal = read("component/dialog/src/calendar.rs")
+    for m in re.finditer(r"pub const (?:MONTHS|DAYS|WEEKDAYS): \[&str; \d+\] = \[(.*?)\];", cal, re.S):
+        for w in re.findall(r'"([^"]+)"', m.group(1)):
+            add(w, "component/dialog/src/calendar.rs")
+    add("click the mic", "component/dialog/src/ui.rs")
+    add("off", "component/dialog/src/ui.rs")
+    add("search or ask", "component/dialog/src/app.rs PLACEHOLDER")
+    add("search", "component/dialog/src/app.rs PLACEHOLDER_SEARCH")
+    return found
+
+
+def placeholders(text):
+    return sorted(re.findall(r"%[sd%]|%[A-Za-z]", text))
+
+
+failures = []
+
+
+def fail(text):
+    failures.append(text)
+    print("FAIL", text)
+
+
+def check_po(code):
+    path = os.path.join("lang", code + ".po")
+    text = read(path)
+    forms, rule = spark_lang.parse(text)
+    header = re.search(r'"Plural-Forms: nplurals=(\d+);', text)
+    if not header:
+        fail("%s has no Plural-Forms header" % path)
+        return forms
+    nplurals = int(header.group(1))
+    # an empty msgstr: `msgstr ""` with no quoted line after it, under a message that is not the header
+    lines = text.splitlines()
+    current = ""
+    for i, line in enumerate(lines):
+        if line.startswith("msgid "):
+            current = unrust(line[7:-1])
+        following = lines[i + 1] if i + 1 < len(lines) else ""
+        if re.match(r'^msgstr(\[\d+\])? ""$', line) and not following.startswith('"') and current != "":
+            fail("%s: empty msgstr for %r" % (path, current))
+    for msgid, strs in forms.items():
+        if "msgid_plural" in text and len(strs) > 1 and len(strs) != nplurals:
+            fail("%s: %r has %d forms, the header says %d" % (path, msgid, len(strs), nplurals))
+        for s in strs:
+            if placeholders(s) != placeholders(msgid):
+                fail("%s: %r keeps no placeholders of its message: %r" % (path, msgid, s))
+    print("ok    %s: %d messages, %d plural forms, rule %s" % (path, len(forms), nplurals, rule))
+    return forms
+
+
+def main():
+    if "--missing" in sys.argv:   # the messages a catalog lacks, as .po entries to translate
+        forms = spark_lang.parse(read("lang/es.po"))[0]
+        for m, where in sorted(used().items()):
+            if m not in forms:
+                print('# %s\nmsgid "%s"\nmsgstr ""\n' % (where[0], m.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n")))
+        return 0
+    codes = sorted(os.path.basename(p)[:-3] for p in glob.glob(os.path.join(REPO, "lang", "*.po")))
+    if "es" not in codes:
+        fail("lang/es.po is missing")
+    seen = used()
+    print("ok    %d messages in the source" % len(seen))
+    for code in codes:
+        forms = check_po(code)
+        missing = [m for m in seen if m not in forms]
+        for m in missing[:40]:
+            fail("lang/%s.po lacks %r (%s)" % (code, m, seen[m][0]))
+        if len(missing) > 40:
+            fail("lang/%s.po lacks %d more" % (code, len(missing) - 40))
+        # the generated shell catalog says what the Python reader says
+        with tempfile.TemporaryDirectory() as scratch:
+            out = os.path.join(scratch, code + ".sh")
+            with open(out, "w", encoding="utf-8") as handle:
+                subprocess.run(["awk", "-f", os.path.join(REPO, "lang", "po2sh.awk"), os.path.join(REPO, "lang", code + ".po")], stdout=handle, check=True)
+            probes = [m for m in sorted(forms) if "\n" not in m and len(forms[m]) == 1][:60]
+            script = ". '%s'\n" % out
+            for m in probes:
+                quoted = "'" + m.replace("'", "'\\''") + "'"
+                script += "_tr %s || echo MISSING; printf '%%s\\n' \"$_lt\"\n" % quoted
+            ran = subprocess.run(["sh", "-c", script], capture_output=True, text=True, check=True).stdout.split("\n")
+            for i, m in enumerate(probes):
+                if ran[i] != forms[m][0]:
+                    fail("lang/%s.po: the shell catalog says %r for %r, the reader says %r" % (code, ran[i], m, forms[m][0]))
+            plural = [m for m in forms if len(forms[m]) > 1]
+            for m in plural:
+                quoted = "'" + m.replace("'", "'\\''") + "'"
+                got = subprocess.run(["sh", "-c", ". '%s'; _trn %s && _lplural 1 && echo $_lpi && _lplural 5 && echo $_lpi && echo \"$_lp0|$_lp1\"" % (out, quoted)],
+                                     capture_output=True, text=True, check=True).stdout.split()
+                if got[:2] != ["0", "1"] or got[2] != "%s|%s" % (forms[m][0], forms[m][1]) and "|".join(forms[m][:2]) not in " ".join(got[2:]):
+                    fail("lang/%s.po: the shell catalog's plural of %r is %r" % (code, m, got))
+    if failures:
+        print("lang_test: %d failed" % len(failures))
+        return 1
+    print("lang_test: ok")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

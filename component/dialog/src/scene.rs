@@ -700,6 +700,7 @@ fn setting_icon(label: &str) -> Option<&'static str> {
         "bat" => "battery-full",
         "passwords" => "key",
         "accounts" => "person",
+        "language" => "gear",
         "talk" => "voice",
         "connections" => "plug",
         _ => return None,
@@ -728,7 +729,7 @@ fn row_drawing(id: &str) -> Option<&'static str> {
 /// says only whether it is on the network, so a USB stick and an SD card take the disk's.
 fn file_icon(r: &crate::model::Row) -> &'static str {
     let id = r.id.as_str();
-    let network = r.columns.iter().any(|c| c == "network drive");
+    let network = r.columns.iter().any(|c| c == "network drive" || *c == spark_theme::lang::tr("network drive"));
     if id == "files:up" {
         "up"
     } else if id == "files:more" {
@@ -1735,10 +1736,10 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 gap(&mut out, m.px(16.0));
                 None
             }
-            Item::Heading(h) => Some((m.px(36.0), K::Head(h.clone(), None))),
+            Item::Heading(h) => Some((m.px(36.0), K::Head(spark_theme::lang::tr(h), None))),
             Item::Dest(d) => {
-                let words = app.dest_state(*d).unwrap_or_else(|| DESTS[*d].purpose.to_string());
-                Some((m.px(44.0), K::Dest(DESTS[*d].name.to_string(), words, dest_icon(DESTS[*d].name))))
+                let words = app.dest_state(*d).unwrap_or_else(|| spark_theme::lang::tr(DESTS[*d].purpose));
+                Some((m.px(44.0), K::Dest(spark_theme::lang::tr(DESTS[*d].name), words, dest_icon(DESTS[*d].name))))
             }
             Item::Setting(i) => {
                 let (label, name, purpose) = SETTINGS[*i];
@@ -1746,7 +1747,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 // settings' own list (v0.161): two lines, as an app's row, its state under its name
                 let icon = setting_icon(label).map(Icon::Drawn);
                 if shape.two {
-                    Some((m.px(52.0), K::App(name.to_string(), words, icon, String::new())))
+                    Some((m.px(52.0), K::App(spark_theme::lang::tr(name), words, icon, String::new())))
                 } else {
                     Some((
                         one,
@@ -1754,7 +1755,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                             icon,
                             sign: "",
                             swatch: vec![],
-                            name: name.to_string(),
+                            name: spark_theme::lang::tr(name),
                             muted: false,
                             words,
                             end: End::None,
@@ -3635,8 +3636,7 @@ const DAY_H: f64 = 84.0;
 /// and underlined, a day with a reminder in the accent; then its rows (the reminders, a new reminder, the time).
 /// Left and Right move the months.
 fn calendar(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
-    use crate::calendar::{shift, weekday, weeks_from, ymd, DAYS, MONTHS};
-    const WEEKDAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    use crate::calendar::{shift, weekday, weeks_from, ymd};
     let m = *pen.m;
     let t = pen.t;
     // a wide window (v0.174): the frame, the month large in the page with each day's reminders, the rows at the left
@@ -3652,8 +3652,15 @@ fn calendar(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
     let x0 = g.inset + m.px(24.0);
     let mut y = g.top;
     if let Some((ty, tm, td)) = app.today {
-        pen.text(x0, y + m.px(24.0), WEEKDAYS[weekday(ty, tm, td) as usize % 7], Size::Small, t.accent, true);
-        let day = format!("{} {} {}", td, MONTHS[(tm - 1) as usize], ty);
+        pen.text(
+            x0,
+            y + m.px(24.0),
+            crate::calendar::weekday_name(weekday(ty, tm, td) as usize % 7),
+            Size::Small,
+            t.accent,
+            true,
+        );
+        let day = format!("{} {} {}", td, crate::calendar::month((tm - 1) as usize), ty);
         let day = pen.fit(&day, Size::Title3, g.w - g.inset - x0);
         pen.text(x0, y + m.px(64.0), &day, Size::Title3, t.ink, false);
         y += m.px(DAY_H);
@@ -3674,13 +3681,13 @@ fn calendar(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             pen.text(
                 mx,
                 y + m.px(24.0),
-                &format!("{} {}", MONTHS[(mo - 1) as usize], yr),
+                &format!("{} {}", crate::calendar::month((mo - 1) as usize), yr),
                 Size::Small,
                 t.accent,
                 true,
             );
             for i in 0..7 {
-                let d = DAYS[(i + usize::from(app.monday_first)) % 7];
+                let d = crate::calendar::day_head((i + usize::from(app.monday_first)) % 7);
                 pen.text_end(mx + (i + 1) as f64 * cw - m.px(10.0), y + m.px(62.0), d, Size::Small, t.muted, false);
             }
             for (w, wk) in weeks_from(yr, mo, app.monday_first).iter().enumerate() {
@@ -3762,7 +3769,7 @@ fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         pick: None,
         k: K::Name {
             icon: None,
-            name: name.to_string(),
+            name: spark_theme::lang::tr(name),
             what: crate::ui::setting_words(app, label, purpose),
         },
     }];

@@ -35,6 +35,8 @@ trap '_rc=$?; [ -z "${NSTAND:-}" ] || kill "$NSTAND" 2>/dev/null || :; [ -n "$_e
 # never the person's own session: a test that notifies, locks or asks a compositor must reach none of it,
 # whatever the shell that started the suite carries
 unset WAYLAND_DISPLAY SWAYSOCK I3SOCK DISPLAY DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR TMUX TMUX_PANE
+# the words in English whatever the machine speaks: the asserts below read English; the Spanish ones set SPARK_LANG=es themselves
+SPARK_LANG=en; export SPARK_LANG
 # tmux looks for its server in a folder of the suite's: with TMUX unset it would find the person's own
 TMUX_TMPDIR=$(tmpd); export TMUX_TMPDIR
 exec </dev/null   # no terminal on stdin: a verb that asks for a password asks nobody here
@@ -154,9 +156,9 @@ PARTS="base layout console screen bar providers theme+art state"
 [ "$(uname -s)" != Darwin ] || PARTS="base+layout console screen bar+providers theme+art+state"
 sections_of() {   # sections_of PART -- the sections a part holds
     case $1 in
-        base) echo "1 2 3 4 5 8 9 10 13 14" ;;
+        base) echo "1 2 3 4 5 8 9 10 10b 13 14" ;;
         layout) echo "15 16 17 18" ;;
-        base+layout) echo "1 2 3 4 5 8 9 10 13 14 15 16 17 18" ;;
+        base+layout) echo "1 2 3 4 5 8 9 10 10b 13 14 15 16 17 18" ;;
         console) echo "19" ;;
         screen) echo "19b" ;;
         bar) echo "20" ;;
@@ -1013,6 +1015,49 @@ for t in minimal full; do
     grep -q 'custom' "$st_t" && bad "starship $t: a segment of spark's" || ok "starship $t: no spark segment on the prompt"
 done
 
+fi
+
+# --- 10b. the language: English is the key, a catalog turns the words, nothing forks per word -----------
+if want 10b; then
+fresh
+# the language is SPARK_LANG, then the config's LANG_UI, then the locale's first word that has a catalog
+_lg=$(env -u SPARK_LANG LANG=es_MX.UTF-8 sh "$SH" panel notes --list 2>&1 | sed -n 1p)
+[ "${_lg#notes }" != "$_lg" ] && printf '%s' "$_lg" | grep -q 'a.n no hay notas' && ok "language: the locale es_MX.UTF-8 turns the words with no system locale made" || bad "language: locale" "$_lg"
+_lg=$(env -u SPARK_LANG LANG=C sh "$SH" panel notes --list 2>&1 | sed -n 1p)
+printf '%s' "$_lg" | grep -q 'no notes yet' && ok "language: the C locale says English" || bad "language: C locale" "$_lg"
+_lg=$(env -u SPARK_LANG LANG=es_ES.UTF-8 LC_ALL=fr_FR.UTF-8 sh "$SH" panel notes --list 2>&1 | sed -n 1p)
+printf '%s' "$_lg" | grep -q 'no notes yet' && ok "language: a locale with no catalog says English" || bad "language: no catalog" "$_lg"
+_lg=$(SPARK_LANG=es sh "$SH" panel clock --list 2>&1 | grep -c 'reloj de 12 horas.*la semana empieza el lunes\|reloj de 12 horas\|la semana empieza el lunes' || :)
+[ "$_lg" -ge 2 ] && ok "language: SPARK_LANG=es turns the clock's rows (reloj de 12 horas, la semana empieza el lunes)" || bad "language: clock rows" "$(SPARK_LANG=es sh "$SH" panel clock --list 2>&1)"
+mkdir -p "$H/.config/spark-shell"; printf 'LANG_UI=es\n' > "$H/.config/spark-shell/config"
+_lg=$(env -u SPARK_LANG LANG=C sh "$SH" panel notes --list 2>&1 | sed -n 1p)
+printf '%s' "$_lg" | grep -q 'a.n no hay notas' && ok "language: LANG_UI=es in the config wins over the locale" || bad "language: config" "$_lg"
+_lg=$(SPARK_LANG=en sh "$SH" panel notes --list 2>&1 | sed -n 1p)
+printf '%s' "$_lg" | grep -q 'no notes yet' && ok "language: SPARK_LANG=en wins over the config (a test pins English)" || bad "language: pin" "$_lg"
+rm -f "$H/.config/spark-shell/config"
+# the page: english, espanol and follow the system, the one in use marked; a choice is kept in the config
+_lg=$(SPARK_LANG=en sh "$SH" panel language --list 2>&1)
+printf '%s\n' "$_lg" | grep -q 'language use es' && printf '%s\n' "$_lg" | grep -q 'language use auto' && printf '%s\n' "$_lg" | grep -q 'language use en' && ok "language: the page lists english, the catalogs and follow the system" || bad "language: page" "$_lg"
+_lg=$(SPARK_LANG=en sh "$SH" panel language use es 2>&1); _lc=$(grep -c '^LANG_UI=es$' "$H/.config/spark-shell/config" 2>/dev/null || :)
+[ "$_lc" = 1 ] && ok "language: use es keeps LANG_UI=es in the config ($_lg)" || bad "language: use es" "$_lg"
+st=0; _lg=$(SPARK_LANG=en sh "$SH" panel language use xx 2>&1) || st=$?
+[ "$st" -ne 0 ] && ! grep -q 'LANG_UI=xx' "$H/.config/spark-shell/config" && ok "language: a language with no catalog is refused and not kept" || bad "language: refuse" "st=$st $_lg"
+# the date: its format and its names come from the catalog; English stays the system's English
+_lg=$(SPARK_LANG=es sh "$SH" panel clock --list 2>&1 | sed -n 1p)
+printf '%s' "$_lg" | grep -Eq ' de [a-z]+ de [0-9]{4}' && ok "language: the clock's date reads in Spanish (day de month de year)" || bad "language: date" "$_lg"
+_lg=$(SPARK_LANG=en sh "$SH" panel clock --list 2>&1 | sed -n 1p)
+printf '%s' "$_lg" | grep -Eq '[A-Z][a-z]+day [0-9]+ [A-Z][a-z]+ [0-9]{4}' && ok "language: the clock's date reads in English" || bad "language: date en" "$_lg"
+# a count: the catalog's plural rule, one form for 1 and the other for the rest
+_lg=$(SPARK_LANG=es sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; tn 1 '%s note' '%s notes'; printf ' '; tn 3 '%s note' '%s notes'; printf ' '; tn 0 '%s note' '%s notes'")
+[ "$_lg" = '1 nota 3 notas 0 notas' ] && ok "language: tn takes the catalog's plural rule (1 nota, 3 notas, 0 notas)" || bad "language: plural" "$_lg"
+_lg=$(SPARK_LANG=en sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; tn 1 '%s note' '%s notes'; printf ' '; tn 3 '%s note' '%s notes'")
+[ "$_lg" = '1 note 3 notes' ] && ok "language: tn in English is one and many" || bad "language: plural en" "$_lg"
+# a message with no entry says itself, and a quote or a percent keeps its meaning
+_lg=$(SPARK_LANG=es sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; t 'a message with no entry %s' 5; printf ' '; t 'brightness %s%%' 70")
+[ "$_lg" = 'a message with no entry 5 brillo 70%' ] && ok "language: no entry says itself; %s and %% keep their meaning" || bad "language: fallback" "$_lg"
+# the generated catalog is the .po: a stale one is made again
+_lg=$(SPARK_LANG=es sh "$SH" panel notes --list 2>&1 | sed -n 1p); _lf=$H/.local/state/spark-shell/lang/es.sh
+[ -s "$_lf" ] && ok "language: the catalog is generated once into the state folder" || bad "language: state file" "$(ls -R "$H/.local/state" 2>&1 | head -5)"
 fi
 
 # --- 13. spark's own palettes, when its clone is at hand -------------------
@@ -8480,7 +8525,7 @@ ok "config: DIALOG_ATTACH, DIALOG_MODEL and DIALOG_TALK take yes or no, DIALOG_A
 printf 'DESKTOP=sway\nAI_ACCESS=maybe\n' > "$HOME/.config/spark-shell/config"; st=0; out=$(sh "$SH" status 2>&1) || st=$?
 [ "$st" -eq 1 ] && printf '%s\n' "$out" | grep -q '^spark-shell: AI_ACCESS=maybe in .*: off, read or act$' && ok "config: AI_ACCESS takes off, read or act; anything else is refused in one line (A2)" || bad "AI_ACCESS refused" "st=$st $out"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
-grep -q "^CONFIG_UNSET=.* -u DIALOG_ATTACH -u DIALOG_ATTACH_TYPES -u DIALOG_MODEL -u DIALOG_TALK -u DIALOG_ANIMATION -u DIALOG_ICONS -u DIALOG_SPACING -u BAR_GLYPHS -u BAR_WORKSPACES -u GLYPH_FAMILY -u WALLPAPER_MOTION -u DISPLAY_IDLE -u DISPLAY_LOCK -u DISPLAY_SAVER -u KEYBOARD -u DO_NOT_DISTURB -u CLOCK_FORMAT -u WEEK_START -u WINPAD_PLACE -u WINPAD_WIDTH -u WINPAD_SIDE_WIDTH -u WINPAD_BAND -u WINPAD_VIEW -u WINPAD_HEIGHT -u VOICE -u VOICE_ENGINE -u VOICE_PREFIX -u VOICE_SUFFIX -u AI_ACCESS'" "$SRC" && grep -q '^AI_ACCESS=act$' "$REPO/config.example" && grep -q '^WINPAD_PLACE=bar$' "$REPO/config.example" && grep -q '^WINPAD_WIDTH=0$' "$REPO/config.example" && grep -q '^WINPAD_SIDE_WIDTH=36$' "$REPO/config.example" && grep -q '^WINPAD_BAND=off$' "$REPO/config.example" && grep -q '^WINPAD_VIEW=icons$' "$REPO/config.example" && grep -q '^WINPAD_HEIGHT=0$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH=yes$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH_TYPES=txt md$' "$REPO/config.example" && grep -q '^DIALOG_MODEL=yes$' "$REPO/config.example" && grep -q '^DIALOG_TALK=yes$' "$REPO/config.example" && grep -q '^DIALOG_ANIMATION=$' "$REPO/config.example" && grep -q '^DIALOG_ICONS=on$' "$REPO/config.example" && grep -q '^DIALOG_SPACING=groups$' "$REPO/config.example" && grep -q '^BAR_GLYPHS=signs$' "$REPO/config.example" && grep -q '^GLYPH_FAMILY=stone$' "$REPO/config.example" && grep -q '^BAR_WORKSPACES=5$' "$REPO/config.example" && grep -q '^WALLPAPER_MOTION=off$' "$REPO/config.example" \
+grep -q "^CONFIG_UNSET=.* -u DIALOG_ATTACH -u DIALOG_ATTACH_TYPES -u DIALOG_MODEL -u DIALOG_TALK -u DIALOG_ANIMATION -u DIALOG_ICONS -u DIALOG_SPACING -u BAR_GLYPHS -u BAR_WORKSPACES -u GLYPH_FAMILY -u WALLPAPER_MOTION -u DISPLAY_IDLE -u DISPLAY_LOCK -u DISPLAY_SAVER -u KEYBOARD -u DO_NOT_DISTURB -u CLOCK_FORMAT -u WEEK_START -u WINPAD_PLACE -u WINPAD_WIDTH -u WINPAD_SIDE_WIDTH -u WINPAD_BAND -u WINPAD_VIEW -u WINPAD_HEIGHT -u VOICE -u VOICE_ENGINE -u VOICE_PREFIX -u VOICE_SUFFIX -u AI_ACCESS -u LANG_UI'" "$SRC" && grep -q '^AI_ACCESS=act$' "$REPO/config.example" && grep -q '^WINPAD_PLACE=bar$' "$REPO/config.example" && grep -q '^WINPAD_WIDTH=0$' "$REPO/config.example" && grep -q '^WINPAD_SIDE_WIDTH=36$' "$REPO/config.example" && grep -q '^WINPAD_BAND=off$' "$REPO/config.example" && grep -q '^WINPAD_VIEW=icons$' "$REPO/config.example" && grep -q '^WINPAD_HEIGHT=0$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH=yes$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH_TYPES=txt md$' "$REPO/config.example" && grep -q '^DIALOG_MODEL=yes$' "$REPO/config.example" && grep -q '^DIALOG_TALK=yes$' "$REPO/config.example" && grep -q '^DIALOG_ANIMATION=$' "$REPO/config.example" && grep -q '^DIALOG_ICONS=on$' "$REPO/config.example" && grep -q '^DIALOG_SPACING=groups$' "$REPO/config.example" && grep -q '^BAR_GLYPHS=signs$' "$REPO/config.example" && grep -q '^GLYPH_FAMILY=stone$' "$REPO/config.example" && grep -q '^BAR_WORKSPACES=5$' "$REPO/config.example" && grep -q '^WALLPAPER_MOTION=off$' "$REPO/config.example" \
     && ok "config: the dialog's keys, the bar's set (#160) and the glyph family (#248) are unset for what spark-shell starts, and config.example shows their defaults, BAR_WORKSPACES the bar's five workspaces" || bad "dialog keys" "$(grep -n DIALOG "$REPO/config.example")"
 # the local gate (#155): every python3 test ci.yml runs is in the gate's list, read from ci.yml itself, with the lint and the
 # dialog's checks; the pre-push hook runs its quick part

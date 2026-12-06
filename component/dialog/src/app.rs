@@ -139,13 +139,19 @@ impl App {
         if let Some(p) = self.files_placeholder() {
             return p.into();
         }
-        let said = if self.answers() { PLACEHOLDER } else { PLACEHOLDER_SEARCH };
+        let answers = self.answers();
         // a place says what its words search (v0.169): search notes or ask
         match &self.view {
             View::Apps | View::Help | View::Dest(_) | View::Section(_) | View::Folder(..) if self.cfg.title.is_none() => {
-                said.replacen("search", &format!("search {}", self.title()), 1)
+                let title = self.title();
+                if answers {
+                    spark_theme::lang::trf("search %s or ask", &title)
+                } else {
+                    spark_theme::lang::trf("search %s", &title)
+                }
             }
-            _ => said.into(),
+            _ if answers => spark_theme::lang::tr(PLACEHOLDER),
+            _ => spark_theme::lang::tr(PLACEHOLDER_SEARCH),
         }
     }
 
@@ -278,7 +284,7 @@ const WORKSPACE_SAYS: [&str; 13] = [
 ];
 /// Settings: a section each, then Talk and Connections, in this order, under their groups (#137); About is a
 /// row of the system place since v0.153 (a place of the home from v0.114, #136). Appearance first since v0.166.
-pub const SETTINGS: [(&str, &str, &str); 23] = [
+pub const SETTINGS: [(&str, &str, &str); 24] = [
     ("theme", "theme", "palette, wallpaper and text"),
     ("wallpaper", "wallpaper", "the desktop picture"),
     ("display", "display", "screens, brightness, idle and lock"),
@@ -300,6 +306,7 @@ pub const SETTINGS: [(&str, &str, &str); 23] = [
     ("bat", "battery", "charge"),
     ("passwords", "passwords", "saved passwords and the keyring"),
     ("accounts", "accounts", "people, their roles, the AI's reach"),
+    ("language", "language & region", "words, dates and units"),
     ("talk", "voice input", "click the mic, or off"),
     ("connections", "connections", "tools and the model"),
 ];

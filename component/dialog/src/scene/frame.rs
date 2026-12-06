@@ -813,7 +813,9 @@ impl Desk {
             let words = super::heading_words(g);
             let (name, rest) = super::heading_parts(&words);
             let screen = rest.rsplit(" \u{b7} ").next().unwrap_or("").trim().to_string();
-            let this = rest.split(" \u{b7} ").any(|w| w.trim() == "this one");
+            let this = rest
+                .split(" \u{b7} ")
+                .any(|w| w.trim() == "this one" || w.trim() == spark_theme::lang::tr("this one"));
             if !screens.iter().any(|s| s.0 == screen) {
                 screens.push((screen.clone(), shape(&screen), vec![]));
             }
@@ -1045,7 +1047,7 @@ impl Month {
 /// The month drawn as a page has it: the days' initials, then a week a line, each day its number at its corner, today
 /// in the accent and underlined, the day lit on the lit row's ground, a day's first reminder under its number.
 pub(super) fn draw_month(pen: &mut Pen, mo: &Month, x: f64, top: f64, w: f64, bottom: f64) {
-    use crate::calendar::{weeks_from, DAYS};
+    use crate::calendar::weeks_from;
     let m = *pen.m;
     let t = pen.t;
     let cw = (w / 7.0).floor();
@@ -1053,7 +1055,7 @@ pub(super) fn draw_month(pen: &mut Pen, mo: &Month, x: f64, top: f64, w: f64, bo
         return;
     }
     for i in 0..7 {
-        let d = DAYS[(i + usize::from(mo.monday)) % 7];
+        let d = crate::calendar::day_head((i + usize::from(mo.monday)) % 7);
         pen.text(x + i as f64 * cw + m.px(10.0), top + m.px(20.0), d, Size::Small, t.muted, false);
     }
     pen.fill(x, top + m.px(DAYS_H) - 1.0, cw * 7.0, 1.0, t.lit);
@@ -1097,8 +1099,7 @@ pub(super) fn draw_month(pen: &mut Pen, mo: &Month, x: f64, top: f64, w: f64, bo
 /// The Calendar's page: the month of the reminder lit, else the month shown, large, each day's reminders in it; over it
 /// the day lit or today; beside it a new reminder, the months before and after, and the lit reminder's own steps.
 pub(super) fn calendar(app: &App, pen: &Pen, f: &Frame, items: &[Item]) -> Look {
-    use crate::calendar::{shift, weekday, ymd, MONTHS};
-    const WEEKDAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    use crate::calendar::{shift, weekday, ymd};
     let m = *pen.m;
     let room = f.page.right - f.page.left;
     let Some((ty, tm, td)) = app.today else { return Look::default() };
@@ -1134,12 +1135,17 @@ pub(super) fn calendar(app: &App, pen: &Pen, f: &Frame, items: &[Item]) -> Look 
     };
     let (dy, dm, dd) = lit_day.unwrap_or((ty, tm, td));
     let _ = lit_row;
-    let named = format!("{} {} {}", WEEKDAYS[weekday(dy, dm, dd) as usize % 7], dd, MONTHS[(dm - 1) as usize]);
+    let named = format!(
+        "{} {} {}",
+        crate::calendar::weekday_name(weekday(dy, dm, dd) as usize % 7),
+        dd,
+        crate::calendar::month((dm - 1) as usize)
+    );
     let what = if (dy, dm, dd) == (ty, tm, td) { format!("today, {named}") } else { named };
     let count = |n: usize| if n == 1 { "1 reminder".to_string() } else { format!("{n} reminders") };
     let ahead = reminders.iter().filter(|r| (r.0, r.1, r.2) >= (ty, tm, td)).count();
     let mut look = Look {
-        name: format!("{} {}", MONTHS[(month - 1) as usize], year),
+        name: format!("{} {}", crate::calendar::month((month - 1) as usize), year),
         what,
         facts: vec![("this month".to_string(), count(mine.len())), ("ahead".to_string(), count(ahead))],
         ..Look::default()

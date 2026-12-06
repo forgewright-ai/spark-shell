@@ -231,6 +231,8 @@ fi
 # the modules, sourced in this order
 # shellcheck source=src/core.sh
 . "$REPO/src/core.sh"
+# shellcheck source=src/lang.sh
+. "$REPO/src/lang.sh"
 # shellcheck source=src/store.sh
 . "$REPO/src/store.sh"
 # shellcheck source=src/compositor.sh
@@ -367,6 +369,7 @@ main() {
     done
     case ${1:-} in -h|--help) usage; return 0 ;; esac   # a verb's -h answers first
     runtime_adopt
+    lang_init
     case $sub in
         -h|--help|help) usage ;;
         on) cmd_on "$@" ;;

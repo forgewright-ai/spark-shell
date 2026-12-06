@@ -15,10 +15,12 @@ import subprocess
 import sys
 import time
 
+from spark_lang import tr
+
 
 class Refused(Exception):
     def __init__(self, message, status="failed"):
-        super().__init__(message)
+        super().__init__(tr(message))
         self.status = status
 
 

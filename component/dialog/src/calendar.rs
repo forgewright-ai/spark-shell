@@ -16,6 +16,28 @@ pub const MONTHS: [&str; 12] = [
     "December",
 ];
 pub const DAYS: [&str; 7] = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
+pub const WEEKDAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+/// The names in the person's language, said once: the English ones are the catalog's keys.
+fn said() -> &'static (Vec<String>, Vec<String>, Vec<String>) {
+    static SAID: std::sync::OnceLock<(Vec<String>, Vec<String>, Vec<String>)> = std::sync::OnceLock::new();
+    SAID.get_or_init(|| {
+        let tr = |a: &[&str]| a.iter().map(|w| spark_theme::lang::tr(w)).collect::<Vec<_>>();
+        (tr(&MONTHS), tr(&DAYS), tr(&WEEKDAYS))
+    })
+}
+/// A month's name, 0 for January.
+pub fn month(i: usize) -> &'static str {
+    &said().0[i % 12]
+}
+/// A weekday's short head, 0 for Sunday.
+pub fn day_head(i: usize) -> &'static str {
+    &said().1[i % 7]
+}
+/// A weekday's name, 0 for Sunday.
+pub fn weekday_name(i: usize) -> &'static str {
+    &said().2[i % 7]
+}
 
 pub fn leap(y: i32) -> bool {
     (y % 4 == 0 && y % 100 != 0) || y % 400 == 0

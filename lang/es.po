@@ -1,0 +1,513 @@
+# Spanish (neutral international), spark-shell's words. English is the key.
+# Labels start in lowercase, as the English ones do. Industry terms: red, pantalla, sonido, cerrar sesion, apagar.
+msgid ""
+msgstr ""
+"Project-Id-Version: spark-shell\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+# --- home: the places
+msgid "apps"
+msgstr "aplicaciones"
+
+msgid "open an application"
+msgstr "abrir una aplicación"
+
+msgid "files"
+msgstr "archivos"
+
+msgid "browse your home"
+msgstr "explorar tu carpeta personal"
+
+msgid "workspaces"
+msgstr "espacios de trabajo"
+
+msgid "windows and layouts"
+msgstr "ventanas y disposiciones"
+
+msgid "notes"
+msgstr "notas"
+
+msgid "write and find"
+msgstr "escribir y buscar"
+
+msgid "calendar"
+msgstr "calendario"
+
+msgid "dates and reminders"
+msgstr "fechas y recordatorios"
+
+msgid "settings"
+msgstr "configuración"
+
+msgid "devices and appearance"
+msgstr "dispositivos y apariencia"
+
+msgid "system"
+msgstr "sistema"
+
+msgid "health check, disk usage, processes"
+msgstr "revisión, uso del disco, procesos"
+
+msgid "help"
+msgstr "ayuda"
+
+msgid "commands and shortcuts"
+msgstr "comandos y atajos"
+
+msgid "power"
+msgstr "energía"
+
+msgid "lock, log out, restart, shut down"
+msgstr "bloquear, cerrar sesión, reiniciar, apagar"
+
+# --- the prompt
+msgid "search"
+msgstr "buscar"
+
+msgid "search %s"
+msgstr "buscar en %s"
+
+msgid "search %s or ask"
+msgstr "buscar en %s o preguntar"
+
+msgid "search or ask"
+msgstr "buscar o preguntar"
+
+# --- settings: a name, what it is for
+msgid "theme"
+msgstr "tema"
+
+msgid "palette, wallpaper and text"
+msgstr "paleta, fondo de pantalla y texto"
+
+msgid "wallpaper"
+msgstr "fondo de pantalla"
+
+msgid "the desktop picture"
+msgstr "la imagen del escritorio"
+
+msgid "display"
+msgstr "pantalla"
+
+msgid "screens, brightness, idle and lock"
+msgstr "pantallas, brillo, inactividad y bloqueo"
+
+msgid "bar"
+msgstr "barra"
+
+msgid "the status bar"
+msgstr "la barra de estado"
+
+msgid "sound"
+msgstr "sonido"
+
+msgid "output and volume"
+msgstr "salida y volumen"
+
+msgid "microphone"
+msgstr "micrófono"
+
+msgid "input and level"
+msgstr "entrada y nivel"
+
+msgid "media"
+msgstr "multimedia"
+
+msgid "what plays, and its controls"
+msgstr "lo que suena y sus controles"
+
+msgid "wi-fi"
+msgstr "wi-fi"
+
+msgid "networks"
+msgstr "redes"
+
+msgid "bluetooth"
+msgstr "bluetooth"
+
+msgid "devices nearby"
+msgstr "dispositivos cercanos"
+
+msgid "network"
+msgstr "red"
+
+msgid "the wired connection"
+msgstr "la conexión por cable"
+
+msgid "VPN"
+msgstr "VPN"
+
+msgid "WireGuard and OpenVPN profiles"
+msgstr "perfiles de WireGuard y OpenVPN"
+
+msgid "firewall"
+msgstr "cortafuegos"
+
+msgid "traffic rules and guarded recovery"
+msgstr "reglas de tráfico y recuperación protegida"
+
+msgid "storage"
+msgstr "almacenamiento"
+
+msgid "drives and free space"
+msgstr "unidades y espacio libre"
+
+msgid "keyboard"
+msgstr "teclado"
+
+msgid "layouts, repeat and compose"
+msgstr "distribuciones, repetición y composición"
+
+msgid "mouse"
+msgstr "ratón"
+
+msgid "speed, scroll and buttons"
+msgstr "velocidad, desplazamiento y botones"
+
+msgid "touchpad"
+msgstr "panel táctil"
+
+msgid "tap, scroll and clicks"
+msgstr "toque, desplazamiento y clics"
+
+msgid "notifications"
+msgstr "notificaciones"
+
+msgid "do not disturb, the last few"
+msgstr "no molestar, las últimas"
+
+msgid "lock, suspend, restart"
+msgstr "bloquear, suspender, reiniciar"
+
+msgid "battery"
+msgstr "batería"
+
+msgid "charge"
+msgstr "carga"
+
+msgid "passwords"
+msgstr "contraseñas"
+
+msgid "saved passwords and the keyring"
+msgstr "contraseñas guardadas y el llavero"
+
+msgid "accounts"
+msgstr "cuentas"
+
+msgid "people, their roles, the AI's reach"
+msgstr "personas, sus roles y el alcance de la IA"
+
+msgid "language & region"
+msgstr "idioma y región"
+
+msgid "words, dates and units"
+msgstr "palabras, fechas y unidades"
+
+msgid "voice input"
+msgstr "entrada de voz"
+
+msgid "click the mic, or off"
+msgstr "pulsa el micrófono, o desactivada"
+
+msgid "click the mic"
+msgstr "pulsa el micrófono"
+
+msgid "connections"
+msgstr "conexiones"
+
+msgid "tools and the model"
+msgstr "herramientas y el modelo"
+
+# --- settings: the groups
+msgid "appearance"
+msgstr "apariencia"
+
+msgid "devices"
+msgstr "dispositivos"
+
+msgid "security"
+msgstr "seguridad"
+
+msgid "spark"
+msgstr "spark"
+
+# --- the language page
+msgid "follow the system"
+msgstr "seguir el sistema"
+
+msgid "dates, numbers and sizes follow the language"
+msgstr "las fechas, los números y los tamaños siguen el idioma"
+
+# --- the pages' titles and rows
+msgid "a conversation, in this window"
+msgstr "una conversación, en esta ventana"
+
+msgid "the last thing done, taken back"
+msgstr "lo último que se hizo, deshecho"
+
+msgid "the project, the license, the credits"
+msgstr "el proyecto, la licencia, los créditos"
+
+msgid "native print service unavailable"
+msgstr "el servicio de impresión no está disponible"
+
+msgid "%s native print queue"
+msgid_plural "%s native print queues"
+msgstr[0] "%s cola de impresión"
+msgstr[1] "%s colas de impresión"
+
+msgid "down: no carrier on the wire"
+msgstr "sin conexión: no hay señal en el cable"
+
+msgid "no wire"
+msgstr "sin cable"
+
+msgid "no service answers"
+msgstr "ningún servicio responde"
+
+msgid "not connected"
+msgstr "sin conexión"
+
+msgid "no controller"
+msgstr "sin controlador"
+
+msgid "nothing connected"
+msgstr "nada conectado"
+
+msgid "nothing found"
+msgstr "no se encontró nada"
+
+msgid "no battery"
+msgstr "sin batería"
+
+msgid "on"
+msgstr "activado"
+
+msgid "off"
+msgstr "desactivado"
+
+msgid "muted"
+msgstr "silenciado"
+
+msgid "recording"
+msgstr "grabando"
+
+msgid "%s note"
+msgid_plural "%s notes"
+msgstr[0] "%s nota"
+msgstr[1] "%s notas"
+
+msgid "no notes yet"
+msgstr "aún no hay notas"
+
+msgid "new note"
+msgstr "nueva nota"
+
+msgid "empty note"
+msgstr "nota vacía"
+
+msgid "%s more"
+msgstr "%s más"
+
+msgid "due now: %s"
+msgstr "vence ahora: %s"
+
+msgid "none ahead"
+msgstr "ninguno pendiente"
+
+msgid "%s today, %s after"
+msgstr "%s hoy, %s después"
+
+msgid "done"
+msgstr "hecho"
+
+msgid "again in 10 minutes"
+msgstr "otra vez en 10 minutos"
+
+msgid "brightness %s%%"
+msgstr "brillo %s%%"
+
+msgid "speed %s"
+msgstr "velocidad %s"
+
+msgid "natural scroll %s"
+msgstr "desplazamiento natural %s"
+
+msgid "tap to click %s"
+msgstr "tocar para hacer clic %s"
+
+msgid "do not disturb"
+msgstr "no molestar"
+
+msgid "%s on the screen"
+msgstr "%s en pantalla"
+
+msgid "no drive plugged in"
+msgstr "ninguna unidad conectada"
+
+msgid "1 drive"
+msgstr "1 unidad"
+
+msgid "%s drives"
+msgstr "%s unidades"
+
+msgid "1 network drive"
+msgstr "1 unidad de red"
+
+msgid "%s network drives"
+msgstr "%s unidades de red"
+
+msgid "none saved yet"
+msgstr "ninguna guardada aún"
+
+msgid "%s saved"
+msgstr "%s guardadas"
+
+msgid "last: %s"
+msgstr "última: %s"
+
+msgid "%s allowed"
+msgstr "%s permitidas"
+
+msgid "every app allowed"
+msgstr "todas las aplicaciones permitidas"
+
+msgid "Enter opens one"
+msgstr "Intro abre una"
+
+# --- the clock
+msgid "zone %s"
+msgstr "zona %s"
+
+msgid "%s hour clock"
+msgstr "reloj de %s horas"
+
+msgid "week starts on %s"
+msgstr "la semana empieza el %s"
+
+msgid "sunday"
+msgstr "domingo"
+
+msgid "monday"
+msgstr "lunes"
+
+msgid "change time zone"
+msgstr "cambiar la zona horaria"
+
+# --- power
+msgid "lock"
+msgstr "bloquear"
+
+msgid "log out"
+msgstr "cerrar sesión"
+
+msgid "suspend"
+msgstr "suspender"
+
+msgid "suspend: this machine cannot suspend"
+msgstr "suspender: este equipo no puede suspenderse"
+
+msgid "restart"
+msgstr "reiniciar"
+
+msgid "shut down"
+msgstr "apagar"
+
+# --- words the dialog matches in what the shell sends
+msgid "network drive"
+msgstr "unidad de red"
+
+msgid "this one"
+msgstr "esta"
+
+msgid "by kind"
+msgstr "por tipo"
+
+# --- dates: the format is a message too
+msgid "%A %d %B %Y"
+msgstr "%A %d de %B de %Y"
+
+msgid "%A %d %B"
+msgstr "%A %d de %B"
+
+msgid "January"
+msgstr "enero"
+
+msgid "February"
+msgstr "febrero"
+
+msgid "March"
+msgstr "marzo"
+
+msgid "April"
+msgstr "abril"
+
+msgid "May"
+msgstr "mayo"
+
+msgid "June"
+msgstr "junio"
+
+msgid "July"
+msgstr "julio"
+
+msgid "August"
+msgstr "agosto"
+
+msgid "September"
+msgstr "septiembre"
+
+msgid "October"
+msgstr "octubre"
+
+msgid "November"
+msgstr "noviembre"
+
+msgid "December"
+msgstr "diciembre"
+
+msgid "Sunday"
+msgstr "domingo"
+
+msgid "Monday"
+msgstr "lunes"
+
+msgid "Tuesday"
+msgstr "martes"
+
+msgid "Wednesday"
+msgstr "miércoles"
+
+msgid "Thursday"
+msgstr "jueves"
+
+msgid "Friday"
+msgstr "viernes"
+
+msgid "Saturday"
+msgstr "sábado"
+
+msgid "Su"
+msgstr "do"
+
+msgid "Mo"
+msgstr "lu"
+
+msgid "Tu"
+msgstr "ma"
+
+msgid "We"
+msgstr "mi"
+
+msgid "Th"
+msgstr "ju"
+
+msgid "Fr"
+msgstr "vi"
+
+msgid "Sa"
+msgstr "sá"
