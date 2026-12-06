@@ -391,7 +391,7 @@ msgid "speed %s"
 msgstr "velocidad %s"
 
 msgid "natural scroll %s"
-msgstr "desplaz. natural %s"
+msgstr "scroll natural %s"
 
 msgid "tap to click %s"
 msgstr "tocar para clic %s"
@@ -9492,9 +9492,6 @@ msgid "workspace %s"
 msgstr "espacio de trabajo %s"
 
 msgid "current"
-msgstr "actual"
-
-msgid "workspace|this one"
 msgstr "actual"
 
 msgid "none saved: save this workspace to keep one"

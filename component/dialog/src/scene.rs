@@ -593,6 +593,37 @@ impl Pen<'_> {
             s.to_string()
         }
     }
+    /// Words cut to a room in pixels at a whole part (the parts the middle dot joins) or, where one part alone is too
+    /// long, at a word: an ellipsis where they are cut, never in the middle of a word.
+    fn fit_words(&self, s: &str, size: Size, room: f64) -> String {
+        let n = (room / self.m.adv(size)).floor().max(0.0) as usize;
+        if cells(s) <= n {
+            return s.to_string();
+        }
+        let room = n.saturating_sub(1);
+        let mut kept = String::new();
+        for part in s.split(crate::ui::SEP) {
+            let next = if kept.is_empty() {
+                part.to_string()
+            } else {
+                format!("{}{}{}", kept, crate::ui::SEP, part)
+            };
+            if cells(&next) > room {
+                break;
+            }
+            kept = next;
+        }
+        if kept.is_empty() {
+            let head = cut(s, room);
+            let whole = s[head.len()..].starts_with(' ');
+            kept = if whole {
+                head.trim_end().to_string()
+            } else {
+                head.rsplit_once(' ').map_or(head.clone(), |(a, _)| a.trim_end().to_string())
+            };
+        }
+        format!("{kept}\u{2026}")
+    }
     fn hit(&mut self, x: f64, y: f64, w: f64, h: f64, target: Target) {
         self.hits.push(Hit { x, y, w, h, target });
     }
@@ -1147,7 +1178,9 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
     let (place, mut sub) = (app.title(), if beside { String::new() } else { app.subtitle() });
     let count = if holds && count.is_empty() { std::mem::take(&mut sub) } else { count };
     let right = g.w - g.inset;
-    let count = pen.fit(&count, Size::Small, ((right - g.inset) / 2.0).floor()); // a long state leaves the place its names
+    // a long state takes what the place's names leave, never less than half the line, and is cut at a word, never in one
+    let names_w = pen.width(&spark_theme::lang::tr("home"), Size::Small) + pen.width(&place, Size::Small) + 8.0 * m.sw;
+    let count = pen.fit_words(&count, Size::Small, ((right - g.inset) / 2.0).max(right - g.inset - names_w).floor());
     let said = pen.text_end(right, base, &count, Size::Small, t.muted, false);
     if k == Kind::Files && app.files_pane_view().is_some() && app.folder.as_ref().is_some_and(|(_, _, rows)| rows.state.is_some()) {
         pen.hit(
@@ -3633,14 +3666,14 @@ fn heading_words(text: &str) -> String {
     out.join(" ")
 }
 
-/// A workspace group's fixed words in the person's language: "workspace 3" and "this one"; its label and its screen are
-/// the person's own and stay.
+/// A workspace group's fixed words in the person's language: "workspace 3" and "current" (one msgid, as the window
+/// facts say it); its label and its screen are the person's own and stay.
 fn heading_said(words: &str) -> String {
     words
         .split(" \u{b7} ")
         .map(|p| match p.strip_prefix("workspace ") {
             Some(n) => spark_theme::lang::trf("workspace %s", n),
-            None if p == "this one" => spark_theme::lang::trc("workspace", p),
+            None if p == "current" => spark_theme::lang::tr(p),
             None => p.to_string(),
         })
         .collect::<Vec<_>>()
