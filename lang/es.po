@@ -8281,3 +8281,69 @@ msgstr "su variante %s nombra %s, que no es un archivo normal en la carpeta de %
 
 msgid "its %s variant names %s: %s"
 msgstr "su variante %s nombra %s: %s"
+
+msgid "bar text %s %s auto follows the screen"
+msgstr "bar text %s %s auto sigue a la pantalla"
+
+msgid "bar text %s stays (6 to 40)"
+msgstr "el texto de la barra %s se mantiene (de 6 a 40)"
+
+msgid "bar text auto, %s now %s it follows the screen"
+msgstr "bar text auto, ahora %s %s sigue a la pantalla"
+
+msgid "bar text auto, %s now %s the text size, larger on a screen of many pixels"
+msgstr "bar text auto, ahora %s %s el tamaño del texto, mayor en una pantalla de muchos píxeles"
+
+msgid "bar workspaces %s %s the workspaces that always have a place on the bar"
+msgstr "bar workspaces %s %s los espacios de trabajo que siempre tienen un lugar en la barra"
+
+msgid "tray off %s the apps keep running; their icons stay off the bar"
+msgstr "tray off %s las apps siguen en ejecución; sus iconos no aparecen en la barra"
+
+msgid "tray on %s the apps' icons show at the bar's end"
+msgstr "tray on %s los iconos de las apps aparecen al final de la barra"
+
+msgid "tray: off, the bar wears its own glyphs alone (spark-shell bar tray on shows the apps' icons)"
+msgstr "tray: off, la barra muestra solo sus propios signos (spark-shell bar tray on muestra los iconos de las apps)"
+
+msgid "%s %s, back in %s seconds unless kept"
+msgstr "%s %s, vuelve en %s segundos si no se conserva"
+
+msgid "%s is %s already"
+msgstr "%s ya está %s"
+
+msgid "%s is back as it was"
+msgstr "%s ha vuelto como estaba"
+
+msgid "%s; recovery is unconfirmed and those changes are preserved"
+msgstr "%s; la recuperación no está confirmada y esos cambios se conservan"
+
+msgid "nothing can be noted in %s, so no change is tried"
+msgstr "no se puede anotar nada en %s, así que no se prueba ningún cambio"
+
+msgid "nothing is being tried on %s: it was kept, or it went back"
+msgstr "no se está probando nada en %s: se conservó o volvió atrás"
+
+msgid "the resolution %s has now is not known, so none is tried"
+msgstr "no se conoce la resolución que tiene %s ahora, así que no se prueba ninguna"
+
+msgid "%s has no level to pin: a pin is for %s"
+msgstr "%s no tiene nivel que fijar: una fijación es para %s"
+
+msgid "%s is no module of the bar"
+msgstr "%s no es un módulo de la barra"
+
+msgid "%s moved %s in %s"
+msgstr "%s se movió %s en %s"
+
+msgid "%s pinned with gauge"
+msgstr "%s fijado con medidor"
+
+msgid "the bar shows a gauge and a number for %s"
+msgstr "la barra muestra un medidor y un número para %s"
+
+msgid "the bar shows a gauge and a number for %s, and a number for %s"
+msgstr "la barra muestra un medidor y un número para %s, y un número para %s"
+
+msgid "the bar shows a number for %s"
+msgstr "la barra muestra un número para %s"

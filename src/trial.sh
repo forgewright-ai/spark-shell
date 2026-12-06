@@ -29,7 +29,7 @@ trial_put() { ( umask 077; mkdir -p "${_trf%/*}" && _tpn=$(mktemp "$_trf.XXXXXX"
 trial_locked() { display_locked trial_locked_now "$@"; }
 trial_locked_now() (   # trial_locked COMMAND... -- one at a time, _trf the state: the dialog's calls and the timer
     _trf=$(trial_file) || { echo 'a screen is tried with XDG_RUNTIME_DIR set, and it is not here'; exit 1; }
-    ( umask 077; mkdir -p "${_trf%/*}" ) 2>/dev/null || { echo "nothing can be noted in $XDG_RUNTIME_DIR, so no change is tried"; exit 1; }
+    ( umask 077; mkdir -p "${_trf%/*}" ) 2>/dev/null || { echo "$(tl 'nothing can be noted in %s, so no change is tried' "$XDG_RUNTIME_DIR")"; exit 1; }
     locked "$_trf.lock" screen 8 "$@"
 )
 trial_start() {   # trial_start PORT scale|mode|transform VALUE -- the change at once; it goes back unless kept. What the dialog shows is $TMP/screen.trial
@@ -40,28 +40,28 @@ trial_start() {   # trial_start PORT scale|mode|transform VALUE -- the change at
 trial_apply() {   # trial_apply PORT KIND VALUE -- under the lock
     trial_settle_now || return 1
     _tar=$(screen_find "$1"); _tap=$(printf '%s' "$_tar" | cut -f1)
-    _tai=$(screen_ref "$(printf '%s' "$_tar" | cut -f2)" "$_tap") || refuse "that screen has no name $WM_NAME can be told"
+    _tai=$(screen_ref "$(printf '%s' "$_tar" | cut -f2)" "$_tap") || refuse "$(tl 'that screen has no name %s can be told' "$WM_NAME")"
     screen_setting "$_tap" "$2" "$3"   # _cmd
-    if trial_in_use "$_tar" "$2" "$3"; then printf 'null' > "$TMP/screen.undo"; echo "$_tap is $(trial_words "$2" "$3") already"; return 0; fi
+    if trial_in_use "$_tar" "$2" "$3"; then printf 'null' > "$TMP/screen.undo"; echo "$(tl '%s is %s already' "$_tap" "$(trial_words "$2" "$3")")"; return 0; fi
     case $2 in
-        mode) _tab=$(printf '%s' "$_tar" | cut -f4); [ -n "$_tab" ] || refuse "the resolution $_tap has now is not known, so none is tried" ;;
+        mode) _tab=$(printf '%s' "$_tar" | cut -f4); [ -n "$_tab" ] || refuse "$(tl 'the resolution %s has now is not known, so none is tried' "$_tap")" ;;
         scale) _tab=$(printf '%s' "$_tar" | cut -f5) ;;
         *) _tab=$(printf '%s' "$_tar" | cut -f11); : "${_tab:=normal}" ;;
     esac
     _tat=$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n'); _tas=$(trial_words "$2" "$3")
     printf '%s\n' "token$US$_tat" "port$US$_tap" "ref$US$_tai" "identity$US$(screen_target_sum "$_tar")" "tried$US$_cmd" "said$US$_tas" "undo$US$2 $_tap $2=$_tab" "back$US$2 $_tab" > "$TMP/trial"
     # the state, then the timer, then the change: cut short anywhere, what was there comes back
-    trial_put < "$TMP/trial" 2>/dev/null || refuse "nothing can be noted in $XDG_RUNTIME_DIR, so no change is tried"
+    trial_put < "$TMP/trial" 2>/dev/null || refuse "$(tl 'nothing can be noted in %s, so no change is tried' "$XDG_RUNTIME_DIR")"
     trial_timer_start "$_tat"; printf '%s\n' "pid$US$_tti" >> "$TMP/trial"
     trial_put < "$TMP/trial" || { trial_end; echo "$(tl 'the display recovery timer could not be recorded; nothing changed')"; return 1; }
-    screen_send "$_tai" "$_tap" "$_cmd" || { trial_end; refuse "$WM_NAME refused: output $_tap $_cmd"; }
+    screen_send "$_tai" "$_tap" "$_cmd" || { trial_end; refuse "$(tl '%s refused: output %s %s' "$WM_NAME" "$_tap" "$_cmd")"; }
     read_once_end
     trial_in_use "$(screen_find "$_tap")" "$2" "$3" || { trial_restore; echo "$(tl 'the display did not confirm the requested setting')"; return 1; }
     screen_arrange "$_tap" || { trial_restore; echo "$(tl 'the screens could not be placed edge to edge; the trial went back')"; return 1; }   # its size changed: the others move, live alone
     layout_refit_soon screen
     jq -cn --arg said "$_tas" --argjson s "$(trial_seconds)" --arg n "$_tap" --arg trial "$_tat" \
         '{said: $said, seconds: $s, keep: {name: "display_keep", arguments: {screen: $n, trial:$trial}}, back: {name: "display_back", arguments: {screen: $n, trial:$trial}}}' > "$TMP/screen.trial"
-    echo "$_tap $_tas, back in $(trial_seconds) seconds unless kept"
+    echo "$(tl '%s %s, back in %s seconds unless kept' "$_tap" "$_tas" "$(trial_seconds)")"
 }
 trial_in_use() {   # trial_in_use ROW KIND VALUE -> 0 when the screen has it already
     case $2 in
@@ -101,7 +101,7 @@ trial_conflict() {   # preserve evidence and external state without blocking fut
     receipt_begin display "$(jq -cn --arg port "$(trial_get port)" '{port:$port}')" \
         "$(jq -cn --rawfile trial "$_trf" '{trial:$trial}')" "$(jq -cn --arg reason "$1" '{reason:$reason}')" >/dev/null || return 1
     trial_end
-    echo "$1; recovery is unconfirmed and those changes are preserved"
+    echo "$(tl '%s; recovery is unconfirmed and those changes are preserved' "$1")"
     printf 'unconfirmed\n' > "$TMP/action.status"
     return 1
 }
@@ -150,9 +150,9 @@ trial_answer() {   # trial_answer keep|back PORT TOKEN -- the person's word on t
     trial_locked trial_answer_now "$@"
 }
 trial_answer_now() {
-    [ -s "$_trf" ] && [ "$(trial_get port)" = "$2" ] || { echo "nothing is being tried on $2: it was kept, or it went back"; return 1; }
+    [ -s "$_trf" ] && [ "$(trial_get port)" = "$2" ] || { echo "$(tl 'nothing is being tried on %s: it was kept, or it went back' "$2")"; return 1; }
     [ -n "${3:-}" ] && [ "$(trial_get token)" = "$3" ] || { echo "$(tl 'that display trial is no longer current; inspect the screen again')"; return 1; }
-    if [ "$1" = back ]; then trial_restore || return 1; echo "$2 is back as it was"; return 0; fi
+    if [ "$1" = back ]; then trial_restore || return 1; echo "$(tl '%s is back as it was' "$2")"; return 0; fi
     _tns=$(trial_get said); _tnu=$(trial_get undo)
     _tnport=$(trial_get port); _tnidentity=$(screen_find "$_tnport" | cut -f2)
     _tntoken=$(receipt_begin display "$(jq -cn --arg port "$_tnport" --arg identity "$_tnidentity" '{port:$port,identity:$identity}')" "$(jq -cn --arg command "$(trial_get back)" '{command:$command}')" '{}') || return 1

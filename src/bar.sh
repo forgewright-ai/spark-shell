@@ -905,7 +905,7 @@ bar_text() {   # bar_text [auto|N|bigger|smaller]
     bar_desktop_here
     _bts=$(bar_line_font "$(font_spec)"); _bts=${_bts##* }
     if [ -z "${1:-}" ]; then
-        if [ "$BAR_TEXT" = auto ]; then echo "bar text auto, $_bts now $PANEL_SEP the text size, larger on a screen of many pixels"; else echo "bar text $BAR_TEXT $PANEL_SEP auto follows the screen"; fi
+        if [ "$BAR_TEXT" = auto ]; then echo "$(tl 'bar text auto, %s now %s the text size, larger on a screen of many pixels' "$_bts" "$PANEL_SEP")"; else echo "$(tl 'bar text %s %s auto follows the screen' "$BAR_TEXT" "$PANEL_SEP")"; fi
         return 0
     fi
     bar_text_step "$1" || exit 1
@@ -919,7 +919,7 @@ bar_text_step() {   # bar_text_step auto|N|bigger|smaller -> the receipt, or exi
         [6-9]|[1-3][0-9]|40) _btn=$1 ;;
         *) echo "$(tl 'bar text takes auto, a size from 6 to 40, bigger or smaller')"; return 1 ;;
     esac
-    [ "$_btn" = auto ] || { [ "$_btn" -ge 6 ] && [ "$_btn" -le 40 ]; } || { echo "bar text $_bts stays (6 to 40)"; return 1; }
+    [ "$_btn" = auto ] || { [ "$_btn" -ge 6 ] && [ "$_btn" -le 40 ]; } || { echo "$(tl 'bar text %s stays (6 to 40)' "$_bts")"; return 1; }
     BAR_TEXT=$_btn; export BAR_TEXT
     ! sparkbar_draws || bar_line_font > "$(sparkbar_file font)" 2>/dev/null || :   # first: the running bar's loop, which follows the config, asks for no bar of its own
     config_set BAR_TEXT "$_btn" >/dev/null
@@ -931,23 +931,23 @@ bar_text_step() {   # bar_text_step auto|N|bigger|smaller -> the receipt, or exi
     winpad_again   # the pad's text follows
     layout_refit_soon   # the bar's height changed
     _bts=$(bar_line_font "$(font_spec)"); _bts=${_bts##* }
-    if [ "$_btn" = auto ]; then echo "bar text auto, $_bts now $PANEL_SEP it follows the screen"; else echo "bar text $_btn"; fi
+    if [ "$_btn" = auto ]; then echo "$(tl 'bar text auto, %s now %s it follows the screen' "$_bts" "$PANEL_SEP")"; else echo "$(tl 'bar text %s' "$_btn")"; fi
 }
 bar_workspaces() {   # bar_workspaces [COUNT]
     bar_desktop_here
-    [ -n "${1:-}" ] || { echo "bar workspaces $BAR_WORKSPACES $PANEL_SEP the workspaces that always have a place on the bar"; return 0; }
+    [ -n "${1:-}" ] || { echo "$(tl 'bar workspaces %s %s the workspaces that always have a place on the bar' "$BAR_WORKSPACES" "$PANEL_SEP")"; return 0; }
     bar_workspaces_step "$1" || exit 1
 }
 bar_workspaces_step() {   # bar_workspaces_step COUNT -> the receipt, or 1
     case $1 in [1-9]|10) ;; *) echo "$(tl 'bar workspaces takes a count from 1 to 10')"; return 1 ;; esac
     config_set BAR_WORKSPACES "$1" >/dev/null; BAR_WORKSPACES=$1; export BAR_WORKSPACES
     sparkbar_again   # spark's bar reads the count at its start
-    echo "bar workspaces $1"
+    echo "$(tl 'bar workspaces %s' "$1")"
 }
 bar_tray() {   # bar_tray [on|off]
     bar_desktop_here
     case ${1:-} in
-        '') if [ "$BAR_TRAY" = yes ]; then echo "$(tl "tray: the apps' icons show at the bar's end (spark-shell bar tray off hides them)")"; else echo "tray: off, the bar wears its own glyphs alone (spark-shell bar tray on shows the apps' icons)"; fi ;;
+        '') if [ "$BAR_TRAY" = yes ]; then echo "$(tl "tray: the apps' icons show at the bar's end (spark-shell bar tray off hides them)")"; else echo "$(tl "tray: off, the bar wears its own glyphs alone (spark-shell bar tray on shows the apps' icons)")"; fi ;;
         on|off) bar_tray_step "$1" ;;
         --place) sparkbar_tray_place || : ;;   # sway's, at login and at each reload
         *) refuse_in bar "tray takes on or off" ;;
@@ -958,7 +958,7 @@ bar_tray_step() {   # bar_tray_step on|off -> the receipt
     _bto=$(bar_shape)
     config_set BAR_TRAY "$_btw" >/dev/null; BAR_TRAY=$_btw; export BAR_TRAY
     bar_follow "$_bto" >/dev/null
-    if [ "$_btw" = yes ]; then echo "tray on $PANEL_SEP the apps' icons show at the bar's end"; else echo "tray off $PANEL_SEP the apps keep running; their icons stay off the bar"; fi
+    if [ "$_btw" = yes ]; then echo "$(tl "tray on %s the apps' icons show at the bar's end" "$PANEL_SEP")"; else echo "$(tl 'tray off %s the apps keep running; their icons stay off the bar' "$PANEL_SEP")"; fi
 }
 bar_gauge_verb() {   # bar_gauge_verb WORD... -> _bgv gauge or ungauge and _bgn the modules, where the words are levels' names and at most a last on or off; 1 for a sentence
     _bgv=gauge; _bgn=''; _bgl=''
