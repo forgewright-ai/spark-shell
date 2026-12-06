@@ -31,9 +31,9 @@ portal_off() (
     rm -f "$saved"
 )
 layout_portals() {
-    [ "$OS" != Darwin ] && [ "$DESKTOP" = sway ] || refuse "portals need the sway desktop"
-    [ -n "${WAYLAND_DISPLAY:-}" ] && notify_bus || refuse "portals need the running desktop and its session bus"
-    command -v dbus-update-activation-environment >/dev/null 2>&1 || refuse "the desktop bus tools are missing (spark-shell on desktop)"
+    [ "$OS" != Darwin ] && [ "$DESKTOP" = sway ] || refuse "$(tl 'portals need the sway desktop')"
+    [ -n "${WAYLAND_DISPLAY:-}" ] && notify_bus || refuse "$(tl 'portals need the running desktop and its session bus')"
+    command -v dbus-update-activation-environment >/dev/null 2>&1 || refuse "$(tl 'the desktop bus tools are missing (spark-shell on desktop)')"
     XDG_CURRENT_DESKTOP=$WM_NAME; export XDG_CURRENT_DESKTOP
     dbus-update-activation-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP "$(wm_env_name)" || return 1
     if command -v systemctl >/dev/null 2>&1; then
@@ -46,7 +46,7 @@ layout_portals() {
     if ! netdrive_due; then :
     elif command -v setsid >/dev/null 2>&1; then setsid "$REPO/spark-shell" desktop storage --login </dev/null >/dev/null 2>&1 &
     else ( trap '' HUP; exec "$REPO/spark-shell" desktop storage --login ) </dev/null >/dev/null 2>&1 & fi
-    echo "the desktop portal environment is ready"
+    echo "$(tl 'the desktop portal environment is ready')"
 }
 portal_check() {
     missing=''
@@ -242,7 +242,7 @@ login_screens_follow() {   # after a screen setting, and once a look's pictures 
     login_stills_read; login_screens > "$TMP/login/screens.conf"
     [ -n "$(login_stills_want)" ] || ! cmp -s "$TMP/login/screens.conf" "$ROOT/$LOGIN_ETC/screens.conf" || return 0
     if [ -n "$ROOT" ] || [ "$(id -u)" -eq 0 ] || sudo -n true 2>/dev/null; then login_stills_put; root_put "$TMP/login/screens.conf" "$ROOT/$LOGIN_ETC/screens.conf"
-    else echo "the login screen takes the screens at spark-shell on login (sudo)"; fi
+    else echo "$(tl 'the login screen takes the screens at spark-shell on login (sudo)')"; fi
 }
 login_mode() { case $1 in session|window|run|login-boot) echo 0755 ;; sudoers) echo 0440 ;; *) echo 0644 ;; esac; }
 login_pointer_put() {   # the two spark themes copied under /usr/share/icons, where the login screen's account finds them

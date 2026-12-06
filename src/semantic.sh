@@ -20,9 +20,9 @@ semantic_model_ok() { semantic_model_here && [ "$(sha256_of "$SEMANTIC_MODEL")" 
 semantic_fetches() { [ -n "$(spark_bin)" ] && [ "$DIALOG_SEMANTIC" != no ] && [ "$SEMANTIC_URL" != none ] && ! semantic_model_here; }   # on desktop would fetch the model
 semantic_why() {   # -> why the dialog keeps its word search; nothing when all is in place
     if [ "${DIALOG_SEMANTIC:-yes}" = no ]; then echo 'DIALOG_SEMANTIC=no'
-    elif [ -z "$(spark_bin)" ]; then echo 'spark is not installed'
-    elif ! semantic_engine >/dev/null; then echo "spark's engine is not installed (llama-server)"
-    elif ! semantic_model_here; then echo 'the model is not installed (spark-shell on)'; fi
+    elif [ -z "$(spark_bin)" ]; then echo "$(tl 'spark is not installed')"
+    elif ! semantic_engine >/dev/null; then echo "$(tl "spark's engine is not installed (llama-server)")"
+    elif ! semantic_model_here; then echo "$(tl 'the model is not installed (spark-shell on)')"; fi
 }
 semantic_ours() { case $1 in ''|*[!0-9]*) return 1 ;; esac; { tr '\0' '\n' < "/proc/$1/cmdline"; } 2>/dev/null | grep -A1 -xF -- --host | grep -qxF -- "$SEMANTIC_SOCK"; }   # semantic_ours PID -- its --host is this session's socket (a reused pid, or the dialog's --semantic, is not)
 semantic_pid() { _spp=$(cat "$SEMANTIC_PID" 2>/dev/null) || _spp=''; semantic_ours "$_spp" && printf '%s\n' "$_spp"; }   # -> the server's pid, while it is ours
@@ -89,7 +89,7 @@ cmd_semantic() {   # cmd_semantic start|stop|status -- the server of the dialog'
     case ${1:-} in
         start) semantic_start ;;
         stop) semantic_stop ;;
-        status) if semantic_up; then echo "semantic search: running at $SEMANTIC_SOCK"; else echo "semantic search: not running ($SEMANTIC_SOCK)"; fi ;;
+        status) if semantic_up; then echo "$(tl 'semantic search: running at %s' "$SEMANTIC_SOCK")"; else echo "$(tl 'semantic search: not running (%s)' "$SEMANTIC_SOCK")"; fi ;;
         *) refuse_in semantic "start, stop or status: spark-shell semantic status" ;;
     esac
 }
@@ -144,7 +144,7 @@ cmd_dialog() {   # cmd_dialog [SECTION|about|chat] -- home, its conversation, or
     unset SPARK_DIALOG_WINDOW   # read once: a terminal a step opens from here is no dialog's window
     # own: a window the dialog draws itself, asked by home's opener; with no compositor to open it on, the opener hears so
     # at once and falls back to the terminal's window
-    [ "$_dwin" != own ] || [ -n "${WAYLAND_DISPLAY:-}" ] || { echo "no Wayland compositor here: the dialog opens no window of its own"; return 1; }
+    [ "$_dwin" != own ] || [ -n "${WAYLAND_DISPLAY:-}" ] || { echo "$(tl 'no Wayland compositor here: the dialog opens no window of its own')"; return 1; }
     config_load
     [ "$OS" != Darwin ] || refuse_in dialog "the dialog is the Linux desktop's; in a terminal here, spark-shell panel"
     command -v jq >/dev/null 2>&1 || refuse_in dialog "jq is not installed (spark-shell on)"

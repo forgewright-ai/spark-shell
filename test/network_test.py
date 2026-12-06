@@ -835,6 +835,7 @@ class Provider(unittest.TestCase):
             (Path(tmp) / "network").mkdir()
             (Path(tmp) / "network" / (token + ".json")).write_text(json.dumps({"backend": "dhcpcd", "device": "eth0"}))
             script = '''. "$1/src/undo.sh"
+tl() { _t=$1; shift; if [ $# -eq 0 ]; then printf '%s' "$_t"; else printf "$_t" "$@"; fi; }   # lang.sh's tl, in English
 panel_section_ok() { :; }
 bar_wired() { echo eth0; }
 bar_wireless() { echo wlan0; }
@@ -1021,6 +1022,8 @@ class Page(unittest.TestCase):
     """A connection's page: what the interface holds now on any stack, and a change only where one can be made."""
     SCRIPT = '''set -eu
 OS=Linux; ROOT=$PAGE/root; TMP=$PAGE/tmp; STATE_DIR=$PAGE/state; REPO=$PAGE_REPO; SCRUB_JQ=.
+. "$REPO/src/lang.sh"
+mkdir_private() { mkdir -p "$1"; }
 . "$REPO/src/devices.sh"
 scrub_text() { cat; }
 bar_wired() { echo eth0; }

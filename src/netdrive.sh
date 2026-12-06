@@ -16,7 +16,7 @@ netdrive_page() {   # netdrive_page ADDRESS -> a share's page
     printf '%s\n' "$_ngr" > "$TMP/netdrive.page"; IFS="$US" read -r _nga _ngn _ngp _ngu _ngl _ < "$TMP/netdrive.page" || :
     case $_ngp in '') _ngc=no ;; -) _ngc='yes, with no folder on this computer' ;; *) _ngc="yes, at $(files_home "$_ngp")" ;; esac
     case $_ngl in login) _ngs='yes, connects at login' ;; -) _ngs=yes ;; *) _ngs=no ;; esac
-    printf 'address\t%s\nuser\t%s\nconnected\t%s\nsaved\t%s\n' "$_nga" "${_ngu:-none}" "$_ngc" "$_ngs" | page_of "$_ngn" 'a network drive'
+    printf '%s\t%s\nuser\t%s\n%s\t%s\n%s\t%s\n' "$(tl 'address')" "$_nga" "${_ngu:-none}" "$(tl 'connected')" "$_ngc" "$(tl 'saved')" "$_ngs" | page_of "$_ngn" "$(tl 'a network drive')"
 }
 netdrive_find() { netdrive_rows | KEY=$1 awk -F '\037' '$6 == ENVIRON["KEY"] { print; exit }'; }   # netdrive_find KEY -> its row
 netdrive_parse() { printf '%s\n' "$1" | netdrive_py parse --user="${2:-}" 2>/dev/null; }   # netdrive_parse ADDRESS [USER] -> it as JSON (address, key, target, user, name), or the refusal and false; the address on stdin, never an argument
@@ -27,7 +27,7 @@ netdrive_mount() {   # netdrive_mount ADDRESS USER -> mounted, gvfs's answer in 
     _nmr=0; printf '%s\n' "${PANEL_PASS:-}" | netdrive_py connect "$1" --user="$2" > "$TMP/netdrive.result" 2>/dev/null || _nmr=$?
     netdrive_status
     [ "$_nmr" -ne 0 ] || [ "$(cat "$TMP/action.status")" != done ] || return 0
-    jq -r '.receipt // "the network drive could not be connected"' "$TMP/netdrive.result" 2>/dev/null || echo "the network drive could not be connected"
+    jq -r '.receipt // "the network drive could not be connected"' "$TMP/netdrive.result" 2>/dev/null || echo "$(tl 'the network drive could not be connected')"
     return 1
 }
 netdrive_unmount() {   # netdrive_unmount ADDRESS -> let go; else why not, false
@@ -35,7 +35,7 @@ netdrive_unmount() {   # netdrive_unmount ADDRESS -> let go; else why not, false
     _nmr=0; netdrive_py disconnect "$1" > "$TMP/netdrive.result" 2>/dev/null || _nmr=$?
     netdrive_status
     [ "$_nmr" -ne 0 ] || return 0
-    jq -r '.receipt // "the network drive could not be disconnected"' "$TMP/netdrive.result" 2>/dev/null || echo "the network drive could not be disconnected"
+    jq -r '.receipt // "the network drive could not be disconnected"' "$TMP/netdrive.result" 2>/dev/null || echo "$(tl 'the network drive could not be disconnected')"
     return 1
 }
 netdrive_keep() {   # netdrive_keep ADDRESS USER login|-|no -> its saved line set, or gone (no)
@@ -44,13 +44,13 @@ netdrive_keep() {   # netdrive_keep ADDRESS USER login|-|no -> its saved line se
     else netdrive_py save "$NETDRIVES" "$1" --user="$2" --login="$3" > /dev/null 2>&1; fi
 }
 netdrive_act() {   # netdrive_act connect|disconnect|forget|login|restore|open STEP -> one line; false when not done
-    netdrive_here || { echo "network drives need gvfs (spark-shell on desktop installs it)"; return 1; }
+    netdrive_here || { echo "$(tl 'network drives need gvfs (spark-shell on desktop installs it)')"; return 1; }
     _na=$1; shift; _narg=$*; _nl=''; _nsv=''; _ncn=''
     case $_na in   # the address, then the settings the gate put at its end
         connect) case $_narg in *' login=on'|*' login=off') _nl=${_narg##* login=}; _narg=${_narg% login=*} ;; esac ;;
-        login) case $_narg in *' state=on'|*' state=off') _nl=${_narg##* state=}; _narg=${_narg% state=*} ;; *) echo "login takes on or off"; return 1 ;; esac ;;
+        login) case $_narg in *' state=on'|*' state=off') _nl=${_narg##* state=}; _narg=${_narg% state=*} ;; *) echo "$(tl 'login takes on or off')"; return 1 ;; esac ;;
         restore) _ncn=${_narg##* connected=}; _narg=${_narg% connected=*}; _nsv=${_narg##* saved=}; _narg=${_narg% saved=*}
-            case $_nsv:$_ncn in login:yes|login:no|yes:yes|yes:no|no:yes|no:no) ;; *) echo "restore takes saved login, yes or no and connected yes or no"; return 1 ;; esac ;;
+            case $_nsv:$_ncn in login:yes|login:no|yes:yes|yes:no|no:yes|no:no) ;; *) echo "$(tl 'restore takes saved login, yes or no and connected yes or no')"; return 1 ;; esac ;;
     esac
     netdrive_parse "$_narg" > "$TMP/netdrive.item" || { jq -r '.receipt // "that is not a share'"'"'s address"' "$TMP/netdrive.item" 2>/dev/null; return 1; }
     jq -r '[.key, .address, .name, .user] | join("\u001f")' "$TMP/netdrive.item" > "$TMP/netdrive.it"
@@ -63,66 +63,66 @@ netdrive_act() {   # netdrive_act connect|disconnect|forget|login|restore|open S
     case $_na in
         connect|open)
             if [ "$_na" = open ] && [ -n "$_np" ]; then   # connected already
-                [ "$_np" != - ] || { echo "$_nname is connected; it has no folder on this computer (gvfs-fuse)"; return 1; }
+                [ "$_np" != - ] || { echo "$(tl '%s is connected; it has no folder on this computer (gvfs-fuse)' "$_nname")"; return 1; }
                 storage_open "$_np" "$_nname"; return
             fi
-            [ "$_na" != open ] || [ -n "$_nrow" ] || { echo "$_nname is neither saved nor connected: connect to it first"; return 1; }   # open saves nothing new
+            [ "$_na" != open ] || [ -n "$_nrow" ] || { echo "$(tl '%s is neither saved nor connected: connect to it first' "$_nname")"; return 1; }   # open saves nothing new
             [ -n "$_nu" ] || _nu=$_nsu
             case ${_nl:-$_nsl} in on|login) _nl=login ;; *) _nl=- ;; esac   # a share saved keeps its login unless the step says
             netdrive_mount "$_nad" "$_nu" || return 1
             jq -r '[.address, .name, (.path // "")] | join("\u001f")' "$TMP/netdrive.result" > "$TMP/netdrive.it"
             IFS="$US" read -r _nad _nname _np < "$TMP/netdrive.it" || :   # a folder inside an NFS export: the export, as gvfs mounts it
-            netdrive_keep "$_nad" "$_nu" "$_nl" || { printf 'partial\n' > "$TMP/action.status"; echo "connected $_nname, but it could not be saved"; return 1; }
+            netdrive_keep "$_nad" "$_nu" "$_nl" || { printf 'partial\n' > "$TMP/action.status"; echo "$(tl 'connected %s, but it could not be saved' "$_nname")"; return 1; }
             if [ "$_na" = open ]; then
                 printf 'partial\n' > "$TMP/action.status"   # connected and saved; a window that does not come is half the step
-                [ -n "$_np" ] || { echo "connected $_nname; it has no folder on this computer (gvfs-fuse)"; return 1; }
+                [ -n "$_np" ] || { echo "$(tl 'connected %s; it has no folder on this computer (gvfs-fuse)' "$_nname")"; return 1; }
                 storage_open "$_np" "$_nname"; return
             fi
             echo "connected $_nname" ;;
         disconnect|forget)
-            [ -n "$_nrow" ] || { echo "$_nname is neither connected nor saved"; return 1; }
+            [ -n "$_nrow" ] || { echo "$(tl '%s is neither connected nor saved' "$_nname")"; return 1; }
             [ -z "$_np" ] || netdrive_unmount "$_nad" || return 1
             if [ "$_na" = disconnect ]; then echo "disconnected $_nname"; return 0; fi
-            [ -z "$_nsl" ] || netdrive_keep "$_nad" '' no || { printf 'partial\n' > "$TMP/action.status"; echo "$_nname could not be forgotten"; return 1; }
+            [ -z "$_nsl" ] || netdrive_keep "$_nad" '' no || { printf 'partial\n' > "$TMP/action.status"; echo "$(tl '%s could not be forgotten' "$_nname")"; return 1; }
             echo "forgot $_nname" ;;
         login)
-            [ -n "$_nsl" ] || { echo "$_nname is not saved: connect to it first"; return 1; }
+            [ -n "$_nsl" ] || { echo "$(tl '%s is not saved: connect to it first' "$_nname")"; return 1; }
             case $_nl in on) _nl=login ;; *) _nl=- ;; esac
-            netdrive_keep "$_nad" "$_nsu" "$_nl" || { echo "$_nname could not be saved"; return 1; }
-            if [ "$_nl" = login ]; then echo "$_nname connects at login"; else echo "$_nname no longer connects at login"; fi ;;
+            netdrive_keep "$_nad" "$_nsu" "$_nl" || { echo "$(tl '%s could not be saved' "$_nname")"; return 1; }
+            if [ "$_nl" = login ]; then echo "$(tl '%s connects at login' "$_nname")"; else echo "$(tl '%s no longer connects at login' "$_nname")"; fi ;;
         restore)   # an undo: the saved line first, which holds whatever the server says, then the connection
             case $_nsv in yes) _nsv=- ;; esac
-            netdrive_keep "$_nad" "$_nu" "$_nsv" || { echo "$_nname could not be saved"; return 1; }
+            netdrive_keep "$_nad" "$_nu" "$_nsv" || { echo "$(tl '%s could not be saved' "$_nname")"; return 1; }
             _nwhy=''
             case $_ncn:$_np in
                 yes:) _nwhy=$(netdrive_mount "$_nad" "$_nu") || : ;;
                 no:?*) _nwhy=$(netdrive_unmount "$_nad") || : ;;
             esac
-            [ -n "$_nwhy" ] || { echo "$_nname is as it was"; return 0; }
+            [ -n "$_nwhy" ] || { echo "$(tl '%s is as it was' "$_nname")"; return 0; }
             printf 'partial\n' > "$TMP/action.status"
-            if [ "$_nsv" = no ]; then echo "$_nwhy"; else echo "$_nname is saved again; $_nwhy"; fi
+            if [ "$_nsv" = no ]; then echo "$_nwhy"; else echo "$(tl '%s is saved again; %s' "$_nname" "$_nwhy")"; fi
             return 1 ;;
-        *) echo "network drives take connect, disconnect, forget, login, restore or open"; return 1 ;;
+        *) echo "$(tl 'network drives take connect, disconnect, forget, login, restore or open')"; return 1 ;;
     esac
 }
 netdrive_gate() {   # netdrive_gate STEP any|known|disconnect|forget|login|restore -> the canonical step (exit 0), or why not
-    netdrive_here || { echo "network drives need gvfs (spark-shell on desktop installs it)"; return 1; }
+    netdrive_here || { echo "$(tl 'network drives need gvfs (spark-shell on desktop installs it)')"; return 1; }
     _gt=$1; _gu=''; _gx=''   # the settings a call puts at the end of its step, in its order: their own words alone
     case $2 in
         any) case $_gt in *' login=on'|*' login=off') _gx=" login=${_gt##* login=}"; _gt=${_gt% login=*} ;; esac
             case $_gt in *' user='*) _gu=${_gt##* user=}; _gt=${_gt% user=*} ;; esac ;;
-        login) case $_gt in *' state=on'|*' state=off') _gx=" state=${_gt##* state=}"; _gt=${_gt% state=*} ;; *) echo "storage: login takes a share's address and state on or off"; return 1 ;; esac ;;
+        login) case $_gt in *' state=on'|*' state=off') _gx=" state=${_gt##* state=}"; _gt=${_gt% state=*} ;; *) echo "$(tl "storage: login takes a share's address and state on or off")"; return 1 ;; esac ;;
         restore) case $_gt in *' saved='*' connected='*) _gx=" saved=${_gt##* saved=}"; _gt=${_gt% saved=*} ;; esac
             case $_gx in ' saved=login connected=yes'|' saved=login connected=no'|' saved=yes connected=yes'|' saved=yes connected=no'|' saved=no connected=yes'|' saved=no connected=no') ;;
-                *) echo "storage: restore takes a share's address, saved login, yes or no and connected yes or no"; return 1 ;; esac ;;
+                *) echo "$(tl "storage: restore takes a share's address, saved login, yes or no and connected yes or no")"; return 1 ;; esac ;;
     esac
     case $_gt in *=*) echo "storage: a share's address has no ="; return 1 ;; esac   # no setting hides in it
     netdrive_parse "$_gt" "$_gu" > "$TMP/netdrive.gate" || { jq -r '"storage: " + (.receipt // "that is not a share'"'"'s address")' "$TMP/netdrive.gate" 2>/dev/null; return 1; }
     case $2 in
         any|restore) printf '%s%s\n' "$(jq -r .target "$TMP/netdrive.gate")" "$_gx" ;;   # the user, if any, in the address: one word
         *) _gr=$(netdrive_find "$(jq -r .key "$TMP/netdrive.gate")")
-            [ -n "$_gr" ] || { echo "storage: no network drive $(jq -r .address "$TMP/netdrive.gate") is saved or connected"; return 1; }
-            [ "$2" != login ] || [ -n "$(printf '%s' "$_gr" | cut -d "$US" -f5)" ] || { echo "storage: $(printf '%s' "$_gr" | cut -d "$US" -f2) is not saved: connect to it first"; return 1; }
+            [ -n "$_gr" ] || { echo "$(tl 'storage: no network drive %s is saved or connected' "$(jq -r .address "$TMP/netdrive.gate")")"; return 1; }
+            [ "$2" != login ] || [ -n "$(printf '%s' "$_gr" | cut -d "$US" -f5)" ] || { echo "$(tl 'storage: %s is not saved: connect to it first' "$(printf '%s' "$_gr" | cut -d "$US" -f2)")"; return 1; }
             printf '%s%s\n' "$(printf '%s' "$_gr" | cut -d "$US" -f1)" "$_gx" ;;
     esac
 }
@@ -151,7 +151,7 @@ netdrive_login() {   # at the desktop's start: each share saved to connect at lo
 }
 netdrive_password() {   # netdrive_password NAME -> PANEL_PASS, read from the terminal without echo; false when there is none
     [ -t 0 ] && [ -t 2 ] || return 1
-    printf 'password for %s: ' "$1" >&2
+    tl 'password for %s: ' "$1" >&2
     _nstty=$(stty -g 2>/dev/null) || _nstty=''
     # read in a shell of its own whose traps give the terminal its echo back, Ctrl-C too; the password comes back through the shell, never a file
     PANEL_PASS=$(trap '[ -z "$_nstty" ] || stty "$_nstty" 2>/dev/null' EXIT; trap 'exit 130' INT TERM HUP

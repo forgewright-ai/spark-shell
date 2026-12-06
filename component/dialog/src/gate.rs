@@ -151,7 +151,9 @@ pub fn result_ok(schema: &Value, value: &Value) -> Result<(), String> {
     if valid(schema, value, 0) {
         Ok(())
     } else {
-        Err("the structured result does not match its declared schema; the action may have happened".into())
+        Err(spark_theme::lang::tr(
+            "the structured result does not match its declared schema; the action may have happened",
+        ))
     }
 }
 
@@ -317,7 +319,7 @@ pub fn step(tools: &[Tool], rows: &Rows, c: &Call) -> Result<(), String> {
     let t = tools
         .iter()
         .find(|t| t.name == c.name)
-        .ok_or_else(|| "this is not offered here now".to_string())?;
+        .ok_or_else(|| spark_theme::lang::tr("this is not offered here now").to_string())?;
     schema_ok(&t.schema, &c.arguments)?;
     let required: Vec<String> = t
         .schema

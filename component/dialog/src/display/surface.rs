@@ -166,9 +166,9 @@ impl App {
             Some((map.moves(&s.name), beside(s.rect, &map.others(&s.name), side), s))
         });
         match lit {
-            None => self.refuse("nothing to move here"),
-            Some((false, _, s)) if !s.on => self.refuse("that screen is off"),
-            Some((false, ..)) => self.refuse("no other screen to move it beside"),
+            None => self.refuse(&spark_theme::lang::tr("nothing to move here")),
+            Some((false, _, s)) if !s.on => self.refuse(&spark_theme::lang::tr("that screen is off")),
+            Some((false, ..)) => self.refuse(&spark_theme::lang::tr("no other screen to move it beside")),
             Some((true, at, s)) => {
                 if let Some(at) = at {
                     self.map_put(&s.name, at);

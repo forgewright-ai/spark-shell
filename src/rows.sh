@@ -1,15 +1,15 @@
 # shellcheck extended-analysis=false
 # --- rows: a section as an MCP server on stdio
 # sets: PROVIDE_CLIENT PROVIDE_LINE_MAX PROVIDE_PROTOCOL PROVIDE_SECTIONS PROVIDE_SECTIONS_OLD PROVIDE_TOOLS SCRUB_AWK SCRUB_JQ SCRUB_UNSEEN
-# reads: ANIMATION_NAMES BAR_ENUM_MODULES BAR_ENUM_MOVES KEPT_LAYOUTS LAYOUTS_DIR LAYOUT_LAST PANEL_CROSS PANEL_DOT PANEL_GO PANEL_RING PANEL_SEP PANEL_TICK REPO SAVER_NAMES SAVER_OWN SCREEN_CALLED_JQ TAB TERM_PALETTE_FORMATS THUMB_DIR TMP US WALL_MEDIA_TYPES WALL_TYPES
+# reads: ANIMATION_NAMES BAR_ENUM_MODULES BAR_ENUM_MOVES KEPT_LAYOUTS LANG_POINT LAYOUTS_DIR LAYOUT_LAST PANEL_CROSS PANEL_DOT PANEL_GO PANEL_RING PANEL_SEP PANEL_TICK REPO SAVER_NAMES SAVER_OWN SCREEN_CALLED_JQ TAB TERM_PALETTE_FORMATS THUMB_DIR TMP US WALL_MEDIA_TYPES WALL_TYPES
 # a section as an MCP server on stdio, JSON-RPC a line. Every JSON value
 # is built by jq with --arg, every request is parsed by jq; a method or a
 # tool name is matched by case, never run as a name
 PROVIDE_PROTOCOL=2025-06-18
-PROVIDE_SECTIONS="lan wifi vpn firewall bt printers scanners out mic media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar layout apps system about undo files"   # every panel section but spark, and files
+PROVIDE_SECTIONS="lan wifi vpn firewall bt printers scanners out mic media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar language layout apps system about undo files"   # every panel section but spark, and files
 PROVIDE_SECTIONS_OLD='tools pointer'   # the names a section had before: tools is system since v0.153, pointer is mouse and touchpad since v0.169. A line spark's MCP list holds under one is ours to take off
 PROVIDE_LINE_MAX=65536    # a request longer than this is refused whole
-PROVIDE_TOOLS="firewall_enable firewall_disable firewall_defaults firewall_rule firewall_remove_rule firewall_confirm firewall_cancel firewall_undo firewall_reconcile firewall_adopt vpn_prepare_wireguard vpn_prepare_openvpn vpn_prepare_import vpn_import_create vpn_import_cancel vpn_connect vpn_authenticate vpn_connect_saved vpn_disconnect vpn_remove vpn_restore vpn_wireguard_endpoint vpn_openvpn_endpoint vpn_dns vpn_address vpn_route vpn_routing vpn_wireguard_routes printers_default printers_pause printers_resume printers_cancel printers_test printers_remove printers_option printers_add printers_find scanners_document scanners_photo scanners_find clock_format clock_week clock_zone wifi_connect wifi_disconnect wifi_forget bt_connect bt_disconnect bt_pair bt_remove bt_scan bt_power out_restore out_use out_level out_adjust out_mute out_unmute mic_restore mic_use mic_level mic_adjust mic_mute mic_unmute media_play media_pause media_toggle media_next media_previous media_stop media_player theme_palette theme_copy_color theme_export_palette theme_save theme_delete theme_restore theme_rename theme_duplicate theme_export theme_install theme_color theme_colors theme_pointer theme_clock theme_pair theme_portrait theme_panel theme_loop theme_reel theme_back theme_text theme_transparency theme_preview theme_animation theme_glyphs theme_icons theme_spacing theme_family theme_face theme_motion theme_alpha theme_wallpaper theme_wallpaper_color theme_wallpaper_picture theme_picture theme_words window_split window_tabs window_stacked window_restore window_move window_place window_focus window_close window_capture notes_new notes_open notes_add notes_append notes_find notes_rename notes_trash notes_restore reminders_add reminders_done reminders_snooze reminders_restore reminders_delete display_idle display_lock display_saver display_brightness display_scale display_mode display_position display_place display_transform display_restore display_keep display_back display_main display_on display_off display_vrr display_hdr display_mirror display_touch keyboard_use keyboard_next keyboard_repeat_delay keyboard_repeat_rate keyboard_caps keyboard_compose keyboard_add keyboard_remove mouse_speed mouse_acceleration mouse_scroll mouse_scroll_speed mouse_primary touchpad_speed touchpad_tap touchpad_scroll touchpad_scroll_speed touchpad_click touchpad_typing_off touchpad_mouse_off notifications_do_not_disturb notifications_dismiss notifications_restore storage_mount storage_unmount storage_open storage_eject storage_connect storage_disconnect storage_forget storage_login storage_restore power_lock power_suspend power_logout power_restart power_shutdown passwords_unlock passwords_lock passwords_add passwords_copy passwords_rename passwords_change passwords_remove accounts_ai accounts_own_password accounts_add accounts_role accounts_disable accounts_enable accounts_remove accounts_password accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove bar_on bar_off bar_top bar_bottom bar_text bar_tray bar_workspaces bar_module bar_move bar_restore layout_open layout_new layout_save layout_add layout_delete layout_restore layout_rename layout_back apps_open apps_terminal about_open about_site undo_all files_browse files_open files_app files_show files_attach files_reveal files_rename files_move files_copy files_trash files_restore files_purge files_empty files_new_folder files_new_text files_sort files_find files_say files_play files_stop lan_address lan_auto lan_dns lan_restore wifi_address wifi_auto wifi_dns wifi_restore wifi_setup wifi_hidden system_check system_fix system_copy_details system_update system_update_system system_export system_front system_end system_measure system_clean_packages"
+PROVIDE_TOOLS="language_use firewall_enable firewall_disable firewall_defaults firewall_rule firewall_remove_rule firewall_confirm firewall_cancel firewall_undo firewall_reconcile firewall_adopt vpn_prepare_wireguard vpn_prepare_openvpn vpn_prepare_import vpn_import_create vpn_import_cancel vpn_connect vpn_authenticate vpn_connect_saved vpn_disconnect vpn_remove vpn_restore vpn_wireguard_endpoint vpn_openvpn_endpoint vpn_dns vpn_address vpn_route vpn_routing vpn_wireguard_routes printers_default printers_pause printers_resume printers_cancel printers_test printers_remove printers_option printers_add printers_find scanners_document scanners_photo scanners_find clock_format clock_week clock_zone wifi_connect wifi_disconnect wifi_forget bt_connect bt_disconnect bt_pair bt_remove bt_scan bt_power out_restore out_use out_level out_adjust out_mute out_unmute mic_restore mic_use mic_level mic_adjust mic_mute mic_unmute media_play media_pause media_toggle media_next media_previous media_stop media_player theme_palette theme_copy_color theme_export_palette theme_save theme_delete theme_restore theme_rename theme_duplicate theme_export theme_install theme_color theme_colors theme_pointer theme_clock theme_pair theme_portrait theme_panel theme_loop theme_reel theme_back theme_text theme_transparency theme_preview theme_animation theme_glyphs theme_icons theme_spacing theme_family theme_face theme_motion theme_alpha theme_wallpaper theme_wallpaper_color theme_wallpaper_picture theme_picture theme_words window_split window_tabs window_stacked window_restore window_move window_place window_focus window_close window_capture notes_new notes_open notes_add notes_append notes_find notes_rename notes_trash notes_restore reminders_add reminders_done reminders_snooze reminders_restore reminders_delete display_idle display_lock display_saver display_brightness display_scale display_mode display_position display_place display_transform display_restore display_keep display_back display_main display_on display_off display_vrr display_hdr display_mirror display_touch keyboard_use keyboard_next keyboard_repeat_delay keyboard_repeat_rate keyboard_caps keyboard_compose keyboard_add keyboard_remove mouse_speed mouse_acceleration mouse_scroll mouse_scroll_speed mouse_primary touchpad_speed touchpad_tap touchpad_scroll touchpad_scroll_speed touchpad_click touchpad_typing_off touchpad_mouse_off notifications_do_not_disturb notifications_dismiss notifications_restore storage_mount storage_unmount storage_open storage_eject storage_connect storage_disconnect storage_forget storage_login storage_restore power_lock power_suspend power_logout power_restart power_shutdown passwords_unlock passwords_lock passwords_add passwords_copy passwords_rename passwords_change passwords_remove accounts_ai accounts_own_password accounts_add accounts_role accounts_disable accounts_enable accounts_remove accounts_password accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove bar_on bar_off bar_top bar_bottom bar_text bar_tray bar_workspaces bar_module bar_move bar_restore layout_open layout_new layout_save layout_add layout_delete layout_restore layout_rename layout_back apps_open apps_terminal about_open about_site undo_all files_browse files_open files_app files_show files_attach files_reveal files_rename files_move files_copy files_trash files_restore files_purge files_empty files_new_folder files_new_text files_sort files_find files_say files_play files_stop lan_address lan_auto lan_dns lan_restore wifi_address wifi_auto wifi_dns wifi_restore wifi_setup wifi_hidden system_check system_fix system_copy_details system_update system_update_system system_export system_front system_end system_measure system_clean_packages"
 # the scrubber for every string a provider hands on: what can redraw or
 # reorder a screen goes
 #   C0 but the tab, DEL and C1            \u0000-\u0008 \u000b-\u001f \u007f-\u009f
@@ -58,6 +58,9 @@ tool_spec() {
         notes) tool_spec_notes "$1" ;;
         reminders) tool_spec_reminders "$1" ;;
         display|clock) tool_spec_display "$1" ;;
+        language) case $1 in
+            language_use) _ts=language _ta=use _tp=language _tk="auto|en$(lang_codes | grep -vx en | sed 's/^/|/' | tr -d '\n')" _th=if _tt='language LANGUAGE' _td='The language of the screen: auto follows the system, or a language code. Windows opened after it speak it.' ;;
+            *) return 1 ;; esac ;;
         keyboard|mouse|touchpad) tool_spec_input "$1" ;;
         notifications|storage|power|bar) tool_spec_system "$1" ;;
         layout|apps|about|system|undo) tool_spec_desktop "$1" ;;
@@ -571,7 +574,9 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                     if ($id | startswith("spark-shell-")) then {more: [{name:"reminders_done", arguments:{name:$id}, said:"done"}, {name:"reminders_snooze", arguments:{name:$id}, said:"again in 10 minutes"}, {name:"reminders_delete", arguments:{name:$id}, said:"delete"}]} else {} end
                    else {} end)] as $rows
             | {title: $s, state: $st, rows: $rows, short: ($short | split("\n") | map(select(. != "") | split("\u001f")[0]))}' \
-        | jq -c --argjson desktopkeys "$_pr_keys" --arg s "$1" --argjson asks "$_asks" --argjson network "$_pr_network" --arg types "$WALL_TYPES" --slurpfile chipf "$TMP/rows.chips" --arg size "$_pr_size" --arg anim "$_pr_anim" --arg pointer "${POINTER:-default}" --arg glyphs "$BAR_GLYPHS" --arg icons "$DIALOG_ICONS" --arg spacing "$DIALOG_SPACING" --arg family "$GLYPH_FAMILY" --arg face "$(face_word "${FONT%%:*}" || :)" --arg motion "$WALLPAPER_MOTION" --argjson trn "$_pr_trn" --arg tr "$_pr_tr" --arg bartext "$BAR_TEXT" --arg barws "$BAR_WORKSPACES" --arg barsize "$_pr_bar" --argjson input "$_pr_input" --arg tray "$BAR_TRAY" --argjson barmods "$_pr_mods" --argjson type "$_pr_type" '
+        | jq -c --slurpfile T "$(lang_json)" --arg pt "${LANG_POINT:-.}" --argjson desktopkeys "$_pr_keys" --arg s "$1" --argjson asks "$_asks" --argjson network "$_pr_network" --arg types "$WALL_TYPES" --slurpfile chipf "$TMP/rows.chips" --arg size "$_pr_size" --arg anim "$_pr_anim" --arg pointer "${POINTER:-default}" --arg glyphs "$BAR_GLYPHS" --arg icons "$DIALOG_ICONS" --arg spacing "$DIALOG_SPACING" --arg family "$GLYPH_FAMILY" --arg face "$(face_word "${FONT%%:*}" || :)" --arg motion "$WALLPAPER_MOTION" --argjson trn "$_pr_trn" --arg tr "$_pr_tr" --arg bartext "$BAR_TEXT" --arg barws "$BAR_WORKSPACES" --arg barsize "$_pr_bar" --argjson input "$_pr_input" --arg tray "$BAR_TRAY" --argjson barmods "$_pr_mods" --argjson type "$_pr_type" '
+        def tr: ($T[0][.] // .);
+        def trf($a): tr | sub("%s"; $a);
             $chipf[0] as $chips | .rows |= map(
                 (if $s == "theme" and ((.group // "") | test("^(dark|light|custom)$")) and $chips[.text] != null then .chip = $chips[.text] else . end)
                 | (if $s == "theme" and ((.group // "") | test("^(dark|light)$")) and (.tool.name // "") == "theme_palette"
@@ -597,7 +602,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                    elif $s == "theme" and .id == "theme:row:wallpaper-motion" then .switch = {on: ($motion == "on"), turn_on: {name: "theme_motion", arguments: {to: "on"}}, turn_off: {name: "theme_motion", arguments: {to: "off"}}}
                    elif $s == "bar" and .id == "bar:row:text-size" then   # auto first, with its own size, then every size: one list whatever is in use
                      (($barsize | tonumber? // 11) | if . < 6 then 6 elif . > 40 then 40 else . end) as $a
-                     | ([{shown: "auto \($a)", sent: "auto"}] + [range(6; 41) | tostring | {shown: ., sent: .}]) as $v
+                     | ([{shown: ("auto %s" | trf($a | tostring)), sent: "auto"}] + [range(6; 41) | tostring | {shown: ., sent: .}]) as $v
                      | .step = {values: $v, at: (($v | map(.sent) | index($bartext)) // 0), set: {name: "bar_text", arguments: {}}, key: "size", words: ["smaller", "bigger"]}
                    elif $s == "bar" and .id == "bar:row:workspaces" then
                      ([range(1; 11) | tostring]) as $v
@@ -613,7 +618,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                                 at: ($v | index($cur)), set: {name: ($s + "_speed"), arguments: {}}, key: "value", words: ["slower", "faster"], number: true}
                    elif ($s == "mouse" or $s == "touchpad") and .id == ($s + ":row:scroll-speed") then
                      (["0.5", "1", "1.5", "2", "3"]) as $v
-                     | .step = {values: [$v[] | {shown: (if . == "1" then "standard" else . + "x" end), sent: .}], at: (($v | index($input[($s | ascii_upcase) + "_SCROLL_SPEED"])) // 1),
+                     | .step = {values: [$v[] | {shown: (if . == "1" then "standard" | tr else (. + "x" | sub("[.]"; $pt)) end), sent: .}], at: (($v | index($input[($s | ascii_upcase) + "_SCROLL_SPEED"])) // 1),
                                 set: {name: ($s + "_scroll_speed"), arguments: {}}, key: "value", words: ["less", "more"]}
                    elif ($s == "mouse" or $s == "touchpad") and .id == ($s + ":row:natural-scroll") then
                      .switch = {on: ($input[($s | ascii_upcase) + "_SCROLL"] == "on"), turn_on: {name: ($s + "_scroll"), arguments: {state: "on"}}, turn_off: {name: ($s + "_scroll"), arguments: {state: "off"}}}
@@ -635,10 +640,10 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                      .switch = {on: ($input.TOUCHPAD_MOUSE_OFF == "on"), turn_on: {name: "touchpad_mouse_off", arguments: {state: "on"}}, turn_off: {name: "touchpad_mouse_off", arguments: {state: "off"}}}
                    elif $s == "keyboard" and .id == "keyboard:row:repeat-delay" then
                      ($input.KEY_REPEAT_DELAY | tonumber? // 600) as $cur | (([250, 400, 600, 1000] + [$cur]) | unique) as $v
-                     | .step = {values: [$v[] | {shown: "\(.) ms", sent: tostring}], at: ($v | index($cur)), set: {name: "keyboard_repeat_delay", arguments: {}}, key: "value", words: ["sooner", "later"], number: true}
+                     | .step = {values: [$v[] | {shown: (tostring as $t | "%s ms" | trf($t)), sent: tostring}], at: ($v | index($cur)), set: {name: "keyboard_repeat_delay", arguments: {}}, key: "value", words: ["sooner", "later"], number: true}
                    elif $s == "keyboard" and .id == "keyboard:row:repeat-rate" then
                      ($input.KEY_REPEAT_RATE | tonumber? // 25) as $cur | (([0, 15, 25, 40, 60] + [$cur]) | unique) as $v
-                     | .step = {values: [$v[] | {shown: (if . == 0 then "off" else "\(.) a second" end), sent: tostring}], at: ($v | index($cur)), set: {name: "keyboard_repeat_rate", arguments: {}}, key: "value", words: ["slower", "faster"], number: true}
+                     | .step = {values: [$v[] | {shown: (if . == 0 then "off" else (tostring as $t | "%s a second" | trf($t)) end), sent: tostring}], at: ($v | index($cur)), set: {name: "keyboard_repeat_rate", arguments: {}}, key: "value", words: ["slower", "faster"], number: true}
                    elif $s == "keyboard" and .id == "keyboard:row:caps-lock" then
                      (["caps", "control", "escape"]) as $v
                      | .step = {values: [{shown: "Caps Lock", sent: "caps"}, {shown: "Control", sent: "control"}, {shown: "Escape", sent: "escape"}], at: (($v | index($input.KEY_CAPS)) // 0),
@@ -688,32 +693,33 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
 provide_rows_place() { case $1 in theme) appearance_sections ;; window) provide_rows_window ;; layout) provide_rows_layout ;; *) cat ;; esac; }   # stdin: a rows resource -> the same as the workspace place shows it
 provide_rows_window() {   # stdin: the window section's rows -> the same with the workspace facts in; no sway: no rows
     screens_json | jq -c 'if type == "array" then . else [] end' > "$TMP/win.screens" 2>/dev/null || echo '[]' > "$TMP/win.screens"   # the screens' models, for the headings
-    jq -c --slurpfile facts "$TMP/win.facts" --slurpfile screens "$TMP/win.screens" --arg sep "$PANEL_SEP" '
+    jq -c --slurpfile T "$(lang_json)" --slurpfile facts "$TMP/win.facts" --slurpfile screens "$TMP/win.screens" --arg sep "$PANEL_SEP" --arg w_none "$(tl 'no windows')" --arg w_one "$(tl '1 window')" --arg w_many "$(tl '%s windows')" --arg w_nodesk "$(tl 'no desktop')" '
+        def tr: ($T[0][.] // .);
         def step($n; $a; $w): {name: $n, arguments: $a, said: $w};
         def outs: $screens[0] // [] | map(select(type == "object" and (.name | type) == "string"));
         '"$SCREEN_CALLED_JQ"'
         def screened: . as $g | if ($g | type) != "string" then $g else (first(outs[] | {key: " \($sep) \(.name)", value: " \($sep) \(called)"} | select(.key as $k | $g | endswith($k))) // null) as $s
             | if $s == null then $g else $g[0:($g | length) - ($s.key | length)] + $s.value end end;   # a screen by its model, as the display place shows it; the port where two share one or it has none (v0.162.1)
         ($facts[0] // null) as $f
-        | if $f.here == null then .state = "no desktop" | .rows = []
+        | if $f.here == null then .state = $w_nodesk | .rows = []
           else (($f.windows | map({key: (.id | tostring), value: .})) | from_entries) as $by
             | ($f.windows | length) as $n
-            | .state = (if $n == 0 then "no windows" elif $n == 1 then "1 window" else "\($n) windows" end)
+            | .state = (if $n == 0 then $w_none elif $n == 1 then $w_one else ($w_many | sub("%s"; ($n | tostring))) end)
             | ([.rows[] | select(.tool.name == "window_capture" and .tool.arguments.what == "window") | .key // empty][0] // null) as $capkey
             | ([.rows[] | select(.tool.name == "window_focus") | . as $r | $r.tool.arguments.name as $id | $by[$id] as $w | select($w != null)
                 | $r + {group: ($w.group | screened), ws: $w.ws, front: $w.front,
-                    wide: ([($r.columns[0] // ""), $w.placed]),
-                    line: (([$r.text] + $r.columns + ["workspace \($w.place)", $w.placed]) | map(select(. != "")) | join(" \($sep) ")),
+                    wide: ([($r.columns[0] // ""), ($w.placed | tr)]),
+                    line: (([$r.text] + $r.columns + [("workspace %s" | tr | sub("%s"; $w.place)), ($w.placed | tr)]) | map(select(. != "")) | join(" \($sep) ")),
                     tool: ($r.tool + {said: "put in front"}),
                     more: [step("window_move"; {name: $id}; "move to workspace") + {value: $w.place, children: ("spark-shell://window/rows/move/" + $id)},
                            step("window_place"; {name: $id}; "placement") + {value: $w.placed, children: ("spark-shell://window/rows/place/" + $id)},
                            step("window_capture"; {what: "window", name: $id}; "capture this window") + (if $capkey == null then {} else {key: $capkey} end),
                            step("window_close"; {name: $id}; "close")]}]
-               + (if ($f.here.empty // false) then [{id: "window:none", sign: "blank", text: "no windows here", tool: null, more: [], columns: [], children: null, group: ($f.here.group | screened), muted: true, ws: $f.here.ws}] else [] end)
+               + (if ($f.here.empty // false) then [{id: "window:none", sign: "blank", text: ("no windows here" | tr), tool: null, more: [], columns: [], children: null, group: ($f.here.group | screened), muted: true, ws: $f.here.ws}] else [] end)
                | sort_by([.ws < 0, .ws]) | map(del(.ws))) as $wins
             | ([.rows[] | select(.tool.name == "window_capture" and .tool.arguments.what != "window")]) as $caps
             | ($f.here.arrange // "split") as $a
-            | .rows = $wins + $caps + [{id: "window:arrange", sign: "opens", text: "arrange windows", tool: null, more: [], choice: true,
+            | .rows = $wins + $caps + [{id: "window:arrange", sign: "opens", text: ("arrange windows" | tr), tool: null, more: [], choice: true,
                 columns: [if $a == "split" then "side by side" else $a end], children: "spark-shell://window/rows/arrange", group: null}]
           end'
 }
@@ -762,7 +768,8 @@ layout_meta() {   # -> {NAME: {apps, why}}, a layout saved or kept for the histo
 }
 provide_rows_layout() {   # stdin: the layout section's rows -> the same with each layout's apps and why
     _prl=''; [ ! -f "$LAYOUT_LAST" ] || _prl=$(layout_words "$LAYOUT_LAST")
-    jq -c --slurpfile facts "$TMP/win.facts" --argjson meta "$(layout_meta)" --arg sep "$PANEL_SEP" --arg last "$_prl" '
+    jq -c --slurpfile T "$(lang_json)" --slurpfile facts "$TMP/win.facts" --argjson meta "$(layout_meta)" --arg sep "$PANEL_SEP" --arg last "$_prl" '
+        def tr: ($T[0][.] // .);
         ($facts[0] // null) as $f | ($f.here != null) as $desk
         | .rows |= ([.[] | (.tool.name // "") as $t
             | if $t == "layout_open" then
@@ -775,8 +782,8 @@ provide_rows_layout() {   # stdin: the layout section's rows -> the same with ea
               elif $t == "layout_add" then .text = .tool.arguments.name | .group = "also open" | .columns = (if $last == "" then [] else ["suggested for " + $last] end)
               elif $t == "layout_save" and ($f.here.empty != false) then .tool = null | .muted = true
               elif .id == "layout:row:none-saved" then
-                (.group = "layouts" | .muted = true | .when_model = true | (if $desk then . else .text = "none saved: ask at the prompt" end)),
-                (.id = "layout:row:none" | .text = (if $desk then "none saved: save this workspace to keep one" else "none saved" end) | .group = "layouts" | .muted = true | .when_model = false)
+                (.group = "layouts" | .muted = true | .when_model = true | (if $desk then . else .text = ("none saved: ask at the prompt" | tr) end)),
+                (.id = "layout:row:none" | .text = (if $desk then "none saved: save this workspace to keep one" else "none saved" end | tr) | .group = "layouts" | .muted = true | .when_model = false)
               else . end]
           | map(select(.group == "also open")) + map(select(.group != "also open")))'
 }
@@ -919,12 +926,12 @@ tool_args_bad() {   # tool_args_bad ARGUMENTS -> why they do not fit the tool (t
     esac
     case $_ts:$_ta in files:rename|files:move|files:trash|notes:trash)
         printf '%s' "$1" | jq -e 'if has("expected") then (.expected | type == "string" and test("^[0-9a-f]{64}$")) else true end' >/dev/null 2>&1 \
-            || { echo 'expected is a file version from an undo receipt'; return; }
+            || { echo "$(tl 'expected is a file version from an undo receipt')"; return; }
         set -- "$(printf '%s' "$1" | jq -c 'del(.expected)')" ;;
     esac
     if [ "$_ts:$_ta" = notes:restore ]; then
         printf '%s' "$1" | jq -e 'if has("item") then (.item | type == "string" and length > 0 and length <= 255 and (test("[/\u0000-\u001f\u007f]") | not)) else true end' >/dev/null 2>&1 \
-            || { echo 'item is the trash entry from an undo receipt'; return; }
+            || { echo "$(tl 'item is the trash entry from an undo receipt')"; return; }
         set -- "$(printf '%s' "$1" | jq -c 'del(.item)')"
     fi
     case $_ts:$_ta in

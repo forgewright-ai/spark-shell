@@ -14,44 +14,47 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # a loader that runs this file by path has no lib on its path
+from spark_lang import tr  # noqa: E402
+
 
 class Refused(Exception):
     pass
 
 
-ADMIN = ("CUPS lets only its administrators change printers, and this account is not one of them "
+ADMIN = tr("CUPS lets only its administrators change printers, and this account is not one of them "
          "(the lpadmin group on most systems)")
 SCHEMES = ("dnssd", "ipp", "ipps", "http", "https", "socket", "lpd", "usb")
 IPP = ("ipp", "ipps", "http", "https")
 TEST_PAGES = ("/usr/share/cups/data/default-testpage.pdf", "/usr/share/cups/data/testprint")
 FOUND_FOR = 300   # seconds a list of found printers stands for the printers there
 # a preference, its words and the CUPS options that hold it, the first one a queue has
-SETTINGS = (("paper", "paper size", ("PageSize",)),
-            ("type", "paper type", ("MediaType",)),
-            ("source", "paper source", ("InputSlot",)),
-            ("sides", "two-sided", ("Duplex",)),
-            ("color", "color", ("ColorModel",)),
-            ("quality", "quality", ("cupsPrintQuality",)))
+SETTINGS = (("paper", tr("paper size"), ("PageSize",)),
+            ("type", tr("paper type"), ("MediaType",)),
+            ("source", tr("paper source"), ("InputSlot",)),
+            ("sides", tr("two-sided"), ("Duplex",)),
+            ("color", tr("color"), ("ColorModel",)),
+            ("quality", tr("quality"), ("cupsPrintQuality",)))
 WORDS = {
-    "Duplex": {"None": "off", "DuplexNoTumble": "long edge", "DuplexTumble": "short edge"},
-    "ColorModel": {"RGB": "color", "Gray": "grayscale", "Gray16": "grayscale, 16 bit", "DeviceGray": "grayscale, device",
-                   "DeviceRGB": "color, device", "AdobeRGB": "Adobe RGB", "CMYK": "CMYK", "KGray": "black only"},
-    "cupsPrintQuality": {"Draft": "draft", "Normal": "normal", "High": "high"},
-    "MediaType": {"Stationery": "plain", "StationeryLightweight": "plain, light", "StationeryHeavyweight": "plain, heavy",
-                  "PhotographicGlossy": "photo, glossy", "PhotographicMatte": "photo, matte", "Photographic": "photo"},
-    "InputSlot": {"Auto": "automatic", "Manual": "manual feed"},
+    "Duplex": {"None": tr("off"), "DuplexNoTumble": tr("long edge"), "DuplexTumble": tr("short edge")},
+    "ColorModel": {"RGB": tr("color"), "Gray": tr("grayscale"), "Gray16": tr("grayscale, 16 bit"), "DeviceGray": tr("grayscale, device"),
+                   "DeviceRGB": tr("color, device"), "AdobeRGB": tr("Adobe RGB"), "CMYK": tr("CMYK"), "KGray": tr("black only")},
+    "cupsPrintQuality": {"Draft": tr("draft"), "Normal": tr("normal"), "High": tr("high")},
+    "MediaType": {"Stationery": tr("plain"), "StationeryLightweight": tr("plain, light"), "StationeryHeavyweight": tr("plain, heavy"),
+                  "PhotographicGlossy": tr("photo, glossy"), "PhotographicMatte": tr("photo, matte"), "Photographic": tr("photo")},
+    "InputSlot": {"Auto": tr("automatic"), "Manual": tr("manual feed")},
 }
-ALERTS = {"media-empty": "out of paper", "media-needed": "out of paper", "media-jam": "paper jam",
-          "marker-supply-low": "ink low", "marker-supply-empty": "out of ink", "toner-low": "toner low",
-          "toner-empty": "out of toner", "cover-open": "cover open", "door-open": "door open",
-          "offline": "offline", "paused": "", "none": "", "other": ""}
+ALERTS = {"media-empty": tr("out of paper"), "media-needed": tr("out of paper"), "media-jam": tr("paper jam"),
+          "marker-supply-low": tr("ink low"), "marker-supply-empty": tr("out of ink"), "toner-low": tr("toner low"),
+          "toner-empty": tr("out of toner"), "cover-open": tr("cover open"), "door-open": tr("door open"),
+          "offline": tr("offline"), "paused": "", "none": "", "other": ""}
 
 
 def native(program, *args, seconds=5):
     # CUPS's administrative tools live in sbin, which an account's PATH may leave out (Debian)
     path = shutil.which(program, path=os.environ.get("PATH", "") + os.pathsep + "/usr/sbin" + os.pathsep + "/sbin")
     if not path:
-        raise Refused("the native CUPS tools are not installed")
+        raise Refused(tr("the native CUPS tools are not installed"))
     # an empty LPDEST or PRINTER still counts to CUPS, as a printer with no name
     env = {key: value for key, value in os.environ.items() if value or key not in ("LPDEST", "PRINTER")}
     try:
@@ -59,14 +62,14 @@ def native(program, *args, seconds=5):
         result = subprocess.run([path, *args], stdin=subprocess.DEVNULL, text=True, capture_output=True,
                                 timeout=seconds, env={**env, "LC_ALL": "C"}, start_new_session=True)
     except (OSError, subprocess.TimeoutExpired) as exc:
-        raise Refused("the native print service did not answer") from exc
+        raise Refused(tr("the native print service did not answer")) from exc
     if result.returncode:
         said = (result.stdout + result.stderr).lower()
         if program == "lpstat" and any(phrase in said for phrase in ("no destinations added", "no system default destination")):
             return ""
         if any(phrase in said for phrase in ("forbidden", "not authorized", "unauthorized", "not-authorized")):
             raise Refused(ADMIN)
-        raise Refused("the native print service refused the request; check its service and permissions")
+        raise Refused(tr("the native print service refused the request; check its service and permissions"))
     return result.stdout
 
 
@@ -230,7 +233,7 @@ def address(value):
         pass
     if re.fullmatch(r"(?=.{1,253}(:|$))[A-Za-z0-9]([A-Za-z0-9-]{0,62}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,62}[A-Za-z0-9])?)*(:[0-9]{1,5})?", value):
         return "ipp://%s/ipp/print" % value
-    raise Refused("a printer's address is its network name, such as printer.local, its IP address, or a URI such as ipp://printer.local/ipp/print")
+    raise Refused(tr("a printer's address is its network name, such as printer.local, its IP address, or a URI such as ipp://printer.local/ipp/print"))
 
 
 def installed_drivers():
@@ -272,27 +275,27 @@ def add(value, name="", driver=""):
     listed = next((item for item in found(look=scheme not in IPP) if item["uri"] == uri), None)
     configured = queue_uris()
     if uri in configured:
-        raise Refused("that printer is added already, as " + configured[uri])
+        raise Refused(tr("that printer is added already, as %s") % configured[uri])
     if driver:
         if driver not in {ppd for ppd, _ in installed_drivers()}:
-            raise Refused("that driver is not installed here")
+            raise Refused(tr("that driver is not installed here"))
         model = driver
     elif (listed and listed["driverless"]) or (listed is None and scheme in IPP):
         model = "everywhere"
     elif listed:
         matched = drivers_for(listed["model"] or listed["name"])
         if not matched:
-            raise Refused("no installed driver prints to %s; add it from its driverless entry, or install its driver from the distribution"
+            raise Refused(tr("no installed driver prints to %s; add it from its driverless entry, or install its driver from the distribution")
                           % (listed["model"] or listed["name"]))
         model = matched[0]
     else:
-        raise Refused("a printer at a socket, lpd or USB address needs its driver: look for printers and pick it from the list")
+        raise Refused(tr("a printer at a socket, lpd or USB address needs its driver: look for printers and pick it from the list"))
     queues = {queue["name"].lower() for queue in status()["queues"]}
     if name:
         if not queue_name(name):
-            raise Refused("a printer's name is up to 127 letters, digits, - or _, with no space, slash or #")
+            raise Refused(tr("a printer's name is up to 127 letters, digits, - or _, with no space, slash or #"))
         if name.lower() in queues:
-            raise Refused("a printer named %s is there already" % name)
+            raise Refused(tr("a printer named %s is there already") % name)
     else:
         name = name_for(listed["name"] if listed else re.sub(r"^[a-z]+://\[?([^]/:]+).*", r"\1", uri), queues)
     # -E after -p enables the queue; it is never shared on the network
@@ -304,17 +307,17 @@ def add(value, name="", driver=""):
     except Refused as exc:
         if str(exc) == ADMIN or model != "everywhere":
             raise
-        raise Refused("the printer did not answer as a driverless printer; check that it is on, or add it from the list") from exc
+        raise Refused(tr("the printer did not answer as a driverless printer; check that it is on, or add it from the list")) from exc
     if not any(queue["name"] == name for queue in status()["queues"]):
-        raise Refused("CUPS did not list the new printer, so the add is not confirmed")
-    return {"receipt": "added %s" % name, "name": name}
+        raise Refused(tr("CUPS did not list the new printer, so the add is not confirmed"))
+    return {"receipt": tr("added %s") % name, "name": name}
 
 
 def queue_of(target, current=None):
     current = current or status()
     queue = next((item for item in current["queues"] if item["name"] == target), None)
     if not queue:
-        raise Refused("that printer is not in the configured native queues")
+        raise Refused(tr("that printer is not in the configured native queues"))
     return queue
 
 
@@ -322,21 +325,21 @@ def remove(target):
     queue_of(target)
     native("lpadmin", "-x", target, seconds=30)
     if any(item["name"] == target for item in status()["queues"]):
-        raise Refused("CUPS still lists that printer; the removal is not confirmed")
-    return {"receipt": "removed " + target}
+        raise Refused(tr("CUPS still lists that printer; the removal is not confirmed"))
+    return {"receipt": tr("removed %s") % target}
 
 
 def test_page(target):
     queue = queue_of(target)
     page = next((path for path in (os.environ.get("SPARK_SHELL_TEST_PAGE", ""),) + TEST_PAGES if path and os.path.isfile(path)), None)
     if not page:
-        raise Refused("this CUPS has no test page to print")
+        raise Refused(tr("this CUPS has no test page to print"))
     out = native("lp", "-d", target, "-t", "test page", page, seconds=20)
     match = re.search(r"request id is (\S+)", out)
     if not match:
-        raise Refused("CUPS gave the test page no job number, so it is not confirmed")
-    said = "test page sent to %s as job %s" % (target, match[1])
-    return {"receipt": said + (", which waits while the printer is paused" if not queue["enabled"] else "")}
+        raise Refused(tr("CUPS gave the test page no job number, so it is not confirmed"))
+    said = tr("test page sent to %s as job %s") % (target, match[1])
+    return {"receipt": said + (tr(", which waits while the printer is paused") if not queue["enabled"] else "")}
 
 
 def shown(key, value):
@@ -376,17 +379,17 @@ def options(target):
 def option(target, setting, value):
     entry = next((item for item in options(target)["settings"] if item["setting"] == setting), None)
     if not entry:
-        raise Refused("%s offers no %s setting" % (target, setting))
+        raise Refused(tr("%s offers no %s setting") % (target, setting))
     choice = next((item for item in entry["values"] if item["sent"] == value), None)
     if not choice:
-        raise Refused("%s offers no %s %s" % (target, entry["label"], value))
-    said = "%s: %s %s" % (target, entry["label"], choice["shown"])
+        raise Refused(tr("%s offers no %s %s") % (target, entry["label"], value))
+    said = tr("%s: %s %s") % (target, entry["label"], choice["shown"])
     if entry["now"] == value:
-        return {"receipt": said + " already"}
+        return {"receipt": tr("%s already") % said}
     native("lpoptions", "-p", target, "-o", "%s=%s" % (entry["key"], value))
     after = next((item for item in options(target)["settings"] if item["setting"] == setting), None)
     if not after or after["now"] != value:
-        raise Refused("CUPS did not keep the new %s" % entry["label"])
+        raise Refused(tr("CUPS did not keep the new %s") % entry["label"])
     return {"receipt": said}
 
 
@@ -400,11 +403,11 @@ def act(action, target, extras=None):
     if action == "cancel":
         job = next((item for item in current["jobs"] if item["id"] == target), None)
         if not job:
-            raise Refused("that job is no longer in your native print queue")
+            raise Refused(tr("that job is no longer in your native print queue"))
         native("cancel", job["number"])
         if any(item["id"] == target for item in status()["jobs"]):
-            raise Refused("the print service still lists that job; cancellation is not confirmed")
-        return {"receipt": "cancelled print job " + target}
+            raise Refused(tr("the print service still lists that job; cancellation is not confirmed"))
+        return {"receipt": tr("cancelled print job %s") % target}
     queue = queue_of(target, current)
     if action == "remove":
         return remove(target)
@@ -412,23 +415,23 @@ def act(action, target, extras=None):
         return test_page(target)
     if action == "default":
         if os.environ.get("LPDEST") or os.environ.get("PRINTER"):
-            raise Refused("a printer environment override is active; change it before choosing a default")
+            raise Refused(tr("a printer environment override is active; change it before choosing a default"))
         if current["default"] == target:
-            return {"receipt": target + " is already the default printer"}
+            return {"receipt": tr("%s is already the default printer") % target}
         native("lpoptions", "-d", target)
         if status()["default"] != target:
-            raise Refused("the native service did not report the chosen default printer")
-        return {"receipt": "default printer is " + target}
+            raise Refused(tr("the native service did not report the chosen default printer"))
+        return {"receipt": tr("default printer is %s") % target}
     if action in ("pause", "resume"):
         enabled = action == "resume"
         if queue["enabled"] == enabled:
-            return {"receipt": target + (" is already enabled" if enabled else " is already paused")}
+            return {"receipt": (tr("%s is already enabled") if enabled else tr("%s is already paused")) % target}
         native("cupsenable" if enabled else "cupsdisable", target)
         after = next((item for item in status()["queues"] if item["name"] == target), None)
         if not after or after["enabled"] != enabled:
-            raise Refused("the native service did not confirm the printer state")
-        return {"receipt": ("enabled " if enabled else "paused ") + target}
-    raise Refused("printers take add, remove, test, option, default, pause, resume or cancel")
+            raise Refused(tr("the native service did not confirm the printer state"))
+        return {"receipt": (tr("enabled %s") if enabled else tr("paused %s")) % target}
+    raise Refused(tr("printers take add, remove, test, option, default, pause, resume or cancel"))
 
 
 def main():
@@ -447,11 +450,11 @@ def main():
             for word in rest:
                 key, sep, value = word.partition("=")
                 if not sep or key not in ("name", "driver", "setting", "value") or key in extras:
-                    raise Refused("printers take a printer, a job or an address, then name=, driver=, setting= or value=")
+                    raise Refused(tr("printers take a printer, a job or an address, then name=, driver=, setting= or value="))
                 extras[key] = value
             result = act(args[0], target, extras)
         else:
-            raise Refused("printers take status, find, options NAME, or an action and its target")
+            raise Refused(tr("printers take status, find, options NAME, or an action and its target"))
         print(json.dumps(result))
         return 0
     except Refused as exc:

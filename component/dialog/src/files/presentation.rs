@@ -62,7 +62,7 @@ fn narrowed(rows: Vec<Line>, query: &str) -> Vec<Line> {
         .collect();
     if out.is_empty() {
         out.push(Line {
-            label: "no action by these words".into(),
+            label: spark_theme::lang::tr("no action by these words"),
             indent: 4,
             muted: true,
             ..Line::default()
@@ -120,13 +120,13 @@ impl State {
                 let more = c.remaining() > 1;
                 l.row("replace", Action::Answer(Answer::Replace, false), "");
                 if more {
-                    l.row("replace all", Action::Answer(Answer::Replace, true), "");
+                    l.row(&spark_theme::lang::tr("replace all"), Action::Answer(Answer::Replace, true), "");
                 }
-                l.row("skip", Action::Answer(Answer::Skip, false), "");
+                l.row(&spark_theme::lang::tr("skip"), Action::Answer(Answer::Skip, false), "");
                 if more {
-                    l.row("skip all", Action::Answer(Answer::Skip, true), "");
+                    l.row(&spark_theme::lang::tr("skip all"), Action::Answer(Answer::Skip, true), "");
                 }
-                l.row("keep both", Action::Answer(Answer::Keep, false), "");
+                l.row(&spark_theme::lang::tr("keep both"), Action::Answer(Answer::Keep, false), "");
             }
         }
         l.rows
@@ -149,7 +149,7 @@ impl State {
             if holds(Verb::Trash) {
                 l.row("trash", Action::Transfer(Verb::Trash), &k(HintKey::Trash));
             }
-            l.row("deselect all", Action::UncheckAll, "");
+            l.row(&spark_theme::lang::tr("deselect all"), Action::UncheckAll, "");
         } else if let Some(row) = &a.row {
             self.row_actions(l, row, keys);
         }
@@ -160,7 +160,7 @@ impl State {
         for call in a.folder.iter().filter(|c| !browse(c)).chain(a.folder.iter().filter(browse)) {
             let (word, key) = match call.name.as_str() {
                 "files_new_folder" => ("new folder".to_string(), k(HintKey::New)),
-                "files_new_text" => ("new file".to_string(), String::new()),
+                "files_new_text" => (spark_theme::lang::tr("new file").to_string(), String::new()),
                 _ => (words_of(call), String::new()),
             };
             let action = if asks_name(call) {
@@ -172,9 +172,9 @@ impl State {
         }
         // the second pane has no key on the bar: its row says the key, and closes it again
         if self.other.is_some() {
-            l.row("close pane", Action::ClosePane, "");
+            l.row(&spark_theme::lang::tr("close pane"), Action::ClosePane, "");
         } else {
-            l.row("second pane", Action::OpenPane, &k(HintKey::Pane));
+            l.row(&spark_theme::lang::tr("second pane"), Action::OpenPane, &k(HintKey::Pane));
         }
         if start > 0 && l.rows.len() > start {
             l.rows.insert(start, Line::default());
@@ -192,7 +192,7 @@ impl State {
             l.row(&word, Action::Step(t.clone()), &enter);
         }
         if let Some(c) = step("files_app") {
-            l.row("open in app", Action::Step(c.clone()), &k(HintKey::Open));
+            l.row(&spark_theme::lang::tr("open in app"), Action::Step(c.clone()), &k(HintKey::Open));
         }
         if row.page.is_some() {
             l.row("view", Action::View, &k(HintKey::View));

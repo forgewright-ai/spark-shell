@@ -41,7 +41,8 @@ esac
 ''')
 
     def install(self, **environment):
-        script = '''. "$REPO/src/packages.sh"
+        script = '''. "$REPO/src/lang.sh"
+. "$REPO/src/packages.sh"
 PM=${MANAGER:-dnf}
 pkg_installed() { [ "${INSTALLED:-no}" = yes ]; }
 pkg_install() { printf '%s\\n' "$*" >> "$HOME/transactions"; }

@@ -13,7 +13,7 @@ TERM_APP_RE="^($TERM_NAME|$TERM_APP_PREFIX.*)$"   # the compositor's criterion f
 TERM_HEX="242424 f62b5a 47b413 e3c401 24acd4 f2affd 13c299 e6e6e6 616161 ff4d51 35d450 e9e836 5dc5f8 feabf2 24dfc4 ffffff"   # its default colors: text ffffff on ground 242424
 
 term_here() { command -v foot >/dev/null 2>&1; }
-term_missing() { echo 'foot is not installed (spark-shell on desktop)'; }
+term_missing() { echo "$(tl 'foot is not installed (spark-shell on desktop)')"; }
 term_config_file() { printf '%s\n' "$HOME/$TERM_CONFIG_REL"; }
 term_dialog_pad() {   # -> "X Y", the air between the dialog window's corner and its first cell: none in a window the dialog draws itself (it says so to what it starts), else the terminal's padding
     case ${SPARK_DIALOG_OWN_WINDOW:-} in 1) echo '0 0'; return 0 ;; esac
