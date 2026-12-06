@@ -8227,3 +8227,57 @@ msgstr "no hay un recordatorio hecho único llamado %s; usa su UID"
 
 msgid "no unique reminder named %s; select it in Calendar"
 msgstr "no hay un recordatorio único llamado %s; elígelo en calendario"
+
+msgid "%s already exists"
+msgstr "%s ya existe"
+
+msgid "%s is deleted for good"
+msgstr "%s se eliminó definitivamente"
+
+msgid "%s is in the trash"
+msgstr "%s está en la papelera"
+
+msgid "could not trash %s"
+msgstr "no se pudo mover %s a la papelera"
+
+msgid "no trash can be made for %s"
+msgstr "no se puede crear una papelera para %s"
+
+msgid "no trash holds %s"
+msgstr "ninguna papelera contiene %s"
+
+msgid "the trash holds nothing from %s"
+msgstr "la papelera no contiene nada de %s"
+
+msgid "the trash is empty: %s deleted for good"
+msgstr "la papelera está vacía: %s eliminados definitivamente"
+
+msgid "%s is not a PNG, a JPEG, a WebP or a GIF"
+msgstr "%s no es un PNG, un JPEG, un WebP ni un GIF"
+
+msgid "%s is the %s variant already"
+msgstr "%s ya es la variante %s"
+
+msgid "authored none"
+msgstr "sin autor"
+
+msgid "it is %s"
+msgstr "es %s"
+
+msgid "it is %sx%s, past 7680x4320"
+msgstr "es de %sx%s, más de 7680x4320"
+
+msgid "it is over %s KiB"
+msgstr "pesa más de %s KiB"
+
+msgid "its %s variant names %s, and %s has no folder to hold it"
+msgstr "su variante %s nombra %s, y %s no tiene carpeta que la contenga"
+
+msgid "its %s variant names %s, which is no theme here"
+msgstr "su variante %s nombra %s, que no es un tema aquí"
+
+msgid "its %s variant names %s, which is not a plain file in the folder of %s"
+msgstr "su variante %s nombra %s, que no es un archivo normal en la carpeta de %s"
+
+msgid "its %s variant names %s: %s"
+msgstr "su variante %s nombra %s: %s"

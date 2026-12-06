@@ -92,21 +92,21 @@ files_trash_in() {   # files_trash_in files|info -- the shell stands in that fol
 }
 files_trash() {   # files_trash PATH -> one line: PATH in the trash, by gio where it is, else by the spec by hand
     _ftn=''; rm -f "$TMP/trash.item"
-    _ftd=$(files_trash_dir "$1") || { echo "no trash can be made for ${1##*/}"; return 1; }
+    _ftd=$(files_trash_dir "$1") || { echo "$(tl 'no trash can be made for %s' "${1##*/}")"; return 1; }
     if [ -z "${SPARK_SHELL_NO_GIO:-}" ] && command -v gio >/dev/null 2>&1; then
-        gio trash -- "$1" >/dev/null 2>&1 || { echo "could not trash ${1##*/}"; return 1; }
+        gio trash -- "$1" >/dev/null 2>&1 || { echo "$(tl 'could not trash %s' "${1##*/}")"; return 1; }
     else
         _ftn=${1##*/}; _ftk=2
         while [ -e "$_ftd/files/$_ftn" ] || [ -L "$_ftd/files/$_ftn" ] || [ -e "$_ftd/info/$_ftn.trashinfo" ]; do _ftn="${1##*/}.$_ftk"; _ftk=$((_ftk + 1)); done
         _ftp=$1; [ "$_ftd" = "${XDG_DATA_HOME:-$HOME/.local/share}/Trash" ] || _ftp=${1#"${_ftd%/.Trash-*}"/}   # on a drive the spec keeps the path from the drive's top
         ( files_trash_in info && printf '[Trash Info]\nPath=%s\nDeletionDate=%s\n' "$(files_urlenc "$_ftp")" "$(date +%Y-%m-%dT%H:%M:%S)" > "./$_ftn.trashinfo" ) && ( files_trash_in files && mv -- "$1" "./$_ftn" ) \
-            || { ( files_trash_in info && rm -f -- "./$_ftn.trashinfo" ) 2>/dev/null || :; echo "could not trash ${1##*/}"; return 1; }
+            || { ( files_trash_in info && rm -f -- "./$_ftn.trashinfo" ) 2>/dev/null || :; echo "$(tl 'could not trash %s' "${1##*/}")"; return 1; }
     fi
     [ ! -e "$1" ] && [ ! -L "$1" ] || { echo "$(tl 'could not confirm the trash operation')"; return 1; }
     _ftn=$(files_trashed "$1" "${_ftn:-}")
     [ -n "$_ftn" ] || { echo "$(tl 'the file was moved, but its trash entry could not be confirmed')"; return 1; }
     printf '%s\n' "$_ftn" > "$TMP/trash.item" || return 1
-    echo "${1##*/} is in the trash"
+    echo "$(tl '%s is in the trash' "${1##*/}")"
 }
 files_trash_holds() {   # files_trash_holds RECORD PATH -> true when RECORD (NAME.trashinfo) is the trash's own, with its file, and says PATH
     _frp=$(files_urldec "$(sed -n 's/^Path=//p' "$_ftd/info/$1" 2>/dev/null | head -1)")
@@ -126,18 +126,18 @@ files_trashed() {   # files_trashed PATH [ITEM] -> the name under files/ the tra
     done
 }
 files_restore() {   # files_restore PATH [ITEM] -> one line: ITEM, else the newest file the trash holds from PATH, put back where it was
-    _ftd=$(files_trash_dir "$1") || { echo "no trash holds ${1##*/}"; return 1; }
-    [ ! -e "$1" ] && [ ! -L "$1" ] || { echo "${1##*/} already exists"; return 1; }
-    _frn=$(files_trashed "$1" "${2:-}"); [ -n "$_frn" ] || { echo "the trash holds nothing from ${1##*/}"; return 1; }
-    ( files_trash_in files && mv -- "./$_frn" "$1" ) || { echo "could not bring ${1##*/} back"; return 1; }
+    _ftd=$(files_trash_dir "$1") || { echo "$(tl 'no trash holds %s' "${1##*/}")"; return 1; }
+    [ ! -e "$1" ] && [ ! -L "$1" ] || { echo "$(tl '%s already exists' "${1##*/}")"; return 1; }
+    _frn=$(files_trashed "$1" "${2:-}"); [ -n "$_frn" ] || { echo "$(tl 'the trash holds nothing from %s' "${1##*/}")"; return 1; }
+    ( files_trash_in files && mv -- "./$_frn" "$1" ) || { echo "$(tl 'could not bring %s back' "${1##*/}")"; return 1; }
     ( files_trash_in info && rm -f -- "./$_frn.trashinfo" ) || :
-    echo "${1##*/} is back"
+    echo "$(tl '%s is back' "${1##*/}")"
 }
 files_purge() {   # files_purge PATH [ITEM] -> one line: ITEM, else the newest file the trash holds from PATH, deleted for good, its record with it
-    _ftd=$(files_trash_dir "$1") || { echo "no trash holds ${1##*/}"; return 1; }
-    _frn=$(files_trashed "$1" "${2:-}"); [ -n "$_frn" ] || { echo "the trash holds nothing from ${1##*/}"; return 1; }
-    ( files_trash_in files && rm -rf -- "./$_frn" ) && ( files_trash_in info && rm -f -- "./$_frn.trashinfo" ) || { echo "could not delete ${1##*/}"; return 1; }
-    echo "${1##*/} is deleted for good"
+    _ftd=$(files_trash_dir "$1") || { echo "$(tl 'no trash holds %s' "${1##*/}")"; return 1; }
+    _frn=$(files_trashed "$1" "${2:-}"); [ -n "$_frn" ] || { echo "$(tl 'the trash holds nothing from %s' "${1##*/}")"; return 1; }
+    ( files_trash_in files && rm -rf -- "./$_frn" ) && ( files_trash_in info && rm -f -- "./$_frn.trashinfo" ) || { echo "$(tl 'could not delete %s' "${1##*/}")"; return 1; }
+    echo "$(tl '%s is deleted for good' "${1##*/}")"
 }
 files_empty() {   # -> one line: your home's trash emptied; a drive's own stays
     _ftd=${XDG_DATA_HOME:-$HOME/.local/share}/Trash
@@ -146,7 +146,7 @@ files_empty() {   # -> one line: your home's trash emptied; a drive's own stays
     ( files_trash_safe "$_ftd" && files_trash_in files && find . -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + ) 2>/dev/null || { echo "$(tl 'could not empty the trash')"; return 1; }
     [ ! -e "$_ftd/info" ] && [ ! -L "$_ftd/info" ] || ( files_trash_in info && find . -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + ) 2>/dev/null || { echo "$(tl 'could not empty the trash')"; return 1; }
     rm -f -- "$_ftd/directorysizes"
-    echo "the trash is empty: $(files_num "$_fen") deleted for good"
+    echo "$(tl 'the trash is empty: %s deleted for good' "$(files_num "$_fen")")"
 }
 files_trash_count() {   # -> the things in your home's trash, in words: 2 files, empty
     _ftc=$(find "${XDG_DATA_HOME:-$HOME/.local/share}/Trash/files" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l | tr -d ' ')
