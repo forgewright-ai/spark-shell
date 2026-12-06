@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the preview: a page for each kind of file, a sound and a video played
 # sets: FILES_FULL_PX FILES_KINDS FILES_PAGE_PX FILES_SOUND_T FILES_TEXT_MAX FILES_TOOL_T FILES_WAVE_PX MPV_SAFE
-# reads: NOTES_DIR REPO TMP US WM_NAME
+# reads: NOTES_DIR PANEL_SEP REPO TMP US WM_NAME
 FILES_TEXT_MAX=131072    # a text preview's bytes at most
 FILES_PAGE_PX=1600       # a picture's long side at most
 FILES_FULL_PX=4096       # a zoom's; the dialog decodes 4096 at most
