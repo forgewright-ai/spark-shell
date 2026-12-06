@@ -7276,3 +7276,159 @@ msgstr "lo que trajo v%s"
 
 msgid "your home"
 msgstr "tu carpeta personal"
+
+msgid "  %s  mounted at %s"
+msgstr "%s  montado en %s"
+
+msgid "%s  %s  %s  scale %s  at %s,%s%s%s"
+msgstr "%s  %s  %s  scale %s  en %s,%s%s%s"
+
+msgid "%s did not apply %s %s; the saved setting is unchanged"
+msgstr "%s no aplicó %s %s; el ajuste guardado no cambia"
+
+msgid "%s has an id %s cannot be told"
+msgstr "%s tiene un id que %s no puede distinguir"
+
+msgid "%s has no %s"
+msgstr "%s no tiene %s"
+
+msgid "%s is no keyboard layout xkb knows (the two-letter names: us, br, de, fr, gb)"
+msgstr "%s no es una distribución de teclado que xkb conozca (los nombres de dos letras: us, br, de, fr, gb)"
+
+msgid "%s is off: a screen off has no place"
+msgstr "%s está apagada: una pantalla apagada no tiene lugar"
+
+msgid "%s is off: a screen off is no main one"
+msgstr "%s está apagada: una pantalla apagada no puede ser la principal"
+
+msgid "%s is off: turn it on first"
+msgstr "%s está apagada: enciéndela primero"
+
+msgid "%s is off: turn it on to mirror another screen"
+msgstr "%s está apagada: enciéndela para duplicar otra pantalla"
+
+msgid "%s is the main screen: workspace 1 and the login screen go to it from the next start"
+msgstr "%s es la pantalla principal: el espacio de trabajo 1 y la pantalla de inicio de sesión van a ella desde el próximo arranque"
+
+msgid "%s is the only layout: add another first"
+msgstr "%s es la única distribución: agrega otra primero"
+
+msgid "%s is the only screen on: it stays on"
+msgstr "%s es la única pantalla encendida: sigue encendida"
+
+msgid "%s refused to map %s"
+msgstr "%s se negó a asignar %s"
+
+msgid "%s refused: output %s %s"
+msgstr "%s rechazó: output %s %s"
+
+msgid "%s shows another screen already"
+msgstr "%s ya muestra otra pantalla"
+
+msgid "%s takes a drive's name (spark-shell desktop storage lists them)"
+msgstr "%s toma el nombre de una unidad (spark-shell desktop storage las lista)"
+
+msgid "%s takes a setting and its value: %s"
+msgstr "%s toma un ajuste y su valor: %s"
+
+msgid "%s takes a share's address (spark-shell desktop storage lists them)"
+msgstr "%s toma la dirección de un recurso compartido (spark-shell desktop storage los lista)"
+
+msgid "%s takes on or off"
+msgstr "%s toma on u off"
+
+msgid "%s took no layout switch"
+msgstr "%s no tomó ningún cambio de distribución"
+
+msgid "a screen does not mirror itself"
+msgstr "una pantalla no se duplica a sí misma"
+
+msgid "a screen is not placed beside itself"
+msgstr "una pantalla no se coloca junto a sí misma"
+
+msgid "after %s minutes"
+msgstr "después de %s minutos"
+
+msgid "connect takes a share's address: smb://server/share, smb://user@server/share or nfs://server/path"
+msgstr "connect toma la dirección de un recurso compartido: smb://server/share, smb://user@server/share o nfs://server/path"
+
+msgid "display %s takes minutes, 0 to 999 (0: never)"
+msgstr "display %s toma minutos, de 0 a 999 (0: nunca)"
+
+msgid "idle screen %s"
+msgstr "pantalla en reposo %s"
+
+msgid "idle screen %s%s %s lock %s"
+msgstr "pantalla en reposo %s%s %s lock %s"
+
+msgid "idle screen shows %s"
+msgstr "la pantalla en reposo muestra %s"
+
+msgid "keyboard %s takes one value"
+msgstr "keyboard %s toma un valor"
+
+msgid "no layout %s in KEYBOARD (%s)"
+msgstr "no hay distribución %s en KEYBOARD (%s)"
+
+msgid "no screen named %s (spark-shell desktop screen lists them)"
+msgstr "no hay ninguna pantalla llamada %s (spark-shell desktop screen las lista)"
+
+msgid "no touchscreen or pen %s (spark-shell desktop touch lists them)"
+msgstr "no hay pantalla táctil ni lápiz %s (spark-shell desktop touch los lista)"
+
+msgid "not installed:%s (spark-shell on)"
+msgstr "no instalado:%s (spark-shell on)"
+
+msgid "not on macOS, which has its own %s settings"
+msgstr "no en macOS, que tiene sus propios ajustes de %s"
+
+msgid "on %s, unplugged: off till it is back"
+msgstr "en %s, desconectada: apagada hasta que vuelva"
+
+msgid "on %s, which is off: no touch till it is on"
+msgstr "en %s, que está apagada: sin tacto hasta que se encienda"
+
+msgid "position takes two whole coordinates, -65535 to 65535"
+msgstr "position toma dos coordenadas enteras, de -65535 a 65535"
+
+msgid "saver %s needs python3, which cannot run it here"
+msgstr "el protector %s necesita python3, que no puede ejecutarlo aquí"
+
+msgid "that screen has no name %s can be told"
+msgstr "esa pantalla no tiene un nombre que %s pueda distinguir"
+
+msgid "the %s and %s settings are missing (spark-shell on)"
+msgstr "faltan los ajustes de %s y %s (spark-shell on)"
+
+msgid "the %s screensaver"
+msgstr "el protector de pantalla %s"
+
+msgid "the art, the clock over it"
+msgstr "la imagen, el reloj encima"
+
+msgid "the mirror could not be confirmed; inspect the screen before retrying"
+msgstr "no se pudo confirmar el duplicado; revisa la pantalla antes de reintentar"
+
+msgid "the other screen changed before apply; inspect it again"
+msgstr "la otra pantalla cambió antes de aplicar; revísala de nuevo"
+
+msgid "the other screen is off"
+msgstr "la otra pantalla está apagada"
+
+msgid "the screen changed before apply; inspect it again"
+msgstr "la pantalla cambió antes de aplicar; revísala de nuevo"
+
+msgid "the wallpaper is a theme word now: spark-shell theme wallpaper %s"
+msgstr "el fondo de pantalla ahora es una palabra de tema: spark-shell theme wallpaper %s"
+
+msgid "this computer  %s"
+msgstr "este equipo  %s"
+
+msgid "two devices are called %s: name one by its id (spark-shell desktop touch lists them)"
+msgstr "dos dispositivos se llaman %s: nombra uno por su id (spark-shell desktop touch los lista)"
+
+msgid "two devices share the id %s: %s cannot put them on screens apart"
+msgstr "dos dispositivos comparten el id %s: %s no puede ponerlos en pantallas distintas"
+
+msgid "a screen"
+msgstr "una pantalla"

@@ -36,7 +36,7 @@ cmd_desktop() {
     case ${1:-} in
         on) shift; cmd_on desktop "$@"; return ;;
         off) shift; cmd_off desktop "$@"; return ;;
-        wallpaper) refuse "the wallpaper is a theme word now: spark-shell theme wallpaper ${2:-X}" ;;
+        wallpaper) refuse "$(tl 'the wallpaper is a theme word now: spark-shell theme wallpaper %s' "${2:-X}")" ;;
         apps|tools) cmd_apps_verb; return ;;
         keep) shift; layout_save "$@"; return ;;
         forget) shift; layout_delete "$@"; return ;;
@@ -55,8 +55,8 @@ cmd_desktop() {
         display) shift; layout_display "$@"; return ;;
         keyboard) shift; layout_keyboard "$@"; return ;;
         mouse|touchpad) _di=$1; shift
-            [ "$OS" != Darwin ] || refuse "not on macOS, which has its own $_di settings"
-            if [ "$#" = 0 ]; then panel_title "$_di"; else [ "$#" = 2 ] || refuse "$_di takes a setting and its value: $(input_said "$_di")"; input_setting "$_di" "$1" "$2"; fi
+            [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own %s settings' "$_di")"
+            if [ "$#" = 0 ]; then panel_title "$_di"; else [ "$#" = 2 ] || refuse "$(tl '%s takes a setting and its value: %s' "$_di" "$(input_said "$_di")")"; input_setting "$_di" "$1" "$2"; fi
             return ;;
         pointer) refuse "$(tl "the pointer's settings are the mouse's and the touchpad's: spark-shell desktop mouse or touchpad")" ;;
         portals) layout_portals; return ;;
@@ -184,11 +184,11 @@ idle_clock_end() { { printf '\033[?1003l\033[?25h\033[0m'; [ -z "${_ist:-}" ] ||
 saver_version() { sed -n 's/^VERSION = "\(.*\)".*/\1/p' "$REPO/lib/saver.py" 2>/dev/null; }   # read without python3
 saver_can() { case ${SAVER_CAN_NOW:-} in 1) return 0 ;; 0) return 1 ;; esac; _sver=$(saver_version); [ -n "$_sver" ] && [ "$(python3 "$REPO/lib/saver.py" --version 2>/dev/null)" = "$_sver" ]; }   # a real python3, not a stub
 saver_known() { for _sn in $SAVER_OWN $SAVER_NAMES; do [ "$_sn" != "$1" ] || return 0; done; return 1; }   # saver_known NAME
-saver_words() { case $1 in clock) echo "$(tl 'the clock alone')" ;; art) echo "the art, the clock over it" ;; *) echo "the $1 screensaver" ;; esac; }   # saver_words NAME
+saver_words() { case $1 in clock) echo "$(tl 'the clock alone')" ;; art) echo "$(tl 'the art, the clock over it')" ;; *) echo "$(tl 'the %s screensaver' "$1")" ;; esac; }   # saver_words NAME
 saver_problem() {   # saver_problem NAME -> why not, or nothing
     if ! saver_known "$1"; then echo "$(tl 'saver takes clock, art, spark, starfield or drift')"; return 0; fi
     case " $SAVER_OWN " in *" $1 "*) return 0 ;; esac
-    saver_can || echo "saver $1 needs python3, which cannot run it here"
+    saver_can || echo "$(tl 'saver %s needs python3, which cannot run it here' "$1")"
 }
 idle_clock() {   # the time and the date, each minute
     case " $SAVER_OWN " in *" ${DISPLAY_SAVER:-clock} "*) ;; *) if saver_can; then python3 "$REPO/lib/saver.py" "$DISPLAY_SAVER" && return 0; fi ;; esac   # a failure falls through to the clock
@@ -241,24 +241,24 @@ idle_restart() {
     wm_idle_stop "$REPO/spark-shell desktop lock"
     wm_exec "$(idle_exec)" >/dev/null 2>&1 || :
 }
-idle_words() { if [ "$1" = 0 ]; then echo never; elif [ "$1" = 1 ]; then echo "$(tl 'after 1 minute')"; else echo "after $1 minutes"; fi; }   # idle_words MINUTES
+idle_words() { if [ "$1" = 0 ]; then echo never; elif [ "$1" = 1 ]; then echo "$(tl 'after 1 minute')"; else echo "$(tl 'after %s minutes' "$1")"; fi; }   # idle_words MINUTES
 layout_display() {   # layout_display [idle|lock N | saver [NAME] | brightness N|up|down [NAME]]
     case ${1:-} in
         '') _sv=''; [ "$DISPLAY_SAVER" = clock ] || _sv=" $PANEL_SEP $DISPLAY_SAVER screensaver"
-            echo "idle screen $(idle_words "$DISPLAY_IDLE")$_sv $PANEL_SEP lock $(idle_words "$DISPLAY_LOCK")"
+            echo "$(tl 'idle screen %s%s %s lock %s' "$(idle_words "$DISPLAY_IDLE")" "$_sv" "$PANEL_SEP" "$(idle_words "$DISPLAY_LOCK")")"
             [ "$OS" = Darwin ] || if wm_session; then light_levels | jq -r 'to_entries[] | "brightness \(.key) \(.value)%"'; else _b=$(light_get); [ -z "$_b" ] || echo "brightness $_b%"; fi ;;
         idle|lock) _k=DISPLAY_IDLE; [ "$1" = idle ] || _k=DISPLAY_LOCK
-            case ${2:-} in 0|[1-9]|[1-9][0-9]|[1-9][0-9][0-9]) ;; never) set -- "$1" 0 ;; *) refuse "display $1 takes minutes, 0 to 999 (0: never)" ;; esac
+            case ${2:-} in 0|[1-9]|[1-9][0-9]|[1-9][0-9][0-9]) ;; never) set -- "$1" 0 ;; *) refuse "$(tl 'display %s takes minutes, 0 to 999 (0: never)' "$1")" ;; esac
             [ "$DESKTOP" = sway ] || refuse "DESKTOP=$DESKTOP -- spark-shell on desktop first"
             config_set "$_k" "$2" >/dev/null; eval "$_k=\$2"; export "${_k?}"
             desktop_file_apply; idle_restart
-            if [ "$1" = idle ]; then echo "idle screen $(idle_words "$2")"; else echo "lock $(idle_words "$2")"; fi ;;
+            if [ "$1" = idle ]; then echo "$(tl 'idle screen %s' "$(idle_words "$2")")"; else echo "lock $(idle_words "$2")"; fi ;;
         saver) if [ -z "${2:-}" ]; then
                 for _x in $SAVER_OWN $SAVER_NAMES; do if [ "$_x" = "$DISPLAY_SAVER" ]; then echo "$PANEL_TICK $_x"; else echo "  $_x"; fi; done; return 0; fi
             _p=$(saver_problem "$2"); [ -z "$_p" ] || refuse "display $_p"
             [ "$DESKTOP" = sway ] || refuse "DESKTOP=$DESKTOP -- spark-shell on desktop first"
             config_set DISPLAY_SAVER "$2" >/dev/null; DISPLAY_SAVER=$2; export DISPLAY_SAVER   # the idle window reads it at start: nothing to restart
-            echo "idle screen shows $(saver_words "$2")" ;;
+            echo "$(tl 'idle screen shows %s' "$(saver_words "$2")")" ;;
         brightness) light_set "${2:-}" "${3:-}" ;;
         *) refuse "display takes idle N, lock N, saver NAME or brightness N|up|down [NAME]" ;;
     esac
@@ -337,13 +337,13 @@ input_live() {
 }
 input_setting() {
     [ "$OS" != Darwin ] && [ "$DESKTOP" = sway ] || { echo "$(tl 'input settings need the sway desktop')"; return 1; }
-    input_spec "$1" "$2" && input_valid "$input_key" "$3" || { echo "$1: invalid $2 value"; return 1; }
+    input_spec "$1" "$2" && input_valid "$input_key" "$3" || { echo "$(tl '%s: invalid %s value' "$1" "$2")"; return 1; }
     input_old=
     eval "input_old=\$$input_key"
     if wm_session; then
         if ! input_live "$input_key" "$3"; then
             input_live "$input_key" "$input_old" || :
-            echo "$WM_NAME did not apply $1 $2; the saved setting is unchanged"; return 1
+            echo "$(tl '%s did not apply %s %s; the saved setting is unchanged' "$WM_NAME" "$1" "$2")"; return 1
         fi
     fi
     config_set "$input_key" "$3" >/dev/null
@@ -413,7 +413,7 @@ touch_words() {   # touch_words ID -> where it is: on a screen, on one unplugged
     if [ -z "$_twr" ]; then _twa=$(touch_auto "$1"); if [ "$_twa" = '*' ]; then echo "$(tl 'automatic: all the screens')"; else echo "automatic: $_twa"; fi
     elif _twp=$(touch_port "$_twr" on) && [ -n "$_twp" ]; then echo "on $_twp"
     else _twp=$(touch_port "$_twr")
-        if [ -n "$_twp" ]; then echo "on $_twp, which is off: no touch till it is on"; else echo "on $_twr, unplugged: off till it is back"; fi; fi
+        if [ -n "$_twp" ]; then echo "$(tl 'on %s, which is off: no touch till it is on' "$_twp")"; else echo "$(tl 'on %s, unplugged: off till it is back' "$_twr")"; fi; fi
 }
 layout_touch() { if [ "$#" = 0 ]; then layout_touch_now; else display_locked layout_touch_now "$@"; fi; }   # a change under the display's lock, as a screen's; the list takes none
 layout_touch_now() (   # layout_touch [DEVICE SCREEN|auto] -- each touchscreen and pen and its screen, or one put on a screen. DEVICE its id, or its name where one has it
@@ -427,17 +427,17 @@ layout_touch_now() (   # layout_touch [DEVICE SCREEN|auto] -- each touchscreen a
     fi
     [ "$#" = 2 ] || refuse "$(tl 'touch takes a device and a screen, or auto (spark-shell desktop touch lists them)')"
     _tr=$(awk -F '\t' -v d="$1" '$1 == d' "$TMP/touch.l"); [ -n "$_tr" ] || _tr=$(awk -F '\t' -v d="$1" '$2 == d' "$TMP/touch.l")
-    [ -n "$_tr" ] || refuse "no touchscreen or pen $1 (spark-shell desktop touch lists them)"
-    [ "$(printf '%s\n' "$_tr" | grep -c .)" = 1 ] || refuse "two devices are called $1: name one by its id (spark-shell desktop touch lists them)"
+    [ -n "$_tr" ] || refuse "$(tl 'no touchscreen or pen %s (spark-shell desktop touch lists them)' "$1")"
+    [ "$(printf '%s\n' "$_tr" | grep -c .)" = 1 ] || refuse "$(tl 'two devices are called %s: name one by its id (spark-shell desktop touch lists them)' "$1")"
     _ti=$(printf '%s' "$_tr" | cut -f1); _tn=$(printf '%s' "$_tr" | cut -f2)
-    [ -z "$(printf '%s' "$_tr" | cut -f3)" ] || refuse "two devices share the id $_ti: $WM_NAME cannot put them on screens apart"
-    touch_id_ok "$_ti" || refuse "$_tn has an id $WM_NAME cannot be told"
+    [ -z "$(printf '%s' "$_tr" | cut -f3)" ] || refuse "$(tl 'two devices share the id %s: %s cannot put them on screens apart' "$_ti" "$WM_NAME")"
+    touch_id_ok "$_ti" || refuse "$(tl '%s has an id %s cannot be told' "$_tn" "$WM_NAME")"
     if [ "$2" = auto ]; then _tref=''; _tsend=$(touch_auto "$_ti"); _said="$_tn automatic"
     else
-        _r=$(screen_find "$2") || _r=''; [ -n "$_r" ] || refuse "no screen named $2 (spark-shell desktop screen lists them)"
+        _r=$(screen_find "$2") || _r=''; [ -n "$_r" ] || refuse "$(tl 'no screen named %s (spark-shell desktop screen lists them)' "$2")"
         _tp=$(printf '%s' "$_r" | cut -f1)
-        [ "$(printf '%s' "$_r" | cut -f3)" = on ] || refuse "$_tp is off: turn it on first"
-        _tref=$(screen_ref "$(printf '%s' "$_r" | cut -f2)" "$_tp") || refuse "that screen has no name $WM_NAME can be told"
+        [ "$(printf '%s' "$_r" | cut -f3)" = on ] || refuse "$(tl '%s is off: turn it on first' "$_tp")"
+        _tref=$(screen_ref "$(printf '%s' "$_r" | cut -f2)" "$_tp") || refuse "$(tl 'that screen has no name %s can be told' "$WM_NAME")"
         _tsend=$_tref; _said="$_tn on $_tp"
     fi
     trial_settle || exit 1
@@ -448,7 +448,7 @@ layout_touch_now() (   # layout_touch [DEVICE SCREEN|auto] -- each touchscreen a
             || refuse "$(tl 'display recovery record could not be written; nothing changed')"
     fi
     printf 'unconfirmed\n' > "$TMP/action.status"
-    wm_input "\"$_ti\"" map_to_output "\"$_tsend\"" >/dev/null 2>&1 || refuse "$WM_NAME refused to map $_tn"
+    wm_input "\"$_ti\"" map_to_output "\"$_tsend\"" >/dev/null 2>&1 || refuse "$(tl '%s refused to map %s' "$WM_NAME" "$_tn")"
     printf '%s\n' "$_ti${US}touch ${_tref:-auto}" > "$TMP/touch.edits"
     screen_conf_save "$TMP/touch.edits" || exit 1
     [ "$(touch_mapped "$_ti")" = "$_tref" ] || refuse "$(tl 'the mapping could not be confirmed in screens.conf')"
@@ -483,25 +483,25 @@ kb_known() {   # kb_known LAYOUT -> 0 when xkb lists it (or has no list)
 layout_keyboard() {   # layout_keyboard [next | add LAYOUT | remove LAYOUT | LAYOUT...]
     [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own keyboard settings')"
     case ${1:-} in
-        repeat-delay|repeat-rate|caps|compose) [ "$#" = 2 ] || refuse "keyboard $1 takes one value"; input_setting keyboard "$1" "$2" ;;
+        repeat-delay|repeat-rate|caps|compose) [ "$#" = 2 ] || refuse "$(tl 'keyboard %s takes one value' "$1")"; input_setting keyboard "$1" "$2" ;;
         add) [ "$#" = 2 ] || refuse "keyboard add takes one layout (us, br, de+nodeadkeys)"
             case " $KEYBOARD " in *" $2 "*) echo "keyboard $KEYBOARD"; return 0 ;; esac
             layout_keyboard ${KEYBOARD:-${XKB_DEFAULT_LAYOUT:-us}} "$2" ;;   # sway's own layout stays, the new one beside it
         remove) [ "$#" = 2 ] || refuse "$(tl 'keyboard remove takes one layout')"
-            case " $KEYBOARD " in *" $2 "*) ;; *) refuse "no layout $2 in KEYBOARD (${KEYBOARD:-none})" ;; esac
+            case " $KEYBOARD " in *" $2 "*) ;; *) refuse "$(tl 'no layout %s in KEYBOARD (%s)' "$2" "${KEYBOARD:-none}")" ;; esac
             _kr=$(printf '%s\n' $KEYBOARD | grep -vxF -- "$2" | tr '\n' ' ' | sed 's/ $//')
-            [ -n "$_kr" ] || refuse "$2 is the only layout: add another first"
+            [ -n "$_kr" ] || refuse "$(tl '%s is the only layout: add another first' "$2")"
             layout_keyboard $_kr ;;
         '') if [ -z "$KEYBOARD" ]; then echo "$(tl "keyboard: sway's own layout (spark-shell desktop keyboard us br sets some)")"; return 0; fi
             _a=$(kb_names | cut -f1); _i=0
             for _x in $KEYBOARD; do if [ "$_i" = "${_a:-0}" ]; then echo "$PANEL_TICK $_x"; else echo "  $_x"; fi; _i=$((_i + 1)); done ;;
         next) wm_up || refuse "switches the desktop's keyboard: run it inside it (Super+Ctrl+space)"
-            wm_kb_layout next >/dev/null 2>&1 || refuse "$WM_NAME took no layout switch"
+            wm_kb_layout next >/dev/null 2>&1 || refuse "$(tl '%s took no layout switch' "$WM_NAME")"
             bar_redraw; kb_names | awk -F '\t' '{print "keyboard " $($1 + 2)}' ;;
         *) [ "$DESKTOP" = sway ] || refuse "DESKTOP=$DESKTOP -- spark-shell on desktop first"
             _w=$(printf '%s ' "$@" | sed 's/ $//')
             printf '%s\n' "$_w" | grep -qE "$KB_RE" || refuse "$_w: layouts by their xkb names, a space between, a variant after a plus (us us+intl)"
-            for _x in $_w; do kb_known "$_x" || refuse "$_x is no keyboard layout xkb knows (the two-letter names: us, br, de, fr, gb)"; done
+            for _x in $_w; do kb_known "$_x" || refuse "$(tl '%s is no keyboard layout xkb knows (the two-letter names: us, br, de, fr, gb)' "$_x")"; done
             config_set KEYBOARD "$_w" >/dev/null; KEYBOARD=$_w; export KEYBOARD
             desktop_file_apply; bar_redraw
             echo "keyboard $_w" ;;
@@ -531,53 +531,53 @@ layout_screen_now() {   # layout_screen [NAME [scale N | mode WxH[@RHz] | transf
         0:|1:) screen_rows | while IFS="$TAB" read -r n id on m sc x y w h _mo tr _; do
                 _tw=''; [ "${tr:-normal}" = normal ] || _tw="  turned $tr"
                 _mw=$(screen_mirror_of "$n"); [ -z "$_mw" ] || _mw="  shows $_mw"
-                if [ "$on" = on ]; then echo "$n  ${id:-a screen}  $m  scale $sc  at $x,$y$_tw$_mw"; else echo "$n  ${id:-a screen}  off"; fi
+                if [ "$on" = on ]; then echo "$(tl '%s  %s  %s  scale %s  at %s,%s%s%s' "$n" "${id:-$(tl 'a screen')}" "$m" "$sc" "$x" "$y" "$_tw" "$_mw")"; else echo "$n  ${id:-$(tl 'a screen')}  $(tl 'off')"; fi
             done; return 0 ;;
     esac
-    _r=$(screen_find "$1") || _r=''; [ -n "$_r" ] || refuse "no screen named $1 (spark-shell desktop screen lists them)"
+    _r=$(screen_find "$1") || _r=''; [ -n "$_r" ] || refuse "$(tl 'no screen named %s (spark-shell desktop screen lists them)' "$1")"
     _n=$(printf '%s' "$_r" | cut -f1)
-    _id=$(screen_ref "$(printf '%s' "$_r" | cut -f2)" "$_n") || refuse "that screen has no name $WM_NAME can be told"
+    _id=$(screen_ref "$(printf '%s' "$_r" | cut -f2)" "$_n") || refuse "$(tl 'that screen has no name %s can be told' "$WM_NAME")"
     trial_settle || return 1
     read_once_end
-    [ "$(screen_find "$_n" | cut -f1,2)" = "$(printf '%s' "$_r" | cut -f1,2)" ] || refuse 'the screen changed before apply; inspect it again'
+    [ "$(screen_find "$_n" | cut -f1,2)" = "$(printf '%s' "$_r" | cut -f1,2)" ] || refuse "$(tl 'the screen changed before apply; inspect it again')"
     _on=$(printf '%s' "$_r" | cut -f3); _cmd=''; _edit=''; _at=''; _o=''
     case ${2:-} in
         scale|mode|transform) screen_setting "$_n" "$2" "${3:-}" ;;
-        main) [ "$_on" = on ] || refuse "$_n is off: a screen off is no main one"
+        main) [ "$_on" = on ] || refuse "$(tl '%s is off: a screen off is no main one' "$_n")"
             printf 'unconfirmed\n' > "$TMP/action.status"
             printf '%s\n' "main$US$_id" > "$TMP/screen.edits"
             screen_conf_save "$TMP/screen.edits" || return 1
             wm_workspace 1 output "\"$_id\"" >/dev/null 2>&1 || :   # sway's now too, for a new workspace 1
             login_screens_follow || return 1
             screen_x11_main || return 1
-            echo "$_n is the main screen: workspace 1 and the login screen go to it from the next start"; return 0 ;;
+            echo "$(tl '%s is the main screen: workspace 1 and the login screen go to it from the next start' "$_n")"; return 0 ;;
         on) _cmd=enable; _said="$_n on" ;;
-        off) [ "$(screen_rows | awk -F '\t' '$3 == "on"' | grep -c .)" -gt 1 ] || refuse "$_n is the only screen on: it stays on"
+        off) [ "$(screen_rows | awk -F '\t' '$3 == "on"' | grep -c .)" -gt 1 ] || refuse "$(tl '%s is the only screen on: it stays on' "$_n")"
             _cmd=disable; _said="$_n off"
             [ "$_on" != on ] || _edit="$_id${US}position $(printf '%s' "$_r" | cut -f6,7 | tr '\t' ' ')" ;;   # its place, kept for when it comes back
-        vrr|hdr) case ${3:-} in on|off) ;; *) refuse "$2 takes on or off" ;; esac
+        vrr|hdr) case ${3:-} in on|off) ;; *) refuse "$(tl '%s takes on or off' "$2")" ;; esac
             _f=13; _w=HDR; [ "$2" = hdr ] || { _f=12; _w='variable refresh rate'; }
-            [ -n "$(printf '%s' "$_r" | cut -f$_f)" ] || refuse "$_n has no $_w"
+            [ -n "$(printf '%s' "$_r" | cut -f$_f)" ] || refuse "$(tl '%s has no %s' "$_n" "$_w")"
             _cmd="$2 $3"; [ "$2" = hdr ] || _cmd="adaptive_sync $3"; _said="$_n $_w $3" ;;
-        mirror) [ "$_on" = on ] || refuse "$_n is off: turn it on to mirror another screen"
+        mirror) [ "$_on" = on ] || refuse "$(tl '%s is off: turn it on to mirror another screen' "$_n")"
             case ${3:-} in
                 none) _edit="$_id${US}mirror none"; _said="$_n shows its own picture" ;;
                 *) command -v wl-mirror >/dev/null 2>&1 || refuse "$(tl 'mirroring needs wl-mirror (spark-shell on desktop installs it)')"
-                    _o=$(screen_find "${3:-}") || _o=''; [ -n "$_o" ] || refuse "no screen named ${3:-} (spark-shell desktop screen lists them)"
-                    [ "$(printf '%s' "$_o" | cut -f1)" != "$_n" ] || refuse "a screen does not mirror itself"
-                    [ "$(printf '%s' "$_o" | cut -f3)" = on ] || refuse "the other screen is off"
-                    [ -z "$(screen_mirror_of "$(printf '%s' "$_o" | cut -f1)")" ] || refuse "$(printf '%s' "$_o" | cut -f1) shows another screen already"
-                    _oi=$(screen_ref "$(printf '%s' "$_o" | cut -f2)" "$(printf '%s' "$_o" | cut -f1)") || refuse "that screen has no name $WM_NAME can be told"
+                    _o=$(screen_find "${3:-}") || _o=''; [ -n "$_o" ] || refuse "$(tl 'no screen named %s (spark-shell desktop screen lists them)' "${3:-}")"
+                    [ "$(printf '%s' "$_o" | cut -f1)" != "$_n" ] || refuse "$(tl 'a screen does not mirror itself')"
+                    [ "$(printf '%s' "$_o" | cut -f3)" = on ] || refuse "$(tl 'the other screen is off')"
+                    [ -z "$(screen_mirror_of "$(printf '%s' "$_o" | cut -f1)")" ] || refuse "$(tl '%s shows another screen already' "$(printf '%s' "$_o" | cut -f1)")"
+                    _oi=$(screen_ref "$(printf '%s' "$_o" | cut -f2)" "$(printf '%s' "$_o" | cut -f1)") || refuse "$(tl 'that screen has no name %s can be told' "$WM_NAME")"
                     _edit="$_id${US}mirror $_oi"; _said="$_n shows $(printf '%s' "$_o" | cut -f1)" ;;
             esac ;;
-        position) printf '%s\n' "${3:-}" "${4:-}" | awk 'BEGIN {ok=1} !/^-?[0-9]+$/ || $0 < -65535 || $0 > 65535 {ok=0} END {exit !ok}' || refuse "position takes two whole coordinates, -65535 to 65535"
-            [ "$_on" = on ] || refuse "$_n is off: a screen off has no place"
+        position) printf '%s\n' "${3:-}" "${4:-}" | awk 'BEGIN {ok=1} !/^-?[0-9]+$/ || $0 < -65535 || $0 > 65535 {ok=0} END {exit !ok}' || refuse "$(tl 'position takes two whole coordinates, -65535 to 65535')"
+            [ "$_on" = on ] || refuse "$(tl '%s is off: a screen off has no place' "$_n")"
             _at="$3 $4"; _said="$_n at" ;;
         left-of|right-of|above|below)
-            [ "$_on" = on ] || refuse "$_n is off: a screen off has no place"
-            _o=$(screen_find "${3:-}") || _o=''; [ -n "$_o" ] || refuse "no screen named ${3:-} (spark-shell desktop screen lists them)"
-            [ "$(printf '%s' "$_o" | cut -f3)" = on ] || refuse "the other screen is off"
-            [ "$(printf '%s' "$_o" | cut -f1)" != "$_n" ] || refuse "a screen is not placed beside itself"
+            [ "$_on" = on ] || refuse "$(tl '%s is off: a screen off has no place' "$_n")"
+            _o=$(screen_find "${3:-}") || _o=''; [ -n "$_o" ] || refuse "$(tl 'no screen named %s (spark-shell desktop screen lists them)' "${3:-}")"
+            [ "$(printf '%s' "$_o" | cut -f3)" = on ] || refuse "$(tl 'the other screen is off')"
+            [ "$(printf '%s' "$_o" | cut -f1)" != "$_n" ] || refuse "$(tl 'a screen is not placed beside itself')"
             # shellcheck disable=SC2046   # six numbers, split on purpose
             set -- "$2" $(printf '%s' "$_o" | cut -f6-9) $(printf '%s' "$_r" | cut -f8-9)   # SIDE OX OY OW OH W H
             case $1 in left-of) _x=$2; _y=$3 ;; right-of) _x=$(($2 + $4)); _y=$3 ;; above) _x=$2; _y=$(($3 - $7)) ;; *) _x=$2; _y=$(($3 + $5)) ;; esac   # left of it: its place, the other pushed on
@@ -585,12 +585,12 @@ layout_screen_now() {   # layout_screen [NAME [scale N | mode WxH[@RHz] | transf
         *) refuse "screen NAME takes scale N, mode WxH, transform normal|90|180|270, on, off, main, vrr on|off, hdr on|off, mirror OTHER|none, position X Y, or left-of, right-of, above or below another screen" ;;
     esac
     read_once_end
-    [ "$(screen_find "$_n" | cut -f1,2)" = "$(printf '%s' "$_r" | cut -f1,2)" ] || refuse 'the screen changed before apply; inspect it again'
-    [ -z "$_o" ] || [ "$(screen_find "$(printf '%s' "$_o" | cut -f1)")" = "$_o" ] || refuse 'the other screen changed before apply; inspect it again'
+    [ "$(screen_find "$_n" | cut -f1,2)" = "$(printf '%s' "$_r" | cut -f1,2)" ] || refuse "$(tl 'the screen changed before apply; inspect it again')"
+    [ -z "$_o" ] || [ "$(screen_find "$(printf '%s' "$_o" | cut -f1)")" = "$_o" ] || refuse "$(tl 'the other screen changed before apply; inspect it again')"
     screen_conf_adopt || :
     printf 'unconfirmed\n' > "$TMP/action.status"
     if [ -n "$_cmd" ]; then
-        screen_send "$_id" "$_n" "$_cmd" || refuse "$WM_NAME refused: output $_n $_cmd"
+        screen_send "$_id" "$_n" "$_cmd" || refuse "$(tl '%s refused: output %s %s' "$WM_NAME" "$_n" "$_cmd")"
         read_once_end
         screen_confirm "$_n" "$_cmd" || refuse "$(tl 'the requested display setting could not be verified; inspect the screen before retrying')"
     fi
@@ -602,7 +602,7 @@ layout_screen_now() {   # layout_screen [NAME [scale N | mode WxH[@RHz] | transf
     screen_mirrors || :   # on, off or mirrored: each wl-mirror follows
     login_screens_follow || return 1
     layout_refit_soon
-    [ "${2:-}" != mirror ] || screen_mirror_seen "$_n" "$(printf '%s' "$_o" | cut -f1)" || refuse 'the mirror could not be confirmed; inspect the screen before retrying'
+    [ "${2:-}" != mirror ] || screen_mirror_seen "$_n" "$(printf '%s' "$_o" | cut -f1)" || refuse "$(tl 'the mirror could not be confirmed; inspect the screen before retrying')"
     [ "$_said" != "$_n at" ] || _said="$_n at $(awk -F '\t' -v n="$_n" '$1 == n { print $3 "," $4 }' "$TMP/arrange")"
     echo "$_said"
 }
@@ -628,7 +628,7 @@ layout_storage() {   # layout_storage [mount|unmount|open|eject NAME | connect|d
             [ -s "$TMP/storage.l" ] || echo "no drive plugged in"
             while IFS="$US" read -r _sk _sn _sd _ss _sm _sdr _sf; do
                 if [ "$_sk" = drive ]; then echo "$_sn  $(files_size "$_ss")"
-                elif [ -n "$_sm" ]; then echo "  $_sn  mounted at $_sm"
+                elif [ -n "$_sm" ]; then echo "$(tl '  %s  mounted at %s' "$_sn" "$_sm")"
                 else echo "  $_sn  $(files_size "$_ss")"; fi
             done < "$TMP/storage.l"
             netdrive_rows | while IFS="$US" read -r _na _nn _np _nu _nl _; do   # a share's name is the server's words: printed as they are
@@ -636,16 +636,16 @@ layout_storage() {   # layout_storage [mount|unmount|open|eject NAME | connect|d
                 [ "$_nl" != login ] || _nw="$_nw, at login"
                 printf '%s  %s  %s\n' "$_nn" "$_nw" "$_na"
             done
-            _sh=$(storage_here); [ -z "$_sh" ] || echo "this computer  $_sh" ;;
-        mount|unmount|open|eject) [ -n "${2:-}" ] || refuse "$1 takes a drive's name (spark-shell desktop storage lists them)"
+            _sh=$(storage_here); [ -z "$_sh" ] || echo "$(tl 'this computer  %s' "$_sh")" ;;
+        mount|unmount|open|eject) [ -n "${2:-}" ] || refuse "$(tl "%s takes a drive's name (spark-shell desktop storage lists them)" "$1")"
             _sa=$1; shift; storage_act "$_sa" "$*" || exit 1 ;;
-        connect) [ -n "${2:-}" ] && [ "$#" -eq 2 ] || refuse "connect takes a share's address: smb://server/share, smb://user@server/share or nfs://server/path"
+        connect) [ -n "${2:-}" ] && [ "$#" -eq 2 ] || refuse "$(tl "connect takes a share's address: smb://server/share, smb://user@server/share or nfs://server/path")"
             _src=0; _sout=$(storage_act connect "$2") || _src=$?
             if [ "$_src" -ne 0 ] && [ "$(jq -r .status "$TMP/netdrive.result" 2>/dev/null)" = needs-password ] && netdrive_password "$(jq -r .name "$TMP/netdrive.item")"; then
                 _src=0; _sout=$(storage_act connect "$2") || _src=$?   # PANEL_PASS from the terminal: never an argument, never a file
             fi
             printf '%s\n' "$_sout"; [ "$_src" -eq 0 ] || exit 1 ;;
-        disconnect|forget) [ -n "${2:-}" ] && [ "$#" -eq 2 ] || refuse "$1 takes a share's address (spark-shell desktop storage lists them)"
+        disconnect|forget) [ -n "${2:-}" ] && [ "$#" -eq 2 ] || refuse "$(tl "%s takes a share's address (spark-shell desktop storage lists them)" "$1")"
             storage_act "$1" "$2" || exit 1 ;;
         --login) netdrive_login ;;   # the desktop's start: the shares saved to connect at login
         login) case ${3:-} in on|off) [ "$#" -eq 3 ] ;; *) false ;; esac || refuse "$(tl "login takes a saved share's address and on or off")"
@@ -782,8 +782,8 @@ layout_start() {   # layout_start PENDING -- sway on this console, PENDING a lay
         exec env $CONFIG_UNSET "${SHELL:-/bin/sh}" -l
     fi
     [ "$DESKTOP" = sway ] || refuse "DESKTOP=$DESKTOP -- spark-shell on desktop"
-    [ -z "$(desktop_tools)" ] || refuse "not installed:$(desktop_tools) (spark-shell on)"
-    [ -f "$(wm_config_file)" ] && [ -f "$(term_config_file)" ] || refuse "the $WM_NAME and $TERM_NAME settings are missing (spark-shell on)"
+    [ -z "$(desktop_tools)" ] || refuse "$(tl 'not installed:%s (spark-shell on)' "$(desktop_tools)")"
+    [ -f "$(wm_config_file)" ] && [ -f "$(term_config_file)" ] || refuse "$(tl 'the %s and %s settings are missing (spark-shell on)' "$WM_NAME" "$TERM_NAME")"
     if [ -n "${WAYLAND_DISPLAY:-}" ]; then layout_list; return 0; fi
     on_console || refuse "$(tl 'needs a console login (tty1 to tty9): ssh and terminal windows cannot start sway')"
     runtime_dir
