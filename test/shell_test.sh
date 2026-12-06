@@ -8248,6 +8248,13 @@ EOF
         ( SWAYSOCK=$F2/sock WAYLAND_DISPLAY=w PATH="$H/lxo:$H/nofm:$_fpath" mcp2 "$(fc2 2 files_open "$F2R/photo.png")" )
         [ "$(ans 2 | jq -c '.result.structuredContent | del(.status)')" = '{"opened":true}' ] && [ $(( $(date +%s) - _t0 )) -le 5 ] && grep -qF "$F2R/photo.png" "$F2/xdg-open.log" \
             && ok "provide files: a file the system's opener took is opened within a moment, so the dialog closes, tab or window alike (#117)" || bad "files open picture sway" "$(ans 2) $(( $(date +%s) - _t0 )) s $(cat "$F2/xdg-open.log" 2>&1)"
+        # a picture whose app is home's own view: shown in place, never through xdg-open, whose home would answer opened and close this one
+        mkdir -p "$H/ours"; printf '#!/bin/sh\ncase "$2" in filetype) echo image/png ;; default) echo spark-shell-pictures.desktop ;; esac\n' > "$H/ours/xdg-mime"; chmod +x "$H/ours/xdg-mime"
+        rm -f "$F2/opened" "$F2/xdg-open.log"
+        ( SWAYSOCK=$F2/sock WAYLAND_DISPLAY=w PATH="$H/ours:$H/lxo:$H/nofm:$_fpath" mcp2 "$(fc2 2 files_open "$F2R/photo.png")" "$(fc2 3 files_app "$F2R/photo.png")" )
+        [ "$(ans 2 | jq -c '.result.structuredContent | del(.status)')" = "$(jq -cn --arg p "$F2R/photo.png" '{view: $p, receipt: "photo.png shown here"}')" ] \
+            && [ "$(ans 3 | jq -r '.result.structuredContent.view')" = "$F2R/photo.png" ] && [ ! -e "$F2/xdg-open.log" ] \
+            && ok "provide files: Enter and open in app on a picture whose app is home's view show it in place; xdg-open is not run" || bad "files open picture ours" "$(ans 2) $(ans 3) $(cat "$F2/xdg-open.log" 2>&1)"
     fi
     rm -f "$F2/plain.txt" "$F2/photo.png"
 fi
@@ -8306,6 +8313,7 @@ pvu() { printf 'spark-shell://files/preview/%s%s' "$(printf '%s' "$1" | base64 |
 pvr() { rq "$1" resources/read "$(jq -cn --arg u "$(pvu "$2" "${3:-}")" '{uri: $u}')"; }
 page() { ans "$1" | jq -r '.result.contents[0].text'; }
 mcpv() { printf '%s\n' "$rinit" '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$roots2" "$@" | REPO_PNG=$REPO/asset/favicon-26.png PATH="$H/pvb:$_fpath" HOME=$F2 XDG_DATA_HOME=$F2/.local/share SPARK_SHELL_NO_UDISKS=1 SPARK_SHELL_NO_GIO=1 sh "$SH" provide files > "$H/mcp.out" 2> "$H/mcp.err"; }   # mcp2 with the preview's stub tools, a thumbnailer among them
+: > "$F2/.hidden-file"
 mcpv "$(pvr 2 "$PVR/plan.md")" "$(pvr 3 "$PVR/main.rs")" "$(pvr 4 "$PVR/x.json")" "$(pvr 5 "$PVR/blob.bin")" \
     "$(pvr 6 "$PVR/logo.png")" "$(pvr 7 "$PVR/report.pdf" '?page=2')" "$(pvr 8 "$PVR/report.pdf" '?page=2&full=1')" "$(pvr 9 "$PVR/song.flac")" "$(pvr 10 "$PVR/clip.webm")" \
     "$(pvr 11 "$F2R/.hidden-file")" "$(rq 12 resources/read '{"uri":"spark-shell://files/preview/L2V0Yy9ob3N0cw"}')" "$(rq 13 resources/templates/list)" "$(pvr 14 "$PVR/phone.mov")" "$(pvr 15 "$PVR/tall.mp4")" \
@@ -8364,8 +8372,11 @@ page 18 | jq -e '.say == "cannot view: this PDF is locked by a password, Enter o
     && page 20 | jq -e '.say == "cannot view: nothing here draws this picture, Enter opens it"' >/dev/null && page 21 | jq -e '.size == [5400, 2700] and (.picture | endswith(".png"))' >/dev/null \
     && ok "provide files: a locked PDF says so; a photo turned by its orientation keeps its size the drawn way round; bytes no tool reads draw no empty square; a TIFF is a picture, its size read by mpv (#120)" \
     || bad "preview trial cases" "$(page 18) | $(page 19) | $(page 20) | $(page 21)"
-[ "$(ans 11 | jq -r '.error.message')" = 'no file at that uri' ] && [ "$(ans 12 | jq -r '.error.message')" = 'no file at that uri' ] && ans 13 | jq -e '[.result.resourceTemplates[].name] == ["folder", "match", "preview"]' >/dev/null \
-    && ok "provide files: a hidden file and a path outside the roots have no page; the template names it (#120)" || bad "preview gate" "$(ans 11) $(ans 12) $(ans 13)"
+[ "$(ans 11 | jq -r '.error.message')" = 'hidden or private: home does not show it' ] && [ "$(ans 12 | jq -r '.error.message')" = 'not in your home or on a drive: home does not show it' ] && ans 13 | jq -e '[.result.resourceTemplates[].name] == ["folder", "match", "preview"]' >/dev/null \
+    && ok "provide files: a hidden file and a path outside the roots have no page, and the error says why, for home's view of a file handed to it; the template names it (#120)" || bad "preview gate" "$(ans 11) $(ans 12) $(ans 13)"
+mcpv "$(pvr 2 "$F2R/no-such.png")"
+[ "$(ans 2 | jq -r '.error.message')" = 'the file is gone' ] && ok "provide files: a file that is not there has no page, and the error says it is gone" || bad "preview gone" "$(ans 2)"
+rm -f "$F2/.hidden-file"
 mkdir -p "$F2/docs-169/reports"; : > "$F2/docs-169/final-report.pdf"; : > "$F2/docs-169/reports/firmware.bin"; : > "$F2/docs-169/field-notes.md"; rm -rf "$F2/.cache/spark-shell"
 mcp2 "$(rq 21 resources/read "{\"uri\":\"spark-shell://files/rows/match/$(b64u firmwre)\"}")" "$(rq 22 resources/read "{\"uri\":\"spark-shell://files/rows/match/$(b64u 'feild notes')\"}")" "$(rq 23 resources/read "{\"uri\":\"spark-shell://files/rows/match/$(b64u report)\"}")" "$(rq 24 resources/read "{\"uri\":\"spark-shell://files/preview/$(b64u "$(realpath "$F2/docs-169")")\"}")"
 ans 21 | jq -r '.result.contents[0].text' | jq -e '[.rows[] | select(.kind != null) | .text] == ["firmware.bin"] and (.rows[0].page | startswith("spark-shell://files/preview/"))' >/dev/null \
@@ -12841,6 +12852,34 @@ mkdir -p "$HOME/Downloads2"; L off desktop >/dev/null 2>&1 || :
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 printf 'XDG_DOWNLOAD_DIR="$HOME/Stuff"\n' > "$u"; L on --yes >/dev/null 2>&1 || :; m1=$(cat "$u"); L off desktop >/dev/null 2>&1 || :; m2=$(cat "$u" 2>/dev/null)
 [ "$m1" = 'XDG_DOWNLOAD_DIR="$HOME/Stuff"' ] && [ "$m2" = "$m1" ] && [ ! -e "$u.bak" ] && ok "on and off desktop: a folders' file of yours is kept whole, never backed up (#119)" || bad "user dirs yours" "$m1 | $m2"
+rm -rf "$H"
+
+# Home's view is the pictures' app where you chose none: its entry beside tmux's, and the default in the data
+# folder's mimeapps.list, which every mimeapps.list in ~/.config comes before; on again is quiet; off takes both
+# back; a mimeapps.list of yours there is kept whole. The verb refuses what is not a file, in one line
+fresh
+console_stubs Linux
+mkdir -p "$HOME/.config/spark-shell"; printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
+L on --yes >/dev/null 2>&1 || :
+pe=$HOME/.local/share/applications/spark-shell-pictures.desktop; pm=$HOME/.local/share/applications/mimeapps.list
+head -1 "$pe" 2>/dev/null | grep -q '^# rendered by spark-shell' && grep -q '^Exec=/.*/spark-shell desktop home --file %f$' "$pe" && grep -qx 'NoDisplay=true' "$pe" \
+    && grep -qx 'MimeType=image/png;image/jpeg;image/gif;image/webp;image/bmp;image/tiff;' "$pe" && plain "$pe" \
+    && ok "on desktop: home's view is an app for six picture kinds (spark-shell-pictures.desktop, hidden from the apps)" || bad "pictures entry" "$(cat "$pe" 2>&1)"
+head -1 "$pm" 2>/dev/null | grep -q '^# rendered by spark-shell' && grep -qxF '[Default Applications]' "$pm" && grep -qx 'image/png=spark-shell-pictures.desktop' "$pm" \
+    && [ "$(grep -c '^image/[a-z]*=spark-shell-pictures.desktop$' "$pm")" = 6 ] && ! grep -q 'svg' "$pm" && [ ! -e "$HOME/.config/mimeapps.list" ] && [ ! -e "$HOME/.config/sway-mimeapps.list" ] \
+    && ok "on desktop: the pictures' default is in ~/.local/share/applications/mimeapps.list, nothing in ~/.config" || bad "pictures default" "$(cat "$pm" 2>&1; ls "$HOME/.config")"
+out=$(L on --yes -v 2>&1 || :)
+printf '%s\n' "$out" | grep -q '^ok .*pictures' && ! printf '%s\n' "$out" | grep -q '^render .*pictures' && ok "on desktop again: the pictures' default quiet" || bad "pictures again" "$(printf '%s\n' "$out" | grep pictures)"
+L off desktop >/dev/null 2>&1 || :
+[ ! -e "$pe" ] && [ ! -e "$pm" ] && ok "off desktop: the pictures' entry and default go" || bad "pictures off" "$(ls -a "$HOME/.local/share/applications" 2>&1)"
+printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
+mkdir -p "${pm%/*}"; printf '[Default Applications]\nimage/png=gimp.desktop\n' > "$pm"
+L on --yes >/dev/null 2>&1 || :; m1=$(cat "$pm"); L off desktop >/dev/null 2>&1 || :; m2=$(cat "$pm" 2>/dev/null)
+[ "$m1" = "$(printf '[Default Applications]\nimage/png=gimp.desktop')" ] && [ "$m2" = "$m1" ] && [ ! -e "$pm.bak" ] && ok "on and off desktop: a mimeapps.list of yours in the data folder is kept whole" || bad "pictures yours" "$m1 | $m2"
+st=0; out=$(L desktop home --file "$HOME/none.png" 2>&1) || st=$?
+[ "$st" -eq 1 ] && [ "$out" = "spark-shell desktop: $HOME/none.png is not a file" ] && ok "desktop home --file: a path that is no file is refused, one line, exit 1" || bad "home --file none" "st=$st $out"
+st=0; out=$(L desktop home --file "$(printf '%s/a\033b.png' "$HOME")" 2>&1) || st=$?
+[ "$st" -eq 1 ] && [ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 1 ] && printf '%s\n' "$out" | grep -q 'control character' && ok "desktop home --file: a name with a control character is refused" || bad "home --file control" "st=$st $out"
 rm -rf "$H"
 
 # Native time settings: isolated files, root prefix and time service stubs.

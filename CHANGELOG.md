@@ -6,6 +6,16 @@
   the dialog gives up. The system page no longer stays empty after one slow
   read.
 
+## v0.191.2
+
+- Pictures open in home's view, with zoom and drag, wherever you
+  open one: xdg-open in a terminal, another app, or Enter in Files.
+  Before, a picture opened in the browser or in nothing. A picture app
+  you chose in ~/.config/mimeapps.list still wins. SVG, video and other
+  files keep their apps.
+- A picture outside your home and drives opens home, which says why
+  it cannot show it.
+
 ## v0.191.1
 
 - Home no longer says "scanners stopped: it did not answer" after five

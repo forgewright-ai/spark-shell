@@ -2,6 +2,7 @@
 //! (lib/home.py writes it before it focuses the window). One short lowercase name in
 //! $XDG_RUNTIME_DIR/spark-home.goto, taken once on the dialog's tick; one older than ten seconds is
 //! stale (no home took it in time) and is dropped, so a later home never jumps on its own.
+//! Or a file to view: its whole path, a picture handed to home by xdg-open (spark-shell desktop home --file).
 use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
@@ -21,10 +22,23 @@ pub fn path() -> Option<PathBuf> {
         .map(|d| d.join("spark-home.goto"))
 }
 
-/// The section a request names: one word of lowercase letters, 32 at most; anything else is none.
+/// The longest path a request carries, in bytes (Linux's PATH_MAX).
+pub const PATH_MAX: usize = 4096;
+
+/// What a request names: a section, one word of lowercase letters, 32 at most; or a file, a whole path
+/// with no control character (`is_file`). Anything else is none.
 pub fn parse(text: &str) -> Option<String> {
+    let line = text.strip_suffix('\n').unwrap_or(text);
+    if is_file(line) {
+        return (line.len() <= PATH_MAX && !line.chars().any(char::is_control)).then(|| line.to_string());
+    }
     let w = text.trim();
     (!w.is_empty() && w.len() <= 32 && w.bytes().all(|b| b.is_ascii_lowercase())).then(|| w.to_string())
+}
+
+/// A request that names a file to view, not a section.
+pub fn is_file(request: &str) -> bool {
+    request.starts_with('/')
 }
 
 /// The request at FILE taken: read, removed, and its section when it is fresh at NOW.
