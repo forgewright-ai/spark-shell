@@ -264,6 +264,21 @@ else: Path(next(x.split("=", 1)[1] for x in a if x.startswith("--output-file="))
             self.assertEqual(asked(), before + 1, "a failed list is kept as the list is: the dialog's reads never ask SANE again")
 
 
+def stuck_sane():
+    """Ubuntu 26.04's SANE 1.4.0, its version when it is: after a color page from its test backend, scanimage is now
+    and then left with one thread, waiting for good on the dynamic loader's lock (ld-linux, by /proc maps) that the
+    backend's reader thread held when it went (lab runs 47665678345 and 47666013070: up to 3 photos in 5 on some
+    runners, none under strace, PNM as JPEG). Nothing when SANE is another."""
+    try:
+        release = dict(line.split("=", 1) for line in Path("/etc/os-release").read_text().splitlines() if "=" in line)
+    except OSError:
+        return ""
+    if release.get("ID") != "ubuntu" or release.get("VERSION_ID", "").strip('"') != "26.04":
+        return ""
+    version = subprocess.run(["dpkg-query", "-W", "-f=${Version}", "libsane1"], capture_output=True, text=True).stdout.strip()
+    return version if version.startswith("1.4.0") else ""
+
+
 class RealSane(unittest.TestCase):
     """This family's own scanimage and SANE's test scanner: a document and a photo scanned for real (the desktop rows)."""
 
@@ -283,14 +298,14 @@ class RealSane(unittest.TestCase):
             ids = [s["id"] for s in json.loads(listed.stdout)["scanners"]]
             if "test:0" not in ids:
                 self.skipTest("SANE's test backend is not installed here: %s" % ids)
+            stuck = stuck_sane()
             for kind, head in (("document", b"%PDF"), ("photo", b"\xff\xd8\xff")):
                 with self.subTest(kind=kind):
-                    for _ in range(2):   # SANE 1.2.1's test scanner once hung on a photo that takes 0.1 s (Ubuntu 26.04); a second hang fails
-                        out = subprocess.run([sys.executable, "-I", str(REPO / "lib/scanners.py"), kind, "test:0"], text=True,
-                                             capture_output=True, env=env, timeout=120)
-                        if "did not answer in time" not in out.stderr:
-                            break
-                        print("the test scanner hung on a %s; scanning it again" % kind, file=sys.stderr)
+                    if kind == "photo" and stuck:
+                        self.skipTest("Ubuntu 26.04's SANE (libsane1 %s): its test scanner leaves scanimage deadlocked after a "
+                                      "color page now and then, on the dynamic loader's lock; the document scanned" % stuck)
+                    out = subprocess.run([sys.executable, "-I", str(REPO / "lib/scanners.py"), kind, "test:0"], text=True,
+                                         capture_output=True, env=env, timeout=120)
                     self.assertEqual(out.returncode, 0, out.stderr)
                     made = Path(json.loads(out.stdout)["path"])
                     self.assertTrue(made.read_bytes().startswith(head), made)
@@ -300,8 +315,8 @@ class RealSane(unittest.TestCase):
                         sof = re.search(rb"\xff[\xc0-\xc2]..\x08....(.)", page[page.index(b"\xff\xd8"):], re.S)
                         self.assertEqual(sof[1], b"\x01", "the test scanner scanned in gray")
                     self.assertEqual(sorted(p.name for p in made.parent.iterdir()), [made.name], "no part file is left")
-            print("scanned a document and a photo through %s" % subprocess.run(["scanimage", "--version"], text=True,
-                  capture_output=True).stdout.strip(), file=sys.stderr)
+            print("scanned a document%s through %s" % ("" if stuck else " and a photo", subprocess.run(
+                ["scanimage", "--version"], text=True, capture_output=True).stdout.strip()), file=sys.stderr)
 
 
 if __name__ == "__main__":

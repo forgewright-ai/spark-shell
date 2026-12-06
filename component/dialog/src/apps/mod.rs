@@ -375,23 +375,27 @@ impl State {
             Action::Launch(id) => {
                 // an app opens over its details still being read: they are asked again when they are next shown
                 if self.pending.as_ref().is_some_and(|(_, op)| op != "details") {
-                    return Err("the apps are busy: a moment".into());
+                    return Err(spark_theme::lang::tr("the apps are busy: a moment"));
                 }
-                let app = self.entry(&id).ok_or("this app is no longer installed")?;
+                let app = self.entry(&id).ok_or(spark_theme::lang::tr("this app is no longer installed"))?;
                 let pref = self.preference(&id);
                 if pref.mode() == "focus" && !app.focus {
-                    return Err("focus existing is unavailable here; choose application default in its details".into());
+                    return Err(spark_theme::lang::tr(
+                        "focus existing is unavailable here; choose application default in its details",
+                    ));
                 }
                 if pref.mode() == "new" && !app.new_window {
-                    return Err("new window is no longer declared; choose application default in its details".into());
+                    return Err(spark_theme::lang::tr(
+                        "new window is no longer declared; choose application default in its details",
+                    ));
                 }
                 out.request = Some(json!({"op":"launch","id":id,"mode":pref.mode()}));
             }
             Action::Details(id) => {
                 if self.pending.as_ref().is_some_and(|(_, op)| op != "details") {
-                    return Err("the apps are busy: a moment".into());
+                    return Err(spark_theme::lang::tr("the apps are busy: a moment"));
                 }
-                self.entry(&id).ok_or("this app is no longer installed")?;
+                self.entry(&id).ok_or(spark_theme::lang::tr("this app is no longer installed"))?;
                 out.navigation = Some(self.navigate(Page::Details(id.clone()), nav));
                 // the cached facts stay readable while fresh ones come: packages and windows change. The list may have
                 // asked for them already; another app's read gives way
@@ -455,7 +459,7 @@ impl State {
                     }
                     Page::Form(Form::AddMapping) => {
                         if typed.is_empty() || typed.len() > 80 || !typed.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-') {
-                            return Err("a desktop category is one word, such as Network".into());
+                            return Err(spark_theme::lang::tr("a desktop category is one word, such as Network"));
                         }
                         self.page = Page::Mapping(typed);
                         out.navigation = Some(Navigation::default());
@@ -559,7 +563,7 @@ impl State {
                 self.failed = true;
                 self.entries = value["apps"]
                     .as_array()
-                    .ok_or("the apps could not be read")?
+                    .ok_or(spark_theme::lang::tr("the apps could not be read"))?
                     .iter()
                     .filter_map(Entry::read)
                     .collect();
@@ -572,12 +576,15 @@ impl State {
                 }
             }
             "details" => {
-                let id = value["id"].as_str().ok_or("the app's details could not be read")?.to_string();
+                let id = value["id"]
+                    .as_str()
+                    .ok_or(spark_theme::lang::tr("the app's details could not be read"))?
+                    .to_string();
                 self.details.insert(id, value);
             }
             "launch" => return Ok(Some(scrub(value["message"].as_str().unwrap_or("launch outcome is unavailable")))),
             "copy" => return Ok(Some(self.copy_said.take().unwrap_or_else(|| "copied".into()))),
-            _ => return Err("the apps answered something unknown".into()),
+            _ => return Err(spark_theme::lang::tr("the apps answered something unknown")),
         }
         Ok(None)
     }
@@ -589,10 +596,10 @@ impl Outcome {
     }
 }
 
-pub fn launch_name(mode: &str) -> &str {
+pub fn launch_name(mode: &str) -> String {
     match mode {
-        "focus" => "focus existing",
-        "new" => "new window",
-        _ => "application default",
+        "focus" => spark_theme::lang::tr("focus existing"),
+        "new" => spark_theme::lang::tr("new window"),
+        _ => spark_theme::lang::tr("application default"),
     }
 }

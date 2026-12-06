@@ -64,6 +64,7 @@ want_plan() {   # want_plan WORDS -> $TMP/plan; exit 1 when the words could not 
     _brief=$(panel_brief)
     [ -n "$_brief" ] || { want_put no "nothing on the panel takes an action on this machine"; return 1; }
     about="The panel of a desktop. What the bar shows now: $(panel_facts). What this machine can do now, by section -- $_brief. $WANT_NAMES_SAID Rules: only steps from that list; N is a number (0 to 100 for level, 0 to 1 for alpha), NAME a name as listed, TASK the want in the user's own words, as {\"page\": \"layout\", \"action\": \"new\", \"arg\": \"write notes\"}, which opens the apps for that task, any program by name included; a layout step for a want that names a program or a task to do, never for a setting alone; as few steps as the want takes; no step when nothing on the list does it; when the words ask something rather than ask for a change, put the answer in \"answer\", one or two sentences, and give no steps. Answer with one JSON object and nothing else: {\"why\": \"one sentence\", \"answer\": \"\", \"steps\": [{\"page\": \"bt\", \"action\": \"connect\", \"arg\": \"NAME\"}]}"
+    about="$about$(lang_ask)"   # in another language, one more line: answer the person in it
     st=0; "$spark" edit --type json --name panel.json --about "$about" -- "do this on the desktop: $1" </dev/null > "$TMP/want.json" 2>"$TMP/want.err" || st=$?
     [ "$st" -eq 0 ] || { want_put no "$PANEL_CROSS spark did not answer: $(head -1 "$TMP/want.err")"; return 1; }
     jq -e '.steps | arrays' "$TMP/want.json" >/dev/null 2>&1 || { want_put no "$PANEL_CROSS the answer was not steps for the panel"; return 1; }
@@ -216,7 +217,7 @@ want_steps() {   # want_steps WORDS -> $TMP/plan from spark steps; exit 1 when s
         [ ! -s "$TMP/want.refused" ] || return 0
         _ans=$(jq -r '.answer // "" | gsub("[\\n\\r]+"; " ")' "$TMP/want.json")
         if [ -n "$_ans" ]; then want_put say "$_ans"
-        elif want_is_question "$1"; then want_put say "nothing here answers that"
+        elif want_is_question "$1"; then want_put say "$(tl 'nothing here answers that')"
         else want_put no "$PANEL_CROSS no step on the panel does that"; fi
         return 0
     fi
@@ -336,24 +337,24 @@ want_target_question() {   # want_target_question SECTION ACTION ARG -> a choice
             }' "$TMP/want.names" || return 1
     fi
     _wc=$(awk -F '\t' -v t="$_wtool" -v f="$_wf" -v o="$_wo" '$1 == t && (f=="" || $4==f) && (o=="" || $5==o) && !seen[$2]++ { n++; if (n <= 6) { if (n > 1) printf ", "; if ($3 != "" && $3 != $2) printf "%s (%s)", $3, $2; else printf "%s", $2 } } END { if (n > 6) printf "; more in the list" }' "$TMP/want.names")
-    if [ -n "$_wc" ]; then printf 'which %s do you mean? %s\n' "$_wn" "$_wc"
-    else printf 'no %s is available in the current list\n' "$_wn"; fi
+    if [ -n "$_wc" ]; then printf '%s\n' "$(tl 'which %s do you mean? %s' "$_wn" "$_wc")"
+    else printf '%s\n' "$(tl 'no %s is available in the current list' "$_wn")"; fi
 }
 want_gate() {   # SECTION ACTION DISPLAY_ARG TOOL COMPLETE_JSON WORDS -- read-only domain preflight
     case $1 in
         vpn|firewall)
-            [ -n "${4:-}" ] && [ -n "${5:-}" ] || { echo 'this operation requires a complete native tool proposal'; return 1; }
+            [ -n "${4:-}" ] && [ -n "${5:-}" ] || { echo "$(tl 'this operation requires a complete native tool proposal')"; return 1; }
             if [ "$1" = vpn ]; then
                 jq -cn --arg name "$4" --argjson arguments "$5" '{action:"check",target:null,value:{name:$name,arguments:$arguments}}' |
                     vpn_request > "$TMP/want.preflight" || :
             else
-                want_firewall_requested "${6:-}" || { echo 'open firewall status before proposing a firewall change'; return 1; }
+                want_firewall_requested "${6:-}" || { echo "$(tl 'open firewall status before proposing a firewall change')"; return 1; }
                 printf '%s' "$5" | python3 -B -I "$REPO/lib/firewall_service.py" check "$4" > "$TMP/want.preflight" || :
             fi
             if jq -e 'type=="object" and .valid==true' "$TMP/want.preflight" >/dev/null 2>&1; then printf '%s\n' "$3"
             else
                 jq -er 'select(type=="object") | .receipt | select(type=="string" and length>0)' "$TMP/want.preflight" 2>/dev/null ||
-                    echo 'native proposal could not be validated; refresh its state'
+                    echo "$(tl 'native proposal could not be validated; refresh its state')"
                 return 1
             fi ;;
         *) panel_gate "$1" "$2" "$3" ;;
@@ -397,10 +398,10 @@ step_risky() {   # step_risky SECTION ACTION [ARG] -> 0 when the step waits for 
     return 1
 }
 step_yes() {   # step_yes LINE -> 0 when yes was typed for this step at a terminal; with no terminal, never
-    if [ -n "${SPARK_SHELL_TEST_TTY:-}" ]; then printf 'type yes to %s: ' "$1"; IFS= read -r _y || _y=''
-    elif [ -t 0 ] && { : < /dev/tty; } 2>/dev/null; then printf 'type yes to %s: ' "$1" > /dev/tty; IFS= read -r _y < /dev/tty || _y=''
+    if [ -n "${SPARK_SHELL_TEST_TTY:-}" ]; then tl 'type yes to %s: ' "$1"; IFS= read -r _y || _y=''
+    elif [ -t 0 ] && { : < /dev/tty; } 2>/dev/null; then tl 'type yes to %s: ' "$1" > /dev/tty; IFS= read -r _y < /dev/tty || _y=''
     else return 1; fi
-    [ "$_y" = yes ]
+    case $_y in yes|si|"$(printf 's\303\255')") return 0 ;; *) return 1 ;; esac   # yes, or si with its accent: a person answers in the language they read
 }
 want_ai_lets() {   # want_ai_lets SECTION ACTION ARG -- the account's AI setting lets a model's step run: act, or read and a step that reads
     case $(accounts_ai) in
@@ -423,13 +424,13 @@ want_run() {   # plays $TMP/plan: a question's steps are proposed, a risky step 
             say) printf '%s\n' "$pg" ;;
             no) printf '%s\n' "$pg"; _wf=1 ;;
             step) _wl="$pg $ac${ar:+ $ar}"
-                  if [ -n "${WANT_Q:-}" ]; then printf '%s proposed, not run: %s\n' "$PANEL_GO" "$_wl"; continue; fi
-                  if [ -n "$_wf" ]; then printf '%s not run, for the step before was not done: %s\n' "$PANEL_CROSS" "$_wl"; continue; fi
+                  if [ -n "${WANT_Q:-}" ]; then printf '%s\n' "$(tl '%s proposed, not run: %s' "$PANEL_GO" "$_wl")"; continue; fi
+                  if [ -n "$_wf" ]; then printf '%s\n' "$(tl '%s not run, for the step before was not done: %s' "$PANEL_CROSS" "$_wl")"; continue; fi
                   if [ -z "$tn" ] && action_tool "$pg" "$ac${ga:+ $ga}" && tool_spec "$_tool"; then
                       case $_th in *a*) tn=$_tool; aj=$(tool_args_json "$_tool" "$_tv") ;; esac
                   fi
                   _wa=''; [ -z "$tn" ] || ! tool_spec "$tn" || case $_th in *a*) _wa=1 ;; esac   # the authorization host asks for its own typed yes
-                  if [ -z "$_wa" ] && step_risky "$pg" "$ac" "$ga" && ! step_yes "$_wl"; then printf '%s %s: cancelled (it takes a typed yes)\n' "$PANEL_CROSS" "$_wl"; _wf=1; continue; fi
+                  if [ -z "$_wa" ] && step_risky "$pg" "$ac" "$ga" && ! step_yes "$_wl"; then printf '%s\n' "$(tl '%s %s: cancelled (it takes a typed yes)' "$PANEL_CROSS" "$_wl")"; _wf=1; continue; fi
                   _wb=''
                   if [ -n "$_wa" ]; then   # the consent prompt shows the row's label beside its reference, as untrusted text
                       [ ! -s "$TMP/want.names" ] || _wb=$(jq -Rr --arg t "$tn" --argjson a "$aj" 'split("\t") | select(length >= 3 and .[0] == $t and .[2] != "" and .[2] != .[1]
@@ -444,13 +445,13 @@ want_run() {   # plays $TMP/plan: a question's steps are proposed, a risky step 
                       _l=$(cat "$TMP/want.step.out")
                       if [ "$_ws" = 0 ]; then printf '%s %s\n' "$PANEL_TICK" "$_l"; _wd=$((_wd + 1)); else printf '%s %s\n' "$PANEL_CROSS" "$_l"; _wf=1; fi
                   elif action_tool "$pg" "$ac${ga:+ $ga}" && tool_spec "$_tool" && case $_th in *p*) true ;; *) false ;; esac; then
-                      printf '%s this operation requires the native human interface\n' "$PANEL_CROSS"; _wf=1
-                  elif ! want_ai_lets "$pg" "$ac" "$ga"; then printf '%s the AI only reads on this account: %s is not run\n' "$PANEL_CROSS" "$_wl"; _wf=1
+                      printf '%s\n' "$(tl '%s this operation requires the native human interface' "$PANEL_CROSS")"; _wf=1
+                  elif ! want_ai_lets "$pg" "$ac" "$ga"; then printf '%s\n' "$(tl '%s the AI only reads on this account: %s is not run' "$PANEL_CROSS" "$_wl")"; _wf=1
                   elif [ "$pg:$ac" = layout:new ]; then if want_layout "$ar"; then _wd=$((_wd + 1)); else _wf=1; fi
                   elif _l=$(panel_step "$pg" "$ac" "$ga" 2>&1); then printf '%s %s\n' "$PANEL_TICK" "$_l"; _wd=$((_wd + 1)); else printf '%s %s\n' "$PANEL_CROSS" "$_l"; _wf=1; fi ;;
         esac
     done 3< "$TMP/plan"
-    if [ -n "$_wf" ] && [ "$_wd" -gt 0 ]; then printf 'partially completed: %s action(s) completed; the remaining actions were not completed\n' "$_wd"; fi
+    if [ -n "$_wf" ] && [ "$_wd" -gt 0 ]; then printf '%s\n' "$(tl 'partially completed: %s action(s) completed; the remaining actions were not completed' "$_wd")"; fi
     [ -z "$_wf" ]
 }
 want_play() {   # want_play WORDS -> one line per step with its sign, or the answer to a question
@@ -472,7 +473,7 @@ want_call() (   # want_call SECTION TOOL ARGUMENTS [LABEL] -- the terminal uses 
         *a*) jq -cn --arg n "$2" --argjson a "$3" --arg l "${4:-}" '{name:$n,arguments:$a} + (if $l == "" then {} else {label:$l} end)' | python3 -B -I "$REPO/lib/authorization.py" call "$sec" "${WANT_CALL_OWNER:-}" > "$TMP/want.result" || : ;;
         *) provide_call 0 "$(jq -cn --arg n "$2" --argjson a "$3" '{name:$n,arguments:$a}')" || : ;;
     esac
-    [ -s "$TMP/want.result" ] || { echo 'the action may have happened, but no result was returned'; exit 1; }
+    [ -s "$TMP/want.result" ] || { echo "$(tl 'the action may have happened, but no result was returned')"; exit 1; }
     jq -r '.structuredContent.receipt // (.content[]? | select(.type == "text") | .text)' "$TMP/want.result"
     jq -e '.isError == false' "$TMP/want.result" >/dev/null || exit 1
     if [ "${WANT_JOURNAL:-}" != off ]; then
@@ -497,18 +498,18 @@ want_json() {   # -> the plan as one JSON object for the dialog: {"answer", "que
 }
 want_attach() {   # want_attach FILE WORDS -> spark's answer about the file; exit 1 with one line when the file is refused
     [ "$DIALOG_ATTACH" = yes ] || { echo "attaching is off (DIALOG_ATTACH=no)"; return 1; }
-    [ -f "$1" ] && [ -r "$1" ] || { echo "$1 is not a file that can be read"; return 1; }
+    [ -f "$1" ] && [ -r "$1" ] || { echo "$(tl '%s is not a file that can be read' "$1")"; return 1; }
     _ext=$(printf '%s' "${1##*/}" | sed -n 's/.*\.\([A-Za-z0-9]*\)$/\1/p' | tr 'A-Z' 'a-z')
-    case " $DIALOG_ATTACH_TYPES " in *" ${_ext:-.} "*) ;; *) echo "${1##*/} is not a type plus attaches ($DIALOG_ATTACH_TYPES)"; return 1 ;; esac
+    case " $DIALOG_ATTACH_TYPES " in *" ${_ext:-.} "*) ;; *) echo "$(tl '%s is not a type plus attaches (%s)' "${1##*/}" "$DIALOG_ATTACH_TYPES")"; return 1 ;; esac
     _n=$(wc -c < "$1" | tr -d ' ')
-    [ "$_n" -gt 0 ] || { echo "${1##*/} is empty"; return 1; }
-    [ "$(LC_ALL=C tr -d '\000' < "$1" | wc -c | tr -d ' ')" = "$_n" ] || { echo "${1##*/} is not text: spark reads text"; return 1; }
-    ! command -v iconv >/dev/null 2>&1 || iconv -f UTF-8 -t UTF-8 < "$1" > /dev/null 2>&1 || { echo "${1##*/} is not UTF-8 text"; return 1; }
+    [ "$_n" -gt 0 ] || { echo "$(tl '%s is empty' "${1##*/}")"; return 1; }
+    [ "$(LC_ALL=C tr -d '\000' < "$1" | wc -c | tr -d ' ')" = "$_n" ] || { echo "$(tl '%s is not text: spark reads text' "${1##*/}")"; return 1; }
+    ! command -v iconv >/dev/null 2>&1 || iconv -f UTF-8 -t UTF-8 < "$1" > /dev/null 2>&1 || { echo "$(tl '%s is not UTF-8 text' "${1##*/}")"; return 1; }
     spark=$(spark_bin); [ -n "$spark" ] || { echo "spark is not installed -- spark reads what you want (github.com/forgewright-ai/spark)"; return 1; }
     st=0
     if [ "$_n" -le "$WANT_ATTACH_MAX" ]; then "$spark" edit --source --name "${1##*/}" -- '?' "$2" < "$1" > "$TMP/attach.out" 2>"$TMP/attach.err" || st=$?
     else "$spark" read --name "${1##*/}" "$2" < "$1" > "$TMP/attach.out" 2>"$TMP/attach.err" || st=$?; fi   # a longer text: spark read takes it by parts
-    [ "$st" -eq 0 ] || { echo "$PANEL_CROSS spark did not answer: $(head -1 "$TMP/attach.err" | scrub_text)"; return 1; }
+    [ "$st" -eq 0 ] || { echo "$(tl '%s spark did not answer: %s' "$PANEL_CROSS" "$(head -1 "$TMP/attach.err" | scrub_text)")"; return 1; }
     scrub_text < "$TMP/attach.out"
 }
 WANT_ATTACH_MAX=16000   # what spark edit reads whole (forge.FILE_MAX characters); a longer file goes to spark read

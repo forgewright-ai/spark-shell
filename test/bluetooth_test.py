@@ -69,7 +69,8 @@ class NativeDevices(unittest.TestCase):
 
     def test_a_step_never_resolves_a_device_by_its_name(self):
         # bt_act once looked a name up and handed its exact ID on, past the refusal above.
-        script = '''. "$1/src/devices.sh"
+        script = '''. "$1/src/lang.sh"
+. "$1/src/devices.sh"
 bt_targets() { echo '{"devices": [{"id": "bt:speaker", "name": "Speaker", "address": "00:11:22:33:44:55"}]}'; }
 bt_target_act() { echo "acted $*"; }
 for target in Speaker speaker 00:11:22:33:44:55; do bt_act connect "$target" || echo refused; done

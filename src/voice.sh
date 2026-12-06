@@ -100,10 +100,10 @@ voice_release() {   # voice_release [wrap] -- the key up
     [ "$_vk" = wrap ] || home_open   # a tap of the plain key opens home; the wrapping key is for holding
 }
 voice_toggle() {   # the mic clicked
-    if voice_stop; then echo "voice: off"; return 0; fi
+    if voice_stop; then echo "$(tl 'voice: off')"; return 0; fi
     voice_wanted 0 plain
     voice_session now
-    echo "voice: listening"
+    echo "$(tl 'voice: listening')"
 }
 voice_now_ms() {   # -> the time in milliseconds; where date has no nanoseconds (BSD), whole seconds
     _vnm=$(date +%s%N 2>/dev/null)
@@ -160,12 +160,12 @@ voice_listen() {   # voice_listen hold|now -- the session: the engine's words in
 }
 voice_off() { voice_stop || rm -f "$(voice_want)"; }   # off desktop: no session is left listening; the ear and its engine stay
 voice_status() {
-    if voice_pid >/dev/null; then echo 'voice: listening'
+    if voice_pid >/dev/null; then echo "$(tl 'voice: listening')"
     elif voice_here; then echo 'voice: ready (hold Super+Space, or click the mic on a window)'
-    else echo 'voice: nothing can hear here (spark-shell on desktop)'; fi
+    else echo "$(tl 'voice: nothing can hear here (spark-shell on desktop)')"; fi
 }
 voice_cmd() {   # voice_cmd [press|release|toggle|off|status|--listen hold|now]
-    [ "$OS" != Darwin ] || refuse "not on macOS, which has its own dictation"
+    [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own dictation')"
     case ${1:-status} in
         press) shift; voice_press "${1:-plain}" ;;
         release) shift; voice_release "${1:-plain}" ;;
@@ -173,7 +173,7 @@ voice_cmd() {   # voice_cmd [press|release|toggle|off|status|--listen hold|now]
         off) voice_off ;;
         status) voice_status ;;
         --listen) voice_listen "${2:-now}" ;;
-        *) refuse "voice takes press, release, toggle, off or status; press and release take wrap" ;;
+        *) refuse "$(tl 'voice takes press, release, toggle, off or status; press and release take wrap')" ;;
     esac
 }
 

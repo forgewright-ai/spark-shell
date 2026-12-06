@@ -16,6 +16,8 @@ import sys
 import time
 
 import compositor
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # a loader that runs this file by path has no lib on its path
+from spark_lang import tr  # noqa: E402
 
 
 def config_dir():
@@ -57,13 +59,13 @@ def bindings(source, overrides):
             default, command = rest
             if "--release" in flags:   # the other half of the binding before it, under the same name
                 if last is None:
-                    raise ValueError("a release binding with no binding before it: " + stripped)
+                    raise ValueError(tr("a release binding with no binding before it: %s") % stripped)
                 action = last
             else:
                 if action is None:
-                    raise ValueError("binding has no named action: " + stripped)
+                    raise ValueError(tr("binding has no named action: %s") % stripped)
                 if action in known:
-                    raise ValueError("duplicate desktop action: " + action)
+                    raise ValueError(tr("duplicate desktop action: %s") % action)
                 known.add(action)
             key = chord(overrides.get(action, default.replace("$mod", "Super")))
             identity = (scope, "--release" in flags, key.lower())   # a press and its release share a key; two presses do not
@@ -73,7 +75,7 @@ def bindings(source, overrides):
             action = None
     unknown = set(overrides) - known
     if unknown:
-        raise ValueError("unknown desktop action: " + ", ".join(sorted(unknown)))
+        raise ValueError(tr("unknown desktop action: %s") % ", ".join(sorted(unknown)))
     # a key you chose wins: a default action on it yields, both its halves unbound, and is in no list of the keys
     yours = {identity: action for _, _, _, _, _, action, identity in binds if action in overrides}
     yields = {action: yours[identity] for _, _, _, _, _, action, identity in binds if action not in overrides and identity in yours}
@@ -83,7 +85,7 @@ def bindings(source, overrides):
             lines[i] = indent + "# unbound: desktop-keys.json gives " + key + " to " + yields[action]
             continue
         if identity in seen:
-            raise ValueError("desktop key conflict: " + seen[identity] + " and " + action)
+            raise ValueError(tr("desktop key conflict: %s and %s") % (seen[identity], action))
         seen[identity] = action
         lines[i] = indent + "bindsym " + flags + key + " " + command
         if "--release" not in flags:

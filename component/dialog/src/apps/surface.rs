@@ -28,7 +28,7 @@ impl App {
         if over {
             self.apps.asked = None;
         } else if self.apps.pending.is_some() {
-            return self.refuse("the apps are busy: a moment");
+            return self.refuse(&spark_theme::lang::tr("the apps are busy: a moment"));
         }
         // with icons shown, a catalog read asks for each app's icon drawn at the cell's size (#230)
         if request["op"] == "catalog" && self.apps.icons && self.apps.icon_px > 0 {
@@ -117,7 +117,7 @@ impl App {
         };
         match name.filter(|c| c != super::preferences::OTHER) {
             Some(c) => self.apps_activate(Action::Rename(c)),
-            None => self.refuse("nothing to rename here"),
+            None => self.refuse(&spark_theme::lang::tr("nothing to rename here")),
         }
     }
 
@@ -274,7 +274,7 @@ impl App {
         }
         // the word undo, typed: the last change of Apps taken back, as a provider's step is at the home, after Esc
         // cleared the receipt that carried its Undo
-        if !self.in_list && self.input.trim().eq_ignore_ascii_case("undo") && self.apps.undo.is_some() {
+        if !self.in_list && self.input.trim().eq_ignore_ascii_case(&spark_theme::lang::tr("undo")) && self.apps.undo.is_some() {
             self.set_input(String::new());
             return self.apps_undo();
         }
@@ -285,8 +285,8 @@ impl App {
                 }
             }
             // Enter is never silent (the dialog design notes)
-            _ if self.input.trim().is_empty() => self.refuse("nothing is lit: an arrow or a click lights a row"),
-            _ => self.refuse("no app by these words: Esc clears them"),
+            _ if self.input.trim().is_empty() => self.refuse(&spark_theme::lang::tr("nothing is lit: an arrow or a click lights a row")),
+            _ => self.refuse(&spark_theme::lang::tr("no app by these words: Esc clears them")),
         }
     }
 
@@ -329,7 +329,7 @@ impl App {
         } else if (self.apps.page == Page::List && self.apps.filter.is_some()) || self.apps.page == Page::Hidden {
             pair("All apps", "Esc")
         } else if beside && matches!(self.apps.page, Page::Details(_)) {
-            pair("Back to list", "Esc")
+            pair(&spark_theme::lang::tr("Back to list"), "Esc")
         } else {
             pair("Back", "Esc")
         };

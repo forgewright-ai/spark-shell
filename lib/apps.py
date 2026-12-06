@@ -22,6 +22,8 @@ import sys
 import time
 
 import compositor
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # a loader that runs this file by path has no lib on its path
+from spark_lang import tr  # noqa: E402
 
 
 class GList(C.Structure):
@@ -39,7 +41,7 @@ def run(argv, timeout=4, limit=131072):
     result = subprocess.run(argv, stdin=subprocess.DEVNULL, capture_output=True, text=True,
                             errors="replace", timeout=timeout, check=False)
     if result.returncode:
-        raise RuntimeError(result.stderr.strip()[:500] or "Native command did not complete")
+        raise RuntimeError(result.stderr.strip()[:500] or tr("Native command did not complete"))
     return result.stdout[:limit].strip()
 
 

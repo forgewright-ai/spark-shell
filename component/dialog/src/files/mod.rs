@@ -229,7 +229,7 @@ impl Batch {
     pub fn march(&self) -> String {
         let name = self.current.clone().unwrap_or_default();
         let doing = if self.stopping {
-            "stopping after".to_string()
+            spark_theme::lang::tr("stopping after").to_string()
         } else {
             self.verb.doing().to_string()
         };
@@ -453,7 +453,7 @@ pub fn short_summary(text: &str) -> Option<String> {
     if !counted {
         return None;
     }
-    let count = format!("{} item{}", items, if items == 1 { "" } else { "s" });
+    let count = spark_theme::lang::trn(items, "%s item", "%s items");
     Some(size.map_or(count.clone(), |z| format!("{}{}{}", count, sep, z)))
 }
 
@@ -485,7 +485,7 @@ impl SortBy {
             SortBy::Size
         } else if s.contains("largest") || s.contains("smallest") {
             SortBy::Kind
-        } else if s.contains("by kind") {
+        } else if s.contains("by kind") || s.contains(&spark_theme::lang::tr("by kind").to_lowercase()) {
             SortBy::Name
         } else {
             SortBy::Date
@@ -528,7 +528,7 @@ pub fn folder_actions(rows: &Rows) -> Vec<Call> {
             v.extend(r.more.iter().cloned());
         }
     }
-    for r in rows.rows.iter().filter(|r| r.group.as_deref() == Some("this folder")) {
+    for r in rows.rows.iter().filter(|r| r.group.as_deref() == Some(&spark_theme::lang::tr("this folder"))) {
         if let Some(t) = &r.tool {
             if !v.iter().any(|c| c.name == t.name) {
                 v.push(t.clone());
@@ -541,7 +541,7 @@ pub fn folder_actions(rows: &Rows) -> Vec<Call> {
 /// A size column as bytes: "2 KB", "4.8 MB", "3 B", "14.2 GB free"; a count is none.
 pub fn bytes(col: &str) -> Option<u64> {
     let mut it = col.split_whitespace();
-    let n: f64 = it.next()?.parse().ok()?;
+    let n: f64 = it.next()?.replace(',', ".").parse().ok()?; // a decimal comma in a language that writes one
     let unit = match it.next()? {
         "B" => 1.0,
         "KB" => 1024.0,
@@ -560,9 +560,9 @@ pub fn size_words(n: u64) -> String {
     } else if n < 1024.0 * 1024.0 {
         format!("{} KB", (n / 1024.0) as u64)
     } else if n < 1024.0 * 1024.0 * 1024.0 {
-        format!("{:.1} MB", n / 1024.0 / 1024.0)
+        spark_theme::lang::num(&format!("{:.1} MB", n / 1024.0 / 1024.0))
     } else {
-        format!("{:.1} GB", n / 1024.0 / 1024.0 / 1024.0)
+        spark_theme::lang::num(&format!("{:.1} GB", n / 1024.0 / 1024.0 / 1024.0))
     }
 }
 

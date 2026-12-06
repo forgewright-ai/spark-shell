@@ -3,6 +3,7 @@
 
 pub mod animation;
 pub mod glyphs;
+pub mod lang;
 pub mod palette;
 pub mod scrub;
 

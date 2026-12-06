@@ -75,7 +75,7 @@ machine_bt_kind() {   # machine_bt_kind ADDRESS -> the device's kind from bluez'
     case $(bar_timeout bluetoothctl info "$1" 2>/dev/null | sed -n 's/^[[:space:]]*Icon: *//p' | sed -n 1p) in
         audio-card|audio-speakers) echo speaker ;; audio-headphones) echo headphones ;; audio-headset) echo headset ;;
         input-keyboard) echo keyboard ;; input-mouse) echo mouse ;; input-tablet) echo tablet ;; input-gaming) echo gamepad ;;
-        phone) echo phone ;; computer) echo computer ;; camera*) echo camera ;; printer) echo printer ;; multimedia-player) echo 'media player' ;;
+        phone) echo phone ;; computer) echo computer ;; camera*) echo camera ;; printer) echo printer ;; multimedia-player) echo "$(tl 'media player')" ;;
     esac
 }
 machine_snd_kind() {   # machine_snd_kind NAME -> a paired Bluetooth device's kind ($TMP/machine.bt), HDMI, USB, or nothing

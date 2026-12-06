@@ -152,30 +152,30 @@ notify_other() {   # -> the program that shows the notifications when it is not 
 notify_why() {   # -> why none shows, or who shows them when it is not spark-shell
     if ! notify_here; then echo "python3 or dbus-send is not installed (spark-shell on desktop)"
     elif ! notify_bus; then echo "no session bus yet: notifications start at your next login"
-    else echo "$(notify_other) shows the notifications here, not spark-shell"; fi
+    else echo "$(tl '%s shows the notifications here, not spark-shell' "$(notify_other)")"; fi
 }
 notify_act() {   # notify_act do-not-disturb on|off | dismiss | restore | open -> one line
     notify_up && [ -z "$(notify_other)" ] || { notify_why; return 1; }
     case $1 in
         do-not-disturb) case ${2:-} in
                 on) config_set DO_NOT_DISTURB yes >/dev/null; DO_NOT_DISTURB=yes; notify_reload
-                    echo "do not disturb on: notifications wait out of sight" ;;
+                    echo "$(tl 'do not disturb on: notifications wait out of sight')" ;;
                 off) config_set DO_NOT_DISTURB no >/dev/null; DO_NOT_DISTURB=no; notify_reload
-                    echo "do not disturb off" ;;
-                *) echo "do-not-disturb takes on or off"; return 1 ;;
+                    echo "$(tl 'do not disturb off')" ;;
+                *) echo "$(tl 'do-not-disturb takes on or off')"; return 1 ;;
             esac
             bar_redraw ;;
-        dismiss) _nai=$(notify_list_now list | cut -d "$US" -f1 | paste -sd, -); [ -n "$_nai" ] || { echo "nothing to dismiss"; return 1; }
+        dismiss) _nai=$(notify_list_now list | cut -d "$US" -f1 | paste -sd, -); [ -n "$_nai" ] || { echo "$(tl 'nothing to dismiss')"; return 1; }
             # by their ids, the ones the person saw: sent away by their own hand, so looked at, and their apps hear a person did it
             notify_call "$NOTIFY_OWN.Dismiss" "array:uint32:$_nai" >/dev/null || :
             bar_redraw; echo "dismissed" ;;
-        restore) [ -n "$(notify_list_now history)" ] || { echo "nothing in the history"; return 1; }
+        restore) [ -n "$(notify_list_now history)" ] || { echo "$(tl 'nothing in the history')"; return 1; }
             case $(notify_call "$NOTIFY_OWN.Restore") in
-                *'boolean true') echo "the last one is on the screen again" ;;
-                *) echo "the last one stays in the list: nothing pops up now"; return 1 ;;
+                *'boolean true') echo "$(tl 'the last one is on the screen again')" ;;
+                *) echo "$(tl 'the last one stays in the list: nothing pops up now')"; return 1 ;;
             esac ;;
-        open) [ -n "$(notify_list_now list)" ] && notify_call "$NOTIFY_OWN.Open" >/dev/null || { echo "nothing on the screen to open"; return 1; }
-            echo "the notifications have the keys" ;;
-        *) echo "$1 is not something notifications does"; return 1 ;;
+        open) [ -n "$(notify_list_now list)" ] && notify_call "$NOTIFY_OWN.Open" >/dev/null || { echo "$(tl 'nothing on the screen to open')"; return 1; }
+            echo "$(tl 'the notifications have the keys')" ;;
+        *) echo "$(tl '%s is not something notifications does' "$1")"; return 1 ;;
     esac
 }

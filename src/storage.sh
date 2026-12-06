@@ -23,30 +23,30 @@ storage_here() { read_once storage.here storage_here_now; }   # -> "476.9 GB, 12
 storage_here_now() {
     df -Pk / 2>/dev/null | awk 'NR == 2 { print $2, $4 }' > "$TMP/df.here"
     read -r _st _sf < "$TMP/df.here" 2>/dev/null && [ -n "${_sf:-}" ] || return 0
-    printf '%s, %s free\n' "$(storage_kb "$_st")" "$(storage_kb "$_sf")"
+    printf '%s, %s\n' "$(storage_kb "$_st")" "$(tl '%s free' "$(storage_kb "$_sf")")"
 }
 storage_find() { TARGET=$2 awk -F '\037' -v k="$1" '$1 == k && $8 == ENVIRON["TARGET"] { print }' "$TMP/storage.l"; }   # only an exact native selection, never a label
 storage_act() {   # storage_act mount|unmount|open|eject ID -> verified native result; connect|disconnect|forget|login|restore ADDRESS and open ADDRESS: a network drive
     case $1:$2 in connect:*|disconnect:*|forget:*|login:*|restore:*|open:smb://*|open:nfs://*) netdrive_act "$@"; return ;; esac
-    udisks_here || { echo "udisksctl is not installed (spark-shell on desktop)"; return 1; }
+    udisks_here || { echo "$(tl 'udisksctl is not installed (spark-shell on desktop)')"; return 1; }
     _sr=0
     python3 "$REPO/lib/storage.py" "$1" "$2" > "$TMP/storage.result" || _sr=$?
     jq -r '.status // "unconfirmed"' "$TMP/storage.result" > "$TMP/action.status"
     if [ "$_sr" != 0 ]; then jq -r '.receipt // "the storage operation could not be confirmed"' "$TMP/storage.result"; return 1; fi
     if [ "$1" = open ]; then
         _sm=$(jq -r '.mount // empty' "$TMP/storage.result")
-        [ -n "$_sm" ] || { echo 'the mount point could not be confirmed'; return 1; }
+        [ -n "$_sm" ] || { echo "$(tl 'the mount point could not be confirmed')"; return 1; }
         storage_open "$_sm" 'the selected volume'
     else jq -r .receipt "$TMP/storage.result"; fi
 }
 storage_open() {   # storage_open DIR NAME -> a file manager or terminal
-    wm_up || { echo "$2 is at $1"; return 0; }
-    case $1 in *"$NL"*|*\\*) echo "$2 is at $1"; return 0 ;; esac   # sway ends its command at a line break and reads a backslash as an escape inside quotes, sh does not: a drive's label never reaches sway with either. A comma, a semicolon or a quote is safe in sh's quotes (gvfs-fuse names a share's folder with a comma)
+    wm_up || { echo "$(tl '%s is at %s' "$2" "$1")"; return 0; }
+    case $1 in *"$NL"*|*\\*) echo "$(tl '%s is at %s' "$2" "$1")"; return 0 ;; esac   # sway ends its command at a line break and reads a backslash as an escape inside quotes, sh does not: a drive's label never reaches sway with either. A comma, a semicolon or a quote is safe in sh's quotes (gvfs-fuse names a share's folder with a comma)
     _so=$(term_in_dir "$1")
     if command -v xdg-open >/dev/null 2>&1 && [ -n "$(xdg-mime query default inode/directory 2>/dev/null)" ]; then _so="xdg-open $(sh_q "$1")"; fi
     _wr=0; win_exec "$_so" || _wr=$?
-    [ "$_wr" -ne 2 ] || { echo "could not open $2"; return 1; }
-    [ "$_wr" -eq 0 ] || { echo "$2 is at $1"; return 0; }
+    [ "$_wr" -ne 2 ] || { echo "$(tl 'could not open %s' "$2")"; return 1; }
+    [ "$_wr" -eq 0 ] || { echo "$(tl '%s is at %s' "$2" "$1")"; return 0; }
     : > "$TMP/opened"; echo "opened $2"
 }
 storage_drives() { storage_list | awk -F '\037' '$1 == "drive" { print $3 "\t" $4 "\t" $2 }'; }   # -> DEV<tab>SIZE<tab>NAME per drive

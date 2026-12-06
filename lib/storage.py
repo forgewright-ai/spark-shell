@@ -15,10 +15,13 @@ import subprocess
 import sys
 import time
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # a loader that runs this file by path has no lib on its path
+from spark_lang import tr  # noqa: E402
+
 
 class Refused(Exception):
     def __init__(self, message, status="failed"):
-        super().__init__(message)
+        super().__init__(tr(message))
         self.status = status
 
 
