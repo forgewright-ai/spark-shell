@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.191.3
+## v0.191.2
 
 - Pictures open in home's view, with zoom and drag, wherever you
   open one: xdg-open in a terminal, another app, or Enter in Files.
@@ -9,6 +9,13 @@
   files keep their apps.
 - A picture outside your home and drives opens home, which says why
   it cannot show it.
+
+## v0.191.1
+
+- Home no longer says "scanners stopped: it did not answer" after five
+  minutes. Listing scanners can take 8 seconds and the dialog waits 5
+  for a place to start, so scanners now start at once and their count
+  comes with the rows.
 
 ## v0.191
 

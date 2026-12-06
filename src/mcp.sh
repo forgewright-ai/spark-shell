@@ -287,7 +287,9 @@ provide_initialize() {   # provide_initialize ID PARAMS -- the client's name and
     [ "$(printf '%s' "$2" | jq -r '.capabilities.roots != null')" != true ] || CLIENT_ROOTS=1
     CLIENT_ELICITATION=''
     [ "$(printf '%s' "$2" | jq -r '.capabilities.elicitation | type == "object"')" != true ] || CLIENT_ELICITATION=1
-    rpc_result "$1" "$(jq -cn --arg v "$PROVIDE_PROTOCOL" --arg n "$sec" --arg t "$(provide_title "$sec")" --arg ver "$(panel_version)" \
+    # the scanners' title asks SANE, 8 s on the box, and the dialog gives initialize 5 s: a list not kept waits for the rows, which bring the title
+    _ititle=''; [ "$sec" = scanners ] && ! panel_slow_fresh scanners || _ititle=$(provide_title "$sec")
+    rpc_result "$1" "$(jq -cn --arg v "$PROVIDE_PROTOCOL" --arg n "$sec" --arg t "$_ititle" --arg ver "$(panel_version)" \
         '{protocolVersion: $v, capabilities: {tools: {}, resources: {subscribe: true}}, serverInfo: {name: $n, title: $t, version: $ver}}')"
 }
 provide_templates() {   # provide_templates ID -- the resource templates: a row as a page; files its folders, matches and previews; notes its find
