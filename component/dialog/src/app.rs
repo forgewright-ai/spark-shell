@@ -2510,7 +2510,7 @@ impl App {
             ),
         ]
         .into_iter()
-        .map(|(g, w, key)| (g.to_string(), w.to_string(), key))
+        .map(|(g, w, key)| (spark_theme::lang::tr(g), spark_theme::lang::tr(w), key))
         .collect();
         if let Some(p) = self.about_idx {
             for r in &self.providers[p].rows.rows {
@@ -2524,14 +2524,18 @@ impl App {
             ("undo the last change", "undo"),
             ("run a command", "display brightness 30"),
         ] {
-            rows.push(("prompt".into(), w.into(), key.into()));
+            rows.push((
+                spark_theme::lang::tr("prompt"),
+                spark_theme::lang::tr(w),
+                if key == "type words" { spark_theme::lang::tr(key) } else { key.into() },
+            ));
         }
         rows
     }
 
     /// How many keys help lists: the home's column.
     pub fn shortcuts(&self) -> usize {
-        self.help_rows().iter().filter(|(g, _, _)| g != "prompt").count()
+        self.help_rows().iter().filter(|(g, _, _)| *g != spark_theme::lang::tr("prompt")).count()
     }
 
     /// Help as a list (the dialog design notes, v0.127): the rows under their subjects, the ones the words typed name when
@@ -3799,12 +3803,12 @@ impl App {
                     return None;
                 }
                 if self.apps.entries.is_empty() {
-                    return Some("none installed".into());
+                    return Some(spark_theme::lang::tr("none installed"));
                 }
                 let hidden = self.apps.hidden().len();
-                let mut s = format!("{} installed", self.apps.visible("").len());
+                let mut s = spark_theme::lang::trf("%s installed", &self.apps.visible("").len().to_string());
                 if hidden > 0 {
-                    s.push_str(&format!("{}{} hidden", sep, hidden));
+                    s.push_str(&format!("{}{}", sep, spark_theme::lang::trf("%s hidden", &hidden.to_string())));
                 }
                 return Some(s);
             }
@@ -3853,10 +3857,10 @@ impl App {
                         })
                         .unwrap_or_default()
                 };
-                let count = |n: usize, one: &str, many: &str| if n == 1 { format!("1 {}", one) } else { format!("{} {}", n, many) };
+                let count = |n: usize, one: &str, many: &str| spark_theme::lang::trn(n as u64, one, many);
                 let windows = names("window", "window_focus");
                 let layouts = names("layout", "layout_open");
-                let desktop = prov("window").is_some_and(|p| p.title != "no desktop");
+                let desktop = prov("window").is_some_and(|p| p.title != spark_theme::lang::tr("no desktop"));
                 return if !windows.is_empty() {
                     let mut apps: Vec<&str> = vec![];
                     for w in &windows {
@@ -3864,22 +3868,27 @@ impl App {
                             apps.push(w);
                         }
                     }
-                    Some(format!("{}{}{}", count(windows.len(), "window", "windows"), sep, apps.join(", ")))
+                    Some(format!("{}{}{}", count(windows.len(), "%s window", "%s windows"), sep, apps.join(", ")))
                 } else if desktop {
                     Some(if layouts.is_empty() {
-                        "no windows open".to_string()
+                        spark_theme::lang::tr("no windows open")
                     } else {
-                        format!("no windows open{}{}", sep, count(layouts.len(), "layout", "layouts"))
+                        format!(
+                            "{}{}{}",
+                            spark_theme::lang::tr("no windows open"),
+                            sep,
+                            count(layouts.len(), "%s layout", "%s layouts")
+                        )
                     })
                 } else if layouts.is_empty() {
                     None
                 } else {
-                    Some(format!("{}{}{}", count(layouts.len(), "layout", "layouts"), sep, layouts.join(", ")))
+                    Some(format!("{}{}{}", count(layouts.len(), "%s layout", "%s layouts"), sep, layouts.join(", ")))
                 };
             }
             _ => return None,
         }
-        let count = |n: usize, one: &str, many: &str| if n == 1 { format!("1 {}", one) } else { format!("{} {}", n, many) };
+        let count = |n: usize, one: &str, many: &str| spark_theme::lang::trn(n as u64, one, many);
         let said = match DESTS[d].name {
             "notes" => {
                 // the count and the newest note's day: what a note says is no business of home's first screen, as a
@@ -3888,11 +3897,11 @@ impl App {
                 let notes: Vec<&model::Row> = p.rows.rows.iter().filter(|r| r.tool.as_ref().is_some_and(|t| t.name == "notes_open")).collect();
                 let total = p.title.split_whitespace().next().and_then(|n| n.parse::<usize>().ok()).unwrap_or(notes.len());
                 match notes.first() {
-                    None => "no notes yet".to_string(),
+                    None => spark_theme::lang::tr("no notes yet"),
                     Some(n) => {
-                        let mut s = count(total, "note", "notes");
+                        let mut s = count(total, "%s note", "%s notes");
                         if let Some(when) = n.columns.first().filter(|c| !c.is_empty()) {
-                            s.push_str(&format!("{}last {}", sep, when));
+                            s.push_str(&format!("{}{}", sep, spark_theme::lang::trf("last %s", when)));
                         }
                         s
                     }
@@ -3903,12 +3912,12 @@ impl App {
                 let p = prov("reminders")?;
                 let next = p.rows.rows.iter().find(|r| r.group.is_some() && (r.sign == "dot" || r.sign == "ring"));
                 match next {
-                    None => "no reminders ahead".to_string(),
+                    None => spark_theme::lang::tr("no reminders ahead"),
                     Some(r) => {
                         let at = r.columns.first().cloned().unwrap_or_default();
                         match r.group.as_deref().unwrap_or("") {
-                            "due" => format!("due now: {}", r.text),
-                            g @ ("today" | "tomorrow") => format!("{} {} {}", g, at, r.text),
+                            "due" => spark_theme::lang::trf("due now: %s", &r.text),
+                            g @ ("today" | "tomorrow") => format!("{} {} {}", spark_theme::lang::tr(g), at, r.text),
                             _ => format!("{} {}", at, r.text),
                         }
                     }

@@ -453,7 +453,7 @@ pub fn short_summary(text: &str) -> Option<String> {
     if !counted {
         return None;
     }
-    let count = format!("{} item{}", items, if items == 1 { "" } else { "s" });
+    let count = spark_theme::lang::trn(items, "%s item", "%s items");
     Some(size.map_or(count.clone(), |z| format!("{}{}{}", count, sep, z)))
 }
 

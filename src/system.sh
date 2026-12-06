@@ -46,27 +46,27 @@ system_check_state() {   # -> "2 problems", "1 problem", "no problems", "not che
     case $_tcn in 0) tl 'no problems' ;; 1) tl '1 problem' ;; *) tl '%s problems' "$_tcn" ;; esac; echo
 }
 system_menu() {   # -> NAME<tab>STATE<tab>LINE, by what needs you first (v0.169): its health, then what it runs
-    printf 'check\t%s\ttest the setup and fix problems\n' "$(system_check_state)"
-    printf 'updates\t%s\tupdate spark-shell and the system\n' "$(system_updates_state)"
-    printf 'space\t%s\tsee what uses the disk\n' "$(system_space_state)"
-    printf 'running\t%s\tsee what uses the cpu and memory\n' "$(system_running_state)"
-    printf 'software\t%s\tinstalled packages and their licenses\n' "$(system_software_state)"
+    printf 'check\t%s\t%s\n' "$(system_check_state)" "$(tl 'test the setup and fix problems')"
+    printf 'updates\t%s\t%s\n' "$(system_updates_state)" "$(tl 'update spark-shell and the system')"
+    printf 'space\t%s\t%s\n' "$(system_space_state)" "$(tl 'see what uses the disk')"
+    printf 'running\t%s\t%s\n' "$(system_running_state)" "$(tl 'see what uses the cpu and memory')"
+    printf 'software\t%s\t%s\n' "$(system_software_state)" "$(tl 'installed packages and their licenses')"
 }
 system_updates_state() {   # -> "v0.169, released 26 Nov 2026": the release in use and its day; a newer one is the network's to say
-    _tuv=$(panel_version); [ -n "$_tuv" ] || { echo 'no release named'; return 0; }
-    _tud=$(release_day "$_tuv"); printf 'v%s%s\n' "$_tuv" "${_tud:+, released $_tud}"
+    _tuv=$(panel_version); [ -n "$_tuv" ] || { tl 'no release named'; echo; return 0; }
+    _tud=$(release_day "$_tuv"); if [ -n "$_tud" ]; then tl 'v%s, released %s' "$_tuv" "$_tud"; echo; else printf 'v%s\n' "$_tuv"; fi
 }
 system_os() { sed -n "s/^$1=//p" "${SPARK_OS_RELEASE:-/etc/os-release}" 2>/dev/null | head -1 | tr -d '"'; }   # system_os KEY -> os-release's value
-system_space_state() { _tsh=$(storage_here); case $_tsh in *', '*) printf '%s\n' "${_tsh#*, }" ;; *) echo 'the system disk' ;; esac; }   # -> "120.3 GB free"
+system_space_state() { _tsh=$(storage_here); case $_tsh in *', '*) printf '%s\n' "${_tsh#*, }" ;; *) tl 'the system disk'; echo ;; esac; }   # -> "120.3 GB free"
 system_running_state() {   # -> "3.1 of 15 GB in use": the memory the running programs hold; the processes where no meminfo says it
     _trt=$(system_mem_kb MemTotal); _tra=$(system_mem_kb MemAvailable)
-    if [ -n "$_trt" ] && [ -n "$_tra" ]; then awk -v t="$_trt" -v a="$_tra" 'BEGIN { printf "%.1f of %d GB in use\n", (t - a) / 1048576, t / 1048576 + 0.5 }'; return 0; fi
-    _trn=0; for _trp in "$BAR_PROC"/[0-9]*; do [ ! -d "$_trp" ] || _trn=$((_trn + 1)); done; echo "$_trn processes"
+    if [ -n "$_trt" ] && [ -n "$_tra" ]; then _trv=$(awk -v t="$_trt" -v a="$_tra" 'BEGIN { printf "%.1f %d", (t - a) / 1048576, t / 1048576 + 0.5 }'); tl '%s of %s GB in use' "${_trv% *}" "${_trv#* }"; echo; return 0; fi
+    _trn=0; for _trp in "$BAR_PROC"/[0-9]*; do [ ! -d "$_trp" ] || _trn=$((_trn + 1)); done; tln "$_trn" '%s process' '%s processes'; echo
 }
 system_mem_kb() { awk -v k="$1" '$1 == k ":" { print $2; exit }' "$BAR_PROC/meminfo" 2>/dev/null || :; }   # system_mem_kb MemTotal -> kB
 system_details_state() {   # -> "Void Linux, 16 GB memory"
     _tsn=$(system_os NAME); _tsm=$(system_mem_kb MemTotal)
-    _tsg=''; [ -z "$_tsm" ] || _tsg=$(awk -v k="$_tsm" 'BEGIN { printf "%d GB memory", k / 1048576 + 0.5 }')
+    _tsg=''; [ -z "$_tsm" ] || _tsg=$(tl '%s GB memory' "$(awk -v k="$_tsm" 'BEGIN { printf "%d", k / 1048576 + 0.5 }')")
     printf '%s\n' "${_tsn:-Linux}${_tsg:+, $_tsg}"
 }
 system_package_count() {   # -> how many packages the package manager has installed, or nothing
@@ -75,9 +75,9 @@ system_package_count() {   # -> how many packages the package manager has instal
         pacman) pacman -Qq 2>/dev/null | grep -c . ;; dnf|zypper) rpm -qa 2>/dev/null | grep -c . ;;
     esac
 }
-system_software_state() { _tpc=$(panel_cache system.packages 3600 system_package_count); case $_tpc in ''|0|*[!0-9]*) echo 'no package list' ;; *) echo "$_tpc packages" ;; esac; }
+system_software_state() { _tpc=$(panel_cache system.packages 3600 system_package_count); case $_tpc in ''|0|*[!0-9]*) tl 'no package list'; echo ;; *) tln "$_tpc" '%s package' '%s packages'; echo ;; esac; }
 provide_system_rows() {   # -> the system section's rows resource: the five, each with its page as children, then about: the machine, whose page holds its details and the license; each with a glance of what it holds (v0.174)
-    { system_menu; printf 'about\t%s\tthe machine, the project, the license, the credits\n' "$(system_details_state)"; } | jq -Rn --arg sep "$PANEL_SEP" '
+    { system_menu; printf 'about\t%s\t%s\n' "$(system_details_state)" "$(tl 'the machine, the project, the license, the credits')"; } | jq -Rn --arg sep "$PANEL_SEP" '
         def b64: @base64 | gsub("="; "") | gsub("[+]"; "-") | gsub("/"; "_");
         [inputs | split("\t") | {id: ("system:" + .[0]), sign: "blank", text: .[0], tool: null, more: [], columns: [.[1]],
             children: (if .[0] == "about" then "spark-shell://system/rows/details" else "spark-shell://system/rows/" + .[0] end), group: null, line: (.[0] + " " + $sep + " " + .[2])}

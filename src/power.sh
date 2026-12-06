@@ -15,11 +15,12 @@ power_tool() {   # -> systemd | sudo | nothing
     elif [ -s "$STATE_DIR/power.sudoers" ] && command -v sudo >/dev/null 2>&1; then echo sudo; fi
 }
 power_sleeps() { grep -qwE 'mem|freeze' "$BAR_SYS/power/state" 2>/dev/null; }
-power_why() { if [ "$(init_shape)" = runit ]; then echo "restart and shut down: spark-shell on desktop at a terminal sets them up (sudo once)"; else echo "restart and shut down: no logind or sudo rule here"; fi; }
+power_why() { if [ "$(init_shape)" = runit ]; then tl 'restart and shut down: spark-shell on desktop at a terminal sets them up (sudo once)'; else tl 'restart and shut down: no logind or sudo rule here'; fi; echo; }
 power_closes() {   # -> what logout, restart and shutdown close: "closes 2 windows: firefox, foot", "nothing open to close"
-    wm_session || { echo 'closes everything open'; return 0; }
-    win_facts | jq -r '[.windows[]? | .label | split(": ")[0]] as $a | ($a | length) as $n
-        | if $n == 0 then "nothing open to close" else "closes \($n) window\(if $n == 1 then "" else "s" end): \($a | unique | join(", "))" end' 2>/dev/null || echo 'closes every window'
+    wm_session || { tl 'closes everything open'; echo; return 0; }
+    _pcj=$(win_facts | jq -r '[.windows[]? | .label | split(": ")[0]] as $a | ($a | length | tostring) + "\t" + ($a | unique | join(", "))' 2>/dev/null) || { tl 'closes every window'; echo; return 0; }
+    _pcn=$(printf '%s' "$_pcj" | cut -f1); _pca=$(printf '%s' "$_pcj" | cut -f2-)
+    case ${_pcn:-0} in 0) tl 'nothing open to close' ;; *) tln "$_pcn" 'closes %s window: %s' 'closes %s windows: %s' "$_pca" ;; esac; echo
 }
 power_span() {   # -> "3 days", "12 minutes": how long the machine has been up, in the language
     _psu=$(awk '{ s = int($1); if (s >= 172800) print "d", int(s / 86400); else if (s >= 86400) print "d 1"; else if (s >= 7200) print "h", int(s / 3600); else if (s >= 3600) print "h 1"; else print "m", int(s / 60) }' "$BAR_PROC/uptime" 2>/dev/null) || return 0

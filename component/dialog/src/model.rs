@@ -497,9 +497,15 @@ fn filled(c: &Call, args: Option<&Map<String, Value>>) -> Call {
 }
 
 /// Rows whose words are the person's own (a note, a file, an app, a network, a drive, a window): never translated.
-const OWN_WORDS: [&str; 14] = [
-    "notes:", "files:", "apps:", "wifi:", "bt:", "window:", "storage:", "layout:", "printers:", "accounts:", "passwords:", "calendar:", "reminders:",
+const OWN_WORDS: [&str; 8] = [
+    "notes:",
+    "files:",
+    "window:",
+    "layout:",
     "system:process",
+    "system:program",
+    "system:package",
+    "system:folder",
 ];
 
 /// A row's fixed words in the person's language: its text (unless the row is the person's own), its columns and its group.
@@ -604,7 +610,12 @@ pub fn rows(text: &str) -> Option<Rows> {
         .unwrap_or_default();
     Some(Rows {
         title: spark_theme::lang::tr(&s(&v, "title")),
-        state: v.get("state").and_then(Value::as_str).map(scrub).filter(|t| !t.is_empty()).map(|t| spark_theme::lang::tr(&t)),
+        state: v
+            .get("state")
+            .and_then(Value::as_str)
+            .map(scrub)
+            .filter(|t| !t.is_empty())
+            .map(|t| spark_theme::lang::tr(&t)),
         here: v
             .get("here")
             .and_then(Value::as_str)

@@ -23,7 +23,7 @@ storage_here() { read_once storage.here storage_here_now; }   # -> "476.9 GB, 12
 storage_here_now() {
     df -Pk / 2>/dev/null | awk 'NR == 2 { print $2, $4 }' > "$TMP/df.here"
     read -r _st _sf < "$TMP/df.here" 2>/dev/null && [ -n "${_sf:-}" ] || return 0
-    printf '%s, %s free\n' "$(storage_kb "$_st")" "$(storage_kb "$_sf")"
+    printf '%s, %s\n' "$(storage_kb "$_st")" "$(tl '%s free' "$(storage_kb "$_sf")")"
 }
 storage_find() { TARGET=$2 awk -F '\037' -v k="$1" '$1 == k && $8 == ENVIRON["TARGET"] { print }' "$TMP/storage.l"; }   # only an exact native selection, never a label
 storage_act() {   # storage_act mount|unmount|open|eject ID -> verified native result; connect|disconnect|forget|login|restore ADDRESS and open ADDRESS: a network drive

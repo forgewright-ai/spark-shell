@@ -756,3 +756,560 @@ msgstr "quitar"
 msgid "setting|network"
 msgstr "ethernet"
 
+
+msgid "%s window"
+msgid_plural "%s windows"
+msgstr[0] "%s ventana"
+msgstr[1] "%s ventanas"
+
+msgid "%s layout"
+msgid_plural "%s layouts"
+msgstr[0] "%s disposición"
+msgstr[1] "%s disposiciones"
+
+msgid "%s installed"
+msgstr "%s instaladas"
+
+msgid "%s hidden"
+msgstr "%s ocultas"
+
+msgid "none installed"
+msgstr "ninguna instalada"
+
+msgid "no windows open"
+msgstr "sin ventanas abiertas"
+
+msgid "last %s"
+msgstr "última: %s"
+
+msgid "today"
+msgstr "hoy"
+
+msgid "tomorrow"
+msgstr "mañana"
+
+
+
+# --- page details and rows (providers)
+msgid "no Wi-Fi service answers on this machine"
+msgstr "ningún servicio de wi-fi responde en este equipo"
+
+msgid "NetworkManager, iwd or wpa_supplicant"
+msgstr "NetworkManager, iwd o wpa_supplicant"
+
+msgid "not available here"
+msgstr "no disponible aquí"
+
+msgid "VPN profiles are kept by NetworkManager"
+msgstr "NetworkManager guarda los perfiles de VPN"
+
+msgid "it does not run the network on this machine"
+msgstr "no gestiona la red en este equipo"
+
+msgid "not set up"
+msgstr "sin configurar"
+
+msgid "set up the firewall"
+msgstr "configurar el cortafuegos"
+
+msgid "its status needs a polkit rule here"
+msgstr "su estado necesita aquí una regla de polkit"
+
+msgid "spark-shell on desktop sets it up"
+msgstr "spark-shell on desktop lo configura"
+
+msgid "the native Bluetooth service was unavailable"
+msgstr "el servicio nativo de bluetooth no estaba disponible"
+
+msgid "the native print service refused the request; check its service and permissions"
+msgstr "el servicio nativo de impresión rechazó la solicitud; revisa su servicio y sus permisos"
+
+msgid "nothing is playing"
+msgstr "no se está reproduciendo nada"
+
+msgid "time"
+msgstr "hora"
+
+msgid "none"
+msgstr "ninguno"
+
+msgid "dark"
+msgstr "oscuros"
+
+msgid "light"
+msgstr "claros"
+
+msgid "themes"
+msgstr "temas"
+
+msgid "custom"
+msgstr "personalizados"
+
+msgid "screen"
+msgstr "pantalla"
+
+msgid "text and bar"
+msgstr "texto y barra"
+
+msgid "save this look as"
+msgstr "guardar esta apariencia como"
+
+msgid "terminal default colors"
+msgstr "colores predeterminados de la terminal"
+
+msgid "transparency"
+msgstr "transparencia"
+
+msgid "text size"
+msgstr "tamaño del texto"
+
+msgid "icon set"
+msgstr "conjunto de iconos"
+
+msgid "font"
+msgstr "fuente"
+
+msgid "none · more"
+msgstr "ninguno · más"
+
+msgid "the gallery"
+msgstr "la galería"
+
+msgid "fonts and icons"
+msgstr "fuentes e iconos"
+
+msgid "interface"
+msgstr "interfaz"
+
+msgid "colors"
+msgstr "colores"
+
+msgid "your themes"
+msgstr "tus temas"
+
+msgid "%s theme"
+msgid_plural "%s themes"
+msgstr[0] "%s tema"
+msgstr[1] "%s temas"
+
+msgid "screens"
+msgstr "pantallas"
+
+msgid "idle and lock"
+msgstr "inactividad y bloqueo"
+
+msgid "idle screen"
+msgstr "pantalla inactiva"
+
+msgid "screensaver"
+msgstr "protector de pantalla"
+
+msgid "never"
+msgstr "nunca"
+
+msgid "min"
+msgstr "min"
+
+msgid "clock"
+msgstr "reloj"
+
+msgid "art"
+msgstr "arte"
+
+msgid "starfield"
+msgstr "campo de estrellas"
+
+msgid "drift"
+msgstr "deriva"
+
+msgid "sway's own layout"
+msgstr "la disposición propia de sway"
+
+msgid "add a layout"
+msgstr "añadir una disposición"
+
+msgid "repeat delay"
+msgstr "retardo de repetición"
+
+msgid "typing"
+msgstr "escritura"
+
+msgid "repeat rate"
+msgstr "velocidad de repetición"
+
+msgid "Caps Lock"
+msgstr "Bloq Mayús"
+
+msgid "compose key"
+msgstr "tecla de composición"
+
+msgid "speed"
+msgstr "velocidad"
+
+msgid "acceleration"
+msgstr "aceleración"
+
+msgid "natural scroll"
+msgstr "desplazamiento natural"
+
+msgid "scroll speed"
+msgstr "velocidad de desplazamiento"
+
+msgid "primary button"
+msgstr "botón principal"
+
+msgid "tap to click"
+msgstr "tocar para hacer clic"
+
+msgid "right click"
+msgstr "clic derecho"
+
+msgid "off while typing"
+msgstr "desactivado al escribir"
+
+msgid "off with a mouse in"
+msgstr "desactivado con un ratón conectado"
+
+msgid "no session bus yet: notifications start at your next login"
+msgstr "aún no hay bus de sesión: las notificaciones empiezan en tu próximo inicio de sesión"
+
+msgid "connect to server"
+msgstr "conectar a un servidor"
+
+msgid "network drives"
+msgstr "unidades de red"
+
+msgid "this computer"
+msgstr "este equipo"
+
+msgid "restart and shut down: spark-shell on desktop at a terminal sets them up (sudo once)"
+msgstr "reiniciar y apagar: spark-shell on desktop, en una terminal, los configura (sudo una vez)"
+
+msgid "no keyring"
+msgstr "sin llavero"
+
+msgid "no keyring here: spark-shell on desktop installs gnome-keyring"
+msgstr "aquí no hay llavero: spark-shell on desktop instala gnome-keyring"
+
+msgid "standard"
+msgstr "estándar"
+
+msgid "admin"
+msgstr "administrador"
+
+msgid "%s account"
+msgid_plural "%s accounts"
+msgstr[0] "%s cuenta"
+msgstr[1] "%s cuentas"
+
+msgid "shown at the top of the screen"
+msgstr "se muestra en la parte superior de la pantalla"
+
+msgid "top"
+msgstr "arriba"
+
+msgid "place"
+msgstr "posición"
+
+msgid "bottom"
+msgstr "abajo"
+
+msgid "hidden"
+msgstr "oculta"
+
+msgid "app icons (the tray)"
+msgstr "iconos de aplicaciones (la bandeja)"
+
+msgid "none saved: ask at the prompt"
+msgstr "ninguna guardada: pídela en el prompt"
+
+msgid "none saved"
+msgstr "ninguna guardada"
+
+msgid "internet"
+msgstr "internet"
+
+msgid "sound and video"
+msgstr "sonido y video"
+
+msgid "development"
+msgstr "desarrollo"
+
+msgid "choose the allowed apps"
+msgstr "elegir las aplicaciones permitidas"
+
+msgid "check"
+msgstr "revisar"
+
+msgid "updates"
+msgstr "actualizaciones"
+
+msgid "space"
+msgstr "espacio"
+
+msgid "running"
+msgstr "en ejecución"
+
+msgid "software"
+msgstr "software"
+
+msgid "test the setup and fix problems"
+msgstr "probar la configuración y corregir problemas"
+
+msgid "update spark-shell and the system"
+msgstr "actualizar spark-shell y el sistema"
+
+msgid "see what uses the disk"
+msgstr "ver qué usa el disco"
+
+msgid "see what uses the cpu and memory"
+msgstr "ver qué usa la cpu y la memoria"
+
+msgid "installed packages and their licenses"
+msgstr "paquetes instalados y sus licencias"
+
+msgid "the machine, the project, the license, the credits"
+msgstr "el equipo, el proyecto, la licencia, los créditos"
+
+msgid "no release named"
+msgstr "sin versión indicada"
+
+msgid "project"
+msgstr "proyecto"
+
+msgid "license"
+msgstr "licencia"
+
+msgid "credits"
+msgstr "créditos"
+
+msgid "open a terminal"
+msgstr "abrir una terminal"
+
+msgid "close the window"
+msgstr "cerrar la ventana"
+
+msgid "focus a window"
+msgstr "enfocar una ventana"
+
+msgid "place or resize the window"
+msgstr "ubicar o cambiar el tamaño de la ventana"
+
+msgid "send the window to the next screen"
+msgstr "enviar la ventana a la pantalla siguiente"
+
+msgid "move the window"
+msgstr "mover la ventana"
+
+msgid "maximize or restore the window"
+msgstr "maximizar o restaurar la ventana"
+
+msgid "minimize the window"
+msgstr "minimizar la ventana"
+
+msgid "bring back a window from the pad"
+msgstr "recuperar una ventana del pad"
+
+msgid "float or tile the window"
+msgstr "poner la ventana flotante o en mosaico"
+
+msgid "make the window full screen"
+msgstr "poner la ventana en pantalla completa"
+
+msgid "tabbed layout"
+msgstr "disposición en pestañas"
+
+msgid "stacked layout"
+msgstr "disposición apilada"
+
+msgid "side-by-side layout"
+msgstr "disposición lado a lado"
+
+msgid "go to a workspace"
+msgstr "ir a un espacio de trabajo"
+
+msgid "move the window to a workspace"
+msgstr "mover la ventana a un espacio de trabajo"
+
+msgid "previous or next workspace"
+msgstr "espacio de trabajo anterior o siguiente"
+
+msgid "open home"
+msgstr "abrir el inicio"
+
+msgid "desktop"
+msgstr "escritorio"
+
+msgid "lock the screen"
+msgstr "bloquear la pantalla"
+
+msgid "capture the screen"
+msgstr "capturar la pantalla"
+
+msgid "capture an area"
+msgstr "capturar un área"
+
+msgid "capture the window"
+msgstr "capturar la ventana"
+
+msgid "next keyboard layout"
+msgstr "siguiente disposición de teclado"
+
+msgid "put the keyboard on the bar"
+msgstr "poner el teclado en la barra"
+
+
+msgid "%s free"
+msgstr "%s libres"
+
+msgid "v%s, released %s"
+msgstr "v%s, publicada el %s"
+
+msgid "the system disk"
+msgstr "el disco del sistema"
+
+msgid "%s of %s GB in use"
+msgstr "%s de %s GB en uso"
+
+msgid "%s process"
+msgid_plural "%s processes"
+msgstr[0] "%s proceso"
+msgstr[1] "%s procesos"
+
+msgid "%s GB memory"
+msgstr "%s GB de memoria"
+
+msgid "no package list"
+msgstr "sin lista de paquetes"
+
+msgid "%s package"
+msgid_plural "%s packages"
+msgstr[0] "%s paquete"
+msgstr[1] "%s paquetes"
+
+
+
+# --- help
+msgid "general"
+msgstr "general"
+
+msgid "prompt"
+msgstr "prompt"
+
+msgid "open the selected row"
+msgstr "abrir la fila seleccionada"
+
+msgid "go back or close"
+msgstr "volver o cerrar"
+
+msgid "ask spark"
+msgstr "preguntar a spark"
+
+msgid "new line in the prompt"
+msgstr "nueva línea en el prompt"
+
+msgid "open or close the conversation"
+msgstr "abrir o cerrar la conversación"
+
+msgid "move between attach, model, voice input"
+msgstr "moverse entre adjuntar, modelo y entrada de voz"
+
+msgid "view the selected row"
+msgstr "ver la fila seleccionada"
+
+msgid "show actions"
+msgstr "mostrar acciones"
+
+msgid "rename the selected row"
+msgstr "renombrar la fila seleccionada"
+
+msgid "scroll by page"
+msgstr "desplazar por página"
+
+msgid "quit"
+msgstr "salir"
+
+msgid "help for the page you are on"
+msgstr "ayuda de la página actual"
+
+msgid "select a file for copy, move or trash"
+msgstr "seleccionar un archivo para copiar, mover o enviar a la papelera"
+
+msgid "open in its app"
+msgstr "abrir en su aplicación"
+
+msgid "new folder"
+msgstr "nueva carpeta"
+
+msgid "move to trash"
+msgstr "mover a la papelera"
+
+msgid "copy path"
+msgstr "copiar la ruta"
+
+msgid "open or switch panes"
+msgstr "abrir o cambiar de panel"
+
+msgid "the month before or after"
+msgstr "el mes anterior o siguiente"
+
+msgid "search this list"
+msgstr "buscar en esta lista"
+
+msgid "type words"
+msgstr "escribe palabras"
+
+msgid "undo the last change"
+msgstr "deshacer el último cambio"
+
+msgid "run a command"
+msgstr "ejecutar un comando"
+
+msgid "move the lit module or its group"
+msgstr "mover el módulo marcado o su grupo"
+
+msgid "move the lit screen beside another"
+msgstr "mover la pantalla marcada junto a otra"
+
+
+msgid "%s item"
+msgid_plural "%s items"
+msgstr[0] "%s elemento"
+msgstr[1] "%s elementos"
+
+msgid "closes everything open"
+msgstr "cierra todo lo que está abierto"
+
+msgid "closes every window"
+msgstr "cierra todas las ventanas"
+
+msgid "nothing open to close"
+msgstr "nada abierto que cerrar"
+
+msgid "closes %s window: %s"
+msgid_plural "closes %s windows: %s"
+msgstr[0] "cierra %s ventana: %s"
+msgstr[1] "cierra %s ventanas: %s"
+
+msgid "restart and shut down: no logind or sudo rule here"
+msgstr "reiniciar y apagar: aquí no hay regla de logind ni de sudo"
+
+
+msgid "recent"
+msgstr "recientes"
+
+msgid "drives"
+msgstr "unidades"
+
+msgid "yesterday"
+msgstr "ayer"
+
+msgid "by name"
+msgstr "por nombre"
+
+msgid "by size"
+msgstr "por tamaño"
+
+msgid "by date"
+msgstr "por fecha"
+
