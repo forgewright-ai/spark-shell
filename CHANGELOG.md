@@ -6,6 +6,12 @@
   the dialog gives up. The system page no longer stays empty after one slow
   read.
 
+## v0.192.1
+
+- Connecting a saved Wi-Fi network while another one is in use waits for
+  NetworkManager to finish the switch. Under NetworkManager it could say
+  "native readback was unavailable" at once while the switch went on.
+
 ## v0.192
 
 - The bar has a grip, the pad's thin line, before every group. Drag it

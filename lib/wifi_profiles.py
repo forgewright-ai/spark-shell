@@ -478,7 +478,12 @@ class Profiles:
             try:
                 current = [r for r in self.snapshot() if r["id"] == target]
             except Refused as exc:
-                raise Refused("Wi-Fi changed, but native readback was unavailable", "unconfirmed") from exc
+                # NetworkManager removes the old active connection mid-switch, and a read that meets it fails: read
+                # again until the deadline, as a join's wait does (v0.192.1). A denied read never comes back.
+                if isinstance(exc, Denied) or time.monotonic() >= deadline:
+                    raise Refused("Wi-Fi changed, but native readback was unavailable", "unconfirmed") from exc
+                time.sleep(.1)
+                continue
             if not current and row["path"] in getattr(self, "denied", ()):
                 raise Refused("the selected Wi-Fi profile can no longer be read; the change is unconfirmed", "unconfirmed")
             done = not current if action == "forget" else len(current) == 1 and current[0]["connected"] == (action == "connect")
