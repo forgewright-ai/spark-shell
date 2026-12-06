@@ -15,6 +15,14 @@
 - spark-shell on desktop installs SANE's scanimage and sane-airscan;
   `spark-shell update` on a desktop adds them.
 
+## v0.187.1
+
+- The bar's menu icon is the size of its other icons: three 2 px bars
+  in a 16 px square, not 24 by 28. A minimized home's badge moves with
+  it to the smaller icon's top right.
+- Home puts help and power in a group of their own, with the same gap
+  above them as the one between calendar and settings.
+
 ## v0.187
 
 - The bar's left end is a menu icon, three bars, where spark's sign

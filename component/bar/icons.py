@@ -323,7 +323,7 @@ def cut(x, y, w, h, c, ink=ON, sw=0.0):
 
 
 def menu():
-    """Home's mark: three bars, as the bar draws them 24 by 28 beside the workspaces."""
+    """Home's mark: three bars, as the bar draws them in its 16 px square beside the workspaces."""
     return rect(2, 1, 12, 2) + rect(2, 7, 12, 2) + rect(2, 13, 12, 2)
 
 
