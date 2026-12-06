@@ -8743,3 +8743,327 @@ msgstr "ciencia"
 
 msgid "others"
 msgstr "otros"
+
+msgid "CUPS lets only its administrators change printers, and this account is not one of them (the lpadmin group on most systems)"
+msgstr "CUPS solo permite cambiar las impresoras a sus administradores, y esta cuenta no lo es (el grupo lpadmin en la mayoría de los sistemas)"
+
+msgid "paper size"
+msgstr "tamaño del papel"
+
+msgid "paper type"
+msgstr "tipo de papel"
+
+msgid "paper source"
+msgstr "origen del papel"
+
+msgid "two-sided"
+msgstr "a doble cara"
+
+msgid "color"
+msgstr "color"
+
+msgid "quality"
+msgstr "calidad"
+
+msgid "long edge"
+msgstr "borde largo"
+
+msgid "short edge"
+msgstr "borde corto"
+
+msgid "grayscale"
+msgstr "escala de grises"
+
+msgid "grayscale, 16 bit"
+msgstr "escala de grises, 16 bits"
+
+msgid "grayscale, device"
+msgstr "escala de grises, del dispositivo"
+
+msgid "color, device"
+msgstr "color, del dispositivo"
+
+msgid "Adobe RGB"
+msgstr "Adobe RGB"
+
+msgid "CMYK"
+msgstr "CMYK"
+
+msgid "black only"
+msgstr "solo negro"
+
+msgid "draft"
+msgstr "borrador"
+
+msgid "normal"
+msgstr "normal"
+
+msgid "high"
+msgstr "alta"
+
+msgid "plain"
+msgstr "papel normal"
+
+msgid "plain, light"
+msgstr "papel normal, ligero"
+
+msgid "plain, heavy"
+msgstr "papel normal, grueso"
+
+msgid "photo, glossy"
+msgstr "foto, brillante"
+
+msgid "photo, matte"
+msgstr "foto, mate"
+
+msgid "photo"
+msgstr "foto"
+
+msgid "manual feed"
+msgstr "alimentación manual"
+
+msgid "out of paper"
+msgstr "sin papel"
+
+msgid "paper jam"
+msgstr "atasco de papel"
+
+msgid "ink low"
+msgstr "poca tinta"
+
+msgid "out of ink"
+msgstr "sin tinta"
+
+msgid "toner low"
+msgstr "poco tóner"
+
+msgid "out of toner"
+msgstr "sin tóner"
+
+msgid "cover open"
+msgstr "cubierta abierta"
+
+msgid "door open"
+msgstr "puerta abierta"
+
+msgid "offline"
+msgstr "sin conexión"
+
+msgid "a printer's address is its network name, such as printer.local, its IP address, or a URI such as ipp://printer.local/ipp/print"
+msgstr "la dirección de una impresora es su nombre de red, como printer.local, su dirección IP o un URI como ipp://printer.local/ipp/print"
+
+msgid "that printer is added already, as %s"
+msgstr "esa impresora ya está añadida, como %s"
+
+msgid "that driver is not installed here"
+msgstr "ese controlador no está instalado aquí"
+
+msgid "no installed driver prints to %s; add it from its driverless entry, or install its driver from the distribution"
+msgstr "ningún controlador instalado imprime en %s; añádela desde su entrada sin controlador o instala su controlador desde la distribución"
+
+msgid "a printer at a socket, lpd or USB address needs its driver: look for printers and pick it from the list"
+msgstr "una impresora en una dirección socket, lpd o USB necesita su controlador: busca impresoras y elígela en la lista"
+
+msgid "a printer's name is up to 127 letters, digits, - or _, with no space, slash or #"
+msgstr "el nombre de una impresora tiene hasta 127 letras, dígitos, - o _, sin espacios, barras ni #"
+
+msgid "a printer named %s is there already"
+msgstr "ya hay una impresora llamada %s"
+
+msgid "the printer did not answer as a driverless printer; check that it is on, or add it from the list"
+msgstr "la impresora no respondió como impresora sin controlador; comprueba que esté encendida o añádela desde la lista"
+
+msgid "CUPS did not list the new printer, so the add is not confirmed"
+msgstr "CUPS no listó la impresora nueva, así que no se confirma que se añadiera"
+
+msgid "added %s"
+msgstr "%s añadida"
+
+msgid "CUPS still lists that printer; the removal is not confirmed"
+msgstr "CUPS aún lista esa impresora; no se confirma que se quitara"
+
+msgid "removed %s"
+msgstr "%s quitada"
+
+msgid "this CUPS has no test page to print"
+msgstr "este CUPS no tiene una página de prueba para imprimir"
+
+msgid "CUPS gave the test page no job number, so it is not confirmed"
+msgstr "CUPS no dio número de trabajo a la página de prueba, así que no se confirma"
+
+msgid "test page sent to %s as job %s"
+msgstr "página de prueba enviada a %s como trabajo %s"
+
+msgid ", which waits while the printer is paused"
+msgstr ", que espera mientras la impresora está en pausa"
+
+msgid "%s offers no %s setting"
+msgstr "%s no ofrece el ajuste %s"
+
+msgid "%s offers no %s %s"
+msgstr "%s no ofrece %s %s"
+
+msgid "%s: %s %s"
+msgstr "%s: %s %s"
+
+msgid "%s already"
+msgstr "%s ya"
+
+msgid "CUPS did not keep the new %s"
+msgstr "CUPS no guardó el nuevo valor de %s"
+
+msgid "cancelled print job %s"
+msgstr "trabajo de impresión %s cancelado"
+
+msgid "%s is already the default printer"
+msgstr "%s ya es la impresora predeterminada"
+
+msgid "default printer is %s"
+msgstr "la impresora predeterminada es %s"
+
+msgid "%s is already enabled"
+msgstr "%s ya está activada"
+
+msgid "%s is already paused"
+msgstr "%s ya está en pausa"
+
+msgid "enabled %s"
+msgstr "%s activada"
+
+msgid "paused %s"
+msgstr "%s en pausa"
+
+msgid "printers take add, remove, test, option, default, pause, resume or cancel"
+msgstr "impresoras admite add, remove, test, option, default, pause, resume o cancel"
+
+msgid "printers take a printer, a job or an address, then name=, driver=, setting= or value="
+msgstr "impresoras admite una impresora, un trabajo o una dirección, y luego name=, driver=, setting= o value="
+
+msgid "printers take status, find, options NAME, or an action and its target"
+msgstr "impresoras admite status, find, options NOMBRE, o una acción y su destino"
+
+msgid "no printer found"
+msgstr "no se encontró ninguna impresora"
+
+msgid "1 printer found"
+msgstr "1 impresora encontrada"
+
+msgid "%s printers found"
+msgstr "%s impresoras encontradas"
+
+msgid "printers: add takes an address, a name or a URI with no space"
+msgstr "impresoras: add admite una dirección, un nombre o un URI sin espacios"
+
+msgid "printers: add takes an address, then name= or driver="
+msgstr "impresoras: add admite una dirección y luego name= o driver="
+
+msgid "printers: option takes a printer, setting= and value="
+msgstr "impresoras: option admite una impresora, setting= y value="
+
+msgid "no print service answers"
+msgstr "ningún servicio de impresión responde"
+
+msgid "default"
+msgstr "predeterminada"
+
+msgid "printing"
+msgstr "imprimiendo"
+
+msgid "paused"
+msgstr "en pausa"
+
+msgid "ready"
+msgstr "lista"
+
+msgid "cancel job %s on %s"
+msgstr "cancelar el trabajo %s en %s"
+
+msgid "no printers added yet"
+msgstr "aún no hay impresoras añadidas"
+
+msgid "use %s as default"
+msgstr "usar %s como predeterminada"
+
+msgid "print a test page on %s"
+msgstr "imprimir una página de prueba en %s"
+
+msgid "pause %s"
+msgstr "pausar %s"
+
+msgid "resume %s"
+msgstr "reanudar %s"
+
+msgid "remove %s"
+msgstr "quitar %s"
+
+msgid "add %s"
+msgstr "añadir %s"
+
+msgid "no printers"
+msgstr "sin impresoras"
+
+msgid "%s printers"
+msgstr "%s impresoras"
+
+msgid "1 printer"
+msgstr "1 impresora"
+
+msgid "use as default"
+msgstr "usar como predeterminada"
+
+msgid "print a test page"
+msgstr "imprimir una página de prueba"
+
+msgid "pause"
+msgstr "pausar"
+
+msgid "resume"
+msgstr "reanudar"
+
+msgid "add a printer"
+msgstr "añadir una impresora"
+
+msgid "default printer"
+msgstr "impresora predeterminada"
+
+msgid "enabled"
+msgstr "activada"
+
+msgid "preferences"
+msgstr "preferencias"
+
+msgid "remove printer"
+msgstr "quitar la impresora"
+
+msgid "network, driverless"
+msgstr "red, sin controlador"
+
+msgid ", may be %s"
+msgstr ", quizá %s"
+
+msgid "added as %s"
+msgstr "añadida como %s"
+
+msgid "no printer found on the network or USB"
+msgstr "no se encontró ninguna impresora en la red ni por USB"
+
+msgid "add by address"
+msgstr "añadir por dirección"
+
+msgid "look for printers again"
+msgstr "buscar impresoras otra vez"
+
+msgid "location"
+msgstr "ubicación"
+
+msgid "queue"
+msgstr "cola"
+
+msgid "unknown"
+msgstr "desconocido"
+
+msgid "jobs"
+msgstr "trabajos"
+
+msgid "again"
+msgstr "otra vez"

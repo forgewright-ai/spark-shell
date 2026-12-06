@@ -167,3 +167,4 @@ re:^ ?(swaylock|timeout) -- a command line for sway's idle and lock programs
 =lib/%s.py usr/libexec/spark-shell/firewall/%s.py\n -- a list of files to install, read by a program
 = The person reads %s (an ISO 639 code): write every sentence of your answer for them in it. -- a brief for the model, which reads English
 =loop\t%s\tportrait\t%s\n -- a row of the art listing: its kind, a label, an id and a state, read by a program
+=sed -- the name of a program in the software list, a package name
