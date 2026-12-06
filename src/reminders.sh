@@ -295,3 +295,12 @@ rem_due_line() {   # -> "due: WORDS  " for tmux's status line while a reminder i
 # --- printers
 printer_status_now() { python3 "$REPO/lib/printers.py" status; }
 printer_status() { panel_cache printers.status 10 printer_status_now; }   # ten seconds: CUPS is slow to ask, and a step forgets it
+
+# --- scanners
+scanner_status_now() { python3 "$REPO/lib/scanners.py" status; }
+scanner_status() {   # the list kept five minutes: SANE asks every backend in turn, about seven seconds. A failure is said, never kept, never asked twice
+    _sc=$PANEL_CACHE/scanners.status
+    if [ -f "$_sc" ] && [ $(( $(date +%s) - $(sed -n 1p "$_sc") )) -lt 300 ] 2>/dev/null; then sed 1d "$_sc"; return 0; fi
+    panel_dir; _sct=$_sc.$$; case $TMP in */watch) _sct=${_sct}w ;; esac
+    if { date +%s; scanner_status_now; } > "$_sct"; then mv "$_sct" "$_sc" && sed 1d "$_sc"; else rm -f "$_sct"; return 1; fi
+}

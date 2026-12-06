@@ -278,7 +278,7 @@ const WORKSPACE_SAYS: [&str; 13] = [
 ];
 /// Settings: a section each, then Talk and Connections, in this order, under their groups (#137); About is a
 /// row of the system place since v0.153 (a place of the home from v0.114, #136). Appearance first since v0.166.
-pub const SETTINGS: [(&str, &str, &str); 23] = [
+pub const SETTINGS: [(&str, &str, &str); 25] = [
     ("theme", "theme", "palette, wallpaper and text"),
     ("wallpaper", "wallpaper", "the desktop picture"),
     ("display", "display", "screens, brightness, idle and lock"),
@@ -295,6 +295,8 @@ pub const SETTINGS: [(&str, &str, &str); 23] = [
     ("keyboard", "keyboard", "layouts, repeat and compose"),
     ("mouse", "mouse", "speed, scroll and buttons"),
     ("touchpad", "touchpad", "tap, scroll and clicks"),
+    ("printers", "printers", "queues, jobs and the default"),
+    ("scanners", "scanners", "scan a document or a photo"),
     ("notifications", "notifications", "do not disturb, the last few"),
     ("power", "power", "lock, suspend, restart"),
     ("bat", "battery", "charge"),
@@ -313,7 +315,7 @@ pub fn setting_group(label: &str) -> &'static str {
     match label {
         "out" | "mic" | "media" => "sound",
         "wifi" | "bt" | "lan" | "vpn" | "firewall" => "network",
-        "storage" | "keyboard" | "mouse" | "touchpad" => "devices",
+        "storage" | "keyboard" | "mouse" | "touchpad" | "printers" | "scanners" => "devices",
         // appearance, the word people search for (v0.161: look before); notifications is no part of it. The screens
         // are how the desktop looks, so display is there too (v0.167)
         "theme" | "wallpaper" | "display" | "bar" => "appearance",

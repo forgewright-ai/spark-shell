@@ -548,6 +548,12 @@ def spreadsheet():
     return page() + rect(2.4, 8.4, 11.2, 1.1, ink=OFF) + rect(2.4, 11.6, 11.2, 1.1, ink=OFF) + rect(7.45, 5.8, 1.1, 9.4, ink=OFF)
 
 
+def scanner():
+    """A flatbed scanner, its lid open: the body with its slot and light, the lid rising from its back edge."""
+    return (poly("0.8,7.4 13.4,1 14.6,2.8 3.6,7.4") + rect(0.8, 8.6, 14.4, 6.2)
+            + rect(2.6, 11, 6.4, 1.2, ink=OFF) + diamond(12.2, 11.6, 1.4, OFF))
+
+
 def picture():
     return rect(1, 2, 14, 12) + poly("2.6,12.4 6.4,7.4 9,10.4 10.6,8.8 13.4,12.4", OFF) + diamond(11, 5.4, 1.5, OFF)
 
@@ -569,7 +575,7 @@ DIALOG = {
     "restart": restart(), "up": up(), "trash": trash(), "link": link(), "harddisk": harddisk(), "usb": usb(),
     "sdcard": sdcard(), "share": share(), "server": server(), "page": page(), "text": text(), "document": document(),
     "pdf": pdf(), "markdown": markdown(), "code": code(), "json": braces(), "slides": slides(), "spreadsheet": spreadsheet(),
-    "picture": picture(), "video": video(), "music": music(),
+    "picture": picture(), "scanner": scanner(), "video": video(), "music": music(),
 }
 
 

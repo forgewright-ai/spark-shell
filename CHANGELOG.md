@@ -1,5 +1,20 @@
 # Changelog
 
+## v0.188
+
+- Settings has a scanners page: scan a document or a photo on any
+  scanner SANE finds, a network one through sane-airscan. A document is
+  gray at 300 dpi to a PDF in documents/scans, a photo color at 300 dpi
+  to a JPEG in pictures/scans, each named by the time as a screenshot
+  is.
+- A scan cut short leaves no file. A model can ask for a scan, and a
+  person allows each one, since it reads whatever page is on the glass.
+- Settings lists printers too, beside scanners under devices.
+- `spark-shell panel scanners` lists them; `document SCANNER` or `photo
+  SCANNER` after it scans from a terminal.
+- spark-shell on desktop installs SANE's scanimage and sane-airscan;
+  `spark-shell update` on a desktop adds them.
+
 ## v0.187
 
 - The bar's left end is a menu icon, three bars, where spark's sign

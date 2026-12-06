@@ -119,6 +119,12 @@ SMB share or an NFS export, by its address. The password goes to the
 keyring, never to a file. A saved share can connect at each login.
 `spark-shell desktop storage` lists them.
 
+Scanners scans one page through SANE: a document in gray to a PDF in
+documents/scans, a photo in color to a JPEG in pictures/scans. A network
+scanner is found through sane-airscan, as GNOME's Document Scanner does,
+and a person allows each scan a model asks for.
+`spark-shell panel scanners` lists them.
+
 Providers use MCP 2025-06-18 over stdio. Initialize, then send
 `notifications/initialized` before discovery or calls. Subscriptions are
 owned by their URI and released on unsubscribe or disconnect. Calls have
