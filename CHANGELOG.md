@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.188
+
+- Spark-shell speaks Spanish. Settings has a new page, language & region,
+  to choose English, Spanish or the system's. Home's places, the settings
+  list and its groups, every section's title line, the clock's rows, the
+  calendar's names, the notes, power and language rows, and the prompt's
+  hint are in the person's language. The rest is still English, page by
+  page to come.
+- Each language is one gettext file, `lang/es.po`, English the key,
+  read by a small reader of our own in sh, Rust and Python: no gettext
+  and no system locale needed. The sh side builds a case function once
+  into the state folder, so a word costs no process.
+- The language follows `SPARK_LANG`, then `LANG_UI` in the config (auto,
+  en or es), then `LC_ALL`, `LC_MESSAGES`, `LANGUAGE` and `LANG`.
+- Dates follow the language: the clock's line, the calendar's months and
+  weekday heads. The suite pins English; `test/lang_test.py` holds every
+  message, placeholder and plural form of each catalog, in CI's lint job.
+
 ## v0.187
 
 - The bar's left end is a menu icon, three bars, where spark's sign

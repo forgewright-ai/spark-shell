@@ -113,6 +113,8 @@ def check_po(code):
         if "msgid_plural" in text and len(strs) > 1 and len(strs) != nplurals:
             fail("%s: %r has %d forms, the header says %d" % (path, msgid, len(strs), nplurals))
         for s in strs:
+            if msgid[:1].islower() and s[:1].isupper():
+                fail("%s: %r starts in lowercase and its translation does not: %r" % (path, msgid, s))
             if placeholders(s) != placeholders(msgid):
                 fail("%s: %r keeps no placeholders of its message: %r" % (path, msgid, s))
     print("ok    %s: %d messages, %d plural forms, rule %s" % (path, len(forms), nplurals, rule))
@@ -147,7 +149,7 @@ def main():
             script = ". '%s'\n" % out
             for m in probes:
                 quoted = "'" + m.replace("'", "'\\''") + "'"
-                script += "_tr %s || echo MISSING; printf '%%s\\n' \"$_lt\"\n" % quoted
+                script += "_tr %s || echo MISSING; printf '%%s\\n' \"$_lgt\"\n" % quoted
             ran = subprocess.run(["sh", "-c", script], capture_output=True, text=True, check=True).stdout.split("\n")
             for i, m in enumerate(probes):
                 if ran[i] != forms[m][0]:
@@ -155,7 +157,7 @@ def main():
             plural = [m for m in forms if len(forms[m]) > 1]
             for m in plural:
                 quoted = "'" + m.replace("'", "'\\''") + "'"
-                got = subprocess.run(["sh", "-c", ". '%s'; _trn %s && _lplural 1 && echo $_lpi && _lplural 5 && echo $_lpi && echo \"$_lp0|$_lp1\"" % (out, quoted)],
+                got = subprocess.run(["sh", "-c", ". '%s'; _trn %s && _lplural 1 && echo $_lgpi && _lplural 5 && echo $_lgpi && echo \"$_lgp0|$_lgp1\"" % (out, quoted)],
                                      capture_output=True, text=True, check=True).stdout.split()
                 if got[:2] != ["0", "1"] or got[2] != "%s|%s" % (forms[m][0], forms[m][1]) and "|".join(forms[m][:2]) not in " ".join(got[2:]):
                     fail("lang/%s.po: the shell catalog's plural of %r is %r" % (code, m, got))

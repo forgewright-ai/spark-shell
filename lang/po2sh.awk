@@ -1,4 +1,4 @@
-# po2sh.awk -- a gettext .po file as shell: _tr (message -> _lt), _trn (message -> _lp0, _lp1, ...) and _lplural (N -> _lpi)
+# po2sh.awk -- a gettext .po file as shell: _tr (message -> _lgt), _trn (message -> _lgp0, _lgp1, ...) and _lplural (N -> _lgpi)
 # Reads the .po subset spark-shell writes: msgid, msgid_plural, msgstr, msgstr[N], quoted lines that continue, and the
 # escapes \\ \" \n \t. A comment line (#) is skipped; a blank line ends an entry. No gettext tool is needed.
 function unq(s,   o, i, c, d) {
@@ -17,8 +17,8 @@ function flush(   n, i, k, ok, hl, line) {
             for (i = 1; i <= n; i++) if (hl[i] ~ /^Plural-Forms:/) { rule = hl[i]; sub(/.*plural=/, "", rule); sub(/;.*/, "", rule) }
         } else if (hasplural) {
             ok = 1; for (k = 0; k <= maxn; k++) if (str[k] == "") ok = 0
-            if (ok) { line = "        " sq(id) ") "; for (k = 0; k <= maxn; k++) line = line "_lp" k "=" sq(str[k]) "; "; pbuf = pbuf line ";;\n" }
-        } else if (str[0] != "") sbuf = sbuf "        " sq(id) ") _lt=" sq(str[0]) " ;;\n"
+            if (ok) { line = "        " sq(id) ") "; for (k = 0; k <= maxn; k++) line = line "_lgp" k "=" sq(str[k]) "; "; pbuf = pbuf line ";;\n" }
+        } else if (str[0] != "") sbuf = sbuf "        " sq(id) ") _lgt=" sq(str[0]) " ;;\n"
     }
     id = ""; hasplural = 0; started = 0; maxn = 0
     for (k in str) delete str[k]
@@ -40,5 +40,5 @@ END {
     print "_trn() {\n    case $1 in"
     printf "%s", pbuf
     print "        *) return 1 ;;\n    esac\n}"
-    print "_lplural() { _lpi=$(( " rule " )); }"
+    print "_lplural() { _lgpi=$(( " rule " )); }"
 }

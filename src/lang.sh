@@ -10,74 +10,74 @@ LANG_FN=''    # the generated catalog file; empty in English
 LANG_NOW=en
 lang_have() { [ -f "$LANG_DIR/$1.po" ]; }   # lang_have CODE -- a catalog for CODE is shipped
 lang_codes() {   # -> the codes with a catalog, one a line
-    for _lc in "$LANG_DIR"/*.po; do [ -f "$_lc" ] || continue; _lc=${_lc##*/}; printf '%s\n' "${_lc%.po}"; done
+    for _lgc in "$LANG_DIR"/*.po; do [ -f "$_lgc" ] || continue; _lgc=${_lgc##*/}; printf '%s\n' "${_lgc%.po}"; done
 }
 lang_from() {   # lang_from LOCALE -> the code of the catalog a locale names (es_MX.UTF-8, es, es:en), else en
-    for _lw in $(printf '%s' "$1" | tr ':' ' '); do
-        _lw=${_lw%%.*}; _lw=${_lw%%@*}; _lw=${_lw%%_*}
-        case $_lw in C|POSIX|'') continue ;; esac
-        if lang_have "$_lw"; then printf '%s\n' "$_lw"; return 0; fi
-        case $_lw in en) printf 'en\n'; return 0 ;; esac
+    for _lgw in $(printf '%s' "$1" | tr ':' ' '); do
+        _lgw=${_lgw%%.*}; _lgw=${_lgw%%@*}; _lgw=${_lgw%%_*}
+        case $_lgw in C|POSIX|'') continue ;; esac
+        if lang_have "$_lgw"; then printf '%s\n' "$_lgw"; return 0; fi
+        case $_lgw in en) printf 'en\n'; return 0 ;; esac
     done
     printf 'en\n'
 }
 lang_resolve() {   # lang_resolve -> the code in use now
-    _lr=${SPARK_LANG:-}
-    if [ -z "$_lr" ]; then   # the config's word, read as text: this runs before the config is loaded
-        _lr=$(awk -F= '$1 == "LANG_UI" { v = substr($0, index($0, "=") + 1) } END { print v }' "$CONFIG" 2>/dev/null) || _lr=''
-        case $_lr in [a-z][a-z]) ;; *) _lr='' ;; esac
+    _lgr=${SPARK_LANG:-}
+    if [ -z "$_lgr" ]; then   # the config's word, read as text: this runs before the config is loaded
+        _lgr=$(awk -F= '$1 == "LANG_UI" { v = substr($0, index($0, "=") + 1) } END { print v }' "$CONFIG" 2>/dev/null) || _lgr=''
+        case $_lgr in [a-z][a-z]) ;; *) _lgr='' ;; esac
     fi
-    if [ -n "$_lr" ]; then if lang_have "$_lr"; then printf '%s\n' "$_lr"; else printf 'en\n'; fi; return 0; fi
+    if [ -n "$_lgr" ]; then if lang_have "$_lgr"; then printf '%s\n' "$_lgr"; else printf 'en\n'; fi; return 0; fi
     lang_from "${LC_ALL:-${LC_MESSAGES:-${LANGUAGE:-${LANG:-}}}}"
 }
 lang_build() {   # lang_build CODE -> the generated catalog of CODE.po, in the state folder (made again when the .po is newer)
-    _lb=$STATE_DIR/lang/$1.sh
-    if [ ! -f "$_lb" ] || [ "$LANG_DIR/$1.po" -nt "$_lb" ]; then
+    _lgb=$STATE_DIR/lang/$1.sh
+    if [ ! -f "$_lgb" ] || [ "$LANG_DIR/$1.po" -nt "$_lgb" ]; then
         mkdir_private "$STATE_DIR/lang"
-        if awk -f "$LANG_DIR/po2sh.awk" "$LANG_DIR/$1.po" > "$_lb.$$"; then mv "$_lb.$$" "$_lb"; else rm -f "$_lb.$$"; return 1; fi
+        if awk -f "$LANG_DIR/po2sh.awk" "$LANG_DIR/$1.po" > "$_lgb.$$"; then mv "$_lgb.$$" "$_lgb"; else rm -f "$_lgb.$$"; return 1; fi
     fi
-    printf '%s\n' "$_lb"
+    printf '%s\n' "$_lgb"
 }
 lang_init() {   # lang_init -- pick the language and load its words; SPARK_UI_LANG and SPARK_LANG_DIR tell the programs it starts
     LANG_NOW=$(lang_resolve); LANG_FN=''
-    if [ "$LANG_NOW" != en ] && _lf=$(lang_build "$LANG_NOW"); then
+    if [ "$LANG_NOW" != en ] && _lgf=$(lang_build "$LANG_NOW"); then
         # shellcheck source=/dev/null   # generated from lang/CODE.po
-        . "$_lf"; LANG_FN=$_lf
+        . "$_lgf"; LANG_FN=$_lgf
     else LANG_NOW=en; fi
     SPARK_UI_LANG=$LANG_NOW; SPARK_LANG_DIR=$LANG_DIR
     export SPARK_UI_LANG SPARK_LANG_DIR
 }
 # shellcheck disable=SC2059   # the message is the format: the catalog check holds its placeholders
 t() {   # t MESSAGE [ARGS] -> the message in the person's language; with ARGS, MESSAGE is a printf format
-    _lt=$1; shift
-    if [ -n "$LANG_FN" ]; then _tr "$_lt" || :; fi
-    if [ $# -eq 0 ]; then printf '%s' "$_lt"; else printf "$_lt" "$@"; fi
+    _lgt=$1; shift
+    if [ -n "$LANG_FN" ]; then _tr "$_lgt" || :; fi
+    if [ $# -eq 0 ]; then printf '%s' "$_lgt"; else printf "$_lgt" "$@"; fi
 }
 # shellcheck disable=SC2059
 tn() {   # tn N ONE MANY [ARGS] -> ONE or MANY as the language counts N, N its first %s, then ARGS
-    _ln=$1; _lo=$2; _lm=$3; shift 3
-    if [ -n "$LANG_FN" ] && _trn "$_lo"; then _lplural "$_ln"; eval "_lt=\$_lp$_lpi"
-    elif [ "$_ln" = 1 ]; then _lt=$_lo; else _lt=$_lm; fi
-    printf "$_lt" "$_ln" "$@"
+    _lgn=$1; _lgo=$2; _lgm=$3; shift 3
+    if [ -n "$LANG_FN" ] && _trn "$_lgo"; then _lplural "$_lgn"; eval "_lgt=\$_lgp$_lgpi"
+    elif [ "$_lgn" = 1 ]; then _lgt=$_lgo; else _lgt=$_lgm; fi
+    printf "$_lgt" "$_lgn" "$@"
 }
 lang_date() {   # lang_date FORMAT [DATE ARGS] -> date's words in the language: FORMAT is itself a message, its day and month names too
-    _ldf=$(t "$1"); shift
-    _ldo=$(LC_ALL=C date "$@" "+$_ldf") || return 1
-    [ -n "$LANG_FN" ] || { printf '%s\n' "$_ldo"; return 0; }
-    _ldr=''
-    for _ldw in $_ldo; do _lt=$_ldw; _tr "$_ldw" || :; _ldr="${_ldr:+$_ldr }$_lt"; done
-    printf '%s\n' "$_ldr"
+    _lgdf=$(t "$1"); shift
+    _lgdo=$(LC_ALL=C date "$@" "+$_lgdf") || return 1
+    [ -n "$LANG_FN" ] || { printf '%s\n' "$_lgdo"; return 0; }
+    _lgdr=''
+    for _lgdw in $_lgdo; do _lgt=$_lgdw; _tr "$_lgdw" || :; _lgdr="${_lgdr:+$_lgdr }$_lgt"; done
+    printf '%s\n' "$_lgdr"
 }
 lang_name() {   # lang_name CODE -> the language's own name, lowercase (the bytes of n with a tilde, kept out of the source)
     case $1 in en) echo english ;; es) printf 'espa\303\261ol\n' ;; *) echo "$1" ;; esac
 }
 lang_rows() {   # the language page: one row a language, the one in use marked, then follow the system
-    for _lc in en $(lang_codes | grep -vx en); do
-        if [ "$_lc" = "$LANG_NOW" ] && [ "${LANG_UI:-auto}" != auto ]; then _lm=$PANEL_DOT; else _lm=-; fi
-        printf '%s\t%s\tuse %s\n' "$_lm" "$(lang_name "$_lc")" "$_lc"
+    for _lgc in en $(lang_codes | grep -vx en); do
+        if [ "$_lgc" = "$LANG_NOW" ] && [ "${LANG_UI:-auto}" != auto ]; then _lgm=$PANEL_DOT; else _lgm=-; fi
+        printf '%s\t%s\tuse %s\n' "$_lgm" "$(lang_name "$_lgc")" "$_lgc"
     done
-    if [ "${LANG_UI:-auto}" = auto ]; then _lm=$PANEL_DOT; else _lm=-; fi
-    printf '%s\t%s\tuse auto\n' "$_lm" "$(t 'follow the system')"
+    if [ "${LANG_UI:-auto}" = auto ]; then _lgm=$PANEL_DOT; else _lgm=-; fi
+    printf '%s\t%s\tuse auto\n' "$_lgm" "$(t 'follow the system')"
     printf -- '-\t%s\tshow\n' "$(t 'dates, numbers and sizes follow the language')"
 }
 lang_setting() {   # lang_setting use CODE -- keep the language in the config; windows opened after it speak it
@@ -87,4 +87,11 @@ lang_setting() {   # lang_setting use CODE -- keep the language in the config; w
     config_set LANG_UI "$2" >/dev/null || return 1
     LANG_UI=$2; export LANG_UI; lang_init
     echo "language $2"
+}
+lang_ask() {   # -> a sentence for a model's brief when the person reads another language, nothing in English
+    case $LANG_NOW in
+        en) ;;
+        es) printf ' The person reads Spanish: write every sentence of your answer for them in Spanish.' ;;
+        *) printf ' The person reads %s (an ISO 639 code): write every sentence of your answer for them in it.' "$LANG_NOW" ;;
+    esac
 }

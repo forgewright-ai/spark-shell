@@ -593,6 +593,7 @@ layout_brief() {
             rule="$rule A window is on one screen; screen is $(cut -d' ' -f3 "$TMP/screens" | layout_said or); one screen unless the need names two or the work needs two."
         fi
     fi
+    opening="$opening$(lang_ask)"   # in another language, one more line: answer the person in it
     echo "$opening Apps on this machine (name: what it does): $(printf '%s\n' "$apps" | sed 's/, terminal$//' | paste -sd ';' - | sed 's/;/; /g'). Rules: an app the need names by name is in the layout; otherwise only the apps the work itself needs, as few windows as that takes (one to four), never an app the need does not call for (no helper, no shell, no monitor the need did not ask for); an app may appear twice with different args (a browser on two pages: one window per page, args is that page's URL).$rule Answer with one JSON object and nothing else: $ex -- main is the big window at the left, width its percent of the screen; side is the windows stacked at the right, top to bottom."
 }
 
