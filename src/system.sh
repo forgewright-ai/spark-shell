@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the system provider: the machine as the system place shows it (named tools through v0.152)
 # sets: SYSTEM_CHECK SYSTEM_CHECK_FRESH SYSTEM_KEEP SYSTEM_SBOM SYSTEM_SPACE SYSTEM_SPACE_FRESH SYSTEM_SPACE_SHOWN SYSTEM_SPACE_WAIT
-# reads: BAR_PROC BAR_SYS PANEL_SEP PM REPO SBOM_JSON STATE_DIR TAB TMP WM_OWN
+# reads: BAR_PROC BAR_SYS LANG_POINT PANEL_SEP PM REPO SBOM_JSON STATE_DIR TAB TMP WM_OWN
 system_state_names() {   # the section opens (provide, panel): what it kept under tools, its name through v0.152, moves to its name, once; its kept package count goes, a new one is read
     [ ! -d "$STATE_DIR/tools" ] || [ -e "$STATE_DIR/system" ] || mv "$STATE_DIR/tools" "$STATE_DIR/system" 2>/dev/null || :
     [ ! -e "$STATE_DIR/panel/tools.packages" ] || rm -f "$STATE_DIR/panel/tools.packages" 2>/dev/null || :
