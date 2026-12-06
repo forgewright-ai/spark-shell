@@ -1511,7 +1511,7 @@ impl App {
 
     /// Whether each tick draws a frame: while the progress indicator stands, so it comes the moment a wait is felt
     /// and its bar moves (nothing else wakes the dialog then: a slow folder, a place's rows or a step showed no
-    /// indicator, v0.187.2), while spark works or the home's first rows come, and while a page beside a list is on its way.
+    /// indicator, v0.188.1), while spark works or the home's first rows come, and while a page beside a list is on its way.
     pub fn redraws(&self) -> bool {
         let shown = self.cfg.progress
             && (self.thinking() || self.view == View::Apps && self.apps.pending.is_some() || self.files.batch.is_some() || self.progress().is_some());

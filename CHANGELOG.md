@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.187.2
+## v0.188.1
 
 - The progress indicator shows for every slow wait. System > space stood
   blank with none, and System > software showed it late: the dialog drew
