@@ -7,8 +7,7 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
     case $1 in
         vpn) echo "$(panel_col vpn)$(tl 'WireGuard and OpenVPN profiles')" ;;
         firewall) echo "$(panel_col firewall)$(tl 'traffic rules and guarded recovery')" ;;
-        printers) if _ps=$(printer_status); then echo "$(panel_col printers)$(tln "$(printf '%s' "$_ps" | jq '.queues | length')" '%s native print queue' '%s native print queues')"
-            else echo "$(panel_col printers)$(tl 'native print service unavailable')"; fi ;;
+        printers) echo "$(panel_col printers)$(printer_summary)" ;;
         scanners) if _ss=$(scanner_status 2>/dev/null); then
                 _n=$(printf '%s' "$_ss" | jq '.scanners | length')
                 case $_n in 0) echo "$(panel_col scanners)$(tl 'no scanner found')" ;; *) echo "$(panel_col scanners)$(tln "$_n" '%s scanner' '%s scanners')" ;; esac
@@ -142,16 +141,6 @@ panel_rows() {   # panel_rows SECTION [full] -> the rows; without `full` a long 
         undo) [ -s "$PANEL_CACHE/undo" ] || return 0
             printf -- '-\t%s\tall\n' "$(cut -f3 "$PANEL_CACHE/undo" | paste -sd '|' - | sed "s/|/ $PANEL_SEP /g")" ;;
     esac
-}
-panel_rows_printers() {   # the queues, each with its default, pause and resume rows, then the jobs
-    if printer_status > "$TMP/printers.json" 2> "$TMP/printers.error"; then
-        jq -r 'if (.queues | length) == 0 then ["-", "no printers configured in CUPS", "show"] | @tsv else
-            .default as $default | (.queues[] | . as $q |
-                (["-", ($q.name + ": " + $q.state), "show"] | @tsv),
-                (["-", (if $q.name == $default then "default printer " else "use as default " end) + $q.name, (if $q.name == $default then "show" else "default " + $q.name end)] | @tsv),
-                (["-", (if $q.enabled then "pause " else "resume " end) + $q.name, (if $q.enabled then "pause " else "resume " end) + $q.name] | @tsv)),
-            (.jobs[] | ["-", ("cancel job " + .id), ("cancel " + .id)] | @tsv) end' "$TMP/printers.json"
-    else printf -- '-\t%s\tshow\n' "$(cat "$TMP/printers.error" | scrub_text)"; fi
 }
 panel_rows_scanners() {   # each scanner's two scans, a document and a photo, then the row that looks for them again
     if scanner_status > "$TMP/scanners.json" 2> "$TMP/scanners.error"; then

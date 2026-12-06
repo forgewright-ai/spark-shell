@@ -225,9 +225,7 @@ panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not do
     case $_p in
         wifi) panel_act_wifi ;;
         bt) bt_act "$_a" "$_arg" ;;
-        printers) panel_forget printers.status
-            if python3 "$REPO/lib/printers.py" "$_a" "$_arg" > "$TMP/printers.result" 2> "$TMP/printers.error"; then jq -r .receipt "$TMP/printers.result"
-            else cat "$TMP/printers.error"; return 1; fi ;;
+        printers) printer_act ;;
         scanners) case $_a in
             find) panel_forget scanners.status
                 scanner_status > "$TMP/scanners.json" 2> "$TMP/scanners.error" || { scrub_text < "$TMP/scanners.error"; return 1; }
