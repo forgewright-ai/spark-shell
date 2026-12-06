@@ -255,6 +255,7 @@ else: Path(next(x.split("=", 1)[1] for x in a if x.startswith("--output-file="))
             self.assertLess(took, wait, "initialize waited for the list")
             self.assertEqual(first["serverInfo"]["title"], "", "the title comes with the rows")
             self.assertFalse(log.exists(), "initialize asked SANE for the list")
+            print("scanners answered initialize in %.2f s, the list %d s away, T_INIT %d s" % (took, wait + 3, wait), file=sys.stderr)
             del env["SCAN_TEST_SLEEP"]
             rows = json.loads(self.rpc(env, "resources/read", {"uri": "spark-shell://scanners/rows"})["result"]["contents"][0]["text"])
             self.assertEqual(rows["state"], "1 scanner")
