@@ -444,6 +444,15 @@ def sh_dq(text):
     return None
 
 
+def pieces_covered(s):
+    """A provider row or a tab-separated receipt: every piece between \\t and \\n is a catalog message, a protocol word or has no English
+    (the dialog's hook says the catalog's pieces; the row's kind and a command column are not words)."""
+    pieces = [p for p in re.split(r"\\t|\\n", s) if p.strip()]
+    if len(pieces) < 2:
+        return False
+    return all(allowed(p) or not has_english(p) for p in pieces)
+
+
 def sh_leaks(path):
     out = []
     for n, raw in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
@@ -464,7 +473,7 @@ def sh_leaks(path):
                 continue
             t = re.sub(r"\$\{[^}]*\}|\$\([^)]*\)|\$[A-Za-z_0-9]+|\\[nt]|%[sd]", " @ ", s)
             t = " ".join(t.split())
-            if prose_like(t, PROSE_SH) and not allowed(s) and not allowed(t):
+            if prose_like(t, PROSE_SH) and not allowed(s) and not allowed(t) and not pieces_covered(s):
                 out.append((n, s))
     return out
 

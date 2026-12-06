@@ -10,9 +10,9 @@ SYSTEM_CHECK=$STATE_DIR/check.last   # the epoch, then spark-shell check's own l
 SYSTEM_CHECK_FRESH=10                # a check younger than this many seconds is read, not run again
 system_label() {   # system_label NAME -> the plain name of a check row
     case $1 in
-        rc) echo "$(tl 'shell startup')" ;; tools) echo programs ;; terminfo) echo terminal ;; look) echo 'config files' ;;
-        font) echo "$(tl 'console font')" ;; quiet) echo 'boot messages' ;; saver) echo 'screensaver' ;; mcp) echo 'spark tools' ;;
-        login) echo "$(tl 'login screen')" ;; bar) echo 'status line' ;; top) echo bar ;; storage) echo drives ;; notify) echo notifications ;;
+        rc) echo "$(tl 'shell startup')" ;; tools) echo "$(tl 'programs')" ;; terminfo) echo "$(tl 'terminal')" ;; look) echo "$(tl 'config files')" ;;
+        font) echo "$(tl 'console font')" ;; quiet) echo "$(tl 'boot messages')" ;; saver) echo "$(tl 'screensaver')" ;; mcp) echo "$(tl 'spark tools')" ;;
+        login) echo "$(tl 'login screen')" ;; bar) echo "$(tl 'status line')" ;; top) echo "$(tl 'bar')" ;; storage) echo "$(tl 'drives')" ;; notify) echo "$(tl 'notifications')" ;;
         semantic) echo "$(tl 'semantic search')" ;;
         *) printf '%s\n' "$1" ;;
     esac
@@ -97,31 +97,31 @@ system_glance() {   # system_glance check|updates|space|running|software|about -
     esac
 }
 system_glance_check() {   # -> the last check's blocks: when, its problems each with what it says, its fix, what passed
-    [ -s "$SYSTEM_CHECK" ] || { printf 'text\tEnter runs every test of the setup: the shell, the config files, the desktop, the login, and says what to fix.\n'; return 0; }
+    [ -s "$SYSTEM_CHECK" ] || { printf 'text\t%s\n' "$(tl 'Enter runs every test of the setup: the shell, the config files, the desktop, the login, and says what to fix.')"; return 0; }
     system_check_rows > "$TMP/glance.check"
     _tga=$(sed -n 1p "$SYSTEM_CHECK"); _tgw=''
     case $_tga in ''|*[!0-9]*) ;; *) _tgw=$(date -d "@$_tga" '+%H:%M' 2>/dev/null || date -r "$_tga" '+%H:%M' 2>/dev/null || :) ;; esac
-    printf 'fact\tchecked\t%s\n' "$_tgw"
+    printf 'fact\t%s\t%s\n' "$(tl 'checked')" "$_tgw"
     printf 'fact\tproblems\t%s\n' "$(grep -cv '^ok	' "$TMP/glance.check" || :)"
-    printf 'fact\tpassed\t%s\n' "$(awk -F '\t' '$1 == "ok" && $4 !~ /^na( |$)/' "$TMP/glance.check" | grep -c . || :)"
+    printf 'fact\t%s\t%s\n' "$(tl 'passed')" "$(awk -F '\t' '$1 == "ok" && $4 !~ /^na( |$)/' "$TMP/glance.check" | grep -c . || :)"
     if grep -qv '^ok	' "$TMP/glance.check"; then
         printf 'head\tproblems\n'
         awk -F '\t' '$1 != "ok" { printf "pair\t%s\t%s\n", $3, $4 }' "$TMP/glance.check"
         _tgf=$(awk -F '\t' '$1 != "ok" && $5 != "" { print $5 }' "$TMP/glance.check" | while IFS= read -r _x; do system_fix_command "$_x" || :; done | sort -u | paste -sd, - | sed 's/,/, /g')
-        [ -z "$_tgf" ] || printf 'gap\ntext\tthe fix: %s\n' "$_tgf"
+        [ -z "$_tgf" ] || printf 'gap\ntext\t%s\n' "$(tl 'the fix: %s' "$_tgf")"
     fi
-    printf 'head\tpassed\n'
+    printf 'head\t%s\n' "$(tl 'passed')"
     awk -F '\t' '$1 == "ok" && $4 !~ /^na( |$)/ { printf "pair\t%s\t%s\n", $3, $4 }' "$TMP/glance.check" | head -n 12
 }
 system_glance_updates() {   # -> the releases in use, then what the one in use brought, as its CHANGELOG entry says it
     _tgv=$(panel_version)
     printf 'fact\tspark-shell\tv%s\n' "$_tgv"
-    printf 'fact\tdialog\t%s\n' "$(system_dialog_version)"
+    printf 'fact\t%s\t%s\n' "$(tl 'dialog')" "$(system_dialog_version)"
     printf 'fact\tsystem\t%s\n' "$(system_os PRETTY_NAME | scrub_text)"
     [ -n "$_tgv" ] || return 0
     awk -v v="## v$_tgv" '$0 == v { on = 1; next } on && /^## / { exit } on { print }' "$REPO/CHANGELOG.md" 2>/dev/null         | awk 'BEGIN { p = "" } /^- / { if (p != "") print p; p = substr($0, 3); next } /^  / { sub(/^ +/, ""); p = p " " $0; next } END { if (p != "") print p }'         | head -n 6 > "$TMP/glance.notes"
     [ -s "$TMP/glance.notes" ] || return 0
-    printf 'head\twhat v%s brought\n' "$_tgv"
+    printf 'head\t%s\n' "$(tl 'what v%s brought' "$_tgv")"
     _tgn=0
     while IFS= read -r _l; do
         [ "$_tgn" = 0 ] || printf 'gap\n'
@@ -131,10 +131,10 @@ system_glance_updates() {   # -> the releases in use, then what the one in use b
 }
 system_glance_space() {   # -> the disk, and the last measure of home's folders and what can be cleaned; never a measure made here
     printf 'fact\tsystem disk\t%s\n' "$(storage_here | sed 's/,.*//')"
-    printf 'fact\tfree\t%s\n' "$(system_space_state | sed 's/ free$//')"
-    if [ ! -s "$SYSTEM_SPACE/at" ]; then printf 'text\tnot measured yet: Enter measures what uses the disk, your home folder by folder, and what can be cleaned.\n'; return 0; fi
-    printf 'fact\tmeasured\t%s\n' "$(_t=$(cut -d' ' -f1 "$SYSTEM_SPACE/at"); date -d "@$_t" +%H:%M 2>/dev/null || date -r "$_t" +%H:%M 2>/dev/null || :)"
-    printf 'head\tyour home\n'
+    printf 'fact\t%s\t%s\n' "$(tl 'free')" "$(system_space_state | sed 's/ free$//')"
+    if [ ! -s "$SYSTEM_SPACE/at" ]; then printf 'text\t%s\n' "$(tl 'not measured yet: Enter measures what uses the disk, your home folder by folder, and what can be cleaned.')"; return 0; fi
+    printf 'fact\t%s\t%s\n' "$(tl 'measured')" "$(_t=$(cut -d' ' -f1 "$SYSTEM_SPACE/at"); date -d "@$_t" +%H:%M 2>/dev/null || date -r "$_t" +%H:%M 2>/dev/null || :)"
+    printf 'head\t%s\n' "$(tl 'your home')"
     system_space_folders | head -n 8 | while IFS="$TAB" read -r _k _n _p; do printf 'pair\t%s\t%s\n' "$_n" "$(files_size $((_k * 1024)))"; done
     printf 'head\tcleanup\n'
     _k=$(cat "$SYSTEM_SPACE/trash" 2>/dev/null); printf 'pair\ttrash\t%s\n' "$([ -z "$_k" ] || files_size $((_k * 1024)))"
@@ -143,20 +143,20 @@ system_glance_space() {   # -> the disk, and the last measure of home's folders 
 system_glance_running() {   # -> the memory in use, then the programs that hold the most of it
     system_running_read
     _trt=$(system_mem_kb MemTotal); _tra=$(system_mem_kb MemAvailable)
-    [ -z "$_trt" ] || [ -z "$_tra" ] || printf 'fact\tin use\t%s\nfact\tof\t%s\n' "$(storage_kb $((_trt - _tra)))" "$(storage_kb "$_trt")"
-    printf 'fact\tprograms\t%s\n' "$(grep -c . "$TMP/running.tsv" || :)"
-    printf 'head\tby memory\n'
-    sort -t "$TAB" -k3,3nr "$TMP/running.tsv" | head -n 12 | while IFS="$TAB" read -r _n _c _p _; do printf 'pair\t%s\t%s, %s%% cpu\n' "$_n" "$(files_size "$_p")" "$_c"; done
+    [ -z "$_trt" ] || [ -z "$_tra" ] || printf 'fact\tin use\t%s\nfact\t%s\t%s\n' "$(storage_kb $((_trt - _tra)))" "$(tl 'of')" "$(storage_kb "$_trt")"
+    printf 'fact\t%s\t%s\n' "$(tl 'programs')" "$(grep -c . "$TMP/running.tsv" || :)"
+    printf 'head\t%s\n' "$(tl 'by memory')"
+    sort -t "$TAB" -k3,3nr "$TMP/running.tsv" | head -n 12 | while IFS="$TAB" read -r _n _c _p _; do printf 'pair\t%s\t%s\n' "$_n" "$(tl '%s, %s%% cpu' "$(files_size "$_p")" "$_c")"; done
 }
 system_glance_software() {   # -> the packages' count and manager; the apps, tools and parts where the list is kept fresh, else what Enter reads
     printf 'fact\tpackages\t%s\n' "$(system_software_state | sed 's/ packages$//')"
-    printf 'fact\tmanager\t%s\n' "${PM:-none}"
+    printf 'fact\t%s\t%s\n' "$(tl 'manager')" "${PM:-none}"
     if system_sbom_fresh; then
         for _k in app tool part; do printf 'fact\t%ss\t%s\n' "$_k" "$(grep -c "^$_k	" "$SYSTEM_SBOM" || :)"; done
         printf 'head\tapps\n'
         awk -F '\t' '$1 == "app" { printf "pair\t%s\t%s\n", $2, $3 }' "$SYSTEM_SBOM" | head -n 12
     else
-        printf 'text\tEnter reads every package and its license: apps, tools and parts, each a list, and an export as CycloneDX.\n'
+        printf 'text\t%s\n' "$(tl 'Enter reads every package and its license: apps, tools and parts, each a list, and an export as CycloneDX.')"
     fi
 }
 provide_system_page() {   # provide_system_page PATH -> a row's page, a rows resource: check, check/passed
@@ -240,8 +240,7 @@ system_details_facts() {   # -> GROUP<tab>LABEL<tab>VALUE: the machine, the oper
         _tso=$(wm_outputs | jq -r '[.[] | select(.active) | .name + " " + (.current_mode.width | tostring) + "x" + (.current_mode.height | tostring)] | join(", ")')
     fi
     _tsk=$(spark_bin); _tskv=''; [ -z "$_tsk" ] || _tskv=$("$_tsk" --version 2>/dev/null | sed -n 's/.*spark \([0-9][0-9.]*\).*/\1/p' | head -1)
-    printf 'desktop\tsway\t%s\ndesktop\tscreens\t%s\ndesktop\tspark-shell\t%s\ndesktop\tspark-dialog\t%s\ndesktop\tspark\t%s\n' \
-        "$_tss" "$_tso" "$(_tsv=$(panel_version); echo "${_tsv:+v$_tsv}${_tsv:-no release named}")" "$(system_dialog_version)" "$_tskv"
+    printf 'desktop\t%s\t%s\ndesktop\tscreens\t%s\ndesktop\tspark-shell\t%s\ndesktop\tspark-dialog\t%s\ndesktop\tspark\t%s\n' "$(tl 'sway')" "$_tss" "$_tso" "$(_tsv=$(panel_version); echo "${_tsv:+v$_tsv}${_tsv:-no release named}")" "$(system_dialog_version)" "$_tskv"
 }
 system_dialog_version() { _tdv=$(sed -n 's/^version = "\(.*\)"$/v\1/p' "$REPO/component/dialog/Cargo.toml" 2>/dev/null | head -1); printf '%s\n' "$_tdv"; }   # -> the dialog's version as Cargo.toml pins it
 system_details_page() {   # -> the details' page: the machine's facts in three groups, then copy details
@@ -315,8 +314,7 @@ system_package_page() {   # system_package_page KIND:NAME -> a package's page
     [ -s "$TMP/package.one" ] || return 1
     IFS="$TAB" read -r _ _ _tpv _tpl _ _tpd _tpc _ < "$TMP/package.one"
     case $_tpk in app) _tpt=app ;; tool) _tpt=tool ;; *) _tpt=part ;; esac
-    printf 'description\t%s\nversion\t%s\nlicense\t%s\ncommands\t%s\ntype\t%s\nsource\t%s\n' "$_tpd" "$_tpv" "$(printf '%s' "$_tpl" | sed 's/^?$//')" "$(printf '%s' "$_tpc" | tr ' ' '\n' | sed 's|.*/||' | paste -sd' ' -)" "$_tpt" "$PM" \
-        | page_of "$_tpn" ''
+    printf '%s\t%s\n%s\t%s\nlicense\t%s\n%s\t%s\n%s\t%s\n%s\t%s\n' "$(tl 'description')" "$_tpd" "$(tl 'version')" "$_tpv" "$(printf '%s' "$_tpl" | sed 's/^?$//')" "$(tl 'commands')" "$(printf '%s' "$_tpc" | tr ' ' '\n' | sed 's|.*/||' | paste -sd' ' -)" "$(tl 'type')" "$_tpt" "$(tl 'source')" "$PM" | page_of "$_tpn" ''
 }
 SYSTEM_SPACE=$STATE_DIR/system/space   # the last measure: at (the epoch, then done or part), home, cache (du's KB<tab>PATH lines), trash, packages (KB)
 SYSTEM_SPACE_FRESH=60                 # a measure younger than this many seconds is read, not made again
@@ -459,8 +457,7 @@ system_program_page() {   # system_program_page NAME -> a program's page
     _tpd=$(printf '%s' "$_tpi" | awk '{ s = ""; for (i = 1; i <= NF && i <= 4; i++) s = s (i > 1 ? ", " : "") $i; if (NF > 4) s = s " and " (NF - 4) " more"; print s }')
     _tpt=$(date -d "@$_tps" '+%H:%M' 2>/dev/null || date -r "$_tps" '+%H:%M' 2>/dev/null || :)
     [ "$(date -d "@$_tps" +%F 2>/dev/null)" = "$(date +%F)" ] || _tpt=$(date -d "@$_tps" '+%e %b %H:%M' 2>/dev/null | sed 's/^ *//' || :)
-    printf 'processes\t%s\nids\t%s\nuser\t%s\nstarted\t%s\ncpu\t%s%%\nmemory\t%s private, %s resident\ncommand\t%s\n' \
-        "$_tpk" "$_tpd" "$_tpw" "$_tpt" "$_tpc" "$(files_size "$_tpp")" "$(files_size "$_tpr")" "$_tpm" | page_of "$_tpn" ''
+    printf '%s\t%s\n%s\t%s\n%s\t%s\n%s\t%s\ncpu\t%s%%\nmemory\t%s\n%s\t%s\n' "$(tl 'processes')" "$_tpk" "$(tl 'ids')" "$_tpd" "$(tl 'user')" "$_tpw" "$(tl 'started')" "$_tpt" "$_tpc" "$(tl '%s private, %s resident' "$(files_size "$_tpp")" "$(files_size "$_tpr")")" "$(tl 'command')" "$_tpm" | page_of "$_tpn" ''
 }
 system_dialog_tree() {   # -> the pids never ended from here: this provider's ancestors, and everything under the dialog
     _tdp=$$; _tdd=''
@@ -476,20 +473,20 @@ system_gate() {   # system_gate ACTION [ARG] -> ARG as the step takes it (exit 0
         check|copy-details|update|export|measure) echo ''; return 0 ;;
         clean-packages) [ -n "$(pkg_clean_said)" ] || { echo "$(tl 'no supported package manager here')"; return 1; }; echo ''; return 0 ;;
         update-system) [ -n "$(pkg_upgrade_said)" ] || { echo "$(tl 'no supported package manager here')"; return 1; }; echo ''; return 0 ;;
-        front) _tgl=$(system_program "$2"); [ -n "$_tgl" ] || { echo "$2 is not running"; return 1; }
-            [ -n "$(printf '%s' "$_tgl" | cut -f10)" ] || { echo "$2 has no window"; return 1; }
+        front) _tgl=$(system_program "$2"); [ -n "$_tgl" ] || { echo "$(tl '%s is not running' "$2")"; return 1; }
+            [ -n "$(printf '%s' "$_tgl" | cut -f10)" ] || { echo "$(tl '%s has no window' "$2")"; return 1; }
             printf '%s\n' "$2"; return 0 ;;
-        end) case " $SYSTEM_KEEP " in *" $2 "*) case $2 in sway) echo "$(tl 'sway is the desktop: use log out in power')" ;; spark-dialog) echo "the dialog closes with Esc" ;; *) echo "$2 is part of the desktop: use log out in power" ;; esac; return 1 ;; esac
-            system_running_read; _tgl=$(system_program "$2"); [ -n "$_tgl" ] || { echo "$2 is not running"; return 1; }
+        end) case " $SYSTEM_KEEP " in *" $2 "*) case $2 in sway) echo "$(tl 'sway is the desktop: use log out in power')" ;; spark-dialog) echo "$(tl 'the dialog closes with Esc')" ;; *) echo "$(tl '%s is part of the desktop: use log out in power' "$2")" ;; esac; return 1 ;; esac
+            system_running_read; _tgl=$(system_program "$2"); [ -n "$_tgl" ] || { echo "$(tl '%s is not running' "$2")"; return 1; }
             _tgu=$(printf '%s' "$_tgl" | cut -f6)
             [ "$_tgu" = "$(id -u)" ] || { echo "$2 belongs to $(printf '%s\n' "$_tgu" | tr ',' '\n' | grep -vx "$(id -u)" | head -1 | while read -r _u; do awk -F: -v u="$_u" '$3 == u { print $1; f = 1 } END { if (!f) print "user " u }' /etc/passwd; done) and cannot be ended here"; return 1; }
             printf '%s\n' "$2"; return 0 ;;
-        fix) _tgc=$(system_fix_command "$2") || { echo "$2 is not a fix the last check gave"; return 1; }
+        fix) _tgc=$(system_fix_command "$2") || { echo "$(tl '%s is not a fix the last check gave' "$2")"; return 1; }
             system_check_rows | while IFS="$TAB" read -r _tst _tnm _tlb _tdt _tfx; do [ "$_tst" = ok ] || system_fix_command "$_tfx" 2>/dev/null || :; done | grep -qxF -- "$_tgc" \
-                || { echo "$2 is not a fix the last check gave"; return 1; }
+                || { echo "$(tl '%s is not a fix the last check gave' "$2")"; return 1; }
             printf '%s\n' "$_tgc"; return 0 ;;
     esac
-    echo "$1 is not something system does"; return 1
+    echo "$(tl '%s is not something system does' "$1")"; return 1
 }
 system_act() {   # system_act ACTION [ARG] -> one line; exit 1 when it was not done
     case $1 in
@@ -501,17 +498,17 @@ system_act() {   # system_act ACTION [ARG] -> one line; exit 1 when it was not d
         measure) system_space_measure; echo "measured: $(system_space_state)" ;;
         clean-packages) system_terminal "$(pkg_clean_said)" ;;
         front) _tfc=$(system_program "$2" | cut -f10)
-            wm_act "con_id=$_tfc" "focus" >/dev/null 2>&1 || { echo "$2 did not come to front"; return 1; }
-            : > "$TMP/opened"; echo "$2 in front" ;;
+            wm_act "con_id=$_tfc" "focus" >/dev/null 2>&1 || { echo "$(tl '%s did not come to front' "$2")"; return 1; }
+            : > "$TMP/opened"; echo "$(tl '%s in front' "$2")" ;;
         end) system_dialog_tree | sort -u > "$TMP/end.keep"
-            system_program "$2" | cut -f8 | tr ' ' '\n' | grep -vxFf "$TMP/end.keep" | grep . > "$TMP/end.pids" || { echo "$2 is part of the dialog: Esc closes it"; return 1; }
+            system_program "$2" | cut -f8 | tr ' ' '\n' | grep -vxFf "$TMP/end.keep" | grep . > "$TMP/end.pids" || { echo "$(tl '%s is part of the dialog: Esc closes it' "$2")"; return 1; }
             while read -r _p; do kill -TERM "$_p" 2>/dev/null || :; done < "$TMP/end.pids"   # the shell's own kill: an external one is procps', not on every machine
             _tew=0; while [ "$_tew" -lt 25 ]; do
                 # a zombie has ended: its parent has yet to reap it
                 _tel=''; while read -r _p; do [ ! -d "$BAR_PROC/$_p" ] || grep -qs '^State:[[:space:]]*Z' "$BAR_PROC/$_p/status" || { _tel=1; break; }; done < "$TMP/end.pids"
                 [ -n "$_tel" ] || break; sleep 0.2; _tew=$((_tew + 1))
             done
-            [ -z "$_tel" ] || { echo "$2 is still running after 5 seconds"; return 1; }
+            [ -z "$_tel" ] || { echo "$(tl '%s is still running after 5 seconds' "$2")"; return 1; }
             echo "$2 ended" ;;
         update-system) system_terminal "$(pkg_upgrade_said)" ;;
         copy-details) wm_copy_here || { echo "$(wm_missing copy)"; return 1; }
@@ -520,7 +517,7 @@ system_act() {   # system_act ACTION [ARG] -> one line; exit 1 when it was not d
         export) _tex=$("$REPO/spark-shell" sbom --json 2>&1) || { printf '%s
 ' "$_tex" | tail -1; return 1; }
             _tep=${SBOM_JSON#"$HOME"}; [ "$_tep" = "$SBOM_JSON" ] || _tep="~$_tep"; echo "saved $_tep" ;;
-        *) echo "$1 is not something system does"; return 1 ;;
+        *) echo "$(tl '%s is not something system does' "$1")"; return 1 ;;
     esac
 }
 system_terminal() {   # system_terminal LINE [THEN] -- LINE in a terminal window that waits for Enter; THEN a spark-shell command run after it
@@ -536,7 +533,7 @@ system_terminal() {   # system_terminal LINE [THEN] -- LINE in a terminal window
     _wr=0; win_exec "$(term_run_bare "sh $_tts")" || _wr=$?
     [ "$_wr" -ne 2 ] || { rm -f "$_tts"; echo "$(tl 'could not open a terminal')"; return 1; }
     [ "$_wr" -eq 0 ] || { echo "$(tl 'the terminal opened no window')"; return 1; }
-    : > "$TMP/opened"; echo "opened a terminal: $1"
+    : > "$TMP/opened"; echo "$(tl 'opened a terminal: %s' "$1")"
 }
 help_keys() {   # -> SUBJECT<tab>WHAT<tab>ACTIONS[<tab>WORDS], a desktop key a row by its actions' names in the sway config (# action:); home.py help says the keys they have now
     printf '%s\n' \

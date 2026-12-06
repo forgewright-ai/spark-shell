@@ -7150,3 +7150,129 @@ msgstr "la transparencia ya es %s%%"
 
 msgid "transparency stops at 50%"
 msgstr "la transparencia llega hasta 50%"
+
+msgid "%s did not come to front"
+msgstr "%s no pasó al frente"
+
+msgid "%s has no window"
+msgstr "%s no tiene ventana"
+
+msgid "%s in front"
+msgstr "%s al frente"
+
+msgid "%s is not a fix the last check gave"
+msgstr "%s no es una solución de la última revisión"
+
+msgid "%s is not running"
+msgstr "%s no se está ejecutando"
+
+msgid "%s is not something system does"
+msgstr "%s no es algo que haga system"
+
+msgid "%s is part of the desktop: use log out in power"
+msgstr "%s es parte del escritorio: usa cerrar sesión en energía"
+
+msgid "%s is part of the dialog: Esc closes it"
+msgstr "%s es parte del diálogo: Esc lo cierra"
+
+msgid "%s is still running after 5 seconds"
+msgstr "%s sigue en ejecución después de 5 segundos"
+
+msgid "%s private, %s resident"
+msgstr "%s privada, %s residente"
+
+msgid "%s, %s%% cpu"
+msgstr "%s, %s%% de cpu"
+
+msgid "Enter reads every package and its license: apps, tools and parts, each a list, and an export as CycloneDX."
+msgstr "Intro lee cada paquete y su licencia: apps, herramientas y piezas, cada una en una lista, y una exportación como CycloneDX."
+
+msgid "Enter runs every test of the setup: the shell, the config files, the desktop, the login, and says what to fix."
+msgstr "Intro ejecuta cada prueba de la instalación: la shell, los archivos de configuración, el escritorio, el inicio de sesión, y dice qué arreglar."
+
+msgid "by memory"
+msgstr "por memoria"
+
+msgid "checked"
+msgstr "revisado"
+
+msgid "command"
+msgstr "comando"
+
+msgid "commands"
+msgstr "comandos"
+
+msgid "description"
+msgstr "descripción"
+
+msgid "dialog"
+msgstr "diálogo"
+
+msgid "free"
+msgstr "libre"
+
+msgid "ids"
+msgstr "ids"
+
+msgid "manager"
+msgstr "gestor"
+
+msgid "measured"
+msgstr "medido"
+
+msgid "not measured yet: Enter measures what uses the disk, your home folder by folder, and what can be cleaned."
+msgstr "aún sin medir: Intro mide qué usa el disco, tu carpeta personal carpeta por carpeta, y qué se puede limpiar."
+
+msgid "of"
+msgstr "de"
+
+msgid "opened a terminal: %s"
+msgstr "se abrió una terminal: %s"
+
+msgid "passed"
+msgstr "aprobado"
+
+msgid "processes"
+msgstr "procesos"
+
+msgid "programs"
+msgstr "programas"
+
+msgid "source"
+msgstr "origen"
+
+msgid "spark tools"
+msgstr "herramientas de spark"
+
+msgid "started"
+msgstr "iniciado"
+
+msgid "status line"
+msgstr "línea de estado"
+
+msgid "sway"
+msgstr "sway"
+
+msgid "terminal"
+msgstr "terminal"
+
+msgid "the dialog closes with Esc"
+msgstr "el diálogo se cierra con Esc"
+
+msgid "the fix: %s"
+msgstr "la solución: %s"
+
+msgid "type"
+msgstr "tipo"
+
+msgid "user"
+msgstr "usuario"
+
+msgid "version"
+msgstr "versión"
+
+msgid "what v%s brought"
+msgstr "lo que trajo v%s"
+
+msgid "your home"
+msgstr "tu carpeta personal"
