@@ -285,8 +285,12 @@ class RealSane(unittest.TestCase):
                 self.skipTest("SANE's test backend is not installed here: %s" % ids)
             for kind, head in (("document", b"%PDF"), ("photo", b"\xff\xd8\xff")):
                 with self.subTest(kind=kind):
-                    out = subprocess.run([sys.executable, "-I", str(REPO / "lib/scanners.py"), kind, "test:0"], text=True,
-                                         capture_output=True, env=env, timeout=120)
+                    for _ in range(2):   # SANE 1.2.1's test scanner once hung on a photo that takes 0.1 s (Ubuntu 26.04); a second hang fails
+                        out = subprocess.run([sys.executable, "-I", str(REPO / "lib/scanners.py"), kind, "test:0"], text=True,
+                                             capture_output=True, env=env, timeout=120)
+                        if "did not answer in time" not in out.stderr:
+                            break
+                        print("the test scanner hung on a %s; scanning it again" % kind, file=sys.stderr)
                     self.assertEqual(out.returncode, 0, out.stderr)
                     made = Path(json.loads(out.stdout)["path"])
                     self.assertTrue(made.read_bytes().startswith(head), made)
