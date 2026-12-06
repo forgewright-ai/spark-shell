@@ -6,6 +6,33 @@
   NetworkManager to finish the switch. Under NetworkManager it could say
   "native readback was unavailable" at once while the switch went on.
 
+## v0.192
+
+- The bar has a grip, the pad's thin line, before every group. Drag it
+  to move the whole group; the clock's group stays at the end.
+- Tighter spacing: two cells between the modules of a group, three
+  between groups.
+- A number takes three cells, read from the left; at 100 the percent
+  sign gives way. A pinned level with no device shows an empty gauge
+  and a dash.
+- On a narrow bar, what plays hides its title first and keeps play and
+  pause; the title takes 16 cells. Gauges leave before numbers.
+- New default order: what plays, network, brightness, sound, vitals,
+  then the keyboard and the battery beside the clock and the
+  notifications. A saved order keeps its arrangement; the keyboard and
+  the battery move beside the clock.
+- Each screen's bar shows and sets that screen's own brightness.
+
+## v0.191.2
+
+- Pictures open in home's view, with zoom and drag, wherever you
+  open one: xdg-open in a terminal, another app, or Enter in Files.
+  Before, a picture opened in the browser or in nothing. A picture app
+  you chose in ~/.config/mimeapps.list still wins. SVG, video and other
+  files keep their apps.
+- A picture outside your home and drives opens home, which says why
+  it cannot show it.
+
 ## v0.191.1
 
 - Home no longer says "scanners stopped: it did not answer" after five

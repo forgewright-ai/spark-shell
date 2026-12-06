@@ -313,6 +313,21 @@ time.sleep(.5)   # the dialog runs while its window is up: home.py reads the win
             for bad in ["../x", "Bt", "a b"]:
                 done = subprocess.run(argv + [bad], env=env, capture_output=True, timeout=10)
                 self.assertNotEqual(done.returncode, 0, bad)
+            # a file handed to home (xdg-open on a picture): the open home is asked to view it, no second launch
+            done = subprocess.run(argv + ["--file", "/srv/pictures/a b.png"], env=env, capture_output=True, timeout=10)
+            self.assertEqual(done.returncode, 0, done.stderr.decode())
+            self.assertEqual(len((root / "launches").read_text().splitlines()), 1, "home open: no second launch")
+            self.assertEqual(goto.read_text(), "/srv/pictures/a b.png\n")
+            for bad in ["pictures/a.png", "/a\nb.png", "/a\x1b.png", "/" + "x" * 4096]:
+                done = subprocess.run(argv + ["--file", bad], env=env, capture_output=True, timeout=10)
+                self.assertNotEqual(done.returncode, 0, repr(bad))
+                self.assertEqual(goto.read_text(), "/srv/pictures/a b.png\n", "a bad path writes no request")
+            # no home open: a new one starts on no section and takes the file from the request on its tick
+            (root / "tree").unlink()
+            done = subprocess.run(argv + ["--file", "/srv/c.png"], env=env, capture_output=True, timeout=10)
+            self.assertEqual(done.returncode, 0, done.stderr.decode())
+            self.assertTrue((root / "launches").read_text().splitlines()[-1].endswith("dialog"))
+            self.assertEqual(goto.read_text(), "/srv/c.png\n")
 
 
 if __name__ == "__main__":

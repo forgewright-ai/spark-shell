@@ -24,30 +24,34 @@ workspace.
 
 From the right edge leftward: the status, module by module. A module's
 parts are its sign, a cell a glyph, or its icon, drawn the text's size in
-two cells; when it has a level and is pinned, its number, and before it a
-gauge of five cells where the line says gauge; then its text in the cells
-kept for it, so a text that changes moves nothing. A text longer than its
+two cells; when it has a level and is pinned, its number in three cells
+(its digits from the left, then its unit; 100 takes the unit's cell), and
+before it a gauge of five cells where the line says gauge; then its text
+in the cells kept for it, so a text that changes moves nothing. A text longer than its
 cells rolls through them while its module is well, a cell each quarter of a
 second, after two seconds at rest at its start each round; one a cell or
 two too long, a module in another state, and every text with motion no,
-is cut and ends in an ellipsis. One cell stands between a module's parts, three
-between the modules of a group, five between groups, and a hairline before
-the group time. Under the pointer a part stands on a chip of the lit tone
+is cut and ends in an ellipsis. One cell stands between a module's parts, two
+between the modules of a group and three between groups. In the middle of
+those three stands the group's grip, the pad's: a dim line half the bar's
+height, the accent while the keys are on the group. Under the pointer a part stands on a chip of the lit tone
 and keeps its own color, a dim part's raised halfway to the text's; a
 place's chip is its three cells; the plate does not change.
 
-When the width is short every pinned control gives up its number, then its
-gauge; then whole modules go (BAR_OVERFLOW names the order; the modules it
+When the width is short every pinned control gives up its gauge, then its
+number; then whole modules go (BAR_OVERFLOW names the order; the modules it
 does not name go before, from the left) and three dots stand for them: a
-click on the dots opens home. The menu, the workspaces and the group time
-stay. Home's menu is three bars in an icon's square; while home is
+click on the dots opens home. Of the group time only the modules
+BAR_OVERFLOW names go. The menu, the workspaces, the clock and the
+notifications stay. What plays gives up its title first, for the pad's
+room; its sign, play and pause, goes only in the overflow order. Home's menu is three bars in an icon's square; while home is
 minimized (its window, app id spark-dialog, wears sway's mark
 _spark-shell.min.*) it wears the pad's count of one at its top right.
 The bar reads sway's tree for it at the start and after each window event
 of home's.
 
 While sway is in a binding mode other than default, the mode's name stands
-five cells before the status, in the attention color, as plain text. It
+three cells before the status, in the attention color, as plain text. It
 takes the room the status leaves and no click.
 
 The room after the workspaces is the pad's: spark-winpad stands there, on
@@ -70,26 +74,32 @@ sign's tone), text and cells (the cells kept for the text), bold, state (ok, mut
 pinned (its number is on the bar), unit (one or two glyphs after the
 number; the percent sign when none), gauge (its gauge too; a line that does
 not say is as pinned says), toggle (a click on its sign or its text
-changes something in place and opens nothing) and label (its
-name and state in words). The bar picks every tone by the state: the text's
+changes something in place and opens nothing), label (its
+name and state in words) and outputs (a level for each screen, by its port,
+as an object of port and level: each output's bar shows its own screen's level, and a
+screen it does not name has no such module on its bar). The bar picks every tone by the state: the text's
 color for what is well; muted dims its sign and its gauge, and its number
-is not drawn; off and missing are dim, and missing draws no gauge and no
-number; the sign is red for wrong and records, and the attention color for
-asks; a module with no sign says its state on its text.
+is not drawn; off and missing are dim; the sign is red for wrong and
+records, and the attention color for
+asks; a module with no sign says its state on its text. A pinned level
+that is missing shows its gauge empty and a dash in its number's cells.
 
 Clicks go to its stdin as sway's bar writes them (name, instance, button,
 x, y, relative_x, relative_y, width, height; buttons 1 left, 2 middle, 3
-right, 4 wheel up, 5 wheel down): name is the module and instance its part,
+right, 4 wheel up, 5 wheel down), then output, the port of the screen whose
+bar it is: name is the module and instance its part,
 name (the sign), gauge, pct (the number) or text; the menu and the three
 dots send menu. A bar dragged by its own ground, where no target is, and
 let go in its screen's other half sends bar with the edge, top or bottom,
 as its instance: spark-shell stands the bar there. Through the drag an
 accent line across the screen's other edge says the bar will land there,
 once the pointer is in that half. The pointer is a hand on a target, the
-arrow on the ground, and the holding hand through a drag. The left button
-on a module's sign, number or text waits for its release: let go where it
-went down it is the click, and moved six pixels first it drags the module,
-unless the module is of the group time. What is dragged stays in its place,
+open hand on a grip, the arrow on the ground, and the holding hand through a
+drag. The left button on a module's sign, number or text waits for its
+release: let go where it went down it is the click, and moved six pixels
+first it drags the module, unless the module is of the group time. Moved
+from a group's grip it drags the whole group among the groups; the group
+time's grip drags nothing. What is dragged stays in its place,
 dim, a copy of it follows the pointer along the bar, and an accent line
 stands where it would land: inside its group the module takes a place among
 the group's modules, and past the group's reach the whole group takes one

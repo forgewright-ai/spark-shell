@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- the files provider: the rows, the trash, opening, the calls
-# reads: LANG_POINT NOTES_DIR FILES_SHOW_LINES FILES_SHOW_MAX FILES_THUMB_DIR OS PANEL_SEP REPO SCRUB_AWK SCRUB_JQ TAB TMP US
+# reads: LANG_POINT NOTES_DIR FILES_SHOW_LINES FILES_SHOW_MAX FILES_THUMB_DIR OS PANEL_SEP PICTURES_APP REPO SCRUB_AWK SCRUB_JQ TAB TMP US
 files_home_state() {   # -> "11 items in ~": what your home holds at its top, one read of the folder, for home's line
     _fhn=0; for _fhe in "$(files_home_root)"/*; do { [ -e "$_fhe" ] || [ -L "$_fhe" ]; } || continue; _fhn=$((_fhn + 1)); done
     case $_fhn in 0) tl 'nothing in ~ yet' ;; 1) tl '1 item in ~' ;; *) tl '%s items in ~' "$_fhn" ;; esac; echo
@@ -216,6 +216,11 @@ files_opened() {   # files_opened ID BEFORE RECEIPT-FILE -- opened, so the dialo
         rpc_result "$1" "$(jq -cn '{opened: true} | {content: [{type: "text", text: tojson}], structuredContent: ., isError: false}')"
     else rpc_result "$1" "$(jq -c '{content: [{type: "text", text: tojson}], structuredContent: ., isError: false}' "$3")"; fi
 }
+files_view_ours() {   # files_view_ours PATH -> 0 when the system's app for this picture is home's own view (spark-shell-pictures.desktop): xdg-open would start a home that closes this one
+    [ "$OS" != Darwin ] && [ "$(files_kind "$1")" = picture ] && command -v xdg-mime >/dev/null 2>&1 || return 1
+    _fvm=$(xdg-mime query filetype "$1" 2>/dev/null) && [ "$(xdg-mime query default "$_fvm" 2>/dev/null)" = "$PICTURES_APP" ]
+}
+files_view_here() { rpc_result "$1" "$(jq -cn --arg p "$2" --arg r "$(tl '%s shown here' "$(printf '%s' "${2##*/}" | scrub_text)")" '{view: $p, receipt: $r} | {content: [{type: "text", text: tojson}], structuredContent: ., isError: false}')"; }   # files_view_here ID PATH -- the dialog shows the file in its view
 files_manager_ok() { [ "$OS" = Darwin ] || { command -v xdg-open >/dev/null 2>&1 && [ -n "$(xdg-mime query default inode/directory 2>/dev/null)" ]; }; }   # a system file manager is configured (Finder on macOS)
 files_text() { [ -f "$1" ] && { [ ! -s "$1" ] || LC_ALL=C grep -qI . "$1" 2>/dev/null; }; }   # a text file: grep reads it as text; an empty file is one
 files_open_text() {   # files_open_text ID PATH -- a text file in the editor in a terminal window (xdg-open would start a terminal editor with none); 1 on macOS, without sway or an editor, or a path sway would split
@@ -265,6 +270,9 @@ provide_files_call() {   # provide_files_call ID TOOL ARGUMENTS -- a step over a
     case $2 in files_rename|files_move|files_copy|files_trash)
         ! files_is_root "$_ff" || { provide_refuse "$1" "files: your home and a drive stay as they are"; return 0; }
         files_public_tree "$_ff" || { provide_refuse "$1" 'files: that folder contains private application state or host code'; return 0; } ;;
+    esac
+    case $2 in
+        files_open|files_app) if files_view_ours "$_ff"; then files_view_here "$1" "$_ff"; return 0; fi ;;   # a picture whose app is home's view: shown in place
     esac
     case $2 in
         files_open) files_open_text "$1" "$_ff" || files_open_with "$1" "$_ff" ;;

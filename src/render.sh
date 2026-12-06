@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --------------------------------------------------------------- renders
-# sets: DESKTOP_RENDERED RENDERED USER_DIRS USER_DIRS_ROLES
+# sets: DESKTOP_RENDERED MIMEAPPS PICTURES_APP PICTURE_TYPES RENDERED USER_DIRS USER_DIRS_ROLES
 # reads: CONFIG_DIR HEX_KEYS INPUT_KEYS MODE NEON NEON_OLD NL OS PANEL_KEYS POINTER_DIR POINTER_KEYS POINTER_SEEN POINTER_THEMES REPO SCREENS_CONF SLOT_KEYS STATE_DIR TAB TERM_APP_RE TERM_CONFIG_REL TERM_DIALOG_REL TERM_NAME THEME_KEYS TMP WALL_COVER WALL_KEYS WIN_KEYS WM_CONFIG_REL WM_LINE WM_NAME
 # a symlink for a file used as-is, a rendered file where a value is baked
 # in. A file marked `rendered by spark-shell` is ours to render again; any
@@ -143,7 +143,7 @@ rc_files() { if [ "$OS" = Darwin ]; then echo ".zshrc .zprofile"; else echo ".ba
 rc_tree() { if [ "$OS" = Darwin ]; then echo "$REPO/template/macos"; else echo "$REPO/template/linux"; fi; }
 # the desktop's renders, only with DESKTOP=sway on Linux; off hands them
 # back whatever the config says
-DESKTOP_RENDERED="$TERM_CONFIG_REL $TERM_DIALOG_REL $WM_CONFIG_REL .local/share/applications/spark-shell-tmux.desktop .config/fontconfig/conf.d/50-spark-shell.conf .local/share/dbus-1/services/org.freedesktop.Notifications.service .config/xdg-desktop-portal/sway-portals.conf"   # fontconfig: the wifi bars' family, unhinted; the service file: the bus starts the notifications' server
+DESKTOP_RENDERED="$TERM_CONFIG_REL $TERM_DIALOG_REL $WM_CONFIG_REL .local/share/applications/spark-shell-tmux.desktop .local/share/applications/spark-shell-pictures.desktop .config/fontconfig/conf.d/50-spark-shell.conf .local/share/dbus-1/services/org.freedesktop.Notifications.service .config/xdg-desktop-portal/sway-portals.conf"   # fontconfig: the wifi bars' family, unhinted; the service file: the bus starts the notifications' server
 desktop_na() {   # -> why this machine has no desktop of spark-shell's, or nothing: macOS draws its own, WSL has no seat and Windows draws it
     if [ "$OS" = Darwin ]; then echo "$(tl 'not on macOS, which has its own desktop')"; elif is_wsl; then echo "$(tl 'not on WSL, where Windows draws the desktop')"; fi
 }
@@ -217,6 +217,28 @@ user_dirs_off() {   # off desktop: ours goes, the folders stay (there was no fil
     if [ "$MODE" = dry ]; then row would folders "$USER_DIRS removed"; return 0; fi
     rm -f "$USER_DIRS"; row ok folders "$USER_DIRS removed (the folders stay)"
 }
+# home's view is the pictures' app where you chose none (the kinds it draws without a tool of its own; SVG stays the
+# system's): a default in the data folder's mimeapps.list, which every mimeapps.list in ~/.config comes before
+PICTURES_APP=spark-shell-pictures.desktop
+PICTURE_TYPES='image/png image/jpeg image/gif image/webp image/bmp image/tiff'
+MIMEAPPS=${XDG_DATA_HOME:-$HOME/.local/share}/applications/mimeapps.list
+mimeapps_apply() {   # on desktop: ours rendered where no file is; one of yours kept whole (then your defaults there decide)
+    if [ -f "$MIMEAPPS" ] && ! grep -q 'rendered by spark-shell' "$MIMEAPPS"; then ok pictures "$MIMEAPPS is yours: kept as it is"; return 0; fi
+    { echo '# rendered by spark-shell: home views pictures where ~/.config/mimeapps.list names no app for them'
+      echo '[Default Applications]'
+      for _mt in $PICTURE_TYPES; do printf '%s=%s\n' "$_mt" "$PICTURES_APP"; done
+    } > "$TMP/mimeapps"
+    if [ -f "$MIMEAPPS" ] && cmp -s "$TMP/mimeapps" "$MIMEAPPS"; then ok pictures "$MIMEAPPS"; return 0; fi
+    changes=$((changes + 1))
+    if [ "$MODE" = dry ]; then row would pictures "$MIMEAPPS: home views pictures"; return 0; fi
+    mkdir -p "${MIMEAPPS%/*}" && cp "$TMP/mimeapps" "$MIMEAPPS" && chmod 0644 "$MIMEAPPS"
+    row render pictures "$MIMEAPPS: home views pictures"
+}
+mimeapps_off() {   # off desktop: ours goes; yours stays whole
+    [ -f "$MIMEAPPS" ] && grep -q 'rendered by spark-shell' "$MIMEAPPS" || return 0
+    if [ "$MODE" = dry ]; then row would pictures "$MIMEAPPS removed"; return 0; fi
+    rm -f "$MIMEAPPS"; row ok pictures "$MIMEAPPS removed"
+}
 user_pictures() {   # -> the pictures folder the file names under your home (~/pictures, ~/Pictures), else ~/pictures: a screenshot's
     _up=$(sed -n 's|^XDG_PICTURES_DIR="\$HOME/\([A-Za-z0-9._ -]*\)"$|\1|p' "$USER_DIRS" 2>/dev/null | head -1)
     case $_up in ''|.*|*/*) echo "$HOME/pictures" ;; *) echo "$HOME/$_up" ;; esac
@@ -226,6 +248,7 @@ desktop_files() {   # the desktop's renders: foot's, the dialog's, sway's, the t
         render_one "$REPO/template/$rel" "$HOME/$rel"
     done
     user_dirs_apply
+    mimeapps_apply
     [ "$MODE" = dry ] || mkdir -p "$(wm_config_file).d"   # your own sway lines: the config reads the folder last
     [ "$MODE" = dry ] || [ -f "$SCREENS_CONF" ] || { mkdir -p "$CONFIG_DIR" && echo '# rendered by spark-shell: the screens, as spark-shell desktop screen set them' > "$SCREENS_CONF"; }   # the template includes it
     [ "$MODE" = dry ] || notify_reload   # a new look reaches the next notification, with no login

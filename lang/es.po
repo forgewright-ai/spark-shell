@@ -9446,8 +9446,8 @@ msgstr "el sonido, su icono lo silencia; fijo, un número ajusta el nivel, con m
 msgid "the microphone, a red dot while something records; pinned, its level"
 msgstr "el micrófono, un punto rojo mientras algo graba; fijo, su nivel"
 
-msgid "the brightness of the screen; pinned, a number sets it, with a gauge or none"
-msgstr "el brillo de la pantalla; fijo, un número lo ajusta, con medidor o sin él"
+msgid "the brightness of the screen the bar is on; pinned, a number sets it, with a gauge or none"
+msgstr "el brillo de la pantalla donde está la barra; fijo, un número lo ajusta, con medidor o sin él"
 
 msgid "the keyboard layout in use"
 msgstr "la distribución de teclado en uso"
@@ -9479,14 +9479,11 @@ msgstr "las notificaciones sin ver; una luna en no molestar"
 msgid "now"
 msgstr "ahora"
 
-msgid "screen and keys"
-msgstr "pantalla y teclas"
+msgid "vitals"
+msgstr "rendimiento"
 
-msgid "power and health"
-msgstr "energía y salud"
-
-msgid "time and notifications"
-msgstr "hora y notificaciones"
+msgid "keyboard, battery, time and notifications"
+msgstr "teclado, batería, hora y notificaciones"
 
 msgid "workspace %s"
 msgstr "espacio de trabajo %s"
@@ -9664,3 +9661,33 @@ msgstr "%s (predeterminado)"
 
 msgid "home folder"
 msgstr "carpeta personal"
+
+msgid "home --file takes one file"
+msgstr "home --file toma un archivo"
+
+msgid "not on macOS, which has its own picture viewer"
+msgstr "no en macOS, que tiene su propio visor de imágenes"
+
+msgid "a name with a control character is not viewed"
+msgstr "un nombre con un carácter de control no se muestra"
+
+msgid "%s is not a file"
+msgstr "%s no es un archivo"
+
+msgid "the file is gone"
+msgstr "el archivo ya no está"
+
+msgid "hidden or private: home does not show it"
+msgstr "oculto o privado: inicio no lo muestra"
+
+msgid "not in your home or on a drive: home does not show it"
+msgstr "no está en tu carpeta personal ni en una unidad: inicio no lo muestra"
+
+msgid "home cannot show this file"
+msgstr "inicio no puede mostrar este archivo"
+
+msgid "%s shown here"
+msgstr "%s se muestra aquí"
+
+msgid "files are not here: nothing can be viewed"
+msgstr "los archivos no están disponibles: no se puede ver nada"

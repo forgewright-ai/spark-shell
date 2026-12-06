@@ -185,16 +185,19 @@ struct Ptr {
     part: Option<Pressed>,
 }
 
-/// A press on a module's sign, number or text. Let go where it went down it is a click on that part, by its id.
-/// Once the pointer has gone far enough it is a drag of the module, where a person can move it.
+/// A press on a module's sign, number or text, or on a group's grip. Let go where it went down it is a click on that
+/// part, by its id; on a grip it is nothing. Once the pointer has gone far enough it is a drag of the module, where a
+/// person can move it, or of the grip's whole group.
 struct Pressed {
     out: usize,
     at: (f64, f64),
     /// The part's id, and where in it the press fell.
     id: String,
     inside: (i32, i32),
-    /// The module, when it is one a person can move: the time's two are the bar's own.
+    /// The module, when it is one a person can move: the time's group is the bar's own. On a grip, the group's first.
     module: Option<String>,
+    /// The press is on the group's grip: it drags the whole group.
+    group: bool,
     drag: bool,
     /// What a drop now would move; none while everything would stand as it does.
     to: Option<Move>,
@@ -921,12 +924,19 @@ impl App {
         };
         let cell = self.m.cell;
         let Some(out) = self.outs.get(oi) else { return };
+        let by_grip = self.pointer.as_ref().and_then(|p| p.part.as_ref()).is_some_and(|h| h.group);
         let spans = arrange::spans(&out.layout, &self.modules);
-        // a group's reach is half the room between two groups; the line stands in the middle of the room it lands in
-        let to = arrange::landing(&spans, &module, x.round() as i32, 2 * cell);
-        let line = to.as_ref().and_then(|mv| arrange::line(&spans, mv, if mv.group { 2 * cell } else { cell }));
         let group = spans.iter().find(|s| s.name == module).map(|s| s.group.clone()).unwrap_or_default();
-        let whole = to.as_ref().is_some_and(|mv| mv.group);
+        // a group's reach is half the room between two groups; the line stands in the middle of the room it lands in,
+        // where a grip stands between two groups. A group held by its grip goes among the groups wherever it is let go
+        let (between, inside) = (bar::GROUP_GAP * cell / 2, bar::MODULE_GAP * cell / 2);
+        let to = if by_grip {
+            arrange::landing_group(&spans, &group, x.round() as i32)
+        } else {
+            arrange::landing(&spans, &module, x.round() as i32, between)
+        };
+        let line = to.as_ref().and_then(|mv| arrange::line(&spans, mv, if mv.group { between } else { inside }));
+        let whole = by_grip || to.as_ref().is_some_and(|mv| mv.group);
         let names = spans
             .iter()
             .filter(|s| if whole { s.group == group } else { s.name == module })
@@ -957,10 +967,18 @@ impl App {
         }
     }
 
-    /// The pointer's shape at a point of a bar: a hand on what a click acts on, the arrow on the bar's own ground.
+    /// The pointer's shape at a point of a bar: a hand on what a click acts on, the open hand on a group's grip, as on
+    /// the pad's, the arrow on the bar's own ground.
     fn point(&mut self, oi: usize, pos: (f64, f64)) {
-        let on = self.outs.get(oi).is_some_and(|o| o.layout.hit(pos.0, pos.1).is_some());
-        self.shape(if on { Cursor::Pointer } else { Cursor::Default });
+        let Some(lay) = self.outs.get(oi).map(|o| &o.layout) else { return };
+        let shape = if lay.grip_at(pos.0, pos.1).is_some() {
+            Cursor::Grab
+        } else if lay.hit(pos.0, pos.1).is_some() {
+            Cursor::Pointer
+        } else {
+            Cursor::Default
+        };
+        self.shape(shape);
     }
 
     /// A bar dragged by its ground and let go with the pointer at `y` in its own frame: at the other edge of its
@@ -1572,6 +1590,28 @@ impl PointerHandler for App {
                     {
                         continue;
                     }
+                    // the left button on a group's grip waits too: moved, it drags the whole group; let go, it is nothing
+                    let grip = (button == 1)
+                        .then(|| self.outs[oi].layout.grip_at(ev.position.0, ev.position.1))
+                        .flatten()
+                        .and_then(|g| g.modules.first().cloned());
+                    if let Some(first) = grip {
+                        let held = Pressed {
+                            out: oi,
+                            at: ev.position,
+                            id: String::new(),
+                            inside: (0, 0),
+                            module: Some(first),
+                            group: true,
+                            drag: false,
+                            to: None,
+                            drawn: bar::Dragged::default(),
+                        };
+                        if let Some(p) = self.pointer.as_mut() {
+                            p.part = Some(held);
+                        }
+                        continue;
+                    }
                     // the left button on a module's sign, number or text waits for its release: let go there it is
                     // the click, and moved first it drags the module
                     let hit = self.outs[oi].layout.hit(ev.position.0, ev.position.1);
@@ -1585,6 +1625,7 @@ impl PointerHandler for App {
                             id: t.id.clone(),
                             inside: (ev.position.0.floor() as i32 - t.rect.x, ev.position.1.floor() as i32 - t.rect.y),
                             module: movable,
+                            group: false,
                             drag: false,
                             to: None,
                             drawn: bar::Dragged::default(),
@@ -1632,7 +1673,7 @@ impl PointerHandler for App {
                             if let Some(mv) = held.to {
                                 self.moved(&mv);
                             }
-                        } else if let Some(out) = self.outs.get(held.out) {
+                        } else if let Some(out) = self.outs.get(held.out).filter(|_| !held.group) {
                             let press = out.layout.click_on(&held.id, held.inside.0, held.inside.1, &self.levels);
                             self.act(press);
                         }

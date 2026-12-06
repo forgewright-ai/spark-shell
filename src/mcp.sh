@@ -327,6 +327,7 @@ provide_resource_files() {   # provide_resource_files ID METHOD URI -- the files
                 case "&$_pq&" in *'&full=1&'*) _ppf=full ;; esac ;;
             esac
             if _pp=$(files_unb64 "$_pu") && files_page "$_pp" "$_ppg" "$_ppf" > "$TMP/page.out"; then rpc_result "$1" "$(jq -c --arg u "$3" '{contents: [{uri: $u, mimeType: "application/json", text: tojson}]}' "$TMP/page.out")"
+            elif [ -n "${_pp:-}" ]; then rpc_error "$1" -32002 "$(files_why "$_pp")"   # a file handed to home from outside: the view says why
             else rpc_error "$1" -32002 "no file at that uri"; fi ;;
         *) return 1 ;;
     esac
