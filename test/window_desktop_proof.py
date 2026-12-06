@@ -801,7 +801,18 @@ def main():
            "home opened with the focus in a floating group (Super+v on a floating window): it floats alone, centered, the group as it was (v0.176.3)",
            (node(home)["type"], rect(node(home)), node(grouped)["type"]))
         msg("[con_id=%d] kill" % home)
+
+        # the second screen emptied before it goes: on Ubuntu 26.04 (sway 1.11 on wlroots 0.19.2) an unplug that moved
+        # its windows to the first screen crashed sway in a run in four (status -11 or -6, from v0.176.2 on); an empty
+        # screen's unplug, as the layout and bar proofs make, never has
+        def on_second():
+            out = next((o for o in tree().get("nodes", []) if o.get("name") == second), {})
+            return [n["id"] for n in nodes(out) if n.get("pid")]
+        for ident in on_second():
+            msg("[con_id=%d] kill" % ident)
+        settle(lambda: not on_second() and not any(n.get("id") == home for n in nodes(tree())))
         msg("output %s unplug" % second)
+        settle(lambda: all(o.get("name") != second for o in tree().get("nodes", [])))
         time.sleep(1)
         if pad and shutil.which("grim"):
             # the tile-or-float button (v0.176.2), at the right end of every title, as far from the border as close is

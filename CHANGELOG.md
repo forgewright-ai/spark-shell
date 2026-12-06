@@ -19,6 +19,13 @@
 - `spark-shell panel printers add ADDRESS`, `option`, `test`, `remove`
   and `find` do the same in a terminal.
 
+## v0.188.1
+
+- The progress indicator shows for every slow wait. System > space stood
+  blank with none, and System > software showed it late: the dialog drew
+  it only when something else changed on screen. A place's rows and a
+  running step had the same gap.
+
 ## v0.188
 
 - Settings has a scanners page: scan a document or a photo on any
