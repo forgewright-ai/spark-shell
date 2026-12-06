@@ -224,7 +224,7 @@ impl State {
         if checkable(row) {
             l.row("select", Action::Check(row.id.clone()), &k(HintKey::Select));
         }
-        // the last of the row's own: an archive has none (v0.193)
+        // the last of the row's own: an archive has none (v0.194)
         if step("files_compress").is_some() {
             l.row(&spark_theme::lang::tr("compress"), Action::Compress, &k(HintKey::Compress));
         }

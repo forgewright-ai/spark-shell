@@ -545,9 +545,7 @@ pub(super) fn row(app: &App, pen: &Pen, p: usize, r: &model::Row, room: f64) -> 
     match peeked(app, r) {
         Some(pg) => {
             if let Some((what, blocks)) = facts_of(pg) {
-                // an archive's page says what it holds on its kind line (v0.193): its step extracts it
-                let archive = r.tool.as_ref().is_some_and(|t| t.name == "files_extract");
-                if !what.is_empty() && (look.what.is_empty() || archive) {
+                if !what.is_empty() && look.what.is_empty() {
                     look.what = what;
                 } else if !what.is_empty() && what != look.what {
                     look.body.extend(prose(&m, &what, room, true));

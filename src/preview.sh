@@ -176,30 +176,26 @@ files_groups() {   # files_groups FILE -- FILE's files ("KIND US SIZE US TIME US
     awk -F "$US" -v us="$US" '{ n[$1]++; b[$1] += $2 } END { for (k in n) print n[k] us b[k] us k }' "$1" | sort -t "$US" -k1,1nr > "$TMP/fold.kinds"
     [ ! -s "$TMP/fold.kinds" ] || printf 'head\t%s\n' "$(tl 'by kind')"
     while IFS="$US" read -r _n _b _k; do printf 'pair\t%s\t%s, %s\n' "$(tl "$_k")" "$(files_count "$_n" '1 file' '%s files')" "$(files_size "$_b")"; done < "$TMP/fold.kinds"
-    [ ! -s "$1" ] || printf 'head\t%s\n' "$(tl 'newest')"
-    sort -t "$US" -k3,3nr "$1" | head -n 6 | while IFS="$US" read -r _k _b _t _n _d; do printf 'pair\t%s\t%s%s\n' "$(files_when "${_t%.*}")" "$_n" "${_d:+ $(tl 'in %s' "$_d")}"; done
+    awk -F "$US" '$3 > 0' "$1" > "$TMP/fold.dated"   # a file with no day (an archive's, at 1970) is not among the newest
+    [ ! -s "$TMP/fold.dated" ] || printf 'head\t%s\n' "$(tl 'newest')"
+    sort -t "$US" -k3,3nr "$TMP/fold.dated" | head -n 6 | while IFS="$US" read -r _k _b _t _n _d; do printf 'pair\t%s\t%s%s\n' "$(files_when "${_t%.*}")" "$_n" "${_d:+ $(tl 'in %s' "$_d")}"; done
     [ "$(grep -c . "$1" || :)" -lt 4 ] || { printf 'head\t%s\n' "$(tl 'largest')"
         sort -t "$US" -k2,2nr "$1" | head -n 4 | while IFS="$US" read -r _k _b _t _n _d; do printf 'pair\t%s\t%s%s\n' "$(files_size "$_b")" "$_n" "${_d:+ $(tl 'in %s' "$_d")}"; done; }
 }
-files_archive_page() {   # files_archive_page PATH SIZE EPOCH -> an archive's page (v0.193), read only: what it holds on its kind line, its size and day, then its files as a folder's page groups them
-    _apl=$(date -d "@$3" +%H:%M 2>/dev/null || date -r "$3" +%H:%M 2>/dev/null)
-    {   printf 'fact\t%s\t%s\nfact\t%s\t%s\n' "$(tl 'size')" "$(files_size "$2")" "$(tl 'changed')" "$(files_when "$3")${_apl:+ $_apl}"
-        if files_tool python3 -I "$REPO/lib/archive.py" list "$1" > "$TMP/archive.json" 2> "$TMP/archive.err"; then
-            jq -r --arg us "$US" '.members[] | select(length == 4) | [(.[2] | tostring), (.[3] | tostring), .[0], .[1]] | join($us)' "$TMP/archive.json" | files_kinds_of > "$TMP/fold.all"
-            files_groups "$TMP/fold.all"
-            _apw="$(tl 'archive') $PANEL_SEP $(files_count "$(jq -r '.files' "$TMP/archive.json")" '1 file' '%s files') $PANEL_SEP $(tl '%s unpacked' "$(files_size "$(jq -r '.size' "$TMP/archive.json")")")"
-        else
-            printf 'gap\ntext\t%s\n' "$(tl 'this archive cannot be read: %s' "$(files_archive_why)")"; _apw=$(tl 'archive')
-        fi
-        printf '%s' "$_apw" > "$TMP/archive.what"
-    } > "$TMP/archive.blocks"
-    page_blocks "${1##*/}" "$(cat "$TMP/archive.what")" < "$TMP/archive.blocks"
+files_archive_page() {   # files_archive_page PATH -> an archive's page (v0.194), read only: what it holds on its kind line, then its files as a folder's page groups them
+    if files_tool python3 -I "$REPO/lib/archive.py" list "$1" > "$TMP/archive.json" 2> "$TMP/archive.err"; then
+        jq -r --arg us "$US" '.members[] | select(length == 4) | [(.[2] | tostring), (.[3] | tostring), .[0], .[1]] | join($us)' "$TMP/archive.json" | files_kinds_of > "$TMP/fold.all"
+        _apf=$(files_count "$(jq -r '.files' "$TMP/archive.json")" '1 file' '%s files'); _apu=$(tl '%s unpacked' "$(files_size "$(jq -r '.size' "$TMP/archive.json")")")
+        # its row says archive, its size and its day; the page adds what it holds, which the full screen's kind line says
+        files_groups "$TMP/fold.all" | page_blocks "${1##*/}" "$(tl 'archive') $PANEL_SEP $_apf $PANEL_SEP $_apu" | jq -c --arg f "$_apf" --arg u "$_apu" '. + {facts: [$f, $u]}'
+    else
+        printf 'text\t%s\n' "$(tl 'this archive cannot be read: %s' "$(files_archive_why)")" | page_blocks "${1##*/}" "$(tl 'archive')"
+    fi
 }
 files_page() {   # files_page PATH PAGE [full] -> its page
     if _fp=$(files_ok "$1" dir); then files_folder_page "$_fp"; return; fi
     _fp=$(files_ok "$1" file) || return 1
-    # shellcheck disable=SC2046   # two numbers, split on purpose
-    if files_is_archive "$_fp"; then files_archive_page "$_fp" $(files_stat "$_fp"); return; fi   # what an archive holds (v0.193)
+    if files_is_archive "$_fp"; then files_archive_page "$_fp"; return; fi   # what an archive holds (v0.194)
     _fpg=${2:-1}; case $_fpg in ''|*[!0-9]*) _fpg=1 ;; esac; [ "$_fpg" -ge 1 ] || _fpg=1
     _fpx=$FILES_PAGE_PX; [ "${3:-}" != full ] || _fpx=$FILES_FULL_PX
     # shellcheck disable=SC2046   # two numbers, split on purpose

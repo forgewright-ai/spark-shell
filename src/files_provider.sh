@@ -41,7 +41,7 @@ provide_files_rows() {   # provide_files_rows [URI] -> the rows the uri names: t
             {name: "files_move", pick: "to", said: "move to a folder"}, {name: "files_copy", pick: "to", said: "copy to a folder"}, {name: "files_trash", said: "trash"}];
         def opens: [{name: "files_app", said: "open in app"}, {name: "files_preview", said: "view"}, {name: "files_attach", said: "attach"}];
         # the steps once a list, by kind: a row of a kind takes them with its own path, so a page of a thousand stays small.
-        # An archive this computer can read extracts on Enter (v0.193) and has no compress
+        # An archive this computer can read extracts on Enter (v0.194) and has no compress
         {file: {tool: {name: "files_open", said: "open"}, more: (opens + steps + [{name: "files_compress", said: "compress"}])},
          archive: {tool: {name: "files_extract", said: "extract"}, more: (opens + steps)},
          dir: ({more: ((if $fm != "" then [{name: "files_app", said: "open in app"}] else [] end) + steps + [{name: "files_compress", said: "compress"}])} + (if $fm != "" then {tool: {name: "files_browse", said: "open in the system file manager"}} else {} end)),
@@ -213,7 +213,7 @@ files_result() {   # files_result ID RECEIPT [UNDO-TOOL UNDO-ARGS-JSON] [open=UR
     [ -z "${3:-}" ] || _fr=$(printf '%s' "$_fr" | jq -c --arg n "$3" --argjson a "$4" '. + {undo: {name: $n, arguments: $a}}')
     case ${5:-} in
         open=*) _fr=$(printf '%s' "$_fr" | jq -c --arg u "${5#open=}" '. + {open: $u}') ;;
-        lit=files:?*) _fr=$(printf '%s' "$_fr" | jq -c --arg l "${5#lit=}" '. + {lit: $l}') ;;   # the row of what was made, lit once the folder is read again (v0.193)
+        lit=files:?*) _fr=$(printf '%s' "$_fr" | jq -c --arg l "${5#lit=}" '. + {lit: $l}') ;;   # the row of what was made, lit once the folder is read again (v0.194)
     esac
     rpc_result "$1" "$(printf '%s' "$_fr" | jq -c '{content: [{type: "text", text: tojson}], structuredContent: ., isError: false}')"
     [ -z "$SUBSCRIBED" ] || rpc_note notifications/resources/updated "{\"uri\":\"spark-shell://${sec:-files}/rows\"}"

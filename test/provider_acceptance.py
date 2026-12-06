@@ -825,6 +825,76 @@ wait $!
         self.assertFalse(result["isError"], result)
         self.assertFalse((root / "untouched").exists())
 
+    def test_files_extract_and_compress_with_their_undo_on_a_fixture_home(self):
+        import zipfile
+        home = self.home
+        (home / "downloads/photos-2026").mkdir(parents=True)
+        (home / "pictures").mkdir()
+        (home / "downloads/photos-2026/a.jpg").write_bytes(b"x")
+        (home / "downloads/readme.txt").write_text("hi\n")
+        with zipfile.ZipFile(home / "downloads/trip-photos.zip", "w") as z:
+            for i in range(1, 13):
+                z.writestr("day-%02d.jpg" % i, b"j" * (1000 + i))
+            z.writestr("notes.txt", "n" * 560)
+        tar_of(home / "undated.tar", [("a.txt", b"a"), ("b.txt", b"b")], "w")   # members at 1970: no day to say
+        root = home.resolve()
+        d = root / "downloads"
+        self.env["SPARK_SHELL_NO_UDISKS"] = "1"
+        self.env["SPARK_SHELL_NO_GIO"] = "1"
+        roots = {"jsonrpc": "2.0", "id": "roots", "result": {"roots": [{"uri": "file://" + str(root)}]}}
+        init = rpc(0, "initialize", protocolVersion="2025-06-18", capabilities={"roots": {}}, clientInfo={"name": "test", "version": "0"})
+
+        def session(*calls):
+            packets = [init, {"jsonrpc": "2.0", "method": "notifications/initialized"}, roots] + list(calls)
+            result = subprocess.run(["sh", str(PROGRAM), "provide", "files"], env=self.env,
+                                    input="".join(json.dumps(p) + "\n" for p in packets), text=True, capture_output=True, timeout=60)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return {p["id"]: p for p in map(json.loads, result.stdout.splitlines()) if "id" in p and p["id"] != "roots"}
+
+        def b64(path):
+            import base64
+            return base64.b64encode(str(path).encode()).decode().rstrip("=").replace("+", "-").replace("/", "_")
+
+        replies = session(rpc(1, "resources/read", uri="spark-shell://files/rows/" + b64(d)),
+                          rpc(2, "resources/read", uri="spark-shell://files/preview/" + b64(d / "trip-photos.zip")),
+                          rpc(10, "resources/read", uri="spark-shell://files/preview/" + b64(root / "undated.tar")))
+        rows = json.loads(replies[1]["result"]["contents"][0]["text"])
+        kinds = {k: (v.get("tool", {}).get("name"), [m["name"] for m in v["more"]]) for k, v in rows["kinds"].items()}
+        self.assertEqual(kinds["archive"], ("files_extract", ["files_app", "files_preview", "files_attach", "files_rename", "files_move", "files_copy", "files_trash"]), "an archive extracts on Enter and has no compress")
+        self.assertEqual(kinds["file"][1][-1], "files_compress", "compress is a file's last step")
+        self.assertEqual(kinds["dir"][1][-1], "files_compress", "and a folder's")
+        self.assertEqual({r["text"]: r.get("kind") for r in rows["rows"] if r.get("kind")}, {"photos-2026": "dir", "readme.txt": "file", "trip-photos.zip": "archive"})
+        page = json.loads(replies[2]["result"]["contents"][0]["text"])
+        self.assertEqual(page["lines"][:2], ["trip-photos.zip", "archive · 13 files · 12 KB unpacked"], page)
+        self.assertEqual(page["facts"], ["13 files", "12 KB unpacked"], "the full screen's kind line says what it holds")
+        self.assertIn("pictures    12 files, 11 KB", page["lines"])
+        undated = json.loads(replies[10]["result"]["contents"][0]["text"])["lines"]
+        self.assertEqual((undated[1], "newest" in undated), ("archive · 2 files · 2 B unpacked", False), "files with no day are not the newest")
+
+        replies = session(call(3, "files_extract", path=str(d / "trip-photos.zip")),
+                          call(4, "files_compress", path=str(d / "photos-2026"), **{"with": [str(d / "readme.txt")]}),
+                          call(5, "files_extract", path=str(d / "trip-photos.zip"), to=str(root / "pictures")),
+                          call(6, "files_compress", path=str(d / "photos-2026"), to=str(d / "photos-2026")),
+                          call(7, "files_compress", path=str(d / "photos-2026"), **{"with": [str(root / "pictures")]}))
+        done = lambda n: replies[n]["result"]["structuredContent"]
+        self.assertEqual(done(3)["receipt"], "trip-photos.zip extracted to trip-photos")
+        self.assertEqual(done(3)["lit"], "files:dir:" + b64(d / "trip-photos"), "the folder it made is lit")
+        self.assertEqual(sorted(p.name for p in (d / "trip-photos").iterdir())[:2], ["day-01.jpg", "day-02.jpg"])
+        self.assertEqual(done(4)["receipt"], "2 items compressed to downloads.zip")
+        with zipfile.ZipFile(d / "downloads.zip") as z:
+            self.assertEqual(sorted(z.namelist()), ["photos-2026/", "photos-2026/a.jpg", "readme.txt"])
+        self.assertEqual(done(5)["receipt"], "trip-photos.zip extracted to ~/pictures/trip-photos", "the other pane: the receipt says where")
+        self.assertNotIn("lit", done(5), "the pane in front keeps its place")
+        self.assertTrue(replies[6]["result"]["isError"], "a zip never goes inside what it holds")
+        self.assertTrue(replies[7]["result"]["isError"], "compress takes one folder's items")
+        undo = done(3)["undo"]
+        self.assertEqual((undo["name"], undo["arguments"]["path"]), ("files_trash", str(d / "trip-photos")))
+        self.assertEqual(session(call(8, undo["name"], **undo["arguments"]))[8]["result"]["structuredContent"]["receipt"], "trip-photos is in the trash")
+        self.assertFalse((d / "trip-photos").exists())
+        undo = done(4)["undo"]
+        session(call(9, undo["name"], **undo["arguments"]))
+        self.assertFalse((d / "downloads.zip").exists(), "undo trashes the zip")
+
     def test_duplicate_reminders_done_undo_and_snooze_use_the_returned_uid(self):
         # Force equal second-resolution metadata, so a same-size reschedule
         # must invalidate the earlier lookup before reporting native evidence.
@@ -3110,6 +3180,184 @@ printf '%s\\0' "$_field1" "$_field2" "$_field3" "$_field4" "$_field5"
                     process.stdout.close()
                     process.stderr.close()
 
+
+def archive_engine():
+    spec = importlib.util.spec_from_file_location("archive", REPO / "lib/archive.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def zip_of(path, entries, password=False):
+    """A zip of (name, bytes) entries, a link as (name, ('link', target)); password sets the encrypted flag."""
+    import zipfile
+    with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as z:
+        for name, data in entries:
+            if isinstance(data, tuple):
+                info = zipfile.ZipInfo(name)
+                info.external_attr = 0o120777 << 16
+                info.create_system = 3
+                z.writestr(info, data[1])
+            else:
+                z.writestr(name, data)
+    if password:
+        raw = bytearray(Path(path).read_bytes())
+        for signature, at in ((b"PK\x03\x04", 6), (b"PK\x01\x02", 8)):
+            i = 0
+            while (i := raw.find(signature, i)) >= 0:
+                raw[i + at] |= 1
+                i += 4
+        Path(path).write_bytes(bytes(raw))
+
+
+def tar_of(path, entries, mode="w:gz"):
+    """A tar of (name, bytes) entries: None a folder, ('link', target) a link, ('hard', member) a hard link."""
+    import io
+    import tarfile
+    with tarfile.open(path, mode) as t:
+        for name, data in entries:
+            info = tarfile.TarInfo(name)
+            if isinstance(data, tuple):
+                info.type = tarfile.SYMTYPE if data[0] == "link" else tarfile.LNKTYPE
+                info.linkname = data[1]
+                t.addfile(info)
+            elif data is None:
+                info.type = tarfile.DIRTYPE
+                t.addfile(info)
+            else:
+                info.size = len(data)
+                t.addfile(info, io.BytesIO(data))
+
+
+class Archives(unittest.TestCase):
+    """lib/archive.py: an archive's members read, extracted beside it under a free name, files compressed to a zip;
+    an untrusted archive refused whole, nothing made, when a member leaves the folder, a link points out, it has a
+    password or it unpacks far past its size."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="archives-")
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name).resolve()
+
+    def run_engine(self, *args):
+        result = subprocess.run([sys.executable, "-I", str(REPO / "lib/archive.py"), *map(str, args)], capture_output=True, text=True, timeout=60)
+        return result.returncode, (json.loads(result.stdout) if result.returncode == 0 else result.stderr.strip())
+
+    def folder(self, name):
+        d = self.root / name
+        d.mkdir()
+        return d
+
+    def test_several_files_land_in_a_folder_named_after_the_archive_and_a_taken_name_gets_a_number(self):
+        d = self.folder("several")
+        zip_of(d / "trip-photos.zip", [("day-01.jpg", b"a" * 100), ("day-02.jpg", b"b" * 50), ("notes.txt", b"hi")])
+        code, out = self.run_engine("extract", d / "trip-photos.zip", d)
+        self.assertEqual((code, out["made"]), (0, str(d / "trip-photos")), out)
+        self.assertEqual(sorted(p.name for p in (d / "trip-photos").iterdir()), ["day-01.jpg", "day-02.jpg", "notes.txt"])
+        code, out = self.run_engine("extract", d / "trip-photos.zip", d)
+        self.assertEqual(out["made"], str(d / "trip-photos 2"), "a name taken gets ' 2', as copy does")
+        self.assertEqual(sorted(p.name for p in d.iterdir()), ["trip-photos", "trip-photos 2", "trip-photos.zip"], "no work folder is left")
+        code, out = self.run_engine("list", d / "trip-photos.zip")
+        self.assertEqual((out["files"], out["folders"], out["size"]), (3, 0, 152))
+        self.assertEqual(sorted(m[0] for m in out["members"]), ["day-01.jpg", "day-02.jpg", "notes.txt"])
+
+    def test_one_folder_at_the_top_and_a_file_compressed_alone_land_as_they_are(self):
+        import gzip
+        d = self.folder("top")
+        tar_of(d / "spark-shell-0.190.tar.gz", [("spark-shell-0.190", None), ("spark-shell-0.190/README.md", b"# hi"), ("spark-shell-0.190/src/a.sh", b"echo")])
+        code, out = self.run_engine("extract", d / "spark-shell-0.190.tar.gz", d)
+        self.assertEqual(out["made"], str(d / "spark-shell-0.190"), out)
+        self.assertEqual((d / "spark-shell-0.190/src/a.sh").read_text(), "echo")
+        code, out = self.run_engine("list", d / "spark-shell-0.190.tar.gz")
+        self.assertEqual((out["files"], out["folders"]), (2, 2))
+        with gzip.open(d / "notes.txt.gz", "wb") as f:
+            f.write(b"hello\n" * 10)
+        self.assertEqual(self.run_engine("extract", d / "notes.txt.gz", d)[1]["made"], str(d / "notes.txt"))
+        self.assertEqual(self.run_engine("extract", d / "notes.txt.gz", d)[1]["made"], str(d / "notes 2.txt"))
+        self.assertEqual((d / "notes 2.txt").read_text(), "hello\n" * 10)
+
+    def test_an_unsafe_archive_is_refused_whole_and_nothing_is_made(self):
+        for name, entries, kind, why in [
+            ("absolute", [("/etc/evil", b"x")], "tar", "an absolute path"),
+            ("dotdot", [("a/../../evil", b"x")], "zip", "leaves its folder"),
+            ("dotdot-tar", [("../evil", b"x")], "tar", "leaves its folder"),
+            ("link-out", [("l", ("link", "../../etc/passwd"))], "tar", "outside its folder"),
+            ("link-absolute", [("l", ("link", "/etc/passwd"))], "zip", "outside its folder"),
+            # each link inside alone, out once followed through the other: judged as they stand on the disk
+            ("link-chain", [("x/y/d", ("link", "../..")), ("l2", ("link", "x/y/d/../z")), ("f", b"1")], "tar", "outside its folder"),
+            ("under-a-link", [("d", ("link", "sub")), ("sub", None), ("d/f", b"x")], "tar", "not a folder"),
+            ("windows-absolute", [("C:\\evil.txt", b"x")], "zip", "an absolute path"),
+            ("backslash-up", [("a\\..\\..\\evil", b"x")], "zip", "leaves its folder"),
+            ("control", [("a\nb", b"x")], "zip", "control character"),
+        ]:
+            with self.subTest(name):
+                d = self.folder(name)
+                archive = d / ("x.zip" if kind == "zip" else "x.tar.gz")
+                (zip_of if kind == "zip" else tar_of)(archive, entries)
+                code, out = self.run_engine("extract", archive, d)
+                self.assertEqual(code, 1, out)
+                self.assertIn(why, out)
+                self.assertEqual([p.name for p in d.iterdir()], [archive.name], "nothing made, no work folder left")
+
+    def test_a_password_and_a_bomb_are_refused(self):
+        d = self.folder("password")
+        zip_of(d / "secret.zip", [("a.txt", b"x")], password=True)
+        for verb in ("extract", "list"):
+            code, out = self.run_engine(verb, d / "secret.zip", *([d] if verb == "extract" else []))
+            self.assertEqual(code, 1)
+            self.assertIn("password", out)
+        self.assertEqual([p.name for p in d.iterdir()], ["secret.zip"])
+        engine = archive_engine()
+        engine.BOMB_FLOOR = 1 << 20
+        d = self.folder("bomb")
+        zip_of(d / "bomb.zip", [("zeros", b"\0" * (2 << 20))])
+        with self.assertRaises(engine.Refused) as refused:
+            engine.extract(str(d / "bomb.zip"), str(d))
+        self.assertIn("zip bomb", refused.exception.args[0])
+        # a file compressed alone declares no size: counted as it is written
+        import gzip
+        with gzip.open(d / "zeros.gz", "wb") as f:
+            f.write(b"\0" * (3 << 20))
+        with self.assertRaises(engine.Refused):
+            engine.extract(str(d / "zeros.gz"), str(d))
+        self.assertEqual(sorted(p.name for p in d.iterdir()), ["bomb.zip", "zeros.gz"])
+
+    def test_links_inside_stay_links_and_mac_forks_stay_out(self):
+        d = self.folder("links")
+        tar_of(d / "x.tar", [("pkg", None), ("pkg/a.txt", b"x"), ("pkg/l", ("link", "a.txt")), ("pkg/h", ("hard", "pkg/a.txt"))], "w")
+        self.assertEqual(self.run_engine("extract", d / "x.tar", d)[0], 0)
+        self.assertEqual(os.readlink(d / "pkg/l"), "a.txt")
+        self.assertEqual((d / "pkg/h").read_text(), "x")
+        zip_of(d / "photos.zip", [("photos/a.jpg", b"x"), ("__MACOSX/photos/._a.jpg", b"y")])
+        self.assertEqual(self.run_engine("extract", d / "photos.zip", d)[1]["made"], str(d / "photos"))
+        self.assertFalse((d / "__MACOSX").exists())
+        zip_of(d / "dots.zip", [(".config/a", b"x")])
+        self.assertEqual(self.run_engine("extract", d / "dots.zip", d)[1]["made"], str(d / "dots"), "a hidden top item goes in a folder")
+
+    def test_compress_keeps_links_inside_leaves_out_the_rest_and_extracts_back(self):
+        import zipfile
+        d = self.folder("compress")
+        (d / "photos-2026/sub").mkdir(parents=True)
+        (d / "photos-2026/a.jpg").write_bytes(b"jpeg" * 100)
+        (d / "photos-2026/sub/b.txt").write_text("text")
+        os.symlink("/etc/passwd", d / "photos-2026/outside")
+        os.symlink("sub/b.txt", d / "photos-2026/inside")
+        os.symlink("../../notes.txt", d / "photos-2026/sub/up")
+        os.mkfifo(d / "photos-2026/pipe")
+        (d / "notes.txt").write_text("n")
+        code, out = self.run_engine("compress", d, "photos-2026.zip", d / "photos-2026")
+        self.assertEqual(out["made"], str(d / "photos-2026.zip"), out)
+        with zipfile.ZipFile(out["made"]) as z:
+            self.assertEqual(sorted(z.namelist()), ["photos-2026/", "photos-2026/a.jpg", "photos-2026/inside", "photos-2026/sub/", "photos-2026/sub/b.txt"])
+            self.assertEqual(z.read("photos-2026/inside"), b"sub/b.txt")
+        code, out = self.run_engine("compress", d, "compress.zip", d / "photos-2026", d / "notes.txt")
+        self.assertEqual(out["made"], str(d / "compress.zip"))
+        self.assertEqual(self.run_engine("compress", d, "compress.zip", d / "notes.txt")[1]["made"], str(d / "compress 2.zip"))
+        self.assertFalse([p for p in d.iterdir() if p.name.startswith(".")], "no work file left")
+        e = self.folder("back")
+        self.assertEqual(self.run_engine("extract", d / "compress.zip", e)[1]["made"], str(e / "compress"))
+        self.assertEqual(os.readlink(e / "compress/photos-2026/inside"), "sub/b.txt")
+        self.assertEqual((e / "compress/notes.txt").read_text(), "n")
 
 
 if __name__ == "__main__":

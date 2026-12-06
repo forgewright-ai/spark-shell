@@ -34,7 +34,7 @@ pub enum HintKey {
     Trash,
     Actions,
     CopyPath,
-    /// The lit file or folder, or the selected ones, in a zip (v0.193).
+    /// The lit file or folder, or the selected ones, in a zip (v0.194).
     Compress,
     Select,
     Pane,
@@ -7304,13 +7304,15 @@ impl App {
     /// step is and silent unless refused (#196).
     pub(crate) fn pick_step(&mut self, prov: usize, call: Call, row_text: &str) {
         let line = self.step_line(prov, &call, row_text);
+        // Enter on an archive makes a folder: its receipt says where, with undo, as a key's step does (v0.194)
+        let typed = call.name == "files_extract";
         self.run(Step {
             contract: None,
             prov,
             call,
             who: Who::Person,
             line,
-            typed: false,
+            typed,
         });
     }
 
@@ -7734,7 +7736,7 @@ impl App {
                     }
                 }
                 // what a step made in the folder in front (an archive extracted, a zip): its row lit once the folder is
-                // read again, as a value changed keeps its row lit (v0.193)
+                // read again, as a value changed keeps its row lit (v0.194)
                 if let Some(id) = sc.get("lit").and_then(Value::as_str) {
                     if self.providers[idx].label == "files" && id.starts_with("files:") && id.len() <= 8192 && !id.chars().any(char::is_control) {
                         self.in_list = true;

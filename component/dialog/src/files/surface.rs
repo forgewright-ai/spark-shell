@@ -1262,7 +1262,7 @@ impl App {
         self.files_transfer(verb, transfers, Some((other.title(), dest)));
     }
 
-    /// Alt+F5 (v0.193): the selected files and folders, else the lit one, in one zip beside them, or in the other pane
+    /// Alt+F5 (v0.194): the selected files and folders, else the lit one, in one zip beside them, or in the other pane
     /// where two stand, as copy and move go there. One step: its receipt and its undo are the zip's.
     fn files_compress_now(&mut self) {
         let Some((p, _)) = self.files_pane_view() else { return };
@@ -1299,10 +1299,14 @@ impl App {
             line,
             typed: true,
         });
+        // the checks go once it is sent, as copy's do
+        if self.running.is_some() || matches!(self.mode, Mode::Confirm(_)) {
+            self.files.clear_checks();
+        }
     }
 
     /// A person's extract or compress lands in the other pane where two stand and it shows another folder, as copy and
-    /// move do; the pane in front keeps its place (v0.193). A step that says where already keeps it.
+    /// move do; the pane in front keeps its place (v0.194). A step that says where already keeps it.
     pub(crate) fn files_aim(&self, step: &mut Step) {
         let ours = matches!(step.call.name.as_str(), "files_extract" | "files_compress");
         if !ours || step.who == Who::Model || step.call.arguments.contains_key("to") || !self.panes_drawn() {

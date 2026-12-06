@@ -9691,3 +9691,111 @@ msgstr "%s se muestra aquí"
 
 msgid "files are not here: nothing can be viewed"
 msgstr "los archivos no están disponibles: no se puede ver nada"
+
+msgid "archive"
+msgstr "archivo comprimido"
+
+msgid "%s unpacked"
+msgstr "%s sin comprimir"
+
+msgid "this archive cannot be read: %s"
+msgstr "este archivo comprimido no se puede leer: %s"
+
+msgid "extract"
+msgstr "extraer"
+
+msgid "compress"
+msgstr "comprimir"
+
+msgid "compress to a zip"
+msgstr "comprimir en un zip"
+
+msgid "nothing to compress here"
+msgstr "nada que comprimir aquí"
+
+msgid "%s cannot be extracted: %s"
+msgstr "%s no se puede extraer: %s"
+
+msgid "%s extracted to %s"
+msgstr "%s extraído en %s"
+
+msgid "%s cannot be compressed: %s"
+msgstr "%s no se puede comprimir: %s"
+
+msgid "%s compressed to %s"
+msgstr "%s comprimido en %s"
+
+msgid "%s items compressed to %s"
+msgstr "%s elementos comprimidos en %s"
+
+msgid "with is a list of paths, 1000 at most"
+msgstr "with es una lista de rutas, 1000 como máximo"
+
+msgid "compress takes the items of one folder"
+msgstr "comprimir toma los elementos de una sola carpeta"
+
+msgid "that is not a file or a folder in the folders given"
+msgstr "eso no es un archivo ni una carpeta de las carpetas dadas"
+
+msgid "it holds %s, an absolute path"
+msgstr "contiene %s, una ruta absoluta"
+
+msgid "it holds %s, a path that leaves its folder"
+msgstr "contiene %s, una ruta que sale de su carpeta"
+
+msgid "it holds a name with a control character in it"
+msgstr "contiene un nombre con un carácter de control"
+
+msgid "it holds more than %s files"
+msgstr "contiene más de %s archivos"
+
+msgid "it has a password: password archives are not opened here"
+msgstr "tiene contraseña: aquí no se abren archivos comprimidos con contraseña"
+
+msgid "it holds a link longer than %s bytes"
+msgstr "contiene un enlace de más de %s bytes"
+
+msgid "it holds a hard link to its own folder"
+msgstr "contiene un enlace duro a su propia carpeta"
+
+msgid "this kind of archive needs bsdtar (libarchive) to be read"
+msgstr "este tipo de archivo comprimido necesita bsdtar (libarchive) para leerse"
+
+msgid "bsdtar could not read it: %s"
+msgstr "bsdtar no pudo leerlo: %s"
+
+msgid "it unpacks to more than %s: a zip bomb"
+msgstr "se descomprime en más de %s: una bomba zip"
+
+msgid "no free name for %s"
+msgstr "no hay un nombre libre para %s"
+
+msgid "it needs %s and the disk has %s free"
+msgstr "necesita %s y el disco tiene %s libres"
+
+msgid "it needs up to %s and the disk has %s free"
+msgstr "necesita hasta %s y el disco tiene %s libres"
+
+msgid "it holds %s under %s, which is not a folder"
+msgstr "contiene %s dentro de %s, que no es una carpeta"
+
+msgid "it holds %s twice, as a folder and not"
+msgstr "contiene %s dos veces, como carpeta y como archivo"
+
+msgid "it holds a link to %s, outside its folder"
+msgstr "contiene un enlace a %s, fuera de su carpeta"
+
+msgid "it holds a hard link to %s, which it does not hold"
+msgstr "contiene un enlace duro a %s, que no contiene"
+
+msgid "the disk filled up"
+msgstr "el disco se llenó"
+
+msgid "it holds nothing"
+msgstr "no contiene nada"
+
+msgid "it is damaged: %s"
+msgstr "está dañado: %s"
+
+msgid "it uses a compression method this computer cannot read"
+msgstr "usa un método de compresión que este equipo no puede leer"

@@ -140,7 +140,7 @@ pub enum Action {
     OpenPane,
     /// Copy, move or trash: the lit row to the other pane, or the selected set.
     Transfer(Verb),
-    /// The lit row, or the selected set, in one zip: beside them, or in the other pane (v0.193).
+    /// The lit row, or the selected set, in one zip: beside them, or in the other pane (v0.194).
     Compress,
     /// The conflict page's choice, for this file or for all.
     Answer(Answer, bool),

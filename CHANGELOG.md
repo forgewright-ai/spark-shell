@@ -1,5 +1,23 @@
 # Changelog
 
+## v0.194
+
+- Files shows what an archive holds, as a folder's page does: its files
+  by kind, the newest and the largest, and its size unpacked. Zip, tar,
+  gz, bz2 and xz always; zst with Python 3.14 or bsdtar; 7z and rar with
+  bsdtar.
+- Enter extracts an archive beside it, into a folder named after it. One
+  folder or file at the top lands as it is. A name taken gets " 2". The
+  receipt says where, and undo moves what was made to the trash. F4
+  still opens it in an app.
+- Compress (Alt+F5) is the last step of a file, a folder or a selection.
+  One item makes NAME.zip; several make the folder's name .zip.
+- With two panes, extract and compress land in the other pane, and the
+  receipt names that folder.
+- An archive is refused whole, nothing made, when a name leaves its
+  folder, a link points outside it, it has a password, or it unpacks past
+  100 times its size and 1 GB. Nothing is overwritten.
+
 ## v0.192
 
 - The bar has a grip, the pad's thin line, before every group. Drag it
