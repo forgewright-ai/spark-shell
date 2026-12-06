@@ -9,6 +9,8 @@
   is.
 - A scan cut short leaves no file. A model can ask for a scan, and a
   person allows each one, since it reads whatever page is on the glass.
+- The PDF is written around the gray JPEG SANE gives: scanimage's own
+  PDF calls a gray page color, and viewers draw it three times.
 - Settings lists printers too, beside scanners under devices.
 - `spark-shell panel scanners` lists them, and `document SCANNER` or
   `photo SCANNER` after it scans from a terminal.

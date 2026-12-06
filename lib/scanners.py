@@ -2,7 +2,9 @@
 """Scan one page through SANE's scanimage: the scanners it finds, never a server added or a setting changed.
 
 A document is scanned in gray at 300 dpi to a PDF in the documents folder, a photo in color at 300 dpi to a
-JPEG in the pictures folder, each under scans/ and named by the time, as a screenshot is. The file is written
+JPEG in the pictures folder, each under scans/ and named by the time, as a screenshot is. A document's PDF is
+written here around the JPEG scanimage gives: scanimage's own PDF (SANE 1.4.0) names a gray page RGB, and a viewer
+then draws it three times across a third of the page. The file is written
 under a hidden name and renamed when the scan is whole, so a scan cut short leaves nothing.
 """
 import json
@@ -21,7 +23,7 @@ SCAN_SECONDS = 90     # one page at 300 dpi; with a fresh list and the scanner's
 UNSEEN = re.compile("[\x00-\x1f\x7f-\x9f\u00ad\u061c\u115f\u1160\u180e\u200b-\u200f\u2028-\u202e\u2060-\u2069"
                     "\u3164\ufeff\uffa0\ufff9-\ufffb\ufffd\U000e0000-\U000e007f]")
 KINDS = {
-    "document": {"mode": "Gray", "format": "pdf", "suffix": ".pdf", "role": "DOCUMENTS", "folder": "documents"},
+    "document": {"mode": "Gray", "format": "jpeg", "suffix": ".pdf", "role": "DOCUMENTS", "folder": "documents"},
     "photo": {"mode": "Color", "format": "jpeg", "suffix": ".jpg", "role": "PICTURES", "folder": "pictures"},
 }
 
@@ -113,6 +115,49 @@ def pick_mode(modes, kind):
     return next((m for m in modes if want in m.lower()), None) if modes else None
 
 
+def pdf_of_jpeg(jpeg, dpi):
+    """A one-page PDF holding the JPEG as it is, at DPI, in the JPEG's own color space: gray or RGB."""
+    if jpeg[:2] != b"\xff\xd8":
+        raise ValueError("no JPEG")
+    width = height = comps = None
+    k = 2
+    while k + 4 <= len(jpeg) and jpeg[k] == 0xFF:
+        marker = jpeg[k + 1]
+        if marker == 0xFF:   # a fill byte
+            k += 1
+            continue
+        if marker == 0x01 or 0xD0 <= marker <= 0xD7:
+            k += 2
+            continue
+        if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF) and k + 10 <= len(jpeg):
+            height, width, comps = int.from_bytes(jpeg[k + 5:k + 7], "big"), int.from_bytes(jpeg[k + 7:k + 9], "big"), jpeg[k + 9]
+            break
+        k += 2 + int.from_bytes(jpeg[k + 2:k + 4], "big")
+    space = {1: b"/DeviceGray", 3: b"/DeviceRGB"}.get(comps)
+    if not (width and height and space):
+        raise ValueError("the JPEG names no size or color")
+    w, h = width * 72 / dpi, height * 72 / dpi
+    draw = b"q %.2f 0 0 %.2f 0 0 cm /Im0 Do Q" % (w, h)
+    objects = [
+        b"<< /Type /Catalog /Pages 2 0 R >>",
+        b"<< /Type /Pages /Kids [3 0 R] /Count 1 >>",
+        b"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 %.2f %.2f] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>"
+        % (w, h),
+        b"<< /Type /XObject /Subtype /Image /Width %d /Height %d /ColorSpace %s /BitsPerComponent 8 /Filter /DCTDecode"
+        b" /Length %d >>\nstream\n" % (width, height, space, len(jpeg)) + jpeg + b"\nendstream",
+        b"<< /Length %d >>\nstream\n" % len(draw) + draw + b"\nendstream",
+    ]
+    out = bytearray(b"%PDF-1.4\n")
+    offsets = []
+    for n, body in enumerate(objects, 1):
+        offsets.append(len(out))
+        out += b"%d 0 obj\n" % n + body + b"\nendobj\n"
+    xref = len(out)
+    out += b"xref\n0 %d\n0000000000 65535 f \n" % (len(objects) + 1) + b"".join(b"%010d 00000 n \n" % o for o in offsets)
+    out += b"trailer\n<< /Size %d /Root 1 0 R >>\nstartxref\n%d\n%%%%EOF\n" % (len(objects) + 1, xref)
+    return bytes(out)
+
+
 def known():
     """The scanners a scan may use: the list the rows showed (SCANNERS_KNOWN, kept five minutes), else asked anew.
     Only a listed one is opened: SANE's net backend would reach any host a device name named."""
@@ -160,6 +205,11 @@ def scan(kind, device):
             if "busy" in (result.stderr or "").lower():
                 raise Refused("the scanner is busy; try again when it is done")
             raise Refused("the scanner did not finish the scan")
+        if spec["suffix"] == ".pdf":
+            try:
+                part.write_bytes(pdf_of_jpeg(part.read_bytes(), resolution or 300))
+            except ValueError as exc:
+                raise Refused("the scanner's page could not be read") from exc
         os.replace(part, target)
     finally:   # scanimage writes PART.part itself and renames it when the page is whole
         for left in (part, part.with_name(part.name + ".part")):

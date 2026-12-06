@@ -28,6 +28,16 @@ LISTED = [("airscan:e0:HP DeskJet 2800 series [0A1B2C]", "eSCL", "HP DeskJet 280
           ("bad:\x1b[2J", "Noname", "clears the screen")]
 
 
+def jpeg(width, height, comps):
+    """The head of a JPEG: what a scan's size and color are read from."""
+    return (b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x01\x01\x2c\x01\x2c\x00\x00\xff\xc0" + (8 + 3 * comps).to_bytes(2, "big")
+            + b"\x08" + height.to_bytes(2, "big") + width.to_bytes(2, "big") + bytes([comps])
+            + b"".join(bytes([i + 1, 0x11, 0]) for i in range(comps)) + b"\xff\xd9")
+
+
+GRAY_PAGE, COLOR_PAGE = jpeg(2550, 3300, 1), jpeg(2550, 3300, 3)
+
+
 def formatted(fmt, devices):
     """What scanimage --formatted-device-list prints: the format once a device, its words as the device gave them."""
     words = {"%n": lambda d: "\n", "%d": lambda d: d[0], "%v": lambda d: d[1], "%m": lambda d: d[2]}
@@ -67,9 +77,11 @@ class Library(unittest.TestCase):
         Path(out + ".part").write_bytes(b"half a page")   # as scanimage 1.0.28 and later write it
         if self.scan_fails == "timeout":
             raise scanners.Refused("the scanner did not answer in time")
-        if self.scan_fails:
+        if self.scan_fails and self.scan_fails != "junk":
             return Run(1, stderr=self.scan_fails)
-        Path(out + ".part").write_bytes(b"%PDF-1.3 a page")
+        mode = args[args.index("--mode") + 1] if "--mode" in args else ""
+        page = b"half a page" if self.scan_fails == "junk" else GRAY_PAGE if "gray" in mode.lower() else COLOR_PAGE
+        Path(out + ".part").write_bytes(page)
         Path(out + ".part").rename(out)
         return Run()
 
@@ -119,14 +131,22 @@ for d, m in ((b"pixma:1", b"LiDE \\xff"), (b"airscan:e0:Caf\\xe9", b"Caf\\xe9"))
         target = Path(result["path"])
         self.assertEqual(target.parent, self.home / "documents/scans")
         self.assertEqual(target.suffix, ".pdf")
-        self.assertEqual(target.read_bytes(), b"%PDF-1.3 a page")
+        page = target.read_bytes()
+        self.assertTrue(page.startswith(b"%PDF-1.4\n") and page.endswith(b"%%EOF\n"), page[:20])
+        self.assertIn(b"/Width 2550 /Height 3300 /ColorSpace /DeviceGray", page, "the PDF names the JPEG's own gray")
+        self.assertIn(b"/MediaBox [0 0 612.00 792.00]", page, "300 dpi: a letter page")
+        self.assertIn(GRAY_PAGE, page, "the scan is kept as it came")
+        xref = int(page.rsplit(b"startxref\n", 1)[1].split(b"\n")[0])
+        self.assertTrue(page[xref:].startswith(b"xref\n0 6\n"))
+        for n, at in enumerate(page[xref:].split(b"\n")[3:8], 1):
+            self.assertTrue(page[int(at[:10]):].startswith(b"%d 0 obj" % n), (n, at))
         self.assertEqual(result["receipt"], "scanned to ~/documents/scans/" + target.name)
         self.assertEqual([p.name for p in target.parent.iterdir()], [target.name], "no part file is left")
         scan = self.calls[-1]
         self.assertIn("--device-name=pixma:04A91912_123", scan)
         self.assertEqual(scan[scan.index("--mode") + 1], "Gray")
         self.assertEqual(scan[scan.index("--resolution") + 1], "300")
-        self.assertIn("--format=pdf", scan)
+        self.assertIn("--format=jpeg", scan)
 
     def test_a_photo_is_color_to_a_jpeg_in_the_pictures_folder_the_user_dirs_name(self):
         (self.home / ".config").mkdir()
@@ -134,6 +154,7 @@ for d, m in ((b"pixma:1", b"LiDE \\xff"), (b"airscan:e0:Caf\\xe9", b"Caf\\xe9"))
         self.options = "    --mode Lineart|Grayscale|24bit Color [Lineart]\n    --resolution 50..1200dpi (in steps of 1) [75]\n"
         first = Path(scanners.scan("photo", "pixma:04A91912_123")["path"])
         self.assertEqual((first.parent, first.suffix), (self.home / "Pictures/scans", ".jpg"))
+        self.assertEqual(first.read_bytes(), COLOR_PAGE, "a photo is the JPEG scanimage wrote")
         scan = self.calls[-1]
         self.assertEqual(scan[scan.index("--mode") + 1], "24bit Color")
         self.assertEqual(scan[scan.index("--resolution") + 1], "300")
@@ -154,7 +175,7 @@ for d, m in ((b"pixma:1", b"LiDE \\xff"), (b"airscan:e0:Caf\\xe9", b"Caf\\xe9"))
             scanners.scan("photo", "pixma:04A91912_123")
         self.options = OPTIONS
         for said, words in (("scanimage: open of device x failed: Device busy", "busy"), ("Error during device I/O", "did not finish"),
-                            ("timeout", "in time")):
+                            ("timeout", "in time"), ("junk", "could not be read")):
             self.scan_fails = said
             with self.subTest(said=said), self.assertRaisesRegex(scanners.Refused, words):
                 scanners.scan("document", "pixma:04A91912_123")
@@ -191,8 +212,8 @@ if a[0].startswith("--formatted-device-list="):
     for d in ("test:0", "Noname", "frontend-tester"), ("v4l:/dev/video0", "Noname", "cam"):
         sys.stdout.write(a[0].split("=", 1)[1].replace("%d", d[0]).replace("%v", d[1]).replace("%m", d[2]).replace("%n", "\\n"))
 elif "--all-options" in a: print("    --mode Gray|Color [Gray]\\n    --resolution 1..1200dpi (in steps of 1) [50]")
-else: Path(next(x.split("=", 1)[1] for x in a if x.startswith("--output-file="))).write_bytes(b"%PDF-1.3 test page")
-''')
+else: Path(next(x.split("=", 1)[1] for x in a if x.startswith("--output-file="))).write_bytes(GRAY_PAGE)
+'''.replace("GRAY_PAGE", repr(GRAY_PAGE)))
             for path in bin_dir.iterdir():
                 path.chmod(0o755)
             log = root / "scanimage.log"
@@ -227,10 +248,11 @@ else: Path(next(x.split("=", 1)[1] for x in a if x.startswith("--output-file="))
             made = list((home / "documents/scans").iterdir())
             self.assertEqual(len(made), 1)
             self.assertIn("scanned to ~/documents/scans/" + made[0].name, out.stdout)
-            self.assertEqual(made[0].read_bytes(), b"%PDF-1.3 test page")
+            self.assertTrue(made[0].read_bytes().startswith(b"%PDF-1.4"))
+            self.assertIn(GRAY_PAGE, made[0].read_bytes())
             scans = [line for line in log.read_text().splitlines() if "--output-file=" in line]
             self.assertEqual(len(scans), 1)
-            self.assertIn("--mode Gray --resolution 300 --format=pdf", scans[0])
+            self.assertIn("--mode Gray --resolution 300 --format=jpeg", scans[0])
             env["SCAN_TEST_FAIL"] = "1"
             asked = lambda: sum(line.startswith("--formatted-device-list=") for line in log.read_text().splitlines())
             before = asked()
@@ -268,6 +290,11 @@ class RealSane(unittest.TestCase):
                     self.assertEqual(out.returncode, 0, out.stderr)
                     made = Path(json.loads(out.stdout)["path"])
                     self.assertTrue(made.read_bytes().startswith(head), made)
+                    if kind == "document":   # SANE's gray JPEG, one component, and the PDF says gray
+                        page = made.read_bytes()
+                        self.assertIn(b"/ColorSpace /DeviceGray", page)
+                        sof = re.search(rb"\xff[\xc0-\xc2]..\x08....(.)", page[page.index(b"\xff\xd8"):], re.S)
+                        self.assertEqual(sof[1], b"\x01", "the test scanner scanned in gray")
                     self.assertEqual(sorted(p.name for p in made.parent.iterdir()), [made.name], "no part file is left")
             print("scanned a document and a photo through %s" % subprocess.run(["scanimage", "--version"], text=True,
                   capture_output=True).stdout.strip(), file=sys.stderr)
