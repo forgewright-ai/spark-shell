@@ -145,12 +145,12 @@ time_sync() { panel_cache time_sync 60 time_sync_probe; }   # once a minute: a p
 time_sync_probe() {
     if command -v timedatectl >/dev/null 2>&1; then
         _sync=$(timedatectl show -p NTPSynchronized --value 2>/dev/null || :)
-        case $_sync in yes) echo "$(tl 'clock synced')"; return ;; no) echo 'clock not synced'; return ;; esac
+        case $_sync in yes) echo "$(tl 'clock synced')"; return ;; no) echo "$(tl 'clock not synced')"; return ;; esac
     fi
     if command -v chronyc >/dev/null 2>&1; then
         _sync=$(LC_ALL=C chronyc -n tracking 2>/dev/null || :)   # -n: no name lookup of the reference server, which can hang 5 s
         if printf '%s\n' "$_sync" | grep -q '^Leap status'; then
-            if printf '%s\n' "$_sync" | grep -qE '^Leap status *: Normal'; then echo 'clock synced by chrony'; else echo 'clock not synced by chrony'; fi; return
+            if printf '%s\n' "$_sync" | grep -qE '^Leap status *: Normal'; then echo "$(tl 'clock synced by chrony')"; else echo "$(tl 'clock not synced by chrony')"; fi; return
         fi
     fi
     if command -v ntpctl >/dev/null 2>&1; then
@@ -248,8 +248,8 @@ look_font_size() { case $FONT in *size=[0-9]*) _lfs=${FONT##*size=}; printf '%s'
 # --- the gate
 panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0), or why not (exit 1)
     [ "$1:$2" != theme:see-through ] || set -- theme transparency "${3:-}"   # synonym
-    case $1:$2 in out:use|mic:use) SND=${SND:-$(snd_tool)}; if [ "$SND" = alsa ] && _tf=$(al_theirs); then echo "$(al_theirs_said "$_tf"): spark-shell leaves it to that file"; return 1; fi ;; esac   # your own ALSA file picks the device
-    if ! panel_section_ok "$1" || [ "$1" = glance ] || [ "$1" = chat ]; then if [ -n "$1" ]; then echo "$(tl 'no %s here' "$1")"; else echo "a step with no section"; fi; return 1; fi
+    case $1:$2 in out:use|mic:use) SND=${SND:-$(snd_tool)}; if [ "$SND" = alsa ] && _tf=$(al_theirs); then echo "$(tl '%s: spark-shell leaves it to that file' "$(al_theirs_said "$_tf")")"; return 1; fi ;; esac   # your own ALSA file picks the device
+    if ! panel_section_ok "$1" || [ "$1" = glance ] || [ "$1" = chat ]; then if [ -n "$1" ]; then echo "$(tl 'no %s here' "$1")"; else echo "$(tl 'a step with no section')"; fi; return 1; fi
     case $1:$2 in
         display:scale|display:mode|display:position|display:place|display:transform|display:screen-on|display:screen-off|display:main|display:vrr|display:hdr|display:mirror)
             screen_action "$2" "${3:-}" check || return 1
@@ -278,7 +278,7 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
             echo "$(tl '%s: invalid %s value' "$1" "$2")"; return 1 ;;
         keyboard:add) case ${3:-} in *' '*|'') ;; *) if printf '%s\n' "$3" | grep -qE "$KB_RE" && kb_known "$3"; then echo "$3"; return 0; fi ;; esac
             echo "keyboard: add takes one layout xkb knows (us, br, de, us+intl)"; return 1 ;;
-        keyboard:remove) case " $KEYBOARD " in *" ${3:-?} "*) echo "$3"; return 0 ;; esac; echo "keyboard: no layout ${3:-?} to remove"; return 1 ;;
+        keyboard:remove) case " $KEYBOARD " in *" ${3:-?} "*) echo "$3"; return 0 ;; esac; echo "$(tl 'keyboard: no layout %s to remove' "${3:-?}")"; return 1 ;;
         lan:address|lan:auto|lan:dns|lan:restore|wifi:address|wifi:auto|wifi:dns|wifi:restore)
             case $2:${3:-} in restore:wifi-join:*) ;; *)   # network_action holds a join receipt to wifi
                 case $1 in lan) _ifs=$(bar_wired) ;; wifi) _ifs=$(bar_wireless) ;; esac
@@ -286,7 +286,7 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
                     case ${3:-} in ''|*[!0-9a-f]*) _interface='' ;; *) _interface=$(jq -r '.device // empty' "$STATE_DIR/network/$3.json" 2>/dev/null) || _interface='' ;; esac
                 else _selected=${3%% *}; _interface=${_selected#*:}; _interface=${_interface%:*}; fi
                 [ -n "$_interface" ] && printf '%s\n' "$_ifs" | grep -qxF -- "$_interface" || {
-                    if [ "$2" = restore ]; then echo "$(tl 'that receipt has no %s interface here' "$1")"; else echo 'that interface is not here'; fi; return 1; } ;;
+                    if [ "$2" = restore ]; then echo "$(tl 'that receipt has no %s interface here' "$1")"; else echo "$(tl 'that interface is not here')"; fi; return 1; } ;;
             esac
             network_action "$2" "${3:-}" check "$1" || return 1
             echo "$3"; return 0 ;;
@@ -309,23 +309,23 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         spark:chat|undo:all|about:open|about:site) echo ''; return 0 ;;
         media:player) printf '%s\n' "${3:-}"; return 0 ;;   # a player by its name (v0.176): media_act holds it to the players that run
         system:*) system_gate "$2" "${3:-}"; return ;;
-        layout:save) [ -n "$3" ] && { echo "$3"; return 0; }; echo "layout: save takes a name"; return 1 ;;
-        layout:add) _n=$(jq -r '.suggested // [] | .[]' "$LAYOUT_LAST" 2>/dev/null | awk -v w="$(panel_lower "$3")" 'tolower($0) == w && !d {print; d = 1}'); [ -n "$_n" ] && { echo "$_n"; return 0; }; echo "layout: $3 was not suggested for the last layout"; return 1 ;;
+        layout:save) [ -n "$3" ] && { echo "$3"; return 0; }; echo "$(tl 'layout: save takes a name')"; return 1 ;;
+        layout:add) _n=$(jq -r '.suggested // [] | .[]' "$LAYOUT_LAST" 2>/dev/null | awk -v w="$(panel_lower "$3")" 'tolower($0) == w && !d {print; d = 1}'); [ -n "$_n" ] && { echo "$_n"; return 0; }; echo "$(tl 'layout: %s was not suggested for the last layout' "$3")"; return 1 ;;
         apps:open) panel_apps_read "$TMP/apps.gate"   # the step opens from this list too: one read
             _n=$(panel_apps_names < "$TMP/apps.gate" | awk -v w="$(panel_lower "$3")" 'tolower($0) == w && !d {print; d = 1}'); [ -n "$_n" ] && { echo "$_n"; return 0; }
             rm -f "$TMP/apps.gate"; echo "$(tl 'apps: no app named %s here' "$3")"; return 1 ;;
-        layout:open) _n=$(layout_name_of "$3"); if [ -n "$_n" ] && layout_kept_file "$_n" >/dev/null; then echo "$_n"; return 0; fi; echo "layout: no saved layout named $3"; return 1 ;;
-        layout:new) [ -n "$3" ] && { echo "$3"; return 0; }; echo "layout: new takes the words for it"; return 1 ;;
+        layout:open) _n=$(layout_name_of "$3"); if [ -n "$_n" ] && layout_kept_file "$_n" >/dev/null; then echo "$_n"; return 0; fi; echo "$(tl 'layout: no saved layout named %s' "$3")"; return 1 ;;
+        layout:new) [ -n "$3" ] && { echo "$3"; return 0; }; echo "$(tl 'layout: new takes the words for it')"; return 1 ;;
         apps:pick|apps:terminal) echo ''; return 0 ;;
-        window:move) _n=$(win_named "${3%% *}") || { echo "$(tl 'that window is no longer open')"; return 1; }; case ${3##* to=} in [1-9]|[1-9][0-9]) ;; *) echo 'a workspace is a number, 1 to 99'; return 1 ;; esac; echo "$_n to=${3##* to=}"; return 0 ;;
-        window:place) _n=$(win_named "${3%% *}") || { echo "$(tl 'that window is no longer open')"; return 1; }; case ${3##* how=} in tiled|floating|full|left|right|up|down|min) ;; *) echo 'place takes tiled, floating, full, left, right, up, down or min'; return 1 ;; esac; echo "$_n how=${3##* how=}"; return 0 ;;
-        window:restore) case ${3%% *}:${3##* now=} in split:split|split:tabs|split:stacked|tabs:split|tabs:tabs|tabs:stacked|stacked:split|stacked:tabs|stacked:stacked) echo "$3"; return 0 ;; esac; echo 'restore takes split, tabs or stacked'; return 1 ;;
+        window:move) _n=$(win_named "${3%% *}") || { echo "$(tl 'that window is no longer open')"; return 1; }; case ${3##* to=} in [1-9]|[1-9][0-9]) ;; *) echo "$(tl 'a workspace is a number, 1 to 99')"; return 1 ;; esac; echo "$_n to=${3##* to=}"; return 0 ;;
+        window:place) _n=$(win_named "${3%% *}") || { echo "$(tl 'that window is no longer open')"; return 1; }; case ${3##* how=} in tiled|floating|full|left|right|up|down|min) ;; *) echo "$(tl 'place takes tiled, floating, full, left, right, up, down or min')"; return 1 ;; esac; echo "$_n how=${3##* how=}"; return 0 ;;
+        window:restore) case ${3%% *}:${3##* now=} in split:split|split:tabs|split:stacked|tabs:split|tabs:tabs|tabs:stacked|stacked:split|stacked:tabs|stacked:stacked) echo "$3"; return 0 ;; esac; echo "$(tl 'restore takes split, tabs or stacked')"; return 1 ;;
         window:capture) case ${3%% *} in screen|area|window) ;; *) echo "$(tl 'capture takes screen, area or window')"; return 1 ;; esac
             case $3 in *' name='*) _n=$(win_named "${3##* name=}") || { echo "$(tl 'that window is no longer open')"; return 1; }; echo "${3%% *} name=$_n" ;; *) echo "${3%% *}" ;; esac; return 0 ;;
-        layout:restore) _n=$(layout_name_of "${3:-}"); [ -n "$_n" ] && { echo "$_n"; return 0; }; echo 'layout: restore takes the name'; return 1 ;;
-        window:close|window:focus|apps:close|apps:focus) if _n=$(win_named "${3:-}"); then echo "$_n"; return 0; fi; echo "window: no unique window named ${3:-?} is open; select it in Workspace"; return 1 ;;
-        out:level|mic:level) case $3 in [0-9]|[1-9][0-9]|100) snd_settable "$1" || return 1; echo "$3"; return 0 ;; *) echo "$1: level takes 0 to 100"; return 1 ;; esac ;;
-        out:adjust|mic:adjust) case $3 in [0-9]|[1-9][0-9]|100|-[0-9]|-[1-9][0-9]|-100) snd_settable "$1" || return 1; echo "$3"; return 0 ;; *) echo "$1: adjust takes a whole number of percentage points, -100 to 100"; return 1 ;; esac ;;
+        layout:restore) _n=$(layout_name_of "${3:-}"); [ -n "$_n" ] && { echo "$_n"; return 0; }; echo "$(tl 'layout: restore takes the name')"; return 1 ;;
+        window:close|window:focus|apps:close|apps:focus) if _n=$(win_named "${3:-}"); then echo "$_n"; return 0; fi; echo "$(tl 'window: no unique window named %s is open; select it in Workspace' "${3:-?}")"; return 1 ;;
+        out:level|mic:level) case $3 in [0-9]|[1-9][0-9]|100) snd_settable "$1" || return 1; echo "$3"; return 0 ;; *) echo "$(tl '%s: level takes 0 to 100' "$1")"; return 1 ;; esac ;;
+        out:adjust|mic:adjust) case $3 in [0-9]|[1-9][0-9]|100|-[0-9]|-[1-9][0-9]|-100) snd_settable "$1" || return 1; echo "$3"; return 0 ;; *) echo "$(tl '%s: adjust takes a whole number of percentage points, -100 to 100' "$1")"; return 1 ;; esac ;;
         out:mute|out:unmute|mic:mute|mic:unmute) snd_settable "$1" || return 1; echo ''; return 0 ;;   # the step sets, never toggles: mute when muted is a receipt
         theme:picture) _lpy=$(look_picks "${3:-}") || { echo "theme: $_lpy"; return 1; }; look_picks "${3:-}"   # the picture's path, then the picks the words asked for
             _pp=$(wall_picture_ok "$_lpr") || { echo "$_pp"; return 1; }
@@ -333,54 +333,54 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         theme:wallpaper-picture) _pp=$(wall_picture_ok "${3:-}") && { echo "$_pp"; return 0; }; echo "$_pp"; return 1 ;;
         theme:wallpaper) case ${3:-} in default) echo default; return 0 ;; esac; ! wall_shipped "${3:-}" || { echo "$3"; return 0; } ;;   # else the wallpaper list below
         theme:wallpaper-color) wall_hex "${3:-}" >/dev/null && { echo "$3"; return 0; }; echo "theme: a color is a name ($(printf '%s' "$WALL_NAMES" | sed 's/ /, /g')) or #rrggbb"; return 1 ;;
-        theme:text|theme:font) case ${3:-} in bigger|smaller|[6-9]|[1-3][0-9]|40) echo "$3"; return 0 ;; *) echo "theme: text takes bigger or smaller, or a size from 6 to 40"; return 1 ;; esac ;;
-        theme:transparency) case ${3%\%} in more|less|[0-9]|[1-4][0-9]|50) echo "${3%\%}"; return 0 ;; *) echo "theme: transparency takes more or less, or a percent from 0 to 50"; return 1 ;; esac ;;
-        theme:preview) case "|$(theme_enum)|off|" in *"|${3:-}|"*) echo "$3"; return 0 ;; esac; echo "theme: preview takes a palette's name, or off"; return 1 ;;
-        theme:glyphs) case ${3:-} in signs|words) echo "$3"; return 0 ;; *) echo "theme: glyphs takes signs or words"; return 1 ;; esac ;;
-        theme:icons) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "theme: icons takes on or off"; return 1 ;; esac ;;
-        theme:spacing) case ${3:-} in none|groups|rows) echo "$3"; return 0 ;; *) echo "theme: spacing takes none, groups or rows"; return 1 ;; esac ;;
-        theme:family) case " $GLYPH_FAMILIES " in *" ${3:-none} "*) echo "$3"; return 0 ;; *) echo "theme: family takes stone, star or banner"; return 1 ;; esac ;;
-        theme:face) case " $FONT_FACES " in *" ${3:-none} "*) echo "$3"; return 0 ;; *) echo "theme: face takes neon, argon, xenon, radon or krypton"; return 1 ;; esac ;;
-        theme:motion) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "theme: motion takes on or off"; return 1 ;; esac ;;
-        theme:animation) case " next back none $ANIMATION_NAMES " in *" ${3:-} "*) echo "$3"; return 0 ;; *) echo "theme: animation takes none, $(printf '%s' "$ANIMATION_NAMES" | sed 's/ /, /g'), next or back"; return 1 ;; esac ;;
-        theme:save) [ -n "$3" ] && { echo "$3"; return 0; }; echo "theme: save takes a name"; return 1 ;;
-        theme:delete) case $(theme_kind "${3:-}") in saved|look) [ "$3" != "${THEME:-}" ] && { echo "$3"; return 0; }; echo "theme: $3 is the theme in use"; return 1 ;; *) echo "theme: no saved theme named ${3:-?}"; return 1 ;; esac ;;
-        theme:restore) [ -n "${3:-}" ] && { echo "$3"; return 0; }; echo 'theme: restore takes the name'; return 1 ;;
-        theme:color|theme:colors|theme:pointer|theme:clock|theme:pair|theme:portrait|theme:panel|theme:loop|theme:reel|theme:export|theme:install) [ -n "${3:-}" ] && { echo "$3"; return 0; }; echo "theme: $2 takes a word"; return 1 ;;
-        theme:rename) [ "$(theme_kind "${3%% *}")" = saved ] && { echo "$3"; return 0; }; echo "theme: no theme of yours named ${3%% *}"; return 1 ;;
+        theme:text|theme:font) case ${3:-} in bigger|smaller|[6-9]|[1-3][0-9]|40) echo "$3"; return 0 ;; *) echo "$(tl 'theme: text takes bigger or smaller, or a size from 6 to 40')"; return 1 ;; esac ;;
+        theme:transparency) case ${3%\%} in more|less|[0-9]|[1-4][0-9]|50) echo "${3%\%}"; return 0 ;; *) echo "$(tl 'theme: transparency takes more or less, or a percent from 0 to 50')"; return 1 ;; esac ;;
+        theme:preview) case "|$(theme_enum)|off|" in *"|${3:-}|"*) echo "$3"; return 0 ;; esac; echo "$(tl "theme: preview takes a palette's name, or off")"; return 1 ;;
+        theme:glyphs) case ${3:-} in signs|words) echo "$3"; return 0 ;; *) echo "$(tl 'theme: glyphs takes signs or words')"; return 1 ;; esac ;;
+        theme:icons) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl 'theme: icons takes on or off')"; return 1 ;; esac ;;
+        theme:spacing) case ${3:-} in none|groups|rows) echo "$3"; return 0 ;; *) echo "$(tl 'theme: spacing takes none, groups or rows')"; return 1 ;; esac ;;
+        theme:family) case " $GLYPH_FAMILIES " in *" ${3:-none} "*) echo "$3"; return 0 ;; *) echo "$(tl 'theme: family takes stone, star or banner')"; return 1 ;; esac ;;
+        theme:face) case " $FONT_FACES " in *" ${3:-none} "*) echo "$3"; return 0 ;; *) echo "$(tl 'theme: face takes neon, argon, xenon, radon or krypton')"; return 1 ;; esac ;;
+        theme:motion) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl 'theme: motion takes on or off')"; return 1 ;; esac ;;
+        theme:animation) case " next back none $ANIMATION_NAMES " in *" ${3:-} "*) echo "$3"; return 0 ;; *) echo "$(tl 'theme: animation takes none, %s, next or back' "$(printf '%s' "$ANIMATION_NAMES" | sed 's/ /, /g')")"; return 1 ;; esac ;;
+        theme:save) [ -n "$3" ] && { echo "$3"; return 0; }; echo "$(tl 'theme: save takes a name')"; return 1 ;;
+        theme:delete) case $(theme_kind "${3:-}") in saved|look) [ "$3" != "${THEME:-}" ] && { echo "$3"; return 0; }; echo "$(tl 'theme: %s is the theme in use' "$3")"; return 1 ;; *) echo "$(tl 'theme: no saved theme named %s' "${3:-?}")"; return 1 ;; esac ;;
+        theme:restore) [ -n "${3:-}" ] && { echo "$3"; return 0; }; echo "$(tl 'theme: restore takes the name')"; return 1 ;;
+        theme:color|theme:colors|theme:pointer|theme:clock|theme:pair|theme:portrait|theme:panel|theme:loop|theme:reel|theme:export|theme:install) [ -n "${3:-}" ] && { echo "$3"; return 0; }; echo "$(tl 'theme: %s takes a word' "$2")"; return 1 ;;
+        theme:rename) [ "$(theme_kind "${3%% *}")" = saved ] && { echo "$3"; return 0; }; echo "$(tl 'theme: no theme of yours named %s' "${3%% *}")"; return 1 ;;
         theme:duplicate) case $(theme_kind "${3%% *}") in ''|none) echo "$(tl 'theme: no theme named %s' "${3%% *}")"; return 1 ;; *) echo "$3"; return 0 ;; esac ;;
-        theme:back) [ -s "$(kept_hist theme)" ] && { echo ''; return 0; }; echo "theme: no look before this one"; return 1 ;;
-        theme:words) case $3 in *[!a-z0-9=\ -]*) echo "$WORDS_TAKE"; return 1 ;; [a-z]*' accent='[a-z]*' warmth='[a-z]*' contrast='[a-z]*' light='[a-z]*|[a-z]*' accent='[a-z]*' warmth='[a-z]*' contrast='[a-z]*' light='[a-z]*' name='*) echo "$3"; return 0 ;; *) echo "theme: words take a hue, then accent, warmth, contrast and light"; return 1 ;; esac ;;
-        layout:delete) { layout_kept_file "${3:-}" >/dev/null || kept_names layout | grep -qxF -- "${3:-}"; } && { echo "$3"; return 0; }; echo "layout: no saved or recent layout named ${3:-?}"; return 1 ;;
-        layout:rename) _ro=${3%% *}; layout_kept_file "$_ro" >/dev/null && { echo "$3"; return 0; }; echo "layout: no saved or recent layout named ${_ro:-?}"; return 1 ;;
-        layout:back) [ -s "$(kept_hist layout)" ] && { echo ''; return 0; }; echo "layout: no layout before this one"; return 1 ;;
-        theme:alpha) case $3 in 1|1.0|0|0.[0-9]|0.[0-9][0-9]) echo "$3"; return 0 ;; *) echo "theme: alpha takes 0 to 1"; return 1 ;; esac ;;
+        theme:back) [ -s "$(kept_hist theme)" ] && { echo ''; return 0; }; echo "$(tl 'theme: no look before this one')"; return 1 ;;
+        theme:words) case $3 in *[!a-z0-9=\ -]*) echo "$WORDS_TAKE"; return 1 ;; [a-z]*' accent='[a-z]*' warmth='[a-z]*' contrast='[a-z]*' light='[a-z]*|[a-z]*' accent='[a-z]*' warmth='[a-z]*' contrast='[a-z]*' light='[a-z]*' name='*) echo "$3"; return 0 ;; *) echo "$(tl 'theme: words take a hue, then accent, warmth, contrast and light')"; return 1 ;; esac ;;
+        layout:delete) { layout_kept_file "${3:-}" >/dev/null || kept_names layout | grep -qxF -- "${3:-}"; } && { echo "$3"; return 0; }; echo "$(tl 'layout: no saved or recent layout named %s' "${3:-?}")"; return 1 ;;
+        layout:rename) _ro=${3%% *}; layout_kept_file "$_ro" >/dev/null && { echo "$3"; return 0; }; echo "$(tl 'layout: no saved or recent layout named %s' "${_ro:-?}")"; return 1 ;;
+        layout:back) [ -s "$(kept_hist layout)" ] && { echo ''; return 0; }; echo "$(tl 'layout: no layout before this one')"; return 1 ;;
+        theme:alpha) case $3 in 1|1.0|0|0.[0-9]|0.[0-9][0-9]) echo "$3"; return 0 ;; *) echo "$(tl 'theme: alpha takes 0 to 1')"; return 1 ;; esac ;;
         out:use|mic:use)
             _choice=$(snd_choice "$1" "${3:-}") && { printf '%s' "$_choice" | jq -r .ref; return 0; }
             echo "$(tl '%s: select one unique audio device from the list' "$1")"; return 1 ;;
         notes:new) echo ''; return 0 ;;
-        notes:open) _n=$(note_file "${3:-}") && { echo "${_n##*/}"; return 0; }; echo "notes: no unique note named ${3:-?}; select its file in Notes"; return 1 ;;
+        notes:open) _n=$(note_file "${3:-}") && { echo "${_n##*/}"; return 0; }; echo "$(tl 'notes: no unique note named %s; select its file in Notes' "${3:-?}")"; return 1 ;;
         notes:append|notes:rename)
             _n=$(note_file "${3:-}") && [ "${_n##*/}" = "$3" ] && { printf '%s\n' "$3"; return 0; }
             echo "$(tl 'select an existing note by its exact filename')"; return 1 ;;
-        reminders:done|reminders:snooze|reminders:delete) _n=$(rem_find "${3:-}" | cut -f2); [ -n "$_n" ] && { echo "$_n"; return 0; }; echo "reminders: no unique reminder named ${3:-?}; select it in Calendar"; return 1 ;;
-        reminders:restore) [ -n "${3:-}" ] && { echo "$3"; return 0; }; echo "reminders: restore takes the reminder's name"; return 1 ;;
-        notes:add|notes:find|reminders:add) [ -n "${3:-}" ] && { echo "$3"; return 0; }; echo "$1: $2 takes the words"; return 1 ;;
+        reminders:done|reminders:snooze|reminders:delete) _n=$(rem_find "${3:-}" | cut -f2); [ -n "$_n" ] && { echo "$_n"; return 0; }; echo "$(tl 'reminders: no unique reminder named %s; select it in Calendar' "${3:-?}")"; return 1 ;;
+        reminders:restore) [ -n "${3:-}" ] && { echo "$3"; return 0; }; echo "$(tl "reminders: restore takes the reminder's name")"; return 1 ;;
+        notes:add|notes:find|reminders:add) [ -n "${3:-}" ] && { echo "$3"; return 0; }; echo "$(tl '%s: %s takes the words' "$1" "$2")"; return 1 ;;
         display:brightness) case ${3%% screen=*} in up|down|[1-9]|[1-9][0-9]|100) ;; *) echo "$(tl 'display: brightness takes 1 to 100, up or down')"; return 1 ;; esac
             case $3 in *' screen='*) screen_port_ok "${3##* screen=}" || { echo "$(tl 'display: brightness takes a screen by its port')"; return 1; } ;; esac
             echo "$3"; return 0 ;;
         bar:on|bar:off|bar:top|bar:bottom) echo ''; return 0 ;;   # set, never toggled
         media:play|media:pause|media:toggle|media:next|media:previous|media:stop) echo ''; return 0 ;;   # the player says what it takes
-        bar:text) case ${3:-} in auto|bigger|smaller|[6-9]|[1-3][0-9]|40) echo "$3"; return 0 ;; *) echo "bar: text takes auto, a size from 6 to 40, bigger or smaller"; return 1 ;; esac ;;
-        bar:tray) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "bar: tray takes on or off"; return 1 ;; esac ;;
-        bar:workspaces) case ${3:-} in [1-9]|10) echo "$3"; return 0 ;; *) echo "bar: workspaces takes a count from 1 to 10"; return 1 ;; esac ;;
+        bar:text) case ${3:-} in auto|bigger|smaller|[6-9]|[1-3][0-9]|40) echo "$3"; return 0 ;; *) echo "$(tl 'bar: text takes auto, a size from 6 to 40, bigger or smaller')"; return 1 ;; esac ;;
+        bar:tray) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl 'bar: tray takes on or off')"; return 1 ;; esac ;;
+        bar:workspaces) case ${3:-} in [1-9]|10) echo "$3"; return 0 ;; *) echo "$(tl 'bar: workspaces takes a count from 1 to 10')"; return 1 ;; esac ;;
         bar:module|bar:move|bar:restore) printf '%s\n' "${3:-}"; return 0 ;;   # the step's own function says what it does not take
-        notifications:do-not-disturb) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "notifications: do-not-disturb takes on or off"; return 1 ;; esac ;;
+        notifications:do-not-disturb) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl 'notifications: do-not-disturb takes on or off')"; return 1 ;; esac ;;
         storage:open) case ${3:-} in smb://*|nfs://*) netdrive_gate "${3:-}" known; return ;; esac
-            storage_list > "$TMP/storage.l"; [ -n "$(storage_find fs "${3:-}")" ] && { echo "$3"; return 0; }; echo "storage: no drive named ${3:-?} is plugged in"; return 1 ;;   # an unmounted drive mounts first
+            storage_list > "$TMP/storage.l"; [ -n "$(storage_find fs "${3:-}")" ] && { echo "$3"; return 0; }; echo "$(tl 'storage: no drive named %s is plugged in' "${3:-?}")"; return 1 ;;   # an unmounted drive mounts first
         storage:connect) netdrive_gate "${3:-}" any; return ;;
         storage:disconnect|storage:forget|storage:login|storage:restore) netdrive_gate "${3:-}" "$2"; return ;;
-        display:idle|display:lock) case $3 in 0|[1-9]|[1-9][0-9]|[1-9][0-9][0-9]) echo "$3"; return 0 ;; *) echo "display: $2 takes minutes, 0 to 999"; return 1 ;; esac ;;
+        display:idle|display:lock) case $3 in 0|[1-9]|[1-9][0-9]|[1-9][0-9][0-9]) echo "$3"; return 0 ;; *) echo "$(tl 'display: %s takes minutes, 0 to 999' "$2")"; return 1 ;; esac ;;
     esac
     if [ "$1" = theme ] && [ -z "${3:-}" ]; then   # a palette's step is its name alone
         case $(theme_kind "$2") in shipped|bundled|yours|saved|none) echo ''; return 0 ;; look) [ "$2" != "${THEME:-}" ] || { echo ''; return 0; } ;; esac

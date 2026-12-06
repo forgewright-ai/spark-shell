@@ -7999,3 +7999,144 @@ msgstr "activar el sonido"
 
 msgid "which %s do you mean? %s"
 msgstr "¿a cuál %s te refieres? %s"
+
+msgid "%s: %s takes the words"
+msgstr "%s: %s toma las palabras"
+
+msgid "%s: adjust takes a whole number of percentage points, -100 to 100"
+msgstr "%s: adjust toma un número entero de puntos porcentuales, de -100 a 100"
+
+msgid "a step with no section"
+msgstr "un paso sin sección"
+
+msgid "a workspace is a number, 1 to 99"
+msgstr "un espacio de trabajo es un número, de 1 a 99"
+
+msgid "bar: text takes auto, a size from 6 to 40, bigger or smaller"
+msgstr "bar: text toma auto, un tamaño de 6 a 40, bigger o smaller"
+
+msgid "bar: tray takes on or off"
+msgstr "bar: tray toma on u off"
+
+msgid "bar: workspaces takes a count from 1 to 10"
+msgstr "bar: workspaces toma una cantidad de 1 a 10"
+
+msgid "clock not synced"
+msgstr "reloj sin sincronizar"
+
+msgid "clock not synced by chrony"
+msgstr "reloj sin sincronizar por chrony"
+
+msgid "clock synced by chrony"
+msgstr "reloj sincronizado por chrony"
+
+msgid "display: %s takes minutes, 0 to 999"
+msgstr "display: %s toma minutos, de 0 a 999"
+
+msgid "keyboard: no layout %s to remove"
+msgstr "keyboard: no hay distribución %s que quitar"
+
+msgid "layout: %s was not suggested for the last layout"
+msgstr "layout: %s no se sugirió para la última distribución"
+
+msgid "layout: new takes the words for it"
+msgstr "layout: new toma las palabras para ella"
+
+msgid "layout: no layout before this one"
+msgstr "layout: no hay distribución anterior a esta"
+
+msgid "layout: no saved layout named %s"
+msgstr "layout: no hay ninguna distribución guardada llamada %s"
+
+msgid "layout: no saved or recent layout named %s"
+msgstr "layout: no hay ninguna distribución guardada ni reciente llamada %s"
+
+msgid "layout: restore takes the name"
+msgstr "layout: restore toma el nombre"
+
+msgid "layout: save takes a name"
+msgstr "layout: save toma un nombre"
+
+msgid "notes: no unique note named %s; select its file in Notes"
+msgstr "notes: no hay una nota única llamada %s; elige su archivo en notas"
+
+msgid "notifications: do-not-disturb takes on or off"
+msgstr "notifications: do-not-disturb toma on u off"
+
+msgid "place takes tiled, floating, full, left, right, up, down or min"
+msgstr "place toma tiled, floating, full, left, right, up, down o min"
+
+msgid "reminders: no unique reminder named %s; select it in Calendar"
+msgstr "reminders: no hay un recordatorio único llamado %s; elígelo en calendario"
+
+msgid "reminders: restore takes the reminder's name"
+msgstr "reminders: restore toma el nombre del recordatorio"
+
+msgid "restore takes split, tabs or stacked"
+msgstr "restore toma split, tabs o stacked"
+
+msgid "storage: no drive named %s is plugged in"
+msgstr "storage: no hay ninguna unidad llamada %s conectada"
+
+msgid "that interface is not here"
+msgstr "esa interfaz no está aquí"
+
+msgid "theme: %s is the theme in use"
+msgstr "theme: %s es el tema en uso"
+
+msgid "theme: %s takes a word"
+msgstr "theme: %s toma una palabra"
+
+msgid "theme: alpha takes 0 to 1"
+msgstr "theme: alpha toma de 0 a 1"
+
+msgid "theme: animation takes none, %s, next or back"
+msgstr "theme: animation toma none, %s, next o back"
+
+msgid "theme: face takes neon, argon, xenon, radon or krypton"
+msgstr "theme: face toma neon, argon, xenon, radon o krypton"
+
+msgid "theme: family takes stone, star or banner"
+msgstr "theme: family toma stone, star o banner"
+
+msgid "theme: glyphs takes signs or words"
+msgstr "theme: glyphs toma signs o words"
+
+msgid "theme: icons takes on or off"
+msgstr "theme: icons toma on u off"
+
+msgid "theme: motion takes on or off"
+msgstr "theme: motion toma on u off"
+
+msgid "theme: no look before this one"
+msgstr "theme: no hay un aspecto anterior a este"
+
+msgid "theme: no saved theme named %s"
+msgstr "theme: no hay ningún tema guardado llamado %s"
+
+msgid "theme: no theme of yours named %s"
+msgstr "theme: no hay ningún tema tuyo llamado %s"
+
+msgid "theme: preview takes a palette's name, or off"
+msgstr "theme: preview toma el nombre de una paleta, u off"
+
+msgid "theme: restore takes the name"
+msgstr "theme: restore toma el nombre"
+
+msgid "theme: save takes a name"
+msgstr "theme: save toma un nombre"
+
+msgid "theme: spacing takes none, groups or rows"
+msgstr "theme: spacing toma none, groups o rows"
+
+msgid "theme: text takes bigger or smaller, or a size from 6 to 40"
+msgstr "theme: text toma bigger o smaller, o un tamaño de 6 a 40"
+
+msgid "theme: transparency takes more or less, or a percent from 0 to 50"
+msgstr "theme: transparency toma more o less, o un porcentaje de 0 a 50"
+
+msgid "theme: words take a hue, then accent, warmth, contrast and light"
+msgstr "theme: words toma un tono, luego accent, warmth, contrast y light"
+
+msgid "window: no unique window named %s is open; select it in Workspace"
+msgstr "window: no hay una ventana única llamada %s abierta; elígela en espacio de trabajo"
