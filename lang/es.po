@@ -7103,7 +7103,7 @@ msgstr "%s toma %s"
 msgid "%s, text %s, transparency %s%%"
 msgstr "%s, texto %s, transparencia %s%%"
 
-msgid "animation %s %s from the next opening of the dialog"
+msgid "animation %s %s from the dialog's next opening"
 msgstr "animation %s %s desde la próxima apertura del diálogo"
 
 msgid "animation %s %s none, %s"

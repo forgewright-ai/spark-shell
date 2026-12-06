@@ -755,7 +755,7 @@ anim_step() {   # anim_step NAME|none|next|back -> the receipt; 1 when refused
     esac
     config_set DIALOG_ANIMATION "$_an" >/dev/null; DIALOG_ANIMATION=$_an; export DIALOG_ANIMATION
     dialog_look   # a home that is open, in another window, closes with it
-    if [ "$_an" = none ]; then echo "$(tl 'animation none %s the dialog opens and closes with no motion' "$PANEL_SEP")"; else echo "$(tl 'animation %s %s from the next opening of the dialog' "$_an" "$PANEL_SEP")"; fi
+    if [ "$_an" = none ]; then echo "$(tl 'animation none %s the dialog opens and closes with no motion' "$PANEL_SEP")"; else echo "$(tl "animation %s %s from the dialog's next opening" "$_an" "$PANEL_SEP")"; fi
 }
 theme_family() {   # theme_family [stone|star|banner]
     [ -n "${1:-}" ] || { echo "$(tl 'icon set %s %s stone, star or banner' "$GLYPH_FAMILY" "$PANEL_SEP")"; return; }
