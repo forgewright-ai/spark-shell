@@ -1137,7 +1137,7 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
                 .unwrap_or_default();
             [count, order].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join(crate::ui::SEP)
         }
-        (View::Help, _) => format!("{} shortcuts", app.shortcuts()),
+        (View::Help, _) => spark_theme::lang::trf("%s shortcuts", &app.shortcuts().to_string()),
         _ => String::new(),
     };
     // what a place holds now is no level under it: it stands at the line's end, where a list's count does (v0.169)
@@ -1763,7 +1763,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 // settings' own list (v0.161): two lines, as an app's row, its state under its name
                 let icon = setting_icon(label).map(Icon::Drawn);
                 if shape.two {
-                    Some((m.px(52.0), K::App(spark_theme::lang::tr(name), words, icon, String::new())))
+                    Some((m.px(52.0), K::App(spark_theme::lang::trc("setting", name), words, icon, String::new())))
                 } else {
                     Some((
                         one,
@@ -1771,7 +1771,7 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                             icon,
                             sign: "",
                             swatch: vec![],
-                            name: spark_theme::lang::tr(name),
+                            name: spark_theme::lang::trc("setting", name),
                             muted: false,
                             words,
                             end: End::None,
@@ -3785,7 +3785,7 @@ fn settings(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         pick: None,
         k: K::Name {
             icon: None,
-            name: spark_theme::lang::tr(name),
+            name: spark_theme::lang::trc("setting", name),
             what: crate::ui::setting_words(app, label, purpose),
         },
     }];

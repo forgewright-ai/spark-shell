@@ -41,9 +41,9 @@ system_fix_command() {   # system_fix_command FIX -> the spark-shell command a r
     printf '%s\n' "$_tfc"
 }
 system_check_state() {   # -> "2 problems", "1 problem", "no problems", "not checked yet"
-    [ -s "$SYSTEM_CHECK" ] || { echo 'not checked yet'; return; }
+    [ -s "$SYSTEM_CHECK" ] || { tl 'not checked yet'; echo; return; }
     _tcn=$(sed 1d "$SYSTEM_CHECK" | grep -cE '^(warn|FAIL) ' || :)
-    case $_tcn in 0) echo 'no problems' ;; 1) echo '1 problem' ;; *) echo "$_tcn problems" ;; esac
+    case $_tcn in 0) tl 'no problems' ;; 1) tl '1 problem' ;; *) tl '%s problems' "$_tcn" ;; esac; echo
 }
 system_menu() {   # -> NAME<tab>STATE<tab>LINE, by what needs you first (v0.169): its health, then what it runs
     printf 'check\t%s\ttest the setup and fix problems\n' "$(system_check_state)"
@@ -229,8 +229,8 @@ system_details_facts() {   # -> GROUP<tab>LABEL<tab>VALUE: the machine, the oper
     done
     printf 'hardware\tmodel\t%s\nhardware\tprocessor\t%s\nhardware\tmemory\t%s\nhardware\tdisk\t%s\nhardware\tgraphics\t%s\nhardware\tbattery\t%s\n' \
         "$_tsp" "$_tsc" "$_tsm" "$(storage_here)" "$_tsg" "$_tsb"
-    _tsu=$(power_up); printf 'operating system\tsystem\t%s\noperating system\tkernel\t%s\noperating system\tinit\t%s\noperating system\tpackages\t%s\noperating system\tuptime\t%s\n' \
-        "$(system_os PRETTY_NAME)" "$(uname -r)" "$(init_shape)" "$PM" "${_tsu#up }"
+    printf 'operating system\tsystem\t%s\noperating system\tkernel\t%s\noperating system\tinit\t%s\noperating system\tpackages\t%s\noperating system\tuptime\t%s\n' \
+        "$(system_os PRETTY_NAME)" "$(uname -r)" "$(init_shape)" "$PM" "$(power_span)"
     _tss=''; _tso=''
     if wm_up; then
         _tss=$(wm_version | jq -r '.human_readable // empty' | awk '{ print $1 }')

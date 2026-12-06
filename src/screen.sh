@@ -79,7 +79,8 @@ def shows: ($mirror[.name] // null) as $m | [outs[] | select(.name == $m) | "sho
 '
 display_state() {   # -> "2 screens", "1 screen", nothing with no desktop
     wm_session || return 0
-    screens_json | jq -r 'if type == "array" and length > 0 then (if length == 1 then "1 screen" else "\(length) screens" end) else empty end' 2>/dev/null || :
+    _dsn=$(screens_json | jq -r 'if type == "array" then length else 0 end' 2>/dev/null) || _dsn=0
+    case ${_dsn:-0} in 0|'') ;; 1) tl '1 screen'; echo ;; *) tl '%s screens' "$_dsn"; echo ;; esac
 }
 provide_display_rows() {   # -> the display section as the dialog shows it: the map and a row a screen, the brightness, then idle and lock
     ROWS_READ=$TMP/once; read_once_end

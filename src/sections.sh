@@ -428,8 +428,8 @@ panel_rows_reminders() {   # the ones due (the first with done and a snooze), th
             if [ "$_o" = 1 ]; then printf '%s\t%s\tdone %s\t%s\n' "$PANEL_RING" "$_t" "$_u" "$_x"; else printf '%s\t%s\tshow\t%s\n' "$PANEL_RING" "$_t" "$_x"; fi
         elif [ -n "$_next" ]; then printf '%s\t%s\tmore\t|%s|\n' "$PANEL_RING" "$_t" "$(rem_said "$_s")"; _next=''; fi   # short: the next one ahead; Enter opens the rest
     done < "$TMP/rem.rows"
-    [ -s "$TMP/rem.rows" ] || printf -- '-\tno reminders ahead\tshow\t||||none\n'
-    printf '%s\tnew reminder\tadd\n' "$PANEL_GO"
+    [ -s "$TMP/rem.rows" ] || printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no reminders ahead')"
+    printf '%s\t%s\tadd\n' "$PANEL_GO" "$(tl 'new reminder')"
 }
 panel_rows_bar() {   # the place, a check; then the text size, the workspaces and the tray. A place is one word under its group, so
     # the dialog sets the three side by side on one row (v0.161); the state line keeps the words of a sentence

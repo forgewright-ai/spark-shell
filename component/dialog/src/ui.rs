@@ -793,6 +793,7 @@ pub(crate) fn key_groups(app: &App, pages: usize) -> Vec<KeyGroup> {
             group
                 .into_iter()
                 .map(|(t, key)| {
+                    let t = if key { t } else { hint_words(&t) };
                     let named: Vec<_> = if key { t.split(' ').filter_map(key_of).collect() } else { vec![] };
                     // an action a person's own keys left with no key has no chip: its label goes with it
                     let actions: Vec<_> = named.iter().copied().filter(|a| !app.cfg.keys.label(*a).is_empty()).collect();
@@ -803,6 +804,17 @@ pub(crate) fn key_groups(app: &App, pages: usize) -> Vec<KeyGroup> {
         })
         .filter(|group: &KeyGroup| group.iter().all(|(t, k, _)| !*k || !t.is_empty()))
         .collect()
+}
+
+/// The words of a key hint in the person's language: the catalog holds them in lowercase, as the bar draws them; a
+/// sentence it does not hold stays as it is, its trailing space too.
+fn hint_words(t: &str) -> String {
+    let low = t.trim_end().to_lowercase();
+    let said = spark_theme::lang::tr(&low);
+    if said == low {
+        return t.to_string();
+    }
+    format!("{}{}", said, &t[t.trim_end().len()..])
 }
 
 /// Whether a group of the key bar is one of the keys a change on trial takes: Enter, Esc.
@@ -1019,7 +1031,7 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
             let (label, name, purpose) = SETTINGS[*i];
             // a setting's row sits under its group's heading in Settings (#137) and under the settings' heading when
             // found from the home (#169): the row column either way, its state or its purpose muted after it
-            pen.put(4, y, &spark_theme::lang::tr(name), pal.fg, false, lit);
+            pen.put(4, y, &spark_theme::lang::trc("setting", name), pal.fg, false, lit);
             let words = setting_words(app, label, purpose);
             pen.put(
                 PURPOSE_X,

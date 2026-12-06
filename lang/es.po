@@ -567,3 +567,192 @@ msgstr "vi"
 
 msgid "Sa"
 msgstr "sá"
+
+
+# --- home details
+msgid "1 screen"
+msgstr "1 pantalla"
+
+msgid "%s screens"
+msgstr "%s pantallas"
+
+msgid "not checked yet"
+msgstr "aún sin revisar"
+
+msgid "no problems"
+msgstr "sin problemas"
+
+msgid "1 problem"
+msgstr "1 problema"
+
+msgid "%s problems"
+msgstr "%s problemas"
+
+msgid "up %s"
+msgstr "activo %s"
+
+msgid "%s day"
+msgid_plural "%s days"
+msgstr[0] "%s día"
+msgstr[1] "%s días"
+
+msgid "%s hour"
+msgid_plural "%s hours"
+msgstr[0] "%s hora"
+msgstr[1] "%s horas"
+
+msgid "%s minute"
+msgid_plural "%s minutes"
+msgstr[0] "%s minuto"
+msgstr[1] "%s minutos"
+
+msgid "nothing in ~ yet"
+msgstr "nada en ~ todavía"
+
+msgid "1 item in ~"
+msgstr "1 elemento en ~"
+
+msgid "%s items in ~"
+msgstr "%s elementos en ~"
+
+msgid "no windows"
+msgstr "sin ventanas"
+
+msgid "1 window"
+msgstr "1 ventana"
+
+msgid "%s windows"
+msgstr "%s ventanas"
+
+msgid "no desktop"
+msgstr "sin escritorio"
+
+msgid "no reminders ahead"
+msgstr "no hay recordatorios próximos"
+
+msgid "new reminder"
+msgstr "nuevo recordatorio"
+
+msgid "%s shortcuts"
+msgstr "%s atajos"
+
+msgid "loading home"
+msgstr "cargando inicio"
+
+msgid "loading the model"
+msgstr "cargando el modelo"
+
+msgid "thinking"
+msgstr "pensando"
+
+msgid "drawing the waveform"
+msgstr "dibujando la onda"
+
+
+# --- key hints
+msgid "actions"
+msgstr "acciones"
+
+msgid "all apps"
+msgstr "todas las aplicaciones"
+
+msgid "all windows"
+msgstr "todas las ventanas"
+
+msgid "apply"
+msgstr "aplicar"
+
+msgid "back"
+msgstr "atrás"
+
+msgid "back to list"
+msgstr "volver a la lista"
+
+msgid "change"
+msgstr "cambiar"
+
+msgid "choose"
+msgstr "elegir"
+
+msgid "close"
+msgstr "cerrar"
+
+msgid "close details"
+msgstr "cerrar detalles"
+
+msgid "copy"
+msgstr "copiar"
+
+msgid "copy hex"
+msgstr "copiar hex"
+
+msgid "decline"
+msgstr "rechazar"
+
+msgid "details"
+msgstr "detalles"
+
+msgid "discard"
+msgstr "descartar"
+
+msgid "duplicate"
+msgstr "duplicar"
+
+msgid "explore"
+msgstr "explorar"
+
+msgid "export"
+msgstr "exportar"
+
+msgid "history"
+msgstr "historial"
+
+msgid "here"
+msgstr "aquí"
+
+msgid "keep"
+msgstr "conservar"
+
+msgid "list"
+msgstr "lista"
+
+msgid "month"
+msgstr "mes"
+
+msgid "move"
+msgstr "mover"
+
+msgid "nav"
+msgstr "ir"
+
+msgid "new"
+msgstr "nuevo"
+
+msgid "next"
+msgstr "siguiente"
+
+msgid "open"
+msgstr "abrir"
+
+msgid "palette"
+msgstr "paleta"
+
+msgid "ren"
+msgstr "renombrar"
+
+msgid "run"
+msgstr "ejecutar"
+
+msgid "save"
+msgstr "guardar"
+
+msgid "trash"
+msgstr "papelera"
+
+msgid "remove"
+msgstr "quitar"
+
+
+msgid "setting|network"
+msgstr "ethernet"
+

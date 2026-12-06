@@ -21,8 +21,13 @@ power_closes() {   # -> what logout, restart and shutdown close: "closes 2 windo
     win_facts | jq -r '[.windows[]? | .label | split(": ")[0]] as $a | ($a | length) as $n
         | if $n == 0 then "nothing open to close" else "closes \($n) window\(if $n == 1 then "" else "s" end): \($a | unique | join(", "))" end' 2>/dev/null || echo 'closes every window'
 }
+power_span() {   # -> "3 days", "12 minutes": how long the machine has been up, in the language
+    _psu=$(awk '{ s = int($1); if (s >= 172800) print "d", int(s / 86400); else if (s >= 86400) print "d 1"; else if (s >= 7200) print "h", int(s / 3600); else if (s >= 3600) print "h 1"; else print "m", int(s / 60) }' "$BAR_PROC/uptime" 2>/dev/null) || return 0
+    [ -n "$_psu" ] || return 0
+    case $_psu in d*) tln "${_psu#d }" '%s day' '%s days' ;; h*) tln "${_psu#h }" '%s hour' '%s hours' ;; *) tln "${_psu#m }" '%s minute' '%s minutes' ;; esac
+}
 power_up() {   # -> "up 3 days", "up 12 minutes"
-    awk '{ s = int($1); if (s >= 172800) printf "up %d days\n", s / 86400; else if (s >= 86400) print "up 1 day"; else if (s >= 7200) printf "up %d hours\n", s / 3600; else if (s >= 3600) print "up 1 hour"; else printf "up %d minutes\n", s / 60 }' "$BAR_PROC/uptime" 2>/dev/null
+    _pus=$(power_span); [ -z "$_pus" ] || { tl 'up %s' "$_pus"; echo; }
 }
 power_logind() {   # power_logind KEY DEFAULT -> logind's setting, last drop-in wins
     _pv=$2

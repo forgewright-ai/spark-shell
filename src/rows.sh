@@ -675,17 +675,17 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
 provide_rows_place() { case $1 in theme) appearance_sections ;; window) provide_rows_window ;; layout) provide_rows_layout ;; *) cat ;; esac; }   # stdin: a rows resource -> the same as the workspace place shows it
 provide_rows_window() {   # stdin: the window section's rows -> the same with the workspace facts in; no sway: no rows
     screens_json | jq -c 'if type == "array" then . else [] end' > "$TMP/win.screens" 2>/dev/null || echo '[]' > "$TMP/win.screens"   # the screens' models, for the headings
-    jq -c --slurpfile facts "$TMP/win.facts" --slurpfile screens "$TMP/win.screens" --arg sep "$PANEL_SEP" '
+    jq -c --slurpfile facts "$TMP/win.facts" --slurpfile screens "$TMP/win.screens" --arg sep "$PANEL_SEP" --arg w_none "$(tl 'no windows')" --arg w_one "$(tl '1 window')" --arg w_many "$(tl '%s windows')" --arg w_nodesk "$(tl 'no desktop')" '
         def step($n; $a; $w): {name: $n, arguments: $a, said: $w};
         def outs: $screens[0] // [] | map(select(type == "object" and (.name | type) == "string"));
         '"$SCREEN_CALLED_JQ"'
         def screened: . as $g | if ($g | type) != "string" then $g else (first(outs[] | {key: " \($sep) \(.name)", value: " \($sep) \(called)"} | select(.key as $k | $g | endswith($k))) // null) as $s
             | if $s == null then $g else $g[0:($g | length) - ($s.key | length)] + $s.value end end;   # a screen by its model, as the display place shows it; the port where two share one or it has none (v0.162.1)
         ($facts[0] // null) as $f
-        | if $f.here == null then .state = "no desktop" | .rows = []
+        | if $f.here == null then .state = $w_nodesk | .rows = []
           else (($f.windows | map({key: (.id | tostring), value: .})) | from_entries) as $by
             | ($f.windows | length) as $n
-            | .state = (if $n == 0 then "no windows" elif $n == 1 then "1 window" else "\($n) windows" end)
+            | .state = (if $n == 0 then $w_none elif $n == 1 then $w_one else ($w_many | sub("%s"; ($n | tostring))) end)
             | ([.rows[] | select(.tool.name == "window_capture" and .tool.arguments.what == "window") | .key // empty][0] // null) as $capkey
             | ([.rows[] | select(.tool.name == "window_focus") | . as $r | $r.tool.arguments.name as $id | $by[$id] as $w | select($w != null)
                 | $r + {group: ($w.group | screened), ws: $w.ws, front: $w.front,

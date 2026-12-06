@@ -183,6 +183,16 @@ pub fn tr(msg: &str) -> String {
     catalog().and_then(|c| c.get(msg)).unwrap_or(msg).to_string()
 }
 
+/// A message said under a context: the catalog may hold "context|message" where one English word needs two words in
+/// another language (the group network and the wired connection's row); without it, the plain message.
+pub fn trc(ctx: &str, msg: &str) -> String {
+    let key = format!("{ctx}|{msg}");
+    match catalog().and_then(|c| c.get(&key)) {
+        Some(s) => s.to_string(),
+        None => tr(msg),
+    }
+}
+
 /// A counted message: `one` has %s for the count (as the sh side writes it), `many` is the English plural.
 pub fn trn(n: u64, one: &str, many: &str) -> String {
     let form = match catalog().and_then(|c| c.get_n(one, n)) {

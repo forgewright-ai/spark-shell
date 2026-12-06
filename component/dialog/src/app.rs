@@ -1498,14 +1498,14 @@ impl App {
             return Some((Work::March, words));
         }
         if let Some(w) = self.wait {
-            return Some((w, if w == Work::Swell { "loading the model" } else { "thinking" }.to_string()));
+            return Some((w, spark_theme::lang::tr(if w == Work::Swell { "loading the model" } else { "thinking" })));
         }
         if self.home_reading() && felt(self.born) {
-            return Some((Work::Read, "loading home".to_string()));
+            return Some((Work::Read, spark_theme::lang::tr("loading home")));
         }
         if let Some((name, since)) = self.folder_coming() {
             if felt(since) {
-                return Some((Work::Read, format!("loading {name}")));
+                return Some((Work::Read, spark_theme::lang::trf("loading %s", &name)));
             }
         }
         let first = self.shown().into_iter().find(|&p| {
@@ -3680,7 +3680,7 @@ impl App {
             Item::StepOf(k) => self.step_call(*k).map(|c| self.step_words(&c)),
             Item::Here => self.picking.as_ref().map(|pk| pk.what.clone()),
             Item::Dest(d) => Some(spark_theme::lang::tr(DESTS[*d].name)),
-            Item::Setting(i) => Some(spark_theme::lang::tr(SETTINGS[*i].1)),
+            Item::Setting(i) => Some(spark_theme::lang::trc("setting", SETTINGS[*i].1)),
             Item::Key(words, _) => Some(words.clone()),
             _ => None,
         }
@@ -3827,7 +3827,7 @@ impl App {
                 }
                 return (!parts.is_empty()).then(|| parts.join(sep));
             }
-            "help" => return Some(format!("{} shortcuts", self.shortcuts())),
+            "help" => return Some(spark_theme::lang::trf("%s shortcuts", &self.shortcuts().to_string())),
             // system: the last check, as its check row says it (the dialog design notes, v0.129)
             "system" => {
                 return prov("system")
@@ -9351,8 +9351,8 @@ impl App {
     pub fn view_wait(&self) -> Option<String> {
         let pv = self.preview.as_ref().filter(|_| self.view == View::Preview)?;
         match &pv.shown {
-            None if !pv.failed && pv.asked.elapsed() >= crate::ui::LAUNCH_FELT => Some(format!("loading {}", pv.row().text)),
-            Some(pg) if pg.sound.is_some() && pv.heard.is_none() => Some("drawing the waveform".to_string()),
+            None if !pv.failed && pv.asked.elapsed() >= crate::ui::LAUNCH_FELT => Some(spark_theme::lang::trf("loading %s", &pv.row().text)),
+            Some(pg) if pg.sound.is_some() && pv.heard.is_none() => Some(spark_theme::lang::tr("drawing the waveform")),
             _ => None,
         }
     }

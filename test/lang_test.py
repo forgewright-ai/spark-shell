@@ -77,6 +77,8 @@ def used():
     add("click the mic", "component/dialog/src/ui.rs")
     add("off", "component/dialog/src/ui.rs")
     add("search or ask", "component/dialog/src/app.rs PLACEHOLDER")
+    for w in ("loading the model", "thinking", "loading home", "drawing the waveform"):
+        add(w, "component/dialog/src/app.rs the work words")
     add("search", "component/dialog/src/app.rs PLACEHOLDER_SEARCH")
     return found
 
