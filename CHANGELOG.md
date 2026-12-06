@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.192.5
+
+- Screen readers and the MCP read each screen's brightness by its own
+  level. Before, every screen's said the focused screen's.
+
 ## v0.192
 
 - The bar has a grip, the pad's thin line, before every group. Drag it

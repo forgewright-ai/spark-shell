@@ -292,6 +292,8 @@ pub struct Module {
     /// A level for each screen, by its port, where the line says one: the brightness. Each output's bar shows its own
     /// screen's, and a screen the line does not name has none of it.
     pub outputs: Vec<(String, i32)>,
+    /// Each screen's label, by its port, where the line says one: a screen's target names that screen's level.
+    pub labels: Vec<(String, String)>,
 }
 
 impl Module {
@@ -333,6 +335,17 @@ impl Module {
                         .collect()
                 })
                 .unwrap_or_default(),
+            labels: o
+                .get("labels")
+                .and_then(Value::as_object)
+                .map(|ports| {
+                    ports
+                        .iter()
+                        .filter_map(|(port, label)| Some((plain(port), plain(label.as_str()?).trim().to_string())))
+                        .filter(|(port, label)| !port.is_empty() && !label.is_empty())
+                        .collect()
+                })
+                .unwrap_or_default(),
         })
     }
 
@@ -359,6 +372,14 @@ impl Module {
     /// The module's name and state in words: its label, else its name; never empty.
     pub fn title(&self) -> String {
         self.label.clone().unwrap_or_else(|| self.name.clone())
+    }
+
+    /// Its title on an output's bar: that screen's label where the line says one, else its title.
+    pub fn title_on(&self, output: &str) -> String {
+        self.labels
+            .iter()
+            .find(|(port, _)| port == output)
+            .map_or_else(|| self.title(), |(_, label)| label.clone())
     }
 
     /// What follows its number: its unit, the percent sign where it has none.
@@ -1550,7 +1571,7 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
                 format!("{}.{word}", p.m.name),
                 rect,
                 kind,
-                p.m.title(),
+                p.m.title_on(scene.output),
                 tone,
                 what,
                 To::Shell {
@@ -4903,8 +4924,13 @@ mod tests {
     #[test]
     fn each_screen_shows_and_sets_its_own_brightness() {
         // the line says a level for each screen: A at 30, B at 80; the focused one's is the module's own
-        let line = r#"[{"name":"light","group":"screen","sign":"\u263c","level":80,"set":true,"pinned":true,"outputs":{"A":30,"B":80,"":5,"C":"x"}}]"#;
+        let line = r#"[{"name":"light","group":"screen","sign":"\u263c","level":80,"set":true,"pinned":true,"outputs":{"A":30,"B":80,"":5,"C":"x"},"label":"brightness 80%","labels":{"A":"brightness 30%","B":"brightness 80%","":"x","C":3}}]"#;
         let m = mods(line);
+        assert_eq!(
+            m[0].labels,
+            [("A".to_string(), "brightness 30%".to_string()), ("B".to_string(), "brightness 80%".to_string())],
+            "a port with no name or no label is none"
+        );
         assert_eq!(
             m[0].outputs,
             [("A".to_string(), 30), ("B".to_string(), 80)],
@@ -4923,6 +4949,12 @@ mod tests {
         let (a, b) = (on("A", &levels), on("B", &levels));
         assert_eq!((number(&a), number(&b)), (("light@A".to_string(), 30), ("light@B".to_string(), 80)));
         assert_eq!(target(&a, "light.gauge").what, What::Gauge { full: 2 });
+        // each screen's targets name that screen's level, not the focused one's
+        for (l, name) in [(&a, "brightness 30%"), (&b, "brightness 80%")] {
+            for id in ["light.name", "light.pct", "light.gauge"] {
+                assert_eq!(target(l, id).name, name, "{id}");
+            }
+        }
         // a screen the line does not name has no brightness on its bar
         assert_eq!(on("C", &levels).find("light.name"), None);
         // the wheel on A's bar steps A's level, and its click says A
@@ -4942,6 +4974,7 @@ mod tests {
         for output in ["A", "C"] {
             let l = lay_on(output, 1200, Edge::Top, Status::Ok, &plain, &levels, &five(), None, &ten());
             assert_eq!(number(&l), ("light".to_string(), 60), "{output}");
+            assert_eq!(target(&l, "light.name").name, "light", "no labels: the module's own title on every bar");
         }
     }
 

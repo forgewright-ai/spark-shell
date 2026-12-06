@@ -5185,15 +5185,15 @@ _fl=$(SPARK_BAR=1 SPARK_SHELL_SYS=$H/sysb SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh
 # each screen's own (v0.192): spark's bar's line says the brightness of each screen whose can be set, by its port, so
 # each output's bar shows its own; sway's bar is told none. The wheel on a screen's bar steps that screen's, and a port
 # that is no screen's sets nothing
-_lo=$(SPARK_BAR=1 SPARK_SHELL_SYS=$H/sysb SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar status --once 2>/dev/null | jq -c '.[] | select(.name == "light") | .outputs')
-_ls=$(SPARK_SHELL_SYS=$H/sysb SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar status --once 2>/dev/null | jq -c '[.[] | select(.name == "light") | has("outputs")] | any')
+_lo=$(SPARK_BAR=1 SPARK_SHELL_SYS=$H/sysb SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar status --once 2>/dev/null | jq -c '.[] | select(.name == "light") | [.outputs, .labels]')
+_ls=$(SPARK_SHELL_SYS=$H/sysb SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar status --once 2>/dev/null | jq -c '[.[] | select(.name == "light") | has("outputs") or has("labels")] | any')
 rm -f "$HOME/bctl.log"; printf '[\n,{"name":"light","instance":"gauge","button":4,"output":"eDP-1"}\n,{"name":"light","instance":"name","button":4,"output":"HDMI-A-9"}\n' > "$H/lclicks"
 SPARK_BAR=1 SPARK_SHELL_SYS=$H/sysb SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar status < "$H/lclicks" > /dev/null 2>&1 & bp=$!
 for _i in $(seq 1 100); do grep -q ' set ' "$HOME/bctl.log" 2>/dev/null && break; sleep .1; done; sleep 0.5
 kill "$bp" 2>/dev/null || :; wait "$bp" 2>/dev/null || :
 _lb=$(grep ' set ' "$HOME/bctl.log" 2>/dev/null | paste -sd'|' -); rm -f "$HOME/brightness" "$H/lclicks"
-[ "$_lo" = '{"eDP-1":47}' ] && [ "$_ls" = false ] && [ "$_lb" = '-q -c backlight --device amdgpu_bl1 set 52%' ] \
-    && ok "spark's bar, each screen's brightness (v0.192): the line says it by the screen's port, the built-in one's 47 and none for a monitor that cannot be set; sway's bar is told none; the wheel on the built-in screen's bar steps its backlight to 52, and a port that is no screen's sets nothing" || bad "light per screen" "$_lo | $_ls | $_lb"
+[ "$_lo" = '[{"eDP-1":47},{"eDP-1":"brightness 47%"}]' ] && [ "$_ls" = false ] && [ "$_lb" = '-q -c backlight --device amdgpu_bl1 set 52%' ] \
+    && ok "spark's bar, each screen's brightness (v0.192): the line says it by the screen's port, the built-in one's 47 and none for a monitor that cannot be set, and each port's label (v0.192.5); sway's bar is told none; the wheel on the built-in screen's bar steps its backlight to 52, and a port that is no screen's sets nothing" || bad "light per screen" "$_lo | $_ls | $_lb"
 # the signs only a Monaspace face draws (v0.148.1): the suite's FONT is DejaVu Sans Mono, so the lines above carry the ones it has; a Monaspace face in the home gets its own
 _nd=${XDG_DATA_HOME:-$HOME/.local/share}/fonts/monaspace-neon; _nk=1; [ -d "$_nd" ] || { _nk=''; mkdir -p "$_nd"; for _s in Regular Bold Italic BoldItalic; do : > "$_nd/MonaspaceNeon-$_s.otf"; done; }
 _fk=$(FONT='Monaspace Neon:size=12' SPARK_BAR=1 SPARK_SHELL_SYS=$H/sysb SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar status --once 2>/dev/null | _ff kb); [ -n "$_nk" ] || rm -rf "$_nd"
