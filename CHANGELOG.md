@@ -1,5 +1,12 @@
 # Changelog
 
+## v0.187.2
+
+- The progress indicator shows for every slow wait. System > space stood
+  blank with none, and System > software showed it late: the dialog drew
+  it only when something else changed on screen. A place's rows and a
+  running step had the same gap.
+
 ## v0.187.1
 
 - The bar's menu icon is the size of its other icons: three 2 px bars

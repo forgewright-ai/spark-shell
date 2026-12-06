@@ -1672,10 +1672,8 @@ fn main() {
                 dirty |= card != app.trial_card().map(|(_, left)| left);
                 // a receipt left the message's row: a frame without it
                 dirty |= said != app.reply.is_some();
-                // a frame for the march while it shows, and when the work starts or ends; none for work nothing shows (#196).
-                // The view's wait shows it on the message's row from the moment the wait is felt
-                let march = app.cfg.progress && (app.thinking() || app.view == View::Apps && app.apps.pending.is_some() || app.files.batch.is_some());
-                dirty |= frame_for_tick(was, app.busy(), march || app.view_wait().is_some() || app.page_coming());
+                // a frame for the march while it shows, and when the work starts or ends; none for work nothing shows (#196)
+                dirty |= frame_for_tick(was, app.busy(), app.redraws());
                 // a window still unseen after a moment is shown whatever is drawn: never a dialog that cannot be seen
                 if unseen && started.elapsed() >= Duration::from_millis(1500) {
                     reveal();
