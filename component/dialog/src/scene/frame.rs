@@ -336,9 +336,14 @@ pub(super) fn named(m: &Metrics, name: &str, words: &str) -> Row {
     }
 }
 
-/// A page's lines as rows: a line in bold a group's name, an empty one air, the rest in the text's own size. As many
-/// as `most`.
-pub(super) fn lines(m: &Metrics, pg: &Page, skip: usize, most: usize) -> Vec<Row> {
+/// The most characters a line of a page holds, wrapped: a common reading measure (v0.190).
+pub(super) const MEASURE: usize = 90;
+
+/// A page's lines as rows: a line in bold a group's name, an empty one air, the rest in the text's own size, wrapped to
+/// the room with the same margin at each side and at most MEASURE characters, its spaces kept (a check's columns, a
+/// license's indent). As many lines as `most`. A full screen cut every line at the list's 640 pixels (v0.190).
+pub(super) fn lines(m: &Metrics, pg: &Page, skip: usize, most: usize, room: f64) -> Vec<Row> {
+    let n = (((room - m.px(48.0)) / m.cw).floor().max(8.0) as usize).min(MEASURE);
     let mut out: Vec<Row> = vec![];
     for (i, l) in pg.lines.iter().enumerate().skip(skip).take(most) {
         if l.trim().is_empty() {
@@ -348,11 +353,13 @@ pub(super) fn lines(m: &Metrics, pg: &Page, skip: usize, most: usize) -> Vec<Row
         } else if pg.bold.contains(&i) {
             out.push(head(m, l.trim()));
         } else {
-            out.push(Row {
-                h: m.px(26.0),
-                pick: None,
-                k: K::Words(l.clone(), Size::Main, false, false),
-            });
+            for part in crate::ui::conversation_rows(l.trim_end(), n) {
+                out.push(Row {
+                    h: m.px(26.0),
+                    pick: None,
+                    k: K::Words(part, Size::Main, false, false),
+                });
+            }
         }
     }
     while matches!(out.last(), Some(Row { k: K::Gap(_), .. })) {
@@ -576,7 +583,7 @@ pub(super) fn row(app: &App, pen: &Pen, p: usize, r: &model::Row, room: f64) -> 
                     });
                 } else if !pg.lines.is_empty() {
                     let skip = usize::from(pg.lines.first().is_some_and(|l| l.trim() == r.text.trim()));
-                    look.body.extend(lines(&m, pg, skip, 60));
+                    look.body.extend(lines(&m, pg, skip, 60, room));
                 } else if let Some(say) = &pg.say {
                     look.body.extend(prose(&m, say, room, true));
                 }

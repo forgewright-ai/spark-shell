@@ -492,7 +492,7 @@ layout_keyboard() {   # layout_keyboard [next | add LAYOUT | remove LAYOUT | LAY
             _kr=$(printf '%s\n' $KEYBOARD | grep -vxF -- "$2" | tr '\n' ' ' | sed 's/ $//')
             [ -n "$_kr" ] || refuse "$(tl '%s is the only layout: add another first' "$2")"
             layout_keyboard $_kr ;;
-        '') if [ -z "$KEYBOARD" ]; then echo "$(tl "keyboard: sway's own layout (spark-shell desktop keyboard us br sets some)")"; return 0; fi
+        '') if [ -z "$KEYBOARD" ]; then echo "$(tl 'keyboard: %s (default; spark-shell desktop keyboard us br sets some)' "${XKB_DEFAULT_LAYOUT:-us}")"; return 0; fi
             _a=$(kb_names | cut -f1); _i=0
             for _x in $KEYBOARD; do if [ "$_i" = "${_a:-0}" ]; then echo "$PANEL_TICK $_x"; else echo "  $_x"; fi; _i=$((_i + 1)); done ;;
         next) wm_up || refuse "switches the desktop's keyboard: run it inside it (Super+Ctrl+space)"

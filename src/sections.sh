@@ -6,7 +6,7 @@
 panel_title() {   # panel_title SECTION -> the lines that say what opened the panel; glance: the date, the facts, an alarm line
     case $1 in
         vpn) echo "$(panel_col vpn)$(tl 'WireGuard and OpenVPN profiles')" ;;
-        firewall) echo "$(panel_col firewall)$(tl 'traffic rules and guarded recovery')" ;;
+        firewall) if [ -n "$(firewall_setup_need)" ]; then echo "$(panel_col firewall)$(tl 'not set up')"; else echo "$(panel_col firewall)$(tl 'set up')"; fi ;;   # a state, as every row says one; its rules need the helper's read
         printers) echo "$(panel_col printers)$(printer_summary)" ;;
         scanners) if _ss=$(scanner_status 2>/dev/null); then
                 _n=$(printf '%s' "$_ss" | jq '.scanners | length')
@@ -14,7 +14,7 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
             else echo "$(panel_col scanners)$(tl 'no scanner answers')"; fi ;;
         lan) _l=$(bar_lan); case $_l in up*) echo "$(panel_col lan)$(tl 'up') $PANEL_SEP ${_l#up }" ;; down) echo "$(panel_col lan)$PANEL_WARN $(tl 'down: no carrier on the wire')" ;; *) echo "$(panel_col lan)$(tl 'no wire')" ;; esac ;;
         wifi) _t=$(wifi_tool); _c=$(wifi_connected); _w=$(bar_wifi)
-            if [ -z "$_t" ]; then echo "$(panel_col wifi)$(tl 'no service answers')"
+            if [ -z "$_t" ]; then echo "$(panel_col wifi)$(tl 'not available')"
             elif [ -z "$_c" ]; then echo "$(panel_col wifi)$(tl 'not connected')"
             else case $_w in *' '*) _a=${_w#* } ;; *) _a='' ;; esac; echo "$(panel_col wifi)$(panel_bars "${_w%% *}") $_c${_a:+ $PANEL_SEP $_a}"; fi ;;
         bt) _b=$(bar_bt); case $_b in name*) echo "$(panel_col bt)$PANEL_DOT ${_b#name }" ;; on) echo "$(panel_col bt)$(tl on) $PANEL_SEP $(tl 'nothing connected')" ;; off) echo "$(panel_col bt)$(tl off)" ;; *) echo "$(panel_col bt)$(tl 'no controller')" ;; esac ;;
@@ -39,7 +39,7 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
         display) _b=$(light_get); if [ -n "$_b" ]; then echo "$(panel_col display)$(tl 'brightness %s%%' "$_b")"; else echo "$(panel_col display)$(tl 'idle %s' "$(idle_words "$DISPLAY_IDLE")")"; fi ;;   # short: the rows say the minutes
         mouse) echo "$(panel_col mouse)$(tl 'speed %s' "$MOUSE_SPEED") $PANEL_SEP $(tl 'natural scroll %s' "$(tl "$MOUSE_SCROLL")")" ;;
         touchpad) echo "$(panel_col touchpad)$(tl 'tap to click %s' "$(tl "$TOUCHPAD_TAP")") $PANEL_SEP $(tl 'natural scroll %s' "$(tl "$TOUCHPAD_SCROLL")")" ;;
-        keyboard) _k=$(kb_active); if [ -n "$_k" ]; then echo "$(panel_col keyboard)$_k $PANEL_SEP $(tln "$(printf '%s\n' $KEYBOARD | grep -c .)" '%s layout' '%s layouts')"; elif [ -n "$KEYBOARD" ]; then echo "$(panel_col keyboard)$KEYBOARD"; else echo "$(panel_col keyboard)$(tl "sway's own layout")"; fi ;;
+        keyboard) _k=$(kb_active); if [ -n "$_k" ]; then echo "$(panel_col keyboard)$_k $PANEL_SEP $(tln "$(printf '%s\n' $KEYBOARD | grep -c .)" '%s layout' '%s layouts')"; elif [ -n "$KEYBOARD" ]; then echo "$(panel_col keyboard)$KEYBOARD"; else echo "$(panel_col keyboard)$(tl '%s (default)' "${XKB_DEFAULT_LAYOUT:-us}")"; fi ;;
         bar) if [ "$DESKTOP_BAR" = yes ]; then echo "$(panel_col bar)$(tl 'shown %s' "$(bar_place_words "$BAR_POSITION")")"; else echo "$(panel_col bar)$(tl hidden) $PANEL_SEP $(tl '%s opens the dialog' "$(panel_keys "$(layout_keys | awk '$2 == "home.open." {print $1; exit}')")")"; fi ;;
         media) media_title ;;
         notifications) if ! notify_up || [ -n "$(notify_other)" ]; then echo "$(panel_col notifications)$(notify_why)"
@@ -220,7 +220,7 @@ panel_rows_wifi() {   # one row a network: the one in use, the saved ones in rea
 }
 panel_rows_bt() {   # native adapter and device references survive every row action
     if ! bt_targets > "$TMP/bt.targets"; then
-        printf -- '-\t%s\tshow\n' "$(jq -r '.receipt // "Bluetooth discovery failed"' "$TMP/bt.targets" | scrub_text)"; return 0
+        printf -- '-\t%s\tshow\n' "$(jq -r '.receipt // "bluetooth discovery failed"' "$TMP/bt.targets" | scrub_text)"; return 0
     fi
     jq -r --arg dot "$PANEL_DOT" --arg ring "$PANEL_RING" '
         . as $all | .adapters[] | . as $adapter
@@ -341,7 +341,7 @@ panel_rows_display() {   # the idle and lock minutes (the other picks in a full 
     ! wm_session || touch_devices | while IFS="$TAB" read -r _ti _tn _; do printf -- '-\t%s\tshow\n' "$(tl 'touch %s %s %s' "$_tn" "$PANEL_SEP" "$(touch_words "$_ti")")"; done   # each touchscreen and pen, and its screen
 }
 panel_rows_keyboard() {   # the layouts, the one in use marked, a new one; then typing: each setting a row that changes in place (v0.169)
-    if [ -z "$KEYBOARD" ]; then printf -- "-\tsway's own layout\tshow\tlayouts||||own-layout\n"
+    if [ -z "$KEYBOARD" ]; then printf -- '-\t%s (default)\tshow\tlayouts||||own-layout\n' "${XKB_DEFAULT_LAYOUT:-us}"
     else
         _a=$(kb_active)
         for _x in $KEYBOARD; do if [ "$_x" = "$_a" ] || [ -z "$_a" ]; then printf '%s\t%s\tshow\tlayouts\n' "$PANEL_TICK" "$_x"; else printf -- '-\t%s\tuse %s\tlayouts\n' "$_x" "$_x"; fi; done
