@@ -344,8 +344,9 @@ def focus_existing():
 
 
 def ask_section(runtime, section):
-    """A section for the open home to go to (a bar block's click): one word, written whole, then taken
-    by the dialog on its tick (component/dialog/src/goto.rs); an older request is replaced."""
+    """A section for the open home to go to (a bar block's click), or a file's whole path for it to view: one
+    line, written whole, then taken by the dialog on its tick (component/dialog/src/goto.rs); an older request
+    is replaced."""
     temp = runtime / ("spark-home.goto.%d" % os.getpid())
     fd = os.open(temp, os.O_CREAT | os.O_WRONLY | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
     with os.fdopen(fd, "w") as f:
@@ -353,7 +354,7 @@ def ask_section(runtime, section):
     os.replace(temp, runtime / "spark-home.goto")
 
 
-def launch(shell, section, own):
+def launch(shell, section, own, quiet=False):
     """Home started: as a window of the dialog's own (spark-shell dialog asked for one), or in the terminal's."""
     if own:
         argv = [shell, "dialog"]
@@ -363,13 +364,22 @@ def launch(shell, section, own):
         env = None
     if section:
         argv.append(section)
-    return subprocess.Popen(argv, stdin=subprocess.DEVNULL, env=env, start_new_session=True)
+    # QUIET: a file handed over by xdg-open, whose terminal hears nothing from the home it starts
+    out = subprocess.DEVNULL if quiet else None
+    return subprocess.Popen(argv, stdin=subprocess.DEVNULL, stdout=out, stderr=out, env=env, start_new_session=True)
 
 
-def open_home(shell, section=None):
+def file_ok(path):
+    """A file home is asked to view: a whole path of 4096 bytes at most, no control character (goto.rs reads it so)."""
+    return path.startswith("/") and len(os.fsencode(path)) <= 4096 and not re.search(r"[\x00-\x1f\x7f]", path)
+
+
+def open_home(shell, section=None, file=None):
     section = section or None   # an empty word is no section: Super+Space and the bar's sign ask for none
     if section is not None and not re.fullmatch(r"[a-z]{1,32}", section):
         raise ValueError("a section is one word in lowercase letters")
+    if file is not None and not file_ok(file):
+        raise ValueError("a file to view is a whole path with no control character, 4096 bytes at most")
     runtime = Path(os.environ.get("XDG_RUNTIME_DIR", str(config_dir())))
     runtime.mkdir(mode=0o700, parents=True, exist_ok=True)
     lock = os.open(runtime / "spark-home.lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
@@ -377,11 +387,13 @@ def open_home(shell, section=None):
         fcntl.flock(handle, fcntl.LOCK_EX)
         if section and home_id(wm("-t", "get_tree")) is not None:
             ask_section(runtime, section)   # home is open: it goes there, its draft and its way back kept
+        if file:
+            ask_section(runtime, file)   # open or about to be: either takes it on its tick, a new one within ten seconds
         if focus_existing():
             return
         # the dialog's own window first; where it cannot open one (a library it draws with is missing), the terminal's
         for own in (True, False):
-            child = launch(shell, section, own)
+            child = launch(shell, section, own, quiet=file is not None)
             # Hold the launch lock until the compositor owns the window. Concurrent
             # invocations then focus it instead of racing a second window into view.
             deadline = time.monotonic() + 10
@@ -410,7 +422,9 @@ def open_home(shell, section=None):
 
 def main(argv):
     command, source, *rest = argv
-    if command == "open":
+    if command == "open" and rest[:1] == ["--file"] and len(rest) == 2:
+        open_home(source, file=rest[1])
+    elif command == "open":
         open_home(source, rest[0] if rest else None)
     elif command in ("render", "keys", "map"):
         file = Path(source)

@@ -29,6 +29,14 @@ runtime_adopt() {
 
 # cmd_desktop [WORDS] -- sway as a child, never exec: the EXIT trap cleans TMP
 home_open() { python3 "$REPO/lib/home.py" open "$REPO/spark-shell" "${1:-}"; }   # home_open [VIEW]
+home_view() {   # home_view FILE -- the file in home's view: the pictures' app xdg-open runs (spark-shell-pictures.desktop); a file the view cannot show, home says why
+    [ "$#" = 1 ] && [ -n "$1" ] || refuse "$(tl 'home --file takes one file')"
+    [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own picture viewer')"
+    case $1 in *[[:cntrl:]]*) refuse "$(tl 'a name with a control character is not viewed')" ;; esac
+    _hv=$1; case $_hv in -*) _hv=./$_hv ;; esac   # a name, never an option of realpath's
+    _hv=$(realpath "$_hv" 2>/dev/null) && [ -f "$_hv" ] || refuse "$(tl '%s is not a file' "$1")"
+    python3 "$REPO/lib/home.py" open "$REPO/spark-shell" --file "$_hv"
+}
 cmd_desktop() {
     case ${1:-} in --trial) shift; trial_timer "$@"; return ;; esac   # before the config: a bad line in it never keeps a screen from going back
     config_load
@@ -45,7 +53,7 @@ cmd_desktop() {
         --motion) theme_load 2>/dev/null || :; motion_follow; return ;;
         --screens) theme_load 2>/dev/null || :; art_screens_changed; return ;;   # the bar's output events: a screen came, went, moved or turned
         --chat) python3 "$REPO/lib/home.py" open "$REPO/spark-shell" chat; return ;;
-        home) home_open "${2:-}"; return ;;
+        home) if [ "${2:-}" = --file ]; then shift 2; home_view "$@"; else home_open "${2:-}"; fi; return ;;
         voice) shift; voice_cmd "$@"; return ;;
         keys) layout_keys; return ;;
         lock) theme_load 2>/dev/null || :; layout_lock; return ;;

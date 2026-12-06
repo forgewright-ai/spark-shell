@@ -1629,9 +1629,15 @@ fn main() {
             }
             Ev::Tick => {
                 // a bar block clicked while home is open: its section (lib/home.py's request)
+                // or a file handed to home to view (xdg-open): shown once the files can be read
                 if let Some(name) = spark_dialog::goto::take() {
-                    dirty |= app.go_to(&name);
+                    dirty |= if spark_dialog::goto::is_file(&name) {
+                        app.view_file(&name)
+                    } else {
+                        app.go_to(&name)
+                    };
                 }
+                dirty |= app.view_waiting();
                 // the look changed while home stands open, wherever it was changed: its colors, its glyph family
                 // and, in a window of its own, the text's font; every place reads its rows again (v0.172)
                 if let Some(look) = look_watch.changed() {

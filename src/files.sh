@@ -99,6 +99,12 @@ files_ok() {   # files_ok PATH dir|file|any -> the path when it passes the four 
     case $2 in dir) [ -d "$_fp" ] && [ ! -L "$_fp" ] ;; file) [ -f "$_fp" ] && [ ! -L "$_fp" ] ;; *) { [ -d "$_fp" ] || [ -f "$_fp" ]; } && [ ! -L "$_fp" ] ;; esac || return 1
     printf '%s\n' "$_fp"
 }
+files_why() {   # files_why PATH -> why files_ok refuses it, short enough for the view's one line (a file handed to home from outside; its name is in the header)
+    _fwp=$(realpath "$1" 2>/dev/null) && { [ -f "$_fwp" ] || [ -d "$_fwp" ]; } || { tl 'the file is gone'; echo; return 0; }
+    if ! files_public_path "$_fwp"; then tl 'hidden or private: home does not show it'; echo
+    elif ! files_root_of "$_fwp" >/dev/null; then tl 'not in your home or on a drive: home does not show it'; echo
+    else tl 'home cannot show this file'; echo; fi
+}
 files_name_ok() {   # files_name_ok NAME -> 0 for one plain name: not hidden, no slash, no control character, 255 bytes at most
     [ -n "$1" ] && [ "${#1}" -le 255 ] || return 1
     case $1 in .*|*/*) return 1 ;; esac

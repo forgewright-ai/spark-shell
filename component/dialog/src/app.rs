@@ -47,6 +47,7 @@ pub enum HintKey {
 use crate::animation::Reel;
 use crate::display::screens::Side;
 use crate::gate;
+use crate::goto;
 use crate::mcp::{self, Incoming, Kind, Server};
 use crate::model::{self, Call, Rows, Tool};
 use crate::preview::{self, Preview};
@@ -919,6 +920,8 @@ pub struct Provider {
     /// It checks its rows for changes: only while its rows are on screen (#37). The uri subscribed: its rows,
     /// or a list under it that changes by itself (running, v0.129).
     pub subscribed: Option<String>,
+    /// It asked for the roots and has them: a read of a file under your home is answered from here on.
+    pub rooted: bool,
 }
 
 impl Provider {
@@ -936,6 +939,7 @@ impl Provider {
             last_read: None,
             read_id: None,
             subscribed: None,
+            rooted: false,
         }
     }
 }
@@ -1193,6 +1197,8 @@ pub struct App {
     pub files_pane_wide: bool,
     /// The preview shown (View::Preview): the list it came from, the file, its page (#120).
     pub preview: Option<Preview>,
+    /// A file handed to home to view (xdg-open, goto.rs): its whole path, waiting until the files can read it.
+    pub viewing: Option<String>,
     /// A sound's play or stop on its way: its request and its call, audited when it answers.
     quiet: Vec<(u64, usize, Call)>,
     /// A value being set in place (#183): the request, its provider, its row and the call.
@@ -1373,6 +1379,7 @@ impl App {
             faces: Default::default(),
             files_pane_wide: false,
             preview: None,
+            viewing: None,
             quiet: vec![],
             setting: None,
             set_next: vec![],
@@ -1818,6 +1825,8 @@ impl App {
                 if let Some(s) = self.server(idx) {
                     s.answer(&id, json!({"roots": roots}));
                 }
+                // the answer is on its way ahead of any read sent from now: a file handed to home can be read
+                self.providers[idx].rooted = true;
             }
             _ => {
                 if let Some(s) = self.server(idx) {
@@ -5224,11 +5233,7 @@ impl App {
         // followed home to every place after, each list cut to the files it takes and the footer still asking for one
         // and a value being asked for, or a question, as Esc lets it go: it stood, unseen, over the place home went to,
         // and the next Enter there answered it
-        let asked = matches!(self.mode, Mode::Ask { .. } | Mode::Confirm(_));
-        if asked {
-            self.back_key();
-        }
-        let dropped = self.pick_let_go() || asked;
+        let dropped = self.let_go_asked();
         match view_named(&self.providers, name) {
             Some(v) if v != self.view => {
                 self.go(v);
@@ -5236,6 +5241,72 @@ impl App {
             }
             _ => dropped,
         }
+    }
+
+    /// A question, a value asked for, a pick or an attachment let go, as Esc lets them go; true when one was.
+    fn let_go_asked(&mut self) -> bool {
+        let asked = matches!(self.mode, Mode::Ask { .. } | Mode::Confirm(_));
+        if asked {
+            self.back_key();
+        }
+        self.pick_let_go() || asked
+    }
+
+    /// A file handed to home from outside (xdg-open on a picture, goto.rs): its whole path, shown in the view once the
+    /// files can read it; the draft and the way back kept, as a section asked for keeps them.
+    pub fn view_file(&mut self, path: &str) -> bool {
+        let dropped = self.let_go_asked();
+        self.viewing = Some(path.to_string());
+        self.view_waiting() || dropped
+    }
+
+    /// The file waiting to be viewed, shown now that the files can read it (their roots are in): its page is
+    /// asked for, and the files provider says why where it cannot show it. True when the view changed.
+    pub fn view_waiting(&mut self) -> bool {
+        if self.viewing.is_none() {
+            return false;
+        }
+        let Some(p) = self.files() else {
+            self.viewing = None;
+            self.refuse(&spark_theme::lang::tr("files are not here: nothing can be viewed"));
+            return true;
+        };
+        if !self.providers[p].ready || !self.providers[p].rooted {
+            return false;
+        }
+        let Some(path) = self.viewing.take() else { return false };
+        let name = path.rsplit('/').next().unwrap_or_default().to_string();
+        let folder = path[..path.len() - name.len()].trim_end_matches('/');
+        let place = match home() {
+            Some(h) if folder == h => "~".to_string(),
+            Some(h) if folder.starts_with(&format!("{}/", h)) => format!("~{}", &folder[h.len()..]),
+            _ if folder.is_empty() => "/".to_string(),
+            _ => folder.to_string(),
+        };
+        let part = search::b64(&path);
+        // the row a folder of files lists for it: Enter and F4 do what they do from Files
+        let list = json!({
+            "kinds": {"file": {"tool": {"name": "files_open", "said": "open"}, "more": [{"name": "files_app", "said": "open in app"}]}},
+            "rows": [{"id": format!("files:file:{}", part), "text": scrub(&name), "kind": "file", "args": {"path": path},
+                      "page": format!("spark-shell://files/preview/{}", part)}]
+        });
+        let Some(rows) = model::rows(&list.to_string()) else { return false };
+        let Some(pv) = Preview::new(p, &scrub(&place), &rows.rows, &format!("files:file:{}", part)) else {
+            return false;
+        };
+        // a file shown already: this one in its place, the way back as it was, and what was said of that one gone
+        let shown = self.view == View::Preview;
+        if shown {
+            self.stop_sound();
+            self.reply = None;
+        }
+        self.preview = Some(pv);
+        if !shown {
+            self.go(View::Preview);
+        }
+        self.preview_pages = 1;
+        self.read_page();
+        true
     }
 
     /// A pick or an attachment under way ends with nothing picked, the view it started from back; true when one was.
@@ -7666,6 +7737,22 @@ impl App {
                     if u.starts_with(&format!("spark-shell://{}/rows/", self.providers[idx].label)) && privacy.text_safe(u) && !u.chars().any(char::is_control)
                     {
                         self.open_children(idx, u);
+                    }
+                }
+                // a picture whose app is home's own view (spark-shell-pictures.desktop): shown here, never through
+                // xdg-open, whose home would answer "opened" and close this one; from a folder, with its list
+                if self.providers[idx].label == "files" {
+                    if let Some(path) = sc
+                        .get("view")
+                        .and_then(Value::as_str)
+                        .filter(|p| goto::is_file(p) && goto::parse(p).as_deref() == Some(*p))
+                    {
+                        let on_it = |r: &model::Row| crate::files::path_of(r).as_deref() == Some(path);
+                        let shown = self.view == View::Preview && self.preview.as_ref().is_some_and(|pv| on_it(pv.row()));
+                        let lit = self.view != View::Preview && self.lit_row().is_some_and(|(_, r)| on_it(&r));
+                        if !shown && !(lit && self.open_preview()) {
+                            self.view_file(path);
+                        }
                     }
                 }
                 // the theme section's own palette, never another provider's
