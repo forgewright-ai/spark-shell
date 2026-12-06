@@ -203,7 +203,7 @@ REPO=$(cd "$(dirname "$SELF")" && pwd)
 # the modules the keys use, in their order, and reads the config's values without checking it whole, half the time of
 # a press (v0.176). Before it starts a pad it sources the rest and checks the config (window_keys_rest).
 # test/modules_check.py holds that the list has every function and global a key needs
-WINDOW_KEYS='core compositor terminal config render console bar dialog winpad sparkbar layout desktop window'
+WINDOW_KEYS='core lang compositor terminal config render console bar dialog winpad sparkbar layout desktop window'
 window_keys() {   # window_keys WORDS -- desktop window WORDS by the short path
     for _wk in $WINDOW_KEYS; do
         # shellcheck source=/dev/null   # the modules sourced below, by name
@@ -212,6 +212,7 @@ window_keys() {   # window_keys WORDS -- desktop window WORDS by the short path
     WINDOW_KEYS_SHORT=1
     runtime_adopt
     config_keys_load
+    lang_init
     layout_window "$@"
 }
 window_keys_rest() {   # the modules a window key did not source, in their order, and the config checked whole
