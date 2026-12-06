@@ -7612,3 +7612,144 @@ msgstr "en el espacio de trabajo %s%s"
 
 msgid "saved as %s"
 msgstr "guardado como %s"
+
+msgid "%s could not be read from the gallery"
+msgstr "%s no se pudo leer de la galería"
+
+msgid "%s in the gallery is over %s bytes"
+msgstr "%s en la galería pesa más de %s bytes"
+
+msgid "%s is not a plain file in the gallery"
+msgstr "%s no es un archivo normal de la galería"
+
+msgid "%s is not the file the gallery's index names: its size or its sha256 differs"
+msgstr "%s no es el archivo que nombra el índice de la galería: su tamaño o su sha256 difiere"
+
+msgid "%s refused the resize"
+msgstr "%s rechazó el cambio de tamaño"
+
+msgid "%s refused: focus"
+msgstr "%s rechazó: focus"
+
+msgid "%s refused: focus %s"
+msgstr "%s rechazó: focus %s"
+
+msgid "%s refused: focus output %s"
+msgstr "%s rechazó: focus output %s"
+
+msgid "%s refused: resize set width %s px height %s px"
+msgstr "%s rechazó: resize set width %s px height %s px"
+
+msgid "Not taken, as no key in allowed-signers signed them:%s."
+msgstr "no se tomaron, porque ninguna clave de allowed-signers los firmó:%s."
+
+msgid "The gallery at %s (%s), signed by a key in allowed-signers:"
+msgstr "la galería en %s (%s), firmada por una clave de allowed-signers:"
+
+msgid "in the bottom left quarter"
+msgstr "en el cuarto inferior izquierdo"
+
+msgid "in the bottom right quarter"
+msgstr "en el cuarto inferior derecho"
+
+msgid "in the top right quarter"
+msgstr "en el cuarto superior derecho"
+
+msgid "installed the wallpaper %s from the gallery's %s, signed and its sha256 checked (%s/%s)"
+msgstr "se instaló el fondo de pantalla %s de %s de la galería, firmado y con su sha256 comprobado (%s/%s)"
+
+msgid "it holds a file that is none of its own: %s"
+msgstr "contiene un archivo que no es suyo: %s"
+
+msgid "its family.json: %s"
+msgstr "su family.json: %s"
+
+msgid "its look.env %s"
+msgstr "su look.env %s"
+
+msgid "its loop %s has no picture of its own"
+msgstr "su bucle %s no tiene imagen propia"
+
+msgid "its loop %s: %s"
+msgstr "su bucle %s: %s"
+
+msgid "its picture is %s"
+msgstr "su imagen es %s"
+
+msgid "its picture is %sx%s, past %s"
+msgstr "su imagen es de %sx%s, más de %s"
+
+msgid "its picture is a %s named %s"
+msgstr "su imagen es un %s llamado %s"
+
+msgid "its picture is over %s MiB"
+msgstr "su imagen pesa más de %s MiB"
+
+msgid "its reel %s: %s"
+msgstr "su carrete %s: %s"
+
+msgid "no screen %s"
+msgstr "no hay pantalla %s"
+
+msgid "on the bottom half"
+msgstr "en la mitad inferior"
+
+msgid "on the right half"
+msgstr "en la mitad derecha"
+
+msgid "on the top half"
+msgstr "en la mitad superior"
+
+msgid "the focus is on the next screen"
+msgstr "el foco está en la pantalla siguiente"
+
+msgid "the focus moved %s"
+msgstr "el foco se movió %s"
+
+msgid "the focus stays: no window in sight is %s of it"
+msgstr "el foco se queda: ninguna ventana a la vista está %s de él"
+
+msgid "the gallery (%s) has no release a key in allowed-signers signed%s"
+msgstr "la galería (%s) no tiene ninguna versión firmada por una clave de allowed-signers%s"
+
+msgid "the gallery could not be reached (%s): %s"
+msgstr "no se pudo llegar a la galería (%s): %s"
+
+msgid "the gallery has no theme or wallpaper named %s"
+msgstr "la galería no tiene ningún tema ni fondo de pantalla llamado %s"
+
+msgid "the gallery offers %s, older than the %s seen before: not taken"
+msgstr "la galería ofrece %s, más antigua que la %s vista antes: no se toma"
+
+msgid "the gallery's %s has no %s"
+msgstr "el %s de la galería no tiene %s"
+
+msgid "the gallery's floor (%s) names no release: remove it to start over"
+msgstr "el piso de la galería (%s) no nombra ninguna versión: quítalo para empezar de nuevo"
+
+msgid "the gallery's folder could not be made: %s"
+msgstr "no se pudo crear la carpeta de la galería: %s"
+
+msgid "the gallery's gallery-v%s could not be fetched: %s"
+msgstr "no se pudo obtener gallery-v%s de la galería: %s"
+
+msgid "the gallery's index is not as its format says (line %s)"
+msgstr "el índice de la galería no es como dice su formato (línea %s)"
+
+msgid "the new window %s"
+msgstr "la ventana nueva %s"
+
+msgid "the window is %s"
+msgstr "la ventana está %s"
+
+msgid "the window is back, %s"
+msgstr "la ventana ha vuelto, %s"
+
+msgid "the window is back, floating"
+msgstr "la ventana ha vuelto, flotante"
+
+msgid "window %s is not on the pad"
+msgstr "la ventana %s no está en el pad"
+
+msgid "window %s takes left, right, up or down"
+msgstr "window %s toma left, right, up o down"
