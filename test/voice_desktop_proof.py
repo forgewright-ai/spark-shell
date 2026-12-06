@@ -326,7 +326,9 @@ def main():
             pointer = Pointer(env)
             for i, what, tone in ((0, "close", close), (1, "minimize", lit_tone), (2, "fill", lit_tone), (3, "the mic", lit_tone)):
                 ink = (close_ink, own[1], own[2], title)[i]
-                found = hover("shell", marks[i], tone, ink)
+                # half a cell left of the glyph's middle, still on the button: a headless sway draws the pointer into
+                # the screen, and Debian's hand reached the chip's last column from the middle (v0.190)
+                found = hover("shell", marks[i], tone, ink, off=-0.5)
                 ok(found and found[5] >= 4, "the pointer on %s, with the focus: a chip in %s"
                    % (what, "close's color, the glyph in close's ink" if i == 0 else "the lit tone, the glyph as it was"), (found, tone, ink))
                 if not found:
