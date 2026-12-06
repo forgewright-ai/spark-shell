@@ -157,7 +157,7 @@ files_rows_fmt() {   # files_rows_fmt GROUP FOLDERS [COUNTS] < files_stats' line
     _frs=''; [ ! -e "$TMP/walk.stopped" ] || _frs=1
     LC_ALL=C awk -F "$US" -v us="$US" -v group="$1" -v folders="$2" -v counts="${3:-}" -v cstop="$_frs" -v home="$(files_home_root)" \
         -v today="$(date +%Y%m%d)" -v yday="$(date -d "@$(( $(date +%s) - 86400 ))" +%Y%m%d 2>/dev/null || date -r "$(( $(date +%s) - 86400 ))" +%Y%m%d)" \
-        -v year="$(date +%Y)" -v sum="$TMP/files.sum" -v links="$TMP/files.links" '
+        -v year="$(date +%Y)" -v w1="$(tln 1 '%s item' '%s items')" -v wn="$(tln 2 '%s item' '%s items')" -v sum="$TMP/files.sum" -v links="$TMP/files.links" '
         function b64(s,   r, i, n, t) {   # base64url, no padding: files_b64
             r = ""; n = length(s)
             for (i = 1; i <= n; i += 3) {
@@ -197,7 +197,7 @@ files_rows_fmt() {   # files_rows_fmt GROUP FOLDERS [COUNTS] < files_stats' line
             if (folders == "yes") { d = p; sub(/\/[^\/]*$/, "", d); if (d == home) c3 = "~"; else { c3 = d; sub(/.*\//, "", c3); c3 = clean(c3) } }
             if (t ~ /^dir/) {
                 nd++; c = (p in cnt) ? cnt[p] : (counts != "" && !cstop ? 0 : "")
-                print "0" us "files:dir:" id us "opens" us text us "spark-shell://files/rows/" id us p us (c == "" ? "" : c " " (c == 1 ? "item" : "items")) us "" us group us c3 us "dir" us "" us "folder" us ""
+                print "0" us "files:dir:" id us "opens" us text us "spark-shell://files/rows/" id us p us (c == "" ? "" : sprintf(c == 1 ? w1 : wn, c)) us "" us group us c3 us "dir" us "" us "folder" us ""
             } else if (t ~ /^regular/) {
                 nf++; nb += $2
                 print "1" us "files:file:" id us "blank" us text us "" us p us size($2) us when(substr($4, 1, 4) substr($4, 6, 2) substr($4, 9, 2)) us group us c3 us "file" us "" us kindof(name) us stamp($4)

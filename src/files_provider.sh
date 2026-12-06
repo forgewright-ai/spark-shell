@@ -180,8 +180,8 @@ files_trash_rows() {   # -> the rows of your home's trash, the newest first, the
         }
         END { printf "%d 0 %.0f\n", n, b > sum }' "$TMP/trash.list"
     read -r _ftn _ftx _ftb < "$TMP/files.sum"
-    _ftw=empty; [ "$_ftn" -eq 0 ] || { _ftw="item"; [ "$_ftn" = 1 ] || _ftw="items"; _ftw="$(files_num "$_ftn") $_ftw $PANEL_SEP $(files_size "$_ftb")"; }
-    printf 'files:here\037opens\037the trash %s %s\037\037\037\037\037\037\037trash-here\037\n' "$PANEL_SEP" "$_ftw"
+    _ftw=$(tl "nothing in it"); [ "$_ftn" -eq 0 ] || _ftw="$(tln "$_ftn" '%s item' '%s items' | sed "s/^$_ftn/$(files_num "$_ftn")/") $PANEL_SEP $(files_size "$_ftb")"
+    printf 'files:here\037opens\037%s %s %s\037\037\037\037\037\037\037trash-here\037\n' "$(tl 'the trash')" "$PANEL_SEP" "$_ftw"
 }
 files_unreplace() { [ -z "${_fend:-}" ] || files_restore "$_fone" >/dev/null 2>&1 || :; }   # a replace whose move or copy failed: the one there comes back from the trash
 files_call_sort() {   # files_call_sort ID TOOL ARGUMENTS -- the folder's order kept, said as the location line says it; the list read again in it

@@ -37,11 +37,11 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
             if [ -n "$_d" ]; then echo "$(panel_col reminders)$(tl 'due now: %s' "$_d")"
             else _td=$(awk -F '\t' -v n="$_now" -v d="$(date +%Y%m%d)" '$1 > n && substr($1, 1, 8) == d' "$TMP/rem.t" | grep -c . || :); _all=$(grep -c . "$TMP/rem.t" || :)
                 if [ "${_all:-0}" -eq 0 ]; then echo "$(panel_col reminders)$(tl 'none ahead')"; else echo "$(panel_col reminders)$(tl '%s today, %s after' "${_td:-0}" "$((_all - ${_td:-0}))")"; fi; fi ;;
-        display) _b=$(light_get); if [ -n "$_b" ]; then echo "$(panel_col display)$(tl 'brightness %s%%' "$_b")"; else echo "$(panel_col display)idle $(idle_words "$DISPLAY_IDLE")"; fi ;;   # short: the rows say the minutes
+        display) _b=$(light_get); if [ -n "$_b" ]; then echo "$(panel_col display)$(tl 'brightness %s%%' "$_b")"; else echo "$(panel_col display)$(tl 'idle %s' "$(idle_words "$DISPLAY_IDLE")")"; fi ;;   # short: the rows say the minutes
         mouse) echo "$(panel_col mouse)$(tl 'speed %s' "$MOUSE_SPEED") $PANEL_SEP $(tl 'natural scroll %s' "$MOUSE_SCROLL")" ;;
         touchpad) echo "$(panel_col touchpad)$(tl 'tap to click %s' "$TOUCHPAD_TAP") $PANEL_SEP $(tl 'natural scroll %s' "$TOUCHPAD_SCROLL")" ;;
-        keyboard) _k=$(kb_active); if [ -n "$_k" ]; then echo "$(panel_col keyboard)$_k $PANEL_SEP $(printf '%s\n' $KEYBOARD | grep -c .) layouts"; elif [ -n "$KEYBOARD" ]; then echo "$(panel_col keyboard)$KEYBOARD"; else echo "$(panel_col keyboard)sway's own layout"; fi ;;
-        bar) if [ "$DESKTOP_BAR" = yes ]; then echo "$(panel_col bar)shown $(bar_place_words "$BAR_POSITION")"; else echo "$(panel_col bar)hidden $PANEL_SEP $(panel_keys "$(layout_keys | awk '$2 == "home.open." {print $1; exit}')") opens the dialog"; fi ;;
+        keyboard) _k=$(kb_active); if [ -n "$_k" ]; then echo "$(panel_col keyboard)$_k $PANEL_SEP $(tln "$(printf '%s\n' $KEYBOARD | grep -c .)" '%s layout' '%s layouts')"; elif [ -n "$KEYBOARD" ]; then echo "$(panel_col keyboard)$KEYBOARD"; else echo "$(panel_col keyboard)$(tl "sway's own layout")"; fi ;;
+        bar) if [ "$DESKTOP_BAR" = yes ]; then echo "$(panel_col bar)$(tl 'shown %s' "$(bar_place_words "$BAR_POSITION")")"; else echo "$(panel_col bar)$(tl hidden) $PANEL_SEP $(tl '%s opens the dialog' "$(panel_keys "$(layout_keys | awk '$2 == "home.open." {print $1; exit}')")")"; fi ;;
         media) media_title ;;
         notifications) if ! notify_up || [ -n "$(notify_other)" ]; then echo "$(panel_col notifications)$(notify_why)"
             elif notify_dnd; then echo "$(panel_col notifications)$(tl 'do not disturb')"
@@ -51,7 +51,7 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
             case ${_sn:-0} in 0) _sw=$(tl 'no drive plugged in') ;; 1) _sw=$(tl '1 drive') ;; *) _sw=$(tl '%s drives' "$_sn") ;; esac
             case ${_snn:-0} in 0) ;; 1) _sw="$_sw, $(tl '1 network drive')" ;; *) _sw="$_sw, $(tl '%s network drives' "$_snn")" ;; esac
             echo "$(panel_col storage)$_sw" ;;
-        power) _pu=$(power_up); echo "$(panel_col power)${_pu:-lock, suspend, restart}" ;;
+        power) _pu=$(power_up); echo "$(panel_col power)${_pu:-$(tl 'lock, suspend, restart')}" ;;
         about) echo "$(panel_col about)spark-shell $(panel_version) $PANEL_SEP $(tl 'the project, the license, the credits')" ;;
         system) echo "$(panel_col system)$(system_check_state)" ;;
         layout) _n=$(ls -A "$LAYOUTS_DIR" 2>/dev/null | wc -l | tr -d ' '); _last=''; [ ! -f "$LAYOUT_LAST" ] || _last=$(layout_words "$LAYOUT_LAST")
@@ -75,15 +75,15 @@ panel_facts_short() {   # -> the bar's facts in a few words each, one line
     _s=''
     for p in $(panel_blocks_here); do
         case $p in
-            lan) _l=$(bar_lan); case $_l in up*) continue ;; down) _w="lan down" ;; *) continue ;; esac ;;   # a wire that is up says nothing
-            wifi) _c=$(wifi_connected); [ -n "$_c" ] || continue; _w="wifi $_c" ;;
-            bt) _b=$(bar_bt); case $_b in name*) _w="bt $PANEL_DOT ${_b#name }" ;; on|off) _w="bt $_b" ;; *) continue ;; esac ;;
+            lan) _l=$(bar_lan); case $_l in up*) continue ;; down) _w=$(tl 'lan down') ;; *) continue ;; esac ;;   # a wire that is up says nothing
+            wifi) _c=$(wifi_connected); [ -n "$_c" ] || continue; _w="$(tl wifi) $_c" ;;
+            bt) _b=$(bar_bt); case $_b in name*) _w="$(tl bt) $PANEL_DOT ${_b#name }" ;; on|off) _w="$(tl bt) $(tl "$_b")" ;; *) continue ;; esac ;;
             out|mic) if [ "$p" = out ]; then _o=$(snd_out); _lv=$(printf '%s\n' "$_o" | sed -n 2p); else _o=$(snd_mic); _lv=$(printf '%s\n' "$_o" | sed -n 4p); fi
                 [ -n "$_o" ] || continue
-                if [ "$(printf '%s\n' "$_o" | sed -n 3p)" = 1 ]; then _w="$p muted"; elif [ "$_lv" = - ] || [ -z "$_lv" ]; then _w="$p on"; else _w="$p $_lv%"; fi ;;
-            bat) _b=$(bar_power); _w="bat ${_b%% *}%" ;;
+                if [ "$(printf '%s\n' "$_o" | sed -n 3p)" = 1 ]; then _w="$(tl "$p") $(tl muted)"; elif [ "$_lv" = - ] || [ -z "$_lv" ]; then _w="$(tl "$p") $(tl on)"; else _w="$(tl "$p") $_lv%"; fi ;;
+            bat) _b=$(bar_power); _w="$(tl bat) ${_b%% *}%" ;;
             clock) continue ;;
-            theme) _w="theme ${THEME:-none}" ;;
+            theme) _w="$(tl theme) ${THEME:-$(tl none)}" ;;
         esac
         _s="${_s:+$_s $PANEL_SEP }$_w"
     done
@@ -93,9 +93,9 @@ panel_alarms() {   # -> the alarms the bar shows in red, on one line with the wa
     _a=''
     for p in $(panel_blocks_here); do
         case $p in
-            lan) case $(bar_lan) in down) _a="${_a:+$_a $PANEL_SEP }$PANEL_WARN lan down" ;; esac ;;
-            bat) _b=$(bar_power); [ "${_b%% *}" -ge 15 ] 2>/dev/null || [ "$(panel_lower "${_b#* }")" = charging ] || _a="${_a:+$_a $PANEL_SEP }$PANEL_WARN battery ${_b%% *}%" ;;
-            mic) [ "$(snd_mic | sed -n 2p)" != 1 ] || _a="${_a:+$_a $PANEL_SEP }$PANEL_DOT mic recording" ;;
+            lan) case $(bar_lan) in down) _a="${_a:+$_a $PANEL_SEP }$PANEL_WARN $(tl 'lan down')" ;; esac ;;
+            bat) _b=$(bar_power); [ "${_b%% *}" -ge 15 ] 2>/dev/null || [ "$(panel_lower "${_b#* }")" = charging ] || _a="${_a:+$_a $PANEL_SEP }$PANEL_WARN $(tl 'battery %s%%' "${_b%% *}")" ;;
+            mic) [ "$(snd_mic | sed -n 2p)" != 1 ] || _a="${_a:+$_a $PANEL_SEP }$PANEL_DOT $(tl 'mic recording')" ;;
         esac
     done
     printf '%s\n' "$_a"
@@ -105,7 +105,7 @@ panel_facts() {   # -> what the bar shows now, one title per block, for a questi
 }
 panel_rows() {   # panel_rows SECTION [full] -> the rows; without `full` a long section shows what matters and a `more` row
     case $1 in
-        vpn|firewall) printf '%s\topen %s settings\topen\n' "$PANEL_GO" "$1" ;;
+        vpn|firewall) printf '%s\t%s\topen\n' "$PANEL_GO" "$(tl 'open %s settings' "$1")" ;;
         printers) panel_rows_printers "$@" ;;
         scanners) panel_rows_scanners ;;
         lan) panel_rows_lan "$@" ;;

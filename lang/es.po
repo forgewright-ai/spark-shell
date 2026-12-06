@@ -6729,3 +6729,58 @@ msgid "pad, %s window"
 msgid_plural "pad, %s windows"
 msgstr[0] "pad, %s ventana"
 msgstr[1] "pad, %s ventanas"
+
+# --- the walk's findings
+msgid "the trash"
+msgstr "la papelera"
+
+msgid "nothing in it"
+msgstr "vacía"
+
+msgid "%s is not something bar does"
+msgstr "%s no es algo que haga bar"
+
+msgid "%s opens the dialog"
+msgstr "%s abre el diálogo"
+
+msgid "asked %s to open; no new window came"
+msgstr "se pidió abrir %s; no apareció ninguna ventana nueva"
+
+msgid "bar %s"
+msgstr "barra %s"
+
+msgid "bar hidden"
+msgstr "barra oculta"
+
+msgid "bat"
+msgstr "batería"
+
+msgid "could not open %s"
+msgstr "no se pudo abrir %s"
+
+msgid "idle %s"
+msgstr "inactiva %s"
+
+msgid "lan down"
+msgstr "lan sin conexión"
+
+msgid "mic recording"
+msgstr "micrófono grabando"
+
+msgid "no app named %s here"
+msgstr "no hay ninguna app llamada %s aquí"
+
+msgid "open %s settings"
+msgstr "abrir la configuración de %s"
+
+msgid "opened %s"
+msgstr "se abrió %s"
+
+msgid "shown %s"
+msgstr "visible %s"
+
+msgid "sway's own layout"
+msgstr "la distribución propia de sway"
+
+msgid "lock, suspend, restart"
+msgstr "bloquear, suspender, reiniciar"

@@ -25,8 +25,8 @@ failed_said=''
 row_part=''   # the part the step under way names in its rows: a write as root that fails is said under it
 run_verb=''   # an on or an off under way, as it was asked ("on desktop"): when it stops at a failure its last lines say the ways on
 root_why=''   # the system's last words on a write as root that failed
-text_width() {   # text_width TEXT -> _tw, the characters it shows (a cell each), not its bytes: ${#TEXT} counts bytes in dash; plain ASCII costs no process
-    case $1 in *[!\ -~]*) _tw=$(printf '%s' "$1" | LC_ALL=C tr -d '\200-\277' | wc -c); _tw=$((_tw)) ;; *) _tw=${#1} ;; esac
+text_width() {   # text_width TEXT -> _tw, the characters it shows (a cell each), not its bytes: ${#TEXT} counts bytes in dash; plain ASCII costs no process; the printable characters by name, as title_plain does (a range follows the locale in macOS's sh)
+    case $1 in *[!ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789\ \!\"\#\$\%\&\'\(\)\*+,./:\;\<=\>\?@\[\\\]^_\`\{\|\}~-]*) _tw=$(printf '%s' "$1" | LC_ALL=C tr -d '\200-\277' | wc -c); _tw=$((_tw)) ;; *) _tw=${#1} ;; esac
 }
 wrap_text() {   # wrap_text WIDTH -> stdin's lines broken at spaces, WIDTH characters at most (not bytes); one longer word breaks at the width, never inside a character
     LC_ALL=C awk -v w="$1" '

@@ -433,25 +433,25 @@ panel_act_bar() {   # the bar steps: off, on, the place, the text size, the tray
         module) arrange_module "$_arg" ;;
         move) arrange_step "$_arg" ;;
         restore) arrange_restore "$_arg" ;;
-        off) bar_desktop off desktop >/dev/null || return 1; echo "bar hidden $PANEL_SEP $(panel_keys "$(layout_keys | awk '$2 == "home.open." {print $1; exit}')") opens the dialog" ;;
+        off) bar_desktop off desktop >/dev/null || return 1; echo "$(tl 'bar hidden') $PANEL_SEP $(tl '%s opens the dialog' "$(panel_keys "$(layout_keys | awk '$2 == "home.open." {print $1; exit}')")")" ;;
         on) bar_desktop on desktop >/dev/null || return 1; echo "$(tl 'bar shown')" ;;
-        top|bottom) bar_where "$_a" >/dev/null || return 1; echo "bar $(bar_place_words "$_a")" ;;
+        top|bottom) bar_where "$_a" >/dev/null || return 1; echo "$(tl 'bar %s' "$(bar_place_words "$_a")")" ;;
         text) bar_text_step "$_arg" ;;
         tray) case $_arg in on|off) bar_tray_step "$_arg" ;; *) echo "$(tl 'tray takes on or off')"; return 1 ;; esac ;;
         workspaces) bar_workspaces_step "$_arg" ;;
-        *) echo "$_a is not something bar does"; return 1 ;;
+        *) echo "$(tl '%s is not something bar does' "$_a")"; return 1 ;;
     esac
 }
 panel_app_open() {   # panel_app_open NAME -> the app opens here
     wm_up || { echo "$(tl 'opening an app needs the desktop')"; return 1; }
     mv -f "$TMP/apps.gate" "$TMP/apps" 2>/dev/null || panel_apps_read "$TMP/apps"   # the gate's list, if any
-    _n=$(sed -n "s/^\($(printf '%s' "$1" | sed 's/[.[\*^$]/\\&/g')\): .*/\1/Ip" "$TMP/apps" | head -1); [ -n "$_n" ] || { echo "no app named $1 here"; return 1; }
+    _n=$(sed -n "s/^\($(printf '%s' "$1" | sed 's/[.[\*^$]/\\&/g')\): .*/\1/Ip" "$TMP/apps" | head -1); [ -n "$_n" ] || { echo "$(tl 'no app named %s here' "$1")"; return 1; }
     _l=$(layout_launch "$_n" ''); ! layout_app_term "$_n" || _l=$(term_run "$_l")
     _wr=0; win_exec "$_l" || _wr=$?
-    [ "$_wr" -ne 2 ] || { echo "could not open $_n"; return 1; }
+    [ "$_wr" -ne 2 ] || { echo "$(tl 'could not open %s' "$_n")"; return 1; }
     # maybe a tab in an open app: not refused
-    [ "$_wr" -eq 0 ] || { echo "asked $_n to open; no new window came"; return 0; }
-    : > "$TMP/opened"; echo "opened $_n"   # the dialog's mark: it closes
+    [ "$_wr" -eq 0 ] || { echo "$(tl 'asked %s to open; no new window came' "$_n")"; return 0; }
+    : > "$TMP/opened"; echo "$(tl 'opened %s' "$_n")"   # the dialog's mark: it closes
 }
 win_exec() {   # win_exec COMMAND -> 0 a new window, 1 none in LAYOUT_WAIT seconds, 2 no exec
     _wr=1; [ ! -p "$TMP/win.events" ] || rm -f "$TMP/win.events"
