@@ -2124,8 +2124,8 @@ fn row_line(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, cols: Col
         let on = if lit { pal.accent } else { pal.muted };
         let dim = if lit { pal.surface } else { pal.lit };
         pen.put(x0, y, LESS, if st.at == 0 { dim } else { on }, false, lit);
-        let v = st.value();
-        pen.put(x0 + 2 + wv.saturating_sub(cells(v) as u16), y, v, pal.fg, false, lit);
+        let v = st.value_fit();
+        pen.put(x0 + 2 + wv.saturating_sub(cells(&v) as u16), y, &v, pal.fg, false, lit);
         let mx = x0 + 3 + wv;
         pen.put(mx, y, MORE, if st.at + 1 >= st.values.len() { dim } else { on }, false, lit);
         return Some((x0, mx));

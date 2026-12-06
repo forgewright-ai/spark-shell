@@ -27,7 +27,8 @@ def world():
     options = {"PageSize": [["Letter", "A4", "EnvDL", "Custom.WIDTHxHEIGHT"], "Letter"],
                "Duplex": [["None", "DuplexNoTumble", "DuplexTumble"], "None"],
                "ColorModel": [["RGB", "Gray"], "RGB"], "cupsPrintQuality": [["Draft", "Normal", "High"], "Normal"],
-               "MediaType": [["Stationery", "Com.hpMatteBrochure"], "Stationery"], "OutputBin": [["FaceUp"], "FaceUp"]}
+               "MediaType": [["Stationery", "Com.hpMatteBrochure", "Com.hpPremiumPlusPhotoPaperGlossyBorderless"], "Stationery"],
+               "OutputBin": [["FaceUp"], "FaceUp"]}
     return {
         "queues": {
             "Desk": {"enabled": True, "description": "Front desk", "location": "hall", "alerts": ["media-empty-error", "marker-supply-low-warning"],
@@ -296,7 +297,7 @@ class Printers(unittest.TestCase):
         self.assertEqual([v["shown"] for v in got["paper"]["values"]], ["Letter", "A4", "envelope DL"])
         self.assertEqual([v["shown"] for v in got["sides"]["values"]], ["off", "long edge", "short edge"])
         self.assertEqual([v["shown"] for v in got["color"]["values"]], ["color", "grayscale"])
-        self.assertEqual([v["shown"] for v in got["type"]["values"]], ["plain", "matte brochure"])
+        self.assertEqual([v["shown"] for v in got["type"]["values"]], ["plain", "matte brochure"])   # 43 bytes: no dialog step takes it
         self.assertEqual((got["paper"]["label"], got["paper"]["now"]), ("paper size", "Letter"))
         self.assertEqual(printers.act("option", "Desk", {"setting": "sides", "value": "DuplexNoTumble"}), {"receipt": "Desk: two-sided long edge"})
         self.assertEqual(self.s["queues"]["Desk"]["options"]["Duplex"][1], "DuplexNoTumble")

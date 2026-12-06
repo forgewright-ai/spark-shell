@@ -1673,7 +1673,7 @@ fn of_row(r: &crate::model::Row) -> K {
         _ => "",
     };
     let end = if let Some(st) = &r.step {
-        End::Stepper(st.value().to_string(), st.at > 0, st.at + 1 < st.values.len(), st.width())
+        End::Stepper(st.value_fit(), st.at > 0, st.at + 1 < st.values.len(), st.width())
     } else if let Some(sw) = &r.switch {
         End::Switch(sw.on)
     } else if r.choice && r.children.is_some() && !r.columns.is_empty() {
