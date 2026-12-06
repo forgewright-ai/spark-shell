@@ -163,6 +163,7 @@ class Installation(unittest.TestCase):
         self.files.append(self.root / 'usr/share/polkit-1/actions/ai.forgewright.spark-shell.network.policy')
         self.script = '''set -eu
 OS=Linux; ROOT=$NETWORK_TMP/root; TMP=$NETWORK_TMP; STATE_DIR=$NETWORK_TMP/state; REPO=$NETWORK_REPO
+. "$REPO/src/lang.sh"
 . "$REPO/src/devices.sh"
 dhcpcd() { :; }
 pkexec() { :; }

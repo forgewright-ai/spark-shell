@@ -1021,6 +1021,7 @@ class Page(unittest.TestCase):
     """A connection's page: what the interface holds now on any stack, and a change only where one can be made."""
     SCRIPT = '''set -eu
 OS=Linux; ROOT=$PAGE/root; TMP=$PAGE/tmp; STATE_DIR=$PAGE/state; REPO=$PAGE_REPO; SCRUB_JQ=.
+. "$REPO/src/lang.sh"
 . "$REPO/src/devices.sh"
 scrub_text() { cat; }
 bar_wired() { echo eth0; }
