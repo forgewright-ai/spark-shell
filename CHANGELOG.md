@@ -18,6 +18,13 @@
   weekday heads. The suite pins English; `test/lang_test.py` holds every
   message, placeholder and plural form of each catalog, in CI's lint job.
 
+## v0.188.1
+
+- The progress indicator shows for every slow wait. System > space stood
+  blank with none, and System > software showed it late: the dialog drew
+  it only when something else changed on screen. A place's rows and a
+  running step had the same gap.
+
 ## v0.188
 
 - Settings has a scanners page: scan a document or a photo on any

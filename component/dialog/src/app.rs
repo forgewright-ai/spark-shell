@@ -1522,6 +1522,15 @@ impl App {
         first.map(|_| (Work::Read, spark_theme::lang::trf("loading %s", &self.title())))
     }
 
+    /// Whether each tick draws a frame: while the progress indicator stands, so it comes the moment a wait is felt
+    /// and its bar moves (nothing else wakes the dialog then: a slow folder, a place's rows or a step showed no
+    /// indicator, v0.188.1), while spark works or the home's first rows come, and while a page beside a list is on its way.
+    pub fn redraws(&self) -> bool {
+        let shown = self.cfg.progress
+            && (self.thinking() || self.view == View::Apps && self.apps.pending.is_some() || self.files.batch.is_some() || self.progress().is_some());
+        shown || self.view_wait().is_some() || self.page_coming()
+    }
+
     /// The folder on screen while its rows have not come yet (System > Software, a big folder of files): its name and
     /// when it was asked. A folder read again while its rows stand is no wait.
     fn folder_coming(&self) -> Option<(String, Instant)> {
