@@ -7,8 +7,7 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
     case $1 in
         vpn) echo "$(panel_col vpn)WireGuard and OpenVPN profiles" ;;
         firewall) echo "$(panel_col firewall)traffic rules and guarded recovery" ;;
-        printers) if _ps=$(printer_status); then echo "$(panel_col printers)$(printf '%s' "$_ps" | jq '.queues | length') native print queues"
-            else echo "$(panel_col printers)native print service unavailable"; fi ;;
+        printers) echo "$(panel_col printers)$(printer_summary)" ;;
         lan) _l=$(bar_lan); case $_l in up*) echo "$(panel_col lan)up $PANEL_SEP ${_l#up }" ;; down) echo "$(panel_col lan)$PANEL_WARN down: no carrier on the wire" ;; *) echo "$(panel_col lan)no wire" ;; esac ;;
         wifi) _t=$(wifi_tool); _c=$(wifi_connected); _w=$(bar_wifi)
             if [ -z "$_t" ]; then echo "$(panel_col wifi)no service answers"
@@ -135,16 +134,6 @@ panel_rows() {   # panel_rows SECTION [full] -> the rows; without `full` a long 
         undo) [ -s "$PANEL_CACHE/undo" ] || return 0
             printf -- '-\t%s\tall\n' "$(cut -f3 "$PANEL_CACHE/undo" | paste -sd '|' - | sed "s/|/ $PANEL_SEP /g")" ;;
     esac
-}
-panel_rows_printers() {   # the queues, each with its default, pause and resume rows, then the jobs
-    if printer_status > "$TMP/printers.json" 2> "$TMP/printers.error"; then
-        jq -r 'if (.queues | length) == 0 then ["-", "no printers configured in CUPS", "show"] | @tsv else
-            .default as $default | (.queues[] | . as $q |
-                (["-", ($q.name + ": " + $q.state), "show"] | @tsv),
-                (["-", (if $q.name == $default then "default printer " else "use as default " end) + $q.name, (if $q.name == $default then "show" else "default " + $q.name end)] | @tsv),
-                (["-", (if $q.enabled then "pause " else "resume " end) + $q.name, (if $q.enabled then "pause " else "resume " end) + $q.name] | @tsv)),
-            (.jobs[] | ["-", ("cancel job " + .id), ("cancel " + .id)] | @tsv) end' "$TMP/printers.json"
-    else printf -- '-\t%s\tshow\n' "$(cat "$TMP/printers.error" | scrub_text)"; fi
 }
 panel_rows_lan() {   # the first wired interface: its settings row, then the address, speed, gateway and name server
     for i in $(bar_wired); do

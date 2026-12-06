@@ -219,9 +219,7 @@ panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not do
     case $_p in
         wifi) panel_act_wifi ;;
         bt) bt_act "$_a" "$_arg" ;;
-        printers) panel_forget printers.status
-            if python3 "$REPO/lib/printers.py" "$_a" "$_arg" > "$TMP/printers.result" 2> "$TMP/printers.error"; then jq -r .receipt "$TMP/printers.result"
-            else cat "$TMP/printers.error"; return 1; fi ;;
+        printers) printer_act ;;
         out|mic) panel_act_sound ;;
         theme) [ "$MODE" != dry ] || { echo "theme: a step takes no --dry-run, so nothing was done"; return 1; }
             case $_a in preview|export|install) panel_act_theme ;; *) theme_locked panel_act_theme ;; esac ;;   # an install fetches first, and takes the lock itself

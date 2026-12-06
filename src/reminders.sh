@@ -291,7 +291,3 @@ rem_due_line() {   # -> "due: WORDS  " for tmux's status line while a reminder i
     _dl=$(rem_due 2>/dev/null || :); [ -n "$_dl" ] || return 0
     printf 'due: %s  ' "$(printf '%s' "${_dl#*"$TAB"}" | tr -d '#' | cut_chars 28)"   # no # for tmux to read as a format
 }
-
-# --- printers
-printer_status_now() { python3 "$REPO/lib/printers.py" status; }
-printer_status() { panel_cache printers.status 10 printer_status_now; }   # ten seconds: CUPS is slow to ask, and a step forgets it

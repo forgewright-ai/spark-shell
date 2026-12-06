@@ -289,6 +289,8 @@ fi
 . "$REPO/src/storage.sh"
 # shellcheck source=src/netdrive.sh
 . "$REPO/src/netdrive.sh"
+# shellcheck source=src/printers.sh
+. "$REPO/src/printers.sh"
 # shellcheck source=src/power.sh
 . "$REPO/src/power.sh"
 # shellcheck source=src/vault.sh

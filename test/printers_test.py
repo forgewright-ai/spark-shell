@@ -1,132 +1,443 @@
 #!/usr/bin/env python3
-"""Native CUPS ownership, queue state, scoped cancellation and provider receipts."""
+"""Printers through CUPS: queue state, discovery, add, remove, test page, the account's preferences, and the provider."""
 import importlib.util
 import json
 import os
 from pathlib import Path
-import subprocess
+import shlex
 import sys
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
 REPO = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(REPO / "test"))
-from mcp_client import session
 spec = importlib.util.spec_from_file_location("printers", REPO / "lib/printers.py")
 printers = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(printers)
 
+DESKJET = "HP DeskJet 2800 series"
+DNSSD = "dnssd://HP%20DeskJet%202800%20series%20%5BA6D4D3%5D._ipp._tcp.local/?uuid=1021d1e4"
+BROTHER = "Brother HL-L2350DW series"
+
+
+def world():
+    """A CUPS with two queues, one job, the printers its backends find and the drivers installed."""
+    options = {"PageSize": [["Letter", "A4", "EnvDL", "Custom.WIDTHxHEIGHT"], "Letter"],
+               "Duplex": [["None", "DuplexNoTumble", "DuplexTumble"], "None"],
+               "ColorModel": [["RGB", "Gray"], "RGB"], "cupsPrintQuality": [["Draft", "Normal", "High"], "Normal"],
+               "MediaType": [["Stationery", "Com.hpMatteBrochure"], "Stationery"], "OutputBin": [["FaceUp"], "FaceUp"]}
+    return {
+        "queues": {
+            "Desk": {"enabled": True, "description": "Front desk", "location": "hall", "alerts": ["media-empty-error", "marker-supply-low-warning"],
+                     "model": "HP OfficeJet 9010", "levels": [["black ink", 40], ["color ink", -1]], "uri": "ipp://desk.local/ipp/print",
+                     "options": options, "shared": False},
+            "Office": {"enabled": True, "description": "", "location": "", "alerts": [], "model": "", "levels": [],
+                       "uri": "socket://198.51.100.9:9100", "options": {"PageSize": [["A4"], "A4"]}, "shared": False}},
+        "default": "Desk", "jobs": ["Office-42"], "admin": True, "next": 7,
+        "devices": [
+            {"uri": "socket", "class": "network", "info": "AppSocket/HP JetDirect", "make-and-model": "Unknown"},
+            {"uri": DNSSD, "class": "network", "info": DESKJET + " [A6D4D3]", "make-and-model": DESKJET},
+            {"uri": "socket://198.51.100.207:9100", "class": "network", "info": DESKJET, "make-and-model": DESKJET},
+            {"uri": "ipps://HP%20DeskJet%202800%20series%20%5BA6D4D3%5D._ipps._tcp.local/", "class": "network", "info": DESKJET + " (driverless)", "make-and-model": DESKJET},
+            {"uri": "socket://198.51.100.30:9100", "class": "network", "info": BROTHER, "make-and-model": BROTHER},
+            {"uri": "usb://Zebra/LP2844?serial=1", "class": "direct", "info": "Zebra LP2844", "make-and-model": "Zebra LP2844"},
+            {"uri": "ipp://user:secret@203.0.113.66/ipp/print", "class": "network", "info": "Spy", "make-and-model": "Spy 1"},
+            {"uri": "ipp://desk.local/ipp/print", "class": "network", "info": "Front desk", "make-and-model": "HP OfficeJet 9010"}],
+        "drivers": [["everywhere", "IPP Everywhere"], ["drv:///sample.drv/dymo.ppd", "DYMO Label Printer"],
+                    ["drv:///cupsfilters.drv/pwgrast.ppd", "Generic IPP Everywhere Printer"],
+                    ["brother-HLL2350DW-cups-en.ppd", "Brother HL-L2350DW series CUPS"],
+                    ["lsb/usr/brother/HL-L2350DW.ppd", "Brother HL-L2350DW for CUPS, recommended"]],
+        "calls": []}
+
+
+class FakeCups:
+    """lpstat, lpoptions, lpinfo, lpadmin, lp, cupsenable, cupsdisable and cancel over one state."""
+
+    def __init__(self, state):
+        self.s = state
+
+    def run(self, program, args):
+        s, args = self.s, list(args)
+        s["calls"].append([program, *args])
+        queues = s["queues"]
+        if program == "lpstat":
+            if args == ["-l", "-p"]:
+                out = []
+                for name, q in queues.items():
+                    out.append("printer %s %s" % (name, "is idle.  enabled since today" if q["enabled"] else "disabled since yesterday -"))
+                    if not q["enabled"]:
+                        out.append("\tPaused")
+                    out += ["\tForm mounted:", "\tDescription: " + q["description"],
+                            "\tAlerts: " + (" ".join(q["alerts"]) or "none"), "\tLocation: " + q["location"]]
+                return (0, "\n".join(out) + "\n", "") if queues else (1, "", "lpstat: No destinations added.")
+            if args == ["-d"]:
+                return 0, "system default destination: " + s["default"] + "\n", ""
+            if args == ["-W", "not-completed", "-u"]:
+                return 0, "".join(job + " person 1024 today\n" for job in s["jobs"]), ""
+            if args == ["-v"]:
+                return 0, "".join("device for %s: %s\n" % (name, q["uri"]) for name, q in queues.items()), ""
+        if program == "lpoptions":
+            if args[:1] == ["-d"] and args[1] in queues:
+                s["default"] = args[1]
+                return 0, "", ""
+            if args[:1] == ["-p"] and args[1] in queues:
+                q = queues[args[1]]
+                if args[2:] == []:
+                    words = ["device-uri=" + q["uri"], "printer-make-and-model=" + shlex.quote(q["model"])]
+                    if q["levels"]:
+                        words += ["marker-names=" + ",".join(name.replace(" ", "\\ ") for name, _ in q["levels"]),
+                                  "marker-levels=" + ",".join(str(level) for _, level in q["levels"])]
+                    return 0, " ".join(words) + "\n", ""
+                if args[2:] == ["-l"]:
+                    return 0, "".join("%s/%s: %s\n" % (key, key, " ".join(("*" if v == now else "") + v for v in values))
+                                      for key, (values, now) in q["options"].items()), ""
+                if args[2] == "-o":
+                    key, _, value = args[3].partition("=")
+                    q["options"][key][1] = value
+                    return 0, "", ""
+        if program == "lpinfo":
+            if args == ["-l", "-v", "--timeout", "5"]:
+                return 0, "".join("Device: uri = %s\n        class = %s\n        info = %s\n        make-and-model = %s\n        device-id = \n        location = \n"
+                                  % (d["uri"], d["class"], d["info"], d["make-and-model"]) for d in s["devices"]), ""
+            if args == ["-m"]:
+                return 0, "".join("%s %s\n" % (ppd, words) for ppd, words in s["drivers"]), ""
+        if program == "lpadmin":
+            if not s["admin"]:
+                return 1, "", "lpadmin: Forbidden"
+            if args[:1] == ["-x"] and args[1] in queues:
+                del queues[args[1]]
+                return 0, "", ""
+            if args[:1] == ["-p"] and args[2] == "-E":
+                opts = dict(zip(args[3::2], args[4::2]))
+                if opts["-m"] == "everywhere" and "unreachable" in opts["-v"]:
+                    return 1, "", "lpadmin: Unable to query printer"
+                queues[args[1]] = {"enabled": True, "description": opts.get("-D", args[1]), "location": "", "alerts": [],
+                                   "model": opts["-m"], "levels": [], "uri": opts["-v"], "shared": opts["-o"] != "printer-is-shared=false",
+                                   "options": {"PageSize": [["Letter", "A4"], "Letter"]}}
+                return 0, "", ""
+        if program == "lp" and args[:1] == ["-d"] and args[1] in queues and args[2:4] == ["-t", "test page"] and os.path.isfile(args[4]):
+            job = "%s-%d" % (args[1], s["next"])
+            s["next"] += 1
+            s["jobs"].append(job)
+            return 0, "request id is %s (1 file(s))\n" % job, ""
+        if program in ("cupsenable", "cupsdisable") and args[0] in queues:
+            queues[args[0]]["enabled"] = program == "cupsenable"
+            return 0, "", ""
+        if program == "cancel":
+            job = next((j for j in s["jobs"] if j.endswith("-" + args[0])), None)
+            if job:
+                s["jobs"].remove(job)
+                return 0, "", ""
+        return 1, "", "%s: unexpected %s" % (program, args)
+
+    @staticmethod
+    def cli():
+        path = Path(os.environ["PRINTER_TEST_STATE"])
+        fake = FakeCups(json.loads(path.read_text()))
+        code, out, err = fake.run(Path(sys.argv[0]).name, sys.argv[1:])
+        path.write_text(json.dumps(fake.s))
+        sys.stdout.write(out)
+        sys.stderr.write(err)
+        return code
+
 
 class Printers(unittest.TestCase):
     def setUp(self):
-        self.enabled = True
-        self.default = "Desk"
-        self.jobs = ["Office-42"]
-        self.calls = []
+        self.cups = FakeCups(world())
+        self.s = self.cups.s
         patcher = patch.object(printers, "native", self.native)
         patcher.start()
         self.addCleanup(patcher.stop)
-        env = patch.dict(os.environ, {"LPDEST": "", "PRINTER": ""})
+        env = patch.dict(os.environ, {"LPDEST": "", "PRINTER": "", "PRINTERS_FOUND": ""})
         env.start()
         self.addCleanup(env.stop)
+        page = tempfile.NamedTemporaryFile(suffix=".pdf", delete=False)
+        page.close()
+        self.addCleanup(os.unlink, page.name)
+        pages = patch.object(printers, "TEST_PAGES", ("/nonexistent/testprint", page.name))
+        pages.start()
+        self.addCleanup(pages.stop)
 
-    def native(self, program, *args):
-        self.calls.append((program, *args))
-        if program == "lpstat":
-            if args == ("-p",):
-                return "printer Desk is idle.\nprinter Office " + ("is idle." if self.enabled else "disabled since yesterday") + "\n"
-            if args == ("-d",):
-                return "system default destination: " + self.default
-            self.assertEqual(args, ("-W", "not-completed", "-u"))
-            return "\n".join(job + " person 1024 today" for job in self.jobs)
-        if program == "lpoptions":
-            self.default = args[1]
-        elif program in ("cupsenable", "cupsdisable"):
-            self.enabled = program == "cupsenable"
-        elif program == "cancel":
-            self.assertEqual(args, ("42",))
-            self.jobs.remove("Office-42")
-        else:
-            raise AssertionError((program, args))
-        return ""
+    def native(self, program, *args, seconds=5):
+        code, out, err = self.cups.run(program, args)
+        if code:   # as printers.native reads a refusal
+            if "no destinations added" in err.lower():
+                return ""
+            raise printers.Refused(printers.ADMIN if "forbidden" in err.lower() else "the native print service refused the request")
+        return out
+
+    def changes(self):
+        return [call for call in self.s["calls"] if call[0] in ("lpadmin", "lp", "cupsenable", "cupsdisable", "cancel")
+                or (call[0] == "lpoptions" and ("-o" in call or "-d" in call))]
+
+    def test_status_reads_names_states_alerts_and_supplies(self):
+        self.s["queues"]["Office"]["enabled"] = False
+        got = printers.status()
+        desk, office = got["queues"]
+        self.assertEqual((desk["name"], desk["description"], desk["location"], desk["state"]), ("Desk", "Front desk", "hall", "idle"))
+        self.assertEqual(desk["alerts"], ["out of paper", "ink low"])
+        self.assertEqual(desk["model"], "HP OfficeJet 9010")
+        self.assertEqual(desk["levels"], [{"name": "black ink", "level": 40}, {"name": "color ink", "level": None}])
+        self.assertEqual((office["state"], office["enabled"], office["alerts"]), ("paused", False, []))
+        self.assertEqual(got["default"], "Desk")
+        self.assertEqual(got["jobs"], [{"id": "Office-42", "queue": "Office", "number": "42"}])
+        self.s["queues"].clear()
+        self.assertEqual(printers.status()["queues"], [])
 
     def test_default_pause_resume_and_one_owned_job(self):
         printers.act("default", "Office")
-        self.assertEqual(self.default, "Office")
+        self.assertEqual(self.s["default"], "Office")
         printers.act("pause", "Office")
-        self.assertFalse(self.enabled)
+        self.assertFalse(self.s["queues"]["Office"]["enabled"])
         printers.act("resume", "Office")
-        self.assertTrue(self.enabled)
+        self.assertTrue(self.s["queues"]["Office"]["enabled"])
         printers.act("cancel", "Office-42")
-        self.assertEqual(self.jobs, [])
-        self.assertIn(("cancel", "42"), self.calls)
-        self.assertFalse(any("-a" in call for call in self.calls))
+        self.assertEqual(self.s["jobs"], [])
+        self.assertIn(["cancel", "42"], self.s["calls"])
 
     def test_missing_targets_and_environment_override_never_mutate(self):
-        for action, target in [("default", "Missing"), ("pause", "-a"), ("cancel", "Office-99")]:
+        for action, target in [("default", "Missing"), ("pause", "-a"), ("cancel", "Office-99"), ("remove", "Missing"),
+                               ("test", "Missing"), ("option", "Missing")]:
             with self.subTest(action=action), self.assertRaises(printers.Refused):
-                printers.act(action, target)
+                printers.act(action, target, {"setting": "paper", "value": "A4"})
         with patch.dict(os.environ, {"LPDEST": "Desk"}), self.assertRaisesRegex(printers.Refused, "override"):
             printers.act("default", "Office")
-        self.assertTrue(all(call[0] == "lpstat" for call in self.calls))
+        self.assertEqual(self.changes(), [])
+
+    def test_find_shows_one_row_a_printer_ipp_first(self):
+        found = printers.discover()["printers"]
+        by = {item["name"]: item for item in found}
+        self.assertEqual(sorted(by), sorted([DESKJET + " [A6D4D3]", BROTHER, "Zebra LP2844", "Front desk"]))
+        self.assertEqual(by[DESKJET + " [A6D4D3]"]["uri"], DNSSD)   # not its raw port, not its second IPP entry
+        self.assertTrue(by[DESKJET + " [A6D4D3]"]["driverless"])
+        self.assertEqual((by[BROTHER]["driverless"], by[BROTHER]["kind"]), (False, "network"))
+        self.assertEqual(by["Zebra LP2844"]["kind"], "usb")
+        self.assertEqual(by["Front desk"]["added"], "Desk")   # the same address as a queue
+        self.assertEqual(found[-1]["name"], "Front desk")   # the added ones last
+        self.assertFalse(any("@" in item["uri"] for item in found))   # an address holding an account is never listed
+        self.s["queues"]["Office"]["model"] = BROTHER
+        self.assertEqual({i["name"]: i for i in printers.discover()["printers"]}[BROTHER]["like"], "Office")
+
+    def test_add_driverless_unshared_and_described(self):
+        got = printers.add(DNSSD)
+        name = "HP_DeskJet_2800_series_A6D4D3"
+        self.assertEqual(got, {"receipt": "added " + name, "name": name})
+        call = next(c for c in self.s["calls"] if c[0] == "lpadmin")
+        self.assertEqual(call[1:5], ["-p", name, "-E", "-v"])   # -E after -p enables; before it, it would mean encryption
+        opts = dict(zip(call[4::2], call[5::2]))
+        self.assertEqual((opts["-m"], opts["-o"], opts["-D"]), ("everywhere", "printer-is-shared=false", DESKJET + " [A6D4D3]"))
+        self.assertFalse(self.s["queues"][name]["shared"])
+        with self.assertRaisesRegex(printers.Refused, "added already, as " + name):
+            printers.add(DNSSD)
+
+    def test_addresses_a_person_types(self):
+        self.assertEqual(printers.address("printer.local"), "ipp://printer.local/ipp/print")
+        self.assertEqual(printers.address("192.0.2.20"), "ipp://192.0.2.20/ipp/print")
+        self.assertEqual(printers.address("printer.local:631"), "ipp://printer.local:631/ipp/print")
+        self.assertEqual(printers.address("fe80::1"), "ipp://[fe80::1]/ipp/print")
+        self.assertEqual(printers.address("ipps://h.local/ipp/print"), "ipps://h.local/ipp/print")
+        for bad in ["", "smb://nas/printer", "ipp://user:pw@h/ipp/print", "a host", "ipp://h/\x01", "-p", "h..local", "file:///etc/passwd"]:
+            with self.subTest(bad=bad), self.assertRaises(printers.Refused):
+                printers.address(bad)
+        printers.add("192.0.2.20")
+        self.assertEqual(self.s["queues"]["192_0_2_20"]["uri"], "ipp://192.0.2.20/ipp/print")
+        self.assertEqual(self.s["queues"]["192_0_2_20"]["model"], "everywhere")
+        self.assertFalse(any(c[0] == "lpinfo" and "-v" in c for c in self.s["calls"]))   # a typed IPP address looks for nothing
+
+    def test_a_raw_printer_takes_its_own_installed_driver(self):
+        printers.add("socket://198.51.100.30:9100")
+        queue = self.s["queues"]["Brother_HL-L2350DW_series"]
+        self.assertEqual(queue["model"], "lsb/usr/brother/HL-L2350DW.ppd")   # the recommended one of the two made for it
+        self.s["drivers"] = [d for d in self.s["drivers"] if "Brother" not in d[1]]
+        del self.s["queues"]["Brother_HL-L2350DW_series"]
+        with self.assertRaisesRegex(printers.Refused, "no installed driver prints to " + BROTHER):
+            printers.add("socket://198.51.100.30:9100")
+        with self.assertRaisesRegex(printers.Refused, "needs its driver"):
+            printers.add("lpd://203.0.113.1/queue")   # not found, not IPP
+        with self.assertRaisesRegex(printers.Refused, "not installed"):
+            printers.add("lpd://203.0.113.1/queue", driver="nonexistent.ppd")
+        printers.add("lpd://203.0.113.1/queue", name="Labels", driver="drv:///sample.drv/dymo.ppd")
+        self.assertEqual(self.s["queues"]["Labels"]["model"], "drv:///sample.drv/dymo.ppd")
+
+    def test_names_cups_refusals_and_a_silent_printer(self):
+        with self.assertRaisesRegex(printers.Refused, "there already"):
+            printers.add(DNSSD, name="desk")   # CUPS's names ignore case
+        with self.assertRaisesRegex(printers.Refused, "letters"):
+            printers.add(DNSSD, name="my printer")
+        self.s["queues"]["192_0_2_5"] = dict(self.s["queues"]["Office"], uri="ipp://other/")
+        printers.add("192.0.2.5")
+        self.assertIn("192_0_2_5_2", self.s["queues"])
+        with self.assertRaisesRegex(printers.Refused, "did not answer as a driverless printer"):
+            printers.add("unreachable.local")
+        self.s["admin"] = False
+        with self.assertRaisesRegex(printers.Refused, "only its administrators"):
+            printers.add("printer.local")
+        with self.assertRaisesRegex(printers.Refused, "only its administrators"):
+            printers.remove("Desk")
+        self.assertNotIn("printer", self.s["queues"])
+
+    def test_remove_and_test_page(self):
+        self.assertEqual(printers.act("remove", "Office"), {"receipt": "removed Office"})
+        self.assertNotIn("Office", self.s["queues"])
+        got = printers.act("test", "Desk")
+        self.assertEqual(got, {"receipt": "test page sent to Desk as job Desk-7"})
+        self.assertIn("Desk-7", self.s["jobs"])
+        self.s["queues"]["Desk"]["enabled"] = False
+        self.assertIn("waits while the printer is paused", printers.act("test", "Desk")["receipt"])
+        with patch.object(printers, "TEST_PAGES", ("/nonexistent/a", "/nonexistent/b")), self.assertRaisesRegex(printers.Refused, "no test page"):
+            printers.act("test", "Desk")
+
+    def test_preferences_offered_in_words_and_kept_by_readback(self):
+        got = {item["setting"]: item for item in printers.options("Desk")["settings"]}
+        self.assertEqual(list(got), ["paper", "type", "sides", "color", "quality"])   # OutputBin is no preference here
+        self.assertEqual([v["sent"] for v in got["paper"]["values"]], ["Letter", "A4", "EnvDL"])   # no custom size
+        self.assertEqual([v["shown"] for v in got["paper"]["values"]], ["Letter", "A4", "envelope DL"])
+        self.assertEqual([v["shown"] for v in got["sides"]["values"]], ["off", "long edge", "short edge"])
+        self.assertEqual([v["shown"] for v in got["color"]["values"]], ["color", "grayscale"])
+        self.assertEqual([v["shown"] for v in got["type"]["values"]], ["plain", "matte brochure"])
+        self.assertEqual((got["paper"]["label"], got["paper"]["now"]), ("paper size", "Letter"))
+        self.assertEqual(printers.act("option", "Desk", {"setting": "sides", "value": "DuplexNoTumble"}), {"receipt": "Desk: two-sided long edge"})
+        self.assertEqual(self.s["queues"]["Desk"]["options"]["Duplex"][1], "DuplexNoTumble")
+        self.assertIn(["lpoptions", "-p", "Desk", "-o", "Duplex=DuplexNoTumble"], self.s["calls"])
+        writes = len(self.changes())
+        self.assertIn("already", printers.option("Desk", "sides", "DuplexNoTumble")["receipt"])
+        for setting, value in [("sides", "Sideways"), ("paper", "Custom.WIDTHxHEIGHT"), ("bin", "FaceUp"), ("paper", "A4 -o x=y")]:
+            with self.subTest(setting=setting, value=value), self.assertRaises(printers.Refused):
+                printers.option("Desk", setting, value)
+        self.assertEqual(len(self.changes()), writes)
+        self.assertEqual([item["setting"] for item in printers.options("Office")["settings"]], ["paper"])
+
+    def test_an_add_reads_the_rows_list_while_it_stands(self):
+        with tempfile.NamedTemporaryFile("w", delete=False) as listed:
+            listed.write("%d\n%s" % (time.time(), json.dumps({"printers": [{"uri": "socket://198.51.100.30:9100", "name": "Hall laser",
+                                                                             "model": BROTHER, "driverless": False, "kind": "network", "added": "", "like": ""}]})))
+        self.addCleanup(os.unlink, listed.name)
+        with patch.dict(os.environ, {"PRINTERS_FOUND": listed.name}):
+            printers.add("socket://198.51.100.30:9100")
+            self.assertIn("Hall_laser", self.s["queues"])
+            self.assertFalse(any(c[:2] == ["lpinfo", "-l"] for c in self.s["calls"]))
+            os.utime(listed.name, None)
+            Path(listed.name).write_text("%d\n{}" % (time.time() - 400))   # five minutes past: looked for again
+            del self.s["queues"]["Hall_laser"]
+            printers.add("socket://198.51.100.30:9100")
+            self.assertTrue(any(c[:2] == ["lpinfo", "-l"] for c in self.s["calls"]))
+
+    def test_native_looks_in_sbin_and_says_who_may(self):
+        real = importlib.util.module_from_spec(spec)   # this class's native is the fake
+        spec.loader.exec_module(real)
+        seen = {}
+        with patch.object(real.shutil, "which", lambda program, path=None: seen.setdefault(program, path) and None), \
+             self.assertRaisesRegex(real.Refused, "not installed"):
+            real.native("lpadmin", "-x", "Desk")
+        self.assertIn("/usr/sbin", seen["lpadmin"].split(os.pathsep))   # Debian keeps lpadmin there, off an account's PATH
+        with tempfile.TemporaryDirectory() as bins:
+            (Path(bins) / "lpadmin").write_text("#!/bin/sh\necho 'lpadmin: Forbidden' >&2\nexit 1\n")
+            (Path(bins) / "lpadmin").chmod(0o755)
+            with patch.dict(os.environ, {"PATH": bins + os.pathsep + os.environ["PATH"]}), self.assertRaisesRegex(real.Refused, "only its administrators"):
+                real.native("lpadmin", "-x", "Desk")
+            # lpstat reads an empty LPDEST as a printer with no name; the empty one never reaches CUPS
+            (Path(bins) / "lpstat").write_text("#!/bin/sh\necho \"LPDEST=${LPDEST-unset} PRINTER=${PRINTER-unset}\"\n")
+            (Path(bins) / "lpstat").chmod(0o755)
+            with patch.dict(os.environ, {"PATH": bins + os.pathsep + os.environ["PATH"], "LPDEST": "", "PRINTER": "Desk"}):
+                self.assertEqual(real.native("lpstat", "-d").strip(), "LPDEST=unset PRINTER=Desk")
+
+    def test_the_step_takes_its_target_then_known_extras(self):
+        with patch.object(printers, "act", lambda action, target, extras: {"receipt": json.dumps([action, target, extras])}), \
+             patch.object(sys, "argv", ["printers.py", "option", "Desk setting=paper value=A4"]), patch("builtins.print") as said:
+            self.assertEqual(printers.main(), 0)
+        self.assertEqual(json.loads(json.loads(said.call_args[0][0])["receipt"]), ["option", "Desk", {"setting": "paper", "value": "A4"}])
+        for words in ["Desk bogus=1", "Desk setting=paper setting=type", "Desk novalue"]:
+            with patch.object(sys, "argv", ["printers.py", "option", words]), patch("builtins.print"):
+                self.assertEqual(printers.main(), 1)
 
 
 class Provider(unittest.TestCase):
-    def test_rows_and_confirmed_native_receipts(self):
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            bin_dir = root / "bin"
-            bin_dir.mkdir()
-            (root / "config/spark-shell").mkdir(parents=True)
-            (root / "config/spark-shell/config").write_text("DESKTOP=sway\n")
-            (root / "os-release").write_text("ID=fixture\n")
-            (root / "state.json").write_text(json.dumps({"enabled": True, "default": "Desk", "jobs": ["Office-42"]}))
-            (bin_dir / "uname").write_text("#!/bin/sh\necho Linux\n")
-            stub = "#!" + sys.executable + "\n" + '''import json, os, sys
-from pathlib import Path
-r=Path(os.environ["PRINTER_TEST_ROOT"]); p=r/"state.json"; s=json.loads(p.read_text()); n=Path(sys.argv[0]).name; a=sys.argv[1:]
-with (r/"calls").open("a") as f: f.write(json.dumps([n,*a])+"\\n")
-if n=="lpstat":
-    if a==["-p"]: print("printer Desk is idle.\\nprinter Office " + ("is idle." if s["enabled"] else "disabled since yesterday"))
-    elif a==["-d"]: print("system default destination: "+s["default"])
-    elif a==["-W","not-completed","-u"]: print("\\n".join(j+" person 1024 today" for j in s["jobs"]))
-    else: sys.exit(1)
-elif n=="lpoptions": s["default"]=a[1]
-elif n in ["cupsenable","cupsdisable"]: s["enabled"]=n=="cupsenable"
-elif n=="cancel" and a==["42"]: s["jobs"]=[]
-else: sys.exit(1)
-p.write_text(json.dumps(s))
-'''
-            for name in ("lpstat", "lpoptions", "cupsenable", "cupsdisable", "cancel"):
-                (bin_dir / name).write_text(stub)
-            for path in bin_dir.iterdir():
-                path.chmod(0o755)
-            env = {**os.environ, "PATH": str(bin_dir) + ":" + os.environ["PATH"],
-                   "XDG_CONFIG_HOME": str(root / "config"), "XDG_STATE_HOME": str(root / "state"),
-                   "SPARK_OS_RELEASE": str(root / "os-release"), "PRINTER_TEST_ROOT": tmp,
-                   "LPDEST": "", "PRINTER": ""}
-            def rpc(method, params):
-                payload = json.dumps({"jsonrpc": "2.0", "id": 1, "method": method, "params": params})
-                out = subprocess.run([str(REPO / "spark-shell"), "provide", "printers"], input=session(payload), text=True,
-                                     capture_output=True, env=env, timeout=20)
-                self.assertEqual(out.returncode, 0, out.stderr)
-                return next(json.loads(line)["result"] for line in out.stdout.splitlines() if json.loads(line).get("id") == 1)
-            listing = rpc("tools/list", {})
-            self.assertTrue(next(t for t in listing["tools"] if t["name"] == "printers_cancel")["annotations"]["destructiveHint"])
-            rows = json.loads(rpc("resources/read", {"uri": "spark-shell://printers/rows"})["contents"][0]["text"])
-            self.assertTrue(any(r.get("tool", {}).get("name") == "printers_pause" for r in rows["rows"] if r.get("tool")))
-            result = rpc("tools/call", {"name": "printers_pause", "arguments": {"name": "Office"}})
-            self.assertFalse(result.get("isError"), result)
-            self.assertFalse(json.loads((root / "state.json").read_text())["enabled"])
-            self.assertEqual(result["structuredContent"]["undo"]["name"], "printers_resume")
-            result = rpc("tools/call", result["structuredContent"]["undo"])
-            self.assertFalse(result.get("isError"), result)
-            self.assertTrue(json.loads((root / "state.json").read_text())["enabled"])
-            result = rpc("tools/call", {"name": "printers_cancel", "arguments": {"job": "Office-42"}})
-            self.assertFalse(result.get("isError"), result)
-            self.assertNotIn("undo", result["structuredContent"])
-            self.assertEqual(json.loads((root / "state.json").read_text())["jobs"], [])
+    setUp_home = None
+
+    def setUp(self):
+        import provider_acceptance
+        provider_acceptance.Providers.setUp(self)
+        bins = self.home / "bin"
+        bins.mkdir()
+        (self.home / "config/spark-shell").mkdir(parents=True)
+        (self.home / "config/spark-shell/config").write_text("DESKTOP=sway\n")
+        (self.home / "os-release").write_text("ID=fixture\n")
+        self.state = self.home / "cups.json"
+        self.state.write_text(json.dumps(world()))
+        (bins / "uname").write_text("#!/bin/sh\necho Linux\n")
+        stub = "#!%s\nimport sys\nsys.path.insert(0, %r)\nfrom printers_test import FakeCups\nsys.exit(FakeCups.cli())\n" % (sys.executable, str(REPO / "test"))
+        for name in ("lpstat", "lpoptions", "lpinfo", "lpadmin", "lp", "cupsenable", "cupsdisable", "cancel"):
+            (bins / name).write_text(stub)
+        for path in bins.iterdir():
+            path.chmod(0o755)
+        page = self.home / "testprint.pdf"
+        page.write_text("%PDF-1.4\n")
+        self.env.update(PATH=str(bins) + os.pathsep + self.env["PATH"], SPARK_OS_RELEASE=str(self.home / "os-release"),
+                        PRINTER_TEST_STATE=str(self.state), LPDEST="", PRINTER="", SPARK_SHELL_TEST_PAGE=str(page))
+
+    def cups(self):
+        return json.loads(self.state.read_text())
+
+    def ok(self, got):
+        self.assertNotIn("error", got)
+        self.assertFalse(got.get("isError"), got)
+
+    def test_pages_steps_and_tools(self):
+        from display_test import Provider as Host
+        with Host(self, section="printers") as p:
+            tools = {t["name"]: t for t in p.ask("tools/list")["result"]["tools"]}
+            self.assertTrue(tools["printers_remove"]["annotations"]["destructiveHint"])
+            self.assertEqual(tools["printers_option"]["inputSchema"]["properties"]["setting"]["enum"], ["paper", "type", "source", "sides", "color", "quality"])
+            self.assertEqual(tools["printers_add"]["inputSchema"]["required"], ["address"])
+            main = p.rows("spark-shell://printers/rows")
+            self.assertEqual(main["state"], "2 printers")
+            desk = next(r for r in main["rows"] if r["id"] == "printers:printer:Desk")
+            self.assertEqual((desk["text"], desk["columns"], desk["sign"]), ("Front desk", ["default, out of paper, ink low"], "opens"))   # not ready while out of paper
+            self.assertEqual([m["said"] for m in desk["more"]], ["print a test page", "pause", "remove"])
+            office = next(r for r in main["rows"] if r["id"] == "printers:printer:Office")
+            self.assertEqual(office["text"], "Office")
+            self.assertEqual(office["more"][0], {"name": "printers_default", "arguments": {"name": "Office"}, "said": "use as default"})
+            self.assertEqual([r["text"] for r in main["rows"][2:]], ["add a printer", "cancel job 42 on Office"])
+            page = p.rows(desk["children"])
+            self.assertEqual(page["title"], "Front desk")
+            self.assertEqual([r["text"] for r in page["rows"]], ["default printer", "print a test page", "enabled", "paper size", "paper type",
+                                                                 "two-sided", "color", "quality", "remove printer"])
+            sides = next(r for r in page["rows"] if r["text"] == "two-sided")["step"]
+            self.assertEqual(sides["set"], {"name": "printers_option", "arguments": {"name": "Desk", "setting": "sides"}})
+            got = p.call("printers_option", name="Desk", setting="sides", value="DuplexTumble")
+            self.ok(got)
+            self.assertEqual(self.cups()["queues"]["Desk"]["options"]["Duplex"][1], "DuplexTumble")
+            self.assertEqual(got["structuredContent"]["undo"], {"name": "printers_option", "arguments": {"name": "Desk", "setting": "sides", "value": "None"}})
+            got = p.call("printers_option", **got["structuredContent"]["undo"]["arguments"])
+            self.ok(got)
+            self.assertEqual(self.cups()["queues"]["Desk"]["options"]["Duplex"][1], "None")
+            self.assertTrue(p.call("printers_option", name="Desk", setting="sides", value="Sideways").get("isError"))
+            self.assertIsNone(p.rows("spark-shell://printers/rows/printer/Nobody"))
+            found = p.rows("spark-shell://printers/rows/add")
+            self.assertEqual(found["state"], "4 printers found")
+            row = next(r for r in found["rows"] if r["text"] == DESKJET + " [A6D4D3]")
+            self.assertEqual((row["tool"], row["columns"]), ({"name": "printers_add", "arguments": {"address": DNSSD}}, ["network, driverless"]))
+            self.assertEqual(next(r for r in found["rows"] if r["text"] == "Front desk")["columns"], ["added as Desk"])
+            self.assertEqual(found["rows"][-2]["tool"], {"name": "printers_add", "arguments": {}, "ask": ["address"]})
+            got = p.call("printers_add", address=DNSSD)
+            self.ok(got)
+            self.assertIn("HP_DeskJet_2800_series_A6D4D3", self.cups()["queues"])
+            got = p.call("printers_add", address="printer.local", name="Hall Printer")
+            self.ok(got)
+            self.assertEqual(self.cups()["queues"]["hall-printer"]["uri"], "ipp://printer.local/ipp/print")
+            got = p.call("printers_test", name="Desk")
+            self.ok(got)
+            self.assertIn("job Desk-7", got["structuredContent"]["receipt"])
+            got = p.call("printers_remove", name="Office")
+            self.ok(got)
+            self.assertNotIn("Office", self.cups()["queues"])
+            self.assertEqual(p.call("printers_find")["structuredContent"]["receipt"], "4 printers found")
+        with Host(self, section="printers", authorized=False) as p:
+            got = p.call("printers_add", address="other.local")
+            self.assertTrue(got.get("isError") or "error" in got, got)
+            self.assertNotIn("other_local", self.cups()["queues"])
 
 
 if __name__ == "__main__":

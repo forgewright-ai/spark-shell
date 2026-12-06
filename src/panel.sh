@@ -77,6 +77,18 @@ panel_cache() {   # panel_cache NAME AGE CMD... -> CMD's output, from the cache 
     { echo "$_pc_now"; "$@"; } > "$_pct" 2>/dev/null && mv "$_pct" "$_pc_file" || { rm -f "$_pct"; "$@"; return; }
     sed 1d "$_pc_file"
 }
+panel_kept() {   # panel_kept NAME AGE CMD -> CMD's output kept AGE seconds, a failure too ("!" and its words): a slow look around that a page reads again in a quarter second runs once
+    _pk=$PANEL_CACHE/$1
+    if [ -f "$_pk" ] && [ $(( $(date +%s) - $(sed -n 1p "$_pk") )) -lt "$2" ] 2>/dev/null; then
+        case $(sed -n 2p "$_pk") in '!'*) sed -n '2s/^!//p' "$_pk" >&2; return 1 ;; esac
+        sed 1d "$_pk"; return 0
+    fi
+    panel_dir; _pkt=$_pk.$$; case $TMP in */watch) _pkt=${_pkt}w ;; esac
+    if { date +%s; "$3"; } > "$_pkt" 2> "$_pkt.e"; then rm -f "$_pkt.e"; mv "$_pkt" "$_pk" && sed 1d "$_pk"; return 0; fi
+    _pke=$(sed -n '$p' "$_pkt.e"); rm -f "$_pkt.e"; [ -n "$_pke" ] || _pke="$1 could not be read"
+    printf '%s\n!%s\n' "$(date +%s)" "$_pke" > "$_pkt" && mv "$_pkt" "$_pk"
+    printf '%s\n' "$_pke" >&2; return 1
+}
 panel_forget() { rm -f "$PANEL_CACHE/$1"; }   # panel_forget NAME -- after a change the probe must see
 dirs_cached() {   # dirs_cached NAME "DIR..." CMD -> CMD's output, kept until a file under the folders changes or the folders do
     _dcf=$PANEL_CACHE/dirs.$1; _dck=''

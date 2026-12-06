@@ -119,6 +119,14 @@ SMB share or an NFS export, by its address. The password goes to the
 keyring, never to a file. A saved share can connect at each login.
 `spark-shell desktop storage` lists them.
 
+Printers works through CUPS. It adds a printer CUPS finds on the
+network or one typed by its address: IPP Everywhere first, needing no
+driver, else an installed driver for its model. No printer is shared.
+Each printer has a page for the default, a test page, pause, its jobs,
+and paper, source, two-sided, color and quality, kept for your account
+alone. Adding and removing printers is for CUPS's administrators, the
+lpadmin group on most systems. `spark-shell panel printers` lists them.
+
 Providers use MCP 2025-06-18 over stdio. Initialize, then send
 `notifications/initialized` before discovery or calls. Subscriptions are
 owned by their URI and released on unsubscribe or disconnect. Calls have

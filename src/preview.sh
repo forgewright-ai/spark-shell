@@ -47,6 +47,7 @@ provide_page() {   # provide_page SECTION ROW-ID -> the row's page
         wifi:wifi:*) wifi_page "$2" ;;
         bt:'bt:'*' '?*) bt_page "${2#bt:* }" ;;
         storage:'storage:'*' '?*) storage_page "${2#storage:* }" ;;
+        printers:printers:printer:?*) printer_page "${2#printers:printer:}" ;;
         system:system:check|system:system:updates|system:system:space|system:system:running|system:system:software|system:system:about) system_glance "${2#system:}" ;;
         system:system:package:?*) system_package_page "${2#system:package:}" ;;
         system:system:program:?*) system_program_page "${2#system:program:}" ;;
