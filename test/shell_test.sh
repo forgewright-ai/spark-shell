@@ -1055,6 +1055,12 @@ _lg=$(SPARK_LANG=en sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; tln 1 '
 # a message with no entry says itself, and a quote or a percent keeps its meaning
 _lg=$(SPARK_LANG=es sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; tl 'a message with no entry %s' 5; printf ' '; tl 'brightness %s%%' 70")
 [ "$_lg" = 'a message with no entry 5 brillo 70%' ] && ok "language: no entry says itself; %s and %% keep their meaning" || bad "language: fallback" "$_lg"
+# a catalog past the 128 KB one argument may be once emptied the about and system pages in Spanish (no rows, no help keys): each language reads the same rows
+for _lgs in about system display; do
+    _lgn1=$(mcp_wire "$(rq 1 resources/read "{\"uri\":\"spark-shell://$_lgs/rows\"}")" | SPARK_LANG=en sh "$SH" provide "$_lgs" | jq -r 'select(.id == 1) | .result.contents[0].text' | jq '.rows | length' 2>/dev/null || :)
+    _lgn2=$(mcp_wire "$(rq 1 resources/read "{\"uri\":\"spark-shell://$_lgs/rows\"}")" | SPARK_LANG=es sh "$SH" provide "$_lgs" | jq -r 'select(.id == 1) | .result.contents[0].text' | jq '.rows | length' 2>/dev/null || :)
+    [ -n "$_lgn1" ] && [ "$_lgn1" -gt 0 ] && [ "$_lgn1" = "$_lgn2" ] && ok "language: the $_lgs page has the same $_lgn1 rows in English and Spanish" || bad "language: $_lgs rows en/es" "en=$_lgn1 es=$_lgn2"
+done
 # text measured where it is shown: an accented word counts its characters, not its bytes (dash counts bytes)
 _lg=$(sh -c "REPO='$REPO'; . '$REPO/src/core.sh'; text_width \"\$(printf 'bater\303\255a')\"; printf '%s ' \"\$_tw\"; text_width abc; printf '%s' \"\$_tw\"")
 [ "$_lg" = '7 3' ] && ok "language: text_width counts characters (bateria with an accent is 7, abc is 3)" || bad "language: text_width" "$_lg"
