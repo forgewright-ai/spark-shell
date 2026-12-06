@@ -306,7 +306,7 @@ GLYPH_FAMILY=stone
 CLOCK_FORMAT=24
 WEEK_START=sunday
 
-# The words of the screen: auto follows the system (LANG, LC_MESSAGES), or a language
+# The words of the screen: auto follows the locale of the system, or a language
 # code: en, es. Settings > language & region changes it.
 LANG_UI=auto
 

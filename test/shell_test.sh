@@ -1021,17 +1021,17 @@ fi
 if want 10b; then
 fresh
 # the language is SPARK_LANG, then the config's LANG_UI, then the locale's first word that has a catalog
-_lg=$(env -u SPARK_LANG LANG=es_MX.UTF-8 sh "$SH" panel notes --list 2>&1 | sed -n 1p)
-[ "${_lg#notes }" != "$_lg" ] && printf '%s' "$_lg" | grep -q 'a.n no hay notas' && ok "language: the locale es_MX.UTF-8 turns the words with no system locale made" || bad "language: locale" "$_lg"
-_lg=$(env -u SPARK_LANG LANG=C sh "$SH" panel notes --list 2>&1 | sed -n 1p)
+_lg=$(env -u SPARK_LANG -u LC_ALL -u LC_MESSAGES -u LANGUAGE LANG=es_MX.UTF-8 sh "$SH" panel notes --list 2>&1 | sed -n 1p)
+[ "${_lg#notes }" != "$_lg" ] && printf '%s' "$_lg" | grep -q 'a.*n no hay notas' && ok "language: the locale es_MX.UTF-8 turns the words with no system locale made" || bad "language: locale" "$_lg"
+_lg=$(env -u SPARK_LANG -u LC_ALL -u LC_MESSAGES -u LANGUAGE LANG=C sh "$SH" panel notes --list 2>&1 | sed -n 1p)
 printf '%s' "$_lg" | grep -q 'no notes yet' && ok "language: the C locale says English" || bad "language: C locale" "$_lg"
-_lg=$(env -u SPARK_LANG LANG=es_ES.UTF-8 LC_ALL=fr_FR.UTF-8 sh "$SH" panel notes --list 2>&1 | sed -n 1p)
+_lg=$(env -u SPARK_LANG LANG=es_ES.UTF-8 LC_ALL=fr_FR.UTF-8 sh "$SH" panel notes --list 2>/dev/null | sed -n 1p)
 printf '%s' "$_lg" | grep -q 'no notes yet' && ok "language: a locale with no catalog says English" || bad "language: no catalog" "$_lg"
 _lg=$(SPARK_LANG=es sh "$SH" panel clock --list 2>&1 | grep -c 'reloj de 12 horas.*la semana empieza el lunes\|reloj de 12 horas\|la semana empieza el lunes' || :)
 [ "$_lg" -ge 2 ] && ok "language: SPARK_LANG=es turns the clock's rows (reloj de 12 horas, la semana empieza el lunes)" || bad "language: clock rows" "$(SPARK_LANG=es sh "$SH" panel clock --list 2>&1)"
 mkdir -p "$H/.config/spark-shell"; printf 'LANG_UI=es\n' > "$H/.config/spark-shell/config"
-_lg=$(env -u SPARK_LANG LANG=C sh "$SH" panel notes --list 2>&1 | sed -n 1p)
-printf '%s' "$_lg" | grep -q 'a.n no hay notas' && ok "language: LANG_UI=es in the config wins over the locale" || bad "language: config" "$_lg"
+_lg=$(env -u SPARK_LANG -u LC_ALL -u LC_MESSAGES -u LANGUAGE LANG=C sh "$SH" panel notes --list 2>&1 | sed -n 1p)
+printf '%s' "$_lg" | grep -q 'a.*n no hay notas' && ok "language: LANG_UI=es in the config wins over the locale" || bad "language: config" "$_lg"
 _lg=$(SPARK_LANG=en sh "$SH" panel notes --list 2>&1 | sed -n 1p)
 printf '%s' "$_lg" | grep -q 'no notes yet' && ok "language: SPARK_LANG=en wins over the config (a test pins English)" || bad "language: pin" "$_lg"
 rm -f "$H/.config/spark-shell/config"
@@ -7345,9 +7345,9 @@ for _mf in "$REPO"/lib/motion_*.py; do _mn=${_mf##*/motion_}; wall_n=${_mn%.py};
 [ -z "$_wb" ] && [ "$(ls "$REPO/gallery/wallpaper" | wc -l | tr -d ' ')" = 72 ] && ok "gallery/wallpaper/: the 18 drawings, each its SVG, its portrait and second landscape SVGs and a 3840 by 2160 PNG; lib/motion_NAME.py a script of a shipped one alone, lib/wallpaper.py the scenes'" || bad "wallpaper files" "$_wb $(ls "$REPO/gallery/wallpaper")"
 # every tool of every section: one name shape, one title shape, the hints spelled out, the destructive and read-only ones named
 : > "$H/tools.all"
-for s in lan wifi vpn firewall bt printers out mic media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar layout apps system about undo files; do mcp_person "$s" "$(pinit spark-dialog)" "$(rq 1 tools/list)"; ans 1 | jq -c '.result.tools[]' >> "$H/tools.all"; done
-[ "$(grep -c '' "$H/tools.all")" = 259 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the thirty-one sections hold the 259 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+for s in lan wifi vpn firewall bt printers out mic media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar language layout apps system about undo files; do mcp_person "$s" "$(pinit spark-dialog)" "$(rq 1 tools/list)"; ans 1 | jq -c '.result.tools[]' >> "$H/tools.all"; done
+[ "$(grep -c '' "$H/tools.all")" = 260 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the thirty-two sections hold the 260 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # every word a provider gives the dialog starts lowercase (v0.176): each section's title, rows, groups, actions and the
 # values a step shows, and the pages a row opens; the theme's gallery, a collection and a work's pages too. A name
 # keeps its case: Wi-Fi, Bluetooth, a key, a device, an app, a theme, a collection
@@ -7972,7 +7972,7 @@ jq -e -s '[.[] | select(.method == "notifications/progress")] | length > 0 and a
     && ok "provide: progress only grows and the step's answer contains its rows (#196)" || bad "provide progress and inline rows" "$(cat "$H/mcp.out")"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 st=0; out=$(sh "$SH" provide spark 2>&1 >/dev/null) || st=$?
-[ "$st" -eq 1 ] && [ "$out" = 'spark-shell provide: spark is not one: lan, wifi, vpn, firewall, bt, printers, out, mic, media, bat, clock, theme, window, display, keyboard, mouse, touchpad, notifications, storage, power, passwords, accounts, notes, reminders, bar, layout, apps, system, about, undo, files' ] && ok "provide spark: no provider (the dialog holds the chat itself), the list on stderr, exit 1" || bad "provide spark" "st=$st $out"
+[ "$st" -eq 1 ] && [ "$out" = 'spark-shell provide: spark is not one: lan, wifi, vpn, firewall, bt, printers, out, mic, media, bat, clock, theme, window, display, keyboard, mouse, touchpad, notifications, storage, power, passwords, accounts, notes, reminders, bar, language, layout, apps, system, about, undo, files' ] && ok "provide spark: no provider (the dialog holds the chat itself), the list on stderr, exit 1" || bad "provide spark" "st=$st $out"
 st=0; out=$(sh "$SH" provide theme wifi 2>&1 >/dev/null) || st=$?
 [ "$st" -eq 1 ] && printf '%s\n' "$out" | grep -q '^spark-shell provide: one section: lan, ' && ok "provide with two words: one section, refused on stderr" || bad "provide two" "st=$st $out"
 # the dialog exits without waiting for its providers (#60): an answer that finds the reader gone (SIGPIPE)
@@ -9203,15 +9203,15 @@ STUB
     chmod +x "$H/.local/bin/spark"; mcpf=$HOME/.config/spark/mcp.env; mkdir -p "$HOME/.config/spark"; rm -f "$HOME/mcp.log"
     printf 'MCP_SERVER_FILES="/opt/mine/files-server"\nMCP_SERVER_WIFI="/old/clone/spark-shell provide wifi"\nMCP_SERVER_TOOLS="/old/clone/spark-shell provide tools"\nMCP_SERVER_POINTER="/old/clone/spark-shell provide pointer"\n' > "$mcpf"   # tools: the system section's name through v0.152; pointer: mouse and touchpad's through v0.168
     out=$(SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" on --yes 2>&1 || :)
-    printf '%s\n' "$out" | grep -q "^ok     mcp          30 providers on spark's MCP list: the prompt line and spark do know the desktop's tools$" \
+    printf '%s\n' "$out" | grep -q "^ok     mcp          31 providers on spark's MCP list: the prompt line and spark do know the desktop's tools$" \
         && printf '%s\n' "$out" | grep -q "^todo   mcp          already on spark's MCP list as servers of yours, left as they are: files$" \
         && grep -qx 'MCP_SERVER_FILES="/opt/mine/files-server"' "$mcpf" && grep -qx "MCP_SERVER_WIFI=\"$C/spark-shell provide wifi\"" "$mcpf" && grep -qx "MCP_SERVER_CLOCK=\"$C/spark-shell provide clock\"" "$mcpf" \
-        && [ "$(grep -c '^MCP_SERVER_' "$mcpf")" = 31 ] && grep -qx 'mcp rm wifi' "$HOME/mcp.log" && ! grep -q 'mcp add files' "$HOME/mcp.log" \
+        && [ "$(grep -c '^MCP_SERVER_' "$mcpf")" = 32 ] && grep -qx 'mcp rm wifi' "$HOME/mcp.log" && ! grep -q 'mcp add files' "$HOME/mcp.log" \
         && grep -qx 'mcp rm tools' "$HOME/mcp.log" && ! grep -q '^MCP_SERVER_TOOLS=' "$mcpf" && grep -qx "MCP_SERVER_SYSTEM=\"$C/spark-shell provide system\"" "$mcpf" \
         && grep -qx 'mcp rm pointer' "$HOME/mcp.log" && ! grep -q '^MCP_SERVER_POINTER=' "$mcpf" && grep -qx "MCP_SERVER_TOUCHPAD=\"$C/spark-shell provide touchpad\"" "$mcpf" \
         && ok "on desktop: each provider on spark's MCP list through spark mcp add; a server of yours under one of the names stays; an older clone's line replaced; our line under a name a section had before (tools, system since v0.153) taken off, so spark starts no provider that is no section" || bad "mcp add" "$(printf '%s\n' "$out" | grep mcp); $(cat "$mcpf")"
     rm -f "$HOME/mcp.log"; SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" on --yes >/dev/null 2>&1 || :
-    [ ! -e "$HOME/mcp.log" ] && sh "$C/spark-shell" check 2>&1 | grep -q "^warn   mcp          30 of 31 providers on spark's MCP list -- spark-shell on desktop$" \
+    [ ! -e "$HOME/mcp.log" ] && sh "$C/spark-shell" check 2>&1 | grep -q "^warn   mcp          31 of 32 providers on spark's MCP list -- spark-shell on desktop$" \
         && ok "on desktop again: nothing asked of spark; check counts the providers on the list" || bad "mcp again" "$(cat "$HOME/mcp.log" 2>&1); $(sh "$C/spark-shell" check 2>&1 | grep mcp)"
     out=$(sh "$C/spark-shell" off desktop --dry-run 2>&1 || :)
     printf '%s\n' "$out" | grep -q "^would  mcp          take lan wifi vpn firewall bt printers out mic media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar layout apps system about undo off spark's MCP list$" \
