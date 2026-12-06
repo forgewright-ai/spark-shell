@@ -303,7 +303,7 @@ fn parts(app: &App, item: &Item) -> Option<Parts> {
         });
     }
     // names that do not fit: the one in use, and the list's arrow (v0.190: "back none next" before)
-    let short = vec![word(st.value(), st.at, true)];
+    let short = vec![word(&st.value_fit(), st.at, true)];
     // the one in use may stand past the six a list has: a page that keeps its lists side by side keeps it too
     let most = if spread(app) { 8 } else { 6 };
     if n > most || st.values.iter().any(|v| cells(&v.shown) > 14) {

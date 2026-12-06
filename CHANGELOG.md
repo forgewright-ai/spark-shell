@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.191.2
+
+- A printer's paper size, paper type and color show the one in use and
+  open their choices as a list again. They stood blank and took no key
+  when one choice was longer than 12 letters, such as "photo, glossy"
+  or "grayscale, 16 bit". The row shows a name past 16 letters with an
+  ellipsis; its list shows it whole.
+
 ## v0.190
 
 - Title bars are neutral: every band is the panel's gray, and the
