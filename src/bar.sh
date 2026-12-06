@@ -632,7 +632,7 @@ bar_line() {   # -> a refresh's JSON array: the facts for spark's bar, the block
     done
     bar_group
     # the date and the time, one block
-    _cd=$(date '+%a %d %b'); _ct=$(clock_text); bar_cells "$_cd $_ct"
+    _cd=$(lang_date '%a %d %b'); _ct=$(clock_text); bar_cells "$_cd $_ct"
     bar_add "$(bar_block clock '' "$(bar_span "$HEX_MUTED" "$_cd") $_ct" "$_bc" "$(tl 'date %s, time %s' "$_cd" "$_ct")")"
     bar_add "$(bar_block menu '' "$(bar_span "$HEX_FG" "$(printf '\342\211\241')")" 1 "$(tl home)")"   # U+2261, home's menu: three bars as spark-bar draws them
     bar_group

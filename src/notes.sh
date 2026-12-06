@@ -3,6 +3,7 @@
 # sets: NOTES_DIR
 # reads: PANEL_SEP TAB TMP
 NOTES_DIR=$HOME/notes
+when_said() { lang_date "$2" -d "@$1" 2>/dev/null || lang_date "$2" -r "$1" 2>/dev/null; }   # when_said EPOCH FORMAT -> the date in the person's words (lang_date)
 when_of() { date -d "@$1" "+$2" 2>/dev/null || date -r "$1" "+$2" 2>/dev/null; }   # when_of EPOCH FORMAT (GNU date, else BSD's)
 mtime_of() { stat -c %Y "$1" 2>/dev/null || stat -f %m "$1" 2>/dev/null || echo 0; }
 note_name() {   # note_name FILE -> its first non-empty line, the heading's hashes off; else the file's name
@@ -31,9 +32,9 @@ note_file() {   # note_file ID -> the note's path; a title must name exactly one
 }
 note_when() {   # note_when EPOCH -> today 09:12, yesterday, Oct 17, or the year
     _d=$(when_of "$1" %Y%m%d); _now=$(date +%s)
-    if [ "$_d" = "$(date +%Y%m%d)" ]; then echo "today $(when_of "$1" %H:%M)"
-    elif [ "$_d" = "$(when_of "$((_now - 86400))" %Y%m%d)" ]; then echo yesterday
-    elif [ "${_d%????}" = "$(date +%Y)" ]; then when_of "$1" '%b %d' | sed 's/ 0/ /'
+    if [ "$_d" = "$(date +%Y%m%d)" ]; then echo "$(tl 'today %s' "$(when_of "$1" %H:%M)")"
+    elif [ "$_d" = "$(when_of "$((_now - 86400))" %Y%m%d)" ]; then echo "$(tl 'yesterday')"
+    elif [ "${_d%????}" = "$(date +%Y)" ]; then when_said "$1" '%b %d' | sed 's/ 0/ /'
     else echo "${_d%????}"; fi
 }
 editor_entry() {   # -> PROGRAM<tab>EXEC<tab>yes|no (runs in a terminal) for the text/plain desktop entry, read once; false without one

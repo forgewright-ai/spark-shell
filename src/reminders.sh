@@ -77,9 +77,9 @@ rem_column() {   # rem_column START GROUP -> the column: 17:00, Fri 20:00, Tue 2
     _d=${1%????}; _e=$(date -d "$_d" +%s 2>/dev/null || date -j -f %Y%m%d%H%M "${_d}1200" +%s 2>/dev/null) || { rem_hm "$1"; return; }
     case $2 in
         due|today|tomorrow) rem_hm "$1" ;;
-        'this week') echo "$(LC_ALL=C when_of "$_e" %a) $(rem_hm "$1")" ;;
-        *) if [ "${_d%??}" = "$(date +%Y%m)" ]; then echo "$(LC_ALL=C when_of "$_e" '%a %d' | sed 's/ 0/ /') $(rem_hm "$1")"
-           else echo "$(LC_ALL=C when_of "$_e" '%a %d %b' | sed 's/ 0/ /') $(rem_hm "$1")"; fi ;;
+        'this week') echo "$(when_said "$_e" %a) $(rem_hm "$1")" ;;
+        *) if [ "${_d%??}" = "$(date +%Y%m)" ]; then echo "$(when_said "$_e" '%a %d' | sed 's/ 0/ /') $(rem_hm "$1")"
+           else echo "$(when_said "$_e" '%a %d %b' | sed 's/ 0/ /') $(rem_hm "$1")"; fi ;;
     esac
 }
 rem_reorder() {   # rem_reorder WORDS -> "DAY TIME WORDS" when the day and the time come last ("gym at 6pm"); false when they do not

@@ -166,16 +166,16 @@ power_off() {   # by the record only
 }
 
 # an app's group: the first of these in Categories
-APP_GROUPS='Network:internet Office:office Graphics:graphics AudioVideo:sound-and-video Audio:sound-and-video Video:sound-and-video Development:development Education:education Science:education Game:games System:system Settings:system Utility:utilities'
+APP_GROUPS='Network:internet Office:office Graphics:graphics AudioVideo:sound-and-video Audio:sound-and-video Video:sound-and-video Development:development Education:education Science:science Game:games System:system Settings:system Utility:utilities'
 app_group() {   # app_group CATEGORIES -> the group's words
     for _apg in $APP_GROUPS; do
         case ";$1;" in *";${_apg%%:*};"*) _apw=${_apg#*:}; while case $_apw in *-*) true ;; *) false ;; esac; do _apw=${_apw%%-*}\ ${_apw#*-}; done; printf '%s\n' "$_apw"; return 0 ;; esac   # dashes as spaces
     done
     echo others
 }
-app_group_order() {   # app_group_order GROUP -> 1 to 10
+app_group_order() {   # app_group_order GROUP -> 1 to 11
     case $1 in internet) echo 1 ;; office) echo 2 ;; graphics) echo 3 ;; 'sound and video') echo 4 ;; development) echo 5 ;;
-        education) echo 6 ;; games) echo 7 ;; system) echo 8 ;; utilities) echo 9 ;; *) echo 10 ;; esac
+        education) echo 6 ;; science) echo 7 ;; games) echo 8 ;; system) echo 9 ;; utilities) echo 10 ;; *) echo 11 ;; esac
 }
 panel_apps_known() {   # -> the apps a layout may open
     ( [ "$OS" = Darwin ] || pm_detect; layout_apps '' ) 2>/dev/null | panel_apps_names

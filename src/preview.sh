@@ -87,7 +87,7 @@ app_page() {   # app_page NAME -> an app's page
     _apn=$(sed -n 's/^Name=//p' "$_apf" | head -1); [ -n "$_apn" ] || _apn=$1
     case $_apf in */flatpak/*) _api='as a Flatpak' ;; */snapd/*) _api='as a Snap' ;; "${XDG_DATA_HOME:-$HOME/.local/share}"/*) _api='in your own apps folder' ;; /usr/local/*) _api='by hand, in /usr/local' ;; *) _api="with the system's packages" ;; esac
     _apr='its own window'; [ "$(printf '%s' "$_apl" | cut -f4)" != yes ] || _apr='a terminal'
-    printf '%s\t%s\n%s\t%s\ncommand\t%s\ninstalled\t%s\n' "$(tl 'group')" "$(app_group "$(printf '%s' "$_apl" | cut -f5)")" "$(tl 'runs in')" "$_apr" "$_apx" "$_api" | page_of "$_apn" "$_apw"
+    printf '%s\t%s\n%s\t%s\ncommand\t%s\ninstalled\t%s\n' "$(tl 'group')" "$(tl "$(tl "$(app_group "$(printf '%s' "$_apl" | cut -f5)")")")" "$(tl 'runs in')" "$_apr" "$_apx" "$_api" | page_of "$_apn" "$_apw"
 }
 rem_page() {   # rem_page UID -> a reminder's page
     [ -n "$1" ] || return 1

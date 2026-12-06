@@ -454,9 +454,9 @@ system_program_page() {   # system_program_page NAME -> a program's page
     printf '%s\n' "$_tpl" > "$TMP/program.one"
     IFS="$TAB" read -r _tpn _tpc _tpp _tpr _tpk _tpu _tps _tpi _tpm _ < "$TMP/program.one"
     _tpw=$(printf '%s\n' "$_tpu" | tr ',' '\n' | while read -r _u; do if [ "$_u" = "$(id -u)" ]; then echo you; else awk -F: -v u="$_u" '$3 == u { print $1; f = 1 } END { if (!f) print "user " u }' /etc/passwd; fi; done | paste -sd, - | sed 's/,/, /g')
-    _tpd=$(printf '%s' "$_tpi" | awk '{ s = ""; for (i = 1; i <= NF && i <= 4; i++) s = s (i > 1 ? ", " : "") $i; if (NF > 4) s = s " and " (NF - 4) " more"; print s }')
+    _tpd=$(printf '%s' "$_tpi" | awk -v mw="$(tl 'and %s more' '%d')" '{ s = ""; for (i = 1; i <= NF && i <= 4; i++) s = s (i > 1 ? ", " : "") $i; if (NF > 4) s = s " " sprintf(mw, NF - 4); print s }')
     _tpt=$(date -d "@$_tps" '+%H:%M' 2>/dev/null || date -r "$_tps" '+%H:%M' 2>/dev/null || :)
-    [ "$(date -d "@$_tps" +%F 2>/dev/null)" = "$(date +%F)" ] || _tpt=$(date -d "@$_tps" '+%e %b %H:%M' 2>/dev/null | sed 's/^ *//' || :)
+    [ "$(date -d "@$_tps" +%F 2>/dev/null)" = "$(date +%F)" ] || _tpt=$(when_said "$_tps" '%e %b %H:%M' | sed 's/^ *//' || :)
     printf '%s\t%s\n%s\t%s\n%s\t%s\n%s\t%s\ncpu\t%s%%\nmemory\t%s\n%s\t%s\n' "$(tl 'processes')" "$_tpk" "$(tl 'ids')" "$_tpd" "$(tl 'user')" "$_tpw" "$(tl 'started')" "$_tpt" "$_tpc" "$(tl '%s private, %s resident' "$(files_size "$_tpp")" "$(files_size "$_tpr")")" "$(tl 'command')" "$_tpm" | page_of "$_tpn" ''
 }
 system_dialog_tree() {   # -> the pids never ended from here: this provider's ancestors, and everything under the dialog

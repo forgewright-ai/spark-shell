@@ -262,10 +262,10 @@ kept_back() {   # kept_back KIND [NAME] -> the one before NAME in the history (t
 }
 kept_when() {   # kept_when EPOCH -> today 10:12, yesterday 18:40, monday 09:15, else 3 oct
     _kd=$(when_of "$1" %Y%m%d); _kt=$(when_of "$1" %H:%M); _now=$(date +%s)
-    if [ "$_kd" = "$(date +%Y%m%d)" ]; then printf 'today %s' "$_kt"
-    elif [ "$_kd" = "$(when_of $((_now - 86400)) %Y%m%d)" ]; then printf 'yesterday %s' "$_kt"
-    elif [ $((_now - $1)) -lt $((6 * 86400)) ]; then printf '%s %s' "$(when_of "$1" %A | tr 'A-Z' 'a-z')" "$_kt"
-    else printf '%s' "$(when_of "$1" '%e %b' | sed 's/^ *//' | tr 'A-Z' 'a-z')"; fi
+    if [ "$_kd" = "$(date +%Y%m%d)" ]; then tl 'today %s' "$_kt"
+    elif [ "$_kd" = "$(when_of $((_now - 86400)) %Y%m%d)" ]; then tl 'yesterday %s' "$_kt"
+    elif [ $((_now - $1)) -lt $((6 * 86400)) ]; then printf '%s %s' "$(when_said "$1" %A | tr 'A-Z' 'a-z')" "$_kt"
+    else printf '%s' "$(when_said "$1" '%e %b' | sed 's/^ *//' | tr 'A-Z' 'a-z')"; fi
 }
 kept_delete_ok() {   # kept_delete_ok KIND NAME -> 0 to go on; a terminal asks
     [ -t 0 ] && { : < /dev/tty; } 2>/dev/null || return 0

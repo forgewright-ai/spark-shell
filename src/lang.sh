@@ -70,12 +70,29 @@ tln() {   # tln N ONE MANY [ARGS] -> ONE or MANY as the language counts N, N its
     elif [ "$_lgn" = 1 ]; then _lgt=$_lgo; else _lgt=$_lgm; fi
     printf "$_lgt" "$_lgn" "$@"
 }
-lang_date() {   # lang_date FORMAT [DATE ARGS] -> date's words in the language: FORMAT is itself a message, its day and month names too
+lang_names() {   # lang_names -- sets LANG_MON and LANG_DOW to the short month and weekday names in the language (Jan to Dec, Sun to Sat); no process
+    LANG_MON='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'; LANG_DOW='Sun Mon Tue Wed Thu Fri Sat'
+    [ -z "$LANG_FN" ] || { _lgt=$LANG_MON; _tr "$_lgt" || :; LANG_MON=$_lgt; _lgt=$LANG_DOW; _tr "$_lgt" || :; LANG_DOW=$_lgt; }
+}
+lang_date() {   # lang_date FORMAT [DATE ARGS] -> date's words in the language: FORMAT is itself a message, its day and month names too (%a and %b by the short names of lang_names)
     _lgdf=$(tl "$1"); shift
-    _lgdo=$(LC_ALL=C date "$@" "+$_lgdf") || return 1
-    [ -n "$LANG_FN" ] || { printf '%s\n' "$_lgdo"; return 0; }
+    [ -n "$LANG_FN" ] || { LC_ALL=C date "$@" "+$_lgdf"; return; }
+    lang_names
+    _lgdq=$_lgdf; _lgdg=''
+    while case $_lgdq in *%[ab]*) : ;; *) false ;; esac; do
+        _lgdh=${_lgdq%%%[ab]*}; _lgdk=${_lgdq#"$_lgdh"}; _lgdc=${_lgdk#%}; _lgdq=${_lgdc#?}
+        case $_lgdc in b*) _lgdg="$_lgdg$_lgdh~b%m~" ;; *) _lgdg="$_lgdg$_lgdh~a%w~" ;; esac
+    done
+    _lgdo=$(LC_ALL=C date "$@" "+$_lgdg$_lgdq") || return 1
     _lgdr=''
-    for _lgdw in $_lgdo; do _lgt=$_lgdw; _tr "$_lgdw" || :; _lgdr="${_lgdr:+$_lgdr }$_lgt"; done
+    for _lgdw in $_lgdo; do
+        case $_lgdw in
+            '~b'*'~') _lgn=${_lgdw#'~b'}; _lgn=${_lgn%'~'}; _lgn=${_lgn#0}; set -- $LANG_MON; shift $((_lgn - 1)); _lgt=$1 ;;
+            '~a'*'~') _lgn=${_lgdw#'~a'}; _lgn=${_lgn%'~'}; set -- $LANG_DOW; shift "$_lgn"; _lgt=$1 ;;
+            *) _lgt=$_lgdw; _tr "$_lgdw" || : ;;
+        esac
+        _lgdr="${_lgdr:+$_lgdr }$_lgt"
+    done
     printf '%s\n' "$_lgdr"
 }
 lang_name() {   # lang_name CODE -> the language's own name, lowercase (the bytes of n with a tilde, kept out of the source)
