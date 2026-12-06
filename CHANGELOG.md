@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.191.2
+## v0.191.3
 
 - A printer's paper size, paper type and color show the one in use and
   open their choices as a list again. They stood blank and took no key

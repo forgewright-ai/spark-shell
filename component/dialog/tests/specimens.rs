@@ -267,7 +267,7 @@ fn an_amount_is_a_gauge_from_the_column_and_every_stop_a_tap() {
     assert!(idle.iter().all(|p| p.2 .3 >= 44.0), "a finger's height");
 }
 
-/// v0.191.2: names past 12 letters keep their row, the owner's DeskJet's own: the one in use stands where the options
+/// v0.191.3: names past 12 letters keep their row, the owner's DeskJet's own: the one in use stands where the options
 /// do, cut with an ellipsis past 16 cells, and Enter opens them whole as a list. The dialog dropped such a step, so
 /// paper size, paper type and color stood blank and took no key.
 #[test]
