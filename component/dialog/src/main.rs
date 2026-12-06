@@ -649,6 +649,7 @@ fn grid_cell(at: Option<(scene::GridBody, u16)>, (x, y): (f64, f64), cell: spark
 /// was scrolled then, what a click there does, and whether the pointer has since moved far enough to be a drag.
 struct Press {
     key: String,
+    x0: f64,
     y0: f64,
     off0: f64,
     most: f64,
@@ -1931,6 +1932,7 @@ fn main() {
                         if let Some(l) = on {
                             press = Some(Press {
                                 key: l.at.key.clone(),
+                                x0: at_px.0,
                                 y0: at_px.1,
                                 off0: l.at.off,
                                 most: l.most,
@@ -2011,6 +2013,21 @@ fn main() {
                                 if pointer != "grabbing" {
                                     pointer = "grabbing";
                                     point(&window, &mut out, pointer);
+                                }
+                            }
+                        } else if let Some(p) = press
+                            .as_mut()
+                            .filter(|p| !p.moved && matches!(p.target, Some(scene::Target::Option(..))) && (at_px.0 - p.x0).abs() > (at_px.1 - p.y0).abs())
+                        {
+                            // a press on a setting's options moved along them more than up or down slides: the option
+                            // under the pointer, a gauge's stop or a word, as a slider follows a finger (v0.190)
+                            if let (Some(scene::Target::Option(n, _)), Some(scene::Target::Option(on, k))) =
+                                (p.target.clone(), shown.as_ref().and_then(|sc| sc.hit(at_px.0, p.y0)).cloned())
+                            {
+                                if on == n && p.target != Some(scene::Target::Option(n, k)) {
+                                    p.target = Some(scene::Target::Option(n, k));
+                                    app.option_at(n, k);
+                                    dirty = true;
                                 }
                             }
                         } else if let Some(p) = press.as_mut() {
@@ -2253,6 +2270,7 @@ mod tests {
         let held = || {
             Some(Press {
                 key: String::new(),
+                x0: 0.0,
                 y0: 0.0,
                 off0: 0.0,
                 most: 0.0,

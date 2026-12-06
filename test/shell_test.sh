@@ -1103,8 +1103,8 @@ else
     printf '#!/bin/sh\n[ "$1" = --version ] && echo "foot version: 1.28.0 (Arch)"\n' > "$HOME/.local/bin/foot"
     sh "$SH" on --yes >/dev/null
     grep -q '^\[colors-dark\]$' "$foot" && ! grep -q '^\[colors\]$' "$foot" && ok "foot.ini: foot 1.28 gets [colors-dark] alone" || bad "foot 1.28 section" "$(grep -n '^\[' "$foot")"
-    grep -q '^client.focused *#ff5555 #ff5555 #000000 #ff5555 #ff5555$' "$sway" && grep -q '^client.unfocused *#060606 #060606 #555555 #060606 #060606$' "$sway" && ! grep -q '^client\.unfocused.*#ff5555' "$sway" && grep -q '^default_border normal 1$' "$sway" && grep -q '^default_floating_border normal 1$' "$sway" && grep -q '^titlebar_border_thickness 1$' "$sway" && grep -q '^title_align left$' "$sway" && ! grep -q '^smart_borders' "$sway" \
-        && ok "sway: the chrome (v0.140): a title band and a one-pixel frame in one shade, the surface shade on the focused window (#0f0f0f), four percent above the ground on the others (#060606) with muted text; the accent only as the focused indicator, the drop area of a moving window (#47), at a quarter: #ff5555 halved with alpha 80, as sway takes it (#49)" || bad "sway focused" "$(grep -n 'client\|border' "$sway")"
+    grep -q '^client.focused *#0f0f0f #0f0f0f #aaaaaa #0f0f0f #0f0f0f$' "$sway" && grep -q '^client.unfocused *#060606 #060606 #555555 #060606 #060606$' "$sway" && ! grep -q '^client\..*#ff5555' "$sway" && grep -q '^default_border normal 1$' "$sway" && grep -q '^default_floating_border normal 1$' "$sway" && grep -q '^titlebar_border_thickness 1$' "$sway" && grep -q '^title_align left$' "$sway" && ! grep -q '^smart_borders' "$sway" \
+        && ok "sway: the chrome (v0.140, v0.190): a title band and a one-pixel frame in one shade, the surface shade on the focused window (#0f0f0f) with the palette's text, four percent above the ground on the others (#060606) with muted text; no accent on any band; the drop area of a moving window (#47), at a quarter: #ff5555 halved with alpha 80, as sway takes it (#49)" || bad "sway focused" "$(grep -n 'client\|border' "$sway")"
     grep -qxF 'for_window [shell=".*"] title_format "&#x200E;  %title"' "$sway" && grep -qxF 'for_window [app_id="^(foot|spark-shell-.*)$"] title_format "  terminal   %title"' "$sway" \
         && ok "sway: with no winpad on the machine the titles are plain: no button is drawn that does not click (v0.143)" || bad "band plain" "$(grep -n title_format "$sway")"
     printf '#!/bin/sh\n' > "$HOME/winpad-here"; chmod +x "$HOME/winpad-here"
@@ -1359,7 +1359,7 @@ else
     SWAYSOCK=/nonexistent sh "$SH" on --yes >/dev/null
     grep -q "; seat \* xcursor_theme spark-white $((sz + 1)); seat \* xcursor_theme spark-white $sz; " "$cmds" && [ "$(cat "$seen" 2>&1)" = "$(cat "$pd/spark-white/version")" ] \
         && ok "on: a drawing sway has not loaded reaches it, the pointer one pixel up, then back, its version kept (#48)" || bad "pointer fresh" "sz=$sz $(cat "$cmds" "$seen" 2>&1)"
-    grep -q '^client.focused #ff5555 #ff5555 #[0-9a-f]* #ff5555 #ff5555; ' "$cmds" && ok "on: a running sway takes the focused frame and its indicator, the accent on every side, with no reload (#49, v0.150)" || bad "live drop area" "$(cut -c1-160 "$cmds")"
+    grep -q '^client.focused #0f0f0f #0f0f0f #aaaaaa #0f0f0f #0f0f0f; ' "$cmds" && ok "on: a running sway takes the focused band, its frame and its indicator, one neutral shade on every side, with no reload (#49, v0.150, v0.190)" || bad "live drop area" "$(cut -c1-160 "$cmds")"
     grep -q '; gaps inner all set 8; gaps outer all set 8; \[tiling\] border normal 1$' "$cmds" && ok "on: a running sway takes the gaps of 8 and the title band on the open workspaces at once, with no reload (#265)" || bad "live gaps" "$(cut -c1-400 "$cmds")"
     : > "$cmds"; SWAYSOCK=/nonexistent sh "$SH" on --yes >/dev/null
     grep -q "; seat \* xcursor_theme spark-white $sz; " "$cmds" && ! grep -q "xcursor_theme spark-white $((sz + 1))" "$cmds" && ok "on: a drawing sway loaded goes once, the size alone after" || bad "pointer fresh again" "$(cat "$cmds")"
@@ -1396,7 +1396,7 @@ else
     sh "$SH" on --yes >/dev/null
     grep -q '^regular4=24acd4$' "$HOME/.config/foot/foot.ini" && grep -q '^background=242424$' "$HOME/.config/foot/foot.ini" && grep -q '^foreground=ffffff$' "$HOME/.config/foot/foot.ini" && grep -q '^bright0=616161$' "$HOME/.config/foot/foot.ini" \
         && ok "no theme.env: foot.ini takes foot's own sixteen (regular4 24acd4, bg 242424, fg ffffff), never the console's VGA (#25)" || bad "foot own colors" "$(grep -n '=' "$HOME/.config/foot/foot.ini" | head -6)"
-    grep -q '^client.focused *#24acd4 #24acd4 ' "$HOME/.config/sway/config" && ok "no theme.env: the focused band is foot's own blue (#24acd4)" || bad "foot focused" "$(grep -n client "$HOME/.config/sway/config")"
+    grep -q '^16=24acd4$' "$HOME/.config/foot/foot.ini" && grep -q '^client.focused *#373737 #373737 #ffffff ' "$HOME/.config/sway/config" && ok "no theme.env: the accent is foot's own blue (#24acd4), the focused band a step above its ground with its white" || bad "foot focused" "$(grep -n client "$HOME/.config/sway/config")"
 fi
 
 # --- the terminal's font: Monaspace Neon (#26) ----------------------------
@@ -1555,8 +1555,8 @@ if [ "$(uname -s)" != Darwin ]; then
     printf '%s\n' "$out" | grep -q "^wallpaper default -- the background, the palette's own color a shade darker (#000000); it follows the palette\$" && ok "theme wallpaper (bare): the default is the forge" || bad "wallpaper bare default" "$out"
     [ ! -e "$REPO/gallery/wallpapers" ] && ok "wallpapers/: no picture ships with the repo; the ground is the default" || bad "wallpapers dir" "$(ls "$REPO/gallery/wallpapers")"
     sh "$SH" theme wallpaper none >/dev/null
-    grep -q '^output \* bg #000000 solid_color$' "$sway" && grep -q '^gaps inner 8$' "$sway" && grep -q '^gaps outer 8$' "$sway" && grep -q '^alpha=0.95$' "$foot" && grep -q '^default_border normal 1$' "$sway" && grep -q '^client.focused *#ff5555 #ff5555 #000000 #ff5555 #ff5555$' "$sway" \
-        && ok "wallpaper none: the ground (#35), the windows apart and as transparent as ALPHA says, their band and frame (the indicator is the accent, #47)" || bad "wallpaper none render" "$(grep -n 'bg\|gaps\|border' "$sway"; grep -n alpha "$foot")"
+    grep -q '^output \* bg #000000 solid_color$' "$sway" && grep -q '^gaps inner 8$' "$sway" && grep -q '^gaps outer 8$' "$sway" && grep -q '^alpha=0.95$' "$foot" && grep -q '^default_border normal 1$' "$sway" && grep -q '^client.focused *#0f0f0f #0f0f0f #aaaaaa #0f0f0f #0f0f0f$' "$sway" \
+        && ok "wallpaper none: the ground (#35), the windows apart and as transparent as ALPHA says, their band and frame in one neutral shade (v0.190)" || bad "wallpaper none render" "$(grep -n 'bg\|gaps\|border' "$sway"; grep -n alpha "$foot")"
     out=$(sh "$SH" theme wallpaper)
     printf '%s\n' "$out" | grep -q '^wallpaper default -- the background' && ok "theme wallpaper (bare): none is said as the background" || bad "wallpaper bare" "$out"
     sh "$SH" theme wallpaper default >/dev/null
@@ -3481,13 +3481,13 @@ for _lt in "$REPO"/gallery/theme/*.env; do
         if [ $# = 2 ] && [ "$(reads "$1" "$2")" -ge 450 ]; then _seen=$((_seen + 1)); else _low="$_low $_lt:$_lk:$*"; fi
     done
 done
-[ -z "$_low" ] && [ "$_seen" -ge 32 ] && ok "the contrast lift: in each of the $((_seen / 2)) palettes the title of the band with the focus and of an urgent band read at 4.5 to 1 (v0.148.2)" || bad "contrast lift" "$_seen read;$_low"
+[ -z "$_low" ] && [ "$_seen" -ge 32 ] && ok "the contrast lift: in each of the $((_seen / 2)) palettes the title of the band with the focus and of an urgent band read at 4.5 to 1 (v0.148.2, v0.190)" || bad "contrast lift" "$_seen read;$_low"
 L theme dracula >/dev/null 2>&1 || :
-grep -q '^client\.focused  *#bd93f9 #bd93f9 #282a36 ' "$HOME/.config/sway/config" && ok "the contrast lift: where the ground already reads on the accent it stays the ink (dracula)" || bad "contrast lift, no change" "$(grep -n '^client.focused ' "$HOME/.config/sway/config")"
+[ "$(SPARK_BAR=1 L bar status --once 2>/dev/null | jq -r '.[0].ink')" = 282a36 ] && ok "the contrast lift: where the ground already reads on the accent it stays the plate's ink (dracula)" || bad "contrast lift, no change" "$(SPARK_BAR=1 L bar status --once 2>&1 | head -c 300)"
 L theme everforest-light >/dev/null 2>&1 || :
-_li=$(sed -n 's/^client\.focused  *#[0-9a-f]* #[0-9a-f]* #\([0-9a-f]\{6\}\) .*/\1/p' "$HOME/.config/sway/config")
-[ -n "$_li" ] && [ "$_li" != fdf6e3 ] && [ "$(SPARK_BAR=1 L bar status --once 2>/dev/null | jq -r '.[0].ink')" = "$_li" ] \
-    && ok "the contrast lift: where it does not, the ink is lifted, and the bar's look says the same ink for its plate (everforest-light)" || bad "contrast lift, the bar's ink" "$_li $(SPARK_BAR=1 L bar status --once 2>&1 | head -c 300)"
+_li=$(SPARK_BAR=1 L bar status --once 2>/dev/null | jq -r '.[0].ink')
+[ -n "$_li" ] && [ "$_li" != null ] && [ "$_li" != fdf6e3 ] \
+    && ok "the contrast lift: where it does not, the plate's ink is lifted (everforest-light)" || bad "contrast lift, the bar's ink" "$_li $(SPARK_BAR=1 L bar status --once 2>&1 | head -c 300)"
 
 # sway gets a private XDG_RUNTIME_DIR when no login manager made one
 fresh
@@ -4033,12 +4033,12 @@ rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop screen edp-1 mo
 cp "$HOME/screen-original" "$HOME/screen-state"
 j=$(screen_mcp '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://display/rows"}}')
 printf '%s' "$j" | jq -e '.result.contents[0].text | fromjson | .state == "2 screens" and .rows[0].move == {name: "display_position", arguments: {}}
-        and ([.rows[0].screens[] | [.name, .text, .x, .w, .on, .main]] == [["eDP-1", "built-in screen", 0, 1920, true, false], ["HDMI-A-1", "T24i-30", 1920, 1920, true, true]])
-        and ([.rows[] | select(.group == "screens") | [.text, .columns[0] // "", .children]] == [["screens", "", null], ["built-in screen", "1920x1080", "spark-shell://display/rows/screen/eDP-1"], ["T24i-30", "1920x1080 '"$dot"' main", "spark-shell://display/rows/screen/HDMI-A-1"]])
+        and ([.rows[0].screens[] | [.name, .text, .x, .w, .on, .main]] == [["eDP-1", "built-in screen", 0, 1920, true, false], ["HDMI-A-1", "Lenovo T24i-30", 1920, 1920, true, true]])
+        and ([.rows[] | select(.group == "screens") | [.text, .columns[0] // "", .children]] == [["screens", "", null], ["built-in screen", "1920x1080", "spark-shell://display/rows/screen/eDP-1"], ["Lenovo T24i-30", "1920x1080 '"$dot"' main", "spark-shell://display/rows/screen/HDMI-A-1"]])
         and ([.rows[] | select(.group == "idle and lock") | [.text, .step.set.name, .step.values[.step.at].sent]] == [["idle screen", "display_idle", "10"], ["screensaver", "display_saver", "clock"], ["lock", "display_lock", "15"]])
         and all(.rows[]; (.text | test("brighter|dimmer|after|never") | not) and .tool == null)' >/dev/null     && ok "display: the map and a row a screen, from the left, by their models, the main one said; the idle screen, the saver and the lock each a step; no row for a value" || bad "display rows read" "$j"
 j=$(screen_mcp '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://display/rows/screen/HDMI-A-1"}}')
-printf '%s' "$j" | jq -e '.result.contents[0].text | fromjson | [.title, .state] == ["T24i-30", "1920x1080"] and [.rows[].text] == ["in use", "main screen", "resolution", "scale", "orientation", "beside built-in screen"]
+printf '%s' "$j" | jq -e '.result.contents[0].text | fromjson | [.title, .state] == ["Lenovo T24i-30", "1920x1080"] and [.rows[].text] == ["in use", "main screen", "resolution", "scale", "orientation", "beside built-in screen"]
         and .rows[0].switch.turn_off == {name: "display_off", arguments: {screen: "HDMI-A-1"}} and .rows[1].columns == ["this one"] and .rows[2].children == "spark-shell://display/rows/screen/HDMI-A-1/modes"
         and (.rows[5].step | .set == {name: "display_place", arguments: {screen: "HDMI-A-1", other: "eDP-1"}} and .values[.at].sent == "right-of")' >/dev/null     && ok "display: one screen's settings: its switch, the main one, its resolution, scale and orientation, and where it stands beside the other" || bad "display choices" "$j"
 j=$(screen_mcp '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://display/rows/screen/eDP-1/modes"}}')
@@ -4639,7 +4639,7 @@ _pe=$(cat "$HOME/winpad.env" 2>/dev/null)
     && printf '%s\n' "$_pe" | grep -qx "SPARK_SHELL=$SH" && printf '%s\n' "$_pe" | grep -qx 'WINPAD_PLACE=bar' && printf '%s\n' "$_pe" | grep -qEx "WINPAD_BAR_STATE=($H/run/spark-shell-bar.state)?" && printf '%s\n' "$_pe" | grep -qx 'WINPAD_WIDTH=0' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_SIDE_WIDTH=36' \
     && printf '%s\n' "$_pe" | grep -qx 'WINPAD_BAR=top' && printf '%s\n' "$_pe" | grep -qx "WINPAD_LOCK=$H/run/spark-shell-winpad.pid" && printf '%s\n' "$_pe" | grep -qx "WINPAD_STATE=$H/run/spark-shell-winpad.state" \
     && printf '%s\n' "$_pe" | grep -qx 'WINPAD_ACCENT=ff5555' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_FG=aaaaaa' && [ "$(printf '%s\n' "$_pe" | grep -cE '^WINPAD_(SURFACE|LIT|BAND_HEX|MUTED)=[0-9a-f]{6}$')" = 4 ] \
-    && [ "$(printf '%s\n' "$_pe" | grep -cE '^WINPAD_(BAND_LIT|URGENT_LIT|CLOSE_INK)=[0-9a-f]{6}$')" = 3 ] && printf '%s\n' "$_pe" | grep -qx 'WINPAD_REST=idle' \
+    && [ "$(printf '%s\n' "$_pe" | grep -cE '^WINPAD_(URGENT_LIT|CLOSE_INK)=[0-9a-f]{6}$')" = 2 ] && printf '%s\n' "$_pe" | grep -qx 'WINPAD_REST=idle' \
     && printf '%s\n' "$_pe" | grep -qx 'WINPAD_BAND=off' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_GAP=8' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_VIEW=icons' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_HEIGHT=0' \
     && printf '%s\n' "$_pe" | grep -qE '^WINPAD_FONT=.+ [0-9]+(px)?$' && printf '%s\n' "$_pe" | grep -qE '^WINPAD_ALPHA=[0-9.]+$' && printf '%s\n' "$_pe" | grep -q '^WINPAD_BAR_PID=' \
     && ok "desktop pad keys (Super+minus): no pad running, spark-winpad starts with --keys, the look, the place, the bar's place and its files in its environment (v0.133); the band's setting, its color apart, and the outer gap as its margin (#265, #266); the view, icons by default, and the height, 0 by default (#269)" || bad "pad keys start" "rc=$rc $out $(cat "$HOME/pad.log" 2>&1) | $_pe"
@@ -7809,7 +7809,7 @@ mcp window "$init" '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$(r
 _w=$(ans 21 | jq -r '.result.contents[0].text')
 [ "$(printf '%s' "$_w" | jq -r .state)" = '4 windows' ] \
     && [ "$(printf '%s' "$_w" | jq -c '[.rows[] | select(.tool.name == "window_focus") | [.text, .columns[0]]]')" = '[["firefox","Claude Code"],["foot","~/projects"],["foot","btop"],["chromium","invoice.pdf"]]' ] \
-    && [ "$(printf '%s' "$_w" | jq -r '[.rows[] | select(.group != null) | .group] | unique | join("/")')" = "workspace 1 s $_d U2723QE/workspace 2 t $_d writing $_d this one $_d built-in screen" ] \
+    && [ "$(printf '%s' "$_w" | jq -r '[.rows[] | select(.group != null) | .group] | unique | join("/")')" = "workspace 1 s $_d U2723QE/workspace 2 t $_d writing $_d current $_d built-in screen" ] \
     && [ "$(printf '%s' "$_w" | jq -r '.rows[] | select(.front == true) | .id')" = 'window:focus 21' ] \
     && [ "$(printf '%s' "$_w" | jq -r '.rows[] | select(.id == "window:focus 22") | .line')" = "chromium $_d invoice.pdf $_d workspace 2 $_d floating" ] \
     && [ "$(printf '%s' "$_w" | jq -c '.rows[] | select(.id == "window:focus 22") | .wide')" = '["invoice.pdf","floating"]' ] \
@@ -7874,18 +7874,18 @@ EOF
 mcp window "$init" '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$(rq 41 resources/read '{"uri":"spark-shell://window/rows"}')" "$(rq 42 resources/read '{"uri":"spark-shell://window/rows/move/41"}')" "$(call 43 window_move '{"name":"41","to":"2"}')"
 _n=$(ans 41 | jq -r '.result.contents[0].text'); _m=$(ans 42 | jq -r '.result.contents[0].text'); _u=$(ans 43 | jq -c '.result.structuredContent.undo')
 mv "$HOME/ls.tree.keep" "$HOME/ls.tree"
-[ "$(printf '%s' "$_n" | jq -c '[.rows[] | select(.tool.name == "window_focus") | .group]')" = "[\"workspace 2\",\"workspace notes $_d this one\"]" ] \
+[ "$(printf '%s' "$_n" | jq -c '[.rows[] | select(.tool.name == "window_focus") | .group]')" = "[\"workspace 2\",\"workspace notes $_d current\"]" ] \
     && printf '%s' "$_n" | jq -e '.rows[] | select(.tool.arguments.name == "41") | (.line | test("workspace notes")) and (.more[0].value == "notes")' >/dev/null \
     && [ "$(printf '%s' "$_m" | jq -c '[.rows[] | select(.text | startswith("-"))] | length')" = 0 ] && [ "$(printf '%s' "$_m" | jq -c '[.rows[] | select(.sign == "check")] | length')" = 0 ] && [ "$_u" = null ] \
     && ok "provide window: a workspace with no number reads by its name, after the numbered ones; the move list holds no -1, and a move from it has no undo to refuse" || bad "workspace named" "$_n | $_m | undo=$_u"
-# two screens of one model: each by its port, as no model tells them apart (v0.162.1)
+# two screens of one model: a number tells them apart, as macOS numbers them (v0.162.1, v0.190)
 cp "$HOME/ls.tree" "$HOME/ls.tree.keep"
 echo '[{"name":"DP-1","model":"U2723QE"},{"name":"DP-2","model":"U2723QE"}]' > "$HOME/ls.outputs"
 printf '{"type":"root","nodes":[{"type":"output","name":"DP-1","nodes":[{"type":"workspace","id":60,"name":"1","num":1,"nodes":[{"id":61,"type":"con","pid":7,"app_id":"foot","name":"a","nodes":[]}],"floating_nodes":[]}]},{"type":"output","name":"DP-2","nodes":[{"type":"workspace","id":70,"name":"2","num":2,"nodes":[{"id":71,"type":"con","pid":8,"app_id":"foot","name":"b","focused":true,"nodes":[]}],"floating_nodes":[]}]}]}\n' > "$HOME/ls.tree"
 mcp window "$(rq 51 resources/read '{"uri":"spark-shell://window/rows"}')"
 _g=$(ans 51 | jq -r '.result.contents[0].text' | jq -r '[.rows[] | select(.tool.name == "window_focus") | .group] | join("/")')
 mv "$HOME/ls.tree.keep" "$HOME/ls.tree"
-[ "$_g" = "workspace 1 $_d DP-1/workspace 2 $_d this one $_d DP-2" ] && ok "provide window: two screens of one model are named by their ports (v0.162.1)" || bad "workspace same model" "$_g"
+[ "$_g" = "workspace 1 $_d U2723QE (1)/workspace 2 $_d current $_d U2723QE (2)" ] && ok "provide window: two screens of one model are numbered (v0.162.1, v0.190)" || bad "workspace same model" "$_g"
 # no sway: the window section says so, and a layout says tmux
 unset SWAYSOCK; mkdir -p "$H/nosway"; printf '#!/bin/sh\nexit 1\n' > "$H/nosway/swaymsg"; chmod +x "$H/nosway/swaymsg"; PATH=$H/nosway:$_lp   # as swaymsg does with no socket
 mcp window "$(rq 1 resources/read '{"uri":"spark-shell://window/rows"}')"
@@ -8890,14 +8890,14 @@ if [ "$(uname -s)" != Darwin ]; then
     # no service answers this account: said in a person's words, never as a list of tools; a socket kept to a group names the group
     mv "$H/.local/bin/wpa_cli" "$H/wpa_cli.keep"; printf '#!/bin/sh\nexit 1\n' > "$H/.local/bin/wpa_cli"; chmod +x "$H/.local/bin/wpa_cli"
     mcp wifi "$(rq 3 resources/read '{"uri":"spark-shell://wifi/rows"}')"
-    ans 3 | jq -r '.result.contents[0].text' | jq -e '[.rows[] | [.text, (.muted // false), .tool]] == [["no Wi-Fi service answers on this machine", false, null], ["NetworkManager, iwd or wpa_supplicant", true, null]]' >/dev/null \
+    ans 3 | jq -r '.result.contents[0].text' | jq -e '[.rows[] | [.text, (.muted // false), .tool]] == [["wi-fi is not available: no service is running", false, null], ["NetworkManager, iwd or wpa_supplicant", true, null]]' >/dev/null \
         && ok "provide wifi rows: with no service answering, the page says so and names the three services in a muted line, not their tools" || bad "wifi no service" "$(ans 3 | head -c 900)"
     if [ "$(id -u)" != 0 ]; then   # root opens every folder, so a closed one is a user's case only
         mkdir -p "$H/root/run/wpa_supplicant"; chmod 000 "$H/root/run/wpa_supplicant"
         _wg=$(ls -ld "$H/root/run/wpa_supplicant" | awk '{ print $4 }')
         mcp wifi "$(rq 3 resources/read '{"uri":"spark-shell://wifi/rows"}')"
         chmod 700 "$H/root/run/wpa_supplicant"; rmdir "$H/root/run/wpa_supplicant"
-        ans 3 | jq -r '.result.contents[0].text' | jq -e --arg g "$_wg" '[.rows[] | [.text, (.muted // false), .tool]] == [["this account may not manage Wi-Fi", false, null], ["it is for " + (if $g == "root" then "root alone" else "members of the group " + $g end), true, null]]' >/dev/null \
+        ans 3 | jq -r '.result.contents[0].text' | jq -e --arg g "$_wg" '[.rows[] | [.text, (.muted // false), .tool]] == [["this account may not manage wi-fi", false, null], ["it is for " + (if $g == "root" then "root alone" else "members of the group " + $g end), true, null]]' >/dev/null \
             && ok "provide wifi rows: where wpa_supplicant keeps its socket to a group this account is not in, the page says so and names the group" || bad "wifi not this account" "$(ans 3 | head -c 900)"
     fi
     mv "$H/wpa_cli.keep" "$H/.local/bin/wpa_cli"; rm -f "$H/.local/state/spark-shell/panel/wifi.scan"
@@ -10919,11 +10919,11 @@ echo 3 > "$HOME/screens"; mcp_scr theme "$(rq 1 resources/read "$wp_page")"; w8=
     && [ "$w1c" = 'plain color|a name or #rrggbb|theme_wallpaper_color|color|#21252d' ] && [ "$w4c" = 'plain color|#224466|theme_wallpaper_color|color|#224466|#224466' ] \
     && [ "$w1m" = 'picture or video|jpg, jpeg, png, webp, mp4|theme_wallpaper_picture|jpg,jpeg,png,webp,mp4|spark-shell://files/rows' ] && [ "$w4m" = 'picture or video|photo.png|theme_wallpaper_picture|jpg,jpeg,png,webp,mp4|spark-shell://files/rows' ] \
     && { [ -z "$w4p" ] || case $w4p in */spark-shell/thumbs/yours-[0-9]*-960.png) pic_magic_png "$w4p" ;; *) false ;; esac; } \
-    && [ "$w2" = 'DP-3/Tall (portrait)=fjord, drawn for a portrait screen:theme_portrait:files/rows:' ] && [ "$w3" = 'DP-3/Tall (portrait)=watch, drawn for a portrait screen:theme_portrait:files/rows:' ] \
-    && [ "$w4" = 'DP-3/Tall (portrait)=#224466::theme/rows/wallpapers:' ] && [ "$w5" = 'DP-3/Tall (portrait)=background::theme/rows/wallpapers:' ] \
-    && [ "$w6" = 'DP-4/Side=fjord, its second view::theme/rows/wallpapers:' ] \
-    && [ "$w7" = 'DP-4/Side=landscape 2:theme_panel2:files/rows:take it away {"n":"2","path":"none"}' ] \
-    && [ "$w8" = 'DP-3/Tall (portrait)=portrait:theme_portrait:files/rows:take it away {"path":"none"}|DP-4/Side=landscape 2:theme_panel2:files/rows:take it away {"n":"2","path":"none"}' ] \
+    && [ "$w2" = 'DP-3/Test Tall (portrait)=fjord, drawn for a portrait screen:theme_portrait:files/rows:' ] && [ "$w3" = 'DP-3/Test Tall (portrait)=watch, drawn for a portrait screen:theme_portrait:files/rows:' ] \
+    && [ "$w4" = 'DP-3/Test Tall (portrait)=#224466::theme/rows/wallpapers:' ] && [ "$w5" = 'DP-3/Test Tall (portrait)=background::theme/rows/wallpapers:' ] \
+    && [ "$w6" = 'DP-4/Test Side=fjord, its second view::theme/rows/wallpapers:' ] \
+    && [ "$w7" = 'DP-4/Test Side=landscape 2:theme_panel2:files/rows:take it away {"n":"2","path":"none"}' ] \
+    && [ "$w8" = 'DP-3/Test Tall (portrait)=portrait:theme_portrait:files/rows:take it away {"path":"none"}|DP-4/Test Side=landscape 2:theme_panel2:files/rows:take it away {"n":"2","path":"none"}' ] \
     && ok "provide theme: Wallpaper and screens holds a plain color under the wallpaper, its picker on the color in use or the ground, then a picture or video to pick from the files, one of yours by its name and its picture; it lists each screen that shows something of its own by its name and what it shows (fitted, drawn for a turned screen, a role), never none: one plain screen has no row; a color or the ground and a drawing on a second screen open the wallpaper list; a turned screen picks its picture, a second or third landscape one beside a picture, counted among the landscape screens alone" \
     || bad "wallpaper and screens rows" "$w1 | $w1g | $w1c | $w4c | $w1m | $w4m $w4p | $w2 | $w3 | $w4 | $w5 | $w6 | $w7 | $w8"
 # the picks leave the picture on that screen: a third screen of a bundled work; a turned screen beside a palette's drawing; a
@@ -10945,8 +10945,8 @@ mcp_scr theme "$(call 1 theme_portrait "$(jq -cn --arg p "$_wp/tall.jpg" '{path:
 p5s=$(scr theme screens 2>&1 | head -1 | sed 's/^[^:]*: //'); p5l=$(grep -E '^(WALLPAPER|PICTURE)=' "$th_dir/mine-172/look.env" | sort | paste -sd ' ' -); p5w=$(sed -n 's/^WALLPAPER=//p' "$cfg")
 [ "$p1" = 'the second and the third landscape screen have their own pictures' ] && [ "$p1s" = 'panel 2 of 3 (atlas-awakening-changed-landscape-2.jpg)|panel 3 of 3 (atlas-awakening-changed-landscape-3.png)' ] && [ "$p1o" = atlas-awakening ] \
     && [ "$p2" = 'a portrait screen shows nord-changed-portrait.jpg' ] && [ "$p2s" = 'its portrait (nord-changed-portrait.jpg)' ] && [ "$p2t" = nord-changed ] \
-    && [ "$p2r" = 'DP-3/Tall (portrait)=portrait:theme_portrait:files/rows:take it away {"path":"none"}' ] \
-    && [ "$p3r" = 'DP-4/Side=Wide.JPG:theme_panel2:files/rows:' ] && [ "$p3" = 'the second landscape screen has its own picture' ] \
+    && [ "$p2r" = 'DP-3/Test Tall (portrait)=portrait:theme_portrait:files/rows:take it away {"path":"none"}' ] \
+    && [ "$p3r" = 'DP-4/Test Side=Wide.JPG:theme_panel2:files/rows:' ] && [ "$p3" = 'the second landscape screen has its own picture' ] \
     && [ "$p3s" = 'panel 1 of 2 (nord-changed-landscape-1.jpg)|panel 2 of 2 (nord-changed-landscape-2.png)' ] \
     && [ "$p3f" = 'family.json look.env nord-changed-landscape-1.jpg nord-changed-landscape-2.png palette.env' ] && [ "$p3w" = "$_wl/nord-changed/nord-changed-landscape-1.jpg" ] \
     && [ "$p4" = 'the third landscape screen has its own picture' ] && [ "$p4s" = 'panel 1 of 3 (nord-changed-landscape-1.jpg)|panel 2 of 3 (nord-changed-landscape-1.jpg)|panel 3 of 3 (nord-changed-landscape-3.png)' ] \

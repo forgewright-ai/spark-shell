@@ -409,6 +409,9 @@ pub const READ_GAP: Duration = Duration::from_millis(250);
 pub const STALE: Duration = Duration::from_secs(5);
 /// The lists under a section that change by themselves: subscribed by their own uri while on screen (v0.129).
 pub const WATCHED_LISTS: &[&str] = &["spark-shell://system/rows/running"];
+
+/// A setting's names as a list (v0.190): the dialog makes its rows from the row's step, so no provider serves it.
+pub const VALUES: &str = "spark-dialog://values/";
 /// The sections whose rows the home's places say (#36): read again when the home comes back.
 /// How long a launch no window confirmed may still bring its window (the desktop's own wait for a slow app).
 const LAUNCH_WAIT: Duration = Duration::from_secs(30);
@@ -1038,6 +1041,8 @@ pub struct App {
     pub folder: Option<(usize, String, Rows)>,
     /// The row whose steps are shown (View::Steps), as it was when F9 opened them.
     pub steps_row: Option<model::Row>,
+    /// The row whose names are shown as a list (v0.190), with its provider: what VALUES lists.
+    pub values_row: Option<(usize, model::Row)>,
     /// The heading shown alone in the workspace place (the dialog design notes).
     pub ws_filter: Option<String>,
     /// Plus is picking a file: the view to go back to and how deep the stack was.
@@ -1359,6 +1364,7 @@ impl App {
             films_want: None,
             preview_pages: 1,
             steps_row: None,
+            values_row: None,
             ws_filter: None,
             hits: vec![],
             hits_for: String::new(),
@@ -3951,17 +3957,24 @@ impl App {
         self.input.matches('\n').count() + 1
     }
 
-    /// Home's row lit at the empty line (the layout in pixels): the line still holds the keys, as it does while
-    /// words light their best match. Enter opens the row; Up is the line's, and a letter is typed.
-    fn at_rest(&self) -> bool {
-        self.pixels && self.view == View::Home && self.in_list && !self.list_keys && self.input.is_empty()
+    /// The row lit at the empty line (the layout in pixels), at home and in every place: the line still holds the
+    /// keys, as it does while words light their best match. Enter opens the row; Up is the line's, and a letter is typed.
+    pub(crate) fn at_rest(&self) -> bool {
+        self.pixels && self.rests() && self.in_list && !self.list_keys && self.input.is_empty()
     }
 
-    /// The layout in pixels keeps a row of home lit while the line is empty and holds the keys, as the words
-    /// typed light the row they name best: Enter opens it. main.rs calls it before a frame.
+    /// A view that keeps a row lit at its empty line (v0.190): home, and every place that is a list, so Enter acts the
+    /// moment it opens, as Spotlight, KRunner, GNOME Settings and the Start menu do. Not the talk or a preview, nor a
+    /// theme's pages, whose Enter takes the row the picture is of with no row lit (v0.172).
+    fn rests(&self) -> bool {
+        !matches!(self.view, View::Conversation | View::Preview) && crate::appearance::candidate(self).is_none() && !self.files.pane && !self.apps.pane
+    }
+
+    /// The layout in pixels keeps a row lit, at home and in a place, while the line is empty and holds the keys, as
+    /// the words typed light the row they name best: Enter opens it. main.rs calls it before a frame.
     pub fn rest_light(&mut self) {
         if self.pixels
-            && self.view == View::Home
+            && self.rests()
             && self.mode == Mode::Normal
             && !self.in_list
             && self.input.is_empty()
@@ -5605,6 +5618,12 @@ impl App {
             self.keep_lit = self.row_ref(&item).map(|r| r.id.clone());
             return self.follow_lit();
         }
+        // a setting of names (a compose key, a caps lock key): its names as a list, the one in use checked (v0.190)
+        if let (Some(row), Some(p)) = (self.row_ref(&item).cloned(), self.prov_of(&item)) {
+            if row.step.as_ref().is_some_and(model::Step::names) {
+                return self.open_values(p, row);
+            }
+        }
         match item {
             Item::StepOf(k) => {
                 // one of the lit row's steps: back to its list, then the step as a pick of its own
@@ -5741,12 +5760,18 @@ impl App {
                 }
             }
             Item::Folder(i) => {
-                let Some((p, _, rows)) = self.folder.clone() else { return };
+                let Some((p, uri, rows)) = self.folder.clone() else { return };
                 let Some(row) = rows.rows.get(i).cloned() else { return };
                 if row.back {
                     // a pick among choices: back where the list was opened, and the change is said there
                     if let Some(v) = self.came_from.pop() {
                         self.go_back(v);
+                    }
+                    // a name of a setting's list: set in place on its row, as a tap on the row sets it (v0.190)
+                    if let (Some(id), Some(call)) = (uri.strip_prefix(VALUES), row.tool.clone()) {
+                        self.keep_lit = Some(id.to_string());
+                        self.set_value(p, id, Held::At(i), call);
+                        return;
                     }
                     if let Some(call) = row.tool {
                         self.pick_step(p, call, &row.text);
@@ -5859,8 +5884,60 @@ impl App {
         self.refresh_folder(p, uri);
     }
 
+    /// A setting's names as a list of their own (v0.190): a name a row, the one in use the family's dot and the others
+    /// its ring, as sound's outputs are, each one's call the row's own; a pick comes back to the row, as a resolution
+    /// does.
+    pub(crate) fn open_values(&mut self, p: usize, row: model::Row) {
+        let uri = format!("{VALUES}{}", row.id);
+        self.values_row = Some((p, row));
+        self.go(View::Folder(p, uri));
+    }
+
+    /// The rows of the list open_values opened, from its row as it was; none for any other uri.
+    fn values_rows(&self, uri: &str) -> Option<Rows> {
+        let id = uri.strip_prefix(VALUES)?;
+        let (_, row) = self.values_row.as_ref().filter(|(_, r)| r.id == id)?;
+        let st = row.step.as_ref()?;
+        let rows = st
+            .values
+            .iter()
+            .enumerate()
+            .map(|(k, v)| model::Row {
+                id: format!("{id}:value:{}", v.sent),
+                sign: if k == st.at { "dot" } else { "ring" }.to_string(), // as sound marks its outputs
+                text: v.shown.clone(),
+                tool: if k == st.at { None } else { st.call_at(k) },
+                more: vec![],
+                columns: vec![],
+                children: None,
+                group: None,
+                step: None,
+                switch: None,
+                place: None,
+                page: None,
+                look: None,
+                preview: None,
+                map: None,
+                back: true,
+                choice: false,
+                muted: false,
+                ..row.clone()
+            })
+            .collect();
+        Some(Rows {
+            title: row.text.clone(),
+            state: Some(st.value().to_string()),
+            rows,
+            ..Rows::default()
+        })
+    }
+
     /// The folder read again while its rows stay on screen: the answer replaces them, landing in the active pane.
     pub(crate) fn refresh_folder(&mut self, p: usize, uri: &str) {
+        if let Some(rows) = self.values_rows(uri) {
+            self.folder = Some((p, uri.to_string(), rows));
+            return;
+        }
         if let Some(id) = self
             .server(p)
             .and_then(|s| s.request("resources/read", json!({"uri": uri}), Kind::Folder, mcp::T_READ))

@@ -245,8 +245,9 @@ fn the_page_starts_with_the_screens_to_scale_and_names_its_groups_small() {
     assert!(fills(&s, MUTED).contains(&(off.0, off.1, off.2, 1.0)));
     let row = words(&s).into_iter().find(|w| w.0 == "LG TV" && w.3 == Size::Main).unwrap();
     assert_eq!(row.4, MUTED);
-    // the words of a screen's row stand on the options' column
-    assert_eq!(word(&s, "1920x1080 \u{b7} main").0, word(&s, "dimmer").0);
+    // the words of a screen's row stand on the options' column, where the brightness's gauge starts (v0.190)
+    let gauge = words(&s).into_iter().find(|w| w.0.starts_with('\u{25b0}')).unwrap();
+    assert_eq!(word(&s, "1920x1080 \u{b7} main").0, gauge.1);
 }
 
 #[test]
@@ -573,13 +574,16 @@ fn a_screens_page_is_its_settings_on_one_column() {
     assert_eq!(kind(&a), Kind::Page);
     let s = frame(&mut a, 600.0, 800.0);
     let column = word(&s, "on").0;
-    for w in ["this one", "1920x1080 60 Hz", "75%", "upright"] {
+    for w in ["this one", "1920x1080 60 Hz", "upright"] {
         assert_eq!(word(&s, w).0, column, "{w}");
     }
+    // the scale is an amount: the family's gauge from the column, the value after it (v0.190)
+    let gauge = words(&s).into_iter().find(|w| w.0.starts_with('\u{25b0}')).unwrap();
+    assert_eq!((gauge.1, gauge.4), (column, ACCENT), "the scale's gauge");
     let side = words(&s).into_iter().filter(|w| w.0 == "left").map(|w| w.1).fold(f64::MAX, f64::min);
     assert_eq!(side, column, "beside its left");
     // each setting on its own line in the regular window, the longest list too
-    for (name, last) in [("scale", "200%"), ("orientation", "upside down"), ("beside MB16FC", "below")] {
+    for (name, last) in [("scale", "100%"), ("orientation", "upside down"), ("beside MB16FC", "below")] {
         assert_eq!(word(&s, name).1, word(&s, last).1, "{name}");
     }
     // the resolution in use is the one in use, and its whole row opens the list behind it
@@ -865,4 +869,41 @@ fn the_grid_says_the_trial_on_its_status_row() {
             "the card's, not the bar's"
         );
     }
+}
+
+// ---------------------------------------------------------------- a setting of names
+
+/// v0.190: a setting of names opens them as a list, the one in use checked; a pick comes back to the page and is set
+/// there, as a tap on its row sets it.
+#[test]
+fn a_setting_of_names_opens_as_a_list_and_a_pick_sets_it() {
+    let (mut a, rx, log) = served(Box::new(|_, _| json!({"receipt": "done"})));
+    let page = uri("HDMI-A-1");
+    a.view = View::Folder(0, page.clone());
+    a.came_from = vec![View::Home, View::Section(0)];
+    a.folder = Some((0, page.clone(), spark_dialog::model::rows(&page_of(&page).to_string()).unwrap()));
+    let at = |a: &App, id: &str| {
+        a.picks()
+            .iter()
+            .position(|it| matches!(it, Item::Folder(i) if a.folder.as_ref().unwrap().2.rows[*i].id == id))
+            .unwrap()
+    };
+    (a.in_list, a.list_keys) = (true, true);
+    a.sel = at(&a, "s:beside");
+    a.hint_key(HintKey::Enter);
+    assert_eq!(a.view, View::Folder(0, format!("{}s:beside", spark_dialog::app::VALUES)));
+    let rows = &a.folder.as_ref().unwrap().2;
+    assert_eq!((rows.title.as_str(), rows.state.as_deref()), ("beside MB16FC", Some("right")));
+    let names: Vec<(&str, &str)> = rows.rows.iter().map(|r| (r.text.as_str(), r.sign.as_str())).collect();
+    assert_eq!(names, [("left", "ring"), ("right", "dot"), ("above", "ring"), ("below", "ring")]);
+    word(&frame(&mut a, 600.0, 800.0), "above");
+    (a.in_list, a.list_keys) = (true, true);
+    a.sel = at(&a, "s:beside:value:above");
+    a.hint_key(HintKey::Enter);
+    assert_eq!(a.view, View::Folder(0, page), "back on the page");
+    assert!(pump(&mut a, &rx, |_| !calls(&log).is_empty()));
+    assert_eq!(
+        calls(&log)[0],
+        json!({"name": "display_place", "arguments": {"screen": "HDMI-A-1", "side": "above"}})
+    );
 }

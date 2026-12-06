@@ -218,10 +218,10 @@ fn a_narrow_window_wraps_the_specimens_and_cuts_none() {
     }
 }
 
-/// The words of a short list stand from the page's column, the first of every row on it; numbers of one unit say it
-/// once.
+/// An amount is the family's gauge from the page's column, its value after it, as every row's first word stands on
+/// the column; a tap anywhere on a gauge sets one of its stops (v0.190: numbers of one unit side by side before).
 #[test]
-fn a_list_of_one_unit_says_it_once_and_every_row_starts_at_the_column() {
+fn an_amount_is_a_gauge_from_the_column_and_every_stop_a_tap() {
     let mut a = App::new(Config::default(), &[]);
     (a.pixels, a.window_focused) = (true, true);
     let mut p = Provider::new("display");
@@ -247,20 +247,22 @@ fn a_list_of_one_unit_says_it_once_and_every_row_starts_at_the_column() {
     a.came_from = vec![View::Home];
     (a.in_list, a.sel) = (true, 0);
     let s = frame(&mut a, 600.0, 800.0);
-    assert_eq!(words(&s).iter().filter(|w| w.0 == "min").count(), 2, "once a list, after its last number");
-    let (sixty, min) = (word(&s, "60"), word(&s, "min"));
-    assert!(
-        min.2 == Size::Small && min.0 > sixty.0 && min.1 > sixty.1,
-        "small, after the 60, on its baseline"
-    );
-    let column = word(&s, "5").0;
-    for first in ["clock", "on"] {
-        assert_eq!(word(&s, first).0, column, "{first}");
+    let column = word(&s, "clock").0;
+    assert_eq!(word(&s, "on").0, column);
+    // idle at its second stop and lock at its fourth: Stone's full cells from the column, in the accent
+    let full: Vec<_> = words(&s).into_iter().filter(|w| w.0.starts_with('\u{25b0}') && w.1 == column).collect();
+    assert!(full.len() == 2 && full.iter().all(|w| w.4 == ACCENT), "{full:?}");
+    for value in ["10 min", "20 min"] {
+        let (x, _, size, color) = word(&s, value);
+        assert!(x > column && size == Size::Main && color == ACCENT, "{value} after its gauge");
     }
-    // a line of its own only for the list that holds one more: it hangs under its options, never under the name
+    assert!(!words(&s).iter().any(|w| w.0 == "sooner" || w.0 == "later"), "no words around the value");
+    // every stop a tap: lock's seven and idle's six, each on its row's line, inside the window and touching
     let lock: Vec<_> = places(&s).into_iter().filter(|p| p.0 == 2).collect();
     assert_eq!(lock.len(), 7);
     assert!(lock.iter().all(|p| p.2 .0 >= column - 8.0 && p.2 .0 + p.2 .2 <= 600.0), "{lock:?}");
     let idle: Vec<_> = places(&s).into_iter().filter(|p| p.0 == 0).collect();
     assert!(idle.len() == 6 && idle.iter().all(|p| p.2 .1 == idle[0].2 .1), "on one line");
+    assert!(idle.windows(2).all(|w| (w[0].2 .0 + w[0].2 .2 - w[1].2 .0).abs() < 0.01), "{idle:?}");
+    assert!(idle.iter().all(|p| p.2 .3 >= 44.0), "a finger's height");
 }

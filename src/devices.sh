@@ -286,12 +286,12 @@ wifi_why() {   # -> two lines: why no Wi-Fi service answers this account, and wh
         [ -d "$_wyd" ] || continue
         if [ ! -x "$_wyd" ] || { [ -S "$_wyd/$_wy" ] && [ ! -w "$_wyd/$_wy" ]; }; then   # wpa_supplicant runs it, for its group alone
             _wyg=$(ls -ld "$_wyd" 2>/dev/null | awk '{ print $4 }')
-            echo 'this account may not manage Wi-Fi'
+            echo 'this account may not manage wi-fi'
             case $_wyg in root|'') echo 'it is for root alone' ;; *) echo "it is for members of the group $_wyg" ;; esac
             return 0
         fi
     done
-    echo 'no Wi-Fi service answers on this machine'
+    echo 'wi-fi is not available: no service is running'
     echo 'NetworkManager, iwd or wpa_supplicant'
 }
 wifi_owner() {   # -> the network manager here, or nothing

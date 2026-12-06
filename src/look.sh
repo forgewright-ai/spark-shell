@@ -370,9 +370,9 @@ win_said() { case ${1:-split} in tabs) echo 'in tabs' ;; *) win_words "$1" ;; es
 transparency_of() { awk -v a="${1:-1}" 'BEGIN { printf "%d", (1 - a) * 100 + 0.5 }'; }   # transparency_of ALPHA -> a percent
 
 # PANEL_PAD 0x0: the dialog draws the margins
-PANEL_KEYS="PANEL_SIZE PANEL_PAD PANEL_LOW PANEL_BG PANEL_HI PANEL_BAND PANEL_MUTED PANEL_INK PANEL_INK_URGENT PANEL_ATTENTION"
+PANEL_KEYS="PANEL_SIZE PANEL_PAD PANEL_LOW PANEL_BG PANEL_HI PANEL_BAND PANEL_MUTED PANEL_INK PANEL_INK_URGENT PANEL_ATTENTION PANEL_FG"
 panel_load() {   # the dialog's, the titles' and the notifications' own colors from the palette's, all in one awk: it runs at every start
-    # shellcheck disable=SC2046   # eight colors, split on purpose
+    # shellcheck disable=SC2046   # nine colors, split on purpose
     set -- $(awk -v bg="$HEX_BG" -v fg="$HEX_FG" -v accent="$HEX_ACCENT" -v muted="$HEX_MUTED" -v red="$HEX_ANSI_1" -v yellow="$HEX_ANSI_3" '
         function h(c, i) { return index("0123456789abcdef", substr(tolower(c), i, 1)) - 1 }
         function v(c, i) { return h(c, i) * 16 + h(c, i + 1) }
@@ -391,12 +391,13 @@ panel_load() {   # the dialog's, the titles' and the notifications' own colors f
         BEGIN {
             panel = mix(bg, fg, 9); m = mix(muted, fg, 35)
             for (p = 40; p <= 100 && contrast(m, panel) < 4.5; p += 5) m = mix(muted, fg, p)   # muted lifted until it reads
-            print mix(bg, fg, 4), panel, mix(bg, fg, 18), mix(panel, accent, 25), m, lift(bg, accent, fg), lift(bg, red, fg), lift(yellow, bg, fg)
+            print mix(bg, fg, 4), panel, mix(bg, fg, 18), mix(panel, accent, 25), m, lift(bg, accent, fg), lift(bg, red, fg), lift(yellow, bg, fg), lift(fg, panel, fg)
         }')
-    # PANEL_INK and PANEL_INK_URGENT: what is written on the accent (the plate's digits, the title of the band with the
-    # focus) and on the red (an urgent band's title, close's chip); PANEL_ATTENTION: the attention color on the ground
+    # PANEL_INK and PANEL_INK_URGENT: what is written on the accent (the plate's digits) and on the red (an urgent band's
+    # title, close's chip); PANEL_ATTENTION: the attention color on the ground; PANEL_FG: the title of the band with the
+    # focus, the palette's text on PANEL_BG, lifted where it would not read
     # shellcheck disable=SC2034   # read by render_expr through PANEL_KEYS
-    { PANEL_LOW=$1; PANEL_BG=$2; PANEL_HI=$3; PANEL_BAND=$4; PANEL_MUTED=$5; PANEL_INK=$6; PANEL_INK_URGENT=$7; PANEL_ATTENTION=$8; PANEL_PAD=0x0; }
+    { PANEL_LOW=$1; PANEL_BG=$2; PANEL_HI=$3; PANEL_BAND=$4; PANEL_MUTED=$5; PANEL_INK=$6; PANEL_INK_URGENT=$7; PANEL_ATTENTION=$8; PANEL_FG=$9; PANEL_PAD=0x0; }
     for k in $PANEL_KEYS; do export "${k?}"; done
 }
 hex_lit() { if [ "$(hex_contrast "$2" 000000)" -le "$(hex_contrast "$1" 000000)" ]; then hex_mix "$1" ffffff 40; else hex_mix "$1" 000000 40; fi; }   # hex_lit FILL INK -> FILL two fifths away from INK, to white where INK is the darker: a chip under the pointer, on which INK reads no worse

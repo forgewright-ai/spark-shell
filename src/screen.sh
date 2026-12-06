@@ -52,13 +52,20 @@ screen_action() (   # screen_action ACTION ARGS [check|try] -- check: the argume
     layout_screen "$name" "$@"
 )
 
-# the pages' jq: a screen is called by its model, a laptop's own the built-in screen, by its port where two share a model or
-# it has none; outs is get_outputs' list
+# the pages' jq: a screen is called by its maker's short name and its model (ASUS MB16FC), as macOS and GNOME name one; a
+# number tells two alike apart (Lenovo T24i-30 (2)), in get_outputs' order; a laptop's own is the built-in screen; one that
+# says no model goes by its port; outs is get_outputs' list
 SCREEN_CALLED_JQ='
 def own: (.model // "") as $d | if ($d | type) != "string" or $d == "" or $d == "Unknown" or ($d | test("^0x[0-9A-Fa-f]+$")) then "" else $d | gsub("[|]"; "/") end;
+def brand: (.make // "") as $m | if ($m | type) != "string" or $m == "" then "" else ($m | split(" ") | .[0] // "" | gsub("[,.]+$"; "")) as $w
+    | ({ASUSTek: "ASUS", Ancor: "ASUS", AUS: "ASUS", Goldstar: "LG", GSM: "LG", Microstep: "MSI", Hewlett: "HP", HWP: "HP", "GIGA-BYTE": "Gigabyte",
+        DEL: "Dell", SAM: "Samsung", LEN: "Lenovo", ACR: "Acer", BNQ: "BenQ", PHL: "Philips", VSC: "ViewSonic", APP: "Apple", Unknown: ""}[$w] // $w)
+    | gsub("[|]"; "/") end;
+def named: own as $d | brand as $b | if $d == "" then "" elif $b == "" or ($d | ascii_downcase | startswith($b | ascii_downcase)) then $d else $b + " " + $d end;
 def builtin: .name | test("^(eDP|LVDS|DSI)-");
-def called: own as $d | if builtin and ([outs[] | select(builtin)] | length) == 1 then "built-in screen"
-    elif $d != "" and ([outs[] | select(own == $d)] | length) == 1 then $d else .name end;
+def called: named as $d | .name as $n | if builtin and ([outs[] | select(builtin)] | length) == 1 then "built-in screen"
+    elif $d == "" then $n
+    else [outs[] | select(named == $d) | .name] as $alike | if ($alike | length) < 2 then $d else $d + " (" + ($alike | index($n) + 1 | tostring) + ")" end end;
 '
 SCREEN_PAGE_JQ='
 def outs: ($screens[0] // []) | if type == "array" then . else [] end
@@ -117,7 +124,7 @@ provide_display_rows() {   # -> the display section as the dialog shows it: the 
                 + (if (.ok | not) or .shared then {columns: [if .shared then "two share its id" else "an id sway cannot be told" end], muted: true}
                    elif .screen != "auto" and ([$on[].name] | index([$d.screen])) == null then {columns: ["its screen is off or unplugged"],
                      more: ([{name: "display_touch", arguments: {device: .id, screen: "auto"}, said: "automatic"}] + [$on[] | {name: "display_touch", arguments: {device: $d.id, screen: .name}, said: ("on " + called)}])}
-                   else {step: step([{shown: (if .auto == "*" then "all screens" else "automatic" end), sent: "auto"}] + [$on[] | .name as $p | {shown: (called | if utf8bytelength <= 12 then . else $p[0:12] end), sent: $p}];
+                   else {step: step([{shown: (if .auto == "*" then "all screens" else "automatic" end), sent: "auto"}] + [$on[] | .name as $p | {shown: (own as $d | called | if utf8bytelength <= 12 then . elif $d != "" and ($d | utf8bytelength) <= 12 and ([outs[] | select(own == $d)] | length) == 1 then $d else $p[0:12] end), sent: $p}];
                                     .screen; "display_touch"; {device: .id}; "screen"; ["back", "next"])} end) | row]
             + [minutes("idle"; "idle screen"; $idle; "display_idle"),
                ({id: "display:saver", text: "screensaver", group: "idle and lock",

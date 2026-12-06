@@ -481,7 +481,7 @@ win_facts() {   # -> JSON: .windows, .here (this workspace), .spaces
         | def place: if (.num // 0) < 0 then .name else (.num | tostring) end;   # a name and no number: sway says -1
         def heading: named as $m | "workspace " + place + (if (.num // 0) < 0 then "" else (if $m.mark != "" then " " + $m.mark else "" end)
             + (if $m.label != "" then " \($sep) " + $m.label else "" end) end)
-            + (if .id == $here.id then " \($sep) this one" else "" end)
+            + (if .id == $here.id then " \($sep) current" else "" end)
             + (if $many > 1 then " \($sep) " + .screen else "" end) | gsub("[|]"; "/");
         def windows: [leaves | select(.pid? != null and (.app_id // .window_properties.class // "") != "" and .app_id != $me)];
         ($all | sort_by([(.num // 0) < 0, .num])) as $sorted
