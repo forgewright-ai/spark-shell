@@ -281,12 +281,17 @@ fn step(v: Option<&Value>) -> Option<Step> {
     if !ok {
         return None;
     }
+    // the words the person reads come after the checks, which hold the provider's English; the step's key is the
+    // context, where one English word needs two (left of a button, left of a screen)
+    let said = |x: String| spark_theme::lang::trc(&key, &x);
+    let values: Vec<StepValue> = values.into_iter().map(|x| StepValue { shown: said(x.shown), ..x }).collect();
+    let words = (said(word(0, "less")), said(word(1, "more")));
     Some(Step {
         values,
         at,
         set: call(v.get("set")?)?,
         key,
-        words: (word(0, "less"), word(1, "more")),
+        words,
         number: v.get("number").and_then(Value::as_bool).unwrap_or(false),
     })
 }

@@ -165,7 +165,7 @@ appearance_screens() {   # -> the rows of the screens, the loops and the clock, 
         done
         art_stills | while IFS= read -r _f; do [ -f "${_f%.*}.mp4" ] && _m=loop || _m=still; printf 'loop\t%s\t%s\t%s\n' "$(art_role "$_f")" "$(art_label "$_f")" "$_m"; done
         _p=$(printf '%s' "$_asa" | jq -r '.portrait_file // empty'); [ -z "$_p" ] || { [ -f "$_asd/${_p%.*}.mp4" ] && _m=loop || _m=still; printf 'loop\t%s\tportrait\t%s\n' "$(tl 'portrait')" "$_m"; }
-    } | jq -Rnc --argjson art "$_asa" --slurpfile screens "$TMP/theme.outputs" --arg wall "$_asw" --arg kind "$_ask" --arg theirs "$_ast" --arg lead "$_asp" --arg chosen "$_asc" '
+    } | jq -Rnc --slurpfile T "$(lang_json)" --argjson art "$_asa" --slurpfile screens "$TMP/theme.outputs" --arg wall "$_asw" --arg kind "$_ask" --arg theirs "$_ast" --arg lead "$_asp" --arg chosen "$_asc" '
         def outs: ($screens[0] // []) | if type == "array" then . else [] end
             | map(select(type == "object" and (.name | type) == "string" and (.name | test("^[A-Za-z0-9_.:-]{1,80}$"))));
         '"$SCREEN_CALLED_JQ"'
@@ -178,16 +178,16 @@ appearance_screens() {   # -> the rows of the screens, the loops and the clock, 
         | ($kind == "ground" or $kind == "color") as $plain   # a color or the ground: one thing on every screen, and none takes a picture beside it
         | ($plain or $theirs != "") as $same   # as it stands, one thing on every screen: a picture of yours too, until a screen is given its own
         | def shows: if $same then $wall
-              elif .mode == "scene" or .mode == "drawn" then $wall + ", drawn for a portrait screen"
-              elif .mode == "scene2" or .mode == "drawing2" then $wall + ", its second view"
-              elif .mode == "fit" then $wall + ", fitted"
+              elif .mode == "scene" or .mode == "drawn" then $wall + ", " + ("drawn for a portrait screen" | tr)
+              elif .mode == "scene2" or .mode == "drawing2" then $wall + ", " + ("its second view" | tr)
+              elif .mode == "fit" then $wall + ", " + ("fitted" | tr)
               elif .role == "landscape" or .role == "chosen" or .file == "" or .file == $chosen then $wall
               else .label end;
           def its: ($same | not) and .mode == "fill" and .file != "" and .file != $chosen and (.role == "portrait" or (.role | startswith("panel")));   # a picture of the screen alone
           def away($tool; $args): if its then [{name: $tool, arguments: ($args + {path: "none"}), said: "take it away"}] else [] end;
           ([$scr[] | . as $s
               | select(($first != null and $s.name == $first.name and ($s | shows) == $wall) | not)
-              | {id: ("theme:screen:" + $s.name), group: "screens", text: (named($s.name) + (if $s.tall then " (portrait)" else "" end)), sign: "opens", columns: [$s | shows]}
+              | {id: ("theme:screen:" + $s.name), group: "screens", text: (named($s.name) + (if $s.tall then " (" + ("portrait" | tr) + ")" else "" end)), sign: "opens", columns: [$s | shows]}
                 + (if $s.tall and ($plain | not) then
                        {children: "spark-shell://files/rows", pick: {tool: "theme_portrait", types: ["jpg", "jpeg", "png"], arguments: {}}, more: ($s | away("theme_portrait"; {}))}
                    elif ($s.tall | not) and ($plain | not) and $first != null and $s.name != $first.name and $lead != "" and (($wides | index($s.name)) as $w | $w == 1 or $w == 2) then

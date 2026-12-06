@@ -574,7 +574,9 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                     if ($id | startswith("spark-shell-")) then {more: [{name:"reminders_done", arguments:{name:$id}, said:"done"}, {name:"reminders_snooze", arguments:{name:$id}, said:"again in 10 minutes"}, {name:"reminders_delete", arguments:{name:$id}, said:"delete"}]} else {} end
                    else {} end)] as $rows
             | {title: $s, state: $st, rows: $rows, short: ($short | split("\n") | map(select(. != "") | split("\u001f")[0]))}' \
-        | jq -c --argjson desktopkeys "$_pr_keys" --arg s "$1" --argjson asks "$_asks" --argjson network "$_pr_network" --arg types "$WALL_TYPES" --slurpfile chipf "$TMP/rows.chips" --arg size "$_pr_size" --arg anim "$_pr_anim" --arg pointer "${POINTER:-default}" --arg glyphs "$BAR_GLYPHS" --arg icons "$DIALOG_ICONS" --arg spacing "$DIALOG_SPACING" --arg family "$GLYPH_FAMILY" --arg face "$(face_word "${FONT%%:*}" || :)" --arg motion "$WALLPAPER_MOTION" --argjson trn "$_pr_trn" --arg tr "$_pr_tr" --arg bartext "$BAR_TEXT" --arg barws "$BAR_WORKSPACES" --arg barsize "$_pr_bar" --argjson input "$_pr_input" --arg tray "$BAR_TRAY" --argjson barmods "$_pr_mods" --argjson type "$_pr_type" '
+        | jq -c --slurpfile T "$(lang_json)" --arg pt "${LANG_POINT:-.}" --argjson desktopkeys "$_pr_keys" --arg s "$1" --argjson asks "$_asks" --argjson network "$_pr_network" --arg types "$WALL_TYPES" --slurpfile chipf "$TMP/rows.chips" --arg size "$_pr_size" --arg anim "$_pr_anim" --arg pointer "${POINTER:-default}" --arg glyphs "$BAR_GLYPHS" --arg icons "$DIALOG_ICONS" --arg spacing "$DIALOG_SPACING" --arg family "$GLYPH_FAMILY" --arg face "$(face_word "${FONT%%:*}" || :)" --arg motion "$WALLPAPER_MOTION" --argjson trn "$_pr_trn" --arg tr "$_pr_tr" --arg bartext "$BAR_TEXT" --arg barws "$BAR_WORKSPACES" --arg barsize "$_pr_bar" --argjson input "$_pr_input" --arg tray "$BAR_TRAY" --argjson barmods "$_pr_mods" --argjson type "$_pr_type" '
+        def tr: ($T[0][.] // .);
+        def trf($a): tr | sub("%s"; $a);
             $chipf[0] as $chips | .rows |= map(
                 (if $s == "theme" and ((.group // "") | test("^(dark|light|custom)$")) and $chips[.text] != null then .chip = $chips[.text] else . end)
                 | (if $s == "theme" and ((.group // "") | test("^(dark|light)$")) and (.tool.name // "") == "theme_palette"
@@ -600,7 +602,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                    elif $s == "theme" and .id == "theme:row:wallpaper-motion" then .switch = {on: ($motion == "on"), turn_on: {name: "theme_motion", arguments: {to: "on"}}, turn_off: {name: "theme_motion", arguments: {to: "off"}}}
                    elif $s == "bar" and .id == "bar:row:text-size" then   # auto first, with its own size, then every size: one list whatever is in use
                      (($barsize | tonumber? // 11) | if . < 6 then 6 elif . > 40 then 40 else . end) as $a
-                     | ([{shown: "auto \($a)", sent: "auto"}] + [range(6; 41) | tostring | {shown: ., sent: .}]) as $v
+                     | ([{shown: ("auto %s" | trf($a | tostring)), sent: "auto"}] + [range(6; 41) | tostring | {shown: ., sent: .}]) as $v
                      | .step = {values: $v, at: (($v | map(.sent) | index($bartext)) // 0), set: {name: "bar_text", arguments: {}}, key: "size", words: ["smaller", "bigger"]}
                    elif $s == "bar" and .id == "bar:row:workspaces" then
                      ([range(1; 11) | tostring]) as $v
@@ -616,7 +618,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                                 at: ($v | index($cur)), set: {name: ($s + "_speed"), arguments: {}}, key: "value", words: ["slower", "faster"], number: true}
                    elif ($s == "mouse" or $s == "touchpad") and .id == ($s + ":row:scroll-speed") then
                      (["0.5", "1", "1.5", "2", "3"]) as $v
-                     | .step = {values: [$v[] | {shown: (if . == "1" then "standard" else . + "x" end), sent: .}], at: (($v | index($input[($s | ascii_upcase) + "_SCROLL_SPEED"])) // 1),
+                     | .step = {values: [$v[] | {shown: (if . == "1" then "standard" | tr else (. + "x" | sub("[.]"; $pt)) end), sent: .}], at: (($v | index($input[($s | ascii_upcase) + "_SCROLL_SPEED"])) // 1),
                                 set: {name: ($s + "_scroll_speed"), arguments: {}}, key: "value", words: ["less", "more"]}
                    elif ($s == "mouse" or $s == "touchpad") and .id == ($s + ":row:natural-scroll") then
                      .switch = {on: ($input[($s | ascii_upcase) + "_SCROLL"] == "on"), turn_on: {name: ($s + "_scroll"), arguments: {state: "on"}}, turn_off: {name: ($s + "_scroll"), arguments: {state: "off"}}}
@@ -638,10 +640,10 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                      .switch = {on: ($input.TOUCHPAD_MOUSE_OFF == "on"), turn_on: {name: "touchpad_mouse_off", arguments: {state: "on"}}, turn_off: {name: "touchpad_mouse_off", arguments: {state: "off"}}}
                    elif $s == "keyboard" and .id == "keyboard:row:repeat-delay" then
                      ($input.KEY_REPEAT_DELAY | tonumber? // 600) as $cur | (([250, 400, 600, 1000] + [$cur]) | unique) as $v
-                     | .step = {values: [$v[] | {shown: "\(.) ms", sent: tostring}], at: ($v | index($cur)), set: {name: "keyboard_repeat_delay", arguments: {}}, key: "value", words: ["sooner", "later"], number: true}
+                     | .step = {values: [$v[] | {shown: (tostring as $t | "%s ms" | trf($t)), sent: tostring}], at: ($v | index($cur)), set: {name: "keyboard_repeat_delay", arguments: {}}, key: "value", words: ["sooner", "later"], number: true}
                    elif $s == "keyboard" and .id == "keyboard:row:repeat-rate" then
                      ($input.KEY_REPEAT_RATE | tonumber? // 25) as $cur | (([0, 15, 25, 40, 60] + [$cur]) | unique) as $v
-                     | .step = {values: [$v[] | {shown: (if . == 0 then "off" else "\(.) a second" end), sent: tostring}], at: ($v | index($cur)), set: {name: "keyboard_repeat_rate", arguments: {}}, key: "value", words: ["slower", "faster"], number: true}
+                     | .step = {values: [$v[] | {shown: (if . == 0 then "off" else (tostring as $t | "%s a second" | trf($t)) end), sent: tostring}], at: ($v | index($cur)), set: {name: "keyboard_repeat_rate", arguments: {}}, key: "value", words: ["slower", "faster"], number: true}
                    elif $s == "keyboard" and .id == "keyboard:row:caps-lock" then
                      (["caps", "control", "escape"]) as $v
                      | .step = {values: [{shown: "Caps Lock", sent: "caps"}, {shown: "Control", sent: "control"}, {shown: "Escape", sent: "escape"}], at: (($v | index($input.KEY_CAPS)) // 0),
@@ -691,7 +693,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
 provide_rows_place() { case $1 in theme) appearance_sections ;; window) provide_rows_window ;; layout) provide_rows_layout ;; *) cat ;; esac; }   # stdin: a rows resource -> the same as the workspace place shows it
 provide_rows_window() {   # stdin: the window section's rows -> the same with the workspace facts in; no sway: no rows
     screens_json | jq -c 'if type == "array" then . else [] end' > "$TMP/win.screens" 2>/dev/null || echo '[]' > "$TMP/win.screens"   # the screens' models, for the headings
-    jq -c --slurpfile facts "$TMP/win.facts" --slurpfile screens "$TMP/win.screens" --arg sep "$PANEL_SEP" --arg w_none "$(tl 'no windows')" --arg w_one "$(tl '1 window')" --arg w_many "$(tl '%s windows')" --arg w_nodesk "$(tl 'no desktop')" '
+    jq -c --slurpfile T "$(lang_json)" --slurpfile facts "$TMP/win.facts" --slurpfile screens "$TMP/win.screens" --arg sep "$PANEL_SEP" --arg w_none "$(tl 'no windows')" --arg w_one "$(tl '1 window')" --arg w_many "$(tl '%s windows')" --arg w_nodesk "$(tl 'no desktop')" '
         def step($n; $a; $w): {name: $n, arguments: $a, said: $w};
         def outs: $screens[0] // [] | map(select(type == "object" and (.name | type) == "string"));
         '"$SCREEN_CALLED_JQ"'

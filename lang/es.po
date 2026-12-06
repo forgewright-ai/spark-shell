@@ -26,7 +26,7 @@ msgid "workspaces"
 msgstr "espacios de trabajo"
 
 msgid "windows and layouts"
-msgstr "ventanas y disposiciones"
+msgstr "ventanas y distribuciones"
 
 msgid "notes"
 msgstr "notas"
@@ -119,7 +119,7 @@ msgid "windows"
 msgstr "ventanas"
 
 msgid "layouts"
-msgstr "disposiciones"
+msgstr "distribuciones"
 
 msgid "cancel"
 msgstr "cancelar"
@@ -267,10 +267,10 @@ msgid "voice input"
 msgstr "entrada de voz"
 
 msgid "click the mic, or off"
-msgstr "pulsa el micrófono, o desactivada"
+msgstr "haz clic en el micrófono, o desactivada"
 
 msgid "click the mic"
-msgstr "pulsa el micrófono"
+msgstr "haz clic en el micrófono"
 
 msgid "connections"
 msgstr "conexiones"
@@ -296,7 +296,7 @@ msgid "follow the system"
 msgstr "seguir el sistema"
 
 msgid "dates, numbers and sizes follow the language"
-msgstr "las fechas, los números y los tamaños siguen el idioma"
+msgstr "fechas, números y tamaños siguen el idioma"
 
 # --- the pages' titles and rows
 msgid "a conversation, in this window"
@@ -309,7 +309,7 @@ msgid "the project, the license, the credits"
 msgstr "el proyecto, la licencia, los créditos"
 
 msgid "native print service unavailable"
-msgstr "el servicio de impresión no está disponible"
+msgstr "impresión no disponible"
 
 msgid "%s native print queue"
 msgid_plural "%s native print queues"
@@ -391,10 +391,10 @@ msgid "speed %s"
 msgstr "velocidad %s"
 
 msgid "natural scroll %s"
-msgstr "desplazamiento natural %s"
+msgstr "desplaz. natural %s"
 
 msgid "tap to click %s"
-msgstr "tocar para hacer clic %s"
+msgstr "tocar para clic %s"
 
 msgid "do not disturb"
 msgstr "no molestar"
@@ -764,8 +764,8 @@ msgstr[1] "%s ventanas"
 
 msgid "%s layout"
 msgid_plural "%s layouts"
-msgstr[0] "%s disposición"
-msgstr[1] "%s disposiciones"
+msgstr[0] "%s distribución"
+msgstr[1] "%s distribuciones"
 
 msgid "%s installed"
 msgstr "%s instaladas"
@@ -819,10 +819,10 @@ msgid "spark-shell on desktop sets it up"
 msgstr "spark-shell on desktop lo configura"
 
 msgid "the native Bluetooth service was unavailable"
-msgstr "el servicio nativo de bluetooth no estaba disponible"
+msgstr "bluetooth no disponible"
 
 msgid "the native print service refused the request; check its service and permissions"
-msgstr "el servicio nativo de impresión rechazó la solicitud; revisa su servicio y sus permisos"
+msgstr "el servicio de impresión rechazó la solicitud; revisa servicio y permisos"
 
 msgid "nothing is playing"
 msgstr "no se está reproduciendo nada"
@@ -902,7 +902,7 @@ msgid "idle screen"
 msgstr "pantalla inactiva"
 
 msgid "screensaver"
-msgstr "protector de pantalla"
+msgstr "salvapantallas"
 
 msgid "never"
 msgstr "nunca"
@@ -923,25 +923,25 @@ msgid "drift"
 msgstr "deriva"
 
 msgid "sway's own layout"
-msgstr "la disposición propia de sway"
+msgstr "la distribución propia de sway"
 
 msgid "add a layout"
-msgstr "añadir una disposición"
+msgstr "añadir una distribución"
 
 msgid "repeat delay"
-msgstr "retardo de repetición"
+msgstr "retardo"
 
 msgid "typing"
 msgstr "escritura"
 
 msgid "repeat rate"
-msgstr "velocidad de repetición"
+msgstr "velocidad"
 
 msgid "Caps Lock"
-msgstr "Bloq Mayús"
+msgstr "bloq mayús"
 
 msgid "compose key"
-msgstr "tecla de composición"
+msgstr "tecla compuesta"
 
 msgid "speed"
 msgstr "velocidad"
@@ -950,25 +950,25 @@ msgid "acceleration"
 msgstr "aceleración"
 
 msgid "natural scroll"
-msgstr "desplazamiento natural"
+msgstr "scroll natural"
 
 msgid "scroll speed"
-msgstr "velocidad de desplazamiento"
+msgstr "velocidad de scroll"
 
 msgid "primary button"
 msgstr "botón principal"
 
 msgid "tap to click"
-msgstr "tocar para hacer clic"
+msgstr "tocar para clic"
 
 msgid "right click"
 msgstr "clic derecho"
 
 msgid "off while typing"
-msgstr "desactivado al escribir"
+msgstr "ignorar al escribir"
 
 msgid "off with a mouse in"
-msgstr "desactivado con un ratón conectado"
+msgstr "ignorar con ratón"
 
 msgid "no session bus yet: notifications start at your next login"
 msgstr "aún no hay bus de sesión: las notificaciones empiezan en tu próximo inicio de sesión"
@@ -1003,7 +1003,7 @@ msgstr[0] "%s cuenta"
 msgstr[1] "%s cuentas"
 
 msgid "shown at the top of the screen"
-msgstr "se muestra en la parte superior de la pantalla"
+msgstr "visible arriba en la pantalla"
 
 msgid "top"
 msgstr "arriba"
@@ -1117,13 +1117,13 @@ msgid "make the window full screen"
 msgstr "poner la ventana en pantalla completa"
 
 msgid "tabbed layout"
-msgstr "disposición en pestañas"
+msgstr "distribución en pestañas"
 
 msgid "stacked layout"
-msgstr "disposición apilada"
+msgstr "distribución apilada"
 
 msgid "side-by-side layout"
-msgstr "disposición lado a lado"
+msgstr "distribución lado a lado"
 
 msgid "go to a workspace"
 msgstr "ir a un espacio de trabajo"
@@ -1153,7 +1153,7 @@ msgid "capture the window"
 msgstr "capturar la ventana"
 
 msgid "next keyboard layout"
-msgstr "siguiente disposición de teclado"
+msgstr "siguiente distribución de teclado"
 
 msgid "put the keyboard on the bar"
 msgstr "poner el teclado en la barra"
@@ -1212,7 +1212,7 @@ msgid "open or close the conversation"
 msgstr "abrir o cerrar la conversación"
 
 msgid "move between attach, model, voice input"
-msgstr "moverse entre adjuntar, modelo y entrada de voz"
+msgstr "cambiar entre adjuntar, modelo y entrada de voz"
 
 msgid "view the selected row"
 msgstr "ver la fila seleccionada"
@@ -1224,7 +1224,7 @@ msgid "rename the selected row"
 msgstr "renombrar la fila seleccionada"
 
 msgid "scroll by page"
-msgstr "desplazar por página"
+msgstr "avanzar o retroceder una página"
 
 msgid "quit"
 msgstr "salir"
@@ -1233,7 +1233,7 @@ msgid "help for the page you are on"
 msgstr "ayuda de la página actual"
 
 msgid "select a file for copy, move or trash"
-msgstr "seleccionar un archivo para copiar, mover o enviar a la papelera"
+msgstr "seleccionar para copiar, mover o borrar"
 
 msgid "open in its app"
 msgstr "abrir en su aplicación"
@@ -1274,8 +1274,8 @@ msgstr "mover la pantalla marcada junto a otra"
 
 msgid "%s item"
 msgid_plural "%s items"
-msgstr[0] "%s elemento"
-msgstr[1] "%s elementos"
+msgstr[0] "%s elem."
+msgstr[1] "%s elem."
 
 msgid "closes everything open"
 msgstr "cierra todo lo que está abierto"
@@ -1374,7 +1374,7 @@ msgid "a name for the category"
 msgstr "un nombre para la categoría"
 
 msgid "a name for this layout"
-msgstr "un nombre para esta disposición"
+msgstr "un nombre para esta distribución"
 
 msgid "a password is typed, not pasted"
 msgstr "una contraseña se escribe, no se pega"
@@ -1413,7 +1413,7 @@ msgid "clear"
 msgstr "borrar"
 
 msgid "click the mic to talk"
-msgstr "pulsa el micrófono para hablar"
+msgstr "haz clic en el micrófono para hablar"
 
 msgid "close pane"
 msgstr "cerrar panel"
@@ -1497,7 +1497,7 @@ msgid "hide this app"
 msgstr "ocultar esta aplicación"
 
 msgid "holding a key for voice input needs a newer spark."
-msgstr "mantener una tecla para la entrada de voz necesita un spark más reciente."
+msgstr "mantener pulsada una tecla para la entrada de voz requiere una versión más reciente de spark."
 
 msgid "in use"
 msgstr "en uso"
@@ -1680,7 +1680,7 @@ msgid "nothing heard"
 msgstr "no se oyó nada"
 
 msgid "nothing is lit: an arrow or a click lights a row"
-msgstr "ninguna fila marcada: una flecha o un clic marca una"
+msgstr "ninguna fila resaltada: usa una flecha o un clic"
 
 msgid "nothing to act on: light a file or a folder, or select some"
 msgstr "nada sobre lo que actuar: marca un archivo o una carpeta, o selecciona algunos"
@@ -1761,13 +1761,13 @@ msgid "rename category"
 msgstr "renombrar categoría"
 
 msgid "rename layout"
-msgstr "renombrar disposición"
+msgstr "renombrar distribución"
 
 msgid "replace all"
 msgstr "reemplazar todo"
 
 msgid "save layout"
-msgstr "guardar disposición"
+msgstr "guardar distribución"
 
 msgid "screen position"
 msgstr "posición de la pantalla"
@@ -2326,7 +2326,7 @@ msgid "polkit is not installed"
 msgstr "polkit no está instalado"
 
 msgid "its helper is missing or out of date"
-msgstr "falta su ayudante o está desactualizado"
+msgstr "falta su programa auxiliar o está desactualizado"
 
 msgid "this account may not manage Wi-Fi"
 msgstr "esta cuenta no puede administrar el Wi-Fi"
@@ -2584,10 +2584,10 @@ msgid "nothing ran"
 msgstr "nada se ejecutó"
 
 msgid "the layout workspace could not be opened"
-msgstr "no se pudo abrir el espacio de trabajo de la disposición"
+msgstr "no se pudo abrir el espacio de trabajo de la distribución"
 
 msgid "the layout did not finish; some windows may already be open"
-msgstr "la disposición no terminó; puede que ya haya ventanas abiertas"
+msgstr "la distribución no terminó; puede que ya haya ventanas abiertas"
 
 msgid "  window rule refused"
 msgstr "  regla de ventana rechazada"
@@ -2608,13 +2608,13 @@ msgid "spark did not answer: %s"
 msgstr "spark no respondió: %s"
 
 msgid "the answer was not a layout (spark-shell layout -v shows it)"
-msgstr "la respuesta no era una disposición (spark-shell layout -v la muestra)"
+msgstr "la respuesta no era una distribución (spark-shell layout -v la muestra)"
 
 msgid "no window of the answer may open"
 msgstr "no puede abrirse ninguna ventana de la respuesta"
 
 msgid "no layout before this one in the last ten"
-msgstr "no hay una disposición anterior a esta entre las últimas diez"
+msgstr "no hay una distribución anterior a esta entre las últimas diez"
 
 msgid "back takes no word"
 msgstr "back no admite palabras"
@@ -2875,7 +2875,7 @@ msgid "capture needs the desktop: run spark-shell on desktop"
 msgstr "capture necesita el escritorio: ejecuta spark-shell on desktop"
 
 msgid "a layout switch needs the desktop"
-msgstr "un cambio de disposición necesita el escritorio"
+msgstr "un cambio de distribución necesita el escritorio"
 
 msgid "bar shown"
 msgstr "barra mostrada"
@@ -2974,7 +2974,7 @@ msgid "could not create a private reminder identity; nothing saved"
 msgstr "no se pudo crear una identidad privada de recordatorio; no se guardó nada"
 
 msgid "at the top of the screen"
-msgstr "en la parte superior de la pantalla"
+msgstr "arriba en la pantalla"
 
 msgid "not on macOS, which has its own login screen"
 msgstr "no en macOS, que tiene su propia pantalla de inicio de sesión"
@@ -3256,13 +3256,13 @@ msgid "turned right"
 msgstr "girada a la derecha"
 
 msgid "upside down"
-msgstr "boca abajo"
+msgstr "invertida"
 
 msgid "turned left"
 msgstr "girada a la izquierda"
 
 msgid "upright"
-msgstr "vertical"
+msgstr "normal"
 
 msgid "the display refused recovery; the trial record is retained"
 msgstr "la pantalla rechazó la recuperación; el registro de la prueba se conserva"
@@ -3304,7 +3304,7 @@ msgid "clock not synced by ntpd"
 msgstr "reloj no sincronizado por ntpd"
 
 msgid "clock sync is not reported"
-msgstr "no se informa de la sincronización del reloj"
+msgstr "sin dato de sincronización del reloj"
 
 msgid "changing the time zone needs system permission: run spark-shell desktop time zone at a terminal"
 msgstr "cambiar la zona horaria necesita permiso del sistema: ejecuta spark-shell desktop time zone en una terminal"
@@ -3657,7 +3657,7 @@ msgid "%s themes"
 msgstr "%s temas"
 
 msgid "up"
-msgstr "activa"
+msgstr "conectada"
 
 msgid "settings for %s"
 msgstr "ajustes de %s"
@@ -3675,7 +3675,7 @@ msgid "gateway %s"
 msgstr "puerta de enlace %s"
 
 msgid "name server %s"
-msgstr "servidor de nombres %s"
+msgstr "servidor DNS %s"
 
 msgid "released %s"
 msgstr "publicada el %s"
@@ -4160,7 +4160,7 @@ msgid "the native firewall recovery identity is incomplete"
 msgstr "la identidad de recuperación del cortafuegos nativo está incompleta"
 
 msgid "install the fixed firewall helper with spark-shell on desktop"
-msgstr "instala el ayudante fijo del cortafuegos con spark-shell on desktop"
+msgstr "instala el programa auxiliar fijo del cortafuegos con spark-shell on desktop"
 
 msgid "firewall observation ended; reopen firewall to refresh"
 msgstr "la observación del cortafuegos terminó; vuelve a abrir cortafuegos para actualizar"
@@ -4496,10 +4496,10 @@ msgid "the native firewall dump completion is invalid"
 msgstr "el final del volcado del cortafuegos nativo no es válido"
 
 msgid "the firewall helper needs its fixed installation path"
-msgstr "el ayudante del cortafuegos necesita su ruta de instalación fija"
+msgstr "el programa auxiliar del cortafuegos necesita su ruta de instalación fija"
 
 msgid "the installed firewall helper is not executable"
-msgstr "el ayudante del cortafuegos instalado no es ejecutable"
+msgstr "el programa auxiliar del cortafuegos instalado no es ejecutable"
 
 msgid "choose a fixed firewall status or change operation"
 msgstr "elige una operación fija de estado o de cambio del cortafuegos"
@@ -4508,10 +4508,10 @@ msgid "choose a complete fixed firewall change"
 msgstr "elige un cambio de cortafuegos fijo y completo"
 
 msgid "the firewall helper installation needs administrator review"
-msgstr "la instalación del ayudante del cortafuegos necesita revisión del administrador"
+msgstr "la instalación del programa auxiliar del cortafuegos necesita revisión del administrador"
 
 msgid "the installed firewall helper exceeds its supported size"
-msgstr "el ayudante del cortafuegos instalado supera su tamaño admitido"
+msgstr "el programa auxiliar del cortafuegos instalado supera su tamaño admitido"
 
 msgid "the public firewall request is invalid"
 msgstr "la solicitud pública del cortafuegos no es válida"
@@ -4520,13 +4520,13 @@ msgid "confirmation and cancellation accept only the selected trial"
 msgstr "confirmar y cancelar solo aceptan la prueba elegida"
 
 msgid "the fixed firewall helper requires the system namespace"
-msgstr "el ayudante fijo del cortafuegos requiere el espacio de nombres del sistema"
+msgstr "el programa auxiliar fijo del cortafuegos requiere el espacio de nombres del sistema"
 
 msgid "the native firewall snapshot exceeds its supported size"
 msgstr "la instantánea del cortafuegos nativo supera su tamaño admitido"
 
 msgid "use the installed native firewall permission helper"
-msgstr "usa el ayudante de permisos del cortafuegos nativo instalado"
+msgstr "usa el programa auxiliar de permisos del cortafuegos nativo instalado"
 
 msgid "the native authentication caller is unavailable"
 msgstr "el proceso de autenticación nativo que llama no está disponible"
@@ -5018,13 +5018,13 @@ msgid "native address attributes changed during verification"
 msgstr "los atributos de dirección nativos cambiaron durante la verificación"
 
 msgid "install the native network permission helper with spark-shell on desktop"
-msgstr "instala el ayudante de permisos de red nativo con spark-shell on desktop"
+msgstr "instala el programa auxiliar de permisos de red nativo con spark-shell on desktop"
 
 msgid "the native dhcpcd helper did not answer; inspect its recovery receipt"
-msgstr "el ayudante nativo de dhcpcd no respondió; revisa su recibo de recuperación"
+msgstr "el programa auxiliar nativo de dhcpcd no respondió; revisa su recibo de recuperación"
 
 msgid "the native dhcpcd helper returned an invalid receipt"
-msgstr "el ayudante nativo de dhcpcd devolvió un recibo no válido"
+msgstr "el programa auxiliar nativo de dhcpcd devolvió un recibo no válido"
 
 msgid "choose an undo receipt from a network change"
 msgstr "elige un recibo para deshacer un cambio de red"
@@ -5042,7 +5042,7 @@ msgid "this address has native attributes that cannot yet be recovered; use its 
 msgstr "esta dirección tiene atributos nativos que aún no se pueden recuperar; usa su gestor nativo"
 
 msgid "the native network helper returned too much data"
-msgstr "el ayudante de red nativo devolvió demasiados datos"
+msgstr "el programa auxiliar de red nativo devolvió demasiados datos"
 
 msgid "the native dhcpcd service is unavailable; refresh its state"
 msgstr "el servicio nativo dhcpcd no está disponible; actualiza su estado"
@@ -5069,10 +5069,10 @@ msgid "another network change is still running; inspect it before retrying"
 msgstr "otro cambio de red sigue en marcha; revísalo antes de reintentar"
 
 msgid "the native network helper needs an absolute installation path"
-msgstr "el ayudante de red nativo necesita una ruta de instalación absoluta"
+msgstr "el programa auxiliar de red nativo necesita una ruta de instalación absoluta"
 
 msgid "the native network helper is not executable"
-msgstr "el ayudante de red nativo no es ejecutable"
+msgstr "el programa auxiliar de red nativo no es ejecutable"
 
 msgid "choose a supported native network operation"
 msgstr "elige una operación de red nativa compatible"
@@ -5102,19 +5102,19 @@ msgid "the native administrator role could not be verified"
 msgstr "no se pudo verificar el rol de administrador nativo"
 
 msgid "the native network helper installation needs administrator review"
-msgstr "la instalación del ayudante de red nativo necesita revisión del administrador"
+msgstr "la instalación del programa auxiliar de red nativo necesita revisión del administrador"
 
 msgid "the native network helper directory is not accessible to all local accounts"
-msgstr "la carpeta del ayudante de red nativo no es accesible para todas las cuentas locales"
+msgstr "la carpeta del programa auxiliar de red nativo no es accesible para todas las cuentas locales"
 
 msgid "the native network helper needs administrator review"
-msgstr "el ayudante de red nativo necesita revisión del administrador"
+msgstr "el programa auxiliar de red nativo necesita revisión del administrador"
 
 msgid "the native network installation path is unavailable"
 msgstr "la ruta de instalación de red nativa no está disponible"
 
 msgid "use the installed native network permission helper"
-msgstr "usa el ayudante de permisos de red nativo instalado"
+msgstr "usa el programa auxiliar de permisos de red nativo instalado"
 
 msgid "printers take default, pause, resume or cancel"
 msgstr "las impresoras admiten default, pause, resume o cancel"
@@ -8427,7 +8427,7 @@ msgid "added to %s: %s"
 msgstr "agregado a %s: %s"
 
 msgid "at the bottom of the screen"
-msgstr "en la parte inferior de la pantalla"
+msgstr "abajo en la pantalla"
 
 msgid "boot   na: %s"
 msgstr "boot   na: %s"
@@ -8568,7 +8568,7 @@ msgid "playerctl is not installed (spark-shell on desktop)"
 msgstr "playerctl no está instalado (spark-shell on desktop)"
 
 msgid "portrait"
-msgstr "retrato"
+msgstr "vertical"
 
 msgid "previous"
 msgstr "anterior"
@@ -9248,5 +9248,410 @@ msgstr "¿borrar %s %s? [s/N] "
 msgid "Continue? [y/N] "
 msgstr "¿Continuar? [s/N] "
 
+msgid "fewer"
+msgstr "menos"
+
+msgid "smaller"
+msgstr "más pequeño"
+
+msgid "bigger"
+msgstr "más grande"
+
+msgid "larger"
+msgstr "más grande"
+
+msgid "slower"
+msgstr "más lento"
+
+msgid "faster"
+msgstr "más rápido"
+
+msgid "sooner"
+msgstr "antes"
+
+msgid "later"
+msgstr "después"
+
+msgid "turn left"
+msgstr "girar a la izquierda"
+
+msgid "turn right"
+msgstr "girar a la derecha"
+
+msgid "mirrored"
+msgstr "reflejada"
+
+msgid "%s ms"
+msgstr "%s ms"
+
+msgid "%s a second"
+msgstr "%s por segundo"
+
+msgid "all screens"
+msgstr "todas las pantallas"
+
+msgid "main"
+msgstr "principal"
+
+msgid "shows %s"
+msgstr "muestra %s"
+
+msgid "on %s"
+msgstr "en %s"
+
+msgid "beside %s"
+msgstr "junto a %s"
+
+msgid "mirror %s"
+msgstr "duplicar %s"
+
+msgid "its screen is off or unplugged"
+msgstr "su pantalla está apagada o desconectada"
+
+msgid "two share its id"
+msgstr "dos comparten su id"
+
+msgid "an id sway cannot be told"
+msgstr "sway no distingue su id"
+
+msgid "main screen"
+msgstr "pantalla principal"
+
+msgid "make it the main screen"
+msgstr "establecer como pantalla principal"
+
+msgid "resolution"
+msgstr "resolución"
+
+msgid "scale"
+msgstr "escala"
+
+msgid "orientation"
+msgstr "orientación"
+
+msgid "built-in screen"
+msgstr "pantalla integrada"
+
+msgid "value|slowest"
+msgstr "muy lenta"
+
+msgid "value|slow"
+msgstr "lenta"
+
+msgid "value|fast"
+msgstr "rápida"
+
+msgid "value|fastest"
+msgstr "muy rápida"
+
+msgid "profile|adaptive"
+msgstr "adaptativa"
+
+msgid "profile|flat"
+msgstr "plana"
+
+msgid "button|left"
+msgstr "izquierdo"
+
+msgid "button|right"
+msgstr "derecho"
+
+msgid "transform|left"
+msgstr "izquierda"
+
+msgid "transform|right"
+msgstr "derecha"
+
+msgid "side|left"
+msgstr "izquierda"
+
+msgid "side|right"
+msgstr "derecha"
+
+msgid "side|above"
+msgstr "arriba"
+
+msgid "side|below"
+msgstr "abajo"
+
+msgid "method|two fingers"
+msgstr "dos dedos"
+
+msgid "method|the corner"
+msgstr "la esquina"
+
+msgid "key|Control"
+msgstr "control"
+
+msgid "key|Escape"
+msgstr "esc"
+
+msgid "key|right Alt"
+msgstr "alt derecho"
+
+msgid "key|Menu"
+msgstr "menú"
+
+msgid "key|right Super"
+msgstr "súper derecho"
+
+msgid "key|none"
+msgstr "ninguna"
+
+msgid "to|hidden"
+msgstr "oculto"
+
+msgid "to|shown"
+msgstr "visible"
+
+msgid "to|pinned"
+msgstr "fijo"
+
+msgid "to|gauge"
+msgstr "medidor"
+
+msgid "windows on the pad"
+msgstr "ventanas en el pad"
+
+msgid "the windows that wait on the pad"
+msgstr "las ventanas que esperan en el pad"
+
+msgid "reminder due"
+msgstr "recordatorio pendiente"
+
+msgid "a reminder that is due"
+msgstr "un recordatorio que vence"
+
+msgid "now playing"
+msgstr "reproduciendo ahora"
+
+msgid "now playing: a click plays or pauses it, the wheel skips"
+msgstr "reproduciendo ahora: un clic reproduce o pausa, la rueda salta"
+
+msgid "wired network"
+msgstr "red cableada"
+
+msgid "the wired network"
+msgstr "la red cableada"
+
+msgid "wi-fi; pinned, its signal as a number, with a gauge or none"
+msgstr "wi-fi; fijo, su señal como número, con medidor o sin él"
+
+msgid "volume"
+msgstr "volumen"
+
+msgid "the sound, its sign mutes; pinned, a number sets the level, with a gauge or none"
+msgstr "el sonido, su icono lo silencia; fijo, un número ajusta el nivel, con medidor o sin él"
+
+msgid "the microphone, a red dot while something records; pinned, its level"
+msgstr "el micrófono, un punto rojo mientras algo graba; fijo, su nivel"
+
+msgid "the brightness of the screen; pinned, a number sets it, with a gauge or none"
+msgstr "el brillo de la pantalla; fijo, un número lo ajusta, con medidor o sin él"
+
+msgid "the keyboard layout in use"
+msgstr "la distribución de teclado en uso"
+
+msgid "the battery"
+msgstr "la batería"
+
+msgid "how busy the processor is since the last line; pinned, its number, with a gauge or none"
+msgstr "qué tan ocupado está el procesador desde la última línea; fijo, su número, con medidor o sin él"
+
+msgid "the memory in use; pinned, its number, with a gauge or none"
+msgstr "la memoria en uso; fijo, su número, con medidor o sin él"
+
+msgid "temperature"
+msgstr "temperatura"
+
+msgid "the temperature of the processor; pinned, its number in degrees, with a gauge or none"
+msgstr "la temperatura del procesador; fijo, su número en grados, con medidor o sin él"
+
+msgid "how full the disk that holds your home folder is; pinned, its number, with a gauge or none"
+msgstr "qué tan lleno está el disco que contiene tu carpeta personal; fijo, su número, con medidor o sin él"
+
+msgid "the time"
+msgstr "la hora"
+
+msgid "the notifications not seen; a moon in do not disturb"
+msgstr "las notificaciones sin ver; una luna en no molestar"
+
+msgid "now"
+msgstr "ahora"
+
+msgid "screen and keys"
+msgstr "pantalla y teclas"
+
+msgid "power and health"
+msgstr "energía y salud"
+
+msgid "time and notifications"
+msgstr "hora y notificaciones"
+
+msgid "workspace %s"
+msgstr "espacio de trabajo %s"
+
+msgid "workspace|this one"
+msgstr "actual"
+
+msgid "none saved: save this workspace to keep one"
+msgstr "ninguna guardada: guarda este espacio de trabajo para conservar una"
+
+msgid "none saved: ask at the prompt or save this workspace"
+msgstr "ninguna guardada: pídela en el prompt o guarda este espacio de trabajo"
+
+msgid "arrange windows"
+msgstr "ordenar ventanas"
+
+msgid "tabs"
+msgstr "pestañas"
+
+msgid "stacked"
+msgstr "apiladas"
+
+msgid "tiled"
+msgstr "en mosaico"
+
+msgid "floating"
+msgstr "flotante"
+
+msgid "full screen"
+msgstr "pantalla completa"
+
+msgid "left half"
+msgstr "mitad izquierda"
+
+msgid "right half"
+msgstr "mitad derecha"
+
+msgid "top half"
+msgstr "mitad superior"
+
+msgid "bottom half"
+msgstr "mitad inferior"
+
+msgid "that window"
+msgstr "esa ventana"
+
+msgid "this workspace now, and every new workspace"
+msgstr "este espacio de trabajo ahora y todo espacio nuevo"
+
+msgid "no windows here"
+msgstr "no hay ventanas aquí"
+
+msgid "plain color"
+msgstr "color sólido"
+
+msgid "picture or video"
+msgstr "imagen o video"
+
+msgid "wallpaper motion"
+msgstr "movimiento del fondo"
+
+msgid "clock over the art"
+msgstr "reloj sobre la imagen"
+
+msgid "drawn for a portrait screen"
+msgstr "dibujado para pantalla vertical"
+
+msgid "its second view"
+msgstr "su segunda vista"
+
+msgid "fitted"
+msgstr "ajustada"
+
+msgid "a name or #rrggbb"
+msgstr "un nombre o #rrggbb"
+
+msgid "animated wallpapers"
+msgstr "fondos animados"
+
+msgid "one screen"
+msgstr "una pantalla"
+
+msgid "portrait screen"
+msgstr "pantalla vertical"
+
+msgid "landscape"
+msgstr "horizontal"
+
+msgid "wallpaper per screen"
+msgstr "fondo por pantalla"
+
+msgid "terminal palette"
+msgstr "paleta de la terminal"
+
+msgid "refresh rate"
+msgstr "frecuencia de actualización"
+
+msgid "variable refresh rate"
+msgstr "frecuencia de actualización variable"
+
+msgid "touch"
+msgstr "táctil"
+
+msgid "when and what: fri 9am call the vet"
+msgstr "cuándo y qué: vie 9am llamar al veterinario"
+
+msgid "add"
+msgstr "añadir"
+
+msgid "%s tools · this computer, from spark-shell"
+msgstr "%s herramientas · este equipo, desde spark-shell"
+
+msgid "%s stopped: %s"
+msgstr "%s se detuvo: %s"
+
+msgid "asking"
+msgstr "preguntando"
+
+msgid "models"
+msgstr "modelos"
+
+msgid "web"
+msgstr "web"
+
+msgid "other"
+msgstr "otros"
+
+msgid "the %s"
+msgstr "%s"
+
+msgid "the %s, not shown"
+msgstr "%s (no se muestra)"
+
+msgid "the %s for %s, not shown"
+msgstr "%s de %s (no se muestra)"
+
+msgid "hint|view"
+msgstr "ver"
+
+msgid "hint|trash"
+msgstr "enviar a la papelera"
+
+msgid "no mouse plugged in: these apply when one is"
+msgstr "no hay un ratón conectado: estos ajustes valen cuando haya uno"
+
+msgid "no touchpad here: these apply when one is"
+msgstr "no hay un panel táctil: estos ajustes valen cuando haya uno"
+
 msgid "decimal point"
 msgstr ","
+
+msgid "kind"
+msgstr "tipo"
+
+msgid "holds"
+msgstr "contiene"
+
+msgid "changed"
+msgstr "modificado"
+
+msgid "in"
+msgstr "en"
+
+msgid "no network interface at that uri"
+msgstr "no hay una interfaz de red en esa dirección"
+
+msgid "a layout by its xkb name: br, de, us+intl"
+msgstr "nombre xkb: br, de, us+intl"
