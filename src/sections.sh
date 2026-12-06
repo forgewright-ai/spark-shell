@@ -9,6 +9,9 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
         firewall) if [ -n "$(firewall_setup_need)" ]; then echo "$(panel_col firewall)not set up"; else echo "$(panel_col firewall)set up"; fi ;;   # a state, as every row says one; its rules need the helper's read
         printers) if _ps=$(printer_status); then echo "$(panel_col printers)$(printf '%s' "$_ps" | jq '.queues | length') native print queues"
             else echo "$(panel_col printers)native print service unavailable"; fi ;;
+        scanners) if _ss=$(scanner_status 2>/dev/null); then
+                case $(printf '%s' "$_ss" | jq '.scanners | length') in 0) echo "$(panel_col scanners)no scanner found" ;; 1) echo "$(panel_col scanners)1 scanner" ;; *) echo "$(panel_col scanners)$(printf '%s' "$_ss" | jq '.scanners | length') scanners" ;; esac
+            else echo "$(panel_col scanners)no scanner answers"; fi ;;
         lan) _l=$(bar_lan); case $_l in up*) echo "$(panel_col lan)up $PANEL_SEP ${_l#up }" ;; down) echo "$(panel_col lan)$PANEL_WARN down: no carrier on the wire" ;; *) echo "$(panel_col lan)no wire" ;; esac ;;
         wifi) _t=$(wifi_tool); _c=$(wifi_connected); _w=$(bar_wifi)
             if [ -z "$_t" ]; then echo "$(panel_col wifi)not available"
@@ -102,6 +105,7 @@ panel_rows() {   # panel_rows SECTION [full] -> the rows; without `full` a long 
     case $1 in
         vpn|firewall) printf '%s\topen %s settings\topen\n' "$PANEL_GO" "$1" ;;
         printers) panel_rows_printers "$@" ;;
+        scanners) panel_rows_scanners ;;
         lan) panel_rows_lan "$@" ;;
         wifi) panel_rows_wifi "$@" ;;
         bt) panel_rows_bt "$@" ;;
@@ -145,6 +149,15 @@ panel_rows_printers() {   # the queues, each with its default, pause and resume 
                 (["-", (if $q.enabled then "pause " else "resume " end) + $q.name, (if $q.enabled then "pause " else "resume " end) + $q.name] | @tsv)),
             (.jobs[] | ["-", ("cancel job " + .id), ("cancel " + .id)] | @tsv) end' "$TMP/printers.json"
     else printf -- '-\t%s\tshow\n' "$(cat "$TMP/printers.error" | scrub_text)"; fi
+}
+panel_rows_scanners() {   # each scanner's two scans, a document and a photo, then the row that looks for them again
+    if scanner_status > "$TMP/scanners.json" 2> "$TMP/scanners.error"; then
+        jq -r 'if (.scanners | length) == 0 then ["-", "no scanner found", "show"] | @tsv else
+            (.scanners[] | (.name | '"$SCRUB_JQ"') as $n |
+                (["-", "scan a document with " + $n, "document " + .id] | @tsv),
+                (["-", "scan a photo with " + $n, "photo " + .id] | @tsv)) end' "$TMP/scanners.json"
+    else printf -- '-\t%s\tshow\n' "$(scrub_text < "$TMP/scanners.error")"; fi
+    printf -- '-\tlook for scanners again\tfind\n'
 }
 panel_rows_lan() {   # the first wired interface: its settings row, then the address, speed, gateway and name server
     for i in $(bar_wired); do

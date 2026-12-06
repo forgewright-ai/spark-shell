@@ -695,6 +695,8 @@ fn setting_icon(label: &str) -> Option<&'static str> {
         "keyboard" => "kb",
         "mouse" => "mouse",
         "touchpad" => "touchpad",
+        "printers" => "printer",
+        "scanners" => "scanner",
         "notifications" => "flag",
         "power" => "power",
         "bat" => "battery-full",
@@ -4605,7 +4607,7 @@ mod tests {
         for id in ["lock", "logout", "suspend", "restart", "shutdown"] {
             names.extend(row_drawing(&format!("power:{id}")));
         }
-        assert_eq!(names.len(), 9 + 23 + 6 + 5);
+        assert_eq!(names.len(), 9 + 25 + 6 + 5);
         for n in names {
             assert!(crate::icons::shapes(n).is_some(), "{n:?} is drawn nowhere");
         }
