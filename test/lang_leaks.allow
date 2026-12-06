@@ -156,3 +156,4 @@ re:^spark-shell [0-9.]+$ -- the program's name and its version
 =text -- a provider row's kind word (the dialog reads it, nobody sees it)
 =pair -- a provider row's kind word (the dialog reads it, nobody sees it)
 =gap -- a provider row's kind word (the dialog reads it, nobody sees it)
+re:^(focus output|workspace number|resize set width|window editor|layout (tabbed|stacking)) -- a sway command the layout builds (sway reads it, nobody sees it)

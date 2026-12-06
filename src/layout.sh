@@ -97,8 +97,8 @@ Allowed now: ${marks:-no list, so every app with a desktop entry}") || { echo "$
         :
     } > "$TMP/apps.new"
     cp "$TMP/apps.new" "$APPS"
-    if apps_marked; then echo "allowed apps: $(grep '^[A-Za-z0-9]' "$APPS" | sed 's/[: ].*//' | paste -sd' ' -) ($APPS)"
-    else echo "allowed apps: no list, so every app with a desktop entry ($APPS)"; fi
+    if apps_marked; then echo "$(tl 'allowed apps: %s (%s)' "$(grep '^[A-Za-z0-9]' "$APPS" | sed 's/[: ].*//' | paste -sd' ' -)" "$APPS")"
+    else echo "$(tl 'allowed apps: no list, so every app with a desktop entry (%s)' "$APPS")"; fi
 }
 cmd_notes() {   # spark-shell notes [new | NAME | open NAME | add WORDS | find WORDS]
     config_load
@@ -188,12 +188,12 @@ layout_gate() {   # the gate: layout_gate LINE -> '' or why not
     if [ "$verb" = window-rule ]; then
         case $1 in 'window-rule floating enable'|'window-rule floating disable'|'window-rule border normal'|'window-rule border none'|'window-rule border pixel') return ;; *) echo "$(tl 'invalid window rule')"; return ;; esac
     fi
-    case " $LAYOUT_VERBS " in *" $verb "*) ;; *) echo "$verb is not a layout command"; return ;; esac
+    case " $LAYOUT_VERBS " in *" $verb "*) ;; *) echo "$(tl '%s is not a layout command' "$verb")"; return ;; esac
     bad=$(printf '%s' "$1" | LC_ALL=C tr -d 'A-Za-z0-9 _.:/=,%~@#+?[]"-' | head -c 1)   # what a sway line may hold; the rest is sh's
     [ -z "$bad" ] || { echo "$(tl 'shell syntax or a control character')"; return; }
     # sway splits at a comma too: the rest of an exec would go unchecked
     case $verb in exec|window) case $1 in *,*) echo "$(tl 'a comma starts a second sway command')"; return ;; esac ;; esac
-    case $1 in 'focus output '*) grep -q "^${1#focus output } " "$TMP/screens" 2>/dev/null || echo "${1#focus output } is not a screen here"; return ;; esac
+    case $1 in 'focus output '*) grep -q "^${1#focus output } " "$TMP/screens" 2>/dev/null || echo "$(tl '%s is not a screen here' "${1#focus output }")"; return ;; esac
     [ "$verb" = exec ] || [ "$verb" = window ] || return 0
     set -f; set -- $1; set +f; shift   # its words, never the files of the folder
     if [ "$verb" = window ]; then   # window NAME [CMD ARGS]: bare is a shell
@@ -215,15 +215,15 @@ layout_gate() {   # the gate: layout_gate LINE -> '' or why not
     [ -n "${KEPT:-}" ] || case ${1:-} in */*) echo "$(tl 'an app is named, not a path')"; return ;; esac
     app=${1:-}; app=${app##*/}
     [ -n "$app" ] || { echo "$(tl 'exec of nothing')"; return; }
-    case " $LAYOUT_SHELLS " in *" $app "*) echo "$app is not an app"; return ;; esac
+    case " $LAYOUT_SHELLS " in *" $app "*) echo "$(tl '%s is not an app' "$app")"; return ;; esac
     if [ -z "${KEPT:-}" ]; then layout_gate_model "$@"
-    else layout_on_path "$app" || layout_app_known "$app" || echo "$app is not on this machine"; fi
+    else layout_on_path "$app" || layout_app_known "$app" || echo "$(tl '%s is not on this machine' "$app")"; fi
 }
 layout_gate_model() {   # layout_gate_model APP WORD... -> '' when a window of the model's may open so, else why not
     if ! layout_app_known "$1"; then
-        if layout_not_app "$1"; then echo "$1 is not an app"
-        elif layout_on_path "$1"; then echo "$1 is not one of the allowed apps (spark-shell apps adds it)"
-        else echo "$1 is not on this machine"; fi
+        if layout_not_app "$1"; then echo "$(tl '%s is not an app' "$1")"
+        elif layout_on_path "$1"; then echo "$(tl '%s is not one of the allowed apps (spark-shell apps adds it)' "$1")"
+        else echo "$(tl '%s is not on this machine' "$1")"; fi
         return
     fi
     [ "$*" != "$(layout_launch "$1" '')" ] || return 0
@@ -241,10 +241,10 @@ layout_gate_model() {   # layout_gate_model APP WORD... -> '' when a window of t
 }
 layout_bare_why() {   # layout_bare_why APP -> why a model's window of it takes nothing after its name; nothing when it takes a page or a file
     _lbx=$(layout_app_exec "$1"); _lbe=${ED:-}
-    if layout_not_app "$1" || [ "$1" = tmux ]; then echo "$1 opens with nothing after its name"   # tmux runs what follows its name
+    if layout_not_app "$1" || [ "$1" = tmux ]; then echo "$(tl '%s opens with nothing after its name' "$1")"   # tmux runs what follows its name
     elif [ "$1" = "${_lbe%% *}" ]; then :
-    elif [ -n "$_lbx" ]; then case $_lbx in *%[fFuU]*) ;; *) echo "$1 opens with nothing after its name" ;; esac
-    elif [ "$(layout_app_line "$1")" = "$1: $LAYOUT_NAMED" ]; then echo "$1 is not one of the allowed apps, so it opens bare (spark-shell apps adds it)"; fi
+    elif [ -n "$_lbx" ]; then case $_lbx in *%[fFuU]*) ;; *) echo "$(tl '%s opens with nothing after its name' "$1")" ;; esac
+    elif [ "$(layout_app_line "$1")" = "$1: $LAYOUT_NAMED" ]; then echo "$(tl '%s is not one of the allowed apps, so it opens bare (spark-shell apps adds it)' "$1")"; fi
 }
 
 # `workspace number N`, never `workspace N output`, which would pin
@@ -354,7 +354,7 @@ layout_refuse_windows() {   # layout_refuse_windows JSONFILE -> JSONFILE without
 }
 layout_play_rooms() {   # layout_play_rooms FILE -> true when a room ran
     name=$(sed -n 's/^session //p' "$1" | head -1)
-    if tmux has-session -t "=$name" 2>/dev/null; then echo "  the tmux session $name is open already"; return 0; fi
+    if tmux has-session -t "=$name" 2>/dev/null; then echo "$(tl '  the tmux session %s is open already' "$name")"; return 0; fi
     ran=0
     while IFS= read -r line || [ -n "$line" ]; do
         case $line in ''|'#'*) continue ;; esac
@@ -369,7 +369,7 @@ layout_play_rooms() {   # layout_play_rooms FILE -> true when a room ran
         if [ -z "${KEPT:-}" ] && [ -n "$prog" ] && layout_app_known "$prog" && ! layout_app_term "$prog"; then echo "  $shown -- needs the desktop"; continue; fi
         if [ "$ran" -eq 0 ]; then set -- new-session -d -s "$name" -n "$room"; else set -- new-window -t "=$name" -n "$room"; fi
         [ -z "$cmd" ] || set -- "$@" "$cmd"   # one argument: tmux hands it to sh -c
-        tmux "$@" || { echo "  tmux refused: $line"; continue; }
+        tmux "$@" || { echo "$(tl '  tmux refused: %s' "$line")"; continue; }
         ran=$((ran + 1)); echo "  $shown"
     done < "$1"
     [ "$ran" -gt 0 ]
@@ -461,7 +461,7 @@ layout_show() {   # layout_show WHOSE -- KEPT=1 for a kept one
     [ -z "${ASKED:-}" ] || wm_on "app_id=$PANEL_APP" "move container to workspace number $ws" >/dev/null 2>&1 || true
     layout_play "$TMP/layout.lines" || refuse "$(tl 'the layout did not finish; some windows may already be open')"
     : > "$TMP/opened"   # the panel's window closes on it
-    echo "on workspace $(layout_ws_said "$TMP/layout.lines")${1:+ -- $1}"
+    echo "$(tl 'on workspace %s%s' "$(layout_ws_said "$TMP/layout.lines")" "${1:+ -- $1}")"
     [ -z "${ASKED:-}" ] || wm_on "app_id=$PANEL_APP" "focus" >/dev/null 2>&1 || true   # the keys stay the panel's
 }
 
@@ -472,7 +472,7 @@ layout_play() {   # layout_play FILE -> the lines sent to sway
         why=$(layout_gate "$line")
         if [ -n "$why" ]; then printf '  refused  %s  (%s)\n' "$line" "$why"; _dp_failed=1; case $line in exec*) nowin=1 ;; esac; continue; fi
         # a split with no window would cut the one before it
-        case $line in split*) [ "$nowin" = 0 ] || { [ "$VERBOSE" != 1 ] || echo "  skipped  $line  (no window to split)"; nowin=0; continue; } ;; esac
+        case $line in split*) [ "$nowin" = 0 ] || { [ "$VERBOSE" != 1 ] || echo "$(tl '  skipped  %s  (no window to split)' "$line")"; nowin=0; continue; } ;; esac
         [ "$VERBOSE" != 1 ] || echo "  $line"
         case $line in 'workspace number '*) _ws=${line#workspace number } ;; esac
         case $line in 'window-rule '*)
@@ -559,7 +559,7 @@ layout_kept_file() {   # layout_kept_file NAME -> its saved or kept file
     if [ -f "$LAYOUTS_DIR/$1" ]; then printf '%s' "$LAYOUTS_DIR/$1"; elif [ -f "$KEPT_LAYOUTS/$1" ]; then printf '%s' "$KEPT_LAYOUTS/$1"; else return 1; fi
 }
 layout_replay() {   # layout_replay NAME -- no model call
-    _rf=$(layout_kept_file "$1") || refuse "no saved layout named $1"
+    _rf=$(layout_kept_file "$1") || refuse "$(tl 'no saved layout named %s' "$1")"
     LAYOUT_LABEL=$(layout_ws_label "$1")
     why=$(layout_open "$_rf"); [ -z "$why" ] || refuse "$why"
     layout_apps "$(layout_words "$_rf")" > "$TMP/apps"   # its words, not its name
@@ -575,7 +575,7 @@ layout_back() {   # one step back each time
         _n=$(kept_back layout) || refuse "$(tl 'no layout before this one in the last ten')"
         ! layout_kept_file "$_n" >/dev/null || break
     done
-    echo "back to $_n"
+    echo "$(tl 'back to %s' "$_n")"
     KEPT_BACK=1 KEPT_ALSO=1 layout_need "$_n"
 }
 # the brief for the model
@@ -628,7 +628,7 @@ layout_save() {   # layout_save [NAME...] -- under its words by default
     name=$(layout_name_of "$*")
     [ -n "$name" ] || name=$(layout_name_of "$(layout_words "$LAYOUT_LAST")")
     [ -n "$name" ] || refuse "save NAME -- a name for it"
-    mkdir -p "$LAYOUTS_DIR"; layout_copy "$LAYOUT_LAST" "$LAYOUTS_DIR/$name" || refuse "could not save $name"
+    mkdir -p "$LAYOUTS_DIR"; layout_copy "$LAYOUT_LAST" "$LAYOUTS_DIR/$name" || refuse "$(tl 'could not save %s' "$name")"
     kept_note layout "$name"
     echo "saved $name -- spark-shell layout $name opens it ($LAYOUTS_DIR/$name)"
 }
@@ -638,37 +638,37 @@ layout_delete() {   # layout_delete NAME...
         kept_drop layout "$name" && kept_gone layout "$name"
         echo "forgot $name"; return 0
     fi
-    [ -f "$LAYOUTS_DIR/$name" ] || refuse "no saved layout named $name"
+    [ -f "$LAYOUTS_DIR/$name" ] || refuse "$(tl 'no saved layout named %s' "$name")"
     why=$(layout_open "$LAYOUTS_DIR/$name"); [ -z "$why" ] || refuse "$why"
     kept_delete_ok layout "$name" || return 0
-    if [ -n "${LAYOUT_DELETED:-}" ]; then mkdir -p "$LAYOUT_DELETED" && mv "$LAYOUTS_DIR/$name" "$LAYOUT_DELETED/$name" || refuse "could not delete $name"   # the dialog's undo brings it back
+    if [ -n "${LAYOUT_DELETED:-}" ]; then mkdir -p "$LAYOUT_DELETED" && mv "$LAYOUTS_DIR/$name" "$LAYOUT_DELETED/$name" || refuse "$(tl 'could not delete %s' "$name")"   # the dialog's undo brings it back
     else rm -f "${LAYOUTS_DIR:?}/${name:?}"; fi
     kept_drop layout "$name" || :; kept_gone layout "$name"
     echo "deleted $name"
 }
 layout_restore() {   # layout_restore NAME -- a layout deleted from the dialog, back: its undo
     _lrn=$(layout_name_of "$1")
-    [ -n "$_lrn" ] && [ -n "${LAYOUT_DELETED:-}" ] && [ -f "$LAYOUT_DELETED/$_lrn" ] || { echo "$1 can no longer come back"; return 1; }
-    [ ! -e "$LAYOUTS_DIR/$_lrn" ] || { echo "$_lrn is a layout already: rename it, or delete it first"; return 1; }
-    mkdir -p "$LAYOUTS_DIR" && mv "$LAYOUT_DELETED/$_lrn" "$LAYOUTS_DIR/$_lrn" || { echo "could not bring $_lrn back"; return 1; }
-    echo "$_lrn is back"
+    [ -n "$_lrn" ] && [ -n "${LAYOUT_DELETED:-}" ] && [ -f "$LAYOUT_DELETED/$_lrn" ] || { echo "$(tl '%s can no longer come back' "$1")"; return 1; }
+    [ ! -e "$LAYOUTS_DIR/$_lrn" ] || { echo "$(tl '%s is a layout already: rename it, or delete it first' "$_lrn")"; return 1; }
+    mkdir -p "$LAYOUTS_DIR" && mv "$LAYOUT_DELETED/$_lrn" "$LAYOUTS_DIR/$_lrn" || { echo "$(tl 'could not bring %s back' "$_lrn")"; return 1; }
+    echo "$(tl '%s is back' "$_lrn")"
 }
 layout_rename() {   # layout_rename NAME NEW... -- its history lines follow
     _ro=$(layout_name_of "${1:-}"); [ $# -eq 0 ] || shift
     _rn=$(layout_name_of "$*")
     [ -n "$_ro" ] && [ -n "$_rn" ] || refuse "rename NAME NEW -- the layout and its new name"
     if [ ! -f "$LAYOUTS_DIR/$_ro" ] && [ -f "$KEPT_LAYOUTS/$_ro" ]; then   # a recent one saved under a name
-        [ ! -e "$LAYOUTS_DIR/$_rn" ] || refuse "$_rn is a layout already: pick another name"
-        mkdir -p "$LAYOUTS_DIR"; layout_copy "$KEPT_LAYOUTS/$_ro" "$LAYOUTS_DIR/$_rn" || refuse "could not save $_rn"
+        [ ! -e "$LAYOUTS_DIR/$_rn" ] || refuse "$(tl '%s is a layout already: pick another name' "$_rn")"
+        mkdir -p "$LAYOUTS_DIR"; layout_copy "$KEPT_LAYOUTS/$_ro" "$LAYOUTS_DIR/$_rn" || refuse "$(tl 'could not save %s' "$_rn")"
         kept_note layout "$_rn"
-        echo "saved as $_rn"; return 0
+        echo "$(tl 'saved as %s' "$_rn")"; return 0
     fi
-    [ -f "$LAYOUTS_DIR/$_ro" ] || refuse "no saved layout named $_ro"
-    [ "$_rn" != "$_ro" ] || refuse "$_ro is its name already"
-    [ ! -e "$LAYOUTS_DIR/$_rn" ] || refuse "$_rn is a layout already: pick another name"
+    [ -f "$LAYOUTS_DIR/$_ro" ] || refuse "$(tl 'no saved layout named %s' "$_ro")"
+    [ "$_rn" != "$_ro" ] || refuse "$(tl '%s is its name already' "$_ro")"
+    [ ! -e "$LAYOUTS_DIR/$_rn" ] || refuse "$(tl '%s is a layout already: pick another name' "$_rn")"
     mv "$LAYOUTS_DIR/$_ro" "$LAYOUTS_DIR/$_rn"
     kept_rename layout "$_ro" "$_rn" || :
-    echo "$_ro renamed to $_rn"
+    echo "$(tl '%s renamed to %s' "$_ro" "$_rn")"
 }
 layout_label() {   # layout_label FILE -> its words when the name is only those
     _dw=$(layout_words "$1"); _dn=${1##*/}
@@ -699,7 +699,7 @@ cmd_layout() {   # cmd_layout [save [NAME] | delete NAME | rename NAME NEW | NAM
         back) [ $# -le 1 ] || refuse "$(tl 'back takes no word')"; layout_back ;;
         --ask) cmd_panel layout ;;
         --pending) layout_pending ;;
-        -*) refuse "$1 is not an option here (spark-shell -h)" ;;
+        -*) refuse "$(tl '%s is not an option here (spark-shell -h)' "$1")" ;;
         *) layout_need "$@" ;;
     esac
 }

@@ -7546,3 +7546,69 @@ msgstr "el botón de encendido y la tapa: decide acpid (/etc/acpi/handler.sh)%s"
 
 msgid "the wallpaper is %s"
 msgstr "el fondo de pantalla es %s"
+
+msgid "  skipped  %s  (no window to split)"
+msgstr "omitido  %s  (no hay ventana que dividir)"
+
+msgid "  the tmux session %s is open already"
+msgstr "la sesión de tmux %s ya está abierta"
+
+msgid "  tmux refused: %s"
+msgstr "tmux rechazó: %s"
+
+msgid "%s can no longer come back"
+msgstr "%s ya no puede volver"
+
+msgid "%s is a layout already: pick another name"
+msgstr "%s ya es una distribución: elige otro nombre"
+
+msgid "%s is its name already"
+msgstr "%s ya es su nombre"
+
+msgid "%s is not a layout command"
+msgstr "%s no es un comando de layout"
+
+msgid "%s is not a screen here"
+msgstr "%s no es una pantalla aquí"
+
+msgid "%s is not an app"
+msgstr "%s no es una app"
+
+msgid "%s is not an option here (spark-shell -h)"
+msgstr "%s no es una opción aquí (spark-shell -h)"
+
+msgid "%s is not on this machine"
+msgstr "%s no está en este equipo"
+
+msgid "%s is not one of the allowed apps (spark-shell apps adds it)"
+msgstr "%s no es una de las apps permitidas (spark-shell apps la agrega)"
+
+msgid "%s is not one of the allowed apps, so it opens bare (spark-shell apps adds it)"
+msgstr "%s no es una de las apps permitidas, así que se abre sola (spark-shell apps la agrega)"
+
+msgid "%s opens with nothing after its name"
+msgstr "%s se abre sin nada después de su nombre"
+
+msgid "%s renamed to %s"
+msgstr "%s renombrado a %s"
+
+msgid "allowed apps: %s (%s)"
+msgstr "apps permitidas: %s (%s)"
+
+msgid "allowed apps: no list, so every app with a desktop entry (%s)"
+msgstr "apps permitidas: sin lista, así que toda app con entrada de escritorio (%s)"
+
+msgid "could not bring %s back"
+msgstr "no se pudo devolver %s"
+
+msgid "could not delete %s"
+msgstr "no se pudo eliminar %s"
+
+msgid "could not save %s"
+msgstr "no se pudo guardar %s"
+
+msgid "on workspace %s%s"
+msgstr "en el espacio de trabajo %s%s"
+
+msgid "saved as %s"
+msgstr "guardado como %s"
