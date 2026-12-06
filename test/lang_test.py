@@ -128,6 +128,23 @@ def check_po(code):
     return forms
 
 
+def unused(forms):
+    """Messages in a catalog that no source file says in any form: a warning only (provider rows and tables reach the catalog by text)."""
+    blob = ""
+    for pattern in ("src/*.sh", "src/*/*.sh", "lib/*.py", "component/*/src/**/*.rs", "bin/*"):
+        for path in glob.glob(os.path.join(REPO, pattern), recursive=True):
+            if os.path.isfile(path):
+                with open(path, encoding="utf-8", errors="replace") as handle:
+                    blob += handle.read()
+    blob = unrust(blob) + blob + blob.replace("'\\''", "'")
+    stale = []
+    for m in forms:
+        tail = m.split("|", 1)[-1] if "|" in m else m
+        if tail not in blob and m not in blob and tail.replace("\n", "\\n") not in blob:
+            stale.append(m)
+    return sorted(stale)
+
+
 def main():
     if "--missing" in sys.argv:   # the messages a catalog lacks, as .po entries to translate
         forms = spark_lang.parse(read("lang/es.po"))[0]
@@ -147,6 +164,11 @@ def main():
             fail("lang/%s.po lacks %r (%s)" % (code, m, seen[m][0]))
         if len(missing) > 40:
             fail("lang/%s.po lacks %d more" % (code, len(missing) - 40))
+        stale = unused(forms)
+        for m in stale[:40]:
+            print("warn  lang/%s.po: unused msgid %r" % (code, m))
+        if len(stale) > 40:
+            print("warn  lang/%s.po: %d more unused msgids" % (code, len(stale) - 40))
         # the generated shell catalog says what the Python reader says
         with tempfile.TemporaryDirectory() as scratch:
             out = os.path.join(scratch, code + ".sh")

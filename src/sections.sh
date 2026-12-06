@@ -341,7 +341,7 @@ panel_rows_display() {   # the idle and lock minutes (the other picks in a full 
     ! wm_session || touch_devices | while IFS="$TAB" read -r _ti _tn _; do printf -- '-\t%s\tshow\n' "$(tl 'touch %s %s %s' "$_tn" "$PANEL_SEP" "$(touch_words "$_ti")")"; done   # each touchscreen and pen, and its screen
 }
 panel_rows_keyboard() {   # the layouts, the one in use marked, a new one; then typing: each setting a row that changes in place (v0.169)
-    if [ -z "$KEYBOARD" ]; then printf -- '-\t%s (default)\tshow\tlayouts||||own-layout\n' "${XKB_DEFAULT_LAYOUT:-us}"
+    if [ -z "$KEYBOARD" ]; then printf -- '-\t%s\tshow\tlayouts||||own-layout\n' "$(tl '%s (default)' "${XKB_DEFAULT_LAYOUT:-us}")"
     else
         _a=$(kb_active)
         for _x in $KEYBOARD; do if [ "$_x" = "$_a" ] || [ -z "$_a" ]; then printf '%s\t%s\tshow\tlayouts\n' "$PANEL_TICK" "$_x"; else printf -- '-\t%s\tuse %s\tlayouts\n' "$_x" "$_x"; fi; done

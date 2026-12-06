@@ -322,8 +322,8 @@ msgstr "sin conexión: no hay señal en el cable"
 msgid "no wire"
 msgstr "sin cable"
 
-msgid "no service answers"
-msgstr "ningún servicio responde"
+msgid "not available"
+msgstr "no disponible"
 
 msgid "not connected"
 msgstr "sin conexión"
@@ -791,8 +791,8 @@ msgstr "mañana"
 
 
 # --- page details and rows (providers)
-msgid "no Wi-Fi service answers on this machine"
-msgstr "ningún servicio de wi-fi responde en este equipo"
+msgid "wi-fi is not available: no service is running"
+msgstr "el wi-fi no está disponible: ningún servicio en ejecución"
 
 msgid "NetworkManager, iwd or wpa_supplicant"
 msgstr "NetworkManager, iwd o wpa_supplicant"
@@ -818,8 +818,8 @@ msgstr "su estado necesita aquí una regla de polkit"
 msgid "spark-shell on desktop sets it up"
 msgstr "spark-shell on desktop lo configura"
 
-msgid "the native Bluetooth service was unavailable"
-msgstr "bluetooth no disponible"
+msgid "bluetooth is not available: no service is running"
+msgstr "bluetooth no está disponible: ningún servicio en ejecución"
 
 msgid "the native print service refused the request; check its service and permissions"
 msgstr "el servicio de impresión rechazó la solicitud; revisa servicio y permisos"
@@ -2247,8 +2247,8 @@ msgstr "no en macOS, que tiene sus propios ajustes de teclado"
 msgid "keyboard remove takes one layout"
 msgstr "keyboard remove admite una distribución"
 
-msgid "keyboard: sway's own layout (spark-shell desktop keyboard us br sets some)"
-msgstr "teclado: la distribución propia de sway (spark-shell desktop keyboard us br establece algunas)"
+msgid "keyboard: %s (default; spark-shell desktop keyboard us br sets some)"
+msgstr "teclado: %s (predeterminado; spark-shell desktop keyboard us br establece algunas)"
 
 msgid "not on macOS, which has its own display settings"
 msgstr "no en macOS, que tiene sus propios ajustes de pantalla"
@@ -2328,8 +2328,8 @@ msgstr "polkit no está instalado"
 msgid "its helper is missing or out of date"
 msgstr "falta su programa auxiliar o está desactualizado"
 
-msgid "this account may not manage Wi-Fi"
-msgstr "esta cuenta no puede administrar el Wi-Fi"
+msgid "this account may not manage wi-fi"
+msgstr "esta cuenta no puede administrar el wi-fi"
 
 msgid "it is for root alone"
 msgstr "es solo para root"
@@ -8396,8 +8396,8 @@ msgstr "%sbrillo al %s%%"
 msgid "The console fonts in %s, as spark-shell font takes them:"
 msgstr "las fuentes de consola en %s, tal como las toma spark-shell font:"
 
-msgid "a Wi-Fi network"
-msgstr "una red wifi"
+msgid "a wi-fi network"
+msgstr "una red wi-fi"
 
 msgid "a command on this computer"
 msgstr "un comando de este equipo"
@@ -9655,3 +9655,12 @@ msgstr "no hay una interfaz de red en esa dirección"
 
 msgid "a layout by its xkb name: br, de, us+intl"
 msgstr "nombre xkb: br, de, us+intl"
+
+msgid "set up"
+msgstr "configurado"
+
+msgid "%s (default)"
+msgstr "%s (predeterminado)"
+
+msgid "home folder"
+msgstr "carpeta personal"

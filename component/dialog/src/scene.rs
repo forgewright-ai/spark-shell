@@ -4040,17 +4040,18 @@ fn about_file(app: &App, pen: &Pen, a: &files::Actions, body: Vec<Row>, room: f6
 }
 
 /// A folder as a page names it: the home folder by that name, as GNOME Files and Windows name it, not "~" (v0.190).
-fn folder_name(title: &str) -> &str {
+fn folder_name(title: &str) -> String {
     if title == "~" {
-        "home folder"
+        spark_theme::lang::tr("home folder")
     } else {
-        title
+        title.to_string()
     }
 }
 
 /// A pane's folder over its rows, where two stand: bright over the pane that holds the keys, muted over the other.
 fn pane_head(pen: &mut Pen, a: Area, top: f64, title: &str, active: bool) {
     let title = folder_name(title);
+    let title = title.as_str();
     let m = *pen.m;
     let x = a.left + m.px(24.0);
     let n = ((a.right - x) / m.sw).floor().max(4.0) as usize;
@@ -4149,7 +4150,7 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
         193.0,
         K::Name {
             icon: None,
-            name: folder_name(&name).to_string(),
+            name: folder_name(&name),
             what: what.join(crate::ui::SEP),
         },
     )];
@@ -4172,11 +4173,7 @@ fn file_page(app: &App, pen: &mut Pen, g: &Geo, area: Area, items: &[Item], acts
             .filter(|_| about.checked.is_empty());
         if own.is_some() {
             if let Some(Row { k: K::Name { what, .. }, .. }) = rows.first_mut() {
-                *what = if about.title == "~" {
-                    spark_theme::lang::tr("your home folder")
-                } else {
-                    spark_theme::lang::tr("folder")
-                };
+                *what = spark_theme::lang::tr("folder");
             }
         }
         let over = Area {
