@@ -3118,8 +3118,8 @@ mod tests {
         assert_eq!(number(55, &pct), some(&["5", "5", "%"]));
         assert_eq!(number(100, &pct), some(&["1", "0", "0"]), "100 takes the unit's cell");
         assert_eq!(number(0, &pct), some(&["0", "%", ""]));
-        let degrees = vec!["°".to_string(), "C".to_string()];
-        assert_eq!(number(45, &degrees), some(&["4", "5", "°", "C"]));
+        let degrees = vec!["\u{b0}".to_string(), "C".to_string()];
+        assert_eq!(number(45, &degrees), some(&["4", "5", "\u{b0}", "C"]));
         assert_eq!(number(100, &degrees), some(&["1", "0", "0", ""]), "a unit gives way whole");
         let l = sheet(1200);
         let levels = levels_of(&mods(SHEET));
