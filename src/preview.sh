@@ -155,27 +155,51 @@ files_folder_page() {   # files_folder_page PATH -> a folder's page: what it hol
     # the files in it and a level down, as many as a moment finds: each one's kind, size, day and place
     rm -f "$TMP/walk.stopped"
     files_timed 2 find "$1" -mindepth 1 -maxdepth 2 ! -path '*/.*' -type f -print0 2>/dev/null | files_nul | tr '\000' '\n' | head -n 4000 | tr '\n' '\000' | files_stats \
-        | KINDS=$FILES_KINDS awk -F "$US" -v root="$1" -v us="$US" '
-            BEGIN { n = split(ENVIRON["KINDS"], l, "\n"); for (i = 1; i <= n; i++) { m = split(l[i], w, " "); for (k = 2; k <= m; k++) kind[w[k]] = w[1] } }
-            { p = substr($0, length($1 $2 $3 $4 $5) + 6); name = p; sub(/.*\//, "", name); e = tolower(name); if (e ~ /\./) sub(/.*\./, "", e); else e = ""
-              k = (e in kind) ? kind[e] : "other"
-              if (k == "markdown" || k == "text" || k == "pdf" || k == "office") k = "documents"; else if (k == "code" || k == "json") k = "code"
-              else if (k == "picture") k = "pictures"; else if (k == "sound") k = "sounds"; else if (k == "video") k = "videos"
+        | awk -F "$US" -v root="$1" -v us="$US" '
+            { p = substr($0, length($1 $2 $3 $4 $5) + 6); name = p; sub(/.*\//, "", name)
               d = p; sub(/\/[^\/]*$/, "", d); if (d == root) d = ""; else sub(/.*\//, "", d)
-              print k us $2 us $3 us name us d }' > "$TMP/fold.all"
-    awk -F "$US" -v us="$US" '{ n[$1]++; b[$1] += $2 } END { for (k in n) print n[k] us b[k] us k }' "$TMP/fold.all" | sort -t "$US" -k1,1nr > "$TMP/fold.kinds"
-    {   [ ! -s "$TMP/fold.kinds" ] || printf 'head\t%s\n' "$(tl 'by kind')"
-        while IFS="$US" read -r _n _b _k; do printf 'pair\t%s\t%s, %s\n' "$(tl "$_k")" "$(files_count "$_n" '1 file' '%s files')" "$(files_size "$_b")"; done < "$TMP/fold.kinds"
-        [ ! -s "$TMP/fold.all" ] || printf 'head\t%s\n' "$(tl 'newest')"
-        sort -t "$US" -k3,3nr "$TMP/fold.all" | head -n 6 | while IFS="$US" read -r _k _b _t _n _d; do printf 'pair\t%s\t%s%s\n' "$(files_when "${_t%.*}")" "$_n" "${_d:+ $(tl 'in %s' "$_d")}"; done
-        [ "$(grep -c . "$TMP/fold.all" || :)" -lt 4 ] || { printf 'head\t%s\n' "$(tl 'largest')"
-            sort -t "$US" -k2,2nr "$TMP/fold.all" | head -n 4 | while IFS="$US" read -r _k _b _t _n _d; do printf 'pair\t%s\t%s%s\n' "$(files_size "$_b")" "$_n" "${_d:+ $(tl 'in %s' "$_d")}"; done; }
+              print $2 us $3 us name us d }' | files_kinds_of > "$TMP/fold.all"
+    {   files_groups "$TMP/fold.all"
         [ ! -e "$TMP/walk.stopped" ] || printf 'gap\ntext\t%s\n' "$(tl 'a large folder: these are the files a moment found')"
     } | page_blocks "${1##*/}" "${_fph:-empty}" | jq -c --arg w "$(files_home "$1" | scrub_text)" '. + {facts: [$w]}'
+}
+files_kinds_of() {   # stdin "SIZE US TIME US NAME US FOLDER" a file -> the same, the group its kind is in first (documents, pictures, code, ...)
+    KINDS=$FILES_KINDS awk -F "$US" -v us="$US" '
+        BEGIN { n = split(ENVIRON["KINDS"], l, "\n"); for (i = 1; i <= n; i++) { m = split(l[i], w, " "); for (k = 2; k <= m; k++) kind[w[k]] = w[1] } }
+        { e = tolower($3); if (e ~ /\./) sub(/.*\./, "", e); else e = ""
+          k = (e in kind) ? kind[e] : "other"
+          if (k == "markdown" || k == "text" || k == "pdf" || k == "office") k = "documents"; else if (k == "code" || k == "json") k = "code"
+          else if (k == "picture") k = "pictures"; else if (k == "sound") k = "sounds"; else if (k == "video") k = "videos"
+          print k us $0 }'
+}
+files_groups() {   # files_groups FILE -- FILE's files ("KIND US SIZE US TIME US NAME US FOLDER" each) as a page's groups: by kind with their sizes, the newest, the largest (v0.174)
+    awk -F "$US" -v us="$US" '{ n[$1]++; b[$1] += $2 } END { for (k in n) print n[k] us b[k] us k }' "$1" | sort -t "$US" -k1,1nr > "$TMP/fold.kinds"
+    [ ! -s "$TMP/fold.kinds" ] || printf 'head\t%s\n' "$(tl 'by kind')"
+    while IFS="$US" read -r _n _b _k; do printf 'pair\t%s\t%s, %s\n' "$(tl "$_k")" "$(files_count "$_n" '1 file' '%s files')" "$(files_size "$_b")"; done < "$TMP/fold.kinds"
+    [ ! -s "$1" ] || printf 'head\t%s\n' "$(tl 'newest')"
+    sort -t "$US" -k3,3nr "$1" | head -n 6 | while IFS="$US" read -r _k _b _t _n _d; do printf 'pair\t%s\t%s%s\n' "$(files_when "${_t%.*}")" "$_n" "${_d:+ $(tl 'in %s' "$_d")}"; done
+    [ "$(grep -c . "$1" || :)" -lt 4 ] || { printf 'head\t%s\n' "$(tl 'largest')"
+        sort -t "$US" -k2,2nr "$1" | head -n 4 | while IFS="$US" read -r _k _b _t _n _d; do printf 'pair\t%s\t%s%s\n' "$(files_size "$_b")" "$_n" "${_d:+ $(tl 'in %s' "$_d")}"; done; }
+}
+files_archive_page() {   # files_archive_page PATH SIZE EPOCH -> an archive's page (v0.193), read only: what it holds on its kind line, its size and day, then its files as a folder's page groups them
+    _apl=$(date -d "@$3" +%H:%M 2>/dev/null || date -r "$3" +%H:%M 2>/dev/null)
+    {   printf 'fact\t%s\t%s\nfact\t%s\t%s\n' "$(tl 'size')" "$(files_size "$2")" "$(tl 'changed')" "$(files_when "$3")${_apl:+ $_apl}"
+        if files_tool python3 -I "$REPO/lib/archive.py" list "$1" > "$TMP/archive.json" 2> "$TMP/archive.err"; then
+            jq -r --arg us "$US" '.members[] | select(length == 4) | [(.[2] | tostring), (.[3] | tostring), .[0], .[1]] | join($us)' "$TMP/archive.json" | files_kinds_of > "$TMP/fold.all"
+            files_groups "$TMP/fold.all"
+            _apw="$(tl 'archive') $PANEL_SEP $(files_count "$(jq -r '.files' "$TMP/archive.json")" '1 file' '%s files') $PANEL_SEP $(tl '%s unpacked' "$(files_size "$(jq -r '.size' "$TMP/archive.json")")")"
+        else
+            printf 'gap\ntext\t%s\n' "$(tl 'this archive cannot be read: %s' "$(files_archive_why)")"; _apw=$(tl 'archive')
+        fi
+        printf '%s' "$_apw" > "$TMP/archive.what"
+    } > "$TMP/archive.blocks"
+    page_blocks "${1##*/}" "$(cat "$TMP/archive.what")" < "$TMP/archive.blocks"
 }
 files_page() {   # files_page PATH PAGE [full] -> its page
     if _fp=$(files_ok "$1" dir); then files_folder_page "$_fp"; return; fi
     _fp=$(files_ok "$1" file) || return 1
+    # shellcheck disable=SC2046   # two numbers, split on purpose
+    if files_is_archive "$_fp"; then files_archive_page "$_fp" $(files_stat "$_fp"); return; fi   # what an archive holds (v0.193)
     _fpg=${2:-1}; case $_fpg in ''|*[!0-9]*) _fpg=1 ;; esac; [ "$_fpg" -ge 1 ] || _fpg=1
     _fpx=$FILES_PAGE_PX; [ "${3:-}" != full ] || _fpx=$FILES_FULL_PX
     # shellcheck disable=SC2046   # two numbers, split on purpose
