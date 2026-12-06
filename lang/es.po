@@ -6497,3 +6497,88 @@ msgstr "buscar escáneres de nuevo"
 
 msgid "scanners take document, photo or find"
 msgstr "los escáneres admiten document, photo o find"
+
+# --- python messages built with values
+msgid "the Wi-Fi join was not confirmed; inspect recovery receipt %s before retrying"
+msgstr "no se confirmó la unión a la red Wi-Fi; revisa el recibo de recuperación %s antes de reintentar"
+
+msgid "the network did not accept the connection (check its password)"
+msgstr "la red no aceptó la conexión (revisa su contraseña)"
+
+msgid "the Wi-Fi join failed"
+msgstr "falló la unión a la red Wi-Fi"
+
+msgid "the network did not accept its saved key"
+msgstr "la red no aceptó su clave guardada"
+
+msgid "the selected network did not connect (out of reach?)"
+msgstr "la red elegida no se conectó (¿fuera de alcance?)"
+
+msgid "%s denied this account permission to join a network"
+msgstr "%s negó a esta cuenta el permiso para unirse a una red"
+
+msgid "the hidden network did not connect (check its name and password)"
+msgstr "la red oculta no se conectó (revisa su nombre y su contraseña)"
+
+msgid "the hidden network did not connect (check its name)"
+msgstr "la red oculta no se conectó (revisa su nombre)"
+
+msgid "; the previous connection was restored"
+msgstr "; se restauró la conexión anterior"
+
+msgid "%s did not answer"
+msgstr "%s no respondió"
+
+msgid "%s monitoring ended; refresh the networks"
+msgstr "la supervisión de %s terminó; actualiza las redes"
+
+msgid "a release binding with no binding before it: %s"
+msgstr "un atajo de soltar sin un atajo antes: %s"
+
+msgid "binding has no named action: %s"
+msgstr "el atajo no tiene una acción con nombre: %s"
+
+msgid "duplicate desktop action: %s"
+msgstr "acción de escritorio duplicada: %s"
+
+msgid "unknown desktop action: %s"
+msgstr "acción de escritorio desconocida: %s"
+
+msgid "desktop key conflict: %s and %s"
+msgstr "conflicto de teclas del escritorio: %s y %s"
+
+msgid "this screen cannot provide %s columns and %s rows (got %s)"
+msgstr "esta pantalla no puede dar %s columnas y %s filas (tiene %s)"
+
+msgid "Native command did not complete"
+msgstr "el comando nativo no terminó"
+
+msgid "a password never goes in the address"
+msgstr "una contraseña nunca va en la dirección"
+
+msgid "native firewall authentication was cancelled"
+msgstr "se canceló la autenticación del cortafuegos nativo"
+
+msgid "native firewall authentication was denied or no agent is available"
+msgstr "se denegó la autenticación del cortafuegos nativo o no hay un agente disponible"
+
+msgid "use an %s address with prefix and an on-link gateway, or none"
+msgstr "usa una dirección %s con prefijo y una puerta de enlace en el enlace, o none"
+
+msgid "DNS is auto or one to three %s addresses separated by commas"
+msgstr "DNS es auto, o de una a tres direcciones %s separadas por comas"
+
+msgid "a PNG with a %s chunk, which a still picture has not"
+msgstr "un PNG con un bloque %s, que una imagen fija no tiene"
+
+msgid "a JPEG with a %s marker, which a still picture has not"
+msgstr "un JPEG con un marcador %s, que una imagen fija no tiene"
+
+msgid "an MP4 with a %s box, which a loop has not"
+msgstr "un MP4 con una caja %s, que un bucle no tiene"
+
+msgid "a WebP with a %s chunk, which a reel has not"
+msgstr "un WebP con un bloque %s, que un carrete no tiene"
+
+msgid "an MP4 with a track beside its video"
+msgstr "un MP4 con una pista junto a su vídeo"

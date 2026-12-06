@@ -15,6 +15,9 @@ import uuid
 
 from network import save
 from wifi_profiles import NM, Denied, Refused, Rejected, ended, restored
+import sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # a loader that runs this file by path has no lib on its path
+from spark_lang import tr  # noqa: E402
 
 SETTINGS = NM + ".Settings.Connection"
 DEVICE = NM + ".Device"
@@ -452,7 +455,7 @@ def connect(native, folder, target, password, hidden=None):
             native.undoing(isinstance(exc, Refused))
             recover(native, folder, token, record)
         except Exception:
-            raise Refused("the Wi-Fi join was not confirmed; inspect recovery receipt wifi-join:" + token + " before retrying", "unconfirmed") from None
+            raise Refused(tr("the Wi-Fi join was not confirmed; inspect recovery receipt %s before retrying") % ("wifi-join:" + token), "unconfirmed") from None
         raise Refused(failed(exc, row["security"] != "open", "NetworkManager", hidden is not None,
                              record["previous"] is not None)) from None
 
@@ -461,11 +464,11 @@ def failed(exc, protected, service, unseen=False, back=True):
     """What a join that failed says once what it made is taken back. UNSEEN: a hidden network the service gave up.
     BACK: a connection was in use before the join."""
     if isinstance(exc, Denied):
-        return service + " denied this account permission to join a network"
-    told = "the Wi-Fi join failed"
+        return tr("%s denied this account permission to join a network") % service
+    told = tr("the Wi-Fi join failed")
     if isinstance(exc, Rejected) and unseen:
         # NetworkManager gives up a name no network answers to as it does a key the network turns down
-        told = "the hidden network did not connect (check its name" + (" and password)" if protected else ")")
+        told = tr("the hidden network did not connect (check its name and password)" if protected else "the hidden network did not connect (check its name)")
     elif isinstance(exc, Rejected) and protected:
-        told = "the network did not accept the connection (check its password)"
+        told = tr("the network did not accept the connection (check its password)")
     return told + restored(back)
