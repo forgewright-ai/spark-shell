@@ -89,7 +89,7 @@ cmd_semantic() {   # cmd_semantic start|stop|status -- the server of the dialog'
     case ${1:-} in
         start) semantic_start ;;
         stop) semantic_stop ;;
-        status) if semantic_up; then echo "semantic search: running at $SEMANTIC_SOCK"; else echo "semantic search: not running ($SEMANTIC_SOCK)"; fi ;;
+        status) if semantic_up; then echo "$(tl 'semantic search: running at %s' "$SEMANTIC_SOCK")"; else echo "$(tl 'semantic search: not running (%s)' "$SEMANTIC_SOCK")"; fi ;;
         *) refuse_in semantic "start, stop or status: spark-shell semantic status" ;;
     esac
 }

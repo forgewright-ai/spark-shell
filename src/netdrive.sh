@@ -16,7 +16,7 @@ netdrive_page() {   # netdrive_page ADDRESS -> a share's page
     printf '%s\n' "$_ngr" > "$TMP/netdrive.page"; IFS="$US" read -r _nga _ngn _ngp _ngu _ngl _ < "$TMP/netdrive.page" || :
     case $_ngp in '') _ngc=no ;; -) _ngc='yes, with no folder on this computer' ;; *) _ngc="yes, at $(files_home "$_ngp")" ;; esac
     case $_ngl in login) _ngs='yes, connects at login' ;; -) _ngs=yes ;; *) _ngs=no ;; esac
-    printf '%s\t%s\nuser\t%s\n%s\t%s\n%s\t%s\n' "$(tl 'address')" "$_nga" "${_ngu:-none}" "$(tl 'connected')" "$_ngc" "$(tl 'saved')" "$_ngs" | page_of "$_ngn" 'a network drive'
+    printf '%s\t%s\nuser\t%s\n%s\t%s\n%s\t%s\n' "$(tl 'address')" "$_nga" "${_ngu:-none}" "$(tl 'connected')" "$_ngc" "$(tl 'saved')" "$_ngs" | page_of "$_ngn" "$(tl 'a network drive')"
 }
 netdrive_find() { netdrive_rows | KEY=$1 awk -F '\037' '$6 == ENVIRON["KEY"] { print; exit }'; }   # netdrive_find KEY -> its row
 netdrive_parse() { printf '%s\n' "$1" | netdrive_py parse --user="${2:-}" 2>/dev/null; }   # netdrive_parse ADDRESS [USER] -> it as JSON (address, key, target, user, name), or the refusal and false; the address on stdin, never an argument

@@ -68,17 +68,17 @@ editor_exec() {   # editor_exec FILE -> the exec line sway runs to open FILE in 
 }
 note_slug() { printf '%s' "$1" | tr 'A-Z' 'a-z' | tr -cs 'a-z0-9' '-' | sed 's/^-*//; s/-*$//' | cut -c1-40; }   # note_slug WORDS -> a file name
 note_open_file() {   # note_open_file FILE NAME -> one line; the note opens in the editor
-    wm_up || { echo "a note opens in the desktop's terminal: ${1#"$HOME"/} is the file"; return 1; }
-    case $1 in *[,\;\'\"]*) echo "the file's name holds a comma, a quote or a semicolon, which sway would split: ${1##*/}"; return 1 ;; esac
+    wm_up || { echo "$(tl "a note opens in the desktop's terminal: %s is the file" "${1#"$HOME"/}")"; return 1; }
+    case $1 in *[,\;\'\"]*) echo "$(tl "the file's name holds a comma, a quote or a semicolon, which sway would split: %s" "${1##*/}")"; return 1 ;; esac
     _ed=$(editor_exec "$1") || { echo "no editor here: set EDITOR in ~/.config/spark-shell/rc"; return 1; }
-    wm_exec "$_ed" >/dev/null 2>&1 || { echo "could not open $2"; return 1; }
+    wm_exec "$_ed" >/dev/null 2>&1 || { echo "$(tl 'could not open %s' "$2")"; return 1; }
     : > "$TMP/opened"; echo "opened $2"
 }
 notes_act() {   # notes_act new|open|add|find [ARG]
     case $1 in
         new) _f=$(note_create '' "$(date +%Y-%m-%d-%H%M%S)") || return 1
             note_open_file "$_f" "a new note" ;;
-        open) _f=$(note_file "$2") || { echo "no unique note named $2; select its file in Notes"; return 1; }; note_open_file "$_f" "$(note_name "$_f")" ;;
+        open) _f=$(note_file "$2") || { echo "$(tl 'no unique note named %s; select its file in Notes' "$2")"; return 1; }; note_open_file "$_f" "$(note_name "$_f")" ;;
         add) [ -n "$2" ] || { echo "$(tl 'add takes the words of the note')"; return 1; }
             mkdir_private "$NOTES_DIR"
             case $2 in *": "*) _f=$(note_file "${2%%: *}") || {
@@ -88,21 +88,21 @@ notes_act() {   # notes_act new|open|add|find [ARG]
             if [ -n "$_f" ]; then
                 printf '%s' "${2#*: }" > "$TMP/note.add" || return 1
                 note_append "${_f##*/}" "$TMP/note.add" >/dev/null || { echo "$(tl 'could not write the note')"; return 1; }
-                echo "added to ${2%%: *}: ${2#*: }"; return 0
+                echo "$(tl 'added to %s: %s' "${2%%: *}" "${2#*: }")"; return 0
             fi
             _s=$(note_slug "$2"); [ -n "$_s" ] || _s=$(date +%Y-%m-%d-%H%M%S)
             _f=$(note_create "$2" "$_s") || { echo "$(tl 'could not write the note')"; return 1; }
             note_effect "$_f" created
-            echo "new note: $2" ;;
+            echo "$(tl 'new note: %s' "$2")" ;;
         find) [ -n "$2" ] || { echo "$(tl 'find takes the words to look for')"; return 1; }
             notes_list | while IFS="$TAB" read -r _e _n _f; do
                 _l=$({ tail -n +2 "$_f" | grep -i -m1 -F -- "$2" || head -1 "$_f" | grep -i -F -- "$2"; } 2>/dev/null | sed 's/^[#*-]*[[:space:]]*//' | scrub_text | cut_chars 120) || continue
                 [ -z "$_l" ] || printf '%s\t%s\n' "$_n" "$_l"   # not false at the end: a last note with no match is no failure
             done > "$TMP/notes.found"
             _c=$(grep -c . "$TMP/notes.found" || :)
-            if [ "${_c:-0}" -eq 0 ]; then echo "no note says $2"
+            if [ "${_c:-0}" -eq 0 ]; then echo "$(tl 'no note says %s' "$2")"
             else _w='notes say'; [ "$_c" != 1 ] || _w='note says'; IFS="$TAB" read -r _n _l < "$TMP/notes.found"; echo "$_c $_w $2 $PANEL_SEP $_n: $_l"; fi ;;
-        *) echo "$1 is not something notes does"; return 1 ;;
+        *) echo "$(tl '%s is not something notes does' "$1")"; return 1 ;;
     esac
 }
 note_create() (   # TITLE SLUG -- publish a complete new file without replacing any existing name
@@ -133,7 +133,7 @@ note_append() {   # FILENAME PAYLOAD -- preserve the exact payload, commit it wh
     [ "${_nap##*/}" = "$1" ] || return 1
     locked "$NOTES_DIR/.edit.lock" notes 5 note_edit "$_nap" note_append_lines "$2" || return 1
     note_effect "$_nap" appended
-    printf 'added to %s\n' "$1"
+    printf '%s\n' "$(tl 'added to %s' "$1")"
 }
 note_append_lines() { cat "$1" && printf '%s' '- ' && cat "$2" && printf '\n'; }
 note_edit() (   # FILE WRITER ARGS -- serialize our editors, detect external edits, and verify the atomic commit

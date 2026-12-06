@@ -152,7 +152,7 @@ notify_other() {   # -> the program that shows the notifications when it is not 
 notify_why() {   # -> why none shows, or who shows them when it is not spark-shell
     if ! notify_here; then echo "python3 or dbus-send is not installed (spark-shell on desktop)"
     elif ! notify_bus; then echo "no session bus yet: notifications start at your next login"
-    else echo "$(notify_other) shows the notifications here, not spark-shell"; fi
+    else echo "$(tl '%s shows the notifications here, not spark-shell' "$(notify_other)")"; fi
 }
 notify_act() {   # notify_act do-not-disturb on|off | dismiss | restore | open -> one line
     notify_up && [ -z "$(notify_other)" ] || { notify_why; return 1; }
@@ -176,6 +176,6 @@ notify_act() {   # notify_act do-not-disturb on|off | dismiss | restore | open -
             esac ;;
         open) [ -n "$(notify_list_now list)" ] && notify_call "$NOTIFY_OWN.Open" >/dev/null || { echo "$(tl 'nothing on the screen to open')"; return 1; }
             echo "$(tl 'the notifications have the keys')" ;;
-        *) echo "$1 is not something notifications does"; return 1 ;;
+        *) echo "$(tl '%s is not something notifications does' "$1")"; return 1 ;;
     esac
 }

@@ -76,13 +76,13 @@ cmd_update() {   # the clone moves forward to the newest signed tag that holds i
     command -v git >/dev/null 2>&1 || refuse "$(tl 'git is not installed')"
     command -v ssh-keygen >/dev/null 2>&1 || refuse "$(tl "ssh-keygen is not installed: a release tag's signature cannot be read (the openssh package)")"
     [ -f "$REPO/allowed-signers" ] || refuse "$(tl 'no allowed-signers beside spark-shell: not a clone of spark-shell')"
-    git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1 || refuse "$REPO is not a git clone"
+    git -C "$REPO" rev-parse --git-dir >/dev/null 2>&1 || refuse "$(tl '%s is not a git clone' "$REPO")"
     [ "$(git -C "$REPO" rev-parse --is-shallow-repository 2>/dev/null)" != true ] || refuse "the clone is shallow, and a release is checked against its history -- nothing moved; git -C $REPO fetch --unshallow gets it"
     # a tag moved on origin fails the whole fetch: it stays as first seen, and is said
     _fo=$(LC_ALL=C git -C "$REPO" fetch origin 'refs/tags/*:refs/tags/*' 2>&1) || {
         _moved=$(printf '%s\n' "$_fo" | sed -n 's/.*\[rejected\] *\([^ ]*\) .*would clobber existing tag.*/\1/p' | paste -sd' ' -)
         [ -n "$_moved" ] || refuse "$(tl 'could not fetch the tags from origin')"
-        echo "spark-shell update: $_moved moved on origin: the copy here stays"
+        echo "$(tl 'spark-shell update: %s moved on origin: the copy here stays' "$_moved")"
     }
     _here=$(tag_floor tag_trusted || echo none)
     _to=''; _skipped=''; _apart=''; _fenced=''
@@ -96,7 +96,7 @@ cmd_update() {   # the clone moves forward to the newest signed tag that holds i
     if [ -z "$_to" ]; then
         if [ -z "$_skipped$_apart$_fenced" ]; then
             _past=''; [ "$_here" = none ] || [ "$(git -C "$REPO" rev-parse HEAD)" = "$(git -C "$REPO" rev-parse "refs/tags/$_here^{commit}")" ] || _past=" (this clone is past it)"
-            echo "spark-shell update: at $_here, the newest release$_past"; return 0
+            echo "$(tl 'spark-shell update: at %s, the newest release%s' "$_here" "$_past")"; return 0
         fi
         [ -z "$_apart" ] || refuse "signed, but not ahead of the commit this clone is at:$_apart -- nothing moved (commits of your own? git -C $REPO log HEAD --not --tags)"
         [ -z "$_fenced" ] || refuse "a patch that changes what only a release may:$_fenced -- nothing moved"
@@ -114,8 +114,8 @@ cmd_update() {   # the clone moves forward to the newest signed tag that holds i
         return 0
     fi
     [ -z "$(git -C "$REPO" status --porcelain --untracked-files=no 2>/dev/null)" ] || refuse "the clone has changes of its own (git -C $REPO status) -- nothing moved"
-    git -C "$REPO" -c advice.detachedHead=false checkout -q --detach "refs/tags/$_to" 2>/dev/null || refuse "could not move the clone to $_to"
-    echo "spark-shell update: $_to, signed by ${_by:-a key in allowed-signers} (was $_here)$_note"
+    git -C "$REPO" -c advice.detachedHead=false checkout -q --detach "refs/tags/$_to" 2>/dev/null || refuse "$(tl 'could not move the clone to %s' "$_to")"
+    echo "$(tl 'spark-shell update: %s, signed by %s (was %s)%s' "$_to" "${_by:-a key in allowed-signers}" "$_here" "$_note")"
     seat_on || return 0
     rm -rf "$TMP"; trap - EXIT   # an exec runs no trap
     exec "$REPO/spark-shell" on --yes     # the new tree applies itself

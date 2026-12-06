@@ -63,10 +63,10 @@ accounts_root() {   # accounts_root PASSWORD VERB ARG... -- the helper as root; 
     return "$_ars"
 }
 accounts_ai() { _aa=${AI_ACCESS:-act}; case $_aa in off|read|act) printf '%s\n' "$_aa" ;; *) echo act ;; esac; }   # -> this account's AI setting: off, read or act
-accounts_ai_words() { case $1 in off) echo "off" ;; read) echo "read only" ;; *) echo "acts with your approval" ;; esac; }
+accounts_ai_words() { case $1 in off) echo "off" ;; read) echo "$(tl 'read only')" ;; *) echo "$(tl 'acts with your approval')" ;; esac; }
 accounts_ai_set() {   # accounts_ai_set off|read|act -- this account's own, in its config: a model never changes it
     case $1 in off|read|act) ;; *) echo "$(tl 'the AI setting is off, read or act')"; return 1 ;; esac
-    config_set AI_ACCESS "$1" >/dev/null && echo "the AI here: $(accounts_ai_words "$1")"
+    config_set AI_ACCESS "$1" >/dev/null && echo "$(tl 'the AI here: %s' "$(accounts_ai_words "$1")")"
 }
 panel_rows_accounts() {   # the terminal's panel: the people's accounts, each with its role
     accounts_people | cut -f1,3 | while IFS="$TAB" read -r _an _ar; do
@@ -127,12 +127,12 @@ accounts_page() {   # accounts_page NAME -> the account's page: its role, its st
     _ast=$(cut -f4 "$TMP/accounts.one"); _ai=$(cut -f5 "$TMP/accounts.one"); _ag=$(cut -f6 "$TMP/accounts.one")
     {
         printf 'fact\tname\t%s\n' "$_an"
-        [ -z "$_af" ] || printf 'fact\tfull name\t%s\n' "$_af"
-        printf 'fact\trole\t%s\n' "$(if [ "$_ar" = admin ]; then echo administrator; else echo standard; fi)"
-        printf 'fact\tstate\t%s\n' "$_ast$([ "$_ai" != yes ] || printf ', signed in now')"
-        printf 'head\twhat it may do\n'
+        [ -z "$_af" ] || printf 'fact\t%s\t%s\n' "$(tl 'full name')" "$_af"
+        printf 'fact\t%s\t%s\n' "$(tl 'role')" "$(if [ "$_ar" = admin ]; then echo administrator; else echo standard; fi)"
+        printf 'fact\t%s\t%s\n' "$(tl 'state')" "$_ast$([ "$_ai" != yes ] || printf ', signed in now')"
+        printf 'head\t%s\n' "$(tl 'what it may do')"
         printf 'text\t%s\n' "$(accounts_can "$_ag")"
-        printf 'head\tgroups\n'
+        printf 'head\t%s\n' "$(tl 'groups')"
         printf 'text\t%s\n' "$(printf '%s' "$_ag" | sed 's/,/, /g')"
     } | page_blocks "$_an" "$_ar"
 }

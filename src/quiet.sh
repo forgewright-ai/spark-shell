@@ -284,7 +284,7 @@ quiet_show() {   # quiet_show login|boot -- one row
         return 0
     fi
     why=$(boot_refusal "$(boot_shape)")
-    if [ -n "$why" ]; then echo "boot   na: $why"
+    if [ -n "$why" ]; then echo "$(tl 'boot   na: %s' "$why")"
     elif [ "$QUIET_BOOT" = yes ]; then echo "$(tl 'boot   on: no boot menu, no kernel messages')"
     else echo "$(tl "boot   off: the boot menu and the kernel's messages (spark-shell quiet boot on)")"; fi
 }

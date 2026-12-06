@@ -51,7 +51,7 @@ row() {
     [ "$1" != todo ] || todos=$((todos + 1))
 }
 write_failed() { row todo "$1" "$2"; [ "$failed" -gt 0 ] || failed_said=$2; failed=$((failed + 1)); }   # write_failed PART WORDS
-dry_close() { if [ "$would" -eq 0 ]; then echo "$(tl 'Nothing to do')"; else echo "$would to do"; fi; }
+dry_close() { if [ "$would" -eq 0 ]; then echo "$(tl 'Nothing to do')"; else echo "$(tl '%s to do' "$would")"; fi; }
 loud() { [ "$MODE" = dry ] || [ "$VERBOSE" = 1 ]; }
 ok() { if loud || [ "$acting" = 1 ]; then row ok "$1" "${2:-}"; fi; acting=0; }
 skip() { if loud; then row skip "$1" "${2:-}"; fi; acting=0; }
@@ -85,7 +85,7 @@ sudo_upfront() {
     if desktop_wanted; then pm_detect; seat_needed && what="the packages and seatd for the desktop"; fi
     if login_wanted; then what="$what and the login screen"; fi
     if [ -n "$THEME$CONSOLE_FONT" ] || [ "$QUIET_LOGIN$QUIET_BOOT" != nono ]; then what="$what and the console"; fi
-    printf 'spark-shell needs sudo once, now: %s.\n' "$what"
+    printf '%s\n' "$(tl 'spark-shell needs sudo once, now: %s.' "$what")"
     sudo -v || { echo "$(tl 'spark-shell: sudo refused. Nothing was changed.')" >&2; exit 1; }
 }
 # ROOT is empty on a machine; SPARK_SHELL_ROOT=DIR (tests) prefixes every
@@ -118,7 +118,7 @@ root_sudo_once() {   # root_sudo_once [WHAT] -- the password, once, said why (a 
     [ -z "$ROOT" ] || return 0
     [ "$(id -u)" -ne 0 ] || return 0
     sudo -n true 2>/dev/null && return 0
-    printf 'spark-shell needs sudo once, now: %s.\n' "${1:-the console}"
+    printf '%s\n' "$(tl 'spark-shell needs sudo once, now: %s.' "${1:-the console}")"
     sudo -v
 }
 spark_bin() {   # -> spark's path, or nothing: PATH, then ~/.local/bin (a non-login ssh shell lacks it)

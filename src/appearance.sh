@@ -22,10 +22,10 @@ appearance_gallery_entries() {   # the colors and the index go by file: a thousa
                 elif [ -f "$PALETTE_DIR/first-$label/palette.env" ] &&
                     grep -qxF "first-$label" "$CONFIG_DIR/galleries/first-gallery.list" 2>/dev/null; then id=first-$label; fi
             fi
-            printf 'core\tcore\t%s\t%s\n' "$id" "$label"
+            printf 'core\t%s\t%s\t%s\n' "$(tl 'core')" "$id" "$label"
         done < "$CORE_DIR/themes.tsv"
-        theme_saved_names | while IFS= read -r name; do printf 'saved\tsaved themes\t%s\t%s\n' "$name" "$name"; done
-        palette_names | while IFS= read -r name; do printf 'palette\tpalettes\t%s\t%s\n' "$name" "$name"; done
+        theme_saved_names | while IFS= read -r name; do printf 'saved\t%s\t%s\t%s\n' "$(tl 'saved themes')" "$name" "$name"; done
+        palette_names | while IFS= read -r name; do printf 'palette\t%s\t%s\t%s\n' "$(tl 'palettes')" "$name" "$name"; done
     } | jq -Rn --arg tw1 "$(tl '1 theme')" --arg twn "$(tl '%s themes')" --arg current "${THEME:-none}" --slurpfile c "$TMP/theme.chips" --rawfile t "$TMP/theme.titles" '
         $c[0] as $chips | [inputs | split("\t") | select(length == 4 and $chips[.[2]] != null)] as $entries
         | ($t | split("\n") | map(select(. != "") | split("\t") | {(.[0]): .[1]}) | add // {}) as $titles
@@ -164,7 +164,7 @@ appearance_screens() {   # -> the rows of the screens, the loops and the clock, 
             printf 'screen\t%s\t%s\t%s\t%s\t%s\t%s\t%s\n' "$_sn" "$_sa" "$_st" "$_sr" "${_sf:--}" "$_sm" "${_sl:--}"
         done
         art_stills | while IFS= read -r _f; do [ -f "${_f%.*}.mp4" ] && _m=loop || _m=still; printf 'loop\t%s\t%s\t%s\n' "$(art_role "$_f")" "$(art_label "$_f")" "$_m"; done
-        _p=$(printf '%s' "$_asa" | jq -r '.portrait_file // empty'); [ -z "$_p" ] || { [ -f "$_asd/${_p%.*}.mp4" ] && _m=loop || _m=still; printf 'loop\tportrait\tportrait\t%s\n' "$_m"; }
+        _p=$(printf '%s' "$_asa" | jq -r '.portrait_file // empty'); [ -z "$_p" ] || { [ -f "$_asd/${_p%.*}.mp4" ] && _m=loop || _m=still; printf 'loop\t%s\tportrait\t%s\n' "$(tl 'portrait')" "$_m"; }
     } | jq -Rnc --argjson art "$_asa" --slurpfile screens "$TMP/theme.outputs" --arg wall "$_asw" --arg kind "$_ask" --arg theirs "$_ast" --arg lead "$_asp" --arg chosen "$_asc" '
         def outs: ($screens[0] // []) | if type == "array" then . else [] end
             | map(select(type == "object" and (.name | type) == "string" and (.name | test("^[A-Za-z0-9_.:-]{1,80}$"))));
@@ -361,7 +361,7 @@ appearance_copy_color() (
     _color=$(palette_get "$_pal" "THEME_$2")
     hex_rgb "$_color" >/dev/null || return 1
     if [ "$OS" = Darwin ]; then printf '%s' "$_color" | pbcopy
-    else printf '%s' "$_color" | wm_copy; fi 2>/dev/null || { echo "clipboard unavailable: $_color"; return 1; }
+    else printf '%s' "$_color" | wm_copy; fi 2>/dev/null || { echo "$(tl 'clipboard unavailable: %s' "$_color")"; return 1; }
     printf 'copied %s\n' "$_color"
 )
 
@@ -382,7 +382,7 @@ downloads_keep() (   # downloads_keep FILE BASE EXT -- FILE as BASE.EXT in the d
     while :; do
         if [ ! -e "$_out" ] && [ ! -L "$_out" ]; then
             ln "$_file" "$_out" 2>/dev/null && break
-            { [ -e "$_out" ] || [ -L "$_out" ]; } || { echo "cannot save in $_dir"; return 1; }
+            { [ -e "$_out" ] || [ -L "$_out" ]; } || { echo "$(tl 'cannot save in %s' "$_dir")"; return 1; }
         fi
         if [ -f "$_out" ] && [ ! -L "$_out" ] && cmp -s "$_file" "$_out"; then break; fi
         _n=$((_n + 1)); _out=$_base-$_n.$3

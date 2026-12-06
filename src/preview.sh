@@ -81,13 +81,13 @@ app_page() {   # app_page NAME -> an app's page
     _apl=$(awk -F '\t' -v n="$1" '$1 == n { print; exit }' "$TMP/entries")
     if [ -z "$_apl" ]; then
         command -v "$1" >/dev/null 2>&1 || return 1
-        printf 'runs in\ta terminal\ncommand\t%s\n' "$1" | page_of "$1" "a command on this computer"; return
+        printf '%s\t%s\ncommand\t%s\n' "$(tl 'runs in')" "$(tl 'a terminal')" "$1" | page_of "$1" "$(tl 'a command on this computer')"; return
     fi
     _apf=$(printf '%s' "$_apl" | cut -f2); _apw=$(printf '%s' "$_apl" | cut -f3); _apx=$(printf '%s' "$_apl" | cut -f6 | sed 's/ *%[a-zA-Z]//g')   # field codes out
     _apn=$(sed -n 's/^Name=//p' "$_apf" | head -1); [ -n "$_apn" ] || _apn=$1
     case $_apf in */flatpak/*) _api='as a Flatpak' ;; */snapd/*) _api='as a Snap' ;; "${XDG_DATA_HOME:-$HOME/.local/share}"/*) _api='in your own apps folder' ;; /usr/local/*) _api='by hand, in /usr/local' ;; *) _api="with the system's packages" ;; esac
     _apr='its own window'; [ "$(printf '%s' "$_apl" | cut -f4)" != yes ] || _apr='a terminal'
-    printf 'group\t%s\nruns in\t%s\ncommand\t%s\ninstalled\t%s\n' "$(app_group "$(printf '%s' "$_apl" | cut -f5)")" "$_apr" "$_apx" "$_api" | page_of "$_apn" "$_apw"
+    printf '%s\t%s\n%s\t%s\ncommand\t%s\ninstalled\t%s\n' "$(tl 'group')" "$(app_group "$(printf '%s' "$_apl" | cut -f5)")" "$(tl 'runs in')" "$_apr" "$_apx" "$_api" | page_of "$_apn" "$_apw"
 }
 rem_page() {   # rem_page UID -> a reminder's page
     [ -n "$1" ] || return 1
@@ -95,7 +95,7 @@ rem_page() {   # rem_page UID -> a reminder's page
     _rps=$(printf '%s' "$_rpl" | cut -f1); _rpf=$(printf '%s' "$_rpl" | cut -f4)
     if rem_ours "$_rpl"; then _rpc='spark-shell'; else _rpc=${_rpf%/*}; _rpc=${_rpc##*/}; fi
     _rpw=$(rem_said "$_rps"); [ "$(rem_group "$_rps" "$(date +%Y%m%d%H%M)")" != due ] || _rpw="$_rpw, due now"
-    printf 'when\t%s\ncalendar\t%s\n' "$_rpw" "$_rpc" | page_of "$(printf '%s' "$_rpl" | cut -f3)" 'a reminder'
+    printf '%s\t%s\ncalendar\t%s\n' "$(tl 'when')" "$_rpw" "$_rpc" | page_of "$(printf '%s' "$_rpl" | cut -f3)" "$(tl 'a reminder')"
 }
 win_page() {   # win_page ID -> a window's page
     case $1 in ''|*[!0-9]*) return 1 ;; esac
@@ -123,7 +123,7 @@ wifi_page() {   # wifi_page ROW-ID -> a network's page
         "in use\t" + (if .connected then "yes" else "no" end),
         "native identity\t" + .native, "security\t" + .security,
         (if .kind == "access-point" then "signal\t" + (.strength | tostring) + "%", "saved\tno"
-         else "saved\tyes", "network\t" + .ssid end)' | scrub_text | page_of "$_wpt" 'a Wi-Fi network'
+         else "saved\tyes", "network\t" + .ssid end)' | scrub_text | page_of "$_wpt" "$(tl 'a Wi-Fi network')"
 
 }
 bt_page() {   # an exact native reference, including its adapter
@@ -140,7 +140,7 @@ storage_page() {   # storage_page ID -> a drive's page; a network drive's by its
     _spm=$(printf '%s' "$_spl" | cut -d "$US" -f5)
     _spf=''; [ -z "$_spm" ] || _spf=$(storage_kb "$(storage_free "$_spm")")
     _spo='not mounted'; [ -z "$_spm" ] || _spo=$(files_home "$_spm")
-    printf 'drive\t%s\nsize\t%s\nfree\t%s\nmounted at\t%s\nformat\t%s\n' "$(printf '%s' "$_spl" | cut -d "$US" -f6)" "$(files_size "$(printf '%s' "$_spl" | cut -d "$US" -f4)")" "$_spf" "$_spo" "$(printf '%s' "$_spl" | cut -d "$US" -f7)" | page_of "$(printf '%s' "$_spl" | cut -d "$US" -f2)" 'a drive'
+    printf '%s\t%s\n%s\t%s\nfree\t%s\n%s\t%s\n%s\t%s\n' "$(tl 'drive')" "$(printf '%s' "$_spl" | cut -d "$US" -f6)" "$(tl 'size')" "$(files_size "$(printf '%s' "$_spl" | cut -d "$US" -f4)")" "$_spf" "$(tl 'mounted at')" "$_spo" "$(tl 'format')" "$(printf '%s' "$_spl" | cut -d "$US" -f7)" | page_of "$(printf '%s' "$_spl" | cut -d "$US" -f2)" 'a drive'
 }
 files_folder_page() {   # files_folder_page PATH -> a folder's page: what it holds, then (v0.174) its files by kind with their sizes, the newest and the largest, from it and its folders a level down
     find "$1" -mindepth 1 -maxdepth 1 ! -name '.*' -type d 2>/dev/null | wc -l | tr -d ' ' > "$TMP/fold.d"
@@ -162,11 +162,11 @@ files_folder_page() {   # files_folder_page PATH -> a folder's page: what it hol
     awk -F "$US" -v us="$US" '{ n[$1]++; b[$1] += $2 } END { for (k in n) print n[k] us b[k] us k }' "$TMP/fold.all" | sort -t "$US" -k1,1nr > "$TMP/fold.kinds"
     {   [ ! -s "$TMP/fold.kinds" ] || printf 'head\tby kind\n'
         while IFS="$US" read -r _n _b _k; do _fpw=files; [ "$_n" != 1 ] || _fpw=file; printf 'pair\t%s\t%s %s, %s\n' "$_k" "$(files_num "$_n")" "$_fpw" "$(files_size "$_b")"; done < "$TMP/fold.kinds"
-        [ ! -s "$TMP/fold.all" ] || printf 'head\tnewest\n'
+        [ ! -s "$TMP/fold.all" ] || printf 'head\t%s\n' "$(tl 'newest')"
         sort -t "$US" -k3,3nr "$TMP/fold.all" | head -n 6 | while IFS="$US" read -r _k _b _t _n _d; do printf 'pair\t%s\t%s%s\n' "$(files_when "${_t%.*}")" "$_n" "${_d:+ in $_d}"; done
-        [ "$(grep -c . "$TMP/fold.all" || :)" -lt 4 ] || { printf 'head\tlargest\n'
+        [ "$(grep -c . "$TMP/fold.all" || :)" -lt 4 ] || { printf 'head\t%s\n' "$(tl 'largest')"
             sort -t "$US" -k2,2nr "$TMP/fold.all" | head -n 4 | while IFS="$US" read -r _k _b _t _n _d; do printf 'pair\t%s\t%s%s\n' "$(files_size "$_b")" "$_n" "${_d:+ in $_d}"; done; }
-        [ ! -e "$TMP/walk.stopped" ] || printf 'gap\ntext\ta large folder: these are the files a moment found\n'
+        [ ! -e "$TMP/walk.stopped" ] || printf 'gap\ntext\t%s\n' "$(tl 'a large folder: these are the files a moment found')"
     } | page_blocks "${1##*/}" "${_fph:-empty}" | jq -c --arg w "$(files_home "$1" | scrub_text)" '. + {facts: [$w]}'
 }
 files_page() {   # files_page PATH PAGE [full] -> its page
@@ -202,7 +202,7 @@ files_page_text() {   # files_page_text PATH KIND SIZE BASE -- page.json; BASE.t
     if [ "$2" = json ] && [ "$3" -le "$FILES_TEXT_MAX" ] && jq . "$1" > "$TMP/page.pretty" 2>/dev/null; then mv "$TMP/page.pretty" "$TMP/page.raw"; fi
     cp "$TMP/page.raw" "$4.txt"
     expand -t 4 < "$TMP/page.raw" > "$TMP/page.txt" 2>/dev/null || cp "$TMP/page.raw" "$TMP/page.txt"
-    [ "$3" -le "$FILES_TEXT_MAX" ] || printf '\n\nthe view ends here, at %s of %s: Enter opens the whole file\n' "$(files_size "$FILES_TEXT_MAX")" "$(files_size "$3")" >> "$TMP/page.txt"
+    [ "$3" -le "$FILES_TEXT_MAX" ] || printf '\n\n%s\n' "$(tl 'the view ends here, at %s of %s: Enter opens the whole file' "$(files_size "$FILES_TEXT_MAX")" "$(files_size "$3")")" >> "$TMP/page.txt"
     jq -Rn --arg k "$2" --arg a "$4.txt" '[inputs] as $l
         | (if $k == "markdown" then {lines: ($l | map(sub("^#{1,6}[ \t]+"; ""))), bold: [range(0; $l | length) as $i | select($l[$i] | test("^#{1,6}[ \t]")) | $i]}
            else {lines: $l, numbered: ($k == "code")} end) + {attach: $a}' < "$TMP/page.txt" > "$TMP/page.json"
@@ -358,7 +358,7 @@ files_play() {   # files_play PATH [AT] -- a sound from AT seconds
 }
 files_video_here() { wm_session && wm_here && wm_version >/dev/null; }   # files_video_here -- sway answers
 files_play_video() {   # files_play_video PATH AT X Y W H -- X Y W H in terminal pixels, or in sway's units
-    _fvt=$(wm_tree) || { echo "$WM_NAME does not answer"; return 1; }
+    _fvt=$(wm_tree) || { echo "$(tl '%s does not answer' "$WM_NAME")"; return 1; }
     _fvd=$(printf '%s' "$_fvt" | jq -r 'first(.. | objects | select(.app_id? == "spark-dialog" and .focused? == true) | "\(.rect.x + .window_rect.x) \(.rect.y + .window_rect.y) \(.fullscreen_mode // 0)") // empty')
     [ -n "$_fvd" ] || { echo "$(tl "the dialog's window is not found")"; return 1; }
     _fvo=$(printf '%s' "$_fvt" | jq -r 'first(.nodes[] | select(.type == "output") | select(any(.. | objects; .app_id? == "spark-dialog" and .focused? == true)) | .name) // empty')

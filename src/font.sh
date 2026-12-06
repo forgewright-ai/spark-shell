@@ -338,7 +338,7 @@ cmd_font() {   # font [FACE SIZE|list|none]
 }
 font_show() {
     if [ "$OS" = Darwin ]; then
-        echo "font  $(term_font): Terminal.app's profile$([ -n "$CONSOLE_FONT" ] || printf ' (the default)')"
+        echo "$(tl "font  %s: Terminal.app's profile%s" "$(term_font)" "$([ -n "$CONSOLE_FONT" ] || printf ' (the default)')")"
     elif is_wsl; then echo "$(tl "font  WSL has no console: the font is Windows Terminal's")"
     elif [ -z "$(console_shape)" ]; then echo "$(tl 'font  there is no console-setup, vconsole.conf or rc.conf here')"
     elif [ -z "$CONSOLE_FONT" ]; then echo "$(tl 'font  unset: the console keeps its font (spark-shell font list shows the faces)')"
@@ -356,9 +356,9 @@ font_list() {
     [ -n "$shape" ] || { echo "$(tl 'There is no console-setup, vconsole.conf or rc.conf here.')"; return 0; }
     console_fonts > "$TMP/fonts"
     if [ ! -s "$TMP/fonts" ]; then echo "$(tl 'No console fonts under /usr/share/kbd/consolefonts or /usr/share/consolefonts.')"; return 0; fi
-    echo "The console fonts in $(consolefonts_dir), as spark-shell font takes them:"
+    echo "$(tl 'The console fonts in %s, as spark-shell font takes them:' "$(consolefonts_dir)")"
     awk '{ s[$1] = s[$1] " " $2 } END { for (f in s) printf "  %-24s%s\n", f, s[f] }' "$TMP/fonts" | sort
-    echo "spark-shell font FACE SIZE puts one in $(font_file "$shape")."
+    echo "$(tl 'spark-shell font FACE SIZE puts one in %s.' "$(font_file "$shape")")"
 }
 check_font() {
     if [ -z "$CONSOLE_FONT" ]; then chk font ok "na (CONSOLE_FONT unset: the console keeps its font)"; return; fi

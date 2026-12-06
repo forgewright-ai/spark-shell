@@ -34,7 +34,7 @@ screen_action() (   # screen_action ACTION ARGS [check|try] -- check: the argume
     set -f; set -- $value; set +f   # its words, never the files of the folder
     [ "$#" -ge 1 ] || { echo "$(tl 'a screen is required')"; exit 1; }
     name=$1; shift
-    screen_port_ok "$name" && screen_is_port "$name" || { echo "no connected screen on port $name"; exit 1; }
+    screen_port_ok "$name" && screen_is_port "$name" || { echo "$(tl 'no connected screen on port %s' "$name")"; exit 1; }
     case $action in
         scale) [ "$#" = 1 ] && [ "${1%%=*}" = scale ] && screen_scale_valid "${1#*=}" || exit 1; set -- scale "${1#*=}" ;;
         mode) [ "$#" = 1 ] && printf '%s\n' "$1" | grep -qE '^mode=[0-9]{2,5}x[0-9]{2,5}(@[0-9]{1,4}([.][0-9]{1,3})?Hz)?$' || exit 1; set -- mode "${1#*=}" ;;
@@ -47,7 +47,7 @@ screen_action() (   # screen_action ACTION ARGS [check|try] -- check: the argume
         mirror) [ "$#" = 1 ] && printf '%s\n' "$1" | grep -qE '^source=[A-Za-z0-9_.:-]{1,80}$' || exit 1; set -- mirror "${1#*=}" ;;
         *) exit 1 ;;
     esac
-    case $action in place|mirror) [ "$action:$2" = mirror:none ] || screen_is_port "$2" || { echo "no connected screen on port $2"; exit 1; } ;; esac
+    case $action in place|mirror) [ "$action:$2" = mirror:none ] || screen_is_port "$2" || { echo "$(tl 'no connected screen on port %s' "$2")"; exit 1; } ;; esac
     case $check in check) exit 0 ;; try) trial_start "$name" "$@"; exit ;; esac
     layout_screen "$name" "$@"
 )
@@ -495,9 +495,9 @@ screen_operation() (   # the domain transaction surrounding direct CLI, MCP and 
 screen_restore() (   # TOKEN -- preserve every later display edit, including configuration edits
     if receipt_get "$1" display-light >/dev/null; then light_set "restore:$1"; exit $?; fi
     _drr=$(receipt_get "$1" display) || { echo "$(tl 'that display receipt is not available')"; exit 1; }
-    [ "$(printf '%s' "$_drr" | jq -r .after.guard)" = "$(screen_guard)" ] || { echo 'display settings changed since this receipt; those changes are preserved'; exit 1; }
+    [ "$(printf '%s' "$_drr" | jq -r .after.guard)" = "$(screen_guard)" ] || { echo "$(tl 'display settings changed since this receipt; those changes are preserved')"; exit 1; }
     _drp=$(printf '%s' "$_drr" | jq -r .target.port)
-    [ "$(screen_find "$_drp" | cut -f2)" = "$(printf '%s' "$_drr" | jq -r .target.identity)" ] || { echo 'the display target changed; recovery is unconfirmed'; exit 1; }
+    [ "$(screen_find "$_drp" | cut -f2)" = "$(printf '%s' "$_drr" | jq -r .target.identity)" ] || { echo "$(tl 'the display target changed; recovery is unconfirmed')"; exit 1; }
     _drc=$(printf '%s' "$_drr" | jq -r .before.command)
     set -f; set -- $_drc; set +f
     case ${1:-}:$# in
@@ -614,7 +614,7 @@ light_change() (
         *) _light_port=$(light_port "${2:-}")
             [ -z "${2:-}" ] || screen_port_ok "$2" || { echo "$(tl 'brightness takes a screen by its port')"; exit 1; } ;;
     esac
-    _light_target=$(light_target "$_light_port") || { echo "no brightness to set${_light_port:+ on $_light_port} (a laptop's backlight, or a screen that speaks DDC/CI)"; exit 1; }
+    _light_target=$(light_target "$_light_port") || { echo "$(tl "no brightness to set%s (a laptop's backlight, or a screen that speaks DDC/CI)" "${_light_port:+ on $_light_port}")"; exit 1; }
     _light_now=$(light_read "$_light_target")
     bar_whole "$_light_now" && [ "$_light_now" -le 100 ] || { echo "$(tl 'brightness could not be read; nothing changed')"; exit 1; }
     case ${1:-} in
@@ -648,5 +648,5 @@ light_change() (
     case $_light_target in ddc:*) write_whole "$STATE_DIR/light.ddc-$_light_bus" printf '%s\n' "$_light_after" || exit 1 ;; esac
     read_once_end
     bar_redraw
-    printf '%sbrightness at %s%%\n' "${_light_port:+$_light_port }" "$_light_after"
+    printf '%s\n' "$(tl '%sbrightness at %s%%' "${_light_port:+$_light_port }" "$_light_after")"
 )

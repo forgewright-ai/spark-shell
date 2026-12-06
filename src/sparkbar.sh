@@ -138,7 +138,7 @@ sparkbar_no_pins() {   # sparkbar_no_pins pin|unpin|hide|show|gauge|ungauge|move
     ! sparkbar_draws || return 0
     case $1 in hide|show) _snw='hide and show need' ;; move) _snw='a move needs' ;; gauge|ungauge) _snw='gauges need' ;; *) _snw='pins need' ;; esac
     if [ "$DESKTOP_BAR" != yes ]; then echo "$_snw the bar shown: it is hidden (spark-shell bar on --desktop shows it)"
-    else echo "$_snw spark-bar: sway's bar draws the bar here, and it shows every module (spark-shell on desktop)"; fi
+    else echo "$(tl "%s spark-bar: sway's bar draws the bar here, and it shows every module (spark-shell on desktop)" "$_snw")"; fi
 }
 sparkbar_keys() {   # Super+equal: the keyboard on the bar
     [ "$DESKTOP_BAR" = yes ] || refuse_in bar "the bar is hidden (spark-shell bar on --desktop shows it)"

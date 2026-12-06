@@ -127,8 +127,8 @@ cmd_sbom() {   # sbom [apps|tools|parts|NAME] [--json]
             echo "$a apps, $t tools, $p parts -- an app is a package with a desktop entry (spark-shell apps chooses the allowed apps)" ;;
         *)
             line=$(awk -F'\t' -v n="$pick" '$2 == n' "$TMP/sbom")
-            [ -n "$line" ] || { echo "spark-shell sbom: no package named $pick"; return 1; }
-            printf '%s\n' "$line" | awk -F'\t' '{printf "%s  %s %s\n  %s\n  licence   %s\n  reason    %s\n  commands  %s\n  entries   %s\n", $1, $2, $3, $6, $4, $5, ($7 == "" ? "-" : $7), ($8 == "" ? "-" : $8)}' ;;
+            [ -n "$line" ] || { echo "$(tl 'spark-shell sbom: no package named %s' "$pick")"; return 1; }
+            printf '%s\n' "$line" | awk -F'\t' -v lc="$(tl 'licence')" -v rs="$(tl 'reason')" -v cm="$(tl 'commands')" -v en="$(tl 'entries')" '{printf "%s  %s %s\n  %s\n  %-9s %s\n  %-9s %s\n  %-9s %s\n  %-9s %s\n", $1, $2, $3, $6, lc, $4, rs, $5, cm, ($7 == "" ? "-" : $7), en, ($8 == "" ? "-" : $8)}' ;;
     esac
 }
 

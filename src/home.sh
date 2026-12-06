@@ -199,8 +199,8 @@ panel_loop() {   # panel_loop SECTION -- the window: the glance, the receipt and
     done
 }
 panel_hint() {   # the one line under the list: the keys as keys
-    if [ "${view:-home}" = about ]; then printf 'say what you would like %s %s closes' "$PANEL_SEP" "$(panel_chip Esc)"
-    else printf '%s %s pick an option, or say what you would like %s %s closes' "$(panel_chip "$PANEL_UP")" "$(panel_chip "$PANEL_DOWN")" "$PANEL_SEP" "$(panel_chip Esc)"; fi
+    if [ "${view:-home}" = about ]; then tl 'say what you would like %s %s closes' "$PANEL_SEP" "$(panel_chip Esc)"
+    else tl '%s %s pick an option, or say what you would like %s %s closes' "$(panel_chip "$PANEL_UP")" "$(panel_chip "$PANEL_DOWN")" "$PANEL_SEP" "$(panel_chip Esc)"; fi
 }
 panel_version() { [ -z "${PANEL_VERSION_READ:-}" ] || { printf '%s\n' "$PANEL_VERSION_NOW"; return 0; }; clone_tag | sed 's/^v//'; }   # the release this copy is at, or nothing; a provider asks once
 panel_about() {   # panel_about WIDTH -> the splash: the logo, the version, the keys, the licence and the address
@@ -258,7 +258,7 @@ cmd_panel() {   # cmd_panel [SECTION] [--list | ACTION [ARG...]] | chat | "WORDS
     case ${1:-} in
         --list) panel_list "$what"; return 0 ;;
         '') ;;
-        *) a=$1; shift; arg=$(panel_gate "$what" "$a" "$*") || { echo "spark-shell panel: $arg"; exit 1; }
+        *) a=$1; shift; arg=$(panel_gate "$what" "$a" "$*") || { echo "$(tl 'spark-shell panel: %s' "$arg")"; exit 1; }
            panel_group_begin
            panel_step "$what" "$a" "$arg"; st=$?   # the row's own ARG, one word: never re-split, never a glob
            panel_group_end; return "$st" ;;

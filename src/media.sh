@@ -79,7 +79,7 @@ media_off() {   # off, off desktop: the link on desktop made goes, by its record
     [ ! -L "$_mol" ] || rm -f "$_mol"
     rm -f "$MEDIA_MPV_RECORD"; row ok media "$_mol removed"
 }
-media_why() { if media_here; then echo "nothing is playing"; else echo "playerctl is not installed (spark-shell on desktop)"; fi; }
+media_why() { if media_here; then echo "nothing is playing"; else echo "$(tl 'playerctl is not installed (spark-shell on desktop)')"; fi; }
 # media_act ACTION -> one line, what the player was asked and its name; 1 when not done: no playerctl, no player, or a
 # player that did not take it. The player is the one media_now names, else the first there is: a stopped one still plays.
 # media_act player "NAME to=play|pause" asks one player by its name, as home's row of it does (v0.176); the bar and the
@@ -90,21 +90,21 @@ media_act() {
         case $_mat in play|pause) ;; *) echo "$(tl 'a player is asked to play or pause')"; return 1 ;; esac
         media_here || { media_why; return 1; }
         _mal=$(media_list | awk -F '\t' -v n="$_man" '$1 == n { print; exit }')
-        [ -n "$_mal" ] || { echo "no player named $(printf '%s' "$_man" | tr -cd 'A-Za-z0-9_.-' | cut_chars 40) is running"; return 1; }
+        [ -n "$_mal" ] || { echo "$(tl 'no player named %s is running' "$(printf '%s' "$_man" | tr -cd 'A-Za-z0-9_.-' | cut_chars 40)")"; return 1; }
         _map=$_man; set -- "$_mat"
     else
-        case " $MEDIA_ACTIONS " in *" $1 "*) ;; *) echo "media takes $(printf '%s' "$MEDIA_ACTIONS" | sed 's/ /, /g')"; return 1 ;; esac
+        case " $MEDIA_ACTIONS " in *" $1 "*) ;; *) echo "$(tl 'media takes %s' "$(printf '%s' "$MEDIA_ACTIONS" | sed 's/ /, /g')")"; return 1 ;; esac
         media_here || { media_why; return 1; }
         _mal=$(media_now); _map=${_mal%%"$TAB"*}
     fi
     [ -n "$_map" ] || _map=$(bar_timeout playerctl --no-messages --list-all 2>/dev/null | sed -n '1p' | tr -cd 'A-Za-z0-9_.-')
-    [ -n "$_map" ] || { echo "nothing to $1: no player is running"; return 1; }
+    [ -n "$_map" ] || { echo "$(tl 'nothing to %s: no player is running' "$1")"; return 1; }
     _mac=$1
     case $1 in
         play) _maw=playing ;; pause) _maw=paused ;; stop) _maw=stopped ;; next) _maw='next track' ;; previous) _maw='previous track' ;;
         toggle) _mac=play-pause; _maw=playing; case $_mal in *"${TAB}Playing${TAB}"*) _maw=paused ;; esac ;;
     esac
-    bar_timeout playerctl --no-messages --player "$_map" "$_mac" >/dev/null 2>&1 || { echo "${_map%%.*} did not take $1"; return 1; }
+    bar_timeout playerctl --no-messages --player "$_map" "$_mac" >/dev/null 2>&1 || { echo "$(tl '%s did not take %s' "${_map%%.*}" "$1")"; return 1; }
     bar_redraw   # the player's own change follows: the bar's watcher draws it when it comes
     echo "$_maw $PANEL_SEP ${_map%%.*}"
 }
@@ -123,7 +123,7 @@ panel_rows_media() {
     _mra=$(media_list | media_order); _mrl=$(printf '%s\n' "$_mra" | media_pick)
     [ -n "$_mrl" ] || { printf -- '-\t%s\tshow\n' "$(media_why)"; return 0; }
     printf '%s\n' "$_mrl" | media_rows_of bar
-    printf -- '-\tnext\tnext\n-\tprevious\tprevious\n-\tstop\tstop\n'
+    printf -- '-\tnext\tnext\n-\t%s\tprevious\n-\t%s\tstop\n' "$(tl 'previous')" "$(tl 'stop')"
     printf '%s\n' "$_mra" | while IFS= read -r _mro; do [ "$_mro" = "$_mrl" ] || [ -z "$_mro" ] || printf '%s\n' "$_mro" | media_rows_of player; done
 }
 media_rows_of() {   # media_rows_of bar|player; stdin: one player's line -> its two rows: a look-only one, then its play or pause; the bar's acts on the player in use, another's by its name
@@ -140,6 +140,6 @@ layout_media() {   # layout_media [ACTION] -- spark-shell desktop media: what pl
         printf '%s\n' "$_lml" | awk -F '\t' '{ n = $1; sub(/[.].*/, "", n); printf "%s: %s (%s)\n", n, $3, tolower($2) }'
         return 0
     fi
-    [ "$#" = 1 ] || refuse "media takes one of $(printf '%s' "$MEDIA_ACTIONS" | sed 's/ /, /g')"
+    [ "$#" = 1 ] || refuse "$(tl 'media takes one of %s' "$(printf '%s' "$MEDIA_ACTIONS" | sed 's/ /, /g')")"
     media_act "$1" || exit 1
 }

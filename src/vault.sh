@@ -20,7 +20,7 @@ vault_close() {   # the desktop locked: the keyring with it, its PAM opens it ag
 panel_rows_passwords() {   # the terminal's panel: the keyring's state alone; the entries are the dialog's
     case $(vault_state) in
         none) printf -- '-\tno keyring here: spark-shell on desktop installs gnome-keyring\tshow\t||||none\n' ;;
-        *) printf -- '-\tthe keyring is %s\tshow\n' "$(vault_state)" ;;
+        *) printf -- '-\t%s\tshow\n' "$(tl 'the keyring is %s' "$(vault_state)")" ;;
     esac
 }
 vault_words() { case $1 in locked) echo "locked" ;; unlocked) echo "open" ;; *) echo "no keyring" ;; esac; }   # vault_words STATE -> the state as the row says it
@@ -59,8 +59,8 @@ vault_copy() {   # vault_copy ID -- the password on the clipboard for VAULT_COPY
     # the holder says held once the clipboard holds it, and lets the pipe go: copied is said only then
     _vcs=$(vault_py secret "$1" 2>/dev/null | setsid "$DIALOG_BIN" clip --for "$VAULT_COPY_SECONDS" 2>/dev/null) || :
     case $_vcs in
-        held) echo "copied: the clipboard clears in $VAULT_COPY_SECONDS seconds" ;;
-        'no: '*) printf 'not copied: %s\n' "${_vcs#no: }"; return 1 ;;
+        held) echo "$(tl 'copied: the clipboard clears in %s seconds' "$VAULT_COPY_SECONDS")" ;;
+        'no: '*) printf '%s\n' "$(tl 'not copied: %s' "${_vcs#no: }")"; return 1 ;;
         *) echo "$(tl "not copied: the clipboard's holder did not start")"; return 1 ;;
     esac
 }

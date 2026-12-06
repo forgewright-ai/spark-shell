@@ -8347,3 +8347,366 @@ msgstr "la barra muestra un medidor y un número para %s, y un número para %s"
 
 msgid "the bar shows a number for %s"
 msgstr "la barra muestra un número para %s"
+
+msgid "%s %s pick an option, or say what you would like %s %s closes"
+msgstr "%s %s elige una opción, o di lo que quieres %s %s cierra"
+
+msgid "%s cannot be read"
+msgstr "no se puede leer %s"
+
+msgid "%s could not be installed"
+msgstr "no se pudo instalar %s"
+
+msgid "%s did not take %s"
+msgstr "%s no tomó %s"
+
+msgid "%s does not answer"
+msgstr "%s no responde"
+
+msgid "%s is a word of spark-shell theme, so no theme can go by it"
+msgstr "%s es una palabra de spark-shell theme, así que ningún tema puede llevarla"
+
+msgid "%s is at %s"
+msgstr "%s está en %s"
+
+msgid "%s is not a git clone"
+msgstr "%s no es un clon de git"
+
+msgid "%s is not something bt does"
+msgstr "%s no es algo que haga bt"
+
+msgid "%s is not something notes does"
+msgstr "%s no es algo que haga notes"
+
+msgid "%s is not something notifications does"
+msgstr "%s no es algo que haga notifications"
+
+msgid "%s shows the notifications here, not spark-shell"
+msgstr "%s muestra las notificaciones aquí, no spark-shell"
+
+msgid "%s spark-bar: sway's bar draws the bar here, and it shows every module (spark-shell on desktop)"
+msgstr "%s spark-bar: la barra de sway dibuja la barra aquí y muestra todos los módulos (spark-shell on desktop)"
+
+msgid "%s to do"
+msgstr "%s por hacer"
+
+msgid "%sbrightness at %s%%"
+msgstr "%sbrillo al %s%%"
+
+msgid "The console fonts in %s, as spark-shell font takes them:"
+msgstr "las fuentes de consola en %s, tal como las toma spark-shell font:"
+
+msgid "a Wi-Fi network"
+msgstr "una red wifi"
+
+msgid "a command on this computer"
+msgstr "un comando de este equipo"
+
+msgid "a large folder: these are the files a moment found"
+msgstr "una carpeta grande: estos son los archivos que se encontraron en un momento"
+
+msgid "a network drive"
+msgstr "una unidad de red"
+
+msgid "a note opens in the desktop's terminal: %s is the file"
+msgstr "una nota se abre en la terminal del escritorio: %s es el archivo"
+
+msgid "a reminder"
+msgstr "un recordatorio"
+
+msgid "a terminal"
+msgstr "una terminal"
+
+msgid "acts with your approval"
+msgstr "actúa con tu aprobación"
+
+msgid "added to %s"
+msgstr "agregado a %s"
+
+msgid "added to %s: %s"
+msgstr "agregado a %s: %s"
+
+msgid "at the bottom of the screen"
+msgstr "en la parte inferior de la pantalla"
+
+msgid "boot   na: %s"
+msgstr "boot   na: %s"
+
+msgid "by kind, z to a"
+msgstr "por tipo, de z a a"
+
+msgid "by name, z to a"
+msgstr "por nombre, de z a a"
+
+msgid "cannot save in %s"
+msgstr "no se puede guardar en %s"
+
+msgid "choose a palette format: %s"
+msgstr "elige un formato de paleta: %s"
+
+msgid "clipboard unavailable: %s"
+msgstr "portapapeles no disponible: %s"
+
+msgid "copied: the clipboard clears in %s seconds"
+msgstr "copiado: el portapapeles se borra en %s segundos"
+
+msgid "core"
+msgstr "base"
+
+msgid "could not move the clone to %s"
+msgstr "no se pudo mover el clon a %s"
+
+msgid "display settings changed since this receipt; those changes are preserved"
+msgstr "los ajustes de pantalla cambiaron desde este recibo; esos cambios se conservan"
+
+msgid "drive"
+msgstr "unidad"
+
+msgid "entries"
+msgstr "entradas"
+
+msgid "font  %s: Terminal.app's profile%s"
+msgstr "font  %s: perfil de Terminal.app%s"
+
+msgid "format"
+msgstr "formato"
+
+msgid "full name"
+msgstr "nombre completo"
+
+msgid "group"
+msgstr "grupo"
+
+msgid "groups"
+msgstr "grupos"
+
+msgid "it is for members of the group %s"
+msgstr "es para miembros del grupo %s"
+
+msgid "its %s cannot be read"
+msgstr "no se puede leer su %s"
+
+msgid "its %s is not a PNG, a JPEG, a WebP or a GIF"
+msgstr "su %s no es un PNG, un JPEG, un WebP ni un GIF"
+
+msgid "its ANIMATION is not none, own or one of %s"
+msgstr "su ANIMATION no es none, own ni uno de %s"
+
+msgid "its FORMAT is not a number"
+msgstr "su FORMAT no es un número"
+
+msgid "its PICTURE is not a picture (%s)"
+msgstr "su PICTURE no es una imagen (%s)"
+
+msgid "largest"
+msgstr "más grande"
+
+msgid "largest first"
+msgstr "el más grande primero"
+
+msgid "licence"
+msgstr "licencia"
+
+msgid "media takes %s"
+msgstr "media toma %s"
+
+msgid "media takes one of %s"
+msgstr "media toma uno de %s"
+
+msgid "mounted at"
+msgstr "montado en"
+
+msgid "network %s takes one value"
+msgstr "network %s toma un valor"
+
+msgid "new note: %s"
+msgstr "nota nueva: %s"
+
+msgid "newest"
+msgstr "más reciente"
+
+msgid "no brightness to set%s (a laptop's backlight, or a screen that speaks DDC/CI)"
+msgstr "no hay brillo que ajustar%s (la luz de fondo de un portátil, o una pantalla que habla DDC/CI)"
+
+msgid "no language %s: auto, en or %s"
+msgstr "no hay idioma %s: auto, en o %s"
+
+msgid "no note says %s"
+msgstr "ninguna nota dice %s"
+
+msgid "no palette named %s (spark-shell theme list)"
+msgstr "no hay ninguna paleta llamada %s (spark-shell theme list)"
+
+msgid "no player named %s is running"
+msgstr "no hay ningún reproductor llamado %s en ejecución"
+
+msgid "no unique note named %s; select its file in Notes"
+msgstr "no hay una nota única llamada %s; elige su archivo en notas"
+
+msgid "not copied: %s"
+msgstr "no se copió: %s"
+
+msgid "not on WSL, where Windows draws the desktop"
+msgstr "no en WSL, donde Windows dibuja el escritorio"
+
+msgid "not on WSL, which has no tty1 for a login screen"
+msgstr "no en WSL, que no tiene tty1 para una pantalla de inicio de sesión"
+
+msgid "nothing to %s: no player is running"
+msgstr "nada que %s: no hay ningún reproductor en ejecución"
+
+msgid "oldest first"
+msgstr "el más antiguo primero"
+
+msgid "open a new shell (exec $SHELL)"
+msgstr "abre una shell nueva (exec $SHELL)"
+
+msgid "palettes"
+msgstr "paletas"
+
+msgid "playerctl is not installed (spark-shell on desktop)"
+msgstr "playerctl no está instalado (spark-shell on desktop)"
+
+msgid "portrait"
+msgstr "retrato"
+
+msgid "previous"
+msgstr "anterior"
+
+msgid "read only"
+msgstr "solo lectura"
+
+msgid "reason"
+msgstr "motivo"
+
+msgid "role"
+msgstr "rol"
+
+msgid "runs in"
+msgstr "se ejecuta en"
+
+msgid "saved themes"
+msgstr "temas guardados"
+
+msgid "say what you would like %s %s closes"
+msgstr "di lo que quieres %s %s cierra"
+
+msgid "semantic search: not running (%s)"
+msgstr "búsqueda semántica: no se está ejecutando (%s)"
+
+msgid "semantic search: running at %s"
+msgstr "búsqueda semántica: en ejecución en %s"
+
+msgid "size"
+msgstr "tamaño"
+
+msgid "smallest first"
+msgstr "el más pequeño primero"
+
+msgid "spark-shell %s: %s is not known here (only desktop and login are)"
+msgstr "spark-shell %s: %s no se conoce aquí (solo desktop y login)"
+
+msgid "spark-shell changes how this machine works:"
+msgstr "spark-shell cambia el funcionamiento de este equipo:"
+
+msgid "spark-shell font FACE SIZE puts one in %s."
+msgstr "spark-shell font FACE SIZE pone una en %s."
+
+msgid "spark-shell needs sudo once, now: %s."
+msgstr "spark-shell necesita sudo una vez, ahora: %s."
+
+msgid "spark-shell panel: %s"
+msgstr "spark-shell panel: %s"
+
+msgid "spark-shell sbom: no package named %s"
+msgstr "spark-shell sbom: no hay ningún paquete llamado %s"
+
+msgid "spark-shell status"
+msgstr "estado de spark-shell"
+
+msgid "spark-shell update: %s moved on origin: the copy here stays"
+msgstr "spark-shell update: %s cambió en origin: la copia de aquí se queda"
+
+msgid "spark-shell update: %s, signed by %s (was %s)%s"
+msgstr "spark-shell update: %s, firmado por %s (era %s)%s"
+
+msgid "spark-shell update: at %s, the newest release%s"
+msgstr "spark-shell update: en %s, la versión más reciente%s"
+
+msgid "spark-shell: %s cannot be kept: a value holds no control character, a new line included"
+msgstr "spark-shell: no se puede conservar %s: un valor no lleva caracteres de control, ni un salto de línea"
+
+msgid "spark-shell: %s cannot be read"
+msgstr "spark-shell: no se puede leer %s"
+
+msgid "spark-shell: %s files updated for the new palette."
+msgstr "spark-shell: %s archivos actualizados para la paleta nueva."
+
+msgid "spark-shell: another change holds the %s, so nothing was written. Try again (%s)"
+msgstr "spark-shell: otro cambio tiene el %s, así que no se escribió nada. Inténtalo de nuevo (%s)"
+
+msgid "spark-shell: invalid %s in %s"
+msgstr "spark-shell: %s no válido en %s"
+
+msgid "spark-shell: the %s's lock could not be made, so nothing was written (%s)"
+msgstr "spark-shell: no se pudo crear el bloqueo de %s, así que no se escribió nada (%s)"
+
+msgid "spark-shell: the %s's lock could not be written, so nothing was (%s)"
+msgstr "spark-shell: no se pudo escribir el bloqueo de %s, así que no se escribió nada (%s)"
+
+msgid "spark-shell: the config could not be written, so nothing was%s (%s)"
+msgstr "spark-shell: no se pudo escribir la configuración, así que no se escribió nada%s (%s)"
+
+msgid "state"
+msgstr "estado"
+
+msgid "stop"
+msgstr "detener"
+
+msgid "the %s service is missing"
+msgstr "falta el servicio %s"
+
+msgid "the AI here: %s"
+msgstr "la IA de aquí: %s"
+
+msgid "the display target changed; recovery is unconfirmed"
+msgstr "el destino de pantalla cambió; la recuperación no está confirmada"
+
+msgid "the file's name holds a comma, a quote or a semicolon, which sway would split: %s"
+msgstr "el nombre del archivo tiene una coma, una comilla o un punto y coma, que sway dividiría: %s"
+
+msgid "the keyring is %s"
+msgstr "el llavero está %s"
+
+msgid "the view ends here, at %s of %s: Enter opens the whole file"
+msgstr "la vista termina aquí, en %s de %s: Intro abre el archivo completo"
+
+msgid "wallpaper: %s comes from under your home"
+msgstr "wallpaper: %s viene de debajo de tu carpeta personal"
+
+msgid "wallpaper: %s is %s"
+msgstr "wallpaper: %s es %s"
+
+msgid "wallpaper: %s is not a file of yours"
+msgstr "wallpaper: %s no es un archivo tuyo"
+
+msgid "wallpaper: %s is not a file that can be read"
+msgstr "wallpaper: %s no es un archivo que se pueda leer"
+
+msgid "what it may do"
+msgstr "lo que puede hacer"
+
+msgid "when"
+msgstr "cuándo"
+
+msgid "would %s the selected native Wi-Fi target"
+msgstr "haría %s en el destino Wi-Fi nativo elegido"
+
+msgid "would change native network settings for %s"
+msgstr "cambiaría los ajustes de red nativos de %s"
+
+msgid "would install %s and start its service"
+msgstr "instalaría %s e iniciaría su servicio"
+
+msgid "would set language %s"
+msgstr "se pondría el idioma %s"

@@ -287,7 +287,7 @@ wifi_why() {   # -> two lines: why no Wi-Fi service answers this account, and wh
         if [ ! -x "$_wyd" ] || { [ -S "$_wyd/$_wy" ] && [ ! -w "$_wyd/$_wy" ]; }; then   # wpa_supplicant runs it, for its group alone
             _wyg=$(ls -ld "$_wyd" 2>/dev/null | awk '{ print $4 }')
             echo "$(tl 'this account may not manage Wi-Fi')"
-            case $_wyg in root|'') echo "$(tl 'it is for root alone')" ;; *) echo "it is for members of the group $_wyg" ;; esac
+            case $_wyg in root|'') echo "$(tl 'it is for root alone')" ;; *) echo "$(tl 'it is for members of the group %s' "$_wyg")" ;; esac
             return 0
         fi
     done
@@ -312,14 +312,14 @@ wifi_offer() {
 }
 wifi_setup() {
     _package=$(wifi_offer) || { echo "$(tl 'a network manager already runs this machine; another is not installed over it')"; return 1; }
-    if [ "$MODE" = dry ]; then echo "would install $_package and start its service"; return; fi
+    if [ "$MODE" = dry ]; then echo "$(tl 'would install %s and start its service' "$_package")"; return; fi
     root_can || { echo "$(tl 'network setup needs system permission: run spark-shell desktop network setup at a terminal')"; return 1; }
-    pkg_install "$_package" || { echo "$_package could not be installed"; return 1; }
+    pkg_install "$_package" || { echo "$(tl '%s could not be installed' "$_package")"; return 1; }
     case $(init_shape) in
         systemd) root_do systemctl enable --now NetworkManager || return 1 ;;
         runit)
             for _service in dbus NetworkManager; do
-                [ -d "$ROOT/etc/sv/$_service" ] || { echo "the $_service service is missing"; return 1; }
+                [ -d "$ROOT/etc/sv/$_service" ] || { echo "$(tl 'the %s service is missing' "$_service")"; return 1; }
                 root_do mkdir -p "$ROOT/var/service" || return 1
                 [ -e "$ROOT/var/service/$_service" ] || root_do ln -s "$ROOT/etc/sv/$_service" "$ROOT/var/service/$_service" || return 1
                 root_do sv up "$ROOT/var/service/$_service" || return 1
@@ -399,7 +399,7 @@ wifi_is_ref() {   # profile references cannot be confused with a valid 32-byte S
     esac
 }
 wifi_profile_act() {   # ACTION EXACT-REF -- native public profile identity, never its label
-    [ "$MODE" != dry ] || { echo "would $1 the selected native Wi-Fi target"; return 0; }
+    [ "$MODE" != dry ] || { echo "$(tl 'would %s the selected native Wi-Fi target' "$1")"; return 0; }
     _wpr=0
     if [ "$1" = hidden ]; then
         printf '%s\n' "${3:-}" | python3 "$REPO/lib/wifi_profiles.py" "$(wifi_tool)" "$(wifi_if)" hidden "$2" "--ssid=$4" --security "$5" > "$TMP/wifi.result" || _wpr=$?
@@ -464,7 +464,7 @@ network_action() (   # ACTION "DEVICE key=value..." [check] [SECTION]
         *) return 1 ;;
     esac
     if [ "$_check" = check ]; then python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" --check "$_action" "$_device" "$@"; return; fi
-    if [ "$MODE" = dry ]; then echo "would change native network settings for $_device"; return; fi
+    if [ "$MODE" = dry ]; then echo "$(tl 'would change native network settings for %s' "$_device")"; return; fi
     python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" "$_action" "$_device" "$@" > "$TMP/network.result" 2> "$TMP/network.error" || {
         jq -r '.status // "unconfirmed"' "$TMP/network.result" > "$TMP/action.status"
         cat "$TMP/network.error"; return 1;
@@ -575,7 +575,7 @@ layout_network() {
         show) [ "$#" = 2 ] || refuse "$(tl 'network show takes an interface')"; python3 "$REPO/lib/network.py" --state "$STATE_DIR/network" "$_network_show" "$2"; return ;;
         address) [ "$#" = 4 ] || refuse "$(tl 'network address takes an interface, address with prefix and gateway (or none)')"; _nv="$2 address=$3 gateway=$4" ;;
         dns) [ "$#" = 3 ] || refuse "$(tl 'network dns takes an interface and servers (comma separated, or auto)')"; _nv="$2 servers=$3" ;;
-        auto|restore) [ "$#" = 2 ] || refuse "network $1 takes one value"; _nv=$2 ;;
+        auto|restore) [ "$#" = 2 ] || refuse "$(tl 'network %s takes one value' "$1")"; _nv=$2 ;;
         *) refuse "$(tl 'network takes setup, show, address, auto, dns or restore')" ;;
     esac
     if [ "$1" != restore ]; then
@@ -666,6 +666,6 @@ bt_act() {
         power) case $2 in *' adapter='*) bt_target_act power "${2##* adapter=}" "${2%% *}" ;;
                 *) echo "$(tl 'select the Bluetooth adapter from the current list')"; return 1 ;; esac ;;
         scan) bt_target_act scan ;;
-        *) echo "$1 is not something bt does"; return 1 ;;
+        *) echo "$(tl '%s is not something bt does' "$1")"; return 1 ;;
     esac
 }

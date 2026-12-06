@@ -10,7 +10,7 @@ noun_ok() {   # noun_ok on|off [WORD...]
     [ "$*" != "$1 desktop" ] && [ "$*" != "$1 login" ] || return 0
     _v=$1; shift; _w=$*
     case $_w in *[!\ ]*) ;; *) _w="an empty word" ;; esac
-    echo "spark-shell $_v: $_w is not known here (only desktop and login are)"; exit 1
+    echo "$(tl 'spark-shell %s: %s is not known here (only desktop and login are)' "$_v" "$_w")"; exit 1
 }
 # on, on desktop and quiet boot on say what they change and ask first;
 # --yes skips the question, --dry-run never asks. With no terminal and no
@@ -73,7 +73,7 @@ on_warning() {   # on_warning [desktop|login] -- at the very start of on: what i
             'and changes the console colors. spark-shell on --dry-run' 'shows every change.'
     fi
     if [ "${1:-}" = desktop ]; then
-        printf '\nspark-shell changes how this machine works:\n\n'
+        printf '\n%s\n\n' "$(tl 'spark-shell changes how this machine works:')"
         # shellcheck disable=SC2086
         [ -z "$PKG_DESKTOP$PKG_SOUND" ] || warn_wrap packages $PKG_DESKTOP $PKG_SOUND '(sudo)'
         neon_pkg >/dev/null || warn_wrap font "Monaspace Neon $NEON_VERSION from GitHub to your fonts, sha256 checked"
@@ -155,7 +155,7 @@ cmd_on() {   # cmd_on [desktop|login]
     else
         theme_seen
         console_now
-        if [ "$changes" -eq 0 ] && [ "$todo" -eq 0 ]; then echo "$(tl 'Nothing to do')"; else echo "open a new shell (exec \$SHELL)"; fi
+        if [ "$changes" -eq 0 ] && [ "$todo" -eq 0 ]; then echo "$(tl 'Nothing to do')"; else echo "$(tl 'open a new shell (exec $SHELL)')"; fi
     fi
 }
 on_config() {   # on_config [desktop|login] -- LOGIN=yes or DESKTOP=sway for this run; the config is written after the packages install
@@ -343,7 +343,7 @@ cmd_off() {   # cmd_off [desktop|login]
     tmux_reload
     console_now
     echo "packages stay installed -- the package manager removes them if you want"
-    echo "open a new shell (exec \$SHELL)"
+    echo "$(tl 'open a new shell (exec $SHELL)')"
 }
 
 # The dry run of off: would rows, nothing touched, by the same gates as
@@ -420,7 +420,7 @@ cmd_follow() {
     n=$changes
     tmux_reload >/dev/null 2>&1 || true
     theme_seen
-    [ "$n" -eq 0 ] || echo "spark-shell: $n files updated for the new palette."
+    [ "$n" -eq 0 ] || echo "$(tl 'spark-shell: %s files updated for the new palette.' "$n")"
 }
 
 # The desktop's keys are the `# key: ` sentences in the sway template, one
@@ -442,7 +442,7 @@ status_next() {   # the first sentence that applies, as a next row; nothing off,
 cmd_status() {
     config_load
     tree=$(rc_tree)
-    printf 'spark-shell status\n'
+    printf '%s\n' "$(tl 'spark-shell status')"
     for f in $(rc_files); do
         p=$HOME/$f
         if [ -L "$p" ] && [ "$(readlink "$p")" = "$tree/$f" ]; then s="spark-shell's"
