@@ -271,6 +271,7 @@ cmd_off() {   # cmd_off [desktop|login]
         DESKTOP=none; export DESKTOP
         hand_back $DESKTOP_RENDERED .config/starship-foot.toml .config/alsa/asoundrc
         user_dirs_off
+        mimeapps_off
         portal_off
         pointer_off
         old_greetd_off
@@ -303,7 +304,7 @@ cmd_off() {   # cmd_off [desktop|login]
         fi
     done
     hand_back $RENDERED .config/starship.toml .config/starship-foot.toml .config/yazi/theme.toml $DESKTOP_RENDERED .config/mako/config .config/alsa/asoundrc   # alsa: the bar's default card; yazi and mako: renders no longer made, their .bak yours
-    [ "$OS" = Darwin ] || user_dirs_off
+    [ "$OS" = Darwin ] || { user_dirs_off; mimeapps_off; }
     portal_off
     [ "$OS" = Darwin ] || pointer_off
     old_greetd_off

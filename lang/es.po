@@ -9664,3 +9664,33 @@ msgstr "%s (predeterminado)"
 
 msgid "home folder"
 msgstr "carpeta personal"
+
+msgid "home --file takes one file"
+msgstr "home --file toma un archivo"
+
+msgid "not on macOS, which has its own picture viewer"
+msgstr "no en macOS, que tiene su propio visor de imágenes"
+
+msgid "a name with a control character is not viewed"
+msgstr "un nombre con un carácter de control no se muestra"
+
+msgid "%s is not a file"
+msgstr "%s no es un archivo"
+
+msgid "the file is gone"
+msgstr "el archivo ya no está"
+
+msgid "hidden or private: home does not show it"
+msgstr "oculto o privado: inicio no lo muestra"
+
+msgid "not in your home or on a drive: home does not show it"
+msgstr "no está en tu carpeta personal ni en una unidad: inicio no lo muestra"
+
+msgid "home cannot show this file"
+msgstr "inicio no puede mostrar este archivo"
+
+msgid "%s shown here"
+msgstr "%s se muestra aquí"
+
+msgid "files are not here: nothing can be viewed"
+msgstr "los archivos no están disponibles: no se puede ver nada"

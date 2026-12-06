@@ -69,3 +69,55 @@ fn a_draft_waits_while_home_goes_to_the_section() {
     assert_eq!(app.view, View::Home);
     assert_eq!(app.input, "half a thought", "the words typed at home are kept");
 }
+
+#[test]
+fn a_request_names_a_file_by_its_whole_path() {
+    assert_eq!(goto::parse("/srv/pictures/a b.png\n").as_deref(), Some("/srv/pictures/a b.png"));
+    assert!(goto::is_file("/srv/a.png") && !goto::is_file("bt"));
+    let long = format!("/{}", "x".repeat(goto::PATH_MAX));
+    for bad in ["/a\tb.png", "/a\nb.png\n", "/a\u{1b}[2J.png", long.as_str(), "srv/a.png"] {
+        assert_eq!(goto::parse(bad), None, "{:?}", bad);
+    }
+}
+
+fn files_app() -> App {
+    App::new(Config::default(), &["notifications".into(), "files".into()])
+}
+
+#[test]
+fn a_file_waits_for_the_files_roots_then_shows_in_the_view() {
+    let mut app = files_app();
+    app.input = "half a thought".into();
+    app.cursor = app.input.len();
+    assert!(!app.view_file("/srv/pictures/a.png"), "the files are not ready: it waits");
+    assert_eq!(app.view, View::Home);
+    app.providers[1].ready = true;
+    assert!(!app.view_waiting(), "ready without its roots: a read would find no home");
+    app.providers[1].rooted = true;
+    assert!(app.view_waiting());
+    assert_eq!(app.view, View::Preview);
+    let pv = app.preview.as_ref().unwrap();
+    assert_eq!(pv.prov, 1);
+    assert_eq!(pv.place, "/srv/pictures");
+    assert_eq!(pv.row().text, "a.png");
+    let page = format!("spark-shell://files/preview/{}", spark_dialog::search::b64("/srv/pictures/a.png"));
+    assert_eq!(pv.row().page.as_deref(), Some(page.as_str()));
+    assert_eq!(pv.row().tool.as_ref().map(|c| c.name.as_str()), Some("files_open"));
+    assert!(!app.view_waiting(), "taken once");
+    app.escape();
+    assert_eq!(app.view, View::Home, "Esc gives back where home was");
+    assert_eq!(app.input, "half a thought", "the words typed at home are kept");
+}
+
+#[test]
+fn a_second_file_takes_the_first_ones_place() {
+    let mut app = files_app();
+    app.providers[1].ready = true;
+    app.providers[1].rooted = true;
+    assert!(app.go_to("notifications"));
+    assert!(app.view_file("/srv/a.png"));
+    assert!(app.view_file("/srv/b.png"));
+    assert_eq!(app.preview.as_ref().unwrap().row().text, "b.png");
+    app.escape();
+    assert_eq!(app.view, View::Section(0), "one Esc: back where home was before the first");
+}
