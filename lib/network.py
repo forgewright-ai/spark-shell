@@ -22,7 +22,7 @@ import tempfile
 import time
 
 try:
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    sys.path.append(os.path.dirname(os.path.abspath(__file__)))   # after the standard library, as the root helper reads its own modules
     from spark_lang import tr
 except ImportError:   # the installed root helper has no catalog and speaks English
     def tr(message):
