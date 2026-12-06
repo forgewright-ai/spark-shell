@@ -228,6 +228,15 @@ panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not do
         printers) panel_forget printers.status
             if python3 "$REPO/lib/printers.py" "$_a" "$_arg" > "$TMP/printers.result" 2> "$TMP/printers.error"; then jq -r .receipt "$TMP/printers.result"
             else cat "$TMP/printers.error"; return 1; fi ;;
+        scanners) case $_a in
+            find) panel_forget scanners.status
+                scanner_status > "$TMP/scanners.json" 2> "$TMP/scanners.error" || { scrub_text < "$TMP/scanners.error"; return 1; }
+                case $(jq '.scanners | length' "$TMP/scanners.json") in 0) echo "no scanner found" ;; 1) echo "1 scanner found" ;; *) echo "$(jq '.scanners | length' "$TMP/scanners.json") scanners found" ;; esac ;;
+            document|photo) scanner_status > /dev/null 2>&1 || :   # the list a scan is checked against: the rows', five minutes old at most
+                if SCANNERS_KNOWN=$PANEL_CACHE/scanners.status python3 "$REPO/lib/scanners.py" "$_a" "$_arg" > "$TMP/scanners.result" 2> "$TMP/scanners.error"; then jq -r .receipt "$TMP/scanners.result"
+                else scrub_text < "$TMP/scanners.error"; return 1; fi ;;
+            *) echo "scanners take document, photo or find"; return 1 ;;
+            esac ;;
         out|mic) panel_act_sound ;;
         theme) [ "$MODE" != dry ] || { echo "theme: a step takes no --dry-run, so nothing was done"; return 1; }
             case $_a in preview|export|install) panel_act_theme ;; *) theme_locked panel_act_theme ;; esac ;;   # an install fetches first, and takes the lock itself

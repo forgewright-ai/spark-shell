@@ -67,7 +67,7 @@ panel_warm() {   # panel_warm SECTION ROW -- a slow section that opened the pane
 panel_stream_live() {   # panel_stream_live FIRST ROW -> the short list (rows.short), the march at ROW while slow sections look; rows.full holds every section whole
     _slow=''; : > "$TMP/rows.short"; : > "$TMP/rows.full"
     for s in $(panel_sections "$1"); do
-        if [ "$s" != "$1" ] && [ "$(panel_cost "$s")" = slow ] && ! panel_fresh wifi.scan 60; then _slow="$_slow $s"; continue; fi
+        if [ "$s" != "$1" ] && [ "$(panel_cost "$s")" = slow ] && ! panel_slow_fresh "$s"; then _slow="$_slow $s"; continue; fi
         panel_section_rows "$s" "$1" | tee -a "$TMP/rows.short"; panel_section_rows "$s" "$s" >> "$TMP/rows.full"
     done
     [ -n "$_slow" ] || return 0

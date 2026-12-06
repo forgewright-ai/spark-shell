@@ -5,7 +5,7 @@
 pub use spark_session::icons::{Ink, Seg, Shape, BOX};
 
 /// Every drawing's name: an icon, or an icon and its form.
-pub const NAMES: [&str; 91] = [
+pub const NAMES: [&str; 92] = [
     "lan",
     "bt",
     "bt-idle",
@@ -95,6 +95,7 @@ pub const NAMES: [&str; 91] = [
     "slides",
     "spreadsheet",
     "picture",
+    "scanner",
     "video",
     "music",
 ];
@@ -191,6 +192,7 @@ pub fn shapes(name: &str) -> Option<&'static [Shape]> {
         "slides" => SLIDES,
         "spreadsheet" => SPREADSHEET,
         "picture" => PICTURE,
+        "scanner" => SCANNER,
         "video" => VIDEO,
         "music" => MUSIC,
         _ => return None,
@@ -852,6 +854,14 @@ const PICTURE: &[Shape] = &[
     Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(1.0, 2.0), Seg::L(15.0, 2.0), Seg::L(15.0, 14.0), Seg::L(1.0, 14.0), Seg::Z] },
     Shape { ink: Ink::Off, stroke: 0.0, path: &[Seg::M(2.6, 12.4), Seg::L(6.4, 7.4), Seg::L(9.0, 10.4), Seg::L(10.6, 8.8), Seg::L(13.4, 12.4), Seg::Z] },
     Shape { ink: Ink::Off, stroke: 0.0, path: &[Seg::M(11.0, 3.9), Seg::L(12.5, 5.4), Seg::L(11.0, 6.9), Seg::L(9.5, 5.4), Seg::Z] },
+];
+
+#[rustfmt::skip]
+const SCANNER: &[Shape] = &[
+    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(0.8, 7.4), Seg::L(13.4, 1.0), Seg::L(14.6, 2.8), Seg::L(3.6, 7.4), Seg::Z] },
+    Shape { ink: Ink::On, stroke: 0.0, path: &[Seg::M(0.8, 8.6), Seg::L(15.2, 8.6), Seg::L(15.2, 14.8), Seg::L(0.8, 14.8), Seg::Z] },
+    Shape { ink: Ink::Off, stroke: 0.0, path: &[Seg::M(2.6, 11.0), Seg::L(9.0, 11.0), Seg::L(9.0, 12.2), Seg::L(2.6, 12.2), Seg::Z] },
+    Shape { ink: Ink::Off, stroke: 0.0, path: &[Seg::M(12.2, 10.2), Seg::L(13.6, 11.6), Seg::L(12.2, 13.0), Seg::L(10.8, 11.6), Seg::Z] },
 ];
 
 #[rustfmt::skip]

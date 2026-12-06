@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- reminders
 # sets: CAL_DIR REM_CHIME REM_DONE_DAYS REM_FIRED
-# reads: REPO STATE_DIR TAB TMP US
+# reads: PANEL_CACHE REPO STATE_DIR TAB TMP US
 CAL_DIR=$HOME/calendar
 REM_FIRED=$STATE_DIR/reminders.fired
 REM_CHIME=$REPO/asset/chime.wav
@@ -295,3 +295,18 @@ rem_due_line() {   # -> "due: WORDS  " for tmux's status line while a reminder i
 # --- printers
 printer_status_now() { python3 "$REPO/lib/printers.py" status; }
 printer_status() { panel_cache printers.status 10 printer_status_now; }   # ten seconds: CUPS is slow to ask, and a step forgets it
+
+# --- scanners
+scanner_status_now() { python3 "$REPO/lib/scanners.py" status; }
+scanner_status() {   # the list kept five minutes, a failure too ("!" and its words): SANE asks every backend in turn, about seven seconds, and the dialog reads again in a quarter second. Looking again forgets it
+    _sc=$PANEL_CACHE/scanners.status
+    if [ -f "$_sc" ] && [ $(( $(date +%s) - $(sed -n 1p "$_sc") )) -lt 300 ] 2>/dev/null; then
+        case $(sed -n 2p "$_sc") in '!'*) sed -n '2s/^!//p' "$_sc" >&2; return 1 ;; esac
+        sed 1d "$_sc"; return 0
+    fi
+    panel_dir; _sct=$_sc.$$; case $TMP in */watch) _sct=${_sct}w ;; esac
+    if { date +%s; scanner_status_now; } > "$_sct" 2> "$_sct.e"; then rm -f "$_sct.e"; mv "$_sct" "$_sc" && sed 1d "$_sc"; return 0; fi
+    _se=$(sed -n '$p' "$_sct.e"); rm -f "$_sct.e"; [ -n "$_se" ] || _se="the scanners could not be listed"
+    printf '%s\n!%s\n' "$(date +%s)" "$_se" > "$_sct" && mv "$_sct" "$_sc"
+    printf '%s\n' "$_se" >&2; return 1
+}
