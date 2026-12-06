@@ -810,7 +810,7 @@ pub(crate) fn key_groups(app: &App, pages: usize) -> Vec<KeyGroup> {
 /// sentence it does not hold stays as it is, its trailing space too.
 fn hint_words(t: &str) -> String {
     let low = t.trim_end().to_lowercase();
-    let said = spark_theme::lang::tr(&low);
+    let said = spark_theme::lang::trc("hint", &low); // an action's word, where the same word is a noun elsewhere (view, trash)
     if said == low {
         return t.to_string();
     }

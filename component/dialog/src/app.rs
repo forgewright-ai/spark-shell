@@ -109,8 +109,10 @@ impl App {
                 .map(|r| r.text.trim())
                 .filter(|n| !n.is_empty() && n.chars().count() <= 32 && !n.chars().any(char::is_control));
             return Some(match whose {
-                Some(name) => format!("the {} for {}, not shown", plain, name),
-                None => format!("the {}, not shown", plain),
+                Some(name) => spark_theme::lang::tr("the %s for %s, not shown")
+                    .replacen("%s", &spark_theme::lang::tr(&plain), 1)
+                    .replacen("%s", name, 1),
+                None => spark_theme::lang::trf("the %s, not shown", &spark_theme::lang::tr(&plain)),
             });
         }
         let said = self
@@ -119,7 +121,10 @@ impl App {
             .and_then(Value::as_str)
             .map(str::trim)
             .filter(|d| !d.is_empty() && d.chars().count() <= 60 && !d.contains('\n'));
-        Some(said.map(str::to_string).unwrap_or_else(|| format!("the {}", plain)))
+        Some(match said {
+            Some(d) => spark_theme::lang::tr(d),
+            None => spark_theme::lang::trf("the %s", &spark_theme::lang::tr(&plain)),
+        })
     }
 
     pub fn placeholder(&self) -> String {
@@ -2863,13 +2868,22 @@ impl App {
                     .filter(|(i, _)| Some(*i) != self.about_idx)
                     .map(|(_, p)| p)
                     .collect();
-                let running: Vec<String> = tools.iter().filter(|p| p.dead.is_none()).map(|p| section_name(&p.label)).collect();
+                let running: Vec<String> = tools
+                    .iter()
+                    .filter(|p| p.dead.is_none())
+                    .map(|p| spark_theme::lang::tr(&section_name(&p.label)))
+                    .collect();
                 let n: usize = tools.iter().filter(|p| p.dead.is_none()).map(|p| p.tools.len()).sum();
-                list.push(Item::Text(format!("{} tools \u{b7} this computer, from spark-shell", n), false));
+                list.push(Item::Text(
+                    spark_theme::lang::trf("%s tools \u{b7} this computer, from spark-shell", &n.to_string()),
+                    false,
+                ));
                 self.text(&mut list, &running.join(", "), true);
                 for p in tools.iter().filter(|p| p.dead.is_some()) {
                     list.push(Item::Text(
-                        format!("{} stopped: {}", section_name(&p.label), p.dead.clone().unwrap_or_default()),
+                        spark_theme::lang::tr("%s stopped: %s")
+                            .replacen("%s", &spark_theme::lang::tr(&section_name(&p.label)), 1)
+                            .replacen("%s", &p.dead.clone().unwrap_or_default(), 1),
                         false,
                     ));
                 }
@@ -9174,7 +9188,7 @@ impl App {
         } else {
             call.said.clone().unwrap_or_else(|| verb_of(&call.name).to_lowercase())
         };
-        spark_theme::lang::tr(&words)
+        spark_theme::lang::trc("hint", &words)
     }
 
     /// The words of the k-th step shown (the tests read them).

@@ -2331,7 +2331,7 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
                 // name (this one, its screen) stands after it, muted, both cut to the room. One the list's edge
                 // would cut is left out: its rows say where they are
                 let w = if top + m.px(8.0) >= area.top && top + m.px(30.0) <= area.bottom {
-                    let words = heading_words(text);
+                    let words = heading_said(&heading_words(text));
                     let (name, rest) = heading_parts(&words);
                     let base = top + m.px(24.0);
                     let name = pen.fit(name, Size::Small, end - x);
@@ -2499,7 +2499,7 @@ fn list(app: &App, pen: &mut Pen, rows: &[Row], area: Area, lit: Option<usize>, 
             }
             K::Pair(label, value) => {
                 let base = mid + m.px(6.0);
-                let label = pen.fit(label, Size::Small, m.px(150.0));
+                let label = pen.fit(&spark_theme::lang::tr(label), Size::Small, m.px(150.0));
                 pen.text(x, base, &label, Size::Small, t.muted, false);
                 let vx = x + m.px(168.0);
                 let value = pen.fit(value, Size::Main, (end - vx).max(4.0 * m.cw));
@@ -3630,6 +3630,20 @@ fn heading_words(text: &str) -> String {
         }
     }
     out.join(" ")
+}
+
+/// A workspace group's fixed words in the person's language: "workspace 3" and "this one"; its label and its screen are
+/// the person's own and stay.
+fn heading_said(words: &str) -> String {
+    words
+        .split(" \u{b7} ")
+        .map(|p| match p.strip_prefix("workspace ") {
+            Some(n) => spark_theme::lang::trf("workspace %s", n),
+            None if p == "this one" => spark_theme::lang::trc("workspace", p),
+            None => p.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join(" \u{b7} ")
 }
 
 /// A group's name and what follows it, split at the first middle dot the provider joins them with:
