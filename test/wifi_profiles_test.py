@@ -162,6 +162,7 @@ PANEL_DOT=@; PANEL_RING=o; PANEL_TICK=v
 SCRUB_JQ='gsub("[\u0000-\u0008\u000b-\u001f\u007f-\u009f]"; "")'
 scrub_text() { cat; }
 panel_bars() { printf '[%s]' "$1"; }
+tl() { _t=$1; shift; if [ $# -eq 0 ]; then printf '%s' "$_t"; else printf "$_t" "$@"; fi; }   # lang.sh's tl, in English
 wifi_tool() { echo nmcli; }
 wifi_if() { echo wlan0; }
 wifi_interface() { echo '{}'; }

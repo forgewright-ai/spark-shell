@@ -291,7 +291,7 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
                     case ${3:-} in ''|*[!0-9a-f]*) _interface='' ;; *) _interface=$(jq -r '.device // empty' "$STATE_DIR/network/$3.json" 2>/dev/null) || _interface='' ;; esac
                 else _selected=${3%% *}; _interface=${_selected#*:}; _interface=${_interface%:*}; fi
                 [ -n "$_interface" ] && printf '%s\n' "$_ifs" | grep -qxF -- "$_interface" || {
-                    if [ "$2" = restore ]; then echo "$(tl 'that receipt has no %s interface here' "$1")"; else echo "$(tl 'that interface is not here')"; fi; return 1; } ;;
+                    if [ "$2" = restore ]; then echo "$(tl "that receipt's interface is not a %s interface here" "$1")"; else echo "$(tl 'that interface is not here')"; fi; return 1; } ;;
             esac
             network_action "$2" "${3:-}" check "$1" || return 1
             echo "$3"; return 0 ;;

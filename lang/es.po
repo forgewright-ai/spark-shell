@@ -6938,8 +6938,8 @@ msgstr "texto más pequeño"
 msgid "text labels %s"
 msgstr "etiquetas de texto %s"
 
-msgid "that receipt has no %s interface here"
-msgstr "ese recibo no tiene interfaz %s aquí"
+msgid "that receipt's interface is not a %s interface here"
+msgstr "la interfaz de ese recibo no es una interfaz %s aquí"
 
 msgid "the bar as it was"
 msgstr "la barra como estaba"
