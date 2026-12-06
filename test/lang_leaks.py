@@ -446,9 +446,15 @@ def sh_dq(text):
 
 def pieces_covered(s):
     """A provider row or a tab-separated receipt: every piece between \\t and \\n is a catalog message, a protocol word or has no English
-    (the dialog's hook says the catalog's pieces; the row's kind and a command column are not words)."""
-    pieces = [p for p in re.split(r"\\t|\\n", s) if p.strip()]
-    if len(pieces) < 2:
+    (the dialog's hook says the catalog's pieces; the row's kind and a command column are not words). A section row
+    (ICON, TEXT, ACTION, GROUP: it starts with %s or -) has its words in the second column only; the rest is what a click sends."""
+    pieces = []
+    for rec in s.split("\\n"):
+        cols = rec.split("\\t")
+        if len(cols) >= 3 and cols[0] in ("%s", "-"):
+            cols = cols[1:2]
+        pieces += [c for c in cols if c.strip()]
+    if len(pieces) < 2 and "\\t" not in s:
         return False
     return all(allowed(p) or not has_english(p) for p in pieces)
 
@@ -471,7 +477,7 @@ def sh_leaks(path):
                 continue
             if m.group(1) == "printf" and s in ("%s", "%s\\n", "%s\n"):
                 continue
-            t = re.sub(r"\$\{[^}]*\}|\$\([^)]*\)|\$[A-Za-z_0-9]+|\\[nt]|%[sd]", " @ ", s)
+            t = re.sub(r"\$\{[^}]*\}|\$\([^)]*\)|\$[A-Za-z_0-9]+|\\[nt]|%[sd]", " @ ", re.sub(r"^-\\t", "", s))   # a section row's icon column "-" is no word
             t = " ".join(t.split())
             if prose_like(t, PROSE_SH) and not allowed(s) and not allowed(t) and not pieces_covered(s):
                 out.append((n, s))

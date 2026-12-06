@@ -7858,3 +7858,144 @@ msgstr "la banda del pad ya está %s"
 
 msgid "the pad's view is %s already"
 msgstr "la vista del pad ya es %s"
+
+msgid "type yes to %s: "
+msgstr "escribe yes para %s: "
+
+msgid "%s %s more"
+msgstr "%s %s más"
+
+msgid "%s %s: cancelled (it takes a typed yes)"
+msgstr "%s %s: cancelado (pide un yes escrito)"
+
+msgid "%s is connected and gives no sound: disconnect it and connect it again"
+msgstr "%s está conectado y no da sonido: desconéctalo y vuelve a conectarlo"
+
+msgid "%s is empty"
+msgstr "%s está vacío"
+
+msgid "%s is not UTF-8 text"
+msgstr "%s no es texto UTF-8"
+
+msgid "%s is not a file that can be read"
+msgstr "%s no es un archivo que se pueda leer"
+
+msgid "%s is not a type plus attaches (%s)"
+msgstr "%s no es un tipo que plus adjunte (%s)"
+
+msgid "%s is not text: spark reads text"
+msgstr "%s no es texto: spark lee texto"
+
+msgid "%s not run, for the step before was not done: %s"
+msgstr "%s no se ejecutó, porque el paso anterior no se hizo: %s"
+
+msgid "%s proposed, not run: %s"
+msgstr "%s propuesto, no ejecutado: %s"
+
+msgid "%s spark did not answer: %s"
+msgstr "%s spark no respondió: %s"
+
+msgid "%s the AI only reads on this account: %s is not run"
+msgstr "%s la IA solo lee en esta cuenta: %s no se ejecuta"
+
+msgid "%s this operation requires the native human interface"
+msgstr "%s esta operación requiere la interfaz humana nativa"
+
+msgid "a picture or video"
+msgstr "una imagen o un video"
+
+msgid "a theme from a picture"
+msgstr "un tema a partir de una imagen"
+
+msgid "also open %s"
+msgstr "abrir también %s"
+
+msgid "brighter"
+msgstr "más brillo"
+
+msgid "capture a window"
+msgstr "capturar una ventana"
+
+msgid "chat"
+msgstr "chat"
+
+msgid "connection settings"
+msgstr "ajustes de la conexión"
+
+msgid "dimmer"
+msgstr "menos brillo"
+
+msgid "dismiss the %s on the screen"
+msgstr "descartar los %s de la pantalla"
+
+msgid "dismiss the one on the screen"
+msgstr "descartar el de la pantalla"
+
+msgid "find new devices"
+msgstr "buscar dispositivos nuevos"
+
+msgid "install NetworkManager"
+msgstr "instalar NetworkManager"
+
+msgid "join a hidden network"
+msgstr "unirse a una red oculta"
+
+msgid "louder"
+msgstr "más volumen"
+
+msgid "mute"
+msgstr "silenciar"
+
+msgid "no %s is available in the current list"
+msgstr "no hay ningún %s disponible en la lista actual"
+
+msgid "partially completed: %s action(s) completed; the remaining actions were not completed"
+msgstr "completado en parte: %s acción(es) completadas; las demás acciones no se completaron"
+
+msgid "quieter"
+msgstr "menos volumen"
+
+msgid "rename %s"
+msgstr "renombrar %s"
+
+msgid "reset to default"
+msgstr "restablecer el valor predeterminado"
+
+msgid "save this workspace"
+msgstr "guardar este espacio de trabajo"
+
+msgid "screen %s %s %s%s %s scale %s"
+msgstr "pantalla %s %s %s%s %s escala %s"
+
+msgid "screen %s %s off"
+msgstr "pantalla %s %s apagada"
+
+msgid "screensaver %s"
+msgstr "protector de pantalla %s"
+
+msgid "show the last one again"
+msgstr "mostrar de nuevo la última"
+
+msgid "spark-shell %s"
+msgstr "spark-shell %s"
+
+msgid "storage discovery could not be confirmed"
+msgstr "no se pudo confirmar la detección de almacenamiento"
+
+msgid "the next layout"
+msgstr "la distribución siguiente"
+
+msgid "touch %s %s %s"
+msgstr "tacto %s %s %s"
+
+msgid "turn off do not disturb"
+msgstr "desactivar no molestar"
+
+msgid "turn on do not disturb"
+msgstr "activar no molestar"
+
+msgid "unmute"
+msgstr "activar el sonido"
+
+msgid "which %s do you mean? %s"
+msgstr "¿a cuál %s te refieres? %s"
