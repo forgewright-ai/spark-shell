@@ -1,12 +1,29 @@
 # Changelog
 
-## v0.191.3
+## v0.192.2
 
 - A printer's paper size, paper type and color show the one in use and
   open their choices as a list again. They stood blank and took no key
   when one choice was longer than 12 letters, such as "photo, glossy"
   or "grayscale, 16 bit". The row shows a name past 16 letters with an
   ellipsis; its list shows it whole.
+
+## v0.192
+
+- The bar has a grip, the pad's thin line, before every group. Drag it
+  to move the whole group; the clock's group stays at the end.
+- Tighter spacing: two cells between the modules of a group, three
+  between groups.
+- A number takes three cells, read from the left; at 100 the percent
+  sign gives way. A pinned level with no device shows an empty gauge
+  and a dash.
+- On a narrow bar, what plays hides its title first and keeps play and
+  pause; the title takes 16 cells. Gauges leave before numbers.
+- New default order: what plays, network, brightness, sound, vitals,
+  then the keyboard and the battery beside the clock and the
+  notifications. A saved order keeps its arrangement; the keyboard and
+  the battery move beside the clock.
+- Each screen's bar shows and sets that screen's own brightness.
 
 ## v0.191.2
 

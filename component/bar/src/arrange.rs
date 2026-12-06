@@ -127,6 +127,12 @@ pub fn landing(spans: &[Span], name: &str, x: i32, reach: i32) -> Option<Move> {
     }
 }
 
+/// Where a group dragged by its grip to `x` would land: a place among the groups, wherever the pointer is. None
+/// where everything would stand as it does.
+pub fn landing_group(spans: &[Span], group: &str, x: i32) -> Option<Move> {
+    place(&groups(spans), group, x, true)
+}
+
 /// One step of a module to the left or the right, as a key asks it: past the module beside it in its group, and
 /// from its group's end the whole group past the next one. None at the status's end.
 pub fn step(spans: &[Span], name: &str, left: bool) -> Option<Move> {
@@ -251,6 +257,26 @@ mod tests {
         // the volume right of the microphone's middle: after it
         assert_eq!(landing(&s, "out", at(&s, "mic") + 1, 20), mv("out", Side::After, "mic", false));
         assert_eq!(landing(&s, "out", at(&s, "out"), 20), None);
+    }
+
+    #[test]
+    fn a_group_held_by_its_grip_goes_among_the_groups_wherever_it_is_let_go() {
+        let s = status(&BAR);
+        // sound left of network's middle: before it; past screen's middle: after it; between the two: where it is
+        assert_eq!(landing_group(&s, "sound", at(&s, "lan")), mv("sound", Side::Before, "network", true));
+        assert_eq!(landing_group(&s, "sound", at(&s, "kb")), mv("sound", Side::After, "screen", true));
+        assert_eq!(landing_group(&s, "sound", at(&s, "out")), None);
+        assert_eq!(
+            landing_group(&s, "sound", at(&s, "lan") + 30),
+            None,
+            "inside the reach of a module's own group too"
+        );
+        // network past sound's middle lands between sound and screen
+        assert_eq!(landing_group(&s, "network", at(&s, "mic")), mv("network", Side::Before, "screen", true));
+        // the line stands where a grip would: in the middle of the room between two groups
+        let mv = landing_group(&s, "sound", at(&s, "lan")).unwrap();
+        assert_eq!(line(&s, &mv, 20), Some(80));
+        assert_eq!(landing_group(&s, "nothing", 0), None);
     }
 
     #[test]
