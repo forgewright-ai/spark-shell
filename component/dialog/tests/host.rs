@@ -2708,6 +2708,7 @@ fn every_wait_shows_the_one_indicator_with_its_name_once_it_is_felt() {
     let asked = std::time::Instant::now() - std::time::Duration::from_millis(400);
     app.servers.iter_mut().find(|s| s.idx == p).unwrap().pending.get_mut(&id).unwrap().since = asked;
     assert_eq!(app.progress().map(|(w, _)| w), Some(Work::Steps));
+    assert!(app.redraws(), "a slow step's indicator comes on a tick of its own (v0.188.1)");
     assert!(
         marching(&top_row(&app)) && top_row(&app).contains("window focus"),
         "the step's name and the bar: {:?}",
@@ -2798,12 +2799,17 @@ fn the_rows_of_a_place_show_the_indicator_once_their_wait_is_felt() {
         "a place opened while its rows come: busy, and spark is not asked"
     );
     assert!(!marching(&top_row(&app)), "rows that come at once never flash the wait: {:?}", top_row(&app));
+    assert!(!app.redraws(), "before the wait is felt a tick draws nothing");
     app.providers[0].last_read = Some(std::time::Instant::now() - std::time::Duration::from_millis(400));
     assert_eq!(app.progress().map(|(w, _)| w), Some(Work::Read));
+    assert!(
+        app.redraws(),
+        "once it is felt every tick draws: the indicator comes with nothing else happening (v0.188.1)"
+    );
     let top = top_row(&app);
     assert!(marching(&top) && top.contains("loading"), "{:?}", top);
     assert!(pump(&mut app, &rx, |a| a.providers[0].ready));
-    assert!(!app.busy() && app.progress().is_none());
+    assert!(!app.busy() && app.progress().is_none() && !app.redraws());
 }
 
 #[test]
@@ -2835,15 +2841,21 @@ fn a_folder_slow_to_come_says_loading_and_its_row_name() {
     app.enter();
     assert!(matches!(app.view, View::Folder(0, _)), "{:?}", app.view);
     assert!(app.busy() && app.progress().is_none(), "a folder that comes at once never flashes the wait");
+    assert!(!app.redraws(), "before the wait is felt a tick draws nothing");
     let asked = std::time::Instant::now() - std::time::Duration::from_millis(400);
     for p in app.servers[0].pending.values_mut() {
         p.since = asked;
     }
     assert_eq!(app.progress(), Some((Work::Read, "loading software".to_string())));
+    // System > space stood blank with no indicator: nothing woke the dialog when its wait was felt (v0.188.1)
+    assert!(app.redraws(), "once it is felt every tick draws, so the indicator comes and moves");
     let top = top_row(&app);
     assert!(marching(&top) && top.contains("loading software"), "{:?}", top);
     assert!(pump(&mut app, &rx, |a| a.folder.is_some()));
-    assert!(!app.busy() && app.progress().is_none() && !marching(&top_row(&app)), "its rows end it");
+    assert!(
+        !app.busy() && app.progress().is_none() && !marching(&top_row(&app)) && !app.redraws(),
+        "its rows end it"
+    );
 }
 
 // Both the attachment reader and the task adapter are inference requests.
