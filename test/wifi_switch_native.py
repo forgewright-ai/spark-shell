@@ -24,6 +24,14 @@ def exercise(folder, station, namespace, radio):
     from wifi_profiles import Profiles, Refused, UNJOINED
 
     native = Profiles("nmcli", station)
+    failed, read = [], native.snapshot
+    def snapshot():   # counts the reads that met NetworkManager mid-switch, which v0.192.1 reads past
+        try:
+            return read()
+        except Refused:
+            failed.append(1)
+            raise
+    native.snapshot = snapshot
     def nm(*args):
         subprocess.run(["nmcli", "--wait", "40", *args], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=45)
     points = sorted(r["native"] for r in native.around() if r.get("kind") == "access-point" and r["name"] == "Arc3 duplicate AP")
@@ -36,24 +44,27 @@ def exercise(folder, station, namespace, radio):
             nm("connection", "add", "type", "wifi", "ifname", station, "con-name", name, "ssid", "Arc3 duplicate AP",
                "802-11-wireless.bssid", bssid, "wifi-sec.key-mgmt", "wpa-psk", "wifi-sec.psk", key,
                "connection.autoconnect", "no", "ipv4.method", "disabled", "ipv6.method", "disabled")
-        tally, wrong = {}, 0
+        tally, wrong, past = {}, 0, 0
         for rounds in range(ROUNDS):
             for name, want in (("Arc3 switch B", "succeeded"), ("Arc3 switch old key", UNJOINED)):
                 nm("connection", "up", "Arc3 switch A")
                 row = next(r for r in native.snapshot() if r["name"] == name)
                 assert next(r for r in native.snapshot() if r["name"] == "Arc3 switch A")["connected"]
                 started = time.monotonic()
+                failed.clear()
                 try:
                     got = native.act("connect", row["id"])["status"]
                 except Refused as exc:
                     got = str(exc)
                 said = "%s: %s" % (name, got)
                 tally[said] = tally.get(said, 0) + 1
-                print("round %d, %s in %.1f s" % (rounds + 1, said, time.monotonic() - started), flush=True)
+                print("round %d, %s in %.1f s%s" % (rounds + 1, said, time.monotonic() - started,
+                      ", failed reads before it: %d" % len(failed) if failed else ""), flush=True)
                 wrong += got != want
+                past += bool(failed) and got == want
         assert not wrong, "%d of %d answers wrong: %s" % (wrong, 2 * ROUNDS, tally)
         print("ok: a saved network connected while another is in use waits for NetworkManager's switch, %d rounds each "
-              "(simulated radios): %s" % (ROUNDS, tally))
+              "(simulated radios), %d answered right past a failed read: %s" % (ROUNDS, past, tally))
     finally:
         subprocess.run(["nmcli", "device", "disconnect", station], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=15)
         for name in names:
