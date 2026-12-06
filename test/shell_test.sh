@@ -1055,6 +1055,21 @@ _lg=$(SPARK_LANG=en sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; tln 1 '
 # a message with no entry says itself, and a quote or a percent keeps its meaning
 _lg=$(SPARK_LANG=es sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; tl 'a message with no entry %s' 5; printf ' '; tl 'brightness %s%%' 70")
 [ "$_lg" = 'a message with no entry 5 brillo 70%' ] && ok "language: no entry says itself; %s and %% keep their meaning" || bad "language: fallback" "$_lg"
+# text measured where it is shown: an accented word counts its characters, not its bytes (dash counts bytes)
+_lg=$(sh -c "REPO='$REPO'; . '$REPO/src/core.sh'; text_width \"\$(printf 'bater\303\255a')\"; printf '%s ' \"\$_tw\"; text_width abc; printf '%s' \"\$_tw\"")
+[ "$_lg" = '7 3' ] && ok "language: text_width counts characters (bateria with an accent is 7, abc is 3)" || bad "language: text_width" "$_lg"
+_lg=$(sh -c "REPO='$REPO'; . '$REPO/src/core.sh'; printf 'una canci\303\263n muy larga\n' | wrap_text 11")
+[ "$_lg" = "$(printf 'una canci\303\263n\nmuy larga')" ] && ok "language: wrap_text breaks at the width in characters, an accented word whole (fold -w counts bytes)" || bad "language: wrap_text" "$_lg"
+_lg=$(sh -c "REPO='$REPO'; . '$REPO/src/core.sh'; printf 'xxxxx\303\251\303\251\303\251\303\251\303\251\n' | wrap_text 7")
+[ "$_lg" = "$(printf 'xxxxx\303\251\303\251\n\303\251\303\251\303\251')" ] && ok "language: wrap_text cuts a long word between characters, never inside one" || bad "language: wrap_text long word" "$_lg"
+eval "$(grep '^cut_chars()' "$REPO/src/reminders.sh")"
+_lg=$(printf 'canci\303\263n\n' | cut_chars 6)
+[ "$_lg" = "$(printf 'canci\303\263')" ] && ok "language: cut_chars keeps a character whole (cut -c cuts bytes)" || bad "language: cut_chars" "$_lg"
+_lg=$(grep -n 'file_named()\|gallery_why()\|art_media_why()' "$REPO/src/art.sh" "$REPO/src/gallery.sh" | grep -c 'cut_chars')
+[ "$_lg" = 3 ] && ok "language: a file's name and a reason shown to the person are cut by characters (file_named, gallery_why, art_media_why)" || bad "language: shown text cut by bytes" "$_lg"
+printf 'bater\303\255a 80%%\n' > "$H/glance.txt"
+_lg=$(sh -c "REPO='$REPO'; . '$REPO/src/home.sh'; glance_row 20 '  ' '#' '$H/glance.txt'")
+[ "${#_lg}" -gt 0 ] && [ "$(printf '%s' "$_lg" | LC_ALL=C tr -d '\200-\277' | wc -c | tr -d ' ')" = 20 ] && ok "language: the glance puts its glyph in the last cell with an accent in the line (awk length counts bytes)" || bad "language: glance width" "$_lg"
 # the generated catalog is the .po: a stale one is made again
 _lg=$(SPARK_LANG=es sh "$SH" panel notes --list 2>&1 | sed -n 1p); _lf=$H/.local/state/spark-shell/lang/es.sh
 [ -s "$_lf" ] && ok "language: the catalog is generated once into the state folder" || bad "language: state file" "$(ls -R "$H/.local/state" 2>&1 | head -5)"

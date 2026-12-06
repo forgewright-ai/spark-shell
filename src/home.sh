@@ -117,9 +117,12 @@ panel_fzf() {   # panel_fzf HEIGHT HEAD -- fzf over the list, HEAD lines of glan
     exec fzf --delimiter "$TAB" --with-nth 1 --print-query --exact --ansi --layout=reverse-list --no-info --no-separator --color="$_c" \
         --prompt "$PANEL_PROMPT " --header "$(printf ' \n%s' "$(panel_hint)")" --height="$_h" "$@"
 }
+glance_row() {   # glance_row WIDTH INDENT GLYPH FILE -> the glance, its first line padded so GLYPH sits in the last cell; widths in characters, not bytes (a Spanish word has accents)
+    LC_ALL=C awk -v w="$1" -v i="$2" -v g="$3" 'function cw(s,   t) { t = s; gsub(/[\200-\277]/, "", t); return length(t) } NR == 1 { n = w - 1 - cw(i) - cw($0); if (n < 1) n = 1; printf "%s%s%" n "s%s\n", i, $0, "", g; next } { print i $0 }' "$4"
+}
 panel_head() {   # -> the lines over the list: the glance with the close glyph, the receipt when there is one, a row of air
     _in='  '; [ "${view:-home}" != about ] || _in=''   # the glance two cells in; the splash at the edge
-    awk -v w="$((cols - 2 * PANEL_IN))" -v i="$_in" -v g="$PANEL_DIM$PANEL_PROMPT$PANEL_UNMARK" 'NR == 1 { n = w - 1 - length(i) - length($0); if (n < 1) n = 1; printf "%s%s%" n "s%s\n", i, $0, "", g; next } { print i $0 }' "$TMP/glance"   # the glyph in the last cell
+    glance_row "$((cols - 2 * PANEL_IN))" "$_in" "$PANEL_DIM$PANEL_PROMPT$PANEL_UNMARK" "$TMP/glance"   # the glyph in the last cell
     [ ! -s "$TMP/receipt" ] || { echo; sed "s/^/$_in/" "$TMP/receipt"; }
     echo
 }
@@ -141,7 +144,7 @@ panel_loop() {   # panel_loop SECTION -- the window: the glance, the receipt and
         CLOSE_COL=$((cols - 2 * PANEL_IN - 1))   # the close glyph's cell: a click there, or one cell before it, closes
         if [ "$view" = about ]; then panel_about $((cols - 2 * PANEL_IN + 2)) > "$TMP/glance"; else panel_glance "$width" > "$TMP/glance"; fi
         : > "$TMP/receipt"
-        [ -z "$said" ] || printf '%s\n' "$said" | fold -s -w "$width" | while IFS= read -r _r; do panel_line_sign "$_r"; echo; done > "$TMP/receipt"   # the receipt: what the last pick or want did
+        [ -z "$said" ] || printf '%s\n' "$said" | wrap_text "$width" | while IFS= read -r _r; do panel_line_sign "$_r"; echo; done > "$TMP/receipt"   # the receipt: what the last pick or want did
         if panel_fzf_head; then
             panel_head > "$TMP/head"; n=$(grep -c '' "$TMP/head" || :)
             printf '\033[2J\033[H'; h=$lines
@@ -217,10 +220,10 @@ panel_about() {   # panel_about WIDTH -> the splash: the logo, the version, the 
                 _combo=${_l%% *}; _combo=${_combo%,}; _rest=${_l#* }
                 _n=0; _c2=$_combo; while [ -n "$_c2" ]; do case $_c2 in *+*) _p=${_c2%%+*}; _c2=${_c2#*+} ;; *) _p=$_c2; _c2='' ;; esac; _n=$((_n + ${#_p} + 3)); done
                 _pad=$((_k - _n + 1)); [ "$_pad" -ge 1 ] || _pad=1
-                _first=1; printf '%s\n' "$_rest" | fold -s -w "$_w" | while IFS= read -r _s; do
+                _first=1; printf '%s\n' "$_rest" | wrap_text "$_w" | while IFS= read -r _s; do
                     if [ -n "$_first" ]; then printf '%s%*s%s\n' "$(panel_keys "$_combo")" "$_pad" '' "$_s"; _first=''; else printf '%*s%s\n' "$_k" '' "$_s"; fi
                 done ;;
-            *) printf '%s\n' "$_l" | fold -s -w "$1" ;;
+            *) printf '%s\n' "$_l" | wrap_text "$1" ;;
         esac
     done
     echo; printf '%sMIT %s%s %sgithub.com/forgewright-ai/spark-shell%s\n' "$PANEL_DIM" "$PANEL_SEP" "$PANEL_UNMARK" "$PANEL_MARK" "$PANEL_UNMARK"

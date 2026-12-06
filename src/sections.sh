@@ -69,7 +69,7 @@ panel_glance_line() { echo "$(date '+%A %d %B') $PANEL_SEP $(clock_text)"; }   #
 panel_glance() {   # panel_glance WIDTH -> the lines over the list: the date, the clock, an alarm in red when there is one
     date '+%A %d %B'; echo
     clock_view "$PANEL_MARK" "$PANEL_UNMARK"
-    _a=$(panel_alarms); [ -z "$_a" ] || { echo; printf '%s\n' "$_a" | fold -s -w "$1" | sed "s/.*/$PANEL_RED&$PANEL_UNMARK/"; }
+    _a=$(panel_alarms); [ -z "$_a" ] || { echo; printf '%s\n' "$_a" | wrap_text "$1" | sed "s/.*/$PANEL_RED&$PANEL_UNMARK/"; }
 }
 panel_facts_short() {   # -> the bar's facts in a few words each, one line
     _s=''

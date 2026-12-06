@@ -25,6 +25,26 @@ failed_said=''
 row_part=''   # the part the step under way names in its rows: a write as root that fails is said under it
 run_verb=''   # an on or an off under way, as it was asked ("on desktop"): when it stops at a failure its last lines say the ways on
 root_why=''   # the system's last words on a write as root that failed
+text_width() {   # text_width TEXT -> _tw, the characters it shows (a cell each), not its bytes: ${#TEXT} counts bytes in dash; plain ASCII costs no process
+    case $1 in *[!\ -~]*) _tw=$(printf '%s' "$1" | LC_ALL=C tr -d '\200-\277' | wc -c); _tw=$((_tw)) ;; *) _tw=${#1} ;; esac
+}
+wrap_text() {   # wrap_text WIDTH -> stdin's lines broken at spaces, WIDTH characters at most (not bytes); one longer word breaks at the width, never inside a character
+    LC_ALL=C awk -v w="$1" '
+        function cw(s,   t) { t = s; gsub(/[\200-\277]/, "", t); return length(t) }
+        { n = split($0, a, " "); out = ""; ow = 0
+          if (n == 0) { print ""; next }
+          for (k = 1; k <= n; k++) {
+              x = a[k]; xw = cw(x)
+              while (xw > w) {
+                  if (out != "") { print out; out = ""; ow = 0 }
+                  c = 0; p = 0
+                  for (j = 1; j <= length(x); j++) { b = substr(x, j, 1); if (b !~ /[\200-\277]/) { if (c == w) break; c++ } p = j }
+                  print substr(x, 1, p); x = substr(x, p + 1); xw = cw(x)
+              }
+              if (out == "") { out = x; ow = xw } else if (ow + 1 + xw <= w) { out = out " " x; ow += 1 + xw } else { print out; out = x; ow = xw }
+          }
+          print out }'
+}
 row() {
     printf '%-6s %-12s %s\n' "$1" "$2" "${3:-}"
     [ "$1" != would ] || would=$((would + 1))

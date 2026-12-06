@@ -125,7 +125,7 @@ system_glance_updates() {   # -> the releases in use, then what the one in use b
     _tgn=0
     while IFS= read -r _l; do
         [ "$_tgn" = 0 ] || printf 'gap\n'
-        printf '%s\n' "$_l" | sed 's/`//g' | fold -s -w 64 | sed 's/ *$//; s/^/text\t/'
+        printf '%s\n' "$_l" | sed 's/`//g' | wrap_text 64 | sed 's/ *$//; s/^/text\t/'
         _tgn=$((_tgn + 1))
     done < "$TMP/glance.notes"
 }

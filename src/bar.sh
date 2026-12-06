@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # ---------------------------------------------------------------- the bar
 # sets: BAR_BT BAR_BT_OFF BAR_CPU BAR_DEGREES BAR_DEV BAR_DISK BAR_DND BAR_DND_PLAIN BAR_DUE BAR_DUE_PLAIN BAR_FULL BAR_GAP BAR_GROUP_GAP BAR_KB BAR_KB_PLAIN BAR_LAN BAR_LIGHT BAR_MEMORY BAR_MIC BAR_MIC_OFF BAR_NOTE BAR_OUT BAR_OUT_OFF BAR_PAD BAR_PALETTE BAR_PID BAR_PLAY BAR_PLAY_OFF BAR_PROC BAR_SHADE BAR_STEPS BAR_SYS BAR_TEMP BAR_VITALS BAR_WIFI BAR_WS_ORDER
-# reads: BAR_GROUPS BAR_MODULES BAR_TOGGLES CONFIG GLYPH_FAMILIES LAYOUT_ON OS PANEL_DOT PANEL_SEP PANEL_WARN REPO STATE_DIR TAB THEME_KEYS TMP WM_TRAY
+# reads: BAR_GROUPS BAR_MODULES BAR_TOGGLES CONFIG GLYPH_FAMILIES LANG_FN LAYOUT_ON OS PANEL_DOT PANEL_SEP PANEL_WARN REPO STATE_DIR TAB THEME_KEYS TMP WM_TRAY
 # spark's bar, or sway's own where it cannot run, reads `spark-shell bar status`:
 # i3bar JSON every 15 s and on SIGUSR1 to the pid in STATE_DIR/bar.pid
 BAR_SYS=${SPARK_SHELL_SYS:-/sys}      # tests: a fixture /sys and /proc
@@ -78,7 +78,7 @@ bar_esc() { printf '%s' "$1" | sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g; s/\\
 bar_span() { printf "<span foreground='#%s'>%s</span>" "$1" "$2"; }   # bar_span RRGGBB MARKUP
 bar_json() { printf '%s' "$1" | tr -d '\000-\037' | sed 's/\\/\\\\/g; s/"/\\"/g'; }   # bar_json TEXT -> TEXT as it goes inside a JSON string
 bar_str() { _bs=$1; case $_bs in *[\\\"]*|*[[:cntrl:]]*) _bs=$(bar_json "$_bs") ;; esac; }   # bar_str TEXT -> _bs, the same as bar_json; a plain TEXT costs no other program
-bar_cells() { _bc=$(printf '%s' "$1" | LC_ALL=C tr -d '\200-\277' | wc -c); _bc=$((_bc)); }   # bar_cells TEXT -> _bc, its characters, a cell each
+bar_cells() { text_width "$1"; _bc=$_tw; }   # bar_cells TEXT -> _bc, its characters, a cell each
 # a block of sway's bar, which draws full_text. CELLS is the widest the block gets, in cells of the bar's font; LABEL names
 # the control and its state in plain text; MORE is words: control=toggle|level (open when none), state=unavailable (ok
 # when none)
@@ -324,7 +324,7 @@ kb_active_now() {
 }
 
 # --- the line
-bar_kw() { _kw=1; [ -z "$_bw" ] || _kw=${#1}; }   # bar_kw SIGN -> _kw, its cells: one for a sign, its letters for a word
+bar_kw() { _kw=1; [ -z "$_bw" ] || { text_width "$1"; _kw=$_tw; }; }   # bar_kw SIGN -> _kw, its cells: one for a sign, its letters for a word
 bar_failed() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-bar.failed.$1"; }   # bar_failed out|mic -> the mark that its last direct change failed; the next line says so, on spark's bar
 bar_snd() { if snd_apply "$@" >/dev/null; then rm -f "$(bar_failed "$1")"; else mkdir_private "${XDG_RUNTIME_DIR:-$STATE_DIR}"; : > "$(bar_failed "$1")"; return 1; fi; }   # bar_snd out|mic CHANGE -- a click's or a key's change; one that failed is marked, the next that works clears it
 # sound, read for either bar: _au its lines (nothing: no device), _aul the level (nothing: none to read), m 1 when
@@ -489,8 +489,8 @@ bar_fact_bat() {
     bat=$(bar_power); [ -n "$bat" ] || return 0
     cap=${bat%% *}; stt=${bat#* }; _bts=ok; _btt="$cap%"; _btl=$(tl 'battery %s%%' "$cap"); _btc=4; _bti=battery-half
     [ "$cap" -lt 75 ] || _bti=battery-full
-    [ "$stt" != Charging ] || { _bti=battery-charging; _btl=$(tl 'battery %s%%, charging' "$cap"); }
-    [ "$cap" -ge 15 ] || [ "$stt" = Charging ] || { _bts=wrong; _bti=battery-low; _btl=$(tl 'battery %s%%, low' "$cap"); }
+    [ "$stt" != Charging ] || { _bti=battery-charging; _btl=$(tl 'battery %s%% charging' "$cap"); }
+    [ "$cap" -ge 15 ] || [ "$stt" = Charging ] || { _bts=wrong; _bti=battery-low; _btl=$(tl 'battery %s%% low' "$cap"); }
     [ -z "$_bw" ] || { _btc=5; [ "$stt" != Charging ] || _btt="$_btt+"; }
     bar_sign '' bat "$_bti"
     bar_fact bat "$_bg" "$_btt" "$_btc" "$_bts" "$_btl"
@@ -611,8 +611,8 @@ bar_line() {   # -> a refresh's JSON array: the facts for spark's bar, the block
     bat=$(bar_power)
     if [ -n "$bat" ]; then
         cap=${bat%% *}; stt=${bat#* }; plus=''; c=$HEX_FG; _btl=$(tl 'battery %s%%' "$cap")
-        [ "$stt" != Charging ] || { plus=$(bar_span "$HEX_ACCENT" +); _btl=$(tl 'battery %s%%, charging' "$cap"); }
-        [ "$cap" -ge 15 ] || [ "$stt" = Charging ] || { c=$HEX_ANSI_1; _btl=$(tl 'battery %s%%, low' "$cap"); }
+        [ "$stt" != Charging ] || { plus=$(bar_span "$HEX_ACCENT" +); _btl=$(tl 'battery %s%% charging' "$cap"); }
+        [ "$cap" -ge 15 ] || [ "$stt" = Charging ] || { c=$HEX_ANSI_1; _btl=$(tl 'battery %s%% low' "$cap"); }
         if [ -n "$_bw" ]; then bar_add "$(bar_block bat '' "$(bar_span "$HEX_MUTED" bat) $(bar_span "$c" "$cap")$plus" 8 "$_btl")"
         else bar_add "$(bar_block bat '' "$(bar_gauge "$cap" 0 4 "$c") $(bar_span "$c" "$cap")$plus" 9 "$_btl")"; fi
     fi

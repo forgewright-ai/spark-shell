@@ -62,7 +62,7 @@ family_why() {   # family_why FILE [AS] -> nothing and 0 for a family this spark
     [ "$(LC_ALL=C tr -d '\n\t -~' < "$1" | wc -c)" -eq 0 ] || { echo "$(tl 'it holds a byte that is not plain text')"; return 1; }   # counted: to grep a NUL ends the line
     command -v jq >/dev/null 2>&1 || { echo "$(tl 'jq is not installed, and it reads a family')"; return 1; }
     _fw=$(jq -r --argjson fmt "$ART_FORMAT" "$FAMILY_RULES" "$1" 2>/dev/null) || { echo "$(tl 'it is not JSON')"; return 1; }
-    _fw=$(printf '%s\n' "$_fw" | scrub_text | sed -n 1p | cut -c1-200)   # a key of its own may be in it
+    _fw=$(printf '%s\n' "$_fw" | scrub_text | sed -n 1p | cut_chars 200)   # a key of its own may be in it
     [ -z "$_fw" ] || { echo "$_fw"; return 1; }
     set -- "$1" "${2:-$1}"; _fi=${2##*/}; [ "$_fi" != family.json ] || { _fi=${2%/family.json}; _fi=${_fi##*/}.json; }
     [ "$_fi" = "$(jq -r .id "$1").json" ] || { echo "$(tl "its id is not its file's name")"; return 1; }
@@ -327,7 +327,7 @@ art_wall_theirs() {   # -> 0 when the wallpaper is a picture or a color of the p
     if [ -n "$_awt" ]; then case ${WALLPAPER:-} in "$_awt"/*) return 1 ;; esac; fi
     wall_yours || wall_color
 }
-file_named() { printf '%s' "${1##*/}" | tr -d '\001-\037\177' | cut -c1-80; }   # file_named PATH -> its name, as plain words: it may be a stranger's
+file_named() { printf '%s' "${1##*/}" | tr -d '\001-\037\177' | cut_chars 80; }   # file_named PATH -> its name, as plain words: it may be a stranger's
 pic_why() {   # pic_why FILE -> nothing and 0 for a whole picture a screen can show (a PNG, JPEG, WebP or GIF, none that takes too long to show); else "FILE is why" in one line and 1
     _pwn=$(file_named "$1"); [ -f "$1" ] && [ -r "$1" ] || { echo "$_pwn is not a file that can be read"; return 1; }
     pic_magic "$1" || { echo "$_pwn is not a PNG, a JPEG, a WebP or a GIF"; return 1; }
@@ -351,7 +351,7 @@ art_media_ok() {   # art_media_ok FILE mp4|webp -> nothing and 0 for a loop (an 
         *) echo "$(tl 'no such kind')"; return 1 ;;
     esac
 }
-art_media_why() { printf '%s\n' "$1" | scrub_text | sed -n 1p | cut -c1-120; }   # art_media_why WHAT look.py SAID -> its first line, as plain words
+art_media_why() { printf '%s\n' "$1" | scrub_text | sed -n 1p | cut_chars 120; }   # art_media_why WHAT look.py SAID -> its first line, as plain words
 art_loop_of() {   # art_loop_of PICTURE -> the loop beside a picture of the theme's own (NAME.mp4 beside NAME.jpg), a plain MP4; else false
     _ald=$(theme_dir "${THEME:-none}"); [ -n "$_ald" ] || return 1
     case $1 in "$_ald"/*) ;; *) return 1 ;; esac

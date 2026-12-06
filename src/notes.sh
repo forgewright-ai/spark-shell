@@ -96,7 +96,7 @@ notes_act() {   # notes_act new|open|add|find [ARG]
             echo "new note: $2" ;;
         find) [ -n "$2" ] || { echo "$(tl 'find takes the words to look for')"; return 1; }
             notes_list | while IFS="$TAB" read -r _e _n _f; do
-                _l=$({ tail -n +2 "$_f" | grep -i -m1 -F -- "$2" || head -1 "$_f" | grep -i -F -- "$2"; } 2>/dev/null | sed 's/^[#*-]*[[:space:]]*//' | scrub_text | cut -c1-120) || continue
+                _l=$({ tail -n +2 "$_f" | grep -i -m1 -F -- "$2" || head -1 "$_f" | grep -i -F -- "$2"; } 2>/dev/null | sed 's/^[#*-]*[[:space:]]*//' | scrub_text | cut_chars 120) || continue
                 [ -z "$_l" ] || printf '%s\t%s\n' "$_n" "$_l"   # not false at the end: a last note with no match is no failure
             done > "$TMP/notes.found"
             _c=$(grep -c . "$TMP/notes.found" || :)

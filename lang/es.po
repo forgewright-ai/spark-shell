@@ -6658,11 +6658,11 @@ msgstr "teclado %s"
 msgid "battery %s%%"
 msgstr "batería %s%%"
 
-msgid "battery %s%%, charging"
-msgstr "batería %s%%, cargando"
+msgid "battery %s%% charging"
+msgstr "batería %s%% cargando"
 
-msgid "battery %s%%, low"
-msgstr "batería %s%%, baja"
+msgid "battery %s%% low"
+msgstr "batería %s%% baja"
 
 msgid "cpu %s%%"
 msgstr "cpu %s%%"

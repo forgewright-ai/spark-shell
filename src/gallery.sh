@@ -14,7 +14,7 @@ GALLERY_PIXELS_MAX=7680x4320   # either way round
 THEME_FILE_PICTURE_MAX=16777216   # a theme file's still: 16 MiB, its pictures in 4K
 GALLERY_WALLS=${XDG_DATA_HOME:-$HOME/.local/share}/spark-shell/gallery   # the wallpapers installed from it
 GALLERY_KEYS='FORMAT PALETTE WORDS WALLPAPER PICTURE FACE ALPHA ANIMATION GLYPH_FAMILY BAR_GLYPHS WALLPAPER_MOTION DIALOG_ICONS DIALOG_SPACING'   # what a shared theme may set: never the text size, the pointer or a file of the machine
-gallery_why() { scrub_text < "$TMP/gallery.why" | sed -n 1p | cut -c1-200; }   # -> why, as one line of plain words: some are a file's own
+gallery_why() { scrub_text < "$TMP/gallery.why" | sed -n 1p | cut_chars 200; }   # -> why, as one line of plain words: some are a file's own
 gallery_git() { GIT_TERMINAL_PROMPT=0 git -c protocol.allow=never -c protocol.https.allow=always -c protocol.file.allow=always -c core.hooksPath=/dev/null -c transfer.fsckObjects=true -c gc.auto=0 -c maintenance.auto=false "$@"; }   # https or a folder, no prompt, no hook, every object checked; no upkeep after a fetch (it rewrote the shallow file under the next one)
 gallery_said() { case $GALLERY_URL in https://github.com/forgewright-ai/spark-shell-gallery.git) echo forgewright-ai/spark-shell-gallery ;; *) printf '%s' "$GALLERY_URL" ;; esac; }
 gallery_num() { case ${1#gallery-v} in [1-9]|[1-9][0-9]|[1-9][0-9][0-9]|[1-9][0-9][0-9][0-9]|[1-9][0-9][0-9][0-9][0-9]|[1-9][0-9][0-9][0-9][0-9][0-9]) [ "${1%%v*}" = gallery- ] && printf '%s' "${1#gallery-v}" ;; *) return 1 ;; esac; }   # gallery_num gallery-vN -> N, 1 to 999999; false for any other name
