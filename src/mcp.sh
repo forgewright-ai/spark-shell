@@ -84,6 +84,7 @@ provide_watch() {   # SECTION PAGE CHECKSUM DELIVERY THUMB_REVISION THUMB_DELIVE
     while :; do
         provide_wait "$1" "$_every"
         ! proc_ended "$READER" || return 0
+        lang_follow || :   # a language chosen since: the rows summed in it, as the next answer says them
         _had=''; _delivery=''
         [ ! -f "$_seen" ] || { IFS= read -r _had; IFS= read -r _delivery; } < "$_seen" || :
         # Even an equal-content delivery resets what the client knows. A
@@ -150,6 +151,7 @@ provide_main() {   # provide_main SECTION
     exec 4<"$TMP/in" 6<&-
     _input_index=1; _input_used=0; INPUT_ENDED=''
     while IFS= read -r _msg <&4; do
+        lang_follow || :   # a language chosen while the page stands open: this answer says it
         case $_msg in
             input) rmdir "$TMP/input.wake" 2>/dev/null || :; provide_queued ;;
             "rows "*) _poke_keys=${_msg#rows }; _poke_keys=${_poke_keys% *}; rm -f "$PLOCK.rows.${_msg##*/}/${_poke_keys% *}.${_poke_keys#* }"; rmdir "$PLOCK.rows.${_msg##*/}" 2>/dev/null || :; provide_dispatch "$_msg" ;;

@@ -18,20 +18,12 @@ pub const MONTHS: [&str; 12] = [
 pub const DAYS: [&str; 7] = ["Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"];
 pub const WEEKDAYS: [&str; 7] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
-/// The names in the person's language, said once: the English ones are the catalog's keys.
-fn said() -> &'static (Vec<String>, Vec<String>, Vec<String>) {
-    static SAID: std::sync::OnceLock<(Vec<String>, Vec<String>, Vec<String>)> = std::sync::OnceLock::new();
-    SAID.get_or_init(|| {
-        let tr = |a: &[&str]| a.iter().map(|w| spark_theme::lang::tr(w)).collect::<Vec<_>>();
-        (tr(&MONTHS), tr(&DAYS), tr(&WEEKDAYS))
-    })
-}
 /// A date in the person's language: FMT is a message, %A the weekday, %d the day, %B the month and %Y the year.
 pub fn date_said(fmt: &str, weekday: usize, day: u32, month: usize, year: i32) -> String {
     spark_theme::lang::tr(fmt)
-        .replace("%A", weekday_name(weekday))
+        .replace("%A", &weekday_name(weekday))
         .replace("%d", &day.to_string())
-        .replace("%B", self::month(month))
+        .replace("%B", &self::month(month))
         .replace("%Y", &year.to_string())
 }
 /// A short month name, 0 for January: the catalog holds the twelve as one message, English the key.
@@ -50,17 +42,17 @@ fn short_names(msg: &str, i: usize) -> String {
         .map(str::to_string)
         .unwrap_or_else(|| msg.split(' ').nth(i).unwrap_or("").to_string())
 }
-/// A month's name, 0 for January.
-pub fn month(i: usize) -> &'static str {
-    &said().0[i % 12]
+/// A month's name, 0 for January, in the person's language as it is now: the English ones are the catalog's keys.
+pub fn month(i: usize) -> String {
+    spark_theme::lang::tr(MONTHS[i % 12])
 }
 /// A weekday's short head, 0 for Sunday.
-pub fn day_head(i: usize) -> &'static str {
-    &said().1[i % 7]
+pub fn day_head(i: usize) -> String {
+    spark_theme::lang::tr(DAYS[i % 7])
 }
 /// A weekday's name, 0 for Sunday.
-pub fn weekday_name(i: usize) -> &'static str {
-    &said().2[i % 7]
+pub fn weekday_name(i: usize) -> String {
+    spark_theme::lang::tr(WEEKDAYS[i % 7])
 }
 
 pub fn leap(y: i32) -> bool {

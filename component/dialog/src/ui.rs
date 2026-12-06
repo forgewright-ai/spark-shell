@@ -2276,7 +2276,7 @@ fn month(app: &App, pen: &mut Pen, x0: u16, top: u16, bottom: u16, k: i32) -> Op
     y += 1;
     for i in 0..7 {
         let d = crate::calendar::day_head((i + usize::from(app.monday_first)) % 7);
-        pen.put(x0 + i as u16 * 4, y, d, pal.muted, false, false);
+        pen.put(x0 + i as u16 * 4, y, &d, pal.muted, false, false);
     }
     y += 1;
     let end = (y + 6).min(bottom);

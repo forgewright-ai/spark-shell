@@ -3723,7 +3723,7 @@ fn calendar(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
         pen.text(
             x0,
             y + m.px(24.0),
-            crate::calendar::weekday_name(weekday(ty, tm, td) as usize % 7),
+            &crate::calendar::weekday_name(weekday(ty, tm, td) as usize % 7),
             Size::Small,
             t.accent,
             true,
@@ -3756,7 +3756,7 @@ fn calendar(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             );
             for i in 0..7 {
                 let d = crate::calendar::day_head((i + usize::from(app.monday_first)) % 7);
-                pen.text_end(mx + (i + 1) as f64 * cw - m.px(10.0), y + m.px(62.0), d, Size::Small, t.muted, false);
+                pen.text_end(mx + (i + 1) as f64 * cw - m.px(10.0), y + m.px(62.0), &d, Size::Small, t.muted, false);
             }
             for (w, wk) in weeks_from(yr, mo, app.monday_first).iter().enumerate() {
                 let base = y + m.px(68.0) + (w + 1) as f64 * m.px(34.0) - m.px(10.0);

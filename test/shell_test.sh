@@ -1091,6 +1091,26 @@ _lgrows() { printf '%s\n' '{"jsonrpc":"2.0","id":0,"method":"initialize","params
 _lges=$(_lgrows es); _lgen=$(_lgrows en)
 case $_lges in ''|'0 0') _lgok='' ;; *) _lgok=1 ;; esac
 [ -n "$_lgok" ] && [ "$_lges" = "$_lgen" ] && ok "language: System and its space page have rows in Spanish as in English ($_lges)" || bad "language: system provider empty in es" "es=$_lges en=$_lgen"
+# a language chosen while a page and the bar stand open: the page's next answer and the bar's next line say it, with
+# no reopen; the runtime folder's spark-shell.lang tells what stands open (home and the bar follow it at their tick)
+printf 'LANG_UI=en\n' > "$H/.config/spark-shell/config"; mkdir -p "$XDG_RUNTIME_DIR"; rm -f "$XDG_RUNTIME_DIR/spark-shell.lang"   # a session's runtime folder stands
+rm -rf "$H/lglive"; mkdir -p "$H/lglive"; mkfifo "$H/lglive/in"
+env -u SPARK_LANG sh "$SH" provide notes < "$H/lglive/in" > "$H/lglive/out" 2> "$H/lglive/err" & _lgp=$!
+exec 8> "$H/lglive/in"
+mcp_wire "$(rq 1 resources/read '{"uri":"spark-shell://notes/rows"}')" >&8
+_lgb=''; : > "$H/lglive/bar"; [ "$(uname -s)" = Darwin ] || { env -u SPARK_LANG SPARK_BAR=1 sh "$SH" bar status < /dev/null > "$H/lglive/bar" 2> "$H/lglive/bar.err" & _lgb=$!; }   # macOS draws its own bar
+_lga() { jq -r "select(.id == $1) | .result.contents[0].text" "$H/lglive/out" 2>/dev/null | jq -r '[.rows[] | .label // .text // empty] | join(" | ")' 2>/dev/null; }   # _lga ID -> the rows the answer ID says
+_lgw() { _lgi=0; while [ "$_lgi" -lt 600 ] && { [ -z "$(_lga "$1")" ] || { [ -n "$_lgb" ] && ! tail -1 "$H/lglive/bar" | grep -q "$2"; }; }; do sleep 0.1; _lgi=$((_lgi + 1)); done; }   # a minute at most: CI's busy runners
+_lgw 1 '"label":"time '; _lg1=$(_lga 1); _lgb1=$(tail -1 "$H/lglive/bar")
+_lgs=$(env -u SPARK_LANG sh "$SH" panel language use es 2>&1)
+printf '%s\n' "$(rq 2 resources/read '{"uri":"spark-shell://notes/rows"}')" >&8
+_lgw 2 '"label":"hora '; _lg2=$(_lga 2); _lgb2=$(tail -1 "$H/lglive/bar")
+exec 8>&-; [ -z "$_lgb" ] || { kill "$_lgb" 2>/dev/null || :; wait "$_lgb" 2>/dev/null || :; }; wait "$_lgp" 2>/dev/null || :
+[ "$(cat "$XDG_RUNTIME_DIR/spark-shell.lang" 2>/dev/null)" = es ] && ok "language: a choice writes the code to the runtime folder's spark-shell.lang ($_lgs)" || bad "language: chosen file" "$_lgs $(ls -l "$XDG_RUNTIME_DIR" 2>&1)"
+case $_lg1 in *'new note'*) case $_lg2 in *'nueva nota'*) _lgok=1 ;; *) _lgok='' ;; esac ;; *) _lgok='' ;; esac
+[ -n "$_lgok" ] && ok "language: a page that stands open answers in the language chosen since (new note, then nueva nota), no reopen" || bad "language: open page" "before: $_lg1; after: $_lg2; $(head -c 300 "$H/lglive/err")"
+[ -z "$_lgb" ] || { printf '%s' "$_lgb1" | grep -q '"label":"time ' && printf '%s' "$_lgb2" | grep -q '"label":"hora ' && ok "language: the bar's next line, asked for at once, says the language chosen (time, then hora)" || bad "language: open bar" "before: $_lgb1; after: $_lgb2; $(head -c 300 "$H/lglive/bar.err")"; }
+printf 'LANG_UI=en\n' > "$H/.config/spark-shell/config"; rm -f "$XDG_RUNTIME_DIR/spark-shell.lang"
 fi
 
 # --- 13. spark's own palettes, when its clone is at hand -------------------

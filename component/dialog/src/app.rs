@@ -9094,9 +9094,21 @@ impl App {
         if let Some(t) = &look.transitions {
             self.want_transitions(t, true);
         }
-        // a place in view reads again now; any other when it is next opened, once it is watched: what its provider
-        // makes apart for the new look (a screen's small picture) is said only to a host that watches, and a read
-        // made unseen left the display's map empty of pictures
+        self.read_places_again();
+        // the picture of the theme in use is asked for again: its page has the same name under another theme
+        self.files.peek = None;
+    }
+
+    /// The person chose another language while home stands open (spark_theme::lang::follow read the words again):
+    /// every place reads its rows again, in the language its provider now speaks, and the page is drawn again.
+    pub fn wear_language(&mut self) {
+        self.read_places_again();
+    }
+
+    /// A place in view reads again now; any other when it is next opened, once it is watched: what its provider
+    /// makes apart for the new look (a screen's small picture) is said only to a host that watches, and a read made
+    /// unseen left the display's map empty of pictures.
+    fn read_places_again(&mut self) {
         let home = self.view == View::Home;
         for p in self.providers.iter_mut() {
             if p.subscribed.is_some() || (home && HOME_STATES.contains(&p.label.as_str())) {
@@ -9105,8 +9117,6 @@ impl App {
                 p.last_read = None;
             }
         }
-        // the picture of the theme in use is asked for again: its page has the same name under another theme
-        self.files.peek = None;
     }
 
     /// A theme step's animation (#126): a folder of GIFs, `draw:PIECE` (drawn in the palette, #247), or nothing for
