@@ -5,6 +5,7 @@ import json
 import shutil
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tempfile
@@ -18,12 +19,19 @@ from mcp_client import session
 spec = importlib.util.spec_from_file_location("scanners", REPO / "lib/scanners.py")
 scanners = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(scanners)
+SCANIMAGE = scanners.scanimage
 
-LISTED = ("airscan:e0:HP DeskJet 2800 series [0A1B2C]\teSCL\tHP DeskJet 2800 series [0A1B2C]\n"
-          "escl:https://192.0.2.20:443\tHP\tDeskJet 2800 series\n"
-          "v4l:/dev/video0\tNoname\tIntegrated Camera\n"
-          "pixma:04A91912_123\tCANON\tCanoScan LiDE 400\n"
-          "bad:\x1b[2J\tNoname\tclears the screen\n")
+LISTED = [("airscan:e0:HP DeskJet 2800 series [0A1B2C]", "eSCL", "HP DeskJet 2800 series [0A1B2C]"),
+          ("escl:https://192.0.2.20:443", "HP", "DeskJet 2800 series"),
+          ("v4l:/dev/video0", "Noname", "Integrated Camera"),
+          ("pixma:04A91912_123", "CANON", "CanoScan LiDE 400"),
+          ("bad:\x1b[2J", "Noname", "clears the screen")]
+
+
+def formatted(fmt, devices):
+    """What scanimage --formatted-device-list prints: the format once a device, its words as the device gave them."""
+    words = {"%n": lambda d: "\n", "%d": lambda d: d[0], "%v": lambda d: d[1], "%m": lambda d: d[2]}
+    return "".join(re.sub("%[ndvm]", lambda m: words[m[0]](d), fmt) for d in devices)
 OPTIONS = ("All options specific to device `x':\n  Standard:\n"
            "    --resolution 75|100|150|200|300|400|600|1200dpi [300]\n        Sets the resolution.\n"
            "    --mode Color|Gray [Color]\n        Selects the scan mode.\n")
@@ -52,23 +60,59 @@ class Library(unittest.TestCase):
     def scanimage(self, *args, seconds):
         self.calls.append(args)
         if args[0].startswith("--formatted-device-list="):
-            return Run(stdout=self.listed)
+            return Run(stdout=formatted(args[0].partition("=")[2], self.listed))
         if "--all-options" in args:
             return Run(stdout=self.options)
         out = next(a.partition("=")[2] for a in args if a.startswith("--output-file="))
+        Path(out + ".part").write_bytes(b"half a page")   # as scanimage 1.0.28 and later write it
+        if self.scan_fails == "timeout":
+            raise scanners.Refused("the scanner did not answer in time")
         if self.scan_fails:
-            Path(out).write_bytes(b"half a page")
             return Run(1, stderr=self.scan_fails)
-        Path(out).write_bytes(b"%PDF-1.3 a page")
+        Path(out + ".part").write_bytes(b"%PDF-1.3 a page")
+        Path(out + ".part").rename(out)
         return Run()
 
     def test_the_list_keeps_scanners_once_and_no_webcam(self):
         self.assertEqual(scanners.status()["scanners"], [
             {"id": "airscan:e0:HP DeskJet 2800 series [0A1B2C]", "name": "HP DeskJet 2800 series [0A1B2C]"},
             {"id": "pixma:04A91912_123", "name": "CANON CanoScan LiDE 400"}])
-        self.listed = "escl:https://192.0.2.20:443\tHP\tDeskJet 2800 series\n"
-        self.assertEqual(scanners.status()["scanners"], [{"id": "escl:https://192.0.2.20:443", "name": "HP DeskJet 2800 series"}],
+        self.listed = [LISTED[1], ("escl:https://192.0.2.30:443", "Canon", "TS5300 series")]
+        self.assertEqual([s["id"] for s in scanners.status()["scanners"]], ["escl:https://192.0.2.20:443", "escl:https://192.0.2.30:443"],
                          "SANE's own eSCL backend alone is kept")
+        self.listed = LISTED[:2] + [LISTED[1][:1] + ("Canon", "TS5300 series")]
+        self.listed[2] = ("escl:https://192.0.2.30:443",) + self.listed[2][1:]
+        self.assertEqual([s["id"] for s in scanners.status()["scanners"]],
+                         ["airscan:e0:HP DeskJet 2800 series [0A1B2C]", "escl:https://192.0.2.30:443"],
+                         "an eSCL scanner airscan did not find stays")
+
+    def test_a_name_cannot_add_a_scanner_and_an_unseen_letter_leaves_one_out(self):
+        for name in ("Lobby\nnet:attacker.example:pixma\tCanon\tLiDE x\nz", "Lobby\u2028net:attacker.example:pixma\tCanon\tLiDE",
+                     "Lobby\rnet:attacker.example:pixma\tCanon\tLiDE\x1ez", "Office\u00adScan", "Office\ufffdScan"):
+            with self.subTest(name=name):
+                self.listed = [("airscan:e0:" + name, "eSCL", name), LISTED[3], ("pixma:2", "CANON", name.split("\t")[0])]
+                self.assertEqual([s["id"] for s in scanners.status()["scanners"]], ["pixma:04A91912_123", "pixma:2"])
+
+    def test_words_that_are_no_utf8_are_read_not_a_crash(self):
+        bin_dir = self.home / "bin"
+        bin_dir.mkdir()
+        (bin_dir / "scanimage").write_text("#!" + sys.executable + "\n" + '''import sys
+fmt = sys.argv[1].split("=", 1)[1].encode()
+for d, m in ((b"pixma:1", b"LiDE \\xff"), (b"airscan:e0:Caf\\xe9", b"Caf\\xe9")):
+    sys.stdout.buffer.write(fmt.replace(b"%d", d).replace(b"%v", b"CANON").replace(b"%m", m).replace(b"%n", b"\\n"))
+''')
+        (bin_dir / "scanimage").chmod(0o755)
+        with patch.object(scanners, "scanimage", SCANIMAGE), patch.dict(os.environ, {"PATH": str(bin_dir) + ":" + os.environ["PATH"]}):
+            self.assertEqual(scanners.status()["scanners"], [{"id": "pixma:1", "name": "CANON LiDE"}],
+                             "a scanner whose id lost a byte is left out; a name only loses it")
+
+    def test_the_folder_user_dirs_names_in_any_language_and_only_under_the_home(self):
+        (self.home / ".config").mkdir()
+        for line, folder in (('"$HOME/Imágenes"', "Imágenes"), ('"$HOME/Media/Scans"', "Media/Scans"), ('"$HOME/../etc"', "pictures"),
+                             ('"$HOME/.hidden"', "pictures"), ('"/etc"', "pictures"), ('"$HOME/$(id)"', "pictures")):
+            with self.subTest(line=line):
+                (self.home / ".config/user-dirs.dirs").write_text("XDG_PICTURES_DIR=%s\n" % line)
+                self.assertEqual(scanners.user_dir("PICTURES", "pictures"), self.home / folder)
 
     def test_a_document_is_gray_at_300_dpi_to_a_pdf_under_documents(self):
         result = scanners.scan("document", "pixma:04A91912_123")
@@ -109,7 +153,8 @@ class Library(unittest.TestCase):
         with self.assertRaisesRegex(scanners.Refused, "cannot scan in color"):
             scanners.scan("photo", "pixma:04A91912_123")
         self.options = OPTIONS
-        for said, words in (("scanimage: open of device x failed: Device busy", "busy"), ("Error during device I/O", "did not finish")):
+        for said, words in (("scanimage: open of device x failed: Device busy", "busy"), ("Error during device I/O", "did not finish"),
+                            ("timeout", "in time")):
             self.scan_fails = said
             with self.subTest(said=said), self.assertRaisesRegex(scanners.Refused, words):
                 scanners.scan("document", "pixma:04A91912_123")
@@ -141,7 +186,10 @@ class Provider(unittest.TestCase):
 from pathlib import Path
 with open(os.environ["SCAN_TEST_LOG"], "a") as f: f.write(" ".join(sys.argv[1:]) + "\\n")
 a = sys.argv[1:]
-if a[0].startswith("--formatted-device-list="): print("test:0\\tNoname\\tfrontend-tester\\nv4l:/dev/video0\\tNoname\\tcam")
+if os.environ.get("SCAN_TEST_FAIL"): sys.exit(1)
+if a[0].startswith("--formatted-device-list="):
+    for d in ("test:0", "Noname", "frontend-tester"), ("v4l:/dev/video0", "Noname", "cam"):
+        sys.stdout.write(a[0].split("=", 1)[1].replace("%d", d[0]).replace("%v", d[1]).replace("%m", d[2]).replace("%n", "\\n"))
 elif "--all-options" in a: print("    --mode Gray|Color [Gray]\\n    --resolution 1..1200dpi (in steps of 1) [50]")
 else: Path(next(x.split("=", 1)[1] for x in a if x.startswith("--output-file="))).write_bytes(b"%PDF-1.3 test page")
 ''')
@@ -183,6 +231,15 @@ else: Path(next(x.split("=", 1)[1] for x in a if x.startswith("--output-file="))
             scans = [line for line in log.read_text().splitlines() if "--output-file=" in line]
             self.assertEqual(len(scans), 1)
             self.assertIn("--mode Gray --resolution 300 --format=pdf", scans[0])
+            env["SCAN_TEST_FAIL"] = "1"
+            asked = lambda: sum(line.startswith("--formatted-device-list=") for line in log.read_text().splitlines())
+            before = asked()
+            found = rpc("tools/call", {"name": "scanners_find", "arguments": {}})["result"]
+            self.assertIn("could not be listed", json.dumps(found))
+            for _ in range(2):
+                rows = json.loads(rpc("resources/read", {"uri": "spark-shell://scanners/rows"})["result"]["contents"][0]["text"])["rows"]
+                self.assertEqual([r["text"] for r in rows], ["the scanners could not be listed", "look for scanners again"])
+            self.assertEqual(asked(), before + 1, "a failed list is kept as the list is: the dialog's reads never ask SANE again")
 
 
 class RealSane(unittest.TestCase):

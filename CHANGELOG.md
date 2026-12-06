@@ -10,8 +10,8 @@
 - A scan cut short leaves no file. A model can ask for a scan, and a
   person allows each one, since it reads whatever page is on the glass.
 - Settings lists printers too, beside scanners under devices.
-- `spark-shell panel scanners` lists them; `document SCANNER` or `photo
-  SCANNER` after it scans from a terminal.
+- `spark-shell panel scanners` lists them, and `document SCANNER` or
+  `photo SCANNER` after it scans from a terminal.
 - spark-shell on desktop installs SANE's scanimage and sane-airscan;
   `spark-shell update` on a desktop adds them.
 
