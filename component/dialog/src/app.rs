@@ -1513,7 +1513,7 @@ impl App {
             prov.reading && !prov.ready && felt(prov.last_read.unwrap_or(self.born))
             // the first reads go at the open
         });
-        first.map(|_| (Work::Read, format!("loading {}", self.title())))
+        first.map(|_| (Work::Read, spark_theme::lang::trf("loading %s", &self.title())))
     }
 
     /// The folder on screen while its rows have not come yet (System > Software, a big folder of files): its name and
@@ -3679,8 +3679,8 @@ impl App {
             Item::Hit(i) => self.hits.get(*i).map(|(_, r)| r.text.clone()),
             Item::StepOf(k) => self.step_call(*k).map(|c| self.step_words(&c)),
             Item::Here => self.picking.as_ref().map(|pk| pk.what.clone()),
-            Item::Dest(d) => Some(DESTS[*d].name.to_string()),
-            Item::Setting(i) => Some(SETTINGS[*i].1.to_string()),
+            Item::Dest(d) => Some(spark_theme::lang::tr(DESTS[*d].name)),
+            Item::Setting(i) => Some(spark_theme::lang::tr(SETTINGS[*i].1)),
             Item::Key(words, _) => Some(words.clone()),
             _ => None,
         }
@@ -8029,7 +8029,7 @@ impl App {
         if let Some(t) = &self.cfg.title {
             return scrub(t);
         }
-        match &self.view {
+        let title: String = match &self.view {
             View::Apps => "apps".into(),
             View::Home => "home".into(),
             View::Help => "help".into(),
@@ -8043,7 +8043,8 @@ impl App {
             View::Connections => "connections".into(),
             View::Preview => "view".into(),
             View::Found(k, _) => k.name().into(),
-        }
+        };
+        spark_theme::lang::tr(&title)
     }
 
     /// The window's title where the window wears the band: the dialog's name, then the place and what it holds
@@ -8056,8 +8057,8 @@ impl App {
         }
         let (name, place) = match (&self.cfg.title, &self.view) {
             (Some(t), _) => (t.clone(), String::new()),
-            (None, View::Home) => ("home".to_string(), String::new()),
-            (None, _) => ("home".to_string(), self.title()),
+            (None, View::Home) => (spark_theme::lang::tr("home"), String::new()),
+            (None, _) => (spark_theme::lang::tr("home"), self.title()),
         };
         let crumb: Vec<String> = [place, self.subtitle()].into_iter().filter(|s| !s.trim().is_empty()).collect();
         let whole = if crumb.is_empty() {

@@ -26,6 +26,14 @@ fn said() -> &'static (Vec<String>, Vec<String>, Vec<String>) {
         (tr(&MONTHS), tr(&DAYS), tr(&WEEKDAYS))
     })
 }
+/// A date in the person's language: FMT is a message, %A the weekday, %d the day, %B the month and %Y the year.
+pub fn date_said(fmt: &str, weekday: usize, day: u32, month: usize, year: i32) -> String {
+    spark_theme::lang::tr(fmt)
+        .replace("%A", weekday_name(weekday))
+        .replace("%d", &day.to_string())
+        .replace("%B", self::month(month))
+        .replace("%Y", &year.to_string())
+}
 /// A month's name, 0 for January.
 pub fn month(i: usize) -> &'static str {
     &said().0[i % 12]

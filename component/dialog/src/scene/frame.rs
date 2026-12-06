@@ -1135,14 +1135,13 @@ pub(super) fn calendar(app: &App, pen: &Pen, f: &Frame, items: &[Item]) -> Look 
     };
     let (dy, dm, dd) = lit_day.unwrap_or((ty, tm, td));
     let _ = lit_row;
-    let named = format!(
-        "{} {} {}",
-        crate::calendar::weekday_name(weekday(dy, dm, dd) as usize % 7),
-        dd,
-        crate::calendar::month((dm - 1) as usize)
-    );
-    let what = if (dy, dm, dd) == (ty, tm, td) { format!("today, {named}") } else { named };
-    let count = |n: usize| if n == 1 { "1 reminder".to_string() } else { format!("{n} reminders") };
+    let named = crate::calendar::date_said("%A %d %B", weekday(dy, dm, dd) as usize % 7, dd, (dm - 1) as usize, dy);
+    let what = if (dy, dm, dd) == (ty, tm, td) {
+        spark_theme::lang::trf("today, %s", &named)
+    } else {
+        named
+    };
+    let count = |n: usize| spark_theme::lang::trn(n as u64, "%s reminder", "%s reminders");
     let ahead = reminders.iter().filter(|r| (r.0, r.1, r.2) >= (ty, tm, td)).count();
     let mut look = Look {
         name: format!("{} {}", crate::calendar::month((month - 1) as usize), year),

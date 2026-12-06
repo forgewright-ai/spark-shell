@@ -77,6 +77,62 @@ msgstr "buscar en %s o preguntar"
 msgid "search or ask"
 msgstr "buscar o preguntar"
 
+# --- the calendar
+msgid "%d %B %Y"
+msgstr "%d de %B de %Y"
+
+msgid "today, %s"
+msgstr "hoy, %s"
+
+msgid "%s reminder"
+msgid_plural "%s reminders"
+msgstr[0] "%s recordatorio"
+msgstr[1] "%s recordatorios"
+
+# --- a group's heading in a page
+msgid "session"
+msgstr "sesión"
+
+# --- the dialog's chrome
+msgid "home"
+msgstr "inicio"
+
+msgid "conversation"
+msgstr "conversación"
+
+msgid "about"
+msgstr "acerca de"
+
+msgid "model"
+msgstr "modelo"
+
+msgid "view"
+msgstr "vista"
+
+msgid "places"
+msgstr "lugares"
+
+msgid "reminders"
+msgstr "recordatorios"
+
+msgid "windows"
+msgstr "ventanas"
+
+msgid "layouts"
+msgstr "disposiciones"
+
+msgid "cancel"
+msgstr "cancelar"
+
+msgid "talk"
+msgstr "hablar"
+
+msgid "attach"
+msgstr "adjuntar"
+
+msgid "loading %s"
+msgstr "cargando %s"
+
 # --- settings: a name, what it is for
 msgid "theme"
 msgstr "tema"

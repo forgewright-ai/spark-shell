@@ -974,14 +974,30 @@ fn line(app: &App, pen: &mut Pen, g: &Geo) {
     if app.cfg.talk && app.talk == Talk::Click {
         let listening = app.mode == Mode::Listening;
         let live = chips.contains(&3);
-        control(pen, &mut x, if listening { "cancel" } else { "talk" }, 3, listening, !live, live);
+        control(
+            pen,
+            &mut x,
+            &spark_theme::lang::tr(if listening { "cancel" } else { "talk" }),
+            3,
+            listening,
+            !live,
+            live,
+        );
     }
     if chips.contains(&4) {
         control(pen, &mut x, "remove", 4, false, false, true);
     }
     if chips.contains(&0) {
         let name = app.attachment.as_deref().map(|a| cut_middle(a.rsplit('/').next().unwrap_or(""), 16));
-        control(pen, &mut x, name.as_deref().unwrap_or("attach"), 0, name.is_some(), false, true);
+        control(
+            pen,
+            &mut x,
+            name.as_deref().unwrap_or(&spark_theme::lang::tr("attach")),
+            0,
+            name.is_some(),
+            false,
+            true,
+        );
     }
     // the draft: the row the cursor is on, each symbol in its cell so the cursor stands on it
     let room = ((x - tx) / m.cw).floor().max(crate::ui::DRAFT_MIN as f64) as usize;
@@ -1141,7 +1157,7 @@ fn path(app: &App, pen: &mut Pen, g: &Geo, items: &[Item], k: Kind) {
         );
     }
     let end = right - said - if count.is_empty() { 0.0 } else { m.px(16.0) };
-    let mut names = vec![("home".to_string(), Some(Target::Home))];
+    let mut names = vec![(spark_theme::lang::tr("home"), Some(Target::Home))];
     // the view of a file: its folder, then the file's own name, which is where you are
     let viewed = (app.view == View::Preview)
         .then(|| app.preview.as_ref().map(|pv| pv.row().text.clone()))
@@ -3660,7 +3676,7 @@ fn calendar(app: &App, pen: &mut Pen, g: &Geo, items: &[Item]) {
             t.accent,
             true,
         );
-        let day = format!("{} {} {}", td, crate::calendar::month((tm - 1) as usize), ty);
+        let day = crate::calendar::date_said("%d %B %Y", 0, td, (tm - 1) as usize, ty);
         let day = pen.fit(&day, Size::Title3, g.w - g.inset - x0);
         pen.text(x0, y + m.px(64.0), &day, Size::Title3, t.ink, false);
         y += m.px(DAY_H);

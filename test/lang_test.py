@@ -72,6 +72,8 @@ def used():
     for m in re.finditer(r"pub const (?:MONTHS|DAYS|WEEKDAYS): \[&str; \d+\] = \[(.*?)\];", cal, re.S):
         for w in re.findall(r'"([^"]+)"', m.group(1)):
             add(w, "component/dialog/src/calendar.rs")
+    for w in ("home", "conversation", "about", "model", "view", "places", "reminders", "windows", "layouts", "cancel", "talk", "attach", "session", "loading %s", "%d %B %Y", "today, %s"):
+        add(w, "component/dialog/src/app.rs title, window_title and the prompt's controls")   # words written as match arms, said through tr at the end
     add("click the mic", "component/dialog/src/ui.rs")
     add("off", "component/dialog/src/ui.rs")
     add("search or ask", "component/dialog/src/app.rs PLACEHOLDER")

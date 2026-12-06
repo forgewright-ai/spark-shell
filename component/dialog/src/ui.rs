@@ -851,7 +851,8 @@ pub const DRAFT_MIN: u16 = 8;
 fn tools(app: &App, pen: &mut Pen, y: u16, drawn: &mut Drawn) -> u16 {
     let w = pen.w;
     let chips = app.chips();
-    let mic = if app.mode == Mode::Listening { "cancel" } else { "talk" };
+    let mic_said = spark_theme::lang::tr(if app.mode == Mode::Listening { "cancel" } else { "talk" });
+    let mic = mic_said.as_str();
     // the mic while talk is click to talk; how talk works is a setting
     let mic_on = app.cfg.talk && app.talk == Talk::Click;
     let mic_w = if mic_on { cells(mic) as u16 + 2 } else { 0 };
@@ -866,7 +867,8 @@ fn tools(app: &App, pen: &mut Pen, y: u16, drawn: &mut Drawn) -> u16 {
         let left = end.saturating_sub(remove_w).saturating_sub(4 + 1 + DRAFT_MIN + 2);
         let room = (w / 4).min(left) as usize;
         let name = app.attachment.as_deref().map(|a| cut_middle(a.rsplit('/').next().unwrap_or(""), room));
-        let words = name.as_deref().unwrap_or("attach");
+        let attach = spark_theme::lang::tr("attach");
+        let words = name.as_deref().unwrap_or(&attach);
         if !words.is_empty() {
             let x = end.saturating_sub(remove_w + cells(words) as u16 + 2);
             let e = pen.control(x, y, words, app.chip_focus == Some(0), name.is_some(), false);
