@@ -27,6 +27,25 @@
   workspace you are on says "current"; the firewall row says "set up"
   or "not set up"; full-screen files call ~ the home folder.
 
+## v0.189
+
+- The printers page adds a printer: one CUPS finds on the network,
+  listed once however many ways it answers, or one typed by its name or
+  address. A printer that speaks IPP Everywhere needs no driver; any
+  other takes an installed driver that names its model. No printer is
+  shared.
+- Each printer opens a page of its own: the default, a test page, pause
+  and resume, paper size, source and type, two-sided, color, quality,
+  its jobs to cancel, and remove. The settings are yours alone, kept by
+  CUPS for your account, and undo puts the last one back.
+- A printer's line says what it reports, such as out of paper, ink low
+  or a jam, and one stopped by a fault is no longer called ready.
+- Adding a printer, removing one and a test page ask your approval.
+  Where CUPS lets only its administrators add or remove printers, the
+  page says so: the lpadmin group on most systems.
+- `spark-shell panel printers add ADDRESS`, `option`, `test`, `remove`
+  and `find` do the same in a terminal.
+
 ## v0.188.1
 
 - The progress indicator shows for every slow wait. System > space stood
