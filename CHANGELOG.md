@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.192.1
+
+- Connecting a saved Wi-Fi network while another one is in use waits for
+  NetworkManager to finish the switch. Under NetworkManager it could say
+  "native readback was unavailable" at once while the switch went on.
+
 ## v0.191
 
 - Spark-shell speaks Spanish, the first language. Choose English, Spanish
