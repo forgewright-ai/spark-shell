@@ -34,6 +34,8 @@ pub enum HintKey {
     Trash,
     Actions,
     CopyPath,
+    /// The lit file or folder, or the selected ones, in a zip (v0.193).
+    Compress,
     Select,
     Pane,
     /// The lit screen moved to a side of its neighbor (the display page's map, v0.167).
@@ -2509,6 +2511,7 @@ impl App {
             ("files", "new folder", k(HintKey::New)),
             ("files", "move to trash", k(HintKey::Trash)),
             ("files", "copy path", k(HintKey::CopyPath)),
+            ("files", "compress to a zip", k(HintKey::Compress)),
             ("files", "open or switch panes", k(HintKey::Pane)),
             (
                 "files",
@@ -7391,6 +7394,7 @@ impl App {
         if step.contract.is_none() {
             step.contract = self.tool_of(&step).cloned();
         }
+        self.files_aim(&mut step);
         let typed = self.query().trim().to_string();
         if step.who != Who::Model && !typed.is_empty() && step.call.ask.len() == 1 && NEW_STEPS.contains(&step.call.name.as_str()) {
             let field = step.call.ask.remove(0);
@@ -7727,6 +7731,14 @@ impl App {
                         }
                     } else {
                         self.refuse(&spark_theme::lang::tr("that file is not under your home: not attached"));
+                    }
+                }
+                // what a step made in the folder in front (an archive extracted, a zip): its row lit once the folder is
+                // read again, as a value changed keeps its row lit (v0.193)
+                if let Some(id) = sc.get("lit").and_then(Value::as_str) {
+                    if self.providers[idx].label == "files" && id.starts_with("files:") && id.len() <= 8192 && !id.chars().any(char::is_control) {
+                        self.in_list = true;
+                        self.keep_lit = Some(id.to_string());
                     }
                 }
                 // a list of the provider's own to open (a search's rows): opened as a row's children are
@@ -8435,9 +8447,15 @@ impl App {
             HintKey::Place(side) => self.map_place(side),
             HintKey::Help => self.help_key(),
             HintKey::Sort(by) => self.files_sort(by),
-            HintKey::Rename | HintKey::Open | HintKey::Copy | HintKey::Move | HintKey::New | HintKey::Trash | HintKey::Actions | HintKey::CopyPath => {
-                self.row_key(key)
-            }
+            HintKey::Rename
+            | HintKey::Open
+            | HintKey::Copy
+            | HintKey::Move
+            | HintKey::New
+            | HintKey::Trash
+            | HintKey::Actions
+            | HintKey::CopyPath
+            | HintKey::Compress => self.row_key(key),
         }
     }
 

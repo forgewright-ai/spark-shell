@@ -6,7 +6,7 @@ use crate::keys::Bindings;
 use crate::scrub::cut_words;
 
 /// The steps the menu writes in its own places (the dialog design notes, F9); what else a row offers follows them.
-const MENU_HOLDS: [&str; 9] = [
+const MENU_HOLDS: [&str; 10] = [
     "files_open",
     "files_app",
     "files_preview",
@@ -16,6 +16,7 @@ const MENU_HOLDS: [&str; 9] = [
     "files_trash",
     "files_attach",
     "files_reveal",
+    "files_compress",
 ];
 
 struct Lines {
@@ -150,6 +151,9 @@ impl State {
                 l.row("trash", Action::Transfer(Verb::Trash), &k(HintKey::Trash));
             }
             l.row(&spark_theme::lang::tr("deselect all"), Action::UncheckAll, "");
+            if a.checked.iter().any(|r| r.more.iter().any(|c| c.name == "files_compress")) {
+                l.row(&spark_theme::lang::tr("compress"), Action::Compress, &k(HintKey::Compress));
+            }
         } else if let Some(row) = &a.row {
             self.row_actions(l, row, keys);
         }
@@ -219,6 +223,10 @@ impl State {
         }
         if checkable(row) {
             l.row("select", Action::Check(row.id.clone()), &k(HintKey::Select));
+        }
+        // the last of the row's own: an archive has none (v0.193)
+        if step("files_compress").is_some() {
+            l.row(&spark_theme::lang::tr("compress"), Action::Compress, &k(HintKey::Compress));
         }
         for call in row.more.iter().filter(|c| !MENU_HOLDS.contains(&c.name.as_str())) {
             if asks_name(call) {

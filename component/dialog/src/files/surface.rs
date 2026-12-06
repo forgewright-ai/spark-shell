@@ -425,7 +425,7 @@ impl App {
         let Page::Actions(a) = &self.files.page else { return true };
         let on_row = |c: &Call| a.row.as_ref().is_some_and(|r| r.tool.iter().chain(r.more.iter()).any(|s| s == c));
         let aimed = match action {
-            Action::View | Action::CopyPath | Action::Transfer(_) | Action::Check(_) => true,
+            Action::View | Action::CopyPath | Action::Transfer(_) | Action::Compress | Action::Check(_) => true,
             Action::Open(uri) => a.row.as_ref().is_some_and(|r| r.children.as_ref() == Some(uri)),
             Action::Step(call) | Action::Ask(call, _) => on_row(call),
             Action::UncheckAll | Action::ClosePane | Action::OpenPane | Action::Answer(..) | Action::Pick => false,
@@ -521,6 +521,10 @@ impl App {
             Action::Transfer(verb) => {
                 self.files_to_list();
                 self.files_transfer_now(verb);
+            }
+            Action::Compress => {
+                self.files_to_list();
+                self.files_compress_now();
             }
             Action::Answer(answer, all) => self.files_conflict_answer(answer, all),
             Action::Pick => {
@@ -1101,6 +1105,7 @@ impl App {
             HintKey::Move => spark_theme::lang::tr("nothing to move here"),
             HintKey::New => spark_theme::lang::tr("no new folder here"),
             HintKey::Trash => spark_theme::lang::tr("nothing to trash here"),
+            HintKey::Compress => spark_theme::lang::tr("nothing to compress here"),
             _ => spark_theme::lang::tr("no actions here"),
         }
     }
@@ -1158,6 +1163,7 @@ impl App {
             HintKey::Move => self.files_transfer_now(Verb::Move),
             HintKey::Trash => self.files_transfer_now(Verb::Trash),
             HintKey::CopyPath => self.files_copy_path(),
+            HintKey::Compress => self.files_compress_now(),
             HintKey::New => {
                 let rows = self.folder.as_ref().map(|(_, _, r)| folder_actions(r)).unwrap_or_default();
                 match rows.into_iter().find(|c| c.name == "files_new_folder") {
@@ -1254,6 +1260,63 @@ impl App {
         let transfers = self.files_steps(p, verb, &chosen, Some(&here));
         let dest = other.rows.clone().unwrap_or_default();
         self.files_transfer(verb, transfers, Some((other.title(), dest)));
+    }
+
+    /// Alt+F5 (v0.193): the selected files and folders, else the lit one, in one zip beside them, or in the other pane
+    /// where two stand, as copy and move go there. One step: its receipt and its undo are the zip's.
+    fn files_compress_now(&mut self) {
+        let Some((p, _)) = self.files_pane_view() else { return };
+        let Some((_, _, rows)) = self.folder.clone() else {
+            return self.refuse(NOT_COME);
+        };
+        if self.running.is_some() || self.files.batch.is_some() {
+            return self.reply(Mark::Note, &spark_theme::lang::tr("wait for the current action's result"));
+        }
+        if self.files_hidden_refused() {
+            return;
+        }
+        let mut chosen: Vec<Row> = if self.files_checks_any() { self.files_checked_rows(&rows) } else { vec![] };
+        if chosen.is_empty() {
+            if let Some(Item::Folder(i)) = self.picks().get(self.sel).filter(|_| self.in_list) {
+                chosen.extend(rows.rows.get(*i).filter(|r| checkable(r)).cloned());
+            }
+        }
+        let call = chosen.iter().find_map(|r| r.more.iter().find(|c| c.name == "files_compress").cloned());
+        let (Some(mut call), Some(first)) = (call, chosen.iter().find_map(path_of)) else {
+            return self.files_nothing(HintKey::Compress);
+        };
+        let rest: Vec<Value> = chosen.iter().filter_map(path_of).filter(|q| *q != first).map(Value::String).collect();
+        call.arguments.insert("path".into(), Value::String(first.clone()));
+        if !rest.is_empty() {
+            call.arguments.insert("with".into(), Value::Array(rest));
+        }
+        let line = self.step_line(p, &call, &name_of(&first));
+        self.run(Step {
+            contract: None,
+            prov: p,
+            call,
+            who: Who::Person,
+            line,
+            typed: true,
+        });
+    }
+
+    /// A person's extract or compress lands in the other pane where two stand and it shows another folder, as copy and
+    /// move do; the pane in front keeps its place (v0.193). A step that says where already keeps it.
+    pub(crate) fn files_aim(&self, step: &mut Step) {
+        let ours = matches!(step.call.name.as_str(), "files_extract" | "files_compress");
+        if !ours || step.who == Who::Model || step.call.arguments.contains_key("to") || !self.panes_drawn() {
+            return;
+        }
+        if self.providers.get(step.prov).is_none_or(|p| p.label != "files") {
+            return;
+        }
+        let Some(here) = self.files.other.as_ref().and_then(|o| o.here()) else {
+            return;
+        };
+        if self.folder.as_ref().and_then(|(_, _, r)| r.here.as_deref()) != Some(here.as_str()) {
+            step.call.arguments.insert("to".into(), Value::String(here));
+        }
     }
 
     /// Each chosen row's step for the verb, its destination filled; a row with no such step is refused by name.
