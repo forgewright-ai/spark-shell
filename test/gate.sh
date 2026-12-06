@@ -5,7 +5,8 @@
 # against a release build), every python3 test ci.yml runs, read from ci.yml
 # itself so a step added there runs here too, then the suite on this
 # machine (a real Linux's is CI's, #194). One line a check; the first
-# failure is named, with its log, and the gate stops.
+# failure is named, with its log's end and its whole log kept in $TMPDIR,
+# and the gate stops.
 #   sh test/gate.sh           everything
 #   sh test/gate.sh --quick   all but the two suites (the pre-push hook)
 #   sh test/gate.sh --list    the checks, one a line; nothing runs
@@ -39,10 +40,14 @@ checks() {
 if [ -n "$list" ]; then checks; exit 0; fi
 
 n=0
-step() {   # step NAME COMMAND... -- one check: ok and on, or FAIL with the end of its log and exit 1
+step() {   # step NAME COMMAND... -- one check: ok and on, or FAIL with the end of its log, the whole log kept, and exit 1
     n=$((n + 1))
-    if "$@" > "$logs/$n.log" 2>&1; then printf 'ok    %s\n' "$_name"
-    else printf 'FAIL  %s\n' "$_name"; tail -20 "$logs/$n.log" | sed 's/^/      /'; exit 1; fi
+    if "$@" > "$logs/$n.log" 2>&1; then printf 'ok    %s\n' "$_name"; return; fi
+    printf 'FAIL  %s\n' "$_name"; tail -20 "$logs/$n.log" | sed 's/^/      /'
+    # the logs go on exit; a failure that passes alone is read later from its kept copy
+    kept=${TMPDIR:-/tmp}; kept=${kept%/}/gate-fail-$(printf '%s' "$_name" | sed 's,.*/,,; s/\.py$//; s/[^A-Za-z0-9_.-]/-/g')-$(date +%Y%m%d-%H%M%S).log
+    cp "$logs/$n.log" "$kept" && printf '      the whole log: %s\n' "$kept"
+    exit 1
 }
 
 # --- the lint job's checks, as ci.yml writes them
