@@ -207,7 +207,8 @@ pub fn trn(n: u64, one: &str, many: &str) -> String {
 /// point"), the one place every size and measure goes through.
 pub fn num(text: &str) -> String {
     let mark = tr("decimal point");
-    if mark == "." || mark == "decimal point" {   // English has no catalog: the key comes back as it is
+    if mark == "." || mark == "decimal point" {
+        // English has no catalog: the key comes back as it is
         return text.to_string();
     }
     let c: Vec<char> = text.chars().collect();
