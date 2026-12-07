@@ -175,7 +175,7 @@ tool_spec_scanners() {   # the scanners tools
         scanners_document) _ts=scanners _ta=document _tp=scanner _tk=string _th=a _tt='scanners document SCANNER' _td='Scan a new document in gray to a PDF in documents/scans: every sheet in the feeder, else the page on the glass. Requires human authorization. scanner is a row'"'"'s own, exactly as written.' ;;
         scanners_page)     _ts=scanners _ta=page _tp=scanner _tk=string _th=a _tt='scanners page SCANNER' _td='Add the next pages to the document being scanned on the scanner: every sheet in the feeder, else the page on the glass. Requires human authorization.' ;;
         scanners_save)     _ts=scanners _ta=save _th='' _tt='scanners save' _td='Finish the document being scanned; its PDF stays as it is.' ;;
-        scanners_discard)  _ts=scanners _ta=discard _th=da _tt='scanners discard' _td='Move the document being scanned to the trash. Requires human authorization.' ;;
+        scanners_discard)  _ts=scanners _ta=discard _th=a _tt='scanners discard' _td='Move the document being scanned to the trash. Requires human authorization.' ;;
         scanners_photo)    _ts=scanners _ta=photo _tp=scanner _tk=string _te='format?:jpeg|png' _th=a _tt='scanners photo SCANNER' _td='Scan the photo on the scanner in color to a JPEG, or a PNG, in pictures/scans. Requires human authorization. scanner is a row'"'"'s own, exactly as written.' ;;
         scanners_find)     _ts=scanners _ta=find _th=r _tt='scanners find' _td='Look for scanners again, as one turned on since the list was made.' ;;
         *) return 1 ;;
