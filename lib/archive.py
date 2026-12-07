@@ -413,7 +413,17 @@ def extract(path, folder):
         # the links last, then each one resolved as it now stands: inside the folder or the archive is refused
         for dest, target in links:
             os.symlink(target, dest)
+        if not tops:
+            raise Refused('it holds nothing')
+        # one item at the top lands as it is; more go in a folder named after the archive. Links are judged against
+        # the folder that lands: a lone top item's own, never the work folder around it
+        top = next(iter(tops))
+        alone = len(tops) == 1 and not top.startswith('.') and len(top.encode()) <= 255
         root = os.path.realpath(work)
+        if alone:
+            if os.path.islink(os.path.join(work, top)):
+                raise Refused('it holds a link to %s, outside its folder', CONTROL.sub('?', os.readlink(os.path.join(work, top))[:200]))
+            root = os.path.realpath(os.path.join(work, top))
         for dest, target in links:
             real = os.path.realpath(dest)
             if real != root and not real.startswith(root + os.sep):
@@ -424,11 +434,7 @@ def extract(path, folder):
                 os.utime(dest, (m.mtime, m.mtime))
             except (OSError, OverflowError):
                 pass
-        if not tops:
-            raise Refused('it holds nothing')
-        # one item at the top lands as it is; more go in a folder named after the archive
-        top = next(iter(tops))
-        if len(tops) == 1 and not top.startswith('.') and len(top.encode()) <= 255:
+        if alone:
             src = os.path.join(work, top)
             made = place(src, folder, top, os.path.isdir(src) and not os.path.islink(src))
         else:

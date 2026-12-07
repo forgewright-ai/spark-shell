@@ -3288,6 +3288,9 @@ class Archives(unittest.TestCase):
             # each link inside alone, out once followed through the other: judged as they stand on the disk
             ("link-chain", [("x/y/d", ("link", "../..")), ("l2", ("link", "x/y/d/../z")), ("f", b"1")], "tar", "outside its folder"),
             ("under-a-link", [("d", ("link", "sub")), ("sub", None), ("d/f", b"x")], "tar", "not a folder"),
+            # one folder at the top lands as it is: its links are judged in it, not in the folder around it
+            ("lone-folder-up", [("a", None), ("a/up", ("link", "..")), ("a/peek", ("link", "../secret.txt"))], "tar", "outside its folder"),
+            ("lone-link", [("notes.txt", ("link", "secret.txt"))], "tar", "outside its folder"),
             ("windows-absolute", [("C:\\evil.txt", b"x")], "zip", "an absolute path"),
             ("backslash-up", [("a\\..\\..\\evil", b"x")], "zip", "leaves its folder"),
             ("control", [("a\nb", b"x")], "zip", "control character"),
