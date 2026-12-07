@@ -201,6 +201,7 @@ saver_step() {   # saver_step NAME -> the receipt; 1 when refused (theme saver, 
     echo "$(tl 'idle screen shows %s' "$(saver_words "$1")")"
 }
 saver_can() { case ${SAVER_CAN_NOW:-} in 1) return 0 ;; 0) return 1 ;; esac; _sver=$(saver_version); [ -n "$_sver" ] && [ "$(python3 "$REPO/lib/saver.py" --version 2>/dev/null)" = "$_sver" ]; }   # a real python3, not a stub
+saver_enum() { _sve=''; for _sn in $SAVER_OWN $SAVER_NAMES; do _sve="${_sve:+$_sve|}$_sn"; done; printf '%s' "$_sve"; }   # clock|art|... for a tool's enum, with no process started
 saver_known() { for _sn in $SAVER_OWN $SAVER_NAMES; do [ "$_sn" != "$1" ] || return 0; done; return 1; }   # saver_known NAME
 saver_words() { case $1 in clock) echo "$(tl 'the clock alone')" ;; art) echo "$(tl 'the art, the clock over it')" ;; *) echo "$(tl 'the %s screensaver' "$1")" ;; esac; }   # saver_words NAME
 saver_problem() {   # saver_problem NAME -> why not, or nothing
