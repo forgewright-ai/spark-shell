@@ -513,6 +513,25 @@ fn a_look_changed_outside_is_worn_and_every_place_reads_again() {
     assert!(app.providers[0].dirty, "a place in view reads now");
 }
 
+/// A language chosen while home stands open (spark_theme::lang::follow): every place reads its rows again, in the
+/// language its provider now speaks, the one in view now and any other when it is next opened. No reopen.
+#[test]
+fn a_language_chosen_while_open_has_every_place_read_again() {
+    let (mut app, rx, _calls) = theme();
+    assert!(pump(&mut app, &rx, |a| !a.providers[0].dirty && !a.providers[0].rows.rows.is_empty()));
+    app.wear_language();
+    assert!(
+        app.providers.iter().all(|p| p.dirty || p.last_read.is_none()),
+        "each place is read again: one in view now, any other when it is next opened"
+    );
+    app.providers[0].subscribed = None;
+    app.providers[0].dirty = false;
+    app.providers[0].last_read = Some(std::time::Instant::now());
+    app.view = View::Section(0);
+    app.wear_language();
+    assert!(!app.providers[0].dirty && app.providers[0].last_read.is_none());
+}
+
 /// What a fresh review of the picker and the forms found, each held here.
 #[test]
 fn a_color_pasted_is_the_color_used_and_a_name_typed_survives_the_arrows() {

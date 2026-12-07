@@ -19,8 +19,8 @@ space for windows changes and both move to the halves of the space as it is
 now, then back; a window dragged by hand stays where it was dragged (#264).
 The space changes by spark-winpad docked at the left as a toolbar when
 SPARK_SHELL_WINPAD names a build (the pad runs spark-shell desktop window refit
-when its strip changes), else by spark-shell bar text, the bar at the top
-taller, then thin again (bar text runs the refit after the bar's new
+when its strip changes), else by spark-shell bar size, the bar at the top
+taller, then thin again (bar size runs the refit after the bar's new
 height). Then the space changes and comes back between two refits (#273):
 a strip like the pad's, from a client of the proof's own, shown and gone
 with nothing between, and the refit after puts the halves back, their
@@ -234,7 +234,7 @@ def main():
         return (done.stdout + done.stderr).strip()
 
     # spark-shell's own render, no sway running yet: its gaps, its edge, the bar's font and the rule for a new window
-    spark("bar", "text", "10")
+    spark("bar", "size", "10")
     render = (root / ".config/sway/config").read_text()
     picked = [line for line in render.splitlines()
               if re.match(r"(gaps (inner|outer) |default_border |default_floating_border |for_window \[tiling\] |for_window \[app_id=\"spark-dialog\" tiling\] |font pango:|titlebar_|title_align )", line)]
@@ -417,8 +417,8 @@ def main():
                 key("min", j)
                 how = "spark-winpad docked at the left as a toolbar"
             else:
-                spark("bar", "text", "30")
-                how = "the bar at the top taller (spark-shell bar text 30)"
+                spark("bar", "size", "30")
+                how = "the bar at the top taller (spark-shell bar size 30)"
             changed = settle(lambda: workspace("4")["rect"] != first, 8)
             now = places(workspace("4")["rect"])
             moved = settle(lambda: fills(rect(node(h)), now["left half"]) and fills(rect(node(i)), now["right half"]), 8)
@@ -434,8 +434,8 @@ def main():
                 key("restore", j)   # the pad's last window back: the pad goes, and its strip with it
                 how = "the pad gone"
             else:
-                spark("bar", "text", "10")
-                how = "the bar thin again (spark-shell bar text 10)"
+                spark("bar", "size", "10")
+                how = "the bar thin again (spark-shell bar size 10)"
             back = settle(lambda: workspace("4")["rect"] != second, 10)
             again = places(workspace("4")["rect"])
             home = settle(lambda: fills(rect(node(h)), again["left half"]), 8)

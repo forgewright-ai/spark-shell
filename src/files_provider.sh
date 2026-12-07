@@ -12,7 +12,7 @@ provide_files_rows() {   # provide_files_rows [URI] -> the rows the uri names: t
     case $_fu in
         spark-shell://files/rows)
             files_roots | while IFS= read -r _fr; do [ -n "$_fr" ] && printf 'files:root:%s\037opens\037%s\037%s\037\037\037\037\037\037root\037\n' "$(files_b64 "$_fr")" "$(files_home "$_fr" | scrub_text)" "$(files_uri "$_fr")"; done > "$TMP/files.rows"
-            _ft='files' ;;
+            _ft='files'; _fst=$(files_home_state) ;;   # what home's line says of it, read again with the rows: a new file, a language chosen
         spark-shell://files/rows/trash)   # the trash, opened as a folder
             files_trash_rows > "$TMP/files.rows"; _ft='trash' ;;
         spark-shell://files/rows/find/?*|spark-shell://files/rows/say/?*|spark-shell://files/rows/match/?*)
@@ -36,20 +36,25 @@ provide_files_rows() {   # provide_files_rows [URI] -> the rows the uri names: t
             [ "$FILES_N" -eq 0 ] || { _fx="files"; [ "$FILES_N" != 1 ] || _fx="file"; _fw="${_fw:+$_fw $PANEL_SEP }$(files_num "$FILES_N") $_fx $PANEL_SEP $(files_size "$FILES_B")"; }
             printf 'files:here\037opens\037this folder %s %s\037\037%s\037\037\037\037\037here\037\n' "$PANEL_SEP" "${_fw:-empty}" "$_fp" >> "$TMP/files.rows" ;;
     esac
-    jq -Rn --arg t "$_ft" --arg here "$_fhere" --arg fm "$_ffm" --arg st "${_fst:-}" '
+    jq -Rn --arg t "$_ft" --arg here "$_fhere" --arg fm "$_ffm" --arg st "${_fst:-}" --arg ax "$(files_archive_suffixes)" '
         def steps: (if $fm != "" then [{name: "files_reveal", said: "reveal in the system file manager"}] else [] end) + [{name: "files_rename", ask: ["name"], said: "rename"},
             {name: "files_move", pick: "to", said: "move to a folder"}, {name: "files_copy", pick: "to", said: "copy to a folder"}, {name: "files_trash", said: "trash"}];
-        # the steps once a list, by kind: a row of a kind takes them with its own path, so a page of a thousand stays small
-        {file: {tool: {name: "files_open", said: "open"}, more: ([{name: "files_app", said: "open in app"}, {name: "files_preview", said: "view"}, {name: "files_attach", said: "attach"}] + steps)},
-         dir: ({more: ((if $fm != "" then [{name: "files_app", said: "open in app"}] else [] end) + steps)} + (if $fm != "" then {tool: {name: "files_browse", said: "open in the system file manager"}} else {} end)),
-         trashed: {tool: {name: "files_restore", said: "restore"}, more: [{name: "files_purge", said: "delete for good"}]}} as $kinds |
+        def opens: [{name: "files_app", said: "open in app"}, {name: "files_preview", said: "view"}, {name: "files_attach", said: "attach"}];
+        # the steps once a list, by kind: a row of a kind takes them with its own path, so a page of a thousand stays small.
+        # An archive this computer can read extracts on Enter (v0.194) and has no compress
+        {file: {tool: {name: "files_open", said: "open"}, more: (opens + steps + [{name: "files_compress", said: "compress"}])},
+         archive: {tool: {name: "files_extract", said: "extract"}, more: (opens + steps)},
+         dir: ({more: ((if $fm != "" then [{name: "files_app", said: "open in app"}] else [] end) + steps + [{name: "files_compress", said: "compress"}])} + (if $fm != "" then {tool: {name: "files_browse", said: "open in the system file manager"}} else {} end)),
+         trashed: {tool: {name: "files_restore", said: "restore"}, more: [{name: "files_purge", said: "delete for good"}]}} as $kinds
+        | ($ax | split(" ") | map(select(. != ""))) as $axs |
         [inputs | split("\u001f") | {id: .[0], sign: .[1], text: .[2], children: (if .[3] == "" then null else .[3] end), path: .[4], c1: .[5], c2: .[6], group: (if .[7] == "" then null else .[7] end), c3: .[8], kind: .[9], preview: .[10], kw: .[11], stamp: .[12]}
+            | (.path | ascii_downcase) as $lp | if .kind == "file" and any($axs[]; . as $s | $lp | endswith($s)) then .kind = "archive" else . end
             | {path: .path} as $a
             | {id, sign, text: (.text | '"$SCRUB_JQ"'), children, group, columns: ([.c1, .c2, .c3] | if (.[2] // "") != "" and (.[0] // "") != "" then map((. // "") | '"$SCRUB_JQ"') else map(select(. != null and . != "") | '"$SCRUB_JQ"') end),   # a folder found keeps its empty date column, its folder under the folders of the files found
-               wide: (if (.kind == "file" or .kind == "dir") and (.kw // "") != "" then ([.kw, .c1, .stamp, .c3] | map((. // "") | '"$SCRUB_JQ"'))
+               wide: (if (.kind == "file" or .kind == "archive" or .kind == "dir") and (.kw // "") != "" then ([.kw, .c1, .stamp, .c3] | map((. // "") | '"$SCRUB_JQ"'))
                       elif .kind == "trashdir" or .kind == "drive" then (["", .c1, "", ""] | map((. // "") | '"$SCRUB_JQ"')) else null end),
-               page: (if .kind == "file" then "spark-shell://files/preview/" + (.id | ltrimstr("files:file:")) elif .kind == "dir" then "spark-shell://files/preview/" + (.id | ltrimstr("files:dir:")) else null end),
-               kind: (if .kind == "file" or .kind == "dir" or .kind == "trashed" then .kind else null end), args: (if .kind == "file" or .kind == "dir" then $a elif .kind == "trashed" then $a + {item: .kw} else null end),
+               page: (if .kind == "file" or .kind == "archive" then "spark-shell://files/preview/" + (.id | ltrimstr("files:file:")) elif .kind == "dir" then "spark-shell://files/preview/" + (.id | ltrimstr("files:dir:")) else null end),
+               kind: (if .kind == "file" or .kind == "archive" or .kind == "dir" or .kind == "trashed" then .kind else null end), args: (if .kind == "file" or .kind == "archive" or .kind == "dir" then $a elif .kind == "trashed" then $a + {item: .kw} else null end),
                more: (if .kind == "here" then [{name: "files_new_folder", arguments: $a, ask: ["name"], said: "new folder"}, {name: "files_new_text", arguments: $a, ask: ["name"], said: "new file"}]
                           + (if $fm != "" then [{name: "files_browse", arguments: $a, said: "open in the system file manager"}] else [] end)
                       elif .kind == "trash-here" then [{name: "files_empty", arguments: {}, said: "empty the trash"}] else null end),
@@ -192,7 +197,7 @@ files_call_sort() {   # files_call_sort ID TOOL ARGUMENTS -- the folder's order 
     _fsf=$(files_ok "$_fsp" dir) || { provide_refuse "$1" "files: that is not a folder in the folders given"; return 0; }
     files_result "$1" "$(files_order_words "$(files_order_set "$_fsf" "$_fsb")")"
 }
-files_result() {   # files_result ID RECEIPT [UNDO-TOOL UNDO-ARGS-JSON] [open=URI] -- a step's result: the receipt, its undo, the uri to open
+files_result() {   # files_result ID RECEIPT [UNDO-TOOL UNDO-ARGS-JSON] [open=URI|lit=ROW-ID] -- a step's result: the receipt, its undo, the uri to open or the row to light
     _fr=$(jq -cn --arg r "$2" '{receipt: $r}')
     case ${3:-} in files_restore|notes_restore)
         _fvi=$(cat "$TMP/trash.item" 2>/dev/null)
@@ -206,7 +211,10 @@ files_result() {   # files_result ID RECEIPT [UNDO-TOOL UNDO-ARGS-JSON] [open=UR
         set -- "$1" "$2" "$3" "$(printf '%s' "$4" | jq -c --arg v "$_fvs" '. + {expected:$v}')" "${5:-}" ;;
     esac
     [ -z "${3:-}" ] || _fr=$(printf '%s' "$_fr" | jq -c --arg n "$3" --argjson a "$4" '. + {undo: {name: $n, arguments: $a}}')
-    case ${5:-} in open=*) _fr=$(printf '%s' "$_fr" | jq -c --arg u "${5#open=}" '. + {open: $u}') ;; esac
+    case ${5:-} in
+        open=*) _fr=$(printf '%s' "$_fr" | jq -c --arg u "${5#open=}" '. + {open: $u}') ;;
+        lit=files:?*) _fr=$(printf '%s' "$_fr" | jq -c --arg l "${5#lit=}" '. + {lit: $l}') ;;   # the row of what was made, lit once the folder is read again (v0.194)
+    esac
     rpc_result "$1" "$(printf '%s' "$_fr" | jq -c '{content: [{type: "text", text: tojson}], structuredContent: ., isError: false}')"
     [ -z "$SUBSCRIBED" ] || rpc_note notifications/resources/updated "{\"uri\":\"spark-shell://${sec:-files}/rows\"}"
 }
@@ -258,7 +266,7 @@ provide_files_call() {   # provide_files_call ID TOOL ARGUMENTS -- a step over a
         files_new_folder|files_new_text) files_call_new "$@"; return 0 ;;
         files_sort) files_call_sort "$@"; return 0 ;;
         files_browse) _ff=$(files_ok "$_fa" dir) || { provide_refuse "$1" "files: that is not a folder in the folders given"; return 0; } ;;
-        files_open|files_show|files_attach|files_play) _ff=$(files_ok "$_fa" file) || { provide_refuse "$1" "files: that is not a file in the folders given"; return 0; } ;;
+        files_open|files_show|files_attach|files_play|files_extract) _ff=$(files_ok "$_fa" file) || { provide_refuse "$1" "files: that is not a file in the folders given"; return 0; } ;;
         *) _ff=$(files_ok "$_fa" any) || { provide_refuse "$1" "files: that is not a file or a folder in the folders given"; return 0; } ;;
     esac
     _fve=$(printf '%s' "$3" | jq -r '.expected // ""')
@@ -267,7 +275,7 @@ provide_files_call() {   # provide_files_call ID TOOL ARGUMENTS -- a step over a
         [ "$_fvs" = "$_fve" ] || { provide_refuse "$1" 'the file changed since this undo receipt; those changes are left alone'; return; }
     fi
     _fname=$(printf '%s' "${_ff##*/}" | scrub_text)
-    case $2 in files_rename|files_move|files_copy|files_trash)
+    case $2 in files_rename|files_move|files_copy|files_trash|files_compress)
         ! files_is_root "$_ff" || { provide_refuse "$1" "files: your home and a drive stay as they are"; return 0; }
         files_public_tree "$_ff" || { provide_refuse "$1" 'files: that folder contains private application state or host code'; return 0; } ;;
     esac
@@ -288,6 +296,8 @@ provide_files_call() {   # provide_files_call ID TOOL ARGUMENTS -- a step over a
             mv "$_ff" "$_fn" 2>/dev/null || { provide_refuse "$1" "files: could not rename $_fname"; return 0; }
             files_result "$1" "$_fname renamed to $_fnm" files_rename "$(jq -cn --arg p "$_fn" --arg n "${_ff##*/}" '{path: $p, name: $n}')" ;;
         files_move|files_copy) files_call_put "$@" ;;
+        files_extract) files_call_extract "$@" ;;
+        files_compress) files_call_compress "$@" ;;
         files_trash)
             _fo=$(files_trash "$_ff") || { provide_refuse "$1" "files: $_fo"; return 0; }
             files_result "$1" "$_fo" files_restore "$(jq -cn --arg p "$_ff" '{path: $p}')" ;;
@@ -378,6 +388,64 @@ files_call_put() {   # files_call_put ID TOOL ARGUMENTS -- move or copy into ano
         cp -Rp "$_ff" "$_fn" 2>/dev/null || { rm -rf "$_fn"; files_unreplace; provide_refuse "$1" "files: could not copy $_fname"; return 0; }
         files_result "$1" "$_fname copied to $(files_home "$_fd")$_fas$_fend" files_trash "$(jq -cn --arg p "$_fn" '{path: $p}')"
     fi
+}
+files_archive_suffixes() {   # -> the archive suffixes this computer extracts (lib/archive.py formats), asked once for the provider's life
+    [ -s "$TMP/archive.formats" ] || python3 -I "$REPO/lib/archive.py" formats > "$TMP/archive.formats" 2>/dev/null || :
+    cat "$TMP/archive.formats" 2>/dev/null || :
+}
+files_is_archive() {   # files_is_archive PATH -> 0 for a name that ends in a suffix this computer extracts
+    _fia=$(printf '%s' "${1##*/}" | tr 'A-Z' 'a-z')
+    for _fis in $(files_archive_suffixes); do case $_fia in ?*"$_fis") return 0 ;; esac; done
+    return 1
+}
+files_archive_why() {   # -> lib/archive.py's refusal in the person's language: a format, then the values it names (a size in the language's numbers)
+    _faw=''; _fa1=''; _fa2=''
+    IFS="$TAB" read -r _faw _fa1 _fa2 < "$TMP/archive.err" || :
+    _faw=$(printf '%s' "$_faw" | scrub_text); [ -n "$_faw" ] || { tl 'it could not be read'; return 0; }
+    case $_faw in *%[!s]*) _fa1=$_faw; _faw='%s' ;; esac   # only %s is ever written: anything else is said as it is
+    for _fax in 1 2; do eval "_fav=\$_fa$_fax"; _fav=$(printf '%s' "$_fav" | scrub_text)
+        case $_fav in *[0-9]' B'|*[0-9]' KB'|*[0-9]' MB'|*[0-9]' GB') _fav=$(lang_num "$_fav") ;; esac; eval "_fa$_fax=\$_fav"; done
+    case $_faw in *%s*%s*) tl "$_faw" "$_fa1" "$_fa2" ;; *%s*) tl "$_faw" "$_fa1" ;; *) tl "$_faw" ;; esac
+}
+files_call_extract() {   # files_call_extract ID TOOL ARGUMENTS -- an archive unpacked beside it, or in to: a new folder named after it, one item at its top as it is (lib/archive.py checks every member); undo trashes what was made
+    _fd=${_ff%/*}
+    if [ -n "$_fto" ]; then _fd=$(files_ok "$_fto" dir) || { provide_refuse "$1" "files: $(tl 'that is not a folder in the folders given')"; return 0; }; fi
+    if ! files_low python3 -I "$REPO/lib/archive.py" extract "$_ff" "$_fd" > "$TMP/archive.out" 2> "$TMP/archive.err"; then
+        provide_refuse "$1" "files: $(tl '%s cannot be extracted: %s' "$_fname" "$(files_archive_why)")"; return 0
+    fi
+    _fm=$(jq -r '.made // ""' "$TMP/archive.out" 2>/dev/null)
+    case $_fm in "$_fd"/?*) ;; *) provide_refuse "$1" "files: $(tl '%s cannot be extracted: %s' "$_fname" "$(tl 'it could not be read')")"; return 0 ;; esac
+    # beside it: the row lit is what was made; in the other pane: the receipt says where, the pane in front stays as it is
+    _fwh=$(printf '%s' "${_fm##*/}" | scrub_text); _flit=''
+    if [ "$_fd" = "${_ff%/*}" ]; then _fk=file; [ ! -d "$_fm" ] || _fk=dir; _flit="lit=files:$_fk:$(files_b64 "$_fm")"; else _fwh=$(files_home "$_fm" | scrub_text); fi
+    files_result "$1" "$(tl '%s extracted to %s' "$_fname" "$_fwh")" files_trash "$(jq -cn --arg p "$_fm" '{path: $p}')" "$_flit"
+}
+files_call_compress() {   # files_call_compress ID TOOL ARGUMENTS -- path and with, items of one folder, in a zip beside them or in to: one makes NAME.zip, several FOLDER.zip (lib/archive.py); undo trashes the zip
+    _fid=$1; _fd=${_ff%/*}; _fdest=$_fd
+    if [ -n "$_fto" ]; then _fdest=$(files_ok "$_fto" dir) || { provide_refuse "$_fid" "files: $(tl 'that is not a folder in the folders given')"; return 0; }; fi
+    printf '%s' "$3" | jq -r '.with // [] | if type == "array" and length <= 1000 and all(.[]; type == "string" and (test("[\u0000-\u001f\u007f]") | not)) then .[] else error("with") end' > "$TMP/compress.with" 2>/dev/null \
+        || { provide_refuse "$_fid" "files: $(tl 'with is a list of paths, 1000 at most')"; return 0; }
+    printf '%s\n' "$_ff" > "$TMP/compress.paths"
+    while IFS= read -r _fw; do
+        _fwp=$(files_ok "$_fw" any) || { provide_refuse "$_fid" "files: $(tl 'that is not a file or a folder in the folders given')"; return 0; }
+        [ "${_fwp%/*}" = "$_fd" ] || { provide_refuse "$_fid" "files: $(tl 'compress takes the items of one folder')"; return 0; }
+        ! files_is_root "$_fwp" || { provide_refuse "$_fid" "files: your home and a drive stay as they are"; return 0; }
+        files_public_tree "$_fwp" || { provide_refuse "$_fid" 'files: that folder contains private application state or host code'; return 0; }
+        grep -qxF -- "$_fwp" "$TMP/compress.paths" || printf '%s\n' "$_fwp" >> "$TMP/compress.paths"
+    done < "$TMP/compress.with"
+    while IFS= read -r _fw; do case $_fdest in "$_fw"|"$_fw"/*) provide_refuse "$_fid" "files: a folder does not go inside itself"; return 0 ;; esac; done < "$TMP/compress.paths"
+    _fcn=$(grep -c . "$TMP/compress.paths")
+    if [ "$_fcn" = 1 ]; then _fzn="${_ff##*/}.zip"; else _fzn="${_fd##*/}.zip"; fi
+    set --; while IFS= read -r _fw; do set -- "$@" "$_fw"; done < "$TMP/compress.paths"
+    if ! files_low python3 -I "$REPO/lib/archive.py" compress "$_fdest" "$_fzn" "$@" > "$TMP/archive.out" 2> "$TMP/archive.err"; then
+        provide_refuse "$_fid" "files: $(tl '%s cannot be compressed: %s' "$_fname" "$(files_archive_why)")"; return 0
+    fi
+    _fm=$(jq -r '.made // ""' "$TMP/archive.out" 2>/dev/null)
+    case $_fm in "$_fdest"/?*) ;; *) provide_refuse "$_fid" "files: $(tl '%s cannot be compressed: %s' "$_fname" "$(tl 'it could not be read')")"; return 0 ;; esac
+    _fwh=$(printf '%s' "${_fm##*/}" | scrub_text); _flit=''
+    if [ "$_fdest" = "$_fd" ]; then _flit="lit=files:file:$(files_b64 "$_fm")"; else _fwh=$(files_home "$_fm" | scrub_text); fi
+    if [ "$_fcn" = 1 ]; then _fo=$(tl '%s compressed to %s' "$_fname" "$_fwh"); else _fo=$(tl '%s items compressed to %s' "$_fcn" "$_fwh"); fi
+    files_result "$_fid" "$_fo" files_trash "$(jq -cn --arg p "$_fm" '{path: $p}')" "$_flit"
 }
 provide_roots() {   # provide_roots RESULT -- the host's roots kept in PROOTS, each a folder's realpath, never /
     printf '%s' "$1" | jq -r '.roots // [] | .[] | .uri // "" | select(startswith("file://")) | ltrimstr("file://")

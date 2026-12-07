@@ -23,6 +23,18 @@ class Read(str):
     variant_level = 1
 
 
+class Clock:
+    """The module's time, its sleeps passed at once: a wait of NetworkManager's 25 seconds in no time."""
+    def __init__(self):
+        self.now = 0.0
+
+    def monotonic(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+
 class NativeFixture(wifi.Profiles):
     def __init__(self, manager):
         self.manager, self.device = manager, "wlan0"
@@ -397,6 +409,40 @@ class Profiles(unittest.TestCase):
         self.assertEqual((method, args), ("ActivateConnection", (home["path"], "/device/1", "/")))
         self.assertEqual([type(arg) for arg in args], [str, str, str])
         self.assertTrue(next(row for row in native.snapshot() if row["id"] == home["id"])["connected"])
+
+    def test_a_connect_reads_again_while_networkmanager_swaps_the_active_connection(self):
+        # NetworkManager removes the old active connection mid-switch, and a read that meets it fails: v0.183 to v0.192
+        # answered "native readback was unavailable" after half a second while the switch went on (v0.192.1)
+        native = self.fixture("nmcli")
+        native.active = native.entries[1]["path"]
+        target = next(row for row in native.snapshot() if not row["connected"])
+        get, gone = native.get, []
+        def swapping(path, interface, name):
+            if name == "Connection" and native.mutations and not gone:
+                gone.append(path)
+                raise wifi.Refused("the native Wi-Fi service did not confirm the request", "unconfirmed",
+                                   "org.freedesktop.DBus.Error.UnknownObject")
+            return get(path, interface, name)
+        with patch.object(native, "get", swapping), patch.object(wifi, "time", Clock()):
+            self.assertEqual(native.act("connect", target["id"]), {"status": "succeeded", "receipt": "selected Wi-Fi profile connected"})
+        self.assertEqual(gone, ["/active"])
+
+    def test_a_readback_that_never_comes_back_is_unconfirmed_at_the_deadline(self):
+        # read again until the readback's deadline, then say the change is unconfirmed (v0.192.1)
+        native = self.fixture("nmcli")
+        target = native.snapshot()[0]
+        call, reads, clock = native.call, [], Clock()
+        def unreadable(path, interface, method, *args):
+            if native.mutations:
+                reads.append(method)
+                raise wifi.Refused("unreadable", "unconfirmed")
+            return call(path, interface, method, *args)
+        with patch.object(native, "call", unreadable), patch.object(wifi, "time", clock):
+            with self.assertRaisesRegex(wifi.Refused, "native readback was unavailable") as error:
+                native.act("connect", target["id"])
+        self.assertEqual(error.exception.status, "unconfirmed")
+        self.assertGreaterEqual(clock.now, 20)
+        self.assertGreater(len(reads), 100)
 
     def test_a_native_error_keeps_its_kind_and_its_name(self):
         # a denial is its own kind, and any other error carries the service's name for it: a join and a connect tell a

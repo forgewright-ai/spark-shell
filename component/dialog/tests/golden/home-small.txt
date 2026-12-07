@@ -11,7 +11,7 @@
     settings       tokyonight-night     
     system         health check, disk…  
                                         
-    help           47 shortcuts         
+    help           48 shortcuts         
     power          lock, log out,…      
                                         
                                         

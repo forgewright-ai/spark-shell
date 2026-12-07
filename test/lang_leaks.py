@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""lang_leaks.py [--rendered|--source] [--en-only] -- every person-visible English string the catalog does not cover yet.
+"""lang_leaks.py [--rendered|--source] [--en-only] [--lang=CODE] -- every person-visible English string the catalog does not
+cover yet; CODE is the catalog to check (es when not given, pt_BR, ...).
 
 Run: python3 -I test/lang_leaks.py          (prints each file's leaks, then totals; exit 0)
      python3 -I test/lang_leaks.py --quiet  (totals only)
@@ -32,7 +33,8 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 ALLOW = REPO / "test" / "lang_leaks.allow"
-PO = REPO / "lang" / "es.po"
+LANG = next((a.split("=", 1)[1] for a in sys.argv[1:] if a.startswith("--lang=")), "es")
+PO = REPO / "lang" / (LANG + ".po")
 
 sys.path.insert(0, str(REPO / "lib"))
 from spark_lang import parse as parse_po  # noqa: E402
@@ -186,13 +188,13 @@ def rendered():
     leaks = defaultdict(list)
     for sec in sections():
         pages = {}
-        for lang in ("en", "es"):
+        for lang in ("en", LANG):
             home = tempfile.mkdtemp(prefix="leaks-", dir=os.environ.get("TMPDIR"))
             try:
                 pages[lang] = walk(sec, lang, home)
             finally:
                 subprocess.run(["rm", "-rf", home], check=False)
-        es_all = {s for u, d in pages["es"].items() if u != "tools" for _, s in strings(d)}
+        es_all = {s for u, d in pages[LANG].items() if u != "tools" for _, s in strings(d)}
         seen = set()
         for u, d in pages["en"].items():
             for field, s in (strings(d) if u != "tools" else []):
@@ -581,7 +583,7 @@ def main():
     totals, per_file = {}, defaultdict(int)
     if not only or "--rendered" in only:
         groups = rendered()
-        totals["sh rendered"] = report("rendered text (providers, en vs es)", groups, quiet)
+        totals["sh rendered"] = report("rendered text (providers, en vs %s)" % LANG, groups, quiet)
         for k, v in groups.items():
             per_file[k] += len(v)
     if not only or "--source" in only:

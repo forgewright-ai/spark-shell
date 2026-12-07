@@ -1078,7 +1078,7 @@ pub(super) fn draw_month(pen: &mut Pen, mo: &Month, x: f64, top: f64, w: f64, bo
     }
     for i in 0..7 {
         let d = crate::calendar::day_head((i + usize::from(mo.monday)) % 7);
-        pen.text(x + i as f64 * cw + m.px(10.0), top + m.px(20.0), d, Size::Small, t.muted, false);
+        pen.text(x + i as f64 * cw + m.px(10.0), top + m.px(20.0), &d, Size::Small, t.muted, false);
     }
     pen.fill(x, top + m.px(DAYS_H) - 1.0, cw * 7.0, 1.0, t.lit);
     for (k, wk) in weeks_from(mo.year, mo.month, mo.monday).iter().enumerate() {

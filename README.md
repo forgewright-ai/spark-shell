@@ -114,6 +114,12 @@ DisplayPort, headphones, a laptop's mic. A card plays through one
 profile at a time, so picking a port of another profile switches the
 card, and undo switches it back. Louder and quieter are on the page too.
 
+Files reads an archive as a folder: what it holds by kind, the newest
+and the largest. Enter extracts it beside it and Alt+F5 compresses to a
+zip; undo moves what was made to the trash. An archive that writes
+outside its folder, has a password or is a zip bomb is refused. 7z and
+rar need bsdtar.
+
 Storage connects network drives through gvfs, as GNOME Files does: an
 SMB share or an NFS export, by its address. The password goes to the
 keyring, never to a file. A saved share can connect at each login.
@@ -307,17 +313,21 @@ lists every key with its default, and the commands write them.
 
 ## Language
 
-Open **settings > language & region** to choose English, Spanish or the
-system's language. Spark-shell reads `SPARK_LANG`, then `LANG_UI` in the
-config, then the first of `LC_ALL`, `LC_MESSAGES`, `LANGUAGE` and `LANG`
-that names a language it has. No system locale is needed.
+Open **settings > language & region** to choose English, Spanish, Brazilian
+Portuguese or the system's language. Spark-shell reads `SPARK_LANG`, then
+`LANG_UI` in the config, then the first of `LC_ALL`, `LC_MESSAGES`,
+`LANGUAGE` and `LANG` that names a language it has. A locale's region comes
+first: `pt_BR.UTF-8` reads Brazilian Portuguese, `es_MX.UTF-8` reads Spanish.
+No system locale is needed. A choice takes effect at once: home, the bar and
+every open page switch without a reopen.
 
 Every on-screen word goes through the catalog. Numbers use the language's
-decimal comma or point, dates and clocks use its names, and Spanish accepts
-the accented "si" as yes. Each language is one gettext file, `lang/es.po`,
-with English as the key. To add one, copy `lang/es.po`, translate it and run
-`python3 -I test/lang_test.py`. `test/lang_leaks.py` lists any English left
-on a page in that language.
+decimal comma or point, dates and clocks use its names, and a typed yes can
+be "si" or "sim". Each language is one gettext file, `lang/es.po` or
+`lang/pt_BR.po`, with English as the key. To add one, copy `lang/es.po`,
+translate it and run `python3 -I test/lang_test.py`.
+`test/lang_leaks.py --lang=CODE` lists any English left on a page in that
+language.
 
 ## Theme settings
 

@@ -3,7 +3,7 @@
 mod common;
 use common::*;
 use serde_json::{json, Value};
-use spark_dialog::app::{App, Config, HintKey, Provider, View};
+use spark_dialog::app::{App, Config, HintKey, Item, Provider, View, VALUES};
 use spark_dialog::draw::{Size, Step};
 use spark_dialog::scene::{Scene, Target};
 
@@ -265,4 +265,49 @@ fn an_amount_is_a_gauge_from_the_column_and_every_stop_a_tap() {
     assert!(idle.len() == 6 && idle.iter().all(|p| p.2 .1 == idle[0].2 .1), "on one line");
     assert!(idle.windows(2).all(|w| (w[0].2 .0 + w[0].2 .2 - w[1].2 .0).abs() < 0.01), "{idle:?}");
     assert!(idle.iter().all(|p| p.2 .3 >= 44.0), "a finger's height");
+}
+
+/// v0.192.3: names past 12 letters keep their row, the owner's DeskJet's own: the one in use stands where the options
+/// do, cut with an ellipsis past 16 cells, and Enter opens them whole as a list. The dialog dropped such a step, so
+/// paper size, paper type and color stood blank and took no key.
+#[test]
+fn a_printers_long_names_keep_their_row_and_open_as_a_list() {
+    let mut a = App::new(Config::default(), &[]);
+    (a.pixels, a.window_focused) = (true, true);
+    let mut p = Provider::new("printers");
+    p.ready = true;
+    let names = |ns: &[&str]| -> Vec<Value> { ns.iter().map(|n| json!({"shown": n, "sent": n})).collect() };
+    let sizes = "100x150mm|3.5x5|4x6|5x7|5x8|8x10|A4|A5|A6|B5|envelope 10|envelope C6|envelope Chou3|envelope Chou4|envelope DL";
+    let paper = names(&format!("{sizes}|executive|isob5|legal|letter|postcard").split('|').collect::<Vec<_>>());
+    let kinds = ["plain", "photo, glossy", "specialty glossy", "matte brochure", "plain, light"];
+    let colors = names(&["color", "grayscale", "grayscale, 16 bit", "grayscale, device", "color, device", "Adobe RGB"]);
+    p.rows = spark_dialog::model::rows(
+        &json!({"title": "HP DeskJet 2855e", "rows": [
+            {"id": "paper", "text": "paper size", "group": "preferences", "step": step(paper, 18, ["back", "next"])},
+            {"id": "type", "text": "paper type", "group": "preferences", "step": step(names(&kinds), 0, ["back", "next"])},
+            {"id": "color", "text": "color", "group": "preferences", "step": step(colors, 2, ["back", "next"])},
+            {"id": "quality", "text": "quality", "group": "preferences", "step": step(names(&["draft", "normal", "high"]), 1, ["back", "next"])}
+        ]})
+        .to_string(),
+    )
+    .unwrap();
+    assert!(p.rows.rows.iter().all(|r| r.step.is_some()), "every step read");
+    a.providers = vec![p];
+    a.view = View::Section(0);
+    a.came_from = vec![View::Home];
+    (a.in_list, a.sel, a.list_keys) = (true, 0, true);
+    let s = frame(&mut a, 600.0, 800.0);
+    let column = word(&s, "draft").0;
+    for now in ["letter", "plain", "grayscale, 16 b\u{2026}"] {
+        assert_eq!(word(&s, now).0, column, "{now}: the one in use stands where the options do");
+    }
+    a.sel = a
+        .picks()
+        .iter()
+        .position(|it| matches!(it, Item::Row(0, i) if a.providers[0].rows.rows[*i].id == "type"))
+        .unwrap();
+    a.hint_key(HintKey::Enter);
+    assert_eq!(a.view, View::Folder(0, format!("{VALUES}type")));
+    let rows = &a.folder.as_ref().unwrap().2;
+    assert_eq!(rows.rows.iter().map(|r| r.text.as_str()).collect::<Vec<_>>(), kinds, "whole, in a list");
 }

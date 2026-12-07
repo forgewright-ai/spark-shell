@@ -7,14 +7,15 @@
 # sets: BAR_ENUM_MODULES BAR_ENUM_MOVES BAR_FRAME BAR_GROUPS BAR_GROUP_OF BAR_HIDDEN_SHIPPED BAR_LEVELS BAR_MODULES BAR_SAYS_OF BAR_STATUS BAR_TABLE BAR_TABLE_GROUPS BAR_TOGGLES
 # reads: CONFIG PANEL_CACHE PANEL_SEP
 
-# a group a row: its name | its words. The rows' order is the shipped one. The time's group is the bar's own, at its
-# end: it is in no order a person sets
+# a group a row: its name | its words. The rows' order is the shipped one (what plays, the network, the screen,
+# the sound, the vitals). The time's group is the bar's own, at its end: the keyboard and the battery beside the clock
+# and the notifications. It is in no order a person sets
 BAR_TABLE_GROUPS='now|now
 network|network
+screen|screen
 sound|sound
-screen|screen and keys
-power|power and health
-time|time and notifications'
+power|vitals
+time|keyboard, battery, time and notifications'
 # a module a row, in the shipped order, its group's rows together:
 #   its name | its group | level, where it has one | toggle, where a click changes it in place and opens nothing
 #   | here: 0 where this machine has it | says: its fact, added to the line | click: what a click on it does
@@ -26,15 +27,15 @@ media|now|-|toggle|bar_here_media|bar_fact_media|bar_click_media|now playing|now
 lan|network|-|-|bar_here_lan|bar_fact_lan|bar_click_open|wired network|the wired network
 bt|network|-|-|bar_here_bt|bar_fact_bt|bar_click_open|bluetooth|bluetooth
 wifi|network|level|-|bar_here_wifi|bar_fact_wifi|bar_click_open|wi-fi|wi-fi; pinned, its signal as a number, with a gauge or none
-out|sound|level|toggle|bar_here_always|bar_fact_out|bar_click_sound|volume|the sound, its sign mutes; pinned, a number sets the level, with a gauge or none
+light|screen|level|-|bar_here_light|bar_fact_light|bar_click_light|brightness|the brightness of the screen the bar is on; pinned, a number sets it, with a gauge or none
 mic|sound|level|-|bar_here_always|bar_fact_mic|bar_click_sound|microphone|the microphone, a red dot while something records; pinned, its level
-light|screen|level|-|bar_here_light|bar_fact_light|bar_click_light|brightness|the brightness of the screen; pinned, a number sets it, with a gauge or none
-kb|screen|-|toggle|bar_here_kb|bar_fact_kb|bar_click_kb|keyboard|the keyboard layout in use
-bat|power|-|-|bar_here_bat|bar_fact_bat|bar_click_open|battery|the battery
+out|sound|level|toggle|bar_here_always|bar_fact_out|bar_click_sound|volume|the sound, its sign mutes; pinned, a number sets the level, with a gauge or none
 cpu|power|level|-|bar_here_cpu|bar_fact_cpu|bar_click_vital|cpu|how busy the processor is since the last line; pinned, its number, with a gauge or none
 memory|power|level|-|bar_here_memory|bar_fact_memory|bar_click_vital|memory|the memory in use; pinned, its number, with a gauge or none
 temp|power|level|-|bar_here_temp|bar_fact_temp|bar_click_vital|temperature|the temperature of the processor; pinned, its number in degrees, with a gauge or none
 disk|power|level|-|bar_here_disk|bar_fact_disk|bar_click_vital|disk|how full the disk that holds your home folder is; pinned, its number, with a gauge or none
+kb|time|-|toggle|bar_here_kb|bar_fact_kb|bar_click_kb|keyboard|the keyboard layout in use
+bat|time|-|-|bar_here_bat|bar_fact_bat|bar_click_open|battery|the battery
 clock|time|-|-|bar_here_always|bar_fact_clock|bar_click_open|time|the time
 notifications|time|-|-|bar_here_notifications|bar_fact_notifications|bar_click_notifications|notifications|the notifications not seen; a moon in do not disturb'
 # the modules a bar is shipped without, the vitals (v0.176): hidden until the person shows them, and where a saved

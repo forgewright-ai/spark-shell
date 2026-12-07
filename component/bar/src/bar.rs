@@ -43,8 +43,11 @@ const PLACE_CELLS: i32 = 3;
 pub const GAUGE_CELLS: i32 = 5;
 /// An icon's cells: it stands in the middle of them, the text's size.
 pub const ICON_CELLS: i32 = 2;
-/// A number's digit cells; its unit's cells follow them.
-pub const DIGIT_CELLS: i32 = 3;
+/// A number's cells before its unit: two digits. Its digits stand at the left, one cell after the icon or the gauge,
+/// and its unit follows them; 100 takes the unit's cell, and its unit gives way.
+pub const DIGIT_CELLS: i32 = 2;
+/// What a pinned level with no device shows in its number's cells: a dash, in their middle.
+pub const NO_LEVEL: &str = "\u{2013}";
 /// What follows a number where its line names no unit: the percent sign.
 pub const PERCENT: &str = "%";
 /// The most cells a unit keeps: degrees Celsius are two.
@@ -58,8 +61,9 @@ pub const ELASTIC: &str = "media";
 const TEXT_LEAST: i32 = 4;
 /// The pad's cells that what plays leaves room for, at most: a pad with more windows folds them while a title shows.
 const PAD_MOST: i32 = 3;
-const MODULE_GAP: i32 = 2;
-const GROUP_GAP: i32 = 4;
+pub const MODULE_GAP: i32 = 2;
+/// Between groups: three cells, the group's grip in the middle one.
+pub const GROUP_GAP: i32 = 3;
 /// How far a part's target reaches into the room beside it, in cells: a click that far from a part is on it, so
 /// two parts of a group leave no dead room between them.
 const REACH_CELLS: i32 = 1;
@@ -200,11 +204,6 @@ impl State {
         }
     }
 
-    /// Whether a gauge's cells are drawn: with no device they stay empty.
-    pub fn gauged(self) -> bool {
-        self != State::Missing
-    }
-
     /// Whether the number is drawn: muted or with no device its cells stay empty.
     pub fn numbered(self) -> bool {
         !matches!(self, State::Muted | State::Missing)
@@ -290,6 +289,11 @@ pub struct Module {
     pub toggle: bool,
     /// Its name and state in words.
     pub label: Option<String>,
+    /// A level for each screen, by its port, where the line says one: the brightness. Each output's bar shows its own
+    /// screen's, and a screen the line does not name has none of it.
+    pub outputs: Vec<(String, i32)>,
+    /// Each screen's label, by its port, where the line says one: a screen's target names that screen's level.
+    pub labels: Vec<(String, String)>,
 }
 
 impl Module {
@@ -320,12 +324,62 @@ impl Module {
             unit: unit(o.get("unit").and_then(Value::as_str)),
             toggle: flag("toggle"),
             label: Some(said("label").trim().to_string()).filter(|s| !s.is_empty()),
+            outputs: o
+                .get("outputs")
+                .and_then(Value::as_object)
+                .map(|ports| {
+                    ports
+                        .iter()
+                        .filter_map(|(port, level)| Some((plain(port), level.as_i64()?.clamp(0, 100) as i32)))
+                        .filter(|(port, _)| !port.is_empty())
+                        .collect()
+                })
+                .unwrap_or_default(),
+            labels: o
+                .get("labels")
+                .and_then(Value::as_object)
+                .map(|ports| {
+                    ports
+                        .iter()
+                        .filter_map(|(port, label)| Some((plain(port), plain(label.as_str()?).trim().to_string())))
+                        .filter(|(port, label)| !port.is_empty() && !label.is_empty())
+                        .collect()
+                })
+                .unwrap_or_default(),
         })
+    }
+
+    /// The module on an output's bar: the key its level is kept under and its level. A module with a level for each
+    /// screen is kept as name@port, at that screen's level; on a screen the line does not name it is not on the bar.
+    pub fn on(&self, output: &str) -> Option<(String, Option<i32>)> {
+        if self.outputs.is_empty() {
+            return Some((self.name.clone(), self.level));
+        }
+        self.outputs
+            .iter()
+            .find(|(port, _)| port == output)
+            .map(|(port, level)| (format!("{}@{port}", self.name), Some(*level)))
+    }
+
+    /// Every level the module has, each under its key: its own, or one for each screen.
+    fn keyed(&self) -> Vec<(String, i32)> {
+        if self.outputs.is_empty() {
+            return self.level.map(|l| (self.name.clone(), l)).into_iter().collect();
+        }
+        self.outputs.iter().map(|(port, level)| (format!("{}@{port}", self.name), *level)).collect()
     }
 
     /// The module's name and state in words: its label, else its name; never empty.
     pub fn title(&self) -> String {
         self.label.clone().unwrap_or_else(|| self.name.clone())
+    }
+
+    /// Its title on an output's bar: that screen's label where the line says one, else its title.
+    pub fn title_on(&self, output: &str) -> String {
+        self.labels
+            .iter()
+            .find(|(port, _)| port == output)
+            .map_or_else(|| self.title(), |(_, label)| label.clone())
     }
 
     /// What follows its number: its unit, the percent sign where it has none.
@@ -513,12 +567,11 @@ impl Levels {
     pub fn said(&mut self, modules: &[Module], at: u64) -> bool {
         let mut all: Vec<Drawn> = vec![];
         let mut changed = false;
-        for m in modules {
-            let Some(level) = m.level else { continue };
-            let mut d = self.all.iter().find(|d| d.name == m.name).cloned().unwrap_or_else(|| {
+        for (name, level) in modules.iter().flat_map(Module::keyed) {
+            let mut d = self.all.iter().find(|d| d.name == name).cloned().unwrap_or_else(|| {
                 changed = true;
                 Drawn {
-                    name: m.name.clone(),
+                    name: name.clone(),
                     level,
                     from: level,
                     since: None,
@@ -583,12 +636,15 @@ pub fn ease(t: f64) -> f64 {
     1.0 - (1.0 - t).powi(3)
 }
 
-/// A number's three digit cells, the digits at the right: 5 is two blanks and a 5, 100 fills them.
-pub fn digits(level: i32) -> [Option<char>; DIGIT_CELLS as usize] {
-    let mut out = [None; DIGIT_CELLS as usize];
-    for (i, c) in level.clamp(0, 999).to_string().chars().rev().enumerate() {
-        out[DIGIT_CELLS as usize - 1 - i] = Some(c);
+/// A number's cells: its digits from the left, then its unit, and the cells after them empty. Two digits and a unit
+/// fill the cells of a percentage; 100 fills them with its digits, and its unit gives way.
+pub fn number(level: i32, unit: &[String]) -> Vec<Option<String>> {
+    let room = DIGIT_CELLS as usize + unit.len();
+    let mut out: Vec<Option<String>> = level.clamp(0, 999).to_string().chars().map(|c| Some(c.to_string())).collect();
+    if out.len() + unit.len() <= room {
+        out.extend(unit.iter().cloned().map(Some));
     }
+    out.resize(room, None);
     out
 }
 
@@ -608,32 +664,35 @@ pub fn level_at(x: i32, width: i32) -> Option<i32> {
     (width > 0).then(|| ((x.saturating_mul(100) / width + STEP / 2) / STEP * STEP).clamp(0, 100))
 }
 
-/// A digit in its cell: where it stands below its place, in cell heights; above it when negative.
-#[derive(Clone, Copy, Debug, PartialEq)]
+/// A glyph of a number in its cell: where it stands below its place, in cell heights; above it when negative.
+#[derive(Clone, Debug, PartialEq)]
 pub struct Roll {
-    pub digit: char,
+    pub glyph: String,
     pub shift: f64,
 }
 
-/// What a number's three digit cells show `part` of the way (0 to 1) from one level to another. A cell
-/// whose digit does not change shows it, still. In a cell whose digit changes, the old one leaves, upward
-/// when the level rose and downward when it fell, and the new one follows it in from the other side, a
-/// cell's height behind.
-pub fn rolls(from: i32, to: i32, part: f64) -> [Vec<Roll>; DIGIT_CELLS as usize] {
-    let (old, new) = (digits(from), digits(to));
+/// What a number's cells show `part` of the way (0 to 1) from one level to another, its unit after its digits. A
+/// cell whose glyph does not change shows it, still. In a cell whose glyph changes, the old one leaves, upward
+/// when the level rose and downward when it fell, and the new one follows it in from the other side, a cell's
+/// height behind: from 9 to 10 the unit rolls a cell on.
+pub fn rolls(from: i32, to: i32, unit: &[String], part: f64) -> Vec<Vec<Roll>> {
+    let (old, new) = (number(from, unit), number(to, unit));
     let part = if part.is_finite() { part.clamp(0.0, 1.0) } else { 1.0 };
     let way = if to > from { -1.0 } else { 1.0 };
-    std::array::from_fn(|i| {
-        if old[i] == new[i] || part >= 1.0 {
-            return new[i].map(|digit| Roll { digit, shift: 0.0 }).into_iter().collect();
-        }
-        let leaves = old[i].map(|digit| Roll { digit, shift: way * part });
-        let comes = new[i].map(|digit| Roll {
-            digit,
-            shift: way * (part - 1.0),
-        });
-        leaves.into_iter().chain(comes).collect()
-    })
+    old.into_iter()
+        .zip(new)
+        .map(|(old, new)| {
+            if old == new || part >= 1.0 {
+                return new.map(|glyph| Roll { glyph, shift: 0.0 }).into_iter().collect();
+            }
+            let leaves = old.map(|glyph| Roll { glyph, shift: way * part });
+            let comes = new.map(|glyph| Roll {
+                glyph,
+                shift: way * (part - 1.0),
+            });
+            leaves.into_iter().chain(comes).collect()
+        })
+        .collect()
 }
 
 /// A workspace as sway lists it.
@@ -965,6 +1024,7 @@ pub fn stand_at(edge: Edge) -> Click {
         relative_y: 0,
         width: 0,
         height: 0,
+        output: String::new(),
     }
 }
 
@@ -980,6 +1040,7 @@ pub fn move_click(mv: &crate::arrange::Move) -> Click {
         relative_y: 0,
         width: 0,
         height: 0,
+        output: String::new(),
     }
 }
 
@@ -1147,10 +1208,27 @@ pub struct Scene<'a> {
     pub home_minimized: bool,
 }
 
-/// A bar laid out: its targets in the keys' order (left to right), what stands whatever the pointer and
-/// the keys do (the binding mode, the hairline, a note), and what was left out for width, in the order it went.
+/// A group's grip, the pad's own: a line in the middle of the gap before the group's first module. A press there
+/// and a move drag the whole group, as the pad's grip drags the pad; the time's group stays where it is.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Grip {
+    pub group: String,
+    /// The group's modules, as they stand.
+    pub modules: Vec<String>,
+    /// The line: a tenth of a cell wide and half the bar's height, as the pad's.
+    pub line: Rect,
+    /// What the pointer hits: the gap's middle cell, the bar's whole height. The parts beside reach the other two.
+    pub rect: Rect,
+    /// A person can drag the group by it: every group's grip but the time's.
+    pub movable: bool,
+}
+
+/// A bar laid out: its targets in the keys' order (left to right), the groups' grips, what stands whatever the
+/// pointer and the keys do (the binding mode, a note), and what was left out for width, in the order it went.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Layout {
+    /// The output it is laid out for: a click says it, so a level for each screen is set on this one.
+    pub output: String,
     pub width: i32,
     pub height: i32,
     pub edge: Edge,
@@ -1160,6 +1238,7 @@ pub struct Layout {
     /// The room for the pad's windows, Apps: after the run, up to the status or the mode's name.
     pub apps: Rect,
     pub targets: Vec<Target>,
+    pub grips: Vec<Grip>,
     pub fixed: Vec<Draw>,
     pub dropped: Vec<String>,
 }
@@ -1168,6 +1247,8 @@ pub struct Layout {
 /// its number, then its gauge.
 struct Piece<'a> {
     m: &'a Module,
+    /// The key its level is kept under on this output: its name, or name@port.
+    key: String,
     /// Its sign is an icon the bar has a drawing of: it stands for the sign's glyphs.
     icon: bool,
     sign: Vec<String>,
@@ -1198,7 +1279,7 @@ fn wide(glyph: &str) -> bool {
     glyph.chars().next().and_then(unicode_width::UnicodeWidthChar::width) == Some(2)
 }
 
-/// The cells between two modules next to each other: two inside a group, four between groups.
+/// The cells between two modules next to each other: two inside a group, three between groups.
 fn gap(a: &Module, b: &Module) -> i32 {
     if a.group == b.group {
         MODULE_GAP
@@ -1218,11 +1299,18 @@ fn status_cells(pieces: &[Piece], more: bool) -> i32 {
     n
 }
 
+/// What never leaves a bar short of width, named or not: the clock and the notifications.
+const STAYS: [&str; 2] = ["clock", "notifications"];
+
 /// The order modules leave in when the width is short: the ones BAR_OVERFLOW does not name first, from the
-/// left of the line, then the named ones in BAR_OVERFLOW's order. The time's group never leaves.
+/// left of the line, then the named ones in BAR_OVERFLOW's order. Of the time's group only the named ones leave
+/// (the keyboard and the battery beside the clock), and the clock and the notifications never do.
 fn drop_order(pieces: &[Piece], overflow: &[String]) -> Vec<String> {
     let named = |p: &&Piece| overflow.iter().position(|o| *o == p.m.name);
-    let may: Vec<&Piece> = pieces.iter().filter(|p| p.m.group != TIME).collect();
+    let may: Vec<&Piece> = pieces
+        .iter()
+        .filter(|p| !STAYS.contains(&p.m.name.as_str()) && (p.m.group != TIME || named(p).is_some()))
+        .collect();
     let mut order: Vec<&Piece> = may.iter().copied().filter(|p| named(p).is_none()).collect();
     let mut rest: Vec<&Piece> = may.iter().copied().filter(|p| named(p).is_some()).collect();
     rest.sort_by_key(|p| named(p));
@@ -1238,29 +1326,32 @@ fn drop_order(pieces: &[Piece], overflow: &[String]) -> Vec<String> {
 /// workspace is shown.
 ///
 /// From the right: one cell of room (after the tray's), as the mark has at the left, then the status in the
-/// line's order: one cell between a module's parts, two between the modules of a group, four between groups.
+/// line's order: one cell between a module's parts, two between the modules of a group, three between groups.
 /// A part's target reaches one cell into the room beside it. A module's parts
-/// are its sign, a cell a glyph, or its icon in two; pinned and with a level, its gauge of five cells and its number (three digits
-/// at the right, then its unit: the percent sign, or degrees in two cells); then the cells kept for its text. A hairline stands in the middle
-/// of the gap before the time's group, when something stands left of it.
+/// are its sign, a cell a glyph, or its icon in two; pinned and with a level, its gauge of five cells and its number
+/// (its digits from the left, then its unit, in two cells and the unit's: 100 takes the unit's cell); then the cells
+/// kept for its text. With no device a pinned level shows its gauge empty and a dash in the middle of its number's
+/// cells. Each group's grip, the pad's line, stands in the middle of the three cells before it.
 ///
-/// Short of width, with four cells kept between the run and the status: every number goes, then every
-/// gauge, then whole modules in the overflow order, three dots standing for them at the status's left
-/// end. The run and the time's group stay; a bar with no room even for those shows no status.
+/// Short of width, with three cells kept between the run and the status: every gauge goes, then every
+/// number, then whole modules in the overflow order, three dots standing for them at the status's left
+/// end. The run, the clock and the notifications stay; a bar with no room even for those shows no status.
 ///
-/// sway's binding mode stands in the room the status leaves, its name's end four cells before the status:
+/// sway's binding mode stands in the room the status leaves, its name's end three cells before the status:
 /// the status is fitted as if there were no mode, so a mode moves no module and drops none. A name longer
 /// than the room after the pad's least room (its grip and a cell, wherever the pad stands) is cut at its end. It is
 /// no target.
 ///
-/// The room for the pad's windows (Apps) begins one cell after the run and ends four cells before the
+/// The room for the pad's windows (Apps) begins one cell after the run and ends three cells before the
 /// status, or one cell before the mode's name: the pad stands there when it is on the bar, and the bar
 /// draws nothing in it. While the line says the pad stands on the bar (PAD_ROOM), that room is the pad's grip
 /// and one cell at least: numbers, gauges, modules and the mode's name leave first, so the pad never leaves the bar.
-/// What plays (ELASTIC) gives way before any of them, and on every bar: it takes only the room the pad does not need.
+/// What plays (ELASTIC) gives way before any of them, and on every bar: its title takes only the room the pad does
+/// not need, and its sign stays.
 pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
     let (cell, h) = (m.cell.max(1), m.height);
     let mut lay = Layout {
+        output: scene.output.to_string(),
         width: scene.width,
         height: h,
         edge: scene.edge,
@@ -1317,11 +1408,14 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
     let mut pieces: Vec<Piece> = vec![];
     if scene.status == Status::Ok {
         for module in scene.modules.iter().filter(|module| module.name != MENU && module.name != PAD_ROOM) {
-            let level = scene.levels.level(&module.name).or(module.level);
+            // a level for each screen: this output's, and none of the module on a screen the line does not name
+            let Some((key, said)) = module.on(scene.output) else { continue };
+            let level = scene.levels.level(&key).or(said);
             let control = module.pinned && level.is_some();
             let icon = crate::icons::shapes(&module.icon).is_some();
             let piece = Piece {
                 m: module,
+                key,
                 icon,
                 sign: if icon { vec![] } else { glyphs(&module.sign) },
                 level: level.unwrap_or(0),
@@ -1349,29 +1443,31 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
     // what plays takes only the room the pad does not need: a cell (the bar's height) for each window that waits on a
     // pad standing here, as the line says how many, PAD_MOST at most; the least where the pad stands elsewhere, so one
     // dragged to this bar finds its room. Its title is cut a cell at a time and left out when four cells would not
-    // stay; then its sign goes too, with no dots for it. No number, no gauge and no module leaves for it
+    // stay. Its sign, play and pause, stays: it leaves only in the overflow order, as any module does
     if let Some(i) = pieces.iter().position(|p| p.m.name == ELASTIC) {
         let wanted = least + room.map_or(0, |r| (r.cells.clamp(1, PAD_MOST) - 1) * h);
         let roomy = |cells: i32| run_end + wanted + (GROUP_GAP + cells) * cell <= right;
         while pieces[i].text > 0 && !roomy(status_cells(&pieces, false)) {
             pieces[i].text = if pieces[i].text > TEXT_LEAST { pieces[i].text - 1 } else { 0 };
         }
-        if !roomy(status_cells(&pieces, false)) {
-            dropped.push(pieces.remove(i).m.name.clone());
-        } else if pieces[i].text <= 0 && pieces[i].m.cells > 0 {
+        if pieces[i].text <= 0 && pieces[i].m.cells > 0 {
             dropped.push(format!("{}.text", pieces[i].m.name));
+        }
+        if pieces[i].cells() == 0 {
+            pieces.remove(i);
+        }
+    }
+    // the gauges go first: a number says the level in three cells, a gauge in five
+    if !fits(status_cells(&pieces, more)) {
+        for p in pieces.iter_mut().filter(|p| p.gauge) {
+            p.gauge = false;
+            dropped.push(format!("{}.gauge", p.m.name));
         }
     }
     if !fits(status_cells(&pieces, more)) {
         for p in pieces.iter_mut().filter(|p| p.number) {
             p.number = false;
             dropped.push(format!("{}.pct", p.m.name));
-        }
-    }
-    if !fits(status_cells(&pieces, more)) {
-        for p in pieces.iter_mut().filter(|p| p.gauge) {
-            p.gauge = false;
-            dropped.push(format!("{}.gauge", p.m.name));
         }
     }
     for name in drop_order(&pieces, &prefs.overflow) {
@@ -1395,7 +1491,7 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
     }
     let start = right - cells * cell;
 
-    // the binding mode, in the room between the run and the status: its end four cells before the status. It keeps the
+    // the binding mode, in the room between the run and the status: its end three cells before the status. It keeps the
     // pad's least room wherever the pad stands, as what plays does: one dragged to this bar in resize mode finds it
     let limit = if cells > 0 { start - GROUP_GAP * cell } else { right };
     let mut room_end = limit;
@@ -1451,18 +1547,23 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
         if let Some(b) = before {
             x += gap(b, p.m) * cell;
         }
-        // the hairline: in the middle of the four cells before the time's group, a tenth of a cell wide, a quarter
-        // of the bar's height from its top and as far from its bottom
-        if p.m.group == TIME && before.map_or(more, |b| b.group != TIME) {
+        // the group's grip: in the middle of the three cells before its first module, a tenth of a cell wide, a
+        // quarter of the bar's height from its top and as far from its bottom. The first group's stands in the room
+        // the status keeps before it, after the pad's room or the dots
+        if before.is_none_or(|b| b.group != p.m.group) {
             let (room, wide, top) = (GROUP_GAP * cell, ((cell + 5) / 10).max(1), (h + 2) / 4);
-            lay.fixed.push(Draw::Fill {
-                rect: Rect::new(x - room + (room - wide + 1) / 2, top, wide, h - 2 * top),
-                tone: Tone::Dim,
+            let reach = REACH_CELLS * cell;
+            lay.grips.push(Grip {
+                group: p.m.group.clone(),
+                modules: pieces.iter().filter(|q| q.m.group == p.m.group).map(|q| q.m.name.clone()).collect(),
+                line: Rect::new(x - room + (room - wide + 1) / 2, top, wide, h - 2 * top),
+                rect: Rect::new(x - room + reach, 0, (room - 2 * reach).max(0), h),
+                movable: p.m.group != TIME,
             });
         }
         before = Some(p.m);
         let state = p.m.state;
-        let sets = (p.m.set && scene.levels.level(&p.m.name).is_some()).then(|| p.m.name.clone());
+        let sets = (p.m.set && scene.levels.level(&p.key).is_some()).then(|| p.key.clone());
         let part = |word: &str, rect: Rect, kind: Kind, tone: Tone, what: What| Target {
             state,
             sets: sets.clone(),
@@ -1470,7 +1571,7 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
                 format!("{}.{word}", p.m.name),
                 rect,
                 kind,
-                p.m.title(),
+                p.m.title_on(scene.output),
                 tone,
                 what,
                 To::Shell {
@@ -1499,30 +1600,41 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
             x += w + PART_GAP * cell;
         }
         if p.gauge {
-            if state.gauged() {
-                let kind = if p.m.set { Kind::Level } else { Kind::Open };
-                let gauge = What::Gauge { full: full_cells(p.level) };
-                lay.targets
-                    .push(part("gauge", Rect::new(x, 0, GAUGE_CELLS * cell, h), kind, state.gauge(), gauge));
-            }
+            // with no device the gauge stands empty, and sets nothing
+            let (kind, full) = match state {
+                State::Missing => (Kind::Open, 0),
+                _ if p.m.set => (Kind::Level, full_cells(p.level)),
+                _ => (Kind::Open, full_cells(p.level)),
+            };
+            let gauge = What::Gauge { full };
+            lay.targets
+                .push(part("gauge", Rect::new(x, 0, GAUGE_CELLS * cell, h), kind, state.gauge(), gauge));
             x += (GAUGE_CELLS + PART_GAP) * cell;
         }
         let unit = p.m.units();
-        let units = unit.len() as i32;
+        let room = DIGIT_CELLS + unit.len() as i32;
         if p.number {
-            if state.numbered() {
-                // as wide as it is drawn: its digits and its unit
-                let blank = digits(p.level).iter().filter(|d| d.is_none()).count() as i32;
+            if state == State::Missing {
+                // a dash in the middle of the number's cells: no device, no level
+                let dash = What::Text {
+                    glyphs: vec![NO_LEVEL.into()],
+                    bold: false,
+                };
+                let rect = Rect::new(x + (room - 1) / 2 * cell, 0, cell, h);
+                lay.targets.push(part("pct", rect, Kind::Open, Tone::Dim, dash));
+            } else if state.numbered() {
+                // as wide as it is drawn: its digits and its unit, from the left
+                let shown = number(p.level, &unit).iter().filter(|g| g.is_some()).count() as i32;
                 let number = What::Number {
-                    module: p.m.name.clone(),
+                    module: p.key.clone(),
                     level: p.level,
                     x,
                     unit,
                 };
-                let rect = Rect::new(x + blank * cell, 0, (DIGIT_CELLS + units - blank) * cell, h);
-                lay.targets.push(part("pct", rect, Kind::Open, state.text(), number));
+                lay.targets
+                    .push(part("pct", Rect::new(x, 0, shown * cell, h), Kind::Open, state.text(), number));
             }
-            x += (DIGIT_CELLS + units + PART_GAP) * cell;
+            x += (room + PART_GAP) * cell;
         }
         let said = glyphs(&p.m.text);
         let kept = p.text.max(0) as usize;
@@ -1562,14 +1674,22 @@ pub struct Click {
     pub relative_y: i32,
     pub width: i32,
     pub height: i32,
+    /// The output whose bar it is on, after swaybar's keys: a level for each screen is set on that one. Empty for a
+    /// click of no bar's own, a move or a drop.
+    pub output: String,
 }
 
 impl Click {
-    /// The click as one JSON object, its keys in swaybar's order.
+    /// The click as one JSON object, its keys in swaybar's order, then the output where it has one.
     pub fn json(&self) -> String {
         let text = |s: &str| serde_json::to_string(s).unwrap_or_else(|_| "\"\"".into());
+        let output = if self.output.is_empty() {
+            String::new()
+        } else {
+            format!(",\"output\":{}", text(&self.output))
+        };
         format!(
-            "{{\"name\":{},\"instance\":{},\"button\":{},\"x\":{},\"y\":{},\"relative_x\":{},\"relative_y\":{},\"width\":{},\"height\":{}}}",
+            "{{\"name\":{},\"instance\":{},\"button\":{},\"x\":{},\"y\":{},\"relative_x\":{},\"relative_y\":{},\"width\":{},\"height\":{}{output}}}",
             text(&self.name),
             text(&self.instance),
             self.button,
@@ -1759,6 +1879,11 @@ impl Layout {
             .map(|(i, _)| i)
     }
 
+    /// The grip under a point that drags its group: none on the time's, which stays where it is.
+    pub fn grip_at(&self, x: f64, y: f64) -> Option<&Grip> {
+        self.grips.iter().find(|g| g.movable && g.rect.contains(x, y))
+    }
+
     /// The target with that id.
     pub fn find(&self, id: &str) -> Option<usize> {
         self.targets.iter().position(|t| t.id == id)
@@ -1813,6 +1938,7 @@ impl Layout {
                 relative_y: ry,
                 width: t.rect.w,
                 height: t.rect.h,
+                output: self.output.clone(),
             }),
         };
         let set = t.sets.as_ref().and_then(|module| {
@@ -1976,14 +2102,11 @@ impl Layout {
                 // a digit's cell is as tall as the plate: one on its way is cut there, on a chip too
                 let digit = |i: i32| self.boxed(Rect::new(x + i * cell, 0, cell, h));
                 let flow = v.levels.flow(module, v.at).filter(|f| v.motion && f.to == *level);
-                let cells = flow.map_or_else(|| rolls(*level, *level, 1.0), |f| rolls(f.from, f.to, f.part));
+                let cells = flow.map_or_else(|| rolls(*level, *level, unit, 1.0), |f| rolls(f.from, f.to, unit, f.part));
                 for (i, rolling) in cells.iter().enumerate() {
                     for roll in rolling {
-                        out.push(glyph(digit(i as i32), &roll.digit.to_string(), tone, false, false, roll.shift));
+                        out.push(glyph(digit(i as i32), &roll.glyph, tone, false, false, roll.shift));
                     }
-                }
-                for (i, sign) in unit.iter().enumerate() {
-                    out.push(glyph(digit(DIGIT_CELLS + i as i32), sign, tone, false, false, 0.0));
                 }
             }
         }
@@ -2024,6 +2147,15 @@ impl Layout {
     /// in the plate's digits' tone and its own thickness higher.
     pub fn frame(&self, v: &View) -> Vec<Draw> {
         let mut out = self.fixed.clone();
+        // the groups' grips: dim, and the accent on the group the keys are on, as the pad's grip is while it has them
+        let keys_on = v.focus.and_then(|i| self.part(i)).map(|(m, _)| m);
+        for g in &self.grips {
+            let on = keys_on.is_some_and(|m| g.modules.iter().any(|n| n == m));
+            out.push(Draw::Fill {
+                rect: g.line,
+                tone: if on { Tone::Accent } else { Tone::Dim },
+            });
+        }
         let hover = v.hover.filter(|i| self.targets.get(*i).is_some_and(|t| !matches!(t.what, What::Plate(_))));
         let dragged = |t: &Target| {
             v.drag
@@ -2867,7 +2999,7 @@ mod tests {
     }
 
     #[test]
-    fn the_status_stands_one_cell_from_the_right_edge_in_gaps_of_1_2_and_4_cells() {
+    fn the_status_stands_one_cell_from_the_right_edge_in_gaps_of_1_2_and_3_cells() {
         let l = sheet(1200);
         assert_eq!(
             status_ids(&l),
@@ -2890,25 +3022,39 @@ mod tests {
         // the sheet's 1200 bar: the flag one cell from the edge, the time two cells before it
         assert_eq!(at("notifications.name"), (1180, 1190));
         assert_eq!(at("clock.text"), (1110, 1160));
-        // four cells between groups; one cell between the keyboard's sign and its text
-        assert_eq!((at("kb.name"), at("kb.text")), ((1030, 1040), (1050, 1070)));
+        // three cells between groups; one cell between the keyboard's sign and its text
+        assert_eq!((at("kb.name"), at("kb.text")), ((1040, 1050), (1060, 1080)));
         // two cells between the modules of a group
-        assert_eq!(at("light.name"), (1000, 1010));
-        assert_eq!(at("mic.name"), (950, 960));
-        // the speaker: its sign, a cell, five cells of gauge, a cell, and four cells of number, the 55% at their right
-        assert_eq!((at("out.name"), at("out.gauge"), at("out.pct")), ((810, 820), (830, 880), (900, 930)));
+        assert_eq!(at("light.name"), (1010, 1020));
+        assert_eq!(at("mic.name"), (970, 980));
+        // the speaker: its sign, a cell, five cells of gauge, a cell, and three cells of number, the 55% from their left
+        assert_eq!((at("out.name"), at("out.gauge"), at("out.pct")), ((840, 850), (860, 910), (920, 950)));
         assert_eq!(
             target(&l, "out.pct").what,
             What::Number {
                 module: "out".into(),
                 level: 55,
-                x: 890,
+                x: 920,
                 unit: vec!["%".into()]
             }
         );
-        assert_eq!((at("lan.name"), at("bt.name"), at("wifi.name")), ((700, 710), (730, 740), (760, 770)));
+        assert_eq!((at("lan.name"), at("bt.name"), at("wifi.name")), ((740, 750), (770, 780), (800, 810)));
         assert!(l.targets.iter().all(|t| (t.rect.y, t.rect.h) == (0, 36)));
         assert!(l.dropped.is_empty());
+        // a grip in the middle of the three cells before each group, the first's too: its line a pixel wide and half
+        // the bar's height, what the pointer hits the middle cell, and every grip but the time's drags its group
+        let grips: Vec<(&str, i32, Rect, bool)> = l.grips.iter().map(|g| (g.group.as_str(), g.line.x, g.rect, g.movable)).collect();
+        assert_eq!(
+            grips,
+            [
+                ("connections", 725, Rect::new(720, 0, 10, 36), true),
+                ("sound", 825, Rect::new(820, 0, 10, 36), true),
+                ("seat", 995, Rect::new(990, 0, 10, 36), true),
+                ("time", 1095, Rect::new(1090, 0, 10, 36), false)
+            ]
+        );
+        assert!(l.grips.iter().all(|g| (g.line.y, g.line.w, g.line.h) == (9, 1, 18)));
+        assert_eq!(l.grips[1].modules, ["out", "mic"]);
         // the wide bar keeps the same places from its own right edge
         let wide = sheet(1920);
         assert_eq!(
@@ -2917,7 +3063,7 @@ mod tests {
                 rect_of(&wide, "clock.text").x,
                 rect_of(&wide, "lan.name").x
             ),
-            (1900, 1830, 1420)
+            (1900, 1830, 1460)
         );
     }
 
@@ -2944,14 +3090,14 @@ mod tests {
 
     #[test]
     fn a_pinned_level_draws_its_gauge_only_where_the_line_says_so() {
-        // pinned, the gauge off: the sign and the number, four cells after one of room, and no gauge
+        // pinned, the gauge off: the sign and the number, its three cells after one of room, and no gauge
         let m = mods(r#"[{"name":"out","group":"sound","sign":"\u25c0","level":55,"set":true,"pinned":true,"gauge":false}]"#);
         let l = lay(1200, &m, &[]);
         assert_eq!(status_ids(&l), ["out.name", "out.pct"]);
         assert_eq!(
             target(&l, "out.pct").rect.x - target(&l, "out.name").rect.right(),
-            2 * M.cell,
-            "one cell of room, one blank digit"
+            M.cell,
+            "one cell of room, the digits from the left"
         );
         // the gauge on: the control as it was
         let m = mods(r#"[{"name":"out","group":"sound","sign":"\u25c0","level":55,"set":true,"pinned":true,"gauge":true}]"#);
@@ -2972,7 +3118,7 @@ mod tests {
         // drawn in the pair: the full cells in the text's color, the light ones dim, each as wide as its cell
         let l = sheet(1200);
         let levels = levels_of(&mods(SHEET));
-        let cell = |i: i32| Rect::new(830 + i * 10, 0, 10, 36);
+        let cell = |i: i32| Rect::new(860 + i * 10, 0, 10, 36);
         assert_eq!(
             shows(&l, "out.gauge", false, &view(&levels)),
             [
@@ -2986,29 +3132,38 @@ mod tests {
     }
 
     #[test]
-    fn a_number_is_three_digit_cells_at_the_right_and_a_percent_sign() {
-        assert_eq!(digits(5), [None, None, Some('5')]);
-        assert_eq!(digits(55), [None, Some('5'), Some('5')]);
-        assert_eq!(digits(100), [Some('1'), Some('0'), Some('0')]);
-        assert_eq!(digits(0), [None, None, Some('0')]);
+    fn a_number_is_its_digits_from_the_left_then_its_unit_in_three_cells() {
+        let pct = vec![PERCENT.to_string()];
+        let some = |g: &[&str]| g.iter().map(|g| (!g.is_empty()).then(|| g.to_string())).collect::<Vec<_>>();
+        assert_eq!(number(5, &pct), some(&["5", "%", ""]));
+        assert_eq!(number(55, &pct), some(&["5", "5", "%"]));
+        assert_eq!(number(100, &pct), some(&["1", "0", "0"]), "100 takes the unit's cell");
+        assert_eq!(number(0, &pct), some(&["0", "%", ""]));
+        let degrees = vec!["\u{b0}".to_string(), "C".to_string()];
+        assert_eq!(number(45, &degrees), some(&["4", "5", "\u{b0}", "C"]));
+        assert_eq!(number(100, &degrees), some(&["1", "0", "0", ""]), "a unit gives way whole");
         let l = sheet(1200);
         let levels = levels_of(&mods(SHEET));
-        // each digit in its own cell, as tall as the plate; the four cells start at 890
-        let cell = |i: i32| Rect::new(890 + i * 10, 4, 10, 28);
+        // each glyph in its own cell, as tall as the plate, from the number's first cell
+        let Some(What::Number { x, .. }) = l.targets.iter().find(|t| t.id == "out.pct").map(|t| t.what.clone()) else {
+            panic!("no number")
+        };
+        let cell = |i: i32| Rect::new(x + i * 10, 4, 10, 28);
         assert_eq!(
             shows(&l, "out.pct", false, &view(&levels)),
             [
+                glyph(cell(0), "5", Tone::Text),
                 glyph(cell(1), "5", Tone::Text),
-                glyph(cell(2), "5", Tone::Text),
-                glyph(cell(3), "%", Tone::Text)
+                glyph(cell(2), "%", Tone::Text)
             ]
         );
-        // the target is as wide as what is drawn: 100% takes the four cells, 5% two
+        assert_eq!(x - target(&l, "out.gauge").rect.right(), 10, "one cell after the gauge");
+        // the target is as wide as what is drawn: 100 and 55% take the three cells, 5% two
         for (level, rect) in [
-            (100, Rect::new(890, 0, 40, 36)),
-            (55, Rect::new(900, 0, 30, 36)),
-            (5, Rect::new(910, 0, 20, 36)),
-            (0, Rect::new(910, 0, 20, 36)),
+            (100, Rect::new(x, 0, 30, 36)),
+            (55, Rect::new(x, 0, 30, 36)),
+            (5, Rect::new(x, 0, 20, 36)),
+            (0, Rect::new(x, 0, 20, 36)),
         ] {
             let m = mods(&SHEET.replace(r#""level":55"#, &format!(r#""level":{level}"#)));
             let l = lay(1200, &m, &five());
@@ -3065,11 +3220,11 @@ mod tests {
         assert_eq!(
             shows(&l, "kb.text", false, &v),
             [
-                glyph(Rect::new(1050, 0, 10, 36), "u", Tone::Text),
-                glyph(Rect::new(1060, 0, 10, 36), "s", Tone::Text)
+                glyph(Rect::new(1060, 0, 10, 36), "u", Tone::Text),
+                glyph(Rect::new(1070, 0, 10, 36), "s", Tone::Text)
             ]
         );
-        assert_eq!(shows(&l, "kb.name", false, &v), [glyph(Rect::new(1030, 0, 10, 36), "\u{2317}", Tone::Text)]);
+        assert_eq!(shows(&l, "kb.name", false, &v), [glyph(Rect::new(1040, 0, 10, 36), "\u{2317}", Tone::Text)]);
         let time = shows(&l, "clock.text", false, &v);
         assert_eq!(time.len(), 5);
         for (i, d) in time.iter().enumerate() {
@@ -3085,7 +3240,7 @@ mod tests {
         // a sign that is a word keeps a cell a letter
         let m = mods(r#"[{"name":"out","group":"sound","sign":"vol","level":55,"set":true,"pinned":true}]"#);
         let l = lay(1200, &m, &[]);
-        assert_eq!((rect_of(&l, "out.name"), rect_of(&l, "out.gauge").x), (Rect::new(1050, 0, 30, 36), 1090));
+        assert_eq!((rect_of(&l, "out.name"), rect_of(&l, "out.gauge").x), (Rect::new(1060, 0, 30, 36), 1100));
     }
 
     #[test]
@@ -3137,7 +3292,7 @@ mod tests {
         // a module appearing at the left moves nothing at its right
         let line = SHEET.replacen(r#"{"name":"lan""#, r#"{"name":"pad","group":"windows","sign":"\u229f"},{"name":"lan""#, 1);
         let with = lay(1200, &mods(&line), &five());
-        assert_eq!(rect_of(&with, "pad.name"), Rect::new(650, 0, 10, 36), "four cells before the connections");
+        assert_eq!(rect_of(&with, "pad.name"), Rect::new(700, 0, 10, 36), "three cells before the connections");
         for t in &without.targets {
             assert_eq!(rect_of(&with, &t.id), t.rect, "{}", t.id);
         }
@@ -3180,25 +3335,59 @@ mod tests {
         assert_eq!((M.icon(), Metrics { cell: 8, height: 27, mark: 18 }.icon()), (16, 12));
     }
     #[test]
-    fn a_hairline_stands_in_the_middle_of_the_four_cells_before_the_time() {
-        // the sheet: the keyboard's text ends at 1070, the time starts at 1110, the line at 1090 from 9 to 27
+    fn each_groups_grip_is_a_dim_line_and_the_accent_on_the_group_the_keys_are_on() {
+        // the sheet: the keyboard's text ends at 1080, the time starts at 1110, its grip's line at 1095 from 9 to 27;
+        // the grips are drawn first, under everything else, and nothing else stands fixed
         let l = sheet(1200);
-        assert_eq!(l.fixed, [fill(Rect::new(1090, 9, 1, 18), Tone::Dim)]);
-        // it follows the time, not the width
-        assert_eq!(sheet(1920).fixed, [fill(Rect::new(1810, 9, 1, 18), Tone::Dim)]);
-        // with nothing left of the time there is no line; with the three dots there is
+        let levels = levels_of(&mods(SHEET));
+        let lines = |l: &Layout, v: &View| l.frame(v).into_iter().take(l.grips.len()).collect::<Vec<_>>();
+        let line = |x: i32, tone: Tone| fill(Rect::new(x, 9, 1, 18), tone);
+        assert_eq!(l.fixed, []);
+        assert_eq!(
+            lines(&l, &view(&levels)),
+            [line(725, Tone::Dim), line(825, Tone::Dim), line(995, Tone::Dim), line(1095, Tone::Dim)]
+        );
+        // the keys on the microphone: the sound's grip is the accent, as the pad's is while it has the keys
+        let keys = View {
+            focus: l.find("mic.name"),
+            ..view(&levels)
+        };
+        assert_eq!(
+            lines(&l, &keys),
+            [line(725, Tone::Dim), line(825, Tone::Accent), line(995, Tone::Dim), line(1095, Tone::Dim)]
+        );
+        // on a workspace no grip is lit
+        let run = View {
+            focus: l.find("workspace:1"),
+            ..view(&levels)
+        };
+        assert!(lines(&l, &run).iter().all(|d| matches!(d, Draw::Fill { tone: Tone::Dim, .. })));
+        // the time's grip follows the time, not the width
+        assert_eq!(sheet(1920).grips.last().map(|g| g.line.x), Some(1815));
+        // the time alone has its grip too; with the three dots, it stands between them and the time
         let alone = mods(r#"[{"name":"clock","group":"time","text":"13:29","cells":5,"bold":true},{"name":"notifications","group":"time","sign":"\u2691"}]"#);
-        assert_eq!(lay(1200, &alone, &five()).fixed, []);
+        let l = lay(1200, &alone, &five());
+        assert_eq!(
+            l.grips.iter().map(|g| (g.line.x, g.movable)).collect::<Vec<_>>(),
+            [(rect_of(&l, "clock.text").x - 15, false)]
+        );
         let l = sheet(570);
         assert_eq!(status_ids(&l), ["more", "clock.text", "notifications.name"]);
-        assert_eq!((rect_of(&l, MORE), rect_of(&l, "clock.text").x), (Rect::new(430, 0, 10, 36), 480));
-        assert_eq!(l.fixed, [fill(Rect::new(460, 9, 1, 18), Tone::Dim)]);
-        // a group named time anywhere on the line has its line before its first module, once
+        assert_eq!((rect_of(&l, MORE), rect_of(&l, "clock.text").x), (Rect::new(440, 0, 10, 36), 480));
+        assert_eq!(l.grips.iter().map(|g| g.line.x).collect::<Vec<_>>(), [465]);
+        // a group named time anywhere on the line has its grip before its first module, once, and it drags nothing
         let m = mods(
             r#"[{"name":"a","group":"g","sign":"a"},{"name":"t","group":"time","sign":"t"},{"name":"u","group":"time","sign":"u"},{"name":"b","group":"h","sign":"b"}]"#,
         );
         let l = lay(1200, &m, &[]);
-        assert_eq!(l.fixed, [fill(Rect::new(rect_of(&l, "t.name").x - 20, 9, 1, 18), Tone::Dim)]);
+        let grips: Vec<(&str, i32, bool)> = l.grips.iter().map(|g| (g.group.as_str(), g.line.x, g.movable)).collect();
+        let x = |id: &str| rect_of(&l, id).x - 15;
+        assert_eq!(grips, [("g", x("a.name"), true), ("time", x("t.name"), false), ("h", x("b.name"), true)]);
+        // the pointer finds a grip that drags, and never the time's
+        let (y, on) = (18.0, |id: &str| (x(id) as f64) + 0.5);
+        assert_eq!(l.grip_at(on("a.name"), y).map(|g| g.group.as_str()), Some("g"));
+        assert_eq!(l.grip_at(on("t.name"), y), None);
+        assert_eq!(l.grip_at(on("a.name") + 10.0, y), None, "the cell after it is the module's reach");
     }
 
     /// The speaker pinned at 55 with a text, in a state.
@@ -3238,16 +3427,28 @@ mod tests {
                         .collect();
                     assert_eq!(said, [FULL, FULL, FULL, LIGHT, LIGHT], "{state}");
                 }
-                None => assert_eq!(l.find("out.gauge"), None, "{state}: the gauge's cells stay empty"),
+                // with no device the gauge stands empty, its five cells light and dim, and it sets nothing
+                None => {
+                    let cells = shows(&l, "out.gauge", false, &v);
+                    assert_eq!(tones(&cells), [Dim; 5], "{state}: the gauge");
+                    assert!(cells.iter().all(|d| matches!(d, Draw::Glyph { text, .. } if text == LIGHT)), "{state}");
+                    assert_eq!(target(&l, "out.gauge").kind, Kind::Open, "{state}");
+                }
             }
             match number {
                 Some(tone) => assert_eq!(tones(&shows(&l, "out.pct", false, &v)), [tone, tone, tone], "{state}: the number"),
+                // with no device a dash stands in the middle of the number's three cells
+                None if state == "missing" => assert_eq!(
+                    shows(&l, "out.pct", false, &v),
+                    [glyph(Rect::new(1140, 0, 10, 36), NO_LEVEL, Dim)],
+                    "{state}: the dash"
+                ),
                 None => assert_eq!(l.find("out.pct"), None, "{state}: the number is not drawn"),
             }
             // its cells stay whatever is drawn in them: nothing moves between states
             assert_eq!(
                 (rect_of(&l, "out.name"), rect_of(&l, "out.text")),
-                (Rect::new(1040, 0, 10, 36), Rect::new(1170, 0, 20, 36)),
+                (Rect::new(1050, 0, 10, 36), Rect::new(1170, 0, 20, 36)),
                 "{state}"
             );
             // every part says the module's state
@@ -3363,7 +3564,7 @@ mod tests {
         assert_eq!((rect_of(&l, "workspace:10").right(), rect_of(&l, "workspace:10").right() - 34), (274, 30 * 8));
         // the plate's box: a ninth of the height in from the top and the bottom
         assert_eq!(l.boxed(plate_of(&l)), Rect::new(58, 3, 24, 21));
-        // the status one cell from the edge, in gaps of 1, 2 and 4 cells
+        // the status one cell from the edge, in gaps of 1, 2 and 3 cells
         let at = |id: &str| rect_of(&l, id);
         assert_eq!(
             (at("notifications.name"), at("clock.text")),
@@ -3371,25 +3572,24 @@ mod tests {
         );
         assert_eq!(
             (at("kb.text"), at("kb.name"), at("light.name").x, at("mic.name").x),
-            (Rect::new(880, 0, 16, 27), Rect::new(864, 0, 8, 27), 840, 800)
+            (Rect::new(888, 0, 16, 27), Rect::new(872, 0, 8, 27), 848, 816)
         );
         assert_eq!(
             (at("out.pct"), at("out.gauge"), at("out.name")),
-            (Rect::new(760, 0, 24, 27), Rect::new(704, 0, 40, 27), Rect::new(688, 0, 8, 27))
+            (Rect::new(776, 0, 24, 27), Rect::new(728, 0, 40, 27), Rect::new(712, 0, 8, 27))
         );
-        assert_eq!((at("wifi.name").x, at("bt.name").x, at("lan.name").x), (648, 624, 600));
-        // the hairline: 16 px into the 32 before the time, one pixel wide, as far from the top as from the bottom
-        let hairline = fill(Rect::new(912, 7, 1, 13), Tone::Dim);
-        assert_eq!(l.fixed.last(), Some(&hairline));
+        assert_eq!((at("wifi.name").x, at("bt.name").x, at("lan.name").x), (680, 656, 632));
+        // the time's grip: 12 px into the 24 before the time, one pixel wide, as far from the top as from the bottom
+        assert_eq!(l.grips.last().map(|g| g.line), Some(Rect::new(916, 7, 1, 13)));
         assert_eq!((7, 27 - 7 - 13), (7, 7));
-        // the mode's end four cells before the status, a glyph a cell
-        assert_eq!(l.fixed[0], glyph(Rect::new(520, 0, 8, 27), "r", Tone::Attention));
+        // the mode's end three cells before the status, a glyph a cell
+        assert_eq!(l.fixed[0], glyph(Rect::new(560, 0, 8, 27), "r", Tone::Attention));
         // a chip: half a cell at each side, the plate's height; the keys' line the last two pixels inside it
         let bt = target(&l, "bt.name");
-        assert_eq!((l.chip(bt), l.line(bt)), (Rect::new(620, 3, 16, 21), Rect::new(620, 22, 16, 2)));
+        assert_eq!((l.chip(bt), l.line(bt)), (Rect::new(652, 3, 16, 21), Rect::new(652, 22, 16, 2)));
         assert_eq!(
             (l.chip(target(&l, "out.gauge")), l.chip(target(&l, "menu"))),
-            (Rect::new(700, 3, 48, 21), Rect::new(4, 3, 26, 21))
+            (Rect::new(724, 3, 48, 21), Rect::new(4, 3, 26, 21))
         );
         // a place's chip is its own three cells, and its line as wide
         let three = target(&l, "workspace:3");
@@ -3397,10 +3597,10 @@ mod tests {
         assert_eq!(l.plate_line(plate_of(&l)), Rect::new(58, 20, 24, 2), "two pixels of the accent under it");
         // a digit's cell is as tall as the plate
         let levels = levels_of(&mods(SHEET));
-        assert_eq!(shows(&l, "out.pct", false, &view(&levels))[0], glyph(Rect::new(760, 3, 8, 21), "5", Tone::Text));
-        // the run 274, four cells, the status's 49 and the edge's one: 706 fits whole, and 705 gives up the number
-        assert!(sized(&M8, 706, &five(), None).dropped.is_empty());
-        assert_eq!(sized(&M8, 705, &five(), None).dropped, ["out.pct"]);
+        assert_eq!(shows(&l, "out.pct", false, &view(&levels))[0], glyph(Rect::new(776, 3, 8, 21), "5", Tone::Text));
+        // the run 274, three cells, the status's 45 and the edge's one: 666 fits whole, and 665 gives up the gauge
+        assert!(sized(&M8, 666, &five(), None).dropped.is_empty());
+        assert_eq!(sized(&M8, 665, &five(), None).dropped, ["out.gauge"]);
     }
 
     #[test]
@@ -3426,11 +3626,12 @@ mod tests {
         let at = |id: &str| rect_of(&l, id);
         assert_eq!(
             (at("notifications.name"), at("clock.text"), at("lan.name").x),
-            (Rect::new(1970, 0, 15, 54), Rect::new(1865, 0, 75, 54), 1250)
+            (Rect::new(1970, 0, 15, 54), Rect::new(1865, 0, 75, 54), 1310)
         );
-        // the hairline: a tenth of a cell wide, in the middle of the 60 before the time, 14 from the top and from the bottom
-        assert_eq!(l.fixed, [fill(Rect::new(1834, 14, 2, 26), Tone::Dim)]);
-        assert_eq!((1834 - (1865 - 60), 1865 - 1836), (29, 29));
+        // the time's grip: a tenth of a cell wide, in the middle of the 45 before the time (a pixel left over at its
+        // left), 14 from the top and from the bottom
+        assert_eq!(l.grips.last().map(|g| g.line), Some(Rect::new(1842, 14, 2, 26)));
+        assert_eq!((1842 - (1865 - 45), 1865 - 1844), (22, 21));
         // a chip: 7 at each side, where half a cell is 7 and a pixel is left over; the keys' line a fifth of a
         // cell thick, the last pixels inside the plate's box
         let flag = target(&l, "notifications.name");
@@ -3472,6 +3673,12 @@ mod tests {
                 rects.extend(l.fixed.iter().map(|d| match d {
                     Draw::Fill { rect, .. } | Draw::Badge { rect, .. } | Draw::Glyph { rect, .. } | Draw::Icon { rect, .. } => *rect,
                 }));
+                // a grip's room, its line inside it
+                for g in &l.grips {
+                    let inside = g.line.x >= g.rect.x && g.line.right() <= g.rect.right();
+                    assert!(inside, "{:?} outside {:?} at {px} px, {width}", g.line, g.rect);
+                    rects.push(g.rect);
+                }
                 rects.sort_by_key(|r| r.x);
                 for r in &rects {
                     assert!(r.w > 0 && r.h > 0 && r.x >= 0 && r.y >= 0 && r.y + r.h <= h, "{r:?} at {px} px, {width}");
@@ -3480,7 +3687,7 @@ mod tests {
                     assert!(!over(&pair[0], &pair[1]), "{:?} over {:?} at {px} px, {width}", pair[0], pair[1]);
                 }
             }
-            // on a bar wide enough for all of it: the plate in its place, its box, the hairline and the line, by the same rules
+            // on a bar wide enough for all of it: the plate in its place, its box, the grips and the line, by the same rules
             let l = sized(&m, cell * 120, &five(), None);
             assert!(l.dropped.is_empty(), "{px} px");
             let plate = plate_of(&l);
@@ -3501,16 +3708,17 @@ mod tests {
                 "{px} px: as far from the top as from the bottom"
             );
             assert!((boxed.y * 9 - h).abs() <= 4, "{px} px: a ninth of the height");
-            let [Draw::Fill { rect: line, .. }] = &l.fixed[..] else {
-                panic!("{px} px: {:?}", l.fixed)
+            assert_eq!(l.fixed, [], "{px} px");
+            let Some(line) = l.grips.last().map(|g| g.line) else {
+                panic!("{px} px: no grip")
             };
             let (before, after) = (line.x - rect_of(&l, "kb.text").right(), rect_of(&l, "clock.text").x - line.right());
             assert!(
-                before + line.w + after == 4 * cell && (before - after).abs() <= 1,
+                before + line.w + after == 3 * cell && (before - after).abs() <= 1,
                 "{px} px: {before} {} {after}",
                 line.w
             );
-            assert_eq!(line.y, h - line.y - line.h, "{px} px: the hairline as far from the top as from the bottom");
+            assert_eq!(line.y, h - line.y - line.h, "{px} px: the grip as far from the top as from the bottom");
             assert!(
                 (line.y * 4 - h).abs() <= 2 && line.w >= 1 && (line.w * 10 - cell).abs() <= 5,
                 "{px} px: {line:?}"
@@ -3548,22 +3756,22 @@ mod tests {
             l.frame(&v)
         };
         // the chip: the part's width and half a cell at each side, the plate's height
-        assert_eq!(l.chip(target(&l, "bt.name")), Rect::new(725, 4, 20, 28));
+        assert_eq!(l.chip(target(&l, "bt.name")), Rect::new(765, 4, 20, 28));
         // a sign: the chip in the lit tone and the glyph in its own, as at rest; drawn last, over what is beside it
         let f = over("bt.name");
         assert_eq!(
             f[f.len() - 2..],
-            [fill(Rect::new(725, 4, 20, 28), Lit), glyph(Rect::new(730, 0, 10, 36), "\u{2726}", Text)]
+            [fill(Rect::new(765, 4, 20, 28), Lit), glyph(Rect::new(770, 0, 10, 36), "\u{2726}", Text)]
         );
         assert_eq!(f.len(), rest.len() + 1, "one chip, and each part lights alone");
         // a gauge: its cells keep their tones, the full ones the text's and the light ones dim
         let f = over("out.gauge");
-        assert_eq!(f[f.len() - 6], fill(Rect::new(825, 4, 60, 28), Lit));
+        assert_eq!(f[f.len() - 6], fill(Rect::new(855, 4, 60, 28), Lit));
         assert_eq!(f[f.len() - 5..], shows(&l, "out.gauge", false, &view(&levels))[..]);
         assert_eq!(tones(&f[f.len() - 5..]), [Text, Text, Text, Dim, Dim]);
         // a number: as wide as the digits drawn and the percent sign
         let f = over("out.pct");
-        assert_eq!(f[f.len() - 4], fill(Rect::new(895, 4, 40, 28), Lit));
+        assert_eq!(f[f.len() - 4], fill(Rect::new(915, 4, 40, 28), Lit));
         assert_eq!(tones(&f[f.len() - 3..]), [Text; 3]);
         // a text: the time stays bold on its chip
         let f = over("clock.text");
@@ -3612,7 +3820,7 @@ mod tests {
             let f = l.frame(&v);
             assert_eq!(
                 f[f.len() - 2..],
-                [fill(Rect::new(1035, 4, 20, 28), Lit), glyph(Rect::new(1040, 0, 10, 36), "\u{25c0}", tone)],
+                [fill(Rect::new(1045, 4, 20, 28), Lit), glyph(Rect::new(1050, 0, 10, 36), "\u{25c0}", tone)],
                 "{state}"
             );
         }
@@ -3646,7 +3854,7 @@ mod tests {
         let f = l.frame(&v);
         assert_eq!(
             f[f.len() - 2..],
-            [fill(Rect::new(425, 4, 20, 28), Lit), glyph(Rect::new(430, 0, 10, 36), ELLIPSIS, Raised)]
+            [fill(Rect::new(435, 4, 20, 28), Lit), glyph(Rect::new(440, 0, 10, 36), ELLIPSIS, Raised)]
         );
         // nothing is drawn in the ground's color on a chip, and the lit and the raised tones are a chip's alone
         let l = sheet(1200);
@@ -3675,13 +3883,13 @@ mod tests {
         let levels = levels_of(&mods(SHEET));
         // the last two pixels inside the plate's box, as wide as the chip: the part and half a cell at each side,
         // a place's own three cells
-        assert_eq!(l.line(target(&l, "bt.name")), Rect::new(725, 30, 20, 2));
+        assert_eq!(l.line(target(&l, "bt.name")), Rect::new(765, 30, 20, 2));
         let rest = l.frame(&view(&levels));
         for (id, line) in [
-            ("bt.name", Rect::new(725, 30, 20, 2)),
-            ("out.name", Rect::new(805, 30, 20, 2)),
-            ("out.gauge", Rect::new(825, 30, 60, 2)),
-            ("out.pct", Rect::new(895, 30, 40, 2)),
+            ("bt.name", Rect::new(765, 30, 20, 2)),
+            ("out.name", Rect::new(835, 30, 20, 2)),
+            ("out.gauge", Rect::new(855, 30, 60, 2)),
+            ("out.pct", Rect::new(915, 30, 40, 2)),
             ("clock.text", Rect::new(1105, 30, 60, 2)),
             ("workspace:7", Rect::new(224, 30, 30, 2)),
             ("workspace:5", Rect::new(164, 30, 30, 2)),
@@ -3692,8 +3900,14 @@ mod tests {
                 ..view(&levels)
             };
             let f = l.frame(&v);
-            // over everything, and nothing else changes
-            assert_eq!((f.last(), &f[..f.len() - 1]), (Some(&fill(line, Tone::Accent)), &rest[..]), "{id}");
+            // over everything, and nothing else changes but the grip of the part's group, the accent
+            let mut want = rest.clone();
+            for (i, g) in l.grips.iter().enumerate() {
+                if g.modules.iter().any(|m| id.split('.').next() == Some(m.as_str())) {
+                    want[i] = fill(g.line, Tone::Accent);
+                }
+            }
+            assert_eq!((f.last(), &f[..f.len() - 1]), (Some(&fill(line, Tone::Accent)), &want[..]), "{id}");
         }
         // the keys on the gauge, the pointer on its number: the chip, then the line
         let v = View {
@@ -3702,13 +3916,17 @@ mod tests {
             ..view(&levels)
         };
         let f = l.frame(&v);
-        assert_eq!(f.last(), Some(&fill(Rect::new(825, 30, 60, 2), Tone::Accent)));
-        assert!(f.contains(&fill(Rect::new(895, 4, 40, 28), Tone::Lit)));
-        // the accent is on the plate and the line and nowhere else
+        assert_eq!(f.last(), Some(&fill(Rect::new(855, 30, 60, 2), Tone::Accent)));
+        assert!(f.contains(&fill(Rect::new(915, 4, 40, 28), Tone::Lit)));
+        // the accent is on the sound's grip, the plate and the line, and nowhere else
         let accents: Vec<&Draw> = f.iter().filter(|d| tones(std::slice::from_ref(d)) == [Tone::Accent]).collect();
         assert_eq!(
             accents,
-            [&fill(Rect::new(74, 4, 30, 28), Tone::Accent), &fill(Rect::new(825, 30, 60, 2), Tone::Accent)]
+            [
+                &fill(Rect::new(825, 9, 1, 18), Tone::Accent),
+                &fill(Rect::new(74, 4, 30, 28), Tone::Accent),
+                &fill(Rect::new(855, 30, 60, 2), Tone::Accent)
+            ]
         );
     }
 
@@ -3800,72 +4018,78 @@ mod tests {
     }
 
     #[test]
-    fn short_of_width_the_numbers_go_then_the_gauges_then_whole_modules() {
-        // the run ends at 344, four cells of room, the status's 490 and the edge's 10: 884 fits whole
-        assert!(sheet(884).dropped.is_empty());
-        // one pixel less: every pinned control gives up its number, and nothing else
-        let l = sheet(883);
-        assert_eq!(l.dropped, ["out.pct"]);
-        assert_eq!((l.find("out.pct"), l.find(MORE)), (None, None));
+    fn short_of_width_the_gauges_go_then_the_numbers_then_whole_modules() {
+        // the run ends at 344, three cells of room, the status's 450 and the edge's 10: 834 fits whole
+        assert!(sheet(834).dropped.is_empty());
+        // one pixel less: every pinned control gives up its gauge, and nothing else
+        let l = sheet(833);
+        assert_eq!(l.dropped, ["out.gauge"]);
+        assert_eq!((l.find("out.gauge"), l.find(MORE)), (None, None));
         assert_eq!(
-            (rect_of(&l, "out.gauge").right(), rect_of(&l, "mic.name").x),
-            (613, 633),
+            (rect_of(&l, "out.name").right() + 10, rect_of(&l, "out.pct").x),
+            (553, 553),
+            "the number a cell after the sign"
+        );
+        assert_eq!(
+            (rect_of(&l, "out.pct").right(), rect_of(&l, "mic.name").x),
+            (583, 603),
             "two cells to the next module"
         );
-        assert_eq!(sheet(834).dropped, ["out.pct"]);
-        // then its gauge: the sign alone stays
-        let l = sheet(833);
-        assert_eq!(l.dropped, ["out.pct", "out.gauge"]);
-        assert_eq!(
-            (l.find("out.gauge"), rect_of(&l, "out.name").right(), rect_of(&l, "mic.name").x),
-            (None, 563, 583)
-        );
-        assert_eq!(sheet(774).dropped, ["out.pct", "out.gauge"]);
-        // then modules, from the left: the dots' cell and its gap take the room of the first, so the second goes with it
+        assert_eq!(sheet(774).dropped, ["out.gauge"]);
+        // then its number: the sign alone stays
         let l = sheet(773);
-        assert_eq!(l.dropped, ["out.pct", "out.gauge", "lan", "bt"]);
+        assert_eq!(l.dropped, ["out.gauge", "out.pct"]);
+        assert_eq!(
+            (l.find("out.pct"), rect_of(&l, "out.name").right(), rect_of(&l, "mic.name").x),
+            (None, 523, 543)
+        );
+        assert_eq!(sheet(734).dropped, ["out.gauge", "out.pct"]);
+        // then modules, from the left: the dots' cell and its gap take the room of the first, so the second goes with it
+        let l = sheet(733);
+        assert_eq!(l.dropped, ["out.gauge", "out.pct", "lan", "bt"]);
         assert_eq!(status_ids(&l)[..2], ["more", "wifi.name"]);
-        assert_eq!(sheet(764).dropped.len(), 4);
-        assert_eq!(sheet(763).dropped[4..], ["wifi"]);
-        assert_eq!(sheet(713).dropped[4..], ["wifi", "out"]);
-        assert_eq!(sheet(683).dropped[4..], ["wifi", "out", "mic"]);
-        assert_eq!(sheet(633).dropped[4..], ["wifi", "out", "mic", "light"]);
+        assert_eq!(sheet(714).dropped.len(), 4);
+        assert_eq!(sheet(713).dropped[4..], ["wifi"]);
+        assert_eq!(sheet(673).dropped[4..], ["wifi", "out"]);
+        assert_eq!(sheet(643).dropped[4..], ["wifi", "out", "mic"]);
+        assert_eq!(sheet(603).dropped[4..], ["wifi", "out", "mic", "light"]);
         // the time's group stays, and the run: nothing of either is ever named
-        let l = sheet(603);
-        assert_eq!(l.dropped, ["out.pct", "out.gauge", "lan", "bt", "wifi", "out", "mic", "light", "kb"]);
+        let l = sheet(573);
+        assert_eq!(l.dropped, ["out.gauge", "out.pct", "lan", "bt", "wifi", "out", "mic", "light", "kb"]);
         assert_eq!(status_ids(&l), ["more", "clock.text", "notifications.name"]);
-        assert_eq!(sheet(524).targets, {
+        assert_eq!(sheet(504).targets, {
             let mut same = l.targets.clone();
             for t in same.iter_mut().filter(|t| t.kind == Kind::Open) {
-                t.rect.x -= 603 - 524;
+                t.rect.x -= 573 - 504;
             }
             same
         });
         // a bar with no room even for the time shows the mark and the run alone, and its state says the time's
         // group is off it too: left out, a reader of the state took the clock as on the bar
-        let l = sheet(523);
+        let l = sheet(503);
         assert_eq!(status_ids(&l), Vec::<&str>::new());
         assert_eq!(l.dropped[9..], ["clock", "notifications"]);
         assert_eq!(l.targets.len(), 11);
         assert!(l.fixed.is_empty());
-        // every pinned control gives up its number at once, in the line's order, and then every gauge
+        // every pinned control gives up its gauge at once, in the line's order, and then every number
         let two = mods(&SHEET.replace(r#""level":40,"set":true,"pinned":false"#, r#""level":40,"set":true,"pinned":true"#));
-        // the microphone's gauge and number are 11 cells more: 994 fits whole
-        assert!(lay(994, &two, &five()).dropped.is_empty());
-        assert_eq!(lay(993, &two, &five()).dropped, ["out.pct", "mic.pct"]);
-        assert_eq!(lay(893, &two, &five()).dropped, ["out.pct", "mic.pct", "out.gauge", "mic.gauge"]);
+        // the microphone's gauge and number are 10 cells more: 934 fits whole
+        assert!(lay(934, &two, &five()).dropped.is_empty());
+        assert_eq!(lay(933, &two, &five()).dropped, ["out.gauge", "mic.gauge"]);
+        assert!(lay(814, &two, &five()).dropped.len() == 2);
+        assert_eq!(lay(813, &two, &five()).dropped, ["out.gauge", "mic.gauge", "out.pct", "mic.pct"]);
     }
 
     #[test]
     fn three_dots_stand_for_the_modules_left_out_and_open_home() {
-        let l = sheet(773);
-        // the status is 37 cells from 393: the dots' cell, four cells, then wifi
+        let l = sheet(733);
+        // the status is 33 cells from 393: the dots' cell, three cells, then wifi
         let more = target(&l, MORE);
         assert_eq!(
             (more.rect, more.kind, more.name.as_str(), more.tone),
             (Rect::new(393, 0, 10, 36), Kind::Open, "more", Tone::Dim)
         );
-        assert_eq!(rect_of(&l, "wifi.name").x, 443);
+        assert_eq!(rect_of(&l, "wifi.name").x, 433);
         let levels = Levels::default();
         assert_eq!(shows(&l, MORE, false, &view(&levels)), [glyph(Rect::new(393, 0, 10, 36), ELLIPSIS, Tone::Dim)]);
         // a click on them is a click on logo, as one on the mark is
@@ -3874,7 +4098,7 @@ mod tests {
         let c = send(l.press(20.0, 10.0, 1, &levels).act);
         assert_eq!((c.name.as_str(), c.instance.as_str(), c.button, c.relative_x, c.width), ("menu", "", 1, 10, 24));
         // a number or a gauge given up is no module left out: no dots
-        assert_eq!(sheet(833).find(MORE), None);
+        assert_eq!(sheet(773).find(MORE), None);
     }
 
     #[test]
@@ -3882,14 +4106,22 @@ mod tests {
         let prefs = Prefs::new("kb  out clock", 0, "").with_workspaces("10");
         let at = |width: i32| lay_with(width, Status::Ok, &mods(SHEET), &five(), &prefs).dropped;
         // lan, bt, wifi, mic and light are not named: they leave first, from the left
-        assert_eq!(at(713)[2..], ["lan", "bt", "wifi", "mic"]);
-        assert_eq!(at(683)[2..], ["lan", "bt", "wifi", "mic", "light"]);
-        // then the named ones in BAR_OVERFLOW's order; the time's group stays though it is named
-        assert_eq!(at(653)[2..], ["lan", "bt", "wifi", "mic", "light", "kb"]);
-        assert_eq!(at(573)[2..], ["lan", "bt", "wifi", "mic", "light", "kb", "out"]);
-        assert_eq!(at(524).len(), 9);
-        let l = lay_with(524, Status::Ok, &mods(SHEET), &five(), &prefs);
+        assert_eq!(at(673)[2..], ["lan", "bt", "wifi", "mic"]);
+        assert_eq!(at(643)[2..], ["lan", "bt", "wifi", "mic", "light"]);
+        // then the named ones in BAR_OVERFLOW's order; the clock stays though it is named
+        assert_eq!(at(613)[2..], ["lan", "bt", "wifi", "mic", "light", "kb"]);
+        assert_eq!(at(543)[2..], ["lan", "bt", "wifi", "mic", "light", "kb", "out"]);
+        assert_eq!(at(504).len(), 9);
+        let l = lay_with(504, Status::Ok, &mods(SHEET), &five(), &prefs);
         assert_eq!(status_ids(&l), ["more", "clock.text", "notifications.name"]);
+        // a module of the time's group leaves where it is named, the keyboard beside the clock: unnamed it stays
+        let end = SHEET.replace(r#""name":"kb","group":"seat""#, r#""name":"kb","group":"time""#);
+        let named = |overflow: &str, width: i32| {
+            let prefs = Prefs::new(overflow, 0, "").with_workspaces("10");
+            lay_with(width, Status::Ok, &mods(&end), &five(), &prefs).dropped
+        };
+        assert!(named("kb", 563).contains(&"kb".to_string()));
+        assert!(!named("", 564).contains(&"kb".to_string()));
         assert_eq!(Prefs::new("", 0, "").with_workspaces("10").overflow, Vec::<String>::new());
     }
 
@@ -3909,8 +4141,8 @@ mod tests {
         );
         let other = lay_with(1200, Status::Ok, &mods(SHEET), &five(), &Prefs::new("", 96, "B").with_workspaces("10"));
         assert_eq!(rect_of(&other, "notifications.name").right(), 1190);
-        // the room counts against the width: what fits at 884 does not with 96 px less
-        assert_eq!(lay_with(884, Status::Ok, &mods(SHEET), &five(), &prefs).dropped, ["out.pct", "out.gauge"]);
+        // the room counts against the width: what fits at 834 does not with 96 px less
+        assert_eq!(lay_with(834, Status::Ok, &mods(SHEET), &five(), &prefs).dropped, ["out.gauge", "out.pct"]);
         assert_eq!(Prefs::new("", -5, "").with_workspaces("10").tray_width, 0);
         // a tray wider than the bar leaves the mark and the run
         let l = lay_with(400, Status::Ok, &mods(SHEET), &five(), &Prefs::new("", 5000, "").with_workspaces("10"));
@@ -3958,28 +4190,28 @@ mod tests {
         assert_eq!(id(344.0, 10.0), None, "the free room");
         assert_eq!(id(500.0, 10.0), None, "the bar's own ground, far from any part");
         assert_eq!(
-            (id(689.0, 10.0), id(690.0, 10.0)),
+            (id(729.0, 10.0), id(730.0, 10.0)),
             (None, Some("lan.name")),
             "one cell before the status's first part"
         );
         assert_eq!(
-            (id(820.0, 10.0), id(829.0, 10.0)),
+            (id(850.0, 10.0), id(859.0, 10.0)),
             (Some("out.name"), Some("out.name")),
             "the cell between a sign and its gauge is the sign's: a gauge reaches no farther than it stands"
         );
-        assert_eq!(id(830.0, 10.0), Some("out.gauge"));
+        assert_eq!(id(860.0, 10.0), Some("out.gauge"));
         assert_eq!(
-            (id(889.0, 10.0), id(890.0, 10.0)),
-            (None, Some("out.pct")),
-            "the cell after the gauge is no part's, and the number's empty hundreds cell is the number's"
+            (id(909.0, 10.0), id(910.0, 10.0)),
+            (Some("out.gauge"), Some("out.pct")),
+            "the cell after the gauge is the number's, whose digits start a cell on"
         );
-        assert_eq!(id(900.0, 10.0), Some("out.pct"));
+        assert_eq!(id(920.0, 10.0), Some("out.pct"));
         assert_eq!(
-            (id(930.0, 10.0), id(949.0, 10.0)),
+            (id(950.0, 10.0), id(969.0, 10.0)),
             (Some("out.pct"), Some("mic.name")),
             "the two cells between modules"
         );
-        assert_eq!(id(790.0, 10.0), None, "the middle of the four cells between groups");
+        assert_eq!(id(825.0, 10.0), None, "the grip in the middle of the three cells between groups");
         assert_eq!(id(1189.9, 10.0), Some("notifications.name"));
         assert_eq!(id(1190.0, 10.0), Some("notifications.name"), "the right edge's one cell");
         // the tray's room past that cell is no part's
@@ -3999,39 +4231,40 @@ mod tests {
         let l = sheet(1200);
         let levels = levels_of(&mods(SHEET));
         let id = |x: i32, y: f64| l.hit(x as f64, y).map(|i| l.targets[i].id.as_str());
-        // two modules of a group stand two cells apart, the speaker's number to 930 and the microphone from 950:
+        // two modules of a group stand two cells apart, the speaker's number to 950 and the microphone from 970:
         // every pixel between them is the nearer part's, a cell each, and none is no part's
-        for x in 930..950 {
-            assert_eq!(id(x, 10.0), Some(if x < 940 { "out.pct" } else { "mic.name" }), "at {x}");
+        for x in 950..970 {
+            assert_eq!(id(x, 10.0), Some(if x < 960 { "out.pct" } else { "mic.name" }), "at {x}");
         }
-        // the one cell between a module's parts, the speaker's sign to 820 and its gauge from 830: the sign's, whole,
-        // for a gauge reaches no farther than it stands; after the gauge, to 880, the number's digits stand from 900:
-        // the cell beside them is theirs, and the one beside the gauge is no part's
-        for x in 820..830 {
+        // the one cell between a module's parts, the speaker's sign to 850 and its gauge from 860: the sign's, whole,
+        // for a gauge reaches no farther than it stands; after the gauge, to 910, the number from 920: the cell
+        // between is the number's
+        for x in 850..860 {
             assert_eq!(id(x, 10.0), Some("out.name"), "at {x}");
         }
-        for x in 880..900 {
-            assert_eq!(id(x, 10.0), if x < 890 { None } else { Some("out.pct") }, "at {x}");
+        for x in 910..920 {
+            assert_eq!(id(x, 10.0), Some("out.pct"), "at {x}");
         }
         // between two pixels as on them
         assert_eq!(
-            (l.hit(939.5, 10.0), l.hit(939.99, 10.0), l.hit(1199.5, 10.0)),
+            (l.hit(959.5, 10.0), l.hit(959.99, 10.0), l.hit(1199.5, 10.0)),
             (l.find("out.pct"), l.find("out.pct"), l.find("notifications.name"))
         );
-        // four cells between groups, wifi to 770 and the speaker from 810: the cell beside each is its own, and the two
-        // in the middle, more than a cell from both, are no part's
-        for x in 770..810 {
-            let want = if x < 780 {
+        // three cells between groups, wifi to 810 and the speaker from 840: the cell beside each is its own, and the
+        // grip's cell in the middle is no part's
+        for x in 810..840 {
+            let want = if x < 820 {
                 Some("wifi.name")
-            } else if x < 800 {
+            } else if x < 830 {
                 None
             } else {
                 Some("out.name")
             };
             assert_eq!(id(x, 10.0), want, "at {x}");
+            assert_eq!(l.grip_at(x as f64, 10.0).is_some(), want.is_none(), "at {x}");
         }
         // the status's ends: one cell before its first part and no more, and the edge's cell after its last
-        assert_eq!((id(689, 10.0), id(690, 10.0), id(699, 10.0)), (None, Some("lan.name"), Some("lan.name")));
+        assert_eq!((id(729, 10.0), id(730, 10.0), id(739, 10.0)), (None, Some("lan.name"), Some("lan.name")));
         assert_eq!((id(1190, 10.0), id(1199, 10.0)), (Some("notifications.name"), Some("notifications.name")));
         // along the bar alone: over it and under it nothing is hit
         assert_eq!((id(825, -1.0), id(825, 36.0), id(935, 36.0)), (None, None, None));
@@ -4039,18 +4272,18 @@ mod tests {
         assert_eq!((id(9, 10.0), id(34, 10.0), id(43, 10.0), id(344, 10.0)), (None, None, None, None));
         // what is hit there is the part: the wheel beside the speaker's sign is its step, and a click beside its
         // number goes out under the number's word
-        assert_eq!(l.press(822.0, 20.0, 4, &levels).set, Some(("out".into(), 60)));
-        let c = send(l.press(935.0, 20.0, 1, &levels).act);
+        assert_eq!(l.press(852.0, 20.0, 4, &levels).set, Some(("out".into(), 60)));
+        let c = send(l.press(955.0, 20.0, 1, &levels).act);
         assert_eq!((c.name.as_str(), c.instance.as_str(), c.width), ("out", "pct", 30));
-        // at a cell of 15 px the sign ends at 1430 and the gauge starts at 1445: the cell between them is the sign's
+        // at a cell of 15 px the sign ends at 1475 and the gauge starts at 1490: the cell between them is the sign's
         let odd = sized(&M15, 2000, &five(), None);
-        assert_eq!((rect_of(&odd, "out.name").right(), rect_of(&odd, "out.gauge").x), (1430, 1445));
-        for x in 1430..1445 {
+        assert_eq!((rect_of(&odd, "out.name").right(), rect_of(&odd, "out.gauge").x), (1475, 1490));
+        for x in 1475..1490 {
             assert_eq!(odd.hit(x as f64, 20.0), odd.find("out.name"), "at {x}");
         }
-        // and two cells apart there, the number to 1595 and the microphone from 1625: fifteen pixels each
-        for x in 1595..1625 {
-            let want = if x < 1610 { "out.pct" } else { "mic.name" };
+        // and two cells apart there, the number to 1625 and the microphone from 1655: fifteen pixels each
+        for x in 1625..1655 {
+            let want = if x < 1640 { "out.pct" } else { "mic.name" };
             assert_eq!(odd.hit(x as f64, 20.0), odd.find(want), "at {x}");
         }
     }
@@ -4059,27 +4292,32 @@ mod tests {
     fn a_click_is_sent_as_swaybar_writes_it_with_the_module_and_the_part() {
         let l = sheet(1200);
         let levels = levels_of(&mods(SHEET));
-        let c = send(l.press(852.6, 9.2, 1, &levels).act);
+        let c = send(l.press(882.6, 9.2, 1, &levels).act);
+        // swaybar's keys, then the output whose bar it is
         assert_eq!(
             c.json(),
-            r#"{"name":"out","instance":"gauge","button":1,"x":852,"y":9,"relative_x":22,"relative_y":9,"width":50,"height":36}"#
+            r#"{"name":"out","instance":"gauge","button":1,"x":882,"y":9,"relative_x":22,"relative_y":9,"width":50,"height":36,"output":"A"}"#
         );
         // each part under its word: the sign is name, then gauge, pct and text
         let part = |x: f64| {
             let c = send(l.press(x, 20.0, 1, &levels).act);
             (c.name, c.instance, c.relative_x, c.width)
         };
-        assert_eq!(part(815.0), ("out".into(), "name".into(), 5, 10));
-        assert_eq!(part(905.0), ("out".into(), "pct".into(), 5, 30));
-        assert_eq!(part(1055.0), ("kb".into(), "text".into(), 5, 20));
-        assert_eq!(part(1035.0), ("kb".into(), "name".into(), 5, 10));
+        assert_eq!(part(845.0), ("out".into(), "name".into(), 5, 10));
+        assert_eq!(part(925.0), ("out".into(), "pct".into(), 5, 30));
+        assert_eq!(part(1065.0), ("kb".into(), "text".into(), 5, 20));
+        assert_eq!(part(1045.0), ("kb".into(), "name".into(), 5, 10));
         assert_eq!(part(1120.0), ("clock".into(), "text".into(), 10, 50));
         assert_eq!(part(1185.0), ("notifications".into(), "name".into(), 5, 10));
         // every button goes to spark-shell, the wheel too
         for button in [2, 3, 4, 5] {
             assert_eq!(send(l.press(1120.0, 20.0, button, &levels).act).button, button);
         }
-        assert_eq!(l.press(790.0, 20.0, 1, &levels), Press::default(), "the middle of a gap between groups");
+        assert_eq!(
+            l.press(825.0, 20.0, 1, &levels),
+            Press::default(),
+            "the grip in the middle of a gap between groups"
+        );
         // the stream: the bracket before the first click, a comma before the others
         assert_eq!(click_line(&c, true), format!("[\n{}\n", c.json()));
         assert_eq!(click_line(&c, false), format!(",{}\n", c.json()));
@@ -4094,7 +4332,7 @@ mod tests {
         let levels = levels_of(&mods(SHEET));
         let wheel = |x: f64, button: u32| l.press(x, 20.0, button, &levels);
         // the speaker at 55: five a step on its sign, its gauge and its number, and the click still goes out
-        for (x, part) in [(815.0, "name"), (850.0, "gauge"), (910.0, "pct")] {
+        for (x, part) in [(845.0, "name"), (880.0, "gauge"), (930.0, "pct")] {
             let up = wheel(x, 4);
             assert_eq!(up.set, Some(("out".into(), 60)), "{part}");
             let c = send(up.act);
@@ -4102,26 +4340,26 @@ mod tests {
             assert_eq!(wheel(x, 5).set, Some(("out".into(), 50)), "{part}");
         }
         // a level that is not pinned is set by its sign: the microphone at 40
-        assert_eq!(wheel(955.0, 4).set, Some(("mic".into(), 45)));
-        assert_eq!(wheel(1005.0, 5).set, Some(("light".into(), 75)));
+        assert_eq!(wheel(975.0, 4).set, Some(("mic".into(), 45)));
+        assert_eq!(wheel(1015.0, 5).set, Some(("light".into(), 75)));
         // a reading (wifi) and a module with no level are sent the wheel and nothing is set
-        for x in [765.0, 1035.0, 1120.0, 20.0] {
+        for x in [805.0, 1045.0, 1120.0, 20.0] {
             assert_eq!((wheel(x, 4).set, wheel(x, 5).set), (None, None), "at {x}");
             assert_eq!(send(wheel(x, 4).act).button, 4);
         }
         // no other button sets a level from a sign or a number
         for button in [1, 2, 3] {
-            assert_eq!((wheel(815.0, button).set, wheel(910.0, button).set), (None, None));
+            assert_eq!((wheel(845.0, button).set, wheel(930.0, button).set), (None, None));
         }
         // the ends hold
         let mut full = levels.clone();
         full.set("out", 100, 0);
-        assert_eq!(l.press(815.0, 20.0, 4, &full).set, Some(("out".into(), 100)));
+        assert_eq!(l.press(845.0, 20.0, 4, &full).set, Some(("out".into(), 100)));
         full.set("out", 2, 0);
-        assert_eq!(l.press(815.0, 20.0, 5, &full).set, Some(("out".into(), 0)));
+        assert_eq!(l.press(845.0, 20.0, 5, &full).set, Some(("out".into(), 0)));
         // the step is from the level drawn, not the one the line said
         full.set("out", 70, 0);
-        assert_eq!(l.press(815.0, 20.0, 4, &full).set, Some(("out".into(), 75)));
+        assert_eq!(l.press(845.0, 20.0, 4, &full).set, Some(("out".into(), 75)));
     }
 
     #[test]
@@ -4161,15 +4399,15 @@ mod tests {
         assert_eq!((level_at(3, 0), level_at(3, -5)), (None, None));
         let l = sheet(1200);
         let levels = levels_of(&mods(SHEET));
-        // the gauge stands from 830 to 880
-        let p = l.press(855.5, 20.0, 1, &levels);
+        // the gauge stands from 860 to 910
+        let p = l.press(885.5, 20.0, 1, &levels);
         assert_eq!(p.set, Some(("out".into(), 50)));
         let c = send(p.act);
         assert_eq!((c.instance.as_str(), c.button, c.relative_x, c.width), ("gauge", 1, 25, 50));
-        assert_eq!(l.press(830.0, 20.0, 1, &levels).set, Some(("out".into(), 0)));
-        assert_eq!(l.press(879.0, 20.0, 1, &levels).set, Some(("out".into(), 100)));
+        assert_eq!(l.press(860.0, 20.0, 1, &levels).set, Some(("out".into(), 0)));
+        assert_eq!(l.press(909.0, 20.0, 1, &levels).set, Some(("out".into(), 100)));
         // the other buttons on it set nothing but the wheel's step
-        assert_eq!((l.press(855.0, 20.0, 2, &levels).set, l.press(855.0, 20.0, 3, &levels).set), (None, None));
+        assert_eq!((l.press(885.0, 20.0, 2, &levels).set, l.press(885.0, 20.0, 3, &levels).set), (None, None));
         // a reading's gauge is sent the click and sets nothing
         let m = mods(r#"[{"name":"wifi","group":"connections","sign":"\u25e0","level":70,"set":false,"pinned":true}]"#);
         let l = lay(1200, &m, &[]);
@@ -4184,7 +4422,7 @@ mod tests {
         let l = lay_on("A", 1200, Edge::Top, Status::Ok, &m, &levels, &five(), None, &ten());
         assert_eq!((levels.level("out"), levels.level("mic"), levels.level("kb")), (Some(55), Some(40), None));
         // a wheel step: the level drawn changes before the status says a word
-        let (name, level) = l.press(850.0, 20.0, 4, &levels).set.unwrap();
+        let (name, level) = l.press(880.0, 20.0, 4, &levels).set.unwrap();
         assert!(levels.set(&name, level, 1000));
         assert_eq!(levels.level("out"), Some(60));
         let l = lay_on("A", 1200, Edge::Top, Status::Ok, &m, &levels, &five(), None, &ten());
@@ -4193,18 +4431,18 @@ mod tests {
             What::Number {
                 module: "out".into(),
                 level: 60,
-                x: 890,
+                x: 920,
                 unit: vec!["%".into()]
             },
             "the line still says 55"
         );
         assert_eq!(levels.flow("out", 1000), Some(Flow { from: 55, to: 60, part: 0.0 }));
-        // a click at the gauge's end: 100 at once, the gauge full and the number four cells wide
+        // a click at the gauge's end: 100 at once, the gauge full and the number's three cells too
         assert!(levels.set("out", 100, 2000));
         let l = lay_on("A", 1200, Edge::Top, Status::Ok, &m, &levels, &five(), None, &ten());
         assert_eq!(
             (target(&l, "out.gauge").what.clone(), rect_of(&l, "out.pct")),
-            (What::Gauge { full: 5 }, Rect::new(890, 0, 40, 36))
+            (What::Gauge { full: 5 }, Rect::new(920, 0, 30, 36))
         );
         // the same level again changes nothing and starts no flow; past its ends it is kept within them
         assert!(!levels.set("out", 100, 3000));
@@ -4251,36 +4489,53 @@ mod tests {
 
     #[test]
     fn only_the_digits_that_change_move_up_when_the_level_rose_and_down_when_it_fell() {
-        let roll = |digit: char, shift: f64| Roll { digit, shift };
+        let roll = |glyph: &str, shift: f64| Roll { glyph: glyph.into(), shift };
+        let pct = [PERCENT.to_string()];
         // 55 to 60, a quarter of the way: both digits leave upward, the new ones a cell's height behind them
         assert_eq!(
-            rolls(55, 60, 0.25),
-            [vec![], vec![roll('5', -0.25), roll('6', 0.75)], vec![roll('5', -0.25), roll('0', 0.75)]]
+            rolls(55, 60, &pct, 0.25),
+            [
+                vec![roll("5", -0.25), roll("6", 0.75)],
+                vec![roll("5", -0.25), roll("0", 0.75)],
+                vec![roll("%", 0.0)]
+            ]
         );
         // 60 to 55: downward, the new ones coming from above
         assert_eq!(
-            rolls(60, 55, 0.25),
-            [vec![], vec![roll('6', 0.25), roll('5', -0.75)], vec![roll('0', 0.25), roll('5', -0.75)]]
-        );
-        // a digit that stays is still: 55 to 65 moves the tens alone
-        assert_eq!(rolls(55, 65, 0.5), [vec![], vec![roll('5', -0.5), roll('6', 0.5)], vec![roll('5', 0.0)]]);
-        // a cell that fills or empties moves too: 95 to 100, and back
-        assert_eq!(
-            rolls(95, 100, 0.5),
+            rolls(60, 55, &pct, 0.25),
             [
-                vec![roll('1', 0.5)],
-                vec![roll('9', -0.5), roll('0', 0.5)],
-                vec![roll('5', -0.5), roll('0', 0.5)]
+                vec![roll("6", 0.25), roll("5", -0.75)],
+                vec![roll("0", 0.25), roll("5", -0.75)],
+                vec![roll("%", 0.0)]
             ]
         );
-        assert_eq!(rolls(100, 95, 0.5)[0], [roll('1', 0.5)]);
+        // a digit that stays is still: 55 to 65 moves the tens alone
+        assert_eq!(
+            rolls(55, 65, &pct, 0.5),
+            [vec![roll("5", -0.5), roll("6", 0.5)], vec![roll("5", 0.0)], vec![roll("%", 0.0)]]
+        );
+        // a number that gains a digit moves its unit on a cell: 95 to 100, and back
+        assert_eq!(
+            rolls(95, 100, &pct, 0.5),
+            [
+                vec![roll("9", -0.5), roll("1", 0.5)],
+                vec![roll("5", -0.5), roll("0", 0.5)],
+                vec![roll("%", -0.5), roll("0", 0.5)]
+            ]
+        );
+        assert_eq!(rolls(100, 95, &pct, 0.5)[2], [roll("0", 0.5), roll("%", -0.5)]);
+        assert_eq!(rolls(9, 10, &pct, 0.5)[2], [roll("%", 0.5)], "an empty cell fills");
         // at the start the old digits stand in place, at the end the new ones do, alone
-        assert_eq!(rolls(55, 60, 0.0)[1], [roll('5', 0.0), roll('6', 1.0)]);
+        assert_eq!(rolls(55, 60, &pct, 0.0)[0], [roll("5", 0.0), roll("6", 1.0)]);
         for part in [1.0, 7.0, f64::NAN] {
-            assert_eq!(rolls(55, 60, part), [vec![], vec![roll('6', 0.0)], vec![roll('0', 0.0)]], "{part}");
+            assert_eq!(
+                rolls(55, 60, &pct, part),
+                [vec![roll("6", 0.0)], vec![roll("0", 0.0)], vec![roll("%", 0.0)]],
+                "{part}"
+            );
         }
-        assert_eq!(rolls(55, 55, 0.3), rolls(55, 55, 1.0));
-        assert_eq!(rolls(55, 60, -3.0), rolls(55, 60, 0.0));
+        assert_eq!(rolls(55, 55, &pct, 0.3), rolls(55, 55, &pct, 1.0));
+        assert_eq!(rolls(55, 60, &pct, -3.0), rolls(55, 60, &pct, 0.0));
     }
 
     #[test]
@@ -4347,17 +4602,20 @@ mod tests {
         assert!(levels.set("out", 60, 1000));
         let l = laid(&m, &levels);
         assert!(moves(&l, &levels, 1010) && shifted(&l, &levels, 1010) == 4);
-        // on a bar that gave up the number for width the same change moves nothing: each output by what it shows
-        let narrow = lay_on("A", 883, Edge::Top, Status::Ok, &m, &levels, &five(), None, &ten());
-        assert_eq!((narrow.find("out.pct"), narrow.find("out.gauge").is_some()), (None, true));
+        // on a bar that gave up the gauge and the number for width the same change moves nothing: each output by what
+        // it shows
+        let narrow = lay_on("A", 773, Edge::Top, Status::Ok, &m, &levels, &five(), None, &ten());
+        assert_eq!((narrow.find("out.pct"), narrow.find("out.gauge")), (None, None));
         assert!(!moves(&narrow, &levels, 1010) && shifted(&narrow, &levels, 1010) == 0);
-        // nor where the number is not drawn: muted, or with no device; off draws it, dim, and it moves
+        // nor where the number is not drawn: muted, or with no device (a dash stands there); off draws it, dim, and it
+        // moves
         for (state, moving) in [("muted", false), ("missing", false), ("off", true), ("wrong", true)] {
             let m = mods(&SHEET.replace(r#""state":"ok","level":55"#, &format!(r#""state":"{state}","level":55"#)));
             let mut levels = levels_of(&m);
             assert!(levels.set("out", 60, 1000));
             let l = laid(&m, &levels);
-            assert_eq!((moves(&l, &levels, 1010), l.find("out.pct").is_some()), (moving, moving), "{state}");
+            let number = l.find("out.pct").is_some_and(|i| matches!(l.targets[i].what, What::Number { .. }));
+            assert_eq!((moves(&l, &levels, 1010), number), (moving, moving), "{state}");
         }
         // nor when the look says motion no
         let still = View {
@@ -4377,7 +4635,7 @@ mod tests {
         let mut levels = levels_of(&m);
         levels.set("out", 60, 1000);
         let l = lay_on("A", 1200, Edge::Top, Status::Ok, &m, &levels, &five(), None, &ten());
-        let cell = |i: i32| Rect::new(890 + i * 10, 4, 10, 28);
+        let cell = |i: i32| Rect::new(920 + i * 10, 4, 10, 28);
         let moving = |rect: Rect, text: &str, shift: f64| Draw::Glyph {
             rect,
             text: text.into(),
@@ -4391,15 +4649,15 @@ mod tests {
         assert_eq!(
             shows(&l, "out.pct", false, &at(1060, true)),
             [
+                moving(cell(0), "5", -0.875),
+                moving(cell(0), "6", 0.125),
                 moving(cell(1), "5", -0.875),
-                moving(cell(1), "6", 0.125),
-                moving(cell(2), "5", -0.875),
-                moving(cell(2), "0", 0.125),
-                moving(cell(3), "%", 0.0)
+                moving(cell(1), "0", 0.125),
+                moving(cell(2), "%", 0.0)
             ]
         );
         // the percent sign, the gauge and every other part stand still through it
-        let still = [moving(cell(1), "6", 0.0), moving(cell(2), "0", 0.0), moving(cell(3), "%", 0.0)];
+        let still = [moving(cell(0), "6", 0.0), moving(cell(1), "0", 0.0), moving(cell(2), "%", 0.0)];
         assert_eq!(shows(&l, "out.pct", false, &at(1120, true)), still, "at rest after 120 ms");
         assert_eq!(shows(&l, "out.pct", false, &at(1060, false)), still, "the look says motion no");
         let shifted = |f: &[Draw]| f.iter().filter(|d| matches!(d, Draw::Glyph { shift, .. } if *shift != 0.0)).count();
@@ -4417,7 +4675,7 @@ mod tests {
             ..at(1060, true)
         };
         let f = l.frame(&v);
-        assert_eq!(f[f.len() - 6], fill(Rect::new(895, 4, 40, 28), Tone::Lit));
+        assert_eq!(f[f.len() - 6], fill(Rect::new(915, 4, 40, 28), Tone::Lit));
         assert_eq!(f[f.len() - 5..], shows(&l, "out.pct", false, &at(1060, true))[..]);
         // a fall goes the other way
         levels.set("out", 55, 2000);
@@ -4425,7 +4683,7 @@ mod tests {
         let v = View { at: 2060, ..view(&levels) };
         assert_eq!(
             shows(&l, "out.pct", false, &v)[..2],
-            [moving(cell(1), "6", 0.875), moving(cell(1), "5", -0.125)]
+            [moving(cell(0), "6", 0.875), moving(cell(0), "5", -0.125)]
         );
     }
 
@@ -4476,7 +4734,7 @@ mod tests {
         };
         // the speaker at 55, on its sign, its gauge and its number: Up is the wheel up and Down the wheel down, at
         // the part's center, five a step, at once
-        for (part, x, width) in [("name", 815, 10), ("gauge", 855, 50), ("pct", 915, 30)] {
+        for (part, x, width) in [("name", 845, 10), ("gauge", 885, 50), ("pct", 935, 30)] {
             let id = format!("out.{part}");
             let (c, set) = does(&id, Key::Up);
             assert_eq!((c.name.as_str(), c.instance.as_str(), c.button, c.x, c.width), ("out", part, 4, x, width));
@@ -4548,9 +4806,9 @@ mod tests {
         };
         // Home: the left button at the gauge's start, 0; End: at its width, 100
         let (c, set) = does(Key::Home);
-        assert_eq!((c.button, c.relative_x, c.x, c.relative_y, set), (1, 0, 830, 18, Some(("out".into(), 0))));
+        assert_eq!((c.button, c.relative_x, c.x, c.relative_y, set), (1, 0, 860, 18, Some(("out".into(), 0))));
         let (c, set) = does(Key::End);
-        assert_eq!((c.button, c.relative_x, c.x, c.width, set), (1, 50, 880, 50, Some(("out".into(), 100))));
+        assert_eq!((c.button, c.relative_x, c.x, c.width, set), (1, 50, 910, 50, Some(("out".into(), 100))));
         assert_eq!(l.key(gauge, Key::Activate, &levels), KeyAct::Nothing);
         // Home and End are a level's gauge's alone
         assert_eq!(l.key(l.find("out.name").unwrap(), Key::Home, &levels), KeyAct::Nothing);
@@ -4579,7 +4837,7 @@ mod tests {
                 c.width,
                 c.height
             ),
-            ("out", "name", 1, 815, 18, 5, 18, 10, 36)
+            ("out", "name", 1, 845, 18, 5, 18, 10, 36)
         );
         assert_eq!((press.set, leave), (None, true));
         let (press, leave) = does("clock.text");
@@ -4658,9 +4916,66 @@ mod tests {
             hover: None,
         }];
         let text = state_text(Status::Ok, None, &levels, &[], &bars);
-        assert!(text.contains("target\tA\tout.name\t810\t0\t10\t36\ttoggle\tok\t-\toutput 55%\n"), "{text}");
-        assert!(text.contains("target\tA\tkb.text\t1050\t0\t20\t36\ttoggle\tok\t-\tkeyboard us\n"));
+        assert!(text.contains("target\tA\tout.name\t840\t0\t10\t36\ttoggle\tok\t-\toutput 55%\n"), "{text}");
+        assert!(text.contains("target\tA\tkb.text\t1060\t0\t20\t36\ttoggle\tok\t-\tkeyboard us\n"));
         assert_eq!(text.matches("\ttoggle\t").count(), 3);
+    }
+
+    #[test]
+    fn each_screen_shows_and_sets_its_own_brightness() {
+        // the line says a level for each screen: A at 30, B at 80; the focused one's is the module's own
+        let line = r#"[{"name":"light","group":"screen","sign":"\u263c","level":80,"set":true,"pinned":true,"outputs":{"A":30,"B":80,"":5,"C":"x"},"label":"brightness 80%","labels":{"A":"brightness 30%","B":"brightness 80%","":"x","C":3}}]"#;
+        let m = mods(line);
+        assert_eq!(
+            m[0].labels,
+            [("A".to_string(), "brightness 30%".to_string()), ("B".to_string(), "brightness 80%".to_string())],
+            "a port with no name or no label is none"
+        );
+        assert_eq!(
+            m[0].outputs,
+            [("A".to_string(), 30), ("B".to_string(), 80)],
+            "a port with no name or no level is none"
+        );
+        let mut levels = levels_of(&m);
+        assert_eq!(
+            (levels.level("light@A"), levels.level("light@B"), levels.level("light")),
+            (Some(30), Some(80), None)
+        );
+        let on = |output: &str, levels: &Levels| lay_on(output, 1200, Edge::Top, Status::Ok, &m, levels, &five(), None, &ten());
+        let number = |l: &Layout| match &target(l, "light.pct").what {
+            What::Number { module, level, .. } => (module.clone(), *level),
+            other => panic!("{other:?}"),
+        };
+        let (a, b) = (on("A", &levels), on("B", &levels));
+        assert_eq!((number(&a), number(&b)), (("light@A".to_string(), 30), ("light@B".to_string(), 80)));
+        assert_eq!(target(&a, "light.gauge").what, What::Gauge { full: 2 });
+        // each screen's targets name that screen's level, not the focused one's
+        for (l, name) in [(&a, "brightness 30%"), (&b, "brightness 80%")] {
+            for id in ["light.name", "light.pct", "light.gauge"] {
+                assert_eq!(target(l, id).name, name, "{id}");
+            }
+        }
+        // a screen the line does not name has no brightness on its bar
+        assert_eq!(on("C", &levels).find("light.name"), None);
+        // the wheel on A's bar steps A's level, and its click says A
+        let x = target(&a, "light.name").rect.x as f64 + 5.0;
+        let up = a.press(x, 18.0, 4, &levels);
+        assert_eq!(up.set, Some(("light@A".to_string(), 35)));
+        let c = send(up.act);
+        assert_eq!((c.name.as_str(), c.output.as_str()), ("light", "A"));
+        assert!(c.json().ends_with(r#""height":36,"output":"A"}"#), "{}", c.json());
+        assert!(levels.set("light@A", 35, 1000));
+        assert_eq!((number(&on("A", &levels)).1, number(&on("B", &levels)).1), (35, 80), "B stays");
+        // a click of no output's own says none: the shell takes the focused screen
+        assert!(!stand_at(Edge::Top).json().contains("output"));
+        // a line with no screens' levels is one level for every bar, as before
+        let plain = mods(r#"[{"name":"light","group":"screen","sign":"\u263c","level":60,"set":true,"pinned":true}]"#);
+        let levels = levels_of(&plain);
+        for output in ["A", "C"] {
+            let l = lay_on(output, 1200, Edge::Top, Status::Ok, &plain, &levels, &five(), None, &ten());
+            assert_eq!(number(&l), ("light".to_string(), 60), "{output}");
+            assert_eq!(target(&l, "light.name").name, "light", "no labels: the module's own title on every bar");
+        }
     }
 
     /// The sheet's line with the speaker at a level.
@@ -4693,7 +5008,7 @@ mod tests {
             What::Number {
                 module: "out".into(),
                 level: 55,
-                x: 890,
+                x: 920,
                 unit: vec!["%".into()]
             }
         );
@@ -5132,8 +5447,8 @@ mod tests {
             );
             assert!(l.dropped.is_empty());
             // no room for it after the run: none
-            assert_eq!(lay_with(414, status, &mods(SHEET), &five(), &ten()).fixed.len(), 1);
-            assert_eq!(lay_with(413, status, &mods(SHEET), &five(), &ten()).fixed, []);
+            assert_eq!(lay_with(404, status, &mods(SHEET), &five(), &ten()).fixed.len(), 1);
+            assert_eq!(lay_with(403, status, &mods(SHEET), &five(), &ten()).fixed, []);
         }
         assert!(ELLIPSIS == "\u{2026}" && WARNING.starts_with('\u{26a0}'));
     }
@@ -5156,7 +5471,7 @@ mod tests {
             status\tok\n\
             level\tout\t55\n\
             output\tA\t770\t36\ttop\t2\n\
-            apps\tA\t354\t126\n\
+            apps\tA\t354\t156\n\
             target\tA\tmenu\t10\t0\t24\t36\tmenu\tok\t-\thome\n\
             target\tA\tworkspace:1\t44\t0\t30\t36\tworkspace\tok\t-\tworkspace 1\n\
             target\tA\tworkspace:2\t74\t0\t30\t36\tworkspace\tok\tfocused,selected,visible\tworkspace 2\n\
@@ -5168,14 +5483,14 @@ mod tests {
             target\tA\tworkspace:8\t254\t0\t30\t36\tworkspace\tok\tempty\tworkspace 8\n\
             target\tA\tworkspace:9\t284\t0\t30\t36\tworkspace\tok\tempty\tworkspace 9\n\
             target\tA\tworkspace:10\t314\t0\t30\t36\tworkspace\tok\tempty\tworkspace 10\n\
-            target\tA\tout.name\t520\t0\t10\t36\topen\tok\t-\toutput 55%\n\
-            target\tA\tout.gauge\t540\t0\t50\t36\tlevel\tok\thover\toutput 55%\n\
-            target\tA\tout.pct\t610\t0\t30\t36\topen\tok\t-\toutput 55%\n\
+            target\tA\tout.name\t540\t0\t10\t36\topen\tok\t-\toutput 55%\n\
+            target\tA\tout.gauge\t560\t0\t50\t36\tlevel\tok\thover\toutput 55%\n\
+            target\tA\tout.pct\t620\t0\t30\t36\topen\tok\t-\toutput 55%\n\
             target\tA\tclock.text\t680\t0\t50\t36\topen\tok\t-\t13:29\n\
             target\tA\tnotifications.name\t750\t0\t10\t36\topen\tasks\t-\t2 notifications\n";
         assert_eq!(state_text(Status::Ok, None, &levels, &[], &bars), want);
         // what a bar short of width gave up, in the order it went
-        let l = lay_on("A", 633, Edge::Bottom, Status::Ok, &m, &levels, &all, None, &ten());
+        let l = lay_on("A", 603, Edge::Bottom, Status::Ok, &m, &levels, &all, None, &ten());
         let bars = [Shown {
             output: "A",
             scale: 1,
@@ -5185,11 +5500,11 @@ mod tests {
         }];
         let text = state_text(Status::Ok, None, &levels, &[], &bars);
         assert!(
-            text.contains("output\tA\t633\t36\tbottom\t1\n") && text.ends_with("\t2 notifications\ndropped\tA\tout.pct\n"),
+            text.contains("output\tA\t603\t36\tbottom\t1\n") && text.ends_with("\t2 notifications\ndropped\tA\tout.gauge\n"),
             "{text}"
         );
-        assert!(!text.contains("out.pct\t"));
-        let l = sheet(603);
+        assert!(!text.contains("out.gauge\t"));
+        let l = sheet(573);
         let bars = [Shown {
             output: "A",
             scale: 1,
@@ -5198,8 +5513,8 @@ mod tests {
             hover: None,
         }];
         let text = state_text(Status::Ok, None, &levels_of(&mods(SHEET)), &[], &bars);
-        assert!(text.contains("target\tA\tmore\t463\t0\t10\t36\topen\tok\t-\tmore\n"), "{text}");
-        assert!(text.ends_with("dropped\tA\tout.pct\ndropped\tA\tout.gauge\ndropped\tA\tlan\ndropped\tA\tbt\ndropped\tA\twifi\ndropped\tA\tout\ndropped\tA\tmic\ndropped\tA\tlight\ndropped\tA\tkb\n"));
+        assert!(text.contains("target\tA\tmore\t443\t0\t10\t36\topen\tok\t-\tmore\n"), "{text}");
+        assert!(text.ends_with("dropped\tA\tout.gauge\ndropped\tA\tout.pct\ndropped\tA\tlan\ndropped\tA\tbt\ndropped\tA\twifi\ndropped\tA\tout\ndropped\tA\tmic\ndropped\tA\tlight\ndropped\tA\tkb\n"));
         // every level drawn, pinned or not, in the line's order; the hand's change at once
         let mut levels = levels_of(&mods(SHEET));
         levels.set("out", 60, 10);
@@ -5219,7 +5534,7 @@ mod tests {
                 hover: None,
             }];
             assert!(
-                state_text(Status::Ok, None, &levels, &[], &bars).contains(&format!("target\tA\tout.name\t1040\t0\t10\t36\topen\t{state}\t-\tout\n")),
+                state_text(Status::Ok, None, &levels, &[], &bars).contains(&format!("target\tA\tout.name\t1050\t0\t10\t36\topen\t{state}\t-\tout\n")),
                 "{state}"
             );
         }
@@ -5681,29 +5996,29 @@ mod tests {
     }
 
     #[test]
-    fn a_binding_mode_stands_four_cells_before_the_status_in_the_attention_color_and_is_no_target() {
+    fn a_binding_mode_stands_three_cells_before_the_status_in_the_attention_color_and_is_no_target() {
         let (with, without) = (in_mode(1200, Status::Ok, "resize", &five()), sheet(1200));
-        // the status starts at 700: plain text that ends at 660, a glyph a cell, no fill behind it
-        assert_eq!(mode_said(&with), Some((600, "resize".into())));
-        assert_eq!(with.fixed[0], glyph(Rect::new(600, 0, 10, 36), "r", Tone::Attention));
-        assert_eq!(with.fixed.len(), 7, "six glyphs and the hairline");
+        // the status starts at 740: plain text that ends at 710, a glyph a cell, no fill behind it
+        assert_eq!(mode_said(&with), Some((650, "resize".into())));
+        assert_eq!(with.fixed[0], glyph(Rect::new(650, 0, 10, 36), "r", Tone::Attention));
+        assert_eq!(with.fixed.len(), 6, "six glyphs");
         assert_eq!(mode_said(&without), None);
         // no target: every target is where it was, the pointer reaches nothing there and the keys pass it by
         assert_eq!((&with.targets, &with.dropped), (&without.targets, &without.dropped));
         let levels = Levels::default();
-        assert_eq!((with.hit(610.0, 10.0), with.press(610.0, 10.0, 1, &levels)), (None, Press::default()));
+        assert_eq!((with.hit(660.0, 10.0), with.press(660.0, 10.0, 1, &levels)), (None, Press::default()));
         assert_eq!(with.key(10, Key::Tab, &levels), KeyAct::Focus(11));
         assert_eq!(with.targets[11].id, "lan.name");
         // a name with markup in it is plain text
-        assert_eq!(mode_said(&in_mode(1200, Status::Ok, "<b>r</b>", &five())), Some((580, "<b>r</b>".into())));
-        // before the first line and after a break it stands too, four cells before the note
+        assert_eq!(mode_said(&in_mode(1200, Status::Ok, "<b>r</b>", &five())), Some((630, "<b>r</b>".into())));
+        // before the first line and after a break it stands too, three cells before the note
         for status in [Status::Loading, Status::Error] {
-            assert_eq!(mode_said(&in_mode(1200, status, "resize", &five())), Some((1070, "resize".into())));
+            assert_eq!(mode_said(&in_mode(1200, status, "resize", &five())), Some((1080, "resize".into())));
         }
         // a workspace past the tenth makes the run longer and moves no mode
         let mut all = five();
         all.push(ws(11, "11", "A", false, false, false));
-        assert_eq!(mode_said(&in_mode(1200, Status::Ok, "resize", &all)), Some((600, "resize".into())));
+        assert_eq!(mode_said(&in_mode(1200, Status::Ok, "resize", &all)), Some((650, "resize".into())));
     }
 
     #[test]
@@ -5916,13 +6231,13 @@ mod tests {
         assert_eq!(LONG.chars().count(), 30);
         // a short title stands whole, and the room is what the status leaves
         let l = lay(1200, &playing(Some("Song"), None), &five());
-        assert_eq!((l.apps.w, title(&l).as_deref(), l.dropped.len()), (226, Some("Song"), 0));
+        assert_eq!((l.apps.w, title(&l).as_deref(), l.dropped.len()), (276, Some("Song"), 0));
         // a long one is cut, with the pad elsewhere too: the room a pad dragged here needs stays, and nothing else leaves
         let l = lay(1200, &playing(Some(LONG), None), &five());
         let said = title(&l).unwrap();
         assert!(l.apps.w >= least && l.apps.w < least + 10, "{}", l.apps.w);
         assert!(
-            said.ends_with(ELLIPSIS) && LONG.starts_with(said.trim_end_matches(ELLIPSIS)) && said.chars().count() == 20,
+            said.ends_with(ELLIPSIS) && LONG.starts_with(said.trim_end_matches(ELLIPSIS)) && said.chars().count() == 25,
             "{said}"
         );
         assert_eq!(l.dropped, Vec::<String>::new());
@@ -5932,30 +6247,36 @@ mod tests {
         assert_eq!((title(&on), on.apps.w, on.dropped.len()), (title(&l), l.apps.w, 0));
         let three = lay(1200, &playing(Some(LONG), Some(3)), &five());
         assert!(
-            three.apps.w >= least + 2 * 36 && title(&three).unwrap().chars().count() == 13,
+            three.apps.w >= least + 2 * 36 && title(&three).unwrap().chars().count() == 18,
             "{} {:?}",
             three.apps.w,
             title(&three)
         );
         // and no more than three: a pad with nine windows folds them while a title shows
         assert_eq!(lay(1200, &playing(Some(LONG), Some(9)), &five()).apps.w, three.apps.w);
-        // a bar too narrow for four cells of it: the sign alone, said in the state
-        let l = lay(1030, &playing(Some(LONG), None), &five());
+        // a bar too narrow for four cells of it: the sign alone, play and pause, said in the state
+        let l = lay(981, &playing(Some(LONG), None), &five());
         assert_eq!((title(&l), l.dropped.as_slice()), (None, ["media.text".to_string()].as_slice()));
         assert!(l.targets.iter().any(|t| t.id == "media.name") && l.apps.w >= least, "{}", l.apps.w);
-        // narrower still, the sign leaves too, with no dots, before the output's number does
-        let l = lay(970, &playing(Some(LONG), None), &five());
-        assert_eq!(l.dropped, ["media".to_string()]);
-        assert!(!l.targets.iter().any(|t| t.id.starts_with("media") || t.id == "more") && l.targets.iter().any(|t| t.id == "out.pct"));
+        assert!(title(&lay(982, &playing(Some(LONG), None), &five())).is_some(), "four cells of it");
+        // narrower still, the sign stays: the output's gauge and number leave first, and the sign leaves in the
+        // overflow order, as any module does, with the dots
+        let l = lay(863, &playing(Some(LONG), None), &five());
+        assert_eq!(l.dropped, ["media.text", "out.gauge"]);
+        assert!(l.targets.iter().any(|t| t.id == "media.name"));
+        let l = lay(700, &playing(Some(LONG), None), &five());
+        assert_eq!(l.dropped, ["media.text", "out.gauge", "out.pct", "lan", "bt", "wifi", "media"]);
+        assert!(l.find(MORE).is_some());
         // nothing plays: every bar as it was
-        assert_eq!(sheet(1200).apps, Rect::new(354, 0, 306, 36));
+        assert_eq!(sheet(1200).apps, Rect::new(354, 0, 356, 36));
     }
 
     #[test]
-    fn what_plays_costs_no_one_else_their_place() {
+    fn what_plays_title_costs_no_one_else_their_place() {
+        // the title gives way first: with it, the bar is the bar with play and pause alone
         for width in (600..=2000).step_by(20) {
             for pad in [None, Some(1), Some(3)] {
-                let quiet = lay(width, &playing(None, pad), &five());
+                let quiet = lay(width, &playing(Some(""), pad), &five());
                 let needs = 58 + (pad.unwrap_or(1) - 1) * 36;
                 for n in [0, 1, 4, 5, 12, 30] {
                     let l = lay(width, &playing(Some(&LONG[..n]), pad), &five());
@@ -5963,8 +6284,8 @@ mod tests {
                     // the pad has the room it needs, wherever the bar had it with nothing playing
                     assert!(l.apps.w >= needs.min(quiet.apps.w), "{at}: {} of {}", l.apps.w, quiet.apps.w);
                     // nothing else left the bar for it
-                    let others: Vec<&String> = l.dropped.iter().filter(|d| !d.starts_with("media")).collect();
-                    assert_eq!(others, quiet.dropped.iter().collect::<Vec<_>>(), "{at}");
+                    let others = |l: &Layout| l.dropped.iter().filter(|d| !d.starts_with("media")).cloned().collect::<Vec<_>>();
+                    assert_eq!(others(&l), others(&quiet), "{at}");
                     // and nothing at its right moved
                     for t in quiet.targets.iter().filter(|t| ["out.name", "out.pct", "clock.text"].contains(&t.id.as_str())) {
                         assert_eq!(l.targets.iter().find(|x| x.id == t.id).map(|x| x.rect), Some(t.rect), "{at}: {}", t.id);
@@ -5988,15 +6309,15 @@ mod tests {
 
     #[test]
     fn the_room_for_the_pads_windows_is_after_the_run() {
-        // the run ends at 344 and the status starts at 700: from one cell after the run to four before the status
-        assert_eq!(sheet(1200).apps, Rect::new(354, 0, 306, 36));
+        // the run ends at 344 and the status starts at 740: from one cell after the run to three before the status
+        assert_eq!(sheet(1200).apps, Rect::new(354, 0, 356, 36));
         // a mode's name takes the room's end, and a cell before it
-        assert_eq!(in_mode(1200, Status::Ok, "resize", &five()).apps, Rect::new(354, 0, 236, 36));
+        assert_eq!(in_mode(1200, Status::Ok, "resize", &five()).apps, Rect::new(354, 0, 286, 36));
         // a longer run leaves less, a status that fits whole none, and with no status the room goes to the edge's
         let mut all = five();
         all.push(ws(11, "11", "A", false, false, false));
-        assert_eq!(lay(1200, &mods(SHEET), &all).apps, Rect::new(384, 0, 276, 36));
-        assert_eq!(sheet(884).apps, Rect::new(354, 0, 0, 36));
+        assert_eq!(lay(1200, &mods(SHEET), &all).apps, Rect::new(384, 0, 326, 36));
+        assert_eq!(sheet(834).apps, Rect::new(354, 0, 0, 36));
         assert_eq!(lay(1200, &[], &five()).apps, Rect::new(354, 0, 836, 36));
         // the state file says it for each bar, after its output
         let l = sheet(1200);
@@ -6008,7 +6329,7 @@ mod tests {
             hover: None,
         }];
         let text = state_text(Status::Ok, None, &Levels::default(), &[], &bars);
-        assert!(text.contains("output\tA\t1200\t36\ttop\t1\napps\tA\t354\t306\ntarget\tA\tmenu\t"), "{text}");
+        assert!(text.contains("output\tA\t1200\t36\ttop\t1\napps\tA\t354\t356\ntarget\tA\tmenu\t"), "{text}");
     }
 
     /// v0.166: while windows wait on a pad whose place is the bar, the line says so (PAD_ROOM) and the bar keeps the
@@ -6022,16 +6343,16 @@ mod tests {
             1,
         );
         let need = 20 + 36;
-        for width in [884, 900, 950, 1000, 1200] {
+        for width in [834, 900, 950, 1000, 1200] {
             let kept = lay(width, &mods(&room), &five());
             assert!(kept.apps.w >= need, "{width}: the pad's room is {} px", kept.apps.w);
             assert!(!kept.targets.iter().any(|t| t.name == "room"), "{width}: nothing is drawn for it");
         }
         // where the sheet already leaves the room, nothing of the bar's leaves for it
         assert_eq!(lay(1200, &mods(&room), &five()).dropped, sheet(1200).dropped);
-        // at 884 the sheet leaves none: the bar's own parts leave first
-        assert_eq!(sheet(884).apps.w, 0);
-        assert!(lay(884, &mods(&room), &five()).dropped.len() > sheet(884).dropped.len());
+        // at 834 the sheet leaves none: the bar's own parts leave first
+        assert_eq!(sheet(834).apps.w, 0);
+        assert!(lay(834, &mods(&room), &five()).dropped.len() > sheet(834).dropped.len());
     }
 
     /// v0.176: with the pad elsewhere, a mode's name took the room the pad lands in when it is dragged to the bar, all of
@@ -6051,8 +6372,8 @@ mod tests {
             }
         }
         // with room for both, resize stands whole and the room ends a cell before it, as before
-        assert_eq!(mode_said(&in_mode(1200, Status::Ok, "resize", &five())), Some((600, "resize".into())));
-        assert_eq!(in_mode(1200, Status::Ok, "resize", &five()).apps, Rect::new(354, 0, 236, 36));
+        assert_eq!(mode_said(&in_mode(1200, Status::Ok, "resize", &five())), Some((650, "resize".into())));
+        assert_eq!(in_mode(1200, Status::Ok, "resize", &five()).apps, Rect::new(354, 0, 286, 36));
     }
 
     #[test]
@@ -6066,7 +6387,7 @@ mod tests {
         let need = 20 + 36;
         for width in 0..=1300 {
             let least = at(width, &room, None).apps.w.min(need);
-            assert!(width < 884 || least == need, "{width}");
+            assert!(width < 834 || least == need, "{width}");
             for m in [&room, &due] {
                 let plain = at(width, m, None);
                 assert!(plain.apps.w >= least, "{width}: {} px", plain.apps.w);
@@ -6082,24 +6403,24 @@ mod tests {
             mode_said(&at(1200, &room, Some("resize"))),
             mode_said(&in_mode(1200, Status::Ok, "resize", &five()))
         );
-        assert_eq!(at(1200, &room, Some("resize")).apps, Rect::new(354, 0, 236, 36));
+        assert_eq!(at(1200, &room, Some("resize")).apps, Rect::new(354, 0, 286, 36));
     }
 
     #[test]
     fn a_mode_is_cut_at_its_end_and_takes_nothing_from_the_status() {
-        // the status starts at 700 on the 1200 bar: a long name has the room from the pad's least room's end (412) to
-        // 660, whole glyphs only
+        // the status starts at 740 on the 1200 bar: a long name has the room from the pad's least room's end (412) to
+        // 710, whole glyphs only
         let long = "a mode with a long name to stand in the bar here";
         let l = in_mode(1200, Status::Ok, long, &five());
         let (x, said) = mode_said(&l).unwrap();
-        assert_eq!((x, said.as_str()), (430, &long[..23]));
+        assert_eq!((x, said.as_str()), (430, &long[..28]));
         assert_eq!(l.targets, sheet(1200).targets);
-        // the status is fitted as if there were no mode: at 884 it fits whole and leaves the mode no room
-        let l = in_mode(884, Status::Ok, "resize", &five());
+        // the status is fitted as if there were no mode: at 834 it fits whole and leaves the mode no room
+        let l = in_mode(834, Status::Ok, "resize", &five());
         assert_eq!((mode_said(&l), l.dropped.len()), (None, 0));
         // the pad's least room and seven cells more, and the mode stands whole; one pixel less and its last glyph is cut
-        assert_eq!(mode_said(&in_mode(1022, Status::Ok, "resize", &five())), Some((422, "resize".into())));
-        assert_eq!(mode_said(&in_mode(1021, Status::Ok, "resize", &five())), Some((431, "resiz".into())));
+        assert_eq!(mode_said(&in_mode(972, Status::Ok, "resize", &five())), Some((422, "resize".into())));
+        assert_eq!(mode_said(&in_mode(971, Status::Ok, "resize", &five())), Some((431, "resiz".into())));
         // at any width the status with a mode is the status without one
         for width in 0..=1300 {
             for status in [Status::Ok, Status::Loading, Status::Error] {

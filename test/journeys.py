@@ -65,7 +65,7 @@ def live(d):
     for _ in range(2):
         d.sway("exec foot --app-id desk-window")
     d.until(lambda: sum(w.get("app_id") == "desk-window" for w in d.windows()) == 2, "two windows")
-    for verb in (("bar", "text", "20"), ("bar", "text", "12"), ("theme", "gruvbox-dark"), ("theme", "nord"),
+    for verb in (("bar", "size", "20"), ("bar", "size", "12"), ("theme", "gruvbox-dark"), ("theme", "nord"),
                  ("bar", "bottom"), ("bar", "top")):
         d.shell(*verb)
         d.ground()
@@ -148,7 +148,7 @@ def matrix(d):
     if not all(rect["x"] <= w["rect"]["x"] < rect["x"] + rect["width"] for w in here):
         raise NotRun("the windows did not open on the narrow screen")
     for size in ("12", "14", "16", "20", "24"):
-        d.shell("bar", "text", size)
+        d.shell("bar", "size", size)
         d.ground()
         ids, areas = {w["id"] for w in d.windows()}, d.quiet()["areas"]
         d.sway("[con_id=%d] focus" % here[0]["id"])
@@ -400,9 +400,9 @@ def arrange(d):
         raise Broken("the bar did not come to show %s; it shows %s" % (what, " ".join(parts())))
 
     d.whole()
-    drawn(lambda p: p.index("out.name") < p.index("mic.name"), "the volume before the microphone, the shipped order")
+    drawn(lambda p: p.index("mic.name") < p.index("out.name"), "the microphone before the volume, the shipped order")
     for verb, test, what in (
-            (("bar", "move", "mic", "before", "out"), lambda p: p.index("mic.name") < p.index("out.name"), "the microphone before the volume"),
+            (("bar", "move", "out", "before", "mic"), lambda p: p.index("out.name") < p.index("mic.name"), "the volume before the microphone"),
             (("bar", "gauge", "out", "off"), lambda p: "out.name" in p and "out.gauge" not in p, "the volume with no gauge"),
             (("bar", "hide", "mic"), lambda p: "out.name" in p and "mic.name" not in p, "no microphone"),
             (("bar", "move", "default"), lambda p: "out.name" in p and "mic.name" not in p, "the shipped order, the microphone still hidden")):
@@ -413,7 +413,7 @@ def arrange(d):
         drawn(test, what)
         d.whole()
         d.reload_is_nothing()
-    if "BAR_ORDER=pad due media lan bt wifi out mic light kb bat cpu memory temp disk" not in kept():
+    if "BAR_ORDER=pad due media lan bt wifi light mic out cpu memory temp disk" not in kept():
         raise Broken("the shipped order was asked for and the config has %s" % kept())
     open_home(d, "5")
     go(d, "bar", "bar")
@@ -422,7 +422,7 @@ def arrange(d):
     d.shell("bar", "show", "mic")
     if kept() == was:
         raise Broken("the hidden module was shown and the config says what it said before")
-    drawn(lambda p: p.index("out.name") < p.index("mic.name"), "the microphone again, after the volume")
+    drawn(lambda p: p.index("mic.name") < p.index("out.name"), "the microphone again, before the volume")
     d.shell("bar", "panel", "undo", "all")
     if kept() != was:
         raise Broken("the undo left the config with %s, and before the step it had %s" % (kept(), was))

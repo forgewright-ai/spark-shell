@@ -43,7 +43,7 @@ short_host() {
 
 # a value no key takes refuses the config, but in a theme's verb (config_mend): there a look's key is its default, said
 # once, or the verb that sets the key could never run. It stays in CONFIG_BAD until it is set
-LOOK_KEYS='THEME WALLPAPER FONT ALPHA POINTER DIALOG_ANIMATION DIALOG_ICONS DIALOG_SPACING BAR_GLYPHS GLYPH_FAMILY WALLPAPER_MOTION'
+LOOK_KEYS='THEME WALLPAPER FONT ALPHA POINTER DIALOG_ANIMATION DIALOG_ICONS DIALOG_SPACING BAR_GLYPHS GLYPH_FAMILY WALLPAPER_MOTION DISPLAY_SAVER'
 CONFIG_MEND=''
 CONFIG_BAD=''
 config_mend() { CONFIG_MEND=1; }   # this verb can set a look's key again, so a bad value of one does not stop it
@@ -197,7 +197,7 @@ config_load() {
     case $WEEK_START in sunday|monday) ;; *) refuse "WEEK_START is sunday or monday" ;; esac
     export CLOCK_FORMAT WEEK_START
     : "${LANG_UI:=auto}"
-    case $LANG_UI in auto|[a-z][a-z]) ;; *) refuse "LANG_UI is auto, or a language code such as en or es" ;; esac
+    case $LANG_UI in auto|[[:lower:]][[:lower:]]|[[:lower:]][[:lower:]]_[[:upper:]][[:upper:]]) ;; *) refuse "LANG_UI is auto, or a language code such as en, es or pt_BR" ;; esac
     export LANG_UI
     # the mouse and the touchpad, each its own (v0.169): a config of before keeps its pointer settings for both
     : "${MOUSE_SPEED:=${POINTER_SPEED:-0}}" "${MOUSE_ACCEL:=adaptive}" "${MOUSE_SCROLL:=${POINTER_SCROLL:-off}}" "${MOUSE_SCROLL_SPEED:=1}" "${MOUSE_PRIMARY:=left}"

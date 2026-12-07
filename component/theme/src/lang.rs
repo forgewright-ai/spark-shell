@@ -1,4 +1,5 @@
-//! The person's words: lang/CODE.po read once, English the key (a message with no entry says itself).
+//! The person's words: lang/CODE.po, English the key (a message with no entry says itself), read again when the
+//! person chooses another language while the program stands open ([`follow`]).
 //!
 //! The language comes from SPARK_UI_LANG (what spark-shell chose and exported), then SPARK_LANG, then the first of
 //! LC_ALL, LC_MESSAGES, LANGUAGE and LANG. The catalog is found in SPARK_LANG_DIR. No system locale needs to exist
@@ -6,7 +7,9 @@
 //! msgstr[N], continued quoted lines, the escapes \\ \" \n \t).
 
 use std::collections::HashMap;
-use std::sync::OnceLock;
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
+use std::time::SystemTime;
 
 /// One language's messages: the singular key to its forms, and the plural rule.
 #[derive(Debug, Default)]
@@ -131,7 +134,8 @@ impl Catalog {
     }
 }
 
-/// The language code in use: SPARK_UI_LANG, SPARK_LANG, then the locale's first word that names one.
+/// The language code in use: SPARK_UI_LANG, SPARK_LANG, then the locale's first word that names one. A locale with a
+/// region (pt_BR.UTF-8) names the region's catalog when one is shipped, else the bare language (es_MX is es).
 pub fn code() -> String {
     for k in ["SPARK_UI_LANG", "SPARK_LANG"] {
         if let Ok(v) = std::env::var(k) {
@@ -143,7 +147,11 @@ pub fn code() -> String {
     for k in ["LC_ALL", "LC_MESSAGES", "LANGUAGE", "LANG"] {
         if let Ok(v) = std::env::var(k) {
             for w in v.split(':') {
-                let w = w.split(['.', '@', '_']).next().unwrap_or("");
+                let w = w.split(['.', '@']).next().unwrap_or("");
+                if code_ok(w) && w.len() == 5 && shipped(w) {
+                    return w.to_string();
+                }
+                let w = w.split('_').next().unwrap_or("");
                 if !w.is_empty() && w != "C" && w != "POSIX" {
                     return w.to_string();
                 }
@@ -153,52 +161,145 @@ pub fn code() -> String {
     "en".into()
 }
 
-fn load() -> Option<Catalog> {
-    let code = code();
-    if code == "en" || !code.chars().all(|c| c.is_ascii_lowercase()) || code.len() != 2 {
+/// A code spark-shell can name a catalog by: a language (es) or a language and its region (pt_BR).
+pub fn code_ok(code: &str) -> bool {
+    let b = code.as_bytes();
+    match b.len() {
+        2 => b.iter().all(u8::is_ascii_lowercase),
+        5 => b[..2].iter().all(u8::is_ascii_lowercase) && b[2] == b'_' && b[3..].iter().all(u8::is_ascii_uppercase),
+        _ => false,
+    }
+}
+
+fn shipped(code: &str) -> bool {
+    std::env::var("SPARK_LANG_DIR").is_ok_and(|d| Path::new(&d).join(format!("{code}.po")).is_file())
+}
+
+fn load(code: &str) -> Option<Catalog> {
+    if code == "en" || !code_ok(code) {
         return None;
     }
     let dir = std::env::var("SPARK_LANG_DIR").ok()?;
-    let text = std::fs::read_to_string(std::path::Path::new(&dir).join(format!("{code}.po"))).ok()?;
+    let text = std::fs::read_to_string(Path::new(&dir).join(format!("{code}.po"))).ok()?;
     Some(Catalog::parse(&text))
 }
 
-static CATALOG: OnceLock<Option<Catalog>> = OnceLock::new();
+/// The words in use: the language's code and its catalog, none in English or where no catalog is read.
+struct Words {
+    code: String,
+    catalog: Option<Arc<Catalog>>,
+}
 
-fn catalog() -> Option<&'static Catalog> {
-    CATALOG.get_or_init(load).as_ref()
+fn open(code: &str) -> Words {
+    Words {
+        code: code.to_string(),
+        catalog: load(code).map(Arc::new),
+    }
+}
+
+/// Read at the first word asked for, and again when the person chooses another language ([`follow`]).
+static WORDS: RwLock<Option<Words>> = RwLock::new(None);
+
+fn catalog() -> Option<Arc<Catalog>> {
+    if let Some(w) = WORDS.read().unwrap_or_else(PoisonError::into_inner).as_ref() {
+        return w.catalog.clone();
+    }
+    WORDS
+        .write()
+        .unwrap_or_else(PoisonError::into_inner)
+        .get_or_insert_with(|| open(&code()))
+        .catalog
+        .clone()
 }
 
 /// The language in use: "en" when no catalog is read.
 pub fn current() -> String {
-    if catalog().is_some() {
-        code()
-    } else {
-        "en".into()
+    let _ = catalog();
+    match WORDS.read().unwrap_or_else(PoisonError::into_inner).as_ref() {
+        Some(w) if w.catalog.is_some() => w.code.clone(),
+        _ => "en".into(),
     }
+}
+
+/// The file spark-shell writes the code to when the person chooses a language: the session's runtime folder, else
+/// spark-shell's state folder, as spark-shell picks it (beside the dialog's look file).
+pub fn chosen_path() -> Option<PathBuf> {
+    std::env::var_os("XDG_RUNTIME_DIR")
+        .filter(|d| !d.is_empty())
+        .map(PathBuf::from)
+        .or_else(|| {
+            std::env::var_os("XDG_STATE_HOME")
+                .filter(|d| !d.is_empty())
+                .map(PathBuf::from)
+                .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/state")))
+                .map(|s| s.join("spark-shell"))
+        })
+        .map(|d| d.join("spark-shell.lang"))
+}
+
+/// The chosen file's time when last looked at: None before the first look, which takes the file as it stands as
+/// the language the program started in.
+static SEEN: Mutex<Option<Option<SystemTime>>> = Mutex::new(None);
+
+/// For a program that stays open while the person chooses a language (the dialog, the bar, the pad), called on
+/// each tick: true when a language was chosen since the last call and the words were read again, so the program
+/// draws again. A stat a call; the file is read only when its time changed. SPARK_LANG, a process's own word, wins.
+pub fn follow() -> bool {
+    chosen_path().is_some_and(|f| follow_file(&f))
+}
+
+fn follow_file(file: &Path) -> bool {
+    let meta = std::fs::metadata(file).ok();
+    {
+        let mut seen = SEEN.lock().unwrap_or_else(PoisonError::into_inner);
+        let made = meta.as_ref().and_then(|m| m.modified().ok());
+        let first = seen.is_none();
+        if *seen == Some(made) {
+            return false;
+        }
+        *seen = Some(made);
+        if first {
+            return false;
+        }
+    }
+    // a code and a line end: a file any longer is not spark-shell's
+    let Some(text) = meta.filter(|m| m.is_file() && m.len() <= 16).and_then(|_| std::fs::read_to_string(file).ok()) else {
+        return false;
+    };
+    let chosen = text.split_whitespace().next().unwrap_or("").to_string();
+    let want = std::env::var("SPARK_LANG").ok().filter(|v| !v.is_empty()).unwrap_or(chosen);
+    if want.is_empty() {
+        return false;
+    }
+    let mut words = WORDS.write().unwrap_or_else(PoisonError::into_inner);
+    if words.as_ref().is_some_and(|w| w.code == want) {
+        return false;
+    }
+    *words = Some(open(&want));
+    true
 }
 
 /// A message in the person's language, or itself.
 pub fn tr(msg: &str) -> String {
-    catalog().and_then(|c| c.get(msg)).unwrap_or(msg).to_string()
+    catalog().and_then(|c| c.get(msg).map(str::to_string)).unwrap_or_else(|| msg.to_string())
 }
 
 /// A message said under a context: the catalog may hold "context|message" where one English word needs two words in
 /// another language (the group network and the wired connection's row); without it, the plain message.
 pub fn trc(ctx: &str, msg: &str) -> String {
     let key = format!("{ctx}|{msg}");
-    match catalog().and_then(|c| c.get(&key)) {
-        Some(s) => s.to_string(),
+    match catalog().and_then(|c| c.get(&key).map(str::to_string)) {
+        Some(s) => s,
         None => tr(msg),
     }
 }
 
 /// A counted message: `one` has %s for the count (as the sh side writes it), `many` is the English plural.
 pub fn trn(n: u64, one: &str, many: &str) -> String {
-    let form = match catalog().and_then(|c| c.get_n(one, n)) {
+    let form = match catalog().and_then(|c| c.get_n(one, n).map(str::to_string)) {
         Some(f) => f,
-        None if n == 1 => one,
-        None => many,
+        None if n == 1 => one.to_string(),
+        None => many.to_string(),
     };
     form.replacen("%s", &n.to_string(), 1)
 }

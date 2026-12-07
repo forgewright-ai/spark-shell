@@ -310,7 +310,7 @@ impl Login {
                 self.note = None;
             }
             Key::Enter => {
-                if matches!(self.confirm.to_lowercase().as_str(), "yes" | "si" | "s\u{ed}") {
+                if matches!(self.confirm.to_lowercase().as_str(), "yes" | "si" | "s\u{ed}" | "sim") {
                     self.note = Some(Note::Plain(
                         match p {
                             Power::Restart => "Restarting.",
