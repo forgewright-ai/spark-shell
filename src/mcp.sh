@@ -134,7 +134,7 @@ provide_main() {   # provide_main SECTION
     : > "$TMP/config.mark"   # before the settings are read: one written while they are is read again (provide_fresh)
     config_load; [ "$OS" = Darwin ] || pm_detect; theme_load; SND=''; [ "$OS" = Darwin ] || SND=$(snd_tool)
     PANEL_VERSION_NOW=$(panel_version); PANEL_VERSION_READ=1   # pinned for the provider's life
-    [ "$sec" != display ] || { if saver_can; then SAVER_CAN_NOW=1; else SAVER_CAN_NOW=0; fi; }   # python3 asked once, not per read
+    case $sec in display|theme) ;; *) false ;; esac && { if saver_can; then SAVER_CAN_NOW=1; else SAVER_CAN_NOW=0; fi; } || :   # python3 asked once, not per read (theme shows the savers since v0.193)
     [ "$sec" != system ] || system_sbom_warm
     exec 3>&1 1>&2 6<&0   # fd 3 the wire out, fd 6 the wire in
     PROVIDE_INITIALIZED=''; PROVIDE_READY=''; CLIENT_ELICITATION=''; WATCH=''; READER=''; CALL_WORKER=''; CALL_TICKER=''; SUBSCRIBED=''; POKE_HELD=''; PLOCK=$TMP/in.lock; PROOTS=$TMP/roots; CLIENT_ROOTS=''; CLIENT_PAIRING=''; : > "$PROOTS"; : > "$TMP/subscriptions"

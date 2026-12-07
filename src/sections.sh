@@ -444,7 +444,7 @@ panel_rows_reminders() {   # the ones due (the first with done and a snooze), th
 }
 panel_rows_bar() {   # the place, a check; then the size, the workspaces, the text labels, the tray and the motion, under no heading
     # (v0.193). A place is one word under its group, so the dialog sets the three side by side on one row (v0.161); the
-    # state line keeps the words of a sentence. Then the modules, reset, and the pad's own group
+    # state line keeps the words of a sentence. Then the pad's own group, the modules, and reset last
     _bpn=$(bar_place)
     for _bp in top bottom hidden; do
         _bpa=$_bp; [ "$_bp" != hidden ] || _bpa=off
@@ -453,14 +453,14 @@ panel_rows_bar() {   # the place, a check; then the size, the workspaces, the te
     printf -- '-\tsize\tshow\t||||size\n-\tworkspaces\tshow\t||||workspaces\n'
     [ "$OS" = Darwin ] || [ "$DESKTOP" != sway ] || printf -- '-\ttext labels\tshow\t||||text-labels\n'   # a switch: the bar's words in place of its icons (theme's before v0.193)
     printf -- '-\tsystem tray\tshow\t||||tray\n-\tmotion\tshow\t||||motion\n'   # switches: the apps' icons at the bar's end; a number flowing to its new level
+    # the pad, where minimized windows wait (v0.193): its place and size, as a drag sets them, its view and its band
+    [ "$OS" = Darwin ] || printf -- '-\tplace\tshow\tpad||||pad-place\n-\twidth\tshow\tpad||||pad-width\n-\twidth at a side\tshow\tpad||||pad-side\n-\theight\tshow\tpad||||pad-height\n-\tview\tshow\tpad||||pad-view\n-\tband\tshow\tpad||||pad-band\n'
     # the status's modules this machine has, a group's under its words, in the bar's order (v0.171): left and right
     # change how much of one the bar shows, Ctrl+Up and Ctrl+Down move it. Where sway's bar draws, it shows every one
     if [ -z "$(sparkbar_no_pins pin)" ]; then
         arrange_rows | while IFS="$TAB" read -r _brn _brt _brg _brr; do printf -- '-\t%s\tshow\t%s||||module-%s\n' "$_brt" "$_brg" "$_brn"; done   # a module's row by its name
         printf '%s\t%s\tmove default\torder\n' "$PANEL_GO" "$(tl 'reset to default')"
     fi
-    # the pad, where minimized windows wait (v0.193): its place and size, as a drag sets them, its view and its band
-    [ "$OS" = Darwin ] || printf -- '-\tplace\tshow\tpad||||pad-place\n-\twidth\tshow\tpad||||pad-width\n-\twidth at a side\tshow\tpad||||pad-side\n-\theight\tshow\tpad||||pad-height\n-\tview\tshow\tpad||||pad-view\n-\tband\tshow\tpad||||pad-band\n'
 }
 panel_rows_home() {   # home's settings (v0.193): its apps, its search, and what the composer offers; talk opens its own page in the dialog
     printf -- '-\tapp icons\tshow\tapps||||app-icons\n-\tapp spacing\tshow\tapps||||app-spacing\n'
