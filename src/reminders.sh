@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- reminders
 # sets: CAL_DIR REM_CHIME REM_DONE_DAYS REM_FIRED
-# reads: REPO STATE_DIR TAB TMP US
+# reads: PANEL_CACHE REPO STATE_DIR TAB TMP US
 CAL_DIR=$HOME/calendar
 REM_FIRED=$STATE_DIR/reminders.fired
 REM_CHIME=$REPO/asset/chime.wav
@@ -297,3 +297,10 @@ scanner_status_now() { python3 "$REPO/lib/scanners.py" status; }
 # five minutes, a failure too: SANE asks every backend in turn, about seven seconds, and the dialog reads again in a
 # quarter second. Looking again forgets it
 scanner_status() { panel_kept scanners.status 300 scanner_status_now 'the scanners could not be listed'; }
+scanner_run() {   # scanner_run ACTION [SCANNER [FORMAT]] -> its receipt; exit 1 with the reason
+    if SCANNERS_KNOWN=$PANEL_CACHE/scanners.status python3 "$REPO/lib/scanners.py" "$@" > "$TMP/scanners.result" 2> "$TMP/scanners.error"; then jq -r .receipt "$TMP/scanners.result"
+    else scrub_text < "$TMP/scanners.error"; return 1; fi
+}
+# the document being scanned, as SCANNER TAB PAGES; nothing when none is open. Its batch lives where lib/scanners.py
+# batch_folder() keeps it: no process when there is none
+scanner_batch() { [ ! -f "${XDG_RUNTIME_DIR:-/nonexistent}/spark-shell/scan/batch.json" ] || python3 "$REPO/lib/scanners.py" batch | jq -r 'select(.scanner) | [.scanner, .pages] | @tsv'; }

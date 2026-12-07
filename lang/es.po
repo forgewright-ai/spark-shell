@@ -5157,8 +5157,8 @@ msgstr "el escáner no terminó el escaneo"
 msgid "the scanner is busy; try again when it is done"
 msgstr "el escáner está ocupado; inténtalo de nuevo cuando termine"
 
-msgid "scanners take status, or document or photo and a scanner"
-msgstr "los escáneres admiten status, o document o photo y un escáner"
+msgid "scanners take status, batch, save, discard, or document, page or photo and a scanner"
+msgstr "los escáneres admiten status, batch, save, discard, o document, page o photo y un escáner"
 
 msgid "the scanner's page could not be read"
 msgstr "no se pudo leer la página del escáner"
@@ -6479,8 +6479,20 @@ msgstr "escanear una foto con %s"
 msgid "look for scanners again"
 msgstr "buscar escáneres de nuevo"
 
-msgid "scanners take document, photo or find"
-msgstr "los escáneres admiten document, photo o find"
+msgid "add a page (%s so far)"
+msgstr "añadir una página (%s hasta ahora)"
+
+msgid "save the document"
+msgstr "guardar el documento"
+
+msgid "throw the pages away"
+msgstr "descartar las páginas"
+
+msgid "scan as PNG"
+msgstr "escanear como PNG"
+
+msgid "scanners take document, page, save, discard, photo or find"
+msgstr "los escáneres admiten document, page, save, discard, photo o find"
 
 # --- python messages built with values
 msgid "the Wi-Fi join was not confirmed; inspect recovery receipt %s before retrying"

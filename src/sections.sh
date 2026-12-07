@@ -144,13 +144,20 @@ panel_rows() {   # panel_rows SECTION [full] -> the rows; without `full` a long 
             printf -- '-\t%s\tall\n' "$(cut -f3 "$PANEL_CACHE/undo" | paste -sd '|' - | sed "s/|/ $PANEL_SEP /g")" ;;
     esac
 }
-panel_rows_scanners() {   # each scanner's two scans, a document and a photo, then the row that looks for them again
+panel_rows_scanners() {   # each scanner's two scans, a document and a photo, the document being scanned under its scanner, then the row that looks for them again
     if scanner_status > "$TMP/scanners.json" 2> "$TMP/scanners.error"; then
         if [ "$(jq '.scanners | length' "$TMP/scanners.json")" = 0 ]; then printf -- '-\t%s\tshow\n' "$(tl 'no scanner found')"
         else
+            IFS="$TAB" read -r _bs _bp <<EOF || :
+$(scanner_batch)
+EOF
             jq -r '.scanners[] | [.id, (.name | '"$SCRUB_JQ"')] | @tsv' "$TMP/scanners.json" | while IFS="$TAB" read -r _sid _sn; do
                 printf -- '-\t%s\tdocument %s\n' "$(tl 'scan a document with %s' "$_sn")" "$_sid"
                 printf -- '-\t%s\tphoto %s\n' "$(tl 'scan a photo with %s' "$_sn")" "$_sid"
+                [ "$_bs" = "$_sid" ] || continue
+                printf -- '-\t%s\tpage %s\n' "$(tl 'add a page (%s so far)' "$_bp")" "$_sid"
+                printf -- '-\t%s\tsave\n' "$(tl 'save the document')"
+                printf -- '-\t%s\tdiscard\n' "$(tl 'throw the pages away')"
             done
         fi
     else printf -- '-\t%s\tshow\n' "$(scrub_text < "$TMP/scanners.error")"; fi
