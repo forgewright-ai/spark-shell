@@ -102,6 +102,7 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
             case $_il in login) _is=login ;; -) _is=yes ;; *) _is=no ;; esac
             _ic=no; [ -z "$_ip" ] || _ic=yes
             pair_row "$(printf 'restore %s saved=%s connected=%s' "$(netdrive_target "$_iad" "$_iu")" "$_is" "$_ic")" "$(tl '%s as it was' "$_in")" ;;
+        storage:unlock) pair_row "$(printf 'lock %s' "$_arg")" "$(tl 'the volume locked')" ;;
         storage:mount|storage:unmount) storage_list > "$TMP/storage.l"; _im=$(storage_find fs "$_arg" | cut -d "$US" -f5)
             case $_a:$_im in mount:) pair_row "$(printf 'unmount %s' "$_arg")" "$(tl '%s unmounted' "$_arg")" ;; unmount:?*) pair_row "$(printf 'mount %s' "$_arg")" "$(tl '%s mounted' "$_arg")" ;; esac ;;
         reminders:done|reminders:delete) _rl=$(rem_find "$_arg"); [ -z "$_rl" ] || pair_row "$(printf 'restore %s' "$(printf '%s' "$_rl" | cut -f2)")" "$(tl 'reminder %s' "$(printf '%s' "$_rl" | cut -f3)")" ;;   # by its uid, not by name

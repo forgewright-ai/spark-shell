@@ -1,5 +1,14 @@
 # Changelog
 
+## v0.199
+
+- An encrypted USB drive unlocks on the storage page with its
+  passphrase, then mounts. A person types it; it goes only to UDisks,
+  never to the model, a file or a log. Lock and eject lock it again.
+- Storage shows the disks inside and their partitions, to look at only.
+- The first eject after a boot no longer fails when UDisks has not
+  started yet.
+
 ## v0.195.1
 
 - The bar, the pad and the dialog take serde_json 1.0.157, for two

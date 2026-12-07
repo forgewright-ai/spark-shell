@@ -655,9 +655,19 @@ layout_storage() {   # layout_storage [mount|unmount|open|eject NAME | connect|d
                 [ "$_nl" != login ] || _nw="$_nw, at login"
                 printf '%s  %s  %s\n' "$_nn" "$_nw" "$_na"
             done
-            _sh=$(storage_here); [ -z "$_sh" ] || echo "$(tl 'this computer  %s' "$_sh")" ;;
-        mount|unmount|open|eject) [ -n "${2:-}" ] || refuse "$(tl "%s takes a drive's name (spark-shell desktop storage lists them)" "$1")"
+            _sh=$(storage_here); [ -z "$_sh" ] || echo "$(tl 'this computer  %s' "$_sh")"
+            storage_disks | while IFS="$US" read -r _kk _kn _kd _ks _kf _km; do   # the disks inside: to look at
+                if [ "$_kk" = disk ]; then echo "$_kn ($(basename "$_kd"))  $(files_size "$_ks")"
+                else echo "  $_kn  $(storage_part_words "$_ks" "$_kf" "$_km")"; fi
+            done ;;
+        mount|unmount|open|eject|lock) [ -n "${2:-}" ] || refuse "$(tl "%s takes a drive's name (spark-shell desktop storage lists them)" "$1")"
             _sa=$1; shift; storage_act "$_sa" "$*" || exit 1 ;;
+        unlock) [ -n "${2:-}" ] && [ "$#" -eq 2 ] || refuse "$(tl "unlock takes an encrypted volume's name (spark-shell desktop storage lists them)")"
+            _src=0; _sout=$(storage_act unlock "$2") || _src=$?
+            if [ "$_src" -ne 0 ] && [ "$(cat "$TMP/action.status" 2>/dev/null)" = needs-password ] && storage_list > "$TMP/storage.l" && netdrive_password "$(storage_find fs "$2" | cut -d "$US" -f2)"; then
+                _src=0; _sout=$(storage_act unlock "$2") || _src=$?   # PANEL_PASS from the terminal, echo off: never an argument, never a file
+            fi
+            PANEL_PASS=''; printf '%s\n' "$_sout"; [ "$_src" -eq 0 ] || exit 1 ;;
         connect) [ -n "${2:-}" ] && [ "$#" -eq 2 ] || refuse "$(tl "connect takes a share's address: smb://server/share, smb://user@server/share or nfs://server/path")"
             _src=0; _sout=$(storage_act connect "$2") || _src=$?
             if [ "$_src" -ne 0 ] && [ "$(jq -r .status "$TMP/netdrive.result" 2>/dev/null)" = needs-password ] && netdrive_password "$(jq -r .name "$TMP/netdrive.item")"; then
@@ -669,7 +679,7 @@ layout_storage() {   # layout_storage [mount|unmount|open|eject NAME | connect|d
         --login) netdrive_login ;;   # the desktop's start: the shares saved to connect at login
         login) case ${3:-} in on|off) [ "$#" -eq 3 ] ;; *) false ;; esac || refuse "$(tl "login takes a saved share's address and on or off")"
             storage_act login "$2 state=$3" || exit 1 ;;
-        *) refuse "$(tl "storage takes mount, unmount, open or eject and a drive's name, or connect, disconnect, forget or login and a share's address")" ;;
+        *) refuse "$(tl "storage takes mount, unmount, open, eject, unlock or lock and a drive's name, or connect, disconnect, forget or login and a share's address")" ;;
     esac
 }
 layout_power() {   # layout_power [lock|suspend|logout|restart|shutdown]
