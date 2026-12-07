@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.197
+
+- The lock shows the wallpaper with every theme. A JPEG picture left it
+  black but for its sign: Atlas Awakening, The Sounding Gate, Mars
+  Conquest, The Pilgrim's Vow, The Late Edition and themes of your own.
+- The idle clock over the art takes a new theme's colors when the theme
+  changes while it shows.
+- A lock or idle screen that closes mid-check no longer prints "No such
+  file" into a receipt (#93).
+
 ## v0.195
 
 - Brazilian Portuguese: choose it in settings > language & region, or

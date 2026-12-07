@@ -3783,6 +3783,16 @@ case " $nargs " in *" lock --font DejaVu Sans Mono 12 --ground 000000 --vault $R
     && ok "desktop lock: spark-dialog's own lock where its PAM service is, the palette handed over, the wallpaper its picture, swaylock never asked" || bad "native lock" "rc=$rc $n1 $(cat "$HOME/dialog.env" 2>&1)"
 nlock 1
 [ "$rc" = 1 ] && [ ! -e "$HOME/swaylock.args" ] && ok "desktop lock: a native lock the compositor refused, and no lock up: not locked, said so" || bad "native lock refused" "rc=$rc"
+# a picture the native lock cannot read (a JPEG; it reads a PNG alone) reaches it as a PNG still, made once: no black lock
+mkdir -p "$H/nrs"; printf '\377\330\377\340 a JPEG' > "$H/nwall.jpg"
+printf '#!/bin/sh\necho "$*" >> "$HOME/rsvg.calls"\nwhile [ $# -gt 0 ]; do [ "$1" != -o ] || o=$2; shift; done\nprintf "\\211PNG\\015\\012\\032\\012" > "$o"\n' > "$H/nrs/rsvg-convert"; chmod +x "$H/nrs/rsvg-convert"
+printf 'DESKTOP=sway\nWALLPAPER=%s\n' "$H/nwall.jpg" > "$HOME/.config/spark-shell/config"; rm -f "$HOME/rsvg.calls"
+_np=$PATH; PATH="$H/nrs:$PATH"; nlock 0; _nj1=$nargs; nlock 0; _nj2=$nargs; PATH=$_np
+_njp=$(printf '%s\n' "$_nj1" | sed -n 's/.* --picture \([^ ]*\).*/\1/p')
+[ "$rc" = 0 ] && case $_njp in */wallpapers/lock/*-3840x2160.png) true ;; *) false ;; esac && [ "$(od -An -tx1 -N4 < "$_njp" | tr -d ' \n')" = 89504e47 ] \
+    && [ "$_nj2" = "$_nj1" ] && [ "$(grep -c . "$HOME/rsvg.calls")" = 1 ] \
+    && ok "desktop lock: a JPEG wallpaper reaches the native lock as a PNG still of the screen's size, made once and kept" || bad "native lock jpeg" "$_nj1 | $_nj2 | $(cat "$HOME/rsvg.calls" 2>&1)"
+printf 'DESKTOP=sway\nWALLPAPER=ripples\n' > "$HOME/.config/spark-shell/config"; rm -rf "$H/nrs" "$H/nwall.jpg" "$HOME/rsvg.calls"
 rm -f "$H/nroot/etc/pam.d/spark-shell-lock" "$HOME/swaylock.calls"; nlock 0
 [ "$rc" = 0 ] && [ ! -e "$HOME/dialog.args" ] && [ -e "$HOME/swaylock.calls" ] && ok "desktop lock: no PAM service written: swaylock locks" || bad "native lock no pam" "rc=$rc"
 rm -rf "$XDG_DATA_HOME/spark-shell/spark-dialog" "$HOME/dialog.args" "$HOME/dialog.env" "$HOME/dialog.rc" "$HOME/swaylock.calls" "$H/nroot"
@@ -10849,6 +10859,34 @@ HDMI-A-1${tb}2 webdev" ] && ok "desktop idle: each screen's workspace kept by na
     rc=0; out=$(IC_SIZE='8 30' PATH="$H/ic:$PATH" sh "$SH" desktop idle --clock 2>&1) || rc=$?
     [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "${esc}\[6;3H${esc}\[38;5;16m[0-9][0-9]:[0-9][0-9]" && printf '%s' "$out" | grep -qF "${esc}[7;3H${esc}[38;5;20m$day" \
         && ok "desktop idle --clock in a window under 9 rows: the time on one line, the date under it" || bad "idle clock small" "rc=$rc $(printf '%s' "$out" | od -c | head -6)"
+    # the clock over the art draws in the palette's own colors, not the terminal's slots a theme repaints: told by USR1 that a
+    # theme applied, its next frame wears the new palette (the catch-up: it kept the old theme's colors)
+    mkdir -p "$H/icr"; printf '#!/bin/sh\necho "28 100"\n' > "$H/icr/stty"; printf '#!/bin/sh\nexec %s 0.2\n' "$(command -v sleep)" > "$H/icr/sleep"; chmod +x "$H/icr/stty" "$H/icr/sleep"
+    cp "$HOME/.config/spark-shell/config" "$H/icr/config"; cp "$HOME/.config/spark/theme.env" "$H/icr/theme.env" 2>/dev/null || :
+    printf 'DESKTOP=sway\nDISPLAY_SAVER=art\n' > "$HOME/.config/spark-shell/config"; theme_fixture '#112233'
+    PATH="$H/icr:$PATH" sh "$SH" desktop idle --clock > "$H/icr/out" 2>&1 & _icp=$!
+    _ici=0; until grep -q '38;2;17;34;51m' "$H/icr/out" 2>/dev/null || [ "$_ici" -ge 50 ]; do sleep 0.1; _ici=$((_ici + 1)); done
+    theme_fixture '#445566'; kill -USR1 "$_icp" 2>/dev/null || :
+    _ici=0; until grep -q '38;2;68;85;102m' "$H/icr/out" 2>/dev/null || [ "$_ici" -ge 50 ]; do sleep 0.1; _ici=$((_ici + 1)); done
+    _icl=no; ! lives "$_icp" || _icl=yes; kill "$_icp" 2>/dev/null || :; wait "$_icp" 2>/dev/null || :
+    grep -q '38;2;17;34;51m' "$H/icr/out" && grep -q '38;2;68;85;102m' "$H/icr/out" && [ "$_icl" = yes ] \
+        && ok "desktop idle --clock over the art: a theme applied while it shows (USR1) reaches its next frame, and the clock goes on" || bad "idle clock relook" "lived=$_icl $(od -c "$H/icr/out" | tail -4)"
+    cp "$H/icr/config" "$HOME/.config/spark-shell/config"; if [ -f "$H/icr/theme.env" ]; then cp "$H/icr/theme.env" "$HOME/.config/spark/theme.env"; else rm -f "$HOME/.config/spark/theme.env"; fi
+    # who is told: of the idle windows' programs, the clock alone; a saver (its own process) is never sent a signal it would end on
+    rm -f "$H/icr/told.clock" "$H/icr/told.saver"; mkdir -p "$H/icr/proc/4194390"
+    sh -c 'trap "echo told > $0; exit 0" USR1; while :; do sleep 0.1; done' "$H/icr/told.clock" & _irc=$!
+    sh -c 'trap "echo told > $0; exit 0" USR1; while :; do sleep 0.1; done' "$H/icr/told.saver" & _irs=$!
+    printf 'foot\0--app-id\0spark-idle\0' > "$H/icr/proc/4194390/cmdline"
+    mkdir -p "$H/icr/proc/$_irc" "$H/icr/proc/$_irs"; printf '/bin/sh\0%s/spark-shell\0desktop\0idle\0--clock\0' "$REPO" > "$H/icr/proc/$_irc/cmdline"; printf 'python3\0%s/lib/saver.py\0starfield\0' "$REPO" > "$H/icr/proc/$_irs/cmdline"
+    printf '#!/bin/sh\necho "{\\"nodes\\":[{\\"app_id\\":\\"spark-idle\\",\\"id\\":9,\\"pid\\":4194390}]}"\n' > "$H/icr/swaymsg"
+    printf '#!/bin/sh\n[ "$*" = "-P 4194390" ] && printf "%%s\\n" %s %s\n' "$_irc" "$_irs" > "$H/icr/pgrep"; chmod +x "$H/icr/swaymsg" "$H/icr/pgrep"
+    (export BAR_PROC="$H/icr/proc" IDLE_APP=spark-idle; PATH="$H/icr:$PATH"
+        eval "$(sed -n -e '/^wm_tree() {/p' "$REPO/src/compositor.sh"; sed -n -e '/^idle_windows() {/,/^}$/p' -e '/^idle_relook() {/,/^}$/p' "$REPO/src/desktop.sh")"
+        idle_relook)
+    _ici=0; until [ -s "$H/icr/told.clock" ] || [ "$_ici" -ge 30 ]; do sleep 0.1; _ici=$((_ici + 1)); done; sleep 0.3
+    _irsl=no; ! lives "$_irs" || _irsl=yes; kill "$_irc" "$_irs" 2>/dev/null || :; wait "$_irc" "$_irs" 2>/dev/null || :
+    [ -s "$H/icr/told.clock" ] && [ ! -e "$H/icr/told.saver" ] && [ "$_irsl" = yes ] \
+        && ok "a theme applied: the idle screen's clock is told, a saver beside it is not (the catch-up)" || bad "idle relook who" "clock=$(cat "$H/icr/told.clock" 2>&1) saver=$(cat "$H/icr/told.saver" 2>&1) lived=$_irsl"
     # whatever ends the idle window brings the desktop back (#70): the clock's end, here its sleep failing; and in its own terminal, a key
     rm -f "$HOME/swaymsg.log"
     rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/ix:$H/ic:$PATH" sh "$SH" desktop idle --clock 2>&1) || rc=$?

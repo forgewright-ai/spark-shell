@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # on_console -> 0 on /dev/tty1 and up (not XDG_VTNR: Void has no logind)
-# sets: IDLE_ALPHA IDLE_APP IDLE_FROM IDLE_HUSH IDLE_STILL INPUT_KEYS LOCK_WAIT
-# reads: BAR_PROC BAR_SYS BAR_WS_ORDER CONFIG_UNSET KB_RE LAYOUT_PENDING LAYOUT_SEEN OS PANEL_SEP PANEL_TICK REPO SAVER_NAMES SAVER_OWN SCREENS_CONF STATE_DIR TAB TERM_NAME TMP US VAULT_PY WM_NAME
+# sets: IDLE_ALPHA IDLE_APP IDLE_FROM IDLE_HUSH IDLE_STILL INPUT_KEYS LOCK_SIDE_MOST LOCK_WAIT
+# reads: BAR_PROC BAR_SYS BAR_WS_ORDER CONFIG_UNSET KB_RE LAYOUT_PENDING LAYOUT_SEEN OS PANEL_SEP PANEL_TICK REPO SAVER_NAMES SAVER_OWN SCREENS_CONF STATE_DIR TAB TERM_NAME TMP US VAULT_PY WALL_CACHE WM_NAME
 on_console() { case $(tty 2>/dev/null) in /dev/tty[1-9]*) return 0 ;; *) return 1 ;; esac; }
 # runtime_dir -- XDG_RUNTIME_DIR when unset (Void has no logind)
 runtime_dir() {
@@ -177,12 +177,20 @@ idle_rest_end() {   # what the idle screen held, back as it was; nothing it did 
     if [ -f "$IDLE_HUSH" ]; then rm -f "$IDLE_HUSH"; notify_unhush; fi
     if [ -f "$IDLE_STILL" ]; then rm -f "$IDLE_STILL"; theme_load 2>/dev/null || :; motion_follow; fi
 }
+idle_relook() {   # a theme applied: the clock of an idle screen that is up draws in the new palette. A saver and the clock alone take
+    # it from their terminal's slots, which the theme repainted; the clock over the art is told (USR1), as it draws in the palette's own colors
+    idle_windows | while read -r _ _irw; do
+        for _irc in $(pgrep -P "$_irw" 2>/dev/null); do
+            ! tr '\0' ' ' 2>/dev/null < "$BAR_PROC/$_irc/cmdline" | grep -qF -- 'desktop idle --clock' || kill -USR1 "$_irc" 2>/dev/null || :
+        done
+    done
+}
 idle_close() {   # all but this shell's parent foot
     idle_windows | while read -r _ic _icp; do [ "$_icp" = "${PPID:-0}" ] || wm_on "con_id=$_ic" "kill" >/dev/null 2>&1 || :; done
 }
-idle_wait() {   # idle_wait SECONDS -> 0 on input, 1 when the time ran out
+idle_wait() {   # idle_wait SECONDS -> 0 on input, 1 when the time ran out or the clock was told a theme applied
     _iw=0
-    while [ "$_iw" -lt "$1" ]; do
+    while [ "$_iw" -lt "$1" ] && [ -z "${_irl:-}" ]; do
         [ -z "$(dd bs=1 count=1 2>/dev/null | od -An -tx1 | tr -d ' \n')" ] || return 0
         _iw=$((_iw + 1))
     done
@@ -209,18 +217,21 @@ saver_problem() {   # saver_problem NAME -> why not, or nothing
     case " $SAVER_OWN " in *" $1 "*) return 0 ;; esac
     saver_can || echo "$(tl 'saver %s needs python3, which cannot run it here' "$1")"
 }
-idle_clock() {   # the time and the date, each minute
+idle_plate() {   # the clock's colors over the art: the palette's own, on a plate of its background, whatever the terminal's slots
+    theme_load 2>/dev/null || :
+    _pl=$(hex_rgb "#${HEX_BG:-242424}" | awk '{ printf "48;2;%d;%d;%d", $1, $2, $3 }'); _pa=$(hex_rgb "#${HEX_ACCENT:-24acd4}" | awk '{ printf "38;2;%d;%d;%d", $1, $2, $3 }'); _pd=$(hex_rgb "#${HEX_FG:-ffffff}" | awk '{ printf "38;2;%d;%d;%d", $1, $2, $3 }')
+}
+idle_clock() {   # the time and the date, each minute; USR1 (idle_relook): a theme applied, the next frame wears it
+    _irl=''; trap '_irl=1' USR1   # first: a saver running meanwhile is no reason for the window to close
     case " $SAVER_OWN " in *" ${DISPLAY_SAVER:-clock} "*) ;; *) if saver_can; then python3 "$REPO/lib/saver.py" "$DISPLAY_SAVER" && return 0; fi ;; esac   # a failure falls through to the clock
     [ "${DISPLAY_SAVER:-clock}" != art ] || [ "$(art_of "${THEME:-none}" | jq -r .clock 2>/dev/null)" != false ] || { idle_side; return 0; }   # a family that rests without a clock
-    _pl=''; if [ "${DISPLAY_SAVER:-clock}" = art ]; then   # over the art: the palette's own colors, on a plate of its background, whatever the terminal's slots
-        theme_load 2>/dev/null || :
-        _pl=$(hex_rgb "#${HEX_BG:-242424}" | awk '{ printf "48;2;%d;%d;%d", $1, $2, $3 }'); _pa=$(hex_rgb "#${HEX_ACCENT:-24acd4}" | awk '{ printf "38;2;%d;%d;%d", $1, $2, $3 }'); _pd=$(hex_rgb "#${HEX_FG:-ffffff}" | awk '{ printf "38;2;%d;%d;%d", $1, $2, $3 }')
-    fi
+    _pl=''; [ "${DISPLAY_SAVER:-clock}" != art ] || idle_plate
     printf '\033[?25l'; trap 'idle_clock_end; idle_back; exit 0' INT TERM HUP
     _a='38;5;16'; _m='38;5;20'   # foot.ini's slots 16 and 20: accent and muted
     _ist=''   # a byte at a time, every mouse move reported
     if [ -t 0 ]; then _ist=$(stty -g 2>/dev/null) && stty -icanon -echo min 0 time 10 2>/dev/null && printf '\033[?1003h' || _ist=''; fi
     while :; do
+        if [ -n "$_irl" ]; then _irl=''; [ -z "$_pl" ] || idle_plate; fi   # the slots' colors the theme repainted itself
         # shellcheck disable=SC2046   # two numbers, split on purpose
         set -- $(stty size 2>/dev/null || echo 24 80)
         _h=${1:-24}; _d=$(lang_date '%A %e %B' | tr -s ' ')
@@ -236,7 +247,11 @@ idle_clock() {   # the time and the date, each minute
         fi
         _s=$(date +%S); _s=${_s#0}
         if [ -n "$_ist" ]; then ! idle_wait $((60 - ${_s:-0})) || break
-        else sleep $((60 - ${_s:-0})) & wait $! || break; fi
+        else
+            sleep $((60 - ${_s:-0})) & _isl=$!
+            wait "$_isl" || [ -n "$_irl" ] || break
+            kill "$_isl" 2>/dev/null || :   # told mid-minute: its sleep is waited on no more
+        fi
     done
     idle_clock_end
 }
@@ -714,13 +729,17 @@ layout_lock() {
     if wm_lock_native; then
         # the vault's helper: a finger or a key opens no keyring, and the card then asks for its password
         set -- --font "$(bar_font "$(font_spec)")" --ground "$_lg" --vault "$VAULT_PY"
-        if wall_there; then set -- "$@" --picture "$(wall_path)"
+        if wall_there; then
+            _las=$(art_screens 2>/dev/null)
             while IFS="$TAB" read -r _ln _li _la _lt _ls _lr _lx _lm; do
                 [ -n "$_ln" ] && [ "$_lr" != landscape ] || continue
-                _lf=$(art_screen_file "$_lx" "$_lm" "$_ls") && [ -n "$_lf" ] && set -- "$@" --picture "$_ln=$_lf"
+                _lf=$(art_screen_file "$_lx" "$_lm" "$_ls") && [ -n "$_lf" ] && _lf=$(lock_picture "$_lf" "$_ls") && set -- "$@" --picture "$_ln=$_lf"
             done <<EOF
-$(art_screens 2>/dev/null)
+$_las
 EOF
+            # every screen without a still of its own shows the wallpaper: made at the largest screen's size
+            _lb=$(printf '%s\n' "$_las" | awk -F '\t' 'split($5, s, "x") == 2 && s[1] * s[2] > m { m = s[1] * s[2]; b = $5 } END { print b }')
+            ! _lf=$(lock_picture "$(wall_path)" "${_lb:-3840x2160}") || set -- "$@" --picture "$_lf"
         fi
         export HEX_BG HEX_FG HEX_ACCENT HEX_MUTED HEX_ANSI_1 HEX_ANSI_2 PANEL_BG PANEL_HI PANEL_MUTED PANEL_BAND
         # 0: locked, and the lock closed the vault with it (its PAM opens it again with the password). 1: refused, as
@@ -745,6 +764,18 @@ EOF
     else set -- --color "$_lg"; fi
     lock_ring wm_lock "$@" || wm_lock_up || return 1   # refused, as another locked meanwhile: locked
     vault_close   # the keyring with the desktop: swaylock's own PAM opens none, the vault's step asks its password
+}
+# spark-dialog's lock reads a PNG of 4096 pixels a side at most: a picture of another kind (a theme's JPEG) or larger
+# would leave it the bare ground. It gets a PNG still of such a picture, made once a size and kept beside the wallpapers
+LOCK_SIDE_MOST=4096
+lock_picture() {   # lock_picture FILE WxH -> FILE when the lock reads it, else its PNG still filling WxH; false when none can be made
+    _lps=$(png_size "$1")
+    if [ -n "$_lps" ] && [ "${_lps% *}" -le "$LOCK_SIDE_MOST" ] && [ "${_lps#* }" -le "$LOCK_SIDE_MOST" ]; then printf '%s' "$1"; return 0; fi
+    _lpz=$(printf '%s' "$2" | awk -F x -v m="$LOCK_SIDE_MOST" '$1 > 0 && $2 > 0 { s = ($1 > $2 ? $1 : $2) > m ? m / ($1 > $2 ? $1 : $2) : 1; printf "%dx%d", $1 * s, $2 * s }')
+    [ -n "$_lpz" ] || return 1
+    _lpo=$WALL_CACHE/lock/$(printf '%s' "$1" | cksum | cut -d' ' -f1)-$_lpz.png
+    if [ ! -s "$_lpo" ] || [ "$1" -nt "$_lpo" ]; then mkdir_state "$WALL_CACHE/lock"; pic_fill "$1" "$_lpz" "$_lpo" || return 1; fi
+    printf '%s' "$_lpo"
 }
 lock_ring() {   # lock_ring CMD ARG... -- CMD ARG... and the ring in the palette
     # e6: 90% of the background, the layout box too (swaylock's own is black)
