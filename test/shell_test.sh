@@ -7714,22 +7714,25 @@ done
 [ -n "$_ra" ] && [ "$_rin" = 11 ] && [ "$_rout" = 8 ] \
     && ok "accounts helper: every sudo -l line that runs every command as root counts as root's, a single command does not" || bad "accounts helper root rule" "in=$_rin out=$_rout pattern=$_ra"
 # a new account starts from this install, so its first sign-in reaches the desktop: the clone and the binaries it pins,
-# a pipe in the clone left out, then the account's own on desktop, run as it; all before it has a password
+# read as the install's owner and written as the account (root copies none of it), then the account's own on desktop,
+# run as it; all before it has a password
 mkdir -p "$H/sd/bin" "$H/sd/repo/sub" "$H/sd/data/models" "$H/sd/home"
-printf '#!/bin/sh\n' > "$H/sd/repo/spark-shell"; chmod +x "$H/sd/repo/spark-shell"; mkfifo "$H/sd/repo/sub/pipe"
+printf '#!/bin/sh\n' > "$H/sd/repo/spark-shell"; chmod +x "$H/sd/repo/spark-shell"; printf 'x' > "$H/sd/repo/sub/f"
 printf 'x' > "$H/sd/data/spark-dialog"; printf 'x' > "$H/sd/data/spark-bar"; printf 'm' > "$H/sd/data/models/m.gguf"
 printf '#!/bin/sh\necho "ada:x:4194301:4194301::%s:/bin/bash"\n' "$H/sd/home" > "$H/sd/bin/getent"
+printf '#!/bin/sh\necho w\n' > "$H/sd/bin/stat"
+printf '#!/bin/sh\necho "runuser $2 $4" >> "%s"\nshift 3; exec "$@"\n' "$H/sd/calls" > "$H/sd/bin/runuser"
 for _sc in chown usermod setsid; do printf '#!/bin/sh\necho "%s $*" >> "%s"\n' "$_sc" "$H/sd/calls" > "$H/sd/bin/$_sc"; done
 chmod +x "$H/sd/bin/"*
 _sdh=$REPO/template/usr/local/lib/spark-shell/accounts
 _sdr=0; (export FROM_REPO="$H/sd/repo" FROM_DATA="$H/sd/data"; PATH="$H/sd/bin:$PATH"; eval "$(sed -n '/^seed() {/,/^}$/p' "$_sdh")"; seed ada) || _sdr=$?
 _sdo=$(sed -n '/^    add)/,/;;$/p' "$_sdh" | grep -n 'seed "$1"\|set_password "$1"' | cut -d: -f1 | paste -sd ' ' -)
-[ "$_sdr" = 0 ] && [ -x "$H/sd/home/.spark-shell/spark-shell" ] && [ ! -e "$H/sd/home/.spark-shell/sub/pipe" ] \
-    && [ -f "$H/sd/home/.local/share/spark-shell/spark-dialog" ] && [ -f "$H/sd/home/.local/share/spark-shell/spark-bar" ] && [ ! -e "$H/sd/home/.local/share/spark-shell/models" ] \
-    && grep -qx "chown -R ada: $H/sd/home/.spark-shell $H/sd/home/.local" "$H/sd/calls" \
+[ "$_sdr" = 0 ] && [ -x "$H/sd/home/.spark-shell/spark-shell" ] && [ -f "$H/sd/home/.spark-shell/sub/f" ] \
+    && [ -x "$H/sd/home/.local/share/spark-shell/spark-dialog" ] && [ -f "$H/sd/home/.local/share/spark-shell/spark-bar" ] && [ ! -e "$H/sd/home/.local/share/spark-shell/models" ] \
+    && grep -qx 'runuser w tar' "$H/sd/calls" && grep -qx 'runuser ada tar' "$H/sd/calls" && grep -qx 'runuser w cat' "$H/sd/calls" && ! grep -q '^chown' "$H/sd/calls" \
     && grep -qx "setsid -f runuser -u ada -- env -i HOME=$H/sd/home USER=ada LOGNAME=ada PATH=/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8 $H/sd/home/.spark-shell/spark-shell on desktop --yes" "$H/sd/calls" \
     && case $_sdo in [0-9]*' '[0-9]*) [ "${_sdo% *}" -lt "${_sdo#* }" ] ;; *) false ;; esac \
-    && ok "accounts helper add: the new home gets this install's clone and binaries (no pipe, no models), then its own on desktop as the account, before its password" \
+    && ok "accounts helper add: the new home gets this install's clone and binaries (no models), read as its owner and written as the account, then its own on desktop as the account, before its password" \
     || bad "accounts seed" "rc=$_sdr order=$_sdo $(cat "$H/sd/calls" 2>&1)"
 rm -rf "$H/sd"
 # a person's step to the dialog alone (v0.129.2): another client that names itself (spark's MCP list, the prompt line, spark

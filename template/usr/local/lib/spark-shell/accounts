@@ -123,17 +123,18 @@ set_password() {
 # by its own spark-shell on desktop, run as the account and left running: a step takes 120 s at most
 FROM_REPO='@SPARK_SHELL_REPO@'
 FROM_DATA='@SPARK_SHELL_DATA@'
-seed() {   # seed NAME -- spark-shell in the new home, before the account has a password: no one signs in meanwhile
+seed() {   # seed NAME -- spark-shell in the new home, before the account has a password: no one signs in meanwhile.
+    # Read as the install's owner, written as the account: root reads and writes none of it, so a link or a device in
+    # the install gives the account nothing its owner could not read, and every file is the account's
     _sh_home=$(getent passwd "$1" | cut -d: -f6)
     [ -d "$_sh_home" ] && [ -x "$FROM_REPO/spark-shell" ] || return 0
-    cp -RP "$FROM_REPO" "$_sh_home/.spark-shell" || return 1
-    # only files, folders and links: a device or a pipe copied by root would be the account's
-    find "$_sh_home/.spark-shell" ! -type f ! -type d ! -type l -exec rm -f {} + || return 1
-    mkdir -p "$_sh_home/.local/share/spark-shell" || return 1
+    _sh_from=$(stat -c %U "$FROM_REPO/") || return 1
+    runuser -u "$1" -- mkdir -p "$_sh_home/.spark-shell" "$_sh_home/.local/share/spark-shell" || return 1
+    runuser -u "$_sh_from" -- tar -C "$FROM_REPO/" -cf - . | runuser -u "$1" -- tar -C "$_sh_home/.spark-shell" -xf - || return 1
     for _sb in spark-dialog spark-bar spark-winpad spark-wallpaper; do
-        [ ! -f "$FROM_DATA/$_sb" ] || cp "$FROM_DATA/$_sb" "$_sh_home/.local/share/spark-shell/$_sb" || return 1
+        [ -f "$FROM_DATA/$_sb" ] || continue
+        runuser -u "$_sh_from" -- cat "$FROM_DATA/$_sb" | runuser -u "$1" -- sh -c 'cat > "$1" && chmod 755 "$1"' sh "$_sh_home/.local/share/spark-shell/$_sb" || return 1
     done
-    chown -R "$1:" "$_sh_home/.spark-shell" "$_sh_home/.local" && chmod -R ug-s "$_sh_home/.spark-shell" || return 1
     [ ! -d /etc/sv/seatd ] || ! getent group _seatd >/dev/null || usermod -aG _seatd "$1" || return 1
     setsid -f runuser -u "$1" -- env -i HOME="$_sh_home" USER="$1" LOGNAME="$1" PATH=/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8 \
         "$_sh_home/.spark-shell/spark-shell" on desktop --yes </dev/null >/dev/null 2>&1 9>&-
