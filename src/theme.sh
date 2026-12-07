@@ -51,6 +51,8 @@ cmd_theme() {   # cmd_theme [NAME|none|show|list|WORD ARG...|"WORDS"]
         screens) shift; theme_screens "$@"; return ;;
         workspaces) refuse_in theme "the glyph family names the workspaces now -- spark-shell theme family stone, star or banner" ;;   # not a theme name
         rename|duplicate|restore|color|colors|pointer|clock|pair|portrait|panel|loop|reel|back|wallpaper|text|transparency|animation|saver|glyphs|icons|spacing|family|face|motion|picture|variant)
+            # a theme of yours named saver (before v0.193 made it a word): the bare word applies it; with a name, the screensaver
+            if [ "$1:$#" = saver:1 ] && theme_at saver && case $_tak in saved|look|yours) true ;; *) false ;; esac; then theme_locked theme_apply saver; return; fi
             if [ $# -gt 1 ] || [ "$1" = back ]; then theme_locked theme_change "$@"; else theme_change "$@"; fi   # bare, it is a question
             return ;;
     esac

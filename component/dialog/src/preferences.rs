@@ -40,7 +40,12 @@ impl Preferences {
     pub fn parse(text: &str) -> Self {
         let mut p = Self::default();
         for line in text.lines() {
-            match line.trim() {
+            // a value as config_load reads it: quotes around it taken off, so DIALOG_ATTACH="no" is no as well
+            let line = match line.trim().split_once('=') {
+                Some((k, v)) => format!("{}={}", k.trim(), v.trim().trim_matches(|c| c == '"' || c == '\'')),
+                None => line.trim().to_string(),
+            };
+            match line.as_str() {
                 "CLOCK_FORMAT=12" => p.twelve = true,
                 "CLOCK_FORMAT=24" => p.twelve = false,
                 "WEEK_START=monday" => p.monday = true,
@@ -115,5 +120,9 @@ mod tests {
         assert!(Preferences::parse("DIALOG_ATTACH_TYPES=$(x)\n").attach_types.is_none());
         assert!(Preferences::parse("DIALOG_ATTACH_TYPES=TXT\n").attach_types.is_none());
         assert_eq!(Preferences::parse("DIALOG_SPACING=lots\n").spacing, Spacing::Groups);
+        // a value in quotes, as a hand may write it and config_load reads it (v0.193; v0.192 read it so)
+        let p = Preferences::parse("DIALOG_ATTACH=\"no\"\nDIALOG_MODEL='no'\nDIALOG_SEMANTIC=\"no\"\nDIALOG_ICONS=\"off\"\n");
+        assert!(p.attach_off && p.model_off && p.semantic_off && p.icons_off);
+        assert_eq!(Preferences::parse("DIALOG_SPACING=\"rows\"\n").spacing, Spacing::Rows);
     }
 }

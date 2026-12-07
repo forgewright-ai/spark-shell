@@ -11450,7 +11450,24 @@ if [ "$(uname -s)" != Darwin ]; then
     sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme delete roomlook </dev/null >/dev/null 2>&1; sh "$SH" home spacing groups >/dev/null 2>&1
     printf 'DIALOG_SPACING=lots\n' >> "$cfg"; st=0; out=$(sh "$SH" status 2>&1) || st=$?
     [ "$st" -eq 1 ] && printf '%s' "$out" | grep -q 'DIALOG_SPACING=lots in .*: none, groups or rows' && ok "config: DIALOG_SPACING other than none, groups or rows is refused in one line (#232)" || bad "spacing refuse" "st=$st $out"
+    # a bad value of a key home or bar sets again does not stop the page that fixes it, nor its verb (v0.193: the rows moved there)
+    printf 'DIALOG_ICONS=yes\nBAR_GLYPHS=letters\n' >> "$cfg"
+    mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')" "$(call 2 home_spacing '{"to":"none"}')" || :
+    _hm=$(ans 1 | jq -r '.result.contents[0].text' 2>/dev/null | jq -r '[.rows[] | select(.id == "home:row:app-icons")] | length' 2>/dev/null)
+    _hs=$(ans 2 | jq -r '.result.structuredContent.receipt' 2>/dev/null)
+    mcp bar "$(call 1 bar_labels '{"state":"on"}')" || :
+    _hb=$(ans 1 | jq -r '.result.structuredContent.receipt' 2>/dev/null)
+    st=0; out=$(sh "$SH" home icons off 2>&1) || st=$?
+    [ "$_hm" = 1 ] && [ "$_hs" = 'app spacing none' ] && grep -qx 'DIALOG_SPACING=none' "$cfg" && [ "$_hb" = 'text labels on' ] && grep -qx 'BAR_GLYPHS=words' "$cfg" \
+        && [ "$st" = 0 ] && grep -qx 'DIALOG_ICONS=off' "$cfg" \
+        && ok "config: a bad DIALOG_SPACING, DIALOG_ICONS or BAR_GLYPHS does not stop home's page, bar_labels or home icons, which set it again (v0.193)" || bad "mend home bar" "hm=$_hm hs=$_hs hb=$_hb st=$st $out"
+    sh "$SH" home icons on >/dev/null 2>&1; sh "$SH" home spacing groups >/dev/null 2>&1; sh "$SH" bar labels off >/dev/null 2>&1 || :
     sed -i.bak '/^DIALOG_SPACING=lots$/d' "$cfg"; rm -f "$cfg.bak"
+    # a theme of yours named saver, kept from before saver was a word (v0.193): the bare word applies it, with a name it sets the screensaver
+    cp "$cfg" "$H/cfg.saver"; cp "$REPO/gallery/theme/nord.env" "$th_dir/saver.env"
+    st=0; out=$(sh "$SH" theme saver 2>&1) || st=$?
+    [ "$st" = 0 ] && grep -qx 'THEME=saver' "$cfg" && ok "theme saver: a theme of yours named saver is applied by its name, as before v0.193" || bad "saver theme" "st=$st $out"
+    rm -f "$th_dir/saver.env"; cp "$H/cfg.saver" "$cfg"; sh "$SH" theme dracula >/dev/null 2>&1
     # the moving wallpaper (#180): a value in Settings > theme that left and right change; a step with its undo, the same value
     # again a refusal; yours whatever the theme (a saved theme neither keeps nor brings it, v0.174.1); refused in one line where the tools are not here; a wrong word in the config refused
     jq -e '.rows[] | select(.id == "theme:row:wallpaper-motion") | .switch == {on: false, turn_on: {name: "theme_motion", arguments: {to: "on"}}, turn_off: {name: "theme_motion", arguments: {to: "off"}}} and .tool == null and .group == "screen"' "$H/trows.json" >/dev/null \

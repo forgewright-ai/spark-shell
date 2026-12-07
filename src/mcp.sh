@@ -131,7 +131,7 @@ provide_main() {   # provide_main SECTION
     case " $PROVIDE_SECTIONS " in *" $sec "*) ;; *) refuse_in provide "${sec:-a section} is not one: $(printf '%s' "$PROVIDE_SECTIONS" | sed 's/ /, /g')" >&2 ;; esac   # stdout is the wire
     command -v jq >/dev/null 2>&1 || refuse_in provide "jq is not installed (spark-shell on)" >&2
     command -v mkfifo >/dev/null 2>&1 || refuse_in provide "mkfifo is not installed" >&2
-    [ "$sec" != theme ] || config_mend
+    case $sec in theme|bar|home) config_mend ;; esac   # pages that set a look's key again: a bad value of one is its default there (v0.193: home and bar hold the icons, spacing and labels)
     : > "$TMP/config.mark"   # before the settings are read: one written while they are is read again (provide_fresh)
     config_load; [ "$OS" = Darwin ] || pm_detect; theme_load; SND=''; [ "$OS" = Darwin ] || SND=$(snd_tool)
     PANEL_VERSION_NOW=$(panel_version); PANEL_VERSION_READ=1   # pinned for the provider's life

@@ -231,7 +231,7 @@ panel_about() {   # panel_about WIDTH -> the splash: the logo, the version, the 
 
 # --- the verb and the click
 cmd_panel() {   # cmd_panel [SECTION] [--list | ACTION [ARG...]] | chat | "WORDS"
-    case ${1:-} in theme|look) config_mend ;; esac
+    case ${1:-} in theme|look|bar|home) config_mend ;; esac
     config_load
     command -v jq >/dev/null 2>&1 || refuse_in panel "jq is not installed (spark-shell on)"
     [ "$OS" = Darwin ] || pm_detect
@@ -311,7 +311,7 @@ home_types_step() {   # home_types_step "TYPES" -> the receipt; 1 when refused
 }
 home_onoff() { if [ "$1" = no ]; then echo off; else echo on; fi; }   # home_onoff yes|no -> on or off
 cmd_home() {   # cmd_home [icons [on|off] | spacing [SET] | semantic [on|off] | attach [on|off] | types [TYPES...] | model [on|off]] -- home's settings; none: each as it is
-    config_load
+    config_mend; config_load   # its verbs set the icons and spacing again, so a bad value of either does not stop them
     case ${1:-} in
         '') printf '%s\n' "$(tl 'app icons %s' "$DIALOG_ICONS")" "$(tl 'app spacing %s' "$DIALOG_SPACING")" \
                 "$(tl '%s %s' "$(tl 'search by meaning')" "$(tl "$(home_onoff "$DIALOG_SEMANTIC")")")" "$(tl '%s %s' "$(tl attach)" "$(tl "$(home_onoff "$DIALOG_ATTACH")")")" \

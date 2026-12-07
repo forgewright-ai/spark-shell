@@ -1014,6 +1014,7 @@ bar_move_verb() {   # bar_move_verb WORD... -> 0 where the words are a move's: d
     esac
 }
 cmd_bar() {   # cmd_bar [on|off] [--terminal|--desktop] | top|bottom | size [auto|N|bigger|smaller] | labels [on|off] | motion [on|off] | tray [on|off] | workspaces [COUNT] | pin [MODULE...] | unpin|hide|show MODULE... | gauge MODULE... [on|off] | move NAME WHERE [OTHER] | keys | start | again | status [--once] | due | volume up|down|mute|mic | panel [PAGE] ... | WORDS
+    case ${1:-} in labels) config_mend ;; esac   # labels sets BAR_GLYPHS again: a bad value of it does not stop it
     config_load
     # pin, unpin, hide, show, gauge and move are verbs before their own words alone: modules' names, a gauge's on or
     # off, a move's place. A sentence that begins with one (show the clock, move the bar down) is words, below
