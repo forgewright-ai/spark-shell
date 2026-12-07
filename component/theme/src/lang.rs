@@ -134,7 +134,8 @@ impl Catalog {
     }
 }
 
-/// The language code in use: SPARK_UI_LANG, SPARK_LANG, then the locale's first word that names one.
+/// The language code in use: SPARK_UI_LANG, SPARK_LANG, then the locale's first word that names one. A locale with a
+/// region (pt_BR.UTF-8) names the region's catalog when one is shipped, else the bare language (es_MX is es).
 pub fn code() -> String {
     for k in ["SPARK_UI_LANG", "SPARK_LANG"] {
         if let Ok(v) = std::env::var(k) {
@@ -146,7 +147,11 @@ pub fn code() -> String {
     for k in ["LC_ALL", "LC_MESSAGES", "LANGUAGE", "LANG"] {
         if let Ok(v) = std::env::var(k) {
             for w in v.split(':') {
-                let w = w.split(['.', '@', '_']).next().unwrap_or("");
+                let w = w.split(['.', '@']).next().unwrap_or("");
+                if code_ok(w) && w.len() == 5 && shipped(w) {
+                    return w.to_string();
+                }
+                let w = w.split('_').next().unwrap_or("");
                 if !w.is_empty() && w != "C" && w != "POSIX" {
                     return w.to_string();
                 }
@@ -156,8 +161,22 @@ pub fn code() -> String {
     "en".into()
 }
 
+/// A code spark-shell can name a catalog by: a language (es) or a language and its region (pt_BR).
+pub fn code_ok(code: &str) -> bool {
+    let b = code.as_bytes();
+    match b.len() {
+        2 => b.iter().all(u8::is_ascii_lowercase),
+        5 => b[..2].iter().all(u8::is_ascii_lowercase) && b[2] == b'_' && b[3..].iter().all(u8::is_ascii_uppercase),
+        _ => false,
+    }
+}
+
+fn shipped(code: &str) -> bool {
+    std::env::var("SPARK_LANG_DIR").is_ok_and(|d| Path::new(&d).join(format!("{code}.po")).is_file())
+}
+
 fn load(code: &str) -> Option<Catalog> {
-    if code == "en" || !code.chars().all(|c| c.is_ascii_lowercase()) || code.len() != 2 {
+    if code == "en" || !code_ok(code) {
         return None;
     }
     let dir = std::env::var("SPARK_LANG_DIR").ok()?;

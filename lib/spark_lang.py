@@ -75,10 +75,22 @@ def code():
             return os.environ[key]
     for key in ("LC_ALL", "LC_MESSAGES", "LANGUAGE", "LANG"):
         for word in os.environ.get(key, "").split(":"):
-            word = re.split(r"[.@_]", word)[0]
+            word = re.split(r"[.@]", word)[0]
+            if re.fullmatch(r"[a-z]{2}_[A-Z]{2}", word) and os.path.isfile(os.path.join(_folder(), word + ".po")):
+                return word   # a region with its own catalog (pt_BR); else the bare language (es_MX is es)
+            word = word.split("_")[0]
             if word and word not in ("C", "POSIX"):
                 return word
     return "en"
+
+
+def code_ok(lang):
+    """A code a catalog can have: a language (es) or a language and its region (pt_BR)."""
+    return re.fullmatch(r"[a-z]{2}(_[A-Z]{2})?", lang) is not None
+
+
+def _folder():
+    return os.environ.get("SPARK_LANG_DIR") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lang")
 
 
 _loaded = None
@@ -89,10 +101,9 @@ def _catalog():
     if _loaded is None:
         _loaded = ({}, "")
         lang = code()
-        folder = os.environ.get("SPARK_LANG_DIR") or os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "lang")
-        if re.fullmatch(r"[a-z]{2}", lang) and lang != "en":
+        if code_ok(lang) and lang != "en":
             try:
-                with open(os.path.join(folder, lang + ".po"), encoding="utf-8") as handle:
+                with open(os.path.join(_folder(), lang + ".po"), encoding="utf-8") as handle:
                     _loaded = parse(handle.read())
             except OSError:
                 pass

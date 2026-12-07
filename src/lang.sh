@@ -2,22 +2,27 @@
 # --- lang: the person's words, from lang/CODE.po (English is the key: a message with no entry says itself)
 # reads: CONFIG MODE PANEL_DOT REPO STATE_DIR
 # sets: LANG_DIR LANG_FN LANG_NOW LANG_POINT
-# The language is, in order: SPARK_LANG (a process's own word, as the suite sets it), LANG_UI in the config (en, es or
-# auto), then the first of LC_ALL, LC_MESSAGES, LANGUAGE and LANG that names a language with a catalog. No system locale
+# The language is, in order: SPARK_LANG (a process's own word, as the suite sets it), LANG_UI in the config (en, es,
+# pt_BR or auto), then the first of LC_ALL, LC_MESSAGES, LANGUAGE and LANG that names a language with a catalog (a
+# region's own first: pt_BR.UTF-8 is pt_BR, es_MX.UTF-8 is es). No system locale
 # needs to exist: the catalog is read here, never through gettext.
 LANG_DIR=$REPO/lang
 LANG_FN=''    # the generated catalog file; empty in English
 LANG_NOW=en
 LANG_POINT=.   # the decimal mark of the language: a size or a measure goes through lang_num
-lang_have() { [ -f "$LANG_DIR/$1.po" ]; }   # lang_have CODE -- a catalog for CODE is shipped
+lang_have() {   # lang_have CODE -- a catalog for CODE is shipped; CODE is a language (es) or a language and its region (pt_BR)
+    case $1 in [a-z][a-z]|[a-z][a-z]_[A-Z][A-Z]) [ -f "$LANG_DIR/$1.po" ] ;; *) return 1 ;; esac
+}
 lang_codes() {   # -> the codes with a catalog, one a line
     for _lgc in "$LANG_DIR"/*.po; do [ -f "$_lgc" ] || continue; _lgc=${_lgc##*/}; printf '%s\n' "${_lgc%.po}"; done
 }
-lang_from() {   # lang_from LOCALE -- sets LANG_NOW to the code of the catalog a locale names (es_MX.UTF-8, es, es:en), else en; no process
+lang_from() {   # lang_from LOCALE -- sets LANG_NOW to the code of the catalog a locale names (pt_BR.UTF-8, es_MX.UTF-8, es, es:en), else en; no process
     LANG_NOW=en; _lgw=$1
     while [ -n "$_lgw" ]; do
         case $_lgw in *:*) _lgx=${_lgw%%:*}; _lgw=${_lgw#*:} ;; *) _lgx=$_lgw; _lgw='' ;; esac
-        _lgx=${_lgx%%.*}; _lgx=${_lgx%%@*}; _lgx=${_lgx%%_*}
+        _lgx=${_lgx%%.*}; _lgx=${_lgx%%@*}
+        if lang_have "$_lgx"; then LANG_NOW=$_lgx; return 0; fi   # the region's own catalog: pt_BR
+        _lgx=${_lgx%%_*}
         case $_lgx in C|POSIX|'') continue ;; esac
         if lang_have "$_lgx"; then LANG_NOW=$_lgx; return 0; fi
         case $_lgx in en) return 0 ;; esac
@@ -29,7 +34,7 @@ lang_resolve() {   # lang_resolve -- sets LANG_NOW to the code in use now; no pr
         while IFS= read -r _lgl || [ -n "$_lgl" ]; do
             case $_lgl in LANG_UI=*) _lgr=${_lgl#LANG_UI=} ;; esac
         done < "$CONFIG"
-        case $_lgr in [a-z][a-z]) ;; *) _lgr='' ;; esac
+        case $_lgr in [a-z][a-z]|[a-z][a-z]_[A-Z][A-Z]) ;; *) _lgr='' ;; esac
     fi
     if [ -n "$_lgr" ]; then if lang_have "$_lgr"; then LANG_NOW=$_lgr; else LANG_NOW=en; fi; return 0; fi
     lang_from "${LC_ALL:-${LC_MESSAGES:-${LANGUAGE:-${LANG:-}}}}"
@@ -116,8 +121,9 @@ lang_date() {   # lang_date FORMAT [DATE ARGS] -> date's words in the language: 
     done
     printf '%s\n' "$_lgdr"
 }
-lang_name() {   # lang_name CODE -> the language's own name, lowercase (the bytes of n with a tilde, kept out of the source)
-    case $1 in en) echo english ;; es) printf 'espa\303\261ol\n' ;; *) echo "$1" ;; esac
+lang_name() {   # lang_name CODE -> the language's own name, lowercase but a country's (the bytes of n with a tilde and e with a
+    # circumflex kept out of the source); Brasil keeps its capital, the owner's word of 2026-12-06
+    case $1 in en) echo english ;; es) printf 'espa\303\261ol\n' ;; pt_BR) printf 'portugu\303\252s (Brasil)\n' ;; *) echo "$1" ;; esac
 }
 lang_rows() {   # the language page: one row a language, the one in use marked, then follow the system
     for _lgc in en $(lang_codes | grep -vx en); do
@@ -144,6 +150,7 @@ lang_ask() {   # -> a sentence for a model's brief when the person reads another
     case $LANG_NOW in
         en) ;;
         es) printf ' The person reads Spanish: write every sentence of your answer for them in Spanish.' ;;
+        pt_BR) printf ' The person reads Brazilian Portuguese: write every sentence of your answer for them in Brazilian Portuguese.' ;;
         *) printf ' The person reads %s (an ISO 639 code): write every sentence of your answer for them in it.' "$LANG_NOW" ;;
     esac
 }
