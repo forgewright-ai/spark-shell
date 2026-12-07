@@ -7765,12 +7765,12 @@ st=0; WAYLAND_DISPLAY=wayland-9 PATH="$MG/bin:$PATH" sh "$SH" desktop memory not
 if [ "$(uname -s)" = Darwin ]; then
     sh "$SH" check 2>/dev/null | grep -qx 'ok     memory       na (no desktop)' && ok "check: the memory guard's row on a Mac says there is no desktop (v0.200)" || bad "memory guard check row, macOS" "$(sh "$SH" check 2>&1 | grep memory)"
 else
-    cp "$cfg" "$MG/cfg"; sed -i.bak -e '/^DESKTOP=/d' -e '/^MEMORY_GUARD=/d' "$cfg"; rm -f "$cfg.bak"; echo 'DESKTOP=sway' >> "$cfg"
+    _mgcf=$HOME/.config/spark-shell/config; mkdir -p "${_mgcf%/*}"; touch "$_mgcf"; cp "$_mgcf" "$MG/cfg"; sed -i.bak -e '/^DESKTOP=/d' -e '/^MEMORY_GUARD=/d' "$_mgcf"; rm -f "$_mgcf.bak"; echo 'DESKTOP=sway' >> "$_mgcf"
     # a guard's stand-in: the names it was handed, three stops and one nothing, as the guard says them
     printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "$HOME/guard/handed"\necho "stopped firefox"; echo "stopped code"; echo "stopped notes sync"; echo nothing\n' > "$MG/bin/spark-guard"; chmod +x "$MG/bin/spark-guard"
     mg_check() { SPARK_SHELL_PROC=$1 SPARK_SHELL_GUARD=$MG/bin/spark-guard sh "$SH" check 2>/dev/null | grep '^[A-Za-z]* *memory ' || :; }
     _mgc1=$(mg_check "$MG/proc"); _mgc2=$(mg_check "$MG/old")
-    echo 'MEMORY_GUARD=no' >> "$cfg"; _mgc4=$(mg_check "$MG/proc")
+    echo 'MEMORY_GUARD=no' >> "$_mgcf"; _mgc4=$(mg_check "$MG/proc")
     [ "$_mgc1" = 'ok     memory       on: acts under 5%, 0.8 GB, from the next login' ] \
         && [ "$_mgc2" = 'warn   memory       the kernel does not say how much memory is available, so the guard cannot run -- a kernel with MemAvailable in /proc/meminfo' ] \
         && [ "$_mgc4" = 'ok     memory       off (MEMORY_GUARD=no)' ] \
@@ -7779,7 +7779,7 @@ else
     # parts, and its lines become notifications
     mg_start() { rm -f "$MG/notify.log" "$MG/handed"; XDG_RUNTIME_DIR=$MG SPARK_SHELL_PROC=$MG/proc SPARK_SHELL_GUARD=$MG/bin/spark-guard WAYLAND_DISPLAY=wayland-9 PATH="$MG/bin:$PATH" sh "$SH" desktop memory start >/dev/null 2>&1 || :; }
     mg_start; _mgo=$(ls "$MG/handed" "$MG/notify.log" 2>/dev/null | wc -l | tr -d ' ')
-    sed -i.bak '/^MEMORY_GUARD=/d' "$cfg"; rm -f "$cfg.bak"
+    sed -i.bak '/^MEMORY_GUARD=/d' "$_mgcf"; rm -f "$_mgcf.bak"
     mg_start; _mgn=$(mg_said 4); _mgm=''
     for _mgw in $(. "$REPO/src/compositor.sh"; . "$REPO/src/terminal.sh"; echo "$WM_OWN $TERM_OWN") spark-shell spark-dialog spark-bar spark-winpad spark-wallpaper spark-guard dbus-daemon pipewire wireplumber; do
         grep -qxF -- "$_mgw" "$MG/handed" 2>/dev/null || _mgm="$_mgm $_mgw"
@@ -7789,7 +7789,7 @@ else
             "${_mgh}Memory ran out|Stopped firefox and 2 more to keep the desktop running.|" "${_mgh}Memory is running out|Nothing of yours is left to stop.|" | sort)" ] \
         && ok "memory guard: off starts nothing; on, the guard is handed the compositor's, the terminal's and the desktop's own names, and stops close together are one notification that counts them (v0.200)" \
         || bad "memory guard start" "off: $_mgo | not handed:${_mgm:- none} | $(cat "$MG/handed" 2>&1 | paste -sd ' ' -) | $_mgn"
-    cp "$MG/cfg" "$cfg"
+    cp "$MG/cfg" "$_mgcf"
 fi
 # system (named tools through v0.152; v0.129): six utilities, a page each, and about; the check kept, a fake /proc, a
 # measured home; every step that ends or runs something held to its gate. Linux alone: macOS has no /proc and no system place
@@ -9482,6 +9482,32 @@ STUB
     [ "$out" = 'skip   bar          no spark-bar built for riscv64 yet: sway'"'"'s bar draws the bar' ] && ok "on a machine with no build: a skip, sway's bar draws the bar" || bad "bar no build" "$out"
     SPARK_SHELL_BAR=$H/stub-bar SPARK_SHELL_DIALOG_URL=none sh "$C/spark-shell" on --yes >/dev/null 2>&1 || :
     grep -q "^exec_always $C/spark-shell bar start\$" "$bsway" && ! grep -q '^bar {$' "$bsway" && [ ! -e "$bbin" ] && ok "SPARK_SHELL_BAR names another build: taken as it is, sway's config starts the bar, nothing fetched" || bad "bar override" "$(grep -n '^bar\|bar start' "$bsway")"
+    # spark-guard's install (v0.200), as the bar's: the next tag pins a stand-in; fetched for the signed tag and checked;
+    # a file that is not the pinned one and a tag no key here signed install nothing; off, it is not fetched at all
+    printf '#!/bin/sh\nexit 0\n# the guard\n' > "$H/stub-guard"; chmod +x "$H/stub-guard"; sha_guard=$(sum256 "$H/stub-guard")
+    mkdir -p "$C/component/guard"; printf 'GUARD_SHA256_X86_64_LINUX_GNU=%s\n' "$sha_guard" > "$C/component/guard/guard.env"
+    g add -A && g commit -q -m 'the guard' && g tag -s v9.11 -m 'spark-shell v9.11'
+    mkdir -p "$H/assets/v9.11"; cp "$H/stub-guard" "$H/assets/v9.11/spark-guard-x86_64-linux-gnu"
+    printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
+    gbin=$H/.local/share/spark-shell/spark-guard
+    gon() { SPARK_SHELL_DIALOG_URL="file://$H/assets" sh "$C/spark-shell" on "$@" 2>&1 | grep '^[a-z]* *guard  ' || :; }
+    out=$(gon --dry-run)
+    case $out in 'would  guard        fetch spark-guard for v9.11 and check its sha256: when memory runs out it stops one of your programs, never the desktop'*) [ ! -e "$gbin" ] && ok "on --dry-run: the spark-guard it would fetch is said, with what it does, nothing fetched (v0.200)" || bad "guard dry" "$out" ;; *) bad "guard dry" "$out" ;; esac
+    out=$(gon --yes)
+    [ "$out" = "ok     guard        spark-guard installed for v9.11 ($gbin), sha256 checked" ] && [ -x "$gbin" ] && [ "$(sum256 "$gbin")" = "$sha_guard" ] \
+        && ok "on: spark-guard fetched for the signed tag, its sha256 the tag's own tree pins, installed (v0.200)" || bad "guard install" "$out"
+    out=$(gon --dry-run); _go=$(sh "$C/spark-shell" off --dry-run 2>&1 | grep '^[a-z]* *guard  ' || :)
+    [ "$out" = "ok     guard        $gbin, the sha256 v9.11 pins" ] && [ "$_go" = "would  guard        the memory guard ended and removed ($gbin)" ] \
+        && ok "on --dry-run: spark-guard in place is ok; off --dry-run says it would end and remove it" || bad "guard ok" "$out / $_go"
+    rm -f "$gbin"; printf 'x' >> "$H/assets/v9.11/spark-guard-x86_64-linux-gnu"; out=$(gon --yes)
+    [ "$out" = 'todo   guard        the spark-guard fetched for v9.11 is not the one the tree pins: not installed' ] && [ ! -e "$gbin" ] \
+        && ok "on: a spark-guard fetched with another sha256 is refused, nothing installed" || bad "guard tampered" "$out"
+    cp "$H/stub-guard" "$H/assets/v9.11/spark-guard-x86_64-linux-gnu"
+    printf 'spark-shell-release namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$H/other.pub")" > "$C/allowed-signers"; out=$(gon --yes)
+    printf 'spark-shell-release namespaces="git" %s\n' "$(cut -d' ' -f1,2 "$H/key.pub")" > "$C/allowed-signers"
+    [ "$out" = 'todo   guard        v9.11 is not signed by a key in allowed-signers: spark-guard not installed' ] && [ ! -e "$gbin" ] && ok "on: a tag no key in allowed-signers signed installs no spark-guard" || bad "guard unsigned" "$out"
+    printf 'DESKTOP=sway\nMEMORY_GUARD=no\n' > "$HOME/.config/spark-shell/config"; out=$(gon --dry-run); printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
+    [ "$out" = 'skip   guard        MEMORY_GUARD=no' ] && [ ! -e "$gbin" ] && ok "on with the memory guard off: a skip, nothing fetched" || bad "guard off" "$out"
     rm -f "$H/.local/bin/uname"
 fi
 unset SPARK_SHELL_SYS SPARK_SHELL_PROC SWAYSOCK

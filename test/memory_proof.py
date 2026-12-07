@@ -43,14 +43,14 @@ MANNERS = ("polite", "stubborn", "greedy")
 
 
 def become(name, cgroup, uid, gid):
-    """This process as the proof wants it: in the cgroup, the user's and no more root's, and by that name."""
+    """This process as the proof wants it: in the cgroup, by that name, the user's and no more root's."""
     with open(os.path.join(cgroup, "cgroup.procs"), "w") as procs:
         procs.write(str(os.getpid()))
+    with open("/proc/self/comm", "w") as comm:   # before root is dropped: after it, the file is root's still
+        comm.write(name)
     os.setgroups([])
     os.setgid(int(gid))
     os.setuid(int(uid))
-    with open("/proc/self/comm", "w") as comm:
-        comm.write(name)
 
 
 def stand_in(name, *place):
