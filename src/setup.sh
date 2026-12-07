@@ -23,7 +23,7 @@ ask_terminal() {   # before a word is printed: no terminal, one line and exit 1
 ask_continue() {   # the question; anything but y or yes stops here, nothing changed
     printf '\n%s' "$(tl 'Continue? [y/N] ')"
     if ! IFS= read -r _ans; then echo; _ans=''; fi
-    case $_ans in y|Y|yes|Yes|YES|s|S|si|Si|SI|"$(printf 's\303\255')") return 0 ;; esac   # yes, or si with its accent: a person answers in the language they read
+    case $_ans in y|Y|yes|Yes|YES|s|S|si|Si|SI|sim|Sim|SIM|"$(printf 's\303\255')") return 0 ;; esac   # yes, si with its accent or sim: a person answers in the language they read
     echo "$(tl 'spark-shell: nothing was changed.')"; exit 1
 }
 warn_wrap() {   # warn_wrap LABEL WORDS... -- one row of the desktop list, wrapped within 80 columns

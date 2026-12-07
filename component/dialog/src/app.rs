@@ -5591,8 +5591,8 @@ impl App {
                 self.cursor = 0;
                 let answer = match kind.as_str() {
                     "confirm" | "display" => match typed.trim() {
-                        "yes" | "si" | "s\u{ed}" => Some(Value::Bool(true)),
-                        "no" => Some(Value::Bool(false)),
+                        "yes" | "si" | "s\u{ed}" | "sim" => Some(Value::Bool(true)),
+                        "no" | "n\u{e3}o" | "nao" => Some(Value::Bool(false)),
                         _ => None,
                     },
                     "passkey" if !typed.is_empty() && typed.len() <= 6 && typed.bytes().all(|c| c.is_ascii_digit()) => Some(Value::String(typed)),

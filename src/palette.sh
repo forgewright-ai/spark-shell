@@ -270,7 +270,7 @@ kept_when() {   # kept_when EPOCH -> today 10:12, yesterday 18:40, monday 09:15,
 kept_delete_ok() {   # kept_delete_ok KIND NAME -> 0 to go on; a terminal asks
     [ -t 0 ] && { : < /dev/tty; } 2>/dev/null || return 0
     tl 'delete the %s %s? [y/N] ' "$1" "$2" > /dev/tty; IFS= read -r _y < /dev/tty || _y=''
-    case $_y in y|Y|yes|s|S|si|"$(printf 's\303\255')") return 0 ;; *) echo "$(tl kept)"; return 1 ;; esac
+    case $_y in y|Y|yes|s|S|si|sim|"$(printf 's\303\255')") return 0 ;; *) echo "$(tl kept)"; return 1 ;; esac
 }
 palette_names() { for _p in "$REPO"/gallery/theme/*.env "$PALETTE_DIR"/*.env; do [ -f "$_p" ] || continue; _n=${_p##*/}; printf '%s\n' "${_n%.env}"; done | sort -u; }
 palette_get() { sed -n "s/^$2=//p" "$1" | tail -1 | tr -d '"\r'; }   # palette_get FILE KEY
