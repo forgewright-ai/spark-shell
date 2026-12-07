@@ -416,8 +416,10 @@ screen_watch() {   # one a session, from the compositor's config: the screens se
     case $(lock_state "$_swf") in held|blank) return 0 ;; gone) lock_drop "$_swf" ;; esac   # a reload starts another: the first stays
     lock_make "$_swf" "$$" || return 0
     trap 'lock_drop "$_swf"; screen_mirrors_stop; core_stop_call; rm -rf "$TMP"' EXIT; trap 'exit 143' TERM INT HUP
-    screen_settle
-    wm_events '["output"]' | while IFS= read -r _; do screen_settle; done
+    screen_settle; kb_restore
+    wm_events '["output","input"]' | while IFS= read -r _swe; do
+        if wm_event_input "$_swe"; then input_event "$_swe"; else devices_seen; screen_settle; fi
+    done
 }
 
 # mirroring: a screen shows another's picture through wl-mirror, full screen on it; screens.conf keeps the pair, the

@@ -65,6 +65,7 @@ provide_thumb_seen() {   # capture BEFORE rendering; a later completion must sti
     fi
 }
 provide_wait() {   # provide_wait SECTION SECONDS -- the watcher's pause before its next look
+    case $1 in keyboard|mouse|touchpad|display) provide_wait_devices "$2"; return 0 ;; esac
     # Wi-Fi's read asks for a scan and never waits on one. While one is under way the pause ends after a second, so the
     # networks show as the scan ends: a page that waited its whole pause listed them up to five seconds late.
     if [ "$1" != wifi ] || [ -n "$PROVIDE_POLL" ]; then sleep "$2"; return 0; fi
@@ -105,6 +106,17 @@ provide_watch() {   # SECTION PAGE CHECKSUM DELIVERY THUMB_REVISION THUMB_DELIVE
         # that delivery and subscription attached until the dispatcher checks
         # them; a later poll resets _last against any newer delivery above.
         [ "$_now" = "$_last" ] || { if [ "$_now" = "$_had" ] || fifo_put "rows $WATCH_KEY ${_delivery:-none} ${WATCH_URI:-spark-shell://$sec/rows}"; then _last=$_now; fi; }
+    done
+}
+provide_wait_devices() {   # SECONDS -- the pause, ended within half a second when a device comes or goes: the screen watcher's stamp moved
+    case $1 in ''|*[!0-9]*) sleep "$1"; return 0 ;; esac
+    _pwd=$(screen_session_file devices) || { sleep "$1"; return 0; }
+    [ -n "${_pwd_seen+x}" ] || _pwd_seen=$(cat "$_pwd" 2>/dev/null || :)   # no stamp before the first device event
+    _pw=0
+    while [ "$_pw" -lt $(($1 * 2)) ]; do
+        sleep 0.5; _pw=$((_pw + 1))
+        _pwd_now=$(cat "$_pwd" 2>/dev/null || :)
+        [ "$_pwd_now" = "$_pwd_seen" ] || { _pwd_seen=$_pwd_now; return 0; }
     done
 }
 provide_watch_check() {   # provide_watch_check SUM -- polls the check's record; SUM predates the answer so a quick end is not missed
