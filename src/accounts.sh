@@ -5,7 +5,7 @@
 # the administrator's password where sudo asks for one. Every change is a person's step, never a model's: a model
 # reads the accounts' names and roles, nothing more, and only where the account's AI setting lets it read.
 # sets: ACCOUNTS_GROUPS ACCOUNTS_HELPER ACCOUNTS_MARK ACCOUNTS_SUDOERS
-# reads: DISTRO OS PANEL_SEP REPO ROOT STATE_DIR TAB TMP
+# reads: DIALOG_BIN DISTRO OS PANEL_SEP REPO ROOT STATE_DIR TAB TMP
 ACCOUNTS_HELPER=usr/local/lib/spark-shell/accounts
 ACCOUNTS_SUDOERS=etc/sudoers.d/spark-shell-accounts
 ACCOUNTS_GROUPS=var/lib/spark-shell-accounts/groups   # the groups the helper made
@@ -169,7 +169,9 @@ provide_accounts_call() {   # provide_accounts_call ID TOOL ARGUMENTS -- one cha
     provide_accounts_rows > "$TMP/accounts.rows" || echo '{}' > "$TMP/accounts.rows"
     rpc_result "$1" "$(jq -cn --arg r "$_aco" --slurpfile rows "$TMP/accounts.rows" '{receipt: $r, status: "succeeded", rows: $rows[0]} | {content: [{type: "text", text: .receipt}], structuredContent: ., isError: false}')"
 }
-accounts_rule() { render_sed "s|@ADMIN_GROUP@|$(accounts_admin_group)|g" "$REPO/template/$1"; }   # accounts_rule TEMPLATE -> rendered for this family
+accounts_rule() {   # accounts_rule TEMPLATE -> rendered for this family and this install, a new account's start
+    render_sed "s|@ADMIN_GROUP@|$(accounts_admin_group)|g; s|@SPARK_SHELL_REPO@|$REPO|g; s|@SPARK_SHELL_DATA@|${DIALOG_BIN%/*}|g" "$REPO/template/$1"
+}
 accounts_apply() {   # on desktop's accounts row: the helper and the sudo rule that lets administrators run it
     [ "$OS" != Darwin ] && [ -d "$ROOT/etc/sudoers.d" ] && command -v sudo >/dev/null 2>&1 || return 0
     accounts_rule "$ACCOUNTS_HELPER" > "$TMP/accounts.helper"; accounts_rule "$ACCOUNTS_SUDOERS" > "$TMP/accounts.sudoers"

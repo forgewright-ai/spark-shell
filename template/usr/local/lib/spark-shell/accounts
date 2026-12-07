@@ -118,6 +118,26 @@ set_password() {
     printf '%s:%s\n' "$1" "$2" | chpasswd -c SHA512 2>/dev/null || return 1
     case $(getent shadow "$1" | cut -d: -f2) in '$'*) return 0 ;; *) return 1 ;; esac
 }
+# A new account starts from the install of the administrator who set this helper up, at its release: its clone and the
+# binaries it pins. On Void the account joins seatd's group, as on desktop does for its own. Its desktop is then made
+# by its own spark-shell on desktop, run as the account and left running: a step takes 120 s at most
+FROM_REPO='@SPARK_SHELL_REPO@'
+FROM_DATA='@SPARK_SHELL_DATA@'
+seed() {   # seed NAME -- spark-shell in the new home, before the account has a password: no one signs in meanwhile
+    _sh_home=$(getent passwd "$1" | cut -d: -f6)
+    [ -d "$_sh_home" ] && [ -x "$FROM_REPO/spark-shell" ] || return 0
+    cp -RP "$FROM_REPO" "$_sh_home/.spark-shell" || return 1
+    # only files, folders and links: a device or a pipe copied by root would be the account's
+    find "$_sh_home/.spark-shell" ! -type f ! -type d ! -type l -exec rm -f {} + || return 1
+    mkdir -p "$_sh_home/.local/share/spark-shell" || return 1
+    for _sb in spark-dialog spark-bar spark-winpad spark-wallpaper; do
+        [ ! -f "$FROM_DATA/$_sb" ] || cp "$FROM_DATA/$_sb" "$_sh_home/.local/share/spark-shell/$_sb" || return 1
+    done
+    chown -R "$1:" "$_sh_home/.spark-shell" "$_sh_home/.local" && chmod -R ug-s "$_sh_home/.spark-shell" || return 1
+    [ ! -d /etc/sv/seatd ] || ! getent group _seatd >/dev/null || usermod -aG _seatd "$1" || return 1
+    setsid -f runuser -u "$1" -- env -i HOME="$_sh_home" USER="$1" LOGNAME="$1" PATH=/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8 \
+        "$_sh_home/.spark-shell/spark-shell" on desktop --yes </dev/null >/dev/null 2>&1 9>&-
+}
 nologin() { for _n in /usr/sbin/nologin /sbin/nologin /usr/bin/nologin; do [ ! -x "$_n" ] || { printf '%s\n' "$_n"; return; }; done; printf '/bin/false\n'; }
 STDIN_MARK='spark-shell accounts'
 verb=${1:-}; [ $# -gt 0 ] && shift
@@ -140,6 +160,7 @@ case $verb in
         useradd -m -s "$_sh" "$1" || no "useradd refused $1"
         # a rule of root's that names a user or a group no one had (Ubuntu's %admin) never meets a new account
         if root_can "$1"; then userdel -r "$1" 2>/dev/null || :; no "sudo would let $1 run every command as root: no account made"; fi
+        if ! seed "$1"; then userdel -r "$1" 2>/dev/null || :; no "spark-shell could not be copied into its home: no account made"; fi
         if ! set_password "$1" "$_pw"; then userdel -r "$1" 2>/dev/null || :; no "the password was refused: no account made"; fi
         printf '%s added, %s\n' "$1" "$2" ;;
     role)
