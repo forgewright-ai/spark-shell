@@ -230,10 +230,11 @@ panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not do
             find) panel_forget scanners.status
                 scanner_status > "$TMP/scanners.json" 2> "$TMP/scanners.error" || { scrub_text < "$TMP/scanners.error"; return 1; }
                 _sn=$(jq '.scanners | length' "$TMP/scanners.json"); case $_sn in 0) tl 'no scanner found'; echo ;; *) tln "$_sn" '%s scanner found' '%s scanners found'; echo ;; esac ;;
-            document|photo) scanner_status > /dev/null 2>&1 || :   # the list a scan is checked against: the rows', five minutes old at most
-                if SCANNERS_KNOWN=$PANEL_CACHE/scanners.status python3 "$REPO/lib/scanners.py" "$_a" "$_arg" > "$TMP/scanners.result" 2> "$TMP/scanners.error"; then jq -r .receipt "$TMP/scanners.result"
-                else scrub_text < "$TMP/scanners.error"; return 1; fi ;;
-            *) tl "scanners take document, photo or find"; echo; return 1 ;;
+            document|photo|page) scanner_status > /dev/null 2>&1 || :   # the list a scan is checked against: the rows', five minutes old at most
+                _sf=''; case $_a:$_arg in photo:*' format=png'|photo:*' format=jpeg') _sf=${_arg##* format=}; _arg=${_arg% format=*} ;; esac   # a photo's step: PNG
+                scanner_run "$_a" "$_arg" ${_sf:+"$_sf"} ;;
+            save|discard) scanner_run "$_a" ;;
+            *) tl "scanners take document, page, save, discard, photo or find"; echo; return 1 ;;
             esac ;;
         out|mic) panel_act_sound ;;
         theme) [ "$MODE" != dry ] || { echo "theme: a step takes no --dry-run, so nothing was done"; return 1; }

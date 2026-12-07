@@ -5161,8 +5161,8 @@ msgstr "o scanner não terminou a digitalização"
 msgid "the scanner is busy; try again when it is done"
 msgstr "o scanner está ocupado; tente de novo quando ele terminar"
 
-msgid "scanners take status, or document or photo and a scanner"
-msgstr "scanners aceitam status, ou document ou photo e um scanner"
+msgid "scanners take status, batch, save, discard, or document, page or photo and a scanner"
+msgstr "scanners aceitam status, batch, save, discard, ou document, page ou photo e um scanner"
 
 msgid "the scanner's page could not be read"
 msgstr "não foi possível ler a página do scanner"
@@ -6483,8 +6483,20 @@ msgstr "digitalizar uma foto com %s"
 msgid "look for scanners again"
 msgstr "procurar scanners novamente"
 
-msgid "scanners take document, photo or find"
-msgstr "scanners aceitam document, photo ou find"
+msgid "add a page (%s so far)"
+msgstr "adicionar uma página (%s até agora)"
+
+msgid "save the document"
+msgstr "salvar o documento"
+
+msgid "throw the pages away"
+msgstr "descartar as páginas"
+
+msgid "scan as PNG"
+msgstr "digitalizar como PNG"
+
+msgid "scanners take document, page, save, discard, photo or find"
+msgstr "scanners aceitam document, page, save, discard, photo ou find"
 
 # --- python messages built with values
 msgid "the Wi-Fi join was not confirmed; inspect recovery receipt %s before retrying"

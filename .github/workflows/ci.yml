@@ -521,7 +521,7 @@ jobs:
       - name: the install timed, the packages alone, in this container
         run: |
           echo "install on $FAMILY: $(( $(date +%s) - $(cat /tmp/install.t0) )) s for the packages" | tee -a "$GITHUB_STEP_SUMMARY"
-      - name: a document and a photo scanned through this family's SANE, from its test scanner
+      - name: a document from the feeder, a JPEG and a PNG photo scanned through this family's SANE, from its test scanner
         run: python3 -I test/scanners_test.py -v RealSane
       - name: the proof's own (a session bus for the headless sway, which a machine's login makes; wtype, the pad proof's keyboard)
         run: sh -c "$INSTALL $PROOF wtype >/dev/null" || sh -c "$INSTALL $PROOF wtype"

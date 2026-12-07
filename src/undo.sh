@@ -336,6 +336,8 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         window:move) _n=$(win_named "${3%% *}") || { echo "$(tl 'that window is no longer open')"; return 1; }; case ${3##* to=} in [1-9]|[1-9][0-9]) ;; *) echo "$(tl 'a workspace is a number, 1 to 99')"; return 1 ;; esac; echo "$_n to=${3##* to=}"; return 0 ;;
         window:place) _n=$(win_named "${3%% *}") || { echo "$(tl 'that window is no longer open')"; return 1; }; case ${3##* how=} in tiled|floating|full|left|right|up|down|min) ;; *) echo "$(tl 'place takes tiled, floating, full, left, right, up, down or min')"; return 1 ;; esac; echo "$_n how=${3##* how=}"; return 0 ;;
         window:restore) case ${3%% *}:${3##* now=} in split:split|split:tabs|split:stacked|tabs:split|tabs:tabs|tabs:stacked|stacked:split|stacked:tabs|stacked:stacked) echo "$3"; return 0 ;; esac; echo "$(tl 'restore takes split, tabs or stacked')"; return 1 ;;
+        scanners:photo) case ${3:-} in *' format='*)   # the photo's row, and its format: lib/scanners.py takes jpeg or png alone
+            _scg=$(panel_gate scanners photo "${3% format=*}") || { echo "$_scg"; return 1; }; echo "$_scg format=${3##* format=}"; return 0 ;; esac ;;
         window:capture) case ${3%% *} in screen|area|window) ;; *) echo "$(tl 'capture takes screen, area or window')"; return 1 ;; esac
             case $3 in *' name='*) _n=$(win_named "${3##* name=}") || { echo "$(tl 'that window is no longer open')"; return 1; }; echo "${3%% *} name=$_n" ;; *) echo "${3%% *}" ;; esac; return 0 ;;
         layout:restore) _n=$(layout_name_of "${3:-}"); [ -n "$_n" ] && { echo "$_n"; return 0; }; echo "$(tl 'layout: restore takes the name')"; return 1 ;;

@@ -133,8 +133,10 @@ and paper, source, two-sided, color and quality, kept for your account
 alone. Adding and removing printers is for CUPS's administrators, the
 lpadmin group on most systems. `spark-shell panel printers` lists them.
 
-Scanners scans one page through SANE: a document in gray to a PDF in
-documents/scans, a photo in color to a JPEG in pictures/scans. A network
+Scanners scans through SANE: a document in gray to a PDF in
+documents/scans, a photo in color to a JPEG or a PNG in pictures/scans.
+A document takes every sheet in the feeder, else the page on the glass;
+add a page puts more in the same PDF until it is saved. A network
 scanner is found through sane-airscan, as GNOME's Document Scanner does,
 and a person allows each scan a model asks for.
 `spark-shell panel scanners` lists them.

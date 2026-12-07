@@ -1,5 +1,19 @@
 # Changelog
 
+## v0.196
+
+- A document takes every sheet in the scanner's feeder, else the page
+  on the glass, and one press still makes a whole PDF.
+- Add a page, under the scanner, puts the next pages in the same PDF.
+  Save ends it; throw the pages away moves it to the trash.
+- A photo can be a PNG: the photo row's step, scan as PNG. Enter still
+  scans a JPEG.
+- A cancelled scan leaves the document as it was before that press.
+  A feeder run that meets the step's time limit keeps its whole pages
+  and says where it stopped.
+- Every file is read back before its receipt: a PDF's pages are counted,
+  a JPEG and a PNG are checked from start to end.
+
 ## v0.195.1
 
 - The bar, the pad and the dialog take serde_json 1.0.157, for two
