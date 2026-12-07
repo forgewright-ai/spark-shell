@@ -860,7 +860,9 @@ wait $!
                           rpc(10, "resources/read", uri="spark-shell://files/preview/" + b64(root / "undated.tar")))
         rows = json.loads(replies[1]["result"]["contents"][0]["text"])
         kinds = {k: (v.get("tool", {}).get("name"), [m["name"] for m in v["more"]]) for k, v in rows["kinds"].items()}
-        self.assertEqual(kinds["archive"], ("files_extract", ["files_app", "files_preview", "files_attach", "files_rename", "files_move", "files_copy", "files_trash"]), "an archive extracts on Enter and has no compress")
+        # a file's steps less compress, whatever this system adds (a Mac reveals in Finder)
+        self.assertEqual(kinds["archive"], ("files_extract", kinds["file"][1][:-1]), "an archive extracts on Enter and has no compress")
+        self.assertIn("files_trash", kinds["archive"][1])
         self.assertEqual(kinds["file"][1][-1], "files_compress", "compress is a file's last step")
         self.assertEqual(kinds["dir"][1][-1], "files_compress", "and a folder's")
         self.assertEqual({r["text"]: r.get("kind") for r in rows["rows"] if r.get("kind")}, {"photos-2026": "dir", "readme.txt": "file", "trip-photos.zip": "archive"})
