@@ -667,7 +667,7 @@ layout_window_tap() {   # layout_window_tap DIR -- after layout_window read the 
     _tf=$(layout_tap_file)
     if mv "$_tf" "$_tf.$$" 2>/dev/null; then   # a tap waits: this press's now
         _pd=''; _po=''; _pt=0; _ptopo=''
-        read -r _pd _po _pt _ _ptopo < "$_tf.$$" 2>/dev/null || :
+        read -r _pd _po _pt _ _ptopo 2>/dev/null < "$_tf.$$" || :
         rm -f "$_tf.$$"
         case $_pt in ''|*[!0-9]*) _pt=0 ;; esac
         if [ -n "$_tnb" ] && [ "$_pd $_po $_ptopo" = "$1 $_town $_ttopo" ] && [ $((_tnow - _pt)) -le "$LAYOUT_TAP_CS" ]; then
@@ -684,10 +684,10 @@ layout_window_tap() {   # layout_window_tap DIR -- after layout_window read the 
     { printf '%s %s %s %s %s\n' "$1" "$_town" "$_tnow" "$_tk" "$_ttopo" > "$_tf.new.$$" && mv "$_tf.new.$$" "$_tf"; } 2>/dev/null || { layout_tap_single "$1" "$_town" "$_ttopo"; return; }
     layout_key_unlock   # the second tap comes while this one waits
     sleep 0.3   # LAYOUT_TAP_CS
-    _pk=''; read -r _ _ _ _pk _ < "$_tf" 2>/dev/null || :
+    _pk=''; read -r _ _ _ _pk _ 2>/dev/null < "$_tf" || :
     [ "$_pk" = "$_tk" ] || return 0   # a second tap took it, or another arrow acted it
     mv "$_tf" "$_tf.$$" 2>/dev/null || return 0
-    _pk=''; read -r _ _ _ _pk _ < "$_tf.$$" 2>/dev/null || :
+    _pk=''; read -r _ _ _ _pk _ 2>/dev/null < "$_tf.$$" || :
     if [ "$_pk" != "$_tk" ]; then ln "$_tf.$$" "$_tf" 2>/dev/null || :; rm -f "$_tf.$$"; return 0; fi   # another's after all: left for it
     rm -f "$_tf.$$"
     layout_key_lock

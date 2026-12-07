@@ -118,6 +118,37 @@ set_password() {
     printf '%s:%s\n' "$1" "$2" | chpasswd -c SHA512 2>/dev/null || return 1
     case $(getent shadow "$1" | cut -d: -f2) in '$'*) return 0 ;; *) return 1 ;; esac
 }
+# A new account starts from the install of the administrator who set this helper up, at its release: its clone and the
+# binaries it pins, read as that administrator (named here when this file was made, never root) and written as the
+# account, so root reads and writes none of it. On Void the account joins seatd's group, as on desktop does for its
+# own. Its desktop is made by its own spark-shell on desktop, run as the account once its password is set
+FROM_OWNER='@SPARK_SHELL_OWNER@'
+FROM_REPO='@SPARK_SHELL_REPO@'
+FROM_DATA='@SPARK_SHELL_DATA@'
+from_own() {   # from_own PATH UID -- PATH itself, no link, is the install owner's
+    [ ! -L "$1" ] && [ -e "$1" ] && [ "$(stat -c %u "$1")" = "$2" ]
+}
+seed() {   # seed NAME -- spark-shell in the new home, before the account has a password: no one signs in meanwhile
+    [ -n "$FROM_OWNER" ] && [ -n "$FROM_REPO" ] || return 0
+    _sh_uid=$(id -u "$FROM_OWNER" 2>/dev/null) && [ "$_sh_uid" != 0 ] || return 1
+    from_own "$FROM_REPO" "$_sh_uid" && from_own "$FROM_DATA" "$_sh_uid" || return 1
+    _sh_home=$(getent passwd "$1" | cut -d: -f6)
+    [ -d "$_sh_home" ] || return 1
+    runuser -u "$1" -- mkdir -p "$_sh_home/.spark-shell" "$_sh_home/.local/share/spark-shell" || return 1
+    runuser -u "$FROM_OWNER" -- tar -C "$FROM_REPO" -cf - . | runuser -u "$1" -- tar -C "$_sh_home/.spark-shell" -xf - || return 1
+    for _sb in spark-dialog spark-bar spark-winpad spark-wallpaper; do
+        [ -e "$FROM_DATA/$_sb" ] || [ -L "$FROM_DATA/$_sb" ] || continue
+        from_own "$FROM_DATA/$_sb" "$_sh_uid" || return 1
+        runuser -u "$FROM_OWNER" -- cat "$FROM_DATA/$_sb" | runuser -u "$1" -- sh -c 'cat > "$1" && chmod 755 "$1"' sh "$_sh_home/.local/share/spark-shell/$_sb" || return 1
+    done
+    [ ! -d /etc/sv/seatd ] || ! getent group _seatd >/dev/null || usermod -aG _seatd "$1" || return 1
+}
+seed_desktop() {   # seed_desktop NAME -- the account's own spark-shell on desktop, as it, left running: a step has 120 s
+    _sh_home=$(getent passwd "$1" | cut -d: -f6)
+    [ -x "$_sh_home/.spark-shell/spark-shell" ] || return 0
+    setsid -f runuser -u "$1" -- env -i HOME="$_sh_home" USER="$1" LOGNAME="$1" PATH=/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8 \
+        "$_sh_home/.spark-shell/spark-shell" on desktop --yes </dev/null >/dev/null 2>&1 9>&-
+}
 nologin() { for _n in /usr/sbin/nologin /sbin/nologin /usr/bin/nologin; do [ ! -x "$_n" ] || { printf '%s\n' "$_n"; return; }; done; printf '/bin/false\n'; }
 STDIN_MARK='spark-shell accounts'
 verb=${1:-}; [ $# -gt 0 ] && shift
@@ -138,9 +169,12 @@ case $verb in
         _pw=$(new_password) || exit 1
         _sh=/bin/sh; [ ! -x /bin/bash ] || _sh=/bin/bash
         useradd -m -s "$_sh" "$1" || no "useradd refused $1"
-        # a rule of root's that names a user or a group no one had (Ubuntu's %admin) never meets a new account
+        if ! seed "$1"; then userdel -r "$1" 2>/dev/null || :; no "spark-shell could not be copied into its home: no account made"; fi
+        # a rule of root's that names a user or a group no one had (Ubuntu's %admin) never meets a new account: checked
+        # with every group the account has now, seatd's among them
         if root_can "$1"; then userdel -r "$1" 2>/dev/null || :; no "sudo would let $1 run every command as root: no account made"; fi
         if ! set_password "$1" "$_pw"; then userdel -r "$1" 2>/dev/null || :; no "the password was refused: no account made"; fi
+        seed_desktop "$1"
         printf '%s added, %s\n' "$1" "$2" ;;
     role)
         [ $# = 2 ] || no "role NAME admin|standard"
