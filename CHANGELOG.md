@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.197
+## v0.196
 
 - A document takes every sheet in the scanner's feeder, else the page
   on the glass, and one press still makes a whole PDF.
