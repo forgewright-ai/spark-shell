@@ -8464,6 +8464,9 @@ msgstr "grupo"
 msgid "groups"
 msgstr "grupos"
 
+msgid "rows"
+msgstr "filas"
+
 msgid "it is for members of the group %s"
 msgstr "es para miembros del grupo %s"
 
