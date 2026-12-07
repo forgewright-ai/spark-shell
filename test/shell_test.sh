@@ -12959,7 +12959,9 @@ case $1 in
 esac
 PORTAL_STUB
 printf '#!/bin/sh\necho "$XDG_CURRENT_DESKTOP $*" > "$HOME/portal.env"\n' > "$H/lx/dbus-update-activation-environment"
-chmod +x "$H/lx/gsettings" "$H/lx/dbus-update-activation-environment"
+# portals start the keyring on the session's bus: a stand-in, or the machine's own daemon starts and outlives the scratch home
+printf '#!/bin/sh\nexit 0\n' > "$H/lx/gnome-keyring-daemon"
+chmod +x "$H/lx/gsettings" "$H/lx/dbus-update-activation-environment" "$H/lx/gnome-keyring-daemon"
 DBUS_SESSION_BUS_ADDRESS=fixture WAYLAND_DISPLAY=fixture L desktop portals >/dev/null
 [ "$(cat "$H/scheme")" = "'prefer-dark'" ] && grep -qx 'sway WAYLAND_DISPLAY XDG_CURRENT_DESKTOP SWAYSOCK' "$H/portal.env"     && ok "portals: the session imports its environment and shares a dark preference" || bad "portals dark environment"
 DBUS_SESSION_BUS_ADDRESS=fixture WAYLAND_DISPLAY=fixture L desktop portals >/dev/null
@@ -13215,6 +13217,21 @@ done
 [ -z "$_tr" ] && ok "tests: the desktop proofs and the tests with a home of their own each have a root of their own (SPARK_SHELL_ROOT)" || bad "tests with no root of their own" "$_tr"
 rm -rf "$voice"
 
+fi
+
+# no process outlives the suite in a home of its own: one with its HOME in the suite's scratch folders that is no longer
+# the suite's own child (a daemon, handed to init). A real gnome-keyring-daemon stayed after every run (2026-12-06).
+# Where /proc says it
+if [ -r /proc/self/stat ]; then
+    _lk=''
+    for _lp in /proc/[0-9]*; do
+        _lh=$(tr '\000' '\n' < "$_lp/environ" 2>/dev/null | sed -n 's/^HOME=//p') || continue
+        [ -n "$_lh" ] && grep -qxF "$_lh" "$TMPDIRS" || continue
+        _lu=${_lp#/proc/}   # up its parents: the suite's own child reaches this shell
+        while [ "$_lu" -gt 1 ] && [ "$_lu" != $$ ]; do _lu=$(sed 's/.*) //' "/proc/$_lu/stat" 2>/dev/null | cut -d' ' -f2); [ -n "$_lu" ] || _lu=0; done
+        [ "$_lu" = $$ ] || _lk="$_lk ${_lp#/proc/}:$(tr '\000' ' ' < "$_lp/cmdline" 2>/dev/null | cut -c1-60)"
+    done
+    [ -z "$_lk" ] && ok "tests: no process outlives the suite in one of its scratch homes" || bad "a process outlives the suite in its scratch home" "$_lk"
 fi
 
 _ended=1
