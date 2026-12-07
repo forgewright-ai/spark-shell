@@ -379,10 +379,12 @@ bar_sign() { _bg=$1; _bi=${3:-}; [ -z "$_bw" ] || { bar_word "$2"; _bg=$_lgt; _b
 # a click on the sign or the text changes the module in place and opens nothing. Pinned and gauge are the config's
 # words: a pinned level's number is on the bar, and its gauge too where gauge says so. UNIT follows the number where it
 # is not the percent sign (v0.176): the temperature's degrees. _bo, set just before, is a level for each screen by its
-# port, a JSON object: spark's bar shows each screen's own on that screen's bar
+# port, a JSON object: spark's bar shows each screen's own on that screen's bar. _bn beside it is each port's label,
+# so a screen's target names that screen's level
 bar_fact() {   # bar_fact NAME SIGN TEXT CELLS STATE LABEL [LEVEL [SET [UNIT]]] -- added to the line, unless the module is hidden
     _bfi=${_bi:-}; _bi=''   # the icon is this fact's alone: the next one names its own, or has none
     _bfo=${_bo:-}; _bo=''; [ -z "$_bfo" ] || _bfo=",\"outputs\":$_bfo"   # so are the screens' levels
+    _bfn=${_bn:-}; _bn=''; [ -z "$_bfn" ] || _bfo="$_bfo,\"labels\":$_bfn"   # and their labels
     case " $_hidden " in *" $1 "*) return 0 ;; esac
     arrange_group "$1" || _ag=pad   # the pad's room is no module of the table
     _bfl=''; [ -z "${7:-}" ] || { _bfl=$7; [ "$_bfl" -le 100 ] || _bfl=100; _bfl=",\"level\":$_bfl"; }
@@ -479,6 +481,9 @@ bar_fact_light() {   # the brightness, a level the bar sets: the focused screen'
     lt=$(light_get); case $lt in ''|*[!0-9]*) return 0 ;; esac
     bar_sign "$BAR_LIGHT" light light
     [ -z "${SPARK_BAR:-}" ] || { _bo=$(light_levels 2>/dev/null | jq -c 'select(type == "object" and length > 0)' 2>/dev/null) || _bo=''; }
+    [ -z "${_bo:-}" ] || _bn=$(printf '%s' "$_bo" | jq -r 'to_entries[] | "\(.key)\t\(.value)"' | while IFS="$TAB" read -r _blp _blv; do
+        printf '%s\t%s\n' "$_blp" "$(tl 'brightness %s%%' "$_blv")"
+    done | jq -Rnc '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}' 2>/dev/null) || _bn=''
     bar_fact light "$_bg" '' 0 ok "$(tl 'brightness %s%%' "$lt")" "$lt" true
 }
 bar_fact_kb() {   # the keyboard's layout in use, where there is more than one
@@ -704,6 +709,7 @@ bar_click() {   # bar_click NAME INSTANCE BUTTON RELX WIDTH X [OUTPUT]; 4 and 5 
 }
 bar_clicks() {   # the bar's clicks on stdin, as sway's bar writes them: `[` then one `,{...}` a line
     while IFS= read -r c; do
+        lang_follow || :   # what a click says, in a language chosen since the bar started
         c=${c#,}; [ -n "$c" ] && [ "$c" != '[' ] || continue
         # shellcheck disable=SC2046   # the seven fields, split on purpose: a port has no blank
         set -- $(printf '%s' "$c" | jq -r 'def w: if . == null or . == "" then "-" else . end; [(.name | w), (.instance | w), .button // 0, .relative_x // 0, .width // 0, .x // 0, (.output | w)] | @tsv' 2>/dev/null) || continue
@@ -785,6 +791,7 @@ bar_status_lines() {   # the lines, one every 15 s and one when asked, in a proc
     storage_sig; _bseen=$_bsg
     MACHINE_AT_FACTS=$(( $(date +%s) - MACHINE_FACTS_EVERY + 60 ))   # .facts a minute in: the devices are up
     while :; do
+        lang_follow || :   # a language chosen: this line says it (lang_setting asks for one at once)
         _mts=${redraw:-0}   # 1 after a click, a key, a drive
         redraw=0
         storage_notice

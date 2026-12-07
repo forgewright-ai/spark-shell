@@ -2124,8 +2124,8 @@ fn row_line(pen: &mut Pen, row: &crate::model::Row, y: u16, lit: bool, cols: Col
         let on = if lit { pal.accent } else { pal.muted };
         let dim = if lit { pal.surface } else { pal.lit };
         pen.put(x0, y, LESS, if st.at == 0 { dim } else { on }, false, lit);
-        let v = st.value();
-        pen.put(x0 + 2 + wv.saturating_sub(cells(v) as u16), y, v, pal.fg, false, lit);
+        let v = st.value_fit();
+        pen.put(x0 + 2 + wv.saturating_sub(cells(&v) as u16), y, &v, pal.fg, false, lit);
         let mx = x0 + 3 + wv;
         pen.put(mx, y, MORE, if st.at + 1 >= st.values.len() { dim } else { on }, false, lit);
         return Some((x0, mx));
@@ -2276,7 +2276,7 @@ fn month(app: &App, pen: &mut Pen, x0: u16, top: u16, bottom: u16, k: i32) -> Op
     y += 1;
     for i in 0..7 {
         let d = crate::calendar::day_head((i + usize::from(app.monday_first)) % 7);
-        pen.put(x0 + i as u16 * 4, y, d, pal.muted, false, false);
+        pen.put(x0 + i as u16 * 4, y, &d, pal.muted, false, false);
     }
     y += 1;
     let end = (y + 6).min(bottom);
