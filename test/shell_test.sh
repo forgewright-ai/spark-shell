@@ -5123,7 +5123,11 @@ rm -f "$HOME/mpv.log" "$HOME/player.log"; _mdir=${XDG_CACHE_HOME:-$HOME/.cache}/
 mo() { TMPDIR=$H/motmp XDG_RUNTIME_DIR=$H/run SWAYSOCK=$H/sock SPARK_SHELL_WALLPAPER=$H/mo/spark-wallpaper PATH="$H/mo:$H/lx:$PATH" sh "$SH" "$@"; }
 mo_wait() { _i=0; while [ "$_i" -lt 50 ] && [ "$(grep -c '' "$HOME/player.log" 2>/dev/null || :)" != "$1" ]; do sleep 0.2; _i=$((_i + 1)); done; }
 mo_clean() { _i=0; while [ "$_i" -lt 50 ] && [ -n "$(ls "$H/motmp" 2>/dev/null)" ]; do sleep 0.2; _i=$((_i + 1)); done; }   # the maker's folders gone: it clears them after the player starts
-mo_stop() { for _mp in $(pgrep -u "$(id -u)" -f "$H/mo/spark-wallpaper" 2>/dev/null || :); do kill "$_mp" 2>/dev/null || :; done; }
+mo_stop() {   # the stand-in players this home started; by /proc where it is: CI's containers have no pgrep, and the loops outlived the suite
+    if [ -d /proc/self ]; then
+        for _mp in /proc/[0-9]*; do case $(tr '\000' ' ' < "$_mp/cmdline" 2>/dev/null) in *"$H/mo/spark-wallpaper"*) kill "${_mp#/proc/}" 2>/dev/null || : ;; esac; done
+    else for _mp in $(pgrep -u "$(id -u)" -f "$H/mo/spark-wallpaper" 2>/dev/null || :); do kill "$_mp" 2>/dev/null || :; done; fi
+}
 mo desktop --motion >/dev/null 2>&1; mo_wait 1; mo_clean
 _ml=$(sed -n 1p "$HOME/player.log" 2>/dev/null || :)
 case $_ml in "--screen HDMI-A-1=$_mdir/orbit-"*.mp4) _mok=1 ;; *) _mok='' ;; esac
@@ -13227,6 +13231,7 @@ if [ -r /proc/self/stat ]; then
     for _lp in /proc/[0-9]*; do
         _lh=$(tr '\000' '\n' < "$_lp/environ" 2>/dev/null | sed -n 's/^HOME=//p') || continue
         [ -n "$_lh" ] && grep -qxF "$_lh" "$TMPDIRS" || continue
+        [ "${_lp#/proc/}" != "${NSTAND:-}" ] || continue   # the notifications' stand-in, nobody's child on purpose: the suite's exit ends it
         _lu=${_lp#/proc/}   # up its parents: the suite's own child reaches this shell
         while [ "$_lu" -gt 1 ] && [ "$_lu" != $$ ]; do _lu=$(sed 's/.*) //' "/proc/$_lu/stat" 2>/dev/null | cut -d' ' -f2); [ -n "$_lu" ] || _lu=0; done
         [ "$_lu" = $$ ] || _lk="$_lk ${_lp#/proc/}:$(tr '\000' ' ' < "$_lp/cmdline" 2>/dev/null | cut -c1-60)"
