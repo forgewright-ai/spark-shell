@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.195
+
+- Brazilian Portuguese: choose it in settings > language & region, or
+  start with a pt_BR locale. Every page, the bar and the login
+  screen speak it, with its dates, decimal comma and plurals.
+- A locale's region comes first: pt_BR.UTF-8 reads Brazilian Portuguese,
+  and es_MX.UTF-8 still reads Spanish.
+- A typed yes can be "sim", and a Bluetooth pairing takes the Portuguese
+  no as a no.
+
 ## v0.192.4
 
 - A language chosen in home takes effect at once: home, the bar and every

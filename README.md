@@ -307,18 +307,21 @@ lists every key with its default, and the commands write them.
 
 ## Language
 
-Open **settings > language & region** to choose English, Spanish or the
-system's language. Spark-shell reads `SPARK_LANG`, then `LANG_UI` in the
-config, then the first of `LC_ALL`, `LC_MESSAGES`, `LANGUAGE` and `LANG`
-that names a language it has. No system locale is needed. A choice takes
-effect at once: home, the bar and every open page switch without a reopen.
+Open **settings > language & region** to choose English, Spanish, Brazilian
+Portuguese or the system's language. Spark-shell reads `SPARK_LANG`, then
+`LANG_UI` in the config, then the first of `LC_ALL`, `LC_MESSAGES`,
+`LANGUAGE` and `LANG` that names a language it has. A locale's region comes
+first: `pt_BR.UTF-8` reads Brazilian Portuguese, `es_MX.UTF-8` reads Spanish.
+No system locale is needed. A choice takes effect at once: home, the bar and
+every open page switch without a reopen.
 
 Every on-screen word goes through the catalog. Numbers use the language's
-decimal comma or point, dates and clocks use its names, and Spanish accepts
-the accented "si" as yes. Each language is one gettext file, `lang/es.po`,
-with English as the key. To add one, copy `lang/es.po`, translate it and run
-`python3 -I test/lang_test.py`. `test/lang_leaks.py` lists any English left
-on a page in that language.
+decimal comma or point, dates and clocks use its names, and a typed yes can
+be "si" or "sim". Each language is one gettext file, `lang/es.po` or
+`lang/pt_BR.po`, with English as the key. To add one, copy `lang/es.po`,
+translate it and run `python3 -I test/lang_test.py`.
+`test/lang_leaks.py --lang=CODE` lists any English left on a page in that
+language.
 
 ## Theme settings
 
