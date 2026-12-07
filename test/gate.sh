@@ -10,6 +10,9 @@
 #   sh test/gate.sh           everything
 #   sh test/gate.sh --quick   all but the two suites (the pre-push hook)
 #   sh test/gate.sh --list    the checks, one a line; nothing runs
+# Rust builds two jobs at a time unless CARGO_BUILD_JOBS says otherwise, and its
+# steps are skipped under 3 GB available: a push gate's build of 16 rustc and
+# 11 ld froze the box (2026-12-06). CI runs them.
 set -eu
 cd "$(dirname "$0")/.."
 ci=.github/workflows/ci.yml
@@ -22,6 +25,7 @@ case ${1:-} in
 esac
 logs=$(mktemp -d "${TMPDIR:-/tmp}/gate.XXXXXX")
 trap 'rm -rf "$logs"' EXIT INT TERM
+CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-2}; export CARGO_BUILD_JOBS
 export SPARK_SHELL_NO_APPLY=1   # a test never touches this machine's terminal profile
 # no check acts as root: on a machine whose sudo asks nothing, a test's theme step once wrote its own home into /etc/rc.local
 mkdir "$logs/no-root"
@@ -32,9 +36,16 @@ PATH=$logs/no-root:$PATH; export PATH
 # takes the release build as its argument
 py_tests() { grep -oE 'python3( -I)? test/[A-Za-z0-9_]+\.py' "$ci" | awk '!seen[$0]++'; }
 
+# the MB available, or nothing where no meminfo says it (macOS): there the Rust steps always run
+avail_mb() { [ -r "${GATE_PROC:-/proc}/meminfo" ] && awk '$1 == "MemAvailable:" {print int($2 / 1024); exit}' "${GATE_PROC:-/proc}/meminfo"; }
+mb=$(avail_mb || true)
+rust=1; [ -z "$mb" ] || [ "$mb" -ge 3072 ] || rust=''
+rust_skip() { printf 'skip  the Rust steps and dialog_pty (%s MB available, under 3 GB; CI runs it)\n' "$mb"; }
+
 checks() {
-    printf '%s\n' privacy ascii templates shellcheck 'theme crate' 'cargo fmt --check' 'cargo clippy' 'cargo test' 'cargo build --release'
-    py_tests
+    printf '%s\n' privacy ascii templates shellcheck
+    if [ -n "$rust" ]; then printf '%s\n' 'theme crate' 'keyboard crate' 'session crate' 'cargo fmt --check' 'cargo clippy' 'cargo test' 'cargo build --release'; py_tests
+    else rust_skip; py_tests | grep -v 'dialog_pty\.py'; fi
     [ -n "$quick" ] || printf '%s\n' 'suite: this machine'
 }
 if [ -n "$list" ]; then checks; exit 0; fi
@@ -85,6 +96,8 @@ _name=templates; step templates
 # user's package, and CI runs it on every push
 if command -v shellcheck >/dev/null 2>&1; then _name=shellcheck; step shellcheck_ci; else printf 'skip  shellcheck (not found here; CI runs it)\n'; fi
 
+# --- the Rust steps, with room for them; dialog_pty needs their release build
+if [ -n "$rust" ]; then
 # --- the shared theme
 _name='theme crate'; step sh -c 'cd component/theme && cargo fmt --check && cargo clippy --locked --all-targets -- -D warnings && cargo test --locked'
 # --- the session and its keyboard: the login screen's and the lock's one card, PAM's talk, the secure keyboard
@@ -106,13 +119,14 @@ dialog_test() (
 )
 _name='cargo test'; step dialog_test
 _name='cargo build --release'; step sh -c 'cd component/dialog && cargo build --locked --release'
+else rust_skip; fi
 
 # --- every python3 test of ci.yml
 py_tests > "$logs/py"
 while IFS= read -r t; do
     _name=$t
     # shellcheck disable=SC2086   # the line as ci.yml writes it: python3, -I maybe, the file
-    case $t in *dialog_pty.py) step $t component/target/release/spark-dialog ;; *) step $t ;; esac
+    case $t in *dialog_pty.py) [ -z "$rust" ] || step $t component/target/release/spark-dialog ;; *) step $t ;; esac
 done < "$logs/py"
 
 [ -z "$quick" ] || { echo "gate: $n checks passed (the suites are not run with --quick)"; exit 0; }

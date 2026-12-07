@@ -8658,6 +8658,20 @@ if command -v python3 >/dev/null 2>&1; then
     python3 -I "$_ld/test/modules_check.py" 2>&1 | grep -qxF 'modules check: one name: src/bar.sh takes tag_signed, which another module has or a command is' || _lb="$_lb [modules_check]"
 fi
 [ -z "$_lb" ] && ok "test/lane.sh --names and test/modules_check.py: one name, one module, and no function by a command's name" || bad "one name" "$_lb"
+# the gate's Rust steps need room: under 3 GB available they and dialog_pty are skipped in one line; where no meminfo
+# says it (macOS) they run. A fake /proc, never the machine's memory
+_lb=''; _ld=$(tmpd)
+printf 'MemTotal: 8000000 kB\nMemFree: 100 kB\nMemAvailable: 2000000 kB\n' > "$_ld/meminfo"
+_lg=$(GATE_PROC=$_ld sh "$REPO/test/gate.sh" --list)
+printf '%s\n' "$_lg" | grep -qxF 'skip  the Rust steps and dialog_pty (1953 MB available, under 3 GB; CI runs it)' || _lb="$_lb [no skip line]"
+printf '%s\n' "$_lg" | grep -qE '^(theme crate|cargo |.*dialog_pty\.py)' && _lb="$_lb [a Rust step under 3 GB]"
+printf '%s\n' "$_lg" | grep -qxF privacy || _lb="$_lb [the other checks went too]"
+printf 'MemTotal: 8000000 kB\nMemFree: 100 kB\nMemAvailable: 3200000 kB\n' > "$_ld/meminfo"
+_lg=$(GATE_PROC=$_ld sh "$REPO/test/gate.sh" --list)
+printf '%s\n' "$_lg" | grep -qxF 'cargo build --release' && printf '%s\n' "$_lg" | grep -q 'dialog_pty\.py' && ! printf '%s\n' "$_lg" | grep -q '^skip' || _lb="$_lb [3 GB skipped]"
+rm "$_ld/meminfo"; _lg=$(GATE_PROC=$_ld sh "$REPO/test/gate.sh" --list)
+printf '%s\n' "$_lg" | grep -qxF 'theme crate' && ! printf '%s\n' "$_lg" | grep -q '^skip' || _lb="$_lb [no meminfo skipped]"
+[ -z "$_lb" ] && ok "test/gate.sh: under 3 GB available the Rust steps and dialog_pty are skipped in one line; with room, or no meminfo, they run" || bad "gate memory" "$_lb"
 # the jobs a lane asks for are ci.yml's own: the full list is every job but the four every run has, each of them asked
 # for by the plan in its own name, and green needs them all. A job added to ci.yml and not to the list fails here. A
 # job that waits for the pins spells out lint's result and theirs: with the builds skipped (the fast lane) the default,
