@@ -4,17 +4,34 @@
 # reads: BAR_SYS MODE NL REPO ROOT STATE_DIR TAB TMP
 STORAGE_SEEN=$STATE_DIR/storage.seen   # a new drive is said once
 STORAGE_RULE=etc/polkit-1/rules.d/50-spark-shell-storage.rules
-storage_list() { read_once storage.list storage_list_now; }   # -> "drive NAME DEV SIZE" and "fs NAME DEV SIZE MOUNT DRIVE FSTYPE" lines, by US
+storage_native() { read_once storage.native storage_native_now; }   # -> lib/storage.py's list, read once a rows read
+storage_native_now() { command -v lsblk >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || return 0; python3 "$REPO/lib/storage.py" list; }
+storage_list() { read_once storage.list storage_list_now; }   # -> "drive NAME DEV SIZE" and "fs NAME DEV SIZE MOUNT DRIVE FSTYPE ID DRIVE LOCK" lines, by US; LOCK locked or unlocked for an encrypted volume
 storage_list_now() {
-    command -v lsblk >/dev/null 2>&1 && command -v jq >/dev/null 2>&1 || return 0
-    python3 "$REPO/lib/storage.py" list > "$TMP/storage.native" || return 1
+    storage_native > "$TMP/storage.native" || return 1
+    [ -s "$TMP/storage.native" ] || return 0
     jq -r '
         . as $all | .[] | select(.removable) | . as $v
         | ($all[] | select(.id == $v.drive)) as $d
         | ($d.label + " (" + ($d.path | split("/") | last) + ")") as $group
-        | (if .kind == "drive" then ["drive", $group, .path, (.size | tostring), "", "", "", .id, .drive] else empty end),
-          (if .filesystem != "" then ["fs", .label, .path, (.size | tostring), (.mounts[0] // ""), $group, .filesystem, .id, .drive] else empty end)
+        | (if .filesystem == "crypto_LUKS" then (if any($all[]; .parent == $v.id) then "unlocked" else "locked" end) else "" end) as $lock
+        | (if .kind == "drive" then ["drive", $group, .path, (.size | tostring), "", "", "", .id, .drive, ""] else empty end),
+          (if .filesystem != "" then ["fs", .label, .path, (.size | tostring), (.mounts[0] // ""), $group, .filesystem, .id, .drive, $lock] else empty end)
         | map(gsub("[\u0000-\u001f\u007f|]"; " ")) | join("\u001f")' "$TMP/storage.native"
+}
+storage_disks() { read_once storage.disks storage_disks_now; }   # -> "disk NAME DEV SIZE" and "part NAME DEV SIZE FSTYPE MOUNT" lines, by US: the disks inside the machine, to look at only
+storage_disks_now() {
+    storage_native > "$TMP/storage.inside" || return 1
+    [ -s "$TMP/storage.inside" ] || return 0
+    jq -r '.[] | select(.removable | not)
+        | [(if .kind == "drive" then "disk" else "part" end), .label, .path, (.size | tostring), .filesystem, (.mounts[0] // "")]
+        | map(gsub("[\u0000-\u001f\u007f|]"; " ")) | join("\u001f")' "$TMP/storage.inside"
+}
+storage_part_words() {   # storage_part_words SIZE FSTYPE MOUNT -> "12 GB, ext4, mounted at /, 3.1 GB free"
+    _pw=$(files_size "$1")
+    case $2 in '') ;; crypto_LUKS) _pw="$_pw, $(tl encrypted)" ;; *) _pw="$_pw, $2" ;; esac
+    case $3 in ''|'[SWAP]') ;; *) _pw="$_pw, $(tl 'mounted at %s, %s free' "$3" "$(storage_kb "$(storage_free "$3")")")" ;; esac
+    printf '%s\n' "$_pw"
 }
 udisks_here() { [ -z "${SPARK_SHELL_NO_UDISKS:-}" ] && command -v udisksctl >/dev/null 2>&1; }   # SPARK_SHELL_NO_UDISKS: for the tests
 storage_free() { df -Pk "$1" 2>/dev/null | awk 'NR == 2 { printf "%s", $4 }'; }   # storage_free MOUNT -> KB free
@@ -26,11 +43,12 @@ storage_here_now() {
     printf '%s, %s\n' "$(storage_kb "$_st")" "$(tl '%s free' "$(storage_kb "$_sf")")"
 }
 storage_find() { TARGET=$2 awk -F '\037' -v k="$1" '$1 == k && $8 == ENVIRON["TARGET"] { print }' "$TMP/storage.l"; }   # only an exact native selection, never a label
-storage_act() {   # storage_act mount|unmount|open|eject ID -> verified native result; connect|disconnect|forget|login|restore ADDRESS and open ADDRESS: a network drive
+storage_act() {   # storage_act mount|unmount|open|eject|unlock|lock ID -> verified native result (unlock reads PANEL_PASS); connect|disconnect|forget|login|restore ADDRESS and open ADDRESS: a network drive
     case $1:$2 in connect:*|disconnect:*|forget:*|login:*|restore:*|open:smb://*|open:nfs://*) netdrive_act "$@"; return ;; esac
     udisks_here || { echo "$(tl 'udisksctl is not installed (spark-shell on desktop)')"; return 1; }
     _sr=0
-    python3 "$REPO/lib/storage.py" "$1" "$2" > "$TMP/storage.result" || _sr=$?
+    if [ "$1" = unlock ]; then printf '%s\n' "${PANEL_PASS:-}" | python3 "$REPO/lib/storage.py" unlock "$2" > "$TMP/storage.result" || _sr=$?   # the passphrase on stdin: never an argument, never a file
+    else python3 "$REPO/lib/storage.py" "$1" "$2" > "$TMP/storage.result" || _sr=$?; fi
     jq -r '.status // "unconfirmed"' "$TMP/storage.result" > "$TMP/action.status"
     if [ "$_sr" != 0 ]; then jq -r '.receipt // "the storage operation could not be confirmed"' "$TMP/storage.result"; return 1; fi
     if [ "$1" = open ]; then

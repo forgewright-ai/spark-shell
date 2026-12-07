@@ -3,9 +3,11 @@
 
 Labels are presentation only. A selection binds the kernel disk incarnation,
 partition and filesystem identity; a reused device path is a new selection.
-No secret or native diagnostic is included in an operation receipt.
+No secret or native diagnostic is included in an operation receipt. An
+encrypted volume's passphrase comes on stdin and goes to UDisks alone.
 """
 import argparse
+from contextlib import contextmanager
 import hashlib
 import json
 import os
@@ -17,6 +19,9 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))   # a loader that runs this file by path has no lib on its path
 from spark_lang import tr  # noqa: E402
+
+ENCRYPTED = "crypto_LUKS"
+WRONG_KEY = re.compile(r"operation not permitted|passphrase|no key available", re.I)   # cryptsetup's words for a key that opens no slot
 
 
 class Refused(Exception):
@@ -137,22 +142,60 @@ def udisks_objects():
     try:
         import dbus
         bus = dbus.SystemBus()
-        owner = bus.get_name_owner("org.freedesktop.UDisks2")
+        owner = bus.activate_name_owner("org.freedesktop.UDisks2")   # started by its bus when no one started it yet
         return dbus.Interface(bus.get_object(owner, "/org/freedesktop/UDisks2"),
                               "org.freedesktop.DBus.ObjectManager").GetManagedObjects(timeout=5)
     except Exception as exc:
         raise Refused("native drive power-off information is unavailable", "unconfirmed") from exc
 
 
+def udisks_block(objects, path):
+    """The one UDisks block object of a device path."""
+    found = [name for name, interfaces in objects.items() if "org.freedesktop.UDisks2.Block" in interfaces
+             and bytes(interfaces["org.freedesktop.UDisks2.Block"].get("Device", [])).rstrip(b"\0") == os.fsencode(path)]
+    if len(found) != 1:
+        raise Refused("the selected drive changed in UDisks; refresh the devices")
+    return found[0]
+
+
+@contextmanager
+def authentication():
+    """An administrator's grant, where native policy asks for one, through the agent the caller arranged: the dialog's or the terminal's."""
+    from network import terminal_authentication
+    with terminal_authentication():
+        yield
+
+
+def udisks_call(path, interface, method, *args):
+    import dbus
+    block = udisks_block(udisks_objects(), path)
+    proxy = dbus.SystemBus().get_object("org.freedesktop.UDisks2", block)
+    with authentication():
+        return getattr(dbus.Interface(proxy, "org.freedesktop.UDisks2." + interface), method)(*args, timeout=120)
+
+
+def encrypted(path, method, *args):
+    """Unlock or Lock through UDisks; its refusal said in our words, never its own, which may echo what it was given."""
+    try:
+        return udisks_call(path, "Encrypted", method, *args, {})
+    except Refused:
+        raise
+    except Exception as exc:
+        name = getattr(exc, "get_dbus_name", lambda: "")() or ""
+        if "NotAuthorized" in name:
+            if method == "Unlock":
+                raise Refused("the administrator did not allow unlocking this volume") from None
+            raise Refused("the administrator did not allow locking this volume") from None
+        if method == "Unlock" and WRONG_KEY.search(str(exc)):
+            raise Refused("the passphrase did not unlock the volume", "wrong-password") from None
+        raise Refused("the native storage service refused the request; check permissions and open files") from None
+
+
 def ejection_guard(path):
     """UDisks PowerOff can affect every drive with the same SiblingId."""
     objects = udisks_objects()
-    blocks = [interfaces["org.freedesktop.UDisks2.Block"] for interfaces in objects.values()
-              if "org.freedesktop.UDisks2.Block" in interfaces
-              and bytes(interfaces["org.freedesktop.UDisks2.Block"].get("Device", [])).rstrip(b"\0") == os.fsencode(path)]
-    if len(blocks) != 1:
-        raise Refused("the selected drive changed in UDisks; refresh the devices")
-    drive_path = blocks[0].get("Drive")
+    block = objects[udisks_block(objects, path)]["org.freedesktop.UDisks2.Block"]
+    drive_path = block.get("Drive")
     drive = objects.get(drive_path, {}).get("org.freedesktop.UDisks2.Drive", {})
     if not drive.get("CanPowerOff", False):
         raise Refused("the native drive does not support safe power-off")
@@ -176,6 +219,77 @@ def verify(target, mounted):
         time.sleep(.05)
 
 
+def cleartext(rows, item):
+    """The volume an unlocked encrypted one holds, or None while it is locked."""
+    over = [r for r in rows if r["parent"] == item["id"]]
+    if len(over) > 1:
+        raise Refused("the encrypted volume holds more than one volume; use the native tools")
+    return over[0] if over else None
+
+
+def encrypted_volume(rows, target):
+    item = selected(rows, target)
+    if item["filesystem"] != ENCRYPTED:
+        raise Refused("choose an encrypted volume")
+    if not item["removable"]:
+        raise Refused("only an encrypted volume on a removable drive is unlocked here")
+    mutable(rows, item)
+    return item
+
+
+def settled(target, unlocked):
+    """The encrypted volume's state read back: its unlocked volume's row, or None once it is locked."""
+    deadline = time.monotonic() + 3
+    while True:
+        try:
+            rows = snapshot()
+            clear = cleartext(rows, selected(rows, target))
+        except Refused as exc:
+            raise Refused("storage changed, but its result could not be confirmed", "unconfirmed") from exc
+        if (clear is not None) == unlocked:
+            return clear
+        if time.monotonic() >= deadline:
+            raise Refused("the native volume state did not confirm the request", "unconfirmed")
+        time.sleep(.05)
+
+
+def passphrase():
+    """The person's passphrase: one line on stdin, never an argument, a file or the environment."""
+    line = sys.stdin.readline(4096)
+    return line[:-1] if line.endswith("\n") else line
+
+
+def unlock(target, secret):
+    """Unlock an encrypted volume on a removable drive, then mount what it holds."""
+    rows = snapshot()
+    item = encrypted_volume(rows, target)
+    clear = cleartext(rows, item)
+    if clear is None:
+        if not secret:
+            raise Refused("the volume asks for its passphrase", "needs-password")
+        encrypted(item["path"], "Unlock", secret)
+        secret = None   # held no longer than the one call; Python cannot zero a string, so this is all it can do
+        clear = settled(item["id"], True)
+    if not clear["mounts"]:
+        mount_transition(clear, True)
+    current = verify(clear["id"], True)
+    if len(current["mounts"]) != 1:
+        raise Refused("the volume has multiple mount points; choose one in the native file manager")
+    return {"status": "succeeded", "receipt": "volume unlocked and mounted", "mount": current["mounts"][0]}
+
+
+def lock(rows, item):
+    """Unmount what an encrypted volume holds, then lock it."""
+    item = encrypted_volume(rows, item["id"])
+    clear = cleartext(rows, item)
+    if clear is not None:
+        if clear["mounts"]:
+            mount_transition(clear, False)
+        encrypted(item["path"], "Lock")
+        settled(item["id"], False)
+    return {"status": "succeeded", "receipt": "volume locked"}
+
+
 def mount_transition(item, mounted):
     try:
         native("udisksctl", "mount" if mounted else "unmount", "--block-device", item["path"], "--no-user-interaction")
@@ -191,11 +305,13 @@ def mount_transition(item, mounted):
 
 
 def act(action, target):
-    if action not in ("mount", "open", "unmount", "eject"):
-        raise Refused("storage takes mount, open, unmount or eject")
+    if action not in ("mount", "open", "unmount", "eject", "lock"):
+        raise Refused("storage takes mount, open, unmount, eject or lock")
     rows = snapshot()
     item = selected(rows, target)
     mutable(rows, item)
+    if action == "lock":
+        return lock(rows, item)
     if action == "eject":
         if item["kind"] != "drive":
             raise Refused("choose the drive's exact identity to eject it")
@@ -210,6 +326,12 @@ def act(action, target):
                     raise Refused("the drive's partitions changed; refresh the devices")
                 ejection_guard(item["path"])
                 mount_transition(current, False)
+                completed += 1
+            now = snapshot()
+            for volume in [r for r in now if r["drive"] == target and r["filesystem"] == ENCRYPTED and cleartext(now, r)]:
+                original.discard(cleartext(now, volume)["id"])
+                encrypted(volume["path"], "Lock")
+                settled(volume["id"], False)
                 completed += 1
             now, current = revalidate(item, mounts=False)
             if {r["id"] for r in now if r["drive"] == target} != original or any(
@@ -253,11 +375,16 @@ def act(action, target):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("action", choices=("list", "mount", "open", "unmount", "eject"))
+    parser.add_argument("action", choices=("list", "mount", "open", "unmount", "eject", "unlock", "lock"))
     parser.add_argument("target", nargs="?")
     args = parser.parse_args()
     try:
-        value = snapshot() if args.action == "list" else act(args.action, args.target)
+        if args.action == "list":
+            value = snapshot()
+        elif args.action == "unlock":
+            value = unlock(args.target, passphrase())
+        else:
+            value = act(args.action, args.target)
         print(json.dumps(value))
         return 0
     except Refused as exc:

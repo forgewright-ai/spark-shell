@@ -2272,8 +2272,8 @@ msgstr "não no macOS, que tem seu próprio Finder"
 msgid "login takes a saved share's address and on or off"
 msgstr "login aceita o endereço de um compartilhamento salvo e on ou off"
 
-msgid "storage takes mount, unmount, open or eject and a drive's name, or connect, disconnect, forget or login and a share's address"
-msgstr "storage aceita mount, unmount, open ou eject e o nome de uma unidade, ou connect, disconnect, forget ou login e o endereço de um compartilhamento"
+msgid "storage takes mount, unmount, open, eject, unlock or lock and a drive's name, or connect, disconnect, forget or login and a share's address"
+msgstr "storage aceita mount, unmount, open, eject, unlock ou lock e o nome de uma unidade, ou connect, disconnect, forget ou login e o endereço de um compartilhamento"
 
 msgid "not on macOS, which has its own power menu"
 msgstr "não no macOS, que tem seu próprio menu de energia"
@@ -5191,8 +5191,8 @@ msgstr "a unidade nativa não permite desligar com segurança"
 msgid "powering off this enclosure would affect another drive; disconnect its volumes using native controls"
 msgstr "desligar este gabinete afetaria outra unidade; desconecte os volumes dele pelos controles nativos"
 
-msgid "storage takes mount, open, unmount or eject"
-msgstr "armazenamento aceita mount, open, unmount ou eject"
+msgid "storage takes mount, open, unmount, eject or lock"
+msgstr "storage aceita mount, open, unmount, eject ou lock"
 
 msgid "choose an unlocked native filesystem"
 msgstr "escolha um sistema de arquivos nativo desbloqueado"
@@ -9959,3 +9959,45 @@ msgstr "perguntar"
 
 msgid "opens"
 msgstr "abre"
+
+msgid "unlock takes an encrypted volume's name (spark-shell desktop storage lists them)"
+msgstr "unlock aceita o nome de um volume criptografado (spark-shell desktop storage os lista)"
+
+msgid "lock %s"
+msgstr "bloquear %s"
+
+msgid "unlock %s"
+msgstr "desbloquear %s"
+
+msgid "encrypted, %s"
+msgstr "criptografado, %s"
+
+msgid "encrypted"
+msgstr "criptografado"
+
+msgid "mounted at %s, %s free"
+msgstr "montado em %s, %s livres"
+
+msgid "the volume locked"
+msgstr "o volume bloqueado"
+
+msgid "the administrator did not allow unlocking this volume"
+msgstr "o administrador não permitiu desbloquear este volume"
+
+msgid "the administrator did not allow locking this volume"
+msgstr "o administrador não permitiu bloquear este volume"
+
+msgid "the passphrase did not unlock the volume"
+msgstr "a frase secreta não desbloqueou o volume"
+
+msgid "the encrypted volume holds more than one volume; use the native tools"
+msgstr "o volume criptografado contém mais de um volume; use as ferramentas nativas"
+
+msgid "choose an encrypted volume"
+msgstr "escolha um volume criptografado"
+
+msgid "only an encrypted volume on a removable drive is unlocked here"
+msgstr "aqui só se desbloqueia um volume criptografado de uma unidade removível"
+
+msgid "the volume asks for its passphrase"
+msgstr "o volume pede sua frase secreta"

@@ -391,8 +391,9 @@ panel_rows_storage() {   # each row keeps the native volume and parent drive ide
     [ -s "$TMP/storage.l" ] || printf -- '-\tno drive plugged in\tshow\t||||none\n'
     awk -F '\037' '$1 == "drive" { print $2 "\t" $8 }' "$TMP/storage.l" > "$TMP/storage.d"
     while IFS="$TAB" read -r _sdn _sdi; do
-        awk -F '\037' -v d="$_sdi" '$1 == "fs" && $9 == d' "$TMP/storage.l" | while IFS="$US" read -r _sk _sn _sd _ss _sm _sdr _sf _sid _sparent; do
-            if [ "$_sf" = crypto_LUKS ]; then printf -- '-\t%s is encrypted\tshow\t%s|%s|\n' "$_sn" "$_sdr" "$(files_size "$_ss")"
+        awk -F '\037' -v d="$_sdi" '$1 == "fs" && $9 == d' "$TMP/storage.l" | while IFS="$US" read -r _sk _sn _sd _ss _sm _sdr _sf _sid _sparent _slk; do
+            if [ "$_sf" = crypto_LUKS ] && [ "$_slk" = unlocked ]; then printf -- '-\t%s\tlock %s\t%s||\n' "$(tl 'lock %s' "$_sn")" "$_sid" "$_sdr"
+            elif [ "$_sf" = crypto_LUKS ]; then printf '%s\t%s\tunlock %s\t%s|%s|\n' "$PANEL_RING" "$(tl 'unlock %s' "$_sn")" "$_sid" "$_sdr" "$(tl 'encrypted, %s' "$(files_size "$_ss")")"
             elif [ -n "$_sm" ]; then printf '%s\t%s\topen %s\t%s|%s free|\n-\tunmount %s\tunmount %s\t%s||\n' "$PANEL_DOT" "$_sn" "$_sid" "$_sdr" "$(storage_kb "$(read_once "free.${_sd##*/}" storage_free "$_sm")")" "$_sn" "$_sid" "$_sdr"
             else printf '%s\t%s\tmount %s\t%s|%s|\n' "$PANEL_RING" "$_sn" "$_sid" "$_sdr" "$(files_size "$_ss")"; fi
         done
@@ -411,6 +412,11 @@ panel_rows_storage() {   # each row keeps the native volume and parent drive ide
     done < "$TMP/netdrive.r"
     ! netdrive_here || printf -- '-\tconnect to server\tconnect\tnetwork drives||\n'
     _sh=$(storage_here); [ -z "$_sh" ] || printf -- '-\t%s\tshow\tthis computer||||here\n' "$_sh"
+    storage_disks | while IFS="$US" read -r _kk _kn _kd _ks _kf _km; do   # the disks inside: to look at, no step
+        _kkey=$(printf '%s' "${_kd#/dev/}" | tr -c 'A-Za-z0-9_-' '-')
+        if [ "$_kk" = disk ]; then printf -- '-\t%s\tshow\tdisks|%s|||disk-%s\n' "$_kn" "$(files_size "$_ks")" "$_kkey"
+        else printf -- '-\t%s\tshow\tdisks|%s|||part-%s\n' "$_kn" "$(storage_part_words "$_ks" "$_kf" "$_km")" "$_kkey"; fi
+    done
 }
 panel_rows_power() {   # two groups as KDE Plasma's Leave menu names them (v0.182): session (lock, log out) and system
     # (suspend, restart, shut down); log out, restart and shut down say the windows they close. The uptime is the section's state
