@@ -60,6 +60,13 @@ lang_init() {   # lang_init -- pick the language and load its words; SPARK_UI_LA
     else LANG_NOW=en; fi
     SPARK_UI_LANG=$LANG_NOW; SPARK_LANG_DIR=$LANG_DIR
     export SPARK_UI_LANG SPARK_LANG_DIR
+    [ -n "${LANG_SEEN+x}" ] || lang_chosen   # at the start: a language chosen before is the one this process started in
+}
+lang_chosen() { LANG_SEEN=''; _lgk=${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell.lang; [ ! -f "$_lgk" ] || IFS= read -r LANG_SEEN < "$_lgk" || :; }   # -> LANG_SEEN, the code lang_setting wrote last; no process
+lang_follow() {   # lang_follow -- in a loop that outlives a language choice (the bar's lines and clicks, a page's provider): the words again when one was chosen since; 1 otherwise. No process
+    _lgs=$LANG_SEEN; lang_chosen
+    [ "$LANG_SEEN" != "$_lgs" ] || return 1
+    lang_init
 }
 # shellcheck disable=SC2059   # the message is the format: the catalog check holds its placeholders
 tl() {   # tl MESSAGE [ARGS] -> the message in the person's language; with ARGS, MESSAGE is a printf format
@@ -127,6 +134,10 @@ lang_setting() {   # lang_setting use CODE -- keep the language in the config; w
     if [ "$MODE" = dry ]; then echo "$(tl 'would set language %s' "$2")"; return 0; fi
     config_set LANG_UI "$2" >/dev/null || return 1
     LANG_UI=$2; export LANG_UI; lang_init
+    # and every program and loop that stands open follows at its next tick: home, the bar, the pages' providers
+    _lgk=${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell.lang
+    { [ -n "${XDG_RUNTIME_DIR:-}" ] || mkdir_private "$STATE_DIR"; } && write_whole "$_lgk" printf '%s\n' "$LANG_NOW" || :
+    LANG_SEEN=$LANG_NOW; bar_redraw
     echo "language $2"
 }
 lang_ask() {   # -> a sentence for a model's brief when the person reads another language, nothing in English

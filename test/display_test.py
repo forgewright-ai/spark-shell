@@ -291,8 +291,8 @@ class Display(unittest.TestCase):
         self.assertEqual((rows["title"], rows["state"]), ("display", "3 screens"))
         self.assertEqual([r["id"] for r in rows["rows"]],
                          ["display:map", "display:screen:DP-3", "display:screen:HDMI-A-1", "display:screen:DP-1", "display:brightness:DP-3", "display:brightness:HDMI-A-1",
-                          "display:idle", "display:saver", "display:lock"])
-        self.assertEqual([r["group"] for r in rows["rows"]], ["screens"] * 4 + ["brightness"] * 2 + ["idle and lock"] * 3)
+                          "display:idle", "display:lock"])
+        self.assertEqual([r["group"] for r in rows["rows"]], ["screens"] * 4 + ["brightness"] * 2 + ["idle and lock"] * 2)
         self.assertEqual([r["text"] for r in rows["rows"][4:6]], ["Example MB16FC", "Example T24i-30"], "a row a screen, each by its maker and model")
         first = rows["rows"][0]
         self.assertEqual(first["move"], {"name": "display_position", "arguments": {}})
@@ -311,12 +311,12 @@ class Display(unittest.TestCase):
                          ("47%", {"name": "display_brightness", "arguments": {"screen": "DP-3"}}, "level", ["dimmer", "brighter"]))
         other = steps["display:brightness:HDMI-A-1"]
         self.assertEqual((other["values"][other["at"]]["shown"], other["set"]["arguments"]), ("80%", {"screen": "HDMI-A-1"}), "each screen its own bus")
-        idle, lock, saver = steps["display:idle"], steps["display:lock"], steps["display:saver"]
+        idle, lock = steps["display:idle"], steps["display:lock"]
+        self.assertNotIn("display:saver", steps, "the screensaver is theme's since v0.193")
         self.assertEqual([v["sent"] for v in idle["values"]], ["5", "10", "12", "15", "30", "60", "0"])
         self.assertEqual((idle["values"][idle["at"]]["shown"], idle["set"]["name"], idle["key"]), ("12 min", "display_idle", "minutes"))
         self.assertEqual((lock["values"][lock["at"]], [v["sent"] for v in lock["values"]], lock["set"]["name"]),
                          ({"shown": "never", "sent": "0"}, ["5", "10", "15", "30", "60", "0"], "display_lock"))
-        self.assertEqual((saver["values"][saver["at"]]["sent"], saver["set"]["name"], saver["key"]), ("art", "display_saver", "name"))
         self.assertFalse(any(r["tool"] for r in rows["rows"]), "a step sets; no brighter or dimmer row, no tick row")
 
     def test_no_brightness_no_python_no_desktop_and_one_screen(self):
@@ -327,15 +327,14 @@ class Display(unittest.TestCase):
             state = p.initialized["result"]["serverInfo"]["title"]
         self.steps(rows)
         self.assertEqual((rows["state"], state), ("1 screen", "1 screen"))
-        self.assertEqual([r["id"] for r in rows["rows"]], ["display:map", "display:screen:eDP-1", "display:idle", "display:saver", "display:lock"])
+        self.assertEqual([r["id"] for r in rows["rows"]], ["display:map", "display:screen:eDP-1", "display:idle", "display:lock"])
         self.assertEqual(rows["rows"][1]["text"], "built-in screen")
-        self.assertEqual([v["sent"] for v in rows["rows"][3]["step"]["values"]], ["clock", "art"], "without a python3 that runs them, spark-shell's own two")
         self.assertEqual([r["text"] for r in page["rows"]], ["make it the main screen", "resolution", "refresh rate", "scale", "orientation"], "the only screen on has no switch")
         self.assertEqual((page["rows"][2]["columns"], page["rows"][2]["muted"]), (["60 Hz"], True), "one rate: said, nothing to choose")
         del self.env["SWAYSOCK"]
         with Provider(self) as p:
             rows = p.rows()
-        self.assertEqual((rows["state"], [r["id"] for r in rows["rows"]]), ("", ["display:idle", "display:saver", "display:lock"]), "no desktop, no screens")
+        self.assertEqual((rows["state"], [r["id"] for r in rows["rows"]]), ("", ["display:idle", "display:lock"]), "no desktop, no screens")
 
     def test_one_screens_page_and_its_resolutions(self):
         self.screens.write_text('workspace 1 output "HDMI-A-1"\n')
@@ -602,7 +601,7 @@ class Display(unittest.TestCase):
             for junk in ("0; exec bad", "1.5", 1.5, "99999", 70000, "", None):
                 got = p.call("display_position", screen="DP-3", x=junk, y=0)
                 self.assertEqual(got.get("error", {}).get("code"), -32602, (junk, got))
-            for _ in range(2):   # the saver of the step's list; the one in use again is a receipt too
+            for _ in range(2):   # display_saver, theme_saver's name before v0.193, still answers; the one in use again is a receipt too
                 got = self.tried(p, "display_saver", name="art")
                 self.assertEqual(got["receipt"], "idle screen shows the art, the clock over it")
             before += "DISPLAY_SAVER=art\n"

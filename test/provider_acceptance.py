@@ -2532,9 +2532,9 @@ al_write 1
                         process.stdin.close(); process.stdout.close()
 
     def test_mutation_rows_and_later_calls_share_fresh_configuration(self):
-        replies = self.provider('bar', call(1, 'bar_text', size='14'),
+        replies = self.provider('bar', call(1, 'bar_size', size='14'),
             rpc(2, 'resources/read', uri='spark-shell://bar/rows'),
-            call(3, 'bar_text', size='15'),
+            call(3, 'bar_size', size='15'),
             rpc(4, 'resources/read', uri='spark-shell://bar/rows'))
         for number, size in ((1, '14'), (3, '15')):
             result = replies[number]['result']
@@ -2542,7 +2542,7 @@ al_write 1
             rows = result['structuredContent']['rows']
             readback = json.loads(replies[number+1]['result']['contents'][0]['text'])
             for page in (rows, readback):
-                step = next(row['step'] for row in page['rows'] if row['id'] == 'bar:row:text-size')
+                step = next(row['step'] for row in page['rows'] if row['id'] == 'bar:row:size')
                 self.assertEqual(step['values'][step['at']]['sent'], size)
         self.assertEqual(replies[3]['result']['structuredContent']['undo']['arguments']['size'], '14')
 

@@ -379,10 +379,12 @@ bar_sign() { _bg=$1; _bi=${3:-}; [ -z "$_bw" ] || { bar_word "$2"; _bg=$_lgt; _b
 # a click on the sign or the text changes the module in place and opens nothing. Pinned and gauge are the config's
 # words: a pinned level's number is on the bar, and its gauge too where gauge says so. UNIT follows the number where it
 # is not the percent sign (v0.176): the temperature's degrees. _bo, set just before, is a level for each screen by its
-# port, a JSON object: spark's bar shows each screen's own on that screen's bar
+# port, a JSON object: spark's bar shows each screen's own on that screen's bar. _bn beside it is each port's label,
+# so a screen's target names that screen's level
 bar_fact() {   # bar_fact NAME SIGN TEXT CELLS STATE LABEL [LEVEL [SET [UNIT]]] -- added to the line, unless the module is hidden
     _bfi=${_bi:-}; _bi=''   # the icon is this fact's alone: the next one names its own, or has none
     _bfo=${_bo:-}; _bo=''; [ -z "$_bfo" ] || _bfo=",\"outputs\":$_bfo"   # so are the screens' levels
+    _bfn=${_bn:-}; _bn=''; [ -z "$_bfn" ] || _bfo="$_bfo,\"labels\":$_bfn"   # and their labels
     case " $_hidden " in *" $1 "*) return 0 ;; esac
     arrange_group "$1" || _ag=pad   # the pad's room is no module of the table
     _bfl=''; [ -z "${7:-}" ] || { _bfl=$7; [ "$_bfl" -le 100 ] || _bfl=100; _bfl=",\"level\":$_bfl"; }
@@ -479,6 +481,9 @@ bar_fact_light() {   # the brightness, a level the bar sets: the focused screen'
     lt=$(light_get); case $lt in ''|*[!0-9]*) return 0 ;; esac
     bar_sign "$BAR_LIGHT" light light
     [ -z "${SPARK_BAR:-}" ] || { _bo=$(light_levels 2>/dev/null | jq -c 'select(type == "object" and length > 0)' 2>/dev/null) || _bo=''; }
+    [ -z "${_bo:-}" ] || _bn=$(printf '%s' "$_bo" | jq -r 'to_entries[] | "\(.key)\t\(.value)"' | while IFS="$TAB" read -r _blp _blv; do
+        printf '%s\t%s\n' "$_blp" "$(tl 'brightness %s%%' "$_blv")"
+    done | jq -Rnc '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}' 2>/dev/null) || _bn=''
     bar_fact light "$_bg" '' 0 ok "$(tl 'brightness %s%%' "$lt")" "$lt" true
 }
 bar_fact_kb() {   # the keyboard's layout in use, where there is more than one
@@ -704,6 +709,7 @@ bar_click() {   # bar_click NAME INSTANCE BUTTON RELX WIDTH X [OUTPUT]; 4 and 5 
 }
 bar_clicks() {   # the bar's clicks on stdin, as sway's bar writes them: `[` then one `,{...}` a line
     while IFS= read -r c; do
+        lang_follow || :   # what a click says, in a language chosen since the bar started
         c=${c#,}; [ -n "$c" ] && [ "$c" != '[' ] || continue
         # shellcheck disable=SC2046   # the seven fields, split on purpose: a port has no blank
         set -- $(printf '%s' "$c" | jq -r 'def w: if . == null or . == "" then "-" else . end; [(.name | w), (.instance | w), .button // 0, .relative_x // 0, .width // 0, .x // 0, (.output | w)] | @tsv' 2>/dev/null) || continue
@@ -785,6 +791,7 @@ bar_status_lines() {   # the lines, one every 15 s and one when asked, in a proc
     storage_sig; _bseen=$_bsg
     MACHINE_AT_FACTS=$(( $(date +%s) - MACHINE_FACTS_EVERY + 60 ))   # .facts a minute in: the devices are up
     while :; do
+        lang_follow || :   # a language chosen: this line says it (lang_setting asks for one at once)
         _mts=${redraw:-0}   # 1 after a click, a key, a drive
         redraw=0
         storage_notice
@@ -906,25 +913,25 @@ bar_where() {   # bar_where top|bottom
     bar_follow "$_bwo"
     echo "bar: shown $(bar_place_words "$1") (spark-shell bar off --desktop hides it)"
 }
-bar_text() {   # bar_text [auto|N|bigger|smaller]
+bar_size() {   # bar_size [auto|N|bigger|smaller]: the bar's text size, its height with it (bar text before v0.193)
     bar_desktop_here
     _bts=$(bar_line_font "$(font_spec)"); _bts=${_bts##* }
     if [ -z "${1:-}" ]; then
-        if [ "$BAR_TEXT" = auto ]; then echo "$(tl 'bar text auto, %s now %s the text size, larger on a screen of many pixels' "$_bts" "$PANEL_SEP")"; else echo "$(tl 'bar text %s %s auto follows the screen' "$BAR_TEXT" "$PANEL_SEP")"; fi
+        if [ "$BAR_TEXT" = auto ]; then echo "$(tl 'bar size auto, %s now %s the text size, larger on a screen of many pixels' "$_bts" "$PANEL_SEP")"; else echo "$(tl 'bar size %s %s auto follows the screen' "$BAR_TEXT" "$PANEL_SEP")"; fi
         return 0
     fi
-    bar_text_step "$1" || exit 1
+    bar_size_step "$1" || exit 1
 }
-bar_text_step() {   # bar_text_step auto|N|bigger|smaller -> the receipt, or exit 1
+bar_size_step() {   # bar_size_step auto|N|bigger|smaller -> the receipt, or exit 1
     _bts=$(bar_line_font "$(font_spec)"); _bts=${_bts##* }; _bts=${_bts%px}; _bts=${_bts%%.*}
     case $1 in
         auto) _btn=auto ;;
         bigger) _btn=$((_bts + 1)) ;;
         smaller) _btn=$((_bts - 1)) ;;
         [6-9]|[1-3][0-9]|40) _btn=$1 ;;
-        *) echo "$(tl 'bar text takes auto, a size from 6 to 40, bigger or smaller')"; return 1 ;;
+        *) echo "$(tl 'bar size takes auto, a size from 6 to 40, bigger or smaller')"; return 1 ;;
     esac
-    [ "$_btn" = auto ] || { [ "$_btn" -ge 6 ] && [ "$_btn" -le 40 ]; } || { echo "$(tl 'bar text %s stays (6 to 40)' "$_bts")"; return 1; }
+    [ "$_btn" = auto ] || { [ "$_btn" -ge 6 ] && [ "$_btn" -le 40 ]; } || { echo "$(tl 'bar size %s stays (6 to 40)' "$_bts")"; return 1; }
     BAR_TEXT=$_btn; export BAR_TEXT
     ! sparkbar_draws || bar_line_font > "$(sparkbar_file font)" 2>/dev/null || :   # first: the running bar's loop, which follows the config, asks for no bar of its own
     config_set BAR_TEXT "$_btn" >/dev/null
@@ -936,7 +943,30 @@ bar_text_step() {   # bar_text_step auto|N|bigger|smaller -> the receipt, or exi
     winpad_again   # the pad's text follows
     layout_refit_soon   # the bar's height changed
     _bts=$(bar_line_font "$(font_spec)"); _bts=${_bts##* }
-    if [ "$_btn" = auto ]; then echo "$(tl 'bar text auto, %s now %s it follows the screen' "$_bts" "$PANEL_SEP")"; else echo "$(tl 'bar text %s' "$_btn")"; fi
+    if [ "$_btn" = auto ]; then echo "$(tl 'bar size auto, %s now %s it follows the screen' "$_bts" "$PANEL_SEP")"; else echo "$(tl 'bar size %s' "$_btn")"; fi
+}
+bar_labels_step() {   # bar_labels_step on|off -> the receipt; 1 when refused: the bar in its words (BAR_GLYPHS words) or in its icons (signs)
+    case $1 in on) _blw=words ;; off) _blw=signs ;; *) echo "$(tl 'labels takes on or off')"; return 1 ;; esac
+    ! config_is BAR_GLYPHS "$_blw" || { echo "$(tl 'text labels are %s already' "$(tl "$1")")"; return 1; }
+    config_set BAR_GLYPHS "$_blw" >/dev/null; BAR_GLYPHS=$_blw; export BAR_GLYPHS; bar_redraw
+    echo "$(tl 'text labels %s' "$(tl "$1")")"
+}
+bar_motion_step() {   # bar_motion_step on|off -> the receipt; 1 when refused: a number flowing to its new level, or changing at once (BAR_MOTION)
+    case $1 in on) _bmw=yes ;; off) _bmw=no ;; *) echo "$(tl 'motion takes on or off')"; return 1 ;; esac
+    ! config_is BAR_MOTION "$_bmw" || { echo "$(tl 'bar motion is %s already' "$(tl "$1")")"; return 1; }
+    config_set BAR_MOTION "$_bmw" >/dev/null; BAR_MOTION=$_bmw; export BAR_MOTION; bar_redraw   # each line says the motion (bar_look)
+    echo "$(tl 'bar motion %s' "$(tl "$1")")"
+}
+bar_onoff_verb() {   # bar_onoff_verb labels|motion [on|off] -- as it is, or set
+    case $1 in
+        labels) _bov=off; [ "$BAR_GLYPHS" != words ] || _bov=on; _bos=bar_labels_step; _bow='text labels %s' ;;
+        *) _bov=on; [ "$BAR_MOTION" != no ] || _bov=off; _bos=bar_motion_step; _bow='bar motion %s' ;;
+    esac
+    case ${2:-} in
+        '') echo "$(tl "$_bow" "$(tl "$_bov")")" ;;
+        on|off) bar_desktop_here; "$_bos" "$2" || exit 1 ;;
+        *) refuse_in bar "$1 takes on or off" ;;
+    esac
 }
 bar_workspaces() {   # bar_workspaces [COUNT]
     bar_desktop_here
@@ -983,7 +1013,8 @@ bar_move_verb() {   # bar_move_verb WORD... -> 0 where the words are a move's: d
         *) return 1 ;;
     esac
 }
-cmd_bar() {   # cmd_bar [on|off] [--terminal|--desktop] | top|bottom | text [auto|N|bigger|smaller] | tray [on|off] | workspaces [COUNT] | pin [MODULE...] | unpin|hide|show MODULE... | gauge MODULE... [on|off] | move NAME WHERE [OTHER] | keys | start | again | status [--once] | due | volume up|down|mute|mic | panel [PAGE] ... | WORDS
+cmd_bar() {   # cmd_bar [on|off] [--terminal|--desktop] | top|bottom | size [auto|N|bigger|smaller] | labels [on|off] | motion [on|off] | tray [on|off] | workspaces [COUNT] | pin [MODULE...] | unpin|hide|show MODULE... | gauge MODULE... [on|off] | move NAME WHERE [OTHER] | keys | start | again | status [--once] | due | volume up|down|mute|mic | panel [PAGE] ... | WORDS
+    case ${1:-} in labels) config_mend ;; esac   # labels sets BAR_GLYPHS again: a bad value of it does not stop it
     config_load
     # pin, unpin, hide, show, gauge and move are verbs before their own words alone: modules' names, a gauge's on or
     # off, a move's place. A sentence that begins with one (show the clock, move the bar down) is words, below
@@ -1000,7 +1031,9 @@ cmd_bar() {   # cmd_bar [on|off] [--terminal|--desktop] | top|bottom | text [aut
         light) shift; case ${1:-} in up|down) light_set "$1" >/dev/null || :; return ;; *) refuse_in bar "light takes up or down" ;; esac ;;
         panel) shift; cmd_panel "$@"; return ;;
         top|bottom) bar_where "$1"; return ;;
-        text) shift; bar_text "$@"; return ;;
+        size) shift; bar_size "$@"; return ;;
+        text) shift; verb_moved 'bar text' 'bar size'; bar_size "$@"; return ;;   # bar size since v0.193, for one update
+        labels|motion) [ $# -le 2 ] || refuse_in bar "$1 takes on or off"; bar_onoff_verb "$1" "${2:-}"; return ;;
         tray) shift; bar_tray "$@"; return ;;
         workspaces) shift; bar_workspaces "$@"; return ;;
         keys) bar_desktop_here; sparkbar_keys; return ;;   # Super+equal
@@ -1009,7 +1042,7 @@ cmd_bar() {   # cmd_bar [on|off] [--terminal|--desktop] | top|bottom | text [aut
         seen) return 0 ;;   # v0.169's mako config says it at each one it shows, until that mako ends: the server counts them now
         again) [ "$OS" = Darwin ] || { [ "${2:-}" = font ] && sparkbar_has_font; } || { sparkbar_again; layout_refit_soon; }; return 0 ;;   # the status loop's, apart from it: a new font, which a verb may have given the bar already
         on|off|'') ;;
-        -*) refuse_in bar "$1 is not a bar command: on, off, top, bottom, text, tray, workspaces, pin, unpin, hide, show, gauge, move, keys, status, volume, panel, or words for what you want" ;;
+        -*) refuse_in bar "$1 is not a bar command: on, off, top, bottom, size, labels, motion, tray, workspaces, pin, unpin, hide, show, gauge, move, keys, status, volume, panel, or words for what you want" ;;
         *) [ "$OS" != Darwin ] || refuse_in bar "not on macOS, which has its own desktop"; bar_want "$*"; return ;;
     esac
     which=both; case ${LAYOUT_ON:-} in terminal) which=rooms ;; desktop) which=windows ;; esac

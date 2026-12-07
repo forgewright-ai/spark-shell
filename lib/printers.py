@@ -371,8 +371,11 @@ def options(target):
         key = next((key for key in keys if key in offered), None)
         if key and offered[key][0]:
             values, now = offered[key]
-            settings.append({"setting": setting, "label": label, "key": key, "now": now,
-                             "values": [{"sent": value, "shown": shown(key, value)} for value in values]})
+            # the dialog takes a name of 32 bytes at most and drops a setting with a longer one: such a name is left out
+            kept = [{"sent": value, "shown": shown(key, value)} for value in values]
+            kept = [item for item in kept if len(item["sent"]) <= 32 and len(item["shown"].encode()) <= 32]
+            if kept:
+                settings.append({"setting": setting, "label": label, "key": key, "now": now, "values": kept})
     return {"name": target, "settings": settings}
 
 

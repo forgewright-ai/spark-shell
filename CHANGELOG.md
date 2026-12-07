@@ -18,6 +18,60 @@
   folder, a link points outside it, it has a password, or it unpacks past
   100 times its size and 1 GB. Nothing is overwritten.
 
+## v0.193
+
+- Each setting has one page. Theme keeps the look: wallpaper,
+  screensaver, fonts and icons, interface, colors and your themes.
+  Display keeps the screens, brightness, idle and lock. Bar keeps the
+  bar and the pad. Home is a new page for home's apps, search and the
+  composer.
+- The screensaver moved from display to theme, on its own page, with
+  the clock over the art beside it.
+- Bar: size, workspaces, text labels, system tray and motion under one
+  heading, then the modules. The pad's place, width, height, view and
+  band are rows of its own group.
+- Home: app icons, app spacing, search by meaning, attach, file types,
+  model and talk. A change shows in an open dialog at once. Where spark
+  is missing, its rows are muted and a line says why.
+- Talk is a row of home now, not of Settings, and its page is named
+  talk. Settings has no wallpaper entry; theme's page holds it.
+- New verbs: spark-shell theme saver, bar size, bar labels, bar motion
+  and home. The old ones (theme glyphs, theme icons, theme spacing, bar
+  text, desktop display saver) still work for one update and name the
+  new verb. Config keys are unchanged.
+
+## v0.192.5
+
+- Screen readers and the MCP read each screen's brightness by its own
+  level. Before, every screen's said the focused screen's.
+
+## v0.192.4
+
+- A language chosen in home takes effect at once: home, the bar and every
+  open page switch to it without a reopen.
+- Home's lines for files, power, the screens and the last check say the
+  new language too, and the files line counts a new file without a reopen.
+
+## v0.192.3
+
+- A printer's paper size, paper type and color show the one in use and
+  open their choices as a list again. They stood blank and took no key
+  when one choice was longer than 12 letters, such as "photo, glossy"
+  or "grayscale, 16 bit". The row shows a name past 16 letters with an
+  ellipsis; its list shows it whole.
+
+## v0.192.2
+
+- A list or a file view that is slow to load is asked for once more before
+  the dialog gives up. The system page no longer stays empty after one slow
+  read.
+
+## v0.192.1
+
+- Connecting a saved Wi-Fi network while another one is in use waits for
+  NetworkManager to finish the switch. Under NetworkManager it could say
+  "native readback was unavailable" at once while the switch went on.
+
 ## v0.192
 
 - The bar has a grip, the pad's thin line, before every group. Drag it

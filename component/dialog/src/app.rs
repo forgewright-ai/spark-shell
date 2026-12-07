@@ -289,13 +289,14 @@ const WORKSPACE_SAYS: [&str; 13] = [
     "layout_restore",
     "layout_add",
 ];
-/// Settings: a section each, then Talk and Connections, in this order, under their groups (#137); About is a
-/// row of the system place since v0.153 (a place of the home from v0.114, #136). Appearance first since v0.166.
-pub const SETTINGS: [(&str, &str, &str); 26] = [
+/// Settings: a section each, then Connections, in this order, under their groups (#137); About is a row of the
+/// system place since v0.153 (a place of the home from v0.114, #136). Appearance first since v0.166; home's own page
+/// since v0.193, which holds talk, and no wallpaper entry (theme's page has it).
+pub const SETTINGS: [(&str, &str, &str); 25] = [
     ("theme", "theme", "palette, wallpaper and text"),
-    ("wallpaper", "wallpaper", "the desktop picture"),
     ("display", "display", "screens, brightness, idle and lock"),
     ("bar", "bar", "the status bar"),
+    ("home", "home", "apps, search and ask"),
     ("out", "sound", "output and volume"),
     ("mic", "microphone", "input and level"),
     ("media", "media", "what plays, and its controls"),
@@ -316,7 +317,6 @@ pub const SETTINGS: [(&str, &str, &str); 26] = [
     ("passwords", "passwords", "saved passwords and the keyring"),
     ("accounts", "accounts", "people, their roles, the AI's reach"),
     ("language", "language & region", "words, dates and units"),
-    ("talk", "voice input", "click the mic, or off"),
     ("connections", "connections", "tools and the model"),
 ];
 
@@ -332,7 +332,7 @@ pub fn setting_group(label: &str) -> &'static str {
         "storage" | "keyboard" | "mouse" | "touchpad" | "printers" | "scanners" => "devices",
         // appearance, the word people search for (v0.161: look before); notifications is no part of it. The screens
         // are how the desktop looks, so display is there too (v0.167)
-        "theme" | "wallpaper" | "display" | "bar" => "appearance",
+        "theme" | "display" | "bar" | "home" => "appearance",
         "notifications" => "notifications",
         // power and spark since v0.153: system is a place of the home now, and no group of settings shares its name
         "power" | "bat" => "power",
@@ -433,6 +433,9 @@ const LAUNCH_WAIT: Duration = Duration::from_secs(30);
 pub const DOUBLE_CLICK: Duration = Duration::from_millis(400);
 
 pub const HOME_STATES: [&str; 6] = ["window", "layout", "notes", "reminders", "wifi", "theme"];
+/// The other sections whose state the home's lines say (dest_state): files, power, the screens beside the look, the
+/// last check. Read again at once when the person chooses another language, so the home's first screen says it.
+pub const HOME_LINES: [&str; 4] = ["files", "power", "display", "system"];
 
 /// What Enter does to a row, in a word, from its tool's name: the hint says it (Use dracula, Connect a
 /// network). A row that opens more is Open.
@@ -2210,11 +2213,11 @@ impl App {
         let mut late = vec![];
         for s in self.servers.iter_mut() {
             for (id, p) in s.expired(now) {
-                late.push((s.idx, id, p.kind));
+                late.push((s.idx, id, p));
             }
         }
-        for (idx, id, kind) in late {
-            match kind {
+        for (idx, id, ask) in late {
+            match ask.kind.clone() {
                 Kind::Call(_) => {
                     self.clear_pair(idx);
                     if self.running.as_ref().is_some_and(|(p, n, _)| *p == idx && *n == id) {
@@ -2250,10 +2253,42 @@ impl App {
                     }
                 }
                 Kind::Folder => {
-                    self.files.folder_reads.retain(|(p, i, _)| !(*p == idx && *i == id));
+                    let Some(k) = self.files.folder_reads.iter().position(|(p, i, _)| *p == idx && *i == id) else {
+                        continue;
+                    };
+                    let landing = self.files.folder_reads.remove(k).2;
+                    // a list no longer on screen is let go; one still there is asked once more before the words, so
+                    // a read held once past the limit fills it (the system page on the box, v0.191)
+                    let uri = match &landing {
+                        crate::files::Landing::Active(u) if self.view == View::Folder(idx, u.clone()) => u.clone(),
+                        crate::files::Landing::Other(u) if self.files.other.as_ref().is_some_and(|o| o.uri == *u) => u.clone(),
+                        _ => continue,
+                    };
+                    if ask.tries == 0 {
+                        if let Some(n) = self
+                            .server(idx)
+                            .and_then(|s| s.ask_again("resources/read", json!({"uri": uri}), &ask, mcp::T_READ))
+                        {
+                            self.files.folder_reads.push((idx, n, landing));
+                            continue;
+                        }
+                    }
                     self.refuse(&spark_theme::lang::tr("the list did not come in time: Esc goes back"))
                 }
                 Kind::Page => {
+                    // the page on screen alone: one left, or one a newer read of the same provider covers, is let go
+                    let newer = self.server(idx).is_some_and(|s| s.pending.values().any(|q| q.kind == Kind::Page));
+                    let Some(uri) = self.preview.as_ref().filter(|pv| pv.prov == idx && !newer).map(|pv| pv.uri()) else {
+                        continue;
+                    };
+                    if ask.tries == 0
+                        && self
+                            .server(idx)
+                            .and_then(|s| s.ask_again("resources/read", json!({"uri": uri}), &ask, mcp::T_READ))
+                            .is_some()
+                    {
+                        continue; // asked once more, the wait still shown
+                    }
                     if let Some(pv) = self.preview.as_mut() {
                         pv.failed = true; // the wait ends with the words (#124)
                     }
@@ -2337,12 +2372,12 @@ impl App {
             .collect()
     }
 
-    /// The rows of Settings shown here: a section that runs, Talk where talk is offered, Connections always.
+    /// The rows of Settings shown here: a section that runs, Connections always.
     pub fn settings(&self) -> Vec<usize> {
         SETTINGS
             .iter()
             .enumerate()
-            .filter(|(_, (l, _, _))| *l == "connections" || (*l == "talk" && self.cfg.talk) || self.providers.iter().any(|p| &p.label == l && p.dead.is_none()))
+            .filter(|(_, (l, _, _))| *l == "connections" || self.providers.iter().any(|p| &p.label == l && p.dead.is_none()))
             .map(|(i, _)| i)
             .collect()
     }
@@ -2497,7 +2532,7 @@ impl App {
             ("general", "ask spark", k(HintKey::Ask)),
             ("general", "new line in the prompt", k(HintKey::Newline)),
             ("general", "open or close the conversation", k(HintKey::Conversation)),
-            ("general", "move between attach, model, voice input", k(HintKey::Tab)),
+            ("general", "move between attach, model, talk", k(HintKey::Tab)),
             ("general", "view the selected row", k(HintKey::View)),
             ("general", "show actions", k(HintKey::Actions)),
             ("general", "rename the selected row", k(HintKey::Rename)),
@@ -5801,9 +5836,6 @@ impl App {
                 if label == "connections" {
                     return self.go(View::Connections);
                 }
-                if label == "talk" {
-                    return self.go(View::Talk);
-                }
                 if let Some(v) = self.place(label) {
                     self.go(v);
                 }
@@ -5868,6 +5900,9 @@ impl App {
                 } else if let Some(call) = row.tool {
                     if call.name == "about_open" {
                         return self.go(View::About);
+                    }
+                    if call.name == "home_talk" && self.cfg.talk {
+                        return self.go(View::Talk); // home's talk row: the dialog's own page (v0.193)
                     }
                     self.pick_step(p, call, &row.text);
                 } else if !row.more.is_empty() {
@@ -6124,7 +6159,7 @@ impl App {
             }
             // a control that cannot act says why, on the status row: Enter or a click is never silent (v0.124.4)
             3 if self.cfg.talk => self.refuse(&if self.voice_on {
-                spark_theme::lang::tr("voice input is off: the voice input page turns it on")
+                spark_theme::lang::tr("talk is off: the talk row of home turns it on")
             } else {
                 spark_theme::lang::tr("spark's voice is off: spark voice clear turns it on")
             }),
@@ -8289,7 +8324,7 @@ impl App {
             View::Section(p) | View::Folder(p, _) | View::Steps(p) => section_name(&self.providers[*p].label).to_lowercase(),
             View::About => "about".into(),
             View::Models => "model".into(),
-            View::Talk => "voice input".into(),
+            View::Talk => "talk".into(),
             View::Connections => "connections".into(),
             View::Preview => "view".into(),
             View::Found(k, _) => k.name().into(),
@@ -9201,9 +9236,26 @@ impl App {
         if let Some(t) = &look.transitions {
             self.want_transitions(t, true);
         }
-        // a place in view reads again now; any other when it is next opened, once it is watched: what its provider
-        // makes apart for the new look (a screen's small picture) is said only to a host that watches, and a read
-        // made unseen left the display's map empty of pictures
+        self.read_places_again();
+        // the picture of the theme in use is asked for again: its page has the same name under another theme
+        self.files.peek = None;
+    }
+
+    /// The person chose another language while home stands open (spark_theme::lang::follow read the words again):
+    /// every place reads its rows again, in the language its provider now speaks, and the page is drawn again.
+    pub fn wear_language(&mut self) {
+        self.read_places_again();
+        for p in self.providers.iter_mut() {
+            if p.ready && p.dead.is_none() && HOME_LINES.contains(&p.label.as_str()) {
+                p.dirty = true;
+            }
+        }
+    }
+
+    /// A place in view reads again now; any other when it is next opened, once it is watched: what its provider
+    /// makes apart for the new look (a screen's small picture) is said only to a host that watches, and a read made
+    /// unseen left the display's map empty of pictures.
+    fn read_places_again(&mut self) {
         let home = self.view == View::Home;
         for p in self.providers.iter_mut() {
             if p.subscribed.is_some() || (home && HOME_STATES.contains(&p.label.as_str())) {
@@ -9212,8 +9264,6 @@ impl App {
                 p.last_read = None;
             }
         }
-        // the picture of the theme in use is asked for again: its page has the same name under another theme
-        self.files.peek = None;
     }
 
     /// A theme step's animation (#126): a folder of GIFs, `draw:PIECE` (drawn in the palette, #247), or nothing for

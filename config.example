@@ -72,7 +72,7 @@ DISPLAY_LOCK=15
 # What the idle screen shows behind its clock: clock (the clock alone),
 # art (the theme's art on each screen, still, notifications out of sight),
 # or a calm animation: spark, starfield or drift. An animation needs
-# python3, and it stops when the lock comes. spark-shell desktop display saver NAME sets
+# python3, and it stops when the lock comes. spark-shell theme saver NAME sets
 # this, and spark-shell desktop idle shows the idle screen now.
 DISPLAY_SAVER=clock
 
@@ -156,6 +156,7 @@ BAR_HIDE=
 BAR_OVERFLOW=media due pad light bt lan wifi kb bat mic out
 
 # The bar's motion, a number's digits flowing to a new level: yes or no.
+# Settings > bar changes it.
 BAR_MOTION=yes
 
 # Where the bar sits: top or bottom. The notifications come in the right
@@ -237,11 +238,12 @@ QUIET_BOOT=no
 # The dialog's composer (the desktop, from v0.64). Plus attaches a file to
 # what you ask: yes or no, and the types it lists, lower case with a space
 # between. spark reads text, so the first version takes text files only.
+# Settings > home changes both, and the dialog follows at once.
 DIALOG_ATTACH=yes
 DIALOG_ATTACH_TYPES=txt md
 
 # The model chip, which shows the model spark uses and picks another: yes
-# or no.
+# or no. Settings > home changes it.
 DIALOG_MODEL=yes
 
 # Talk, which speaks to spark through its own voice: yes or no. It is
@@ -257,7 +259,7 @@ AI_ACCESS=act
 # Search by meaning: with spark, the dialog ranks its rows by what you
 # mean, through a small model kept on your disk (EmbeddingGemma 2,
 # 310 MB, fetched by spark-shell on desktop). yes, or no for the plain
-# word search alone.
+# word search alone. Settings > home changes it.
 DIALOG_SEMANTIC=yes
 
 # Voice: hold Super+Space, or click the mic on a terminal's band, and the
@@ -283,18 +285,18 @@ DIALOG_ANIMATION=
 
 # Each app's icon before its name in home's apps: on or off. Off, or in
 # a terminal that draws no pictures, the apps are listed by name alone.
-# Settings > theme changes it, and a saved theme keeps it.
+# Settings > home changes it, and a saved theme keeps it.
 DIALOG_ICONS=on
 
 # The space around home's apps where they show icons: none, groups (two
 # rows over a category's name and one under it) or rows (a blank row
-# between the apps too). Settings > theme changes it, and a saved theme
+# between the apps too). Settings > home changes it, and a saved theme
 # keeps it.
 DIALOG_SPACING=groups
 
 # The bar's glyphs: signs (each one the bar's font's own) or words (the
-# kind words: lan, wifi, bt, out, mic, light, kb, bat). Settings > theme
-# changes it, and a saved theme keeps it.
+# kind words: lan, wifi, bt, out, mic, light, kb, bat). Settings > bar
+# (text labels) changes it, and a saved theme keeps it.
 BAR_GLYPHS=signs
 
 # The icon set: stone (the default), star or banner. It sets the

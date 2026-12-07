@@ -323,7 +323,7 @@ fn a_map_is_never_a_word_to_search_nor_a_row_of_the_grid() {
 #[test]
 fn settings_holds_display_under_appearance() {
     let mut a = display();
-    for l in ["bar", "storage", "theme", "wallpaper"] {
+    for l in ["bar", "storage", "theme", "home"] {
         let mut p = Provider::new(l);
         p.ready = true;
         a.providers.push(p);
@@ -338,7 +338,7 @@ fn settings_holds_display_under_appearance() {
             _ => None,
         })
         .collect();
-    assert_eq!(order[..7], ["[appearance]", "theme", "wallpaper", "display", "bar", "[devices]", "storage"]);
+    assert_eq!(order[..7], ["[appearance]", "theme", "display", "bar", "home", "[devices]", "storage"]);
     // beside it in a wide window: the page as it is, its groups small
     a.sel = a
         .picks()

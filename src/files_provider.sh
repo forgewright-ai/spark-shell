@@ -12,7 +12,7 @@ provide_files_rows() {   # provide_files_rows [URI] -> the rows the uri names: t
     case $_fu in
         spark-shell://files/rows)
             files_roots | while IFS= read -r _fr; do [ -n "$_fr" ] && printf 'files:root:%s\037opens\037%s\037%s\037\037\037\037\037\037root\037\n' "$(files_b64 "$_fr")" "$(files_home "$_fr" | scrub_text)" "$(files_uri "$_fr")"; done > "$TMP/files.rows"
-            _ft='files' ;;
+            _ft='files'; _fst=$(files_home_state) ;;   # what home's line says of it, read again with the rows: a new file, a language chosen
         spark-shell://files/rows/trash)   # the trash, opened as a folder
             files_trash_rows > "$TMP/files.rows"; _ft='trash' ;;
         spark-shell://files/rows/find/?*|spark-shell://files/rows/say/?*|spark-shell://files/rows/match/?*)

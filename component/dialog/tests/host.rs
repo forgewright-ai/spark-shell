@@ -2165,7 +2165,7 @@ fn a_drawn_piece_is_taken_and_drawn_again_in_a_new_palette() {
 }
 
 #[test]
-fn files_opens_at_the_home_folder_and_talk_is_a_setting_not_a_control() {
+fn files_opens_at_the_home_folder_and_talk_is_a_page_not_a_control() {
     let home = std::env::var("HOME").unwrap();
     let (mut app, rx, tx) = app_with(&["files"]);
     app.cfg.talk = true;
@@ -2182,7 +2182,8 @@ fn files_opens_at_the_home_folder_and_talk_is_a_setting_not_a_control() {
     app.escape();
     assert_eq!(app.view, View::Home, "Esc goes straight back home");
     app.escape(); // clear the restored global query
-                  // talk: a row of Settings, and the footer has no Talk control; the mic only while it is click to talk
+                  // talk: a row of home's page since v0.193, no row of Settings, and the footer has no Talk control;
+                  // the mic only while it is click to talk; its name still opens its page
     assert!(!app.chips().contains(&3) && !app.chips().contains(&2));
     typed(&mut app, "settings");
     app.enter();
@@ -2190,7 +2191,7 @@ fn files_opens_at_the_home_folder_and_talk_is_a_setting_not_a_control() {
         .items()
         .iter()
         .position(|i| matches!(i, Item::Setting(k) if spark_dialog::app::SETTINGS[*k].0 == "talk"));
-    assert!(talk.is_some(), "{:?}", app.items());
+    assert!(talk.is_none(), "{:?}", app.items());
     typed(&mut app, "talk");
     app.enter();
     assert_eq!(app.view, View::Talk);
@@ -3933,6 +3934,89 @@ fn a_section_whose_first_rows_came_late_is_asked_again() {
     app.tick(Instant::now() + spark_dialog::mcp::T_READ + Duration::from_secs(1));
     assert!(pump(&mut app, &rx, |a| a.providers[0].ready), "asked again, and its rows came");
     assert_eq!(app.providers[0].rows.rows.len(), 1);
+}
+
+/// The system place with one page, its rows read as a folder: the first `deaf` reads of the page get no answer,
+/// and `asked` counts them all.
+fn late_page(deaf: usize) -> (App, std::sync::mpsc::Receiver<Incoming>, Arc<Mutex<usize>>) {
+    let (mut app, rx, tx) = app_with(&["system"]);
+    let uri = "spark-shell://system/rows/check".to_string();
+    let menu = json!({"title": "system", "rows": [{"id": "system:check", "sign": "blank", "text": "check", "tool": null, "more": [], "columns": [], "children": uri, "group": null}], "short": []});
+    let page = json!({"title": "check", "rows": [{"id": "system:passed", "sign": "blank", "text": "14 passed", "tool": null, "more": [], "columns": [], "children": null, "group": null}], "short": []});
+    let asked = Arc::new(Mutex::new(0));
+    let count = asked.clone();
+    let script: Script = Box::new(move |v, send| {
+        if v.get("method").and_then(Value::as_str) == Some("resources/read")
+            && v.pointer("/params/uri").and_then(Value::as_str) != Some("spark-shell://system/rows")
+        {
+            let mut n = count.lock().unwrap();
+            *n += 1;
+            if *n <= deaf {
+                return;
+            }
+            return send(result(
+                &v["id"],
+                json!({"contents": [{"uri": v["params"]["uri"], "mimeType": "application/json", "text": page.to_string()}]}),
+            ));
+        }
+        if let Some(r) = ordinary("system", v, &json!([]), &menu) {
+            send(r);
+        }
+    });
+    app.servers.push(stub(0, "system", script, tx));
+    app.start();
+    assert!(pump(&mut app, &rx, |a| a.providers[0].ready));
+    app.came_from = vec![View::Home, View::Section(0)];
+    app.view = View::Folder(0, uri);
+    app.folder = None;
+    app.providers[0].dirty = true;
+    let first = asked.clone();
+    assert!(pump(&mut app, &rx, move |_| *first.lock().unwrap() >= 1), "the page is asked for");
+    (app, rx, asked)
+}
+
+fn late_words(app: &App) -> bool {
+    app.reply.as_ref().is_some_and(|r| r.text.contains("did not come in time"))
+}
+
+#[test]
+fn a_page_whose_rows_came_late_is_asked_once_more() {
+    // on the box the system page stayed empty after one slow read: the words stood and nothing asked again (v0.191)
+    let (mut app, rx, asked) = late_page(1);
+    app.tick(Instant::now() + spark_dialog::mcp::T_READ + Duration::from_secs(1));
+    assert!(!late_words(&app), "no words while it is asked again");
+    assert!(app.busy(), "the wait still shows");
+    assert!(pump(&mut app, &rx, |a| a.folder.is_some()), "asked again, and its rows came");
+    assert_eq!(*asked.lock().unwrap(), 2);
+    assert_eq!(app.folder.as_ref().map(|f| f.2.rows.len()), Some(1));
+    assert!(!late_words(&app), "{:?}", app.reply.as_ref().map(|r| r.text.clone()));
+}
+
+#[test]
+fn a_page_that_misses_twice_says_so_once() {
+    let (mut app, rx, asked) = late_page(2);
+    app.tick(Instant::now() + spark_dialog::mcp::T_READ + Duration::from_secs(1));
+    let second = asked.clone();
+    assert!(pump(&mut app, &rx, move |_| *second.lock().unwrap() >= 2), "asked once more");
+    assert!(!late_words(&app), "no words after the first miss");
+    app.tick(Instant::now() + spark_dialog::mcp::T_READ + Duration::from_secs(1));
+    assert!(late_words(&app), "the second miss says so");
+    app.reply = None;
+    app.tick(Instant::now() + 3 * spark_dialog::mcp::T_READ);
+    pump_for(&mut app, &rx, QUIET, |_| false);
+    assert_eq!(*asked.lock().unwrap(), 2, "one retry, not a loop");
+    assert!(!late_words(&app), "the words come once");
+    assert!(app.folder.is_none());
+}
+
+#[test]
+fn a_page_left_before_its_read_ran_out_is_not_asked_again() {
+    let (mut app, rx, asked) = late_page(1);
+    app.view = View::Section(0);
+    app.tick(Instant::now() + spark_dialog::mcp::T_READ + Duration::from_secs(1));
+    pump_for(&mut app, &rx, QUIET, |_| false);
+    assert_eq!(*asked.lock().unwrap(), 1, "a page no longer on screen is let go");
+    assert!(!late_words(&app));
 }
 
 #[test]

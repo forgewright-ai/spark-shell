@@ -143,9 +143,6 @@ msgstr "paleta, fondo de pantalla y texto"
 msgid "wallpaper"
 msgstr "fondo de pantalla"
 
-msgid "the desktop picture"
-msgstr "la imagen del escritorio"
-
 msgid "display"
 msgstr "pantalla"
 
@@ -568,7 +565,6 @@ msgstr "vi"
 msgid "Sa"
 msgstr "sá"
 
-
 # --- home details
 msgid "1 screen"
 msgstr "1 pantalla"
@@ -647,7 +643,6 @@ msgstr "pensando"
 
 msgid "drawing the waveform"
 msgstr "dibujando la onda"
-
 
 # --- key hints
 msgid "actions"
@@ -752,10 +747,8 @@ msgstr "papelera"
 msgid "remove"
 msgstr "quitar"
 
-
 msgid "setting|network"
 msgstr "ethernet"
-
 
 msgid "%s window"
 msgid_plural "%s windows"
@@ -787,8 +780,6 @@ msgstr "hoy"
 
 msgid "tomorrow"
 msgstr "mañana"
-
-
 
 # --- page details and rows (providers)
 msgid "wi-fi is not available: no service is running"
@@ -1017,8 +1008,8 @@ msgstr "abajo"
 msgid "hidden"
 msgstr "oculta"
 
-msgid "app icons (the tray)"
-msgstr "iconos de aplicaciones (la bandeja)"
+msgid "system tray"
+msgstr "bandeja del sistema"
 
 msgid "none saved: ask at the prompt"
 msgstr "ninguna guardada: pídela en el prompt"
@@ -1158,7 +1149,6 @@ msgstr "siguiente distribución de teclado"
 msgid "put the keyboard on the bar"
 msgstr "poner el teclado en la barra"
 
-
 msgid "%s free"
 msgstr "%s libres"
 
@@ -1187,8 +1177,6 @@ msgid_plural "%s packages"
 msgstr[0] "%s paquete"
 msgstr[1] "%s paquetes"
 
-
-
 # --- help
 msgid "general"
 msgstr "general"
@@ -1211,8 +1199,8 @@ msgstr "nueva línea en el prompt"
 msgid "open or close the conversation"
 msgstr "abrir o cerrar la conversación"
 
-msgid "move between attach, model, voice input"
-msgstr "cambiar entre adjuntar, modelo y entrada de voz"
+msgid "move between attach, model, talk"
+msgstr "cambiar entre adjuntar, modelo y hablar"
 
 msgid "view the selected row"
 msgstr "ver la fila seleccionada"
@@ -1271,7 +1259,6 @@ msgstr "mover el módulo marcado o su grupo"
 msgid "move the lit screen beside another"
 msgstr "mover la pantalla marcada junto a otra"
 
-
 msgid "%s item"
 msgid_plural "%s items"
 msgstr[0] "%s elem."
@@ -1294,7 +1281,6 @@ msgstr[1] "cierra %s ventanas: %s"
 msgid "restart and shut down: no logind or sudo rule here"
 msgstr "reiniciar y apagar: aquí no hay regla de logind ni de sudo"
 
-
 msgid "recent"
 msgstr "recientes"
 
@@ -1312,7 +1298,6 @@ msgstr "por tamaño"
 
 msgid "by date"
 msgstr "por fecha"
-
 
 # the dialog and the login card
 
@@ -2012,8 +1997,8 @@ msgstr "deshacer"
 msgid "unlock"
 msgstr "desbloquear"
 
-msgid "voice input is off: the voice input page turns it on"
-msgstr "la entrada de voz está desactivada: la página de entrada de voz la activa"
+msgid "talk is off: the talk row of home turns it on"
+msgstr "hablar está desactivado: la fila hablar de inicio lo activa"
 
 msgid "wait for the current action's result"
 msgstr "espera el resultado de la acción actual"
@@ -2145,8 +2130,8 @@ msgstr "barra de estado de spark-shell: jq no está instalado, así que la barra
 msgid "status line: tmux is not running (it shows inside tmux)"
 msgstr "línea de estado: tmux no se está ejecutando (se muestra dentro de tmux)"
 
-msgid "bar text takes auto, a size from 6 to 40, bigger or smaller"
-msgstr "el texto de la barra admite auto, un tamaño de 6 a 40, mayor o menor"
+msgid "bar size takes auto, a size from 6 to 40, bigger or smaller"
+msgstr "el tamaño de la barra admite auto, un tamaño de 6 a 40, mayor o menor"
 
 msgid "bar workspaces takes a count from 1 to 10"
 msgstr "los espacios de trabajo de la barra admiten una cantidad de 1 a 10"
@@ -3501,7 +3486,6 @@ msgstr "arreglar"
 
 msgid "in a terminal: %s"
 msgstr "en una terminal: %s"
-
 
 msgid "the checks with no problem"
 msgstr "las comprobaciones sin problemas"
@@ -6863,8 +6847,8 @@ msgstr "%s como estaba"
 msgid "back on workspace %s"
 msgstr "de vuelta en el espacio de trabajo %s"
 
-msgid "bar text %s"
-msgstr "texto de la barra %s"
+msgid "bar size %s"
+msgstr "tamaño de la barra %s"
 
 msgid "bar workspaces %s"
 msgstr "espacios de trabajo de la barra %s"
@@ -8012,8 +7996,8 @@ msgstr "un paso sin sección"
 msgid "a workspace is a number, 1 to 99"
 msgstr "un espacio de trabajo es un número, de 1 a 99"
 
-msgid "bar: text takes auto, a size from 6 to 40, bigger or smaller"
-msgstr "bar: text toma auto, un tamaño de 6 a 40, bigger o smaller"
+msgid "bar: size takes auto, a size from 6 to 40, bigger or smaller"
+msgstr "bar: size toma auto, un tamaño de 6 a 40, bigger o smaller"
 
 msgid "bar: tray takes on or off"
 msgstr "bar: tray toma on u off"
@@ -8282,17 +8266,17 @@ msgstr "su variante %s nombra %s, que no es un archivo normal en la carpeta de %
 msgid "its %s variant names %s: %s"
 msgstr "su variante %s nombra %s: %s"
 
-msgid "bar text %s %s auto follows the screen"
-msgstr "bar text %s %s auto sigue a la pantalla"
+msgid "bar size %s %s auto follows the screen"
+msgstr "bar size %s %s auto sigue a la pantalla"
 
-msgid "bar text %s stays (6 to 40)"
-msgstr "el texto de la barra %s se mantiene (de 6 a 40)"
+msgid "bar size %s stays (6 to 40)"
+msgstr "el tamaño de la barra %s se mantiene (de 6 a 40)"
 
-msgid "bar text auto, %s now %s it follows the screen"
-msgstr "bar text auto, ahora %s %s sigue a la pantalla"
+msgid "bar size auto, %s now %s it follows the screen"
+msgstr "bar size auto, ahora %s %s sigue a la pantalla"
 
-msgid "bar text auto, %s now %s the text size, larger on a screen of many pixels"
-msgstr "bar text auto, ahora %s %s el tamaño del texto, mayor en una pantalla de muchos píxeles"
+msgid "bar size auto, %s now %s the text size, larger on a screen of many pixels"
+msgstr "bar size auto, ahora %s %s el tamaño del texto, mayor en una pantalla de muchos píxeles"
 
 msgid "bar workspaces %s %s the workspaces that always have a place on the bar"
 msgstr "bar workspaces %s %s los espacios de trabajo que siempre tienen un lugar en la barra"
@@ -8479,6 +8463,9 @@ msgstr "grupo"
 
 msgid "groups"
 msgstr "grupos"
+
+msgid "rows"
+msgstr "filas"
 
 msgid "it is for members of the group %s"
 msgstr "es para miembros del grupo %s"
@@ -9149,8 +9136,8 @@ msgstr "posponer"
 msgid "use"
 msgstr "usar"
 
-msgid "wallpaper and screens"
-msgstr "fondo de pantalla y pantallas"
+msgid "each screen"
+msgstr "cada pantalla"
 
 msgid "two screens"
 msgstr "dos pantallas"
@@ -9799,3 +9786,126 @@ msgstr "está dañado: %s"
 
 msgid "it uses a compression method this computer cannot read"
 msgstr "usa un método de compresión que este equipo no puede leer"
+
+msgid "labels takes on or off"
+msgstr "labels admite on u off"
+
+msgid "text labels are %s already"
+msgstr "las etiquetas de texto ya están %s"
+
+msgid "bar motion is %s already"
+msgstr "el movimiento de la barra ya está %s"
+
+msgid "bar motion %s"
+msgstr "movimiento de la barra %s"
+
+msgid "%s %s"
+msgstr "%s %s"
+
+msgid "types are file endings, lower case with a space between: txt md"
+msgstr "los tipos son extensiones de archivo, en minúsculas y separadas por un espacio: txt md"
+
+msgid "attach takes %s already"
+msgstr "adjuntar ya admite %s"
+
+msgid "attach takes %s"
+msgstr "adjuntar admite %s"
+
+msgid "search by meaning"
+msgstr "buscar por significado"
+
+msgid "talk is a page of the dialog: spark-shell dialog talk"
+msgstr "hablar es una página del diálogo: spark-shell dialog talk"
+
+msgid "%s is not something home does"
+msgstr "%s no es algo que haga inicio"
+
+msgid "apps, search and ask"
+msgstr "aplicaciones, búsqueda y preguntas"
+
+msgid "search by meaning, attach, model and talk need spark, which is not here"
+msgstr "buscar por significado, adjuntar, modelo y hablar necesitan spark, que no está aquí"
+
+msgid "spark-shell %s is spark-shell %s now; the old words go in a later update"
+msgstr "spark-shell %s ahora es spark-shell %s; las palabras antiguas se quitan en una actualización posterior"
+
+msgid "the pad as it was"
+msgstr "el pad como estaba"
+
+msgid "pad view %s"
+msgstr "vista del pad %s"
+
+msgid "pad band %s"
+msgstr "banda del pad %s"
+
+msgid "%s: %s takes on or off"
+msgstr "%s: %s admite on u off"
+
+msgid "bar: pad view takes icons or titles"
+msgstr "bar: la vista del pad admite icons o titles"
+
+msgid "home: icons takes on or off"
+msgstr "home: icons admite on u off"
+
+msgid "home: spacing takes none, groups or rows"
+msgstr "home: spacing admite none, groups o rows"
+
+msgid "home: types takes file endings: txt md"
+msgstr "home: types admite extensiones de archivo: txt md"
+
+msgid "text labels"
+msgstr "etiquetas de texto"
+
+msgid "motion"
+msgstr "movimiento"
+
+msgid "file types"
+msgstr "tipos de archivo"
+
+msgid "app spacing"
+msgstr "espaciado de apps"
+
+msgid "app icons"
+msgstr "iconos de apps"
+
+msgid "width"
+msgstr "ancho"
+
+msgid "height"
+msgstr "alto"
+
+msgid "width at a side"
+msgstr "ancho en un lado"
+
+msgid "band"
+msgstr "banda"
+
+msgid "as needed"
+msgstr "según haga falta"
+
+msgid "full"
+msgstr "completo"
+
+msgid "%s px"
+msgstr "%s px"
+
+msgid "on the bar"
+msgstr "en la barra"
+
+msgid "left"
+msgstr "izquierda"
+
+msgid "right"
+msgstr "derecha"
+
+msgid "icons"
+msgstr "iconos"
+
+msgid "titles"
+msgstr "títulos"
+
+msgid "ask"
+msgstr "preguntar"
+
+msgid "opens"
+msgstr "abre"
