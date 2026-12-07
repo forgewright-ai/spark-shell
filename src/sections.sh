@@ -414,8 +414,8 @@ panel_rows_storage() {   # each row keeps the native volume and parent drive ide
     _sh=$(storage_here); [ -z "$_sh" ] || printf -- '-\t%s\tshow\tthis computer||||here\n' "$_sh"
     storage_disks | while IFS="$US" read -r _kk _kn _kd _ks _kf _km; do   # the disks inside: to look at, no step
         _kkey=$(printf '%s' "${_kd#/dev/}" | tr -c 'A-Za-z0-9_-' '-')
-        if [ "$_kk" = disk ]; then printf -- '-\t%s\tshow\tdisks|%s|||disk-%s\n' "$_kn" "$(files_size "$_ks")" "$_kkey"
-        else printf -- '-\t%s\tshow\tdisks|%s|||part-%s\n' "$_kn" "$(storage_part_words "$_ks" "$_kf" "$_km")" "$_kkey"; fi
+        _kw=$(storage_part_words "$_ks" "$_kf" "$_km"); [ "$_kn" = "${_kd##*/}" ] || _kw="$_kn, $_kw"   # the model or label is the device's own words: a column, never the row's text
+        printf -- '-\t%s\tshow\tdisks|%s|||%s-%s\n' "${_kd##*/}" "$_kw" "$_kk" "$_kkey"
     done
 }
 panel_rows_power() {   # two groups as KDE Plasma's Leave menu names them (v0.182): session (lock, log out) and system

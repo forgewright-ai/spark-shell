@@ -257,8 +257,9 @@ class Encrypted(unittest.TestCase):
     def volume(self, path):
         return next(n for d in self.devices for n in d["children"] if n["path"] == path)
 
-    def udisks_call(self, path, interface, method, *args):
+    def udisks_call(self, path, interface, method, *args, uuid=None):
         self.assertEqual(interface, "Encrypted")
+        self.assertEqual(uuid, self.volume(path)["uuid"], "the block is found by its UUID too")
         self.encrypted.append((path, method))
         volume = self.volume(path)
         if self.deny:
@@ -324,9 +325,9 @@ class Encrypted(unittest.TestCase):
         target = self.target("/dev/sdd1")
         seen = []
         call = self.udisks_call
-        def watched(path, interface, method, *args):
+        def watched(path, interface, method, *args, **kw):
             seen.append(args)
-            return call(path, interface, method, *args)
+            return call(path, interface, method, *args, **kw)
         with patch.object(storage, "udisks_call", watched):
             receipt = json.dumps(storage.unlock(target, CANARY))
         self.assertEqual(seen[0][0], CANARY)
@@ -374,6 +375,24 @@ class Encrypted(unittest.TestCase):
     def test_the_passphrase_is_read_from_stdin_never_an_argument(self):
         with patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO((CANARY + "\n").encode()))):
             self.assertEqual(storage.passphrase(), CANARY)
+
+    def test_a_passphrase_that_is_no_text_is_refused_in_our_words(self):
+        for raw in (b"ab\xffcd\n", b"ab\x00cd\n", b"x" * 257 + b"\n"):
+            with self.subTest(raw=raw[:8]), patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO(raw))):
+                with self.assertRaises(storage.Refused) as error:
+                    storage.passphrase()
+                self.assertEqual(str(error.exception), "the passphrase is one line of text, 256 characters at most")
+
+
+class UDisksBlock(unittest.TestCase):
+    def objects(self, uuid):
+        return {"/org/freedesktop/UDisks2/block_devices/sdd1": {"org.freedesktop.UDisks2.Block": {
+            "Device": b"/dev/sdd1\0", "IdUUID": uuid, "Drive": "/org/freedesktop/UDisks2/drives/x"}}}
+
+    def test_a_volume_swapped_onto_the_same_path_is_not_the_block(self):
+        self.assertEqual(storage.udisks_block(self.objects("3"), "/dev/sdd1", "3"), "/org/freedesktop/UDisks2/block_devices/sdd1")
+        with self.assertRaisesRegex(storage.Refused, "changed"):
+            storage.udisks_block(self.objects("another"), "/dev/sdd1", "3")
 
 
 class UDisksActivation(unittest.TestCase):
@@ -428,7 +447,7 @@ if len(sys.argv)>1 and sys.argv[1].endswith('/lib/storage.py'):
  sys.path.insert(0,os.environ['STORAGE_REPO']+'/test')
  from storage_test import storage,udisks_fixture
  storage.udisks_objects=lambda: udisks_fixture(json.loads(Path(os.environ['STORAGE_FIXTURE']).read_text())['blockdevices'])
- def call(path, interface, method, *args):
+ def call(path, interface, method, *args, uuid=None):
   p=Path(os.environ['STORAGE_FIXTURE']); data=json.loads(p.read_text())
   part=next(c for d in data['blockdevices'] for c in d['children'] if c['path']==path)
   if method=='Unlock':
@@ -511,9 +530,23 @@ p.write_text(json.dumps(data))
             rows = [r for r in self.rows(provider) if r.get("group") == "disks"]
             self.assertEqual(len(rows), 3, rows)
             self.assertTrue(all(r.get("tool") is None and not r.get("more") for r in rows), rows)
-            self.assertTrue(rows[1]["columns"][0].startswith("465.7 GB, ext4, mounted at /"), rows[1])
+            self.assertEqual([r["text"] for r in rows], ["nvme0n1", "nvme0n1p1", "nvme0n1p2"])
+            self.assertEqual(rows[0]["columns"], ["Internal NVMe, 476.8 GB"])
+            self.assertTrue(rows[1]["columns"][0].startswith("root, 465.7 GB, ext4, mounted at /"), rows[1])
             self.assertEqual(rows[2]["columns"], ["7.5 GB, swap"])
             self.assertFalse(any((r.get("tool") or {}).get("arguments", {}).get("name", "").startswith("drive:") and "nvme" in json.dumps(r) for r in self.rows(provider)))
+
+    def test_a_passphrase_that_is_no_single_line_is_refused_before_anything_runs(self):
+        self.fixture.write_text(json.dumps({"blockdevices": [luks("/dev/sdb", "Vault", "1")]}))
+        with Provider(self, section="storage") as provider:
+            target = next(r["tool"]["arguments"]["name"] for r in self.rows(provider) if (r.get("tool") or {}).get("name") == "storage_unlock")
+            for bad in (CANARY + "\nmore", CANARY + "\u0000more", [CANARY], "x" * 257):
+                with self.subTest(bad=str(bad)[:12]):
+                    got = provider.call("storage_unlock", name=target, password=bad)
+                    self.assertTrue(got.get("isError") or got.get("error"), got)
+                    self.assertIn("one line", json.dumps(got))
+            data = json.loads(self.fixture.read_text())
+            self.assertNotIn("children", data["blockdevices"][0]["children"][0])
 
     def test_stale_authorized_selection_cannot_mount_replacement(self):
         with Provider(self, section="storage") as provider:

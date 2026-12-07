@@ -12570,14 +12570,16 @@ JSON
     _stfs=$(jq -r '.rows[] | select(.text == "BACKUP") | .tool.arguments.name' "$H/s.json")
     _stdrive=$(jq -r '.rows[] | select(.text == "BACKUP") | .more[] | select(.name == "storage_eject") | .arguments.name' "$H/s.json")
     jq -e --arg fs "$_stfs" --arg drive "$_stdrive" '.state == "3 drives"
-        and ([.rows[] | .text] == ["BACKUP", "sdb2", "data", "cam era is encrypted", "465.7 GB, 190.7 GB free"])
+        and ([.rows[] | .text] == ["BACKUP", "sdb2", "data", "unlock cam era", "465.7 GB, 190.7 GB free", "nvme0n1", "nvme0n1p2"])
         and ($fs | test("^fs:[a-f0-9]{64}$")) and ($drive | test("^drive:[a-f0-9]{64}$"))
         and (.rows[0] | .sign == "ring" and .tool == {name: "storage_mount", arguments: {name: $fs}} and .group == "SanDisk Ultra (sdb)" and .columns == ["28.9 GB"])
         and (.rows[0].more == [{name: "storage_eject", arguments: {name: $drive}, said: "eject"}])
-        and (.rows[1].more == .rows[0].more) and .rows[3].tool == null
+        and (.rows[1].more == .rows[0].more) and .rows[3].tool.name == "storage_unlock" and .rows[3].tool.ask == ["password"]
         and (.rows[4].group == "this computer" and .rows[4].more == [])
+        and ([.rows[5,6] | .group, .tool, (.more // [] | length)] == ["disks", null, 0, "disks", null, 0])
+        and (.rows[5].columns == ["WD SN770, 476.9 GB"]) and (.rows[6].columns[0] | startswith("475.9 GB, ext4, mounted at /"))
         and (.rows[0].page | startswith("spark-shell://storage/page/"))' "$H/s.json" >/dev/null \
-        && ok "storage rows: exact volume and drive identities survive grouping; native mounted and encrypted filesystems remain visible" || bad "storage rows" "$(cat "$H/s.json")"
+        && ok "storage rows: exact volume and drive identities survive grouping; native mounted filesystems remain visible, an encrypted one is unlocked, the disks inside are shown to look at" || bad "storage rows" "$(cat "$H/s.json")"
     rm -f "$HOME/udisks.log"
     mcp_person storage "$(call 1 storage_mount "$(jq -cn --arg id "$_stfs" '{name:$id}')")" "$(call 2 storage_mount '{"name":"nothing"}')"
     ans 1 | jq -e --arg id "$_stfs" '.result.structuredContent | .receipt == "volume mounted" and .undo == {name:"storage_unmount",arguments:{name:$id}}' >/dev/null \
@@ -12649,7 +12651,7 @@ JSON
     blk ''; touch "$HOME/udisks.no"; out=$(sh "$SH" desktop storage mount "$_stfs" 2>&1 || :); rm -f "$HOME/udisks.no"
     [ "$out" = 'the native storage service refused the request; check permissions and open files' ] && ok "desktop storage mount: native permission refusal is reported without untrusted diagnostics" || bad "storage refused" "$out"
     out=$(sh "$SH" desktop storage 2>&1 || :)
-    [ "$out" = "$(printf 'SanDisk Ultra (sdb)  28.9 GB\n  BACKUP  28.9 GB\n  sdb2  1.0 MB\nWD Elements (sdc)  931.5 GB\n  data  mounted at /mnt/data\nmmcblk0 (mmcblk0)  59.5 GB\n  cam era  59.5 GB\nthis computer  465.7 GB, 190.7 GB free')" ] && ok "desktop storage: each drive, its parts, this computer's free space" || bad "storage cli" "$out"
+    [ "$out" = "$(printf 'SanDisk Ultra (sdb)  28.9 GB\n  BACKUP  28.9 GB\n  sdb2  1.0 MB\nWD Elements (sdc)  931.5 GB\n  data  mounted at /mnt/data\nmmcblk0 (mmcblk0)  59.5 GB\n  cam era  59.5 GB\nthis computer  465.7 GB, 190.7 GB free\nWD SN770 (nvme0n1)  476.9 GB\n  nvme0n1p2  475.9 GB, ext4, mounted at /, 190.7 GB free')" ] && ok "desktop storage: each drive, its parts, this computer's free space" || bad "storage cli" "$out"
     out=$(sh "$SH" desktop storage open "$_stfs" 2>&1 || :); [ "$out" = 'the selected volume is at /run/media/ada/BACKUP' ] && grep -qx 'mount --block-device /dev/sdb1 --no-user-interaction' "$HOME/udisks.log" && ok "desktop storage open: a part not mounted is mounted first; away from the desktop, where it is" || bad "storage open" "$out"
     out=$(SPARK_SHELL_NO_UDISKS=1 sh "$SH" panel storage --list 2>&1 | sed -n 2p)   # GitHub's Ubuntu runner has a udisksctl of its own: the switch, never PATH
     [ "$out" = "  storage    udisksctl is not installed (spark-shell on desktop)	storage show" ] && ok "storage: no udisks2, said first" || bad "storage no udisks" "$out"

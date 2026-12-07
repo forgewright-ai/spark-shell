@@ -9963,3 +9963,9 @@ msgstr "aquí solo se desbloquea un volumen cifrado de una unidad extraíble"
 
 msgid "the volume asks for its passphrase"
 msgstr "el volumen pide su frase de contraseña"
+
+msgid "the passphrase is one line of text, 256 characters at most"
+msgstr "la frase de contraseña es una línea de texto, de 256 caracteres como máximo"
+
+msgid "the encrypted volume has no UUID; use the native tools"
+msgstr "el volumen cifrado no tiene UUID; usa las herramientas nativas"

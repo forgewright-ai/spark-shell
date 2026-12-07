@@ -89,7 +89,7 @@ def snapshot():
                 raise ValueError()
             label = node.get("label") or " ".join(str(node.get(k) or "").strip() for k in ("vendor", "model")).strip() or Path(path).name
             row = dict(id=target, drive=drive, parent=parent, kind=kind,
-                path=path, label=label, size=int(node.get("size") or 0),
+                path=path, label=label, size=int(node.get("size") or 0), uuid=node.get("uuid") or "",
                 filesystem=node.get("fstype") or "", mounts=[m for m in mounts if m],
                 removable=any(disk.get(k) in (True, 1, "1") for k in ("rm", "hotplug")),
                 identifiable=bool(disk["incarnation"]))
@@ -149,10 +149,11 @@ def udisks_objects():
         raise Refused("native drive power-off information is unavailable", "unconfirmed") from exc
 
 
-def udisks_block(objects, path):
-    """The one UDisks block object of a device path."""
+def udisks_block(objects, path, uuid=None):
+    """The one UDisks block object of a device path, and of its UUID when one is given: never a volume that took the path since."""
     found = [name for name, interfaces in objects.items() if "org.freedesktop.UDisks2.Block" in interfaces
-             and bytes(interfaces["org.freedesktop.UDisks2.Block"].get("Device", [])).rstrip(b"\0") == os.fsencode(path)]
+             and bytes(interfaces["org.freedesktop.UDisks2.Block"].get("Device", [])).rstrip(b"\0") == os.fsencode(path)
+             and (uuid is None or str(interfaces["org.freedesktop.UDisks2.Block"].get("IdUUID", "")) == uuid)]
     if len(found) != 1:
         raise Refused("the selected drive changed in UDisks; refresh the devices")
     return found[0]
@@ -166,18 +167,20 @@ def authentication():
         yield
 
 
-def udisks_call(path, interface, method, *args):
+def udisks_call(path, interface, method, *args, uuid=None):
     import dbus
-    block = udisks_block(udisks_objects(), path)
+    block = udisks_block(udisks_objects(), path, uuid)
     proxy = dbus.SystemBus().get_object("org.freedesktop.UDisks2", block)
     with authentication():
         return getattr(dbus.Interface(proxy, "org.freedesktop.UDisks2." + interface), method)(*args, timeout=120)
 
 
-def encrypted(path, method, *args):
+def encrypted(item, method, *args):
     """Unlock or Lock through UDisks; its refusal said in our words, never its own, which may echo what it was given."""
+    if not item["uuid"]:
+        raise Refused("the encrypted volume has no UUID; use the native tools")
     try:
-        return udisks_call(path, "Encrypted", method, *args, {})
+        return udisks_call(item["path"], "Encrypted", method, *args, {}, uuid=item["uuid"])
     except Refused:
         raise
     except Exception as exc:
@@ -253,10 +256,19 @@ def settled(target, unlocked):
         time.sleep(.05)
 
 
+PASSPHRASE = re.compile(r"[^\x00-\x1f\x7f]{0,256}")
+
+
 def passphrase():
-    """The person's passphrase: one line on stdin, never an argument, a file or the environment."""
-    line = sys.stdin.readline(4096)
-    return line[:-1] if line.endswith("\n") else line
+    """The person's passphrase: one line of text on stdin, never an argument, a file or the environment."""
+    line = sys.stdin.buffer.readline(4096)
+    try:
+        text = line.removesuffix(b"\n").decode("utf-8")
+    except UnicodeDecodeError:
+        text = None   # never printed: the bytes may be the passphrase
+    if text is None or not PASSPHRASE.fullmatch(text):
+        raise Refused("the passphrase is one line of text, 256 characters at most")
+    return text
 
 
 def unlock(target, secret):
@@ -267,7 +279,7 @@ def unlock(target, secret):
     if clear is None:
         if not secret:
             raise Refused("the volume asks for its passphrase", "needs-password")
-        encrypted(item["path"], "Unlock", secret)
+        encrypted(item, "Unlock", secret)
         secret = None   # held no longer than the one call; Python cannot zero a string, so this is all it can do
         clear = settled(item["id"], True)
     if not clear["mounts"]:
@@ -285,7 +297,7 @@ def lock(rows, item):
     if clear is not None:
         if clear["mounts"]:
             mount_transition(clear, False)
-        encrypted(item["path"], "Lock")
+        encrypted(item, "Lock")
         settled(item["id"], False)
     return {"status": "succeeded", "receipt": "volume locked"}
 
@@ -330,7 +342,7 @@ def act(action, target):
             now = snapshot()
             for volume in [r for r in now if r["drive"] == target and r["filesystem"] == ENCRYPTED and cleartext(now, r)]:
                 original.discard(cleartext(now, volume)["id"])
-                encrypted(volume["path"], "Lock")
+                encrypted(volume, "Lock")
                 settled(volume["id"], False)
                 completed += 1
             now, current = revalidate(item, mounts=False)
