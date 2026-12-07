@@ -11,7 +11,7 @@ LANG_FN=''    # the generated catalog file; empty in English
 LANG_NOW=en
 LANG_POINT=.   # the decimal mark of the language: a size or a measure goes through lang_num
 lang_have() {   # lang_have CODE -- a catalog for CODE is shipped; CODE is a language (es) or a language and its region (pt_BR)
-    case $1 in [a-z][a-z]|[a-z][a-z]_[A-Z][A-Z]) [ -f "$LANG_DIR/$1.po" ] ;; *) return 1 ;; esac
+    case $1 in [[:lower:]][[:lower:]]|[[:lower:]][[:lower:]]_[[:upper:]][[:upper:]]) [ -f "$LANG_DIR/$1.po" ] ;; *) return 1 ;; esac
 }
 lang_codes() {   # -> the codes with a catalog, one a line
     for _lgc in "$LANG_DIR"/*.po; do [ -f "$_lgc" ] || continue; _lgc=${_lgc##*/}; printf '%s\n' "${_lgc%.po}"; done
@@ -34,7 +34,7 @@ lang_resolve() {   # lang_resolve -- sets LANG_NOW to the code in use now; no pr
         while IFS= read -r _lgl || [ -n "$_lgl" ]; do
             case $_lgl in LANG_UI=*) _lgr=${_lgl#LANG_UI=} ;; esac
         done < "$CONFIG"
-        case $_lgr in [a-z][a-z]|[a-z][a-z]_[A-Z][A-Z]) ;; *) _lgr='' ;; esac
+        case $_lgr in [[:lower:]][[:lower:]]|[[:lower:]][[:lower:]]_[[:upper:]][[:upper:]]) ;; *) _lgr='' ;; esac
     fi
     if [ -n "$_lgr" ]; then if lang_have "$_lgr"; then LANG_NOW=$_lgr; else LANG_NOW=en; fi; return 0; fi
     lang_from "${LC_ALL:-${LC_MESSAGES:-${LANGUAGE:-${LANG:-}}}}"

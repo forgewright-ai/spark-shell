@@ -197,7 +197,7 @@ config_load() {
     case $WEEK_START in sunday|monday) ;; *) refuse "WEEK_START is sunday or monday" ;; esac
     export CLOCK_FORMAT WEEK_START
     : "${LANG_UI:=auto}"
-    case $LANG_UI in auto|[a-z][a-z]|[a-z][a-z]_[A-Z][A-Z]) ;; *) refuse "LANG_UI is auto, or a language code such as en, es or pt_BR" ;; esac
+    case $LANG_UI in auto|[[:lower:]][[:lower:]]|[[:lower:]][[:lower:]]_[[:upper:]][[:upper:]]) ;; *) refuse "LANG_UI is auto, or a language code such as en, es or pt_BR" ;; esac
     export LANG_UI
     # the mouse and the touchpad, each its own (v0.169): a config of before keeps its pointer settings for both
     : "${MOUSE_SPEED:=${POINTER_SPEED:-0}}" "${MOUSE_ACCEL:=adaptive}" "${MOUSE_SCROLL:=${POINTER_SCROLL:-off}}" "${MOUSE_SCROLL_SPEED:=1}" "${MOUSE_PRIMARY:=left}"
