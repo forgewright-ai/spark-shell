@@ -68,7 +68,7 @@ files_netdrives() {   # -> NAME<tab>FOLDER per share gvfs-fuse holds; gvfs is as
         case $_fnf in *'*') ;; *) _fnk="$_fnk$_fnf$TAB" ;; esac   # the names alone: a stat would wait on a server that may not answer
     done
     [ -n "$_fnk" ] || return 0
-    _fnk="$_fnk$(cksum < "$NETDRIVES" 2>/dev/null)"   # and the saved names
+    _fnk="$_fnk$(cksum 2>/dev/null < "$NETDRIVES")"   # and the saved names
     if [ "$(cat "$TMP/netdrive.fuse.key" 2>/dev/null)" != "$_fnk" ]; then
         netdrive_rows | awk -F '\037' '$3 ~ /^\// { print $2 "\t" $3 }' > "$TMP/netdrive.fuse"
         if [ -s "$TMP/netdrive.fuse" ]; then printf '%s' "$_fnk" > "$TMP/netdrive.fuse.key"; else rm -f "$TMP/netdrive.fuse.key"; fi   # none read: asked again next time

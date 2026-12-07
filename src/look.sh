@@ -157,8 +157,8 @@ pic_magic() {   # pic_magic FILE -> 0 for PNG, JPEG, GIF or WebP magic
     case $({ od -An -tx1 -N12 < "$1"; } 2>/dev/null | tr -d ' \n') in 89504e470d0a1a0a*|ffd8ff*|47494638*|52494646????????57454250) return 0 ;; *) return 1 ;; esac
 }
 png_size() {   # png_size FILE -> "W H" from the PNG header, else nothing
-    [ "$(od -An -tx1 -N8 < "$1" 2>/dev/null | tr -d ' \n')" = 89504e470d0a1a0a ] || return 0
-    od -An -tu1 -j16 -N8 < "$1" 2>/dev/null | awk 'NF == 8 { print $1 * 16777216 + $2 * 65536 + $3 * 256 + $4, $5 * 16777216 + $6 * 65536 + $7 * 256 + $8 }'
+    [ "$(od -An -tx1 -N8 2>/dev/null < "$1" | tr -d ' \n')" = 89504e470d0a1a0a ] || return 0
+    od -An -tu1 -j16 -N8 2>/dev/null < "$1" | awk 'NF == 8 { print $1 * 16777216 + $2 * 65536 + $3 * 256 + $4, $5 * 16777216 + $6 * 65536 + $7 * 256 + $8 }'
 }
 pic_small() { pic_png "$1" "$2" 256; }   # pic_small PICTURE OUT -> a PNG 256 wide at most
 pic_png() {   # pic_png PICTURE OUT SIZE -> a PNG within SIZE square; else false (SPARK_SHELL_NO_THUMB, SPARK_SHELL_NO_SVG)

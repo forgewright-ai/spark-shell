@@ -4142,6 +4142,12 @@ for _ms in "x'; touch y; '" 'x"y' 'x$(id)' 'x`id`' 'x;y' 'x\y' 'x|y' "x
 y" ''; do ! wm_main_screen_lines "$_ms" > "$H/ms" || _msb="$_msb [$_ms]"; [ ! -s "$H/ms" ] || _msb="$_msb {$_ms}"; done
 [ -z "$_msb" ] && [ "$(wm_main_screen_lines 'Dell Inc., (DP-1) A+B/C:1_2')" = "$(printf 'workspace 1 output "%s"\nexec swaymsg focus output %s\n' 'Dell Inc., (DP-1) A+B/C:1_2' "'\"Dell Inc., (DP-1) A+B/C:1_2\"'")" ] \
     && ok "the main screen's lines: a plain id alone makes them" || bad "main screen lines" "$_msb | $(wm_main_screen_lines 'Dell Inc., (DP-1) A+B/C:1_2')"
+# a spark-dialog that ends between pgrep and the read of its cmdline (#93): the lock's and the idle watcher's loops say nothing
+mkdir -p "$H/gone/bin" "$H/gone/proc"; printf '#!/bin/sh\necho 4194399\n' > "$H/gone/bin/pgrep"; printf '#!/bin/sh\nexit 1\n' > "$H/gone/bin/pkill"; chmod +x "$H/gone/bin/pgrep" "$H/gone/bin/pkill"
+_gone=$(export BAR_PROC="$H/gone/proc" DIALOG_BIN="$H/gone/spark-dialog"; PATH="$H/gone/bin:$PATH"
+    eval "$(sed -n -e '/^wm_lock_procs() {/,/^}$/p' -e '/^wm_idle_stop() {/,/^}$/p' "$REPO/src/compositor.sh")"
+    { wm_lock_procs; wm_idle_stop 'lock'; } 2>&1 >/dev/null)
+[ -z "$_gone" ] && ok "a lock or idle watcher gone before its cmdline is read: nothing on stderr (#93)" || bad "cmdline gone" "$_gone"
 # X11's main screen (#173): the main screen named X11's primary once Xwayland runs, by its port; once only; nothing with no X11 or no xrandr
 mkdir -p "$H/xr"
 printf '#!/bin/sh\necho "$*" >> "$HOME/xrandr.log"\n[ "$1" != --listmonitors ] || cat "$HOME/xrandr.monitors" 2>/dev/null\n' > "$H/xr/xrandr"; chmod +x "$H/xr/xrandr"

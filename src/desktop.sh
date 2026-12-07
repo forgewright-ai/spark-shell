@@ -786,7 +786,7 @@ layout_capture() {   # layout_capture screen|area|window [--wait N]
     esac
     wm_capture "$@" "$_f" || { rm -f "$_f"; refuse "$(wm_missing capture-failed)"; }   # -c: the pointer in the picture
     _c=''
-    if wm_copy_here && wm_copy --type image/png < "$_f" 2>/dev/null; then _c=', and on the clipboard'; fi
+    if wm_copy_here && wm_copy --type image/png 2>/dev/null < "$_f"; then _c=', and on the clipboard'; fi
     # shellcheck disable=SC2088   # the path as you read it, a tilde and all
     echo "~/${_f#"$HOME"/}$_c"
 }
