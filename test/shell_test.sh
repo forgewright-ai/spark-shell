@@ -1063,8 +1063,11 @@ for _lgs in about system display; do
     [ -n "$_lgn1" ] && [ "$_lgn1" -gt 0 ] && [ "$_lgn1" = "$_lgn2" ] && [ "$_lgn1" = "$_lgn3" ] && ok "language: the $_lgs page has the same $_lgn1 rows in English, Spanish and Brazilian Portuguese" || bad "language: $_lgs rows en/es/pt_BR" "en=$_lgn1 es=$_lgn2 pt_BR=$_lgn3"
 done
 # a region: its own catalog first (pt_BR.UTF-8 is pt_BR), else the bare language (es_MX.UTF-8 is es); pt_PT has none
+rm -f "$H/.config/spark-shell/config"   # use es above kept LANG_UI=es, which wins over the locale
 _lg=$(for _lgl in pt_BR.UTF-8 es_MX.UTF-8 pt_PT.UTF-8 pt_BR; do env -u SPARK_LANG -u LC_ALL -u LC_MESSAGES -u LANGUAGE LANG=$_lgl sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; printf '%s ' \"\$LANG_NOW\""; done)
 [ "$_lg" = 'pt_BR es en pt_BR ' ] && ok "language: a locale's region reads its own catalog first (pt_BR.UTF-8 pt_BR, es_MX.UTF-8 es, pt_PT.UTF-8 English)" || bad "language: region" "$_lg"
+_lg=$(for _lgl in ../lang/es es/../es pt_br; do SPARK_LANG=$_lgl sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; printf '%s ' \"\$LANG_NOW\""; done)
+[ "$_lg" = 'en en en ' ] && ok "language: a code of another shape opens no file, even one that would reach a catalog (../lang/es)" || bad "language: code shape" "$_lg"
 printf 'LANG_UI=pt_BR\n' > "$H/.config/spark-shell/config"
 _lg=$(env -u SPARK_LANG -u LC_ALL -u LC_MESSAGES -u LANGUAGE LANG=C sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; printf '%s' \"\$LANG_NOW\"")
 [ "$_lg" = pt_BR ] && ok "language: LANG_UI=pt_BR in the config is Brazilian Portuguese" || bad "language: config pt_BR" "$_lg"
@@ -1074,8 +1077,8 @@ printf '%s\n' "$_lg" | grep 'language use pt_BR' | grep -q "$(printf 'portugu\30
 _lg=$(SPARK_LANG=en sh "$SH" panel language use pt_BR 2>&1); _lc=$(grep -c '^LANG_UI=pt_BR$' "$H/.config/spark-shell/config" 2>/dev/null || :)
 [ "$_lc" = 1 ] && ok "language: use pt_BR keeps LANG_UI=pt_BR in the config ($_lg)" || bad "language: use pt_BR" "$_lg"
 _lgbad=''
-for _lgc in pt-BR pt_br PT_BR ../lang/es es/../es; do st=0; SPARK_LANG=en sh "$SH" panel language use "$_lgc" >/dev/null 2>&1 || st=$?; [ "$st" -ne 0 ] || _lgbad="$_lgbad $_lgc"; done
-[ -z "$_lgbad" ] && [ "$(grep -c '^LANG_UI=' "$H/.config/spark-shell/config")" = 1 ] && grep -q '^LANG_UI=pt_BR$' "$H/.config/spark-shell/config" && ok "language: a code that is not ll or ll_CC is refused and not kept (pt-BR, pt_br, a path)" || bad "language: refuse shape" "kept:$_lgbad $(cat "$H/.config/spark-shell/config")"
+for _lgc in pt-BR xx_YY ../lang/es es/../es; do st=0; SPARK_LANG=en sh "$SH" panel language use "$_lgc" >/dev/null 2>&1 || st=$?; [ "$st" -ne 0 ] || _lgbad="$_lgbad $_lgc"; done
+[ -z "$_lgbad" ] && [ "$(grep -c '^LANG_UI=' "$H/.config/spark-shell/config")" = 1 ] && grep -q '^LANG_UI=pt_BR$' "$H/.config/spark-shell/config" && ok "language: a code that is not ll or ll_CC with a catalog is refused and not kept (pt-BR, xx_YY, a path)" || bad "language: refuse shape" "kept:$_lgbad $(cat "$H/.config/spark-shell/config")"
 rm -f "$H/.config/spark-shell/config"
 # Brazilian Portuguese counts 0 as one (plural=(n > 1)), dates read day de month de year, sizes take the decimal comma
 _lg=$(SPARK_LANG=pt_BR sh -c "REPO='$REPO'; . '$REPO/test/lang_fixture.sh'; tln 1 '%s note' '%s notes'; printf ' '; tln 3 '%s note' '%s notes'; printf ' '; tln 0 '%s note' '%s notes'")
