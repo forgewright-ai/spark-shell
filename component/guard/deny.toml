@@ -1,0 +1,25 @@
+# cargo-deny over the guard's crates: advisories, licences, and the
+# dialog's ban list of every crate that speaks to a network -- the guard
+# reads /proc and signals a process, nothing it runs leaves the machine.
+[graph]
+targets = ["x86_64-unknown-linux-gnu"]
+
+[advisories]
+version = 2
+yanked = "deny"
+
+[licenses]
+version = 2
+allow = ["MIT", "Apache-2.0"]
+
+[bans]
+multiple-versions = "allow"
+deny = [
+    { name = "reqwest" }, { name = "hyper" }, { name = "h2" }, { name = "ureq" }, { name = "curl" },
+    { name = "isahc" }, { name = "attohttpc" }, { name = "tungstenite" }, { name = "tokio" },
+    { name = "openssl" }, { name = "openssl-sys" }, { name = "native-tls" }, { name = "rustls" }, { name = "ring" },
+]
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

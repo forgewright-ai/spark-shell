@@ -1,0 +1,19 @@
+[package]
+name = "spark-guard"
+version = "0.200.0"
+edition = "2021"
+rust-version = "1.98"
+license = "MIT"
+repository = "https://github.com/forgewright-ai/spark-shell"
+publish = false
+description = "The memory guard: one of the person's programs stopped before memory runs out, never the desktop's"
+
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "spark-guard"
+path = "src/main.rs"
+
+[dependencies]
+libc = "0.2"

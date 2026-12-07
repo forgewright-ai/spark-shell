@@ -880,16 +880,17 @@ fi
 mv "$H/starship.aside" "$H/.local/bin/starship"
 out=$(sh "$SH" on --dry-run)
 printf '%s\n' "$out" | grep -q '^ok     prompt       starship 0.0-stub draws the prompt$' && ok "on: the prompt row names the starship it found" || bad "prompt ok" "$out"
-! grep -q 'STARSHIP_VERSION' "$SRC" && [ "$(grep -c 'curl -' "$SRC")" = 10 ] && grep -q '^    curl -fsIL --proto .=https,file. --proto-redir .=https. -o /dev/null "$DIALOG_URL/$1/spark-dialog.cdx.json"' "$SRC" && grep -q '^    curl -fsSL --proto .=https,file. --proto-redir .=https. -o "$_df" "$DIALOG_URL/$_rt/spark-dialog-$_dt"' "$SRC" \
+! grep -q 'STARSHIP_VERSION' "$SRC" && [ "$(grep -c 'curl -' "$SRC")" = 11 ] && grep -q '^    curl -fsIL --proto .=https,file. --proto-redir .=https. -o /dev/null "$DIALOG_URL/$1/spark-dialog.cdx.json"' "$SRC" && grep -q '^    curl -fsSL --proto .=https,file. --proto-redir .=https. -o "$_df" "$DIALOG_URL/$_rt/spark-dialog-$_dt"' "$SRC" \
     && grep -q '^    curl -fsSL --proto .=https,file. --proto-redir .=https. -o "$_plf" "$DIALOG_URL/$_plr/spark-wallpaper-$_plt"' "$SRC" \
     && grep -q '^    curl -fsSL --proto .=https,file. --proto-redir .=https. -o "$_pdf" "$DIALOG_URL/$_pdr/spark-winpad-$_pdt"' "$SRC" \
     && grep -q '^    curl -fsSL --proto .=https,file. --proto-redir .=https. -o "$_sbf" "$DIALOG_URL/$_sbr/spark-bar-$_sbt"' "$SRC" \
+    && grep -q '^    curl -fsSL --proto .=https,file. --proto-redir .=https. -o "$_mgf" "$DIALOG_URL/$_mgr/spark-guard-$_mgt"' "$SRC" \
     && grep -q '^    if ! curl -fsSL --proto .=https,file. --proto-redir .=https. --connect-timeout 30 -o "$_nz" "$NEON_URL"' "$SRC" && grep -q '^NEON_SHA256=[0-9a-f]\{64\} ' "$SRC" \
     && grep -q '^        if ! curl -fsSL --proto .=https,file. --proto-redir .=https. --connect-timeout 30 -o "$_nz" "$NEON_URL"' "$SRC" \
     && grep -q '^    curl -fsSL --proto .=https,file. --proto-redir .=https. -o "$SEMANTIC_MODEL.new" --connect-timeout 30 --speed-limit 1024 --speed-time 60 "$SEMANTIC_URL"' "$SRC" && grep -q '^SEMANTIC_SHA256=[0-9a-f]\{64\}$' "$SRC" \
     && grep -q 'curl --unix-socket "$SEMANTIC_SOCK" -sf -m 2 -o /dev/null http://localhost/health' "$SRC" \
     && grep -q '^    curl -fsSL --proto .=https,file. --proto-redir .=https. -o "$4" --connect-timeout 30 --speed-limit 1024 --speed-time 60 "$2"' "$SRC" \
-    && ok "spark-shell: four downloads, the release files of the dialog, of spark-wallpaper (#187), of spark-winpad (v0.133) and of spark-bar (v0.147), the font's (fetched by the faces row too, when the font row did not, #247) and the semantic search's model (v0.130), each checked against the sha256 pinned for it; one look that keeps nothing, whether a release is up; and one at the semantic search's own socket; no pinned version of anything else" || bad "a download survives" "$(grep -n 'STARSHIP_VERSION\|curl ' "$SH")"
+    && ok "spark-shell: four downloads, the release files of the dialog, of spark-wallpaper (#187), of spark-winpad (v0.133), of spark-bar (v0.147) and of spark-guard (v0.200), the font's (fetched by the faces row too, when the font row did not, #247) and the semantic search's model (v0.130), each checked against the sha256 pinned for it; one look that keeps nothing, whether a release is up; and one at the semantic search's own socket; no pinned version of anything else" || bad "a download survives" "$(grep -n 'STARSHIP_VERSION\|curl ' "$SH")"
 # the release keeps the two names an install asks for before it moves: the SBOM (from v0.152.1) and the dialog's musl name
 # (through v0.151); without either, an install on that side says "not published yet" for good (v0.152 did, to every one)
 _rl=$(grep -m1 'run: gh release create' "$REPO/.github/workflows/release.yml")
@@ -7449,8 +7450,8 @@ for _mf in "$REPO"/lib/motion_*.py; do _mn=${_mf##*/motion_}; wall_n=${_mn%.py};
 # every tool of every section: one name shape, one title shape, the hints spelled out, the destructive and read-only ones named
 : > "$H/tools.all"
 for s in lan wifi vpn firewall bt printers scanners out mic media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar home language layout apps system about undo files; do mcp_person "$s" "$(pinit spark-dialog)" "$(rq 1 tools/list)"; ans 1 | jq -c '.result.tools[]' >> "$H/tools.all"; done
-[ "$(grep -c '' "$H/tools.all")" = 279 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the thirty-five sections hold the 279 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+[ "$(grep -c '' "$H/tools.all")" = 280 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the thirty-five sections hold the 280 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # every word a provider gives the dialog starts lowercase (v0.176): each section's title, rows, groups, actions and the
 # values a step shows, and the pages a row opens; the theme's gallery, a collection and a work's pages too. A name
 # keeps its case: Wi-Fi, Bluetooth, a key, a device, an app, a theme, a collection
@@ -7702,9 +7703,9 @@ done
 mcp_person system "$(pinit spark-dialog)" "$(rq 1 tools/list)"; _pd=$(ans 1 | jq -r '[.result.tools[].name] | join(" ")')
 mcp system "$(rq 1 tools/list)" "$(call 2 system_update)"; _pn="$(ans 1 | jq -r '[.result.tools[].name] | join(" ")'); $(ans 2 | jq -r .error.message)"   # a client with no name
 mcp system "$(pinit spark)" "$(rq 1 tools/list)" "$(call 2 system_update)"; _ps=$(ans 1 | jq -r '[.result.tools[].name] | join(" ")')
-[ "$_pd" = 'system_check system_fix system_copy_details system_update system_update_system system_export system_front system_end system_measure system_clean_packages' ] \
-    && [ "$_pn" = "system_check system_copy_details system_export system_front system_end system_measure; system_update requires local human authorization for this call" ] \
-    && [ "$_ps" = 'system_check system_copy_details system_export system_front system_end system_measure' ] \
+[ "$_pd" = 'system_check system_fix system_copy_details system_update system_update_system system_export system_front system_end system_measure system_memory_guard system_clean_packages' ] \
+    && [ "$_pn" = "system_check system_copy_details system_export system_front system_end system_measure system_memory_guard; system_update requires local human authorization for this call" ] \
+    && [ "$_ps" = 'system_check system_copy_details system_export system_front system_end system_measure system_memory_guard' ] \
     && [ "$(ans 2 | jq -r .error.message)" = 'system_update requires local human authorization for this call' ] \
     && ok "provide system: a person's step to the dialog alone; spark, or a client with no name, sees the rest, and a call of one is refused in one line (v0.129.2)" || bad "person steps" "dialog: $_pd | no name: $_pn | spark: $_ps | $(ans 2)"
 mcp bt "$(call 1 bt_connect '{"name":"bt:x"}')"
@@ -7743,6 +7744,53 @@ _ac=$(. "$REPO/src/accounts.sh"; DISTRO=debian; accounts_can "users,sudo,lpadmin
     && [ "$_vs" = none ] && [ "$st" = 2 ] && [ "$_ve" = 'no session bus here' ] && [ "$st2" = 2 ] && [ "$_sl" = 'sleep_lock.py LOCK-COMMAND...' ] \
     && [ "$_ac" = "$(printf 'administer the machine, printers, virtual machines\nits own files and the desktop\nadminister the machine, devices')" ] \
     && ok "vault.py: a made password is 20 characters of every kind; with no session bus the state is none and a step is refused in one line, exit 2; sleep_lock.py with no command says its usage, exit 2; accounts_can names what the groups let an account do, the admin group by family (A2)" || bad "vault.py" "$_vg | $_vs | $st $_ve | $st2 $_sl | $_ac"
+# the memory guard (v0.200): its notification's words, critical and one of its category; its check row; the names it
+# is handed never to stop; a guard's lines counted into one notification. A stand-in for notify-send keeps its words
+MG=$H/guard; mkdir -p "$MG/bin" "$MG/proc" "$MG/old"
+printf '#!/bin/sh\nprintf "%%s|" "$@" >> "$HOME/guard/notify.log"; echo >> "$HOME/guard/notify.log"\n' > "$MG/bin/notify-send"; chmod +x "$MG/bin/notify-send"
+printf 'MemTotal:       16000000 kB\nMemFree:         2000000 kB\nMemAvailable:    6000000 kB\n' > "$MG/proc/meminfo"
+printf 'MemTotal:       16000000 kB\nMemFree:         2000000 kB\n' > "$MG/old/meminfo"
+mg_said() {   # mg_said N -> the notify-send stand-in's log once it holds N lines, five seconds at most
+    _mi=0; while [ "$_mi" -lt 50 ] && [ "$(cat "$MG/notify.log" 2>/dev/null | wc -l)" -lt "$1" ]; do sleep 0.1; _mi=$((_mi + 1)); done
+    sort "$MG/notify.log" 2>/dev/null || :   # each is sent by a process of its own: sorted, whichever wrote first
+}
+mg_notice() { rm -f "$MG/notify.log"; WAYLAND_DISPLAY=wayland-9 PATH="$MG/bin:$PATH" sh "$SH" desktop memory notice "$@" >/dev/null 2>&1 || return 0; mg_said 1; }
+_mgh='-a|spark-shell|-u|critical|-h|string:x-canonical-private-synchronous:x-spark-shell.memory|-c|x-spark-shell.memory|-A|default=open System|--|'
+_mg1=$(mg_notice 1 firefox); _mg3=$(mg_notice 3 firefox); _mg0=$(mg_notice 0); _mgq=$(mg_notice 1 'a;b$(x)')
+st=0; WAYLAND_DISPLAY=wayland-9 PATH="$MG/bin:$PATH" sh "$SH" desktop memory notice many firefox >/dev/null 2>&1 || st=$?
+[ "$_mg1" = "${_mgh}Memory ran out|Stopped firefox to keep the desktop running.|" ] && [ "$_mg3" = "${_mgh}Memory ran out|Stopped firefox and 2 more to keep the desktop running.|" ] \
+    && [ "$_mg0" = "${_mgh}Memory is running out|Nothing of yours is left to stop.|" ] && [ "$_mgq" = "${_mgh}Memory ran out|Stopped a?b??x? to keep the desktop running.|" ] && [ "$st" = 1 ] \
+    && ok "memory guard: its notification is critical and one of its category, says the program stopped, how many more, or that nothing of yours is left; a name's odd characters are not passed on (v0.200)" \
+    || bad "memory guard notice" "$_mg1 / $_mg3 / $_mg0 / $_mgq / $st"
+if [ "$(uname -s)" = Darwin ]; then
+    sh "$SH" check 2>/dev/null | grep -qx 'ok     memory       na (no desktop)' && ok "check: the memory guard's row on a Mac says there is no desktop (v0.200)" || bad "memory guard check row, macOS" "$(sh "$SH" check 2>&1 | grep memory)"
+else
+    cp "$cfg" "$MG/cfg"; sed -i.bak -e '/^DESKTOP=/d' -e '/^MEMORY_GUARD=/d' "$cfg"; rm -f "$cfg.bak"; echo 'DESKTOP=sway' >> "$cfg"
+    # a guard's stand-in: the names it was handed, three stops and one nothing, as the guard says them
+    printf '#!/bin/sh\nprintf "%%s\\n" "$@" > "$HOME/guard/handed"\necho "stopped firefox"; echo "stopped code"; echo "stopped notes sync"; echo nothing\n' > "$MG/bin/spark-guard"; chmod +x "$MG/bin/spark-guard"
+    mg_check() { SPARK_SHELL_PROC=$1 SPARK_SHELL_GUARD=$MG/bin/spark-guard sh "$SH" check 2>/dev/null | grep '^[A-Za-z]* *memory ' || :; }
+    _mgc1=$(mg_check "$MG/proc"); _mgc2=$(mg_check "$MG/old")
+    echo 'MEMORY_GUARD=no' >> "$cfg"; _mgc4=$(mg_check "$MG/proc")
+    [ "$_mgc1" = 'ok     memory       on: acts under 5%, 0.8 GB, from the next login' ] \
+        && [ "$_mgc2" = 'warn   memory       the kernel does not say how much memory is available, so the guard cannot run -- a kernel with MemAvailable in /proc/meminfo' ] \
+        && [ "$_mgc4" = 'ok     memory       off (MEMORY_GUARD=no)' ] \
+        && ok "check: the memory guard's row says on with its floor in words, off, and a kernel that does not say what is available (v0.200)" || bad "memory guard check row" "$_mgc1 / $_mgc2 / $_mgc4"
+    # off: nothing starts. On: the guard is handed every name of the compositor, of the terminal and of the desktop's own
+    # parts, and its lines become notifications
+    mg_start() { rm -f "$MG/notify.log" "$MG/handed"; XDG_RUNTIME_DIR=$MG SPARK_SHELL_PROC=$MG/proc SPARK_SHELL_GUARD=$MG/bin/spark-guard WAYLAND_DISPLAY=wayland-9 PATH="$MG/bin:$PATH" sh "$SH" desktop memory start >/dev/null 2>&1 || :; }
+    mg_start; _mgo=$(ls "$MG/handed" "$MG/notify.log" 2>/dev/null | wc -l | tr -d ' ')
+    sed -i.bak '/^MEMORY_GUARD=/d' "$cfg"; rm -f "$cfg.bak"
+    mg_start; _mgn=$(mg_said 4); _mgm=''
+    for _mgw in $(. "$REPO/src/compositor.sh"; . "$REPO/src/terminal.sh"; echo "$WM_OWN $TERM_OWN") spark-shell spark-dialog spark-bar spark-winpad spark-wallpaper spark-guard dbus-daemon pipewire wireplumber; do
+        grep -qxF -- "$_mgw" "$MG/handed" 2>/dev/null || _mgm="$_mgm $_mgw"
+    done
+    [ "$_mgo" = 0 ] && [ -z "$_mgm" ] \
+        && [ "$_mgn" = "$(printf '%s\n' "${_mgh}Memory ran out|Stopped firefox to keep the desktop running.|" "${_mgh}Memory ran out|Stopped firefox and 1 more to keep the desktop running.|" \
+            "${_mgh}Memory ran out|Stopped firefox and 2 more to keep the desktop running.|" "${_mgh}Memory is running out|Nothing of yours is left to stop.|" | sort)" ] \
+        && ok "memory guard: off starts nothing; on, the guard is handed the compositor's, the terminal's and the desktop's own names, and stops close together are one notification that counts them (v0.200)" \
+        || bad "memory guard start" "off: $_mgo | not handed:${_mgm:- none} | $(cat "$MG/handed" 2>&1 | paste -sd ' ' -) | $_mgn"
+    cp "$MG/cfg" "$cfg"
+fi
 # system (named tools through v0.152; v0.129): six utilities, a page each, and about; the check kept, a fake /proc, a
 # measured home; every step that ends or runs something held to its gate. Linux alone: macOS has no /proc and no system place
 if [ "$(uname -s)" != Darwin ]; then
@@ -7786,12 +7834,21 @@ if [ "$(uname -s)" != Darwin ]; then
     [ "$(rows 2 | jq -c '[.rows[] | select(.text != "") | [.text, .group, (.columns[0] // ""), (.tool.arguments.command // "")]]')" = '[["programs","problems","missing: fzf zoxide",""],["config files","problems","out of date: .tmux.conf",""],["screensaver","problems","no screen saver",""],["fix",null,"spark-shell on","spark-shell on"],["fix",null,"spark-shell desktop","spark-shell desktop"],["1 passed",null,"",""],["1 not applicable",null,"",""],["check again",null,"checked at '"$(date -d "@$(sed -n 1p "$_ts/check.last")" +%H:%M)"'",""]]' ] \
         && [ "$(rows 2 | jq -r .state)" = '3 problems' ] && [ "$(rows 3 | jq -c '[.rows[] | [.text, .columns[0]]]')" = '[["shell startup","sourced from .zshrc"]]' ] \
         && ok "system check: the problems by plain name, one fix for the two that share it, the passed and the not applicable counted apart, check again with its time" || bad "system check" "$(rows 2)"
-    [ "$(rows 4 | jq -c '[.rows[] | [.text, .columns, ([.more[].name] | join(" ")), .line]]')" = "$(jq -cn --arg s "$SEP" --arg o "$_onl" '[["firefox", ["0%", "3.1 MB"], "system_end", "firefox \($s) 0% cpu \($s) 3.1 MB \($s) 2 processes"],
+    [ "$(rows 4 | jq -c '[.rows[] | select(.id | startswith("system:program:")) | [.text, .columns, ([.more[].name] | join(" ")), .line]]')" = "$(jq -cn --arg s "$SEP" --arg o "$_onl" '[["firefox", ["0%", "3.1 MB"], "system_end", "firefox \($s) 0% cpu \($s) 3.1 MB \($s) 2 processes"],
             ["notes-sync.py", ["0%", "1.6 MB"], "system_end", "notes-sync.py \($s) 0% cpu \($s) 1.6 MB \($s) 1 process"], ["spark-dialog", ["0%", "1.6 MB"], "", "spark-dialog \($s) 0% cpu \($s) 1.6 MB \($s) 1 process"],
             ["sway", ["0%", "1.6 MB"], "", "sway \($s) 0% cpu \($s) 1.6 MB \($s) 1 process"], ["swaybar", ["0%", "1.6 MB"], "", "swaybar \($s) 0% cpu \($s) 1.6 MB \($s) 1 process"],
             ["udevd", ["0%", "1.6 MB"], "", "udevd \($s) 0% cpu \($s) 1.6 MB \($s) 1 process \($s) user \($o)"]]')" ] \
         && [ "$(rows 4 | jq -r .state)" = '8 processes' ] && [ "$(ans 5 | jq -r '.result.contents[0].text | fromjson | .lines[2:5] | join("|")')" = 'processes   2|ids         4194405, 4194406|user        you' ] \
         && ok "system running: a program its command's name (a script by its script), its processes one row, a kernel thread left out; end on the person's own alone, not the desktop's parts or the dialog; its view" || bad "system running" "$(rows 4) $(ans 5)"
+    # the memory guard's row closes the page, after a gap: its state, and the step to the other one
+    [ "$(rows 4 | jq -c '.rows[-2:] | [.[0].id, (.[1] | .id, .text, .columns, .line, .tool)]')" = "$(jq -cn --arg s "$SEP" '["system:gap:1", "system:memory-guard", "memory guard", ["on"], "memory guard \($s) on", {name: "system_memory_guard", arguments: {state: "off"}, said: "turn off"}]')" ] \
+        && ok "system running: the memory guard's row last, after a gap, on with the step that turns it off (v0.200)" || bad "system memory guard row" "$(rows 4 | jq -c '.rows[-2:]')"
+    _mgf=$(sh "$SH" panel system memory-guard off 2>&1) || :; _mgk=$(grep '^MEMORY_GUARD=' "$HOME/.config/spark-shell/config" || :)
+    _mgt=$(SPARK_SHELL_PROC=$MG/proc SPARK_SHELL_GUARD=$MG/bin/spark-guard sh "$SH" panel system memory-guard on 2>&1) || :
+    st=0; _mgb=$(sh "$SH" panel system memory-guard maybe 2>&1) || st=$?
+    [ "$_mgf" = 'memory guard off' ] && [ "$_mgk" = 'MEMORY_GUARD=no' ] && [ "$_mgt" = 'memory guard on: acts under 5%, 0.8 GB' ] && grep -qx 'MEMORY_GUARD=yes' "$HOME/.config/spark-shell/config" && [ "$st" != 0 ] \
+        && ok "system memory-guard: off and on kept in the config, said in one line with the floor in words; another word is refused (v0.200)" || bad "system memory guard setting" "$_mgf / $_mgk / $_mgt / $st $_mgb"
+    sed -i.bak '/^MEMORY_GUARD=/d' "$HOME/.config/spark-shell/config"; rm -f "$HOME/.config/spark-shell/config.bak"
     [ "$(said 6)" = 'sway is the desktop: use log out in power' ] && [ "$(said 7)" = 'the dialog closes with Esc' ] && [ "$(said 8)" = "udevd belongs to $_on and cannot be ended here" ] \
         && [ "$(said 9)" = 'nosuch is not running' ] && [ "$(said 10)" = 'firefox has no window' ] && [ "$(said 11)" = 'rm -rf / is not a fix the last check gave' ] \
         && [ "$(said 12)" = 'a terminal window needs the desktop' ] && [ "$(said 13)" = 'no supported package manager here' ] \
@@ -8639,7 +8696,7 @@ ok "config: DIALOG_ATTACH, DIALOG_MODEL and DIALOG_TALK take yes or no, DIALOG_A
 printf 'DESKTOP=sway\nAI_ACCESS=maybe\n' > "$HOME/.config/spark-shell/config"; st=0; out=$(sh "$SH" status 2>&1) || st=$?
 [ "$st" -eq 1 ] && printf '%s\n' "$out" | grep -q '^spark-shell: AI_ACCESS=maybe in .*: off, read or act$' && ok "config: AI_ACCESS takes off, read or act; anything else is refused in one line (A2)" || bad "AI_ACCESS refused" "st=$st $out"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
-grep -q "^CONFIG_UNSET=.* -u DIALOG_ATTACH -u DIALOG_ATTACH_TYPES -u DIALOG_MODEL -u DIALOG_TALK -u DIALOG_ANIMATION -u DIALOG_ICONS -u DIALOG_SPACING -u BAR_GLYPHS -u BAR_WORKSPACES -u GLYPH_FAMILY -u WALLPAPER_MOTION -u DISPLAY_IDLE -u DISPLAY_LOCK -u DISPLAY_SAVER -u KEYBOARD -u DO_NOT_DISTURB -u CLOCK_FORMAT -u WEEK_START -u WINPAD_PLACE -u WINPAD_WIDTH -u WINPAD_SIDE_WIDTH -u WINPAD_BAND -u WINPAD_VIEW -u WINPAD_HEIGHT -u VOICE -u VOICE_ENGINE -u VOICE_PREFIX -u VOICE_SUFFIX -u AI_ACCESS -u LANG_UI'" "$SRC" && grep -q '^AI_ACCESS=act$' "$REPO/config.example" && grep -q '^WINPAD_PLACE=bar$' "$REPO/config.example" && grep -q '^WINPAD_WIDTH=0$' "$REPO/config.example" && grep -q '^WINPAD_SIDE_WIDTH=36$' "$REPO/config.example" && grep -q '^WINPAD_BAND=off$' "$REPO/config.example" && grep -q '^WINPAD_VIEW=icons$' "$REPO/config.example" && grep -q '^WINPAD_HEIGHT=0$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH=yes$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH_TYPES=txt md$' "$REPO/config.example" && grep -q '^DIALOG_MODEL=yes$' "$REPO/config.example" && grep -q '^DIALOG_TALK=yes$' "$REPO/config.example" && grep -q '^DIALOG_ANIMATION=$' "$REPO/config.example" && grep -q '^DIALOG_ICONS=on$' "$REPO/config.example" && grep -q '^DIALOG_SPACING=groups$' "$REPO/config.example" && grep -q '^BAR_GLYPHS=signs$' "$REPO/config.example" && grep -q '^GLYPH_FAMILY=stone$' "$REPO/config.example" && grep -q '^BAR_WORKSPACES=5$' "$REPO/config.example" && grep -q '^WALLPAPER_MOTION=off$' "$REPO/config.example" \
+grep -q "^CONFIG_UNSET=.* -u DIALOG_ATTACH -u DIALOG_ATTACH_TYPES -u DIALOG_MODEL -u DIALOG_TALK -u DIALOG_ANIMATION -u DIALOG_ICONS -u DIALOG_SPACING -u BAR_GLYPHS -u BAR_WORKSPACES -u GLYPH_FAMILY -u WALLPAPER_MOTION -u DISPLAY_IDLE -u DISPLAY_LOCK -u DISPLAY_SAVER -u KEYBOARD -u DO_NOT_DISTURB -u MEMORY_GUARD -u CLOCK_FORMAT -u WEEK_START -u WINPAD_PLACE -u WINPAD_WIDTH -u WINPAD_SIDE_WIDTH -u WINPAD_BAND -u WINPAD_VIEW -u WINPAD_HEIGHT -u VOICE -u VOICE_ENGINE -u VOICE_PREFIX -u VOICE_SUFFIX -u AI_ACCESS -u LANG_UI'" "$SRC" && grep -q '^AI_ACCESS=act$' "$REPO/config.example" && grep -q '^WINPAD_PLACE=bar$' "$REPO/config.example" && grep -q '^WINPAD_WIDTH=0$' "$REPO/config.example" && grep -q '^WINPAD_SIDE_WIDTH=36$' "$REPO/config.example" && grep -q '^WINPAD_BAND=off$' "$REPO/config.example" && grep -q '^WINPAD_VIEW=icons$' "$REPO/config.example" && grep -q '^WINPAD_HEIGHT=0$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH=yes$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH_TYPES=txt md$' "$REPO/config.example" && grep -q '^DIALOG_MODEL=yes$' "$REPO/config.example" && grep -q '^DIALOG_TALK=yes$' "$REPO/config.example" && grep -q '^DIALOG_ANIMATION=$' "$REPO/config.example" && grep -q '^DIALOG_ICONS=on$' "$REPO/config.example" && grep -q '^DIALOG_SPACING=groups$' "$REPO/config.example" && grep -q '^BAR_GLYPHS=signs$' "$REPO/config.example" && grep -q '^GLYPH_FAMILY=stone$' "$REPO/config.example" && grep -q '^BAR_WORKSPACES=5$' "$REPO/config.example" && grep -q '^WALLPAPER_MOTION=off$' "$REPO/config.example" \
     && ok "config: the dialog's keys, the bar's set (#160) and the glyph family (#248) are unset for what spark-shell starts, and config.example shows their defaults, BAR_WORKSPACES the bar's five workspaces" || bad "dialog keys" "$(grep -n DIALOG "$REPO/config.example")"
 # the local gate (#155): every python3 test ci.yml runs is in the gate's list, read from ci.yml itself, with the lint and the
 # dialog's checks; the pre-push hook runs its quick part
@@ -8713,7 +8770,7 @@ guarded|10|src/bar.sh README.md src/login.sh spark-shell
 CASES
 [ -z "$_lb" ] && ok "test/lane.sh: a small fix in the user's side of the shell, the tests or the words is fast, to 400 lines; a component, a template, a helper, a proof, the config's module and a path it does not name are standard; the workflows, the hooks, the signers, the gate and the tagging rule, the entry, on and off, the update, the gallery, what becomes root's file, what a build is made by and a module that acts as root are guarded, and guarded wins" || bad "lanes by path" "$_lb"
 # the modules the list guards, by name: one that joins them leaves the fast lane, so it is named here
-_lm='accounts console core devices dialog font gallery login packages palette power quiet render seat semantic setup sound sparkbar storage undo voice winpad'
+_lm='accounts console core devices dialog font gallery login memory packages palette power quiet render seat semantic setup sound sparkbar storage undo voice winpad'
 _lb=''
 for _f in $_lm; do _lg=$(printf 'src/%s.sh\n' "$_f" | sh "$REPO/test/lane.sh" --paths | sed -n 's/^lane=//p'); [ "$_lg" = guarded ] || _lb="$_lb [src/$_f.sh: $_lg]"; done
 _lg=$(for _f in "$REPO"/src/*.sh; do _f=${_f##*/}; case " $_lm config " in (*" ${_f%.sh} "*) ;; (*) echo "src/$_f" ;; esac; done | sh "$REPO/test/lane.sh" --paths | grep -v '^jobs=' | tr '\n' ' ')
@@ -8871,7 +8928,7 @@ done
 _pd=$(tmpd); echo mine > "$_pd/kept"
 st=0; out=$(PROVE_DIR=$_pd sh "$REPO/test/prove.sh" 2>&1) || st=$?
 [ "$st" -eq 2 ] && [ "$(cat "$_pd/kept" 2>/dev/null)" = mine ] || _lb="$_lb [a folder not its own: st=$st $out]"
-[ "$(sh "$REPO/test/prove.sh" --list | grep -c '^proof ')" = 7 ] && sh "$REPO/test/prove.sh" --list | grep -qx 'suite as root' || _lb="$_lb [the steps: $(sh "$REPO/test/prove.sh" --list | tr '\n' ',')]"
+[ "$(sh "$REPO/test/prove.sh" --list | grep -c '^proof ')" = 8 ] && sh "$REPO/test/prove.sh" --list | grep -qx 'suite as root' || _lb="$_lb [the steps: $(sh "$REPO/test/prove.sh" --list | tr '\n' ',')]"
 [ -z "$_lb" ] && ok "test/prove.sh: every proof of ci.yml's desktop job is in it, with the gate and the suite as you and as CI's root; a folder it did not make is not touched" || bad "prove" "$_lb"
 # the want verb: one entry for words, the plan as JSON, a file asked about
 cat > "$H/.local/bin/spark" <<'STUB'

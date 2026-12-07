@@ -38,7 +38,7 @@ case ${1:-} in
     *) echo "usage: sh test/prove.sh [--quick | --list]" >&2; exit 2 ;;
 esac
 
-PROOFS='layout window desktop winpad voice bar journeys'   # the desktop job's, in its order; the journeys (test/journeys.py) in a bwrap of their own
+PROOFS='layout window desktop winpad voice bar memory journeys'   # the desktop job's, in its order; the journeys (test/journeys.py) in a bwrap of their own
 steps() {
     printf '%s\n' gate 'suite'
     [ -n "$quick" ] || { printf '%s\n' 'suite as root' 'native audio' 'native network' 'native VPN' 'native firewall'; for p in $PROOFS; do printf 'proof %s\n' "$p"; done; }
@@ -109,11 +109,12 @@ proof() {   # proof NAME -- one of the desktop job's proofs, on a headless sway 
             journeys)
                 for j in home live matrix loops notifications arrange; do REPLAY_DIR="$d" apart "$d" timeout 480 python3 -I "$REPO/test/replay.py" "$j" here || exit 1; done ;;
             bar) apart "$d" env SPARK_SHELL_WINPAD="$pad" SPARK_SHELL_BAR="$bar" timeout 600 python3 -I "$REPO/test/bar_desktop_proof.py" "$d/evidence" ;;
+            memory) apart "$d" timeout 300 python3 -I "$REPO/test/memory_proof.py" "$REPO/component/target/release/spark-guard" ;;
         esac
     )
 }
 builds() {   # the builds the proofs run, made here from the tree
-    for c in winpad bar dialog wallpaper; do (cd "component/$c" && fenced "$out/build-$c" cargo build --release --locked) || return 1; done
+    for c in winpad bar guard dialog wallpaper; do (cd "component/$c" && fenced "$out/build-$c" cargo build --release --locked) || return 1; done
 }
 left() {   # no process of the run is left. Every step ran with its home under the run's folder: a process whose own HOME is there is the run's, whatever its command says
     sleep 2
@@ -157,6 +158,7 @@ if [ -z "$quick" ]; then
         step "the builds the proofs run" builds
         for p in $PROOFS; do
             if [ "$p" = journeys ] && ! command -v bwrap >/dev/null 2>&1; then echo "skip  proof journeys (no bwrap here: CI's desktop job runs them)"; continue; fi
+            if [ "$p" = memory ] && [ "$(id -u)" != 0 ]; then echo "skip  proof memory (its cgroup takes root to make: CI's desktop job runs it)"; continue; fi
             step "proof $p" proof "$p"
         done
     else echo "skip  the desktop's proofs (no sway or no cargo here: CI's desktop job runs them)"; fi

@@ -115,6 +115,13 @@ TOUCHPAD_MOUSE_OFF=off
 # spark-shell desktop notifications do-not-disturb on or off sets this.
 DO_NOT_DISTURB=no
 
+# The memory guard: yes (the default) stops one of your programs when
+# available memory falls under 5%, before the desktop freezes, and a
+# notification says which. It never stops the desktop, the terminal or
+# another user's program. spark-shell system memory-guard on or off sets
+# this.
+MEMORY_GUARD=yes
+
 # The bar on the desktop's screen: yes (shown) or no (hidden). It shows
 # the workspaces, then the windows on the pad, a reminder that is due,
 # what plays, lan, bluetooth, wifi, sound out and mic, brightness, the

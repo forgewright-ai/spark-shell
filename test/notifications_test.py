@@ -61,6 +61,20 @@ class Records(unittest.TestCase):
         self.assertEqual(note(book, "again", replaces=42)["id"], 42, "one in the history keeps its id too")
         self.assertEqual(note(book, urgency=float("inf"))["urgency"], 1)
 
+    def test_one_that_stands_for_another_of_its_app_on_the_screen_takes_its_id(self):
+        book = Book()
+        memory = {notifications.STANDS_FOR: "memory"}
+        first = note(book, "Stopped a", **memory)
+        book.add(first, True)
+        book.add(note(book, "mail"), True)
+        again = note(book, "Stopped a and 1 more", **memory)
+        self.assertEqual(again["id"], first["id"])
+        book.add(again, True)
+        self.assertEqual(sorted(n["summary"] for n in book.shown), ["Stopped a and 1 more", "mail"])
+        self.assertNotEqual(book.note("other", 0, "s", "b", [], memory, -1)["id"], first["id"], "another app's word is its own")
+        book.close(first["id"])
+        self.assertNotEqual(note(book, "Stopped b", **memory)["id"], first["id"], "one that left the screen is not stood for")
+
 
 class Places(unittest.TestCase):
     def test_what_pops_up_and_what_goes_straight_to_the_history(self):

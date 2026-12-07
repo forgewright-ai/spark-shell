@@ -290,6 +290,7 @@ cmd_off() {   # cmd_off [desktop|login]
         semantic_off
         voice_off
         sparkbar_off
+        memory_off
         media_off
         notify_off
         machine_off
@@ -323,6 +324,7 @@ cmd_off() {   # cmd_off [desktop|login]
     mcp_off
     semantic_off
     [ "$OS" = Darwin ] || sparkbar_off
+    [ "$OS" = Darwin ] || memory_off
     [ "$OS" = Darwin ] || media_off
     [ "$OS" = Darwin ] || notify_off
     machine_off
@@ -359,6 +361,7 @@ off_would() {   # off_would [desktop|login]
     _mo=$(mcp_mine); [ -z "$_mo" ] || row would mcp "take$_mo off spark's MCP list"
     semantic_off
     [ "$OS" = Darwin ] || sparkbar_off
+    [ "$OS" = Darwin ] || memory_off
     ! machine_there || row would machine "remove what the desktop told spark's prompt line ($(files_home "$(machine_dir)"))"
     if [ "${1:-}" = desktop ]; then
         [ "$DESKTOP" = none ] || row would config "DESKTOP=none ($CONFIG)"
@@ -524,6 +527,7 @@ cmd_check_lines() {   # the checks, a row each; false when one fails
     check_apps
     check_bar
     check_top
+    memory_check
     if [ "$OS" != Darwin ] && [ "$DESKTOP" = sway ]; then sound_check; media_check; notify_check; portal_check; bt_check; storage_check; wifi_keys_check; firewall_check; power_check; fi
     [ "$fails" = 0 ]
 }

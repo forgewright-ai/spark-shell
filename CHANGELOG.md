@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.200
+
+- Memory guard: when memory is about to run out, spark-shell stops one
+  of your programs, never the desktop, and a notification says which.
+  It is on by default; the last row of system > running turns it off.
+
 ## v0.195.1
 
 - The bar, the pad and the dialog take serde_json 1.0.157, for two

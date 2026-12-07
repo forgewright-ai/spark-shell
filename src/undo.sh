@@ -61,6 +61,7 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
         home:spacing) pair_row "$(printf 'spacing %s' "$DIALOG_SPACING")" "$(tl 'app spacing %s' "$DIALOG_SPACING")" ;;
         home:semantic|home:attach|home:model) case $_a in semantic) _hv=$DIALOG_SEMANTIC; _hw='search by meaning' ;; attach) _hv=$DIALOG_ATTACH; _hw=attach ;; *) _hv=$DIALOG_MODEL; _hw=model ;; esac
             _hv=$(home_onoff "$_hv"); pair_row "$(printf '%s %s' "$_a" "$_hv")" "$(tl '%s %s' "$(tl "$_hw")" "$(tl "$_hv")")" ;;
+        system:memory-guard) pair_row "$(printf 'memory-guard %s' "$(memory_state)")" "$(tl 'memory guard %s' "$(tl "$(memory_state)")")" ;;
         home:types) pair_row "$(printf 'types %s' "$DIALOG_ATTACH_TYPES")" "$(tl 'attach takes %s' "$DIALOG_ATTACH_TYPES")" ;;
         bar:workspaces) pair_row "$(printf 'workspaces %s' "$BAR_WORKSPACES")" "$(tl 'bar workspaces %s' "$BAR_WORKSPACES")" ;;
         bar:tray) if [ "$BAR_TRAY" = yes ]; then pair_row "tray on" "$(tl 'tray on')"; else pair_row "tray off" "$(tl 'tray off')"; fi ;;

@@ -55,6 +55,7 @@ cmd_desktop() {
         --chat) python3 "$REPO/lib/home.py" open "$REPO/spark-shell" chat; return ;;
         home) if [ "${2:-}" = --file ]; then shift 2; home_view "$@"; else home_open "${2:-}"; fi; return ;;
         voice) shift; voice_cmd "$@"; return ;;
+        memory) shift; memory_cmd_desktop "$@"; return ;;
         keys) layout_keys; return ;;
         lock) theme_load 2>/dev/null || :; layout_lock; return ;;
         idle) shift; theme_load 2>/dev/null || :; layout_idle "$@"; return ;;   # a failed palette must not keep the lock away
@@ -812,11 +813,13 @@ layout_start() {   # layout_start PENDING -- sway on this console, PENDING a lay
     rm -f "$BAR_WS_ORDER" "$STATE_DIR/ws-pool"   # a new login
     st=0; _started=$(date +%s)
     sound_start "$log_dir/sound.log"
+    memory_start "$log_dir/guard.log"
     # no session bus from logind (Void): dbus-run-session, so a program's notification reaches the server
     _bus=''; notify_bus || ! command -v dbus-run-session >/dev/null 2>&1 || _bus=dbus-run-session
     # shellcheck disable=SC2086   # the -u words and the bus, split on purpose: sway and all it starts read the file, never a key from this login
     wm_start $CONFIG_UNSET $_bus 2>"$log_dir/$WM_NAME.log" || st=$?
     sound_stop
+    memory_stop
     semantic_stop
     notify_stop   # the server is this desktop's: the next one starts its own
     machine_rm now

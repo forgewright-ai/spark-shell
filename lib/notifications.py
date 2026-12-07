@@ -36,6 +36,7 @@ ACTIONS_MOST = 4
 PIPE_ROOM = 1 << 20  # the drawer's pipe: one that reads is never this far behind
 TAG = re.compile(r"</?[A-Za-z][^<>]{0,200}>")
 EXPIRED, DISMISSED, CLOSED = 1, 2, 3   # the reasons of NotificationClosed
+STANDS_FOR = "x-canonical-private-synchronous"   # a hint: the notification takes the place of the one its app sent under the same word
 TIMES = {0: 4000, 1: 6000, 2: 0}       # milliseconds on the screen by urgency; 0 stays until dismissed
 TIME_MOST = 60000
 
@@ -87,7 +88,7 @@ class Book:
 
     def note(self, app, replaces, summary, body, actions, hints, timeout, now=None):
         """A notification as an app sent it -> its record. One that replaces one held here, on the screen or in the
-        history, keeps its id."""
+        history, keeps its id; so does one that stands for another of its app on the screen (the STANDS_FOR hint)."""
         try:
             urgency = int(hints.get("urgency", 1))   # a byte on the bus
         except (TypeError, ValueError, OverflowError):
@@ -100,12 +101,16 @@ class Book:
             ms = min(int(timeout), TIME_MOST)
         pairs = [(str(actions[i]), cut(actions[i + 1], "label")) for i in range(0, len(actions) - 1, 2)]
         pairs = [(key, label) for key, label in pairs if len(key) <= KEY_MOST][:ACTIONS_MOST]
+        stands_for = cut(hints.get(STANDS_FOR, ""), "category")
+        if not replaces and stands_for:
+            replaces = next((n["id"] for n in self.shown if n["app"] == cut(app, "app") and n.get("stands_for") == stands_for), 0)
         nid = int(replaces) if replaces and any(n["id"] == replaces for n in self.shown + self.history) else 0
         if not nid:
             self.last = self.last + 1 if self.last < 0xFFFFFFFE else 1
             nid = self.last
         return {"id": nid, "app": cut(app, "app"), "summary": cut(summary, "summary"), "body": cut(plain(body), "body"),
-                "urgency": urgency, "category": cut(hints.get("category", ""), "category"), "actions": pairs, "ms": ms,
+                "urgency": urgency, "category": cut(hints.get("category", ""), "category"), "stands_for": stands_for,
+                "actions": pairs, "ms": ms,
                 "transient": bool(hints.get("transient", False)), "time": int(now if now is not None else time.time())}
 
     def pops(self, note, drawer):

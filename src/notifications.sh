@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- the notifications
-# sets: NOTIFY_NAME NOTIFY_OWN
+# sets: NOTIFY_NAME NOTIFY_OWN NOTIFY_STANDS_FOR
 # reads: MODE OS REPO SPARKBAR_NOTIFY STATE_DIR TMP US
 # spark-shell's own server (lib/notifications.py) holds the notifications' name on the session bus. It keeps the list
 # and writes it to one state file, and spark-bar notifications draws what pops up. sway starts it at login, and the
@@ -9,6 +9,7 @@
 # disturb go the other way, in a file of KEY=value lines the server reads at its start and when told to
 NOTIFY_NAME=org.freedesktop.Notifications
 NOTIFY_OWN=ai.forgewright.SparkShell.Notifications   # the server's own methods, beside the standard ones
+NOTIFY_STANDS_FOR=x-canonical-private-synchronous   # a notification's hint: it takes the place of the one its app sent under the same word (lib/notifications.py; mako and dunst know it too)
 notify_file() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-notifications.$1"; }   # notify_file state|look|log -> the server's file of that kind, in the runtime folder
 notify_here() { [ -z "${SPARK_SHELL_NO_NOTIFY:-}" ] && command -v python3 >/dev/null 2>&1 && command -v dbus-send >/dev/null 2>&1; }   # what the server and a step take; SPARK_SHELL_NO_NOTIFY: for the tests
 notify_bus() { [ -n "${DBUS_SESSION_BUS_ADDRESS:-}" ] || [ -S "${XDG_RUNTIME_DIR:-/nonexistent}/bus" ]; }   # its own bus, or logind's
@@ -135,15 +136,18 @@ notify_seen() {   # notify_seen [ID...] -- looked at, all by default (an id of 0
     notify_call "$NOTIFY_OWN.Seen" "array:uint32:${_nsi:-0}" >/dev/null || return 0
     bar_redraw
 }
-# notify_send CATEGORY SUMMARY [BODY [PLACE WORDS]] -- one of spark-shell's own. With PLACE, a click on it opens home
-# there, and WORDS say so on the card: notify-send waits for the click or the card's end, so it runs in a session of
-# its own and who sent it goes on. One too old to offer an action sends the card alone
+# notify_send [--critical] CATEGORY SUMMARY [BODY [PLACE WORDS]] -- one of spark-shell's own. With PLACE, a click on it
+# opens home there, and WORDS say so on the card: notify-send waits for the click or the card's end, so it runs in a
+# session of its own and who sent it goes on. One too old to offer an action sends the card alone. A critical one
+# stays until dismissed, shows through do not disturb, and takes the place of the one of its category still on the
+# screen (NOTIFY_STANDS_FOR, the hint a server knows that by)
 notify_send() {
+    _nsu=''; case $1 in --critical) shift; _nsu="string:$NOTIFY_STANDS_FOR:$1" ;; esac
     [ -n "${WAYLAND_DISPLAY:-}" ] && command -v notify-send >/dev/null 2>&1 || return 0
-    if [ -z "${4:-}" ]; then notify-send -a spark-shell -c "$1" -- "$2" "${3:-}" >/dev/null 2>&1 </dev/null || :; return 0; fi
-    _nsc='k=$(notify-send -a spark-shell -c "$1" -A "default=$5" -- "$2" "$3" 2>/dev/null) || { notify-send -a spark-shell -c "$1" -- "$2" "$3"; exit 0; }; [ "$k" != default ] || exec "$0" desktop home "$4"'
-    if command -v setsid >/dev/null 2>&1; then setsid sh -c "$_nsc" "$REPO/spark-shell" "$1" "$2" "${3:-}" "$4" "${5:-open it}" </dev/null >/dev/null 2>&1 &
-    else ( trap '' HUP; exec sh -c "$_nsc" "$REPO/spark-shell" "$1" "$2" "${3:-}" "$4" "${5:-open it}" ) </dev/null >/dev/null 2>&1 & fi
+    if [ -z "${4:-}" ]; then notify-send -a spark-shell ${_nsu:+-u critical -h "$_nsu"} -c "$1" -- "$2" "${3:-}" >/dev/null 2>&1 </dev/null || :; return 0; fi
+    _nsc='k=$(notify-send -a spark-shell ${6:+-u critical -h "$6"} -c "$1" -A "default=$5" -- "$2" "$3" 2>/dev/null) || { notify-send -a spark-shell ${6:+-u critical -h "$6"} -c "$1" -- "$2" "$3"; exit 0; }; [ "$k" != default ] || exec "$0" desktop home "$4"'
+    if command -v setsid >/dev/null 2>&1; then setsid sh -c "$_nsc" "$REPO/spark-shell" "$1" "$2" "${3:-}" "$4" "${5:-open it}" "$_nsu" </dev/null >/dev/null 2>&1 &
+    else ( trap '' HUP; exec sh -c "$_nsc" "$REPO/spark-shell" "$1" "$2" "${3:-}" "$4" "${5:-open it}" "$_nsu" ) </dev/null >/dev/null 2>&1 & fi
 }
 notify_other() {   # -> the program that shows the notifications when it is not spark-shell's server; nothing when ours does, or none does yet: the bus starts ours at the first one
     ! notify_pid >/dev/null || return 0

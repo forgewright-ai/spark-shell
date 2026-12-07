@@ -286,10 +286,12 @@ desktop_apply() {
     wallpaper_install
     sparkbar_install
     winpad_install
+    memory_install
     voice_install
     [ "$(look_inputs)" = "$_dai" ] || { EXPR=$(render_expr); desktop_look_apply; }   # a component came: the titles and the bar's lines follow
     sparkbar_session   # the bar first: the pad starts after it
     winpad_session
+    memory_session
     motion_row
     mcp_apply
     notify_apply

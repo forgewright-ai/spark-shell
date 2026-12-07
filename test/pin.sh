@@ -3,7 +3,7 @@
 # builds it: in the image ci.yml names by its digest, offline, in bwrap. A pin is then in the push that changes a
 # part, not in a second one after CI's red. CI builds it again, twice, and release.yml refuses another.
 #
-#   sh test/pin.sh [PART...]          build and write: dialog bar winpad ear wallpaper, or the parts named
+#   sh test/pin.sh [PART...]          build and write: dialog bar winpad guard ear wallpaper, or the parts named
 #   sh test/pin.sh --check [PART...]  build and compare, write nothing; exit 1 when a pin is not its build's
 #   sh test/pin.sh --fetch            the image, once: some 300 MiB from Docker Hub, each layer held to its sha256
 #
@@ -44,7 +44,7 @@ cp -R "$P/root/usr/local/cargo" "$P/cargo"; rm -rf "$P/cargo/registry"; mkdir -p
 for d in index cache; do cp -R "${CARGO_HOME:-$HOME/.cargo}/registry/$d" "$P/cargo/registry/$d"; done   # unpacked anew from the crates
 python3 -I test/pin_image.py --crates "$P/cargo/registry/cache" "$P"/tree/component/Cargo.lock "$P"/tree/component/*/Cargo.lock || no "a crate is not the one Cargo.lock names"
 rc=0
-for c in ${parts:-dialog bar winpad ear wallpaper}; do
+for c in ${parts:-dialog bar winpad guard ear wallpaper}; do
     env=component/$c/$c.env; key=$(printf '%s' "$c" | tr '[:lower:]' '[:upper:]')_SHA256_X86_64_LINUX_GNU
     [ "$(grep -c "^$key=" "$env")" = 1 ] || no "$env has not one line $key="
     asks=$(sed -n 's/^channel = "\(.*\)"/\1/p' "component/$c/rust-toolchain.toml" 2>/dev/null)
