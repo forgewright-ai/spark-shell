@@ -14,6 +14,11 @@
 - Every file is read back before its receipt: a PDF's pages are counted,
   a JPEG and a PNG are checked from start to end.
 
+## v0.195.1
+
+- The bar, the pad and the dialog take serde_json 1.0.157, for two
+  advisories on reading JSON: `RUSTSEC-2026-0649` and `RUSTSEC-2026-0650`.
+
 ## v0.195
 
 - Brazilian Portuguese: choose it in settings > language & region, or
