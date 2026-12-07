@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- the sections: a title, the rows and the act each
-# reads: APPS BAR_SYS LANG_NOW LAYOUTS_DIR LAYOUT_LAST OS PANEL_CACHE PANEL_DOT PANEL_GO PANEL_MARK PANEL_RING PANEL_SEP PANEL_TICK PANEL_WARN SAVER_NAMES SAVER_OWN SCRUB_JQ TAB TMP US WALL_GROUND_SAID
+# reads: APPS BAR_SYS LANG_NOW LAYOUTS_DIR LAYOUT_LAST OS PANEL_CACHE PANEL_DOT PANEL_GO PANEL_MARK PANEL_RING PANEL_SEP PANEL_TICK PANEL_WARN SCRUB_JQ TAB TMP US WALL_GROUND_SAID
 # a row is MARK<tab>TEXT<tab>ACTION [ARG]: the mark a sign or -, a
 # look-only row carries `show`
 panel_title() {   # panel_title SECTION -> the lines that say what opened the panel; glance: the date, the facts, an alarm line
@@ -41,6 +41,7 @@ panel_title() {   # panel_title SECTION -> the lines that say what opened the pa
         touchpad) echo "$(panel_col touchpad)$(tl 'tap to click %s' "$(tl "$TOUCHPAD_TAP")") $PANEL_SEP $(tl 'natural scroll %s' "$(tl "$TOUCHPAD_SCROLL")")" ;;
         keyboard) _k=$(kb_active); if [ -n "$_k" ]; then echo "$(panel_col keyboard)$_k $PANEL_SEP $(tln "$(printf '%s\n' $KEYBOARD | grep -c .)" '%s layout' '%s layouts')"; elif [ -n "$KEYBOARD" ]; then echo "$(panel_col keyboard)$KEYBOARD"; else echo "$(panel_col keyboard)$(tl '%s (default)' "${XKB_DEFAULT_LAYOUT:-us}")"; fi ;;
         bar) if [ "$DESKTOP_BAR" = yes ]; then echo "$(panel_col bar)$(tl 'shown %s' "$(bar_place_words "$BAR_POSITION")")"; else echo "$(panel_col bar)$(tl hidden) $PANEL_SEP $(tl '%s opens the dialog' "$(panel_keys "$(layout_keys | awk '$2 == "home.open." {print $1; exit}')")")"; fi ;;
+        home) echo "$(panel_col home)$(tl 'apps, search and ask')" ;;
         media) media_title ;;
         notifications) if ! notify_up || [ -n "$(notify_other)" ]; then echo "$(panel_col notifications)$(notify_why)"
             elif notify_dnd; then echo "$(panel_col notifications)$(tl 'do not disturb')"
@@ -135,6 +136,7 @@ panel_rows() {   # panel_rows SECTION [full] -> the rows; without `full` a long 
         notes) panel_rows_notes "$@" ;;
         reminders) panel_rows_reminders "$@" ;;
         bar) panel_rows_bar "$@" ;;
+        home) panel_rows_home "$@" ;;
         layout) panel_rows_layout "$@" ;;
         apps) panel_rows_apps "$@" ;;
         spark) printf '%s\t%s\tchat\n' "$PANEL_GO" "$(tl 'chat')" ;;
@@ -293,10 +295,17 @@ panel_rows_theme() {   # the look: the palettes, the saved themes, the custom ro
     printf -- '-\ttransparency\tshow\tscreen||||transparency\n'   # a value left and right change
     [ -z "$_de" ] || printf -- '-\tpointer\tshow\tscreen||||pointer\n'   # its list: default and the cursor themes here
     [ -z "$_sz" ] || printf -- '-\ttext size\tshow\ttext and bar||||text-size\n'
-    [ -z "$_de" ] || printf -- '-\ttext labels\tshow\ttext and bar||||text-labels\n'   # a switch: the bar's words in place of its icons
     printf -- '-\ticon set\tshow\ttext and bar||||icon-set\n'   # a value left and right change: the dialog's signs, and the bar's on the desktop
     [ "$OS" = Darwin ] || printf -- '-\tfont\tshow\ttext and bar||||font\n'   # a value left and right change: Monaspace's five; a Mac's text is Terminal.app's
-    [ -z "$_de" ] || printf -- '-\tdialog motion\tshow\tdialog||||dialog-motion\n-\tapp icons\tshow\tdialog||||app-icons\n-\tapp spacing\tshow\tdialog||||app-spacing\n'   # the dialog's transitions, opening their list; the apps' icons a switch; their space a value
+    [ -z "$_de" ] || printf -- '-\tdialog motion\tshow\tdialog||||dialog-motion\n'   # the dialog's transitions, opening their list
+    # the screensaver: the savers that run here, the one in use checked, its check moving in place; then the clock over
+    # the art while the art is in use, the one saver it acts on (v0.193: on display before, the clock on wallpaper)
+    [ -n "$_de" ] || return 0   # the idle screen is the desktop's
+    for _sv in $(saver_list); do
+        _svm=-; [ "$_sv" != "$DISPLAY_SAVER" ] || _svm=$PANEL_TICK
+        printf '%s\t%s\tsaver %s\tscreensaver||||saver-%s\n' "$_svm" "$_sv" "$_sv" "$_sv"
+    done
+    [ "$DISPLAY_SAVER" != art ] || printf -- '-\tclock over the art\tshow\tscreensaver||||clock\n'   # a switch
 }
 panel_rows_wallpapers() {   # the theme's wallpaper list: the drawings, each with its palette; then custom: a picture, a color, the ground
     _cur=$(wall_name); _cwp=$(wall_path)
@@ -323,17 +332,13 @@ panel_rows_window() {   # the arrangement, the captures, and (full) one row a wi
     printf '%s\t%s\tcapture screen\n%s\t%s\tcapture area\n%s\t%s\tcapture window\n' "$PANEL_GO" "$(tl 'capture the screen')" "$PANEL_GO" "$(tl 'capture an area')" "$PANEL_GO" "$(tl 'capture a window')"   # a picture, the dialog closed first; the keys beside them
     [ "${2:-}" != full ] || win_read | win_rows | while IFS="$TAB" read -r _l _i _g _t; do printf '%s\t%s\tfocus %s\t%s|%s\n-\tclose %s\tclose %s\n' "$PANEL_GO" "$_l" "$_i" "$_g" "$_t" "$_l" "$_i"; done
 }
-panel_rows_display() {   # the idle and lock minutes (the other picks in a full list), the saver, the brightness, then the screens
+panel_rows_display() {   # the idle and lock minutes (the other picks in a full list), the brightness, then the screens; the screensaver is theme's (v0.193)
     for _k in idle lock; do   # the minutes now, then the other picks in a full list
         if [ "$_k" = idle ]; then _v=$DISPLAY_IDLE; _w='idle screen'; else _v=$DISPLAY_LOCK; _w=lock; fi
         printf '%s\t%s %s\tshow\n' "$PANEL_TICK" "$_w" "$(idle_words "$_v")"
         [ "${2:-}" = full ] || continue
         for _m in 5 10 15 30 60 0; do [ "$_m" = "$_v" ] || printf -- '-\t%s %s\t%s %s\n' "$_w" "$(idle_words "$_m")" "$_k" "$_m"; done
     done
-    if saver_can; then   # the saver rows where python3 runs one: the one in use, then the others in a full list
-        printf '%s\t%s\tshow\n' "$PANEL_TICK" "$(tl 'screensaver %s' "$DISPLAY_SAVER")"
-        if [ "${2:-}" = full ]; then for _n in $SAVER_OWN $SAVER_NAMES; do [ "$_n" = "$DISPLAY_SAVER" ] || printf -- '-\t%s\tsaver %s\n' "$(tl 'screensaver %s' "$_n")" "$_n"; done; fi
-    fi
     _b=$(light_get); [ -z "$_b" ] || printf -- '-\tbrightness %s%%\tshow\n-\t%s\tbrightness up\n-\t%s\tbrightness down\n' "$_b" "$(tl 'brighter')" "$(tl 'dimmer')"
     ! wm_session || screen_rows | while IFS="$TAB" read -r _n _id _on _md _sc _x _y _w _h _mo _; do   # short, for the dialog's width: the port, the model, the mode, the scale
         if [ "$_on" = on ]; then printf -- '-\t%s\tshow\n' "$(tl 'screen %s %s %s%s %s scale %s' "$_n" "$PANEL_SEP" "${_mo:+$_mo $PANEL_SEP }" "$_md" "$PANEL_SEP" "$_sc")"; else printf -- '-\t%s\tshow\n' "$(tl 'screen %s %s off' "$_n" "$PANEL_SEP")"; fi
@@ -437,19 +442,32 @@ panel_rows_reminders() {   # the ones due (the first with done and a snooze), th
     [ -s "$TMP/rem.rows" ] || printf -- '-\t%s\tshow\t||||none\n' "$(tl 'no reminders ahead')"
     printf '%s\t%s\tadd\n' "$PANEL_GO" "$(tl 'new reminder')"
 }
-panel_rows_bar() {   # the place, a check; then the text size, the workspaces and the tray. A place is one word under its group, so
-    # the dialog sets the three side by side on one row (v0.161); the state line keeps the words of a sentence
+panel_rows_bar() {   # the place, a check; then the size, the workspaces, the text labels, the tray and the motion, under no heading
+    # (v0.193). A place is one word under its group, so the dialog sets the three side by side on one row (v0.161); the
+    # state line keeps the words of a sentence. Then the pad's own group, the modules, and reset last
     _bpn=$(bar_place)
     for _bp in top bottom hidden; do
         _bpa=$_bp; [ "$_bp" != hidden ] || _bpa=off
         if [ "$_bp" = "$_bpn" ]; then printf '%s\t%s\tshow\tplace\n' "$PANEL_TICK" "$_bp"; else printf -- '-\t%s\t%s\tplace\n' "$_bp" "$_bpa"; fi
     done
-    printf -- '-\ttext size\tshow\tappearance||||text-size\n-\tworkspaces\tshow\tappearance||||workspaces\n-\tapp icons (the tray)\tshow\tappearance||||tray\n'
+    printf -- '-\tsize\tshow\t||||size\n-\tworkspaces\tshow\t||||workspaces\n'
+    [ "$OS" = Darwin ] || [ "$DESKTOP" != sway ] || printf -- '-\ttext labels\tshow\t||||text-labels\n'   # a switch: the bar's words in place of its icons (theme's before v0.193)
+    printf -- '-\tsystem tray\tshow\t||||tray\n-\tmotion\tshow\t||||motion\n'   # switches: the apps' icons at the bar's end; a number flowing to its new level
+    # the pad, where minimized windows wait (v0.193): its place and size, as a drag sets them, its view and its band
+    [ "$OS" = Darwin ] || printf -- '-\tplace\tshow\tpad||||pad-place\n-\twidth\tshow\tpad||||pad-width\n-\twidth at a side\tshow\tpad||||pad-side\n-\theight\tshow\tpad||||pad-height\n-\tview\tshow\tpad||||pad-view\n-\tband\tshow\tpad||||pad-band\n'
     # the status's modules this machine has, a group's under its words, in the bar's order (v0.171): left and right
     # change how much of one the bar shows, Ctrl+Up and Ctrl+Down move it. Where sway's bar draws, it shows every one
-    [ -z "$(sparkbar_no_pins pin)" ] || return 0
-    arrange_rows | while IFS="$TAB" read -r _brn _brt _brg _brr; do printf -- '-\t%s\tshow\t%s||||module-%s\n' "$_brt" "$_brg" "$_brn"; done   # a module's row by its name
-    printf '%s\t%s\tmove default\torder\n' "$PANEL_GO" "$(tl 'reset to default')"
+    if [ -z "$(sparkbar_no_pins pin)" ]; then
+        arrange_rows | while IFS="$TAB" read -r _brn _brt _brg _brr; do printf -- '-\t%s\tshow\t%s||||module-%s\n' "$_brt" "$_brg" "$_brn"; done   # a module's row by its name
+        printf '%s\t%s\tmove default\torder\n' "$PANEL_GO" "$(tl 'reset to default')"
+    fi
+}
+panel_rows_home() {   # home's settings (v0.193): its apps, its search, and what the composer offers; talk opens its own page in the dialog
+    printf -- '-\tapp icons\tshow\tapps||||app-icons\n-\tapp spacing\tshow\tapps||||app-spacing\n'
+    printf -- '-\tsearch by meaning\tshow\tsearch||||semantic\n'
+    printf -- '-\tattach\tshow\task||||attach\n-\tfile types\tshow\task||||types\n-\tmodel\tshow\task||||model\n'
+    [ "$DIALOG_TALK" != yes ] || [ "$(accounts_ai)" = off ] || printf -- '-\ttalk\tshow\task||||talk\n'   # as the composer offers it: its page is the dialog's own
+    [ -n "$(spark_bin)" ] || printf -- '-\t%s\tshow\task||||no-spark\n' "$(tl 'search by meaning, attach, model and talk need spark, which is not here')"
 }
 panel_rows_layout() {   # the saved layouts with a rename each, what spark also suggested last, the recent ones not saved, then save
     if [ -d "$LAYOUTS_DIR" ] && [ -n "$(ls -A "$LAYOUTS_DIR" 2>/dev/null)" ]; then

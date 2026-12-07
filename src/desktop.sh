@@ -190,7 +190,18 @@ idle_wait() {   # idle_wait SECONDS -> 0 on input, 1 when the time ran out
 }
 idle_clock_end() { { printf '\033[?1003l\033[?25h\033[0m'; [ -z "${_ist:-}" ] || stty "$_ist"; } 2>/dev/null || :; }   # mouse reports off, cursor back
 saver_version() { sed -n 's/^VERSION = "\(.*\)".*/\1/p' "$REPO/lib/saver.py" 2>/dev/null; }   # read without python3
+saver_list() {   # -> the savers that run here, the one in use among them: clock and art, and the animations where python3 runs one
+    _svl="$SAVER_OWN"; ! saver_can || _svl="$SAVER_OWN $SAVER_NAMES"
+    case " $_svl " in *" ${DISPLAY_SAVER:-clock} "*) ;; *) _svl="$_svl ${DISPLAY_SAVER:-clock}" ;; esac
+    printf '%s\n' "$_svl"
+}
+saver_step() {   # saver_step NAME -> the receipt; 1 when refused (theme saver, display saver before v0.193)
+    _p=$(saver_problem "$1"); [ -z "$_p" ] || { echo "$_p"; return 1; }
+    config_set DISPLAY_SAVER "$1" >/dev/null; DISPLAY_SAVER=$1; export DISPLAY_SAVER
+    echo "$(tl 'idle screen shows %s' "$(saver_words "$1")")"
+}
 saver_can() { case ${SAVER_CAN_NOW:-} in 1) return 0 ;; 0) return 1 ;; esac; _sver=$(saver_version); [ -n "$_sver" ] && [ "$(python3 "$REPO/lib/saver.py" --version 2>/dev/null)" = "$_sver" ]; }   # a real python3, not a stub
+saver_enum() { _sve=''; for _sn in $SAVER_OWN $SAVER_NAMES; do _sve="${_sve:+$_sve|}$_sn"; done; printf '%s' "$_sve"; }   # clock|art|... for a tool's enum, with no process started
 saver_known() { for _sn in $SAVER_OWN $SAVER_NAMES; do [ "$_sn" != "$1" ] || return 0; done; return 1; }   # saver_known NAME
 saver_words() { case $1 in clock) echo "$(tl 'the clock alone')" ;; art) echo "$(tl 'the art, the clock over it')" ;; *) echo "$(tl 'the %s screensaver' "$1")" ;; esac; }   # saver_words NAME
 saver_problem() {   # saver_problem NAME -> why not, or nothing
@@ -261,12 +272,12 @@ layout_display() {   # layout_display [idle|lock N | saver [NAME] | brightness N
             config_set "$_k" "$2" >/dev/null; eval "$_k=\$2"; export "${_k?}"
             desktop_file_apply; idle_restart
             if [ "$1" = idle ]; then echo "$(tl 'idle screen %s' "$(idle_words "$2")")"; else echo "lock $(idle_words "$2")"; fi ;;
-        saver) if [ -z "${2:-}" ]; then
+        saver) verb_moved 'desktop display saver' 'theme saver'   # theme's since v0.193
+            if [ -z "${2:-}" ]; then
                 for _x in $SAVER_OWN $SAVER_NAMES; do if [ "$_x" = "$DISPLAY_SAVER" ]; then echo "$PANEL_TICK $_x"; else echo "  $_x"; fi; done; return 0; fi
             _p=$(saver_problem "$2"); [ -z "$_p" ] || refuse "display $_p"
             [ "$DESKTOP" = sway ] || refuse "DESKTOP=$DESKTOP -- spark-shell on desktop first"
-            config_set DISPLAY_SAVER "$2" >/dev/null; DISPLAY_SAVER=$2; export DISPLAY_SAVER   # the idle window reads it at start: nothing to restart
-            echo "$(tl 'idle screen shows %s' "$(saver_words "$2")")" ;;
+            saver_step "$2" ;;
         brightness) light_set "${2:-}" "${3:-}" ;;
         *) refuse "display takes idle N, lock N, saver NAME or brightness N|up|down [NAME]" ;;
     esac

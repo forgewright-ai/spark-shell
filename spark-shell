@@ -35,9 +35,7 @@
 #   spark-shell theme wallpaper X     a drawing, a picture, a color or default
 #   spark-shell theme text N          the text size everywhere; bigger, smaller
 #   spark-shell theme transparency N  the windows' transparency; more, less
-#   spark-shell theme glyphs SET      the bar in signs or in words
-#   spark-shell theme icons on|off    each app's icon in home's apps, or none
-#   spark-shell theme spacing SET     space around the apps: none, groups, rows
+#   spark-shell theme saver [NAME]    the idle screen's savers, or pick one
 #   spark-shell theme family NAME     the glyph family: stone, star, banner
 #   spark-shell theme face NAME       the text's face, one of Monaspace's five
 #   spark-shell theme motion on|off   a moving wallpaper, where it can move
@@ -79,8 +77,6 @@
 #   spark-shell desktop display       the idle and lock minutes, the brightness
 #   spark-shell desktop display idle|lock N
 #                                     idle screen or lock after N idle minutes
-#   spark-shell desktop display saver [NAME]
-#                                     list the idle screen's savers, or pick one
 #   spark-shell desktop display brightness N|up|down
 #                                     a screen's brightness, 1 to 100; a
 #                                     screen's NAME after it, else the focused
@@ -144,7 +140,9 @@
 #   spark-shell bar on|off            show or hide the status line and the bar
 #   spark-shell bar on|off --desktop  the bar alone (--terminal: the line alone)
 #   spark-shell bar top|bottom        the bar at the top or the bottom
-#   spark-shell bar text [auto|N]     the bar's text size, auto: by the screen
+#   spark-shell bar size [auto|N]     the bar's text size, auto: by the screen
+#   spark-shell bar labels on|off     the bar in words, or in its icons
+#   spark-shell bar motion on|off     a number's digits flowing to a new level
 #   spark-shell bar tray [on|off]     the apps' icons at the bar's end
 #   spark-shell bar pin [NAME...]     list the bar's modules, or put a level's
 #                                     number and gauge on it (wifi out mic light)
@@ -158,6 +156,13 @@
 #                                     NAME or after NAME; move default: the
 #                                     shipped order
 #   spark-shell bar keys              the keyboard on the bar (Super+equal)
+#   spark-shell home                  home's settings, each as it is
+#   spark-shell home icons on|off     each app's icon in home's apps, or none
+#   spark-shell home spacing SET      space around the apps: none, groups, rows
+#   spark-shell home semantic on|off  search by meaning, or by words alone
+#   spark-shell home attach on|off    the composer's plus, which attaches a file
+#   spark-shell home types WORDS...   the file endings attach lists: txt md
+#   spark-shell home model on|off     the composer's model chip
 #   spark-shell dialog [SECTION]      open home (Super+Space), SECTION first
 #   spark-shell dialog chat           conversation inside home
 #   spark-shell dialog about          the version, license and credits
@@ -382,6 +387,7 @@ main() {
         check) cmd_check ;;
         update) cmd_update ;;
         bar) cmd_bar "$@" ;;
+        home) cmd_home "$@" ;;
         panel) cmd_panel "$@" ;;
         dialog) cmd_dialog "$@" ;;
         want) cmd_want "$@" ;;

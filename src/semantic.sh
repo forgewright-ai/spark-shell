@@ -168,9 +168,11 @@ cmd_dialog() {   # cmd_dialog [SECTION|about|chat] -- home, its conversation, or
     case " $* " in *" provide files "*) ;; *) set -- "$@" --provider "$REPO/spark-shell provide files" ;; esac
     case " $* " in *" provide clock "*) ;; *) set -- "$@" --provider "$REPO/spark-shell provide clock" ;; esac   # clock: the calendar opens from any view
     case $_first in '') ;; *) set -- "$@" --home "$_first" ;; esac
-    _dc=''; [ "$DIALOG_ATTACH" != yes ] || _dc=plus
+    # attach and the model whatever home's switches say: the dialog reads DIALOG_ATTACH and DIALOG_MODEL once a second
+    # and shows or hides them at once (v0.193)
+    _dc=plus
     if [ "$(accounts_ai)" != off ]; then   # the AI off on this account: the dialog offers no model and no talk
-        [ "$DIALOG_MODEL" != yes ] || _dc="${_dc:+$_dc,}model"; [ "$DIALOG_TALK" != yes ] || _dc="${_dc:+$_dc,}talk"
+        _dc="$_dc,model"; [ "$DIALOG_TALK" != yes ] || _dc="$_dc,talk"
     fi
     _sp=$(spark_bin); set -- "$@" --spark "$_sp"
     # its own window under sway wears the window's band (the template's rule): no band row of the dialog's, its words the window's title
@@ -183,6 +185,8 @@ cmd_dialog() {   # cmd_dialog [SECTION|about|chat] -- home, its conversation, or
         semantic_where
         if wm_session || [ -n "${WAYLAND_DISPLAY:-}" ]; then ( semantic_start ) </dev/null >/dev/null 2>&1 & fi
         set -- "$@" --semantic "$SEMANTIC_SOCK"
+    elif [ -z "$(DIALOG_SEMANTIC=yes semantic_why)" ]; then   # off in home alone: the socket still, for the dialog to search by meaning once it is turned on (home_switch_step starts the server)
+        semantic_where; set -- "$@" --semantic "$SEMANTIC_SOCK"
     fi
     FULL_ID=''
     if [ "$_dwin" = own ]; then ! wm_session || ! wm_here || panel_full_aside focused

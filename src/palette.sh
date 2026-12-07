@@ -134,6 +134,7 @@ look_ok() {   # look_ok DIR -> 0, or why and 1
     _lv=$(look_get "$1" WALLPAPER_MOTION); case $_lv in ''|on|off) ;; *) echo "its WALLPAPER_MOTION is not on or off"; return 1 ;; esac
     _lv=$(look_get "$1" DIALOG_ICONS); case $_lv in ''|on|off) ;; *) echo "its DIALOG_ICONS is not on or off"; return 1 ;; esac
     _lv=$(look_get "$1" DIALOG_SPACING); case $_lv in ''|none|groups|rows) ;; *) echo "its DIALOG_SPACING is not none, groups or rows"; return 1 ;; esac
+    _lv=$(look_get "$1" DISPLAY_SAVER); [ -z "$_lv" ] || saver_known "$_lv" || { echo "its DISPLAY_SAVER is not clock, art, spark, starfield or drift"; return 1; }
     _lv=$(look_get "$1" WALLPAPER)
     case $_lv in
         '') ;;

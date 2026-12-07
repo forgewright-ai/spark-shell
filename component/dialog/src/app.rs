@@ -34,6 +34,8 @@ pub enum HintKey {
     Trash,
     Actions,
     CopyPath,
+    /// The lit file or folder, or the selected ones, in a zip (v0.194).
+    Compress,
     Select,
     Pane,
     /// The lit screen moved to a side of its neighbor (the display page's map, v0.167).
@@ -287,13 +289,14 @@ const WORKSPACE_SAYS: [&str; 13] = [
     "layout_restore",
     "layout_add",
 ];
-/// Settings: a section each, then Talk and Connections, in this order, under their groups (#137); About is a
-/// row of the system place since v0.153 (a place of the home from v0.114, #136). Appearance first since v0.166.
-pub const SETTINGS: [(&str, &str, &str); 26] = [
+/// Settings: a section each, then Connections, in this order, under their groups (#137); About is a row of the
+/// system place since v0.153 (a place of the home from v0.114, #136). Appearance first since v0.166; home's own page
+/// since v0.193, which holds talk, and no wallpaper entry (theme's page has it).
+pub const SETTINGS: [(&str, &str, &str); 25] = [
     ("theme", "theme", "palette, wallpaper and text"),
-    ("wallpaper", "wallpaper", "the desktop picture"),
     ("display", "display", "screens, brightness, idle and lock"),
     ("bar", "bar", "the status bar"),
+    ("home", "home", "apps, search and ask"),
     ("out", "sound", "output and volume"),
     ("mic", "microphone", "input and level"),
     ("media", "media", "what plays, and its controls"),
@@ -314,7 +317,6 @@ pub const SETTINGS: [(&str, &str, &str); 26] = [
     ("passwords", "passwords", "saved passwords and the keyring"),
     ("accounts", "accounts", "people, their roles, the AI's reach"),
     ("language", "language & region", "words, dates and units"),
-    ("talk", "voice input", "click the mic, or off"),
     ("connections", "connections", "tools and the model"),
 ];
 
@@ -330,7 +332,7 @@ pub fn setting_group(label: &str) -> &'static str {
         "storage" | "keyboard" | "mouse" | "touchpad" | "printers" | "scanners" => "devices",
         // appearance, the word people search for (v0.161: look before); notifications is no part of it. The screens
         // are how the desktop looks, so display is there too (v0.167)
-        "theme" | "wallpaper" | "display" | "bar" => "appearance",
+        "theme" | "display" | "bar" | "home" => "appearance",
         "notifications" => "notifications",
         // power and spark since v0.153: system is a place of the home now, and no group of settings shares its name
         "power" | "bat" => "power",
@@ -2370,12 +2372,12 @@ impl App {
             .collect()
     }
 
-    /// The rows of Settings shown here: a section that runs, Talk where talk is offered, Connections always.
+    /// The rows of Settings shown here: a section that runs, Connections always.
     pub fn settings(&self) -> Vec<usize> {
         SETTINGS
             .iter()
             .enumerate()
-            .filter(|(_, (l, _, _))| *l == "connections" || (*l == "talk" && self.cfg.talk) || self.providers.iter().any(|p| &p.label == l && p.dead.is_none()))
+            .filter(|(_, (l, _, _))| *l == "connections" || self.providers.iter().any(|p| &p.label == l && p.dead.is_none()))
             .map(|(i, _)| i)
             .collect()
     }
@@ -2530,7 +2532,7 @@ impl App {
             ("general", "ask spark", k(HintKey::Ask)),
             ("general", "new line in the prompt", k(HintKey::Newline)),
             ("general", "open or close the conversation", k(HintKey::Conversation)),
-            ("general", "move between attach, model, voice input", k(HintKey::Tab)),
+            ("general", "move between attach, model, talk", k(HintKey::Tab)),
             ("general", "view the selected row", k(HintKey::View)),
             ("general", "show actions", k(HintKey::Actions)),
             ("general", "rename the selected row", k(HintKey::Rename)),
@@ -2544,6 +2546,7 @@ impl App {
             ("files", "new folder", k(HintKey::New)),
             ("files", "move to trash", k(HintKey::Trash)),
             ("files", "copy path", k(HintKey::CopyPath)),
+            ("files", "compress to a zip", k(HintKey::Compress)),
             ("files", "open or switch panes", k(HintKey::Pane)),
             (
                 "files",
@@ -5833,9 +5836,6 @@ impl App {
                 if label == "connections" {
                     return self.go(View::Connections);
                 }
-                if label == "talk" {
-                    return self.go(View::Talk);
-                }
                 if let Some(v) = self.place(label) {
                     self.go(v);
                 }
@@ -5900,6 +5900,9 @@ impl App {
                 } else if let Some(call) = row.tool {
                     if call.name == "about_open" {
                         return self.go(View::About);
+                    }
+                    if call.name == "home_talk" && self.cfg.talk {
+                        return self.go(View::Talk); // home's talk row: the dialog's own page (v0.193)
                     }
                     self.pick_step(p, call, &row.text);
                 } else if !row.more.is_empty() {
@@ -6156,7 +6159,7 @@ impl App {
             }
             // a control that cannot act says why, on the status row: Enter or a click is never silent (v0.124.4)
             3 if self.cfg.talk => self.refuse(&if self.voice_on {
-                spark_theme::lang::tr("voice input is off: the voice input page turns it on")
+                spark_theme::lang::tr("talk is off: the talk row of home turns it on")
             } else {
                 spark_theme::lang::tr("spark's voice is off: spark voice clear turns it on")
             }),
@@ -7336,13 +7339,15 @@ impl App {
     /// step is and silent unless refused (#196).
     pub(crate) fn pick_step(&mut self, prov: usize, call: Call, row_text: &str) {
         let line = self.step_line(prov, &call, row_text);
+        // Enter on an archive makes a folder: its receipt says where, with undo, as a key's step does (v0.194)
+        let typed = call.name == "files_extract";
         self.run(Step {
             contract: None,
             prov,
             call,
             who: Who::Person,
             line,
-            typed: false,
+            typed,
         });
     }
 
@@ -7426,6 +7431,7 @@ impl App {
         if step.contract.is_none() {
             step.contract = self.tool_of(&step).cloned();
         }
+        self.files_aim(&mut step);
         let typed = self.query().trim().to_string();
         if step.who != Who::Model && !typed.is_empty() && step.call.ask.len() == 1 && NEW_STEPS.contains(&step.call.name.as_str()) {
             let field = step.call.ask.remove(0);
@@ -7762,6 +7768,14 @@ impl App {
                         }
                     } else {
                         self.refuse(&spark_theme::lang::tr("that file is not under your home: not attached"));
+                    }
+                }
+                // what a step made in the folder in front (an archive extracted, a zip): its row lit once the folder is
+                // read again, as a value changed keeps its row lit (v0.194)
+                if let Some(id) = sc.get("lit").and_then(Value::as_str) {
+                    if self.providers[idx].label == "files" && id.starts_with("files:") && id.len() <= 8192 && !id.chars().any(char::is_control) {
+                        self.in_list = true;
+                        self.keep_lit = Some(id.to_string());
                     }
                 }
                 // a list of the provider's own to open (a search's rows): opened as a row's children are
@@ -8310,7 +8324,7 @@ impl App {
             View::Section(p) | View::Folder(p, _) | View::Steps(p) => section_name(&self.providers[*p].label).to_lowercase(),
             View::About => "about".into(),
             View::Models => "model".into(),
-            View::Talk => "voice input".into(),
+            View::Talk => "talk".into(),
             View::Connections => "connections".into(),
             View::Preview => "view".into(),
             View::Found(k, _) => k.name().into(),
@@ -8470,9 +8484,15 @@ impl App {
             HintKey::Place(side) => self.map_place(side),
             HintKey::Help => self.help_key(),
             HintKey::Sort(by) => self.files_sort(by),
-            HintKey::Rename | HintKey::Open | HintKey::Copy | HintKey::Move | HintKey::New | HintKey::Trash | HintKey::Actions | HintKey::CopyPath => {
-                self.row_key(key)
-            }
+            HintKey::Rename
+            | HintKey::Open
+            | HintKey::Copy
+            | HintKey::Move
+            | HintKey::New
+            | HintKey::Trash
+            | HintKey::Actions
+            | HintKey::CopyPath
+            | HintKey::Compress => self.row_key(key),
         }
     }
 

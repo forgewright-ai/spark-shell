@@ -10,6 +10,51 @@
 - A typed yes can be "sim", and a Bluetooth pairing takes the Portuguese
   no as a no.
 
+## v0.194
+
+- Files shows what an archive holds, as a folder's page does: its files
+  by kind, the newest and the largest, and its size unpacked. Zip, tar,
+  gz, bz2 and xz always; zst with Python 3.14 or bsdtar; 7z and rar with
+  bsdtar.
+- Enter extracts an archive beside it, into a folder named after it. One
+  folder or file at the top lands as it is. A name taken gets " 2". The
+  receipt says where, and undo moves what was made to the trash. F4
+  still opens it in an app.
+- Compress (Alt+F5) is the last step of a file, a folder or a selection.
+  One item makes NAME.zip; several make the folder's name .zip.
+- With two panes, extract and compress land in the other pane, and the
+  receipt names that folder.
+- An archive is refused whole, nothing made, when a name leaves its
+  folder, a link points outside it, it has a password, or it unpacks past
+  100 times its size and 1 GB. Nothing is overwritten.
+
+## v0.193
+
+- Each setting has one page. Theme keeps the look: wallpaper,
+  screensaver, fonts and icons, interface, colors and your themes.
+  Display keeps the screens, brightness, idle and lock. Bar keeps the
+  bar and the pad. Home is a new page for home's apps, search and the
+  composer.
+- The screensaver moved from display to theme, on its own page, with
+  the clock over the art beside it.
+- Bar: size, workspaces, text labels, system tray and motion under one
+  heading, then the modules. The pad's place, width, height, view and
+  band are rows of its own group.
+- Home: app icons, app spacing, search by meaning, attach, file types,
+  model and talk. A change shows in an open dialog at once. Where spark
+  is missing, its rows are muted and a line says why.
+- Talk is a row of home now, not of Settings, and its page is named
+  talk. Settings has no wallpaper entry; theme's page holds it.
+- New verbs: spark-shell theme saver, bar size, bar labels, bar motion
+  and home. The old ones (theme glyphs, theme icons, theme spacing, bar
+  text, desktop display saver) still work for one update and name the
+  new verb. Config keys are unchanged.
+
+## v0.192.5
+
+- Screen readers and the MCP read each screen's brightness by its own
+  level. Before, every screen's said the focused screen's.
+
 ## v0.192.4
 
 - A language chosen in home takes effect at once: home, the bar and every

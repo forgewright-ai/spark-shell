@@ -231,7 +231,7 @@ panel_about() {   # panel_about WIDTH -> the splash: the logo, the version, the 
 
 # --- the verb and the click
 cmd_panel() {   # cmd_panel [SECTION] [--list | ACTION [ARG...]] | chat | "WORDS"
-    case ${1:-} in theme|look) config_mend ;; esac
+    case ${1:-} in theme|look|bar|home) config_mend ;; esac
     config_load
     command -v jq >/dev/null 2>&1 || refuse_in panel "jq is not installed (spark-shell on)"
     [ "$OS" = Darwin ] || pm_detect
@@ -273,3 +273,58 @@ bar_panel_open() {   # bar_panel_open [SECTION] -- home opened or focused, as th
     python3 "$REPO/lib/home.py" open "$REPO/spark-shell" "${1:-}" >/dev/null 2>&1 </dev/null &
 }
 
+
+# --- home's settings (v0.193): its apps, its search and what its composer offers, each a config key the dialog reads
+# once a second, so a change shows in home at once
+home_icons_step() {   # home_icons_step on|off -> the receipt; 1 when refused
+    case $1 in on|off) ;; *) echo "$(tl 'icons takes on or off')"; return 1 ;; esac
+    ! config_is DIALOG_ICONS "$1" || { echo "$(tl 'app icons are %s already' "$1")"; return 1; }
+    config_set DIALOG_ICONS "$1" >/dev/null; DIALOG_ICONS=$1; export DIALOG_ICONS
+    echo "$(tl 'app icons %s' "$1")"
+}
+home_spacing_step() {   # home_spacing_step none|groups|rows -> the receipt; 1 when refused
+    case $1 in none|groups|rows) ;; *) echo "$(tl 'spacing takes none, groups or rows')"; return 1 ;; esac
+    ! config_is DIALOG_SPACING "$1" || { echo "$(tl 'app spacing is %s already' "$1")"; return 1; }
+    config_set DIALOG_SPACING "$1" >/dev/null; DIALOG_SPACING=$1; export DIALOG_SPACING
+    echo "$(tl 'app spacing %s' "$1")"
+}
+home_switch_step() {   # home_switch_step semantic|attach|model on|off -> the receipt; 1 when refused
+    case $2 in on|off) ;; *) echo "$(tl '%s takes on or off' "$1")"; return 1 ;; esac
+    _hsv=no; [ "$2" != on ] || _hsv=yes
+    case $1 in semantic) _hsk=DIALOG_SEMANTIC _hsw='search by meaning' ;; attach) _hsk=DIALOG_ATTACH _hsw=attach ;; model) _hsk=DIALOG_MODEL _hsw=model ;; *) return 1 ;; esac
+    ! config_is "$_hsk" "$_hsv" || { echo "$(tl '%s is %s already' "$(tl "$_hsw")" "$(tl "$2")")"; return 1; }
+    config_set "$_hsk" "$_hsv" >/dev/null; eval "$_hsk=\$_hsv"; export "${_hsk?}"
+    # search by meaning turned on in a session: its server started aside, for the dialog that holds its socket
+    if [ "$1:$2" = semantic:on ] && [ -z "$(semantic_why)" ]; then
+        semantic_where
+        if wm_session || [ -n "${WAYLAND_DISPLAY:-}" ]; then ( semantic_start ) </dev/null >/dev/null 2>&1 & fi
+    fi
+    echo "$(tl '%s %s' "$(tl "$_hsw")" "$(tl "$2")")"
+}
+home_types_ok() { printf '%s\n' "$1" | grep -qE '^[a-z0-9]{1,8}( [a-z0-9]{1,8})*$'; }   # home_types_ok "txt md": as config_load holds DIALOG_ATTACH_TYPES
+home_types_step() {   # home_types_step "TYPES" -> the receipt; 1 when refused
+    _htt=$(printf '%s' "$1" | tr 'A-Z,.' 'a-z  ' | tr -s ' ' | sed 's/^ //; s/ $//')   # .TXT, md -> txt md
+    home_types_ok "$_htt" || { echo "$(tl 'types are file endings, lower case with a space between: txt md')"; return 1; }
+    ! config_is DIALOG_ATTACH_TYPES "$_htt" || { echo "$(tl 'attach takes %s already' "$_htt")"; return 1; }
+    config_set DIALOG_ATTACH_TYPES "$_htt" >/dev/null; DIALOG_ATTACH_TYPES=$_htt; export DIALOG_ATTACH_TYPES
+    echo "$(tl 'attach takes %s' "$_htt")"
+}
+home_onoff() { if [ "$1" = no ]; then echo off; else echo on; fi; }   # home_onoff yes|no -> on or off
+cmd_home() {   # cmd_home [icons [on|off] | spacing [SET] | semantic [on|off] | attach [on|off] | types [TYPES...] | model [on|off]] -- home's settings; none: each as it is
+    config_mend; config_load   # its verbs set the icons and spacing again, so a bad value of either does not stop them
+    case ${1:-} in
+        '') printf '%s\n' "$(tl 'app icons %s' "$DIALOG_ICONS")" "$(tl 'app spacing %s' "$DIALOG_SPACING")" \
+                "$(tl '%s %s' "$(tl 'search by meaning')" "$(tl "$(home_onoff "$DIALOG_SEMANTIC")")")" "$(tl '%s %s' "$(tl attach)" "$(tl "$(home_onoff "$DIALOG_ATTACH")")")" \
+                "$(tl 'attach takes %s' "$DIALOG_ATTACH_TYPES")" "$(tl '%s %s' "$(tl model)" "$(tl "$(home_onoff "$DIALOG_MODEL")")")"; return 0 ;;
+        icons) [ $# -le 2 ] || refuse_in home "icons takes on or off"; [ -n "${2:-}" ] || { echo "$(tl 'app icons %s' "$DIALOG_ICONS")"; return 0; }; home_icons_step "$2" || exit 1 ;;
+        spacing) [ $# -le 2 ] || refuse_in home "spacing takes none, groups or rows"; [ -n "${2:-}" ] || { echo "$(tl 'app spacing %s' "$DIALOG_SPACING")"; return 0; }; home_spacing_step "$2" || exit 1 ;;
+        semantic|attach|model) [ $# -le 2 ] || refuse_in home "$1 takes on or off"
+            if [ -z "${2:-}" ]; then
+                case $1 in semantic) _hv=$DIALOG_SEMANTIC; _hw='search by meaning' ;; attach) _hv=$DIALOG_ATTACH; _hw=attach ;; *) _hv=$DIALOG_MODEL; _hw=model ;; esac
+                echo "$(tl '%s %s' "$(tl "$_hw")" "$(tl "$(home_onoff "$_hv")")")"; return 0
+            fi
+            home_switch_step "$1" "$2" || exit 1 ;;
+        types) shift; [ $# -gt 0 ] || { echo "$(tl 'attach takes %s' "$DIALOG_ATTACH_TYPES")"; return 0; }; home_types_step "$*" || exit 1 ;;
+        *) refuse_in home "$1 is not one of home's settings: icons, spacing, semantic, attach, types or model" ;;
+    esac
+}

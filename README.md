@@ -114,6 +114,12 @@ DisplayPort, headphones, a laptop's mic. A card plays through one
 profile at a time, so picking a port of another profile switches the
 card, and undo switches it back. Louder and quieter are on the page too.
 
+Files reads an archive as a folder: what it holds by kind, the newest
+and the largest. Enter extracts it beside it and Alt+F5 compresses to a
+zip; undo moves what was made to the trash. An archive that writes
+outside its folder, has a password or is a zip bomb is refused. 7z and
+rar need bsdtar.
+
 Storage connects network drives through gvfs, as GNOME Files does: an
 SMB share or an NFS export, by its address. The password goes to the
 keyring, never to a file. A saved share can connect at each login.

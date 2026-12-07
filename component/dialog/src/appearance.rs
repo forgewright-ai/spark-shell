@@ -130,15 +130,7 @@ pub(crate) fn overview(p: usize, source: &Rows, out: &mut Vec<Item>) -> bool {
             &["theme:wallpaper", "theme:row:wallpaper-motion", "theme:row:dialog-motion"],
         ),
         ("fonts and icons", &["theme:row:font", "theme:row:text-size", "theme:row:icon-set"]),
-        (
-            "interface",
-            &[
-                "theme:row:transparency",
-                "theme:row:text-labels",
-                "theme:row:app-icons",
-                "theme:row:app-spacing",
-            ],
-        ),
+        ("interface", &["theme:row:transparency", "theme:row:pointer"]),
         (&spark_theme::lang::tr("manage themes"), &["theme:save", "theme:picture", "theme:none"]),
     ];
     for (group, ids) in groups {

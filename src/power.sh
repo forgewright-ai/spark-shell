@@ -257,6 +257,7 @@ panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not do
         about) case $_a in open) panel_about 72 ;; site) about_site ;; *) echo "$(tl '%s is not something about does' "$_a")"; return 1 ;; esac ;;
         system) system_act "$_a" "$_arg" ;;
         bar) panel_act_bar ;;
+        home) panel_act_home ;;
         undo) case $_a in all) panel_undo ;; *) echo "$(tl '%s is not something undo does' "$_a")"; return 1 ;; esac ;;
         *) echo "$(tl '%s takes no action' "$_p")"; return 1 ;;
     esac
@@ -334,9 +335,10 @@ panel_act_theme() {   # the theme steps: the text, the wallpaper, save, delete, 
         transparency|see-through) case ${_arg%\%} in more|less|[0-9]|[1-4][0-9]|50) alpha_step "${_arg%\%}" ;; *) echo "$(tl 'transparency takes more or less, or a percent from 0 to 50')"; return 1 ;; esac ;;   # see-through: synonym
         preview) theme_preview "$_arg" ;;
         animation) anim_step "$_arg" ;;
-        glyphs) glyphs_step "$_arg" ;;
-        icons) icons_step "$_arg" ;;
-        spacing) spacing_step "$_arg" ;;
+        saver) saver_step "$_arg" ;;   # the screensaver: display's before v0.193
+        glyphs) case $_arg in words) bar_labels_step on ;; signs) bar_labels_step off ;; *) echo "$(tl 'glyphs takes signs or words')"; return 1 ;; esac ;;   # bar labels since v0.193: the name before, for one update
+        icons) home_icons_step "$_arg" ;;   # home icons since v0.193
+        spacing) home_spacing_step "$_arg" ;;   # home spacing since v0.193
         family) family_step "$_arg" ;;
         face) face_step "$_arg" ;;
         motion) motion_step "$_arg" ;;
@@ -394,15 +396,13 @@ panel_act_window() {   # the window steps: the arrangement and its undo, move, p
         *) echo "$(tl '%s is not something window does' "$_a")"; return 1 ;;
     esac
 }
-panel_act_display() {   # the display steps: the idle and lock minutes, the saver, the brightness, the screens; a resolution, scale or turn of the dialog's is tried
+panel_act_display() {   # the display steps: the idle and lock minutes, the brightness, the screens; a resolution, scale or turn of the dialog's is tried
     case $_a in
         idle|lock) case $_arg in 0|[1-9]|[1-9][0-9]|[1-9][0-9][0-9]) ;; *) echo "$(tl '%s takes minutes, 0 to 999 (0: never)' "$_a")"; return 1 ;; esac
             _k=DISPLAY_IDLE; [ "$_a" = idle ] || _k=DISPLAY_LOCK
             config_set "$_k" "$_arg" >/dev/null; eval "$_k=\$_arg"; export "${_k?}"; desktop_file_apply; idle_restart
             if [ "$_a" = idle ]; then echo "$(tl 'idle screen %s' "$(idle_words "$_arg")")"; else echo "lock $(idle_words "$_arg")"; fi ;;
-        saver) _p=$(saver_problem "$_arg"); [ -z "$_p" ] || { echo "$_p"; return 1; }
-            config_set DISPLAY_SAVER "$_arg" >/dev/null; DISPLAY_SAVER=$_arg; export DISPLAY_SAVER
-            echo "$(tl 'idle screen shows %s' "$(saver_words "$_arg")")" ;;
+        saver) saver_step "$_arg" ;;   # theme saver's since v0.193: the name before, for one update
         brightness) case $_arg in *' screen='*) light_set "${_arg%% *}" "${_arg##* screen=}" ;; *) light_set "$_arg" ;; esac ;;
         restore) display_locked screen_restore "$_arg" ;;
         scale|mode|transform) if provide_person_ok; then screen_action "$_a" "$_arg" try; else screen_action "$_a" "$_arg"; fi ;;
@@ -426,7 +426,7 @@ panel_act_keyboard() {   # the keyboard steps: the repeat and caps settings, the
         *) echo "$(tl '%s is not something keyboard does' "$_a")"; return 1 ;;
     esac
 }
-panel_act_bar() {   # the bar steps: off, on, the place, the text size, the tray, the workspaces; a module's value, a move, an arrangement put back
+panel_act_bar() {   # the bar steps: off, on, the place, the size, the text labels, the tray, the motion, the workspaces, the pad; a module's value, a move, an arrangement put back
     case $_a in
         module) arrange_module "$_arg" ;;
         move) arrange_step "$_arg" ;;
@@ -434,10 +434,27 @@ panel_act_bar() {   # the bar steps: off, on, the place, the text size, the tray
         off) bar_desktop off desktop >/dev/null || return 1; echo "$(tl 'bar hidden') $PANEL_SEP $(tl '%s opens the dialog' "$(panel_keys "$(layout_keys | awk '$2 == "home.open." {print $1; exit}')")")" ;;
         on) bar_desktop on desktop >/dev/null || return 1; echo "$(tl 'bar shown')" ;;
         top|bottom) bar_where "$_a" >/dev/null || return 1; echo "$(tl 'bar %s' "$(bar_place_words "$_a")")" ;;
-        text) bar_text_step "$_arg" ;;
+        size|text) bar_size_step "$_arg" ;;   # text: bar size's name before v0.193
+        labels) bar_labels_step "$_arg" ;;
+        motion) bar_motion_step "$_arg" ;;
+        pad-place) _pdp=${_arg%% width=*}; _pdr=${_arg#"$_pdp"}   # the place, then width=, side= and height=, as the pad's verb takes them
+            _pdw=$(printf '%s' "$_pdr" | sed -n 's/.* width=\([^ ]*\).*/\1/p'); _pds=$(printf '%s' "$_pdr" | sed -n 's/.* side=\([^ ]*\).*/\1/p'); _pdh=$(printf '%s' "$_pdr" | sed -n 's/.* height=\([^ ]*\).*/\1/p')
+            ( REFUSE_AS=desktop; layout_pad place "$_pdp" "${_pdw:-$WINPAD_WIDTH}" "${_pds:-$WINPAD_SIDE_WIDTH}" "${_pdh:-$WINPAD_HEIGHT}" ) ;;   # a drag writes the same four keys
+        pad-view) ( REFUSE_AS=desktop; layout_pad view "$_arg" ) ;;
+        pad-band) ( REFUSE_AS=desktop; layout_pad band "$_arg" ) ;;
         tray) case $_arg in on|off) bar_tray_step "$_arg" ;; *) echo "$(tl 'tray takes on or off')"; return 1 ;; esac ;;
         workspaces) bar_workspaces_step "$_arg" ;;
         *) echo "$(tl '%s is not something bar does' "$_a")"; return 1 ;;
+    esac
+}
+panel_act_home() {   # home's steps (v0.193): the apps' icons and spacing, search by meaning, attach and its types, the model
+    case $_a in
+        icons) home_icons_step "$_arg" ;;
+        spacing) home_spacing_step "$_arg" ;;
+        semantic|attach|model) home_switch_step "$_a" "$_arg" ;;
+        types) home_types_step "$_arg" ;;
+        talk) echo "$(tl 'talk is a page of the dialog: spark-shell dialog talk')" ;;
+        *) echo "$(tl '%s is not something home does' "$_a")"; return 1 ;;
     esac
 }
 panel_app_open() {   # panel_app_open NAME -> the app opens here

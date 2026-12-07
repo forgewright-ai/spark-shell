@@ -2165,7 +2165,7 @@ fn a_drawn_piece_is_taken_and_drawn_again_in_a_new_palette() {
 }
 
 #[test]
-fn files_opens_at_the_home_folder_and_talk_is_a_setting_not_a_control() {
+fn files_opens_at_the_home_folder_and_talk_is_a_page_not_a_control() {
     let home = std::env::var("HOME").unwrap();
     let (mut app, rx, tx) = app_with(&["files"]);
     app.cfg.talk = true;
@@ -2182,7 +2182,8 @@ fn files_opens_at_the_home_folder_and_talk_is_a_setting_not_a_control() {
     app.escape();
     assert_eq!(app.view, View::Home, "Esc goes straight back home");
     app.escape(); // clear the restored global query
-                  // talk: a row of Settings, and the footer has no Talk control; the mic only while it is click to talk
+                  // talk: a row of home's page since v0.193, no row of Settings, and the footer has no Talk control;
+                  // the mic only while it is click to talk; its name still opens its page
     assert!(!app.chips().contains(&3) && !app.chips().contains(&2));
     typed(&mut app, "settings");
     app.enter();
@@ -2190,7 +2191,7 @@ fn files_opens_at_the_home_folder_and_talk_is_a_setting_not_a_control() {
         .items()
         .iter()
         .position(|i| matches!(i, Item::Setting(k) if spark_dialog::app::SETTINGS[*k].0 == "talk"));
-    assert!(talk.is_some(), "{:?}", app.items());
+    assert!(talk.is_none(), "{:?}", app.items());
     typed(&mut app, "talk");
     app.enter();
     assert_eq!(app.view, View::Talk);

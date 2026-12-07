@@ -9679,3 +9679,271 @@ msgstr "%s mostrado aqui"
 
 msgid "files are not here: nothing can be viewed"
 msgstr "os arquivos não estão aqui: não há nada para ver"
+
+# --- v0.193 and v0.194: appearance settings and archives
+msgid "system tray"
+msgstr "bandeja do sistema"
+
+msgid "move between attach, model, talk"
+msgstr "alternar entre anexar, modelo e falar"
+
+msgid "talk is off: the talk row of home turns it on"
+msgstr "falar está desativado: a linha falar do início o ativa"
+
+msgid "bar size takes auto, a size from 6 to 40, bigger or smaller"
+msgstr "o tamanho da barra aceita auto, um tamanho de 6 a 40, maior ou menor"
+
+msgid "bar size %s"
+msgstr "tamanho da barra %s"
+
+msgid "bar: size takes auto, a size from 6 to 40, bigger or smaller"
+msgstr "bar: size aceita auto, um tamanho de 6 a 40, bigger ou smaller"
+
+msgid "bar size %s %s auto follows the screen"
+msgstr "bar size %s %s auto segue a tela"
+
+msgid "bar size %s stays (6 to 40)"
+msgstr "o tamanho da barra %s se mantém (de 6 a 40)"
+
+msgid "bar size auto, %s now %s it follows the screen"
+msgstr "bar size auto, agora %s %s segue a tela"
+
+msgid "bar size auto, %s now %s the text size, larger on a screen of many pixels"
+msgstr "bar size auto, agora %s %s o tamanho do texto, maior em uma tela de muitos pixels"
+
+msgid "rows"
+msgstr "linhas"
+
+msgid "each screen"
+msgstr "cada tela"
+
+msgid "archive"
+msgstr "arquivo compactado"
+
+msgid "%s unpacked"
+msgstr "%s descompactado"
+
+msgid "this archive cannot be read: %s"
+msgstr "este arquivo compactado não pode ser lido: %s"
+
+msgid "extract"
+msgstr "extrair"
+
+msgid "compress"
+msgstr "compactar"
+
+msgid "compress to a zip"
+msgstr "compactar em um zip"
+
+msgid "nothing to compress here"
+msgstr "nada para compactar aqui"
+
+msgid "%s cannot be extracted: %s"
+msgstr "%s não pode ser extraído: %s"
+
+msgid "%s extracted to %s"
+msgstr "%s extraído em %s"
+
+msgid "%s cannot be compressed: %s"
+msgstr "%s não pode ser compactado: %s"
+
+msgid "%s compressed to %s"
+msgstr "%s compactado em %s"
+
+msgid "%s items compressed to %s"
+msgstr "%s itens compactados em %s"
+
+msgid "with is a list of paths, 1000 at most"
+msgstr "with é uma lista de caminhos, no máximo 1000"
+
+msgid "compress takes the items of one folder"
+msgstr "compactar aceita os itens de uma única pasta"
+
+msgid "that is not a file or a folder in the folders given"
+msgstr "isso não é um arquivo nem uma pasta das pastas dadas"
+
+msgid "it holds %s, an absolute path"
+msgstr "contém %s, um caminho absoluto"
+
+msgid "it holds %s, a path that leaves its folder"
+msgstr "contém %s, um caminho que sai da sua pasta"
+
+msgid "it holds a name with a control character in it"
+msgstr "contém um nome com um caractere de controle"
+
+msgid "it holds more than %s files"
+msgstr "contém mais de %s arquivos"
+
+msgid "it has a password: password archives are not opened here"
+msgstr "tem senha: arquivos compactados com senha não são abertos aqui"
+
+msgid "it holds a link longer than %s bytes"
+msgstr "contém um link com mais de %s bytes"
+
+msgid "it holds a hard link to its own folder"
+msgstr "contém um link físico para a própria pasta"
+
+msgid "this kind of archive needs bsdtar (libarchive) to be read"
+msgstr "este tipo de arquivo compactado precisa do bsdtar (libarchive) para ser lido"
+
+msgid "bsdtar could not read it: %s"
+msgstr "o bsdtar não conseguiu lê-lo: %s"
+
+msgid "it unpacks to more than %s: a zip bomb"
+msgstr "descompacta em mais de %s: uma bomba zip"
+
+msgid "no free name for %s"
+msgstr "não há um nome livre para %s"
+
+msgid "it needs %s and the disk has %s free"
+msgstr "precisa de %s e o disco tem %s livres"
+
+msgid "it needs up to %s and the disk has %s free"
+msgstr "precisa de até %s e o disco tem %s livres"
+
+msgid "it holds %s under %s, which is not a folder"
+msgstr "contém %s dentro de %s, que não é uma pasta"
+
+msgid "it holds %s twice, as a folder and not"
+msgstr "contém %s duas vezes, como pasta e como arquivo"
+
+msgid "it holds a link to %s, outside its folder"
+msgstr "contém um link para %s, fora da sua pasta"
+
+msgid "it holds a hard link to %s, which it does not hold"
+msgstr "contém um link físico para %s, que ele não contém"
+
+msgid "the disk filled up"
+msgstr "o disco ficou cheio"
+
+msgid "it holds nothing"
+msgstr "não contém nada"
+
+msgid "it is damaged: %s"
+msgstr "está danificado: %s"
+
+msgid "it uses a compression method this computer cannot read"
+msgstr "usa um método de compactação que este computador não consegue ler"
+
+msgid "labels takes on or off"
+msgstr "labels aceita on ou off"
+
+msgid "text labels are %s already"
+msgstr "os rótulos de texto já estão %s"
+
+msgid "bar motion is %s already"
+msgstr "o movimento da barra já está %s"
+
+msgid "bar motion %s"
+msgstr "movimento da barra %s"
+
+msgid "%s %s"
+msgstr "%s %s"
+
+msgid "types are file endings, lower case with a space between: txt md"
+msgstr "os tipos são extensões de arquivo, em minúsculas e separadas por um espaço: txt md"
+
+msgid "attach takes %s already"
+msgstr "anexar já aceita %s"
+
+msgid "attach takes %s"
+msgstr "anexar aceita %s"
+
+msgid "search by meaning"
+msgstr "pesquisar por significado"
+
+msgid "talk is a page of the dialog: spark-shell dialog talk"
+msgstr "falar é uma página do diálogo: spark-shell dialog talk"
+
+msgid "%s is not something home does"
+msgstr "%s não é algo que o início faça"
+
+msgid "apps, search and ask"
+msgstr "aplicativos, pesquisa e perguntas"
+
+msgid "search by meaning, attach, model and talk need spark, which is not here"
+msgstr "pesquisar por significado, anexar, modelo e falar precisam do spark, que não está aqui"
+
+msgid "spark-shell %s is spark-shell %s now; the old words go in a later update"
+msgstr "spark-shell %s agora é spark-shell %s; as palavras antigas saem em uma atualização posterior"
+
+msgid "the pad as it was"
+msgstr "o pad como estava"
+
+msgid "pad view %s"
+msgstr "visualização do pad %s"
+
+msgid "pad band %s"
+msgstr "faixa do pad %s"
+
+msgid "%s: %s takes on or off"
+msgstr "%s: %s aceita on ou off"
+
+msgid "bar: pad view takes icons or titles"
+msgstr "bar: a visualização do pad aceita icons ou titles"
+
+msgid "home: icons takes on or off"
+msgstr "home: icons aceita on ou off"
+
+msgid "home: spacing takes none, groups or rows"
+msgstr "home: spacing aceita none, groups ou rows"
+
+msgid "home: types takes file endings: txt md"
+msgstr "home: types aceita extensões de arquivo: txt md"
+
+msgid "text labels"
+msgstr "rótulos de texto"
+
+msgid "motion"
+msgstr "movimento"
+
+msgid "file types"
+msgstr "tipos de arquivo"
+
+msgid "app spacing"
+msgstr "espaçamento dos aplicativos"
+
+msgid "app icons"
+msgstr "ícones dos aplicativos"
+
+msgid "width"
+msgstr "largura"
+
+msgid "height"
+msgstr "altura"
+
+msgid "width at a side"
+msgstr "largura em uma lateral"
+
+msgid "band"
+msgstr "faixa"
+
+msgid "as needed"
+msgstr "conforme necessário"
+
+msgid "full"
+msgstr "completo"
+
+msgid "%s px"
+msgstr "%s px"
+
+msgid "on the bar"
+msgstr "na barra"
+
+msgid "left"
+msgstr "esquerda"
+
+msgid "right"
+msgstr "direita"
+
+msgid "icons"
+msgstr "ícones"
+
+msgid "titles"
+msgstr "títulos"
+
+msgid "ask"
+msgstr "perguntar"
+
+msgid "opens"
+msgstr "abre"

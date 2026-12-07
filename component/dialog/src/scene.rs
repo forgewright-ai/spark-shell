@@ -711,9 +711,9 @@ fn dest_icon(name: &str) -> &'static str {
 fn setting_icon(label: &str) -> Option<&'static str> {
     Some(match label {
         "theme" => "theme",
-        "wallpaper" => "wallpaper",
         "display" => "display",
         "bar" => "statusbar",
+        "home" => "apps",
         "out" => "out",
         "mic" => "mic",
         "media" => "media",
@@ -734,7 +734,6 @@ fn setting_icon(label: &str) -> Option<&'static str> {
         "passwords" => "key",
         "accounts" => "person",
         "language" => "gear",
-        "talk" => "voice",
         "connections" => "plug",
         _ => return None,
     })
@@ -4681,7 +4680,7 @@ mod tests {
         for id in ["lock", "logout", "suspend", "restart", "shutdown"] {
             names.extend(row_drawing(&format!("power:{id}")));
         }
-        assert_eq!(names.len(), 9 + 26 + 6 + 5);
+        assert_eq!(names.len(), 9 + 25 + 6 + 5);
         for n in names {
             assert!(crate::icons::shapes(n).is_some(), "{n:?} is drawn nowhere");
         }
