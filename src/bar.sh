@@ -709,6 +709,7 @@ bar_click() {   # bar_click NAME INSTANCE BUTTON RELX WIDTH X [OUTPUT]; 4 and 5 
 }
 bar_clicks() {   # the bar's clicks on stdin, as sway's bar writes them: `[` then one `,{...}` a line
     while IFS= read -r c; do
+        lang_follow || :   # what a click says, in a language chosen since the bar started
         c=${c#,}; [ -n "$c" ] && [ "$c" != '[' ] || continue
         # shellcheck disable=SC2046   # the seven fields, split on purpose: a port has no blank
         set -- $(printf '%s' "$c" | jq -r 'def w: if . == null or . == "" then "-" else . end; [(.name | w), (.instance | w), .button // 0, .relative_x // 0, .width // 0, .x // 0, (.output | w)] | @tsv' 2>/dev/null) || continue
@@ -790,6 +791,7 @@ bar_status_lines() {   # the lines, one every 15 s and one when asked, in a proc
     storage_sig; _bseen=$_bsg
     MACHINE_AT_FACTS=$(( $(date +%s) - MACHINE_FACTS_EVERY + 60 ))   # .facts a minute in: the devices are up
     while :; do
+        lang_follow || :   # a language chosen: this line says it (lang_setting asks for one at once)
         _mts=${redraw:-0}   # 1 after a click, a key, a drive
         redraw=0
         storage_notice

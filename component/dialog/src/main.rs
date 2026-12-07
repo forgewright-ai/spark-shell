@@ -1661,6 +1661,12 @@ fn main() {
                     }
                     dirty = true;
                 }
+                // the person chose another language while home stands open: its own words read again, and every
+                // place's rows, without closing it
+                if spark_theme::lang::follow() {
+                    app.wear_language();
+                    dirty = true;
+                }
                 // Some launchers do not deliver SIGWINCH to the UI process.
                 // Size is cheap to query; a resize must redraw without a keypress.
                 if term.is_some() && terminal::size().is_ok_and(|size| size != app.size) {

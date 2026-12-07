@@ -310,7 +310,8 @@ lists every key with its default, and the commands write them.
 Open **settings > language & region** to choose English, Spanish or the
 system's language. Spark-shell reads `SPARK_LANG`, then `LANG_UI` in the
 config, then the first of `LC_ALL`, `LC_MESSAGES`, `LANGUAGE` and `LANG`
-that names a language it has. No system locale is needed.
+that names a language it has. No system locale is needed. A choice takes
+effect at once: home, the bar and every open page switch without a reopen.
 
 Every on-screen word goes through the catalog. Numbers use the language's
 decimal comma or point, dates and clocks use its names, and Spanish accepts

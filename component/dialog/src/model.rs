@@ -135,6 +135,16 @@ impl Step {
         self.values.get(self.at).map(|v| v.shown.as_str()).unwrap_or("")
     }
 
+    /// The value in use in the room a row gives it: a name past STEP_CELLS ends in an ellipsis there, and its list
+    /// shows it whole.
+    pub fn value_fit(&self) -> String {
+        let v = self.value();
+        if crate::scrub::cells(v) <= STEP_CELLS {
+            return v.to_string();
+        }
+        format!("{}\u{2026}", crate::scrub::cut(v, STEP_CELLS - 1))
+    }
+
     /// The call that sets the value at `i`.
     pub fn call_at(&self, i: usize) -> Option<Call> {
         let sent = self.values.get(i)?.sent.clone();
@@ -186,9 +196,9 @@ impl Step {
         (0..self.values.len()).filter_map(|i| self.call_at(i)).collect()
     }
 
-    /// The widest value, in cells: the arrows stand still as the value changes.
+    /// The widest value, in cells, STEP_CELLS at most: the arrows stand still as the value changes.
     pub fn width(&self) -> usize {
-        self.values.iter().map(|v| crate::scrub::cells(&v.shown)).max().unwrap_or(0)
+        self.values.iter().map(|v| crate::scrub::cells(&v.shown)).max().unwrap_or(0).min(STEP_CELLS)
     }
 
     /// An amount, drawn as the glyph family's gauge (v0.190): three values or more, between two words that are no
@@ -259,8 +269,13 @@ fn specimen(v: &Value) -> Option<Specimen> {
     ((1..=8).contains(&crate::scrub::cells(&signs)) && signs.len() <= 64).then_some(Specimen::Signs(signs))
 }
 
+/// The room a row gives the value in use, in cells.
+pub const STEP_CELLS: usize = 16;
+
 /// A step: every value as shown and as sent, the one in use, the tool and its argument; a value far too
-/// long, a list too long or an index past its end is no step.
+/// long, a list too long or an index past its end is no step. A value drawn beside the others is 12 bytes at
+/// most; names open as a list of their own (v0.190), so a name may be 32: a printer's "grayscale, 16 bit"
+/// (v0.192.3: the whole row was dropped, so paper size, paper type and color stood blank).
 fn step(v: Option<&Value>) -> Option<Step> {
     let v = v?;
     let word = |k: usize, d: &str| {
@@ -291,25 +306,33 @@ fn step(v: Option<&Value>) -> Option<Step> {
         && at < values.len()
         && values
             .iter()
-            .all(|v| !v.shown.is_empty() && v.shown.len() <= 12 && !v.sent.is_empty() && v.sent.len() <= 32 && !v.sent.chars().any(char::is_control))
+            .all(|v| !v.shown.is_empty() && v.shown.len() <= 32 && !v.sent.is_empty() && v.sent.len() <= 32 && !v.sent.chars().any(char::is_control))
         && !key.is_empty()
         && key.bytes().all(|b| b.is_ascii_lowercase() || b == b'_');
     if !ok {
         return None;
     }
-    // the words the person reads come after the checks, which hold the provider's English; the step's key is the
-    // context, where one English word needs two (left of a button, left of a screen)
-    let said = |x: String| spark_theme::lang::trc(&key, &x);
-    let values: Vec<StepValue> = values.into_iter().map(|x| StepValue { shown: said(x.shown), ..x }).collect();
-    let words = (said(word(0, "less")), said(word(1, "more")));
-    Some(Step {
+    let mut st = Step {
         values,
         at,
         set: call(v.get("set")?)?,
         key,
-        words,
+        words: (word(0, "less"), word(1, "more")),
         number: v.get("number").and_then(Value::as_bool).unwrap_or(false),
-    })
+    };
+    // a step of words keeps each short; names are cut to fit the row (v0.192.3): both judged on the provider's English
+    if !(st.names() || st.values.iter().all(|v| v.shown.len() <= 12)) {
+        return None;
+    }
+    // the words the person reads come after the checks, which hold the provider's English; the step's key is the
+    // context, where one English word needs two (left of a button, left of a screen)
+    let key = st.key.clone();
+    let said = |x: &str| spark_theme::lang::trc(&key, x);
+    for x in st.values.iter_mut() {
+        x.shown = said(&x.shown);
+    }
+    st.words = (said(&st.words.0), said(&st.words.1));
+    Some(st)
 }
 
 /// A switch: its state and both calls.
