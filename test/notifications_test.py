@@ -5,6 +5,8 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -223,6 +225,14 @@ class Files(unittest.TestCase):
             Path(path).write_text("fg=aaaaaa\nFONT=Monaspace Neon 12\ndnd=yes\nno equals\n=novalue\nbad key=1\nwidth=360\n")
             self.assertEqual(notifications.read_look(path), {"fg": "aaaaaa", "font": "Monaspace Neon 12", "dnd": "yes", "width": "360"})
         self.assertEqual(notifications.read_look("/nonexistent/look"), {})
+
+
+class ProcessName(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "linux", "the kernel's name of a process is Linux's")
+    def test_the_server_takes_a_name_of_its_own_among_the_processes(self):
+        code = "import sys; sys.path.insert(0, sys.argv[1]); import notifications; notifications.name_process(); print(open('/proc/self/comm').read().strip())"
+        said = subprocess.run([sys.executable, "-I", "-c", code, str(REPO / "lib")], capture_output=True, text=True, check=True).stdout.strip()
+        self.assertEqual(said, "spark-notify")
 
 
 if __name__ == "__main__":

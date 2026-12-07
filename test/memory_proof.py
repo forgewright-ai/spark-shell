@@ -2,8 +2,9 @@
 """memory_proof.py GUARD [USER] -- the memory guard under real pressure, in a cgroup of its own.
 
 Run as root, which makes the cgroup; everything in it, the guard and spark-shell run as USER (nobody by default).
-A cgroup with memory.max 256 MB and no swap holds two stand-ins named sway and foot, each saying the time twenty
-times a second, and a hog that allocates until it is stopped. GUARD, the build to prove, is started by spark-shell
+A cgroup with memory.max 256 MB and no swap holds two stand-ins, copies of python3 run as sway and foot, each saying
+the time twenty times a second and each first in the kernel's own rank (oom_score_adj 1000), so only the keep
+list saves them, and a hog that allocates until it is stopped. GUARD, the build to prove, is started by spark-shell
 itself (desktop memory start) with spark-shell's own keep list, pointed at that cgroup, and its lines go through
 spark-shell to a notify-send stand-in. Three hogs, one after another:
 
@@ -19,7 +20,6 @@ under 2 MB (goal 4). The timings are printed, and added to $GITHUB_STEP_SUMMARY 
 Where no cgroup can be made (no root, a read-only /sys/fs/cgroup, no memory controller) the proof says skipped
 and why, and exits 0; with MEMORY_PROOF_REQUIRED=1, as in CI, skipped is a failure.
 
-  memory_proof.py --stand-in NAME CGROUP UID GID    a stand-in's own process
   memory_proof.py --hog MANNER CGROUP UID GID       a hog's own process
 """
 import os
@@ -51,13 +51,6 @@ def become(name, cgroup, uid, gid):
     os.setgroups([])
     os.setgid(int(gid))
     os.setuid(int(uid))
-
-
-def stand_in(name, *place):
-    become(name, *place)
-    while True:
-        print(time.time(), flush=True)
-        time.sleep(BEAT)
 
 
 def hog(manner, *place):
@@ -166,12 +159,28 @@ class Proof:
         self.guard, self.user = os.path.abspath(guard), pwd.getpwnam(user)
         self.cgroup = Cgroup()
         self.home = tempfile.mkdtemp(prefix="spark-guard-proof-")
+        os.chown(self.home, self.user.pw_uid, self.user.pw_gid)
         self.failures, self.lines, self.children, self.guard_pid = [], [], [], None
 
-    def role(self, kind, name):
-        """A stand-in or a hog: it puts itself in the cgroup and becomes USER (become)."""
-        words = [kind, name, self.cgroup.path, str(self.user.pw_uid), str(self.user.pw_gid)]
+    def hog(self, manner):
+        """A hog: it puts itself in the cgroup, takes its name and becomes USER (become)."""
+        words = ["--hog", manner, self.cgroup.path, str(self.user.pw_uid), str(self.user.pw_gid)]
         child = subprocess.Popen([sys.executable, "-I", os.path.abspath(__file__), *words], stdout=subprocess.PIPE, text=True)
+        self.children.append(child)
+        return child
+
+    def stand_in(self, name):
+        """A part of the desktop: a copy of python3 by that name, so the file it runs has the name too, USER's, in
+        the cgroup, the first the kernel would end. It starts no process of its own."""
+        copy = os.path.join(self.home, name)
+        shutil.copy(os.path.realpath(sys.executable), copy)
+        os.chmod(copy, 0o755)
+        beat = "import time\nwhile True:\n    print(time.time(), flush=True)\n    time.sleep(%s)\n" % BEAT
+        child = subprocess.Popen([copy, "-S", "-c", beat], stdout=subprocess.PIPE, text=True, user=self.user.pw_uid, group=self.user.pw_gid, extra_groups=[],
+                                 env={"PYTHONHOME": "%s:%s" % (sys.base_prefix, sys.base_exec_prefix)})   # the copy finds the library of the one it was
+        self.cgroup.write("cgroup.procs", child.pid)
+        with open("/proc/%d/oom_score_adj" % child.pid, "w") as adj:
+            adj.write("1000")
         self.children.append(child)
         return child
 
@@ -212,7 +221,7 @@ class Proof:
     def round(self, manner, sampler, beats):
         notices_before = notice_times(self.notices)
         start = time.time()
-        child = self.role("--hog", manner)
+        child = self.hog(manner)
         try:
             child.wait(timeout=60)
         except subprocess.TimeoutExpired:
@@ -250,7 +259,7 @@ class Proof:
     def run(self):
         sampler = Sampler(self.cgroup)
         sampler.start()
-        beats = [Beats(self.role("--stand-in", name)) for name in ("sway", "foot")]
+        beats = [Beats(self.stand_in(name)) for name in ("sway", "foot")]
         for beat in beats:
             beat.start()
         self.guard_pid = guard_pid = self.start_guard()
@@ -284,8 +293,6 @@ def notice_times(path):
 
 
 def main(argv):
-    if argv[:1] == ["--stand-in"]:
-        stand_in(*argv[1:])
     if argv[:1] == ["--hog"]:
         hog(*argv[1:])
     if not argv:

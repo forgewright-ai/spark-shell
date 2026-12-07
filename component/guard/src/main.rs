@@ -1,16 +1,20 @@
-//! spark-guard [--proc DIR] [--cgroup DIR] NAME...
+//! spark-guard [--proc DIR] [--cgroup DIR] [--script NAME]... NAME...
 //!
 //! Watches memory and, under the floor, stops one of the person's programs at a time until memory is back
 //! above it: SIGTERM, then SIGKILL when memory is still under the floor two seconds later or falls under
-//! half of it. NAME... is the keep list, never stopped. A line on stdout says each stop, `stopped NAME`, and
-//! `nothing` says memory is under the floor with nothing of the person's left to stop. --cgroup watches a
-//! cgroup's own limit and processes in place of the machine's; --proc reads another /proc.
+//! half of it. NAME... is the keep list, never stopped; --script NAME says a kept name is a script, which
+//! runs its interpreter and is known by its name alone. A line on stdout says each stop, `stopped NAME`, and
+//! `nothing` says memory is under the floor with nothing of the person's left to stop. When the process that
+//! holds the most is another user's, the person's are left alone and nothing is said: that one is the
+//! kernel's to end. --cgroup watches a cgroup's own limit and processes in place of the machine's; --proc
+//! reads another /proc.
 //!
 //! The watch allocates nothing and starts no process. A look for a program asks the allocator only for what
-//! reading a folder takes, and one look runs at the start, so nothing has to grow when memory is short.
+//! reading a folder and a link take, and one look runs at the start, so nothing has to grow when memory is
+//! short.
 
 use spark_guard::memory::{Reading, Source};
-use spark_guard::programs::{Program, Programs};
+use spark_guard::programs::{Choice, Program, Programs};
 use std::path::{Path, PathBuf};
 use std::process::exit;
 use std::thread::sleep;
@@ -27,6 +31,7 @@ struct Args {
     proc: PathBuf,
     cgroup: Option<PathBuf>,
     keep: Vec<String>,
+    scripts: Vec<String>,
 }
 
 struct Guard {
@@ -56,6 +61,7 @@ fn parse_args(mut words: impl Iterator<Item = String>) -> Option<Args> {
         proc: PathBuf::from("/proc"),
         cgroup: None,
         keep: Vec::new(),
+        scripts: Vec::new(),
     };
     while let Some(word) = words.next() {
         match word.as_str() {
@@ -65,6 +71,7 @@ fn parse_args(mut words: impl Iterator<Item = String>) -> Option<Args> {
             }
             "--proc" => args.proc = PathBuf::from(words.next()?),
             "--cgroup" => args.cgroup = Some(PathBuf::from(words.next()?)),
+            "--script" => args.scripts.push(words.next()?),
             flag if flag.starts_with('-') => return None,
             _ => args.keep.push(word),
         }
@@ -73,7 +80,7 @@ fn parse_args(mut words: impl Iterator<Item = String>) -> Option<Args> {
 }
 
 fn usage() -> ! {
-    eprintln!("usage: spark-guard [--proc DIR] [--cgroup DIR] NAME...");
+    eprintln!("usage: spark-guard [--proc DIR] [--cgroup DIR] [--script NAME]... NAME...");
     exit(2);
 }
 
@@ -87,7 +94,7 @@ impl Guard {
         };
         Guard {
             memory,
-            programs: Programs::new(Path::new(&args.proc), list, me, own, &args.keep),
+            programs: Programs::new(Path::new(&args.proc), list, me, own, &args.keep, &args.scripts),
             reading: [0; 4096],
             spared: Vec::with_capacity(SPARED_MOST),
             said_nothing: false,
@@ -108,24 +115,27 @@ impl Guard {
             return;
         }
         match self.programs.choose(&self.spared) {
-            Some(program) => self.stop(program),
-            None => self.say_nothing_is_left(),
+            Choice::Stop(program) => self.stop(program),
+            Choice::Leave => sleep(Duration::from_millis(REST_MOST_MS)),
+            Choice::Nothing => self.say_nothing_is_left(),
         }
     }
 
     fn stop(&mut self, program: Program) {
+        let held = Held::hold(&program);
+        if !self.programs.alive(&program) {
+            return; // it ended since the look, and its pid may be another's now: what is held is not signaled
+        }
         say_stopped(&program);
         self.said_nothing = false;
         if self.spared.len() < SPARED_MOST {
             self.spared.push(program);
         }
-        signal(&program, libc::SIGTERM);
+        held.signal(libc::SIGTERM);
         if self.ended_in_grace(&program) {
             return;
         }
-        if self.programs.alive(&program) {
-            signal(&program, libc::SIGKILL);
-        }
+        held.signal(libc::SIGKILL);
         self.wait_until_gone(&program);
     }
 
@@ -170,9 +180,57 @@ fn rest(now: Option<Reading>) -> Duration {
     Duration::from_millis(ms.clamp(REST_LEAST_MS, REST_MOST_MS))
 }
 
-fn signal(program: &Program, signal: libc::c_int) {
-    unsafe { libc::kill(program.pid, signal) };
+/// A program held by a descriptor of its process (pidfd), so a signal reaches that process and never a
+/// later one that took its pid. Held before the program is seen alive once more: what is held then is the
+/// program chosen. A kernel with no pidfd (before 5.3) leaves the pid alone to signal by.
+struct Held {
+    process: libc::c_int,
+    pid: i32,
 }
+
+impl Held {
+    fn hold(program: &Program) -> Held {
+        Held {
+            process: open_process(program.pid),
+            pid: program.pid,
+        }
+    }
+
+    fn signal(&self, signal: libc::c_int) {
+        if self.process >= 0 {
+            signal_process(self.process, signal);
+        } else {
+            unsafe { libc::kill(self.pid, signal) };
+        }
+    }
+}
+
+impl Drop for Held {
+    fn drop(&mut self) {
+        if self.process >= 0 {
+            unsafe { libc::close(self.process) };
+        }
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn open_process(pid: i32) -> libc::c_int {
+    let process = unsafe { libc::syscall(libc::SYS_pidfd_open, pid, 0) };
+    libc::c_int::try_from(process).unwrap_or(-1)
+}
+
+#[cfg(target_os = "linux")]
+fn signal_process(process: libc::c_int, signal: libc::c_int) {
+    unsafe { libc::syscall(libc::SYS_pidfd_send_signal, process, signal, std::ptr::null::<libc::siginfo_t>(), 0) };
+}
+
+#[cfg(not(target_os = "linux"))]
+fn open_process(_pid: i32) -> libc::c_int {
+    -1
+}
+
+#[cfg(not(target_os = "linux"))]
+fn signal_process(_process: libc::c_int, _signal: libc::c_int) {}
 
 /// `stopped NAME`, the name with nothing in it that could end or bend the line.
 fn say_stopped(program: &Program) {
@@ -199,10 +257,14 @@ fn say(line: &[u8]) {
     }
 }
 
-/// The guard's own memory kept in, where the limit allows; where it does not, the guard runs all the same.
+/// The guard's own memory kept in, where the limit allows; where it does not, the guard says so once and
+/// runs all the same.
 fn lock_memory() {
     #[cfg(target_os = "linux")]
-    unsafe {
-        libc::mlockall(libc::MCL_CURRENT);
+    if unsafe { libc::mlockall(libc::MCL_CURRENT) } != 0 {
+        eprintln!(
+            "spark-guard: its memory is not locked in ({}): under pressure it may be slow to act",
+            std::io::Error::last_os_error()
+        );
     }
 }

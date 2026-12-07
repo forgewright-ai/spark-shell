@@ -3,11 +3,12 @@
 # desktop's, and a notification says so. The guard (spark-guard, component/guard, pinned like the pad) is the loop
 # alone; this module starts and stops it with the desktop, turns its lines into notifications, and holds its
 # setting, its check row and its rows of on and off
-# sets: MEMORY_BIN MEMORY_FLOOR_PERCENT MEMORY_NOTICE_WINDOW
+# sets: MEMORY_BIN MEMORY_FLOOR_PERCENT MEMORY_NOTICE_WINDOW MEMORY_SCRIPTS
 # reads: BAR_PROC CONFIG DIALOG_URL MODE OS REPO STATE_DIR SYSTEM_KEEP TERM_OWN TMP
 MEMORY_BIN=${XDG_DATA_HOME:-$HOME/.local/share}/spark-shell/spark-guard
 MEMORY_FLOOR_PERCENT=5     # the guard acts under this share of all memory (FLOOR_PARTS in component/guard/src/memory.rs)
 MEMORY_NOTICE_WINDOW=10    # seconds: stops this close to the first are one notification
+MEMORY_SCRIPTS='spark-shell spark-notify'   # of the keep list, the scripts: each runs its interpreter, so the guard knows it by name alone; the rest must run a file of a kept name
 memory_file() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-guard.pid"; }   # the running guard's pid
 memory_release_tag() {   # -> clone_tag when it pins a guard and its sources match; false otherwise
     _mgr=$(clone_tag) || return 1
@@ -70,7 +71,7 @@ memory_pid() {   # -> the running guard's pid, from its pid file; false when non
 memory_run() {   # the guard until it ends, its pid in the pid file, each of its lines a notification
     _mrc=$(memory_cmd) || return 1
     # shellcheck disable=SC2046   # the keep list, a name a word
-    sh -c 'echo "$$" > "$0" && exec "$@"' "$(memory_file)" "$_mrc" $(memory_keep) | memory_notices
+    sh -c 'echo "$$" > "$0" && exec "$@"' "$(memory_file)" "$_mrc" $(printf ' --script %s' $MEMORY_SCRIPTS) $(memory_keep) | memory_notices
 }
 memory_start() {   # memory_start LOG -- layout_start's: the guard for the desktop about to start, where it is on and can run
     memory_can || return 0

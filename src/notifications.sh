@@ -151,7 +151,7 @@ notify_send() {
 }
 notify_other() {   # -> the program that shows the notifications when it is not spark-shell's server; nothing when ours does, or none does yet: the bus starts ours at the first one
     ! notify_pid >/dev/null || return 0
-    _noo=$(notify_owner); case ${_noo#* } in ''|python3*) ;; *) printf '%s\n' "${_noo#* }" ;; esac   # python3: our own, on its way up
+    _noo=$(notify_owner); case ${_noo#* } in ''|python3*|spark-notify) ;; *) printf '%s\n' "${_noo#* }" ;; esac   # our own, on its way up: python3 until it takes its name
 }
 notify_why() {   # -> why none shows, or who shows them when it is not spark-shell
     if ! notify_here; then echo "python3 or dbus-send is not installed (spark-shell on desktop)"

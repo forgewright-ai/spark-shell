@@ -223,6 +223,18 @@ def last_id(path):
         return 0
 
 
+PROCESS_NAME = b"spark-notify"   # the server's name among the processes: python3 says nothing of whose it is
+
+
+def name_process():
+    """This process by PROCESS_NAME, where the kernel has prctl: System's keep list and the memory guard know it by that."""
+    try:
+        import ctypes
+        ctypes.CDLL(None, use_errno=True).prctl(15, PROCESS_NAME, 0, 0, 0)   # PR_SET_NAME
+    except (OSError, AttributeError):
+        pass
+
+
 def serve(state_path, look_path, drawer_cmd):
     # the distro's native D-Bus bindings, as lib/bluetooth.py loads them
     import dbus
@@ -541,6 +553,7 @@ def main(argv):
     if len(argv) < 3:
         print(__doc__.strip().splitlines()[2].strip(), file=sys.stderr)
         return 2
+    name_process()
     return serve(argv[1], argv[2], argv[3:])
 
 
