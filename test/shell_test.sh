@@ -13255,7 +13255,8 @@ STUB
     if [ -n "$py3" ]; then
         "$py3" -c 'import socket, sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])' "$H/sway.sock"
         rm -rf "$M"; rm -f "$HOME/spark.calls"; SPARK_MACHINE_DIR=$M SWAYSOCK=$H/sway.sock sh "$SH" desktop --pending >/dev/null 2>&1
-        i=0; while [ "$i" -lt 50 ] && { [ ! -s "$mf" ] || [ ! -s "$HOME/spark.calls" ]; }; do sleep 0.1; i=$((i + 1)); done
+        # each of the three it checks, written aside: a slow runner had .facts and the call and not yet .now (Arch, 2026-12-07)
+        i=0; while [ "$i" -lt 100 ] && { [ ! -s "$mf" ] || [ ! -s "$mn" ] || [ ! -s "$HOME/spark.calls" ]; }; do sleep 0.1; i=$((i + 1)); done
         [ -s "$mf" ] && [ -s "$mn" ] && [ "$(cat "$HOME/spark.calls" 2>/dev/null)" = mcp ] && ! grep -q 'Brightness' "$mn" \
             && ok "the desktop's start (desktop --pending): both files aside, then spark mcp once, inside the session (#159)" || bad "machine start" "$(ls -la "$M" 2>&1) $(cat "$HOME/spark.calls" 2>&1)"
         rm -rf "$M"; SPARK_MACHINE_DIR=$M SWAYSOCK=$H/sway.sock sh "$SH" bar status </dev/null >/dev/null 2>&1 & bp=$!
