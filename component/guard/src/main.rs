@@ -41,6 +41,7 @@ struct Guard {
     reading: [u8; 4096],
     spared: Vec<Program>,
     said_nothing: bool,
+    open: fn(i32) -> libc::c_int,
 }
 
 fn main() {
@@ -99,6 +100,7 @@ impl Guard {
             reading: [0; 4096],
             spared: Vec::with_capacity(SPARED_MOST),
             said_nothing: false,
+            open: open_process,
         }
     }
 
@@ -126,8 +128,9 @@ impl Guard {
         if self.spared.len() < SPARED_MOST {
             self.spared.push(program);
         }
-        let Some(held) = Held::hold(program.pid, open_process) else {
+        let Some(held) = Held::hold(program.pid, self.open) else {
             say_not_held(&program);
+            sleep(TICK); // it may be met again at once, where the spared are full: never without a rest
             return;
         };
         if !self.programs.alive(&program) {
@@ -286,6 +289,50 @@ mod tests {
 
     fn a_process() -> Child {
         Command::new("sleep").arg("30").spawn().unwrap()
+    }
+
+    /// A /proc of its own with memory under the floor and `count` programs of the person's.
+    fn a_shortage(test: &str, count: i32) -> PathBuf {
+        let proc = std::env::temp_dir().join(format!("spark-guard-main-{test}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&proc);
+        std::fs::create_dir_all(&proc).unwrap();
+        std::fs::write(proc.join("meminfo"), "MemTotal:       1000000 kB\nMemAvailable:     30000 kB\n").unwrap();
+        let me = unsafe { libc::getuid() };
+        for pid in 100..100 + count {
+            let dir = proc.join(pid.to_string());
+            std::fs::create_dir_all(&dir).unwrap();
+            std::fs::write(dir.join("comm"), "hog\n").unwrap();
+            std::fs::write(dir.join("stat"), format!("{pid} (hog) S 1 1 1 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 {pid} 0 0\n")).unwrap();
+            std::fs::write(dir.join("status"), format!("Name:\thog\nUid:\t{me}\t{me}\t{me}\t{me}\n")).unwrap();
+            std::fs::write(dir.join("oom_score"), "900\n").unwrap();
+            std::fs::write(dir.join("statm"), "9000 5000 100 1 0 500 0\n").unwrap();
+        }
+        proc
+    }
+
+    #[test]
+    fn a_program_that_cannot_be_held_costs_a_rest_even_with_the_spared_full() {
+        let proc = a_shortage("rest", SPARED_MOST as i32 + 1);
+        let mut guard = Guard::new(&Args {
+            proc: proc.clone(),
+            cgroup: None,
+            keep: Vec::new(),
+            scripts: Vec::new(),
+        });
+        guard.open = |_| -1;
+        while guard.spared.len() < SPARED_MOST {
+            let Choice::Stop(program) = guard.programs.choose(&guard.spared) else {
+                panic!("a program to spare")
+            };
+            guard.spared.push(program);
+        }
+        for _ in 0..2 {
+            let before = std::time::Instant::now();
+            guard.watch(); // the one program left: not held, not spared, met again at the next look
+            assert!(before.elapsed() >= TICK, "the look rests a tick");
+            assert_eq!(guard.spared.len(), SPARED_MOST);
+        }
+        std::fs::remove_dir_all(proc).unwrap();
     }
 
     #[test]
