@@ -87,10 +87,10 @@ render_expr() {   # -> the sed script that renders a template, one s command a l
     if desktop_wanted; then e="$e${NL}s|@LAYOUT_SLOTS@|yes|g"; else e="$e${NL}s|@LAYOUT_SLOTS@|no|g"; fi   # sgr.sh: the five slots in foot only where the desktop's foot.ini sets them
     e="$e${NL}s|@SCREENS_CONF@|$(esc "$SCREENS_CONF")|g${NL}s|@IDLE_EXEC@|$(esc "$(idle_exec)")|g${NL}s|@LOCK_FALLBACK@|$(esc "$(wm_lock_fallback)")|g${NL}s|@KB_LAYOUT@|$(esc "$(kb_line layout)")|g${NL}s|@KB_VARIANT@|$(esc "$(kb_line variant)")|g"
     _rtc=$(input_sway TOUCHPAD_CLICK "$TOUCHPAD_CLICK")   # the touchpad's right click: a line only where one is chosen, before the keys' own
-    if [ -n "$_rtc" ]; then e="$e${NL}s|^@TOUCHPAD_CLICK@$|input type:touchpad click_method $_rtc|"; else e="$e${NL}s|^@TOUCHPAD_CLICK@$|# the touchpad's own right click|"; fi
+    if [ -n "$_rtc" ]; then e="$e${NL}s|^@TOUCHPAD_CLICK@$|$(wm_input_line touchpad click_method "$_rtc")|"; else e="$e${NL}s|^@TOUCHPAD_CLICK@$|# the touchpad's own right click|"; fi
     for k in $INPUT_KEYS; do
         eval "v=\$$k"
-        e="$e${NL}s|@$k@|$(esc "$(input_sway "$k" "$v")")|g"
+        e="$e${NL}s|@$k@|$(esc "$(wm_input_value "$(input_sway "$k" "$v")")")|g"
     done
     printf '%s' "$e"
 }

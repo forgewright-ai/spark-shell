@@ -310,7 +310,7 @@ unbound. The defaults:
     Super+n puts the keys on the notifications: arrows move, Delete dismisses.
     Super+Shift+v opens the clipboard's history: Enter copies, Delete removes.
     Print captures the screen, Shift+Print an area, Super+Print the window.
-    Super+Ctrl+space goes to the next keyboard layout.
+    Super+Ctrl+space goes to the next keyboard layout, kept across a restart.
     The volume and mute keys set the sound, and the mic mute key the mic.
     The media keys play, pause, skip and stop what plays.
     The brightness keys set the brightness of the screen in focus.

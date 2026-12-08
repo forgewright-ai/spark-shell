@@ -142,6 +142,11 @@ wm_exec_at() { SWAYSOCK=$1 swaymsg -- exec "$2"; }   # through another session's
 wm_workspace() { swaymsg -- workspace "$@"; }
 wm_output() { swaymsg -- output "$@"; }
 wm_input() { swaymsg -- input "$@"; }
+wm_input_value() { case $1 in *,*) printf '"%s"\n' "$1" ;; *) printf '%s\n' "$1" ;; esac; }   # wm_input_value VALUE -> as sway reads it: a comma ends a command, so a value holding one is quoted (two xkb options)
+wm_input_type() { swaymsg -- input "type:$1" "$2" "$(wm_input_value "$3")"; }   # wm_input_type keyboard|pointer|touchpad COMMAND VALUE -- every device of the kind, a later one too
+wm_input_line() { printf 'input type:%s %s %s\n' "$1" "$2" "$(wm_input_value "$3")"; }   # wm_input_line TYPE COMMAND VALUE -> the config's line for it
+wm_event_input() { case $1 in *'"input":'*) return 0 ;; *) return 1 ;; esac; }   # wm_event_input EVENT -> 0 for a device's event, not a screen's
+wm_event_keyboard() { printf '%s\n' "$1" | jq -e '(.change == "added" or .change == "xkb_keymap") and .input.type == "keyboard"' >/dev/null 2>&1; }   # wm_event_keyboard EVENT -> 0 for a keyboard come or given a new keymap, which starts on its first layout
 # the layout switched on the keyboards that have layouts, by identifier, and never on type:keyboard: sway 1.12 ends, the
 # session with it, when a layout switch reaches a keyboard with no keymap, as a virtual keyboard that never typed is.
 # Every virtual keyboard has the one identifier, so an identifier is sent only where each keyboard under it has a layout
@@ -150,6 +155,7 @@ wm_kb_layout() {   # wm_kb_layout next|INDEX -> 0 when the keyboards took it; fa
     [ -n "$_wkl" ] || return 1
     printf '%s\n' "$_wkl" | while IFS= read -r _wki; do swaymsg -- "input $_wki xkb_switch_layout $1" || exit 1; done
 }
+wm_kb_elsewhere() { wm_inputs | jq -e --argjson i "$1" 'any(.[]; .type == "keyboard" and (.xkb_layout_names // [] | length) > $i and .xkb_active_layout_index != $i)' >/dev/null 2>&1; }   # wm_kb_elsewhere INDEX -> 0 when a keyboard that has layout INDEX is on another
 wm_tick() { swaymsg -t send_tick "$1"; }   # wm_tick PAYLOAD -- a word to every subscriber of ticks
 wm_reload() { swaymsg reload; }
 wm_exit() { swaymsg exit; }

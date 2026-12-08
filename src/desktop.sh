@@ -350,9 +350,9 @@ input_sway() {   # input_sway KEY VALUE -> the value as sway's input command tak
 }
 input_live() {
     _input_value=$(input_sway "$1" "$2")
-    [ -n "$_input_value" ] || return 0   # the device's own: nothing to send now, the next login has no line for it
+    [ -n "$_input_value" ] || return 0   # the device's own: no command says it, input_setting reloads
     for _input_type in $input_targets; do
-        wm_input "type:$_input_type" "$input_command" "$_input_value" >/dev/null 2>&1 || return 1
+        wm_input_type "$_input_type" "$input_command" "$_input_value" >/dev/null 2>&1 || return 1
     done
 }
 input_setting() {
@@ -369,6 +369,7 @@ input_setting() {
     config_set "$input_key" "$3" >/dev/null
     export "$input_key=$3"
     desktop_file_apply
+    [ -n "$(input_sway "$input_key" "$3")" ] || ! wm_session || desktop_reload   # the device's own has no command: a reload resets each device, then gives it the config's lines
     echo "$1 $2 $3"
 }
 
@@ -490,11 +491,28 @@ kb_line() {   # kb_line layout|variant -> the template's input line
         _ls="${_ls:+$_ls,}$_x"; _vs="$_vs${_vs:+,}$_v"; [ -n "$_vs" ] || _vs=' '
     done
     _vs=$(printf '%s' "$_vs" | sed 's/^ //')
-    if [ "$1" = layout ]; then echo "input type:keyboard xkb_layout \"$_ls\""
-    elif [ -n "$_any" ]; then echo "input type:keyboard xkb_variant \"$_vs\""
+    if [ "$1" = layout ]; then wm_input_line keyboard xkb_layout "$_ls"
+    elif [ -n "$_any" ]; then wm_input_line keyboard xkb_variant "$_vs"
     else echo "# no variant"; fi
 }
 kb_names() { wm_inputs | jq -r '[.[] | select(.type == "keyboard" and (.xkb_layout_names // [] | length) > 0)][0] | if . == null then empty else (.xkb_active_layout_index | tostring) + "\t" + (.xkb_layout_names | join("\t")) end' 2>/dev/null || :; }   # -> ACTIVE<tab>NAME<tab>NAME..., sway's long names
+kb_switch() {   # kb_switch next|INDEX -> 0 when the keyboards took it; the layout they are on kept for the next login and the next keyboard
+    wm_kb_layout "$1" >/dev/null 2>&1 || return 1
+    _ksi=$(kb_names | cut -f1)
+    [ -z "$_ksi" ] || [ "$_ksi" = "$KEYBOARD_INDEX" ] || { config_set KEYBOARD_INDEX "$_ksi" >/dev/null; KEYBOARD_INDEX=$_ksi; }
+}
+kb_restore() {   # the kept layout on each keyboard that has it and is on another: at login, after a reload, on a keyboard plugged in
+    [ "$KEYBOARD_INDEX" -lt "$(printf '%s\n' $KEYBOARD | grep -c .)" ] || return 0
+    ! wm_kb_elsewhere "$KEYBOARD_INDEX" || wm_kb_layout "$KEYBOARD_INDEX" >/dev/null 2>&1 || :
+}
+input_event() {   # input_event EVENT -- a device come, gone or changed: the open pages look again, a new keyboard takes the kept layout
+    devices_seen
+    ! wm_event_keyboard "$1" || { config_load; kb_restore; }
+}
+devices_seen() {   # the stamp an open keyboard, mouse, touchpad or display page wakes on
+    _dsf=$(screen_session_file devices) || return 0
+    date +%s.$$ > "$_dsf.new" 2>/dev/null && mv -f "$_dsf.new" "$_dsf" || rm -f "$_dsf.new"
+}
 kb_known() {   # kb_known LAYOUT -> 0 when xkb lists it (or has no list)
     _lst=${SPARK_SHELL_XKB_LST:-/usr/share/X11/xkb/rules/evdev.lst}
     [ -r "$_lst" ] || return 0
@@ -516,13 +534,14 @@ layout_keyboard() {   # layout_keyboard [next | add LAYOUT | remove LAYOUT | LAY
             _a=$(kb_names | cut -f1); _i=0
             for _x in $KEYBOARD; do if [ "$_i" = "${_a:-0}" ]; then echo "$PANEL_TICK $_x"; else echo "  $_x"; fi; _i=$((_i + 1)); done ;;
         next) wm_up || refuse "switches the desktop's keyboard: run it inside it (Super+Ctrl+space)"
-            wm_kb_layout next >/dev/null 2>&1 || refuse "$(tl '%s took no layout switch' "$WM_NAME")"
+            kb_switch next || refuse "$(tl '%s took no layout switch' "$WM_NAME")"
             bar_redraw; kb_names | awk -F '\t' '{print "keyboard " $($1 + 2)}' ;;
         *) [ "$DESKTOP" = sway ] || refuse "DESKTOP=$DESKTOP -- spark-shell on desktop first"
             _w=$(printf '%s ' "$@" | sed 's/ $//')
             printf '%s\n' "$_w" | grep -qE "$KB_RE" || refuse "$_w: layouts by their xkb names, a space between, a variant after a plus (us us+intl)"
             for _x in $_w; do kb_known "$_x" || refuse "$(tl '%s is no keyboard layout xkb knows (the two-letter names: us, br, de, fr, gb)' "$_x")"; done
             config_set KEYBOARD "$_w" >/dev/null; KEYBOARD=$_w; export KEYBOARD
+            config_set KEYBOARD_INDEX 0 >/dev/null; KEYBOARD_INDEX=0   # a new list: sway starts it on its first
             desktop_file_apply; bar_redraw
             echo "keyboard $_w" ;;
     esac
