@@ -77,7 +77,7 @@ sbom_collect() {   # -> $TMP/sbom: NAME VERSION LICENSE REASON DESCRIPTION COMMA
             prefix=$(brew --prefix 2>/dev/null)
             while IFS='	' read -r n _ _ _ _; do
                 for b in "$prefix/opt/$n/bin"/*; do [ -x "$b" ] && printf '%s\t/usr/bin/%s\n' "$n" "${b##*/}"; done
-            done < "$TMP/pkgs" >> "$TMP/files" 2>/dev/null ;;
+            done 2>/dev/null < "$TMP/pkgs" >> "$TMP/files" ;;
         *) : > "$TMP/pkgs" ;;
     esac
     # kind, commands and entries per package

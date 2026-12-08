@@ -123,7 +123,7 @@ left() {   # no process of the run is left. Every step ran with its home under t
     for e in /proc/[0-9]*/environ; do
         tr '\0' '\n' 2>/dev/null < "$e" | grep -q "^HOME=$out/" || continue
         pid=${e#/proc/}; pid=${pid%/environ}
-        l="$l$pid $(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null | cut -c1-120)
+        l="$l$pid $(tr '\0' ' ' 2>/dev/null < "/proc/$pid/cmdline" | cut -c1-120)
 "
     done
     [ -z "$l" ] || { echo "left running:"; printf '%s' "$l"; return 1; }
