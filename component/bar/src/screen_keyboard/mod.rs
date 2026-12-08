@@ -166,13 +166,15 @@ fn control_act(c: Control) -> Act {
     }
 }
 
-/// The keyboard's state: A2's layer, Ctrl and Alt held for the next key, the app it types into.
+/// The keyboard's state: A2's layer, Ctrl and Alt held for the next key, the app it types into, and
+/// whether sway can no longer say where the focus is.
 #[derive(Debug, Default)]
 pub struct Board {
     pad: Keypad,
     pub ctrl: bool,
     pub alt: bool,
     pub target: Target,
+    pub focus_unseen: bool,
 }
 
 /// The window it types into: sway's container id tells two windows of one app apart; the app names it.
@@ -257,12 +259,13 @@ impl Board {
     pub fn press(&mut self, act: Act) -> Option<Out> {
         match act {
             Act::Hide => Some(Out::Hide),
+            // a focus that moves unseen could carry them into another window: they are not held then
             Act::Ctrl => {
-                self.ctrl = !self.ctrl;
+                self.ctrl = !self.ctrl && !self.focus_unseen;
                 None
             }
             Act::Alt => {
-                self.alt = !self.alt;
+                self.alt = !self.alt && !self.focus_unseen;
                 None
             }
             Act::Layer(p) => {
@@ -445,6 +448,20 @@ mod tests {
         b.unfollowed();
         assert!(!b.ctrl && !b.alt);
         assert_eq!(b.target, Target::default());
+    }
+
+    #[test]
+    fn a_focus_sway_no_longer_follows_holds_no_ctrl_or_alt() {
+        let mut b = Board::default();
+        b.focus(window(4, "foot"));
+        b.unfollowed();
+        b.focus_unseen = true;
+        b.press(Act::Ctrl);
+        b.press(Act::Alt);
+        assert!(!b.ctrl && !b.alt);
+        assert_eq!(b.caps(1280.0).iter().find(|c| c.act == Act::Ctrl).unwrap().look, Look::Word);
+        // the focus moves elsewhere, unseen: the next key goes out plain
+        assert_eq!(b.press(Act::Key(Sym::Char('w'))), Some(Out::Send { sym: Sym::Char('w'), mods: 0 }));
     }
 
     #[test]

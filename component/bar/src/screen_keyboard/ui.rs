@@ -482,46 +482,60 @@ impl Drop for PidFile {
 /// is not asked forever.
 const FOLLOW_AGAIN: u32 = 3;
 
+/// Follows the focus: sway's window events first, then the window that has it now, so no move between
+/// the two is missed. Where sway gives no events the focus is unseen, and Ctrl and Alt are not held.
+fn follow(handle: &calloop::LoopHandle<'static, App>, board: &mut Board, again: u32) {
+    if !follow_focus(handle, again) {
+        board.focus_unseen = true;
+        return;
+    }
+    board.focus_unseen = false;
+    if let Some(tree) = sway::Ipc::connect().ok().and_then(|mut i| i.tree().ok()) {
+        board.focus(focused_in(&tree).unwrap_or_default());
+    }
+}
+
 /// Sway's window events move the target as the focus moves. When they end, Ctrl and Alt are let go
-/// at once, and the events are asked for again, `again` more times at most.
-fn follow_focus(handle: &calloop::LoopHandle<'static, App>, again: u32) {
+/// at once, and the focus is followed again, `again` more times at most. False where sway gives none.
+fn follow_focus(handle: &calloop::LoopHandle<'static, App>, again: u32) -> bool {
     use calloop::generic::Generic;
     use calloop::{Interest, Mode, PostAction};
     use std::io::Read;
-    let Ok(events) = sway::subscribe(&["window"]) else { return };
+    let Ok(events) = sway::subscribe(&["window"]) else { return false };
     let mut buf: Vec<u8> = Vec::new();
     let next = handle.clone();
-    let _ = handle.insert_source(Generic::new(events, Interest::READ, Mode::Level), move |_, s, app: &mut App| {
-        let mut chunk = [0u8; 8192];
-        let ended = loop {
-            match unsafe { s.get_mut() }.read(&mut chunk) {
-                Ok(0) => break true,
-                Ok(n) => buf.extend_from_slice(&chunk[..n]),
-                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => break false,
-                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-                Err(_) => break true,
+    handle
+        .insert_source(Generic::new(events, Interest::READ, Mode::Level), move |_, s, app: &mut App| {
+            let mut chunk = [0u8; 8192];
+            let ended = loop {
+                match unsafe { s.get_mut() }.read(&mut chunk) {
+                    Ok(0) => break true,
+                    Ok(n) => buf.extend_from_slice(&chunk[..n]),
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => break false,
+                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                    Err(_) => break true,
+                }
+            };
+            for (kind, body) in sway::split(&mut buf) {
+                let said = (kind == sway::EVENT_WINDOW).then(|| serde_json::from_slice(&body).ok()).flatten();
+                if let Some(target) = said.as_ref().and_then(focus_of) {
+                    app.board.focus(target);
+                    app.dirty = true;
+                }
             }
-        };
-        for (kind, body) in sway::split(&mut buf) {
-            let said = (kind == sway::EVENT_WINDOW).then(|| serde_json::from_slice(&body).ok()).flatten();
-            if let Some(target) = said.as_ref().and_then(focus_of) {
-                app.board.focus(target);
-                app.dirty = true;
+            if !ended {
+                return Ok(PostAction::Continue);
             }
-        }
-        if !ended {
-            return Ok(PostAction::Continue);
-        }
-        app.board.unfollowed();
-        app.dirty = true;
-        if again > 0 {
-            if let Some(tree) = sway::Ipc::connect().ok().and_then(|mut i| i.tree().ok()) {
-                app.board.focus(focused_in(&tree).unwrap_or_default());
+            app.board.unfollowed();
+            app.dirty = true;
+            if again > 0 {
+                follow(&next, &mut app.board, again - 1);
+            } else {
+                app.board.focus_unseen = true;
             }
-            follow_focus(&next, again - 1);
-        }
-        Ok(PostAction::Remove)
-    });
+            Ok(PostAction::Remove)
+        })
+        .is_ok()
 }
 
 /// The keyboard runs until hide, a signal, or the compositor's end. `pidfile` names it to spark-shell.
@@ -562,10 +576,7 @@ pub fn run(pidfile: &str) -> Result<(), String> {
         .insert_source(signals, |_, &mut (), app: &mut App| app.stop = true)
         .map_err(|e| format!("event loop: {}", e.error))?;
     // the app it types into, as sway says the focus moves; none where no sway answers
-    if let Some(tree) = sway::Ipc::connect().ok().and_then(|mut i| i.tree().ok()) {
-        app.board.focus(focused_in(&tree).unwrap_or_default());
-    }
-    follow_focus(&handle, FOLLOW_AGAIN);
+    follow(&handle, &mut app.board, FOLLOW_AGAIN);
     let ran = event_loop.run(None, &mut app, |app| {
         app.turn();
         if app.stop {
