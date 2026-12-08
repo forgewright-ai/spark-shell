@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.201.2
+## v0.200.2
 
 - After you sign in, the login screen no longer sometimes shows "a
   session is already scheduled". The dialog and the login screen no
