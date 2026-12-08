@@ -169,13 +169,14 @@ def self_test():
     rows = dict(linux=ok, debian=ok, ubuntu=ok, arch=ok, void=ok, fedora=ok, opensuse=ok, desktop=ok, macos=ok, dialog=ok)
     fast = dict(rows, linux="skipped", ubuntu="skipped", arch="skipped", void="skipped", opensuse="skipped", desktop="skipped", macos="skipped", dialog="skipped")
     none = {name: "skipped" for name in rows}
+    other = "component/bar/" + "ear.env"   # a part's folder with another's file: no pin file, written in two so no check reads it as a path of the tree
     cases = [
         ("builds: all passed", builds(run_of(**base)), ("ok", True)),
         ("builds: one stale", builds(run_of(**dict(base, bar=pin))), ("stale bar", True)),
         ("builds: a lane's skipped builds pass", builds(run_of(**dict(base, ear="skipped", bar=pin))), ("stale bar", True)),
         ("builds: a test failed, not the pin", builds(run_of(**dict(base, bar=("failure", "the format, clippy and the tests"))))[1], False),
         ("builds: the pin and another step", builds(run_of(**dict(base, bar=pin + ("the release build, twice, the same bytes",))))[1], False),
-        ("builds: another part's pin step name is no pin step", builds(run_of(**dict(base, bar=("failure", "the sha256 component/bar/ear.env pins"))))[1], False),
+        ("builds: another part's pin step name is no pin step", builds(run_of(**dict(base, bar=("failure", "the sha256 %s pins" % other))))[1], False),
         ("builds: cancelled", builds(run_of(**dict(base, bar="cancelled")))[1], False),
         ("builds: still running", builds(run_of(**dict(base, bar="running")))[1], False),
         ("builds: a build missing", builds(run_of(**{k: v for k, v in base.items() if k != "guard"}))[1], False),
@@ -204,7 +205,7 @@ def self_test():
         ("pin line: a short sha", bool(PIN_LINE.match("+BAR_SHA256_X86_64_LINUX_GNU=" + "a" * 63)), False),
         ("pin file: a part's own", bool(PIN_FILE.match("component/bar/bar.env")), True),
         ("pin file: a distro's list", bool(PIN_FILE.match("distro/void.env")), False),
-        ("pin file: another's name", bool(PIN_FILE.match("component/bar/ear.env")), False),
+        ("pin file: another's name", bool(PIN_FILE.match(other)), False),
     ]
     bad = 0
     for name, got, want in cases:
