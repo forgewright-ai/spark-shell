@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.201.3
+
+- On Debian 13, terminals no longer print "bash: PROMPT_COMMAND:
+  syntax error" at every prompt.
+
 ## v0.200
 
 - Clipboard history: Super+Shift+V opens the last 50 texts you copied.

@@ -792,6 +792,17 @@ grep -q '^force_tty = True' "$HOME/.config/btop/btop.conf" && grep -q '^graph_sy
     && ok "on: btop in tty mode, tty graphs" || bad "btop tty mode"
 [ ! -e "$HOME/.config/micro" ] && ok "on: no editor configured (nothing under ~/.config/micro)" || bad "micro touched" "$(ls -R "$HOME/.config/micro")"
 grep -q "EDITOR\|editor = " "$REPO/template/linux/.bashrc" "$REPO/template/macos/.zshrc" && bad "an editor is still configured" || ok "templates: no EDITOR, no git editor"
+# the window's title hook joins the hooks before it with one ';': zoxide 0.9 (Debian 13) ends its own with one, and
+# a second made every prompt say "syntax error near unexpected token ;;"
+if command -v bash >/dev/null; then
+    _pcl=$(grep -F '__spark_shell_prompt"' "$REPO/template/linux/.bashrc")
+    _pcf=''
+    for _pc0 in '' '__zoxide_hook;' '__zoxide_hook' 'a;b;'; do
+        _pc1=$(PROMPT_COMMAND=$_pc0 bash -c "$_pcl"'; printf %s "$PROMPT_COMMAND"')
+        printf '%s\n' "$_pc1" | bash -n 2>/dev/null && case $_pc1 in *';;'*) _pcf="$_pcf [$_pc0]" ;; esac || _pcf="$_pcf [$_pc0]"
+    done
+    [ -n "$_pcl" ] && [ -z "$_pcf" ] && ok ".bashrc: the title hook joins zoxide's (0.9 ends it with ';') and any before it with one ';', so no prompt says a syntax error" || bad "prompt hooks" "after:$_pcf"
+fi
 grep -q 'style = "bold bright-red"' "$HOME/.config/starship.toml" && ok "on: starship's accent is its color word (bright-red)" || bad "starship accent"
 sgr=$HOME/.config/spark-shell/sgr.sh
 grep -q "SPARK_ACCENT_SGR='1;91'" "$sgr" && grep -q "SPARK_MUTED_SGR='90'" "$sgr" && grep -q "SPARK_WARN_SGR='1;31'" "$sgr" \

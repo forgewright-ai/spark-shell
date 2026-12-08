@@ -64,7 +64,7 @@ command -v zoxide >/dev/null && eval "$(zoxide init bash)"
 #     the next command is the one named)
 if [ -z "${TMUX:-}" ]; then
     __spark_shell_prompt() { printf '\033]2;%s\033\\' "${PWD/#$HOME/\~}"; __spark_shell_ran=''; }
-    PROMPT_COMMAND="${PROMPT_COMMAND:+$PROMPT_COMMAND;}__spark_shell_prompt"
+    PROMPT_COMMAND="${PROMPT_COMMAND:+${PROMPT_COMMAND%;};}__spark_shell_prompt"   # zoxide 0.9 ends its hook with ';'
 fi
 
 # --- yours: ~/.config/spark-shell/rc, sourced last, never written by
