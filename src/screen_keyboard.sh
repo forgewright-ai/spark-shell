@@ -13,7 +13,7 @@ screen_keyboard_pid() {   # -> the running keyboard's pid; false when none shows
     _skp=''; read -r _skp 2>/dev/null < "$_skf" || [ -n "$_skp" ] || return 1
     case $_skp in ''|*[!0-9]*) return 1 ;; esac
     kill -0 "$_skp" 2>/dev/null || return 1
-    [ ! -r "/proc/$_skp/cmdline" ] || tr '\0' ' ' < "/proc/$_skp/cmdline" | grep -q "spark-bar $SCREEN_KEYBOARD " || return 1   # never another program on a reused pid
+    [ ! -r "/proc/$_skp/cmdline" ] || { tr '\0' ' ' < "/proc/$_skp/cmdline"; } 2>/dev/null | grep -q "spark-bar $SCREEN_KEYBOARD " || return 1   # never another program on a reused pid
     printf '%s\n' "$_skp"
 }
 screen_keyboard_on() {
