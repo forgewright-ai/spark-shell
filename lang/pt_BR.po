@@ -10043,3 +10043,44 @@ msgstr "a frase secreta é uma linha de texto, de 256 caracteres no máximo"
 
 msgid "the encrypted volume has no UUID; use the native tools"
 msgstr "o volume criptografado não tem UUID; use as ferramentas nativas"
+msgid "memory guard"
+msgstr "guarda de memória"
+
+msgid "memory guard %s"
+msgstr "guarda de memória %s"
+
+msgid "memory guard on: %s"
+msgstr "guarda de memória ativada: %s"
+
+msgid "memory guard off"
+msgstr "guarda de memória desativada"
+
+msgid "memory guard takes on or off"
+msgstr "a guarda de memória aceita on ou off"
+
+msgid "acts under %s%%, %s GB"
+msgstr "age abaixo de %s%%, %s GB"
+
+msgid "this kernel does not say how much memory is available"
+msgstr "este kernel não informa quanta memória está disponível"
+
+msgid "spark-guard is not installed (spark-shell on desktop)"
+msgstr "spark-guard não está instalado (spark-shell on desktop)"
+
+msgid "Memory ran out"
+msgstr "A memória acabou"
+
+msgid "Stopped %s to keep the desktop running."
+msgstr "%s foi encerrado para manter a área de trabalho funcionando."
+
+msgid "Stopped %s and %s more to keep the desktop running."
+msgstr "%s e mais %s foram encerrados para manter a área de trabalho funcionando."
+
+msgid "Memory is running out"
+msgstr "A memória está acabando"
+
+msgid "Nothing of yours is left to stop."
+msgstr "Não resta nenhum programa seu para encerrar."
+
+msgid "open System"
+msgstr "abrir Sistema"

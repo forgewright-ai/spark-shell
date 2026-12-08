@@ -31,7 +31,7 @@
 set -eu
 
 FAST_JOBS=' debian fedora '
-FULL_JOBS=' linux debian ubuntu arch void fedora opensuse desktop macos dialog-build dialog wallpaper wallpaper-deny winpad winpad-deny ear ear-deny bar bar-deny '
+FULL_JOBS=' linux debian ubuntu arch void fedora opensuse desktop macos dialog-build dialog wallpaper wallpaper-deny winpad winpad-deny guard guard-deny ear ear-deny bar bar-deny '
 FAST_LINES=400   # the most a fast fix changes outside test/ and the changelog
 
 base=''; at=HEAD; here=''; full=''; paths=''; taken_names=''; lines=''

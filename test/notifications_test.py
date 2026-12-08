@@ -5,6 +5,8 @@ import importlib.util
 import json
 import os
 from pathlib import Path
+import subprocess
+import sys
 import tempfile
 import unittest
 
@@ -60,6 +62,20 @@ class Records(unittest.TestCase):
         book.close(42)
         self.assertEqual(note(book, "again", replaces=42)["id"], 42, "one in the history keeps its id too")
         self.assertEqual(note(book, urgency=float("inf"))["urgency"], 1)
+
+    def test_one_that_stands_for_another_of_its_app_on_the_screen_takes_its_id(self):
+        book = Book()
+        memory = {notifications.STANDS_FOR: "memory"}
+        first = note(book, "Stopped a", **memory)
+        book.add(first, True)
+        book.add(note(book, "mail"), True)
+        again = note(book, "Stopped a and 1 more", **memory)
+        self.assertEqual(again["id"], first["id"])
+        book.add(again, True)
+        self.assertEqual(sorted(n["summary"] for n in book.shown), ["Stopped a and 1 more", "mail"])
+        self.assertNotEqual(book.note("other", 0, "s", "b", [], memory, -1)["id"], first["id"], "another app's word is its own")
+        book.close(first["id"])
+        self.assertNotEqual(note(book, "Stopped b", **memory)["id"], first["id"], "one that left the screen is not stood for")
 
 
 class Places(unittest.TestCase):
@@ -209,6 +225,14 @@ class Files(unittest.TestCase):
             Path(path).write_text("fg=aaaaaa\nFONT=Monaspace Neon 12\ndnd=yes\nno equals\n=novalue\nbad key=1\nwidth=360\n")
             self.assertEqual(notifications.read_look(path), {"fg": "aaaaaa", "font": "Monaspace Neon 12", "dnd": "yes", "width": "360"})
         self.assertEqual(notifications.read_look("/nonexistent/look"), {})
+
+
+class ProcessName(unittest.TestCase):
+    @unittest.skipUnless(sys.platform == "linux", "the kernel's name of a process is Linux's")
+    def test_the_server_takes_a_name_of_its_own_among_the_processes(self):
+        code = "import sys; sys.path.insert(0, sys.argv[1]); import notifications; notifications.name_process(); print(open('/proc/self/comm').read().strip())"
+        said = subprocess.run([sys.executable, "-I", "-c", code, str(REPO / "lib")], capture_output=True, text=True, check=True).stdout.strip()
+        self.assertEqual(said, "spark-notices")
 
 
 if __name__ == "__main__":

@@ -13,7 +13,7 @@ system_label() {   # system_label NAME -> the plain name of a check row
         rc) echo "$(tl 'shell startup')" ;; tools) echo "$(tl 'programs')" ;; terminfo) echo "$(tl 'terminal')" ;; look) echo "$(tl 'config files')" ;;
         font) echo "$(tl 'console font')" ;; quiet) echo "$(tl 'boot messages')" ;; saver) echo "$(tl 'screensaver')" ;; mcp) echo "$(tl 'spark tools')" ;;
         login) echo "$(tl 'login screen')" ;; bar) echo "$(tl 'status line')" ;; top) echo "$(tl 'bar')" ;; storage) echo "$(tl 'drives')" ;; notify) echo "$(tl 'notifications')" ;;
-        semantic) echo "$(tl 'semantic search')" ;;
+        semantic) echo "$(tl 'semantic search')" ;; memory) echo "$(tl 'memory guard')" ;;
         *) printf '%s\n' "$1" ;;
     esac
 }
@@ -423,10 +423,10 @@ system_running_read() {   # -> $TMP/running.tsv, the programs now, sway's window
     python3 -I "$REPO/lib/running.py" list "$BAR_PROC" "$TMP/running.state" "$TMP/running.windows" > "$TMP/running.tsv" 2>/dev/null
 }
 system_users() { awk -F: '{ printf "%s\t%s\n", $3, $1 }' /etc/passwd 2>/dev/null | jq -Rn '[inputs | split("\t") | {(.[0]): .[1]}] | add // {}'; }   # -> {"0": "root",...}
-SYSTEM_KEEP="$WM_OWN spark-shell spark-dialog spark-bar spark-winpad spark-wallpaper dbus-daemon pipewire pipewire-pulse wireplumber"   # never ended from here: the desktop's own parts and the dialog
-system_running_page() {   # -> every program, the busiest first, with put in front and end
+SYSTEM_KEEP="$WM_OWN spark-shell spark-dialog spark-bar spark-winpad spark-wallpaper spark-guard spark-notify spark-notices dbus-daemon dbus-run-session pipewire pipewire-pulse wireplumber Xwayland xdg-desktop-portal xdg-desktop-portal-wlr xdg-desktop-portal-gtk gnome-keyring-daemon"   # never ended from here, and never stopped by the memory guard: the desktop's own parts and the dialog
+system_running_page() {   # -> every program, the busiest first, with put in front and end; then the memory guard, on or off, with its floor
     system_running_read
-    jq -Rn --arg sep "$PANEL_SEP" --arg me "$(id -u)" --argjson users "$(system_users)" --arg keep " $SYSTEM_KEEP " --arg state "$(system_running_state)" --slurpfile T "$(lang_json)" --arg p1 "$(tl '1 process')" --arg pn "$(tl '%s processes')" --arg pt "${LANG_POINT:-.}" '
+    jq -Rn --arg sep "$PANEL_SEP" --arg me "$(id -u)" --argjson users "$(system_users)" --arg keep " $SYSTEM_KEEP " --arg state "$(system_running_state)" --slurpfile T "$(lang_json)" --arg p1 "$(tl '1 process')" --arg pn "$(tl '%s processes')" --arg pt "${LANG_POINT:-.}" --arg guard "$(memory_state)" --arg floor "$(memory_floor_said)" '
         def tr: ($T[0][.] // .);
         def procs($n): if $n == "1" then $p1 else ($pn | sub("%s"; $n)) end;
         def b64: @base64 | gsub("="; "") | gsub("[+]"; "-") | gsub("/"; "_");
@@ -443,6 +443,12 @@ system_running_page() {   # -> every program, the busiest first, with put in fro
                page: ("spark-shell://system/page/" + ($id | b64)),
                tool: (if $g.window != "" then {name: "system_front", arguments: {name: $g.name}, said: ("put in front" | tr)} else null end)}
             | .more = (if $mine and ($keep | contains(" " + $g.name + " ") | not) then [{name: "system_end", arguments: {name: $g.name}, said: ("end" | tr)}] else [] end)]
+        + [{id: "system:gap:1", sign: "blank", text: "", tool: null, more: [], columns: [], children: null, group: null, muted: true},
+           {id: "system:memory-guard", sign: "blank", text: ("memory guard" | tr), more: [], children: null, group: null,
+            columns: [($guard | tr)], wide: ([($guard | tr)] + (if $guard == "on" and $floor != "" then [$floor] else [] end)),
+            line: ([("memory guard" | tr), ($guard | tr)] + (if $guard == "on" and $floor != "" then [$floor] else [] end) | join(" " + $sep + " ")),
+            tool: (if $guard == "on" then {name: "system_memory_guard", arguments: {state: "off"}, said: ("turn off" | tr)}
+                   else {name: "system_memory_guard", arguments: {state: "on"}, said: ("turn on" | tr)} end)}]
         | {title: "running", state: $state, rows: ., short: []}' < "$TMP/running.tsv"
 }
 system_program() {   # system_program NAME -> its line of the last read (read now when there is none)
@@ -481,6 +487,7 @@ system_gate() {   # system_gate ACTION [ARG] -> ARG as the step takes it (exit 0
             _tgu=$(printf '%s' "$_tgl" | cut -f6)
             [ "$_tgu" = "$(id -u)" ] || { echo "$2 belongs to $(printf '%s\n' "$_tgu" | tr ',' '\n' | grep -vx "$(id -u)" | head -1 | while read -r _u; do awk -F: -v u="$_u" '$3 == u { print $1; f = 1 } END { if (!f) print "user " u }' /etc/passwd; done) and cannot be ended here"; return 1; }
             printf '%s\n' "$2"; return 0 ;;
+        memory-guard) case ${2:-} in on|off) printf '%s\n' "$2"; return 0 ;; esac; echo "$(tl 'memory guard takes on or off')"; return 1 ;;
         fix) _tgc=$(system_fix_command "$2") || { echo "$(tl '%s is not a fix the last check gave' "$2")"; return 1; }
             system_check_rows | while IFS="$TAB" read -r _tst _tnm _tlb _tdt _tfx; do [ "$_tst" = ok ] || system_fix_command "$_tfx" 2>/dev/null || :; done | grep -qxF -- "$_tgc" \
                 || { echo "$(tl '%s is not a fix the last check gave' "$2")"; return 1; }
@@ -496,6 +503,7 @@ system_act() {   # system_act ACTION [ARG] -> one line; exit 1 when it was not d
         fix) system_terminal "$2" 'spark-shell check' ;;   # the check runs again when the fix ends: the menu's count is the fix's result
         update) system_terminal 'spark-shell update' ;;
         measure) system_space_measure; echo "measured: $(system_space_state)" ;;
+        memory-guard) memory_switch "$2" ;;
         clean-packages) system_terminal "$(pkg_clean_said)" ;;
         front) _tfc=$(system_program "$2" | cut -f10)
             wm_act "con_id=$_tfc" "focus" >/dev/null 2>&1 || { echo "$(tl '%s did not come to front' "$2")"; return 1; }

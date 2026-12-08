@@ -5,6 +5,12 @@
 - Dictation types nothing more once its window loses the focus or
   closes: no word, correction or suffix lands in another window.
 
+## v0.201
+
+- Memory guard: when memory is about to run out, spark-shell stops one
+  of your programs, never the desktop, and a notification says which.
+  It is on by default; the last row of system > running turns it off.
+
 ## v0.200
 
 - Clipboard history: Super+Shift+V opens the last 50 texts you copied.
