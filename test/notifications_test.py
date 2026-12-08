@@ -232,7 +232,7 @@ class ProcessName(unittest.TestCase):
     def test_the_server_takes_a_name_of_its_own_among_the_processes(self):
         code = "import sys; sys.path.insert(0, sys.argv[1]); import notifications; notifications.name_process(); print(open('/proc/self/comm').read().strip())"
         said = subprocess.run([sys.executable, "-I", "-c", code, str(REPO / "lib")], capture_output=True, text=True, check=True).stdout.strip()
-        self.assertEqual(said, "spark-notify")
+        self.assertEqual(said, "spark-notices")
 
 
 if __name__ == "__main__":

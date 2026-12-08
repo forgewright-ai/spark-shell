@@ -223,7 +223,7 @@ def last_id(path):
         return 0
 
 
-PROCESS_NAME = b"spark-notify"   # the server's name among the processes: python3 says nothing of whose it is
+PROCESS_NAME = b"spark-notices"   # the server's name among the processes: python3 says nothing of whose it is, and spark-notify is the drawer
 
 
 def name_process():
