@@ -245,6 +245,13 @@ impl Board {
         self.target = target;
     }
 
+    /// Sway's events ended: the focus can move unseen now, so Ctrl and Alt are let go and the window
+    /// forgotten, never carried into one the person did not pick.
+    pub fn unfollowed(&mut self) {
+        (self.ctrl, self.alt) = (false, false);
+        self.target = Target::default();
+    }
+
     /// A key pressed: a layer key or Ctrl and Alt change the board, any other is sent with the held modifiers,
     /// which it lets go. The upper case is for one letter, as A2's.
     pub fn press(&mut self, act: Act) -> Option<Out> {
@@ -287,13 +294,15 @@ pub fn hit(caps: &[Cap], x: f64, y: f64) -> Option<usize> {
 }
 
 /// A window as a target: its container id, and the app it names by its Wayland app id, an X11
-/// window's class, else its title, in plain text, short.
+/// window's class, else its title, in plain text, short. A window with none of the three is still a
+/// window: its id is enough, its app empty.
 fn target_of(node: &Value) -> Option<Target> {
     let id = node["id"].as_i64()?;
     let name = [&node["app_id"], &node["window_properties"]["class"], &node["name"]]
         .into_iter()
         .filter_map(Value::as_str)
-        .find(|s| !s.is_empty())?;
+        .find(|s| !s.is_empty())
+        .unwrap_or("");
     Some(Target {
         id,
         app: name.chars().filter(|c| !c.is_control()).take(40).collect(),
@@ -413,6 +422,29 @@ mod tests {
 
     fn window(id: i64, app: &str) -> Target {
         Target { id, app: app.into() }
+    }
+
+    #[test]
+    fn a_window_with_no_name_is_still_a_window() {
+        let mut b = Board::default();
+        b.focus(window(4, "foot"));
+        b.press(Act::Ctrl);
+        let nameless = focus_of(&json!({"change": "focus", "container": {"id": 8, "app_id": null, "name": null}}));
+        assert_eq!(nameless, Some(window(8, "")));
+        b.focus(nameless.unwrap());
+        assert!(!b.ctrl, "the nameless window gets no Ctrl it did not ask for");
+        assert_eq!(into_words(&b.target), "");
+    }
+
+    #[test]
+    fn sways_events_ended_let_go_of_ctrl_and_alt() {
+        let mut b = Board::default();
+        b.focus(window(4, "foot"));
+        b.press(Act::Ctrl);
+        b.press(Act::Alt);
+        b.unfollowed();
+        assert!(!b.ctrl && !b.alt);
+        assert_eq!(b.target, Target::default());
     }
 
     #[test]

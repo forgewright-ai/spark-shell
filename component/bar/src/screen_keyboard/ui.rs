@@ -478,13 +478,57 @@ impl Drop for PidFile {
     }
 }
 
+/// How many times the focus is followed again after sway's events end: a sway that keeps ending them
+/// is not asked forever.
+const FOLLOW_AGAIN: u32 = 3;
+
+/// Sway's window events move the target as the focus moves. When they end, Ctrl and Alt are let go
+/// at once, and the events are asked for again, `again` more times at most.
+fn follow_focus(handle: &calloop::LoopHandle<'static, App>, again: u32) {
+    use calloop::generic::Generic;
+    use calloop::{Interest, Mode, PostAction};
+    use std::io::Read;
+    let Ok(events) = sway::subscribe(&["window"]) else { return };
+    let mut buf: Vec<u8> = Vec::new();
+    let next = handle.clone();
+    let _ = handle.insert_source(Generic::new(events, Interest::READ, Mode::Level), move |_, s, app: &mut App| {
+        let mut chunk = [0u8; 8192];
+        let ended = loop {
+            match unsafe { s.get_mut() }.read(&mut chunk) {
+                Ok(0) => break true,
+                Ok(n) => buf.extend_from_slice(&chunk[..n]),
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => break false,
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+                Err(_) => break true,
+            }
+        };
+        for (kind, body) in sway::split(&mut buf) {
+            let said = (kind == sway::EVENT_WINDOW).then(|| serde_json::from_slice(&body).ok()).flatten();
+            if let Some(target) = said.as_ref().and_then(focus_of) {
+                app.board.focus(target);
+                app.dirty = true;
+            }
+        }
+        if !ended {
+            return Ok(PostAction::Continue);
+        }
+        app.board.unfollowed();
+        app.dirty = true;
+        if again > 0 {
+            if let Some(tree) = sway::Ipc::connect().ok().and_then(|mut i| i.tree().ok()) {
+                app.board.focus(focused_in(&tree).unwrap_or_default());
+            }
+            follow_focus(&next, again - 1);
+        }
+        Ok(PostAction::Remove)
+    });
+}
+
 /// The keyboard runs until hide, a signal, or the compositor's end. `pidfile` names it to spark-shell.
 pub fn run(pidfile: &str) -> Result<(), String> {
-    use calloop::generic::Generic;
     use calloop::signals::{Signal, Signals};
-    use calloop::{EventLoop, Interest, Mode, PostAction};
+    use calloop::EventLoop;
     use smithay_client_toolkit::reexports::calloop_wayland_source::WaylandSource;
-    use std::io::Read;
     use wayland_client::globals::registry_queue_init;
     use wayland_client::ConnectError;
 
@@ -521,29 +565,7 @@ pub fn run(pidfile: &str) -> Result<(), String> {
     if let Some(tree) = sway::Ipc::connect().ok().and_then(|mut i| i.tree().ok()) {
         app.board.focus(focused_in(&tree).unwrap_or_default());
     }
-    if let Ok(events) = sway::subscribe(&["window"]) {
-        let mut buf: Vec<u8> = Vec::new();
-        let _ = handle.insert_source(Generic::new(events, Interest::READ, Mode::Level), move |_, s, app: &mut App| {
-            let mut chunk = [0u8; 8192];
-            loop {
-                match unsafe { s.get_mut() }.read(&mut chunk) {
-                    Ok(0) => return Ok(PostAction::Remove),
-                    Ok(n) => buf.extend_from_slice(&chunk[..n]),
-                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => break,
-                    Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
-                    Err(_) => return Ok(PostAction::Remove),
-                }
-            }
-            for (kind, body) in sway::split(&mut buf) {
-                let said = (kind == sway::EVENT_WINDOW).then(|| serde_json::from_slice(&body).ok()).flatten();
-                if let Some(target) = said.as_ref().and_then(focus_of) {
-                    app.board.focus(target);
-                    app.dirty = true;
-                }
-            }
-            Ok(PostAction::Continue)
-        });
-    }
+    follow_focus(&handle, FOLLOW_AGAIN);
     let ran = event_loop.run(None, &mut app, |app| {
         app.turn();
         if app.stop {
