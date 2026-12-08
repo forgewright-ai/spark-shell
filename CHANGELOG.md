@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.202
+
+- An on-screen keyboard docks at the screen's foot and types into the
+  app in focus, with A2's keys and a row of Esc, Tab, Ctrl, Alt and the
+  arrows. Windows shrink above it; nothing is covered.
+- Super+k shows and hides it, in place of focus up, which Super+Up
+  still does. Where a touchscreen is, the bar has its button; the
+  keyboard page has a row, and `keyboard_screen` shows or hides it.
+- It keeps nothing typed and runs only while it shows. The lock, the
+  login screen and the dialog keep their own keypad for passwords.
+
 ## v0.201
 
 - Memory guard: when memory is about to run out, spark-shell stops one

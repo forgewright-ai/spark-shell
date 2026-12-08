@@ -361,6 +361,8 @@ panel_rows_keyboard() {   # the layouts, the one in use marked, a new one; then 
     fi
     printf '%s\tadd a layout\tadd\tlayouts\n' "$PANEL_GO"
     printf -- '-\trepeat delay\tshow\ttyping||||repeat-delay\n-\trepeat rate\tshow\ttyping||||repeat-rate\n-\tCaps Lock\tshow\ttyping||||caps-lock\n-\tcompose key\tshow\ttyping||||compose-key\n'
+    [ "$OS" = Darwin ] || if [ "$(screen_keyboard_state)" = on ]; then printf '%s\t%s\tscreen off\ton screen||||screen\n' "$PANEL_DOT" "$(tl 'hide the on-screen keyboard')"
+    else printf -- '-\t%s\tscreen on\ton screen||||screen\n' "$(tl 'show the on-screen keyboard')"; fi
 }
 input_here() { wm_session || return 0; wm_inputs | jq -e --arg t "$1" 'any(.[]?; .type == $t)' >/dev/null 2>&1; }   # input_here pointer|touchpad -> 0 when one is plugged in, or no desktop says
 panel_rows_mouse() {   # each setting a row that changes in place (v0.169); a word when none is plugged in, the settings kept for one

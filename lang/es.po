@@ -9922,6 +9922,44 @@ msgstr "preguntar"
 msgid "opens"
 msgstr "abre"
 
+msgid "on-screen keyboard, shown"
+msgstr "teclado en pantalla, visible"
+
+msgid "on-screen keyboard"
+msgstr "teclado en pantalla"
+
+msgid "keyboard screen takes on, off or toggle"
+msgstr "keyboard screen acepta on, off o toggle"
+
+msgid "the on-screen keyboard is on"
+msgstr "el teclado en pantalla está visible"
+
+msgid "the on-screen keyboard needs the desktop"
+msgstr "el teclado en pantalla necesita el escritorio"
+
+msgid "the on-screen keyboard needs spark-bar (spark-shell on desktop)"
+msgstr "el teclado en pantalla necesita spark-bar (spark-shell on desktop)"
+
+msgid "the on-screen keyboard did not start"
+msgstr "el teclado en pantalla no se abrió"
+
+msgid "the on-screen keyboard is off"
+msgstr "el teclado en pantalla está oculto"
+
+msgid "the on-screen keyboard did not close"
+msgstr "el teclado en pantalla no se cerró"
+
+msgid "the on-screen keyboard takes on or off"
+msgstr "el teclado en pantalla acepta on u off"
+
+msgid "hide the on-screen keyboard"
+msgstr "ocultar el teclado en pantalla"
+
+msgid "show the on-screen keyboard"
+msgstr "mostrar el teclado en pantalla"
+
+msgid "keyboard: screen takes on or off"
+msgstr "keyboard: screen acepta on u off"
 msgid "clipboard"
 msgstr "portapapeles"
 

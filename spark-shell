@@ -329,6 +329,8 @@ fi
 . "$REPO/src/winpad.sh"
 # shellcheck source=src/sparkbar.sh
 . "$REPO/src/sparkbar.sh"
+# shellcheck source=src/screen_keyboard.sh
+. "$REPO/src/screen_keyboard.sh"
 # shellcheck source=src/memory.sh
 . "$REPO/src/memory.sh"
 # shellcheck source=src/voice.sh

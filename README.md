@@ -274,6 +274,10 @@ swaylock locks where it did not. The login screen asks every question an
 account's PAM stack has after the password. A touchscreen types a
 password on a keypad drawn by the login screen, the lock and the dialog;
 in the dialog, a tap on any line brings it, for a request or an answer.
+For every other app, an on-screen keyboard docks at the screen's foot
+and types into the window in focus: Super+k, the keyboard button the bar
+shows where a touchscreen is, or the keyboard page show and hide it. It
+keeps nothing typed; the lock and the password keypads stay its own.
 
 ## Keys
 
@@ -316,6 +320,7 @@ unbound. The defaults:
     Super+Shift+v opens the clipboard's history: Enter copies, Delete removes.
     Print captures the screen, Shift+Print an area, Super+Print the window.
     Super+Ctrl+space goes to the next keyboard layout, kept across a restart.
+    Super+k shows or hides the on-screen keyboard; Super+Up moves the focus up.
     The volume and mute keys set the sound, and the mic mute key the mic.
     The media keys play, pause, skip and stop what plays.
     The brightness keys set the brightness of the screen in focus.

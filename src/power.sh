@@ -416,6 +416,7 @@ panel_act_display() {   # the display steps: the idle and lock minutes, the brig
 panel_act_keyboard() {   # the keyboard steps: the repeat and caps settings, the next layout, one by name
     case $_a in
         repeat-delay|repeat-rate|caps|compose) input_setting keyboard "$_a" "$_arg" ;;
+        screen) screen_keyboard_set "$_arg" ;;
         add|remove) _kr=$(layout_keyboard "$_a" "$_arg" 2>&1) || { printf '%s\n' "$_kr" | tail -1; return 1; }; printf '%s\n' "$_kr" | tail -1 ;;
         next) wm_up || { echo "$(tl 'a layout switch needs the desktop')"; return 1; }
             kb_switch next || { echo "$(tl '%s took no layout switch' "$WM_NAME")"; return 1; }
