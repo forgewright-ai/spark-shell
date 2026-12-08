@@ -17,6 +17,7 @@ path = "src/main.rs"
 
 [dependencies]
 spark-theme = { path = "../theme" }
+spark-keyboard = { path = "../keyboard" }
 serde_json = "1"
 unicode-width = "0.2"
 
@@ -28,3 +29,4 @@ wayland-sys = { version = "0.31", features = ["client", "dlopen"] }
 libloading = "0.9"
 calloop = { version = "0.14", features = ["signals"] }
 libc = "0.2"
+wayland-protocols-misc = { version = "0.3", features = ["client"] }

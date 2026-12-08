@@ -978,10 +978,12 @@ dependencies = [
  "libloading 0.9.1",
  "serde_json",
  "smithay-client-toolkit",
+ "spark-keyboard",
  "spark-theme",
  "unicode-width",
  "wayland-backend",
  "wayland-client",
+ "wayland-protocols-misc",
  "wayland-sys",
 ]
 

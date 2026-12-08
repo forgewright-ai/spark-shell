@@ -212,6 +212,34 @@ pub fn rows(layer: Layer, enter: &'static str) -> [Vec<Key>; ROWS] {
     }
 }
 
+/// A key an app needs that a password never does: the system-wide keyboard's row above the layers. The
+/// secure keypad has none of them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Control {
+    Escape,
+    Tab,
+    Ctrl,
+    Alt,
+    Left,
+    Down,
+    Up,
+    Right,
+}
+
+/// The system-wide keyboard's top row, ten units as every row: Esc, Tab, Ctrl, Alt and the arrows.
+pub fn controls() -> [(&'static str, Control, f64); 8] {
+    [
+        ("esc", Control::Escape, 1.0),
+        ("tab", Control::Tab, 1.5),
+        ("ctrl", Control::Ctrl, 1.5),
+        ("alt", Control::Alt, 1.5),
+        ("\u{2190}", Control::Left, 1.125),
+        ("\u{2193}", Control::Down, 1.125),
+        ("\u{2191}", Control::Up, 1.125),
+        ("\u{2192}", Control::Right, 1.125),
+    ]
+}
+
 /// The keyboard's state on a screen: shown or not, and its layer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Keypad {
@@ -406,6 +434,16 @@ mod tests {
     use super::*;
 
     const ALL: [Layer; 4] = [Layer::Lower, Layer::Upper, Layer::Symbols, Layer::Numbers];
+
+    #[test]
+    fn the_controls_row_is_ten_units_wide_and_names_each_key_once() {
+        let row = controls();
+        let units: f64 = row.iter().map(|(_, _, u)| u).sum();
+        assert!((units - COLS).abs() < 1e-9);
+        for (i, (_, c, _)) in row.iter().enumerate() {
+            assert!(row[i + 1..].iter().all(|(_, d, _)| d != c), "{c:?} twice");
+        }
+    }
 
     #[test]
     fn every_row_is_ten_units_wide() {

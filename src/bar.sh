@@ -404,6 +404,7 @@ bar_here_bt() { ls -d "$BAR_SYS"/class/bluetooth/hci* >/dev/null 2>&1; }
 bar_here_wifi() { [ -n "$(bar_wireless)" ]; }
 bar_here_light() { case $(light_get) in ''|*[!0-9]*) return 1 ;; esac; }
 bar_here_kb() { [ -n "$(kb_active)" ]; }
+bar_here_osk() { [ "$OS" != Darwin ] && [ -n "$(panel_cache touch.list 30 touch_devices)" ]; }   # a touchscreen plugged in, asked of sway twice a minute at most
 bar_here_bat() { [ -n "$(bar_power)" ]; }
 bar_here_cpu() { bar_cpu; }
 bar_here_memory() { bar_memory; }
@@ -490,6 +491,11 @@ bar_fact_kb() {   # the keyboard's layout in use, where there is more than one
     kb=$(kb_active); [ -n "$kb" ] || return 0
     bar_sign "$BAR_KB" kb kb; _kbw=0; for _kbl in $KEYBOARD; do [ "${#_kbl}" -le "$_kbw" ] || _kbw=${#_kbl}; done   # the widest layout's name
     bar_fact kb "$_bg" "$kb" "$_kbw" ok "$(tl 'keyboard %s' "$kb")"
+}
+bar_fact_osk() {   # the on-screen keyboard's key, where a touchscreen is or the keyboard shows: lit while it shows
+    _kso=$(screen_keyboard_state); [ "$_kso" = on ] || bar_here_osk || return 0
+    bar_sign "$BAR_KB" kb kb
+    if [ "$_kso" = on ]; then bar_fact osk "$_bg" '' 0 ok "$(tl 'on-screen keyboard, shown')"; else bar_fact osk "$_bg" '' 0 off "$(tl 'on-screen keyboard')"; fi
 }
 # the battery: its icon, full from 75, low under 15, a bolt while it charges, and its number; wrong when low. In words
 # no icon says it charges: a plus after the number does
@@ -678,6 +684,7 @@ bar_click_light() {   # a gauge sets the brightness, the wheel steps it, on the 
         *:1) bar_panel_open display ;;
     esac
 }
+bar_click_osk() { [ "$3" != 1 ] || sh "$REPO/spark-shell" desktop keyboard screen toggle >/dev/null 2>&1 || :; }
 bar_click_kb() { [ "$3" != 1 ] || wm_kb_layout next >/dev/null 2>&1 || :; }
 bar_click_vital() { [ "$3" != 1 ] || bar_panel_open system; }   # a vital, any part of it: home's system place, what uses the processor, the memory and the disk
 bar_click_notifications() { [ "$3" != 1 ] || { notify_seen; bar_panel_open notifications; }; }
