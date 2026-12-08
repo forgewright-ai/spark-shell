@@ -259,6 +259,7 @@ jobs:
           python3 -I test/wifi_live_test.py
           python3 -I test/wifi_iwd_test.py
           python3 -I test/notifications_test.py
+          python3 -I test/clipboard_test.py
   debian:
     # the same suite on Debian itself, where distro/debian.env's names are
     # looked up. The privacy and ascii gates ran once, on linux.
@@ -569,6 +570,9 @@ jobs:
           # the bar on this family's sway: the frame, the framed workspaces, the pins, the audio controls by pointer and by key, both edges, two screens; and the pad on the bar
           bar-build/spark-bar --version
           su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_WINPAD='$GITHUB_WORKSPACE/winpad-build/spark-winpad' SPARK_SHELL_BAR='$GITHUB_WORKSPACE/bar-build/spark-bar' python3 -I '$GITHUB_WORKSPACE/test/bar_desktop_proof.py' \$HOME/proof/bar"
+          # the clipboard's history on this family's own wl-clipboard: a copy kept, a password manager's hint (the dialog's clip) and wl-copy --sensitive left out, the watcher started again, off leaves nothing
+          chmod 755 dialog-build/spark-dialog
+          su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/clipboard_desktop_proof.py'"
       - name: the journeys, the desktop whole with the real dialog, bar and pad (test/journeys.py)
         # home opened, reloaded under and re-themed, changes while it runs, and a
         # narrow turned screen: what stands, what is seen, what runs. A verdict
@@ -578,7 +582,7 @@ jobs:
         run: |
           chmod 755 dialog-build/spark-dialog
           rc=0
-          for j in home live matrix notifications arrange; do
+          for j in home live matrix notifications arrange clipboard; do
             go() { su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH python3 -I '$GITHUB_WORKSPACE/test/journeys.py' $j '$GITHUB_WORKSPACE' \$HOME/journey-$j dialog='$GITHUB_WORKSPACE/dialog-build/spark-dialog' bar='$GITHUB_WORKSPACE/bar-build/spark-bar' winpad='$GITHUB_WORKSPACE/winpad-build/spark-winpad'"; }
             got=0; go || got=$?
             [ "$got" != 3 ] || { got=0; go || got=$?; }   # NOT-RUN: it could not look, so it looks once more

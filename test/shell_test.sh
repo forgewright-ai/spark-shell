@@ -1893,7 +1893,10 @@ else
     printf '%s\n' "$out" | grep -q '^ok     desktop      sway and foot' && ! printf '%s\n' "$out" | grep -q 'greeter' && ok "check: ok desktop, no greeter row" || bad "check desktop" "$out"
     out=$(sh "$SH" on --dry-run)
     printf '%s\n' "$out" | grep -q '^Nothing to do$' && ok "on --dry-run after on desktop: Nothing to do" || bad "on desktop idempotence" "$out"
+    mkdir -p "$XDG_STATE_HOME/spark-shell"; printf 'spark-shell clipboard 1\nls\000' > "$XDG_STATE_HOME/spark-shell/clipboard"   # a history kept
     out=$(sh "$SH" off desktop --dry-run)
+    printf '%s\n' "$out" | grep -q "^would  clipboard    the clipboard's history ended and deleted" && [ -e "$XDG_STATE_HOME/spark-shell/clipboard" ] \
+        && ok "off desktop --dry-run: would end the clipboard's history, and leaves it" || bad "off desktop dry-run clipboard" "$out"
     printf '%s\n' "$out" | grep -q '^would  config       DESKTOP=none' && printf '%s\n' "$out" | grep -q '^would  restore .*sway/config' && printf '%s\n' "$out" | grep -q '^would  restore .*foot/foot\.ini' \
         && ok "off desktop --dry-run: would rows for the config and the two renders" || bad "off desktop dry-run rows" "$out"
     grep -q '^DESKTOP=sway$' "$HOME/.config/spark-shell/config" && [ -f "$HOME/.config/sway/config" ] && ok "off desktop --dry-run: touched nothing" || bad "off desktop dry-run wrote" "$(cat "$HOME/.config/spark-shell/config")"
@@ -1902,6 +1905,7 @@ else
     [ ! -e "$HOME/.config/foot/foot.ini" ] && [ ! -e "$HOME/.config/sway/config" ] && ok "off desktop: the two user renders are gone" || bad "off desktop user renders" "$(ls -R "$HOME/.config")"
     [ ! -e "$HOME/.config/fontconfig/conf.d/50-spark-shell.conf" ] && ok "off desktop: the wifi bars' fontconfig rule is gone too (#43)" || bad "off desktop fontconfig" "$(ls -R "$HOME/.config/fontconfig" 2>&1)"
     printf '%s\n' "$out" | grep -q 'packages stay installed' && ok "off desktop: packages stay, said so" || bad "off desktop closing" "$out"
+    [ ! -e "$XDG_STATE_HOME/spark-shell/clipboard" ] && ok "off desktop: the clipboard's history is deleted" || bad "off desktop clipboard" "$out"
     out=$(sh "$SH" desktop off)
     printf '%s\n' "$out" | grep -Eq '^ok +(login|desktop|restore) ' && bad "desktop off (a spelling of off desktop) twice acts twice" "$out" || ok "desktop off, the spelling, twice: nothing to undo, nothing said"
     # the old login screen, still running until the next boot, runs `desktop` on Enter: your shell
@@ -7449,8 +7453,8 @@ for _mf in "$REPO"/lib/motion_*.py; do _mn=${_mf##*/motion_}; wall_n=${_mn%.py};
 # every tool of every section: one name shape, one title shape, the hints spelled out, the destructive and read-only ones named
 : > "$H/tools.all"
 for s in lan wifi vpn firewall bt printers scanners out mic media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar home language layout apps system about undo files; do mcp_person "$s" "$(pinit spark-dialog)" "$(rq 1 tools/list)"; ans 1 | jq -c '.result.tools[]' >> "$H/tools.all"; done
-[ "$(grep -c '' "$H/tools.all")" = 282 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the thirty-five sections hold the 282 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+[ "$(grep -c '' "$H/tools.all")" = 283 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the thirty-five sections hold the 283 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # every word a provider gives the dialog starts lowercase (v0.176): each section's title, rows, groups, actions and the
 # values a step shows, and the pages a row opens; the theme's gallery, a collection and a work's pages too. A name
 # keeps its case: Wi-Fi, Bluetooth, a key, a device, an app, a theme, a collection
@@ -7681,8 +7685,43 @@ jq -e -s 'all(.[]; .annotations | (.readOnlyHint | type) == "boolean" and (.dest
     && ok "provide: every hint spelled out (the spec's default is destructive); destructive where something is lost (#112): forget, close, remove, delete, delete for good and empty the trash (#130), the power steps, a print job cancelled or a printer removed, the network manager installed, a program ended (v0.129), a network drive forgotten or put back as it was; and where the typed verb asks for a yes: the network's address and DNS, a hidden network, the time zone; the printer settings carry undo instead; read only: printers find, scanners find, notes find, home talk, the check and the measure of system, about, files show, attach, find and say" || bad "tool hints" "$(jq -c '[.name, .annotations]' "$H/tools.all")"
 [ "$(jq -r 'select(._meta["spark-shell/opens"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'about_site accounts_own_password apps_open apps_terminal files_app files_browse files_open files_reveal notes_open power_lock storage_open system_clean_packages system_fix system_front system_update system_update_system window_focus' ] \
     && jq -se 'all(.[]; (._meta // {}) | to_entries | all(.[]; (.key == "spark-shell/opens" or .key == "spark-shell/person" or .key == "spark-shell/approval") and .value == true))' "$H/tools.all" >/dev/null \
-    && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bt_pair display_back display_keep firewall_adopt firewall_confirm firewall_reconcile passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock system_clean_packages system_fix system_update system_update_system vpn_authenticate vpn_connect_saved vpn_import_cancel vpn_import_create vpn_prepare_import vpn_prepare_openvpn vpn_prepare_wireguard wifi_hidden wifi_setup' ] \
+    && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bt_pair display_back display_keep firewall_adopt firewall_confirm firewall_reconcile home_clipboard passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock system_clean_packages system_fix system_update system_update_system vpn_authenticate vpn_connect_saved vpn_import_cancel vpn_import_create vpn_prepare_import vpn_prepare_openvpn vpn_prepare_wireguard wifi_hidden wifi_setup' ] \
     && ok "provide: window opening, human-only steps and exact local approval have explicit metadata; every flag is true and unknown flags are refused" || bad "tool opens" "$(jq -c 'select(._meta) | [.name, ._meta]' "$H/tools.all")"
+# the clipboard's history (A4): the dialog's page alone. Never a section of spark's MCP list; a client that is not the
+# person's dialog sees no tool and no entry; the person copies one back, removes one, clears them and puts them back
+_cbrt=$(tmpd); chmod 700 "$_cbrt"; _cbbin=$(tmpd)
+printf '#!/bin/sh\ncat > "%s/copied"\n' "$_cbbin" > "$_cbbin/wl-copy"; chmod 755 "$_cbbin/wl-copy"
+_cbf=$XDG_STATE_HOME/spark-shell/clipboard
+cbid() { python3 -I -c 'import hashlib, sys; print(hashlib.sha256(sys.argv[1].encode()).hexdigest()[:16])' "$1"; }   # cbid TEXT -> its entry's id
+cb() { ( XDG_RUNTIME_DIR=$_cbrt PATH=$_cbbin:$PATH; export XDG_RUNTIME_DIR PATH; "$@" ); }   # cb CMD... -- in a session's runtime folder, wl-copy a stand-in
+cbrows() { jq -r '.result.contents[0].text' | jq -c '[.rows[].text]'; }   # stdin: a resources/read answer -> its rows' words
+for _cbt in "ls -la" "git status" "ssh box.local"; do python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import clipboard; clipboard.store(sys.argv[2], sys.argv[3])' "$REPO/lib" "$_cbf" "$_cbt"; done
+case " $(sed -n 's/^PROVIDE_SECTIONS="\([^"]*\)".*/\1/p' "$SRC") " in *" clipboard "*) bad "the clipboard among spark's MCP sections" ;; *) ok "provide: the clipboard is no section spark's MCP list takes" ;; esac
+_cbo=$(sh "$SH" home clipboard on 2>&1); grep -q '^CLIPBOARD_HISTORY=yes$' "$XDG_CONFIG_HOME/spark-shell/config" && [ "$_cbo" = 'clipboard history on' ] \
+    && ok "home clipboard on: the setting written, said so" || bad "home clipboard on" "$_cbo"
+_cbread=$(rq 2 resources/read '{"uri":"spark-shell://clipboard/rows"}')
+cb mcp clipboard "$(rq 1 tools/list)" "$_cbread"
+ans 1 | jq -e '.result.tools == []' >/dev/null && [ "$(ans 2 | cbrows)" = '["the clipboard'"'"'s history shows in the dialog alone"]' ] && ! grep -q 'git status' "$H/mcp.out" \
+    && ok "provide clipboard: a client that is not the person's dialog gets no tool and no entry" || bad "clipboard to another client" "$(cat "$H/mcp.out")"
+cb mcp_person clipboard "$(pinit spark-dialog)" "$(rq 1 tools/list)" "$_cbread"
+[ "$(ans 1 | jq -r '[.result.tools[].name] | sort | join(" ")')" = 'clipboard_clear clipboard_copy clipboard_remove clipboard_restore' ] \
+    && ans 1 | jq -e '.result.tools | all(._meta["spark-shell/person"] == true and .annotations.destructiveHint == false)' >/dev/null \
+    && [ "$(ans 2 | cbrows)" = '["ssh box.local","git status","ls -la","clear history"]' ] && ans 2 | jq -e '.result.contents[0].text | fromjson | .private' >/dev/null \
+    && ok "provide clipboard: the person's dialog has its four steps, each a person's and undoable, and the entries newest first, then clear history" || bad "clipboard to the person" "$(cat "$H/mcp.out")"
+cb mcp_person clipboard "$(pinit spark-dialog)" "$(call 1 clipboard_remove "{\"id\":\"$(cbid 'git status')\"}")" "$(call 2 clipboard_restore '{"receipt":"1"}')" \
+    "$(call 3 clipboard_clear)" "$(call 4 clipboard_restore '{"receipt":"2"}')" "$(call 5 clipboard_restore '{"receipt":"2"}')" "$(call 6 clipboard_remove '{"id":"0000000000000000"}')"
+ans 1 | jq -e '.result.structuredContent | .receipt == "removed" and .undo == {name: "clipboard_restore", arguments: {receipt: "1"}} and ([.rows.rows[].text] == ["ssh box.local","ls -la","clear history"])' >/dev/null \
+    && ans 2 | jq -e '[.result.structuredContent.rows.rows[].text] == ["ssh box.local","git status","ls -la","clear history"]' >/dev/null \
+    && ans 3 | jq -e '.result.structuredContent | .receipt == "the history is clear" and ([.rows.rows[].text] == ["nothing copied yet"])' >/dev/null \
+    && ans 4 | jq -e '[.result.structuredContent.rows.rows[].text] == ["ssh box.local","git status","ls -la","clear history"]' >/dev/null \
+    && ans 5 | jq -e '.result.isError' >/dev/null && ans 6 | jq -e '.result.isError' >/dev/null \
+    && ok "provide clipboard: remove and clear each leave an undo that puts the entries back, once; an entry not there is refused" || bad "clipboard steps" "$(cat "$H/mcp.out")"
+[ -z "$(find "$_cbrt" -mindepth 1 2>/dev/null)" ] && ok "provide clipboard: its working files and receipts, in the runtime folder, go with the page" || bad "clipboard runtime leftovers" "$(find "$_cbrt")"
+cb mcp_person clipboard "$(pinit spark-dialog)" "$(call 1 clipboard_copy "{\"id\":\"$(cbid 'ls -la')\"}")"
+ans 1 | jq -e '.result.structuredContent.opened' >/dev/null && [ "$(cat "$_cbbin/copied")" = 'ls -la' ] \
+    && ok "provide clipboard: Enter puts the entry back on the clipboard, and the dialog closes" || bad "clipboard copy" "$(cat "$H/mcp.out")"
+[ "$(stat -c %a "$_cbf" 2>/dev/null || stat -f %Lp "$_cbf")" = 600 ] && ok "clipboard: the history is mode 600" || bad "clipboard mode" "$(ls -l "$_cbf")"
+_cbo=$(sh "$SH" home clipboard off 2>&1); [ ! -e "$_cbf" ] && [ "$_cbo" = 'clipboard history off' ] && ok "home clipboard off: the history deleted" || bad "home clipboard off" "$_cbo $(ls -l "$_cbf" 2>&1)"
 # the accounts helper's root rule: every way sudo -l says "every command as root" counts (Debian's (ALL : ALL) ALL was
 # missed once, so an administrator who may not run everything could change one who may), a single command does not
 _ra=$(sed -n "s/^ROOT_ALL='\(.*\)'$/\1/p" "$REPO/template/usr/local/lib/spark-shell/accounts")
@@ -8075,7 +8114,7 @@ jq -e -s '[.[] | select(.method == "notifications/progress")] | length > 0 and a
     && ok "provide: progress only grows and the step's answer contains its rows (#196)" || bad "provide progress and inline rows" "$(cat "$H/mcp.out")"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 st=0; out=$(sh "$SH" provide spark 2>&1 >/dev/null) || st=$?
-[ "$st" -eq 1 ] && [ "$out" = 'spark-shell provide: spark is not one: lan, wifi, vpn, firewall, bt, printers, scanners, out, mic, media, bat, clock, theme, window, display, keyboard, mouse, touchpad, notifications, storage, power, passwords, accounts, notes, reminders, bar, home, language, layout, apps, system, about, undo, files' ] && ok "provide spark: no provider (the dialog holds the chat itself), the list on stderr, exit 1" || bad "provide spark" "st=$st $out"
+[ "$st" -eq 1 ] && [ "$out" = 'spark-shell provide: spark is not one: lan, wifi, vpn, firewall, bt, printers, scanners, out, mic, media, bat, clock, theme, window, display, keyboard, mouse, touchpad, notifications, storage, power, passwords, accounts, notes, reminders, bar, home, language, layout, apps, system, about, undo, files, clipboard' ] && ok "provide spark: no provider (the dialog holds the chat itself), the list on stderr, exit 1" || bad "provide spark" "st=$st $out"
 st=0; out=$(sh "$SH" provide theme wifi 2>&1 >/dev/null) || st=$?
 [ "$st" -eq 1 ] && printf '%s\n' "$out" | grep -q '^spark-shell provide: one section: lan, ' && ok "provide with two words: one section, refused on stderr" || bad "provide two" "st=$st $out"
 # the dialog exits without waiting for its providers (#60): an answer that finds the reader gone (SIGPIPE)
@@ -8871,7 +8910,7 @@ done
 _pd=$(tmpd); echo mine > "$_pd/kept"
 st=0; out=$(PROVE_DIR=$_pd sh "$REPO/test/prove.sh" 2>&1) || st=$?
 [ "$st" -eq 2 ] && [ "$(cat "$_pd/kept" 2>/dev/null)" = mine ] || _lb="$_lb [a folder not its own: st=$st $out]"
-[ "$(sh "$REPO/test/prove.sh" --list | grep -c '^proof ')" = 7 ] && sh "$REPO/test/prove.sh" --list | grep -qx 'suite as root' || _lb="$_lb [the steps: $(sh "$REPO/test/prove.sh" --list | tr '\n' ',')]"
+[ "$(sh "$REPO/test/prove.sh" --list | grep -c '^proof ')" = 8 ] && sh "$REPO/test/prove.sh" --list | grep -qx 'suite as root' || _lb="$_lb [the steps: $(sh "$REPO/test/prove.sh" --list | tr '\n' ',')]"
 [ -z "$_lb" ] && ok "test/prove.sh: every proof of ci.yml's desktop job is in it, with the gate and the suite as you and as CI's root; a folder it did not make is not touched" || bad "prove" "$_lb"
 # the want verb: one entry for words, the plan as JSON, a file asked about
 cat > "$H/.local/bin/spark" <<'STUB'

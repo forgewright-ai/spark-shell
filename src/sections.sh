@@ -472,6 +472,7 @@ panel_rows_bar() {   # the place, a check; then the size, the workspaces, the te
 panel_rows_home() {   # home's settings (v0.193): its apps, its search, and what the composer offers; talk opens its own page in the dialog
     printf -- '-\tapp icons\tshow\tapps||||app-icons\n-\tapp spacing\tshow\tapps||||app-spacing\n'
     printf -- '-\tsearch by meaning\tshow\tsearch||||semantic\n'
+    printf -- '-\tclipboard history\tshow\tclipboard||||clipboard\n'
     printf -- '-\tattach\tshow\task||||attach\n-\tfile types\tshow\task||||types\n-\tmodel\tshow\task||||model\n'
     [ "$DIALOG_TALK" != yes ] || [ "$(accounts_ai)" = off ] || printf -- '-\ttalk\tshow\task||||talk\n'   # as the composer offers it: its page is the dialog's own
     [ -n "$(spark_bin)" ] || printf -- '-\t%s\tshow\task||||no-spark\n' "$(tl 'search by meaning, attach, model and talk need spark, which is not here')"

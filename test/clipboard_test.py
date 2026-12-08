@@ -1,0 +1,214 @@
+#!/usr/bin/env python3
+"""The clipboard's history (lib/clipboard.py): what is kept, where, for how long, what is left out, who reads it.
+No compositor: wl-paste is a stand-in on PATH that answers from files the test writes."""
+import json
+import os
+from pathlib import Path
+import stat
+import subprocess
+import sys
+import tempfile
+import unittest
+
+REPO = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(REPO / "lib"))
+import clipboard  # noqa: E402
+
+STAND_IN = """#!/bin/sh
+case "$*" in
+    --list-types) cat "$PASTE_DIR/types" ;;
+    *) cat "$PASTE_DIR/text" ;;
+esac
+"""
+
+
+class Kept(unittest.TestCase):
+    def test_newest_first_and_a_copy_again_goes_to_the_top(self):
+        self.assertEqual(clipboard.added(["b", "a"], "c"), ["c", "b", "a"])
+        self.assertEqual(clipboard.added(["b", "a"], "a"), ["a", "b"])
+
+    def test_entry_fifty_one_drops_the_oldest(self):
+        entries = [str(n) for n in range(50, 0, -1)]
+        kept = clipboard.added(entries, "51")
+        self.assertEqual(len(kept), clipboard.LIMIT)
+        self.assertEqual(kept[0], "51")
+        self.assertNotIn("1", kept)
+
+
+class LeftOut(unittest.TestCase):
+    def keeps(self, data, state="data", types=("text/plain",), now=None):
+        return clipboard.keepable(data, state, list(types), data if now is None else now)
+
+    def test_a_plain_copy_is_kept(self):
+        self.assertTrue(self.keeps(b"ls -la"))
+
+    def test_a_copy_marked_sensitive_is_never_kept(self):
+        self.assertFalse(self.keeps(b"secret", state="sensitive"))
+
+    def test_the_password_manager_hint_alone_is_enough(self):
+        # wl-clipboard 2.2.1 (Debian 13, Ubuntu 24.04) says data, never sensitive: the type is the guard there
+        self.assertFalse(self.keeps(b"secret", types=("text/plain", clipboard.PASSWORD_HINT)))
+
+    def test_an_empty_clipboard_keeps_nothing(self):
+        self.assertFalse(self.keeps(b"", state="nil"))
+        self.assertFalse(self.keeps(b"  \n\t"))
+
+    def test_over_64_kb_is_skipped(self):
+        self.assertTrue(self.keeps(b"x" * clipboard.ENTRY_MAX))
+        self.assertFalse(self.keeps(b"x" * (clipboard.ENTRY_MAX + 1)))
+
+    def test_not_text_is_skipped(self):
+        self.assertFalse(self.keeps(b"\xff\xfe"))
+        self.assertFalse(self.keeps(b"a\x00b"))
+
+    def test_a_copy_that_changed_before_its_types_were_read_is_skipped(self):
+        # the types belong to whatever holds the clipboard now: they speak for this copy only if it is still there
+        self.assertFalse(self.keeps(b"secret", now=b"something else"))
+        self.assertFalse(self.keeps(b"secret", now=b""))
+
+
+class Stored(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.folder = Path(self.tmp.name) / "state" / "spark-shell"
+        self.path = self.folder / "clipboard"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def mode(self, path):
+        return stat.S_IMODE(os.stat(path).st_mode)
+
+    def test_the_file_is_mode_600_in_a_private_folder_after_every_write(self):
+        clipboard.store(self.path, "one")
+        self.assertEqual(self.mode(self.path), 0o600)
+        self.assertEqual(self.mode(self.folder), 0o700)
+        os.chmod(self.path, 0o644)
+        clipboard.store(self.path, "two")
+        self.assertEqual(self.mode(self.path), 0o600)
+        self.assertEqual(clipboard.read(self.path), ["two", "one"])
+
+    def test_the_file_starts_with_its_version_and_leaves_no_temporary_beside_it(self):
+        clipboard.store(self.path, "one")
+        self.assertTrue(self.path.read_bytes().startswith(clipboard.FORMAT))
+        self.assertEqual(sorted(p.name for p in self.folder.iterdir()), ["clipboard"])
+
+    def test_a_file_of_another_format_reads_as_empty(self):
+        self.folder.mkdir(parents=True)
+        self.path.write_bytes(b"something else\x00one")
+        self.assertEqual(clipboard.read(self.path), [])
+
+    def test_a_link_in_its_place_is_not_read(self):
+        self.folder.mkdir(parents=True)
+        target = Path(self.tmp.name) / "elsewhere"
+        target.write_bytes(clipboard.FORMAT + b"planted")
+        self.path.symlink_to(target)
+        self.assertEqual(clipboard.read(self.path), [])
+
+    def test_remove_and_clear_leave_a_receipt_that_restores_them(self):
+        for text in ("a", "b", "c"):
+            clipboard.store(self.path, text)
+        receipt = Path(self.tmp.name) / "receipt.1"
+        self.assertTrue(clipboard.remove(self.path, clipboard.entry_id("b"), receipt))
+        self.assertEqual(clipboard.read(self.path), ["c", "a"])
+        self.assertEqual(self.mode(receipt), 0o600)
+        clipboard.store(self.path, "d")   # a copy made since stays on top
+        clipboard.restore(self.path, receipt)
+        self.assertEqual(clipboard.read(self.path), ["d", "c", "b", "a"])
+        self.assertFalse(receipt.exists(), "a receipt is spent once")
+        receipt = Path(self.tmp.name) / "receipt.2"
+        clipboard.clear(self.path, receipt)
+        self.assertEqual(clipboard.read(self.path), [])
+        clipboard.restore(self.path, receipt)
+        self.assertEqual(clipboard.read(self.path), ["d", "c", "b", "a"])
+
+    def test_remove_of_an_entry_that_is_gone_says_so(self):
+        clipboard.store(self.path, "a")
+        self.assertFalse(clipboard.remove(self.path, clipboard.entry_id("z"), Path(self.tmp.name) / "receipt"))
+
+    def test_forget_leaves_no_file(self):
+        clipboard.store(self.path, "a")
+        clipboard.forget(self.path)
+        self.assertFalse(self.path.exists())
+        clipboard.forget(self.path)   # twice is no error
+
+
+class Rows(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.path = Path(self.tmp.name) / "clipboard"
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_off_says_where_it_turns_on(self):
+        rows = clipboard.rows(self.path, False)
+        self.assertTrue(rows["private"])
+        self.assertEqual([r["text"] for r in rows["rows"]], ["clipboard history is off: settings > home turns it on"])
+
+    def test_empty(self):
+        self.assertEqual([r["text"] for r in clipboard.rows(self.path, True)["rows"]], ["nothing copied yet"])
+
+    def test_one_line_each_newest_first_then_clear(self):
+        clipboard.store(self.path, "first\nsecond line")
+        clipboard.store(self.path, "  ls   -la ")
+        rows = clipboard.rows(self.path, True)["rows"]
+        self.assertEqual([r["text"] for r in rows], ["ls -la", "first second line", "clear history"])
+        entry = rows[0]
+        self.assertEqual(entry["tool"], {"name": "clipboard_copy", "arguments": {"id": clipboard.entry_id("  ls   -la ")}})
+        self.assertEqual(entry["delete"], {"name": "clipboard_remove", "arguments": {"id": clipboard.entry_id("  ls   -la ")}})
+        self.assertEqual(entry["more"][0]["said"], "remove")
+        self.assertEqual(rows[-1]["tool"], {"name": "clipboard_clear", "arguments": {}})
+
+    def test_a_long_entry_is_cut_on_its_row(self):
+        clipboard.store(self.path, "y" * 1000)
+        self.assertEqual(len(clipboard.rows(self.path, True)["rows"][0]["text"]), clipboard.ROW_CHARS)
+
+
+class Reader(unittest.TestCase):
+    """keep, as wl-paste --watch runs it: the copy on stdin, its state in CLIPBOARD_STATE."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        root = Path(self.tmp.name)
+        self.path = root / "state" / "clipboard"
+        self.paste = root / "paste"
+        self.paste.mkdir()
+        bin_dir = root / "bin"
+        bin_dir.mkdir()
+        (bin_dir / "wl-paste").write_text(STAND_IN)
+        (bin_dir / "wl-paste").chmod(0o755)
+        self.env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "PASTE_DIR": str(self.paste)}
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def copied(self, text, types="text/plain;charset=utf-8\n", state="data"):
+        (self.paste / "types").write_text(types)
+        (self.paste / "text").write_text(text)
+        env = {**self.env, "CLIPBOARD_STATE": state}
+        subprocess.run([sys.executable, "-I", str(REPO / "lib/clipboard.py"), "keep", str(self.path)],
+                       input=text.encode(), env=env, check=True, timeout=10)
+        return clipboard.read(self.path)
+
+    def test_a_copy_is_kept(self):
+        self.assertEqual(self.copied("git status"), ["git status"])
+
+    def test_wl_copy_sensitive_is_left_out(self):
+        self.assertEqual(self.copied("secret", types="text/plain\nx-kde-passwordManagerHint\n", state="sensitive"), [])
+
+    def test_the_mime_hint_alone_is_left_out(self):
+        self.assertEqual(self.copied("secret", types="text/plain\nx-kde-passwordManagerHint\n"), [])
+        self.assertFalse(self.path.exists(), "nothing written for a copy left out")
+
+
+class CommandLine(unittest.TestCase):
+    def test_rows_print_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = subprocess.run([sys.executable, "-I", str(REPO / "lib/clipboard.py"), "rows", str(Path(tmp) / "c"), "on"],
+                                 capture_output=True, text=True, check=True, timeout=10).stdout
+            self.assertEqual(json.loads(out)["title"], "clipboard")
+
+
+if __name__ == "__main__":
+    unittest.main()

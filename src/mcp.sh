@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --- the wire: the MCP server on stdio, one process on fd 3
 # sets: PROVIDE_POLL PROVIDE_WATCHED WANT_UNDO
-# reads: ANIMATION_NAMES CONFIG FONT_FACES GLYPH_FAMILIES NL NOTES_DIR OS PROVIDE_LINE_MAX PROVIDE_PROTOCOL PROVIDE_SECTIONS REPO SYSTEM_CHECK TAB THEME_ENV THEME_KEYS THUMB_DIR TMP
+# reads: ANIMATION_NAMES CONFIG FONT_FACES GLYPH_FAMILIES NL NOTES_DIR OS PROVIDE_DIALOG_SECTIONS PROVIDE_LINE_MAX PROVIDE_PROTOCOL PROVIDE_SECTIONS REPO SYSTEM_CHECK TAB THEME_ENV THEME_KEYS THUMB_DIR TMP
 # only MCP on the wire: fd 1 goes to stderr; the loop alone writes fd 3
 rpc_send() { ( printf '%s\n' "$1" >&3 ) 2>/dev/null || :; }   # a subshell: a closed wire ends it, never the provider
 rpc_result_file() {   # ID [FILE] -- a result from a file or stdin, without copying it through a shell argument
@@ -128,7 +128,8 @@ want_undo_call() { WANT_UNDO=1; want_call "$@"; }   # want_undo_call SECTION TOO
 provide_main() {   # provide_main SECTION
     sec=$1
     provide_person_init
-    case " $PROVIDE_SECTIONS " in *" $sec "*) ;; *) refuse_in provide "${sec:-a section} is not one: $(printf '%s' "$PROVIDE_SECTIONS" | sed 's/ /, /g')" >&2 ;; esac   # stdout is the wire
+    case " $PROVIDE_SECTIONS $PROVIDE_DIALOG_SECTIONS " in *" $sec "*) ;; *) refuse_in provide "${sec:-a section} is not one: $(printf '%s' "$PROVIDE_SECTIONS $PROVIDE_DIALOG_SECTIONS" | sed 's/ /, /g')" >&2 ;; esac   # stdout is the wire
+    [ "$sec" != clipboard ] || clipboard_private_tmp
     command -v jq >/dev/null 2>&1 || refuse_in provide "jq is not installed (spark-shell on)" >&2
     command -v mkfifo >/dev/null 2>&1 || refuse_in provide "mkfifo is not installed" >&2
     case $sec in theme|bar|home) config_mend ;; esac   # pages that set a look's key again: a bad value of one is its default there (v0.193: home and bar hold the icons, spacing and labels)
@@ -532,6 +533,7 @@ provide_call() {   # provide_call ID PARAMS -- a tool call: the arguments checke
     case $_name in notes_rename|notes_trash|notes_restore) provide_special "$1" provide_notes_step "$1" "$_name" "$_args"; return 0 ;; esac
     case $_name in theme_copy_color|theme_export_palette) provide_special "$1" provide_palette_call "$1" "$_name" "$_args"; return 0 ;; esac
     [ "$sec" != files ] || { provide_special "$1" provide_files_call "$1" "$_name" "$_args"; return 0; }   # files: not the panel's gate
+    [ "$sec" != clipboard ] || { provide_special "$1" provide_clipboard_call "$1" "$_name" "$_args"; return 0; }   # the history: its own steps, a person's alone
     [ "$sec" != passwords ] || { provide_special "$1" provide_vault_call "$1" "$_name" "$_args"; return 0; }   # the keyring: its own steps, a person's alone
     [ "$sec" != accounts ] || { provide_special "$1" provide_accounts_call "$1" "$_name" "$_args"; return 0; }   # the accounts: the root helper's steps, a person's alone
     [ "$sec" != vpn ] || { provide_special "$1" provide_vpn_call "$1" "$_name" "$_args"; return 0; }

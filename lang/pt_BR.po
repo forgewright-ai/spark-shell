@@ -9959,3 +9959,39 @@ msgstr "perguntar"
 
 msgid "opens"
 msgstr "abre"
+
+msgid "clipboard"
+msgstr "área de transferência"
+
+msgid "clipboard history"
+msgstr "histórico da área de transferência"
+
+msgid "clipboard history is off: settings > home turns it on"
+msgstr "o histórico da área de transferência está desligado: configurações > início o liga"
+
+msgid "nothing copied yet"
+msgstr "nada copiado ainda"
+
+msgid "clear history"
+msgstr "limpar o histórico"
+
+msgid "removed"
+msgstr "removido"
+
+msgid "the history is clear"
+msgstr "o histórico está vazio"
+
+msgid "put back"
+msgstr "reposto"
+
+msgid "that entry is gone already"
+msgstr "essa entrada já não está"
+
+msgid "not copied: the entry is gone, or the clipboard did not take it"
+msgstr "não copiado: a entrada já não está, ou a área de transferência não a aceitou"
+
+msgid "the clipboard's history shows in the dialog alone"
+msgstr "o histórico da área de transferência aparece só no diálogo"
+
+msgid "the clipboard's history ended and deleted"
+msgstr "o histórico da área de transferência encerrado e apagado"

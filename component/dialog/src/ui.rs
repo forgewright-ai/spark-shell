@@ -839,6 +839,7 @@ fn key_of(k: &str) -> Option<HintKey> {
         "+" | "-" | "0" | "<" | ">" => HintKey::Char(k.chars().next()?),
         // Space plays and pauses, its chip as clickable as the others (#150)
         "Space" => HintKey::Char(' '),
+        "Delete" => HintKey::Delete,
         "F2" => HintKey::Rename,
         "F3" => HintKey::View,
         "F4" => HintKey::Open,

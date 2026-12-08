@@ -262,6 +262,12 @@ AI_ACCESS=act
 # word search alone. Settings > home changes it.
 DIALOG_SEMANTIC=yes
 
+# Clipboard history: the last 50 texts you copied, for Super+Shift+V.
+# yes or no. Kept in ~/.local/state/spark-shell/clipboard, mode 600,
+# never a copy marked as a password, never one over 64 KB, never shown
+# to a model. no deletes it. Settings > home changes it.
+CLIPBOARD_HISTORY=no
+
 # Voice: hold Super+Space, or click the mic on a terminal's band, and the
 # words you say go in the terminal's line as you speak. spark-shell on
 # desktop fetches the ear's engine (sherpa-onnx with an English model,

@@ -240,6 +240,15 @@ a copied password leaves the clipboard after 30 seconds, and no clipboard
 history keeps it. A model learns whether the keyring is locked and
 nothing else: no entry's name reaches it.
 
+Clipboard history is off until you turn it on in **settings > home** or
+with `spark-shell home clipboard on`. It keeps the last 50 texts you
+copied in `$XDG_STATE_HOME/spark-shell/clipboard`, mode 600. A copy a
+password manager marks as secret is never kept, nor one over 64 KB.
+Super+Shift+V opens it: type to filter, Enter copies an entry back,
+Delete removes one, and **clear history** empties it; undo puts them
+back while the dialog is open. No model sees it. Turning it off, and
+`spark-shell off desktop`, delete it.
+
 The accounts section lists the people who use the machine, each with its
 role: administrator (the distribution's admin group, sudo or wheel) or
 standard. An administrator adds, promotes, demotes, disables, enables,
@@ -299,6 +308,7 @@ unbound. The defaults:
     Super+Shift+PageUp/PageDown take the window there too.
     Super+Escape locks the screen; it locks by itself after idle minutes.
     Super+n puts the keys on the notifications: arrows move, Delete dismisses.
+    Super+Shift+v opens the clipboard's history: type to filter, Enter copies, Delete removes.
     Print captures the screen, Shift+Print an area, Super+Print the window.
     Super+Ctrl+space goes to the next keyboard layout.
     The volume and mute keys set the sound, and the mic mute key the mic.

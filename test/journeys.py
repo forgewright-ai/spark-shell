@@ -432,10 +432,52 @@ def arrange(d):
     d.reload_is_nothing()
 
 
-SCREENS = {"home": ((1280, 720, "normal"),), "loops": ((1080, 1920, "90"), (1280, 720, "normal")), "notifications": ((1280, 720, "normal"),),
+def clipboard(d):
+    """The clipboard's history by its keys: Super+Shift+V opens it, a few letters filter, Enter copies one back and
+    closes, Delete removes the lit entry, clear history empties it. What is kept is read from its file."""
+    sys.path.insert(0, str(d.tree / "lib"))
+    import clipboard as history
+    kept_in = d.home / ".local/state/spark-shell/clipboard"
+
+    def kept():
+        return history.read(kept_in)
+
+    def pasted():
+        return d.sh("wl-paste", "--no-newline", seconds=10).stdout
+
+    def opened():
+        d.key("-M", "logo", "-M", "shift", "v", "-m", "shift", "-m", "logo")
+        d.until(lambda: "clipboard" in ((d.dialog() or {}).get("name") or ""), "the clipboard's page open by Super+Shift+V")
+        time.sleep(1)   # its rows read
+
+    def closed(what):
+        d.until(lambda: d.dialog() is None, what, kind=Broken)
+
+    for words in ("ls -la", "git status", "ssh box.local"):
+        d.sh("wl-copy", words, seconds=10)
+        d.until(lambda: kept()[:1] == [words], "%r kept" % words)
+    opened()
+    d.key("git")
+    d.key("-k", "Down", "-k", "Return")
+    closed("Enter copying an entry closes the dialog")
+    if pasted() != "git status":
+        raise Broken("Enter put %r on the clipboard, not the entry found" % pasted())
+    d.until(lambda: kept()[:1] == ["git status"], "the copy back on top")
+    opened()
+    d.key("-k", "Delete")   # the page opens with the newest lit
+    d.until(lambda: kept() == ["ssh box.local", "ls -la"], "Delete removing the newest entry, lit as the page opens", kind=Broken)
+    d.key("clear history")
+    d.key("-k", "Down", "-k", "Return")
+    d.until(lambda: kept() == [], "clear history emptying it", kind=Broken)
+    d.key("-k", "Escape")
+    closed("Esc closes the page")
+    d.whole()
+
+
+SCREENS = {"home": ((1280, 720, "normal"),), "clipboard": ((1280, 720, "normal"),), "loops": ((1080, 1920, "90"), (1280, 720, "normal")), "notifications": ((1280, 720, "normal"),),
            "arrange": ((1280, 720, "normal"),)}
-KEYS = {"matrix": {"BAR_TRAY": "yes"}}
-JOURNEYS = {f.__name__: f for f in (home, live, moves, matrix, tabs, loops, notifications, arrange)}
+KEYS = {"matrix": {"BAR_TRAY": "yes"}, "clipboard": {"CLIPBOARD_HISTORY": "yes"}}
+JOURNEYS = {f.__name__: f for f in (home, live, moves, matrix, tabs, loops, notifications, arrange, clipboard)}
 
 
 MARK = ".spark-shell-journey"

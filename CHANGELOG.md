@@ -1,5 +1,15 @@
 # Changelog
 
+## v0.201
+
+- Clipboard history: Super+Shift+V opens the last 50 texts you copied.
+  Type to filter, Enter copies one back, Delete removes one, and
+  clear history empties it; undo puts them back. It is off until you
+  turn it on in settings > home.
+- A copy a password manager marks as secret is never kept, nor one
+  over 64 KB, and no model sees the history. Turning it off, and
+  `spark-shell off desktop`, delete it.
+
 ## v0.196
 
 - A document takes every sheet in the scanner's feeder, else the page

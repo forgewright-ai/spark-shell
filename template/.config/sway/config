@@ -348,9 +348,16 @@ exec @REPO@/spark-shell desktop power sleep-watch
 # a program notifies and none runs (~/.local/share/dbus-1/services).
 exec @REPO@/spark-shell desktop notifications start
 
+# The clipboard's history, when settings > home turned it on: its watcher, started again if it ends.
+exec @REPO@/spark-shell desktop clipboard start
+
 # key: Super+n puts the keys on the notifications: arrows move, Delete dismisses.
 # action: desktop.desktop-notifications-open
 bindsym $mod+n exec @REPO@/spark-shell desktop notifications open
+
+# key: Super+Shift+v opens the clipboard's history: type to filter, Enter copies, Delete removes.
+# action: desktop.desktop-clipboard-open
+bindsym $mod+Shift+v exec @REPO@/spark-shell desktop home clipboard
 
 # key: Print captures the screen, Shift+Print an area, Super+Print the window.
 # action: desktop.desktop-capture-screen

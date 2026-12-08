@@ -9921,3 +9921,39 @@ msgstr "preguntar"
 
 msgid "opens"
 msgstr "abre"
+
+msgid "clipboard"
+msgstr "portapapeles"
+
+msgid "clipboard history"
+msgstr "historial del portapapeles"
+
+msgid "clipboard history is off: settings > home turns it on"
+msgstr "el historial del portapapeles está apagado: configuración > inicio lo enciende"
+
+msgid "nothing copied yet"
+msgstr "nada copiado todavía"
+
+msgid "clear history"
+msgstr "borrar el historial"
+
+msgid "removed"
+msgstr "quitado"
+
+msgid "the history is clear"
+msgstr "el historial está vacío"
+
+msgid "put back"
+msgstr "repuesto"
+
+msgid "that entry is gone already"
+msgstr "esa entrada ya no está"
+
+msgid "not copied: the entry is gone, or the clipboard did not take it"
+msgstr "no copiado: la entrada ya no está, o el portapapeles no la tomó"
+
+msgid "the clipboard's history shows in the dialog alone"
+msgstr "el historial del portapapeles se muestra solo en el diálogo"
+
+msgid "the clipboard's history ended and deleted"
+msgstr "el historial del portapapeles terminado y borrado"

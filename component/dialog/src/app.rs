@@ -320,9 +320,12 @@ pub const SETTINGS: [(&str, &str, &str); 25] = [
     ("connections", "connections", "tools and the model"),
 ];
 
-/// The sections whose rows are the person's own (A2): the keyring's entries and the accounts. Their rows are shown to the
-/// person and never handed to a model, the semantic search's included; their steps are a person's alone.
-pub const PRIVATE_SECTIONS: [&str; 2] = ["passwords", "accounts"];
+/// The sections whose rows are the person's own (A2): the keyring's entries, the accounts and the clipboard's history
+/// (A4). Their rows are shown to the person and never handed to a model, the semantic search's included; their steps
+/// are a person's alone.
+pub const PRIVATE_SECTIONS: [&str; 3] = ["passwords", "accounts", CLIPBOARD_SECTION];
+/// The clipboard's history (A4): its entries show on its own page alone, never among Home's finds.
+pub const CLIPBOARD_SECTION: &str = "clipboard";
 
 /// The group a row of Settings sits under, its heading (#137).
 pub fn setting_group(label: &str) -> &'static str {
@@ -3440,6 +3443,7 @@ impl App {
             && r.map.is_none()
             && !(Some(p) == self.about_idx && !r.tool.as_ref().is_some_and(|t| t.name == "about_open"))
             && r.children.as_deref() != Some(format!("spark-shell://{}/rows", self.providers[p].label).as_str())
+            && self.providers[p].label != CLIPBOARD_SECTION
     }
 
     /// Semantic search (v0.130): what the words typed at Home may find by meaning, each with the words it is known
@@ -4359,6 +4363,19 @@ impl App {
             && self.mode == Mode::Normal
             && self.chip_focus.is_none()
             && self.pending.is_none()
+    }
+
+    /// Delete on a lit row that names a delete of its own (a clipboard entry, A4) runs that step, while the prompt has no
+    /// letter at its cursor to delete.
+    fn row_delete(&mut self) -> bool {
+        let prompt_done = self.cursor >= self.input.chars().count();
+        if !(self.in_list && prompt_done && self.mode == Mode::Normal && self.pending.is_none() && self.chip_focus.is_none()) {
+            return false;
+        }
+        let Some((p, row)) = self.lit_row() else { return false };
+        let Some(call) = row.delete else { return false };
+        self.pick_step(p, call, &row.text);
+        true
     }
 
     /// The prompt's own use of a key: the letter typed, Delete and Backspace at the cursor.
@@ -6072,6 +6089,7 @@ impl App {
                 place: None,
                 page: None,
                 look: None,
+                delete: None,
                 preview: None,
                 map: None,
                 back: true,
@@ -8079,6 +8097,8 @@ impl App {
                     .row_ref(&it)
                     .and_then(|r| r.tool.as_ref())
                     .is_some_and(|t| matches!(t.name.as_str(), "window_focus" | "layout_open")),
+                // an entry of the clipboard's history: a click lights it for Remove, a second copies it; clear history acts on one
+                CLIPBOARD_SECTION => self.row_ref(&it).is_some_and(|r| r.delete.is_some()),
                 _ => false,
             }),
             _ => false,
@@ -8458,6 +8478,7 @@ impl App {
             HintKey::PageUp => self.page(-1),
             HintKey::PageDown => self.page(1),
             HintKey::Backspace => self.backspace(),
+            HintKey::Delete if self.row_delete() => {}
             HintKey::Delete => self.delete(),
             // the way out, with a signal's 130 for the caller
             HintKey::Quit => self.quit = Some(130),
@@ -8666,6 +8687,10 @@ impl App {
                 ] {
                     add(&mut v, w, k);
                 }
+            }
+            View::Section(p) if self.providers[*p].label == CLIPBOARD_SECTION => {
+                add(&mut v, "Copy", "Enter");
+                add(&mut v, "Remove", "Delete");
             }
             View::Section(p)
                 if self.providers[*p].label == "theme"
