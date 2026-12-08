@@ -25,12 +25,14 @@ pub const USAGE: &str = "spark-dialog login -- the login screen greetd shows on 
 
   spark-dialog login [--window] [--font \"FACE SIZE\"] [--last FILE]
                      [--restart \"PATH WORDS\"] [--shutdown \"PATH WORDS\"]
-                     [--spark-port N] [--desktop on|off]
+                     [--spark-port N] [--desktop on|off] [--signed-in FILE]
 
 --window draws it in a window of its own, else the terminal it runs in. --last
 names the file that keeps the account that signed in last: the card is for it,
 and Tab types another. It ends with 0 after a login, 3 when no window opens, 4
-when the window went before one.
+when the window went before one. --signed-in names a file written once greetd
+has the session, before the program ends: whoever started it knows a login
+happened even when the program dies on its way out.
 ";
 
 /// What the program ends with when no window opens, and when the window went before a login: whoever started it
@@ -46,6 +48,8 @@ struct Args {
     window: bool,
     font: String,
     last: Option<String>,
+    /// Written once greetd has the session (--signed-in).
+    signed_in: Option<String>,
     restart: Option<Vec<String>>,
     shutdown: Option<Vec<String>>,
     port: Option<u16>,
@@ -57,6 +61,7 @@ fn args() -> Result<Args, String> {
         window: false,
         font: "monospace 12".into(),
         last: None,
+        signed_in: None,
         restart: None,
         shutdown: None,
         port: None,
@@ -80,6 +85,13 @@ fn args() -> Result<Args, String> {
                     return Err(format!("{}: the last account's file is an absolute path", f));
                 }
                 a.last = Some(f);
+            }
+            "--signed-in" => {
+                let f = val("--signed-in")?;
+                if !f.starts_with('/') || f.chars().any(char::is_control) {
+                    return Err(format!("{}: the signed-in file is an absolute path", f));
+                }
+                a.signed_in = Some(f);
             }
             "--restart" => a.restart = Some(login::power_argv(&val("--restart")?)?),
             "--shutdown" => a.shutdown = Some(login::power_argv(&val("--shutdown")?)?),
@@ -337,15 +349,15 @@ impl Face {
         }
     }
 
-    fn close(&mut self) {
+    fn close(self) {
         match self {
-            Face::Term(t) => {
+            Face::Term(mut t) => {
                 let _ = execute!(t.backend_mut(), DisableMouseCapture, LeaveAlternateScreen);
                 let _ = terminal::disable_raw_mode();
                 let _ = t.show_cursor();
             }
             #[cfg(target_os = "linux")]
-            Face::Own(_) => {}
+            Face::Own(w) => w.handle.close(),
         }
     }
 }
@@ -641,6 +653,9 @@ pub fn main() {
             dirty = true;
         }
         if l.done {
+            if let Some(f) = &a.signed_in {
+                let _ = std::fs::write(f, "");
+            }
             if let Some(f) = &a.last {
                 keep_last(f, &l.user);
             }

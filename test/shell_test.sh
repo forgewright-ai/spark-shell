@@ -792,6 +792,17 @@ grep -q '^force_tty = True' "$HOME/.config/btop/btop.conf" && grep -q '^graph_sy
     && ok "on: btop in tty mode, tty graphs" || bad "btop tty mode"
 [ ! -e "$HOME/.config/micro" ] && ok "on: no editor configured (nothing under ~/.config/micro)" || bad "micro touched" "$(ls -R "$HOME/.config/micro")"
 grep -q "EDITOR\|editor = " "$REPO/template/linux/.bashrc" "$REPO/template/macos/.zshrc" && bad "an editor is still configured" || ok "templates: no EDITOR, no git editor"
+# the window's title hook joins the hooks before it with one ';': zoxide 0.9 (Debian 13) ends its own with one, and
+# a second made every prompt say "syntax error near unexpected token ;;"
+if command -v bash >/dev/null; then
+    _pcl=$(grep -F '__spark_shell_prompt"' "$REPO/template/linux/.bashrc")
+    _pcf=''
+    for _pc0 in '' '__zoxide_hook;' '__zoxide_hook' 'a;b;'; do
+        _pc1=$(PROMPT_COMMAND=$_pc0 bash -c "$_pcl"'; printf %s "$PROMPT_COMMAND"')
+        printf '%s\n' "$_pc1" | bash -n 2>/dev/null && case $_pc1 in *';;'*) _pcf="$_pcf [$_pc0]" ;; esac || _pcf="$_pcf [$_pc0]"
+    done
+    [ -n "$_pcl" ] && [ -z "$_pcf" ] && ok ".bashrc: the title hook joins zoxide's (0.9 ends it with ';') and any before it with one ';', so no prompt says a syntax error" || bad "prompt hooks" "after:$_pcf"
+fi
 grep -q 'style = "bold bright-red"' "$HOME/.config/starship.toml" && ok "on: starship's accent is its color word (bright-red)" || bad "starship accent"
 sgr=$HOME/.config/spark-shell/sgr.sh
 grep -q "SPARK_ACCENT_SGR='1;91'" "$sgr" && grep -q "SPARK_MUTED_SGR='90'" "$sgr" && grep -q "SPARK_WARN_SGR='1;31'" "$sgr" \
@@ -5097,6 +5108,36 @@ vhold wrap
 vhold
 [ "$rc" = 0 ] && [ "$(sed -n 1p "$HOME/wtype.log")" = '-s 20 -- hey' ] && ! grep -qF '??' "$HOME/wtype.log" && [ ! -e "$HOME/home.log" ] \
     && ok "desktop voice: the plain key types the words alone, a prefix in your config or not (v0.146)" || bad "voice plain key" "rc=$rc $(cat "$HOME/wtype.log" 2>&1)"
+# the words stay in the window they began in: once another has the focus, or the window is gone, nothing
+# more is typed anywhere -- not the words still coming, not the last correction, not the suffix
+cat > "$H/vx/ear-move" <<'EAR_MOVE'
+#!/bin/sh
+read -r EAR_WHEN EAR_TREE < "$HOME/ear-move"   # a file: the press's session is started apart, and takes no test's variable
+echo 'level 2'; echo 'type hey'
+_i=0; while [ "$_i" -lt 100 ] && ! grep -q hey "$HOME/wtype.log" 2>/dev/null; do sleep 0.05; _i=$((_i + 1)); done
+[ "$EAR_WHEN" = after ] || cp "$EAR_TREE" "$HOME/win-tree.json"
+echo 'type  there'; echo 'erase 2'; echo 'level 1'
+last() { echo 'erase 5'; echo 'type there'; echo 'level 0'; }
+# the key up (the release's TERM, as the ear takes it: its last words still said), then the move, then the last correction
+[ "$EAR_WHEN" != after ] || { trap 'kill "$_c" 2>/dev/null; cp "$EAR_TREE" "$HOME/win-tree.json"; last; exit 0' TERM; exec 4<&0; cat <&4 > /dev/null & _c=$!; wait "$_c"; }   # the leash through 4: a command run apart reads /dev/null for its own 0
+last
+EAR_MOVE
+chmod +x "$H/vx/ear-move"
+printf '{"type":"root","nodes":[{"type":"output","name":"HDMI-A-1","nodes":[{"type":"workspace","id":3,"num":1,"nodes":[{"type":"con","id":7,"app_id":"foot","pid":4000,"focused":false,"nodes":[]},{"type":"con","id":8,"app_id":"firefox","pid":4001,"focused":true,"nodes":[]}],"floating_nodes":[]}]}]}' > "$H/vx/tree.moved"
+printf '{"type":"root","nodes":[{"type":"output","name":"HDMI-A-1","nodes":[{"type":"workspace","id":3,"num":1,"nodes":[],"floating_nodes":[]}]}]}' > "$H/vx/tree.gone"
+sed -i.bak '/^VOICE_ENGINE=/d; /^VOICE_PREFIX=/d; /^VOICE_SUFFIX=/d' "$cfg"; rm -f "$cfg.bak"; printf 'VOICE_ENGINE=%s\nVOICE_SUFFIX= --now\n' "$H/vx/ear-move" >> "$cfg"
+voice_tree foot; vclean; echo "during $H/vx/tree.moved" > "$HOME/ear-move"; vrun --listen now
+[ "$rc" = 0 ] && [ "$(cat "$HOME/wtype.log")" = '-s 20 -- hey' ] && grep -q '^voice: the focus left 7' "$H/run/spark-shell-voice/log" \
+    && ok "desktop voice: the focus moved mid-words, nothing after it typed in the other window" || bad "voice focus moved" "rc=$rc $(cat "$HOME/wtype.log" 2>&1)"
+voice_tree foot; vclean; echo "during $H/vx/tree.gone" > "$HOME/ear-move"; vrun --listen now
+[ "$rc" = 0 ] && [ "$(cat "$HOME/wtype.log")" = '-s 20 -- hey' ] \
+    && ok "desktop voice: the window gone mid-words, nothing more typed anywhere" || bad "voice window gone" "rc=$rc $(cat "$HOME/wtype.log" 2>&1)"
+voice_tree foot; vclean; echo "after $H/vx/tree.moved" > "$HOME/ear-move"
+vrun press wrap; _vi=0; while [ "$_vi" -lt 100 ] && ! grep -q 'erase' "$HOME/wtype.log" 2>/dev/null; do sleep 0.1; _vi=$((_vi + 1)); done
+vrun release wrap; sleep 1; rm -f "$HOME/ear-move"
+[ "$rc" = 0 ] && [ "$(cat "$HOME/wtype.log")" = "$(printf -- '-s 20 -- hey\n-s 20 --  there\n-s 20 -k BackSpace -k BackSpace')" ] \
+    && ok "desktop voice: the focus moved after the key was up, the last correction and the suffix typed nowhere" || bad "voice focus moved at the end" "rc=$rc $(cat "$HOME/wtype.log" 2>&1)"
+sed -i.bak '/^VOICE_ENGINE=/d' "$cfg"; rm -f "$cfg.bak"; printf 'VOICE_ENGINE=%s\n' "$H/vx/ear-stub" >> "$cfg"
 sed -i.bak '/^VOICE_PREFIX=/d; /^VOICE_SUFFIX=/d' "$cfg"; rm -f "$cfg.bak"
 printf 'VOICE=maybe\n' >> "$cfg"; vrun status
 [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -q 'VOICE=maybe in .*: yes or no' && ok "config: VOICE other than yes or no refused in one line (v0.144)" || bad "voice config" "rc=$rc $out"
@@ -10078,7 +10119,7 @@ out=$(PATH="$ls_d/bin:$PATH" XDG_RUNTIME_DIR="$ls_d/run" sh "$ls_d/session" 2>&1
     && ok "template/login/session: tty1 is cleared, its cursor hidden, and sway's words go to login.log, none on the screen" || bad "login session quiet" "$(printf '%s' "$out" | od -c | head -3) $(cat "$ls_d/run/login.log" 2>&1)"
 rm -rf "$ls_d"
 # the login window opens on the main screen (#116): the screen at 0 0 is focused before foot opens it
-lw_d=$(tmpd); mkdir -p "$lw_d/bin"
+lw_d=$(tmpd); mkdir -p "$lw_d/bin" "$lw_d/rt"
 lw_etc=${lw_d#/}/etc/spark-shell/login   # the script reads /@LOGIN_ETC@/screens.conf: a scratch path, never the machine's own
 printf '#!/bin/sh\necho "foot $*" >> "%s/log"\n' "$lw_d" > "$lw_d/bin/foot"
 cat > "$lw_d/bin/swaymsg" <<EOF
@@ -10093,22 +10134,33 @@ sed "s|@LOGIN_ETC@|$lw_etc|g" "$REPO/template/login/window" > "$lw_d/window"
 mkdir -p "/$lw_etc"
 cat > "/$lw_etc/run" <<EOF
 #!/bin/sh
-echo "run \$*" >> "$lw_d/log"
-[ ! -e "$lw_d/no-window" ] || exit 3
+echo "run \$1" >> "$lw_d/log"
+while [ \$# -gt 1 ]; do [ "\$1" != --signed-in ] || m=\$2; shift; done
+[ ! -e "$lw_d/login" ] || : > "\$m"
+[ ! -e "$lw_d/exit" ] || exit "\$(cat "$lw_d/exit")"
 EOF
 chmod +x "/$lw_etc/run"
-PATH="$lw_d/bin:$PATH" sh "$lw_d/window" >/dev/null 2>&1
+XDG_RUNTIME_DIR="$lw_d/rt" PATH="$lw_d/bin:$PATH" sh "$lw_d/window" >/dev/null 2>&1
 [ "$(cat "$lw_d/log")" = "$(printf 'swaymsg focus output "HDMI-A-1"\nrun --window\nswaymsg exit')" ] \
     && ok "template/login/window: the screen at 0 0 is focused first, so the login opens on the main screen; its own window, then sway ends with it (#116)" || bad "login window main screen" "$(cat "$lw_d/log" 2>&1)"
-: > "$lw_d/log"; : > "$lw_d/no-window"
-PATH="$lw_d/bin:$PATH" sh "$lw_d/window" >/dev/null 2>&1
-[ "$(cat "$lw_d/log")" = "$(printf 'swaymsg focus output "HDMI-A-1"\nrun --window\nfoot -c /%s/foot.ini -a spark-login /%s/run\nswaymsg exit' "$lw_etc" "$lw_etc")" ] \
-    && ok "template/login/window: where no window opens, or it goes before a login, a terminal holds the form" || bad "login window fallback" "$(cat "$lw_d/log" 2>&1)"
-: > "$lw_d/log"; rm -f "$lw_d/no-window"
+: > "$lw_d/log"; _lwf=''; _lwe=''
+lw_case() {   # lw_case CODE [login] [stale] -- the window run once: foot started? sway ended? the mark gone?
+    : > "$lw_d/log"; echo "$1" > "$lw_d/exit"; rm -f "$lw_d/login"; [ "${2:-}" != login ] || : > "$lw_d/login"
+    [ "${3:-}" != stale ] || : > "$lw_d/rt/signed-in"
+    XDG_RUNTIME_DIR="$lw_d/rt" PATH="$lw_d/bin:$PATH" sh "$lw_d/window" >/dev/null 2>&1
+    if grep -q '^foot ' "$lw_d/log"; then _lwf="$_lwf $1${2:+/$2}${3:+/$3}"; fi
+    [ "$(tail -1 "$lw_d/log")" = 'swaymsg exit' ] && [ ! -e "$lw_d/rt/signed-in" ] || _lwe="$_lwe $1${2:+/$2}"
+}
+for _lwc in 3 4 139 137 101 127 1; do lw_case "$_lwc"; done   # before a login: a way in, whatever ended it
+lw_case 139 login; lw_case 137 login; lw_case 0 login           # after one: no second sign-in, crash or not
+lw_case 139 '' stale                                            # a mark from before suppresses nothing
+[ "$_lwf" = ' 3 4 139 137 101 127 1 139/stale' ] && [ -z "$_lwe" ] \
+    && ok "template/login/window: a window that ends before a login (none opens, it went, a crash, a kill, a panic, a broken binary) leaves the form in a terminal; after a login a crash on the way out begins no second sign-in; a mark left from before suppresses nothing, and sway ends every time" || bad "login window fallback" "foot after:$_lwf; sway left or mark kept after:$_lwe; $(cat "$lw_d/log" 2>&1)"
+: > "$lw_d/log"; rm -f "$lw_d/exit"
 printf '%s\n' 'workspace 1 output "Lenovo Group Limited T24i-30 V30A1"' 'workspace 1 output "x; exec id"' > "/$lw_etc/screens.conf"
-PATH="$lw_d/bin:$PATH" sh "$lw_d/window" >/dev/null 2>&1; _lw1=$(sed -n 1p "$lw_d/log")
+XDG_RUNTIME_DIR="$lw_d/rt" PATH="$lw_d/bin:$PATH" sh "$lw_d/window" >/dev/null 2>&1; _lw1=$(sed -n 1p "$lw_d/log")
 : > "$lw_d/log"; printf '%s\n' 'workspace 1 output "x; exec id"' 'workspace 1 output "x$(id)"' > "/$lw_etc/screens.conf"
-PATH="$lw_d/bin:$PATH" sh "$lw_d/window" >/dev/null 2>&1; _lw2=$(sed -n 1p "$lw_d/log")
+XDG_RUNTIME_DIR="$lw_d/rt" PATH="$lw_d/bin:$PATH" sh "$lw_d/window" >/dev/null 2>&1; _lw2=$(sed -n 1p "$lw_d/log")
 [ "$_lw1" = 'swaymsg focus output "Lenovo Group Limited T24i-30 V30A1"' ] && [ "$_lw2" = 'swaymsg focus output "HDMI-A-1"' ] \
     && ok "template/login/window: the main screen by its name; a name no line may hold is not read" || bad "login window names" "$_lw1 | $_lw2"
 rm -rf "$lw_d"

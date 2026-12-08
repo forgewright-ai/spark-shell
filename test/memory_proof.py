@@ -45,6 +45,7 @@ HOG_STEP = 1024 * 1024      # a hog allocates this much
 HOG_PAUSE = 1 / 16          # this often: 16 MB a second, a tenth of the floor between two looks of the guard
 STUBBORN_MORE = 2            # the steps the stubborn hog takes after SIGTERM: what the kernel then frees of itself does not lift memory above the floor
 BEAT = 0.05
+SAMPLE = 0.01               # the sampler looks this often
 MANNERS = ("polite", "stubborn", "greedy")
 RELENTING = "relenting"     # the fourth: it lets go at SIGTERM and lives
 
@@ -145,7 +146,7 @@ class Sampler(threading.Thread):
     def run(self):
         while self.running:
             self.samples.append((time.time(), self.cgroup.available()))
-            time.sleep(0.01)
+            time.sleep(SAMPLE)
 
 
 class Beats(threading.Thread):
@@ -252,8 +253,10 @@ class Proof:
         at_stop = [free for t, free in window if t <= stop][-1]
         under = [t for t, free in window if free < FLOOR]
         back = next((t for t, free in window if under and t > under[0] and free >= FLOOR), None)
-        self.check(at_stop > 0 and back is not None and back - under[0] < 5,
-                   "%s, goal 2: %.1f MB available at the stop (floor %.1f), back above the floor in %s ms (under 5000)" % (manner, at_stop / 1048576, FLOOR / 1048576, "?" if back is None else "%.0f" % ((back - under[0]) * 1000)))
+        # no look of the sampler under the floor: the guard saw it there and the program was gone between two looks
+        took = "under %.0f" % (SAMPLE * 1000) if not under else "?" if back is None else "%.0f" % ((back - under[0]) * 1000)
+        self.check(at_stop > 0 and window[-1][1] >= FLOOR and (not under or (back is not None and back - under[0] < 5)),
+                   "%s, goal 2: %.1f MB available at the stop (floor %.1f), back above the floor in %s ms (under 5000)" % (manner, at_stop / 1048576, FLOOR / 1048576, took))
         new = notice_times(self.notices)[len(notices_before):]
         self.check(len(new) == 1 and -0.05 <= new[0][0] - ended < 2 and "Stopped %s to keep the desktop running." % manner in new[0][1] and "|-u|critical|" in new[0][1],
                    "%s, goal 3: one critical notification %s ms after the program was gone (under 2000, and not before it): %s" % (manner, "?" if not new else "%.0f" % ((new[0][0] - ended) * 1000), new[0][1] if new else "none"))

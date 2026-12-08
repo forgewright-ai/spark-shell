@@ -6,6 +6,22 @@
   of your programs, never the desktop, and a notification says which.
   It is on by default; the last row of system > running turns it off.
 
+## v0.200.3
+
+- On Debian 13, terminals no longer print "bash: PROMPT_COMMAND:
+  syntax error" at every prompt.
+
+## v0.200.2
+
+- After you sign in, the login screen no longer sometimes shows "a
+  session is already scheduled". The dialog and the login screen no
+  longer crash now and then as they close.
+
+## v0.200.1
+
+- Dictation types nothing more once its window loses the focus or
+  closes: no word, correction or suffix lands in another window.
+
 ## v0.200
 
 - Clipboard history: Super+Shift+V opens the last 50 texts you copied.
