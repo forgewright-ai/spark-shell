@@ -55,6 +55,8 @@ pub struct Row {
     pub quiet: bool,
     /// What the row looks like on the desktop while it is lit, nothing kept (a palette, #183).
     pub look: Option<Call>,
+    /// The call Delete runs on the lit row, as its own step (a clipboard entry removed, A4).
+    pub delete: Option<Call>,
     /// A picture of what the row brings (a wallpaper), drawn beside the list while the row is lit.
     pub preview: Option<String>,
     /// The uri of the page that shows the row's file (#120): F3 opens its preview.
@@ -540,8 +542,8 @@ fn filled(c: &Call, args: Option<&Map<String, Value>>) -> Call {
     c
 }
 
-/// Rows whose words are the person's own (a note, a file, an app, a network, a drive, a window): never translated.
-const OWN_WORDS: [&str; 8] = [
+/// Rows whose words are the person's own (a note, a file, an app, a network, a drive, a window, a copy): never translated.
+const OWN_WORDS: [&str; 9] = [
     "notes:",
     "files:",
     "window:",
@@ -550,6 +552,7 @@ const OWN_WORDS: [&str; 8] = [
     "system:program",
     "system:package",
     "system:folder",
+    "clipboard:entry:",
 ];
 
 /// A row's fixed words in the person's language: its text (unless the row is the person's own), its columns and its group.
@@ -617,6 +620,7 @@ pub fn rows(text: &str) -> Option<Rows> {
             place: place(r.get("place")),
             quiet: r.get("quiet").and_then(Value::as_bool).unwrap_or(false),
             look: r.get("look").and_then(call),
+            delete: r.get("delete").and_then(call),
             preview: preview(r.get("preview")),
             page: r
                 .get("page")

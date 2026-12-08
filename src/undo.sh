@@ -103,6 +103,7 @@ panel_inverse() {   # panel_inverse SECTION ACTION [ARG] -> "ACTION ARG<tab>WORD
             case $_il in login) _is=login ;; -) _is=yes ;; *) _is=no ;; esac
             _ic=no; [ -z "$_ip" ] || _ic=yes
             pair_row "$(printf 'restore %s saved=%s connected=%s' "$(netdrive_target "$_iad" "$_iu")" "$_is" "$_ic")" "$(tl '%s as it was' "$_in")" ;;
+        storage:unlock) pair_row "$(printf 'lock %s' "$_arg")" "$(tl 'the volume locked')" ;;
         storage:mount|storage:unmount) storage_list > "$TMP/storage.l"; _im=$(storage_find fs "$_arg" | cut -d "$US" -f5)
             case $_a:$_im in mount:) pair_row "$(printf 'unmount %s' "$_arg")" "$(tl '%s unmounted' "$_arg")" ;; unmount:?*) pair_row "$(printf 'mount %s' "$_arg")" "$(tl '%s mounted' "$_arg")" ;; esac ;;
         reminders:done|reminders:delete) _rl=$(rem_find "$_arg"); [ -z "$_rl" ] || pair_row "$(printf 'restore %s' "$(printf '%s' "$_rl" | cut -f2)")" "$(tl 'reminder %s' "$(printf '%s' "$_rl" | cut -f3)")" ;;   # by its uid, not by name
@@ -337,6 +338,8 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         window:move) _n=$(win_named "${3%% *}") || { echo "$(tl 'that window is no longer open')"; return 1; }; case ${3##* to=} in [1-9]|[1-9][0-9]) ;; *) echo "$(tl 'a workspace is a number, 1 to 99')"; return 1 ;; esac; echo "$_n to=${3##* to=}"; return 0 ;;
         window:place) _n=$(win_named "${3%% *}") || { echo "$(tl 'that window is no longer open')"; return 1; }; case ${3##* how=} in tiled|floating|full|left|right|up|down|min) ;; *) echo "$(tl 'place takes tiled, floating, full, left, right, up, down or min')"; return 1 ;; esac; echo "$_n how=${3##* how=}"; return 0 ;;
         window:restore) case ${3%% *}:${3##* now=} in split:split|split:tabs|split:stacked|tabs:split|tabs:tabs|tabs:stacked|stacked:split|stacked:tabs|stacked:stacked) echo "$3"; return 0 ;; esac; echo "$(tl 'restore takes split, tabs or stacked')"; return 1 ;;
+        scanners:photo) case ${3:-} in *' format='*)   # the photo's row, and its format: lib/scanners.py takes jpeg or png alone
+            _scg=$(panel_gate scanners photo "${3% format=*}") || { echo "$_scg"; return 1; }; echo "$_scg format=${3##* format=}"; return 0 ;; esac ;;
         window:capture) case ${3%% *} in screen|area|window) ;; *) echo "$(tl 'capture takes screen, area or window')"; return 1 ;; esac
             case $3 in *' name='*) _n=$(win_named "${3##* name=}") || { echo "$(tl 'that window is no longer open')"; return 1; }; echo "${3%% *} name=$_n" ;; *) echo "${3%% *}" ;; esac; return 0 ;;
         layout:restore) _n=$(layout_name_of "${3:-}"); [ -n "$_n" ] && { echo "$_n"; return 0; }; echo "$(tl 'layout: restore takes the name')"; return 1 ;;

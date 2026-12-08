@@ -293,6 +293,7 @@ cmd_off() {   # cmd_off [desktop|login]
         memory_off
         media_off
         notify_off
+        clipboard_off
         machine_off
         echo "packages stay installed -- the package manager removes them if you want"
         return 0
@@ -327,6 +328,7 @@ cmd_off() {   # cmd_off [desktop|login]
     [ "$OS" = Darwin ] || memory_off
     [ "$OS" = Darwin ] || media_off
     [ "$OS" = Darwin ] || notify_off
+    [ "$OS" = Darwin ] || clipboard_off
     machine_off
     pm_detect
     console_off   # the palette, the font, the login screen and the boot, as they were
@@ -361,6 +363,7 @@ off_would() {   # off_would [desktop|login]
     _mo=$(mcp_mine); [ -z "$_mo" ] || row would mcp "take$_mo off spark's MCP list"
     semantic_off
     [ "$OS" = Darwin ] || sparkbar_off
+    [ "$OS" = Darwin ] || clipboard_off
     [ "$OS" = Darwin ] || memory_off
     ! machine_there || row would machine "remove what the desktop told spark's prompt line ($(files_home "$(machine_dir)"))"
     if [ "${1:-}" = desktop ]; then

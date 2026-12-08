@@ -144,13 +144,20 @@ panel_rows() {   # panel_rows SECTION [full] -> the rows; without `full` a long 
             printf -- '-\t%s\tall\n' "$(cut -f3 "$PANEL_CACHE/undo" | paste -sd '|' - | sed "s/|/ $PANEL_SEP /g")" ;;
     esac
 }
-panel_rows_scanners() {   # each scanner's two scans, a document and a photo, then the row that looks for them again
+panel_rows_scanners() {   # each scanner's two scans, a document and a photo, the document being scanned under its scanner, then the row that looks for them again
     if scanner_status > "$TMP/scanners.json" 2> "$TMP/scanners.error"; then
         if [ "$(jq '.scanners | length' "$TMP/scanners.json")" = 0 ]; then printf -- '-\t%s\tshow\n' "$(tl 'no scanner found')"
         else
+            IFS="$TAB" read -r _bs _bp <<EOF || :
+$(scanner_batch)
+EOF
             jq -r '.scanners[] | [.id, (.name | '"$SCRUB_JQ"')] | @tsv' "$TMP/scanners.json" | while IFS="$TAB" read -r _sid _sn; do
                 printf -- '-\t%s\tdocument %s\n' "$(tl 'scan a document with %s' "$_sn")" "$_sid"
                 printf -- '-\t%s\tphoto %s\n' "$(tl 'scan a photo with %s' "$_sn")" "$_sid"
+                [ "$_bs" = "$_sid" ] || continue
+                printf -- '-\t%s\tpage %s\n' "$(tl 'add a page (%s so far)' "$_bp")" "$_sid"
+                printf -- '-\t%s\tsave\n' "$(tl 'save the document')"
+                printf -- '-\t%s\tdiscard\n' "$(tl 'throw the pages away')"
             done
         fi
     else printf -- '-\t%s\tshow\n' "$(scrub_text < "$TMP/scanners.error")"; fi
@@ -384,8 +391,9 @@ panel_rows_storage() {   # each row keeps the native volume and parent drive ide
     [ -s "$TMP/storage.l" ] || printf -- '-\tno drive plugged in\tshow\t||||none\n'
     awk -F '\037' '$1 == "drive" { print $2 "\t" $8 }' "$TMP/storage.l" > "$TMP/storage.d"
     while IFS="$TAB" read -r _sdn _sdi; do
-        awk -F '\037' -v d="$_sdi" '$1 == "fs" && $9 == d' "$TMP/storage.l" | while IFS="$US" read -r _sk _sn _sd _ss _sm _sdr _sf _sid _sparent; do
-            if [ "$_sf" = crypto_LUKS ]; then printf -- '-\t%s is encrypted\tshow\t%s|%s|\n' "$_sn" "$_sdr" "$(files_size "$_ss")"
+        awk -F '\037' -v d="$_sdi" '$1 == "fs" && $9 == d' "$TMP/storage.l" | while IFS="$US" read -r _sk _sn _sd _ss _sm _sdr _sf _sid _sparent _slk; do
+            if [ "$_sf" = crypto_LUKS ] && [ "$_slk" = unlocked ]; then printf -- '-\t%s\tlock %s\t%s||\n' "$(tl 'lock %s' "$_sn")" "$_sid" "$_sdr"
+            elif [ "$_sf" = crypto_LUKS ]; then printf '%s\t%s\tunlock %s\t%s|%s|\n' "$PANEL_RING" "$(tl 'unlock %s' "$_sn")" "$_sid" "$_sdr" "$(tl 'encrypted, %s' "$(files_size "$_ss")")"
             elif [ -n "$_sm" ]; then printf '%s\t%s\topen %s\t%s|%s free|\n-\tunmount %s\tunmount %s\t%s||\n' "$PANEL_DOT" "$_sn" "$_sid" "$_sdr" "$(storage_kb "$(read_once "free.${_sd##*/}" storage_free "$_sm")")" "$_sn" "$_sid" "$_sdr"
             else printf '%s\t%s\tmount %s\t%s|%s|\n' "$PANEL_RING" "$_sn" "$_sid" "$_sdr" "$(files_size "$_ss")"; fi
         done
@@ -404,6 +412,11 @@ panel_rows_storage() {   # each row keeps the native volume and parent drive ide
     done < "$TMP/netdrive.r"
     ! netdrive_here || printf -- '-\tconnect to server\tconnect\tnetwork drives||\n'
     _sh=$(storage_here); [ -z "$_sh" ] || printf -- '-\t%s\tshow\tthis computer||||here\n' "$_sh"
+    storage_disks | while IFS="$US" read -r _kk _kn _kd _ks _kf _km; do   # the disks inside: to look at, no step
+        _kkey=$(printf '%s' "${_kd#/dev/}" | tr -c 'A-Za-z0-9_-' '-')
+        _kw=$(storage_part_words "$_ks" "$_kf" "$_km"); [ "$_kn" = "${_kd##*/}" ] || _kw="$_kn, $_kw"   # the model or label is the device's own words: a column, never the row's text
+        printf -- '-\t%s\tshow\tdisks|%s|||%s-%s\n' "${_kd##*/}" "$_kw" "$_kk" "$_kkey"
+    done
 }
 panel_rows_power() {   # two groups as KDE Plasma's Leave menu names them (v0.182): session (lock, log out) and system
     # (suspend, restart, shut down); log out, restart and shut down say the windows they close. The uptime is the section's state
@@ -465,6 +478,7 @@ panel_rows_bar() {   # the place, a check; then the size, the workspaces, the te
 panel_rows_home() {   # home's settings (v0.193): its apps, its search, and what the composer offers; talk opens its own page in the dialog
     printf -- '-\tapp icons\tshow\tapps||||app-icons\n-\tapp spacing\tshow\tapps||||app-spacing\n'
     printf -- '-\tsearch by meaning\tshow\tsearch||||semantic\n'
+    printf -- '-\tclipboard history\tshow\tclipboard||||clipboard\n'
     printf -- '-\tattach\tshow\task||||attach\n-\tfile types\tshow\task||||types\n-\tmodel\tshow\task||||model\n'
     [ "$DIALOG_TALK" != yes ] || [ "$(accounts_ai)" = off ] || printf -- '-\ttalk\tshow\task||||talk\n'   # as the composer offers it: its page is the dialog's own
     [ -n "$(spark_bin)" ] || printf -- '-\t%s\tshow\task||||no-spark\n' "$(tl 'search by meaning, attach, model and talk need spark, which is not here')"

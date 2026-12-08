@@ -230,10 +230,11 @@ panel_act() {   # panel_act SECTION ACTION [ARG] -> one line; exit 1 when not do
             find) panel_forget scanners.status
                 scanner_status > "$TMP/scanners.json" 2> "$TMP/scanners.error" || { scrub_text < "$TMP/scanners.error"; return 1; }
                 _sn=$(jq '.scanners | length' "$TMP/scanners.json"); case $_sn in 0) tl 'no scanner found'; echo ;; *) tln "$_sn" '%s scanner found' '%s scanners found'; echo ;; esac ;;
-            document|photo) scanner_status > /dev/null 2>&1 || :   # the list a scan is checked against: the rows', five minutes old at most
-                if SCANNERS_KNOWN=$PANEL_CACHE/scanners.status python3 "$REPO/lib/scanners.py" "$_a" "$_arg" > "$TMP/scanners.result" 2> "$TMP/scanners.error"; then jq -r .receipt "$TMP/scanners.result"
-                else scrub_text < "$TMP/scanners.error"; return 1; fi ;;
-            *) tl "scanners take document, photo or find"; echo; return 1 ;;
+            document|photo|page) scanner_status > /dev/null 2>&1 || :   # the list a scan is checked against: the rows', five minutes old at most
+                _sf=''; case $_a:$_arg in photo:*' format=png'|photo:*' format=jpeg') _sf=${_arg##* format=}; _arg=${_arg% format=*} ;; esac   # a photo's step: PNG
+                scanner_run "$_a" "$_arg" ${_sf:+"$_sf"} ;;
+            save|discard) scanner_run "$_a" ;;
+            *) tl "scanners take document, page, save, discard, photo or find"; echo; return 1 ;;
             esac ;;
         out|mic) panel_act_sound ;;
         theme) [ "$MODE" != dry ] || { echo "theme: a step takes no --dry-run, so nothing was done"; return 1; }
@@ -417,11 +418,11 @@ panel_act_keyboard() {   # the keyboard steps: the repeat and caps settings, the
         repeat-delay|repeat-rate|caps|compose) input_setting keyboard "$_a" "$_arg" ;;
         add|remove) _kr=$(layout_keyboard "$_a" "$_arg" 2>&1) || { printf '%s\n' "$_kr" | tail -1; return 1; }; printf '%s\n' "$_kr" | tail -1 ;;
         next) wm_up || { echo "$(tl 'a layout switch needs the desktop')"; return 1; }
-            wm_kb_layout next >/dev/null 2>&1 || { echo "$(tl '%s took no layout switch' "$WM_NAME")"; return 1; }
+            kb_switch next || { echo "$(tl '%s took no layout switch' "$WM_NAME")"; return 1; }
             bar_redraw; echo "$(tl 'the keyboard is %s' "$(kb_active)")" ;;
         use) wm_up || { echo "$(tl 'a layout switch needs the desktop')"; return 1; }
             _i=$(printf '%s\n' $KEYBOARD | awk -v n="$(panel_lower "$_arg")" 'tolower($0) == n {print NR - 1; exit}'); [ -n "$_i" ] || { echo "$(tl 'no layout %s in KEYBOARD (%s)' "$_arg" "$KEYBOARD")"; return 1; }
-            wm_kb_layout "$_i" >/dev/null 2>&1 || { echo "$(tl '%s took no layout switch' "$WM_NAME")"; return 1; }
+            kb_switch "$_i" || { echo "$(tl '%s took no layout switch' "$WM_NAME")"; return 1; }
             bar_redraw; echo "$(tl 'the keyboard is %s' "$_arg")" ;;
         *) echo "$(tl '%s is not something keyboard does' "$_a")"; return 1 ;;
     esac
@@ -451,7 +452,7 @@ panel_act_home() {   # home's steps (v0.193): the apps' icons and spacing, searc
     case $_a in
         icons) home_icons_step "$_arg" ;;
         spacing) home_spacing_step "$_arg" ;;
-        semantic|attach|model) home_switch_step "$_a" "$_arg" ;;
+        semantic|attach|model|clipboard) home_switch_step "$_a" "$_arg" ;;
         types) home_types_step "$_arg" ;;
         talk) echo "$(tl 'talk is a page of the dialog: spark-shell dialog talk')" ;;
         *) echo "$(tl '%s is not something home does' "$_a")"; return 1 ;;

@@ -12,12 +12,13 @@ import threading
 PROTECTED = {"lan_address", "lan_auto", "lan_dns", "lan_restore", "wifi_address", "wifi_auto", "wifi_dns", "wifi_restore",
              "wifi_connect", "wifi_disconnect", "wifi_forget", "bt_disconnect", "bt_remove", "bt_power",
              "printers_add", "printers_remove", "printers_test",
-             "storage_mount", "storage_unmount", "storage_open", "storage_eject", "storage_connect", "storage_disconnect", "storage_forget", "storage_login", "storage_restore", "wifi_setup", "wifi_hidden", "bt_pair", "display_keep", "display_back",
+             "storage_mount", "storage_unmount", "storage_open", "storage_eject", "storage_unlock", "storage_lock", "storage_connect", "storage_disconnect", "storage_forget", "storage_login", "storage_restore", "wifi_setup", "wifi_hidden", "bt_pair", "display_keep", "display_back",
              "system_fix", "system_update", "system_update_system", "system_clean_packages",
              "passwords_unlock", "passwords_lock", "passwords_add", "passwords_copy", "passwords_rename",
              "passwords_change", "passwords_remove", "accounts_ai", "accounts_own_password", "accounts_add",
              "accounts_role", "accounts_disable", "accounts_enable", "accounts_remove", "accounts_password",
-             "accounts_group_add", "accounts_group_remove", "accounts_member_add", "accounts_member_remove"}
+             "accounts_group_add", "accounts_group_remove", "accounts_member_add", "accounts_member_remove",
+             "clipboard_copy", "clipboard_remove", "clipboard_clear", "clipboard_restore", "home_clipboard"}
 
 
 def session(*messages):

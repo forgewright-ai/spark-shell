@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # on_console -> 0 on /dev/tty1 and up (not XDG_VTNR: Void has no logind)
-# sets: IDLE_ALPHA IDLE_APP IDLE_FROM IDLE_HUSH IDLE_STILL INPUT_KEYS LOCK_WAIT
-# reads: BAR_PROC BAR_SYS BAR_WS_ORDER CONFIG_UNSET KB_RE LAYOUT_PENDING LAYOUT_SEEN OS PANEL_SEP PANEL_TICK REPO SAVER_NAMES SAVER_OWN SCREENS_CONF STATE_DIR TAB TERM_NAME TMP US VAULT_PY WM_NAME
+# sets: IDLE_ALPHA IDLE_APP IDLE_FROM IDLE_HUSH IDLE_STILL INPUT_KEYS LOCK_SIDE_MOST LOCK_WAIT
+# reads: BAR_PROC BAR_SYS BAR_WS_ORDER CONFIG_UNSET KB_RE LAYOUT_PENDING LAYOUT_SEEN OS PANEL_SEP PANEL_TICK REPO SAVER_NAMES SAVER_OWN SCREENS_CONF STATE_DIR TAB TERM_NAME TMP US VAULT_PY WALL_CACHE WM_NAME
 on_console() { case $(tty 2>/dev/null) in /dev/tty[1-9]*) return 0 ;; *) return 1 ;; esac; }
 # runtime_dir -- XDG_RUNTIME_DIR when unset (Void has no logind)
 runtime_dir() {
@@ -76,6 +76,7 @@ cmd_desktop() {
         pad) shift; layout_pad "$@"; return ;;
         capture) shift; layout_capture "$@"; return ;;
         notifications) shift; layout_notifications "$@"; return ;;
+        clipboard) shift; cmd_clipboard "$@"; return ;;
         media) shift; layout_media "$@"; return ;;
         storage) shift; layout_storage "$@"; return ;;
         power) shift; layout_power "$@"; return ;;
@@ -178,12 +179,20 @@ idle_rest_end() {   # what the idle screen held, back as it was; nothing it did 
     if [ -f "$IDLE_HUSH" ]; then rm -f "$IDLE_HUSH"; notify_unhush; fi
     if [ -f "$IDLE_STILL" ]; then rm -f "$IDLE_STILL"; theme_load 2>/dev/null || :; motion_follow; fi
 }
+idle_relook() {   # a theme applied: the clock of an idle screen that is up draws in the new palette. A saver and the clock alone take
+    # it from their terminal's slots, which the theme repainted; the clock over the art is told (USR1), as it draws in the palette's own colors
+    idle_windows | while read -r _ _irw; do
+        for _irc in $(pgrep -P "$_irw" 2>/dev/null); do
+            ! tr '\0' ' ' 2>/dev/null < "$BAR_PROC/$_irc/cmdline" | grep -qF -- 'desktop idle --clock' || kill -USR1 "$_irc" 2>/dev/null || :
+        done
+    done
+}
 idle_close() {   # all but this shell's parent foot
     idle_windows | while read -r _ic _icp; do [ "$_icp" = "${PPID:-0}" ] || wm_on "con_id=$_ic" "kill" >/dev/null 2>&1 || :; done
 }
-idle_wait() {   # idle_wait SECONDS -> 0 on input, 1 when the time ran out
+idle_wait() {   # idle_wait SECONDS -> 0 on input, 1 when the time ran out or the clock was told a theme applied
     _iw=0
-    while [ "$_iw" -lt "$1" ]; do
+    while [ "$_iw" -lt "$1" ] && [ -z "${_irl:-}" ]; do
         [ -z "$(dd bs=1 count=1 2>/dev/null | od -An -tx1 | tr -d ' \n')" ] || return 0
         _iw=$((_iw + 1))
     done
@@ -210,18 +219,21 @@ saver_problem() {   # saver_problem NAME -> why not, or nothing
     case " $SAVER_OWN " in *" $1 "*) return 0 ;; esac
     saver_can || echo "$(tl 'saver %s needs python3, which cannot run it here' "$1")"
 }
-idle_clock() {   # the time and the date, each minute
+idle_plate() {   # the clock's colors over the art: the palette's own, on a plate of its background, whatever the terminal's slots
+    theme_load 2>/dev/null || :
+    _pl=$(hex_rgb "#${HEX_BG:-242424}" | awk '{ printf "48;2;%d;%d;%d", $1, $2, $3 }'); _pa=$(hex_rgb "#${HEX_ACCENT:-24acd4}" | awk '{ printf "38;2;%d;%d;%d", $1, $2, $3 }'); _pd=$(hex_rgb "#${HEX_FG:-ffffff}" | awk '{ printf "38;2;%d;%d;%d", $1, $2, $3 }')
+}
+idle_clock() {   # the time and the date, each minute; USR1 (idle_relook): a theme applied, the next frame wears it
+    _irl=''; trap '_irl=1' USR1   # first: a saver running meanwhile is no reason for the window to close
     case " $SAVER_OWN " in *" ${DISPLAY_SAVER:-clock} "*) ;; *) if saver_can; then python3 "$REPO/lib/saver.py" "$DISPLAY_SAVER" && return 0; fi ;; esac   # a failure falls through to the clock
     [ "${DISPLAY_SAVER:-clock}" != art ] || [ "$(art_of "${THEME:-none}" | jq -r .clock 2>/dev/null)" != false ] || { idle_side; return 0; }   # a family that rests without a clock
-    _pl=''; if [ "${DISPLAY_SAVER:-clock}" = art ]; then   # over the art: the palette's own colors, on a plate of its background, whatever the terminal's slots
-        theme_load 2>/dev/null || :
-        _pl=$(hex_rgb "#${HEX_BG:-242424}" | awk '{ printf "48;2;%d;%d;%d", $1, $2, $3 }'); _pa=$(hex_rgb "#${HEX_ACCENT:-24acd4}" | awk '{ printf "38;2;%d;%d;%d", $1, $2, $3 }'); _pd=$(hex_rgb "#${HEX_FG:-ffffff}" | awk '{ printf "38;2;%d;%d;%d", $1, $2, $3 }')
-    fi
+    _pl=''; [ "${DISPLAY_SAVER:-clock}" != art ] || idle_plate
     printf '\033[?25l'; trap 'idle_clock_end; idle_back; exit 0' INT TERM HUP
     _a='38;5;16'; _m='38;5;20'   # foot.ini's slots 16 and 20: accent and muted
     _ist=''   # a byte at a time, every mouse move reported
     if [ -t 0 ]; then _ist=$(stty -g 2>/dev/null) && stty -icanon -echo min 0 time 10 2>/dev/null && printf '\033[?1003h' || _ist=''; fi
     while :; do
+        if [ -n "$_irl" ]; then _irl=''; [ -z "$_pl" ] || idle_plate; fi   # the slots' colors the theme repainted itself
         # shellcheck disable=SC2046   # two numbers, split on purpose
         set -- $(stty size 2>/dev/null || echo 24 80)
         _h=${1:-24}; _d=$(lang_date '%A %e %B' | tr -s ' ')
@@ -237,7 +249,11 @@ idle_clock() {   # the time and the date, each minute
         fi
         _s=$(date +%S); _s=${_s#0}
         if [ -n "$_ist" ]; then ! idle_wait $((60 - ${_s:-0})) || break
-        else sleep $((60 - ${_s:-0})) & wait $! || break; fi
+        else
+            sleep $((60 - ${_s:-0})) & _isl=$!
+            wait "$_isl" || [ -n "$_irl" ] || break
+            kill "$_isl" 2>/dev/null || :   # told mid-minute: its sleep is waited on no more
+        fi
     done
     idle_clock_end
 }
@@ -350,9 +366,9 @@ input_sway() {   # input_sway KEY VALUE -> the value as sway's input command tak
 }
 input_live() {
     _input_value=$(input_sway "$1" "$2")
-    [ -n "$_input_value" ] || return 0   # the device's own: nothing to send now, the next login has no line for it
+    [ -n "$_input_value" ] || return 0   # the device's own: no command says it, input_setting reloads
     for _input_type in $input_targets; do
-        wm_input "type:$_input_type" "$input_command" "$_input_value" >/dev/null 2>&1 || return 1
+        wm_input_type "$_input_type" "$input_command" "$_input_value" >/dev/null 2>&1 || return 1
     done
 }
 input_setting() {
@@ -369,6 +385,7 @@ input_setting() {
     config_set "$input_key" "$3" >/dev/null
     export "$input_key=$3"
     desktop_file_apply
+    [ -n "$(input_sway "$input_key" "$3")" ] || ! wm_session || desktop_reload   # the device's own has no command: a reload resets each device, then gives it the config's lines
     echo "$1 $2 $3"
 }
 
@@ -490,11 +507,28 @@ kb_line() {   # kb_line layout|variant -> the template's input line
         _ls="${_ls:+$_ls,}$_x"; _vs="$_vs${_vs:+,}$_v"; [ -n "$_vs" ] || _vs=' '
     done
     _vs=$(printf '%s' "$_vs" | sed 's/^ //')
-    if [ "$1" = layout ]; then echo "input type:keyboard xkb_layout \"$_ls\""
-    elif [ -n "$_any" ]; then echo "input type:keyboard xkb_variant \"$_vs\""
+    if [ "$1" = layout ]; then wm_input_line keyboard xkb_layout "$_ls"
+    elif [ -n "$_any" ]; then wm_input_line keyboard xkb_variant "$_vs"
     else echo "# no variant"; fi
 }
 kb_names() { wm_inputs | jq -r '[.[] | select(.type == "keyboard" and (.xkb_layout_names // [] | length) > 0)][0] | if . == null then empty else (.xkb_active_layout_index | tostring) + "\t" + (.xkb_layout_names | join("\t")) end' 2>/dev/null || :; }   # -> ACTIVE<tab>NAME<tab>NAME..., sway's long names
+kb_switch() {   # kb_switch next|INDEX -> 0 when the keyboards took it; the layout they are on kept for the next login and the next keyboard
+    wm_kb_layout "$1" >/dev/null 2>&1 || return 1
+    _ksi=$(kb_names | cut -f1)
+    [ -z "$_ksi" ] || [ "$_ksi" = "$KEYBOARD_INDEX" ] || { config_set KEYBOARD_INDEX "$_ksi" >/dev/null; KEYBOARD_INDEX=$_ksi; }
+}
+kb_restore() {   # the kept layout on each keyboard that has it and is on another: at login, after a reload, on a keyboard plugged in
+    [ "$KEYBOARD_INDEX" -lt "$(printf '%s\n' $KEYBOARD | grep -c .)" ] || return 0
+    ! wm_kb_elsewhere "$KEYBOARD_INDEX" || wm_kb_layout "$KEYBOARD_INDEX" >/dev/null 2>&1 || :
+}
+input_event() {   # input_event EVENT -- a device come, gone or changed: the open pages look again, a new keyboard takes the kept layout
+    devices_seen
+    ! wm_event_keyboard "$1" || { config_load; kb_restore; }
+}
+devices_seen() {   # the stamp an open keyboard, mouse, touchpad or display page wakes on
+    _dsf=$(screen_session_file devices) || return 0
+    date +%s.$$ > "$_dsf.new" 2>/dev/null && mv -f "$_dsf.new" "$_dsf" || rm -f "$_dsf.new"
+}
 kb_known() {   # kb_known LAYOUT -> 0 when xkb lists it (or has no list)
     _lst=${SPARK_SHELL_XKB_LST:-/usr/share/X11/xkb/rules/evdev.lst}
     [ -r "$_lst" ] || return 0
@@ -516,13 +550,14 @@ layout_keyboard() {   # layout_keyboard [next | add LAYOUT | remove LAYOUT | LAY
             _a=$(kb_names | cut -f1); _i=0
             for _x in $KEYBOARD; do if [ "$_i" = "${_a:-0}" ]; then echo "$PANEL_TICK $_x"; else echo "  $_x"; fi; _i=$((_i + 1)); done ;;
         next) wm_up || refuse "switches the desktop's keyboard: run it inside it (Super+Ctrl+space)"
-            wm_kb_layout next >/dev/null 2>&1 || refuse "$(tl '%s took no layout switch' "$WM_NAME")"
+            kb_switch next || refuse "$(tl '%s took no layout switch' "$WM_NAME")"
             bar_redraw; kb_names | awk -F '\t' '{print "keyboard " $($1 + 2)}' ;;
         *) [ "$DESKTOP" = sway ] || refuse "DESKTOP=$DESKTOP -- spark-shell on desktop first"
             _w=$(printf '%s ' "$@" | sed 's/ $//')
             printf '%s\n' "$_w" | grep -qE "$KB_RE" || refuse "$_w: layouts by their xkb names, a space between, a variant after a plus (us us+intl)"
             for _x in $_w; do kb_known "$_x" || refuse "$(tl '%s is no keyboard layout xkb knows (the two-letter names: us, br, de, fr, gb)' "$_x")"; done
             config_set KEYBOARD "$_w" >/dev/null; KEYBOARD=$_w; export KEYBOARD
+            config_set KEYBOARD_INDEX 0 >/dev/null; KEYBOARD_INDEX=0   # a new list: sway starts it on its first
             desktop_file_apply; bar_redraw
             echo "keyboard $_w" ;;
     esac
@@ -656,9 +691,19 @@ layout_storage() {   # layout_storage [mount|unmount|open|eject NAME | connect|d
                 [ "$_nl" != login ] || _nw="$_nw, at login"
                 printf '%s  %s  %s\n' "$_nn" "$_nw" "$_na"
             done
-            _sh=$(storage_here); [ -z "$_sh" ] || echo "$(tl 'this computer  %s' "$_sh")" ;;
-        mount|unmount|open|eject) [ -n "${2:-}" ] || refuse "$(tl "%s takes a drive's name (spark-shell desktop storage lists them)" "$1")"
+            _sh=$(storage_here); [ -z "$_sh" ] || echo "$(tl 'this computer  %s' "$_sh")"
+            storage_disks | while IFS="$US" read -r _kk _kn _kd _ks _kf _km; do   # the disks inside: to look at
+                if [ "$_kk" = disk ]; then echo "$_kn ($(basename "$_kd"))  $(files_size "$_ks")"
+                else echo "  $_kn  $(storage_part_words "$_ks" "$_kf" "$_km")"; fi
+            done ;;
+        mount|unmount|open|eject|lock) [ -n "${2:-}" ] || refuse "$(tl "%s takes a drive's name (spark-shell desktop storage lists them)" "$1")"
             _sa=$1; shift; storage_act "$_sa" "$*" || exit 1 ;;
+        unlock) [ -n "${2:-}" ] && [ "$#" -eq 2 ] || refuse "$(tl "unlock takes an encrypted volume's name (spark-shell desktop storage lists them)")"
+            _src=0; _sout=$(storage_act unlock "$2") || _src=$?
+            if [ "$_src" -ne 0 ] && [ "$(cat "$TMP/action.status" 2>/dev/null)" = needs-password ] && storage_list > "$TMP/storage.l" && netdrive_password "$(storage_find fs "$2" | cut -d "$US" -f2)"; then
+                _src=0; _sout=$(storage_act unlock "$2") || _src=$?   # PANEL_PASS from the terminal, echo off: never an argument, never a file
+            fi
+            PANEL_PASS=''; printf '%s\n' "$_sout"; [ "$_src" -eq 0 ] || exit 1 ;;
         connect) [ -n "${2:-}" ] && [ "$#" -eq 2 ] || refuse "$(tl "connect takes a share's address: smb://server/share, smb://user@server/share or nfs://server/path")"
             _src=0; _sout=$(storage_act connect "$2") || _src=$?
             if [ "$_src" -ne 0 ] && [ "$(jq -r .status "$TMP/netdrive.result" 2>/dev/null)" = needs-password ] && netdrive_password "$(jq -r .name "$TMP/netdrive.item")"; then
@@ -670,7 +715,7 @@ layout_storage() {   # layout_storage [mount|unmount|open|eject NAME | connect|d
         --login) netdrive_login ;;   # the desktop's start: the shares saved to connect at login
         login) case ${3:-} in on|off) [ "$#" -eq 3 ] ;; *) false ;; esac || refuse "$(tl "login takes a saved share's address and on or off")"
             storage_act login "$2 state=$3" || exit 1 ;;
-        *) refuse "$(tl "storage takes mount, unmount, open or eject and a drive's name, or connect, disconnect, forget or login and a share's address")" ;;
+        *) refuse "$(tl "storage takes mount, unmount, open, eject, unlock or lock and a drive's name, or connect, disconnect, forget or login and a share's address")" ;;
     esac
 }
 layout_power() {   # layout_power [lock|suspend|logout|restart|shutdown]
@@ -715,13 +760,17 @@ layout_lock() {
     if wm_lock_native; then
         # the vault's helper: a finger or a key opens no keyring, and the card then asks for its password
         set -- --font "$(bar_font "$(font_spec)")" --ground "$_lg" --vault "$VAULT_PY"
-        if wall_there; then set -- "$@" --picture "$(wall_path)"
+        if wall_there; then
+            _las=$(art_screens 2>/dev/null)
             while IFS="$TAB" read -r _ln _li _la _lt _ls _lr _lx _lm; do
                 [ -n "$_ln" ] && [ "$_lr" != landscape ] || continue
-                _lf=$(art_screen_file "$_lx" "$_lm" "$_ls") && [ -n "$_lf" ] && set -- "$@" --picture "$_ln=$_lf"
+                _lf=$(art_screen_file "$_lx" "$_lm" "$_ls") && [ -n "$_lf" ] && _lf=$(lock_picture "$_lf" "$_ls") && set -- "$@" --picture "$_ln=$_lf"
             done <<EOF
-$(art_screens 2>/dev/null)
+$_las
 EOF
+            # every screen without a still of its own shows the wallpaper: made at the largest screen's size
+            _lb=$(printf '%s\n' "$_las" | awk -F '\t' 'split($5, s, "x") == 2 && s[1] * s[2] > m { m = s[1] * s[2]; b = $5 } END { print b }')
+            ! _lf=$(lock_picture "$(wall_path)" "${_lb:-3840x2160}") || set -- "$@" --picture "$_lf"
         fi
         export HEX_BG HEX_FG HEX_ACCENT HEX_MUTED HEX_ANSI_1 HEX_ANSI_2 PANEL_BG PANEL_HI PANEL_MUTED PANEL_BAND
         # 0: locked, and the lock closed the vault with it (its PAM opens it again with the password). 1: refused, as
@@ -746,6 +795,18 @@ EOF
     else set -- --color "$_lg"; fi
     lock_ring wm_lock "$@" || wm_lock_up || return 1   # refused, as another locked meanwhile: locked
     vault_close   # the keyring with the desktop: swaylock's own PAM opens none, the vault's step asks its password
+}
+# spark-dialog's lock reads a PNG of 4096 pixels a side at most: a picture of another kind (a theme's JPEG) or larger
+# would leave it the bare ground. It gets a PNG still of such a picture, made once a size and kept beside the wallpapers
+LOCK_SIDE_MOST=4096
+lock_picture() {   # lock_picture FILE WxH -> FILE when the lock reads it, else its PNG still filling WxH; false when none can be made
+    _lps=$(png_size "$1")
+    if [ -n "$_lps" ] && [ "${_lps% *}" -le "$LOCK_SIDE_MOST" ] && [ "${_lps#* }" -le "$LOCK_SIDE_MOST" ]; then printf '%s' "$1"; return 0; fi
+    _lpz=$(printf '%s' "$2" | awk -F x -v m="$LOCK_SIDE_MOST" '$1 > 0 && $2 > 0 { s = ($1 > $2 ? $1 : $2) > m ? m / ($1 > $2 ? $1 : $2) : 1; printf "%dx%d", $1 * s, $2 * s }')
+    [ -n "$_lpz" ] || return 1
+    _lpo=$WALL_CACHE/lock/$(printf '%s' "$1" | cksum | cut -d' ' -f1)-$_lpz.png
+    if [ ! -s "$_lpo" ] || [ "$1" -nt "$_lpo" ]; then mkdir_state "$WALL_CACHE/lock"; pic_fill "$1" "$_lpz" "$_lpo" || return 1; fi
+    printf '%s' "$_lpo"
 }
 lock_ring() {   # lock_ring CMD ARG... -- CMD ARG... and the ring in the palette
     # e6: 90% of the background, the layout box too (swaylock's own is black)
@@ -787,7 +848,7 @@ layout_capture() {   # layout_capture screen|area|window [--wait N]
     esac
     wm_capture "$@" "$_f" || { rm -f "$_f"; refuse "$(wm_missing capture-failed)"; }   # -c: the pointer in the picture
     _c=''
-    if wm_copy_here && wm_copy --type image/png < "$_f" 2>/dev/null; then _c=', and on the clipboard'; fi
+    if wm_copy_here && wm_copy --type image/png 2>/dev/null < "$_f"; then _c=', and on the clipboard'; fi
     # shellcheck disable=SC2088   # the path as you read it, a tilde and all
     echo "~/${_f#"$HOME"/}$_c"
 }

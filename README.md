@@ -123,7 +123,10 @@ rar need bsdtar.
 Storage connects network drives through gvfs, as GNOME Files does: an
 SMB share or an NFS export, by its address. The password goes to the
 keyring, never to a file. A saved share can connect at each login.
-`spark-shell desktop storage` lists them.
+An encrypted USB drive unlocks with its passphrase, typed by a person
+and passed only to UDisks, then mounts; lock and eject lock it again.
+The disks inside are shown, to look at only. `spark-shell desktop
+storage` lists them.
 
 Printers works through CUPS. It adds a printer CUPS finds on the
 network or one typed by its address: IPP Everywhere first, needing no
@@ -133,8 +136,10 @@ and paper, source, two-sided, color and quality, kept for your account
 alone. Adding and removing printers is for CUPS's administrators, the
 lpadmin group on most systems. `spark-shell panel printers` lists them.
 
-Scanners scans one page through SANE: a document in gray to a PDF in
-documents/scans, a photo in color to a JPEG in pictures/scans. A network
+Scanners scans through SANE: a document in gray to a PDF in
+documents/scans, a photo in color to a JPEG or a PNG in pictures/scans.
+A document takes every sheet in the feeder, else the page on the glass;
+add a page puts more in the same PDF until it is saved. A network
 scanner is found through sane-airscan, as GNOME's Document Scanner does,
 and a person allows each scan a model asks for.
 `spark-shell panel scanners` lists them.
@@ -238,6 +243,17 @@ a copied password leaves the clipboard after 30 seconds, and no clipboard
 history keeps it. A model learns whether the keyring is locked and
 nothing else: no entry's name reaches it.
 
+Clipboard history is off until you turn it on in **settings > home** or
+with `spark-shell home clipboard on`. It keeps the last 50 texts you
+copied in `$XDG_STATE_HOME/spark-shell/clipboard`, mode 600, as plain
+text, until you remove them. A password manager's copy is never kept,
+nor one over 64 KB; any other copy is, a password copied from a browser
+or a token from a terminal too.
+Super+Shift+V opens it: type to filter, Enter copies an entry back,
+Delete removes one, and **clear history** empties it; undo puts them
+back while the dialog is open. No model sees it. Turning it off, and
+`spark-shell off desktop`, delete it.
+
 The accounts section lists the people who use the machine, each with its
 role: administrator (the distribution's admin group, sudo or wheel) or
 standard. An administrator adds, promotes, demotes, disables, enables,
@@ -297,8 +313,9 @@ unbound. The defaults:
     Super+Shift+PageUp/PageDown take the window there too.
     Super+Escape locks the screen; it locks by itself after idle minutes.
     Super+n puts the keys on the notifications: arrows move, Delete dismisses.
+    Super+Shift+v opens the clipboard's history: Enter copies, Delete removes.
     Print captures the screen, Shift+Print an area, Super+Print the window.
-    Super+Ctrl+space goes to the next keyboard layout.
+    Super+Ctrl+space goes to the next keyboard layout, kept across a restart.
     The volume and mute keys set the sound, and the mic mute key the mic.
     The media keys play, pause, skip and stop what plays.
     The brightness keys set the brightness of the screen in focus.

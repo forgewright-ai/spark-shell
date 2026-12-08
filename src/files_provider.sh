@@ -162,7 +162,7 @@ files_trash_rows() {   # -> the rows of your home's trash, the newest first, the
     find "$_ftd/info" -mindepth 1 -maxdepth 1 -name '*.trashinfo' -print0 2>/dev/null | files_nul > "$TMP/trash.infos"
     # each record: when, its name under files/, the path it had
     xargs -0 awk -F= '/^Path=/ && !p[FILENAME] { p[FILENAME] = substr($0, 6) } /^DeletionDate=/ && !d[FILENAME] { d[FILENAME] = substr($0, 14) }
-        END { for (f in p) { n = f; sub(/.*\//, "", n); sub(/\.trashinfo$/, "", n); print d[f] "\t" n "\t" p[f] } }' < "$TMP/trash.infos" 2>/dev/null | sort -t "$TAB" -k1,1r -k2,2 > "$TMP/trash.list"
+        END { for (f in p) { n = f; sub(/.*\//, "", n); sub(/\.trashinfo$/, "", n); print d[f] "\t" n "\t" p[f] } }' 2>/dev/null < "$TMP/trash.infos" | sort -t "$TAB" -k1,1r -k2,2 > "$TMP/trash.list"
     lang_names   # the month names the rows say
     cut -f2 "$TMP/trash.list" | while IFS= read -r _ftn; do printf '%s/files/%s\0' "$_ftd" "$_ftn"; done | files_stats > "$TMP/trash.stats"
     LC_ALL=C awk -F '\t' -v dp="${LANG_POINT:-.}" -v us="$US" -v sep="$PANEL_SEP" -v home="$(files_home_root)" -v stats="$TMP/trash.stats" -v sum="$TMP/files.sum" \

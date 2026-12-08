@@ -77,10 +77,13 @@ DISPLAY_LOCK=15
 DISPLAY_SAVER=clock
 
 # The keyboard's layouts on the desktop, by their xkb names, a space
-# between, a variant after a plus (us us+intl); the first is the one in
-# use at start, and Super+Ctrl+space goes to the next. Empty keeps
-# sway's own. spark-shell desktop keyboard sets this.
+# between, a variant after a plus (us us+intl); Super+Ctrl+space goes
+# to the next. Empty keeps sway's own. spark-shell desktop keyboard
+# sets this.
 KEYBOARD=
+# The layout in use, kept across a restart and given to a keyboard
+# plugged in later: 0 for the first. A layout switch sets this.
+KEYBOARD_INDEX=0
 
 # Key repeat: delay in milliseconds (100 to 2000), rate per second
 # (0 to 100, 0 disables repeat). Caps Lock can be caps, control or escape.
@@ -268,6 +271,15 @@ AI_ACCESS=act
 # 310 MB, fetched by spark-shell on desktop). yes, or no for the plain
 # word search alone. Settings > home changes it.
 DIALOG_SEMANTIC=yes
+
+# Clipboard history: the last 50 texts you copied, for Super+Shift+V.
+# yes or no. Kept as plain text in ~/.local/state/spark-shell/clipboard,
+# mode 600, across restarts and in your backups, until you remove it.
+# A password manager's copy and a copy over 64 KB are left out, but any
+# other copy is kept: a password copied from a browser or a token from
+# a terminal too. Never shown to a model. no deletes it. Settings > home
+# changes it.
+CLIPBOARD_HISTORY=no
 
 # Voice: hold Super+Space, or click the mic on a terminal's band, and the
 # words you say go in the terminal's line as you speak. spark-shell on

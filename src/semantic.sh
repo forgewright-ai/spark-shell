@@ -150,7 +150,7 @@ cmd_dialog() {   # cmd_dialog [SECTION|about|chat] -- home, its conversation, or
     command -v jq >/dev/null 2>&1 || refuse_in dialog "jq is not installed (spark-shell on)"
     pm_detect; theme_load; SND=$(snd_tool)
     _first=${1:-}
-    case $_first in ''|about|help|chat|files) ;; *) panel_section_ok "$_first" || refuse_in dialog "$_first is not a section of the dialog" ;; esac
+    case $_first in ''|about|help|chat|files|clipboard) ;; *) panel_section_ok "$_first" || refuse_in dialog "$_first is not a section of the dialog" ;; esac
     [ "$_first" != vpn ] || vpn_here || refuse_in dialog 'VPN profiles are kept by NetworkManager, which does not run the network here'
     _db=${SPARK_SHELL_DIALOG:-$DIALOG_BIN}
     if [ -n "${SPARK_SHELL_DIALOG:-}" ]; then
@@ -167,6 +167,7 @@ cmd_dialog() {   # cmd_dialog [SECTION|about|chat] -- home, its conversation, or
     done
     case " $* " in *" provide files "*) ;; *) set -- "$@" --provider "$REPO/spark-shell provide files" ;; esac
     case " $* " in *" provide clock "*) ;; *) set -- "$@" --provider "$REPO/spark-shell provide clock" ;; esac   # clock: the calendar opens from any view
+    [ "$DESKTOP" != sway ] || set -- "$@" --provider "$REPO/spark-shell provide clipboard"   # the history's page: Super+Shift+V, on or off
     case $_first in '') ;; *) set -- "$@" --home "$_first" ;; esac
     # attach and the model whatever home's switches say: the dialog reads DIALOG_ATTACH and DIALOG_MODEL once a second
     # and shows or hides them at once (v0.193)

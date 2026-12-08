@@ -1894,7 +1894,10 @@ else
     printf '%s\n' "$out" | grep -q '^ok     desktop      sway and foot' && ! printf '%s\n' "$out" | grep -q 'greeter' && ok "check: ok desktop, no greeter row" || bad "check desktop" "$out"
     out=$(sh "$SH" on --dry-run)
     printf '%s\n' "$out" | grep -q '^Nothing to do$' && ok "on --dry-run after on desktop: Nothing to do" || bad "on desktop idempotence" "$out"
+    mkdir -p "$XDG_STATE_HOME/spark-shell"; printf 'spark-shell clipboard 1\nls\000' > "$XDG_STATE_HOME/spark-shell/clipboard"   # a history kept
     out=$(sh "$SH" off desktop --dry-run)
+    printf '%s\n' "$out" | grep -q "^would  clipboard    the clipboard's history ended and deleted" && [ -e "$XDG_STATE_HOME/spark-shell/clipboard" ] \
+        && ok "off desktop --dry-run: would end the clipboard's history, and leaves it" || bad "off desktop dry-run clipboard" "$out"
     printf '%s\n' "$out" | grep -q '^would  config       DESKTOP=none' && printf '%s\n' "$out" | grep -q '^would  restore .*sway/config' && printf '%s\n' "$out" | grep -q '^would  restore .*foot/foot\.ini' \
         && ok "off desktop --dry-run: would rows for the config and the two renders" || bad "off desktop dry-run rows" "$out"
     grep -q '^DESKTOP=sway$' "$HOME/.config/spark-shell/config" && [ -f "$HOME/.config/sway/config" ] && ok "off desktop --dry-run: touched nothing" || bad "off desktop dry-run wrote" "$(cat "$HOME/.config/spark-shell/config")"
@@ -1903,6 +1906,7 @@ else
     [ ! -e "$HOME/.config/foot/foot.ini" ] && [ ! -e "$HOME/.config/sway/config" ] && ok "off desktop: the two user renders are gone" || bad "off desktop user renders" "$(ls -R "$HOME/.config")"
     [ ! -e "$HOME/.config/fontconfig/conf.d/50-spark-shell.conf" ] && ok "off desktop: the wifi bars' fontconfig rule is gone too (#43)" || bad "off desktop fontconfig" "$(ls -R "$HOME/.config/fontconfig" 2>&1)"
     printf '%s\n' "$out" | grep -q 'packages stay installed' && ok "off desktop: packages stay, said so" || bad "off desktop closing" "$out"
+    [ ! -e "$XDG_STATE_HOME/spark-shell/clipboard" ] && ok "off desktop: the clipboard's history is deleted" || bad "off desktop clipboard" "$out"
     out=$(sh "$SH" desktop off)
     printf '%s\n' "$out" | grep -Eq '^ok +(login|desktop|restore) ' && bad "desktop off (a spelling of off desktop) twice acts twice" "$out" || ok "desktop off, the spelling, twice: nothing to undo, nothing said"
     # the old login screen, still running until the next boot, runs `desktop` on Enter: your shell
@@ -3784,6 +3788,16 @@ case " $nargs " in *" lock --font DejaVu Sans Mono 12 --ground 000000 --vault $R
     && ok "desktop lock: spark-dialog's own lock where its PAM service is, the palette handed over, the wallpaper its picture, swaylock never asked" || bad "native lock" "rc=$rc $n1 $(cat "$HOME/dialog.env" 2>&1)"
 nlock 1
 [ "$rc" = 1 ] && [ ! -e "$HOME/swaylock.args" ] && ok "desktop lock: a native lock the compositor refused, and no lock up: not locked, said so" || bad "native lock refused" "rc=$rc"
+# a picture the native lock cannot read (a JPEG; it reads a PNG alone) reaches it as a PNG still, made once: no black lock
+mkdir -p "$H/nrs"; printf '\377\330\377\340 a JPEG' > "$H/nwall.jpg"
+printf '#!/bin/sh\necho "$*" >> "$HOME/rsvg.calls"\nwhile [ $# -gt 0 ]; do [ "$1" != -o ] || o=$2; shift; done\nprintf "\\211PNG\\015\\012\\032\\012" > "$o"\n' > "$H/nrs/rsvg-convert"; chmod +x "$H/nrs/rsvg-convert"
+printf 'DESKTOP=sway\nWALLPAPER=%s\n' "$H/nwall.jpg" > "$HOME/.config/spark-shell/config"; rm -f "$HOME/rsvg.calls"
+_np=$PATH; PATH="$H/nrs:$PATH"; nlock 0; _nj1=$nargs; nlock 0; _nj2=$nargs; PATH=$_np
+_njp=$(printf '%s\n' "$_nj1" | sed -n 's/.* --picture \([^ ]*\).*/\1/p')
+[ "$rc" = 0 ] && case $_njp in */wallpapers/lock/*-3840x2160.png) true ;; *) false ;; esac && [ "$(od -An -tx1 -N4 < "$_njp" | tr -d ' \n')" = 89504e47 ] \
+    && [ "$_nj2" = "$_nj1" ] && [ "$(grep -c . "$HOME/rsvg.calls")" = 1 ] \
+    && ok "desktop lock: a JPEG wallpaper reaches the native lock as a PNG still of the screen's size, made once and kept" || bad "native lock jpeg" "$_nj1 | $_nj2 | $(cat "$HOME/rsvg.calls" 2>&1)"
+printf 'DESKTOP=sway\nWALLPAPER=ripples\n' > "$HOME/.config/spark-shell/config"; rm -rf "$H/nrs" "$H/nwall.jpg" "$HOME/rsvg.calls"
 rm -f "$H/nroot/etc/pam.d/spark-shell-lock" "$HOME/swaylock.calls"; nlock 0
 [ "$rc" = 0 ] && [ ! -e "$HOME/dialog.args" ] && [ -e "$HOME/swaylock.calls" ] && ok "desktop lock: no PAM service written: swaylock locks" || bad "native lock no pam" "rc=$rc"
 rm -rf "$XDG_DATA_HOME/spark-shell/spark-dialog" "$HOME/dialog.args" "$HOME/dialog.env" "$HOME/dialog.rc" "$HOME/swaylock.calls" "$H/nroot"
@@ -3879,6 +3893,7 @@ case "$*" in
         if [ -e "$HOME/ws-later" ]; then echo '[{"num":1,"name":"1:x"},{"num":5,"name":"5"}]'
         else echo '[{"num":1,"name":"1"},{"num":2,"name":"2:x"},{"num":3,"name":"3 writing"},{"num":10,"name":"10"},{"num":11,"name":"11"}]'; touch "$HOME/ws-later"; fi ;;
     "-r -t subscribe -m [\"workspace\",\"output\"]") echo '{ "change": "init", "old": null, "current": { "num": 5, "name": "5" } }' ;;   # as sway writes it: spaced
+    "-r -t subscribe -m [\"output\",\"input\"]") echo '{"change":"added","input":{"identifier":"3:3:USB_Keyboard","type":"keyboard","xkb_active_layout_index":0}}'; echo '{"change":"unspecified"}' ;;   # the screen watcher's: a keyboard plugged in, then a screen's change
     "-t get_outputs") cat "$HOME/screen-state" ;;
     '-- output '*) SCREEN_FIXTURE="$HOME/screen-state" sh "$HOME/screen-change" "$@" ;;
 esac
@@ -4031,6 +4046,8 @@ rm -f "$HOME/swaymsg.log"
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop keyboard next 2>&1) || rc=$?
 [ "$rc" = 0 ] && [ "$(grep 'xkb_switch_layout' "$HOME/swaymsg.log")" = '-- input "1:1:AT_Translated_Set_2_keyboard" xkb_switch_layout next' ] \
     && ok "desktop keyboard next: sway goes to the next layout on the real keyboard, by its identifier; the two virtual keyboards beside it share one identifier, one with a layout and one with no keymap, and that identifier is sent nothing; no command names every keyboard" || bad "keyboard next" "rc=$rc $out $(cat "$HOME/swaymsg.log")"
+grep -qx 'KEYBOARD_INDEX=1' "$HOME/.config/spark-shell/config" \
+    && ok "desktop keyboard next: the layout the keyboard is on after it is kept, for the next login" || bad "keyboard index kept" "$(grep KEYBOARD "$HOME/.config/spark-shell/config")"
 # a virtual keyboard that never typed, so with no keymap, alone on the seat: nothing is sent, the switch is refused in
 # one line. A layout switch that reached such a keyboard ended sway 1.12, the session with it
 touch "$HOME/kb-virtual-only"; rm -f "$HOME/swaymsg.log"
@@ -4041,6 +4058,17 @@ rm -f "$HOME/kb-virtual-only"
 [ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: sway took no layout switch' ] && [ "$rc2" = 1 ] && [ "$out2" = 'sway took no layout switch' ] && [ "$rc3" = 1 ] && [ "$out3" = "$out2" ] \
     && [ "$(grep -c -- '-t get_inputs' "$HOME/swaymsg.log")" -ge 3 ] && ! grep -q 'xkb_switch_layout' "$HOME/swaymsg.log" \
     && ok "a virtual keyboard with no keymap alone: desktop keyboard next, the dialog's next and its layout by name each ask for the keyboards and send no layout switch at all; each says so in one line" || bad "keyboard next, virtual alone" "rc=$rc $out | $rc2 $out2 | $rc3 $out3 | $(cat "$HOME/swaymsg.log" 2>&1)"
+rc=0; out=$(SPARK_SHELL_XKB_LST=$H/xkb/evdev.lst PATH="$H/lx:$PATH" sh "$SH" desktop keyboard us us+intl br 2>&1) || rc=$?
+[ "$rc" = 0 ] && grep -qx 'KEYBOARD_INDEX=0' "$HOME/.config/spark-shell/config" \
+    && ok "desktop keyboard LAYOUTS: a new list starts on its first layout, as sway starts it" || bad "keyboard index reset" "rc=$rc $out $(grep KEYBOARD "$HOME/.config/spark-shell/config")"
+# the screen watcher, one a session: the kept layout at its start and on a keyboard plugged in; each device's event
+# moves the stamp an open page wakes on. The real keyboard reports layout 1, so each look sends it back to 0
+mkdir -p "$H/run196"; rm -f "$HOME/swaymsg.log"; sc196=$HOME/.config/spark-shell/screens.conf; rm -f "$H/screens.196"; [ ! -f "$sc196" ] || cp "$sc196" "$H/screens.196"   # the watcher adopts the screens: put back after
+rc=0; SWAYSOCK=$H/sock XDG_RUNTIME_DIR=$H/run196 PATH="$H/lx:$PATH" sh "$SH" desktop screen --watch >/dev/null 2>&1 || rc=$?
+[ "$rc" = 0 ] && [ "$(grep -c '^-- input "1:1:AT_Translated_Set_2_keyboard" xkb_switch_layout 0$' "$HOME/swaymsg.log")" = 2 ] \
+    && grep -qx -- '-r -t subscribe -m \["output","input"\]' "$HOME/swaymsg.log" && [ -s "$H/run196/spark-shell/devices.$(printf '%s' "$H/sock" | cksum | cut -d' ' -f1)" ] \
+    && ok "the screen watcher: the kept layout at its start and on a keyboard plugged in, by identifier; a device's event moves the open pages' stamp" || bad "watcher layout" "rc=$rc $(cat "$HOME/swaymsg.log")"
+rm -rf "$H/run196"; rm -f "$sc196"; [ ! -f "$H/screens.196" ] || mv "$H/screens.196" "$sc196"
 # native input preferences: applied, kept, bounded, and reversible
 [ "$(grep -c '^input type:touchpad tap enabled$' "$swc")" = 1 ] && grep -qx 'input type:keyboard repeat_rate 25' "$swc" \
     && ok "input defaults: tap to click on touchpads, repeat at 25 per second" || bad "input defaults" "$(grep '^input' "$swc")"
@@ -4062,6 +4090,12 @@ rc4=0; out4=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop mouse acceler
     && grep -qx -- '-- input type:touchpad click_method button_areas' "$HOME/swaymsg.log" && grep -qx 'input type:touchpad dwt enabled' "$swc" \
     && ok "touchpad and mouse: a corner's right click, off with a mouse in, the primary button on the right, flat acceleration, each in sway's own words" \
     || bad "touchpad and mouse words" "rc=$rc$rc2$rc3$rc4 $out | $out2 | $out3 | $out4 | $(grep '^input' "$swc")"
+rm -f "$HOME/swaymsg.log"
+rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop touchpad click standard 2>&1) || rc=$?
+[ "$rc" = 0 ] && grep -qx 'TOUCHPAD_CLICK=standard' "$HOME/.config/spark-shell/config" && ! grep -q 'click_method' "$swc" && grep -qx 'reload' "$HOME/swaymsg.log" \
+    && ok "touchpad click standard after corners: live, sway reloads and resets the touchpad to its own, which no command names" || bad "touchpad click standard" "rc=$rc $out $(cat "$HOME/swaymsg.log")"
+_wis=$(grep -n 'type:\(keyboard\|pointer\|touchpad\|\$\)\|"type:' "$REPO"/src/*.sh "$REPO"/lib/* 2>/dev/null | grep -v '^[^:]*/src/compositor\.sh:' || :)
+[ -z "$_wis" ] && ok "sway's input words are the compositor adapter's alone: no other module writes input type:" || bad "input syntax outside the adapter" "$_wis"
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop pointer speed 0.5 2>&1) || rc=$?
 [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'desktop mouse or touchpad' && ok "desktop pointer: says where its settings went" || bad "pointer verb" "rc=$rc $out"
 before=$(cksum < "$HOME/.config/spark-shell/config")
@@ -4090,9 +4124,9 @@ rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar panel mouse speed -
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar panel undo all 2>&1) || rc=$?
 [ "$rc" = 0 ] && grep -qx 'MOUSE_SPEED=0.5' "$HOME/.config/spark-shell/config" && ok "mouse: undo restores the prior value" || bad "mouse undo" "rc=$rc $out"
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop keyboard compose ralt 2>&1) || rc=$?
-[ "$rc" = 0 ] && grep -qx 'KEY_COMPOSE=ralt' "$HOME/.config/spark-shell/config" && grep -qx 'input type:keyboard xkb_options caps:escape,compose:ralt' "$swc" \
-    && grep -qx -- '-- input type:keyboard xkb_options caps:escape,compose:ralt' "$HOME/swaymsg.log" \
-    && ok "keyboard compose: the right Alt composes, beside what Caps Lock is, live and kept" || bad "keyboard compose" "rc=$rc $out | $(grep xkb_options "$swc")"
+[ "$rc" = 0 ] && grep -qx 'KEY_COMPOSE=ralt' "$HOME/.config/spark-shell/config" && grep -qx 'input type:keyboard xkb_options "caps:escape,compose:ralt"' "$swc" \
+    && grep -qx -- '-- input type:keyboard xkb_options "caps:escape,compose:ralt"' "$HOME/swaymsg.log" \
+    && ok "keyboard compose: the right Alt composes, beside what Caps Lock is, live and kept; the two options quoted, as a comma ends a sway command" || bad "keyboard compose" "rc=$rc $out | $(grep xkb_options "$swc")"
 kb0=$(sed -n 's/^KEYBOARD=//p' "$HOME/.config/spark-shell/config" | tr -d '"')
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar panel keyboard add de 2>&1) || rc=$?
 kb1=$(sed -n 's/^KEYBOARD=//p' "$HOME/.config/spark-shell/config" | tr -d '"')
@@ -4143,6 +4177,12 @@ for _ms in "x'; touch y; '" 'x"y' 'x$(id)' 'x`id`' 'x;y' 'x\y' 'x|y' "x
 y" ''; do ! wm_main_screen_lines "$_ms" > "$H/ms" || _msb="$_msb [$_ms]"; [ ! -s "$H/ms" ] || _msb="$_msb {$_ms}"; done
 [ -z "$_msb" ] && [ "$(wm_main_screen_lines 'Dell Inc., (DP-1) A+B/C:1_2')" = "$(printf 'workspace 1 output "%s"\nexec swaymsg focus output %s\n' 'Dell Inc., (DP-1) A+B/C:1_2' "'\"Dell Inc., (DP-1) A+B/C:1_2\"'")" ] \
     && ok "the main screen's lines: a plain id alone makes them" || bad "main screen lines" "$_msb | $(wm_main_screen_lines 'Dell Inc., (DP-1) A+B/C:1_2')"
+# a spark-dialog that ends between pgrep and the read of its cmdline (#93): the lock's and the idle watcher's loops say nothing
+mkdir -p "$H/gone/bin" "$H/gone/proc"; printf '#!/bin/sh\necho 4194399\n' > "$H/gone/bin/pgrep"; printf '#!/bin/sh\nexit 1\n' > "$H/gone/bin/pkill"; chmod +x "$H/gone/bin/pgrep" "$H/gone/bin/pkill"
+_gone=$(export BAR_PROC="$H/gone/proc" DIALOG_BIN="$H/gone/spark-dialog"; PATH="$H/gone/bin:$PATH"
+    eval "$(sed -n -e '/^wm_lock_procs() {/,/^}$/p' -e '/^wm_idle_stop() {/,/^}$/p' "$REPO/src/compositor.sh")"
+    { wm_lock_procs; wm_idle_stop 'lock'; } 2>&1 >/dev/null)
+[ -z "$_gone" ] && ok "a lock or idle watcher gone before its cmdline is read: nothing on stderr (#93)" || bad "cmdline gone" "$_gone"
 # X11's main screen (#173): the main screen named X11's primary once Xwayland runs, by its port; once only; nothing with no X11 or no xrandr
 mkdir -p "$H/xr"
 printf '#!/bin/sh\necho "$*" >> "$HOME/xrandr.log"\n[ "$1" != --listmonitors ] || cat "$HOME/xrandr.monitors" 2>/dev/null\n' > "$H/xr/xrandr"; chmod +x "$H/xr/xrandr"
@@ -7450,8 +7490,8 @@ for _mf in "$REPO"/lib/motion_*.py; do _mn=${_mf##*/motion_}; wall_n=${_mn%.py};
 # every tool of every section: one name shape, one title shape, the hints spelled out, the destructive and read-only ones named
 : > "$H/tools.all"
 for s in lan wifi vpn firewall bt printers scanners out mic media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar home language layout apps system about undo files; do mcp_person "$s" "$(pinit spark-dialog)" "$(rq 1 tools/list)"; ans 1 | jq -c '.result.tools[]' >> "$H/tools.all"; done
-[ "$(grep -c '' "$H/tools.all")" = 280 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the thirty-five sections hold the 280 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+[ "$(grep -c '' "$H/tools.all")" = 286 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the thirty-five sections hold the 286 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # every word a provider gives the dialog starts lowercase (v0.176): each section's title, rows, groups, actions and the
 # values a step shows, and the pages a row opens; the theme's gallery, a collection and a work's pages too. A name
 # keeps its case: Wi-Fi, Bluetooth, a key, a device, an app, a theme, a collection
@@ -7492,6 +7532,32 @@ jq -e -s 'any(.name == "mouse_speed" and .inputSchema.properties.value.type == "
     && ok "input tools: numeric bounds reach the decision model" || bad "input schemas"
 mcp touchpad "$(call 1 touchpad_speed '{"value":2}')"
 [ "$(ans 1 | jq -r .error.code)" = -32602 ] && ok "touchpad MCP: an invalid speed is refused before native execution" || bad "touchpad MCP bounds" "$(cat "$H/mcp.out")"
+# an open mouse page looks again within a second of a device come or gone, the screen watcher's stamp, not at its
+# next pause (thirty seconds here)
+if [ "$(uname -s)" = Linux ]; then
+    mkdir -p "$H/wake196/bin" "$H/wake196/run/spark-shell"
+    printf '#!/bin/sh\ncase "$*" in\n    "-t get_version") echo %s ;;\n    "-t get_inputs") if [ -e "%s" ]; then echo %s; else echo "[]"; fi ;;\nesac\n' \
+        "'{\"major\":1}'" "$H/wake196/mouse" "'[{\"identifier\":\"2:10:Mouse\",\"type\":\"pointer\"}]'" > "$H/wake196/bin/swaymsg"
+    chmod +x "$H/wake196/bin/swaymsg"
+    _wst=$H/wake196/run/spark-shell/devices.$(printf '%s' "$H/wake196/sock" | cksum | cut -d' ' -f1)
+    rm -f "$_wst"; : > "$H/mcp.out"   # no stamp: no device event since login
+    { mcp_wire "$(rq 0 resources/read '{"uri":"spark-shell://mouse/rows"}')" "$(rq 1 resources/subscribe '{"uri":"spark-shell://mouse/rows"}')"
+      tries=0; until jq -e -s 'any(.id == 1)' "$H/mcp.out" >/dev/null 2>&1; do tries=$((tries + 1)); [ "$tries" -lt 300 ] || break; sleep 0.1; done
+      sleep 2; : > "$H/wake196/mouse"; echo plugged > "$_wst"; date +%s > "$H/wake196/at"
+      tries=0; until jq -e -s 'any(.method == "notifications/resources/updated")' "$H/mcp.out" >/dev/null 2>&1; do tries=$((tries + 1)); [ "$tries" -lt 100 ] || break; sleep 0.1; done
+      date +%s > "$H/wake196/seen"
+      rq 2 resources/read '{"uri":"spark-shell://mouse/rows"}'
+      rq 3 resources/unsubscribe '{"uri":"spark-shell://mouse/rows"}'; } \
+        | SWAYSOCK=$H/wake196/sock XDG_RUNTIME_DIR=$H/wake196/run PATH="$H/wake196/bin:$PATH" SPARK_SHELL_PROVIDE_POLL=30 sh "$SH" provide mouse > "$H/mcp.out" 2> "$H/mcp.err"
+    _wsl=$(( $(cat "$H/wake196/seen") - $(cat "$H/wake196/at") ))
+    [ "$_wsl" -le 3 ] && jq -e -s 'any(.method == "notifications/resources/updated")' "$H/mcp.out" >/dev/null \
+        && ans 0 | jq -r '.result.contents[0].text' | jq -e 'any(.rows[]; .text | startswith("no mouse plugged in"))' >/dev/null \
+        && ans 2 | jq -r '.result.contents[0].text' | jq -e 'all(.rows[]; .text | startswith("no mouse plugged in") | not)' >/dev/null \
+        && ok "provide: an open mouse page shows a mouse plugged in within a second or so of the device's event (${_wsl} s), not at its next pause" || bad "devices wake" "${_wsl} s $(head -c 600 "$H/mcp.out")"
+    rm -rf "$H/wake196"
+else
+    printf '  note devices wake: the mouse page is Linux only\n'
+fi
 mcp notes "$(call 1 notes_add '{"text":"AX result fixture"}')" "$(call 2 notes_add '{"text":"AX result fixture: one more line"}')" "$(call 3 notes_find '{"words":"AX result fixture"}')"
 ans 1 | jq -e '.result.isError == false and .result.structuredContent.effect == {kind:"note",operation:"created",id:"ax-result-fixture.md",title:"AX result fixture"}' >/dev/null \
     && ans 2 | jq -e '.result.structuredContent.effect.operation == "appended" and .result.structuredContent.effect.id == "ax-result-fixture.md"' >/dev/null \
@@ -7682,8 +7748,68 @@ jq -e -s 'all(.[]; .annotations | (.readOnlyHint | type) == "boolean" and (.dest
     && ok "provide: every hint spelled out (the spec's default is destructive); destructive where something is lost (#112): forget, close, remove, delete, delete for good and empty the trash (#130), the power steps, a print job cancelled or a printer removed, the network manager installed, a program ended (v0.129), a network drive forgotten or put back as it was; and where the typed verb asks for a yes: the network's address and DNS, a hidden network, the time zone; the printer settings carry undo instead; read only: printers find, scanners find, notes find, home talk, the check and the measure of system, about, files show, attach, find and say" || bad "tool hints" "$(jq -c '[.name, .annotations]' "$H/tools.all")"
 [ "$(jq -r 'select(._meta["spark-shell/opens"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'about_site accounts_own_password apps_open apps_terminal files_app files_browse files_open files_reveal notes_open power_lock storage_open system_clean_packages system_fix system_front system_update system_update_system window_focus' ] \
     && jq -se 'all(.[]; (._meta // {}) | to_entries | all(.[]; (.key == "spark-shell/opens" or .key == "spark-shell/person" or .key == "spark-shell/approval") and .value == true))' "$H/tools.all" >/dev/null \
-    && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bt_pair display_back display_keep firewall_adopt firewall_confirm firewall_reconcile passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock system_clean_packages system_fix system_update system_update_system vpn_authenticate vpn_connect_saved vpn_import_cancel vpn_import_create vpn_prepare_import vpn_prepare_openvpn vpn_prepare_wireguard wifi_hidden wifi_setup' ] \
+    && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bt_pair display_back display_keep firewall_adopt firewall_confirm firewall_reconcile home_clipboard passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock storage_unlock system_clean_packages system_fix system_update system_update_system vpn_authenticate vpn_connect_saved vpn_import_cancel vpn_import_create vpn_prepare_import vpn_prepare_openvpn vpn_prepare_wireguard wifi_hidden wifi_setup' ] \
     && ok "provide: window opening, human-only steps and exact local approval have explicit metadata; every flag is true and unknown flags are refused" || bad "tool opens" "$(jq -c 'select(._meta) | [.name, ._meta]' "$H/tools.all")"
+# the clipboard's history (A4): the dialog's page alone. Never a section of spark's MCP list; a client that is not the
+# person's dialog sees no tool and no entry; the person copies one back, removes one, clears them and puts them back
+_cbrt=$(tmpd); chmod 700 "$_cbrt"; _cbbin=$(tmpd)
+printf '#!/bin/sh\ncat > "%s/copied"\n' "$_cbbin" > "$_cbbin/wl-copy"; chmod 755 "$_cbbin/wl-copy"
+_cbf=$XDG_STATE_HOME/spark-shell/clipboard
+cbid() { python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import clipboard; print(clipboard.entry_id(sys.argv[3], clipboard.load(sys.argv[2])[0]))' "$REPO/lib" "$_cbf" "$1"; }   # cbid TEXT -> its entry's id, under the file's key now
+cb() { ( XDG_RUNTIME_DIR=$_cbrt PATH=$_cbbin:$PATH; export XDG_RUNTIME_DIR PATH; "$@" ); }   # cb CMD... -- in a session's runtime folder, wl-copy a stand-in
+cbrows() { jq -r '.result.contents[0].text' | jq -c '[.rows[].text]'; }   # stdin: a resources/read answer -> its rows' words
+for _cbt in "ls -la" "git status" "ssh box.local"; do python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import clipboard; clipboard.store(sys.argv[2], sys.argv[3])' "$REPO/lib" "$_cbf" "$_cbt"; done
+case " $(sed -n 's/^PROVIDE_SECTIONS="\([^"]*\)".*/\1/p' "$SRC") " in *" clipboard "*) bad "the clipboard among spark's MCP sections" ;; *) ok "provide: the clipboard is no section spark's MCP list takes" ;; esac
+_cbo=$(sh "$SH" home clipboard on 2>&1); grep -q '^CLIPBOARD_HISTORY=yes$' "$XDG_CONFIG_HOME/spark-shell/config" && [ "$_cbo" = 'clipboard history on' ] \
+    && ok "home clipboard on: the setting written, said so" || bad "home clipboard on" "$_cbo"
+_cbread=$(rq 2 resources/read '{"uri":"spark-shell://clipboard/rows"}')
+cb mcp clipboard "$(rq 1 tools/list)" "$_cbread"
+ans 1 | jq -e '.result.tools == []' >/dev/null && [ "$(ans 2 | cbrows)" = '["the clipboard'"'"'s history shows in the dialog alone"]' ] && ! grep -q 'git status' "$H/mcp.out" \
+    && ok "provide clipboard: a client that is not the person's dialog gets no tool and no entry" || bad "clipboard to another client" "$(cat "$H/mcp.out")"
+cb mcp_person clipboard "$(pinit spark-dialog)" "$(rq 1 tools/list)" "$_cbread"
+[ "$(ans 1 | jq -r '[.result.tools[].name] | sort | join(" ")')" = 'clipboard_clear clipboard_copy clipboard_remove clipboard_restore' ] \
+    && ans 1 | jq -e '.result.tools | all(._meta["spark-shell/person"] == true and .annotations.destructiveHint == false)' >/dev/null \
+    && [ "$(ans 2 | cbrows)" = '["ssh box.local","git status","ls -la","clear history"]' ] && ans 2 | jq -e '.result.contents[0].text | fromjson | .private' >/dev/null \
+    && ok "provide clipboard: the person's dialog has its four steps, each a person's and undoable, and the entries newest first, then clear history" || bad "clipboard to the person" "$(cat "$H/mcp.out")"
+cb mcp_person clipboard "$(pinit spark-dialog)" "$(call 1 clipboard_remove "{\"id\":\"$(cbid 'git status')\"}")" "$(call 2 clipboard_restore '{"receipt":"1"}')" \
+    "$(call 3 clipboard_clear)" "$(call 4 clipboard_restore '{"receipt":"2"}')" "$(call 5 clipboard_restore '{"receipt":"2"}')" "$(call 6 clipboard_remove '{"id":"0000000000000000"}')"
+ans 1 | jq -e '.result.structuredContent | .receipt == "removed" and .undo == {name: "clipboard_restore", arguments: {receipt: "1"}} and ([.rows.rows[].text] == ["ssh box.local","ls -la","clear history"])' >/dev/null \
+    && ans 2 | jq -e '[.result.structuredContent.rows.rows[].text] == ["ssh box.local","git status","ls -la","clear history"]' >/dev/null \
+    && ans 3 | jq -e '.result.structuredContent | .receipt == "the history is clear" and ([.rows.rows[].text] == ["nothing copied yet"])' >/dev/null \
+    && ans 4 | jq -e '[.result.structuredContent.rows.rows[].text] == ["ssh box.local","git status","ls -la","clear history"]' >/dev/null \
+    && ans 5 | jq -e '.result.isError' >/dev/null && ans 6 | jq -e '.result.isError' >/dev/null \
+    && ok "provide clipboard: remove and clear each leave an undo that puts the entries back, once; an entry not there is refused" || bad "clipboard steps" "$(cat "$H/mcp.out")"
+[ -z "$(find "$_cbrt" -mindepth 1 2>/dev/null)" ] && ok "provide clipboard: its working files and receipts, in the runtime folder, go with the page" || bad "clipboard runtime leftovers" "$(find "$_cbrt")"
+cb mcp_person clipboard "$(pinit spark-dialog)" "$(call 1 clipboard_copy "{\"id\":\"$(cbid 'ls -la')\"}")"
+ans 1 | jq -e '.result.structuredContent.opened' >/dev/null && [ "$(cat "$_cbbin/copied")" = 'ls -la' ] \
+    && ok "provide clipboard: Enter puts the entry back on the clipboard, and the dialog closes" || bad "clipboard copy" "$(cat "$H/mcp.out")"
+[ "$(stat -c %a "$_cbf" 2>/dev/null || stat -f %Lp "$_cbf")" = 600 ] && ok "clipboard: the history is mode 600" || bad "clipboard mode" "$(ls -l "$_cbf")"
+_cbo=$(sh "$SH" home clipboard off 2>&1); [ ! -e "$_cbf" ] && [ "$_cbo" = 'clipboard history off' ] && ok "home clipboard off: the history deleted" || bad "home clipboard off" "$_cbo $(ls -l "$_cbf" 2>&1)"
+# a watcher turned on from the dialog's home page holds none of the page's endpoints (the consent client's fd 9 here;
+# the agent's and the lifetime pipe beside it in a dialog), nor their names
+# a page folder a provider left when it was killed holds receipts: the next page's start removes it
+mkdir -p "$_cbrt/spark-shell-clipboard.999999-1.abcdef"; echo held > "$_cbrt/spark-shell-clipboard.999999-1.abcdef/receipt.1"
+cb mcp_person clipboard "$(pinit spark-dialog)" "$(rq 1 tools/list)"
+[ -z "$(find "$_cbrt" -mindepth 1 2>/dev/null)" ] && ok "provide clipboard: a page folder a killed provider left is removed at the next start" || bad "clipboard left page folder" "$(find "$_cbrt")"
+printf '#!/bin/sh
+{ echo ran; [ ! -d /proc/$$/fd ] || ls /proc/$$/fd; env | grep "^SPARK_SHELL_\\(AUTH\\|LIFETIME\\)" || :; } > "%s/watched"
+' "$_cbbin" > "$_cbbin/wl-paste"; chmod 755 "$_cbbin/wl-paste"
+( WAYLAND_DISPLAY=wayland-none; export WAYLAND_DISPLAY; cb mcp_person home "$(pinit spark-dialog)" "$(call 1 home_clipboard '{"state":"on"}')" )
+_cbw=0; while [ ! -s "$_cbbin/watched" ] && [ "$_cbw" -lt 50 ]; do sleep .1; _cbw=$((_cbw + 1)); done
+! grep -qx "[89]" "$_cbbin/watched" && ! grep -q "^SPARK_SHELL_" "$_cbbin/watched" && grep -qx ran "$_cbbin/watched" \
+    && ok "home clipboard on from the dialog: its watcher holds none of the page's endpoints nor their names" || bad "clipboard watcher endpoints" "$(cat "$_cbbin/watched" 2>&1) $(cat "$H/mcp.out")"
+sh "$SH" home clipboard off >/dev/null 2>&1; rm -f "$_cbbin/watched"
+# the same with a dialog's host descriptors held as it holds them: the agent's at 8, the consent's at 9, the lifetime pipe
+# past 9, where a dash redirection cannot name it
+cb env WAYLAND_DISPLAY=wayland-none python3 -I -c 'import os, subprocess, sys
+for fd in (8, 9, 12):
+    os.dup2(os.open(os.devnull, os.O_RDONLY), fd)
+env = dict(os.environ, SPARK_SHELL_AUTH_AGENT_FD="8", SPARK_SHELL_AUTH_FD="9", SPARK_SHELL_LIFETIME_FD="12")
+sys.exit(subprocess.run(sys.argv[1:], pass_fds=(8, 9, 12), env=env).returncode)' sh "$SH" home clipboard on > "$H/cbheld.out" 2>&1
+_cbw=0; while [ ! -s "$_cbbin/watched" ] && [ "$_cbw" -lt 50 ]; do sleep .1; _cbw=$((_cbw + 1)); done
+grep -qx ran "$_cbbin/watched" && ! grep -qx "[89]\|12" "$_cbbin/watched" && ! grep -q "^SPARK_SHELL_" "$_cbbin/watched" \
+    && ok "home clipboard on beside a dialog's descriptors, 8, 9 and 12: the watcher runs and holds none of them" || bad "clipboard watcher beside held descriptors" "$(cat "$_cbbin/watched" "$H/cbheld.out" 2>&1)"
+sh "$SH" home clipboard off >/dev/null 2>&1
 # the accounts helper's root rule: every way sudo -l says "every command as root" counts (Debian's (ALL : ALL) ALL was
 # missed once, so an administrator who may not run everything could change one who may), a single command does not
 _ra=$(sed -n "s/^ROOT_ALL='\(.*\)'$/\1/p" "$REPO/template/usr/local/lib/spark-shell/accounts")
@@ -7698,6 +7824,45 @@ for _rl in '    (root) /usr/local/lib/spark-shell/accounts' '    (ALL) /usr/bin/
 done
 [ -n "$_ra" ] && [ "$_rin" = 11 ] && [ "$_rout" = 8 ] \
     && ok "accounts helper: every sudo -l line that runs every command as root counts as root's, a single command does not" || bad "accounts helper root rule" "in=$_rin out=$_rout pattern=$_ra"
+# a new account starts from this install, so its first sign-in reaches the desktop: the clone and the binaries it pins,
+# read as the install's owner named in the helper and written as the account (root copies none of it); an install, or
+# a binary, that is a link or another's is refused; the account's own on desktop runs once its password is set
+mkdir -p "$H/sd/bin" "$H/sd/repo/sub" "$H/sd/data/models" "$H/sd/home" "$H/sd/bob"
+printf '#!/bin/sh\n' > "$H/sd/repo/spark-shell"; chmod +x "$H/sd/repo/spark-shell"; printf 'x' > "$H/sd/repo/sub/f"
+printf 'x' > "$H/sd/data/spark-dialog"; printf 'x' > "$H/sd/data/spark-bar"; printf 'm' > "$H/sd/data/models/m.gguf"; printf 'k' > "$H/sd/bob/key"
+printf '#!/bin/sh\necho "ada:x:4194301:4194301::%s:/bin/bash"\n' "$H/sd/home" > "$H/sd/bin/getent"
+printf '#!/bin/sh\n[ "$1 $2" = "-u w" ] && echo 4194302\n' > "$H/sd/bin/id"
+printf '#!/bin/sh\ncase $3 in *bob*|*/sd/data/spark-bar) echo 4194303 ;; *) echo 4194302 ;; esac\n' > "$H/sd/bin/stat"
+printf '#!/bin/sh\necho "runuser $2 $4" >> "%s"\nshift 3; exec "$@"\n' "$H/sd/calls" > "$H/sd/bin/runuser"
+for _sc in chown usermod setsid; do printf '#!/bin/sh\necho "%s $*" >> "%s"\n' "$_sc" "$H/sd/calls" > "$H/sd/bin/$_sc"; done
+chmod +x "$H/sd/bin/"*
+_sdh=$REPO/template/usr/local/lib/spark-shell/accounts
+_sdf=$(sed -n -e '/^from_own() {/,/^}$/p' -e '/^seed() {/,/^}$/p' -e '/^seed_desktop() {/,/^}$/p' "$_sdh")
+sd_seed() {   # sd_seed REPO DATA -- seed ada from them, then its desktop; the status of seed
+    rm -rf "$H/sd/home"; mkdir -p "$H/sd/home"; : > "$H/sd/calls"
+    (export FROM_OWNER=w FROM_REPO="$1" FROM_DATA="$2"; PATH="$H/sd/bin:$PATH"; eval "$_sdf"; seed ada && seed_desktop ada)
+}
+mv "$H/sd/data/spark-bar" "$H/sd/data/bar.real"   # the owner's binaries first; the other's bar comes back below
+_sdr=0; sd_seed "$H/sd/repo" "$H/sd/data" || _sdr=$?
+_sdok=no
+[ "$_sdr" = 0 ] && [ -x "$H/sd/home/.spark-shell/spark-shell" ] && [ -f "$H/sd/home/.spark-shell/sub/f" ] \
+    && [ -x "$H/sd/home/.local/share/spark-shell/spark-dialog" ] && [ ! -e "$H/sd/home/.local/share/spark-shell/models" ] \
+    && grep -qx 'runuser w tar' "$H/sd/calls" && grep -qx 'runuser ada tar' "$H/sd/calls" && grep -qx 'runuser w cat' "$H/sd/calls" && ! grep -q '^chown' "$H/sd/calls" \
+    && grep -qx "setsid -f runuser -u ada -- env -i HOME=$H/sd/home USER=ada LOGNAME=ada PATH=/usr/local/bin:/usr/bin:/bin LANG=C.UTF-8 $H/sd/home/.spark-shell/spark-shell on desktop --yes" "$H/sd/calls" \
+    && _sdok=yes
+# refused: the install a link (to another's folder), a binary a link, a binary of another's
+ln -s "$H/sd/repo" "$H/sd/repo-link"; _sdl1=0; sd_seed "$H/sd/repo-link" "$H/sd/data" || _sdl1=$?; _sdc1=$(grep -c 'tar' "$H/sd/calls" || :)
+ln -s "$H/sd/bob/key" "$H/sd/data/spark-winpad"; _sdl2=0; sd_seed "$H/sd/repo" "$H/sd/data" || _sdl2=$?; rm -f "$H/sd/data/spark-winpad"
+mv "$H/sd/data/bar.real" "$H/sd/data/spark-bar"; _sdl3=0; sd_seed "$H/sd/repo" "$H/sd/data" || _sdl3=$?
+_sdleak=$(find "$H/sd/home/.local/share/spark-shell" -type f -newer "$H/sd/bob/key" -exec grep -l '^k$' {} + 2>/dev/null || :)
+_sdo=$(sed -n '/^    add)/,/;;$/p' "$_sdh" | grep -n 'if ! seed "$1"\|if root_can "$1"\|set_password "$1"\|seed_desktop "$1"' | cut -d: -f1 | paste -sd ' ' -)
+eval "$(sed -n '/^accounts_plain()/p' "$REPO/src/accounts.sh")"
+[ "$_sdok" = yes ] && [ "$_sdl1" != 0 ] && [ "$_sdc1" = 0 ] && [ "$_sdl2" != 0 ] && [ "$_sdl3" != 0 ] && [ -z "$_sdleak" ] \
+    && printf '%s\n' "$_sdo" | awk 'NF == 4 && $1 < $2 && $2 < $3 && $3 < $4 { f = 1 } END { exit !f }' \
+    && accounts_plain ada /srv/ada/.spark-shell /srv/ada/.local/share/spark-shell && ! accounts_plain "/srv/o'neil" && ! accounts_plain '/a|b' && ! accounts_plain '/a&b' \
+    && ok "accounts helper add: the new home gets this install's clone and binaries, read as its owner and written as the account; a linked install, a linked binary or another's binary refused; seeded and its groups before the root check, its desktop after the password" \
+    || bad "accounts seed" "ok=$_sdok refused=$_sdl1/$_sdc1 $_sdl2 $_sdl3 leak=$_sdleak order=$_sdo $(cat "$H/sd/calls" 2>&1)"
+rm -rf "$H/sd"; unset -f sd_seed
 # a person's step to the dialog alone (v0.129.2): another client that names itself (spark's MCP list, the prompt line, spark
 # do) neither sees it nor calls it; nor does a client with no name
 mcp_person system "$(pinit spark-dialog)" "$(rq 1 tools/list)"; _pd=$(ans 1 | jq -r '[.result.tools[].name] | join(" ")')
@@ -8132,7 +8297,7 @@ jq -e -s '[.[] | select(.method == "notifications/progress")] | length > 0 and a
     && ok "provide: progress only grows and the step's answer contains its rows (#196)" || bad "provide progress and inline rows" "$(cat "$H/mcp.out")"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 st=0; out=$(sh "$SH" provide spark 2>&1 >/dev/null) || st=$?
-[ "$st" -eq 1 ] && [ "$out" = 'spark-shell provide: spark is not one: lan, wifi, vpn, firewall, bt, printers, scanners, out, mic, media, bat, clock, theme, window, display, keyboard, mouse, touchpad, notifications, storage, power, passwords, accounts, notes, reminders, bar, home, language, layout, apps, system, about, undo, files' ] && ok "provide spark: no provider (the dialog holds the chat itself), the list on stderr, exit 1" || bad "provide spark" "st=$st $out"
+[ "$st" -eq 1 ] && [ "$out" = 'spark-shell provide: spark is not one: lan, wifi, vpn, firewall, bt, printers, scanners, out, mic, media, bat, clock, theme, window, display, keyboard, mouse, touchpad, notifications, storage, power, passwords, accounts, notes, reminders, bar, home, language, layout, apps, system, about, undo, files, clipboard' ] && ok "provide spark: no provider (the dialog holds the chat itself), the list on stderr, exit 1" || bad "provide spark" "st=$st $out"
 st=0; out=$(sh "$SH" provide theme wifi 2>&1 >/dev/null) || st=$?
 [ "$st" -eq 1 ] && printf '%s\n' "$out" | grep -q '^spark-shell provide: one section: lan, ' && ok "provide with two words: one section, refused on stderr" || bad "provide two" "st=$st $out"
 # the dialog exits without waiting for its providers (#60): an answer that finds the reader gone (SIGPIPE)
@@ -8696,7 +8861,7 @@ ok "config: DIALOG_ATTACH, DIALOG_MODEL and DIALOG_TALK take yes or no, DIALOG_A
 printf 'DESKTOP=sway\nAI_ACCESS=maybe\n' > "$HOME/.config/spark-shell/config"; st=0; out=$(sh "$SH" status 2>&1) || st=$?
 [ "$st" -eq 1 ] && printf '%s\n' "$out" | grep -q '^spark-shell: AI_ACCESS=maybe in .*: off, read or act$' && ok "config: AI_ACCESS takes off, read or act; anything else is refused in one line (A2)" || bad "AI_ACCESS refused" "st=$st $out"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
-grep -q "^CONFIG_UNSET=.* -u DIALOG_ATTACH -u DIALOG_ATTACH_TYPES -u DIALOG_MODEL -u DIALOG_TALK -u DIALOG_ANIMATION -u DIALOG_ICONS -u DIALOG_SPACING -u BAR_GLYPHS -u BAR_WORKSPACES -u GLYPH_FAMILY -u WALLPAPER_MOTION -u DISPLAY_IDLE -u DISPLAY_LOCK -u DISPLAY_SAVER -u KEYBOARD -u DO_NOT_DISTURB -u MEMORY_GUARD -u CLOCK_FORMAT -u WEEK_START -u WINPAD_PLACE -u WINPAD_WIDTH -u WINPAD_SIDE_WIDTH -u WINPAD_BAND -u WINPAD_VIEW -u WINPAD_HEIGHT -u VOICE -u VOICE_ENGINE -u VOICE_PREFIX -u VOICE_SUFFIX -u AI_ACCESS -u LANG_UI'" "$SRC" && grep -q '^AI_ACCESS=act$' "$REPO/config.example" && grep -q '^WINPAD_PLACE=bar$' "$REPO/config.example" && grep -q '^WINPAD_WIDTH=0$' "$REPO/config.example" && grep -q '^WINPAD_SIDE_WIDTH=36$' "$REPO/config.example" && grep -q '^WINPAD_BAND=off$' "$REPO/config.example" && grep -q '^WINPAD_VIEW=icons$' "$REPO/config.example" && grep -q '^WINPAD_HEIGHT=0$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH=yes$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH_TYPES=txt md$' "$REPO/config.example" && grep -q '^DIALOG_MODEL=yes$' "$REPO/config.example" && grep -q '^DIALOG_TALK=yes$' "$REPO/config.example" && grep -q '^DIALOG_ANIMATION=$' "$REPO/config.example" && grep -q '^DIALOG_ICONS=on$' "$REPO/config.example" && grep -q '^DIALOG_SPACING=groups$' "$REPO/config.example" && grep -q '^BAR_GLYPHS=signs$' "$REPO/config.example" && grep -q '^GLYPH_FAMILY=stone$' "$REPO/config.example" && grep -q '^BAR_WORKSPACES=5$' "$REPO/config.example" && grep -q '^WALLPAPER_MOTION=off$' "$REPO/config.example" \
+grep -q "^CONFIG_UNSET=.* -u DIALOG_ATTACH -u DIALOG_ATTACH_TYPES -u DIALOG_MODEL -u DIALOG_TALK -u DIALOG_ANIMATION -u DIALOG_ICONS -u DIALOG_SPACING -u BAR_GLYPHS -u BAR_WORKSPACES -u GLYPH_FAMILY -u WALLPAPER_MOTION -u DISPLAY_IDLE -u DISPLAY_LOCK -u DISPLAY_SAVER -u KEYBOARD -u KEYBOARD_INDEX -u DO_NOT_DISTURB -u MEMORY_GUARD -u CLOCK_FORMAT -u WEEK_START -u WINPAD_PLACE -u WINPAD_WIDTH -u WINPAD_SIDE_WIDTH -u WINPAD_BAND -u WINPAD_VIEW -u WINPAD_HEIGHT -u VOICE -u VOICE_ENGINE -u VOICE_PREFIX -u VOICE_SUFFIX -u AI_ACCESS -u LANG_UI'" "$SRC" && grep -q '^AI_ACCESS=act$' "$REPO/config.example" && grep -q '^WINPAD_PLACE=bar$' "$REPO/config.example" && grep -q '^WINPAD_WIDTH=0$' "$REPO/config.example" && grep -q '^WINPAD_SIDE_WIDTH=36$' "$REPO/config.example" && grep -q '^WINPAD_BAND=off$' "$REPO/config.example" && grep -q '^WINPAD_VIEW=icons$' "$REPO/config.example" && grep -q '^WINPAD_HEIGHT=0$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH=yes$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH_TYPES=txt md$' "$REPO/config.example" && grep -q '^DIALOG_MODEL=yes$' "$REPO/config.example" && grep -q '^DIALOG_TALK=yes$' "$REPO/config.example" && grep -q '^DIALOG_ANIMATION=$' "$REPO/config.example" && grep -q '^DIALOG_ICONS=on$' "$REPO/config.example" && grep -q '^DIALOG_SPACING=groups$' "$REPO/config.example" && grep -q '^BAR_GLYPHS=signs$' "$REPO/config.example" && grep -q '^GLYPH_FAMILY=stone$' "$REPO/config.example" && grep -q '^BAR_WORKSPACES=5$' "$REPO/config.example" && grep -q '^WALLPAPER_MOTION=off$' "$REPO/config.example" \
     && ok "config: the dialog's keys, the bar's set (#160) and the glyph family (#248) are unset for what spark-shell starts, and config.example shows their defaults, BAR_WORKSPACES the bar's five workspaces" || bad "dialog keys" "$(grep -n DIALOG "$REPO/config.example")"
 # the local gate (#155): every python3 test ci.yml runs is in the gate's list, read from ci.yml itself, with the lint and the
 # dialog's checks; the pre-push hook runs its quick part
@@ -8928,7 +9093,7 @@ done
 _pd=$(tmpd); echo mine > "$_pd/kept"
 st=0; out=$(PROVE_DIR=$_pd sh "$REPO/test/prove.sh" 2>&1) || st=$?
 [ "$st" -eq 2 ] && [ "$(cat "$_pd/kept" 2>/dev/null)" = mine ] || _lb="$_lb [a folder not its own: st=$st $out]"
-[ "$(sh "$REPO/test/prove.sh" --list | grep -c '^proof ')" = 8 ] && sh "$REPO/test/prove.sh" --list | grep -qx 'suite as root' || _lb="$_lb [the steps: $(sh "$REPO/test/prove.sh" --list | tr '\n' ',')]"
+[ "$(sh "$REPO/test/prove.sh" --list | grep -c '^proof ')" = 9 ] && sh "$REPO/test/prove.sh" --list | grep -qx 'suite as root' || _lb="$_lb [the steps: $(sh "$REPO/test/prove.sh" --list | tr '\n' ',')]"
 [ -z "$_lb" ] && ok "test/prove.sh: every proof of ci.yml's desktop job is in it, with the gate and the suite as you and as CI's root; a folder it did not make is not touched" || bad "prove" "$_lb"
 # the want verb: one entry for words, the plan as JSON, a file asked about
 cat > "$H/.local/bin/spark" <<'STUB'
@@ -10926,6 +11091,34 @@ HDMI-A-1${tb}2 webdev" ] && ok "desktop idle: each screen's workspace kept by na
     rc=0; out=$(IC_SIZE='8 30' PATH="$H/ic:$PATH" sh "$SH" desktop idle --clock 2>&1) || rc=$?
     [ "$rc" = 0 ] && printf '%s' "$out" | grep -q "${esc}\[6;3H${esc}\[38;5;16m[0-9][0-9]:[0-9][0-9]" && printf '%s' "$out" | grep -qF "${esc}[7;3H${esc}[38;5;20m$day" \
         && ok "desktop idle --clock in a window under 9 rows: the time on one line, the date under it" || bad "idle clock small" "rc=$rc $(printf '%s' "$out" | od -c | head -6)"
+    # the clock over the art draws in the palette's own colors, not the terminal's slots a theme repaints: told by USR1 that a
+    # theme applied, its next frame wears the new palette (the catch-up: it kept the old theme's colors)
+    mkdir -p "$H/icr"; printf '#!/bin/sh\necho "28 100"\n' > "$H/icr/stty"; printf '#!/bin/sh\nexec %s 0.2\n' "$(command -v sleep)" > "$H/icr/sleep"; chmod +x "$H/icr/stty" "$H/icr/sleep"
+    cp "$HOME/.config/spark-shell/config" "$H/icr/config"; cp "$HOME/.config/spark/theme.env" "$H/icr/theme.env" 2>/dev/null || :
+    printf 'DESKTOP=sway\nDISPLAY_SAVER=art\n' > "$HOME/.config/spark-shell/config"; theme_fixture '#112233'
+    PATH="$H/icr:$PATH" sh "$SH" desktop idle --clock > "$H/icr/out" 2>&1 & _icp=$!
+    _ici=0; until grep -q '38;2;17;34;51m' "$H/icr/out" 2>/dev/null || [ "$_ici" -ge 50 ]; do sleep 0.1; _ici=$((_ici + 1)); done
+    theme_fixture '#445566'; kill -USR1 "$_icp" 2>/dev/null || :
+    _ici=0; until grep -q '38;2;68;85;102m' "$H/icr/out" 2>/dev/null || [ "$_ici" -ge 50 ]; do sleep 0.1; _ici=$((_ici + 1)); done
+    _icl=no; ! lives "$_icp" || _icl=yes; kill "$_icp" 2>/dev/null || :; wait "$_icp" 2>/dev/null || :
+    grep -q '38;2;17;34;51m' "$H/icr/out" && grep -q '38;2;68;85;102m' "$H/icr/out" && [ "$_icl" = yes ] \
+        && ok "desktop idle --clock over the art: a theme applied while it shows (USR1) reaches its next frame, and the clock goes on" || bad "idle clock relook" "lived=$_icl $(od -c "$H/icr/out" | tail -4)"
+    cp "$H/icr/config" "$HOME/.config/spark-shell/config"; if [ -f "$H/icr/theme.env" ]; then cp "$H/icr/theme.env" "$HOME/.config/spark/theme.env"; else rm -f "$HOME/.config/spark/theme.env"; fi
+    # who is told: of the idle windows' programs, the clock alone; a saver (its own process) is never sent a signal it would end on
+    rm -f "$H/icr/told.clock" "$H/icr/told.saver"; mkdir -p "$H/icr/proc/4194390"
+    sh -c 'trap "echo told > $0; exit 0" USR1; while :; do sleep 0.1; done' "$H/icr/told.clock" & _irc=$!
+    sh -c 'trap "echo told > $0; exit 0" USR1; while :; do sleep 0.1; done' "$H/icr/told.saver" & _irs=$!
+    printf 'foot\0--app-id\0spark-idle\0' > "$H/icr/proc/4194390/cmdline"
+    mkdir -p "$H/icr/proc/$_irc" "$H/icr/proc/$_irs"; printf '/bin/sh\0%s/spark-shell\0desktop\0idle\0--clock\0' "$REPO" > "$H/icr/proc/$_irc/cmdline"; printf 'python3\0%s/lib/saver.py\0starfield\0' "$REPO" > "$H/icr/proc/$_irs/cmdline"
+    printf '#!/bin/sh\necho "{\\"nodes\\":[{\\"app_id\\":\\"spark-idle\\",\\"id\\":9,\\"pid\\":4194390}]}"\n' > "$H/icr/swaymsg"
+    printf '#!/bin/sh\n[ "$*" = "-P 4194390" ] && printf "%%s\\n" %s %s\n' "$_irc" "$_irs" > "$H/icr/pgrep"; chmod +x "$H/icr/swaymsg" "$H/icr/pgrep"
+    (export BAR_PROC="$H/icr/proc" IDLE_APP=spark-idle; PATH="$H/icr:$PATH"
+        eval "$(sed -n -e '/^wm_tree() {/p' "$REPO/src/compositor.sh"; sed -n -e '/^idle_windows() {/,/^}$/p' -e '/^idle_relook() {/,/^}$/p' "$REPO/src/desktop.sh")"
+        idle_relook)
+    _ici=0; until [ -s "$H/icr/told.clock" ] || [ "$_ici" -ge 30 ]; do sleep 0.1; _ici=$((_ici + 1)); done; sleep 0.3
+    _irsl=no; ! lives "$_irs" || _irsl=yes; kill "$_irc" "$_irs" 2>/dev/null || :; wait "$_irc" "$_irs" 2>/dev/null || :
+    [ -s "$H/icr/told.clock" ] && [ ! -e "$H/icr/told.saver" ] && [ "$_irsl" = yes ] \
+        && ok "a theme applied: the idle screen's clock is told, a saver beside it is not (the catch-up)" || bad "idle relook who" "clock=$(cat "$H/icr/told.clock" 2>&1) saver=$(cat "$H/icr/told.saver" 2>&1) lived=$_irsl"
     # whatever ends the idle window brings the desktop back (#70): the clock's end, here its sleep failing; and in its own terminal, a key
     rm -f "$HOME/swaymsg.log"
     rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/ix:$H/ic:$PATH" sh "$SH" desktop idle --clock 2>&1) || rc=$?
@@ -12607,14 +12800,16 @@ JSON
     _stfs=$(jq -r '.rows[] | select(.text == "BACKUP") | .tool.arguments.name' "$H/s.json")
     _stdrive=$(jq -r '.rows[] | select(.text == "BACKUP") | .more[] | select(.name == "storage_eject") | .arguments.name' "$H/s.json")
     jq -e --arg fs "$_stfs" --arg drive "$_stdrive" '.state == "3 drives"
-        and ([.rows[] | .text] == ["BACKUP", "sdb2", "data", "cam era is encrypted", "465.7 GB, 190.7 GB free"])
+        and ([.rows[] | .text] == ["BACKUP", "sdb2", "data", "unlock cam era", "465.7 GB, 190.7 GB free", "nvme0n1", "nvme0n1p2"])
         and ($fs | test("^fs:[a-f0-9]{64}$")) and ($drive | test("^drive:[a-f0-9]{64}$"))
         and (.rows[0] | .sign == "ring" and .tool == {name: "storage_mount", arguments: {name: $fs}} and .group == "SanDisk Ultra (sdb)" and .columns == ["28.9 GB"])
         and (.rows[0].more == [{name: "storage_eject", arguments: {name: $drive}, said: "eject"}])
-        and (.rows[1].more == .rows[0].more) and .rows[3].tool == null
+        and (.rows[1].more == .rows[0].more) and .rows[3].tool.name == "storage_unlock" and .rows[3].tool.ask == ["password"]
         and (.rows[4].group == "this computer" and .rows[4].more == [])
+        and ([.rows[5,6] | .group, .tool, (.more // [] | length)] == ["disks", null, 0, "disks", null, 0])
+        and (.rows[5].columns == ["WD SN770, 476.9 GB"]) and (.rows[6].columns[0] | startswith("475.9 GB, ext4, mounted at /"))
         and (.rows[0].page | startswith("spark-shell://storage/page/"))' "$H/s.json" >/dev/null \
-        && ok "storage rows: exact volume and drive identities survive grouping; native mounted and encrypted filesystems remain visible" || bad "storage rows" "$(cat "$H/s.json")"
+        && ok "storage rows: exact volume and drive identities survive grouping; native mounted filesystems remain visible, an encrypted one is unlocked, the disks inside are shown to look at" || bad "storage rows" "$(cat "$H/s.json")"
     rm -f "$HOME/udisks.log"
     mcp_person storage "$(call 1 storage_mount "$(jq -cn --arg id "$_stfs" '{name:$id}')")" "$(call 2 storage_mount '{"name":"nothing"}')"
     ans 1 | jq -e --arg id "$_stfs" '.result.structuredContent | .receipt == "volume mounted" and .undo == {name:"storage_unmount",arguments:{name:$id}}' >/dev/null \
@@ -12686,7 +12881,7 @@ JSON
     blk ''; touch "$HOME/udisks.no"; out=$(sh "$SH" desktop storage mount "$_stfs" 2>&1 || :); rm -f "$HOME/udisks.no"
     [ "$out" = 'the native storage service refused the request; check permissions and open files' ] && ok "desktop storage mount: native permission refusal is reported without untrusted diagnostics" || bad "storage refused" "$out"
     out=$(sh "$SH" desktop storage 2>&1 || :)
-    [ "$out" = "$(printf 'SanDisk Ultra (sdb)  28.9 GB\n  BACKUP  28.9 GB\n  sdb2  1.0 MB\nWD Elements (sdc)  931.5 GB\n  data  mounted at /mnt/data\nmmcblk0 (mmcblk0)  59.5 GB\n  cam era  59.5 GB\nthis computer  465.7 GB, 190.7 GB free')" ] && ok "desktop storage: each drive, its parts, this computer's free space" || bad "storage cli" "$out"
+    [ "$out" = "$(printf 'SanDisk Ultra (sdb)  28.9 GB\n  BACKUP  28.9 GB\n  sdb2  1.0 MB\nWD Elements (sdc)  931.5 GB\n  data  mounted at /mnt/data\nmmcblk0 (mmcblk0)  59.5 GB\n  cam era  59.5 GB\nthis computer  465.7 GB, 190.7 GB free\nWD SN770 (nvme0n1)  476.9 GB\n  nvme0n1p2  475.9 GB, ext4, mounted at /, 190.7 GB free')" ] && ok "desktop storage: each drive, its parts, this computer's free space" || bad "storage cli" "$out"
     out=$(sh "$SH" desktop storage open "$_stfs" 2>&1 || :); [ "$out" = 'the selected volume is at /run/media/ada/BACKUP' ] && grep -qx 'mount --block-device /dev/sdb1 --no-user-interaction' "$HOME/udisks.log" && ok "desktop storage open: a part not mounted is mounted first; away from the desktop, where it is" || bad "storage open" "$out"
     out=$(SPARK_SHELL_NO_UDISKS=1 sh "$SH" panel storage --list 2>&1 | sed -n 2p)   # GitHub's Ubuntu runner has a udisksctl of its own: the switch, never PATH
     [ "$out" = "  storage    udisksctl is not installed (spark-shell on desktop)	storage show" ] && ok "storage: no udisks2, said first" || bad "storage no udisks" "$out"

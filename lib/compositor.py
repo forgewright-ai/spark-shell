@@ -50,9 +50,31 @@ def copy_here():
 
 
 def copy(text, timeout=4):
-    """text on the clipboard; False when the clipboard did not take it."""
-    done = subprocess.run(["wl-copy", "--"], input=text, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True, timeout=timeout)
+    """text on the clipboard; False when the clipboard did not take it. The holder wl-copy leaves behind is in a
+    session of its own, so it outlives whoever asked (a dialog that closes on the copy)."""
+    done = subprocess.run(["wl-copy", "--"], input=text, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, text=True,
+                          timeout=timeout, start_new_session=True)
     return done.returncode == 0
+
+
+def paste_types(timeout=4):
+    """The types the clipboard offers now; None when they could not be read (an empty clipboard, an error, too slow)."""
+    try:
+        done = subprocess.run(["wl-paste", "--list-types"], capture_output=True, text=True, errors="replace",
+                              stdin=subprocess.DEVNULL, timeout=timeout)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return done.stdout.split() if done.returncode == 0 else None
+
+
+def paste_text(timeout=4):
+    """The clipboard's text now, as bytes, nothing added; None when it holds no text."""
+    try:
+        done = subprocess.run(["wl-paste", "--no-newline", "--type", "text"], capture_output=True,
+                              stdin=subprocess.DEVNULL, timeout=timeout)
+    except (OSError, subprocess.SubprocessError):
+        return None
+    return done.stdout if done.returncode == 0 else None
 
 
 def terminal_here():

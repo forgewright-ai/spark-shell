@@ -1,10 +1,68 @@
 # Changelog
 
-## v0.200
+## v0.201
 
 - Memory guard: when memory is about to run out, spark-shell stops one
   of your programs, never the desktop, and a notification says which.
   It is on by default; the last row of system > running turns it off.
+
+## v0.200
+
+- Clipboard history: Super+Shift+V opens the last 50 texts you copied.
+  Type to filter, Enter copies one back, Delete removes one, and
+  clear history empties it; undo puts them back. It is off until you
+  turn it on in settings > home.
+- A password manager's copy is never kept, nor one over 64 KB, and no
+  model sees the history. Turning it off, and `spark-shell off desktop`,
+  delete it.
+
+## v0.199
+
+- An encrypted USB drive unlocks on the storage page with its
+  passphrase, then mounts. A person types it; it goes only to UDisks,
+  never to the model, a file or a log. Lock and eject lock it again.
+- Storage shows the disks inside and their partitions, to look at only.
+- The first eject after a boot no longer fails when UDisks has not
+  started yet.
+
+## v0.198
+
+- The lock shows the wallpaper with every theme. A JPEG picture left it
+  black but for its sign: Atlas Awakening, The Sounding Gate, Mars
+  Conquest, The Pilgrim's Vow, The Late Edition and themes of your own.
+- A new account made in Accounts signs in to the desktop. It starts
+  from your install at the same release. Before, it signed in to a
+  plain shell.
+- The idle clock over the art takes a new theme's colors when the theme
+  changes while it shows.
+- A lock or idle screen that closes mid-check no longer prints "No such
+  file" into a receipt (#93).
+
+## v0.197
+
+- The keyboard layout chosen with Super+Ctrl+space, the bar or the
+  keyboard page is kept: it is back after a restart, and a keyboard
+  plugged in later starts on it.
+- A compose key works: choosing one beside a Caps Lock setting was
+  refused, and the login lost it.
+- The touchpad's right click set back to standard takes effect at once,
+  not at the next login.
+- An open keyboard, mouse, touchpad or display page shows a device
+  plugged in or out within a second.
+
+## v0.196
+
+- A document takes every sheet in the scanner's feeder, else the page
+  on the glass, and one press still makes a whole PDF.
+- Add a page, under the scanner, puts the next pages in the same PDF.
+  Save ends it; throw the pages away moves it to the trash.
+- A photo can be a PNG: the photo row's step, scan as PNG. Enter still
+  scans a JPEG.
+- A cancelled scan leaves the document as it was before that press.
+  A feeder run that meets the step's time limit keeps its whole pages
+  and says where it stopped.
+- Every file is read back before its receipt: a PDF's pages are counted,
+  a JPEG and a PNG are checked from start to end.
 
 ## v0.195.1
 

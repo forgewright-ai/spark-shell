@@ -2,6 +2,7 @@
 """Storage identity and verified lifecycle with disposable native device fixtures."""
 import copy
 import importlib.util
+import io
 import json
 import os
 from pathlib import Path
@@ -218,6 +219,205 @@ class Storage(unittest.TestCase):
         self.assertEqual(self.mutations()[0][3], "/dev/sdb1")
 
 
+CANARY = "canary-7f3a horse"
+
+
+class NativeError(Exception):
+    """As dbus-python raises a service's error: a name, and words that are no receipt."""
+    def __init__(self, name, message):
+        super().__init__(message)
+        self.name = name
+
+    def get_dbus_name(self):
+        return self.name
+
+
+def luks(path, label, serial, removable=True):
+    drive = disk(path, label, serial)
+    drive["rm"] = drive["hotplug"] = removable
+    drive["children"][0].update(fstype="crypto_LUKS", label=None)
+    return drive
+
+
+class Encrypted(unittest.TestCase):
+    """A LUKS volume on a removable drive: unlocked with a person's passphrase through UDisks, then mounted; locked after an unmount."""
+    target = Storage.target
+    mutations = Storage.mutations
+
+    def setUp(self):
+        Storage.setUp(self)
+        self.devices = [luks("/dev/sdd", "Vault", "3"), luks("/dev/sde", "Vault", "4")]
+        self.sequence.update({"/dev/sdd": "boot:3", "/dev/sde": "boot:4"})
+        self.encrypted = []
+        self.deny = ""
+        mock = patch.object(storage, "udisks_call", self.udisks_call)
+        mock.start()
+        self.addCleanup(mock.stop)
+
+    def volume(self, path):
+        return next(n for d in self.devices for n in d["children"] if n["path"] == path)
+
+    def udisks_call(self, path, interface, method, *args, uuid=None):
+        self.assertEqual(interface, "Encrypted")
+        self.assertEqual(uuid, self.volume(path)["uuid"], "the block is found by its UUID too")
+        self.encrypted.append((path, method))
+        volume = self.volume(path)
+        if self.deny:
+            raise NativeError(self.deny, "Not authorized to perform operation " + CANARY)
+        if method == "Unlock":
+            if args[0] != CANARY:
+                raise NativeError("org.freedesktop.UDisks2.Error.Failed", "Error unlocking %s: Failed to activate device: Operation not permitted" % path)
+            volume["children"] = [{"path": "/dev/mapper/luks-" + volume["uuid"], "type": "crypt", "size": 80000,
+                "label": "Vault", "uuid": "clear-" + volume["uuid"], "fstype": "ext4", "maj:min": "254:" + volume["uuid"], "mountpoints": []}]
+            return "/org/freedesktop/UDisks2/block_devices/dm_2d" + volume["uuid"]
+        self.assertEqual(method, "Lock")
+        if any(c.get("mountpoints") for c in volume.get("children", [])):
+            raise NativeError("org.freedesktop.UDisks2.Error.Failed", "busy")
+        volume["children"] = []
+        return None
+
+    def native(self, *args):
+        if args[0] == "udisksctl" and args[3].startswith("/dev/mapper/"):
+            self.calls.append(args)
+            clear = next(c for d in self.devices for n in d["children"] for c in n.get("children", []) if c["path"] == args[3])
+            clear["mountpoints"] = ["/media/Vault"] if args[1] == "mount" else []
+            return "mounted"
+        return Storage.native(self, *args)
+
+    def test_unlock_mounts_the_volume_and_lock_unmounts_it_first(self):
+        target = self.target("/dev/sdd1")
+        result = storage.unlock(target, CANARY)
+        self.assertEqual(result, {"status": "succeeded", "receipt": "volume unlocked and mounted", "mount": "/media/Vault"})
+        self.assertEqual(self.encrypted, [("/dev/sdd1", "Unlock")])
+        self.assertEqual(self.volume("/dev/sdd1")["children"][0]["mountpoints"], ["/media/Vault"])
+        self.assertEqual(storage.act("lock", target), {"status": "succeeded", "receipt": "volume locked"})
+        self.assertEqual([c[1] for c in self.mutations()], ["mount", "unmount"])
+        self.assertEqual(self.encrypted, [("/dev/sdd1", "Unlock"), ("/dev/sdd1", "Lock")])
+        self.assertEqual(self.volume("/dev/sdd1")["children"], [])
+
+    def test_a_wrong_passphrase_says_so_and_mounts_nothing(self):
+        with self.assertRaises(storage.Refused) as error:
+            storage.unlock(self.target("/dev/sdd1"), "not it")
+        self.assertEqual((error.exception.status, str(error.exception)), ("wrong-password", "the passphrase did not unlock the volume"))
+        self.assertEqual(self.mutations(), [])
+
+    def test_an_empty_passphrase_asks_for_one_and_calls_nothing(self):
+        with self.assertRaises(storage.Refused) as error:
+            storage.unlock(self.target("/dev/sdd1"), "")
+        self.assertEqual(error.exception.status, "needs-password")
+        self.assertEqual((self.encrypted, self.mutations()), ([], []))
+
+    def test_a_native_denial_is_said_without_its_words(self):
+        self.deny = "org.freedesktop.UDisks2.Error.NotAuthorizedCanObtain"
+        with self.assertRaises(storage.Refused) as error:
+            storage.unlock(self.target("/dev/sdd1"), CANARY)
+        self.assertEqual((error.exception.status, str(error.exception)), ("failed", "the administrator did not allow unlocking this volume"))
+        self.assertNotIn(CANARY, str(error.exception))
+
+    def test_an_unlocked_volume_is_only_mounted_and_asks_no_passphrase(self):
+        target = self.target("/dev/sdd1")
+        storage.unlock(target, CANARY)
+        storage.act("unmount", self.target("/dev/mapper/luks-3"))
+        self.assertEqual(storage.unlock(target, "")["mount"], "/media/Vault")
+        self.assertEqual(self.encrypted, [("/dev/sdd1", "Unlock")])
+
+    def test_the_passphrase_is_in_the_one_native_call_alone(self):
+        target = self.target("/dev/sdd1")
+        seen = []
+        call = self.udisks_call
+        def watched(path, interface, method, *args, **kw):
+            seen.append(args)
+            return call(path, interface, method, *args, **kw)
+        with patch.object(storage, "udisks_call", watched):
+            receipt = json.dumps(storage.unlock(target, CANARY))
+        self.assertEqual(seen[0][0], CANARY)
+        self.assertNotIn(CANARY, receipt)
+        self.assertFalse(any(CANARY in " ".join(map(str, c)) for c in self.calls))
+
+    def test_a_volume_on_an_internal_disk_or_beside_the_system_is_not_unlocked(self):
+        self.devices.append(luks("/dev/sdf", "Inside", "5", removable=False))
+        self.sequence["/dev/sdf"] = "boot:5"
+        with self.assertRaisesRegex(storage.Refused, "removable drive"):
+            storage.unlock(self.target("/dev/sdf1"), CANARY)
+        self.devices[0]["children"].append({"path": "/dev/sdd2", "type": "part", "size": 10, "uuid": "root", "partuuid": "p-root",
+            "start": 4096, "fstype": "ext4", "maj:min": "8:32", "mountpoints": ["/"]})
+        with self.assertRaisesRegex(storage.Refused, "system filesystem"):
+            storage.unlock(self.target("/dev/sdd1"), CANARY)
+        self.assertEqual(self.encrypted, [])
+
+    def test_a_second_volume_of_the_same_name_is_left_alone(self):
+        storage.unlock(self.target("/dev/sde1"), CANARY)
+        self.assertEqual(self.encrypted, [("/dev/sde1", "Unlock")])
+        self.assertEqual(self.volume("/dev/sdd1").get("children", []), [])
+
+    def test_a_drive_pulled_while_unlocked_is_not_locked_by_another(self):
+        target = self.target("/dev/sdd1")
+        storage.unlock(target, CANARY)
+        self.devices.pop(0)
+        with self.assertRaisesRegex(storage.Refused, "changed or disappeared"):
+            storage.act("lock", target)
+        self.assertEqual(self.encrypted, [("/dev/sdd1", "Unlock")])
+
+    def test_eject_unmounts_and_locks_before_power_off(self):
+        storage.unlock(self.target("/dev/sdd1"), CANARY)
+        self.assertEqual(storage.act("eject", self.target("/dev/sdd"))["status"], "succeeded")
+        self.assertEqual([c[1] for c in self.mutations()], ["mount", "unmount", "power-off"])
+        self.assertEqual(self.encrypted, [("/dev/sdd1", "Unlock"), ("/dev/sdd1", "Lock")])
+
+    def test_lock_and_unlock_take_only_an_encrypted_volume(self):
+        self.devices.append(disk("/dev/sdb", "Photos", "1"))
+        with self.assertRaisesRegex(storage.Refused, "encrypted volume"):
+            storage.unlock(self.target("/dev/sdb1"), CANARY)
+        with self.assertRaisesRegex(storage.Refused, "encrypted volume"):
+            storage.act("lock", self.target("/dev/sdb1"))
+        self.assertEqual(self.encrypted, [])
+
+    def test_the_passphrase_is_read_from_stdin_never_an_argument(self):
+        with patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO((CANARY + "\n").encode()))):
+            self.assertEqual(storage.passphrase(), CANARY)
+
+    def test_a_passphrase_that_is_no_text_is_refused_in_our_words(self):
+        for raw in (b"ab\xffcd\n", b"ab\x00cd\n", b"x" * 257 + b"\n"):
+            with self.subTest(raw=raw[:8]), patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO(raw))):
+                with self.assertRaises(storage.Refused) as error:
+                    storage.passphrase()
+                self.assertEqual(str(error.exception), "the passphrase is one line of text, 256 characters at most")
+
+
+class UDisksBlock(unittest.TestCase):
+    def objects(self, uuid):
+        return {"/org/freedesktop/UDisks2/block_devices/sdd1": {"org.freedesktop.UDisks2.Block": {
+            "Device": b"/dev/sdd1\0", "IdUUID": uuid, "Drive": "/org/freedesktop/UDisks2/drives/x"}}}
+
+    def test_a_volume_swapped_onto_the_same_path_is_not_the_block(self):
+        self.assertEqual(storage.udisks_block(self.objects("3"), "/dev/sdd1", "3"), "/org/freedesktop/UDisks2/block_devices/sdd1")
+        with self.assertRaisesRegex(storage.Refused, "changed"):
+            storage.udisks_block(self.objects("another"), "/dev/sdd1", "3")
+
+
+class UDisksActivation(unittest.TestCase):
+    def test_udisks_is_started_by_its_bus_when_no_one_started_it_yet(self):
+        asked = []
+        class Bus:
+            def get_name_owner(self, name):
+                raise RuntimeError("no such name")
+            def activate_name_owner(self, name):
+                asked.append(name)
+                return ":1.9"
+            def get_object(self, owner, path):
+                return (owner, path)
+        class Manager:
+            def __init__(self, proxy, interface):
+                pass
+            def GetManagedObjects(self, timeout):
+                return {"/org/freedesktop/UDisks2/drives/x": {}}
+        dbus = type(sys)("dbus")
+        dbus.SystemBus, dbus.Interface = Bus, Manager
+        with patch.dict(sys.modules, dbus=dbus):
+            self.assertEqual(list(storage.udisks_objects()), ["/org/freedesktop/UDisks2/drives/x"])
+        self.assertEqual(asked, ["org.freedesktop.UDisks2"])
+
+
 class StorageProvider(unittest.TestCase):
     setUp_home = provider_acceptance.Providers.setUp
     provider = provider_acceptance.Providers.provider
@@ -247,6 +447,16 @@ if len(sys.argv)>1 and sys.argv[1].endswith('/lib/storage.py'):
  sys.path.insert(0,os.environ['STORAGE_REPO']+'/test')
  from storage_test import storage,udisks_fixture
  storage.udisks_objects=lambda: udisks_fixture(json.loads(Path(os.environ['STORAGE_FIXTURE']).read_text())['blockdevices'])
+ def call(path, interface, method, *args, uuid=None):
+  p=Path(os.environ['STORAGE_FIXTURE']); data=json.loads(p.read_text())
+  part=next(c for d in data['blockdevices'] for c in d['children'] if c['path']==path)
+  if method=='Unlock':
+   if args[0]!=CANARY: raise NativeError('org.freedesktop.UDisks2.Error.Failed','Failed to activate device: Operation not permitted')
+   part['children']=[{'path':'/dev/mapper/luks-'+part['uuid'],'type':'crypt','size':80000,'label':'Vault','uuid':'clear','fstype':'ext4','maj:min':'254:0','mountpoints':[]}]
+  else: part['children']=[]
+  p.write_text(json.dumps(data))
+ storage.udisks_call=call
+ from storage_test import CANARY,NativeError
  sys.argv=sys.argv[1:]; raise SystemExit(storage.main())
 os.execv(sys.executable,[sys.executable,*sys.argv[1:]])
 ''',
@@ -255,9 +465,11 @@ from pathlib import Path
 p = Path(os.environ['STORAGE_FIXTURE']); data = json.loads(p.read_text()); a = sys.argv[1:]
 with p.with_suffix('.calls').open('a') as stream: stream.write(json.dumps(a) + '\\n')
 if a[0] == 'power-off': raise SystemExit(1)
-for disk in data['blockdevices']:
-    for part in disk['children']:
-        if part['path'] == a[2]: part['mountpoints'] = ['/media/fixture'] if a[0] == 'mount' else []
+def walk(nodes):
+    for node in nodes:
+        if node['path'] == a[2]: node['mountpoints'] = ['/media/fixture'] if a[0] == 'mount' else []
+        walk(node.get('children', []))
+walk(data['blockdevices'])
 p.write_text(json.dumps(data))
 '''
         }.items():
@@ -280,6 +492,61 @@ p.write_text(json.dumps(data))
             self.assertEqual(result["structuredContent"]["status"], "partial")
             after = json.loads(self.fixture.read_text())
             self.assertEqual(after["blockdevices"][0]["children"][0]["mountpoints"], [])
+
+    def test_a_person_unlocks_and_locks_a_volume_and_the_passphrase_is_kept_nowhere(self):
+        self.fixture.write_text(json.dumps({"blockdevices": [luks("/dev/sdb", "Vault", "1")]}))
+        with Provider(self, section="storage") as provider:
+            row = next(r for r in self.rows(provider) if (r.get("tool") or {}).get("name") == "storage_unlock")
+            self.assertEqual((row["sign"], row["tool"]["ask"]), ("ring", ["password"]))
+            tool = next(t for t in provider.ask("tools/list")["result"]["tools"] if t["name"] == "storage_unlock")
+            self.assertEqual(tool["_meta"], {"spark-shell/person": True})
+            self.assertEqual(tool["inputSchema"]["properties"]["password"].get("format"), "password")
+            target = row["tool"]["arguments"]["name"]
+            wrong = provider.call("storage_unlock", name=target, password="not it")
+            self.assertTrue(wrong["isError"], wrong)
+            self.assertEqual((wrong["structuredContent"]["status"], wrong["structuredContent"]["receipt"]), ("failed", "the passphrase did not unlock the volume"))
+            done = provider.call("storage_unlock", name=target, password=CANARY)
+            self.assertFalse(done["isError"], done)
+            self.assertEqual(done["structuredContent"]["undo"]["name"], "storage_lock")
+            locker = next(r for r in self.rows(provider) if (r.get("tool") or {}).get("name") == "storage_lock")
+            self.assertFalse(provider.call("storage_lock", **locker["tool"]["arguments"])["isError"])
+            self.assertTrue(any((r.get("tool") or {}).get("name") == "storage_unlock" for r in self.rows(provider)))
+        for path in self.home.rglob("*"):
+            if path.is_file():
+                self.assertNotIn(CANARY, path.read_text(errors="replace"), path)
+
+    def test_the_disks_inside_are_shown_to_look_at_and_offer_no_step(self):
+        inside = disk("/dev/nvme0n1", "root", "9", )
+        inside.update(rm=False, hotplug=False, model="Internal NVMe", size=512000000000)
+        inside["children"][0].update(path="/dev/nvme0n1p1", fstype="ext4", mountpoints=["/"], size=500000000000)
+        inside["children"].append({"path": "/dev/nvme0n1p2", "type": "part", "size": 8000000000, "uuid": "swap", "partuuid": "p-swap",
+                                   "start": 99, "fstype": "swap", "maj:min": "259:2", "mountpoints": ["[SWAP]"]})
+        data = json.loads(self.fixture.read_text())
+        data["blockdevices"].append(inside)
+        self.fixture.write_text(json.dumps(data))
+        (self.home / "sys/class/block/nvme0n1").mkdir(parents=True)
+        (self.home / "sys/class/block/nvme0n1/diskseq").write_text("9")
+        with Provider(self, section="storage") as provider:
+            rows = [r for r in self.rows(provider) if r.get("group") == "disks"]
+            self.assertEqual(len(rows), 3, rows)
+            self.assertTrue(all(r.get("tool") is None and not r.get("more") for r in rows), rows)
+            self.assertEqual([r["text"] for r in rows], ["nvme0n1", "nvme0n1p1", "nvme0n1p2"])
+            self.assertEqual(rows[0]["columns"], ["Internal NVMe, 476.8 GB"])
+            self.assertTrue(rows[1]["columns"][0].startswith("root, 465.7 GB, ext4, mounted at /"), rows[1])
+            self.assertEqual(rows[2]["columns"], ["7.5 GB, swap"])
+            self.assertFalse(any((r.get("tool") or {}).get("arguments", {}).get("name", "").startswith("drive:") and "nvme" in json.dumps(r) for r in self.rows(provider)))
+
+    def test_a_passphrase_that_is_no_single_line_is_refused_before_anything_runs(self):
+        self.fixture.write_text(json.dumps({"blockdevices": [luks("/dev/sdb", "Vault", "1")]}))
+        with Provider(self, section="storage") as provider:
+            target = next(r["tool"]["arguments"]["name"] for r in self.rows(provider) if (r.get("tool") or {}).get("name") == "storage_unlock")
+            for bad in (CANARY + "\nmore", CANARY + "\u0000more", [CANARY], "x" * 257):
+                with self.subTest(bad=str(bad)[:12]):
+                    got = provider.call("storage_unlock", name=target, password=bad)
+                    self.assertTrue(got.get("isError") or got.get("error"), got)
+                    self.assertIn("one line", json.dumps(got))
+            data = json.loads(self.fixture.read_text())
+            self.assertNotIn("children", data["blockdevices"][0]["children"][0])
 
     def test_stale_authorized_selection_cannot_mount_replacement(self):
         with Provider(self, section="storage") as provider:
