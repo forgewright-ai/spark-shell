@@ -5096,6 +5096,36 @@ vhold wrap
 vhold
 [ "$rc" = 0 ] && [ "$(sed -n 1p "$HOME/wtype.log")" = '-s 20 -- hey' ] && ! grep -qF '??' "$HOME/wtype.log" && [ ! -e "$HOME/home.log" ] \
     && ok "desktop voice: the plain key types the words alone, a prefix in your config or not (v0.146)" || bad "voice plain key" "rc=$rc $(cat "$HOME/wtype.log" 2>&1)"
+# the words stay in the window they began in: once another has the focus, or the window is gone, nothing
+# more is typed anywhere -- not the words still coming, not the last correction, not the suffix
+cat > "$H/vx/ear-move" <<'EAR_MOVE'
+#!/bin/sh
+read -r EAR_WHEN EAR_TREE < "$HOME/ear-move"   # a file: the press's session is started apart, and takes no test's variable
+echo 'level 2'; echo 'type hey'
+_i=0; while [ "$_i" -lt 100 ] && ! grep -q hey "$HOME/wtype.log" 2>/dev/null; do sleep 0.05; _i=$((_i + 1)); done
+[ "$EAR_WHEN" = after ] || cp "$EAR_TREE" "$HOME/win-tree.json"
+echo 'type  there'; echo 'erase 2'; echo 'level 1'
+last() { echo 'erase 5'; echo 'type there'; echo 'level 0'; }
+# the key up (the release's TERM, as the ear takes it: its last words still said), then the move, then the last correction
+[ "$EAR_WHEN" != after ] || { trap 'kill "$_c" 2>/dev/null; cp "$EAR_TREE" "$HOME/win-tree.json"; last; exit 0' TERM; exec 4<&0; cat <&4 > /dev/null & _c=$!; wait "$_c"; }   # the leash through 4: a command run apart reads /dev/null for its own 0
+last
+EAR_MOVE
+chmod +x "$H/vx/ear-move"
+printf '{"type":"root","nodes":[{"type":"output","name":"HDMI-A-1","nodes":[{"type":"workspace","id":3,"num":1,"nodes":[{"type":"con","id":7,"app_id":"foot","pid":4000,"focused":false,"nodes":[]},{"type":"con","id":8,"app_id":"firefox","pid":4001,"focused":true,"nodes":[]}],"floating_nodes":[]}]}]}' > "$H/vx/tree.moved"
+printf '{"type":"root","nodes":[{"type":"output","name":"HDMI-A-1","nodes":[{"type":"workspace","id":3,"num":1,"nodes":[],"floating_nodes":[]}]}]}' > "$H/vx/tree.gone"
+sed -i.bak '/^VOICE_ENGINE=/d; /^VOICE_PREFIX=/d; /^VOICE_SUFFIX=/d' "$cfg"; rm -f "$cfg.bak"; printf 'VOICE_ENGINE=%s\nVOICE_SUFFIX= --now\n' "$H/vx/ear-move" >> "$cfg"
+voice_tree foot; vclean; echo "during $H/vx/tree.moved" > "$HOME/ear-move"; vrun --listen now
+[ "$rc" = 0 ] && [ "$(cat "$HOME/wtype.log")" = '-s 20 -- hey' ] && grep -q '^voice: the focus left 7' "$H/run/spark-shell-voice/log" \
+    && ok "desktop voice: the focus moved mid-words, nothing after it typed in the other window" || bad "voice focus moved" "rc=$rc $(cat "$HOME/wtype.log" 2>&1)"
+voice_tree foot; vclean; echo "during $H/vx/tree.gone" > "$HOME/ear-move"; vrun --listen now
+[ "$rc" = 0 ] && [ "$(cat "$HOME/wtype.log")" = '-s 20 -- hey' ] \
+    && ok "desktop voice: the window gone mid-words, nothing more typed anywhere" || bad "voice window gone" "rc=$rc $(cat "$HOME/wtype.log" 2>&1)"
+voice_tree foot; vclean; echo "after $H/vx/tree.moved" > "$HOME/ear-move"
+vrun press wrap; _vi=0; while [ "$_vi" -lt 100 ] && ! grep -q 'erase' "$HOME/wtype.log" 2>/dev/null; do sleep 0.1; _vi=$((_vi + 1)); done
+vrun release wrap; sleep 1; rm -f "$HOME/ear-move"
+[ "$rc" = 0 ] && [ "$(cat "$HOME/wtype.log")" = "$(printf -- '-s 20 -- hey\n-s 20 --  there\n-s 20 -k BackSpace -k BackSpace')" ] \
+    && ok "desktop voice: the focus moved after the key was up, the last correction and the suffix typed nowhere" || bad "voice focus moved at the end" "rc=$rc $(cat "$HOME/wtype.log" 2>&1)"
+sed -i.bak '/^VOICE_ENGINE=/d' "$cfg"; rm -f "$cfg.bak"; printf 'VOICE_ENGINE=%s\n' "$H/vx/ear-stub" >> "$cfg"
 sed -i.bak '/^VOICE_PREFIX=/d; /^VOICE_SUFFIX=/d' "$cfg"; rm -f "$cfg.bak"
 printf 'VOICE=maybe\n' >> "$cfg"; vrun status
 [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -q 'VOICE=maybe in .*: yes or no' && ok "config: VOICE other than yes or no refused in one line (v0.144)" || bad "voice config" "rc=$rc $out"
