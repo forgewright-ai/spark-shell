@@ -9,6 +9,7 @@ const USAGE: &str = "spark-bar -- the desktop's status bar: home's menu, the wor
 
   spark-bar
   spark-bar notifications   the notifications' stack, drawn for spark-shell's server (below)
+  spark-bar keyboard PIDFILE  the on-screen keyboard, docked at the screen's foot (below)
 
   --version  the version
 
@@ -184,6 +185,16 @@ visible (the plate), empty (a place with no workspace), joined by commas,
 or -; NAME is the control's name. A dropped line names a number
 (MODULE.pct), a gauge (MODULE.gauge) or a module left out for width.
 
+spark-bar keyboard PIDFILE docks the on-screen keyboard at the foot of the
+screen with the focus, the windows shrunk above it, and types into the
+focused app through the compositor's virtual keyboard with a keymap of its
+own: A2's keys, with Esc, Tab, Ctrl, Alt and the arrows above them, by the
+pointer or a finger. Ctrl and Alt hold for the next key. It keeps nothing
+typed. Its pid is in PIDFILE while it shows; hide, TERM or INT end it.
+spark-shell starts and stops it (keyboard screen on, off, toggle). The
+colors and face are the bar's: BAR_FG, BAR_ACCENT, BAR_MUTED, BAR_GROUND,
+BAR_LIT and BAR_FONT.
+
 spark-bar notifications draws the notifications in the corner by the bar,
 on the screen with the keyboard, and holds no list of its own: the
 server (spark-shell's lib/notifications.py) starts it and says each one
@@ -209,12 +220,14 @@ enum Ask {
     Version,
     Run,
     Notifications,
+    Keyboard(String),
 }
 
 fn parse(args: &[String]) -> Result<Ask, String> {
     match args.first().map(String::as_str) {
         None => Ok(Ask::Run),
         Some("notifications") if args.len() == 1 => Ok(Ask::Notifications),
+        Some("keyboard") if args.len() == 2 && !args[1].is_empty() => Ok(Ask::Keyboard(args[1].clone())),
         Some("-h" | "--help") => Ok(Ask::Help),
         Some("--version") => Ok(Ask::Version),
         Some(a) => Err(format!("unknown argument {a:?}")),
@@ -243,6 +256,13 @@ fn main() -> ExitCode {
                 ExitCode::FAILURE
             }
         },
+        Ok(Ask::Keyboard(pidfile)) => match keyboard(&pidfile) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(e) => {
+                eprintln!("spark-bar keyboard: {e}");
+                ExitCode::FAILURE
+            }
+        },
         Ok(Ask::Notifications) => match notifications() {
             Ok(()) => ExitCode::SUCCESS,
             Err(e) => {
@@ -265,6 +285,17 @@ fn run() -> Result<(), String> {
 #[cfg(not(target_os = "linux"))]
 fn notifications() -> Result<(), String> {
     Err("runs only on Linux, under sway".into())
+}
+
+#[cfg(not(target_os = "linux"))]
+fn keyboard(_: &str) -> Result<(), String> {
+    Err("runs only on Linux, under sway".into())
+}
+
+/// The on-screen keyboard, until hide or TERM; its pid in PIDFILE while it shows.
+#[cfg(target_os = "linux")]
+fn keyboard(pidfile: &str) -> Result<(), String> {
+    spark_bar::screen_keyboard::ui::run(pidfile)
 }
 
 /// The notifications' stack, until the server's end of the pipe goes.
@@ -473,6 +504,8 @@ mod tests {
         assert_eq!(ask(&["-h"]), Ok(Ask::Help));
         assert_eq!(ask(&["--version"]), Ok(Ask::Version));
         assert_eq!(ask(&["notifications"]), Ok(Ask::Notifications));
+        assert_eq!(ask(&["keyboard", "/run/k.pid"]), Ok(Ask::Keyboard("/run/k.pid".into())));
+        assert!(ask(&["keyboard"]).is_err() && ask(&["keyboard", ""]).is_err());
         assert_eq!(ask(&["notifications", "now"]), Err("unknown argument \"notifications\"".into()));
         assert_eq!(ask(&["--all"]), Err("unknown argument \"--all\"".into()));
     }

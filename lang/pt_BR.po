@@ -9960,6 +9960,44 @@ msgstr "perguntar"
 msgid "opens"
 msgstr "abre"
 
+msgid "on-screen keyboard, shown"
+msgstr "teclado na tela, visível"
+
+msgid "on-screen keyboard"
+msgstr "teclado na tela"
+
+msgid "keyboard screen takes on, off or toggle"
+msgstr "keyboard screen aceita on, off ou toggle"
+
+msgid "the on-screen keyboard is on"
+msgstr "o teclado na tela está visível"
+
+msgid "the on-screen keyboard needs the desktop"
+msgstr "o teclado na tela precisa da área de trabalho"
+
+msgid "the on-screen keyboard needs spark-bar (spark-shell on desktop)"
+msgstr "o teclado na tela precisa do spark-bar (spark-shell on desktop)"
+
+msgid "the on-screen keyboard did not start"
+msgstr "o teclado na tela não abriu"
+
+msgid "the on-screen keyboard is off"
+msgstr "o teclado na tela está oculto"
+
+msgid "the on-screen keyboard did not close"
+msgstr "o teclado na tela não fechou"
+
+msgid "the on-screen keyboard takes on or off"
+msgstr "o teclado na tela aceita on ou off"
+
+msgid "hide the on-screen keyboard"
+msgstr "ocultar o teclado na tela"
+
+msgid "show the on-screen keyboard"
+msgstr "mostrar o teclado na tela"
+
+msgid "keyboard: screen takes on or off"
+msgstr "keyboard: screen aceita on ou off"
 msgid "unlock takes an encrypted volume's name (spark-shell desktop storage lists them)"
 msgstr "unlock aceita o nome de um volume criptografado (spark-shell desktop storage os lista)"
 

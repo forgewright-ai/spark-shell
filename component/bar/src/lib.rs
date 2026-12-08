@@ -6,13 +6,15 @@
 //! to it. The values are spark-shell's (status): the bar holds no battery, sound, network, clock or
 //! brightness logic, and takes its palette from there too. sway (sway) lists the workspaces and home's state, shows one
 //! and names its binding mode. The notifications' stack (notifications) is the program's other job, a process
-//! of its own: pure in the same way, with a surface of its own (notifications::ui).
+//! of its own: pure in the same way, with a surface of its own (notifications::ui). The on-screen keyboard
+//! (screen_keyboard) is its third, a process while it shows: its keys pure, its surface screen_keyboard::ui.
 
 pub mod arrange;
 pub mod bar;
 pub mod icons;
 pub mod notifications;
 pub mod roll;
+pub mod screen_keyboard;
 pub mod sway;
 
 #[cfg(target_os = "linux")]
