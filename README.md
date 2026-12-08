@@ -304,7 +304,7 @@ unbound. The defaults:
     Super+Escape locks the screen; it locks by itself after idle minutes.
     Super+n puts the keys on the notifications: arrows move, Delete dismisses.
     Print captures the screen, Shift+Print an area, Super+Print the window.
-    Super+Ctrl+space goes to the next keyboard layout.
+    Super+Ctrl+space goes to the next keyboard layout, kept across a restart.
     Super+k shows or hides the on-screen keyboard; Super+Up moves the focus up.
     The volume and mute keys set the sound, and the mic mute key the mic.
     The media keys play, pause, skip and stop what plays.

@@ -3878,6 +3878,7 @@ case "$*" in
         if [ -e "$HOME/ws-later" ]; then echo '[{"num":1,"name":"1:x"},{"num":5,"name":"5"}]'
         else echo '[{"num":1,"name":"1"},{"num":2,"name":"2:x"},{"num":3,"name":"3 writing"},{"num":10,"name":"10"},{"num":11,"name":"11"}]'; touch "$HOME/ws-later"; fi ;;
     "-r -t subscribe -m [\"workspace\",\"output\"]") echo '{ "change": "init", "old": null, "current": { "num": 5, "name": "5" } }' ;;   # as sway writes it: spaced
+    "-r -t subscribe -m [\"output\",\"input\"]") echo '{"change":"added","input":{"identifier":"3:3:USB_Keyboard","type":"keyboard","xkb_active_layout_index":0}}'; echo '{"change":"unspecified"}' ;;   # the screen watcher's: a keyboard plugged in, then a screen's change
     "-t get_outputs") cat "$HOME/screen-state" ;;
     '-- output '*) SCREEN_FIXTURE="$HOME/screen-state" sh "$HOME/screen-change" "$@" ;;
 esac
@@ -4030,6 +4031,8 @@ rm -f "$HOME/swaymsg.log"
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop keyboard next 2>&1) || rc=$?
 [ "$rc" = 0 ] && [ "$(grep 'xkb_switch_layout' "$HOME/swaymsg.log")" = '-- input "1:1:AT_Translated_Set_2_keyboard" xkb_switch_layout next' ] \
     && ok "desktop keyboard next: sway goes to the next layout on the real keyboard, by its identifier; the two virtual keyboards beside it share one identifier, one with a layout and one with no keymap, and that identifier is sent nothing; no command names every keyboard" || bad "keyboard next" "rc=$rc $out $(cat "$HOME/swaymsg.log")"
+grep -qx 'KEYBOARD_INDEX=1' "$HOME/.config/spark-shell/config" \
+    && ok "desktop keyboard next: the layout the keyboard is on after it is kept, for the next login" || bad "keyboard index kept" "$(grep KEYBOARD "$HOME/.config/spark-shell/config")"
 # a virtual keyboard that never typed, so with no keymap, alone on the seat: nothing is sent, the switch is refused in
 # one line. A layout switch that reached such a keyboard ended sway 1.12, the session with it
 touch "$HOME/kb-virtual-only"; rm -f "$HOME/swaymsg.log"
@@ -4040,6 +4043,17 @@ rm -f "$HOME/kb-virtual-only"
 [ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: sway took no layout switch' ] && [ "$rc2" = 1 ] && [ "$out2" = 'sway took no layout switch' ] && [ "$rc3" = 1 ] && [ "$out3" = "$out2" ] \
     && [ "$(grep -c -- '-t get_inputs' "$HOME/swaymsg.log")" -ge 3 ] && ! grep -q 'xkb_switch_layout' "$HOME/swaymsg.log" \
     && ok "a virtual keyboard with no keymap alone: desktop keyboard next, the dialog's next and its layout by name each ask for the keyboards and send no layout switch at all; each says so in one line" || bad "keyboard next, virtual alone" "rc=$rc $out | $rc2 $out2 | $rc3 $out3 | $(cat "$HOME/swaymsg.log" 2>&1)"
+rc=0; out=$(SPARK_SHELL_XKB_LST=$H/xkb/evdev.lst PATH="$H/lx:$PATH" sh "$SH" desktop keyboard us us+intl br 2>&1) || rc=$?
+[ "$rc" = 0 ] && grep -qx 'KEYBOARD_INDEX=0' "$HOME/.config/spark-shell/config" \
+    && ok "desktop keyboard LAYOUTS: a new list starts on its first layout, as sway starts it" || bad "keyboard index reset" "rc=$rc $out $(grep KEYBOARD "$HOME/.config/spark-shell/config")"
+# the screen watcher, one a session: the kept layout at its start and on a keyboard plugged in; each device's event
+# moves the stamp an open page wakes on. The real keyboard reports layout 1, so each look sends it back to 0
+mkdir -p "$H/run196"; rm -f "$HOME/swaymsg.log"; sc196=$HOME/.config/spark-shell/screens.conf; rm -f "$H/screens.196"; [ ! -f "$sc196" ] || cp "$sc196" "$H/screens.196"   # the watcher adopts the screens: put back after
+rc=0; SWAYSOCK=$H/sock XDG_RUNTIME_DIR=$H/run196 PATH="$H/lx:$PATH" sh "$SH" desktop screen --watch >/dev/null 2>&1 || rc=$?
+[ "$rc" = 0 ] && [ "$(grep -c '^-- input "1:1:AT_Translated_Set_2_keyboard" xkb_switch_layout 0$' "$HOME/swaymsg.log")" = 2 ] \
+    && grep -qx -- '-r -t subscribe -m \["output","input"\]' "$HOME/swaymsg.log" && [ -s "$H/run196/spark-shell/devices.$(printf '%s' "$H/sock" | cksum | cut -d' ' -f1)" ] \
+    && ok "the screen watcher: the kept layout at its start and on a keyboard plugged in, by identifier; a device's event moves the open pages' stamp" || bad "watcher layout" "rc=$rc $(cat "$HOME/swaymsg.log")"
+rm -rf "$H/run196"; rm -f "$sc196"; [ ! -f "$H/screens.196" ] || mv "$H/screens.196" "$sc196"
 # native input preferences: applied, kept, bounded, and reversible
 [ "$(grep -c '^input type:touchpad tap enabled$' "$swc")" = 1 ] && grep -qx 'input type:keyboard repeat_rate 25' "$swc" \
     && ok "input defaults: tap to click on touchpads, repeat at 25 per second" || bad "input defaults" "$(grep '^input' "$swc")"
@@ -4061,6 +4075,12 @@ rc4=0; out4=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop mouse acceler
     && grep -qx -- '-- input type:touchpad click_method button_areas' "$HOME/swaymsg.log" && grep -qx 'input type:touchpad dwt enabled' "$swc" \
     && ok "touchpad and mouse: a corner's right click, off with a mouse in, the primary button on the right, flat acceleration, each in sway's own words" \
     || bad "touchpad and mouse words" "rc=$rc$rc2$rc3$rc4 $out | $out2 | $out3 | $out4 | $(grep '^input' "$swc")"
+rm -f "$HOME/swaymsg.log"
+rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop touchpad click standard 2>&1) || rc=$?
+[ "$rc" = 0 ] && grep -qx 'TOUCHPAD_CLICK=standard' "$HOME/.config/spark-shell/config" && ! grep -q 'click_method' "$swc" && grep -qx 'reload' "$HOME/swaymsg.log" \
+    && ok "touchpad click standard after corners: live, sway reloads and resets the touchpad to its own, which no command names" || bad "touchpad click standard" "rc=$rc $out $(cat "$HOME/swaymsg.log")"
+_wis=$(grep -n 'type:\(keyboard\|pointer\|touchpad\|\$\)\|"type:' "$REPO"/src/*.sh "$REPO"/lib/* 2>/dev/null | grep -v '^[^:]*/src/compositor\.sh:' || :)
+[ -z "$_wis" ] && ok "sway's input words are the compositor adapter's alone: no other module writes input type:" || bad "input syntax outside the adapter" "$_wis"
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop pointer speed 0.5 2>&1) || rc=$?
 [ "$rc" = 1 ] && printf '%s' "$out" | grep -q 'desktop mouse or touchpad' && ok "desktop pointer: says where its settings went" || bad "pointer verb" "rc=$rc $out"
 before=$(cksum < "$HOME/.config/spark-shell/config")
@@ -4089,9 +4109,9 @@ rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar panel mouse speed -
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar panel undo all 2>&1) || rc=$?
 [ "$rc" = 0 ] && grep -qx 'MOUSE_SPEED=0.5' "$HOME/.config/spark-shell/config" && ok "mouse: undo restores the prior value" || bad "mouse undo" "rc=$rc $out"
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" desktop keyboard compose ralt 2>&1) || rc=$?
-[ "$rc" = 0 ] && grep -qx 'KEY_COMPOSE=ralt' "$HOME/.config/spark-shell/config" && grep -qx 'input type:keyboard xkb_options caps:escape,compose:ralt' "$swc" \
-    && grep -qx -- '-- input type:keyboard xkb_options caps:escape,compose:ralt' "$HOME/swaymsg.log" \
-    && ok "keyboard compose: the right Alt composes, beside what Caps Lock is, live and kept" || bad "keyboard compose" "rc=$rc $out | $(grep xkb_options "$swc")"
+[ "$rc" = 0 ] && grep -qx 'KEY_COMPOSE=ralt' "$HOME/.config/spark-shell/config" && grep -qx 'input type:keyboard xkb_options "caps:escape,compose:ralt"' "$swc" \
+    && grep -qx -- '-- input type:keyboard xkb_options "caps:escape,compose:ralt"' "$HOME/swaymsg.log" \
+    && ok "keyboard compose: the right Alt composes, beside what Caps Lock is, live and kept; the two options quoted, as a comma ends a sway command" || bad "keyboard compose" "rc=$rc $out | $(grep xkb_options "$swc")"
 kb0=$(sed -n 's/^KEYBOARD=//p' "$HOME/.config/spark-shell/config" | tr -d '"')
 rc=0; out=$(SWAYSOCK=$H/sock PATH="$H/lx:$PATH" sh "$SH" bar panel keyboard add de 2>&1) || rc=$?
 kb1=$(sed -n 's/^KEYBOARD=//p' "$HOME/.config/spark-shell/config" | tr -d '"')
@@ -7522,6 +7542,32 @@ jq -e -s 'any(.name == "mouse_speed" and .inputSchema.properties.value.type == "
     && ok "input tools: numeric bounds reach the decision model" || bad "input schemas"
 mcp touchpad "$(call 1 touchpad_speed '{"value":2}')"
 [ "$(ans 1 | jq -r .error.code)" = -32602 ] && ok "touchpad MCP: an invalid speed is refused before native execution" || bad "touchpad MCP bounds" "$(cat "$H/mcp.out")"
+# an open mouse page looks again within a second of a device come or gone, the screen watcher's stamp, not at its
+# next pause (thirty seconds here)
+if [ "$(uname -s)" = Linux ]; then
+    mkdir -p "$H/wake196/bin" "$H/wake196/run/spark-shell"
+    printf '#!/bin/sh\ncase "$*" in\n    "-t get_version") echo %s ;;\n    "-t get_inputs") if [ -e "%s" ]; then echo %s; else echo "[]"; fi ;;\nesac\n' \
+        "'{\"major\":1}'" "$H/wake196/mouse" "'[{\"identifier\":\"2:10:Mouse\",\"type\":\"pointer\"}]'" > "$H/wake196/bin/swaymsg"
+    chmod +x "$H/wake196/bin/swaymsg"
+    _wst=$H/wake196/run/spark-shell/devices.$(printf '%s' "$H/wake196/sock" | cksum | cut -d' ' -f1)
+    rm -f "$_wst"; : > "$H/mcp.out"   # no stamp: no device event since login
+    { mcp_wire "$(rq 0 resources/read '{"uri":"spark-shell://mouse/rows"}')" "$(rq 1 resources/subscribe '{"uri":"spark-shell://mouse/rows"}')"
+      tries=0; until jq -e -s 'any(.id == 1)' "$H/mcp.out" >/dev/null 2>&1; do tries=$((tries + 1)); [ "$tries" -lt 300 ] || break; sleep 0.1; done
+      sleep 2; : > "$H/wake196/mouse"; echo plugged > "$_wst"; date +%s > "$H/wake196/at"
+      tries=0; until jq -e -s 'any(.method == "notifications/resources/updated")' "$H/mcp.out" >/dev/null 2>&1; do tries=$((tries + 1)); [ "$tries" -lt 100 ] || break; sleep 0.1; done
+      date +%s > "$H/wake196/seen"
+      rq 2 resources/read '{"uri":"spark-shell://mouse/rows"}'
+      rq 3 resources/unsubscribe '{"uri":"spark-shell://mouse/rows"}'; } \
+        | SWAYSOCK=$H/wake196/sock XDG_RUNTIME_DIR=$H/wake196/run PATH="$H/wake196/bin:$PATH" SPARK_SHELL_PROVIDE_POLL=30 sh "$SH" provide mouse > "$H/mcp.out" 2> "$H/mcp.err"
+    _wsl=$(( $(cat "$H/wake196/seen") - $(cat "$H/wake196/at") ))
+    [ "$_wsl" -le 3 ] && jq -e -s 'any(.method == "notifications/resources/updated")' "$H/mcp.out" >/dev/null \
+        && ans 0 | jq -r '.result.contents[0].text' | jq -e 'any(.rows[]; .text | startswith("no mouse plugged in"))' >/dev/null \
+        && ans 2 | jq -r '.result.contents[0].text' | jq -e 'all(.rows[]; .text | startswith("no mouse plugged in") | not)' >/dev/null \
+        && ok "provide: an open mouse page shows a mouse plugged in within a second or so of the device's event (${_wsl} s), not at its next pause" || bad "devices wake" "${_wsl} s $(head -c 600 "$H/mcp.out")"
+    rm -rf "$H/wake196"
+else
+    printf '  note devices wake: the mouse page is Linux only\n'
+fi
 mcp notes "$(call 1 notes_add '{"text":"AX result fixture"}')" "$(call 2 notes_add '{"text":"AX result fixture: one more line"}')" "$(call 3 notes_find '{"words":"AX result fixture"}')"
 ans 1 | jq -e '.result.isError == false and .result.structuredContent.effect == {kind:"note",operation:"created",id:"ax-result-fixture.md",title:"AX result fixture"}' >/dev/null \
     && ans 2 | jq -e '.result.structuredContent.effect.operation == "appended" and .result.structuredContent.effect.id == "ax-result-fixture.md"' >/dev/null \
@@ -8670,7 +8716,7 @@ ok "config: DIALOG_ATTACH, DIALOG_MODEL and DIALOG_TALK take yes or no, DIALOG_A
 printf 'DESKTOP=sway\nAI_ACCESS=maybe\n' > "$HOME/.config/spark-shell/config"; st=0; out=$(sh "$SH" status 2>&1) || st=$?
 [ "$st" -eq 1 ] && printf '%s\n' "$out" | grep -q '^spark-shell: AI_ACCESS=maybe in .*: off, read or act$' && ok "config: AI_ACCESS takes off, read or act; anything else is refused in one line (A2)" || bad "AI_ACCESS refused" "st=$st $out"
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
-grep -q "^CONFIG_UNSET=.* -u DIALOG_ATTACH -u DIALOG_ATTACH_TYPES -u DIALOG_MODEL -u DIALOG_TALK -u DIALOG_ANIMATION -u DIALOG_ICONS -u DIALOG_SPACING -u BAR_GLYPHS -u BAR_WORKSPACES -u GLYPH_FAMILY -u WALLPAPER_MOTION -u DISPLAY_IDLE -u DISPLAY_LOCK -u DISPLAY_SAVER -u KEYBOARD -u DO_NOT_DISTURB -u CLOCK_FORMAT -u WEEK_START -u WINPAD_PLACE -u WINPAD_WIDTH -u WINPAD_SIDE_WIDTH -u WINPAD_BAND -u WINPAD_VIEW -u WINPAD_HEIGHT -u VOICE -u VOICE_ENGINE -u VOICE_PREFIX -u VOICE_SUFFIX -u AI_ACCESS -u LANG_UI'" "$SRC" && grep -q '^AI_ACCESS=act$' "$REPO/config.example" && grep -q '^WINPAD_PLACE=bar$' "$REPO/config.example" && grep -q '^WINPAD_WIDTH=0$' "$REPO/config.example" && grep -q '^WINPAD_SIDE_WIDTH=36$' "$REPO/config.example" && grep -q '^WINPAD_BAND=off$' "$REPO/config.example" && grep -q '^WINPAD_VIEW=icons$' "$REPO/config.example" && grep -q '^WINPAD_HEIGHT=0$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH=yes$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH_TYPES=txt md$' "$REPO/config.example" && grep -q '^DIALOG_MODEL=yes$' "$REPO/config.example" && grep -q '^DIALOG_TALK=yes$' "$REPO/config.example" && grep -q '^DIALOG_ANIMATION=$' "$REPO/config.example" && grep -q '^DIALOG_ICONS=on$' "$REPO/config.example" && grep -q '^DIALOG_SPACING=groups$' "$REPO/config.example" && grep -q '^BAR_GLYPHS=signs$' "$REPO/config.example" && grep -q '^GLYPH_FAMILY=stone$' "$REPO/config.example" && grep -q '^BAR_WORKSPACES=5$' "$REPO/config.example" && grep -q '^WALLPAPER_MOTION=off$' "$REPO/config.example" \
+grep -q "^CONFIG_UNSET=.* -u DIALOG_ATTACH -u DIALOG_ATTACH_TYPES -u DIALOG_MODEL -u DIALOG_TALK -u DIALOG_ANIMATION -u DIALOG_ICONS -u DIALOG_SPACING -u BAR_GLYPHS -u BAR_WORKSPACES -u GLYPH_FAMILY -u WALLPAPER_MOTION -u DISPLAY_IDLE -u DISPLAY_LOCK -u DISPLAY_SAVER -u KEYBOARD -u KEYBOARD_INDEX -u DO_NOT_DISTURB -u CLOCK_FORMAT -u WEEK_START -u WINPAD_PLACE -u WINPAD_WIDTH -u WINPAD_SIDE_WIDTH -u WINPAD_BAND -u WINPAD_VIEW -u WINPAD_HEIGHT -u VOICE -u VOICE_ENGINE -u VOICE_PREFIX -u VOICE_SUFFIX -u AI_ACCESS -u LANG_UI'" "$SRC" && grep -q '^AI_ACCESS=act$' "$REPO/config.example" && grep -q '^WINPAD_PLACE=bar$' "$REPO/config.example" && grep -q '^WINPAD_WIDTH=0$' "$REPO/config.example" && grep -q '^WINPAD_SIDE_WIDTH=36$' "$REPO/config.example" && grep -q '^WINPAD_BAND=off$' "$REPO/config.example" && grep -q '^WINPAD_VIEW=icons$' "$REPO/config.example" && grep -q '^WINPAD_HEIGHT=0$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH=yes$' "$REPO/config.example" && grep -q '^DIALOG_ATTACH_TYPES=txt md$' "$REPO/config.example" && grep -q '^DIALOG_MODEL=yes$' "$REPO/config.example" && grep -q '^DIALOG_TALK=yes$' "$REPO/config.example" && grep -q '^DIALOG_ANIMATION=$' "$REPO/config.example" && grep -q '^DIALOG_ICONS=on$' "$REPO/config.example" && grep -q '^DIALOG_SPACING=groups$' "$REPO/config.example" && grep -q '^BAR_GLYPHS=signs$' "$REPO/config.example" && grep -q '^GLYPH_FAMILY=stone$' "$REPO/config.example" && grep -q '^BAR_WORKSPACES=5$' "$REPO/config.example" && grep -q '^WALLPAPER_MOTION=off$' "$REPO/config.example" \
     && ok "config: the dialog's keys, the bar's set (#160) and the glyph family (#248) are unset for what spark-shell starts, and config.example shows their defaults, BAR_WORKSPACES the bar's five workspaces" || bad "dialog keys" "$(grep -n DIALOG "$REPO/config.example")"
 # the local gate (#155): every python3 test ci.yml runs is in the gate's list, read from ci.yml itself, with the lint and the
 # dialog's checks; the pre-push hook runs its quick part

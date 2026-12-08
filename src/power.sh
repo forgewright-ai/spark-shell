@@ -419,11 +419,11 @@ panel_act_keyboard() {   # the keyboard steps: the repeat and caps settings, the
         screen) screen_keyboard "$_arg" ;;
         add|remove) _kr=$(layout_keyboard "$_a" "$_arg" 2>&1) || { printf '%s\n' "$_kr" | tail -1; return 1; }; printf '%s\n' "$_kr" | tail -1 ;;
         next) wm_up || { echo "$(tl 'a layout switch needs the desktop')"; return 1; }
-            wm_kb_layout next >/dev/null 2>&1 || { echo "$(tl '%s took no layout switch' "$WM_NAME")"; return 1; }
+            kb_switch next || { echo "$(tl '%s took no layout switch' "$WM_NAME")"; return 1; }
             bar_redraw; echo "$(tl 'the keyboard is %s' "$(kb_active)")" ;;
         use) wm_up || { echo "$(tl 'a layout switch needs the desktop')"; return 1; }
             _i=$(printf '%s\n' $KEYBOARD | awk -v n="$(panel_lower "$_arg")" 'tolower($0) == n {print NR - 1; exit}'); [ -n "$_i" ] || { echo "$(tl 'no layout %s in KEYBOARD (%s)' "$_arg" "$KEYBOARD")"; return 1; }
-            wm_kb_layout "$_i" >/dev/null 2>&1 || { echo "$(tl '%s took no layout switch' "$WM_NAME")"; return 1; }
+            kb_switch "$_i" || { echo "$(tl '%s took no layout switch' "$WM_NAME")"; return 1; }
             bar_redraw; echo "$(tl 'the keyboard is %s' "$_arg")" ;;
         *) echo "$(tl '%s is not something keyboard does' "$_a")"; return 1 ;;
     esac

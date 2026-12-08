@@ -11,6 +11,18 @@
 - It keeps nothing typed and runs only while it shows. The lock, the
   login screen and the dialog keep their own keypad for passwords.
 
+## v0.197
+
+- The keyboard layout chosen with Super+Ctrl+space, the bar or the
+  keyboard page is kept: it is back after a restart, and a keyboard
+  plugged in later starts on it.
+- A compose key works: choosing one beside a Caps Lock setting was
+  refused, and the login lost it.
+- The touchpad's right click set back to standard takes effect at once,
+  not at the next login.
+- An open keyboard, mouse, touchpad or display page shows a device
+  plugged in or out within a second.
+
 ## v0.196
 
 - A document takes every sheet in the scanner's feeder, else the page
