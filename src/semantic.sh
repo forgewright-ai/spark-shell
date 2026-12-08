@@ -45,8 +45,7 @@ semantic_start() {   # the server for this session, started when none answers or
     mkdir_private "$STATE_DIR"
     set -- "$_sx" -m "$SEMANTIC_MODEL" --embedding --pooling mean --host "$SEMANTIC_SOCK" -ngl 0 -t 4 -c 2048 -b 2048 -ub 2048 --no-webui --log-disable --offline
     # its own session: a closed window never takes it
-    if command -v setsid >/dev/null 2>&1; then setsid "$@" </dev/null >"$SEMANTIC_LOG" 2>&1 &
-    else ( trap '' HUP; exec "$@" ) </dev/null >"$SEMANTIC_LOG" 2>&1 & fi
+    apart "$@" </dev/null >"$SEMANTIC_LOG" 2>&1 &
     _sk=$!; echo "$_sk" > "$SEMANTIC_PID"
     # the lock stays until the process is the server: before its exec its words are this script's
     for _i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do semantic_ours "$_sk" && break; [ -d "/proc/$_sk" ] || break; sleep 0.1; done

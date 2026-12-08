@@ -840,8 +840,7 @@ motion_stop() {
 motion_play() {   # motion_play ARGS... -- in its own session; the loops that played go once the new ones draw over them
     _mpc=$(wallpaper_cmd) || return 0
     _mpo=$(motion_ours)
-    if command -v setsid >/dev/null 2>&1; then setsid "$_mpc" "$@" </dev/null >/dev/null 2>&1 &
-    else ( trap '' HUP; exec "$_mpc" "$@" ) </dev/null >/dev/null 2>&1 & fi
+    apart "$_mpc" "$@" </dev/null >/dev/null 2>&1 &
     [ -z "$_mpo" ] || ( sleep 0.8; for _mp in $_mpo; do kill "$_mp" 2>/dev/null || :; done ) </dev/null >/dev/null 2>&1 3>&- 4<&- &   # ended first, they left the still between the two loops
 }
 motion_jobs() { _mjn=$(getconf _NPROCESSORS_ONLN 2>/dev/null) || _mjn=2; case $_mjn in ''|*[!0-9]*) _mjn=2 ;; esac; [ "$_mjn" -gt 1 ] && echo $((_mjn / 2)) || echo 1; }   # -> half the cores: a loop made with all of them starved the dialog (a page that did not come in time, v0.174.1)

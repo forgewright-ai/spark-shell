@@ -28,9 +28,9 @@ files_kind() {   # files_kind PATH -> its kind, text or other
     elif command -v file >/dev/null 2>&1 && file -b --mime-type -- "$1" 2>/dev/null | grep -q '^text/'; then echo text
     else echo other; fi
 }
-files_tool() {   # files_tool CMD... -- CMD timed out, idle under FILES_IDLE
+files_tool() {   # files_tool CMD... -- CMD timed out, idle under FILES_IDLE; a reader of a file that is anyone's holds neither of a dialog's endpoints
     if [ -n "${FILES_IDLE:-}" ]; then set -- nice -n 19 "$@"; ! command -v ionice >/dev/null 2>&1 || set -- ionice -c 3 "$@"; fi
-    if command -v timeout >/dev/null 2>&1; then timeout "$FILES_TOOL_T" "$@"; else "$@"; fi
+    if command -v timeout >/dev/null 2>&1; then timeout "$FILES_TOOL_T" "$@" 8>&- 9>&-; else "$@" 8>&- 9>&-; fi
 }
 files_say() { jq -cn --arg s "$1" '{say: $s}' > "$TMP/page.json"; }   # files_say WHY -- page.json: no preview
 provide_page() {   # provide_page SECTION ROW-ID -> the row's page
@@ -377,7 +377,7 @@ files_page_office() {   # files_page_office PATH BASE -- page.json; BASE.txt for
 files_play() {   # files_play PATH [AT] -- a sound from AT seconds
     files_stop
     # shellcheck disable=SC2086
-    mpv $MPV_SAFE --no-video --no-terminal --really-quiet --start="+${2:-0}" -- "$1" </dev/null >/dev/null 2>&1 &
+    mpv $MPV_SAFE --no-video --no-terminal --really-quiet --start="+${2:-0}" -- "$1" </dev/null >/dev/null 2>&1 8>&- 9>&- &
     echo "$!" > "$TMP/play.pid"
 }
 files_video_here() { wm_session && wm_here && wm_version >/dev/null; }   # files_video_here -- sway answers
@@ -415,7 +415,7 @@ files_play_video() {   # files_play_video PATH AT X Y W H -- X Y W H in terminal
     # shellcheck disable=SC2086   # MPV_SAFE is options, split on purpose
     # mpv left to itself fits the screen's width
     mpv $MPV_SAFE --wayland-app-id=spark-preview --no-border --osc=no --osd-level=0 --no-terminal --really-quiet --keep-open=no \
-        --geometry="$(printf '%s' "$_fvg" | awk '{ printf "%dx%d", $3, $4 }')" --start="+$2" -- "$1" </dev/null >/dev/null 2>&1 &
+        --geometry="$(printf '%s' "$_fvg" | awk '{ printf "%dx%d", $3, $4 }')" --start="+$2" -- "$1" </dev/null >/dev/null 2>&1 8>&- 9>&- &
     _fvm=$!; echo "$_fvm" > "$TMP/play.pid"
     # never a background and-or list: bash holds the step's answer pipe open
     if [ -n "$_fvsw" ]; then

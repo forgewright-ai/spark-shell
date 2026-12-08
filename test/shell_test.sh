@@ -7883,6 +7883,51 @@ _cbw=0; while [ ! -s "$_cbbin/watched" ] && [ "$_cbw" -lt 50 ]; do sleep .1; _cb
 grep -qx ran "$_cbbin/watched" && ! grep -qx "[89]\|12" "$_cbbin/watched" && ! grep -q "^SPARK_SHELL_" "$_cbbin/watched" \
     && ok "home clipboard on beside a dialog's descriptors, 8, 9 and 12: the watcher runs and holds none of them" || bad "clipboard watcher beside held descriptors" "$(cat "$_cbbin/watched" "$H/cbheld.out" 2>&1)"
 sh "$SH" home clipboard off >/dev/null 2>&1
+# what a call starts and leaves running holds nothing of its starter's (apart, src/core.sh): with a dialog's descriptors
+# held as its host holds them, 8, 9 and 12, and their names said, the child runs, under the pid $! names, in a session
+# of its own, with none of the three and none of the names. The three are open on a file of their own, and the child
+# says where each of its descriptors leads: a shell's own, past 9, are told from the ones held. Under this machine's sh
+# and under dash where there is one: dash cannot name a descriptor past 9. And without python3, where 3 to 9 are
+# closed and the names go all the same
+cat > "$H/apart-child" <<'EOF'
+#!/bin/sh
+{ echo ran; echo "pid $$"
+  [ ! -d "/proc/$$/fd" ] || for _f in "/proc/$$/fd"/*; do echo "fd ${_f##*/} $(readlink "$_f")"; done
+  env | grep '^SPARK_SHELL_\(AUTH\|LIFETIME\)' || :
+  ! command -v python3 >/dev/null 2>&1 || python3 -I -c 'import os; print("leads" if os.getsid(os.getppid()) == os.getppid() else "follows")'
+  echo end; } > "$1" 2>&1
+EOF
+chmod 755 "$H/apart-child"
+apart_held() {   # apart_held SH [PATH] -- apart-child started by apart under SH with 8, 9 and 12 held; its word in $H/apart.out, $! in $H/apart.pid
+    rm -f "$H/apart.out" "$H/apart.pid"; : > "$H/apart.held"
+    ${2:+env PATH="$2"} "$_app" -I -c 'import os, subprocess, sys
+for fd in (8, 9, 12):
+    os.dup2(os.open(sys.argv[1], os.O_RDONLY), fd)
+env = dict(os.environ, SPARK_SHELL_AUTH_AGENT_FD="8", SPARK_SHELL_AUTH_FD="9", SPARK_SHELL_LIFETIME_FD="12")
+sys.exit(subprocess.run(sys.argv[2:], pass_fds=(8, 9, 12), env=env).returncode)' "$H/apart.held" \
+        "$1" -c '. "$1/src/core.sh"; apart sh "$2/apart-child" "$2/apart.out" </dev/null >/dev/null 2>&1 & echo "$!" > "$2/apart.pid"; wait' apart "$REPO" "$H"
+    _apw=0; while ! grep -qx end "$H/apart.out" 2>/dev/null && [ "$_apw" -lt 50 ]; do sleep .1; _apw=$((_apw + 1)); done
+}
+_app=$(command -v python3)
+for _aps in sh dash; do
+    command -v "$_aps" >/dev/null 2>&1 || continue
+    apart_held "$_aps"
+    grep -qx ran "$H/apart.out" && grep -qx "pid $(cat "$H/apart.pid" 2>/dev/null)" "$H/apart.out" && grep -qx leads "$H/apart.out" \
+        && ! grep -q 'apart\.held' "$H/apart.out" && ! grep -q '^SPARK_SHELL_' "$H/apart.out" \
+        && ok "apart under $_aps, beside a dialog's descriptors 8, 9 and 12: the child runs under the pid \$! names, leads a session of its own, and holds none of them nor their names" \
+        || bad "apart under $_aps" "$(cat "$H/apart.out" "$H/apart.pid" 2>&1 | tr '\n' ' ')"
+    # no python3 on the PATH: the tools the child and apart need, each by a link, and nothing else
+    mkdir -p "$H/apart-bin"
+    for _apt in sh dash env grep cat sleep setsid uname mktemp rm readlink; do _apf=$(command -v "$_apt" 2>/dev/null) && ln -sf "$_apf" "$H/apart-bin/$_apt"; done
+    apart_held "$_aps" "$H/apart-bin"
+    grep -qx ran "$H/apart.out" && grep -qx "pid $(cat "$H/apart.pid" 2>/dev/null)" "$H/apart.out" \
+        && ! grep -q '^fd [89] .*apart\.held' "$H/apart.out" && ! grep -q '^SPARK_SHELL_' "$H/apart.out" \
+        && ok "apart under $_aps without python3: the child runs under the pid \$! names and holds neither endpoint, 8 nor 9, nor a name" \
+        || bad "apart under $_aps without python3" "$(cat "$H/apart.out" "$H/apart.pid" 2>&1 | tr '\n' ' ')"
+done
+# no module starts a session by itself: what is left running goes through apart, the one place that sheds
+_apg=$(grep -n 'setsid' "$REPO"/src/*.sh /dev/null | grep -v "^$REPO/src/core.sh:" || :)
+[ -z "$_apg" ] && ok "no module calls setsid by itself: what a call leaves running starts through apart" || bad "a launch past apart" "$_apg"
 # the accounts helper's root rule: every way sudo -l says "every command as root" counts (Debian's (ALL : ALL) ALL was
 # missed once, so an administrator who may not run everything could change one who may), a single command does not
 _ra=$(sed -n "s/^ROOT_ALL='\(.*\)'$/\1/p" "$REPO/template/usr/local/lib/spark-shell/accounts")

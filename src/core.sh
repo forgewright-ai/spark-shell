@@ -8,6 +8,43 @@ SPARK_CONFIG_DIR=${XDG_CONFIG_HOME:-$HOME/.config}/spark
 THEME_ENV=$SPARK_CONFIG_DIR/theme.env
 STATE_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/spark-shell
 mkdir_private() { [ -d "$1" ] || (umask 077 && mkdir -p "$1"); }   # mkdir_private DIR -- 0700, when absent
+# What a call starts and leaves running holds nothing of its starter's: no descriptor past 2, and none of the names a
+# dialog's host gives its provider for them (its consent and agent endpoints at 9 and 8, its lifetime pipe past 9,
+# where a dash redirection cannot name it). A bar, a pad or a browser started from a page would else keep the page's
+# endpoints for as long as it runs, and hand them to all it starts.
+#   apart CMD... </dev/null >/dev/null 2>&1 &     CMD in a session of its own; $! is CMD's own pid
+# The caller says where 0, 1 and 2 go and adds the &: apart never returns, so it is only ever a background job's or
+# a subshell's last word. CMD is a program, not a function of this script. Without python3 it closes 3 to 9 and
+# leaves the session to setsid, or to a deaf ear for HUP.
+apart() {
+    if command -v python3 >/dev/null 2>&1; then
+        exec python3 -I -c 'import os, sys
+try:
+    held = [int(name) for name in os.listdir("/proc/self/fd" if os.path.isdir("/proc/self/fd") else "/dev/fd")]
+except (OSError, ValueError):
+    held = range(3, 4096)
+for fd in held:
+    if fd > 2:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+for name in ("SPARK_SHELL_AUTH_FD", "SPARK_SHELL_AUTH_AGENT_FD", "SPARK_SHELL_LIFETIME_FD"):
+    os.environ.pop(name, None)
+try:
+    os.setsid()
+except OSError:
+    pass
+try:
+    os.execvp(sys.argv[1], sys.argv[1:])
+except OSError:
+    sys.exit(127)' "$@"
+    fi
+    exec 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&-
+    unset SPARK_SHELL_AUTH_FD SPARK_SHELL_AUTH_AGENT_FD SPARK_SHELL_LIFETIME_FD
+    if command -v setsid >/dev/null 2>&1; then exec setsid "$@"; fi
+    trap '' HUP; exec "$@"
+}
 TAB=$(printf '\t')
 NL='
 '
