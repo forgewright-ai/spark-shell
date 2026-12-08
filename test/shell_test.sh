@@ -7777,13 +7777,22 @@ cb mcp_person clipboard "$(pinit spark-dialog)" "$(rq 1 tools/list)"
 printf '#!/bin/sh
 { echo ran; [ ! -d /proc/$$/fd ] || ls /proc/$$/fd; env | grep "^SPARK_SHELL_\\(AUTH\\|LIFETIME\\)" || :; } > "%s/watched"
 ' "$_cbbin" > "$_cbbin/wl-paste"; chmod 755 "$_cbbin/wl-paste"
-if command -v setsid >/dev/null 2>&1; then   # the watcher's own session: a Linux desktop's (a Mac has no setsid, nor the watcher)
-    ( WAYLAND_DISPLAY=wayland-none; export WAYLAND_DISPLAY; cb mcp_person home "$(pinit spark-dialog)" "$(call 1 home_clipboard '{"state":"on"}')" )
-    _cbw=0; while [ ! -s "$_cbbin/watched" ] && [ "$_cbw" -lt 50 ]; do sleep .1; _cbw=$((_cbw + 1)); done
-    ! grep -qx "[89]" "$_cbbin/watched" && ! grep -q "^SPARK_SHELL_" "$_cbbin/watched" && grep -qx ran "$_cbbin/watched" \
-        && ok "home clipboard on from the dialog: its watcher holds none of the page's endpoints nor their names" || bad "clipboard watcher endpoints" "$(cat "$_cbbin/watched" 2>&1) $(cat "$H/mcp.out")"
-    sh "$SH" home clipboard off >/dev/null 2>&1
-fi
+( WAYLAND_DISPLAY=wayland-none; export WAYLAND_DISPLAY; cb mcp_person home "$(pinit spark-dialog)" "$(call 1 home_clipboard '{"state":"on"}')" )
+_cbw=0; while [ ! -s "$_cbbin/watched" ] && [ "$_cbw" -lt 50 ]; do sleep .1; _cbw=$((_cbw + 1)); done
+! grep -qx "[89]" "$_cbbin/watched" && ! grep -q "^SPARK_SHELL_" "$_cbbin/watched" && grep -qx ran "$_cbbin/watched" \
+    && ok "home clipboard on from the dialog: its watcher holds none of the page's endpoints nor their names" || bad "clipboard watcher endpoints" "$(cat "$_cbbin/watched" 2>&1) $(cat "$H/mcp.out")"
+sh "$SH" home clipboard off >/dev/null 2>&1; rm -f "$_cbbin/watched"
+# the same with a dialog's host descriptors held as it holds them: the agent's at 8, the consent's at 9, the lifetime pipe
+# past 9, where a dash redirection cannot name it
+cb env WAYLAND_DISPLAY=wayland-none python3 -I -c 'import os, subprocess, sys
+for fd in (8, 9, 12):
+    os.dup2(os.open(os.devnull, os.O_RDONLY), fd)
+env = dict(os.environ, SPARK_SHELL_AUTH_AGENT_FD="8", SPARK_SHELL_AUTH_FD="9", SPARK_SHELL_LIFETIME_FD="12")
+sys.exit(subprocess.run(sys.argv[1:], pass_fds=(8, 9, 12), env=env).returncode)' sh "$SH" home clipboard on > "$H/cbheld.out" 2>&1
+_cbw=0; while [ ! -s "$_cbbin/watched" ] && [ "$_cbw" -lt 50 ]; do sleep .1; _cbw=$((_cbw + 1)); done
+grep -qx ran "$_cbbin/watched" && ! grep -qx "[89]\|12" "$_cbbin/watched" && ! grep -q "^SPARK_SHELL_" "$_cbbin/watched" \
+    && ok "home clipboard on beside a dialog's descriptors, 8, 9 and 12: the watcher runs and holds none of them" || bad "clipboard watcher beside held descriptors" "$(cat "$_cbbin/watched" "$H/cbheld.out" 2>&1)"
+sh "$SH" home clipboard off >/dev/null 2>&1
 # the accounts helper's root rule: every way sudo -l says "every command as root" counts (Debian's (ALL : ALL) ALL was
 # missed once, so an administrator who may not run everything could change one who may), a single command does not
 _ra=$(sed -n "s/^ROOT_ALL='\(.*\)'$/\1/p" "$REPO/template/usr/local/lib/spark-shell/accounts")

@@ -24,13 +24,11 @@ clipboard_start() {   # the watcher, once, while the history is on in a Wayland 
     [ "$CLIPBOARD_HISTORY" = yes ] && [ -n "${WAYLAND_DISPLAY:-}" ] && wm_paste_here || return 0
     ! clipboard_watcher >/dev/null || return 0
     mkdir_private "$STATE_DIR"
-    (   # a watcher started by a page holds none of its host's endpoints: the consent socket, the agent's, the lifetime pipe
-        provide_close_authority
-        case ${SPARK_SHELL_LIFETIME_FD:-} in ''|*[!0-9]*) ;; *) eval "exec $SPARK_SHELL_LIFETIME_FD<&-" ;; esac
-        unset SPARK_SHELL_AUTH_AGENT_FD SPARK_SHELL_LIFETIME_FD
+    (   # a watcher started by a page holds none of its host's endpoints (wm_paste_watch closes them), nor their names
+        unset SPARK_SHELL_AUTH_FD SPARK_SHELL_AUTH_AGENT_FD SPARK_SHELL_LIFETIME_FD
         wm_paste_watch "$CLIPBOARD_KEEP" python3 -I "$CLIPBOARD_PY" keep "$(clipboard_file)" "$CONFIG"
         printf '%s %s\n' "$!" "$(clipboard_tick "$!")" > "$(clipboard_pid_file)"
-    ) 3>&- 4<&- 5>&- 6<&- 7<&- 8>&-
+    )
 }
 clipboard_stop() {   # the keeper, wl-paste and a reader end together, three seconds at most
     if _csp=$(clipboard_watcher); then

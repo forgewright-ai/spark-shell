@@ -247,9 +247,17 @@ wm_pick() { slurp 2>/dev/null; }                   # -> a geometry drawn by the 
 wm_copy_here() { command -v wl-copy >/dev/null 2>&1; }
 wm_copy() { wl-copy "$@"; }
 wm_paste_here() { command -v wl-paste >/dev/null 2>&1; }
-wm_paste_watch() {   # wm_paste_watch KEEPER CMD... -- each text copied handed to CMD on stdin, under KEEPER (sh -c's text, the watch its arguments), in a session of its own; its pid in $!
+wm_paste_watch() {   # wm_paste_watch KEEPER CMD... -- each text copied handed to CMD on stdin, under KEEPER (sh -c's text, the watch its arguments), in a session of its own with no descriptor of its starter's past 2; its pid in $!
     _wpk=$1; shift
-    setsid sh -c "$_wpk" paste-watch wl-paste --type text --watch "$@" </dev/null >/dev/null 2>&1 &
+    python3 -I -c 'import os, sys
+for fd in sorted(int(n) for n in os.listdir("/proc/self/fd")) if os.path.isdir("/proc/self/fd") else range(3, 1024):
+    if fd > 2:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+os.setsid()
+os.execvp("sh", ["sh", "-c", sys.argv[1], "paste-watch", "wl-paste", "--type", "text", "--watch", *sys.argv[2:]])' "$_wpk" "$@" </dev/null >/dev/null 2>&1 &
 }
 wm_focused_id() { wm_tree | jq -r '[.. | objects | select(.focused? == true and .pid? != null)][0].id // empty' 2>/dev/null | grep -x '[0-9][0-9]*'; }   # -> the window with the focus; false when none has it
 wm_type_here() { command -v wtype >/dev/null 2>&1; }
