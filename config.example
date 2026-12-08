@@ -264,7 +264,7 @@ DIALOG_SEMANTIC=yes
 
 # Clipboard history: the last 50 texts you copied, for Super+Shift+V.
 # yes or no. Kept in ~/.local/state/spark-shell/clipboard, mode 600,
-# never a copy marked as a password, never one over 64 KB, never shown
+# never a password manager's copy, never one over 64 KB, never shown
 # to a model. no deletes it. Settings > home changes it.
 CLIPBOARD_HISTORY=no
 
