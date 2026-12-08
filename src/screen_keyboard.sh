@@ -1,7 +1,10 @@
+# shellcheck extended-analysis=false
+# --- screen keyboard
+# sets: SCREEN_KEYBOARD
+# reads: OS
 # The on-screen keyboard (A3.2): spark-bar's keyboard job, a strip at the screen's foot that types into the focused
 # app through the compositor's virtual keyboard. The bar's binary runs it only while it shows: no process at rest.
 # Nothing here sees a key; a step shows or hides the strip, nothing more.
-# reads: OS TMP
 SCREEN_KEYBOARD=keyboard   # spark-bar's job: spark-bar keyboard PIDFILE
 
 screen_keyboard_file() { sparkbar_file keyboard; }   # its pid, written by the job itself
@@ -31,7 +34,7 @@ screen_keyboard_off() {
     ! kill -0 "$_skp" 2>/dev/null || { echo "$(tl 'the on-screen keyboard did not close')"; return 1; }
     bar_redraw; echo "$(tl 'the on-screen keyboard is off')"
 }
-screen_keyboard() {   # screen_keyboard on|off|toggle -> what it did
+screen_keyboard_set() {   # screen_keyboard_set on|off|toggle -> what it did
     case ${1:-} in
         toggle) if screen_keyboard_pid >/dev/null; then screen_keyboard_off; else screen_keyboard_on; fi ;;
         on) screen_keyboard_on ;;

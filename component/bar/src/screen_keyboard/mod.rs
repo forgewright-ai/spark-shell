@@ -314,7 +314,7 @@ mod tests {
         for (i, s) in all.iter().enumerate() {
             assert_eq!(s.code(), Some(i as u32 + 1), "{s:?}");
         }
-        assert_eq!(Sym::Char('é').code(), None);
+        assert_eq!(Sym::Char('\u{e9}').code(), None);
     }
 
     #[test]
