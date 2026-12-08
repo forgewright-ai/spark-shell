@@ -270,22 +270,61 @@ fn say(line: &[u8]) {
     }
 }
 
-/// The guard's own memory kept in, where the limit allows; where it does not, the guard says so once and
-/// runs all the same.
+/// The guard's own memory kept in. Where the limit does not allow the whole (1 MB on some systems, and the
+/// guard maps a little more), its code alone: with no swap, a program's code is what the kernel can take
+/// from it under pressure, to read from the disk again at the worst time. Where not even that is allowed,
+/// the guard says so once and runs all the same.
 fn lock_memory() {
     #[cfg(target_os = "linux")]
     if unsafe { libc::mlockall(libc::MCL_CURRENT) } != 0 {
-        eprintln!(
-            "spark-guard: its memory is not locked in ({}): under pressure it may be slow to act",
-            std::io::Error::last_os_error()
-        );
+        let whole = std::io::Error::last_os_error();
+        let maps = std::fs::read_to_string("/proc/self/maps").unwrap_or_default();
+        let code = code_ranges(&maps);
+        if code.is_empty() || !code.iter().all(|&(start, len)| unsafe { libc::mlock(start as *const libc::c_void, len) } == 0) {
+            eprintln!("spark-guard: its memory is not locked in ({whole}): under pressure it may be slow to act");
+        }
     }
+}
+
+/// The ranges of a process's own code in its /proc/PID/maps, (start, length): what it runs from a file.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn code_ranges(maps: &str) -> Vec<(usize, usize)> {
+    maps.lines()
+        .filter_map(|line| {
+            let mut words = line.split_ascii_whitespace();
+            let (range, perms, file) = (words.next()?, words.next()?, words.nth(3)?);
+            let (start, end) = range.split_once('-')?;
+            let (start, end) = (usize::from_str_radix(start, 16).ok()?, usize::from_str_radix(end, 16).ok()?);
+            (perms.starts_with("r-x") && file.starts_with('/')).then_some((start, end.checked_sub(start)?))
+        })
+        .collect()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::process::{Child, Command};
+
+    #[test]
+    fn its_code_is_what_it_runs_from_a_file() {
+        let maps = "\
+00400000-00441000 r--p 00000000 fd:01 123 /opt/spark-shell/spark-guard
+00441000-0050f000 r-xp 00041000 fd:01 123 /opt/spark-shell/spark-guard
+0050f000-00515000 rw-p 0010e000 fd:01 123 /opt/spark-shell/spark-guard
+01c2a000-01c4c000 rw-p 00000000 00:00 0 [heap]
+7ffd1c9d2000-7ffd1c9d4000 r-xp 00000000 00:00 0 [vdso]
+7ffd1c9d4000-7ffd1c9d5000 r-xp 00000000 00:00 0
+";
+        assert_eq!(code_ranges(maps), [(0x441000, 0xce000)]);
+        assert!(code_ranges("not a map\n\n").is_empty());
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_running_program_has_code_to_lock() {
+        let maps = std::fs::read_to_string("/proc/self/maps").unwrap();
+        assert!(!code_ranges(&maps).is_empty());
+    }
 
     fn a_process() -> Child {
         Command::new("sleep").arg("30").spawn().unwrap()

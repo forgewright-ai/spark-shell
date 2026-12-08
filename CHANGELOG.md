@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.201.1
+
+- The memory guard keeps its own code in memory on machines with a
+  small lock limit, so it is ready to act when memory runs short.
+
 ## v0.201
 
 - Memory guard: when memory is about to run out, spark-shell stops one
