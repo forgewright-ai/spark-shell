@@ -4169,7 +4169,7 @@ rc=0; out3=$(osk desktop keyboard screen up) || rc=$?
     && ok "keyboard screen toggle: Super+k's, on then off; a word that is no state is refused" || bad "keyboard screen toggle" "$out | $out2 | rc=$rc $out3"
 if [ -r /proc/self/cmdline ]; then   # a pid file left by a job that is gone, its pid another program's now: that one is never ended
     sleep 300 & _oks=$!; echo "$_oks" > "$H/osk/run/spark-shell-bar.keyboard"
-    out=$(osk desktop keyboard screen off); _okg=0; kill -0 "$_oks" 2>/dev/null && _okg=1; kill -9 "$_oks" 2>/dev/null; wait "$_oks" 2>/dev/null   # KILL: a runner may start the suite with TERM ignored
+    out=$(osk desktop keyboard screen off); _okg=0; kill -0 "$_oks" 2>/dev/null && _okg=1; kill -9 "$_oks" 2>/dev/null; wait "$_oks" 2>/dev/null || :   # wait gives the killed sleep's 137, and set -e would end the suite
     [ "$out" = 'the on-screen keyboard is off' ] && [ "$_okg" = 1 ] \
         && ok "keyboard screen off: a stale pid file's process, another program now, is left alone" || bad "keyboard screen stale pid" "$out | $_okg"
 fi
