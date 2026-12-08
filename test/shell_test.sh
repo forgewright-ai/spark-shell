@@ -4148,7 +4148,8 @@ kb2=$(sed -n 's/^KEYBOARD=//p' "$HOME/.config/spark-shell/config" | tr -d '"')
 # the on-screen keyboard (A3.2): shown and hidden by the verb, the step and the tool; spark-bar's keyboard job started
 # through sway with the bar's look, once, and ended by TERM. A stand-in job writes its pid as the real one does
 mkdir -p "$H/osk/bin" "$H/osk/run"
-printf '#!/bin/sh\ncase $1 in -t) echo "{\\"human_readable\\":\\"1.10\\"}" ;; --) [ "$2" != exec ] || { printf "%%s\\n" "$3" >> "%s/osk/exec.log"; sh -c "$3" </dev/null >/dev/null 2>&1 & } ;; esac\n' "$H" > "$H/osk/bin/swaymsg"
+_okd=''; ! env --default-signal=TERM true 2>/dev/null || _okd='env --default-signal=TERM '   # a runner may start the suite with TERM ignored, and sh cannot trap a signal ignored on entry; sway starts the real job with TERM at its default
+printf '#!/bin/sh\ncase $1 in -t) echo "{\\"human_readable\\":\\"1.10\\"}" ;; --) [ "$2" != exec ] || { printf "%%s\\n" "$3" >> "%s/osk/exec.log"; %ssh -c "$3" </dev/null >/dev/null 2>&1 & } ;; esac\n' "$H" "$_okd" > "$H/osk/bin/swaymsg"
 printf '#!/bin/sh\n[ "$1" = keyboard ] || exit 2\necho $$ > "$2"; trap "rm -f \\"$2\\"; exit 0" TERM\nwhile :; do sleep 0.2; done\n' > "$H/osk/spark-bar"
 chmod +x "$H/osk/bin/swaymsg" "$H/osk/spark-bar"
 osk() { SWAYSOCK=$H/osk/sock XDG_RUNTIME_DIR=$H/osk/run SPARK_SHELL_BAR=$H/osk/spark-bar PATH="$H/osk/bin:$H/lx:$PATH" sh "$SH" "$@" 2>&1; }
