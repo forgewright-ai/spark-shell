@@ -9,7 +9,8 @@ itself (desktop memory start) with spark-shell's own keep list, pointed at that 
 spark-shell to a notify-send stand-in. Three hogs, one after another:
 
   polite    ends at SIGTERM
-  stubborn  stops allocating at SIGTERM and stays: SIGKILL two seconds later
+  stubborn  takes a little more at SIGTERM, so memory stays under the floor and above half of it, and stays:
+            SIGKILL two seconds later
   greedy    ignores SIGTERM and goes on allocating: SIGKILL under half the floor
 
 For each: the hog is stopped before the cgroup's memory.events counts an oom or an oom_kill, the stand-ins live and
@@ -38,6 +39,7 @@ LIMIT = 256 * 1024 * 1024
 FLOOR = LIMIT // 20
 HOG_STEP = 1024 * 1024      # a hog allocates this much
 HOG_PAUSE = 1 / 16          # this often: 16 MB a second, a tenth of the floor between two looks of the guard
+STUBBORN_MORE = 2            # the steps the stubborn hog takes after SIGTERM: what the kernel then frees of itself does not lift memory above the floor
 BEAT = 0.05
 MANNERS = ("polite", "stubborn", "greedy")
 
@@ -64,10 +66,11 @@ def hog(manner, *place):
         told.append(True)
 
     signal.signal(signal.SIGTERM, on_term)
-    held = []
+    held, more = [], 0
     while True:
-        if manner != "stubborn" or not told:
+        if manner != "stubborn" or not told or more < STUBBORN_MORE:
             held.append(bytearray(b"x") * HOG_STEP)
+            more += bool(told)
         time.sleep(HOG_PAUSE)
 
 
