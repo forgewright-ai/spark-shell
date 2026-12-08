@@ -4148,8 +4148,7 @@ kb2=$(sed -n 's/^KEYBOARD=//p' "$HOME/.config/spark-shell/config" | tr -d '"')
 # the on-screen keyboard (A3.2): shown and hidden by the verb, the step and the tool; spark-bar's keyboard job started
 # through sway with the bar's look, once, and ended by TERM. A stand-in job writes its pid as the real one does
 mkdir -p "$H/osk/bin" "$H/osk/run"
-_okd=''; ! env --default-signal=TERM true 2>/dev/null || _okd='env --default-signal=TERM '   # a runner may start the suite with TERM ignored, and sh cannot trap a signal ignored on entry; sway starts the real job with TERM at its default
-printf '#!/bin/sh\ncase $1 in -t) echo "{\\"human_readable\\":\\"1.10\\"}" ;; --) [ "$2" != exec ] || { printf "%%s\\n" "$3" >> "%s/osk/exec.log"; %ssh -c "$3" </dev/null >/dev/null 2>&1 & } ;; esac\n' "$H" "$_okd" > "$H/osk/bin/swaymsg"
+printf '#!/bin/sh\ncase $1 in -t) echo "{\\"human_readable\\":\\"1.10\\"}" ;; --) [ "$2" != exec ] || { printf "%%s\\n" "$3" >> "%s/osk/exec.log"; sh -c "$3" </dev/null >/dev/null 2>&1 & } ;; esac\n' "$H" > "$H/osk/bin/swaymsg"
 printf '#!/bin/sh\n[ "$1" = keyboard ] || exit 2\necho $$ > "$2"; trap "rm -f \\"$2\\"; exit 0" TERM\nwhile :; do sleep 0.2; done\n' > "$H/osk/spark-bar"
 chmod +x "$H/osk/bin/swaymsg" "$H/osk/spark-bar"
 osk() { SWAYSOCK=$H/osk/sock XDG_RUNTIME_DIR=$H/osk/run SPARK_SHELL_BAR=$H/osk/spark-bar PATH="$H/osk/bin:$H/lx:$PATH" sh "$SH" "$@" 2>&1; }
@@ -4159,13 +4158,13 @@ _okr=$(osk bar panel keyboard | grep -c 'hide the on-screen keyboard')
 [ "$rc" = 0 ] && [ "$out" = 'the on-screen keyboard is on' ] && [ "$out2" = 'the on-screen keyboard is on' ] && kill -0 "${_okp:-0}" 2>/dev/null \
     && [ "$(grep -c . "$H/osk/exec.log")" = 1 ] && grep -q "^env BAR_FONT='.*' BAR_FG=[0-9a-f]* .* '$H/osk/spark-bar' keyboard '$H/osk/run/spark-shell-bar.keyboard'$" "$H/osk/exec.log" && [ "$_okr" = 1 ] \
     && ok "keyboard screen on: spark-bar's keyboard job started once through sway, with the bar's look; the page offers to hide it" || bad "keyboard screen on" "rc=$rc $out | $out2 | $_okr | $(cat "$H/osk/exec.log")"
-rc=0; out=$(osk bar panel keyboard screen off) || rc=$?; _okg=0; kill -0 "${_okp:-0}" 2>/dev/null || _okg=1
+rc=0; out=$(osk bar panel keyboard screen off) || rc=$?; _okg=0; lives "${_okp:-0}" || _okg=1
 _okr=$(osk bar panel keyboard | grep -c 'show the on-screen keyboard')
 [ "$rc" = 0 ] && [ "$out" = 'the on-screen keyboard is off' ] && [ "$_okg" = 1 ] && [ ! -e "$H/osk/run/spark-shell-bar.keyboard" ] && [ "$_okr" = 1 ] \
     && ok "keyboard screen off: the step ends the job, and the page offers to show it again" || bad "keyboard screen off" "rc=$rc $out | $_okg | $_okr"
 out=$(osk desktop keyboard screen toggle); _okp=$(cat "$H/osk/run/spark-shell-bar.keyboard" 2>/dev/null); out2=$(osk desktop keyboard screen toggle)
 rc=0; out3=$(osk desktop keyboard screen up) || rc=$?
-[ "$out" = 'the on-screen keyboard is on' ] && [ "$out2" = 'the on-screen keyboard is off' ] && ! kill -0 "${_okp:-0}" 2>/dev/null && [ "$rc" != 0 ] \
+[ "$out" = 'the on-screen keyboard is on' ] && [ "$out2" = 'the on-screen keyboard is off' ] && ! lives "${_okp:-0}" && [ "$rc" != 0 ] \
     && [ "$(osk desktop keyboard screen off)" = 'the on-screen keyboard is off' ] \
     && ok "keyboard screen toggle: Super+k's, on then off; a word that is no state is refused" || bad "keyboard screen toggle" "$out | $out2 | rc=$rc $out3"
 if [ -r /proc/self/cmdline ]; then   # a pid file left by a job that is gone, its pid another program's now: that one is never ended

@@ -31,7 +31,7 @@ screen_keyboard_on() {
 screen_keyboard_off() {
     _skp=$(screen_keyboard_pid) || { echo "$(tl 'the on-screen keyboard is off')"; return 0; }
     sparkbar_stop "$_skp"
-    ! kill -0 "$_skp" 2>/dev/null || { echo "$(tl 'the on-screen keyboard did not close')"; return 1; }
+    ! screen_keyboard_pid >/dev/null || { echo "$(tl 'the on-screen keyboard did not close')"; return 1; }   # an ended job nobody reaped yet is gone
     bar_redraw; echo "$(tl 'the on-screen keyboard is off')"
 }
 screen_keyboard_set() {   # screen_keyboard_set on|off|toggle -> what it did
