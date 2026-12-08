@@ -196,6 +196,7 @@ impl Window {
         None
     }
     fn font(&self, _: &str) {}
+    fn close(self) {}
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -2146,6 +2147,9 @@ fn main() {
     // the cursor blinking and keys echoed, for as long as the slowest took: 1.5 s once on the box (#60)
     for s in app.servers.iter_mut() {
         s.close_stdin();
+    }
+    if let Some(w) = window.take() {
+        w.close();
     }
     std::process::exit(code);
 }

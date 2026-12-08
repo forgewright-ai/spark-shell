@@ -337,15 +337,15 @@ impl Face {
         }
     }
 
-    fn close(&mut self) {
+    fn close(self) {
         match self {
-            Face::Term(t) => {
+            Face::Term(mut t) => {
                 let _ = execute!(t.backend_mut(), DisableMouseCapture, LeaveAlternateScreen);
                 let _ = terminal::disable_raw_mode();
                 let _ = t.show_cursor();
             }
             #[cfg(target_os = "linux")]
-            Face::Own(_) => {}
+            Face::Own(w) => w.handle.close(),
         }
     }
 }

@@ -10011,17 +10011,21 @@ mkdir -p "/$lw_etc"
 cat > "/$lw_etc/run" <<EOF
 #!/bin/sh
 echo "run \$*" >> "$lw_d/log"
-[ ! -e "$lw_d/no-window" ] || exit 3
+[ ! -e "$lw_d/exit" ] || exit "\$(cat "$lw_d/exit")"
 EOF
 chmod +x "/$lw_etc/run"
 PATH="$lw_d/bin:$PATH" sh "$lw_d/window" >/dev/null 2>&1
 [ "$(cat "$lw_d/log")" = "$(printf 'swaymsg focus output "HDMI-A-1"\nrun --window\nswaymsg exit')" ] \
     && ok "template/login/window: the screen at 0 0 is focused first, so the login opens on the main screen; its own window, then sway ends with it (#116)" || bad "login window main screen" "$(cat "$lw_d/log" 2>&1)"
-: > "$lw_d/log"; : > "$lw_d/no-window"
-PATH="$lw_d/bin:$PATH" sh "$lw_d/window" >/dev/null 2>&1
-[ "$(cat "$lw_d/log")" = "$(printf 'swaymsg focus output "HDMI-A-1"\nrun --window\nfoot -c /%s/foot.ini -a spark-login /%s/run\nswaymsg exit' "$lw_etc" "$lw_etc")" ] \
-    && ok "template/login/window: where no window opens, or it goes before a login, a terminal holds the form" || bad "login window fallback" "$(cat "$lw_d/log" 2>&1)"
-: > "$lw_d/log"; rm -f "$lw_d/no-window"
+: > "$lw_d/log"; _lwf=''
+for _lwc in 3 4 139 1; do
+    : > "$lw_d/log"; echo "$_lwc" > "$lw_d/exit"
+    PATH="$lw_d/bin:$PATH" sh "$lw_d/window" >/dev/null 2>&1
+    if grep -q '^foot ' "$lw_d/log"; then _lwf="$_lwf $_lwc"; fi
+done
+[ "$_lwf" = ' 3 4' ] && [ "$(tail -1 "$lw_d/log")" = 'swaymsg exit' ] \
+    && ok "template/login/window: a terminal holds the form only where no window opens (3) or it went before a login (4); a crash after a login begins no other sign-in" || bad "login window fallback" "foot after:$_lwf; $(cat "$lw_d/log" 2>&1)"
+: > "$lw_d/log"; rm -f "$lw_d/exit"
 printf '%s\n' 'workspace 1 output "Lenovo Group Limited T24i-30 V30A1"' 'workspace 1 output "x; exec id"' > "/$lw_etc/screens.conf"
 PATH="$lw_d/bin:$PATH" sh "$lw_d/window" >/dev/null 2>&1; _lw1=$(sed -n 1p "$lw_d/log")
 : > "$lw_d/log"; printf '%s\n' 'workspace 1 output "x; exec id"' 'workspace 1 output "x$(id)"' > "/$lw_etc/screens.conf"

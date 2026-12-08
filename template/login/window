@@ -10,6 +10,8 @@ main=$(sed -n 's/^workspace 1 output "\([A-Za-z0-9 ._:()+\/,-]*\)"$/\1/p' /@LOGI
 [ -z "$main" ] || swaymsg "focus output \"$main\"" >/dev/null 2>&1 || :
 # the pictures come first, so the screens go from black to whole, once
 sleep 0.2
-# a window of its own, drawn at its screen's size alone; where none opens, a terminal holds the form
-/@LOGIN_ETC@/run --window || foot -c /@LOGIN_ETC@/foot.ini -a spark-login /@LOGIN_ETC@/run
+# a window of its own, drawn at its screen's size alone. A terminal holds the form only where none opens (3) or
+# it went before a login (4): after a login, a crash on the way out must not begin another sign-in
+/@LOGIN_ETC@/run --window
+case $? in 3|4) foot -c /@LOGIN_ETC@/foot.ini -a spark-login /@LOGIN_ETC@/run ;; esac
 swaymsg exit
