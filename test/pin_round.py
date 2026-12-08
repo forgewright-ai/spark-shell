@@ -19,9 +19,12 @@ pin to write, no row ran, and the commit that wrote the pin took the whole run. 
   pin_round.py jobs PART...     ci.yml's build jobs for those parts
   pin_round.py builds           a run's jobs (the API's JSON) on stdin -> "ok", or "stale JOB..." when the only
                                 failures are builds at their pin step; exit 1 on any other failure of a build
-  pin_round.py parent [JOB...]  the parent's run's jobs on stdin, JOB... what its lane asked for -> "full" when every
-                                job ran, "lane" when its lane skipped some; exit 1 when a job that was asked for
-                                did not pass, or was skipped, or anything else failed
+  pin_round.py parent PARTS [JOB...]
+                                the parent's run's jobs on stdin; PARTS the parts the commit pins, in one word
+                                ("bar guard"), JOB... what the parent's lane asked for -> "full" when every job
+                                ran, "lane" when its lane skipped some; exit 1 when the stale builds are not
+                                those parts exactly, when a job that was asked for did not pass or was skipped,
+                                or when anything else failed
   pin_round.py landed PART...   the pin lane run's jobs on stdin -> "ok"; exit 1 unless it passed with those builds
   pin_round.py                  its own cases
 
@@ -101,9 +104,11 @@ def builds(run):
     return ("stale " + " ".join(old)) if old else "ok", True
 
 
-def parent(run, asked=()):
+def parent(run, named, asked=()):
     """("full" | "lane", True) when nothing failed but stale builds and green, and every job that was asked for ran.
 
+    NAMED is the parts the commit pins: they must be the stale builds, all of them and no other. A stale pin the
+    commit does not write stays stale, and a part it pins whose build held was not proven by these rows' binary.
     ASKED is what the parent's lane asked for. A skipped job is a pass only when the lane did not ask for it: a job
     skipped because one it needs failed proved nothing. With no ASKED, only a run that skipped nothing passes."""
     jobs = by_name(run)
@@ -112,6 +117,8 @@ def parent(run, asked=()):
     old = [name for name in BUILDS.values() if name in jobs and stale(jobs[name])]
     if not old:
         return "the parent's run had no stale pin", False
+    if not named or any(part not in BUILDS for part in named) or {BUILDS[part] for part in named} != set(old):
+        return "the commit pins %s, and the parent's stale builds are %s" % (" ".join(named) or "nothing", " ".join(old)), False
     for name in tuple(ROWS) + ("lint", "plan", "pins") + tuple(asked):
         if name not in jobs or not (passed(jobs[name]) or name in old):
             return "the parent's run did not pass %s" % name, False
@@ -182,19 +189,25 @@ def self_test():
         ("builds: a build missing", builds(run_of(**{k: v for k, v in base.items() if k != "guard"}))[1], False),
         ("builds: a page of the jobs, not the whole", builds(dict(run_of(**base), total_count=40))[1], False),
         ("builds: no JSON of a run", builds({})[1], False),
-        ("parent: every row passed", parent(run_of(**dict(base, bar=pin, green="failure"), **rows)), ("full", True)),
-        ("parent: the fast lane's rows passed", parent(run_of(**dict(base, bar=pin, green="failure"), **fast), ["debian", "fedora", "bar"]), ("lane", True)),
-        ("parent: a skipped job and no word of what was asked", parent(run_of(**dict(base, bar=pin, green="failure"), **fast))[1], False),
-        ("parent: a job that was asked for was skipped", parent(run_of(**dict(base, bar=pin, green="failure"), **fast), ["debian", "fedora", "bar", "dialog"])[1], False),
-        ("parent: a job that was asked for is not in the run", parent(run_of(**dict(base, bar=pin, green="failure"), **rows), ["debian", "nonesuch"])[1], False),
-        ("parent: no stale pin", parent(run_of(**dict(base, green=ok), **rows))[1], False),
-        ("parent: a row failed", parent(run_of(**dict(base, bar=pin, green="failure"), **dict(rows, void="failure")))[1], False),
-        ("parent: a row cancelled", parent(run_of(**dict(base, bar=pin, green="failure"), **dict(rows, macos="cancelled")))[1], False),
-        ("parent: a row still running", parent(run_of(**dict(base, bar=pin, green="failure"), **dict(rows, desktop="running")))[1], False),
-        ("parent: no row ran (the old stop, or a pin lane)", parent(run_of(**dict(base, bar=pin, green="failure"), **none), ["bar"])[1], False),
-        ("parent: lint failed", parent(run_of(**dict(base, lint="failure", bar=pin, green="failure"), **rows))[1], False),
-        ("parent: green not over", parent(run_of(**dict(base, bar=pin, green="running"), **rows))[1], False),
-        ("parent: a build failed in its tests", parent(run_of(**dict(base, bar=pin, ear=("failure", "the format, clippy and the tests"), green="failure"), **rows))[1], False),
+        ("parent: every row passed", parent(run_of(**dict(base, bar=pin, green="failure"), **rows), ["bar"]), ("full", True)),
+        ("parent: the fast lane's rows passed", parent(run_of(**dict(base, bar=pin, green="failure"), **fast), ["bar"], ["debian", "fedora", "bar"]), ("lane", True)),
+        ("parent: a skipped job and no word of what was asked", parent(run_of(**dict(base, bar=pin, green="failure"), **fast), ["bar"])[1], False),
+        ("parent: a job that was asked for was skipped", parent(run_of(**dict(base, bar=pin, green="failure"), **fast), ["bar"], ["debian", "fedora", "bar", "dialog"])[1], False),
+        ("parent: a job that was asked for is not in the run", parent(run_of(**dict(base, bar=pin, green="failure"), **rows), ["bar"], ["debian", "nonesuch"])[1], False),
+        ("parent: no stale pin", parent(run_of(**dict(base, green=ok), **rows), ["bar"])[1], False),
+        ("parent: a row failed", parent(run_of(**dict(base, bar=pin, green="failure"), **dict(rows, void="failure")), ["bar"])[1], False),
+        ("parent: a row cancelled", parent(run_of(**dict(base, bar=pin, green="failure"), **dict(rows, macos="cancelled")), ["bar"])[1], False),
+        ("parent: a row still running", parent(run_of(**dict(base, bar=pin, green="failure"), **dict(rows, desktop="running")), ["bar"])[1], False),
+        ("parent: no row ran (the old stop, or a pin lane)", parent(run_of(**dict(base, bar=pin, green="failure"), **none), ["bar"], ["bar"])[1], False),
+        ("parent: lint failed", parent(run_of(**dict(base, lint="failure", bar=pin, green="failure"), **rows), ["bar"])[1], False),
+        ("parent: green not over", parent(run_of(**dict(base, bar=pin, green="running"), **rows), ["bar"])[1], False),
+        ("parent: a build failed in its tests", parent(run_of(**dict(base, bar=pin, ear=("failure", "the format, clippy and the tests"), green="failure"), **rows), ["bar"])[1], False),
+        ("parent: two stale, one pinned", parent(run_of(**dict(base, bar=pin, guard=("failure", "the sha256 component/guard/guard.env pins"), green="failure"), **rows), ["guard"])[1], False),
+        ("parent: two stale, both pinned", parent(run_of(**dict(base, bar=pin, guard=("failure", "the sha256 component/guard/guard.env pins"), green="failure"), **rows), ["bar", "guard"]), ("full", True)),
+        ("parent: a pinned part whose build held", parent(run_of(**dict(base, bar=pin, green="failure"), **rows), ["bar", "ear"])[1], False),
+        ("parent: another part pinned than the stale one", parent(run_of(**dict(base, bar=pin, green="failure"), **rows), ["ear"])[1], False),
+        ("parent: no part named", parent(run_of(**dict(base, bar=pin, green="failure"), **rows), [])[1], False),
+        ("parent: a part that is none", parent(run_of(**dict(base, bar=pin, green="failure"), **rows), ["nonesuch"])[1], False),
         ("landed: the pin lane passed", landed(run_of(plan=ok, lint=ok, bar=ok, pins=ok, green=ok, **dict(none, ear="skipped")), ["bar"]), ("ok", True)),
         ("landed: its build failed", landed(run_of(plan=ok, lint=ok, bar=pin, pins=ok, green="failure", **none), ["bar"])[1], False),
         ("landed: the build was skipped", landed(run_of(plan=ok, lint=ok, bar="skipped", pins=ok, green=ok, **none), ["bar"])[1], False),
@@ -231,14 +244,14 @@ def main(argv):
     if verb == "jobs" and rest and all(part in BUILDS for part in rest):
         print(" ".join(BUILDS[part] for part in rest))
         return 0
-    if verb in ("builds", "parent", "landed") and (verb != "builds" or not rest):
+    if verb in ("builds", "parent", "landed") and (verb != "builds" or not rest) and (verb != "parent" or rest):
         try:
             run = json.load(sys.stdin)
         except ValueError:
             run = {}
         if not isinstance(run, dict):
             run = {}
-        said, good = builds(run) if verb == "builds" else parent(run, rest) if verb == "parent" else landed(run, rest)
+        said, good = builds(run) if verb == "builds" else parent(run, rest[0].split(), rest[1:]) if verb == "parent" else landed(run, rest)
         print(said)
         return 0 if good else 1
     print(__doc__.strip().splitlines()[0], file=sys.stderr)

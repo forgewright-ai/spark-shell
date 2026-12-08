@@ -97,9 +97,10 @@ jobs:
                       --jq '(.jobs | length) > 0 and all(.jobs[]; .conclusion == "success")' 2>/dev/null | grep -qx true; then full=$id; break; fi
               done
           fi
-          # a push that writes pins alone: its parent's run, when it failed by those pins and by nothing else. On a
-          # branch every job the parent's lane asked for must have passed there; on main the parent's run must have run
-          # every job, and this commit's own pin lane run must have passed. Anything else runs as before
+          # a push that writes pins alone: its parent's run, when it failed by those pins, all of them and no other, and
+          # by nothing else. On a branch every job the parent's lane asked for must have passed there; a branch with no
+          # merge-base names no lane, and then, as on main, the parent's run must have run every job. On main this
+          # commit's own pin lane run must have passed too. Anything else runs as before
           pinned=''; parts=''
           if [ "$EVENT" = push ] && [ -z "$full" ]; then parts=$(python3 -I test/pin_round.py parts); fi
           if [ -n "$parts" ]; then
@@ -112,7 +113,7 @@ jobs:
               fi
               for id in $(runs_of "$parent"); do
                   # shellcheck disable=SC2086   # the jobs asked for, a word each
-                  if said=$(jobs_of "$id" | python3 -I test/pin_round.py parent $asked); then
+                  if said=$(jobs_of "$id" | python3 -I test/pin_round.py parent "$parts" $asked); then
                       if [ "$REF" != refs/heads/main ]; then pinned=$id; break; fi
                       [ "$said" = full ] || continue
                       for own in $(runs_of "$SHA"); do
