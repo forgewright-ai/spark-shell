@@ -30,8 +30,9 @@ tmpd() { _td=$(mktemp -d) && printf '%s\n' "$_td" >> "$TMPDIRS" && printf '%s\n'
 # the suite's own exit status kept: under set -e a command of the trap that failed (a chmod in a tree a test left) ended
 # the suite with 1 after 0 failed
 _rc=0   # set again inside the trap; named here so shellcheck sees it
+# the trap below also ends the on-screen keyboard's stand-in, by KILL, when the suite stops between its show and its hide
 _ended=1   # empty while a run holds sections: one that stops before its last line (set -e, a command no test guards) says so, with the status, in place of ending without a word
-trap '_rc=$?; [ -z "${NSTAND:-}" ] || kill "$NSTAND" 2>/dev/null || :; [ -n "$_ended" ] || printf "  FAIL the suite stopped before its end   status %s, at the command after the last line above\n" "$_rc"; while IFS= read -r _td; do [ -z "$_td" ] || { chmod -R u+rwX "$_td" 2>/dev/null || :; rm -rf "$_td" 2>/dev/null || :; }; done < "$TMPDIRS" || :; rm -f "$TMPDIRS" || :; exit "$_rc"' EXIT
+trap '_rc=$?; [ -z "${NSTAND:-}" ] || kill "$NSTAND" 2>/dev/null || :; [ ! -s "${H:-/nonexistent}/osk/run/spark-shell-bar.keyboard" ] || kill -9 "$(cat "$H/osk/run/spark-shell-bar.keyboard")" 2>/dev/null || :; [ -n "$_ended" ] || printf "  FAIL the suite stopped before its end   status %s, at the command after the last line above\n" "$_rc"; while IFS= read -r _td; do [ -z "$_td" ] || { chmod -R u+rwX "$_td" 2>/dev/null || :; rm -rf "$_td" 2>/dev/null || :; }; done < "$TMPDIRS" || :; rm -f "$TMPDIRS" || :; exit "$_rc"' EXIT
 # never the person's own session: a test that notifies, locks or asks a compositor must reach none of it,
 # whatever the shell that started the suite carries
 unset WAYLAND_DISPLAY SWAYSOCK I3SOCK DISPLAY DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR TMUX TMUX_PANE
