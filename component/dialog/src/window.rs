@@ -99,6 +99,9 @@ enum Cmd {
 /// How long a family is waited for: pango finds one in a few milliseconds, behind a frame being painted at most.
 const FACE_WAIT: Duration = Duration::from_secs(1);
 
+/// How long a closing window's thread is waited for: it ends on its next turn, within a frame.
+const CLOSE_WAIT: Duration = Duration::from_secs(1);
+
 /// The most a paste brings: a megabyte of text.
 const PASTE_MOST: u64 = 1 << 20;
 /// How long a paste waits for the program that holds the text.
@@ -126,6 +129,8 @@ pub struct Handle {
     pub px: (u32, u32),
     scale: Arc<AtomicI32>,
     tx: Sender<Cmd>,
+    /// Closed when the window's thread has ended.
+    done: mpsc::Receiver<()>,
 }
 
 impl Handle {
@@ -172,6 +177,13 @@ impl Handle {
     pub fn when_drawn(&self) {
         let _ = self.tx.send(Cmd::Drawn);
     }
+    /// The window closed, its thread's end waited for: a program that leaves while the thread still paints has
+    /// the libraries it paints with torn down under it, and the thread crashes.
+    pub fn close(self) {
+        let Handle { tx, done, .. } = self;
+        drop(tx);
+        let _ = done.recv_timeout(CLOSE_WAIT);
+    }
 }
 
 /// The window opened on a thread of its own. The error says what is missing: a library, the compositor, the font.
@@ -181,9 +193,11 @@ pub fn open(setup: Setup, send: impl Fn(Out) + Send + Sync + 'static) -> Result<
     let size = (setup.cols, setup.rows);
     let scale = Arc::new(AtomicI32::new(1));
     let shared = scale.clone();
+    let (done_tx, done) = mpsc::channel::<()>();
     std::thread::Builder::new()
         .name("window".into())
         .spawn(move || {
+            let _done = done_tx;
             let send: Say = Arc::new(send);
             let (mut event_loop, mut state) = match State::new(setup, rx, send, shared) {
                 Ok(s) => s,
@@ -227,6 +241,7 @@ pub fn open(setup: Setup, send: impl Fn(Out) + Send + Sync + 'static) -> Result<
         px,
         scale,
         tx,
+        done,
     })
 }
 

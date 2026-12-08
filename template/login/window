@@ -10,6 +10,11 @@ main=$(sed -n 's/^workspace 1 output "\([A-Za-z0-9 ._:()+\/,-]*\)"$/\1/p' /@LOGI
 [ -z "$main" ] || swaymsg "focus output \"$main\"" >/dev/null 2>&1 || :
 # the pictures come first, so the screens go from black to whole, once
 sleep 0.2
-# a window of its own, drawn at its screen's size alone; where none opens, a terminal holds the form
-/@LOGIN_ETC@/run --window || foot -c /@LOGIN_ETC@/foot.ini -a spark-login /@LOGIN_ETC@/run
+# a window of its own, drawn at its screen's size alone. Where it ends without a login (none opens, it went, or it
+# crashed), a terminal holds the form. After a login (the mark is written once greetd has the session), a crash on
+# the way out begins no other sign-in. The mark goes first: one left from before suppresses nothing
+mark=$XDG_RUNTIME_DIR/signed-in
+rm -f "$mark"
+/@LOGIN_ETC@/run --window --signed-in "$mark" || [ -e "$mark" ] || foot -c /@LOGIN_ETC@/foot.ini -a spark-login /@LOGIN_ETC@/run --signed-in "$mark"
+rm -f "$mark"
 swaymsg exit
