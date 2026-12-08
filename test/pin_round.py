@@ -31,6 +31,7 @@ pin to write, no row ran, and the commit that wrote the pin took the whole run. 
 A verdict is said only of what the JSON holds: a job still running, cancelled or missing is never a pass.
 """
 import json
+import os
 import re
 import subprocess
 import sys
@@ -64,27 +65,35 @@ def parts(rev="HEAD"):
 
 
 def by_name(run):
-    """name -> job, of a run's jobs; nothing when the JSON is not the whole run."""
+    """name -> its jobs, of a run's jobs; nothing when the JSON is not the whole run.
+
+    A job with a matrix is listed once for each of its rows, as "arch (base layout console bar)", and by its bare name
+    when it was skipped: the name is the text before " (", and its jobs are all of them."""
     jobs = run.get("jobs")
     if not isinstance(jobs, list) or not jobs or run.get("total_count") != len(jobs):
         return {}
-    return {job.get("name"): job for job in jobs}
+    named = {}
+    for job in jobs:
+        if not isinstance(job, dict) or not isinstance(job.get("name"), str) or not job["name"]:
+            return {}
+        named.setdefault(job["name"].split(" (")[0], []).append(job)
+    return named
 
 
-def stale(job):
+def stale(group):
     """A build that failed at its pin step and at nothing else."""
-    if job.get("status") != "completed" or job.get("conclusion") != "failure":
+    if len(group) != 1 or group[0].get("status") != "completed" or group[0].get("conclusion") != "failure":
         return False
-    failed = [step for step in job.get("steps") or [] if step.get("conclusion") not in ("success", "skipped")]
+    failed = [step for step in group[0].get("steps") or [] if step.get("conclusion") not in ("success", "skipped")]
     return len(failed) == 1 and bool(PIN_STEP.match(failed[0].get("name") or ""))
 
 
-def passed(job):
-    return job.get("status") == "completed" and job.get("conclusion") == "success"
+def passed(group):
+    return bool(group) and all(job.get("status") == "completed" and job.get("conclusion") == "success" for job in group)
 
 
-def skipped(job):
-    return job.get("status") == "completed" and job.get("conclusion") == "skipped"
+def skipped(group):
+    return bool(group) and all(job.get("status") == "completed" and job.get("conclusion") == "skipped" for job in group)
 
 
 def builds(run):
@@ -94,12 +103,12 @@ def builds(run):
         return "the run's jobs could not be read whole", False
     old = []
     for name in BUILDS.values():
-        job = jobs.get(name)
-        if job is None:
+        group = jobs.get(name)
+        if group is None:
             return "no job %s in the run" % name, False
-        if stale(job):
+        if stale(group):
             old.append(name)
-        elif not (passed(job) or skipped(job)):
+        elif not (passed(group) or skipped(group)):
             return "%s did not pass, and not by its pin alone" % name, False
     return ("stale " + " ".join(old)) if old else "ok", True
 
@@ -110,7 +119,8 @@ def parent(run, named, asked=()):
     NAMED is the parts the commit pins: they must be the stale builds, all of them and no other. A stale pin the
     commit does not write stays stale, and a part it pins whose build held was not proven by these rows' binary.
     ASKED is what the parent's lane asked for. A skipped job is a pass only when the lane did not ask for it: a job
-    skipped because one it needs failed proved nothing. With no ASKED, only a run that skipped nothing passes."""
+    skipped because one it needs failed proved nothing. With no ASKED, only a run that skipped nothing passes. A
+    job with a matrix passed when every row of it did."""
     jobs = by_name(run)
     if not jobs:
         return "the parent's run could not be read whole", False
@@ -123,17 +133,17 @@ def parent(run, named, asked=()):
         if name not in jobs or not (passed(jobs[name]) or name in old):
             return "the parent's run did not pass %s" % name, False
     full = True
-    for name, job in jobs.items():
+    for name, group in jobs.items():
         if name in old or name == "green":
             continue
-        if skipped(job):
+        if skipped(group):
             if not asked or name in asked:
                 return "the parent's run skipped %s" % name, False
             full = False
-        elif not passed(job):
+        elif not passed(group):
             return "the parent's run did not pass %s" % name, False
     green = jobs.get("green")
-    if green is None or green.get("status") != "completed":
+    if green is None or len(green) != 1 or green[0].get("status") != "completed":
         return "the parent's run is not over", False
     return "full" if full else "lane", True
 
@@ -149,10 +159,41 @@ def landed(run, named):
     for name in must:
         if name not in jobs or not passed(jobs[name]):
             return "the pin lane's run did not pass %s" % name, False
-    for name, job in jobs.items():
-        if not (passed(job) or skipped(job)):
+    for name, group in jobs.items():
+        if not (passed(group) or skipped(group)):
             return "the pin lane's run did not pass %s" % name, False
     return "ok", True
+
+
+def real(name, **change):
+    """A run GitHub answered with, kept beside this file (the name, status, conclusion and steps of each job), changed:
+    JOB=conclusion sets every row of that job, JOB=(conclusion, step) fails that step of it too, ROW=n=conclusion
+    sets the n-th row of a matrix alone."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), name), encoding="utf-8") as f:
+        run = json.load(f)
+    for key, said in change.items():
+        key = key.replace("_", "-")
+        row = None
+        if isinstance(said, str) and "=" in said:
+            row, said = said.split("=")
+        rows = [job for job in run["jobs"] if job["name"].split(" (")[0] == key]
+        assert rows, key
+        for n, job in enumerate(rows):
+            if row is not None and n != int(row):
+                continue
+            job["conclusion"] = said if isinstance(said, str) else said[0]
+            if not isinstance(said, str):
+                steps = [step for step in job["steps"] if step["name"] == said[1]]
+                assert len(steps) == 1, said[1]
+                steps[0]["conclusion"] = "failure"
+    return run
+
+
+def full_jobs():
+    """What test/lane.sh's full lane asks for: the names ci.yml's jobs carry."""
+    with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "lane.sh"), encoding="utf-8") as f:
+        found = re.search(r"^FULL_JOBS='([^']*)'$", f.read(), re.M)
+    return found.group(1).split() if found else []
 
 
 def run_of(**jobs):
@@ -219,6 +260,31 @@ def self_test():
         ("pin file: a part's own", bool(PIN_FILE.match("component/bar/bar.env")), True),
         ("pin file: a distro's list", bool(PIN_FILE.match("distro/void.env")), False),
         ("pin file: another's name", bool(PIN_FILE.match(other)), False),
+    ]
+    # the same verdicts on what GitHub answers: a run of every job (48055546353), where a job with a matrix is a job a
+    # row, each under its own name; and a run the old pins job stopped (48031063867), its rows skipped under bare names
+    bar_pin = ("failure", "the sha256 component/bar/bar.env pins")
+    asked = full_jobs()
+    cases += [
+        ("real: the full lane's names", len(asked) >= 20 and "arch" in asked and "desktop" in asked, True),
+        ("real: every job the full lane asks for is in a full run", [name for name in asked if name not in by_name(real("pin_round_full.json"))], []),
+        ("real: a matrix is a job a row", (len(by_name(real("pin_round_full.json"))["arch"]), len(by_name(real("pin_round_full.json"))["desktop"])), (2, 7)),
+        ("real: a green run's builds", builds(real("pin_round_full.json")), ("ok", True)),
+        ("real: a green run is no parent", parent(real("pin_round_full.json"), ["bar"], asked)[1], False),
+        ("real: every row ran on a stale bar", parent(real("pin_round_full.json", bar=bar_pin, green="failure"), ["bar"], asked), ("full", True)),
+        ("real: the same on main, with no word of what was asked", parent(real("pin_round_full.json", bar=bar_pin, green="failure"), ["bar"]), ("full", True)),
+        ("real: its builds", builds(real("pin_round_full.json", bar=bar_pin, green="failure")), ("stale bar", True)),
+        ("real: one row of the desktop's seven failed", parent(real("pin_round_full.json", bar=bar_pin, green="failure", desktop="3=failure"), ["bar"], asked)[1], False),
+        ("real: one row of arch's two cancelled", parent(real("pin_round_full.json", bar=bar_pin, green="failure", arch="1=cancelled"), ["bar"], asked)[1], False),
+        ("real: one row of the desktop's seven skipped", parent(real("pin_round_full.json", bar=bar_pin, green="failure", desktop="0=skipped"), ["bar"], asked)[1], False),
+        ("real: the desktop skipped whole", parent(real("pin_round_full.json", bar=bar_pin, green="failure", desktop="skipped"), ["bar"], asked)[1], False),
+        ("real: the dialog's tests skipped, their build stale", parent(real("pin_round_full.json", dialog_build=("failure", "the sha256 component/dialog/dialog.env pins"), dialog="skipped", green="failure"), ["dialog"], asked)[1], False),
+        ("real: bar failed in its tests", builds(real("pin_round_full.json", bar=("failure", "the format, clippy and the tests")))[1], False),
+        ("real: the run the old pins job stopped, its builds", builds(real("pin_round_stopped.json")), ("stale bar", True)),
+        ("real: the run the old pins job stopped is no parent", parent(real("pin_round_stopped.json"), ["bar"], asked)[1], False),
+        ("real: nor with no word of what was asked", parent(real("pin_round_stopped.json"), ["bar"])[1], False),
+        ("real: a full run is no pin lane's", landed(real("pin_round_full.json"), ["bar"]), ("ok", True)),
+        ("real: a pin lane's run with a row of the desktop failed", landed(real("pin_round_full.json", desktop="5=failure"), ["bar"])[1], False),
     ]
     bad = 0
     for name, got, want in cases:
