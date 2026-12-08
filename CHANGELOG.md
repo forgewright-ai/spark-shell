@@ -1,5 +1,10 @@
 # Changelog
 
+## v0.201.1
+
+- Dictation types nothing more once its window loses the focus or
+  closes: no word, correction or suffix lands in another window.
+
 ## v0.200
 
 - Clipboard history: Super+Shift+V opens the last 50 texts you copied.
