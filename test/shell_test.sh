@@ -251,7 +251,7 @@ while [ $# -gt 0 ]; do
 done
 if [ -n "$follow" ]; then
     echo $$ > "$HOME/players.follow"; last=''
-    while :; do now=$(cksum < "$HOME/players" 2>/dev/null || :); [ "$now" = "$last" ] || { last=$now; echo changed; }; sleep 0.1; done
+    while :; do now=$(cksum 2>/dev/null < "$HOME/players" || :); [ "$now" = "$last" ] || { last=$now; echo changed; }; sleep 0.1; done
 fi
 [ -s "$HOME/players" ] || exit 1
 case $act in
@@ -1415,7 +1415,7 @@ else
     # an update that brings a new spark-bar starts the pad again before that bar is installed: the pad then runs with no
     # word of the bar (WINPAD_BAR_STATE empty), stands off it and takes no drop on it. on starts it again once spark's bar
     # draws, and the pad that runs after knows the bar's state file; a pad that knows it is named by no row (v0.170.2)
-    padsweep() { for _pw in /proc/[0-9]*; do tr '\0' ' ' < "$_pw/cmdline" 2>/dev/null | grep -qF "$psd/spark-winpad" && kill "${_pw#/proc/}" 2>/dev/null; done; sleep 0.3; rm -f "$plock"; }   # every stand-in pad and its keeper ended, by this test's own path: a run of on starts some
+    padsweep() { for _pw in /proc/[0-9]*; do tr '\0' ' ' 2>/dev/null < "$_pw/cmdline" | grep -qF "$psd/spark-winpad" && kill "${_pw#/proc/}" 2>/dev/null; done; sleep 0.3; rm -f "$plock"; }   # every stand-in pad and its keeper ended, by this test's own path: a run of on starts some
     padheld() { i=0; while [ "$(cat "$plock" 2>/dev/null)" != "$1" ] && [ "$i" -lt 50 ]; do sleep 0.1; i=$((i + 1)); done; }   # padheld PID -- the lock is that pad's
     padenv() { tr '\0' '\n' < "/proc/$(cat "$plock" 2>/dev/null)/environ" 2>/dev/null | sed -n 's/^WINPAD_BAR_STATE=//p'; }   # -> the bar's state file the pad that runs was started with
     padbar() { rm -f "$pslog"; XDG_RUNTIME_DIR=$H/padrun SPARK_SHELL_BAR=$psd/spark-bar SPARK_SHELL_WINPAD=$psd/spark-winpad SWAYSOCK=/nonexistent PATH="$psd:$PATH" sh "$SH" on --yes "$@" 2>&1; }   # as padon, where spark's bar draws
@@ -3729,7 +3729,7 @@ chmod +x "$H/lx/swaylock" "$H/lx/pgrep" "$H/lx/grim" "$H/lx/slurp" "$H/lx/wl-cop
 theme_fixture '#ff5555'
 printf 'DESKTOP=sway\n' > "$HOME/.config/spark-shell/config"
 rc=0; out=$(WAYLAND_DISPLAY=wayland-1 PATH="$H/lx:$PATH" sh "$SH" desktop lock 2>&1) || rc=$?
-args=$(paste -sd ' ' - < "$HOME/swaylock.args" 2>/dev/null)
+args=$(paste -sd ' ' - 2>/dev/null < "$HOME/swaylock.args")
 [ "$rc" = 0 ] && case " $args " in *" --daemonize --color 000000 --font DejaVu Sans Mono --font-size 20 "*) true ;; *) false ;; esac \
     && case " $args " in *" --ring-color ff5555 "*) true ;; *) false ;; esac && case " $args " in *" --ring-wrong-color aa0000 "*) true ;; *) false ;; esac \
     && ! case " $args " in *indicator-idle-visible*) true ;; *) false ;; esac \
@@ -3737,7 +3737,7 @@ args=$(paste -sd ' ' - < "$HOME/swaylock.args" 2>/dev/null)
 case " $args " in *" --inside-color 000000e6 "*" --layout-text-color aaaaaa --layout-bg-color 000000e6 --layout-border-color 00000000 "*) ok "desktop lock: the keyboard's layout under the ring sits on the ring's own inside, in the text color, no border (#57)" ;; *) bad "lock layout label" "$args" ;; esac
 printf 'DESKTOP=sway\nWALLPAPER=ripples\n' > "$HOME/.config/spark-shell/config"; rm -f "$HOME/swaylock.args"
 WAYLAND_DISPLAY=wayland-1 PATH="$H/lx:$PATH" sh "$SH" desktop lock >/dev/null 2>&1 || :
-args=$(paste -sd ' ' - < "$HOME/swaylock.args" 2>/dev/null)
+args=$(paste -sd ' ' - 2>/dev/null < "$HOME/swaylock.args")
 case " $args " in *" --image $REPO/gallery/wallpaper/ripples.png --scaling fill "*) ok "desktop lock: a wallpaper picture is the lock's picture, filled" ;; *) bad "lock picture" "$args" ;; esac
 # a theme.env that will not load: the lock still comes up, in the VGA's colors
 printf 'THEME_BG=$(oops)\n' > "$HOME/.config/spark/theme.env.bad"; cp "$HOME/.config/spark/theme.env" "$HOME/.config/spark/theme.env.good"; cp "$HOME/.config/spark/theme.env.bad" "$HOME/.config/spark/theme.env"; rm -f "$HOME/swaylock.args"
@@ -3761,7 +3761,7 @@ lockrun 42 43 44
 printf 'DESKTOP=sway\nWALLPAPER=ripples\n' > "$HOME/.config/spark-shell/config"
 lockstat 40; ( sleep 0.7; lockstat 41 ) & lockrun 45 41; l1=$rc; [ ! -e "$HOME/swaylock.args" ] || l1="$l1 a second"; grep -q ' 40 41 ' "$H/lproc/41/stat" || l1="$l1 too early"; wait $!
 lockstat 40; ( sleep 0.7; echo 45 > "$H/gone"; mv "$H/gone" "$HOME/locked"; rm -rf "$H/lproc/45" ) & lockrun 45 41; l2=$rc; grep -qx -- --image "$HOME/swaylock.args" || l2="$l2 no lock"; wait $!
-lockstat 40; lockrun 41; l3=$rc; l3a=$(paste -sd ' ' - < "$HOME/swaylock.args" 2>/dev/null)
+lockstat 40; lockrun 41; l3=$rc; l3a=$(paste -sd ' ' - 2>/dev/null < "$HOME/swaylock.args")
 case $l3a in '--daemonize --config /dev/null --color '*) ;; *) l3="$l3 $l3a" ;; esac
 [ "$l1" = 0 ] && [ "$l2" = 0 ] && [ "$l3" = 0 ] && ok "desktop lock: a lock still reading its pictures is waited for and never said to be one; one that goes leaves this one to lock, one that takes too long a plain one" || bad "lock starting" "$l1 | $l2 | $l3"
 # a lock that ends as it is looked at: its stat opens and reads as nothing, and it is no lock
@@ -5123,7 +5123,7 @@ EAR_HOLD
 chmod +x "$H/vx/ear-hold"
 sed -i.bak '/^VOICE_ENGINE=/d' "$cfg"; rm -f "$cfg.bak"; printf 'VOICE_ENGINE=%s\n' "$H/vx/ear-hold" >> "$cfg"
 vclean; vrun toggle; _vt1=$out; sleep 0.6
-_vt2=$(tr '\n' ' ' < "$vstate" 2>/dev/null); _vt3=$(cat "$H/run/spark-shell-voice/pid" 2>/dev/null)
+_vt2=$(tr '\n' ' ' 2>/dev/null < "$vstate"); _vt3=$(cat "$H/run/spark-shell-voice/pid" 2>/dev/null)
 vrun status; case $out in *listening*) _vt5=alive ;; *) _vt5="$out" ;; esac
 vrun toggle; _vt4=$out
 _vti=0; while [ "$_vti" -lt 50 ]; do vrun status; case $out in *ready*) break ;; esac; sleep 0.1; _vti=$((_vti + 1)); done
@@ -5239,7 +5239,7 @@ mo_wait() { _i=0; while [ "$_i" -lt 50 ] && [ "$(grep -c '' "$HOME/player.log" 2
 mo_clean() { _i=0; while [ "$_i" -lt 50 ] && [ -n "$(ls "$H/motmp" 2>/dev/null)" ]; do sleep 0.2; _i=$((_i + 1)); done; }   # the maker's folders gone: it clears them after the player starts
 mo_stop() {   # the stand-in players this home started; by /proc where it is: CI's containers have no pgrep, and the loops outlived the suite
     if [ -d /proc/self ]; then
-        for _mp in /proc/[0-9]*; do case $(tr '\000' ' ' < "$_mp/cmdline" 2>/dev/null) in *"$H/mo/spark-wallpaper"*) kill "${_mp#/proc/}" 2>/dev/null || : ;; esac; done
+        for _mp in /proc/[0-9]*; do case $(tr '\000' ' ' 2>/dev/null < "$_mp/cmdline") in *"$H/mo/spark-wallpaper"*) kill "${_mp#/proc/}" 2>/dev/null || : ;; esac; done
     else for _mp in $(pgrep -u "$(id -u)" -f "$H/mo/spark-wallpaper" 2>/dev/null || :); do kill "$_mp" 2>/dev/null || :; done; fi
 }
 mo desktop --motion >/dev/null 2>&1; mo_wait 1; mo_clean
@@ -5895,7 +5895,7 @@ else
     done
     cat "$H/clicks" >&8
     for _i in $(seq 1 100); do
-        [ "$(grep -c '^\[{' "$H/bar.out")" -ge 2 ] && [ "$(wc -l < "$amlog" 2>/dev/null || echo 0)" -ge 5 ] && [ "$(wc -l < "$H/.local/state/foot.log" 2>/dev/null || echo 0)" -ge 3 ] && break
+        [ "$(grep -c '^\[{' "$H/bar.out")" -ge 2 ] && [ "$(wc -l 2>/dev/null < "$amlog" || echo 0)" -ge 5 ] && [ "$(wc -l 2>/dev/null < "$H/.local/state/foot.log" || echo 0)" -ge 3 ] && break
         sleep .1
     done
     exec 8>&-   # the bar's end of the pipe last: a pipe its bar closed is the bar's end, and the loop's (v0.176)
@@ -5905,7 +5905,7 @@ else
     [ "$(grep -c '^\[{' "$H/bar.out")" -ge 2 ] && ok "bar status: one line at start, and the bar drawn again after the clicks (quick clicks share one redraw)" || bad "bar redraws" "$(grep -c '^\[{' "$H/bar.out") lines; $(cat "$H/bar.err")"
     [ "$(cat "$amlog" 2>/dev/null)" = "$(printf '%s\n' '-c 0 sset Master 60%' '-c 0 sset Master 65%' '-c 0 sset Master mute' '-c 0 sset Capture nocap' '-c 0 sset Capture 30%')" ] \
         && ok "clicks: a click at 60% of the gauge sets 60%, the wheel up adds 5, a right click mutes; the mic gauge mutes on a right click and sets 30% on a click" || bad "click actions" "$(cat "$amlog" 2>&1)"
-    for _i in 1 2 3 4 5 6; do [ "$(wc -l < "$H/.local/state/foot.log" 2>/dev/null || echo 0)" -ge 3 ] && break; sleep 1; done   # three detached openers write the log
+    for _i in 1 2 3 4 5 6; do [ "$(wc -l 2>/dev/null < "$H/.local/state/foot.log" || echo 0)" -ge 3 ] && break; sleep 1; done   # three detached openers write the log
     [ "$(sort "$H/.local/state/foot.log" 2>/dev/null | grep -v '^--version')" = "$(printf '%s\n' "--config $HOME/.config/foot/dialog.ini --app-id spark-dialog -e $REPO/spark-shell dialog lan | " "--config $HOME/.config/foot/dialog.ini --app-id spark-dialog -e $REPO/spark-shell dialog out | " "--config $HOME/.config/foot/dialog.ini --app-id spark-dialog -e $REPO/spark-shell dialog system | ")" ] \
         && ok "a click on out or lan opens the panel with that block first, and one on a vital the system place (v0.176), in a foot window; no placement passed" || bad "panel open" "$(cat "$H/.local/state/foot.log" 2>&1); $(cat "$H/bar.err")"
     ! tail -1 "$H/bar.out" | grep -q '192\.0\.2\.' && ok "a click never puts an address in the bar" || bad "address in the bar" "$(tail -1 "$H/bar.out")"
@@ -6094,7 +6094,7 @@ KBSWAY_STUB
     chmod +x "$H/kbsway/swaymsg"
     : > "$H/bar.out"
     SPARK_BAR=1 PATH="$H/kbsway:$PATH" sh "$SH" bar status < "$H/clicks" > "$H/bar.out" 2> "$H/bar.err" & bp=$!
-    for _i in $(seq 1 200); do [ "$(wc -l < "$amlog" 2>/dev/null || echo 0)" -ge 7 ] && [ "$(grep -vc '^--version' "$H/.local/state/foot.log" 2>/dev/null || echo 0)" -ge 7 ] && break; sleep .1; done
+    for _i in $(seq 1 200); do [ "$(wc -l 2>/dev/null < "$amlog" || echo 0)" -ge 7 ] && [ "$(grep -vc '^--version' "$H/.local/state/foot.log" 2>/dev/null || echo 0)" -ge 7 ] && break; sleep .1; done
     kill "$bp" 2>/dev/null || :; wait "$bp" 2>/dev/null || :
     [ "$(cat "$amlog" 2>/dev/null)" = "$(printf '%s\n' '-c 0 sset Master mute' '-c 0 sset Master 0%' '-c 0 sset Master 100%' '-c 0 sset Master 95%' '-c 0 sset Capture 50%' '-c 0 sset Capture 55%' '-c 0 sset Master 100%')" ] \
         && [ "$(sort "$H/.local/state/foot.log" 2>/dev/null | grep -v '^--version' | sed "s|^--config $HOME/.config/foot/dialog.ini --app-id spark-dialog -e $REPO/spark-shell dialog ||; s/ | \$//" | paste -sd' ' -)" = 'clock display mic notifications out reminders wifi' ] \
@@ -6317,7 +6317,7 @@ PANELBAR
     _ev=$(cat "$HOME/ev.pid" 2>/dev/null || :); _pf=$(cat "$HOME/players.follow" 2>/dev/null || :)
     kill -9 "$bp" 2>/dev/null || :; wait "$bp" 2>/dev/null || :
     _i=0; while [ "$_i" -lt 20 ]; do _la=''; for _k in $_lt; do ! lives "$_k" || _la="$_la $_k"; done; [ -n "$_la" ] || break; sleep .1; _i=$((_i + 1)); done
-    _lw=''; for _k in $_la; do _lw="$_lw [$(tr '\0' ' ' < "/proc/$_k/cmdline" 2>/dev/null | cut -c1-60)]"; done
+    _lw=''; for _k in $_la; do _lw="$_lw [$(tr '\0' ' ' 2>/dev/null < "/proc/$_k/cmdline" | cut -c1-60)]"; done
     [ -n "$_lp" ] && [ -n "$_ev" ] && [ -n "$_pf" ] && case " $_lt " in *" $_ev "*) case " $_lt " in *" $_pf "*) true ;; *) false ;; esac ;; *) false ;; esac && [ -z "$_la" ] \
         && ok "a bar of another name gone without a word, a shell between it and its status: the closed end of the clicks' pipe ends the loop, and within 2 s nothing of it runs, its lines, their sleep, the workspaces' subscriber and playerctl among them (v0.176)" || bad "loop outlives a bar of another name" "loop $_lp, its tree:$_lt, subscriber $_ev, playerctl $_pf; left after $_i tenths:$_la$_lw | $(tail -2 "$H/bar.err" 2>/dev/null)"
     for _k in $_la; do kill -9 "$_k" 2>/dev/null || :; done
@@ -6968,7 +6968,7 @@ STUB
         printf '#!/bin/sh\ncase "$*" in "-D default info") echo asked >> "%s/asked-default"; exec sleep 30 ;; esac\nexec "%s/.local/bin/amixer" "$@"\n' "$H" "$H" > "$H/slowbin/amixer"; chmod +x "$H/slowbin/amixer"
         t0=$(date +%s); out=$(PATH="$H/slowbin:$PATH" sh "$SH" bar panel out --list); t1=$(date +%s)
         [ -s "$H/asked-default" ] && [ "$((t1 - t0))" -lt 20 ] && [ "$(printf '%s\n' "$out" | sed -n 1p)" = "out        Jabra $SEP 40%" ] \
-            && ok "ALSA: a default that never answers is given 3 seconds, then the first card stands (v0.150.1)" || bad "alsa default hang" "$((t1 - t0))s, asked $(wc -l < "$H/asked-default" 2>/dev/null) | $out"
+            && ok "ALSA: a default that never answers is given 3 seconds, then the first card stands (v0.150.1)" || bad "alsa default hang" "$((t1 - t0))s, asked $(wc -l 2>/dev/null < "$H/asked-default") | $out"
         rm -rf "$H/slowbin" "$H/asked-default"
     else
         printf '  NOTICE: no timeout on this system -- the limit on a default that never answers is not exercised\n'
@@ -9849,14 +9849,14 @@ STUB
     # a process forked by a server and not yet its own program (the stub's sleep, a moment on a loaded runner)
     # carries the server's words: one whose parent is counted is that server's, not another (servers=2 on ubuntu CI,
     # three runs in four on 2026-11-08); a fail names each process it counted
-    servers_pids() { grep -lF -- "$SOCK" /proc/[0-9]*/cmdline 2>/dev/null | while read -r f; do tr '\0' '\n' < "$f" 2>/dev/null | grep -A1 -xF -- --host | grep -qxF -- "$SOCK" && { f=${f#/proc/}; echo "${f%/cmdline}"; }; done; }
+    servers_pids() { grep -lF -- "$SOCK" /proc/[0-9]*/cmdline 2>/dev/null | while read -r f; do tr '\0' '\n' 2>/dev/null < "$f" | grep -A1 -xF -- --host | grep -qxF -- "$SOCK" && { f=${f#/proc/}; echo "${f%/cmdline}"; }; done; }
     ppid_of() { awk '/^PPid:/ { print $2 }' "/proc/$1/status" 2>/dev/null; }
     servers_up() {   # -> how many processes serve on the socket
         _sp=" $(servers_pids | tr '\n' ' ') "; _sn=0
         for _p in $_sp; do case $_sp in *" $(ppid_of "$_p") "*) ;; *) _sn=$((_sn + 1)) ;; esac; done
         echo "$_sn"
     }
-    servers_said() { for _p in $(servers_pids); do printf '%s (parent %s, %s): %s; ' "$_p" "$(ppid_of "$_p")" "$(awk '/^State:/ { print $2 }' "/proc/$_p/status" 2>/dev/null)" "$(tr '\0' ' ' < "/proc/$_p/cmdline" 2>/dev/null)"; done; }   # -> each counted process, so a fail says which
+    servers_said() { for _p in $(servers_pids); do printf '%s (parent %s, %s): %s; ' "$_p" "$(ppid_of "$_p")" "$(awk '/^State:/ { print $2 }' "/proc/$_p/status" 2>/dev/null)" "$(tr '\0' ' ' 2>/dev/null < "/proc/$_p/cmdline")"; done; }   # -> each counted process, so a fail says which
     rm -f "$HOME/engine.argv"; sh "$S" semantic start & sh "$S" semantic start & wait
     sleep 0.5
     servers=$(servers_up)
@@ -11438,7 +11438,7 @@ echo 1 > "$HOME/screens"; mcp_scr theme "$(rq 1 resources/read "$wp_page")"; w1=
 w1g=$(ans 1 | jq -r '.result.contents[0].text | fromjson | .title + ": " + ([.rows[] | .group + "/" + .id] | join(" "))')
 plainc() { ans "$1" | jq -r '.result.contents[0].text | fromjson | .rows[] | select(.id == "theme:wallpaper-color") | [.text, .columns[0], .tool.name, (.tool.ask | join(",")), .swatch] + (.chip // []) | join("|")'; }
 w1c=$(plainc 1)
-pic_magic_png() { [ "$(od -An -tx1 -N8 < "$1" 2>/dev/null | tr -d ' \n')" = 89504e470d0a1a0a ]; }   # a whole PNG's first bytes: what the dialog decodes
+pic_magic_png() { [ "$(od -An -tx1 -N8 2>/dev/null < "$1" | tr -d ' \n')" = 89504e470d0a1a0a ]; }   # a whole PNG's first bytes: what the dialog decodes
 mediac() { ans "$1" | jq -r '.result.contents[0].text | fromjson | .rows[] | select(.id == "theme:wallpaper-picture") | [.text, .columns[0], .pick.tool, (.pick.types | join(",")), .children] | join("|")'; }
 w1m=$(mediac 1)
 echo 2 > "$HOME/screens"; mcp_scr theme "$(rq 1 resources/read "$wp_page")"; w2=$(wp_rows 1)
@@ -13592,12 +13592,12 @@ fi
 if [ -r /proc/self/stat ]; then
     _lk=''
     for _lp in /proc/[0-9]*; do
-        _lh=$(tr '\000' '\n' < "$_lp/environ" 2>/dev/null | sed -n 's/^HOME=//p') || continue
+        _lh=$(tr '\000' '\n' 2>/dev/null < "$_lp/environ" | sed -n 's/^HOME=//p') || continue
         [ -n "$_lh" ] && grep -qxF "$_lh" "$TMPDIRS" || continue
         [ "${_lp#/proc/}" != "${NSTAND:-}" ] || continue   # the notifications' stand-in, nobody's child on purpose: the suite's exit ends it
         _lu=${_lp#/proc/}   # up its parents: the suite's own child reaches this shell
         while [ "$_lu" -gt 1 ] && [ "$_lu" != $$ ]; do _lu=$(sed 's/.*) //' "/proc/$_lu/stat" 2>/dev/null | cut -d' ' -f2); [ -n "$_lu" ] || _lu=0; done
-        [ "$_lu" = $$ ] || _lk="$_lk ${_lp#/proc/}:$(tr '\000' ' ' < "$_lp/cmdline" 2>/dev/null | cut -c1-60)"
+        [ "$_lu" = $$ ] || _lk="$_lk ${_lp#/proc/}:$(tr '\000' ' ' 2>/dev/null < "$_lp/cmdline" | cut -c1-60)"
     done
     [ -z "$_lk" ] && ok "tests: no process outlives the suite in one of its scratch homes" || bad "a process outlives the suite in its scratch home" "$_lk"
 fi
