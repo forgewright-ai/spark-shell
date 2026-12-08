@@ -259,6 +259,13 @@ impl Board {
     }
 }
 
+/// Where the strip's line of words stands: from the keys' left edge to the air before hide, never over it.
+pub fn line_box(caps: &[Cap]) -> (f64, f64) {
+    let left = caps.iter().filter(|c| c.y >= STRIP).map(|c| c.x).fold(f64::MAX, f64::min);
+    let hide = caps.iter().find(|c| c.act == Act::Hide).map_or(left, |c| c.x);
+    (left, (hide - GAP - left).max(0.0))
+}
+
 /// The key under (x, y), by its place in `caps`: the air between keys is none.
 pub fn hit(caps: &[Cap], x: f64, y: f64) -> Option<usize> {
     caps.iter().position(|c| x >= c.x && x < c.x + c.w && y >= c.y && y < c.y + c.h)
@@ -391,6 +398,17 @@ mod tests {
         assert_eq!(b.layer(), Layer::Upper);
         assert_eq!(b.press(Act::Key(Sym::Char('A'))), Some(Out::Send { sym: Sym::Char('A'), mods: 0 }));
         assert_eq!(b.layer(), Layer::Lower);
+    }
+
+    #[test]
+    fn the_strip_line_starts_at_the_keys_and_ends_before_hide() {
+        for width in [800.0, 1920.0] {
+            let caps = Board::default().caps(width);
+            let (x, w) = line_box(&caps);
+            let hide = caps.iter().find(|c| c.act == Act::Hide).unwrap();
+            assert_eq!(x, caps[1].x, "{width}");
+            assert!(x + w < hide.x, "{width}: the words run into hide");
+        }
     }
 
     #[test]

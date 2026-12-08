@@ -3,7 +3,7 @@
 //! the compositor as a key of the virtual keyboard, whose keymap (`super::keymap`) is handed over before the
 //! first key. Nothing typed is kept. It ends on hide, on TERM, or when the compositor goes; its pid file goes too.
 
-use super::{focus_of, focused_in, hit, into_words, keymap, Board, Cap, Look, Out, Sym, STRIP};
+use super::{focus_of, focused_in, hit, into_words, keymap, line_box, Board, Cap, Look, Out, Sym, STRIP};
 use crate::paint::{Canvas, Font, Lib, Rgb};
 use crate::sway;
 use smithay_client_toolkit::compositor::{CompositorHandler, CompositorState, FrameCallbackData};
@@ -252,8 +252,8 @@ impl App {
             };
             let k = &self.colors;
             c.fill(0.0, 0.0, w as f64, h as f64, k.ground, 1.0);
-            let first = self.caps.first().map_or(0.0, |c| c.x);
-            c.text(first, 0.0, w as f64 / 2.0, STRIP, &into_words(&self.board.target), k.muted, false, 1.0);
+            let (lx, lw) = line_box(&self.caps);
+            c.text(lx, 0.0, lw, STRIP, &into_words(&self.board.target), k.muted, false, 1.0);
             for (i, cap) in self.caps.iter().enumerate() {
                 let in_line = cap.y < STRIP;
                 if !in_line {
