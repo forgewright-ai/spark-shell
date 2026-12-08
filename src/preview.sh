@@ -225,7 +225,7 @@ files_page_text() {   # files_page_text PATH KIND SIZE BASE -- page.json; BASE.t
     [ "$(LC_ALL=C tr -d '\000' < "$TMP/page.raw" | wc -c | tr -d ' ')" = "$(wc -c < "$TMP/page.raw" | tr -d ' ')" ] || { files_say "cannot view: this file is not text, Enter opens it"; return 0; }
     if [ "$2" = json ] && [ "$3" -le "$FILES_TEXT_MAX" ] && jq . "$1" > "$TMP/page.pretty" 2>/dev/null; then mv "$TMP/page.pretty" "$TMP/page.raw"; fi
     cp "$TMP/page.raw" "$4.txt"
-    expand -t 4 < "$TMP/page.raw" > "$TMP/page.txt" 2>/dev/null || cp "$TMP/page.raw" "$TMP/page.txt"
+    expand -t 4 2>/dev/null < "$TMP/page.raw" > "$TMP/page.txt" || cp "$TMP/page.raw" "$TMP/page.txt"
     [ "$3" -le "$FILES_TEXT_MAX" ] || printf '\n\n%s\n' "$(tl 'the view ends here, at %s of %s: Enter opens the whole file' "$(files_size "$FILES_TEXT_MAX")" "$(files_size "$3")")" >> "$TMP/page.txt"
     jq -Rn --arg k "$2" --arg a "$4.txt" '[inputs] as $l
         | (if $k == "markdown" then {lines: ($l | map(sub("^#{1,6}[ \t]+"; ""))), bold: [range(0; $l | length) as $i | select($l[$i] | test("^#{1,6}[ \t]")) | $i]}

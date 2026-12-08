@@ -10,7 +10,7 @@ Reads every tracked sh file (a .sh name, or a first line that runs sh) and fails
           reads one digit only, so `12>&-` is the word 12 and a redirection of stdout.
           Close or move such a descriptor from Python, or keep to 3 to 9.
 
-A comment's text is not read. `</dev/null 2>/dev/null` opens nothing that can be missing
+A comment's text is not read; a quoted word's is, since a $( ) inside it holds real redirections. `</dev/null 2>/dev/null` opens nothing that can be missing
 and passes. A line that must keep its form says why and ends with `# shell_lint: keep`.
 """
 import os
@@ -19,8 +19,10 @@ import subprocess
 import sys
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-WORD = r"""(?:"[^"]*"|'[^']*'|[^\s"'<>|;&()]+)"""
-ORDER = re.compile(r"(?<![<&\d])<\s*(?!<|&|\(|/dev/null\b)" + WORD + r"\s+2>\s*/dev/null")
+DQ = r'''"(?:[^"$\\]|\\.|\$(?!\()|\$\((?:[^()"]|"[^"]*")*\))*"'''   # a double-quoted word, a $( ) with its own quotes inside it
+WORD = r"(?:" + DQ + r"""|'[^']*'|[^\s"'<>|;&()]+)"""
+OTHER = r"(?:\s*(?:[013-9]?>>?|[013-9]?>&|<&)\s*" + WORD + r")*"   # other redirections between the two: they change nothing of the order
+ORDER = re.compile(r"(?<![<&\d])<\s*(?!<|&|\(|/dev/null\b)" + WORD + OTHER + r"\s+2>\s*/dev/null")
 TEN = re.compile(r"(?:(?:^|(?<=[\s;(]))[1-9]\d+[<>](?!=)|[<>]&[1-9]\d+\b)")
 KEEP = "# shell_lint: keep"
 SHEBANG = re.compile(r"^#!\s*(?:/usr/bin/env\s+)?(?:/\S*/)?(?:sh|dash)\b")
@@ -85,7 +87,12 @@ SELF = (
     ('[ "$n" -lt 10 ] && x=$((n + 12)) > "$out"', []),
     ("awk '$3>=10 && $4<12'", []),
     ("[ \"$(t bat)\" = \"<span foreground='#aaaaaa'>10</span>\" ]", []),
-    ('echo "a 12> b"  # exec 12>&-', ["ten"]),
+    ('tr a b < "/proc/$(cat "$lock" 2>/dev/null)/environ" 2>/dev/null', ["order"]),
+    ('expand -t 4 < "$TMP/raw" > "$TMP/txt" 2>/dev/null', ["order"]),
+    ('done < "$TMP/pkgs" >> "$TMP/files" 2>/dev/null', ["order"]),
+    ('expand -t 4 2>/dev/null < "$TMP/raw" > "$TMP/txt"', []),
+    ('x=$(cat "$a" 2>/dev/null); read -r b < "$c"', []),
+    ('cmd < "$a" 2>"$log"', []),
     ("# cmd < file 2>/dev/null", []),
     ("exec 12>&-   # shell_lint: keep", []),
 )
