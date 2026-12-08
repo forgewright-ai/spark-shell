@@ -7983,9 +7983,11 @@ _ac=$(. "$REPO/src/accounts.sh"; DISTRO=debian; accounts_can "users,sudo,lpadmin
     && [ "$_ac" = "$(printf 'administer the machine, printers, virtual machines\nits own files and the desktop\nadminister the machine, devices')" ] \
     && ok "vault.py: a made password is 20 characters of every kind; with no session bus the state is none and a step is refused in one line, exit 2; sleep_lock.py with no command says its usage, exit 2; accounts_can names what the groups let an account do, the admin group by family (A2)" || bad "vault.py" "$_vg | $_vs | $st $_ve | $st2 $_sl | $_ac"
 # the memory guard (v0.200): its notification's words, critical and one of its category; its check row; the names it
-# is handed never to stop; a guard's lines counted into one notification. A stand-in for notify-send keeps its words
+# is handed never to stop; a guard's lines counted into one notification. A stand-in for notify-send keeps its words,
+# a notification a line in one write: several are sent at once, each by a process of its own, and two writes a
+# notification let one land inside another on a slow machine
 MG=$H/guard; mkdir -p "$MG/bin" "$MG/proc" "$MG/old"
-printf '#!/bin/sh\nprintf "%%s|" "$@" >> "$HOME/guard/notify.log"; echo >> "$HOME/guard/notify.log"\n' > "$MG/bin/notify-send"; chmod +x "$MG/bin/notify-send"
+printf '#!/bin/sh\nprintf "%%s\\n" "$(printf "%%s|" "$@")" >> "$HOME/guard/notify.log"\n' > "$MG/bin/notify-send"; chmod +x "$MG/bin/notify-send"
 printf 'MemTotal:       16000000 kB\nMemFree:         2000000 kB\nMemAvailable:    6000000 kB\n' > "$MG/proc/meminfo"
 printf 'MemTotal:       16000000 kB\nMemFree:         2000000 kB\n' > "$MG/old/meminfo"
 mg_said() {   # mg_said N -> the notify-send stand-in's log once it holds N lines, five seconds at most
