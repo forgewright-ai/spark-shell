@@ -157,19 +157,24 @@ pic_magic() {   # pic_magic FILE -> 0 for PNG, JPEG, GIF or WebP magic
     case $({ od -An -tx1 -N12 < "$1"; } 2>/dev/null | tr -d ' \n') in 89504e470d0a1a0a*|ffd8ff*|47494638*|52494646????????57454250) return 0 ;; *) return 1 ;; esac
 }
 png_size() {   # png_size FILE -> "W H" from the PNG header, else nothing
-    [ "$(od -An -tx1 -N8 < "$1" 2>/dev/null | tr -d ' \n')" = 89504e470d0a1a0a ] || return 0
-    od -An -tu1 -j16 -N8 < "$1" 2>/dev/null | awk 'NF == 8 { print $1 * 16777216 + $2 * 65536 + $3 * 256 + $4, $5 * 16777216 + $6 * 65536 + $7 * 256 + $8 }'
+    [ "$(od -An -tx1 -N8 2>/dev/null < "$1" | tr -d ' \n')" = 89504e470d0a1a0a ] || return 0
+    od -An -tu1 -j16 -N8 2>/dev/null < "$1" | awk 'NF == 8 { print $1 * 16777216 + $2 * 65536 + $3 * 256 + $4, $5 * 16777216 + $6 * 65536 + $7 * 256 + $8 }'
 }
 pic_small() { pic_png "$1" "$2" 256; }   # pic_small PICTURE OUT -> a PNG 256 wide at most
 pic_png() {   # pic_png PICTURE OUT SIZE -> a PNG within SIZE square; else false (SPARK_SHELL_NO_THUMB, SPARK_SHELL_NO_SVG)
     if [ -z "${SPARK_SHELL_NO_THUMB:-}" ] && command -v gdk-pixbuf-thumbnailer >/dev/null 2>&1 && files_tool gdk-pixbuf-thumbnailer -s "$3" "$1" "$2.new" 2>/dev/null; then mv "$2.new" "$2"; return 0; fi
     rm -f "$2.new"
+    pic_drawn "$1" "${3}x$3" meet "$2"
+}
+pic_fill() { pic_drawn "$1" "$2" slice "$3"; }   # pic_fill PICTURE WxH OUT -> a PNG of WxH the picture fills, its middle kept, as swaybg's fill shows it; else false
+pic_drawn() {   # pic_drawn PICTURE WxH meet|slice OUT -> a PNG of WxH by rsvg-convert, the picture inside it (meet) or filling it (slice); else false (SPARK_SHELL_NO_SVG)
     [ -z "${SPARK_SHELL_NO_SVG:-}" ] && command -v rsvg-convert >/dev/null 2>&1 || return 1
     _pe=$(printf '%s' "${1##*.}" | tr 'A-Z' 'a-z'); case $_pe in jpg|jpeg|png|webp|gif) ;; *) return 1 ;; esac
     pic_magic "$1" || return 1   # rsvg draws an empty square for bad bytes
+    _pw=${2%x*}; _ph=${2#*x}
     _pd=$TMP/pic; rm -rf "$_pd"; mkdir -p "$_pd"; cp "$1" "$_pd/picture.$_pe" || return 1
-    printf '<svg xmlns="http://www.w3.org/2000/svg" width="%s" height="%s"><image href="picture.%s" width="%s" height="%s" preserveAspectRatio="xMidYMid meet"/></svg>\n' "$3" "$3" "$_pe" "$3" "$3" > "$_pd/wrap.svg"
-    files_tool rsvg-convert -w "$3" -h "$3" -o "$2.new" "$_pd/wrap.svg" 2>/dev/null && mv "$2.new" "$2" || { rm -f "$2.new"; return 1; }
+    printf '<svg xmlns="http://www.w3.org/2000/svg" width="%s" height="%s"><image href="picture.%s" width="%s" height="%s" preserveAspectRatio="xMidYMid %s"/></svg>\n' "$_pw" "$_ph" "$_pe" "$_pw" "$_ph" "$3" > "$_pd/wrap.svg"
+    files_tool rsvg-convert -w "$_pw" -h "$_ph" -o "$4.new" "$_pd/wrap.svg" 2>/dev/null && mv "$4.new" "$4" || { rm -f "$4.new"; return 1; }
 }
 wall_render() {   # wall_render DRAWING PALETTE_FILE OUT_BASE -> OUT_BASE.svg, OUT_BASE.png (3840 by 2160), or false
     mkdir_state "$(dirname "$3")"

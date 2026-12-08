@@ -9,6 +9,19 @@
 - The first eject after a boot no longer fails when UDisks has not
   started yet.
 
+## v0.198
+
+- The lock shows the wallpaper with every theme. A JPEG picture left it
+  black but for its sign: Atlas Awakening, The Sounding Gate, Mars
+  Conquest, The Pilgrim's Vow, The Late Edition and themes of your own.
+- A new account made in Accounts signs in to the desktop. It starts
+  from your install at the same release. Before, it signed in to a
+  plain shell.
+- The idle clock over the art takes a new theme's colors when the theme
+  changes while it shows.
+- A lock or idle screen that closes mid-check no longer prints "No such
+  file" into a receipt (#93).
+
 ## v0.197
 
 - The keyboard layout chosen with Super+Ctrl+space, the bar or the

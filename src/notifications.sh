@@ -82,7 +82,7 @@ notify_serve() {   # notify_serve [--bus] -> false when the bus asked and no ser
 notify_wait() { _nwn=0; until notify_pid >/dev/null; do [ "$_nwn" -lt 50 ] || return 1; sleep 0.1; _nwn=$((_nwn + 1)); done; }   # five seconds at most for a server asked for to be up
 notify_stale() {   # notify_stale PID -> true for a server that cannot draw on this desktop: one started under another compositor (a login before this one), or with no drawer where one runs now
     [ -n "${WAYLAND_DISPLAY:-}" ] || return 1
-    [ "$(tr '\0' '\n' < "/proc/$1/environ" 2>/dev/null | sed -n 's/^WAYLAND_DISPLAY=//p')" = "$WAYLAND_DISPLAY" ] || return 0
+    [ "$(tr '\0' '\n' 2>/dev/null < "/proc/$1/environ" | sed -n 's/^WAYLAND_DISPLAY=//p')" = "$WAYLAND_DISPLAY" ] || return 0
     ! notify_draws && sparkbar_cmd >/dev/null 2>&1
 }
 notify_stop() {   # the server of ours ends and the name is free: at the desktop's end, at off, before one for a new desktop. Three seconds at most

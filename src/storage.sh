@@ -39,7 +39,7 @@ storage_kb() { case ${1:-0} in *[!0-9]*) return 0 ;; esac; files_size $(( ${1:-0
 storage_here() { read_once storage.here storage_here_now; }   # -> "476.9 GB, 120.3 GB free"
 storage_here_now() {
     df -Pk / 2>/dev/null | awk 'NR == 2 { print $2, $4 }' > "$TMP/df.here"
-    read -r _st _sf < "$TMP/df.here" 2>/dev/null && [ -n "${_sf:-}" ] || return 0
+    read -r _st _sf 2>/dev/null < "$TMP/df.here" && [ -n "${_sf:-}" ] || return 0
     printf '%s, %s\n' "$(storage_kb "$_st")" "$(tl '%s free' "$(storage_kb "$_sf")")"
 }
 storage_find() { TARGET=$2 awk -F '\037' -v k="$1" '$1 == k && $8 == ENVIRON["TARGET"] { print }' "$TMP/storage.l"; }   # only an exact native selection, never a label

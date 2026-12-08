@@ -178,7 +178,7 @@ wm_lock_procs() {   # -> the pids of this user's locks: swaylock's, and spark-di
     # spark-dialog's by its program too: a process that only calls itself spark-dialog is no lock
     _wlb=$(readlink -f "$DIALOG_BIN" 2>/dev/null) || _wlb=$DIALOG_BIN
     for _wlq in $(pgrep -u "$(id -u)" -x spark-dialog 2>/dev/null); do
-        [ "$(tr '\0' '\n' < "$BAR_PROC/$_wlq/cmdline" 2>/dev/null | sed -n 2p)" = lock ] || continue
+        [ "$(tr '\0' '\n' 2>/dev/null < "$BAR_PROC/$_wlq/cmdline" | sed -n 2p)" = lock ] || continue
         case $(readlink "$BAR_PROC/$_wlq/exe" 2>/dev/null) in "$_wlb"|"$_wlb (deleted)") printf '%s\n' "$_wlq" ;; esac
     done
 }
@@ -225,7 +225,7 @@ wm_idle_cmd() {   # wm_idle_cmd LOCK-LINE IDLE-SECONDS LOCK-SECONDS -> the watch
 wm_idle_stop() {   # wm_idle_stop LOCK-LINE: this session's alone, never another's (a second desktop, the login screen's)
     pkill -u "$(id -u)" -f "^swayidle .*$(printf '%s' "$1" | sed 's/[][\.*^$+?(){}|]/\\&/g')" 2>/dev/null || :
     for _wiq in $(pgrep -u "$(id -u)" -x spark-dialog 2>/dev/null); do
-        [ "$(tr '\0' '\n' < "$BAR_PROC/$_wiq/cmdline" 2>/dev/null | sed -n 2p)" = idle ] || continue
+        [ "$(tr '\0' '\n' 2>/dev/null < "$BAR_PROC/$_wiq/cmdline" | sed -n 2p)" = idle ] || continue
         ! wm_proc_has "$BAR_PROC/$_wiq" "WAYLAND_DISPLAY=${WAYLAND_DISPLAY:-}" || kill "$_wiq" 2>/dev/null || :
     done
 }

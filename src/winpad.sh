@@ -57,7 +57,7 @@ winpad_session() {   # on desktop's last pad row: the pad runs for the session (
 # place was no longer the pinned one: the pad stood off the bar, and took no drop on it, until the next login (v0.170.2)
 winpad_blind() {
     sparkbar_draws && [ -r "/proc/$1/environ" ] || return 1
-    ! tr '\0' '\n' < "/proc/$1/environ" 2>/dev/null | grep -qxF "WINPAD_BAR_STATE=$(sparkbar_file state)"
+    ! tr '\0' '\n' 2>/dev/null < "/proc/$1/environ" | grep -qxF "WINPAD_BAR_STATE=$(sparkbar_file state)"
 }
 winpad_pid_in() {   # winpad_pid_in LOCK -> the pid in LOCK when it runs; false otherwise
     _pdl=$1; [ -s "$_pdl" ] || return 1
@@ -119,7 +119,7 @@ winpad_look_lines() { for _wlk in $WINPAD_LOOK_KEYS; do eval "printf '%s=%s\n' \
 winpad_relook() {   # a new look worn by the running pad in place: its file written, then SIGHUP. A pad ended for the bar's move, or one that would die of SIGHUP or has no look file, starts again, as winpad_again has it
     [ -z "${_winpad_paused:-}" ] || { winpad_again; return 0; }
     _wrp=$(winpad_pid) || return 0
-    if tr '\0' '\n' < "/proc/$_wrp/environ" 2>/dev/null | grep -qx "WINPAD_LOOK_FILE=$(winpad_look_file)" && winpad_hears_hup "$_wrp" \
+    if tr '\0' '\n' 2>/dev/null < "/proc/$_wrp/environ" | grep -qx "WINPAD_LOOK_FILE=$(winpad_look_file)" && winpad_hears_hup "$_wrp" \
         && ( theme_load 2>/dev/null || :; winpad_look_vars; write_whole "$(winpad_look_file)" winpad_look_lines ) 2>/dev/null; then
         kill -HUP "$_wrp" 2>/dev/null || :
     else winpad_again; fi

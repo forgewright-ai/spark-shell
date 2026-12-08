@@ -273,7 +273,7 @@ files_page_pdf() {   # files_page_pdf PATH PAGE BASE PX -- page.json, BASE-PAGE.
         '{picture: $p, page: $n, pages: $m, full: $f} + (if $a == "" then {} else {attach: $a} end) + (if $z == null then {} else {size: $z} end)' > "$TMP/page.json"
 }
 audio_bits() {   # audio_bits FILE -> the header's sample bits; mpv says 32 for 24
-    od -An -v -tu1 -N 65536 < "$1" 2>/dev/null | awk '
+    od -An -v -tu1 -N 65536 2>/dev/null < "$1" | awk '
         { for (i = 1; i <= NF; i++) b[n++] = $i }
         function id(o,   r, j) { r = ""; for (j = 0; j < 4; j++) r = r sprintf("%c", b[o + j]); return r }
         function le(o, k,   r, j) { r = 0; for (j = k - 1; j >= 0; j--) r = r * 256 + b[o + j]; return r }
