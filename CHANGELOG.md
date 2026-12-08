@@ -1,5 +1,11 @@
 # Changelog
 
+## v0.201.2
+
+- After you sign in, the login screen no longer sometimes shows "a
+  session is already scheduled". The dialog and the login screen no
+  longer crash now and then as they close.
+
 ## v0.200
 
 - Clipboard history: Super+Shift+V opens the last 50 texts you copied.

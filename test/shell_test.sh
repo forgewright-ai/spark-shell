@@ -9995,7 +9995,7 @@ out=$(PATH="$ls_d/bin:$PATH" XDG_RUNTIME_DIR="$ls_d/run" sh "$ls_d/session" 2>&1
     && ok "template/login/session: tty1 is cleared, its cursor hidden, and sway's words go to login.log, none on the screen" || bad "login session quiet" "$(printf '%s' "$out" | od -c | head -3) $(cat "$ls_d/run/login.log" 2>&1)"
 rm -rf "$ls_d"
 # the login window opens on the main screen (#116): the screen at 0 0 is focused before foot opens it
-lw_d=$(tmpd); mkdir -p "$lw_d/bin"
+lw_d=$(tmpd); mkdir -p "$lw_d/bin" "$lw_d/rt"
 lw_etc=${lw_d#/}/etc/spark-shell/login   # the script reads /@LOGIN_ETC@/screens.conf: a scratch path, never the machine's own
 printf '#!/bin/sh\necho "foot $*" >> "%s/log"\n' "$lw_d" > "$lw_d/bin/foot"
 cat > "$lw_d/bin/swaymsg" <<EOF
@@ -10010,26 +10010,33 @@ sed "s|@LOGIN_ETC@|$lw_etc|g" "$REPO/template/login/window" > "$lw_d/window"
 mkdir -p "/$lw_etc"
 cat > "/$lw_etc/run" <<EOF
 #!/bin/sh
-echo "run \$*" >> "$lw_d/log"
+echo "run \$1" >> "$lw_d/log"
+while [ \$# -gt 1 ]; do [ "\$1" != --signed-in ] || m=\$2; shift; done
+[ ! -e "$lw_d/login" ] || : > "\$m"
 [ ! -e "$lw_d/exit" ] || exit "\$(cat "$lw_d/exit")"
 EOF
 chmod +x "/$lw_etc/run"
-PATH="$lw_d/bin:$PATH" sh "$lw_d/window" >/dev/null 2>&1
+XDG_RUNTIME_DIR="$lw_d/rt" PATH="$lw_d/bin:$PATH" sh "$lw_d/window" >/dev/null 2>&1
 [ "$(cat "$lw_d/log")" = "$(printf 'swaymsg focus output "HDMI-A-1"\nrun --window\nswaymsg exit')" ] \
     && ok "template/login/window: the screen at 0 0 is focused first, so the login opens on the main screen; its own window, then sway ends with it (#116)" || bad "login window main screen" "$(cat "$lw_d/log" 2>&1)"
-: > "$lw_d/log"; _lwf=''
-for _lwc in 3 4 139 1; do
-    : > "$lw_d/log"; echo "$_lwc" > "$lw_d/exit"
-    PATH="$lw_d/bin:$PATH" sh "$lw_d/window" >/dev/null 2>&1
-    if grep -q '^foot ' "$lw_d/log"; then _lwf="$_lwf $_lwc"; fi
-done
-[ "$_lwf" = ' 3 4' ] && [ "$(tail -1 "$lw_d/log")" = 'swaymsg exit' ] \
-    && ok "template/login/window: a terminal holds the form only where no window opens (3) or it went before a login (4); a crash after a login begins no other sign-in" || bad "login window fallback" "foot after:$_lwf; $(cat "$lw_d/log" 2>&1)"
+: > "$lw_d/log"; _lwf=''; _lwe=''
+lw_case() {   # lw_case CODE [login] [stale] -- the window run once: foot started? sway ended? the mark gone?
+    : > "$lw_d/log"; echo "$1" > "$lw_d/exit"; rm -f "$lw_d/login"; [ "${2:-}" != login ] || : > "$lw_d/login"
+    [ "${3:-}" != stale ] || : > "$lw_d/rt/signed-in"
+    XDG_RUNTIME_DIR="$lw_d/rt" PATH="$lw_d/bin:$PATH" sh "$lw_d/window" >/dev/null 2>&1
+    if grep -q '^foot ' "$lw_d/log"; then _lwf="$_lwf $1${2:+/$2}${3:+/$3}"; fi
+    [ "$(tail -1 "$lw_d/log")" = 'swaymsg exit' ] && [ ! -e "$lw_d/rt/signed-in" ] || _lwe="$_lwe $1${2:+/$2}"
+}
+for _lwc in 3 4 139 137 101 127 1; do lw_case "$_lwc"; done   # before a login: a way in, whatever ended it
+lw_case 139 login; lw_case 137 login; lw_case 0 login           # after one: no second sign-in, crash or not
+lw_case 139 '' stale                                            # a mark from before suppresses nothing
+[ "$_lwf" = ' 3 4 139 137 101 127 1 139/stale' ] && [ -z "$_lwe" ] \
+    && ok "template/login/window: a window that ends before a login (none opens, it went, a crash, a kill, a panic, a broken binary) leaves the form in a terminal; after a login a crash on the way out begins no second sign-in; a mark left from before suppresses nothing, and sway ends every time" || bad "login window fallback" "foot after:$_lwf; sway left or mark kept after:$_lwe; $(cat "$lw_d/log" 2>&1)"
 : > "$lw_d/log"; rm -f "$lw_d/exit"
 printf '%s\n' 'workspace 1 output "Lenovo Group Limited T24i-30 V30A1"' 'workspace 1 output "x; exec id"' > "/$lw_etc/screens.conf"
-PATH="$lw_d/bin:$PATH" sh "$lw_d/window" >/dev/null 2>&1; _lw1=$(sed -n 1p "$lw_d/log")
+XDG_RUNTIME_DIR="$lw_d/rt" PATH="$lw_d/bin:$PATH" sh "$lw_d/window" >/dev/null 2>&1; _lw1=$(sed -n 1p "$lw_d/log")
 : > "$lw_d/log"; printf '%s\n' 'workspace 1 output "x; exec id"' 'workspace 1 output "x$(id)"' > "/$lw_etc/screens.conf"
-PATH="$lw_d/bin:$PATH" sh "$lw_d/window" >/dev/null 2>&1; _lw2=$(sed -n 1p "$lw_d/log")
+XDG_RUNTIME_DIR="$lw_d/rt" PATH="$lw_d/bin:$PATH" sh "$lw_d/window" >/dev/null 2>&1; _lw2=$(sed -n 1p "$lw_d/log")
 [ "$_lw1" = 'swaymsg focus output "Lenovo Group Limited T24i-30 V30A1"' ] && [ "$_lw2" = 'swaymsg focus output "HDMI-A-1"' ] \
     && ok "template/login/window: the main screen by its name; a name no line may hold is not read" || bad "login window names" "$_lw1 | $_lw2"
 rm -rf "$lw_d"
