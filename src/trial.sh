@@ -51,7 +51,7 @@ trial_apply() {   # trial_apply PORT KIND VALUE -- under the lock
     _tat=$(od -An -N8 -tx1 /dev/urandom | tr -d ' \n'); _tas=$(trial_words "$2" "$3")
     printf '%s\n' "token$US$_tat" "port$US$_tap" "ref$US$_tai" "identity$US$(screen_target_sum "$_tar")" "tried$US$_cmd" "said$US$_tas" "undo$US$2 $_tap $2=$_tab" "back$US$2 $_tab" > "$TMP/trial"
     # the state, then the timer, then the change: cut short anywhere, what was there comes back
-    trial_put < "$TMP/trial" 2>/dev/null || refuse "$(tl 'nothing can be noted in %s, so no change is tried' "$XDG_RUNTIME_DIR")"
+    trial_put 2>/dev/null < "$TMP/trial" || refuse "$(tl 'nothing can be noted in %s, so no change is tried' "$XDG_RUNTIME_DIR")"
     trial_timer_start "$_tat"; printf '%s\n' "pid$US$_tti" >> "$TMP/trial"
     trial_put < "$TMP/trial" || { trial_end; echo "$(tl 'the display recovery timer could not be recorded; nothing changed')"; return 1; }
     screen_send "$_tai" "$_tap" "$_cmd" || { trial_end; refuse "$(tl '%s refused: output %s %s' "$WM_NAME" "$_tap" "$_cmd")"; }

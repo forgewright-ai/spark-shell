@@ -123,7 +123,10 @@ rar need bsdtar.
 Storage connects network drives through gvfs, as GNOME Files does: an
 SMB share or an NFS export, by its address. The password goes to the
 keyring, never to a file. A saved share can connect at each login.
-`spark-shell desktop storage` lists them.
+An encrypted USB drive unlocks with its passphrase, typed by a person
+and passed only to UDisks, then mounts; lock and eject lock it again.
+The disks inside are shown, to look at only. `spark-shell desktop
+storage` lists them.
 
 Printers works through CUPS. It adds a printer CUPS finds on the
 network or one typed by its address: IPP Everywhere first, needing no
