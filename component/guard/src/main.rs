@@ -3,8 +3,9 @@
 //! Watches memory and, under the floor, stops one of the person's programs at a time until memory is back
 //! above it: SIGTERM, then SIGKILL when memory is still under the floor two seconds later or falls under
 //! half of it. NAME... is the keep list, never stopped; --script NAME says a kept name is a script, which
-//! runs its interpreter and is known by its name alone. A line on stdout says each stop, `stopped NAME`, and
-//! `nothing` says memory is under the floor with nothing of the person's left to stop. When the process that
+//! runs its interpreter and is known by its name alone. A line on stdout says each stop, `stopped NAME`, once
+//! the program is gone: one that lives on, memory having come back by itself, is not said. `nothing` says
+//! memory is under the floor with nothing of the person's left to stop. When the process that
 //! holds the most is another user's, the person's are left alone and nothing is said: that one is the
 //! kernel's to end. --cgroup watches a cgroup's own limit and processes in place of the machine's; --proc
 //! reads another /proc.
@@ -122,38 +123,45 @@ impl Guard {
     }
 
     fn stop(&mut self, program: Program) {
-        let held = Held::hold(&program);
-        if !self.programs.alive(&program) {
-            return; // it ended since the look, and its pid may be another's now: what is held is not signaled
-        }
-        say_stopped(&program);
-        self.said_nothing = false;
         if self.spared.len() < SPARED_MOST {
             self.spared.push(program);
         }
-        held.signal(libc::SIGTERM);
-        if self.ended_in_grace(&program) {
+        let Some(held) = Held::hold(program.pid, open_process) else {
+            say_not_held(&program);
             return;
+        };
+        if !self.programs.alive(&program) {
+            return; // it ended since the look, and its pid may be another's now: what is held is not signaled
         }
-        held.signal(libc::SIGKILL);
-        self.wait_until_gone(&program);
+        held.signal(libc::SIGTERM);
+        if self.kill_is_owed(&program) {
+            held.signal(libc::SIGKILL);
+            self.wait_until_gone(&program);
+        }
+        if !self.programs.alive(&program) {
+            say_stopped(&program);
+            self.said_nothing = false;
+        }
     }
 
-    /// True when the wait is over with no kill owed: the program ended, or memory is back above the floor.
-    /// False after two seconds under the floor, or at once under half of it.
-    fn ended_in_grace(&mut self, program: &Program) -> bool {
+    /// The two seconds a program has to end by itself. True when a kill is owed: memory under half the floor
+    /// at any look, or the program alive at their end with memory under the floor still. One that lives while
+    /// memory came back by itself is owed none.
+    fn kill_is_owed(&mut self, program: &Program) -> bool {
+        let mut under_floor = true;
         for _ in 0..GRACE_TICKS {
             sleep(TICK);
             if !self.programs.alive(program) {
-                return true;
+                return false;
             }
-            match self.read() {
-                Some(now) if !now.under_floor() => return true,
-                Some(now) if now.under_half_floor() => return false,
-                _ => {}
+            if let Some(now) = self.read() {
+                if now.under_half_floor() {
+                    return true;
+                }
+                under_floor = now.under_floor();
             }
         }
-        false
+        under_floor
     }
 
     fn wait_until_gone(&mut self, program: &Program) {
@@ -182,34 +190,26 @@ fn rest(now: Option<Reading>) -> Duration {
 
 /// A program held by a descriptor of its process (pidfd), so a signal reaches that process and never a
 /// later one that took its pid. Held before the program is seen alive once more: what is held then is the
-/// program chosen. A kernel with no pidfd (before 5.3) leaves the pid alone to signal by.
+/// program chosen. Only what is held is signaled: a pid alone may be another's by now.
 struct Held {
     process: libc::c_int,
-    pid: i32,
 }
 
 impl Held {
-    fn hold(program: &Program) -> Held {
-        Held {
-            process: open_process(program.pid),
-            pid: program.pid,
-        }
+    /// None where `open` gives no descriptor, whatever the reason: that process is then not signaled.
+    fn hold(pid: i32, open: impl Fn(i32) -> libc::c_int) -> Option<Held> {
+        let process = open(pid);
+        (process >= 0).then_some(Held { process })
     }
 
     fn signal(&self, signal: libc::c_int) {
-        if self.process >= 0 {
-            signal_process(self.process, signal);
-        } else {
-            unsafe { libc::kill(self.pid, signal) };
-        }
+        signal_process(self.process, signal);
     }
 }
 
 impl Drop for Held {
     fn drop(&mut self) {
-        if self.process >= 0 {
-            unsafe { libc::close(self.process) };
-        }
+        unsafe { libc::close(self.process) };
     }
 }
 
@@ -231,6 +231,16 @@ fn open_process(_pid: i32) -> libc::c_int {
 
 #[cfg(not(target_os = "linux"))]
 fn signal_process(_process: libc::c_int, _signal: libc::c_int) {}
+
+/// A line on stderr for a program that could not be held, and so was left alone.
+fn say_not_held(program: &Program) {
+    eprintln!(
+        "spark-guard: {} (pid {}) could not be held ({}): it is not signaled",
+        String::from_utf8_lossy(program.name()),
+        program.pid,
+        std::io::Error::last_os_error()
+    );
+}
 
 /// `stopped NAME`, the name with nothing in it that could end or bend the line.
 fn say_stopped(program: &Program) {
@@ -266,5 +276,35 @@ fn lock_memory() {
             "spark-guard: its memory is not locked in ({}): under pressure it may be slow to act",
             std::io::Error::last_os_error()
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::process::{Child, Command};
+
+    fn a_process() -> Child {
+        Command::new("sleep").arg("30").spawn().unwrap()
+    }
+
+    #[test]
+    fn a_process_that_cannot_be_held_is_not_signaled() {
+        let mut process = a_process();
+        let held = Held::hold(process.id() as i32, |_| -1);
+        assert!(held.is_none(), "no descriptor, nothing to signal by");
+        assert!(process.try_wait().unwrap().is_none(), "it runs on");
+        process.kill().unwrap();
+        process.wait().unwrap();
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_held_process_takes_the_signal() {
+        use std::os::unix::process::ExitStatusExt;
+        let mut process = a_process();
+        let held = Held::hold(process.id() as i32, open_process).unwrap();
+        held.signal(libc::SIGKILL);
+        assert_eq!(process.wait().unwrap().signal(), Some(libc::SIGKILL));
     }
 }

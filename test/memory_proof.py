@@ -13,6 +13,9 @@ spark-shell to a notify-send stand-in. Three hogs, one after another:
             SIGKILL two seconds later
   greedy    ignores SIGTERM and goes on allocating: SIGKILL under half the floor
 
+and a fourth that lets go of its memory at SIGTERM and runs on: memory is back by itself, so it is not killed and
+no notification says it was stopped.
+
 For each: the hog is stopped before the cgroup's memory.events counts an oom or an oom_kill, the stand-ins live and
 neither is silent for 2 seconds (goal 1), memory is available at the stop and back above the floor within 5 seconds
 (goal 2), and the notification is sent within 2 seconds of the stop (goal 3). The guard's resident size at rest is
@@ -25,6 +28,7 @@ and why, and exits 0; with MEMORY_PROOF_REQUIRED=1, as in CI, skipped is a failu
 """
 import os
 import pwd
+import select
 import shutil
 import signal
 import subprocess
@@ -42,6 +46,7 @@ HOG_PAUSE = 1 / 16          # this often: 16 MB a second, a tenth of the floor b
 STUBBORN_MORE = 2            # the steps the stubborn hog takes after SIGTERM: what the kernel then frees of itself does not lift memory above the floor
 BEAT = 0.05
 MANNERS = ("polite", "stubborn", "greedy")
+RELENTING = "relenting"     # the fourth: it lets go at SIGTERM and lives
 
 
 def become(name, cgroup, uid, gid):
@@ -68,7 +73,9 @@ def hog(manner, *place):
     signal.signal(signal.SIGTERM, on_term)
     held, more = [], 0
     while True:
-        if manner != "stubborn" or not told or more < STUBBORN_MORE:
+        if manner == RELENTING and told:
+            held.clear()
+        elif manner != "stubborn" or not told or more < STUBBORN_MORE:
             held.append(bytearray(b"x") * HOG_STEP)
             more += bool(told)
         time.sleep(HOG_PAUSE)
@@ -248,8 +255,22 @@ class Proof:
         self.check(at_stop > 0 and back is not None and back - under[0] < 5,
                    "%s, goal 2: %.1f MB available at the stop (floor %.1f), back above the floor in %s ms (under 5000)" % (manner, at_stop / 1048576, FLOOR / 1048576, "?" if back is None else "%.0f" % ((back - under[0]) * 1000)))
         new = notice_times(self.notices)[len(notices_before):]
-        self.check(len(new) == 1 and new[0][0] - stop < 2 and "Stopped %s to keep the desktop running." % manner in new[0][1] and "|-u|critical|" in new[0][1],
-                   "%s, goal 3: one critical notification %s ms after the stop (under 2000): %s" % (manner, "?" if not new else "%.0f" % ((new[0][0] - stop) * 1000), new[0][1] if new else "none"))
+        self.check(len(new) == 1 and -0.05 <= new[0][0] - ended < 2 and "Stopped %s to keep the desktop running." % manner in new[0][1] and "|-u|critical|" in new[0][1],
+                   "%s, goal 3: one critical notification %s ms after the program was gone (under 2000, and not before it): %s" % (manner, "?" if not new else "%.0f" % ((new[0][0] - ended) * 1000), new[0][1] if new else "none"))
+
+    def round_of_one_that_lives(self):
+        """The hog that lets go at SIGTERM: asked once, alive past the two seconds, and never said to be stopped."""
+        notices_before = notice_times(self.notices)
+        child = self.hog(RELENTING)
+        told = select.select([child.stdout], [], [], 60)[0] and child.stdout.readline().strip()
+        if not told:
+            self.check(False, "%s: asked to stop within 60 seconds" % RELENTING)
+            return
+        time.sleep(4.5)   # past the two seconds a program has, and the two a kill would take
+        events = self.cgroup.events()
+        new = notice_times(self.notices)[len(notices_before):]
+        self.check(child.poll() is None and events.get("oom_kill", "0") == "0", "%s: it let go of its memory at SIGTERM and lives, not killed (exit %s)" % (RELENTING, child.poll()))
+        self.check(not new, "%s: no notification says it was stopped (%s)" % (RELENTING, new[0][1] if new else "none"))
 
     def check_ending(self, manner, code, took):
         if manner == "polite":
@@ -270,7 +291,8 @@ class Proof:
         for manner in MANNERS:
             self.round(manner, sampler, beats)
             time.sleep(11)   # past the ten seconds in which stops are one notification
-        self.check(read("/proc/%d/comm" % guard_pid).strip() == "spark-guard", "the guard runs on after the three")
+        self.round_of_one_that_lives()
+        self.check(read("/proc/%d/comm" % guard_pid).strip() == "spark-guard", "the guard runs on after the four")
         sampler.running = False
 
     def close(self):
