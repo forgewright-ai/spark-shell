@@ -28,6 +28,7 @@ and why, and exits 0; with MEMORY_PROOF_REQUIRED=1, as in CI, skipped is a failu
 """
 import os
 import pwd
+import resource
 import select
 import shutil
 import signal
@@ -46,6 +47,8 @@ HOG_PAUSE = 1 / 16          # this often: 16 MB a second, a tenth of the floor b
 STUBBORN_MORE = 2            # the steps the stubborn hog takes after SIGTERM: what the kernel then frees of itself does not lift memory above the floor
 BEAT = 0.05
 SAMPLE = 0.01               # the sampler looks this often
+LOCK_LIMIT = 1024 * 1024    # the most a process may lock where the limit is the smallest met (Void's): less than the guard maps
+CODE_LEAST_KB = 512         # the guard's code is more than this: locked, it shows in VmLck
 MANNERS = ("polite", "stubborn", "greedy")
 RELENTING = "relenting"     # the fourth: it lets go at SIGTERM and lives
 
@@ -209,7 +212,7 @@ class Proof:
         env = {"HOME": self.home, "XDG_RUNTIME_DIR": run_dir, "WAYLAND_DISPLAY": "proof", "LANG": "C", "PATH": bin_dir + ":" + os.environ["PATH"],
                "SPARK_SHELL_GUARD": os.path.join(bin_dir, "spark-guard"), "SPARK_SHELL_ROOT": os.path.join(self.home, "root")}   # a root of its own: nothing here reaches the machine's
         shell = subprocess.Popen([os.path.join(REPO, "spark-shell"), "desktop", "memory", "start"], env=env, cwd=self.home, user=self.user.pw_uid, group=self.user.pw_gid, extra_groups=[],
-                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL)
+                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, preexec_fn=lambda: resource.setrlimit(resource.RLIMIT_MEMLOCK, (LOCK_LIMIT, LOCK_LIMIT)))
         self.children.append(shell)
         pid_file = os.path.join(run_dir, "spark-shell-guard.pid")
         for _ in range(100):
@@ -227,7 +230,8 @@ class Proof:
         time.sleep(2)
         status = dict(line.split(":", 1) for line in read("/proc/%d/status" % pid).splitlines())
         kb, locked = int(status["VmRSS"].split()[0]), int(status["VmLck"].split()[0])
-        self.check(kb < 2048, "goal 4: the guard holds %d kB resident at rest (under 2048), %d kB of it locked in" % (kb, locked))
+        self.check(kb < 2048 and CODE_LEAST_KB <= locked <= LOCK_LIMIT // 1024,
+                   "goal 4: the guard holds %d kB resident at rest (under 2048); under a limit of %d kB locked, its code is locked in, %d kB" % (kb, LOCK_LIMIT // 1024, locked))
 
     def round(self, manner, sampler, beats):
         notices_before = notice_times(self.notices)

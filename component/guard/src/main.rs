@@ -270,22 +270,91 @@ fn say(line: &[u8]) {
     }
 }
 
-/// The guard's own memory kept in, where the limit allows; where it does not, the guard says so once and
-/// runs all the same.
+/// The guard's own memory kept in. Where the limit does not allow the whole (1 MB on some systems, and the
+/// guard maps a little more), what it runs and reads from its file, the code first: with no swap that is
+/// what the kernel can take from it under pressure, to read from the disk again at the worst time. Every
+/// range is tried, and where some stay out the guard says how much is in, once, and runs all the same.
 fn lock_memory() {
     #[cfg(target_os = "linux")]
     if unsafe { libc::mlockall(libc::MCL_CURRENT) } != 0 {
-        eprintln!(
-            "spark-guard: its memory is not locked in ({}): under pressure it may be slow to act",
-            std::io::Error::last_os_error()
-        );
+        let whole = std::io::Error::last_os_error();
+        let maps = std::fs::read_to_string("/proc/self/maps").unwrap_or_default();
+        let (locked, all) = lock_each(&file_ranges(&maps), |start, len| unsafe { libc::mlock(start as *const libc::c_void, len) } == 0);
+        if locked < all || all == 0 {
+            eprintln!(
+                "spark-guard: {} kB of the {} kB it runs and reads from its file are locked in, the code first ({whole}): under pressure it may be slow to act",
+                locked / 1024,
+                all / 1024
+            );
+        }
     }
+}
+
+/// What a process runs and reads from files, by its /proc/PID/maps: (start, length), the code (r-x) before
+/// what is only read (r--). What it writes is its own and no file's, and so is the heap, the stack and the
+/// kernel's pages.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn file_ranges(maps: &str) -> Vec<(usize, usize)> {
+    let of = |kind: &'static str| {
+        maps.lines().filter_map(move |line| {
+            let mut words = line.split_ascii_whitespace();
+            let (range, perms, file) = (words.next()?, words.next()?, words.nth(3)?);
+            let (start, end) = range.split_once('-')?;
+            let (start, end) = (usize::from_str_radix(start, 16).ok()?, usize::from_str_radix(end, 16).ok()?);
+            (perms.starts_with(kind) && file.starts_with('/')).then_some((start, end.checked_sub(start)?))
+        })
+    };
+    of("r-x").chain(of("r--")).collect()
+}
+
+/// Every range given to `lock`, one that fails not ending the rest: -> the bytes locked and the bytes in all.
+#[cfg_attr(not(target_os = "linux"), allow(dead_code))]
+fn lock_each(ranges: &[(usize, usize)], lock: impl Fn(usize, usize) -> bool) -> (usize, usize) {
+    ranges.iter().fold((0, 0), |(locked, all), &(start, len)| {
+        (locked + if lock(start, len) { len } else { 0 }, all + len)
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use std::process::{Child, Command};
+
+    #[test]
+    fn what_it_runs_and_reads_from_a_file_the_code_first() {
+        let maps = "\
+00400000-00441000 r--p 00000000 fd:01 123 /opt/spark-shell/spark-guard
+00441000-0050f000 r-xp 00041000 fd:01 123 /opt/spark-shell/spark-guard
+0050f000-00515000 r--p 0010e000 fd:01 123 /opt/spark-shell/spark-guard
+00515000-00519000 rw-p 00114000 fd:01 123 /opt/spark-shell/spark-guard
+01c2a000-01c4c000 rw-p 00000000 00:00 0 [heap]
+7ffd1c9d0000-7ffd1c9d2000 r--p 00000000 00:00 0 [vvar]
+7ffd1c9d2000-7ffd1c9d4000 r-xp 00000000 00:00 0 [vdso]
+7ffd1c9d4000-7ffd1c9d5000 r-xp 00000000 00:00 0
+";
+        assert_eq!(file_ranges(maps), [(0x441000, 0xce000), (0x400000, 0x41000), (0x50f000, 0x6000)]);
+        assert!(file_ranges("not a map\n\n").is_empty());
+    }
+
+    #[test]
+    fn a_range_that_cannot_be_locked_does_not_end_the_rest() {
+        let ranges = [(0x1000, 800), (0x2000, 300), (0x3000, 20)];
+        let tried = std::cell::RefCell::new(Vec::new());
+        let lock = |start: usize, len: usize| {
+            tried.borrow_mut().push(start);
+            len != 300 // the one in the middle is past the limit
+        };
+        assert_eq!(lock_each(&ranges, lock), (820, 1120));
+        assert_eq!(*tried.borrow(), [0x1000, 0x2000, 0x3000], "each is tried, in its order");
+        assert_eq!(lock_each(&[], |_, _| true), (0, 0));
+    }
+
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_running_program_has_code_to_lock() {
+        let maps = std::fs::read_to_string("/proc/self/maps").unwrap();
+        assert!(!file_ranges(&maps).is_empty());
+    }
 
     fn a_process() -> Child {
         Command::new("sleep").arg("30").spawn().unwrap()
