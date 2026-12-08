@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.201
+## v0.200
 
 - Clipboard history: Super+Shift+V opens the last 50 texts you copied.
   Type to filter, Enter copies one back, Delete removes one, and
