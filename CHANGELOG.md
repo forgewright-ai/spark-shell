@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.201.1
+## v0.200.1
 
 - Dictation types nothing more once its window loses the focus or
   closes: no word, correction or suffix lands in another window.
