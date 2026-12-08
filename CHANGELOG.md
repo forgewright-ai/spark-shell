@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.201.3
+## v0.200.3
 
 - On Debian 13, terminals no longer print "bash: PROMPT_COMMAND:
   syntax error" at every prompt.
