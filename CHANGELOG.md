@@ -6,6 +6,11 @@
   session is already scheduled". The dialog and the login screen no
   longer crash now and then as they close.
 
+## v0.200.1
+
+- Dictation types nothing more once its window loses the focus or
+  closes: no word, correction or suffix lands in another window.
+
 ## v0.200
 
 - Clipboard history: Super+Shift+V opens the last 50 texts you copied.

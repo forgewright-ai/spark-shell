@@ -116,6 +116,14 @@ voice_no() {   # voice_no WHY [DETAIL] -- nothing is heard, said where each is r
     printf 'voice: %s%s\n' "$1" "${2:+ -- $2}" >> "$(voice_run_dir)/log"
     notify_send voice "Voice: $1"
 }
+voice_target_kept() {   # the words still go where they began: the window the session started in has the focus. Once it
+    # has not, or none has, nothing more is typed anywhere and the leash goes
+    [ -z "$_vlg" ] || return 1
+    _vlf=$(wm_focused_id) && [ "$_vlf" = "$_vlt" ] && return 0
+    _vlg=1; printf 'voice: the focus left %s (now %s): nothing more is typed\n' "$_vlt" "${_vlf:-none}" >> "$_vld/log"
+    [ "$_vlo" = 0 ] || { exec 3>&-; _vlo=0; }
+    return 1
+}
 voice_drop_want() { [ "$(voice_want_token)" = "${_vlw:-}" ] || return 0; rm -f "$(voice_want)"; }   # only the file this session was started for
 voice_listen() {   # voice_listen hold|now -- the session: the engine's words into the focused terminal's line while its own want stands
     [ "$1" = now ] || { sleep "$((VOICE_TAP_MS / 1000)).$(printf '%03d' "$((VOICE_TAP_MS % 1000))")"; [ -f "$(voice_want)" ] || return 0; }   # a tap: the release took the file
@@ -133,24 +141,25 @@ voice_listen() {   # voice_listen hold|now -- the session: the engine's words in
     echo "$_vlp" > "$_vld/engine"
     exec 3> "$_vld/leash"; _vlo=1   # the leash: closed, the engine says its last words and ends
     trap '[ "$_vlo" = 0 ] || { exec 3>&-; _vlo=0; }' TERM INT HUP   # told to stop: the leash goes now, not at the next level
-    _vln=0; _vlt1=''
+    _vln=0; _vlt1=''; _vlg=''
     while IFS= read -r _vll; do
         case $_vll in
             level\ *) voice_set_state 1 "${_vll#level }"
                 _vln=$((_vln + 1))
                 if [ "$_vlo" = 1 ] && [ "$(voice_want_token)" != "$_vlw" ]; then exec 3>&-; _vlo=0   # the key is up, the mic was clicked again, or a newer session has the word
-                # the focus every second: no word goes to another window. A tree that does not answer is not a move.
-                elif [ "$_vlo" = 1 ] && [ $((_vln % 10)) = 0 ] && _vlf=$(wm_focused_id) && [ "$_vlf" != "$_vlt" ]; then
-                    printf 'voice: the focus moved to %s\n' "$_vlf" >> "$_vld/log"
-                    exec 3>&-; _vlo=0
+                # the focus every second, so a session whose window lost it ends while nobody speaks
+                elif [ "$_vlo" = 1 ] && [ $((_vln % 10)) = 0 ]; then voice_target_kept || :
                 fi ;;
-            type\ *) [ -n "$_vlt1" ] || { _vlt1=1; [ "$_vlk" != wrap ] || [ -z "${VOICE_PREFIX:-}" ] || wm_type "$VOICE_PREFIX"; }   # the prefix before the first words
+            # and before every word, erase and suffix: none reaches a window the words did not begin in
+            type\ *) voice_target_kept || continue
+                [ -n "$_vlt1" ] || { _vlt1=1; [ "$_vlk" != wrap ] || [ -z "${VOICE_PREFIX:-}" ] || wm_type "$VOICE_PREFIX"; }   # the prefix before the first words
                 wm_type "${_vll#type }" ;;
-            erase\ *) wm_erase "${_vll#erase }" ;;
+            erase\ *) voice_target_kept || continue
+                wm_erase "${_vll#erase }" ;;
         esac
     done < "$_vld/words"
     [ "$_vlo" = 0 ] || exec 3>&-
-    [ -z "$_vlt1" ] || [ "$_vlk" != wrap ] || [ -z "${VOICE_SUFFIX:-}" ] || wm_type "$VOICE_SUFFIX"   # and the suffix after them
+    [ -z "$_vlt1" ] || [ "$_vlk" != wrap ] || [ -z "${VOICE_SUFFIX:-}" ] || ! voice_target_kept || wm_type "$VOICE_SUFFIX"   # and the suffix after them
     _vlr=0; wait "$_vlp" || _vlr=$?
     printf 'voice: the session ended, the engine said %s, the leash was %s\n' "$_vlr" "$([ "$_vlo" = 1 ] && echo open || echo closed)" >> "$_vld/log"
     [ "$_vlr" != 2 ] || notify_send voice "Voice: $(grep -v '^voice: ' "$_vld/log" 2>/dev/null | tail -1 | sed 's/^spark-ear: //')"
