@@ -453,19 +453,27 @@ def clipboard(d):
     def closed(what):
         d.until(lambda: d.dialog() is None, what, kind=Broken)
 
+    def pressed(keys, done, what):
+        """keys pressed again while the page still loads its rows, as its hint asks a person to"""
+        for _ in range(3):
+            d.key(*keys)
+            try:
+                return d.until(done, what, 6, kind=Broken)
+            except Broken:
+                pass
+        raise Broken("waited 18 s for %s" % what)
+
     for words in ("ls -la", "git status", "ssh box.local"):
         d.sh("wl-copy", words, seconds=10)
         d.until(lambda: kept()[:1] == [words], "%r kept" % words)
     opened()
     d.key("git")
-    d.key("-k", "Down", "-k", "Return")
-    closed("Enter copying an entry closes the dialog")
+    pressed(("-k", "Down", "-k", "Return"), lambda: d.dialog() is None, "Enter copying an entry closes the dialog")
     if pasted() != "git status":
         raise Broken("Enter put %r on the clipboard, not the entry found" % pasted())
     d.until(lambda: kept()[:1] == ["git status"], "the copy back on top")
     opened()
-    d.key("-k", "Delete")   # the page opens with the newest lit
-    d.until(lambda: kept() == ["ssh box.local", "ls -la"], "Delete removing the newest entry, lit as the page opens", kind=Broken)
+    pressed(("-k", "Delete"), lambda: kept() == ["ssh box.local", "ls -la"], "Delete removing the newest entry, lit as the page opens")
     d.key("clear history")
     d.key("-k", "Down", "-k", "Return")
     d.until(lambda: kept() == [], "clear history emptying it", kind=Broken)
