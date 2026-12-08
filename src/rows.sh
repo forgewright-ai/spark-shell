@@ -402,7 +402,7 @@ tool_spec_home() {   # home's tools (v0.193): its apps, its search and what the 
         home_attach)       _ts=home _ta=attach _tp=state _tk='on|off' _th='' _tt='home attach STATE' _td='The plus that attaches a file to what you ask (on, the default), or none.' ;;
         home_types)        _ts=home _ta=types _tp=types _tk=string _th='' _tt='home types TYPES' _td='The file types the plus attaches, lower case with a space between: txt md.' ;;
         home_talk)         _ts=home _ta=talk _th=ri _tt='dialog talk' _td='The talk page of the dialog: click the mic to talk, or off.' ;;
-        home_clipboard)    _ts=home _ta=clipboard _tp=state _tk='on|off' _th=p _tt='home clipboard STATE' _td='The clipboard history: the text you copy kept for Super+Shift+V (on), or none kept and the history deleted (off, the default). A person turns it on.' ;;
+        home_clipboard)    _ts=home _ta=clipboard _tp=state _tk='on|off' _th=p _tt='home clipboard STATE' _td='The clipboard history: the last 50 texts you copy, kept as plain text in your home for Super+Shift+V until removed, a password copied from a browser or a token from a terminal too; never a password manager'"'"'s copy (on). Or none kept and the history deleted (off, the default). A person turns it on.' ;;
         home_model)        _ts=home _ta=model _tp=state _tk='on|off' _th='' _tt='home model STATE' _td='The model chip, which shows the model spark uses and picks another (on, the default), or none.' ;;
         *) return 1 ;;
     esac

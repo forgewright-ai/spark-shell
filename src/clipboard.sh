@@ -5,14 +5,14 @@
 # on spark's MCP list, its rows private, its steps a person's. Turned off, and at off desktop, the watcher ends and the
 # file goes.
 # sets: CLIPBOARD_KEEP CLIPBOARD_PY
-# reads: MODE REPO SCRUB_JQ STATE_DIR TMP
+# reads: CONFIG MODE REPO SCRUB_JQ STATE_DIR TMP
 CLIPBOARD_PY=$REPO/lib/clipboard.py
 # the keeper: the watcher again when it ends by itself; never once the session is gone, nor after five ends within a
 # minute of their start
 CLIPBOARD_KEEP='n=0; while :; do t=$(date +%s); "$@"; [ -S "${XDG_RUNTIME_DIR:-/nonexistent}/${WAYLAND_DISPLAY:-none}" ] || break; [ $(( $(date +%s) - t )) -lt 60 ] || n=0; n=$((n + 1)); [ "$n" -le 5 ] || break; sleep 1; done'
 clipboard_py() { python3 -I "$CLIPBOARD_PY" "$@"; }
 clipboard_file() { printf '%s' "$STATE_DIR/clipboard"; }
-clipboard_pid_file() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-clipboard.pid"; }
+clipboard_pid_file() { printf '%s' "$STATE_DIR/clipboard.pid"; }   # one place, whatever session asks: off from a console finds the watcher
 clipboard_tick() { sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | cut -d ' ' -f 20; }   # clipboard_tick PID -> the clock tick it started at: with its pid, that process and no later one
 clipboard_watcher() {   # -> the keeper's pid, its process group's; false when none runs
     read -r _cwp _cwt 2>/dev/null < "$(clipboard_pid_file)" || return 1
@@ -24,8 +24,13 @@ clipboard_start() {   # the watcher, once, while the history is on in a Wayland 
     [ "$CLIPBOARD_HISTORY" = yes ] && [ -n "${WAYLAND_DISPLAY:-}" ] && wm_paste_here || return 0
     ! clipboard_watcher >/dev/null || return 0
     mkdir_private "$STATE_DIR"
-    wm_paste_watch "$CLIPBOARD_KEEP" python3 -I "$CLIPBOARD_PY" keep "$(clipboard_file)"
-    printf '%s %s\n' "$!" "$(clipboard_tick "$!")" > "$(clipboard_pid_file)"
+    (   # a watcher started by a page holds none of its host's endpoints: the consent socket, the agent's, the lifetime pipe
+        provide_close_authority
+        case ${SPARK_SHELL_LIFETIME_FD:-} in ''|*[!0-9]*) ;; *) eval "exec $SPARK_SHELL_LIFETIME_FD<&-" ;; esac
+        unset SPARK_SHELL_AUTH_AGENT_FD SPARK_SHELL_LIFETIME_FD
+        wm_paste_watch "$CLIPBOARD_KEEP" python3 -I "$CLIPBOARD_PY" keep "$(clipboard_file)" "$CONFIG"
+        printf '%s %s\n' "$!" "$(clipboard_tick "$!")" > "$(clipboard_pid_file)"
+    ) 3>&- 4<&- 5>&- 6<&- 7<&- 8>&-
 }
 clipboard_stop() {   # the keeper, wl-paste and a reader end together, three seconds at most
     if _csp=$(clipboard_watcher); then
@@ -62,8 +67,17 @@ tool_spec_clipboard() {   # the page's steps: a person's alone (p), so no model'
 }
 clipboard_private_tmp() {   # the page's working files in the session's runtime folder, gone with the dialog: its rows and undo hold entries
     [ -n "${XDG_RUNTIME_DIR:-}" ] || refuse_in provide "the clipboard's page needs the session's runtime folder (XDG_RUNTIME_DIR)" >&2
-    _cpt=$(mktemp -d "$XDG_RUNTIME_DIR/spark-shell-clipboard.XXXXXXXX") || refuse_in provide "no folder for the clipboard's page in $XDG_RUNTIME_DIR" >&2
+    clipboard_tmp_left
+    _cpt=$(mktemp -d "$XDG_RUNTIME_DIR/spark-shell-clipboard.$$-$(clipboard_tick $$).XXXXXX") || refuse_in provide "no folder for the clipboard's page in $XDG_RUNTIME_DIR" >&2
     rm -rf "$TMP"; TMP=$_cpt
+}
+clipboard_tmp_left() {   # the folders of pages whose provider ended without its cleanup (killed): their receipts hold entries
+    for _ctl in "$XDG_RUNTIME_DIR"/spark-shell-clipboard.*; do
+        [ -d "$_ctl" ] || continue
+        _ctp=${_ctl##*/spark-shell-clipboard.}; _ctp=${_ctp%.*}
+        case $_ctp in [0-9]*-*) ;; *) rm -rf "$_ctl"; continue ;; esac   # one named before a page's pid and tick were
+        [ "$(clipboard_tick "${_ctp%%-*}")" = "${_ctp#*-}" ] || rm -rf "$_ctl"
+    done
 }
 provide_clipboard_rows() {   # -> the page's rows resource: the entries for the person alone, each string scrubbed
     if ! provide_person_ok; then

@@ -58,13 +58,13 @@ def copy(text, timeout=4):
 
 
 def paste_types(timeout=4):
-    """The types the clipboard offers now; none when it holds nothing."""
+    """The types the clipboard offers now; None when they could not be read (an empty clipboard, an error, too slow)."""
     try:
         done = subprocess.run(["wl-paste", "--list-types"], capture_output=True, text=True, errors="replace",
                               stdin=subprocess.DEVNULL, timeout=timeout)
     except (OSError, subprocess.SubprocessError):
-        return []
-    return done.stdout.split() if done.returncode == 0 else []
+        return None
+    return done.stdout.split() if done.returncode == 0 else None
 
 
 def paste_text(timeout=4):

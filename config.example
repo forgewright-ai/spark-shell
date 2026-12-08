@@ -266,9 +266,12 @@ AI_ACCESS=act
 DIALOG_SEMANTIC=yes
 
 # Clipboard history: the last 50 texts you copied, for Super+Shift+V.
-# yes or no. Kept in ~/.local/state/spark-shell/clipboard, mode 600,
-# never a password manager's copy, never one over 64 KB, never shown
-# to a model. no deletes it. Settings > home changes it.
+# yes or no. Kept as plain text in ~/.local/state/spark-shell/clipboard,
+# mode 600, across restarts and in your backups, until you remove it.
+# A password manager's copy and a copy over 64 KB are left out, but any
+# other copy is kept: a password copied from a browser or a token from
+# a terminal too. Never shown to a model. no deletes it. Settings > home
+# changes it.
 CLIPBOARD_HISTORY=no
 
 # Voice: hold Super+Space, or click the mic on a terminal's band, and the

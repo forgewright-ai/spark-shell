@@ -100,7 +100,7 @@ def main():
         settings.mkdir(parents=True)
         (settings / "config").write_text("DESKTOP=sway\nTHEME=none\n")
         history = root / "state" / "spark-shell" / "clipboard"
-        pid_file = runtime / "spark-shell-clipboard.pid"
+        pid_file = history.parent / "clipboard.pid"
         (root / "sway.conf").write_text("output HEADLESS-1 mode 1280x720\nxwayland disable\n")
         log = open(root / "sway.log", "w")
         compositor = subprocess.Popen(["sway", "-c", str(root / "sway.conf")], env=env, stdout=log, stderr=log, start_new_session=True)
@@ -186,12 +186,18 @@ def main():
             assert clipboard_ms <= language_ms + 30, (clipboard_ms, language_ms)
             print("ok: the 51st copy drops the oldest; the page of 50 entries reads in %d ms, the language page in %d ms" % (clipboard_ms, language_ms), flush=True)
 
-            said = shell("home", "clipboard", "off")
+            # off from a console, as over ssh: no runtime folder, no Wayland; it still finds and ends the watcher
+            console = {k: v for k, v in env.items() if k not in ("XDG_RUNTIME_DIR", "WAYLAND_DISPLAY", "SWAYSOCK")}
+            said = subprocess.run(["sh", str(REPO / "spark-shell"), "home", "clipboard", "off"], env=console,
+                                  capture_output=True, text=True, timeout=60)
             assert said.returncode == 0, said.stdout + said.stderr
             wait_for(lambda: not group_of(keeper), "the watcher ended")
             assert not history.exists() and not pid_file.exists() and not list(history.parent.glob(".clipboard.*"))
             keeper = None
-            print("ok: turned off, no watcher runs and no file is left", flush=True)
+            copy(text="after off")
+            time.sleep(2)
+            assert not history.exists(), "a copy after off is never written"
+            print("ok: turned off from a console, no watcher runs, no file is left, and a copy after writes nothing", flush=True)
         except Exception:
             log.flush()
             print((root / "sway.log").read_text()[-4000:])

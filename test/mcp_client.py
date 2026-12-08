@@ -18,7 +18,7 @@ PROTECTED = {"lan_address", "lan_auto", "lan_dns", "lan_restore", "wifi_address"
              "passwords_change", "passwords_remove", "accounts_ai", "accounts_own_password", "accounts_add",
              "accounts_role", "accounts_disable", "accounts_enable", "accounts_remove", "accounts_password",
              "accounts_group_add", "accounts_group_remove", "accounts_member_add", "accounts_member_remove",
-             "clipboard_copy", "clipboard_remove", "clipboard_clear", "clipboard_restore"}
+             "clipboard_copy", "clipboard_remove", "clipboard_clear", "clipboard_restore", "home_clipboard"}
 
 
 def session(*messages):

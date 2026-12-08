@@ -242,8 +242,10 @@ nothing else: no entry's name reaches it.
 
 Clipboard history is off until you turn it on in **settings > home** or
 with `spark-shell home clipboard on`. It keeps the last 50 texts you
-copied in `$XDG_STATE_HOME/spark-shell/clipboard`, mode 600. A password
-manager's copy is never kept, nor one over 64 KB.
+copied in `$XDG_STATE_HOME/spark-shell/clipboard`, mode 600, as plain
+text, until you remove them. A password manager's copy is never kept,
+nor one over 64 KB; any other copy is, a password copied from a browser
+or a token from a terminal too.
 Super+Shift+V opens it: type to filter, Enter copies an entry back,
 Delete removes one, and **clear history** empties it; undo puts them
 back while the dialog is open. No model sees it. Turning it off, and

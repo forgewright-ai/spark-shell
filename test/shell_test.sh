@@ -7738,7 +7738,7 @@ jq -e -s 'all(.[]; .annotations | (.readOnlyHint | type) == "boolean" and (.dest
 _cbrt=$(tmpd); chmod 700 "$_cbrt"; _cbbin=$(tmpd)
 printf '#!/bin/sh\ncat > "%s/copied"\n' "$_cbbin" > "$_cbbin/wl-copy"; chmod 755 "$_cbbin/wl-copy"
 _cbf=$XDG_STATE_HOME/spark-shell/clipboard
-cbid() { python3 -I -c 'import hashlib, sys; print(hashlib.sha256(sys.argv[1].encode()).hexdigest()[:16])' "$1"; }   # cbid TEXT -> its entry's id
+cbid() { python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import clipboard; print(clipboard.entry_id(sys.argv[3], clipboard.load(sys.argv[2])[0]))' "$REPO/lib" "$_cbf" "$1"; }   # cbid TEXT -> its entry's id, under the file's key now
 cb() { ( XDG_RUNTIME_DIR=$_cbrt PATH=$_cbbin:$PATH; export XDG_RUNTIME_DIR PATH; "$@" ); }   # cb CMD... -- in a session's runtime folder, wl-copy a stand-in
 cbrows() { jq -r '.result.contents[0].text' | jq -c '[.rows[].text]'; }   # stdin: a resources/read answer -> its rows' words
 for _cbt in "ls -la" "git status" "ssh box.local"; do python3 -I -c 'import sys; sys.path.insert(0, sys.argv[1]); import clipboard; clipboard.store(sys.argv[2], sys.argv[3])' "$REPO/lib" "$_cbf" "$_cbt"; done
@@ -7768,6 +7768,22 @@ ans 1 | jq -e '.result.structuredContent.opened' >/dev/null && [ "$(cat "$_cbbin
     && ok "provide clipboard: Enter puts the entry back on the clipboard, and the dialog closes" || bad "clipboard copy" "$(cat "$H/mcp.out")"
 [ "$(stat -c %a "$_cbf" 2>/dev/null || stat -f %Lp "$_cbf")" = 600 ] && ok "clipboard: the history is mode 600" || bad "clipboard mode" "$(ls -l "$_cbf")"
 _cbo=$(sh "$SH" home clipboard off 2>&1); [ ! -e "$_cbf" ] && [ "$_cbo" = 'clipboard history off' ] && ok "home clipboard off: the history deleted" || bad "home clipboard off" "$_cbo $(ls -l "$_cbf" 2>&1)"
+# a watcher turned on from the dialog's home page holds none of the page's endpoints (the consent client's fd 9 here;
+# the agent's and the lifetime pipe beside it in a dialog), nor their names
+# a page folder a provider left when it was killed holds receipts: the next page's start removes it
+mkdir -p "$_cbrt/spark-shell-clipboard.999999-1.abcdef"; echo held > "$_cbrt/spark-shell-clipboard.999999-1.abcdef/receipt.1"
+cb mcp_person clipboard "$(pinit spark-dialog)" "$(rq 1 tools/list)"
+[ -z "$(find "$_cbrt" -mindepth 1 2>/dev/null)" ] && ok "provide clipboard: a page folder a killed provider left is removed at the next start" || bad "clipboard left page folder" "$(find "$_cbrt")"
+printf '#!/bin/sh
+{ echo ran; [ ! -d /proc/$$/fd ] || ls /proc/$$/fd; env | grep "^SPARK_SHELL_\\(AUTH\\|LIFETIME\\)" || :; } > "%s/watched"
+' "$_cbbin" > "$_cbbin/wl-paste"; chmod 755 "$_cbbin/wl-paste"
+if command -v setsid >/dev/null 2>&1; then   # the watcher's own session: a Linux desktop's (a Mac has no setsid, nor the watcher)
+    ( WAYLAND_DISPLAY=wayland-none; export WAYLAND_DISPLAY; cb mcp_person home "$(pinit spark-dialog)" "$(call 1 home_clipboard '{"state":"on"}')" )
+    _cbw=0; while [ ! -s "$_cbbin/watched" ] && [ "$_cbw" -lt 50 ]; do sleep .1; _cbw=$((_cbw + 1)); done
+    ! grep -qx "[89]" "$_cbbin/watched" && ! grep -q "^SPARK_SHELL_" "$_cbbin/watched" && grep -qx ran "$_cbbin/watched" \
+        && ok "home clipboard on from the dialog: its watcher holds none of the page's endpoints nor their names" || bad "clipboard watcher endpoints" "$(cat "$_cbbin/watched" 2>&1) $(cat "$H/mcp.out")"
+    sh "$SH" home clipboard off >/dev/null 2>&1
+fi
 # the accounts helper's root rule: every way sudo -l says "every command as root" counts (Debian's (ALL : ALL) ALL was
 # missed once, so an administrator who may not run everything could change one who may), a single command does not
 _ra=$(sed -n "s/^ROOT_ALL='\(.*\)'$/\1/p" "$REPO/template/usr/local/lib/spark-shell/accounts")

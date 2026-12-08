@@ -15,8 +15,12 @@ sys.path.insert(0, str(REPO / "lib"))
 import clipboard  # noqa: E402
 
 STAND_IN = """#!/bin/sh
+# the types asked a second time answer types.2 when the test wrote one: a clipboard that changed between the reads
 case "$*" in
-    --list-types) cat "$PASTE_DIR/types" ;;
+    --list-types)
+        [ ! -e "$PASTE_DIR/types.fails" ] || exit 1
+        if [ -e "$PASTE_DIR/types.asked" ] && [ -e "$PASTE_DIR/types.2" ]; then cat "$PASTE_DIR/types.2"; else cat "$PASTE_DIR/types"; fi
+        : > "$PASTE_DIR/types.asked" ;;
     *) cat "$PASTE_DIR/text" ;;
 esac
 """
@@ -36,8 +40,9 @@ class Kept(unittest.TestCase):
 
 
 class LeftOut(unittest.TestCase):
-    def keeps(self, data, state="data", types=("text/plain",), now=None):
-        return clipboard.keepable(data, state, list(types), data if now is None else now)
+    def keeps(self, data, state="data", types=("text/plain",), now=None, after=None):
+        reads = [list(types), list(types) if after is None else after]
+        return clipboard.keepable(data, state, reads, data if now is None else now)
 
     def test_a_plain_copy_is_kept(self):
         self.assertTrue(self.keeps(b"ls -la"))
@@ -66,6 +71,16 @@ class LeftOut(unittest.TestCase):
         self.assertFalse(self.keeps(b"secret", now=b"something else"))
         self.assertFalse(self.keeps(b"secret", now=b""))
 
+    def test_types_that_could_not_be_read_keep_nothing(self):
+        self.assertFalse(clipboard.keepable(b"secret", None, [None, ["text/plain"]], b"secret"))
+        self.assertFalse(clipboard.keepable(b"secret", None, [["text/plain"], None], b"secret"))
+
+    def test_a_hint_read_after_the_text_keeps_it_out(self):
+        # hinted, plain, hinted again within milliseconds: the first types read saw the plain copy, the text the
+        # second hinted one; the types read after the text see the hint
+        self.assertFalse(self.keeps(b"hunter2", state=None, types=("text/plain", "UTF8_STRING"),
+                                    after=["text/plain", "UTF8_STRING", clipboard.PASSWORD_HINT]))
+
 
 class Stored(unittest.TestCase):
     def setUp(self):
@@ -78,6 +93,9 @@ class Stored(unittest.TestCase):
 
     def mode(self, path):
         return stat.S_IMODE(os.stat(path).st_mode)
+
+    def id_of(self, text):
+        return next(r["tool"]["arguments"]["id"] for r in clipboard.rows(self.path, True)["rows"] if r["text"] == text)
 
     def test_the_file_is_mode_600_in_a_private_folder_after_every_write(self):
         clipboard.store(self.path, "one")
@@ -109,7 +127,7 @@ class Stored(unittest.TestCase):
         for text in ("a", "b", "c"):
             clipboard.store(self.path, text)
         receipt = Path(self.tmp.name) / "receipt.1"
-        self.assertTrue(clipboard.remove(self.path, clipboard.entry_id("b"), receipt))
+        self.assertTrue(clipboard.remove(self.path, self.id_of("b"), receipt))
         self.assertEqual(clipboard.read(self.path), ["c", "a"])
         self.assertEqual(self.mode(receipt), 0o600)
         clipboard.store(self.path, "d")   # a copy made since stays on top
@@ -124,13 +142,36 @@ class Stored(unittest.TestCase):
 
     def test_remove_of_an_entry_that_is_gone_says_so(self):
         clipboard.store(self.path, "a")
-        self.assertFalse(clipboard.remove(self.path, clipboard.entry_id("z"), Path(self.tmp.name) / "receipt"))
+        self.assertFalse(clipboard.remove(self.path, "0000000000000000", Path(self.tmp.name) / "receipt"))
 
     def test_forget_leaves_no_file(self):
         clipboard.store(self.path, "a")
+        (self.folder / ".clipboard.left").write_bytes(clipboard.FORMAT + b"a write stopped half way")
         clipboard.forget(self.path)
         self.assertFalse(self.path.exists())
+        self.assertEqual(list(self.folder.glob(".clipboard.*")), [], "a write stopped half way leaves no copy behind")
         clipboard.forget(self.path)   # twice is no error
+
+    def test_restoring_an_older_receipt_brings_back_only_what_it_took(self):
+        for text in ("a", "b", "c"):
+            clipboard.store(self.path, text)
+        first, second = Path(self.tmp.name) / "receipt.1", Path(self.tmp.name) / "receipt.2"
+        clipboard.remove(self.path, self.id_of("a"), first)
+        clipboard.remove(self.path, self.id_of("b"), second)
+        clipboard.restore(self.path, first)
+        self.assertEqual(clipboard.read(self.path), ["c", "a"], "b, removed later, stays removed")
+
+    def test_ids_are_the_files_own_and_a_removed_entrys_id_names_nothing_after(self):
+        other = self.folder / "other"
+        clipboard.store(self.path, "hunter2")
+        clipboard.store(other, "hunter2")
+        mine = self.id_of("hunter2")
+        self.assertNotEqual(mine, next(r["id"] for r in clipboard.rows(other, True)["rows"]).split(":")[-1])
+        self.assertNotIn(mine, (clipboard.entry_id("hunter2", b""), __import__("hashlib").sha256(b"hunter2").hexdigest()[:16]))
+        clipboard.store(self.path, "ls")
+        clipboard.remove(self.path, mine, Path(self.tmp.name) / "receipt")
+        clipboard.store(self.path, "hunter2")
+        self.assertNotEqual(self.id_of("hunter2"), mine, "a remove takes the key its ids were made with")
 
 
 class Rows(unittest.TestCase):
@@ -155,8 +196,9 @@ class Rows(unittest.TestCase):
         rows = clipboard.rows(self.path, True)["rows"]
         self.assertEqual([r["text"] for r in rows], ["ls -la", "first second line", "clear history"])
         entry = rows[0]
-        self.assertEqual(entry["tool"], {"name": "clipboard_copy", "arguments": {"id": clipboard.entry_id("  ls   -la ")}})
-        self.assertEqual(entry["delete"], {"name": "clipboard_remove", "arguments": {"id": clipboard.entry_id("  ls   -la ")}})
+        key, _ = clipboard.load(self.path)
+        self.assertEqual(entry["tool"], {"name": "clipboard_copy", "arguments": {"id": clipboard.entry_id("  ls   -la ", key)}})
+        self.assertEqual(entry["delete"], {"name": "clipboard_remove", "arguments": {"id": clipboard.entry_id("  ls   -la ", key)}})
         self.assertEqual(entry["more"][0]["said"], "remove")
         self.assertEqual(rows[-1]["tool"], {"name": "clipboard_clear", "arguments": {}})
 
@@ -179,15 +221,20 @@ class Reader(unittest.TestCase):
         (bin_dir / "wl-paste").write_text(STAND_IN)
         (bin_dir / "wl-paste").chmod(0o755)
         self.env = {**os.environ, "PATH": f"{bin_dir}:{os.environ['PATH']}", "PASTE_DIR": str(self.paste)}
+        self.config = root / "config"
+        self.config.write_text("DESKTOP=sway\nCLIPBOARD_HISTORY=yes\n")
 
     def tearDown(self):
         self.tmp.cleanup()
 
-    def copied(self, text, types="text/plain;charset=utf-8\n", state="data"):
+    def copied(self, text, types="text/plain;charset=utf-8\n", state="data", then=None):
         (self.paste / "types").write_text(types)
         (self.paste / "text").write_text(text)
-        env = {**self.env, "CLIPBOARD_STATE": state}
-        subprocess.run([sys.executable, "-I", str(REPO / "lib/clipboard.py"), "keep", str(self.path)],
+        (self.paste / "types.asked").unlink(missing_ok=True)
+        if then is not None:
+            (self.paste / "types.2").write_text(then)
+        env = {**self.env, "CLIPBOARD_STATE": state} if state else self.env
+        subprocess.run([sys.executable, "-I", str(REPO / "lib/clipboard.py"), "keep", str(self.path), str(self.config)],
                        input=text.encode(), env=env, check=True, timeout=10)
         return clipboard.read(self.path)
 
@@ -200,6 +247,22 @@ class Reader(unittest.TestCase):
     def test_the_mime_hint_alone_is_left_out(self):
         self.assertEqual(self.copied("secret", types="text/plain\nx-kde-passwordManagerHint\n"), [])
         self.assertFalse(self.path.exists(), "nothing written for a copy left out")
+
+    def test_types_that_cannot_be_read_keep_nothing(self):
+        (self.paste / "types.fails").write_text("")
+        self.assertEqual(self.copied("secret", state=None), [])
+
+    def test_a_hint_that_shows_after_the_text_is_read_keeps_it_out(self):
+        self.assertEqual(self.copied("hunter2", types="text/plain\n", state=None, then="text/plain\nx-kde-passwordManagerHint\n"), [])
+
+    def test_off_in_the_config_keeps_nothing_whoever_runs_the_reader(self):
+        for words in ("CLIPBOARD_HISTORY=no\n", "DESKTOP=sway\n", "CLIPBOARD_HISTORY=yes\nCLIPBOARD_HISTORY=no\n"):
+            self.config.write_text(words)
+            self.assertEqual(self.copied("git status"), [], words)
+        self.config.unlink()
+        self.assertEqual(self.copied("git status"), [], "no config: off")
+        self.config.write_text('CLIPBOARD_HISTORY="yes"\n')
+        self.assertEqual(self.copied("git status"), ["git status"])
 
 
 class CommandLine(unittest.TestCase):
