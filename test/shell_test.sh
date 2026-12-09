@@ -4859,13 +4859,16 @@ _pe=$(cat "$HOME/winpad.env" 2>/dev/null)
     && printf '%s\n' "$_pe" | grep -qx 'WINPAD_BAND=off' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_GAP=8' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_VIEW=icons' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_HEIGHT=0' \
     && printf '%s\n' "$_pe" | grep -qE '^WINPAD_FONT=.+ [0-9]+(px)?$' && printf '%s\n' "$_pe" | grep -qE '^WINPAD_ALPHA=[0-9.]+$' && printf '%s\n' "$_pe" | grep -q '^WINPAD_BAR_PID=' \
     && ok "desktop pad keys (Super+minus): no pad running, spark-winpad starts with --keys, the look, the place, the bar's place and its files in its environment (v0.133); the band's setting, its color apart, and the outer gap as its margin (#265, #266); the view, icons by default, and the height, 0 by default (#269)" || bad "pad keys start" "rc=$rc $out $(cat "$HOME/pad.log" 2>&1) | $_pe"
-# a bar size of yours is the bar's alone: the pad started again (as the bar's start does) keeps FONT's size; FONT changes it
-_pf0=$(sed -n 's/^WINPAD_FONT=//p' "$HOME/winpad.env" 2>/dev/null); _pcf=$HOME/.config/spark-shell/config; cp "$_pcf" "$H/cfg.pad"
+# the pad on the bar is a piece of it, at a bar size of yours; at an edge of its own, the titles' size; with none, FONT's (the titles are sway's text)
+_pcf=$HOME/.config/spark-shell/config; cp "$_pcf" "$H/cfg.pad"
 pad_down; printf 'BAR_TEXT=15\n' >> "$_pcf"; padr keys; pad_up; _pf1=$(sed -n 's/^WINPAD_FONT=//p' "$HOME/winpad.env" 2>/dev/null)
-pad_down; printf 'FONT=DejaVu Sans Mono:size=17\n' >> "$_pcf"; padr keys; pad_up; _pf2=$(sed -n 's/^WINPAD_FONT=//p' "$HOME/winpad.env" 2>/dev/null)
+pad_down; printf 'WINPAD_PLACE=top center\n' >> "$_pcf"; padr keys; pad_up; _pf3=$(sed -n 's/^WINPAD_FONT=//p' "$HOME/winpad.env" 2>/dev/null)
+pad_down; cp "$H/cfg.pad" "$_pcf"; printf 'FONT=DejaVu Sans Mono:size=17\n' >> "$_pcf"; padr keys; pad_up; _pf2=$(sed -n 's/^WINPAD_FONT=//p' "$HOME/winpad.env" 2>/dev/null)
 pad_down; cp "$H/cfg.pad" "$_pcf"; padr keys; pad_up
-[ -n "$_pf0" ] && [ "$_pf1" = "$_pf0" ] && [ "$_pf2" = 'DejaVu Sans Mono 17' ] \
-    && ok "desktop pad: a bar size of yours (BAR_TEXT=15) leaves the pad's font as it was ($_pf0); FONT at 17 changes it" || bad "pad font follows the bar" "$_pf0 | $_pf1 | $_pf2"
+case $_pf1 in *' 15') _pfb=1 ;; *) _pfb='' ;; esac
+case $_pf3 in ''|*' 15') _pfb='' ;; esac
+[ -n "$_pfb" ] && [ "$_pf2" = 'DejaVu Sans Mono 17' ] \
+    && ok "desktop pad: on the bar a piece of it, at a bar size of yours (BAR_TEXT=15: $_pf1); at an edge of its own, the titles' size ($_pf3); with none, FONT's (17)" || bad "pad font" "$_pf1 | $_pf3 | $_pf2"
 padr keys; pad_sig usr1 1
 [ "$rc" = 0 ] && [ "$(grep -c '' "$HOME/pad.log")" = 1 ] && [ "$(grep -c '^usr1$' "$HOME/pad.sig" 2>/dev/null)" = 1 ] && ok "desktop pad keys: a pad running takes SIGUSR1, none other starts (v0.133)" || bad "pad keys signal" "rc=$rc $out $(cat "$HOME/pad.log" "$HOME/pad.sig" 2>&1)"
 _pdl() { XDG_RUNTIME_DIR=$H/run SPARK_SHELL_WINPAD=$H/padbin/spark-winpad SWAYSOCK=$H/sock PATH="$H/win:$H/lx:$PATH" sh "$SH" bar status --once 2>/dev/null; }

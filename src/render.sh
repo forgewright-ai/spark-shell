@@ -53,7 +53,7 @@ bar_line_font() {   # bar_line_font [SPEC] -- the bar's font in pango's words: F
     case ${BAR_TEXT:-auto} in auto) _bls=$(bar_auto_size "$_bls" "$(bar_screen_rows)") ;; *) _bls=$BAR_TEXT; _blu='' ;; esac
     printf '%s %s%s' "$_blf" "$_bls" "$_blu"
 }
-text_line_font() { (BAR_TEXT=auto; bar_line_font "$@"); }   # text_line_font [SPEC] -- the windows' titles and the pad's text: FONT at auto's size for the screen, as the bar's with BAR_TEXT auto; a bar size of yours stays the bar's
+text_line_font() { (BAR_TEXT=auto; bar_line_font "$@"); }   # text_line_font [SPEC] -- the windows' titles and their buttons (sway's text): FONT at auto's size for the screen, as the bar's with BAR_TEXT auto; a bar size of yours stays the bar's and the pad's
 bar_auto_size() {   # bar_auto_size SIZE ROWS -> SIZE as it is for 1080 rows or fewer (or none known), else SIZE times the square root of ROWS/1080, whole, 40 at most
     case $2 in ''|*[!0-9]*) printf '%s' "$1"; return 0 ;; esac
     [ "$2" -gt 1080 ] || { printf '%s' "$1"; return 0; }

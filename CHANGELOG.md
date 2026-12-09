@@ -2,8 +2,9 @@
 
 ## vnext
 
-- A bar size you set changes the bar alone. Window titles and the
-  pad's text keep the text size.
+- A bar size you set no longer changes the windows' titles and their
+  buttons. They keep the text size. The pad follows the bar while it
+  sits on the bar, and takes the titles' size at an edge of its own.
 
 ## v0.202.1
 
