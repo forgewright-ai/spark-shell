@@ -9188,6 +9188,11 @@ for _f in $_lm; do _lg=$(printf 'src/%s.sh\n' "$_f" | sh "$REPO/test/lane.sh" --
 _lg=$(for _f in "$REPO"/src/*.sh; do _f=${_f##*/}; case " $_lm config " in (*" ${_f%.sh} "*) ;; (*) echo "src/$_f" ;; esac; done | sh "$REPO/test/lane.sh" --paths | grep -v '^jobs=' | tr '\n' ' ')
 case $_lg in lane=fast\ *) ;; *) _lb="$_lb [the other modules: $_lg]" ;; esac
 [ -z "$_lb" ] && ok "test/lane.sh: the modules guarded are the ones named here, and every other one but the config's is the fast lane's" || bad "lanes by module" "$_lb"
+# a test no fast job runs asks for the jobs that do (#82: scanners_test.py ran nowhere); one a fast job runs asks nothing more
+_lg=$(printf 'test/scanners_test.py\n' | sh "$REPO/test/lane.sh" --paths | sed -n 's/^jobs=//p'); _lg2=$(printf 'test/shell_test.sh\n' | sh "$REPO/test/lane.sh" --paths | sed -n 's/^jobs=//p')
+case $_lg in ' debian fedora '*) _lb='' ;; *) _lb=no ;; esac
+for _f in linux macos desktop; do case $_lg in *" $_f "*) ;; *) _lb="$_lb $_f" ;; esac; done
+[ -z "$_lb" ] && [ "$_lg2" = ' debian fedora ' ] && ok "test/lane.sh: a changed test that only linux, macos and desktop run asks for them beside the fast rows; shell_test.sh, a fast row's, asks nothing more" || bad "lane test jobs" "$_lg | $_lg2"
 # one name, one module: a function or a global that is another module's, or a function by a command's name, is said
 _lb=''; _ld=$(tmpd); mkdir "$_ld/src" "$_ld/test"; cp "$REPO/spark-shell" "$_ld/"; cp "$REPO"/src/*.sh "$_ld/src/"; cp "$REPO/test/lane.sh" "$REPO/test/modules_check.py" "$_ld/test/"
 _lg=$(sh "$_ld/test/lane.sh" --names | paste -sd, -); [ -z "$_lg" ] || _lb="$_lb [this tree: $_lg]"

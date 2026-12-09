@@ -173,7 +173,26 @@ for p in $changed; do
 done
 IFS=$old_ifs
 if [ "$lane" = fast ] && [ "${lines:-0}" -gt "$FAST_LINES" ]; then lane=standard; why="$lines lines changed outside the tests and the changelog, more than $FAST_LINES"; fi
+# a test that no fast job runs asks for the jobs that do: the fast lane never leaves a changed test unrun (#82)
+ci_jobs_running() {   # ci_jobs_running PATH -> ci.yml's jobs that name PATH in their steps, one a line
+    awk -v p="$1" '/^jobs:/ { injobs = 1; next } injobs && /^  [A-Za-z0-9_-]+:[[:space:]]*$/ { job = $1; sub(/:$/, "", job); next } injobs && job != "" && index($0, p) { print job }' .github/workflows/ci.yml | sort -u
+}
+extra=''
+if [ "$lane" = fast ]; then
+    IFS='
+'
+    for p in $changed; do
+        case $p in test/*) ;; *) continue ;; esac
+        runs=$(ci_jobs_running "$p")
+        [ -n "$runs" ] || continue
+        fast_runs=''; for j in $runs; do case $FAST_JOBS in *" $j "*) fast_runs=1 ;; esac; done
+        [ -z "$fast_runs" ] || continue
+        for j in $runs; do case "$FULL_JOBS $extra " in *" $j "*) case $extra in *" $j "*) ;; *) extra="$extra $j" ;; esac ;; esac; done
+    done
+    IFS=$old_ifs
+fi
 case $lane in
-    fast) say fast "every path is the user's side of the shell, a test or the words, ${lines:-0} lines" "$FAST_JOBS" ;;
+    fast) [ -z "$extra" ] || say fast "every path is the user's side of the shell, a test or the words, ${lines:-0} lines; and the jobs that alone run a test changed:$extra" "$FAST_JOBS${extra# } "
+        say fast "every path is the user's side of the shell, a test or the words, ${lines:-0} lines" "$FAST_JOBS" ;;
     *) say "$lane" "$why" "$FULL_JOBS" ;;
 esac
