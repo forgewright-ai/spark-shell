@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.202.1
 
 - What a page or a key leaves running, such as the bar or a browser,
   starts apart from the call that started it and keeps none of its
