@@ -3418,8 +3418,8 @@ def live(d):
         return bus
 
     def tray_items():
-        """The tray with what an app puts in it (#a4-tray): a hostile stand-in item, then a real app's icon and menu
-        across a reload and a restart. The menu is drawn by swaybar from 1.11 alone, so its result is by version."""
+        """The tray with what an app puts in it (#a4-tray): a stand-in item, a hostile one, then a real app's icon across a
+        right click, a reload and a restart."""
         first = next(o for o in d.ask("get_outputs") if o.get("active"))
         x0, y0 = first["rect"]["x"] + first["rect"]["width"] - 4 * BAR, first["rect"]["y"]
         strip = lambda: d.grab(x0, y0, 4 * BAR, BAR)   # noqa: E731  the strip the bar leaves to the tray
@@ -3497,14 +3497,14 @@ def live(d):
             return one
 
         said = subprocess.run(["sway", "--version"], env=d.env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10).stdout
-        got = re.search(r"(\d+)\.(\d+)", said)
-        version = (int(got.group(1)), int(got.group(2))) if got else (0, 0)
-        menus = version >= (1, 11)
+        named = re.search(r"\d+\.\d+(\.\d+)?", said)
+        version = named.group(0) if named else "?"
 
-        def menu(open_):
-            """A right click on the icon (swaybar's ContextMenu), and whether a menu shows under the strip after it."""
+        def right_click():
+            """A right click on the icon: swaybar sends the item ContextMenu and draws no menu of its own (its tray has no
+            DBusMenu, swaybar/tray/item.c: "TODO menu"). -> whether anything opened under the strip after it."""
             cols = marks(strip())
-            if open_ and cols:
+            if cols:
                 d.move(x0 + (cols[0] + cols[-1]) // 2, y0 + BAR // 2)
                 time.sleep(0.08)
                 for down in (1, 0):
@@ -3512,33 +3512,31 @@ def live(d):
                     d.pointer.send(5, 4)
                     d.pointer.sync()
                     time.sleep(0.04)
-            elif not open_:
-                d.click(first["rect"]["x"] + W // 4, H // 2)   # a click elsewhere: a menu closes
             d.move(first["rect"]["x"] + W // 4, H // 2)
-            return settle(lambda: (below() != ground) == open_, 5)
+            return settle(lambda: below() != ground, 3)
 
         app_ = start()
         took = shown(10)
         one = marks(strip())
         d.shot("tray-app", first["name"])
         ok(took is not None and took <= 5, "a real app (KeePassXC) shows its icon in the strip within 5 s of its start", (took, version))
-        if menus:
-            opened = menu(True)
-            d.shot("tray-menu", first["name"])
-            ok(opened and menu(False), "sway %d.%d: a right click on the icon opens its menu, and a click elsewhere closes it" % version, version)
-            menu(True)
-        else:
-            note("sway %d.%d draws no app's menu (swaybar draws one from 1.11): recorded as missing on this family" % version)
+        opened = right_click()
+        d.shot("tray-menu", first["name"])
+        ok(len(d.bars(True)) == 1 and marks(strip()) == one, "a right click on the app's icon: the host and the icon stay", (d.bars(True), marks(strip()), one))
+        note("sway %s: a right click on the app's icon %s; swaybar draws no app's menu on any version (no DBusMenu in its tray)"
+             % (version, "opened something under the strip, drawn by the app itself" if opened else "opened no menu"))
         note("touch on the tray: not measured, a headless sway has no touch source (#a4-touch); no key reaches the tray: swaybar takes no keyboard")
+        if opened:
+            d.click(first["rect"]["x"] + W // 4, H // 2)   # what the app opened, closed by a click elsewhere
         reread()
         ok(settle(lambda: len(d.bars(True)) == 1 and marks(strip()) == one and below() == ground, 15),
-           "a reload%s: one host, one icon, and no menu left open" % (" with the menu open" if menus else ""), (d.bars(True), marks(strip()), one))
+           "a reload with the app's icon in the tray: one host, one icon, and nothing left open", (d.bars(True), marks(strip()), one))
         app_.terminate()
         app_.wait(10)
         ok(gone(), "the app ended: its icon leaves the strip")
         app_ = start()
         back = shown(10) is not None and settle(lambda: marks(strip()) == one, 5)
-        ok(back and (not menus or (menu(True) and menu(False))), "the app started again: one icon%s" % (", and its menu still opens" if menus else ""), (marks(strip()), one))
+        ok(back, "the app started again: one icon, where it was", (marks(strip()), one))
         app_.terminate()
         app_.wait(10)
         gone()
