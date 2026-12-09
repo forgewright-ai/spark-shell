@@ -6,6 +6,20 @@
   red, and below zero keeps its minus. Only the gauge stops at full. A
   sensor that says something unreadable shows no heat at all.
 
+## v0.203.2
+
+- Your themes in home has a row back to no theme, the terminal's
+  default colors, checked when it is the one in use.
+- Going back to no theme takes the theme's picture with it, for the
+  plain background. A picture or a color you chose stays.
+
+## v0.203.1
+
+- A sound's picture still being drawn when its file's page closes stops
+  at once; it ran on unseen for up to five minutes. A program that reads
+  a file for its preview keeps none of the open files of what started
+  it.
+
 ## v0.203
 
 - The on-screen keyboard is laid out like a real one: a 65% on a

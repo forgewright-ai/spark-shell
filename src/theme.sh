@@ -138,6 +138,7 @@ theme_apply() {   # theme_apply NAME|none [back] -- back keeps the history
         # its screensaver (v0.193), where one runs here; a theme saved before keeps yours
         _v=$(look_get "$_td" DISPLAY_SAVER); [ -z "$_v" ] || [ -n "$(saver_problem "$_v")" ] || look_take DISPLAY_SAVER "$_v"
     elif [ "$name" != none ] && [ "$OS" != Darwin ] && [ "$DESKTOP" = sway ] && ! wall_yours && _w=$(wall_for_palette "$name") && [ "$_w" != "$WALLPAPER" ]; then look_take WALLPAPER "$_w"   # the palette's drawing, unless a picture of yours
+    elif [ "$name" = none ] && [ "${THEME:-none}" != none ] && ! art_wall_theirs && [ "${WALLPAPER:-default}" != default ]; then look_take WALLPAPER default   # leaving a theme for none, its picture goes with it (a theme of yours keeps its own in its folder): the plain ground; a picture or a color of yours stays. THEME is still the one left. None worn again (theme_wear) keeps a drawing you chose
     else _w=''; fi
     # none is yours, and stays, unless the theme in use asked for it: then the next theme brings its own (a theme with no motion
     # left every theme after it with none)

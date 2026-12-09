@@ -3604,6 +3604,9 @@ msgstr "eliminar definitivamente"
 msgid "new theme"
 msgstr "tema nuevo"
 
+msgid "no theme"
+msgstr "sin tema"
+
 msgid "from the look in use"
 msgstr "del aspecto en uso"
 

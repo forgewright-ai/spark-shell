@@ -1758,6 +1758,12 @@ if [ "$(uname -s)" != Darwin ]; then
     printf '%s\n' "$(sh "$SH" on --yes)" | grep -q '^todo   wallpaper' && bad "a color is reported missing" || ok "on: a color is never a missing picture"
     sh "$SH" theme dracula >/dev/null
     grep -qx 'WALLPAPER=dunes' "$HOME/.config/spark-shell/config" && grep -qF "output * bg \"$REPO/gallery/wallpaper/dunes.png\" fill" "$sway" && grep -q '^background=282a36$' "$foot" && ok "a palette with a drawing of its own replaces a color (dracula brings dunes, foot takes dracula) (#25)" || bad "color under a palette" "$(grep WALLPAPER "$HOME/.config/spark-shell/config"; grep -n 'output' "$sway"; grep -n '^background' "$foot")"
+    sh "$SH" theme none >/dev/null || :   # no theme: its drawing goes with it, the plain ground in its place
+    grep -qx 'WALLPAPER=default' "$HOME/.config/spark-shell/config" && grep -q '^output \* bg #[0-9a-f]\{6\} solid_color$' "$sway" && ! grep -q 'dunes' "$sway" \
+        && ok "theme none after a palette with a drawing: the drawing goes, WALLPAPER=default, the plain ground drawn" || bad "none keeps the drawing" "$(grep -n 'WALLPAPER' "$HOME/.config/spark-shell/config") $(grep -n ' bg ' "$sway")"
+    sh "$SH" theme wallpaper dunes >/dev/null || :; sh "$SH" theme none >/dev/null || :
+    grep -qx 'WALLPAPER=dunes' "$HOME/.config/spark-shell/config" && ok "theme none again, a drawing chosen under none: it stays (none worn again is no theme left)" || bad "none again drops the drawing" "$(grep -n 'WALLPAPER' "$HOME/.config/spark-shell/config")"
+    sh "$SH" theme dracula >/dev/null || :
     sh "$SH" theme wallpaper default >/dev/null
     grep -q '^output \* bg #1c1e26 solid_color$' "$sway" && grep -q '^gaps outer 8$' "$sway" && grep -q '^alpha=0.95$' "$foot" && ok "theme wallpaper default: the ground follows the palette (dracula's background a shade darker, #1c1e26)" || bad "ground dracula" "$(grep -n 'bg\|gaps' "$sway")"
     [ "$(sh "$SH" theme wallpaper)" = "wallpaper default -- the background, the palette's own color a shade darker (#1c1e26); it follows the palette" ] && ok "theme wallpaper (bare): names the background and its hex" || bad "wallpaper bare ground" "$(sh "$SH" theme wallpaper)"
@@ -7960,6 +7966,24 @@ done
 # no module starts a session by itself: what is left running goes through apart, the one place that sheds
 _apg=$(grep -n 'setsid' "$REPO"/src/*.sh /dev/null | grep -v "^$REPO/src/core.sh:" || :)
 [ -z "$_apg" ] && ok "no module calls setsid by itself: what a call leaves running starts through apart" || bad "a launch past apart" "$_apg"
+# a tool that reads a file of anyone's (files_tool, src/preview.sh) holds nothing of a dialog's: 8 and 9 were closed for
+# it and 12 went through, with the three names (v0.203). Its status and its output stay the call's
+if command -v python3 >/dev/null 2>&1; then
+    rm -f "$H/apart.out"
+    _fto=$(python3 -I -c 'import os, subprocess, sys
+for fd in (8, 9, 12):
+    os.dup2(os.open(sys.argv[1], os.O_RDONLY | os.O_NONBLOCK), fd)
+env = dict(os.environ, SPARK_SHELL_AUTH_AGENT_FD="8", SPARK_SHELL_AUTH_FD="9", SPARK_SHELL_LIFETIME_FD="12")
+sys.exit(subprocess.run(sys.argv[2:], pass_fds=(8, 9, 12), env=env).returncode)' "$H/apart.held" \
+        sh -c 'REPO=$1; . "$1/src/core.sh"; . "$1/src/preview.sh"; FILES_TOOL_T=20
+            files_tool sh "$2/apart-child" "$2/apart.out" </dev/null; echo "child $?"; files_tool sh -c "echo said; exit 7" </dev/null; echo "status $?"' files "$REPO" "$H" 2>&1) || :
+    grep -qx ran "$H/apart.out" && ! grep -q 'apart\.held' "$H/apart.out" && ! grep -q '^SPARK_SHELL_' "$H/apart.out" \
+        && [ "$_fto" = "child 0
+said
+status 7" ] \
+        && ok "files_tool beside a dialog's descriptors 8, 9 and 12: the tool holds none of them nor their names; its output and its status are the call's" \
+        || bad "files_tool holds a dialog's" "$_fto | $(tr '\n' ' ' < "$H/apart.out" 2>&1)"
+fi
 # the accounts helper's root rule: every way sudo -l says "every command as root" counts (Debian's (ALL : ALL) ALL was
 # missed once, so an administrator who may not run everything could change one who may), a single command does not
 _ra=$(sed -n "s/^ROOT_ALL='\(.*\)'$/\1/p" "$REPO/template/usr/local/lib/spark-shell/accounts")
@@ -8278,7 +8302,12 @@ ans 1 | jq -e --arg f "$nfg" --arg b "$nbg" '.result.structuredContent.palette |
 [ "$(ans 2 | jq -r .error.code)" = -32602 ] && ans 2 | jq -e '.error.message | startswith("theme_palette: name is one of ") and contains("nord") and contains("none")' >/dev/null && [ "$(ans 3 | jq -r .error.message)" = "theme_text: size is one of bigger, smaller, $(awk 'BEGIN { for (i = 6; i <= 40; i++) printf "%s%d", (i > 6 ? ", " : ""), i }')" ] && [ "$(ans 4 | jq -r .error.message)" = 'theme_alpha: no argument x' ] \
     && [ "$(ans 5 | jq -r .error.message)" = 'no tool wifi_connect in theme' ] && [ "$(ans 6 | jq -r .error.code)" = -32602 ] && [ "$(ans 7 | jq -r .error.message)" = 'theme_alpha: value is a number, 0 to 1' ] \
     && ok "provide: a palette no row offers is outside the schema's enum, -32602 with the names; an argument outside its schema, an argument it lacks, another section's tool and a name of another shape are -32602" || bad "provide refusals" "$(cat "$H/mcp.out")"
-mcp theme "$(call 1 theme_palette '{"name":"none"}')"; grep -q '^THEME=none$' "$HOME/.config/spark-shell/config" && ok "provide: the undo, called as a tool, puts the palette back" || bad "provide undo" "$(cat "$H/mcp.out")"
+mcp theme "$(call 1 theme_palette '{"name":"none"}')"; grep -q '^THEME=none$' "$HOME/.config/spark-shell/config" && [ "$(ans 1 | jq -c '.result.structuredContent.undo')" = '{"name":"theme_palette","arguments":{"name":"nord"}}' ] \
+    && ok "provide: the undo, called as a tool, puts the palette back; no theme picked from a theme carries its own undo, back to it" || bad "provide undo" "$(cat "$H/mcp.out")"
+# no theme picked again while it is in use (home's row, checked): the config's bytes as they were, an answer and no error
+cp "$HOME/.config/spark-shell/config" "$H/cfg.none"; mcp theme "$(call 1 theme_palette '{"name":"none"}')"
+cmp -s "$HOME/.config/spark-shell/config" "$H/cfg.none" && [ "$(ans 1 | jq -r '.result.isError')" = false ] && [ -n "$(ans 1 | jq -r '.result.structuredContent.receipt // empty')" ] \
+    && ok "provide: no theme picked while in use changes nothing and says so ($(ans 1 | jq -r '.result.structuredContent.receipt'))" || bad "provide none again" "$(cat "$H/mcp.out" | head -c 400)"
 mcp theme "$init" '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$(rq 2 tools/list)"
 ans 2 | jq -e '.result.tools[] | select(.name == "theme_palette") | .inputSchema.properties.name.enum | index("nord") != null and index("none") != null and length > 10 and (map(select(test("^[A-Za-z0-9._-]+$"))) | length) == length' >/dev/null \
     && ok "provide theme: theme NAME takes an enum of every palette, every saved theme and none, so a model under the grammar writes a real name only (#95)" || bad "theme enum" "$(ans 2 | jq -c '.result.tools[] | select(.name == "theme_palette") | .inputSchema')"
@@ -8736,7 +8765,7 @@ STUB
 cat > "$H/pvb/mpv" <<'STUB'
 #!/bin/sh
 echo "$*" >> "$HOME/mpv.log"; us=$(printf '\037')
-case $* in *--lavfi-complex=*) [ -z "${SLOW_WAVE:-}" ] || sleep 8 ;; esac   # a long sound's waveform (#124)
+case $* in *--lavfi-complex=*) [ -z "${SLOW_WAVE:-}" ] || sleep 8.25 ;; esac   # a long sound's waveform (#124); a time no other test sleeps, to find it by
 for a; do case $a in --vo-image-outdir=*) cp "$REPO_PNG" "${a#*=}/00000001.png" ;; --no-video) exec sleep 41 ;; esac; done
 for a; do f=$a; done
 case $* in *--wayland-app-id=spark-preview*) [ -z "${VIDEO_PLAYS:-}" ] || sleep "$VIDEO_PLAYS" ;; esac   # a video that plays on (#172)
@@ -8841,6 +8870,11 @@ mcpv "$(call 2 files_play "$(jq -cn --arg p "$PVR/song.flac" '{path: $p, at: 12.
 _t0=$(date +%s); ( SLOW_WAVE=1 mcpv "$(pvr 2 "$PVR/song.flac")" ); _t1=$(date +%s)
 page 2 | jq -e '(.sound.picture | endswith("-sound.png")) and .sound.wave == 160 and .play.name == "files_play" and .seconds == 20.5' >/dev/null && [ $((_t1 - _t0)) -le 5 ] \
     && ok "provide files: a long sound's page comes at once with its facts and Play, its waveform drawn aside at an idle priority and named for the dialog to draw when it is there (#124)" || bad "preview sound aside" "$((_t1 - _t0)) s $(page 2)"
+# the tool drawing it ends with its provider: only the shell around it was ended, so mpv drew on under init for its whole
+# time, 300 s for a real sound, with nobody to read the picture (v0.203)
+_i=0; while [ "$_i" -lt 10 ] && ps -A -o args= 2>/dev/null | grep -q '^sleep 8\.25$'; do sleep 0.1; _i=$((_i + 1)); done
+! ps -A -o args= 2>/dev/null | grep -q '^sleep 8\.25$' \
+    && ok "provide files: a sound's picture still being drawn when its provider ends is ended with it, and all it started, within a second" || bad "sound tool runs on" "$(ps -A -o pid=,args= 2>/dev/null | grep 'sleep 8\.25\|[m]pv ' | head -5)"
 # a picture stopped before it is drawn takes its folder with it: mpv's folder stayed in the temp folder, the picture in it, each time
 _st=$(tmpd); rm -rf "$F2/.cache/spark-shell"; ( TMPDIR=$_st SLOW_WAVE=1 mcpv "$(pvr 2 "$PVR/song.flac")" )
 _i=0; while [ "$_i" -lt 100 ] && [ -n "$(ls -A "$_st")" ]; do sleep 0.1; _i=$((_i + 1)); done   # ten seconds: a loaded runner took more than three (Void's row, 2026-11-26)
@@ -10359,9 +10393,9 @@ y3=$(ans 3 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.gro
 y4=$(ans 4 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.group == "manage") | .text] | join(" ")')
 [ "$y1" = "$_settings" ] \
     && printf '%s' "$y2" | grep -q '^new theme:from the look in use:|new theme:from a picture:|new theme:from a theme file:|new theme:a copy of [a-z-]*:|' \
-    && printf '%s' "$y2" | grep -q 'yours:sea-two:rename,duplicate,delete' && [ "$y3" = 'theme_rename theme_duplicate theme_delete theme_export' ] && [ "$y4" = 'duplicate as yours' ] \
+    && printf '%s' "$y2" | grep -q '|no theme:terminal default colors:|' && printf '%s' "$y2" | grep -q 'yours:sea-two:rename,duplicate,delete' && [ "$y3" = 'theme_rename theme_duplicate theme_delete theme_export' ] && [ "$y4" = 'duplicate as yours' ] \
     && ans 5 | jq -e '.result.isError == false and .result.structuredContent.undo.name == "theme_rename"' >/dev/null && [ -d "$th_dir/nord-two" ] \
-    && ok "provide theme: Your themes in place of Manage themes: the ways to make one, then each theme of yours with rename, duplicate and delete; its page has them too, a bundled one Duplicate as yours; rename from the dialog, its undo the name back" \
+    && ok "provide theme: Your themes in place of Manage themes: the ways to make one, the way back to no theme, then each theme of yours with rename, duplicate and delete; its page has them too, a bundled one Duplicate as yours; rename from the dialog, its undo the name back" \
     || bad "your themes" "$y1 | $y2 | $y3 | $y4 | $(ans 5 | head -c 300)"
 # a theme of yours under a bundled work's name (one imported before a release bundled it) is that work in the gallery and
 # no row of Your themes: the row counts what its page lists, never the folders (3 themes over a page of two, v0.169)
@@ -11024,6 +11058,14 @@ EOF
     out=$(sh "$SH" theme save 2>&1 | sed -n 1p)
     [ "$out" = "saved sunny ($th_dir/sunny) -- spark-shell theme sunny brings the look back" ] && [ -f "$th_dir/sunny/sunny.png" ] && grep -qx 'PICTURE=sunny.png' "$th_dir/sunny/look.env" && grep -qx "WALLPAPER=$th_dir/sunny/sunny.png" "$cfg" \
         && ok "theme save (bare) on a look: kept under its own name, the picture copied into the folder, the wallpaper now the folder's copy" || bad "theme save look" "$out $(ls "$th_dir/sunny" 2>&1; grep WALLPAPER "$cfg")"
+    # no theme takes a theme of yours' picture with it (it is the theme's, in its folder); back brings both; a picture of yours stays
+    sh "$SH" theme none >/dev/null 2>&1 || :; _tn1=$(grep '^THEME=\|^WALLPAPER=' "$cfg" | sort | paste -sd' ' -)
+    sh "$SH" theme back >/dev/null 2>&1 || :; _tn2=$(grep '^THEME=\|^WALLPAPER=' "$cfg" | sort | paste -sd' ' -)
+    grep -v '^WALLPAPER=' "$cfg" > "$H/cfg.tn"; printf 'WALLPAPER=%s\n' "$HOME/pictures/sunny.png" >> "$H/cfg.tn"; cp "$H/cfg.tn" "$cfg"   # a picture of yours under the theme (as theme wallpaper sets it; a Mac has no such verb)
+    sh "$SH" theme none >/dev/null 2>&1 || :; _tn3=$(sed -n 's/^WALLPAPER=//p' "$cfg")
+    [ "$_tn1" = 'THEME=none WALLPAPER=default' ] && [ "$_tn2" = "THEME=sunny WALLPAPER=$th_dir/sunny/sunny.png" ] && [ "$_tn3" = "$HOME/pictures/sunny.png" ] \
+        && ok "theme none: a theme of yours' picture goes with it (default), theme back brings the theme and its picture, a picture of yours stays" || bad "theme none picture" "$_tn1 | $_tn2 | $_tn3"
+    sh "$SH" theme sunny >/dev/null 2>&1 || :
     # a theme from a picture picks every part too (#247, arc 4): the face, the family and the animation the words asked for, else
     # the face and the family in use and the animation the colors suggest; a pick off its list refused in one line
     cp "$cfg" "$H/cfg.picks"; cp "$H/pic.png" "$HOME/pictures/meadowpic.png"
