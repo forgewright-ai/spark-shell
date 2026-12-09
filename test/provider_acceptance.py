@@ -939,11 +939,18 @@ wait $!
         def row(replies, n, job):
             return [r for r in json.loads(replies[n]["result"]["contents"][0]["text"])["rows"] if r["id"] == "files:job:" + job][0]
         _, alone = session(rpc(1, "resources/read", uri=uri))   # the page read with no job: what a session costs here
+        # a job that cannot end while the page is read, however fast this runner unpacks (a macOS runner unpacked the
+        # gigabyte before the read): the queue held here, the job live behind it, then let go
+        jobs = self.home / "run/spark-shell/jobs"
+        jobs.mkdir(parents=True, mode=0o700)
+        held = os.open(jobs / "run.lock", os.O_RDWR | os.O_CREAT, 0o600)
+        fcntl.flock(held, fcntl.LOCK_EX)
         replies, took = session(call(2, "files_extract", path=str(root / "downloads/disk.img.gz")), rpc(3, "resources/read", uri=uri))
         job = replies[2]["result"]["structuredContent"]["lit"][len("files:job:"):]
-        self.assertIn("watch", row(replies, 3, job), "still running as the page answered")
+        self.assertIn("watch", row(replies, 3, job), "the job goes on as the page answers")
         self.assertLess(took - alone, 1.0, "the start and a read cost no more than a second past a read alone")
-        jobs = self.home / "run/spark-shell/jobs"
+        fcntl.flock(held, fcntl.LOCK_UN)
+        os.close(held)
         self.assertEqual(jobs.stat().st_mode & 0o777, 0o700)
         end = time.monotonic() + 60
         while "watch" in row(session(rpc(4, "resources/read", uri=uri))[0], 4, job) and time.monotonic() < end:
