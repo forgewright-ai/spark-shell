@@ -3123,7 +3123,7 @@ mod tests {
     fn a_reading_draws_its_number_and_the_level_its_gauge() {
         let line = |level: i32, reading: i32| {
             mods(&format!(
-                r#"[{{"name":"temp","group":"power","sign":"t","state":"ok","level":{level},"number":{reading},"pinned":true,"gauge":true,"unit":"°"}},{{"name":"clock","group":"time","text":"12:00","cells":5}}]"#
+                r#"[{{"name":"temp","group":"power","sign":"t","state":"ok","level":{level},"number":{reading},"pinned":true,"gauge":true,"unit":"\u00b0"}},{{"name":"clock","group":"time","text":"12:00","cells":5}}]"#
             ))
         };
         let hot = line(100, 105);
