@@ -36,7 +36,7 @@ fn the_select_chip_speaks_brazilian_portuguese() {
     app.in_list = true;
     app.sel = 0;
     app.size = size(&app, &Metrics::SHEET, 900.0, 700.0);
-    let s = build(&mut app, &common::nord(), &Metrics::SHEET, 900.0, 700.0, &[]);
+    let s = build(&app, &common::nord(), &Metrics::SHEET, 900.0, 700.0, &[]);
     let said: Vec<String> = s
         .steps
         .iter()
