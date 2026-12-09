@@ -2761,12 +2761,17 @@ fn an_unbound_action_draws_no_key_and_the_others_stand() {
     app.enter();
     assert!(app.files.form());
     app.escape();
-    // help: the row stands, with no key
+    // help: the row stands, and says its action is not bound (#a4-help)
     app.view = View::Help;
     app.folder = None;
     let row = app.help_rows().into_iter().find(|(_, w, _)| w == "rename the selected row").unwrap();
-    assert_eq!(row.2, "");
-    assert!(screen(&app).iter().any(|r| r.trim_end() == "    rename the selected row"), "no chip on its row");
+    assert_eq!(row.2, "not bound");
+    assert!(
+        screen(&app)
+            .iter()
+            .any(|r| r.starts_with("    rename the selected row") && r.contains("not bound")),
+        "its chip says not bound"
+    );
     // `{"check": "Insert"}`: the old name is select's
     let mut app = files_app();
     app.cfg.keys = spark_dialog::keys::Bindings::from_json(r#"{"check": "Insert"}"#).unwrap();

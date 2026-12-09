@@ -247,16 +247,20 @@ def help_said(template, config, rows):
         said = list(help_rows(rows, configured(template, config)))
     except (ValueError, OSError, subprocess.SubprocessError):
         said = []
-    return said or list(help_rows(rows, bound(template_text(template), template)))
+    if not any(row.split("\t")[2] for row in said):
+        said = list(help_rows(rows, bound(template_text(template), template)))
+    return said
 
 
 def help_rows(rows, keys):
     """help's desktop rows, SUBJECT<tab>WHAT<tab>ACTIONS[<tab>WORDS] -> SUBJECT<tab>WHAT<tab>KEY: the keys those
-    actions have now, then the words (twice); a row whose actions have none is left out."""
+    actions have now, then the words (twice); a row whose actions have none says so with an empty key, and help
+    shows it as not bound (#a4-help)."""
     for row in rows:
         subject, what, actions, *then = row.split("\t")
-        for chip in chips([keys[a] for a in actions.split() if a in keys]):
-            yield "\t".join([subject, what, " ".join([chip] + then)])
+        found = list(chips([keys[a] for a in actions.split() if a in keys]))
+        for chip in found or [""]:
+            yield "\t".join([subject, what, " ".join([chip] + then) if chip else ""])
 
 
 def read_overrides():

@@ -949,9 +949,7 @@ bar_size_step() {   # bar_size_step auto|N|bigger|smaller -> the receipt, or exi
     theme_load; EXPR=$(render_expr); desktop_files >/dev/null
     _btb=$(wm_bar_id) || _btb=''; _btf=$(bar_line_font "$(font_spec)")
     [ -z "$_btb" ] || ! wm_session || wm_send "bar $_btb font pango:$_btf" >/dev/null 2>&1 || :
-    ! wm_session || wm_send "font pango:$_btf" >/dev/null 2>&1 || :   # the windows' titles wear the bar's font (desktop_live_cmd): the pad started again measures them at it
-    sparkbar_again   # spark's bar takes its text at its start
-    winpad_again   # the pad's text follows
+    sparkbar_again   # spark's bar takes its text at its start; the windows' titles and the pad keep FONT's own size
     layout_refit_soon   # the bar's height changed
     _bts=$(bar_line_font "$(font_spec)"); _bts=${_bts##* }
     if [ "$_btn" = auto ]; then echo "$(tl 'bar size auto, %s now %s it follows the screen' "$_bts" "$PANEL_SEP")"; else echo "$(tl 'bar size %s' "$_btn")"; fi
