@@ -272,7 +272,7 @@ fn parts(app: &App, item: &Item) -> Option<Parts> {
     let st = row.step.as_ref()?;
     let n = st.values.len();
     let auto = st.values.iter().any(|v| v.sent == "auto");
-    if (st.words.0.as_str(), st.words.1.as_str()) == ("smaller", "bigger") {
+    if st.kind == model::StepKind::Size {
         return Some(Parts {
             specimens: true,
             slots: (n - usize::from(auto)).min(4) + 1 + usize::from(auto),

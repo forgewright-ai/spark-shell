@@ -8,6 +8,23 @@
   part file behind for good: the next one in that folder clears it a
   day later.
 
+## v0.205.4
+
+- A screensaver name in your config that no saver takes no longer
+  stops theme's verbs: they use the clock, say so once, and theme saver
+  sets it again. Other verbs still name the bad line and stop.
+
+## v0.205.3
+
+- The text size and the bar size show their sample sizes in every
+  language, not only in English. Elsewhere they drew a gauge.
+
+## v0.205.2
+
+- A sound's picture being drawn, and the wait that puts full screen
+  back after a video, keep none of the open files of the page that
+  started them. They kept two for as long as they ran.
+
 ## v0.205.1
 
 - A bar size you set no longer changes the windows' titles and their

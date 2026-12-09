@@ -163,11 +163,16 @@ def main():
             assert history.stat().st_mode & 0o777 == 0o600
             print("ok: a copy over 64 KB is skipped; the file is mode 600 after every write", flush=True)
 
+            # at rest: the keeper of the last copy gone first (#150: it was still finishing, and left the group
+            # between the two samples); then the watcher's own processes, the same ones in both samples (a watcher
+            # that started a new one between them would be no watcher at rest), and no tick more
+            wait_for(lambda: {c for c, _, _ in group_of(keeper).values()} <= {"sh", "wl-paste"}, "the last copy's keeper done")
             before = group_of(keeper)
             time.sleep(3)
             after = group_of(keeper)
             rss = sum(r for _, r, _ in after.values())
-            assert sum(t for _, _, t in after.values()) == sum(t for _, _, t in before.values()), (before, after)
+            both = before.keys() & after.keys()
+            assert both and before.keys() == after.keys() and sum(after[p][2] for p in both) == sum(before[p][2] for p in both), (before, after)
             print("ok: the watcher takes no CPU between copies; %d kB resident in %s" % (rss, sorted(c for c, _, _ in after.values())), flush=True)
 
             paste = next(p for p, (c, _, _) in after.items() if c == "wl-paste")

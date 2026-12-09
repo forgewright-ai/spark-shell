@@ -83,7 +83,8 @@ def turn: .transform // "normal";
 def turned: turn as $t | if $t == "normal" then [] elif $t == "90" or $t == "270" then ["portrait" | tr] elif $t == "180" then ["upside down" | tr] else ["mirrored" | tr] end;
 def row: {sign: "blank", tool: null, more: [], columns: [], children: null, group: null} + .;
 def step($values; $now; $tool; $args; $key; $words):
-    {values: $values, at: ($values | map(.sent) | index([$now])), set: {name: $tool, arguments: $args}, key: $key, words: $words};
+    {values: $values, at: ($values | map(.sent) | index([$now])), set: {name: $tool, arguments: $args}, key: $key, words: $words}
+    + (if $words == ["back", "next"] then {kind: "list"} else {} end);   # the kind the dialog reads (#a4-size-step), from the words this file writes
 def place($a): "spark-shell://display/rows/screen/" + $a;
 def shows: ($mirror[.name] // null) as $m | [outs[] | select(.name == $m) | called as $c | ("shows %s" | trf($c))];
 '

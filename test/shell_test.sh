@@ -15,6 +15,7 @@ sys_timeout=$(command -v timeout || :)   # macOS has none: fresh puts a stand-in
 pass=0; fail=0
 ok() { pass=$((pass + 1)); printf '  ok   %s\n' "$1"; }
 bad() { fail=$((fail + 1)); printf '  FAIL %s   %s\n' "$1" "${2:-}"; }
+noproc() { no_proc=$((${no_proc:-0} + 1)); }   # a check only /proc can make, on a system with none (macOS): counted, and said beside the total
 tab=$(printf '\t')
 plain() {   # plain FILE -- no hex color, no byte outside ASCII
     ! grep -Eq '#[0-9a-fA-F]{6}' "$1" && ! LC_ALL=C grep -q "[^ -~${tab}]" "$1"
@@ -3993,6 +3994,14 @@ if [ -n "$py3" ]; then   # a bare container has no python3 (debian, arch, void):
         && ok "theme saver: without a python3 that runs it, a saver is refused, the config left" || bad "saver no python" "rc=$rc $out"
     rc=0; out=$(PATH="$H/nopy:$H/lx:$PATH" sh "$SH" theme saver clock 2>&1) || rc=$?
     [ "$rc" = 0 ] && [ "$out" = 'idle screen shows the clock alone' ] && grep -qx 'DISPLAY_SAVER=clock' "$HOME/.config/spark-shell/config" && ok "theme saver clock: always possible, python3 or not" || bad "saver clock" "rc=$rc $out"
+    # a saver no name takes in the config: theme's verbs read it as clock, say so once and set it again; others refuse in one line
+    grep -v '^DISPLAY_SAVER=' "$HOME/.config/spark-shell/config" > "$H/cfg.sv"; printf 'DISPLAY_SAVER=nope\n' >> "$H/cfg.sv"; cp "$H/cfg.sv" "$HOME/.config/spark-shell/config"
+    rc=0; out=$(PATH="$H/lx:$PATH" sh "$SH" status 2>&1) || rc=$?
+    rc2=0; out2=$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" theme saver art 2>&1) || rc2=$?
+    [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qxF "spark-shell: DISPLAY_SAVER=nope in $HOME/.config/spark-shell/config: clock, art, or one of spark starfield drift" \
+        && [ "$rc2" = 0 ] && printf '%s\n' "$out2" | grep -qx 'idle screen shows the art, the clock over it' && [ "$(printf '%s\n' "$out2" | grep -c 'DISPLAY_SAVER=nope.*clock until it is set')" = 1 ] && grep -qx 'DISPLAY_SAVER=art' "$HOME/.config/spark-shell/config" \
+        && ok "theme saver over a saver no name takes: read as clock and said once, set again; another verb refuses in one line" || bad "saver mend" "rc=$rc $out | rc2=$rc2 $out2"
+    sh "$SH" theme saver clock >/dev/null 2>&1 || :
     # the verb before v0.193 still sets it, and names the new one on stderr
     rc=0; out=$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" desktop display saver art 2>"$H/saver.err") || rc=$?
     [ "$rc" = 0 ] && [ "$out" = 'idle screen shows the art, the clock over it' ] && grep -qx 'DISPLAY_SAVER=art' "$HOME/.config/spark-shell/config" \
@@ -4181,6 +4190,7 @@ if [ -r /proc/self/cmdline ]; then   # a pid file left by a job that is gone, it
     out=$(osk desktop keyboard screen off); _okg=0; kill -0 "$_oks" 2>/dev/null && _okg=1; kill -9 "$_oks" 2>/dev/null; wait "$_oks" 2>/dev/null || :   # wait gives the killed sleep's 137, and set -e would end the suite
     [ "$out" = 'the on-screen keyboard is off' ] && [ "$_okg" = 1 ] \
         && ok "keyboard screen off: a stale pid file's process, another program now, is left alone" || bad "keyboard screen stale pid" "$out | $_okg"
+else noproc
 fi
 grep -qx 'bindsym $mod+k exec @REPO@/spark-shell desktop keyboard screen toggle' "$REPO/template/.config/sway/config" \
     && grep -qx 'bindsym $mod+Up exec @REPO@/spark-shell desktop window focus up' "$REPO/template/.config/sway/config" \
@@ -5321,6 +5331,7 @@ if [ -r "/proc/$$/stat" ]; then   # where a process's start can be read
     [ "$(grep -c '' "$HOME/player.log")" = 2 ] && [ "$(sed -n 1p "$HOME/player.log")" = "$(sed -n 2p "$HOME/player.log")" ] && grep -q "^--screen HDMI-A-1=$_mdir/given-[0-9]*.mp4$" "$HOME/player.log" \
         && ok "desktop --motion, one screen: a loop the drawer started over is played again, on top, as on two (v0.168.1)" || bad "loop raised, one screen" "$(cat "$HOME/player.log")"
     kill "$_mbg" 2>/dev/null || :; rm -f "$HOME/mo.one"
+else noproc
 fi
 mo_stop
 # three screens, a turned one first: the two landscape ones take a work's two pictures, each with its loop, never the
@@ -6274,6 +6285,7 @@ SWAYBAR
         kill "$(cat "$H/orphan.sleep" 2>/dev/null)" 2>/dev/null || :
         [ -n "$_ol" ] && [ "$_oi" -lt 60 ] && ok "sway's own bar gone without a word: its status loop ends within seconds" || bad "a loop without sway's bar" "pid $_op after $_oi tenths: $(tail -1 "$H/bar.err" 2>/dev/null)"
         kill "$_op" 2>/dev/null || :
+    else noproc
     fi
     # the workspace watcher ends with its loop: a loop that died with its group left running (spark-bar crashed) left
     # the watcher renaming workspaces at every event until sway ended, one more a crash. A sway that sends an event
@@ -8896,6 +8908,33 @@ _i=0; while [ "$_i" -lt 10 ] && ps -A -o args= 2>/dev/null | grep -q '^sleep 8\.
 _st=$(tmpd); rm -rf "$F2/.cache/spark-shell"; ( TMPDIR=$_st SLOW_WAVE=1 mcpv "$(pvr 2 "$PVR/song.flac")" )
 _i=0; while [ "$_i" -lt 100 ] && [ -n "$(ls -A "$_st")" ]; do sleep 0.1; _i=$((_i + 1)); done   # ten seconds: a loaded runner took more than three (Void's row, 2026-11-26)
 [ -z "$(ls -A "$_st")" ] && ok "provide files: a sound's picture stopped midway leaves no folder behind" || bad "sound folder" "$(ls -A "$_st") $(page 2 | head -c 200)"
+# a stop reaches the job more than once: its group is signalled and timeout, at the group's head, passes TERM on. The
+# second TERM ended the job's cleanup midway and the folder stayed (2 or 3 of 10 rounds on dash, v0.205). The job's own
+# text, started under timeout where there is one, its folder waited for, then TERM twice back to back, ten rounds
+_sj=$(sed -n "/^FILES_SOUND_JOB='/,/'\$/p" "$REPO/src/preview.sh" | sed "1s/^FILES_SOUND_JOB='//; \$s/'\$//")
+_sjd=$(tmpd); printf '#!/bin/sh\nsleep 7.25\n' > "$_sjd/tool"; chmod +x "$_sjd/tool"; mkdir "$_sjd/t"
+_sjn=0; _sjr=0
+while [ "$_sjr" -lt 10 ] && [ -n "$_sj" ]; do
+    if command -v timeout >/dev/null 2>&1; then ( TMPDIR=$_sjd/t; export TMPDIR; exec timeout 300 sh -c "$_sj" sound-picture "$_sjd/out.png" 'a file' "$_sjd/tool" ) </dev/null >/dev/null 2>&1 &
+    else ( TMPDIR=$_sjd/t; export TMPDIR; exec sh -c "$_sj" sound-picture "$_sjd/out.png" 'a file' "$_sjd/tool" ) </dev/null >/dev/null 2>&1 & fi
+    _sjp=$!
+    _sji=0; while [ "$_sji" -lt 50 ] && [ -z "$(ls -A "$_sjd/t")" ]; do sleep 0.1; _sji=$((_sji + 1)); done
+    kill -- "-$_sjp" 2>/dev/null || kill "$_sjp" 2>/dev/null || :
+    kill -- "-$_sjp" 2>/dev/null || kill "$_sjp" 2>/dev/null || :
+    wait "$_sjp" 2>/dev/null || :
+    _sji=0; while [ "$_sji" -lt 20 ] && [ -n "$(ls -A "$_sjd/t")" ]; do sleep 0.1; _sji=$((_sji + 1)); done
+    [ -z "$(ls -A "$_sjd/t")" ] || { _sjn=$((_sjn + 1)); rm -rf "$_sjd/t"; mkdir "$_sjd/t"; }
+    _sjr=$((_sjr + 1))
+done
+[ "$_sjr" = 10 ] && [ "$_sjn" = 0 ] && ! ps -A -o args= 2>/dev/null | grep -F "$_sjd/tool" | grep -qv grep \
+    && ok "provide files: a sound's job stopped twice back to back, ten times, leaves no folder and no tool running (under timeout where there is one, whose pass of the signal is the second stop; without it the two reach the job alone)" || bad "sound double stop" "rounds $_sjr, folders left $_sjn, $(ps -A -o args= 2>/dev/null | grep -F "$_sjd/tool" | grep -v grep | head -2)"
+# the job that draws it is a program of its own with a text that never changes: a stranger's file name is a word of its
+# own to it, so a name that reads as a command runs nothing and its picture is drawn
+_hn="$PVR/a'b;\$(touch \"\$HOME.hit\").flac"; cp "$PVR/song.flac" "$_hn"; rm -rf "$F2/.cache/spark-shell" "$F2.hit" "$F2/mpv.log"
+mcpv "$(pvr 2 "$_hn")"; _hp=$(page 2 | jq -r '.sound.picture // empty')
+[ -n "$_hp" ] && [ ! -e "$F2.hit" ] && grep -F -- '--lavfi-complex=' "$F2/mpv.log" | grep -qF -- "-- $_hn" \
+    && ok "provide files: a sound whose name reads as a command has its picture drawn, the tool given that name whole, and runs nothing: the name is a word of the job's, never its text" || bad "sound name" "$_hp $(ls "$F2.hit" 2>&1) $(grep -c lavfi "$F2/mpv.log" 2>&1) $(page 2 | head -c 200)"
+rm -f "$_hn"
 # #125: where sway is, a video plays over its frame: the page offers play and stop; the player laid at the dialog's corner, foot's padding and the frame's box
 mkdir -p "$H/pvsw" "$F2/.config/foot"; printf '[main]\npad=24x19\n' > "$F2/.config/foot/dialog.ini"
 cat > "$H/pvsw/swaymsg" <<'STUB'
@@ -8952,6 +8991,19 @@ rm -f "$F2/swaymsg.log"
     && [ "$(grep -n 'fullscreen disable' "$F2/swaymsg.log" | cut -d: -f1)" -lt "$(grep -n 'spark-preview' "$F2/swaymsg.log" | tail -1 | cut -d: -f1)" ] \
     && ok "provide files: full screen, a video plays in its frame too: the dialog floats on the same pixels for the play, its band and border off, and is full screen again with them, its box sized for its content, its border and its band (#158)" \
     || bad "preview video full screen" "$(ans 5) | $(cat "$F2/swaymsg.log" 2>&1)"
+# the wait for the play's end is a program of its own (desktop --full-back PID WORDS DIR); it acts on no word off its pattern
+fbk() { PATH="$H/pvsw:$H/pvb:$_fpath" SWAYSOCK=$H/sock HOME=$F2 XDG_DATA_HOME=$F2/.local/share sh "$SH" desktop --full-back "$@" >/dev/null 2>&1; }
+rm -f "$F2/swaymsg.log"; _fbd=$(tmpd); _fbs=''
+fbk x '42 600 800 normal 1 28' "$_fbd" || _fbs="$_fbs$?"
+fbk 1 '42 600 800 normal 1 28; exit' "$_fbd" || _fbs="$_fbs$?"
+fbk 1 '42] kill, [con_id=42 600 800 normal 1 28' "$_fbd" || _fbs="$_fbs$?"
+fbk 1 '42 600 800 thick 1 28' "$_fbd" || _fbs="$_fbs$?"
+fbk 1 '42 600 800 normal 1' "$_fbd" || _fbs="$_fbs$?"
+fbk 1 '42 600 800 normal 1 28' relative/folder || _fbs="$_fbs$?"
+fbk 1 '42 600 800 normal 1 28' "$_fbd/../.." || _fbs="$_fbs$?"
+fbk 1 '42 600 800 normal 1 28' /etc || _fbs="$_fbs$?"
+[ "$_fbs" = 11111111 ] && ! grep -q 'con_id\|bar-0 mode' "$F2/swaymsg.log" 2>/dev/null \
+    && ok "desktop --full-back: a player that is no number, a word of the window's off its pattern, one too few, or a folder that is no provider's is refused, and nothing is said to sway" || bad "full-back words" "$_fbs $(cat "$F2/swaymsg.log" 2>&1 | head -5)"
 # #172: a full screen play's way back is a job of its own: a video that plays on never holds the step's answer, bash or dash
 rm -f "$F2/swaymsg.log"; _t0=$(date +%s)
 ( FULL=1 VIDEO_PLAYS=6 mcpw "$(call 5 files_play "$(jq -cn --arg p "$PVR/clip.webm" '{path: $p, x: 20, y: 200, w: 640, h: 360}')")" ); _t1=$(date +%s); full_back
@@ -11423,6 +11475,17 @@ jq -e --arg dw "$([ "$(uname -s)" = Darwin ] && echo default || echo fjord)" '(.
     and ([.rows[] | .group] | index("dark") < index("custom") and index("custom") < index("screen"))
     and ([.rows[] | select(.text | test("^(text bigger|text smaller|more transparency|less transparency)"))] | length == 0) and (.short == ["theme:more"])' "$H/trows.json" >/dev/null \
     && ok "provide theme rows (#36, #183, #192): the palettes first, dark then light in one column, each its own step kept in place with a look, its chip and no drawing; custom: the saved theme, the save row that asks a name; then the settings: the text size and the transparency, each with every value it takes and the one in use; no back rows" || bad "theme rows" "$(head -c 900 "$H/trows.json")"
+# #a4-size-step: a step says its kind in every language, so the dialog never reads the words it shows: the text size and the
+# bar size are sizes, the glyph family a list
+_kd=""
+for _kl in en es pt_BR; do
+    (export SPARK_LANG="$_kl"; mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows"}')" && ans 1 | jq -r '.result.contents[0].text' > "$H/krows.json"
+     mcp bar "$(rq 1 resources/read '{"uri":"spark-shell://bar/rows"}')" && ans 1 | jq -r '.result.contents[0].text' > "$H/kbar.json")
+    jq -e '[.rows[] | select(.id == "theme:row:text-size") | .step.kind] == ["size"] and [.rows[] | select(.id == "theme:row:icon-set") | .step.kind] == ["list"]' "$H/krows.json" >/dev/null \
+        && jq -e '[.rows[] | select(.id == "bar:row:size") | .step.kind] == ["size"]' "$H/kbar.json" >/dev/null || _kd="$_kd $_kl"
+done
+[ -z "$_kd" ] && ok "a step's kind (#a4-size-step): text size and bar size are sizes, the glyph family a list, in en, es and pt_BR" \
+    || bad "a step's kind in:$_kd" "$(jq -c '[.rows[] | select(.step) | {id, kind: .step.kind}]' "$H/krows.json" "$H/kbar.json" 2>&1)"
 mkdir -p "${cfg%/*}/galleries"
 printf 'desk\nnord\ndesk\nabsent\n' > "${cfg%/*}/galleries/studio.list"
 cp "$cfg" "$H/before-browse"
@@ -11811,7 +11874,7 @@ if [ "$(uname -s)" != Darwin ]; then
     # the bar's set (#160) and the glyph family (#248): a switch and a value left and right change in Settings > theme; a
     # step with its undo, the same value again a refusal; a saved theme keeps both and brings them back
     jq -e '([.rows[] | select(.id == "theme:row:text-labels" or .id == "theme:row:app-icons" or .id == "theme:row:app-spacing")] | length == 0)
-        and (.rows[] | select(.id == "theme:row:icon-set") | .step == {values: [{shown: "stone", sent: "stone", sample: "'"$(printf '\342\226\260\342\226\261\342\226\260\342\226\261 \342\226\260')"'"}, {shown: "star", sent: "star", sample: "'"$(printf '\342\224\201\342\224\200\342\224\201\342\224\200 \342\234\246')"'"}, {shown: "banner", sent: "banner", sample: "'"$(printf '\342\226\256\342\226\257\342\226\256\342\226\257 \342\236\244')"'"}], at: 0, set: {name: "theme_family", arguments: {}}, key: "to", words: ["back", "next"]} and .tool == null and .group == "text and bar")
+        and (.rows[] | select(.id == "theme:row:icon-set") | .step == {values: [{shown: "stone", sent: "stone", sample: "'"$(printf '\342\226\260\342\226\261\342\226\260\342\226\261 \342\226\260')"'"}, {shown: "star", sent: "star", sample: "'"$(printf '\342\224\201\342\224\200\342\224\201\342\224\200 \342\234\246')"'"}, {shown: "banner", sent: "banner", sample: "'"$(printf '\342\226\256\342\226\257\342\226\256\342\226\257 \342\236\244')"'"}], at: 0, set: {name: "theme_family", arguments: {}}, key: "to", words: ["back", "next"], kind: "list"} and .tool == null and .group == "text and bar")
         and ([.rows[] | select(.id | test("[Ww]orkspaces"))] | length == 0)' "$H/trows.json" >/dev/null \
         && ok "provide theme rows (#183, #248, v0.193): the glyph family a value, stone first, each with its own signs; no text labels, app icons or spacing, which moved; no workspaces row" || bad "bar rows" "$(jq -c '[.rows[] | select(.group == "text and bar")]' "$H/trows.json")"
     mcp theme "$(call 1 theme_glyphs '{"to":"words"}')" "$(call 2 theme_glyphs '{"to":"words"}')" "$(call 3 theme_family '{"to":"star"}')" "$(call 4 theme_family '{"to":"star"}')" "$(call 5 theme_family '{"to":"runes"}')" "$(call 6 theme_workspaces '{"to":"numbers"}')"
@@ -13741,9 +13804,11 @@ if [ -r /proc/self/stat ]; then
         [ "$_lu" = $$ ] || _lk="$_lk ${_lp#/proc/}:$(tr '\000' ' ' 2>/dev/null < "$_lp/cmdline" | cut -c1-60)"
     done
     [ -z "$_lk" ] && ok "tests: no process outlives the suite in one of its scratch homes" || bad "a process outlives the suite in its scratch home" "$_lk"
+else noproc
 fi
 
 _ended=1
 [ -z "$_part" ] || printf 'shell_test: the %s part took %s s\n' "$_part" "$(( $(date +%s) - _part_t0 ))"   # where CI's time goes, part by part
+[ "${no_proc:-0}" -eq 0 ] || printf 'shell_test: skipped: no /proc (%s checks)\n' "$no_proc"   # test/ran.py reads it: such a row is no evidence alone
 printf '%s\n' "shell_test: $pass ok, $fail failed"
 [ "$fail" -eq 0 ]
