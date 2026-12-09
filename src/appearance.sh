@@ -252,6 +252,8 @@ appearance_yours() {   # the look in use where it is not saved (save it, or put 
                       pick: {tool: "theme_install", types: ["spark-theme"]}}]
                   + (if $cur == "none" then [] else [{id: "theme:new:copy", group: "new theme", text: ("a copy of " + $label),
                       tool: {name: "theme_duplicate", arguments: {name: $cur}, ask: ["to"]}}] end)
+                  + [{id: "theme:none", group: "no theme", text: "terminal default colors", sign: (if $cur == "none" then "check" else "blank" end),
+                      tool: {name: "theme_palette", arguments: {name: "none"}}}]   # the way back to no theme (theme none), which no other page offers
                   + [$mine[] | del(._kind, ._room, ._label) | .group = "yours"
                      | .more = [{name: "theme_rename", arguments: {name: .text}, ask: ["to"], said: "rename"},
                                 {name: "theme_duplicate", arguments: {name: .text}, ask: ["to"], said: "duplicate"},
