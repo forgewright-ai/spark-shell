@@ -317,6 +317,10 @@ pub struct App {
     hover: Option<(usize, usize)>,
     press: Option<Press>,
     drag: Option<Drag>,
+    /// An icon held by a drag (#a4-pad-arrange): its screen and its cell. Let go on another cell, it takes that place.
+    icon_drag: Option<(usize, usize)>,
+    /// The order the person set the windows in, their ids (#a4-pad-arrange): the pad's own, for as long as they live.
+    moved: Vec<i64>,
     list: Option<List>,
     tip: Tip,
     pub dirty: bool,
@@ -427,6 +431,8 @@ impl App {
             hover: None,
             press: None,
             drag: None,
+            icon_drag: None,
+            moved: vec![],
             list: None,
             tip: Tip::default(),
             dirty: true,
@@ -1066,7 +1072,7 @@ impl App {
         }
         self.title_sync();
         self.history.seed(&crate::order::in_sight(&tree));
-        let wins = pad::minimized(&tree);
+        let wins = crate::arrange::in_order(pad::minimized(&tree), &self.moved);
         let resting = pad::resting(&tree, &self.cfg.rest);
         if wins == self.wins && resting == self.resting {
             return;
@@ -1768,6 +1774,11 @@ impl App {
         // a press anywhere on the pad becomes a drag 6 px on: a move, or a size from a grip
         if let Some(kind) = self.press.as_mut().and_then(|p| p.gesture.moved(pos)) {
             let p = self.press.take().unwrap();
+            if let Grab::Icon(i) = kind {
+                self.icon_drag = Some((p.out, i)); // the icon is held; the pad stays where it is
+                self.set_cursor(Cursor::Grab);
+                return;
+            }
             self.hover = None;
             self.tip_hover();
             let from = self.outs.get(p.out).and_then(|o| o.surf.as_ref()).and_then(|s| s.shape);
@@ -1789,7 +1800,7 @@ impl App {
             // through a move the pointer stays the holding hand it is over the grip, the one sway shows on a window
             // that is dragged (its name there is grab)
             self.set_cursor(match kind {
-                Grab::Move => Cursor::Grab,
+                Grab::Move | Grab::Icon(_) => Cursor::Grab,
                 Grab::Grip(s) => resize_cursor(s),
             });
             self.apply();
@@ -1887,6 +1898,7 @@ impl App {
                 let at = pad::position(self.place_on(oi), lay.w, lay.h, aw, ah, &m);
                 self.drag.as_mut().unwrap().pad = Some(at);
             }
+            Grab::Icon(_) => {} // held apart from the pad's own drag (icon_drag)
         }
         self.dirty = true;
     }
@@ -1908,6 +1920,17 @@ impl App {
     }
 
     fn release(&mut self, oi: Option<usize>, pos: (f64, f64)) {
+        if let Some((out, from)) = self.icon_drag.take() {
+            // let go on a cell of its screen: it takes that place; anywhere else the order stays as it was
+            let to = match oi.filter(|&o| o == out).map(|o| self.hit_at(o, pos)) {
+                Some(Hit::Item(j)) => Some(j),
+                _ => None,
+            };
+            self.reorder(out, from, to);
+            self.press = None;
+            self.set_cursor(Cursor::Default);
+            return;
+        }
         if let Some(d) = self.drag.take() {
             // the drop lands on the bar while the drag holds it, else docks at the edge the drag holds
             if let (Grab::Move, Some((x, y))) = (d.kind, d.pad) {
@@ -1948,11 +1971,54 @@ impl App {
     }
 
     fn key(&mut self, code: u32) {
+        let Some(k) = self.kb.key(code) else { return };
+        if self.icon_drag.is_some() && k == pad::Key::Escape {
+            self.icon_drag = None; // the drag ends with Esc: the order as it was
+            self.set_cursor(Cursor::Default);
+            return;
+        }
         if self.keys.is_none() {
             return;
         }
-        let Some(k) = self.kb.key(code) else { return };
+        if self.kb.shift() && matches!(k, pad::Key::Left | pad::Key::Right | pad::Key::Up | pad::Key::Down) {
+            return self.shift_lit(k);
+        }
         self.key_of(k);
+    }
+
+    /// Shift with an arrow (#a4-pad-arrange): the lit icon one place along, within its own part, the others making room.
+    fn shift_lit(&mut self, k: pad::Key) {
+        let Some(oi) = self.keys_out() else { return };
+        let (items, lay) = self.items_on(oi, self.form_on(oi));
+        let cells = self.cells(&items);
+        if let Some(to) = crate::arrange::shifted(&cells, self.sel, k, lay.cols.max(1) as usize) {
+            self.reorder(oi, self.sel, Some(to));
+            self.sel = to;
+        }
+    }
+
+    /// The pad's cells as the order sees them: each by its oldest window.
+    fn cells(&self, items: &[Item]) -> Vec<crate::arrange::Cell> {
+        items
+            .iter()
+            .filter_map(|it| it.wins.first().map(|&w| crate::arrange::Cell::Win(self.wins[w].id)))
+            .collect()
+    }
+
+    /// A cell moved from `from` to `to` on a screen: the order of windows the person sets, the pad drawn with it.
+    fn reorder(&mut self, oi: usize, from: usize, to: Option<usize>) {
+        let (items, _) = self.items_on(oi, self.form_on(oi));
+        if from >= items.len() {
+            return;
+        }
+        let mut order: Vec<usize> = (0..items.len()).collect();
+        let cells = self.cells(&items);
+        let moved = crate::arrange::dropped(&cells, from, to);
+        order.sort_by_key(|&i| moved.iter().position(|c| *c == cells[i]).unwrap_or(usize::MAX));
+        self.moved = order.iter().flat_map(|&i| items[i].wins.iter().map(|&w| self.wins[w].id)).collect();
+        self.wins = crate::arrange::in_order(std::mem::take(&mut self.wins), &self.moved);
+        self.dirty = true;
+        self.apply();
     }
 
     /// A key while the pad has the keyboard: pressed on it, or a Super arrow along its edge (Order::Step).

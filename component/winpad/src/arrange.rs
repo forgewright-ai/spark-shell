@@ -64,6 +64,12 @@ pub fn shifted(cells: &[Cell], lit: usize, arrow: Arrow, cols: usize) -> Option<
     (lo <= to && to < hi && to != lit).then_some(to)
 }
 
+/// The minimized windows in the order the person set (`moved`, window ids), the rest after them as they came.
+pub fn in_order(mut wins: Vec<crate::pad::Win>, moved: &[i64]) -> Vec<crate::pad::Win> {
+    wins.sort_by_key(|w| moved.iter().position(|id| *id == w.id).unwrap_or(usize::MAX)); // stable: the rest keep their order
+    wins
+}
+
 /// The order of windows the cells now hold: what `ordered` takes as `moved`.
 pub fn moved(cells: &[Cell]) -> Vec<i64> {
     cells
@@ -126,6 +132,19 @@ mod tests {
             Cell::App("a".into()),
             "a pin let go among the windows lands last of the pins"
         );
+    }
+
+    #[test]
+    fn the_windows_keep_the_order_set_and_a_new_one_comes_last() {
+        let win = |id: i64| crate::pad::Win {
+            id,
+            app: "foot".into(),
+            title: String::new(),
+        };
+        let ids = |w: Vec<crate::pad::Win>| w.iter().map(|w| w.id).collect::<Vec<_>>();
+        assert_eq!(ids(in_order(vec![win(1), win(2), win(3)], &[3, 1])), [3, 1, 2]);
+        assert_eq!(ids(in_order(vec![win(1), win(2), win(3), win(4)], &[3, 1])), [3, 1, 2, 4], "a new window after");
+        assert_eq!(ids(in_order(vec![win(1), win(2)], &[])), [1, 2], "no order set: as they came");
     }
 
     #[test]
