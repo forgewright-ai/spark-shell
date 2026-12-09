@@ -6,6 +6,15 @@
   places the window at a half, a quarter, then on the pad. The key
   toward the pad's edge leads to it, the pad on top included.
 
+## v0.206
+
+- Extract and compress run in the background. The files page answers
+  at once. The job's row shows how far it is, and Enter on it stops
+  it. A stopped or failed job leaves nothing half written. Its finished
+  row keeps the undo until you send it away. If home is closed, a
+  notification says how it ended. One job runs at a time, and the next
+  waits its turn. Logging out stops a job and removes what it wrote.
+
 ## v0.205.7
 
 - A sound's picture stopped the moment it starts no longer leaves its

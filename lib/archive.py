@@ -348,7 +348,7 @@ def room(folder):
     return st.f_bavail * st.f_frsize
 
 
-def write_file(dest, m, budget, written, folder):
+def write_file(dest, m, budget, written, folder, progress=None):
     """written: [bytes so far], across the archive's files. The room is looked at before each chunk, one statvfs a
     megabyte, so a stream whose size is known only as it is written stops with ROOM still free."""
     fd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
@@ -362,6 +362,8 @@ def write_file(dest, m, budget, written, folder):
                 if written[0] > budget:
                     raise Refused('it unpacks to more than %s: a zip bomb', human(budget))
                 out.write(chunk)
+                if progress:
+                    progress(written[0])
         os.fchmod(fd, ((m.mode & 0o777) or (0o666 & ~umask())) | 0o600)
     finally:
         os.close(fd)
@@ -421,7 +423,9 @@ def held(path):
     return fd
 
 
-def extract(path, folder):
+def extract(path, folder, progress=None):
+    """PROGRESS(done, total), when given: the bytes written so far, and the bytes the archive says it holds (0 where a
+    size is known only as it is written)."""
     closer, members, streamed = open_archive(path)
     budget = bomb_limit(path)
     name = os.path.basename(path)[:200]
@@ -442,6 +446,8 @@ def extract(path, folder):
             if declared + ROOM > free:
                 raise Refused('it needs %s and the disk has %s free', human(declared), human(free))
         written = [0]
+        whole = 0 if streamed or any(m.kind == 'file' and m.size < 0 for m in members) else declared
+        tell = (lambda done: progress(done, whole)) if progress else None
         links, hards, dirs, files, kinds, tops = [], [], [], set(), {}, set()
         try:
             for m in members:
@@ -464,7 +470,7 @@ def extract(path, folder):
                     continue
                 os.makedirs(os.path.dirname(dest), 0o700, exist_ok=True)
                 if m.kind == 'file':
-                    write_file(dest, m, budget, written, folder)
+                    write_file(dest, m, budget, written, folder, tell)
                     files.add(key)
                     try:
                         os.utime(dest, (m.mtime, m.mtime), follow_symlinks=False)
@@ -526,7 +532,7 @@ def extract(path, folder):
         os.close(lock)
 
 
-def compress(folder, name, paths):
+def compress(folder, name, paths, progress=None):
     """The paths in a zip: folders whole, a link kept as a link where it points inside them (never followed), else
     left out, as pipes and devices are."""
     total = 0
@@ -546,6 +552,7 @@ def compress(folder, name, paths):
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     own = os.fstat(fd)
     count = 0
+    read = [0]
     try:
         with os.fdopen(fd, 'wb') as raw, zipfile.ZipFile(raw, 'w', zipfile.ZIP_DEFLATED, compresslevel=6) as zf:
             def add(full, arc):
@@ -575,6 +582,9 @@ def compress(folder, name, paths):
                         with os.fdopen(src, 'rb', closefd=False) as f, zf.open(info, 'w', force_zip64=True) as out:
                             while chunk := f.read(CHUNK):
                                 out.write(chunk)
+                                read[0] += len(chunk)
+                                if progress:
+                                    progress(read[0], total)
                     finally:
                         os.close(src)
                     count += 1

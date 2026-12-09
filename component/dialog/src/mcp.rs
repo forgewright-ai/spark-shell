@@ -90,6 +90,9 @@ pub enum Kind {
     Quiet,
     /// A value set in place (#183): no turn, a refusal puts the value back.
     Set,
+    /// A row's watch (#a4-archive-jobs): a look at work going on apart, no turn and no record; the page is read
+    /// again when it answers.
+    Watch,
     Subscribe,
     Call(u64),
 }

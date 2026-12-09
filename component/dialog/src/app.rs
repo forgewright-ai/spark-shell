@@ -422,6 +422,8 @@ pub const ASK_PER_CALL: usize = 3;
 pub const ASK_PER_MINUTE: usize = 10;
 /// One redraw of a provider's rows per this long, however often it says they changed.
 pub const READ_GAP: Duration = Duration::from_millis(250);
+/// How often a row's watch asks how its work stands (#a4-archive-jobs).
+pub const WATCH_EVERY: Duration = Duration::from_secs(1);
 /// Rows older than this are read again when their place comes back on screen.
 pub const STALE: Duration = Duration::from_secs(5);
 /// The lists under a section that change by themselves: subscribed by their own uri while on screen (v0.129).
@@ -1212,6 +1214,9 @@ pub struct App {
     pub readme: Vec<String>,
     /// A sound's play or stop on its way: its request and its call, audited when it answers.
     quiet: Vec<(u64, usize, Call)>,
+    /// A row's watch on its way (#a4-archive-jobs): its request and provider, one at a time, and when the last was asked.
+    watching: Option<(u64, usize)>,
+    watched: Option<Instant>,
     /// A value being set in place (#183): the request, its provider, its row and the call.
     setting: Option<(u64, usize, String, Call)>,
     /// The values wanted while one was being set, the last one for each row only.
@@ -1393,6 +1398,8 @@ impl App {
             viewing: None,
             readme: Vec::new(),
             quiet: vec![],
+            watching: None,
+            watched: None,
             setting: None,
             set_next: vec![],
             held: vec![],
@@ -2098,6 +2105,12 @@ impl App {
                     pk.page = Some(page.unwrap_or_default());
                 }
             }
+            Kind::Watch => {
+                if self.watching == Some((n, idx)) {
+                    self.watching = None;
+                    self.providers[idx].dirty = true; // the rows say how far it is now
+                }
+            }
             Kind::Quiet => {
                 // a play and a stop may both be on their way: each answer finds its own, and both are audited (the review's H)
                 let Some(k) = self.quiet.iter().position(|(q, p, _)| *q == n && *p == idx) else {
@@ -2218,6 +2231,7 @@ impl App {
         }
         self.display_tick(now);
         self.follow_view(now);
+        self.watch_rows(now);
         self.search_now(now);
         self.rank_warm();
         let mut late = vec![];
@@ -2321,6 +2335,7 @@ impl App {
                     self.refuse(&spark_theme::lang::tr("the sound did not answer in time"));
                 }
                 Kind::Init => self.lose(idx, &spark_theme::lang::tr("it did not answer")),
+                Kind::Watch => self.watching = None,
                 _ => {}
             }
         }
@@ -9906,6 +9921,34 @@ impl App {
         let params = json!({"name": call.name, "arguments": Value::Object(call.arguments.clone())});
         if let Some(n) = self.server(p).and_then(|s| s.request("tools/call", params, Kind::Quiet, mcp::T_CALL)) {
             self.quiet.push((n, p, call));
+        }
+    }
+
+    /// The rows on screen that watch work going on apart (#a4-archive-jobs): about once a second the first of them
+    /// is asked how its work stands, one question at a time, and its answer reads the page again. Its provider
+    /// must offer the tool, as for any step.
+    fn watch_rows(&mut self, now: Instant) {
+        if self.watching.is_some() || self.watched.is_some_and(|t| now.saturating_duration_since(t) < WATCH_EVERY) {
+            return;
+        }
+        let rows = match &self.view {
+            View::Folder(p, uri) => match &self.folder {
+                Some((fp, fu, rows)) if fp == p && fu == uri => Some((*p, rows)),
+                _ => None,
+            },
+            View::Section(p) => Some((*p, &self.providers[*p].rows)),
+            _ => None,
+        };
+        let Some((p, call)) = rows.and_then(|(p, rows)| rows.rows.iter().find_map(|r| r.watch.clone()).map(|c| (p, c))) else {
+            return;
+        };
+        if !self.providers[p].tools.iter().any(|t| t.name == call.name) {
+            return;
+        }
+        self.watched = Some(now);
+        let params = json!({"name": call.name, "arguments": Value::Object(call.arguments)});
+        if let Some(n) = self.server(p).and_then(|s| s.request("tools/call", params, Kind::Watch, mcp::T_CALL)) {
+            self.watching = Some((n, p));
         }
     }
 
