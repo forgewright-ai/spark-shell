@@ -3681,7 +3681,9 @@ for t in pipewire wireplumber pipewire-pulse; do
       [ "$t" != pipewire ] || [ -z "$py3" ] || printf '%s -c "import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])" "$XDG_RUNTIME_DIR/pipewire-0"\n' "$py3"
       printf 'exec sleep 60\n'; } > "$H/lx/$t"
 done
-printf '#!/bin/sh\nn=0; while [ ! -f "$HOME/pipewire-pulse.pid" ] && [ "$n" -lt 100 ]; do sleep 0.05; n=$((n + 1)); done; for t in pipewire wireplumber pipewire-pulse; do [ -f "$HOME/$t.pid" ] && kill -0 "$(cat "$HOME/$t.pid")" 2>/dev/null && echo "$t runs" >&2; done; exit 0\n' > "$H/.local/bin/sway"
+# the stand-in waits for all three pid files, 10 s at most: WirePlumber starts once PipeWire's socket is there, and a busy
+# runner had pipewire-pulse up with WirePlumber's file still missing (v0.203.2's macOS run, v0.205's linux run)
+printf '#!/bin/sh\nn=0; while { [ ! -f "$HOME/pipewire.pid" ] || [ ! -f "$HOME/wireplumber.pid" ] || [ ! -f "$HOME/pipewire-pulse.pid" ]; } && [ "$n" -lt 200 ]; do sleep 0.05; n=$((n + 1)); done; for t in pipewire wireplumber pipewire-pulse; do [ -f "$HOME/$t.pid" ] && kill -0 "$(cat "$HOME/$t.pid")" 2>/dev/null && echo "$t runs" >&2; done; exit 0\n' > "$H/.local/bin/sway"
 chmod +x "$H/lx/pipewire" "$H/lx/wireplumber" "$H/lx/pipewire-pulse" "$H/.local/bin/sway"
 mkdir -p "$H/rt"; chmod 700 "$H/rt"
 t0=$(date +%s); rc=0; out=$(TEST_TTY=/dev/tty1 XDG_RUNTIME_DIR=$H/rt env -u WAYLAND_DISPLAY PATH="$H/lx:$PATH" sh "$SH" desktop 2>&1) || rc=$?
