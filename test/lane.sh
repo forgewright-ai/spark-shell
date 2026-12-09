@@ -177,6 +177,9 @@ if [ "$lane" = fast ] && [ "${lines:-0}" -gt "$FAST_LINES" ]; then lane=standard
 ci_jobs_running() {   # ci_jobs_running PATH -> ci.yml's jobs that name PATH in their steps, one a line
     awk -v p="$1" '/^jobs:/ { injobs = 1; next } injobs && /^  [A-Za-z0-9_-]+:[[:space:]]*$/ { job = $1; sub(/:$/, "", job); next } injobs && job != "" && index($0, p) { print job }' .github/workflows/ci.yml | sort -u
 }
+ci_job_needs() {   # ci_job_needs JOB -> the jobs in JOB's needs: [...] in ci.yml, one a line
+    awk -v j="  $1:" '$0 == j { inj = 1; next } inj && /^  [A-Za-z0-9_-]+:[[:space:]]*$/ { exit } inj && /^    needs:/ { sub(/^    needs:[[:space:]]*\[/, ""); sub(/\].*/, ""); gsub(/[[:space:]]/, ""); n = split($0, a, ","); for (i = 1; i <= n; i++) print a[i]; exit }' .github/workflows/ci.yml
+}
 extra=''
 if [ "$lane" = fast ]; then
     IFS='
@@ -190,6 +193,18 @@ if [ "$lane" = fast ]; then
         for j in $runs; do case "$FULL_JOBS $extra " in *" $j "*) case $extra in *" $j "*) ;; *) extra="$extra $j" ;; esac ;; esac; done
     done
     IFS=$old_ifs
+    # and what each needs among the full list (desktop downloads the builds of winpad, guard, ear, bar and dialog-build;
+    # a job asked without them fails at its download), until nothing new comes
+    grew=1
+    while [ -n "$grew" ]; do
+        grew=''
+        for j in $extra; do
+            for n in $(ci_job_needs "$j"); do
+                case "$FULL_JOBS" in *" $n "*) ;; *) continue ;; esac
+                case "$FAST_JOBS$extra " in *" $n "*) ;; *) extra="$extra $n"; grew=1 ;; esac
+            done
+        done
+    done
 fi
 case $lane in
     fast) [ -z "$extra" ] || say fast "every path is the user's side of the shell, a test or the words, ${lines:-0} lines; and the jobs that alone run a test changed:$extra" "$FAST_JOBS${extra# } "
