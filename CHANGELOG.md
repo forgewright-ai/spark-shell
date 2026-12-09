@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.205.7
 
 - A sound's picture stopped the moment it starts no longer leaves its
   folder in the temp folder, or its drawing running with nothing to
