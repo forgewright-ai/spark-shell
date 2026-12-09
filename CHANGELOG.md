@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.202.2
 
 - A notification brought back from the list shows without its buttons,
   and its app is told it closed only once. An app can no longer replace
