@@ -3403,6 +3403,146 @@ def live(d):
         settle(lambda: len(d.programs("swaybg")) == 1 and d.programs("swaybg") != was["drawer"] and d.pictures() == was["pictures"] and seen_there(), 15)
         settled()
 
+
+    def tray_bus():
+        """A session bus at the address this sway was started with, so the tray's host reaches it. Its data folders are
+        empty: it finds no service file, so nothing on it is started by a name, and no notifications server comes up
+        while the tray's items run."""
+        none = d.work / "no-services"
+        none.mkdir(exist_ok=True)
+        bus = subprocess.Popen(["dbus-daemon", "--session", "--nofork", "--address=" + d.env["DBUS_SESSION_BUS_ADDRESS"]],
+                               env=dict(d.env, XDG_DATA_HOME=str(none), XDG_DATA_DIRS=str(none)),
+                               stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        d.children.append(bus)
+        wait_for(lambda: (d.work / "no-bus").exists(), "the tray's session bus")
+        return bus
+
+    def tray_items():
+        """The tray with what an app puts in it (#a4-tray): a hostile stand-in item, then a real app's icon and menu
+        across a reload and a restart. The menu is drawn by swaybar from 1.11 alone, so its result is by version."""
+        first = next(o for o in d.ask("get_outputs") if o.get("active"))
+        x0, y0 = first["rect"]["x"] + first["rect"]["width"] - 4 * BAR, first["rect"]["y"]
+        strip = lambda: d.grab(x0, y0, 4 * BAR, BAR)   # noqa: E731  the strip the bar leaves to the tray
+        under = lambda: d.grab(x0 + 4 * BAR - 480, y0 + BAR, 480, 360)   # noqa: E731  where a menu opens
+        below = lambda: under().data   # noqa: E731
+        empty, ground = strip(), below()
+        host = d.programs("swaybar")
+
+        def marks(img):
+            """The columns of the strip that are not as the empty strip has them."""
+            return [x for x in range(img.w) if any(img.px(x, y) != empty.px(x, y) for y in range(0, img.h, 2))]
+
+        def shown(seconds):
+            """-> the seconds until an icon is in the strip and stays there (the host redraws the strip for a moment as an
+            item comes), or None."""
+            t0 = time.time()
+            while time.time() - t0 < seconds:
+                if marks(strip()):
+                    at = time.time() - t0
+                    time.sleep(0.5)
+                    if marks(strip()):
+                        return at
+                time.sleep(0.1)
+            return None
+
+        def gone():
+            return settle(lambda: not marks(strip()), 10)
+
+        orange = lambda img: sum(near(img.px(x, y), (0xe0, 0x40, 0x20), 12) for x in range(img.w) for y in range(img.h))   # noqa: E731  the stand-in's icon
+
+        def standin(side):
+            item = subprocess.Popen([sys.executable, "-I", str(REPO / "test" / "tray_standin.py"), str(side)], env=d.env,
+                                    stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            d.children.append(item)
+            return item
+
+        item = standin(32)
+        drawn = settle(lambda: orange(strip()) > 100, 10)
+        d.shot("tray-item", first["name"])
+        ok(drawn, "an item's icon (a 32 px stand-in) drawn by the tray's host in the strip the bar leaves clear", orange(strip()))
+        item.terminate()
+        item.wait(10)
+        ok(gone(), "the item ended: its icon leaves the strip")
+        item = standin(4096)
+        time.sleep(3)   # its 64 MB icon asked for, and answered or refused
+        s = d.until(lambda s: s.status == "ok" and s.find("clock.text") and s.find("out.name"), "the bar's modules beside the oversized item", 15)
+        d.shot("tray-oversized", first["name"])
+        refused = item.poll() is not None
+        ok(d.programs("swaybar") == host and d.room() == d.both(BAR, 0) and bool(s) and not orange(under()),
+           "the tray with a hostile item (a 4096 px icon, a 10,000-character title): the host the same process, the bar's height kept on both screens, the bar's other modules drawn, nothing spilled under the strip",
+           (d.programs("swaybar"), host, d.room(), refused))
+        note("the hostile item's 64 MB icon %s" % ("is more than the session bus carries in one message: the bus ended its connection, and the host went on" if refused
+                                                   else "was taken: %d of its pixels in the strip" % orange(strip())))
+        if not refused:
+            item.terminate()
+            item.wait(10)
+        ok(gone(), "the hostile item gone: nothing of it left in the strip")
+
+        app = shutil.which("keepassxc")
+        if not app:
+            if os.environ.get("SPARK_SHELL_FENCE") == "ci":
+                ok(False, "keepassxc, the tray's real app, installed on this family", "the desktop job installs it")
+            else:
+                note("the real app's checks did not run: no keepassxc here (CI installs it on every family)")
+            return
+        ini = d.home / ".config/keepassxc/keepassxc.ini"
+        ini.parent.mkdir(parents=True, exist_ok=True)
+        ini.write_text("[General]\nConfigVersion=2\n\n[GUI]\nShowTrayIcon=true\nMinimizeToTray=true\nMinimizeOnStartup=true\n"
+                       "TrayIconAppearance=monochrome-light\n")
+        run = dict(d.env, QT_QPA_PLATFORM="wayland")
+
+        def start():
+            one = subprocess.Popen([app], env=run, cwd=str(d.home), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            d.children.append(one)
+            return one
+
+        said = d.sh("sway", "--version").stdout
+        got = re.search(r"(\d+)\.(\d+)", said)
+        version = (int(got.group(1)), int(got.group(2))) if got else (0, 0)
+        menus = version >= (1, 11)
+
+        def menu(open_):
+            """A right click on the icon (swaybar's ContextMenu), and whether a menu shows under the strip after it."""
+            cols = marks(strip())
+            if open_ and cols:
+                d.move(x0 + (cols[0] + cols[-1]) // 2, y0 + BAR // 2)
+                time.sleep(0.08)
+                for down in (1, 0):
+                    d.pointer.send(5, 2, d.stamp(), 273, down)   # BTN_RIGHT
+                    d.pointer.send(5, 4)
+                    d.pointer.sync()
+                    time.sleep(0.04)
+            elif not open_:
+                d.click(first["rect"]["x"] + W // 4, H // 2)   # a click elsewhere: a menu closes
+            d.move(first["rect"]["x"] + W // 4, H // 2)
+            return settle(lambda: (below() != ground) == open_, 5)
+
+        app_ = start()
+        took = shown(10)
+        one = marks(strip())
+        d.shot("tray-app")
+        ok(took is not None and took <= 5, "a real app (KeePassXC) shows its icon in the strip within 5 s of its start", (took, version))
+        if menus:
+            opened = menu(True)
+            d.shot("tray-menu")
+            ok(opened and menu(False), "sway %d.%d: a right click on the icon opens its menu, and a click elsewhere closes it" % version, version)
+            menu(True)
+        else:
+            note("sway %d.%d draws no app's menu (swaybar draws one from 1.11): recorded as missing on this family" % version)
+        note("touch on the tray: not measured, a headless sway has no touch source (#a4-touch); no key reaches the tray: swaybar takes no keyboard")
+        reread()
+        ok(settle(lambda: len(d.bars(True)) == 1 and marks(strip()) == one and below() == ground, 15),
+           "a reload%s: one host, one icon, and no menu left open" % (" with the menu open" if menus else ""), (d.bars(True), marks(strip()), one))
+        app_.terminate()
+        app_.wait(10)
+        ok(gone(), "the app ended: its icon leaves the strip")
+        app_ = start()
+        back = shown(10) is not None and settle(lambda: marks(strip()) == one, 5)
+        ok(back and (not menus or (menu(True) and menu(False))), "the app started again: one icon%s" % (", and its menu still opens" if menus else ""), (marks(strip()), one))
+        app_.terminate()
+        app_.wait(10)
+        gone()
+
     settled()
     said = verb("off", "--desktop")
     good, saw = hidden()
@@ -3440,14 +3580,18 @@ def live(d):
     reread()
     good, saw = hidden()
     ok(good and d.bars(False) == ["spark-line"], "a real reload with the bar hidden: the config's own bar runs the line, alone", (saw, d.lines.read_text()))
+    bus = tray_bus()   # before the host starts: it reaches the bus sway was started with
     said = verb("on", "--desktop")
     good, saw = stands("top", 1)
     ok(said.returncode == 0 and good, "spark-shell bar on --desktop after it: the bar and one host, and the config's bar that ran the line has ended", (said.said[-200:], saw))
     untouched("the bar shown after a reload, the tray on")
+    tray_items()
     said = verb("tray", "off")
     good, saw = stands("top", 0)
     ok(said.returncode == 0 and good and d.bar_env().get("BAR_TRAY_WIDTH") == "0", "spark-shell bar tray off: no host, and no strip of the bar's kept clear", (said.said[-200:], saw))
     untouched("the tray off")
+    bus.terminate()
+    bus.wait(10)
     reread()
     good, saw = stands("top", 0)
     ok(good and d.take() == d.own, "a real reload with the tray off: no bar of sway's", saw)
