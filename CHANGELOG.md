@@ -3,7 +3,7 @@
 ## vnext
 
 - A bar size you set changes the bar alone. Window titles and the
-  pad's text keep the text size, and the pad no longer restarts.
+  pad's text keep the text size.
 
 ## v0.202.1
 
