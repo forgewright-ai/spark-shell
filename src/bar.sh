@@ -295,11 +295,15 @@ bar_temp_file() {   # -> _vtf, the file that says the temperature in thousandths
     printf '%s\n' "${_vtf:-none}" > "$TMP/bar.temp" 2>/dev/null || :
     [ -n "$_vtf" ]
 }
-bar_temp() {   # degrees Celsius, the nearest whole one
+bar_temp() {   # -> _vl, whole degrees Celsius as measured, -40 to 150; false for a value that is no reading
     bar_temp_file || return 1
     _vtv=''; read -r _vtv < "$_vtf" || [ -n "$_vtv" ] || return 1
-    bar_count "$_vtv" || return 1
-    _vl=$(( (_vtv + 500) / 1000 )); [ "$_vl" -le 100 ] || _vl=100
+    # thousandths: an optional minus and six digits at most, checked before any arithmetic (the shell ends on a
+    # number it cannot hold, and the status loop with it); leading zeros off, or the shell reads them as octal
+    _vtd=${_vtv#-}; case $_vtd in ''|*[!0-9]*) return 1 ;; esac; [ "${#_vtd}" -le 6 ] || return 1
+    while [ "${#_vtd}" -gt 1 ] && [ "${_vtd#0}" != "$_vtd" ]; do _vtd=${_vtd#0}; done
+    _vl=$(( (_vtd + 500) / 1000 )); [ "${_vtv#-}" = "$_vtv" ] || _vl=$(( -_vl ))   # half away from zero
+    [ "$_vl" -ge -40 ] && [ "$_vl" -le 150 ]
 }
 bar_disk() {   # the share used of the drive that holds HOME, as df says it; read again after 30 s by the machine's uptime, no clock program
     _vup=''; [ ! -r "$BAR_PROC/uptime" ] || read -r _vup _vr < "$BAR_PROC/uptime" || :; _vup=${_vup%%.*}
@@ -387,14 +391,15 @@ bar_fact() {   # bar_fact NAME SIGN TEXT CELLS STATE LABEL [LEVEL [SET [UNIT]]] 
     _bfn=${_bn:-}; _bn=''; [ -z "$_bfn" ] || _bfo="$_bfo,\"labels\":$_bfn"   # and their labels
     case " $_hidden " in *" $1 "*) return 0 ;; esac
     arrange_group "$1" || _ag=pad   # the pad's room is no module of the table
-    _bfl=''; [ -z "${7:-}" ] || { _bfl=$7; [ "$_bfl" -le 100 ] || _bfl=100; _bfl=",\"level\":$_bfl"; }
+    _bfl=''; [ -z "${7:-}" ] || { _bfl=$7; [ "$_bfl" -le 100 ] || _bfl=100; [ "$_bfl" -ge 0 ] || _bfl=0; _bfl=",\"level\":$_bfl"; }
+    _bfv=${_bv:-}; _bv=''; [ -z "$_bfv" ] || _bfv=",\"number\":$_bfv"   # a reading of its own, as measured: the level is the gauge's
     _bfb=false; [ "$1" != clock ] || _bfb=true   # the time alone is bold
     _bfp=false; case " $_pinned " in *" $1 "*) _bfp=true ;; esac
     _bfq=false; case " $_gauged " in *" $1 "*) _bfq=true ;; esac
     _bfg=false; case " $BAR_TOGGLES " in *" $1 "*) _bfg=true ;; esac
     _bfu=''; [ -z "${9:-}" ] || _bfu=",\"unit\":\"$9\""   # the table's own sign, never a program's words
     bar_str "$2"; _bfs=$_bs; bar_str "$3"; _bft=$_bs; bar_str "$6"
-    line="$line,{\"name\":\"$1\",\"group\":\"$_ag\",\"sign\":\"$_bfs\",\"icon\":\"$_bfi\",\"text\":\"$_bft\",\"cells\":$4,\"bold\":$_bfb,\"state\":\"$5\"$_bfl,\"set\":${8:-false},\"pinned\":$_bfp,\"gauge\":$_bfq$_bfu,\"label\":\"$_bs\",\"toggle\":$_bfg$_bfo}"
+    line="$line,{\"name\":\"$1\",\"group\":\"$_ag\",\"sign\":\"$_bfs\",\"icon\":\"$_bfi\",\"text\":\"$_bft\",\"cells\":$4,\"bold\":$_bfb,\"state\":\"$5\"$_bfl$_bfv,\"set\":${8:-false},\"pinned\":$_bfp,\"gauge\":$_bfq$_bfu,\"label\":\"$_bs\",\"toggle\":$_bfg$_bfo}"
 }
 # here: 0 where this machine has the module, whether or not it has something to say now (the table's third function)
 bar_here_always() { :; }
@@ -519,7 +524,7 @@ bar_vital() {   # bar_vital NAME GLYPH WORD LABEL LIMIT [UNIT] -- the fact of _v
 bar_fact_cpu() { case " $_hidden " in *' cpu '*) return 0 ;; esac; bar_cpu || return 0; bar_vital cpu "$BAR_CPU" cpu "$(tl 'cpu %s%%' "$_vl")" 90; }
 bar_fact_memory() { case " $_hidden " in *' memory '*) return 0 ;; esac; bar_memory || return 0; bar_vital memory "$BAR_MEMORY" memory "$(tl 'memory %s%% in use' "$_vl")" 90; }
 # the temperature: its number in the bar's three cells with the degree sign alone after it; its label says degrees Celsius
-bar_fact_temp() { case " $_hidden " in *' temp '*) return 0 ;; esac; bar_temp || return 0; bar_vital temp "$BAR_TEMP" temp "$(tl 'temperature %s' "$_vl$BAR_DEGREES")" 85 "${BAR_DEGREES%C}"; }
+bar_fact_temp() { case " $_hidden " in *' temp '*) return 0 ;; esac; bar_temp || return 0; _bv=$_vl; bar_vital temp "$BAR_TEMP" temp "$(tl 'temperature %s' "$_vl$BAR_DEGREES")" 85 "${BAR_DEGREES%C}"; }
 bar_fact_disk() { case " $_hidden " in *' disk '*) return 0 ;; esac; bar_disk || return 0; bar_vital disk "$BAR_DISK" disk "$(tl 'disk %s%% full' "$_vl")" 90; }
 bar_fact_clock() {   # the time alone: 21:41 in five cells, 12:41 PM in eight
     _ct=$(clock_text); bar_cells "$_ct"; [ "$_bc" -ge 5 ] || _bc=5; [ "$_bc" -le 5 ] || [ "$_bc" -ge 8 ] || _bc=8

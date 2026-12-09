@@ -8,6 +8,19 @@
   README. Typing filters all of it, and nothing leaves the machine.
   Esc goes back to exactly where you were.
 
+## v0.204
+
+- The bar shows the processor's heat as measured: 105 stays 105, in
+  red, and below zero keeps its minus. Only the gauge stops at full. A
+  sensor that says something unreadable shows no heat at all.
+
+## v0.203.2
+
+- Your themes in home has a row back to no theme, the terminal's
+  default colors, checked when it is the one in use.
+- Going back to no theme takes the theme's picture with it, for the
+  plain background. A picture or a color you chose stays.
+
 ## v0.203.1
 
 - A sound's picture still being drawn when its file's page closes stops

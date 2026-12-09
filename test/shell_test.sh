@@ -1758,6 +1758,12 @@ if [ "$(uname -s)" != Darwin ]; then
     printf '%s\n' "$(sh "$SH" on --yes)" | grep -q '^todo   wallpaper' && bad "a color is reported missing" || ok "on: a color is never a missing picture"
     sh "$SH" theme dracula >/dev/null
     grep -qx 'WALLPAPER=dunes' "$HOME/.config/spark-shell/config" && grep -qF "output * bg \"$REPO/gallery/wallpaper/dunes.png\" fill" "$sway" && grep -q '^background=282a36$' "$foot" && ok "a palette with a drawing of its own replaces a color (dracula brings dunes, foot takes dracula) (#25)" || bad "color under a palette" "$(grep WALLPAPER "$HOME/.config/spark-shell/config"; grep -n 'output' "$sway"; grep -n '^background' "$foot")"
+    sh "$SH" theme none >/dev/null || :   # no theme: its drawing goes with it, the plain ground in its place
+    grep -qx 'WALLPAPER=default' "$HOME/.config/spark-shell/config" && grep -q '^output \* bg #[0-9a-f]\{6\} solid_color$' "$sway" && ! grep -q 'dunes' "$sway" \
+        && ok "theme none after a palette with a drawing: the drawing goes, WALLPAPER=default, the plain ground drawn" || bad "none keeps the drawing" "$(grep -n 'WALLPAPER' "$HOME/.config/spark-shell/config") $(grep -n ' bg ' "$sway")"
+    sh "$SH" theme wallpaper dunes >/dev/null || :; sh "$SH" theme none >/dev/null || :
+    grep -qx 'WALLPAPER=dunes' "$HOME/.config/spark-shell/config" && ok "theme none again, a drawing chosen under none: it stays (none worn again is no theme left)" || bad "none again drops the drawing" "$(grep -n 'WALLPAPER' "$HOME/.config/spark-shell/config")"
+    sh "$SH" theme dracula >/dev/null || :
     sh "$SH" theme wallpaper default >/dev/null
     grep -q '^output \* bg #1c1e26 solid_color$' "$sway" && grep -q '^gaps outer 8$' "$sway" && grep -q '^alpha=0.95$' "$foot" && ok "theme wallpaper default: the ground follows the palette (dracula's background a shade darker, #1c1e26)" || bad "ground dracula" "$(grep -n 'bg\|gaps' "$sway")"
     [ "$(sh "$SH" theme wallpaper)" = "wallpaper default -- the background, the palette's own color a shade darker (#1c1e26); it follows the palette" ] && ok "theme wallpaper (bare): names the background and its hex" || bad "wallpaper bare ground" "$(sh "$SH" theme wallpaper)"
@@ -5969,11 +5975,12 @@ else
         + ([.[1:][] | .name as $n | $order | index($n)] | if . == (sort | unique) then [] else ["order"] end)
         + [.[1:][] | select((
             ((keys_unsorted == ["name", "group", "sign", "icon", "text", "cells", "bold", "state", "level", "set", "pinned", "gauge", "label", "toggle"]) or (keys_unsorted == ["name", "group", "sign", "icon", "text", "cells", "bold", "state", "set", "pinned", "gauge", "label", "toggle"])
-                or (.name == "temp" and keys_unsorted == ["name", "group", "sign", "icon", "text", "cells", "bold", "state", "level", "set", "pinned", "gauge", "unit", "label", "toggle"] and .unit == "\u00b0"))
+                or (.name == "temp" and keys_unsorted == ["name", "group", "sign", "icon", "text", "cells", "bold", "state", "level", "number", "set", "pinned", "gauge", "unit", "label", "toggle"] and .unit == "\u00b0"))
             and ([.name, .group, .sign, .icon, .text, .state, .label] | all(type == "string")) and (.icon as $i | $i == "" or ($icons | contains(" " + $i + " "))) and ([.bold, .set, .pinned, .gauge, .toggle] | all(type == "boolean")) and (.cells | type == "number" and . >= 0 and . == floor)
             and .toggle == (.name | IN("out", "kb", "pad", "media"))
             and $group[.name] == .group and (.state | IN("ok", "muted", "off", "missing", "wrong", "asks", "records")) and (.label | length) > 0 and ((.text | length) <= .cells or (.name == "media" and .cells == 16 and (.text | length) <= 100)) and .bold == (.name == "clock")
             and ((has("level") | not) or ((.level | type == "number" and . >= 0 and . <= 100 and . == floor) and (.name | IN("out", "mic", "light", "wifi", "cpu", "memory", "temp", "disk"))))
+            and ((has("number") | not) or (.name == "temp" and (.number | type == "number" and . == floor and . >= -40 and . <= 150)))   # the heat as measured (#a4-temperature)
             and ((.set | not) or (has("level") and (.name | IN("out", "mic", "light")))) and ((.pinned | not) or (.name | IN("out", "mic", "light", "wifi", "cpu", "memory", "temp", "disk"))) and ((.gauge | not) or .pinned)
         ) | not) | .name] | join(" ")' 2>/dev/null || echo unread; }
     fplain() { ! printf '%s' "$1" | jq -c '.[1:]' | grep -q "<span\|foreground\|full_text\|markup\|separator\|instance\|&amp;\|aaaaaa\|ff5555\|555555\|000000\|1e1e1e\|aa5500\|aa0000\|$pm"; }
@@ -6561,6 +6568,27 @@ DF
         && [ "$l6" = "[[\"cpu\",\"<span foreground='#555555'>cpu</span> <span foreground='#aaaaaa'>20%</span>\",8,\"cpu 20%\"],[\"memory\",\"<span foreground='#555555'>memory</span> <span foreground='#aaaaaa'>63%</span>\",11,\"memory 63% in use\"],[\"temp\",\"<span foreground='#555555'>temp</span> <span foreground='#aaaaaa'>47$deg</span>\",10,\"temperature 47$deg\"],[\"disk\",\"<span foreground='#555555'>disk</span> <span foreground='#aaaaaa'>63%</span>\",9,\"disk 63% full\"]]" ] \
         && [ "$l7" = "<span foreground='#555555'>$(printf '\342\226\243')</span> <span foreground='#aaaaaa'>20%</span> <span foreground='#555555'>$(printf '\342\226\244')</span> <span foreground='#aaaaaa'>63%</span> <span foreground='#555555'>$(printf '\342\211\213')</span> <span foreground='#aaaaaa'>47$deg</span> <span foreground='#555555'>$(printf '\342\227\224')</span> <span foreground='#aaaaaa'>63%</span>" ] \
         && ok "the vitals past their limits are wrong (the processor and the memory at 90, the heat at 85); in words each is its word, cpu, memory, temp and disk, with no icon; sway's own bar draws the ones shown, a sign of its own and the number, in signs and in words" || bad "vitals limits and words" "$_f4 | $_f5 | $l6 | $l7"
+    # the heat as measured (#a4-temperature): the number and the label in whole degrees from -40 to 150, rounded half
+    # away from zero; the level, the gauge's, 0 to 100; a value that is no reading leaves the heat off the line, and
+    # the line is still drawn (the vitals shown and pinned, as the tests above left them)
+    vitals
+    tline() { if [ "$1" = gone ]; then rm -f "$S/class/hwmon/hwmon1/temp1_input"; else printf '%s\n' "$1" > "$S/class/hwmon/hwmon1/temp1_input"; fi
+        sb | jq -r '[.[] | select(.name == "temp") | [(.number | tostring), (.level | tostring), .state, .label] | join(":")] | join("")'; }
+    _tg=''; for _tc in "105000=105:100:wrong:temperature 105$deg" "84499=84:84:ok:temperature 84$deg" "084499=84:84:ok:temperature 84$deg" "85000=85:85:wrong:temperature 85$deg" \
+        "-5000=-5:0:ok:temperature -5$deg" "-5499=-5:0:ok:temperature -5$deg" "-4500=-5:0:ok:temperature -5$deg" "150000=150:100:wrong:temperature 150$deg" "-40000=-40:0:ok:temperature -40$deg"; do
+        _tw=$(tline "${_tc%%=*}"); [ "$_tw" = "${_tc#*=}" ] || _tg="$_tg ${_tc%%=*}->[$_tw]"
+    done
+    _tb=''; for _tc in '' abc - 1e3 1234567890123456789012345 200000 -41000 gone; do
+        _tw=$(tline "$_tc"); _th=$(SPARK_SHELL_BAR=$H/pinbar sh "$SH" panel bar --list 2>&1 | grep -ic 'temperature' || :)
+        [ -z "$_tw" ] && [ "$_th" = 0 ] && [ "$(fnames "$(sb)")" = 'look lan bt wifi mic out cpu memory disk bat clock' ] || _tb="$_tb [$_tc]->[$_tw|$_th|$(fnames "$(sb)")]"
+        mkdir -p "$S/class/hwmon/hwmon1"
+    done
+    printf '105000\n' > "$S/class/hwmon/hwmon1/temp1_input"; _ts=$(sh "$SH" bar status --once | jq -r '.[] | select(.name == "temp") | .full_text')
+    printf '%s\n' -5000 > "$S/class/hwmon/hwmon1/temp1_input"; _ts2=$(sh "$SH" bar status --once | jq -r '.[] | select(.name == "temp") | .full_text')
+    [ -z "$_tg" ] && [ -z "$_tb" ] && case $_ts in *">105$deg<"*) true ;; *) false ;; esac && case $_ts2 in *">-5$deg<"*) true ;; *) false ;; esac \
+        && ok "the heat as measured: 105 and 150 read as such, red, the gauge's level 100; 84.499 is 84, with a leading zero too, 85 red; -5, -5.499 and -4.5 read -5 with a level of 0; empty, abc, a minus alone, 1e3, 25 digits, 200 and -41 degrees and a sensor gone give no heat, on the bar and in home, and the rest of the line is drawn; sway's own bar says 105 and -5" \
+        || bad "vitals heat as measured" "$_tg |$_tb | $_ts | $_ts2"
+    vitals
     # the processor's share is the one since the last line: the loop keeps its sample, and the next line reads the change
     : > "$H/bar.out"
     vitals 100 100 800; sh -c 'SPARK_BAR=1 exec sh "$1" bar status' x "$SH" < /dev/null > "$H/bar.out" 2> "$H/bar.err" & bp=$!
@@ -8274,7 +8302,12 @@ ans 1 | jq -e --arg f "$nfg" --arg b "$nbg" '.result.structuredContent.palette |
 [ "$(ans 2 | jq -r .error.code)" = -32602 ] && ans 2 | jq -e '.error.message | startswith("theme_palette: name is one of ") and contains("nord") and contains("none")' >/dev/null && [ "$(ans 3 | jq -r .error.message)" = "theme_text: size is one of bigger, smaller, $(awk 'BEGIN { for (i = 6; i <= 40; i++) printf "%s%d", (i > 6 ? ", " : ""), i }')" ] && [ "$(ans 4 | jq -r .error.message)" = 'theme_alpha: no argument x' ] \
     && [ "$(ans 5 | jq -r .error.message)" = 'no tool wifi_connect in theme' ] && [ "$(ans 6 | jq -r .error.code)" = -32602 ] && [ "$(ans 7 | jq -r .error.message)" = 'theme_alpha: value is a number, 0 to 1' ] \
     && ok "provide: a palette no row offers is outside the schema's enum, -32602 with the names; an argument outside its schema, an argument it lacks, another section's tool and a name of another shape are -32602" || bad "provide refusals" "$(cat "$H/mcp.out")"
-mcp theme "$(call 1 theme_palette '{"name":"none"}')"; grep -q '^THEME=none$' "$HOME/.config/spark-shell/config" && ok "provide: the undo, called as a tool, puts the palette back" || bad "provide undo" "$(cat "$H/mcp.out")"
+mcp theme "$(call 1 theme_palette '{"name":"none"}')"; grep -q '^THEME=none$' "$HOME/.config/spark-shell/config" && [ "$(ans 1 | jq -c '.result.structuredContent.undo')" = '{"name":"theme_palette","arguments":{"name":"nord"}}' ] \
+    && ok "provide: the undo, called as a tool, puts the palette back; no theme picked from a theme carries its own undo, back to it" || bad "provide undo" "$(cat "$H/mcp.out")"
+# no theme picked again while it is in use (home's row, checked): the config's bytes as they were, an answer and no error
+cp "$HOME/.config/spark-shell/config" "$H/cfg.none"; mcp theme "$(call 1 theme_palette '{"name":"none"}')"
+cmp -s "$HOME/.config/spark-shell/config" "$H/cfg.none" && [ "$(ans 1 | jq -r '.result.isError')" = false ] && [ -n "$(ans 1 | jq -r '.result.structuredContent.receipt // empty')" ] \
+    && ok "provide: no theme picked while in use changes nothing and says so ($(ans 1 | jq -r '.result.structuredContent.receipt'))" || bad "provide none again" "$(cat "$H/mcp.out" | head -c 400)"
 mcp theme "$init" '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$(rq 2 tools/list)"
 ans 2 | jq -e '.result.tools[] | select(.name == "theme_palette") | .inputSchema.properties.name.enum | index("nord") != null and index("none") != null and length > 10 and (map(select(test("^[A-Za-z0-9._-]+$"))) | length) == length' >/dev/null \
     && ok "provide theme: theme NAME takes an enum of every palette, every saved theme and none, so a model under the grammar writes a real name only (#95)" || bad "theme enum" "$(ans 2 | jq -c '.result.tools[] | select(.name == "theme_palette") | .inputSchema')"
@@ -10363,9 +10396,9 @@ y3=$(ans 3 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.gro
 y4=$(ans 4 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.group == "manage") | .text] | join(" ")')
 [ "$y1" = "$_settings" ] \
     && printf '%s' "$y2" | grep -q '^new theme:from the look in use:|new theme:from a picture:|new theme:from a theme file:|new theme:a copy of [a-z-]*:|' \
-    && printf '%s' "$y2" | grep -q 'yours:sea-two:rename,duplicate,delete' && [ "$y3" = 'theme_rename theme_duplicate theme_delete theme_export' ] && [ "$y4" = 'duplicate as yours' ] \
+    && printf '%s' "$y2" | grep -q '|no theme:terminal default colors:|' && printf '%s' "$y2" | grep -q 'yours:sea-two:rename,duplicate,delete' && [ "$y3" = 'theme_rename theme_duplicate theme_delete theme_export' ] && [ "$y4" = 'duplicate as yours' ] \
     && ans 5 | jq -e '.result.isError == false and .result.structuredContent.undo.name == "theme_rename"' >/dev/null && [ -d "$th_dir/nord-two" ] \
-    && ok "provide theme: Your themes in place of Manage themes: the ways to make one, then each theme of yours with rename, duplicate and delete; its page has them too, a bundled one Duplicate as yours; rename from the dialog, its undo the name back" \
+    && ok "provide theme: Your themes in place of Manage themes: the ways to make one, the way back to no theme, then each theme of yours with rename, duplicate and delete; its page has them too, a bundled one Duplicate as yours; rename from the dialog, its undo the name back" \
     || bad "your themes" "$y1 | $y2 | $y3 | $y4 | $(ans 5 | head -c 300)"
 # a theme of yours under a bundled work's name (one imported before a release bundled it) is that work in the gallery and
 # no row of Your themes: the row counts what its page lists, never the folders (3 themes over a page of two, v0.169)
@@ -11028,6 +11061,14 @@ EOF
     out=$(sh "$SH" theme save 2>&1 | sed -n 1p)
     [ "$out" = "saved sunny ($th_dir/sunny) -- spark-shell theme sunny brings the look back" ] && [ -f "$th_dir/sunny/sunny.png" ] && grep -qx 'PICTURE=sunny.png' "$th_dir/sunny/look.env" && grep -qx "WALLPAPER=$th_dir/sunny/sunny.png" "$cfg" \
         && ok "theme save (bare) on a look: kept under its own name, the picture copied into the folder, the wallpaper now the folder's copy" || bad "theme save look" "$out $(ls "$th_dir/sunny" 2>&1; grep WALLPAPER "$cfg")"
+    # no theme takes a theme of yours' picture with it (it is the theme's, in its folder); back brings both; a picture of yours stays
+    sh "$SH" theme none >/dev/null 2>&1 || :; _tn1=$(grep '^THEME=\|^WALLPAPER=' "$cfg" | sort | paste -sd' ' -)
+    sh "$SH" theme back >/dev/null 2>&1 || :; _tn2=$(grep '^THEME=\|^WALLPAPER=' "$cfg" | sort | paste -sd' ' -)
+    grep -v '^WALLPAPER=' "$cfg" > "$H/cfg.tn"; printf 'WALLPAPER=%s\n' "$HOME/pictures/sunny.png" >> "$H/cfg.tn"; cp "$H/cfg.tn" "$cfg"   # a picture of yours under the theme (as theme wallpaper sets it; a Mac has no such verb)
+    sh "$SH" theme none >/dev/null 2>&1 || :; _tn3=$(sed -n 's/^WALLPAPER=//p' "$cfg")
+    [ "$_tn1" = 'THEME=none WALLPAPER=default' ] && [ "$_tn2" = "THEME=sunny WALLPAPER=$th_dir/sunny/sunny.png" ] && [ "$_tn3" = "$HOME/pictures/sunny.png" ] \
+        && ok "theme none: a theme of yours' picture goes with it (default), theme back brings the theme and its picture, a picture of yours stays" || bad "theme none picture" "$_tn1 | $_tn2 | $_tn3"
+    sh "$SH" theme sunny >/dev/null 2>&1 || :
     # a theme from a picture picks every part too (#247, arc 4): the face, the family and the animation the words asked for, else
     # the face and the family in use and the animation the colors suggest; a pick off its list refused in one line
     cp "$cfg" "$H/cfg.picks"; cp "$H/pic.png" "$HOME/pictures/meadowpic.png"
