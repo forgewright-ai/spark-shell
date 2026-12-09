@@ -849,7 +849,7 @@ fn a_setting_is_one_row_its_options_side_by_side() {
             {"id": "bar:bottom", "sign": "blank", "text": "bottom", "tool": {"name": "bar_bottom", "arguments": {}}, "group": "place"},
             {"id": "bar:off", "sign": "blank", "text": "hidden", "tool": {"name": "bar_off", "arguments": {}}, "group": "place"},
             {"id": "bar:row:text-size", "sign": "blank", "text": "text size", "tool": null, "group": "appearance",
-             "step": {"values": sizes, "at": 0, "set": {"name": "bar_text", "arguments": {}}, "key": "size", "words": ["smaller", "bigger"]}},
+             "step": {"values": sizes, "at": 0, "set": {"name": "bar_text", "arguments": {}}, "key": "size", "words": ["smaller", "bigger"], "kind": "size"}},
             {"id": "bar:row:tray", "sign": "blank", "text": "app icons", "tool": null, "group": "appearance",
              "switch": {"on": false, "turn_on": {"name": "bar_tray", "arguments": {"state": "on"}}, "turn_off": {"name": "bar_tray", "arguments": {"state": "off"}}}}
         ]})
@@ -952,7 +952,7 @@ fn the_bars_text_size_stands_still_and_steps_one_size() {
         p.rows = spark_dialog::model::rows(
             &json!({"title": "bar", "rows": [
                 {"id": "bar:row:text-size", "sign": "blank", "text": "text size", "tool": null, "group": "appearance",
-                 "step": {"values": bar_sizes(), "at": at, "set": {"name": "bar_text", "arguments": {}}, "key": "size", "words": ["smaller", "bigger"]}}
+                 "step": {"values": bar_sizes(), "at": at, "set": {"name": "bar_text", "arguments": {}}, "key": "size", "words": ["smaller", "bigger"], "kind": "size"}}
             ]})
             .to_string(),
         )
@@ -1029,8 +1029,9 @@ fn theme_subpages_show_every_short_choice_as_a_touch_target() {
     let uri = "spark-shell://theme/rows/settings/type";
     let row = |name: &str, values: &[&str], words: [&str; 2]| {
         let values: Vec<_> = values.iter().map(|v| json!({"shown":v,"sent":v})).collect();
+        let kind = if words == ["smaller", "bigger"] { "size" } else { "list" };
         json!({"id":name, "text":name, "step":{"values":values, "at":0,
-               "set":{"name":"theme_face","arguments":{}}, "key":"to", "words":words}})
+               "set":{"name":"theme_face","arguments":{}}, "key":"to", "words":words, "kind":kind}})
     };
     let rows = json!({"title":"Type and glyphs", "rows":[
         row("Typeface", &["neon","argon","xenon","radon","krypton"], ["back","next"]),
