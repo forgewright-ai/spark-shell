@@ -5879,11 +5879,12 @@ impl App {
         }
         // a list filtered by the words typed: the words were a search, and go with the pick; commands spark
         // put in the box go too, so Space and the history are the list's again
-        // (in help, only what was found elsewhere: a key's row keeps the words that found it, #250)
+        // (in help, only what was found elsewhere: a key's row keeps the words that found it, #250, and so does a task or a
+        // check, so Esc brings help back at that row, #a4-help)
         if matches!(
             self.view,
             View::Home | View::Section(_) | View::Dest(_) | View::Folder(..) | View::Found(..) | View::Apps
-        ) || (self.view == View::Help && !matches!(item, Item::Key(..)))
+        ) || (self.view == View::Help && !matches!(item, Item::Key(..) | Item::HelpGo(..)))
         {
             self.staged = None;
             // a row that makes a new thing from the words keeps them for its step, which takes them (v0.169)

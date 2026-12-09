@@ -1,5 +1,6 @@
 // Help as one page (#a4-help): this page first, the keys as bound, voice, the mouse and touch, the tasks and the
 // checks that open a page, the README read by help itself; the return to the exact place; F1 shut inside a question.
+mod common;
 use serde_json::json;
 use spark_dialog::app::{App, Config, HintKey, Item, Mode, Provider, Step, View, Who, CALENDAR_DEST};
 use spark_dialog::model;
@@ -210,6 +211,18 @@ fn a_task_opens_its_page_and_esc_comes_back_to_its_row() {
     assert_eq!(app.view, View::Section(idx(&app, "wifi")));
     app.escape();
     assert_eq!((app.view.clone(), app.sel), (View::Help, n), "back at that row");
+    // found by words: Esc brings help back with them, at the same row
+    app.input = "theme".into();
+    let n = open(&mut app, "change the theme");
+    assert_eq!(app.view, View::Section(idx(&app, "theme")));
+    app.escape();
+    assert_eq!(
+        (app.view.clone(), app.input.as_str(), app.sel),
+        (View::Help, "theme", n),
+        "the words and the row as they were"
+    );
+    assert!(matches!(&app.picks()[app.sel], Item::HelpGo(_, w) if w == "change the theme"));
+    app.input.clear();
     open(&mut app, "set a reminder");
     assert_eq!(app.view, View::Dest(CALENDAR_DEST));
     app.escape();
@@ -239,9 +252,28 @@ fn a_task_opens_its_page_and_esc_comes_back_to_its_row() {
 fn a_click_or_a_tap_on_a_task_opens_it() {
     let mut app = help_app(None);
     in_help(&mut app, View::Home);
-    let n = app.picks().iter().position(|it| matches!(it, Item::HelpGo(_, w) if w == "change the theme")).unwrap();
+    let n = app
+        .picks()
+        .iter()
+        .position(|it| matches!(it, Item::HelpGo(_, w) if w == "change the theme"))
+        .unwrap();
     app.clicked(n, std::time::Instant::now());
     assert_eq!(app.view, View::Section(idx(&app, "theme")), "one click or one tap opens it");
+}
+
+/// In the pixel window a task's row is a pick: a click on its words hits it.
+#[test]
+fn a_tasks_row_is_a_pick_in_the_window() {
+    let mut app = help_app(None);
+    in_help(&mut app, View::Home);
+    app.input = "theme".into();
+    let s = common::frame(&mut app, 542.0, 652.0);
+    let (x, y, ..) = common::word(&s, "change the theme");
+    assert_eq!(
+        s.hit(x + 4.0, y + 4.0),
+        Some(&spark_dialog::scene::Target::Pick(0)),
+        "the task's row is a click away"
+    );
 }
 
 #[test]

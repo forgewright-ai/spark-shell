@@ -457,8 +457,9 @@ def arrange(d):
 
 def help(d):
     """Help (#a4-help) by its keys, with pictures: F1 from home, a task found by a few letters opened by Enter and Esc
-    back to help at its row, F1 from files with files' keys first. The click and the tap are the dialog's tests: a
-    touch is the click's own down and up there, and a headless sway takes no touch."""
+    back to help with its words and its row, F1 from files with files' keys first. The click and the tap are the
+    dialog's tests (tests/help.rs): the row is a pick where it is drawn, and a touch is the click's own down and up. A
+    click of the proof's virtual pointer did not reach the dialog's list here: a card of its own."""
     def titled(words, kind=Broken):
         d.until(lambda: words in ((d.dialog() or {}).get("name") or ""), "the dialog's %s" % words, kind=kind)
         time.sleep(0.8)   # its rows drawn
