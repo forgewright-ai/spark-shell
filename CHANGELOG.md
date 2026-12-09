@@ -1,5 +1,14 @@
 # Changelog
 
+## vnext
+
+- Extracting an archive whose size is not known first, such as a .gz
+  or a .tar.xz, stops before the disk is full and removes what it
+  wrote. An extract or a zip that was killed no longer leaves a hidden
+  part file behind for good: the next one in that folder clears it a
+  day later.
+
+
 ## v0.205.2
 
 - A sound's picture being drawn, and the wait that puts full screen

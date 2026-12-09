@@ -9828,6 +9828,9 @@ msgstr "contém um link para %s, fora da sua pasta"
 msgid "it holds a hard link to %s, which it does not hold"
 msgstr "contém um link físico para %s, que ele não contém"
 
+msgid "there is not enough room on the disk"
+msgstr "não há espaço suficiente no disco"
+
 msgid "the disk filled up"
 msgstr "o disco ficou cheio"
 
