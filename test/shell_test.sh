@@ -7039,7 +7039,8 @@ STUB
     SWAYSOCK=/tmp/x sh "$SH" panel bar tray off >/dev/null 2>&1 || :
     st=0; out=$(sh "$SH" panel bar size 15 2>&1) || st=$?
     [ "$st" -eq 0 ] && [ "$out" = 'bar size 15' ] && grep -q '^BAR_TEXT=15$' "$HOME/.config/spark-shell/config" && grep -q '^    font pango:DejaVu Sans Mono 15$' "$sway" \
-        && ok "panel bar size 15: BAR_TEXT=15, the bar's font at 15, the text at the text size" || bad "bar text" "st=$st $out $(grep -n font "$sway")"
+        && grep -q '^font pango:DejaVu Sans Mono 13$' "$sway" \
+        && ok "panel bar size 15: BAR_TEXT=15, the bar's font at 15; the windows' titles keep the text size, 13" || bad "bar text" "st=$st $out $(grep -n font "$sway")"
     st=0; out=$(sh "$SH" panel bar size 41 2>&1) || st=$?
     [ "$st" -eq 1 ] && grep -q '^BAR_TEXT=15$' "$HOME/.config/spark-shell/config" && ok "panel bar size 41: refused, nothing written" || bad "bar size 41" "st=$st $out"
     st=0; out=$(sh "$SH" panel bar size auto 2>&1) || st=$?

@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- A bar size you set changes the bar alone. Window titles and the
+  pad's text keep the text size, and the pad no longer restarts.
+
 ## v0.202.1
 
 - What a page or a key leaves running, such as the bar or a browser,
