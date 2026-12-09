@@ -1,5 +1,16 @@
 # Changelog
 
+## v0.205.7
+
+- A sound's picture stopped the moment it starts no longer leaves its
+  folder in the temp folder, or its drawing running with nothing to
+  end it.
+
+## v0.205.6
+
+- A page of home no longer comes back empty now and then on macOS: a
+  signal while the page opened its input stopped it with no answer.
+
 ## v0.205.5
 
 - Extracting an archive whose size is not known first, such as a .gz

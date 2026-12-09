@@ -304,10 +304,17 @@ audio_bits() {   # audio_bits FILE -> the header's sample bits; mpv says 32 for 
 # picture is moved to OUT whole or is not there. However the job ends, its tool ends with it and the folder goes.
 # A stop reaches the job more than once: its group is signalled, and timeout at the group's head passes the signal on.
 # A second TERM in the middle of the cleanup ended it there, the folder left (16 of 40 stops on dash), so the first
-# TERM makes the job deaf to the next before it does anything, and the folder is made once both traps are set
-FILES_SOUND_JOB='o=$1; f=$2; shift 2; t=; d=
-trap "trap \"\" TERM; [ -z \"\$t\" ] || kill \"\$t\" 2>/dev/null; [ -z \"\$d\" ] || rm -rf \"\$d\"" EXIT; trap "trap \"\" TERM; exit 143" TERM; d=$(mktemp -d) || exit 0
-"$@" --vo-image-outdir="$d" -- "$f" </dev/null >/dev/null 2>&1 & t=$!; wait "$t"; t=
+# TERM makes the job deaf to the next before it does anything. The folder is named before it is made: a stop that
+# struck mktemp after it made the folder and before it printed the name left the job with no name to remove (1 of 10
+# rounds on Ubuntu 26.04, v0.205.2). The tool is the shell's own last job, $!, never a name set a moment after it
+# started: a stop in that moment found no pid and the tool drew on with nobody to end it (10 of 150 stops struck as
+# the folder appeared). It is stopped twice, a tenth of a second apart: a stop that reaches the tool before it has
+# become the tool is lost (4 of 150). A folder of that name already there is not this job's: it draws nothing and
+# removes nothing.
+FILES_SOUND_JOB='o=$1; f=$2; shift 2; k=; d=${TMPDIR:-/tmp}/spark-sound.$$
+trap "trap \"\" TERM; [ -n \"\$k\" ] || { kill \"\$!\" && sleep 0.1 && kill \"\$!\"; } 2>/dev/null; rm -rf \"\$d\"" EXIT; trap "trap \"\" TERM; exit 143" TERM
+mkdir -m 700 "$d" 2>/dev/null || { d=$d.none; exit 0; }
+"$@" --vo-image-outdir="$d" -- "$f" </dev/null >/dev/null 2>&1 & wait "$!"; k=1
 mv "$d/00000001.png" "$o.new" 2>/dev/null && mv "$o.new" "$o"'
 files_sound_draw() {   # files_sound_draw PATH BASE -- BASE-sound.png, drawn aside
     if [ -f "$TMP/sound.job" ]; then
