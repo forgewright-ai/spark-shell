@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.206.3
 
 - An archive job whose start time cannot be read for a moment is no
   longer taken for dead: its row keeps saying it runs, nothing it
