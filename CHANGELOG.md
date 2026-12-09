@@ -9,6 +9,31 @@
   notification says how it ended. One job runs at a time, and the next
   waits its turn. Logging out stops a job and removes what it wrote.
 
+## v0.205.7
+
+- A sound's picture stopped the moment it starts no longer leaves its
+  folder in the temp folder, or its drawing running with nothing to
+  end it.
+
+## v0.205.6
+
+- A page of home no longer comes back empty now and then on macOS: a
+  signal while the page opened its input stopped it with no answer.
+
+## v0.205.5
+
+- Extracting an archive whose size is not known first, such as a .gz
+  or a .tar.xz, stops before the disk is full and removes what it
+  wrote. An extract or a zip that was killed no longer leaves a hidden
+  part file behind for good: the next one in that folder clears it a
+  day later.
+
+## v0.205.4
+
+- A screensaver name in your config that no saver takes no longer
+  stops theme's verbs: they use the clock, say so once, and theme saver
+  sets it again. Other verbs still name the bad line and stop.
+
 ## v0.205.3
 
 - The text size and the bar size show their sample sizes in every

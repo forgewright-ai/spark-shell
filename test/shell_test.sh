@@ -3994,6 +3994,14 @@ if [ -n "$py3" ]; then   # a bare container has no python3 (debian, arch, void):
         && ok "theme saver: without a python3 that runs it, a saver is refused, the config left" || bad "saver no python" "rc=$rc $out"
     rc=0; out=$(PATH="$H/nopy:$H/lx:$PATH" sh "$SH" theme saver clock 2>&1) || rc=$?
     [ "$rc" = 0 ] && [ "$out" = 'idle screen shows the clock alone' ] && grep -qx 'DISPLAY_SAVER=clock' "$HOME/.config/spark-shell/config" && ok "theme saver clock: always possible, python3 or not" || bad "saver clock" "rc=$rc $out"
+    # a saver no name takes in the config: theme's verbs read it as clock, say so once and set it again; others refuse in one line
+    grep -v '^DISPLAY_SAVER=' "$HOME/.config/spark-shell/config" > "$H/cfg.sv"; printf 'DISPLAY_SAVER=nope\n' >> "$H/cfg.sv"; cp "$H/cfg.sv" "$HOME/.config/spark-shell/config"
+    rc=0; out=$(PATH="$H/lx:$PATH" sh "$SH" status 2>&1) || rc=$?
+    rc2=0; out2=$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" theme saver art 2>&1) || rc2=$?
+    [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qxF "spark-shell: DISPLAY_SAVER=nope in $HOME/.config/spark-shell/config: clock, art, or one of spark starfield drift" \
+        && [ "$rc2" = 0 ] && printf '%s\n' "$out2" | grep -qx 'idle screen shows the art, the clock over it' && [ "$(printf '%s\n' "$out2" | grep -c 'DISPLAY_SAVER=nope.*clock until it is set')" = 1 ] && grep -qx 'DISPLAY_SAVER=art' "$HOME/.config/spark-shell/config" \
+        && ok "theme saver over a saver no name takes: read as clock and said once, set again; another verb refuses in one line" || bad "saver mend" "rc=$rc $out | rc2=$rc2 $out2"
+    sh "$SH" theme saver clock >/dev/null 2>&1 || :
     # the verb before v0.193 still sets it, and names the new one on stderr
     rc=0; out=$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" desktop display saver art 2>"$H/saver.err") || rc=$?
     [ "$rc" = 0 ] && [ "$out" = 'idle screen shows the art, the clock over it' ] && grep -qx 'DISPLAY_SAVER=art' "$HOME/.config/spark-shell/config" \
@@ -4874,15 +4882,15 @@ _pe=$(cat "$HOME/winpad.env" 2>/dev/null)
     && printf '%s\n' "$_pe" | grep -qE '^WINPAD_FONT=.+ [0-9]+(px)?$' && printf '%s\n' "$_pe" | grep -qE '^WINPAD_ALPHA=[0-9.]+$' && printf '%s\n' "$_pe" | grep -q '^WINPAD_BAR_PID=' \
     && ok "desktop pad keys (Super+minus): no pad running, spark-winpad starts with --keys, the look, the place, the bar's place and its files in its environment (v0.133); the band's setting, its color apart, and the outer gap as its margin (#265, #266); the view, icons by default, and the height, 0 by default (#269)" || bad "pad keys start" "rc=$rc $out $(cat "$HOME/pad.log" 2>&1) | $_pe"
 # the pad on the bar is a piece of it, at a bar size of yours; at an edge of its own, the titles' size; with none, FONT's (the titles are sway's text)
-_pcf=$HOME/.config/spark-shell/config; cp "$_pcf" "$H/cfg.pad"
+_pcf=$HOME/.config/spark-shell/config; cp "$_pcf" "$H/cfg.pad"; _pf0=$(sed -n 's/^WINPAD_FONT=//p' "$HOME/winpad.env" 2>/dev/null)   # on the bar with no bar size of yours: the titles' size
 pad_down; printf 'BAR_TEXT=15\n' >> "$_pcf"; padr keys; pad_up; _pf1=$(sed -n 's/^WINPAD_FONT=//p' "$HOME/winpad.env" 2>/dev/null)
 pad_down; printf 'WINPAD_PLACE=top center\n' >> "$_pcf"; padr keys; pad_up; _pf3=$(sed -n 's/^WINPAD_FONT=//p' "$HOME/winpad.env" 2>/dev/null)
 pad_down; cp "$H/cfg.pad" "$_pcf"; printf 'FONT=DejaVu Sans Mono:size=17\n' >> "$_pcf"; padr keys; pad_up; _pf2=$(sed -n 's/^WINPAD_FONT=//p' "$HOME/winpad.env" 2>/dev/null)
 pad_down; cp "$H/cfg.pad" "$_pcf"; padr keys; pad_up
 case $_pf1 in *' 15') _pfb=1 ;; *) _pfb='' ;; esac
-case $_pf3 in ''|*' 15') _pfb='' ;; esac
+[ -n "$_pf0" ] && [ "$_pf3" = "$_pf0" ] || _pfb=''   # at an edge of its own, exactly the titles' size
 [ -n "$_pfb" ] && [ "$_pf2" = 'DejaVu Sans Mono 17' ] \
-    && ok "desktop pad: on the bar a piece of it, at a bar size of yours (BAR_TEXT=15: $_pf1); at an edge of its own, the titles' size ($_pf3); with none, FONT's (17)" || bad "pad font" "$_pf1 | $_pf3 | $_pf2"
+    && ok "desktop pad: on the bar a piece of it, at a bar size of yours (BAR_TEXT=15: $_pf1); at an edge of its own, the titles' size ($_pf3); with none, FONT's (17)" || bad "pad font" "$_pf0 | $_pf1 | $_pf3 | $_pf2"
 padr keys; pad_sig usr1 1
 [ "$rc" = 0 ] && [ "$(grep -c '' "$HOME/pad.log")" = 1 ] && [ "$(grep -c '^usr1$' "$HOME/pad.sig" 2>/dev/null)" = 1 ] && ok "desktop pad keys: a pad running takes SIGUSR1, none other starts (v0.133)" || bad "pad keys signal" "rc=$rc $out $(cat "$HOME/pad.log" "$HOME/pad.sig" 2>&1)"
 _pdl() { XDG_RUNTIME_DIR=$H/run SPARK_SHELL_WINPAD=$H/padbin/spark-winpad SWAYSOCK=$H/sock PATH="$H/win:$H/lx:$PATH" sh "$SH" bar status --once 2>/dev/null; }
@@ -8910,15 +8918,18 @@ _i=0; while [ "$_i" -lt 100 ] && [ -n "$(ls -A "$_st")" ]; do sleep 0.1; _i=$((_
 [ -z "$(ls -A "$_st")" ] && ok "provide files: a sound's picture stopped midway leaves no folder behind" || bad "sound folder" "$(ls -A "$_st") $(page 2 | head -c 200)"
 # a stop reaches the job more than once: its group is signalled and timeout, at the group's head, passes TERM on. The
 # second TERM ended the job's cleanup midway and the folder stayed (2 or 3 of 10 rounds on dash, v0.205). The job's own
-# text, started under timeout where there is one, its folder waited for, then TERM twice back to back, ten rounds
+# text, started under timeout where there is one, then TERM twice back to back, thirty rounds. The stop strikes the
+# moment the folder appears, looked for with no sleep between looks: there mktemp had made the folder and not yet
+# printed its name, so the job had none to remove (1 of 10 rounds on Ubuntu 26.04), and there the tool was being
+# started with its pid not yet kept, so it ran on (10 of 150 rounds on dash), both v0.205.2
 _sj=$(sed -n "/^FILES_SOUND_JOB='/,/'\$/p" "$REPO/src/preview.sh" | sed "1s/^FILES_SOUND_JOB='//; \$s/'\$//")
 _sjd=$(tmpd); printf '#!/bin/sh\nsleep 7.25\n' > "$_sjd/tool"; chmod +x "$_sjd/tool"; mkdir "$_sjd/t"
 _sjn=0; _sjr=0
-while [ "$_sjr" -lt 10 ] && [ -n "$_sj" ]; do
+while [ "$_sjr" -lt 30 ] && [ -n "$_sj" ]; do
     if command -v timeout >/dev/null 2>&1; then ( TMPDIR=$_sjd/t; export TMPDIR; exec timeout 300 sh -c "$_sj" sound-picture "$_sjd/out.png" 'a file' "$_sjd/tool" ) </dev/null >/dev/null 2>&1 &
     else ( TMPDIR=$_sjd/t; export TMPDIR; exec sh -c "$_sj" sound-picture "$_sjd/out.png" 'a file' "$_sjd/tool" ) </dev/null >/dev/null 2>&1 & fi
     _sjp=$!
-    _sji=0; while [ "$_sji" -lt 50 ] && [ -z "$(ls -A "$_sjd/t")" ]; do sleep 0.1; _sji=$((_sji + 1)); done
+    _sji=0; while [ "$_sji" -lt 5000 ] && [ -z "$(ls -A "$_sjd/t")" ]; do _sji=$((_sji + 1)); done
     kill -- "-$_sjp" 2>/dev/null || kill "$_sjp" 2>/dev/null || :
     kill -- "-$_sjp" 2>/dev/null || kill "$_sjp" 2>/dev/null || :
     wait "$_sjp" 2>/dev/null || :
@@ -8926,8 +8937,8 @@ while [ "$_sjr" -lt 10 ] && [ -n "$_sj" ]; do
     [ -z "$(ls -A "$_sjd/t")" ] || { _sjn=$((_sjn + 1)); rm -rf "$_sjd/t"; mkdir "$_sjd/t"; }
     _sjr=$((_sjr + 1))
 done
-[ "$_sjr" = 10 ] && [ "$_sjn" = 0 ] && ! ps -A -o args= 2>/dev/null | grep -F "$_sjd/tool" | grep -qv grep \
-    && ok "provide files: a sound's job stopped twice back to back, ten times, leaves no folder and no tool running (under timeout where there is one, whose pass of the signal is the second stop; without it the two reach the job alone)" || bad "sound double stop" "rounds $_sjr, folders left $_sjn, $(ps -A -o args= 2>/dev/null | grep -F "$_sjd/tool" | grep -v grep | head -2)"
+[ "$_sjr" = 30 ] && [ "$_sjn" = 0 ] && ! ps -A -o args= 2>/dev/null | grep -F "$_sjd/tool" | grep -qv grep \
+    && ok "provide files: a sound's job stopped twice back to back as its folder appears, thirty times, leaves no folder and no tool running (under timeout where there is one, whose pass of the signal is the second stop; without it the two reach the job alone)" || bad "sound double stop" "rounds $_sjr, folders left $_sjn, $(ps -A -o args= 2>/dev/null | grep -F "$_sjd/tool" | grep -v grep | head -2)"
 # the job that draws it is a program of its own with a text that never changes: a stranger's file name is a word of its
 # own to it, so a name that reads as a command runs nothing and its picture is drawn
 _hn="$PVR/a'b;\$(touch \"\$HOME.hit\").flac"; cp "$PVR/song.flac" "$_hn"; rm -rf "$F2/.cache/spark-shell" "$F2.hit" "$F2/mpv.log"
@@ -9196,6 +9207,23 @@ for _f in $_lm; do _lg=$(printf 'src/%s.sh\n' "$_f" | sh "$REPO/test/lane.sh" --
 _lg=$(for _f in "$REPO"/src/*.sh; do _f=${_f##*/}; case " $_lm config " in (*" ${_f%.sh} "*) ;; (*) echo "src/$_f" ;; esac; done | sh "$REPO/test/lane.sh" --paths | grep -v '^jobs=' | tr '\n' ' ')
 case $_lg in lane=fast\ *) ;; *) _lb="$_lb [the other modules: $_lg]" ;; esac
 [ -z "$_lb" ] && ok "test/lane.sh: the modules guarded are the ones named here, and every other one but the config's is the fast lane's" || bad "lanes by module" "$_lb"
+# a test no fast job runs asks for the jobs that do (#82: scanners_test.py ran nowhere); one a fast job runs asks nothing more
+_lg=$(printf 'test/scanners_test.py\n' | sh "$REPO/test/lane.sh" --paths | sed -n 's/^jobs=//p'); _lg2=$(printf 'test/shell_test.sh\n' | sh "$REPO/test/lane.sh" --paths | sed -n 's/^jobs=//p')
+case $_lg in ' debian fedora '*) _lb='' ;; *) _lb=no ;; esac
+for _f in linux macos desktop winpad guard ear bar dialog-build; do case $_lg in *" $_f "*) ;; *) _lb="$_lb $_f" ;; esac; done
+[ -z "$_lb" ] && [ "$_lg2" = ' debian fedora ' ] && ok "test/lane.sh: a changed test that only linux, macos and desktop run asks for them beside the fast rows, and the builds desktop needs; shell_test.sh, a fast row's, asks nothing more" || bad "lane test jobs" "$_lg | $_lg2"
+# every test ci.yml names: each job its lane asks for has, in the same list, every job of the full list it needs (a job asked
+# without what it downloads fails at its download)
+_lfull=$(sed -n "s/^FULL_JOBS='\(.*\)'$/\1/p" "$REPO/test/lane.sh"); _lb=''
+for _lt in $(grep -oE 'test/[A-Za-z0-9_]+\.(py|sh)' "$REPO/.github/workflows/ci.yml" | sort -u); do
+    _lj=$(printf '%s\n' "$_lt" | sh "$REPO/test/lane.sh" --paths | sed -n 's/^jobs=//p')
+    for _j in $_lj; do
+        for _n in $(awk -v j="  $_j:" '$0 == j { f = 1; next } f && /^  [A-Za-z0-9_-]+:[[:space:]]*$/ { exit } f && /^    needs:/ { sub(/^    needs:[[:space:]]*\[/, ""); sub(/\].*/, ""); gsub(/[[:space:]]/, ""); gsub(/,/, " "); print; exit }' "$REPO/.github/workflows/ci.yml"); do
+            case " $_lfull " in *" $_n "*) case " $_lj " in *" $_n "*) ;; *) _lb="$_lb [$_lt: $_j needs $_n]" ;; esac ;; esac
+        done
+    done
+done
+[ -z "$_lb" ] && ok "test/lane.sh: for every test ci.yml names, each job asked for comes with every job of the full list it needs" || bad "lane needs" "$_lb"
 # one name, one module: a function or a global that is another module's, or a function by a command's name, is said
 _lb=''; _ld=$(tmpd); mkdir "$_ld/src" "$_ld/test"; cp "$REPO/spark-shell" "$_ld/"; cp "$REPO"/src/*.sh "$_ld/src/"; cp "$REPO/test/lane.sh" "$REPO/test/modules_check.py" "$_ld/test/"
 _lg=$(sh "$_ld/test/lane.sh" --names | paste -sd, -); [ -z "$_lg" ] || _lb="$_lb [this tree: $_lg]"
@@ -13801,7 +13829,8 @@ if [ -r /proc/self/stat ]; then
         [ "${_lp#/proc/}" != "${NSTAND:-}" ] || continue   # the notifications' stand-in, nobody's child on purpose: the suite's exit ends it
         _lu=${_lp#/proc/}   # up its parents: the suite's own child reaches this shell
         while [ "$_lu" -gt 1 ] && [ "$_lu" != $$ ]; do _lu=$(sed 's/.*) //' "/proc/$_lu/stat" 2>/dev/null | cut -d' ' -f2); [ -n "$_lu" ] || _lu=0; done
-        [ "$_lu" = $$ ] || _lk="$_lk ${_lp#/proc/}:$(tr '\000' ' ' 2>/dev/null < "$_lp/cmdline" | cut -c1-60)"
+        _lpp=$(sed 's/.*) //' "$_lp/stat" 2>/dev/null | cut -d' ' -f2)   # its home and its parent name the test that left it
+        [ "$_lu" = $$ ] || _lk="$_lk ${_lp#/proc/}:$(tr '\000' ' ' 2>/dev/null < "$_lp/cmdline" | cut -c1-60) (HOME $_lh; parent ${_lpp:-?} $(tr '\000' ' ' 2>/dev/null < "/proc/${_lpp:-0}/cmdline" | cut -c1-60));"
     done
     [ -z "$_lk" ] && ok "tests: no process outlives the suite in one of its scratch homes" || bad "a process outlives the suite in its scratch home" "$_lk"
 else noproc
