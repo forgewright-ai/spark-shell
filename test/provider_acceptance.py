@@ -964,12 +964,13 @@ wait $!
         bad, _ = session(call(9, "files_job_stop", id="../x"), call(10, "files_job", id="0" * 15))
         self.assertTrue(bad[9]["result"]["isError"] and bad[10]["result"]["isError"])
 
+    @unittest.skipUnless(sys.platform == "darwin", "a Linux provider makes its runtime folder: the Mac has none")
     def test_with_no_runtime_folder_a_job_keeps_its_record_in_the_state_folder(self):
         import gzip
         (self.home / "downloads").mkdir()
         with gzip.open(self.home / "downloads/notes.txt.gz", "wb") as f:
             f.write(b"n" * 1000)
-        self.env["XDG_RUNTIME_DIR"] = str(self.home / "no-runtime")   # as on the Mac: none
+        self.env.pop("XDG_RUNTIME_DIR")   # as on the Mac: none
         root = self.home.resolve()
         packets = [rpc(0, "initialize", protocolVersion="2025-06-18", capabilities={"roots": {}}, clientInfo={"name": "test", "version": "0"}),
                    {"jsonrpc": "2.0", "method": "notifications/initialized"},
