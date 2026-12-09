@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- the preview: a page for each kind of file, a sound and a video played
-# sets: FILES_FULL_PX FILES_KINDS FILES_PAGE_PX FILES_SOUND_T FILES_TEXT_MAX FILES_TOOL_T FILES_WAVE_PX MPV_SAFE
+# sets: FILES_FULL_PX FILES_KINDS FILES_PAGE_PX FILES_SOUND_JOB FILES_SOUND_T FILES_TEXT_MAX FILES_TOOL_T FILES_WAVE_PX MPV_SAFE
 # reads: NOTES_DIR PANEL_SEP REPO TMP US WM_NAME
 FILES_TEXT_MAX=131072    # a text preview's bytes at most
 FILES_PAGE_PX=1600       # a picture's long side at most
@@ -300,23 +300,27 @@ audio_bits() {   # audio_bits FILE -> the header's sample bits; mpv says 32 for 
                     if (id(o) == "COMM") { print be(o + 14, 2); exit } }
         }'
 }
+# the sound picture's job, the words of sh -c: OUT FILE TOOL... -- TOOL draws FILE into a folder of the job's own; its
+# picture is moved to OUT whole or is not there. However the job ends, its tool ends with it and the folder goes.
+# A stop reaches the job more than once: its group is signalled, and timeout at the group's head passes the signal on.
+# A second TERM in the middle of the cleanup ended it there, the folder left (16 of 40 stops on dash), so the first
+# TERM makes the job deaf to the next before it does anything, and the folder is made once both traps are set
+FILES_SOUND_JOB='o=$1; f=$2; shift 2; t=; d=
+trap "trap \"\" TERM; [ -z \"\$t\" ] || kill \"\$t\" 2>/dev/null; [ -z \"\$d\" ] || rm -rf \"\$d\"" EXIT; trap "trap \"\" TERM; exit 143" TERM; d=$(mktemp -d) || exit 0
+"$@" --vo-image-outdir="$d" -- "$f" </dev/null >/dev/null 2>&1 & t=$!; wait "$t"; t=
+mv "$d/00000001.png" "$o.new" 2>/dev/null && mv "$o.new" "$o"'
 files_sound_draw() {   # files_sound_draw PATH BASE -- BASE-sound.png, drawn aside
     if [ -f "$TMP/sound.job" ]; then
         read -r _fsj _fsb < "$TMP/sound.job"
         if [ "$_fsb" = "$2" ] && kill -0 "$_fsj" 2>/dev/null; then files_sound_wait "$2"; return 0; fi
         files_sound_stop
     fi
-    (
-        FILES_IDLE=1; FILES_TOOL_T=$FILES_SOUND_T; _fsd=$(mktemp -d) || exit 0; _fsp=$2-sound.pid; _fst=
-        # the tool ends with this job, however the job ends: only the shell around it was ended once, and mpv drew on
-        # for its whole time with nobody to read the picture
-        trap 'files_tool_end "$_fst"; rm -rf "$_fsd" "$_fsp"' EXIT; trap 'exit 143' TERM
-        # shellcheck disable=SC2086   # MPV_SAFE is options, split on purpose
-        files_tool_be apart mpv $MPV_SAFE --untimed --really-quiet --ao=null --vo=image --vo-image-format=png --vo-image-outdir="$_fsd" \
-            --lavfi-complex="[aid1]asplit[a][b];[a]showwavespic=s=1600x${FILES_WAVE_PX}:split_channels=0:colors=white:scale=sqrt[w];[b]showspectrumpic=s=1600x512:legend=0:fscale=log:scale=log[s];[w][s]vstack=inputs=2[vo]" \
-            -- "$1" </dev/null >/dev/null 2>&1 &
-        _fst=$!; echo "$_fst" > "$2-sound.pid"; wait "$_fst"; _fst=
-        mv "$_fsd/00000001.png" "$2-sound.png.new" 2>/dev/null && mv "$2-sound.png.new" "$2-sound.png"   # whole or not there
+    # the job is a program of its own, in its own session: it draws on after the call that started it has answered,
+    # and a part of this provider left to do that held the provider's open files for as long as it drew
+    ( FILES_IDLE=1; FILES_TOOL_T=$FILES_SOUND_T
+      # shellcheck disable=SC2086   # MPV_SAFE is options, split on purpose
+      files_tool_be apart sh -c "$FILES_SOUND_JOB" sound-picture "$2-sound.png" "$1" mpv $MPV_SAFE --untimed --really-quiet --ao=null --vo=image --vo-image-format=png \
+          --lavfi-complex="[aid1]asplit[a][b];[a]showwavespic=s=1600x${FILES_WAVE_PX}:split_channels=0:colors=white:scale=sqrt[w];[b]showspectrumpic=s=1600x512:legend=0:fscale=log:scale=log[s];[w][s]vstack=inputs=2[vo]"
     ) </dev/null >/dev/null 2>&1 &
     echo "$! $2" > "$TMP/sound.job"
     files_sound_wait "$2"
@@ -325,8 +329,7 @@ files_sound_wait() { _fsw=0; while [ "$_fsw" -lt 15 ] && [ ! -f "$1-sound.png" ]
 files_sound_stop() {
     [ -f "$TMP/sound.job" ] || return 0
     read -r _fsj _fsb < "$TMP/sound.job"
-    [ ! -f "$_fsb-sound.pid" ] || files_tool_end "$(cat "$_fsb-sound.pid")"
-    kill "$_fsj" 2>/dev/null || :; rm -f "$TMP/sound.job"
+    files_tool_end "$_fsj"; rm -f "$TMP/sound.job"
 }
 files_time() { awk -v s="$1" 'BEGIN { s = int(s + 0.5); h = int(s / 3600); m = int(s % 3600 / 60); if (h > 0) printf "%d:%02d:%02d", h, m, s % 60; else printf "%d:%02d", m, s % 60 }'; }   # files_time SECONDS -> 3:45, 1:02:03
 files_page_media() {   # files_page_media PATH sound|video BASE [PX] -- page.json
@@ -433,9 +436,9 @@ files_play_video() {   # files_play_video PATH AT X Y W H -- X Y W H in terminal
     _fvm=$!; echo "$_fvm" > "$TMP/play.pid"
     # never a background and-or list: bash holds the step's answer pipe open
     if [ -n "$_fvsw" ]; then
-        ( while pid_running "$_fvm"; do sleep 0.2; done; sleep 0.3
-          if [ -f "$TMP/play.pid" ] && pid_running "$(cat "$TMP/play.pid")"; then exit 0; fi
-          rm -f "$TMP/play.swap"; files_full_back "$_fvsw" ) </dev/null >/dev/null 2>&1 3>&- 4<&- &
+        # the wait for the play's end is a program of its own, in its own session: it lasts as long as the video,
+        # and a part of this provider left to wait held the provider's open files all that time
+        apart sh "$REPO/spark-shell" desktop --full-back "$_fvm" "$_fvsw" "$TMP" </dev/null >/dev/null 2>&1 &
     fi
     # shellcheck disable=SC2086   # four numbers
     set -- $_fvg
@@ -444,6 +447,21 @@ files_play_video() {   # files_play_video PATH AT X Y W H -- X Y W H in terminal
     wm_act "app_id=\"spark-preview\"" "floating enable, border none, resize set $3 $4, move absolute position $1 $2, opacity 1" >/dev/null 2>&1 || :
 }
 pid_running() { kill -0 "$1" 2>/dev/null && ! grep -qs '^State:[[:space:]]*Z' "/proc/$1/status"; }   # pid_running PID -- a zombie is ended; a container may never reap
+files_full_watch() {   # files_full_watch PID "ID W H BORDER WIDTH BAND" DIR -- desktop --full-back: when the player PID has ended and DIR holds no newer one, full screen again
+    case ${1:-} in ''|*[!0-9]*) return 1 ;; esac
+    _ffd=${TMPDIR:-/tmp}; _ffd=${_ffd%/}   # DIR is a provider's own folder: where mktemp makes one
+    case ${3:-} in */../*|*/..) return 1 ;; "$_ffd"/?*|/tmp/?*|"${XDG_RUNTIME_DIR:-/tmp}"/?*) ;; *) return 1 ;; esac
+    case ${2:-} in ''|*[!0-9a-z\ ]*) return 1 ;; esac   # digits, a border's word and spaces: nothing the split below would read as a pattern
+    # shellcheck disable=SC2086   # the six words
+    set -- "$1" "$3" $2
+    [ $# -eq 8 ] || return 1
+    case $3$4$5$7$8 in *[!0-9]*) return 1 ;; esac
+    case $6 in none|normal|pixel|csd) ;; *) return 1 ;; esac
+    trap '' HUP
+    while pid_running "$1"; do sleep 0.2; done; sleep 0.3
+    if [ -f "$2/play.pid" ] && pid_running "$(cat "$2/play.pid")"; then return 0; fi
+    rm -f "$2/play.swap"; files_full_back "$3 $4 $5 $6 $7 $8"
+}
 files_full_back() {   # files_full_back "ID W H BORDER WIDTH BAND" -- full screen again, its border back and sized first for leaving
     # W and H are the window's content as it was before full screen; sway sizes a window's whole box, its band and
     # its border with it, so they are added: a box of the content's size alone came back a band shorter
