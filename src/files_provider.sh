@@ -458,8 +458,14 @@ files_job_start() {   # files_job_start ID RECEIPT KIND NAME ARGS... -- the job 
 files_call_job() {   # files_call_job ID TOOL ARGUMENTS -- a job's state (a person looking), its stop, or its row sent away
     _fji=$(printf '%s' "$3" | jq -r '.id // ""')
     case $2 in files_job) _fja=status ;; files_job_stop) _fja=stop ;; *) _fja=forget ;; esac
-    _fjd=$(archive_jobs_dir) && python3 -I "$REPO/lib/archive_job.py" "$_fja" "$_fjd" "$_fji" > "$TMP/job.out" 2>/dev/null \
-        || { provide_refuse "$1" "files: $(tl 'no such job')"; return 0; }
+    if ! { _fjd=$(archive_jobs_dir) && python3 -I "$REPO/lib/archive_job.py" "$_fja" "$_fjd" "$_fji" > "$TMP/job.out" 2> "$TMP/job.err"; }; then
+        case $(head -n 1 "$TMP/job.err" 2>/dev/null) in   # the engine's own refusals, in the person's words; anything else is no such job
+            'could not stop it, try again') provide_refuse "$1" "files: $(tl 'could not stop it, try again')" ;;
+            'the job is still running') provide_refuse "$1" "files: $(tl 'the job is still running')" ;;
+            *) provide_refuse "$1" "files: $(tl 'no such job')" ;;
+        esac
+        return 0
+    fi
     case $_fja in status) files_result "$1" "" ;; stop) files_result "$1" "$(tl 'stopped')" ;; *) files_result "$1" "$(tl 'sent away')" ;; esac
 }
 files_job_rows() {   # -> the jobs as the page's first rows, a JSON array: the name, how far, and what Enter does

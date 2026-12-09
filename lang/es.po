@@ -10295,3 +10295,9 @@ msgstr "%s se detuvo"
 
 msgid "the session ended"
 msgstr "la sesión terminó"
+
+msgid "could not stop it, try again"
+msgstr "no se pudo detener, inténtalo de nuevo"
+
+msgid "the job is still running"
+msgstr "la tarea sigue en curso"

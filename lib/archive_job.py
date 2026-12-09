@@ -102,27 +102,34 @@ def born(pid):
         return ''
 
 
-def alive(d, job):
-    """The job's pid while it holds its lock and started when it did; None when it is not running."""
+def held(d, job):
+    """Whether a job holds its lock: alive, whatever else can be read of it. Never marked ended, nothing swept."""
     try:
         fd = os.open(path_of(d, job, '.lock'), os.O_RDONLY | os.O_NOFOLLOW)
     except (Refused, OSError):
-        return None
+        return False
     try:
-        try:
-            fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
-            return None   # free: no job holds it
-        except BlockingIOError:
-            pass
-        try:
-            with open(path_of(d, job, '.pid')) as f:
-                pid, start = f.read().split('\t', 1)
-            pid = int(pid)
-        except (Refused, OSError, ValueError):
-            return None
-        return pid if pid > 1 and born(pid) == start.strip() else None
+        fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+        return False   # free: no job holds it
+    except BlockingIOError:
+        return True
     finally:
         os.close(fd)
+
+
+def alive(d, job):
+    """The pid a stop may signal: the job's while it holds its lock and started when it did; None otherwise, an
+    unreadable start included (a held lock alone keeps a job alive, but proves no pid)."""
+    if not held(d, job):
+        return None
+    try:
+        with open(path_of(d, job, '.pid')) as f:
+            pid, start = f.read().split('\t', 1)
+        pid = int(pid)
+    except (Refused, OSError, ValueError):
+        return None
+    now = born(pid)
+    return pid if pid > 1 and now and now == start.strip() else None
 
 
 # --- the job itself
@@ -249,7 +256,7 @@ def status(d, job):
 
 def settled(d, rec):
     """A record as it stands: one still waiting or running whose job is gone ended without finishing, swept."""
-    if rec['state'] in FINAL or alive(d, rec['id']):
+    if rec['state'] in FINAL or held(d, rec['id']):
         return rec
     if not os.path.exists(os.path.join(d, rec['id'] + '.pid')) and time.time() - rec.get('started', 0) < STARTING:
         return rec   # started a moment ago: it takes its lock as it begins
@@ -283,19 +290,20 @@ def sweep_partial(d, rec):
 
 def stop(d, job):
     rec = read(d, job)
-    pid = alive(d, job)
-    if not pid and rec['state'] == 'waiting' and not os.path.exists(os.path.join(d, job + '.pid')):
+    if not held(d, job) and rec['state'] == 'waiting' and not os.path.exists(os.path.join(d, job + '.pid')):
         rec.update(state='stopped')   # not begun yet: it reads this as it begins, and ends
         write(d, job, rec)
-        time.sleep(0.05)
-        pid = alive(d, job)   # one that began between the two looks is stopped as any other
-    if pid:
+        time.sleep(0.05)   # one that began between the two looks is stopped as any other
+    if held(d, job):
+        pid = alive(d, job)
+        if not pid:
+            raise Refused('could not stop it, try again')   # alive, but its start unread: no pid is signalled
         try:
             os.killpg(pid, signal.SIGTERM)   # its group: the job leads its own session
         except OSError:
             pass
         end = time.monotonic() + STOP_WAIT
-        while time.monotonic() < end and alive(d, job):
+        while time.monotonic() < end and held(d, job):
             time.sleep(0.05)
         rec = read(d, job)
     return settled(d, rec)
@@ -328,7 +336,10 @@ def jobs(d):
 def end(d):
     for rec in jobs(d):
         if rec['state'] not in FINAL:
-            stop(d, rec['id'])
+            try:
+                stop(d, rec['id'])
+            except Refused:
+                pass   # its start unread: it stops itself as the session goes
     return jobs(d)
 
 

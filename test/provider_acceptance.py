@@ -3722,14 +3722,19 @@ class ArchiveJobs(unittest.TestCase):
         self.procs.append(proc)
         return job, proc
 
-    def until(self, job, states, seconds=20, look=True):
+    def until(self, job, states, seconds=60, look=True):
+        """The record once the job is in one of STATES; a slow runner has a minute, and an end of another kind fails at
+        once with the record, so a red says which it was."""
         end = time.monotonic() + seconds
+        rec = {}
         while time.monotonic() < end:
             rec = self.cli("status", self.jobs, job)[1] if look else json.loads((self.jobs / (job + ".json")).read_text())
             if rec["state"] in states:
                 return rec
+            if rec["state"] in ("done", "failed", "stopped", "ended"):
+                self.fail("job %s ended %s, not %s: %s" % (job, rec["state"], states, rec))
             time.sleep(0.1)
-        self.fail("job %s never reached %s" % (job, states))
+        self.fail("job %s never reached %s: %s" % (job, states, rec))
 
     @staticmethod
     def gone(pid):
@@ -3909,6 +3914,33 @@ class ArchiveJobs(unittest.TestCase):
             rec = json.loads((self.jobs / (job + ".json")).read_text())
             self.assertEqual((round_, rec["state"]), (round_, "stopped"))
             self.assertEqual((round_, self.leftovers()), (round_, ["many.tar"]), "no partial left")
+
+    def test_a_held_lock_keeps_a_job_alive_and_an_unread_start_signals_nothing(self):
+        """Red's rule: a held lock alone means alive (never marked ended, nothing swept); a signal needs the lock and a
+        matching start. A start that cannot be read (ps failing under load on the Mac) stops nothing and says so."""
+        job, proc = self.start(self.archive())
+        self.until(job, ("running",))
+        time.sleep(0.3)
+        partial = self.leftovers()
+        self.assertTrue(partial, "it was writing")
+        from importlib import util
+        spec = util.spec_from_file_location("archive_job_held", REPO / "lib/archive_job.py")
+        engine = util.module_from_spec(spec)
+        spec.loader.exec_module(engine)
+        read_born = engine.born
+        engine.born = lambda pid: ""   # the start cannot be read
+        rec = engine.status(str(self.jobs), job)
+        self.assertEqual(rec["state"], "running", "a held lock: alive, not ended")
+        self.assertTrue(self.leftovers(), "and nothing swept")
+        with self.assertRaises(engine.Refused) as said:
+            engine.stop(str(self.jobs), job)
+        self.assertEqual(str(said.exception), "could not stop it, try again")
+        self.assertIsNone(proc.poll(), "no signal went")
+        self.assertEqual(json.loads((self.jobs / (job + ".json")).read_text())["state"], "running")
+        engine.born = read_born   # read again: the same stop works
+        self.assertEqual(engine.stop(str(self.jobs), job)["state"], "stopped")
+        self.assertEqual(proc.wait(timeout=5), 0)
+        self.assertEqual(self.leftovers(), [])
 
     def test_a_finished_job_is_sent_away_and_a_running_one_is_not(self):
         job, proc = self.start(self.archive())
