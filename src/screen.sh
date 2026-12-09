@@ -436,8 +436,7 @@ screen_mirrors() {   # each mirror screens.conf names running where its two scre
     while IFS="$TAB" read -r _smt _sms; do
         _smf=$_smd.$_smt; [ ! -e "$_smf" ] || continue
         ( umask 077; mkdir -p "${_smf%/*}" ) 2>/dev/null || return 1
-        if command -v setsid >/dev/null 2>&1; then setsid wl-mirror --fullscreen-output "$_smt" "$_sms" </dev/null >/dev/null 2>&1 3>&- 4>&- 5>&- &
-        else wl-mirror --fullscreen-output "$_smt" "$_sms" </dev/null >/dev/null 2>&1 3>&- 4>&- 5>&- & fi
+        apart wl-mirror --fullscreen-output "$_smt" "$_sms" </dev/null >/dev/null 2>&1 &
         lock_make "$_smf" "$!" && printf '%s\n' "$_sms" >> "$_smf" || kill "$!" 2>/dev/null || :
     done < "$TMP/mirrors"
 }

@@ -208,10 +208,10 @@ sound_start() {   # PipeWire, WirePlumber and the PulseAudio server for the desk
     [ "$(init_shape)" != systemd ] || return 0   # the packages' user units
     command -v pipewire >/dev/null 2>&1 && command -v wireplumber >/dev/null 2>&1 || return 0
     ! wpctl status >/dev/null 2>&1 || return 0   # one answers already: yours
-    pipewire >"$1" 2>&1 </dev/null & SOUND_PIDS=$!
+    apart --here pipewire >"$1" 2>&1 </dev/null & SOUND_PIDS=$!
     for _i in 1 2 3 4 5; do [ ! -S "$XDG_RUNTIME_DIR/pipewire-0" ] || break; sleep 1; done
-    sound_by_pipewire wireplumber || { wireplumber >>"$1" 2>&1 </dev/null & SOUND_PIDS="$SOUND_PIDS $!"; }
-    if command -v pipewire-pulse >/dev/null 2>&1 && ! sound_by_pipewire pipewire-pulse; then pipewire-pulse >>"$1" 2>&1 </dev/null & SOUND_PIDS="$SOUND_PIDS $!"; fi
+    sound_by_pipewire wireplumber || { apart --here wireplumber >>"$1" 2>&1 </dev/null & SOUND_PIDS="$SOUND_PIDS $!"; }
+    if command -v pipewire-pulse >/dev/null 2>&1 && ! sound_by_pipewire pipewire-pulse; then apart --here pipewire-pulse >>"$1" 2>&1 </dev/null & SOUND_PIDS="$SOUND_PIDS $!"; fi
 }
 sound_by_pipewire() {   # sound_by_pipewire NAME -- PipeWire starts NAME itself: a pipewire.conf.d file runs it
     for _d in "$ROOT/etc/pipewire/pipewire.conf.d" "${XDG_CONFIG_HOME:-$HOME/.config}/pipewire/pipewire.conf.d"; do

@@ -44,8 +44,7 @@ layout_portals() {
     vault_session   # the keyring answers on this session's bus too
     # the network drives saved to connect at login, from the keyring, in a process of their own: the network may come up late
     if ! netdrive_due; then :
-    elif command -v setsid >/dev/null 2>&1; then setsid "$REPO/spark-shell" desktop storage --login </dev/null >/dev/null 2>&1 &
-    else ( trap '' HUP; exec "$REPO/spark-shell" desktop storage --login ) </dev/null >/dev/null 2>&1 & fi
+    else apart "$REPO/spark-shell" desktop storage --login </dev/null >/dev/null 2>&1 & fi
     echo "$(tl 'the desktop portal environment is ready')"
 }
 portal_check() {

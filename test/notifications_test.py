@@ -17,10 +17,10 @@ spec.loader.exec_module(notifications)
 Book = notifications.Book
 
 
-def note(book, summary="hello", replaces=0, urgency=None, timeout=-1, actions=(), **hints):
+def note(book, summary="hello", replaces=0, urgency=None, timeout=-1, actions=(), sender=":1.1", **hints):
     if urgency is not None:
         hints["urgency"] = urgency
-    return book.note("mail", replaces, summary, "a body", list(actions), hints, timeout, now=100)
+    return book.note("mail", replaces, summary, "a body", list(actions), hints, timeout, now=100, sender=sender)
 
 
 class Records(unittest.TestCase):
@@ -156,6 +156,49 @@ class Places(unittest.TestCase):
         self.assertEqual(book.unseen(), 1, "none named is none looked at")
         book.look([0])
         self.assertEqual(book.unseen(), 0)
+
+    def test_a_record_closes_once_and_its_actions_end_there(self):
+        book = Book()
+        n = note(book, actions=["default", "Open", "reply", "Reply"])
+        book.add(n, True)
+        self.assertIn(n["id"], book.open)
+        self.assertTrue(book.ended(n["id"]), "its close is due: it was open")
+        self.assertEqual((n["id"] in book.open, n["actions"]), (False, []))
+        self.assertFalse(book.ended(n["id"]), "a second close is never due")
+        self.assertFalse(book.ended(999), "nor one of an id not held")
+        book.close(n["id"])
+        back, _ = book.restore(object())
+        self.assertEqual((back["id"] in book.open, back["actions"]), (False, []), "brought back from the history: closed, with no keys")
+        self.assertFalse(book.ended(back["id"]))
+
+    def test_a_transient_one_closes_once_though_it_is_not_kept(self):
+        book = Book()
+        shown = note(book, transient=True)
+        book.add(shown, True)
+        book.close(shown["id"])
+        self.assertEqual(book.history, [], "a transient one is not kept")
+        self.assertTrue(book.ended(shown["id"]), "its close is still due")
+        self.assertFalse(book.ended(shown["id"]))
+        held = note(book, transient=True)
+        book.add(held, False)
+        self.assertTrue(book.ended(held["id"]), "one that never popped up closes too")
+
+    def test_an_id_is_its_senders_own(self):
+        book = Book()
+        a = note(book, sender=":1.7")
+        book.add(a, True)
+        self.assertNotEqual(note(book, replaces=a["id"], sender=":1.9")["id"], a["id"], "another sender's replaces names an id it does not own")
+        book.ended(a["id"])
+        book.close(a["id"])
+        self.assertNotEqual(note(book, replaces=a["id"], sender=":1.9")["id"], a["id"], "closed or open")
+        again = note(book, "again", replaces=a["id"], sender=":1.7")
+        self.assertEqual((again["id"], again["id"] in book.open), (a["id"], True), "its own sender opens it again")
+        self.assertEqual(book.owner(a["id"]), ":1.7")
+        self.assertIsNone(book.owner(999))
+        memory = {notifications.STANDS_FOR: "memory"}
+        first = note(book, "Stopped a", sender=":1.7", **memory)
+        book.add(first, True)
+        self.assertNotEqual(note(book, "Stopped b", sender=":1.9", **memory)["id"], first["id"], "nor is another sender's word")
 
     def test_the_last_one_that_left_comes_back(self):
         book = Book()
