@@ -172,7 +172,7 @@ def main():
             after = group_of(keeper)
             rss = sum(r for _, r, _ in after.values())
             both = before.keys() & after.keys()
-            assert before.keys() == after.keys() and sum(after[p][2] for p in both) == sum(before[p][2] for p in both), (before, after)
+            assert both and before.keys() == after.keys() and sum(after[p][2] for p in both) == sum(before[p][2] for p in both), (before, after)
             print("ok: the watcher takes no CPU between copies; %d kB resident in %s" % (rss, sorted(c for c, _, _ in after.values())), flush=True)
 
             paste = next(p for p, (c, _, _) in after.items() if c == "wl-paste")
