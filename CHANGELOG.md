@@ -5,6 +5,14 @@
 - The text size and the bar size show their sample sizes in every
   language, not only in English. Elsewhere they drew a gauge.
 
+## v0.205
+
+- Help (F1) is one page: the keys of the page you came from first, then
+  every key as you have bound it, voice, the mouse and touch, eight
+  common tasks and six checks that each open their page, and the
+  README. Typing filters all of it, and nothing leaves the machine.
+  Esc goes back to exactly where you were.
+
 ## v0.204
 
 - The bar shows the processor's heat as measured: 105 stays 105, in

@@ -5315,7 +5315,16 @@ fn the_new_key_does_the_row_that_wears_it_and_help_starts_with_the_page() {
     app.view = View::Dest(CALENDAR_DEST);
     app.hint_key(HintKey::Help);
     assert_eq!(app.view, View::Help);
-    assert_eq!(app.list_items().first(), Some(&Item::Heading("calendar".into())), "the page's keys lead");
+    let items = app.list_items();
+    assert_eq!(
+        items[..3],
+        [
+            Item::Heading("this page".into()),
+            Item::Note("the month and your reminders".into()),
+            Item::Key("new reminder".into(), "F7".into())
+        ],
+        "this page leads: what it is for, then its keys (#a4-help)"
+    );
     app.hint_key(HintKey::Help);
     assert_eq!(app.view, View::Dest(CALENDAR_DEST), "F1 again goes back");
 }

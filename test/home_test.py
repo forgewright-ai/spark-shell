@@ -88,7 +88,8 @@ class HomeTest(unittest.TestCase):
                     "workspaces\tprevious or next workspace\tdefault.workspace-prev default.workspace-next",
                     "windows\tsend the window\ta b c d\ttwice"]
             self.assertEqual(list(home.help_rows(rows, dict(keys, a="Super+Ctrl+Left", b="Super+Ctrl+Right", c="Super+Ctrl+Up", d="Super+Ctrl+Down"))),
-                             ["windows\topen a terminal\tSuper+Alt+t", "workspaces\tprevious or next workspace\tSuper+PageUp",
+                             ["windows\topen a terminal\tSuper+Alt+t", "windows\tclose the window\t",   # unbound: no key, help says so
+                              "workspaces\tprevious or next workspace\tSuper+PageUp",
                               "windows\tsend the window\tSuper+Ctrl+arrow twice"])
         self.assertEqual(home.chips(["Super+Alt+Left", "Super+Right", "Super+Up", "Super+Down"]), ["Super+Alt+Left", "Super+Right Up Down"])
         # a run longer than the dialog's chip: a chip a key, each a row of its own
