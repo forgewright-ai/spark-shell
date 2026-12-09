@@ -8,6 +8,12 @@
   key bar no longer lists the arrows, so every action still fits at 60
   cells.
 
+## v0.206.3
+
+- An archive job whose start time cannot be read for a moment is no
+  longer taken for dead: its row keeps saying it runs, nothing it
+  wrote is removed, and a stop then says to try again.
+
 ## v0.206.2
 
 - On the Mac, stopping an archive job works from a shell of any time

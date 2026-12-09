@@ -10336,3 +10336,9 @@ msgstr "%s foi parado"
 
 msgid "the session ended"
 msgstr "a sessão terminou"
+
+msgid "could not stop it, try again"
+msgstr "não foi possível parar, tente de novo"
+
+msgid "the job is still running"
+msgstr "a tarefa ainda está em andamento"
