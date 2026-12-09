@@ -8,6 +8,12 @@
   part file behind for good: the next one in that folder clears it a
   day later.
 
+## v0.205.1
+
+- A bar size you set no longer changes the windows' titles and their
+  buttons. They keep the text size. The pad follows the bar while it
+  sits on the bar, and takes the titles' size at an edge of its own.
+
 ## v0.205
 
 - Help (F1) is one page: the keys of the page you came from first, then
