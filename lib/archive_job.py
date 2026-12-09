@@ -1,0 +1,358 @@
+#!/usr/bin/env python3
+"""Archive jobs (#a4-archive-jobs): an extract or a compress that runs apart from the files page, one at a time.
+
+    archive_job.py new DIR KIND NAME            -> a job's id, its record made, waiting
+    archive_job.py run DIR ID extract ARCHIVE FOLDER
+    archive_job.py run DIR ID compress FOLDER NAME PATH...
+    archive_job.py status DIR ID                -> its record; a look by a person, so it ends with no notification
+    archive_job.py stop DIR ID                  -> its record, once it ended (2 s at most)
+    archive_job.py forget DIR ID                -> a finished job's record sent away
+    archive_job.py list DIR                     -> every job's record, the dead ones swept first
+    archive_job.py end DIR                      -> every live job stopped: the desktop's end
+
+DIR is the jobs' folder, mode 700: the runtime folder's, or the state folder's where there is none (the Mac). Per id:
+ID.json the record (a name, two counts, a state; nothing of the archive's contents), ID.lock held by the job for as
+long as it runs, which is how a job proves it is alive, ID.pid its pid and its start, ID.seen touched when a person
+looks. A pid is signalled only while that lock is held, and only when it still started when the job did.
+"""
+import fcntl
+import json
+import os
+import re
+import secrets
+import signal
+import stat
+import subprocess
+import sys
+import threading
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import archive  # noqa: E402
+from spark_lang import tr  # noqa: E402
+
+ID = re.compile(r'[0-9a-f]{16}\Z')
+FINAL = ('done', 'failed', 'stopped', 'ended')
+LOOKED = 3          # seconds: a job looked at this recently is seen by a person, who needs no notification
+STOP_WAIT = 2.0     # seconds a stop waits for the job to end
+TELL_EVERY = 0.25   # seconds between two writes of the record
+STARTING = 10       # seconds a new job has to take its lock before it counts as dead
+
+
+class Refused(Exception):
+    pass
+
+
+class Stopped(BaseException):
+    """A stop or the session's end, raised where the job is, so the engine removes what it wrote."""
+
+
+# --- the folder and an id, checked before any file is opened
+def folder_ok(d):
+    st = os.lstat(d)
+    if not stat.S_ISDIR(st.st_mode) or st.st_uid != os.geteuid() or st.st_mode & 0o077:
+        raise Refused('the jobs folder is not ours')
+
+
+def path_of(d, job, part):
+    if not isinstance(job, str) or not ID.match(job):
+        raise Refused('no such job')
+    folder_ok(d)
+    p = os.path.join(d, job + part)
+    try:
+        st = os.lstat(p)
+    except FileNotFoundError:
+        raise Refused('no such job') from None
+    if not stat.S_ISREG(st.st_mode) or st.st_uid != os.geteuid():
+        raise Refused('no such job')
+    return p
+
+
+def read(d, job):
+    fd = os.open(path_of(d, job, '.json'), os.O_RDONLY | os.O_NOFOLLOW)
+    with os.fdopen(fd) as f:
+        rec = json.load(f)
+    rec['id'] = job
+    return rec
+
+
+def write(d, job, rec):
+    tmp = os.path.join(d, '.%s.%d' % (job, os.getpid()))
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, 'w') as f:
+        json.dump({k: v for k, v in rec.items() if k != 'id'}, f)
+    os.replace(tmp, os.path.join(d, job + '.json'))
+
+
+# --- alive: the job's lock held, and its pid still the process that started then
+def born(pid):
+    """When a process started: /proc's clock tick, or ps's start time where there is no /proc (the Mac)."""
+    try:
+        with open('/proc/%d/stat' % pid, encoding='utf-8', errors='replace') as f:
+            return f.read().rsplit(') ', 1)[1].split()[19]
+    except (OSError, IndexError):
+        pass
+    if os.path.isdir('/proc/self'):
+        return ''
+    try:
+        return subprocess.run(['ps', '-o', 'lstart=', '-p', str(pid)], capture_output=True, text=True, timeout=5).stdout.strip()
+    except (OSError, subprocess.SubprocessError):
+        return ''
+
+
+def alive(d, job):
+    """The job's pid while it holds its lock and started when it did; None when it is not running."""
+    try:
+        fd = os.open(path_of(d, job, '.lock'), os.O_RDONLY | os.O_NOFOLLOW)
+    except (Refused, OSError):
+        return None
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
+            return None   # free: no job holds it
+        except BlockingIOError:
+            pass
+        try:
+            with open(path_of(d, job, '.pid')) as f:
+                pid, start = f.read().split('\t', 1)
+            pid = int(pid)
+        except (Refused, OSError, ValueError):
+            return None
+        return pid if pid > 1 and born(pid) == start.strip() else None
+    finally:
+        os.close(fd)
+
+
+# --- the job itself
+def notify(summary, body):
+    """How a job ended, when no one looked: the desktop's notifications, or the Mac's own."""
+    try:
+        if sys.platform == 'darwin':
+            subprocess.run(['osascript', '-e', 'on run argv', '-e', 'display notification (item 2 of argv) with title (item 1 of argv)',
+                            '-e', 'end run', summary, body], capture_output=True, timeout=10)
+        elif os.environ.get('WAYLAND_DISPLAY'):
+            subprocess.run(['notify-send', '-a', 'spark-shell', '-c', 'transfer', '--', summary, body], capture_output=True, timeout=10)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def session_gone():
+    name = os.environ.get('WAYLAND_DISPLAY')
+    if not name:
+        return False
+    path = name if os.path.isabs(name) else os.path.join(os.environ.get('XDG_RUNTIME_DIR', ''), name)
+    return not os.path.exists(path)
+
+
+def watch_session(why):
+    """The session's end stops the job, as it ends the notifications server: nothing else would at a logout."""
+    while True:
+        time.sleep(1)
+        if session_gone():
+            why.append('the session ended')
+            os.kill(os.getpid(), signal.SIGTERM)
+            return
+
+
+def run(d, job, kind, args):
+    try:
+        os.setsid()   # a group of its own, which a stop ends whole, however it was started (the Mac has no setsid command)
+    except OSError:
+        pass          # it leads one already
+    folder_ok(d)
+    lock = os.open(os.path.join(d, job + '.lock'), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    with open(os.path.join(d, '.%s.pid' % job), 'w') as f:
+        f.write('%d\t%s\n' % (os.getpid(), born(os.getpid())))
+    os.replace(os.path.join(d, '.%s.pid' % job), os.path.join(d, job + '.pid'))
+    rec = read(d, job)
+    if rec['state'] in FINAL:
+        return 0   # stopped before it began
+    # where it writes, and the name its leftover there carries: a dead job's partial is found by them
+    rec.update(where=args[1], part=os.path.basename(args[0])[:200]) if kind == 'extract' else rec.update(where=args[0], part=args[1][:200])
+    write(d, job, rec)
+    why = []
+
+    def stopped(_sig, _frame):
+        # one stop, its cleanup whole: a second TERM (a logout sends two, a person may press twice) must not cut the
+        # engine's removal of what it wrote short
+        for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+            signal.signal(sig, signal.SIG_IGN)
+        raise Stopped()
+    for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+        signal.signal(sig, stopped)
+    threading.Thread(target=watch_session, args=(why,), daemon=True).start()
+    told = [0.0]
+
+    def progress(done, total):
+        rec.update(done=done, total=total)   # always the last count; written four times a second at most
+        now = time.monotonic()
+        if now - told[0] >= TELL_EVERY:
+            told[0] = now
+            write(d, job, rec)
+    try:
+        queue = os.open(os.path.join(d, 'run.lock'), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
+        fcntl.flock(queue, fcntl.LOCK_EX)   # one job at a time: a second waits here, stoppable
+        rec.update(state='running')
+        write(d, job, rec)
+        if kind == 'extract':
+            out = archive.extract(args[0], args[1], progress)
+        else:
+            out = archive.compress(args[0], args[1], args[2:], progress)
+        rec.update(state='done', made=out['made'], files=out['files'])
+    except Stopped:
+        rec.update(state='stopped', why=why[0] if why else '')
+    except archive.Refused as e:
+        rec.update(state='failed', why=e.line())
+    except Exception as e:   # noqa: BLE001  a job ends in a state, whatever the archive did
+        rec.update(state='failed', why='%s\t' + archive.CONTROL.sub('?', str(e)[:300]))
+    write(d, job, rec)
+    if not looked(d, job) and not why:
+        said = {'done': tr('%s is ready'), 'failed': tr('%s did not finish'), 'stopped': tr('%s was stopped')}[rec['state']]
+        notify(said.replace('%s', rec['name'], 1), os.path.basename(rec.get('made', '')) or tr(rec.get('why', '').split('\t')[0]))
+    return 0
+
+
+def looked(d, job):
+    try:
+        return time.time() - os.stat(os.path.join(d, job + '.seen')).st_mtime < LOOKED
+    except OSError:
+        return False
+
+
+# --- what the provider asks
+def new(d, kind, name):
+    folder_ok(d)
+    while True:
+        job = secrets.token_hex(8)
+        try:
+            fd = os.open(os.path.join(d, job + '.json'), os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+            break
+        except FileExistsError:
+            continue
+    with os.fdopen(fd, 'w') as f:
+        json.dump({'kind': kind, 'name': archive.CONTROL.sub('?', name)[:200], 'state': 'waiting', 'done': 0, 'total': 0,
+                   'started': time.time()}, f)
+    open(os.path.join(d, job + '.lock'), 'a').close()
+    return job
+
+
+def status(d, job):
+    rec = read(d, job)
+    seen = os.path.join(d, job + '.seen')
+    os.close(os.open(seen, os.O_WRONLY | os.O_CREAT | os.O_NOFOLLOW, 0o600))
+    os.utime(seen)
+    return settled(d, rec)
+
+
+def settled(d, rec):
+    """A record as it stands: one still waiting or running whose job is gone ended without finishing, swept."""
+    if rec['state'] in FINAL or alive(d, rec['id']):
+        return rec
+    if not os.path.exists(os.path.join(d, rec['id'] + '.pid')) and time.time() - rec.get('started', 0) < STARTING:
+        return rec   # started a moment ago: it takes its lock as it begins
+    fresh = read(d, rec['id'])
+    if fresh['state'] in FINAL:
+        return fresh   # it ended between the two looks
+    rec.update(state='ended', why='it ended without finishing')
+    write(d, rec['id'], rec)
+    sweep_partial(d, rec)
+    return rec
+
+
+def sweep_partial(d, rec):
+    """What a dead job wrote: its marked leftover in the folder it wrote to, unlocked now, whatever its age."""
+    where = rec.get('where')
+    if not where:
+        return
+    for entry in os.scandir(where) if os.path.isdir(where) else []:
+        if entry.name.startswith(archive.MARK + rec['part'] + '.'):
+            full = os.path.join(where, entry.name)
+            try:
+                st = os.lstat(full)
+                if st.st_uid == os.geteuid():
+                    if stat.S_ISLNK(st.st_mode):
+                        os.unlink(full)
+                    elif stat.S_ISREG(st.st_mode) or (stat.S_ISDIR(st.st_mode) and archive.shutil.rmtree.avoids_symlink_attacks):
+                        archive.removed_unlocked(full, st)
+            except OSError:
+                pass
+
+
+def stop(d, job):
+    rec = read(d, job)
+    pid = alive(d, job)
+    if not pid and rec['state'] == 'waiting' and not os.path.exists(os.path.join(d, job + '.pid')):
+        rec.update(state='stopped')   # not begun yet: it reads this as it begins, and ends
+        write(d, job, rec)
+        time.sleep(0.05)
+        pid = alive(d, job)   # one that began between the two looks is stopped as any other
+    if pid:
+        try:
+            os.killpg(pid, signal.SIGTERM)   # its group: the job leads its own session
+        except OSError:
+            pass
+        end = time.monotonic() + STOP_WAIT
+        while time.monotonic() < end and alive(d, job):
+            time.sleep(0.05)
+        rec = read(d, job)
+    return settled(d, rec)
+
+
+def forget(d, job):
+    rec = read(d, job)
+    if rec['state'] not in FINAL:
+        raise Refused('the job is still running')
+    for part in ('.json', '.lock', '.pid', '.seen'):
+        try:
+            os.unlink(os.path.join(d, job + part))
+        except FileNotFoundError:
+            pass
+    return rec
+
+
+def jobs(d):
+    folder_ok(d)
+    out = []
+    for name in sorted(os.listdir(d)):
+        if name.endswith('.json') and ID.match(name[:-5]):
+            try:
+                out.append(settled(d, read(d, name[:-5])))
+            except (Refused, OSError, ValueError):
+                continue
+    return sorted(out, key=lambda r: r.get('started', 0))
+
+
+def end(d):
+    for rec in jobs(d):
+        if rec['state'] not in FINAL:
+            stop(d, rec['id'])
+    return jobs(d)
+
+
+def main(argv):
+    try:
+        if argv[:1] == ['run'] and len(argv) >= 6:
+            return run(argv[1], argv[2], argv[3], argv[4:])
+        if argv[:1] == ['new'] and len(argv) == 4:
+            print(new(argv[1], argv[2], argv[3]))
+            return 0
+        acts = {'status': status, 'stop': stop, 'forget': forget}
+        if argv[:1] and argv[0] in acts and len(argv) == 3:
+            print(json.dumps(acts[argv[0]](argv[1], argv[2]), ensure_ascii=False))
+            return 0
+        if argv[:1] in (['list'], ['end']) and len(argv) == 2:
+            print(json.dumps((jobs if argv[0] == 'list' else end)(argv[1]), ensure_ascii=False))
+            return 0
+        print(__doc__.split('\n\n')[1], file=sys.stderr)
+        return 2
+    except Refused as e:
+        print(e, file=sys.stderr)
+        return 1
+    except (OSError, ValueError) as e:
+        print('%s' % e, file=sys.stderr)
+        return 1
+
+
+if __name__ == '__main__':
+    sys.exit(main(sys.argv[1:]))

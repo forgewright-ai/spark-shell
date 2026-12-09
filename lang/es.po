@@ -10246,3 +10246,55 @@ msgstr "pasa a otra ventana: no se escribe nada más"
 
 msgid "sel"
 msgstr "seleccionar"
+
+# archive jobs (#a4-archive-jobs)
+msgid "%s is being extracted"
+msgstr "%s se está extrayendo"
+
+msgid "%s is being compressed"
+msgstr "%s se está comprimiendo"
+
+msgid "the job could not start"
+msgstr "la tarea no pudo empezar"
+
+msgid "no such job"
+msgstr "no existe esa tarea"
+
+msgid "stopped"
+msgstr "detenida"
+
+msgid "sent away"
+msgstr "quitada"
+
+msgid "waiting"
+msgstr "en espera"
+
+msgid "%s of %s"
+msgstr "%s de %s"
+
+msgid "%s so far"
+msgstr "%s hasta ahora"
+
+msgid "done, %s"
+msgstr "hecho, %s"
+
+msgid "did not finish: %s"
+msgstr "no terminó: %s"
+
+msgid "it ended without finishing"
+msgstr "se cortó sin terminar"
+
+msgid "send away"
+msgstr "quitar"
+
+msgid "%s is ready"
+msgstr "%s está listo"
+
+msgid "%s did not finish"
+msgstr "%s no terminó"
+
+msgid "%s was stopped"
+msgstr "%s se detuvo"
+
+msgid "the session ended"
+msgstr "la sesión terminó"
