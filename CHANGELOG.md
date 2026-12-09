@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.204
 
 - The bar shows the processor's heat as measured: 105 stays 105, in
   red, and below zero keeps its minus. Only the gauge stops at full. A
