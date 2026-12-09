@@ -3477,6 +3477,18 @@ def live(d):
             item.terminate()
             item.wait(10)
         ok(gone(), "the hostile item gone: nothing of it left in the strip")
+        # the largest icon the bus lets through: the host meets an oversized one for real
+        item = standin(2048)
+        drawn = settle(lambda: orange(strip()) > 100, 30)   # 16 MB asked for, and drawn
+        s = d.until(lambda s: s.status == "ok" and s.find("clock.text") and s.find("out.name"), "the bar's modules beside the 2048 px item", 15)
+        d.shot("tray-2048", first["name"])
+        ok(drawn and item.poll() is None and d.programs("swaybar") == host and d.room() == d.both(BAR, 0) and bool(s) and not orange(under()),
+           "an item with a 2048 px icon (16 MB, which a session bus carries): drawn in the strip at the strip's size, the host the same process, the bar's height kept, its modules drawn, nothing under the strip",
+           (drawn, item.poll(), d.programs("swaybar"), host, d.room()))
+        note("the session bus carried the 2048 px icon (16 MB) and refused the 4096 px one (64 MB): its limit lies between")
+        item.terminate()
+        item.wait(10)
+        ok(gone(), "the 2048 px item ended: its icon leaves the strip")
 
         app = shutil.which("keepassxc")
         if not app:
