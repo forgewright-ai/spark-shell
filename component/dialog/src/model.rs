@@ -860,7 +860,7 @@ mod tests {
             );
             rows(&text).unwrap().rows[0].step.clone().unwrap()
         };
-        let size = step(r#"["más pequeño","más grande"]"#, r#","kind":"size""#);
+        let size = step(r#"["m\u00e1s peque\u00f1o","m\u00e1s grande"]"#, r#","kind":"size""#);
         assert_eq!(
             (size.kind, size.amount(), size.names()),
             (StepKind::Size, false, false),
