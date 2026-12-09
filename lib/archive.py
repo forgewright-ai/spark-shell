@@ -13,6 +13,7 @@ tar (gz, bz2, xz, zst) are read here; 7z, rar and the rest through bsdtar (libar
 stream read here with the same checks. A refusal is one line on stderr, exit 1.
 """
 import errno
+import fcntl
 import json
 import os
 import re
@@ -30,6 +31,10 @@ BOMB_FLOOR = 1 << 30        # ... and past 1 GiB is a zip bomb
 MEMBERS_MAX = 200_000       # members at most
 LIST_MAX = 4000             # files the list gives at most, as a folder's page reads
 ROOM = 64 << 20             # free space kept on the disk past what the files take
+ROOM_EVERY = 64 << 20       # a write whose size is not known first looks at the room left this often
+MARK = '.spark-part.'       # a leftover of ours: .spark-part.NAME.xxxxxxxx beside the archive or the zip
+SWEPT_AFTER = 86400         # a leftover older than a day is no running job's
+RANDOM = '[a-z0-9_]{8}'     # the part tempfile makes
 CHUNK = 1 << 20
 LINK_MAX = 4096
 # the name an archive's folder takes: its own without these
@@ -338,11 +343,23 @@ def umask():
     return m
 
 
-def write_file(dest, m, budget, written):
+def room(folder):
+    """The bytes this user may still write there: root's reserve is not theirs."""
+    st = os.statvfs(folder)
+    return st.f_bavail * st.f_frsize
+
+
+def write_file(dest, m, budget, written, folder):
+    """written: [bytes so far, where the room is looked at next], across the archive's files."""
     fd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
     try:
         with m.read() as src, os.fdopen(fd, 'wb', closefd=False) as out:
             while chunk := src.read(CHUNK):
+                if written[0] >= written[1]:   # a stream's size is known only as it is written: stop with ROOM left
+                    out.flush()
+                    if room(folder) < ROOM:
+                        raise Refused('there is not enough room on the disk')
+                    written[1] = written[0] + ROOM_EVERY
                 written[0] += len(chunk)
                 if written[0] > budget:
                     raise Refused('it unpacks to more than %s: a zip bomb', human(budget))
@@ -352,20 +369,77 @@ def write_file(dest, m, budget, written):
         os.close(fd)
 
 
+def sweep(folder, name):
+    """Leftovers in the folder a job starts in, older than a day, removed: any with our mark, and v0.194's unmarked
+    ones only for NAME, this job's own (its pattern is common enough to be a person's file). Only the person's own,
+    never one a running job holds locked; a link goes as a link, and a folder only where the removal cannot be led
+    out of it."""
+    ours = re.compile(re.escape(MARK) + '.+\\.' + RANDOM + '\\Z', re.S)
+    unmarked = re.compile('\\.' + re.escape(name) + '\\.' + RANDOM + '\\.part\\Z', re.S)
+    try:
+        entries = list(os.scandir(folder))
+    except OSError:
+        return
+    for entry in entries:
+        if not (ours.match(entry.name) or unmarked.match(entry.name)):
+            continue
+        full = os.path.join(folder, entry.name)
+        try:
+            st = os.lstat(full)
+            if st.st_uid != os.geteuid() or time.time() - st.st_mtime < SWEPT_AFTER:
+                continue
+            if stat.S_ISLNK(st.st_mode):
+                os.unlink(full)
+            elif stat.S_ISREG(st.st_mode) or (stat.S_ISDIR(st.st_mode) and shutil.rmtree.avoids_symlink_attacks):
+                removed_unlocked(full, st)
+        except OSError:
+            continue
+
+
+def removed_unlocked(full, st):
+    """FULL removed while this holds its lock, unless a running job holds it, or it is no longer what was looked at."""
+    is_dir = stat.S_ISDIR(st.st_mode)
+    fd = os.open(full, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | (os.O_DIRECTORY if is_dir else 0))
+    try:
+        now = os.fstat(fd)
+        if (now.st_dev, now.st_ino) != (st.st_dev, st.st_ino):
+            return
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return
+        if is_dir:
+            shutil.rmtree(full)
+        else:
+            os.unlink(full)
+    finally:
+        os.close(fd)
+
+
+def held(path):
+    """A descriptor holding PATH's lock for as long as the job runs: the sweep leaves it."""
+    fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW)
+    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    return fd
+
+
 def extract(path, folder):
     closer, members, streamed = open_archive(path)
     budget = bomb_limit(path)
-    work = tempfile.mkdtemp(prefix='.' + os.path.basename(path)[:200] + '.', suffix='.part', dir=folder)
+    name = os.path.basename(path)[:200]
+    sweep(folder, name)
+    work = tempfile.mkdtemp(prefix=MARK + name + '.', dir=folder)
+    lock = held(work)
     made = None
     try:
         if not streamed:   # every size known before a byte is written: a bomb or a full disk refused at once
             declared = sum(max(m.size, 0) for m in members if m.kind == 'file')
             if declared > budget:
                 raise Refused('it unpacks to more than %s: a zip bomb', human(budget))
-            st = os.statvfs(folder)
-            if declared + ROOM > st.f_bavail * st.f_frsize:
-                raise Refused('it needs %s and the disk has %s free', human(declared), human(st.f_bavail * st.f_frsize))
-        written = [0]
+            free = room(folder)
+            if declared + ROOM > free:
+                raise Refused('it needs %s and the disk has %s free', human(declared), human(free))
+        written = [0, 0]
         links, hards, dirs, files, kinds, tops = [], [], [], set(), {}, set()
         try:
             for m in members:
@@ -388,7 +462,7 @@ def extract(path, folder):
                     continue
                 os.makedirs(os.path.dirname(dest), 0o700, exist_ok=True)
                 if m.kind == 'file':
-                    write_file(dest, m, budget, written)
+                    write_file(dest, m, budget, written, folder)
                     files.add(key)
                     try:
                         os.utime(dest, (m.mtime, m.mtime), follow_symlinks=False)
@@ -447,6 +521,7 @@ def extract(path, folder):
             closer.close()
         if work and os.path.lexists(work):
             shutil.rmtree(work, ignore_errors=True)
+        os.close(lock)
 
 
 def compress(folder, name, paths):
@@ -460,10 +535,13 @@ def compress(folder, name, paths):
                     total += os.lstat(os.path.join(top, n)).st_size
                 except OSError:
                     pass
-    st = os.statvfs(folder)
-    if total + ROOM > st.f_bavail * st.f_frsize:
-        raise Refused('it needs up to %s and the disk has %s free', human(total), human(st.f_bavail * st.f_frsize))
-    fd, part = tempfile.mkstemp(prefix='.' + name[:200] + '.', suffix='.part', dir=folder)
+    free = room(folder)
+    if total + ROOM > free:
+        raise Refused('it needs up to %s and the disk has %s free', human(total), human(free))
+    sweep(folder, name[:200])
+    fd, part = tempfile.mkstemp(prefix=MARK + name[:200] + '.', dir=folder)
+    lock = os.dup(fd)   # the same open file as the part: its lock lasts until the job ends
+    fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     own = os.fstat(fd)
     count = 0
     try:
@@ -519,6 +597,7 @@ def compress(folder, name, paths):
     finally:
         if part and os.path.lexists(part):
             os.unlink(part)
+        os.close(lock)
 
 
 def formats():

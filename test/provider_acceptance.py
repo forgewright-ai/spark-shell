@@ -3364,6 +3364,126 @@ class Archives(unittest.TestCase):
         self.assertEqual(os.readlink(e / "compress/photos-2026/inside"), "sub/b.txt")
         self.assertEqual((e / "compress/notes.txt").read_text(), "n")
 
+    # --- #a4-archives: room to write, no leftovers
+    def engine(self):
+        """lib/archive.py in this process, so a test can say what the disk has free."""
+        spec = importlib.util.spec_from_file_location("archive_engine", REPO / "lib/archive.py")
+        archive = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(archive)
+        return archive
+
+    def disk(self, archive, free):
+        """statvfs as the engine reads it: FREE() bytes this user may write, and far more free to root."""
+        def statvfs(_path):
+            return SimpleNamespace(f_frsize=4096, f_bsize=4096, f_bavail=free() // 4096, f_bfree=(free() + (1 << 40)) // 4096)
+        return patch.object(archive.os, "statvfs", statvfs)
+
+    def stream(self, d, size):
+        """notes.txt.gz: a file whose size is known only once it is written."""
+        import gzip
+        path = d / "notes.txt.gz"
+        with gzip.open(path, "wb") as f:
+            f.write(b"x" * size)
+        return path
+
+    def aged(self, path, days):
+        when = time.time() - days * 86400
+        os.utime(path, (when, when), follow_symlinks=False)
+
+    def test_a_stream_that_runs_out_of_room_stops_and_leaves_nothing(self):
+        archive = self.engine()
+        archive.ROOM_EVERY = 1 << 20
+        d = self.folder("room")
+        path = self.stream(d, 5 << 20)
+        reads = []
+
+        def free():   # room enough for the first look, then the disk fills
+            reads.append(1)
+            return (1 << 30) if len(reads) < 3 else archive.ROOM - 1
+        with self.disk(archive, free), self.assertRaises(archive.Refused) as said:
+            archive.extract(str(path), str(d))
+        self.assertEqual(said.exception.args[0], "there is not enough room on the disk")
+        self.assertEqual(sorted(p.name for p in d.iterdir()), ["notes.txt.gz"], "what was written is removed")
+
+    def test_the_room_kept_is_64_mb_of_what_this_user_may_write(self):
+        archive = self.engine()
+        d = self.folder("margin")
+        path = self.stream(d, 1000)
+        with self.disk(archive, lambda: archive.ROOM - 4096), self.assertRaises(archive.Refused):
+            archive.extract(str(path), str(d))   # root's reserve is far larger, and counts for nothing
+        self.assertEqual(sorted(p.name for p in d.iterdir()), ["notes.txt.gz"])
+        with self.disk(archive, lambda: archive.ROOM + (1 << 20)):
+            self.assertEqual(archive.extract(str(path), str(d))["made"], str(d / "notes.txt"))
+
+    def test_a_job_sweeps_its_folders_old_marked_leftovers_and_keeps_the_rest(self):
+        archive = self.engine()
+        d = self.folder("sweep")
+        path = self.stream(d, 10)
+        old_dir = d / ".spark-part.trip.zip.ab12cd34"
+        old_dir.mkdir()
+        (old_dir / "half.jpg").write_bytes(b"h")
+        old_file = d / ".spark-part.photos.zip.ef56gh78"
+        old_file.write_bytes(b"z")
+        new_file = d / ".spark-part.other.zip.ij90kl12"
+        new_file.write_bytes(b"n")
+        held = d / ".spark-part.slow.zip.mn34op56"
+        held.write_bytes(b"s")
+        own_unmarked = d / ".notes.txt.gz.qr78st90.part"   # v0.194's leftover of this job's own archive
+        own_unmarked.mkdir()
+        persons = d / ".notes.abcd1234.part"   # the person's own, in a common pattern
+        persons.write_text("mine")
+        for item in (old_dir, old_file, held, own_unmarked, persons):
+            self.aged(item, 2)
+        import fcntl
+        lock = os.open(held, os.O_RDONLY)
+        self.addCleanup(os.close, lock)
+        fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)   # a running job's
+        archive.extract(str(path), str(d))
+        self.assertEqual(sorted(p.name for p in d.iterdir()),
+                         sorted([new_file.name, held.name, persons.name, "notes.txt", "notes.txt.gz"]))
+        self.assertEqual(persons.read_text(), "mine")
+
+    def test_compress_sweeps_too_and_a_link_named_like_a_leftover_goes_as_a_link(self):
+        archive = self.engine()
+        d = self.folder("links")
+        keep = self.folder("elsewhere")
+        target = keep / "precious.txt"
+        target.write_text("keep me")
+        link = d / ".spark-part.trip.zip.uv12wx34"
+        link.symlink_to(keep)
+        self.aged(link, 2)
+        file_link = d / ".photos.zip.yz56ab78.part"
+        file_link.symlink_to(target)
+        self.aged(file_link, 2)
+        (d / "a.txt").write_text("a")
+        made = archive.compress(str(d), "photos.zip", [str(d / "a.txt")])["made"]
+        self.assertFalse(os.path.lexists(link) or os.path.lexists(file_link), "both links removed")
+        self.assertEqual(target.read_text(), "keep me", "what they point to is untouched")
+        self.assertEqual(sorted(p.name for p in keep.iterdir()), ["precious.txt"])
+        self.assertEqual(sorted(p.name for p in d.iterdir()), ["a.txt", Path(made).name])
+
+    def test_a_leftover_of_ours_is_named_with_the_mark_and_locked_while_its_job_runs(self):
+        archive = self.engine()
+        d = self.folder("marked")
+        path = self.stream(d, 10)
+        seen = []
+        real = archive.write_file
+
+        def watch(dest, *rest):
+            import fcntl
+            work = Path(dest).parent
+            fd = os.open(work, os.O_RDONLY)
+            try:
+                with self.assertRaises(BlockingIOError):
+                    fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            finally:
+                os.close(fd)
+            seen.append(work.name)
+            return real(dest, *rest)
+        with patch.object(archive, "write_file", watch):
+            archive.extract(str(path), str(d))
+        self.assertRegex(seen[0], r"^\.spark-part\.notes\.txt\.gz\.[a-z0-9_]{8}$")
+
 
 if __name__ == "__main__":
     unittest.main()
