@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- The text size and the bar size show their sample sizes in every
+  language, not only in English. Elsewhere they drew a gauge.
+
 ## v0.204
 
 - The bar shows the processor's heat as measured: 105 stays 105, in

@@ -123,7 +123,7 @@ fn theme_rows(cur: &str, drawing: &str, size: &str, transparency: &str) -> Value
     rows.push(json!({"id": "theme:row:transparency", "sign": "blank", "text": "transparency", "tool": null, "more": [], "columns": [], "children": null, "group": "screen",
                      "step": {"values": pcts, "at": at_pct, "set": {"name": "theme_transparency", "arguments": {}}, "key": "amount", "words": ["less", "more"]}}));
     rows.push(json!({"id": "theme:row:text-size", "sign": "blank", "text": "text size", "tool": null, "more": [], "columns": [], "children": null, "group": "text and bar",
-                     "step": {"values": sizes, "at": at_size, "set": {"name": "theme_text", "arguments": {}}, "key": "size", "words": ["smaller", "bigger"]}}));
+                     "step": {"values": sizes, "at": at_size, "set": {"name": "theme_text", "arguments": {}}, "key": "size", "words": ["smaller", "bigger"], "kind": "size"}}));
     rows.push(switch("theme:row:text-labels", "text labels", true, "theme_glyphs", "words", "signs"));
     rows.push(switch(
         "theme:row:numbered-workspaces",

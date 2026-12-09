@@ -11403,6 +11403,17 @@ jq -e --arg dw "$([ "$(uname -s)" = Darwin ] && echo default || echo fjord)" '(.
     and ([.rows[] | .group] | index("dark") < index("custom") and index("custom") < index("screen"))
     and ([.rows[] | select(.text | test("^(text bigger|text smaller|more transparency|less transparency)"))] | length == 0) and (.short == ["theme:more"])' "$H/trows.json" >/dev/null \
     && ok "provide theme rows (#36, #183, #192): the palettes first, dark then light in one column, each its own step kept in place with a look, its chip and no drawing; custom: the saved theme, the save row that asks a name; then the settings: the text size and the transparency, each with every value it takes and the one in use; no back rows" || bad "theme rows" "$(head -c 900 "$H/trows.json")"
+# #a4-size-step: a step says its kind in every language, so the dialog never reads the words it shows: the text size and the
+# bar size are sizes, the glyph family a list
+_kd=""
+for _kl in en es pt_BR; do
+    (export SPARK_LANG="$_kl"; mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows"}')" && ans 1 | jq -r '.result.contents[0].text' > "$H/krows.json"
+     mcp bar "$(rq 1 resources/read '{"uri":"spark-shell://bar/rows"}')" && ans 1 | jq -r '.result.contents[0].text' > "$H/kbar.json")
+    jq -e '[.rows[] | select(.id == "theme:row:text-size") | .step.kind] == ["size"] and [.rows[] | select(.id == "theme:row:icon-set") | .step.kind] == ["list"]' "$H/krows.json" >/dev/null \
+        && jq -e '[.rows[] | select(.id == "bar:row:size") | .step.kind] == ["size"]' "$H/kbar.json" >/dev/null || _kd="$_kd $_kl"
+done
+[ -z "$_kd" ] && ok "a step's kind (#a4-size-step): text size and bar size are sizes, the glyph family a list, in en, es and pt_BR" \
+    || bad "a step's kind in:$_kd" "$(jq -c '[.rows[] | select(.step) | {id, kind: .step.kind}]' "$H/krows.json" "$H/kbar.json" 2>&1)"
 mkdir -p "${cfg%/*}/galleries"
 printf 'desk\nnord\ndesk\nabsent\n' > "${cfg%/*}/galleries/studio.list"
 cp "$cfg" "$H/before-browse"
