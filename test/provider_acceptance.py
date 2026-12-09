@@ -3511,5 +3511,203 @@ class Archives(unittest.TestCase):
         self.assertRegex(seen[0], r"^\.spark-part\.notes\.txt\.gz\.[a-z0-9_]{8}$")
 
 
+
+class ArchiveJobs(unittest.TestCase):
+    """lib/archive_job.py (#a4-archive-jobs): an extract or a compress apart from the files page, one at a time; how
+    far it is; a stop that ends it and leaves nothing; an id that names nothing else; a pid signalled only while the
+    job's lock is held and it started when the job did; the session's end; a notification when no one looked."""
+
+    SLOW = ("import sys, time; sys.path.insert(0, sys.argv[1]); import archive; real = archive.room\n"
+            "def room(folder):\n    time.sleep(0.01); return real(folder)\n"
+            "archive.room = room; archive.CHUNK = 64 << 10\n"
+            "import archive_job; sys.exit(archive_job.main(sys.argv[2:]))")
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="jobs-")
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name).resolve()
+        self.jobs = self.root / "jobs"
+        self.jobs.mkdir(mode=0o700)
+        self.work = self.root / "work"
+        self.work.mkdir()
+        self.said = self.root / "notified"
+        fake = self.root / "bin"
+        fake.mkdir()
+        for name in ("notify-send", "osascript"):   # never the desktop's own: what a job would show is written down
+            (fake / name).write_text('#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s"\n' % self.said)
+            (fake / name).chmod(0o755)
+        self.env = {**os.environ, "PATH": "%s:%s" % (fake, os.environ.get("PATH", "")), "SPARK_LANG": "en"}
+        self.env.pop("WAYLAND_DISPLAY", None)
+        self.procs = []
+        self.addCleanup(self.reap)
+
+    def reap(self):
+        for proc in self.procs:
+            if proc.poll() is None:
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except OSError:
+                    pass
+                proc.wait()
+
+    def cli(self, *args):
+        got = subprocess.run([sys.executable, "-I", str(REPO / "lib/archive_job.py"), *map(str, args)], capture_output=True, text=True,
+                             timeout=30, env=self.env)
+        return got.returncode, (json.loads(got.stdout) if got.returncode == 0 and got.stdout.startswith(("{", "[")) else (got.stdout + got.stderr).strip())
+
+    def archive(self, size=24 << 20):
+        import gzip
+        path = self.work / "big.txt.gz"
+        with gzip.open(path, "wb", compresslevel=1) as f:
+            f.write(b"x" * size)
+        return path
+
+    def start(self, path):
+        code, job = self.cli("new", self.jobs, "extract", path.name)
+        self.assertEqual(code, 0, job)
+        job = str(job)
+        proc = subprocess.Popen([sys.executable, "-I", "-c", self.SLOW, str(REPO / "lib"), "run", str(self.jobs), job, "extract", str(path), str(self.work)],
+                                env=self.env, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.procs.append(proc)
+        return job, proc
+
+    def until(self, job, states, seconds=20, look=True):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            rec = self.cli("status", self.jobs, job)[1] if look else json.loads((self.jobs / (job + ".json")).read_text())
+            if rec["state"] in states:
+                return rec
+            time.sleep(0.1)
+        self.fail("job %s never reached %s" % (job, states))
+
+    def leftovers(self):
+        return sorted(p.name for p in self.work.iterdir() if p.name != "big.txt.gz")
+
+    def test_progress_rises_and_ends_at_done_and_the_list_says_so(self):
+        job, proc = self.start(self.archive())
+        self.until(job, ("running",))
+        seen = []
+        while True:
+            rec = self.cli("status", self.jobs, job)[1]
+            seen.append(rec["done"])
+            if rec["state"] == "done":
+                break
+            self.assertEqual(rec["state"], "running")
+            time.sleep(0.2)
+        self.assertEqual(seen, sorted(seen), "it only rises")
+        self.assertTrue(any(0 < d < 24 << 20 for d in seen), seen)
+        self.assertEqual((rec["made"], rec["done"]), (str(self.work / "big.txt"), 24 << 20))
+        self.assertEqual([r["state"] for r in self.cli("list", self.jobs)[1]], ["done"])
+        proc.wait(timeout=10)
+        self.assertFalse(self.said.exists(), "looked at all along: no notification")
+
+    def test_stop_ends_the_job_within_2_s_and_leaves_no_partial(self):
+        job, proc = self.start(self.archive())
+        self.until(job, ("running",))
+        time.sleep(0.5)
+        self.assertTrue(self.leftovers(), "it was writing")
+        started = time.monotonic()
+        code, rec = self.cli("stop", self.jobs, job)
+        self.assertLess(time.monotonic() - started, 2.5)
+        self.assertEqual((code, rec["state"]), (0, "stopped"))
+        self.assertEqual(self.leftovers(), [])
+        self.assertEqual(proc.wait(timeout=5), 0)
+        self.assertEqual(self.cli("stop", self.jobs, job)[1]["state"], "stopped", "a stop after the end changes nothing")
+
+    def test_an_id_that_names_a_path_or_is_not_ours_is_refused_before_any_file_is_opened(self):
+        (self.jobs / "x.json").write_text("{}")
+        target = self.root / "elsewhere.json"
+        target.write_text('{"state": "done", "name": "secret"}')
+        link = "0123456789abcdef"
+        (self.jobs / (link + ".json")).symlink_to(target)
+        for bad in ("../x", "012345678901234", link, "0123456789ABCDEF", "0123456789abcdef0"):
+            for act in ("status", "stop", "forget"):
+                code, said = self.cli(act, self.jobs, bad)
+                self.assertEqual((code, said), (1, "no such job"), (act, bad))
+        self.assertIn("secret", target.read_text(), "the link's target untouched")
+        loose = self.root / "loose"
+        loose.mkdir(mode=0o755)
+        self.assertEqual(self.cli("list", loose), (1, "the jobs folder is not ours"))
+
+    def test_a_job_found_by_its_held_lock_after_a_restart_and_a_dead_one_swept_with_nothing_signalled(self):
+        job, proc = self.start(self.archive())
+        self.until(job, ("running",))
+        self.assertEqual(self.cli("status", self.jobs, job)[1]["state"], "running", "a new process finds it by its lock")
+        os.killpg(proc.pid, signal.SIGKILL)   # it dies while no provider runs
+        proc.wait()
+        self.assertTrue(self.leftovers())
+        sleeper = subprocess.Popen(["sleep", "30"], start_new_session=True)
+        self.procs.append(sleeper)
+        pid_file = self.jobs / (job + ".pid")
+        from importlib import util
+        spec = util.spec_from_file_location("archive_job_t", REPO / "lib/archive_job.py")
+        engine = util.module_from_spec(spec)
+        spec.loader.exec_module(engine)
+        pid_file.write_text("%d\t%s\n" % (sleeper.pid, engine.born(sleeper.pid)))   # its pid now someone else's
+        code, rec = self.cli("stop", self.jobs, job)
+        self.assertEqual((code, rec["state"]), (0, "ended"))
+        self.assertIsNone(sleeper.poll(), "a free lock: nothing signalled")
+        self.assertEqual(self.leftovers(), [], "its partial swept")
+
+    def test_a_reused_pid_is_not_taken_for_the_job(self):
+        code, job = self.cli("new", self.jobs, "extract", "a.zip")
+        import fcntl
+        lock = os.open(self.jobs / (job + ".lock"), os.O_RDWR)
+        self.addCleanup(os.close, lock)
+        fcntl.flock(lock, fcntl.LOCK_EX)   # held, as a live job's is
+        sleeper = subprocess.Popen(["sleep", "30"], start_new_session=True)
+        self.procs.append(sleeper)
+        (self.jobs / (job + ".pid")).write_text("%d\tan earlier start\n" % sleeper.pid)
+        self.cli("stop", self.jobs, job)
+        self.assertIsNone(sleeper.poll(), "the pid started later than the job: not the job's")
+
+    def test_with_no_one_looking_one_notification_says_how_it_ended(self):
+        socket_path = self.root / "wayland-9"
+        socket_path.write_text("")
+        self.env["WAYLAND_DISPLAY"] = str(socket_path)
+        job, proc = self.start(self.archive(2 << 20))
+        self.assertEqual(proc.wait(timeout=30), 0)
+        self.assertEqual(self.said.read_text().count("\n"), 1)
+        self.assertIn("big.txt.gz is ready", self.said.read_text())
+
+    def test_the_session_gone_stops_the_job_within_5_s_with_no_partial(self):
+        socket_path = self.root / "wayland-9"
+        socket_path.write_text("")
+        self.env["WAYLAND_DISPLAY"] = str(socket_path)
+        job, proc = self.start(self.archive(64 << 20))
+        self.until(job, ("running",), look=False)
+        socket_path.unlink()
+        started = time.monotonic()
+        proc.wait(timeout=8)
+        self.assertLess(time.monotonic() - started, 5)
+        rec = json.loads((self.jobs / (job + ".json")).read_text())
+        self.assertEqual((rec["state"], rec["why"]), ("stopped", "the session ended"))
+        self.assertEqual(self.leftovers(), [])
+        self.assertFalse(self.said.exists(), "a logout says nothing")
+
+    def test_a_second_job_waits_for_the_first_and_then_runs(self):
+        first, p1 = self.start(self.archive())
+        self.until(first, ("running",))
+        other = self.work / "two.txt.gz"
+        os.link(self.work / "big.txt.gz", other)
+        code, second = self.cli("new", self.jobs, "extract", other.name)
+        p2 = subprocess.Popen([sys.executable, "-I", "-c", self.SLOW, str(REPO / "lib"), "run", str(self.jobs), second, "extract", str(other), str(self.work)],
+                              env=self.env, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.procs.append(p2)
+        time.sleep(0.5)
+        self.assertEqual(self.cli("status", self.jobs, second)[1]["state"], "waiting")
+        self.assertEqual(self.until(first, ("done",))["state"], "done")
+        self.assertEqual(self.until(second, ("done",))["made"], str(self.work / "two.txt"))
+
+    def test_a_finished_job_is_sent_away_and_a_running_one_is_not(self):
+        job, proc = self.start(self.archive())
+        self.until(job, ("running",))
+        self.assertEqual(self.cli("forget", self.jobs, job), (1, "the job is still running"))
+        self.until(job, ("done",))
+        self.assertEqual(self.cli("forget", self.jobs, job)[0], 0)
+        self.assertEqual(self.cli("list", self.jobs), (0, []))
+        self.assertEqual(sorted(p.name for p in self.jobs.iterdir()), ["run.lock"])
+
+
 if __name__ == "__main__":
     unittest.main()
