@@ -301,9 +301,12 @@ audio_bits() {   # audio_bits FILE -> the header's sample bits; mpv says 32 for 
         }'
 }
 # the sound picture's job, the words of sh -c: OUT FILE TOOL... -- TOOL draws FILE into a folder of the job's own; its
-# picture is moved to OUT whole or is not there. However the job ends, its tool ends with it and the folder goes
-FILES_SOUND_JOB='o=$1; f=$2; shift 2; t=; d=$(mktemp -d) || exit 0
-trap "[ -z \"\$t\" ] || kill \"\$t\" 2>/dev/null; rm -rf \"\$d\"" EXIT; trap "exit 143" TERM
+# picture is moved to OUT whole or is not there. However the job ends, its tool ends with it and the folder goes.
+# A stop reaches the job more than once: its group is signalled, and timeout at the group's head passes the signal on.
+# A second TERM in the middle of the cleanup ended it there, the folder left (16 of 40 stops on dash), so the first
+# TERM makes the job deaf to the next before it does anything, and the folder is made once both traps are set
+FILES_SOUND_JOB='o=$1; f=$2; shift 2; t=; d=
+trap "trap \"\" TERM; [ -z \"\$t\" ] || kill \"\$t\" 2>/dev/null; [ -z \"\$d\" ] || rm -rf \"\$d\"" EXIT; trap "trap \"\" TERM; exit 143" TERM; d=$(mktemp -d) || exit 0
 "$@" --vo-image-outdir="$d" -- "$f" </dev/null >/dev/null 2>&1 & t=$!; wait "$t"; t=
 mv "$d/00000001.png" "$o.new" 2>/dev/null && mv "$o.new" "$o"'
 files_sound_draw() {   # files_sound_draw PATH BASE -- BASE-sound.png, drawn aside

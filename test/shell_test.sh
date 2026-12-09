@@ -8879,6 +8879,26 @@ _i=0; while [ "$_i" -lt 10 ] && ps -A -o args= 2>/dev/null | grep -q '^sleep 8\.
 _st=$(tmpd); rm -rf "$F2/.cache/spark-shell"; ( TMPDIR=$_st SLOW_WAVE=1 mcpv "$(pvr 2 "$PVR/song.flac")" )
 _i=0; while [ "$_i" -lt 100 ] && [ -n "$(ls -A "$_st")" ]; do sleep 0.1; _i=$((_i + 1)); done   # ten seconds: a loaded runner took more than three (Void's row, 2026-11-26)
 [ -z "$(ls -A "$_st")" ] && ok "provide files: a sound's picture stopped midway leaves no folder behind" || bad "sound folder" "$(ls -A "$_st") $(page 2 | head -c 200)"
+# a stop reaches the job more than once: its group is signalled and timeout, at the group's head, passes TERM on. The
+# second TERM ended the job's cleanup midway and the folder stayed (2 or 3 of 10 rounds on dash, v0.205). The job's own
+# text, started under timeout where there is one, its folder waited for, then TERM twice back to back, ten rounds
+_sj=$(sed -n "/^FILES_SOUND_JOB='/,/'\$/p" "$REPO/src/preview.sh" | sed "1s/^FILES_SOUND_JOB='//; \$s/'\$//")
+_sjd=$(tmpd); printf '#!/bin/sh\nsleep 7.25\n' > "$_sjd/tool"; chmod +x "$_sjd/tool"; mkdir "$_sjd/t"
+_sjn=0; _sjr=0
+while [ "$_sjr" -lt 10 ] && [ -n "$_sj" ]; do
+    if command -v timeout >/dev/null 2>&1; then ( TMPDIR=$_sjd/t; export TMPDIR; exec timeout 300 sh -c "$_sj" sound-picture "$_sjd/out.png" 'a file' "$_sjd/tool" ) </dev/null >/dev/null 2>&1 &
+    else ( TMPDIR=$_sjd/t; export TMPDIR; exec sh -c "$_sj" sound-picture "$_sjd/out.png" 'a file' "$_sjd/tool" ) </dev/null >/dev/null 2>&1 & fi
+    _sjp=$!
+    _sji=0; while [ "$_sji" -lt 50 ] && [ -z "$(ls -A "$_sjd/t")" ]; do sleep 0.1; _sji=$((_sji + 1)); done
+    kill -- "-$_sjp" 2>/dev/null || kill "$_sjp" 2>/dev/null || :
+    kill -- "-$_sjp" 2>/dev/null || kill "$_sjp" 2>/dev/null || :
+    wait "$_sjp" 2>/dev/null || :
+    _sji=0; while [ "$_sji" -lt 20 ] && [ -n "$(ls -A "$_sjd/t")" ]; do sleep 0.1; _sji=$((_sji + 1)); done
+    [ -z "$(ls -A "$_sjd/t")" ] || { _sjn=$((_sjn + 1)); rm -rf "$_sjd/t"; mkdir "$_sjd/t"; }
+    _sjr=$((_sjr + 1))
+done
+[ "$_sjr" = 10 ] && [ "$_sjn" = 0 ] && ! ps -A -o args= 2>/dev/null | grep -F "$_sjd/tool" | grep -qv grep \
+    && ok "provide files: a sound's job stopped twice back to back, ten times, leaves no folder and no tool running (under timeout where there is one, whose pass of the signal is the second stop; without it the two reach the job alone)" || bad "sound double stop" "rounds $_sjr, folders left $_sjn, $(ps -A -o args= 2>/dev/null | grep -F "$_sjd/tool" | grep -v grep | head -2)"
 # the job that draws it is a program of its own with a text that never changes: a stranger's file name is a word of its
 # own to it, so a name that reads as a command runs nothing and its picture is drawn
 _hn="$PVR/a'b;\$(touch \"\$HOME.hit\").flac"; cp "$PVR/song.flac" "$_hn"; rm -rf "$F2/.cache/spark-shell" "$F2.hit" "$F2/mpv.log"

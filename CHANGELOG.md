@@ -1,6 +1,6 @@
 # Changelog
 
-## v0.205.1
+## vnext
 
 - A sound's picture being drawn, and the wait that puts full screen
   back after a video, keep none of the open files of the page that
