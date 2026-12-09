@@ -20,7 +20,9 @@ if [ -n "${2:-}" ]; then
     else mkdir -p "$dir"; made=yes; fi
 else dir=$(mktemp -d "${TMPDIR:-/tmp}/pr-$number.XXXXXX"); made=yes; fi
 undo() { if [ -n "$made" ]; then rm -rf "$dir"; fi; }
-git archive --format=tar "$sha" | tar -xf - -C "$dir" || { undo; echo "pr_head: the tree of $sha could not be written into $dir" >&2; exit 1; }
+# the archive as a file first: in a pipe, a tar that ends well would hide an archive that did not
+if git archive --format=tar -o "$dir/.pr_head.tar" "$sha" && tar -xf "$dir/.pr_head.tar" -C "$dir" && rm -f "$dir/.pr_head.tar"; then :
+else undo; echo "pr_head: the tree of $sha could not be written into $dir" >&2; exit 1; fi
 if [ -n "$git_too" ]; then
     ( cd "$dir" && git init -q && git add -A && git -c user.name=pr_head -c user.email=pr_head@localhost -c commit.gpgsign=false commit -q --no-verify -m "pull request $number at $sha" ) \
         || { undo; echo "pr_head: $dir could not be made a repository" >&2; exit 1; }
