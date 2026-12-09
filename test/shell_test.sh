@@ -1129,10 +1129,10 @@ _lg=$(sh -c "REPO='$REPO'; . '$REPO/src/home.sh'; glance_row 20 '  ' '#' '$H/gla
 _lg=$(SPARK_LANG=es sh "$SH" panel notes --list 2>&1 | sed -n 1p); _lf=$H/.local/state/spark-shell/lang/es.sh
 [ -s "$_lf" ] && ok "language: the catalog is generated once into the state folder" || bad "language: state file" "$(ls -R "$H/.local/state" 2>&1 | head -5)"
 # the jq pages take the catalog by file: as an argument it passed 128 KB and System stood empty in Spanish
-_lgrows() { printf '%s\n' '{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"spark-shell://system/rows"}}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://system/rows/space"}}' | SPARK_LANG=$1 sh "$SH" provide system 2>/dev/null | jq -rs '[.[] | select(.id == 1 or .id == 2) | .result.contents[0].text | fromjson | .rows | length] | join(" ")' 2>/dev/null || :; }
+_lgrows() { printf '%s\n' '{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"spark-shell://system/rows"}}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://system/rows/space"}}' > "$H/lg.$1.in"; SPARK_LANG=$1 sh "$SH" provide system < "$H/lg.$1.in" > "$H/lg.$1.out" 2> "$H/lg.$1.err" && echo 0 > "$H/lg.$1.rc" || echo $? > "$H/lg.$1.rc"; jq -rs '[.[] | select(.id == 1 or .id == 2) | .result.contents[0].text | fromjson | .rows | length] | join(" ")' 2>/dev/null < "$H/lg.$1.out" || :; }
 _lges=$(_lgrows es); _lgen=$(_lgrows en)
 case $_lges in ''|'0 0') _lgok='' ;; *) _lgok=1 ;; esac
-[ -n "$_lgok" ] && [ "$_lges" = "$_lgen" ] && ok "language: System and its space page have rows in Spanish as in English ($_lges)" || bad "language: system provider empty in es" "es=$_lges en=$_lgen"
+[ -n "$_lgok" ] && [ "$_lges" = "$_lgen" ] && ok "language: System and its space page have rows in Spanish as in English ($_lges)" || bad "language: system provider empty in es" "es=$_lges en=$_lgen; es exit $(cat "$H/lg.es.rc"), $(wc -c < "$H/lg.es.out" | tr -d ' ') bytes out; err: $(tail -c 400 "$H/lg.es.err" | tr '\n' ' ')"
 # a language chosen while a page and the bar stand open: the page's next answer and the bar's next line say it, with
 # no reopen; the runtime folder's spark-shell.lang tells what stands open (home and the bar follow it at their tick)
 printf 'LANG_UI=en\n' > "$H/.config/spark-shell/config"; mkdir -p "$XDG_RUNTIME_DIR"; rm -f "$XDG_RUNTIME_DIR/spark-shell.lang"   # a session's runtime folder stands
@@ -1758,6 +1758,12 @@ if [ "$(uname -s)" != Darwin ]; then
     printf '%s\n' "$(sh "$SH" on --yes)" | grep -q '^todo   wallpaper' && bad "a color is reported missing" || ok "on: a color is never a missing picture"
     sh "$SH" theme dracula >/dev/null
     grep -qx 'WALLPAPER=dunes' "$HOME/.config/spark-shell/config" && grep -qF "output * bg \"$REPO/gallery/wallpaper/dunes.png\" fill" "$sway" && grep -q '^background=282a36$' "$foot" && ok "a palette with a drawing of its own replaces a color (dracula brings dunes, foot takes dracula) (#25)" || bad "color under a palette" "$(grep WALLPAPER "$HOME/.config/spark-shell/config"; grep -n 'output' "$sway"; grep -n '^background' "$foot")"
+    sh "$SH" theme none >/dev/null || :   # no theme: its drawing goes with it, the plain ground in its place
+    grep -qx 'WALLPAPER=default' "$HOME/.config/spark-shell/config" && grep -q '^output \* bg #[0-9a-f]\{6\} solid_color$' "$sway" && ! grep -q 'dunes' "$sway" \
+        && ok "theme none after a palette with a drawing: the drawing goes, WALLPAPER=default, the plain ground drawn" || bad "none keeps the drawing" "$(grep -n 'WALLPAPER' "$HOME/.config/spark-shell/config") $(grep -n ' bg ' "$sway")"
+    sh "$SH" theme wallpaper dunes >/dev/null || :; sh "$SH" theme none >/dev/null || :
+    grep -qx 'WALLPAPER=dunes' "$HOME/.config/spark-shell/config" && ok "theme none again, a drawing chosen under none: it stays (none worn again is no theme left)" || bad "none again drops the drawing" "$(grep -n 'WALLPAPER' "$HOME/.config/spark-shell/config")"
+    sh "$SH" theme dracula >/dev/null || :
     sh "$SH" theme wallpaper default >/dev/null
     grep -q '^output \* bg #1c1e26 solid_color$' "$sway" && grep -q '^gaps outer 8$' "$sway" && grep -q '^alpha=0.95$' "$foot" && ok "theme wallpaper default: the ground follows the palette (dracula's background a shade darker, #1c1e26)" || bad "ground dracula" "$(grep -n 'bg\|gaps' "$sway")"
     [ "$(sh "$SH" theme wallpaper)" = "wallpaper default -- the background, the palette's own color a shade darker (#1c1e26); it follows the palette" ] && ok "theme wallpaper (bare): names the background and its hex" || bad "wallpaper bare ground" "$(sh "$SH" theme wallpaper)"
@@ -3675,7 +3681,9 @@ for t in pipewire wireplumber pipewire-pulse; do
       [ "$t" != pipewire ] || [ -z "$py3" ] || printf '%s -c "import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])" "$XDG_RUNTIME_DIR/pipewire-0"\n' "$py3"
       printf 'exec sleep 60\n'; } > "$H/lx/$t"
 done
-printf '#!/bin/sh\nn=0; while [ ! -f "$HOME/pipewire-pulse.pid" ] && [ "$n" -lt 100 ]; do sleep 0.05; n=$((n + 1)); done; for t in pipewire wireplumber pipewire-pulse; do [ -f "$HOME/$t.pid" ] && kill -0 "$(cat "$HOME/$t.pid")" 2>/dev/null && echo "$t runs" >&2; done; exit 0\n' > "$H/.local/bin/sway"
+# the stand-in waits for all three pid files, 10 s at most: WirePlumber starts once PipeWire's socket is there, and a busy
+# runner had pipewire-pulse up with WirePlumber's file still missing (v0.203.2's macOS run, v0.205's linux run)
+printf '#!/bin/sh\nn=0; while { [ ! -f "$HOME/pipewire.pid" ] || [ ! -f "$HOME/wireplumber.pid" ] || [ ! -f "$HOME/pipewire-pulse.pid" ]; } && [ "$n" -lt 200 ]; do sleep 0.05; n=$((n + 1)); done; for t in pipewire wireplumber pipewire-pulse; do [ -f "$HOME/$t.pid" ] && kill -0 "$(cat "$HOME/$t.pid")" 2>/dev/null && echo "$t runs" >&2; done; exit 0\n' > "$H/.local/bin/sway"
 chmod +x "$H/lx/pipewire" "$H/lx/wireplumber" "$H/lx/pipewire-pulse" "$H/.local/bin/sway"
 mkdir -p "$H/rt"; chmod 700 "$H/rt"
 t0=$(date +%s); rc=0; out=$(TEST_TTY=/dev/tty1 XDG_RUNTIME_DIR=$H/rt env -u WAYLAND_DISPLAY PATH="$H/lx:$PATH" sh "$SH" desktop 2>&1) || rc=$?
@@ -5979,11 +5987,12 @@ else
         + ([.[1:][] | .name as $n | $order | index($n)] | if . == (sort | unique) then [] else ["order"] end)
         + [.[1:][] | select((
             ((keys_unsorted == ["name", "group", "sign", "icon", "text", "cells", "bold", "state", "level", "set", "pinned", "gauge", "label", "toggle"]) or (keys_unsorted == ["name", "group", "sign", "icon", "text", "cells", "bold", "state", "set", "pinned", "gauge", "label", "toggle"])
-                or (.name == "temp" and keys_unsorted == ["name", "group", "sign", "icon", "text", "cells", "bold", "state", "level", "set", "pinned", "gauge", "unit", "label", "toggle"] and .unit == "\u00b0"))
+                or (.name == "temp" and keys_unsorted == ["name", "group", "sign", "icon", "text", "cells", "bold", "state", "level", "number", "set", "pinned", "gauge", "unit", "label", "toggle"] and .unit == "\u00b0"))
             and ([.name, .group, .sign, .icon, .text, .state, .label] | all(type == "string")) and (.icon as $i | $i == "" or ($icons | contains(" " + $i + " "))) and ([.bold, .set, .pinned, .gauge, .toggle] | all(type == "boolean")) and (.cells | type == "number" and . >= 0 and . == floor)
             and .toggle == (.name | IN("out", "kb", "pad", "media"))
             and $group[.name] == .group and (.state | IN("ok", "muted", "off", "missing", "wrong", "asks", "records")) and (.label | length) > 0 and ((.text | length) <= .cells or (.name == "media" and .cells == 16 and (.text | length) <= 100)) and .bold == (.name == "clock")
             and ((has("level") | not) or ((.level | type == "number" and . >= 0 and . <= 100 and . == floor) and (.name | IN("out", "mic", "light", "wifi", "cpu", "memory", "temp", "disk"))))
+            and ((has("number") | not) or (.name == "temp" and (.number | type == "number" and . == floor and . >= -40 and . <= 150)))   # the heat as measured (#a4-temperature)
             and ((.set | not) or (has("level") and (.name | IN("out", "mic", "light")))) and ((.pinned | not) or (.name | IN("out", "mic", "light", "wifi", "cpu", "memory", "temp", "disk"))) and ((.gauge | not) or .pinned)
         ) | not) | .name] | join(" ")' 2>/dev/null || echo unread; }
     fplain() { ! printf '%s' "$1" | jq -c '.[1:]' | grep -q "<span\|foreground\|full_text\|markup\|separator\|instance\|&amp;\|aaaaaa\|ff5555\|555555\|000000\|1e1e1e\|aa5500\|aa0000\|$pm"; }
@@ -6571,6 +6580,27 @@ DF
         && [ "$l6" = "[[\"cpu\",\"<span foreground='#555555'>cpu</span> <span foreground='#aaaaaa'>20%</span>\",8,\"cpu 20%\"],[\"memory\",\"<span foreground='#555555'>memory</span> <span foreground='#aaaaaa'>63%</span>\",11,\"memory 63% in use\"],[\"temp\",\"<span foreground='#555555'>temp</span> <span foreground='#aaaaaa'>47$deg</span>\",10,\"temperature 47$deg\"],[\"disk\",\"<span foreground='#555555'>disk</span> <span foreground='#aaaaaa'>63%</span>\",9,\"disk 63% full\"]]" ] \
         && [ "$l7" = "<span foreground='#555555'>$(printf '\342\226\243')</span> <span foreground='#aaaaaa'>20%</span> <span foreground='#555555'>$(printf '\342\226\244')</span> <span foreground='#aaaaaa'>63%</span> <span foreground='#555555'>$(printf '\342\211\213')</span> <span foreground='#aaaaaa'>47$deg</span> <span foreground='#555555'>$(printf '\342\227\224')</span> <span foreground='#aaaaaa'>63%</span>" ] \
         && ok "the vitals past their limits are wrong (the processor and the memory at 90, the heat at 85); in words each is its word, cpu, memory, temp and disk, with no icon; sway's own bar draws the ones shown, a sign of its own and the number, in signs and in words" || bad "vitals limits and words" "$_f4 | $_f5 | $l6 | $l7"
+    # the heat as measured (#a4-temperature): the number and the label in whole degrees from -40 to 150, rounded half
+    # away from zero; the level, the gauge's, 0 to 100; a value that is no reading leaves the heat off the line, and
+    # the line is still drawn (the vitals shown and pinned, as the tests above left them)
+    vitals
+    tline() { if [ "$1" = gone ]; then rm -f "$S/class/hwmon/hwmon1/temp1_input"; else printf '%s\n' "$1" > "$S/class/hwmon/hwmon1/temp1_input"; fi
+        sb | jq -r '[.[] | select(.name == "temp") | [(.number | tostring), (.level | tostring), .state, .label] | join(":")] | join("")'; }
+    _tg=''; for _tc in "105000=105:100:wrong:temperature 105$deg" "84499=84:84:ok:temperature 84$deg" "084499=84:84:ok:temperature 84$deg" "85000=85:85:wrong:temperature 85$deg" \
+        "-5000=-5:0:ok:temperature -5$deg" "-5499=-5:0:ok:temperature -5$deg" "-4500=-5:0:ok:temperature -5$deg" "150000=150:100:wrong:temperature 150$deg" "-40000=-40:0:ok:temperature -40$deg"; do
+        _tw=$(tline "${_tc%%=*}"); [ "$_tw" = "${_tc#*=}" ] || _tg="$_tg ${_tc%%=*}->[$_tw]"
+    done
+    _tb=''; for _tc in '' abc - 1e3 1234567890123456789012345 200000 -41000 gone; do
+        _tw=$(tline "$_tc"); _th=$(SPARK_SHELL_BAR=$H/pinbar sh "$SH" panel bar --list 2>&1 | grep -ic 'temperature' || :)
+        [ -z "$_tw" ] && [ "$_th" = 0 ] && [ "$(fnames "$(sb)")" = 'look lan bt wifi mic out cpu memory disk bat clock' ] || _tb="$_tb [$_tc]->[$_tw|$_th|$(fnames "$(sb)")]"
+        mkdir -p "$S/class/hwmon/hwmon1"
+    done
+    printf '105000\n' > "$S/class/hwmon/hwmon1/temp1_input"; _ts=$(sh "$SH" bar status --once | jq -r '.[] | select(.name == "temp") | .full_text')
+    printf '%s\n' -5000 > "$S/class/hwmon/hwmon1/temp1_input"; _ts2=$(sh "$SH" bar status --once | jq -r '.[] | select(.name == "temp") | .full_text')
+    [ -z "$_tg" ] && [ -z "$_tb" ] && case $_ts in *">105$deg<"*) true ;; *) false ;; esac && case $_ts2 in *">-5$deg<"*) true ;; *) false ;; esac \
+        && ok "the heat as measured: 105 and 150 read as such, red, the gauge's level 100; 84.499 is 84, with a leading zero too, 85 red; -5, -5.499 and -4.5 read -5 with a level of 0; empty, abc, a minus alone, 1e3, 25 digits, 200 and -41 degrees and a sensor gone give no heat, on the bar and in home, and the rest of the line is drawn; sway's own bar says 105 and -5" \
+        || bad "vitals heat as measured" "$_tg |$_tb | $_ts | $_ts2"
+    vitals
     # the processor's share is the one since the last line: the loop keeps its sample, and the next line reads the change
     : > "$H/bar.out"
     vitals 100 100 800; sh -c 'SPARK_BAR=1 exec sh "$1" bar status' x "$SH" < /dev/null > "$H/bar.out" 2> "$H/bar.err" & bp=$!
@@ -7949,6 +7979,24 @@ done
 # no module starts a session by itself: what is left running goes through apart, the one place that sheds
 _apg=$(grep -n 'setsid' "$REPO"/src/*.sh /dev/null | grep -v "^$REPO/src/core.sh:" || :)
 [ -z "$_apg" ] && ok "no module calls setsid by itself: what a call leaves running starts through apart" || bad "a launch past apart" "$_apg"
+# a tool that reads a file of anyone's (files_tool, src/preview.sh) holds nothing of a dialog's: 8 and 9 were closed for
+# it and 12 went through, with the three names (v0.203). Its status and its output stay the call's
+if command -v python3 >/dev/null 2>&1; then
+    rm -f "$H/apart.out"
+    _fto=$(python3 -I -c 'import os, subprocess, sys
+for fd in (8, 9, 12):
+    os.dup2(os.open(sys.argv[1], os.O_RDONLY | os.O_NONBLOCK), fd)
+env = dict(os.environ, SPARK_SHELL_AUTH_AGENT_FD="8", SPARK_SHELL_AUTH_FD="9", SPARK_SHELL_LIFETIME_FD="12")
+sys.exit(subprocess.run(sys.argv[2:], pass_fds=(8, 9, 12), env=env).returncode)' "$H/apart.held" \
+        sh -c 'REPO=$1; . "$1/src/core.sh"; . "$1/src/preview.sh"; FILES_TOOL_T=20
+            files_tool sh "$2/apart-child" "$2/apart.out" </dev/null; echo "child $?"; files_tool sh -c "echo said; exit 7" </dev/null; echo "status $?"' files "$REPO" "$H" 2>&1) || :
+    grep -qx ran "$H/apart.out" && ! grep -q 'apart\.held' "$H/apart.out" && ! grep -q '^SPARK_SHELL_' "$H/apart.out" \
+        && [ "$_fto" = "child 0
+said
+status 7" ] \
+        && ok "files_tool beside a dialog's descriptors 8, 9 and 12: the tool holds none of them nor their names; its output and its status are the call's" \
+        || bad "files_tool holds a dialog's" "$_fto | $(tr '\n' ' ' < "$H/apart.out" 2>&1)"
+fi
 # the accounts helper's root rule: every way sudo -l says "every command as root" counts (Debian's (ALL : ALL) ALL was
 # missed once, so an administrator who may not run everything could change one who may), a single command does not
 _ra=$(sed -n "s/^ROOT_ALL='\(.*\)'$/\1/p" "$REPO/template/usr/local/lib/spark-shell/accounts")
@@ -8267,7 +8315,12 @@ ans 1 | jq -e --arg f "$nfg" --arg b "$nbg" '.result.structuredContent.palette |
 [ "$(ans 2 | jq -r .error.code)" = -32602 ] && ans 2 | jq -e '.error.message | startswith("theme_palette: name is one of ") and contains("nord") and contains("none")' >/dev/null && [ "$(ans 3 | jq -r .error.message)" = "theme_text: size is one of bigger, smaller, $(awk 'BEGIN { for (i = 6; i <= 40; i++) printf "%s%d", (i > 6 ? ", " : ""), i }')" ] && [ "$(ans 4 | jq -r .error.message)" = 'theme_alpha: no argument x' ] \
     && [ "$(ans 5 | jq -r .error.message)" = 'no tool wifi_connect in theme' ] && [ "$(ans 6 | jq -r .error.code)" = -32602 ] && [ "$(ans 7 | jq -r .error.message)" = 'theme_alpha: value is a number, 0 to 1' ] \
     && ok "provide: a palette no row offers is outside the schema's enum, -32602 with the names; an argument outside its schema, an argument it lacks, another section's tool and a name of another shape are -32602" || bad "provide refusals" "$(cat "$H/mcp.out")"
-mcp theme "$(call 1 theme_palette '{"name":"none"}')"; grep -q '^THEME=none$' "$HOME/.config/spark-shell/config" && ok "provide: the undo, called as a tool, puts the palette back" || bad "provide undo" "$(cat "$H/mcp.out")"
+mcp theme "$(call 1 theme_palette '{"name":"none"}')"; grep -q '^THEME=none$' "$HOME/.config/spark-shell/config" && [ "$(ans 1 | jq -c '.result.structuredContent.undo')" = '{"name":"theme_palette","arguments":{"name":"nord"}}' ] \
+    && ok "provide: the undo, called as a tool, puts the palette back; no theme picked from a theme carries its own undo, back to it" || bad "provide undo" "$(cat "$H/mcp.out")"
+# no theme picked again while it is in use (home's row, checked): the config's bytes as they were, an answer and no error
+cp "$HOME/.config/spark-shell/config" "$H/cfg.none"; mcp theme "$(call 1 theme_palette '{"name":"none"}')"
+cmp -s "$HOME/.config/spark-shell/config" "$H/cfg.none" && [ "$(ans 1 | jq -r '.result.isError')" = false ] && [ -n "$(ans 1 | jq -r '.result.structuredContent.receipt // empty')" ] \
+    && ok "provide: no theme picked while in use changes nothing and says so ($(ans 1 | jq -r '.result.structuredContent.receipt'))" || bad "provide none again" "$(cat "$H/mcp.out" | head -c 400)"
 mcp theme "$init" '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$(rq 2 tools/list)"
 ans 2 | jq -e '.result.tools[] | select(.name == "theme_palette") | .inputSchema.properties.name.enum | index("nord") != null and index("none") != null and length > 10 and (map(select(test("^[A-Za-z0-9._-]+$"))) | length) == length' >/dev/null \
     && ok "provide theme: theme NAME takes an enum of every palette, every saved theme and none, so a model under the grammar writes a real name only (#95)" || bad "theme enum" "$(ans 2 | jq -c '.result.tools[] | select(.name == "theme_palette") | .inputSchema')"
@@ -8725,7 +8778,7 @@ STUB
 cat > "$H/pvb/mpv" <<'STUB'
 #!/bin/sh
 echo "$*" >> "$HOME/mpv.log"; us=$(printf '\037')
-case $* in *--lavfi-complex=*) [ -z "${SLOW_WAVE:-}" ] || sleep 8 ;; esac   # a long sound's waveform (#124)
+case $* in *--lavfi-complex=*) [ -z "${SLOW_WAVE:-}" ] || sleep 8.25 ;; esac   # a long sound's waveform (#124); a time no other test sleeps, to find it by
 for a; do case $a in --vo-image-outdir=*) cp "$REPO_PNG" "${a#*=}/00000001.png" ;; --no-video) exec sleep 41 ;; esac; done
 for a; do f=$a; done
 case $* in *--wayland-app-id=spark-preview*) [ -z "${VIDEO_PLAYS:-}" ] || sleep "$VIDEO_PLAYS" ;; esac   # a video that plays on (#172)
@@ -8830,6 +8883,11 @@ mcpv "$(call 2 files_play "$(jq -cn --arg p "$PVR/song.flac" '{path: $p, at: 12.
 _t0=$(date +%s); ( SLOW_WAVE=1 mcpv "$(pvr 2 "$PVR/song.flac")" ); _t1=$(date +%s)
 page 2 | jq -e '(.sound.picture | endswith("-sound.png")) and .sound.wave == 160 and .play.name == "files_play" and .seconds == 20.5' >/dev/null && [ $((_t1 - _t0)) -le 5 ] \
     && ok "provide files: a long sound's page comes at once with its facts and Play, its waveform drawn aside at an idle priority and named for the dialog to draw when it is there (#124)" || bad "preview sound aside" "$((_t1 - _t0)) s $(page 2)"
+# the tool drawing it ends with its provider: only the shell around it was ended, so mpv drew on under init for its whole
+# time, 300 s for a real sound, with nobody to read the picture (v0.203)
+_i=0; while [ "$_i" -lt 10 ] && ps -A -o args= 2>/dev/null | grep -q '^sleep 8\.25$'; do sleep 0.1; _i=$((_i + 1)); done
+! ps -A -o args= 2>/dev/null | grep -q '^sleep 8\.25$' \
+    && ok "provide files: a sound's picture still being drawn when its provider ends is ended with it, and all it started, within a second" || bad "sound tool runs on" "$(ps -A -o pid=,args= 2>/dev/null | grep 'sleep 8\.25\|[m]pv ' | head -5)"
 # a picture stopped before it is drawn takes its folder with it: mpv's folder stayed in the temp folder, the picture in it, each time
 _st=$(tmpd); rm -rf "$F2/.cache/spark-shell"; ( TMPDIR=$_st SLOW_WAVE=1 mcpv "$(pvr 2 "$PVR/song.flac")" )
 _i=0; while [ "$_i" -lt 100 ] && [ -n "$(ls -A "$_st")" ]; do sleep 0.1; _i=$((_i + 1)); done   # ten seconds: a loaded runner took more than three (Void's row, 2026-11-26)
@@ -9510,25 +9568,28 @@ _want=$(jq -cn --arg d "$_day" --arg p "$REPO" --arg n "$(grep -c '^- ' "$REPO/C
        ["about:license", "license", ["MIT"], ["MIT", "LICENSE in " + $p], "spark-shell://about/page/YWJvdXQ6bGljZW5zZQ", null, "blank"],
        ["about:credits", "credits", [$n + " projects and their licenses"], [$n + " projects and their licenses", "CREDITS.md in " + $p], "spark-shell://about/page/YWJvdXQ6Y3JlZGl0cw", null, "blank"],
        ["about:installed", "installed at " + $p, [], null, null, null, "blank"],
-       ["about:open", "spark-shell " + $v, [], null, null, "about_open", "opens"]]')
+       ["about:open", "spark-shell " + $v, [], null, null, "about_open", "opens"],
+       ["about:voice", "voice", [], null, null, null, "blank"]]')
 [ "$(jq -r '[.rows[] | select(.id | startswith("about:key:"))] | length' "$H/about.json")" = 24 ] \
     && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key:")) | [.group, .text, .key]][0, 1, 2, 3, 4, 6, 7, 9, 16, 17]' "$H/about.json" | paste -sd ' ' -)" = '["windows","open a terminal","Super+Return"] ["windows","close the window","Super+q"] ["windows","focus a window","Super+arrow"] ["windows","place or resize the window","Super+Ctrl+arrow"] ["windows","send the window to the next screen","Super+Ctrl+arrow twice"] ["windows","maximize or restore the window","Super+Shift+f"] ["windows","minimize the window","Super+m"] ["windows","float or tile the window","Super+Shift+Space"] ["workspaces","previous or next workspace","Super+PageUp PageDown"] ["desktop","open home","Super+Space"]' ] \
     && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key:")) | .group] | unique' "$H/about.json")" = '["desktop","windows","workspaces"]' ] \
     && [ "$(jq -c '.short' "$H/about.json")" = '["about:open"]' ] && jq -e '.rows[] | select(.id == "about:open") | .tool.name == "about_open"' "$H/about.json" >/dev/null \
     && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key") | not) | [.id, .text, .columns, .wide, .page, .tool.name, .sign]]' "$H/about.json")" = "$_want" ] \
-    && ok "provide about: the facts by id (released, installed), project with its tool, license and credits with their pages, the short form that opens it; then help's 24 desktop rows, what you do with its key, under windows, workspaces and desktop (the dialog design notes, v0.129); with no sway config, the template's keys" || bad "about rows" "$(jq -c '[.rows[] | select(.id | startswith("about:key")) | [.text, .key]]' "$H/about.json")"
+    && [ "$(jq -r '.rows[] | select(.id == "about:voice") | .key' "$H/about.json")" = '' ] \
+    && ok "provide about: the facts by id (released, installed), project with its tool, license and credits with their pages, the short form that opens it; then help's 24 desktop rows, what you do with its key, under windows, workspaces and desktop, and voice's row with no key where voice is not set up (the dialog design notes, v0.129); with no sway config, the template's keys" || bad "about rows" "$(jq -c '[.rows[] | select(.id | startswith("about:key")) | [.text, .key]]' "$H/about.json")"
 # help's keys are the ones sway binds now (v0.176): your sway config and the files it includes, in sway's order. A key
-# rebound in config.d shows its new key, an action unbound leaves help, and a key another binding takes leaves its row
+# rebound in config.d shows its new key, an action unbound stays with no key (help says not bound, #a4-help), and a
+# key another binding takes leaves its row
 mkdir -p "$HOME/.config/sway/config.d"
 sed -e "s|@REPO@|$REPO|g" -e "s|@HOME@|$HOME|g" -e '/^@[A-Z_]*@/d' -e 's/^bindsym \$mod+Shift+f /bindsym $mod+Ctrl+Return /' "$REPO/template/.config/sway/config" > "$HOME/.config/sway/config"
 printf '%s\n' 'unbindsym $mod+Return' 'bindsym $mod+t exec $term' 'unbindsym $mod+Print' 'bindsym $mod+Left focus output left' > "$HOME/.config/sway/config.d/mine"
 mcp_wire "$(rq 1 resources/read '{"uri":"spark-shell://about/rows"}')" | sh "$SH" provide about | jq -r 'select(.id == 1) | .result.contents[0].text' > "$H/about.json"
 _hk=$(jq -c '[.rows[] | select(.id | startswith("about:key:")) | [.text, .key]]' "$H/about.json")
-[ "$(printf '%s' "$_hk" | jq -r 'length')" = 23 ] && [ "$(printf '%s' "$_hk" | jq -r 'map(select(.[0] == "open a terminal"))[0][1]')" = 'Super+t' ] \
+[ "$(printf '%s' "$_hk" | jq -r 'length')" = 24 ] && [ "$(printf '%s' "$_hk" | jq -r 'map(select(.[0] == "open a terminal"))[0][1]')" = 'Super+t' ] \
     && [ "$(printf '%s' "$_hk" | jq -r 'map(select(.[0] == "maximize or restore the window"))[0][1]')" = 'Super+Ctrl+Return' ] \
-    && [ "$(printf '%s' "$_hk" | jq -r 'map(select(.[0] == "capture the window")) | length')" = 0 ] \
+    && [ "$(printf '%s' "$_hk" | jq -c 'map(select(.[0] == "capture the window"))')" = '[["capture the window",""]]' ] \
     && [ "$(printf '%s' "$_hk" | jq -r 'map(select(.[0] == "focus a window"))[0][1]')" = 'Super+Right Up Down' ] \
-    && ok "provide about: help reads ~/.config/sway/config and its config.d, a key rebound there or in the config shows its new key (maximize, the terminal), an action unbound leaves help, a key another binding took leaves its row" || bad "help keys from the sway config" "$_hk"
+    && ok "provide about: help reads ~/.config/sway/config and its config.d, a key rebound there or in the config shows its new key (maximize, the terminal), an action unbound stays with no key, a key another binding took leaves its row" || bad "help keys from the sway config" "$_hk"
 rm -rf "$HOME/.config/sway"
 # a desktop-keys.json it cannot read, and a sway config that binds none of the actions: help shows the template's keys
 aboutkeys() { mcp_wire "$(rq 1 resources/read '{"uri":"spark-shell://about/rows"}')" | sh "$SH" provide about | jq -r 'select(.id == 1) | .result.contents[0].text' | jq -r '[.rows[] | select(.id | startswith("about:key:")) | .key] | "\(length) \(.[6])"'; }
@@ -10348,9 +10409,9 @@ y3=$(ans 3 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.gro
 y4=$(ans 4 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.group == "manage") | .text] | join(" ")')
 [ "$y1" = "$_settings" ] \
     && printf '%s' "$y2" | grep -q '^new theme:from the look in use:|new theme:from a picture:|new theme:from a theme file:|new theme:a copy of [a-z-]*:|' \
-    && printf '%s' "$y2" | grep -q 'yours:sea-two:rename,duplicate,delete' && [ "$y3" = 'theme_rename theme_duplicate theme_delete theme_export' ] && [ "$y4" = 'duplicate as yours' ] \
+    && printf '%s' "$y2" | grep -q '|no theme:terminal default colors:|' && printf '%s' "$y2" | grep -q 'yours:sea-two:rename,duplicate,delete' && [ "$y3" = 'theme_rename theme_duplicate theme_delete theme_export' ] && [ "$y4" = 'duplicate as yours' ] \
     && ans 5 | jq -e '.result.isError == false and .result.structuredContent.undo.name == "theme_rename"' >/dev/null && [ -d "$th_dir/nord-two" ] \
-    && ok "provide theme: Your themes in place of Manage themes: the ways to make one, then each theme of yours with rename, duplicate and delete; its page has them too, a bundled one Duplicate as yours; rename from the dialog, its undo the name back" \
+    && ok "provide theme: Your themes in place of Manage themes: the ways to make one, the way back to no theme, then each theme of yours with rename, duplicate and delete; its page has them too, a bundled one Duplicate as yours; rename from the dialog, its undo the name back" \
     || bad "your themes" "$y1 | $y2 | $y3 | $y4 | $(ans 5 | head -c 300)"
 # a theme of yours under a bundled work's name (one imported before a release bundled it) is that work in the gallery and
 # no row of Your themes: the row counts what its page lists, never the folders (3 themes over a page of two, v0.169)
@@ -11013,6 +11074,14 @@ EOF
     out=$(sh "$SH" theme save 2>&1 | sed -n 1p)
     [ "$out" = "saved sunny ($th_dir/sunny) -- spark-shell theme sunny brings the look back" ] && [ -f "$th_dir/sunny/sunny.png" ] && grep -qx 'PICTURE=sunny.png' "$th_dir/sunny/look.env" && grep -qx "WALLPAPER=$th_dir/sunny/sunny.png" "$cfg" \
         && ok "theme save (bare) on a look: kept under its own name, the picture copied into the folder, the wallpaper now the folder's copy" || bad "theme save look" "$out $(ls "$th_dir/sunny" 2>&1; grep WALLPAPER "$cfg")"
+    # no theme takes a theme of yours' picture with it (it is the theme's, in its folder); back brings both; a picture of yours stays
+    sh "$SH" theme none >/dev/null 2>&1 || :; _tn1=$(grep '^THEME=\|^WALLPAPER=' "$cfg" | sort | paste -sd' ' -)
+    sh "$SH" theme back >/dev/null 2>&1 || :; _tn2=$(grep '^THEME=\|^WALLPAPER=' "$cfg" | sort | paste -sd' ' -)
+    grep -v '^WALLPAPER=' "$cfg" > "$H/cfg.tn"; printf 'WALLPAPER=%s\n' "$HOME/pictures/sunny.png" >> "$H/cfg.tn"; cp "$H/cfg.tn" "$cfg"   # a picture of yours under the theme (as theme wallpaper sets it; a Mac has no such verb)
+    sh "$SH" theme none >/dev/null 2>&1 || :; _tn3=$(sed -n 's/^WALLPAPER=//p' "$cfg")
+    [ "$_tn1" = 'THEME=none WALLPAPER=default' ] && [ "$_tn2" = "THEME=sunny WALLPAPER=$th_dir/sunny/sunny.png" ] && [ "$_tn3" = "$HOME/pictures/sunny.png" ] \
+        && ok "theme none: a theme of yours' picture goes with it (default), theme back brings the theme and its picture, a picture of yours stays" || bad "theme none picture" "$_tn1 | $_tn2 | $_tn3"
+    sh "$SH" theme sunny >/dev/null 2>&1 || :
     # a theme from a picture picks every part too (#247, arc 4): the face, the family and the animation the words asked for, else
     # the face and the family in use and the animation the colors suggest; a pick off its list refused in one line
     cp "$cfg" "$H/cfg.picks"; cp "$H/pic.png" "$HOME/pictures/meadowpic.png"

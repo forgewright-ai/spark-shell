@@ -568,7 +568,8 @@ help_keys() {   # -> SUBJECT<tab>WHAT<tab>ACTIONS[<tab>WORDS], a desktop key a r
         "desktop	capture an area	desktop.desktop-capture-area" \
         "desktop	capture the window	desktop.desktop-capture-window" \
         "desktop	next keyboard layout	desktop.desktop-keyboard-next" \
-        "desktop	put the keyboard on the bar	desktop.bar-keys"
+        "desktop	put the keyboard on the bar	desktop.bar-keys" \
+        "voice	hold to talk	home.open"
 }
 provide_about_rows() {   # -> the about section's rows resource: the facts, project, license, credits, then help's keys
     _av=$(panel_version); _ad=''
@@ -576,20 +577,24 @@ provide_about_rows() {   # -> the about section's rows resource: the facts, proj
     _ap=$REPO; case $_ap in "$HOME"/*) _ap="~${_ap#"$HOME"}" ;; esac
     _an=$(grep -c '^- ' "$REPO/CREDITS.md" 2>/dev/null || echo 0)
     # the keys as sway loaded its config and the files it includes, else as the config file or the template binds them
+    # voice's row carries the key that talks only where voice is set up here (help's voice part, #a4-help)
+    _avo=no; ! voice_here 2>/dev/null || _avo=yes
     help_keys | python3 "$REPO/lib/home.py" help "$(wm_config_template)" "$(wm_config_file)" 2>/dev/null \
-        | scrub_text | jq -Rn --arg v "$_av" --arg d "$_ad" --arg p "$_ap" --arg n "$_an" --slurpfile T "$(lang_json)" '
+        | scrub_text | jq -Rn --arg v "$_av" --arg d "$_ad" --arg p "$_ap" --arg n "$_an" --arg voice "$_avo" --slurpfile T "$(lang_json)" '
         def tr: ($T[0][.] // .);
         def trf($a): tr | sub("%s"; $a);
         def b64: @base64 | gsub("="; "") | gsub("[+]"; "-") | gsub("/"; "_");
         def row(id; text; tool; cols): {id: id, sign: "blank", text: text, tool: tool, more: [], columns: cols, children: null, group: null};
-        [inputs | split("\t") | select(length == 3)] | to_entries | map(.key as $i | .value as $r
-            | row("about:key:" + ($i | tostring); $r[1]; null; []) | .group = $r[0] | .key = $r[2]) as $keys
+        [inputs | split("\t") | select(length == 3)] as $all
+        | ([$all[] | select(.[0] != "voice")] | to_entries | map(.key as $i | .value as $r
+            | row("about:key:" + ($i | tostring); $r[1]; null; []) | .group = $r[0] | .key = $r[2])) as $keys
+        | ([$all[] | select(.[0] == "voice")][0] as $t | [row("about:voice"; "voice"; null; []) | .key = (if $voice == "yes" and $t != null then $t[2] else "" end)]) as $voice_row
         | (if $d == "" then [] else [row("about:released"; ("released %s" | trf($d)); null; [])] end)
           + [(row("about:project"; "project"; {name: "about_site", arguments: {}}; ["github.com/forgewright-ai/spark-shell"]) | .sign = "opens" | .wide = [("opens in the browser" | tr)]),
              (row("about:license"; "license"; null; ["MIT"]) | .wide = ["MIT", ("LICENSE in %s" | trf($p))] | .page = ("spark-shell://about/page/" + ("about:license" | b64))),
              (row("about:credits"; "credits"; null; [("%s projects and their licenses" | trf($n))]) | .wide = [("%s projects and their licenses" | trf($n)), ("CREDITS.md in %s" | trf($p))] | .page = ("spark-shell://about/page/" + ("about:credits" | b64))),
              row("about:installed"; ("installed at %s" | trf($p)); null; []),
              (row("about:open"; "spark-shell " + $v; {name: "about_open", arguments: {}}; []) | .sign = "opens")]
-          + $keys
+          + $keys + $voice_row
         | {title: "about", rows: ., short: ["about:open"]}'
 }

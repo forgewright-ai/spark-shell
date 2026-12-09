@@ -3604,6 +3604,9 @@ msgstr "eliminar definitivamente"
 msgid "new theme"
 msgstr "tema nuevo"
 
+msgid "no theme"
+msgstr "sin tema"
+
 msgid "from the look in use"
 msgstr "del aspecto en uso"
 
@@ -10084,3 +10087,156 @@ msgstr "No queda ningún programa tuyo que detener."
 
 msgid "open System"
 msgstr "abrir Sistema"
+
+msgid "not bound"
+msgstr "sin tecla"
+
+msgid "the desktop's keys are not set up here (spark-shell on desktop)"
+msgstr "las teclas del escritorio no están configuradas aquí (spark-shell on desktop)"
+
+msgid "voice is not set up here (spark-shell on desktop)"
+msgstr "la voz no está configurada aquí (spark-shell on desktop)"
+
+msgid "the README is not here"
+msgstr "el README no está aquí"
+
+msgid "help says nothing of that: %s asks spark"
+msgstr "la ayuda no dice nada de eso: %s le pregunta a spark"
+
+msgid "change keys: ~/.config/spark-shell/home-keys.json for home, ~/.config/sway/config.d for the desktop"
+msgstr "cambiar teclas: ~/.config/spark-shell/home-keys.json para el inicio, ~/.config/sway/config.d para el escritorio"
+
+msgid "this computer has no %s page"
+msgstr "este equipo no tiene la página %s"
+
+msgid "the README is longer: its first megabyte is shown"
+msgstr "el README es más largo: se muestra su primer megabyte"
+
+msgid "this page"
+msgstr "esta página"
+
+msgid "keys"
+msgstr "teclas"
+
+msgid "voice"
+msgstr "voz"
+
+msgid "mouse and touch"
+msgstr "ratón y tacto"
+
+msgid "common tasks"
+msgstr "tareas comunes"
+
+msgid "when something is wrong"
+msgstr "cuando algo falla"
+
+msgid "documentation"
+msgstr "documentación"
+
+msgid "your folders and files: open, copy, move and trash them"
+msgstr "tus carpetas y archivos: abrirlos, copiarlos, moverlos y enviarlos a la papelera"
+
+msgid "one file, as large as the window"
+msgstr "un archivo, tan grande como la ventana"
+
+msgid "the notes you keep"
+msgstr "las notas que guardas"
+
+msgid "the month and your reminders"
+msgstr "el mes y tus recordatorios"
+
+msgid "the apps on this computer, by category"
+msgstr "las aplicaciones de este equipo, por categoría"
+
+msgid "the bar's modules and their order"
+msgstr "los módulos de la barra y su orden"
+
+msgid "your screens: their size, scale and place"
+msgstr "tus pantallas: su tamaño, escala y posición"
+
+msgid "click"
+msgstr "clic"
+
+msgid "light a row; a click on a lit row opens it"
+msgstr "ilumina una fila; un clic en una fila iluminada la abre"
+
+msgid "show the actions of the row under it"
+msgstr "muestra las acciones de la fila que tiene debajo"
+
+msgid "tap"
+msgstr "toque"
+
+msgid "as a click: light a row, a second tap opens it"
+msgstr "como un clic: ilumina una fila, un segundo toque la abre"
+
+msgid "scroll"
+msgstr "desplazar"
+
+msgid "move through the list or the page"
+msgstr "recorre la lista o la página"
+
+msgid "drag"
+msgstr "arrastrar"
+
+msgid "move a window by its title, or a module of the bar"
+msgstr "mueve una ventana por su título, o un módulo de la barra"
+
+msgid "touch keypad"
+msgstr "teclado táctil"
+
+msgid "the keys on the screen when no keyboard is there"
+msgstr "las teclas en la pantalla cuando no hay teclado"
+
+msgid "open an app"
+msgstr "abrir una aplicación"
+
+msgid "copy or move a file"
+msgstr "copiar o mover un archivo"
+
+msgid "move a window to another screen"
+msgstr "mover una ventana a otra pantalla"
+
+msgid "join a Wi-Fi network"
+msgstr "conectarse a una red Wi-Fi"
+
+msgid "change the theme"
+msgstr "cambiar el tema"
+
+msgid "take a screenshot"
+msgstr "hacer una captura de pantalla"
+
+msgid "set a reminder"
+msgstr "poner un recordatorio"
+
+msgid "find something you copied"
+msgstr "encontrar algo que copiaste"
+
+msgid "no sound: check the output and its level"
+msgstr "sin sonido: revisa la salida y su nivel"
+
+msgid "no network: check the wire or the Wi-Fi"
+msgstr "sin red: revisa el cable o el Wi-Fi"
+
+msgid "a screen is wrong: check its size, scale and place"
+msgstr "una pantalla se ve mal: revisa su tamaño, escala y posición"
+
+msgid "the bar is missing: check that it is shown"
+msgstr "falta la barra: revisa que esté visible"
+
+msgid "voice does not hear: check the microphone and its level"
+msgstr "la voz no oye: revisa el micrófono y su nivel"
+
+msgid "the desktop is slow: see what runs and what it takes"
+msgstr "el escritorio va lento: mira qué se ejecuta y cuánto consume"
+
+msgid "read the README"
+msgstr "leer el README"
+
+msgid "hold the key and talk: the words go to the window in use"
+msgstr "mantén la tecla y habla: las palabras van a la ventana en uso"
+
+msgid "let the key go: the words stop"
+msgstr "suelta la tecla: las palabras paran"
+
+msgid "move to another window: nothing more is typed"
+msgstr "pasa a otra ventana: no se escribe nada más"

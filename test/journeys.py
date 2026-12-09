@@ -341,6 +341,29 @@ def notifications(d):
     d.until(lambda: shown() == [] and stack() is None, "the screen clear after dismiss", 15, Broken)
     if state().get("unseen") != 0:
         raise Broken("each was sent away by hand, and the count still says %s" % state().get("unseen"))
+    # one brought back from the history is closed: drawn with no keys, and a click on it reaches nobody
+    asked = d.out / "reply.txt"
+    with open(str(asked), "w") as out:
+        d.procs.append(subprocess.Popen(["notify-send", "-a", "chat", "-A", "reply=Reply", "four", "asks back"], env=d.env, cwd=str(d.home), stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL))
+    d.until(lambda: shown() == ["four"], "the one with a key on the screen", 20, Broken)
+    keyed = d.until(stack, "it drawn with its key", 15, Broken)
+    d.shell("desktop", "notifications", "dismiss")
+    d.until(lambda: shown() == [] and stack() is None, "it sent away", 15, Broken)
+    d.shell("desktop", "notifications", "restore")
+    d.until(lambda: shown() == ["four"], "it on the screen again", 15, Broken)
+    bare = d.until(stack, "it drawn again", 15, Broken)
+    time.sleep(0.6)
+    d.sh("grim", str(d.out / "restored.png"), seconds=20)   # for a look: the card with no key
+    if bare[3] - bare[1] >= keyed[3] - keyed[1]:
+        raise Broken("brought back, it is drawn as tall as with its key: %s, then %s" % (keyed, bare))
+    pointer = Pointer(d.env)
+    pointer.click(round((bare[0] + 60) * 1440 / width), round((bare[1] + 16) * 1000 / height))
+    time.sleep(1.5)
+    pointer.close()
+    if shown() != ["four"] or asked.read_text().strip():
+        raise Broken("a click on one brought back did something: on the screen %s, its app heard %r" % (shown(), asked.read_text()))
+    d.shell("desktop", "notifications", "dismiss")
+    d.until(lambda: shown() == [] and stack() is None, "the screen clear again", 15, Broken)
     # do not disturb: one waits in the list, unseen and undrawn; a critical one shows
     d.shell("desktop", "notifications", "do-not-disturb", "on")
     send("-a", "mail", "quiet", "waits")
@@ -432,6 +455,44 @@ def arrange(d):
     d.reload_is_nothing()
 
 
+def help(d):
+    """Help (#a4-help) by its keys, with pictures: F1 from home, a task found by a few letters opened by Enter and Esc
+    back to help with its words and its row, F1 from files with files' keys first. The click and the tap are the
+    dialog's tests (tests/help.rs): the row is a pick where it is drawn, and a touch is the click's own down and up. A
+    click of the proof's virtual pointer did not reach the dialog's list here: a card of its own."""
+    def titled(words, kind=Broken):
+        d.until(lambda: words in ((d.dialog() or {}).get("name") or ""), "the dialog's %s" % words, kind=kind)
+        time.sleep(0.8)   # its rows drawn
+
+    def shot(name):
+        d.sh("grim", str(d.out / (name + ".png")), seconds=20)
+
+    open_home(d, "1")
+    d.key("-k", "F1")
+    titled("help")
+    shot("help-home")
+    d.key("theme")
+    d.key("-k", "Down", "-k", "Return")
+    titled("theme")
+    shot("help-task")
+    d.key("-k", "Escape")
+    titled("help")
+    shot("help-back")
+    d.key("-k", "Escape", "-k", "Escape")
+    d.shell("desktop", "home", "files")
+    titled("files", NotRun)
+    d.key("-k", "F1")
+    titled("help")
+    shot("help-files")
+    d.key("-k", "Escape")
+    d.whole()
+
+
+def help_light(d):
+    """Help in a light theme, as help() walks it."""
+    help(d)
+
+
 def clipboard(d):
     """The clipboard's history by its keys: Super+Shift+V opens it, a few letters filter, Enter copies one back and
     closes, Delete removes the lit entry, clear history empties it. What is kept is read from its file."""
@@ -482,10 +543,10 @@ def clipboard(d):
     d.whole()
 
 
-SCREENS = {"home": ((1280, 720, "normal"),), "clipboard": ((1280, 720, "normal"),), "loops": ((1080, 1920, "90"), (1280, 720, "normal")), "notifications": ((1280, 720, "normal"),),
+SCREENS = {"home": ((1280, 720, "normal"),), "clipboard": ((1280, 720, "normal"),), "help": ((1280, 720, "normal"),), "help_light": ((1280, 720, "normal"),), "loops": ((1080, 1920, "90"), (1280, 720, "normal")), "notifications": ((1280, 720, "normal"),),
            "arrange": ((1280, 720, "normal"),)}
-KEYS = {"matrix": {"BAR_TRAY": "yes"}, "clipboard": {"CLIPBOARD_HISTORY": "yes"}}
-JOURNEYS = {f.__name__: f for f in (home, live, moves, matrix, tabs, loops, notifications, arrange, clipboard)}
+KEYS = {"matrix": {"BAR_TRAY": "yes"}, "clipboard": {"CLIPBOARD_HISTORY": "yes"}, "help": {"THEME": "nord"}, "help_light": {"THEME": "one-light"}}
+JOURNEYS = {f.__name__: f for f in (home, live, moves, matrix, tabs, loops, notifications, arrange, clipboard, help, help_light)}
 
 
 MARK = ".spark-shell-journey"
