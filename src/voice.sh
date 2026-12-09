@@ -109,7 +109,7 @@ voice_now_ms() {   # -> the time in milliseconds; where date has no nanoseconds 
     _vnm=$(date +%s%N 2>/dev/null)
     case $_vnm in ''|*[!0-9]*) printf '%s\n' "$(( $(date +%s) * 1000 ))" ;; *) printf '%s\n' "$(( _vnm / 1000000 ))" ;; esac
 }
-voice_session() { ( setsid sh "$REPO/spark-shell" desktop voice --listen "$1" </dev/null >/dev/null 2>>"$(voice_run_dir)/log" & ); }   # voice_session hold|now -- voice_listen, apart
+voice_session() { ( apart sh "$REPO/spark-shell" desktop voice --listen "$1" </dev/null >/dev/null 2>>"$(voice_run_dir)/log" & ); }   # voice_session hold|now -- voice_listen, apart
 voice_no() {   # voice_no WHY [DETAIL] -- nothing is heard, said where each is read: a notification, and the session's log
     voice_drop_want
     mkdir_private "$(voice_run_dir)"

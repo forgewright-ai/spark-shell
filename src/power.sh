@@ -7,7 +7,7 @@ about_site() {
     _as=https://github.com/forgewright-ai/spark-shell
     if [ "$OS" = Darwin ]; then open "$_as" >/dev/null 2>&1 || { echo "$(tl 'the browser did not open')"; return 1; }
     else command -v xdg-open >/dev/null 2>&1 || { echo "$(tl 'xdg-open is not installed, so nothing opens the page')"; return 1; }
-        ( xdg-open "$_as" >/dev/null 2>&1 </dev/null 3>&- 4<&- 5>&- & ); fi
+        ( apart xdg-open "$_as" >/dev/null 2>&1 </dev/null & ); fi
     : > "$TMP/opened"; echo "$(tl 'opened in the browser')"
 }
 power_tool() {   # -> systemd | sudo | nothing

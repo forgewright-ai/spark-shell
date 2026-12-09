@@ -57,7 +57,7 @@ vault_copy() {   # vault_copy ID -- the password on the clipboard for VAULT_COPY
     # the password goes from the keyring to the clipboard's holder through one pipe; the holder outlives this step
     vault_py list 2>/dev/null | cut -f1 | grep -qx "$1" || { echo "$(tl 'no such entry, or the keyring is locked')"; return 1; }
     # the holder says held once the clipboard holds it, and lets the pipe go: copied is said only then
-    _vcs=$(vault_py secret "$1" 2>/dev/null | setsid "$DIALOG_BIN" clip --for "$VAULT_COPY_SECONDS" 2>/dev/null) || :
+    _vcs=$(vault_py secret "$1" 2>/dev/null | apart "$DIALOG_BIN" clip --for "$VAULT_COPY_SECONDS" 2>/dev/null) || :
     case $_vcs in
         held) echo "$(tl 'copied: the clipboard clears in %s seconds' "$VAULT_COPY_SECONDS")" ;;
         'no: '*) printf '%s\n' "$(tl 'not copied: %s' "${_vcs#no: }")"; return 1 ;;
