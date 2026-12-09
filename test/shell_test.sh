@@ -5969,11 +5969,12 @@ else
         + ([.[1:][] | .name as $n | $order | index($n)] | if . == (sort | unique) then [] else ["order"] end)
         + [.[1:][] | select((
             ((keys_unsorted == ["name", "group", "sign", "icon", "text", "cells", "bold", "state", "level", "set", "pinned", "gauge", "label", "toggle"]) or (keys_unsorted == ["name", "group", "sign", "icon", "text", "cells", "bold", "state", "set", "pinned", "gauge", "label", "toggle"])
-                or (.name == "temp" and keys_unsorted == ["name", "group", "sign", "icon", "text", "cells", "bold", "state", "level", "set", "pinned", "gauge", "unit", "label", "toggle"] and .unit == "\u00b0"))
+                or (.name == "temp" and keys_unsorted == ["name", "group", "sign", "icon", "text", "cells", "bold", "state", "level", "number", "set", "pinned", "gauge", "unit", "label", "toggle"] and .unit == "\u00b0"))
             and ([.name, .group, .sign, .icon, .text, .state, .label] | all(type == "string")) and (.icon as $i | $i == "" or ($icons | contains(" " + $i + " "))) and ([.bold, .set, .pinned, .gauge, .toggle] | all(type == "boolean")) and (.cells | type == "number" and . >= 0 and . == floor)
             and .toggle == (.name | IN("out", "kb", "pad", "media"))
             and $group[.name] == .group and (.state | IN("ok", "muted", "off", "missing", "wrong", "asks", "records")) and (.label | length) > 0 and ((.text | length) <= .cells or (.name == "media" and .cells == 16 and (.text | length) <= 100)) and .bold == (.name == "clock")
             and ((has("level") | not) or ((.level | type == "number" and . >= 0 and . <= 100 and . == floor) and (.name | IN("out", "mic", "light", "wifi", "cpu", "memory", "temp", "disk"))))
+            and ((has("number") | not) or (.name == "temp" and (.number | type == "number" and . == floor and . >= -40 and . <= 150)))   # the heat as measured (#a4-temperature)
             and ((.set | not) or (has("level") and (.name | IN("out", "mic", "light")))) and ((.pinned | not) or (.name | IN("out", "mic", "light", "wifi", "cpu", "memory", "temp", "disk"))) and ((.gauge | not) or .pinned)
         ) | not) | .name] | join(" ")' 2>/dev/null || echo unread; }
     fplain() { ! printf '%s' "$1" | jq -c '.[1:]' | grep -q "<span\|foreground\|full_text\|markup\|separator\|instance\|&amp;\|aaaaaa\|ff5555\|555555\|000000\|1e1e1e\|aa5500\|aa0000\|$pm"; }
@@ -6561,6 +6562,27 @@ DF
         && [ "$l6" = "[[\"cpu\",\"<span foreground='#555555'>cpu</span> <span foreground='#aaaaaa'>20%</span>\",8,\"cpu 20%\"],[\"memory\",\"<span foreground='#555555'>memory</span> <span foreground='#aaaaaa'>63%</span>\",11,\"memory 63% in use\"],[\"temp\",\"<span foreground='#555555'>temp</span> <span foreground='#aaaaaa'>47$deg</span>\",10,\"temperature 47$deg\"],[\"disk\",\"<span foreground='#555555'>disk</span> <span foreground='#aaaaaa'>63%</span>\",9,\"disk 63% full\"]]" ] \
         && [ "$l7" = "<span foreground='#555555'>$(printf '\342\226\243')</span> <span foreground='#aaaaaa'>20%</span> <span foreground='#555555'>$(printf '\342\226\244')</span> <span foreground='#aaaaaa'>63%</span> <span foreground='#555555'>$(printf '\342\211\213')</span> <span foreground='#aaaaaa'>47$deg</span> <span foreground='#555555'>$(printf '\342\227\224')</span> <span foreground='#aaaaaa'>63%</span>" ] \
         && ok "the vitals past their limits are wrong (the processor and the memory at 90, the heat at 85); in words each is its word, cpu, memory, temp and disk, with no icon; sway's own bar draws the ones shown, a sign of its own and the number, in signs and in words" || bad "vitals limits and words" "$_f4 | $_f5 | $l6 | $l7"
+    # the heat as measured (#a4-temperature): the number and the label in whole degrees from -40 to 150, rounded half
+    # away from zero; the level, the gauge's, 0 to 100; a value that is no reading leaves the heat off the line, and
+    # the line is still drawn (the vitals shown and pinned, as the tests above left them)
+    vitals
+    tline() { if [ "$1" = gone ]; then rm -f "$S/class/hwmon/hwmon1/temp1_input"; else printf '%s\n' "$1" > "$S/class/hwmon/hwmon1/temp1_input"; fi
+        sb | jq -r '[.[] | select(.name == "temp") | [(.number | tostring), (.level | tostring), .state, .label] | join(":")] | join("")'; }
+    _tg=''; for _tc in "105000=105:100:wrong:temperature 105$deg" "84499=84:84:ok:temperature 84$deg" "084499=84:84:ok:temperature 84$deg" "85000=85:85:wrong:temperature 85$deg" \
+        "-5000=-5:0:ok:temperature -5$deg" "-5499=-5:0:ok:temperature -5$deg" "-4500=-5:0:ok:temperature -5$deg" "150000=150:100:wrong:temperature 150$deg" "-40000=-40:0:ok:temperature -40$deg"; do
+        _tw=$(tline "${_tc%%=*}"); [ "$_tw" = "${_tc#*=}" ] || _tg="$_tg ${_tc%%=*}->[$_tw]"
+    done
+    _tb=''; for _tc in '' abc - 1e3 1234567890123456789012345 200000 -41000 gone; do
+        _tw=$(tline "$_tc"); _th=$(SPARK_SHELL_BAR=$H/pinbar sh "$SH" panel bar --list 2>&1 | grep -ic 'temperature' || :)
+        [ -z "$_tw" ] && [ "$_th" = 0 ] && [ "$(fnames "$(sb)")" = 'look lan bt wifi mic out cpu memory disk bat clock' ] || _tb="$_tb [$_tc]->[$_tw|$_th|$(fnames "$(sb)")]"
+        mkdir -p "$S/class/hwmon/hwmon1"
+    done
+    printf '105000\n' > "$S/class/hwmon/hwmon1/temp1_input"; _ts=$(sh "$SH" bar status --once | jq -r '.[] | select(.name == "temp") | .full_text')
+    printf '%s\n' -5000 > "$S/class/hwmon/hwmon1/temp1_input"; _ts2=$(sh "$SH" bar status --once | jq -r '.[] | select(.name == "temp") | .full_text')
+    [ -z "$_tg" ] && [ -z "$_tb" ] && case $_ts in *">105$deg<"*) true ;; *) false ;; esac && case $_ts2 in *">-5$deg<"*) true ;; *) false ;; esac \
+        && ok "the heat as measured: 105 and 150 read as such, red, the gauge's level 100; 84.499 is 84, with a leading zero too, 85 red; -5, -5.499 and -4.5 read -5 with a level of 0; empty, abc, a minus alone, 1e3, 25 digits, 200 and -41 degrees and a sensor gone give no heat, on the bar and in home, and the rest of the line is drawn; sway's own bar says 105 and -5" \
+        || bad "vitals heat as measured" "$_tg |$_tb | $_ts | $_ts2"
+    vitals
     # the processor's share is the one since the last line: the loop keeps its sample, and the next line reads the change
     : > "$H/bar.out"
     vitals 100 100 800; sh -c 'SPARK_BAR=1 exec sh "$1" bar status' x "$SH" < /dev/null > "$H/bar.out" 2> "$H/bar.err" & bp=$!

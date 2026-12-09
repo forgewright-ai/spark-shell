@@ -276,6 +276,9 @@ pub struct Module {
     pub state: State,
     /// 0 to 100 when the module has a level.
     pub level: Option<i32>,
+    /// A reading of its own, signed, where the line says one: the heat (#a4-temperature). Its number is drawn from
+    /// this, and its gauge from the level, which stays 0 to 100.
+    pub reading: Option<i32>,
     /// The level can be set from the bar.
     pub set: bool,
     /// Its control is on the bar: the number, where it has a level.
@@ -318,6 +321,7 @@ impl Module {
             bold: flag("bold"),
             state: State::of(o.get("state").and_then(Value::as_str)),
             level: o.get("level").and_then(Value::as_i64).map(|n| n.clamp(0, 100) as i32),
+            reading: o.get("number").and_then(Value::as_i64).map(|n| n.clamp(-99, 999) as i32),
             set: flag("set"),
             pinned: flag("pinned"),
             gauge: o.get("gauge").and_then(Value::as_bool).unwrap_or_else(|| flag("pinned")),
@@ -637,10 +641,11 @@ pub fn ease(t: f64) -> f64 {
 }
 
 /// A number's cells: its digits from the left, then its unit, and the cells after them empty. Two digits and a unit
-/// fill the cells of a percentage; 100 fills them with its digits, and its unit gives way.
+/// fill the cells of a percentage; 100 fills them with its digits, and its unit gives way, as it does for a reading
+/// of three characters with its minus (-40).
 pub fn number(level: i32, unit: &[String]) -> Vec<Option<String>> {
     let room = DIGIT_CELLS as usize + unit.len();
-    let mut out: Vec<Option<String>> = level.clamp(0, 999).to_string().chars().map(|c| Some(c.to_string())).collect();
+    let mut out: Vec<Option<String>> = level.clamp(-99, 999).to_string().chars().map(|c| Some(c.to_string())).collect();
     if out.len() + unit.len() <= room {
         out.extend(unit.iter().cloned().map(Some));
     }
@@ -1253,6 +1258,8 @@ struct Piece<'a> {
     icon: bool,
     sign: Vec<String>,
     level: i32,
+    /// What its number says: its reading where it has one, else its level.
+    reading: i32,
     gauge: bool,
     number: bool,
     /// The cells of its text that stay: all of them, but for the one that gives way (ELASTIC).
@@ -1419,6 +1426,7 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
                 icon,
                 sign: if icon { vec![] } else { glyphs(&module.sign) },
                 level: level.unwrap_or(0),
+                reading: module.reading.or(level).unwrap_or(0),
                 gauge: control && module.gauge,
                 number: control,
                 text: module.cells,
@@ -1624,10 +1632,10 @@ pub fn layout(scene: &Scene, prefs: &Prefs, m: &Metrics) -> Layout {
                 lay.targets.push(part("pct", rect, Kind::Open, Tone::Dim, dash));
             } else if state.numbered() {
                 // as wide as it is drawn: its digits and its unit, from the left
-                let shown = number(p.level, &unit).iter().filter(|g| g.is_some()).count() as i32;
+                let shown = number(p.reading, &unit).iter().filter(|g| g.is_some()).count() as i32;
                 let number = What::Number {
                     module: p.key.clone(),
-                    level: p.level,
+                    level: p.reading,
                     x,
                     unit,
                 };
@@ -3110,6 +3118,37 @@ mod tests {
         assert_eq!(status_ids(&lay(1200, &m, &[])), ["out.name"]);
     }
 
+    /// #a4-temperature: a reading draws its number as measured, the level its gauge; the bar keeps its width.
+    #[test]
+    fn a_reading_draws_its_number_and_the_level_its_gauge() {
+        let line = |level: i32, reading: i32| {
+            mods(&format!(
+                r#"[{{"name":"temp","group":"power","sign":"t","state":"ok","level":{level},"number":{reading},"pinned":true,"gauge":true,"unit":"°"}},{{"name":"clock","group":"time","text":"12:00","cells":5}}]"#
+            ))
+        };
+        let hot = line(100, 105);
+        assert_eq!((hot[0].level, hot[0].reading), (Some(100), Some(105)));
+        let drawn = |l: &Layout| match (&target(l, "temp.pct").what, &target(l, "temp.gauge").what) {
+            (What::Number { level, .. }, What::Gauge { full }) => (*level, *full),
+            other => panic!("not a number and a gauge: {other:?}"),
+        };
+        let (l_hot, l_cold, l_mild) = (lay(1200, &hot, &[]), lay(1200, &line(0, -5), &[]), lay(1200, &line(47, 47), &[]));
+        assert_eq!(drawn(&l_hot), (105, 5), "105 drawn as measured, the gauge full");
+        assert_eq!(drawn(&l_cold), (-5, 0), "below zero: its minus, the gauge empty");
+        assert_eq!(drawn(&l_mild), (47, 2));
+        let clock = |l: &Layout| target(l, "clock.text").rect;
+        assert_eq!(
+            (clock(&l_hot), clock(&l_cold)),
+            (clock(&l_mild), clock(&l_mild)),
+            "every module drawn, and nothing moved"
+        );
+        assert_eq!(
+            mods(r#"[{"name":"temp","level":47}]"#)[0].reading,
+            None,
+            "a line with no reading: the level is the number"
+        );
+    }
+
     #[test]
     fn a_gauge_is_the_level_in_five_cells_rounded_and_never_empty_above_zero() {
         let cells: Vec<i32> = [0, 1, 9, 10, 29, 30, 49, 50, 55, 69, 70, 89, 90, 100].iter().map(|l| full_cells(*l)).collect();
@@ -3142,6 +3181,9 @@ mod tests {
         let degrees = vec!["\u{b0}".to_string(), "C".to_string()];
         assert_eq!(number(45, &degrees), some(&["4", "5", "\u{b0}", "C"]));
         assert_eq!(number(100, &degrees), some(&["1", "0", "0", ""]), "a unit gives way whole");
+        assert_eq!(number(105, &degrees), some(&["1", "0", "5", ""]), "a heat over 100 as measured");
+        assert_eq!(number(-5, &degrees), some(&["-", "5", "\u{b0}", "C"]), "below zero, its minus and its unit");
+        assert_eq!(number(-40, &degrees), some(&["-", "4", "0", ""]), "three characters: the unit gives way");
         let l = sheet(1200);
         let levels = levels_of(&mods(SHEET));
         // each glyph in its own cell, as tall as the plate, from the number's first cell

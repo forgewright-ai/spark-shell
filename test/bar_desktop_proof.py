@@ -3475,6 +3475,30 @@ def live(d):
     untouched("sway's own bar hidden")
 
 
+def heat(d):
+    """The heat as measured (#a4-temperature): a processor's sensor at 47, 105 and -5 degrees, the heat shown and
+    pinned. Its number and its gauge are drawn at each, its label says the degrees as measured, every module that
+    was drawn still is, and nothing moves: at three characters the degree sign gives way."""
+    enter("heat", "the heat as measured on spark-bar: 105 and -5 degrees, every module drawn and nothing moved")
+    (d.work / "sys/class/hwmon/hwmon0").mkdir(parents=True, exist_ok=True)
+    d.machine("class/hwmon/hwmon0/name", "k10temp\n")
+    d.machine("class/hwmon/hwmon0/temp1_input", "47000\n")
+    for words in (("show", "temp"), ("pin", "temp")):
+        said = d.shell("bar", *words)
+        ok(said.returncode == 0, "spark-shell bar %s: the heat on the bar" % " ".join(words), said.said[-200:])
+    mild = d.until(lambda s: s.find("temp.pct") and s.named("temp.name") == "temperature 47\u00b0C", "the heat at 47 degrees, pinned", 20)
+    for text, said in (("105000", "105"), ("-5000", "-5")):
+        d.machine("class/hwmon/hwmon0/temp1_input", text + "\n")
+        now = d.until(lambda s, said=said: s.named("temp.name") == "temperature %s\u00b0C" % said, "the heat at %s degrees" % said, 20)
+        d.shot("heat-" + said)
+        moved = stays(mild.rects(), now.rects())
+        ok(now.find("temp.pct") and now.find("temp.gauge") and not moved and set(now.rects()) == set(mild.rects()),
+           "the heat at %s degrees: its number and its gauge drawn, every module that was drawn still is, and nothing moved" % said, (now.brief(), moved))
+    d.machine("class/hwmon/hwmon0/temp1_input", "47000\n")
+    d.shell("bar", "unpin", "temp")
+    d.shell("bar", "hide", "temp")
+
+
 def session(d, parts):
     """One desktop of the proof's: started, its parts run, ended."""
     global gate
@@ -3514,7 +3538,7 @@ def main():
     for sig in (signal.SIGTERM, signal.SIGINT, signal.SIGHUP):
         signal.signal(sig, lambda number, _: sys.exit(128 + number))
     only = os.environ.get("BAR_PROOF_PARTS", "").split()   # the parts by name, for a run of some of them
-    for desk, parts in ((Desk, (lifecycle, identity, behavior, states, accessibility, geometry, pad, relook, names)), (Live, (live,))):
+    for desk, parts in ((Desk, (lifecycle, identity, behavior, states, accessibility, geometry, pad, relook, names, heat)), (Live, (live,))):
         parts = [part for part in parts if not only or part.__name__ in only]
         if parts:
             session(desk(evidence.resolve(), binary), parts)

@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- The bar shows the processor's heat as measured: 105 stays 105, in
+  red, and below zero keeps its minus. Only the gauge stops at full. A
+  sensor that says something unreadable shows no heat at all.
+
 ## v0.203
 
 - The on-screen keyboard is laid out like a real one: a 65% on a
