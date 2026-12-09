@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- A screensaver name in your config that no saver takes no longer
+  stops theme's verbs: they use the clock, say so once, and theme saver
+  sets it again. Other verbs still name the bad line and stop.
+
 ## v0.205
 
 - Help (F1) is one page: the keys of the page you came from first, then
