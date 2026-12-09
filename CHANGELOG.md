@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- A notification brought back from the list shows without its buttons,
+  and its app is told it closed only once. An app can no longer replace
+  or close another app's notification.
+
 ## v0.202
 
 - An on-screen keyboard docks at the screen's foot and types into the

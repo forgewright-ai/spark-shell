@@ -1,0 +1,242 @@
+#!/usr/bin/env python3
+"""The notifications server's signals over a private session bus: lib/notifications.py run as it runs on the desktop,
+with a stand-in drawer that writes what the person did (expired, dismissed, action) and keeps what it is told. Each
+Notify's sender hears one NotificationClosed and no ActionInvoked after it; no sender causes a signal for another's id.
+Linux, with dbus-daemon and the distro's dbus-python; CI's desktop rows run it (SPARK_SHELL_FENCE=ci: a missing piece
+fails there, and is skipped elsewhere)."""
+import json
+import os
+from pathlib import Path
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import time
+import unittest
+from unittest import skipIf
+
+REPO = Path(__file__).resolve().parents[1]
+NAME = "org.freedesktop.Notifications"
+PATH = "/org/freedesktop/Notifications"
+OWN = "ai.forgewright.SparkShell.Notifications"
+SHOWN_MOST = 50
+# the drawer: what it is told goes to a file; what the person did is read from another, its lines from now on as it
+# grows (a drawer started again does not say them twice)
+DRAWER = 'exec 3<&0; cat <&3 >> "$1" & exec tail -n 0 -f "$2"'   # 3: a command run apart reads /dev/null for its own 0
+
+try:
+    import dbus
+    from dbus.mainloop.glib import DBusGMainLoop
+    from gi.repository import GLib
+    DBusGMainLoop(set_as_default=True)
+    MISSING = None if shutil.which("dbus-daemon") else "no dbus-daemon"
+except ImportError as e:
+    MISSING = "no dbus-python or gi: %s" % e
+if MISSING and os.environ.get("SPARK_SHELL_FENCE") == "ci":
+    print("notifications_bus_test: %s, and CI needs this test" % MISSING, file=sys.stderr)
+    sys.exit(1)
+
+
+@skipIf(MISSING, MISSING or "")
+class Signals(unittest.TestCase):
+    def setUp(self):
+        self.dir = Path(tempfile.mkdtemp(prefix="notify-bus."))
+        self.daemon = subprocess.Popen(["dbus-daemon", "--session", "--nofork", "--print-address=1",
+                                        "--address=unix:path=%s" % (self.dir / "bus")], stdout=subprocess.PIPE, text=True)
+        self.address = self.daemon.stdout.readline().strip()
+        self.shows, self.events = self.dir / "shows", self.dir / "events"
+        self.events.touch()
+        self.start()
+        self.heard = []
+        self.ear = self.connect()
+        for member in ("NotificationClosed", "ActionInvoked"):
+            self.ear.add_signal_receiver(lambda *a, m=member: self.heard.append((m,) + tuple(a)),
+                                         signal_name=member, dbus_interface=NAME)
+        self.a, self.b = self.connect(), self.connect()
+
+    def tearDown(self):
+        if self.server.poll() is None:
+            self.server.kill()
+            self.server.wait()
+        self.daemon.kill()
+        self.daemon.wait()
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def start(self):
+        env = {k: v for k, v in os.environ.items() if k not in ("WAYLAND_DISPLAY", "SWAYSOCK", "DISPLAY")}
+        env["DBUS_SESSION_BUS_ADDRESS"] = self.address
+        self.server = subprocess.Popen([sys.executable, "-I", str(REPO / "lib" / "notifications.py"), str(self.dir / "state"),
+                                        str(self.dir / "look"), "sh", "-c", DRAWER, "drawer", str(self.shows), str(self.events)],
+                                       env=env)
+        watch = self.connect()
+        self.until(lambda: watch.name_has_owner(NAME), "the server on the bus")
+        self.until(lambda: self.shows.exists(), "the drawer started")
+
+    def drawers(self):
+        """The server's children, by /proc: a container may have no pgrep."""
+        found = []
+        for stat in Path("/proc").glob("[0-9]*/stat"):
+            try:
+                fields = stat.read_text().rsplit(")", 1)[1].split()
+            except (OSError, IndexError):
+                continue
+            if fields[1] == str(self.server.pid):
+                found.append(int(stat.parent.name))
+        return found
+
+    def connect(self):
+        return dbus.bus.BusConnection(self.address)
+
+    def pump(self, seconds=0.3):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            GLib.MainContext.default().iteration(False)
+            time.sleep(0.01)
+
+    def until(self, read, what, seconds=10):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end:
+            if read():
+                return
+            self.pump(0.05)
+        self.fail("waited %d s for %s" % (seconds, what))
+
+    def notify(self, conn, summary, actions=(), replaces=0):
+        nid = int(conn.get_object(NAME, PATH).Notify("mail", dbus.UInt32(replaces), "", summary, "a body", list(actions), {},
+                                                         -1, dbus_interface=NAME))
+        self.until(lambda: any(s.get("id") == nid for s in self.drawn()), "%s drawn" % summary)
+        return nid
+
+    def own(self, method, *args):
+        return getattr(self.a.get_object(NAME, PATH), method)(*args, dbus_interface=OWN)
+
+    def did(self, **said):
+        """The person did something, as the drawer says it."""
+        with open(self.events, "a") as f:
+            f.write(json.dumps(said) + "\n")
+        self.pump(0.4)
+
+    def drawn(self):
+        lines = self.shows.read_text().splitlines() if self.shows.exists() else []
+        return [json.loads(line)["show"] for line in lines if line.startswith('{"show"')]
+
+    def closes(self, nid):
+        self.pump()
+        return [h for h in self.heard if h[0] == "NotificationClosed" and int(h[1]) == nid]
+
+    def actions(self, nid):
+        self.pump()
+        return [h for h in self.heard if h[0] == "ActionInvoked" and int(h[1]) == nid]
+
+    def history(self):
+        state = json.loads((self.dir / "state").read_text())
+        self.assertLessEqual(len(state["history"]), 10)
+        self.assertTrue(all(set(n) == {"id", "app", "summary"} for n in state["history"]), "read by app and summary")
+        return [n["summary"] for n in state["history"]]
+
+    def test_one_brought_back_from_the_history_acts_for_nobody(self):
+        nid = self.notify(self.a, "lunch", ["default", "Open", "reply", "Reply"])
+        self.did(event="expired", id=nid)
+        self.assertTrue(self.own("Restore"))
+        self.did(event="action", id=nid, key="reply")
+        self.did(event="action", id=nid, key="default")
+        self.assertEqual((self.actions(nid), len(self.closes(nid))), ([], 1))
+        self.assertEqual(self.history(), [], "back on the screen: out of the history")
+
+    def test_one_sent_away_twice_closes_once(self):
+        nid = self.notify(self.a, "lunch")
+        self.did(event="dismissed", id=nid)
+        self.own("Restore")
+        self.did(event="dismissed", id=nid)
+        self.own("Restore")
+        self.own("Dismiss", dbus.Array([dbus.UInt32(nid)], signature="u"))
+        self.assertEqual(len(self.closes(nid)), 1)
+        self.assertEqual(self.history(), ["lunch"])
+
+    def test_an_open_ones_action_is_heard_then_its_close(self):
+        nid = self.notify(self.a, "lunch", ["reply", "Reply"])
+        self.did(event="action", id=nid, key="reply")
+        mine = [h[0] for h in self.heard if int(h[1]) == nid]
+        self.assertEqual(mine, ["ActionInvoked", "NotificationClosed"])
+        self.assertEqual(self.history(), ["lunch"])
+
+    def test_close_notification_on_one_brought_back_says_nothing(self):
+        nid = self.notify(self.a, "lunch")
+        self.did(event="expired", id=nid)
+        self.own("Restore")
+        self.a.get_object(NAME, PATH).CloseNotification(dbus.UInt32(nid), dbus_interface=NAME)
+        self.assertEqual(len(self.closes(nid)), 1)
+        self.assertEqual(self.history(), ["lunch"], "sent away again, to the history")
+
+    def test_the_oldest_pushed_off_closes_once_if_open_and_never_if_brought_back(self):
+        back = self.notify(self.a, "brought back")
+        self.did(event="expired", id=back)
+        self.own("Restore")
+        ids = [self.notify(self.a, "n%d" % i) for i in range(SHOWN_MOST - 1)]
+        self.notify(self.a, "one more")   # the screen held 50: the brought back one, the oldest, leaves
+        self.assertEqual(len(self.closes(back)), 1, "its one close was at its first leave")
+        self.notify(self.a, "and another")   # now the oldest open one leaves
+        self.assertEqual(len(self.closes(ids[0])), 1)
+        # a Restore that pushes the oldest off: one in the history comes back over a full screen
+        self.did(event="expired", id=ids[-1])
+        self.notify(self.a, "the screen full again")
+        self.assertTrue(self.own("Restore"))
+        self.assertEqual(len(self.closes(ids[1])), 1, "the oldest open one, pushed off by the Restore")
+        self.assertEqual(self.history(), ["n1", "n0", "brought back"])
+
+    def test_a_drawer_that_gives_up_closes_the_open_one_alone(self):
+        back = self.notify(self.a, "brought back")
+        self.did(event="expired", id=back)
+        self.own("Restore")
+        open_one = self.notify(self.a, "open")
+        for _ in range(5):   # five ends within a minute: nothing pops up any more
+            self.until(self.drawers, "a drawer")
+            for pid in self.drawers():
+                os.kill(pid, signal.SIGKILL)
+            self.pump(0.8)
+        self.assertEqual((len(self.closes(open_one)), len(self.closes(back))), (1, 1))
+
+    def test_the_drawer_is_told_no_keys_for_one_brought_back(self):
+        nid = self.notify(self.a, "lunch", ["default", "Open", "reply", "Reply"])
+        self.assertEqual(self.drawn()[-1]["actions"], [["default", "Open"], ["reply", "Reply"]], "open: its keys")
+        self.did(event="expired", id=nid)
+        self.own("Restore")
+        self.until(lambda: len([s for s in self.drawn() if s["id"] == nid]) == 2, "drawn again")
+        self.assertEqual(self.drawn()[-1]["actions"], [], "after Restore")
+        self.own("Pause")
+        self.own("Resume")
+        self.until(lambda: len([s for s in self.drawn() if s["id"] == nid]) == 3, "drawn after the idle screen")
+        self.assertEqual(self.drawn()[-1]["actions"], [], "after Resume")
+
+    def test_another_senders_word_on_an_id_is_nothing(self):
+        mine = self.notify(self.a, "mine", ["reply", "Reply"])
+        theirs = self.notify(self.b, "theirs", replaces=mine)
+        self.assertNotEqual(theirs, mine, "replaces of an id it does not own: a new id")
+        self.b.get_object(NAME, PATH).CloseNotification(dbus.UInt32(mine), dbus_interface=NAME)
+        self.assertEqual((self.closes(mine), self.actions(mine)), ([], []))
+        self.did(event="expired", id=mine)
+        again = self.notify(self.b, "theirs again", replaces=mine)
+        self.assertNotEqual(again, mine, "closed or open")
+        self.assertEqual(len(self.closes(mine)), 1, "its own close alone")
+
+    def test_its_own_sender_opens_a_closed_id_again_and_it_closes_once_more(self):
+        nid = self.notify(self.a, "lunch")
+        self.did(event="dismissed", id=nid)
+        again = self.notify(self.a, "lunch at one", ["reply", "Reply"], replaces=nid)
+        self.assertEqual(again, nid)
+        self.did(event="action", id=nid, key="reply")
+        self.assertEqual((len(self.closes(nid)), len(self.actions(nid))), (2, 1), "one close for each Notify")
+        self.assertEqual(self.history(), ["lunch at one"])
+
+    def test_a_server_ended_in_order_closes_each_open_one_once(self):
+        first, second = self.notify(self.a, "first"), self.notify(self.b, "second")
+        closed = self.notify(self.a, "closed")
+        self.did(event="dismissed", id=closed)
+        self.server.send_signal(signal.SIGTERM)
+        self.server.wait(timeout=10)
+        self.assertEqual([len(self.closes(n)) for n in (first, second, closed)], [1, 1, 1])
+
+
+if __name__ == "__main__":
+    unittest.main()
