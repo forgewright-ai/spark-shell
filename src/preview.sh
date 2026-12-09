@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- the preview: a page for each kind of file, a sound and a video played
-# sets: FILES_FULL_PX FILES_KINDS FILES_PAGE_PX FILES_SOUND_T FILES_TEXT_MAX FILES_TOOL_T FILES_WAVE_PX MPV_SAFE
+# sets: FILES_FULL_PX FILES_KINDS FILES_PAGE_PX FILES_SOUND_JOB FILES_SOUND_T FILES_TEXT_MAX FILES_TOOL_T FILES_WAVE_PX MPV_SAFE
 # reads: NOTES_DIR PANEL_SEP REPO TMP US WM_NAME
 FILES_TEXT_MAX=131072    # a text preview's bytes at most
 FILES_PAGE_PX=1600       # a picture's long side at most
@@ -303,8 +303,7 @@ audio_bits() {   # audio_bits FILE -> the header's sample bits; mpv says 32 for 
 # the sound picture's job, the words of sh -c: OUT FILE TOOL... -- TOOL draws FILE into a folder of the job's own; its
 # picture is moved to OUT whole or is not there. However the job ends, its tool ends with it and the folder goes
 FILES_SOUND_JOB='o=$1; f=$2; shift 2; t=; d=$(mktemp -d) || exit 0
-end() { [ -z "$t" ] || kill "$t" 2>/dev/null; rm -rf "$d"; }
-trap end EXIT; trap "exit 143" TERM
+trap "[ -z \"\$t\" ] || kill \"\$t\" 2>/dev/null; rm -rf \"\$d\"" EXIT; trap "exit 143" TERM
 "$@" --vo-image-outdir="$d" -- "$f" </dev/null >/dev/null 2>&1 & t=$!; wait "$t"; t=
 mv "$d/00000001.png" "$o.new" 2>/dev/null && mv "$o.new" "$o"'
 files_sound_draw() {   # files_sound_draw PATH BASE -- BASE-sound.png, drawn aside
