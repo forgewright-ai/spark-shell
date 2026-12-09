@@ -303,11 +303,17 @@ audio_bits() {   # audio_bits FILE -> the header's sample bits; mpv says 32 for 
 # the sound picture's job, the words of sh -c: OUT FILE TOOL... -- TOOL draws FILE into a folder of the job's own; its
 # picture is moved to OUT whole or is not there. However the job ends, its tool ends with it and the folder goes.
 # A stop reaches the job more than once: its group is signalled, and timeout at the group's head passes the signal on.
-# A second TERM in the middle of the cleanup ended it there, the folder left (16 of 40 stops on dash), so the first
-# TERM makes the job deaf to the next before it does anything, and the folder is made once both traps are set
-FILES_SOUND_JOB='o=$1; f=$2; shift 2; t=; d=
-trap "trap \"\" TERM; [ -z \"\$t\" ] || kill \"\$t\" 2>/dev/null; [ -z \"\$d\" ] || rm -rf \"\$d\"" EXIT; trap "trap \"\" TERM; exit 143" TERM; d=$(mktemp -d) || exit 0
-"$@" --vo-image-outdir="$d" -- "$f" </dev/null >/dev/null 2>&1 & t=$!; wait "$t"; t=
+# A second TERM in the middle of the cleanup ended it there, the folder left (16 of 40 stops on dash), so a stop
+# never ends the job itself: it stops the tool, if there is one yet, and leaves a mark the job's own line reads, once
+# the tool's pid is kept and again when the tool is over. A stop that struck while the tool was being started found no
+# pid to stop, and the tool drew on with nobody to end it (6 of 150 stops struck as the folder appeared, v0.205.2).
+# The folder is named before it is made: a stop that struck mktemp after it made the folder and before it printed the
+# name left the job with no name to remove (1 of 10 rounds on Ubuntu 26.04, v0.205.2)
+FILES_SOUND_JOB='o=$1; f=$2; shift 2; t=; d=; s=
+trap "trap \"\" TERM; [ -z \"\$t\" ] || kill \"\$t\" 2>/dev/null; [ -z \"\$d\" ] || rm -rf \"\$d\"" EXIT; trap "s=1; [ -z \"\$t\" ] || kill \"\$t\" 2>/dev/null" TERM
+[ -n "$s" ] || { d=${TMPDIR:-/tmp}/spark-sound.$$; mkdir -m 700 "$d" 2>/dev/null || { d=; exit 0; }; }
+[ -z "$s" ] || exit 143
+"$@" --vo-image-outdir="$d" -- "$f" </dev/null >/dev/null 2>&1 & t=$!; [ -z "$s" ] || exit 143; wait "$t"; [ -z "$s" ] || exit 143; t=
 mv "$d/00000001.png" "$o.new" 2>/dev/null && mv "$o.new" "$o"'
 files_sound_draw() {   # files_sound_draw PATH BASE -- BASE-sound.png, drawn aside
     if [ -f "$TMP/sound.job" ]; then

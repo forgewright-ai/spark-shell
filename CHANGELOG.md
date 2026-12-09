@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- A sound's picture stopped the moment it starts no longer leaves its
+  folder in the temp folder, or its drawing running with nothing to
+  end it.
+
 ## v0.205.5
 
 - Extracting an archive whose size is not known first, such as a .gz
