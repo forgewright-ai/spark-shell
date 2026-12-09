@@ -1,5 +1,12 @@
 # Changelog
 
+## vnext
+
+- A sound's picture still being drawn when its file's page closes stops
+  at once; it ran on unseen for up to five minutes. A program that reads
+  a file for its preview keeps none of the open files of what started
+  it.
+
 ## v0.203
 
 - The on-screen keyboard is laid out like a real one: a 65% on a
