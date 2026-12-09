@@ -31,7 +31,6 @@ BOMB_FLOOR = 1 << 30        # ... and past 1 GiB is a zip bomb
 MEMBERS_MAX = 200_000       # members at most
 LIST_MAX = 4000             # files the list gives at most, as a folder's page reads
 ROOM = 64 << 20             # free space kept on the disk past what the files take
-ROOM_EVERY = 64 << 20       # a write whose size is not known first looks at the room left this often
 MARK = '.spark-part.'       # a leftover of ours: .spark-part.NAME.xxxxxxxx beside the archive or the zip
 SWEPT_AFTER = 86400         # a leftover older than a day is no running job's
 RANDOM = '[a-z0-9_]{8}'     # the part tempfile makes
@@ -350,16 +349,15 @@ def room(folder):
 
 
 def write_file(dest, m, budget, written, folder):
-    """written: [bytes so far, where the room is looked at next], across the archive's files."""
+    """written: [bytes so far], across the archive's files. The room is looked at before each chunk, one statvfs a
+    megabyte, so a stream whose size is known only as it is written stops with ROOM still free."""
     fd = os.open(dest, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
     try:
         with m.read() as src, os.fdopen(fd, 'wb', closefd=False) as out:
             while chunk := src.read(CHUNK):
-                if written[0] >= written[1]:   # a stream's size is known only as it is written: stop with ROOM left
-                    out.flush()
-                    if room(folder) < ROOM:
-                        raise Refused('there is not enough room on the disk')
-                    written[1] = written[0] + ROOM_EVERY
+                out.flush()
+                if room(folder) < ROOM + len(chunk):
+                    raise Refused('there is not enough room on the disk')
                 written[0] += len(chunk)
                 if written[0] > budget:
                     raise Refused('it unpacks to more than %s: a zip bomb', human(budget))
@@ -429,7 +427,11 @@ def extract(path, folder):
     name = os.path.basename(path)[:200]
     sweep(folder, name)
     work = tempfile.mkdtemp(prefix=MARK + name + '.', dir=folder)
-    lock = held(work)
+    try:
+        lock = held(work)
+    except OSError:
+        shutil.rmtree(work, ignore_errors=True)
+        raise
     made = None
     try:
         if not streamed:   # every size known before a byte is written: a bomb or a full disk refused at once
@@ -439,7 +441,7 @@ def extract(path, folder):
             free = room(folder)
             if declared + ROOM > free:
                 raise Refused('it needs %s and the disk has %s free', human(declared), human(free))
-        written = [0, 0]
+        written = [0]
         links, hards, dirs, files, kinds, tops = [], [], [], set(), {}, set()
         try:
             for m in members:
@@ -535,10 +537,10 @@ def compress(folder, name, paths):
                     total += os.lstat(os.path.join(top, n)).st_size
                 except OSError:
                     pass
+    sweep(folder, name[:200])   # first: old leftovers may be what frees the room
     free = room(folder)
     if total + ROOM > free:
         raise Refused('it needs up to %s and the disk has %s free', human(total), human(free))
-    sweep(folder, name[:200])
     fd, part = tempfile.mkstemp(prefix=MARK + name[:200] + '.', dir=folder)
     lock = os.dup(fd)   # the same open file as the part: its lock lasts until the job ends
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
