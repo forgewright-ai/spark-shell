@@ -330,18 +330,17 @@ fn legends(c: &Canvas, cap: &Cap, high: f64, k: &Colors) {
 }
 
 /// A screen's EDID, as the kernel has it for the connector sway names (card0-DP-3 for DP-3); none where it has none.
+/// Of two cards with a connector of that name, the one with the screen connected: the other's EDID is empty.
 fn edid(output: &str) -> Vec<u8> {
     let Ok(cards) = std::fs::read_dir("/sys/class/drm") else {
         return Vec::new();
     };
+    let named = |n: &str| n.starts_with("card") && n.ends_with(&format!("-{output}"));
+    let connected = |dir: &std::path::Path| std::fs::read_to_string(dir.join("status")).is_ok_and(|s| s.trim() == "connected");
     cards
         .flatten()
-        .find(|e| {
-            e.file_name()
-                .to_str()
-                .is_some_and(|n| n.starts_with("card") && n.ends_with(&format!("-{output}")))
-        })
-        .and_then(|e| std::fs::read(e.path().join("edid")).ok())
+        .filter(|e| e.file_name().to_str().is_some_and(named) && connected(&e.path()))
+        .find_map(|e| std::fs::read(e.path().join("edid")).ok().filter(|b| !b.is_empty()))
         .unwrap_or_default()
 }
 

@@ -340,6 +340,13 @@ impl Board {
         let does = if self.fn_ { with_fn(does).unwrap_or(does) } else { does };
         let mut mods = if self.ctrl { CTRL_MASK } else { 0 } | if self.alt { ALT_MASK } else { 0 };
         let sym = match does {
+            // with Ctrl or Alt held it is a shortcut: the plain character, and shift the real Shift (Ctrl+Shift+c)
+            Does::Char { plain, .. } if mods != 0 => {
+                if self.shift {
+                    mods |= SHIFT_MASK;
+                }
+                Sym::Char(plain)
+            }
             Does::Char { plain, shifted } => {
                 let upper = if plain.is_ascii_alphabetic() { self.shift != self.caps } else { self.shift };
                 Sym::Char(if upper { shifted } else { plain })
@@ -557,6 +564,40 @@ mod tests {
         assert_eq!(press(&mut b, Does::Named(Named::Escape)), sent(Sym::Char('~')));
         press(&mut b, Does::Fn);
         assert_eq!(press(&mut b, Does::Named(Named::BackSpace)), sent(Sym::Delete));
+    }
+
+    #[test]
+    fn with_ctrl_or_alt_held_shift_is_the_real_shift_on_the_plain_character() {
+        // Ctrl+Shift+c is a terminal's copy: it must reach the app as Control and Shift on c, never Control+C
+        let mut b = Board::default();
+        press(&mut b, Does::Ctrl);
+        press(&mut b, Does::Shift);
+        assert_eq!(
+            press(&mut b, ch('c', 'C')),
+            Some(Out::Send {
+                sym: Sym::Char('c'),
+                mods: CTRL_MASK | SHIFT_MASK
+            })
+        );
+        press(&mut b, Does::Alt);
+        press(&mut b, Does::Shift);
+        assert_eq!(
+            press(&mut b, ch('1', '!')),
+            Some(Out::Send {
+                sym: Sym::Char('1'),
+                mods: ALT_MASK | SHIFT_MASK
+            })
+        );
+        // caps names no shortcut: with Ctrl held it gives the plain letter
+        press(&mut b, Does::Caps);
+        press(&mut b, Does::Ctrl);
+        assert_eq!(
+            press(&mut b, ch('t', 'T')),
+            Some(Out::Send {
+                sym: Sym::Char('t'),
+                mods: CTRL_MASK
+            })
+        );
     }
 
     #[test]
