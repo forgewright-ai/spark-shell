@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.205.5
 
 - Extracting an archive whose size is not known first, such as a .gz
   or a .tar.xz, stops before the disk is full and removes what it
