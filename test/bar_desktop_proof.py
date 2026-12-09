@@ -3520,11 +3520,11 @@ def live(d):
         app_ = start()
         took = shown(10)
         one = marks(strip())
-        d.shot("tray-app")
+        d.shot("tray-app", first["name"])
         ok(took is not None and took <= 5, "a real app (KeePassXC) shows its icon in the strip within 5 s of its start", (took, version))
         if menus:
             opened = menu(True)
-            d.shot("tray-menu")
+            d.shot("tray-menu", first["name"])
             ok(opened and menu(False), "sway %d.%d: a right click on the icon opens its menu, and a click elsewhere closes it" % version, version)
             menu(True)
         else:
