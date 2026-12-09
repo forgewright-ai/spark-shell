@@ -35,8 +35,8 @@
                                                             
     2 selected · 3 KB                                       
   ────────────────────────────────────────────────────────  
-  back  Esc   nav  ← ↑ ↓ →   ren  F2   view  F3   open  F4  
-  select  Space   copy  F5   move  F6   new  F7             
+  back  Esc   ren  F2   view  F3   open  F4   sel  Space    
+  copy  F5   move  F6   new  F7   trash  F8   actions  F9   
                                                             
 
 fbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbFbFbFbFbFbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfbfb
@@ -76,6 +76,6 @@ f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.l.f.f.f.f.f.f.f.f.f.f.
 f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.
 f.f.f.f.m.m.m.m.m.m.m.m.m.m.m.m.m.m.m.m.m.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.
 f.f.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.l.f.f.
-f.f.f.f.f.f.f.flflflflflf.f.f.f.f.f.flflflflflflflflflf.f.f.f.f.f.flflflflf.f.f.f.f.f.f.flflflflf.f.f.f.f.f.f.flflflflf.
-f.f.f.f.f.f.f.f.f.flflflflflflflf.f.f.f.f.f.f.flflflflf.f.f.f.f.f.f.flflflflf.f.f.f.f.f.flflflflf.f.f.f.f.f.f.f.f.f.f.f.
+f.f.f.f.f.f.f.flflflflflf.f.f.f.f.f.flflflflf.f.f.f.f.f.f.flflflflf.f.f.f.f.f.f.flflflflf.f.f.f.f.f.flflflflflflflf.f.f.
+f.f.f.f.f.f.f.flflflflf.f.f.f.f.f.f.flflflflf.f.f.f.f.f.flflflflf.f.f.f.f.f.f.f.flflflflf.f.f.f.f.f.f.f.f.f.flflflflf.f.
 f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.f.

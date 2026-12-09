@@ -10281,3 +10281,6 @@ msgstr "solte a tecla: as palavras param"
 
 msgid "move to another window: nothing more is typed"
 msgstr "mude para outra janela: nada mais é digitado"
+
+msgid "sel"
+msgstr "selecionar"

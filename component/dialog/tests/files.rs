@@ -19,7 +19,8 @@ const DOCS: &str = "spark-shell://files/rows/ZG9jcw";
 const PICS: &str = "spark-shell://files/rows/cGljcw";
 const TRASH: &str = "spark-shell://files/rows/trash";
 /// The key bar of a files folder, in one pane and in two.
-const BAR: &str = "Back Esc   Nav \u{2190} \u{2191} \u{2193} \u{2192}   Ren F2   View F3   Open F4   Copy F5   Move F6   New F7   Trash F8   Actions F9";
+// the arrows need no chip (#a4-space-hint): select holds its place after open, its key the action's, shown as bound
+const BAR: &str = "Back Esc   Ren F2   View F3   Open F4   Sel select   Copy F5   Move F6   New F7   Trash F8   Actions F9";
 
 /// The files provider's tools, as the shell offers them: copy and move take `to`, and `name` and `there` besides.
 fn tools() -> Value {
@@ -2052,7 +2053,8 @@ fn bar(app: &App) -> Vec<String> {
 
 #[test]
 fn the_key_bar_is_two_lines_at_60_cells_and_one_at_120_in_one_pane_and_in_two() {
-    let line1 = "back  Esc   nav  \u{2190} \u{2191} \u{2193} \u{2192}   ren  F2   view  F3   open  F4";
+    // every action at 60 cells: the arrows went, select came (#a4-space-hint)
+    let line1 = "back  Esc   ren  F2   view  F3   open  F4   sel  Space";
     let line2 = "copy  F5   move  F6   new  F7   trash  F8   actions  F9";
     let mut app = files_app();
     assert_eq!(bar(&app), [line1, line2], "one pane, 60 cells");
@@ -3603,16 +3605,21 @@ fn select_chip(app: &App) -> Option<String> {
 
 /// #a4-space-hint: how to select shows before anything is selected, on a row a check can take, in both renderers.
 #[test]
-fn the_select_chip_shows_on_a_file_and_a_folder_and_not_on_the_way_up() {
+fn the_select_chip_holds_its_place_and_is_dimmed_and_inert_on_the_way_up() {
     let mut app = files_app();
     light_row(&mut app, "notes.md");
-    assert_eq!(select_chip(&app).as_deref(), Some("select  Space"), "a lit file: the key as bound");
-    assert!(bar(&app).join(" ").contains("select  Space"), "{:?}", bar(&app));
+    assert_eq!(select_chip(&app).as_deref(), Some("sel  Space"), "a lit file: the key as bound");
+    assert!(bar(&app).join(" ").contains("sel  Space"), "{:?}", bar(&app));
     light_row(&mut app, "documents");
-    assert_eq!(select_chip(&app).as_deref(), Some("select  Space"), "a lit folder");
+    assert_eq!(select_chip(&app).as_deref(), Some("sel  Space"), "a lit folder");
+    let place = |app: &App| bar(app).join(" ").find("sel  Space");
+    let on_file = place(&app);
     at(&mut app, DOCS, docs_rows());
     light_row(&mut app, "..");
-    assert_eq!(select_chip(&app), None, "the way up takes no check: no chip");
+    assert_eq!(select_chip(&app), None, "the way up takes no check: nothing to click");
+    assert_eq!(place(&app), on_file, "but the chip stands where it stood: nothing moves");
+    app.hint_key(HintKey::Select);
+    assert!(app.files.checks.is_empty(), "nothing checked there");
     // the layout in pixels: the chip's words, its key, and the target a click or a tap hits
     let mut app = files_app();
     app.pixels = true;
@@ -3624,13 +3631,16 @@ fn the_select_chip_shows_on_a_file_and_a_folder_and_not_on_the_way_up() {
     );
     let said: Vec<String> = common::words(&s).into_iter().map(|w| w.0).collect();
     assert!(said.iter().any(|w| w == "select") && said.iter().any(|w| w == "Space"), "{:?}", said);
+    let at_file = common::words(&s).into_iter().find(|w| w.0 == "select").map(|w| (w.1, w.2));
     at(&mut app, DOCS, docs_rows());
     light_row(&mut app, "..");
     let s = common::frame(&mut app, 900.0, 700.0);
     assert!(
         !s.hits.iter().any(|h| h.target == spark_dialog::scene::Target::Key(HintKey::Select)),
-        "none on the way up"
+        "no target on the way up"
     );
+    let at_up = common::words(&s).into_iter().find(|w| w.0 == "select");
+    assert_eq!(at_up.as_ref().map(|w| (w.1, w.2)), at_file, "the same place, dimmed: {:?}", at_up);
 }
 
 #[test]
@@ -3638,10 +3648,10 @@ fn rebinding_select_changes_the_chip_and_an_unbound_select_has_none() {
     let mut app = files_app();
     app.cfg.keys = spark_dialog::keys::Bindings::from_json(r#"{"select": "Insert"}"#).unwrap();
     light_row(&mut app, "notes.md");
-    assert_eq!(select_chip(&app).as_deref(), Some("select  Insert"));
+    assert_eq!(select_chip(&app).as_deref(), Some("sel  Insert"));
     app.cfg.keys = spark_dialog::keys::Bindings::from_json(r#"{"conversation": "Space"}"#).unwrap();
     assert_eq!(select_chip(&app), None, "select left with no key: no chip, no word");
-    assert!(!bar(&app).join(" ").contains("select"), "{:?}", bar(&app));
+    assert!(!bar(&app).join(" ").contains("sel "), "{:?}", bar(&app));
 }
 
 #[test]

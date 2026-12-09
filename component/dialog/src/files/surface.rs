@@ -1035,10 +1035,9 @@ impl App {
                 if self.in_list {
                     add(&mut k, "Open", "Enter");
                 }
-                // how to select, before anything is: the select key as bound, on a row it can take (#a4-space-hint)
-                if self.files_lit_checkable() {
-                    add(&mut k, "Select", crate::ui::SELECT_CHIP);
-                }
+                // how to select, before anything is: the select key as bound, always in its place (nothing moves), dimmed
+                // on a row no check takes (#a4-space-hint)
+                add(&mut k, "Select", crate::ui::SELECT_CHIP);
                 add(&mut k, "View", "F3");
                 // beside two panes Tab is the other pane's: the details keep their own key
                 add(&mut k, "Actions", if beside && !self.panes_drawn() { "Tab" } else { "F9" });

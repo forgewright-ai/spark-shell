@@ -750,6 +750,14 @@ fn contextual_keys(app: &App, pen: &mut Pen, drawn: &mut Drawn) {
             x += width + 2; // the trial's for now: its place is kept
             continue;
         }
+        if inert(app, &parts) {
+            for (text, key, _) in parts {
+                let shown = if key { format!(" {text} ") } else { text.to_lowercase() };
+                x = pen.put(x, y, &shown, pen.pal.muted, false, false); // its place, dimmed, and no click
+            }
+            x += 2;
+            continue;
+        }
         for (text, key, actions) in parts {
             let start = x;
             x = if key {
@@ -827,6 +835,12 @@ pub(crate) fn trials(group: &KeyGroup) -> bool {
 /// The select chip's key on a page of files (#a4-space-hint): the action, never a key's name, so the chip says the
 /// key the person bound, and Space's own chip stays play and pause.
 pub(crate) const SELECT_CHIP: &str = "select";
+
+/// Whether a group of the key bar is drawn and taken as nothing (#a4-space-hint): select while the row lit on a page of
+/// files takes no check. It keeps its place, dimmed, and a click or a tap on it does nothing.
+pub(crate) fn inert(app: &App, group: &KeyGroup) -> bool {
+    app.files_pane_view().is_some() && !app.files_lit_checkable() && group.iter().any(|(_, _, actions)| actions.contains(&HintKey::Select))
+}
 
 /// The action of a key named on a chip.
 fn key_of(k: &str) -> Option<HintKey> {
