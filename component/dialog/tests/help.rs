@@ -1,0 +1,317 @@
+// Help as one page (#a4-help): this page first, the keys as bound, voice, the mouse and touch, the tasks and the
+// checks that open a page, the README read by help itself; the return to the exact place; F1 shut inside a question.
+use serde_json::json;
+use spark_dialog::app::{App, Config, HintKey, Item, Mode, Provider, Step, View, Who, CALENDAR_DEST};
+use spark_dialog::model;
+
+fn provider(label: &str, rows: serde_json::Value) -> Provider {
+    let mut p = Provider::new(label);
+    p.rows = model::rows(&rows.to_string()).unwrap();
+    p.ready = true;
+    p
+}
+
+fn row(id: &str, text: &str) -> serde_json::Value {
+    json!({"id": id, "sign": "blank", "text": text, "tool": null, "more": [], "columns": [], "children": null, "group": null})
+}
+
+/// A help with the pages its rows open, and the about provider's keys; voice set up where `voice` names its key.
+fn help_app(voice: Option<&str>) -> App {
+    let mut app = App::new(Config::default(), &[]);
+    let mut about: serde_json::Value = serde_json::from_str(include_str!("golden/about-rows.json")).unwrap();
+    let mut v = row("about:voice", "voice");
+    v["key"] = json!(voice.unwrap_or(""));
+    about["rows"].as_array_mut().unwrap().push(v);
+    let sections = [
+        "files",
+        "notes",
+        "display",
+        "bar",
+        "wifi",
+        "theme",
+        "clipboard",
+        "out",
+        "lan",
+        "mic",
+        "window",
+        "system",
+    ];
+    app.providers = sections
+        .iter()
+        .map(|l| {
+            provider(
+                l,
+                json!({"title": l, "rows": [row(&format!("{l}:one"), "one"), row(&format!("{l}:two"), "two")]}),
+            )
+        })
+        .collect();
+    app.providers.push(provider("about", about));
+    app.about_idx = Some(app.providers.len() - 1);
+    app
+}
+
+fn idx(app: &App, label: &str) -> usize {
+    app.providers.iter().position(|p| p.label == label).unwrap()
+}
+
+fn in_help(app: &mut App, from: View) {
+    app.view = from.clone();
+    app.came_from = vec![View::Home];
+    app.hint_key(HintKey::Help);
+    assert_eq!(app.view, View::Help, "F1 from {from:?}");
+}
+
+fn headings(app: &App) -> Vec<String> {
+    app.items()
+        .iter()
+        .filter_map(|it| if let Item::Heading(h) = it { Some(h.clone()) } else { None })
+        .collect()
+}
+
+/// Lights the row of help that says `words` and opens it.
+fn open(app: &mut App, words: &str) -> usize {
+    let n = app
+        .picks()
+        .iter()
+        .position(|it| matches!(it, Item::HelpGo(_, w) if w == words))
+        .unwrap_or_else(|| panic!("no row {words}"));
+    app.light(n);
+    app.enter();
+    n
+}
+
+#[test]
+fn opened_from_a_page_with_keys_of_its_own_help_leads_with_that_page() {
+    let mut app = help_app(None);
+    let pages = [
+        (View::Section(idx(&app, "notes")), "the notes you keep", "new note"),
+        (
+            View::Section(idx(&app, "display")),
+            "your screens: their size, scale and place",
+            "move the lit screen beside another",
+        ),
+        (
+            View::Section(idx(&app, "bar")),
+            "the bar's modules and their order",
+            "move the lit module or its group",
+        ),
+        (View::Dest(CALENDAR_DEST), "the month and your reminders", "new reminder"),
+        (View::Apps, "the apps on this computer, by category", "move the lit app's category up or down"),
+        (View::Preview, "one file, as large as the window", "zoom in, zoom out, fit"),
+    ];
+    for (from, purpose, first_key) in pages {
+        in_help(&mut app, from.clone());
+        let items = app.items();
+        assert_eq!(items[0], Item::Heading("this page".into()), "{from:?}");
+        assert_eq!(items[1], Item::Note(purpose.into()), "{from:?}");
+        assert!(matches!(&items[2], Item::Key(w, _) if w == first_key), "{from:?}: {:?}", items[2]);
+        app.escape();
+    }
+    // a page with no keys of its own: no such part, the keys by subject lead
+    let wifi = View::Section(idx(&app, "wifi"));
+    in_help(&mut app, wifi);
+    assert_eq!(headings(&app)[0], "general");
+    assert_eq!(
+        headings(&app)[headings(&app).len() - 5..],
+        ["voice", "mouse and touch", "common tasks", "when something is wrong", "documentation"]
+    );
+}
+
+#[test]
+fn esc_and_f1_go_back_to_the_same_words_row_and_scroll() {
+    let mut app = help_app(None);
+    let wifi = View::Section(idx(&app, "wifi"));
+    for back_by_f1 in [false, true] {
+        app.view = wifi.clone();
+        app.came_from = vec![View::Home];
+        app.input = "on".into();
+        app.cursor = 2;
+        app.light(1);
+        app.scroll = 1;
+        app.hint_key(HintKey::Help);
+        assert_eq!((app.view.clone(), app.input.as_str()), (View::Help, ""), "help's own filter, empty");
+        if back_by_f1 {
+            app.hint_key(HintKey::Help);
+        } else {
+            app.escape();
+        }
+        assert_eq!(
+            (app.view.clone(), app.input.as_str(), app.sel, app.scroll),
+            (wifi.clone(), "on", 1, 1),
+            "back by F1: {back_by_f1}"
+        );
+    }
+}
+
+#[test]
+fn every_key_is_the_binding_in_use_and_an_unbound_one_says_so() {
+    let mut app = help_app(None);
+    let ask = |a: &App| a.help_rows().into_iter().find(|(_, w, _)| w == "ask spark").unwrap().2;
+    let was = ask(&app);
+    app.cfg.keys = spark_dialog::keys::Bindings::from_json(r#"{"ask": "F12"}"#).unwrap();
+    assert_ne!(was, "F12");
+    assert_eq!(ask(&app), "F12", "a dialog key rebound in a scratch config");
+    // the desktop's key, as the about provider sends it bound now, and one with no key
+    let about = app.about_idx.unwrap();
+    let rows = &mut app.providers[about].rows.rows;
+    let k = rows.iter().position(|r| r.id.starts_with("about:key:")).unwrap();
+    let what = rows[k].text.clone();
+    rows[k].key = Some("Super+F9".into());
+    let k2 = rows.iter().rposition(|r| r.id.starts_with("about:key:")).unwrap();
+    let unbound = rows[k2].text.clone();
+    rows[k2].key = Some(String::new());
+    let all = app.help_rows();
+    assert!(all.iter().any(|(_, w, key)| *w == what && key == "Super+F9"), "a desktop key rebound");
+    assert!(
+        all.iter().any(|(_, w, key)| *w == unbound && key == "not bound"),
+        "a desktop action with no key"
+    );
+}
+
+#[test]
+fn a_filter_finds_in_every_part_and_says_so_when_nothing_is_found() {
+    let mut app = help_app(Some("Super+Space"));
+    let display = View::Section(idx(&app, "display"));
+    in_help(&mut app, display);
+    for (words, part) in [
+        ("screen", "this page"),
+        ("terminal", "windows"),
+        ("talk", "voice"),
+        ("drag", "mouse and touch"),
+        ("reminder", "common tasks"),
+        ("microphone", "when something is wrong"),
+        ("readme", "documentation"),
+    ] {
+        app.input = words.into();
+        assert!(
+            headings(&app).contains(&part.to_string()),
+            "{words} finds a row in {part}: {:?}",
+            headings(&app)
+        );
+    }
+    app.input = "zebra quartz".into();
+    let items = app.items();
+    assert!(
+        items
+            .iter()
+            .any(|it| matches!(it, Item::Note(n) if n.starts_with("help says nothing of that:") && n.ends_with("asks spark"))),
+        "{items:?}"
+    );
+    // typing and Enter on the no-topic row queue nothing: no job, no step, no model
+    app.enter();
+    assert!(app.jobs.is_empty() && app.running.is_none() && app.view == View::Help);
+}
+
+#[test]
+fn a_task_opens_its_page_and_esc_comes_back_to_its_row() {
+    let mut app = help_app(None);
+    in_help(&mut app, View::Home);
+    let n = open(&mut app, "join a Wi-Fi network");
+    assert_eq!(app.view, View::Section(idx(&app, "wifi")));
+    app.escape();
+    assert_eq!((app.view.clone(), app.sel), (View::Help, n), "back at that row");
+    open(&mut app, "set a reminder");
+    assert_eq!(app.view, View::Dest(CALENDAR_DEST));
+    app.escape();
+    // a check opens a page and runs nothing
+    open(&mut app, "the desktop is slow: see what runs and what it takes");
+    assert!(
+        matches!(&app.view, View::Folder(p, uri) if *p == idx(&app, "system") && uri.ends_with("/running")),
+        "{:?}",
+        app.view
+    );
+    assert!(app.running.is_none() && app.jobs.is_empty());
+    app.escape();
+    // a page this computer lacks says why, and help stays
+    let clip = idx(&app, "clipboard");
+    app.providers[clip].label = "gone".into();
+    open(&mut app, "find something you copied");
+    assert_eq!(app.view, View::Help);
+    assert_eq!(
+        app.reply.as_ref().map(|r| r.text.clone()).as_deref(),
+        Some("this computer has no clipboard page")
+    );
+}
+
+/// A click and a tap open a task at once, as a menu's row does: the window turns a touch into the click's own down
+/// and up (window.rs, TouchHandler), so both reach App::clicked.
+#[test]
+fn a_click_or_a_tap_on_a_task_opens_it() {
+    let mut app = help_app(None);
+    in_help(&mut app, View::Home);
+    let n = app.picks().iter().position(|it| matches!(it, Item::HelpGo(_, w) if w == "change the theme")).unwrap();
+    app.clicked(n, std::time::Instant::now());
+    assert_eq!(app.view, View::Section(idx(&app, "theme")), "one click or one tap opens it");
+}
+
+#[test]
+fn the_readme_is_read_by_help_only_on_enter_and_shown_as_text() {
+    let dir = std::env::temp_dir().join(format!("help-readme-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(dir.join("README.md"), b"# spark-shell\n\x1b[2Jcleared?\x1b]0;x\x07\n").unwrap();
+    let mut app = help_app(None);
+    app.cfg.spark_shell = dir.join("spark-shell").to_string_lossy().into();
+    in_help(&mut app, View::Home);
+    assert!(app.readme.is_empty(), "nothing read before Enter");
+    open(&mut app, "read the README");
+    assert_eq!(app.view, View::Readme);
+    assert_eq!(app.readme, ["# spark-shell", "[2Jcleared?]0;x"], "an escape sequence is plain text");
+    app.escape();
+    assert_eq!(app.view, View::Help);
+    // no README beside the spark-shell the dialog was started with: its row says so
+    std::fs::remove_file(dir.join("README.md")).unwrap();
+    assert!(app.picks().iter().any(|it| matches!(it, Item::HelpGo(_, w) if w == "the README is not here")));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn f1_inside_a_question_or_a_password_field_opens_nothing() {
+    let mut app = help_app(None);
+    let step = Step {
+        contract: None,
+        prov: 0,
+        call: model::call(&json!({"name": "wifi_join", "arguments": {"ssid": "home"}})).unwrap(),
+        who: Who::Person,
+        line: "join home".into(),
+        typed: false,
+    };
+    app.view = View::Section(idx(&app, "wifi"));
+    app.mode = Mode::Ask {
+        step,
+        field: "password".into(),
+        masked: true,
+    };
+    app.input = "hunter2".into();
+    app.hint_key(HintKey::Help);
+    assert_eq!(
+        (app.view.clone(), app.input.as_str()),
+        (View::Section(idx(&app, "wifi")), "hunter2"),
+        "the field as it was"
+    );
+    assert!(matches!(app.mode, Mode::Ask { masked: true, .. }));
+}
+
+#[test]
+fn voice_says_its_keys_where_it_is_set_up_and_one_line_where_not() {
+    let part = |app: &App| -> Vec<Item> {
+        let items = app.items();
+        let at = items.iter().position(|it| *it == Item::Heading("voice".into())).unwrap();
+        items[at + 1..]
+            .iter()
+            .take_while(|it| !matches!(it, Item::Blank | Item::Heading(_)))
+            .cloned()
+            .collect()
+    };
+    let mut app = help_app(Some("Super+Space"));
+    in_help(&mut app, View::Home);
+    let ready = part(&app);
+    assert_eq!(ready.len(), 3);
+    assert!(matches!(&ready[0], Item::Key(_, k) if k == "Super+Space"));
+    let mut app = help_app(None);
+    in_help(&mut app, View::Home);
+    assert_eq!(
+        part(&app),
+        [Item::Note("voice is not set up here (spark-shell on desktop)".into())],
+        "one line, no key"
+    );
+}

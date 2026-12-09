@@ -18,6 +18,7 @@ pub mod gate;
 pub mod glyphs;
 pub mod goto;
 pub mod grid;
+pub mod help;
 pub mod helper;
 pub mod icons;
 #[cfg(target_os = "linux")]

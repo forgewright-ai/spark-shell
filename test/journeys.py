@@ -455,6 +455,43 @@ def arrange(d):
     d.reload_is_nothing()
 
 
+def help(d):
+    """Help (#a4-help) by its keys, with pictures: F1 from home, a task found by a few letters opened by Enter and Esc
+    back to help at its row, F1 from files with files' keys first. The click and the tap are the dialog's tests: a
+    touch is the click's own down and up there, and a headless sway takes no touch."""
+    def titled(words, kind=Broken):
+        d.until(lambda: words in ((d.dialog() or {}).get("name") or ""), "the dialog's %s" % words, kind=kind)
+        time.sleep(0.8)   # its rows drawn
+
+    def shot(name):
+        d.sh("grim", str(d.out / (name + ".png")), seconds=20)
+
+    open_home(d, "1")
+    d.key("-k", "F1")
+    titled("help")
+    shot("help-home")
+    d.key("theme")
+    d.key("-k", "Down", "-k", "Return")
+    titled("theme")
+    shot("help-task")
+    d.key("-k", "Escape")
+    titled("help")
+    shot("help-back")
+    d.key("-k", "Escape", "-k", "Escape")
+    d.shell("desktop", "home", "files")
+    titled("files", NotRun)
+    d.key("-k", "F1")
+    titled("help")
+    shot("help-files")
+    d.key("-k", "Escape")
+    d.whole()
+
+
+def help_light(d):
+    """Help in a light theme, as help() walks it."""
+    help(d)
+
+
 def clipboard(d):
     """The clipboard's history by its keys: Super+Shift+V opens it, a few letters filter, Enter copies one back and
     closes, Delete removes the lit entry, clear history empties it. What is kept is read from its file."""
@@ -505,10 +542,10 @@ def clipboard(d):
     d.whole()
 
 
-SCREENS = {"home": ((1280, 720, "normal"),), "clipboard": ((1280, 720, "normal"),), "loops": ((1080, 1920, "90"), (1280, 720, "normal")), "notifications": ((1280, 720, "normal"),),
+SCREENS = {"home": ((1280, 720, "normal"),), "clipboard": ((1280, 720, "normal"),), "help": ((1280, 720, "normal"),), "help_light": ((1280, 720, "normal"),), "loops": ((1080, 1920, "90"), (1280, 720, "normal")), "notifications": ((1280, 720, "normal"),),
            "arrange": ((1280, 720, "normal"),)}
-KEYS = {"matrix": {"BAR_TRAY": "yes"}, "clipboard": {"CLIPBOARD_HISTORY": "yes"}}
-JOURNEYS = {f.__name__: f for f in (home, live, moves, matrix, tabs, loops, notifications, arrange, clipboard)}
+KEYS = {"matrix": {"BAR_TRAY": "yes"}, "clipboard": {"CLIPBOARD_HISTORY": "yes"}, "help": {"THEME": "nord"}, "help_light": {"THEME": "one-light"}}
+JOURNEYS = {f.__name__: f for f in (home, live, moves, matrix, tabs, loops, notifications, arrange, clipboard, help, help_light)}
 
 
 MARK = ".spark-shell-journey"
