@@ -220,7 +220,9 @@ jobs:
       - name: the pin round's verdicts hold (test/pin_round.py's own cases)
         run: python3 -I test/pin_round.py
       - name: what CI ran on a commit is read right (test/ran.py's own cases)
-        run: python3 -I test/ran.py --self
+        run: python3 -I test/ran.py
+      - name: a command run by test/held.py finds a pipe at 8, 9 and 12 (its own case)
+        run: python3 -I test/held.py
       - name: no redirection after its file's open, no descriptor of 10 or more, in any sh file (#93)
         run: python3 -I test/shell_lint.py
       - name: zizmor over .github/workflows

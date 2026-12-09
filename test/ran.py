@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
-"""ran.py [SHA] -- what CI ran on a commit, read from CI itself: the lines for a
+"""ran.py SHA -- what CI ran on a commit, read from CI itself: the lines for a
 pull request's "what was run, and where". Each row's result comes from the run's
 jobs and each suite's count from that job's own log, so a typed claim cannot
-stand in for a run. Without SHA, HEAD.
+stand in for a run. SHA is any name of a commit, HEAD too.
 
 It ends 1 when the run is not there, not over or not green, and when no Linux
 row ran the suite on that commit: a row on macOS skips what only /proc can say
 (the suite counts them, "skipped: no /proc"), so it is not evidence alone.
 
-ran.py --self runs its own cases. Needs gh, signed in."""
+ran.py alone runs its own cases, as the gate and CI's lint do. A commit's lines need gh, signed in."""
 import json
 import re
 import subprocess
@@ -78,9 +78,9 @@ def job_log(repo, job):
 
 
 def main(argv):
-    if argv[:1] == ["--self"]:
+    if not argv:
         return self_test()
-    sha = argv[0] if argv else "HEAD"
+    sha = argv[0]
     sha = subprocess.run(["git", "rev-parse", "--verify", "-q", sha + "^{commit}"], capture_output=True, text=True).stdout.strip()
     if not sha:
         sys.stderr.write("ran.py: no such commit\n")
