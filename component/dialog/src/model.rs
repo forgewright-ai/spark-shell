@@ -125,10 +125,32 @@ pub struct Step {
     /// The tool that sets a value, and the argument the value goes under.
     pub set: Call,
     pub key: String,
-    /// What left and right do, in a word each: smaller and bigger, less and more.
+    /// What left and right do, in a word each: smaller and bigger, less and more. Shown, and decide nothing.
     pub words: (String, String),
     /// Its values go to the tool as numbers, as a speed or a delay is taken (v0.169).
     pub number: bool,
+    /// What it is, as the shell says it (#a4-size-step): a size, a list, or an amount.
+    pub kind: StepKind,
+}
+
+/// What a step is, by the line's `kind` (#a4-size-step), never by the words it shows: a size draws its specimens, a
+/// list opens as a list, and an amount, or a kind no one knows, draws a gauge.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum StepKind {
+    #[default]
+    Amount,
+    Size,
+    List,
+}
+
+impl StepKind {
+    fn of(said: Option<&str>) -> StepKind {
+        match said {
+            Some("size") => StepKind::Size,
+            Some("list") => StepKind::List,
+            _ => StepKind::Amount,
+        }
+    }
 }
 
 impl Step {
@@ -203,19 +225,18 @@ impl Step {
         self.values.iter().map(|v| crate::scrub::cells(&v.shown)).max().unwrap_or(0).min(STEP_CELLS)
     }
 
-    /// An amount, drawn as the glyph family's gauge (v0.190): three values or more, between two words that are no
-    /// list's (back, next) nor a size's (smaller, bigger), that go to the tool as numbers or are numbers mostly (a
-    /// speed, a delay, a brightness, 0.5x to 3x).
+    /// An amount, drawn as the glyph family's gauge (v0.190): three values or more, of no list's kind nor a size's
+    /// (#a4-size-step: the kind the shell sends, never the words shown), that go to the tool as numbers or are numbers
+    /// mostly (a speed, a delay, a brightness, 0.5x to 3x).
     pub fn amount(&self) -> bool {
-        let words = (self.words.0.as_str(), self.words.1.as_str());
-        let listed = matches!(words, ("back", "next") | ("smaller", "bigger"));
+        let listed = matches!(self.kind, StepKind::List | StepKind::Size);
         let numbers = self.values.iter().filter(|v| v.shown.starts_with(|c: char| c.is_ascii_digit())).count();
         !listed && self.values.len() >= 3 && (self.number || 2 * numbers > self.values.len())
     }
 
     /// Names to choose among (v0.190): no amount, no size, nothing drawn as itself. Enter opens them as a list.
     pub fn names(&self) -> bool {
-        let size = (self.words.0.as_str(), self.words.1.as_str()) == ("smaller", "bigger");
+        let size = self.kind == StepKind::Size;
         self.values.len() >= 2 && !size && !self.amount() && self.values.iter().all(|v| v.specimen.is_none())
     }
 }
@@ -321,6 +342,7 @@ fn step(v: Option<&Value>) -> Option<Step> {
         key,
         words: (word(0, "less"), word(1, "more")),
         number: v.get("number").and_then(Value::as_bool).unwrap_or(false),
+        kind: StepKind::of(v.get("kind").and_then(Value::as_str)),
     };
     // a step of words keeps each short; names are cut to fit the row (v0.192.3): both judged on the provider's English
     if !(st.names() || st.values.iter().all(|v| v.shown.len() <= 12)) {
@@ -824,5 +846,48 @@ mod tests {
         let r = rows(r#"{"rows":[{"id":"a","date":"2026-10-19"},{"id":"b","date":"2026-13-01"},{"id":"c","date":"19 Oct"},{"id":"d"}]}"#).unwrap();
         let d: Vec<Option<&str>> = r.rows.iter().map(|r| r.date.as_deref()).collect();
         assert_eq!(d, vec![Some("2026-10-19"), None, None, None]);
+    }
+
+    /// #a4-size-step: a step is what its kind says, whatever words it shows: a size in Spanish is a size, a list
+    /// in other words a list, and an unknown kind or none an amount.
+    #[test]
+    fn a_step_is_its_kind_and_never_its_words() {
+        let step = |words: &str, kind: &str| {
+            let values: Vec<String> = (10..16).map(|n| format!(r#"{{"shown":"{n}","sent":"{n}"}}"#)).collect();
+            let text = format!(
+                r#"{{"rows":[{{"id":"a","step":{{"values":[{}],"at":1,"set":{{"name":"theme_text","arguments":{{}}}},"key":"size","words":{words}{kind}}}}}]}}"#,
+                values.join(",")
+            );
+            rows(&text).unwrap().rows[0].step.clone().unwrap()
+        };
+        let size = step(r#"["m\u00e1s peque\u00f1o","m\u00e1s grande"]"#, r#","kind":"size""#);
+        assert_eq!(
+            (size.kind, size.amount(), size.names()),
+            (StepKind::Size, false, false),
+            "a size in Spanish draws its specimens"
+        );
+        let list = step(r#"["anterior","siguiente"]"#, r#","kind":"list""#);
+        assert_eq!(
+            (list.kind, list.amount(), list.names()),
+            (StepKind::List, false, true),
+            "a list in other words opens as one"
+        );
+        for kind in [r#","kind":"bigger""#, ""] {
+            let amount = step(r#"["smaller","bigger"]"#, kind);
+            assert_eq!(
+                (amount.kind, amount.amount()),
+                (StepKind::Amount, true),
+                "an unknown kind, or none, is an amount: {kind}"
+            );
+        }
+        // the words decide nothing: no comparison of them is left in the model nor in the scene that draws a step
+        // (the scene still asked for "smaller" and "bigger" when this was written), outside their tests
+        for (name, source) in [("model.rs", include_str!("model.rs")), ("scene/choice.rs", include_str!("scene/choice.rs"))] {
+            let code = source.find("#[cfg(test)]").map_or(source, |end| &source[..end]);
+            assert!(
+                !code.contains("\"smaller\"") && !code.contains("\"bigger\""),
+                "a size's words compared in {name}"
+            );
+        }
     }
 }

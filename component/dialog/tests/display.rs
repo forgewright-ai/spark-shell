@@ -36,7 +36,10 @@ fn values(shown: &[&str]) -> Vec<Value> {
 fn rows_of(screens: Value) -> Value {
     let levels: Vec<String> = (1..21).map(|n| (n * 5).to_string()).collect();
     let levels: Vec<Value> = levels.iter().map(|n| json!({"shown": format!("{n}%"), "sent": n})).collect();
-    let step = |name: &str, values: Vec<Value>, words: [&str; 2]| json!({"values": values, "at": 1, "set": {"name": name, "arguments": {}}, "key": "to", "words": words});
+    let step = |name: &str, values: Vec<Value>, words: [&str; 2]| {
+        let kind = if words == ["back", "next"] { "list" } else { "" };
+        json!({"values": values, "at": 1, "set": {"name": name, "arguments": {}}, "key": "to", "words": words, "kind": kind})
+    };
     let one = |name: &str, text: &str, words: &str| json!({"id": format!("display:screen:{name}"), "text": text, "sign": "opens", "columns": [words], "children": uri(name), "group": "screens"});
     json!({"title": "display", "state": "3 screens", "rows": [
         {"id": "display:map", "text": "screens", "group": "screens", "screens": screens, "move": {"name": "display_position", "arguments": {}}},
@@ -65,8 +68,8 @@ fn page_of(at: &str) -> Value {
         {"id": "s:main", "text": "main screen", "columns": ["this one"], "muted": true},
         {"id": "s:mode", "text": "resolution", "sign": "opens", "columns": ["1920x1080 60 Hz"], "children": format!("{}/modes", uri(name)), "choice": true},
         {"id": "s:scale", "text": "scale", "step": {"values": values(&["75%", "100%", "125%", "150%", "200%"]), "at": 1, "set": {"name": "display_scale", "arguments": a}, "key": "scale", "words": ["smaller", "larger"]}},
-        {"id": "s:turn", "text": "orientation", "step": {"values": values(&["upright", "right", "upside down", "left"]), "at": 0, "set": {"name": "display_transform", "arguments": a}, "key": "transform", "words": ["back", "next"]}},
-        {"id": "s:beside", "text": "beside MB16FC", "step": {"values": values(&["left", "right", "above", "below"]), "at": 1, "set": {"name": "display_place", "arguments": a}, "key": "side", "words": ["back", "next"]}}
+        {"id": "s:turn", "text": "orientation", "step": {"values": values(&["upright", "right", "upside down", "left"]), "at": 0, "set": {"name": "display_transform", "arguments": a}, "key": "transform", "words": ["back", "next"], "kind": "list"}},
+        {"id": "s:beside", "text": "beside MB16FC", "step": {"values": values(&["left", "right", "above", "below"]), "at": 1, "set": {"name": "display_place", "arguments": a}, "key": "side", "words": ["back", "next"], "kind": "list"}}
     ]})
 }
 

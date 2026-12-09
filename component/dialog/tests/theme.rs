@@ -85,7 +85,7 @@ fn page(uri: &str) -> Value {
             {"id": "theme:gallery:open", "text": "The Gallery", "sign": "opens", "children": "spark-shell://theme/rows/gallery"},
             {"id": "theme:mars-conquest", "text": "Mars Conquest", "sign": "blank", "group": "themes", "tool": {"name": "theme_palette", "arguments": {"name": "mars-conquest"}}},
             {"id": "theme:row:text-size", "text": "text size", "sign": "blank", "group": "text and bar",
-             "step": {"values": [{"shown": "11", "sent": "11"}, {"shown": "12", "sent": "12"}], "at": 1, "set": {"name": "theme_palette", "arguments": {}}, "key": "name", "words": ["smaller", "bigger"]}}]}),
+             "step": {"values": [{"shown": "11", "sent": "11"}, {"shown": "12", "sent": "12"}], "at": 1, "set": {"name": "theme_palette", "arguments": {}}, "key": "name", "words": ["smaller", "bigger"], "kind": "size"}}]}),
     }
 }
 
