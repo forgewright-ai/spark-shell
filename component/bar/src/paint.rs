@@ -37,6 +37,8 @@ const PANGO_SCALE: c_int = 1024;
 const PANGO_WEIGHT_BOLD: c_int = 700;
 /// The pad's count beside the text, as winpad draws it: a quarter larger.
 pub const BADGE: f64 = 1.25;
+/// A key's small legends on the on-screen keyboard, its shifted symbol and its fn job: the text's face at 70%.
+pub const LEGEND: f64 = 0.7;
 
 /// A layout's box in pixels, as pango gives its ink and its logical extents.
 #[repr(C)]
@@ -242,6 +244,8 @@ pub struct Font {
     bold: *mut FontDesc,
     /// The pad's count's: the text's face a quarter larger.
     badge: *mut FontDesc,
+    /// A key's small legends: the text's face at `LEGEND`.
+    legend: *mut FontDesc,
     /// The text's size in pixels.
     pub px: f64,
 }
@@ -263,7 +267,9 @@ impl Font {
             (lib.font_description_set_weight)(bold, PANGO_WEIGHT_BOLD);
             let badge = (lib.font_description_from_string)(spec.as_ptr());
             (lib.font_description_set_absolute_size)(badge, (px * BADGE).round() * PANGO_SCALE as f64);
-            Font { desc, bold, badge, px }
+            let legend = (lib.font_description_from_string)(spec.as_ptr());
+            (lib.font_description_set_absolute_size)(legend, (px * LEGEND).round() * PANGO_SCALE as f64);
+            Font { desc, bold, badge, legend, px }
         }
     }
 
@@ -272,6 +278,7 @@ impl Font {
             (lib.font_description_free)(self.desc);
             (lib.font_description_free)(self.bold);
             (lib.font_description_free)(self.badge);
+            (lib.font_description_free)(self.legend);
         }
     }
 }
@@ -396,6 +403,23 @@ impl<'a> Canvas<'a> {
             (self.lib.clip)(self.cr);
             (self.lib.set_source_rgba)(self.cr, c.0, c.1, c.2, alpha);
             (self.lib.move_to)(self.cr, self.snap(x), self.snap(y + (h - th) / 2.0));
+            (self.lib.cairo_show_layout)(self.cr, l);
+            (self.lib.restore)(self.cr);
+            (self.lib.object_unref)(l as *mut c_void);
+        }
+    }
+
+    /// A key's small legend at the left or the right of a box `w` wide and `h` tall at x, y, in the middle of
+    /// its height: the on-screen keyboard's shifted symbol and fn job.
+    #[allow(clippy::too_many_arguments)]
+    pub fn legend(&self, x: f64, y: f64, w: f64, h: f64, s: &str, c: Rgb, right: bool) {
+        unsafe {
+            let l = self.lib.layout_in(self.cr, self.font.legend, s);
+            let (tw, th) = self.lib.size(l);
+            (self.lib.save)(self.cr);
+            (self.lib.set_source_rgba)(self.cr, c.0, c.1, c.2, 1.0);
+            let lx = if right { x + w - tw } else { x };
+            (self.lib.move_to)(self.cr, self.snap(lx), self.snap(y + (h - th) / 2.0));
             (self.lib.cairo_show_layout)(self.cr, l);
             (self.lib.restore)(self.cr);
             (self.lib.object_unref)(l as *mut c_void);
