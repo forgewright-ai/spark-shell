@@ -3,9 +3,8 @@
 ## vnext
 
 - An archive job whose start time cannot be read for a moment is no
-  longer taken for dead: it keeps running, nothing it wrote is
-  removed, and its stop says to try again rather than stopping the
-  wrong process.
+  longer taken for dead: its row keeps saying it runs, nothing it
+  wrote is removed, and a stop then says to try again.
 
 - On the Mac, stopping an archive job works from a shell of any time
   zone or language. Before, a stop from another zone found the job
