@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.205.6
 
 - A page of home no longer comes back empty now and then on macOS: a
   signal while the page opened its input stopped it with no answer.
