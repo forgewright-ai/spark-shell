@@ -21,9 +21,10 @@ NAME = "org.freedesktop.Notifications"
 PATH = "/org/freedesktop/Notifications"
 OWN = "ai.forgewright.SparkShell.Notifications"
 SHOWN_MOST = 50
-# the drawer: what it is told goes to a file; what the person did is read from another, its lines from now on as it
-# grows (a drawer started again does not say them twice)
-DRAWER = 'exec 3<&0; cat <&3 >> "$1" & exec tail -n 0 -f "$2"'   # 3: a command run apart reads /dev/null for its own 0
+# the drawer: what it is told goes to a file; what the person did comes through a pipe of the test's, opened both ways so
+# it never ends between two writes, and passed on at once (a tail -f polls each second in a container, where inotify is
+# not). 3: a command run apart reads /dev/null for its own 0
+DRAWER = 'exec 3<&0; cat <&3 >> "$1" & exec cat 0<> "$2"'
 
 try:
     import dbus
@@ -46,7 +47,7 @@ class Signals(unittest.TestCase):
                                         "--address=unix:path=%s" % (self.dir / "bus")], stdout=subprocess.PIPE, text=True)
         self.address = self.daemon.stdout.readline().strip()
         self.shows, self.events = self.dir / "shows", self.dir / "events"
-        self.events.touch()
+        os.mkfifo(self.events)
         self.start()
         self.heard = []
         self.ear = self.connect()
@@ -56,9 +57,11 @@ class Signals(unittest.TestCase):
         self.a, self.b = self.connect(), self.connect()
 
     def tearDown(self):
-        if self.server.poll() is None:
-            self.server.kill()
-            self.server.wait()
+        try:   # the server and its drawers, a group of their own: none is left reading the pipe
+            os.killpg(self.server.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+        self.server.wait()
         self.daemon.kill()
         self.daemon.wait()
         shutil.rmtree(self.dir, ignore_errors=True)
@@ -68,7 +71,7 @@ class Signals(unittest.TestCase):
         env["DBUS_SESSION_BUS_ADDRESS"] = self.address
         self.server = subprocess.Popen([sys.executable, "-I", str(REPO / "lib" / "notifications.py"), str(self.dir / "state"),
                                         str(self.dir / "look"), "sh", "-c", DRAWER, "drawer", str(self.shows), str(self.events)],
-                                       env=env)
+                                       env=env, start_new_session=True)
         watch = self.connect()
         self.until(lambda: watch.name_has_owner(NAME), "the server on the bus")
         self.until(lambda: self.shows.exists(), "the drawer started")
@@ -112,10 +115,13 @@ class Signals(unittest.TestCase):
         return getattr(self.a.get_object(NAME, PATH), method)(*args, dbus_interface=OWN)
 
     def did(self, **said):
-        """The person did something, as the drawer says it."""
-        with open(self.events, "a") as f:
+        """The person did something, as the drawer says it; the server has taken it when it writes its state again."""
+        state = self.dir / "state"
+        before = state.stat().st_mtime_ns
+        with open(self.events, "w") as f:
             f.write(json.dumps(said) + "\n")
-        self.pump(0.4)
+        self.until(lambda: state.stat().st_mtime_ns != before, "the server to take %s" % said)
+        self.pump(0.1)
 
     def drawn(self):
         lines = self.shows.read_text().splitlines() if self.shows.exists() else []
