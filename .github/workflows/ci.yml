@@ -234,7 +234,9 @@ jobs:
     needs: [lint, plan, pins]
     if: ${{ !cancelled() && needs.lint.result == 'success' && needs.pins.result == 'success' && contains(format(' {0} ', needs.plan.outputs.jobs), ' linux ') }}
     runs-on: ubuntu-latest
-    timeout-minutes: 25   # the suite passed 2000 tests in v0.167, and a slow runner takes twice a fast one's time
+    # the suite's own cut (18) plus the savers' step (10) plus setup: a slow runner on 2026-12-09 spent 17 to 18 minutes in the
+    # suite and 7 in the savers, and 25 cancelled the job twice (runs 48277802994, 48295365017); a fast one takes 16 to 21 in all
+    timeout-minutes: 32
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with:
@@ -258,6 +260,7 @@ jobs:
           python3 -I test/icons_check.py
           python3 -I test/paths_check.py
       - name: the idle screen's savers
+        timeout-minutes: 10   # 5 to 7 minutes on 2026-12-09; a hang here is named here, not as the job's whole time
         run: |
           python3 -I test/saver_test.py
           python3 -I test/battery_test.py
