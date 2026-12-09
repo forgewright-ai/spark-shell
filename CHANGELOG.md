@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.203.2
 
 - Your themes in home has a row back to no theme, the terminal's
   default colors, checked when it is the one in use.
