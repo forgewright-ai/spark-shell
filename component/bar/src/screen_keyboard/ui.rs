@@ -3,8 +3,8 @@
 //! the compositor as a key of the virtual keyboard, whose keymap (`super::keymap`) is handed over before the
 //! first key. Nothing typed is kept. It ends on hide, on TERM, or when the compositor goes; its pid file goes too.
 
-use super::{focus_of, focused_in, hit, into_words, keymap, line_box, Board, Cap, Look, Out, Sym, STRIP};
-use crate::paint::{Canvas, Font, Lib, Rgb};
+use super::{focus_of, focused_in, hit, into_words, keymap, line_box, sizing_of, Board, Cap, Look, Out, Sizing, Sym, STRIP};
+use crate::paint::{Canvas, Font, Lib, Rgb, LEGEND};
 use crate::sway;
 use smithay_client_toolkit::compositor::{CompositorHandler, CompositorState, FrameCallbackData};
 use smithay_client_toolkit::dispatch2::Dispatch2;
@@ -202,21 +202,45 @@ impl App {
         (self.layer, self.size, self.waiting, self.due, self.held) = (None, None, false, false, None);
     }
 
-    /// The surface, made once a screen is there: docked at the foot of the screen with the focus, as wide as it,
-    /// the windows shrunk above it, the keyboard's focus left with them.
+    /// The surface, made once a screen is there: docked at the foot of the screen with the focus, as wide as it and
+    /// laid out for it, the windows shrunk above it, the keyboard's focus left with them. A screen that goes takes
+    /// the surface with it, and the next is laid out for the screen with the focus then.
     fn fit(&mut self) {
         if self.layer.is_some() || self.outputs.outputs().next().is_none() {
             return;
         }
-        let height = super::height().round() as u32;
+        let (output, sizing) = self.screen();
+        self.board.sizing = sizing;
+        let height = sizing.height().round() as u32;
         let surface = self.compositor.create_surface(&self.qh);
-        let layer = self.layer_shell.create_layer_surface(&self.qh, surface, Layer::Top, Some(NAMESPACE), None);
+        let layer = self
+            .layer_shell
+            .create_layer_surface(&self.qh, surface, Layer::Top, Some(NAMESPACE), output.as_ref());
         layer.set_anchor(Anchor::BOTTOM | Anchor::LEFT | Anchor::RIGHT);
         layer.set_size(0, height);
         layer.set_exclusive_zone(height as i32);
         layer.set_keyboard_interactivity(KeyboardInteractivity::None);
         layer.commit();
         self.layer = Some(layer);
+    }
+
+    /// The screen with the focus, as Wayland has it, and the keyboard's sizing there from sway's word on it and its
+    /// EDID. No screen and the default sizing where sway does not answer.
+    fn screen(&self) -> (Option<WlOutput>, Sizing) {
+        let outputs = sway::Ipc::connect().ok().and_then(|mut i| i.request(sway::GET_OUTPUTS, "").ok());
+        let focused = outputs
+            .as_ref()
+            .and_then(|o| o.as_array())
+            .and_then(|all| all.iter().find(|o| o["focused"] == true));
+        let Some(out) = focused else {
+            return (None, Sizing::default());
+        };
+        let name = out["name"].as_str().unwrap_or_default();
+        let output = self
+            .outputs
+            .outputs()
+            .find(|o| self.outputs.info(o).and_then(|i| i.name).as_deref() == Some(name));
+        (output, sizing_of(out, &edid(name)))
     }
 
     fn turn(&mut self) {
@@ -268,6 +292,9 @@ impl App {
                     Look::Action | Look::On => (k.accent, true),
                 };
                 c.glyph(cap.x, cap.y, cap.w, cap.h, cap.label, ink, bold, false, 0.0);
+                if !in_line {
+                    legends(&c, cap, (self.font.px * LEGEND).ceil() + 2.0, k);
+                }
             }
         }
         let surface = layer.wl_surface();
@@ -287,6 +314,34 @@ impl App {
         self.drop_layer();
         self.font.free(&self.lib);
     }
+}
+
+/// A key's small legends, `high` tall: its shifted symbol at its top left, muted, and its fn job at its bottom
+/// right, in the accent.
+fn legends(c: &Canvas, cap: &Cap, high: f64, k: &Colors) {
+    const INSET: f64 = 6.0;
+    let w = cap.w - 2.0 * INSET;
+    if !cap.corner.is_empty() {
+        c.legend(cap.x + INSET, cap.y + 3.0, w, high, cap.corner, k.muted, false);
+    }
+    if let Some(second) = cap.second {
+        c.legend(cap.x + INSET, cap.y + cap.h - high - 3.0, w, high, second, k.accent, true);
+    }
+}
+
+/// A screen's EDID, as the kernel has it for the connector sway names (card0-DP-3 for DP-3); none where it has none.
+/// Of two cards with a connector of that name, the one with the screen connected: the other's EDID is empty.
+fn edid(output: &str) -> Vec<u8> {
+    let Ok(cards) = std::fs::read_dir("/sys/class/drm") else {
+        return Vec::new();
+    };
+    let named = |n: &str| n.starts_with("card") && n.ends_with(&format!("-{output}"));
+    let connected = |dir: &std::path::Path| std::fs::read_to_string(dir.join("status")).is_ok_and(|s| s.trim() == "connected");
+    cards
+        .flatten()
+        .filter(|e| e.file_name().to_str().is_some_and(named) && connected(&e.path()))
+        .find_map(|e| std::fs::read(e.path().join("edid")).ok().filter(|b| !b.is_empty()))
+        .unwrap_or_default()
 }
 
 /// The keymap in a sealed memory file the compositor maps, with xkb's closing nul.
@@ -322,7 +377,7 @@ impl LayerShellHandler for App {
             return;
         }
         let (w, h) = (configure.new_size.0 as i32, configure.new_size.1 as i32);
-        self.size = Some((w, if h > 0 { h } else { super::height().round() as i32 }));
+        self.size = Some((w, if h > 0 { h } else { self.board.sizing.height().round() as i32 }));
         self.dirty = true;
     }
 }

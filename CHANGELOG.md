@@ -1,5 +1,17 @@
 # Changelog
 
+## v0.203
+
+- The on-screen keyboard is laid out like a real one: a 65% on a
+  landscape screen at a real key's size, and a 60% on a portrait
+  screen, as large as fits. The size comes from the screen's own
+  measurements, so a key is the same size on any screen.
+- Shift and caps work as on a real keyboard, and each key shows its
+  shifted symbol. Fn gives the keys a small keyboard lacks: the arrows,
+  home, end, page up and down, delete and the backtick.
+- When its screen goes, the keyboard moves to the next one and is laid
+  out for it.
+
 ## v0.202.2
 
 - A notification brought back from the list shows without its buttons,
