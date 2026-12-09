@@ -3673,6 +3673,22 @@ class ArchiveJobs(unittest.TestCase):
             time.sleep(0.1)
         self.fail("job %s never reached %s" % (job, states))
 
+    @staticmethod
+    def gone(pid):
+        """A process ended: no more, or a zombie no one reaped. Without /proc (the Mac), only no more."""
+        try:
+            with open("/proc/%d/stat" % pid) as f:
+                return f.read().rsplit(") ", 1)[1].split()[0] == "Z"
+        except FileNotFoundError:
+            return True
+        except OSError:
+            pass
+        try:
+            os.kill(pid, 0)
+            return False
+        except ProcessLookupError:
+            return True
+
     def leftovers(self):
         return sorted(p.name for p in self.work.iterdir() if p.name != "big.txt.gz")
 
@@ -3798,11 +3814,15 @@ class ArchiveJobs(unittest.TestCase):
         import tarfile
         archive = self.work / "many.tar"
         with tarfile.open(archive, "w") as tar:   # many files: the cleanup of a work folder takes a while
-            data = bytes(32 << 10)
-            for n in range(8000):
-                info = tarfile.TarInfo("many/f%04d.bin" % n)
+            data = bytes(4 << 10)
+            for n in range(20000):
+                info = tarfile.TarInfo("many/f%05d.bin" % n)
                 info.size = len(data)
                 tar.addfile(info, __import__("io").BytesIO(data))
+        from importlib import util
+        spec = util.spec_from_file_location("archive_job_two", REPO / "lib/archive_job.py")
+        engine = util.module_from_spec(spec)
+        spec.loader.exec_module(engine)
         start = ('REPO=%s; . "$REPO/src/core.sh"; apart nice -n 10 python3 -I "$REPO/lib/archive_job.py" run "$1" "$2" extract "$3" "$4"'
                  ' </dev/null >/dev/null 2>&1 &' % REPO)
         for round_ in range(10):
@@ -3821,14 +3841,12 @@ class ArchiveJobs(unittest.TestCase):
                 os.killpg(pid, signal.SIGTERM)
             except (ProcessLookupError, PermissionError):
                 pass   # it had ended already
+            # ended as the product sees it: its lock free; and its process gone or a zombie, since a container's PID 1,
+            # which the job goes to once its starter's shell exits, reaps nothing (ci-containers-reap-nothing)
             end = time.monotonic() + 10
-            while time.monotonic() < end:
-                try:
-                    os.killpg(pid, 0)
-                except ProcessLookupError:
-                    break
+            while time.monotonic() < end and not (engine.alive(str(self.jobs), job) is None and self.gone(pid)):
                 time.sleep(0.02)
-            else:
+            if not (engine.alive(str(self.jobs), job) is None and self.gone(pid)):
                 self.fail("round %d: the job is still running" % round_)
             rec = json.loads((self.jobs / (job + ".json")).read_text())
             self.assertEqual((round_, rec["state"]), (round_, "stopped"))
