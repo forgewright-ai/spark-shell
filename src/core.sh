@@ -25,28 +25,7 @@ apart() {
         case ${_apf##*/} in ?) ;; *) if [ -p "$_apf" ] || [ -S "$_apf" ]; then _apw=held; fi ;; esac
     done
     if [ -n "$_apw" ] && command -v python3 >/dev/null 2>&1; then
-        exec python3 -I -c 'import os, sys
-try:
-    held = [int(name) for name in os.listdir("/proc/self/fd" if os.path.isdir("/proc/self/fd") else "/dev/fd")]
-except (OSError, ValueError):
-    held = range(3, 4096)
-for fd in held:
-    if fd > 2:
-        try:
-            os.close(fd)
-        except OSError:
-            pass
-for name in ("SPARK_SHELL_AUTH_FD", "SPARK_SHELL_AUTH_AGENT_FD", "SPARK_SHELL_LIFETIME_FD"):
-    os.environ.pop(name, None)
-if sys.argv[1] == "apart":
-    try:
-        os.setsid()
-    except OSError:
-        pass
-try:
-    os.execvp(sys.argv[2], sys.argv[2:])
-except OSError:
-    sys.exit(127)' "$_aph" "$@"
+        exec python3 -I "$REPO/lib/apart.py" "$_aph" "$@"
     fi
     exec 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&-
     unset SPARK_SHELL_AUTH_FD SPARK_SHELL_AUTH_AGENT_FD SPARK_SHELL_LIFETIME_FD

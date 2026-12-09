@@ -421,7 +421,7 @@ else echo 'linux /vmlinuz' > "$H/root/boot/grub/grub.cfg"; fi
 EOF
     printf '#!/bin/sh\necho "mkinitcpio $*" >> "%s/log"\n[ ! -e "%s/fail" ]\n' "$H" "$H" > "$H/lx/mkinitcpio"
     # the helper: has-profile fails once $H/gone is there, remove once $H/stuck is
-    printf '#!/bin/sh\ncase $1 in */lib/reminders.py) exec "%s" "$@" ;; esac\necho "python3 $*" >> "%s/log"\ncase $2 in has-profile) [ ! -e "%s/gone" ] ;; remove) [ ! -e "%s/stuck" ] ;; esac\n' "$fixture_python" "$H" "$H" "$H" > "$H/lx/python3"
+    printf '#!/bin/sh\ncase $1$2 in */lib/reminders.py*|-I*/lib/apart.py) exec "%s" "$@" ;; esac\necho "python3 $*" >> "%s/log"\ncase $2 in has-profile) [ ! -e "%s/gone" ] ;; remove) [ ! -e "%s/stuck" ] ;; esac\n' "$fixture_python" "$H" "$H" "$H" > "$H/lx/python3"
     cat > "$H/lx/systemctl" <<'EOF'
 #!/bin/sh
 st=${SPARK_SHELL_ROOT:-$HOME/root}/units
@@ -3961,8 +3961,8 @@ if [ -n "$py3" ]; then   # a bare container has no python3 (debian, arch, void):
     mkdir -p "$H/svx" "$H/nopy" "$H/pyl" "$H/clk"
     ln -sf "$py3" "$H/svx/python3"                                       # a python3 that runs the savers
     printf '#!/bin/sh\nexit 127\n' > "$H/nopy/python3"                   # one that cannot
-    printf '#!/bin/sh\ncase "$2" in --version) exec %s "$@" ;; esac\necho "python3 $*" >> "$HOME/py.log"\nexit 0\n' "$py3" > "$H/pyl/python3"   # logs the saver it was asked to run
-    printf '#!/bin/sh\ncase "$2" in --version) exec %s "$@" ;; esac\nexit 3\n' "$py3" > "$H/clk/python3"                                          # a saver that fails
+    printf '#!/bin/sh\ncase "$2" in --version|*/lib/apart.py) exec %s "$@" ;; esac\necho "python3 $*" >> "$HOME/py.log"\nexit 0\n' "$py3" > "$H/pyl/python3"   # logs the saver it was asked to run
+    printf '#!/bin/sh\ncase "$2" in --version|*/lib/apart.py) exec %s "$@" ;; esac\nexit 3\n' "$py3" > "$H/clk/python3"                                          # a saver that fails
     printf '#!/bin/sh\nexit 1\n' > "$H/clk/sleep"; printf '#!/bin/sh\necho "30 100"\n' > "$H/clk/stty"   # so the clock's loop ends after one drawing
     chmod +x "$H/nopy/python3" "$H/pyl/python3" "$H/clk/python3" "$H/clk/sleep" "$H/clk/stty"
     out=$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" desktop display 2>&1 | sed -n 1p)
@@ -5075,7 +5075,7 @@ EAR_STUB
 printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "$HOME/wtype.log"\n' > "$H/vx/wtype"
 printf '#!/bin/sh\n[ "$1" = -P ] && echo 4242\n' > "$H/vx/pgrep"
 printf '#!/bin/sh\nprintf "%%s|" "$@" >> "$HOME/notify.log"; echo >> "$HOME/notify.log"\n' > "$H/vx/notify-send"
-printf '#!/bin/sh\necho "home $*" >> "$HOME/home.log"\n' > "$H/vx/python3"
+printf '#!/bin/sh\ncase "$2" in */lib/apart.py) exec %s "$@" ;; esac\necho "home $*" >> "$HOME/home.log"\n' "$(command -v python3)" > "$H/vx/python3"   # the start apart goes through; home's own call is logged
 chmod +x "$H/vx/ear-stub" "$H/vx/wtype" "$H/vx/pgrep" "$H/vx/notify-send" "$H/vx/python3"
 printf '4242 (bash) S 4000 4242 4242 34816 4242 4194560 0 0\n' > "$H/proc/4242/stat"   # pgrp 4242 = tpgid 4242: the shell is at its prompt
 [ ! -f "$HOME/win-tree.json" ] || cp "$HOME/win-tree.json" "$H/tree.voice"   # the tree the tests around share, put back at the end
@@ -5219,6 +5219,7 @@ MO_SWAY
 cat > "$H/mo/python3" <<'MO_PY'
 #!/bin/sh
 case "$*" in
+    "-I "*"/lib/apart.py "*) shift 3; exec "$@" ;;   # the start apart goes through: the program in its place
     *"-c import numpy"*) exit 0 ;;
     *--info*) size=''; while [ $# -gt 0 ]; do [ "$1" != --size ] || size=$2; shift; done
         w=${size%x*}; h=${size#*x}; if [ "$h" -gt "$w" ]; then g=270x480; else g=480x270; fi
@@ -7909,7 +7910,7 @@ env = dict(os.environ)
 if sys.argv[2] == "named":
     env.update(SPARK_SHELL_AUTH_AGENT_FD="8", SPARK_SHELL_AUTH_FD="9", SPARK_SHELL_LIFETIME_FD="12")
 sys.exit(subprocess.run(sys.argv[3:], pass_fds=(8, 9, 12), env=env).returncode)' "$H/apart.held" "$2" \
-        "$1" -c '. "$1/src/core.sh"; apart $3 sh "$2/apart-child" "$2/apart.out" </dev/null >/dev/null 2>&1 & echo "$!" > "$2/apart.pid"; wait' apart "$REPO" "$H" "${3:-}"
+        "$1" -c 'REPO=$1; . "$1/src/core.sh"; apart $3 sh "$2/apart-child" "$2/apart.out" </dev/null >/dev/null 2>&1 & echo "$!" > "$2/apart.pid"; wait' apart "$REPO" "$H" "${3:-}"
     _apw=0; while ! grep -qx end "$H/apart.out" 2>/dev/null && [ "$_apw" -lt 50 ]; do sleep .1; _apw=$((_apw + 1)); done
 }
 apart_clean() { grep -qx ran "$H/apart.out" && grep -qx "pid $(cat "$H/apart.pid" 2>/dev/null)" "$H/apart.out" && grep -qx "$1" "$H/apart.out" && ! grep -q 'apart\.held' "$H/apart.out" && ! grep -q '^SPARK_SHELL_' "$H/apart.out"; }   # apart_clean leads|follows
