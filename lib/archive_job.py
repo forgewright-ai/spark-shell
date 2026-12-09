@@ -95,7 +95,9 @@ def born(pid):
     if os.path.isdir('/proc/self'):
         return ''
     try:
-        return subprocess.run(['ps', '-o', 'lstart=', '-p', str(pid)], capture_output=True, text=True, timeout=5).stdout.strip()
+        # in one zone and one language whoever asks: a stop from a shell of another TZ or LANG reads the same start
+        return subprocess.run(['ps', '-o', 'lstart=', '-p', str(pid)], capture_output=True, text=True, timeout=5,
+                              env={**os.environ, 'TZ': 'UTC0', 'LC_ALL': 'C'}).stdout.strip()
     except (OSError, subprocess.SubprocessError):
         return ''
 

@@ -912,7 +912,7 @@ wait $!
         session(*[call(20 + k, t["name"], **t["arguments"]) for k, t in enumerate(away)])
         self.assertEqual(jobs(), [], "sent away")
 
-    def test_a_large_extract_runs_apart_and_the_page_answers_within_a_second(self):
+    def test_an_extract_starts_apart_and_the_page_answers_within_a_second_beside_its_live_job(self):
         import base64
         import fcntl
         import gzip
@@ -970,6 +970,57 @@ wait $!
         self.assertEqual(sorted(p.name for p in d.iterdir()), ["disk.img.gz"], "nothing half written")
         bad, _ = session(call(9, "files_job_stop", id="../x"), call(10, "files_job", id="0" * 15))
         self.assertTrue(bad[9]["result"]["isError"] and bad[10]["result"]["isError"])
+
+    def test_while_a_large_extract_writes_the_page_answers_within_a_second(self):
+        """#a4-archive-jobs: a job really writing, its source slowed so a fast runner cannot end it first (the archive
+        engine's own slowed form, as ArchiveJobs uses), and a page read beside it costs a second at most."""
+        import base64
+        import gzip
+        d = self.home / "downloads"
+        d.mkdir()
+        with gzip.open(d / "big.txt.gz", "wb", compresslevel=1) as f:
+            f.write(b"x" * (24 << 20))
+        (self.home / "run").mkdir(mode=0o700)
+        jobs = self.home / "run/spark-shell/jobs"
+        jobs.mkdir(parents=True, mode=0o700)
+        root = self.home.resolve()
+        roots = {"jsonrpc": "2.0", "id": "roots", "result": {"roots": [{"uri": "file://" + str(root)}]}}
+        init = rpc(0, "initialize", protocolVersion="2025-06-18", capabilities={"roots": {}}, clientInfo={"name": "test", "version": "0"})
+        self.env["SPARK_SHELL_NO_UDISKS"] = "1"
+        self.env["SPARK_SHELL_NO_GIO"] = "1"
+        uri = "spark-shell://files/rows/" + base64.b64encode(str(root / "downloads").encode()).decode().rstrip("=").replace("+", "-").replace("/", "_")
+
+        def read():
+            packets = [init, {"jsonrpc": "2.0", "method": "notifications/initialized"}, roots, rpc(1, "resources/read", uri=uri)]
+            started = time.monotonic()
+            got = subprocess.run(["sh", str(PROGRAM), "provide", "files"], env=self.env, input="".join(json.dumps(p) + "\n" for p in packets),
+                                 text=True, capture_output=True, timeout=60)
+            reply = next(p for p in map(json.loads, got.stdout.splitlines()) if p.get("id") == 1)
+            return json.loads(reply["result"]["contents"][0]["text"])["rows"], time.monotonic() - started
+        _, alone = read()   # what a read costs here with no job
+        job = subprocess.run([sys.executable, "-I", str(REPO / "lib/archive_job.py"), "new", str(jobs), "extract", "big.txt.gz"],
+                             capture_output=True, text=True, check=True).stdout.strip()
+        proc = subprocess.Popen([sys.executable, "-I", "-c", ArchiveJobs.SLOW, str(REPO / "lib"), "run", str(jobs), job, "extract",
+                                 str(d / "big.txt.gz"), str(d)], start_new_session=True, stdin=subprocess.DEVNULL,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=self.env)
+        self.addCleanup(lambda: proc.poll() is not None or (os.killpg(proc.pid, signal.SIGKILL), proc.wait()))
+        end = time.monotonic() + 20
+        while time.monotonic() < end and json.loads((jobs / (job + ".json")).read_text()).get("done", 0) == 0:
+            time.sleep(0.05)
+        rows, took = read()
+        row = next(r for r in rows if r["id"] == "files:job:" + job)
+        after = json.loads((jobs / (job + ".json")).read_text())
+        self.assertEqual(after["state"], "running", "still writing after the read")
+        self.assertIn("watch", row)
+        self.assertRegex(row["columns"][0], r" so far$", "bytes moving, its size known only as it writes")
+        self.assertLess(took - alone, 1.0, "a read beside a job writing costs a second at most past one alone")
+        # stopped from a shell of another zone and language than the job's: its start reads the same (the Mac reads it with ps)
+        stop_env = {**os.environ, "TZ": "Pacific/Kiritimati", "LC_ALL": "pt_BR.UTF-8"}
+        said = subprocess.run([sys.executable, "-I", str(REPO / "lib/archive_job.py"), "stop", str(jobs), job], capture_output=True, text=True,
+                              timeout=30, env=stop_env)
+        self.assertEqual(json.loads(said.stdout)["state"], "stopped", said.stdout + said.stderr)
+        self.assertIsNotNone(proc.poll(), "the job ended")
+        self.assertEqual(sorted(p.name for p in d.iterdir()), ["big.txt.gz"])
 
     @unittest.skipUnless(sys.platform == "darwin", "a Linux provider makes its runtime folder: the Mac has none")
     def test_with_no_runtime_folder_a_job_keeps_its_record_in_the_state_folder(self):

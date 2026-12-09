@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- On the Mac, stopping an archive job works from a shell of any time
+  zone or language. Before, a stop from another zone found the job
+  "ended" and left it running.
+
 ## v0.206
 
 - Extract and compress run in the background. The files page answers
