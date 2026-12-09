@@ -7884,11 +7884,12 @@ grep -qx ran "$_cbbin/watched" && ! grep -qx "[89]\|12" "$_cbbin/watched" && ! g
     && ok "home clipboard on beside a dialog's descriptors, 8, 9 and 12: the watcher runs and holds none of them" || bad "clipboard watcher beside held descriptors" "$(cat "$_cbbin/watched" "$H/cbheld.out" 2>&1)"
 sh "$SH" home clipboard off >/dev/null 2>&1
 # what a call starts and leaves running holds nothing of its starter's (apart, src/core.sh): with a dialog's descriptors
-# held as its host holds them, 8, 9 and 12, and their names said, the child runs, under the pid $! names, in a session
-# of its own, with none of the three and none of the names. The three are open on a file of their own, and the child
-# says where each of its descriptors leads: a shell's own, past 9, are told from the ones held. Under this machine's sh
-# and under dash where there is one: dash cannot name a descriptor past 9. And without python3, where 3 to 9 are
-# closed and the names go all the same
+# held as its host holds them, 8, 9 and 12, the child runs, under the pid $! names, in a session of its own, with none
+# of the three and none of their names. The three are open on a pipe with a name, and the child says where each of its
+# descriptors leads: a shell's own, past 9, are told from the ones held. With the names said, and with them gone
+# already, as the clipboard's start had them (12 stayed held there). --here: the same in the starter's session. Under
+# this machine's sh and under dash where there is one: dash cannot name a descriptor past 9. And without python3,
+# where 3 to 9 are closed and the names go all the same
 cat > "$H/apart-child" <<'EOF'
 #!/bin/sh
 { echo ran; echo "pid $$"
@@ -7898,28 +7899,36 @@ cat > "$H/apart-child" <<'EOF'
   echo end; } > "$1" 2>&1
 EOF
 chmod 755 "$H/apart-child"
-apart_held() {   # apart_held SH [PATH] -- apart-child started by apart under SH with 8, 9 and 12 held; its word in $H/apart.out, $! in $H/apart.pid
-    rm -f "$H/apart.out" "$H/apart.pid"; : > "$H/apart.held"
-    ${2:+env PATH="$2"} "$_app" -I -c 'import os, subprocess, sys
+rm -f "$H/apart.held"; mkfifo "$H/apart.held"
+apart_held() {   # apart_held SH named|bare [--here] [PATH] -- apart-child started by apart under SH with 8, 9 and 12 held, their names said or not; its word in $H/apart.out, $! in $H/apart.pid
+    rm -f "$H/apart.out" "$H/apart.pid"
+    ${4:+env PATH="$4"} "$_app" -I -c 'import os, subprocess, sys
 for fd in (8, 9, 12):
-    os.dup2(os.open(sys.argv[1], os.O_RDONLY), fd)
-env = dict(os.environ, SPARK_SHELL_AUTH_AGENT_FD="8", SPARK_SHELL_AUTH_FD="9", SPARK_SHELL_LIFETIME_FD="12")
-sys.exit(subprocess.run(sys.argv[2:], pass_fds=(8, 9, 12), env=env).returncode)' "$H/apart.held" \
-        "$1" -c '. "$1/src/core.sh"; apart sh "$2/apart-child" "$2/apart.out" </dev/null >/dev/null 2>&1 & echo "$!" > "$2/apart.pid"; wait' apart "$REPO" "$H"
+    os.dup2(os.open(sys.argv[1], os.O_RDONLY | os.O_NONBLOCK), fd)
+env = dict(os.environ)
+if sys.argv[2] == "named":
+    env.update(SPARK_SHELL_AUTH_AGENT_FD="8", SPARK_SHELL_AUTH_FD="9", SPARK_SHELL_LIFETIME_FD="12")
+sys.exit(subprocess.run(sys.argv[3:], pass_fds=(8, 9, 12), env=env).returncode)' "$H/apart.held" "$2" \
+        "$1" -c '. "$1/src/core.sh"; apart $3 sh "$2/apart-child" "$2/apart.out" </dev/null >/dev/null 2>&1 & echo "$!" > "$2/apart.pid"; wait' apart "$REPO" "$H" "${3:-}"
     _apw=0; while ! grep -qx end "$H/apart.out" 2>/dev/null && [ "$_apw" -lt 50 ]; do sleep .1; _apw=$((_apw + 1)); done
 }
+apart_clean() { grep -qx ran "$H/apart.out" && grep -qx "pid $(cat "$H/apart.pid" 2>/dev/null)" "$H/apart.out" && grep -qx "$1" "$H/apart.out" && ! grep -q 'apart\.held' "$H/apart.out" && ! grep -q '^SPARK_SHELL_' "$H/apart.out"; }   # apart_clean leads|follows
 _app=$(command -v python3)
 for _aps in sh dash; do
     command -v "$_aps" >/dev/null 2>&1 || continue
-    apart_held "$_aps"
-    grep -qx ran "$H/apart.out" && grep -qx "pid $(cat "$H/apart.pid" 2>/dev/null)" "$H/apart.out" && grep -qx leads "$H/apart.out" \
-        && ! grep -q 'apart\.held' "$H/apart.out" && ! grep -q '^SPARK_SHELL_' "$H/apart.out" \
-        && ok "apart under $_aps, beside a dialog's descriptors 8, 9 and 12: the child runs under the pid \$! names, leads a session of its own, and holds none of them nor their names" \
+    apart_held "$_aps" named
+    apart_clean leads && ok "apart under $_aps, beside a dialog's descriptors 8, 9 and 12: the child runs under the pid \$! names, leads a session of its own, and holds none of them nor their names" \
         || bad "apart under $_aps" "$(cat "$H/apart.out" "$H/apart.pid" 2>&1 | tr '\n' ' ')"
+    apart_held "$_aps" bare
+    apart_clean leads && ok "apart under $_aps, the three held and their names gone already: none of them all the same, 12 among them" \
+        || bad "apart under $_aps, no names" "$(cat "$H/apart.out" "$H/apart.pid" 2>&1 | tr '\n' ' ')"
+    apart_held "$_aps" named --here
+    apart_clean follows && ok "apart --here under $_aps: none of the three nor their names, under the pid \$! names, in its starter's session" \
+        || bad "apart --here under $_aps" "$(cat "$H/apart.out" "$H/apart.pid" 2>&1 | tr '\n' ' ')"
     # no python3 on the PATH: the tools the child and apart need, each by a link, and nothing else
     mkdir -p "$H/apart-bin"
     for _apt in sh dash env grep cat sleep setsid uname mktemp rm readlink; do _apf=$(command -v "$_apt" 2>/dev/null) && ln -sf "$_apf" "$H/apart-bin/$_apt"; done
-    apart_held "$_aps" "$H/apart-bin"
+    apart_held "$_aps" named '' "$H/apart-bin"
     grep -qx ran "$H/apart.out" && grep -qx "pid $(cat "$H/apart.pid" 2>/dev/null)" "$H/apart.out" \
         && ! grep -q '^fd [89] .*apart\.held' "$H/apart.out" && ! grep -q '^SPARK_SHELL_' "$H/apart.out" \
         && ok "apart under $_aps without python3: the child runs under the pid \$! names and holds neither endpoint, 8 nor 9, nor a name" \

@@ -377,7 +377,7 @@ files_page_office() {   # files_page_office PATH BASE -- page.json; BASE.txt for
 files_play() {   # files_play PATH [AT] -- a sound from AT seconds
     files_stop
     # shellcheck disable=SC2086
-    mpv $MPV_SAFE --no-video --no-terminal --really-quiet --start="+${2:-0}" -- "$1" </dev/null >/dev/null 2>&1 8>&- 9>&- &
+    apart --here mpv $MPV_SAFE --no-video --no-terminal --really-quiet --start="+${2:-0}" -- "$1" </dev/null >/dev/null 2>&1 &
     echo "$!" > "$TMP/play.pid"
 }
 files_video_here() { wm_session && wm_here && wm_version >/dev/null; }   # files_video_here -- sway answers
@@ -414,8 +414,8 @@ files_play_video() {   # files_play_video PATH AT X Y W H -- X Y W H in terminal
     files_stop
     # shellcheck disable=SC2086   # MPV_SAFE is options, split on purpose
     # mpv left to itself fits the screen's width
-    mpv $MPV_SAFE --wayland-app-id=spark-preview --no-border --osc=no --osd-level=0 --no-terminal --really-quiet --keep-open=no \
-        --geometry="$(printf '%s' "$_fvg" | awk '{ printf "%dx%d", $3, $4 }')" --start="+$2" -- "$1" </dev/null >/dev/null 2>&1 8>&- 9>&- &
+    apart --here mpv $MPV_SAFE --wayland-app-id=spark-preview --no-border --osc=no --osd-level=0 --no-terminal --really-quiet --keep-open=no \
+        --geometry="$(printf '%s' "$_fvg" | awk '{ printf "%dx%d", $3, $4 }')" --start="+$2" -- "$1" </dev/null >/dev/null 2>&1 &
     _fvm=$!; echo "$_fvm" > "$TMP/play.pid"
     # never a background and-or list: bash holds the step's answer pipe open
     if [ -n "$_fvsw" ]; then

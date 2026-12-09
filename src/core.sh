@@ -14,10 +14,17 @@ mkdir_private() { [ -d "$1" ] || (umask 077 && mkdir -p "$1"); }   # mkdir_priva
 # endpoints for as long as it runs, and hand them to all it starts.
 #   apart CMD... </dev/null >/dev/null 2>&1 &     CMD in a session of its own; $! is CMD's own pid
 # The caller says where 0, 1 and 2 go and adds the &: apart never returns, so it is only ever a background job's or
-# a subshell's last word. CMD is a program, not a function of this script. With none of the host's names said, or
-# without python3, it closes 3 to 9 and leaves the session to setsid, or to a deaf ear for HUP.
+# a subshell's last word. CMD is a program, not a function of this script. With nothing held past 9 and no name
+# said, or without python3, it closes 3 to 9 and leaves the session to setsid, or to a deaf ear for HUP.
+#   apart --here CMD...     the same, in its starter's session: for what its starter ends by pid or by group
 apart() {
-    if [ -n "${SPARK_SHELL_AUTH_FD:-}${SPARK_SHELL_AUTH_AGENT_FD:-}${SPARK_SHELL_LIFETIME_FD:-}" ] && command -v python3 >/dev/null 2>&1; then   # under a dialog's host: one of its descriptors is past 9, where sh cannot name it
+    _aph=apart; if [ "${1:-}" = --here ]; then _aph=here; shift; fi
+    # the whole close needs python3, and only where sh cannot do it: a pipe or a socket past 9 is held, or a host's name is said
+    _apw=${SPARK_SHELL_AUTH_FD:-}${SPARK_SHELL_AUTH_AGENT_FD:-}${SPARK_SHELL_LIFETIME_FD:-}
+    for _apf in /dev/fd/*; do
+        case ${_apf##*/} in ?) ;; *) if [ -p "$_apf" ] || [ -S "$_apf" ]; then _apw=held; fi ;; esac
+    done
+    if [ -n "$_apw" ] && command -v python3 >/dev/null 2>&1; then
         exec python3 -I -c 'import os, sys
 try:
     held = [int(name) for name in os.listdir("/proc/self/fd" if os.path.isdir("/proc/self/fd") else "/dev/fd")]
@@ -31,17 +38,19 @@ for fd in held:
             pass
 for name in ("SPARK_SHELL_AUTH_FD", "SPARK_SHELL_AUTH_AGENT_FD", "SPARK_SHELL_LIFETIME_FD"):
     os.environ.pop(name, None)
+if sys.argv[1] == "apart":
+    try:
+        os.setsid()
+    except OSError:
+        pass
 try:
-    os.setsid()
+    os.execvp(sys.argv[2], sys.argv[2:])
 except OSError:
-    pass
-try:
-    os.execvp(sys.argv[1], sys.argv[1:])
-except OSError:
-    sys.exit(127)' "$@"
+    sys.exit(127)' "$_aph" "$@"
     fi
     exec 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&-
     unset SPARK_SHELL_AUTH_FD SPARK_SHELL_AUTH_AGENT_FD SPARK_SHELL_LIFETIME_FD
+    [ "$_aph" = apart ] || exec "$@"
     if command -v setsid >/dev/null 2>&1; then exec setsid "$@"; fi
     trap '' HUP; exec "$@"
 }

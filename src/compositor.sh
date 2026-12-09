@@ -238,7 +238,7 @@ wm_background() {   # started in the background only: exec, so the pid its calle
 $(art_screen_stills)
 EOF
     fi
-    exec swaybg -o '*' "$@" 8>&- 9>&-   # the wallpaper outlives a page that set it: neither of its endpoints
+    apart --here swaybg -o '*' "$@"   # the wallpaper outlives a page that set it: none of its descriptors
 }
 wm_capture_here() { command -v grim >/dev/null 2>&1; }
 wm_capture() { grim -c "$@" 2>/dev/null; }       # wm_capture [-o OUTPUT|-g GEOMETRY] FILE; -c: the pointer too

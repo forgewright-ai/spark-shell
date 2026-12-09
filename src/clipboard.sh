@@ -24,8 +24,7 @@ clipboard_start() {   # the watcher, once, while the history is on in a Wayland 
     [ "$CLIPBOARD_HISTORY" = yes ] && [ -n "${WAYLAND_DISPLAY:-}" ] && wm_paste_here || return 0
     ! clipboard_watcher >/dev/null || return 0
     mkdir_private "$STATE_DIR"
-    (   # a watcher started by a page holds none of its host's endpoints (wm_paste_watch closes them), nor their names
-        unset SPARK_SHELL_AUTH_FD SPARK_SHELL_AUTH_AGENT_FD SPARK_SHELL_LIFETIME_FD
+    (   # a watcher started by a page holds none of its host's endpoints, nor their names (wm_paste_watch starts it apart)
         wm_paste_watch "$CLIPBOARD_KEEP" python3 -I "$CLIPBOARD_PY" keep "$(clipboard_file)" "$CONFIG"
         printf '%s %s\n' "$!" "$(clipboard_tick "$!")" > "$(clipboard_pid_file)"
     )
