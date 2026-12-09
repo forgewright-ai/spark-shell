@@ -628,7 +628,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                    then .quiet = true | .look = {name: "theme_preview", arguments: {name: .tool.arguments.name}} else . end)   # kept in place, looked at while lit
                 | (if $s == "theme" and .id == "theme:row:text-size" then
                      ((($size | tonumber? // 12) | if . < 6 then 6 elif . > 40 then 40 else . end) - 6) as $at
-                     | .step = {values: [range(6; 41) | tostring | {shown: ., sent: .}], at: $at, set: {name: "theme_text", arguments: {}}, key: "size", words: ["smaller", "bigger"]}
+                     | .step = {values: [range(6; 41) | tostring | {shown: ., sent: .}], at: $at, set: {name: "theme_text", arguments: {}}, key: "size", words: ["smaller", "bigger"], kind: "size"}
                    elif $s == "theme" and .id == "theme:row:transparency" then
                      (([0, 10, 20, 30, 40, 50] + [$trn]) | unique) as $v
                      | .step = {values: [$v[] | {shown: (if . == 0 then "off" else "\(.)%" end), sent: tostring}], at: ($v | index($trn)), set: {name: "theme_transparency", arguments: {}}, key: "amount", words: ["less", "more"]}
@@ -639,7 +639,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                      ($pad.place | split(" ")) as $w | ($pad | {width, side, height}) as $size
                      | ([{shown: "on the bar", sent: "bar"}] + (["top", "bottom", "left", "right"] | map(. as $e | {shown: ., sent: (if $w[0] == $e then $pad.place else $e + " center" end)}))
                         + (if $w[0] == "free" then [{shown: "free", sent: $pad.place}] else [] end)) as $v
-                     | .step = {values: $v, at: (($v | map(.sent) | index($pad.place)) // 0), set: {name: "pad_place", arguments: $size}, key: "place", words: ["back", "next"]}
+                     | .step = {values: $v, at: (($v | map(.sent) | index($pad.place)) // 0), set: {name: "pad_place", arguments: $size}, key: "place", words: ["back", "next"], kind: "list"}
                    elif $s == "bar" and (.id == "bar:row:pad-width" or .id == "bar:row:pad-side" or .id == "bar:row:pad-height") then   # a size in pixels, the one in use kept among them
                      (.id | ltrimstr("bar:row:pad-")) as $k | ($pad[$k] | tonumber? // 0) as $cur
                      | ((if $k == "width" then [0, 240, 360, 480, 720, 960] elif $k == "side" then [36, 72, 108, 144] else [0, 72, 108, 144, 216] end) + [$cur] | unique) as $nums
@@ -647,7 +647,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                      | .step = {values: [$nums[] | {shown: (if . == 0 and $k == "width" then "full" elif . == 0 then "as needed" else (tostring as $t | "%s px" | trf($t)) end), sent: tostring}],
                                 at: ($nums | index($cur)), set: {name: "pad_place", arguments: (($rest | with_entries(select(.key != "place"))) + {place: $pad.place})}, key: $k, words: ["less", "more"], number: true}
                    elif $s == "bar" and .id == "bar:row:pad-view" then
-                     (["icons", "titles"]) as $v | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($pad.view)) // 0), set: {name: "pad_view", arguments: {}}, key: "view", words: ["back", "next"]}
+                     (["icons", "titles"]) as $v | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($pad.view)) // 0), set: {name: "pad_view", arguments: {}}, key: "view", words: ["back", "next"], kind: "list"}
                    elif $s == "bar" and .id == "bar:row:pad-band" then .switch = {on: ($pad.band == "on"), turn_on: {name: "pad_band", arguments: {state: "on"}}, turn_off: {name: "pad_band", arguments: {state: "off"}}}
                    elif $s == "home" and .id == "home:row:app-icons" then .switch = {on: ($icons == "on"), turn_on: {name: "home_icons", arguments: {to: "on"}}, turn_off: {name: "home_icons", arguments: {to: "off"}}}
                    elif $s == "home" and .id == "home:row:app-spacing" then
@@ -661,16 +661,16 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                    elif $s == "home" and .id == "home:row:no-spark" then .muted = true
                    elif $s == "theme" and .id == "theme:row:icon-set" then
                      (["stone", "star", "banner"]) as $v
-                     | .step = {values: [$v[] | {shown: ., sent: .} + ($type[.] // {})], at: ($v | index($family) // 0), set: {name: "theme_family", arguments: {}}, key: "to", words: ["back", "next"]}
+                     | .step = {values: [$v[] | {shown: ., sent: .} + ($type[.] // {})], at: ($v | index($family) // 0), set: {name: "theme_family", arguments: {}}, key: "to", words: ["back", "next"], kind: "list"}
                    elif $s == "theme" and .id == "theme:row:font" and $face != "" then
                      (["neon", "argon", "xenon", "radon", "krypton"]) as $v
-                     | .step = {values: [$v[] | {shown: ., sent: .} + ($type[.] // {})], at: ($v | index($face)), set: {name: "theme_face", arguments: {}}, key: "to", words: ["back", "next"]}
+                     | .step = {values: [$v[] | {shown: ., sent: .} + ($type[.] // {})], at: ($v | index($face)), set: {name: "theme_face", arguments: {}}, key: "to", words: ["back", "next"], kind: "list"}
                    elif $s == "theme" and .id == "theme:row:font" then .columns = ["yours"]   # a face of your own: no step
                    elif $s == "theme" and .id == "theme:row:wallpaper-motion" then .switch = {on: ($motion == "on"), turn_on: {name: "theme_motion", arguments: {to: "on"}}, turn_off: {name: "theme_motion", arguments: {to: "off"}}}
                    elif $s == "bar" and .id == "bar:row:size" then   # auto first, with its own size, then every size: one list whatever is in use
                      (($barsize | tonumber? // 11) | if . < 6 then 6 elif . > 40 then 40 else . end) as $a
                      | ([{shown: ("auto %s" | trf($a | tostring)), sent: "auto"}] + [range(6; 41) | tostring | {shown: ., sent: .}]) as $v
-                     | .step = {values: $v, at: (($v | map(.sent) | index($bartext)) // 0), set: {name: "bar_size", arguments: {}}, key: "size", words: ["smaller", "bigger"]}
+                     | .step = {values: $v, at: (($v | map(.sent) | index($bartext)) // 0), set: {name: "bar_size", arguments: {}}, key: "size", words: ["smaller", "bigger"], kind: "size"}
                    elif $s == "bar" and .id == "bar:row:workspaces" then
                      ([range(1; 11) | tostring]) as $v
                      | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($barws)) // 4), set: {name: "bar_workspaces", arguments: {}}, key: "count", words: ["fewer", "more"]}
@@ -691,16 +691,16 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                      .switch = {on: ($input[($s | ascii_upcase) + "_SCROLL"] == "on"), turn_on: {name: ($s + "_scroll"), arguments: {state: "on"}}, turn_off: {name: ($s + "_scroll"), arguments: {state: "off"}}}
                    elif $s == "mouse" and .id == "mouse:row:acceleration" then
                      (["adaptive", "flat"]) as $v
-                     | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($input.MOUSE_ACCEL)) // 0), set: {name: "mouse_acceleration", arguments: {}}, key: "profile", words: ["back", "next"]}
+                     | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($input.MOUSE_ACCEL)) // 0), set: {name: "mouse_acceleration", arguments: {}}, key: "profile", words: ["back", "next"], kind: "list"}
                    elif $s == "mouse" and .id == "mouse:row:primary-button" then
                      (["left", "right"]) as $v
-                     | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($input.MOUSE_PRIMARY)) // 0), set: {name: "mouse_primary", arguments: {}}, key: "button", words: ["back", "next"]}
+                     | .step = {values: [$v[] | {shown: ., sent: .}], at: (($v | index($input.MOUSE_PRIMARY)) // 0), set: {name: "mouse_primary", arguments: {}}, key: "button", words: ["back", "next"], kind: "list"}
                    elif $s == "touchpad" and .id == "touchpad:row:tap-to-click" then
                      .switch = {on: ($input.TOUCHPAD_TAP == "on"), turn_on: {name: "touchpad_tap", arguments: {state: "on"}}, turn_off: {name: "touchpad_tap", arguments: {state: "off"}}}
                    elif $s == "touchpad" and .id == "touchpad:row:right-click" then
                      (["standard", "fingers", "corners"]) as $v
                      | .step = {values: [{shown: "standard", sent: "standard"}, {shown: "two fingers", sent: "fingers"}, {shown: "the corner", sent: "corners"}], at: (($v | index($input.TOUCHPAD_CLICK)) // 0),
-                                set: {name: "touchpad_click", arguments: {}}, key: "method", words: ["back", "next"]}
+                                set: {name: "touchpad_click", arguments: {}}, key: "method", words: ["back", "next"], kind: "list"}
                    elif $s == "touchpad" and .id == "touchpad:row:off-while-typing" then
                      .switch = {on: ($input.TOUCHPAD_TYPING_OFF == "on"), turn_on: {name: "touchpad_typing_off", arguments: {state: "on"}}, turn_off: {name: "touchpad_typing_off", arguments: {state: "off"}}}
                    elif $s == "touchpad" and .id == "touchpad:row:off-with-mouse" then
@@ -714,11 +714,11 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
                    elif $s == "keyboard" and .id == "keyboard:row:caps-lock" then
                      (["caps", "control", "escape"]) as $v
                      | .step = {values: [{shown: "Caps Lock", sent: "caps"}, {shown: "Control", sent: "control"}, {shown: "Escape", sent: "escape"}], at: (($v | index($input.KEY_CAPS)) // 0),
-                                set: {name: "keyboard_caps", arguments: {}}, key: "key", words: ["back", "next"]}
+                                set: {name: "keyboard_caps", arguments: {}}, key: "key", words: ["back", "next"], kind: "list"}
                    elif $s == "keyboard" and .id == "keyboard:row:compose-key" then
                      (["none", "ralt", "menu", "rwin"]) as $v
                      | .step = {values: [{shown: "none", sent: "none"}, {shown: "right Alt", sent: "ralt"}, {shown: "Menu", sent: "menu"}, {shown: "right Super", sent: "rwin"}], at: (($v | index($input.KEY_COMPOSE)) // 0),
-                                set: {name: "keyboard_compose", arguments: {}}, key: "key", words: ["back", "next"]}
+                                set: {name: "keyboard_compose", arguments: {}}, key: "key", words: ["back", "next"], kind: "list"}
                    elif $s == "keyboard" and .group == "layouts" and (.sign == "check" or (.tool.name // "") == "keyboard_use") then   # a layout: removed among its steps
                      .more += [{name: "keyboard_remove", arguments: {layout: .text}, said: "remove"}]
                    else . end)

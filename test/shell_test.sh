@@ -15,6 +15,7 @@ sys_timeout=$(command -v timeout || :)   # macOS has none: fresh puts a stand-in
 pass=0; fail=0
 ok() { pass=$((pass + 1)); printf '  ok   %s\n' "$1"; }
 bad() { fail=$((fail + 1)); printf '  FAIL %s   %s\n' "$1" "${2:-}"; }
+noproc() { no_proc=$((${no_proc:-0} + 1)); }   # a check only /proc can make, on a system with none (macOS): counted, and said beside the total
 tab=$(printf '\t')
 plain() {   # plain FILE -- no hex color, no byte outside ASCII
     ! grep -Eq '#[0-9a-fA-F]{6}' "$1" && ! LC_ALL=C grep -q "[^ -~${tab}]" "$1"
@@ -4181,6 +4182,7 @@ if [ -r /proc/self/cmdline ]; then   # a pid file left by a job that is gone, it
     out=$(osk desktop keyboard screen off); _okg=0; kill -0 "$_oks" 2>/dev/null && _okg=1; kill -9 "$_oks" 2>/dev/null; wait "$_oks" 2>/dev/null || :   # wait gives the killed sleep's 137, and set -e would end the suite
     [ "$out" = 'the on-screen keyboard is off' ] && [ "$_okg" = 1 ] \
         && ok "keyboard screen off: a stale pid file's process, another program now, is left alone" || bad "keyboard screen stale pid" "$out | $_okg"
+else noproc
 fi
 grep -qx 'bindsym $mod+k exec @REPO@/spark-shell desktop keyboard screen toggle' "$REPO/template/.config/sway/config" \
     && grep -qx 'bindsym $mod+Up exec @REPO@/spark-shell desktop window focus up' "$REPO/template/.config/sway/config" \
@@ -5321,6 +5323,7 @@ if [ -r "/proc/$$/stat" ]; then   # where a process's start can be read
     [ "$(grep -c '' "$HOME/player.log")" = 2 ] && [ "$(sed -n 1p "$HOME/player.log")" = "$(sed -n 2p "$HOME/player.log")" ] && grep -q "^--screen HDMI-A-1=$_mdir/given-[0-9]*.mp4$" "$HOME/player.log" \
         && ok "desktop --motion, one screen: a loop the drawer started over is played again, on top, as on two (v0.168.1)" || bad "loop raised, one screen" "$(cat "$HOME/player.log")"
     kill "$_mbg" 2>/dev/null || :; rm -f "$HOME/mo.one"
+else noproc
 fi
 mo_stop
 # three screens, a turned one first: the two landscape ones take a work's two pictures, each with its loop, never the
@@ -6274,6 +6277,7 @@ SWAYBAR
         kill "$(cat "$H/orphan.sleep" 2>/dev/null)" 2>/dev/null || :
         [ -n "$_ol" ] && [ "$_oi" -lt 60 ] && ok "sway's own bar gone without a word: its status loop ends within seconds" || bad "a loop without sway's bar" "pid $_op after $_oi tenths: $(tail -1 "$H/bar.err" 2>/dev/null)"
         kill "$_op" 2>/dev/null || :
+    else noproc
     fi
     # the workspace watcher ends with its loop: a loop that died with its group left running (spark-bar crashed) left
     # the watcher renaming workspaces at every event until sway ended, one more a crash. A sway that sends an event
@@ -11463,6 +11467,17 @@ jq -e --arg dw "$([ "$(uname -s)" = Darwin ] && echo default || echo fjord)" '(.
     and ([.rows[] | .group] | index("dark") < index("custom") and index("custom") < index("screen"))
     and ([.rows[] | select(.text | test("^(text bigger|text smaller|more transparency|less transparency)"))] | length == 0) and (.short == ["theme:more"])' "$H/trows.json" >/dev/null \
     && ok "provide theme rows (#36, #183, #192): the palettes first, dark then light in one column, each its own step kept in place with a look, its chip and no drawing; custom: the saved theme, the save row that asks a name; then the settings: the text size and the transparency, each with every value it takes and the one in use; no back rows" || bad "theme rows" "$(head -c 900 "$H/trows.json")"
+# #a4-size-step: a step says its kind in every language, so the dialog never reads the words it shows: the text size and the
+# bar size are sizes, the glyph family a list
+_kd=""
+for _kl in en es pt_BR; do
+    (export SPARK_LANG="$_kl"; mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows"}')" && ans 1 | jq -r '.result.contents[0].text' > "$H/krows.json"
+     mcp bar "$(rq 1 resources/read '{"uri":"spark-shell://bar/rows"}')" && ans 1 | jq -r '.result.contents[0].text' > "$H/kbar.json")
+    jq -e '[.rows[] | select(.id == "theme:row:text-size") | .step.kind] == ["size"] and [.rows[] | select(.id == "theme:row:icon-set") | .step.kind] == ["list"]' "$H/krows.json" >/dev/null \
+        && jq -e '[.rows[] | select(.id == "bar:row:size") | .step.kind] == ["size"]' "$H/kbar.json" >/dev/null || _kd="$_kd $_kl"
+done
+[ -z "$_kd" ] && ok "a step's kind (#a4-size-step): text size and bar size are sizes, the glyph family a list, in en, es and pt_BR" \
+    || bad "a step's kind in:$_kd" "$(jq -c '[.rows[] | select(.step) | {id, kind: .step.kind}]' "$H/krows.json" "$H/kbar.json" 2>&1)"
 mkdir -p "${cfg%/*}/galleries"
 printf 'desk\nnord\ndesk\nabsent\n' > "${cfg%/*}/galleries/studio.list"
 cp "$cfg" "$H/before-browse"
@@ -11851,7 +11866,7 @@ if [ "$(uname -s)" != Darwin ]; then
     # the bar's set (#160) and the glyph family (#248): a switch and a value left and right change in Settings > theme; a
     # step with its undo, the same value again a refusal; a saved theme keeps both and brings them back
     jq -e '([.rows[] | select(.id == "theme:row:text-labels" or .id == "theme:row:app-icons" or .id == "theme:row:app-spacing")] | length == 0)
-        and (.rows[] | select(.id == "theme:row:icon-set") | .step == {values: [{shown: "stone", sent: "stone", sample: "'"$(printf '\342\226\260\342\226\261\342\226\260\342\226\261 \342\226\260')"'"}, {shown: "star", sent: "star", sample: "'"$(printf '\342\224\201\342\224\200\342\224\201\342\224\200 \342\234\246')"'"}, {shown: "banner", sent: "banner", sample: "'"$(printf '\342\226\256\342\226\257\342\226\256\342\226\257 \342\236\244')"'"}], at: 0, set: {name: "theme_family", arguments: {}}, key: "to", words: ["back", "next"]} and .tool == null and .group == "text and bar")
+        and (.rows[] | select(.id == "theme:row:icon-set") | .step == {values: [{shown: "stone", sent: "stone", sample: "'"$(printf '\342\226\260\342\226\261\342\226\260\342\226\261 \342\226\260')"'"}, {shown: "star", sent: "star", sample: "'"$(printf '\342\224\201\342\224\200\342\224\201\342\224\200 \342\234\246')"'"}, {shown: "banner", sent: "banner", sample: "'"$(printf '\342\226\256\342\226\257\342\226\256\342\226\257 \342\236\244')"'"}], at: 0, set: {name: "theme_family", arguments: {}}, key: "to", words: ["back", "next"], kind: "list"} and .tool == null and .group == "text and bar")
         and ([.rows[] | select(.id | test("[Ww]orkspaces"))] | length == 0)' "$H/trows.json" >/dev/null \
         && ok "provide theme rows (#183, #248, v0.193): the glyph family a value, stone first, each with its own signs; no text labels, app icons or spacing, which moved; no workspaces row" || bad "bar rows" "$(jq -c '[.rows[] | select(.group == "text and bar")]' "$H/trows.json")"
     mcp theme "$(call 1 theme_glyphs '{"to":"words"}')" "$(call 2 theme_glyphs '{"to":"words"}')" "$(call 3 theme_family '{"to":"star"}')" "$(call 4 theme_family '{"to":"star"}')" "$(call 5 theme_family '{"to":"runes"}')" "$(call 6 theme_workspaces '{"to":"numbers"}')"
@@ -13781,9 +13796,11 @@ if [ -r /proc/self/stat ]; then
         [ "$_lu" = $$ ] || _lk="$_lk ${_lp#/proc/}:$(tr '\000' ' ' 2>/dev/null < "$_lp/cmdline" | cut -c1-60)"
     done
     [ -z "$_lk" ] && ok "tests: no process outlives the suite in one of its scratch homes" || bad "a process outlives the suite in its scratch home" "$_lk"
+else noproc
 fi
 
 _ended=1
 [ -z "$_part" ] || printf 'shell_test: the %s part took %s s\n' "$_part" "$(( $(date +%s) - _part_t0 ))"   # where CI's time goes, part by part
+[ "${no_proc:-0}" -eq 0 ] || printf 'shell_test: skipped: no /proc (%s checks)\n' "$no_proc"   # test/ran.py reads it: such a row is no evidence alone
 printf '%s\n' "shell_test: $pass ok, $fail failed"
 [ "$fail" -eq 0 ]
