@@ -3681,7 +3681,9 @@ for t in pipewire wireplumber pipewire-pulse; do
       [ "$t" != pipewire ] || [ -z "$py3" ] || printf '%s -c "import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])" "$XDG_RUNTIME_DIR/pipewire-0"\n' "$py3"
       printf 'exec sleep 60\n'; } > "$H/lx/$t"
 done
-printf '#!/bin/sh\nn=0; while [ ! -f "$HOME/pipewire-pulse.pid" ] && [ "$n" -lt 100 ]; do sleep 0.05; n=$((n + 1)); done; for t in pipewire wireplumber pipewire-pulse; do [ -f "$HOME/$t.pid" ] && kill -0 "$(cat "$HOME/$t.pid")" 2>/dev/null && echo "$t runs" >&2; done; exit 0\n' > "$H/.local/bin/sway"
+# the stand-in waits for all three pid files, 10 s at most: WirePlumber starts once PipeWire's socket is there, and a busy
+# runner had pipewire-pulse up with WirePlumber's file still missing (v0.203.2's macOS run, v0.205's linux run)
+printf '#!/bin/sh\nn=0; while { [ ! -f "$HOME/pipewire.pid" ] || [ ! -f "$HOME/wireplumber.pid" ] || [ ! -f "$HOME/pipewire-pulse.pid" ]; } && [ "$n" -lt 200 ]; do sleep 0.05; n=$((n + 1)); done; for t in pipewire wireplumber pipewire-pulse; do [ -f "$HOME/$t.pid" ] && kill -0 "$(cat "$HOME/$t.pid")" 2>/dev/null && echo "$t runs" >&2; done; exit 0\n' > "$H/.local/bin/sway"
 chmod +x "$H/lx/pipewire" "$H/lx/wireplumber" "$H/lx/pipewire-pulse" "$H/.local/bin/sway"
 mkdir -p "$H/rt"; chmod 700 "$H/rt"
 t0=$(date +%s); rc=0; out=$(TEST_TTY=/dev/tty1 XDG_RUNTIME_DIR=$H/rt env -u WAYLAND_DISPLAY PATH="$H/lx:$PATH" sh "$SH" desktop 2>&1) || rc=$?
@@ -4869,6 +4871,16 @@ _pe=$(cat "$HOME/winpad.env" 2>/dev/null)
     && printf '%s\n' "$_pe" | grep -qx 'WINPAD_BAND=off' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_GAP=8' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_VIEW=icons' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_HEIGHT=0' \
     && printf '%s\n' "$_pe" | grep -qE '^WINPAD_FONT=.+ [0-9]+(px)?$' && printf '%s\n' "$_pe" | grep -qE '^WINPAD_ALPHA=[0-9.]+$' && printf '%s\n' "$_pe" | grep -q '^WINPAD_BAR_PID=' \
     && ok "desktop pad keys (Super+minus): no pad running, spark-winpad starts with --keys, the look, the place, the bar's place and its files in its environment (v0.133); the band's setting, its color apart, and the outer gap as its margin (#265, #266); the view, icons by default, and the height, 0 by default (#269)" || bad "pad keys start" "rc=$rc $out $(cat "$HOME/pad.log" 2>&1) | $_pe"
+# the pad on the bar is a piece of it, at a bar size of yours; at an edge of its own, the titles' size; with none, FONT's (the titles are sway's text)
+_pcf=$HOME/.config/spark-shell/config; cp "$_pcf" "$H/cfg.pad"
+pad_down; printf 'BAR_TEXT=15\n' >> "$_pcf"; padr keys; pad_up; _pf1=$(sed -n 's/^WINPAD_FONT=//p' "$HOME/winpad.env" 2>/dev/null)
+pad_down; printf 'WINPAD_PLACE=top center\n' >> "$_pcf"; padr keys; pad_up; _pf3=$(sed -n 's/^WINPAD_FONT=//p' "$HOME/winpad.env" 2>/dev/null)
+pad_down; cp "$H/cfg.pad" "$_pcf"; printf 'FONT=DejaVu Sans Mono:size=17\n' >> "$_pcf"; padr keys; pad_up; _pf2=$(sed -n 's/^WINPAD_FONT=//p' "$HOME/winpad.env" 2>/dev/null)
+pad_down; cp "$H/cfg.pad" "$_pcf"; padr keys; pad_up
+case $_pf1 in *' 15') _pfb=1 ;; *) _pfb='' ;; esac
+case $_pf3 in ''|*' 15') _pfb='' ;; esac
+[ -n "$_pfb" ] && [ "$_pf2" = 'DejaVu Sans Mono 17' ] \
+    && ok "desktop pad: on the bar a piece of it, at a bar size of yours (BAR_TEXT=15: $_pf1); at an edge of its own, the titles' size ($_pf3); with none, FONT's (17)" || bad "pad font" "$_pf1 | $_pf3 | $_pf2"
 padr keys; pad_sig usr1 1
 [ "$rc" = 0 ] && [ "$(grep -c '' "$HOME/pad.log")" = 1 ] && [ "$(grep -c '^usr1$' "$HOME/pad.sig" 2>/dev/null)" = 1 ] && ok "desktop pad keys: a pad running takes SIGUSR1, none other starts (v0.133)" || bad "pad keys signal" "rc=$rc $out $(cat "$HOME/pad.log" "$HOME/pad.sig" 2>&1)"
 _pdl() { XDG_RUNTIME_DIR=$H/run SPARK_SHELL_WINPAD=$H/padbin/spark-winpad SWAYSOCK=$H/sock PATH="$H/win:$H/lx:$PATH" sh "$SH" bar status --once 2>/dev/null; }
@@ -7038,7 +7050,7 @@ STUB
     [ "$(printf '%s\n' "$out" | sed -n 1p)" = "theme      none" ] && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "  theme      catppuccin-mocha	theme catppuccin-mocha" ] && printf '%s\n' "$out" | grep -q "^  theme      wallpaper	theme wallpaper$" && printf '%s\n' "$out" | grep -q "^$TICK theme      terminal default colors	theme show$" && printf '%s\n' "$out" | grep -q "^  theme      dracula	theme dracula$" && printf '%s\n' "$out" | grep -q "^  theme      save this look as	theme save$" && printf '%s\n' "$out" | grep -q "^  theme      text size	theme show$" && printf '%s\n' "$out" | grep -q "^  theme      transparency	theme show$" \
         && ok "panel theme (look, the old word, still opens it): the palettes first, each its own step (#183), then the wallpaper, the text size and the transparency, the palettes by name, none as terminal default colors, save this look as" || bad "panel look" "$out"
     st=0; out=$(sh "$SH" panel theme text bigger 2>&1) || st=$?
-    [ "$st" -eq 0 ] && [ "$out" = "text at 13 $SEP new windows and the bar take it; the pointer 24 pixels" ] && grep -q '^FONT=DejaVu Sans Mono:size=13$' "$HOME/.config/spark-shell/config" && grep -q '^    font pango:DejaVu Sans Mono 13$' "$sway" \
+    [ "$st" -eq 0 ] && [ "$out" = "text at 13 $SEP new windows and the bar take it; the pointer 24 pixels" ] && grep -q '^FONT=DejaVu Sans Mono:size=13$' "$HOME/.config/spark-shell/config" && grep -q '^    font pango:DejaVu Sans Mono 13$' "$sway" && grep -q '^font pango:DejaVu Sans Mono 13$' "$sway" \
         && ok "panel theme text bigger: FONT in the config, the bar's font rendered, the receipt names the pointer's size" || bad "look text" "st=$st $out $(grep -n 'FONT\|font' "$HOME/.config/spark-shell/config" "$sway")"
     st=0; out=$(sh "$SH" panel theme alpha 0.5 2>&1) || st=$?
     [ "$st" -eq 0 ] && grep -q '^ALPHA=0.5$' "$HOME/.config/spark-shell/config" && grep -q '^        background #00000080$' "$sway" && ok "panel look alpha 0.5: ALPHA in the config, the bar's background rendered with it (80)" || bad "look alpha" "st=$st $out $(grep -n 'background' "$sway")"
@@ -7071,7 +7083,8 @@ STUB
     SWAYSOCK=/tmp/x sh "$SH" panel bar tray off >/dev/null 2>&1 || :
     st=0; out=$(sh "$SH" panel bar size 15 2>&1) || st=$?
     [ "$st" -eq 0 ] && [ "$out" = 'bar size 15' ] && grep -q '^BAR_TEXT=15$' "$HOME/.config/spark-shell/config" && grep -q '^    font pango:DejaVu Sans Mono 15$' "$sway" \
-        && ok "panel bar size 15: BAR_TEXT=15, the bar's font at 15, the text at the text size" || bad "bar text" "st=$st $out $(grep -n font "$sway")"
+        && grep -q '^font pango:DejaVu Sans Mono 13$' "$sway" \
+        && ok "panel bar size 15: BAR_TEXT=15, the bar's font at 15; the windows' titles keep the text size, 13" || bad "bar text" "st=$st $out $(grep -n font "$sway")"
     st=0; out=$(sh "$SH" panel bar size 41 2>&1) || st=$?
     [ "$st" -eq 1 ] && grep -q '^BAR_TEXT=15$' "$HOME/.config/spark-shell/config" && ok "panel bar size 41: refused, nothing written" || bad "bar size 41" "st=$st $out"
     st=0; out=$(sh "$SH" panel bar size auto 2>&1) || st=$?
@@ -9559,25 +9572,28 @@ _want=$(jq -cn --arg d "$_day" --arg p "$REPO" --arg n "$(grep -c '^- ' "$REPO/C
        ["about:license", "license", ["MIT"], ["MIT", "LICENSE in " + $p], "spark-shell://about/page/YWJvdXQ6bGljZW5zZQ", null, "blank"],
        ["about:credits", "credits", [$n + " projects and their licenses"], [$n + " projects and their licenses", "CREDITS.md in " + $p], "spark-shell://about/page/YWJvdXQ6Y3JlZGl0cw", null, "blank"],
        ["about:installed", "installed at " + $p, [], null, null, null, "blank"],
-       ["about:open", "spark-shell " + $v, [], null, null, "about_open", "opens"]]')
+       ["about:open", "spark-shell " + $v, [], null, null, "about_open", "opens"],
+       ["about:voice", "voice", [], null, null, null, "blank"]]')
 [ "$(jq -r '[.rows[] | select(.id | startswith("about:key:"))] | length' "$H/about.json")" = 24 ] \
     && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key:")) | [.group, .text, .key]][0, 1, 2, 3, 4, 6, 7, 9, 16, 17]' "$H/about.json" | paste -sd ' ' -)" = '["windows","open a terminal","Super+Return"] ["windows","close the window","Super+q"] ["windows","focus a window","Super+arrow"] ["windows","place or resize the window","Super+Ctrl+arrow"] ["windows","send the window to the next screen","Super+Ctrl+arrow twice"] ["windows","maximize or restore the window","Super+Shift+f"] ["windows","minimize the window","Super+m"] ["windows","float or tile the window","Super+Shift+Space"] ["workspaces","previous or next workspace","Super+PageUp PageDown"] ["desktop","open home","Super+Space"]' ] \
     && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key:")) | .group] | unique' "$H/about.json")" = '["desktop","windows","workspaces"]' ] \
     && [ "$(jq -c '.short' "$H/about.json")" = '["about:open"]' ] && jq -e '.rows[] | select(.id == "about:open") | .tool.name == "about_open"' "$H/about.json" >/dev/null \
     && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key") | not) | [.id, .text, .columns, .wide, .page, .tool.name, .sign]]' "$H/about.json")" = "$_want" ] \
-    && ok "provide about: the facts by id (released, installed), project with its tool, license and credits with their pages, the short form that opens it; then help's 24 desktop rows, what you do with its key, under windows, workspaces and desktop (the dialog design notes, v0.129); with no sway config, the template's keys" || bad "about rows" "$(jq -c '[.rows[] | select(.id | startswith("about:key")) | [.text, .key]]' "$H/about.json")"
+    && [ "$(jq -r '.rows[] | select(.id == "about:voice") | .key' "$H/about.json")" = '' ] \
+    && ok "provide about: the facts by id (released, installed), project with its tool, license and credits with their pages, the short form that opens it; then help's 24 desktop rows, what you do with its key, under windows, workspaces and desktop, and voice's row with no key where voice is not set up (the dialog design notes, v0.129); with no sway config, the template's keys" || bad "about rows" "$(jq -c '[.rows[] | select(.id | startswith("about:key")) | [.text, .key]]' "$H/about.json")"
 # help's keys are the ones sway binds now (v0.176): your sway config and the files it includes, in sway's order. A key
-# rebound in config.d shows its new key, an action unbound leaves help, and a key another binding takes leaves its row
+# rebound in config.d shows its new key, an action unbound stays with no key (help says not bound, #a4-help), and a
+# key another binding takes leaves its row
 mkdir -p "$HOME/.config/sway/config.d"
 sed -e "s|@REPO@|$REPO|g" -e "s|@HOME@|$HOME|g" -e '/^@[A-Z_]*@/d' -e 's/^bindsym \$mod+Shift+f /bindsym $mod+Ctrl+Return /' "$REPO/template/.config/sway/config" > "$HOME/.config/sway/config"
 printf '%s\n' 'unbindsym $mod+Return' 'bindsym $mod+t exec $term' 'unbindsym $mod+Print' 'bindsym $mod+Left focus output left' > "$HOME/.config/sway/config.d/mine"
 mcp_wire "$(rq 1 resources/read '{"uri":"spark-shell://about/rows"}')" | sh "$SH" provide about | jq -r 'select(.id == 1) | .result.contents[0].text' > "$H/about.json"
 _hk=$(jq -c '[.rows[] | select(.id | startswith("about:key:")) | [.text, .key]]' "$H/about.json")
-[ "$(printf '%s' "$_hk" | jq -r 'length')" = 23 ] && [ "$(printf '%s' "$_hk" | jq -r 'map(select(.[0] == "open a terminal"))[0][1]')" = 'Super+t' ] \
+[ "$(printf '%s' "$_hk" | jq -r 'length')" = 24 ] && [ "$(printf '%s' "$_hk" | jq -r 'map(select(.[0] == "open a terminal"))[0][1]')" = 'Super+t' ] \
     && [ "$(printf '%s' "$_hk" | jq -r 'map(select(.[0] == "maximize or restore the window"))[0][1]')" = 'Super+Ctrl+Return' ] \
-    && [ "$(printf '%s' "$_hk" | jq -r 'map(select(.[0] == "capture the window")) | length')" = 0 ] \
+    && [ "$(printf '%s' "$_hk" | jq -c 'map(select(.[0] == "capture the window"))')" = '[["capture the window",""]]' ] \
     && [ "$(printf '%s' "$_hk" | jq -r 'map(select(.[0] == "focus a window"))[0][1]')" = 'Super+Right Up Down' ] \
-    && ok "provide about: help reads ~/.config/sway/config and its config.d, a key rebound there or in the config shows its new key (maximize, the terminal), an action unbound leaves help, a key another binding took leaves its row" || bad "help keys from the sway config" "$_hk"
+    && ok "provide about: help reads ~/.config/sway/config and its config.d, a key rebound there or in the config shows its new key (maximize, the terminal), an action unbound stays with no key, a key another binding took leaves its row" || bad "help keys from the sway config" "$_hk"
 rm -rf "$HOME/.config/sway"
 # a desktop-keys.json it cannot read, and a sway config that binds none of the actions: help shows the template's keys
 aboutkeys() { mcp_wire "$(rq 1 resources/read '{"uri":"spark-shell://about/rows"}')" | sh "$SH" provide about | jq -r 'select(.id == 1) | .result.contents[0].text' | jq -r '[.rows[] | select(.id | startswith("about:key:")) | .key] | "\(length) \(.[6])"'; }

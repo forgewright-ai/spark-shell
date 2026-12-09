@@ -133,6 +133,7 @@ def main(binary):
     apps_meaning(binary, env, home)
     files(binary, env, home)
     clicks(binary, env, home)
+    help_click(binary, env, home)
     double_click(binary, env, home)
     minimize(binary, env, home)
     if sys.platform.startswith("linux"):
@@ -878,6 +879,59 @@ def clicks(binary, env, home):
         click(r, 6)
         time.sleep(0.5)
         ok(calls() == ["12", "11"], "a click on the row's name lights it and runs nothing", repr(calls()))
+    finally:
+        os.write(fd, b"\x11")
+        gone = []
+        if not wait_for(lambda: bool(gone) or (os.waitpid(pid, os.WNOHANG)[0] != 0 and not gone.append(1)), 5):
+            os.kill(pid, signal.SIGKILL)
+            os.waitpid(pid, 0)
+        os.close(fd)
+
+
+def help_click(binary, env, home):
+    """A click on a row of help (#a4-help), the bytes a terminal sends (SGR, 1006): a task found by a few letters opens
+    its page, and Esc brings help back with the words and that row."""
+    prov, log = os.path.join(home, "help-click-provider.py"), os.path.join(home, "help-click-calls")
+    with open(prov, "w") as f:
+        f.write(CLICK_PROVIDER)
+    argv = [binary, "--provider", "%s %s %s theme" % (sys.executable, prov, log), "--home", "help", "--composer", "", "--spark-shell", SS]
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.execve(binary, argv, env)
+    fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 60, 0, 0))
+    screen = Screen()
+
+    def wait_for(test, secs=10):
+        end = time.time() + secs
+        while time.time() < end and not test():
+            r, _, _ = select.select([fd], [], [], 0.1)
+            if r:
+                try:
+                    screen.feed(os.read(fd, 65536))
+                except OSError:
+                    break
+        return test()
+
+    def row(text):
+        for k, l in enumerate(screen.cells):
+            c = "".join(l).find(text)
+            if c >= 0:
+                return k, c
+        return None
+
+    try:
+        ok(wait_for(lambda: row("general") is not None), "help draws its keys first", screen.text()[-600:])
+        os.write(fd, b"theme")
+        found = wait_for(lambda: row("change the theme") is not None and row("open the selected row") is None)
+        ok(found, "a few letters leave the task", screen.text()[-600:])
+        if not found:
+            return
+        r, c = row("change the theme")
+        os.write(fd, ("\x1b[<0;%d;%dM\x1b[<0;%d;%dm" % (c + 3, r + 1, c + 3, r + 1)).encode())
+        ok(wait_for(lambda: row("text size") is not None, 5), "a click on the task opens its page", screen.text()[-600:])
+        os.write(fd, b"\x1b")
+        back = wait_for(lambda: row("change the theme") is not None and row("text size") is None and row("theme") is not None, 5)
+        ok(back and row("open the selected row") is None, "Esc brings help back with the words and the task", screen.text()[-600:])
     finally:
         os.write(fd, b"\x11")
         gone = []

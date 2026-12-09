@@ -61,7 +61,7 @@ workspace_layout @WS_LAYOUT@
 # The close, minimize and fill buttons are the start of every title, tile-or-float its right end: sway's
 # own pixels, so they move with their window. The pad tells sway how each window's are drawn, by its
 # focus, the pointer and whether it floats, and takes their clicks.
-font pango:@BAR_LINE_FONT@
+font pango:@TEXT_LINE_FONT@
 default_border @BORDER@
 default_floating_border @BORDER@
 # The pad's buttons stand by these and by the titles' font: one of config.d's is not followed
