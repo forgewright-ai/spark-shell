@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- Help says what Super+Ctrl+arrow does, in the README's words: it
+  places the window at a half, a quarter, then on the pad. The key
+  toward the pad's edge leads to it, the pad on top included.
+
 ## v0.205.7
 
 - A sound's picture stopped the moment it starts no longer leaves its

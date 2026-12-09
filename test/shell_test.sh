@@ -5041,6 +5041,22 @@ padr view grid
 _pv1=$rc$out; padr view icons titles
 [ "$_pv1" = '1spark-shell desktop: pad view takes icons or titles' ] && [ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: pad view takes icons or titles' ] && grep -qx 'WINPAD_VIEW=titles' "$cfg" \
     && ok "desktop pad view: another word, or two, refused in one line, the config as it was (#269)" || bad "pad view word" "$_pv1 | rc=$rc $out"
+# the pad's edge the window keys walk by (#a4-pad-up): with WINPAD_PLACE=bar, the bar's edge where spark's bar draws,
+# the bottom where it does not; a side's own; none for a pad set free
+_pe=$(. "$REPO/src/winpad.sh"; winpad_pid() { return 1; }; sparkbar_draws() { return 0; }
+    for _peb in top bottom; do bar_place() { echo "$_peb"; }; WINPAD_PLACE=bar; printf '%s ' "$(winpad_edge_on X)"; done
+    sparkbar_draws() { return 1; }; WINPAD_PLACE=bar; printf '%s ' "$(winpad_edge_on X)"
+    for _pew in 'top center' 'left start' 'right end' 'bottom center' 'free 10 10'; do WINPAD_PLACE=$_pew; printf '%s ' "$(winpad_edge_on X)"; done)
+[ "$_pe" = "top bottom bottom top left right bottom none " ] \
+    && ok "pad edge: the bar's place with spark's bar on top or at the bottom, the bottom with none; a side's own; a free pad none (#a4-pad-up)" || bad "pad edge" "$_pe"
+# one line for Super+Ctrl+arrow in the README, the sway template and Help, and it names no edge: the key toward the pad
+# leads to it, wherever the pad stands
+_pkr=$(sed -n 's/^ *\(Super+Ctrl+arrow places the window at a half, a quarter, then on the pad\.\)$/\1/p' "$REPO/README.md")
+_pkt=$(sed -n 's/^# key: \(Super+Ctrl+arrow places the window at a half, a quarter, then on the pad\.\)$/\1/p' "$REPO/template/.config/sway/config")
+_pkh=$(awk -F '\t' '$1 ~ /"windows$/ && $3 ~ /desktop-window-up/ && NF == 3 { print $2 }' "$REPO/src/system.sh")   # Help's row, as help_keys gives it
+[ -n "$_pkr" ] && [ "$_pkr" = "$_pkt" ] && [ "$_pkh" = "place the window at a half, a quarter, then on the pad" ] \
+    && ! printf '%s %s' "$_pkr" "$_pkh" | grep -qiE 'top|bottom|\bup\b|\bdown\b' \
+    && ok "Super+Ctrl+arrow: the README, the template and Help say one line, naming no edge (#a4-pad-up)" || bad "window keys line" "$_pkr | $_pkt | $_pkh"
 padr place 'bottom center' 0 36 76
 pad_tree; padr keys; pad_up
 _pi=0; while [ "$_pi" -lt 20 ] && ! grep -qx 'WINPAD_VIEW=titles' "$HOME/winpad.env" 2>/dev/null; do sleep 0.1; _pi=$((_pi + 1)); done
@@ -9647,7 +9663,7 @@ _want=$(jq -cn --arg d "$_day" --arg p "$REPO" --arg n "$(grep -c '^- ' "$REPO/C
        ["about:open", "spark-shell " + $v, [], null, null, "about_open", "opens"],
        ["about:voice", "voice", [], null, null, null, "blank"]]')
 [ "$(jq -r '[.rows[] | select(.id | startswith("about:key:"))] | length' "$H/about.json")" = 24 ] \
-    && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key:")) | [.group, .text, .key]][0, 1, 2, 3, 4, 6, 7, 9, 16, 17]' "$H/about.json" | paste -sd ' ' -)" = '["windows","open a terminal","Super+Return"] ["windows","close the window","Super+q"] ["windows","focus a window","Super+arrow"] ["windows","place or resize the window","Super+Ctrl+arrow"] ["windows","send the window to the next screen","Super+Ctrl+arrow twice"] ["windows","maximize or restore the window","Super+Shift+f"] ["windows","minimize the window","Super+m"] ["windows","float or tile the window","Super+Shift+Space"] ["workspaces","previous or next workspace","Super+PageUp PageDown"] ["desktop","open home","Super+Space"]' ] \
+    && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key:")) | [.group, .text, .key]][0, 1, 2, 3, 4, 6, 7, 9, 16, 17]' "$H/about.json" | paste -sd ' ' -)" = '["windows","open a terminal","Super+Return"] ["windows","close the window","Super+q"] ["windows","focus a window","Super+arrow"] ["windows","place the window at a half, a quarter, then on the pad","Super+Ctrl+arrow"] ["windows","send the window to the next screen","Super+Ctrl+arrow twice"] ["windows","maximize or restore the window","Super+Shift+f"] ["windows","minimize the window","Super+m"] ["windows","float or tile the window","Super+Shift+Space"] ["workspaces","previous or next workspace","Super+PageUp PageDown"] ["desktop","open home","Super+Space"]' ] \
     && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key:")) | .group] | unique' "$H/about.json")" = '["desktop","windows","workspaces"]' ] \
     && [ "$(jq -c '.short' "$H/about.json")" = '["about:open"]' ] && jq -e '.rows[] | select(.id == "about:open") | .tool.name == "about_open"' "$H/about.json" >/dev/null \
     && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key") | not) | [.id, .text, .columns, .wide, .page, .tool.name, .sign]]' "$H/about.json")" = "$_want" ] \
