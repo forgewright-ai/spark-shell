@@ -102,8 +102,8 @@ winpad_run() {   # winpad_run [--keys] -- spark-winpad started in its own sessio
         WINPAD_PLACE=$WINPAD_PLACE WINPAD_WIDTH=$WINPAD_WIDTH WINPAD_SIDE_WIDTH=$WINPAD_SIDE_WIDTH WINPAD_HEIGHT=${WINPAD_HEIGHT:-0} WINPAD_BAR=$(bar_place)
         WINPAD_BAR_STATE=''; ! sparkbar_draws || WINPAD_BAR_STATE=$(sparkbar_file state)   # where spark's bar draws, its state file says the room it keeps for a pad whose place is the bar; with no such bar that pad stands at the bottom's middle
         WINPAD_VOICE=$(voice_here && echo yes || echo no) WINPAD_VOICE_STATE=$(voice_state)
-        WINPAD_TERM=$TERM_NAME WINPAD_TERM_ALSO=$TERM_APP_PREFIX WINPAD_TITLE=$BAND_TITLE WINPAD_TERM_TITLE=$BAND_TERM_TITLE WINPAD_BAND=${WINPAD_BAND:-off} WINPAD_VIEW=${WINPAD_VIEW:-icons} WINPAD_GAP=${GAPS_OUTER:-} WINPAD_LOCK=$(winpad_lock) WINPAD_STATE=$(winpad_state) WINPAD_BAR_PID=$BAR_PID
-        export WINPAD_LOOK_FILE WINPAD_DIM WINPAD_BAR_STATE WINPAD_URGENT_LIT WINPAD_CLOSE_INK WINPAD_REST SPARK_SHELL WINPAD_VOICE WINPAD_VOICE_STATE WINPAD_TERM_ALSO WINPAD_FG WINPAD_ACCENT WINPAD_MUTED WINPAD_GROUND WINPAD_CLOSE WINPAD_MIN WINPAD_FILL WINPAD_TERM WINPAD_TITLE WINPAD_TERM_TITLE WINPAD_SURFACE WINPAD_LIT WINPAD_BAND_HEX WINPAD_ALPHA WINPAD_FONT WINPAD_PLACE WINPAD_WIDTH WINPAD_SIDE_WIDTH WINPAD_HEIGHT WINPAD_BAR WINPAD_BAND WINPAD_VIEW WINPAD_GAP WINPAD_LOCK WINPAD_STATE WINPAD_BAR_PID
+        WINPAD_TERM=$TERM_NAME WINPAD_TERM_ALSO=$TERM_APP_PREFIX WINPAD_TITLE=$BAND_TITLE WINPAD_TERM_TITLE=$BAND_TERM_TITLE WINPAD_BAND=${WINPAD_BAND:-off} WINPAD_VIEW=${WINPAD_VIEW:-icons} WINPAD_PINS=$(winpad_pins) WINPAD_GAP=${GAPS_OUTER:-} WINPAD_LOCK=$(winpad_lock) WINPAD_STATE=$(winpad_state) WINPAD_BAR_PID=$BAR_PID
+        export WINPAD_PINS WINPAD_LOOK_FILE WINPAD_DIM WINPAD_BAR_STATE WINPAD_URGENT_LIT WINPAD_CLOSE_INK WINPAD_REST SPARK_SHELL WINPAD_VOICE WINPAD_VOICE_STATE WINPAD_TERM_ALSO WINPAD_FG WINPAD_ACCENT WINPAD_MUTED WINPAD_GROUND WINPAD_CLOSE WINPAD_MIN WINPAD_FILL WINPAD_TERM WINPAD_TITLE WINPAD_TERM_TITLE WINPAD_SURFACE WINPAD_LIT WINPAD_BAND_HEX WINPAD_ALPHA WINPAD_FONT WINPAD_PLACE WINPAD_WIDTH WINPAD_SIDE_WIDTH WINPAD_HEIGHT WINPAD_BAR WINPAD_BAND WINPAD_VIEW WINPAD_GAP WINPAD_LOCK WINPAD_STATE WINPAD_BAR_PID
         apart sh -c "$WINPAD_KEEP" "$_pdc" "$@" </dev/null >/dev/null 2>"$_pdlog" &
     )
 }
@@ -218,12 +218,43 @@ winpad_place_words() {   # winpad_place_words PLACE -> where it sits, in words
         *) echo "$(tl 'at the %s edge' "${1% *}")" ;;
     esac
 }
+# Pins (#a4-pad-arrange): apps kept on the pad with no window waiting, in the order set, WINPAD_PINS in the config. An
+# id is a string from anyone: one the pad may hold is letters, digits, ".", "_", "+" and "-", 1 to 255 of them, not
+# starting with "-" or "." (no space: a space parts them); anything else is refused before a byte is written
+WINPAD_PINS_MOST=20
+winpad_id_ok() {   # winpad_id_ok ID -- an app id the pad may pin
+    case $1 in ''|-*|.*|*[!A-Za-z0-9._+-]*) return 1 ;; esac
+    [ "${#1}" -le 255 ]
+}
+winpad_pins_said() {   # -> the ids WINPAD_PINS holds that may be ids, one a line, in order, each once: what the setting says
+    printf '%s\n' "${WINPAD_PINS:-}" | tr -s ' \t' '\n\n' | while IFS= read -r _wpi; do winpad_id_ok "$_wpi" && printf '%s\n' "$_wpi"; done | awk '!seen[$0]++'
+}
+winpad_pins() {   # -> the pins the pad takes: the said ids, 20 at most, a space between; the pad leaves out one no app answers to
+    winpad_pins_said | head -n "$WINPAD_PINS_MOST" | tr '\n' ' ' | sed 's/ $//'
+}
+winpad_pin() {   # winpad_pin pin|unpin ID -- the setting changed, with its receipt, and the pad drawn again with it
+    winpad_id_ok "$2" || refuse "$(tl 'pad %s: an app id is letters, digits, dots, _, + and -, 1 to 255, not starting with - or .' "$1")"
+    _wpn=$(winpad_pins_said | grep -vxF -- "$2" || :)   # none left is no error
+    if [ "$1" = pin ]; then
+        ! winpad_pins_said | grep -qxF -- "$2" || refuse "$(tl '%s is pinned to the pad already' "$2")"
+        [ "$(printf '%s' "$_wpn" | grep -c . || :)" -lt "$WINPAD_PINS_MOST" ] || refuse "$(tl 'the pad holds %s pins at most' "$WINPAD_PINS_MOST")"
+        _wpn=$(printf '%s\n%s' "$_wpn" "$2")
+    else
+        winpad_pins_said | grep -qxF -- "$2" || refuse "$(tl '%s is not pinned to the pad' "$2")"
+    fi
+    _wpn=$(printf '%s' "$_wpn" | grep . | tr '\n' ' ' | sed 's/ $//' || :)
+    config_set WINPAD_PINS "$_wpn" >/dev/null; WINPAD_PINS=$_wpn; export WINPAD_PINS
+    winpad_again   # the pad reads its pins again, as it takes a new look
+    if [ "$1" = pin ]; then echo "$(tl '%s pinned to the pad' "$2")"; else echo "$(tl '%s unpinned from the pad' "$2")"; fi
+}
 winpad_kept() { [ "$WINPAD_PLACE" != bar ] || ! sparkbar_draws || printf '; kept for a place off the bar'; }   # what a band or a view is while the pad is on the bar, which shows neither
 winpad_band_words() { if [ "$1" = on ]; then echo "$(tl 'its band says pad and how many wait')"; else echo "$(tl 'no band, its grip and its icons alone')"; fi; }   # winpad_band_words on|off -> what the pad shows, in words
 winpad_view_words() { if [ "$1" = titles ]; then echo "$(tl 'a slot a window, its icon, its app and its title')"; else echo "$(tl 'one icon a window, its title beside it on hover')"; fi; }   # winpad_view_words icons|titles -> how the pad shows its windows, in words
-layout_pad() {   # layout_pad [keys|toggle|place PLACE WIDTH SIDE [HEIGHT]|band [on|off]|view [icons|titles]|start|again] -- the pad
+layout_pad() {   # layout_pad [keys|toggle|place PLACE WIDTH SIDE [HEIGHT]|band [on|off]|view [icons|titles]|pin ID|unpin ID|start|again] -- the pad
     [ "$OS" != Darwin ] || refuse "$(tl 'not on macOS, which has its own Dock')"
     case ${1:-} in
+        pin|unpin) [ "$#" = 2 ] || refuse "$(tl 'pad %s takes one app id' "$1")"
+            winpad_pin "$1" "$2"; return ;;
         place) shift
             # a pad sends three; the height in the config stays then
             case $# in 3|4) ;; *) refuse "pad place takes PLACE WIDTH SIDE [HEIGHT]: \"bottom center\" 0 36 0" ;; esac

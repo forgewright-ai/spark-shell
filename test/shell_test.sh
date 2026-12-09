@@ -5041,6 +5041,26 @@ padr view grid
 _pv1=$rc$out; padr view icons titles
 [ "$_pv1" = '1spark-shell desktop: pad view takes icons or titles' ] && [ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: pad view takes icons or titles' ] && grep -qx 'WINPAD_VIEW=titles' "$cfg" \
     && ok "desktop pad view: another word, or two, refused in one line, the config as it was (#269)" || bad "pad view word" "$_pv1 | rc=$rc $out"
+# pins (#a4-pad-arrange): ids from anyone, read as data; a verb with a receipt writes them, and nothing else is written
+_pp=$(. "$REPO/src/winpad.sh"; WINPAD_PINS="firefox ../x --help /usr/bin/x org.gnome.Nautilus firefox a\$b .hidden $(seq -f 'app%g' 1 30 | tr '\n' ' ')"; winpad_pins)
+_pp1=$(. "$REPO/src/winpad.sh"; WINPAD_PINS="../x firefox"; winpad_pins)   # the last id, with no space after it, counts too
+[ "$_pp" = "firefox org.gnome.Nautilus $(seq -f 'app%g' 1 18 | tr '\n' ' ' | sed 's/ $//')" ] && [ "$_pp1" = firefox ] \
+    && ok "pad pins: an id that is a path, an option, ../x or holds a sign is left out, each once, twenty at most, in order (#a4-pad-arrange)" || bad "pad pins read" "$_pp | $_pp1"
+sed -i.bak '/^WINPAD_PINS=/d' "$cfg"; rm -f "$cfg.bak"
+padr pin firefox
+_pq1=$rc$out; padr pin org.gnome.Nautilus
+[ "$_pq1" = "0firefox pinned to the pad" ] && [ "$rc$out" = "0org.gnome.Nautilus pinned to the pad" ] && grep -qx 'WINPAD_PINS=firefox org.gnome.Nautilus' "$cfg" \
+    && ok "desktop pad pin: an app kept on the pad, in the order pinned, in the config with its receipt (#a4-pad-arrange)" || bad "pad pin" "$_pq1 | rc=$rc $out | $(grep WINPAD_PINS "$cfg")"
+_pqb=''
+for _pqi in 'a b' '$(x)' "$(printf 'a\nb')" --help ../x; do
+    padr pin "$_pqi"; [ "$rc" = 1 ] || _pqb="$_pqb [$_pqi:$rc]"
+done
+grep -qx 'WINPAD_PINS=firefox org.gnome.Nautilus' "$cfg" && [ -z "$_pqb" ] \
+    && ok "desktop pad pin: an id with a space, a \$(x), a newline, an option or a path refused in one line, the config as it was (#a4-pad-arrange)" || bad "pad pin refused" "$_pqb | $(grep WINPAD_PINS "$cfg")"
+padr unpin firefox
+[ "$rc$out" = "0firefox unpinned from the pad" ] && grep -qx 'WINPAD_PINS=org.gnome.Nautilus' "$cfg" && { padr unpin firefox; [ "$rc" = 1 ]; } \
+    && ok "desktop pad unpin: out of the config with its receipt; one not pinned refused (#a4-pad-arrange)" || bad "pad unpin" "rc=$rc $out | $(grep WINPAD_PINS "$cfg")"
+sed -i.bak '/^WINPAD_PINS=/d' "$cfg"; rm -f "$cfg.bak"
 padr place 'bottom center' 0 36 76
 pad_tree; padr keys; pad_up
 _pi=0; while [ "$_pi" -lt 20 ] && ! grep -qx 'WINPAD_VIEW=titles' "$HOME/winpad.env" 2>/dev/null; do sleep 0.1; _pi=$((_pi + 1)); done
