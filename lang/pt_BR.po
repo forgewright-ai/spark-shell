@@ -10281,3 +10281,55 @@ msgstr "solte a tecla: as palavras param"
 
 msgid "move to another window: nothing more is typed"
 msgstr "mude para outra janela: nada mais é digitado"
+
+# archive jobs (#a4-archive-jobs)
+msgid "%s is being extracted"
+msgstr "%s está sendo extraído"
+
+msgid "%s is being compressed"
+msgstr "%s está sendo compactado"
+
+msgid "the job could not start"
+msgstr "a tarefa não pôde começar"
+
+msgid "no such job"
+msgstr "essa tarefa não existe"
+
+msgid "stopped"
+msgstr "parada"
+
+msgid "sent away"
+msgstr "removida"
+
+msgid "waiting"
+msgstr "aguardando"
+
+msgid "%s of %s"
+msgstr "%s de %s"
+
+msgid "%s so far"
+msgstr "%s até agora"
+
+msgid "done, %s"
+msgstr "concluído, %s"
+
+msgid "did not finish: %s"
+msgstr "não terminou: %s"
+
+msgid "it ended without finishing"
+msgstr "parou sem terminar"
+
+msgid "send away"
+msgstr "remover"
+
+msgid "%s is ready"
+msgstr "%s está pronto"
+
+msgid "%s did not finish"
+msgstr "%s não terminou"
+
+msgid "%s was stopped"
+msgstr "%s foi parado"
+
+msgid "the session ended"
+msgstr "a sessão terminou"

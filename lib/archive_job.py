@@ -155,6 +155,10 @@ def watch_session(why):
 
 
 def run(d, job, kind, args):
+    try:
+        os.setsid()   # a group of its own, which a stop ends whole, however it was started (the Mac has no setsid command)
+    except OSError:
+        pass          # it leads one already
     folder_ok(d)
     lock = os.open(os.path.join(d, job + '.lock'), os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o600)
     fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -162,6 +166,8 @@ def run(d, job, kind, args):
         f.write('%d\t%s\n' % (os.getpid(), born(os.getpid())))
     os.replace(os.path.join(d, '.%s.pid' % job), os.path.join(d, job + '.pid'))
     rec = read(d, job)
+    if rec['state'] in FINAL:
+        return 0   # stopped before it began
     # where it writes, and the name its leftover there carries: a dead job's partial is found by them
     rec.update(where=args[1], part=os.path.basename(args[0])[:200]) if kind == 'extract' else rec.update(where=args[0], part=args[1][:200])
     write(d, job, rec)
@@ -222,7 +228,7 @@ def new(d, kind, name):
             continue
     with os.fdopen(fd, 'w') as f:
         json.dump({'kind': kind, 'name': archive.CONTROL.sub('?', name)[:200], 'state': 'waiting', 'done': 0, 'total': 0,
-                   'started': int(time.time())}, f)
+                   'started': time.time()}, f)
     open(os.path.join(d, job + '.lock'), 'a').close()
     return job
 
@@ -272,6 +278,11 @@ def sweep_partial(d, rec):
 def stop(d, job):
     rec = read(d, job)
     pid = alive(d, job)
+    if not pid and rec['state'] == 'waiting' and not os.path.exists(os.path.join(d, job + '.pid')):
+        rec.update(state='stopped')   # not begun yet: it reads this as it begins, and ends
+        write(d, job, rec)
+        time.sleep(0.05)
+        pid = alive(d, job)   # one that began between the two looks is stopped as any other
     if pid:
         try:
             os.killpg(pid, signal.SIGTERM)   # its group: the job leads its own session

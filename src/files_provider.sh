@@ -9,10 +9,11 @@ provide_files_rows() {   # provide_files_rows [URI] -> the rows the uri names: t
     _fu=${1:-spark-shell://files/rows}; _fhere=''; _fst=''; FILES_N=0; FILES_B=0; FILES_D=0
     [ ! -d "$FILES_THUMB_DIR" ] || rm -rf "$FILES_THUMB_DIR"   # an old cache, removed
     _ffm=''; ! files_manager_ok || _ffm=1   # browse and reveal only where a system file manager is configured
+    echo '[]' > "$TMP/jobs.rows"
     case $_fu in
         spark-shell://files/rows)
             files_roots | while IFS= read -r _fr; do [ -n "$_fr" ] && printf 'files:root:%s\037opens\037%s\037%s\037\037\037\037\037\037root\037\n' "$(files_b64 "$_fr")" "$(files_home "$_fr" | scrub_text)" "$(files_uri "$_fr")"; done > "$TMP/files.rows"
-            _ft='files'; _fst=$(files_home_state) ;;   # what home's line says of it, read again with the rows: a new file, a language chosen
+            _ft='files'; _fst=$(files_home_state); files_job_rows > "$TMP/jobs.rows" ;;   # what home's line says of it, read again with the rows: a new file, a language chosen
         spark-shell://files/rows/trash)   # the trash, opened as a folder
             files_trash_rows > "$TMP/files.rows"; _ft='trash' ;;
         spark-shell://files/rows/find/?*|spark-shell://files/rows/say/?*|spark-shell://files/rows/match/?*)
@@ -24,6 +25,7 @@ provide_files_rows() {   # provide_files_rows [URI] -> the rows the uri names: t
             case $_fq in *'?from='*) _ffrom=${_fq##*'?from='}; _fq=${_fq%%'?'*}; case $_ffrom in ''|*[!0-9]*) return 1 ;; esac ;; esac
             _fp=$(files_unb64 "$_fq") && _fp=$(files_ok "$_fp" dir) || return 1
             _ft=$(files_home "$_fp" | scrub_text); _fhere=$_fp; _fg=''; : > "$TMP/files.rows"; _fst=$(files_order_words "$(files_order "$_fp")")
+            [ "$_ffrom" != 0 ] || files_job_rows > "$TMP/jobs.rows"
             files_is_root "$_fp" || printf 'files:up\037opens\037..\037%s\037\037\037\037\037\037up\037\n' "$(files_uri "$(dirname "$_fp")")" >> "$TMP/files.rows"
             _fr=''; if [ "$_fp" = "$(files_home_root)" ] && [ "$_ffrom" = 0 ]; then files_recent > "$TMP/files.recent"; [ ! -s "$TMP/files.recent" ] || { _fr=1; _fg=home; }; fi
             files_list "$_fp" "$_fg" "$_ffrom" >> "$TMP/files.rows"
@@ -36,7 +38,7 @@ provide_files_rows() {   # provide_files_rows [URI] -> the rows the uri names: t
             [ "$FILES_N" -eq 0 ] || { _fx="files"; [ "$FILES_N" != 1 ] || _fx="file"; _fw="${_fw:+$_fw $PANEL_SEP }$(files_num "$FILES_N") $_fx $PANEL_SEP $(files_size "$FILES_B")"; }
             printf 'files:here\037opens\037this folder %s %s\037\037%s\037\037\037\037\037here\037\n' "$PANEL_SEP" "${_fw:-empty}" "$_fp" >> "$TMP/files.rows" ;;
     esac
-    jq -Rn --arg t "$_ft" --arg here "$_fhere" --arg fm "$_ffm" --arg st "${_fst:-}" --arg ax "$(files_archive_suffixes)" '
+    jq -Rn --arg t "$_ft" --arg here "$_fhere" --arg fm "$_ffm" --arg st "${_fst:-}" --arg ax "$(files_archive_suffixes)" --slurpfile jobs "$TMP/jobs.rows" '
         def steps: (if $fm != "" then [{name: "files_reveal", said: "reveal in the system file manager"}] else [] end) + [{name: "files_rename", ask: ["name"], said: "rename"},
             {name: "files_move", pick: "to", said: "move to a folder"}, {name: "files_copy", pick: "to", said: "copy to a folder"}, {name: "files_trash", said: "trash"}];
         def opens: [{name: "files_app", said: "open in app"}, {name: "files_preview", said: "view"}, {name: "files_attach", said: "attach"}];
@@ -59,7 +61,8 @@ provide_files_rows() {   # provide_files_rows [URI] -> the rows the uri names: t
                           + (if $fm != "" then [{name: "files_browse", arguments: $a, said: "open in the system file manager"}] else [] end)
                       elif .kind == "trash-here" then [{name: "files_empty", arguments: {}, said: "empty the trash"}] else null end),
                preview: (if .preview != "" then .preview else null end)}
-              | with_entries(select(.value != null))] as $rows
+              | with_entries(select(.value != null))] as $rows0
+        | ($jobs[0] + $rows0) as $rows
         | {title: $t, kinds: $kinds, rows: $rows, short: [$rows[] | select(.id | startswith("files:root:")) | .id]} + (if $here == "" then {} else {here: $here} end)
           + (if $st == "" then {} else {state: $st} end)' "$TMP/files.rows"
 }
@@ -260,6 +263,7 @@ provide_files_call() {   # provide_files_call ID TOOL ARGUMENTS -- a step over a
     _fa=$(printf '%s' "$3" | jq -r '.path // ""'); _fto=$(printf '%s' "$3" | jq -r '.to // ""'); _fnm=$(printf '%s' "$3" | jq -r '.name // ""'); _fws=$(printf '%s' "$3" | jq -r '.words // ""')
     case $2 in
         files_stop) files_stop; files_result "$1" "stopped"; return 0 ;;
+        files_job|files_job_stop|files_job_forget) files_call_job "$@"; return 0 ;;
         files_empty) _fo=$(files_empty) || { provide_refuse "$1" "files: $_fo"; return 0; }; files_result "$1" "$_fo"; return 0 ;;   # for good: no undo
         files_find|files_say) files_call_search "$@"; return 0 ;;
         files_restore|files_purge) files_call_trashed "$@"; return 0 ;;
@@ -410,15 +414,7 @@ files_archive_why() {   # -> lib/archive.py's refusal in the person's language: 
 files_call_extract() {   # files_call_extract ID TOOL ARGUMENTS -- an archive unpacked beside it, or in to: a new folder named after it, one item at its top as it is (lib/archive.py checks every member); undo trashes what was made
     _fd=${_ff%/*}
     if [ -n "$_fto" ]; then _fd=$(files_ok "$_fto" dir) || { provide_refuse "$1" "files: $(tl 'that is not a folder in the folders given')"; return 0; }; fi
-    if ! files_low python3 -I "$REPO/lib/archive.py" extract "$_ff" "$_fd" > "$TMP/archive.out" 2> "$TMP/archive.err"; then
-        provide_refuse "$1" "files: $(tl '%s cannot be extracted: %s' "$_fname" "$(files_archive_why)")"; return 0
-    fi
-    _fm=$(jq -r '.made // ""' "$TMP/archive.out" 2>/dev/null)
-    case $_fm in "$_fd"/?*) ;; *) provide_refuse "$1" "files: $(tl '%s cannot be extracted: %s' "$_fname" "$(tl 'it could not be read')")"; return 0 ;; esac
-    # beside it: the row lit is what was made; in the other pane: the receipt says where, the pane in front stays as it is
-    _fwh=$(printf '%s' "${_fm##*/}" | scrub_text); _flit=''
-    if [ "$_fd" = "${_ff%/*}" ]; then _fk=file; [ ! -d "$_fm" ] || _fk=dir; _flit="lit=files:$_fk:$(files_b64 "$_fm")"; else _fwh=$(files_home "$_fm" | scrub_text); fi
-    files_result "$1" "$(tl '%s extracted to %s' "$_fname" "$_fwh")" files_trash "$(jq -cn --arg p "$_fm" '{path: $p}')" "$_flit"
+    files_job_start "$1" "$(tl '%s is being extracted' "$_fname")" extract "${_ff##*/}" "$_ff" "$_fd"
 }
 files_call_compress() {   # files_call_compress ID TOOL ARGUMENTS -- path and with, items of one folder, in a zip beside them or in to: one makes NAME.zip, several FOLDER.zip (lib/archive.py); undo trashes the zip
     _fid=$1; _fd=${_ff%/*}; _fdest=$_fd
@@ -437,15 +433,55 @@ files_call_compress() {   # files_call_compress ID TOOL ARGUMENTS -- path and wi
     _fcn=$(grep -c . "$TMP/compress.paths")
     if [ "$_fcn" = 1 ]; then _fzn="${_ff##*/}.zip"; else _fzn="${_fd##*/}.zip"; fi
     set --; while IFS= read -r _fw; do set -- "$@" "$_fw"; done < "$TMP/compress.paths"
-    if ! files_low python3 -I "$REPO/lib/archive.py" compress "$_fdest" "$_fzn" "$@" > "$TMP/archive.out" 2> "$TMP/archive.err"; then
-        provide_refuse "$_fid" "files: $(tl '%s cannot be compressed: %s' "$_fname" "$(files_archive_why)")"; return 0
-    fi
-    _fm=$(jq -r '.made // ""' "$TMP/archive.out" 2>/dev/null)
-    case $_fm in "$_fdest"/?*) ;; *) provide_refuse "$_fid" "files: $(tl '%s cannot be compressed: %s' "$_fname" "$(tl 'it could not be read')")"; return 0 ;; esac
-    _fwh=$(printf '%s' "${_fm##*/}" | scrub_text); _flit=''
-    if [ "$_fdest" = "$_fd" ]; then _flit="lit=files:file:$(files_b64 "$_fm")"; else _fwh=$(files_home "$_fm" | scrub_text); fi
-    if [ "$_fcn" = 1 ]; then _fo=$(tl '%s compressed to %s' "$_fname" "$_fwh"); else _fo=$(tl '%s items compressed to %s' "$_fcn" "$_fwh"); fi
-    files_result "$_fid" "$_fo" files_trash "$(jq -cn --arg p "$_fm" '{path: $p}')" "$_flit"
+    files_job_start "$_fid" "$(tl '%s is being compressed' "$_fzn")" compress "$_fzn" "$_fdest" "$_fzn" "$@"
+}
+# Archive jobs (#a4-archive-jobs): an extract or a compress runs apart from this page (lib/archive_job.py), one at a
+# time, and the page answers at once. Its row says how far it is and stops it; finished, it carries the undo, until
+# it is sent away. The page asks for a job's state while its row shows (the row's watch): a provider never pushes
+archive_jobs_where() {   # -> the jobs' folder: the runtime folder's, or the state folder's where there is none (the Mac)
+    if [ -n "${XDG_RUNTIME_DIR:-}" ] && [ -d "$XDG_RUNTIME_DIR" ]; then printf '%s\n' "$XDG_RUNTIME_DIR/spark-shell/jobs"; else printf '%s\n' "$STATE_DIR/jobs"; fi
+}
+archive_jobs_dir() {   # -> the jobs' folder, made mode 700
+    _ajd=$(archive_jobs_where); mkdir_private "${_ajd%/*}" && mkdir_private "$_ajd" && printf '%s\n' "$_ajd"
+}
+archive_jobs_end() {   # every live job stopped, its partial removed: the desktop's end
+    _aje=$(archive_jobs_where); [ -d "$_aje" ] || return 0
+    python3 -I "$REPO/lib/archive_job.py" end "$_aje" >/dev/null 2>&1 || :
+}
+files_job_start() {   # files_job_start ID RECEIPT KIND NAME ARGS... -- the job made and started apart: none of this page's descriptors, its own session
+    _fjs=$1; _fjr=$2; _fjk=$3; _fjn=$4; shift 4
+    _fjd=$(archive_jobs_dir) && _fj=$(python3 -I "$REPO/lib/archive_job.py" new "$_fjd" "$_fjk" "$_fjn" 2>/dev/null) \
+        || { provide_refuse "$_fjs" "files: $(tl 'the job could not start')"; return 0; }
+    apart nice -n 10 python3 -I "$REPO/lib/archive_job.py" run "$_fjd" "$_fj" "$_fjk" "$@" </dev/null >/dev/null 2>&1 &
+    files_result "$_fjs" "$_fjr" '' '' "lit=files:job:$_fj"
+}
+files_call_job() {   # files_call_job ID TOOL ARGUMENTS -- a job's state (a person looking), its stop, or its row sent away
+    _fji=$(printf '%s' "$3" | jq -r '.id // ""')
+    case $2 in files_job) _fja=status ;; files_job_stop) _fja=stop ;; *) _fja=forget ;; esac
+    _fjd=$(archive_jobs_dir) && python3 -I "$REPO/lib/archive_job.py" "$_fja" "$_fjd" "$_fji" > "$TMP/job.out" 2>/dev/null \
+        || { provide_refuse "$1" "files: $(tl 'no such job')"; return 0; }
+    case $_fja in status) files_result "$1" "" ;; stop) files_result "$1" "$(tl 'stopped')" ;; *) files_result "$1" "$(tl 'sent away')" ;; esac
+}
+files_job_rows() {   # -> the jobs as the page's first rows, a JSON array: the name, how far, and what Enter does
+    _fjd=$(archive_jobs_where); set -- "$_fjd"/*.json   # no record, no job: no program run for the page
+    [ -e "$1" ] && python3 -I "$REPO/lib/archive_job.py" list "$_fjd" > "$TMP/jobs.list" 2>/dev/null || { echo '[]'; return 0; }
+    jq -r '.[] | [.id, .state, .name, (.done | tostring), (.total | tostring), (.made // ""), (.why // "")] | map(gsub("[\u0000-\u001f]"; "\u001e")) | join("\u001f")' "$TMP/jobs.list" 2>/dev/null \
+        | while IFS="$(printf '\037')" read -r _fji _fjs _fjn _fjo _fjt _fjm _fjw; do
+            case $_fjs in
+                waiting) _fjc=$(tl 'waiting') ;;
+                running) if [ "${_fjt:-0}" -gt 0 ] 2>/dev/null; then _fjc=$(tl '%s of %s' "$(files_size "$_fjo")" "$(files_size "$_fjt")"); else _fjc=$(tl '%s so far' "$(files_size "$_fjo")"); fi ;;
+                done) _fjc=$(tl 'done, %s' "$(printf '%s' "${_fjm##*/}" | scrub_text)") ;;
+                failed) printf '%s' "$_fjw" | tr '\036' "$TAB" > "$TMP/archive.err"; _fjc=$(tl 'did not finish: %s' "$(files_archive_why)") ;;
+                stopped) _fjc=$(tl 'stopped') ;;
+                *) _fjc=$(tl 'it ended without finishing') ;;
+            esac
+            jq -cn --arg i "$_fji" --arg s "$_fjs" --arg n "$(printf '%s' "$_fjn" | scrub_text)" --arg c "$(printf '%s' "$_fjc" | scrub_text)" --arg m "$_fjm" \
+                --arg stop "$(tl 'stop')" --arg undo "$(tl 'undo')" --arg away "$(tl 'send away')" '
+                {id: ("files:job:" + $i), text: $n, group: "jobs", columns: [$c]}
+                + if $s == "waiting" or $s == "running" then {tool: {name: "files_job_stop", arguments: {id: $i}, said: $stop}, watch: {name: "files_job", arguments: {id: $i}}}
+                  else {tool: {name: "files_job_forget", arguments: {id: $i}, said: $away}}
+                       + (if $s == "done" and $m != "" then {more: [{name: "files_trash", arguments: {path: $m}, said: $undo}]} else {} end) end'
+        done | jq -cs . 2>/dev/null || echo '[]'
 }
 provide_roots() {   # provide_roots RESULT -- the host's roots kept in PROOTS, each a folder's realpath, never /
     printf '%s' "$1" | jq -r '.roots // [] | .[] | .uri // "" | select(startswith("file://")) | ltrimstr("file://")

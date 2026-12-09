@@ -772,7 +772,7 @@ wait $!
         initialized = {"jsonrpc": "2.0", "method": "notifications/initialized"}
         def session(*calls):
             packets = [init, initialized, roots] + list(calls)
-            result = subprocess.run(["sh", str(PROGRAM), "provide", "files"], env=self.env,
+            result = subprocess.run([sys.executable, str(REPO / "test/mcp_client.py"), "sh", str(PROGRAM), "provide", "files"], env=self.env,
                                     input="".join(json.dumps(p) + "\n" for p in packets), text=True, capture_output=True, timeout=45)
             self.assertEqual(result.returncode, 0, result.stderr)
             return {p["id"]: p for p in map(json.loads, result.stdout.splitlines()) if "id" in p and p["id"] != "roots"}
@@ -846,7 +846,7 @@ wait $!
 
         def session(*calls):
             packets = [init, {"jsonrpc": "2.0", "method": "notifications/initialized"}, roots] + list(calls)
-            result = subprocess.run(["sh", str(PROGRAM), "provide", "files"], env=self.env,
+            result = subprocess.run([sys.executable, str(REPO / "test/mcp_client.py"), "sh", str(PROGRAM), "provide", "files"], env=self.env,
                                     input="".join(json.dumps(p) + "\n" for p in packets), text=True, capture_output=True, timeout=60)
             self.assertEqual(result.returncode, 0, result.stderr)
             return {p["id"]: p for p in map(json.loads, result.stdout.splitlines()) if "id" in p and p["id"] != "roots"}
@@ -879,23 +879,115 @@ wait $!
                           call(6, "files_compress", path=str(d / "photos-2026"), to=str(d / "photos-2026")),
                           call(7, "files_compress", path=str(d / "photos-2026"), **{"with": [str(root / "pictures")]}))
         done = lambda n: replies[n]["result"]["structuredContent"]
-        self.assertEqual(done(3)["receipt"], "trip-photos.zip extracted to trip-photos")
-        self.assertEqual(done(3)["lit"], "files:dir:" + b64(d / "trip-photos"), "the folder it made is lit")
-        self.assertEqual(sorted(p.name for p in (d / "trip-photos").iterdir())[:2], ["day-01.jpg", "day-02.jpg"])
-        self.assertEqual(done(4)["receipt"], "2 items compressed to downloads.zip")
-        with zipfile.ZipFile(d / "downloads.zip") as z:
-            self.assertEqual(sorted(z.namelist()), ["photos-2026/", "photos-2026/a.jpg", "readme.txt"])
-        self.assertEqual(done(5)["receipt"], "trip-photos.zip extracted to ~/pictures/trip-photos", "the other pane: the receipt says where")
-        self.assertNotIn("lit", done(5), "the pane in front keeps its place")
+        # each starts a job and answers at once (#a4-archive-jobs): the job's row is lit
+        self.assertEqual(done(3)["receipt"], "trip-photos.zip is being extracted")
+        self.assertRegex(done(3)["lit"], r"^files:job:[0-9a-f]{16}$")
+        self.assertNotIn("undo", done(3), "the undo comes with the finished row")
+        self.assertEqual(done(4)["receipt"], "downloads.zip is being compressed")
         self.assertTrue(replies[6]["result"]["isError"], "a zip never goes inside what it holds")
         self.assertTrue(replies[7]["result"]["isError"], "compress takes one folder's items")
-        undo = done(3)["undo"]
+
+        def jobs():
+            got = session(rpc(11, "resources/read", uri="spark-shell://files/rows/" + b64(d)))
+            return [r for r in json.loads(got[11]["result"]["contents"][0]["text"])["rows"] if r.get("group") == "jobs"]
+        end = time.monotonic() + 30
+        while any("watch" in r for r in jobs()) and time.monotonic() < end:
+            time.sleep(0.2)
+        rows = jobs()
+        self.assertEqual([(r["text"], r["columns"]) for r in rows],
+                         [("trip-photos.zip", ["done, trip-photos"]), ("downloads.zip", ["done, downloads.zip"]), ("trip-photos.zip", ["done, trip-photos"])])
+        self.assertEqual(sorted(p.name for p in (d / "trip-photos").iterdir())[:2], ["day-01.jpg", "day-02.jpg"])
+        with zipfile.ZipFile(d / "downloads.zip") as z:
+            self.assertEqual(sorted(z.namelist()), ["photos-2026/", "photos-2026/a.jpg", "readme.txt"])
+        self.assertTrue((root / "pictures/trip-photos/day-01.jpg").exists())
+        undo = rows[0]["more"][0]
         self.assertEqual((undo["name"], undo["arguments"]["path"]), ("files_trash", str(d / "trip-photos")))
         self.assertEqual(session(call(8, undo["name"], **undo["arguments"]))[8]["result"]["structuredContent"]["receipt"], "trip-photos is in the trash")
         self.assertFalse((d / "trip-photos").exists())
-        undo = done(4)["undo"]
+        undo = rows[1]["more"][0]
         session(call(9, undo["name"], **undo["arguments"]))
         self.assertFalse((d / "downloads.zip").exists(), "undo trashes the zip")
+        away = [r["tool"] for r in rows]
+        self.assertEqual({t["name"] for t in away}, {"files_job_forget"})
+        session(*[call(20 + k, t["name"], **t["arguments"]) for k, t in enumerate(away)])
+        self.assertEqual(jobs(), [], "sent away")
+
+    def test_a_large_extract_runs_apart_and_the_page_answers_within_a_second(self):
+        import base64
+        import fcntl
+        import gzip
+        d = self.home / "downloads"
+        d.mkdir()
+        with gzip.open(d / "disk.img.gz", "wb", compresslevel=1) as f:
+            for _ in range(1024):
+                f.write(bytes(1 << 20))   # a gigabyte, unpacked
+        (self.home / "run").mkdir(mode=0o700)
+        root = self.home.resolve()
+        roots = {"jsonrpc": "2.0", "id": "roots", "result": {"roots": [{"uri": "file://" + str(root)}]}}
+        init = rpc(0, "initialize", protocolVersion="2025-06-18", capabilities={"roots": {}}, clientInfo={"name": "test", "version": "0"})
+        self.env["SPARK_SHELL_NO_UDISKS"] = "1"
+        self.env["SPARK_SHELL_NO_GIO"] = "1"
+
+        def session(*calls):
+            packets = [init, {"jsonrpc": "2.0", "method": "notifications/initialized"}, roots] + list(calls)
+            started = time.monotonic()
+            result = subprocess.run([sys.executable, str(REPO / "test/mcp_client.py"), "sh", str(PROGRAM), "provide", "files"], env=self.env,
+                                    input="".join(json.dumps(p) + "\n" for p in packets), text=True, capture_output=True, timeout=60)
+            return {p["id"]: p for p in map(json.loads, result.stdout.splitlines()) if "id" in p and p["id"] != "roots"}, time.monotonic() - started
+        uri = "spark-shell://files/rows/" + base64.b64encode(str(root / "downloads").encode()).decode().rstrip("=").replace("+", "-").replace("/", "_")
+
+        def row(replies, n, job):
+            return [r for r in json.loads(replies[n]["result"]["contents"][0]["text"])["rows"] if r["id"] == "files:job:" + job][0]
+        _, alone = session(rpc(1, "resources/read", uri=uri))   # the page read with no job: what a session costs here
+        replies, took = session(call(2, "files_extract", path=str(root / "downloads/disk.img.gz")), rpc(3, "resources/read", uri=uri))
+        job = replies[2]["result"]["structuredContent"]["lit"][len("files:job:"):]
+        self.assertIn("watch", row(replies, 3, job), "still running as the page answered")
+        self.assertLess(took - alone, 1.0, "the start and a read cost no more than a second past a read alone")
+        jobs = self.home / "run/spark-shell/jobs"
+        self.assertEqual(jobs.stat().st_mode & 0o777, 0o700)
+        end = time.monotonic() + 60
+        while "watch" in row(session(rpc(4, "resources/read", uri=uri))[0], 4, job) and time.monotonic() < end:
+            time.sleep(0.2)
+        (d / "disk.img").unlink()
+        # a job held behind another (the queue taken here): stopped by its row's step, and nothing written
+        queue = os.open(jobs / "run.lock", os.O_RDWR)
+        self.addCleanup(os.close, queue)
+        fcntl.flock(queue, fcntl.LOCK_EX)
+        replies, _ = session(call(5, "files_extract", path=str(root / "downloads/disk.img.gz")))
+        job = replies[5]["result"]["structuredContent"]["lit"][len("files:job:"):]
+        time.sleep(0.5)
+        replies, _ = session(rpc(6, "resources/read", uri=uri), call(7, "files_job_stop", id=job), rpc(8, "resources/read", uri=uri))
+        self.assertEqual(row(replies, 6, job)["columns"], ["waiting"])
+        self.assertEqual(replies[7]["result"]["structuredContent"]["receipt"], "stopped")
+        self.assertEqual(row(replies, 8, job)["columns"], ["stopped"])
+        self.assertEqual(sorted(p.name for p in d.iterdir()), ["disk.img.gz"], "nothing half written")
+        bad, _ = session(call(9, "files_job_stop", id="../x"), call(10, "files_job", id="0" * 15))
+        self.assertTrue(bad[9]["result"]["isError"] and bad[10]["result"]["isError"])
+
+    def test_with_no_runtime_folder_a_job_keeps_its_record_in_the_state_folder(self):
+        import gzip
+        (self.home / "downloads").mkdir()
+        with gzip.open(self.home / "downloads/notes.txt.gz", "wb") as f:
+            f.write(b"n" * 1000)
+        self.env["XDG_RUNTIME_DIR"] = str(self.home / "no-runtime")   # as on the Mac: none
+        root = self.home.resolve()
+        packets = [rpc(0, "initialize", protocolVersion="2025-06-18", capabilities={"roots": {}}, clientInfo={"name": "test", "version": "0"}),
+                   {"jsonrpc": "2.0", "method": "notifications/initialized"},
+                   {"jsonrpc": "2.0", "id": "roots", "result": {"roots": [{"uri": "file://" + str(root)}]}},
+                   call(1, "files_extract", path=str(root / "downloads/notes.txt.gz"))]
+        got = subprocess.run(["sh", str(PROGRAM), "provide", "files"], env=self.env, input="".join(json.dumps(p) + "\n" for p in packets),
+                             text=True, capture_output=True, timeout=60)
+        self.assertIn('"is being extracted', got.stdout.replace("notes.txt.gz ", '"'))
+        jobs = self.home / "state/spark-shell/jobs"
+        self.assertEqual(jobs.stat().st_mode & 0o777, 0o700)
+        records = list(jobs.glob("*.json"))
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0].stat().st_mode & 0o777, 0o600)
+        end = time.monotonic() + 20
+        while json.loads(records[0].read_text())["state"] != "done" and time.monotonic() < end:
+            time.sleep(0.1)
+        self.assertEqual(json.loads(records[0].read_text())["state"], "done")
+        self.assertEqual((self.home / "downloads/notes.txt").read_bytes(), b"n" * 1000)
 
     def test_duplicate_reminders_done_undo_and_snooze_use_the_returned_uid(self):
         # Force equal second-resolution metadata, so a same-size reschedule
