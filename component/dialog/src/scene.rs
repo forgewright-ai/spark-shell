@@ -345,6 +345,7 @@ fn known(it: &Item) -> bool {
             | Item::Files(_)
             | Item::Here
             | Item::Key(..)
+            | Item::HelpGo(..)
             | Item::StepOf(_)
     )
 }
@@ -1658,6 +1659,21 @@ fn wide_column(app: &App, m: &Metrics, items: &[Item], width: f64) -> Option<f64
     Some(column.min((width - m.px(12.0)).min(m.px(ROW_MAX)) - widest).max(m.px(176.0)))
 }
 
+/// A row of help: what you do, and its key at the row's end, or none.
+fn help_row(words: &str, key: &str) -> K {
+    K::One {
+        icon: None,
+        sign: "",
+        swatch: vec![],
+        name: words.to_string(),
+        muted: false,
+        words: String::new(),
+        end: End::None,
+        tail: false,
+        key: key.to_string(),
+    }
+}
+
 fn of_row(r: &crate::model::Row) -> K {
     if r.id.starts_with("theme:color:") {
         if let (Some(color), Some(hex)) = (r.swatch, r.columns.first()) {
@@ -1901,20 +1917,9 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                 }
             }),
             // a key of help (v0.162): what you do, the key at the row's end in the smaller text
-            Item::Key(words, key) => Some((
-                one,
-                K::One {
-                    icon: None,
-                    sign: "",
-                    swatch: vec![],
-                    name: words.clone(),
-                    muted: false,
-                    words: String::new(),
-                    end: End::None,
-                    tail: false,
-                    key: key.clone(),
-                },
-            )),
+            Item::Key(words, key) => Some((one, help_row(words, key))),
+            // a row of help that opens a page (#a4-help): its words, and no key
+            Item::HelpGo(_, words) => Some((one, help_row(words, ""))),
             Item::Hit(_) | Item::Row(..) => app.row_ref(it).map(|r| (one, of_row(r))),
             Item::Folder(_) => app.row_ref(it).map(|r| (one, file_row(r, app.files_checks_any() && app.files.checked(&r.id)))),
             Item::Files(l) => {

@@ -1008,6 +1008,11 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
                 pen.chip(kx, y, key);
             }
         }
+        // help's row that opens a page (#a4-help): its words at the row column, as a row Enter opens
+        Item::HelpGo(_, words) => {
+            let e = pen.end(y);
+            pen.put(4, y, &cut_words(words, e.saturating_sub(6) as usize), pal.fg, false, lit);
+        }
         Item::Heading(h) => {
             pen.put(2, y, &spark_theme::lang::tr(h), pal.muted, false, false);
         }

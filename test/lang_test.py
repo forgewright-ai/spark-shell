@@ -71,6 +71,14 @@ def used():
     group = app[app.index("pub fn setting_group"):app.index("/// What a search from Home finds")]
     for m in re.finditer(r"""=> "([a-z ]+)",""", group):
         add(m.group(1), "component/dialog/src/app.rs setting_group")
+    # help's content, data in its own module (#a4-help): every string of its data is said through the catalog where it
+    # is drawn; its tests and the README's fixed name are no message
+    help_src = read("component/dialog/src/help.rs")
+    help_data = help_src[:help_src.index("#[cfg(test)]")]
+    for m in re.finditer(r'"([^"\\]*)"', help_data):
+        if m.group(1).strip() and m.group(1) not in ("README.md", "general"):
+            add(m.group(1), "component/dialog/src/help.rs")
+    add("general", "component/dialog/src/help.rs")
     cal = read("component/dialog/src/calendar.rs")
     for m in re.finditer(r"pub const (?:MONTHS|DAYS|WEEKDAYS): \[&str; \d+\] = \[(.*?)\];", cal, re.S):
         for w in re.findall(r'"([^"]+)"', m.group(1)):
@@ -107,6 +115,10 @@ def check_po(code):
         fail("%s has no Plural-Forms header" % path)
         return forms
     nplurals = int(header.group(1))
+    # help's README is a fixed name in the code (#a4-help): no catalog entry names it, so a translation cannot point
+    # the row elsewhere
+    if "README.md" in text:
+        fail("%s names README.md: help's README path is the code's, never a catalog's" % path)
     # an empty msgstr: `msgstr ""` with no quoted line after it, under a message that is not the header
     lines = text.splitlines()
     current = ""
