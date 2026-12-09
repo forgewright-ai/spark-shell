@@ -8879,6 +8879,13 @@ _i=0; while [ "$_i" -lt 10 ] && ps -A -o args= 2>/dev/null | grep -q '^sleep 8\.
 _st=$(tmpd); rm -rf "$F2/.cache/spark-shell"; ( TMPDIR=$_st SLOW_WAVE=1 mcpv "$(pvr 2 "$PVR/song.flac")" )
 _i=0; while [ "$_i" -lt 100 ] && [ -n "$(ls -A "$_st")" ]; do sleep 0.1; _i=$((_i + 1)); done   # ten seconds: a loaded runner took more than three (Void's row, 2026-11-26)
 [ -z "$(ls -A "$_st")" ] && ok "provide files: a sound's picture stopped midway leaves no folder behind" || bad "sound folder" "$(ls -A "$_st") $(page 2 | head -c 200)"
+# the job that draws it is a program of its own with a text that never changes: a stranger's file name is a word of its
+# own to it, so a name that reads as a command runs nothing and its picture is drawn
+_hn="$PVR/a'b;\$(touch \"\$HOME.hit\").flac"; cp "$PVR/song.flac" "$_hn"; rm -rf "$F2/.cache/spark-shell" "$F2.hit" "$F2/mpv.log"
+mcpv "$(pvr 2 "$_hn")"; _hp=$(page 2 | jq -r '.sound.picture // empty')
+[ -n "$_hp" ] && [ ! -e "$F2.hit" ] && grep -F -- '--lavfi-complex=' "$F2/mpv.log" | grep -qF -- "-- $_hn" \
+    && ok "provide files: a sound whose name reads as a command has its picture drawn, the tool given that name whole, and runs nothing: the name is a word of the job's, never its text" || bad "sound name" "$_hp $(ls "$F2.hit" 2>&1) $(grep -c lavfi "$F2/mpv.log" 2>&1) $(page 2 | head -c 200)"
+rm -f "$_hn"
 # #125: where sway is, a video plays over its frame: the page offers play and stop; the player laid at the dialog's corner, foot's padding and the frame's box
 mkdir -p "$H/pvsw" "$F2/.config/foot"; printf '[main]\npad=24x19\n' > "$F2/.config/foot/dialog.ini"
 cat > "$H/pvsw/swaymsg" <<'STUB'
@@ -8935,6 +8942,19 @@ rm -f "$F2/swaymsg.log"
     && [ "$(grep -n 'fullscreen disable' "$F2/swaymsg.log" | cut -d: -f1)" -lt "$(grep -n 'spark-preview' "$F2/swaymsg.log" | tail -1 | cut -d: -f1)" ] \
     && ok "provide files: full screen, a video plays in its frame too: the dialog floats on the same pixels for the play, its band and border off, and is full screen again with them, its box sized for its content, its border and its band (#158)" \
     || bad "preview video full screen" "$(ans 5) | $(cat "$F2/swaymsg.log" 2>&1)"
+# the wait for the play's end is a program of its own (desktop --full-back PID WORDS DIR); it acts on no word off its pattern
+fbk() { PATH="$H/pvsw:$H/pvb:$_fpath" SWAYSOCK=$H/sock HOME=$F2 XDG_DATA_HOME=$F2/.local/share sh "$SH" desktop --full-back "$@" >/dev/null 2>&1; }
+rm -f "$F2/swaymsg.log"; _fbd=$(tmpd); _fbs=''
+fbk x '42 600 800 normal 1 28' "$_fbd" || _fbs="$_fbs$?"
+fbk 1 '42 600 800 normal 1 28; exit' "$_fbd" || _fbs="$_fbs$?"
+fbk 1 '42] kill, [con_id=42 600 800 normal 1 28' "$_fbd" || _fbs="$_fbs$?"
+fbk 1 '42 600 800 thick 1 28' "$_fbd" || _fbs="$_fbs$?"
+fbk 1 '42 600 800 normal 1' "$_fbd" || _fbs="$_fbs$?"
+fbk 1 '42 600 800 normal 1 28' relative/folder || _fbs="$_fbs$?"
+fbk 1 '42 600 800 normal 1 28' "$_fbd/../.." || _fbs="$_fbs$?"
+fbk 1 '42 600 800 normal 1 28' /etc || _fbs="$_fbs$?"
+[ "$_fbs" = 11111111 ] && ! grep -q 'con_id\|bar-0 mode' "$F2/swaymsg.log" 2>/dev/null \
+    && ok "desktop --full-back: a player that is no number, a word of the window's off its pattern, one too few, or a folder that is no provider's is refused, and nothing is said to sway" || bad "full-back words" "$_fbs $(cat "$F2/swaymsg.log" 2>&1 | head -5)"
 # #172: a full screen play's way back is a job of its own: a video that plays on never holds the step's answer, bash or dash
 rm -f "$F2/swaymsg.log"; _t0=$(date +%s)
 ( FULL=1 VIDEO_PLAYS=6 mcpw "$(call 5 files_play "$(jq -cn --arg p "$PVR/clip.webm" '{path: $p, x: 20, y: 200, w: 640, h: 360}')")" ); _t1=$(date +%s); full_back

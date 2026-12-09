@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- A sound's picture being drawn, and the wait that puts full screen
+  back after a video, keep none of the open files of the page that
+  started them. They kept two for as long as they ran.
+
 ## v0.204
 
 - The bar shows the processor's heat as measured: 105 stays 105, in
