@@ -161,7 +161,13 @@ provide_main() {   # provide_main SECTION
     [ "$sec" != vpn ] || { VPN_SESSION_FILE=$TMP/vpn.session; export VPN_SESSION_FILE; vpn_session_start; }
     mkfifo "$TMP/in"
     ( provide_input ) <&6 5>"$TMP/in" 3>&- & READER=$!
-    exec 4<"$TMP/in" 6<&-
+    # the FIFO's open waits for the reader's end, and a signal meanwhile (a child that ends) fails it with EINTR on macOS's bash;
+    # a failed exec would end the provider with no answer (#102): `command` keeps the shell, and the open is tried again
+    _fifo_try=0
+    until { command exec 4<"$TMP/in"; } 2>/dev/null; do
+        _fifo_try=$((_fifo_try + 1)); [ "$_fifo_try" -lt 5 ] || exec 4<"$TMP/in"   # the fifth: as before, the shell's own error
+    done
+    exec 6<&-
     _input_index=1; _input_used=0; INPUT_ENDED=''
     while IFS= read -r _msg <&4; do
         lang_follow || :   # a language chosen while the page stands open: this answer says it
