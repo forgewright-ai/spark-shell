@@ -174,6 +174,10 @@ def run(d, job, kind, args):
     why = []
 
     def stopped(_sig, _frame):
+        # one stop, its cleanup whole: a second TERM (a logout sends two, a person may press twice) must not cut the
+        # engine's removal of what it wrote short
+        for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
+            signal.signal(sig, signal.SIG_IGN)
         raise Stopped()
     for sig in (signal.SIGTERM, signal.SIGHUP, signal.SIGINT):
         signal.signal(sig, stopped)

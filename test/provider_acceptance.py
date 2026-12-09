@@ -3792,6 +3792,48 @@ class ArchiveJobs(unittest.TestCase):
         self.assertEqual(self.until(first, ("done",))["state"], "done")
         self.assertEqual(self.until(second, ("done",))["made"], str(self.work / "two.txt"))
 
+    def test_two_stops_back_to_back_still_leave_nothing_ten_times(self):
+        """Two TERMs, as a logout sends them (the desktop's end and the job's own watch) or two presses of Enter: the
+        second must not cut the first's cleanup short. Started as the product starts it, through apart."""
+        import tarfile
+        archive = self.work / "many.tar"
+        with tarfile.open(archive, "w") as tar:   # many files: the cleanup of a work folder takes a while
+            data = bytes(32 << 10)
+            for n in range(8000):
+                info = tarfile.TarInfo("many/f%04d.bin" % n)
+                info.size = len(data)
+                tar.addfile(info, __import__("io").BytesIO(data))
+        start = ('REPO=%s; . "$REPO/src/core.sh"; apart nice -n 10 python3 -I "$REPO/lib/archive_job.py" run "$1" "$2" extract "$3" "$4"'
+                 ' </dev/null >/dev/null 2>&1 &' % REPO)
+        for round_ in range(10):
+            code, job = self.cli("new", self.jobs, "extract", archive.name)
+            subprocess.run(["sh", "-c", start, "sh", str(self.jobs), job, str(archive), str(self.work)], env=self.env, check=True, timeout=30)
+            def written():   # the files in its marked work folder so far
+                parts = [p for p in self.work.iterdir() if p.name.startswith(".spark-part.")]
+                return sum(1 for p in parts for _ in (p / "many").glob("*")) if parts and (parts[0] / "many").is_dir() else 0
+            end = time.monotonic() + 20
+            while written() < 1500 and time.monotonic() < end:
+                time.sleep(0.005)
+            pid = int((self.jobs / (job + ".pid")).read_text().split("\t")[0])
+            os.killpg(pid, signal.SIGTERM)
+            time.sleep(0.002 * (round_ + 1))   # the second lands as the first's cleanup runs: 2 to 20 ms after (two at once merge into one)
+            try:
+                os.killpg(pid, signal.SIGTERM)
+            except (ProcessLookupError, PermissionError):
+                pass   # it had ended already
+            end = time.monotonic() + 10
+            while time.monotonic() < end:
+                try:
+                    os.killpg(pid, 0)
+                except ProcessLookupError:
+                    break
+                time.sleep(0.02)
+            else:
+                self.fail("round %d: the job is still running" % round_)
+            rec = json.loads((self.jobs / (job + ".json")).read_text())
+            self.assertEqual((round_, rec["state"]), (round_, "stopped"))
+            self.assertEqual((round_, self.leftovers()), (round_, ["many.tar"]), "no partial left")
+
     def test_a_finished_job_is_sent_away_and_a_running_one_is_not(self):
         job, proc = self.start(self.archive())
         self.until(job, ("running",))
