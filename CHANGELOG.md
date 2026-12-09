@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.205.4
 
 - A screensaver name in your config that no saver takes no longer
   stops theme's verbs: they use the clock, say so once, and theme saver
