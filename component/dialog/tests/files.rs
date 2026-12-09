@@ -3585,3 +3585,87 @@ fn a_click_on_the_order_takes_the_next_and_ctrl_f_keys_name_each() {
         .collect();
     assert_eq!(labels, ["Ctrl+F3", "Ctrl+F4", "Ctrl+F5", "Ctrl+F6"]);
 }
+
+/// The select chip's place on the key bar: its left and right cells, and the words drawn there.
+fn select_chip(app: &App) -> Option<String> {
+    let d = draw(app);
+    let rows = screen(app);
+    d.keys.iter().find(|(_, _, _, k)| *k == HintKey::Select).map(|&(l, r, y, _)| {
+        rows[y as usize]
+            .chars()
+            .skip(l as usize)
+            .take((r - l) as usize)
+            .collect::<String>()
+            .trim()
+            .to_string()
+    })
+}
+
+/// #a4-space-hint: how to select shows before anything is selected, on a row a check can take, in both renderers.
+#[test]
+fn the_select_chip_shows_on_a_file_and_a_folder_and_not_on_the_way_up() {
+    let mut app = files_app();
+    light_row(&mut app, "notes.md");
+    assert_eq!(select_chip(&app).as_deref(), Some("select  Space"), "a lit file: the key as bound");
+    assert!(bar(&app).join(" ").contains("select  Space"), "{:?}", bar(&app));
+    light_row(&mut app, "documents");
+    assert_eq!(select_chip(&app).as_deref(), Some("select  Space"), "a lit folder");
+    at(&mut app, DOCS, docs_rows());
+    light_row(&mut app, "..");
+    assert_eq!(select_chip(&app), None, "the way up takes no check: no chip");
+    // the layout in pixels: the chip's words, its key, and the target a click or a tap hits
+    let mut app = files_app();
+    app.pixels = true;
+    light_row(&mut app, "notes.md");
+    let s = common::frame(&mut app, 900.0, 700.0);
+    assert!(
+        s.hits.iter().any(|h| h.target == spark_dialog::scene::Target::Key(HintKey::Select)),
+        "the chip takes a click and a tap"
+    );
+    let said: Vec<String> = common::words(&s).into_iter().map(|w| w.0).collect();
+    assert!(said.iter().any(|w| w == "select") && said.iter().any(|w| w == "Space"), "{:?}", said);
+    at(&mut app, DOCS, docs_rows());
+    light_row(&mut app, "..");
+    let s = common::frame(&mut app, 900.0, 700.0);
+    assert!(
+        !s.hits.iter().any(|h| h.target == spark_dialog::scene::Target::Key(HintKey::Select)),
+        "none on the way up"
+    );
+}
+
+#[test]
+fn rebinding_select_changes_the_chip_and_an_unbound_select_has_none() {
+    let mut app = files_app();
+    app.cfg.keys = spark_dialog::keys::Bindings::from_json(r#"{"select": "Insert"}"#).unwrap();
+    light_row(&mut app, "notes.md");
+    assert_eq!(select_chip(&app).as_deref(), Some("select  Insert"));
+    app.cfg.keys = spark_dialog::keys::Bindings::from_json(r#"{"conversation": "Space"}"#).unwrap();
+    assert_eq!(select_chip(&app), None, "select left with no key: no chip, no word");
+    assert!(!bar(&app).join(" ").contains("select"), "{:?}", bar(&app));
+}
+
+#[test]
+fn a_click_or_a_tap_on_the_select_chip_checks_the_lit_row() {
+    // the terminal: a click on a chip of the key bar does its action; the pixels: a click and a tap on its target
+    // both do (main.rs, Target::Key), which is the action itself
+    let mut app = files_app();
+    light_row(&mut app, "notes.md");
+    let d = draw(&app);
+    let &(_, _, _, action) = d.keys.iter().find(|(_, _, _, k)| *k == HintKey::Select).expect("drawn, so it takes a click");
+    app.hint_key(action);
+    assert!(app.files.checked("files:file:home:notes.md"), "checked, as Space checks it");
+    let mut app = files_app();
+    app.pixels = true;
+    light_row(&mut app, "report.pdf");
+    let s = common::frame(&mut app, 900.0, 700.0);
+    let hit = s
+        .hits
+        .iter()
+        .find(|h| h.target == spark_dialog::scene::Target::Key(HintKey::Select))
+        .expect("its target");
+    let spark_dialog::scene::Target::Key(action) = hit.target.clone() else {
+        unreachable!()
+    };
+    app.hint_key(action);
+    assert!(app.files.checked("files:file:home:report.pdf"));
+}

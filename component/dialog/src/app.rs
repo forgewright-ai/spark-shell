@@ -8801,16 +8801,21 @@ impl App {
             // files: one bar in one pane and in two, whatever row is lit (the dialog design notes); it wraps at 60 cells
             View::Folder(..) if self.files_pane_view().is_some() => {
                 add(&mut v, "Nav", "\u{2190} \u{2191} \u{2193} \u{2192}");
+                let select = self.files_lit_checkable().then_some(("Select", crate::ui::SELECT_CHIP)); // #a4-space-hint
                 for (w, k) in [
-                    ("Ren", "F2"),
-                    ("View", "F3"),
-                    ("Open", "F4"),
-                    ("Copy", "F5"),
-                    ("Move", "F6"),
-                    ("New", "F7"),
-                    ("Trash", "F8"),
-                    ("Actions", "F9"),
-                ] {
+                    Some(("Ren", "F2")),
+                    Some(("View", "F3")),
+                    Some(("Open", "F4")),
+                    select,
+                    Some(("Copy", "F5")),
+                    Some(("Move", "F6")),
+                    Some(("New", "F7")),
+                    Some(("Trash", "F8")),
+                    Some(("Actions", "F9")),
+                ]
+                .into_iter()
+                .flatten()
+                {
                     add(&mut v, w, k);
                 }
             }

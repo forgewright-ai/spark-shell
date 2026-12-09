@@ -824,9 +824,14 @@ pub(crate) fn trials(group: &KeyGroup) -> bool {
         .any(|(_, _, actions)| actions.iter().any(|a| matches!(a, HintKey::Enter | HintKey::Escape)))
 }
 
+/// The select chip's key on a page of files (#a4-space-hint): the action, never a key's name, so the chip says the
+/// key the person bound, and Space's own chip stays play and pause.
+pub(crate) const SELECT_CHIP: &str = "select";
+
 /// The action of a key named on a chip.
 fn key_of(k: &str) -> Option<HintKey> {
     Some(match k {
+        SELECT_CHIP => HintKey::Select,
         "Enter" => HintKey::Enter,
         "Ctrl+Enter" => HintKey::Ask,
         "Esc" => HintKey::Escape,
