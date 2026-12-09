@@ -830,6 +830,8 @@ pub const DRAG_START: f64 = 6.0;
 pub enum Grab {
     Move,
     Grip(Sides),
+    /// An icon, moved within the pad (#a4-pad-arrange): the drag started on it.
+    Icon(usize),
 }
 
 /// What a press does when it is let go before it becomes a drag.
@@ -865,6 +867,7 @@ impl Gesture {
         }
         let grab = match self.what {
             Hit::Grip(s) => Grab::Grip(s),
+            Hit::Item(i) => Grab::Icon(i),
             _ => Grab::Move,
         };
         self.grab = Some(grab);
@@ -1804,13 +1807,13 @@ mod tests {
         let mut g = Gesture::press(Hit::Item(1), (300.0, 20.0));
         assert_eq!(g.moved((303.0, 24.0)), None);
         assert_eq!(g.released(Hit::Item(1)), Click::Choose(1));
-        // past 6 px it is a drag of the pad, once, and its release brings nothing back
+        // past 6 px it is a drag of that icon within the pad (#a4-pad-arrange), once, and its release brings nothing back
         let mut g = Gesture::press(Hit::Item(1), (300.0, 20.0));
-        assert_eq!(g.moved((304.0, 24.5)), Some(Grab::Move));
+        assert_eq!(g.moved((304.0, 24.5)), Some(Grab::Icon(1)));
         assert_eq!(g.moved((280.0, 10.0)), None);
         assert_eq!(g.released(Hit::Item(1)), Click::Nothing);
-        // the band, the handle, hide and an icon move the pad too; a grip sizes it
-        for what in [Hit::Handle, Hit::Hide, Hit::Item(0), Hit::Nothing] {
+        // the band, the handle, hide and the pad's empty ground move the pad; a grip sizes it
+        for what in [Hit::Handle, Hit::Hide, Hit::Nothing] {
             assert_eq!(Gesture::press(what, (0.0, 0.0)).moved((6.0, 0.0)), Some(Grab::Move), "{what:?}");
         }
         let nw = Sides { x: -1, y: -1 };
