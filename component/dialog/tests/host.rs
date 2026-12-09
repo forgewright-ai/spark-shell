@@ -2366,7 +2366,7 @@ fn theme_rows(at: u64, on: bool) -> Value {
         {"id": "theme:latte", "sign": "blank", "text": "latte", "tool": {"name": "theme_palette", "arguments": {"name": "latte"}}, "more": [], "columns": [], "children": null, "group": "light", "quiet": true,
          "look": {"name": "theme_preview", "arguments": {"name": "latte"}}},
         {"id": "theme:row:text-size", "sign": "blank", "text": "text size", "tool": null, "more": [], "columns": [], "children": null, "group": "text",
-         "step": {"values": [{"shown": "10", "sent": "10"}, {"shown": "11", "sent": "11"}, {"shown": "12", "sent": "12"}], "at": at, "set": tool("theme_text"), "key": "size", "words": ["smaller", "bigger"]}},
+         "step": {"values": [{"shown": "10", "sent": "10"}, {"shown": "11", "sent": "11"}, {"shown": "12", "sent": "12"}], "at": at, "set": tool("theme_text"), "key": "size", "words": ["smaller", "bigger"], "kind": "size"}},
         {"id": "theme:row:text-labels", "sign": "blank", "text": "text labels", "tool": null, "more": [], "columns": [], "children": null, "group": "text",
          "switch": {"on": on, "turn_on": {"name": "theme_glyphs", "arguments": {"to": "words"}}, "turn_off": {"name": "theme_glyphs", "arguments": {"to": "signs"}}}},
         {"id": "theme:row:icon-set", "sign": "blank", "text": "icon set", "tool": null, "more": [], "columns": [], "children": null, "group": "text",

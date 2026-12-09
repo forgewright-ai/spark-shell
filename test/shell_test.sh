@@ -3994,6 +3994,14 @@ if [ -n "$py3" ]; then   # a bare container has no python3 (debian, arch, void):
         && ok "theme saver: without a python3 that runs it, a saver is refused, the config left" || bad "saver no python" "rc=$rc $out"
     rc=0; out=$(PATH="$H/nopy:$H/lx:$PATH" sh "$SH" theme saver clock 2>&1) || rc=$?
     [ "$rc" = 0 ] && [ "$out" = 'idle screen shows the clock alone' ] && grep -qx 'DISPLAY_SAVER=clock' "$HOME/.config/spark-shell/config" && ok "theme saver clock: always possible, python3 or not" || bad "saver clock" "rc=$rc $out"
+    # a saver no name takes in the config: theme's verbs read it as clock, say so once and set it again; others refuse in one line
+    grep -v '^DISPLAY_SAVER=' "$HOME/.config/spark-shell/config" > "$H/cfg.sv"; printf 'DISPLAY_SAVER=nope\n' >> "$H/cfg.sv"; cp "$H/cfg.sv" "$HOME/.config/spark-shell/config"
+    rc=0; out=$(PATH="$H/lx:$PATH" sh "$SH" status 2>&1) || rc=$?
+    rc2=0; out2=$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" theme saver art 2>&1) || rc2=$?
+    [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qxF "spark-shell: DISPLAY_SAVER=nope in $HOME/.config/spark-shell/config: clock, art, or one of spark starfield drift" \
+        && [ "$rc2" = 0 ] && printf '%s\n' "$out2" | grep -qx 'idle screen shows the art, the clock over it' && [ "$(printf '%s\n' "$out2" | grep -c 'DISPLAY_SAVER=nope.*clock until it is set')" = 1 ] && grep -qx 'DISPLAY_SAVER=art' "$HOME/.config/spark-shell/config" \
+        && ok "theme saver over a saver no name takes: read as clock and said once, set again; another verb refuses in one line" || bad "saver mend" "rc=$rc $out | rc2=$rc2 $out2"
+    sh "$SH" theme saver clock >/dev/null 2>&1 || :
     # the verb before v0.193 still sets it, and names the new one on stderr
     rc=0; out=$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" desktop display saver art 2>"$H/saver.err") || rc=$?
     [ "$rc" = 0 ] && [ "$out" = 'idle screen shows the art, the clock over it' ] && grep -qx 'DISPLAY_SAVER=art' "$HOME/.config/spark-shell/config" \
@@ -11467,6 +11475,17 @@ jq -e --arg dw "$([ "$(uname -s)" = Darwin ] && echo default || echo fjord)" '(.
     and ([.rows[] | .group] | index("dark") < index("custom") and index("custom") < index("screen"))
     and ([.rows[] | select(.text | test("^(text bigger|text smaller|more transparency|less transparency)"))] | length == 0) and (.short == ["theme:more"])' "$H/trows.json" >/dev/null \
     && ok "provide theme rows (#36, #183, #192): the palettes first, dark then light in one column, each its own step kept in place with a look, its chip and no drawing; custom: the saved theme, the save row that asks a name; then the settings: the text size and the transparency, each with every value it takes and the one in use; no back rows" || bad "theme rows" "$(head -c 900 "$H/trows.json")"
+# #a4-size-step: a step says its kind in every language, so the dialog never reads the words it shows: the text size and the
+# bar size are sizes, the glyph family a list
+_kd=""
+for _kl in en es pt_BR; do
+    (export SPARK_LANG="$_kl"; mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows"}')" && ans 1 | jq -r '.result.contents[0].text' > "$H/krows.json"
+     mcp bar "$(rq 1 resources/read '{"uri":"spark-shell://bar/rows"}')" && ans 1 | jq -r '.result.contents[0].text' > "$H/kbar.json")
+    jq -e '[.rows[] | select(.id == "theme:row:text-size") | .step.kind] == ["size"] and [.rows[] | select(.id == "theme:row:icon-set") | .step.kind] == ["list"]' "$H/krows.json" >/dev/null \
+        && jq -e '[.rows[] | select(.id == "bar:row:size") | .step.kind] == ["size"]' "$H/kbar.json" >/dev/null || _kd="$_kd $_kl"
+done
+[ -z "$_kd" ] && ok "a step's kind (#a4-size-step): text size and bar size are sizes, the glyph family a list, in en, es and pt_BR" \
+    || bad "a step's kind in:$_kd" "$(jq -c '[.rows[] | select(.step) | {id, kind: .step.kind}]' "$H/krows.json" "$H/kbar.json" 2>&1)"
 mkdir -p "${cfg%/*}/galleries"
 printf 'desk\nnord\ndesk\nabsent\n' > "${cfg%/*}/galleries/studio.list"
 cp "$cfg" "$H/before-browse"
@@ -11855,7 +11874,7 @@ if [ "$(uname -s)" != Darwin ]; then
     # the bar's set (#160) and the glyph family (#248): a switch and a value left and right change in Settings > theme; a
     # step with its undo, the same value again a refusal; a saved theme keeps both and brings them back
     jq -e '([.rows[] | select(.id == "theme:row:text-labels" or .id == "theme:row:app-icons" or .id == "theme:row:app-spacing")] | length == 0)
-        and (.rows[] | select(.id == "theme:row:icon-set") | .step == {values: [{shown: "stone", sent: "stone", sample: "'"$(printf '\342\226\260\342\226\261\342\226\260\342\226\261 \342\226\260')"'"}, {shown: "star", sent: "star", sample: "'"$(printf '\342\224\201\342\224\200\342\224\201\342\224\200 \342\234\246')"'"}, {shown: "banner", sent: "banner", sample: "'"$(printf '\342\226\256\342\226\257\342\226\256\342\226\257 \342\236\244')"'"}], at: 0, set: {name: "theme_family", arguments: {}}, key: "to", words: ["back", "next"]} and .tool == null and .group == "text and bar")
+        and (.rows[] | select(.id == "theme:row:icon-set") | .step == {values: [{shown: "stone", sent: "stone", sample: "'"$(printf '\342\226\260\342\226\261\342\226\260\342\226\261 \342\226\260')"'"}, {shown: "star", sent: "star", sample: "'"$(printf '\342\224\201\342\224\200\342\224\201\342\224\200 \342\234\246')"'"}, {shown: "banner", sent: "banner", sample: "'"$(printf '\342\226\256\342\226\257\342\226\256\342\226\257 \342\236\244')"'"}], at: 0, set: {name: "theme_family", arguments: {}}, key: "to", words: ["back", "next"], kind: "list"} and .tool == null and .group == "text and bar")
         and ([.rows[] | select(.id | test("[Ww]orkspaces"))] | length == 0)' "$H/trows.json" >/dev/null \
         && ok "provide theme rows (#183, #248, v0.193): the glyph family a value, stone first, each with its own signs; no text labels, app icons or spacing, which moved; no workspaces row" || bad "bar rows" "$(jq -c '[.rows[] | select(.group == "text and bar")]' "$H/trows.json")"
     mcp theme "$(call 1 theme_glyphs '{"to":"words"}')" "$(call 2 theme_glyphs '{"to":"words"}')" "$(call 3 theme_family '{"to":"star"}')" "$(call 4 theme_family '{"to":"star"}')" "$(call 5 theme_family '{"to":"runes"}')" "$(call 6 theme_workspaces '{"to":"numbers"}')"

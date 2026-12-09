@@ -187,7 +187,7 @@ config_load() {
         eval "v=\$$k"
         case $v in 0|[1-9]|[1-9][0-9]|[1-9][0-9][0-9]) ;; *) echo "spark-shell: $k=$v in $CONFIG: minutes, 0 to 999 (0: never)" >&2; exit 1 ;; esac
     done
-    saver_known "$DISPLAY_SAVER" || { echo "spark-shell: DISPLAY_SAVER=$DISPLAY_SAVER in $CONFIG: clock, art, or one of $SAVER_NAMES" >&2; exit 1; }
+    saver_known "$DISPLAY_SAVER" || config_bad DISPLAY_SAVER clock "clock, art, or one of $SAVER_NAMES"   # a look's key (v0.193): theme saver sets it again
     [ -z "$KEYBOARD" ] || printf '%s\n' "$KEYBOARD" | grep -qE "$KB_RE" || { echo "spark-shell: KEYBOARD=$KEYBOARD in $CONFIG: layouts by their xkb names, a space between, a variant after a plus (us us+intl)" >&2; exit 1; }
     : "${KEYBOARD_INDEX:=0}"
     case $KEYBOARD_INDEX in [0-9]) ;; *) echo "spark-shell: KEYBOARD_INDEX=$KEYBOARD_INDEX in $CONFIG: the layout in use, 0 for the first" >&2; exit 1 ;; esac
