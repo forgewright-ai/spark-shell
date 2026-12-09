@@ -84,11 +84,13 @@ class Book:
         self.shown = []         # newest first
         self.history = []       # newest first, KEPT at most
         self.seen = set()
+        self.open = set()       # the ids whose close is still due: apart from where a record is, since a transient one is not kept
         self.dnd = False
 
-    def note(self, app, replaces, summary, body, actions, hints, timeout, now=None):
-        """A notification as an app sent it -> its record. One that replaces one held here, on the screen or in the
-        history, keeps its id; so does one that stands for another of its app on the screen (the STANDS_FOR hint)."""
+    def note(self, app, replaces, summary, body, actions, hints, timeout, now=None, sender=""):
+        """A notification as an app sent it -> its record, open, and its SENDER's (a unique bus name: the app's name is
+        its own word). One that replaces one its sender holds here, on the screen or in the history, keeps its id; so
+        does one that stands for another of its sender's on the screen (the STANDS_FOR hint)."""
         try:
             urgency = int(hints.get("urgency", 1))   # a byte on the bus
         except (TypeError, ValueError, OverflowError):
@@ -103,12 +105,13 @@ class Book:
         pairs = [(key, label) for key, label in pairs if len(key) <= KEY_MOST][:ACTIONS_MOST]
         stands_for = cut(hints.get(STANDS_FOR, ""), "category")
         if not replaces and stands_for:
-            replaces = next((n["id"] for n in self.shown if n["app"] == cut(app, "app") and n.get("stands_for") == stands_for), 0)
-        nid = int(replaces) if replaces and any(n["id"] == replaces for n in self.shown + self.history) else 0
+            replaces = next((n["id"] for n in self.shown if n["sender"] == sender and n["app"] == cut(app, "app") and n.get("stands_for") == stands_for), 0)
+        nid = int(replaces) if replaces and self.owner(replaces) == sender else 0
         if not nid:
             self.last = self.last + 1 if self.last < 0xFFFFFFFE else 1
             nid = self.last
-        return {"id": nid, "app": cut(app, "app"), "summary": cut(summary, "summary"), "body": cut(plain(body), "body"),
+        self.open.add(nid)
+        return {"id": nid, "sender": sender, "app": cut(app, "app"), "summary": cut(summary, "summary"), "body": cut(plain(body), "body"),
                 "urgency": urgency, "category": cut(hints.get("category", ""), "category"), "stands_for": stands_for,
                 "actions": pairs, "ms": ms,
                 "transient": bool(hints.get("transient", False)), "time": int(now if now is not None else time.time())}
@@ -163,6 +166,21 @@ class Book:
                     self.seen.add(nid)
                 return True
         return False
+
+    def owner(self, nid):
+        """-> the sender of the record of NID held here, on the screen or in the history; None when none is."""
+        return next((n["sender"] for n in self.shown + self.history if n["id"] == nid), None)
+
+    def ended(self, nid):
+        """Its app is told it closed: the id is closed, and the actions of its record, where one is held, end with it.
+        -> whether that close was due; a closed one is told nothing again."""
+        if nid not in self.open:
+            return False
+        self.open.discard(nid)
+        for note in self.shown + self.history:
+            if note["id"] == nid:
+                note["actions"] = []
+        return True
 
     def look(self, ids):
         """These were looked at; the id 0 among them, every one there is."""
@@ -339,15 +357,16 @@ def serve(state_path, look_path, drawer_cmd):
             nid = said.get("id")
             if said.get("event") == "expired" and isinstance(nid, int):
                 if self.book.close(nid):
-                    self.NotificationClosed(nid, EXPIRED)
+                    self.closed(nid, EXPIRED)
             elif said.get("event") == "dismissed" and isinstance(nid, int):
                 if self.book.close(nid, looked=True):
-                    self.NotificationClosed(nid, DISMISSED)
+                    self.closed(nid, DISMISSED)
             elif said.get("event") == "action" and isinstance(nid, int) and isinstance(said.get("key"), str):
+                # a closed record holds no key: one brought back from the history acts for nobody
                 if any(n["id"] == nid and any(k == said["key"] for k, _ in n["actions"]) for n in self.book.shown):
                     self.ActionInvoked(nid, said["key"])
                     self.book.close(nid, looked=True)
-                    self.NotificationClosed(nid, DISMISSED)
+                    self.closed(nid, DISMISSED)
             elif said.get("event") == "seen":
                 self.book.look([n["id"] for n in self.book.shown])
             else:
@@ -385,7 +404,7 @@ def serve(state_path, look_path, drawer_cmd):
             self.cmd = []
             for note in list(self.book.shown):
                 self.book.close(note["id"])
-                self.NotificationClosed(note["id"], EXPIRED)
+                self.closed(note["id"], EXPIRED)
             print("notifications: %s: nothing pops up until the next login" % why, file=sys.stderr)
             self.write()
 
@@ -393,6 +412,11 @@ def serve(state_path, look_path, drawer_cmd):
             """These left the screen: the drawer and their apps are told."""
             for nid in ids:
                 self.tell({"close": nid})
+                self.closed(nid, reason)
+
+        def closed(self, nid, reason):
+            """Its app hears it closed, once: the book says whether that is still due."""
+            if self.book.ended(nid):
                 self.NotificationClosed(nid, reason)
 
         def write(self):
@@ -411,9 +435,10 @@ def serve(state_path, look_path, drawer_cmd):
             return ["actions", "body", "body-markup"]   # markup is read and dropped (plain): the card is plain text
 
         # byte_arrays: a picture among the hints comes as one string of bytes, never an object a byte
-        @dbus.service.method(NAME, in_signature="susssasa{sv}i", out_signature="u", byte_arrays=True)
-        def Notify(self, app, replaces, icon, summary, body, actions, hints, timeout):
-            note = self.book.note(app, int(replaces), summary, body, [str(a) for a in actions], dict(hints), int(timeout))
+        @dbus.service.method(NAME, in_signature="susssasa{sv}i", out_signature="u", byte_arrays=True, sender_keyword="sender")
+        def Notify(self, app, replaces, icon, summary, body, actions, hints, timeout, sender=None):
+            note = self.book.note(app, int(replaces), summary, body, [str(a) for a in actions], dict(hints), int(timeout),
+                                  sender=str(sender or ""))
             pops = self.book.pops(note, self.draws())
             self.left(self.book.add(note, pops), EXPIRED)
             if pops:
@@ -424,12 +449,13 @@ def serve(state_path, look_path, drawer_cmd):
             return dbus.UInt32(note["id"])
 
         def held(self, nid):
-            self.NotificationClosed(nid, EXPIRED)
+            self.closed(nid, EXPIRED)
             return False
 
-        @dbus.service.method(NAME, in_signature="u", out_signature="")
-        def CloseNotification(self, nid):
-            if self.book.close(int(nid)):
+        @dbus.service.method(NAME, in_signature="u", out_signature="", sender_keyword="sender")
+        def CloseNotification(self, nid, sender=None):
+            """Its own sender's call alone: another app's word closes nothing."""
+            if self.book.owner(int(nid)) == str(sender or "") and self.book.close(int(nid)):
                 self.left([int(nid)], CLOSED)
                 self.write()
 
@@ -533,6 +559,13 @@ def serve(state_path, look_path, drawer_cmd):
     try:
         loop.run()
     finally:
+        # ended in order: each open one closes once, while the name is still held
+        try:   # a bus that went away first hears nothing more
+            for nid in sorted(server.book.open):
+                server.closed(nid, EXPIRED)
+            bus.flush()
+        except dbus.exceptions.DBusException:
+            pass
         if watch:
             watch.cancel()
         if server.drawer:
