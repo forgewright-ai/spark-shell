@@ -2,6 +2,12 @@
 
 ## vnext
 
+- Extract and compress run in the background. The files page answers
+  at once. The job's row shows how far it is, and Enter on it stops
+  it. A stopped or failed job leaves nothing half written. Its finished
+  row keeps the undo until you send it away. If home is closed, a
+  notification says how it ended. One job runs at a time, and the next
+  waits its turn. Logging out stops a job and removes what it wrote.
 - Extracting an archive whose size is not known first, such as a .gz
   or a .tar.xz, stops before the disk is full and removes what it
   wrote. An extract or a zip that was killed no longer leaves a hidden

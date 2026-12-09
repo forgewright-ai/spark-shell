@@ -28,6 +28,9 @@ pub struct Row {
     pub sign: String,
     pub text: String,
     pub tool: Option<Call>,
+    /// Work that goes on apart from the page (#a4-archive-jobs, an archive job): its state asked for about once a
+    /// second while the row shows, and the page read again when it answers. A provider answers and never pushes.
+    pub watch: Option<Call>,
     pub more: Vec<Call>,
     pub columns: Vec<String>,
     pub children: Option<String>,
@@ -598,6 +601,7 @@ pub fn rows(text: &str) -> Option<Rows> {
                 .get("tool")
                 .and_then(call)
                 .or_else(|| kind.and_then(|k| k.0.as_ref()).map(|c| filled(c, args))),
+            watch: r.get("watch").and_then(call),
             more: calls(r.get("more")).unwrap_or_else(|| kind.map(|k| k.1.iter().map(|c| filled(c, args)).collect()).unwrap_or_default()),
             columns: r
                 .get("columns")
