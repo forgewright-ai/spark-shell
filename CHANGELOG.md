@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.206
 
 - Extract and compress run in the background. The files page answers
   at once. The job's row shows how far it is, and Enter on it stops
