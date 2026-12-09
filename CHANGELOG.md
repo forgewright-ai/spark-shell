@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.206.1
 
 - Help says what Super+Ctrl+arrow does, in the README's words: it
   places the window at a half, a quarter, then on the pad. The key
