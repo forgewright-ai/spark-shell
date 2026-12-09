@@ -506,7 +506,7 @@ jobs:
             image: debian:13@sha256:4c25275446ca371766b8b093c696782eabce06263fccacb8d5d813b3dc44b308
             prep: apt-get -o Acquire::Retries=3 update -qq && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq git jq diffutils >/dev/null
             install: DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq
-            proof: dbus
+            proof: dbus keepassxc qtwayland5
           # an Ubuntu container fetches from azure.archive.ubuntu.com, the mirror inside GitHub's network, and apt
           # tries three times: archive.ubuntu.com failed to connect from the runners three times in an hour (v0.133)
           - family: ubuntu   # the Debian family's file: Ubuntu says ID_LIKE=debian
@@ -514,32 +514,32 @@ jobs:
             image: ubuntu:24.04@sha256:68ee22004a9109b44973313b02ff7b1de250f1de0f5ecb628d73f579aaff33ac
             prep: printf 'http://mirrors.edge.kernel.org/ubuntu/\tpriority:1\nhttp://azure.archive.ubuntu.com/ubuntu/\tpriority:2\nhttp://archive.ubuntu.com/ubuntu/\tpriority:3\n' > /etc/apt/mirrors.txt && sed -i -E 's|^(URIs:) .*|\1 mirror+file:/etc/apt/mirrors.txt|' /etc/apt/sources.list.d/ubuntu.sources && apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 update -qq && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq git jq diffutils >/dev/null
             install: DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq
-            proof: dbus
+            proof: dbus keepassxc qtwayland5
           - family: ubuntu-26.04   # sudo-rs and uutils' coreutils (#107)
             distro: debian
             image: ubuntu:26.04@sha256:6a06111c3b0a8600feadb270aec771dc239bf407b25625f93f44ab00e11f4d3c
             prep: printf 'http://mirrors.edge.kernel.org/ubuntu/\tpriority:1\nhttp://azure.archive.ubuntu.com/ubuntu/\tpriority:2\nhttp://archive.ubuntu.com/ubuntu/\tpriority:3\n' > /etc/apt/mirrors.txt && sed -i -E 's|^(URIs:) .*|\1 mirror+file:/etc/apt/mirrors.txt|' /etc/apt/sources.list.d/ubuntu.sources && apt-get -o Acquire::Retries=3 -o Acquire::http::Timeout=20 update -qq && DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq git jq diffutils >/dev/null
             install: DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq
-            proof: dbus
+            proof: dbus keepassxc qtwayland5
           - family: arch
             distro: arch
             image: archlinux:latest   # zizmor: ignore[unpinned-images] a rolling distro
             prep: pacman -Syu --noconfirm --needed git jq diffutils >/dev/null
             install: pacman -S --needed --noconfirm
-            proof: dbus
+            proof: dbus keepassxc qt6-wayland
           - family: void
             distro: void
             image: ghcr.io/void-linux/void-glibc-full:latest   # zizmor: ignore[unpinned-images] a rolling distro
             # the Fastly mirror pinned first, as in the void job above, then the three tries
             prep: mkdir -p /etc/xbps.d; cp /usr/share/xbps.d/*-repository-*.conf /etc/xbps.d/ && sed -i 's|https://repo-default.voidlinux.org|https://repo-fastly.voidlinux.org|g' /etc/xbps.d/*-repository-*.conf || echo 'no repository file under /usr/share/xbps.d -- the image default stays'; for i in 1 2 3; do xbps-install -Syu xbps >/dev/null 2>&1 || true; xbps-install -Syu >/dev/null && xbps-install -Sy git bash jq gawk gzip libstdc++ shadow >/dev/null && break; [ "$i" -lt 3 ] && sleep 30 || exit 1; done
             install: xbps-install -Sy
-            proof: dbus
+            proof: dbus keepassxc qt6-wayland
           - family: fedora
             distro: fedora
             image: fedora:44@sha256:43b29f65a41eb9c35e1cd5323e3bdf3b655c2357a9f4f1ff2f9c2798e5045d80
             prep: dnf install -y -q git jq diffutils shadow-utils util-linux >/dev/null
             install: dnf install -y -q
-            proof: dbus-daemon
+            proof: dbus-daemon keepassxc qt6-qtwayland
           - family: opensuse
             distro: opensuse
             image: opensuse/tumbleweed:latest   # zizmor: ignore[unpinned-images] a rolling distro
@@ -547,7 +547,7 @@ jobs:
             # the packages from the origin, as the opensuse job's: the mirrors served half-synced metadata (2026-11-24)
             prep: sed -i 's|https\?://download\.opensuse\.org|https://downloadcontent.opensuse.org|' /etc/zypp/repos.d/*.repo; zypper --non-interactive refresh >/dev/null; zypper --non-interactive dup >/dev/null; zypper --non-interactive install git jq diffutils findutils gawk tar gzip libstdc++6 shadow
             install: zypper --non-interactive --quiet install
-            proof: dbus-1-daemon
+            proof: dbus-1-daemon keepassxc qt6-wayland
     container:
       image: ${{ matrix.image }}   # zizmor: ignore[unpinned-images] the matrix above pins each versioned image by digest; the rolling ones are latest by nature
       options: --cgroupns=host -v /sys/fs/cgroup:/sys/fs/cgroup:rw   # the memory guard's proof makes a cgroup of its own (test/memory_proof.py); no capability is added
