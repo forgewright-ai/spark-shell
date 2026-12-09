@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.206.2
 
 - On the Mac, stopping an archive job works from a shell of any time
   zone or language. Before, a stop from another zone found the job
