@@ -3682,7 +3682,9 @@ for t in pipewire wireplumber pipewire-pulse; do
       [ "$t" != pipewire ] || [ -z "$py3" ] || printf '%s -c "import socket,sys; socket.socket(socket.AF_UNIX).bind(sys.argv[1])" "$XDG_RUNTIME_DIR/pipewire-0"\n' "$py3"
       printf 'exec sleep 60\n'; } > "$H/lx/$t"
 done
-printf '#!/bin/sh\nn=0; while [ ! -f "$HOME/pipewire-pulse.pid" ] && [ "$n" -lt 100 ]; do sleep 0.05; n=$((n + 1)); done; for t in pipewire wireplumber pipewire-pulse; do [ -f "$HOME/$t.pid" ] && kill -0 "$(cat "$HOME/$t.pid")" 2>/dev/null && echo "$t runs" >&2; done; exit 0\n' > "$H/.local/bin/sway"
+# the stand-in waits for all three pid files, 10 s at most: WirePlumber starts once PipeWire's socket is there, and a busy
+# runner had pipewire-pulse up with WirePlumber's file still missing (v0.203.2's macOS run, v0.205's linux run)
+printf '#!/bin/sh\nn=0; while { [ ! -f "$HOME/pipewire.pid" ] || [ ! -f "$HOME/wireplumber.pid" ] || [ ! -f "$HOME/pipewire-pulse.pid" ]; } && [ "$n" -lt 200 ]; do sleep 0.05; n=$((n + 1)); done; for t in pipewire wireplumber pipewire-pulse; do [ -f "$HOME/$t.pid" ] && kill -0 "$(cat "$HOME/$t.pid")" 2>/dev/null && echo "$t runs" >&2; done; exit 0\n' > "$H/.local/bin/sway"
 chmod +x "$H/lx/pipewire" "$H/lx/wireplumber" "$H/lx/pipewire-pulse" "$H/.local/bin/sway"
 mkdir -p "$H/rt"; chmod 700 "$H/rt"
 t0=$(date +%s); rc=0; out=$(TEST_TTY=/dev/tty1 XDG_RUNTIME_DIR=$H/rt env -u WAYLAND_DISPLAY PATH="$H/lx:$PATH" sh "$SH" desktop 2>&1) || rc=$?
@@ -4261,10 +4263,14 @@ printf '%s' "$j" | jq -e '.result.contents[0].text | fromjson | .state == "2 scr
         and ([.rows[] | select(.group == "screens") | [.text, .columns[0] // "", .children]] == [["screens", "", null], ["built-in screen", "1920x1080", "spark-shell://display/rows/screen/eDP-1"], ["Lenovo T24i-30", "1920x1080 '"$dot"' main", "spark-shell://display/rows/screen/HDMI-A-1"]])
         and ([.rows[] | select(.group == "idle and lock") | [.text, .step.set.name, .step.values[.step.at].sent]] == [["idle screen", "display_idle", "10"], ["lock", "display_lock", "15"]])
         and all(.rows[]; (.text | test("brighter|dimmer|after|never") | not) and .tool == null)' >/dev/null     && ok "display: the map and a row a screen, from the left, by their models, the main one said; the idle screen and the lock each a step, the screensaver theme's; no row for a value" || bad "display rows read" "$j"
+# a wl-mirror stand-in: the mirror row is there wherever wl-mirror is, so the rows are the same on every machine (the box has it, CI's containers do not)
+printf '#!/bin/sh\nexit 0\n' > "$H/lx/wl-mirror"; chmod +x "$H/lx/wl-mirror"
 j=$(screen_mcp '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://display/rows/screen/HDMI-A-1"}}')
-printf '%s' "$j" | jq -e '.result.contents[0].text | fromjson | [.title, .state] == ["Lenovo T24i-30", "1920x1080"] and [.rows[].text] == ["in use", "main screen", "resolution", "scale", "orientation", "beside built-in screen"]
+rm -f "$H/lx/wl-mirror"
+printf '%s' "$j" | jq -e '.result.contents[0].text | fromjson | [.title, .state] == ["Lenovo T24i-30", "1920x1080"] and [.rows[].text] == ["in use", "main screen", "resolution", "scale", "orientation", "beside built-in screen", "mirror built-in screen"]
+        and .rows[6].switch == {on: false, turn_on: {name: "display_mirror", arguments: {screen: "HDMI-A-1", source: "eDP-1"}}, turn_off: {name: "display_mirror", arguments: {screen: "HDMI-A-1", source: "none"}}}
         and .rows[0].switch.turn_off == {name: "display_off", arguments: {screen: "HDMI-A-1"}} and .rows[1].columns == ["this one"] and .rows[2].children == "spark-shell://display/rows/screen/HDMI-A-1/modes"
-        and (.rows[5].step | .set == {name: "display_place", arguments: {screen: "HDMI-A-1", other: "eDP-1"}} and .values[.at].sent == "right-of")' >/dev/null     && ok "display: one screen's settings: its switch, the main one, its resolution, scale and orientation, and where it stands beside the other" || bad "display choices" "$j"
+        and (.rows[5].step | .set == {name: "display_place", arguments: {screen: "HDMI-A-1", other: "eDP-1"}} and .values[.at].sent == "right-of")' >/dev/null     && ok "display: one screen's settings: its switch, the main one, its resolution, scale and orientation, and where it stands beside the other; where wl-mirror is, its mirror switch" || bad "display choices" "$j"
 j=$(screen_mcp '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://display/rows/screen/eDP-1/modes"}}')
 printf '%s' "$j" | jq -e '.result.contents[0].text | fromjson | [.rows[] | [.text, .sign, .back, .tool.arguments.mode]] == [["1920x1080", "check", true, null], ["1280x720", "blank", true, "1280x720"]]' >/dev/null     && ok "display: a screen's resolutions, the largest first, the one in use checked" || bad "display modes" "$j"
 j=$(screen_mcp '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"display_scale","arguments":{"screen":"HDMI-A-1","scale":"1.5"}}}')
@@ -4867,6 +4873,16 @@ _pe=$(cat "$HOME/winpad.env" 2>/dev/null)
     && printf '%s\n' "$_pe" | grep -qx 'WINPAD_BAND=off' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_GAP=8' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_VIEW=icons' && printf '%s\n' "$_pe" | grep -qx 'WINPAD_HEIGHT=0' \
     && printf '%s\n' "$_pe" | grep -qE '^WINPAD_FONT=.+ [0-9]+(px)?$' && printf '%s\n' "$_pe" | grep -qE '^WINPAD_ALPHA=[0-9.]+$' && printf '%s\n' "$_pe" | grep -q '^WINPAD_BAR_PID=' \
     && ok "desktop pad keys (Super+minus): no pad running, spark-winpad starts with --keys, the look, the place, the bar's place and its files in its environment (v0.133); the band's setting, its color apart, and the outer gap as its margin (#265, #266); the view, icons by default, and the height, 0 by default (#269)" || bad "pad keys start" "rc=$rc $out $(cat "$HOME/pad.log" 2>&1) | $_pe"
+# the pad on the bar is a piece of it, at a bar size of yours; at an edge of its own, the titles' size; with none, FONT's (the titles are sway's text)
+_pcf=$HOME/.config/spark-shell/config; cp "$_pcf" "$H/cfg.pad"
+pad_down; printf 'BAR_TEXT=15\n' >> "$_pcf"; padr keys; pad_up; _pf1=$(sed -n 's/^WINPAD_FONT=//p' "$HOME/winpad.env" 2>/dev/null)
+pad_down; printf 'WINPAD_PLACE=top center\n' >> "$_pcf"; padr keys; pad_up; _pf3=$(sed -n 's/^WINPAD_FONT=//p' "$HOME/winpad.env" 2>/dev/null)
+pad_down; cp "$H/cfg.pad" "$_pcf"; printf 'FONT=DejaVu Sans Mono:size=17\n' >> "$_pcf"; padr keys; pad_up; _pf2=$(sed -n 's/^WINPAD_FONT=//p' "$HOME/winpad.env" 2>/dev/null)
+pad_down; cp "$H/cfg.pad" "$_pcf"; padr keys; pad_up
+case $_pf1 in *' 15') _pfb=1 ;; *) _pfb='' ;; esac
+case $_pf3 in ''|*' 15') _pfb='' ;; esac
+[ -n "$_pfb" ] && [ "$_pf2" = 'DejaVu Sans Mono 17' ] \
+    && ok "desktop pad: on the bar a piece of it, at a bar size of yours (BAR_TEXT=15: $_pf1); at an edge of its own, the titles' size ($_pf3); with none, FONT's (17)" || bad "pad font" "$_pf1 | $_pf3 | $_pf2"
 padr keys; pad_sig usr1 1
 [ "$rc" = 0 ] && [ "$(grep -c '' "$HOME/pad.log")" = 1 ] && [ "$(grep -c '^usr1$' "$HOME/pad.sig" 2>/dev/null)" = 1 ] && ok "desktop pad keys: a pad running takes SIGUSR1, none other starts (v0.133)" || bad "pad keys signal" "rc=$rc $out $(cat "$HOME/pad.log" "$HOME/pad.sig" 2>&1)"
 _pdl() { XDG_RUNTIME_DIR=$H/run SPARK_SHELL_WINPAD=$H/padbin/spark-winpad SWAYSOCK=$H/sock PATH="$H/win:$H/lx:$PATH" sh "$SH" bar status --once 2>/dev/null; }
@@ -7038,7 +7054,7 @@ STUB
     [ "$(printf '%s\n' "$out" | sed -n 1p)" = "theme      none" ] && [ "$(printf '%s\n' "$out" | sed -n 2p)" = "  theme      catppuccin-mocha	theme catppuccin-mocha" ] && printf '%s\n' "$out" | grep -q "^  theme      wallpaper	theme wallpaper$" && printf '%s\n' "$out" | grep -q "^$TICK theme      terminal default colors	theme show$" && printf '%s\n' "$out" | grep -q "^  theme      dracula	theme dracula$" && printf '%s\n' "$out" | grep -q "^  theme      save this look as	theme save$" && printf '%s\n' "$out" | grep -q "^  theme      text size	theme show$" && printf '%s\n' "$out" | grep -q "^  theme      transparency	theme show$" \
         && ok "panel theme (look, the old word, still opens it): the palettes first, each its own step (#183), then the wallpaper, the text size and the transparency, the palettes by name, none as terminal default colors, save this look as" || bad "panel look" "$out"
     st=0; out=$(sh "$SH" panel theme text bigger 2>&1) || st=$?
-    [ "$st" -eq 0 ] && [ "$out" = "text at 13 $SEP new windows and the bar take it; the pointer 24 pixels" ] && grep -q '^FONT=DejaVu Sans Mono:size=13$' "$HOME/.config/spark-shell/config" && grep -q '^    font pango:DejaVu Sans Mono 13$' "$sway" \
+    [ "$st" -eq 0 ] && [ "$out" = "text at 13 $SEP new windows and the bar take it; the pointer 24 pixels" ] && grep -q '^FONT=DejaVu Sans Mono:size=13$' "$HOME/.config/spark-shell/config" && grep -q '^    font pango:DejaVu Sans Mono 13$' "$sway" && grep -q '^font pango:DejaVu Sans Mono 13$' "$sway" \
         && ok "panel theme text bigger: FONT in the config, the bar's font rendered, the receipt names the pointer's size" || bad "look text" "st=$st $out $(grep -n 'FONT\|font' "$HOME/.config/spark-shell/config" "$sway")"
     st=0; out=$(sh "$SH" panel theme alpha 0.5 2>&1) || st=$?
     [ "$st" -eq 0 ] && grep -q '^ALPHA=0.5$' "$HOME/.config/spark-shell/config" && grep -q '^        background #00000080$' "$sway" && ok "panel look alpha 0.5: ALPHA in the config, the bar's background rendered with it (80)" || bad "look alpha" "st=$st $out $(grep -n 'background' "$sway")"
@@ -7071,7 +7087,8 @@ STUB
     SWAYSOCK=/tmp/x sh "$SH" panel bar tray off >/dev/null 2>&1 || :
     st=0; out=$(sh "$SH" panel bar size 15 2>&1) || st=$?
     [ "$st" -eq 0 ] && [ "$out" = 'bar size 15' ] && grep -q '^BAR_TEXT=15$' "$HOME/.config/spark-shell/config" && grep -q '^    font pango:DejaVu Sans Mono 15$' "$sway" \
-        && ok "panel bar size 15: BAR_TEXT=15, the bar's font at 15, the text at the text size" || bad "bar text" "st=$st $out $(grep -n font "$sway")"
+        && grep -q '^font pango:DejaVu Sans Mono 13$' "$sway" \
+        && ok "panel bar size 15: BAR_TEXT=15, the bar's font at 15; the windows' titles keep the text size, 13" || bad "bar text" "st=$st $out $(grep -n font "$sway")"
     st=0; out=$(sh "$SH" panel bar size 41 2>&1) || st=$?
     [ "$st" -eq 1 ] && grep -q '^BAR_TEXT=15$' "$HOME/.config/spark-shell/config" && ok "panel bar size 41: refused, nothing written" || bad "bar size 41" "st=$st $out"
     st=0; out=$(sh "$SH" panel bar size auto 2>&1) || st=$?
@@ -8883,6 +8900,26 @@ _i=0; while [ "$_i" -lt 10 ] && ps -A -o args= 2>/dev/null | grep -q '^sleep 8\.
 _st=$(tmpd); rm -rf "$F2/.cache/spark-shell"; ( TMPDIR=$_st SLOW_WAVE=1 mcpv "$(pvr 2 "$PVR/song.flac")" )
 _i=0; while [ "$_i" -lt 100 ] && [ -n "$(ls -A "$_st")" ]; do sleep 0.1; _i=$((_i + 1)); done   # ten seconds: a loaded runner took more than three (Void's row, 2026-11-26)
 [ -z "$(ls -A "$_st")" ] && ok "provide files: a sound's picture stopped midway leaves no folder behind" || bad "sound folder" "$(ls -A "$_st") $(page 2 | head -c 200)"
+# a stop reaches the job more than once: its group is signalled and timeout, at the group's head, passes TERM on. The
+# second TERM ended the job's cleanup midway and the folder stayed (2 or 3 of 10 rounds on dash, v0.205). The job's own
+# text, started under timeout where there is one, its folder waited for, then TERM twice back to back, ten rounds
+_sj=$(sed -n "/^FILES_SOUND_JOB='/,/'\$/p" "$REPO/src/preview.sh" | sed "1s/^FILES_SOUND_JOB='//; \$s/'\$//")
+_sjd=$(tmpd); printf '#!/bin/sh\nsleep 7.25\n' > "$_sjd/tool"; chmod +x "$_sjd/tool"; mkdir "$_sjd/t"
+_sjn=0; _sjr=0
+while [ "$_sjr" -lt 10 ] && [ -n "$_sj" ]; do
+    if command -v timeout >/dev/null 2>&1; then ( TMPDIR=$_sjd/t; export TMPDIR; exec timeout 300 sh -c "$_sj" sound-picture "$_sjd/out.png" 'a file' "$_sjd/tool" ) </dev/null >/dev/null 2>&1 &
+    else ( TMPDIR=$_sjd/t; export TMPDIR; exec sh -c "$_sj" sound-picture "$_sjd/out.png" 'a file' "$_sjd/tool" ) </dev/null >/dev/null 2>&1 & fi
+    _sjp=$!
+    _sji=0; while [ "$_sji" -lt 50 ] && [ -z "$(ls -A "$_sjd/t")" ]; do sleep 0.1; _sji=$((_sji + 1)); done
+    kill -- "-$_sjp" 2>/dev/null || kill "$_sjp" 2>/dev/null || :
+    kill -- "-$_sjp" 2>/dev/null || kill "$_sjp" 2>/dev/null || :
+    wait "$_sjp" 2>/dev/null || :
+    _sji=0; while [ "$_sji" -lt 20 ] && [ -n "$(ls -A "$_sjd/t")" ]; do sleep 0.1; _sji=$((_sji + 1)); done
+    [ -z "$(ls -A "$_sjd/t")" ] || { _sjn=$((_sjn + 1)); rm -rf "$_sjd/t"; mkdir "$_sjd/t"; }
+    _sjr=$((_sjr + 1))
+done
+[ "$_sjr" = 10 ] && [ "$_sjn" = 0 ] && ! ps -A -o args= 2>/dev/null | grep -F "$_sjd/tool" | grep -qv grep \
+    && ok "provide files: a sound's job stopped twice back to back, ten times, leaves no folder and no tool running (under timeout where there is one, whose pass of the signal is the second stop; without it the two reach the job alone)" || bad "sound double stop" "rounds $_sjr, folders left $_sjn, $(ps -A -o args= 2>/dev/null | grep -F "$_sjd/tool" | grep -v grep | head -2)"
 # the job that draws it is a program of its own with a text that never changes: a stranger's file name is a word of its
 # own to it, so a name that reads as a command runs nothing and its picture is drawn
 _hn="$PVR/a'b;\$(touch \"\$HOME.hit\").flac"; cp "$PVR/song.flac" "$_hn"; rm -rf "$F2/.cache/spark-shell" "$F2.hit" "$F2/mpv.log"

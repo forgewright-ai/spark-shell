@@ -1,10 +1,16 @@
 # Changelog
 
-## v0.205.1
+## v0.205.2
 
 - A sound's picture being drawn, and the wait that puts full screen
   back after a video, keep none of the open files of the page that
   started them. They kept two for as long as they ran.
+
+## v0.205.1
+
+- A bar size you set no longer changes the windows' titles and their
+  buttons. They keep the text size. The pad follows the bar while it
+  sits on the bar, and takes the titles' size at an edge of its own.
 
 ## v0.205
 
