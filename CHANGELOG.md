@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.205.1
 
 - A bar size you set no longer changes the windows' titles and their
   buttons. They keep the text size. The pad follows the bar while it
