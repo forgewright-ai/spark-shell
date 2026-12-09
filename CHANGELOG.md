@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.205
 
 - Help (F1) is one page: the keys of the page you came from first, then
   every key as you have bound it, voice, the mouse and touch, eight
