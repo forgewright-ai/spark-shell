@@ -109,9 +109,10 @@ winpad_run() {   # winpad_run [--keys] -- spark-winpad started in its own sessio
 }
 winpad_look_vars() {   # the pad's look from the theme loaded: winpad_run's environment and the lines of its look file
     WINPAD_FG=$HEX_FG WINPAD_ACCENT=$HEX_ACCENT WINPAD_MUTED=$PANEL_MUTED WINPAD_GROUND=$HEX_BG WINPAD_CLOSE=$HEX_ANSI_1 WINPAD_MIN=$HEX_ANSI_3 WINPAD_FILL=$HEX_ANSI_2 WINPAD_SURFACE=$PANEL_BG WINPAD_LIT=$PANEL_HI WINPAD_BAND_HEX=$PANEL_BAND WINPAD_URGENT_LIT=$(hex_lit "$HEX_ANSI_1" "$PANEL_INK_URGENT") WINPAD_CLOSE_INK=$PANEL_INK_URGENT
-    WINPAD_ALPHA=$ALPHA WINPAD_FONT=$(bar_line_font)
+    WINPAD_ALPHA=$ALPHA WINPAD_FONT=$(winpad_font)
     WINPAD_DIM=$HEX_MUTED   # the palette's own dim tone, the bar's: the grip's line is the bar's hairline's color
 }
+winpad_font() { if [ "${WINPAD_PLACE:-bar}" = bar ]; then bar_line_font; else text_line_font; fi; }   # on the bar the pad is a piece of it, at the bar's size; at an edge of its own or placed freely, at the windows' titles' size. A pad that moves itself keeps its size until it starts again
 WINPAD_LOOK_KEYS='WINPAD_FG WINPAD_ACCENT WINPAD_MUTED WINPAD_GROUND WINPAD_CLOSE WINPAD_MIN WINPAD_FILL WINPAD_SURFACE WINPAD_LIT WINPAD_BAND_HEX WINPAD_URGENT_LIT WINPAD_CLOSE_INK WINPAD_ALPHA WINPAD_FONT WINPAD_DIM'
 winpad_look_file() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-winpad.look"; }   # KEY=VALUE a line: the pad reads it at its start and on SIGHUP
 winpad_look_lines() { for _wlk in $WINPAD_LOOK_KEYS; do eval "printf '%s=%s\n' \"\$_wlk\" \"\${$_wlk:-}\""; done; }
