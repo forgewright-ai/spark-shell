@@ -57,24 +57,28 @@ class Signals(unittest.TestCase):
         self.a, self.b = self.connect(), self.connect()
 
     def tearDown(self):
+        self.stop()
+        self.daemon.kill()
+        self.daemon.wait()
+        shutil.rmtree(self.dir, ignore_errors=True)
+
+    def start(self, drawer=True):
+        env = {k: v for k, v in os.environ.items() if k not in ("WAYLAND_DISPLAY", "SWAYSOCK", "DISPLAY")}
+        env["DBUS_SESSION_BUS_ADDRESS"] = self.address
+        draws = ["sh", "-c", DRAWER, "drawer", str(self.shows), str(self.events)] if drawer else []
+        self.server = subprocess.Popen([sys.executable, "-I", str(REPO / "lib" / "notifications.py"), str(self.dir / "state"),
+                                        str(self.dir / "look")] + draws, env=env, start_new_session=True)
+        watch = self.connect()
+        self.until(lambda: watch.name_has_owner(NAME), "the server on the bus")
+        if drawer:
+            self.until(lambda: self.shows.exists(), "the drawer started")
+
+    def stop(self):
         try:   # the server and its drawers, a group of their own: none is left reading the pipe
             os.killpg(self.server.pid, signal.SIGKILL)
         except ProcessLookupError:
             pass
         self.server.wait()
-        self.daemon.kill()
-        self.daemon.wait()
-        shutil.rmtree(self.dir, ignore_errors=True)
-
-    def start(self):
-        env = {k: v for k, v in os.environ.items() if k not in ("WAYLAND_DISPLAY", "SWAYSOCK", "DISPLAY")}
-        env["DBUS_SESSION_BUS_ADDRESS"] = self.address
-        self.server = subprocess.Popen([sys.executable, "-I", str(REPO / "lib" / "notifications.py"), str(self.dir / "state"),
-                                        str(self.dir / "look"), "sh", "-c", DRAWER, "drawer", str(self.shows), str(self.events)],
-                                       env=env, start_new_session=True)
-        watch = self.connect()
-        self.until(lambda: watch.name_has_owner(NAME), "the server on the bus")
-        self.until(lambda: self.shows.exists(), "the drawer started")
 
     def drawers(self):
         """The server's children, by /proc: a container may have no pgrep."""
@@ -105,10 +109,11 @@ class Signals(unittest.TestCase):
             self.pump(0.05)
         self.fail("waited %d s for %s" % (seconds, what))
 
-    def notify(self, conn, summary, actions=(), replaces=0):
-        nid = int(conn.get_object(NAME, PATH).Notify("mail", dbus.UInt32(replaces), "", summary, "a body", list(actions), {},
-                                                         -1, dbus_interface=NAME))
-        self.until(lambda: any(s.get("id") == nid for s in self.drawn()), "%s drawn" % summary)
+    def notify(self, conn, summary, actions=(), replaces=0, hints=None, drawn=True):
+        nid = int(conn.get_object(NAME, PATH).Notify("mail", dbus.UInt32(replaces), "", summary, "a body", list(actions),
+                                                         hints or {}, -1, dbus_interface=NAME))
+        if drawn:
+            self.until(lambda: any(s.get("id") == nid for s in self.drawn()), "%s drawn" % summary)
         return nid
 
     def own(self, method, *args):
@@ -234,6 +239,20 @@ class Signals(unittest.TestCase):
         self.did(event="action", id=nid, key="reply")
         self.assertEqual((len(self.closes(nid)), len(self.actions(nid))), (2, 1), "one close for each Notify")
         self.assertEqual(self.history(), ["lunch at one"])
+
+    def test_a_transient_one_closes_once_however_it_goes(self):
+        passing = {"transient": dbus.Boolean(True)}
+        expired = self.notify(self.a, "expired", hints=passing)
+        self.did(event="expired", id=expired)
+        (self.dir / "look").write_text("DND=yes\n")
+        self.own("Reload")
+        held = self.notify(self.a, "under do not disturb", hints=passing, drawn=False)
+        self.until(lambda: self.closes(held), "the close of one do not disturb held")
+        self.stop()
+        self.start(drawer=False)
+        alone = self.notify(self.a, "with no drawer", hints=passing, drawn=False)
+        self.until(lambda: self.closes(alone), "the close of one nothing draws")
+        self.assertEqual([len(self.closes(n)) for n in (expired, held, alone)], [1, 1, 1])
 
     def test_a_server_ended_in_order_closes_each_open_one_once(self):
         first, second = self.notify(self.a, "first"), self.notify(self.b, "second")

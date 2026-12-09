@@ -84,6 +84,7 @@ class Book:
         self.shown = []         # newest first
         self.history = []       # newest first, KEPT at most
         self.seen = set()
+        self.open = set()       # the ids whose close is still due: apart from where a record is, since a transient one is not kept
         self.dnd = False
 
     def note(self, app, replaces, summary, body, actions, hints, timeout, now=None, sender=""):
@@ -109,7 +110,8 @@ class Book:
         if not nid:
             self.last = self.last + 1 if self.last < 0xFFFFFFFE else 1
             nid = self.last
-        return {"id": nid, "sender": sender, "open": True, "app": cut(app, "app"), "summary": cut(summary, "summary"), "body": cut(plain(body), "body"),
+        self.open.add(nid)
+        return {"id": nid, "sender": sender, "app": cut(app, "app"), "summary": cut(summary, "summary"), "body": cut(plain(body), "body"),
                 "urgency": urgency, "category": cut(hints.get("category", ""), "category"), "stands_for": stands_for,
                 "actions": pairs, "ms": ms,
                 "transient": bool(hints.get("transient", False)), "time": int(now if now is not None else time.time())}
@@ -170,13 +172,15 @@ class Book:
         return next((n["sender"] for n in self.shown + self.history if n["id"] == nid), None)
 
     def ended(self, nid):
-        """Its app is told it closed: the record is closed, and its actions end with it. -> whether that close is due,
-        the record held and open; a closed one is told nothing again."""
+        """Its app is told it closed: the id is closed, and the actions of its record, where one is held, end with it.
+        -> whether that close was due; a closed one is told nothing again."""
+        if nid not in self.open:
+            return False
+        self.open.discard(nid)
         for note in self.shown + self.history:
-            if note["id"] == nid and note["open"]:
-                note["open"], note["actions"] = False, []
-                return True
-        return False
+            if note["id"] == nid:
+                note["actions"] = []
+        return True
 
     def look(self, ids):
         """These were looked at; the id 0 among them, every one there is."""
@@ -557,8 +561,8 @@ def serve(state_path, look_path, drawer_cmd):
     finally:
         # ended in order: each open one closes once, while the name is still held
         try:   # a bus that went away first hears nothing more
-            for note in server.book.shown + server.book.history:
-                server.closed(note["id"], EXPIRED)
+            for nid in sorted(server.book.open):
+                server.closed(nid, EXPIRED)
             bus.flush()
         except dbus.exceptions.DBusException:
             pass
