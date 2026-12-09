@@ -1985,6 +1985,32 @@ mod tests {
     }
 
     #[test]
+    fn a_full_pad_always_keeps_its_handle_to_be_moved_by() {
+        // #a4-pad-arrange: a drag from an icon moves the icon, so the pad itself is moved by its handle, which no
+        // number of windows takes: full as a row, a column and on the bar, in either view
+        let m = m();
+        for view in [View::Icons, View::Titles] {
+            for (column, bar) in [(false, false), (true, false), (false, true)] {
+                let want = Want {
+                    view,
+                    band: false,
+                    column,
+                    bar,
+                    w: 0,
+                    h: 0,
+                };
+                let room = (900, if bar { 30 } else { 600 });
+                let k = capacity(&want, room, &m) + 40;
+                let l = layout(k, &want, room, &m);
+                let r = l.lead_rect(&m);
+                assert!(r.w > 0 && r.h > 0, "{view:?} column={column} bar={bar}: a handle's room");
+                let at = (r.x as f64 + r.w as f64 / 2.0, r.y as f64 + r.h as f64 / 2.0);
+                assert_eq!(hit(&l, k, &m, at.0, at.1, None), Hit::Handle, "{view:?} column={column} bar={bar}");
+            }
+        }
+    }
+
+    #[test]
     fn metrics_scale_with_the_text() {
         assert_eq!(Metrics::for_text(16.0).slot_max, 228);
         assert_eq!(Metrics::for_text(24.0).tool, 54);
