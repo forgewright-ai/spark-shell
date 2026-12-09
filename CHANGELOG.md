@@ -6,6 +6,12 @@
   zone or language. Before, a stop from another zone found the job
   "ended" and left it running.
 
+## v0.206.1
+
+- Help says what Super+Ctrl+arrow does, in the README's words: it
+  places the window at a half, a quarter, then on the pad. The key
+  toward the pad's edge leads to it, the pad on top included.
+
 ## v0.206
 
 - Extract and compress run in the background. The files page answers
