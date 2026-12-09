@@ -8883,6 +8883,13 @@ _i=0; while [ "$_i" -lt 10 ] && ps -A -o args= 2>/dev/null | grep -q '^sleep 8\.
 _st=$(tmpd); rm -rf "$F2/.cache/spark-shell"; ( TMPDIR=$_st SLOW_WAVE=1 mcpv "$(pvr 2 "$PVR/song.flac")" )
 _i=0; while [ "$_i" -lt 100 ] && [ -n "$(ls -A "$_st")" ]; do sleep 0.1; _i=$((_i + 1)); done   # ten seconds: a loaded runner took more than three (Void's row, 2026-11-26)
 [ -z "$(ls -A "$_st")" ] && ok "provide files: a sound's picture stopped midway leaves no folder behind" || bad "sound folder" "$(ls -A "$_st") $(page 2 | head -c 200)"
+# the job that draws it is a program of its own with a text that never changes: a stranger's file name is a word of its
+# own to it, so a name that reads as a command runs nothing and its picture is drawn
+_hn="$PVR/a'b;\$(touch \"\$HOME.hit\").flac"; cp "$PVR/song.flac" "$_hn"; rm -rf "$F2/.cache/spark-shell" "$F2.hit" "$F2/mpv.log"
+mcpv "$(pvr 2 "$_hn")"; _hp=$(page 2 | jq -r '.sound.picture // empty')
+[ -n "$_hp" ] && [ ! -e "$F2.hit" ] && grep -F -- '--lavfi-complex=' "$F2/mpv.log" | grep -qF -- "-- $_hn" \
+    && ok "provide files: a sound whose name reads as a command has its picture drawn, the tool given that name whole, and runs nothing: the name is a word of the job's, never its text" || bad "sound name" "$_hp $(ls "$F2.hit" 2>&1) $(grep -c lavfi "$F2/mpv.log" 2>&1) $(page 2 | head -c 200)"
+rm -f "$_hn"
 # #125: where sway is, a video plays over its frame: the page offers play and stop; the player laid at the dialog's corner, foot's padding and the frame's box
 mkdir -p "$H/pvsw" "$F2/.config/foot"; printf '[main]\npad=24x19\n' > "$F2/.config/foot/dialog.ini"
 cat > "$H/pvsw/swaymsg" <<'STUB'
@@ -8939,6 +8946,19 @@ rm -f "$F2/swaymsg.log"
     && [ "$(grep -n 'fullscreen disable' "$F2/swaymsg.log" | cut -d: -f1)" -lt "$(grep -n 'spark-preview' "$F2/swaymsg.log" | tail -1 | cut -d: -f1)" ] \
     && ok "provide files: full screen, a video plays in its frame too: the dialog floats on the same pixels for the play, its band and border off, and is full screen again with them, its box sized for its content, its border and its band (#158)" \
     || bad "preview video full screen" "$(ans 5) | $(cat "$F2/swaymsg.log" 2>&1)"
+# the wait for the play's end is a program of its own (desktop --full-back PID WORDS DIR); it acts on no word off its pattern
+fbk() { PATH="$H/pvsw:$H/pvb:$_fpath" SWAYSOCK=$H/sock HOME=$F2 XDG_DATA_HOME=$F2/.local/share sh "$SH" desktop --full-back "$@" >/dev/null 2>&1; }
+rm -f "$F2/swaymsg.log"; _fbd=$(tmpd); _fbs=''
+fbk x '42 600 800 normal 1 28' "$_fbd" || _fbs="$_fbs$?"
+fbk 1 '42 600 800 normal 1 28; exit' "$_fbd" || _fbs="$_fbs$?"
+fbk 1 '42] kill, [con_id=42 600 800 normal 1 28' "$_fbd" || _fbs="$_fbs$?"
+fbk 1 '42 600 800 thick 1 28' "$_fbd" || _fbs="$_fbs$?"
+fbk 1 '42 600 800 normal 1' "$_fbd" || _fbs="$_fbs$?"
+fbk 1 '42 600 800 normal 1 28' relative/folder || _fbs="$_fbs$?"
+fbk 1 '42 600 800 normal 1 28' "$_fbd/../.." || _fbs="$_fbs$?"
+fbk 1 '42 600 800 normal 1 28' /etc || _fbs="$_fbs$?"
+[ "$_fbs" = 11111111 ] && ! grep -q 'con_id\|bar-0 mode' "$F2/swaymsg.log" 2>/dev/null \
+    && ok "desktop --full-back: a player that is no number, a word of the window's off its pattern, one too few, or a folder that is no provider's is refused, and nothing is said to sway" || bad "full-back words" "$_fbs $(cat "$F2/swaymsg.log" 2>&1 | head -5)"
 # #172: a full screen play's way back is a job of its own: a video that plays on never holds the step's answer, bash or dash
 rm -f "$F2/swaymsg.log"; _t0=$(date +%s)
 ( FULL=1 VIDEO_PLAYS=6 mcpw "$(call 5 files_play "$(jq -cn --arg p "$PVR/clip.webm" '{path: $p, x: 20, y: 200, w: 640, h: 360}')")" ); _t1=$(date +%s); full_back
@@ -9559,25 +9579,28 @@ _want=$(jq -cn --arg d "$_day" --arg p "$REPO" --arg n "$(grep -c '^- ' "$REPO/C
        ["about:license", "license", ["MIT"], ["MIT", "LICENSE in " + $p], "spark-shell://about/page/YWJvdXQ6bGljZW5zZQ", null, "blank"],
        ["about:credits", "credits", [$n + " projects and their licenses"], [$n + " projects and their licenses", "CREDITS.md in " + $p], "spark-shell://about/page/YWJvdXQ6Y3JlZGl0cw", null, "blank"],
        ["about:installed", "installed at " + $p, [], null, null, null, "blank"],
-       ["about:open", "spark-shell " + $v, [], null, null, "about_open", "opens"]]')
+       ["about:open", "spark-shell " + $v, [], null, null, "about_open", "opens"],
+       ["about:voice", "voice", [], null, null, null, "blank"]]')
 [ "$(jq -r '[.rows[] | select(.id | startswith("about:key:"))] | length' "$H/about.json")" = 24 ] \
     && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key:")) | [.group, .text, .key]][0, 1, 2, 3, 4, 6, 7, 9, 16, 17]' "$H/about.json" | paste -sd ' ' -)" = '["windows","open a terminal","Super+Return"] ["windows","close the window","Super+q"] ["windows","focus a window","Super+arrow"] ["windows","place or resize the window","Super+Ctrl+arrow"] ["windows","send the window to the next screen","Super+Ctrl+arrow twice"] ["windows","maximize or restore the window","Super+Shift+f"] ["windows","minimize the window","Super+m"] ["windows","float or tile the window","Super+Shift+Space"] ["workspaces","previous or next workspace","Super+PageUp PageDown"] ["desktop","open home","Super+Space"]' ] \
     && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key:")) | .group] | unique' "$H/about.json")" = '["desktop","windows","workspaces"]' ] \
     && [ "$(jq -c '.short' "$H/about.json")" = '["about:open"]' ] && jq -e '.rows[] | select(.id == "about:open") | .tool.name == "about_open"' "$H/about.json" >/dev/null \
     && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key") | not) | [.id, .text, .columns, .wide, .page, .tool.name, .sign]]' "$H/about.json")" = "$_want" ] \
-    && ok "provide about: the facts by id (released, installed), project with its tool, license and credits with their pages, the short form that opens it; then help's 24 desktop rows, what you do with its key, under windows, workspaces and desktop (the dialog design notes, v0.129); with no sway config, the template's keys" || bad "about rows" "$(jq -c '[.rows[] | select(.id | startswith("about:key")) | [.text, .key]]' "$H/about.json")"
+    && [ "$(jq -r '.rows[] | select(.id == "about:voice") | .key' "$H/about.json")" = '' ] \
+    && ok "provide about: the facts by id (released, installed), project with its tool, license and credits with their pages, the short form that opens it; then help's 24 desktop rows, what you do with its key, under windows, workspaces and desktop, and voice's row with no key where voice is not set up (the dialog design notes, v0.129); with no sway config, the template's keys" || bad "about rows" "$(jq -c '[.rows[] | select(.id | startswith("about:key")) | [.text, .key]]' "$H/about.json")"
 # help's keys are the ones sway binds now (v0.176): your sway config and the files it includes, in sway's order. A key
-# rebound in config.d shows its new key, an action unbound leaves help, and a key another binding takes leaves its row
+# rebound in config.d shows its new key, an action unbound stays with no key (help says not bound, #a4-help), and a
+# key another binding takes leaves its row
 mkdir -p "$HOME/.config/sway/config.d"
 sed -e "s|@REPO@|$REPO|g" -e "s|@HOME@|$HOME|g" -e '/^@[A-Z_]*@/d' -e 's/^bindsym \$mod+Shift+f /bindsym $mod+Ctrl+Return /' "$REPO/template/.config/sway/config" > "$HOME/.config/sway/config"
 printf '%s\n' 'unbindsym $mod+Return' 'bindsym $mod+t exec $term' 'unbindsym $mod+Print' 'bindsym $mod+Left focus output left' > "$HOME/.config/sway/config.d/mine"
 mcp_wire "$(rq 1 resources/read '{"uri":"spark-shell://about/rows"}')" | sh "$SH" provide about | jq -r 'select(.id == 1) | .result.contents[0].text' > "$H/about.json"
 _hk=$(jq -c '[.rows[] | select(.id | startswith("about:key:")) | [.text, .key]]' "$H/about.json")
-[ "$(printf '%s' "$_hk" | jq -r 'length')" = 23 ] && [ "$(printf '%s' "$_hk" | jq -r 'map(select(.[0] == "open a terminal"))[0][1]')" = 'Super+t' ] \
+[ "$(printf '%s' "$_hk" | jq -r 'length')" = 24 ] && [ "$(printf '%s' "$_hk" | jq -r 'map(select(.[0] == "open a terminal"))[0][1]')" = 'Super+t' ] \
     && [ "$(printf '%s' "$_hk" | jq -r 'map(select(.[0] == "maximize or restore the window"))[0][1]')" = 'Super+Ctrl+Return' ] \
-    && [ "$(printf '%s' "$_hk" | jq -r 'map(select(.[0] == "capture the window")) | length')" = 0 ] \
+    && [ "$(printf '%s' "$_hk" | jq -c 'map(select(.[0] == "capture the window"))')" = '[["capture the window",""]]' ] \
     && [ "$(printf '%s' "$_hk" | jq -r 'map(select(.[0] == "focus a window"))[0][1]')" = 'Super+Right Up Down' ] \
-    && ok "provide about: help reads ~/.config/sway/config and its config.d, a key rebound there or in the config shows its new key (maximize, the terminal), an action unbound leaves help, a key another binding took leaves its row" || bad "help keys from the sway config" "$_hk"
+    && ok "provide about: help reads ~/.config/sway/config and its config.d, a key rebound there or in the config shows its new key (maximize, the terminal), an action unbound stays with no key, a key another binding took leaves its row" || bad "help keys from the sway config" "$_hk"
 rm -rf "$HOME/.config/sway"
 # a desktop-keys.json it cannot read, and a sway config that binds none of the actions: help shows the template's keys
 aboutkeys() { mcp_wire "$(rq 1 resources/read '{"uri":"spark-shell://about/rows"}')" | sh "$SH" provide about | jq -r 'select(.id == 1) | .result.contents[0].text' | jq -r '[.rows[] | select(.id | startswith("about:key:")) | .key] | "\(length) \(.[6])"'; }

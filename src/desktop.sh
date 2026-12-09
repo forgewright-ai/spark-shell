@@ -50,6 +50,7 @@ cmd_desktop() {
         forget) shift; layout_delete "$@"; return ;;
         --ask) cmd_panel layout; return ;;
         --pending) layout_pending; return ;;
+        --full-back) shift; files_full_watch "$@"; return ;;   # the files provider's: a video played over full screen has ended
         --motion) theme_load 2>/dev/null || :; motion_follow; return ;;
         --screens) theme_load 2>/dev/null || :; art_screens_changed; return ;;   # the bar's output events: a screen came, went, moved or turned
         --chat) python3 "$REPO/lib/home.py" open "$REPO/spark-shell" chat; return ;;

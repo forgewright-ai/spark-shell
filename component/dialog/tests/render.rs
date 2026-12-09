@@ -571,7 +571,12 @@ fn help_is_a_list_by_subject_with_key_chips() {
             "windows",
             "workspaces",
             "desktop",
-            "prompt"
+            "prompt",
+            "voice",
+            "mouse and touch",
+            "common tasks",
+            "when something is wrong",
+            "documentation"
         ]
     );
     assert_eq!(app.selected_line().as_deref(), Some("ask spark \u{b7} Ctrl+Enter"));
