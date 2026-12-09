@@ -4874,15 +4874,15 @@ _pe=$(cat "$HOME/winpad.env" 2>/dev/null)
     && printf '%s\n' "$_pe" | grep -qE '^WINPAD_FONT=.+ [0-9]+(px)?$' && printf '%s\n' "$_pe" | grep -qE '^WINPAD_ALPHA=[0-9.]+$' && printf '%s\n' "$_pe" | grep -q '^WINPAD_BAR_PID=' \
     && ok "desktop pad keys (Super+minus): no pad running, spark-winpad starts with --keys, the look, the place, the bar's place and its files in its environment (v0.133); the band's setting, its color apart, and the outer gap as its margin (#265, #266); the view, icons by default, and the height, 0 by default (#269)" || bad "pad keys start" "rc=$rc $out $(cat "$HOME/pad.log" 2>&1) | $_pe"
 # the pad on the bar is a piece of it, at a bar size of yours; at an edge of its own, the titles' size; with none, FONT's (the titles are sway's text)
-_pcf=$HOME/.config/spark-shell/config; cp "$_pcf" "$H/cfg.pad"
+_pcf=$HOME/.config/spark-shell/config; cp "$_pcf" "$H/cfg.pad"; _pf0=$(sed -n 's/^WINPAD_FONT=//p' "$HOME/winpad.env" 2>/dev/null)   # on the bar with no bar size of yours: the titles' size
 pad_down; printf 'BAR_TEXT=15\n' >> "$_pcf"; padr keys; pad_up; _pf1=$(sed -n 's/^WINPAD_FONT=//p' "$HOME/winpad.env" 2>/dev/null)
 pad_down; printf 'WINPAD_PLACE=top center\n' >> "$_pcf"; padr keys; pad_up; _pf3=$(sed -n 's/^WINPAD_FONT=//p' "$HOME/winpad.env" 2>/dev/null)
 pad_down; cp "$H/cfg.pad" "$_pcf"; printf 'FONT=DejaVu Sans Mono:size=17\n' >> "$_pcf"; padr keys; pad_up; _pf2=$(sed -n 's/^WINPAD_FONT=//p' "$HOME/winpad.env" 2>/dev/null)
 pad_down; cp "$H/cfg.pad" "$_pcf"; padr keys; pad_up
 case $_pf1 in *' 15') _pfb=1 ;; *) _pfb='' ;; esac
-case $_pf3 in ''|*' 15') _pfb='' ;; esac
+[ -n "$_pf0" ] && [ "$_pf3" = "$_pf0" ] || _pfb=''   # at an edge of its own, exactly the titles' size
 [ -n "$_pfb" ] && [ "$_pf2" = 'DejaVu Sans Mono 17' ] \
-    && ok "desktop pad: on the bar a piece of it, at a bar size of yours (BAR_TEXT=15: $_pf1); at an edge of its own, the titles' size ($_pf3); with none, FONT's (17)" || bad "pad font" "$_pf1 | $_pf3 | $_pf2"
+    && ok "desktop pad: on the bar a piece of it, at a bar size of yours (BAR_TEXT=15: $_pf1); at an edge of its own, the titles' size ($_pf3); with none, FONT's (17)" || bad "pad font" "$_pf0 | $_pf1 | $_pf3 | $_pf2"
 padr keys; pad_sig usr1 1
 [ "$rc" = 0 ] && [ "$(grep -c '' "$HOME/pad.log")" = 1 ] && [ "$(grep -c '^usr1$' "$HOME/pad.sig" 2>/dev/null)" = 1 ] && ok "desktop pad keys: a pad running takes SIGUSR1, none other starts (v0.133)" || bad "pad keys signal" "rc=$rc $out $(cat "$HOME/pad.log" "$HOME/pad.sig" 2>&1)"
 _pdl() { XDG_RUNTIME_DIR=$H/run SPARK_SHELL_WINPAD=$H/padbin/spark-winpad SWAYSOCK=$H/sock PATH="$H/win:$H/lx:$PATH" sh "$SH" bar status --once 2>/dev/null; }
@@ -13782,7 +13782,8 @@ if [ -r /proc/self/stat ]; then
         [ "${_lp#/proc/}" != "${NSTAND:-}" ] || continue   # the notifications' stand-in, nobody's child on purpose: the suite's exit ends it
         _lu=${_lp#/proc/}   # up its parents: the suite's own child reaches this shell
         while [ "$_lu" -gt 1 ] && [ "$_lu" != $$ ]; do _lu=$(sed 's/.*) //' "/proc/$_lu/stat" 2>/dev/null | cut -d' ' -f2); [ -n "$_lu" ] || _lu=0; done
-        [ "$_lu" = $$ ] || _lk="$_lk ${_lp#/proc/}:$(tr '\000' ' ' 2>/dev/null < "$_lp/cmdline" | cut -c1-60)"
+        _lpp=$(sed 's/.*) //' "$_lp/stat" 2>/dev/null | cut -d' ' -f2)   # its home and its parent name the test that left it
+        [ "$_lu" = $$ ] || _lk="$_lk ${_lp#/proc/}:$(tr '\000' ' ' 2>/dev/null < "$_lp/cmdline" | cut -c1-60) (HOME $_lh; parent ${_lpp:-?} $(tr '\000' ' ' 2>/dev/null < "/proc/${_lpp:-0}/cmdline" | cut -c1-60));"
     done
     [ -z "$_lk" ] && ok "tests: no process outlives the suite in one of its scratch homes" || bad "a process outlives the suite in its scratch home" "$_lk"
 else noproc
