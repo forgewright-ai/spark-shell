@@ -2,7 +2,8 @@
 """ran.py SHA -- what CI ran on a commit, read from CI itself: the lines for a
 pull request's "what was run, and where". Each row's result comes from the run's
 jobs and each suite's count from that job's own log, so a typed claim cannot
-stand in for a run. SHA is any name of a commit, HEAD too.
+stand in for a run. SHA is any name of a commit, HEAD too. Only a run of a
+push is read: a fork's pull request has none here, and says "no ci run".
 
 It ends 1 when the run is not there, not over or not green, and when no Linux
 row ran the suite on that commit: a row on macOS skips what only /proc can say
@@ -18,7 +19,7 @@ LINUX = ("linux", "debian", "ubuntu", "arch", "void", "fedora", "opensuse")
 COUNT = re.compile(r"shell_test: (\d+) ok, (\d+) failed\s*$", re.M)
 TOTAL = re.compile(r"shell_test: (\d+) ok, (\d+) failed \(\d+ completed parts\)\s*$", re.M)
 NOPROC = re.compile(r"shell_test: skipped: no /proc \((\d+) checks?\)\s*$", re.M)
-HELD = re.compile(r"held[.]py\s+.*shell_test[.]sh")   # the run line of a row that ran the suite under test/held.py
+HELD = re.compile(r"held: nothing outside the command's session held 8, 9 or 12")   # held.py's own line: it looked, and nobody did
 
 
 def suite(log):
@@ -55,7 +56,7 @@ def verdict(run, jobs, suites):
             if s[2]:
                 words += "; skipped: no /proc (%d)" % s[2]
             if s[3]:
-                words += "; held at 8, 9, 12"
+                words += "; held at 8, 9, 12, nobody else on them"
             if row_of(j["name"]) in LINUX and j["conclusion"] == "success" and s[1] == 0:
                 linux += 1
         lines.append("  %-22s %s%s" % (j["name"], j["conclusion"] or j["status"], words))
@@ -131,8 +132,9 @@ def self_test():
 
     stamp = "2026-12-09T04:00:00.0000000Z "
     log = "".join(stamp + line + "\n" for line in (
-        "python3 -I test/held.py sh test/shell_test.sh --parallel", "shell_test: 700 ok, 0 failed",
-        "shell_test: skipped: no /proc (4 checks)", "shell_test: 625 ok, 0 failed", "shell_test: 1325 ok, 0 failed (2 completed parts)", "bluetooth_test: 9 ok, 0 failed"))
+        "shell_test: 700 ok, 0 failed",
+        "shell_test: skipped: no /proc (4 checks)", "shell_test: 625 ok, 0 failed", "shell_test: 1325 ok, 0 failed (2 completed parts)", "held: nothing outside the command's session held 8, 9 or 12 (5200 looks)", "bluetooth_test: 9 ok, 0 failed"))
+    check("held with nobody looking is not held", suite(stamp + "shell_test: 9 ok, 0 failed\n" + stamp + "held: not checked (no /proc)\n"), (9, 0, 0, False))
     check("one part alone", suite(stamp + "shell_test: 700 ok, 0 failed\n"), (700, 0, 0, False))
     check("a log's last count, its skips, held", suite(log), (1325, 0, 4, True))
     check("a log with no suite", suite(stamp + "cargo deny check\n"), None)
@@ -144,7 +146,7 @@ def self_test():
     lines, status = verdict(run, jobs, {1: (2100, 0, 0, True), 2: (1325, 0, 4, False)})
     check("a green run with a Linux suite", status, 0)
     check("its rows, the skipped one left out", len(lines), 3)
-    check("the held row says so", "held at 8, 9, 12" in lines[1], True)
+    check("the held row says so", "held at 8, 9, 12, nobody else on them" in lines[1], True)
     check("the macOS row counts its skips", "skipped: no /proc (4)" in lines[2], True)
     check("macOS alone is refused", verdict(run, jobs[1:], {2: (1325, 0, 4, False)})[1], 1)
     check("a Linux row that failed a test is no stamp", verdict(run, jobs, {1: (2099, 1, 0, True)})[1], 1)
@@ -153,7 +155,7 @@ def self_test():
     check("no run", verdict(None, [], {}), (["ran: no ci run of a push for this commit"], 1))
     for b in bad:
         print("  FAIL " + b)
-    print("ran: %d cases, %d failed" % (13, len(bad)))
+    print("ran: %d cases, %d failed" % (14, len(bad)))
     return 1 if bad else 0
 
 
