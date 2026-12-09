@@ -1,6 +1,7 @@
 # shellcheck extended-analysis=false
 # --- core: the paths, the rows, the flags, the temp folder and the traps
 # sets: CONFIG CONFIG_DIR LAYOUT_NOT_APPS LAYOUT_ON LAYOUT_SHELLS MODE NL OS PULSE ROOT SPARK_CONFIG_DIR STATE_DIR TAB THEME_ENV TMP VERBOSE YES
+# reads: REPO
 OS=$(uname -s)
 CONFIG_DIR=${XDG_CONFIG_HOME:-$HOME/.config}/spark-shell
 CONFIG=$CONFIG_DIR/config
