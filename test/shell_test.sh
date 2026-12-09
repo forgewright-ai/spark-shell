@@ -1130,10 +1130,10 @@ _lg=$(sh -c "REPO='$REPO'; . '$REPO/src/home.sh'; glance_row 20 '  ' '#' '$H/gla
 _lg=$(SPARK_LANG=es sh "$SH" panel notes --list 2>&1 | sed -n 1p); _lf=$H/.local/state/spark-shell/lang/es.sh
 [ -s "$_lf" ] && ok "language: the catalog is generated once into the state folder" || bad "language: state file" "$(ls -R "$H/.local/state" 2>&1 | head -5)"
 # the jq pages take the catalog by file: as an argument it passed 128 KB and System stood empty in Spanish
-_lgrows() { printf '%s\n' '{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"spark-shell://system/rows"}}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://system/rows/space"}}' | SPARK_LANG=$1 sh "$SH" provide system 2>/dev/null | jq -rs '[.[] | select(.id == 1 or .id == 2) | .result.contents[0].text | fromjson | .rows | length] | join(" ")' 2>/dev/null || :; }
+_lgrows() { printf '%s\n' '{"jsonrpc":"2.0","id":0,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}' '{"jsonrpc":"2.0","method":"notifications/initialized"}' '{"jsonrpc":"2.0","id":1,"method":"resources/read","params":{"uri":"spark-shell://system/rows"}}' '{"jsonrpc":"2.0","id":2,"method":"resources/read","params":{"uri":"spark-shell://system/rows/space"}}' > "$H/lg.$1.in"; SPARK_LANG=$1 sh "$SH" provide system < "$H/lg.$1.in" > "$H/lg.$1.out" 2> "$H/lg.$1.err" && echo 0 > "$H/lg.$1.rc" || echo $? > "$H/lg.$1.rc"; jq -rs '[.[] | select(.id == 1 or .id == 2) | .result.contents[0].text | fromjson | .rows | length] | join(" ")' 2>/dev/null < "$H/lg.$1.out" || :; }
 _lges=$(_lgrows es); _lgen=$(_lgrows en)
 case $_lges in ''|'0 0') _lgok='' ;; *) _lgok=1 ;; esac
-[ -n "$_lgok" ] && [ "$_lges" = "$_lgen" ] && ok "language: System and its space page have rows in Spanish as in English ($_lges)" || bad "language: system provider empty in es" "es=$_lges en=$_lgen"
+[ -n "$_lgok" ] && [ "$_lges" = "$_lgen" ] && ok "language: System and its space page have rows in Spanish as in English ($_lges)" || bad "language: system provider empty in es" "es=$_lges en=$_lgen; es exit $(cat "$H/lg.es.rc"), $(wc -c < "$H/lg.es.out" | tr -d ' ') bytes out; err: $(tail -c 400 "$H/lg.es.err" | tr '\n' ' ')"
 # a language chosen while a page and the bar stand open: the page's next answer and the bar's next line say it, with
 # no reopen; the runtime folder's spark-shell.lang tells what stands open (home and the bar follow it at their tick)
 printf 'LANG_UI=en\n' > "$H/.config/spark-shell/config"; mkdir -p "$XDG_RUNTIME_DIR"; rm -f "$XDG_RUNTIME_DIR/spark-shell.lang"   # a session's runtime folder stands
@@ -7942,6 +7942,24 @@ done
 # no module starts a session by itself: what is left running goes through apart, the one place that sheds
 _apg=$(grep -n 'setsid' "$REPO"/src/*.sh /dev/null | grep -v "^$REPO/src/core.sh:" || :)
 [ -z "$_apg" ] && ok "no module calls setsid by itself: what a call leaves running starts through apart" || bad "a launch past apart" "$_apg"
+# a tool that reads a file of anyone's (files_tool, src/preview.sh) holds nothing of a dialog's: 8 and 9 were closed for
+# it and 12 went through, with the three names (v0.203). Its status and its output stay the call's
+if command -v python3 >/dev/null 2>&1; then
+    rm -f "$H/apart.out"
+    _fto=$(python3 -I -c 'import os, subprocess, sys
+for fd in (8, 9, 12):
+    os.dup2(os.open(sys.argv[1], os.O_RDONLY | os.O_NONBLOCK), fd)
+env = dict(os.environ, SPARK_SHELL_AUTH_AGENT_FD="8", SPARK_SHELL_AUTH_FD="9", SPARK_SHELL_LIFETIME_FD="12")
+sys.exit(subprocess.run(sys.argv[2:], pass_fds=(8, 9, 12), env=env).returncode)' "$H/apart.held" \
+        sh -c 'REPO=$1; . "$1/src/core.sh"; . "$1/src/preview.sh"; FILES_TOOL_T=20
+            files_tool sh "$2/apart-child" "$2/apart.out" </dev/null; echo "child $?"; files_tool sh -c "echo said; exit 7" </dev/null; echo "status $?"' files "$REPO" "$H" 2>&1) || :
+    grep -qx ran "$H/apart.out" && ! grep -q 'apart\.held' "$H/apart.out" && ! grep -q '^SPARK_SHELL_' "$H/apart.out" \
+        && [ "$_fto" = "child 0
+said
+status 7" ] \
+        && ok "files_tool beside a dialog's descriptors 8, 9 and 12: the tool holds none of them nor their names; its output and its status are the call's" \
+        || bad "files_tool holds a dialog's" "$_fto | $(tr '\n' ' ' < "$H/apart.out" 2>&1)"
+fi
 # the accounts helper's root rule: every way sudo -l says "every command as root" counts (Debian's (ALL : ALL) ALL was
 # missed once, so an administrator who may not run everything could change one who may), a single command does not
 _ra=$(sed -n "s/^ROOT_ALL='\(.*\)'$/\1/p" "$REPO/template/usr/local/lib/spark-shell/accounts")
@@ -8718,7 +8736,7 @@ STUB
 cat > "$H/pvb/mpv" <<'STUB'
 #!/bin/sh
 echo "$*" >> "$HOME/mpv.log"; us=$(printf '\037')
-case $* in *--lavfi-complex=*) [ -z "${SLOW_WAVE:-}" ] || sleep 8 ;; esac   # a long sound's waveform (#124)
+case $* in *--lavfi-complex=*) [ -z "${SLOW_WAVE:-}" ] || sleep 8.25 ;; esac   # a long sound's waveform (#124); a time no other test sleeps, to find it by
 for a; do case $a in --vo-image-outdir=*) cp "$REPO_PNG" "${a#*=}/00000001.png" ;; --no-video) exec sleep 41 ;; esac; done
 for a; do f=$a; done
 case $* in *--wayland-app-id=spark-preview*) [ -z "${VIDEO_PLAYS:-}" ] || sleep "$VIDEO_PLAYS" ;; esac   # a video that plays on (#172)
@@ -8823,6 +8841,11 @@ mcpv "$(call 2 files_play "$(jq -cn --arg p "$PVR/song.flac" '{path: $p, at: 12.
 _t0=$(date +%s); ( SLOW_WAVE=1 mcpv "$(pvr 2 "$PVR/song.flac")" ); _t1=$(date +%s)
 page 2 | jq -e '(.sound.picture | endswith("-sound.png")) and .sound.wave == 160 and .play.name == "files_play" and .seconds == 20.5' >/dev/null && [ $((_t1 - _t0)) -le 5 ] \
     && ok "provide files: a long sound's page comes at once with its facts and Play, its waveform drawn aside at an idle priority and named for the dialog to draw when it is there (#124)" || bad "preview sound aside" "$((_t1 - _t0)) s $(page 2)"
+# the tool drawing it ends with its provider: only the shell around it was ended, so mpv drew on under init for its whole
+# time, 300 s for a real sound, with nobody to read the picture (v0.203)
+_i=0; while [ "$_i" -lt 10 ] && ps -A -o args= 2>/dev/null | grep -q '^sleep 8\.25$'; do sleep 0.1; _i=$((_i + 1)); done
+! ps -A -o args= 2>/dev/null | grep -q '^sleep 8\.25$' \
+    && ok "provide files: a sound's picture still being drawn when its provider ends is ended with it, and all it started, within a second" || bad "sound tool runs on" "$(ps -A -o pid=,args= 2>/dev/null | grep 'sleep 8\.25\|[m]pv ' | head -5)"
 # a picture stopped before it is drawn takes its folder with it: mpv's folder stayed in the temp folder, the picture in it, each time
 _st=$(tmpd); rm -rf "$F2/.cache/spark-shell"; ( TMPDIR=$_st SLOW_WAVE=1 mcpv "$(pvr 2 "$PVR/song.flac")" )
 _i=0; while [ "$_i" -lt 100 ] && [ -n "$(ls -A "$_st")" ]; do sleep 0.1; _i=$((_i + 1)); done   # ten seconds: a loaded runner took more than three (Void's row, 2026-11-26)

@@ -28,9 +28,21 @@ files_kind() {   # files_kind PATH -> its kind, text or other
     elif command -v file >/dev/null 2>&1 && file -b --mime-type -- "$1" 2>/dev/null | grep -q '^text/'; then echo text
     else echo other; fi
 }
-files_tool() {   # files_tool CMD... -- CMD timed out, idle under FILES_IDLE; a reader of a file that is anyone's holds neither of a dialog's endpoints
+files_tool() { ( files_tool_be here "$@" ); }   # files_tool CMD... -- CMD as files_tool_be starts it, its status and its output this call's
+files_tool_be() {   # files_tool_be here|apart CMD... -- this shell becomes CMD: timed out, idle under FILES_IDLE, and a reader of a file
+    # that is anyone's holds nothing of a dialog's: not its two endpoints, not its lifetime descriptor past 9, which sh
+    # cannot name and which went through to it (v0.203), nor their names. apart: at the head of a group of its own, so
+    # the one who started it can end it and all it started
+    _ftw=$1; shift
     if [ -n "${FILES_IDLE:-}" ]; then set -- nice -n 19 "$@"; ! command -v ionice >/dev/null 2>&1 || set -- ionice -c 3 "$@"; fi
-    if command -v timeout >/dev/null 2>&1; then timeout "$FILES_TOOL_T" "$@" 8>&- 9>&-; else "$@" 8>&- 9>&-; fi
+    if command -v timeout >/dev/null 2>&1; then set -- timeout "$FILES_TOOL_T" "$@"; fi
+    if [ -r "${REPO:-}/lib/apart.py" ] && command -v python3 >/dev/null 2>&1; then exec python3 -I "$REPO/lib/apart.py" "$_ftw" "$@"; fi
+    unset SPARK_SHELL_AUTH_FD SPARK_SHELL_AUTH_AGENT_FD SPARK_SHELL_LIFETIME_FD
+    exec "$@" 8>&- 9>&-
+}
+files_tool_end() {   # files_tool_end PID -- the tool files_tool_be started under PID ended, with all it started where it leads a group
+    case $1 in ''|*[!0-9]*) return 0 ;; esac
+    kill -- "-$1" 2>/dev/null || kill "$1" 2>/dev/null || :
 }
 files_say() { jq -cn --arg s "$1" '{say: $s}' > "$TMP/page.json"; }   # files_say WHY -- page.json: no preview
 provide_page() {   # provide_page SECTION ROW-ID -> the row's page
@@ -295,13 +307,15 @@ files_sound_draw() {   # files_sound_draw PATH BASE -- BASE-sound.png, drawn asi
         files_sound_stop
     fi
     (
-        FILES_IDLE=1; FILES_TOOL_T=$FILES_SOUND_T; _fsd=$(mktemp -d) || exit 0; _fsp=$2-sound.pid
-        trap 'rm -rf "$_fsd" "$_fsp"' EXIT; trap 'exit 143' TERM
+        FILES_IDLE=1; FILES_TOOL_T=$FILES_SOUND_T; _fsd=$(mktemp -d) || exit 0; _fsp=$2-sound.pid; _fst=
+        # the tool ends with this job, however the job ends: only the shell around it was ended once, and mpv drew on
+        # for its whole time with nobody to read the picture
+        trap 'files_tool_end "$_fst"; rm -rf "$_fsd" "$_fsp"' EXIT; trap 'exit 143' TERM
         # shellcheck disable=SC2086   # MPV_SAFE is options, split on purpose
-        files_tool mpv $MPV_SAFE --untimed --really-quiet --ao=null --vo=image --vo-image-format=png --vo-image-outdir="$_fsd" \
+        files_tool_be apart mpv $MPV_SAFE --untimed --really-quiet --ao=null --vo=image --vo-image-format=png --vo-image-outdir="$_fsd" \
             --lavfi-complex="[aid1]asplit[a][b];[a]showwavespic=s=1600x${FILES_WAVE_PX}:split_channels=0:colors=white:scale=sqrt[w];[b]showspectrumpic=s=1600x512:legend=0:fscale=log:scale=log[s];[w][s]vstack=inputs=2[vo]" \
             -- "$1" </dev/null >/dev/null 2>&1 &
-        echo "$!" > "$2-sound.pid"; wait "$!"
+        _fst=$!; echo "$_fst" > "$2-sound.pid"; wait "$_fst"; _fst=
         mv "$_fsd/00000001.png" "$2-sound.png.new" 2>/dev/null && mv "$2-sound.png.new" "$2-sound.png"   # whole or not there
     ) </dev/null >/dev/null 2>&1 &
     echo "$! $2" > "$TMP/sound.job"
@@ -311,7 +325,7 @@ files_sound_wait() { _fsw=0; while [ "$_fsw" -lt 15 ] && [ ! -f "$1-sound.png" ]
 files_sound_stop() {
     [ -f "$TMP/sound.job" ] || return 0
     read -r _fsj _fsb < "$TMP/sound.job"
-    [ ! -f "$_fsb-sound.pid" ] || kill "$(cat "$_fsb-sound.pid")" 2>/dev/null || :
+    [ ! -f "$_fsb-sound.pid" ] || files_tool_end "$(cat "$_fsb-sound.pid")"
     kill "$_fsj" 2>/dev/null || :; rm -f "$TMP/sound.job"
 }
 files_time() { awk -v s="$1" 'BEGIN { s = int(s + 0.5); h = int(s / 3600); m = int(s % 3600 / 60); if (h > 0) printf "%d:%02d:%02d", h, m, s % 60; else printf "%d:%02d", m, s % 60 }'; }   # files_time SECONDS -> 3:45, 1:02:03

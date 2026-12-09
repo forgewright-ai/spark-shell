@@ -1,0 +1,33 @@
+# spark-shell deny -- the lock, read once a day. ci.yml runs cargo-deny when a
+# change touches a part; a crate withdrawn upstream, or a new advisory,
+# changes nothing here and still fails that step on every pull request with
+# a Rust change (serde 1.0.229, withdrawn 2026-12-08: nearly four hours of
+# red runs before anyone knew). This run is main's alone: the same action,
+# the same deny.toml of each part, and a red run here is the news: GitHub
+# mails a failed scheduled run to the person who last changed this file,
+# and a landing reads the last run of the workflow named deny. It is no
+# check of a pull request, writes nothing and opens no issue: an advisory
+# is not said in public by this repository before its fix is in.
+name: deny
+on:
+  schedule:
+    - cron: '17 11 * * *'   # every day, 11:17 UTC, before the working day
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  deny:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [dialog, wallpaper, winpad, guard, ear, bar]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
+      - name: cargo-deny (advisories, licences, no network crate)
+        uses: EmbarkStudios/cargo-deny-action@bb119f768ea239e765aeaef5769558d4f21213aa   # v2.1.5
+        with:
+          manifest-path: component/${{ matrix.part }}/Cargo.toml

@@ -1,5 +1,30 @@
 # Changelog
 
+## v0.203.1
+
+- A sound's picture still being drawn when its file's page closes stops
+  at once; it ran on unseen for up to five minutes. A program that reads
+  a file for its preview keeps none of the open files of what started
+  it.
+
+## v0.203
+
+- The on-screen keyboard is laid out like a real one: a 65% on a
+  landscape screen at a real key's size, and a 60% on a portrait
+  screen, as large as fits. The size comes from the screen's own
+  measurements, so a key is the same size on any screen.
+- Shift and caps work as on a real keyboard, and each key shows its
+  shifted symbol. Fn gives the keys a small keyboard lacks: the arrows,
+  home, end, page up and down, delete and the backtick.
+- When its screen goes, the keyboard moves to the next one and is laid
+  out for it.
+
+## v0.202.2
+
+- A notification brought back from the list shows without its buttons,
+  and its app is told it closed only once. An app can no longer replace
+  or close another app's notification.
+
 ## v0.202.1
 
 - What a page or a key leaves running, such as the bar or a browser,
