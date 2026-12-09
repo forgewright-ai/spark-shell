@@ -3993,6 +3993,14 @@ if [ -n "$py3" ]; then   # a bare container has no python3 (debian, arch, void):
         && ok "theme saver: without a python3 that runs it, a saver is refused, the config left" || bad "saver no python" "rc=$rc $out"
     rc=0; out=$(PATH="$H/nopy:$H/lx:$PATH" sh "$SH" theme saver clock 2>&1) || rc=$?
     [ "$rc" = 0 ] && [ "$out" = 'idle screen shows the clock alone' ] && grep -qx 'DISPLAY_SAVER=clock' "$HOME/.config/spark-shell/config" && ok "theme saver clock: always possible, python3 or not" || bad "saver clock" "rc=$rc $out"
+    # a saver no name takes in the config: theme's verbs read it as clock, say so once and set it again; others refuse in one line
+    grep -v '^DISPLAY_SAVER=' "$HOME/.config/spark-shell/config" > "$H/cfg.sv"; printf 'DISPLAY_SAVER=nope\n' >> "$H/cfg.sv"; cp "$H/cfg.sv" "$HOME/.config/spark-shell/config"
+    rc=0; out=$(PATH="$H/lx:$PATH" sh "$SH" status 2>&1) || rc=$?
+    rc2=0; out2=$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" theme saver art 2>&1) || rc2=$?
+    [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qxF "spark-shell: DISPLAY_SAVER=nope in $HOME/.config/spark-shell/config: clock, art, or one of spark starfield drift" \
+        && [ "$rc2" = 0 ] && printf '%s\n' "$out2" | grep -qx 'idle screen shows the art, the clock over it' && [ "$(printf '%s\n' "$out2" | grep -c 'DISPLAY_SAVER=nope.*clock until it is set')" = 1 ] && grep -qx 'DISPLAY_SAVER=art' "$HOME/.config/spark-shell/config" \
+        && ok "theme saver over a saver no name takes: read as clock and said once, set again; another verb refuses in one line" || bad "saver mend" "rc=$rc $out | rc2=$rc2 $out2"
+    sh "$SH" theme saver clock >/dev/null 2>&1 || :
     # the verb before v0.193 still sets it, and names the new one on stderr
     rc=0; out=$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" desktop display saver art 2>"$H/saver.err") || rc=$?
     [ "$rc" = 0 ] && [ "$out" = 'idle screen shows the art, the clock over it' ] && grep -qx 'DISPLAY_SAVER=art' "$HOME/.config/spark-shell/config" \
