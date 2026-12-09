@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.205.3
 
 - The text size and the bar size show their sample sizes in every
   language, not only in English. Elsewhere they drew a gauge.
