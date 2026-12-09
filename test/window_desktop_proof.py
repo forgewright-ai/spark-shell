@@ -881,6 +881,26 @@ def main():
                 if len(corner3) == 1:
                     click(cbox3[0] + corner3[0][0] + corner3[0][1] / 2, cbox3[1] + cbox3[3] / 2)
                     ok(settle(lambda: node(w)["type"] == "con"), "a click on tile-or-float where it was dragged tiles it again (v0.176)", node(w)["type"])
+
+        # the pad on top (#a4-pad-up, #44): the key toward its edge leads to it, Up from the top half parks the window;
+        # Down at the bottom goes no further. The walk is the one v0.175 gave every edge, read again here
+        said = spark("desktop", "pad", "place", "top center", "0", "36")
+        ok("top" in said, "the pad moved to the top edge", said)
+        msg("workspace 7")
+        k = open_foot()
+        time.sleep(0.5)
+        top = places(workspace_of(k)["rect"])
+        key("max")   # a new window may float in a free half (#262): the walk starts from the whole area, as the spec has it
+        for word, where in [("up", "top half"), ("up", "minimized"), ("restore", "top half"), ("down", "maximized"),
+                            ("down", "bottom half"), ("down", "bottom half")]:
+            said = key(word)
+            n = node(k)
+            ws = workspace_of(k)["name"]
+            if where == "minimized":
+                ok(ws == "__i3_scratch" and "on the pad" in said, "pad on top, %s: foot is on the pad" % word, (ws, said))
+            else:
+                ok(ws != "__i3_scratch" and fills(rect(n), top[where]),
+                   "pad on top, %s: foot is %s, never the pad past the bottom" % (word, where), (rect(n), said))
     except Exception:
         # Keep the compositor's own failure visible in CI when a client can
         # only report that its Wayland connection disappeared.
