@@ -277,7 +277,10 @@ in the dialog, a tap on any line brings it, for a request or an answer.
 For every other app, an on-screen keyboard docks at the screen's foot
 and types into the window in focus: Super+k, the keyboard button the bar
 shows where a touchscreen is, or the keyboard page show and hide it. It
-keeps nothing typed; the lock and the password keypads stay its own.
+is a 65% on a landscape screen and a 60% on a portrait one, at a real
+key's size where it fits; fn gives the arrows, home, end, page up and
+down, delete and the backtick. It keeps nothing typed; the lock and the
+password keypads stay its own.
 
 ## Keys
 
