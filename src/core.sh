@@ -25,7 +25,7 @@ apart() {
     for _apf in /dev/fd/*; do
         case ${_apf##*/} in ?) ;; *) if [ -p "$_apf" ] || [ -S "$_apf" ]; then _apw=held; fi ;; esac
     done
-    if [ -n "$_apw" ] && command -v python3 >/dev/null 2>&1; then
+    if [ -n "$_apw" ] && [ -r "${REPO:-}/lib/apart.py" ] && command -v python3 >/dev/null 2>&1; then   # no file to run: the sh close, never a launch that starts nothing
         exec python3 -I "$REPO/lib/apart.py" "$_aph" "$@"
     fi
     exec 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&-
