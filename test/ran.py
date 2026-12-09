@@ -18,7 +18,7 @@ LINUX = ("linux", "debian", "ubuntu", "arch", "void", "fedora", "opensuse")
 COUNT = re.compile(r"shell_test: (\d+) ok, (\d+) failed\s*$", re.M)
 TOTAL = re.compile(r"shell_test: (\d+) ok, (\d+) failed \(\d+ completed parts\)\s*$", re.M)
 NOPROC = re.compile(r"shell_test: skipped: no /proc \((\d+) checks?\)\s*$", re.M)
-HELD = re.compile(r"test/held\.py\s+.*shell_test\.sh")
+HELD = re.compile(r"held[.]py\s+.*shell_test[.]sh")   # the run line of a row that ran the suite under test/held.py
 
 
 def suite(log):
