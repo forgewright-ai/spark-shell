@@ -45,7 +45,11 @@ jobs:
     # runs, so it is not asked about itself. main's push of a commit that
     # passed every job already, in its branch's push run, runs none again:
     # the same commit is the same tree, the same workflows included, and a
-    # second run of it found nothing the first did not (v0.174.3)
+    # second run of it found nothing the first did not (v0.174.3). A push
+    # that writes pins and nothing else, onto a commit whose run failed by
+    # those pins alone, takes the pin lane (test/pin_round.py): the rows ran
+    # on its parent, on the same files and the same builds, so only the
+    # builds it pins run again, and hold their bytes to the new pins
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -69,9 +73,14 @@ jobs:
           PR_BASE: ${{ github.event.pull_request.base.sha }}
           SHA: ${{ github.sha }}
           REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -eu
+          # the finished push runs of a commit in this repository, the newest first; a run's jobs, each one's last try
+          runs_of() { gh api "repos/$REPO/actions/workflows/ci.yml/runs?head_sha=$1&event=push&status=completed&per_page=20" \
+              --jq ".workflow_runs[] | select(.head_sha == \"$1\" and .head_repository.full_name == \"$REPO\" and .id != $RUN_ID) | .id" 2>/dev/null || :; }
+          jobs_of() { gh api "repos/$REPO/actions/runs/$1/jobs?filter=latest&per_page=100" 2>/dev/null || :; }
           base=''
           case $EVENT in
               pull_request) base=$PR_BASE ;;
@@ -88,9 +97,42 @@ jobs:
                       --jq '(.jobs | length) > 0 and all(.jobs[]; .conclusion == "success")' 2>/dev/null | grep -qx true; then full=$id; break; fi
               done
           fi
-          if [ -n "$full" ]; then
+          # a push that writes pins alone: its parent's run, when it failed by those pins, all of them and no other, and
+          # by nothing else. On a branch every job the parent's lane asked for must have passed there; a branch with no
+          # merge-base names no lane, and then, as on main, the parent's run must have run every job. On main this
+          # commit's own pin lane run must have passed too. Anything else runs as before
+          pinned=''; parts=''
+          if [ "$EVENT" = push ] && [ -z "$full" ]; then parts=$(python3 -I test/pin_round.py parts); fi
+          if [ -n "$parts" ]; then
+              parent=$(git rev-parse HEAD^)
+              asked=''
+              if [ -n "$base" ] && git rev-parse --verify --quiet "$base^{commit}" >/dev/null; then
+                  git diff --no-renames --name-only "$base" "$parent" > "$RUNNER_TEMP/parent.changed"
+                  if grep -q '^\.github/' "$RUNNER_TEMP/parent.changed" || grep -qxF test/lane.sh "$RUNNER_TEMP/parent.changed"; then asked=$(sh test/lane.sh --full | sed -n 's/^jobs=//p')
+                  else asked=$(sh test/lane.sh --base "$base" --at "$parent" | sed -n 's/^jobs=//p'); fi
+              fi
+              for id in $(runs_of "$parent"); do
+                  # shellcheck disable=SC2086   # the jobs asked for, a word each
+                  if said=$(jobs_of "$id" | python3 -I test/pin_round.py parent "$parts" $asked); then
+                      if [ "$REF" != refs/heads/main ]; then pinned=$id; break; fi
+                      [ "$said" = full ] || continue
+                      for own in $(runs_of "$SHA"); do
+                          # shellcheck disable=SC2086   # the parts, a word each
+                          if jobs_of "$own" | python3 -I test/pin_round.py landed $parts >/dev/null; then pinned=$id; full=$own; break 2; fi
+                      done
+                  fi
+              done
+          fi
+          if [ -n "$full" ] && [ -n "$pinned" ]; then
+              printf 'lane=already\njobs=\n' > "$RUNNER_TEMP/lane"
+              echo "ci: $SHA writes the pins of $parts alone; its parent passed every row in run $pinned and its builds hold in run $full: nothing runs twice"
+          elif [ -n "$full" ]; then
               printf 'lane=already\njobs=\n' > "$RUNNER_TEMP/lane"
               echo "ci: $SHA passed every job in run $full: nothing runs twice"
+          elif [ -n "$pinned" ]; then
+              # shellcheck disable=SC2086   # the parts, a word each
+              printf 'lane=pin\nwhy=%s\njobs= %s \n' "the pins of $parts alone, after run $pinned" "$(python3 -I test/pin_round.py jobs $parts)" > "$RUNNER_TEMP/lane"
+              echo "ci: $SHA writes the pins of $parts alone, and its parent's run $pinned failed by those pins and nothing else: only their builds run"
           elif [ -z "$base" ]; then
               sh test/lane.sh --full > "$RUNNER_TEMP/lane"
           elif ! git rev-parse --verify --quiet "$base^{commit}" >/dev/null; then
@@ -150,7 +192,7 @@ jobs:
       - name: ascii docs
         run: |
           tab=$(printf '\t')
-          for f in README.md CHANGELOG.md CREDITS.md LICENSE config.example allowed-signers spark-shell src/*.sh test/shell_test.sh test/dialog_build.sh test/dialog_sbom.sh test/wallpaper_build.sh test/winpad_build.sh test/guard_build.sh test/bar_build.sh test/desktop_proof.sh test/lane.sh test/prove.sh test/tag.sh test/reds.sh test/pin.sh test/pin_image.py test/dialog_pty.py lib/terminal.py test/terminal_test.py lib/saver.py test/saver_test.py lib/office.py test/office_test.py $(find template distro gallery/theme component/theme/src component/theme/tests component/keyboard/src component/session/src component/dialog/src component/dialog/tests component/wallpaper/src component/winpad/src component/bar/src -type f ! -name '*.txt' | sort) component/Cargo.toml component/theme/Cargo.toml component/theme/rust-toolchain.toml component/keyboard/Cargo.toml component/keyboard/rust-toolchain.toml component/session/Cargo.toml component/session/rust-toolchain.toml component/dialog/Cargo.toml component/dialog/deny.toml component/dialog/dialog.env component/dialog/rust-toolchain.toml component/wallpaper/Cargo.toml component/wallpaper/deny.toml component/wallpaper/wallpaper.env component/wallpaper/rust-toolchain.toml component/winpad/Cargo.toml component/winpad/deny.toml component/winpad/winpad.env component/winpad/rust-toolchain.toml component/bar/Cargo.toml component/bar/deny.toml component/bar/bar.env component/bar/rust-toolchain.toml; do
+          for f in README.md CHANGELOG.md CREDITS.md LICENSE config.example allowed-signers spark-shell src/*.sh test/shell_test.sh test/dialog_build.sh test/dialog_sbom.sh test/wallpaper_build.sh test/winpad_build.sh test/guard_build.sh test/bar_build.sh test/desktop_proof.sh test/lane.sh test/prove.sh test/tag.sh test/reds.sh test/pin.sh test/pin_image.py test/pin_round.py test/dialog_pty.py lib/terminal.py test/terminal_test.py lib/saver.py test/saver_test.py lib/office.py test/office_test.py $(find template distro gallery/theme component/theme/src component/theme/tests component/keyboard/src component/session/src component/dialog/src component/dialog/tests component/wallpaper/src component/winpad/src component/bar/src -type f ! -name '*.txt' | sort) component/Cargo.toml component/theme/Cargo.toml component/theme/rust-toolchain.toml component/keyboard/Cargo.toml component/keyboard/rust-toolchain.toml component/session/Cargo.toml component/session/rust-toolchain.toml component/dialog/Cargo.toml component/dialog/deny.toml component/dialog/dialog.env component/dialog/rust-toolchain.toml component/wallpaper/Cargo.toml component/wallpaper/deny.toml component/wallpaper/wallpaper.env component/wallpaper/rust-toolchain.toml component/winpad/Cargo.toml component/winpad/deny.toml component/winpad/winpad.env component/winpad/rust-toolchain.toml component/bar/Cargo.toml component/bar/deny.toml component/bar/bar.env component/bar/rust-toolchain.toml; do
             if LC_ALL=C grep -n "[^ -~${tab}]" "$f"; then
               echo "non-ASCII in $f"; exit 1; fi; done
       - name: the catalogs hold (every message in each lang/*.po, placeholders and plural forms)
@@ -175,6 +217,8 @@ jobs:
           sudo install -m 755 "$RUNNER_TEMP/shellcheck-v0.11.0/shellcheck" /usr/local/bin/shellcheck
           shellcheck --version | sed -n '2p'
           shellcheck -x -S warning -e SC1107 spark-shell lib/shim/xterm test/shell_test.sh test/dialog_build.sh test/dialog_sbom.sh test/wallpaper_build.sh test/winpad_build.sh test/guard_build.sh test/bar_build.sh test/desktop_proof.sh test/wifi_proof.sh test/login_upgrade_proof.sh test/dhcp_proof.sh test/gate.sh test/lane.sh test/prove.sh test/tag.sh test/reds.sh test/pin.sh test/semantic_measure.sh .githooks/pre-push
+      - name: the pin round's verdicts hold (test/pin_round.py's own cases)
+        run: python3 -I test/pin_round.py
       - name: no redirection after its file's open, no descriptor of 10 or more, in any sh file (#93)
         run: python3 -I test/shell_lint.py
       - name: zizmor over .github/workflows
@@ -683,8 +727,8 @@ jobs:
     # renders in two palettes, the host against stub providers), the release
     # binary dialog-build made at a pty against spark-shell's own providers
     # with no network, and cargo-deny.
-    needs: [lint, plan, dialog-build]
-    if: contains(format(' {0} ', needs.plan.outputs.jobs), ' dialog ')
+    needs: [lint, plan, pins, dialog-build]   # pins: the build passed, or failed by its pin alone and left its binary
+    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.pins.result == 'success' && contains(format(' {0} ', needs.plan.outputs.jobs), ' dialog ') }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -993,26 +1037,49 @@ jobs:
         with:
           manifest-path: component/bar/Cargo.toml
   pins:
-    # the builds' word before the long jobs start. A component whose binary is
-    # not the one its pin names fails its build job, and that job's last line
-    # is the pin to write: the run ends here, three minutes in, and no row
-    # runs for a tree that cannot be green. Builds the lane did not ask for
-    # are skipped, and pass. A job that needs this one spells out lint's
+    # the builds' word before the long jobs start. A build that failed stops
+    # the run here, and no row runs for a tree that cannot be built. One that
+    # failed at its pin step alone does not: its binary is built, twice, the
+    # same bytes, and kept; only the line that names it is old. The rows run
+    # on it, the build job stays red with the pin to write as its last line,
+    # and green fails by it. The commit that writes the pin then takes the
+    # pin lane (the plan job, test/pin_round.py). Builds the lane did not ask
+    # for are skipped, and pass. A job that needs this one spells out lint's
     # result and this one's: in the fast lane the builds before it are
     # skipped, and a job left to the default would skip with them.
     needs: [dialog-build, wallpaper, winpad, guard, ear, bar]
     if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
     runs-on: ubuntu-latest
-    timeout-minutes: 2
+    timeout-minutes: 3
+    permissions:
+      contents: read
+      actions: read   # this run's jobs: which step a build failed at
     steps:
-      - name: every build that ran is the binary its pin names
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
+      - name: every build that ran is the binary its pin names, or would be with its pin written
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+          GH_TOKEN: ${{ github.token }}
         run: |
+          set -eu
           case " $RESULTS " in
-              *" failure "*|*" cancelled "*) echo "ci: a build did not pass, or its pin is not written: $RESULTS"; exit 1 ;;
+              *" cancelled "*) echo "ci: a build was cancelled: $RESULTS"; exit 1 ;;
+              *" failure "*) ;;
+              *) echo "ci: the builds hold ($RESULTS)"; exit 0 ;;
           esac
-          echo "ci: the builds hold ($RESULTS)"
+          # a failed build: by its pin step alone, or not. The steps of a job just over are read three times at most
+          said=''
+          for try in 1 2 3; do
+              if said=$(gh api "repos/$REPO/actions/runs/$RUN_ID/jobs?filter=latest&per_page=100" | python3 -I test/pin_round.py builds); then
+                  case $said in stale\ *) echo "ci: ${said#stale } built, and the pin is old: the rows run on this run's builds, and the build job's last line is the pin to write"; exit 0 ;; esac
+              fi
+              [ "$try" = 3 ] || sleep 10
+          done
+          echo "ci: a build did not pass ($RESULTS): ${said:-its steps could not be read}"; exit 1
   green:
     # the one name a ruleset on main can require: it needs every job above.
     # A job the plan asked for must have passed; one it did not ask for is
