@@ -6,6 +6,12 @@
   and its app is told it closed only once. An app can no longer replace
   or close another app's notification.
 
+## v0.202.1
+
+- What a page or a key leaves running, such as the bar or a browser,
+  starts apart from the call that started it and keeps none of its
+  open files.
+
 ## v0.202
 
 - An on-screen keyboard docks at the screen's foot and types into the

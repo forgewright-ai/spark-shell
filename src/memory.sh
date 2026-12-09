@@ -76,7 +76,7 @@ memory_run() {   # the guard until it ends, its pid in the pid file, each of its
 memory_start() {   # memory_start LOG -- layout_start's: the guard for the desktop about to start, where it is on and can run
     memory_can || return 0
     ! memory_pid >/dev/null || return 0
-    memory_run >/dev/null 2>"$1" </dev/null &
+    memory_run >/dev/null 2>"$1" </dev/null 8>&- 9>&- &
 }
 memory_start_in_session() { wm_exec "$REPO/spark-shell desktop memory start" >/dev/null 2>&1; }   # the guard for a session that runs, started through sway as the bar is; false where sway does not answer
 memory_stop() {   # the guard ended, two seconds at most; its notifications end with its lines

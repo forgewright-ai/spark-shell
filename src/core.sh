@@ -1,6 +1,7 @@
 # shellcheck extended-analysis=false
 # --- core: the paths, the rows, the flags, the temp folder and the traps
 # sets: CONFIG CONFIG_DIR LAYOUT_NOT_APPS LAYOUT_ON LAYOUT_SHELLS MODE NL OS PULSE ROOT SPARK_CONFIG_DIR STATE_DIR TAB THEME_ENV TMP VERBOSE YES
+# reads: REPO
 OS=$(uname -s)
 CONFIG_DIR=${XDG_CONFIG_HOME:-$HOME/.config}/spark-shell
 CONFIG=$CONFIG_DIR/config
@@ -8,6 +9,31 @@ SPARK_CONFIG_DIR=${XDG_CONFIG_HOME:-$HOME/.config}/spark
 THEME_ENV=$SPARK_CONFIG_DIR/theme.env
 STATE_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/spark-shell
 mkdir_private() { [ -d "$1" ] || (umask 077 && mkdir -p "$1"); }   # mkdir_private DIR -- 0700, when absent
+# What a call starts and leaves running holds nothing of its starter's: no descriptor past 2, and none of the names a
+# dialog's host gives its provider for them (its consent and agent endpoints at 9 and 8, its lifetime pipe past 9,
+# where a dash redirection cannot name it). A bar, a pad or a browser started from a page would else keep the page's
+# endpoints for as long as it runs, and hand them to all it starts.
+#   apart CMD... </dev/null >/dev/null 2>&1 &     CMD in a session of its own; $! is CMD's own pid
+# The caller says where 0, 1 and 2 go and adds the &: apart never returns, so it is only ever a background job's or
+# a subshell's last word. CMD is a program, not a function of this script. With nothing held past 9 and no name
+# said, or without python3, it closes 3 to 9 and leaves the session to setsid, or to a deaf ear for HUP.
+#   apart --here CMD...     the same, in its starter's session: for what its starter ends by pid or by group
+apart() {
+    _aph=apart; if [ "${1:-}" = --here ]; then _aph=here; shift; fi
+    # the whole close needs python3, and only where sh cannot do it: a pipe or a socket past 9 is held, or a host's name is said
+    _apw=${SPARK_SHELL_AUTH_FD:-}${SPARK_SHELL_AUTH_AGENT_FD:-}${SPARK_SHELL_LIFETIME_FD:-}
+    for _apf in /dev/fd/*; do
+        case ${_apf##*/} in ?) ;; *) if [ -p "$_apf" ] || [ -S "$_apf" ]; then _apw=held; fi ;; esac
+    done
+    if [ -n "$_apw" ] && [ -r "${REPO:-}/lib/apart.py" ] && command -v python3 >/dev/null 2>&1; then   # no file to run: the sh close, never a launch that starts nothing
+        exec python3 -I "$REPO/lib/apart.py" "$_aph" "$@"
+    fi
+    exec 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&-
+    unset SPARK_SHELL_AUTH_FD SPARK_SHELL_AUTH_AGENT_FD SPARK_SHELL_LIFETIME_FD
+    [ "$_aph" = apart ] || exec "$@"
+    if command -v setsid >/dev/null 2>&1; then exec setsid "$@"; fi
+    trap '' HUP; exec "$@"
+}
 TAB=$(printf '\t')
 NL='
 '

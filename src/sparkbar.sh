@@ -76,8 +76,7 @@ sparkbar_run() {   # spark-bar started in its own session, under its keeper; fal
         BAR_LOCK=$(sparkbar_file pid) BAR_STATE=$(sparkbar_file state)   # BAR_OVERFLOW as config_load read it
         unset BAR_PINS BAR_HIDE BAR_ORDER BAR_GAUGES   # the arrangement is each line's to say (arrange_read): a bar started with it would hand its line's loop the one of its start
         export BAR_INK BAR_REST SPARK_SHELL BAR_POSITION BAR_FONT BAR_FG BAR_ACCENT BAR_MUTED BAR_GROUND BAR_LIT BAR_ATTENTION BAR_ALERT BAR_ALPHA BAR_GAUGE_FULL BAR_GAUGE_LIGHT BAR_MOTION BAR_OVERFLOW BAR_TRAY_WIDTH BAR_TRAY_OUTPUT BAR_LOCK BAR_STATE
-        if command -v setsid >/dev/null 2>&1; then setsid sh -c "$SPARKBAR_KEEP" "$_sbc" </dev/null >/dev/null 2>"$_sblog" &
-        else ( trap '' HUP; exec sh -c "$SPARKBAR_KEEP" "$_sbc" ) </dev/null >/dev/null 2>"$_sblog" & fi
+        apart sh -c "$SPARKBAR_KEEP" "$_sbc" </dev/null >/dev/null 2>"$_sblog" &
     )
 }
 sparkbar_wake() {   # bar start, sway's: the bar up when it is not; never waited for
@@ -131,8 +130,7 @@ sparkbar_font_again() {   # sparkbar_font_again FONT -- the status loop's: its b
     [ "$1" != "$(cat "$(sparkbar_file font)" 2>/dev/null)" ] || return 0
     printf '%s\n' "$1" > "$(sparkbar_file font)"
     _sfa=font; case $1 in 'screen '*) _sfa='' ;; esac
-    if command -v setsid >/dev/null 2>&1; then setsid sh "$REPO/spark-shell" bar again $_sfa </dev/null >/dev/null 2>&1 &
-    else ( trap '' HUP; exec sh "$REPO/spark-shell" bar again $_sfa ) </dev/null >/dev/null 2>&1 & fi
+    apart sh "$REPO/spark-shell" bar again $_sfa </dev/null >/dev/null 2>&1 &
 }
 sparkbar_no_pins() {   # sparkbar_no_pins pin|unpin|hide|show|gauge|ungauge|move -> why it changes nothing here, in the verb's own words; nothing where spark-bar draws the bar and holds to them
     ! sparkbar_draws || return 0

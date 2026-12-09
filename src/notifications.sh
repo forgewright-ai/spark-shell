@@ -77,8 +77,7 @@ notify_serve() {   # notify_serve [--bus] -> false when the bus asked and no ser
         rm -rf "$TMP"   # no end of this shell comes after the exec to remove it
         exec python3 "$REPO/lib/notifications.py" "$(notify_file state)" "$(notify_file look)" ${_nsd:+"$_nsd" "$SPARKBAR_NOTIFY"} </dev/null >/dev/null 2>"$(notify_file log)" ;;
     esac
-    if command -v setsid >/dev/null 2>&1; then setsid python3 "$REPO/lib/notifications.py" "$(notify_file state)" "$(notify_file look)" ${_nsd:+"$_nsd" "$SPARKBAR_NOTIFY"} </dev/null >/dev/null 2>"$(notify_file log)" &
-    else ( trap '' HUP; exec python3 "$REPO/lib/notifications.py" "$(notify_file state)" "$(notify_file look)" ${_nsd:+"$_nsd" "$SPARKBAR_NOTIFY"} ) </dev/null >/dev/null 2>"$(notify_file log)" & fi
+    apart python3 "$REPO/lib/notifications.py" "$(notify_file state)" "$(notify_file look)" ${_nsd:+"$_nsd" "$SPARKBAR_NOTIFY"} </dev/null >/dev/null 2>"$(notify_file log)" &
 }
 notify_wait() { _nwn=0; until notify_pid >/dev/null; do [ "$_nwn" -lt 50 ] || return 1; sleep 0.1; _nwn=$((_nwn + 1)); done; }   # five seconds at most for a server asked for to be up
 notify_stale() {   # notify_stale PID -> true for a server that cannot draw on this desktop: one started under another compositor (a login before this one), or with no drawer where one runs now
@@ -146,8 +145,7 @@ notify_send() {
     [ -n "${WAYLAND_DISPLAY:-}" ] && command -v notify-send >/dev/null 2>&1 || return 0
     if [ -z "${4:-}" ]; then notify-send -a spark-shell ${_nsu:+-u critical -h "$_nsu"} -c "$1" -- "$2" "${3:-}" >/dev/null 2>&1 </dev/null || :; return 0; fi
     _nsc='k=$(notify-send -a spark-shell ${6:+-u critical -h "$6"} -c "$1" -A "default=$5" -- "$2" "$3" 2>/dev/null) || { notify-send -a spark-shell ${6:+-u critical -h "$6"} -c "$1" -- "$2" "$3"; exit 0; }; [ "$k" != default ] || exec "$0" desktop home "$4"'
-    if command -v setsid >/dev/null 2>&1; then setsid sh -c "$_nsc" "$REPO/spark-shell" "$1" "$2" "${3:-}" "$4" "${5:-open it}" "$_nsu" </dev/null >/dev/null 2>&1 &
-    else ( trap '' HUP; exec sh -c "$_nsc" "$REPO/spark-shell" "$1" "$2" "${3:-}" "$4" "${5:-open it}" "$_nsu" ) </dev/null >/dev/null 2>&1 & fi
+    apart sh -c "$_nsc" "$REPO/spark-shell" "$1" "$2" "${3:-}" "$4" "${5:-open it}" "$_nsu" </dev/null >/dev/null 2>&1 &
 }
 notify_other() {   # -> the program that shows the notifications when it is not spark-shell's server; nothing when ours does, or none does yet: the bus starts ours at the first one
     ! notify_pid >/dev/null || return 0

@@ -421,7 +421,7 @@ else echo 'linux /vmlinuz' > "$H/root/boot/grub/grub.cfg"; fi
 EOF
     printf '#!/bin/sh\necho "mkinitcpio $*" >> "%s/log"\n[ ! -e "%s/fail" ]\n' "$H" "$H" > "$H/lx/mkinitcpio"
     # the helper: has-profile fails once $H/gone is there, remove once $H/stuck is
-    printf '#!/bin/sh\ncase $1 in */lib/reminders.py) exec "%s" "$@" ;; esac\necho "python3 $*" >> "%s/log"\ncase $2 in has-profile) [ ! -e "%s/gone" ] ;; remove) [ ! -e "%s/stuck" ] ;; esac\n' "$fixture_python" "$H" "$H" "$H" > "$H/lx/python3"
+    printf '#!/bin/sh\ncase $1$2 in */lib/reminders.py*|-I*/lib/apart.py) exec "%s" "$@" ;; esac\necho "python3 $*" >> "%s/log"\ncase $2 in has-profile) [ ! -e "%s/gone" ] ;; remove) [ ! -e "%s/stuck" ] ;; esac\n' "$fixture_python" "$H" "$H" "$H" > "$H/lx/python3"
     cat > "$H/lx/systemctl" <<'EOF'
 #!/bin/sh
 st=${SPARK_SHELL_ROOT:-$HOME/root}/units
@@ -3961,8 +3961,8 @@ if [ -n "$py3" ]; then   # a bare container has no python3 (debian, arch, void):
     mkdir -p "$H/svx" "$H/nopy" "$H/pyl" "$H/clk"
     ln -sf "$py3" "$H/svx/python3"                                       # a python3 that runs the savers
     printf '#!/bin/sh\nexit 127\n' > "$H/nopy/python3"                   # one that cannot
-    printf '#!/bin/sh\ncase "$2" in --version) exec %s "$@" ;; esac\necho "python3 $*" >> "$HOME/py.log"\nexit 0\n' "$py3" > "$H/pyl/python3"   # logs the saver it was asked to run
-    printf '#!/bin/sh\ncase "$2" in --version) exec %s "$@" ;; esac\nexit 3\n' "$py3" > "$H/clk/python3"                                          # a saver that fails
+    printf '#!/bin/sh\ncase "$2" in --version|*/lib/apart.py) exec %s "$@" ;; esac\necho "python3 $*" >> "$HOME/py.log"\nexit 0\n' "$py3" > "$H/pyl/python3"   # logs the saver it was asked to run
+    printf '#!/bin/sh\ncase "$2" in --version|*/lib/apart.py) exec %s "$@" ;; esac\nexit 3\n' "$py3" > "$H/clk/python3"                                          # a saver that fails
     printf '#!/bin/sh\nexit 1\n' > "$H/clk/sleep"; printf '#!/bin/sh\necho "30 100"\n' > "$H/clk/stty"   # so the clock's loop ends after one drawing
     chmod +x "$H/nopy/python3" "$H/pyl/python3" "$H/clk/python3" "$H/clk/sleep" "$H/clk/stty"
     out=$(PATH="$H/svx:$H/lx:$PATH" sh "$SH" desktop display 2>&1 | sed -n 1p)
@@ -5075,7 +5075,7 @@ EAR_STUB
 printf '#!/bin/sh\nprintf "%%s\\n" "$*" >> "$HOME/wtype.log"\n' > "$H/vx/wtype"
 printf '#!/bin/sh\n[ "$1" = -P ] && echo 4242\n' > "$H/vx/pgrep"
 printf '#!/bin/sh\nprintf "%%s|" "$@" >> "$HOME/notify.log"; echo >> "$HOME/notify.log"\n' > "$H/vx/notify-send"
-printf '#!/bin/sh\necho "home $*" >> "$HOME/home.log"\n' > "$H/vx/python3"
+printf '#!/bin/sh\ncase "$2" in */lib/apart.py) exec %s "$@" ;; esac\necho "home $*" >> "$HOME/home.log"\n' "$(command -v python3)" > "$H/vx/python3"   # the start apart goes through; home's own call is logged
 chmod +x "$H/vx/ear-stub" "$H/vx/wtype" "$H/vx/pgrep" "$H/vx/notify-send" "$H/vx/python3"
 printf '4242 (bash) S 4000 4242 4242 34816 4242 4194560 0 0\n' > "$H/proc/4242/stat"   # pgrp 4242 = tpgid 4242: the shell is at its prompt
 [ ! -f "$HOME/win-tree.json" ] || cp "$HOME/win-tree.json" "$H/tree.voice"   # the tree the tests around share, put back at the end
@@ -5219,6 +5219,7 @@ MO_SWAY
 cat > "$H/mo/python3" <<'MO_PY'
 #!/bin/sh
 case "$*" in
+    "-I "*"/lib/apart.py "*) shift 3; exec "$@" ;;   # the start apart goes through: the program in its place
     *"-c import numpy"*) exit 0 ;;
     *--info*) size=''; while [ $# -gt 0 ]; do [ "$1" != --size ] || size=$2; shift; done
         w=${size%x*}; h=${size#*x}; if [ "$h" -gt "$w" ]; then g=270x480; else g=480x270; fi
@@ -7883,6 +7884,60 @@ _cbw=0; while [ ! -s "$_cbbin/watched" ] && [ "$_cbw" -lt 50 ]; do sleep .1; _cb
 grep -qx ran "$_cbbin/watched" && ! grep -qx "[89]\|12" "$_cbbin/watched" && ! grep -q "^SPARK_SHELL_" "$_cbbin/watched" \
     && ok "home clipboard on beside a dialog's descriptors, 8, 9 and 12: the watcher runs and holds none of them" || bad "clipboard watcher beside held descriptors" "$(cat "$_cbbin/watched" "$H/cbheld.out" 2>&1)"
 sh "$SH" home clipboard off >/dev/null 2>&1
+# what a call starts and leaves running holds nothing of its starter's (apart, src/core.sh): with a dialog's descriptors
+# held as its host holds them, 8, 9 and 12, the child runs, under the pid $! names, in a session of its own, with none
+# of the three and none of their names. The three are open on a pipe with a name, and the child says where each of its
+# descriptors leads: a shell's own, past 9, are told from the ones held. With the names said, and with them gone
+# already, as the clipboard's start had them (12 stayed held there). --here: the same in the starter's session. Under
+# this machine's sh and under dash where there is one: dash cannot name a descriptor past 9. And without python3,
+# where 3 to 9 are closed and the names go all the same
+cat > "$H/apart-child" <<'EOF'
+#!/bin/sh
+{ echo ran; echo "pid $$"
+  [ ! -d "/proc/$$/fd" ] || for _f in "/proc/$$/fd"/*; do echo "fd ${_f##*/} $(readlink "$_f")"; done
+  env | grep '^SPARK_SHELL_\(AUTH\|LIFETIME\)' || :
+  ! command -v python3 >/dev/null 2>&1 || python3 -I -c 'import os; print("leads" if os.getsid(os.getppid()) == os.getppid() else "follows")'
+  echo end; } > "$1" 2>&1
+EOF
+chmod 755 "$H/apart-child"
+rm -f "$H/apart.held"; mkfifo "$H/apart.held"
+apart_held() {   # apart_held SH named|bare [--here] [PATH] -- apart-child started by apart under SH with 8, 9 and 12 held, their names said or not; its word in $H/apart.out, $! in $H/apart.pid
+    rm -f "$H/apart.out" "$H/apart.pid"
+    ${4:+env PATH="$4"} "$_app" -I -c 'import os, subprocess, sys
+for fd in (8, 9, 12):
+    os.dup2(os.open(sys.argv[1], os.O_RDONLY | os.O_NONBLOCK), fd)
+env = dict(os.environ)
+if sys.argv[2] == "named":
+    env.update(SPARK_SHELL_AUTH_AGENT_FD="8", SPARK_SHELL_AUTH_FD="9", SPARK_SHELL_LIFETIME_FD="12")
+sys.exit(subprocess.run(sys.argv[3:], pass_fds=(8, 9, 12), env=env).returncode)' "$H/apart.held" "$2" \
+        "$1" -c 'REPO=$1; . "$1/src/core.sh"; apart $3 sh "$2/apart-child" "$2/apart.out" </dev/null >/dev/null 2>&1 & echo "$!" > "$2/apart.pid"; wait' apart "$REPO" "$H" "${3:-}"
+    _apw=0; while ! grep -qx end "$H/apart.out" 2>/dev/null && [ "$_apw" -lt 50 ]; do sleep .1; _apw=$((_apw + 1)); done
+}
+apart_clean() { grep -qx ran "$H/apart.out" && grep -qx "pid $(cat "$H/apart.pid" 2>/dev/null)" "$H/apart.out" && grep -qx "$1" "$H/apart.out" && ! grep -q 'apart\.held' "$H/apart.out" && ! grep -q '^SPARK_SHELL_' "$H/apart.out"; }   # apart_clean leads|follows
+_app=$(command -v python3)
+for _aps in sh dash; do
+    command -v "$_aps" >/dev/null 2>&1 || continue
+    apart_held "$_aps" named
+    apart_clean leads && ok "apart under $_aps, beside a dialog's descriptors 8, 9 and 12: the child runs under the pid \$! names, leads a session of its own, and holds none of them nor their names" \
+        || bad "apart under $_aps" "$(cat "$H/apart.out" "$H/apart.pid" 2>&1 | tr '\n' ' ')"
+    apart_held "$_aps" bare
+    apart_clean leads && ok "apart under $_aps, the three held and their names gone already: none of them all the same, 12 among them" \
+        || bad "apart under $_aps, no names" "$(cat "$H/apart.out" "$H/apart.pid" 2>&1 | tr '\n' ' ')"
+    apart_held "$_aps" named --here
+    apart_clean follows && ok "apart --here under $_aps: none of the three nor their names, under the pid \$! names, in its starter's session" \
+        || bad "apart --here under $_aps" "$(cat "$H/apart.out" "$H/apart.pid" 2>&1 | tr '\n' ' ')"
+    # no python3 on the PATH: the tools the child and apart need, each by a link, and nothing else
+    mkdir -p "$H/apart-bin"
+    for _apt in sh dash env grep cat sleep setsid uname mktemp rm readlink; do _apf=$(command -v "$_apt" 2>/dev/null) && ln -sf "$_apf" "$H/apart-bin/$_apt"; done
+    apart_held "$_aps" named '' "$H/apart-bin"
+    grep -qx ran "$H/apart.out" && grep -qx "pid $(cat "$H/apart.pid" 2>/dev/null)" "$H/apart.out" \
+        && ! grep -q '^fd [89] .*apart\.held' "$H/apart.out" && ! grep -q '^SPARK_SHELL_' "$H/apart.out" \
+        && ok "apart under $_aps without python3: the child runs under the pid \$! names and holds neither endpoint, 8 nor 9, nor a name" \
+        || bad "apart under $_aps without python3" "$(cat "$H/apart.out" "$H/apart.pid" 2>&1 | tr '\n' ' ')"
+done
+# no module starts a session by itself: what is left running goes through apart, the one place that sheds
+_apg=$(grep -n 'setsid' "$REPO"/src/*.sh /dev/null | grep -v "^$REPO/src/core.sh:" || :)
+[ -z "$_apg" ] && ok "no module calls setsid by itself: what a call leaves running starts through apart" || bad "a launch past apart" "$_apg"
 # the accounts helper's root rule: every way sudo -l says "every command as root" counts (Debian's (ALL : ALL) ALL was
 # missed once, so an administrator who may not run everything could change one who may), a single command does not
 _ra=$(sed -n "s/^ROOT_ALL='\(.*\)'$/\1/p" "$REPO/template/usr/local/lib/spark-shell/accounts")
