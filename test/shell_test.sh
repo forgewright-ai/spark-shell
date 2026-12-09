@@ -1758,6 +1758,12 @@ if [ "$(uname -s)" != Darwin ]; then
     printf '%s\n' "$(sh "$SH" on --yes)" | grep -q '^todo   wallpaper' && bad "a color is reported missing" || ok "on: a color is never a missing picture"
     sh "$SH" theme dracula >/dev/null
     grep -qx 'WALLPAPER=dunes' "$HOME/.config/spark-shell/config" && grep -qF "output * bg \"$REPO/gallery/wallpaper/dunes.png\" fill" "$sway" && grep -q '^background=282a36$' "$foot" && ok "a palette with a drawing of its own replaces a color (dracula brings dunes, foot takes dracula) (#25)" || bad "color under a palette" "$(grep WALLPAPER "$HOME/.config/spark-shell/config"; grep -n 'output' "$sway"; grep -n '^background' "$foot")"
+    sh "$SH" theme none >/dev/null || :   # no theme: its drawing goes with it, the plain ground in its place
+    grep -qx 'WALLPAPER=default' "$HOME/.config/spark-shell/config" && grep -q '^output \* bg #[0-9a-f]\{6\} solid_color$' "$sway" && ! grep -q 'dunes' "$sway" \
+        && ok "theme none after a palette with a drawing: the drawing goes, WALLPAPER=default, the plain ground drawn" || bad "none keeps the drawing" "$(grep -n 'WALLPAPER' "$HOME/.config/spark-shell/config") $(grep -n ' bg ' "$sway")"
+    sh "$SH" theme wallpaper dunes >/dev/null || :; sh "$SH" theme none >/dev/null || :
+    grep -qx 'WALLPAPER=dunes' "$HOME/.config/spark-shell/config" && ok "theme none again, a drawing chosen under none: it stays (none worn again is no theme left)" || bad "none again drops the drawing" "$(grep -n 'WALLPAPER' "$HOME/.config/spark-shell/config")"
+    sh "$SH" theme dracula >/dev/null || :
     sh "$SH" theme wallpaper default >/dev/null
     grep -q '^output \* bg #1c1e26 solid_color$' "$sway" && grep -q '^gaps outer 8$' "$sway" && grep -q '^alpha=0.95$' "$foot" && ok "theme wallpaper default: the ground follows the palette (dracula's background a shade darker, #1c1e26)" || bad "ground dracula" "$(grep -n 'bg\|gaps' "$sway")"
     [ "$(sh "$SH" theme wallpaper)" = "wallpaper default -- the background, the palette's own color a shade darker (#1c1e26); it follows the palette" ] && ok "theme wallpaper (bare): names the background and its hex" || bad "wallpaper bare ground" "$(sh "$SH" theme wallpaper)"
@@ -10337,9 +10343,9 @@ y3=$(ans 3 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.gro
 y4=$(ans 4 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.group == "manage") | .text] | join(" ")')
 [ "$y1" = "$_settings" ] \
     && printf '%s' "$y2" | grep -q '^new theme:from the look in use:|new theme:from a picture:|new theme:from a theme file:|new theme:a copy of [a-z-]*:|' \
-    && printf '%s' "$y2" | grep -q 'yours:sea-two:rename,duplicate,delete' && [ "$y3" = 'theme_rename theme_duplicate theme_delete theme_export' ] && [ "$y4" = 'duplicate as yours' ] \
+    && printf '%s' "$y2" | grep -q '|no theme:terminal default colors:|' && printf '%s' "$y2" | grep -q 'yours:sea-two:rename,duplicate,delete' && [ "$y3" = 'theme_rename theme_duplicate theme_delete theme_export' ] && [ "$y4" = 'duplicate as yours' ] \
     && ans 5 | jq -e '.result.isError == false and .result.structuredContent.undo.name == "theme_rename"' >/dev/null && [ -d "$th_dir/nord-two" ] \
-    && ok "provide theme: Your themes in place of Manage themes: the ways to make one, then each theme of yours with rename, duplicate and delete; its page has them too, a bundled one Duplicate as yours; rename from the dialog, its undo the name back" \
+    && ok "provide theme: Your themes in place of Manage themes: the ways to make one, the way back to no theme, then each theme of yours with rename, duplicate and delete; its page has them too, a bundled one Duplicate as yours; rename from the dialog, its undo the name back" \
     || bad "your themes" "$y1 | $y2 | $y3 | $y4 | $(ans 5 | head -c 300)"
 # a theme of yours under a bundled work's name (one imported before a release bundled it) is that work in the gallery and
 # no row of Your themes: the row counts what its page lists, never the folders (3 themes over a page of two, v0.169)
@@ -11002,6 +11008,14 @@ EOF
     out=$(sh "$SH" theme save 2>&1 | sed -n 1p)
     [ "$out" = "saved sunny ($th_dir/sunny) -- spark-shell theme sunny brings the look back" ] && [ -f "$th_dir/sunny/sunny.png" ] && grep -qx 'PICTURE=sunny.png' "$th_dir/sunny/look.env" && grep -qx "WALLPAPER=$th_dir/sunny/sunny.png" "$cfg" \
         && ok "theme save (bare) on a look: kept under its own name, the picture copied into the folder, the wallpaper now the folder's copy" || bad "theme save look" "$out $(ls "$th_dir/sunny" 2>&1; grep WALLPAPER "$cfg")"
+    # no theme takes a theme of yours' picture with it (it is the theme's, in its folder); back brings both; a picture of yours stays
+    sh "$SH" theme none >/dev/null 2>&1 || :; _tn1=$(grep '^THEME=\|^WALLPAPER=' "$cfg" | sort | paste -sd' ' -)
+    sh "$SH" theme back >/dev/null 2>&1 || :; _tn2=$(grep '^THEME=\|^WALLPAPER=' "$cfg" | sort | paste -sd' ' -)
+    grep -v '^WALLPAPER=' "$cfg" > "$H/cfg.tn"; printf 'WALLPAPER=%s\n' "$HOME/pictures/sunny.png" >> "$H/cfg.tn"; cp "$H/cfg.tn" "$cfg"   # a picture of yours under the theme (as theme wallpaper sets it; a Mac has no such verb)
+    sh "$SH" theme none >/dev/null 2>&1 || :; _tn3=$(sed -n 's/^WALLPAPER=//p' "$cfg")
+    [ "$_tn1" = 'THEME=none WALLPAPER=default' ] && [ "$_tn2" = "THEME=sunny WALLPAPER=$th_dir/sunny/sunny.png" ] && [ "$_tn3" = "$HOME/pictures/sunny.png" ] \
+        && ok "theme none: a theme of yours' picture goes with it (default), theme back brings the theme and its picture, a picture of yours stays" || bad "theme none picture" "$_tn1 | $_tn2 | $_tn3"
+    sh "$SH" theme sunny >/dev/null 2>&1 || :
     # a theme from a picture picks every part too (#247, arc 4): the face, the family and the animation the words asked for, else
     # the face and the family in use and the animation the colors suggest; a pick off its list refused in one line
     cp "$cfg" "$H/cfg.picks"; cp "$H/pic.png" "$HOME/pictures/meadowpic.png"

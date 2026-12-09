@@ -1,5 +1,12 @@
 # Changelog
 
+## vnext
+
+- Your themes in home has a row back to no theme, the terminal's
+  default colors, checked when it is the one in use.
+- Going back to no theme takes the theme's picture with it, for the
+  plain background. A picture or a color you chose stays.
+
 ## v0.202.1
 
 - What a page or a key leaves running, such as the bar or a browser,
