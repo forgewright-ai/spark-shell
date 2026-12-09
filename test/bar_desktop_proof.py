@@ -3496,7 +3496,7 @@ def live(d):
             d.children.append(one)
             return one
 
-        said = d.sh("sway", "--version").stdout
+        said = subprocess.run(["sway", "--version"], env=d.env, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=10).stdout
         got = re.search(r"(\d+)\.(\d+)", said)
         version = (int(got.group(1)), int(got.group(2))) if got else (0, 0)
         menus = version >= (1, 11)
