@@ -3392,7 +3392,6 @@ class Archives(unittest.TestCase):
 
     def test_a_stream_that_runs_out_of_room_stops_and_leaves_nothing(self):
         archive = self.engine()
-        archive.ROOM_EVERY = 1 << 20
         d = self.folder("room")
         path = self.stream(d, 5 << 20)
         reads = []
@@ -3404,6 +3403,33 @@ class Archives(unittest.TestCase):
             archive.extract(str(path), str(d))
         self.assertEqual(said.exception.args[0], "there is not enough room on the disk")
         self.assertEqual(sorted(p.name for p in d.iterdir()), ["notes.txt.gz"], "what was written is removed")
+
+    def test_a_stream_stops_with_the_room_kept_still_free_as_the_disk_fills_by_what_it_writes(self):
+        archive = self.engine()
+        d = self.folder("fills")
+        path = self.stream(d, 10 << 20)
+        start = archive.ROOM + (7 << 19)   # three and a half megabytes past the room kept
+        seen = []
+
+        def free():   # the disk as it fills: what the job has written is no longer free
+            written = sum(f.stat().st_size for f in d.rglob("*") if f.is_file() and f.name != "notes.txt.gz")
+            seen.append(start - written)
+            return seen[-1]
+        with self.disk(archive, free), self.assertRaises(archive.Refused):
+            archive.extract(str(path), str(d))
+        self.assertGreaterEqual(min(seen), archive.ROOM, "never less than the room kept free")
+        self.assertEqual(sorted(p.name for p in d.iterdir()), ["notes.txt.gz"])
+
+    def test_compress_sweeps_before_it_looks_at_the_room(self):
+        archive = self.engine()
+        d = self.folder("short")
+        old = d / ".spark-part.big.zip.cd34ef56"
+        old.write_bytes(b"o" * 4096)
+        self.aged(old, 2)
+        (d / "a.txt").write_text("a")
+        with self.disk(archive, lambda: 0 if old.exists() else archive.ROOM + (1 << 20)):
+            archive.compress(str(d), "a.zip", [str(d / "a.txt")])
+        self.assertFalse(old.exists())
 
     def test_the_room_kept_is_64_mb_of_what_this_user_may_write(self):
         archive = self.engine()
