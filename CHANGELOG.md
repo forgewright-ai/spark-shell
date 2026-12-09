@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.207
 
 - The files page shows how to select: a Select chip with its key
   stands after Open in the key bar. A click or a tap on it selects the
