@@ -341,6 +341,29 @@ def notifications(d):
     d.until(lambda: shown() == [] and stack() is None, "the screen clear after dismiss", 15, Broken)
     if state().get("unseen") != 0:
         raise Broken("each was sent away by hand, and the count still says %s" % state().get("unseen"))
+    # one brought back from the history is closed: drawn with no keys, and a click on it reaches nobody
+    asked = d.out / "reply.txt"
+    with open(str(asked), "w") as out:
+        d.procs.append(subprocess.Popen(["notify-send", "-a", "chat", "-A", "reply=Reply", "four", "asks back"], env=d.env, cwd=str(d.home), stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.DEVNULL))
+    d.until(lambda: shown() == ["four"], "the one with a key on the screen", 20, Broken)
+    keyed = d.until(stack, "it drawn with its key", 15, Broken)
+    d.shell("desktop", "notifications", "dismiss")
+    d.until(lambda: shown() == [] and stack() is None, "it sent away", 15, Broken)
+    d.shell("desktop", "notifications", "restore")
+    d.until(lambda: shown() == ["four"], "it on the screen again", 15, Broken)
+    bare = d.until(stack, "it drawn again", 15, Broken)
+    time.sleep(0.6)
+    d.sh("grim", str(d.out / "restored.png"), seconds=20)   # for a look: the card with no key
+    if bare[3] - bare[1] >= keyed[3] - keyed[1]:
+        raise Broken("brought back, it is drawn as tall as with its key: %s, then %s" % (keyed, bare))
+    pointer = Pointer(d.env)
+    pointer.click(round((bare[0] + 60) * 1440 / width), round((bare[1] + 16) * 1000 / height))
+    time.sleep(1.5)
+    pointer.close()
+    if shown() != ["four"] or asked.read_text().strip():
+        raise Broken("a click on one brought back did something: on the screen %s, its app heard %r" % (shown(), asked.read_text()))
+    d.shell("desktop", "notifications", "dismiss")
+    d.until(lambda: shown() == [] and stack() is None, "the screen clear again", 15, Broken)
     # do not disturb: one waits in the list, unseen and undrawn; a critical one shows
     d.shell("desktop", "notifications", "do-not-disturb", "on")
     send("-a", "mail", "quiet", "waits")

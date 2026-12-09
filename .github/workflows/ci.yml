@@ -626,6 +626,8 @@ jobs:
           # the clipboard's history on this family's own wl-clipboard: a copy kept, a password manager's hint (the dialog's clip) and wl-copy --sensitive left out, the watcher started again, off leaves nothing
           chmod 755 dialog-build/spark-dialog
           su ada -c "SPARK_SHELL_FENCE=ci PATH=/opt/nocap:\$PATH SPARK_SHELL_DIALOG='$GITHUB_WORKSPACE/dialog-build/spark-dialog' python3 -I '$GITHUB_WORKSPACE/test/clipboard_desktop_proof.py'"
+          # the notifications server's signals over a private session bus: each Notify closes once, nothing after its close, no app's word on another's id
+          su ada -c "SPARK_SHELL_FENCE=ci python3 -I -W ignore::DeprecationWarning '$GITHUB_WORKSPACE/test/notifications_bus_test.py'"
       - name: the memory guard under real pressure, in a 256 MB cgroup of its own (test/memory_proof.py)
         # root makes the cgroup; the guard, spark-shell and everything in the
         # cgroup run as the plain user. Three hogs are stopped before the
