@@ -1083,8 +1083,8 @@ msgstr "cerrar la ventana"
 msgid "focus a window"
 msgstr "enfocar una ventana"
 
-msgid "place or resize the window"
-msgstr "ubicar o cambiar el tamaño de la ventana"
+msgid "place the window at a half, a quarter, then on the pad"
+msgstr "ubicar la ventana en una mitad, un cuarto, y luego en el pad"
 
 msgid "send the window to the next screen"
 msgstr "enviar la ventana a la pantalla siguiente"
