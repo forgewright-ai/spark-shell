@@ -746,13 +746,14 @@ def round_in(palette, binary, evidence):
            "Super+minus on the screen at rest gave the pad no keys, there or later: its edge is the lit tone, not the accent",
            (off[:4], pixel(img, at, top)))
 
-        # 7. the pad dragged from its icon to the left edge in 2 px steps: one change of shape, from a row to a
-        #    column docked there with its strip, and one refit, after the drop (#261, #266)
+        # 7. the pad dragged from its handle to the left edge in 2 px steps: one change of shape, from a row to a
+        #    column docked there with its strip, and one refit, after the drop (#261, #266). A drag from an icon moves
+        #    the icon within the pad (#a4-pad-arrange): the pad is moved by its handle, the grip's room before its cells
         img = grab(0, top - 2, W, ROW + 4)
         one_w = LEAD + TOOL + 1 + CTL    # one icon in a row: the grip's room, its cell, hide at its end
         row = [r for r in runs(img, 4, body, 6) if r[1] >= one_w - 2]
         left = row[0][0] if row else (W - one_w) // 2
-        cell_x = left + LEAD
+        cell_x = left + LEAD // 2 - TOOL // 2   # the handle's middle, where the drag is held (named as the cell was)
         before = refits()
         move(cell_x + TOOL // 2, top + TOOL // 2)
         time.sleep(0.2)
