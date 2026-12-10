@@ -13879,25 +13879,33 @@ fi
 # no process outlives the suite in a home of its own: one with its HOME in the suite's scratch folders that is no longer
 # the suite's own child (a daemon, handed to init). A real gnome-keyring-daemon stayed after every run (2026-12-06).
 # Where /proc says it. What a leftover is doing goes with it: a sound job's own shell stayed once, init's child, its
-# timeout gone, on a slow Fedora runner (2026-12-10, #179), and the line then said nothing that named how
+# timeout gone, on a slow Fedora runner (2026-12-10, #179), and the line then said nothing that named how.
+# Every word here holds under set -eu and needs no tool a container row lacks: a first form called pkill and ps,
+# and status 127 stopped all eight parts on Debian and Fedora
 left_facts() {   # left_facts PID -- its state and age, the signals it ignores, catches and blocks, and its children
-    printf 'state and age %s; ' "$(ps -o stat= -o etime= -p "$1" 2>/dev/null | tr -s ' ' | sed 's/^ //')"
-    awk '/^Sig(Ign|Cgt|Blk):/ { printf "%s %s ", $1, $2 }' "/proc/$1/status" 2>/dev/null
+    # from /proc alone: the container rows have no ps and no pkill. After the name's ")": the state first, the start
+    # in clock ticks twentieth
+    _lft=$(sed 's/.*) //' "/proc/$1/stat" 2>/dev/null) || _lft=
+    printf 'state %s, %s s old; ' "$(printf '%s' "$_lft" | cut -d' ' -f1)" \
+        "$([ -z "$_lft" ] || awk -v t="$(printf '%s' "$_lft" | cut -d' ' -f20)" -v hz="$(getconf CLK_TCK 2>/dev/null || echo 100)" '{ printf "%d", $1 - t / hz }' /proc/uptime 2>/dev/null || :)"
+    awk '/^Sig(Ign|Cgt|Blk):/ { printf "%s %s ", $1, $2 }' "/proc/$1/status" 2>/dev/null || :   # gone between two looks: no facts, never a stop of the suite (set -e)
     printf '; children:'
     for _lc in /proc/[0-9]*; do
         [ "$(sed 's/.*) //' "$_lc/stat" 2>/dev/null | cut -d' ' -f2)" = "$1" ] || continue
         printf ' %s %s,' "${_lc#/proc/}" "$(tr '\000' ' ' 2>/dev/null < "$_lc/cmdline" | cut -c1-40)"
     done
+    return 0
 }
 if [ -r /proc/self/stat ]; then
     # the facts are read right: a shell deaf to TERM (signal 15, bit 0x4000) with one child
-    sh -c 'trap "" TERM; sleep 20 & wait' & _lfp=$!
+    # its child ends with it at HUP, by KILL since it is deaf to TERM as its parent is: no pkill, which the container rows do not have (status 127 stopped every part there)
+    sh -c 'trap "" TERM; trap "kill -KILL \$c 2>/dev/null; exit 0" HUP; sleep 20 & c=$!; wait' & _lfp=$!
     _i=0; while [ "$_i" -lt 50 ] && [ -z "$(left_facts "$_lfp" | sed -n 's/.*children: [0-9]* sleep 20.*/y/p')" ]; do sleep 0.1; _i=$((_i + 1)); done
-    _lf=$(left_facts "$_lfp"); _lfi=$(printf '%s' "$_lf" | sed -n 's/.*SigIgn: \([0-9a-f]*\).*/\1/p')
-    pkill -9 -P "$_lfp" 2>/dev/null; kill -9 "$_lfp" 2>/dev/null; wait "$_lfp" 2>/dev/null || :   # the child first: once its parent is gone it is nobody this line can name
-    case $_lf in 'state and age '?*'; SigBlk: '*'SigIgn: '*'SigCgt: '*'; children: '*' sleep 20'*) _lfs=1 ;; *) _lfs=0 ;; esac
+    _lf=$(left_facts "$_lfp") || :; _lfi=$(printf '%s' "$_lf" | sed -n 's/.*SigIgn: \([0-9a-f]*\).*/\1/p')
+    kill -HUP "$_lfp" 2>/dev/null || :; wait "$_lfp" 2>/dev/null || :
+    case $_lf in 'state '[A-Za-z]', '[0-9]*' s old; SigBlk: '*'SigIgn: '*'SigCgt: '*'; children: '*' sleep 20'*) _lfs=1 ;; *) _lfs=0 ;; esac
     [ "$_lfs" = 1 ] && [ -n "$_lfi" ] && [ $(( 0x$_lfi & 0x4000 )) -ne 0 ] \
-        && ok "tests: a leftover's line says its state and age, the signals it ignores, catches and blocks, and its children" || bad "leftover facts" "$_lf"
+        && ok "tests: a leftover's line says its state and age, read from /proc alone, the signals it ignores, catches and blocks, and its children" || bad "leftover facts" "$_lf"
     _lk=''
     for _lp in /proc/[0-9]*; do
         _lh=$(tr '\000' '\n' 2>/dev/null < "$_lp/environ" | sed -n 's/^HOME=//p') || continue
