@@ -1048,7 +1048,10 @@ wait $!
         self.assertFalse((d / "downloads.zip").exists(), "undo trashes the zip")
         self.assertEqual(list(jobs_dir.glob("*.json")), [], "each record taken once and gone")
 
-    def test_an_extract_starts_apart_and_the_page_answers_within_a_second_beside_its_live_job(self):
+    def test_an_extract_starts_apart_and_the_page_answers_beside_its_live_job_as_fast_as_alone(self):
+        """An extract starts apart (its call returns while the job cannot run yet), the page answers beside its live job
+        about as fast as alone, and the job then runs to its end. Bounded by this runner's own read, the median of three
+        alone, never a fixed second: a slow runner is slow at every read (red's rule, after a macOS runner's 1.08 s)."""
         import base64
         import fcntl
         import gzip
@@ -1074,17 +1077,21 @@ wait $!
 
         def row(replies, n, job):
             return [r for r in json.loads(replies[n]["result"]["contents"][0]["text"])["rows"] if r["id"] == "files:job:" + job][0]
-        _, alone = session(rpc(1, "resources/read", uri=uri))   # the page read with no job: what a session costs here
+        alone = sorted(session(rpc(1, "resources/read", uri=uri))[1] for _ in range(3))[1]   # a read with no job: the median of three
         # a job that cannot end while the page is read, however fast this runner unpacks (a macOS runner unpacked the
         # gigabyte before the read): the queue held here, the job live behind it, then let go
         jobs = self.home / "run/spark-shell/jobs"
         jobs.mkdir(parents=True, mode=0o700)
         held = os.open(jobs / "run.lock", os.O_RDWR | os.O_CREAT, 0o600)
         fcntl.flock(held, fcntl.LOCK_EX)
-        replies, took = session(call(2, "files_extract", path=str(root / "downloads/disk.img.gz")), rpc(3, "resources/read", uri=uri))
-        job = replies[2]["result"]["structuredContent"]["lit"][len("files:job:"):]
+        started, start = session(call(2, "files_extract", path=str(root / "downloads/disk.img.gz")))
+        job = started[2]["result"]["structuredContent"]["lit"][len("files:job:"):]
+        replies, beside = session(rpc(3, "resources/read", uri=uri))
         self.assertIn("watch", row(replies, 3, job), "the job goes on as the page answers")
-        self.assertLess(took - alone, 1.0, "the start and a read cost no more than a second past a read alone")
+        self.assertLess(start, alone + 1.0, "the start returns while its job cannot run: apart, a second past a read at most")
+        self.assertLess(beside, alone * 1.5 + 0.25, "the page answers beside its live job about as fast as alone")
+        print("  ok   an extract starts apart and the page answers beside it: alone %.2f s, beside %.2f s, start %.2f s" % (alone, beside, start),
+              file=sys.stderr)
         fcntl.flock(held, fcntl.LOCK_UN)
         os.close(held)
         self.assertEqual(jobs.stat().st_mode & 0o777, 0o700)
@@ -1093,6 +1100,8 @@ wait $!
             return any(r["id"] == "files:job:" + job for r in json.loads(replies[n]["result"]["contents"][0]["text"])["rows"])
         while shown(session(rpc(4, "resources/read", uri=uri))[0], 4, job) and time.monotonic() < end:
             time.sleep(0.2)
+        # let go, it runs to its end: the whole gigabyte unpacked, not only a start that returned
+        self.assertEqual((d / "disk.img").stat().st_size, 1 << 30, "the job ran to its end once the queue was free")
         (d / "disk.img").unlink()
         # a job held behind another (the queue taken here): stopped by its row's step, and nothing written
         queue = os.open(jobs / "run.lock", os.O_RDWR)
