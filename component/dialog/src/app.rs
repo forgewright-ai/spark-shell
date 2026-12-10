@@ -3831,7 +3831,7 @@ impl App {
     /// of air, then the verb's row and keep working.
     fn question_items(&self, step: &Step) -> Vec<Item> {
         // a batch purge's one question: the count, its names and that it cannot be undone (#a4-trash-select)
-        if let Some((heading, note)) = self.files_batch_question(&step.call) {
+        if let Some((heading, note)) = self.files_purge_question(&step.call) {
             let mut list = vec![Item::Heading(heading)];
             for l in crate::ui::wrap(&note, self.col_w().saturating_sub(8).max(10) as usize) {
                 list.push(Item::Text(format!("  {}", l), true));
@@ -3861,7 +3861,7 @@ impl App {
     /// The question's words: the row's own text where the step is a row's (`shutdown`), else the step's line
     /// (`close the window firefox`, as spark planned it), lowercase.
     fn question_line(&self, step: &Step) -> String {
-        if self.files_batch_question(&step.call).is_some() {
+        if self.files_purge_question(&step.call).is_some() {
             return spark_theme::lang::tr("delete for good").to_string();
         }
         self.providers

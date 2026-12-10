@@ -10316,3 +10316,6 @@ msgstr "¿eliminar definitivamente %d?"
 
 msgid "nothing recent yet"
 msgstr "nada reciente todavía"
+
+msgid "delete %s for good?"
+msgstr "¿eliminar definitivamente %s?"

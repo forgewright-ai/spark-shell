@@ -3866,3 +3866,24 @@ fn recent_opens_as_a_folder_its_files_are_selected_as_any_and_esc_comes_back_to_
     assert!(pump(&mut app, &rx, |a| matches!(&a.folder, Some((_, u, _)) if u == HOME)));
     assert_eq!(lit(&app).as_deref(), Some("recent"), "back at recent's row");
 }
+
+#[test]
+fn f8_on_one_trashed_file_asks_with_its_name_that_it_cannot_be_undone() {
+    let (mut app, _rx, calls) = started(vec![], vec![]);
+    at(&mut app, TRASH, trash_of(&["a.txt", "b.pdf"]));
+    light_row(&mut app, "a.txt");
+    app.hint_key(HintKey::Trash);
+    assert!(matches!(app.mode, Mode::Confirm(_)));
+    let words: Vec<String> = app
+        .items()
+        .iter()
+        .filter_map(|it| match it {
+            Item::Heading(t) => Some(t.clone()),
+            Item::Text(t, _) => Some(t.trim().to_string()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(words.join(" "), "delete a.txt for good? this can't be undone");
+    assert_eq!(app.question_verb(), "delete for good");
+    assert!(tool_calls(&calls).is_empty());
+}

@@ -1588,13 +1588,17 @@ impl App {
         true
     }
 
-    /// The question of a batch purge for its step, with its note: None for any other step.
-    pub(crate) fn files_batch_question(&self, call: &Call) -> Option<(String, String)> {
-        self.files
-            .batch
-            .as_ref()
-            .filter(|b| b.owns(call) && b.verb == Verb::Purge && b.steps.len() > 1)
-            .map(|b| b.question())
+    /// The question of a delete for good, with its note (#a4-trash-select): a batch's names its count and up to three
+    /// files, one alone names its file; both say it cannot be undone. None for any other step.
+    pub(crate) fn files_purge_question(&self, call: &Call) -> Option<(String, String)> {
+        if let Some(b) = self.files.batch.as_ref().filter(|b| b.owns(call) && b.verb == Verb::Purge && b.steps.len() > 1) {
+            return Some(b.question());
+        }
+        let name = (call.name == Verb::Purge.tool()).then(|| call.arguments.get("path").and_then(Value::as_str).map(name_of))??;
+        Some((
+            spark_theme::lang::tr("delete %s for good?").replace("%s", &name),
+            spark_theme::lang::tr("this can't be undone").to_string(),
+        ))
     }
 
     /// A batch's step its provider cancelled (the file was gone from the trash meanwhile): counted as skipped.
