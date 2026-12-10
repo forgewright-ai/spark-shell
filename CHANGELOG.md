@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.212
 
 - The bar and the pad take a finger on a touchscreen as they take the
   mouse, on every sway: a tap does what a click does, and a finger
