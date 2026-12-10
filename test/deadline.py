@@ -91,18 +91,22 @@ def cases():
             bad.append(name)
 
     sh = "/bin/sh"
+    # the sleeps are this run's own, to the ten-thousandth: the check after the last cut looks at every process on
+    # the machine, and a plain "sleep 30" there was another session's wait loop (the quick gate failed on it)
+    tag = f"{os.getpid() % 10000:04d}"
+    long, deaf = f"sleep 30.{tag}", f"sleep 31.{tag}"
     case("every line runs in turn and the status is 0", [f"{sh} -c 'echo one'", "# a note", "", f"{sh} -c 'echo two'"], 20, 0, said=("one", "two"))
     case("the first failing line ends the run with its status, the next not run", [f"{sh} -c 'exit 3'", f"{sh} -c 'echo later'"], 20, 3, unsaid=("later",))
     case("a line's words are split as a shell splits them", [f"{sh} -c 'echo \"$1\"' x 'two words'"], 20, 0, said=("two words",))
     case("a command still running at the deadline is named, told to stop and says where it was: 124",
-         [f"{sh} -c 'trap \"echo == part, cut short; exit 1\" TERM; sleep 30 & wait $!'", f"{sh} -c 'echo later'"], 1, 124,
+         [f"{sh} -c 'trap \"echo == part, cut short; exit 1\" TERM; {long} & wait $!'", f"{sh} -c 'echo later'"], 1, 124,
          said=("deadline: cut after 1 s: ", "== what runs", "== part, cut short"), unsaid=("later", "ended with KILL"), within=10)
     case("the deadline is the whole run's: a second line is cut when the first used the time",
-         [f"{sh} -c 'sleep 1'", f"{sh} -c 'sleep 30'"], 2, 124, said=("deadline: cut after 2 s: /bin/sh -c 'sleep 30'",), within=10)
+         [f"{sh} -c 'sleep 1'", f"{sh} -c '{long}'"], 2, 124, said=(f"deadline: cut after 2 s: /bin/sh -c '{long}'",), within=10)
     case("a command deaf to the stop has its whole group ended with KILL after the grace: 124",
-         [f"{sh} -c 'trap \"\" TERM; sleep 31 & sleep 30'"], 1, 124, said=("ended with KILL",), within=10)
+         [f"{sh} -c 'trap \"\" TERM; {deaf} & {long}'"], 1, 124, said=("ended with KILL",), within=10)
     left = subprocess.run(["ps", "-A", "-o", "args="], capture_output=True, text=True).stdout
-    ok = not any(a.strip() in ("sleep 30", "sleep 31") for a in left.splitlines())
+    ok = not any(a.strip() in (long, deaf) for a in left.splitlines())
     print(("  ok   " if ok else "  FAIL ") + "nothing a cut command started in its group runs on")
     if not ok:
         bad.append("left running")
