@@ -1972,7 +1972,8 @@ def behavior(d):
         d.finger.move(to, d.high // 2)
         time.sleep(0.2)
         d.finger.up()
-        fingered = d.until(lambda s: s.find("out.name").x < s.find("mic.name").x, "the volume before the microphone, by a finger")
+        fingered = d.until(lambda s: s.find("out.name").x < s.find("mic.name").x and d.conf("BAR_ORDER") == "pad due media lan bt wifi out mic light cpu memory temp disk",
+                           "the volume before the microphone, by a finger, on the bar and in the config")
         ok(d.conf("BAR_ORDER") == "pad due media lan bt wifi out mic light cpu memory temp disk" and len(d.opened()) == n and d.bar_pid() == pid,
            "touch: a finger arranges a bar module as the mouse does: the volume, dragged left of the microphone, stands before it, in the config too; nothing opened",
            (d.conf("BAR_ORDER"), fingered.brief(), d.opened()[n:]))
