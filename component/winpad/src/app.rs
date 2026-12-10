@@ -2650,9 +2650,26 @@ fn launch_error(adapter: &std::path::Path, request: &str) -> Option<String> {
     if let Some(mut i) = child.stdin.take() {
         let _ = i.write_all(request.as_bytes());
     }
-    let out = child.wait_with_output().ok()?;
-    let answer: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap_or_default();
-    answer["error"].as_str().map(|e| e.chars().take(200).collect())
+    let Ok(out) = child.wait_with_output() else {
+        return Some(INVALID_ANSWER.into());
+    };
+    launch_answer(out.status.success(), &out.stdout)
+}
+
+/// Home's words for an answer of the apps adapter that is not one (#a4-pad-arrange).
+const INVALID_ANSWER: &str = "Invalid native Apps response";
+
+/// A launch's answer read: None only for an adapter that ended well and said JSON with no error; its error in its
+/// own words; Home's words for one that failed with nothing readable to say, or said what is not JSON.
+fn launch_answer(ended_well: bool, said: &[u8]) -> Option<String> {
+    match serde_json::from_slice::<serde_json::Value>(said) {
+        Ok(answer) => match answer["error"].as_str() {
+            Some(e) => Some(e.chars().take(200).collect()),
+            None if ended_well && answer.is_object() => None,
+            None => Some(INVALID_ANSWER.into()),
+        },
+        Err(_) => Some(INVALID_ANSWER.into()),
+    }
 }
 
 /// A pinned cell's app, as its windows name it: the desktop id without ".desktop" (#a4-pad-arrange).
@@ -2706,5 +2723,34 @@ mod tests {
         assert!(!is_status_loop(b"sh\0/home/ada/.spark-shell/spark-shell\0bar\0start\0"));
         assert!(!is_status_loop(b"vim\0bar status\0"));
         assert!(!is_status_loop(b""));
+    }
+
+    #[test]
+    fn a_launch_that_fails_or_says_nothing_readable_is_told_as_not_started() {
+        assert_eq!(launch_answer(true, br#"{"message":"foot opened","confirmed":true}"#), None);
+        assert_eq!(
+            launch_answer(true, br#"{"error":"Unknown application"}"#).as_deref(),
+            Some("Unknown application")
+        );
+        for (ended_well, said) in [
+            (false, &b""[..]),
+            (true, b""),
+            (true, b"Traceback"),
+            (false, br#"{"message":"x"}"#),
+            (true, b"[]"),
+        ] {
+            assert_eq!(launch_answer(ended_well, said).as_deref(), Some(INVALID_ANSWER), "{ended_well} {said:?}");
+        }
+    }
+
+    #[test]
+    fn an_adapter_that_exits_1_is_a_start_that_failed() {
+        let dir = std::env::temp_dir().join(format!("winpad-launch-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let adapter = dir.join("apps.py");
+        std::fs::write(&adapter, "import sys\nsys.exit(1)\n").unwrap();
+        let said = launch_error(&adapter, r#"{"op":"launch","id":"foot.desktop","mode":"default"}"#);
+        std::fs::remove_dir_all(&dir).unwrap();
+        assert_eq!(said.as_deref(), Some(INVALID_ANSWER));
     }
 }
