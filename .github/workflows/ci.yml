@@ -731,7 +731,7 @@ jobs:
           SPARK_SHELL_FENCE=ci SPARK_SHELL_TOUCH=uinput LIBSEAT_BACKEND=seatd \
             SPARK_SHELL_WINPAD="$GITHUB_WORKSPACE/winpad-build/spark-winpad" python3 -I "$GITHUB_WORKSPACE/test/winpad_desktop_proof.py" "$RUNNER_TEMP/proof/pad" | tee "$RUNNER_TEMP/touch.log"
           SPARK_SHELL_FENCE=ci SPARK_SHELL_TOUCH=uinput LIBSEAT_BACKEND=seatd \
-            SPARK_SHELL_WINPAD="$GITHUB_WORKSPACE/winpad-build/spark-winpad" SPARK_SHELL_BAR="$GITHUB_WORKSPACE/bar-build/spark-bar" \
+            SPARK_SHELL_WINPAD="$GITHUB_WORKSPACE/winpad-build/spark-winpad" SPARK_SHELL_BAR="$GITHUB_WORKSPACE/bar-build/spark-bar" BAR_PROOF_PARTS=behavior \
             python3 -I "$GITHUB_WORKSPACE/test/bar_desktop_proof.py" "$RUNNER_TEMP/proof/bar" | tee "$RUNNER_TEMP/touch-bar.log"
           SPARK_SHELL_FENCE=ci SPARK_SHELL_TOUCH=uinput LIBSEAT_BACKEND=seatd SPARK_SHELL_DIALOG="$GITHUB_WORKSPACE/dialog-build/spark-dialog" \
             python3 -I "$GITHUB_WORKSPACE/test/touch_desktop_proof.py" "$RUNNER_TEMP/proof/dialog" | tee "$RUNNER_TEMP/touch-dialog.log"
