@@ -56,7 +56,7 @@ def main():
             w = d.dialog()
             return (w or {}).get("name") or ""
 
-        d.shell("dialog")
+        d.shell("desktop", "home")   # home's window, as Super+Space opens it (journeys.py's open_home)
         d.until(lambda: d.dialog() and d.dialog().get("focused"), "home open, with the keys")
         d.key("-k", "F1")
         d.until(lambda: "help" in title(), "Help open by F1")
