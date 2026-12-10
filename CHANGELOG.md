@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.207.1
 
 - Signing in no longer flashes black between two wallpapers on a turned
   or second screen: each screen's own picture is drawn in the first
