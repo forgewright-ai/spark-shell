@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Archive jobs (#a4-archive-jobs): an extract or a compress that runs apart from the files page, one at a time.
 
-    archive_job.py new DIR KIND NAME            -> a job's id, its record made, waiting
+    archive_job.py new DIR KIND NAME WHERE      -> a job's id, its record made, waiting; WHERE the folder it writes to
     archive_job.py run DIR ID extract ARCHIVE FOLDER
     archive_job.py run DIR ID compress FOLDER NAME PATH...
     archive_job.py status DIR ID                -> its record; a look by a person, so it ends with no notification
     archive_job.py stop DIR ID                  -> its record, once it ended (2 s at most)
-    archive_job.py forget DIR ID                -> a finished job's record sent away
+    archive_job.py claim DIR ID                 -> an ended job's record, taken once: it is gone after
+    archive_job.py claim-in DIR FOLDER          -> the record of a job that ended writing to FOLDER, taken once; {} for none
     archive_job.py list DIR                     -> every job's record, the dead ones swept first
     archive_job.py end DIR                      -> every live job stopped: the desktop's end
 
@@ -34,6 +35,7 @@ from spark_lang import tr  # noqa: E402
 ID = re.compile(r'[0-9a-f]{16}\Z')
 FINAL = ('done', 'failed', 'stopped', 'ended')
 LOOKED = 3          # seconds: a job looked at this recently is seen by a person, who needs no notification
+UNTOLD = 86400      # seconds an ended record waits to be shown (#a4-archive-jobs, correction 8): then it goes unshown
 STOP_WAIT = 2.0     # seconds a stop waits for the job to end
 TELL_EVERY = 0.25   # seconds between two writes of the record
 STARTING = 10       # seconds a new job has to take its lock before it counts as dead
@@ -178,7 +180,8 @@ def run(d, job, kind, args):
     if rec['state'] in FINAL:
         return 0   # stopped before it began
     # where it writes, and the name its leftover there carries: a dead job's partial is found by them
-    rec.update(where=args[1], part=os.path.basename(args[0])[:200]) if kind == 'extract' else rec.update(where=args[0], part=args[1][:200])
+    where, part = (args[1], os.path.basename(args[0])[:200]) if kind == 'extract' else (args[0], args[1][:200])
+    rec.update(where=rec.get('where') or where, part=part)   # the folder its record was made with, else the one it writes to
     write(d, job, rec)
     why = []
 
@@ -230,7 +233,7 @@ def looked(d, job):
 
 
 # --- what the provider asks
-def new(d, kind, name):
+def new(d, kind, name, where=''):
     folder_ok(d)
     while True:
         job = secrets.token_hex(8)
@@ -241,7 +244,7 @@ def new(d, kind, name):
             continue
     with os.fdopen(fd, 'w') as f:
         json.dump({'kind': kind, 'name': archive.CONTROL.sub('?', name)[:200], 'state': 'waiting', 'done': 0, 'total': 0,
-                   'started': time.time()}, f)
+                   'started': time.time(), 'where': where}, f)
     open(os.path.join(d, job + '.lock'), 'a').close()
     return job
 
@@ -309,16 +312,37 @@ def stop(d, job):
     return settled(d, rec)
 
 
-def forget(d, job):
+def claim(d, job):
+    """An ended job's record, taken once (#a4-archive-jobs, correction 8): renamed in one step before it is read, so of
+    a watch's answer and a folder's read only one shows it; then the job's files are gone."""
     rec = read(d, job)
     if rec['state'] not in FINAL:
         raise Refused('the job is still running')
-    for part in ('.json', '.lock', '.pid', '.seen'):
+    told = os.path.join(d, '.%s.told' % job)
+    try:
+        os.rename(path_of(d, job, '.json'), told)
+    except FileNotFoundError:
+        raise Refused('no such job') from None
+    with open(told) as f:
+        rec = json.load(f)
+    rec['id'] = job
+    for part in (told, os.path.join(d, job + '.lock'), os.path.join(d, job + '.pid'), os.path.join(d, job + '.seen')):
         try:
-            os.unlink(os.path.join(d, job + part))
+            os.unlink(part)
         except FileNotFoundError:
             pass
     return rec
+
+
+def claim_in(d, folder):
+    """The record of a job that ended writing to FOLDER, taken once; {} when none waits."""
+    for rec in jobs(d):
+        if rec['state'] in FINAL and rec.get('where') == folder:
+            try:
+                return claim(d, rec['id'])
+            except Refused:
+                continue   # another took it first
+    return {}
 
 
 def jobs(d):
@@ -327,7 +351,15 @@ def jobs(d):
     for name in sorted(os.listdir(d)):
         if name.endswith('.json') and ID.match(name[:-5]):
             try:
-                out.append(settled(d, read(d, name[:-5])))
+                rec = settled(d, read(d, name[:-5]))
+                if rec['state'] in FINAL and time.time() - os.stat(os.path.join(d, name)).st_mtime > UNTOLD:
+                    for part in ('.json', '.lock', '.pid', '.seen'):   # a day unshown: it goes, unshown
+                        try:
+                            os.unlink(os.path.join(d, name[:-5] + part))
+                        except FileNotFoundError:
+                            pass
+                    continue
+                out.append(rec)
             except (Refused, OSError, ValueError):
                 continue
     return sorted(out, key=lambda r: r.get('started', 0))
@@ -347,10 +379,13 @@ def main(argv):
     try:
         if argv[:1] == ['run'] and len(argv) >= 6:
             return run(argv[1], argv[2], argv[3], argv[4:])
-        if argv[:1] == ['new'] and len(argv) == 4:
-            print(new(argv[1], argv[2], argv[3]))
+        if argv[:1] == ['new'] and len(argv) in (4, 5):
+            print(new(*argv[1:]))
             return 0
-        acts = {'status': status, 'stop': stop, 'forget': forget}
+        if argv[:1] == ['claim-in'] and len(argv) == 3:
+            print(json.dumps(claim_in(argv[1], argv[2]), ensure_ascii=False))
+            return 0
+        acts = {'status': status, 'stop': stop, 'claim': claim}
         if argv[:1] and argv[0] in acts and len(argv) == 3:
             print(json.dumps(acts[argv[0]](argv[1], argv[2]), ensure_ascii=False))
             return 0

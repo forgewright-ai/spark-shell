@@ -2028,7 +2028,12 @@ impl App {
                 // the rows of the folder on screen, or of the other pane: an answer for a folder neither shows lands
                 // nowhere (#112); a pick kept in a list (a wallpaper) stays checked over the read (#191)
                 let of = result.as_ref().and_then(|r| r.pointer("/contents/0/uri")).and_then(Value::as_str).map(scrub);
-                self.files_land(idx, n, of, model::rows(text), error);
+                let rows = model::rows(text);
+                // a job that ended writing here while no page asked: its receipt, once (correction 8)
+                if let Some(told) = rows.as_ref().and_then(|r| r.told.clone()) {
+                    self.told(idx, &told);
+                }
+                self.files_land(idx, n, of, rows, error);
             }
             Kind::Hits => {
                 // what a provider found for the words: kept for the words typed now, an answer for older words lands nowhere
@@ -2109,6 +2114,10 @@ impl App {
                 if self.watching == Some((n, idx)) {
                     self.watching = None;
                     self.providers[idx].dirty = true; // the rows say how far it is now
+                                                      // its work ended: the answer carries the receipt once, and its undo (correction 8)
+                    if let Some(sc) = result.as_ref().and_then(|r| r.get("structuredContent")).cloned() {
+                        self.told(idx, &sc);
+                    }
                 }
             }
             Kind::Quiet => {
@@ -8001,6 +8010,25 @@ impl App {
             self.files_step_done(&step, outcome);
         }
         self.next_step();
+    }
+
+    /// A receipt that comes by itself (#a4-archive-jobs, correction 8): an archive job ended, said once by its watch's
+    /// answer or by its folder's read, as copy and move say theirs. Done carries its undo; a failure says so, and has none.
+    fn told(&mut self, idx: usize, sc: &Value) {
+        let Some(receipt) = sc.get("receipt").and_then(Value::as_str).filter(|r| !r.is_empty()) else {
+            return;
+        };
+        let privacy = gate::result_privacy(None, sc);
+        if !privacy.text_safe(receipt) {
+            return;
+        }
+        let receipt = receipt.to_string();
+        if sc.get("failed").and_then(Value::as_bool) == Some(true) {
+            return self.refuse(&receipt);
+        }
+        self.reply(Mark::Done, &receipt);
+        self.undo = None;
+        self.offer_undo(idx, &receipt, sc, &privacy);
     }
 
     /// The step that takes a step back, where its answer carries one and no credential with it: Undo at the end of the

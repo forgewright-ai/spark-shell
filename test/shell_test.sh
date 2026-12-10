@@ -7643,8 +7643,8 @@ jq -c --arg d " $_dlg " '.name as $n | select($d | contains(" " + $n + " ") | no
 mcp files "$(pinit spark-dialog)" "$(rq 1 tools/list)"
 _fjm=$(ans 1 | jq -r '[.result.tools[].name | select(startswith("files_job"))] | length')
 mcp_person files "$(pinit spark-dialog)" "$(rq 1 tools/list)"
-[ "$_fjm" = 0 ] && [ "$(ans 1 | jq -c '[.result.tools[] | select(.name | startswith("files_job")) | .name]')" = '["files_job","files_job_stop","files_job_forget"]' ] \
-    && ok "provide: an archive job's look, stop and send away are a person's steps, never offered to a model (#a4-archive-jobs)" || bad "files job tools" "model: $_fjm $(ans 1 | jq -c '[.result.tools[].name]')"
+[ "$_fjm" = 0 ] && [ "$(ans 1 | jq -c '[.result.tools[] | select(.name | startswith("files_job")) | .name]')" = '["files_job","files_job_stop"]' ] \
+    && ok "provide: an archive job's look and stop are a person's steps, never offered to a model (#a4-archive-jobs)" || bad "files job tools" "model: $_fjm $(ans 1 | jq -c '[.result.tools[].name]')"
 [ "$(grep -c '' "$H/tools.all")" = 287 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
     && ok "provide: the thirty-five sections hold the 287 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # every word a provider gives the dialog starts lowercase (v0.176): each section's title, rows, groups, actions and the

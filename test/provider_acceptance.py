@@ -887,30 +887,33 @@ wait $!
         self.assertTrue(replies[6]["result"]["isError"], "a zip never goes inside what it holds")
         self.assertTrue(replies[7]["result"]["isError"], "compress takes one folder's items")
 
-        def jobs():
-            got = session(rpc(11, "resources/read", uri="spark-shell://files/rows/" + b64(d)))
-            return [r for r in json.loads(got[11]["result"]["contents"][0]["text"])["rows"] if r.get("group") == "jobs"]
+        def page(folder):
+            got = session(rpc(11, "resources/read", uri="spark-shell://files/rows/" + b64(folder)))
+            return json.loads(got[11]["result"]["contents"][0]["text"])
+        jobs_dir = Path(self.env["XDG_RUNTIME_DIR"]) / "spark-shell/jobs"
         end = time.monotonic() + 30
-        while any("watch" in r for r in jobs()) and time.monotonic() < end:
+        while any(json.loads(p.read_text())["state"] in ("waiting", "running") for p in jobs_dir.glob("*.json")) and time.monotonic() < end:
             time.sleep(0.2)
-        rows = jobs()
-        self.assertEqual([(r["text"], r["columns"]) for r in rows],
-                         [("trip-photos.zip", ["done, trip-photos"]), ("downloads.zip", ["done, downloads.zip"]), ("trip-photos.zip", ["done, trip-photos"])])
+        # ended, a job has no row on any page; its folder's next read says it once, as copy and move say theirs (correction 8)
+        self.assertEqual([r for r in page(root)["rows"] if r.get("group") == "jobs"], [], "nothing of a job on the roots' page")
+        told = [page(d).get("told"), page(d).get("told"), page(d).get("told")]
+        self.assertEqual(sorted(t["receipt"] for t in told[:2]), ["downloads.zip compressed to downloads.zip", "trip-photos.zip extracted to trip-photos"])
+        self.assertIsNone(told[2], "each once")
+        self.assertEqual(page(root / "pictures").get("told", {}).get("receipt"), "trip-photos.zip extracted to trip-photos")
+        self.assertEqual([r for r in page(d)["rows"] if r.get("group") == "jobs"], [], "and no row of it is left")
         self.assertEqual(sorted(p.name for p in (d / "trip-photos").iterdir())[:2], ["day-01.jpg", "day-02.jpg"])
         with zipfile.ZipFile(d / "downloads.zip") as z:
             self.assertEqual(sorted(z.namelist()), ["photos-2026/", "photos-2026/a.jpg", "readme.txt"])
         self.assertTrue((root / "pictures/trip-photos/day-01.jpg").exists())
-        undo = rows[0]["more"][0]
+        by = {t["receipt"]: t for t in told[:2]}
+        undo = by["trip-photos.zip extracted to trip-photos"]["undo"]
         self.assertEqual((undo["name"], undo["arguments"]["path"]), ("files_trash", str(d / "trip-photos")))
         self.assertEqual(session(call(8, undo["name"], **undo["arguments"]))[8]["result"]["structuredContent"]["receipt"], "trip-photos is in the trash")
         self.assertFalse((d / "trip-photos").exists())
-        undo = rows[1]["more"][0]
+        undo = by["downloads.zip compressed to downloads.zip"]["undo"]
         session(call(9, undo["name"], **undo["arguments"]))
         self.assertFalse((d / "downloads.zip").exists(), "undo trashes the zip")
-        away = [r["tool"] for r in rows]
-        self.assertEqual({t["name"] for t in away}, {"files_job_forget"})
-        session(*[call(20 + k, t["name"], **t["arguments"]) for k, t in enumerate(away)])
-        self.assertEqual(jobs(), [], "sent away")
+        self.assertEqual(list(jobs_dir.glob("*.json")), [], "each record taken once and gone")
 
     def test_an_extract_starts_apart_and_the_page_answers_within_a_second_beside_its_live_job(self):
         import base64
@@ -953,7 +956,9 @@ wait $!
         os.close(held)
         self.assertEqual(jobs.stat().st_mode & 0o777, 0o700)
         end = time.monotonic() + 60
-        while "watch" in row(session(rpc(4, "resources/read", uri=uri))[0], 4, job) and time.monotonic() < end:
+        def shown(replies, n, job):   # its row, while it waits or runs; an ended job has none
+            return any(r["id"] == "files:job:" + job for r in json.loads(replies[n]["result"]["contents"][0]["text"])["rows"])
+        while shown(session(rpc(4, "resources/read", uri=uri))[0], 4, job) and time.monotonic() < end:
             time.sleep(0.2)
         (d / "disk.img").unlink()
         # a job held behind another (the queue taken here): stopped by its row's step, and nothing written
@@ -966,7 +971,10 @@ wait $!
         replies, _ = session(rpc(6, "resources/read", uri=uri), call(7, "files_job_stop", id=job), rpc(8, "resources/read", uri=uri))
         self.assertEqual(row(replies, 6, job)["columns"], ["waiting"])
         self.assertEqual(replies[7]["result"]["structuredContent"]["receipt"], "stopped")
-        self.assertEqual(row(replies, 8, job)["columns"], ["stopped"])
+        page = json.loads(replies[8]["result"]["contents"][0]["text"])
+        self.assertEqual([r for r in page["rows"] if r["id"] == "files:job:" + job], [], "stopped, its row is gone")
+        self.assertEqual(page.get("told", {}).get("receipt"), "disk.img.gz was stopped")
+        self.assertNotIn("undo", page["told"], "nothing made, nothing to undo")
         self.assertEqual(sorted(p.name for p in d.iterdir()), ["disk.img.gz"], "nothing half written")
         bad, _ = session(call(9, "files_job_stop", id="../x"), call(10, "files_job", id="0" * 15))
         self.assertTrue(bad[9]["result"]["isError"] and bad[10]["result"]["isError"])
@@ -998,7 +1006,7 @@ wait $!
             reply = next(p for p in map(json.loads, got.stdout.splitlines()) if p.get("id") == 1)
             return json.loads(reply["result"]["contents"][0]["text"])["rows"], time.monotonic() - started
         _, alone = read()   # what a read costs here with no job
-        job = subprocess.run([sys.executable, "-I", str(REPO / "lib/archive_job.py"), "new", str(jobs), "extract", "big.txt.gz"],
+        job = subprocess.run([sys.executable, "-I", str(REPO / "lib/archive_job.py"), "new", str(jobs), "extract", "big.txt.gz", str(root / "downloads")],
                              capture_output=True, text=True, check=True).stdout.strip()
         proc = subprocess.Popen([sys.executable, "-I", "-c", ArchiveJobs.SLOW, str(REPO / "lib"), "run", str(jobs), job, "extract",
                                  str(d / "big.txt.gz"), str(d)], start_new_session=True, stdin=subprocess.DEVNULL,
@@ -3793,7 +3801,7 @@ class ArchiveJobs(unittest.TestCase):
         link = "0123456789abcdef"
         (self.jobs / (link + ".json")).symlink_to(target)
         for bad in ("../x", "012345678901234", link, "0123456789ABCDEF", "0123456789abcdef0"):
-            for act in ("status", "stop", "forget"):
+            for act in ("status", "stop", "claim"):
                 code, said = self.cli(act, self.jobs, bad)
                 self.assertEqual((code, said), (1, "no such job"), (act, bad))
         self.assertIn("secret", target.read_text(), "the link's target untouched")
@@ -3942,14 +3950,30 @@ class ArchiveJobs(unittest.TestCase):
         self.assertEqual(proc.wait(timeout=5), 0)
         self.assertEqual(self.leftovers(), [])
 
-    def test_a_finished_job_is_sent_away_and_a_running_one_is_not(self):
+    def test_an_ended_job_is_claimed_once_and_a_running_one_is_not(self):
         job, proc = self.start(self.archive())
         self.until(job, ("running",))
-        self.assertEqual(self.cli("forget", self.jobs, job), (1, "the job is still running"))
+        self.assertEqual(self.cli("claim", self.jobs, job), (1, "the job is still running"))
         self.until(job, ("done",))
-        self.assertEqual(self.cli("forget", self.jobs, job)[0], 0)
+        code, rec = self.cli("claim", self.jobs, job)
+        self.assertEqual((code, rec["state"], rec["made"]), (0, "done", str(self.work / "big.txt")))
+        self.assertEqual(self.cli("claim", self.jobs, job), (1, "no such job"), "once: the second finds nothing")
         self.assertEqual(self.cli("list", self.jobs), (0, []))
         self.assertEqual(sorted(p.name for p in self.jobs.iterdir()), ["run.lock"])
+
+    def test_a_folders_read_claims_the_job_that_ended_writing_there_and_a_day_unshown_goes(self):
+        job, proc = self.start(self.archive(1 << 20))
+        self.until(job, ("done",), look=False)
+        self.assertEqual(self.cli("claim-in", self.jobs, self.root / "elsewhere"), (0, {}), "another folder's read takes nothing")
+        code, rec = self.cli("claim-in", self.jobs, self.work)
+        self.assertEqual((code, rec["state"]), (0, "done"))
+        self.assertEqual(self.cli("claim-in", self.jobs, self.work), (0, {}), "once")
+        old, proc = self.start(self.archive(1 << 20))
+        self.until(old, ("done",), look=False)
+        stale = time.time() - 2 * 86400
+        os.utime(self.jobs / (old + ".json"), (stale, stale))
+        self.assertEqual(self.cli("list", self.jobs), (0, []), "a day unshown: it goes without being shown")
+        self.assertFalse((self.jobs / (old + ".json")).exists())
 
 
 if __name__ == "__main__":

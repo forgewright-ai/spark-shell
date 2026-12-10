@@ -175,7 +175,7 @@ impl App {
         let (_, _, rows) = self.folder.as_ref()?;
         let checked: Vec<Row> = if self.files_checks_any() { self.files_checked_rows(rows) } else { vec![] };
         let folder = folder_actions(rows);
-        let row = row.filter(|r| !is_summary(r) && !is_up(r));
+        let row = row.filter(|r| !is_summary(r) && !is_up(r) && !r.job);
         let title = if !checked.is_empty() {
             format!("{} selected", checked.len())
         } else if let Some(r) = &row {
@@ -191,12 +191,22 @@ impl App {
         })
     }
 
-    /// The file or the folder lit in the list, while the list is the folder's own and a row of it is lit.
+    /// The file or the folder lit in the list, while the list is the folder's own and a row of it is lit. An archive
+    /// job's row is no file: no details, no preview, no file's keys (correction 8).
     fn files_lit_file(&self) -> Option<Row> {
         match self.picks().get(self.sel).filter(|_| self.in_list && self.files.page == Page::List) {
-            Some(Item::Folder(i)) => self.folder.as_ref().and_then(|(_, _, r)| r.rows.get(*i)).cloned(),
+            Some(Item::Folder(i)) => self.folder.as_ref().and_then(|(_, _, r)| r.rows.get(*i)).filter(|r| !r.job).cloned(),
             _ => None,
         }
+    }
+
+    /// Whether the row lit is an archive job's, waiting or running: Enter stops it (correction 8).
+    pub fn files_lit_job(&self) -> bool {
+        self.in_list
+            && match self.picks().get(self.sel) {
+                Some(Item::Folder(i)) => self.folder.as_ref().and_then(|(_, _, r)| r.rows.get(*i)).is_some_and(|r| r.job),
+                _ => false,
+            }
     }
 
     /// The details stand beside the list (the layout in pixels): asked for, one pane, a window that holds both, and
@@ -1024,7 +1034,7 @@ impl App {
                 };
                 let mut k = pair(back, "Esc");
                 if self.in_list {
-                    add(&mut k, "Open", "Enter");
+                    add(&mut k, if self.files_lit_job() { "Stop" } else { "Open" }, "Enter");
                 }
                 add(&mut k, "View", "F3");
                 // beside two panes Tab is the other pane's: the details keep their own key
