@@ -873,13 +873,11 @@ class Desk:
             self.reaps = ctypes.CDLL(None, use_errno=True).prctl(36, 1, 0, 0, 0) == 0   # PR_SET_CHILD_SUBREAPER
         except (OSError, AttributeError):
             self.reaps = False
-        if TOUCH and self.finger is None:
-            # the touchscreen before sway, so its libinput finds it at the start, mapped to the first screen
-            sys.path.insert(0, str(REPO / "test"))
-            import touchscreen
-            self.finger = touchscreen.Touchscreen(W, H)
+        if TOUCH:
+            # sway's libinput with no device at its start: the touchscreen is plugged in for the touch steps alone,
+            # as a touchscreen there brings the on-screen keyboard's sign to the bar, which the other steps do not
+            # expect (touch_on)
             self.env["WLR_BACKENDS"] = "headless,libinput"
-            self.env.pop("WLR_LIBINPUT_NO_DEVICES", None)
             with self.config.open("a") as f:
                 f.write("input type:touch map_to_output %s\n" % OUT)
         log = open(str(self.work / "sway.log"), "w")
@@ -1273,6 +1271,23 @@ class Desk:
         """The pointer on a target, and the state file saying so."""
         self.move(at[0] + t.mid, at[1] + self.high // 2)
         return self.until(lambda s: any(s.hovered(o) == t.id for o in s.outputs), "the pointer on " + t.id, 5)
+
+    def touch_on(self):
+        """A uinput touchscreen plugged in, mapped to the first screen; the bar as it stands once it shows the
+        on-screen keyboard's sign, which a touchscreen brings, or as it stands after three seconds."""
+        sys.path.insert(0, str(REPO / "test"))
+        import touchscreen
+        self.finger = touchscreen.Touchscreen(W, H)
+        settle(lambda: self.state() and any(t.module == "osk" for t in self.state().parts()), 3)
+        time.sleep(0.5)
+        return self.until(lambda s: True, "the bar with a touchscreen plugged in")
+
+    def touch_off(self):
+        """The touchscreen unplugged, and the bar back without the on-screen keyboard's sign."""
+        if self.finger:
+            self.finger.close()
+            self.finger = None
+        settle(lambda: self.state() and not any(t.module == "osk" for t in self.state().parts()), 3)
 
     def button(self, down):
         self.held = bool(down)
@@ -1934,9 +1949,10 @@ def behavior(d):
        "keys: Ctrl+Right on the volume, now the last of its group, takes the group past the network: every target where it first was, the keys on the volume", (d.conf("BAR_ORDER"), back.brief()))
     # the same by touch (#a4-touch), with the uinput touchscreen: a tap on the volume's sign mutes it as a click does,
     # and a finger on the sign, moved left of the microphone and lifted there, takes the volume there as the mouse did
-    if d.finger:
+    if TOUCH:
         print("touch: sway %s" % subprocess.run(["sway", "--version"], capture_output=True, text=True).stdout.strip(), flush=True)
         d.away()
+        back = d.touch_on()
         changes = len(d.log())
         d.finger.tap(back.find("out.name").mid, d.high // 2)
         d.until(lambda s: s.find("out.name").state == "muted", "out muted by a tap on its sign")
@@ -1961,6 +1977,7 @@ def behavior(d):
            "touch: a finger arranges a bar module as the mouse does: the volume, dragged left of the microphone, stands before it, in the config too; nothing opened",
            (d.conf("BAR_ORDER"), fingered.brief(), d.opened()[n:]))
         d.shot("touch-arranged")
+        d.touch_off()
         # back as the keys left it, for what follows
         d.keys_on()
         d.until(lambda s: s.focused() == "menu", "the keys back on the bar")
