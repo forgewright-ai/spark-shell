@@ -46,6 +46,7 @@ const MISSES: u32 = 10;
 /// The layer shell namespace: what sway's rules and tools call the surface.
 const NAMESPACE: &str = "spark-winpad";
 const BTN_LEFT: u32 = 0x110;
+const BTN_RIGHT: u32 = 0x111;
 /// How long the tree is read every tick after an event.
 const BURST: Duration = Duration::from_secs(2);
 /// The least width at a side spark-shell keeps (WINPAD_SIDE_WIDTH, 36 to 9999): a column's cell is narrower at a
@@ -107,6 +108,8 @@ pub struct Config {
     /// The state file of spark's bar (WINPAD_BAR_STATE): where each screen's bar stands and the room it keeps for
     /// the pad. None where no such bar draws: a pad whose place is the bar stands at the bottom's middle.
     pub bar_state: Option<PathBuf>,
+    /// The apps pinned to the pad, their desktop ids in order (WINPAD_PINS, #a4-pad-arrange).
+    pub pins: Vec<String>,
 }
 
 /// The pad's form: on the bar one row with no hide, a column at a side, a row anywhere else.
@@ -314,6 +317,8 @@ pub struct App {
     touch: Option<wayland_client::protocol::wl_touch::WlTouch>,
     finger: crate::touch::Finger,
     finger_out: Option<usize>,
+    /// The apps the catalog knows (#a4-pad-arrange): a pin none of them answers to is left out; None until it is read.
+    known: Option<Vec<String>>,
     keyboard: Option<WlKeyboard>,
     keyboard_seat: Option<WlSeat>,
     keyboard_surface: Option<WlSurface>,
@@ -322,6 +327,10 @@ pub struct App {
     hover: Option<(usize, usize)>,
     press: Option<Press>,
     drag: Option<Drag>,
+    /// An icon held by a drag (#a4-pad-arrange): its screen and its cell. Let go on another cell, it takes that place.
+    icon_drag: Option<(usize, usize)>,
+    /// The order the person set the windows in, their ids (#a4-pad-arrange): the pad's own, for as long as they live.
+    moved: Vec<i64>,
     list: Option<List>,
     tip: Tip,
     pub dirty: bool,
@@ -428,6 +437,7 @@ impl App {
             touch: None,
             finger: crate::touch::Finger::default(),
             finger_out: None,
+            known: None,
             keyboard: None,
             keyboard_seat: None,
             keyboard_surface: None,
@@ -435,6 +445,8 @@ impl App {
             hover: None,
             press: None,
             drag: None,
+            icon_drag: None,
+            moved: vec![],
             list: None,
             tip: Tip::default(),
             dirty: true,
@@ -471,7 +483,12 @@ impl App {
         self.m.icon * self.outs.iter().map(|o| o.scale).max().unwrap_or(1).max(1)
     }
 
-    pub fn set_icons(&mut self, paths: Vec<(String, String)>) {
+    /// The catalog's icons, and the apps it knows, which the pins are checked against; a catalog that could not be read
+    /// (no app at all) leaves the pins as they were said.
+    pub fn set_icons(&mut self, paths: Vec<(String, String)>, names: Vec<String>) {
+        if !names.is_empty() {
+            self.known = Some(names);
+        }
         for (k, p) in paths {
             self.icon_paths.entry(k).or_insert(p);
         }
@@ -484,7 +501,23 @@ impl App {
     }
 
     fn visible(&self) -> bool {
-        !self.wins.is_empty() && (!self.hidden || self.keys.is_some())
+        self.has_cells() && (!self.hidden || self.keys.is_some())
+    }
+
+    /// Whether the pad has a cell to show: a window waiting, or a pinned app, which stays with none (#a4-pad-arrange).
+    fn has_cells(&self) -> bool {
+        !self.wins.is_empty() || !self.pins().is_empty()
+    }
+
+    /// The pins the pad shows: those the app list knows, or whose app has a window waiting (#a4-pad-arrange).
+    fn pins(&self) -> Vec<String> {
+        let Some(known) = self.known.as_ref() else { return self.cfg.pins.clone() };
+        self.cfg
+            .pins
+            .iter()
+            .filter(|p| pad::pin_known(p, known) || self.wins.iter().any(|w| pad::pin_is(p, &w.app)))
+            .cloned()
+            .collect()
     }
 
     /// The pad on a screen: in sight, the screen not at rest, and a pad whose place is the bar not waiting for it.
@@ -590,7 +623,11 @@ impl App {
     fn items_on(&self, oi: usize, form: Form) -> (Vec<Item>, Layout) {
         let want = self.want(oi, form);
         let room = self.room(oi, form);
-        let items = pad::group(&self.names(), pad::capacity(&want, room, &self.m), want.bar);
+        let apps: Vec<String> = self.wins.iter().map(|w| w.app.clone()).collect();
+        let pins = self.pins();
+        let alone = pins.iter().filter(|p| !apps.iter().any(|a| pad::pin_is(p, a))).count();
+        let cap = pad::capacity(&want, room, &self.m).saturating_sub(alone);
+        let items = pad::pinned(pad::group(&self.names(), cap, want.bar), &apps, &pins);
         let lay = pad::layout(items.len(), &want, room, &self.m);
         (items, lay)
     }
@@ -1074,7 +1111,7 @@ impl App {
         }
         self.title_sync();
         self.history.seed(&crate::order::in_sight(&tree));
-        let wins = pad::minimized(&tree);
+        let wins = crate::arrange::in_order(pad::minimized(&tree), &self.moved);
         let resting = pad::resting(&tree, &self.cfg.rest);
         if wins == self.wins && resting == self.resting {
             return;
@@ -1082,7 +1119,7 @@ impl App {
         let added = wins.len() > self.wins.len();
         self.wins = wins;
         self.resting = resting;
-        if self.wins.is_empty() {
+        if !self.has_cells() {
             self.keys = None;
         }
         // the keys go back when their screen starts to rest, as the bar's do: kept, the pad would take the
@@ -1098,7 +1135,7 @@ impl App {
             self.sel = cells.saturating_sub(1);
         }
         self.sel = self.sel.min(cells.saturating_sub(1));
-        if self.keys_wanted && !self.wins.is_empty() {
+        if self.keys_wanted && self.has_cells() {
             self.keys_wanted = false;
             self.keys_on();
             if let Some(id) = self.want.take() {
@@ -1209,7 +1246,7 @@ impl App {
     /// the newest picked. Not on a screen at rest, nor under a full-screen window, where it is not seen, and not
     /// kept for when it is back.
     pub fn keys_on(&mut self) {
-        if self.wins.is_empty() {
+        if !self.has_cells() {
             self.keys_wanted = true;
             return;
         }
@@ -1341,9 +1378,25 @@ impl App {
         };
         if item.group() {
             self.open_list(oi, i, &item);
-        } else {
-            self.restore(item.wins[0], oi);
+        } else if let Some(&w) = item.wins.first() {
+            self.restore(w, oi);
+        } else if let Some(pin) = item.pin.as_deref() {
+            start(&self.cfg.spark_shell, pin);
         }
+    }
+
+    /// A cell's app pinned, or unpinned when it is (#a4-pad-arrange): the shell writes the setting with its receipt
+    /// and starts the pad again with it, as a look change does.
+    fn toggle_pin(&mut self, i: usize, oi: usize) {
+        let Some(item) = self.outs.get(oi).and_then(|o| o.surf.as_ref()).and_then(|s| s.items.get(i)).cloned() else {
+            return;
+        };
+        let (verb, id) = match (&item.pin, item.wins.first()) {
+            (Some(pin), _) => ("unpin", pin.clone()),
+            (None, Some(&w)) => ("pin", self.wins[w].app.clone()),
+            (None, None) => return,
+        };
+        spawn(&self.cfg.spark_shell, &["desktop", "pad", verb, &id]);
     }
 
     /// A group's list opened beside its icon, the newest picked. It takes the keyboard for Enter and Esc when the
@@ -1445,7 +1498,10 @@ impl App {
 
     /// A cell's words: a window's app and title, or a group's app and how many windows it holds.
     fn item_words(&self, it: &Item) -> (String, Option<String>) {
-        let w = &self.wins[it.wins[0]];
+        let Some(&first) = it.wins.first() else {
+            return pad::item_words(&pin_app(it), "");
+        };
+        let w = &self.wins[first];
         if it.wins.iter().any(|&i| pad::app_name(&self.wins[i].app) != pad::app_name(&w.app)) {
             ("more".into(), Some(format!("{} windows", it.wins.len())))
         } else if it.group() {
@@ -1465,7 +1521,7 @@ impl App {
 
     fn draw(&mut self, oi: usize) {
         let Some(s) = self.outs[oi].surf.as_ref() else { return };
-        if !s.configured || s.size.0 <= 0 || s.size.1 <= 0 || self.wins.is_empty() {
+        if !s.configured || s.size.0 <= 0 || s.size.1 <= 0 || !self.has_cells() {
             return;
         }
         let (Some(shape), size) = (s.shape, s.size) else { return };
@@ -1509,7 +1565,10 @@ impl App {
         let dock = bar.map(|b| b.edge).or(place.edge());
         let lit = self.lit_on(oi);
         let keys_here = self.keys.as_ref().is_some_and(|k| k.out == self.outs[oi].name);
-        let apps: Vec<String> = items.iter().map(|it| self.wins[it.wins[0]].app.clone()).collect();
+        let apps: Vec<String> = items
+            .iter()
+            .map(|it| it.wins.first().map_or_else(|| pin_app(it), |&w| self.wins[w].app.clone()))
+            .collect();
         for app in &apps {
             let _ = self.picture(app);
         }
@@ -1524,8 +1583,8 @@ impl App {
             .iter()
             .map(|it| {
                 it.wins
-                    .iter()
-                    .any(|&w| pad::app_name(&self.wins[w].app) != pad::app_name(&self.wins[it.wins[0]].app))
+                    .first()
+                    .is_some_and(|&f| it.wins.iter().any(|&w| pad::app_name(&self.wins[w].app) != pad::app_name(&self.wins[f].app)))
             })
             .collect();
         // the open list's rows: each window's words as a label says them, the newest last
@@ -1622,6 +1681,11 @@ impl App {
                         };
                         c.text(ix, iy, side_px, side_px, &letter, look.fg, true, Align::Center);
                     }
+                }
+                // a pinned app with no window waiting is drawn faded (#a4-pad-arrange, the founder's P1): its cell's
+                // own ground laid over the icon, so it reads lighter, lit or not
+                if it.wins.is_empty() && it.pin.is_some() {
+                    c.fill(ix, iy, side_px, side_px, if lit_here { look.lit } else { look.ground }, PIN_FADE);
                 }
                 // a group's count, circled and filled, in the accent over the icon's top right corner
                 if let Some(ch) = pad::badge(it.wins.len()) {
@@ -1776,6 +1840,11 @@ impl App {
         // a press anywhere on the pad becomes a drag 6 px on: a move, or a size from a grip
         if let Some(kind) = self.press.as_mut().and_then(|p| p.gesture.moved(pos)) {
             let p = self.press.take().unwrap();
+            if let Grab::Icon(i) = kind {
+                self.icon_drag = Some((p.out, i)); // the icon is held; the pad stays where it is
+                self.set_cursor(Cursor::Grab);
+                return;
+            }
             self.hover = None;
             self.tip_hover();
             let from = self.outs.get(p.out).and_then(|o| o.surf.as_ref()).and_then(|s| s.shape);
@@ -1797,7 +1866,7 @@ impl App {
             // through a move the pointer stays the holding hand it is over the grip, the one sway shows on a window
             // that is dragged (its name there is grab)
             self.set_cursor(match kind {
-                Grab::Move => Cursor::Grab,
+                Grab::Move | Grab::Icon(_) => Cursor::Grab,
                 Grab::Grip(s) => resize_cursor(s),
             });
             self.apply();
@@ -1895,6 +1964,7 @@ impl App {
                 let at = pad::position(self.place_on(oi), lay.w, lay.h, aw, ah, &m);
                 self.drag.as_mut().unwrap().pad = Some(at);
             }
+            Grab::Icon(_) => {} // held apart from the pad's own drag (icon_drag)
         }
         self.dirty = true;
     }
@@ -1945,6 +2015,17 @@ impl App {
     }
 
     fn release(&mut self, oi: Option<usize>, pos: (f64, f64)) {
+        if let Some((out, from)) = self.icon_drag.take() {
+            // let go on a cell of its screen: it takes that place; anywhere else the order stays as it was
+            let to = match oi.filter(|&o| o == out).map(|o| self.hit_at(o, pos)) {
+                Some(Hit::Item(j)) => Some(j),
+                _ => None,
+            };
+            self.reorder(out, from, to);
+            self.press = None;
+            self.set_cursor(Cursor::Default);
+            return;
+        }
         if let Some(d) = self.drag.take() {
             // the drop lands on the bar while the drag holds it, else docks at the edge the drag holds
             if let (Grab::Move, Some((x, y))) = (d.kind, d.pad) {
@@ -1985,11 +2066,59 @@ impl App {
     }
 
     fn key(&mut self, code: u32) {
+        let Some(k) = self.kb.key(code) else { return };
+        if self.icon_drag.is_some() && k == pad::Key::Escape {
+            self.icon_drag = None; // the drag ends with Esc: the order as it was
+            self.set_cursor(Cursor::Default);
+            return;
+        }
         if self.keys.is_none() {
             return;
         }
-        let Some(k) = self.kb.key(code) else { return };
+        if self.kb.shift() && matches!(k, pad::Key::Left | pad::Key::Right | pad::Key::Up | pad::Key::Down) {
+            return self.shift_lit(k);
+        }
         self.key_of(k);
+    }
+
+    /// Shift with an arrow (#a4-pad-arrange): the lit icon one place along, within its own part, the others making room.
+    fn shift_lit(&mut self, k: pad::Key) {
+        let Some(oi) = self.keys_out() else { return };
+        let (items, lay) = self.items_on(oi, self.form_on(oi));
+        let cells = self.cells(&items);
+        if let Some(to) = crate::arrange::shifted(&cells, self.sel, k, lay.cols.max(1) as usize) {
+            self.reorder(oi, self.sel, Some(to));
+            self.sel = to;
+        }
+    }
+
+    /// The pad's cells as the order sees them: each by its oldest window.
+    fn cells(&self, items: &[Item]) -> Vec<crate::arrange::Cell> {
+        items
+            .iter()
+            .filter_map(|it| {
+                it.pin
+                    .clone()
+                    .map(crate::arrange::Cell::App)
+                    .or_else(|| it.wins.first().map(|&w| crate::arrange::Cell::Win(self.wins[w].id)))
+            })
+            .collect()
+    }
+
+    /// A cell moved from `from` to `to` on a screen: the order of windows the person sets, the pad drawn with it.
+    fn reorder(&mut self, oi: usize, from: usize, to: Option<usize>) {
+        let (items, _) = self.items_on(oi, self.form_on(oi));
+        if from >= items.len() {
+            return;
+        }
+        let mut order: Vec<usize> = (0..items.len()).collect();
+        let cells = self.cells(&items);
+        let moved = crate::arrange::dropped(&cells, from, to);
+        order.sort_by_key(|&i| moved.iter().position(|c| *c == cells[i]).unwrap_or(usize::MAX));
+        self.moved = order.iter().flat_map(|&i| items[i].wins.iter().map(|&w| self.wins[w].id)).collect();
+        self.wins = crate::arrange::in_order(std::mem::take(&mut self.wins), &self.moved);
+        self.dirty = true;
+        self.apply();
     }
 
     /// A key while the pad has the keyboard: pressed on it, or a Super arrow along its edge (Order::Step).
@@ -2024,6 +2153,7 @@ impl App {
                 self.dirty = true;
             }
             KeyAct::Choose(i) => self.choose(i, oi),
+            KeyAct::Pin(i) => self.toggle_pin(i, oi),
             // Esc: sway gives the keyboard to the last window in sight; with every window on the pad, the pad keeps it
             KeyAct::Leave => {
                 if self.ipc.tree().map_or(true, |t| crate::sway::any_visible(&t)) {
@@ -2421,6 +2551,14 @@ impl PointerHandler for App {
                 }
                 // a finger holds the press: the mouse's button is no button meanwhile (#a4-touch)
                 PointerEventKind::Press { button: BTN_LEFT, .. } if !self.finger.held() => self.press(oi, ev.position),
+                // a right click on an icon pins its app, or unpins it (#a4-pad-arrange)
+                PointerEventKind::Press { button: BTN_RIGHT, .. } => {
+                    if let (Some(o), None, false) = (oi, self.drag.as_ref(), self.finger.held()) {
+                        if let Hit::Item(i) = self.hit_at(o, ev.position) {
+                            self.toggle_pin(i, o);
+                        }
+                    }
+                }
                 PointerEventKind::Release { button: BTN_LEFT, .. } if !self.finger.held() => self.release(oi, ev.position),
                 _ => {}
             }
@@ -2546,6 +2684,67 @@ fn bar_runs(state: &Path) -> bool {
         return true;
     };
     std::fs::read(format!("/proc/{}/cmdline", pid.trim())).is_ok_and(|c| c.windows(9).any(|w| w == b"spark-bar"))
+}
+
+/// How much of its cell's ground covers a pinned app with no window waiting (#a4-pad-arrange, P1).
+const PIN_FADE: f64 = 0.6;
+
+/// Home's own launch request for a pinned app (#a4-pad-arrange): the id goes to the apps adapter as JSON data on its
+/// input, no shell, and the adapter checks it against the app list again before it starts anything. A start that
+/// fails says so on a card, as the pad has no line of its own to say it on.
+fn start(spark_shell: &str, pin: &str) {
+    let id = if pin.ends_with(".desktop") {
+        pin.to_string()
+    } else {
+        format!("{pin}.desktop")
+    };
+    let request = serde_json::json!({"op": "launch", "id": id, "mode": "default"}).to_string();
+    let adapter = std::fs::canonicalize(spark_shell)
+        .unwrap_or_else(|_| spark_shell.into())
+        .parent()
+        .unwrap_or(std::path::Path::new("."))
+        .join("lib/apps.py");
+    let name = pin.strip_suffix(".desktop").unwrap_or(pin).to_string();
+    std::thread::spawn(move || {
+        if let Some(why) = launch_error(&adapter, &request) {
+            let _ = std::process::Command::new("notify-send")
+                .args(["-a", "spark-shell", "-c", "apps", "--", &format!("{name} did not start"), &why])
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status();
+        }
+    });
+}
+
+/// The adapter's answer to a launch: None when it started, else why not, in its own words.
+fn launch_error(adapter: &std::path::Path, request: &str) -> Option<String> {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    let mut child = match Command::new("python3")
+        .arg(adapter)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+    {
+        Ok(c) => c,
+        Err(e) => return Some(e.to_string()),
+    };
+    if let Some(mut i) = child.stdin.take() {
+        let _ = i.write_all(request.as_bytes());
+    }
+    let out = child.wait_with_output().ok()?;
+    let answer: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap_or_default();
+    answer["error"].as_str().map(|e| e.chars().take(200).collect())
+}
+
+/// A pinned cell's app, as its windows name it: the desktop id without ".desktop" (#a4-pad-arrange).
+fn pin_app(it: &Item) -> String {
+    it.pin
+        .as_deref()
+        .map(|p| p.strip_suffix(".desktop").unwrap_or(p).to_string())
+        .unwrap_or_default()
 }
 
 #[cfg(test)]

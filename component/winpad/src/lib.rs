@@ -3,6 +3,7 @@
 //! (pad, buttons, order); the adapters are sway's IPC, cairo and pango and libxkbcommon (opened at run
 //! time), and the Wayland side (app).
 
+pub mod arrange;
 pub mod buttons;
 pub mod order;
 pub mod pad;

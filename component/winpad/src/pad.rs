@@ -225,6 +225,8 @@ pub fn layout(k: usize, want: &Want, room: (i32, i32), m: &Metrics) -> Layout {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Item {
     pub wins: Vec<usize>,
+    /// The app id this cell is pinned to (#a4-pad-arrange): it stands with no window waiting.
+    pub pin: Option<String>,
 }
 
 impl Item {
@@ -265,13 +267,36 @@ pub fn group(names: &[String], cap: usize, rest: bool) -> Vec<Item> {
                 continue;
             }
         }
-        out.push(Item { wins: vec![i] });
+        out.push(Item { wins: vec![i], pin: None });
     }
     if rest && out.len() > cap {
         let mut more: Vec<usize> = out.drain(cap - 1..).flat_map(|it| it.wins).collect();
         more.sort_unstable(); // oldest first, as every item's windows are: a group folded in before a single window put its later windows ahead of it
-        out.push(Item { wins: more });
+        out.push(Item { wins: more, pin: None });
     }
+    out
+}
+
+/// Whether a pin (a desktop id, "foot.desktop", "org.mozilla.firefox.desktop") is a window's app ("foot",
+/// "firefox"): its name without ".desktop", or that name's last part, the same letters in any case.
+pub fn pin_is(pin: &str, app: &str) -> bool {
+    let stem = pin.strip_suffix(".desktop").unwrap_or(pin);
+    stem.eq_ignore_ascii_case(app) || stem.rsplit('.').next().is_some_and(|last| last.eq_ignore_ascii_case(app))
+}
+
+/// The cells with the pins first, in their order (#a4-pad-arrange): a pin takes the cell of its app's windows, and
+/// one with no window waiting stands alone; the other cells follow as they were. `apps` is each window's app.
+pub fn pinned(items: Vec<Item>, apps: &[String], pins: &[String]) -> Vec<Item> {
+    let mut rest = items;
+    let mut out: Vec<Item> = vec![];
+    for pin in pins {
+        let mine = rest
+            .iter()
+            .position(|it| it.wins.first().is_some_and(|&w| apps.get(w).is_some_and(|a| pin_is(pin, a))));
+        let wins = mine.map(|k| rest.remove(k).wins).unwrap_or_default();
+        out.push(Item { wins, pin: Some(pin.clone()) });
+    }
+    out.extend(rest);
     out
 }
 
@@ -830,6 +855,8 @@ pub const DRAG_START: f64 = 6.0;
 pub enum Grab {
     Move,
     Grip(Sides),
+    /// An icon, moved within the pad (#a4-pad-arrange): the drag started on it.
+    Icon(usize),
 }
 
 /// What a press does when it is let go before it becomes a drag.
@@ -865,6 +892,7 @@ impl Gesture {
         }
         let grab = match self.what {
             Hit::Grip(s) => Grab::Grip(s),
+            Hit::Item(i) => Grab::Icon(i),
             _ => Grab::Move,
         };
         self.grab = Some(grab);
@@ -899,6 +927,8 @@ pub enum Key {
     Tab,
     /// 1 to 9: the item at that place, counted from 1.
     Digit(usize),
+    /// p: the lit icon's app pinned, or unpinned (#a4-pad-arrange).
+    Pin,
 }
 
 impl Key {
@@ -916,6 +946,7 @@ impl Key {
             0xff1b => Key::Escape,
             0xff09 => Key::Tab,
             0x31..=0x39 => Key::Digit((sym - 0x30) as usize),
+            0x70 => Key::Pin,
             _ => return None,
         })
     }
@@ -933,6 +964,7 @@ impl Key {
             1 => Key::Escape,
             15 => Key::Tab,
             2..=10 => Key::Digit((code - 1) as usize),
+            25 => Key::Pin,
             _ => return None,
         })
     }
@@ -944,6 +976,8 @@ pub enum KeyAct {
     Pick(usize),
     /// A cell's window back, or a group's list opened.
     Choose(usize),
+    /// A cell's app pinned, or unpinned when it is (#a4-pad-arrange).
+    Pin(usize),
     Leave,
     Nothing,
 }
@@ -975,6 +1009,7 @@ pub fn key(k: Key, sel: usize, n: usize, cols: usize) -> KeyAct {
         Key::Escape => KeyAct::Leave,
         Key::Digit(d) if (1..=n).contains(&d) => KeyAct::Choose(d - 1),
         Key::Digit(_) => KeyAct::Nothing,
+        Key::Pin => KeyAct::Pin(sel),
     }
 }
 
@@ -1003,7 +1038,7 @@ pub fn list_key(k: Key, sel: usize, n: usize) -> ListAct {
         Key::Enter => ListAct::Restore(sel),
         Key::Escape => ListAct::Close,
         Key::Digit(d) if (1..=n).contains(&d) => ListAct::Restore(d - 1),
-        Key::Digit(_) => ListAct::Nothing,
+        Key::Digit(_) | Key::Pin => ListAct::Nothing,
     }
 }
 
@@ -1085,6 +1120,28 @@ pub fn icon_key(app: &str) -> String {
     app.trim().to_lowercase()
 }
 
+/// The apps the adapter's catalog (lib/apps.py) knows, each by its id without .desktop and by its window class, as
+/// icon_key has them: what a pin is checked against (#a4-pad-arrange).
+pub fn app_names(catalog: &Value) -> Vec<String> {
+    let apps = catalog.as_array().or_else(|| catalog["apps"].as_array());
+    let mut out = vec![];
+    for a in apps.into_iter().flatten() {
+        if let Some(id) = a["id"].as_str() {
+            out.push(icon_key(id.trim_end_matches(".desktop")));
+        }
+        if let Some(c) = a["wm_class"].as_str().filter(|c| !c.is_empty()) {
+            out.push(icon_key(c));
+        }
+    }
+    out
+}
+
+/// Whether the app list knows a pin: by its id, or that id's last part (#a4-pad-arrange).
+pub fn pin_known(pin: &str, names: &[String]) -> bool {
+    let stem = icon_key(pin.strip_suffix(".desktop").unwrap_or(pin));
+    names.iter().any(|n| pin_is(pin, n) || pin_is(n, &stem))
+}
+
 /// The apps adapter's catalog (lib/apps.py): each app's id and window class to its icon's file.
 pub fn icon_paths(catalog: &Value) -> Vec<(String, String)> {
     let apps = catalog.as_array().or_else(|| catalog["apps"].as_array());
@@ -1105,6 +1162,46 @@ pub fn icon_paths(catalog: &Value) -> Vec<(String, String)> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_pin_the_app_list_does_not_know_is_left_out() {
+        let catalog = serde_json::json!({"apps": [
+            {"id": "org.mozilla.firefox.desktop", "wm_class": "firefox"},
+            {"id": "foot.desktop", "wm_class": ""}
+        ]});
+        let names = app_names(&catalog);
+        assert!(pin_known("org.mozilla.firefox.desktop", &names) && pin_known("org.mozilla.firefox", &names));
+        assert!(pin_known("foot", &names) && pin_known("Foot.desktop", &names) && pin_known("firefox", &names));
+        assert!(!pin_known("gone", &names) && !pin_known("footnote", &names));
+    }
+
+    #[test]
+    fn p_pins_the_lit_icon_and_does_nothing_in_a_groups_list() {
+        assert_eq!(Key::of_sym(0x70), Some(Key::Pin));
+        assert_eq!(Key::of_evdev(25), Some(Key::Pin));
+        assert_eq!(key(Key::Pin, 2, 4, 4), KeyAct::Pin(2));
+        assert_eq!(key(Key::Pin, 9, 4, 4), KeyAct::Pin(3), "the last when the pick ran past it");
+        assert_eq!(key(Key::Pin, 0, 0, 4), KeyAct::Nothing, "an empty pad pins nothing");
+        assert_eq!(list_key(Key::Pin, 1, 3), ListAct::Nothing);
+    }
+
+    #[test]
+    fn a_pin_is_its_apps_desktop_id_and_stands_first_with_or_without_a_window() {
+        assert!(pin_is("foot.desktop", "foot") && pin_is("org.mozilla.firefox.desktop", "firefox") && pin_is("Foot.desktop", "foot"));
+        assert!(!pin_is("foot.desktop", "footnote") && !pin_is("firefox.desktop", "foot"));
+        // windows: foot, firefox, foot; pins: firefox, gimp
+        let apps: Vec<String> = ["foot", "firefox", "foot"].iter().map(|s| s.to_string()).collect();
+        let items = vec![Item { wins: vec![0, 2], pin: None }, Item { wins: vec![1], pin: None }];
+        let pins = vec!["firefox.desktop".to_string(), "gimp.desktop".to_string()];
+        let out = pinned(items, &apps, &pins);
+        let shape: Vec<(Vec<usize>, Option<&str>)> = out.iter().map(|it| (it.wins.clone(), it.pin.as_deref())).collect();
+        assert_eq!(
+            shape,
+            vec![(vec![1], Some("firefox.desktop")), (vec![], Some("gimp.desktop")), (vec![0, 2], None)],
+            "the pins first in their order, one with no window alone, the rest after"
+        );
+    }
+
     use super::*;
 
     fn m() -> Metrics {
@@ -1804,13 +1901,13 @@ mod tests {
         let mut g = Gesture::press(Hit::Item(1), (300.0, 20.0));
         assert_eq!(g.moved((303.0, 24.0)), None);
         assert_eq!(g.released(Hit::Item(1)), Click::Choose(1));
-        // past 6 px it is a drag of the pad, once, and its release brings nothing back
+        // past 6 px it is a drag of that icon within the pad (#a4-pad-arrange), once, and its release brings nothing back
         let mut g = Gesture::press(Hit::Item(1), (300.0, 20.0));
-        assert_eq!(g.moved((304.0, 24.5)), Some(Grab::Move));
+        assert_eq!(g.moved((304.0, 24.5)), Some(Grab::Icon(1)));
         assert_eq!(g.moved((280.0, 10.0)), None);
         assert_eq!(g.released(Hit::Item(1)), Click::Nothing);
-        // the band, the handle, hide and an icon move the pad too; a grip sizes it
-        for what in [Hit::Handle, Hit::Hide, Hit::Item(0), Hit::Nothing] {
+        // the band, the handle, hide and the pad's empty ground move the pad; a grip sizes it
+        for what in [Hit::Handle, Hit::Hide, Hit::Nothing] {
             assert_eq!(Gesture::press(what, (0.0, 0.0)).moved((6.0, 0.0)), Some(Grab::Move), "{what:?}");
         }
         let nw = Sides { x: -1, y: -1 };
@@ -1979,6 +2076,32 @@ mod tests {
     #[test]
     fn the_dialogs_icon_key_is_its_app_id() {
         assert_eq!(icon_key(DIALOG), "spark-dialog");
+    }
+
+    #[test]
+    fn a_full_pad_always_keeps_its_handle_to_be_moved_by() {
+        // #a4-pad-arrange: a drag from an icon moves the icon, so the pad itself is moved by its handle, which no
+        // number of windows takes: full as a row, a column and on the bar, in either view
+        let m = m();
+        for view in [View::Icons, View::Titles] {
+            for (column, bar) in [(false, false), (true, false), (false, true)] {
+                let want = Want {
+                    view,
+                    band: false,
+                    column,
+                    bar,
+                    w: 0,
+                    h: 0,
+                };
+                let room = (900, if bar { 30 } else { 600 });
+                let k = capacity(&want, room, &m) + 40;
+                let l = layout(k, &want, room, &m);
+                let r = l.lead_rect(&m);
+                assert!(r.w > 0 && r.h > 0, "{view:?} column={column} bar={bar}: a handle's room");
+                let at = (r.x as f64 + r.w as f64 / 2.0, r.y as f64 + r.h as f64 / 2.0);
+                assert_eq!(hit(&l, k, &m, at.0, at.1, None), Hit::Handle, "{view:?} column={column} bar={bar}");
+            }
+        }
     }
 
     #[test]

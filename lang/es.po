@@ -10241,6 +10241,28 @@ msgstr "suelta la tecla: las palabras paran"
 msgid "move to another window: nothing more is typed"
 msgstr "pasa a otra ventana: no se escribe nada más"
 
+# pad pins (#a4-pad-arrange)
+msgid "pad %s: an app id is letters, digits, dots, _, + and -, 1 to 255, not starting with - or ."
+msgstr "pad %s: un id de app son letras, dígitos, puntos, _, + y -, de 1 a 255, sin empezar por - ni ."
+
+msgid "%s is pinned to the pad already"
+msgstr "%s ya está fijada en el pad"
+
+msgid "the pad holds %s pins at most"
+msgstr "el pad admite %s fijadas como mucho"
+
+msgid "%s is not pinned to the pad"
+msgstr "%s no está fijada en el pad"
+
+msgid "%s pinned to the pad"
+msgstr "%s fijada en el pad"
+
+msgid "%s unpinned from the pad"
+msgstr "%s quitada del pad"
+
+msgid "pad %s takes one app id"
+msgstr "pad %s toma un id de app"
+
 msgid "sel"
 msgstr "seleccionar"
 

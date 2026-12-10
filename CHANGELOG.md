@@ -1,5 +1,15 @@
 # Changelog
 
+## vnext
+
+- The pad's icons can be arranged: drag an icon, or press Shift and an
+  arrow, and the others make room. A drag from the pad's empty ground
+  or its grip still moves or sizes the pad. An app can be pinned with p
+  or a right click on its icon: pinned apps come first, stay on the pad
+  with no window, drawn faded, and start with a click or Enter, as Home
+  starts them. Pins are kept in WINPAD_PINS across a logout; an app
+  that does not start says so on a card.
+
 ## v0.209
 
 - In the trash, Space selects a file as in any folder. A selection
