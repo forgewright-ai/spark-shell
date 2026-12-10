@@ -17,6 +17,8 @@ xwayland enable
 # Give services started by the session bus the running desktop environment.
 exec @REPO@/spark-shell desktop portals
 output * bg @WALL_BG@
+# each screen's own still (a portrait, a panel, a scene's view), in the first frame: drawn once, never output *'s then its own
+include "@ART_STILLS_CONF@"
 # A scene's still on each portrait screen in its own shape (#188), and the moving wallpaper when the
 # theme has it on: spark-wallpaper plays each screen's loop over the still (#187). At a reload too,
 # since a reload puts the line above back on every screen.

@@ -51,7 +51,7 @@ cmd_desktop() {
         --ask) cmd_panel layout; return ;;
         --pending) layout_pending; return ;;
         --full-back) shift; files_full_watch "$@"; return ;;   # the files provider's: a video played over full screen has ended
-        --motion) theme_load 2>/dev/null || :; motion_follow; return ;;
+        --motion) theme_load 2>/dev/null || :; ART_STILLS_READ=1; motion_follow; return ;;   # sway's exec_always: it has read the stills file just now
         --screens) theme_load 2>/dev/null || :; art_screens_changed; return ;;   # the bar's output events: a screen came, went, moved or turned
         --chat) python3 "$REPO/lib/home.py" open "$REPO/spark-shell" chat; return ;;
         home) if [ "${2:-}" = --file ]; then shift 2; home_view "$@"; else home_open "${2:-}"; fi; return ;;
@@ -875,6 +875,7 @@ layout_start() {   # layout_start PENDING -- sway on this console, PENDING a lay
     [ -z "${pending:-}" ] || printf '%s\n' "$pending" > "$LAYOUT_PENDING"
     rm -f "$BAR_WS_ORDER" "$STATE_DIR/ws-pool"   # a new login
     st=0; _started=$(date +%s)
+    art_stills_prune   # a still whose picture is gone would stop sway on its line
     sound_start "$log_dir/sound.log"
     memory_start "$log_dir/guard.log"
     # no session bus from logind (Void): dbus-run-session, so a program's notification reaches the server
