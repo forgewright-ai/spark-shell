@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.208
 
 - Undo stands right after a receipt on the status line, where the eye
   is, in the terminal and in the window, with its key: "undo Ctrl+Z".
