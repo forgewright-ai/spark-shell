@@ -2635,15 +2635,16 @@ fn start(spark_shell: &str, pin: &str) {
 
 /// The adapter's answer to a launch: None when it started, else why not, in its own words.
 fn launch_error(adapter: &std::path::Path, request: &str) -> Option<String> {
+    let mut python = std::process::Command::new("python3");
+    python.arg(adapter);
+    answer_of(python, request)
+}
+
+/// The adapter run with the request on its input, and its answer read (`launch_answer`).
+fn answer_of(mut adapter: std::process::Command, request: &str) -> Option<String> {
     use std::io::Write;
-    use std::process::{Command, Stdio};
-    let mut child = match Command::new("python3")
-        .arg(adapter)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::null())
-        .spawn()
-    {
+    use std::process::Stdio;
+    let mut child = match adapter.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null()).spawn() {
         Ok(c) => c,
         Err(e) => return Some(e.to_string()),
     };
@@ -2745,12 +2746,10 @@ mod tests {
 
     #[test]
     fn an_adapter_that_exits_1_is_a_start_that_failed() {
-        let dir = std::env::temp_dir().join(format!("winpad-launch-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let adapter = dir.join("apps.py");
-        std::fs::write(&adapter, "import sys\nsys.exit(1)\n").unwrap();
-        let said = launch_error(&adapter, r#"{"op":"launch","id":"foot.desktop","mode":"default"}"#);
-        std::fs::remove_dir_all(&dir).unwrap();
+        // a stand-in adapter that reads nothing, says nothing and exits 1
+        let mut stand_in = std::process::Command::new("sh");
+        stand_in.args(["-c", "exit 1"]);
+        let said = answer_of(stand_in, r#"{"op":"launch","id":"foot.desktop","mode":"default"}"#);
         assert_eq!(said.as_deref(), Some(INVALID_ANSWER));
     }
 }
