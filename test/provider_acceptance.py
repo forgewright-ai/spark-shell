@@ -3905,6 +3905,27 @@ class ArchiveJobs(unittest.TestCase):
     def leftovers(self):
         return sorted(p.name for p in self.work.iterdir() if p.name != "big.txt.gz")
 
+    def mid_write(self, test, size=24 << 20):
+        """A job caught while it writes: running, and its work folder holding something. "Running" comes before the
+        first file, and a fast runner may end the job first; either way the round proves nothing, so it is done again,
+        more than ten times fails, and the ok line says how many (red's rule, after the void row's empty sweep)."""
+        for redone in range(11):
+            job, proc = self.start(self.archive(size))
+            end = time.monotonic() + 20
+            while time.monotonic() < end:
+                rec = self.cli("status", self.jobs, job)[1]
+                if rec.get("state") == "running" and self.leftovers():
+                    print("  ok   %s: caught mid-write, %d redone" % (test, redone), file=sys.stderr)
+                    return job, proc
+                if rec.get("state") not in ("waiting", "running"):
+                    break
+                time.sleep(0.005)
+            self.reap()   # it ended first, or never wrote in time: its files go, and it starts again
+            for leftover in self.leftovers():
+                shutil.rmtree(self.work / leftover, ignore_errors=True) if (self.work / leftover).is_dir() else (self.work / leftover).unlink()
+            self.cli("claim", self.jobs, job)
+        self.fail("more than ten jobs ended before they were seen writing: this runner cannot prove %s" % test)
+
     def test_progress_rises_and_ends_at_done_and_the_list_says_so(self):
         job, proc = self.start(self.archive())
         self.until(job, ("running",))
@@ -3924,10 +3945,7 @@ class ArchiveJobs(unittest.TestCase):
         self.assertFalse(self.said.exists(), "looked at all along: no notification")
 
     def test_stop_ends_the_job_within_2_s_and_leaves_no_partial(self):
-        job, proc = self.start(self.archive())
-        self.until(job, ("running",))
-        time.sleep(0.5)
-        self.assertTrue(self.leftovers(), "it was writing")
+        job, proc = self.mid_write("a stop ends the job")
         started = time.monotonic()
         code, rec = self.cli("stop", self.jobs, job)
         self.assertLess(time.monotonic() - started, 2.5)
@@ -3952,8 +3970,7 @@ class ArchiveJobs(unittest.TestCase):
         self.assertEqual(self.cli("list", loose), (1, "the jobs folder is not ours"))
 
     def test_a_job_found_by_its_held_lock_after_a_restart_and_a_dead_one_swept_with_nothing_signalled(self):
-        job, proc = self.start(self.archive())
-        self.until(job, ("running",))
+        job, proc = self.mid_write("a job found by its lock after a restart")
         self.assertEqual(self.cli("status", self.jobs, job)[1]["state"], "running", "a new process finds it by its lock")
         os.killpg(proc.pid, signal.SIGKILL)   # it dies while no provider runs
         proc.wait()
@@ -4082,9 +4099,7 @@ class ArchiveJobs(unittest.TestCase):
     def test_a_held_lock_keeps_a_job_alive_and_an_unread_start_signals_nothing(self):
         """Red's rule: a held lock alone means alive (never marked ended, nothing swept); a signal needs the lock and a
         matching start. A start that cannot be read (ps failing under load on the Mac) stops nothing and says so."""
-        job, proc = self.start(self.archive())
-        self.until(job, ("running",))
-        time.sleep(0.3)
+        job, proc = self.mid_write("a held lock keeps a job alive")
         partial = self.leftovers()
         self.assertTrue(partial, "it was writing")
         from importlib import util
@@ -4107,8 +4122,7 @@ class ArchiveJobs(unittest.TestCase):
         self.assertEqual(self.leftovers(), [])
 
     def test_an_ended_job_is_claimed_once_and_a_running_one_is_not(self):
-        job, proc = self.start(self.archive())
-        self.until(job, ("running",))
+        job, proc = self.mid_write("a running job is not claimed")
         self.assertEqual(self.cli("claim", self.jobs, job), (1, "the job is still running"))
         self.until(job, ("done",))
         code, rec = self.cli("claim", self.jobs, job)
