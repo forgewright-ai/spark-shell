@@ -1,5 +1,14 @@
 # Changelog
 
+## vnext
+
+- Help opens on things to do: 36 common tasks in eight
+  groups, each opening its page and showing its key where it is one
+  key; then the checks, voice, the mouse and touch, and every key by
+  subject last. Opened from a page with keys of its own, Help shows
+  six of them first with a row to all of them. A key row opens the
+  page its keys belong to; the general keys are shown as reference.
+
 ## v0.208
 
 - Undo stands right after a receipt on the status line, where the eye
