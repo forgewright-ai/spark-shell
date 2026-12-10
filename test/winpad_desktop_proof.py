@@ -1196,12 +1196,14 @@ def round_in(palette, binary, evidence):
         move(W // 2, 300)
         time.sleep(1.5)
         bare = grab(0, 0, W, H)
+        # the pad stands at the bottom: its changes are read in the screen's lower half, as the clock on sway's bar
+        # at the top changes too, and a diff of the whole screen found it first now and then (CI, 2026-12-10)
         said = shell("desktop", "pad", "pin", "org.example.pinned")
         ok("org.example.pinned pinned to the pad" in said, "a pin with its receipt", said)
-        settle(lambda: changed(bare, grab(0, 0, W, H)) is not None, 8)
+        settle(lambda: changed(bare, grab(0, 0, W, H), top=H // 2) is not None, 8)
         time.sleep(0.5)
         img = capture("pin-alone")
-        box = changed(bare, img)
+        box = changed(bare, img, top=H // 2)
         ok(box is not None and box[3] <= 3 * TOOL and pad_empty(), "a pinned app with no window stands on the pad, no window waiting", box)
         above0 = box[1] + box[3] + 2 if box else H
         if box:
@@ -1215,7 +1217,7 @@ def round_in(palette, binary, evidence):
             move(W // 2, 300)
             time.sleep(0.8)
             img = capture("pin-with-window")
-            joined = changed(bare, img, below=box[1] + box[3] + 2)   # the bar under the pad counts the window too
+            joined = changed(bare, img, below=box[1] + box[3] + 2, top=H // 2)   # the bar under the pad counts the window too
             ok(joined is not None and abs(joined[2] - box[2]) <= 4, "minimized, its window joins the pin's cell: the pad as wide", (box, joined))
             subprocess.run(["swaymsg", "[app_id=org.example.pinned] kill"], env=env, capture_output=True)
             wait_for(lambda: not pinned_windows(), "the started app gone")
@@ -1230,11 +1232,11 @@ def round_in(palette, binary, evidence):
         # a right click on a waiting window's icon pins its app; p on the lit icon unpins it
         rc = open_foot("RC", app="org.example.rc")
         minimize(rc.pid)
-        settle(lambda: changed(bare, grab(0, 0, W, H), below=above0) is not None, 5)
+        settle(lambda: changed(bare, grab(0, 0, W, H), below=above0, top=H // 2) is not None, 5)
         move(W // 2, 300)
         time.sleep(0.5)
         img = grab(0, 0, W, H)
-        row = changed(bare, img, below=above0)
+        row = changed(bare, img, below=above0, top=H // 2)
         cfg = settings / "config"
 
         def pins_said():
@@ -1266,8 +1268,8 @@ def round_in(palette, binary, evidence):
         said = shell("desktop", "pad", "unpin", "org.example.pinned")
         ok("org.example.pinned unpinned from the pad" in said, "an unpin with its receipt", said)
         above = box[1] + box[3] + 2 if box else H
-        settle(lambda: pad_empty() and changed(bare, grab(0, 0, W, H), below=above) is None, 8)
-        ok(changed(bare, grab(0, 0, W, H), below=above) is None, "unpinned, the pad with no window goes from the screen again")
+        settle(lambda: pad_empty() and changed(bare, grab(0, 0, W, H), below=above, top=H // 2) is None, 8)
+        ok(changed(bare, grab(0, 0, W, H), below=above, top=H // 2) is None, "unpinned, the pad with no window goes from the screen again")
         if came_from:
             subprocess.run(["swaymsg", "workspace", came_from], env=env, capture_output=True)
             time.sleep(1)
@@ -1287,7 +1289,7 @@ def round_in(palette, binary, evidence):
             move(W // 2, 300)
             time.sleep(0.8)
             img = capture("touch-two")
-            row = changed(empty, img, below=H - 40)
+            row = changed(empty, img, below=H - 40, top=H // 2)
             ok(row is not None, "two icons on the pad to touch", row)
             if row:
                 cy = row[1] + row[3] // 2
