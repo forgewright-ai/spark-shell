@@ -38,6 +38,8 @@ pub enum HintKey {
     Compress,
     Select,
     Pane,
+    /// The undo at hand, anywhere in Home (#a4-trash-undo): Ctrl+Z by default.
+    Undo,
     /// The lit screen moved to a side of its neighbor (the display page's map, v0.167).
     Place(Side),
     /// Help, the keys of the page it is opened from first (v0.169).
@@ -8303,6 +8305,18 @@ impl App {
     }
 
     /// The undo at hand runs now (the status row's Undo): a provider's step, or Apps' preferences as they were.
+    /// Ctrl+Z (#a4-trash-undo): the undo at hand, where one is; with none it does nothing, as the key bar shows none.
+    fn undo_key(&mut self) {
+        if self.undo_held() {
+            self.undo_now();
+        }
+    }
+
+    /// Whether an undo is at hand: a step's, a batch's or an app's.
+    pub fn undo_held(&self) -> bool {
+        self.undo.is_some() || self.apps.undo.is_some() || !self.files.undo_more.is_empty()
+    }
+
     pub fn undo_now(&mut self) {
         self.reply = None;
         if self.files_undo_batch() {
@@ -8626,6 +8640,7 @@ impl App {
             HintKey::Down => self.down(),
             HintKey::Char(c) => self.typed(c),
             HintKey::Select => self.select_key(),
+            HintKey::Undo => self.undo_key(),
             HintKey::View => self.view_key(),
             HintKey::Pane => {
                 if !self.key_held() {
@@ -8657,6 +8672,12 @@ impl App {
     /// content first, so the row offers the pages of this frame, not the last one's).
     pub fn hint_with(&self, pages: usize) -> Vec<(String, bool)> {
         let mut v = self.hint_keys(pages);
+        // the undo at hand, while one is held, anywhere in Home (#a4-trash-undo); none, no chip
+        if self.undo_held() && self.mode == Mode::Normal && !v.is_empty() {
+            v.push(("   ".to_string(), false));
+            v.push(("Undo ".to_string(), false));
+            v.push((crate::ui::UNDO_CHIP.to_string(), true));
+        }
         // one rule for every row of keys (#166): what Esc does comes first, in the same place on every view,
         // then Enter's, then what only some rows have; a row that starts with a sentence keeps its order
         if self.mode == Mode::Normal && !self.preview_key() && v.get(1).is_some_and(|(_, k)| *k) {
