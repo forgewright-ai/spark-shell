@@ -1273,21 +1273,25 @@ class Desk:
         return self.until(lambda s: any(s.hovered(o) == t.id for o in s.outputs), "the pointer on " + t.id, 5)
 
     def touch_on(self):
-        """A uinput touchscreen plugged in, mapped to the first screen; the bar as it stands once it shows the
-        on-screen keyboard's sign, which a touchscreen brings, or as it stands after three seconds."""
+        """A uinput touchscreen plugged in, mapped to the first screen; the bar once it shows the on-screen keyboard's
+        sign, which a touchscreen brings. The sign comes with the bar's next status line, some seconds on, and moves
+        every target left of it: a tap aimed before it lands one target over (v0.212's car, 2026-12-10), so the
+        proof waits for it, and each tap reads its target where it stands then (now)."""
         sys.path.insert(0, str(REPO / "test"))
         import touchscreen
         self.finger = touchscreen.Touchscreen(W, H)
-        settle(lambda: self.state() and any(t.module == "osk" for t in self.state().parts()), 3)
-        time.sleep(0.5)
-        return self.until(lambda s: True, "the bar with a touchscreen plugged in")
+        return self.until(lambda s: any(t.module == "osk" for t in s.parts()), "the on-screen keyboard's sign, a touchscreen plugged in", 30)
+
+    def now(self, ident):
+        """A target where it stands now, the bar at rest: what a tap aims at."""
+        return self.until(lambda s: s.find(ident), "%s on the bar" % ident).find(ident)
 
     def touch_off(self):
         """The touchscreen unplugged, and the bar back without the on-screen keyboard's sign."""
         if self.finger:
             self.finger.close()
             self.finger = None
-        settle(lambda: self.state() and not any(t.module == "osk" for t in self.state().parts()), 3)
+        self.until(lambda s: not any(t.module == "osk" for t in s.parts()), "the on-screen keyboard's sign gone with the touchscreen", 30)
 
     def button(self, down):
         self.held = bool(down)
@@ -1954,14 +1958,14 @@ def behavior(d):
         d.away()
         back = d.touch_on()
         changes = len(d.log())
-        d.finger.tap(back.find("out.name").mid, d.high // 2)
+        d.finger.tap(d.now("out.name").mid, d.high // 2)
         d.until(lambda s: s.find("out.name").state == "muted", "out muted by a tap on its sign")
         ok(d.muted("out") and d.log()[changes:] == ["set-mute 50 1"] and len(d.opened()) == n,
            "touch: a tap on out's sign mutes, as a click does; nothing opened", (d.log()[changes:], d.opened()[n:]))
-        d.finger.tap(back.find("out.name").mid, d.high // 2)
+        d.finger.tap(d.now("out.name").mid, d.high // 2)
         d.until(lambda s: s.find("out.name").state == "ok", "out unmuted by a second tap")
         ok(not d.muted("out"), "touch: a second tap unmutes")
-        at, to = back.find("out.name").mid, back.find("mic.name").x + cell // 2
+        at, to = d.now("out.name").mid, d.now("mic.name").x + cell // 2
         d.finger.down(at, d.high // 2)
         time.sleep(0.1)
         d.finger.move(at - 8, d.high // 2)
