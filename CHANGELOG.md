@@ -4,10 +4,10 @@
 
 - In the trash, Space selects a file as in any folder. A selection
   there can be restored with one receipt and one undo, or deleted for
-  good after one question that names the files and says it can't be
+  good after one question that names the files and says it cannot be
   undone; F8 does the same. A file whose place is taken stays in the
   trash and is named; one gone meanwhile is counted as skipped. A row
-  that can't be selected now says so.
+  that cannot be selected now says so.
 
 - An archive job's row shows only while it runs, in its own folder.
   When it ends, its receipt shows once on the status line, with undo
