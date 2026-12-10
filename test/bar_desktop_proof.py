@@ -1314,7 +1314,10 @@ class Desk:
         if self.finger:
             self.finger.close()
             self.finger = None
-        time.sleep(1)   # sway takes the device's removal
+        # sway takes the device's removal and sets its seat again: the keys that follow wait for that, as a key sent
+        # meanwhile can go unseen (v0.212's car, the step after the touch steps)
+        settle(lambda: not any(i.get("type") == "touch" for i in self.ask("get_inputs")), 10)
+        time.sleep(1.5)
         self.sign_follows(False)
 
     def button(self, down):
