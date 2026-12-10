@@ -1317,7 +1317,6 @@ class Desk:
         # sway takes the device's removal and sets its seat again: the keys that follow wait for that, as a key sent
         # meanwhile can go unseen (v0.212's car, the step after the touch steps)
         settle(lambda: not any(i.get("type") == "touch" for i in self.ask("get_inputs")), 10)
-        time.sleep(1.5)
         self.sign_follows(False)
 
     def button(self, down):
@@ -2153,6 +2152,11 @@ def behavior(d):
     d.until(lambda s: s.focused() == "menu", "Super+%s again, the pointer on a window" % d.keys_key)
     d.move(x + cell, y)
     d.key("Right")
+    if TOUCH and not settle(lambda: d.state().focused() == "workspace:1", 2):
+        # the touch run alone (v0.212's car): Right once more, said, so a key that went unseen after the touchscreen
+        # went is measured rather than waited out; this one step, never a retry anywhere else
+        print("keys: Right resent after the touchscreen went (first unseen)", flush=True)
+        d.key("Right")
     kept = d.until(lambda s: s.focused() == "workspace:1", "Right to move the keys, after the pointer moved a cell", 5)
     d.move(x + 7 * cell, y)
     s = d.until(lambda s: not s.focused(), "the pointer's travel to give the keyboard back", 5)
