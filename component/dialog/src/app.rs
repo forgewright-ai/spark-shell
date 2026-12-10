@@ -2655,16 +2655,23 @@ impl App {
                 .collect()
         };
         let first = self.help_first();
-        // this page: what it is for, its first keys, and a row to all of them
+        // this page: what it is for, its first keys, and a row to all of them. It shrinks before the tasks are pushed
+        // down: its heading, its line, its row to all and a blank take four rows, the first group's heading and two of
+        // its tasks three more, and the keys have what is left, six at most (#a4-help-rework)
         if let Some(g) = first {
             let keys = keys_of(g);
-            let more = keys.len() > help::PAGE_KEYS;
+            let shown = if filtering {
+                keys.len()
+            } else {
+                (self.list_room() as usize).saturating_sub(7).min(help::PAGE_KEYS)
+            };
+            let more = keys.len() > shown;
             let mut items: Vec<Item> = help::purpose(g)
                 .filter(|_| !filtering && !keys.is_empty())
                 .map(|p| Item::Note(tr(p)))
                 .into_iter()
                 .collect();
-            items.extend(keys.into_iter().take(help::PAGE_KEYS));
+            items.extend(keys.into_iter().take(shown));
             if more {
                 items.push(Item::HelpAll(g.to_string(), tr("all keys of this page")));
             }

@@ -517,3 +517,25 @@ fn this_page_keeps_six_keys_and_a_row_to_all_of_them() {
         app.picks()[app.sel]
     );
 }
+
+#[test]
+fn this_page_shrinks_before_the_tasks_are_pushed_down() {
+    // a short window (a large text size): the page's keys give way, the first tasks stay in sight (#a4-help-rework)
+    let mut app = help_app(None);
+    let files = View::Section(idx(&app, "files"));
+    in_help(&mut app, files);
+    for rows in [18u16, 20, 22, 26, 40] {
+        app.size = (60, rows);
+        let room = app.list_room() as usize;
+        assert!(room >= 7, "{rows} rows hold a heading, a line, a row to all, and two tasks under their group's");
+        let items = app.items();
+        let page_keys = items
+            .iter()
+            .take_while(|it| !matches!(it, Item::HelpAll(..)))
+            .filter(|it| matches!(it, Item::Key(..)))
+            .count();
+        assert_eq!(page_keys, room.saturating_sub(7).min(spark_dialog::help::PAGE_KEYS), "{rows} rows");
+        let second_task = items.iter().enumerate().filter(|(_, it)| matches!(it, Item::HelpGo(..))).nth(1).unwrap().0;
+        assert!(second_task < room, "{rows} rows: two tasks within the first {room} rows, at {second_task}");
+    }
+}
