@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.211
 
 - The pad's icons can be arranged: drag an icon, or press Shift and an
   arrow, and the others make room. A drag from the pad's empty ground
