@@ -757,32 +757,31 @@ jobs:
     needs: [lint, plan, pins]
     if: ${{ !cancelled() && needs.lint.result == 'success' && needs.pins.result == 'success' && contains(format(' {0} ', needs.plan.outputs.jobs), ' macos ') }}
     runs-on: macos-latest
-    # the suite cuts itself at 36 minutes (2160 s), before the job's 45, so a hang says where it is. It took 22 to 24
-    # minutes on 2026-12-09 and the job's limit was 25: a slow runner's rerun was cut at the limit with nothing in
-    # its log (v0.207.1's car, job 148880000126). macOS has no timeout(1), so python waits and sends the stop
+    # the whole suite step is inside 40 minutes (test/deadline.py), before the job's 45, so a hang says which
+    # command it is in and, for the suite, where. The suite took 22 to 24 minutes on 2026-12-09 and the job's limit
+    # was 25: a slow runner was cut at the limit with nothing in its log (v0.207.1's car, job 148880000126). A
+    # first cut around the suite alone did not end v0.210's car, 55 minutes and no log (job 149060736269): the
+    # tests after the suite had no bound, and the wait after the stop had none. macOS has no timeout(1)
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with:
           persist-credentials: false
+      - name: test/deadline.py cuts a command at its deadline and names it (its own cases)
+        run: python3 -I test/deadline.py
       - name: the suite in a throwaway HOME (Apple's sh)
         run: |
-          # only the suite told to stop, so its parts still say where they are
-          python3 -I -c 'import subprocess, sys
-          p = subprocess.Popen(sys.argv[2:])
-          try:
-              sys.exit(p.wait(int(sys.argv[1])))
-          except subprocess.TimeoutExpired:
-              p.terminate()
-              p.wait()
-              sys.exit(124)' 2160 sh test/shell_test.sh --parallel
+          python3 -I test/deadline.py 2400 <<'EOF'
+          sh test/shell_test.sh --parallel
           python3 test/apps_test.py
           python3 -I test/install_test.py
           python3 test/bluetooth_test.py
           python3 test/provider_acceptance.py
           python3 -I test/netdrive_test.py
           python3 -I test/scanners_test.py
+          EOF
       - name: the Terminal.app helper, built and never applied
+        timeout-minutes: 5   # seconds when it works; a hang here is named here
         run: SPARK_SHELL_NO_APPLY=1 /usr/bin/python3 test/terminal_test.py
   dialog-build:
     # the dialog's release build (component/dialog/), twice, and its sha256 against
