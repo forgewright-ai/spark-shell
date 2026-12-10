@@ -1343,9 +1343,12 @@ fn status(app: &App, pen: &mut Pen, g: &Geo, k: Kind) {
     let base = g.foot - m.px(10.0);
     let mut right = g.w - g.inset;
     let said = spark_theme::lang::tr("undo");
+    // the key rides with undo on the receipt's line, at every width (#a4-trash-undo, correction 11): the binding in use
+    let key = app.cfg.keys.label(crate::app::HintKey::Undo);
     let undo_w = if msg.undo { pen.width(&said, Size::Small) } else { 0.0 };
+    let key_w = if msg.undo { pen.width(key, Size::Small) } else { 0.0 };
     if msg.undo {
-        right -= undo_w + m.px(16.0); // the words are cut to leave undo its room
+        right -= undo_w + m.px(8.0) + key_w + m.px(16.0); // the words are cut to leave undo and its key their room
     }
     let x = m.px(TEXT);
     match msg.sign {
@@ -1363,7 +1366,14 @@ fn status(app: &App, pen: &mut Pen, g: &Geo, k: Kind) {
     if msg.undo {
         let at = end + m.px(16.0);
         pen.text(at, base, &said, Size::Small, t.accent, false);
-        pen.hit(at - m.px(6.0), g.foot - m.px(STATUS), undo_w + m.px(12.0), m.px(STATUS), Target::Undo);
+        pen.text(at + undo_w + m.px(8.0), base, key, Size::Small, t.muted, false);
+        pen.hit(
+            at - m.px(6.0),
+            g.foot - m.px(STATUS),
+            undo_w + m.px(8.0) + key_w + m.px(12.0),
+            m.px(STATUS),
+            Target::Undo,
+        );
     }
 }
 

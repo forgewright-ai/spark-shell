@@ -132,6 +132,7 @@ def main(binary):
     tasks(binary, env, home)
     apps_meaning(binary, env, home)
     files(binary, env, home)
+    undo_key(binary, env, home)
     clicks(binary, env, home)
     help_click(binary, env, home)
     double_click(binary, env, home)
@@ -635,6 +636,66 @@ def files(binary, env, home):
             os.kill(pid, signal.SIGKILL)
             os.waitpid(pid, 0)
         os.close(fd)
+
+
+def undo_key(binary, env, home):
+    """Ctrl+Z through the terminal (#a4-trash-undo): raw mode makes it byte 0x1a, not a suspend. A file trashed with
+    F8 (\\x1b[19~) leaves its receipt with undo; 0x1a runs that undo, and the file is back in its folder."""
+    name = "undoable.txt"
+    path = os.path.join(home, name)
+    with open(path, "w") as f:
+        f.write("undo me\n")
+    argv = [binary, "--provider", SS + " provide files", "--provider", SS + " provide about", "--composer", "", "--spark-shell", SS]
+    pid, fd = pty.fork()
+    if pid == 0:
+        os.execve(binary, argv, dict(env, SPARK_SHELL_NO_UDISKS="1", SPARK_SHELL_NO_GIO="1"))   # the trash by the spec in this home, on macOS too
+    fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 100, 0, 0))   # wide: the key bar has room for the undo chip
+    screen = Screen()
+    def wait_for(test, secs=15):
+        end = time.monotonic() + secs
+        while time.monotonic() < end:
+            if test(): return True
+            if select.select([fd], [], [], .1)[0]:
+                try:
+                    chunk = os.read(fd, 65536)
+                except OSError: break
+                screen.feed(chunk)
+        return test()
+    shown = lambda: re.sub(r"\s+", "", screen.text())
+    status = lambda: re.sub(r"\s+", "", "".join(screen.cells[35]))
+    try:
+        assert wait_for(lambda: "search" in shown()), "the home did not draw"
+        os.write(fd, b"files")
+        time.sleep(0.3)
+        os.write(fd, b"\r")
+        assert wait_for(lambda: "thisfolder" in shown() and name in shown()), "the home folder did not draw: " + screen.text()[-900:]
+        os.write(fd, b"undoable")      # the words find it, and Down lights it
+        time.sleep(0.5)
+        os.write(fd, b"\x1b[B")
+        assert wait_for(lambda: "trashF8" in shown()), "the file was not lit: " + screen.text()[-900:]
+        os.write(fd, b"\x1b[19~")      # F8: to the trash at once, its receipt with undo
+        seen_rows = []
+        def trashed():
+            st = status()
+            if not seen_rows or seen_rows[-1] != st:
+                seen_rows.append(st)
+            return not os.path.exists(path) and "isinthetrashundo" in st and "undoCtrl+Z" in shown()
+        assert wait_for(trashed), "F8 did not trash with an undo (exists %s, statuses %r): " % (os.path.exists(path), seen_rows) + screen.text()[-900:]
+        os.write(fd, b"\x1a")          # Ctrl+Z
+        assert wait_for(lambda: os.path.exists(path)), "Ctrl+Z did not bring the file back: " + screen.text()[-900:]
+        assert os.waitpid(pid, os.WNOHANG)[0] == 0, "Ctrl+Z stopped or closed the dialog"
+        assert wait_for(lambda: "undoCtrl+Z" not in shown()), "the undo chip stayed with no undo held: " + screen.text()[-900:]
+        ok(True, "Ctrl+Z (byte 0x1a) runs the undo of F8's trash: the file is back, the dialog runs, the chip is gone")
+    except AssertionError as e:
+        ok(False, "Ctrl+Z through the terminal", str(e))
+    finally:
+        os.write(fd, b"\x11")
+        if not wait_for(lambda: os.waitpid(pid, os.WNOHANG)[0] != 0, 5):
+            os.kill(pid, signal.SIGKILL)
+            os.waitpid(pid, 0)
+        os.close(fd)
+        if os.path.exists(path):
+            os.remove(path)
 
 
 def busy(binary, env, home):

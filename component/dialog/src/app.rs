@@ -8334,10 +8334,18 @@ impl App {
 
     /// The undo at hand runs now (the status row's Undo): a provider's step, or Apps' preferences as they were.
     /// Ctrl+Z (#a4-trash-undo): the undo at hand, where one is; with none it does nothing, as the key bar shows none.
+    /// A card open (a confirm, a question, a pick, an attach) holds the key: nothing runs under it.
     fn undo_key(&mut self) {
-        if self.undo_held() {
+        if !self.undo_free() {
+            self.key_held();
+        } else if self.undo_held() {
             self.undo_now();
         }
+    }
+
+    /// Whether Ctrl+Z may act now: in the normal mode, with no pick and no attach open.
+    fn undo_free(&self) -> bool {
+        matches!(self.mode, Mode::Normal) && self.picking.is_none() && self.attaching.is_none()
     }
 
     /// Whether an undo is at hand: a step's, a batch's or an app's.
@@ -8701,7 +8709,7 @@ impl App {
     pub fn hint_with(&self, pages: usize) -> Vec<(String, bool)> {
         let mut v = self.hint_keys(pages);
         // the undo at hand, while one is held, anywhere in Home (#a4-trash-undo); none, no chip
-        if self.undo_held() && self.mode == Mode::Normal && !v.is_empty() {
+        if self.undo_held() && self.undo_free() && !v.is_empty() {
             v.push(("   ".to_string(), false));
             v.push(("Undo ".to_string(), false));
             v.push((crate::ui::UNDO_CHIP.to_string(), true));
