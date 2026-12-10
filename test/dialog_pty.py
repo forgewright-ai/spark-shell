@@ -648,7 +648,7 @@ def undo_key(binary, env, home):
     argv = [binary, "--provider", SS + " provide files", "--provider", SS + " provide about", "--composer", "", "--spark-shell", SS]
     pid, fd = pty.fork()
     if pid == 0:
-        os.execve(binary, argv, dict(env, SPARK_SHELL_NO_UDISKS="1"))
+        os.execve(binary, argv, dict(env, SPARK_SHELL_NO_UDISKS="1", SPARK_SHELL_NO_GIO="1"))   # the trash by the spec in this home, on macOS too
     fcntl.ioctl(fd, termios.TIOCSWINSZ, struct.pack("HHHH", 40, 100, 0, 0))   # wide: the key bar has room for the undo chip
     screen = Screen()
     def wait_for(test, secs=15):
