@@ -8,6 +8,14 @@
   hand anywhere in Home, never under an open question, and the key bar
   shows it too where it fits. Ctrl+Z can be rebound like any key.
 
+## v0.207.1
+
+- Signing in no longer flashes black between two wallpapers on a turned
+  or second screen: each screen's own picture is drawn in the first
+  frame.
+- The console is cleared and its cursor hidden as the desktop starts, so
+  its old text no longer shows at log out.
+
 ## v0.207
 
 - The files page shows how to select: a Select chip with its key
