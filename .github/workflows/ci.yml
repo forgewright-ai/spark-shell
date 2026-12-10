@@ -719,7 +719,7 @@ jobs:
           set -euo pipefail
           chmod 755 winpad-build/spark-winpad
           SPARK_SHELL_FENCE=ci SPARK_SHELL_TOUCH=uinput LIBSEAT_BACKEND=seatd \
-            SPARK_SHELL_WINPAD="$GITHUB_WORKSPACE/winpad-build/spark-winpad" python3 -I test/winpad_desktop_proof.py "$RUNNER_TEMP/proof/pad" | tee "$RUNNER_TEMP/touch.log"
+            SPARK_SHELL_WINPAD="$GITHUB_WORKSPACE/winpad-build/spark-winpad" python3 -I "$GITHUB_WORKSPACE/test/winpad_desktop_proof.py" "$RUNNER_TEMP/proof/pad" | tee "$RUNNER_TEMP/touch.log"
           # the touch steps' own lines, each in both palettes: none missing, or the steps did not run
           for line in "sway takes the uinput touchscreen as a touch device" "a finger down on one icon and up on another brings neither back" \
               "a second finger while the first is down is ignored" "a tap on an icon brings its window back"; do
