@@ -9335,7 +9335,9 @@ for _j in $_lfull; do
     _lif="contains(format(' {0} ', needs.plan.outputs.jobs), ' $_j ')"
     if printf '%s\n' "$_blk" | grep -q '^    needs: \[lint, plan, pins[],]'; then _lif="\${{ !cancelled() && needs.lint.result == 'success' && needs.pins.result == 'success' && $_lif }}"
     else printf '%s\n' "$_blk" | grep -q '^    needs: \[lint, plan[],]' || _lb="$_lb [$_j does not need the plan]"; fi
-    printf '%s\n' "$_blk" | grep -qxF "    if: $_lif" || _lb="$_lb [$_j is not asked for by the plan]"
+    # a job may also wait for the builds it downloads to pass (touch: a failed build skips it): those terms aside, the line is the plan's
+    printf '%s\n' "$_blk" | sed -E "s/ && needs\.(lint|pins)\.result/ \&\& KEEP_\1/g; s/ && needs\.[a-z-]+\.result == 'success'//g; s/KEEP_(lint|pins)/needs.\1.result/g" \
+        | grep -qxF "    if: $_lif" || _lb="$_lb [$_j is not asked for by the plan]"
     case " $_lgn " in *" $_j "*) ;; *) _lb="$_lb [green does not need $_j]" ;; esac
 done
 for _j in $_lfast; do case " $_lfull " in *" $_j "*) ;; *) _lb="$_lb [the fast lane asks for $_j, which is no job]" ;; esac; done

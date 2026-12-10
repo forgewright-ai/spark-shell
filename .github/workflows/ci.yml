@@ -686,7 +686,7 @@ jobs:
     # token and no secret. Its artifact, touch-proof, is a fork's to write:
     # no privileged workflow (a workflow_run, say) may ever consume it.
     needs: [lint, plan, pins, winpad, bar, dialog-build]
-    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.pins.result == 'success' && needs.winpad.result == 'success' && needs.bar.result == 'success' && needs.dialog-build.result == 'success' && contains(format(' {0} ', needs.plan.outputs.jobs), ' desktop ') }}
+    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.pins.result == 'success' && needs.winpad.result == 'success' && needs.bar.result == 'success' && needs.dialog-build.result == 'success' && contains(format(' {0} ', needs.plan.outputs.jobs), ' touch ') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
