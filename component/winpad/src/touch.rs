@@ -93,6 +93,15 @@ mod tests {
     }
 
     #[test]
+    fn losing_touch_during_a_mouse_drag_keeps_the_drag() {
+        // the seat loses its touch (a touchscreen unplugged) while the mouse holds a press: no finger is down, so
+        // nothing is let go, and the pad acts on no cancel (remove_capability)
+        let mut f = Finger::default();
+        assert_eq!(f.down(1, (5.0, 5.0), true), None, "the mouse holds a press");
+        assert_eq!(f.cancel(), None, "no cancel: the mouse's press and drag stay");
+    }
+
+    #[test]
     fn a_touch_during_a_mouse_drag_neither_ends_nor_doubles_it() {
         let mut f = Finger::default();
         assert_eq!(f.down(1, (5.0, 5.0), true), None, "the mouse holds a press: no second press");

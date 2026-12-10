@@ -2503,7 +2503,10 @@ impl SeatHandler for App {
             Capability::Pointer => self.pointer = None,
             Capability::Touch => {
                 self.touch = None;
-                self.touch_act(crate::touch::Act::Cancel);
+                // a finger held is let go; with none down, a mouse's press and drag stay as they are
+                if let Some(act) = self.finger.cancel() {
+                    self.touch_act(act);
+                }
             }
             Capability::Keyboard => self.drop_keyboard(&seat),
             _ => {}

@@ -1184,7 +1184,7 @@ jobs:
     # skipped, and that is its pass. lint, plan and pins are asked of every
     # run. A pull request from this repository's own branch is the one run
     # whose jobs are all skipped on purpose, and green skips with them.
-    needs: [lint, plan, pins, linux, debian, ubuntu, arch, void, fedora, opensuse, desktop, macos, dialog-build, dialog, wallpaper, wallpaper-deny, winpad, winpad-deny, guard, guard-deny, ear, ear-deny, bar, bar-deny]
+    needs: [lint, plan, pins, linux, debian, ubuntu, arch, void, fedora, opensuse, desktop, macos, dialog-build, dialog, wallpaper, wallpaper-deny, winpad, winpad-deny, guard, guard-deny, ear, ear-deny, bar, bar-deny, touch]
     if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository)
     runs-on: ubuntu-latest
     timeout-minutes: 2
