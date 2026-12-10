@@ -2,7 +2,7 @@
 // it anywhere in Home, and the key bar shows it while one is held, and nothing when none is.
 mod common;
 use common::*;
-use spark_dialog::app::{App, Config, HintKey, Provider, Step, View, Who};
+use spark_dialog::app::{App, Config, HintKey, Mode, Provider, Step, View, Who};
 use spark_dialog::grid::{Buffer, Rect};
 use spark_dialog::model::Call;
 use spark_dialog::reply::{Mark, Reply};
@@ -111,6 +111,16 @@ fn ctrl_z_runs_the_undo_at_hand_and_the_key_bar_shows_it_only_while_one_is_held(
     let bar = |a: &App| a.hint_with(1).into_iter().map(|(t, _)| t).collect::<String>();
     assert!(bar(&app).contains("Undo"), "held: the key bar shows it");
     assert_eq!(app.cfg.keys.label(HintKey::Undo), "Ctrl+Z");
+    // a confirm open holds the key: nothing runs under the card, and the chip is not offered
+    app.mode = Mode::Confirm(receipt.undo.clone().unwrap());
+    assert!(!bar(&app).contains("Undo"), "a confirm open: no chip");
+    app.hint_key(HintKey::Undo);
+    assert!(
+        !pump_for(&mut app, &rx, std::time::Duration::from_millis(500), |_| !calls.lock().unwrap().is_empty()),
+        "Ctrl+Z ran under a confirm"
+    );
+    assert!(app.undo.is_some() && matches!(app.mode, Mode::Confirm(_)), "the undo and the card both stay");
+    app.mode = Mode::Normal;
     app.hint_key(HintKey::Undo);
     assert!(
         pump(&mut app, &rx, |_| !calls.lock().unwrap().is_empty()),

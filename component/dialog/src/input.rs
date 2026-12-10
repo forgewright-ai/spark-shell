@@ -227,6 +227,9 @@ mod tests {
         assert_eq!((k.code, k.modifiers), (KeyCode::Char('q'), KeyModifiers::CONTROL));
         assert_eq!(keys.action(k), Some(HintKey::Quit));
         assert_eq!(keys.action(press(0x43, Some('C'), CTRL).unwrap()), Some(HintKey::CopyPath));
+        // Ctrl+Z in the window is undo (#a4-trash-undo), Caps Lock or not
+        assert_eq!(keys.action(press(0x7a, Some('z'), CTRL).unwrap()), Some(HintKey::Undo));
+        assert_eq!(keys.action(press(0x5a, Some('Z'), CTRL).unwrap()), Some(HintKey::Undo));
         // Shift held is said, with Caps Lock (the layout names the small letter) and without
         let both = Mods { shift: true, ..CTRL };
         let k = press(0x71, Some('q'), both).unwrap();
