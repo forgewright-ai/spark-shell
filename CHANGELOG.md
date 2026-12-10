@@ -3,7 +3,7 @@
 ## v0.211
 
 - The pad's icons can be arranged: drag an icon, or press Shift and an
-  arrow, and the others make room. A drag from the pad's empty ground
+  arrow, and the others move aside. A drag from the pad's empty ground
   or its grip still moves or sizes the pad. An app can be pinned with p
   or a right click on its icon: pinned apps come first, stay on the pad
   with no window, drawn faded, and start with a click or Enter, as Home
