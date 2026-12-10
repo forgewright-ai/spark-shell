@@ -1,5 +1,13 @@
 # Changelog
 
+## vnext
+
+- Signing in no longer flashes black between two wallpapers on a turned
+  or second screen: each screen's own picture is drawn in the first
+  frame.
+- The console is cleared and its cursor hidden as the desktop starts, so
+  its old text no longer shows at log out.
+
 ## v0.206.3
 
 - An archive job whose start time cannot be read for a moment is no
