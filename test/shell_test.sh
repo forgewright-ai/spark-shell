@@ -8562,6 +8562,11 @@ fday() {
     elif [ "${_fdd%????}" = "$(date -d "@$_fdn" +%Y 2>/dev/null || date -r "$_fdn" +%Y)" ]; then LC_ALL=C date -d "@$_fdt" '+%d %b' 2>/dev/null || LC_ALL=C date -r "$_fdt" '+%d %b'
     else echo "${_fdd%????}"; fi
 }
+fwide() {   # fwide FILE -> a pattern for the wide list's date of FILE (stamp(), src/files.sh): "DD Mon YYYY" from another year, else fday's and the time
+    _fwd=$(fday "$1")
+    case $_fwd in [0-9][0-9][0-9][0-9]) _fwt=$(stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"); printf '^%s$' "$(LC_ALL=C date -d "@$_fwt" '+%d %b %Y' 2>/dev/null || LC_ALL=C date -r "$_fwt" '+%d %b %Y')" ;;
+        *) printf '^%s [0-9][0-9]:[0-9][0-9]$' "$_fwd" ;; esac
+}
 F=$H/files; mkdir -p "$F/docs/deep/x" "$F/.secret"; printf 'hello\nworld\n' > "$F/notes.md"; printf 'x\000y' > "$F/blob.txt"; printf 'p' > "$F/pic.png"
 ln -s /etc "$F/etc-link"; printf 'k' > "$F/.secret/key"; mkfifo "$F/pipe"; printf 'a\n' > "$F/docs/a.txt"
 FR=$(realpath "$F"); uri() { printf 'spark-shell://files/rows/%s' "$(printf '%s' "$1" | base64 | tr -d '\n=' | tr '+/' '-_')"; }
@@ -8589,7 +8594,7 @@ ans 3 | jq -r '.result.contents[0].text' > "$H/folder.raw"; jq "$KX" "$H/folder.
     && jq -e '(.rows[] | select(.text == "docs") | .children != null and .columns == ["2 items"] and .tool.name == "files_browse") and (.rows[] | select(.text == "notes.md") | .tool.name == "files_open" and .columns[0] == "12 B" and ([.more[].name] == ["files_app", "files_preview", "files_attach", "files_reveal", "files_rename", "files_move", "files_copy", "files_trash", "files_compress"]) and (.page | startswith("spark-shell://files/preview/"))) and (.rows[] | select(.text | startswith("etc-link")) | .tool == null and .children == null)' "$H/folder.json" >/dev/null \
     && ok "provide files: a folder lists its folders, then its files with the size and the date, then one row for itself, its actions behind it (#127); a link is shown and never followed; a hidden file and a pipe are not listed" || bad "files folder" "$(jq -c '.rows[] | [.text, .columns, .tool.name]' "$H/folder.json")"
 # #141: a wide list's columns beside the short ones: a file's kind, its size and its date with the time; a folder's
-jq -e --arg fd "$(fday "$F/notes.md")" '(.rows[] | select(.text == "notes.md") | .wide[0] == "Markdown" and .wide[1] == .columns[0] and (.wide[2] | test("^" + $fd + " [0-9][0-9]:[0-9][0-9]$")))
+jq -e --arg fw "$(fwide "$F/notes.md")" '(.rows[] | select(.text == "notes.md") | .wide[0] == "Markdown" and .wide[1] == .columns[0] and (.wide[2] | test($fw)))
     and (.rows[] | select(.text == "pic.png") | .wide[0] == "picture") and (.rows[] | select(.text == "blob.txt") | .wide[0] == "text")
     and (.rows[] | select(.text == "docs") | .wide[0:2] == ["folder", "2 items"]) and ([.rows[] | select(.text | startswith("this folder")) | .wide] == [null])' "$H/folder.json" >/dev/null \
     && ok "provide files: a wide list's columns, the kind in plain words, the size and the date with the time; a folder's kind and count (#141)" || bad "files wide" "$(jq -c '.rows[] | [.text, .wide]' "$H/folder.json")"
