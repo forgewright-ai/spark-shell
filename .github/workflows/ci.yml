@@ -674,6 +674,56 @@ jobs:
           path: proof
           retention-days: 14
           if-no-files-found: ignore
+  touch:
+    # the touch steps of the pad's proof with a real touchscreen (#a4-touch): a
+    # uinput device that sway takes through its libinput backend, on a seat
+    # seatd gives, on this runner's own machine, which can make one; a
+    # container cannot without the host's udev. Never the reference machine,
+    # where a uinput device needs root. A runner where /dev/uinput cannot be
+    # made says so, and its row is not counted. Ubuntu 24.04's sway: 1.9.
+    needs: [lint, plan, pins, winpad]
+    if: ${{ !cancelled() && needs.lint.result == 'success' && needs.pins.result == 'success' && contains(format(' {0} ', needs.plan.outputs.jobs), ' desktop ') }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
+        with:
+          persist-credentials: false
+      - name: the family's packages, the proof's own and seatd
+        run: |
+          set -eu
+          pkgs=$(sed -n 's/^PKG_SHELL=//p; s/^PKG_CLI=//p; s/^PKG_CONSOLE=//p; s/^PKG_DESKTOP=//p' distro/debian.env | tr '\n' ' ')
+          sudo apt-get -o Acquire::Retries=3 update -qq
+          sudo DEBIAN_FRONTEND=noninteractive apt-get -o Acquire::Retries=3 install -y -qq $pkgs wtype seatd jq >/dev/null
+          sway --version
+      - name: the pad's build, the one the pad job made
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333   # v8.0.2
+        with:
+          name: spark-winpad-x86_64-linux-gnu
+          path: winpad-build
+      - name: a uinput device this user can make, and a seat for sway's libinput
+        run: |
+          set -eu
+          sudo modprobe uinput || true
+          if [ ! -e /dev/uinput ]; then echo "touch: /dev/uinput cannot be made on this runner; the row is not counted" | tee -a "$GITHUB_STEP_SUMMARY"; exit 1; fi
+          sudo chmod 666 /dev/uinput
+          sudo sh -c "seatd -u $(id -un) -g $(id -gn) >/tmp/seatd.log 2>&1 &"
+          for i in $(seq 50); do [ -S /run/seatd.sock ] && break; sleep 0.1; done
+          ls -l /run/seatd.sock
+      - name: the pad's proof with the touchscreen, counted on this row
+        run: |
+          set -euo pipefail
+          chmod 755 winpad-build/spark-winpad
+          SPARK_SHELL_FENCE=ci SPARK_SHELL_TOUCH=uinput LIBSEAT_BACKEND=seatd \
+            SPARK_SHELL_WINPAD="$GITHUB_WORKSPACE/winpad-build/spark-winpad" python3 -I test/winpad_desktop_proof.py "$RUNNER_TEMP/proof/pad" | tee "$RUNNER_TEMP/touch.log"
+          echo "touch: counted on ubuntu-24.04, $(sway --version)" | tee -a "$GITHUB_STEP_SUMMARY"
+          grep -E "touch|tap|finger" "$RUNNER_TEMP/touch.log" | tee -a "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9   # v7.0.2
+        with:
+          name: touch-proof
+          path: ${{ runner.temp }}/proof
+          if-no-files-found: ignore
   macos:
     needs: [lint, plan, pins]
     if: ${{ !cancelled() && needs.lint.result == 'success' && needs.pins.result == 'success' && contains(format(' {0} ', needs.plan.outputs.jobs), ' macos ') }}
