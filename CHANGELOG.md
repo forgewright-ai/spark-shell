@@ -15,6 +15,11 @@
   trash and is named; one gone meanwhile is counted as skipped. A row
   that can't be selected now says so.
 
+- An archive job's row shows only while it runs, in its own folder.
+  When it ends, its receipt shows once on the status line, with undo
+  for an extract or a compress; a stopped job says so. Records nobody
+  saw are cleared after a day.
+
 ## v0.207
 
 - The files page shows how to select: a Select chip with its key
