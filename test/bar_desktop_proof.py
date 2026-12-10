@@ -204,6 +204,10 @@ tally = collections.OrderedDict()
 on_failure = []
 
 
+# SPARK_SHELL_TOUCH=uinput: sway takes a uinput touchscreen through its libinput backend, on a seat seatd gives
+# (LIBSEAT_BACKEND=seatd), and the bar's touch steps run (#a4-touch)
+TOUCH = os.environ.get("SPARK_SHELL_TOUCH") == "uinput"
+
 def ok(cond, what, detail=""):
     global failed
     counts = tally.setdefault(gate, [0, 0])
@@ -754,6 +758,7 @@ class Desk:
         self.opened_file, self.asked_file = self.work / "opened", self.work / "asked"
         self.shell_path = str(REPO / "spark-shell")
         self.children, self.pointer, self.guard, self.stopped, self.left, self.reaps = [], None, None, False, None, False
+        self.finger = None
         self.seen, self.signs, self.shots, self.kept, self.space, self.windows = set(), set("\u2026\u26a0"), 0, 0, (W, H), []
         self.cell, self.high = CELL, BAR
         # the pad's build, where SPARK_SHELL_WINPAD names one: the session is handed it, as a machine that has the pad
@@ -868,6 +873,15 @@ class Desk:
             self.reaps = ctypes.CDLL(None, use_errno=True).prctl(36, 1, 0, 0, 0) == 0   # PR_SET_CHILD_SUBREAPER
         except (OSError, AttributeError):
             self.reaps = False
+        if TOUCH and self.finger is None:
+            # the touchscreen before sway, so its libinput finds it at the start, mapped to the first screen
+            sys.path.insert(0, str(REPO / "test"))
+            import touchscreen
+            self.finger = touchscreen.Touchscreen(W, H)
+            self.env["WLR_BACKENDS"] = "headless,libinput"
+            self.env.pop("WLR_LIBINPUT_NO_DEVICES", None)
+            with self.config.open("a") as f:
+                f.write("input type:touch map_to_output %s\n" % OUT)
         log = open(str(self.work / "sway.log"), "w")
         sway = subprocess.Popen(["sway", "-c", str(self.config)], env=self.env, cwd=str(self.work), stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=log)
         self.children.append(sway)
@@ -922,6 +936,8 @@ class Desk:
         self.stopped = True
         if self.pointer:
             self.pointer.close()
+        if self.finger:
+            self.finger.close()
         if self.guard:
             self.guard.terminate()
         for child in reversed(self.children):
@@ -1916,6 +1932,41 @@ def behavior(d):
                    "Ctrl+Right again to step the sound past the network, on the bar and in the config")
     ok(back.focused() == "out.name" and not stays(base, back.rects()),
        "keys: Ctrl+Right on the volume, now the last of its group, takes the group past the network: every target where it first was, the keys on the volume", (d.conf("BAR_ORDER"), back.brief()))
+    # the same by touch (#a4-touch), with the uinput touchscreen: a tap on the volume's sign mutes it as a click does,
+    # and a finger on the sign, moved left of the microphone and lifted there, takes the volume there as the mouse did
+    if d.finger:
+        print("touch: sway %s" % subprocess.run(["sway", "--version"], capture_output=True, text=True).stdout.strip(), flush=True)
+        d.away()
+        changes = len(d.log())
+        d.finger.tap(back.find("out.name").mid, d.high // 2)
+        d.until(lambda s: s.find("out.name").state == "muted", "out muted by a tap on its sign")
+        ok(d.muted("out") and d.log()[changes:] == ["set-mute 50 1"] and len(d.opened()) == n,
+           "touch: a tap on out's sign mutes, as a click does; nothing opened", (d.log()[changes:], d.opened()[n:]))
+        d.finger.tap(back.find("out.name").mid, d.high // 2)
+        d.until(lambda s: s.find("out.name").state == "ok", "out unmuted by a second tap")
+        ok(not d.muted("out"), "touch: a second tap unmutes")
+        at, to = back.find("out.name").mid, back.find("mic.name").x + cell // 2
+        d.finger.down(at, d.high // 2)
+        time.sleep(0.1)
+        d.finger.move(at - 8, d.high // 2)
+        time.sleep(0.05)
+        for x in range(at - 8, to - 1, -4):
+            d.finger.move(x, d.high // 2)
+            time.sleep(0.02)
+        d.finger.move(to, d.high // 2)
+        time.sleep(0.2)
+        d.finger.up()
+        fingered = d.until(lambda s: s.find("out.name").x < s.find("mic.name").x, "the volume before the microphone, by a finger")
+        ok(d.conf("BAR_ORDER") == "pad due media lan bt wifi out mic light cpu memory temp disk" and len(d.opened()) == n and d.bar_pid() == pid,
+           "touch: a finger arranges a bar module as the mouse does: the volume, dragged left of the microphone, stands before it, in the config too; nothing opened",
+           (d.conf("BAR_ORDER"), fingered.brief(), d.opened()[n:]))
+        d.shot("touch-arranged")
+        # back as the keys left it, for what follows
+        d.keys_on()
+        d.until(lambda s: s.focused() == "menu", "the keys back on the bar")
+        d.focus("out.name")
+        d.chord("ctrl", "Right")
+        d.until(lambda s: d.conf("BAR_ORDER") == "pad due media lan bt wifi mic out light cpu memory temp disk", "the volume back after the microphone")
     d.key("F9")
     ok((settle(lambda: d.opened()[n:], 8) or [""])[-1] == dialog + " bar",
        "keys: F9 on a module is the right button on it: home opens at the bar's section, where its row is, and the keyboard goes back", d.opened()[n:])
