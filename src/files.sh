@@ -280,7 +280,7 @@ PRIVATE
     files_not_repo_data "$_fwo"
     rm -f "$_fwo" "$_fwo.repos"
 }
-files_not_repo_data() {   # files_not_repo_data FILE -> its paths, one a line, outside a git repository's own data (#a4-recent-folder): a folder
+files_not_repo_data() {   # files_not_repo_data FILE -> its paths, one a line, outside a repository's own data (#a4-recent-folder): a folder
     # holding a HEAD file and the objects and refs folders, a bare repository's or a .git's, skipped whole as a hidden
     # folder is. Told by what is in the folder, never by its name: only a path's own folders that hold one of git's
     # names are looked at, so the walk's time is the walk's
