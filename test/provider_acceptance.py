@@ -760,6 +760,106 @@ wait $!
         self.assertNotIn("fractional", path.read_text())
         self.assertNotIn("inexact", path.read_text())
 
+    def files_session(self, *calls):
+        """The files provider on this test's home, its root the home itself: each answer by its id."""
+        root = self.home.resolve()
+        self.env["SPARK_SHELL_NO_UDISKS"] = "1"
+        self.env["SPARK_SHELL_NO_GIO"] = "1"
+        roots = {"jsonrpc": "2.0", "id": "roots", "result": {"roots": [{"uri": "file://" + str(root)}]}}
+        init = rpc(0, "initialize", protocolVersion="2025-06-18", capabilities={"roots": {}}, clientInfo={"name": "test", "version": "0"})
+        packets = [init, {"jsonrpc": "2.0", "method": "notifications/initialized"}, roots] + list(calls)
+        result = subprocess.run([sys.executable, str(REPO / "test/mcp_client.py"), "sh", str(PROGRAM), "provide", "files"], env=self.env,
+                                input="".join(json.dumps(p) + "\n" for p in packets), text=True, capture_output=True, timeout=90)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return {p["id"]: p for p in map(json.loads, result.stdout.splitlines()) if "id" in p and p["id"] != "roots"}
+
+    def files_rows(self, uri):
+        reply = self.files_session(rpc(1, "resources/read", uri=uri))[1]
+        return json.loads(reply["result"]["contents"][0]["text"])
+
+    def shims_old(self):
+        """The test home's own shims (no-root) made a year old: not among the recent files."""
+        old = time.time() - 400 * 86400
+        for f in (self.home / "no-root").iterdir():
+            os.utime(f, (old, old), follow_symlinks=False)
+
+    def home_uri(self):
+        import base64
+        return "spark-shell://files/rows/" + base64.urlsafe_b64encode(str(self.home.resolve()).encode()).decode().rstrip("=")
+
+    def test_recent_is_one_row_on_files_home_with_its_count_and_the_trash_stays_in_view(self):
+        """#a4-recent-folder: eight recent files and none. Home holds one recent row, first, with how many it holds, and
+        the trash row with it; recent's own page lists them newest first, each with its folder, in no group."""
+        old = time.time() - 400 * 86400
+        self.shims_old()
+        for n in range(8):
+            f = self.home / ("docs%d" % (n % 3)) / ("f%d.txt" % n)
+            f.parent.mkdir(exist_ok=True)
+            f.write_text("x")
+            os.utime(f, (time.time() - n * 60, time.time() - n * 60))   # f0 newest
+        home = self.files_rows(self.home_uri())
+        ids = [r["id"] for r in home["rows"]]
+        self.assertEqual(home["rows"][0]["id"], "files:recent")
+        self.assertEqual((home["rows"][0]["text"], home["rows"][0]["columns"][0]), ("recent", "8 files"))
+        self.assertIn("files:trash", ids)
+        self.assertFalse(any(r.get("group") == "recent" for r in home["rows"]), "the files themselves are on recent's page")
+        page = self.files_rows("spark-shell://files/rows/recent")
+        self.assertEqual(page["title"], "recent")
+        self.assertEqual([r["text"] for r in page["rows"]], ["f%d.txt" % n for n in range(8)], "newest first")
+        self.assertEqual([r["columns"][-1] for r in page["rows"]], ["docs%d" % (n % 3) for n in range(8)], "each with its folder")
+        self.assertTrue(all("group" not in r and r.get("kind") == "file" for r in page["rows"]), "rows a selection takes")
+        for f in self.home.rglob("f*.txt"):
+            os.utime(f, (old, old))
+        home = self.files_rows(self.home_uri())
+        self.assertEqual((home["rows"][0]["id"], home["rows"][0]["columns"][0]), ("files:recent", "0 files"), "with none the row stays")
+        self.assertIn("files:trash", [r["id"] for r in home["rows"]])
+        page = self.files_rows("spark-shell://files/rows/recent")
+        self.assertEqual([(r["id"], r["text"]) for r in page["rows"]], [("files:total", "nothing recent yet")])
+
+    def test_a_repositorys_own_data_shows_in_neither_recent_nor_find(self):
+        """#a4-recent-folder: a bare repository and a working one; nothing of either's data folder shows in recent or in
+        find, told by what is in the folder (HEAD, objects, refs), never by its name. A folder merely named objects, with
+        no HEAD beside it, still shows."""
+        self.shims_old()
+        bare = self.home / "proj.git"
+        for d in ("objects/ab", "refs/heads", "hooks", "info", "logs"):
+            (bare / d).mkdir(parents=True)
+        (bare / "HEAD").write_text("ref: refs/heads/main\n")
+        (bare / "config").write_text("[core]\n")
+        (bare / "objects/ab/cdef01").write_text("blob")
+        (bare / "refs/heads/main").write_text("0" * 40)
+        (bare / "hooks/pre-commit").write_text("#!/bin/sh\n")
+        work = self.home / "work"
+        (work / ".git/objects/12").mkdir(parents=True)
+        (work / ".git/refs").mkdir()
+        (work / ".git/HEAD").write_text("ref: refs/heads/main\n")
+        (work / ".git/objects/12/3456").write_text("blob")
+        (work / "main.c").write_text("int main(void) { return 0; }\n")
+        named = self.home / "store/objects"   # not data: that is this test's XDG_DATA_HOME, private to every walk
+        named.mkdir(parents=True)
+        (named / "x.txt").write_text("x")
+        page = self.files_rows("spark-shell://files/rows/recent")
+        shown = sorted(r["text"] for r in page["rows"])
+        self.assertEqual(shown, ["main.c", "x.txt"], "no file of a repository's data; a folder named objects stays")
+        found = self.files_session(call(1, "files_find", words="main"), call(2, "files_find", words="cdef01"), call(3, "files_find", words="x.txt"))
+        uri = found[1]["result"]["structuredContent"]["open"]
+        texts = sorted(r["text"] for r in self.files_rows(uri)["rows"] if r["id"] != "files:total")
+        self.assertEqual(texts, ["main.c"], "refs/heads/main is a repository's: find skips it")
+        self.assertEqual(found[2]["result"]["structuredContent"]["receipt"], "nothing under your home is named cdef01")
+        self.assertIn("open", found[3]["result"]["structuredContent"], "x.txt under a folder named objects is found")
+
+    def test_recent_lists_within_the_walks_time_cap_in_a_home_of_many_folders(self):
+        """#a4-recent-folder: a home of 600 folders, each with a file; recent still answers in the walk's own time."""
+        for n in range(600):
+            d = self.home / ("folder%03d" % n)
+            d.mkdir()
+            (d / "file.txt").write_text("x")
+        start = time.monotonic()
+        page = self.files_rows("spark-shell://files/rows/recent")
+        took = time.monotonic() - start
+        self.assertEqual(len(page["rows"]), 8, "FILES_RECENT_MAX of them")
+        self.assertLess(took, 4 + 6, "the walk's four seconds and the provider's start")
+
     def test_a_file_gone_from_the_trash_is_cancelled_and_a_taken_place_fails(self):
         """#a4-trash-select: a selection's restore or purge of a file the trash holds no longer did nothing, so it is
         cancelled, which the dialog counts as skipped; a restore whose place is taken is refused, and the file stays."""

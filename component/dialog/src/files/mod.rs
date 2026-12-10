@@ -537,7 +537,10 @@ impl SortBy {
 /// next page or the summary. The names a copy or a move may run into are these rows' alone.
 pub fn in_folder(row: &Row) -> bool {
     !matches!(row.group.as_deref(), Some("recent") | Some("drives"))
-        && !matches!(row.id.as_str(), "files:trash" | "files:up" | "files:more" | "files:here" | "files:total")
+        && !matches!(
+            row.id.as_str(),
+            "files:trash" | "files:recent" | "files:up" | "files:more" | "files:here" | "files:total"
+        )
         && !is_up(row)
         && (row.tool.is_some() || row.children.is_some())
 }

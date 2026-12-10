@@ -20,6 +20,11 @@
   for an extract or a compress; a stopped job says so. Records nobody
   saw are cleared after a day.
 
+- Files home shows recent as one row, first among its folders, with
+  how many files it holds; Enter opens them newest first, each with its
+  folder, to select and act on as in any folder, and the trash stays in
+  view. Recent and find no longer list a git repository's own data.
+
 ## v0.207
 
 - The files page shows how to select: a Select chip with its key

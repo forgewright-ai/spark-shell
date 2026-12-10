@@ -16,6 +16,9 @@ provide_files_rows() {   # provide_files_rows [URI] -> the rows the uri names: t
             _ft='files'; _fst=$(files_home_state) ;;   # what home's line says of it, read again with the rows: a new file, a language chosen
         spark-shell://files/rows/trash)   # the trash, opened as a folder
             files_trash_rows > "$TMP/files.rows"; _ft='trash' ;;
+        spark-shell://files/rows/recent)   # the recent files, newest first, each with its folder: rows a selection takes (#a4-recent-folder)
+            files_recent > "$TMP/files.rows"; _ft='recent'
+            [ -s "$TMP/files.rows" ] || printf 'files:total\037blank\037%s\037\037\037\037\037\037\037total\037\n' "$(tl 'nothing recent yet')" > "$TMP/files.rows" ;;
         spark-shell://files/rows/find/?*|spark-shell://files/rows/say/?*|spark-shell://files/rows/match/?*)
             _fk=${_fu#spark-shell://files/rows/}; _fk=${_fk%%/*}; _fw=$(files_unb64 "${_fu##*/}") || return 1
             files_search "$_fk" "$_fw" > "$TMP/files.rows" || return 1
@@ -27,11 +30,11 @@ provide_files_rows() {   # provide_files_rows [URI] -> the rows the uri names: t
             _ft=$(files_home "$_fp" | scrub_text); _fhere=$_fp; _fg=''; : > "$TMP/files.rows"; _fst=$(files_order_words "$(files_order "$_fp")")
             if [ "$_ffrom" = 0 ]; then FILES_JOB_FOLDER=$_fp; files_job_rows > "$TMP/jobs.rows"; files_job_told_in > "$TMP/jobs.told"; fi
             files_is_root "$_fp" || printf 'files:up\037opens\037..\037%s\037\037\037\037\037\037up\037\n' "$(files_uri "$(dirname "$_fp")")" >> "$TMP/files.rows"
-            _fr=''; if [ "$_fp" = "$(files_home_root)" ] && [ "$_ffrom" = 0 ]; then files_recent > "$TMP/files.recent"; [ ! -s "$TMP/files.recent" ] || { _fr=1; _fg=home; }; fi
+            # your home's recent files: one row, first among its folders, opening them (#a4-recent-folder)
+            [ "$_fp" != "$(files_home_root)" ] || [ "$_ffrom" != 0 ] || printf 'files:recent\037opens\037recent\037spark-shell://files/rows/recent\037\037%s\037\037\037\037recentdir\037\n' "$(files_recent_count)" >> "$TMP/files.rows"
             files_list "$_fp" "$_fg" "$_ffrom" >> "$TMP/files.rows"
             [ "${FILES_LEFT:-0}" -eq 0 ] || printf 'files:more\037opens\037the next page\037%s?from=%s\037\037%s more\037\037%s\037\037more\037\n' "$(files_uri "$_fp")" "$FILES_NEXT" "$(files_num "$FILES_LEFT")" "$_fg" >> "$TMP/files.rows"
             [ "$_fp" != "$(files_home_root)" ] || [ "$_ffrom" != 0 ] || printf 'files:trash\037opens\037trash\037spark-shell://files/rows/trash\037\037%s\037\037%s\037\037trashdir\037\n' "$(files_trash_count)" "$_fg" >> "$TMP/files.rows"   # the trash's row
-            [ -z "$_fr" ] || cat "$TMP/files.recent" >> "$TMP/files.rows"   # the recent files under your home's row
             [ "$_fp" != "$(files_home_root)" ] || files_drives | while IFS="$TAB" read -r _fdn _fdm _fdf; do printf 'files:drive:%s\037opens\037%s\037%s\037\037%s\037\037drives\037\037drive\037\n' "$(files_b64 "$_fdm")" "$(printf '%s' "$_fdn" | scrub_text)" "$(files_uri "$_fdm")" "$_fdf"; done >> "$TMP/files.rows"
             # this folder's own row at the end
             _fw=''; [ "$FILES_D" -eq 0 ] || { _fw="folders"; [ "$FILES_D" != 1 ] || _fw="folder"; _fw="$(files_num "$FILES_D") $_fw"; }
@@ -54,7 +57,7 @@ provide_files_rows() {   # provide_files_rows [URI] -> the rows the uri names: t
             | {path: .path} as $a
             | {id, sign, text: (.text | '"$SCRUB_JQ"'), children, group, columns: ([.c1, .c2, .c3] | if (.[2] // "") != "" and (.[0] // "") != "" then map((. // "") | '"$SCRUB_JQ"') else map(select(. != null and . != "") | '"$SCRUB_JQ"') end),   # a folder found keeps its empty date column, its folder under the folders of the files found
                wide: (if (.kind == "file" or .kind == "archive" or .kind == "dir") and (.kw // "") != "" then ([.kw, .c1, .stamp, .c3] | map((. // "") | '"$SCRUB_JQ"'))
-                      elif .kind == "trashdir" or .kind == "drive" then (["", .c1, "", ""] | map((. // "") | '"$SCRUB_JQ"')) else null end),
+                      elif .kind == "trashdir" or .kind == "recentdir" or .kind == "drive" then (["", .c1, "", ""] | map((. // "") | '"$SCRUB_JQ"')) else null end),
                page: (if .kind == "file" or .kind == "archive" then "spark-shell://files/preview/" + (.id | ltrimstr("files:file:")) elif .kind == "dir" then "spark-shell://files/preview/" + (.id | ltrimstr("files:dir:")) else null end),
                kind: (if .kind == "file" or .kind == "archive" or .kind == "dir" or .kind == "trashed" then .kind else null end), args: (if .kind == "file" or .kind == "archive" or .kind == "dir" then $a elif .kind == "trashed" then $a + {item: .kw} else null end),
                more: (if .kind == "here" then [{name: "files_new_folder", arguments: $a, ask: ["name"], said: "new folder"}, {name: "files_new_text", arguments: $a, ask: ["name"], said: "new file"}]
@@ -155,6 +158,10 @@ files_empty() {   # -> one line: your home's trash emptied; a drive's own stays
     [ ! -e "$_ftd/info" ] && [ ! -L "$_ftd/info" ] || ( files_trash_in info && find . -mindepth 1 -maxdepth 1 -exec rm -rf -- {} + ) 2>/dev/null || { echo "$(tl 'could not empty the trash')"; return 1; }
     rm -f -- "$_ftd/directorysizes"
     echo "$(tl 'the trash is empty: %s deleted for good' "$(files_num "$_fen")")"
+}
+files_recent_count() {   # -> how many recent files your home holds, in words: 0 files, 1 file, 8 files
+    _frk=$(files_recent | grep -c . || :)
+    case $_frk in 1) echo '1 file' ;; *) echo "$(files_num "${_frk:-0}") files" ;; esac
 }
 files_trash_count() {   # -> the things in your home's trash, in words: 2 files, empty
     _ftc=$(find "${XDG_DATA_HOME:-$HOME/.local/share}/Trash/files" -mindepth 1 -maxdepth 1 2>/dev/null | wc -l | tr -d ' ')

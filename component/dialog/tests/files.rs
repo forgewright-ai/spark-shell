@@ -859,6 +859,8 @@ fn files_stub(calls: Calls, also: Vec<&'static str>, refuse: Vec<&'static str>, 
         if v.get("method").and_then(Value::as_str) == Some("resources/read") {
             let uri = v.pointer("/params/uri").and_then(Value::as_str).unwrap_or("").to_string();
             let rows = match uri.as_str() {
+                // "@recent" in gone: your home as the shell gives it now, recent one row (#a4-recent-folder)
+                HOME if gone.lock().unwrap().iter().any(|n| n == "@recent") => Some(home_with_recent()),
                 HOME => {
                     let mut rows = home_rows();
                     let names = gone.lock().unwrap();
@@ -868,6 +870,7 @@ fn files_stub(calls: Calls, also: Vec<&'static str>, refuse: Vec<&'static str>, 
                 DOCS => Some(docs_rows()),
                 PICS => Some(pics_rows(&also)),
                 TRASH => Some(trash_rows()),
+                RECENT => Some(recent_rows()),
                 _ => None,
             };
             if let Some(rows) = rows {
@@ -3810,4 +3813,56 @@ fn a_click_or_a_tap_on_the_select_chip_checks_the_lit_row() {
     };
     app.hint_key(action);
     assert!(app.files.checked("files:file:home:report.pdf"));
+}
+
+const RECENT: &str = "spark-shell://files/rows/recent";
+
+/// Recent's page as the shell gives it (#a4-recent-folder): the files newest first, each with its folder, in no group.
+fn recent_rows() -> Value {
+    json!({"title": "recent", "kinds": kinds(), "rows": [
+        file("/data/me/downloads", "invoice-0412.pdf", "120 KB", "today", "", Some("downloads")),
+        file("/data/me/camera", "photo-0412.jpg", "4.8 MB", "yesterday", "", Some("camera"))
+    ], "short": []})
+}
+
+/// Your home as the shell gives it now: recent one row, first among the folders, the trash with it.
+fn home_with_recent() -> Value {
+    let h = "/data/me";
+    json!({"title": "~", "here": h, "kinds": kinds(), "rows": [
+        {"id": "files:recent", "sign": "opens", "text": "recent", "columns": ["2 files"], "wide": ["", "2 files", "", ""], "children": RECENT},
+        dir(h, "documents", "12 items", "", DOCS),
+        file(h, "notes.md", "2 KB", "18 Oct", "", None),
+        {"id": "files:trash", "sign": "opens", "text": "trash", "columns": ["2 items"], "wide": ["", "2 items", "", ""], "children": TRASH},
+        summary("this folder \u{b7} 1 folder \u{b7} 1 file \u{b7} 2 KB", h)
+    ], "short": []})
+}
+
+#[test]
+fn recent_opens_as_a_folder_its_files_are_selected_as_any_and_esc_comes_back_to_its_row() {
+    let (mut app, rx, _calls, gone) = started_gone(vec![], vec![]);
+    gone.lock().unwrap().push("@recent".into());
+    at(&mut app, HOME, home_with_recent());
+    assert!(
+        !spark_dialog::files::in_folder(&app.folder.as_ref().unwrap().2.rows[0]),
+        "recent is no name a copy runs into"
+    );
+    light_row(&mut app, "recent");
+    app.enter();
+    assert!(pump(
+        &mut app,
+        &rx,
+        |a| matches!(&a.folder, Some((_, u, r)) if u == RECENT && !r.rows.is_empty())
+    ));
+    assert_eq!(app.view, View::Folder(0, RECENT.into()));
+    light_row(&mut app, "invoice-0412.pdf");
+    app.typed(' ');
+    assert!(
+        app.files.checked("files:file:invoice-0412.pdf") || app.files_checks_any(),
+        "a recent file is selected as any file"
+    );
+    app.escape(); // the check goes first
+    assert!(!app.files_checks_any());
+    app.escape();
+    assert!(pump(&mut app, &rx, |a| matches!(&a.folder, Some((_, u, _)) if u == HOME)));
+    assert_eq!(lit(&app).as_deref(), Some("recent"), "back at recent's row");
 }

@@ -10313,3 +10313,6 @@ msgstr "y %d más"
 
 msgid "delete %d for good?"
 msgstr "¿eliminar definitivamente %d?"
+
+msgid "nothing recent yet"
+msgstr "nada reciente todavía"
