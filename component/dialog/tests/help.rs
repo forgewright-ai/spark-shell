@@ -477,8 +477,12 @@ fn a_key_row_opens_its_subjects_page_and_a_general_one_is_reference() {
     let g = key(&app, "go back or close");
     assert!(matches!(&app.picks()[g], Item::Key(_, _, None)), "drawn as reference");
     app.light(g);
+    let bar = |a: &App| a.hint().into_iter().map(|(t, _)| t).collect::<String>();
+    assert!(!bar(&app).contains("Open"), "no hint to open on a reference row: {}", bar(&app));
     app.enter();
     assert_eq!((app.view.clone(), app.sel), (View::Help, g), "Enter on a general key does nothing");
+    app.light(n);
+    assert!(bar(&app).contains("Open"), "a row that opens says so: {}", bar(&app));
 }
 
 #[test]

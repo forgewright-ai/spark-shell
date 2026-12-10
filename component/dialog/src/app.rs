@@ -8910,16 +8910,17 @@ impl App {
                     add(&mut v, "List", "\u{2193}");
                 }
             }
-            View::Models
-            | View::Talk
-            | View::Steps(_)
-            | View::Help
-            | View::Readme
-            | View::About
-            | View::Preview
-            | View::Apps
-            | View::Home
-            | View::Connections => {}
+            // help: Enter's chip on a row that opens something; a reference row has none (#a4-help-rework)
+            View::Help => {
+                let opens = matches!(
+                    self.picks().get(self.sel),
+                    Some(Item::HelpGo(..) | Item::HelpAll(..) | Item::Key(_, _, Some(_)))
+                );
+                if self.in_list && opens {
+                    add(&mut v, "Open", "Enter");
+                }
+            }
+            View::Models | View::Talk | View::Steps(_) | View::Readme | View::About | View::Preview | View::Apps | View::Home | View::Connections => {}
             // files: one bar in one pane and in two, whatever row is lit (the dialog design notes); it wraps at 60 cells
             View::Folder(..) if self.files_pane_view().is_some() => {
                 // the arrows need no chip, and help keeps them: the room is select's, always in its place, dimmed on a
