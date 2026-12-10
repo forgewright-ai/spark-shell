@@ -1351,8 +1351,10 @@ else
     out=$(TEST_TTY=/dev/tty1 WAYLAND_DISPLAY=wayland-1 sh "$SH" desktop 2>&1 || true)
     printf '%s\n' "$out" | grep -q '^no saved layouts yet' && ok "desktop: inside a desktop (WAYLAND_DISPLAY set) it lists the saved layouts, none yet" || bad "desktop inside" "$out"
     out=$(env -u WAYLAND_DISPLAY TEST_TTY=/dev/tty1 TERM=linux sh "$SH" desktop 2>&1); st=$?
+    _dc=$(printf '%s' "$out" | od -An -c | tr -s ' \n' ' ')
     [ "$st" -eq 0 ] && grep -q 'sway-stub' "$HOME/.local/state/spark-shell/sway.log" && printf '%s' "$out" | od -c | grep -q '033   \[   ?   2   5   h' \
-        && ok "desktop: runs sway as a child, its stderr in sway.log, the cursor back on TERM=linux" || bad "desktop run" "st=$st out=$out log=$(cat "$HOME/.local/state/spark-shell/sway.log" 2>&1)"
+        && case $_dc in *'033 [ 2 J 033 [ H 033 [ ? 2 5 l'*'033 [ 2 J 033 [ H 033 [ ? 2 5 h'*) true ;; *) false ;; esac \
+        && ok "desktop: runs sway as a child, its stderr in sway.log; on TERM=linux the console cleared and the cursor hidden as sway takes it, cleared and the cursor back when it ends (#a2-sign-in-blink)" || bad "desktop run" "st=$st out=$_dc log=$(cat "$HOME/.local/state/spark-shell/sway.log" 2>&1)"
     printf 'DESKTOP=sway\nDESKTOP_BAR=no\n' > "$HOME/.config/spark-shell/config"
     out=$(SWAYSOCK=/nonexistent sh "$SH" on --yes)
     printf '%s\n' "$out" | grep -q '^ok     sway         reloaded' && ok "on: swaymsg reload when SWAYSOCK is set and sway's file changed" || bad "sway reload" "$out"
@@ -1517,8 +1519,9 @@ else
     without_tools "$H/no-sway" sway
     out=$(PATH="$H/no-sway" sh "$SH" check || true)
     printf '%s\n' "$out" | grep -q '^FAIL   desktop      missing: sway -- spark-shell on' && ok "check: FAIL without sway, the remedy is spark-shell on" || bad "check no sway" "$out"
-    out=$(env -u WAYLAND_DISPLAY PATH="$H/no-sway" TEST_TTY=/dev/tty1 sh "$SH" desktop 2>&1 || true)
-    printf '%s\n' "$out" | grep -q 'not installed: sway' && ok "desktop: refused without sway" || bad "desktop no sway" "$out"
+    out=$(env -u WAYLAND_DISPLAY PATH="$H/no-sway" TEST_TTY=/dev/tty1 TERM=linux sh "$SH" desktop 2>&1 || true)
+    printf '%s\n' "$out" | grep -q 'not installed: sway' && ! printf '%s' "$out" | od -c | grep -q '033   \[   2   J\|033   \[   ?   2   5   l' \
+        && ok "desktop: refused without sway, the reason left on a console neither cleared nor without its cursor" || bad "desktop no sway" "$out"
     desktop_stubs
     sh "$SH" off >/dev/null
     [ ! -e "$foot" ] && [ ! -e "$sway" ] && ok "off: both desktop renders are gone" || bad "desktop off" "$(ls -R "$HOME/.config")"

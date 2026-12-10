@@ -880,6 +880,12 @@ layout_start() {   # layout_start PENDING -- sway on this console, PENDING a lay
     memory_start "$log_dir/guard.log"
     # no session bus from logind (Void): dbus-run-session, so a program's notification reaches the server
     _bus=''; notify_bus || ! command -v dbus-run-session >/dev/null 2>&1 || _bus=dbus-run-session
+    # the console blank and its cursor hidden as sway takes it (#a2-sign-in-blink): what was printed here never shows again at the
+    # logoff, and no cursor blinks between the two screens. Only here, past every refusal: a desktop that never starts keeps
+    # its shell readable, the cursor back on every way out
+    if [ "${TERM:-}" = linux ]; then
+        printf '\033[2J\033[H\033[?25l'; CURSOR_AWAY=1   # core's EXIT trap shows it again, a signal too
+    fi
     # shellcheck disable=SC2086   # the -u words and the bus, split on purpose: sway and all it starts read the file, never a key from this login
     wm_start $CONFIG_UNSET $_bus 2>"$log_dir/$WM_NAME.log" || st=$?
     sound_stop
@@ -888,10 +894,13 @@ layout_start() {   # layout_start PENDING -- sway on this console, PENDING a lay
     notify_stop   # the server is this desktop's: the next one starts its own
     archive_jobs_end   # a job of this session stops, and what it wrote goes
     machine_rm now
-    [ "${TERM:-}" != linux ] || printf '\033[?25h'
     # a desktop that ran and then crashed ends the login as leaving it does: its screen may have been locked, and the
     # shell under it is open to whoever sits there. One that never came up keeps its shell, for the reason to be read
     [ "$st" = 0 ] || [ $(( $(date +%s) - _started )) -lt 10 ] || st=0
+    if [ "${TERM:-}" = linux ]; then   # a desktop that ran: the console blank as the login screen comes back; one that never came up: the cursor back alone
+        if [ "$st" = 0 ]; then printf '\033[2J\033[H\033[?25h'; else printf '\033[?25h'; fi
+        CURSOR_AWAY=''
+    fi
     exit "$st"
 }
 
