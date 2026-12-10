@@ -2904,6 +2904,7 @@ fn an_unbound_action_draws_no_key_and_the_others_stand() {
     // help: the row stands, and says its action is not bound (#a4-help)
     app.view = View::Help;
     app.folder = None;
+    app.input = "rename".into(); // the keys stand last in help (#a4-help-rework): the filter brings the row up
     let row = app.help_rows().into_iter().find(|(_, w, _)| w == "rename the selected row").unwrap();
     assert_eq!(row.2, "not bound");
     assert!(

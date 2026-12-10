@@ -10,6 +10,15 @@
   starts them. Pins are kept in WINPAD_PINS across a logout; an app
   that does not start says so on a card.
 
+## v0.210
+
+- Help opens on things to do: 36 common tasks in eight
+  groups, each opening its page and showing its key where it is one
+  key; then the checks, voice, the mouse and touch, and every key by
+  subject last. Opened from a page with keys of its own, Help shows
+  six of them first with a row to all of them. A key row opens the
+  page its keys belong to; the general keys are shown as reference.
+
 ## v0.209
 
 - In the trash, Space selects a file as in any folder. A selection
