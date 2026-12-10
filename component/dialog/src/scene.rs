@@ -1365,6 +1365,8 @@ fn status(app: &App, pen: &mut Pen, g: &Geo, k: Kind) {
 /// that is another's for now (Enter and Esc, a trial's) keeps its place, dimmed.
 struct Keys {
     groups: Vec<(f64, crate::ui::KeyGroup)>,
+    /// Each group's: drawn and taken as nothing, its place kept (select on a row no check takes, #a4-space-hint).
+    inert: Vec<bool>,
     taken: bool,
     lines: usize,
     room: f64,
@@ -1388,6 +1390,7 @@ impl Keys {
             x += w + m.px(20.0);
         }
         Keys {
+            inert: groups.iter().map(|(_, parts)| crate::ui::inert(app, parts)).collect(),
             groups,
             taken: app.trial_keys(),
             lines,
@@ -1414,7 +1417,7 @@ impl Keys {
         let (left, right) = (g.inset, g.inset + self.room);
         let last = g.foot + m.px(29.0) + if self.lines > 1 { m.px(FOOT_LINE) } else { 0.0 };
         let (mut x, mut base) = (left, g.foot + m.px(29.0));
-        for (width, parts) in &self.groups {
+        for (n, (width, parts)) in self.groups.iter().enumerate() {
             if x + width > right && base < last && *width <= self.room {
                 x = left;
                 base = last;
@@ -1429,7 +1432,7 @@ impl Keys {
                 continue;
             }
             let start = x;
-            let dim = self.taken && crate::ui::trials(parts);
+            let dim = (self.taken && crate::ui::trials(parts)) || self.inert[n];
             let ink = if dim { t.lit } else { t.ink };
             for (text, key, actions) in parts {
                 let from = x;

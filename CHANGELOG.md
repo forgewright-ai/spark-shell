@@ -1,5 +1,13 @@
 # Changelog
 
+## v0.207
+
+- The files page shows how to select: a Select chip with its key
+  stands after Open in the key bar. A click or a tap on it selects the
+  row lit. On the way up it stays in its place, dimmed. The terminal's
+  key bar no longer lists the arrows, so every action still fits at 60
+  cells.
+
 ## v0.206.3
 
 - An archive job whose start time cannot be read for a moment is no

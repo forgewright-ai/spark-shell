@@ -19,7 +19,8 @@ const DOCS: &str = "spark-shell://files/rows/ZG9jcw";
 const PICS: &str = "spark-shell://files/rows/cGljcw";
 const TRASH: &str = "spark-shell://files/rows/trash";
 /// The key bar of a files folder, in one pane and in two.
-const BAR: &str = "Back Esc   Nav \u{2190} \u{2191} \u{2193} \u{2192}   Ren F2   View F3   Open F4   Copy F5   Move F6   New F7   Trash F8   Actions F9";
+// the arrows need no chip (#a4-space-hint): select holds its place after open, its key the action's, shown as bound
+const BAR: &str = "Back Esc   Ren F2   View F3   Open F4   Sel select   Copy F5   Move F6   New F7   Trash F8   Actions F9";
 
 /// The files provider's tools, as the shell offers them: copy and move take `to`, and `name` and `there` besides.
 fn tools() -> Value {
@@ -2052,7 +2053,8 @@ fn bar(app: &App) -> Vec<String> {
 
 #[test]
 fn the_key_bar_is_two_lines_at_60_cells_and_one_at_120_in_one_pane_and_in_two() {
-    let line1 = "back  Esc   nav  \u{2190} \u{2191} \u{2193} \u{2192}   ren  F2   view  F3   open  F4";
+    // every action at 60 cells: the arrows went, select came (#a4-space-hint)
+    let line1 = "back  Esc   ren  F2   view  F3   open  F4   sel  Space";
     let line2 = "copy  F5   move  F6   new  F7   trash  F8   actions  F9";
     let mut app = files_app();
     assert_eq!(bar(&app), [line1, line2], "one pane, 60 cells");
@@ -3584,4 +3586,96 @@ fn a_click_on_the_order_takes_the_next_and_ctrl_f_keys_name_each() {
         .map(|b| keys.label(HintKey::Sort(*b)))
         .collect();
     assert_eq!(labels, ["Ctrl+F3", "Ctrl+F4", "Ctrl+F5", "Ctrl+F6"]);
+}
+
+/// The select chip's place on the key bar: its left and right cells, and the words drawn there.
+fn select_chip(app: &App) -> Option<String> {
+    let d = draw(app);
+    let rows = screen(app);
+    d.keys.iter().find(|(_, _, _, k)| *k == HintKey::Select).map(|&(l, r, y, _)| {
+        rows[y as usize]
+            .chars()
+            .skip(l as usize)
+            .take((r - l) as usize)
+            .collect::<String>()
+            .trim()
+            .to_string()
+    })
+}
+
+/// #a4-space-hint: how to select shows before anything is selected, on a row a check can take, in both renderers.
+#[test]
+fn the_select_chip_holds_its_place_and_is_dimmed_and_inert_on_the_way_up() {
+    let mut app = files_app();
+    light_row(&mut app, "notes.md");
+    assert_eq!(select_chip(&app).as_deref(), Some("sel  Space"), "a lit file: the key as bound");
+    assert!(bar(&app).join(" ").contains("sel  Space"), "{:?}", bar(&app));
+    light_row(&mut app, "documents");
+    assert_eq!(select_chip(&app).as_deref(), Some("sel  Space"), "a lit folder");
+    let place = |app: &App| bar(app).join(" ").find("sel  Space");
+    let on_file = place(&app);
+    at(&mut app, DOCS, docs_rows());
+    light_row(&mut app, "..");
+    assert_eq!(select_chip(&app), None, "the way up takes no check: nothing to click");
+    assert_eq!(place(&app), on_file, "but the chip stands where it stood: nothing moves");
+    app.hint_key(HintKey::Select);
+    assert!(app.files.checks.is_empty(), "nothing checked there");
+    // the layout in pixels: the chip's words, its key, and the target a click or a tap hits
+    let mut app = files_app();
+    app.pixels = true;
+    light_row(&mut app, "notes.md");
+    let s = common::frame(&mut app, 900.0, 700.0);
+    assert!(
+        s.hits.iter().any(|h| h.target == spark_dialog::scene::Target::Key(HintKey::Select)),
+        "the chip takes a click and a tap"
+    );
+    let said: Vec<String> = common::words(&s).into_iter().map(|w| w.0).collect();
+    assert!(said.iter().any(|w| w == "select") && said.iter().any(|w| w == "Space"), "{:?}", said);
+    let at_file = common::words(&s).into_iter().find(|w| w.0 == "select").map(|w| (w.1, w.2));
+    at(&mut app, DOCS, docs_rows());
+    light_row(&mut app, "..");
+    let s = common::frame(&mut app, 900.0, 700.0);
+    assert!(
+        !s.hits.iter().any(|h| h.target == spark_dialog::scene::Target::Key(HintKey::Select)),
+        "no target on the way up"
+    );
+    let at_up = common::words(&s).into_iter().find(|w| w.0 == "select");
+    assert_eq!(at_up.as_ref().map(|w| (w.1, w.2)), at_file, "the same place, dimmed: {:?}", at_up);
+}
+
+#[test]
+fn rebinding_select_changes_the_chip_and_an_unbound_select_has_none() {
+    let mut app = files_app();
+    app.cfg.keys = spark_dialog::keys::Bindings::from_json(r#"{"select": "Insert"}"#).unwrap();
+    light_row(&mut app, "notes.md");
+    assert_eq!(select_chip(&app).as_deref(), Some("sel  Insert"));
+    app.cfg.keys = spark_dialog::keys::Bindings::from_json(r#"{"conversation": "Space"}"#).unwrap();
+    assert_eq!(select_chip(&app), None, "select left with no key: no chip, no word");
+    assert!(!bar(&app).join(" ").contains("sel "), "{:?}", bar(&app));
+}
+
+#[test]
+fn a_click_or_a_tap_on_the_select_chip_checks_the_lit_row() {
+    // the terminal: a click on a chip of the key bar does its action; the pixels: a click and a tap on its target
+    // both do (main.rs, Target::Key), which is the action itself
+    let mut app = files_app();
+    light_row(&mut app, "notes.md");
+    let d = draw(&app);
+    let &(_, _, _, action) = d.keys.iter().find(|(_, _, _, k)| *k == HintKey::Select).expect("drawn, so it takes a click");
+    app.hint_key(action);
+    assert!(app.files.checked("files:file:home:notes.md"), "checked, as Space checks it");
+    let mut app = files_app();
+    app.pixels = true;
+    light_row(&mut app, "report.pdf");
+    let s = common::frame(&mut app, 900.0, 700.0);
+    let hit = s
+        .hits
+        .iter()
+        .find(|h| h.target == spark_dialog::scene::Target::Key(HintKey::Select))
+        .expect("its target");
+    let spark_dialog::scene::Target::Key(action) = hit.target.clone() else {
+        unreachable!()
+    };
+    app.hint_key(action);
+    assert!(app.files.checked("files:file:home:report.pdf"));
 }
