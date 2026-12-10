@@ -112,7 +112,11 @@ fn ctrl_z_runs_the_undo_at_hand_and_the_key_bar_shows_it_only_while_one_is_held(
     assert!(bar(&app).contains("Undo"), "held: the key bar shows it");
     assert_eq!(app.cfg.keys.label(HintKey::Undo), "Ctrl+Z");
     app.hint_key(HintKey::Undo);
-    assert!(pump(&mut app, &rx, |_| !calls.lock().unwrap().is_empty()), "Ctrl+Z ran the undo at hand: {:?}", app.reply);
+    assert!(
+        pump(&mut app, &rx, |_| !calls.lock().unwrap().is_empty()),
+        "Ctrl+Z ran the undo at hand: {:?}",
+        app.reply
+    );
     assert_eq!(calls.lock().unwrap()[0]["name"], json!("files_restore"));
     assert!(pump(&mut app, &rx, |a| a.undo.is_none()));
     assert!(!bar(&app).contains("Undo"), "none held: no chip");

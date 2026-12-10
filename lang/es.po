@@ -10244,6 +10244,9 @@ msgstr "suelta la tecla: las palabras paran"
 msgid "move to another window: nothing more is typed"
 msgstr "pasa a otra ventana: no se escribe nada más"
 
+msgid "sel"
+msgstr "seleccionar"
+
 # archive jobs (#a4-archive-jobs)
 msgid "%s is being extracted"
 msgstr "%s se está extrayendo"

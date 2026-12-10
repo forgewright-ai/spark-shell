@@ -1,0 +1,49 @@
+// The dialog's own words in Brazilian Portuguese: the catalog is read from lang/pt_BR.po (SPARK_LANG_DIR, SPARK_LANG),
+// which a process reads once, so these tests stand alone in their own process and set it before anything is said.
+mod common;
+use serde_json::json;
+use spark_dialog::app::{App, Config, Provider, View};
+use spark_dialog::draw::Step;
+use spark_dialog::scene::{build, size, Metrics};
+use spark_theme::lang::tr;
+
+fn portuguese() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let dir = format!("{}/../../lang", env!("CARGO_MANIFEST_DIR"));
+        std::env::set_var("SPARK_LANG_DIR", dir);
+        std::env::set_var("SPARK_LANG", "pt_BR");
+        std::env::remove_var("SPARK_UI_LANG");
+    });
+    assert_eq!(tr("select"), "selecionar", "the catalog is read");
+}
+
+/// #a4-space-hint: the select chip in Brazilian Portuguese, its key the binding's.
+#[test]
+fn the_select_chip_speaks_brazilian_portuguese() {
+    portuguese();
+    let rows = json!({"title": "~", "here": "/h", "rows": [
+        {"id": "files:file:home:notes.md", "sign": "blank", "text": "notes.md", "columns": ["2 KB"], "page": "spark-shell://files/preview/notes.md",
+         "tool": {"name": "files_open", "arguments": {"path": "/h/notes.md"}}, "more": []}]});
+    let mut app = App::new(Config::default(), &[]);
+    app.pixels = true;
+    let mut p = Provider::new("files");
+    p.ready = true;
+    app.providers = vec![p];
+    app.view = View::Folder(0, "spark-shell://files/rows/aA".into());
+    app.came_from = vec![View::Home];
+    app.folder = Some((0, "spark-shell://files/rows/aA".into(), spark_dialog::model::rows(&rows.to_string()).unwrap()));
+    app.in_list = true;
+    app.sel = 0;
+    app.size = size(&app, &Metrics::SHEET, 900.0, 700.0);
+    let s = build(&app, &common::nord(), &Metrics::SHEET, 900.0, 700.0, &[]);
+    let said: Vec<String> = s
+        .steps
+        .iter()
+        .filter_map(|st| match st {
+            Step::Text { text, .. } => Some(text.clone()),
+            _ => None,
+        })
+        .collect();
+    assert!(said.iter().any(|w| w == "selecionar") && said.iter().any(|w| w == "Space"), "{:?}", said);
+}
