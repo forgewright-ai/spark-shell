@@ -413,7 +413,9 @@ art_screen_stills() {   # -> NAME<tab>FILE for each screen with a still of its o
     return 0
 }
 art_stills_write() {   # art_stills_write < LINES -- the stills file sway includes at its start, written whole; none: it says so and holds no line
-    { echo '# rendered by spark-shell: each screen'"'"'s own still, drawn in the first frame (art_screens_follow writes it)'; cat; } > "$ART_STILLS_CONF.part" 2>/dev/null \
+    # sway reads it as its own config: only a line wholly of this form, a name and a full path with no quote or backslash;
+    # any other is never written (it would break sway's reading, or add a command), and is still sent live as before
+    { echo '# rendered by spark-shell: each screen'"'"'s own still, drawn in the first frame (art_screens_follow writes it)'; grep -E '^output "[^"\\]+" bg "/[^"\\]+" fill$' || :; } > "$ART_STILLS_CONF.part" 2>/dev/null \
         && mv -f "$ART_STILLS_CONF.part" "$ART_STILLS_CONF" 2>/dev/null || rm -f "$ART_STILLS_CONF.part"
 }
 art_stills_lines() { grep -v '^#' "$ART_STILLS_CONF" 2>/dev/null || :; }   # -> its output lines

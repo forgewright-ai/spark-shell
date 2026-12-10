@@ -3691,11 +3691,11 @@ printf '#!/bin/sh\nn=0; while { [ ! -f "$HOME/pipewire.pid" ] || [ ! -f "$HOME/w
 chmod +x "$H/lx/pipewire" "$H/lx/wireplumber" "$H/lx/pipewire-pulse" "$H/.local/bin/sway"
 mkdir -p "$H/rt"; chmod 700 "$H/rt"
 # a still whose picture is gone leaves stills.conf before sway starts (sway would stop on its line); one whose picture is there stays
-printf 'x' > "$H/still-here.png"; { echo '# rendered by spark-shell: each screen'"'"'s own still'; echo "output \"DP-3\" bg \"$H/still-here.png\" fill"; echo "output \"DP-4\" bg \"$H/still-gone.png\" fill"; } > "$HOME/.config/spark-shell/stills.conf"
+printf 'x' > "$H/still-here.png"; printf 'x' > "$H/still\"q.png"; { echo '# rendered by spark-shell: each screen'"'"'s own still'; echo "output \"DP-3\" bg \"$H/still-here.png\" fill"; echo "output \"DP-4\" bg \"$H/still-gone.png\" fill"; echo "output \"DP-5\" bg \"$H/still\"q.png\" fill"; } > "$HOME/.config/spark-shell/stills.conf"
 t0=$(date +%s); rc=0; out=$(TEST_TTY=/dev/tty1 XDG_RUNTIME_DIR=$H/rt env -u WAYLAND_DISPLAY PATH="$H/lx:$PATH" sh "$SH" desktop 2>&1) || rc=$?
 [ "$(grep -v '^#' "$HOME/.config/spark-shell/stills.conf")" = "output \"DP-3\" bg \"$H/still-here.png\" fill" ] && head -1 "$HOME/.config/spark-shell/stills.conf" | grep -q '^# rendered by spark-shell' \
-    && ok "desktop: before sway starts, a still whose picture is gone leaves stills.conf, one whose picture is there stays" || bad "stills pruned" "$(cat "$HOME/.config/spark-shell/stills.conf" 2>&1)"
-rm -f "$H/still-here.png"
+    && ok "desktop: before sway starts, a still whose picture is gone leaves stills.conf, one whose picture is there stays, and one whose path holds a quote never stays (sway reads the file as its config)" || bad "stills pruned" "$(cat "$HOME/.config/spark-shell/stills.conf" 2>&1)"
+rm -f "$H/still-here.png" "$H/still\"q.png"
 [ "$rc" = 0 ] && [ "$(grep -c ' runs$' "$slog")" = 3 ] \
     && ok "desktop, no systemd: PipeWire, WirePlumber and pipewire-pulse run while sway does (WirePlumber once PipeWire's socket is there)" || bad "sound start" "rc=$rc $(($(date +%s) - t0))s $out $(cat "$slog" "$HOME/.local/state/spark-shell/sound.log" 2>&1)"
 alive=''; for t in pipewire wireplumber pipewire-pulse; do ! kill -0 "$(cat "$HOME/$t.pid")" 2>/dev/null || alive="$alive $t"; done
