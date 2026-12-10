@@ -300,6 +300,10 @@ pub struct App {
     home_minimized: bool,
     /// The state file as last written.
     written: String,
+    /// The keyboard as the bar has it (#a4-touch): whether the seat's is held, whether it is on a bar surface, and
+    /// how many keymaps and pressed keys came; the state file's keyboard line, so a key that went unseen can be told
+    /// from one that came and did not map.
+    kb_trace: crate::touch::KeyboardTrace,
     pub dirty: bool,
     pub stop: bool,
     /// The questions in a row sway did not answer.
@@ -372,6 +376,7 @@ impl App {
             kb: Keyboard::new(),
             home_minimized: false,
             written: String::new(),
+            kb_trace: crate::touch::KeyboardTrace::default(),
             dirty: true,
             stop: false,
             misses: 0,
@@ -632,7 +637,8 @@ impl App {
                 hover: self.outs[oi].hover,
             })
             .collect();
-        let text = bar::state_text(self.status, self.mode.as_deref(), &self.levels, &resting, &bars);
+        let mut text = bar::state_text(self.status, self.mode.as_deref(), &self.levels, &resting, &bars);
+        text += &self.kb_trace.line(self.keyboard.is_some());
         if text == self.written {
             return;
         }
@@ -1537,8 +1543,19 @@ impl SeatHandler for App {
 
 impl PointerHandler for App {
     fn pointer_frame(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlPointer, events: &[PointerEvent]) {
-        // a finger holds the bar: the mouse's events wait until it lifts, so one press is never two (#a4-touch)
+        // a finger holds the bar: the mouse's press, release and wheel wait until it lifts, so one press is never two;
+        // its enter, leave and motion stay its own, so it leaves the bar unlit and comes back where it is (#186)
         if self.finger.held() {
+            let travel: Vec<PointerEvent> = events
+                .iter()
+                .filter(|e| mouse_travel(&e.kind))
+                .map(|e| PointerEvent {
+                    surface: e.surface.clone(),
+                    position: e.position,
+                    kind: e.kind.clone(),
+                })
+                .collect();
+            self.pointer_events(&travel);
             return;
         }
         self.pointer_events(events);
@@ -1845,7 +1862,19 @@ struct KeyData;
 impl Dispatch2<WlKeyboard, App> for KeyData {
     fn event(&self, app: &mut App, _: &WlKeyboard, event: wl_keyboard::Event, _: &Connection, _: &QueueHandle<App>) {
         match event {
-            wl_keyboard::Event::Keymap { fd, size, .. } => app.kb.keymap(fd, size),
+            wl_keyboard::Event::Keymap { fd, size, .. } => {
+                app.kb.keymap(fd, size);
+                app.kb_trace.keymaps += 1;
+                app.write_state();
+            }
+            wl_keyboard::Event::Enter { .. } => {
+                app.kb_trace.on = true;
+                app.write_state();
+            }
+            wl_keyboard::Event::Leave { .. } => {
+                app.kb_trace.on = false;
+                app.write_state();
+            }
             wl_keyboard::Event::Modifiers {
                 mods_depressed,
                 mods_latched,
@@ -1857,7 +1886,11 @@ impl Dispatch2<WlKeyboard, App> for KeyData {
                 key,
                 state: WEnum::Value(KeyState::Pressed),
                 ..
-            } => app.key(key),
+            } => {
+                app.kb_trace.keys += 1;
+                app.key(key);
+                app.write_state();
+            }
             // a leave is not the end of the keys, as on the pad: sway leaves and enters the same surface again
             // when a keyboard is configured (one plugged in, a layout changed), and Escape gives them back
             _ => {}
@@ -1874,3 +1907,33 @@ impl ProvidesRegistryState for App {
 
 delegate_registry!(App);
 delegate_dispatch2!(App);
+
+/// Whether a mouse event is travel, the pointer's enter, leave or motion, which stays the mouse's own while a finger
+/// holds the bar; a button or the wheel waits for the finger to lift (#186).
+fn mouse_travel(kind: &PointerEventKind) -> bool {
+    matches!(
+        kind,
+        PointerEventKind::Enter { .. } | PointerEventKind::Leave { .. } | PointerEventKind::Motion { .. }
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_mouse_travels_while_a_finger_holds_and_its_buttons_wait() {
+        use PointerEventKind as K;
+        assert!(mouse_travel(&K::Enter { serial: 1 }) && mouse_travel(&K::Leave { serial: 1 }) && mouse_travel(&K::Motion { time: 1 }));
+        assert!(!mouse_travel(&K::Press {
+            time: 1,
+            button: 0x110,
+            serial: 1
+        }));
+        assert!(!mouse_travel(&K::Release {
+            time: 1,
+            button: 0x110,
+            serial: 1
+        }));
+    }
+}

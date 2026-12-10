@@ -744,6 +744,8 @@ jobs:
               "touch: the on-screen keyboard's sign with a touchscreen plugged in" "touch: the on-screen keyboard's sign gone with the touchscreen"; do
             grep -F "$line" "$RUNNER_TEMP/touch-bar.log" | grep -q "^  ok " || { echo "touch: the bar's touch steps did not run: $line"; exit 1; }
           done
+          # a Right the bar did not see after the touchscreen went is a stop, with what the bar and sway said then
+          if grep -E "^keys: (at the miss|Right resent)" "$RUNNER_TEMP/touch-bar.log"; then echo "touch: a key went unseen after the touchscreen went"; exit 1; fi
           for line in "a tap on a task row of Help opens its page" "a tap on the key bar's back chip comes back to Help"; do
             grep -qF "ok   $line" "$RUNNER_TEMP/touch-dialog.log" || { echo "touch: the dialog's touch steps did not run: $line"; exit 1; }
           done

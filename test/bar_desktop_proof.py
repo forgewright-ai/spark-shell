@@ -595,6 +595,7 @@ class State:
 
     def __init__(self, text):
         self.text, self.status, self.mode, self.levels, self.outputs, self.odd = text, "", "", collections.OrderedDict(), collections.OrderedDict(), []
+        self.keyboard = None   # held, on a bar surface, keymaps, keys: the bar's keyboard line (#a4-touch)
         self.resting = []   # the outputs at rest: no bar on them
         for line in text.splitlines():
             f = line.split("\t")
@@ -607,6 +608,8 @@ class State:
                     self.mode = f[1]
                 elif f[0] == "level" and len(f) == 3:
                     self.levels[f[1]] = int(f[2])
+                elif f[0] == "keyboard" and len(f) == 5:
+                    self.keyboard = tuple(int(n) for n in f[1:])
                 elif f[0] == "rest" and len(f) == 2:
                     self.resting.append(f[1])
                 elif f[0] == "output" and len(f) == 6:
@@ -2155,6 +2158,10 @@ def behavior(d):
     if TOUCH and not settle(lambda: d.state().focused() == "workspace:1", 2):
         # the touch run alone (v0.212's car): Right once more, said, so a key that went unseen after the touchscreen
         # went is measured rather than waited out; this one step, never a retry anywhere else
+        missed = d.state()
+        seats = [(s.get("name"), s.get("focus")) for s in d.ask("get_seats")]
+        print("keys: at the miss, the bar's keyboard (held, on the bar, keymaps, keys) %s; sway's seats (name, focus) %s"
+              % (missed.keyboard if missed else None, seats), flush=True)
         print("keys: Right resent after the touchscreen went (first unseen)", flush=True)
         d.key("Right")
     kept = d.until(lambda s: s.focused() == "workspace:1", "Right to move the keys, after the pointer moved a cell", 5)

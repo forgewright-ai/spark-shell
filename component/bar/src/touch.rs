@@ -3,6 +3,22 @@
 //! while the first is down is no button, and a touch while the mouse holds a press neither ends nor doubles it. A
 //! cancel (the compositor took the touch) lets go of what it held without acting.
 
+/// The keyboard as the bar has it, for its state file (#a4-touch).
+#[derive(Debug, Default)]
+pub struct KeyboardTrace {
+    /// The keyboard is on a bar surface: entered and not left.
+    pub on: bool,
+    pub keymaps: u32,
+    pub keys: u32,
+}
+
+impl KeyboardTrace {
+    /// The state file's line: `keyboard HELD ON KEYMAPS KEYS`, each a number, a tab apart.
+    pub fn line(&self, held: bool) -> String {
+        format!("keyboard\t{}\t{}\t{}\t{}\n", held as u8, self.on as u8, self.keymaps, self.keys)
+    }
+}
+
 /// What a finger asks of the bar's pointer code.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Act {
@@ -63,6 +79,13 @@ impl Finger {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_keyboard_line_says_held_on_keymaps_and_keys() {
+        let t = KeyboardTrace { on: true, keymaps: 2, keys: 7 };
+        assert_eq!(t.line(true), "keyboard\t1\t1\t2\t7\n");
+        assert_eq!(KeyboardTrace::default().line(false), "keyboard\t0\t0\t0\t0\n");
+    }
 
     #[test]
     fn a_tap_is_a_press_and_a_release_where_the_finger_was() {
