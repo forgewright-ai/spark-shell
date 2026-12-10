@@ -965,7 +965,7 @@ fn reply_row(app: &App, pen: &mut Pen, y: u16, drawn: &mut Drawn) {
     let undo = r.undo && (app.undo.is_some() || app.apps.undo.is_some());
     // the key rides with undo on the receipt's line, at every width (#a4-trash-undo, correction 11): the binding in use
     let key = app.cfg.keys.label(HintKey::Undo);
-    let undo_w = cells(&format!(" {} ", spark_theme::lang::tr("undo"))) as u16 + 1 + cells(&key) as u16;
+    let undo_w = cells(&format!(" {} ", spark_theme::lang::tr("undo"))) as u16 + 1 + cells(key) as u16;
     match r.mark {
         Mark::Done if !r.text.is_empty() => {
             pen.put(2, y, CHECK, pal.accent, false, false);
@@ -988,7 +988,7 @@ fn reply_row(app: &App, pen: &mut Pen, y: u16, drawn: &mut Drawn) {
     if undo {
         let undo_x = end + 2;
         let e = pen.control(undo_x, y, &spark_theme::lang::tr("undo"), false, false, false);
-        pen.put(e + 1, y, &key, pal.muted, false, false);
+        pen.put(e + 1, y, key, pal.muted, false, false);
         drawn.reply_undo = Some((undo_x, e, y));
     }
 }
