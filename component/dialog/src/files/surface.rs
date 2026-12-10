@@ -1013,6 +1013,15 @@ impl App {
         })
     }
 
+    /// Whether the row lit is a file or a folder a check can take (#a4-space-hint): not the way up, nor a summary.
+    pub fn files_lit_checkable(&self) -> bool {
+        self.in_list
+            && match self.picks().get(self.sel) {
+                Some(Item::Folder(i)) => self.folder.as_ref().and_then(|(_, _, r)| r.rows.get(*i)).is_some_and(checkable),
+                _ => false,
+            }
+    }
+
     /// The key bar of a page of files; None on the list, whose keys are the folder's.
     pub fn files_hint(&self) -> Option<Vec<(String, bool)>> {
         self.files_pane_view()?;
@@ -1036,6 +1045,9 @@ impl App {
                 if self.in_list {
                     add(&mut k, if self.files_lit_job() { "Stop" } else { "Open" }, "Enter");
                 }
+                // how to select, before anything is: the select key as bound, always in its place (nothing moves), dimmed
+                // on a row no check takes (#a4-space-hint)
+                add(&mut k, "Select", crate::ui::SELECT_CHIP);
                 add(&mut k, "View", "F3");
                 // beside two panes Tab is the other pane's: the details keep their own key
                 add(&mut k, "Actions", if beside && !self.panes_drawn() { "Tab" } else { "F9" });

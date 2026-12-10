@@ -39,6 +39,7 @@ const DEFAULTS: &[(&str, HintKey, &str)] = &[
     ("copy-path", HintKey::CopyPath, "Ctrl+C"),
     ("compress", HintKey::Compress, "Alt+F5"),
     ("select", HintKey::Select, "Space"),
+    ("undo", HintKey::Undo, "Ctrl+Z"),
     ("pane", HintKey::Pane, "Ctrl+Tab"),
     ("move-left", HintKey::Place(Side::Left), "Ctrl+Left"),
     ("move-right", HintKey::Place(Side::Right), "Ctrl+Right"),

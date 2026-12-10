@@ -1,5 +1,21 @@
 # Changelog
 
+## vnext
+
+- Undo stands right after a receipt on the status line, where the eye
+  is, in the terminal and in the window. A long receipt is cut so undo
+  stays in sight. Ctrl+Z runs the undo at hand anywhere in Home, and
+  the key bar shows "undo Ctrl+Z" while one is held. Ctrl+Z can be
+  rebound like any key.
+
+## v0.207
+
+- The files page shows how to select: a Select chip with its key
+  stands after Open in the key bar. A click or a tap on it selects the
+  row lit. On the way up it stays in its place, dimmed. The terminal's
+  key bar no longer lists the arrows, so every action still fits at 60
+  cells.
+
 ## v0.206.3
 
 - An archive job whose start time cannot be read for a moment is no

@@ -750,6 +750,14 @@ fn contextual_keys(app: &App, pen: &mut Pen, drawn: &mut Drawn) {
             x += width + 2; // the trial's for now: its place is kept
             continue;
         }
+        if inert(app, &parts) {
+            for (text, key, _) in parts {
+                let shown = if key { format!(" {text} ") } else { text.to_lowercase() };
+                x = pen.put(x, y, &shown, pen.pal.muted, false, false); // its place, dimmed, and no click
+            }
+            x += 2;
+            continue;
+        }
         for (text, key, actions) in parts {
             let start = x;
             x = if key {
@@ -824,9 +832,24 @@ pub(crate) fn trials(group: &KeyGroup) -> bool {
         .any(|(_, _, actions)| actions.iter().any(|a| matches!(a, HintKey::Enter | HintKey::Escape)))
 }
 
+/// The select chip's key on a page of files (#a4-space-hint): the action, never a key's name, so the chip says the
+/// key the person bound, and Space's own chip stays play and pause.
+pub(crate) const SELECT_CHIP: &str = "select";
+
+/// Whether a group of the key bar is drawn and taken as nothing (#a4-space-hint): select while the row lit on a page of
+/// files takes no check. It keeps its place, dimmed, and a click or a tap on it does nothing.
+pub(crate) fn inert(app: &App, group: &KeyGroup) -> bool {
+    app.files_pane_view().is_some() && !app.files_lit_checkable() && group.iter().any(|(_, _, actions)| actions.contains(&HintKey::Select))
+}
+
+/// The undo chip's key (#a4-trash-undo): the action, never a key's name, so the chip says the key the person bound.
+pub(crate) const UNDO_CHIP: &str = "undo";
+
 /// The action of a key named on a chip.
 fn key_of(k: &str) -> Option<HintKey> {
     Some(match k {
+        SELECT_CHIP => HintKey::Select,
+        UNDO_CHIP => HintKey::Undo,
         "Enter" => HintKey::Enter,
         "Ctrl+Enter" => HintKey::Ask,
         "Esc" => HintKey::Escape,
@@ -937,10 +960,10 @@ fn reply_row(app: &App, pen: &mut Pen, y: u16, drawn: &mut Drawn) {
     }
     let pal = pen.pal.clone();
     let w = pen.w;
-    // undo is a control, not a key's chip (the dialog design notes, v0.124.4): the controls' own brush, lowercase, at
-    // the row's right
+    // undo is a control, not a key's chip (the dialog design notes, v0.124.4): the controls' own brush, lowercase, right
+    // after the receipt's words, where the eye is (#a4-trash-undo); the words are cut to leave it room
     let undo = r.undo && (app.undo.is_some() || app.apps.undo.is_some());
-    let undo_x = w.saturating_sub(2 + cells(&format!(" {} ", spark_theme::lang::tr("undo"))) as u16);
+    let undo_w = cells(&format!(" {} ", spark_theme::lang::tr("undo"))) as u16;
     match r.mark {
         Mark::Done if !r.text.is_empty() => {
             pen.put(2, y, CHECK, pal.accent, false, false);
@@ -950,16 +973,18 @@ fn reply_row(app: &App, pen: &mut Pen, y: u16, drawn: &mut Drawn) {
         }
         _ => {}
     }
-    let room = if undo { undo_x } else { w - 2 }.saturating_sub(6);
-    pen.put(
+    let room = if undo { w.saturating_sub(2 + undo_w + 2) } else { w - 2 }.saturating_sub(4);
+    let words = cut_words(&r.text, room as usize);
+    let end = pen.put(
         4,
         y,
-        &cut_words(&r.text, room as usize),
+        &words,
         if matches!(r.mark, Mark::Note | Mark::Answer) { pal.muted } else { pal.fg },
         false,
         false,
     );
     if undo {
+        let undo_x = end + 2;
         let e = pen.control(undo_x, y, &spark_theme::lang::tr("undo"), false, false, false);
         drawn.reply_undo = Some((undo_x, e, y));
     }
