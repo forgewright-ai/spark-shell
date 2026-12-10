@@ -58,6 +58,9 @@ sys.path.insert(0, str(REPO / "test"))
 from desk import Pointer, fenced  # noqa: E402  the repo's virtual pointer: motion, button, frame; the fence
 
 W, H = 1920, 1080
+# SPARK_SHELL_TOUCH=uinput: sway takes a uinput touchscreen through its libinput backend, on a seat seatd gives
+# (LIBSEAT_BACKEND=seatd, its socket the caller's), and the round ends with the touch steps (#a4-touch)
+TOUCH = os.environ.get("SPARK_SHELL_TOUCH") == "uinput"
 GAP = 8           # sway's outer gap here, as spark-shell's GAPS_OUTER (#265); the pad's margin comes in WINPAD_GAP
 BADGES = "\u2777\u2778\u2779"   # the filled circled two, three and four: what a group's badge may read here
 failed = 0
@@ -402,6 +405,15 @@ def round_in(palette, binary, evidence):
     bar = ("bar {\n position top\n status_command sh %s bar status\n}\n" % (REPO / "spark-shell")) if shutil.which("swaybar") else ""
     config.write_text("output HEADLESS-1 mode %dx%d\nxwayland disable\ndefault_border pixel 2\ngaps outer %d\nseat * xcursor_theme proof-blank 24\n%s"
                       % (W, H, GAP, bar))
+    finger = None
+    if TOUCH:
+        sys.path.insert(0, str(REPO / "test"))
+        import touchscreen
+        finger = touchscreen.Touchscreen(W, H)
+        env["WLR_BACKENDS"] = "headless,libinput"
+        env.pop("WLR_LIBINPUT_NO_DEVICES", None)
+        with config.open("a") as f:
+            f.write("input type:touch map_to_output HEADLESS-1\n")
     children = [subprocess.Popen(["sway", "-c", str(config)], env=env, cwd=root,
                                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)]
     pointer = None
@@ -1260,6 +1272,57 @@ def round_in(palette, binary, evidence):
             subprocess.run(["swaymsg", "workspace", came_from], env=env, capture_output=True)
             time.sleep(1)
 
+        # 19. touch (#a4-touch), with the uinput touchscreen: a tap on an icon brings its window back; a finger down on
+        #     one icon and up on another brings neither; a second finger while the first is down is no finger
+        if finger:
+            subprocess.run(["swaymsg", "workspace", "9"], env=env, capture_output=True)
+            time.sleep(1)
+            seen = subprocess.run(["swaymsg", "-t", "get_inputs", "-r"], env=env, capture_output=True, text=True).stdout
+            ok('"type": "touch"' in seen, "sway takes the uinput touchscreen as a touch device", seen[:200])
+            print("touch: sway %s" % subprocess.run(["sway", "--version"], capture_output=True, text=True).stdout.strip(), flush=True)
+            empty = grab(0, 0, W, H)
+            one, two = open_foot("ONE"), open_foot("TWO")
+            minimize(one.pid)
+            minimize(two.pid)
+            move(W // 2, 300)
+            time.sleep(0.8)
+            img = capture("touch-two")
+            row = changed(empty, img, below=H - 40)
+            ok(row is not None, "two icons on the pad to touch", row)
+            if row:
+                cy = row[1] + row[3] // 2
+                first, second = row[0] + row[2] // 4, row[0] + row[2] // 2
+                # down on one icon, up on the other: neither comes back
+                finger.drag((first, cy), (second, cy), steps=6)
+                time.sleep(0.6)
+                ok(on_pad(one.pid) and on_pad(two.pid), "a finger down on one icon and up on another brings neither back")
+                # a second finger while the first is down is no finger: the first's tap alone acts
+                finger.down(first, cy)
+                time.sleep(0.05)
+                finger.down(second, cy, slot=1)
+                time.sleep(0.05)
+                finger.up(slot=1, last=False)
+                time.sleep(0.05)
+                finger.up()
+                settle(lambda: not on_pad(one.pid) or not on_pad(two.pid), 5)
+                back = [p for p in (one.pid, two.pid) if not on_pad(p)]
+                ok(len(back) == 1, "a second finger while the first is down is ignored: one window back, by the first", back)
+                capture("touch-one-back")
+                # a tap brings the one left back
+                left = next((p for p in (one.pid, two.pid) if on_pad(p)), None)
+                move(W // 2, 300)
+                time.sleep(0.5)
+                img = grab(0, 0, W, H)
+                cell = changed(empty, img, below=H - 40)
+                if left and cell:
+                    finger.tap(cell[0] + cell[2] // 3, cell[1] + cell[3] // 2)
+                    settle(lambda: not on_pad(left), 5)
+                    ok(not on_pad(left), "a tap on an icon brings its window back, as a click does")
+                capture("touch-tapped")
+            for child in (one, two):
+                child.terminate()
+            wait_for(lambda: foot(one.pid) is None and foot(two.pid) is None, "the touched windows gone")
+
         # 17. home off the pad: a foot whose app id is spark-dialog, as home's window, minimized waits on the bar's
         #     menu, never on the pad; a window named spark minimized beside it is the pad's one window
         state = runtime / "spark-shell-winpad.state"
@@ -1294,6 +1357,8 @@ def round_in(palette, binary, evidence):
     finally:
         if pointer:
             pointer.close()
+        if finger:
+            finger.close()
         for child in reversed(children):
             child.terminate()
         for child in children:
