@@ -2,7 +2,7 @@
 // batch and its receipts and undo, the conflict page, the forms typed in the prompt, Esc's order, and the rows
 // that land after a pane switch or in another view.
 mod common;
-use common::{app_with, ordinary, palette, pump, pump_for, result, stub, Script, QUIET};
+use common::{app_with, frame, ordinary, palette, pump, pump_for, result, stub, words, Script, QUIET};
 use serde_json::{json, Value};
 use spark_dialog::app::{App, Config, HintKey, Item, Mode, Provider, Step, View, Who, HEIGHT, WIDTH};
 use spark_dialog::files::{Action, Batch, Page, Pane, Side, Verb};
@@ -3910,4 +3910,69 @@ fn f8_on_one_trashed_file_asks_with_its_name_that_it_cannot_be_undone() {
             .collect::<Vec<_>>()
     );
     assert!(tool_calls(&calls).is_empty());
+}
+
+/// The receipt's row in the terminal: the first row holding these words.
+fn receipt_row(app: &mut App, w: u16, said: &str) -> u16 {
+    app.size = (w, HEIGHT);
+    let mut b = Buffer::empty(Rect::new(0, 0, w, HEIGHT));
+    spark_dialog::ui::draw(app, &palette("tokyonight-night"), CLOCK, &mut b);
+    (0..HEIGHT)
+        .find(|&y| (0..w).map(|x| b[(x, y)].symbol().to_string()).collect::<String>().contains(said))
+        .expect("the receipt is drawn")
+}
+
+/// notes.md trashed, its receipt up; with `held`, its undo at hand.
+fn trashed(held: bool) -> App {
+    let mut app = files_app();
+    app.reply = Some(spark_dialog::reply::Reply {
+        mark: spark_dialog::reply::Mark::Done,
+        text: "notes.md is in the trash".into(),
+        undo: held,
+    });
+    if held {
+        app.undo = Some(Step {
+            contract: None,
+            prov: 0,
+            call: model::Call {
+                name: "files_trash".into(),
+                arguments: serde_json::Map::new(),
+                ask: vec![],
+                said: None,
+                pick: None,
+                value: None,
+                children: None,
+                key: None,
+            },
+            who: Who::Undo,
+            line: "undo trash".into(),
+            typed: false,
+        });
+    }
+    app
+}
+
+#[test]
+fn nothing_moves_as_an_undo_comes_and_goes_at_any_width() {
+    // #a4-trash-undo: the undo chip never adds a line to the files key bar; the receipt's line names the key, so the
+    // status line and the list keep their place as an undo comes and goes, in the terminal and in the window
+    let (mut held, mut plain) = (trashed(true), trashed(false));
+    let mut dropped = 0;
+    for w in 60..=160u16 {
+        assert_eq!(
+            receipt_row(&mut held, w, "notes.md is"),
+            receipt_row(&mut plain, w, "notes.md is"),
+            "the terminal at {w} cells"
+        );
+    }
+    held.pixels = true;
+    plain.pixels = true;
+    for w in (400..=1600).step_by(10) {
+        let w = w as f64;
+        let (a, b) = (frame(&mut held, w, 760.0), frame(&mut plain, w, 760.0));
+        let y = |s: &spark_dialog::scene::Scene| words(s).into_iter().find(|t| t.0.starts_with("notes.md is")).map(|t| t.2).expect("the receipt");
+        assert_eq!(y(&a), y(&b), "the window at {w} px");
+        dropped += usize::from(words(&a).iter().filter(|t| t.0 == "Ctrl+Z").count() == 1);
+    }
+    assert!(dropped > 0, "the sweep reaches a width where the chip would wrap the bar, and drops it there");
 }

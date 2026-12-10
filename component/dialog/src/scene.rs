@@ -1392,21 +1392,25 @@ struct Keys {
 
 impl Keys {
     fn new(app: &App, m: &Metrics, room: f64) -> Keys {
-        let groups: Vec<(f64, crate::ui::KeyGroup)> = crate::ui::key_groups(app, app.preview_pages.max(1))
+        let mut groups: Vec<(f64, crate::ui::KeyGroup)> = crate::ui::key_groups(app, app.preview_pages.max(1))
             .into_iter()
             .map(|parts| (Keys::span(m, &parts), parts))
             .collect();
-        let mut x = 0.0;
-        let mut lines = 1;
-        for (w, _) in &groups {
-            if x + w > room {
-                if *w <= room {
-                    lines = 2;
+        let lines_of = |groups: &[(f64, crate::ui::KeyGroup)]| {
+            let mut x = 0.0;
+            for (w, _) in groups {
+                if x + w > room {
+                    return if *w <= room { 2 } else { 1 };
                 }
-                break;
+                x += w + m.px(20.0);
             }
-            x += w + m.px(20.0);
+            1
+        };
+        // the undo chip never adds a line: the receipt's line names its key, and nothing moves as an undo comes and goes
+        if groups.last().is_some_and(|(_, g)| crate::ui::is_undo(g)) && lines_of(&groups) > lines_of(&groups[..groups.len() - 1]) {
+            groups.pop();
         }
+        let lines = lines_of(&groups);
         Keys {
             inert: groups.iter().map(|(_, parts)| crate::ui::inert(app, parts)).collect(),
             groups,

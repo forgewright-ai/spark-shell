@@ -2,12 +2,6 @@
 
 ## vnext
 
-- Undo stands right after a receipt on the status line, where the eye
-  is, in the terminal and in the window, with its key: "undo Ctrl+Z".
-  A long receipt is cut so both stay in sight. Ctrl+Z runs the undo at
-  hand anywhere in Home, never under an open question, and the key bar
-  shows it too where it fits. Ctrl+Z can be rebound like any key.
-
 - In the trash, Space selects a file as in any folder. A selection
   there can be restored with one receipt and one undo, or deleted for
   good after one question that names the files and says it can't be
@@ -24,6 +18,22 @@
   how many files it holds; Enter opens them newest first, each with its
   folder, to select and act on as in any folder, and the trash stays in
   view. Recent and find no longer list a git repository's own data.
+
+## v0.208
+
+- Undo stands right after a receipt on the status line, where the eye
+  is, in the terminal and in the window, with its key: "undo Ctrl+Z".
+  A long receipt is cut so both stay in sight. Ctrl+Z runs the undo at
+  hand anywhere in Home, never under an open question, and the key bar
+  shows it too where it fits. Ctrl+Z can be rebound like any key.
+
+## v0.207.1
+
+- Signing in no longer flashes black between two wallpapers on a turned
+  or second screen: each screen's own picture is drawn in the first
+  frame.
+- The console is cleared and its cursor hidden as the desktop starts, so
+  its old text no longer shows at log out.
 
 ## v0.207
 

@@ -713,12 +713,12 @@ fn contextual_keys(app: &App, pen: &mut Pen, drawn: &mut Drawn) {
         let width = parts.iter().map(|(t, k, _)| cells(t) + if *k { 2 } else { 0 }).sum::<usize>() as u16;
         width - parts.last().is_some_and(|(_, k, _)| *k) as u16
     };
-    let groups = key_groups(app, drawn.pages.max(1));
+    let mut groups = key_groups(app, drawn.pages.max(1));
     // does the bar need its second line: the first group that does not fit the first line, and would fit a line
-    let wraps = {
+    let wraps_of = |groups: &[KeyGroup]| {
         let mut x = 2u16;
         let mut second = false;
-        for parts in &groups {
+        for parts in groups {
             let width = span(parts);
             if x + width > right {
                 second = width <= right - 2;
@@ -728,6 +728,11 @@ fn contextual_keys(app: &App, pen: &mut Pen, drawn: &mut Drawn) {
         }
         second
     };
+    // the undo chip never adds a line: the receipt's line names its key, and nothing moves as an undo comes and goes
+    if groups.last().is_some_and(is_undo) && wraps_of(&groups) && !wraps_of(&groups[..groups.len() - 1]) {
+        groups.pop();
+    }
+    let wraps = wraps_of(&groups);
     let last_y = keys_y(pen.h);
     let (mut x, mut y) = (2, if wraps { last_y - 1 } else { last_y });
     for parts in groups {
@@ -778,6 +783,11 @@ fn contextual_keys(app: &App, pen: &mut Pen, drawn: &mut Drawn) {
 
 /// One group of the key bar: its parts, each its words, whether they name a key, and the actions a click does.
 pub(crate) type KeyGroup = Vec<(String, bool, Vec<HintKey>)>;
+
+/// The undo chip's group (#a4-trash-undo): shown only where it fits the lines the bar has without it.
+pub(crate) fn is_undo(group: &KeyGroup) -> bool {
+    group.iter().any(|(_, _, actions)| actions.contains(&HintKey::Undo))
+}
 
 /// The key bar's groups, Esc's first, each key under the words a person's own keys give it: what the grid draws a
 /// cell a symbol and the layout in pixels (scene.rs) draws in chips.
