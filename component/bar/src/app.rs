@@ -25,6 +25,7 @@ use smithay_client_toolkit::reexports::protocols::wp::viewporter::client::wp_vie
 use smithay_client_toolkit::registry::{ProvidesRegistryState, RegistryState};
 use smithay_client_toolkit::seat::pointer::cursor_shape::CursorShapeManager;
 use smithay_client_toolkit::seat::pointer::{PointerEvent, PointerEventKind, PointerHandler};
+use smithay_client_toolkit::seat::touch::TouchHandler;
 use smithay_client_toolkit::seat::{Capability, SeatHandler, SeatState};
 use smithay_client_toolkit::shell::wlr_layer::{Anchor, KeyboardInteractivity, Layer, LayerShell, LayerShellHandler, LayerSurface, LayerSurfaceConfigure};
 use smithay_client_toolkit::shell::WaylandSurface;
@@ -169,7 +170,8 @@ struct Out {
 }
 
 struct Ptr {
-    _wl: WlPointer,
+    /// The seat's pointer, kept while bound; none for a finger's own state (#a4-touch).
+    _wl: Option<WlPointer>,
     device: Option<WpCursorShapeDeviceV1>,
     /// The serial of the pointer's last entry: a shape is set by it.
     serial: u32,
@@ -285,6 +287,12 @@ pub struct App {
     /// The pointer off the bar since then.
     astray: Astray,
     pointer: Option<Ptr>,
+    /// The seat's touch, bound by the bar itself (#a4-touch); the one finger it follows, the surface it went down on,
+    /// and its own pointer state, kept apart from the mouse's so one press is never two.
+    touch: Option<wayland_client::protocol::wl_touch::WlTouch>,
+    finger: crate::touch::Finger,
+    finger_on: Option<WlSurface>,
+    finger_ptr: Option<Ptr>,
     keyboard: Option<WlKeyboard>,
     /// The keymap the compositor sent, read with libxkbcommon.
     kb: Keyboard,
@@ -356,6 +364,10 @@ impl App {
             keys: None,
             astray: Astray::default(),
             pointer: None,
+            touch: None,
+            finger: crate::touch::Finger::default(),
+            finger_on: None,
+            finger_ptr: None,
             keyboard: None,
             kb: Keyboard::new(),
             home_minimized: false,
@@ -1478,7 +1490,7 @@ impl SeatHandler for App {
             if let Ok(wl) = self.seats.get_pointer(qh, &seat) {
                 let device = self.cursors.as_ref().map(|c| c.get_shape_device(&wl, qh));
                 self.pointer = Some(Ptr {
-                    _wl: wl,
+                    _wl: Some(wl),
                     device,
                     serial: 0,
                     cursor: None,
@@ -1490,6 +1502,9 @@ impl SeatHandler for App {
                 });
             }
         }
+        if capability == Capability::Touch && self.touch.is_none() {
+            self.touch = self.seats.get_touch(qh, &seat).ok();
+        }
         if capability == Capability::Keyboard && self.keyboard.is_none() {
             self.keyboard = Some(seat.get_keyboard(qh, KeyData));
         }
@@ -1500,6 +1515,12 @@ impl SeatHandler for App {
             Capability::Pointer => {
                 self.pointer = None;
                 self.hover(None);
+            }
+            Capability::Touch => {
+                self.touch = None;
+                if self.finger.cancel().is_some() {
+                    self.finger_cancel();
+                }
             }
             Capability::Keyboard => {
                 if let Some(k) = self.keyboard.take() {
@@ -1516,6 +1537,112 @@ impl SeatHandler for App {
 
 impl PointerHandler for App {
     fn pointer_frame(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlPointer, events: &[PointerEvent]) {
+        // a finger holds the bar: the mouse's events wait until it lifts, so one press is never two (#a4-touch)
+        if self.finger.held() {
+            return;
+        }
+        self.pointer_events(events);
+    }
+}
+
+/// A finger on the bar (#a4-touch): the left button's, through the pointer's own code, on a pointer state of its own.
+impl TouchHandler for App {
+    fn down(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wayland_client::protocol::wl_touch::WlTouch,
+        serial: u32,
+        time: u32,
+        surface: WlSurface,
+        id: i32,
+        p: (f64, f64),
+    ) {
+        let mouse_held = self.pointer.as_ref().is_some_and(|m| m.held.is_some() || m.part.is_some());
+        if self.finger.down(id, p, mouse_held).is_none() {
+            return;
+        }
+        self.finger_on = Some(surface);
+        self.finger_ptr = Some(Ptr {
+            _wl: None,
+            device: None,
+            serial,
+            cursor: None,
+            out: None,
+            pos: p,
+            wheel: 0.0,
+            held: None,
+            part: None,
+        });
+        self.as_finger(
+            &[
+                PointerEventKind::Enter { serial },
+                PointerEventKind::Press {
+                    time,
+                    button: BTN_LEFT,
+                    serial,
+                },
+            ],
+            p,
+        );
+    }
+    fn up(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wayland_client::protocol::wl_touch::WlTouch, serial: u32, time: u32, id: i32) {
+        if let Some(crate::touch::Act::Release(p)) = self.finger.up(id) {
+            self.as_finger(
+                &[
+                    PointerEventKind::Release {
+                        time,
+                        button: BTN_LEFT,
+                        serial,
+                    },
+                    PointerEventKind::Leave { serial },
+                ],
+                p,
+            );
+            (self.finger_on, self.finger_ptr) = (None, None);
+        }
+    }
+    fn motion(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wayland_client::protocol::wl_touch::WlTouch, time: u32, id: i32, p: (f64, f64)) {
+        if self.finger.motion(id, p).is_some() {
+            self.as_finger(&[PointerEventKind::Motion { time }], p);
+        }
+    }
+    fn shape(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wayland_client::protocol::wl_touch::WlTouch, _: i32, _: f64, _: f64) {}
+    fn orientation(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wayland_client::protocol::wl_touch::WlTouch, _: i32, _: f64) {}
+    fn cancel(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wayland_client::protocol::wl_touch::WlTouch) {
+        if self.finger.cancel().is_some() {
+            self.finger_cancel();
+        }
+    }
+}
+
+impl App {
+    /// A finger's events, run as the pointer's on the finger's own pointer state, the mouse's put aside meanwhile.
+    fn as_finger(&mut self, kinds: &[PointerEventKind], at: (f64, f64)) {
+        let Some(surface) = self.finger_on.clone() else { return };
+        let events: Vec<PointerEvent> = kinds
+            .iter()
+            .map(|k| PointerEvent {
+                surface: surface.clone(),
+                position: at,
+                kind: k.clone(),
+            })
+            .collect();
+        std::mem::swap(&mut self.pointer, &mut self.finger_ptr);
+        self.pointer_events(&events);
+        std::mem::swap(&mut self.pointer, &mut self.finger_ptr);
+    }
+
+    /// The compositor took the finger: it leaves with no release, so what it held is let go and nothing acts.
+    fn finger_cancel(&mut self) {
+        let at = self.finger_ptr.as_ref().map_or((0.0, 0.0), |p| p.pos);
+        self.as_finger(&[PointerEventKind::Leave { serial: 0 }], at);
+        (self.finger_on, self.finger_ptr) = (None, None);
+        self.dirty = true;
+    }
+
+    /// The pointer's events on the bar: the mouse's, and a finger's as the left button's (#a4-touch).
+    fn pointer_events(&mut self, events: &[PointerEvent]) {
         for ev in events {
             if self.catches(&ev.surface) {
                 self.off_bar(ev);

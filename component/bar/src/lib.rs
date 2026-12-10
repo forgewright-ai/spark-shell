@@ -16,6 +16,7 @@ pub mod notifications;
 pub mod roll;
 pub mod screen_keyboard;
 pub mod sway;
+pub mod touch;
 
 #[cfg(target_os = "linux")]
 pub mod app;
