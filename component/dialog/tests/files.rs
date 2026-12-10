@@ -874,7 +874,10 @@ fn files_stub(calls: Calls, also: Vec<&'static str>, refuse: Vec<&'static str>, 
                 _ => None,
             };
             if let Some(rows) = rows {
-                calls.lock().unwrap().push(json!({"read": uri}));
+                calls
+                    .lock()
+                    .unwrap()
+                    .push(json!({"read": uri, "told": v.pointer("/params/_meta/told").cloned().unwrap_or(Value::Null)}));
                 return send(result(
                     &v["id"],
                     json!({"contents": [{"uri": uri, "mimeType": "application/json", "text": rows.to_string()}]}),
@@ -3975,4 +3978,15 @@ fn nothing_moves_as_an_undo_comes_and_goes_at_any_width() {
         dropped += usize::from(words(&a).iter().filter(|t| t.0 == "Ctrl+Z").count() == 1);
     }
     assert!(dropped > 0, "the sweep reaches a width where the chip would wrap the bar, and drops it there");
+}
+
+#[test]
+fn the_dialogs_folder_read_asks_for_a_jobs_receipt_and_says_so() {
+    // red, #175: a read takes a job's receipt only when it asks; the dialog's own folder reads ask (_meta.told)
+    let (mut app, rx, calls) = started(vec![], vec![]);
+    light_row(&mut app, "documents");
+    app.enter();
+    assert!(pump(&mut app, &rx, |_| calls.lock().unwrap().iter().any(|c| c["read"] == DOCS)));
+    let read = calls.lock().unwrap().iter().find(|c| c["read"] == DOCS).cloned().unwrap();
+    assert_eq!(read["told"], json!(true), "{read}");
 }

@@ -28,7 +28,7 @@ provide_files_rows() {   # provide_files_rows [URI] -> the rows the uri names: t
             case $_fq in *'?from='*) _ffrom=${_fq##*'?from='}; _fq=${_fq%%'?'*}; case $_ffrom in ''|*[!0-9]*) return 1 ;; esac ;; esac
             _fp=$(files_unb64 "$_fq") && _fp=$(files_ok "$_fp" dir) || return 1
             _ft=$(files_home "$_fp" | scrub_text); _fhere=$_fp; _fg=''; : > "$TMP/files.rows"; _fst=$(files_order_words "$(files_order "$_fp")")
-            if [ "$_ffrom" = 0 ]; then FILES_JOB_FOLDER=$_fp; files_job_rows > "$TMP/jobs.rows"; files_job_told_in > "$TMP/jobs.told"; fi
+            if [ "$_ffrom" = 0 ]; then FILES_JOB_FOLDER=$_fp; files_job_rows > "$TMP/jobs.rows"; [ -z "${PROVIDE_TOLD:-}" ] || files_job_told_in > "$TMP/jobs.told"; fi
             files_is_root "$_fp" || printf 'files:up\037opens\037..\037%s\037\037\037\037\037\037up\037\n' "$(files_uri "$(dirname "$_fp")")" >> "$TMP/files.rows"
             # your home's recent files: one row, first among its folders, opening them (#a4-recent-folder)
             [ "$_fp" != "$(files_home_root)" ] || [ "$_ffrom" != 0 ] || printf 'files:recent\037opens\037recent\037spark-shell://files/rows/recent\037\037%s\037\037\037\037recentdir\037\n' "$(files_recent_count)" >> "$TMP/files.rows"
@@ -65,7 +65,7 @@ provide_files_rows() {   # provide_files_rows [URI] -> the rows the uri names: t
                       elif .kind == "trash-here" then [{name: "files_empty", arguments: {}, said: "empty the trash"}] else null end),
                preview: (if .preview != "" then .preview else null end)}
               | with_entries(select(.value != null))] as $rows0
-        | ($jobs[0] + $rows0) as $rows
+        | (if ($rows0[0].id // "") == "files:up" then [$rows0[0]] + $jobs[0] + $rows0[1:] else $jobs[0] + $rows0 end) as $rows
         | {title: $t, kinds: $kinds, rows: $rows, short: [$rows[] | select(.id | startswith("files:root:")) | .id]} + (if $here == "" then {} else {here: $here} end)
           + (if $st == "" then {} else {state: $st} end) + (if ($told[0] | length) > 0 then {told: $told[0][0]} else {} end)' "$TMP/files.rows"
 }

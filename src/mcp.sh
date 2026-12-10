@@ -291,6 +291,8 @@ provide_one() {   # provide_one LINE -- one JSON-RPC message
             elif _uri=$(printf '%s' "$_params" | jq -er '.uri | select(type == "string" and length > 0 and (test("[\u0000-\u0020\u007f]") | not))' 2>/dev/null); then
                 if [ "$_method" = resources/read ]; then
                     _tok=''
+                    # a read that takes what it shows (a job's receipt, once) says so in _meta.told; any other read is a read
+                    PROVIDE_TOLD=$(printf '%s' "$_params" | jq -r 'if (._meta | type) == "object" and ._meta.told == true then "1" else "" end' 2>/dev/null)
                     [ -f "$TMP/cancel.$_call_key" ] || provide_special "$_id" provide_resource "$_id" "$_method" "$_uri"
                 else provide_resource "$_id" "$_method" "$_uri"; fi
             else rpc_error "$_id" -32602 'a resource uri must be a nonempty string without spaces or control characters'; fi

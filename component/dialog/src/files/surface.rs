@@ -854,7 +854,7 @@ impl App {
         };
         if let Some(id) = self
             .server(p)
-            .and_then(|s| s.request("resources/read", json!({"uri": uri}), Kind::Folder, mcp::T_READ))
+            .and_then(|s| s.request("resources/read", crate::app::folder_read(&uri), Kind::Folder, mcp::T_READ))
         {
             self.files.folder_reads.push((p, id, Landing::Other(uri)));
         }

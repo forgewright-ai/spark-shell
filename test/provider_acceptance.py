@@ -1020,8 +1020,8 @@ wait $!
         self.assertTrue(replies[6]["result"]["isError"], "a zip never goes inside what it holds")
         self.assertTrue(replies[7]["result"]["isError"], "compress takes one folder's items")
 
-        def page(folder):
-            got = session(rpc(11, "resources/read", uri="spark-shell://files/rows/" + b64(folder)))
+        def page(folder, told=True):   # the dialog's read asks for the receipt; any other reader's is a plain read (red, #175)
+            got = session(rpc(11, "resources/read", uri="spark-shell://files/rows/" + b64(folder), **({"_meta": {"told": True}} if told else {})))
             return json.loads(got[11]["result"]["contents"][0]["text"])
         jobs_dir = Path(self.env["XDG_RUNTIME_DIR"]) / "spark-shell/jobs"
         end = time.monotonic() + 30
@@ -1029,6 +1029,8 @@ wait $!
             time.sleep(0.2)
         # ended, a job has no row on any page; its folder's next read says it once, as copy and move say theirs (correction 8)
         self.assertEqual([r for r in page(root)["rows"] if r.get("group") == "jobs"], [], "nothing of a job on the roots' page")
+        # a plain read, as spark or any other MCP client makes it, takes nothing: the receipt waits for the dialog
+        self.assertEqual([page(d, told=False).get("told"), page(d, told=False).get("told")], [None, None], "a plain read takes no receipt")
         told = [page(d).get("told"), page(d).get("told"), page(d).get("told")]
         self.assertEqual(sorted(t["receipt"] for t in told[:2]), ["downloads.zip compressed to downloads.zip", "trip-photos.zip extracted to trip-photos"])
         self.assertIsNone(told[2], "each once")
@@ -1102,6 +1104,9 @@ wait $!
             time.sleep(0.2)
         # let go, it runs to its end: the whole gigabyte unpacked, not only a start that returned
         self.assertEqual((d / "disk.img").stat().st_size, 1 << 30, "the job ran to its end once the queue was free")
+        # the plain reads above took nothing: the dialog's read shows its receipt (red, #175)
+        told = json.loads(session(rpc(9, "resources/read", uri=uri, _meta={"told": True}))[0][9]["result"]["contents"][0]["text"]).get("told", {})
+        self.assertEqual(told.get("receipt"), "disk.img.gz extracted to disk.img")
         (d / "disk.img").unlink()
         # a job held behind another (the queue taken here): stopped by its row's step, and nothing written
         queue = os.open(jobs / "run.lock", os.O_RDWR)
@@ -1110,8 +1115,10 @@ wait $!
         replies, _ = session(call(5, "files_extract", path=str(root / "downloads/disk.img.gz")))
         job = replies[5]["result"]["structuredContent"]["lit"][len("files:job:"):]
         time.sleep(0.5)
-        replies, _ = session(rpc(6, "resources/read", uri=uri), call(7, "files_job_stop", id=job), rpc(8, "resources/read", uri=uri))
+        replies, _ = session(rpc(6, "resources/read", uri=uri), call(7, "files_job_stop", id=job), rpc(8, "resources/read", uri=uri, _meta={"told": True}))
         self.assertEqual(row(replies, 6, job)["columns"], ["waiting"])
+        ids = [r["id"] for r in json.loads(replies[6]["result"]["contents"][0]["text"])["rows"]]
+        self.assertEqual(ids[:2], ["files:up", "files:job:" + job], ".. first, the job right under it: nothing moves (red, #175)")
         self.assertEqual(replies[7]["result"]["structuredContent"]["receipt"], "stopped")
         page = json.loads(replies[8]["result"]["contents"][0]["text"])
         self.assertEqual([r for r in page["rows"] if r["id"] == "files:job:" + job], [], "stopped, its row is gone")
