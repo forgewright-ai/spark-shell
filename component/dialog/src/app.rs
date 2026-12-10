@@ -8815,11 +8815,13 @@ impl App {
             | View::Connections => {}
             // files: one bar in one pane and in two, whatever row is lit (the dialog design notes); it wraps at 60 cells
             View::Folder(..) if self.files_pane_view().is_some() => {
-                add(&mut v, "Nav", "\u{2190} \u{2191} \u{2193} \u{2192}");
+                // the arrows need no chip, and help keeps them: the room is select's, always in its place, dimmed on a
+                // row no check takes (#a4-space-hint)
                 for (w, k) in [
                     ("Ren", "F2"),
                     ("View", "F3"),
                     ("Open", "F4"),
+                    ("Sel", crate::ui::SELECT_CHIP),
                     ("Copy", "F5"),
                     ("Move", "F6"),
                     ("New", "F7"),

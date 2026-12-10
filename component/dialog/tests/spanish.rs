@@ -157,3 +157,30 @@ fn a_pointer_pages_header_is_never_cut_inside_a_word() {
         texts(&s)
     );
 }
+
+/// #a4-space-hint: the select chip in Spanish, its key the binding's.
+#[test]
+fn the_select_chip_speaks_spanish() {
+    spanish();
+    let mut app = files_page();
+    let s = scene(&mut app, 900.0, 700.0);
+    let said: Vec<String> = texts(&s).into_iter().map(|t| t.0).collect();
+    assert!(said.iter().any(|w| w == &tr("select")) && tr("select") == "seleccionar", "{:?}", said);
+}
+
+fn files_page() -> App {
+    let rows = json!({"title": "~", "here": "/h", "rows": [
+        {"id": "files:file:home:notes.md", "sign": "blank", "text": "notes.md", "columns": ["2 KB"], "page": "spark-shell://files/preview/notes.md",
+         "tool": {"name": "files_open", "arguments": {"path": "/h/notes.md"}}, "more": []}]});
+    let mut app = App::new(Config::default(), &[]);
+    app.pixels = true;
+    let mut p = Provider::new("files");
+    p.ready = true;
+    app.providers = vec![p];
+    app.view = View::Folder(0, "spark-shell://files/rows/aA".into());
+    app.came_from = vec![View::Home];
+    app.folder = Some((0, "spark-shell://files/rows/aA".into(), spark_dialog::model::rows(&rows.to_string()).unwrap()));
+    app.in_list = true;
+    app.sel = 0;
+    app
+}

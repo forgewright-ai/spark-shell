@@ -1647,7 +1647,7 @@ fn files_are_rows_of_one_line_their_size_in_a_column_their_day_at_the_end() {
     a.down();
     a.down();
     let s = scene(&mut a, 600.0, 800.0);
-    assert_eq!(keys(&s), [HintKey::Escape, HintKey::Enter, HintKey::View, HintKey::Actions]);
+    assert_eq!(keys(&s), [HintKey::Escape, HintKey::Enter, HintKey::Select, HintKey::View, HintKey::Actions]);
     // the lit row's bar from the window's edge to its other edge, its name bold with the line under it
     assert!(fills(&s, LIT).contains(&(0.0, 141.0, 600.0, 44.0)), "{:?}", fills(&s, LIT));
     assert!(word(&s, "figures").3, "the lit name is bold");
@@ -1878,7 +1878,10 @@ fn two_panes_of_files_stand_side_by_side_each_under_its_folder() {
     a.prompts.save(&View::Folder(p, folder_uri("/data/me/documents")), "");
     assert_eq!(s.hit(450.0, 110.0), Some(&Target::OtherPane), "its folder's name too");
     // the keys say Tab is the other pane
-    assert_eq!(keys(&s), [HintKey::Escape, HintKey::Enter, HintKey::View, HintKey::Actions, HintKey::Tab]);
+    assert_eq!(
+        keys(&s),
+        [HintKey::Escape, HintKey::Enter, HintKey::Select, HintKey::View, HintKey::Actions, HintKey::Tab]
+    );
     a.tab(false);
     assert_eq!(a.files.other_side, Side::Left, "Tab: the right pane holds the keys");
     let s = scene(&mut a, 600.0, 800.0);
@@ -1989,8 +1992,8 @@ fn a_files_details_stand_beside_the_list_follow_the_lit_file_and_tab_goes_betwee
     );
     assert_eq!(
         keys(&s),
-        [HintKey::Escape, HintKey::Enter, HintKey::View, HintKey::Tab],
-        "close details, open, view, details"
+        [HintKey::Escape, HintKey::Enter, HintKey::Select, HintKey::View, HintKey::Tab],
+        "close details, open, select, view, details"
     );
     a.down();
     a.files_follow();
