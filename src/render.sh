@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # --------------------------------------------------------------- renders
 # sets: DESKTOP_RENDERED MIMEAPPS PICTURES_APP PICTURE_TYPES RENDERED USER_DIRS USER_DIRS_ROLES
-# reads: CONFIG_DIR HEX_KEYS INPUT_KEYS MODE NEON NEON_OLD NL OS PANEL_KEYS POINTER_DIR POINTER_KEYS POINTER_SEEN POINTER_THEMES REPO SCREENS_CONF SLOT_KEYS STATE_DIR TAB TERM_APP_RE TERM_CONFIG_REL TERM_DIALOG_REL TERM_NAME THEME_KEYS TMP WALL_COVER WALL_KEYS WIN_KEYS WM_CONFIG_REL WM_LINE WM_NAME
+# reads: CONFIG_DIR HEX_KEYS INPUT_KEYS MODE NEON NEON_OLD NL OS PANEL_KEYS POINTER_DIR POINTER_KEYS POINTER_SEEN POINTER_THEMES REPO ART_STILLS_CONF SCREENS_CONF SLOT_KEYS STATE_DIR TAB TERM_APP_RE TERM_CONFIG_REL TERM_DIALOG_REL TERM_NAME THEME_KEYS TMP WALL_COVER WALL_KEYS WIN_KEYS WM_CONFIG_REL WM_LINE WM_NAME
 # a symlink for a file used as-is, a rendered file where a value is baked
 # in. A file marked `rendered by spark-shell` is ours to render again; any
 # other is yours and moves to <path>.bak. The first .bak stays for off; a
@@ -86,7 +86,7 @@ render_expr() {   # -> the sed script that renders a template, one s command a l
     e="$e${NL}$_rbh${NL}s|@WM_LINE@|$WM_LINE|g"
     e="$e${NL}s|@FOOT_COLORS@|$(term_colors_section)|g${NL}s|@FOOT_FILL@|$(term_fill)|g${NL}s|@FOOT_SECURITY_SECTION@|$(term_security_section)|g${NL}s|@FOOT_SECURITY@|$(term_security)|g${NL}s|@TERM_APPS@|$(esc "$TERM_APP_RE")|g"
     if desktop_wanted; then e="$e${NL}s|@LAYOUT_SLOTS@|yes|g"; else e="$e${NL}s|@LAYOUT_SLOTS@|no|g"; fi   # sgr.sh: the five slots in foot only where the desktop's foot.ini sets them
-    e="$e${NL}s|@SCREENS_CONF@|$(esc "$SCREENS_CONF")|g${NL}s|@IDLE_EXEC@|$(esc "$(idle_exec)")|g${NL}s|@LOCK_FALLBACK@|$(esc "$(wm_lock_fallback)")|g${NL}s|@KB_LAYOUT@|$(esc "$(kb_line layout)")|g${NL}s|@KB_VARIANT@|$(esc "$(kb_line variant)")|g"
+    e="$e${NL}s|@SCREENS_CONF@|$(esc "$SCREENS_CONF")|g${NL}s|@ART_STILLS_CONF@|$(esc "$ART_STILLS_CONF")|g${NL}s|@IDLE_EXEC@|$(esc "$(idle_exec)")|g${NL}s|@LOCK_FALLBACK@|$(esc "$(wm_lock_fallback)")|g${NL}s|@KB_LAYOUT@|$(esc "$(kb_line layout)")|g${NL}s|@KB_VARIANT@|$(esc "$(kb_line variant)")|g"
     _rtc=$(input_sway TOUCHPAD_CLICK "$TOUCHPAD_CLICK")   # the touchpad's right click: a line only where one is chosen, before the keys' own
     if [ -n "$_rtc" ]; then e="$e${NL}s|^@TOUCHPAD_CLICK@$|$(wm_input_line touchpad click_method "$_rtc")|"; else e="$e${NL}s|^@TOUCHPAD_CLICK@$|# the touchpad's own right click|"; fi
     for k in $INPUT_KEYS; do
@@ -252,6 +252,7 @@ desktop_files() {   # the desktop's renders: foot's, the dialog's, sway's, the t
     mimeapps_apply
     [ "$MODE" = dry ] || mkdir -p "$(wm_config_file).d"   # your own sway lines: the config reads the folder last
     [ "$MODE" = dry ] || [ -f "$SCREENS_CONF" ] || { mkdir -p "$CONFIG_DIR" && echo '# rendered by spark-shell: the screens, as spark-shell desktop screen set them' > "$SCREENS_CONF"; }   # the template includes it
+    [ "$MODE" = dry ] || [ -f "$ART_STILLS_CONF" ] || { mkdir -p "$CONFIG_DIR" && art_stills_write < /dev/null; }   # and this, the screens' own stills
     [ "$MODE" = dry ] || notify_reload   # a new look reaches the next notification, with no login
 }
 desktop_look_apply() {   # on and on desktop: the renders, the pointer, and a running sway reloaded when its file changed (its keys may have)

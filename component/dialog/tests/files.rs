@@ -2,7 +2,7 @@
 // batch and its receipts and undo, the conflict page, the forms typed in the prompt, Esc's order, and the rows
 // that land after a pane switch or in another view.
 mod common;
-use common::{app_with, ordinary, palette, pump, pump_for, result, stub, Script, QUIET};
+use common::{app_with, frame, ordinary, palette, pump, pump_for, result, stub, words, Script, QUIET};
 use serde_json::{json, Value};
 use spark_dialog::app::{App, Config, HintKey, Item, Mode, Provider, Step, View, Who, HEIGHT, WIDTH};
 use spark_dialog::files::{Action, Batch, Page, Pane, Side, Verb};
@@ -19,7 +19,8 @@ const DOCS: &str = "spark-shell://files/rows/ZG9jcw";
 const PICS: &str = "spark-shell://files/rows/cGljcw";
 const TRASH: &str = "spark-shell://files/rows/trash";
 /// The key bar of a files folder, in one pane and in two.
-const BAR: &str = "Back Esc   Nav \u{2190} \u{2191} \u{2193} \u{2192}   Ren F2   View F3   Open F4   Copy F5   Move F6   New F7   Trash F8   Actions F9";
+// the arrows need no chip (#a4-space-hint): select holds its place after open, its key the action's, shown as bound
+const BAR: &str = "Back Esc   Ren F2   View F3   Open F4   Sel select   Copy F5   Move F6   New F7   Trash F8   Actions F9";
 
 /// The files provider's tools, as the shell offers them: copy and move take `to`, and `name` and `there` besides.
 fn tools() -> Value {
@@ -54,6 +55,7 @@ fn tools() -> Value {
         ),
         one("files_trash", "files trash PATH", json!({"path": path}), vec!["path"], false),
         one("files_restore", "files restore PATH", json!({"path": path}), vec!["path"], false),
+        one("files_purge", "files purge PATH", json!({"path": path}), vec!["path"], true),
         one(
             "files_new_folder",
             "files new-folder PATH",
@@ -406,7 +408,7 @@ fn insert_checks_the_lit_row_moves_the_bar_down_and_the_status_row_counts() {
     // not on the trash, the summary row, a drive or ..
     light_row(&mut app, "trash");
     app.typed(' ');
-    assert_eq!(app.reply.as_ref().map(|r| r.text.as_str()), Some("only a file or a folder can be selected"));
+    assert_eq!(app.reply.as_ref().map(|r| r.text.as_str()), Some("this row can't be selected"));
     assert_eq!(lit(&app).as_deref(), Some("trash"), "the bar stays");
     light_row(&mut app, "STICK");
     app.typed(' ');
@@ -857,6 +859,8 @@ fn files_stub(calls: Calls, also: Vec<&'static str>, refuse: Vec<&'static str>, 
         if v.get("method").and_then(Value::as_str) == Some("resources/read") {
             let uri = v.pointer("/params/uri").and_then(Value::as_str).unwrap_or("").to_string();
             let rows = match uri.as_str() {
+                // "@recent" in gone: your home as the shell gives it now, recent one row (#a4-recent-folder)
+                HOME if gone.lock().unwrap().iter().any(|n| n == "@recent") => Some(home_with_recent()),
                 HOME => {
                     let mut rows = home_rows();
                     let names = gone.lock().unwrap();
@@ -866,10 +870,14 @@ fn files_stub(calls: Calls, also: Vec<&'static str>, refuse: Vec<&'static str>, 
                 DOCS => Some(docs_rows()),
                 PICS => Some(pics_rows(&also)),
                 TRASH => Some(trash_rows()),
+                RECENT => Some(recent_rows()),
                 _ => None,
             };
             if let Some(rows) = rows {
-                calls.lock().unwrap().push(json!({"read": uri}));
+                calls
+                    .lock()
+                    .unwrap()
+                    .push(json!({"read": uri, "told": v.pointer("/params/_meta/told").cloned().unwrap_or(Value::Null)}));
                 return send(result(
                     &v["id"],
                     json!({"contents": [{"uri": uri, "mimeType": "application/json", "text": rows.to_string()}]}),
@@ -884,6 +892,14 @@ fn files_stub(calls: Calls, also: Vec<&'static str>, refuse: Vec<&'static str>, 
             let name = v.pointer("/params/name").and_then(Value::as_str).unwrap_or("").to_string();
             let path = v.pointer("/params/arguments/path").and_then(Value::as_str).unwrap_or("").to_string();
             let file = path.rsplit('/').next().unwrap_or("").to_string();
+            if file == "gone.txt" {
+                // the trash holds it no longer: the shell cancels, nothing done (#a4-trash-select)
+                let said = "files: the trash holds nothing from gone.txt";
+                return send(result(
+                    &v["id"],
+                    json!({"content": [{"type": "text", "text": said}], "structuredContent": {"status": "cancelled", "receipt": said}, "isError": true}),
+                ));
+            }
             if refuse.contains(&file.as_str()) {
                 return send(result(
                     &v["id"],
@@ -900,6 +916,8 @@ fn files_stub(calls: Calls, also: Vec<&'static str>, refuse: Vec<&'static str>, 
                     json!({"receipt": format!("{} moved to ~/pictures", file), "undo": {"name": "files_move", "arguments": {"path": format!("{}/{}", to, file), "to": from}}})
                 }
                 "files_trash" => json!({"receipt": format!("{} is in the trash", file), "undo": {"name": "files_restore", "arguments": {"path": path}}}),
+                "files_restore" => json!({"receipt": format!("{} is back", file), "undo": {"name": "files_trash", "arguments": {"path": path}}}),
+                "files_purge" => json!({"receipt": format!("{} is deleted for good", file)}),
                 "files_rename" => {
                     let new = v.pointer("/params/arguments/name").and_then(Value::as_str).unwrap_or("").to_string();
                     let dir = path.rsplit_once('/').map(|(d, _)| d.to_string()).unwrap_or_default();
@@ -1817,17 +1835,139 @@ fn copy_to_a_pane_whose_rows_have_not_come_says_a_moment() {
     );
 }
 
+/// The trash with these files in it, each with its restore and its delete for good, as the shell lists them.
+fn trash_of(names: &[&str]) -> Value {
+    let mut rows: Vec<Value> = names
+        .iter()
+        .map(|n| json!({"id": format!("files:trashed:{}", n), "sign": "blank", "text": n, "columns": ["3 B", "today", "docs"], "kind": "trashed", "args": {"path": format!("/data/me/docs/{}", n)}}))
+        .collect();
+    rows.push(json!({"id": "files:here", "sign": "opens", "text": format!("the trash \u{b7} {} items", names.len()), "columns": [], "more": [{"name": "files_empty", "arguments": {}, "said": "empty the trash"}]}));
+    json!({"title": "trash", "kinds": {"trashed": {"tool": {"name": "files_restore", "said": "restore"}, "more": [{"name": "files_purge", "said": "delete for good"}]}}, "rows": rows, "short": []})
+}
+
+/// Each named row checked with Space, in the trash on screen.
+fn check_all(app: &mut App, names: &[&str]) {
+    for n in names {
+        light_row(app, n);
+        app.typed(' ');
+    }
+}
+
 #[test]
-fn a_trashed_row_is_not_checkable() {
+fn space_checks_a_trashed_row_as_any_file_and_its_actions_are_restore_and_delete_for_good() {
+    // #a4-trash-select, the successor of a_trashed_row_is_not_checkable: Space checks and unchecks a trashed row
     let mut app = files_app();
-    at(&mut app, TRASH, trash_rows());
+    at(&mut app, TRASH, trash_of(&["a.txt", "b.pdf", "c.zip"]));
     app.came_from.push(View::Folder(0, HOME.into()));
-    light_row(&mut app, "old.txt");
+    check_all(&mut app, &["a.txt", "b.pdf"]);
+    assert!(app.files.checked("files:trashed:a.txt") && app.files.checked("files:trashed:b.pdf"));
+    light_row(&mut app, "a.txt");
     app.typed(' ');
-    assert_eq!(app.reply.as_ref().map(|r| r.text.as_str()), Some("only a file or a folder can be selected"));
-    assert!(!app.files_checks_any());
+    assert!(!app.files.checked("files:trashed:a.txt"), "Space again unchecks it");
+    check_all(&mut app, &["a.txt", "c.zip"]);
     app.hint_key(HintKey::Actions);
-    assert!(!labels(&app).contains(&"check".to_string()), "{:?}", labels(&app));
+    let l = labels(&app);
+    assert!(l.contains(&"restore".to_string()) && l.contains(&"delete for good".to_string()), "{:?}", l);
+    assert!(
+        !l.contains(&"copy path".to_string()) && !l.contains(&"trash".to_string()),
+        "a trashed file has no path and is trashed already: {:?}",
+        l
+    );
+}
+
+#[test]
+fn restore_on_three_selected_rows_is_one_receipt_and_its_undo_puts_them_all_back() {
+    let (mut app, rx, calls) = started(vec![], vec![]);
+    at(&mut app, TRASH, trash_of(&["a.txt", "b.pdf", "c.zip"]));
+    check_all(&mut app, &["a.txt", "b.pdf", "c.zip"]);
+    app.hint_key(HintKey::Actions);
+    page_row(&mut app, "restore");
+    app.enter();
+    assert!(pump(&mut app, &rx, |a| a.files.batch.is_none() && a.running.is_none()));
+    let r = app.reply.clone().unwrap();
+    assert_eq!((r.text.as_str(), r.undo), ("3 files restored", true));
+    assert!(tool_calls(&calls).iter().all(|c| c["name"] == "files_restore"));
+    assert!(app.mode == Mode::Normal, "a restore asks nothing");
+    // its undo: all three back in the trash, in one step
+    app.undo_now();
+    assert!(pump(&mut app, &rx, |a| a.files.batch.is_none() && a.running.is_none()));
+    let c = tool_calls(&calls);
+    assert_eq!(c.len(), 6);
+    assert!(c[3..].iter().all(|x| x["name"] == "files_trash"), "{:?}", c);
+}
+
+#[test]
+fn a_restore_whose_place_is_taken_leaves_that_file_and_one_gone_from_the_trash_is_skipped() {
+    let (mut app, rx, calls) = started(vec![], vec!["b.pdf"]);
+    at(&mut app, TRASH, trash_of(&["a.txt", "b.pdf", "gone.txt"]));
+    check_all(&mut app, &["a.txt", "b.pdf", "gone.txt"]);
+    app.hint_key(HintKey::Actions);
+    page_row(&mut app, "restore");
+    app.enter();
+    assert!(pump(&mut app, &rx, |a| a.files.batch.is_none() && a.running.is_none()));
+    let r = app.reply.clone().unwrap();
+    assert_eq!((r.text.as_str(), r.undo), ("1 of 2 restored, 1 skipped, 1 refused: b.pdf already exists", true));
+    // the undo takes back the one restored, and nothing else
+    app.undo_now();
+    assert!(pump(&mut app, &rx, |a| a.running.is_none()));
+    let c = tool_calls(&calls);
+    assert_eq!(c.iter().filter(|x| x["name"] == "files_trash").count(), 1, "{:?}", c);
+}
+
+#[test]
+fn delete_for_good_on_three_selected_rows_asks_once_with_their_names_and_f8_does_the_same() {
+    let names = ["a.txt", "b.pdf", "c.zip", "d.png", "e.md"];
+    for by_key in [false, true] {
+        let (mut app, rx, calls) = started(vec![], vec![]);
+        at(&mut app, TRASH, trash_of(&names));
+        check_all(&mut app, &names);
+        if by_key {
+            app.hint_key(HintKey::Trash);
+        } else {
+            app.hint_key(HintKey::Actions);
+            page_row(&mut app, "delete for good");
+            app.enter();
+        }
+        assert!(matches!(app.mode, Mode::Confirm(_)), "one question for all");
+        let words: Vec<String> = app
+            .items()
+            .iter()
+            .filter_map(|it| match it {
+                Item::Heading(t) => Some(t.clone()),
+                Item::Text(t, _) => Some(t.trim().to_string()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(words.join(" "), "delete 5 for good? a.txt, b.pdf, c.zip and 2 more. this can't be undone");
+        assert!(tool_calls(&calls).is_empty(), "nothing runs before the yes");
+        // the yes: the verb's row
+        app.light(app.picks().iter().position(|it| matches!(it, Item::Question(true))).unwrap());
+        app.enter();
+        assert!(pump(&mut app, &rx, |a| a.files.batch.is_none() && a.running.is_none()));
+        assert!(app.mode == Mode::Normal, "asked once: the other four ask nothing");
+        let r = app.reply.clone().unwrap();
+        assert_eq!((r.text.as_str(), r.undo), ("5 files deleted for good; this can't be undone", false));
+        let c = tool_calls(&calls);
+        assert_eq!(c.len(), 5);
+        assert!(c.iter().all(|x| x["name"] == "files_purge"));
+    }
+}
+
+#[test]
+fn a_batch_purge_let_go_at_its_question_changes_nothing() {
+    let (mut app, _rx, calls) = started(vec![], vec![]);
+    at(&mut app, TRASH, trash_of(&["a.txt", "b.pdf", "c.zip"]));
+    check_all(&mut app, &["a.txt", "b.pdf", "c.zip"]);
+    app.hint_key(HintKey::Trash);
+    assert!(matches!(app.mode, Mode::Confirm(_)));
+    app.escape();
+    assert!(app.mode == Mode::Normal && app.files.batch.is_none() && app.queue.is_empty());
+    assert!(app.reply.is_none(), "nothing ran, nothing is said: {:?}", app.reply);
+    assert!(tool_calls(&calls).is_empty());
+    assert!(
+        ["a.txt", "b.pdf", "c.zip"].iter().all(|n| app.files.checked(&format!("files:trashed:{}", n))),
+        "the checks stay"
+    );
 }
 
 // ---- v0.125.1: Space checks (#224); the rows' air (#223). F3 previews
@@ -2052,7 +2192,8 @@ fn bar(app: &App) -> Vec<String> {
 
 #[test]
 fn the_key_bar_is_two_lines_at_60_cells_and_one_at_120_in_one_pane_and_in_two() {
-    let line1 = "back  Esc   nav  \u{2190} \u{2191} \u{2193} \u{2192}   ren  F2   view  F3   open  F4";
+    // every action at 60 cells: the arrows went, select came (#a4-space-hint)
+    let line1 = "back  Esc   ren  F2   view  F3   open  F4   sel  Space";
     let line2 = "copy  F5   move  F6   new  F7   trash  F8   actions  F9";
     let mut app = files_app();
     assert_eq!(bar(&app), [line1, line2], "one pane, 60 cells");
@@ -2210,7 +2351,7 @@ fn back_in_files_is_esc_backspace_left_and_the_header() {
 #[test]
 fn every_key_on_every_kind_of_row_acts_or_says_why() {
     const ACT: &str = "nothing to act on: light a file or a folder, or select some";
-    const NO_ROW: &str = "only a file or a folder can be selected";
+    const NO_ROW: &str = "this row can't be selected";
     let lit_at = |text: &str, uri: &str, rows: Value| {
         let mut app = files_app();
         at(&mut app, uri, rows);
@@ -2225,7 +2366,6 @@ fn every_key_on_every_kind_of_row_acts_or_says_why() {
         ("..", DOCS, docs_rows(), "nothing to copy here"),
         ("the next page", HOME, home.clone(), "nothing to copy here"),
         ("STICK", HOME, home.clone(), "nothing to copy here"),
-        ("old.txt", TRASH, trash_rows(), "nothing to copy here"),
     ];
     for (row, uri, rows, path) in kinds {
         for (key, words) in [
@@ -3584,4 +3724,269 @@ fn a_click_on_the_order_takes_the_next_and_ctrl_f_keys_name_each() {
         .map(|b| keys.label(HintKey::Sort(*b)))
         .collect();
     assert_eq!(labels, ["Ctrl+F3", "Ctrl+F4", "Ctrl+F5", "Ctrl+F6"]);
+}
+
+/// The select chip's place on the key bar: its left and right cells, and the words drawn there.
+fn select_chip(app: &App) -> Option<String> {
+    let d = draw(app);
+    let rows = screen(app);
+    d.keys.iter().find(|(_, _, _, k)| *k == HintKey::Select).map(|&(l, r, y, _)| {
+        rows[y as usize]
+            .chars()
+            .skip(l as usize)
+            .take((r - l) as usize)
+            .collect::<String>()
+            .trim()
+            .to_string()
+    })
+}
+
+/// #a4-space-hint: how to select shows before anything is selected, on a row a check can take, in both renderers.
+#[test]
+fn the_select_chip_holds_its_place_and_is_dimmed_and_inert_on_the_way_up() {
+    let mut app = files_app();
+    light_row(&mut app, "notes.md");
+    assert_eq!(select_chip(&app).as_deref(), Some("sel  Space"), "a lit file: the key as bound");
+    assert!(bar(&app).join(" ").contains("sel  Space"), "{:?}", bar(&app));
+    light_row(&mut app, "documents");
+    assert_eq!(select_chip(&app).as_deref(), Some("sel  Space"), "a lit folder");
+    let place = |app: &App| bar(app).join(" ").find("sel  Space");
+    let on_file = place(&app);
+    at(&mut app, DOCS, docs_rows());
+    light_row(&mut app, "..");
+    assert_eq!(select_chip(&app), None, "the way up takes no check: nothing to click");
+    assert_eq!(place(&app), on_file, "but the chip stands where it stood: nothing moves");
+    app.hint_key(HintKey::Select);
+    assert!(app.files.checks.is_empty(), "nothing checked there");
+    // the layout in pixels: the chip's words, its key, and the target a click or a tap hits
+    let mut app = files_app();
+    app.pixels = true;
+    light_row(&mut app, "notes.md");
+    let s = common::frame(&mut app, 900.0, 700.0);
+    assert!(
+        s.hits.iter().any(|h| h.target == spark_dialog::scene::Target::Key(HintKey::Select)),
+        "the chip takes a click and a tap"
+    );
+    let said: Vec<String> = common::words(&s).into_iter().map(|w| w.0).collect();
+    assert!(said.iter().any(|w| w == "select") && said.iter().any(|w| w == "Space"), "{:?}", said);
+    let at_file = common::words(&s).into_iter().find(|w| w.0 == "select").map(|w| (w.1, w.2));
+    at(&mut app, DOCS, docs_rows());
+    light_row(&mut app, "..");
+    let s = common::frame(&mut app, 900.0, 700.0);
+    assert!(
+        !s.hits.iter().any(|h| h.target == spark_dialog::scene::Target::Key(HintKey::Select)),
+        "no target on the way up"
+    );
+    let at_up = common::words(&s).into_iter().find(|w| w.0 == "select");
+    assert_eq!(at_up.as_ref().map(|w| (w.1, w.2)), at_file, "the same place, dimmed: {:?}", at_up);
+}
+
+#[test]
+fn rebinding_select_changes_the_chip_and_an_unbound_select_has_none() {
+    let mut app = files_app();
+    app.cfg.keys = spark_dialog::keys::Bindings::from_json(r#"{"select": "Insert"}"#).unwrap();
+    light_row(&mut app, "notes.md");
+    assert_eq!(select_chip(&app).as_deref(), Some("sel  Insert"));
+    app.cfg.keys = spark_dialog::keys::Bindings::from_json(r#"{"conversation": "Space"}"#).unwrap();
+    assert_eq!(select_chip(&app), None, "select left with no key: no chip, no word");
+    assert!(!bar(&app).join(" ").contains("sel "), "{:?}", bar(&app));
+}
+
+#[test]
+fn a_click_or_a_tap_on_the_select_chip_checks_the_lit_row() {
+    // the terminal: a click on a chip of the key bar does its action; the pixels: a click and a tap on its target
+    // both do (main.rs, Target::Key), which is the action itself
+    let mut app = files_app();
+    light_row(&mut app, "notes.md");
+    let d = draw(&app);
+    let &(_, _, _, action) = d.keys.iter().find(|(_, _, _, k)| *k == HintKey::Select).expect("drawn, so it takes a click");
+    app.hint_key(action);
+    assert!(app.files.checked("files:file:home:notes.md"), "checked, as Space checks it");
+    let mut app = files_app();
+    app.pixels = true;
+    light_row(&mut app, "report.pdf");
+    let s = common::frame(&mut app, 900.0, 700.0);
+    let hit = s
+        .hits
+        .iter()
+        .find(|h| h.target == spark_dialog::scene::Target::Key(HintKey::Select))
+        .expect("its target");
+    let spark_dialog::scene::Target::Key(action) = hit.target.clone() else {
+        unreachable!()
+    };
+    app.hint_key(action);
+    assert!(app.files.checked("files:file:home:report.pdf"));
+}
+
+const RECENT: &str = "spark-shell://files/rows/recent";
+
+/// Recent's page as the shell gives it (#a4-recent-folder): the files newest first, each with its folder, in no group.
+fn recent_rows() -> Value {
+    json!({"title": "recent", "kinds": kinds(), "rows": [
+        file("/data/me/downloads", "invoice-0412.pdf", "120 KB", "today", "", Some("downloads")),
+        file("/data/me/camera", "photo-0412.jpg", "4.8 MB", "yesterday", "", Some("camera"))
+    ], "short": []})
+}
+
+/// Your home as the shell gives it now: recent one row, first among the folders, the trash with it.
+fn home_with_recent() -> Value {
+    let h = "/data/me";
+    json!({"title": "~", "here": h, "kinds": kinds(), "rows": [
+        {"id": "files:recent", "sign": "opens", "text": "recent", "columns": ["2 files"], "wide": ["", "2 files", "", ""], "children": RECENT},
+        dir(h, "documents", "12 items", "", DOCS),
+        file(h, "notes.md", "2 KB", "18 Oct", "", None),
+        {"id": "files:trash", "sign": "opens", "text": "trash", "columns": ["2 items"], "wide": ["", "2 items", "", ""], "children": TRASH},
+        summary("this folder \u{b7} 1 folder \u{b7} 1 file \u{b7} 2 KB", h)
+    ], "short": []})
+}
+
+#[test]
+fn recent_opens_as_a_folder_its_files_are_selected_as_any_and_esc_comes_back_to_its_row() {
+    let (mut app, rx, _calls, gone) = started_gone(vec![], vec![]);
+    gone.lock().unwrap().push("@recent".into());
+    at(&mut app, HOME, home_with_recent());
+    assert!(
+        !spark_dialog::files::in_folder(&app.folder.as_ref().unwrap().2.rows[0]),
+        "recent is no name a copy runs into"
+    );
+    light_row(&mut app, "recent");
+    app.enter();
+    assert!(pump(
+        &mut app,
+        &rx,
+        |a| matches!(&a.folder, Some((_, u, r)) if u == RECENT && !r.rows.is_empty())
+    ));
+    assert_eq!(app.view, View::Folder(0, RECENT.into()));
+    light_row(&mut app, "invoice-0412.pdf");
+    app.typed(' ');
+    assert!(
+        app.files.checked("files:file:invoice-0412.pdf") || app.files_checks_any(),
+        "a recent file is selected as any file"
+    );
+    app.escape(); // the check goes first
+    assert!(!app.files_checks_any());
+    app.escape();
+    assert!(pump(&mut app, &rx, |a| matches!(&a.folder, Some((_, u, _)) if u == HOME)));
+    assert_eq!(lit(&app).as_deref(), Some("recent"), "back at recent's row");
+}
+
+#[test]
+fn f8_on_one_trashed_file_asks_with_its_name_that_it_cannot_be_undone() {
+    let (mut app, _rx, calls) = started(vec![], vec![]);
+    at(&mut app, TRASH, trash_of(&["a.txt", "b.pdf"]));
+    light_row(&mut app, "a.txt");
+    app.hint_key(HintKey::Trash);
+    assert!(matches!(app.mode, Mode::Confirm(_)));
+    let words: Vec<String> = app
+        .items()
+        .iter()
+        .filter_map(|it| match it {
+            Item::Heading(t) => Some(t.clone()),
+            Item::Text(t, _) => Some(t.trim().to_string()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(words.join(" "), "delete a.txt for good? this can't be undone");
+    assert_eq!(app.question_verb(), "delete for good");
+    // the row's own actions name the key: F8, as on a selection
+    app.escape();
+    light_row(&mut app, "a.txt");
+    app.hint_key(HintKey::Actions);
+    let purge = app
+        .items()
+        .iter()
+        .find_map(|it| match it {
+            Item::Files(l) if l.label == "delete for good" => Some(l.key.clone()),
+            _ => None,
+        })
+        .expect("delete for good among the row's actions");
+    assert_eq!(
+        purge,
+        "F8",
+        "{:?}",
+        app.items()
+            .iter()
+            .filter_map(|it| match it {
+                Item::Files(l) => Some((l.label.clone(), l.key.clone())),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    );
+    assert!(tool_calls(&calls).is_empty());
+}
+
+/// The receipt's row in the terminal: the first row holding these words.
+fn receipt_row(app: &mut App, w: u16, said: &str) -> u16 {
+    app.size = (w, HEIGHT);
+    let mut b = Buffer::empty(Rect::new(0, 0, w, HEIGHT));
+    spark_dialog::ui::draw(app, &palette("tokyonight-night"), CLOCK, &mut b);
+    (0..HEIGHT)
+        .find(|&y| (0..w).map(|x| b[(x, y)].symbol().to_string()).collect::<String>().contains(said))
+        .expect("the receipt is drawn")
+}
+
+/// notes.md trashed, its receipt up; with `held`, its undo at hand.
+fn trashed(held: bool) -> App {
+    let mut app = files_app();
+    app.reply = Some(spark_dialog::reply::Reply {
+        mark: spark_dialog::reply::Mark::Done,
+        text: "notes.md is in the trash".into(),
+        undo: held,
+    });
+    if held {
+        app.undo = Some(Step {
+            contract: None,
+            prov: 0,
+            call: model::Call {
+                name: "files_trash".into(),
+                arguments: serde_json::Map::new(),
+                ask: vec![],
+                said: None,
+                pick: None,
+                value: None,
+                children: None,
+                key: None,
+            },
+            who: Who::Undo,
+            line: "undo trash".into(),
+            typed: false,
+        });
+    }
+    app
+}
+
+#[test]
+fn nothing_moves_as_an_undo_comes_and_goes_at_any_width() {
+    // #a4-trash-undo: the undo chip never adds a line to the files key bar; the receipt's line names the key, so the
+    // status line and the list keep their place as an undo comes and goes, in the terminal and in the window
+    let (mut held, mut plain) = (trashed(true), trashed(false));
+    let mut dropped = 0;
+    for w in 60..=160u16 {
+        assert_eq!(
+            receipt_row(&mut held, w, "notes.md is"),
+            receipt_row(&mut plain, w, "notes.md is"),
+            "the terminal at {w} cells"
+        );
+    }
+    held.pixels = true;
+    plain.pixels = true;
+    for w in (400..=1600).step_by(10) {
+        let w = w as f64;
+        let (a, b) = (frame(&mut held, w, 760.0), frame(&mut plain, w, 760.0));
+        let y = |s: &spark_dialog::scene::Scene| words(s).into_iter().find(|t| t.0.starts_with("notes.md is")).map(|t| t.2).expect("the receipt");
+        assert_eq!(y(&a), y(&b), "the window at {w} px");
+        dropped += usize::from(words(&a).iter().filter(|t| t.0 == "Ctrl+Z").count() == 1);
+    }
+    assert!(dropped > 0, "the sweep reaches a width where the chip would wrap the bar, and drops it there");
+}
+
+#[test]
+fn the_dialogs_folder_read_asks_for_a_jobs_receipt_and_says_so() {
+    // red, #175: a read takes a job's receipt only when it asks; the dialog's own folder reads ask (_meta.told)
+    let (mut app, rx, calls) = started(vec![], vec![]);
+    light_row(&mut app, "documents");
+    app.enter();
+    assert!(pump(&mut app, &rx, |_| calls.lock().unwrap().iter().any(|c| c["read"] == DOCS)));
+    let read = calls.lock().unwrap().iter().find(|c| c["read"] == DOCS).cloned().unwrap();
+    assert_eq!(read["told"], json!(true), "{read}");
 }

@@ -175,7 +175,7 @@ impl App {
         let (_, _, rows) = self.folder.as_ref()?;
         let checked: Vec<Row> = if self.files_checks_any() { self.files_checked_rows(rows) } else { vec![] };
         let folder = folder_actions(rows);
-        let row = row.filter(|r| !is_summary(r) && !is_up(r));
+        let row = row.filter(|r| !is_summary(r) && !is_up(r) && !r.job);
         let title = if !checked.is_empty() {
             format!("{} selected", checked.len())
         } else if let Some(r) = &row {
@@ -191,12 +191,22 @@ impl App {
         })
     }
 
-    /// The file or the folder lit in the list, while the list is the folder's own and a row of it is lit.
+    /// The file or the folder lit in the list, while the list is the folder's own and a row of it is lit. An archive
+    /// job's row is no file: no details, no preview, no file's keys (correction 8).
     fn files_lit_file(&self) -> Option<Row> {
         match self.picks().get(self.sel).filter(|_| self.in_list && self.files.page == Page::List) {
-            Some(Item::Folder(i)) => self.folder.as_ref().and_then(|(_, _, r)| r.rows.get(*i)).cloned(),
+            Some(Item::Folder(i)) => self.folder.as_ref().and_then(|(_, _, r)| r.rows.get(*i)).filter(|r| !r.job).cloned(),
             _ => None,
         }
+    }
+
+    /// Whether the row lit is an archive job's, waiting or running: Enter stops it (correction 8).
+    pub fn files_lit_job(&self) -> bool {
+        self.in_list
+            && match self.picks().get(self.sel) {
+                Some(Item::Folder(i)) => self.folder.as_ref().and_then(|(_, _, r)| r.rows.get(*i)).is_some_and(|r| r.job),
+                _ => false,
+            }
     }
 
     /// The details stand beside the list (the layout in pixels): asked for, one pane, a window that holds both, and
@@ -561,7 +571,7 @@ impl App {
             _ => None,
         };
         let Some(row) = row.filter(checkable) else {
-            return self.refuse(&spark_theme::lang::tr("only a file or a folder can be selected"));
+            return self.refuse(&spark_theme::lang::tr("this row can't be selected"));
         };
         self.reply = None;
         self.files_toggle(&row.id);
@@ -844,7 +854,7 @@ impl App {
         };
         if let Some(id) = self
             .server(p)
-            .and_then(|s| s.request("resources/read", json!({"uri": uri}), Kind::Folder, mcp::T_READ))
+            .and_then(|s| s.request("resources/read", crate::app::folder_read(&uri), Kind::Folder, mcp::T_READ))
         {
             self.files.folder_reads.push((p, id, Landing::Other(uri)));
         }
@@ -1003,6 +1013,15 @@ impl App {
         })
     }
 
+    /// Whether the row lit is a file or a folder a check can take (#a4-space-hint): not the way up, nor a summary.
+    pub fn files_lit_checkable(&self) -> bool {
+        self.in_list
+            && match self.picks().get(self.sel) {
+                Some(Item::Folder(i)) => self.folder.as_ref().and_then(|(_, _, r)| r.rows.get(*i)).is_some_and(checkable),
+                _ => false,
+            }
+    }
+
     /// The key bar of a page of files; None on the list, whose keys are the folder's.
     pub fn files_hint(&self) -> Option<Vec<(String, bool)>> {
         self.files_pane_view()?;
@@ -1024,8 +1043,11 @@ impl App {
                 };
                 let mut k = pair(back, "Esc");
                 if self.in_list {
-                    add(&mut k, "Open", "Enter");
+                    add(&mut k, if self.files_lit_job() { "Stop" } else { "Open" }, "Enter");
                 }
+                // how to select, before anything is: the select key as bound, always in its place (nothing moves), dimmed
+                // on a row no check takes (#a4-space-hint)
+                add(&mut k, "Select", crate::ui::SELECT_CHIP);
                 add(&mut k, "View", "F3");
                 // beside two panes Tab is the other pane's: the details keep their own key
                 add(&mut k, "Actions", if beside && !self.panes_drawn() { "Tab" } else { "F9" });
@@ -1241,7 +1263,13 @@ impl App {
         if chosen.is_empty() {
             return self.refuse(&spark_theme::lang::tr("nothing to act on: light a file or a folder, or select some"));
         }
-        if verb == Verb::Trash {
+        // F8 in the trash deletes for good: what is there is trashed already (#a4-trash-select)
+        let verb = if verb == Verb::Trash && chosen.iter().all(trashed) {
+            Verb::Purge
+        } else {
+            verb
+        };
+        if matches!(verb, Verb::Trash | Verb::Restore | Verb::Purge) {
             let transfers = self.files_steps(p, verb, &chosen, None);
             return self.files_start(verb, None, transfers);
         }
@@ -1516,8 +1544,11 @@ impl App {
             }
             return;
         }
-        // the checks go as the batch starts, as one file's do: this is the source's pane, and the end may find another
-        self.files.clear_checks();
+        // the checks go as the batch starts, as one file's do: this is the source's pane, and the end may find another. A
+        // purge's stay until its question is answered yes: one let go changes nothing (#a4-trash-select)
+        if verb != Verb::Purge {
+            self.files.clear_checks();
+        }
         // the batch's undo is its own: the undo standing before it goes, so a refused step can never take it
         self.undo = None;
         self.files.undo_more.clear();
@@ -1531,6 +1562,59 @@ impl App {
         }
         self.queue.extend(steps.into_iter().map(|(s, _)| s));
         self.next_step();
+    }
+
+    /// A batch purge's question answered yes: its other steps ask nothing more, and the checks go (#a4-trash-select).
+    pub(crate) fn files_batch_approve(&mut self, call: &Call) {
+        if let Some(b) = self.files.batch.as_mut().filter(|b| b.owns(call) && b.verb == Verb::Purge) {
+            b.approved = true;
+            self.files.clear_checks();
+        }
+    }
+
+    /// Whether a batch's step was approved with its batch's one question.
+    pub(crate) fn files_batch_approved(&self, call: &Call) -> bool {
+        self.files.batch.as_ref().is_some_and(|b| b.owns(call) && b.approved)
+    }
+
+    /// A batch purge's question let go before its yes: nothing ran, so nothing is said and the checks stay.
+    pub(crate) fn files_batch_unasked(&mut self) -> bool {
+        let Some(b) = self.files.batch.as_ref().filter(|b| b.verb == Verb::Purge && !b.approved) else {
+            return false;
+        };
+        let owned: Vec<Call> = b.steps.iter().map(|(c, _)| c.clone()).collect();
+        self.queue.retain(|s| !owned.contains(&s.call));
+        self.files.batch = None;
+        true
+    }
+
+    /// The question of a delete for good, with its note (#a4-trash-select): a batch's names its count and up to three
+    /// files, one alone names its file; both say it cannot be undone. None for any other step.
+    pub(crate) fn files_purge_question(&self, call: &Call) -> Option<(String, String)> {
+        if let Some(b) = self.files.batch.as_ref().filter(|b| b.owns(call) && b.verb == Verb::Purge && b.steps.len() > 1) {
+            return Some(b.question());
+        }
+        let name = (call.name == Verb::Purge.tool()).then(|| call.arguments.get("path").and_then(Value::as_str).map(name_of))??;
+        Some((
+            spark_theme::lang::tr("delete %s for good?").replace("%s", &name),
+            spark_theme::lang::tr("this can't be undone").to_string(),
+        ))
+    }
+
+    /// A batch's step its provider cancelled (the file was gone from the trash meanwhile): counted as skipped.
+    pub(crate) fn files_step_skipped(&mut self, step: &Step) {
+        let Some(b) = self.files.batch.as_mut() else { return };
+        let Some(k) = b.steps.iter().position(|(c, _)| *c == step.call) else {
+            return;
+        };
+        b.steps.remove(k);
+        b.total -= 1;
+        b.skipped += 1;
+        b.current = None;
+        self.reply = None;
+        if b.steps.is_empty() {
+            self.files_finish_batch();
+        }
     }
 
     /// A batch's step was sent: the march counts it from now.

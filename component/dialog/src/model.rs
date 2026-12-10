@@ -28,6 +28,11 @@ pub struct Row {
     pub sign: String,
     pub text: String,
     pub tool: Option<Call>,
+    /// Work that goes on apart from the page (#a4-archive-jobs, an archive job): its state asked for about once a
+    /// second while the row shows, and the page read again when it answers. A provider answers and never pushes.
+    pub watch: Option<Call>,
+    /// An archive job's row, of kind "job" (correction 8): no file, so no details, preview or file's keys, and Enter stops it.
+    pub job: bool,
     pub more: Vec<Call>,
     pub columns: Vec<String>,
     pub children: Option<String>,
@@ -434,6 +439,9 @@ pub struct Rows {
     pub short: Vec<String>,
     /// The desktop as it was before a row's look: what the light leaving the looks puts back (#183).
     pub look_back: Option<Call>,
+    /// A receipt the read carries, once (#a4-archive-jobs, correction 8): an archive job that ended writing to this
+    /// folder while no page asked; its words, its undo, and whether it failed, as a step's answer has them.
+    pub told: Option<Value>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -620,6 +628,8 @@ pub fn rows(text: &str) -> Option<Rows> {
                 .get("tool")
                 .and_then(call)
                 .or_else(|| kind.and_then(|k| k.0.as_ref()).map(|c| filled(c, args))),
+            watch: r.get("watch").and_then(call),
+            job: r.get("kind").and_then(Value::as_str) == Some("job"),
             more: calls(r.get("more")).unwrap_or_else(|| kind.map(|k| k.1.iter().map(|c| filled(c, args)).collect()).unwrap_or_default()),
             columns: r
                 .get("columns")
@@ -694,6 +704,7 @@ pub fn rows(text: &str) -> Option<Rows> {
         rows,
         short,
         look_back: v.get("look_back").and_then(call),
+        told: v.get("told").filter(|t| t.is_object()).cloned(),
     })
 }
 

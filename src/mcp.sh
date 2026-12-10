@@ -161,7 +161,13 @@ provide_main() {   # provide_main SECTION
     [ "$sec" != vpn ] || { VPN_SESSION_FILE=$TMP/vpn.session; export VPN_SESSION_FILE; vpn_session_start; }
     mkfifo "$TMP/in"
     ( provide_input ) <&6 5>"$TMP/in" 3>&- & READER=$!
-    exec 4<"$TMP/in" 6<&-
+    # the FIFO's open waits for the reader's end, and a signal meanwhile (a child that ends) fails it with EINTR on macOS's bash;
+    # a failed exec would end the provider with no answer (#102): `command` keeps the shell, and the open is tried again
+    _fifo_try=0
+    until { command exec 4<"$TMP/in"; } 2>/dev/null; do
+        _fifo_try=$((_fifo_try + 1)); [ "$_fifo_try" -lt 5 ] || exec 4<"$TMP/in"   # the fifth: as before, the shell's own error
+    done
+    exec 6<&-
     _input_index=1; _input_used=0; INPUT_ENDED=''
     while IFS= read -r _msg <&4; do
         lang_follow || :   # a language chosen while the page stands open: this answer says it
@@ -285,6 +291,10 @@ provide_one() {   # provide_one LINE -- one JSON-RPC message
             elif _uri=$(printf '%s' "$_params" | jq -er '.uri | select(type == "string" and length > 0 and (test("[\u0000-\u0020\u007f]") | not))' 2>/dev/null); then
                 if [ "$_method" = resources/read ]; then
                     _tok=''
+                    # a read that takes what it shows (a job's receipt, once) says so in _meta.told; any other read is a read.
+                    # Read with no process, as a read's budget is counted (#196): a quote inside a uri comes escaped, so only
+                    # the field itself matches; params come as compact JSON (tojson above)
+                    case $_params in *'"_meta":{"told":true}'*) PROVIDE_TOLD=1 ;; *) PROVIDE_TOLD='' ;; esac
                     [ -f "$TMP/cancel.$_call_key" ] || provide_special "$_id" provide_resource "$_id" "$_method" "$_uri"
                 else provide_resource "$_id" "$_method" "$_uri"; fi
             else rpc_error "$_id" -32602 'a resource uri must be a nonempty string without spaces or control characters'; fi

@@ -548,7 +548,7 @@ help_keys() {   # -> SUBJECT<tab>WHAT<tab>ACTIONS[<tab>WORDS], a desktop key a r
         "windows	open a terminal	terminal.open" \
         "windows	close the window	window.close" \
         "windows	focus a window	default.focus-left.left default.focus-right.right default.focus-up.up default.focus-down.down" \
-        "windows	place or resize the window	desktop.desktop-window-left desktop.desktop-window-right desktop.desktop-window-up desktop.desktop-window-down" \
+        "windows	place the window at a half, a quarter, then on the pad	desktop.desktop-window-left desktop.desktop-window-right desktop.desktop-window-up desktop.desktop-window-down" \
         "windows	send the window to the next screen	desktop.desktop-window-left desktop.desktop-window-right desktop.desktop-window-up desktop.desktop-window-down	twice" \
         "windows	move the window	desktop.desktop-window-move-left desktop.desktop-window-move-right desktop.desktop-window-move-up desktop.desktop-window-move-down" \
         "windows	maximize or restore the window	desktop.desktop-window-max" \

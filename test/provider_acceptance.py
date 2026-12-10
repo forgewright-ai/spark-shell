@@ -760,6 +760,139 @@ wait $!
         self.assertNotIn("fractional", path.read_text())
         self.assertNotIn("inexact", path.read_text())
 
+    def files_session(self, *calls):
+        """The files provider on this test's home, its root the home itself: each answer by its id."""
+        root = self.home.resolve()
+        self.env["SPARK_SHELL_NO_UDISKS"] = "1"
+        self.env["SPARK_SHELL_NO_GIO"] = "1"
+        roots = {"jsonrpc": "2.0", "id": "roots", "result": {"roots": [{"uri": "file://" + str(root)}]}}
+        init = rpc(0, "initialize", protocolVersion="2025-06-18", capabilities={"roots": {}}, clientInfo={"name": "test", "version": "0"})
+        packets = [init, {"jsonrpc": "2.0", "method": "notifications/initialized"}, roots] + list(calls)
+        result = subprocess.run([sys.executable, str(REPO / "test/mcp_client.py"), "sh", str(PROGRAM), "provide", "files"], env=self.env,
+                                input="".join(json.dumps(p) + "\n" for p in packets), text=True, capture_output=True, timeout=90)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        return {p["id"]: p for p in map(json.loads, result.stdout.splitlines()) if "id" in p and p["id"] != "roots"}
+
+    def files_rows(self, uri):
+        reply = self.files_session(rpc(1, "resources/read", uri=uri))[1]
+        return json.loads(reply["result"]["contents"][0]["text"])
+
+    def shims_old(self):
+        """The test home's own shims (no-root) made a year old: not among the recent files."""
+        old = time.time() - 400 * 86400
+        for f in (self.home / "no-root").iterdir():
+            os.utime(f, (old, old), follow_symlinks=False)
+
+    def home_uri(self):
+        import base64
+        return "spark-shell://files/rows/" + base64.urlsafe_b64encode(str(self.home.resolve()).encode()).decode().rstrip("=")
+
+    def test_recent_is_one_row_on_files_home_with_its_count_and_the_trash_stays_in_view(self):
+        """#a4-recent-folder: eight recent files and none. Home holds one recent row, first, with how many it holds, and
+        the trash row with it; recent's own page lists them newest first, each with its folder, in no group."""
+        old = time.time() - 400 * 86400
+        self.shims_old()
+        for n in range(8):
+            f = self.home / ("docs%d" % (n % 3)) / ("f%d.txt" % n)
+            f.parent.mkdir(exist_ok=True)
+            f.write_text("x")
+            os.utime(f, (time.time() - n * 60, time.time() - n * 60))   # f0 newest
+        home = self.files_rows(self.home_uri())
+        ids = [r["id"] for r in home["rows"]]
+        self.assertEqual(home["rows"][0]["id"], "files:recent")
+        self.assertEqual((home["rows"][0]["text"], home["rows"][0]["columns"][0]), ("recent", "8 files"))
+        self.assertIn("files:trash", ids)
+        self.assertFalse(any(r.get("group") == "recent" for r in home["rows"]), "the files themselves are on recent's page")
+        page = self.files_rows("spark-shell://files/rows/recent")
+        self.assertEqual(page["title"], "recent")
+        self.assertEqual([r["text"] for r in page["rows"]], ["f%d.txt" % n for n in range(8)], "newest first")
+        self.assertEqual([r["columns"][-1] for r in page["rows"]], ["docs%d" % (n % 3) for n in range(8)], "each with its folder")
+        self.assertTrue(all("group" not in r and r.get("kind") == "file" for r in page["rows"]), "rows a selection takes")
+        for f in self.home.rglob("f*.txt"):
+            os.utime(f, (old, old))
+        home = self.files_rows(self.home_uri())
+        self.assertEqual((home["rows"][0]["id"], home["rows"][0]["columns"][0]), ("files:recent", "0 files"), "with none the row stays")
+        self.assertIn("files:trash", [r["id"] for r in home["rows"]])
+        page = self.files_rows("spark-shell://files/rows/recent")
+        self.assertEqual([(r["id"], r["text"]) for r in page["rows"]], [("files:total", "nothing recent yet")])
+
+    def test_a_repositorys_own_data_shows_in_neither_recent_nor_find(self):
+        """#a4-recent-folder: a bare repository and a working one; nothing of either's data folder shows in recent or in
+        find, told by what is in the folder (HEAD, objects, refs), never by its name. A folder merely named objects, with
+        no HEAD beside it, still shows."""
+        self.shims_old()
+        bare = self.home / "proj.git"
+        for d in ("objects/ab", "refs/heads", "hooks", "info", "logs"):
+            (bare / d).mkdir(parents=True)
+        (bare / "HEAD").write_text("ref: refs/heads/main\n")
+        (bare / "config").write_text("[core]\n")
+        (bare / "objects/ab/cdef01").write_text("blob")
+        (bare / "refs/heads/main").write_text("0" * 40)
+        (bare / "hooks/pre-commit").write_text("#!/bin/sh\n")
+        work = self.home / "work"
+        (work / ".git/objects/12").mkdir(parents=True)
+        (work / ".git/refs").mkdir()
+        (work / ".git/HEAD").write_text("ref: refs/heads/main\n")
+        (work / ".git/objects/12/3456").write_text("blob")
+        (work / "main.c").write_text("int main(void) { return 0; }\n")
+        named = self.home / "store/objects"   # not data: that is this test's XDG_DATA_HOME, private to every walk
+        named.mkdir(parents=True)
+        (named / "x.txt").write_text("x")
+        page = self.files_rows("spark-shell://files/rows/recent")
+        shown = sorted(r["text"] for r in page["rows"])
+        self.assertEqual(shown, ["main.c", "x.txt"], "no file of a repository's data; a folder named objects stays")
+        found = self.files_session(call(1, "files_find", words="main"), call(2, "files_find", words="cdef01"), call(3, "files_find", words="x.txt"))
+        uri = found[1]["result"]["structuredContent"]["open"]
+        texts = sorted(r["text"] for r in self.files_rows(uri)["rows"] if r["id"] != "files:total")
+        self.assertEqual(texts, ["main.c"], "refs/heads/main is a repository's: find skips it")
+        self.assertEqual(found[2]["result"]["structuredContent"]["receipt"], "nothing under your home is named cdef01")
+        self.assertIn("open", found[3]["result"]["structuredContent"], "x.txt under a folder named objects is found")
+
+    def test_recent_lists_within_the_walks_time_cap_in_a_home_of_many_folders(self):
+        """#a4-recent-folder: a home of 600 folders, each with a file; recent still answers in the walk's own time."""
+        for n in range(600):
+            d = self.home / ("folder%03d" % n)
+            d.mkdir()
+            (d / "file.txt").write_text("x")
+        start = time.monotonic()
+        page = self.files_rows("spark-shell://files/rows/recent")
+        took = time.monotonic() - start
+        self.assertEqual(len(page["rows"]), 8, "FILES_RECENT_MAX of them")
+        self.assertLess(took, 4 + 6, "the walk's four seconds and the provider's start")
+
+    def test_a_file_gone_from_the_trash_is_cancelled_and_a_taken_place_fails(self):
+        """#a4-trash-select: a selection's restore or purge of a file the trash holds no longer did nothing, so it is
+        cancelled, which the dialog counts as skipped; a restore whose place is taken is refused, and the file stays."""
+        home = self.home
+        (home / "a.txt").write_text("a\n")
+        root = home.resolve()
+        self.env["SPARK_SHELL_NO_UDISKS"] = "1"
+        self.env["SPARK_SHELL_NO_GIO"] = "1"
+        roots = {"jsonrpc": "2.0", "id": "roots", "result": {"roots": [{"uri": "file://" + str(root)}]}}
+        init = rpc(0, "initialize", protocolVersion="2025-06-18", capabilities={"roots": {}}, clientInfo={"name":"test","version":"0"})
+        initialized = {"jsonrpc": "2.0", "method": "notifications/initialized"}
+        def session(*calls):
+            packets = [init, initialized, roots] + list(calls)
+            result = subprocess.run([sys.executable, str(REPO / "test/mcp_client.py"), "sh", str(PROGRAM), "provide", "files"], env=self.env,
+                                    input="".join(json.dumps(p) + "\n" for p in packets), text=True, capture_output=True, timeout=45)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return {p["id"]: p for p in map(json.loads, result.stdout.splitlines()) if "id" in p and p["id"] != "roots"}
+        replies = session(call(1, "files_trash", path=str(root / "a.txt")))
+        self.assertFalse(replies[1]["result"]["isError"])
+        (root / "a.txt").write_text("a new one\n")   # its place is taken meanwhile
+        replies = session(call(2, "files_restore", path=str(root / "a.txt")),
+                          call(3, "files_restore", path=str(root / "never.txt")),
+                          call(4, "files_purge", path=str(root / "never.txt")))
+        taken, gone, gone_purge = (replies[n]["result"] for n in (2, 3, 4))
+        self.assertEqual((taken["isError"], taken["structuredContent"]["status"]), (True, "failed"))
+        self.assertEqual(taken["structuredContent"]["receipt"], "files: a.txt already exists")
+        self.assertEqual((root / "a.txt").read_text(), "a new one\n", "the file in its place stays")
+        trash = Path(self.env["XDG_DATA_HOME"]) / "Trash"
+        self.assertTrue((trash / "files" / "a.txt").exists(), "the trashed one stays in the trash")
+        for r in (gone, gone_purge):
+            self.assertEqual((r["isError"], r["structuredContent"]["status"]), (True, "cancelled"))
+            self.assertEqual(r["structuredContent"]["receipt"], "files: the trash holds nothing from never.txt")
+
     def test_files_rename_move_copy_trash_and_restore_on_a_fixture_home(self):
         home = self.home   # the root is the home itself: its trash is the home's (a folder under it would be a drive's)
         (home / "docs").mkdir(parents=True)
@@ -772,7 +905,7 @@ wait $!
         initialized = {"jsonrpc": "2.0", "method": "notifications/initialized"}
         def session(*calls):
             packets = [init, initialized, roots] + list(calls)
-            result = subprocess.run(["sh", str(PROGRAM), "provide", "files"], env=self.env,
+            result = subprocess.run([sys.executable, str(REPO / "test/mcp_client.py"), "sh", str(PROGRAM), "provide", "files"], env=self.env,
                                     input="".join(json.dumps(p) + "\n" for p in packets), text=True, capture_output=True, timeout=45)
             self.assertEqual(result.returncode, 0, result.stderr)
             return {p["id"]: p for p in map(json.loads, result.stdout.splitlines()) if "id" in p and p["id"] != "roots"}
@@ -846,7 +979,7 @@ wait $!
 
         def session(*calls):
             packets = [init, {"jsonrpc": "2.0", "method": "notifications/initialized"}, roots] + list(calls)
-            result = subprocess.run(["sh", str(PROGRAM), "provide", "files"], env=self.env,
+            result = subprocess.run([sys.executable, str(REPO / "test/mcp_client.py"), "sh", str(PROGRAM), "provide", "files"], env=self.env,
                                     input="".join(json.dumps(p) + "\n" for p in packets), text=True, capture_output=True, timeout=60)
             self.assertEqual(result.returncode, 0, result.stderr)
             return {p["id"]: p for p in map(json.loads, result.stdout.splitlines()) if "id" in p and p["id"] != "roots"}
@@ -879,23 +1012,198 @@ wait $!
                           call(6, "files_compress", path=str(d / "photos-2026"), to=str(d / "photos-2026")),
                           call(7, "files_compress", path=str(d / "photos-2026"), **{"with": [str(root / "pictures")]}))
         done = lambda n: replies[n]["result"]["structuredContent"]
-        self.assertEqual(done(3)["receipt"], "trip-photos.zip extracted to trip-photos")
-        self.assertEqual(done(3)["lit"], "files:dir:" + b64(d / "trip-photos"), "the folder it made is lit")
-        self.assertEqual(sorted(p.name for p in (d / "trip-photos").iterdir())[:2], ["day-01.jpg", "day-02.jpg"])
-        self.assertEqual(done(4)["receipt"], "2 items compressed to downloads.zip")
-        with zipfile.ZipFile(d / "downloads.zip") as z:
-            self.assertEqual(sorted(z.namelist()), ["photos-2026/", "photos-2026/a.jpg", "readme.txt"])
-        self.assertEqual(done(5)["receipt"], "trip-photos.zip extracted to ~/pictures/trip-photos", "the other pane: the receipt says where")
-        self.assertNotIn("lit", done(5), "the pane in front keeps its place")
+        # each starts a job and answers at once (#a4-archive-jobs): the job's row is lit
+        self.assertEqual(done(3)["receipt"], "trip-photos.zip is being extracted")
+        self.assertRegex(done(3)["lit"], r"^files:job:[0-9a-f]{16}$")
+        self.assertNotIn("undo", done(3), "the undo comes with the finished row")
+        self.assertEqual(done(4)["receipt"], "downloads.zip is being compressed")
         self.assertTrue(replies[6]["result"]["isError"], "a zip never goes inside what it holds")
         self.assertTrue(replies[7]["result"]["isError"], "compress takes one folder's items")
-        undo = done(3)["undo"]
+
+        def page(folder, told=True):   # the dialog's read asks for the receipt; any other reader's is a plain read (red, #175)
+            got = session(rpc(11, "resources/read", uri="spark-shell://files/rows/" + b64(folder), **({"_meta": {"told": True}} if told else {})))
+            return json.loads(got[11]["result"]["contents"][0]["text"])
+        jobs_dir = Path(self.env["XDG_RUNTIME_DIR"]) / "spark-shell/jobs"
+        end = time.monotonic() + 30
+        while any(json.loads(p.read_text())["state"] in ("waiting", "running") for p in jobs_dir.glob("*.json")) and time.monotonic() < end:
+            time.sleep(0.2)
+        # ended, a job has no row on any page; its folder's next read says it once, as copy and move say theirs (correction 8)
+        self.assertEqual([r for r in page(root)["rows"] if r.get("group") == "jobs"], [], "nothing of a job on the roots' page")
+        # a plain read, as spark or any other MCP client makes it, takes nothing: the receipt waits for the dialog
+        self.assertEqual([page(d, told=False).get("told"), page(d, told=False).get("told")], [None, None], "a plain read takes no receipt")
+        told = [page(d).get("told"), page(d).get("told"), page(d).get("told")]
+        self.assertEqual(sorted(t["receipt"] for t in told[:2]), ["downloads.zip compressed to downloads.zip", "trip-photos.zip extracted to trip-photos"])
+        self.assertIsNone(told[2], "each once")
+        self.assertEqual(page(root / "pictures").get("told", {}).get("receipt"), "trip-photos.zip extracted to trip-photos")
+        self.assertEqual([r for r in page(d)["rows"] if r.get("group") == "jobs"], [], "and no row of it is left")
+        self.assertEqual(sorted(p.name for p in (d / "trip-photos").iterdir())[:2], ["day-01.jpg", "day-02.jpg"])
+        with zipfile.ZipFile(d / "downloads.zip") as z:
+            self.assertEqual(sorted(z.namelist()), ["photos-2026/", "photos-2026/a.jpg", "readme.txt"])
+        self.assertTrue((root / "pictures/trip-photos/day-01.jpg").exists())
+        by = {t["receipt"]: t for t in told[:2]}
+        undo = by["trip-photos.zip extracted to trip-photos"]["undo"]
         self.assertEqual((undo["name"], undo["arguments"]["path"]), ("files_trash", str(d / "trip-photos")))
         self.assertEqual(session(call(8, undo["name"], **undo["arguments"]))[8]["result"]["structuredContent"]["receipt"], "trip-photos is in the trash")
         self.assertFalse((d / "trip-photos").exists())
-        undo = done(4)["undo"]
+        undo = by["downloads.zip compressed to downloads.zip"]["undo"]
         session(call(9, undo["name"], **undo["arguments"]))
         self.assertFalse((d / "downloads.zip").exists(), "undo trashes the zip")
+        self.assertEqual(list(jobs_dir.glob("*.json")), [], "each record taken once and gone")
+
+    def test_an_extract_starts_apart_and_the_page_answers_beside_its_live_job_as_fast_as_alone(self):
+        """An extract starts apart (its call returns while the job cannot run yet), the page answers beside its live job
+        about as fast as alone, and the job then runs to its end. Bounded by this runner's own read, the median of three
+        alone, never a fixed second: a slow runner is slow at every read (red's rule, after a macOS runner's 1.08 s)."""
+        import base64
+        import fcntl
+        import gzip
+        d = self.home / "downloads"
+        d.mkdir()
+        with gzip.open(d / "disk.img.gz", "wb", compresslevel=1) as f:
+            for _ in range(1024):
+                f.write(bytes(1 << 20))   # a gigabyte, unpacked
+        (self.home / "run").mkdir(mode=0o700)
+        root = self.home.resolve()
+        roots = {"jsonrpc": "2.0", "id": "roots", "result": {"roots": [{"uri": "file://" + str(root)}]}}
+        init = rpc(0, "initialize", protocolVersion="2025-06-18", capabilities={"roots": {}}, clientInfo={"name": "test", "version": "0"})
+        self.env["SPARK_SHELL_NO_UDISKS"] = "1"
+        self.env["SPARK_SHELL_NO_GIO"] = "1"
+
+        def session(*calls):
+            packets = [init, {"jsonrpc": "2.0", "method": "notifications/initialized"}, roots] + list(calls)
+            started = time.monotonic()
+            result = subprocess.run([sys.executable, str(REPO / "test/mcp_client.py"), "sh", str(PROGRAM), "provide", "files"], env=self.env,
+                                    input="".join(json.dumps(p) + "\n" for p in packets), text=True, capture_output=True, timeout=60)
+            return {p["id"]: p for p in map(json.loads, result.stdout.splitlines()) if "id" in p and p["id"] != "roots"}, time.monotonic() - started
+        uri = "spark-shell://files/rows/" + base64.b64encode(str(root / "downloads").encode()).decode().rstrip("=").replace("+", "-").replace("/", "_")
+
+        def row(replies, n, job):
+            return [r for r in json.loads(replies[n]["result"]["contents"][0]["text"])["rows"] if r["id"] == "files:job:" + job][0]
+        alone = sorted(session(rpc(1, "resources/read", uri=uri))[1] for _ in range(3))[1]   # a read with no job: the median of three
+        # a job that cannot end while the page is read, however fast this runner unpacks (a macOS runner unpacked the
+        # gigabyte before the read): the queue held here, the job live behind it, then let go
+        jobs = self.home / "run/spark-shell/jobs"
+        jobs.mkdir(parents=True, mode=0o700)
+        held = os.open(jobs / "run.lock", os.O_RDWR | os.O_CREAT, 0o600)
+        fcntl.flock(held, fcntl.LOCK_EX)
+        started, start = session(call(2, "files_extract", path=str(root / "downloads/disk.img.gz")))
+        job = started[2]["result"]["structuredContent"]["lit"][len("files:job:"):]
+        replies, beside = session(rpc(3, "resources/read", uri=uri))
+        self.assertIn("watch", row(replies, 3, job), "the job goes on as the page answers")
+        self.assertLess(start, alone + 1.0, "the start returns while its job cannot run: apart, a second past a read at most")
+        self.assertLess(beside, alone * 1.5 + 0.25, "the page answers beside its live job about as fast as alone")
+        print("  ok   an extract starts apart and the page answers beside it: alone %.2f s, beside %.2f s, start %.2f s" % (alone, beside, start),
+              file=sys.stderr)
+        fcntl.flock(held, fcntl.LOCK_UN)
+        os.close(held)
+        self.assertEqual(jobs.stat().st_mode & 0o777, 0o700)
+        end = time.monotonic() + 60
+        def shown(replies, n, job):   # its row, while it waits or runs; an ended job has none
+            return any(r["id"] == "files:job:" + job for r in json.loads(replies[n]["result"]["contents"][0]["text"])["rows"])
+        while shown(session(rpc(4, "resources/read", uri=uri))[0], 4, job) and time.monotonic() < end:
+            time.sleep(0.2)
+        # let go, it runs to its end: the whole gigabyte unpacked, not only a start that returned
+        self.assertEqual((d / "disk.img").stat().st_size, 1 << 30, "the job ran to its end once the queue was free")
+        # the plain reads above took nothing: the dialog's read shows its receipt (red, #175)
+        told = json.loads(session(rpc(9, "resources/read", uri=uri, _meta={"told": True}))[0][9]["result"]["contents"][0]["text"]).get("told", {})
+        self.assertEqual(told.get("receipt"), "disk.img.gz extracted to disk.img")
+        (d / "disk.img").unlink()
+        # a job held behind another (the queue taken here): stopped by its row's step, and nothing written
+        queue = os.open(jobs / "run.lock", os.O_RDWR)
+        self.addCleanup(os.close, queue)
+        fcntl.flock(queue, fcntl.LOCK_EX)
+        replies, _ = session(call(5, "files_extract", path=str(root / "downloads/disk.img.gz")))
+        job = replies[5]["result"]["structuredContent"]["lit"][len("files:job:"):]
+        time.sleep(0.5)
+        replies, _ = session(rpc(6, "resources/read", uri=uri), call(7, "files_job_stop", id=job), rpc(8, "resources/read", uri=uri, _meta={"told": True}))
+        self.assertEqual(row(replies, 6, job)["columns"], ["waiting"])
+        ids = [r["id"] for r in json.loads(replies[6]["result"]["contents"][0]["text"])["rows"]]
+        self.assertEqual(ids[:2], ["files:up", "files:job:" + job], ".. first, the job right under it: nothing moves (red, #175)")
+        self.assertEqual(replies[7]["result"]["structuredContent"]["receipt"], "stopped")
+        page = json.loads(replies[8]["result"]["contents"][0]["text"])
+        self.assertEqual([r for r in page["rows"] if r["id"] == "files:job:" + job], [], "stopped, its row is gone")
+        self.assertEqual(page.get("told", {}).get("receipt"), "disk.img.gz was stopped")
+        self.assertNotIn("undo", page["told"], "nothing made, nothing to undo")
+        self.assertEqual(sorted(p.name for p in d.iterdir()), ["disk.img.gz"], "nothing half written")
+        bad, _ = session(call(9, "files_job_stop", id="../x"), call(10, "files_job", id="0" * 15))
+        self.assertTrue(bad[9]["result"]["isError"] and bad[10]["result"]["isError"])
+
+    def test_while_a_large_extract_writes_the_page_answers_within_a_second(self):
+        """#a4-archive-jobs: a job really writing, its source slowed so a fast runner cannot end it first (the archive
+        engine's own slowed form, as ArchiveJobs uses), and a page read beside it costs a second at most."""
+        import base64
+        import gzip
+        d = self.home / "downloads"
+        d.mkdir()
+        with gzip.open(d / "big.txt.gz", "wb", compresslevel=1) as f:
+            f.write(b"x" * (24 << 20))
+        (self.home / "run").mkdir(mode=0o700)
+        jobs = self.home / "run/spark-shell/jobs"
+        jobs.mkdir(parents=True, mode=0o700)
+        root = self.home.resolve()
+        roots = {"jsonrpc": "2.0", "id": "roots", "result": {"roots": [{"uri": "file://" + str(root)}]}}
+        init = rpc(0, "initialize", protocolVersion="2025-06-18", capabilities={"roots": {}}, clientInfo={"name": "test", "version": "0"})
+        self.env["SPARK_SHELL_NO_UDISKS"] = "1"
+        self.env["SPARK_SHELL_NO_GIO"] = "1"
+        uri = "spark-shell://files/rows/" + base64.b64encode(str(root / "downloads").encode()).decode().rstrip("=").replace("+", "-").replace("/", "_")
+
+        def read():
+            packets = [init, {"jsonrpc": "2.0", "method": "notifications/initialized"}, roots, rpc(1, "resources/read", uri=uri)]
+            started = time.monotonic()
+            got = subprocess.run(["sh", str(PROGRAM), "provide", "files"], env=self.env, input="".join(json.dumps(p) + "\n" for p in packets),
+                                 text=True, capture_output=True, timeout=60)
+            reply = next(p for p in map(json.loads, got.stdout.splitlines()) if p.get("id") == 1)
+            return json.loads(reply["result"]["contents"][0]["text"])["rows"], time.monotonic() - started
+        _, alone = read()   # what a read costs here with no job
+        job = subprocess.run([sys.executable, "-I", str(REPO / "lib/archive_job.py"), "new", str(jobs), "extract", "big.txt.gz", str(root / "downloads")],
+                             capture_output=True, text=True, check=True).stdout.strip()
+        proc = subprocess.Popen([sys.executable, "-I", "-c", ArchiveJobs.SLOW, str(REPO / "lib"), "run", str(jobs), job, "extract",
+                                 str(d / "big.txt.gz"), str(d)], start_new_session=True, stdin=subprocess.DEVNULL,
+                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, env=self.env)
+        self.addCleanup(lambda: proc.poll() is not None or (os.killpg(proc.pid, signal.SIGKILL), proc.wait()))
+        end = time.monotonic() + 20
+        while time.monotonic() < end and json.loads((jobs / (job + ".json")).read_text()).get("done", 0) == 0:
+            time.sleep(0.05)
+        rows, took = read()
+        row = next(r for r in rows if r["id"] == "files:job:" + job)
+        after = json.loads((jobs / (job + ".json")).read_text())
+        self.assertEqual(after["state"], "running", "still writing after the read")
+        self.assertIn("watch", row)
+        self.assertRegex(row["columns"][0], r" so far$", "bytes moving, its size known only as it writes")
+        self.assertLess(took - alone, 1.0, "a read beside a job writing costs a second at most past one alone")
+        # stopped from a shell of another zone and language than the job's: its start reads the same (the Mac reads it with ps)
+        stop_env = {**os.environ, "TZ": "Pacific/Kiritimati", "LC_ALL": "pt_BR.UTF-8"}
+        said = subprocess.run([sys.executable, "-I", str(REPO / "lib/archive_job.py"), "stop", str(jobs), job], capture_output=True, text=True,
+                              timeout=30, env=stop_env)
+        self.assertEqual(json.loads(said.stdout)["state"], "stopped", said.stdout + said.stderr)
+        self.assertIsNotNone(proc.poll(), "the job ended")
+        self.assertEqual(sorted(p.name for p in d.iterdir()), ["big.txt.gz"])
+
+    @unittest.skipUnless(sys.platform == "darwin", "a Linux provider makes its runtime folder: the Mac has none")
+    def test_with_no_runtime_folder_a_job_keeps_its_record_in_the_state_folder(self):
+        import gzip
+        (self.home / "downloads").mkdir()
+        with gzip.open(self.home / "downloads/notes.txt.gz", "wb") as f:
+            f.write(b"n" * 1000)
+        self.env.pop("XDG_RUNTIME_DIR")   # as on the Mac: none
+        root = self.home.resolve()
+        packets = [rpc(0, "initialize", protocolVersion="2025-06-18", capabilities={"roots": {}}, clientInfo={"name": "test", "version": "0"}),
+                   {"jsonrpc": "2.0", "method": "notifications/initialized"},
+                   {"jsonrpc": "2.0", "id": "roots", "result": {"roots": [{"uri": "file://" + str(root)}]}},
+                   call(1, "files_extract", path=str(root / "downloads/notes.txt.gz"))]
+        got = subprocess.run(["sh", str(PROGRAM), "provide", "files"], env=self.env, input="".join(json.dumps(p) + "\n" for p in packets),
+                             text=True, capture_output=True, timeout=60)
+        self.assertIn('"is being extracted', got.stdout.replace("notes.txt.gz ", '"'))
+        jobs = self.home / "state/spark-shell/jobs"
+        self.assertEqual(jobs.stat().st_mode & 0o777, 0o700)
+        records = list(jobs.glob("*.json"))
+        self.assertEqual(len(records), 1)
+        self.assertEqual(records[0].stat().st_mode & 0o777, 0o600)
+        end = time.monotonic() + 20
+        while json.loads(records[0].read_text())["state"] != "done" and time.monotonic() < end:
+            time.sleep(0.1)
+        self.assertEqual(json.loads(records[0].read_text())["state"], "done")
+        self.assertEqual((self.home / "downloads/notes.txt").read_bytes(), b"n" * 1000)
 
     def test_duplicate_reminders_done_undo_and_snooze_use_the_returned_uid(self):
         # Force equal second-resolution metadata, so a same-size reschedule
@@ -3509,6 +3817,340 @@ class Archives(unittest.TestCase):
         with patch.object(archive, "write_file", watch):
             archive.extract(str(path), str(d))
         self.assertRegex(seen[0], r"^\.spark-part\.notes\.txt\.gz\.[a-z0-9_]{8}$")
+
+
+
+class ArchiveJobs(unittest.TestCase):
+    """lib/archive_job.py (#a4-archive-jobs): an extract or a compress apart from the files page, one at a time; how
+    far it is; a stop that ends it and leaves nothing; an id that names nothing else; a pid signalled only while the
+    job's lock is held and it started when the job did; the session's end; a notification when no one looked."""
+
+    SLOW = ("import sys, time; sys.path.insert(0, sys.argv[1]); import archive; real = archive.room\n"
+            "def room(folder):\n    time.sleep(0.01); return real(folder)\n"
+            "archive.room = room; archive.CHUNK = 64 << 10\n"
+            "import archive_job; sys.exit(archive_job.main(sys.argv[2:]))")
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix="jobs-")
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name).resolve()
+        self.jobs = self.root / "jobs"
+        self.jobs.mkdir(mode=0o700)
+        self.work = self.root / "work"
+        self.work.mkdir()
+        self.said = self.root / "notified"
+        fake = self.root / "bin"
+        fake.mkdir()
+        for name in ("notify-send", "osascript"):   # never the desktop's own: what a job would show is written down
+            (fake / name).write_text('#!/bin/sh\nprintf "%%s\\n" "$*" >> "%s"\n' % self.said)
+            (fake / name).chmod(0o755)
+        self.env = {**os.environ, "PATH": "%s:%s" % (fake, os.environ.get("PATH", "")), "SPARK_LANG": "en"}
+        self.env.pop("WAYLAND_DISPLAY", None)
+        self.procs = []
+        self.addCleanup(self.reap)
+
+    def reap(self):
+        for proc in self.procs:
+            if proc.poll() is None:
+                try:
+                    os.killpg(proc.pid, signal.SIGKILL)
+                except OSError:
+                    pass
+                proc.wait()
+
+    def cli(self, *args):
+        got = subprocess.run([sys.executable, "-I", str(REPO / "lib/archive_job.py"), *map(str, args)], capture_output=True, text=True,
+                             timeout=30, env=self.env)
+        return got.returncode, (json.loads(got.stdout) if got.returncode == 0 and got.stdout.startswith(("{", "[")) else (got.stdout + got.stderr).strip())
+
+    def archive(self, size=24 << 20):
+        import gzip
+        path = self.work / "big.txt.gz"
+        with gzip.open(path, "wb", compresslevel=1) as f:
+            f.write(b"x" * size)
+        return path
+
+    def start(self, path):
+        code, job = self.cli("new", self.jobs, "extract", path.name)
+        self.assertEqual(code, 0, job)
+        job = str(job)
+        proc = subprocess.Popen([sys.executable, "-I", "-c", self.SLOW, str(REPO / "lib"), "run", str(self.jobs), job, "extract", str(path), str(self.work)],
+                                env=self.env, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.procs.append(proc)
+        return job, proc
+
+    def until(self, job, states, seconds=60, look=True):
+        """The record once the job is in one of STATES; a slow runner has a minute, and an end of another kind fails at
+        once with the record, so a red says which it was."""
+        end = time.monotonic() + seconds
+        rec = {}
+        while time.monotonic() < end:
+            rec = self.cli("status", self.jobs, job)[1] if look else json.loads((self.jobs / (job + ".json")).read_text())
+            if rec["state"] in states:
+                return rec
+            if rec["state"] in ("done", "failed", "stopped", "ended"):
+                self.fail("job %s ended %s, not %s: %s" % (job, rec["state"], states, rec))
+            time.sleep(0.1)
+        self.fail("job %s never reached %s: %s" % (job, states, rec))
+
+    @staticmethod
+    def gone(pid):
+        """A process ended: no more, or a zombie no one reaped. Without /proc (the Mac), only no more."""
+        try:
+            with open("/proc/%d/stat" % pid) as f:
+                return f.read().rsplit(") ", 1)[1].split()[0] == "Z"
+        except FileNotFoundError:
+            return True
+        except OSError:
+            pass
+        try:
+            os.kill(pid, 0)
+            return False
+        except ProcessLookupError:
+            return True
+
+    def leftovers(self):
+        return sorted(p.name for p in self.work.iterdir() if p.name != "big.txt.gz")
+
+    def mid_write(self, test, size=24 << 20):
+        """A job caught while it writes: running, and its work folder holding something. "Running" comes before the
+        first file, and a fast runner may end the job first; either way the round proves nothing, so it is done again,
+        more than ten times fails, and the ok line says how many (red's rule, after the void row's empty sweep)."""
+        for redone in range(11):
+            job, proc = self.start(self.archive(size))
+            end = time.monotonic() + 20
+            while time.monotonic() < end:
+                rec = self.cli("status", self.jobs, job)[1]
+                if rec.get("state") == "running" and self.leftovers():
+                    print("  ok   %s: caught mid-write, %d redone" % (test, redone), file=sys.stderr)
+                    return job, proc
+                if rec.get("state") not in ("waiting", "running"):
+                    break
+                time.sleep(0.005)
+            self.reap()   # it ended first, or never wrote in time: its files go, and it starts again
+            for leftover in self.leftovers():
+                shutil.rmtree(self.work / leftover, ignore_errors=True) if (self.work / leftover).is_dir() else (self.work / leftover).unlink()
+            self.cli("claim", self.jobs, job)
+        self.fail("more than ten jobs ended before they were seen writing: this runner cannot prove %s" % test)
+
+    def test_progress_rises_and_ends_at_done_and_the_list_says_so(self):
+        job, proc = self.start(self.archive())
+        self.until(job, ("running",))
+        seen = []
+        while True:
+            rec = self.cli("status", self.jobs, job)[1]
+            seen.append(rec["done"])
+            if rec["state"] == "done":
+                break
+            self.assertEqual(rec["state"], "running")
+            time.sleep(0.2)
+        self.assertEqual(seen, sorted(seen), "it only rises")
+        self.assertTrue(any(0 < d < 24 << 20 for d in seen), seen)
+        self.assertEqual((rec["made"], rec["done"]), (str(self.work / "big.txt"), 24 << 20))
+        self.assertEqual([r["state"] for r in self.cli("list", self.jobs)[1]], ["done"])
+        proc.wait(timeout=10)
+        self.assertFalse(self.said.exists(), "looked at all along: no notification")
+
+    def test_stop_ends_the_job_within_2_s_and_leaves_no_partial(self):
+        job, proc = self.mid_write("a stop ends the job")
+        started = time.monotonic()
+        code, rec = self.cli("stop", self.jobs, job)
+        self.assertLess(time.monotonic() - started, 2.5)
+        self.assertEqual((code, rec["state"]), (0, "stopped"))
+        self.assertEqual(self.leftovers(), [])
+        self.assertEqual(proc.wait(timeout=5), 0)
+        self.assertEqual(self.cli("stop", self.jobs, job)[1]["state"], "stopped", "a stop after the end changes nothing")
+
+    def test_an_id_that_names_a_path_or_is_not_ours_is_refused_before_any_file_is_opened(self):
+        (self.jobs / "x.json").write_text("{}")
+        target = self.root / "elsewhere.json"
+        target.write_text('{"state": "done", "name": "secret"}')
+        link = "0123456789abcdef"
+        (self.jobs / (link + ".json")).symlink_to(target)
+        for bad in ("../x", "012345678901234", link, "0123456789ABCDEF", "0123456789abcdef0"):
+            for act in ("status", "stop", "claim"):
+                code, said = self.cli(act, self.jobs, bad)
+                self.assertEqual((code, said), (1, "no such job"), (act, bad))
+        self.assertIn("secret", target.read_text(), "the link's target untouched")
+        loose = self.root / "loose"
+        loose.mkdir(mode=0o755)
+        self.assertEqual(self.cli("list", loose), (1, "the jobs folder is not ours"))
+
+    def test_a_job_found_by_its_held_lock_after_a_restart_and_a_dead_one_swept_with_nothing_signalled(self):
+        job, proc = self.mid_write("a job found by its lock after a restart")
+        self.assertEqual(self.cli("status", self.jobs, job)[1]["state"], "running", "a new process finds it by its lock")
+        os.killpg(proc.pid, signal.SIGKILL)   # it dies while no provider runs
+        proc.wait()
+        self.assertTrue(self.leftovers())
+        sleeper = subprocess.Popen(["sleep", "30"], start_new_session=True)
+        self.procs.append(sleeper)
+        pid_file = self.jobs / (job + ".pid")
+        from importlib import util
+        spec = util.spec_from_file_location("archive_job_t", REPO / "lib/archive_job.py")
+        engine = util.module_from_spec(spec)
+        spec.loader.exec_module(engine)
+        pid_file.write_text("%d\t%s\n" % (sleeper.pid, engine.born(sleeper.pid)))   # its pid now someone else's
+        code, rec = self.cli("stop", self.jobs, job)
+        self.assertEqual((code, rec["state"]), (0, "ended"))
+        self.assertIsNone(sleeper.poll(), "a free lock: nothing signalled")
+        self.assertEqual(self.leftovers(), [], "its partial swept")
+
+    def test_a_reused_pid_is_not_taken_for_the_job(self):
+        code, job = self.cli("new", self.jobs, "extract", "a.zip")
+        import fcntl
+        lock = os.open(self.jobs / (job + ".lock"), os.O_RDWR)
+        self.addCleanup(os.close, lock)
+        fcntl.flock(lock, fcntl.LOCK_EX)   # held, as a live job's is
+        sleeper = subprocess.Popen(["sleep", "30"], start_new_session=True)
+        self.procs.append(sleeper)
+        (self.jobs / (job + ".pid")).write_text("%d\tan earlier start\n" % sleeper.pid)
+        self.cli("stop", self.jobs, job)
+        self.assertIsNone(sleeper.poll(), "the pid started later than the job: not the job's")
+
+    def test_with_no_one_looking_one_notification_says_how_it_ended(self):
+        socket_path = self.root / "wayland-9"
+        socket_path.write_text("")
+        self.env["WAYLAND_DISPLAY"] = str(socket_path)
+        job, proc = self.start(self.archive(2 << 20))
+        self.assertEqual(proc.wait(timeout=30), 0)
+        self.assertEqual(self.said.read_text().count("\n"), 1)
+        self.assertIn("big.txt.gz is ready", self.said.read_text())
+
+    def test_the_session_gone_stops_the_job_within_5_s_with_no_partial(self):
+        socket_path = self.root / "wayland-9"
+        socket_path.write_text("")
+        self.env["WAYLAND_DISPLAY"] = str(socket_path)
+        job, proc = self.start(self.archive(64 << 20))
+        self.until(job, ("running",), look=False)
+        socket_path.unlink()
+        started = time.monotonic()
+        proc.wait(timeout=8)
+        self.assertLess(time.monotonic() - started, 5)
+        rec = json.loads((self.jobs / (job + ".json")).read_text())
+        self.assertEqual((rec["state"], rec["why"]), ("stopped", "the session ended"))
+        self.assertEqual(self.leftovers(), [])
+        self.assertFalse(self.said.exists(), "a logout says nothing")
+
+    def test_a_second_job_waits_for_the_first_and_then_runs(self):
+        first, p1 = self.start(self.archive())
+        self.until(first, ("running",))
+        other = self.work / "two.txt.gz"
+        os.link(self.work / "big.txt.gz", other)
+        code, second = self.cli("new", self.jobs, "extract", other.name)
+        p2 = subprocess.Popen([sys.executable, "-I", "-c", self.SLOW, str(REPO / "lib"), "run", str(self.jobs), second, "extract", str(other), str(self.work)],
+                              env=self.env, start_new_session=True, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        self.procs.append(p2)
+        time.sleep(0.5)
+        self.assertEqual(self.cli("status", self.jobs, second)[1]["state"], "waiting")
+        self.assertEqual(self.until(first, ("done",))["state"], "done")
+        self.assertEqual(self.until(second, ("done",))["made"], str(self.work / "two.txt"))
+
+    def test_two_stops_back_to_back_still_leave_nothing_ten_times(self):
+        """Two TERMs, as a logout sends them (the desktop's end and the job's own watch) or two presses of Enter: the
+        second must not cut the first's cleanup short. Started as the product starts it, through apart."""
+        import tarfile
+        archive = self.work / "many.tar"
+        with tarfile.open(archive, "w") as tar:   # many files: the cleanup of a work folder takes a while
+            data = bytes(4 << 10)
+            for n in range(20000):
+                info = tarfile.TarInfo("many/f%05d.bin" % n)
+                info.size = len(data)
+                tar.addfile(info, __import__("io").BytesIO(data))
+        from importlib import util
+        spec = util.spec_from_file_location("archive_job_two", REPO / "lib/archive_job.py")
+        engine = util.module_from_spec(spec)
+        spec.loader.exec_module(engine)
+        start = ('REPO=%s; . "$REPO/src/core.sh"; apart nice -n 10 python3 -I "$REPO/lib/archive_job.py" run "$1" "$2" extract "$3" "$4"'
+                 ' </dev/null >/dev/null 2>&1 &' % REPO)
+        # a round counts only when the first stop finds the job still writing; one the job wins (a fast runner ends the
+        # extract first) proves nothing, so it is done again, and more than ten of those fail the test (red's rule)
+        counted, redone = 0, 0
+        while counted < 10:
+            round_ = counted
+            code, job = self.cli("new", self.jobs, "extract", archive.name)
+            subprocess.run(["sh", "-c", start, "sh", str(self.jobs), job, str(archive), str(self.work)], env=self.env, check=True, timeout=30)
+            def written():   # the files in its marked work folder so far
+                parts = [p for p in self.work.iterdir() if p.name.startswith(".spark-part.")]
+                return sum(1 for p in parts for _ in (p / "many").glob("*")) if parts and (parts[0] / "many").is_dir() else 0
+            end = time.monotonic() + 20
+            while written() < 1500 and time.monotonic() < end:
+                time.sleep(0.005)
+            pid = int((self.jobs / (job + ".pid")).read_text().split("\t")[0])
+            writing = 0 < written() < 20000 and json.loads((self.jobs / (job + ".json")).read_text())["state"] == "running"
+            if writing:
+                os.killpg(pid, signal.SIGTERM)
+                time.sleep(0.002 * (round_ + 1))   # the second lands as the first's cleanup runs: 2 to 20 ms after (two at once merge into one)
+                try:
+                    os.killpg(pid, signal.SIGTERM)
+                except (ProcessLookupError, PermissionError):
+                    pass   # it had ended already
+            # ended as the product sees it: its lock free; and its process gone or a zombie, since a container's PID 1,
+            # which the job goes to once its starter's shell exits, reaps nothing (ci-containers-reap-nothing)
+            end = time.monotonic() + 30
+            while time.monotonic() < end and not (engine.alive(str(self.jobs), job) is None and self.gone(pid)):
+                time.sleep(0.02)
+            if not (engine.alive(str(self.jobs), job) is None and self.gone(pid)):
+                self.fail("round %d: the job is still running" % round_)
+            rec = json.loads((self.jobs / (job + ".json")).read_text())
+            if rec["state"] == "done":   # the job won: its folder goes, and the round is done again
+                redone += 1
+                if redone > 10:
+                    self.fail("more than ten rounds ended before the first stop: this runner cannot prove two stops")
+                shutil.rmtree(self.work / "many", ignore_errors=True)
+                continue
+            self.assertEqual((round_, rec["state"]), (round_, "stopped"))
+            self.assertEqual((round_, self.leftovers()), (round_, ["many.tar"]), "no partial left")
+            counted += 1
+        print("  ok   two stops back to back leave nothing: 10 rounds stopped mid-write, %d redone" % redone, file=sys.stderr)
+
+    def test_a_held_lock_keeps_a_job_alive_and_an_unread_start_signals_nothing(self):
+        """Red's rule: a held lock alone means alive (never marked ended, nothing swept); a signal needs the lock and a
+        matching start. A start that cannot be read (ps failing under load on the Mac) stops nothing and says so."""
+        job, proc = self.mid_write("a held lock keeps a job alive")
+        partial = self.leftovers()
+        self.assertTrue(partial, "it was writing")
+        from importlib import util
+        spec = util.spec_from_file_location("archive_job_held", REPO / "lib/archive_job.py")
+        engine = util.module_from_spec(spec)
+        spec.loader.exec_module(engine)
+        read_born = engine.born
+        engine.born = lambda pid: ""   # the start cannot be read
+        rec = engine.status(str(self.jobs), job)
+        self.assertEqual(rec["state"], "running", "a held lock: alive, not ended")
+        self.assertTrue(self.leftovers(), "and nothing swept")
+        with self.assertRaises(engine.Refused) as said:
+            engine.stop(str(self.jobs), job)
+        self.assertEqual(str(said.exception), "could not stop it, try again")
+        self.assertIsNone(proc.poll(), "no signal went")
+        self.assertEqual(json.loads((self.jobs / (job + ".json")).read_text())["state"], "running")
+        engine.born = read_born   # read again: the same stop works
+        self.assertEqual(engine.stop(str(self.jobs), job)["state"], "stopped")
+        self.assertEqual(proc.wait(timeout=5), 0)
+        self.assertEqual(self.leftovers(), [])
+
+    def test_an_ended_job_is_claimed_once_and_a_running_one_is_not(self):
+        job, proc = self.mid_write("a running job is not claimed")
+        self.assertEqual(self.cli("claim", self.jobs, job), (1, "the job is still running"))
+        self.until(job, ("done",))
+        code, rec = self.cli("claim", self.jobs, job)
+        self.assertEqual((code, rec["state"], rec["made"]), (0, "done", str(self.work / "big.txt")))
+        self.assertEqual(self.cli("claim", self.jobs, job), (1, "no such job"), "once: the second finds nothing")
+        self.assertEqual(self.cli("list", self.jobs), (0, []))
+        self.assertEqual(sorted(p.name for p in self.jobs.iterdir()), ["run.lock"])
+
+    def test_a_folders_read_claims_the_job_that_ended_writing_there_and_a_day_unshown_goes(self):
+        job, proc = self.start(self.archive(1 << 20))
+        self.until(job, ("done",), look=False)
+        self.assertEqual(self.cli("claim-in", self.jobs, self.root / "elsewhere"), (0, {}), "another folder's read takes nothing")
+        code, rec = self.cli("claim-in", self.jobs, self.work)
+        self.assertEqual((code, rec["state"]), (0, "done"))
+        self.assertEqual(self.cli("claim-in", self.jobs, self.work), (0, {}), "once")
+        old, proc = self.start(self.archive(1 << 20))
+        self.until(old, ("done",), look=False)
+        stale = time.time() - 2 * 86400
+        os.utime(self.jobs / (old + ".json"), (stale, stale))
+        self.assertEqual(self.cli("list", self.jobs), (0, []), "a day unshown: it goes without being shown")
+        self.assertFalse((self.jobs / (old + ".json")).exists())
 
 
 if __name__ == "__main__":

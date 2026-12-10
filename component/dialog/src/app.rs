@@ -38,6 +38,8 @@ pub enum HintKey {
     Compress,
     Select,
     Pane,
+    /// The undo at hand, anywhere in Home (#a4-trash-undo): Ctrl+Z by default.
+    Undo,
     /// The lit screen moved to a side of its neighbor (the display page's map, v0.167).
     Place(Side),
     /// Help, the keys of the page it is opened from first (v0.169).
@@ -422,6 +424,8 @@ pub const ASK_PER_CALL: usize = 3;
 pub const ASK_PER_MINUTE: usize = 10;
 /// One redraw of a provider's rows per this long, however often it says they changed.
 pub const READ_GAP: Duration = Duration::from_millis(250);
+/// How often a row's watch asks how its work stands (#a4-archive-jobs).
+pub const WATCH_EVERY: Duration = Duration::from_secs(1);
 /// Rows older than this are read again when their place comes back on screen.
 pub const STALE: Duration = Duration::from_secs(5);
 /// The lists under a section that change by themselves: subscribed by their own uri while on screen (v0.129).
@@ -1212,6 +1216,9 @@ pub struct App {
     pub readme: Vec<String>,
     /// A sound's play or stop on its way: its request and its call, audited when it answers.
     quiet: Vec<(u64, usize, Call)>,
+    /// A row's watch on its way (#a4-archive-jobs): its request and provider, one at a time, and when the last was asked.
+    watching: Option<(u64, usize)>,
+    watched: Option<Instant>,
     /// A value being set in place (#183): the request, its provider, its row and the call.
     setting: Option<(u64, usize, String, Call)>,
     /// The values wanted while one was being set, the last one for each row only.
@@ -1393,6 +1400,8 @@ impl App {
             viewing: None,
             readme: Vec::new(),
             quiet: vec![],
+            watching: None,
+            watched: None,
             setting: None,
             set_next: vec![],
             held: vec![],
@@ -2021,7 +2030,12 @@ impl App {
                 // the rows of the folder on screen, or of the other pane: an answer for a folder neither shows lands
                 // nowhere (#112); a pick kept in a list (a wallpaper) stays checked over the read (#191)
                 let of = result.as_ref().and_then(|r| r.pointer("/contents/0/uri")).and_then(Value::as_str).map(scrub);
-                self.files_land(idx, n, of, model::rows(text), error);
+                let rows = model::rows(text);
+                // a job that ended writing here while no page asked: its receipt, once (correction 8)
+                if let Some(told) = rows.as_ref().and_then(|r| r.told.clone()) {
+                    self.told(idx, &told);
+                }
+                self.files_land(idx, n, of, rows, error);
             }
             Kind::Hits => {
                 // what a provider found for the words: kept for the words typed now, an answer for older words lands nowhere
@@ -2096,6 +2110,16 @@ impl App {
                     // a page that did not come says nothing, and is not asked for again
                     let page = preview::page(&pk.uri, text).filter(|_| text.len() <= mcp::RESOURCE_MAX);
                     pk.page = Some(page.unwrap_or_default());
+                }
+            }
+            Kind::Watch => {
+                if self.watching == Some((n, idx)) {
+                    self.watching = None;
+                    self.providers[idx].dirty = true; // the rows say how far it is now
+                                                      // its work ended: the answer carries the receipt once, and its undo (correction 8)
+                    if let Some(sc) = result.as_ref().and_then(|r| r.get("structuredContent")).cloned() {
+                        self.told(idx, &sc);
+                    }
                 }
             }
             Kind::Quiet => {
@@ -2218,6 +2242,7 @@ impl App {
         }
         self.display_tick(now);
         self.follow_view(now);
+        self.watch_rows(now);
         self.search_now(now);
         self.rank_warm();
         let mut late = vec![];
@@ -2321,6 +2346,7 @@ impl App {
                     self.refuse(&spark_theme::lang::tr("the sound did not answer in time"));
                 }
                 Kind::Init => self.lose(idx, &spark_theme::lang::tr("it did not answer")),
+                Kind::Watch => self.watching = None,
                 _ => {}
             }
         }
@@ -3804,6 +3830,15 @@ impl App {
     /// The question's page for a risky step: its line as the heading, what it does in parentheses under it, a row
     /// of air, then the verb's row and keep working.
     fn question_items(&self, step: &Step) -> Vec<Item> {
+        // a batch purge's one question: the count, its names and that it cannot be undone (#a4-trash-select)
+        if let Some((heading, note)) = self.files_purge_question(&step.call) {
+            let mut list = vec![Item::Heading(heading)];
+            for l in crate::ui::wrap(&note, self.col_w().saturating_sub(8).max(10) as usize) {
+                list.push(Item::Text(format!("  {}", l), true));
+            }
+            list.extend([Item::Blank, Item::Question(true), Item::Question(false)]);
+            return list;
+        }
         let mut list = vec![Item::Heading(self.question_line(step))];
         if let Some(note) = self.question_note(step) {
             for l in crate::ui::wrap(&format!("({})", note), self.col_w().saturating_sub(8).max(10) as usize) {
@@ -3826,6 +3861,9 @@ impl App {
     /// The question's words: the row's own text where the step is a row's (`shutdown`), else the step's line
     /// (`close the window firefox`, as spark planned it), lowercase.
     fn question_line(&self, step: &Step) -> String {
+        if self.files_purge_question(&step.call).is_some() {
+            return spark_theme::lang::tr("delete for good").to_string();
+        }
         self.providers
             .get(step.prov)
             .and_then(|p| p.rows.rows.iter().find(|r| r.tool.as_ref() == Some(&step.call)))
@@ -5213,8 +5251,9 @@ impl App {
                 self.input.clear();
                 self.unstash();
                 self.question_left();
-                // a batch's step let go stops the batch with it: the receipt says what was done
-                if self.files.batch.is_some() {
+                // a batch's step let go stops the batch with it: the receipt says what was done. A purge's one question let
+                // go ran nothing: nothing is said, and its checks stay (#a4-trash-select)
+                if !self.files_batch_unasked() && self.files.batch.is_some() {
                     self.files_stop_batch();
                 }
                 self.queue.clear();
@@ -5629,6 +5668,7 @@ impl App {
                 self.unstash();
                 self.hidden = false;
                 self.question_left();
+                self.files_batch_approve(&step.call);
                 self.approved(step);
             }
             return;
@@ -6229,7 +6269,7 @@ impl App {
         }
         if let Some(id) = self
             .server(p)
-            .and_then(|s| s.request("resources/read", json!({"uri": uri}), Kind::Folder, mcp::T_READ))
+            .and_then(|s| s.request("resources/read", folder_read(uri), Kind::Folder, mcp::T_READ))
         {
             self.files.folder_reads.push((p, id, crate::files::Landing::Active(uri.to_string())));
         }
@@ -7649,7 +7689,7 @@ impl App {
         if let Err(e) = self.checked(&step) {
             return self.step_refused_early(&step, &e);
         }
-        if self.asks(&tool, &step) {
+        if self.asks(&tool, &step) && !self.files_batch_approved(&step.call) {
             self.stash_draft();
             self.question_back = Some((self.sel, self.in_list));
             self.mode = Mode::Confirm(step);
@@ -7862,6 +7902,8 @@ impl App {
         );
         // a batch's step: its refusal is counted, never the queue's to stop; its receipt is the batch's one (the dialog design notes)
         let batch_step = self.files_batch_owns(&step.call);
+        // a step its provider cancelled did nothing: a selection counts it as skipped (#a4-trash-select)
+        let cancelled = refused && result.as_ref().and_then(|r| r.pointer("/structuredContent/status")).and_then(Value::as_str) == Some("cancelled");
         let mut outcome: Result<(), String> = Ok(());
         let mut fresh = false;
         if let Some(e) = output_error {
@@ -7982,10 +8024,31 @@ impl App {
         if !fresh {
             self.providers[idx].dirty = true;
         }
-        if batch_step {
+        if batch_step && cancelled {
+            self.files_step_skipped(&step);
+        } else if batch_step {
             self.files_step_done(&step, outcome);
         }
         self.next_step();
+    }
+
+    /// A receipt that comes by itself (#a4-archive-jobs, correction 8): an archive job ended, said once by its watch's
+    /// answer or by its folder's read, as copy and move say theirs. Done carries its undo; a failure says so, and has none.
+    fn told(&mut self, idx: usize, sc: &Value) {
+        let Some(receipt) = sc.get("receipt").and_then(Value::as_str).filter(|r| !r.is_empty()) else {
+            return;
+        };
+        let privacy = gate::result_privacy(None, sc);
+        if !privacy.text_safe(receipt) {
+            return;
+        }
+        let receipt = receipt.to_string();
+        if sc.get("failed").and_then(Value::as_bool) == Some(true) {
+            return self.refuse(&receipt);
+        }
+        self.reply(Mark::Done, &receipt);
+        self.undo = None;
+        self.offer_undo(idx, &receipt, sc, &privacy);
     }
 
     /// The step that takes a step back, where its answer carries one and no credential with it: Undo at the end of the
@@ -8288,6 +8351,26 @@ impl App {
     }
 
     /// The undo at hand runs now (the status row's Undo): a provider's step, or Apps' preferences as they were.
+    /// Ctrl+Z (#a4-trash-undo): the undo at hand, where one is; with none it does nothing, as the key bar shows none.
+    /// A card open (a confirm, a question, a pick, an attach) holds the key: nothing runs under it.
+    fn undo_key(&mut self) {
+        if !self.undo_free() {
+            self.key_held();
+        } else if self.undo_held() {
+            self.undo_now();
+        }
+    }
+
+    /// Whether Ctrl+Z may act now: in the normal mode, with no pick and no attach open.
+    fn undo_free(&self) -> bool {
+        matches!(self.mode, Mode::Normal) && self.picking.is_none() && self.attaching.is_none()
+    }
+
+    /// Whether an undo is at hand: a step's, a batch's or an app's.
+    pub fn undo_held(&self) -> bool {
+        self.undo.is_some() || self.apps.undo.is_some() || !self.files.undo_more.is_empty()
+    }
+
     pub fn undo_now(&mut self) {
         self.reply = None;
         if self.files_undo_batch() {
@@ -8611,6 +8694,7 @@ impl App {
             HintKey::Down => self.down(),
             HintKey::Char(c) => self.typed(c),
             HintKey::Select => self.select_key(),
+            HintKey::Undo => self.undo_key(),
             HintKey::View => self.view_key(),
             HintKey::Pane => {
                 if !self.key_held() {
@@ -8642,6 +8726,12 @@ impl App {
     /// content first, so the row offers the pages of this frame, not the last one's).
     pub fn hint_with(&self, pages: usize) -> Vec<(String, bool)> {
         let mut v = self.hint_keys(pages);
+        // the undo at hand, while one is held, anywhere in Home (#a4-trash-undo); none, no chip
+        if self.undo_held() && self.undo_free() && !v.is_empty() {
+            v.push(("   ".to_string(), false));
+            v.push(("Undo ".to_string(), false));
+            v.push((crate::ui::UNDO_CHIP.to_string(), true));
+        }
         // one rule for every row of keys (#166): what Esc does comes first, in the same place on every view,
         // then Enter's, then what only some rows have; a row that starts with a sentence keeps its order
         if self.mode == Mode::Normal && !self.preview_key() && v.get(1).is_some_and(|(_, k)| *k) {
@@ -8800,11 +8890,13 @@ impl App {
             | View::Connections => {}
             // files: one bar in one pane and in two, whatever row is lit (the dialog design notes); it wraps at 60 cells
             View::Folder(..) if self.files_pane_view().is_some() => {
-                add(&mut v, "Nav", "\u{2190} \u{2191} \u{2193} \u{2192}");
+                // the arrows need no chip, and help keeps them: the room is select's, always in its place, dimmed on a
+                // row no check takes (#a4-space-hint)
                 for (w, k) in [
                     ("Ren", "F2"),
                     ("View", "F3"),
                     ("Open", "F4"),
+                    ("Sel", crate::ui::SELECT_CHIP),
                     ("Copy", "F5"),
                     ("Move", "F6"),
                     ("New", "F7"),
@@ -9909,6 +10001,34 @@ impl App {
         }
     }
 
+    /// The rows on screen that watch work going on apart (#a4-archive-jobs): about once a second the first of them
+    /// is asked how its work stands, one question at a time, and its answer reads the page again. Its provider
+    /// must offer the tool, as for any step.
+    fn watch_rows(&mut self, now: Instant) {
+        if self.watching.is_some() || self.watched.is_some_and(|t| now.saturating_duration_since(t) < WATCH_EVERY) {
+            return;
+        }
+        let rows = match &self.view {
+            View::Folder(p, uri) => match &self.folder {
+                Some((fp, fu, rows)) if fp == p && fu == uri => Some((*p, rows)),
+                _ => None,
+            },
+            View::Section(p) => Some((*p, &self.providers[*p].rows)),
+            _ => None,
+        };
+        let Some((p, call)) = rows.and_then(|(p, rows)| rows.rows.iter().find_map(|r| r.watch.clone()).map(|c| (p, c))) else {
+            return;
+        };
+        if !self.providers[p].tools.iter().any(|t| t.name == call.name) {
+            return;
+        }
+        self.watched = Some(now);
+        let params = json!({"name": call.name, "arguments": Value::Object(call.arguments)});
+        if let Some(n) = self.server(p).and_then(|s| s.request("tools/call", params, Kind::Watch, mcp::T_CALL)) {
+            self.watching = Some((n, p));
+        }
+    }
+
     /// A video playing over its frame stops where it is: a click raises the dialog over the player, a new
     /// size moves the frame (#125).
     pub fn stop_video(&mut self) {
@@ -10043,6 +10163,12 @@ impl App {
             _ => {}
         }
     }
+}
+
+/// A folder's read by the dialog, the one reader that shows a job's receipt: it asks for it (_meta.told), so a read by
+/// anyone else leaves it to be shown here (red, #175).
+pub(crate) fn folder_read(uri: &str) -> Value {
+    json!({"uri": uri, "_meta": {"told": true}})
 }
 
 #[cfg(test)]

@@ -430,6 +430,8 @@ mod tests {
                 children: None,
                 key: None,
             }),
+            watch: None,
+            job: false,
             more: vec![],
             columns: vec![],
             children: None,
@@ -468,6 +470,7 @@ mod tests {
                 rows: vec![row],
                 short: vec![],
                 look_back: None,
+                told: None,
             },
         )
     }
@@ -776,6 +779,8 @@ mod path_tests {
                 sign: "blank".into(),
                 text: "a.txt".into(),
                 tool: None,
+                watch: None,
+                job: false,
                 more: vec![call("/h/a.txt")],
                 columns: vec![],
                 children: None,
@@ -807,6 +812,7 @@ mod path_tests {
             }],
             short: vec![],
             look_back: None,
+            told: None,
         };
         let step_with = |p: &str, to: &str| Call {
             name: "files_move".into(),

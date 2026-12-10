@@ -1083,8 +1083,8 @@ msgstr "cerrar la ventana"
 msgid "focus a window"
 msgstr "enfocar una ventana"
 
-msgid "place or resize the window"
-msgstr "ubicar o cambiar el tamaño de la ventana"
+msgid "place the window at a half, a quarter, then on the pad"
+msgstr "ubicar la ventana en una mitad, un cuarto, y luego en el pad"
 
 msgid "send the window to the next screen"
 msgstr "enviar la ventana a la pantalla siguiente"
@@ -1705,9 +1705,6 @@ msgstr "aquí no hay nada que enviar a la papelera"
 
 msgid "nothing to view here"
 msgstr "aquí no hay nada que ver"
-
-msgid "only a file or a folder can be selected"
-msgstr "solo se puede seleccionar un archivo o una carpeta"
 
 msgid "open in app"
 msgstr "abrir en la aplicación"
@@ -10265,3 +10262,82 @@ msgstr "%s quitada del pad"
 
 msgid "pad %s takes one app id"
 msgstr "pad %s toma un id de app"
+
+msgid "sel"
+msgstr "seleccionar"
+
+# archive jobs (#a4-archive-jobs)
+msgid "%s is being extracted"
+msgstr "%s se está extrayendo"
+
+msgid "%s is being compressed"
+msgstr "%s se está comprimiendo"
+
+msgid "the job could not start"
+msgstr "la tarea no pudo empezar"
+
+msgid "no such job"
+msgstr "no existe esa tarea"
+
+msgid "stopped"
+msgstr "detenida"
+
+msgid "sent away"
+msgstr "quitada"
+
+msgid "waiting"
+msgstr "en espera"
+
+msgid "%s of %s"
+msgstr "%s de %s"
+
+msgid "%s so far"
+msgstr "%s hasta ahora"
+
+msgid "done, %s"
+msgstr "hecho, %s"
+
+msgid "did not finish: %s"
+msgstr "no terminó: %s"
+
+msgid "it ended without finishing"
+msgstr "se cortó sin terminar"
+
+msgid "send away"
+msgstr "quitar"
+
+msgid "%s is ready"
+msgstr "%s está listo"
+
+msgid "%s did not finish"
+msgstr "%s no terminó"
+
+msgid "%s was stopped"
+msgstr "%s se detuvo"
+
+msgid "the session ended"
+msgstr "la sesión terminó"
+
+msgid "could not stop it, try again"
+msgstr "no se pudo detener, inténtalo de nuevo"
+
+msgid "the job is still running"
+msgstr "la tarea sigue en curso"
+
+msgid "this row can't be selected"
+msgstr "esta fila no se puede seleccionar"
+
+msgid "this can't be undone"
+msgstr "no se puede deshacer"
+
+msgid "and %d more"
+msgstr "y %d más"
+
+msgid "delete %d for good?"
+msgstr "¿eliminar definitivamente %d?"
+
+msgid "nothing recent yet"
+msgstr "nada reciente todavía"
+
+msgid "delete %s for good?"
+msgstr "¿eliminar definitivamente %s?"

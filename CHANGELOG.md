@@ -1,5 +1,86 @@
 # Changelog
 
+## v0.209
+
+- In the trash, Space selects a file as in any folder. A selection
+  there can be restored with one receipt and one undo, or deleted for
+  good after one question that names the files and says it cannot be
+  undone; F8 does the same. A file whose place is taken stays in the
+  trash and is named; one gone meanwhile is counted as skipped. A row
+  that cannot be selected now says so.
+
+- An archive job's row shows only while it runs, in its own folder.
+  When it ends, its receipt shows once on the status line, with undo
+  for an extract or a compress; a stopped job says so. Records nobody
+  saw are cleared after a day.
+
+- Files home shows recent as one row, first among its folders, with
+  how many files it holds; Enter opens them newest first, each with its
+  folder, to select and act on as in any folder, and the trash stays in
+  view. Recent and find no longer list a git repository's own data.
+
+## v0.208
+
+- Undo stands right after a receipt on the status line, where the eye
+  is, in the terminal and in the window, with its key: "undo Ctrl+Z".
+  A long receipt is cut so both stay in sight. Ctrl+Z runs the undo at
+  hand anywhere in Home, never under an open question, and the key bar
+  shows it too where it fits. Ctrl+Z can be rebound like any key.
+
+## v0.207.1
+
+- Signing in no longer flashes black between two wallpapers on a turned
+  or second screen: each screen's own picture is drawn in the first
+  frame.
+- The console is cleared and its cursor hidden as the desktop starts, so
+  its old text no longer shows at log out.
+
+## v0.207
+
+- The files page shows how to select: a Select chip with its key
+  stands after Open in the key bar. A click or a tap on it selects the
+  row lit. On the way up it stays in its place, dimmed. The terminal's
+  key bar no longer lists the arrows, so every action still fits at 60
+  cells.
+
+## v0.206.3
+
+- An archive job whose start time cannot be read for a moment is no
+  longer taken for dead: its row keeps saying it runs, nothing it
+  wrote is removed, and a stop then says to try again.
+
+## v0.206.2
+
+- On the Mac, stopping an archive job works from a shell of any time
+  zone or language. Before, a stop from another zone found the job
+  "ended" and left it running.
+
+## v0.206.1
+
+- Help says what Super+Ctrl+arrow does, in the README's words: it
+  places the window at a half, a quarter, then on the pad. The key
+  toward the pad's edge leads to it, the pad on top included.
+
+## v0.206
+
+- Extract and compress run in the background. The files page answers
+  at once. The job's row shows how far it is, and Enter on it stops
+  it. A stopped or failed job leaves nothing half written. Its finished
+  row keeps the undo until you send it away. If home is closed, a
+  notification says how it ended. One job runs at a time, and the next
+  waits its turn. Logging out stops a job and removes what it wrote.
+
+## v0.205.7
+
+- A sound's picture stopped the moment it starts no longer leaves its
+  folder in the temp folder, or its drawing running with nothing to
+  end it.
+
+## v0.205.6
+
+- A page of home no longer comes back empty now and then on macOS: a
+  signal while the page opened its input stopped it with no answer.
+
 ## v0.205.5
 
 - Extracting an archive whose size is not known first, such as a .gz

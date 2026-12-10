@@ -769,6 +769,8 @@ fn file_icon(r: &crate::model::Row) -> &'static str {
         "more"
     } else if id == "files:trash" {
         "trash"
+    } else if id == "files:recent" {
+        "stopwatch"
     } else if id == "files:here" || id == "files:total" {
         "folder-open"
     } else if id.starts_with("files:dir:") || (id.starts_with("files:root:") && r.text == "~") {
@@ -1342,10 +1344,13 @@ fn status(app: &App, pen: &mut Pen, g: &Geo, k: Kind) {
     let t = pen.t;
     let base = g.foot - m.px(10.0);
     let mut right = g.w - g.inset;
+    let said = spark_theme::lang::tr("undo");
+    // the key rides with undo on the receipt's line, at every width (#a4-trash-undo, correction 11): the binding in use
+    let key = app.cfg.keys.label(crate::app::HintKey::Undo);
+    let undo_w = if msg.undo { pen.width(&said, Size::Small) } else { 0.0 };
+    let key_w = if msg.undo { pen.width(key, Size::Small) } else { 0.0 };
     if msg.undo {
-        let w = pen.text_end(right, base, &spark_theme::lang::tr("undo"), Size::Small, t.accent, false);
-        pen.hit(right - w - m.px(6.0), g.foot - m.px(STATUS), w + m.px(12.0), m.px(STATUS), Target::Undo);
-        right -= w + m.px(16.0);
+        right -= undo_w + m.px(8.0) + key_w + m.px(16.0); // the words are cut to leave undo and its key their room
     }
     let x = m.px(TEXT);
     match msg.sign {
@@ -1358,13 +1363,28 @@ fn status(app: &App, pen: &mut Pen, g: &Geo, k: Kind) {
         Sign::None => {}
     }
     let words = pen.fit(&msg.text, Size::Small, right - x);
-    pen.text(x, base, &words, Size::Small, if msg.muted { t.muted } else { t.ink }, false);
+    let end = x + pen.text(x, base, &words, Size::Small, if msg.muted { t.muted } else { t.ink }, false);
+    // undo right after the receipt's words, where the eye is (#a4-trash-undo)
+    if msg.undo {
+        let at = end + m.px(16.0);
+        pen.text(at, base, &said, Size::Small, t.accent, false);
+        pen.text(at + undo_w + m.px(8.0), base, key, Size::Small, t.muted, false);
+        pen.hit(
+            at - m.px(6.0),
+            g.foot - m.px(STATUS),
+            undo_w + m.px(8.0) + key_w + m.px(12.0),
+            m.px(STATUS),
+            Target::Undo,
+        );
+    }
 }
 
 /// The key bar: each group its words and its key in a chip, Esc's first; a second line where one is too short. A key
 /// that is another's for now (Enter and Esc, a trial's) keeps its place, dimmed.
 struct Keys {
     groups: Vec<(f64, crate::ui::KeyGroup)>,
+    /// Each group's: drawn and taken as nothing, its place kept (select on a row no check takes, #a4-space-hint).
+    inert: Vec<bool>,
     taken: bool,
     lines: usize,
     room: f64,
@@ -1372,22 +1392,27 @@ struct Keys {
 
 impl Keys {
     fn new(app: &App, m: &Metrics, room: f64) -> Keys {
-        let groups: Vec<(f64, crate::ui::KeyGroup)> = crate::ui::key_groups(app, app.preview_pages.max(1))
+        let mut groups: Vec<(f64, crate::ui::KeyGroup)> = crate::ui::key_groups(app, app.preview_pages.max(1))
             .into_iter()
             .map(|parts| (Keys::span(m, &parts), parts))
             .collect();
-        let mut x = 0.0;
-        let mut lines = 1;
-        for (w, _) in &groups {
-            if x + w > room {
-                if *w <= room {
-                    lines = 2;
+        let lines_of = |groups: &[(f64, crate::ui::KeyGroup)]| {
+            let mut x = 0.0;
+            for (w, _) in groups {
+                if x + w > room {
+                    return if *w <= room { 2 } else { 1 };
                 }
-                break;
+                x += w + m.px(20.0);
             }
-            x += w + m.px(20.0);
+            1
+        };
+        // the undo chip never adds a line: the receipt's line names its key, and nothing moves as an undo comes and goes
+        if groups.last().is_some_and(|(_, g)| crate::ui::is_undo(g)) && lines_of(&groups) > lines_of(&groups[..groups.len() - 1]) {
+            groups.pop();
         }
+        let lines = lines_of(&groups);
         Keys {
+            inert: groups.iter().map(|(_, parts)| crate::ui::inert(app, parts)).collect(),
             groups,
             taken: app.trial_keys(),
             lines,
@@ -1414,7 +1439,7 @@ impl Keys {
         let (left, right) = (g.inset, g.inset + self.room);
         let last = g.foot + m.px(29.0) + if self.lines > 1 { m.px(FOOT_LINE) } else { 0.0 };
         let (mut x, mut base) = (left, g.foot + m.px(29.0));
-        for (width, parts) in &self.groups {
+        for (n, (width, parts)) in self.groups.iter().enumerate() {
             if x + width > right && base < last && *width <= self.room {
                 x = left;
                 base = last;
@@ -1429,7 +1454,7 @@ impl Keys {
                 continue;
             }
             let start = x;
-            let dim = self.taken && crate::ui::trials(parts);
+            let dim = (self.taken && crate::ui::trials(parts)) || self.inert[n];
             let ink = if dim { t.lit } else { t.ink };
             for (text, key, actions) in parts {
                 let from = x;

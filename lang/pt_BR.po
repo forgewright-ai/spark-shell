@@ -1087,8 +1087,8 @@ msgstr "fechar a janela"
 msgid "focus a window"
 msgstr "focar uma janela"
 
-msgid "place or resize the window"
-msgstr "posicionar ou redimensionar a janela"
+msgid "place the window at a half, a quarter, then on the pad"
+msgstr "posicionar a janela em uma metade, um quarto, e depois no pad"
 
 msgid "send the window to the next screen"
 msgstr "enviar a janela para a próxima tela"
@@ -1709,9 +1709,6 @@ msgstr "aqui não há nada para mover para a lixeira"
 
 msgid "nothing to view here"
 msgstr "aqui não há nada para ver"
-
-msgid "only a file or a folder can be selected"
-msgstr "só é possível selecionar um arquivo ou uma pasta"
 
 msgid "open in app"
 msgstr "abrir no aplicativo"
@@ -10303,3 +10300,82 @@ msgstr "%s removido do pad"
 
 msgid "pad %s takes one app id"
 msgstr "pad %s recebe um id de app"
+
+msgid "sel"
+msgstr "selecionar"
+
+# archive jobs (#a4-archive-jobs)
+msgid "%s is being extracted"
+msgstr "%s está sendo extraído"
+
+msgid "%s is being compressed"
+msgstr "%s está sendo compactado"
+
+msgid "the job could not start"
+msgstr "a tarefa não pôde começar"
+
+msgid "no such job"
+msgstr "essa tarefa não existe"
+
+msgid "stopped"
+msgstr "parada"
+
+msgid "sent away"
+msgstr "removida"
+
+msgid "waiting"
+msgstr "aguardando"
+
+msgid "%s of %s"
+msgstr "%s de %s"
+
+msgid "%s so far"
+msgstr "%s até agora"
+
+msgid "done, %s"
+msgstr "concluído, %s"
+
+msgid "did not finish: %s"
+msgstr "não terminou: %s"
+
+msgid "it ended without finishing"
+msgstr "parou sem terminar"
+
+msgid "send away"
+msgstr "remover"
+
+msgid "%s is ready"
+msgstr "%s está pronto"
+
+msgid "%s did not finish"
+msgstr "%s não terminou"
+
+msgid "%s was stopped"
+msgstr "%s foi parado"
+
+msgid "the session ended"
+msgstr "a sessão terminou"
+
+msgid "could not stop it, try again"
+msgstr "não foi possível parar, tente de novo"
+
+msgid "the job is still running"
+msgstr "a tarefa ainda está em andamento"
+
+msgid "this row can't be selected"
+msgstr "esta linha não pode ser selecionada"
+
+msgid "this can't be undone"
+msgstr "não pode ser desfeito"
+
+msgid "and %d more"
+msgstr "e mais %d"
+
+msgid "delete %d for good?"
+msgstr "excluir definitivamente %d?"
+
+msgid "nothing recent yet"
+msgstr "nada recente ainda"
+
+msgid "delete %s for good?"
+msgstr "excluir definitivamente %s?"

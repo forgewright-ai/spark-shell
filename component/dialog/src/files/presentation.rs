@@ -6,7 +6,7 @@ use crate::keys::Bindings;
 use crate::scrub::cut_words;
 
 /// The steps the menu writes in its own places (the dialog design notes, F9); what else a row offers follows them.
-const MENU_HOLDS: [&str; 10] = [
+const MENU_HOLDS: [&str; 11] = [
     "files_open",
     "files_app",
     "files_preview",
@@ -17,6 +17,7 @@ const MENU_HOLDS: [&str; 10] = [
     "files_attach",
     "files_reveal",
     "files_compress",
+    "files_purge",
 ];
 
 struct Lines {
@@ -146,7 +147,16 @@ impl State {
             if holds(Verb::Move) {
                 l.row("move", Action::Transfer(Verb::Move), &k(HintKey::Move));
             }
-            l.row("copy path", Action::CopyPath, &k(HintKey::CopyPath));
+            // a selection in the trash: back where each was, or deleted for good, F8 (#a4-trash-select)
+            if holds(Verb::Restore) {
+                l.row(&spark_theme::lang::tr("restore"), Action::Transfer(Verb::Restore), "");
+            }
+            if holds(Verb::Purge) {
+                l.row(&spark_theme::lang::tr("delete for good"), Action::Transfer(Verb::Purge), &k(HintKey::Trash));
+            }
+            if a.checked.iter().any(|r| super::path_of(r).is_some()) {
+                l.row("copy path", Action::CopyPath, &k(HintKey::CopyPath));
+            }
             if holds(Verb::Trash) {
                 l.row("trash", Action::Transfer(Verb::Trash), &k(HintKey::Trash));
             }
@@ -227,6 +237,10 @@ impl State {
         // the last of the row's own: an archive has none (v0.194)
         if step("files_compress").is_some() {
             l.row(&spark_theme::lang::tr("compress"), Action::Compress, &k(HintKey::Compress));
+        }
+        // a trashed file's delete for good: F8, as on a selection in the trash (#a4-trash-select)
+        if step(Verb::Purge.tool()).is_some() {
+            l.row(&spark_theme::lang::tr("delete for good"), Action::Transfer(Verb::Purge), &k(HintKey::Trash));
         }
         for call in row.more.iter().filter(|c| !MENU_HOLDS.contains(&c.name.as_str())) {
             if asks_name(call) {

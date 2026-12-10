@@ -1351,8 +1351,10 @@ else
     out=$(TEST_TTY=/dev/tty1 WAYLAND_DISPLAY=wayland-1 sh "$SH" desktop 2>&1 || true)
     printf '%s\n' "$out" | grep -q '^no saved layouts yet' && ok "desktop: inside a desktop (WAYLAND_DISPLAY set) it lists the saved layouts, none yet" || bad "desktop inside" "$out"
     out=$(env -u WAYLAND_DISPLAY TEST_TTY=/dev/tty1 TERM=linux sh "$SH" desktop 2>&1); st=$?
+    _dc=$(printf '%s' "$out" | od -An -c | tr -s ' \n' ' ')
     [ "$st" -eq 0 ] && grep -q 'sway-stub' "$HOME/.local/state/spark-shell/sway.log" && printf '%s' "$out" | od -c | grep -q '033   \[   ?   2   5   h' \
-        && ok "desktop: runs sway as a child, its stderr in sway.log, the cursor back on TERM=linux" || bad "desktop run" "st=$st out=$out log=$(cat "$HOME/.local/state/spark-shell/sway.log" 2>&1)"
+        && case $_dc in *'033 [ 2 J 033 [ H 033 [ ? 2 5 l'*'033 [ 2 J 033 [ H 033 [ ? 2 5 h'*) true ;; *) false ;; esac \
+        && ok "desktop: runs sway as a child, its stderr in sway.log; on TERM=linux the console cleared and the cursor hidden as sway takes it, cleared and the cursor back when it ends (#a2-sign-in-blink)" || bad "desktop run" "st=$st out=$_dc log=$(cat "$HOME/.local/state/spark-shell/sway.log" 2>&1)"
     printf 'DESKTOP=sway\nDESKTOP_BAR=no\n' > "$HOME/.config/spark-shell/config"
     out=$(SWAYSOCK=/nonexistent sh "$SH" on --yes)
     printf '%s\n' "$out" | grep -q '^ok     sway         reloaded' && ok "on: swaymsg reload when SWAYSOCK is set and sway's file changed" || bad "sway reload" "$out"
@@ -1517,8 +1519,9 @@ else
     without_tools "$H/no-sway" sway
     out=$(PATH="$H/no-sway" sh "$SH" check || true)
     printf '%s\n' "$out" | grep -q '^FAIL   desktop      missing: sway -- spark-shell on' && ok "check: FAIL without sway, the remedy is spark-shell on" || bad "check no sway" "$out"
-    out=$(env -u WAYLAND_DISPLAY PATH="$H/no-sway" TEST_TTY=/dev/tty1 sh "$SH" desktop 2>&1 || true)
-    printf '%s\n' "$out" | grep -q 'not installed: sway' && ok "desktop: refused without sway" || bad "desktop no sway" "$out"
+    out=$(env -u WAYLAND_DISPLAY PATH="$H/no-sway" TEST_TTY=/dev/tty1 TERM=linux sh "$SH" desktop 2>&1 || true)
+    printf '%s\n' "$out" | grep -q 'not installed: sway' && ! printf '%s' "$out" | od -c | grep -q '033   \[   2   J\|033   \[   ?   2   5   l' \
+        && ok "desktop: refused without sway, the reason left on a console neither cleared nor without its cursor" || bad "desktop no sway" "$out"
     desktop_stubs
     sh "$SH" off >/dev/null
     [ ! -e "$foot" ] && [ ! -e "$sway" ] && ok "off: both desktop renders are gone" || bad "desktop off" "$(ls -R "$HOME/.config")"
@@ -3687,12 +3690,23 @@ done
 printf '#!/bin/sh\nn=0; while { [ ! -f "$HOME/pipewire.pid" ] || [ ! -f "$HOME/wireplumber.pid" ] || [ ! -f "$HOME/pipewire-pulse.pid" ]; } && [ "$n" -lt 200 ]; do sleep 0.05; n=$((n + 1)); done; for t in pipewire wireplumber pipewire-pulse; do [ -f "$HOME/$t.pid" ] && kill -0 "$(cat "$HOME/$t.pid")" 2>/dev/null && echo "$t runs" >&2; done; exit 0\n' > "$H/.local/bin/sway"
 chmod +x "$H/lx/pipewire" "$H/lx/wireplumber" "$H/lx/pipewire-pulse" "$H/.local/bin/sway"
 mkdir -p "$H/rt"; chmod 700 "$H/rt"
+# a still whose picture is gone leaves stills.conf before sway starts (sway would stop on its line); one whose picture is there stays
+printf 'x' > "$H/still-here.png"; printf 'x' > "$H/still\"q.png"; { echo '# rendered by spark-shell: each screen'"'"'s own still'; echo "output \"DP-3\" bg \"$H/still-here.png\" fill"; echo "output \"DP-4\" bg \"$H/still-gone.png\" fill"; echo "output \"DP-5\" bg \"$H/still\"q.png\" fill"; } > "$HOME/.config/spark-shell/stills.conf"
 t0=$(date +%s); rc=0; out=$(TEST_TTY=/dev/tty1 XDG_RUNTIME_DIR=$H/rt env -u WAYLAND_DISPLAY PATH="$H/lx:$PATH" sh "$SH" desktop 2>&1) || rc=$?
+[ "$(grep -v '^#' "$HOME/.config/spark-shell/stills.conf")" = "output \"DP-3\" bg \"$H/still-here.png\" fill" ] && head -1 "$HOME/.config/spark-shell/stills.conf" | grep -q '^# rendered by spark-shell' \
+    && ok "desktop: before sway starts, a still whose picture is gone leaves stills.conf, one whose picture is there stays, and one whose path holds a quote never stays (sway reads the file as its config)" || bad "stills pruned" "$(cat "$HOME/.config/spark-shell/stills.conf" 2>&1)"
+rm -f "$H/still-here.png" "$H/still\"q.png"
 [ "$rc" = 0 ] && [ "$(grep -c ' runs$' "$slog")" = 3 ] \
     && ok "desktop, no systemd: PipeWire, WirePlumber and pipewire-pulse run while sway does (WirePlumber once PipeWire's socket is there)" || bad "sound start" "rc=$rc $(($(date +%s) - t0))s $out $(cat "$slog" "$HOME/.local/state/spark-shell/sound.log" 2>&1)"
 alive=''; for t in pipewire wireplumber pipewire-pulse; do ! kill -0 "$(cat "$HOME/$t.pid")" 2>/dev/null || alive="$alive $t"; done
 [ -z "$alive" ] && ok "desktop: all three stop when sway ends, waited for" || bad "sound stop" "still running:$alive"
 for t in pipewire wireplumber pipewire-pulse; do kill "$(cat "$HOME/$t.pid")" 2>/dev/null || :; done
+# a file holding only a line of another shape whose picture is there (written before the shape was held, or by hand): it goes too
+printf 'x' > "$H/still\"q.png"; { echo '# rendered by spark-shell: each screen'"'"'s own still'; echo "output \"DP-5\" bg \"$H/still\"q.png\" fill"; } > "$HOME/.config/spark-shell/stills.conf"
+rc=0; TEST_TTY=/dev/tty1 XDG_RUNTIME_DIR=$H/rt env -u WAYLAND_DISPLAY PATH="$H/lx:$PATH" sh "$SH" desktop >/dev/null 2>&1 || rc=$?
+[ -z "$(grep -v '^#' "$HOME/.config/spark-shell/stills.conf")" ] && ok "desktop: a stills.conf holding only a line of another shape, its picture there, keeps none of it" || bad "stills shape kept" "$(cat "$HOME/.config/spark-shell/stills.conf" 2>&1)"
+for t in pipewire wireplumber pipewire-pulse; do kill "$(cat "$HOME/$t.pid" 2>/dev/null)" 2>/dev/null || :; done; rm -f "$HOME"/*.pid "$H/rt/pipewire-0"
+rm -f "$H/still\"q.png"
 printf '#!/bin/sh\nsleep 1; for t in pipewire wireplumber pipewire-pulse; do [ -f "$HOME/$t.pid" ] && kill -0 "$(cat "$HOME/$t.pid")" 2>/dev/null && echo "$t runs" >&2; done; exit 0\n' > "$H/.local/bin/sway"
 # the Void handbook's way: pipewire.conf.d files have PipeWire start WirePlumber and its PulseAudio server itself
 rm -f "$HOME"/*.pid "$H/rt/pipewire-0"; mkdir -p "$H/root/etc/pipewire/pipewire.conf.d"
@@ -3926,6 +3940,7 @@ L on --yes >/dev/null 2>&1 </dev/null || :
 swc=$HOME/.config/sway/config
 grep -qxF "exec swayidle -w timeout 600 '$REPO/spark-shell desktop idle' resume '$REPO/spark-shell desktop idle off' timeout 900 '$REPO/spark-shell desktop lock || swaylock -f && python3 -I '$REPO/lib/vault.py' lock; $REPO/spark-shell desktop idle off' before-sleep '$REPO/spark-shell desktop lock || swaylock -f && python3 -I '$REPO/lib/vault.py' lock'" "$swc" \
     && grep -qx "include \"$HOME/.config/spark-shell/screens.conf\"" "$swc" && [ -f "$HOME/.config/spark-shell/screens.conf" ] \
+    && grep -qx "include \"$HOME/.config/spark-shell/stills.conf\"" "$swc" && [ -f "$HOME/.config/spark-shell/stills.conf" ] \
     && grep -qx "# the keyboard: sway's own layout (spark-shell desktop keyboard us br sets some)" "$swc" \
     && grep -qxF 'for_window [app_id="spark-idle"] border none' "$swc" && grep -qx 'workspace idle gaps outer 0' "$swc" \
     && ok "sway render: swayidle brings the idle screen at 10 minutes and the lock at 15 by default, the idle window taken down behind the lock (#66); the idle workspace has no gaps and no border; the screens file included (and there), no keyboard line without KEYBOARD" || bad "display render" "$(grep -n 'swayidle\|include\|keyboard' "$swc")"
@@ -5061,6 +5076,23 @@ padr unpin firefox
 [ "$rc$out" = "0firefox unpinned from the pad" ] && grep -qx 'WINPAD_PINS=org.gnome.Nautilus' "$cfg" && { padr unpin firefox; [ "$rc" = 1 ]; } \
     && ok "desktop pad unpin: out of the config with its receipt; one not pinned refused (#a4-pad-arrange)" || bad "pad unpin" "rc=$rc $out | $(grep WINPAD_PINS "$cfg")"
 sed -i.bak '/^WINPAD_PINS=/d' "$cfg"; rm -f "$cfg.bak"
+
+# the pad's edge the window keys walk by (#a4-pad-up): with WINPAD_PLACE=bar, the bar's edge where spark's bar draws,
+# the bottom where it does not; a side's own; none for a pad set free
+_pe=$(. "$REPO/src/winpad.sh"; winpad_pid() { return 1; }; sparkbar_draws() { return 0; }
+    for _peb in top bottom; do bar_place() { echo "$_peb"; }; WINPAD_PLACE=bar; printf '%s ' "$(winpad_edge_on X)"; done
+    sparkbar_draws() { return 1; }; WINPAD_PLACE=bar; printf '%s ' "$(winpad_edge_on X)"
+    for _pew in 'top center' 'left start' 'right end' 'bottom center' 'free 10 10'; do WINPAD_PLACE=$_pew; printf '%s ' "$(winpad_edge_on X)"; done)
+[ "$_pe" = "top bottom bottom top left right bottom none " ] \
+    && ok "pad edge: the bar's place with spark's bar on top or at the bottom, the bottom with none; a side's own; a free pad none (#a4-pad-up)" || bad "pad edge" "$_pe"
+# one line for Super+Ctrl+arrow in the README, the sway template and Help, and it names no edge: the key toward the pad
+# leads to it, wherever the pad stands
+_pkr=$(sed -n 's/^ *\(Super+Ctrl+arrow places the window at a half, a quarter, then on the pad\.\)$/\1/p' "$REPO/README.md")
+_pkt=$(sed -n 's/^# key: \(Super+Ctrl+arrow places the window at a half, a quarter, then on the pad\.\)$/\1/p' "$REPO/template/.config/sway/config")
+_pkh=$(awk -F '\t' '$1 ~ /"windows$/ && $3 ~ /desktop-window-up/ && NF == 3 { print $2 }' "$REPO/src/system.sh")   # Help's row, as help_keys gives it
+[ -n "$_pkr" ] && [ "$_pkr" = "$_pkt" ] && [ "$_pkh" = "place the window at a half, a quarter, then on the pad" ] \
+    && ! printf '%s %s' "$_pkr" "$_pkh" | grep -qiE 'top|bottom|\bup\b|\bdown\b' \
+    && ok "Super+Ctrl+arrow: the README, the template and Help say one line, naming no edge (#a4-pad-up)" || bad "window keys line" "$_pkr | $_pkt | $_pkh"
 padr place 'bottom center' 0 36 76
 pad_tree; padr keys; pad_up
 _pi=0; while [ "$_pi" -lt 20 ] && ! grep -qx 'WINPAD_VIEW=titles' "$HOME/winpad.env" 2>/dev/null; do sleep 0.1; _pi=$((_pi + 1)); done
@@ -7641,6 +7673,14 @@ for _mf in "$REPO"/lib/motion_*.py; do _mn=${_mf##*/motion_}; wall_n=${_mn%.py};
 # every tool of every section: one name shape, one title shape, the hints spelled out, the destructive and read-only ones named
 : > "$H/tools.all"
 for s in lan wifi vpn firewall bt printers scanners out mic media bat clock theme window display keyboard mouse touchpad notifications storage power passwords accounts notes reminders bar home language layout apps system about undo files; do mcp_person "$s" "$(pinit spark-dialog)" "$(rq 1 tools/list)"; ans 1 | jq -c '.result.tools[]' >> "$H/tools.all"; done
+# the dialog's own steps (PROVIDE_DIALOG_TOOLS, an archive job's look, stop and send away) are a person's alone: counted apart
+_dlg=$(sed -n "s/^PROVIDE_DIALOG_TOOLS='\([^']*\)'.*/\1/p" "$SRC")
+jq -c --arg d " $_dlg " '.name as $n | select($d | contains(" " + $n + " ") | not)' "$H/tools.all" > "$H/tools.mine" && mv "$H/tools.mine" "$H/tools.all"
+mcp files "$(pinit spark-dialog)" "$(rq 1 tools/list)"
+_fjm=$(ans 1 | jq -r '[.result.tools[].name | select(startswith("files_job"))] | length')
+mcp_person files "$(pinit spark-dialog)" "$(rq 1 tools/list)"
+[ "$_fjm" = 0 ] && [ "$(ans 1 | jq -c '[.result.tools[] | select(.name | startswith("files_job")) | .name]')" = '["files_job","files_job_stop"]' ] \
+    && ok "provide: an archive job's look and stop are a person's steps, never offered to a model (#a4-archive-jobs)" || bad "files job tools" "model: $_fjm $(ans 1 | jq -c '[.result.tools[].name]')"
 [ "$(grep -c '' "$H/tools.all")" = 287 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
     && ok "provide: the thirty-five sections hold the 287 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # every word a provider gives the dialog starts lowercase (v0.176): each section's title, rows, groups, actions and the
@@ -8548,6 +8588,21 @@ if [ -f "$H/dflpipe" ]; then
     rm -rf "$pt"
 else ok "provide: no GNU env and no python3 to give SIGPIPE back its default here, the closed wire is not tried"; fi
 # the files provider: the host's roots, a folder's rows, three read-only tools held to four lines
+# fday FILE -> the date the files pages give FILE, from its own mtime at the check: today, yesterday, its day and month this year,
+# else its year (the pages' when(), src/files.sh). Never "now" again later: across midnight a date taken twice is a day apart
+fday() {
+    _fdt=$(stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"); _fdn=$(date +%s)
+    _fdd=$(date -d "@$_fdt" +%Y%m%d 2>/dev/null || date -r "$_fdt" +%Y%m%d)
+    if [ "$_fdd" = "$(date -d "@$_fdn" +%Y%m%d 2>/dev/null || date -r "$_fdn" +%Y%m%d)" ]; then echo today
+    elif [ "$_fdd" = "$(date -d "@$((_fdn - 86400))" +%Y%m%d 2>/dev/null || date -r "$((_fdn - 86400))" +%Y%m%d)" ]; then echo yesterday
+    elif [ "${_fdd%????}" = "$(date -d "@$_fdn" +%Y 2>/dev/null || date -r "$_fdn" +%Y)" ]; then LC_ALL=C date -d "@$_fdt" '+%d %b' 2>/dev/null || LC_ALL=C date -r "$_fdt" '+%d %b'
+    else echo "${_fdd%????}"; fi
+}
+fwide() {   # fwide FILE -> a pattern for the wide list's date of FILE (stamp(), src/files.sh): "DD Mon YYYY" from another year, else fday's and the time
+    _fwd=$(fday "$1")
+    case $_fwd in [0-9][0-9][0-9][0-9]) _fwt=$(stat -c %Y "$1" 2>/dev/null || stat -f %m "$1"); printf '^%s$' "$(LC_ALL=C date -d "@$_fwt" '+%d %b %Y' 2>/dev/null || LC_ALL=C date -r "$_fwt" '+%d %b %Y')" ;;
+        *) printf '^%s [0-9][0-9]:[0-9][0-9]$' "$_fwd" ;; esac
+}
 F=$H/files; mkdir -p "$F/docs/deep/x" "$F/.secret"; printf 'hello\nworld\n' > "$F/notes.md"; printf 'x\000y' > "$F/blob.txt"; printf 'p' > "$F/pic.png"
 ln -s /etc "$F/etc-link"; printf 'k' > "$F/.secret/key"; mkfifo "$F/pipe"; printf 'a\n' > "$F/docs/a.txt"
 FR=$(realpath "$F"); uri() { printf 'spark-shell://files/rows/%s' "$(printf '%s' "$1" | base64 | tr -d '\n=' | tr '+/' '-_')"; }
@@ -8575,7 +8630,7 @@ ans 3 | jq -r '.result.contents[0].text' > "$H/folder.raw"; jq "$KX" "$H/folder.
     && jq -e '(.rows[] | select(.text == "docs") | .children != null and .columns == ["2 items"] and .tool.name == "files_browse") and (.rows[] | select(.text == "notes.md") | .tool.name == "files_open" and .columns[0] == "12 B" and ([.more[].name] == ["files_app", "files_preview", "files_attach", "files_reveal", "files_rename", "files_move", "files_copy", "files_trash", "files_compress"]) and (.page | startswith("spark-shell://files/preview/"))) and (.rows[] | select(.text | startswith("etc-link")) | .tool == null and .children == null)' "$H/folder.json" >/dev/null \
     && ok "provide files: a folder lists its folders, then its files with the size and the date, then one row for itself, its actions behind it (#127); a link is shown and never followed; a hidden file and a pipe are not listed" || bad "files folder" "$(jq -c '.rows[] | [.text, .columns, .tool.name]' "$H/folder.json")"
 # #141: a wide list's columns beside the short ones: a file's kind, its size and its date with the time; a folder's
-jq -e '(.rows[] | select(.text == "notes.md") | .wide[0] == "Markdown" and .wide[1] == .columns[0] and (.wide[2] | test("^today [0-9][0-9]:[0-9][0-9]$")))
+jq -e --arg fw "$(fwide "$F/notes.md")" '(.rows[] | select(.text == "notes.md") | .wide[0] == "Markdown" and .wide[1] == .columns[0] and (.wide[2] | test($fw)))
     and (.rows[] | select(.text == "pic.png") | .wide[0] == "picture") and (.rows[] | select(.text == "blob.txt") | .wide[0] == "text")
     and (.rows[] | select(.text == "docs") | .wide[0:2] == ["folder", "2 items"]) and ([.rows[] | select(.text | startswith("this folder")) | .wide] == [null])' "$H/folder.json" >/dev/null \
     && ok "provide files: a wide list's columns, the kind in plain words, the size and the date with the time; a folder's kind and count (#141)" || bad "files wide" "$(jq -c '.rows[] | [.text, .wide]' "$H/folder.json")"
@@ -8598,14 +8653,19 @@ touch -t "$(date -d '-3 day' +%Y%m%d%H%M 2>/dev/null || date -v-3d +%Y%m%d%H%M)"
 F2R=$(realpath "$F2"); roots2=$(jq -cn --arg u "file://$F2R" '{jsonrpc: "2.0", id: "roots", result: {roots: [{uri: $u}]}}')
 mcp2() { printf '%s\n' "$rinit" '{"jsonrpc":"2.0","method":"notifications/initialized"}' "$roots2" "$@" | HOME=$F2 XDG_DATA_HOME=$F2/.local/share XDG_CACHE_HOME=$F2/.cache SPARK_SHELL_NO_UDISKS=1 SPARK_SHELL_NO_GIO=${NO_GIO-1} SPARK_SHELL_NO_THUMB=1 SPARK_SHELL_NO_SVG=1 sh "$SH" provide files > "$H/mcp.out" 2> "$H/mcp.err"; }
 fc2() { call "$1" "$2" "$(jq -cn --arg p "$3" --arg k "${4:-}" --arg v "${5:-}" '{path: $p} + (if $k == "" then {} else {($k): $v} end)')"; }   # fc2 ID TOOL PATH [KEY VALUE]
-mcp2 "$(rq 2 resources/read "$(jq -cn --arg u "$(uri "$F2R")" '{uri: $u}')")" "$(rq 3 resources/read "$(jq -cn --arg u "$(uri "$F2R/docs")" '{uri: $u}')")"
+mcp2 "$(rq 2 resources/read "$(jq -cn --arg u "$(uri "$F2R")" '{uri: $u}')")" "$(rq 3 resources/read "$(jq -cn --arg u "$(uri "$F2R/docs")" '{uri: $u}')")" \
+    "$(rq 4 resources/read '{"uri":"spark-shell://files/rows/recent"}')"
 ans 2 | jq -r '.result.contents[0].text' | jq "$KX" > "$H/home2.json"; ans 3 | jq -r '.result.contents[0].text' | jq "$KX" > "$H/docs2.json"
-[ "$(jq -r '.here' "$H/home2.json")" = "$F2R" ] && [ "$(jq -r '[.rows[] | select(.group == "recent") | .text + " " + (.columns | join(","))] | join("|")' "$H/home2.json")" = "notes.md 12 B,today,~|invoice.txt 18 B,$(date -d '-3 day' '+%d %b' 2>/dev/null || date -v-3d '+%d %b'),docs" ] \
-    && [ "$(jq -r '[.rows[] | select(.group == "home") | .text] | join("|")' "$H/home2.json")" = 'docs|node_modules|pictures|notes.md|trash' ] \
-    && [ "$(jq -r '[.rows[] | .group // "-"] | reduce .[] as $g ([]; if .[-1] == $g then . else . + [$g] end) | join(",")' "$H/home2.json")" = 'home,recent,-' ] \
+ans 4 | jq -r '.result.contents[0].text' | jq "$KX" > "$H/recent2.json"
+# recent is one row, first among the folders, with its count; its page lists them newest first, each with its folder, in no
+# group, so a selection takes them as in any folder (#a4-recent-folder)
+[ "$(jq -r '.here' "$H/home2.json")" = "$F2R" ] && [ "$(jq -r '.rows[0] | .id + " " + .text + " " + .children + " " + (.columns | join(","))' "$H/home2.json")" = "files:recent recent spark-shell://files/rows/recent 2 files" ] \
+    && [ "$(jq -r '[.rows[] | .text] | .[:-1] | join("|")' "$H/home2.json")" = 'recent|docs|node_modules|pictures|notes.md|trash' ] \
+    && [ "$(jq -r '[.rows[] | .group // "-"] | unique | join(",")' "$H/home2.json")" = '-' ] \
+    && [ "$(jq -r '.title + ": " + ([.rows[] | .text + " " + (.columns | join(",")) + " " + (.group // "-") + " " + .tool.name] | join("|"))' "$H/recent2.json")" = "recent: notes.md 12 B,$(fday "$F2/notes.md"),~ - files_open|invoice.txt 18 B,$(fday "$F2/docs/invoice.txt"),docs - files_open" ] \
     && [ "$(jq -r '.rows[-1] | .text + "|" + ([.more[] | .said + ":" + .name + ":" + ((.ask // []) | join(","))] | join("|"))' "$H/home2.json")" = "this folder $(printf '\302\267') 3 folders $(printf '\302\267') 1 file $(printf '\302\267') 12 B|new folder:files_new_folder:name|new file:files_new_text:name|open in the system file manager:files_browse:" ] \
     && jq -e --arg p "$F2R" '[.rows[-1].more[].arguments.path] | all(. == $p)' "$H/home2.json" >/dev/null \
-    && ok "provide files: your home folder: home first, its folders and files, the trash (#130); the files touched in the last days below it (today, 3 days ago; a 2020 picture is not recent), each with its folder's name; then one row for the folder, its actions behind it: new folder and new text file (each asking a name), the system file manager (#127); here is the folder" || bad "files home rows" "$(jq -c '{here, rows: [.rows[] | [.text, .group, .columns, .tool.name]]}' "$H/home2.json")"
+    && ok "provide files: your home folder: recent first, with how many it holds (#a4-recent-folder), its folders and files, the trash (#130); recent's page the files touched in the last days (today, 3 days ago; a 2020 picture is not recent), the newest first, each with its folder's name, in no group; then one row for the folder, its actions behind it: new folder and new text file (each asking a name), the system file manager (#127); here is the folder" || bad "files home rows" "$(jq -c '{here, rows: [.rows[] | [.text, .group, .columns, .tool.name]]}' "$H/home2.json")"
 [ "$(jq -r '[.rows[] | .text] | join("|")' "$H/docs2.json")" = "..|deep|invoice.txt|this folder $(printf '\302\267') 1 folder $(printf '\302\267') 1 file $(printf '\302\267') 18 B" ] && [ "$(jq -r .here "$H/docs2.json")" = "$F2R/docs" ] \
     && [ "$(jq -r '.rows[] | select(.text == "deep") | .tool.name + ":" + .tool.said + "|" + ([.more[] | .said] | join(","))' "$H/docs2.json")" = 'files_browse:open in the system file manager|open in app,reveal in the system file manager,rename,move to a folder,copy to a folder,trash,compress' ] \
     && [ "$(jq -r '.rows[] | select(.text == "invoice.txt") | .tool.name + "|" + ([.more[] | .name + ":" + ((.ask // []) | join(",")) + ":" + (.pick // "")] | join(" "))' "$H/docs2.json")" = 'files_open|files_app:: files_preview:: files_attach:: files_reveal:: files_rename:name: files_move::to files_copy::to files_trash:: files_compress::' ] \
@@ -8616,7 +8676,7 @@ TR=$F2/.local/share/Trash; rm -rf "$TR"; mkdir -p "$F2/old dir"; printf 'old' > 
 ( NO_GIO=1 mcp2 "$(fc2 2 files_trash "$F2R/docs/old notes.txt")" "$(fc2 3 files_trash "$F2R/old dir")" "$(rq 4 resources/read '{"uri":"spark-shell://files/rows/trash"}')" \
     "$(rq 5 resources/read "$(jq -cn --arg u "$(uri "$F2R")" '{uri: $u}')")" "$(fc2 6 files_purge "$F2R/docs/old notes.txt")" "$(rq 7 tools/list)" )
 ans 4 | jq -r '.result.contents[0].text' | jq "$KX" > "$H/trash.json"
-[ "$(jq -r '[.rows[] | .text + ":" + (.columns | join(","))] | join("|")' "$H/trash.json")" = "old dir:folder,today,~|old notes.txt:3 B,today,docs|the trash $(printf '\302\267') 2 items $(printf '\302\267') 3 B:" ] \
+[ "$(jq -r '[.rows[] | .text + ":" + (.columns | join(","))] | join("|")' "$H/trash.json")" = "old dir:folder,$(fday "$TR/info/old dir.trashinfo"),~|old notes.txt:3 B,$(fday "$TR/info/old dir.trashinfo"),docs|the trash $(printf '\302\267') 2 items $(printf '\302\267') 3 B:" ] \
     && jq -e --arg p "$F2R/docs/old notes.txt" '(.rows[] | select(.text == "old notes.txt") | .tool.name == "files_restore" and .tool.arguments.path == $p and ([.more[].said] == ["delete for good"])) and (.rows[-1] | [.more[].name] == ["files_empty"])' "$H/trash.json" >/dev/null \
     && [ "$(ans 5 | jq -r '.result.contents[0].text | fromjson | .rows[] | select(.id == "files:trash") | .text + ":" + .columns[0] + ":" + .children')" = 'trash:2 items:spark-shell://files/rows/trash' ] \
     && [ "$(ans 6 | jq -r '.result.structuredContent | .receipt + ":" + (.undo // "-" | tostring)')" = 'old notes.txt is deleted for good:-' ] && [ ! -e "$TR/files/old notes.txt" ] && [ ! -e "$TR/info/old notes.txt.trashinfo" ] && [ -d "$TR/files/old dir" ] \
@@ -8738,7 +8798,7 @@ mcp2 "$(call 2 files_find '{"words":"invoice"}')" "$(call 3 files_find '{"words"
 [ "$(ans 2 | jq -c '.result.structuredContent | del(.undo.arguments.expected)')" = "{\"receipt\":\"2 named invoice\",\"open\":\"spark-shell://files/rows/find/$(printf 'invoice' | base64 | tr -d '\n=' | tr '+/' '-_')\"}" ] \
     && [ "$(ans 3 | jq -r '.result.structuredContent.receipt')" = '2 named INV txt' ] && [ "$(ans 4 | jq -r '.result.structuredContent.receipt')" = '2 say invoice text' ] && [ "$(ans 4 | jq -r '.result.structuredContent.open')" = "spark-shell://files/rows/say/$(printf 'invoice text' | base64 | tr -d '\n=' | tr '+/' '-_')" ] \
     && [ "$(ans 5 | jq -c '.result.structuredContent')" = '{"receipt":"no text file under your home says nothing like it"}' ] && [ "$(ans 6 | jq -r '.result.content[0].text')" = 'files: find takes the words to look for' ] \
-    && [ "$(ans 7 | jq -r '.result.contents[0].text' | jq -r '.title + "|" + ([.rows[] | .text + " " + (.columns | join(","))] | join("|"))')" = "find invoice|invoice.txt 18 B,$(date -d '-3 day' '+%d %b' 2>/dev/null || date -v-3d '+%d %b'),docs|invoice.txt 18 B,$(date -d '-3 day' '+%d %b' 2>/dev/null || date -v-3d '+%d %b'),pictures" ] \
+    && [ "$(ans 7 | jq -r '.result.contents[0].text' | jq -r '.title + "|" + ([.rows[] | .text + " " + (.columns | join(","))] | join("|"))')" = "find invoice|invoice.txt 18 B,$(fday "$F2/docs/invoice.txt"),docs|invoice.txt 18 B,$(fday "$F2/pictures/invoice.txt"),pictures" ] \
     && ok "provide files: find walks the roots for a name that holds every word, whatever the case, node_modules and the hidden left out, and answers the list to open, each row with its folder (the copy kept its date); say greps the text files for the words; nothing found is said; empty words refused" || bad "files find say" "$(ans 2) $(ans 3) $(ans 4) $(ans 5) $(ans 6) $(ans 7 | head -c 400)"
 if [ "$(uname -s)" = Linux ]; then   # the Linux half (the uname stub): xdg-open is a stub here, so a file may be opened
     # #114: no system file manager configured: no browse row, no reveal step, a folder's row has no tool (Enter still opens it)
@@ -8930,15 +8990,18 @@ _i=0; while [ "$_i" -lt 100 ] && [ -n "$(ls -A "$_st")" ]; do sleep 0.1; _i=$((_
 [ -z "$(ls -A "$_st")" ] && ok "provide files: a sound's picture stopped midway leaves no folder behind" || bad "sound folder" "$(ls -A "$_st") $(page 2 | head -c 200)"
 # a stop reaches the job more than once: its group is signalled and timeout, at the group's head, passes TERM on. The
 # second TERM ended the job's cleanup midway and the folder stayed (2 or 3 of 10 rounds on dash, v0.205). The job's own
-# text, started under timeout where there is one, its folder waited for, then TERM twice back to back, ten rounds
+# text, started under timeout where there is one, then TERM twice back to back, thirty rounds. The stop strikes the
+# moment the folder appears, looked for with no sleep between looks: there mktemp had made the folder and not yet
+# printed its name, so the job had none to remove (1 of 10 rounds on Ubuntu 26.04), and there the tool was being
+# started with its pid not yet kept, so it ran on (10 of 150 rounds on dash), both v0.205.2
 _sj=$(sed -n "/^FILES_SOUND_JOB='/,/'\$/p" "$REPO/src/preview.sh" | sed "1s/^FILES_SOUND_JOB='//; \$s/'\$//")
 _sjd=$(tmpd); printf '#!/bin/sh\nsleep 7.25\n' > "$_sjd/tool"; chmod +x "$_sjd/tool"; mkdir "$_sjd/t"
 _sjn=0; _sjr=0
-while [ "$_sjr" -lt 10 ] && [ -n "$_sj" ]; do
+while [ "$_sjr" -lt 30 ] && [ -n "$_sj" ]; do
     if command -v timeout >/dev/null 2>&1; then ( TMPDIR=$_sjd/t; export TMPDIR; exec timeout 300 sh -c "$_sj" sound-picture "$_sjd/out.png" 'a file' "$_sjd/tool" ) </dev/null >/dev/null 2>&1 &
     else ( TMPDIR=$_sjd/t; export TMPDIR; exec sh -c "$_sj" sound-picture "$_sjd/out.png" 'a file' "$_sjd/tool" ) </dev/null >/dev/null 2>&1 & fi
     _sjp=$!
-    _sji=0; while [ "$_sji" -lt 50 ] && [ -z "$(ls -A "$_sjd/t")" ]; do sleep 0.1; _sji=$((_sji + 1)); done
+    _sji=0; while [ "$_sji" -lt 5000 ] && [ -z "$(ls -A "$_sjd/t")" ]; do _sji=$((_sji + 1)); done
     kill -- "-$_sjp" 2>/dev/null || kill "$_sjp" 2>/dev/null || :
     kill -- "-$_sjp" 2>/dev/null || kill "$_sjp" 2>/dev/null || :
     wait "$_sjp" 2>/dev/null || :
@@ -8946,8 +9009,8 @@ while [ "$_sjr" -lt 10 ] && [ -n "$_sj" ]; do
     [ -z "$(ls -A "$_sjd/t")" ] || { _sjn=$((_sjn + 1)); rm -rf "$_sjd/t"; mkdir "$_sjd/t"; }
     _sjr=$((_sjr + 1))
 done
-[ "$_sjr" = 10 ] && [ "$_sjn" = 0 ] && ! ps -A -o args= 2>/dev/null | grep -F "$_sjd/tool" | grep -qv grep \
-    && ok "provide files: a sound's job stopped twice back to back, ten times, leaves no folder and no tool running (under timeout where there is one, whose pass of the signal is the second stop; without it the two reach the job alone)" || bad "sound double stop" "rounds $_sjr, folders left $_sjn, $(ps -A -o args= 2>/dev/null | grep -F "$_sjd/tool" | grep -v grep | head -2)"
+[ "$_sjr" = 30 ] && [ "$_sjn" = 0 ] && ! ps -A -o args= 2>/dev/null | grep -F "$_sjd/tool" | grep -qv grep \
+    && ok "provide files: a sound's job stopped twice back to back as its folder appears, thirty times, leaves no folder and no tool running (under timeout where there is one, whose pass of the signal is the second stop; without it the two reach the job alone)" || bad "sound double stop" "rounds $_sjr, folders left $_sjn, $(ps -A -o args= 2>/dev/null | grep -F "$_sjd/tool" | grep -v grep | head -2)"
 # the job that draws it is a program of its own with a text that never changes: a stranger's file name is a word of its
 # own to it, so a name that reads as a command runs nothing and its picture is drawn
 _hn="$PVR/a'b;\$(touch \"\$HOME.hit\").flac"; cp "$PVR/song.flac" "$_hn"; rm -rf "$F2/.cache/spark-shell" "$F2.hit" "$F2/mpv.log"
@@ -9664,7 +9727,7 @@ _want=$(jq -cn --arg d "$_day" --arg p "$REPO" --arg n "$(grep -c '^- ' "$REPO/C
        ["about:open", "spark-shell " + $v, [], null, null, "about_open", "opens"],
        ["about:voice", "voice", [], null, null, null, "blank"]]')
 [ "$(jq -r '[.rows[] | select(.id | startswith("about:key:"))] | length' "$H/about.json")" = 24 ] \
-    && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key:")) | [.group, .text, .key]][0, 1, 2, 3, 4, 6, 7, 9, 16, 17]' "$H/about.json" | paste -sd ' ' -)" = '["windows","open a terminal","Super+Return"] ["windows","close the window","Super+q"] ["windows","focus a window","Super+arrow"] ["windows","place or resize the window","Super+Ctrl+arrow"] ["windows","send the window to the next screen","Super+Ctrl+arrow twice"] ["windows","maximize or restore the window","Super+Shift+f"] ["windows","minimize the window","Super+m"] ["windows","float or tile the window","Super+Shift+Space"] ["workspaces","previous or next workspace","Super+PageUp PageDown"] ["desktop","open home","Super+Space"]' ] \
+    && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key:")) | [.group, .text, .key]][0, 1, 2, 3, 4, 6, 7, 9, 16, 17]' "$H/about.json" | paste -sd ' ' -)" = '["windows","open a terminal","Super+Return"] ["windows","close the window","Super+q"] ["windows","focus a window","Super+arrow"] ["windows","place the window at a half, a quarter, then on the pad","Super+Ctrl+arrow"] ["windows","send the window to the next screen","Super+Ctrl+arrow twice"] ["windows","maximize or restore the window","Super+Shift+f"] ["windows","minimize the window","Super+m"] ["windows","float or tile the window","Super+Shift+Space"] ["workspaces","previous or next workspace","Super+PageUp PageDown"] ["desktop","open home","Super+Space"]' ] \
     && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key:")) | .group] | unique' "$H/about.json")" = '["desktop","windows","workspaces"]' ] \
     && [ "$(jq -c '.short' "$H/about.json")" = '["about:open"]' ] && jq -e '.rows[] | select(.id == "about:open") | .tool.name == "about_open"' "$H/about.json" >/dev/null \
     && [ "$(jq -c '[.rows[] | select(.id | startswith("about:key") | not) | [.id, .text, .columns, .wide, .page, .tool.name, .sign]]' "$H/about.json")" = "$_want" ] \
@@ -11752,6 +11815,13 @@ grep -q "^-- output \"DP-3\" bg \"$th_dir/study-night/test-tall.png\" fill\$" "$
     && [ "$(grep -c '^-- output \* bg ' "$HOME/scr.log")" = 1 ] && [ "$(grep -c 'test-tall.png' "$HOME/scr.log")" = 2 ] && [ "$(grep -c '"HDMI-A-1"' "$HOME/scr.log")" = 1 ] \
     && ok "desktop --motion and --screens: each screen its panel or portrait by its port, the panels to the landscape screens in order; the same screens drawn once; a screen gone: output * first, then the stills of the screens left, a lone landscape screen showing the art" \
     || bad "screens to sway" "$p1 $p2 | $(cat "$HOME/scr.log" 2>&1)"
+# the stills kept for sway's next start (stills.conf: the two screens left, the turned one's alone, the lone landscape one shows
+# output *'s), and desktop --motion right after sway read them sends none again: sent again,
+# sway ends its drawer and starts one more, a black frame (the sign-in blink)
+_sc=$HOME/.config/spark-shell/stills.conf; _sl=$(grep -v '^#' "$_sc" 2>/dev/null | paste -sd'|' -)
+p3=$(grep -c '' "$HOME/scr.log"); XDG_RUNTIME_DIR=$H/run scr desktop --motion >/dev/null 2>&1; sleep 1.5; p4=$(grep -c '' "$HOME/scr.log")
+[ "$_sl" = "output \"DP-3\" bg \"$th_dir/study-night/test-tall.png\" fill" ] && [ "$p4" = "$p3" ] \
+    && ok "desktop --motion: the stills kept in stills.conf for sway's start; right after sway read them, none sent again (no second drawer, no black frame)" || bad "stills kept" "$_sl | $p3 $p4 $(tail -3 "$HOME/scr.log" 2>&1)"
 # a turned screen beside a theme's picture with no portrait (a theme of yours; Nightswim's before v0.174): the picture whole, fitted under a name of its own, never
 # cropped (its path in the still's name made none); beside a drawing, the drawing's own view widened, its rings going on to
 # its top (Ripples), never a band with flat edges

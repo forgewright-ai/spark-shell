@@ -275,12 +275,25 @@ files_walk() {   # files_walk ROOT f|fd [FIND-TESTS...] -> the files (f) or file
 $(files_private_paths)
 PRIVATE
     set -- "$_fwr" -mindepth 1 -maxdepth "$FILES_DEPTH" '(' -type d '(' -name '.*' "$@"
-    files_timed "${FILES_WALK_LIMIT:-$FILES_WALK_T}" find "$@"
+    _fwo=$(mktemp "$TMP/walk.XXXXXX") || return 1   # a walk of its own: the names' walk may run beside another
+    files_timed "${FILES_WALK_LIMIT:-$FILES_WALK_T}" find "$@" > "$_fwo"
+    files_not_repo_data "$_fwo"
+    rm -f "$_fwo" "$_fwo.repos"
 }
-files_recent() {   # -> the files under your home touched in the last FILES_RECENT_DAYS days, the newest first, FILES_RECENT_MAX at most
+files_not_repo_data() {   # files_not_repo_data FILE -> its paths, one a line, outside a repository's own data (#a4-recent-folder): a folder
+    # holding a HEAD file and the objects and refs folders, a bare repository's or a .git's, skipped whole as a hidden
+    # folder is. Told by what is in the folder, never by its name: only a path's own folders that hold one of git's
+    # names are looked at, so the walk's time is the walk's
+    awk -F / '{ d = ""; for (k = 2; k < NF; k++) { d = d "/" $k; if ($(k + 1) ~ /^(objects|refs|hooks|info|logs|HEAD|config|packed-refs|description)$/) print d } }' "$1" \
+        | sort -u | while IFS= read -r _fnd; do
+            if [ -f "$_fnd/HEAD" ] && [ -d "$_fnd/objects" ] && [ -d "$_fnd/refs" ]; then printf '%s\n' "$_fnd"; fi
+        done > "$1.repos"
+    awk 'FILENAME == ARGV[1] { repo[$0] = 1; next } { n = split($0, a, "/"); d = ""; for (k = 2; k <= n; k++) { d = d "/" a[k]; if (d in repo) next } print }' "$1.repos" "$1"
+}
+files_recent() {   # -> the files under your home touched in the last FILES_RECENT_DAYS days, the newest first, FILES_RECENT_MAX at most, each with its folder
     rm -f "$TMP/walk.stopped"
     files_walk "$(files_home_root)" f -mtime "-$FILES_RECENT_DAYS" 2>/dev/null | tr '\n' '\000' | files_stats | sort -t "$US" -k3,3nr | head -n "$FILES_RECENT_MAX" > "$TMP/files.rstats"
-    files_rows_fmt recent yes < "$TMP/files.rstats" | cut -d "$US" -f2- | files_slice 0
+    files_rows_fmt '' yes < "$TMP/files.rstats" | cut -d "$US" -f2- | files_slice 0
 }
 # the search from Home ranks a cached list of the names under your home,
 # walked again in the background once FILES_NAMES_AGE minutes old
