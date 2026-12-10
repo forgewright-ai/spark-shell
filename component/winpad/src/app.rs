@@ -312,6 +312,8 @@ pub struct App {
     /// The cell the keys have picked.
     sel: usize,
     pointer: Option<Ptr>,
+    /// The apps the catalog knows (#a4-pad-arrange): a pin none of them answers to is left out; None until it is read.
+    known: Option<Vec<String>>,
     keyboard: Option<WlKeyboard>,
     keyboard_seat: Option<WlSeat>,
     keyboard_surface: Option<WlSurface>,
@@ -427,6 +429,7 @@ impl App {
             keys_wanted: keys,
             sel: 0,
             pointer: None,
+            known: None,
             keyboard: None,
             keyboard_seat: None,
             keyboard_surface: None,
@@ -472,7 +475,12 @@ impl App {
         self.m.icon * self.outs.iter().map(|o| o.scale).max().unwrap_or(1).max(1)
     }
 
-    pub fn set_icons(&mut self, paths: Vec<(String, String)>) {
+    /// The catalog's icons, and the apps it knows, which the pins are checked against; a catalog that could not be read
+    /// (no app at all) leaves the pins as they were said.
+    pub fn set_icons(&mut self, paths: Vec<(String, String)>, names: Vec<String>) {
+        if !names.is_empty() {
+            self.known = Some(names);
+        }
         for (k, p) in paths {
             self.icon_paths.entry(k).or_insert(p);
         }
@@ -490,7 +498,18 @@ impl App {
 
     /// Whether the pad has a cell to show: a window waiting, or a pinned app, which stays with none (#a4-pad-arrange).
     fn has_cells(&self) -> bool {
-        !self.wins.is_empty() || !self.cfg.pins.is_empty()
+        !self.wins.is_empty() || !self.pins().is_empty()
+    }
+
+    /// The pins the pad shows: those the app list knows, or whose app has a window waiting (#a4-pad-arrange).
+    fn pins(&self) -> Vec<String> {
+        let Some(known) = self.known.as_ref() else { return self.cfg.pins.clone() };
+        self.cfg
+            .pins
+            .iter()
+            .filter(|p| pad::pin_known(p, known) || self.wins.iter().any(|w| pad::pin_is(p, &w.app)))
+            .cloned()
+            .collect()
     }
 
     /// The pad on a screen: in sight, the screen not at rest, and a pad whose place is the bar not waiting for it.
@@ -597,9 +616,10 @@ impl App {
         let want = self.want(oi, form);
         let room = self.room(oi, form);
         let apps: Vec<String> = self.wins.iter().map(|w| w.app.clone()).collect();
-        let alone = self.cfg.pins.iter().filter(|p| !apps.iter().any(|a| pad::pin_is(p, a))).count();
+        let pins = self.pins();
+        let alone = pins.iter().filter(|p| !apps.iter().any(|a| pad::pin_is(p, a))).count();
         let cap = pad::capacity(&want, room, &self.m).saturating_sub(alone);
-        let items = pad::pinned(pad::group(&self.names(), cap, want.bar), &apps, &self.cfg.pins);
+        let items = pad::pinned(pad::group(&self.names(), cap, want.bar), &apps, &pins);
         let lay = pad::layout(items.len(), &want, room, &self.m);
         (items, lay)
     }

@@ -1120,6 +1120,28 @@ pub fn icon_key(app: &str) -> String {
     app.trim().to_lowercase()
 }
 
+/// The apps the adapter's catalog (lib/apps.py) knows, each by its id without .desktop and by its window class, as
+/// icon_key has them: what a pin is checked against (#a4-pad-arrange).
+pub fn app_names(catalog: &Value) -> Vec<String> {
+    let apps = catalog.as_array().or_else(|| catalog["apps"].as_array());
+    let mut out = vec![];
+    for a in apps.into_iter().flatten() {
+        if let Some(id) = a["id"].as_str() {
+            out.push(icon_key(id.trim_end_matches(".desktop")));
+        }
+        if let Some(c) = a["wm_class"].as_str().filter(|c| !c.is_empty()) {
+            out.push(icon_key(c));
+        }
+    }
+    out
+}
+
+/// Whether the app list knows a pin: by its id, or that id's last part (#a4-pad-arrange).
+pub fn pin_known(pin: &str, names: &[String]) -> bool {
+    let stem = icon_key(pin.strip_suffix(".desktop").unwrap_or(pin));
+    names.iter().any(|n| pin_is(pin, n) || pin_is(n, &stem))
+}
+
 /// The apps adapter's catalog (lib/apps.py): each app's id and window class to its icon's file.
 pub fn icon_paths(catalog: &Value) -> Vec<(String, String)> {
     let apps = catalog.as_array().or_else(|| catalog["apps"].as_array());
@@ -1140,6 +1162,18 @@ pub fn icon_paths(catalog: &Value) -> Vec<(String, String)> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_pin_the_app_list_does_not_know_is_left_out() {
+        let catalog = serde_json::json!({"apps": [
+            {"id": "org.mozilla.firefox.desktop", "wm_class": "firefox"},
+            {"id": "foot.desktop", "wm_class": ""}
+        ]});
+        let names = app_names(&catalog);
+        assert!(pin_known("org.mozilla.firefox.desktop", &names) && pin_known("org.mozilla.firefox", &names));
+        assert!(pin_known("foot", &names) && pin_known("Foot.desktop", &names) && pin_known("firefox", &names));
+        assert!(!pin_known("gone", &names) && !pin_known("footnote", &names));
+    }
 
     #[test]
     fn p_pins_the_lit_icon_and_does_nothing_in_a_groups_list() {

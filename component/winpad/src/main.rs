@@ -249,7 +249,7 @@ fn lock() -> Result<Option<std::fs::File>, String> {
 
 /// The apps adapter's catalog with icons at `px`, read aside: each app's id and class to its icon.
 #[cfg(target_os = "linux")]
-fn icons(spark_shell: &str, px: i32) -> Vec<(String, String)> {
+fn icons(spark_shell: &str, px: i32) -> (Vec<(String, String)>, Vec<String>) {
     use std::io::{Read, Write};
     use std::process::{Command, Stdio};
     let Some(adapter) = std::path::Path::new(spark_shell)
@@ -257,7 +257,7 @@ fn icons(spark_shell: &str, px: i32) -> Vec<(String, String)> {
         .map(|d| d.join("lib/apps.py"))
         .filter(|p| p.is_file())
     else {
-        return vec![];
+        return (vec![], vec![]);
     };
     let Ok(mut child) = Command::new("python3")
         .arg(&adapter)
@@ -266,7 +266,7 @@ fn icons(spark_shell: &str, px: i32) -> Vec<(String, String)> {
         .stderr(Stdio::null())
         .spawn()
     else {
-        return vec![];
+        return (vec![], vec![]);
     };
     if let Some(mut i) = child.stdin.take() {
         let _ = i.write_all(format!("{{\"op\":\"catalog\",\"icon_px\":{}}}", px.clamp(8, 256)).as_bytes());
@@ -276,7 +276,9 @@ fn icons(spark_shell: &str, px: i32) -> Vec<(String, String)> {
         let _ = o.read_to_string(&mut out);
     }
     let _ = child.wait();
-    serde_json::from_str(&out).map(|v| spark_winpad::pad::icon_paths(&v)).unwrap_or_default()
+    serde_json::from_str(&out)
+        .map(|v| (spark_winpad::pad::icon_paths(&v), spark_winpad::pad::app_names(&v)))
+        .unwrap_or_default()
 }
 
 /// Shows the pad until SIGTERM or SIGINT (Ok), or until the compositor or sway goes (Err).
@@ -392,11 +394,11 @@ fn run(keys: bool, to: Option<i64>) -> Result<(), String> {
         .map_err(|e| format!("event loop: {}", e.error))?;
     // the icons, aside: the adapter draws what it has not yet within its own time, so a second read
     // a few seconds on finds the rest
-    let (tx, rx) = channel::<Vec<(String, String)>>();
+    let (tx, rx) = channel::<(Vec<(String, String)>, Vec<String>)>();
     handle
         .insert_source(rx, |ev, &mut (), app: &mut App| {
-            if let Msg::Msg(paths) = ev {
-                app.set_icons(paths);
+            if let Msg::Msg((paths, names)) = ev {
+                app.set_icons(paths, names);
             }
         })
         .map_err(|e| format!("event loop: {}", e.error))?;
