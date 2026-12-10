@@ -50,6 +50,9 @@ pub struct Keyboard {
     ctx: *mut c_void,
     keymap: *mut c_void,
     state: *mut c_void,
+    /// Shift held (#a4-pad-arrange): Shift with an arrow moves the lit icon. Xkb's core modifiers have fixed places,
+    /// Shift the first.
+    shift: bool,
 }
 
 impl Keyboard {
@@ -64,6 +67,7 @@ impl Keyboard {
             ctx,
             keymap: std::ptr::null_mut(),
             state: std::ptr::null_mut(),
+            shift: false,
         }
     }
 
@@ -118,11 +122,17 @@ impl Keyboard {
 
     /// The modifiers and the layout group in use (wl_keyboard.modifiers).
     pub fn modifiers(&mut self, depressed: u32, latched: u32, locked: u32, group: u32) {
+        self.shift = (depressed | latched) & 1 != 0;
         if let (Some(l), false) = (&self.lib, self.state.is_null()) {
             unsafe {
                 (l.state_update_mask)(self.state, depressed, latched, locked, 0, 0, group);
             }
         }
+    }
+
+    /// Whether Shift is held.
+    pub fn shift(&self) -> bool {
+        self.shift
     }
 
     /// What a pressed key (its evdev code) is: by the layout's keysym, or by its US position when
