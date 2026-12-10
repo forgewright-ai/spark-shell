@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.209
 
 - In the trash, Space selects a file as in any folder. A selection
   there can be restored with one receipt and one undo, or deleted for
