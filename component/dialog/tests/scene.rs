@@ -1109,7 +1109,11 @@ fn help_is_its_keys_by_group_and_a_sheet_in_a_wide_window() {
     a.view = View::Help;
     a.came_from = vec![View::Home];
     // the tasks lead (#a4-help-rework): the first key's row lit, its group's keys beside it in full screen
-    let first_key = a.picks().iter().position(|it| matches!(it, Item::Key(w, ..) if w == "open the selected row")).unwrap();
+    let first_key = a
+        .picks()
+        .iter()
+        .position(|it| matches!(it, Item::Key(w, ..) if w == "open the selected row"))
+        .unwrap();
     (a.in_list, a.sel) = (true, first_key);
     assert_eq!(kind(&a), Kind::Place);
     let s = scene(&mut a, 600.0, 800.0);
