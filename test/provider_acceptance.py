@@ -3896,7 +3896,11 @@ class ArchiveJobs(unittest.TestCase):
         spec.loader.exec_module(engine)
         start = ('REPO=%s; . "$REPO/src/core.sh"; apart nice -n 10 python3 -I "$REPO/lib/archive_job.py" run "$1" "$2" extract "$3" "$4"'
                  ' </dev/null >/dev/null 2>&1 &' % REPO)
-        for round_ in range(10):
+        # a round counts only when the first stop finds the job still writing; one the job wins (a fast runner ends the
+        # extract first) proves nothing, so it is done again, and more than ten of those fail the test (red's rule)
+        counted, redone = 0, 0
+        while counted < 10:
+            round_ = counted
             code, job = self.cli("new", self.jobs, "extract", archive.name)
             subprocess.run(["sh", "-c", start, "sh", str(self.jobs), job, str(archive), str(self.work)], env=self.env, check=True, timeout=30)
             def written():   # the files in its marked work folder so far
@@ -3906,22 +3910,32 @@ class ArchiveJobs(unittest.TestCase):
             while written() < 1500 and time.monotonic() < end:
                 time.sleep(0.005)
             pid = int((self.jobs / (job + ".pid")).read_text().split("\t")[0])
-            os.killpg(pid, signal.SIGTERM)
-            time.sleep(0.002 * (round_ + 1))   # the second lands as the first's cleanup runs: 2 to 20 ms after (two at once merge into one)
-            try:
+            writing = 0 < written() < 20000 and json.loads((self.jobs / (job + ".json")).read_text())["state"] == "running"
+            if writing:
                 os.killpg(pid, signal.SIGTERM)
-            except (ProcessLookupError, PermissionError):
-                pass   # it had ended already
+                time.sleep(0.002 * (round_ + 1))   # the second lands as the first's cleanup runs: 2 to 20 ms after (two at once merge into one)
+                try:
+                    os.killpg(pid, signal.SIGTERM)
+                except (ProcessLookupError, PermissionError):
+                    pass   # it had ended already
             # ended as the product sees it: its lock free; and its process gone or a zombie, since a container's PID 1,
             # which the job goes to once its starter's shell exits, reaps nothing (ci-containers-reap-nothing)
-            end = time.monotonic() + 10
+            end = time.monotonic() + 30
             while time.monotonic() < end and not (engine.alive(str(self.jobs), job) is None and self.gone(pid)):
                 time.sleep(0.02)
             if not (engine.alive(str(self.jobs), job) is None and self.gone(pid)):
                 self.fail("round %d: the job is still running" % round_)
             rec = json.loads((self.jobs / (job + ".json")).read_text())
+            if rec["state"] == "done":   # the job won: its folder goes, and the round is done again
+                redone += 1
+                if redone > 10:
+                    self.fail("more than ten rounds ended before the first stop: this runner cannot prove two stops")
+                shutil.rmtree(self.work / "many", ignore_errors=True)
+                continue
             self.assertEqual((round_, rec["state"]), (round_, "stopped"))
             self.assertEqual((round_, self.leftovers()), (round_, ["many.tar"]), "no partial left")
+            counted += 1
+        print("  ok   two stops back to back leave nothing: 10 rounds stopped mid-write, %d redone" % redone, file=sys.stderr)
 
     def test_a_held_lock_keeps_a_job_alive_and_an_unread_start_signals_nothing(self):
         """Red's rule: a held lock alone means alive (never marked ended, nothing swept); a signal needs the lock and a
