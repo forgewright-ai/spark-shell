@@ -4,7 +4,7 @@
 // painted too (NATIVE_PNG=DIR keeps the pictures).
 mod common;
 use serde_json::json;
-use spark_dialog::app::{App, Config, HintKey, Provider, View};
+use spark_dialog::app::{App, Config, HintKey, Item, Provider, View};
 use spark_dialog::apps::{preferences::Preferences, Page};
 use spark_dialog::draw::{Size, Step};
 use spark_dialog::files::{Pane, Peek, Side};
@@ -1108,10 +1108,16 @@ fn help_is_its_keys_by_group_and_a_sheet_in_a_wide_window() {
     let mut a = home();
     a.view = View::Help;
     a.came_from = vec![View::Home];
-    (a.in_list, a.sel) = (true, 0);
+    // the tasks lead (#a4-help-rework): the first key's row lit, its group's keys beside it in full screen
+    let first_key = a
+        .picks()
+        .iter()
+        .position(|it| matches!(it, Item::Key(w, ..) if w == "open the selected row"))
+        .unwrap();
+    (a.in_list, a.sel) = (true, first_key);
     assert_eq!(kind(&a), Kind::Place);
     let s = scene(&mut a, 600.0, 800.0);
-    assert_eq!(heading(&s, "general"), (48.0, 97.0 + 24.0 - M.sup));
+    let _ = heading(&s, "general"); // the lit key's subject stands in view, the tasks above it scrolled past
     let enter = words(&s).into_iter().find(|w| w.0 == "Enter").expect("the key of the first row");
     assert_eq!(enter.3, Size::Small);
     assert!(!fills(&s, LIT).iter().any(|f| f.3 == 21.0 && f.1 < 700.0), "no box around a key in the list");

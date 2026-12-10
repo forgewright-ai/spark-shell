@@ -5056,6 +5056,27 @@ padr view grid
 _pv1=$rc$out; padr view icons titles
 [ "$_pv1" = '1spark-shell desktop: pad view takes icons or titles' ] && [ "$rc" = 1 ] && [ "$out" = 'spark-shell desktop: pad view takes icons or titles' ] && grep -qx 'WINPAD_VIEW=titles' "$cfg" \
     && ok "desktop pad view: another word, or two, refused in one line, the config as it was (#269)" || bad "pad view word" "$_pv1 | rc=$rc $out"
+# pins (#a4-pad-arrange): ids from anyone, read as data; a verb with a receipt writes them, and nothing else is written
+_pp=$(. "$REPO/src/winpad.sh"; WINPAD_PINS="firefox ../x --help /usr/bin/x org.gnome.Nautilus firefox a\$b .hidden $(seq -f 'app%g' 1 30 | tr '\n' ' ')"; winpad_pins)
+_pp1=$(. "$REPO/src/winpad.sh"; WINPAD_PINS="../x firefox"; winpad_pins)   # the last id, with no space after it, counts too
+[ "$_pp" = "firefox org.gnome.Nautilus $(seq -f 'app%g' 1 18 | tr '\n' ' ' | sed 's/ $//')" ] && [ "$_pp1" = firefox ] \
+    && ok "pad pins: an id that is a path, an option, ../x or holds a sign is left out, each once, twenty at most, in order (#a4-pad-arrange)" || bad "pad pins read" "$_pp | $_pp1"
+sed -i.bak '/^WINPAD_PINS=/d' "$cfg"; rm -f "$cfg.bak"
+padr pin firefox
+_pq1=$rc$out; padr pin org.gnome.Nautilus
+[ "$_pq1" = "0firefox pinned to the pad" ] && [ "$rc$out" = "0org.gnome.Nautilus pinned to the pad" ] && grep -qx 'WINPAD_PINS=firefox org.gnome.Nautilus' "$cfg" \
+    && ok "desktop pad pin: an app kept on the pad, in the order pinned, in the config with its receipt (#a4-pad-arrange)" || bad "pad pin" "$_pq1 | rc=$rc $out | $(grep WINPAD_PINS "$cfg")"
+_pqb=''
+for _pqi in 'a b' '$(x)' "$(printf 'a\nb')" --help ../x; do
+    padr pin "$_pqi"; [ "$rc" = 1 ] || _pqb="$_pqb [$_pqi:$rc]"
+done
+grep -qx 'WINPAD_PINS=firefox org.gnome.Nautilus' "$cfg" && [ -z "$_pqb" ] \
+    && ok "desktop pad pin: an id with a space, a \$(x), a newline, an option or a path refused in one line, the config as it was (#a4-pad-arrange)" || bad "pad pin refused" "$_pqb | $(grep WINPAD_PINS "$cfg")"
+padr unpin firefox
+[ "$rc$out" = "0firefox unpinned from the pad" ] && grep -qx 'WINPAD_PINS=org.gnome.Nautilus' "$cfg" && { padr unpin firefox; [ "$rc" = 1 ]; } \
+    && ok "desktop pad unpin: out of the config with its receipt; one not pinned refused (#a4-pad-arrange)" || bad "pad unpin" "rc=$rc $out | $(grep WINPAD_PINS "$cfg")"
+sed -i.bak '/^WINPAD_PINS=/d' "$cfg"; rm -f "$cfg.bak"
+
 # the pad's edge the window keys walk by (#a4-pad-up): with WINPAD_PLACE=bar, the bar's edge where spark's bar draws,
 # the bottom where it does not; a side's own; none for a pad set free
 _pe=$(. "$REPO/src/winpad.sh"; winpad_pid() { return 1; }; sparkbar_draws() { return 0; }
@@ -13878,8 +13899,34 @@ fi
 
 # no process outlives the suite in a home of its own: one with its HOME in the suite's scratch folders that is no longer
 # the suite's own child (a daemon, handed to init). A real gnome-keyring-daemon stayed after every run (2026-12-06).
-# Where /proc says it
+# Where /proc says it. What a leftover is doing goes with it: a sound job's own shell stayed once, init's child, its
+# timeout gone, on a slow Fedora runner (2026-12-10, #179), and the line then said nothing that named how.
+# Every word here holds under set -eu and needs no tool a container row lacks: a first form called pkill and ps,
+# and status 127 stopped all eight parts on Debian and Fedora
+left_facts() {   # left_facts PID -- its state and age, the signals it ignores, catches and blocks, and its children
+    # from /proc alone: the container rows have no ps and no pkill. After the name's ")": the state first, the start
+    # in clock ticks twentieth
+    _lft=$(sed 's/.*) //' "/proc/$1/stat" 2>/dev/null) || _lft=
+    printf 'state %s, %s s old; ' "$(printf '%s' "$_lft" | cut -d' ' -f1)" \
+        "$([ -z "$_lft" ] || awk -v t="$(printf '%s' "$_lft" | cut -d' ' -f20)" -v hz="$(getconf CLK_TCK 2>/dev/null || echo 100)" '{ printf "%d", $1 - t / hz }' /proc/uptime 2>/dev/null || :)"
+    awk '/^Sig(Ign|Cgt|Blk):/ { printf "%s %s ", $1, $2 }' "/proc/$1/status" 2>/dev/null || :   # gone between two looks: no facts, never a stop of the suite (set -e)
+    printf '; children:'
+    for _lc in /proc/[0-9]*; do
+        [ "$(sed 's/.*) //' "$_lc/stat" 2>/dev/null | cut -d' ' -f2)" = "$1" ] || continue
+        printf ' %s %s,' "${_lc#/proc/}" "$(tr '\000' ' ' 2>/dev/null < "$_lc/cmdline" | cut -c1-40)"
+    done
+    return 0
+}
 if [ -r /proc/self/stat ]; then
+    # the facts are read right: a shell deaf to TERM (signal 15, bit 0x4000) with one child
+    # its child ends with it at HUP, by KILL since it is deaf to TERM as its parent is: no pkill, which the container rows do not have (status 127 stopped every part there)
+    sh -c 'trap "" TERM; trap "kill -KILL \$c 2>/dev/null; exit 0" HUP; sleep 20 & c=$!; wait' & _lfp=$!
+    _i=0; while [ "$_i" -lt 50 ] && [ -z "$(left_facts "$_lfp" | sed -n 's/.*children: [0-9]* sleep 20.*/y/p')" ]; do sleep 0.1; _i=$((_i + 1)); done
+    _lf=$(left_facts "$_lfp") || :; _lfi=$(printf '%s' "$_lf" | sed -n 's/.*SigIgn: \([0-9a-f]*\).*/\1/p')
+    kill -HUP "$_lfp" 2>/dev/null || :; wait "$_lfp" 2>/dev/null || :
+    case $_lf in 'state '[A-Za-z]', '[0-9]*' s old; SigBlk: '*'SigIgn: '*'SigCgt: '*'; children: '*' sleep 20'*) _lfs=1 ;; *) _lfs=0 ;; esac
+    [ "$_lfs" = 1 ] && [ -n "$_lfi" ] && [ $(( 0x$_lfi & 0x4000 )) -ne 0 ] \
+        && ok "tests: a leftover's line says its state and age, read from /proc alone, the signals it ignores, catches and blocks, and its children" || bad "leftover facts" "$_lf"
     _lk=''
     for _lp in /proc/[0-9]*; do
         _lh=$(tr '\000' '\n' 2>/dev/null < "$_lp/environ" | sed -n 's/^HOME=//p') || continue
@@ -13888,7 +13935,7 @@ if [ -r /proc/self/stat ]; then
         _lu=${_lp#/proc/}   # up its parents: the suite's own child reaches this shell
         while [ "$_lu" -gt 1 ] && [ "$_lu" != $$ ]; do _lu=$(sed 's/.*) //' "/proc/$_lu/stat" 2>/dev/null | cut -d' ' -f2); [ -n "$_lu" ] || _lu=0; done
         _lpp=$(sed 's/.*) //' "$_lp/stat" 2>/dev/null | cut -d' ' -f2)   # its home and its parent name the test that left it
-        [ "$_lu" = $$ ] || _lk="$_lk ${_lp#/proc/}:$(tr '\000' ' ' 2>/dev/null < "$_lp/cmdline" | cut -c1-60) (HOME $_lh; parent ${_lpp:-?} $(tr '\000' ' ' 2>/dev/null < "/proc/${_lpp:-0}/cmdline" | cut -c1-60));"
+        [ "$_lu" = $$ ] || _lk="$_lk ${_lp#/proc/}:$(tr '\000' ' ' 2>/dev/null < "$_lp/cmdline" | cut -c1-60) (HOME $_lh; parent ${_lpp:-?} $(tr '\000' ' ' 2>/dev/null < "/proc/${_lpp:-0}/cmdline" | cut -c1-60); $(left_facts "${_lp#/proc/}"));"
     done
     [ -z "$_lk" ] && ok "tests: no process outlives the suite in one of its scratch homes" || bad "a process outlives the suite in its scratch home" "$_lk"
 else noproc

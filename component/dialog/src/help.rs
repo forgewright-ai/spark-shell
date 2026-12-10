@@ -35,9 +35,11 @@ impl Part {
     }
 }
 
-/// Where a row of help leads: a page of the dialog, or the clone's README.
+/// Where a row of help leads: a page of the dialog, help's own voice part, or the clone's README.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Go {
+    /// Help's own voice part: voice has no page of its own (#a4-help-rework).
+    Voice,
     Apps,
     Files,
     /// The windows and the screens: where a window is moved, and where a screenshot is taken.
@@ -57,11 +59,22 @@ pub struct Key {
     pub actions: Vec<HintKey>,
 }
 
-/// A row that opens a page: its words, and where it leads.
+/// The key a task is done with, where it is one key (#a4-help-rework): the dialog's own action, a desktop key by its
+/// words in the about provider's rows, or the key that talks.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Keyed {
+    Dialog(HintKey),
+    Desktop(&'static str),
+    Voice,
+}
+
+/// A row that opens a page: its group among the tasks, its words, where it leads, and its key where it is one.
 pub struct Open {
     pub part: Part,
+    pub group: &'static str,
     pub words: &'static str,
     pub go: Go,
+    pub key: Option<Keyed>,
 }
 
 /// The README of the installed clone, read by help itself under the install's folder: a fixed name, never one a
@@ -141,32 +154,104 @@ pub fn voice() -> [(&'static str, bool); 3] {
 /// The pointer and touch: what each does, in words (no key: these are no bindings).
 pub fn pointer() -> Vec<(&'static str, &'static str)> {
     vec![
-        ("click", "light a row; a click on a lit row opens it"),
+        (
+            "click",
+            "open the row under it; a file, a window or a copied entry is lit first, and a second click opens it",
+        ),
         ("right click", "show the actions of the row under it"),
-        ("tap", "as a click: light a row, a second tap opens it"),
+        ("tap", "as a click"),
         ("scroll", "move through the list or the page"),
         ("drag", "move a window by its title, or a module of the bar"),
         ("touch keypad", "the keys on the screen when no keyboard is there"),
     ]
 }
 
-/// The tasks, the checks and the documentation, each a page Enter opens.
+/// The tasks, the checks and the documentation, each a page Enter opens. The tasks come in the groups a person
+/// thinks in, in the words GNOME, KDE, macOS and Windows use for them (#a4-help-rework, the founder's list).
 pub fn opens() -> Vec<Open> {
-    let task = |words, go| Open { part: Part::Tasks, words, go };
-    let check = |words, go| Open {
-        part: Part::Trouble,
+    let task = |group, words, go| Open {
+        part: Part::Tasks,
+        group,
         words,
         go,
+        key: None,
     };
+    let keyed = |group, words, go, key| Open {
+        part: Part::Tasks,
+        group,
+        words,
+        go,
+        key: Some(key),
+    };
+    let check = |words, go| Open {
+        part: Part::Trouble,
+        group: "",
+        words,
+        go,
+        key: None,
+    };
+    let (apps, files, connect, look, sound, time, words, machine) = (
+        "apps and windows",
+        "files",
+        "connect",
+        "look",
+        "sound and screen",
+        "time and notes",
+        "words",
+        "the machine",
+    );
     vec![
-        task("open an app", Go::Apps),
-        task("copy or move a file", Go::Files),
-        task("move a window to another screen", Go::Windows),
-        task("join a Wi-Fi network", Go::Section("wifi")),
-        task("change the theme", Go::Section("theme")),
-        task("take a screenshot", Go::Windows),
-        task("set a reminder", Go::Calendar),
-        task("find something you copied", Go::Section("clipboard")),
+        task(apps, "open an app", Go::Apps),
+        task(apps, "switch between windows", Go::Windows),
+        task(apps, "move a window to another screen", Go::Windows),
+        keyed(
+            apps,
+            "place a window at a half or a quarter",
+            Go::Windows,
+            Keyed::Desktop("place the window at a half, a quarter, then on the pad"),
+        ),
+        keyed(
+            apps,
+            "send a window to the pad and bring it back",
+            Go::Windows,
+            Keyed::Desktop("minimize the window"),
+        ),
+        task(files, "copy or move a file", Go::Files),
+        keyed(files, "select several files", Go::Files, Keyed::Dialog(HintKey::Select)),
+        task(files, "extract or compress an archive", Go::Files),
+        task(files, "bring a file back from the trash", Go::Files),
+        task(files, "find a file by its name or by what it says", Go::Files),
+        task(connect, "join a Wi-Fi network", Go::Section("wifi")),
+        task(connect, "pair a Bluetooth device", Go::Section("bt")),
+        task(connect, "connect a VPN", Go::Section("vpn")),
+        task(connect, "open a network drive", Go::Section("storage")),
+        task(connect, "add a printer", Go::Section("printers")),
+        task(connect, "scan a page", Go::Section("scanners")),
+        task(look, "change the theme", Go::Section("theme")),
+        task(look, "change the wallpaper", Go::Section("theme")),
+        task(look, "make text bigger or smaller", Go::Section("theme")),
+        task(look, "arrange the bar", Go::Section("bar")),
+        task(sound, "change the volume or pick the speakers", Go::Section("out")),
+        task(sound, "pick the microphone", Go::Section("mic")),
+        task(sound, "set the brightness", Go::Section("display")),
+        task(sound, "arrange a second screen", Go::Section("display")),
+        keyed(sound, "take a screenshot", Go::Windows, Keyed::Desktop("capture the screen")),
+        task(time, "set a reminder", Go::Calendar),
+        task(time, "write a note", Go::Section("notes")),
+        task(time, "see the calendar", Go::Calendar),
+        keyed(words, "type with your voice", Go::Voice, Keyed::Voice),
+        task(words, "find something you copied", Go::Section("clipboard")),
+        keyed(
+            words,
+            "show the on-screen keyboard",
+            Go::Section("keyboard"),
+            Keyed::Desktop("put the keyboard on the bar"),
+        ),
+        keyed(machine, "lock the screen", Go::Section("power"), Keyed::Desktop("lock the screen")),
+        task(machine, "sign out or power off", Go::Section("power")),
+        task(machine, "add an account", Go::Section("accounts")),
+        task(machine, "save a password", Go::Section("passwords")),
+        task(machine, "update spark-shell", Go::Section("system")),
         check("no sound: check the output and its level", Go::Section("out")),
         check("no network: check the wire or the Wi-Fi", Go::Section("lan")),
         check("a screen is wrong: check its size, scale and place", Go::Section("display")),
@@ -175,11 +260,31 @@ pub fn opens() -> Vec<Open> {
         check("the desktop is slow: see what runs and what it takes", Go::Running),
         Open {
             part: Part::Docs,
+            group: "",
             words: "read the README",
             go: Go::Readme,
+            key: None,
         },
     ]
 }
+
+/// The page a key's subject belongs to, where it has one (#a4-help-rework): a key row of such a subject opens it; the
+/// general keys, the prompt's, the view's and the desktop's own are reference.
+pub fn subject_page(group: &str) -> Option<Go> {
+    Some(match group {
+        "files" => Go::Files,
+        "notes" => Go::Section("notes"),
+        "calendar" => Go::Calendar,
+        "apps" => Go::Apps,
+        "bar" => Go::Section("bar"),
+        "display" => Go::Section("display"),
+        "windows" | "workspaces" => Go::Windows,
+        _ => return None,
+    })
+}
+
+/// How many of the page's own keys "this page" shows before its row to all of them (#a4-help-rework).
+pub const PAGE_KEYS: usize = 6;
 
 /// The most of the README help reads: more is cut, and the view says so.
 pub const README_MOST: usize = 1 << 20;
@@ -238,7 +343,11 @@ mod tests {
     #[test]
     fn every_task_and_check_leads_somewhere_and_the_readme_is_a_fixed_name() {
         let opens = opens();
-        assert_eq!(opens.iter().filter(|o| o.part == Part::Tasks).count(), 8);
+        assert_eq!(opens.iter().filter(|o| o.part == Part::Tasks).count(), 36);
+        assert!(
+            opens.iter().filter(|o| o.part == Part::Tasks).all(|o| !o.group.is_empty()),
+            "every task in a group"
+        );
         assert_eq!(opens.iter().filter(|o| o.part == Part::Trouble).count(), 6);
         assert_eq!(opens.iter().filter(|o| o.go == Go::Readme).count(), 1);
         assert_eq!(README, "README.md");

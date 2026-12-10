@@ -119,6 +119,17 @@ def pixel(img, x, y):
     return tuple(px[o:o + 3])
 
 
+def changed(a, b, step=2, below=None):
+    """Where two screens of one size differ: (left, top, width, height) round the changed pixels, read every `step`
+    px, above the row `below` when it is given; None when nothing changed."""
+    w, h, _ = a
+    hits = [(x, y) for y in range(0, below or h, step) for x in range(0, w, step) if far(pixel(a, x, y), pixel(b, x, y))]
+    if not hits:
+        return None
+    xs, ys = [p[0] for p in hits], [p[1] for p in hits]
+    return min(xs), min(ys), max(xs) - min(xs) + 1, max(ys) - min(ys) + 1
+
+
 def near(a, b, tolerance=24):
     return all(abs(p - q) <= tolerance for p, q in zip(a, b))
 
@@ -746,13 +757,14 @@ def round_in(palette, binary, evidence):
            "Super+minus on the screen at rest gave the pad no keys, there or later: its edge is the lit tone, not the accent",
            (off[:4], pixel(img, at, top)))
 
-        # 7. the pad dragged from its icon to the left edge in 2 px steps: one change of shape, from a row to a
-        #    column docked there with its strip, and one refit, after the drop (#261, #266)
+        # 7. the pad dragged from its handle to the left edge in 2 px steps: one change of shape, from a row to a
+        #    column docked there with its strip, and one refit, after the drop (#261, #266). A drag from an icon moves
+        #    the icon within the pad (#a4-pad-arrange): the pad is moved by its handle, the grip's room before its cells
         img = grab(0, top - 2, W, ROW + 4)
         one_w = LEAD + TOOL + 1 + CTL    # one icon in a row: the grip's room, its cell, hide at its end
         row = [r for r in runs(img, 4, body, 6) if r[1] >= one_w - 2]
         left = row[0][0] if row else (W - one_w) // 2
-        cell_x = left + LEAD
+        cell_x = left + LEAD // 2 - TOOL // 2   # the handle's middle, where the drag is held (named as the cell was)
         before = refits()
         move(cell_x + TOOL // 2, top + TOOL // 2)
         time.sleep(0.2)
@@ -1153,6 +1165,100 @@ def round_in(palette, binary, evidence):
             child.terminate()
         wait_for(lambda: foot(lone.pid) is None and foot(mate.pid) is None, "the two windows of the container gone")
         settle(lambda: pad_empty() and bottom() == edge - GAP)
+
+        # 18. a pinned app (#a4-pad-arrange): with no window it stands on the pad, faded (the founder's P1); a click
+        #     starts it through Home's launch request, Enter does too; minimized, its window joins the pin's cell
+        apps_dir = root / ".local/share/applications"
+        apps_dir.mkdir(parents=True, exist_ok=True)
+        (apps_dir / "org.example.pinned.desktop").write_text(
+            "[Desktop Entry]\nType=Application\nName=Pinned\nExec=%s --app-id org.example.pinned --title PINNED sleep 3600\n"
+            % shutil.which("foot"))
+
+        def pinned_windows():
+            return [n for n in nodes(tree()) if n.get("app_id") == "org.example.pinned"]
+
+        # on a workspace of its own, so the screen changes only where the pad is
+        came_from = next((n["name"] for n in nodes(tree()) if n.get("type") == "workspace" and n.get("focused") is False
+                          and any(c.get("focused") for c in nodes(n))), None)
+        subprocess.run(["swaymsg", "workspace", "8"], env=env, capture_output=True)
+        move(W // 2, 300)
+        time.sleep(1.5)
+        bare = grab(0, 0, W, H)
+        said = shell("desktop", "pad", "pin", "org.example.pinned")
+        ok("org.example.pinned pinned to the pad" in said, "a pin with its receipt", said)
+        settle(lambda: changed(bare, grab(0, 0, W, H)) is not None, 8)
+        time.sleep(0.5)
+        img = capture("pin-alone")
+        box = changed(bare, img)
+        ok(box is not None and box[3] <= 3 * TOOL and pad_empty(), "a pinned app with no window stands on the pad, no window waiting", box)
+        above0 = box[1] + box[3] + 2 if box else H
+        if box:
+            click(box[0] + box[2] // 2, box[1] + box[3] // 2)
+            wait_for(lambda: pinned_windows(), "a click on the pinned app with no window starts it", 20)
+            ok(True, "a click on a pinned app with no window starts it, as Home does")
+            started = pinned_windows()[0]
+            subprocess.run(["swaymsg", "[con_id=%d] focus" % started["id"]], env=env, capture_output=True)
+            shell("desktop", "window", "min")
+            settle(lambda: state.exists() and "count 1\n" in state.read_text(), 5)
+            move(W // 2, 300)
+            time.sleep(0.8)
+            img = capture("pin-with-window")
+            joined = changed(bare, img, below=box[1] + box[3] + 2)   # the bar under the pad counts the window too
+            ok(joined is not None and abs(joined[2] - box[2]) <= 4, "minimized, its window joins the pin's cell: the pad as wide", (box, joined))
+            subprocess.run(["swaymsg", "[app_id=org.example.pinned] kill"], env=env, capture_output=True)
+            wait_for(lambda: not pinned_windows(), "the started app gone")
+            settle(lambda: pad_empty(), 5)
+            shell("desktop", "pad", "keys")
+            time.sleep(0.5)
+            keys("Return")
+            wait_for(lambda: pinned_windows(), "Enter on the pinned app with no window starts it", 20)
+            ok(True, "Enter on a pinned app with no window starts it")
+            subprocess.run(["swaymsg", "[app_id=org.example.pinned] kill"], env=env, capture_output=True)
+            wait_for(lambda: not pinned_windows(), "the started app gone again")
+        # a right click on a waiting window's icon pins its app; p on the lit icon unpins it
+        rc = open_foot("RC", app="org.example.rc")
+        minimize(rc.pid)
+        settle(lambda: changed(bare, grab(0, 0, W, H), below=above0) is not None, 5)
+        move(W // 2, 300)
+        time.sleep(0.5)
+        img = grab(0, 0, W, H)
+        row = changed(bare, img, below=above0)
+        cfg = settings / "config"
+
+        def pins_said():
+            return next((ln.split("=", 1)[1] for ln in cfg.read_text().splitlines() if ln.startswith("WINPAD_PINS=")), "") if cfg.exists() else ""
+        if row:
+            # the new window's cell is the pad's last: the pin stands first
+            at = (row[0] + row[2] - row[2] // 4, row[1] + row[3] // 2)
+            move(*at)
+            time.sleep(0.1)
+            pointer.send(5, 2, stamp(), 273, 1)   # BTN_RIGHT
+            pointer.send(5, 4)
+            pointer.sync()
+            pointer.send(5, 2, stamp(), 273, 0)
+            pointer.send(5, 4)
+            pointer.sync()
+            settle(lambda: "org.example.rc" in pins_said().split(), 8)
+        ok("org.example.rc" in pins_said().split(), "a right click on a waiting window's icon pins its app", pins_said())
+        settle(lambda: pad_pid() is not None, 5)
+        time.sleep(1)
+        shell("desktop", "pad", "keys")
+        time.sleep(0.5)
+        keys("End", "p")
+        settle(lambda: "org.example.rc" not in pins_said().split(), 8)
+        ok("org.example.rc" not in pins_said().split() and "org.example.pinned" in pins_said().split(),
+           "p on the lit icon unpins its app, the other pin kept", pins_said())
+        keys("Escape")
+        rc.terminate()
+        wait_for(lambda: foot(rc.pid) is None, "the right-clicked window gone")
+        said = shell("desktop", "pad", "unpin", "org.example.pinned")
+        ok("org.example.pinned unpinned from the pad" in said, "an unpin with its receipt", said)
+        above = box[1] + box[3] + 2 if box else H
+        settle(lambda: pad_empty() and changed(bare, grab(0, 0, W, H), below=above) is None, 8)
+        ok(changed(bare, grab(0, 0, W, H), below=above) is None, "unpinned, the pad with no window goes from the screen again")
+        if came_from:
+            subprocess.run(["swaymsg", "workspace", came_from], env=env, capture_output=True)
+            time.sleep(1)
 
         # 17. home off the pad: a foot whose app id is spark-dialog, as home's window, minimized waits on the bar's
         #     menu, never on the pad; a window named spark minimized beside it is the pad's one window

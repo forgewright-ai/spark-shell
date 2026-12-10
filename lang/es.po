@@ -10157,17 +10157,11 @@ msgstr "tus pantallas: su tamaño, escala y posición"
 msgid "click"
 msgstr "clic"
 
-msgid "light a row; a click on a lit row opens it"
-msgstr "ilumina una fila; un clic en una fila iluminada la abre"
-
 msgid "show the actions of the row under it"
 msgstr "muestra las acciones de la fila que tiene debajo"
 
 msgid "tap"
 msgstr "toque"
-
-msgid "as a click: light a row, a second tap opens it"
-msgstr "como un clic: ilumina una fila, un segundo toque la abre"
 
 msgid "scroll"
 msgstr "desplazar"
@@ -10241,6 +10235,28 @@ msgstr "suelta la tecla: las palabras paran"
 msgid "move to another window: nothing more is typed"
 msgstr "pasa a otra ventana: no se escribe nada más"
 
+# pad pins (#a4-pad-arrange)
+msgid "pad %s: an app id is letters, digits, dots, _, + and -, 1 to 255, not starting with - or ."
+msgstr "pad %s: un id de app son letras, dígitos, puntos, _, + y -, de 1 a 255, sin empezar por - ni ."
+
+msgid "%s is pinned to the pad already"
+msgstr "%s ya está fijada en el pad"
+
+msgid "the pad holds %s pins at most"
+msgstr "el pad admite %s fijadas como mucho"
+
+msgid "%s is not pinned to the pad"
+msgstr "%s no está fijada en el pad"
+
+msgid "%s pinned to the pad"
+msgstr "%s fijada en el pad"
+
+msgid "%s unpinned from the pad"
+msgstr "%s quitada del pad"
+
+msgid "pad %s takes one app id"
+msgstr "pad %s toma un id de app"
+
 msgid "sel"
 msgstr "seleccionar"
 
@@ -10301,6 +10317,108 @@ msgstr "no se pudo detener, inténtalo de nuevo"
 
 msgid "the job is still running"
 msgstr "la tarea sigue en curso"
+
+msgid "all keys of this page"
+msgstr "todas las teclas de esta página"
+
+msgid "open the row under it; a file, a window or a copied entry is lit first, and a second click opens it"
+msgstr "abre la fila bajo el puntero; un archivo, una ventana o una entrada copiada se resalta primero, y un segundo clic la abre"
+
+msgid "as a click"
+msgstr "como un clic"
+
+msgid "apps and windows"
+msgstr "aplicaciones y ventanas"
+
+msgid "look"
+msgstr "apariencia"
+
+msgid "sound and screen"
+msgstr "sonido y pantalla"
+
+msgid "time and notes"
+msgstr "tiempo y notas"
+
+msgid "words"
+msgstr "texto"
+
+msgid "the machine"
+msgstr "el equipo"
+
+msgid "switch between windows"
+msgstr "cambiar de ventana"
+
+msgid "place a window at a half or a quarter"
+msgstr "colocar una ventana en una mitad o un cuarto"
+
+msgid "send a window to the pad and bring it back"
+msgstr "enviar una ventana al panel y recuperarla"
+
+msgid "select several files"
+msgstr "seleccionar varios archivos"
+
+msgid "extract or compress an archive"
+msgstr "extraer o comprimir un archivo comprimido"
+
+msgid "bring a file back from the trash"
+msgstr "restaurar un archivo de la papelera"
+
+msgid "find a file by its name or by what it says"
+msgstr "buscar un archivo por su nombre o por su contenido"
+
+msgid "pair a Bluetooth device"
+msgstr "vincular un dispositivo Bluetooth"
+
+msgid "connect a VPN"
+msgstr "conectar una VPN"
+
+msgid "vpn"
+msgstr "vpn"
+
+msgid "open a network drive"
+msgstr "abrir una unidad de red"
+
+msgid "scan a page"
+msgstr "escanear una página"
+
+msgid "change the wallpaper"
+msgstr "cambiar el fondo de pantalla"
+
+msgid "make text bigger or smaller"
+msgstr "agrandar o achicar el texto"
+
+msgid "arrange the bar"
+msgstr "ordenar la barra"
+
+msgid "change the volume or pick the speakers"
+msgstr "cambiar el volumen o elegir los altavoces"
+
+msgid "pick the microphone"
+msgstr "elegir el micrófono"
+
+msgid "set the brightness"
+msgstr "ajustar el brillo"
+
+msgid "arrange a second screen"
+msgstr "ordenar una segunda pantalla"
+
+msgid "write a note"
+msgstr "escribir una nota"
+
+msgid "see the calendar"
+msgstr "ver el calendario"
+
+msgid "type with your voice"
+msgstr "escribir con la voz"
+
+msgid "sign out or power off"
+msgstr "cerrar sesión o apagar"
+
+msgid "add an account"
+msgstr "añadir una cuenta"
+
+msgid "save a password"
+msgstr "guardar una contraseña"
 
 msgid "this row can't be selected"
 msgstr "esta fila no se puede seleccionar"
