@@ -3,10 +3,10 @@
 ## vnext
 
 - Undo stands right after a receipt on the status line, where the eye
-  is, in the terminal and in the window. A long receipt is cut so undo
-  stays in sight. Ctrl+Z runs the undo at hand anywhere in Home, and
-  the key bar shows "undo Ctrl+Z" while one is held. Ctrl+Z can be
-  rebound like any key.
+  is, in the terminal and in the window, with its key: "undo Ctrl+Z".
+  A long receipt is cut so both stay in sight. Ctrl+Z runs the undo at
+  hand anywhere in Home, never under an open question, and the key bar
+  shows it too where it fits. Ctrl+Z can be rebound like any key.
 
 ## v0.207
 
