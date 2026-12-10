@@ -421,7 +421,7 @@ art_stills_write() {   # art_stills_write < LINES -- the stills file sway includ
 art_stills_lines() { grep -v '^#' "$ART_STILLS_CONF" 2>/dev/null || :; }   # -> its output lines
 art_stills_prune() {   # before sway starts: a still whose picture is gone leaves the file, or sway stops on its line
     [ -f "$ART_STILLS_CONF" ] || return 0
-    art_stills_lines | while IFS= read -r _apl; do
+    art_stills_lines | grep -E '^output "[^"\\]+" bg "/[^"\\]+" fill$' | while IFS= read -r _apl; do   # the shape art_stills_write keeps: a file written before it, or by hand, is held to it too
         _apf=${_apl#* bg \"}; _apf=${_apf%\" fill}; [ ! -f "$_apf" ] || printf '%s\n' "$_apl"
     done > "$ART_STILLS_CONF.keep" 2>/dev/null || return 0
     if [ "$(cat "$ART_STILLS_CONF.keep")" = "$(art_stills_lines)" ]; then rm -f "$ART_STILLS_CONF.keep"; else art_stills_write < "$ART_STILLS_CONF.keep"; rm -f "$ART_STILLS_CONF.keep"; fi

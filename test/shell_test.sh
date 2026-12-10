@@ -3701,6 +3701,12 @@ rm -f "$H/still-here.png" "$H/still\"q.png"
 alive=''; for t in pipewire wireplumber pipewire-pulse; do ! kill -0 "$(cat "$HOME/$t.pid")" 2>/dev/null || alive="$alive $t"; done
 [ -z "$alive" ] && ok "desktop: all three stop when sway ends, waited for" || bad "sound stop" "still running:$alive"
 for t in pipewire wireplumber pipewire-pulse; do kill "$(cat "$HOME/$t.pid")" 2>/dev/null || :; done
+# a file holding only a line of another shape whose picture is there (written before the shape was held, or by hand): it goes too
+printf 'x' > "$H/still\"q.png"; { echo '# rendered by spark-shell: each screen'"'"'s own still'; echo "output \"DP-5\" bg \"$H/still\"q.png\" fill"; } > "$HOME/.config/spark-shell/stills.conf"
+rc=0; TEST_TTY=/dev/tty1 XDG_RUNTIME_DIR=$H/rt env -u WAYLAND_DISPLAY PATH="$H/lx:$PATH" sh "$SH" desktop >/dev/null 2>&1 || rc=$?
+[ -z "$(grep -v '^#' "$HOME/.config/spark-shell/stills.conf")" ] && ok "desktop: a stills.conf holding only a line of another shape, its picture there, keeps none of it" || bad "stills shape kept" "$(cat "$HOME/.config/spark-shell/stills.conf" 2>&1)"
+for t in pipewire wireplumber pipewire-pulse; do kill "$(cat "$HOME/$t.pid" 2>/dev/null)" 2>/dev/null || :; done; rm -f "$HOME"/*.pid "$H/rt/pipewire-0"
+rm -f "$H/still\"q.png"
 printf '#!/bin/sh\nsleep 1; for t in pipewire wireplumber pipewire-pulse; do [ -f "$HOME/$t.pid" ] && kill -0 "$(cat "$HOME/$t.pid")" 2>/dev/null && echo "$t runs" >&2; done; exit 0\n' > "$H/.local/bin/sway"
 # the Void handbook's way: pipewire.conf.d files have PipeWire start WirePlumber and its PulseAudio server itself
 rm -f "$HOME"/*.pid "$H/rt/pipewire-0"; mkdir -p "$H/root/etc/pipewire/pipewire.conf.d"
