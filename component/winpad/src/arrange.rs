@@ -23,7 +23,7 @@ pub fn ordered(pins: &[String], wins: &[(i64, String)], moved: &[i64]) -> Vec<Ce
 }
 
 /// The windows of a pinned app, oldest first: what its icon holds.
-pub fn held<'a>(app: &str, wins: &'a [(i64, String)]) -> Vec<i64> {
+pub fn held(app: &str, wins: &[(i64, String)]) -> Vec<i64> {
     wins.iter().filter(|(_, a)| a == app).map(|(id, _)| *id).collect()
 }
 

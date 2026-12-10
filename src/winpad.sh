@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- winpad
-# sets: WINPAD_BIN WINPAD_KEEP WINPAD_LOOK_KEYS
+# sets: WINPAD_BIN WINPAD_KEEP WINPAD_LOOK_KEYS WINPAD_PINS_MOST
 # reads: BAR_PID DIALOG_URL OS PANEL_SEP REPO STATE_DIR TERM_APP_PREFIX TERM_NAME TMP WM_NAME
 WINPAD_BIN=${XDG_DATA_HOME:-$HOME/.local/share}/spark-shell/spark-winpad
 winpad_lock() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-winpad.pid"; }   # the pad's lock, its pid inside
@@ -302,11 +302,11 @@ layout_pad() {   # layout_pad [keys|toggle|place PLACE WIDTH SIDE [HEIGHT]|band 
                 echo "$(tl 'the pad has %s %s: %s' "$_pdn" "$_pdw" "$(cut -f2 "$TMP/pad" | paste -sd, - | sed 's/,/, /g')")"; fi ;;
         start) winpad_pid >/dev/null || ! winpad_here || ! sparkbar_draws || sparkbar_wait   # sway starts the bar and the pad at once at login: where spark's bar draws, its lock first, two seconds at most, so a pad keeping its strip starts after the bar
             winpad_wake ;;   # resident: it sets the buttons on each title and keeps the focus order
-        keys) [ "$_pdn" != 0 ] || refuse "$(tl 'no window is on the pad')"
+        keys) [ "$_pdn" != 0 ] || [ -n "$(winpad_pins)" ] || refuse "$(tl 'no window is on the pad')"   # a pinned app stays on the pad with no window (#a4-pad-arrange)
             if _pdp=$(winpad_pid); then kill -USR1 "$_pdp" 2>/dev/null || :
             elif ! winpad_run --keys; then layout_window restore; return; fi   # no pad here: the window minimized last comes back
             echo "$(tl 'the pad has the keys: Enter brings the window back, Esc leaves')" ;;
-        toggle) [ "$_pdn" != 0 ] || refuse "$(tl 'no window is on the pad')"
+        toggle) [ "$_pdn" != 0 ] || [ -n "$(winpad_pins)" ] || refuse "$(tl 'no window is on the pad')"
             if _pdp=$(winpad_pid); then
                 if winpad_hidden; then _pds='back in sight'; else _pds=hidden; fi
                 kill -USR2 "$_pdp" 2>/dev/null || :

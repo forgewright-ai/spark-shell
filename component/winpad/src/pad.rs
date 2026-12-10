@@ -927,6 +927,8 @@ pub enum Key {
     Tab,
     /// 1 to 9: the item at that place, counted from 1.
     Digit(usize),
+    /// p: the lit icon's app pinned, or unpinned (#a4-pad-arrange).
+    Pin,
 }
 
 impl Key {
@@ -944,6 +946,7 @@ impl Key {
             0xff1b => Key::Escape,
             0xff09 => Key::Tab,
             0x31..=0x39 => Key::Digit((sym - 0x30) as usize),
+            0x70 => Key::Pin,
             _ => return None,
         })
     }
@@ -961,6 +964,7 @@ impl Key {
             1 => Key::Escape,
             15 => Key::Tab,
             2..=10 => Key::Digit((code - 1) as usize),
+            25 => Key::Pin,
             _ => return None,
         })
     }
@@ -972,6 +976,8 @@ pub enum KeyAct {
     Pick(usize),
     /// A cell's window back, or a group's list opened.
     Choose(usize),
+    /// A cell's app pinned, or unpinned when it is (#a4-pad-arrange).
+    Pin(usize),
     Leave,
     Nothing,
 }
@@ -1003,6 +1009,7 @@ pub fn key(k: Key, sel: usize, n: usize, cols: usize) -> KeyAct {
         Key::Escape => KeyAct::Leave,
         Key::Digit(d) if (1..=n).contains(&d) => KeyAct::Choose(d - 1),
         Key::Digit(_) => KeyAct::Nothing,
+        Key::Pin => KeyAct::Pin(sel),
     }
 }
 
@@ -1031,7 +1038,7 @@ pub fn list_key(k: Key, sel: usize, n: usize) -> ListAct {
         Key::Enter => ListAct::Restore(sel),
         Key::Escape => ListAct::Close,
         Key::Digit(d) if (1..=n).contains(&d) => ListAct::Restore(d - 1),
-        Key::Digit(_) => ListAct::Nothing,
+        Key::Digit(_) | Key::Pin => ListAct::Nothing,
     }
 }
 
@@ -1133,6 +1140,16 @@ pub fn icon_paths(catalog: &Value) -> Vec<(String, String)> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn p_pins_the_lit_icon_and_does_nothing_in_a_groups_list() {
+        assert_eq!(Key::of_sym(0x70), Some(Key::Pin));
+        assert_eq!(Key::of_evdev(25), Some(Key::Pin));
+        assert_eq!(key(Key::Pin, 2, 4, 4), KeyAct::Pin(2));
+        assert_eq!(key(Key::Pin, 9, 4, 4), KeyAct::Pin(3), "the last when the pick ran past it");
+        assert_eq!(key(Key::Pin, 0, 0, 4), KeyAct::Nothing, "an empty pad pins nothing");
+        assert_eq!(list_key(Key::Pin, 1, 3), ListAct::Nothing);
+    }
 
     #[test]
     fn a_pin_is_its_apps_desktop_id_and_stands_first_with_or_without_a_window() {

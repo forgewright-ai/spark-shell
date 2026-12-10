@@ -45,6 +45,7 @@ const MISSES: u32 = 10;
 /// The layer shell namespace: what sway's rules and tools call the surface.
 const NAMESPACE: &str = "spark-winpad";
 const BTN_LEFT: u32 = 0x110;
+const BTN_RIGHT: u32 = 0x111;
 /// How long the tree is read every tick after an event.
 const BURST: Duration = Duration::from_secs(2);
 /// The least width at a side spark-shell keeps (WINPAD_SIDE_WIDTH, 36 to 9999): a column's cell is narrower at a
@@ -484,7 +485,12 @@ impl App {
     }
 
     fn visible(&self) -> bool {
-        !self.wins.is_empty() && (!self.hidden || self.keys.is_some())
+        self.has_cells() && (!self.hidden || self.keys.is_some())
+    }
+
+    /// Whether the pad has a cell to show: a window waiting, or a pinned app, which stays with none (#a4-pad-arrange).
+    fn has_cells(&self) -> bool {
+        !self.wins.is_empty() || !self.cfg.pins.is_empty()
     }
 
     /// The pad on a screen: in sight, the screen not at rest, and a pad whose place is the bar not waiting for it.
@@ -1085,7 +1091,7 @@ impl App {
         let added = wins.len() > self.wins.len();
         self.wins = wins;
         self.resting = resting;
-        if self.wins.is_empty() {
+        if !self.has_cells() {
             self.keys = None;
         }
         // the keys go back when their screen starts to rest, as the bar's do: kept, the pad would take the
@@ -1101,7 +1107,7 @@ impl App {
             self.sel = cells.saturating_sub(1);
         }
         self.sel = self.sel.min(cells.saturating_sub(1));
-        if self.keys_wanted && !self.wins.is_empty() {
+        if self.keys_wanted && self.has_cells() {
             self.keys_wanted = false;
             self.keys_on();
             if let Some(id) = self.want.take() {
@@ -1212,7 +1218,7 @@ impl App {
     /// the newest picked. Not on a screen at rest, nor under a full-screen window, where it is not seen, and not
     /// kept for when it is back.
     pub fn keys_on(&mut self) {
-        if self.wins.is_empty() {
+        if !self.has_cells() {
             self.keys_wanted = true;
             return;
         }
@@ -1346,7 +1352,23 @@ impl App {
             self.open_list(oi, i, &item);
         } else if let Some(&w) = item.wins.first() {
             self.restore(w, oi);
+        } else if let Some(pin) = item.pin.as_deref() {
+            start(&self.cfg.spark_shell, pin);
         }
+    }
+
+    /// A cell's app pinned, or unpinned when it is (#a4-pad-arrange): the shell writes the setting with its receipt
+    /// and starts the pad again with it, as a look change does.
+    fn toggle_pin(&mut self, i: usize, oi: usize) {
+        let Some(item) = self.outs.get(oi).and_then(|o| o.surf.as_ref()).and_then(|s| s.items.get(i)).cloned() else {
+            return;
+        };
+        let (verb, id) = match (&item.pin, item.wins.first()) {
+            (Some(pin), _) => ("unpin", pin.clone()),
+            (None, Some(&w)) => ("pin", self.wins[w].app.clone()),
+            (None, None) => return,
+        };
+        spawn(&self.cfg.spark_shell, &["desktop", "pad", verb, &id]);
     }
 
     /// A group's list opened beside its icon, the newest picked. It takes the keyboard for Enter and Esc when the
@@ -1471,7 +1493,7 @@ impl App {
 
     fn draw(&mut self, oi: usize) {
         let Some(s) = self.outs[oi].surf.as_ref() else { return };
-        if !s.configured || s.size.0 <= 0 || s.size.1 <= 0 || self.wins.is_empty() {
+        if !s.configured || s.size.0 <= 0 || s.size.1 <= 0 || !self.has_cells() {
             return;
         }
         let (Some(shape), size) = (s.shape, s.size) else { return };
@@ -1631,6 +1653,11 @@ impl App {
                         };
                         c.text(ix, iy, side_px, side_px, &letter, look.fg, true, Align::Center);
                     }
+                }
+                // a pinned app with no window waiting is drawn faded (#a4-pad-arrange, the founder's P1): its cell's
+                // own ground laid over the icon, so it reads lighter, lit or not
+                if it.wins.is_empty() && it.pin.is_some() {
+                    c.fill(ix, iy, side_px, side_px, if lit_here { look.lit } else { look.ground }, PIN_FADE);
                 }
                 // a group's count, circled and filled, in the accent over the icon's top right corner
                 if let Some(ch) = pad::badge(it.wins.len()) {
@@ -2069,6 +2096,7 @@ impl App {
                 self.dirty = true;
             }
             KeyAct::Choose(i) => self.choose(i, oi),
+            KeyAct::Pin(i) => self.toggle_pin(i, oi),
             // Esc: sway gives the keyboard to the last window in sight; with every window on the pad, the pad keeps it
             KeyAct::Leave => {
                 if self.ipc.tree().map_or(true, |t| crate::sway::any_visible(&t)) {
@@ -2458,6 +2486,14 @@ impl PointerHandler for App {
                     self.motion(oi, ev.position);
                 }
                 PointerEventKind::Press { button: BTN_LEFT, .. } => self.press(oi, ev.position),
+                // a right click on an icon pins its app, or unpins it (#a4-pad-arrange)
+                PointerEventKind::Press { button: BTN_RIGHT, .. } => {
+                    if let (Some(o), None) = (oi, self.drag.as_ref()) {
+                        if let Hit::Item(i) = self.hit_at(o, ev.position) {
+                            self.toggle_pin(i, o);
+                        }
+                    }
+                }
                 PointerEventKind::Release { button: BTN_LEFT, .. } => self.release(oi, ev.position),
                 _ => {}
             }
@@ -2546,6 +2582,67 @@ fn bar_runs(state: &Path) -> bool {
     std::fs::read(format!("/proc/{}/cmdline", pid.trim())).is_ok_and(|c| c.windows(9).any(|w| w == b"spark-bar"))
 }
 
+/// How much of its cell's ground covers a pinned app with no window waiting (#a4-pad-arrange, P1).
+const PIN_FADE: f64 = 0.6;
+
+/// Home's own launch request for a pinned app (#a4-pad-arrange): the id goes to the apps adapter as JSON data on its
+/// input, no shell, and the adapter checks it against the app list again before it starts anything. A start that
+/// fails says so on a card, as the pad has no line of its own to say it on.
+fn start(spark_shell: &str, pin: &str) {
+    let id = if pin.ends_with(".desktop") {
+        pin.to_string()
+    } else {
+        format!("{pin}.desktop")
+    };
+    let request = serde_json::json!({"op": "launch", "id": id, "mode": "default"}).to_string();
+    let adapter = std::fs::canonicalize(spark_shell)
+        .unwrap_or_else(|_| spark_shell.into())
+        .parent()
+        .unwrap_or(std::path::Path::new("."))
+        .join("lib/apps.py");
+    let name = pin.strip_suffix(".desktop").unwrap_or(pin).to_string();
+    std::thread::spawn(move || {
+        if let Some(why) = launch_error(&adapter, &request) {
+            let _ = std::process::Command::new("notify-send")
+                .args(["-a", "spark-shell", "-c", "apps", "--", &format!("{name} did not start"), &why])
+                .stdin(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status();
+        }
+    });
+}
+
+/// The adapter's answer to a launch: None when it started, else why not, in its own words.
+fn launch_error(adapter: &std::path::Path, request: &str) -> Option<String> {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+    let mut child = match Command::new("python3")
+        .arg(adapter)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+    {
+        Ok(c) => c,
+        Err(e) => return Some(e.to_string()),
+    };
+    if let Some(mut i) = child.stdin.take() {
+        let _ = i.write_all(request.as_bytes());
+    }
+    let out = child.wait_with_output().ok()?;
+    let answer: serde_json::Value = serde_json::from_slice(&out.stdout).unwrap_or_default();
+    answer["error"].as_str().map(|e| e.chars().take(200).collect())
+}
+
+/// A pinned cell's app, as its windows name it: the desktop id without ".desktop" (#a4-pad-arrange).
+fn pin_app(it: &Item) -> String {
+    it.pin
+        .as_deref()
+        .map(|p| p.strip_suffix(".desktop").unwrap_or(p).to_string())
+        .unwrap_or_default()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -2590,12 +2687,4 @@ mod tests {
         assert!(!is_status_loop(b"vim\0bar status\0"));
         assert!(!is_status_loop(b""));
     }
-}
-
-/// A pinned cell's app, as its windows name it: the desktop id without ".desktop" (#a4-pad-arrange).
-fn pin_app(it: &Item) -> String {
-    it.pin
-        .as_deref()
-        .map(|p| p.strip_suffix(".desktop").unwrap_or(p).to_string())
-        .unwrap_or_default()
 }
