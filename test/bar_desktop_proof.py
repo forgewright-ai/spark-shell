@@ -1275,13 +1275,35 @@ class Desk:
     def touch_on(self):
         """A uinput touchscreen plugged in, mapped to the first screen; the bar once it shows the on-screen keyboard's
         sign, which a touchscreen brings. The bar asks sway for touchscreens twice a minute at most (bar_here_osk), so
-        the sign comes, and goes, up to 30 s and a status line later, and it moves
-        every target left of it: a tap aimed before it lands one target over (v0.212's car, 2026-12-10), so the
-        proof waits for it, and each tap reads its target where it stands then (now)."""
+        on its own the sign comes, and goes, up to two status lines late; the proof asks for a line with the list
+        forgotten (ask_touch_line), and the sign follows in a second or two. It moves every target left of it: a tap
+        aimed before it lands one target over (v0.212's car, 2026-12-10), so each tap reads its target where it
+        stands then (now)."""
         sys.path.insert(0, str(REPO / "test"))
         import touchscreen
         self.finger = touchscreen.Touchscreen(W, H)
-        return self.until(lambda s: any(t.module == "osk" for t in s.parts()), "the on-screen keyboard's sign, a touchscreen plugged in", 45)
+        return self.sign_follows(True)
+
+    def ask_touch_line(self):
+        """The bar's touchscreen list forgotten and a status line asked for, as bar_redraw asks one: SIGUSR1 to the
+        status loop, from its pid file, when that pid is the loop."""
+        (self.home / ".local/state/spark-shell/panel/touch.list").unlink(missing_ok=True)
+        try:
+            pid = int((self.home / ".local/state/spark-shell/bar.pid").read_text().split()[0])
+            if b" bar status" in Path("/proc/%d/cmdline" % pid).read_bytes().replace(b"\0", b" "):
+                os.kill(pid, signal.SIGUSR1)
+        except (OSError, ValueError, IndexError):
+            pass
+
+    def sign_follows(self, plugged):
+        """The on-screen keyboard's sign there (plugged) or gone: asked for, then waited for, its seconds said."""
+        t0 = time.monotonic()
+        self.ask_touch_line()
+        what = "the on-screen keyboard's sign %s" % ("with a touchscreen plugged in" if plugged else "gone with the touchscreen")
+        got = settle(lambda: self.state() and (any(t.module == "osk" for t in self.state().parts()) == plugged), 15)
+        took = time.monotonic() - t0
+        ok(bool(got), "touch: %s, in %.1f s after a line is asked" % (what, took), (self.state() or State("")).brief() if not got else "")
+        return self.until(lambda s: any(t.module == "osk" for t in s.parts()) == plugged, what, 5)
 
     def now(self, ident):
         """A target where it stands now, the bar at rest: what a tap aims at."""
@@ -1292,7 +1314,8 @@ class Desk:
         if self.finger:
             self.finger.close()
             self.finger = None
-        self.until(lambda s: not any(t.module == "osk" for t in s.parts()), "the on-screen keyboard's sign gone with the touchscreen", 45)
+        time.sleep(1)   # sway takes the device's removal
+        self.sign_follows(False)
 
     def button(self, down):
         self.held = bool(down)

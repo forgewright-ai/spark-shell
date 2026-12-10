@@ -740,7 +740,8 @@ jobs:
               "a second finger while the first is down is ignored" "a tap on an icon brings its window back"; do
             [ "$(grep -cF "ok   $line" "$RUNNER_TEMP/touch.log")" = 2 ] || { echo "touch: the touch steps did not run: $line"; exit 1; }
           done
-          for line in "touch: a tap on out's sign mutes" "touch: a second tap unmutes" "touch: a finger arranges a bar module as the mouse does"; do
+          for line in "touch: a tap on out's sign mutes" "touch: a second tap unmutes" "touch: a finger arranges a bar module as the mouse does" \
+              "touch: the on-screen keyboard's sign with a touchscreen plugged in" "touch: the on-screen keyboard's sign gone with the touchscreen"; do
             grep -F "$line" "$RUNNER_TEMP/touch-bar.log" | grep -q "^  ok " || { echo "touch: the bar's touch steps did not run: $line"; exit 1; }
           done
           for line in "a tap on a task row of Help opens its page" "a tap on the key bar's back chip comes back to Help"; do
