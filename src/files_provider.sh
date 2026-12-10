@@ -136,14 +136,14 @@ files_trashed() {   # files_trashed PATH [ITEM] -> the name under files/ the tra
 files_restore() {   # files_restore PATH [ITEM] -> one line: ITEM, else the newest file the trash holds from PATH, put back where it was
     _ftd=$(files_trash_dir "$1") || { echo "$(tl 'no trash holds %s' "${1##*/}")"; return 1; }
     [ ! -e "$1" ] && [ ! -L "$1" ] || { echo "$(tl '%s already exists' "${1##*/}")"; return 1; }
-    _frn=$(files_trashed "$1" "${2:-}"); [ -n "$_frn" ] || { echo "$(tl 'the trash holds nothing from %s' "${1##*/}")"; return 1; }
+    _frn=$(files_trashed "$1" "${2:-}"); [ -n "$_frn" ] || { echo "$(tl 'the trash holds nothing from %s' "${1##*/}")"; return 2; }
     ( files_trash_in files && mv -- "./$_frn" "$1" ) || { echo "$(tl 'could not bring %s back' "${1##*/}")"; return 1; }
     ( files_trash_in info && rm -f -- "./$_frn.trashinfo" ) || :
     echo "$(tl '%s is back' "${1##*/}")"
 }
 files_purge() {   # files_purge PATH [ITEM] -> one line: ITEM, else the newest file the trash holds from PATH, deleted for good, its record with it
     _ftd=$(files_trash_dir "$1") || { echo "$(tl 'no trash holds %s' "${1##*/}")"; return 1; }
-    _frn=$(files_trashed "$1" "${2:-}"); [ -n "$_frn" ] || { echo "$(tl 'the trash holds nothing from %s' "${1##*/}")"; return 1; }
+    _frn=$(files_trashed "$1" "${2:-}"); [ -n "$_frn" ] || { echo "$(tl 'the trash holds nothing from %s' "${1##*/}")"; return 2; }
     ( files_trash_in files && rm -rf -- "./$_frn" ) && ( files_trash_in info && rm -f -- "./$_frn.trashinfo" ) || { echo "$(tl 'could not delete %s' "${1##*/}")"; return 1; }
     echo "$(tl '%s is deleted for good' "${1##*/}")"
 }
@@ -316,18 +316,21 @@ files_call_search() {   # files_call_search ID TOOL ARGUMENTS -- find (names) or
     if [ "$_fsc" -eq 0 ]; then if [ "$_fk" = find ]; then files_result "$1" "nothing under your home is named $_fsw"; else files_result "$1" "no text file under your home says $_fsw"; fi; return 0; fi
     if [ "$_fk" = find ]; then files_result "$1" "$_fsc named $_fsw" '' '' "open=$_fsu"; else files_result "$1" "$_fsc say $_fsw" '' '' "open=$_fsu"; fi
 }
-files_call_trashed() {   # files_call_trashed ID TOOL ARGUMENTS -- restore brings one back from the trash to the path it had; purge deletes it for good (no undo)
+files_call_trashed() {   # files_call_trashed ID TOOL ARGUMENTS -- restore brings one back from the trash to the path it had; purge deletes it for good (no undo). A file the trash no longer holds is cancelled, not failed: nothing was done, and a selection counts it as skipped (#a4-trash-select)
     _ff=$_fa; case $_ff in /*) ;; *) provide_refuse "$1" "files: that is not a path in the folders given"; return 0 ;; esac
     _ffd=$(files_ok "$(dirname "$_ff")" dir) || { provide_refuse "$1" "files: that is not a folder in the folders given"; return 0; }
     files_name_ok "${_ff##*/}" || { provide_refuse "$1" "files: that is not a name in the folders given"; return 0; }
     _fit=$(printf '%s' "$3" | jq -r '.item // ""')
     if [ "$2" = files_restore ]; then
-        _fo=$(files_restore "$_ffd/${_ff##*/}" "$_fit") || { provide_refuse "$1" "files: $_fo"; return 0; }
+        _fo=$(files_restore "$_ffd/${_ff##*/}" "$_fit") || { files_trashed_refuse "$1" $? "$_fo"; return 0; }
         files_result "$1" "$_fo" files_trash "$(jq -cn --arg p "$_ffd/${_ff##*/}" '{path: $p}')"
     else
-        _fo=$(files_purge "$_ffd/${_ff##*/}" "$_fit") || { provide_refuse "$1" "files: $_fo"; return 0; }
+        _fo=$(files_purge "$_ffd/${_ff##*/}" "$_fit") || { files_trashed_refuse "$1" $? "$_fo"; return 0; }
         files_result "$1" "$_fo"
     fi
+}
+files_trashed_refuse() {   # files_trashed_refuse ID CODE WORDS -- code 2: the trash holds it no longer, so nothing was done
+    if [ "$2" -eq 2 ]; then provide_refuse "$1" "files: $3" cancelled; else provide_refuse "$1" "files: $3"; fi
 }
 files_call_new() {   # files_call_new ID TOOL ARGUMENTS -- a folder, or an empty text file opened in the editor
     _fn=$(files_new_ok "$_fa" "$_fnm") || { provide_refuse "$1" "files: $_fn"; return 0; }

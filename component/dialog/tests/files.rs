@@ -55,6 +55,7 @@ fn tools() -> Value {
         ),
         one("files_trash", "files trash PATH", json!({"path": path}), vec!["path"], false),
         one("files_restore", "files restore PATH", json!({"path": path}), vec!["path"], false),
+        one("files_purge", "files purge PATH", json!({"path": path}), vec!["path"], true),
         one(
             "files_new_folder",
             "files new-folder PATH",
@@ -407,7 +408,7 @@ fn insert_checks_the_lit_row_moves_the_bar_down_and_the_status_row_counts() {
     // not on the trash, the summary row, a drive or ..
     light_row(&mut app, "trash");
     app.typed(' ');
-    assert_eq!(app.reply.as_ref().map(|r| r.text.as_str()), Some("only a file or a folder can be selected"));
+    assert_eq!(app.reply.as_ref().map(|r| r.text.as_str()), Some("this row can't be selected"));
     assert_eq!(lit(&app).as_deref(), Some("trash"), "the bar stays");
     light_row(&mut app, "STICK");
     app.typed(' ');
@@ -885,6 +886,14 @@ fn files_stub(calls: Calls, also: Vec<&'static str>, refuse: Vec<&'static str>, 
             let name = v.pointer("/params/name").and_then(Value::as_str).unwrap_or("").to_string();
             let path = v.pointer("/params/arguments/path").and_then(Value::as_str).unwrap_or("").to_string();
             let file = path.rsplit('/').next().unwrap_or("").to_string();
+            if file == "gone.txt" {
+                // the trash holds it no longer: the shell cancels, nothing done (#a4-trash-select)
+                let said = "files: the trash holds nothing from gone.txt";
+                return send(result(
+                    &v["id"],
+                    json!({"content": [{"type": "text", "text": said}], "structuredContent": {"status": "cancelled", "receipt": said}, "isError": true}),
+                ));
+            }
             if refuse.contains(&file.as_str()) {
                 return send(result(
                     &v["id"],
@@ -901,6 +910,8 @@ fn files_stub(calls: Calls, also: Vec<&'static str>, refuse: Vec<&'static str>, 
                     json!({"receipt": format!("{} moved to ~/pictures", file), "undo": {"name": "files_move", "arguments": {"path": format!("{}/{}", to, file), "to": from}}})
                 }
                 "files_trash" => json!({"receipt": format!("{} is in the trash", file), "undo": {"name": "files_restore", "arguments": {"path": path}}}),
+                "files_restore" => json!({"receipt": format!("{} is back", file), "undo": {"name": "files_trash", "arguments": {"path": path}}}),
+                "files_purge" => json!({"receipt": format!("{} is deleted for good", file)}),
                 "files_rename" => {
                     let new = v.pointer("/params/arguments/name").and_then(Value::as_str).unwrap_or("").to_string();
                     let dir = path.rsplit_once('/').map(|(d, _)| d.to_string()).unwrap_or_default();
@@ -1818,17 +1829,139 @@ fn copy_to_a_pane_whose_rows_have_not_come_says_a_moment() {
     );
 }
 
+/// The trash with these files in it, each with its restore and its delete for good, as the shell lists them.
+fn trash_of(names: &[&str]) -> Value {
+    let mut rows: Vec<Value> = names
+        .iter()
+        .map(|n| json!({"id": format!("files:trashed:{}", n), "sign": "blank", "text": n, "columns": ["3 B", "today", "docs"], "kind": "trashed", "args": {"path": format!("/data/me/docs/{}", n)}}))
+        .collect();
+    rows.push(json!({"id": "files:here", "sign": "opens", "text": format!("the trash \u{b7} {} items", names.len()), "columns": [], "more": [{"name": "files_empty", "arguments": {}, "said": "empty the trash"}]}));
+    json!({"title": "trash", "kinds": {"trashed": {"tool": {"name": "files_restore", "said": "restore"}, "more": [{"name": "files_purge", "said": "delete for good"}]}}, "rows": rows, "short": []})
+}
+
+/// Each named row checked with Space, in the trash on screen.
+fn check_all(app: &mut App, names: &[&str]) {
+    for n in names {
+        light_row(app, n);
+        app.typed(' ');
+    }
+}
+
 #[test]
-fn a_trashed_row_is_not_checkable() {
+fn space_checks_a_trashed_row_as_any_file_and_its_actions_are_restore_and_delete_for_good() {
+    // #a4-trash-select, the successor of a_trashed_row_is_not_checkable: Space checks and unchecks a trashed row
     let mut app = files_app();
-    at(&mut app, TRASH, trash_rows());
+    at(&mut app, TRASH, trash_of(&["a.txt", "b.pdf", "c.zip"]));
     app.came_from.push(View::Folder(0, HOME.into()));
-    light_row(&mut app, "old.txt");
+    check_all(&mut app, &["a.txt", "b.pdf"]);
+    assert!(app.files.checked("files:trashed:a.txt") && app.files.checked("files:trashed:b.pdf"));
+    light_row(&mut app, "a.txt");
     app.typed(' ');
-    assert_eq!(app.reply.as_ref().map(|r| r.text.as_str()), Some("only a file or a folder can be selected"));
-    assert!(!app.files_checks_any());
+    assert!(!app.files.checked("files:trashed:a.txt"), "Space again unchecks it");
+    check_all(&mut app, &["a.txt", "c.zip"]);
     app.hint_key(HintKey::Actions);
-    assert!(!labels(&app).contains(&"check".to_string()), "{:?}", labels(&app));
+    let l = labels(&app);
+    assert!(l.contains(&"restore".to_string()) && l.contains(&"delete for good".to_string()), "{:?}", l);
+    assert!(
+        !l.contains(&"copy path".to_string()) && !l.contains(&"trash".to_string()),
+        "a trashed file has no path and is trashed already: {:?}",
+        l
+    );
+}
+
+#[test]
+fn restore_on_three_selected_rows_is_one_receipt_and_its_undo_puts_them_all_back() {
+    let (mut app, rx, calls) = started(vec![], vec![]);
+    at(&mut app, TRASH, trash_of(&["a.txt", "b.pdf", "c.zip"]));
+    check_all(&mut app, &["a.txt", "b.pdf", "c.zip"]);
+    app.hint_key(HintKey::Actions);
+    page_row(&mut app, "restore");
+    app.enter();
+    assert!(pump(&mut app, &rx, |a| a.files.batch.is_none() && a.running.is_none()));
+    let r = app.reply.clone().unwrap();
+    assert_eq!((r.text.as_str(), r.undo), ("3 files restored", true));
+    assert!(tool_calls(&calls).iter().all(|c| c["name"] == "files_restore"));
+    assert!(app.mode == Mode::Normal, "a restore asks nothing");
+    // its undo: all three back in the trash, in one step
+    app.undo_now();
+    assert!(pump(&mut app, &rx, |a| a.files.batch.is_none() && a.running.is_none()));
+    let c = tool_calls(&calls);
+    assert_eq!(c.len(), 6);
+    assert!(c[3..].iter().all(|x| x["name"] == "files_trash"), "{:?}", c);
+}
+
+#[test]
+fn a_restore_whose_place_is_taken_leaves_that_file_and_one_gone_from_the_trash_is_skipped() {
+    let (mut app, rx, calls) = started(vec![], vec!["b.pdf"]);
+    at(&mut app, TRASH, trash_of(&["a.txt", "b.pdf", "gone.txt"]));
+    check_all(&mut app, &["a.txt", "b.pdf", "gone.txt"]);
+    app.hint_key(HintKey::Actions);
+    page_row(&mut app, "restore");
+    app.enter();
+    assert!(pump(&mut app, &rx, |a| a.files.batch.is_none() && a.running.is_none()));
+    let r = app.reply.clone().unwrap();
+    assert_eq!((r.text.as_str(), r.undo), ("1 of 2 restored, 1 skipped, 1 refused: b.pdf already exists", true));
+    // the undo takes back the one restored, and nothing else
+    app.undo_now();
+    assert!(pump(&mut app, &rx, |a| a.running.is_none()));
+    let c = tool_calls(&calls);
+    assert_eq!(c.iter().filter(|x| x["name"] == "files_trash").count(), 1, "{:?}", c);
+}
+
+#[test]
+fn delete_for_good_on_three_selected_rows_asks_once_with_their_names_and_f8_does_the_same() {
+    let names = ["a.txt", "b.pdf", "c.zip", "d.png", "e.md"];
+    for by_key in [false, true] {
+        let (mut app, rx, calls) = started(vec![], vec![]);
+        at(&mut app, TRASH, trash_of(&names));
+        check_all(&mut app, &names);
+        if by_key {
+            app.hint_key(HintKey::Trash);
+        } else {
+            app.hint_key(HintKey::Actions);
+            page_row(&mut app, "delete for good");
+            app.enter();
+        }
+        assert!(matches!(app.mode, Mode::Confirm(_)), "one question for all");
+        let words: Vec<String> = app
+            .items()
+            .iter()
+            .filter_map(|it| match it {
+                Item::Heading(t) => Some(t.clone()),
+                Item::Text(t, _) => Some(t.trim().to_string()),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(words.join(" "), "delete 5 for good? a.txt, b.pdf, c.zip and 2 more. this can't be undone");
+        assert!(tool_calls(&calls).is_empty(), "nothing runs before the yes");
+        // the yes: the verb's row
+        app.light(app.picks().iter().position(|it| matches!(it, Item::Question(true))).unwrap());
+        app.enter();
+        assert!(pump(&mut app, &rx, |a| a.files.batch.is_none() && a.running.is_none()));
+        assert!(app.mode == Mode::Normal, "asked once: the other four ask nothing");
+        let r = app.reply.clone().unwrap();
+        assert_eq!((r.text.as_str(), r.undo), ("5 files deleted for good; this can't be undone", false));
+        let c = tool_calls(&calls);
+        assert_eq!(c.len(), 5);
+        assert!(c.iter().all(|x| x["name"] == "files_purge"));
+    }
+}
+
+#[test]
+fn a_batch_purge_let_go_at_its_question_changes_nothing() {
+    let (mut app, _rx, calls) = started(vec![], vec![]);
+    at(&mut app, TRASH, trash_of(&["a.txt", "b.pdf", "c.zip"]));
+    check_all(&mut app, &["a.txt", "b.pdf", "c.zip"]);
+    app.hint_key(HintKey::Trash);
+    assert!(matches!(app.mode, Mode::Confirm(_)));
+    app.escape();
+    assert!(app.mode == Mode::Normal && app.files.batch.is_none() && app.queue.is_empty());
+    assert!(app.reply.is_none(), "nothing ran, nothing is said: {:?}", app.reply);
+    assert!(tool_calls(&calls).is_empty());
+    assert!(
+        ["a.txt", "b.pdf", "c.zip"].iter().all(|n| app.files.checked(&format!("files:trashed:{}", n))),
+        "the checks stay"
+    );
 }
 
 // ---- v0.125.1: Space checks (#224); the rows' air (#223). F3 previews
@@ -2212,7 +2345,7 @@ fn back_in_files_is_esc_backspace_left_and_the_header() {
 #[test]
 fn every_key_on_every_kind_of_row_acts_or_says_why() {
     const ACT: &str = "nothing to act on: light a file or a folder, or select some";
-    const NO_ROW: &str = "only a file or a folder can be selected";
+    const NO_ROW: &str = "this row can't be selected";
     let lit_at = |text: &str, uri: &str, rows: Value| {
         let mut app = files_app();
         at(&mut app, uri, rows);
@@ -2227,7 +2360,6 @@ fn every_key_on_every_kind_of_row_acts_or_says_why() {
         ("..", DOCS, docs_rows(), "nothing to copy here"),
         ("the next page", HOME, home.clone(), "nothing to copy here"),
         ("STICK", HOME, home.clone(), "nothing to copy here"),
-        ("old.txt", TRASH, trash_rows(), "nothing to copy here"),
     ];
     for (row, uri, rows, path) in kinds {
         for (key, words) in [

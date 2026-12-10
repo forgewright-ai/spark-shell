@@ -760,6 +760,39 @@ wait $!
         self.assertNotIn("fractional", path.read_text())
         self.assertNotIn("inexact", path.read_text())
 
+    def test_a_file_gone_from_the_trash_is_cancelled_and_a_taken_place_fails(self):
+        """#a4-trash-select: a selection's restore or purge of a file the trash holds no longer did nothing, so it is
+        cancelled, which the dialog counts as skipped; a restore whose place is taken is refused, and the file stays."""
+        home = self.home
+        (home / "a.txt").write_text("a\n")
+        root = home.resolve()
+        self.env["SPARK_SHELL_NO_UDISKS"] = "1"
+        self.env["SPARK_SHELL_NO_GIO"] = "1"
+        roots = {"jsonrpc": "2.0", "id": "roots", "result": {"roots": [{"uri": "file://" + str(root)}]}}
+        init = rpc(0, "initialize", protocolVersion="2025-06-18", capabilities={"roots": {}}, clientInfo={"name":"test","version":"0"})
+        initialized = {"jsonrpc": "2.0", "method": "notifications/initialized"}
+        def session(*calls):
+            packets = [init, initialized, roots] + list(calls)
+            result = subprocess.run([sys.executable, str(REPO / "test/mcp_client.py"), "sh", str(PROGRAM), "provide", "files"], env=self.env,
+                                    input="".join(json.dumps(p) + "\n" for p in packets), text=True, capture_output=True, timeout=45)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return {p["id"]: p for p in map(json.loads, result.stdout.splitlines()) if "id" in p and p["id"] != "roots"}
+        replies = session(call(1, "files_trash", path=str(root / "a.txt")))
+        self.assertFalse(replies[1]["result"]["isError"])
+        (root / "a.txt").write_text("a new one\n")   # its place is taken meanwhile
+        replies = session(call(2, "files_restore", path=str(root / "a.txt")),
+                          call(3, "files_restore", path=str(root / "never.txt")),
+                          call(4, "files_purge", path=str(root / "never.txt")))
+        taken, gone, gone_purge = (replies[n]["result"] for n in (2, 3, 4))
+        self.assertEqual((taken["isError"], taken["structuredContent"]["status"]), (True, "failed"))
+        self.assertEqual(taken["structuredContent"]["receipt"], "files: a.txt already exists")
+        self.assertEqual((root / "a.txt").read_text(), "a new one\n", "the file in its place stays")
+        trash = Path(self.env["XDG_DATA_HOME"]) / "Trash"
+        self.assertTrue((trash / "files" / "a.txt").exists(), "the trashed one stays in the trash")
+        for r in (gone, gone_purge):
+            self.assertEqual((r["isError"], r["structuredContent"]["status"]), (True, "cancelled"))
+            self.assertEqual(r["structuredContent"]["receipt"], "files: the trash holds nothing from never.txt")
+
     def test_files_rename_move_copy_trash_and_restore_on_a_fixture_home(self):
         home = self.home   # the root is the home itself: its trash is the home's (a folder under it would be a drive's)
         (home / "docs").mkdir(parents=True)

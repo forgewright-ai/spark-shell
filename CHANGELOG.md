@@ -8,6 +8,13 @@
   hand anywhere in Home, never under an open question, and the key bar
   shows it too where it fits. Ctrl+Z can be rebound like any key.
 
+- In the trash, Space selects a file as in any folder. A selection
+  there can be restored with one receipt and one undo, or deleted for
+  good after one question that names the files and says it can't be
+  undone; F8 does the same. A file whose place is taken stays in the
+  trash and is named; one gone meanwhile is counted as skipped. A row
+  that can't be selected now says so.
+
 ## v0.207
 
 - The files page shows how to select: a Select chip with its key

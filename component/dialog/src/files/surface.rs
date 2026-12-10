@@ -571,7 +571,7 @@ impl App {
             _ => None,
         };
         let Some(row) = row.filter(checkable) else {
-            return self.refuse(&spark_theme::lang::tr("only a file or a folder can be selected"));
+            return self.refuse(&spark_theme::lang::tr("this row can't be selected"));
         };
         self.reply = None;
         self.files_toggle(&row.id);
@@ -1263,7 +1263,13 @@ impl App {
         if chosen.is_empty() {
             return self.refuse(&spark_theme::lang::tr("nothing to act on: light a file or a folder, or select some"));
         }
-        if verb == Verb::Trash {
+        // F8 in the trash deletes for good: what is there is trashed already (#a4-trash-select)
+        let verb = if verb == Verb::Trash && chosen.iter().all(trashed) {
+            Verb::Purge
+        } else {
+            verb
+        };
+        if matches!(verb, Verb::Trash | Verb::Restore | Verb::Purge) {
             let transfers = self.files_steps(p, verb, &chosen, None);
             return self.files_start(verb, None, transfers);
         }
@@ -1538,8 +1544,11 @@ impl App {
             }
             return;
         }
-        // the checks go as the batch starts, as one file's do: this is the source's pane, and the end may find another
-        self.files.clear_checks();
+        // the checks go as the batch starts, as one file's do: this is the source's pane, and the end may find another. A
+        // purge's stay until its question is answered yes: one let go changes nothing (#a4-trash-select)
+        if verb != Verb::Purge {
+            self.files.clear_checks();
+        }
         // the batch's undo is its own: the undo standing before it goes, so a refused step can never take it
         self.undo = None;
         self.files.undo_more.clear();
@@ -1553,6 +1562,55 @@ impl App {
         }
         self.queue.extend(steps.into_iter().map(|(s, _)| s));
         self.next_step();
+    }
+
+    /// A batch purge's question answered yes: its other steps ask nothing more, and the checks go (#a4-trash-select).
+    pub(crate) fn files_batch_approve(&mut self, call: &Call) {
+        if let Some(b) = self.files.batch.as_mut().filter(|b| b.owns(call) && b.verb == Verb::Purge) {
+            b.approved = true;
+            self.files.clear_checks();
+        }
+    }
+
+    /// Whether a batch's step was approved with its batch's one question.
+    pub(crate) fn files_batch_approved(&self, call: &Call) -> bool {
+        self.files.batch.as_ref().is_some_and(|b| b.owns(call) && b.approved)
+    }
+
+    /// A batch purge's question let go before its yes: nothing ran, so nothing is said and the checks stay.
+    pub(crate) fn files_batch_unasked(&mut self) -> bool {
+        let Some(b) = self.files.batch.as_ref().filter(|b| b.verb == Verb::Purge && !b.approved) else {
+            return false;
+        };
+        let owned: Vec<Call> = b.steps.iter().map(|(c, _)| c.clone()).collect();
+        self.queue.retain(|s| !owned.contains(&s.call));
+        self.files.batch = None;
+        true
+    }
+
+    /// The question of a batch purge for its step, with its note: None for any other step.
+    pub(crate) fn files_batch_question(&self, call: &Call) -> Option<(String, String)> {
+        self.files
+            .batch
+            .as_ref()
+            .filter(|b| b.owns(call) && b.verb == Verb::Purge && b.steps.len() > 1)
+            .map(|b| b.question())
+    }
+
+    /// A batch's step its provider cancelled (the file was gone from the trash meanwhile): counted as skipped.
+    pub(crate) fn files_step_skipped(&mut self, step: &Step) {
+        let Some(b) = self.files.batch.as_mut() else { return };
+        let Some(k) = b.steps.iter().position(|(c, _)| *c == step.call) else {
+            return;
+        };
+        b.steps.remove(k);
+        b.total -= 1;
+        b.skipped += 1;
+        b.current = None;
+        self.reply = None;
+        if b.steps.is_empty() {
+            self.files_finish_batch();
+        }
     }
 
     /// A batch's step was sent: the march counts it from now.

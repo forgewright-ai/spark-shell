@@ -1706,9 +1706,6 @@ msgstr "aquí no hay nada que enviar a la papelera"
 msgid "nothing to view here"
 msgstr "aquí no hay nada que ver"
 
-msgid "only a file or a folder can be selected"
-msgstr "solo se puede seleccionar un archivo o una carpeta"
-
 msgid "open in app"
 msgstr "abrir en la aplicación"
 
@@ -10304,3 +10301,15 @@ msgstr "no se pudo detener, inténtalo de nuevo"
 
 msgid "the job is still running"
 msgstr "la tarea sigue en curso"
+
+msgid "this row can't be selected"
+msgstr "esta fila no se puede seleccionar"
+
+msgid "this can't be undone"
+msgstr "no se puede deshacer"
+
+msgid "and %d more"
+msgstr "y %d más"
+
+msgid "delete %d for good?"
+msgstr "¿eliminar definitivamente %d?"

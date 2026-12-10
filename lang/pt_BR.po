@@ -1710,9 +1710,6 @@ msgstr "aqui não há nada para mover para a lixeira"
 msgid "nothing to view here"
 msgstr "aqui não há nada para ver"
 
-msgid "only a file or a folder can be selected"
-msgstr "só é possível selecionar um arquivo ou uma pasta"
-
 msgid "open in app"
 msgstr "abrir no aplicativo"
 
@@ -10342,3 +10339,15 @@ msgstr "não foi possível parar, tente de novo"
 
 msgid "the job is still running"
 msgstr "a tarefa ainda está em andamento"
+
+msgid "this row can't be selected"
+msgstr "esta linha não pode ser selecionada"
+
+msgid "this can't be undone"
+msgstr "não pode ser desfeito"
+
+msgid "and %d more"
+msgstr "e mais %d"
+
+msgid "delete %d for good?"
+msgstr "excluir definitivamente %d?"

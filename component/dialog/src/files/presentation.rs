@@ -146,7 +146,16 @@ impl State {
             if holds(Verb::Move) {
                 l.row("move", Action::Transfer(Verb::Move), &k(HintKey::Move));
             }
-            l.row("copy path", Action::CopyPath, &k(HintKey::CopyPath));
+            // a selection in the trash: back where each was, or deleted for good, F8 (#a4-trash-select)
+            if holds(Verb::Restore) {
+                l.row(&spark_theme::lang::tr("restore"), Action::Transfer(Verb::Restore), "");
+            }
+            if holds(Verb::Purge) {
+                l.row(&spark_theme::lang::tr("delete for good"), Action::Transfer(Verb::Purge), &k(HintKey::Trash));
+            }
+            if a.checked.iter().any(|r| super::path_of(r).is_some()) {
+                l.row("copy path", Action::CopyPath, &k(HintKey::CopyPath));
+            }
             if holds(Verb::Trash) {
                 l.row("trash", Action::Transfer(Verb::Trash), &k(HintKey::Trash));
             }

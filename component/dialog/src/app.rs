@@ -3830,6 +3830,15 @@ impl App {
     /// The question's page for a risky step: its line as the heading, what it does in parentheses under it, a row
     /// of air, then the verb's row and keep working.
     fn question_items(&self, step: &Step) -> Vec<Item> {
+        // a batch purge's one question: the count, its names and that it cannot be undone (#a4-trash-select)
+        if let Some((heading, note)) = self.files_batch_question(&step.call) {
+            let mut list = vec![Item::Heading(heading)];
+            for l in crate::ui::wrap(&note, self.col_w().saturating_sub(8).max(10) as usize) {
+                list.push(Item::Text(format!("  {}", l), true));
+            }
+            list.extend([Item::Blank, Item::Question(true), Item::Question(false)]);
+            return list;
+        }
         let mut list = vec![Item::Heading(self.question_line(step))];
         if let Some(note) = self.question_note(step) {
             for l in crate::ui::wrap(&format!("({})", note), self.col_w().saturating_sub(8).max(10) as usize) {
@@ -3852,6 +3861,9 @@ impl App {
     /// The question's words: the row's own text where the step is a row's (`shutdown`), else the step's line
     /// (`close the window firefox`, as spark planned it), lowercase.
     fn question_line(&self, step: &Step) -> String {
+        if self.files_batch_question(&step.call).is_some() {
+            return spark_theme::lang::tr("delete for good").to_string();
+        }
         self.providers
             .get(step.prov)
             .and_then(|p| p.rows.rows.iter().find(|r| r.tool.as_ref() == Some(&step.call)))
@@ -5239,8 +5251,9 @@ impl App {
                 self.input.clear();
                 self.unstash();
                 self.question_left();
-                // a batch's step let go stops the batch with it: the receipt says what was done
-                if self.files.batch.is_some() {
+                // a batch's step let go stops the batch with it: the receipt says what was done. A purge's one question let
+                // go ran nothing: nothing is said, and its checks stay (#a4-trash-select)
+                if !self.files_batch_unasked() && self.files.batch.is_some() {
                     self.files_stop_batch();
                 }
                 self.queue.clear();
@@ -5655,6 +5668,7 @@ impl App {
                 self.unstash();
                 self.hidden = false;
                 self.question_left();
+                self.files_batch_approve(&step.call);
                 self.approved(step);
             }
             return;
@@ -7675,7 +7689,7 @@ impl App {
         if let Err(e) = self.checked(&step) {
             return self.step_refused_early(&step, &e);
         }
-        if self.asks(&tool, &step) {
+        if self.asks(&tool, &step) && !self.files_batch_approved(&step.call) {
             self.stash_draft();
             self.question_back = Some((self.sel, self.in_list));
             self.mode = Mode::Confirm(step);
@@ -7888,6 +7902,8 @@ impl App {
         );
         // a batch's step: its refusal is counted, never the queue's to stop; its receipt is the batch's one (the dialog design notes)
         let batch_step = self.files_batch_owns(&step.call);
+        // a step its provider cancelled did nothing: a selection counts it as skipped (#a4-trash-select)
+        let cancelled = refused && result.as_ref().and_then(|r| r.pointer("/structuredContent/status")).and_then(Value::as_str) == Some("cancelled");
         let mut outcome: Result<(), String> = Ok(());
         let mut fresh = false;
         if let Some(e) = output_error {
@@ -8008,7 +8024,9 @@ impl App {
         if !fresh {
             self.providers[idx].dirty = true;
         }
-        if batch_step {
+        if batch_step && cancelled {
+            self.files_step_skipped(&step);
+        } else if batch_step {
             self.files_step_done(&step, outcome);
         }
         self.next_step();
