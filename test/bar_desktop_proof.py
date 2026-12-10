@@ -1274,13 +1274,14 @@ class Desk:
 
     def touch_on(self):
         """A uinput touchscreen plugged in, mapped to the first screen; the bar once it shows the on-screen keyboard's
-        sign, which a touchscreen brings. The sign comes with the bar's next status line, some seconds on, and moves
+        sign, which a touchscreen brings. The bar asks sway for touchscreens twice a minute at most (bar_here_osk), so
+        the sign comes, and goes, up to 30 s and a status line later, and it moves
         every target left of it: a tap aimed before it lands one target over (v0.212's car, 2026-12-10), so the
         proof waits for it, and each tap reads its target where it stands then (now)."""
         sys.path.insert(0, str(REPO / "test"))
         import touchscreen
         self.finger = touchscreen.Touchscreen(W, H)
-        return self.until(lambda s: any(t.module == "osk" for t in s.parts()), "the on-screen keyboard's sign, a touchscreen plugged in", 30)
+        return self.until(lambda s: any(t.module == "osk" for t in s.parts()), "the on-screen keyboard's sign, a touchscreen plugged in", 45)
 
     def now(self, ident):
         """A target where it stands now, the bar at rest: what a tap aims at."""
@@ -1291,7 +1292,7 @@ class Desk:
         if self.finger:
             self.finger.close()
             self.finger = None
-        self.until(lambda s: not any(t.module == "osk" for t in s.parts()), "the on-screen keyboard's sign gone with the touchscreen", 30)
+        self.until(lambda s: not any(t.module == "osk" for t in s.parts()), "the on-screen keyboard's sign gone with the touchscreen", 45)
 
     def button(self, down):
         self.held = bool(down)
