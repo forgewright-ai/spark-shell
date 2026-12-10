@@ -1025,10 +1025,14 @@ pub enum Item {
     /// A question's two rows (the dialog design notes, v0.127): the verb, which acts, and keep working, which lets the
     /// step go. The page stands in for the typed yes wherever a step is risky.
     Question(bool),
-    /// A row of help (the dialog design notes, v0.127): what you do, and the key that does it, drawn as a chip.
-    Key(String, String),
-    /// A row of help that opens a page (#a4-help): its index among help::opens(), and its words as drawn.
-    HelpGo(usize, String),
+    /// A row of help (the dialog design notes, v0.127): what you do, the key that does it, drawn as a chip, and the page
+    /// its subject belongs to, which Enter opens; none for a reference row, drawn muted (#a4-help-rework).
+    Key(String, String, Option<crate::help::Go>),
+    /// A row of help that opens a page (#a4-help): its index among help::opens(), its words as drawn, and its key where
+    /// the task is one key (#a4-help-rework).
+    HelpGo(usize, String, String),
+    /// This page's row to all of its keys (#a4-help-rework): the subject's English name, and its words as drawn.
+    HelpAll(String, String),
     Model(usize),
     /// A muted line under a page's title.
     Note(String),
@@ -2623,9 +2627,10 @@ impl App {
         }
     }
 
-    /// Help as one page (#a4-help), in its parts: this page's keys under what it is for; the keys by subject; voice;
-    /// the mouse and touch; the common tasks and the checks, each a page Enter opens; the README. Typing filters every
-    /// part at once, here, and sends nothing anywhere; a filter that finds nothing says so, and names the ask key.
+    /// Help as one page (#a4-help, its rework): this page's first keys under what it is for, with a row to all of them;
+    /// the tasks by group, each opening its page, with its key where it is one; the checks; voice; the mouse and touch;
+    /// every key by subject, a key whose subject has a page opening it; the README. Typing filters every part at once,
+    /// here, a task by its group's words too, and sends nothing anywhere; a filter that finds nothing says so.
     fn help_items(&self, list: &mut Vec<Item>) {
         use crate::help::{self, Part};
         let tr = spark_theme::lang::tr;
@@ -2643,53 +2648,59 @@ impl App {
             out.extend(items);
         };
         let rows = self.help_rows();
-        let first = self.help_first();
-        // this page: what it is for, and its keys
-        if let Some(g) = first {
-            let keys: Vec<Item> = rows
-                .iter()
+        let keys_of = |g: &str| -> Vec<Item> {
+            rows.iter()
                 .filter(|(group, w, k)| group == g && keep(&format!("{} {} {}", tr(group), w, k)))
-                .map(|(_, w, k)| Item::Key(w.clone(), k.clone()))
-                .collect();
+                .map(|(group, w, k)| Item::Key(w.clone(), k.clone(), help::subject_page(group)))
+                .collect()
+        };
+        let first = self.help_first();
+        // this page: what it is for, its first keys, and a row to all of them
+        if let Some(g) = first {
+            let keys = keys_of(g);
+            let more = keys.len() > help::PAGE_KEYS;
             let mut items: Vec<Item> = help::purpose(g)
                 .filter(|_| !filtering && !keys.is_empty())
                 .map(|p| Item::Note(tr(p)))
                 .into_iter()
                 .collect();
-            items.extend(keys);
+            items.extend(keys.into_iter().take(help::PAGE_KEYS));
+            if more {
+                items.push(Item::HelpAll(g.to_string(), tr("all keys of this page")));
+            }
             part(&mut out, tr(Part::Page.heading()), items);
         }
-        // the keys, by subject, this page's already said
-        let mut subjects: Vec<String> = vec![];
-        for (g, _, _) in &rows {
-            if Some(g.as_str()) != first && !subjects.contains(g) {
-                subjects.push(g.clone());
+        // the tasks, a heading for each group; then the checks
+        let opens = help::opens();
+        let mut groups: Vec<&str> = vec![];
+        for o in opens.iter().filter(|o| o.part == Part::Tasks) {
+            if !groups.contains(&o.group) {
+                groups.push(o.group);
             }
         }
-        for g in &subjects {
-            let items: Vec<Item> = rows
+        for g in groups {
+            let items: Vec<Item> = opens
                 .iter()
-                .filter(|(group, w, k)| group == g && keep(&format!("{} {} {}", tr(group), w, k)))
-                .map(|(_, w, k)| Item::Key(w.clone(), k.clone()))
+                .enumerate()
+                .filter(|(_, o)| o.part == Part::Tasks && o.group == g && keep(&format!("{} {}", tr(g), tr(o.words))))
+                .map(|(i, o)| Item::HelpGo(i, tr(o.words), self.task_key(o.key)))
                 .collect();
             part(&mut out, tr(g), items);
         }
-        if !filtering && self.desktop_keys().is_empty() {
-            part(
-                &mut out,
-                tr("desktop"),
-                vec![Item::Note(tr("the desktop's keys are not set up here (spark-shell on desktop)"))],
-            );
-        }
+        let checks: Vec<Item> = opens
+            .iter()
+            .enumerate()
+            .filter(|(_, o)| o.part == Part::Trouble && keep(&tr(o.words)))
+            .map(|(i, o)| Item::HelpGo(i, tr(o.words), String::new()))
+            .collect();
+        part(&mut out, tr(Part::Trouble.heading()), checks);
         // voice: how to start and stop it, where the words go; or one line where it is not set up
-        // the about provider's voice row carries the key that talks only where voice is set up
-        let voice = self.about_idx.and_then(|p| self.providers[p].rows.rows.iter().find(|r| r.id == "about:voice"));
-        let voice_items: Vec<Item> = match voice.and_then(|r| r.key.clone()).filter(|k| !k.is_empty()) {
+        let voice_items: Vec<Item> = match self.voice_key() {
             Some(key) => help::voice()
                 .into_iter()
                 .map(|(w, keyed)| (tr(w), if keyed { key.clone() } else { String::new() }))
                 .filter(|(w, k)| keep(&format!("{} {}", w, k)))
-                .map(|(w, k)| Item::Key(w, k))
+                .map(|(w, k)| Item::Key(w, k, None))
                 .collect(),
             None => {
                 let line = tr("voice is not set up here (spark-shell on desktop)");
@@ -2705,29 +2716,48 @@ impl App {
         let pointer: Vec<Item> = help::pointer()
             .into_iter()
             .filter(|(g, w)| keep(&format!("{} {}", tr(g), tr(w))))
-            .map(|(g, w)| Item::Key(tr(w), tr(g)))
+            .map(|(g, w)| Item::Key(tr(w), tr(g), None))
             .collect();
         part(&mut out, tr(Part::Pointer.heading()), pointer);
-        // the tasks, the checks and the README: rows Enter opens
-        for which in [Part::Tasks, Part::Trouble, Part::Docs] {
-            let items: Vec<Item> = help::opens()
-                .into_iter()
-                .enumerate()
-                .filter(|(_, o)| o.part == which)
-                .map(|(i, o)| {
-                    let words = if o.go == help::Go::Readme && self.readme_path().is_none() {
-                        tr("the README is not here")
-                    } else {
-                        tr(o.words)
-                    };
-                    (i, words)
-                })
-                .filter(|(_, w)| keep(w))
-                .map(|(i, w)| Item::HelpGo(i, w))
-                .collect();
-            part(&mut out, tr(which.heading()), items);
+        // every key by subject, last
+        let mut subjects: Vec<String> = vec![];
+        for (g, _, _) in &rows {
+            if !subjects.contains(g) {
+                subjects.push(g.clone());
+            }
         }
-        if filtering && !out.iter().any(|it| matches!(it, Item::Key(..) | Item::HelpGo(..) | Item::Note(_))) {
+        for g in &subjects {
+            part(&mut out, tr(g), keys_of(g));
+        }
+        if !filtering && self.desktop_keys().is_empty() {
+            part(
+                &mut out,
+                tr("desktop"),
+                vec![Item::Note(tr("the desktop's keys are not set up here (spark-shell on desktop)"))],
+            );
+        }
+        // the README
+        let docs: Vec<Item> = opens
+            .iter()
+            .enumerate()
+            .filter(|(_, o)| o.part == Part::Docs)
+            .map(|(i, o)| {
+                let words = if self.readme_path().is_none() {
+                    tr("the README is not here")
+                } else {
+                    tr(o.words)
+                };
+                (i, words)
+            })
+            .filter(|(_, w)| keep(w))
+            .map(|(i, w)| Item::HelpGo(i, w, String::new()))
+            .collect();
+        part(&mut out, tr(Part::Docs.heading()), docs);
+        if filtering
+            && !out
+                .iter()
+                .any(|it| matches!(it, Item::Key(..) | Item::HelpGo(..) | Item::HelpAll(..) | Item::Note(_)))
+        {
             out.push(Item::Note(spark_theme::lang::trf(
                 "help says nothing of that: %s asks spark",
                 &self.help_label(&[HintKey::Ask]),
@@ -2745,6 +2775,44 @@ impl App {
         list.extend(out);
     }
 
+    /// The key that talks, where voice is set up here: the about provider's voice row carries it only then.
+    fn voice_key(&self) -> Option<String> {
+        let voice = self.about_idx.and_then(|p| self.providers[p].rows.rows.iter().find(|r| r.id == "about:voice"));
+        voice.and_then(|r| r.key.clone()).filter(|k| !k.is_empty())
+    }
+
+    /// A task's key as bound now, where the task is one key (#a4-help-rework): the dialog's own, a desktop key by its
+    /// words among the about provider's rows, or the key that talks; "not bound" where none holds it, nothing where the
+    /// desktop's keys or voice are not set up here.
+    fn task_key(&self, key: Option<crate::help::Keyed>) -> String {
+        use crate::help::Keyed;
+        match key {
+            None => String::new(),
+            Some(Keyed::Dialog(action)) => self.help_label(&[action]),
+            Some(Keyed::Desktop(words)) => self
+                .desktop_keys()
+                .into_iter()
+                .find(|r| r.text == words)
+                .and_then(|r| r.key.clone())
+                .map(|k| if k.is_empty() { spark_theme::lang::tr("not bound") } else { k })
+                .unwrap_or_default(),
+            Some(Keyed::Voice) => self.voice_key().unwrap_or_default(),
+        }
+    }
+
+    /// Help's own jump (#a4-help-rework): the first row under the last heading of these words lit, so a part of help
+    /// further down comes into view (all of this page's keys; voice).
+    fn help_jump(&mut self, heading: &str) {
+        let items = self.items();
+        let Some(h) = items.iter().rposition(|it| matches!(it, Item::Heading(t) if t == heading)) else {
+            return;
+        };
+        if items[h..].iter().any(|it| self.pickable_item(it)) {
+            self.sel = items[..h].iter().filter(|it| self.pickable_item(it)).count();
+            self.in_list = true;
+        }
+    }
+
     /// The README of the installed clone: the fixed name beside the spark-shell the dialog was started with, never a
     /// path a provider, the catalog or a config gives (#a4-help); none where it is not there.
     fn readme_path(&self) -> Option<std::path::PathBuf> {
@@ -2756,8 +2824,15 @@ impl App {
     /// A row of help Enter opens (#a4-help): its page, or the README; a page this computer lacks says why, and help
     /// stays.
     fn help_open(&mut self, i: usize) {
+        if let Some(open) = crate::help::opens().into_iter().nth(i) {
+            self.help_go(open.go);
+        }
+    }
+
+    /// Where a row of help leads, opened: a page, help's own voice part, or the README (#a4-help-rework: a key row's
+    /// subject goes the same way).
+    fn help_go(&mut self, go: crate::help::Go) {
         use crate::help::Go;
-        let Some(open) = crate::help::opens().into_iter().nth(i) else { return };
         let section = |label: &str| self.providers.iter().position(|p| p.label == label && p.dead.is_none());
         let lacks = |app: &mut Self, what: &str| {
             app.reply(
@@ -2765,7 +2840,8 @@ impl App {
                 &spark_theme::lang::trf("this computer has no %s page", &spark_theme::lang::tr(what)),
             );
         };
-        match open.go {
+        match go {
+            Go::Voice => self.help_jump(&spark_theme::lang::tr("voice")),
             Go::Apps => self.go(View::Apps),
             Go::Calendar => self.go(View::Dest(CALENDAR_DEST)),
             Go::Windows => match section("window") {
@@ -3884,7 +3960,7 @@ impl App {
                 .unwrap_or(false),
             Item::Model(i) => self.models.get(*i).map(|(_, s)| s == "serving" || s == "downloaded").unwrap_or(false),
             Item::TalkOpt(_) => self.voice_on,
-            Item::ModelOpt(_) | Item::Question(_) | Item::Key(..) | Item::HelpGo(..) => true,
+            Item::ModelOpt(_) | Item::Question(_) | Item::Key(..) | Item::HelpGo(..) | Item::HelpAll(..) => true,
             Item::Hit(i) => self.hits.get(*i).is_some_and(|(_, r)| Self::pickable(r)),
             Item::Dest(_) | Item::Setting(_) | Item::OpenModels | Item::StepOf(_) | Item::Step(..) | Item::Here | Item::More(..) | Item::Ask => true,
             _ => false,
@@ -3913,7 +3989,7 @@ impl App {
             Item::Here => self.picking.as_ref().map(|pk| pk.what.clone()),
             Item::Dest(d) => Some(spark_theme::lang::tr(DESTS[*d].name)),
             Item::Setting(i) => Some(spark_theme::lang::trc("setting", SETTINGS[*i].1)),
-            Item::Key(words, _) | Item::HelpGo(_, words) => Some(words.clone()),
+            Item::Key(words, ..) | Item::HelpGo(_, words, _) | Item::HelpAll(_, words) => Some(words.clone()),
             _ => None,
         }
         .map(|n| n.to_lowercase())
@@ -5901,7 +5977,7 @@ impl App {
         if matches!(
             self.view,
             View::Home | View::Section(_) | View::Dest(_) | View::Folder(..) | View::Found(..) | View::Apps
-        ) || (self.view == View::Help && !matches!(item, Item::Key(..) | Item::HelpGo(..)))
+        ) || (self.view == View::Help && !matches!(item, Item::Key(..) | Item::HelpGo(..) | Item::HelpAll(..)))
         {
             self.staged = None;
             // a row that makes a new thing from the words keeps them for its step, which takes them (v0.169)
@@ -5975,7 +6051,9 @@ impl App {
                 }
                 self.run(step);
             }
-            Item::HelpGo(i, _) => self.help_open(i),
+            Item::HelpGo(i, ..) => self.help_open(i),
+            Item::HelpAll(group, _) => self.help_jump(&spark_theme::lang::tr(&group)),
+            Item::Key(_, _, Some(go)) => self.help_go(go),
             Item::Dest(d) => {
                 let v = self.dest_view(d);
                 self.go(v);
@@ -8285,9 +8363,9 @@ impl App {
                 Some(parts.join(crate::ui::SEP))
             }
             // help's row: what you do and its key, whole, where the row cut the words (the dialog design notes, v0.127)
-            Item::Key(words, key) if key.is_empty() => Some(words.clone()),
-            Item::HelpGo(_, words) => Some(words.clone()),
-            Item::Key(words, key) => Some(format!("{}{}{}", words, crate::ui::SEP, key)),
+            Item::Key(words, key, _) | Item::HelpGo(_, words, key) if key.is_empty() => Some(words.clone()),
+            Item::HelpAll(_, words) => Some(words.clone()),
+            Item::Key(words, key, _) | Item::HelpGo(_, words, key) => Some(format!("{}{}{}", words, crate::ui::SEP, key)),
             // a menu's row with a wide column (power: what the step does): the row stays one word, its line
             // here while it is lit (the dialog design notes, v0.127); a row that says its own line says it (tools, v0.129)
             Item::Row(..) | Item::Folder(_) | Item::Hit(_) => {
@@ -9058,9 +9136,9 @@ impl App {
             return (self.sel < picks.len()).then_some(self.sel);
         }
         picks.iter().position(|it| self.row_ref(it).is_some_and(|r| r.page.is_some())).or_else(|| {
-            picks
-                .iter()
-                .position(|it| self.row_ref(it).is_some() || matches!(it, Item::Key(..) | Item::HelpGo(..) | Item::Dest(_) | Item::Setting(_)))
+            picks.iter().position(|it| {
+                self.row_ref(it).is_some() || matches!(it, Item::Key(..) | Item::HelpGo(..) | Item::HelpAll(..) | Item::Dest(_) | Item::Setting(_))
+            })
         })
     }
 

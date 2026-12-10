@@ -547,8 +547,8 @@ fn help_is_a_list_by_subject_with_key_chips() {
     app.view = View::Help;
     app.came_from = vec![View::Home];
     app.in_list = true;
-    app.sel = 2;
-    // the dialog's keys first with sentences, then the desktop's by subject, then the words at the prompt
+    // the tasks first by group (#a4-help-rework), the checks, voice, the mouse and touch; then the dialog's keys with
+    // sentences, the desktop's by subject, the words at the prompt; the README last
     let groups: Vec<String> = app
         .items()
         .iter()
@@ -560,6 +560,17 @@ fn help_is_a_list_by_subject_with_key_chips() {
     assert_eq!(
         groups,
         vec![
+            "apps and windows",
+            "files",
+            "connect",
+            "look",
+            "sound and screen",
+            "time and notes",
+            "words",
+            "the machine",
+            "when something is wrong",
+            "voice",
+            "mouse and touch",
             "general",
             "files",
             "view",
@@ -572,13 +583,10 @@ fn help_is_a_list_by_subject_with_key_chips() {
             "workspaces",
             "desktop",
             "prompt",
-            "voice",
-            "mouse and touch",
-            "common tasks",
-            "when something is wrong",
             "documentation"
         ]
     );
+    app.sel = app.picks().iter().position(|it| matches!(it, Item::Key(w, ..) if w == "ask spark")).unwrap();
     assert_eq!(app.selected_line().as_deref(), Some("ask spark \u{b7} Ctrl+Enter"));
     assert_eq!(app.shortcuts(), 48, "30 of the dialog's and 18 of the desktop's");
     render(&app, "help");
@@ -590,7 +598,7 @@ fn help_is_a_list_by_subject_with_key_chips() {
         .items()
         .iter()
         .filter_map(|it| match it {
-            Item::Key(w, _) => Some(w.clone()),
+            Item::Key(w, ..) => Some(w.clone()),
             _ => None,
         })
         .collect();

@@ -74,7 +74,7 @@ fn open(app: &mut App, words: &str) -> usize {
     let n = app
         .picks()
         .iter()
-        .position(|it| matches!(it, Item::HelpGo(_, w) if w == words))
+        .position(|it| matches!(it, Item::HelpGo(_, w, _) if w == words))
         .unwrap_or_else(|| panic!("no row {words}"));
     app.light(n);
     app.enter();
@@ -105,17 +105,21 @@ fn opened_from_a_page_with_keys_of_its_own_help_leads_with_that_page() {
         let items = app.items();
         assert_eq!(items[0], Item::Heading("this page".into()), "{from:?}");
         assert_eq!(items[1], Item::Note(purpose.into()), "{from:?}");
-        assert!(matches!(&items[2], Item::Key(w, _) if w == first_key), "{from:?}: {:?}", items[2]);
+        assert!(matches!(&items[2], Item::Key(w, ..) if w == first_key), "{from:?}: {:?}", items[2]);
         app.escape();
     }
-    // a page with no keys of its own: no such part, the keys by subject lead
+    // a page with no keys of its own: no such part, the tasks lead (#a4-help-rework); then the checks, voice, the
+    // mouse and touch, every key by subject, and the README last
     let wifi = View::Section(idx(&app, "wifi"));
     in_help(&mut app, wifi);
-    assert_eq!(headings(&app)[0], "general");
+    let hs = headings(&app);
     assert_eq!(
-        headings(&app)[headings(&app).len() - 5..],
-        ["voice", "mouse and touch", "common tasks", "when something is wrong", "documentation"]
+        hs[..8],
+        ["apps and windows", "files", "connect", "look", "sound and screen", "time and notes", "words", "the machine"]
     );
+    assert_eq!(hs[8..11], ["when something is wrong", "voice", "mouse and touch"]);
+    assert_eq!(hs[11], "general", "the keys after them");
+    assert_eq!(hs.last().map(String::as_str), Some("documentation"));
 }
 
 #[test]
@@ -179,7 +183,8 @@ fn a_filter_finds_in_every_part_and_says_so_when_nothing_is_found() {
         ("terminal", "windows"),
         ("talk", "voice"),
         ("drag", "mouse and touch"),
-        ("reminder", "common tasks"),
+        ("reminder", "time and notes"),
+        ("connect", "connect"),
         ("microphone", "when something is wrong"),
         ("readme", "documentation"),
     ] {
@@ -221,7 +226,7 @@ fn a_task_opens_its_page_and_esc_comes_back_to_its_row() {
         (View::Help, "theme", n),
         "the words and the row as they were"
     );
-    assert!(matches!(&app.picks()[app.sel], Item::HelpGo(_, w) if w == "change the theme"));
+    assert!(matches!(&app.picks()[app.sel], Item::HelpGo(_, w, _) if w == "change the theme"));
     app.input.clear();
     open(&mut app, "set a reminder");
     assert_eq!(app.view, View::Dest(CALENDAR_DEST));
@@ -255,7 +260,7 @@ fn a_click_or_a_tap_on_a_task_opens_it() {
     let n = app
         .picks()
         .iter()
-        .position(|it| matches!(it, Item::HelpGo(_, w) if w == "change the theme"))
+        .position(|it| matches!(it, Item::HelpGo(_, w, _) if w == "change the theme"))
         .unwrap();
     app.clicked(n, std::time::Instant::now());
     assert_eq!(app.view, View::Section(idx(&app, "theme")), "one click or one tap opens it");
@@ -292,7 +297,7 @@ fn the_readme_is_read_by_help_only_on_enter_and_shown_as_text() {
     assert_eq!(app.view, View::Help);
     // no README beside the spark-shell the dialog was started with: its row says so
     std::fs::remove_file(dir.join("README.md")).unwrap();
-    assert!(app.picks().iter().any(|it| matches!(it, Item::HelpGo(_, w) if w == "the README is not here")));
+    assert!(app.picks().iter().any(|it| matches!(it, Item::HelpGo(_, w, _) if w == "the README is not here")));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -338,7 +343,7 @@ fn voice_says_its_keys_where_it_is_set_up_and_one_line_where_not() {
     in_help(&mut app, View::Home);
     let ready = part(&app);
     assert_eq!(ready.len(), 3);
-    assert!(matches!(&ready[0], Item::Key(_, k) if k == "Super+Space"));
+    assert!(matches!(&ready[0], Item::Key(_, k, _) if k == "Super+Space"));
     let mut app = help_app(None);
     in_help(&mut app, View::Home);
     assert_eq!(

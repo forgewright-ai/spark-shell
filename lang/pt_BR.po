@@ -10198,17 +10198,11 @@ msgstr "suas telas: tamanho, escala e posição"
 msgid "click"
 msgstr "clique"
 
-msgid "light a row; a click on a lit row opens it"
-msgstr "destaca uma linha; um clique numa linha destacada a abre"
-
 msgid "show the actions of the row under it"
 msgstr "mostra as ações da linha embaixo dele"
 
 msgid "tap"
 msgstr "toque"
-
-msgid "as a click: light a row, a second tap opens it"
-msgstr "como um clique: destaca uma linha, um segundo toque a abre"
 
 msgid "scroll"
 msgstr "rolar"
@@ -10342,3 +10336,105 @@ msgstr "não foi possível parar, tente de novo"
 
 msgid "the job is still running"
 msgstr "a tarefa ainda está em andamento"
+
+msgid "all keys of this page"
+msgstr "todas as teclas desta página"
+
+msgid "open the row under it; a file, a window or a copied entry is lit first, and a second click opens it"
+msgstr "abre a linha sob o ponteiro; um arquivo, uma janela ou um item copiado é destacado primeiro, e um segundo clique o abre"
+
+msgid "as a click"
+msgstr "como um clique"
+
+msgid "apps and windows"
+msgstr "aplicativos e janelas"
+
+msgid "look"
+msgstr "aparência"
+
+msgid "sound and screen"
+msgstr "som e tela"
+
+msgid "time and notes"
+msgstr "tempo e notas"
+
+msgid "words"
+msgstr "texto"
+
+msgid "the machine"
+msgstr "o computador"
+
+msgid "switch between windows"
+msgstr "alternar entre janelas"
+
+msgid "place a window at a half or a quarter"
+msgstr "colocar uma janela em uma metade ou um quarto"
+
+msgid "send a window to the pad and bring it back"
+msgstr "enviar uma janela para o painel e trazê-la de volta"
+
+msgid "select several files"
+msgstr "selecionar vários arquivos"
+
+msgid "extract or compress an archive"
+msgstr "extrair ou compactar um arquivo compactado"
+
+msgid "bring a file back from the trash"
+msgstr "restaurar um arquivo da lixeira"
+
+msgid "find a file by its name or by what it says"
+msgstr "procurar um arquivo pelo nome ou pelo conteúdo"
+
+msgid "pair a Bluetooth device"
+msgstr "parear um dispositivo Bluetooth"
+
+msgid "connect a VPN"
+msgstr "conectar uma VPN"
+
+msgid "vpn"
+msgstr "vpn"
+
+msgid "open a network drive"
+msgstr "abrir uma unidade de rede"
+
+msgid "scan a page"
+msgstr "digitalizar uma página"
+
+msgid "change the wallpaper"
+msgstr "mudar o papel de parede"
+
+msgid "make text bigger or smaller"
+msgstr "aumentar ou diminuir o texto"
+
+msgid "arrange the bar"
+msgstr "organizar a barra"
+
+msgid "change the volume or pick the speakers"
+msgstr "mudar o volume ou escolher os alto-falantes"
+
+msgid "pick the microphone"
+msgstr "escolher o microfone"
+
+msgid "set the brightness"
+msgstr "ajustar o brilho"
+
+msgid "arrange a second screen"
+msgstr "organizar uma segunda tela"
+
+msgid "write a note"
+msgstr "escrever uma nota"
+
+msgid "see the calendar"
+msgstr "ver o calendário"
+
+msgid "type with your voice"
+msgstr "digitar com a voz"
+
+msgid "sign out or power off"
+msgstr "sair ou desligar"
+
+msgid "add an account"
+msgstr "adicionar uma conta"
+
+msgid "save a password"
+msgstr "salvar uma senha"

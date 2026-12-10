@@ -346,6 +346,7 @@ fn known(it: &Item) -> bool {
             | Item::Here
             | Item::Key(..)
             | Item::HelpGo(..)
+            | Item::HelpAll(..)
             | Item::StepOf(_)
     )
 }
@@ -1683,13 +1684,13 @@ fn wide_column(app: &App, m: &Metrics, items: &[Item], width: f64) -> Option<f64
 }
 
 /// A row of help: what you do, and its key at the row's end, or none.
-fn help_row(words: &str, key: &str) -> K {
+fn help_row(words: &str, key: &str, muted: bool) -> K {
     K::One {
         icon: None,
         sign: "",
         swatch: vec![],
         name: words.to_string(),
-        muted: false,
+        muted,
         words: String::new(),
         end: End::None,
         tail: false,
@@ -1939,10 +1940,12 @@ fn rows_of(app: &App, pen: &Pen, items: &[Item], shape: Shape, room: f64) -> Vec
                     (one, k)
                 }
             }),
-            // a key of help (v0.162): what you do, the key at the row's end in the smaller text
-            Item::Key(words, key) => Some((one, help_row(words, key))),
-            // a row of help that opens a page (#a4-help): its words, and no key
-            Item::HelpGo(_, words) => Some((one, help_row(words, ""))),
+            // a key of help (v0.162): what you do, the key at the row's end in the smaller text; muted where it opens
+            // nothing (#a4-help-rework)
+            Item::Key(words, key, go) => Some((one, help_row(words, key, go.is_none()))),
+            // a row of help that opens a page (#a4-help): its words, and its key where the task is one
+            Item::HelpGo(_, words, key) => Some((one, help_row(words, key, false))),
+            Item::HelpAll(_, words) => Some((one, help_row(words, "", false))),
             Item::Hit(_) | Item::Row(..) => app.row_ref(it).map(|r| (one, of_row(r))),
             Item::Folder(_) => app.row_ref(it).map(|r| (one, file_row(r, app.files_checks_any() && app.files.checked(&r.id)))),
             Item::Files(l) => {
