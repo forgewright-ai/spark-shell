@@ -3885,5 +3885,29 @@ fn f8_on_one_trashed_file_asks_with_its_name_that_it_cannot_be_undone() {
         .collect();
     assert_eq!(words.join(" "), "delete a.txt for good? this can't be undone");
     assert_eq!(app.question_verb(), "delete for good");
+    // the row's own actions name the key: F8, as on a selection
+    app.escape();
+    light_row(&mut app, "a.txt");
+    app.hint_key(HintKey::Actions);
+    let purge = app
+        .items()
+        .iter()
+        .find_map(|it| match it {
+            Item::Files(l) if l.label == "delete for good" => Some(l.key.clone()),
+            _ => None,
+        })
+        .expect("delete for good among the row's actions");
+    assert_eq!(
+        purge,
+        "F8",
+        "{:?}",
+        app.items()
+            .iter()
+            .filter_map(|it| match it {
+                Item::Files(l) => Some((l.label.clone(), l.key.clone())),
+                _ => None,
+            })
+            .collect::<Vec<_>>()
+    );
     assert!(tool_calls(&calls).is_empty());
 }
