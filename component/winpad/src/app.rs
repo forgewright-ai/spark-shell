@@ -106,6 +106,8 @@ pub struct Config {
     /// The state file of spark's bar (WINPAD_BAR_STATE): where each screen's bar stands and the room it keeps for
     /// the pad. None where no such bar draws: a pad whose place is the bar stands at the bottom's middle.
     pub bar_state: Option<PathBuf>,
+    /// The apps pinned to the pad, their desktop ids in order (WINPAD_PINS, #a4-pad-arrange).
+    pub pins: Vec<String>,
 }
 
 /// The pad's form: on the bar one row with no hide, a column at a side, a row anywhere else.
@@ -588,7 +590,10 @@ impl App {
     fn items_on(&self, oi: usize, form: Form) -> (Vec<Item>, Layout) {
         let want = self.want(oi, form);
         let room = self.room(oi, form);
-        let items = pad::group(&self.names(), pad::capacity(&want, room, &self.m), want.bar);
+        let apps: Vec<String> = self.wins.iter().map(|w| w.app.clone()).collect();
+        let alone = self.cfg.pins.iter().filter(|p| !apps.iter().any(|a| pad::pin_is(p, a))).count();
+        let cap = pad::capacity(&want, room, &self.m).saturating_sub(alone);
+        let items = pad::pinned(pad::group(&self.names(), cap, want.bar), &apps, &self.cfg.pins);
         let lay = pad::layout(items.len(), &want, room, &self.m);
         (items, lay)
     }
@@ -1339,8 +1344,8 @@ impl App {
         };
         if item.group() {
             self.open_list(oi, i, &item);
-        } else {
-            self.restore(item.wins[0], oi);
+        } else if let Some(&w) = item.wins.first() {
+            self.restore(w, oi);
         }
     }
 
@@ -1443,7 +1448,10 @@ impl App {
 
     /// A cell's words: a window's app and title, or a group's app and how many windows it holds.
     fn item_words(&self, it: &Item) -> (String, Option<String>) {
-        let w = &self.wins[it.wins[0]];
+        let Some(&first) = it.wins.first() else {
+            return pad::item_words(&pin_app(it), "");
+        };
+        let w = &self.wins[first];
         if it.wins.iter().any(|&i| pad::app_name(&self.wins[i].app) != pad::app_name(&w.app)) {
             ("more".into(), Some(format!("{} windows", it.wins.len())))
         } else if it.group() {
@@ -1507,7 +1515,10 @@ impl App {
         let dock = bar.map(|b| b.edge).or(place.edge());
         let lit = self.lit_on(oi);
         let keys_here = self.keys.as_ref().is_some_and(|k| k.out == self.outs[oi].name);
-        let apps: Vec<String> = items.iter().map(|it| self.wins[it.wins[0]].app.clone()).collect();
+        let apps: Vec<String> = items
+            .iter()
+            .map(|it| it.wins.first().map_or_else(|| pin_app(it), |&w| self.wins[w].app.clone()))
+            .collect();
         for app in &apps {
             let _ = self.picture(app);
         }
@@ -1522,8 +1533,8 @@ impl App {
             .iter()
             .map(|it| {
                 it.wins
-                    .iter()
-                    .any(|&w| pad::app_name(&self.wins[w].app) != pad::app_name(&self.wins[it.wins[0]].app))
+                    .first()
+                    .is_some_and(|&f| it.wins.iter().any(|&w| pad::app_name(&self.wins[w].app) != pad::app_name(&self.wins[f].app)))
             })
             .collect();
         // the open list's rows: each window's words as a label says them, the newest last
@@ -2001,7 +2012,12 @@ impl App {
     fn cells(&self, items: &[Item]) -> Vec<crate::arrange::Cell> {
         items
             .iter()
-            .filter_map(|it| it.wins.first().map(|&w| crate::arrange::Cell::Win(self.wins[w].id)))
+            .filter_map(|it| {
+                it.pin
+                    .clone()
+                    .map(crate::arrange::Cell::App)
+                    .or_else(|| it.wins.first().map(|&w| crate::arrange::Cell::Win(self.wins[w].id)))
+            })
             .collect()
     }
 
@@ -2574,4 +2590,12 @@ mod tests {
         assert!(!is_status_loop(b"vim\0bar status\0"));
         assert!(!is_status_loop(b""));
     }
+}
+
+/// A pinned cell's app, as its windows name it: the desktop id without ".desktop" (#a4-pad-arrange).
+fn pin_app(it: &Item) -> String {
+    it.pin
+        .as_deref()
+        .map(|p| p.strip_suffix(".desktop").unwrap_or(p).to_string())
+        .unwrap_or_default()
 }

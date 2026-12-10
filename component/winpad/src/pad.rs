@@ -225,6 +225,8 @@ pub fn layout(k: usize, want: &Want, room: (i32, i32), m: &Metrics) -> Layout {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Item {
     pub wins: Vec<usize>,
+    /// The app id this cell is pinned to (#a4-pad-arrange): it stands with no window waiting.
+    pub pin: Option<String>,
 }
 
 impl Item {
@@ -265,13 +267,36 @@ pub fn group(names: &[String], cap: usize, rest: bool) -> Vec<Item> {
                 continue;
             }
         }
-        out.push(Item { wins: vec![i] });
+        out.push(Item { wins: vec![i], pin: None });
     }
     if rest && out.len() > cap {
         let mut more: Vec<usize> = out.drain(cap - 1..).flat_map(|it| it.wins).collect();
         more.sort_unstable(); // oldest first, as every item's windows are: a group folded in before a single window put its later windows ahead of it
-        out.push(Item { wins: more });
+        out.push(Item { wins: more, pin: None });
     }
+    out
+}
+
+/// Whether a pin (a desktop id, "foot.desktop", "org.mozilla.firefox.desktop") is a window's app ("foot",
+/// "firefox"): its name without ".desktop", or that name's last part, the same letters in any case.
+pub fn pin_is(pin: &str, app: &str) -> bool {
+    let stem = pin.strip_suffix(".desktop").unwrap_or(pin);
+    stem.eq_ignore_ascii_case(app) || stem.rsplit('.').next().is_some_and(|last| last.eq_ignore_ascii_case(app))
+}
+
+/// The cells with the pins first, in their order (#a4-pad-arrange): a pin takes the cell of its app's windows, and
+/// one with no window waiting stands alone; the other cells follow as they were. `apps` is each window's app.
+pub fn pinned(items: Vec<Item>, apps: &[String], pins: &[String]) -> Vec<Item> {
+    let mut rest = items;
+    let mut out: Vec<Item> = vec![];
+    for pin in pins {
+        let mine = rest
+            .iter()
+            .position(|it| it.wins.first().is_some_and(|&w| apps.get(w).is_some_and(|a| pin_is(pin, a))));
+        let wins = mine.map(|k| rest.remove(k).wins).unwrap_or_default();
+        out.push(Item { wins, pin: Some(pin.clone()) });
+    }
+    out.extend(rest);
     out
 }
 
@@ -1108,6 +1133,24 @@ pub fn icon_paths(catalog: &Value) -> Vec<(String, String)> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn a_pin_is_its_apps_desktop_id_and_stands_first_with_or_without_a_window() {
+        assert!(pin_is("foot.desktop", "foot") && pin_is("org.mozilla.firefox.desktop", "firefox") && pin_is("Foot.desktop", "foot"));
+        assert!(!pin_is("foot.desktop", "footnote") && !pin_is("firefox.desktop", "foot"));
+        // windows: foot, firefox, foot; pins: firefox, gimp
+        let apps: Vec<String> = ["foot", "firefox", "foot"].iter().map(|s| s.to_string()).collect();
+        let items = vec![Item { wins: vec![0, 2], pin: None }, Item { wins: vec![1], pin: None }];
+        let pins = vec!["firefox.desktop".to_string(), "gimp.desktop".to_string()];
+        let out = pinned(items, &apps, &pins);
+        let shape: Vec<(Vec<usize>, Option<&str>)> = out.iter().map(|it| (it.wins.clone(), it.pin.as_deref())).collect();
+        assert_eq!(
+            shape,
+            vec![(vec![1], Some("firefox.desktop")), (vec![], Some("gimp.desktop")), (vec![0, 2], None)],
+            "the pins first in their order, one with no window alone, the rest after"
+        );
+    }
+
     use super::*;
 
     fn m() -> Metrics {

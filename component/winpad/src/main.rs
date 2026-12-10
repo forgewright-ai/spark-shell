@@ -210,6 +210,7 @@ fn config() -> spark_winpad::app::Config {
         state_file: env("WINPAD_STATE").map(Into::into),
         bar_pid: env("WINPAD_BAR_PID").map(Into::into),
         bar_state: env("WINPAD_BAR_STATE").map(Into::into),
+        pins: env("WINPAD_PINS").map(|p| pins(&p)).unwrap_or_default(),
     }
 }
 
@@ -472,4 +473,19 @@ mod tests {
         assert_eq!(gap(Some("-4")), 8);
         assert_eq!(gap(Some("9000")), 8);
     }
+}
+
+/// WINPAD_PINS as the pad takes it: ids a space apart, each held to the shell's own rules (letters, digits, ".", "_",
+/// "+" and "-", 1 to 255, never first "-" or "."), each once, 20 at most (#a4-pad-arrange).
+fn pins(said: &str) -> Vec<String> {
+    let ok = |id: &str| {
+        (1..=255).contains(&id.len()) && !id.starts_with(['-', '.']) && id.chars().all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '_' | '+' | '-'))
+    };
+    let mut out: Vec<String> = vec![];
+    for id in said.split_whitespace().filter(|id| ok(id)) {
+        if !out.iter().any(|o| o == id) && out.len() < 20 {
+            out.push(id.to_string());
+        }
+    }
+    out
 }
