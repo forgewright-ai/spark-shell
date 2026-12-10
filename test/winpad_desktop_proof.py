@@ -122,11 +122,11 @@ def pixel(img, x, y):
     return tuple(px[o:o + 3])
 
 
-def changed(a, b, step=2, below=None):
+def changed(a, b, step=2, below=None, top=0):
     """Where two screens of one size differ: (left, top, width, height) round the changed pixels, read every `step`
-    px, above the row `below` when it is given; None when nothing changed."""
+    px, from the row `top` down to above the row `below` when they are given; None when nothing changed."""
     w, h, _ = a
-    hits = [(x, y) for y in range(0, below or h, step) for x in range(0, w, step) if far(pixel(a, x, y), pixel(b, x, y))]
+    hits = [(x, y) for y in range(top, below or h, step) for x in range(0, w, step) if far(pixel(a, x, y), pixel(b, x, y))]
     if not hits:
         return None
     xs, ys = [p[0] for p in hits], [p[1] for p in hits]
@@ -1313,7 +1313,8 @@ def round_in(palette, binary, evidence):
                 move(W // 2, 300)
                 time.sleep(0.5)
                 img = grab(0, 0, W, H)
-                cell = changed(empty, img, below=H - 40)
+                # the pad's own rows alone: the window brought back fills the screen above them
+                cell = changed(empty, img, below=row[1] + row[3], top=row[1])
                 if left and cell:
                     finger.tap(cell[0] + cell[2] // 3, cell[1] + cell[3] // 2)
                     settle(lambda: not on_pad(left), 5)
