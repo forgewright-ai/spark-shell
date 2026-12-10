@@ -1,5 +1,13 @@
 # Changelog
 
+## vnext
+
+- The bar and the pad take a finger on a touchscreen as they take the
+  mouse, on every sway: a tap does what a click does, and a finger
+  drags an icon on the pad or a module on the bar. A second finger, a
+  touch the screen takes back, or a finger lifted on another icon acts
+  on nothing.
+
 ## v0.211
 
 - The pad's icons can be arranged: drag an icon, or press Shift and an
