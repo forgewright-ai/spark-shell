@@ -7,6 +7,7 @@ pub mod buttons;
 pub mod order;
 pub mod pad;
 pub mod sway;
+pub mod touch;
 mod tree;
 
 #[cfg(target_os = "linux")]

@@ -17,6 +17,7 @@ use smithay_client_toolkit::reexports::protocols::wp::cursor_shape::v1::client::
 use smithay_client_toolkit::registry::{ProvidesRegistryState, RegistryState};
 use smithay_client_toolkit::seat::pointer::cursor_shape::CursorShapeManager;
 use smithay_client_toolkit::seat::pointer::{PointerEvent, PointerEventKind, PointerHandler};
+use smithay_client_toolkit::seat::touch::TouchHandler;
 use smithay_client_toolkit::seat::{Capability, SeatHandler, SeatState};
 use smithay_client_toolkit::shell::wlr_layer::{Anchor, KeyboardInteractivity, Layer, LayerShell, LayerShellHandler, LayerSurface, LayerSurfaceConfigure};
 use smithay_client_toolkit::shell::WaylandSurface;
@@ -309,6 +310,10 @@ pub struct App {
     /// The cell the keys have picked.
     sel: usize,
     pointer: Option<Ptr>,
+    /// The seat's touch, bound by the pad itself (#a4-touch), and the one finger it follows, with its screen.
+    touch: Option<wayland_client::protocol::wl_touch::WlTouch>,
+    finger: crate::touch::Finger,
+    finger_out: Option<usize>,
     keyboard: Option<WlKeyboard>,
     keyboard_seat: Option<WlSeat>,
     keyboard_surface: Option<WlSurface>,
@@ -420,6 +425,9 @@ impl App {
             keys_wanted: keys,
             sel: 0,
             pointer: None,
+            touch: None,
+            finger: crate::touch::Finger::default(),
+            finger_out: None,
             keyboard: None,
             keyboard_seat: None,
             keyboard_surface: None,
@@ -1891,6 +1899,35 @@ impl App {
         self.dirty = true;
     }
 
+    /// What a finger asks, on the screen it went down on (#a4-touch): the left button's press, motion and release; a
+    /// cancel lets go of the press and the drag, and the pad stands where it stood.
+    fn touch_act(&mut self, act: crate::touch::Act) {
+        use crate::touch::Act;
+        let oi = self.finger_out;
+        match act {
+            Act::Press(p) => {
+                self.motion(oi, p);
+                self.press(oi, p);
+            }
+            Act::Motion(p) => self.motion(oi, p),
+            Act::Release(p) => {
+                self.release(oi, p);
+                self.finger_out = None;
+                // no pointer rests where a finger lifted: what it lit goes
+                self.hover = None;
+                self.dirty = true;
+            }
+            Act::Cancel => {
+                self.press = None;
+                self.drag = None;
+                self.finger_out = None;
+                self.hover = None;
+                self.set_cursor(Cursor::Default);
+                self.apply();
+            }
+        }
+    }
+
     fn press(&mut self, oi: Option<usize>, pos: (f64, f64)) {
         let Some(oi) = oi else { return };
         let what = self.hit_at(oi, pos);
@@ -2320,6 +2357,9 @@ impl SeatHandler for App {
                 });
             }
         }
+        if capability == Capability::Touch && self.touch.is_none() {
+            self.touch = self.seats.get_touch(qh, &seat).ok();
+        }
         if capability == Capability::Keyboard && self.keyboard.is_none() {
             self.keyboard_seat = Some(seat.clone());
             self.keyboard_surface = None;
@@ -2331,6 +2371,10 @@ impl SeatHandler for App {
     fn remove_capability(&mut self, _: &Connection, _: &QueueHandle<Self>, seat: WlSeat, capability: Capability) {
         match capability {
             Capability::Pointer => self.pointer = None,
+            Capability::Touch => {
+                self.touch = None;
+                self.touch_act(crate::touch::Act::Cancel);
+            }
             Capability::Keyboard => self.drop_keyboard(&seat),
             _ => {}
         }
@@ -2375,10 +2419,50 @@ impl PointerHandler for App {
                     }
                     self.motion(oi, ev.position);
                 }
-                PointerEventKind::Press { button: BTN_LEFT, .. } => self.press(oi, ev.position),
-                PointerEventKind::Release { button: BTN_LEFT, .. } => self.release(oi, ev.position),
+                // a finger holds the press: the mouse's button is no button meanwhile (#a4-touch)
+                PointerEventKind::Press { button: BTN_LEFT, .. } if !self.finger.held() => self.press(oi, ev.position),
+                PointerEventKind::Release { button: BTN_LEFT, .. } if !self.finger.held() => self.release(oi, ev.position),
                 _ => {}
             }
+        }
+    }
+}
+
+/// A finger on the pad (#a4-touch): the pad's own press, motion and release, as the left button's; a cancel lets go of
+/// what it held and acts on nothing.
+impl TouchHandler for App {
+    fn down(
+        &mut self,
+        _: &Connection,
+        _: &QueueHandle<Self>,
+        _: &wayland_client::protocol::wl_touch::WlTouch,
+        _: u32,
+        _: u32,
+        surface: WlSurface,
+        id: i32,
+        p: (f64, f64),
+    ) {
+        let Some(oi) = self.out_of(&surface) else { return };
+        if let Some(act) = self.finger.down(id, p, self.press.is_some() && self.finger_out.is_none()) {
+            self.finger_out = Some(oi);
+            self.touch_act(act);
+        }
+    }
+    fn up(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wayland_client::protocol::wl_touch::WlTouch, _: u32, _: u32, id: i32) {
+        if let Some(act) = self.finger.up(id) {
+            self.touch_act(act);
+        }
+    }
+    fn motion(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wayland_client::protocol::wl_touch::WlTouch, _: u32, id: i32, p: (f64, f64)) {
+        if let Some(act) = self.finger.motion(id, p) {
+            self.touch_act(act);
+        }
+    }
+    fn shape(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wayland_client::protocol::wl_touch::WlTouch, _: i32, _: f64, _: f64) {}
+    fn orientation(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wayland_client::protocol::wl_touch::WlTouch, _: i32, _: f64) {}
+    fn cancel(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wayland_client::protocol::wl_touch::WlTouch) {
+        if let Some(act) = self.finger.cancel() {
+            self.touch_act(act);
         }
     }
 }
