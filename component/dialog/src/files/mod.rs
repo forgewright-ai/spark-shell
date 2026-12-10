@@ -20,6 +20,10 @@ pub enum Verb {
     Copy,
     Move,
     Trash,
+    /// Trashed files back where they were (#a4-trash-select).
+    Restore,
+    /// Trashed files deleted for good, after one question for all of them (#a4-trash-select).
+    Purge,
     /// The batch's undo: every step taken back, newest first.
     PutBack,
 }
@@ -30,6 +34,8 @@ impl Verb {
             Verb::Copy => "copying",
             Verb::Move => "moving",
             Verb::Trash => "trashing",
+            Verb::Restore => "restoring",
+            Verb::Purge => "deleting",
             Verb::PutBack => "undoing",
         }
     }
@@ -38,6 +44,8 @@ impl Verb {
             Verb::Copy => "copied",
             Verb::Move => "moved",
             Verb::Trash => "trashed",
+            Verb::Restore => "restored",
+            Verb::Purge => "deleted for good",
             Verb::PutBack => "undone",
         }
     }
@@ -47,6 +55,8 @@ impl Verb {
             Verb::Copy => "files_copy",
             Verb::Move => "files_move",
             Verb::Trash => "files_trash",
+            Verb::Restore => "files_restore",
+            Verb::Purge => "files_purge",
             Verb::PutBack => "",
         }
     }
@@ -201,6 +211,8 @@ pub struct Batch {
     pub since: Instant,
     pub current: Option<String>,
     pub undos: Vec<Step>,
+    /// A purge's one question answered yes: its steps after the first ask nothing more (#a4-trash-select).
+    pub approved: bool,
 }
 
 impl Batch {
@@ -217,6 +229,7 @@ impl Batch {
             since: Instant::now(),
             current: None,
             undos: vec![],
+            approved: false,
         }
     }
     /// Whether a step is one of this batch's.
@@ -271,7 +284,27 @@ impl Batch {
         if self.stopped > 0 {
             s.push_str(&format!(", {} not: stopped", self.stopped));
         }
+        if self.verb == Verb::Purge && ok > 0 {
+            s.push_str(&format!("; {}", spark_theme::lang::tr("this can't be undone")));
+        }
         s
+    }
+
+    /// A batch purge's one question (#a4-trash-select): the count, up to three names then how many more, and that it
+    /// cannot be undone: "delete 5 for good?", "a.txt, b.pdf, c.zip and 2 more. this can't be undone".
+    pub fn question(&self) -> (String, String) {
+        let n = self.steps.len();
+        let names: Vec<&str> = self.steps.iter().take(3).map(|(_, name)| name.as_str()).collect();
+        let more = n.saturating_sub(names.len());
+        let listed = if more > 0 {
+            format!("{} {}", names.join(", "), spark_theme::lang::tr("and %d more").replace("%d", &more.to_string()))
+        } else {
+            names.join(", ")
+        };
+        (
+            spark_theme::lang::tr("delete %d for good?").replace("%d", &n.to_string()),
+            format!("{}. {}", listed, spark_theme::lang::tr("this can't be undone")),
+        )
     }
 }
 
@@ -415,12 +448,17 @@ pub fn is_up(row: &Row) -> bool {
     row.id == "files:up" || row.text == ".."
 }
 
-/// A row a check can stand on: a file (a page of its own, or the open step) or a folder (children and steps);
-/// not `..`, the summary row, a drive, a next-page row, a trashed file.
+/// A row a check can stand on: a file (a page of its own, or the open step), a folder (children and steps) or a file
+/// in the trash (#a4-trash-select); not `..`, the summary row, a drive, a next-page row.
 pub fn checkable(row: &Row) -> bool {
     let file = row.page.is_some() || row.tool.as_ref().is_some_and(|t| t.name == "files_open");
     let folder = row.children.is_some() && !row.more.is_empty();
-    !is_up(row) && !is_summary(row) && (file || folder)
+    !is_up(row) && !is_summary(row) && (file || folder || trashed(row))
+}
+
+/// A file in the trash: its step brings it back.
+pub fn trashed(row: &Row) -> bool {
+    row.tool.as_ref().is_some_and(|t| t.name == "files_restore")
 }
 
 /// The path a row names: a file's or a folder's, the folder's own on its summary row; `..`, a drive and a trashed file
@@ -499,7 +537,10 @@ impl SortBy {
 /// next page or the summary. The names a copy or a move may run into are these rows' alone.
 pub fn in_folder(row: &Row) -> bool {
     !matches!(row.group.as_deref(), Some("recent") | Some("drives"))
-        && !matches!(row.id.as_str(), "files:trash" | "files:up" | "files:more" | "files:here" | "files:total")
+        && !matches!(
+            row.id.as_str(),
+            "files:trash" | "files:recent" | "files:up" | "files:more" | "files:here" | "files:total"
+        )
         && !is_up(row)
         && (row.tool.is_some() || row.children.is_some())
 }

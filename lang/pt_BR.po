@@ -1710,9 +1710,6 @@ msgstr "aqui não há nada para mover para a lixeira"
 msgid "nothing to view here"
 msgstr "aqui não há nada para ver"
 
-msgid "only a file or a folder can be selected"
-msgstr "só é possível selecionar um arquivo ou uma pasta"
-
 msgid "open in app"
 msgstr "abrir no aplicativo"
 
@@ -10438,3 +10435,21 @@ msgstr "adicionar uma conta"
 
 msgid "save a password"
 msgstr "salvar uma senha"
+
+msgid "this row can't be selected"
+msgstr "esta linha não pode ser selecionada"
+
+msgid "this can't be undone"
+msgstr "não pode ser desfeito"
+
+msgid "and %d more"
+msgstr "e mais %d"
+
+msgid "delete %d for good?"
+msgstr "excluir definitivamente %d?"
+
+msgid "nothing recent yet"
+msgstr "nada recente ainda"
+
+msgid "delete %s for good?"
+msgstr "excluir definitivamente %s?"

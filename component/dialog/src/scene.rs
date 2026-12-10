@@ -770,6 +770,8 @@ fn file_icon(r: &crate::model::Row) -> &'static str {
         "more"
     } else if id == "files:trash" {
         "trash"
+    } else if id == "files:recent" {
+        "stopwatch"
     } else if id == "files:here" || id == "files:total" {
         "folder-open"
     } else if id.starts_with("files:dir:") || (id.starts_with("files:root:") && r.text == "~") {

@@ -2034,7 +2034,12 @@ impl App {
                 // the rows of the folder on screen, or of the other pane: an answer for a folder neither shows lands
                 // nowhere (#112); a pick kept in a list (a wallpaper) stays checked over the read (#191)
                 let of = result.as_ref().and_then(|r| r.pointer("/contents/0/uri")).and_then(Value::as_str).map(scrub);
-                self.files_land(idx, n, of, model::rows(text), error);
+                let rows = model::rows(text);
+                // a job that ended writing here while no page asked: its receipt, once (correction 8)
+                if let Some(told) = rows.as_ref().and_then(|r| r.told.clone()) {
+                    self.told(idx, &told);
+                }
+                self.files_land(idx, n, of, rows, error);
             }
             Kind::Hits => {
                 // what a provider found for the words: kept for the words typed now, an answer for older words lands nowhere
@@ -2115,6 +2120,10 @@ impl App {
                 if self.watching == Some((n, idx)) {
                     self.watching = None;
                     self.providers[idx].dirty = true; // the rows say how far it is now
+                                                      // its work ended: the answer carries the receipt once, and its undo (correction 8)
+                    if let Some(sc) = result.as_ref().and_then(|r| r.get("structuredContent")).cloned() {
+                        self.told(idx, &sc);
+                    }
                 }
             }
             Kind::Quiet => {
@@ -3904,6 +3913,15 @@ impl App {
     /// The question's page for a risky step: its line as the heading, what it does in parentheses under it, a row
     /// of air, then the verb's row and keep working.
     fn question_items(&self, step: &Step) -> Vec<Item> {
+        // a batch purge's one question: the count, its names and that it cannot be undone (#a4-trash-select)
+        if let Some((heading, note)) = self.files_purge_question(&step.call) {
+            let mut list = vec![Item::Heading(heading)];
+            for l in crate::ui::wrap(&note, self.col_w().saturating_sub(8).max(10) as usize) {
+                list.push(Item::Text(format!("  {}", l), true));
+            }
+            list.extend([Item::Blank, Item::Question(true), Item::Question(false)]);
+            return list;
+        }
         let mut list = vec![Item::Heading(self.question_line(step))];
         if let Some(note) = self.question_note(step) {
             for l in crate::ui::wrap(&format!("({})", note), self.col_w().saturating_sub(8).max(10) as usize) {
@@ -3926,6 +3944,9 @@ impl App {
     /// The question's words: the row's own text where the step is a row's (`shutdown`), else the step's line
     /// (`close the window firefox`, as spark planned it), lowercase.
     fn question_line(&self, step: &Step) -> String {
+        if self.files_purge_question(&step.call).is_some() {
+            return spark_theme::lang::tr("delete for good").to_string();
+        }
         self.providers
             .get(step.prov)
             .and_then(|p| p.rows.rows.iter().find(|r| r.tool.as_ref() == Some(&step.call)))
@@ -5313,8 +5334,9 @@ impl App {
                 self.input.clear();
                 self.unstash();
                 self.question_left();
-                // a batch's step let go stops the batch with it: the receipt says what was done
-                if self.files.batch.is_some() {
+                // a batch's step let go stops the batch with it: the receipt says what was done. A purge's one question let
+                // go ran nothing: nothing is said, and its checks stay (#a4-trash-select)
+                if !self.files_batch_unasked() && self.files.batch.is_some() {
                     self.files_stop_batch();
                 }
                 self.queue.clear();
@@ -5729,6 +5751,7 @@ impl App {
                 self.unstash();
                 self.hidden = false;
                 self.question_left();
+                self.files_batch_approve(&step.call);
                 self.approved(step);
             }
             return;
@@ -6331,7 +6354,7 @@ impl App {
         }
         if let Some(id) = self
             .server(p)
-            .and_then(|s| s.request("resources/read", json!({"uri": uri}), Kind::Folder, mcp::T_READ))
+            .and_then(|s| s.request("resources/read", folder_read(uri), Kind::Folder, mcp::T_READ))
         {
             self.files.folder_reads.push((p, id, crate::files::Landing::Active(uri.to_string())));
         }
@@ -7751,7 +7774,7 @@ impl App {
         if let Err(e) = self.checked(&step) {
             return self.step_refused_early(&step, &e);
         }
-        if self.asks(&tool, &step) {
+        if self.asks(&tool, &step) && !self.files_batch_approved(&step.call) {
             self.stash_draft();
             self.question_back = Some((self.sel, self.in_list));
             self.mode = Mode::Confirm(step);
@@ -7964,6 +7987,8 @@ impl App {
         );
         // a batch's step: its refusal is counted, never the queue's to stop; its receipt is the batch's one (the dialog design notes)
         let batch_step = self.files_batch_owns(&step.call);
+        // a step its provider cancelled did nothing: a selection counts it as skipped (#a4-trash-select)
+        let cancelled = refused && result.as_ref().and_then(|r| r.pointer("/structuredContent/status")).and_then(Value::as_str) == Some("cancelled");
         let mut outcome: Result<(), String> = Ok(());
         let mut fresh = false;
         if let Some(e) = output_error {
@@ -8084,10 +8109,31 @@ impl App {
         if !fresh {
             self.providers[idx].dirty = true;
         }
-        if batch_step {
+        if batch_step && cancelled {
+            self.files_step_skipped(&step);
+        } else if batch_step {
             self.files_step_done(&step, outcome);
         }
         self.next_step();
+    }
+
+    /// A receipt that comes by itself (#a4-archive-jobs, correction 8): an archive job ended, said once by its watch's
+    /// answer or by its folder's read, as copy and move say theirs. Done carries its undo; a failure says so, and has none.
+    fn told(&mut self, idx: usize, sc: &Value) {
+        let Some(receipt) = sc.get("receipt").and_then(Value::as_str).filter(|r| !r.is_empty()) else {
+            return;
+        };
+        let privacy = gate::result_privacy(None, sc);
+        if !privacy.text_safe(receipt) {
+            return;
+        }
+        let receipt = receipt.to_string();
+        if sc.get("failed").and_then(Value::as_bool) == Some(true) {
+            return self.refuse(&receipt);
+        }
+        self.reply(Mark::Done, &receipt);
+        self.undo = None;
+        self.offer_undo(idx, &receipt, sc, &privacy);
     }
 
     /// The step that takes a step back, where its answer carries one and no credential with it: Undo at the end of the
@@ -10203,6 +10249,12 @@ impl App {
             _ => {}
         }
     }
+}
+
+/// A folder's read by the dialog, the one reader that shows a job's receipt: it asks for it (_meta.told), so a read by
+/// anyone else leaves it to be shown here (red, #175).
+pub(crate) fn folder_read(uri: &str) -> Value {
+    json!({"uri": uri, "_meta": {"told": true}})
 }
 
 #[cfg(test)]

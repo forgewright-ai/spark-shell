@@ -9,6 +9,25 @@
   six of them first with a row to all of them. A key row opens the
   page its keys belong to; the general keys are shown as reference.
 
+## v0.209
+
+- In the trash, Space selects a file as in any folder. A selection
+  there can be restored with one receipt and one undo, or deleted for
+  good after one question that names the files and says it cannot be
+  undone; F8 does the same. A file whose place is taken stays in the
+  trash and is named; one gone meanwhile is counted as skipped. A row
+  that cannot be selected now says so.
+
+- An archive job's row shows only while it runs, in its own folder.
+  When it ends, its receipt shows once on the status line, with undo
+  for an extract or a compress; a stopped job says so. Records nobody
+  saw are cleared after a day.
+
+- Files home shows recent as one row, first among its folders, with
+  how many files it holds; Enter opens them newest first, each with its
+  folder, to select and act on as in any folder, and the trash stays in
+  view. Recent and find no longer list a git repository's own data.
+
 ## v0.208
 
 - Undo stands right after a receipt on the status line, where the eye
