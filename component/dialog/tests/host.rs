@@ -5321,7 +5321,7 @@ fn the_new_key_does_the_row_that_wears_it_and_help_starts_with_the_page() {
         [
             Item::Heading("this page".into()),
             Item::Note("the month and your reminders".into()),
-            Item::Key("new reminder".into(), "F7".into())
+            Item::Key("new reminder".into(), "F7".into(), Some(spark_dialog::help::Go::Calendar))
         ],
         "this page leads: what it is for, then its keys (#a4-help)"
     );

@@ -74,7 +74,7 @@ fn open(app: &mut App, words: &str) -> usize {
     let n = app
         .picks()
         .iter()
-        .position(|it| matches!(it, Item::HelpGo(_, w) if w == words))
+        .position(|it| matches!(it, Item::HelpGo(_, w, _) if w == words))
         .unwrap_or_else(|| panic!("no row {words}"));
     app.light(n);
     app.enter();
@@ -105,17 +105,30 @@ fn opened_from_a_page_with_keys_of_its_own_help_leads_with_that_page() {
         let items = app.items();
         assert_eq!(items[0], Item::Heading("this page".into()), "{from:?}");
         assert_eq!(items[1], Item::Note(purpose.into()), "{from:?}");
-        assert!(matches!(&items[2], Item::Key(w, _) if w == first_key), "{from:?}: {:?}", items[2]);
+        assert!(matches!(&items[2], Item::Key(w, ..) if w == first_key), "{from:?}: {:?}", items[2]);
         app.escape();
     }
-    // a page with no keys of its own: no such part, the keys by subject lead
+    // a page with no keys of its own: no such part, the tasks lead (#a4-help-rework); then the checks, voice, the
+    // mouse and touch, every key by subject, and the README last
     let wifi = View::Section(idx(&app, "wifi"));
     in_help(&mut app, wifi);
-    assert_eq!(headings(&app)[0], "general");
+    let hs = headings(&app);
     assert_eq!(
-        headings(&app)[headings(&app).len() - 5..],
-        ["voice", "mouse and touch", "common tasks", "when something is wrong", "documentation"]
+        hs[..8],
+        [
+            "apps and windows",
+            "files",
+            "connect",
+            "look",
+            "sound and screen",
+            "time and notes",
+            "words",
+            "the machine"
+        ]
     );
+    assert_eq!(hs[8..11], ["when something is wrong", "voice", "mouse and touch"]);
+    assert_eq!(hs[11], "general", "the keys after them");
+    assert_eq!(hs.last().map(String::as_str), Some("documentation"));
 }
 
 #[test]
@@ -179,7 +192,8 @@ fn a_filter_finds_in_every_part_and_says_so_when_nothing_is_found() {
         ("terminal", "windows"),
         ("talk", "voice"),
         ("drag", "mouse and touch"),
-        ("reminder", "common tasks"),
+        ("reminder", "time and notes"),
+        ("connect", "connect"),
         ("microphone", "when something is wrong"),
         ("readme", "documentation"),
     ] {
@@ -221,7 +235,7 @@ fn a_task_opens_its_page_and_esc_comes_back_to_its_row() {
         (View::Help, "theme", n),
         "the words and the row as they were"
     );
-    assert!(matches!(&app.picks()[app.sel], Item::HelpGo(_, w) if w == "change the theme"));
+    assert!(matches!(&app.picks()[app.sel], Item::HelpGo(_, w, _) if w == "change the theme"));
     app.input.clear();
     open(&mut app, "set a reminder");
     assert_eq!(app.view, View::Dest(CALENDAR_DEST));
@@ -255,7 +269,7 @@ fn a_click_or_a_tap_on_a_task_opens_it() {
     let n = app
         .picks()
         .iter()
-        .position(|it| matches!(it, Item::HelpGo(_, w) if w == "change the theme"))
+        .position(|it| matches!(it, Item::HelpGo(_, w, _) if w == "change the theme"))
         .unwrap();
     app.clicked(n, std::time::Instant::now());
     assert_eq!(app.view, View::Section(idx(&app, "theme")), "one click or one tap opens it");
@@ -292,7 +306,10 @@ fn the_readme_is_read_by_help_only_on_enter_and_shown_as_text() {
     assert_eq!(app.view, View::Help);
     // no README beside the spark-shell the dialog was started with: its row says so
     std::fs::remove_file(dir.join("README.md")).unwrap();
-    assert!(app.picks().iter().any(|it| matches!(it, Item::HelpGo(_, w) if w == "the README is not here")));
+    assert!(app
+        .picks()
+        .iter()
+        .any(|it| matches!(it, Item::HelpGo(_, w, _) if w == "the README is not here")));
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -338,7 +355,7 @@ fn voice_says_its_keys_where_it_is_set_up_and_one_line_where_not() {
     in_help(&mut app, View::Home);
     let ready = part(&app);
     assert_eq!(ready.len(), 3);
-    assert!(matches!(&ready[0], Item::Key(_, k) if k == "Super+Space"));
+    assert!(matches!(&ready[0], Item::Key(_, k, _) if k == "Super+Space"));
     let mut app = help_app(None);
     in_help(&mut app, View::Home);
     assert_eq!(
@@ -346,4 +363,179 @@ fn voice_says_its_keys_where_it_is_set_up_and_one_line_where_not() {
         [Item::Note("voice is not set up here (spark-shell on desktop)".into())],
         "one line, no key"
     );
+}
+
+// ---- #a4-help-rework: tasks first, every row leads somewhere or is plainly reference
+
+#[test]
+fn every_task_and_check_opens_its_page_by_reads_alone_and_esc_comes_back_to_its_row() {
+    use std::sync::{Arc, Mutex};
+    let labels = [
+        "files",
+        "notes",
+        "display",
+        "bar",
+        "wifi",
+        "bt",
+        "vpn",
+        "storage",
+        "printers",
+        "scanners",
+        "theme",
+        "clipboard",
+        "out",
+        "mic",
+        "lan",
+        "window",
+        "system",
+        "power",
+        "accounts",
+        "passwords",
+        "keyboard",
+        "reminders",
+        "clock",
+    ];
+    let (mut app, rx, tx) = common::app_with(&labels);
+    let calls: Arc<Mutex<Vec<(String, String)>>> = Arc::new(Mutex::new(vec![]));
+    for (i, l) in labels.iter().enumerate() {
+        let (log, label) = (calls.clone(), l.to_string());
+        app.servers.push(common::stub(
+            i,
+            l,
+            Box::new(move |v, send| {
+                if let Some(m) = v.get("method").and_then(serde_json::Value::as_str) {
+                    log.lock().unwrap().push((label.clone(), m.to_string()));
+                }
+                if let Some(r) = common::ordinary(&label, v, &json!([]), &json!({"title": label, "rows": [row(&format!("{label}:one"), "one")]})) {
+                    send(r);
+                }
+            }),
+            tx.clone(),
+        ));
+    }
+    app.start();
+    assert!(common::pump(&mut app, &rx, |a| a.providers.iter().all(|p| p.ready)));
+    let rows: Vec<String> = spark_dialog::help::opens()
+        .into_iter()
+        .filter(|o| o.part != spark_dialog::help::Part::Docs)
+        .map(|o| o.words.to_string())
+        .collect();
+    assert_eq!(rows.len(), 36 + 6, "the founder's tasks and the six checks");
+    for words in rows {
+        calls.lock().unwrap().clear();
+        in_help(&mut app, View::Home);
+        let n = open(&mut app, &words);
+        common::pump_for(&mut app, &rx, std::time::Duration::from_millis(150), |_| false);
+        let acted: Vec<(String, String)> = calls.lock().unwrap().iter().filter(|(_, m)| m == "tools/call").cloned().collect();
+        assert!(acted.is_empty(), "{words}: a page opened from help calls nothing: {acted:?}");
+        if app.view == View::Help {
+            // voice has no page of its own: help's own voice part comes into view
+            assert_eq!(words, "type with your voice");
+            assert!(app.sel != n, "{words}: lit further down, in the voice part");
+        } else {
+            app.escape();
+            assert_eq!(app.view, View::Help, "{words}: Esc comes back to help");
+            assert_eq!(app.sel, n, "{words}: at its row");
+        }
+        app.escape();
+    }
+}
+
+#[test]
+fn a_click_on_a_check_opens_its_page_and_the_pointer_says_what_one_click_does() {
+    let mut app = help_app(None);
+    in_help(&mut app, View::Home);
+    let n = app
+        .picks()
+        .iter()
+        .position(|it| matches!(it, Item::HelpGo(_, w, _) if w == "no sound: check the output and its level"))
+        .unwrap();
+    app.clicked(n, std::time::Instant::now());
+    assert_eq!(app.view, View::Section(idx(&app, "out")), "one click opens a check");
+    let click = spark_dialog::help::pointer().into_iter().find(|(g, _)| *g == "click").unwrap().1;
+    assert!(click.starts_with("open the row under it"), "{click}");
+}
+
+#[test]
+fn a_key_row_opens_its_subjects_page_and_a_general_one_is_reference() {
+    let mut app = help_app(None);
+    in_help(&mut app, View::Home);
+    let key = |app: &App, words: &str| {
+        app.picks()
+            .iter()
+            .position(|it| matches!(it, Item::Key(w, ..) if w == words))
+            .unwrap_or_else(|| panic!("no key row {words}"))
+    };
+    // a notes key opens notes
+    let n = key(&app, "new note");
+    assert!(matches!(&app.picks()[n], Item::Key(_, _, Some(_))));
+    app.light(n);
+    app.enter();
+    assert_eq!(app.view, View::Section(idx(&app, "notes")), "a key row opens its subject's page");
+    app.escape();
+    // a general key is reference: no page, and Enter does nothing
+    let g = key(&app, "go back or close");
+    assert!(matches!(&app.picks()[g], Item::Key(_, _, None)), "drawn as reference");
+    app.light(g);
+    let bar = |a: &App| a.hint().into_iter().map(|(t, _)| t).collect::<String>();
+    assert!(!bar(&app).contains("Open"), "no hint to open on a reference row: {}", bar(&app));
+    app.enter();
+    assert_eq!((app.view.clone(), app.sel), (View::Help, g), "Enter on a general key does nothing");
+    app.light(n);
+    assert!(bar(&app).contains("Open"), "a row that opens says so: {}", bar(&app));
+}
+
+#[test]
+fn this_page_keeps_six_keys_and_a_row_to_all_of_them() {
+    let mut app = help_app(None);
+    let files = View::Section(idx(&app, "files"));
+    in_help(&mut app, files);
+    let items = app.items();
+    let page_end = items
+        .iter()
+        .position(|it| matches!(it, Item::HelpAll(..)))
+        .expect("the row to all of this page's keys");
+    let page_keys = items[..page_end].iter().filter(|it| matches!(it, Item::Key(..))).count();
+    assert_eq!(page_keys, spark_dialog::help::PAGE_KEYS, "at most six of its keys");
+    // the tasks come right under it, above every other key
+    let first_task = items.iter().position(|it| matches!(it, Item::HelpGo(..))).unwrap();
+    let other_key = items
+        .iter()
+        .enumerate()
+        .position(|(i, it)| i > page_end && matches!(it, Item::Key(..)))
+        .unwrap();
+    assert!(first_task < other_key, "the tasks above every key but the page's own");
+    // the row lights the page's first key among all keys, further down
+    let n = app.picks().iter().position(|it| matches!(it, Item::HelpAll(..))).unwrap();
+    app.light(n);
+    app.enter();
+    assert_eq!(app.view, View::Help);
+    assert!(app.sel > n, "lit further down");
+    assert!(
+        matches!(&app.picks()[app.sel], Item::Key(w, ..) if w == "select a file for copy, move or trash"),
+        "{:?}",
+        app.picks()[app.sel]
+    );
+}
+
+#[test]
+fn this_page_shrinks_before_the_tasks_are_pushed_down() {
+    // a short window (a large text size): the page's keys give way, the first tasks stay in sight (#a4-help-rework)
+    let mut app = help_app(None);
+    let files = View::Section(idx(&app, "files"));
+    in_help(&mut app, files);
+    for rows in [18u16, 20, 22, 26, 40] {
+        app.size = (60, rows);
+        let room = app.list_room() as usize;
+        assert!(room >= 7, "{rows} rows hold a heading, a line, a row to all, and two tasks under their group's");
+        let items = app.items();
+        let page_keys = items
+            .iter()
+            .take_while(|it| !matches!(it, Item::HelpAll(..)))
+            .filter(|it| matches!(it, Item::Key(..)))
+            .count();
+        assert_eq!(page_keys, room.saturating_sub(7).min(spark_dialog::help::PAGE_KEYS), "{rows} rows");
+        let second_task = items.iter().enumerate().filter(|(_, it)| matches!(it, Item::HelpGo(..))).nth(1).unwrap().0;
+        assert!(second_task < room, "{rows} rows: two tasks within the first {room} rows, at {second_task}");
+    }
 }

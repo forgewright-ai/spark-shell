@@ -1035,22 +1035,12 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
     match it {
         Item::Apps(line) => page_line(pen, line, y, lit),
         Item::Files(line) => page_line(pen, line, y, lit),
-        Item::Key(words, key) => {
-            // help's row (the dialog design notes, v0.127): what you do at the row column, the key a chip at the right, where
-            // the rows' arrows stand; the words cut before it, whole on the status row while the row is lit
-            let e = pen.end(y);
-            // an action left with no key has no chip: the row says so by showing none
-            let kx = if key.is_empty() { e } else { e.saturating_sub(3 + cells(key) as u16 + 2) };
-            pen.put(4, y, &cut_words(words, kx.saturating_sub(6) as usize), pal.fg, false, lit);
-            if !key.is_empty() {
-                pen.chip(kx, y, key);
-            }
-        }
-        // help's row that opens a page (#a4-help): its words at the row column, as a row Enter opens
-        Item::HelpGo(_, words) => {
-            let e = pen.end(y);
-            pen.put(4, y, &cut_words(words, e.saturating_sub(6) as usize), pal.fg, false, lit);
-        }
+        // help's row (the dialog design notes, v0.127): what you do at the row column, the key a chip at the right, where
+        // the rows' arrows stand; the words cut before it, whole on the status row while the row is lit. A row that opens
+        // a page (a task, a key whose subject has one) in the text's color; a reference row muted (#a4-help-rework)
+        Item::Key(words, key, go) => help_line(pen, y, words, key, go.is_some(), lit),
+        Item::HelpGo(_, words, key) => help_line(pen, y, words, key, true, lit),
+        Item::HelpAll(_, words) => help_line(pen, y, words, "", true, lit),
         Item::Heading(h) => {
             pen.put(2, y, &spark_theme::lang::tr(h), pal.muted, false, false);
         }
@@ -2445,4 +2435,16 @@ pub fn html(buf: &Buffer, pal: &Palette, caption: &str) -> String {
     }
     out.push_str("</div></div>");
     out
+}
+
+/// A row of help in the grid: its words, and its key a chip at the right where it has one; muted where it opens nothing.
+fn help_line(pen: &mut Pen, y: u16, words: &str, key: &str, opens: bool, lit: bool) {
+    let e = pen.end(y);
+    // an action left with no key has no chip: the row says so by showing none
+    let kx = if key.is_empty() { e } else { e.saturating_sub(3 + cells(key) as u16 + 2) };
+    let ink = if opens { pen.pal.fg } else { pen.pal.muted };
+    pen.put(4, y, &cut_words(words, kx.saturating_sub(6) as usize), ink, false, lit);
+    if !key.is_empty() {
+        pen.chip(kx, y, key);
+    }
 }

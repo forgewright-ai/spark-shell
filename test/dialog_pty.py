@@ -987,9 +987,11 @@ def help_click(binary, env, home):
         return None
 
     try:
-        ok(wait_for(lambda: row("general") is not None), "help draws its keys first", screen.text()[-600:])
+        ok(wait_for(lambda: row("apps and windows") is not None), "help draws its tasks first (#a4-help-rework)", screen.text()[-600:])
         os.write(fd, b"theme")
-        found = wait_for(lambda: row("change the theme") is not None and row("open the selected row") is None)
+        # the lit row's words stand twice, in the list and on the status line: the list's, the upper one, is clicked
+        twice = lambda: sum(1 for l in screen.cells if "change the theme" in "".join(l)) >= 2
+        found = wait_for(lambda: twice() and row("open the selected row") is None)
         ok(found, "a few letters leave the task", screen.text()[-600:])
         if not found:
             return
@@ -999,6 +1001,10 @@ def help_click(binary, env, home):
         os.write(fd, b"\x1b")
         back = wait_for(lambda: row("change the theme") is not None and row("text size") is None and row("theme") is not None, 5)
         ok(back and row("open the selected row") is None, "Esc brings help back with the words and the task", screen.text()[-600:])
+        os.write(fd, b"\r")            # Enter on the task, lit as Esc left it: its page again (#a4-help-rework)
+        ok(wait_for(lambda: row("text size") is not None, 5), "Enter on the task opens its page", screen.text()[-600:])
+        os.write(fd, b"\x1b")
+        ok(wait_for(lambda: row("change the theme") is not None and row("text size") is None, 5), "and Esc comes back to its row", screen.text()[-600:])
     finally:
         os.write(fd, b"\x11")
         gone = []

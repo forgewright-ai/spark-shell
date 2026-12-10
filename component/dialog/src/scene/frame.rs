@@ -677,7 +677,7 @@ pub(super) fn shown(app: &App, items: &[Item]) -> Option<(usize, Item)> {
 pub(super) fn place(app: &App, pen: &Pen, f: &Frame, items: &[Item]) -> Look {
     let room = f.page.right - f.page.left;
     let Some((n, it)) = shown(app, items) else { return Look::default() };
-    if let Item::Key(words, key) = &it {
+    if let Item::Key(words, key, _) = &it {
         return help(app, pen, items, n, words, key);
     }
     let (Some(p), Some(r)) = (app.prov_of(&it), app.row_ref(&it)) else {
@@ -985,7 +985,7 @@ fn help(app: &App, pen: &Pen, items: &[Item], n: usize, words: &str, key: &str) 
                 current = h.clone();
                 groups.push((h.clone(), None));
             }
-            Item::Key(w, k) => {
+            Item::Key(w, k, _) => {
                 if let Some(g) = groups.last_mut().filter(|g| g.1.is_none()) {
                     g.1 = Some(pick);
                 }
