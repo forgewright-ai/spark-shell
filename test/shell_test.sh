@@ -13878,8 +13878,26 @@ fi
 
 # no process outlives the suite in a home of its own: one with its HOME in the suite's scratch folders that is no longer
 # the suite's own child (a daemon, handed to init). A real gnome-keyring-daemon stayed after every run (2026-12-06).
-# Where /proc says it
+# Where /proc says it. What a leftover is doing goes with it: a sound job's own shell stayed once, init's child, its
+# timeout gone, on a slow Fedora runner (2026-12-10, #179), and the line then said nothing that named how
+left_facts() {   # left_facts PID -- its state and age, the signals it ignores, catches and blocks, and its children
+    printf 'state and age %s; ' "$(ps -o stat= -o etime= -p "$1" 2>/dev/null | tr -s ' ' | sed 's/^ //')"
+    awk '/^Sig(Ign|Cgt|Blk):/ { printf "%s %s ", $1, $2 }' "/proc/$1/status" 2>/dev/null
+    printf '; children:'
+    for _lc in /proc/[0-9]*; do
+        [ "$(sed 's/.*) //' "$_lc/stat" 2>/dev/null | cut -d' ' -f2)" = "$1" ] || continue
+        printf ' %s %s,' "${_lc#/proc/}" "$(tr '\000' ' ' 2>/dev/null < "$_lc/cmdline" | cut -c1-40)"
+    done
+}
 if [ -r /proc/self/stat ]; then
+    # the facts are read right: a shell deaf to TERM (signal 15, bit 0x4000) with one child
+    sh -c 'trap "" TERM; sleep 20 & wait' & _lfp=$!
+    _i=0; while [ "$_i" -lt 50 ] && [ -z "$(left_facts "$_lfp" | sed -n 's/.*children: [0-9]* sleep 20.*/y/p')" ]; do sleep 0.1; _i=$((_i + 1)); done
+    _lf=$(left_facts "$_lfp"); _lfi=$(printf '%s' "$_lf" | sed -n 's/.*SigIgn: \([0-9a-f]*\).*/\1/p')
+    pkill -9 -P "$_lfp" 2>/dev/null; kill -9 "$_lfp" 2>/dev/null; wait "$_lfp" 2>/dev/null || :   # the child first: once its parent is gone it is nobody this line can name
+    case $_lf in 'state and age '?*'; SigBlk: '*'SigIgn: '*'SigCgt: '*'; children: '*' sleep 20'*) _lfs=1 ;; *) _lfs=0 ;; esac
+    [ "$_lfs" = 1 ] && [ -n "$_lfi" ] && [ $(( 0x$_lfi & 0x4000 )) -ne 0 ] \
+        && ok "tests: a leftover's line says its state and age, the signals it ignores, catches and blocks, and its children" || bad "leftover facts" "$_lf"
     _lk=''
     for _lp in /proc/[0-9]*; do
         _lh=$(tr '\000' '\n' 2>/dev/null < "$_lp/environ" | sed -n 's/^HOME=//p') || continue
@@ -13888,7 +13906,7 @@ if [ -r /proc/self/stat ]; then
         _lu=${_lp#/proc/}   # up its parents: the suite's own child reaches this shell
         while [ "$_lu" -gt 1 ] && [ "$_lu" != $$ ]; do _lu=$(sed 's/.*) //' "/proc/$_lu/stat" 2>/dev/null | cut -d' ' -f2); [ -n "$_lu" ] || _lu=0; done
         _lpp=$(sed 's/.*) //' "$_lp/stat" 2>/dev/null | cut -d' ' -f2)   # its home and its parent name the test that left it
-        [ "$_lu" = $$ ] || _lk="$_lk ${_lp#/proc/}:$(tr '\000' ' ' 2>/dev/null < "$_lp/cmdline" | cut -c1-60) (HOME $_lh; parent ${_lpp:-?} $(tr '\000' ' ' 2>/dev/null < "/proc/${_lpp:-0}/cmdline" | cut -c1-60));"
+        [ "$_lu" = $$ ] || _lk="$_lk ${_lp#/proc/}:$(tr '\000' ' ' 2>/dev/null < "$_lp/cmdline" | cut -c1-60) (HOME $_lh; parent ${_lpp:-?} $(tr '\000' ' ' 2>/dev/null < "/proc/${_lpp:-0}/cmdline" | cut -c1-60); $(left_facts "${_lp#/proc/}"));"
     done
     [ -z "$_lk" ] && ok "tests: no process outlives the suite in one of its scratch homes" || bad "a process outlives the suite in its scratch home" "$_lk"
 else noproc
