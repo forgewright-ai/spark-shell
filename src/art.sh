@@ -8,9 +8,10 @@
 # family is read from its own look.env, so every theme has the same shape. The
 # file is data: jq reads it, each key is checked, and a picture it names is a
 # plain PNG or JPEG in the variant's own folder.
-# sets: ART_FORMAT ART_SCREENS FAMILY_CORE FAMILY_MAX FAMILY_RULES SCENES_PIXEL
+# sets: ART_FORMAT ART_SCREENS ART_STILLS_CONF FAMILY_CORE FAMILY_MAX FAMILY_RULES SCENES_PIXEL
 # reads: CONFIG_DIR CORE_DIR LOOKS_DIR OS PALETTE_DIR PANEL_SEP REPO STATE_DIR TAB THEME_FILE_PICTURE_MAX TMP WALL_CACHE WALL_SCENES WALL_SHIPPED
 ART_FORMAT=1   # a newer format is refused, not half read
+ART_STILLS_CONF=$CONFIG_DIR/stills.conf   # each screen's own still, as sway reads it at its start: drawn once, in the first frame
 FAMILY_CORE=$REPO/gallery/family
 FAMILY_MAX=16384
 SCENES_PIXEL='garoa horizon watch problem continue crossing'
@@ -411,13 +412,28 @@ art_screen_stills() {   # -> NAME<tab>FILE for each screen with a still of its o
     done
     return 0
 }
+art_stills_write() {   # art_stills_write < LINES -- the stills file sway includes at its start, written whole; none: it says so and holds no line
+    # sway reads it as its own config: only a line wholly of this form, a name and a full path with no quote or backslash;
+    # any other is never written (it would break sway's reading, or add a command), and is still sent live as before
+    { echo '# rendered by spark-shell: each screen'"'"'s own still, drawn in the first frame (art_screens_follow writes it)'; grep -E '^output "[^"\\]+" bg "/[^"\\]+" fill$' || :; } > "$ART_STILLS_CONF.part" 2>/dev/null \
+        && mv -f "$ART_STILLS_CONF.part" "$ART_STILLS_CONF" 2>/dev/null || rm -f "$ART_STILLS_CONF.part"
+}
+art_stills_lines() { grep -v '^#' "$ART_STILLS_CONF" 2>/dev/null || :; }   # -> its output lines
+art_stills_prune() {   # before sway starts: a still whose picture is gone leaves the file, or sway stops on its line
+    [ -f "$ART_STILLS_CONF" ] || return 0
+    art_stills_lines | grep -E '^output "[^"\\]+" bg "/[^"\\]+" fill$' | while IFS= read -r _apl; do   # the shape art_stills_write keeps: a file written before it, or by hand, is held to it too
+        _apf=${_apl#* bg \"}; _apf=${_apf%\" fill}; [ ! -f "$_apf" ] || printf '%s\n' "$_apl"
+    done > "$ART_STILLS_CONF.keep" 2>/dev/null || return 0
+    if [ "$(cat "$ART_STILLS_CONF.keep")" = "$(art_stills_lines)" ]; then rm -f "$ART_STILLS_CONF.keep"; else art_stills_write < "$ART_STILLS_CONF.keep"; rm -f "$ART_STILLS_CONF.keep"; fi
+}
 art_screens_follow() {   # each screen output * does not suit gets its own still: a panel, a portrait, a scene's portrait view or the art fitted; made in the background
     _asl=''   # the screens drawn anew below: none on every way out before that
     [ "$OS" != Darwin ] && wm_up && command -v jq >/dev/null 2>&1 || return 0
     _asp=$(art_screens); { printf '%s\n' "$_asp"; printf '%s %s\n' "${THEME:-}" "${WALLPAPER:-}"; } > "$(art_plan_file)" 2>/dev/null || :
-    case ${WALLPAPER:-default} in default|none|'#'*) return 0 ;; esac
-    ! art_wall_theirs || return 0   # a picture or a color of yours: on every screen as you set it
-    _asl=$(printf '%s\n' "$_asp" | awk -F '\t' '$6 != "landscape"'); [ -n "$_asl" ] || return 0
+    # no still of a screen's own below: the file holds none, so the next start draws output *'s alone
+    case ${WALLPAPER:-default} in default|none|'#'*) [ -z "$(art_stills_lines)" ] || art_stills_write < /dev/null; return 0 ;; esac
+    ! art_wall_theirs || { [ -z "$(art_stills_lines)" ] || art_stills_write < /dev/null; return 0; }   # a picture or a color of yours: on every screen as you set it
+    _asl=$(printf '%s\n' "$_asp" | awk -F '\t' '$6 != "landscape"'); [ -n "$_asl" ] || { [ -z "$(art_stills_lines)" ] || art_stills_write < /dev/null; return 0; }
     _asd=$(theme_dir "${THEME:-}"); _asw=$(wall_path); [ -n "${HEX_BG:-}" ] || theme_load 2>/dev/null || :; _asg=$(wall_ground 2>/dev/null) || _asg='#000000'; _asf=$(palette_file "${THEME:-}" 2>/dev/null) || _asf=''
     # after a look change's own output * (wall_uncover sends it at 0.25 s), under its cover (gone at 0.85 s): no black frame, nothing
     # overwritten. Every screen in one command, as soon as that output *'s drawer is up: one a screen started a drawer each, and sway
@@ -447,8 +463,12 @@ art_screens_follow() {   # each screen output * does not suit gets its own still
                   printf 'output "%s" bg "%s" fill\n' "$_asn" "$_ssf" ;;
           esac
       done > "$TMP/screens"
-      _asn=0; while [ "$_asb" != up ] && [ "$_asn" -lt 7 ] && [ "$(wm_background_pid || :)" = "$_asb" ]; do sleep 0.1; _asn=$((_asn + 1)); done   # none comes from a reload or a screen
-      [ ! -s "$TMP/screens" ] || wm_send "$(paste -sd ';' "$TMP/screens")" >/dev/null 2>&1 || :
+      # sway read the file at its start or reload (desktop --motion says so): the same lines are on screen already, sent again they
+      # would end its drawer and start one more, a black frame (the sign-in blink, #a2-sign-in-blink)
+      _asr=''; [ -z "${ART_STILLS_READ:-}" ] || [ "$(art_stills_lines)" != "$(cat "$TMP/screens")" ] || _asr=1
+      [ "$(art_stills_lines)" = "$(cat "$TMP/screens")" ] || art_stills_write < "$TMP/screens"
+      _asn=0; while [ -z "$_asr" ] && [ "$_asb" != up ] && [ "$_asn" -lt 7 ] && [ "$(wm_background_pid || :)" = "$_asb" ]; do sleep 0.1; _asn=$((_asn + 1)); done   # none comes from a reload or a screen
+      [ -n "$_asr" ] || [ ! -s "$TMP/screens" ] || wm_send "$(paste -sd ';' "$TMP/screens")" >/dev/null 2>&1 || :
       sleep 0.1; motion_raise   # it waits for the drawer these lines started to draw
       login_screens_follow ) </dev/null >/dev/null 2>&1 3>&- 4<&- &   # each still starts the background drawer anew, over a loop already playing
 }

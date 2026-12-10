@@ -1,5 +1,21 @@
 # Changelog
 
+## v0.208
+
+- Undo stands right after a receipt on the status line, where the eye
+  is, in the terminal and in the window, with its key: "undo Ctrl+Z".
+  A long receipt is cut so both stay in sight. Ctrl+Z runs the undo at
+  hand anywhere in Home, never under an open question, and the key bar
+  shows it too where it fits. Ctrl+Z can be rebound like any key.
+
+## v0.207.1
+
+- Signing in no longer flashes black between two wallpapers on a turned
+  or second screen: each screen's own picture is drawn in the first
+  frame.
+- The console is cleared and its cursor hidden as the desktop starts, so
+  its old text no longer shows at log out.
+
 ## v0.207
 
 - The files page shows how to select: a Select chip with its key

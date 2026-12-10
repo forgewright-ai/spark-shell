@@ -713,12 +713,12 @@ fn contextual_keys(app: &App, pen: &mut Pen, drawn: &mut Drawn) {
         let width = parts.iter().map(|(t, k, _)| cells(t) + if *k { 2 } else { 0 }).sum::<usize>() as u16;
         width - parts.last().is_some_and(|(_, k, _)| *k) as u16
     };
-    let groups = key_groups(app, drawn.pages.max(1));
+    let mut groups = key_groups(app, drawn.pages.max(1));
     // does the bar need its second line: the first group that does not fit the first line, and would fit a line
-    let wraps = {
+    let wraps_of = |groups: &[KeyGroup]| {
         let mut x = 2u16;
         let mut second = false;
-        for parts in &groups {
+        for parts in groups {
             let width = span(parts);
             if x + width > right {
                 second = width <= right - 2;
@@ -728,6 +728,11 @@ fn contextual_keys(app: &App, pen: &mut Pen, drawn: &mut Drawn) {
         }
         second
     };
+    // the undo chip never adds a line: the receipt's line names its key, and nothing moves as an undo comes and goes
+    if groups.last().is_some_and(is_undo) && wraps_of(&groups) && !wraps_of(&groups[..groups.len() - 1]) {
+        groups.pop();
+    }
+    let wraps = wraps_of(&groups);
     let last_y = keys_y(pen.h);
     let (mut x, mut y) = (2, if wraps { last_y - 1 } else { last_y });
     for parts in groups {
@@ -778,6 +783,11 @@ fn contextual_keys(app: &App, pen: &mut Pen, drawn: &mut Drawn) {
 
 /// One group of the key bar: its parts, each its words, whether they name a key, and the actions a click does.
 pub(crate) type KeyGroup = Vec<(String, bool, Vec<HintKey>)>;
+
+/// The undo chip's group (#a4-trash-undo): shown only where it fits the lines the bar has without it.
+pub(crate) fn is_undo(group: &KeyGroup) -> bool {
+    group.iter().any(|(_, _, actions)| actions.contains(&HintKey::Undo))
+}
 
 /// The key bar's groups, Esc's first, each key under the words a person's own keys give it: what the grid draws a
 /// cell a symbol and the layout in pixels (scene.rs) draws in chips.
@@ -842,10 +852,14 @@ pub(crate) fn inert(app: &App, group: &KeyGroup) -> bool {
     app.files_pane_view().is_some() && !app.files_lit_checkable() && group.iter().any(|(_, _, actions)| actions.contains(&HintKey::Select))
 }
 
+/// The undo chip's key (#a4-trash-undo): the action, never a key's name, so the chip says the key the person bound.
+pub(crate) const UNDO_CHIP: &str = "undo";
+
 /// The action of a key named on a chip.
 fn key_of(k: &str) -> Option<HintKey> {
     Some(match k {
         SELECT_CHIP => HintKey::Select,
+        UNDO_CHIP => HintKey::Undo,
         "Enter" => HintKey::Enter,
         "Ctrl+Enter" => HintKey::Ask,
         "Esc" => HintKey::Escape,
@@ -956,10 +970,12 @@ fn reply_row(app: &App, pen: &mut Pen, y: u16, drawn: &mut Drawn) {
     }
     let pal = pen.pal.clone();
     let w = pen.w;
-    // undo is a control, not a key's chip (the dialog design notes, v0.124.4): the controls' own brush, lowercase, at
-    // the row's right
+    // undo is a control, not a key's chip (the dialog design notes, v0.124.4): the controls' own brush, lowercase, right
+    // after the receipt's words, where the eye is (#a4-trash-undo); the words are cut to leave it room
     let undo = r.undo && (app.undo.is_some() || app.apps.undo.is_some());
-    let undo_x = w.saturating_sub(2 + cells(&format!(" {} ", spark_theme::lang::tr("undo"))) as u16);
+    // the key rides with undo on the receipt's line, at every width (#a4-trash-undo, correction 11): the binding in use
+    let key = app.cfg.keys.label(HintKey::Undo);
+    let undo_w = cells(&format!(" {} ", spark_theme::lang::tr("undo"))) as u16 + 1 + cells(key) as u16;
     match r.mark {
         Mark::Done if !r.text.is_empty() => {
             pen.put(2, y, CHECK, pal.accent, false, false);
@@ -969,17 +985,20 @@ fn reply_row(app: &App, pen: &mut Pen, y: u16, drawn: &mut Drawn) {
         }
         _ => {}
     }
-    let room = if undo { undo_x } else { w - 2 }.saturating_sub(6);
-    pen.put(
+    let room = if undo { w.saturating_sub(2 + undo_w + 2) } else { w - 2 }.saturating_sub(4);
+    let words = cut_words(&r.text, room as usize);
+    let end = pen.put(
         4,
         y,
-        &cut_words(&r.text, room as usize),
+        &words,
         if matches!(r.mark, Mark::Note | Mark::Answer) { pal.muted } else { pal.fg },
         false,
         false,
     );
     if undo {
+        let undo_x = end + 2;
         let e = pen.control(undo_x, y, &spark_theme::lang::tr("undo"), false, false, false);
+        pen.put(e + 1, y, key, pal.muted, false, false);
         drawn.reply_undo = Some((undo_x, e, y));
     }
 }

@@ -1351,8 +1351,10 @@ else
     out=$(TEST_TTY=/dev/tty1 WAYLAND_DISPLAY=wayland-1 sh "$SH" desktop 2>&1 || true)
     printf '%s\n' "$out" | grep -q '^no saved layouts yet' && ok "desktop: inside a desktop (WAYLAND_DISPLAY set) it lists the saved layouts, none yet" || bad "desktop inside" "$out"
     out=$(env -u WAYLAND_DISPLAY TEST_TTY=/dev/tty1 TERM=linux sh "$SH" desktop 2>&1); st=$?
+    _dc=$(printf '%s' "$out" | od -An -c | tr -s ' \n' ' ')
     [ "$st" -eq 0 ] && grep -q 'sway-stub' "$HOME/.local/state/spark-shell/sway.log" && printf '%s' "$out" | od -c | grep -q '033   \[   ?   2   5   h' \
-        && ok "desktop: runs sway as a child, its stderr in sway.log, the cursor back on TERM=linux" || bad "desktop run" "st=$st out=$out log=$(cat "$HOME/.local/state/spark-shell/sway.log" 2>&1)"
+        && case $_dc in *'033 [ 2 J 033 [ H 033 [ ? 2 5 l'*'033 [ 2 J 033 [ H 033 [ ? 2 5 h'*) true ;; *) false ;; esac \
+        && ok "desktop: runs sway as a child, its stderr in sway.log; on TERM=linux the console cleared and the cursor hidden as sway takes it, cleared and the cursor back when it ends (#a2-sign-in-blink)" || bad "desktop run" "st=$st out=$_dc log=$(cat "$HOME/.local/state/spark-shell/sway.log" 2>&1)"
     printf 'DESKTOP=sway\nDESKTOP_BAR=no\n' > "$HOME/.config/spark-shell/config"
     out=$(SWAYSOCK=/nonexistent sh "$SH" on --yes)
     printf '%s\n' "$out" | grep -q '^ok     sway         reloaded' && ok "on: swaymsg reload when SWAYSOCK is set and sway's file changed" || bad "sway reload" "$out"
@@ -1517,8 +1519,9 @@ else
     without_tools "$H/no-sway" sway
     out=$(PATH="$H/no-sway" sh "$SH" check || true)
     printf '%s\n' "$out" | grep -q '^FAIL   desktop      missing: sway -- spark-shell on' && ok "check: FAIL without sway, the remedy is spark-shell on" || bad "check no sway" "$out"
-    out=$(env -u WAYLAND_DISPLAY PATH="$H/no-sway" TEST_TTY=/dev/tty1 sh "$SH" desktop 2>&1 || true)
-    printf '%s\n' "$out" | grep -q 'not installed: sway' && ok "desktop: refused without sway" || bad "desktop no sway" "$out"
+    out=$(env -u WAYLAND_DISPLAY PATH="$H/no-sway" TEST_TTY=/dev/tty1 TERM=linux sh "$SH" desktop 2>&1 || true)
+    printf '%s\n' "$out" | grep -q 'not installed: sway' && ! printf '%s' "$out" | od -c | grep -q '033   \[   2   J\|033   \[   ?   2   5   l' \
+        && ok "desktop: refused without sway, the reason left on a console neither cleared nor without its cursor" || bad "desktop no sway" "$out"
     desktop_stubs
     sh "$SH" off >/dev/null
     [ ! -e "$foot" ] && [ ! -e "$sway" ] && ok "off: both desktop renders are gone" || bad "desktop off" "$(ls -R "$HOME/.config")"
@@ -3687,12 +3690,23 @@ done
 printf '#!/bin/sh\nn=0; while { [ ! -f "$HOME/pipewire.pid" ] || [ ! -f "$HOME/wireplumber.pid" ] || [ ! -f "$HOME/pipewire-pulse.pid" ]; } && [ "$n" -lt 200 ]; do sleep 0.05; n=$((n + 1)); done; for t in pipewire wireplumber pipewire-pulse; do [ -f "$HOME/$t.pid" ] && kill -0 "$(cat "$HOME/$t.pid")" 2>/dev/null && echo "$t runs" >&2; done; exit 0\n' > "$H/.local/bin/sway"
 chmod +x "$H/lx/pipewire" "$H/lx/wireplumber" "$H/lx/pipewire-pulse" "$H/.local/bin/sway"
 mkdir -p "$H/rt"; chmod 700 "$H/rt"
+# a still whose picture is gone leaves stills.conf before sway starts (sway would stop on its line); one whose picture is there stays
+printf 'x' > "$H/still-here.png"; printf 'x' > "$H/still\"q.png"; { echo '# rendered by spark-shell: each screen'"'"'s own still'; echo "output \"DP-3\" bg \"$H/still-here.png\" fill"; echo "output \"DP-4\" bg \"$H/still-gone.png\" fill"; echo "output \"DP-5\" bg \"$H/still\"q.png\" fill"; } > "$HOME/.config/spark-shell/stills.conf"
 t0=$(date +%s); rc=0; out=$(TEST_TTY=/dev/tty1 XDG_RUNTIME_DIR=$H/rt env -u WAYLAND_DISPLAY PATH="$H/lx:$PATH" sh "$SH" desktop 2>&1) || rc=$?
+[ "$(grep -v '^#' "$HOME/.config/spark-shell/stills.conf")" = "output \"DP-3\" bg \"$H/still-here.png\" fill" ] && head -1 "$HOME/.config/spark-shell/stills.conf" | grep -q '^# rendered by spark-shell' \
+    && ok "desktop: before sway starts, a still whose picture is gone leaves stills.conf, one whose picture is there stays, and one whose path holds a quote never stays (sway reads the file as its config)" || bad "stills pruned" "$(cat "$HOME/.config/spark-shell/stills.conf" 2>&1)"
+rm -f "$H/still-here.png" "$H/still\"q.png"
 [ "$rc" = 0 ] && [ "$(grep -c ' runs$' "$slog")" = 3 ] \
     && ok "desktop, no systemd: PipeWire, WirePlumber and pipewire-pulse run while sway does (WirePlumber once PipeWire's socket is there)" || bad "sound start" "rc=$rc $(($(date +%s) - t0))s $out $(cat "$slog" "$HOME/.local/state/spark-shell/sound.log" 2>&1)"
 alive=''; for t in pipewire wireplumber pipewire-pulse; do ! kill -0 "$(cat "$HOME/$t.pid")" 2>/dev/null || alive="$alive $t"; done
 [ -z "$alive" ] && ok "desktop: all three stop when sway ends, waited for" || bad "sound stop" "still running:$alive"
 for t in pipewire wireplumber pipewire-pulse; do kill "$(cat "$HOME/$t.pid")" 2>/dev/null || :; done
+# a file holding only a line of another shape whose picture is there (written before the shape was held, or by hand): it goes too
+printf 'x' > "$H/still\"q.png"; { echo '# rendered by spark-shell: each screen'"'"'s own still'; echo "output \"DP-5\" bg \"$H/still\"q.png\" fill"; } > "$HOME/.config/spark-shell/stills.conf"
+rc=0; TEST_TTY=/dev/tty1 XDG_RUNTIME_DIR=$H/rt env -u WAYLAND_DISPLAY PATH="$H/lx:$PATH" sh "$SH" desktop >/dev/null 2>&1 || rc=$?
+[ -z "$(grep -v '^#' "$HOME/.config/spark-shell/stills.conf")" ] && ok "desktop: a stills.conf holding only a line of another shape, its picture there, keeps none of it" || bad "stills shape kept" "$(cat "$HOME/.config/spark-shell/stills.conf" 2>&1)"
+for t in pipewire wireplumber pipewire-pulse; do kill "$(cat "$HOME/$t.pid" 2>/dev/null)" 2>/dev/null || :; done; rm -f "$HOME"/*.pid "$H/rt/pipewire-0"
+rm -f "$H/still\"q.png"
 printf '#!/bin/sh\nsleep 1; for t in pipewire wireplumber pipewire-pulse; do [ -f "$HOME/$t.pid" ] && kill -0 "$(cat "$HOME/$t.pid")" 2>/dev/null && echo "$t runs" >&2; done; exit 0\n' > "$H/.local/bin/sway"
 # the Void handbook's way: pipewire.conf.d files have PipeWire start WirePlumber and its PulseAudio server itself
 rm -f "$HOME"/*.pid "$H/rt/pipewire-0"; mkdir -p "$H/root/etc/pipewire/pipewire.conf.d"
@@ -3926,6 +3940,7 @@ L on --yes >/dev/null 2>&1 </dev/null || :
 swc=$HOME/.config/sway/config
 grep -qxF "exec swayidle -w timeout 600 '$REPO/spark-shell desktop idle' resume '$REPO/spark-shell desktop idle off' timeout 900 '$REPO/spark-shell desktop lock || swaylock -f && python3 -I '$REPO/lib/vault.py' lock; $REPO/spark-shell desktop idle off' before-sleep '$REPO/spark-shell desktop lock || swaylock -f && python3 -I '$REPO/lib/vault.py' lock'" "$swc" \
     && grep -qx "include \"$HOME/.config/spark-shell/screens.conf\"" "$swc" && [ -f "$HOME/.config/spark-shell/screens.conf" ] \
+    && grep -qx "include \"$HOME/.config/spark-shell/stills.conf\"" "$swc" && [ -f "$HOME/.config/spark-shell/stills.conf" ] \
     && grep -qx "# the keyboard: sway's own layout (spark-shell desktop keyboard us br sets some)" "$swc" \
     && grep -qxF 'for_window [app_id="spark-idle"] border none' "$swc" && grep -qx 'workspace idle gaps outer 0' "$swc" \
     && ok "sway render: swayidle brings the idle screen at 10 minutes and the lock at 15 by default, the idle window taken down behind the lock (#66); the idle workspace has no gaps and no border; the screens file included (and there), no keyboard line without KEYBOARD" || bad "display render" "$(grep -n 'swayidle\|include\|keyboard' "$swc")"
@@ -11774,6 +11789,13 @@ grep -q "^-- output \"DP-3\" bg \"$th_dir/study-night/test-tall.png\" fill\$" "$
     && [ "$(grep -c '^-- output \* bg ' "$HOME/scr.log")" = 1 ] && [ "$(grep -c 'test-tall.png' "$HOME/scr.log")" = 2 ] && [ "$(grep -c '"HDMI-A-1"' "$HOME/scr.log")" = 1 ] \
     && ok "desktop --motion and --screens: each screen its panel or portrait by its port, the panels to the landscape screens in order; the same screens drawn once; a screen gone: output * first, then the stills of the screens left, a lone landscape screen showing the art" \
     || bad "screens to sway" "$p1 $p2 | $(cat "$HOME/scr.log" 2>&1)"
+# the stills kept for sway's next start (stills.conf: the two screens left, the turned one's alone, the lone landscape one shows
+# output *'s), and desktop --motion right after sway read them sends none again: sent again,
+# sway ends its drawer and starts one more, a black frame (the sign-in blink)
+_sc=$HOME/.config/spark-shell/stills.conf; _sl=$(grep -v '^#' "$_sc" 2>/dev/null | paste -sd'|' -)
+p3=$(grep -c '' "$HOME/scr.log"); XDG_RUNTIME_DIR=$H/run scr desktop --motion >/dev/null 2>&1; sleep 1.5; p4=$(grep -c '' "$HOME/scr.log")
+[ "$_sl" = "output \"DP-3\" bg \"$th_dir/study-night/test-tall.png\" fill" ] && [ "$p4" = "$p3" ] \
+    && ok "desktop --motion: the stills kept in stills.conf for sway's start; right after sway read them, none sent again (no second drawer, no black frame)" || bad "stills kept" "$_sl | $p3 $p4 $(tail -3 "$HOME/scr.log" 2>&1)"
 # a turned screen beside a theme's picture with no portrait (a theme of yours; Nightswim's before v0.174): the picture whole, fitted under a name of its own, never
 # cropped (its path in the still's name made none); beside a drawing, the drawing's own view widened, its rings going on to
 # its top (Ripples), never a band with flat edges
