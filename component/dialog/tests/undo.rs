@@ -60,6 +60,10 @@ fn undo_stands_right_after_the_receipt_and_a_long_one_is_cut_to_keep_it() {
     let (row, undo) = status_row(&mut app);
     let (a, e, _) = undo.expect("still drawn");
     assert!(e <= 60 && row.contains("undo"), "a long receipt is cut, undo stays in sight: {row:?} {a} {e}");
+    assert!(
+        row.split_whitespace().collect::<Vec<_>>().join(" ").ends_with("undo Ctrl+Z"),
+        "the key rides with undo on the receipt's line, at 60 cells too: {row:?}"
+    );
 }
 
 #[test]
@@ -75,6 +79,8 @@ fn in_pixels_undo_stands_right_after_the_receipt_and_takes_a_click() {
     let (ux, _, _, _) = word(&s, "undo");
     assert!(ux > wx && ux < wx + 320.0, "after the words, not at the far right: {wx} {ux}");
     assert!(s.hits.iter().any(|h| h.target == Target::Undo), "it takes a click");
+    let (kx, _, _, _) = word(&s, "Ctrl+Z");
+    assert!(kx > ux, "the key after undo on the receipt's line: {ux} {kx}");
 }
 
 #[test]
