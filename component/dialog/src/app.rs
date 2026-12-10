@@ -10165,6 +10165,12 @@ impl App {
     }
 }
 
+/// A folder's read by the dialog, the one reader that shows a job's receipt: it asks for it (_meta.told), so a read by
+/// anyone else leaves it to be shown here (red, #175).
+pub(crate) fn folder_read(uri: &str) -> Value {
+    json!({"uri": uri, "_meta": {"told": true}})
+}
+
 #[cfg(test)]
 mod pick_start_tests {
     use super::*;
@@ -10186,10 +10192,4 @@ mod pick_start_tests {
         // a root that is not the home folder is left as it is
         assert_eq!(pick_start(&["png".into()], "spark-shell://files/rows/aG9tZQ"), None);
     }
-}
-
-/// A folder's read by the dialog, the one reader that shows a job's receipt: it asks for it (_meta.told), so a read by
-/// anyone else leaves it to be shown here (red, #175).
-pub(crate) fn folder_read(uri: &str) -> Value {
-    json!({"uri": uri, "_meta": {"told": true}})
 }
