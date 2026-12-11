@@ -1353,7 +1353,7 @@ class Desk:
     def chord(self, modifier, name):
         self.typed("%s+%s" % (modifier, name), ["wtype", "-s", "80", "-M", modifier, "-k", name, "-m", modifier, "-s", "40"], 10)
 
-    def keyboard(self):
+    def kb_line(self):
         """The bar's keyboard line: held, on a bar surface, keymaps, keys; None where the bar writes none."""
         s = self.state()
         return s.keyboard if s else None
@@ -1362,13 +1362,13 @@ class Desk:
         """A key typed with wtype. In the touch run (#a4-touch) the bar's keyboard line is read before and after: a
         key the bar never counts is said at once (not counted), and the key is kept, so a step that then waits in
         vain says it was counted and not acted on (until)."""
-        before = self.keyboard() if TOUCH else None
+        before = self.kb_line() if TOUCH else None
         subprocess.run(argv, env=self.env, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout)
         if not before or not before[1]:
             return   # the keyboard not on the bar (a binding of sway's, a key for a window): the bar counts none of it
-        after = settle(lambda: (self.keyboard() or before)[3] > before[3] and self.keyboard(), 2)
+        after = settle(lambda: (self.kb_line() or before)[3] > before[3] and self.kb_line(), 2)
         if not after:
-            now = self.keyboard() or before
+            now = self.kb_line() or before
             print("keys: %s not counted by the bar (keys %d to %d; keymaps %d to %d; on the bar %d to %d)"
                   % (label, before[3], now[3], before[2], now[2], before[1], now[1]), flush=True)
         self.last_key = (label, before, after, time.time())
