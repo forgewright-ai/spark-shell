@@ -468,8 +468,11 @@ impl State {
         if self.used == chosen && holds(self.font.cell) {
             return false;
         }
-        let (lib, scale) = (&self.lib, self.scale as f64);
-        let size = fit_size(chosen, |s| {
+        let (lib, scale, used, cell) = (&self.lib, self.scale as f64, self.used, self.font.cell);
+        let size = fit_size(chosen, used, |s| {
+            if s == used {
+                return holds(cell); // the size in use: its font is made already
+            }
             Font::new(lib, &face_at(family, s, unit), scale).is_some_and(|f| {
                 let ok = holds(f.cell);
                 f.free(lib);

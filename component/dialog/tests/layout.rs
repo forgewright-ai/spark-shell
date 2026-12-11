@@ -343,9 +343,21 @@ fn a_text_size_too_large_for_the_window_steps_down_to_one_that_holds_it() {
     assert_eq!(face_at("Monaspace Neon", 13.0, "px"), "Monaspace Neon 13px");
     // a 1920 by 1080 window, a cell of 0.8 by 1.75 the size in pixels
     let holds = |s: f64| (1920.0 / (s * 0.8)) as u16 >= MIN_WIDTH && (1080.0 / (s * 1.75)) as u16 >= MIN_HEIGHT;
-    let at40 = fit_size(40.0, holds);
+    let at40 = fit_size(40.0, 0.0, holds);
     assert!(holds(at40) && !holds(at40 + 1.0), "40 steps down to the largest size that holds: {at40}");
-    assert_eq!(fit_size(32.0, holds), at40, "32 too");
-    assert_eq!(fit_size(12.0, holds), 12.0, "a size that holds stays");
-    assert_eq!(fit_size(40.0, |_| false), 6.0, "never under 6");
+    assert_eq!(fit_size(32.0, 0.0, holds), at40, "32 too");
+    assert_eq!(fit_size(12.0, 0.0, holds), 12.0, "a size that holds stays");
+    assert_eq!(fit_size(40.0, 0.0, |_| false), 6.0, "never under 6");
+    // from the size in use: a window that grows goes back up toward the chosen size, one that shrinks steps down, and a
+    // size in use that still holds is kept when the next one up does not
+    assert_eq!(fit_size(40.0, 12.0, holds), at40, "up from a small size in use to the largest that holds");
+    assert_eq!(fit_size(40.0, 39.0, holds), at40, "down from a size in use that holds no more");
+    assert_eq!(fit_size(40.0, at40, holds), at40, "kept");
+    assert_eq!(fit_size(12.0, 9.0, holds), 12.0, "back to the chosen size, never past it");
+    let tried = std::cell::Cell::new(0);
+    fit_size(40.0, at40, |s| {
+        tried.set(tried.get() + 1);
+        holds(s)
+    });
+    assert!(tried.get() <= 2, "a window as it was measures a size or two: {}", tried.get());
 }

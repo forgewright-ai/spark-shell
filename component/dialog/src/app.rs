@@ -89,11 +89,19 @@ pub fn face_at(family: &str, size: f64, unit: &str) -> String {
 
 /// The text size a window draws the dialog at: the size chosen where the window holds the dialog at it, else the
 /// largest smaller one that does, 6 at the least. At the largest text sizes no window held MIN_WIDTH by MIN_HEIGHT
-/// cells, and every page said to make the window larger, a dead end (#177).
-pub fn fit_size(chosen: f64, holds_at: impl Fn(f64) -> bool) -> f64 {
-    let mut size = chosen;
-    while size > 6.0 && !holds_at(size) {
-        size = (size - 1.0).max(6.0);
+/// cells, and every page said to make the window larger, a dead end (#177). It looks from FROM, the size in use (0:
+/// none yet, the chosen one), up while the window holds the next size and down while it holds none: a drag that
+/// resizes the window measures a size or two, never every size from the chosen one down.
+pub fn fit_size(chosen: f64, from: f64, holds_at: impl Fn(f64) -> bool) -> f64 {
+    let mut size = if from > 0.0 { from.min(chosen) } else { chosen };
+    if holds_at(size) {
+        while size < chosen && holds_at((size + 1.0).min(chosen)) {
+            size = (size + 1.0).min(chosen);
+        }
+    } else {
+        while size > 6.0 && !holds_at(size) {
+            size = (size - 1.0).max(6.0);
+        }
     }
     size
 }

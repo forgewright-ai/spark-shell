@@ -364,4 +364,28 @@ mod tests {
             ["python3", "-I", "/repo/lib/apps.py"]
         );
     }
+
+    /// The real adapter run as Home runs it, python3 -I: its imports load (under -I no folder of its own is on the path
+    /// until it puts lib there) and it answers; a request that is no object is refused before any desktop is asked.
+    #[test]
+    fn the_real_adapter_answers_when_run_isolated() {
+        use std::io::Write;
+        let adapter = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../lib/apps.py");
+        let argv = super::apps_argv(&adapter);
+        let mut child = std::process::Command::new(&argv[0])
+            .args(&argv[1..])
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .expect("python3");
+        child.stdin.take().unwrap().write_all(b"[]").unwrap();
+        let out = child.wait_with_output().unwrap();
+        let said = String::from_utf8_lossy(&out.stdout);
+        assert!(
+            said.contains("Application request must be an object"),
+            "{said} {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
 }

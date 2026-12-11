@@ -1178,6 +1178,27 @@ mod tests {
         assert_eq!(c.get_args().collect::<Vec<_>>(), ["-I", "/repo/lib/apps.py"]);
     }
 
+    /// The real adapter run as the pad runs it, python3 -I: its imports load and it answers.
+    #[test]
+    fn the_real_adapter_answers_when_run_isolated() {
+        use std::io::Write;
+        let adapter = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../lib/apps.py");
+        let mut child = adapter_command(&adapter)
+            .stdin(std::process::Stdio::piped())
+            .stdout(std::process::Stdio::piped())
+            .stderr(std::process::Stdio::piped())
+            .spawn()
+            .expect("python3");
+        child.stdin.take().unwrap().write_all(b"[]").unwrap();
+        let out = child.wait_with_output().unwrap();
+        let said = String::from_utf8_lossy(&out.stdout);
+        assert!(
+            said.contains("Application request must be an object"),
+            "{said} {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
+    }
+
     #[test]
     fn a_pin_the_app_list_does_not_know_is_left_out() {
         let catalog = serde_json::json!({"apps": [
