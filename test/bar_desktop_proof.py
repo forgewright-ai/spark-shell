@@ -608,8 +608,9 @@ class State:
                     self.mode = f[1]
                 elif f[0] == "level" and len(f) == 3:
                     self.levels[f[1]] = int(f[2])
-                elif f[0] == "keyboard" and len(f) == 7:
-                    # held, on a bar surface, keymaps, keys, the last key's keysym, the keys on when it came
+                elif f[0] == "keyboard" and len(f) == 8:
+                    # held, on a bar surface, keymaps, keys, the last key's keysym, the keys on when it came, and the
+                    # last keys' wait for sway's keyboard, in ms
                     self.keyboard = tuple(int(n, 0) for n in f[1:])
                 elif f[0] == "rest" and len(f) == 2:
                     self.resting.append(f[1])
@@ -2147,6 +2148,8 @@ def behavior(d):
     quick = settle(lambda: (lambda s: s is not None and s.focused() == "workspace:1")(d.state()), 5)
     ok(bool(quick), "keys: a key typed straight after the bar shows the keys, with no wait and no second try, moves them: the bar shows them only once sway's keyboard has come to it",
        (d.state() or State("")).brief() if not quick else "")
+    waited = (d.state() or State("")).keyboard
+    print("keys wait: sway's keyboard came to the bar %s ms after Super+%s (the bar gives up at 5000)" % (waited[6] if waited else "?", d.keys_key), flush=True)
     d.key("Right")
     d.until(lambda s: s.focused() == "workspace:2", "Right twice to the second place")
     d.key("Return")

@@ -306,6 +306,8 @@ pub struct App {
     kb_trace: crate::touch::KeyboardTrace,
     /// The keys asked for and waiting for sway's keyboard on the keyer (bar::KeysEntry).
     keys_entry: bar::KeysEntry,
+    /// When the keys were last asked for: their wait, to the keyer's enter, goes in the keyboard line.
+    keys_asked_at: Option<Instant>,
     pub dirty: bool,
     pub stop: bool,
     /// The questions in a row sway did not answer.
@@ -380,6 +382,7 @@ impl App {
             written: String::new(),
             kb_trace: crate::touch::KeyboardTrace::default(),
             keys_entry: bar::KeysEntry::default(),
+            keys_asked_at: None,
             dirty: true,
             stop: false,
             misses: 0,
@@ -829,6 +832,7 @@ impl App {
             o.focus = None;
         }
         let (asked, now) = self.keys_entry.ask(first);
+        self.keys_asked_at = Some(Instant::now());
         self.keys = Some(name.clone());
         if let Some(first) = now {
             self.keys_pick(&name, first);
@@ -851,6 +855,9 @@ impl App {
 
     /// The keys' first target picked on an output, drawn and written at once.
     fn keys_pick(&mut self, name: &str, first: Option<String>) {
+        if let Some(at) = self.keys_asked_at.take() {
+            self.kb_trace.keys_wait_ms = at.elapsed().as_millis() as u64;
+        }
         for o in &mut self.outs {
             o.focus = if o.name == name { first.clone() } else { None };
         }

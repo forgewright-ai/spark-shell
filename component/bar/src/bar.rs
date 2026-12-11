@@ -2256,8 +2256,9 @@ pub struct KeysEntry {
     entered: bool,
 }
 
-/// How long the bar waits for sway's keyboard on the keyer before it gives the keys back.
-pub const KEYS_WAIT_MS: u64 = 2000;
+/// How long the bar waits for sway's keyboard on the keyer before it gives the keys back: long, as nothing shows the
+/// keys on meanwhile, and a compositor under a machine's heavy swap stalls past two seconds.
+pub const KEYS_WAIT_MS: u64 = 5000;
 
 impl KeysEntry {
     /// The keys asked for, with the target to pick: the asking's number, for its wait. Asked again while the keyer

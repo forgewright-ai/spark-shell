@@ -14,14 +14,17 @@ pub struct KeyboardTrace {
     /// when it came: a key mapped against another keyboard's keymap, or one that came with no keys, shows here.
     pub last_sym: u32,
     pub last_keys: bool,
+    /// The last keys' wait: from Super and the bar's key to sway's keyboard on the keyer, in ms.
+    pub keys_wait_ms: u64,
 }
 
 impl KeyboardTrace {
-    /// The state file's line: `keyboard HELD ON KEYMAPS KEYS LAST_SYM LAST_KEYS`, a tab apart; the keysym in hex.
+    /// The state file's line: `keyboard HELD ON KEYMAPS KEYS LAST_SYM LAST_KEYS KEYS_WAIT_MS`, a tab apart; the
+    /// keysym in hex.
     pub fn line(&self, held: bool) -> String {
         format!(
-            "keyboard\t{}\t{}\t{}\t{}\t0x{:x}\t{}\n",
-            held as u8, self.on as u8, self.keymaps, self.keys, self.last_sym, self.last_keys as u8
+            "keyboard\t{}\t{}\t{}\t{}\t0x{:x}\t{}\t{}\n",
+            held as u8, self.on as u8, self.keymaps, self.keys, self.last_sym, self.last_keys as u8, self.keys_wait_ms
         )
     }
 }
@@ -95,9 +98,10 @@ mod tests {
             keys: 7,
             last_sym: 0xff1b,
             last_keys: true,
+            keys_wait_ms: 41,
         };
-        assert_eq!(t.line(true), "keyboard\t1\t1\t2\t7\t0xff1b\t1\n");
-        assert_eq!(KeyboardTrace::default().line(false), "keyboard\t0\t0\t0\t0\t0x0\t0\n");
+        assert_eq!(t.line(true), "keyboard\t1\t1\t2\t7\t0xff1b\t1\t41\n");
+        assert_eq!(KeyboardTrace::default().line(false), "keyboard\t0\t0\t0\t0\t0x0\t0\t0\n");
     }
 
     #[test]
