@@ -1049,12 +1049,14 @@ class Desk:
             if time.time() >= end:
                 break
             time.sleep(0.02)
-        last = getattr(self, "last_key", None)
+        # the last key typed while the bar had the keys, if it came and a wait after it is over: said in the failure
+        # itself, so a wait a step catches on purpose (told's slices) says nothing (#a4-touch)
+        last, keyed = getattr(self, "last_key", None), ""
         if last and last[2] and time.time() - last[3] < seconds + 30:
             label, before, after, _ = last
-            print("keys: %s counted, not acted on (keys %d to %d; keymaps %d to %d; on the bar %d; its keysym 0x%x, the keys on %d)"
-                  % (label, before[3], after[3], before[2], after[2], after[1], after[4], after[5]), flush=True)
-        raise AssertionError("waited %ds for %s; the state file says: %s" % (said or seconds, what, s.brief() if s else "nothing, there is none"))
+            keyed = "; keys: %s counted, not acted on (keys %d to %d; keymaps %d to %d; on the bar %d; its keysym 0x%x, the keys on %d)" % (
+                label, before[3], after[3], before[2], after[2], after[1], after[4], after[5])
+        raise AssertionError("waited %ds for %s; the state file says: %s%s" % (said or seconds, what, s.brief() if s else "nothing, there is none", keyed))
 
     def bar_pid(self):
         try:
