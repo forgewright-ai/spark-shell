@@ -2722,9 +2722,7 @@ fn start(spark_shell: &str, pin: &str) {
 
 /// The adapter's answer to a launch: None when it started, else why not, in its own words.
 fn launch_error(adapter: &std::path::Path, request: &str) -> Option<String> {
-    let mut python = std::process::Command::new("python3");
-    python.arg(adapter);
-    answer_of(python, request)
+    answer_of(crate::pad::adapter_command(adapter), request)
 }
 
 /// The adapter run with the request on its input, and its answer read (`launch_answer`).

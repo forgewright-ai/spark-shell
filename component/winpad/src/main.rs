@@ -251,7 +251,7 @@ fn lock() -> Result<Option<std::fs::File>, String> {
 #[cfg(target_os = "linux")]
 fn icons(spark_shell: &str, px: i32) -> (Vec<(String, String)>, Vec<String>) {
     use std::io::{Read, Write};
-    use std::process::{Command, Stdio};
+    use std::process::Stdio;
     let Some(adapter) = std::path::Path::new(spark_shell)
         .parent()
         .map(|d| d.join("lib/apps.py"))
@@ -259,8 +259,7 @@ fn icons(spark_shell: &str, px: i32) -> (Vec<(String, String)>, Vec<String>) {
     else {
         return (vec![], vec![]);
     };
-    let Ok(mut child) = Command::new("python3")
-        .arg(&adapter)
+    let Ok(mut child) = spark_winpad::pad::adapter_command(&adapter)
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .stderr(Stdio::null())

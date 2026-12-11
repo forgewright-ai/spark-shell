@@ -1120,6 +1120,14 @@ pub fn icon_key(app: &str) -> String {
     app.trim().to_lowercase()
 }
 
+/// The apps adapter run as every Python of the shell's is: python3 -I, so no folder of the caller's and no PYTHON* of the
+/// environment reaches it.
+pub fn adapter_command(adapter: &std::path::Path) -> std::process::Command {
+    let mut python = std::process::Command::new("python3");
+    python.arg("-I").arg(adapter);
+    python
+}
+
 /// The apps the adapter's catalog (lib/apps.py) knows, each by its id without .desktop and by its window class, as
 /// icon_key has them: what a pin is checked against (#a4-pad-arrange).
 pub fn app_names(catalog: &Value) -> Vec<String> {
@@ -1162,6 +1170,13 @@ pub fn icon_paths(catalog: &Value) -> Vec<(String, String)> {
 
 #[cfg(test)]
 mod tests {
+
+    #[test]
+    fn the_apps_adapter_runs_isolated() {
+        let c = adapter_command(std::path::Path::new("/repo/lib/apps.py"));
+        assert_eq!(c.get_program(), "python3");
+        assert_eq!(c.get_args().collect::<Vec<_>>(), ["-I", "/repo/lib/apps.py"]);
+    }
 
     #[test]
     fn a_pin_the_app_list_does_not_know_is_left_out() {

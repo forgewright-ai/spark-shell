@@ -50,11 +50,7 @@ impl App {
         self.apps.pending = Some((serial, op));
         let shell = std::fs::canonicalize(&self.cfg.spark_shell).unwrap_or_else(|_| self.cfg.spark_shell.clone().into());
         let adapter = shell.parent().unwrap_or(std::path::Path::new(".")).join("lib/apps.py");
-        self.jobs.push(Job::RunInput(
-            Helper::Apps(serial),
-            vec!["python3".into(), adapter.to_string_lossy().into_owned()],
-            request.to_string(),
-        ));
+        self.jobs.push(Job::RunInput(Helper::Apps(serial), apps_argv(&adapter), request.to_string()));
     }
 
     /// An action of Apps: a page opened, a change applied at once and said on the status row with Undo, a
@@ -350,5 +346,22 @@ impl App {
             keys.extend(pair("List", "Tab"));
         }
         keys
+    }
+}
+
+/// The apps adapter run as every Python of the shell's is: python3 -I, so no folder of the caller's and no PYTHON* of the
+/// environment reaches it.
+fn apps_argv(adapter: &std::path::Path) -> Vec<String> {
+    vec!["python3".into(), "-I".into(), adapter.to_string_lossy().into_owned()]
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_apps_adapter_runs_isolated() {
+        assert_eq!(
+            super::apps_argv(std::path::Path::new("/repo/lib/apps.py")),
+            ["python3", "-I", "/repo/lib/apps.py"]
+        );
     }
 }
