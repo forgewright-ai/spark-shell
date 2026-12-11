@@ -1362,10 +1362,11 @@ class Desk:
         """A key typed with wtype. In the touch run (#a4-touch) the bar's keyboard line is read before and after: a
         key the bar never counts is said at once (not counted), and the key is kept, so a step that then waits in
         vain says it was counted and not acted on (until)."""
-        before = self.kb_line() if TOUCH else None
+        held = self.state() if TOUCH and not label.startswith("logo+") else None   # Super chords are sway's bindings
+        before = self.kb_line() if held and held.focused() else None   # the bar has the keys: a key is the bar's to count
         subprocess.run(argv, env=self.env, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout)
         if not before or not before[1]:
-            return   # the keyboard not on the bar (a binding of sway's, a key for a window): the bar counts none of it
+            return   # no keys on the bar (sway's own binding, Super and the bar's key; a key for a window): it counts none
         after = settle(lambda: (self.kb_line() or before)[3] > before[3] and self.kb_line(), 2)
         if not after:
             now = self.kb_line() or before
