@@ -72,6 +72,31 @@ pub const RECEIPT_STAYS: std::time::Duration = std::time::Duration::from_secs(8)
 pub const HEIGHT: u16 = 40;
 pub const MIN_WIDTH: u16 = 36;
 pub const MIN_HEIGHT: u16 = 20;
+
+/// A face's words parted: the family, its size and the size's unit ("Monaspace Neon 32" is ("Monaspace Neon", 32, ""),
+/// "Monaspace Neon 14px" ("Monaspace Neon", 14, "px")); None where the words end in no size.
+pub fn face_size(words: &str) -> Option<(&str, f64, &str)> {
+    let (family, last) = words.trim().rsplit_once(' ')?;
+    let (number, unit) = last.strip_suffix("px").map_or((last, ""), |n| (n, "px"));
+    let size = number.parse::<f64>().ok().filter(|s| *s > 0.0)?;
+    Some((family, size, unit))
+}
+
+/// The words of a face at another size, as face_size parted them.
+pub fn face_at(family: &str, size: f64, unit: &str) -> String {
+    format!("{family} {size}{unit}")
+}
+
+/// The text size a window draws the dialog at: the size chosen where the window holds the dialog at it, else the
+/// largest smaller one that does, 6 at the least. At the largest text sizes no window held MIN_WIDTH by MIN_HEIGHT
+/// cells, and every page said to make the window larger, a dead end (#177).
+pub fn fit_size(chosen: f64, holds_at: impl Fn(f64) -> bool) -> f64 {
+    let mut size = chosen;
+    while size > 6.0 && !holds_at(size) {
+        size = (size - 1.0).max(6.0);
+    }
+    size
+}
 /// What the layout in pixels takes of the least window around a place of the grid's, in cells: its own edges and keys.
 pub const FRAME: (u16, u16) = (2, 4);
 /// The draft's length, in characters.

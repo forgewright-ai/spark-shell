@@ -278,6 +278,9 @@ struct State {
     lib: Lib,
     font: Font,
     face: String,
+    /// The text size the font is made at: the face's own, or a smaller one where the window holds the dialog only at it
+    /// (fit); 0 while none is measured for the window as it is.
+    used: f64,
     send: Say,
     /// The size asked for, in pixels: the window's where the compositor names none.
     want: (u32, u32),
@@ -392,6 +395,7 @@ impl State {
             lib,
             font,
             face: setup.font,
+            used: 0.0,
             send,
             want,
             px: want,
@@ -455,6 +459,34 @@ impl State {
         std::mem::replace(&mut self.font, font).free(&self.lib);
     }
 
+    /// The window holds the dialog at the face's size, or else at the largest smaller one (app::fit_size, #177): the font
+    /// made again at that size; true when it changed. A face whose words end in no size is left as it is.
+    fn fit(&mut self, px: (u32, u32)) -> bool {
+        use crate::app::{face_at, face_size, fit_size, MIN_HEIGHT, MIN_WIDTH};
+        let Some((family, chosen, unit)) = face_size(&self.face) else { return false };
+        let holds = |c: Cell| ((px.0 as f64 / c.w) as u16) >= MIN_WIDTH && ((px.1 as f64 / c.h) as u16) >= MIN_HEIGHT;
+        if self.used == chosen && holds(self.font.cell) {
+            return false;
+        }
+        let (lib, scale) = (&self.lib, self.scale as f64);
+        let size = fit_size(chosen, |s| {
+            Font::new(lib, &face_at(family, s, unit), scale).is_some_and(|f| {
+                let ok = holds(f.cell);
+                f.free(lib);
+                ok
+            })
+        });
+        if size == self.used {
+            return false;
+        }
+        let Some(font) = Font::new(&self.lib, &face_at(family, size, unit), self.scale as f64) else {
+            return false;
+        };
+        std::mem::replace(&mut self.font, font).free(&self.lib);
+        self.used = size;
+        true
+    }
+
     /// The font changed for another (a theme's typeface, the text's size): made at the screen's scale, the cells
     /// counted again in the window as it is, and the dialog told, which draws again. One pango cannot make leaves
     /// the font as it was.
@@ -467,6 +499,8 @@ impl State {
         };
         std::mem::replace(&mut self.font, font).free(&self.lib);
         self.face = words;
+        self.used = 0.0;
+        self.fit(self.px);
         let cell = self.font.cell;
         self.grid = (((self.px.0 as f64 / cell.w) as u16).max(1), ((self.px.1 as f64 / cell.h) as u16).max(1));
         self.draw();
@@ -646,11 +680,15 @@ impl WindowHandler for State {
             (Some(w), Some(h)) => (w.get(), h.get()),
             _ => self.want,
         };
+        let refit = self.fit(px);
         let cell = self.font.cell;
         let grid = (((px.0 as f64 / cell.w) as u16).max(1), ((px.1 as f64 / cell.h) as u16).max(1));
         let first = !self.configured;
         self.configured = true;
-        if px == self.px && grid == self.grid && !first {
+        if refit {
+            (self.send)(Out::Font(self.font.cell, self.font.small_cell, self.font.ascent, self.font.big_cells));
+        }
+        if px == self.px && grid == self.grid && !first && !refit {
             return;
         }
         if px != self.px || first {
@@ -669,6 +707,8 @@ impl CompositorHandler for State {
     fn scale_factor_changed(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &WlSurface, factor: i32) {
         if self.scale != factor.max(1) {
             self.rescale(factor.max(1));
+            self.used = 0.0;
+            self.fit(self.px);
             let cell = self.font.cell;
             self.grid = (((self.px.0 as f64 / cell.w) as u16).max(1), ((self.px.1 as f64 / cell.h) as u16).max(1));
             self.draw();

@@ -331,3 +331,21 @@ fn a_folder_of_every_section_is_drawn_in_rows_never_the_old_table() {
         }
     }
 }
+
+/// #177: at the largest text sizes no window held the dialog; the size steps down to the largest one that does.
+#[test]
+fn a_text_size_too_large_for_the_window_steps_down_to_one_that_holds_it() {
+    use spark_dialog::app::{face_at, face_size, fit_size, MIN_HEIGHT, MIN_WIDTH};
+    assert_eq!(face_size("Monaspace Neon 32"), Some(("Monaspace Neon", 32.0, "")));
+    assert_eq!(face_size("Monaspace Neon 14px"), Some(("Monaspace Neon", 14.0, "px")));
+    assert_eq!(face_size("DejaVu Sans Mono"), None);
+    assert_eq!(face_at("Monaspace Neon", 27.0, ""), "Monaspace Neon 27");
+    assert_eq!(face_at("Monaspace Neon", 13.0, "px"), "Monaspace Neon 13px");
+    // a 1920 by 1080 window, a cell of 0.8 by 1.75 the size in pixels
+    let holds = |s: f64| (1920.0 / (s * 0.8)) as u16 >= MIN_WIDTH && (1080.0 / (s * 1.75)) as u16 >= MIN_HEIGHT;
+    let at40 = fit_size(40.0, holds);
+    assert!(holds(at40) && !holds(at40 + 1.0), "40 steps down to the largest size that holds: {at40}");
+    assert_eq!(fit_size(32.0, holds), at40, "32 too");
+    assert_eq!(fit_size(12.0, holds), 12.0, "a size that holds stays");
+    assert_eq!(fit_size(40.0, |_| false), 6.0, "never under 6");
+}

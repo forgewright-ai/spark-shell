@@ -1,5 +1,11 @@
 # Changelog
 
+## vnext
+
+- At the largest text sizes, home draws its page in a full-screen window
+  instead of asking for a larger one: where the window can't hold the
+  size chosen, it draws at the largest size that fits.
+
 ## v0.212
 
 - The bar and the pad take a finger on a touchscreen as they take the
