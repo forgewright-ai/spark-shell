@@ -933,8 +933,8 @@ jobs:
     timeout-minutes: 25
     container: rust:1.99.1-slim-bookworm@sha256:24707e70a4f1e23d9a7b25202ec43126d28a52294b96aad5c670df1fd1f1d400
     steps:
-      - name: git, for the checkout
-        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates >/dev/null
+      - name: git, for the checkout, and python3 for the test that runs the real apps adapter (#181)
+        run: apt-get update -qq && apt-get install -y -qq --no-install-recommends git ca-certificates python3 >/dev/null
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1   # v7.0.1
         with:
           persist-credentials: false
