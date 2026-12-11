@@ -1,9 +1,9 @@
 # Changelog
 
-## vnext
+## v0.212.1
 
 - At the largest text sizes, home draws its page in a full-screen window
-  instead of asking for a larger one: where the window can't hold the
+  instead of asking for a larger one: where the window cannot hold the
   size chosen, it draws at the largest size that fits.
 
 ## v0.212
