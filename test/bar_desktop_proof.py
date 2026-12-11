@@ -608,8 +608,9 @@ class State:
                     self.mode = f[1]
                 elif f[0] == "level" and len(f) == 3:
                     self.levels[f[1]] = int(f[2])
-                elif f[0] == "keyboard" and len(f) == 5:
-                    self.keyboard = tuple(int(n) for n in f[1:])
+                elif f[0] == "keyboard" and len(f) == 7:
+                    # held, on a bar surface, keymaps, keys, the last key's keysym, the keys on when it came
+                    self.keyboard = tuple(int(n, 0) for n in f[1:])
                 elif f[0] == "rest" and len(f) == 2:
                     self.resting.append(f[1])
                 elif f[0] == "output" and len(f) == 6:
@@ -1048,10 +1049,10 @@ class Desk:
                 break
             time.sleep(0.02)
         last = getattr(self, "last_key", None)
-        if TOUCH and last and last[2] and time.time() - last[3] < seconds + 30:
+        if last and last[2] and time.time() - last[3] < seconds + 30:
             label, before, after, _ = last
-            print("keys: %s counted, not acted on (keys %d to %d; keymaps %d to %d; on the bar %d)"
-                  % (label, before[3], after[3], before[2], after[2], after[1]), flush=True)
+            print("keys: %s counted, not acted on (keys %d to %d; keymaps %d to %d; on the bar %d; its keysym 0x%x, the keys on %d)"
+                  % (label, before[3], after[3], before[2], after[2], after[1], after[4], after[5]), flush=True)
         raise AssertionError("waited %ds for %s; the state file says: %s" % (said or seconds, what, s.brief() if s else "nothing, there is none"))
 
     def bar_pid(self):
@@ -1359,10 +1360,10 @@ class Desk:
         return s.keyboard if s else None
 
     def typed(self, label, argv, timeout):
-        """A key typed with wtype. In the touch run (#a4-touch) the bar's keyboard line is read before and after: a
-        key the bar never counts is said at once (not counted), and the key is kept, so a step that then waits in
-        vain says it was counted and not acted on (until)."""
-        held = self.state() if TOUCH and not label.startswith("logo+") else None   # Super chords are sway's bindings
+        """A key typed with wtype, while the bar has the keys: the bar's keyboard line read before and after (#a4-touch,
+        every row): a key the bar never counts is said at once (not counted), and the key is kept, so a step that
+        then waits in vain says it was counted and not acted on (until)."""
+        held = self.state() if not label.startswith("logo+") else None   # Super chords are sway's bindings
         before = self.kb_line() if held and held.focused() else None   # the bar has the keys: a key is the bar's to count
         subprocess.run(argv, env=self.env, stdin=subprocess.DEVNULL, capture_output=True, timeout=timeout)
         if not before or not before[1]:
@@ -1370,8 +1371,8 @@ class Desk:
         after = settle(lambda: (self.kb_line() or before)[3] > before[3] and self.kb_line(), 2)
         if not after:
             now = self.kb_line() or before
-            print("keys: %s not counted by the bar (keys %d to %d; keymaps %d to %d; on the bar %d to %d)"
-                  % (label, before[3], now[3], before[2], now[2], before[1], now[1]), flush=True)
+            print("keys: %s not counted by the bar (keys %d to %d; keymaps %d to %d; on the bar %d to %d; last keysym 0x%x)"
+                  % (label, before[3], now[3], before[2], now[2], before[1], now[1], now[4]), flush=True)
         self.last_key = (label, before, after, time.time())
 
     def keys_on(self):
@@ -2140,11 +2141,12 @@ def behavior(d):
        "keys: spark-shell bar keys says so, and Enter on the menu opens home", (said.said, home))
     d.keys_on()
     d.until(lambda s: s.focused() == "menu", "Super+%s again" % d.keys_key)
-    # the bar says the keys are on before the compositor gives it the keyboard: a key before that goes to a window
-    for _ in range(4):
-        d.key("Right")
-        if settle(lambda: (lambda s: s is not None and s.focused() == "workspace:1")(d.state()), 4):
-            break
+    # the bar shows the keys only once sway's keyboard has entered it (bar::KeysEntry): a key typed straight after
+    # they show, as a person would, with no wait and no second try, reaches the bar (#a4-touch, v0.212's car)
+    d.key("Right")
+    quick = settle(lambda: (lambda s: s is not None and s.focused() == "workspace:1")(d.state()), 5)
+    ok(bool(quick), "keys: a key typed straight after the bar shows the keys, with no wait and no second try, moves them: the bar shows them only once sway's keyboard has come to it",
+       (d.state() or State("")).brief() if not quick else "")
     d.key("Right")
     d.until(lambda s: s.focused() == "workspace:2", "Right twice to the second place")
     d.key("Return")

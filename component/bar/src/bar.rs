@@ -2244,6 +2244,65 @@ pub enum Off {
     Left,
 }
 
+/// The keys asked for and not yet given: the bar shows them on, and says so in its state, only once sway's keyboard
+/// has entered the keyer, the surface that asks for it. Until then a key goes where the keyboard is, and a bar that
+/// said the keys were on would say what sway has not given (#a4-touch, v0.212's car). No enter at all (a keyboard
+/// refused, a full-screen window) is no keys: they go back when the wait is over, and nothing stays half on.
+#[derive(Debug, Default)]
+pub struct KeysEntry {
+    /// The keys asked for, the target to pick once they come, and which asking it is.
+    waiting: Option<(Option<String>, u64)>,
+    asked: u64,
+    entered: bool,
+}
+
+/// How long the bar waits for sway's keyboard on the keyer before it gives the keys back.
+pub const KEYS_WAIT_MS: u64 = 2000;
+
+impl KeysEntry {
+    /// The keys asked for, with the target to pick: the asking's number, for its wait. Asked again while the keyer
+    /// already holds the keyboard, the target is picked at once (Some), as no new enter comes.
+    pub fn ask(&mut self, first: Option<String>) -> (u64, Option<Option<String>>) {
+        self.asked += 1;
+        if self.entered {
+            self.waiting = None;
+            return (self.asked, Some(first));
+        }
+        self.waiting = Some((first, self.asked));
+        (self.asked, None)
+    }
+
+    /// Sway's keyboard entered a surface: on the keyer, the target to pick now, once; elsewhere, or again (sway
+    /// leaves and enters when a keyboard is configured), nothing.
+    pub fn enter(&mut self, on_keyer: bool) -> Option<Option<String>> {
+        if !on_keyer {
+            return None;
+        }
+        self.entered = true;
+        self.waiting.take().map(|(first, _)| first)
+    }
+
+    /// The wait of asking `n` over: whether the keys go back, no enter having come for it.
+    pub fn expired(&mut self, n: u64) -> bool {
+        if self.waiting.as_ref().is_some_and(|(_, at)| *at == n) {
+            self.waiting = None;
+            return true;
+        }
+        false
+    }
+
+    /// Whether the bar has the keys in full: entered, nothing waited for.
+    pub fn given(&self) -> bool {
+        self.entered && self.waiting.is_none()
+    }
+
+    /// The keys gone back: the next asking waits for an enter again.
+    pub fn off(&mut self) {
+        self.waiting = None;
+        self.entered = false;
+    }
+}
+
 /// The pointer off the bar while a bar has the keys: where its travel is counted from.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Astray {
@@ -6647,5 +6706,27 @@ mod tests {
         };
         let click = move_click(&mv);
         assert_eq!((click.name.as_str(), click.instance.as_str(), click.button), ("move", "screen:before:sound", 1));
+    }
+
+    #[test]
+    fn the_keys_come_on_at_the_keyers_enter_once_and_go_back_when_none_comes() {
+        let mut k = KeysEntry::default();
+        let (n, now) = k.ask(Some("menu".into()));
+        assert_eq!(now, None, "asked: nothing picked before sway gives the keyboard");
+        assert!(!k.given());
+        assert_eq!(k.enter(false), None, "an enter on another surface is not the keys");
+        assert_eq!(k.enter(true), Some(Some("menu".into())), "the keyer's enter picks the target");
+        assert!(k.given());
+        assert_eq!(k.enter(true), None, "sway's leave and enter on a configured keyboard picks nothing again");
+        assert!(!k.expired(n), "a wait over after the enter gives nothing back");
+        // asked again while the keyer has the keyboard: picked at once, no new enter to wait for
+        assert_eq!(k.ask(Some("menu".into())).1, Some(Some("menu".into())));
+        k.off();
+        // no enter at all: the keys go back when the wait is over, and only that asking's wait counts
+        let (first, _) = k.ask(None);
+        let (second, _) = k.ask(None);
+        assert!(!k.expired(first), "an older asking's wait is not this one's");
+        assert!(k.expired(second));
+        assert!(!k.given());
     }
 }

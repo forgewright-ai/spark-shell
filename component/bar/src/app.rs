@@ -304,6 +304,8 @@ pub struct App {
     /// how many keymaps and pressed keys came; the state file's keyboard line, so a key that went unseen can be told
     /// from one that came and did not map.
     kb_trace: crate::touch::KeyboardTrace,
+    /// The keys asked for and waiting for sway's keyboard on the keyer (bar::KeysEntry).
+    keys_entry: bar::KeysEntry,
     pub dirty: bool,
     pub stop: bool,
     /// The questions in a row sway did not answer.
@@ -377,6 +379,7 @@ impl App {
             home_minimized: false,
             written: String::new(),
             kb_trace: crate::touch::KeyboardTrace::default(),
+            keys_entry: bar::KeysEntry::default(),
             dirty: true,
             stop: false,
             misses: 0,
@@ -815,10 +818,30 @@ impl App {
         if self.outs.iter().any(|o| o.name == name && o.rests) || self.ipc.tree().is_ok_and(|t| bar::covered(&t, &name)) {
             return;
         }
+        // the target is picked once sway's keyboard enters the keyer (keys_entered), not before: until then the bar
+        // says no keys, as it has none
+        let first = self
+            .outs
+            .iter()
+            .find(|o| o.name == name)
+            .and_then(|o| o.layout.targets.first().map(|t| t.id.clone()));
         for o in &mut self.outs {
-            o.focus = (o.name == name).then(|| o.layout.targets.first().map(|t| t.id.clone())).flatten();
+            o.focus = None;
         }
-        self.keys = Some(name);
+        let (asked, now) = self.keys_entry.ask(first);
+        self.keys = Some(name.clone());
+        if let Some(first) = now {
+            self.keys_pick(&name, first);
+        }
+        let _ = self
+            .handle
+            .insert_source(Timer::from_duration(Duration::from_millis(bar::KEYS_WAIT_MS)), move |_, _, app: &mut App| {
+                if app.keys_entry.expired(asked) {
+                    eprintln!("spark-bar: the keyboard did not come to the bar; the keys go back");
+                    app.keys_off();
+                }
+                TimeoutAction::Drop
+            });
         self.astray = Astray::default();
         self.apply_catchers();
         self.apply_keyers();
@@ -826,9 +849,32 @@ impl App {
         self.write_state();
     }
 
+    /// The keys' first target picked on an output, drawn and written at once.
+    fn keys_pick(&mut self, name: &str, first: Option<String>) {
+        for o in &mut self.outs {
+            o.focus = if o.name == name { first.clone() } else { None };
+        }
+        self.dirty = true;
+        self.write_state();
+    }
+
+    /// Sway's keyboard entered one of the bar's surfaces: on the keyer of the output the keys are asked for, the
+    /// keys come on (KeysEntry), the first target picked.
+    fn keys_entered(&mut self, surface: &WlSurface) {
+        let Some(name) = self.keys.clone() else { return };
+        let on_keyer = self
+            .outs
+            .iter()
+            .any(|o| o.name == name && o.keyer.as_ref().is_some_and(|k| k.wl_surface() == surface));
+        if let Some(first) = self.keys_entry.enter(on_keyer) {
+            self.keys_pick(&name, first);
+        }
+    }
+
     /// Escape, a button or the pointer's travel off the bar, or the keyboard taken away: the keys go back
     /// and no target is picked.
     fn keys_off(&mut self) {
+        self.keys_entry.off();
         if self.keys.take().is_none() {
             return;
         }
@@ -865,6 +911,9 @@ impl App {
     }
 
     fn key(&mut self, code: u32) {
+        if !self.keys_entry.given() {
+            return;
+        }
         let Some(oi) = self.keys.as_ref().and_then(|k| self.outs.iter().position(|o| o.name == *k)) else {
             return;
         };
@@ -1867,8 +1916,9 @@ impl Dispatch2<WlKeyboard, App> for KeyData {
                 app.kb_trace.keymaps += 1;
                 app.write_state();
             }
-            wl_keyboard::Event::Enter { .. } => {
+            wl_keyboard::Event::Enter { surface, .. } => {
                 app.kb_trace.on = true;
+                app.keys_entered(&surface);
                 app.write_state();
             }
             wl_keyboard::Event::Leave { .. } => {
@@ -1888,6 +1938,8 @@ impl Dispatch2<WlKeyboard, App> for KeyData {
                 ..
             } => {
                 app.kb_trace.keys += 1;
+                app.kb_trace.last_sym = app.kb.sym(key).unwrap_or(0);
+                app.kb_trace.last_keys = app.keys.is_some();
                 app.key(key);
                 app.write_state();
             }

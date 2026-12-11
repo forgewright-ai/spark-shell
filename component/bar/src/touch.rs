@@ -10,12 +10,19 @@ pub struct KeyboardTrace {
     pub on: bool,
     pub keymaps: u32,
     pub keys: u32,
+    /// The last pressed key's keysym as the keymap in use read it (0 with none), and whether the bar had the keys
+    /// when it came: a key mapped against another keyboard's keymap, or one that came with no keys, shows here.
+    pub last_sym: u32,
+    pub last_keys: bool,
 }
 
 impl KeyboardTrace {
-    /// The state file's line: `keyboard HELD ON KEYMAPS KEYS`, each a number, a tab apart.
+    /// The state file's line: `keyboard HELD ON KEYMAPS KEYS LAST_SYM LAST_KEYS`, a tab apart; the keysym in hex.
     pub fn line(&self, held: bool) -> String {
-        format!("keyboard\t{}\t{}\t{}\t{}\n", held as u8, self.on as u8, self.keymaps, self.keys)
+        format!(
+            "keyboard\t{}\t{}\t{}\t{}\t0x{:x}\t{}\n",
+            held as u8, self.on as u8, self.keymaps, self.keys, self.last_sym, self.last_keys as u8
+        )
     }
 }
 
@@ -82,9 +89,15 @@ mod tests {
 
     #[test]
     fn the_keyboard_line_says_held_on_keymaps_and_keys() {
-        let t = KeyboardTrace { on: true, keymaps: 2, keys: 7 };
-        assert_eq!(t.line(true), "keyboard\t1\t1\t2\t7\n");
-        assert_eq!(KeyboardTrace::default().line(false), "keyboard\t0\t0\t0\t0\n");
+        let t = KeyboardTrace {
+            on: true,
+            keymaps: 2,
+            keys: 7,
+            last_sym: 0xff1b,
+            last_keys: true,
+        };
+        assert_eq!(t.line(true), "keyboard\t1\t1\t2\t7\t0xff1b\t1\n");
+        assert_eq!(KeyboardTrace::default().line(false), "keyboard\t0\t0\t0\t0\t0x0\t0\n");
     }
 
     #[test]
