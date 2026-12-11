@@ -8,6 +8,14 @@
   touch the screen takes back, or a finger lifted on another icon acts
   on nothing.
 
+- Super and the bar's key light the bar only once sway has given it
+  the keyboard, so the bar never shows keys it does not have. When the
+  keyboard does not come within five seconds, the bar gives the keys
+  back and lights nothing.
+
+- A mouse that leaves the bar while a finger is on it leaves nothing
+  lit, and one that comes back is followed where it is.
+
 ## v0.211
 
 - The pad's icons can be arranged: drag an icon, or press Shift and an
