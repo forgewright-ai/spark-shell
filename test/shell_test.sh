@@ -12103,9 +12103,9 @@ if [ "$(uname -s)" != Darwin ]; then
     rm -f "$H/mcp.arr" "$H/mcp.arr2" "$H/brows2.json"
     sh "$SH" bar text auto >/dev/null 2>&1 || :
     sh "$SH" bar labels on >/dev/null 2>&1 || :   # the bar in words to save (the bar's test above left them off)
-    sh "$SH" theme save barlook >/dev/null 2>&1; sh "$SH" bar labels off >/dev/null 2>&1 || :; sh "$SH" theme family stone >/dev/null 2>&1; sh "$SH" theme barlook >/dev/null 2>&1
+    sh "$SH" theme save barlook >/dev/null 2>&1; sh "$SH" bar labels off >/dev/null 2>&1 || :; sh "$SH" bar labels theme >/dev/null 2>&1 || :; sh "$SH" theme family stone >/dev/null 2>&1; sh "$SH" theme barlook >/dev/null 2>&1
     grep -qx 'BAR_GLYPHS=words' "$th_dir/barlook/look.env" && grep -qx 'GLYPH_FAMILY=star' "$th_dir/barlook/look.env" && ! grep -q '^BAR_WORKSPACES=' "$th_dir/barlook/look.env" && grep -qx 'BAR_GLYPHS=words' "$cfg" && grep -qx 'GLYPH_FAMILY=star' "$cfg" \
-        && ok "theme save keeps the bar's set and the glyph family, and the theme brings them back (#160, #248)" || bad "bar look kept" "$(cat "$th_dir/barlook/look.env" 2>&1; grep -E 'BAR_|GLYPH_' "$cfg")"
+        && ok "theme save keeps the bar's set and the glyph family, and the theme brings them back once the labels follow it (#160, #248, #a5-cascade)" || bad "bar look kept" "$(cat "$th_dir/barlook/look.env" 2>&1; grep -E 'BAR_|GLYPH_' "$cfg")"
     # a theme saved before the families (#248): its BAR_WORKSPACES, whatever its value, is read without an error and changes nothing
     printf 'BAR_WORKSPACES=numbers\n' >> "$th_dir/barlook/look.env"; sed -i.bak '/^GLYPH_FAMILY=/d' "$th_dir/barlook/look.env"; rm -f "$th_dir/barlook/look.env.bak"
     sh "$SH" theme family banner >/dev/null 2>&1; st=0; out=$(sh "$SH" theme barlook 2>&1) || st=$?
@@ -12153,10 +12153,10 @@ if [ "$(uname -s)" != Darwin ]; then
         grep -qx 'FACE=argon' "$th_dir/facelook/look.env" && grep -qx 'TEXT_SIZE=12' "$th_dir/facelook/look.env" && ! grep -q '^FONT=' "$th_dir/facelook/look.env" && grep -qx 'FONT=Monaspace Argon:size=12' "$cfg" \
             && ok "theme save keeps the face and its size as FACE and TEXT_SIZE, and the theme brings them back (#247)" || bad "face kept" "$(cat "$th_dir/facelook/look.env"; grep FONT "$cfg")"
         { grep -v -e '^FACE=' -e '^TEXT_SIZE=' -e '^FORMAT=' "$th_dir/facelook/look.env"; printf 'FONT=Iosevka Term:size=15\n'; } > "$th_dir/facelook/look.env.new" && mv "$th_dir/facelook/look.env.new" "$th_dir/facelook/look.env"
-        sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme facelook >/dev/null 2>&1
+        sh "$SH" theme text theme >/dev/null 2>&1 || :; sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme facelook >/dev/null 2>&1   # the size follows the theme (#a5-cascade)
         grep -qx 'FONT=Monaspace Argon:size=15' "$cfg" && ok "a theme of format 1 naming a face not of the five brings its size alone, the face in use kept (#247)" || bad "face size only" "$(grep FONT "$cfg")"
         { grep -v '^FONT=' "$th_dir/facelook/look.env"; printf 'FORMAT=2\nTEXT_SIZE=17\n'; } > "$th_dir/facelook/look.env.new" && mv "$th_dir/facelook/look.env.new" "$th_dir/facelook/look.env"
-        sh "$SH" theme face xenon >/dev/null 2>&1; sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme facelook >/dev/null 2>&1
+        sh "$SH" theme face xenon >/dev/null 2>&1; sh "$SH" theme text theme >/dev/null 2>&1 || :; sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme facelook >/dev/null 2>&1
         grep -qx 'FONT=Monaspace Xenon:size=17' "$cfg" && ok "a theme of format 2 with a size and no face: its size, the face in use kept (#247)" || bad "format 2 size only" "$(grep FONT "$cfg")"
         sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme delete facelook </dev/null >/dev/null 2>&1
         sed -i.bak '/^FONT=/d' "$cfg"; rm -f "$cfg.bak"
@@ -12198,9 +12198,9 @@ if [ "$(uname -s)" != Darwin ]; then
     [ "$(ans 1 | jq -r '.result.structuredContent.receipt')" = 'app spacing rows' ] && ans 1 | jq -e '.result.structuredContent.undo | .name == "home_spacing" and .arguments.to == "groups"' >/dev/null \
         && [ "$(ans 2 | jq -r '.result.content[0].text')" = 'app spacing is rows already' ] && ans 3 | jq -e '.error.message | startswith("home_spacing:")' >/dev/null && grep -qx 'DIALOG_SPACING=rows' "$cfg" \
         && ok "provide home_spacing (#232): a step with its receipt and undo, kept in the config; the same value again refused, a wrong word too" || bad "spacing steps" "$(cut -c1-400 "$H/mcp.out")"
-    sh "$SH" theme save roomlook >/dev/null 2>&1; sh "$SH" home spacing none >/dev/null 2>&1; sh "$SH" theme roomlook >/dev/null 2>&1
+    sh "$SH" theme save roomlook >/dev/null 2>&1; sh "$SH" home spacing none >/dev/null 2>&1; sh "$SH" home spacing theme >/dev/null 2>&1 || :; sh "$SH" theme roomlook >/dev/null 2>&1
     grep -qx 'DIALOG_SPACING=rows' "$th_dir/roomlook/look.env" && grep -qx 'DIALOG_SPACING=rows' "$cfg" \
-        && ok "theme save keeps the app spacing, and the theme brings it back (#232)" || bad "spacing look kept" "$(cat "$th_dir/roomlook/look.env" 2>&1; grep DIALOG_SPACING "$cfg")"
+        && ok "theme save keeps the app spacing, and the theme brings it back once it follows the theme (#232, #a5-cascade)" || bad "spacing look kept" "$(cat "$th_dir/roomlook/look.env" 2>&1; grep DIALOG_SPACING "$cfg")"
     sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme delete roomlook </dev/null >/dev/null 2>&1; sh "$SH" home spacing groups >/dev/null 2>&1
     printf 'DIALOG_SPACING=lots\n' >> "$cfg"; st=0; out=$(sh "$SH" status 2>&1) || st=$?
     [ "$st" -eq 1 ] && printf '%s' "$out" | grep -q 'DIALOG_SPACING=lots in .*: none, groups or rows' && ok "config: DIALOG_SPACING other than none, groups or rows is refused in one line (#232)" || bad "spacing refuse" "st=$st $out"
