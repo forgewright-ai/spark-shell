@@ -442,7 +442,8 @@ panel_act_bar() {   # the bar steps: off, on, the place, the size, the text labe
         pad-place) _pdp=${_arg%% width=*}; _pdr=${_arg#"$_pdp"}   # the place, then width=, side= and height=, as the pad's verb takes them
             _pdw=$(printf '%s' "$_pdr" | sed -n 's/.* width=\([^ ]*\).*/\1/p'); _pds=$(printf '%s' "$_pdr" | sed -n 's/.* side=\([^ ]*\).*/\1/p'); _pdh=$(printf '%s' "$_pdr" | sed -n 's/.* height=\([^ ]*\).*/\1/p')
             ( REFUSE_AS=desktop; layout_pad place "$_pdp" "${_pdw:-$WINPAD_WIDTH}" "${_pds:-$WINPAD_SIDE_WIDTH}" "${_pdh:-$WINPAD_HEIGHT}" ) ;;   # a drag writes the same four keys
-        pad-view) ( REFUSE_AS=desktop; layout_pad view "$_arg" ) ;;
+        pad-view) case $_arg in titles) pad_show_step names ;; *) pad_show_step "$_arg" ;; esac ;;   # the pad's show (#a5-cascade): icons, names or theme; titles, the old word, is names
+        view) bar_show_step "$_arg" ;;   # the bar's show: icons, names or theme (a row's show is the dialog's own action)
         pad-band) ( REFUSE_AS=desktop; layout_pad band "$_arg" ) ;;
         tray) case $_arg in on|off) bar_tray_step "$_arg" ;; *) echo "$(tl 'tray takes on or off')"; return 1 ;; esac ;;
         workspaces) bar_workspaces_step "$_arg" ;;
@@ -451,7 +452,8 @@ panel_act_bar() {   # the bar steps: off, on, the place, the size, the text labe
 }
 panel_act_home() {   # home's steps (v0.193): the apps' icons and spacing, search by meaning, attach and its types, the model
     case $_a in
-        icons) home_icons_step "$_arg" ;;
+        icons) home_icons_step "$_arg" ;;   # before home show (#a5-cascade)
+        view) home_show_step "$_arg" ;;   # home's show: icons, names or theme
         spacing) home_spacing_step "$_arg" ;;
         semantic|attach|model|clipboard) home_switch_step "$_a" "$_arg" ;;
         types) home_types_step "$_arg" ;;

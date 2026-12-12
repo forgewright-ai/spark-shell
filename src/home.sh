@@ -276,12 +276,13 @@ bar_panel_open() {   # bar_panel_open [SECTION] -- home opened or focused, as th
 
 # --- home's settings (v0.193): its apps, its search and what its composer offers, each a config key the dialog reads
 # once a second, so a change shows in home at once
-home_icons_step() {   # home_icons_step on|off -> the receipt; 1 when refused
-    case $1 in on|off) ;; theme) own_follow DIALOG_ICONS || return 1; own_said DIALOG_ICONS; return 0 ;; *) echo "$(tl 'icons takes on, off or theme')"; return 1 ;; esac
-    ! config_is DIALOG_ICONS "$1" || ! own_is DIALOG_ICONS || { echo "$(tl 'app icons are %s already' "$1")"; return 1; }   # the same value chosen while it followed the theme: made yours (#a5-cascade)
-    own_keep DIALOG_ICONS DIALOG_ICONS "$1" || return 1; DIALOG_ICONS=$1; export DIALOG_ICONS   # yours now: a theme leaves it (#a5-cascade)
-    echo "$(tl 'app icons %s' "$1")"
+home_show_step() {   # home_show_step icons|names|theme -> the receipt; 1 when refused: home's apps by their icons and names, or their names alone (#a5-cascade)
+    case $1 in icons|names) ;; theme) own_follow HOME_SHOW || return 1; own_said HOME_SHOW; return 0 ;; *) echo "$(tl 'show takes icons, names or theme')"; return 1 ;; esac
+    ! config_is HOME_SHOW "$1" || ! own_is HOME_SHOW || { echo "$(tl 'home shows %s already' "$(tl "$1")")"; return 1; }   # the same value chosen while it followed the theme: made yours
+    own_keep HOME_SHOW HOME_SHOW "$1" || return 1; HOME_SHOW=$1; export HOME_SHOW   # yours now: a theme leaves it; the dialog reads it each second
+    echo "$(tl 'home shows %s' "$(tl "$1")")"
 }
+home_icons_step() { case $1 in on) home_show_step icons ;; off) home_show_step names ;; *) home_show_step "$1" ;; esac; }   # home icons on|off|theme, before home show: off is names
 home_spacing_step() {   # home_spacing_step none|groups|rows -> the receipt; 1 when refused
     case $1 in none|groups|rows) ;; theme) own_follow DIALOG_SPACING || return 1; own_said DIALOG_SPACING; return 0 ;; *) echo "$(tl 'spacing takes none, groups, rows or theme')"; return 1 ;; esac
     ! config_is DIALOG_SPACING "$1" || ! own_is DIALOG_SPACING || { echo "$(tl 'app spacing is %s already' "$1")"; return 1; }
@@ -321,11 +322,12 @@ home_onoff() { if [ "$1" = no ]; then echo off; else echo on; fi; }   # home_ono
 cmd_home() {   # cmd_home [icons [on|off] | spacing [SET] | semantic [on|off] | attach [on|off] | types [TYPES...] | model [on|off] | clipboard [on|off]] -- home's settings; none: each as it is
     config_mend; config_load   # its verbs set the icons and spacing again, so a bad value of either does not stop them
     case ${1:-} in
-        '') printf '%s\n' "$(tl 'app icons %s' "$DIALOG_ICONS")" "$(tl 'app spacing %s' "$DIALOG_SPACING")" \
+        '') printf '%s\n' "$(tl 'home shows %s' "$(tl "$HOME_SHOW")")" "$(tl 'app spacing %s' "$DIALOG_SPACING")" \
                 "$(tl '%s %s' "$(tl 'search by meaning')" "$(tl "$(home_onoff "$DIALOG_SEMANTIC")")")" "$(tl '%s %s' "$(tl attach)" "$(tl "$(home_onoff "$DIALOG_ATTACH")")")" \
                 "$(tl 'attach takes %s' "$DIALOG_ATTACH_TYPES")" "$(tl '%s %s' "$(tl model)" "$(tl "$(home_onoff "$DIALOG_MODEL")")")" \
                 "$(tl '%s %s' "$(tl 'clipboard history')" "$(tl "$(home_onoff "$CLIPBOARD_HISTORY")")")"; return 0 ;;
-        icons) [ $# -le 2 ] || refuse_in home "icons takes on or off"; [ -n "${2:-}" ] || { echo "$(tl 'app icons %s' "$DIALOG_ICONS")"; return 0; }; home_icons_step "$2" || exit 1 ;;
+        show) [ $# -le 2 ] || refuse_in home "show takes icons, names or theme"; [ -n "${2:-}" ] || { echo "$(tl 'home shows %s' "$(tl "$HOME_SHOW")")"; return 0; }; home_show_step "$2" || exit 1 ;;
+        icons) verb_moved 'home icons' 'home show'; [ $# -le 2 ] || refuse_in home "icons takes on or off"; [ -n "${2:-}" ] || { echo "$(tl 'home shows %s' "$(tl "$HOME_SHOW")")"; return 0; }; home_icons_step "$2" || exit 1 ;;
         spacing) [ $# -le 2 ] || refuse_in home "spacing takes none, groups or rows"; [ -n "${2:-}" ] || { echo "$(tl 'app spacing %s' "$DIALOG_SPACING")"; return 0; }; home_spacing_step "$2" || exit 1 ;;
         semantic|attach|model|clipboard) [ $# -le 2 ] || refuse_in home "$1 takes on or off"
             if [ -z "${2:-}" ]; then
@@ -335,6 +337,6 @@ cmd_home() {   # cmd_home [icons [on|off] | spacing [SET] | semantic [on|off] | 
             home_switch_step "$1" "$2" || exit 1 ;;
         types) shift; [ $# -gt 0 ] || { echo "$(tl 'attach takes %s' "$DIALOG_ATTACH_TYPES")"; return 0; }; home_types_step "$*" || exit 1 ;;
         calc) shift; [ $# -gt 0 ] || refuse_in home "calc takes a sum: spark-shell home calc '12*7'"; home_calc_step "$*" || exit 1 ;;
-        *) refuse_in home "$1 is not one of home's settings: icons, spacing, semantic, attach, types, model or clipboard" ;;
+        *) refuse_in home "$1 is not one of home's settings: show, spacing, semantic, attach, types, model or clipboard" ;;
     esac
 }

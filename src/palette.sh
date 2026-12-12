@@ -133,6 +133,10 @@ look_ok() {   # look_ok DIR -> 0, or why and 1
     _lv=$(look_get "$1" GLYPH_FAMILY); case $_lv in *[!a-z]*) _lv=-- ;; esac; case " $GLYPH_FAMILIES " in *" ${_lv:-stone} "*) ;; *) echo "its GLYPH_FAMILY is not stone, star or banner"; return 1 ;; esac   # a theme's BAR_WORKSPACES (a glyph style before v0.135): never read
     _lv=$(look_get "$1" WALLPAPER_MOTION); case $_lv in ''|on|off) ;; *) echo "its WALLPAPER_MOTION is not on or off"; return 1 ;; esac
     _lv=$(look_get "$1" DIALOG_ICONS); case $_lv in ''|on|off) ;; *) echo "its DIALOG_ICONS is not on or off"; return 1 ;; esac
+    for _lk in SHOW BAR_SHOW HOME_SHOW PAD_SHOW; do   # one choice on three pages (#a5-cascade): icons or names, the theme's SHOW for all three
+        _lv=$(look_get "$1" "$_lk"); case $_lv in ''|icons|names) ;; *) echo "its $_lk is not icons or names"; return 1 ;; esac
+    done
+    _lv=$(look_get "$1" WINPAD_VIEW); case $_lv in ''|icons|titles) ;; *) echo "its WINPAD_VIEW is not icons or titles"; return 1 ;; esac
     _lv=$(look_get "$1" DIALOG_SPACING); case $_lv in ''|none|groups|rows) ;; *) echo "its DIALOG_SPACING is not none, groups or rows"; return 1 ;; esac
     _lv=$(look_get "$1" DISPLAY_SAVER); [ -z "$_lv" ] || saver_known "$_lv" || { echo "its DISPLAY_SAVER is not clock, art, spark, starfield or drift"; return 1; }
     _lv=$(look_get "$1" WALLPAPER)

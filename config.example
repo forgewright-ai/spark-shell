@@ -211,12 +211,11 @@ WINPAD_SIDE_WIDTH=36
 # until the icons fit.
 WINPAD_HEIGHT=0
 
-# How the pad shows its windows: icons, one icon a window, its app and
-# its title in a label beside the pad while the pointer is on it; or
-# titles, a slot a window with its icon, its app and its title, as in
-# v0.134.1. spark-shell desktop pad view icons|titles sets this; a saved
-# theme does not carry it.
-WINPAD_VIEW=icons
+# The pad's windows by their apps' icons (icons), the title under the pointer,
+# or by their names in titled slots (names). spark-shell desktop pad show
+# icons|names|theme sets it; a theme's show is its default. Before
+# #a5-cascade it was WINPAD_VIEW (titles is names), read when this is absent.
+PAD_SHOW=icons
 
 # The pad's band, which says pad and how many windows wait, under the
 # handle across its top: on or off. Off, the pad has its handle alone,
@@ -302,10 +301,11 @@ VOICE_SUFFIX=
 # Settings > theme changes it.
 DIALOG_ANIMATION=
 
-# Each app's icon before its name in home's apps: on or off. Off, or in
-# a terminal that draws no pictures, the apps are listed by name alone.
-# Settings > home changes it, and a saved theme keeps it.
-DIALOG_ICONS=on
+# Home's apps by their icons and names (icons), or by their names alone
+# (names); a terminal that draws no pictures lists them by name alone.
+# Settings > home (show) changes it; a theme's show is its default. Before
+# #a5-cascade it was DIALOG_ICONS (off is names), read when this is absent.
+HOME_SHOW=icons
 
 # The space around home's apps where they show icons: none, groups (two
 # rows over a category's name and one under it) or rows (a blank row
@@ -313,10 +313,11 @@ DIALOG_ICONS=on
 # keeps it.
 DIALOG_SPACING=groups
 
-# The bar's glyphs: signs (each one the bar's font's own) or words (the
-# kind words: lan, wifi, bt, out, mic, light, kb, bat). Settings > bar
-# (text labels) changes it, and a saved theme keeps it.
-BAR_GLYPHS=signs
+# The bar's modules by their icons (icons), or by their names: lan, wifi,
+# bt, out, mic, light, kb, bat (names). Settings > bar (show) changes it;
+# a theme's show is its default. Before #a5-cascade it was BAR_GLYPHS
+# (words is names), read when this is absent.
+BAR_SHOW=icons
 
 # The icon set: stone (the default), star or banner. It sets the
 # dialog's signs, the bar's gauges, the frame around a workspace's

@@ -65,19 +65,28 @@ impl Metrics {
     }
 }
 
-/// What a cell shows: an icon alone (the default), or a titled slot (WINPAD_VIEW=titles).
+/// What a cell shows: an app's icon alone (the default), or its name in a titled slot (PAD_SHOW=names, #a5-cascade).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum View {
     #[default]
     Icons,
-    Titles,
+    Names,
 }
 
 impl View {
-    /// WINPAD_VIEW: titles is the titled slots; unset or anything else, the icons.
-    pub fn parse(v: Option<&str>) -> View {
-        match v {
-            Some(v) if v.trim().eq_ignore_ascii_case("titles") => View::Titles,
+    /// PAD_SHOW: names is the titled slots, icons or anything else the icons; when it is not there, the old
+    /// WINPAD_VIEW (titles is names), as a pad started before spark-shell on wrote the new key reads it. The new wins.
+    pub fn parse(show: Option<&str>, old: Option<&str>) -> View {
+        let bare = |v: &str| v.trim().trim_matches(|c| c == '"' || c == '\'').to_ascii_lowercase();
+        match (show.map(bare).filter(|v| !v.is_empty()), old.map(bare)) {
+            (Some(v), _) => {
+                if v == "names" {
+                    View::Names
+                } else {
+                    View::Icons
+                }
+            }
+            (None, Some(v)) if v == "titles" => View::Names,
             _ => View::Icons,
         }
     }
@@ -157,7 +166,7 @@ impl Layout {
 fn parts(want: &Want, m: &Metrics) -> (i32, i32, i32, i32, i32, i32) {
     let (cw, ch) = match want.view {
         View::Icons => (m.tool, m.tool),
-        View::Titles => (m.slot_min, m.cell),
+        View::Names => (m.slot_min, m.cell),
     };
     let (left, top) = lead(want.column, want.band, m);
     let (end_w, end_h) = match (want.bar, want.column) {
@@ -204,7 +213,7 @@ pub fn layout(k: usize, want: &Want, room: (i32, i32), m: &Metrics) -> Layout {
     let (_, ch, left, top, end_w, end_h) = parts(want, m);
     let cw = match want.view {
         View::Icons => m.tool,
-        View::Titles => (inner / cols).clamp(m.slot_min, m.slot_max),
+        View::Names => (inner / cols).clamp(m.slot_min, m.slot_max),
     };
     Layout {
         view: want.view,
@@ -1320,7 +1329,7 @@ mod tests {
         );
         // the width no longer switches the view: a wide pad is icons, a narrow titled one titled
         assert_eq!(layout(3, &want(View::Icons, false, 1500, 0), ROOM, &m).cw, 36);
-        assert_eq!(layout(3, &want(View::Titles, true, 36, 0), ROOM, &m).cw, 132);
+        assert_eq!(layout(3, &want(View::Names, true, 36, 0), ROOM, &m).cw, 132);
         // with no height asked the rows come as the width needs them: seven in a width of three
         let l = layout(7, &want(View::Icons, false, 20 + 3 * 36 + 25, 0), ROOM, &m);
         assert_eq!((l.cols, l.rows, l.w, l.h), (3, 3, 153, 108));
@@ -1364,9 +1373,9 @@ mod tests {
         let m = m();
         // three windows on a wide screen: the grip's room, three slots at their widest, and hide
         assert_eq!(
-            layout(3, &want(View::Titles, false, 0, 0), ROOM, &m),
+            layout(3, &want(View::Names, false, 0, 0), ROOM, &m),
             Layout {
-                view: View::Titles,
+                view: View::Names,
                 band: false,
                 column: false,
                 bar: false,
@@ -1379,15 +1388,15 @@ mod tests {
             }
         );
         // the room for the grip and for hide comes out of the width: five within 785 keep one row of 148
-        let l = layout(5, &want(View::Titles, false, 785, 0), ROOM, &m);
+        let l = layout(5, &want(View::Names, false, 785, 0), ROOM, &m);
         assert_eq!((l.cols, l.rows, l.cw, l.w, l.h), (5, 1, 148, 785, 40));
         // five within 445: three slots a row of 133, two rows
-        let l = layout(5, &want(View::Titles, false, 445, 0), ROOM, &m);
+        let l = layout(5, &want(View::Names, false, 445, 0), ROOM, &m);
         assert_eq!((l.cols, l.rows, l.cw, l.w, l.h), (3, 2, 133, 444, 80));
         // the band on: across the top, over the slots; in a column under the grip's room
         let band = Want {
             band: true,
-            ..want(View::Titles, false, 0, 0)
+            ..want(View::Names, false, 0, 0)
         };
         let l = layout(3, &band, ROOM, &m);
         assert_eq!((l.h, l.top(&m), l.left(&m)), (24 + 40, 24, 20));
@@ -1398,10 +1407,10 @@ mod tests {
             (44, 0, Rect::new(0, 20, 132, 24), Rect::new(0, 0, 132, 20))
         );
         // titled at a side: one slot at its narrowest, never under it
-        let l = layout(3, &want(View::Titles, true, 36, 0), ROOM, &m);
+        let l = layout(3, &want(View::Names, true, 36, 0), ROOM, &m);
         assert_eq!((l.cols, l.rows, l.w, l.h), (1, 3, 132, 20 + 120 + 25));
         // two rows asked of a titled pad
-        let l = layout(5, &want(View::Titles, false, 0, 80), ROOM, &m);
+        let l = layout(5, &want(View::Names, false, 0, 80), ROOM, &m);
         assert_eq!((l.cols, l.rows, l.cw), (3, 2, 228));
     }
 
@@ -1464,12 +1473,25 @@ mod tests {
 
     #[test]
     fn views_read() {
-        assert_eq!(View::parse(None), View::Icons);
-        assert_eq!(View::parse(Some("titles")), View::Titles);
-        assert_eq!(View::parse(Some(" Titles ")), View::Titles);
-        assert_eq!(View::parse(Some("icons")), View::Icons);
-        assert_eq!(View::parse(Some("slots")), View::Icons);
-        assert_eq!(View::parse(Some("")), View::Icons);
+        assert_eq!(View::parse(None, None), View::Icons);
+        assert_eq!(View::parse(Some("names"), None), View::Names);
+        assert_eq!(View::parse(Some(" Names "), None), View::Names);
+        assert_eq!(View::parse(Some("icons"), None), View::Icons);
+        assert_eq!(View::parse(Some("slots"), None), View::Icons);
+        assert_eq!(View::parse(Some(""), None), View::Icons);
+    }
+
+    /// #a5-cascade part b, red's ask: the new key alone, the old key alone (quoted too), and both with the new one
+    /// winning, so a pad started before spark-shell on wrote PAD_SHOW draws what the person chose.
+    #[test]
+    fn pad_show_reads_the_new_key_else_the_old_one() {
+        assert_eq!(View::parse(Some("names"), None), View::Names, "the new key alone");
+        assert_eq!(View::parse(None, Some("titles")), View::Names, "the old key alone: titles is names");
+        assert_eq!(View::parse(None, Some("\"titles\"")), View::Names, "the old key quoted");
+        assert_eq!(View::parse(None, Some("'titles'")), View::Names, "the old key in single quotes");
+        assert_eq!(View::parse(None, Some("icons")), View::Icons);
+        assert_eq!(View::parse(Some("icons"), Some("titles")), View::Icons, "both: the new one wins");
+        assert_eq!(View::parse(Some("\"names\""), Some("icons")), View::Names, "the new one quoted wins");
     }
 
     #[test]
@@ -1529,7 +1551,7 @@ mod tests {
         assert_eq!(strip_thick(Place::Free(0, 0), &row), 0);
         assert_eq!(strip_thick(Place::Bar, &row), 0);
         // the titled row's 40
-        assert_eq!(strip_thick(Place::default(), &layout(3, &want(View::Titles, false, 0, 0), ROOM, &m)), 40);
+        assert_eq!(strip_thick(Place::default(), &layout(3, &want(View::Names, false, 0, 0), ROOM, &m)), 40);
     }
 
     #[test]
@@ -1701,7 +1723,7 @@ mod tests {
         assert_eq!(hit(&c, 3, &m, 18.0, 20.0 + 108.0 + 0.5, Some(Edge::Left)), Hit::Nothing);
         assert_eq!(hit(&c, 3, &m, 18.0, 20.0 + 108.0 + 1.0 + 5.0, Some(Edge::Left)), Hit::Hide);
         // a grid's last row: an empty cell is nothing
-        let g = layout(5, &want(View::Titles, false, 445, 0), ROOM, &m);
+        let g = layout(5, &want(View::Names, false, 445, 0), ROOM, &m);
         assert_eq!(hit(&g, 5, &m, 350.0, 40.0 + 10.0, None), Hit::Nothing);
         assert_eq!(hit(&g, 5, &m, 200.0, 40.0 + 10.0, None), Hit::Item(4));
         // titled with the band: the band is the handle's, hide stands at the first row's end
@@ -1709,7 +1731,7 @@ mod tests {
             3,
             &Want {
                 band: true,
-                ..want(View::Titles, false, 0, 0)
+                ..want(View::Names, false, 0, 0)
             },
             ROOM,
             &m,
@@ -1745,7 +1767,7 @@ mod tests {
         // a band too narrow for the words leaves them to the label
         assert!(labeled(&band(View::Icons, 3), &m));
         assert!(!labeled(&band(View::Icons, 6), &m));
-        assert!(!labeled(&band(View::Titles, 1), &m));
+        assert!(!labeled(&band(View::Names, 1), &m));
     }
 
     #[test]
@@ -2119,7 +2141,7 @@ mod tests {
         // #a4-pad-arrange: a drag from an icon moves the icon, so the pad itself is moved by its handle, which no
         // number of windows takes: full as a row, a column and on the bar, in either view
         let m = m();
-        for view in [View::Icons, View::Titles] {
+        for view in [View::Icons, View::Names] {
             for (column, bar) in [(false, false), (true, false), (false, true)] {
                 let want = Want {
                     view,
