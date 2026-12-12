@@ -10479,3 +10479,48 @@ msgstr "se quedan como tuyos, el tema no los cambia: %s"
 
 msgid "the theme's"
 msgstr "del tema"
+
+msgid "names"
+msgstr "nombres"
+
+msgid "show takes icons, names or theme"
+msgstr "show admite icons, names o theme"
+
+msgid "the bar shows %s already"
+msgstr "la barra ya muestra %s"
+
+msgid "the bar shows %s"
+msgstr "la barra muestra %s"
+
+msgid "home shows %s already"
+msgstr "home ya muestra %s"
+
+msgid "home shows %s"
+msgstr "home muestra %s"
+
+msgid "bar show"
+msgstr "mostrar en la barra"
+
+msgid "home show"
+msgstr "mostrar en home"
+
+msgid "pad show"
+msgstr "mostrar en el pad"
+
+msgid "the pad shows %s"
+msgstr "el pad muestra %s"
+
+msgid "bar: pad show takes icons, names or theme"
+msgstr "bar: pad show admite icons, names o theme"
+
+msgid "%s: show takes icons, names or theme"
+msgstr "%s: show admite icons, names o theme"
+
+msgid "pad show takes icons, names or theme"
+msgstr "pad show admite icons, names o theme"
+
+msgid "the pad shows %s already"
+msgstr "el pad ya muestra %s"
+
+msgid "the pad shows %s %s %s%s"
+msgstr "el pad muestra %s %s %s%s"

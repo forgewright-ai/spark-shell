@@ -1,5 +1,15 @@
 # Changelog
 
+## vnext
+
+- The bar, home and the window pad each have a "show" row with the same
+  two words: icons or names. A theme sets all three, and a row you
+  change stays yours, with "the theme's" to follow the theme again.
+  spark-shell bar show, home show and desktop pad show set them; bar
+  labels, home icons and pad view still work in this release. Your
+  earlier choices carry over. Run back on an older release, these three
+  go back to their defaults.
+
 ## v0.215.1
 
 - A provider now ends within a second of being told to stop while a
