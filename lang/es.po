@@ -10082,6 +10082,12 @@ msgstr "Se detuvieron %s y %s más para mantener el escritorio en marcha."
 msgid "Memory is running out"
 msgstr "La memoria se está agotando"
 
+msgid "The memory guard stopped"
+msgstr "La guardia de memoria se detuvo"
+
+msgid "It ended five times and was not started again. Nothing stops a program when memory runs out: spark-shell check says more."
+msgstr "Terminó cinco veces y no se volvió a iniciar. Nada detiene un programa cuando la memoria se agota: spark-shell check dice más."
+
 msgid "Nothing of yours is left to stop."
 msgstr "No queda ningún programa tuyo que detener."
 
