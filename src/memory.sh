@@ -3,7 +3,7 @@
 # desktop's, and a notification says so. The guard (spark-guard, component/guard, pinned like the pad) is the loop
 # alone; this module starts and stops it with the desktop, turns its lines into notifications, and holds its
 # setting, its check row and its rows of on and off
-# sets: MEMORY_BIN MEMORY_FLOOR_PERCENT MEMORY_NOTICE_WINDOW MEMORY_SCRIPTS
+# sets: MEMORY_BIN MEMORY_FLOOR_PERCENT MEMORY_KEEP MEMORY_NOTICE_WINDOW MEMORY_SCRIPTS
 # reads: BAR_PROC CONFIG DIALOG_URL MODE OS REPO STATE_DIR SYSTEM_KEEP TERM_OWN TMP
 MEMORY_BIN=${XDG_DATA_HOME:-$HOME/.local/share}/spark-shell/spark-guard
 MEMORY_FLOOR_PERCENT=5     # the guard acts under this share of all memory (FLOOR_PARTS in component/guard/src/memory.rs)

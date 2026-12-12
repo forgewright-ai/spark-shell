@@ -1,5 +1,10 @@
 # Changelog
 
+## vnext
+
+- The memory guard is started again when it ends by itself. When it
+  cannot be kept running, a notification says so.
+
 ## v0.217.1
 
 - Installing a theme file saves the theme in your themes and leaves
