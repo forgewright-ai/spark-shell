@@ -1,10 +1,16 @@
 # Changelog
 
-## vnext
+## v0.217.2
 
 - The bar shows the keys on its first item only once the keyboard has
   reached it. Before, the line under the menu could appear a moment
-  early, and a key pressed in that moment went to the window instead.
+  early, and a key pressed in that moment was lost.
+
+## v0.217.1
+
+- Installing a theme file saves the theme in your themes and leaves
+  the look as it is; choose the theme to use it. Only a person installs
+  a theme file.
 
 ## v0.217
 
