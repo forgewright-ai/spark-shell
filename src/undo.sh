@@ -354,7 +354,7 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         theme:wallpaper-picture) _pp=$(wall_picture_ok "${3:-}") && { echo "$_pp"; return 0; }; echo "$_pp"; return 1 ;;
         theme:wallpaper) case ${3:-} in default) echo default; return 0 ;; esac; ! wall_shipped "${3:-}" || { echo "$3"; return 0; } ;;   # else the wallpaper list below
         theme:wallpaper-color) wall_hex "${3:-}" >/dev/null && { echo "$3"; return 0; }; echo "theme: a color is a name ($(printf '%s' "$WALL_NAMES" | sed 's/ /, /g')) or #rrggbb"; return 1 ;;
-        theme:text|theme:font) case ${3:-} in bigger|smaller|[6-9]|[1-3][0-9]|40) echo "$3"; return 0 ;; *) echo "$(tl 'theme: text takes bigger or smaller, or a size from 6 to 40')"; return 1 ;; esac ;;
+        theme:text|theme:font) case ${3:-} in bigger|smaller|theme|[6-9]|[1-3][0-9]|40) echo "$3"; return 0 ;; *) echo "$(tl 'theme: text takes bigger or smaller, or a size from 6 to 40')"; return 1 ;; esac ;;
         theme:transparency) case ${3%\%} in more|less|[0-9]|[1-4][0-9]|50) echo "${3%\%}"; return 0 ;; *) echo "$(tl 'theme: transparency takes more or less, or a percent from 0 to 50')"; return 1 ;; esac ;;
         theme:preview) case "|$(theme_enum)|off|" in *"|${3:-}|"*) echo "$3"; return 0 ;; esac; echo "$(tl "theme: preview takes a palette's name, or off")"; return 1 ;;
         theme:glyphs) case ${3:-} in signs|words) echo "$3"; return 0 ;; *) echo "$(tl 'theme: glyphs takes signs or words')"; return 1 ;; esac ;;
@@ -364,7 +364,7 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         theme:family) case " $GLYPH_FAMILIES " in *" ${3:-none} "*) echo "$3"; return 0 ;; *) echo "$(tl 'theme: family takes stone, star or banner')"; return 1 ;; esac ;;
         theme:face) case " $FONT_FACES " in *" ${3:-none} "*) echo "$3"; return 0 ;; *) echo "$(tl 'theme: face takes neon, argon, xenon, radon or krypton')"; return 1 ;; esac ;;
         theme:motion) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl 'theme: motion takes on or off')"; return 1 ;; esac ;;
-        theme:animation) case " next back none $ANIMATION_NAMES " in *" ${3:-} "*) echo "$3"; return 0 ;; *) echo "$(tl 'theme: animation takes none, %s, next or back' "$(printf '%s' "$ANIMATION_NAMES" | sed 's/ /, /g')")"; return 1 ;; esac ;;
+        theme:animation) case " next back none theme $ANIMATION_NAMES " in *" ${3:-} "*) echo "$3"; return 0 ;; *) echo "$(tl 'theme: animation takes none, %s, next or back' "$(printf '%s' "$ANIMATION_NAMES" | sed 's/ /, /g')")"; return 1 ;; esac ;;
         theme:save) [ -n "$3" ] && { echo "$3"; return 0; }; echo "$(tl 'theme: save takes a name')"; return 1 ;;
         theme:delete) case $(theme_kind "${3:-}") in saved|look) [ "$3" != "${THEME:-}" ] && { echo "$3"; return 0; }; echo "$(tl 'theme: %s is the theme in use' "$3")"; return 1 ;; *) echo "$(tl 'theme: no saved theme named %s' "${3:-?}")"; return 1 ;; esac ;;
         theme:restore) [ -n "${3:-}" ] && { echo "$3"; return 0; }; echo "$(tl 'theme: restore takes the name')"; return 1 ;;
@@ -394,11 +394,12 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         bar:on|bar:off|bar:top|bar:bottom) echo ''; return 0 ;;   # set, never toggled
         media:play|media:pause|media:toggle|media:next|media:previous|media:stop) echo ''; return 0 ;;   # the player says what it takes
         bar:text|bar:size) case ${3:-} in auto|bigger|smaller|[6-9]|[1-3][0-9]|40) echo "$3"; return 0 ;; *) echo "$(tl 'bar: size takes auto, a size from 6 to 40, bigger or smaller')"; return 1 ;; esac ;;
-        bar:labels|bar:motion|bar:pad-band|home:semantic|home:attach|home:model) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl '%s: %s takes on or off' "$1" "$2")"; return 1 ;; esac ;;
+        bar:labels) case ${3:-} in on|off|theme) echo "$3"; return 0 ;; *) echo "$(tl '%s: %s takes on, off or theme' "$1" "$2")"; return 1 ;; esac ;;   # theme: the way back (#a5-cascade)
+        bar:motion|bar:pad-band|home:semantic|home:attach|home:model) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl '%s: %s takes on or off' "$1" "$2")"; return 1 ;; esac ;;
         bar:pad-view) case ${3:-} in icons|titles) echo "$3"; return 0 ;; *) echo "$(tl 'bar: pad view takes icons or titles')"; return 1 ;; esac ;;
         bar:pad-place) winpad_place_ok "${3%% width=*}" && { echo "$3"; return 0; }; echo "$(tl 'pad place: bar, or top, bottom, left or right and center, start, end or pixels along that edge, or free X Y')"; return 1 ;;
-        home:icons) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl 'home: icons takes on or off')"; return 1 ;; esac ;;
-        home:spacing) case ${3:-} in none|groups|rows) echo "$3"; return 0 ;; *) echo "$(tl 'home: spacing takes none, groups or rows')"; return 1 ;; esac ;;
+        home:icons) case ${3:-} in on|off|theme) echo "$3"; return 0 ;; *) echo "$(tl 'home: icons takes on or off')"; return 1 ;; esac ;;
+        home:spacing) case ${3:-} in none|groups|rows|theme) echo "$3"; return 0 ;; *) echo "$(tl 'home: spacing takes none, groups or rows')"; return 1 ;; esac ;;
         home:calc) [ -n "${3:-}" ] && { echo "$3"; return 0; }; echo "$(tl 'home: calc takes a sum')"; return 1 ;;
         home:types) [ -n "${3:-}" ] && { echo "$3"; return 0; }; echo "$(tl 'home: types takes file endings: txt md')"; return 1 ;;
         bar:tray) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl 'bar: tray takes on or off')"; return 1 ;; esac ;;

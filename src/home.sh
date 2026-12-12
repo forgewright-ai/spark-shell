@@ -277,15 +277,15 @@ bar_panel_open() {   # bar_panel_open [SECTION] -- home opened or focused, as th
 # --- home's settings (v0.193): its apps, its search and what its composer offers, each a config key the dialog reads
 # once a second, so a change shows in home at once
 home_icons_step() {   # home_icons_step on|off -> the receipt; 1 when refused
-    case $1 in on|off) ;; *) echo "$(tl 'icons takes on or off')"; return 1 ;; esac
-    ! config_is DIALOG_ICONS "$1" || { echo "$(tl 'app icons are %s already' "$1")"; return 1; }
-    config_set DIALOG_ICONS "$1" >/dev/null; DIALOG_ICONS=$1; export DIALOG_ICONS
+    case $1 in on|off) ;; theme) own_follow DIALOG_ICONS || return 1; own_said DIALOG_ICONS; return 0 ;; *) echo "$(tl 'icons takes on, off or theme')"; return 1 ;; esac
+    ! config_is DIALOG_ICONS "$1" || ! own_is DIALOG_ICONS || { echo "$(tl 'app icons are %s already' "$1")"; return 1; }   # the same value chosen while it followed the theme: made yours (#a5-cascade)
+    own_keep DIALOG_ICONS DIALOG_ICONS "$1" || return 1; DIALOG_ICONS=$1; export DIALOG_ICONS   # yours now: a theme leaves it (#a5-cascade)
     echo "$(tl 'app icons %s' "$1")"
 }
 home_spacing_step() {   # home_spacing_step none|groups|rows -> the receipt; 1 when refused
-    case $1 in none|groups|rows) ;; *) echo "$(tl 'spacing takes none, groups or rows')"; return 1 ;; esac
-    ! config_is DIALOG_SPACING "$1" || { echo "$(tl 'app spacing is %s already' "$1")"; return 1; }
-    config_set DIALOG_SPACING "$1" >/dev/null; DIALOG_SPACING=$1; export DIALOG_SPACING
+    case $1 in none|groups|rows) ;; theme) own_follow DIALOG_SPACING || return 1; own_said DIALOG_SPACING; return 0 ;; *) echo "$(tl 'spacing takes none, groups, rows or theme')"; return 1 ;; esac
+    ! config_is DIALOG_SPACING "$1" || ! own_is DIALOG_SPACING || { echo "$(tl 'app spacing is %s already' "$1")"; return 1; }
+    own_keep DIALOG_SPACING DIALOG_SPACING "$1" || return 1; DIALOG_SPACING=$1; export DIALOG_SPACING   # yours now: a theme leaves it (#a5-cascade)
     echo "$(tl 'app spacing %s' "$1")"
 }
 home_switch_step() {   # home_switch_step semantic|attach|model|clipboard on|off -> the receipt; 1 when refused
