@@ -7124,7 +7124,7 @@ STUB
         && ok "panel bat: the charge, the time left from the kernel's numbers, the health, the cycles" || bad "panel bat" "$out"
     # a mouse's battery (scope Device), listed before the machine's own: the machine's is shown; alone, the machine has no battery
     _mb=$S/class/power_supply/AAA_mouse; mkdir -p "$_mb"; echo Battery > "$_mb/type"; echo Device > "$_mb/scope"; echo 55 > "$_mb/capacity"; echo Discharging > "$_mb/status"
-    _mb1=$(sh "$SH" bar panel bat --list | sed -n 1p); _mb2=$(SPARK_BAR=1 sh "$SH" bar status --once | jq -r '[.[1:][] | select(.name == "bat") | .full_text] | join(",")')
+    _mb1=$(sh "$SH" bar panel bat --list | sed -n 1p); _mb2=$(SPARK_BAR=1 sh "$SH" bar status --once | jq -r '[.[1:][] | select(.name == "bat") | .text] | join(",")')
     mv "$S/class/power_supply/BAT0" "$H/BAT0.kept"
     _mb3=$(sh "$SH" bar panel bat --list 2>&1 || :); _mb4=$(SPARK_BAR=1 sh "$SH" bar status --once | jq -r '[.[1:][] | select(.name == "bat")] | length')
     mv "$H/BAT0.kept" "$S/class/power_supply/BAT0"; rm -rf "$_mb"
