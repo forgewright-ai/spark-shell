@@ -759,7 +759,7 @@ provide_rows() {   # provide_rows SECTION -> the rows resource: {"title", "state
               else . end)
             | .rows |= map(({"bar:row:show": ["BAR_SHOW", "bar_view", "state"], "home:row:show": ["HOME_SHOW", "home_view", "to"], "bar:row:pad-show": ["PAD_SHOW", "pad_view", "view"], "home:row:app-spacing": ["DIALOG_SPACING", "home_spacing", "to"], "theme:row:dialog-motion": ["DIALOG_ANIMATION", "theme_animation", "to"], "theme:row:text-size": ["TEXT_SIZE", "theme_text", "size"]}[.id]) as $o
                 | if $o != null and (($own | split(" ") | index($o[0])) != null) then .more = ((.more // []) + [{name: $o[1], arguments: {($o[2]): "theme"}, said: "the theme\u0027s"}])
-                  elif $o != null and ($o[0] | test("_SHOW$")) and .step != null then .step.values[.step.at].shown = ((.step.values[.step.at].shown | tr) + " (" + ("the theme\u0027s" | tr) + ")")
+                  elif $o != null and ($o[0] | test("_SHOW$")) then .text = ((.text | tr) + " (" + ("the theme\u0027s" | tr) + ")")   # on the name: a step word over 12 characters folds the row to one cut value
                   else . end)   # a setting made yours: the way back to the theme; one that follows says so (#a5-cascade)
             | .rows |= map(if $s == "notes" and (.tool.name // "") == "notes_open" then
                 {name:"notes_append", arguments:{name:.tool.arguments.name}, ask:["text"], said:"append"} as $append |

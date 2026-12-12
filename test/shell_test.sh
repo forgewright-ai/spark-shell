@@ -7715,7 +7715,7 @@ for _slw in 'es:iconos:nombres' "pt_BR:$(printf '\303\255')cones:nomes"; do   # 
 $_slw
 EOF
     ( SPARK_LANG=$_sll; export SPARK_LANG; mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')" )
-    ans 1 | jq -r '.result.contents[0].text' | jq -e --arg i "$_sli" --arg n "$_sln" '.rows[] | select(.id == "home:row:show") | .text == "show" and (.step.values[0].shown | startswith($i)) and .step.values[1].shown == $n and ([.step.values[].sent] == ["icons", "names"])' >/dev/null 2>&1 || _sl="$_sl [$_sll: $(ans 1 | jq -r '.result.contents[0].text' | jq -c '.rows[] | select(.id == "home:row:show") | [.text, .step.values]' 2>&1)]"
+    ans 1 | jq -r '.result.contents[0].text' | jq -e --arg i "$_sli" --arg n "$_sln" '.rows[] | select(.id == "home:row:show") | (.text | startswith("show")) and .step.values[0].shown == $i and .step.values[1].shown == $n and ([.step.values[].sent] == ["icons", "names"])' >/dev/null 2>&1 || _sl="$_sl [$_sll: $(ans 1 | jq -r '.result.contents[0].text' | jq -c '.rows[] | select(.id == "home:row:show") | [.text, .step.values]' 2>&1)]"
 done
 [ -z "$_sl" ] && ok "home's show row in es and pt_BR (#a5-cascade): its two words in the language (the row names stay as every row's), icons and names sent as they are" || bad "show row words" "$_sl"
 # every word a provider gives the dialog starts lowercase (v0.176): each section's title, rows, groups, actions and the
@@ -12247,8 +12247,8 @@ if [ "$(uname -s)" != Darwin ]; then
     mcp home "$(call 1 home_view '{"to":"theme"}')" "$(rq 2 resources/read '{"uri":"spark-shell://home/rows"}')"
     ans 1 | jq -e '.result.structuredContent | .receipt == "home show follows the theme" and .undo.name == "home_view" and .undo.arguments.to == "names"' >/dev/null \
         && ! ans 2 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "home:row:show") | .more[]? | select(.arguments.to == "theme")' >/dev/null 2>&1 \
-        && ans 2 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "home:row:show") | .text == "show" and .step.values[.step.at].shown == "icons (the theme\u0027s)" and .step.values[.step.at].sent == "icons"' >/dev/null 2>&1 \
-        && ok "provide home_view theme (#a5-cascade): back to the theme's with its receipt, and its undo puts names back (yours again); the row's value says icons (the theme's) and offers no way back" || bad "icons follow undo" "$(cut -c1-500 "$H/mcp.out")"
+        && ans 2 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "home:row:show") | .text == "show (the theme\u0027s)" and .step.values[.step.at].shown == "icons"' >/dev/null 2>&1 \
+        && ok "provide home_view theme (#a5-cascade): back to the theme's with its receipt, and its undo puts names back (yours again); the row says show (the theme's) and offers no way back" || bad "icons follow undo" "$(cut -c1-500 "$H/mcp.out")"
     sh "$SH" home show names >/dev/null 2>&1
     sh "$SH" theme save iconlook >/dev/null 2>&1; sh "$SH" home show icons >/dev/null 2>&1; sh "$SH" theme iconlook >/dev/null 2>&1; _ic1=$(sed -n 's/^HOME_SHOW=//p' "$cfg")
     sh "$SH" home show theme >/dev/null 2>&1; sh "$SH" theme dracula >/dev/null 2>&1; sh "$SH" theme iconlook >/dev/null 2>&1
