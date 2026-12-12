@@ -10879,6 +10879,48 @@ mcp_person theme "$(pinit spark-dialog)" "$(rq 1 tools/list)"; _xm4=$(ans 1 | jq
 [ "$_xm1" = true ] && printf '%s' "$_xm2" | grep -q 'requires local human authorization' && [ "$_xm3" = yes ] && [ "$(sed -n 's/^THEME=//p' "$cfg")" = "$_xm0" ] && [ "$_xm4" = true ] \
     && ok "theme install FILE is a person's act: a model is not offered theme_install and its call is refused, nothing saved, the theme in use as it was; the dialog, a person's, is offered it" \
     || bad "theme install person" "$_xm1 | $_xm2 | $_xm3 | $_xm0 $(sed -n 's/^THEME=//p' "$cfg") | $_xm4"
+# theme check FILE: a theme file judged as an install judges it, and nothing changed. Each bad file gets install's own
+# reason; a name that is spark-shell's own is refused on every machine; a theme of yours by that name is install's to refuse
+tar -xOf "$_xf" shore/palette.env > "$H/ck.pal"
+python3 -I - "$H" <<'EOF'
+import io, struct, sys, tarfile, zlib
+h = sys.argv[1]
+pal = open(h + "/ck.pal", "rb").read()
+def chunk(kind, data):
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+def png(width, height, packed):   # a PNG whose header says WIDTH by HEIGHT, its pixel data PACKED as given
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 2, 0, 0, 0)) + chunk(b"IDAT", packed) + chunk(b"IEND", b"")
+def mk(name, members):
+    with tarfile.open(h + "/" + name + ".spark-theme", "w") as t:
+        for n, data in members:
+            ti = tarfile.TarInfo(name + "/" + n)
+            ti.size = len(data)
+            t.addfile(ti, io.BytesIO(data))
+rows = b"".join(b"\0" + bytes((7 * x * y) % 251 for x in range(3 * 16)) for y in range(1, 9))   # eight rows that pack to a few hundred bytes
+mk("nord", [("look.env", b"FORMAT=2\nWALLPAPER=default\n"), ("palette.env", pal)])
+mk("swell", [("look.env", b"FORMAT=2\nWALLPAPER=picture\nPICTURE=swell.png\n"), ("palette.env", pal), ("swell.png", png(7000, 4000, zlib.compress(rows)))])
+mk("clipped", [("look.env", b"FORMAT=2\nWALLPAPER=picture\nPICTURE=clipped.png\n"), ("palette.env", pal), ("clipped.png", png(16, 8, zlib.compress(rows)[:60]))])
+mk("sound", [("look.env", b"FORMAT=2\nWALLPAPER=picture\nPICTURE=sound.png\n"), ("palette.env", pal), ("sound.png", png(16, 8, zlib.compress(rows)))])
+EOF
+_ck0=$(ls -A "$th_dir" | paste -sd ' ' -); _ck1=$(cksum < "$cfg")
+rc=0; k1=$(sh "$SH" theme check "$_xf" 2>&1) || rc=$?
+k2=''; for _xb in link script loop key; do
+    _ki=$(sh "$SH" theme install "$H/bad-$_xb.spark-theme" 2>&1 | tail -1); _kc=$(sh "$SH" theme check "$H/bad-$_xb.spark-theme" 2>&1 | tail -1)
+    case $_kc in *' does not pass: '*) [ "$_kc" = "$(printf '%s' "$_ki" | sed 's/ was not installed: / does not pass: /')" ] || k2="$k2 $_xb" ;; *) k2="$k2 $_xb" ;; esac
+done
+rc3=0; k3=$(sh "$SH" theme check "$H/nord.spark-theme" 2>&1) || rc3=$?; k4=$(sh "$SH" theme install "$H/nord.spark-theme" 2>&1 | tail -1)
+k5=changed; [ "$(ls -A "$th_dir" | paste -sd ' ' -)" != "$_ck0" ] || [ "$(cksum < "$cfg")" != "$_ck1" ] || k5=same
+sh "$SH" theme install "$_xf" >/dev/null 2>&1; rc6=0; k6=$(sh "$SH" theme check "$_xf" 2>&1) || rc6=$?; sh "$SH" theme delete shore >/dev/null 2>&1 </dev/null
+rc7=0; k7=$(sh "$SH" theme check 2>&1) || rc7=$?
+k8=''; for _xb in swell clipped; do k8="$k8|$(sh "$SH" theme check "$H/$_xb.spark-theme" 2>&1 | tail -1)|$(sh "$SH" theme install "$H/$_xb.spark-theme" 2>&1 | tail -1)"; done
+rc9=0; k9=$(sh "$SH" theme check "$H/sound.spark-theme" 2>&1) || rc9=$?
+[ "$rc$k1" = '0shore.spark-theme passes: the theme shore, its files checked as an install checks them' ] && [ -z "$k2" ] \
+    && [ "$rc3$k3" = "1spark-shell theme: nord.spark-theme does not pass: nord is a theme of spark-shell's own" ] && [ "$k4" = "spark-shell theme: nord.spark-theme was not installed: nord is a theme of spark-shell's own" ] \
+    && [ "$k5" = same ] && [ "$rc6$k6" = "0$k1" ] && [ "$rc7$k7" = '1spark-shell theme: check takes one theme file -- spark-shell theme export NAME spark-theme writes one' ] \
+    && [ "$k8" = '|spark-shell theme: swell.spark-theme does not pass: its swell.png is a PNG whose pixels are not the ones its header says|spark-shell theme: swell.spark-theme was not installed: its swell.png is a PNG whose pixels are not the ones its header says|spark-shell theme: clipped.spark-theme does not pass: its clipped.png is a PNG whose pixels are not the ones its header says|spark-shell theme: clipped.spark-theme was not installed: its clipped.png is a PNG whose pixels are not the ones its header says' ] \
+    && [ "$rc9$k9" = '0sound.spark-theme passes: the theme sound, its files checked as an install checks them' ] \
+    && ok "theme check FILE: a theme file judged as an install judges it, a link, a script, a loop that is no MP4 and a pointer each refused with install's own reason; a name of spark-shell's own refused by both; a PNG whose header says 7000 by 4000 over a few rows, and one cut short, refused by both before anything draws them, a whole one taken; no theme saved and the config as it was; a theme of yours by its name does not fail the check" \
+    || bad "theme check" "$rc $k1 |$k2 | $rc3 $k3 | $k4 | $k5 | $rc6 $k6 | $rc7 $k7 | $k8 | $rc9 $k9"
 sh "$SH" theme "$_xt" >/dev/null 2>&1; cp "$H/cfg.file" "$cfg"; rm -rf "$th_dir/shore" "${_xf%/*}"/shore*.spark-theme
 # hostile and broken files (v0.167): a stranger's theme, a damaged picture, the wrong kind of file. Each is refused in one
 # plain line with its name and the reason, and the theme stays as it was; what comes in or goes out carries no metadata
