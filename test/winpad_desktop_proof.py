@@ -194,7 +194,7 @@ def shim(root, binary):
                       "exec sh %s \"$@\"\n"
                       % (shlex.quote(str(calls)), shlex.quote(str(calls) + ".areas"), shlex.quote(str(REPO / "spark-shell"))))
     pad = folder / "spark-winpad"
-    pad.write_text("#!/bin/sh\nenv | grep '^WINPAD_' > %s\nSPARK_SHELL=%s exec %s \"$@\"\n"
+    pad.write_text("#!/bin/sh\nenv | grep -E '^(WINPAD_|PAD_SHOW=)' > %s\nSPARK_SHELL=%s exec %s \"$@\"\n"
                    % (shlex.quote(str(handed)), shlex.quote(str(logger)), shlex.quote(str(binary))))
     for script in (logger, pad):
         script.chmod(0o755)
