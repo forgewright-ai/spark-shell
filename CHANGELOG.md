@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.217.1
 
 - Installing a theme file saves the theme in your themes and leaves
   the look as it is; choose the theme to use it. Only a person installs
