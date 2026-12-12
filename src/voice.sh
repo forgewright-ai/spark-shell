@@ -62,11 +62,15 @@ voice_here() { [ "$VOICE" != no ] && wm_type_here && voice_engine >/dev/null 2>&
 voice_run_dir() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-voice"; }
 voice_want() { printf '%s' "$(voice_run_dir)/want"; }
 voice_state() { printf '%s' "${XDG_RUNTIME_DIR:-$STATE_DIR}/spark-shell-voice.state"; }   # listening 0|1, level 0..7: the band reads it
+voice_is_session() {   # voice_is_session PID -- its command line is a voice session's own (voice_session), not any spark-shell's: a pid file may name a process that took the pid since
+    case " $(tr '\0' ' ' 2>/dev/null < "/proc/$1/cmdline")" in *"/spark-shell desktop voice --listen "*) return 0 ;; esac
+    return 1
+}
 voice_pid() {   # -> the running session's pid; false when none runs, or when what ran is a husk nothing reaped
     _vp=$(cat "$(voice_run_dir)/pid" 2>/dev/null) || return 1
     case $_vp in ''|*[!0-9]*) return 1 ;; esac
     kill -0 "$_vp" 2>/dev/null || return 1
-    [ ! -r "/proc/$_vp/cmdline" ] || tr '\0' ' ' < "/proc/$_vp/cmdline" | grep -q spark-shell || return 1
+    [ ! -r "/proc/$_vp/cmdline" ] || voice_is_session "$_vp" || return 1
     printf '%s\n' "$_vp"
 }
 voice_set_state() { _vss=$(voice_state).$$; printf 'listening %s\nlevel %s\n' "$1" "$2" > "$_vss" 2>/dev/null && mv "$_vss" "$(voice_state)" 2>/dev/null || rm -f "$_vss" 2>/dev/null || :; }

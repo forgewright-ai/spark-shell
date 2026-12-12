@@ -28,6 +28,15 @@ a_picture() {   # a_picture FILE... -- each a whole PNG of one pixel, whatever i
 # fresh, every run (v0.129.2). A folder a test left unreadable is made readable first
 TMPDIRS=$(mktemp)
 tmpd() { _td=$(mktemp -d) && printf '%s\n' "$_td" >> "$TMPDIRS" && printf '%s\n' "$_td"; }   # tmpd -> a new folder, gone at the end
+# a temp folder of the suite's own for everything it runs. With no runtime folder named, spark-shell adopts
+# $TMPDIR/UID-runtime-dir when it is the user's own (runtime_adopt), and under /tmp on a desktop in use that is the
+# session's: a bare run of the suite there wrote into it (2026-12-12). Where a run would look is held to a folder
+# the suite made, with nothing there yet, or the suite stops before its first test
+TMPDIR=$(tmpd); export TMPDIR
+suite_runtime=$TMPDIR/$(id -u)-runtime-dir
+if ! grep -qxF "$TMPDIR" "$TMPDIRS" || [ ! -d "$TMPDIR" ] || [ -e "$suite_runtime" ] || [ -L "$suite_runtime" ]; then
+    echo "shell_test: the runtime folder its runs would adopt is not in a folder the suite made ($suite_runtime)" >&2; rm -f "$TMPDIRS"; exit 1
+fi
 # the suite's own exit status kept: under set -e a command of the trap that failed (a chmod in a tree a test left) ended
 # the suite with 1 after 0 failed
 _rc=0   # set again inside the trap; named here so shellcheck sees it
@@ -924,7 +933,14 @@ mkdir -p "$HOME/.config/yazi"; printf '# rendered by spark-shell\n' > "$HOME/.co
 _vop=''; _vor=''
 if [ "$(uname -s)" != Darwin ]; then
     _vor=$H/vrun; mkdir -p "$_vor/spark-shell-voice"; chmod 700 "$_vor"
-    sh -c 'trap "kill \$s; exit" TERM; sleep 60 & s=$!; wait' spark-shell & _vop=$!
+    # a pid file that names another spark-shell (the pid taken since, or a file gone stale): that process is not stopped, and no row says it was
+    sh -c 'trap "kill \$s; exit" TERM; sleep 60 & s=$!; wait' "$REPO/spark-shell" status & _vnp=$!
+    echo "$_vnp" > "$_vor/spark-shell-voice/pid"
+    _vno=$(XDG_RUNTIME_DIR=$_vor sh "$SH" off --dry-run 2>&1; XDG_RUNTIME_DIR=$_vor sh "$SH" desktop voice off 2>&1) || :
+    _vns=$(pstate "$_vnp"); kill "$_vnp" 2>/dev/null || :; wait "$_vnp" 2>/dev/null || :
+    case $_vns in ''|Z) false ;; *) ! printf '%s\n' "$_vno" | grep -q '^[a-z]* *voice ' ;; esac \
+        && ok "voice off: a process the pid file names that is a spark-shell but no voice session is left running" || bad "voice off stopped another" "$_vns | $_vno"
+    sh -c 'trap "kill \$s; exit" TERM; sleep 60 & s=$!; wait' "$REPO/spark-shell" desktop voice --listen now & _vop=$!
     echo "$_vop" > "$_vor/spark-shell-voice/pid"
 fi
 out=$(XDG_RUNTIME_DIR=$_vor sh "$SH" off --dry-run); _od=$out
