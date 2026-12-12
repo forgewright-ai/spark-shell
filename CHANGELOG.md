@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.217
 
 - Home has a text size of its own. Settings > home > size, or
   spark-shell home size, sets it from 6 to 40; auto, the default,
