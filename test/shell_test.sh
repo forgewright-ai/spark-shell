@@ -7733,7 +7733,14 @@ st=0; sh "$SH" home size 14 >/dev/null 2>&1 || st=$?; [ "$st" = 0 ] && grep -qx 
 mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')" "$(call 2 home_size '{"size":"16"}')"
 ans 1 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "home:row:size") | .text == "size" and .group == null and (.step.values | length) == 36 and .step.values[0].shown == "auto 12" and .step.values[.step.at].sent == "14" and .step.set == {name: "home_size", arguments: {}} and .step.key == "size"' >/dev/null 2>&1 || _ht="$_ht [row: $(ans 1 | jq -r '.result.contents[0].text' | jq -c '.rows[] | select(.id == "home:row:size")' 2>&1 | cut -c1-300)]"
 ans 2 | jq -e '.result.structuredContent.undo == {name: "home_size", arguments: {size: "14"}}' >/dev/null 2>&1 && grep -qx 'HOME_TEXT=16' "$_hcf" || _ht="$_ht [tool: $(ans 2 | cut -c1-300)]"
-[ -z "$_ht" ] && ok "home size (#a5-cascade part b, Decided 1): auto follows the text size, a size of its own is Home's font, again refused, 41 refused, a bad HOME_TEXT refused at status and mended by home size; its row auto first then 6 to 40, its tool with its undo" || bad "home size" "$_ht"
+# FONT in pixels (red, #212): auto's number and a size of its own in the one unit, so the row's auto and a size agree
+printf 'DESKTOP=sway\nFONT=DejaVu Sans Mono:pixelsize=16\n' > "$_hcf"
+_hp1=$(sh -c 'for m in "$1"/src/*.sh; do . "$m"; done; config_load; home_font' sh "$REPO" 2>&1); _hp2=$(sh "$SH" home size 2>&1)
+sh "$SH" home size 18 >/dev/null 2>&1; _hp3=$(sh -c 'for m in "$1"/src/*.sh; do . "$m"; done; config_load; home_font' sh "$REPO" 2>&1)
+mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')"; _hp4=$(ans 1 | jq -r '.result.contents[0].text' | jq -r '.rows[] | select(.id == "home:row:size") | .step.values[0].shown' 2>&1)
+[ "$_hp1" = 'DejaVu Sans Mono 16px' ] && [ "$_hp2" = "home size auto, 16 now $_hdt the text size" ] && [ "$_hp3" = 'DejaVu Sans Mono 18px' ] && [ "$_hp4" = 'auto 16' ] \
+    || _ht="$_ht [pixelsize: $_hp1 | $_hp2 | $_hp3 | $_hp4]"
+[ -z "$_ht" ] && ok "home size (#a5-cascade part b, Decided 1): auto follows the text size, a size of its own is Home's font, again refused, 41 refused, a bad HOME_TEXT refused at status and mended by home size; its row auto first then 6 to 40, its tool with its undo; with FONT in pixels, auto and a size in pixels both" || bad "home size" "$_ht"
 cp "$H/cfg.hometext" "$_hcf" 2>/dev/null || :
 # every word a provider gives the dialog starts lowercase (v0.176): each section's title, rows, groups, actions and the
 # values a step shows, and the pages a row opens; the theme's gallery, a collection and a work's pages too. A name
