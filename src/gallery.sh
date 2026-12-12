@@ -185,7 +185,7 @@ theme_install() {   # theme_install NAME|FILE -- a theme or a wallpaper from the
     look_set "$_gd" PALETTE gallery; look_set "$_gd" GALLERY "$GALLERY_TAG"
     theme_locked theme_place "$_gd" "$1" "installed the theme $1 from the gallery's $GALLERY_TAG, signed and its sha256s checked -- spark-shell theme $1 brings it back"
 }
-theme_install_file() {   # theme_install_file FILE -- a theme file (spark-shell theme export): read as data, checked as the gallery's themes are with its own stills, loops and reels, put in place and used
+theme_install_file() {   # theme_install_file FILE -- a theme file (spark-shell theme export): read as data, checked as the gallery's themes are with its own stills, loops and reels, saved in your themes and not used, put in place and used
     _gx=$(file_named "$1")
     [ -f "$1" ] && [ ! -L "$1" ] && [ -r "$1" ] || refuse_in theme "$_gx is not a theme file here"
     command -v python3 >/dev/null 2>&1 || refuse_in theme "python3 is not installed, and it reads a theme file"
@@ -201,6 +201,6 @@ theme_install_file() {   # theme_install_file FILE -- a theme file (spark-shell 
     gallery_theme_ok "$_gd/$_gn" "$_gn" > "$TMP/gallery.why" || refuse_in theme "$_gx was not installed: $(gallery_why)"
     _gw=$(look_get "$_gd/$_gn" WORDS | tr -cd 'A-Za-z0-9 ,.-' | cut -c1-80); [ -z "$(look_get "$_gd/$_gn" WORDS)" ] || look_set "$_gd/$_gn" WORDS "$_gw"
     : > "$_gd/$_gn/.guest"   # a theme someone else made: its family speaks for itself alone (family_for)
-    theme_locked theme_place "$_gd/$_gn" "$_gn" "installed the theme $_gn from $_gx, its files checked -- spark-shell theme $_gn brings it back"
+    theme_locked theme_place "$_gd/$_gn" "$_gn" "saved the theme $_gn from $_gx in your themes, its files checked -- spark-shell theme $_gn uses it" keep
 }
 
