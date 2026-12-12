@@ -1,6 +1,6 @@
 # Changelog
 
-## vnext
+## v0.215
 
 - A theme leaves the settings you made yourself: text labels, app icons,
   app spacing, the dialog's animation and the text size stay as you set
