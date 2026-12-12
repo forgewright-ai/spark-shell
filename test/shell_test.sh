@@ -7991,7 +7991,7 @@ jq -e -s 'all(.[]; .annotations | (.readOnlyHint | type) == "boolean" and (.dest
     && ok "provide: every hint spelled out (the spec's default is destructive); destructive where something is lost (#112): forget, close, remove, delete, delete for good and empty the trash (#130), the power steps, a print job cancelled or a printer removed, the network manager installed, a program ended (v0.129), a network drive forgotten or put back as it was; and where the typed verb asks for a yes: the network's address and DNS, a hidden network, the time zone; the printer settings carry undo instead; read only: printers find, scanners find, notes find, home talk, the check and the measure of system, about, files show, attach, find and say" || bad "tool hints" "$(jq -c '[.name, .annotations]' "$H/tools.all")"
 [ "$(jq -r 'select(._meta["spark-shell/opens"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'about_site accounts_own_password apps_open apps_terminal files_app files_browse files_open files_reveal notes_open power_lock storage_open system_clean_packages system_fix system_front system_update system_update_system window_focus' ] \
     && jq -se 'all(.[]; (._meta // {}) | to_entries | all(.[]; (.key == "spark-shell/opens" or .key == "spark-shell/person" or .key == "spark-shell/approval") and .value == true))' "$H/tools.all" >/dev/null \
-    && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bt_pair display_back display_keep firewall_adopt firewall_confirm firewall_reconcile home_clipboard passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock storage_unlock system_clean_packages system_fix system_update system_update_system vpn_authenticate vpn_connect_saved vpn_import_cancel vpn_import_create vpn_prepare_import vpn_prepare_openvpn vpn_prepare_wireguard wifi_hidden wifi_setup' ] \
+    && [ "$(jq -r 'select(._meta["spark-shell/person"] == true) | .name' "$H/tools.all" | sort | paste -sd ' ' -)" = 'accounts_add accounts_ai accounts_disable accounts_enable accounts_group_add accounts_group_remove accounts_member_add accounts_member_remove accounts_own_password accounts_password accounts_remove accounts_role bt_pair display_back display_keep firewall_adopt firewall_confirm firewall_reconcile home_clipboard passwords_add passwords_change passwords_copy passwords_lock passwords_remove passwords_rename passwords_unlock storage_unlock system_clean_packages system_fix system_update system_update_system theme_install vpn_authenticate vpn_connect_saved vpn_import_cancel vpn_import_create vpn_prepare_import vpn_prepare_openvpn vpn_prepare_wireguard wifi_hidden wifi_setup' ] \
     && ok "provide: window opening, human-only steps and exact local approval have explicit metadata; every flag is true and unknown flags are refused" || bad "tool opens" "$(jq -c 'select(._meta) | [.name, ._meta]' "$H/tools.all")"
 # the clipboard's history (A4): the dialog's page alone. Never a section of spark's MCP list; a client that is not the
 # person's dialog sees no tool and no entry; the person copies one back, removes one, clears them and puts them back
@@ -10848,9 +10848,9 @@ x1=$(sh "$SH" theme export shore spark-theme 2>&1 | tail -1); _xf=${x1#saved }
 x2=$(tar -tf "$_xf" 2>&1 | paste -sd ' ' -); x3=$(tar -xOf "$_xf" shore/look.env 2>&1 | paste -sd ' ' -)
 mkdir -p "$H/xin"; tar -xf "$_xf" -C "$H/xin" shore/shore.jpg; x4=$(python3 -I "$REPO/lib/look.py" picture "$H/xin/shore/shore.jpg" 2>&1)
 x5=$(sh "$SH" theme export nord 2>&1 | head -1)
-rc6=0; x6=$(sh "$SH" theme install "$_xf" 2>&1) || rc6=$?
+t6=$(sed -n 's/^THEME=//p' "$cfg"); rc6=0; x6=$(sh "$SH" theme install "$_xf" 2>&1) || rc6=$?
 sh "$SH" theme delete shore >/dev/null 2>&1 </dev/null
-x7=$(sh "$SH" theme install "$_xf" 2>&1 | grep -m1 '^installed'); t7=$(sed -n 's/^THEME=//p' "$cfg"); x8=$(python3 -I "$REPO/lib/look.py" picture "$th_dir/shore/shore.jpg" 2>&1)
+x7=$(sh "$SH" theme install "$_xf" 2>&1 | grep -m1 '^saved'); t7=$(sed -n 's/^THEME=//p' "$cfg"); x8=$(python3 -I "$REPO/lib/look.py" picture "$th_dir/shore/shore.jpg" 2>&1)
 python3 -I - "$H" "$th_dir/shore/palette.env" "$_xjpg" <<'EOF'
 import io, sys, tarfile
 h, pal, jpg = sys.argv[1], open(sys.argv[2], "rb").read(), b"\xff\xd8" + bytes(int(o, 8) for o in sys.argv[3].split("\\")[1:])
@@ -10874,19 +10874,33 @@ x9=''; for _xb in link script loop key; do x9="$x9|$(sh "$SH" theme install "$H/
 [ "$x1" = "saved $_xf" ] && [ "${_xf##*/}" = shore.spark-theme ] && [ "$x2" = 'shore/look.env shore/palette.env shore/shore.jpg' ] \
     && [ "$x3" = 'FORMAT=2 PALETTE=picture WALLPAPER=picture PICTURE=shore.jpg FACE=argon ALPHA=0.9 ANIMATION=tide' ] && [ "$x4" = 'jpeg 32 16' ] && [ "$x5" = '# Palette reference: Nord' ] \
     && [ "$rc6" = 1 ] && [ "$x6" = 'spark-shell theme: a theme of yours is named shore -- spark-shell theme rename shore NEW first, then install it' ] \
-    && [ "$x7" = 'installed the theme shore from shore.spark-theme, its files checked -- spark-shell theme shore brings it back' ] && [ "$t7" = shore ] && [ "$x8" = 'jpeg 32 16' ] \
+    && [ "$x7" = 'saved the theme shore from shore.spark-theme in your themes, its files checked -- spark-shell theme shore uses it' ] && [ "$t7" = "$t6" ] && [ "$t7" != shore ] && [ "$x8" = 'jpeg 32 16' ] \
     && [ "$x9" = '|spark-shell theme: bad-link.spark-theme was not installed: it holds a link, a device or a folder: x/x-landscape-1.jpg|spark-shell theme: bad-script.spark-theme was not installed: it holds run.sh, a kind of file a theme has not|spark-shell theme: bad-loop.spark-theme was not installed: its loop x-landscape-1.mp4: it is no MP4|spark-shell theme: bad-key.spark-theme was not installed: its look.env holds POINTER, which a shared theme never sets' ] \
-    && ok "theme export NAME spark-theme: NAME.spark-theme in Downloads, its look as shared (no pointer, no text size), its picture's metadata gone; a palette alone still printed; theme install FILE: read as data, a link, a script, a loop that is no MP4 and a pointer refused, a name of yours kept" \
+    && ok "theme export NAME spark-theme: NAME.spark-theme in Downloads, its look as shared (no pointer, no text size), its picture's metadata gone; a palette alone still printed; theme install FILE: read as data, a link, a script, a loop that is no MP4 and a pointer refused, a name of yours kept; it is saved in your themes, the look as it was (a person applies it)" \
     || bad "theme file" "$x1 | $x2 | $x3 | $x4 | $x5 | $rc6 $x6 | $x7 $t7 $x8 | $x9"
 mcp theme "$(rq 1 resources/read '{"uri":"spark-shell://theme/rows/yours"}')" "$(rq 2 resources/read '{"uri":"spark-shell://theme/rows/gallery/shore"}')" \
-    "$(call 3 theme_export '{"name":"shore"}')" "$(call 4 theme_install "$(jq -cn --arg p "$H/bad-script.spark-theme" '{path: $p}')")"
+    "$(call 3 theme_export '{"name":"shore"}')"
 x10=$(ans 1 | jq -c '.result.contents[0].text | fromjson | .rows[] | select(.id == "theme:new:file") | [.text, .pick.tool, .pick.types]')
 x11=$(ans 2 | jq -r '.result.contents[0].text | fromjson | [.rows[] | select(.group == "manage") | .text] | join(" ")')
 [ "$x10" = '["from a theme file","theme_install",["spark-theme"]]' ] && [ "$x11" = 'rename duplicate delete export' ] \
     && [ "$(ans 3 | jq -r '.result.structuredContent.receipt')" = "saved $_xf" ] \
-    && ans 4 | jq -e '.result.isError == true and (.result.content[0].text | endswith("it holds run.sh, a kind of file a theme has not"))' >/dev/null \
-    && ok "provide theme: Your themes takes a theme file (picked, .spark-theme); a theme with its folder has Export, the same file again kept once; a bad file refused in one line" \
-    || bad "theme file provide" "$x10 | $x11 | $(ans 3 | head -c 300) | $(ans 4 | head -c 300)"
+    && ok "provide theme: Your themes takes a theme file (picked, .spark-theme); a theme with its folder has Export, the same file again kept once" \
+    || bad "theme file provide" "$x10 | $x11 | $(ans 3 | head -c 300)"
+# a theme file install is a person's act: a model is not offered it and its call is refused, nothing saved and the look
+# as it was; a person's install saves the theme in your themes and leaves the look alone (the theme's own step applies it)
+sh "$SH" theme delete shore >/dev/null 2>&1 </dev/null; _xm0=$(sed -n 's/^THEME=//p' "$cfg")
+mcp theme "$(rq 1 tools/list)" "$(call 2 theme_install "$(jq -cn --arg p "$_xf" '{path: $p}')")"
+_xm1=$(ans 1 | jq -r '[.result.tools[].name] | index("theme_install") == null'); _xm2=$(ans 2 | jq -c '.error.message // .result.isError')
+_xm3=no; [ -d "$th_dir/shore" ] || _xm3=yes
+mcp_person theme "$(rq 1 tools/list)"; _xm4=$(ans 1 | jq -r '[.result.tools[].name] | index("theme_install") != null')
+[ "$_xm1" = true ] && printf '%s' "$_xm2" | grep -q 'requires local human authorization' && [ "$_xm3" = yes ] && [ "$(sed -n 's/^THEME=//p' "$cfg")" = "$_xm0" ] && [ "$_xm4" = true ] \
+    && ok "theme install FILE is a person's act: a model is not offered theme_install and its call is refused, nothing saved, the theme in use as it was; the dialog, a person's, is offered it" \
+    || bad "theme install person" "$_xm1 | $_xm2 | $_xm3 | $_xm0 $(sed -n 's/^THEME=//p' "$cfg") | $_xm4"
+# the dialog's call, past its authorization, reaches the theme step's install: a good file says its receipt and is done
+sh "$SH" theme delete shore >/dev/null 2>&1 </dev/null || :; _xd0=$(sed -n 's/^THEME=//p' "$cfg")
+_xd=$(sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); config_load; panel_act theme install "$2"; echo "rc=$?"; rm -rf "$TMP"' sh "$REPO" "$_xf" 2>&1 </dev/null) || :
+case $_xd in 'saved the theme shore from shore.spark-theme in your themes'*rc=0) true ;; *) false ;; esac && [ -d "$th_dir/shore" ] && [ "$(sed -n 's/^THEME=//p' "$cfg")" = "$_xd0" ] \
+    && ok "the dialog's theme install of a good file: its receipt said and done, the theme saved and the one in use as it was" || bad "theme install dialog" "$_xd"
 sh "$SH" theme "$_xt" >/dev/null 2>&1; cp "$H/cfg.file" "$cfg"; rm -rf "$th_dir/shore" "${_xf%/*}"/shore*.spark-theme
 # hostile and broken files (v0.167): a stranger's theme, a damaged picture, the wrong kind of file. Each is refused in one
 # plain line with its name and the reason, and the theme stays as it was; what comes in or goes out carries no metadata
@@ -11252,7 +11266,7 @@ EOF
     heard panel 2 "$_hp/plain.jpg"; f0=$hrc$hout
     heard export reef spark-theme; f1=$hrc$hout; _xf=${hout#saved }; f2=$(tar -tf "$_xf" 2>&1 | paste -sd ' ' -); f3=$(tar -xOf "$_xf" reef/look.env 2>&1 | grep PICTURE)
     f4=$(LC_ALL=C grep -ac 'GPS 51\.5\|Anna.s iPhone\|spoken words\|home sweet\|<home/>' "$_xf") || :; f5=$(LC_ALL=C grep -ac 'Anna.s iPhone' "$_hd/reef-landscape-2.mp4") || :
-    sh "$SH" theme nord >/dev/null 2>&1; sh "$SH" theme delete reef >/dev/null 2>&1 </dev/null; heard install "$_xf"; f6=$(printf '%s\n' "$hout" | grep -c '^installed the theme reef from ')
+    sh "$SH" theme nord >/dev/null 2>&1; sh "$SH" theme delete reef >/dev/null 2>&1 </dev/null; heard install "$_xf"; f6=$(printf '%s\n' "$hout" | grep -c '^saved the theme reef from ' || :)
     [ "$f0" = "1spark-shell theme: panels lead with the theme's picture, and My Photo.jpg is no name for one -- letters, digits, - and _, then .jpg or .png" ] \
         && case $f1 in 0saved\ *) true ;; *) false ;; esac && [ "$f2" = 'reef/family.json reef/look.env reef/palette.env reef/reef-dialog-close.webp reef/reef-dialog-open.webp reef/reef-landscape-1.jpg reef/reef-landscape-1.mp4 reef/reef-landscape-2.jpg reef/reef-landscape-2.mp4 reef/reef-landscape-3.jpg reef/reef-picture.jpg reef/reef-portrait.jpg reef/reef-portrait.mp4' ] \
         && [ "$f3" = PICTURE=reef-picture.jpg ] && [ "$f4" = 0 ] && [ "$f5" = 1 ] && [ "$f6" = 1 ] && [ -f "$th_dir/reef/reef-picture.jpg" ] \
@@ -11265,14 +11279,14 @@ EOF
     [ -z "$g1" ] && [ "$g2" = '1spark-shell theme: sea-changed ends in -changed, the name of a change not saved, so no theme is installed by it' ] && [ -z "$(left "$th_dir")" ] \
         && ok "theme install: a NUL in its look, colors or family, two keys in one, a slow picture, a loop that opens the network, a reel that ends the dialog, the name of a change not saved, an escape in a key: each refused in one plain line, nothing left behind" || bad "theme install hostile" "$g1 | $g2 | $(ls -A "$th_dir")"
     # its family speaks for itself alone: nord is nobody's variant but its own
-    sh "$SH" theme nord >/dev/null 2>&1; i0=$(sh "$SH" theme variant 2>&1); heard install "$_hx/guest.spark-theme"; i1=$(printf '%s\n' "$hout" | grep -c '^installed'); i2=$(sh "$SH" theme variant 2>&1)
+    sh "$SH" theme nord >/dev/null 2>&1; i0=$(sh "$SH" theme variant 2>&1); heard install "$_hx/guest.spark-theme"; i1=$(printf '%s\n' "$hout" | grep -c '^saved' || :); sh "$SH" theme guest >/dev/null 2>&1; i2=$(sh "$SH" theme variant 2>&1)   # saved, then applied: two steps
     sh "$SH" theme nord >/dev/null 2>&1; i3=$(sh "$SH" theme variant 2>&1); rc=0; i4=$(sh "$SH" theme variant light 2>&1) || rc=$?
     [ "$i1" = 1 ] && [ "$i2" = "variant light $SEP dark or light" ] && [ "$i3" = "$i0" ] && [ "$rc" = 1 ] && [ "$i4" = 'spark-shell theme: nord has no light variant' ] \
         && ok "a theme's own family speaks for that theme alone: one that names nord as its dark variant leaves nord as it is" || bad "family guest" "$i0 | $i1 | $i2 | $i3 | $rc $i4"
     # three installs of one file at once: one is put in place whole, the others say so
     sh "$SH" theme nord >/dev/null 2>&1
     for _hn in 1 2 3; do sh "$SH" theme install "$_hx/twice.spark-theme" > "$H/twice.$_hn" 2>&1 </dev/null & done; wait
-    j1=$(cat "$H"/twice.[123] | grep -c '^installed the theme twice from ' || :); j2=$(cat "$H"/twice.[123] | grep -c "^spark-shell theme: \(twice is taken -- another name\|a theme of yours is named twice -- \)" || :)
+    j1=$(cat "$H"/twice.[123] | grep -c '^saved the theme twice from ' || :); j2=$(cat "$H"/twice.[123] | grep -c "^spark-shell theme: \(twice is taken -- another name\|a theme of yours is named twice -- \)" || :)
     [ "$j1" = 1 ] && [ "$j2" = 2 ] && [ "$(ls -A "$th_dir/twice" | paste -sd ' ' -)" = '.guest look.env palette.env' ] && ok "theme install of one file three times at once: one is in place, whole and never one inside another; the others say so" || bad "theme install at once" "$j1 $j2 $(ls -AR "$th_dir/twice") $(cat "$H"/twice.[123] | grep 'spark-shell theme')"
     sh "$SH" theme "$_ht" >/dev/null 2>&1; for _hn in reef guest twice; do sh "$SH" theme delete "$_hn" >/dev/null 2>&1 </dev/null || :; done
     cp "$H/cfg.hostile" "$cfg"; rm -rf "$th_dir/reef" "$th_dir/guest" "$th_dir/twice" "$_hx" "$H/nojq" "${_xf%/*}"/reef*.spark-theme

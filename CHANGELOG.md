@@ -6,6 +6,12 @@
   spark-shell home size, sets it from 6 to 40; auto, the default,
   follows the text size. Home takes it the next time it opens.
 
+## v0.217.1
+
+- Installing a theme file saves the theme in your themes and leaves
+  the look as it is; choose the theme to use it. Only a person installs
+  a theme file.
+
 ## v0.217
 
 - The bar, home and the window pad each have a "show" row with the same
