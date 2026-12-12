@@ -466,10 +466,10 @@ panel_rows_bar() {   # the place, a check; then the size, the workspaces, the te
         if [ "$_bp" = "$_bpn" ]; then printf '%s\t%s\tshow\tplace\n' "$PANEL_TICK" "$_bp"; else printf -- '-\t%s\t%s\tplace\n' "$_bp" "$_bpa"; fi
     done
     printf -- '-\tsize\tshow\t||||size\n-\tworkspaces\tshow\t||||workspaces\n'
-    [ "$OS" = Darwin ] || [ "$DESKTOP" != sway ] || printf -- '-\ttext labels\tshow\t||||text-labels\n'   # a switch: the bar's words in place of its icons (theme's before v0.193)
+    [ "$OS" = Darwin ] || [ "$DESKTOP" != sway ] || printf -- '-\tshow\tshow\t||||show\n'   # icons or names, the same row on three pages (#a5-cascade; text labels before)
     printf -- '-\tsystem tray\tshow\t||||tray\n-\tmotion\tshow\t||||motion\n'   # switches: the apps' icons at the bar's end; a number flowing to its new level
     # the pad, where minimized windows wait (v0.193): its place and size, as a drag sets them, its view and its band
-    [ "$OS" = Darwin ] || printf -- '-\tplace\tshow\tpad||||pad-place\n-\twidth\tshow\tpad||||pad-width\n-\twidth at a side\tshow\tpad||||pad-side\n-\theight\tshow\tpad||||pad-height\n-\tview\tshow\tpad||||pad-view\n-\tband\tshow\tpad||||pad-band\n'
+    [ "$OS" = Darwin ] || printf -- '-\tplace\tshow\tpad||||pad-place\n-\twidth\tshow\tpad||||pad-width\n-\twidth at a side\tshow\tpad||||pad-side\n-\theight\tshow\tpad||||pad-height\n-\tshow\tshow\tpad||||pad-show\n-\tband\tshow\tpad||||pad-band\n'
     # the status's modules this machine has, a group's under its words, in the bar's order (v0.171): left and right
     # change how much of one the bar shows, Ctrl+Up and Ctrl+Down move it. Where sway's bar draws, it shows every one
     if [ -z "$(sparkbar_no_pins pin)" ]; then
@@ -478,7 +478,7 @@ panel_rows_bar() {   # the place, a check; then the size, the workspaces, the te
     fi
 }
 panel_rows_home() {   # home's settings (v0.193): its apps, its search, and what the composer offers; talk opens its own page in the dialog
-    printf -- '-\tapp icons\tshow\tapps||||app-icons\n-\tapp spacing\tshow\tapps||||app-spacing\n'
+    printf -- '-\tshow\tshow\tapps||||show\n-\tapp spacing\tshow\tapps||||app-spacing\n'
     printf -- '-\tsearch by meaning\tshow\tsearch||||semantic\n'
     printf -- '-\tclipboard history\tshow\tclipboard||||clipboard\n'
     printf -- '-\tattach\tshow\task||||attach\n-\tfile types\tshow\task||||types\n-\tmodel\tshow\task||||model\n'

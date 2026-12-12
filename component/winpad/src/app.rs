@@ -89,7 +89,7 @@ pub struct Config {
     pub look: Look,
     pub titles: Titles,
     pub place: Place,
-    /// The icons alone (the default), or the titled slots (WINPAD_VIEW=titles).
+    /// The icons alone (the default), or the titled slots of the apps' names (PAD_SHOW=names).
     pub view: View,
     /// The most width at the top, the bottom or free (0: the room's), and at a side.
     pub width: i32,
@@ -1665,7 +1665,7 @@ impl App {
                 }
                 let (ix, iy) = match lay.view {
                     View::Icons => (rx + (r.w as f64 - side_px) / 2.0, ry + (r.h as f64 - side_px) / 2.0),
-                    View::Titles => (rx + inset, ry + (r.h as f64 - side_px) / 2.0),
+                    View::Names => (rx + inset, ry + (r.h as f64 - side_px) / 2.0),
                 };
                 match self.pictures.get(&pad::icon_key(app)).and_then(Option::as_ref).filter(|_| !mixed[i]) {
                     Some(p) => c.picture(p, ix, iy, side_px),
@@ -1692,7 +1692,7 @@ impl App {
                     let under = if lit_here { look.lit } else { look.ground };
                     c.badge(ix + side_px - 2.0, iy + 2.0, &ch.to_string(), under, look.accent);
                 }
-                if lay.view == View::Titles {
+                if lay.view == View::Names {
                     // the app's name in the text color, then the title muted; a lit item both in the text color
                     let tx = ix + side_px + inset;
                     let room = r.w as f64 - (inset + side_px + inset + inset * 1.75);

@@ -175,7 +175,7 @@ pub struct State {
     pub serial: u64,
     /// The preferences before the last change, while Undo stands on the status row.
     pub undo: Option<Preferences>,
-    /// Icons shown before the apps' names (#230): DIALOG_ICONS on, in a terminal that draws sixel. main.rs sets it.
+    /// Icons shown before the apps' names (#230): HOME_SHOW icons, in a terminal that draws sixel. main.rs sets it.
     pub icons: bool,
     /// The icon's side in pixels, as the cell's size gives it: what a catalog read asks the adapter to draw.
     pub icon_px: u32,

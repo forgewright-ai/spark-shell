@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- the config: the readers of the settings and the theme
-# sets: ANIMATION_NAMES ANIM_PAINTED ANIM_PAIRED CONFIG_BAD CONFIG_MEND CONFIG_UNSET GLYPH_FAMILIES KB_RE LOOK_KEYS PATH_REFUSED PATH_SAID SAVER_NAMES SAVER_OWN THEME_KEYS THEME_OWN_KEYS
+# sets: ANIMATION_NAMES ANIM_PAINTED ANIM_PAIRED CONFIG_BAD CONFIG_MEND CONFIG_UNSET GLYPH_FAMILIES KB_RE LOOK_KEYS PATH_REFUSED PATH_SAID SAVER_NAMES SAVER_OWN SHOW_KEYS THEME_KEYS THEME_OWN_KEYS
 # reads: BAR_LEVELS BAR_MODULES CONFIG CONFIG_DIR INPUT_KEYS LOOKS_DIR MODE OS PALETTE_DIR REPO TERM_NAME
 GLYPH_FAMILIES='stone star banner'
 # load_env FILE [env] -> each KEY=value exported; the file wins over the
@@ -30,7 +30,7 @@ load_env() {
     done < "$1"
 }
 # the keys spark-shell exports; a shell or desktop it starts gets them unset
-CONFIG_UNSET='-u THEME_OWN -u WINPAD_PINS -u PROMPT -u PROMPT_STYLE -u DESKTOP -u FONT -u WALLPAPER -u POINTER -u POINTER_TAP -u POINTER_SCROLL -u POINTER_SPEED -u MOUSE_SPEED -u MOUSE_ACCEL -u MOUSE_SCROLL -u MOUSE_SCROLL_SPEED -u MOUSE_PRIMARY -u TOUCHPAD_SPEED -u TOUCHPAD_TAP -u TOUCHPAD_SCROLL -u TOUCHPAD_SCROLL_SPEED -u TOUCHPAD_CLICK -u TOUCHPAD_TYPING_OFF -u TOUCHPAD_MOUSE_OFF -u KEY_REPEAT_DELAY -u KEY_REPEAT_RATE -u KEY_CAPS -u KEY_COMPOSE -u ALPHA -u THEME -u CONSOLE_FONT -u QUIET_LOGIN -u QUIET_BOOT -u DESKTOP_BAR -u BAR_POSITION -u BAR_TEXT -u BAR_TRAY -u BAR_PINS -u BAR_HIDE -u BAR_ORDER -u BAR_GAUGES -u BAR_OVERFLOW -u BAR_MOTION -u WINDOWS -u LOGIN -u DIALOG_SEMANTIC -u CLIPBOARD_HISTORY -u DIALOG_ATTACH -u DIALOG_ATTACH_TYPES -u DIALOG_MODEL -u DIALOG_TALK -u DIALOG_ANIMATION -u DIALOG_ICONS -u DIALOG_SPACING -u BAR_GLYPHS -u BAR_WORKSPACES -u GLYPH_FAMILY -u WALLPAPER_MOTION -u DISPLAY_IDLE -u DISPLAY_LOCK -u DISPLAY_SAVER -u KEYBOARD -u KEYBOARD_INDEX -u DO_NOT_DISTURB -u MEMORY_GUARD -u CLOCK_FORMAT -u WEEK_START -u WINPAD_PLACE -u WINPAD_WIDTH -u WINPAD_SIDE_WIDTH -u WINPAD_BAND -u WINPAD_VIEW -u WINPAD_HEIGHT -u VOICE -u VOICE_ENGINE -u VOICE_PREFIX -u VOICE_SUFFIX -u AI_ACCESS -u LANG_UI'
+CONFIG_UNSET='-u THEME_OWN -u BAR_SHOW -u HOME_SHOW -u PAD_SHOW -u WINPAD_PINS -u PROMPT -u PROMPT_STYLE -u DESKTOP -u FONT -u WALLPAPER -u POINTER -u POINTER_TAP -u POINTER_SCROLL -u POINTER_SPEED -u MOUSE_SPEED -u MOUSE_ACCEL -u MOUSE_SCROLL -u MOUSE_SCROLL_SPEED -u MOUSE_PRIMARY -u TOUCHPAD_SPEED -u TOUCHPAD_TAP -u TOUCHPAD_SCROLL -u TOUCHPAD_SCROLL_SPEED -u TOUCHPAD_CLICK -u TOUCHPAD_TYPING_OFF -u TOUCHPAD_MOUSE_OFF -u KEY_REPEAT_DELAY -u KEY_REPEAT_RATE -u KEY_CAPS -u KEY_COMPOSE -u ALPHA -u THEME -u CONSOLE_FONT -u QUIET_LOGIN -u QUIET_BOOT -u DESKTOP_BAR -u BAR_POSITION -u BAR_TEXT -u BAR_TRAY -u BAR_PINS -u BAR_HIDE -u BAR_ORDER -u BAR_GAUGES -u BAR_OVERFLOW -u BAR_MOTION -u WINDOWS -u LOGIN -u DIALOG_SEMANTIC -u CLIPBOARD_HISTORY -u DIALOG_ATTACH -u DIALOG_ATTACH_TYPES -u DIALOG_MODEL -u DIALOG_TALK -u DIALOG_ANIMATION -u DIALOG_ICONS -u DIALOG_SPACING -u BAR_GLYPHS -u BAR_WORKSPACES -u GLYPH_FAMILY -u WALLPAPER_MOTION -u DISPLAY_IDLE -u DISPLAY_LOCK -u DISPLAY_SAVER -u KEYBOARD -u KEYBOARD_INDEX -u DO_NOT_DISTURB -u MEMORY_GUARD -u CLOCK_FORMAT -u WEEK_START -u WINPAD_PLACE -u WINPAD_WIDTH -u WINPAD_SIDE_WIDTH -u WINPAD_BAND -u WINPAD_VIEW -u WINPAD_HEIGHT -u VOICE -u VOICE_ENGINE -u VOICE_PREFIX -u VOICE_SUFFIX -u AI_ACCESS -u LANG_UI'
 
 # short_host -> this machine's short name; on a Mac LocalHostName, by
 # scutil's full path (/usr/sbin is not on every PATH; hostname -s moves)
@@ -45,18 +45,25 @@ short_host() {
 # once, or the verb that sets the key could never run. It stays in CONFIG_BAD until it is set
 # the components' settings a theme gives a default for and the person may make their own (#a5-cascade): THEME_OWN lists
 # those that are theirs, and a theme apply writes none of them. TEXT_SIZE stands for the size in FONT; its face is the theme's
-THEME_OWN_KEYS='BAR_GLYPHS DIALOG_ICONS DIALOG_SPACING DIALOG_ANIMATION TEXT_SIZE'
+THEME_OWN_KEYS='BAR_SHOW HOME_SHOW PAD_SHOW DIALOG_SPACING DIALOG_ANIMATION TEXT_SIZE'
+# one choice on three pages (#a5-cascade, part b): show icons or names. Each new key, the key it replaces, and the old
+# value that meant names. The one table: the config's load reads an old key through it, spark-shell on writes the new
+# one once (config_renames), THEME_OWN and a saved theme read old names through it
+SHOW_KEYS='BAR_SHOW:BAR_GLYPHS:words HOME_SHOW:DIALOG_ICONS:off PAD_SHOW:WINPAD_VIEW:titles'
 # one parser for THEME_OWN, read and written: names of THEME_OWN_KEYS only, once each, in that list's order; anything
 # else, a duplicate or an empty entry is dropped, never acted on
 own_parse() {   # own_parse WORDS -> _own: the keys of THEME_OWN_KEYS among WORDS, once each; no process
     _own=''
     case $- in *f*) _opg='' ;; *) _opg=1; set -f ;; esac
     for _opk in $THEME_OWN_KEYS; do
-        for _opw in $1; do [ "$_opw" != "$_opk" ] || { _own="${_own:+$_own }$_opk"; break; }; done
+        for _opw in $1; do
+            case $_opw in BAR_GLYPHS) _opw=BAR_SHOW ;; DIALOG_ICONS) _opw=HOME_SHOW ;; esac   # an old name, as SHOW_KEYS has it
+            [ "$_opw" != "$_opk" ] || { _own="${_own:+$_own }$_opk"; break; }
+        done
     done
     [ -z "$_opg" ] || set +f
 }
-LOOK_KEYS='THEME WALLPAPER FONT ALPHA POINTER DIALOG_ANIMATION DIALOG_ICONS DIALOG_SPACING BAR_GLYPHS GLYPH_FAMILY WALLPAPER_MOTION DISPLAY_SAVER'
+LOOK_KEYS='THEME WALLPAPER FONT ALPHA POINTER DIALOG_ANIMATION HOME_SHOW DIALOG_SPACING BAR_SHOW PAD_SHOW GLYPH_FAMILY WALLPAPER_MOTION DISPLAY_SAVER'
 CONFIG_MEND=''
 CONFIG_BAD=''
 config_mend() { CONFIG_MEND=1; }   # this verb can set a look's key again, so a bad value of one does not stop it
@@ -99,10 +106,21 @@ config_pad_names() {   # a config from v0.142 or before names the pad's keys PAD
         eval "v=\${PAD_$k:-}; w=\${WINPAD_$k:-}"; [ -z "$v" ] || [ -n "$w" ] || { eval "WINPAD_$k=\$v"; export "WINPAD_$k"; }
     done
 }
+config_show_names() {   # a config from before #a5-cascade part b names the three choices BAR_GLYPHS, DIALOG_ICONS and WINPAD_VIEW: read here
+    # under their new names (icons or names) when the new one is not there; spark-shell on writes them once (config_renames)
+    for _csn in $SHOW_KEYS; do
+        _csk=${_csn%%:*}; _cso=${_csn#*:}; _csw=${_cso#*:}; _cso=${_cso%%:*}
+        eval "_csv=\${$_csk:-}; _cst=\${$_cso:-}"
+        [ -z "$_csv" ] && [ -n "$_cst" ] || continue
+        if [ "$_cst" = "$_csw" ]; then eval "$_csk=names"; else eval "$_csk=icons"; fi
+        export "${_csk?}"
+    done
+}
 config_pad_place() { [ "$WINPAD_PLACE" = bar ] || winpad_place_ok "$WINPAD_PLACE" || { echo "spark-shell: WINPAD_PLACE=$WINPAD_PLACE in $CONFIG: bar, or top, bottom, left or right and center, start, end or pixels along that edge (bottom center), or free X Y" >&2; exit 1; }; }
 config_load() {
     CONFIG_BAD=''
     load_env "$CONFIG" || exit 1
+    config_show_names
     : "${PROMPT:=starship}"
     : "${PROMPT_STYLE:=minimal}"
     : "${DESKTOP:=none}"
@@ -157,12 +175,12 @@ config_load() {
     : "${DIALOG_SEMANTIC:=yes}"   # the dialog's rows ranked by meaning, with spark; no keeps the word search
     : "${DIALOG_ANIMATION:=}"   # the dialog's transitions: a piece of gallery/animation, none, or empty for the palette's own
     [ -z "$DIALOG_ANIMATION" ] || case " none own $ANIMATION_NAMES " in *" $DIALOG_ANIMATION "*) ;; *) config_bad DIALOG_ANIMATION '' "none or one of $ANIMATION_NAMES" ;; esac
-    : "${DIALOG_ICONS:=on}"   # each app's icon before its name in home's apps; the dialog reads it each second
-    case $DIALOG_ICONS in on|off) ;; *) config_bad DIALOG_ICONS on "on or off" ;; esac
+    : "${HOME_SHOW:=icons}"   # home's apps: each app's icon before its name, or the names alone; the dialog reads it each second
+    case $HOME_SHOW in icons|names) ;; *) config_bad HOME_SHOW icons "icons or names" ;; esac
     : "${DIALOG_SPACING:=groups}"   # the space around the apps with their icons: none, groups, rows
     case $DIALOG_SPACING in none|groups|rows) ;; *) config_bad DIALOG_SPACING groups "none, groups or rows" ;; esac
-    : "${BAR_GLYPHS:=signs}"   # the bar's glyphs: signs or words
-    case $BAR_GLYPHS in signs|words) ;; *) config_bad BAR_GLYPHS signs "signs or words" ;; esac
+    : "${BAR_SHOW:=icons}"   # the bar's modules: their icons, or their names
+    case $BAR_SHOW in icons|names) ;; *) config_bad BAR_SHOW icons "icons or names" ;; esac
     : "${THEME_OWN:=}"   # the components' settings the person made, which a theme leaves alone (#a5-cascade)
     own_parse "$THEME_OWN"; THEME_OWN=$_own   # anything but the keys' names is dropped
     : "${GLYPH_FAMILY:=stone}"   # the theme's glyph family: the dialog's signs and waits, the bar's gauges and workspaces
@@ -184,8 +202,8 @@ config_load() {
     winpad_width_ok "$WINPAD_SIDE_WIDTH" 36 || { echo "spark-shell: WINPAD_SIDE_WIDTH=$WINPAD_SIDE_WIDTH in $CONFIG: pixels, 36 to 9999" >&2; exit 1; }
     winpad_width_ok "$WINPAD_HEIGHT" 0 || { echo "spark-shell: WINPAD_HEIGHT=$WINPAD_HEIGHT in $CONFIG: pixels, 0 to 9999 (0: as many rows as needed)" >&2; exit 1; }
     # the pad's view: icons, one a window with its title on hover; titles, a slot a window with icon, app and title
-    : "${WINPAD_VIEW:=icons}"
-    case $WINPAD_VIEW in icons|titles) ;; *) echo "spark-shell: WINPAD_VIEW=$WINPAD_VIEW in $CONFIG: icons or titles" >&2; exit 1 ;; esac
+    : "${PAD_SHOW:=icons}"   # the pad's windows: their apps' icons, or their names
+    case $PAD_SHOW in icons|names) ;; *) echo "spark-shell: PAD_SHOW=$PAD_SHOW in $CONFIG: icons or names" >&2; exit 1 ;; esac
     # the pad's band: off (the handle alone) or on. A pad hands its band's color down as WINPAD_BAND to what it
     # runs, so a value the config does not hold is that color and falls back to off
     : "${WINPAD_BAND:=off}"
@@ -229,7 +247,7 @@ config_load() {
         input_valid "$k" "$v" || { echo "$(tl 'spark-shell: invalid %s in %s' "$k" "$CONFIG")" >&2; exit 1; }
     done
     export $INPUT_KEYS
-    export THEME_OWN WINPAD_PINS PROMPT PROMPT_STYLE DESKTOP FONT WALLPAPER ALPHA THEME CONSOLE_FONT QUIET_LOGIN QUIET_BOOT DESKTOP_BAR BAR_POSITION BAR_TEXT BAR_TRAY BAR_WORKSPACES BAR_PINS BAR_HIDE BAR_OVERFLOW BAR_MOTION WINDOWS DIALOG_ATTACH DIALOG_ATTACH_TYPES DIALOG_MODEL DIALOG_TALK DIALOG_SEMANTIC CLIPBOARD_HISTORY DIALOG_ANIMATION DIALOG_ICONS DIALOG_SPACING BAR_GLYPHS GLYPH_FAMILY WALLPAPER_MOTION LOGIN DISPLAY_IDLE DISPLAY_LOCK DISPLAY_SAVER KEYBOARD KEYBOARD_INDEX POINTER DO_NOT_DISTURB MEMORY_GUARD VOICE VOICE_ENGINE VOICE_PREFIX VOICE_SUFFIX WINPAD_PLACE WINPAD_WIDTH WINPAD_SIDE_WIDTH WINPAD_BAND WINPAD_VIEW WINPAD_HEIGHT
+    export THEME_OWN BAR_SHOW HOME_SHOW PAD_SHOW WINPAD_PINS PROMPT PROMPT_STYLE DESKTOP FONT WALLPAPER ALPHA THEME CONSOLE_FONT QUIET_LOGIN QUIET_BOOT DESKTOP_BAR BAR_POSITION BAR_TEXT BAR_TRAY BAR_WORKSPACES BAR_PINS BAR_HIDE BAR_OVERFLOW BAR_MOTION WINDOWS DIALOG_ATTACH DIALOG_ATTACH_TYPES DIALOG_MODEL DIALOG_TALK DIALOG_SEMANTIC CLIPBOARD_HISTORY DIALOG_ANIMATION DIALOG_ICONS DIALOG_SPACING BAR_GLYPHS GLYPH_FAMILY WALLPAPER_MOTION LOGIN DISPLAY_IDLE DISPLAY_LOCK DISPLAY_SAVER KEYBOARD KEYBOARD_INDEX POINTER DO_NOT_DISTURB MEMORY_GUARD VOICE VOICE_ENGINE VOICE_PREFIX VOICE_SUFFIX WINPAD_PLACE WINPAD_WIDTH WINPAD_SIDE_WIDTH WINPAD_BAND WINPAD_VIEW WINPAD_HEIGHT
 }
 words_in() { for _wi in $1; do case " $2 " in *" $_wi "*) ;; *) return 1 ;; esac; done; }   # words_in WORDS KNOWN -> 0 when each of WORDS is one of KNOWN
 winpad_place_ok() { printf '%s\n' "$1" | grep -qE '^(bar|(top|bottom|left|right) (center|start|end|[0-9]{1,5})|free [0-9]{1,5} [0-9]{1,5})$'; }   # winpad_place_ok PLACE -> 0 for the bar, an edge and where along it (bottom center, left 300), or free X Y
@@ -272,6 +290,28 @@ config_renames() {   # spark-shell on: the pad's settings a config from v0.142 o
 config_renamed() {   # -> the config's lines, the pad's settings by their WINPAD_* names; one the config already holds under its new name keeps that line; the old one goes
     awk 'NR == FNR { if ($0 ~ /^WINPAD_[A-Z_]*=/) { k = $0; sub(/=.*/, "", k); have[k] = 1 }; next }
         /^PAD_(PLACE|WIDTH|SIDE_WIDTH|HEIGHT|VIEW|BAND)=/ { k = $0; sub(/=.*/, "", k); if (!(("WIN" k) in have)) print "WIN" $0; next }
+        { print }' "$CONFIG" "$CONFIG"
+}
+config_show_renames() {   # spark-shell on: the three choices a config from before #a5-cascade part b names BAR_GLYPHS, DIALOG_ICONS and
+    # WINPAD_VIEW, written once as BAR_SHOW, HOME_SHOW and PAD_SHOW (icons or names) through SHOW_KEYS; the old lines go in the same write
+    [ -f "$CONFIG" ] && _csr=$(grep -cE '^(BAR_GLYPHS|DIALOG_ICONS|WINPAD_VIEW)=' "$CONFIG") || return 0
+    need config "$_csr choices take their show names: icons or names ($CONFIG)" || return 0
+    config_locked config_put config_show_renamed || exit 1
+    ok config "$_csr choices are BAR_SHOW, HOME_SHOW and PAD_SHOW now ($CONFIG)"
+}
+config_show_renamed() {   # -> the config's lines with each old choice under its new name: its value unquoted, the old value that meant
+    # names gives names and any other known one icons; a value outside the old ones is dropped (the default stands); a new key
+    # already there wins, and its old line goes
+    awk -v table="$SHOW_KEYS" '
+        BEGIN { n = split(table, t, " "); for (i = 1; i <= n; i++) { split(t[i], f, ":"); newof[f[2]] = f[1]; named[f[2]] = f[3] }
+                known["BAR_GLYPHS"] = " signs words "; known["DIALOG_ICONS"] = " on off "; known["WINPAD_VIEW"] = " icons titles " }
+        NR == FNR { k = $0; sub(/=.*/, "", k); have[k] = 1; next }
+        { k = $0; sub(/=.*/, "", k) }
+        k in newof {
+            v = substr($0, length(k) + 2); gsub(/^["\047]|["\047]$/, "", v)
+            if (!(newof[k] in have) && index(known[k], " " v " ")) { print newof[k] "=" (v == named[k] ? "names" : "icons"); have[newof[k]] = 1 }
+            next
+        }
         { print }' "$CONFIG" "$CONFIG"
 }
 # every change of the config holds its lock from its read to the move (#31): two changes at once read the same lines, so

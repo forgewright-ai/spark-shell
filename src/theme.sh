@@ -1,7 +1,7 @@
 # shellcheck extended-analysis=false
 # ---------------------------------------------- verbs: theme, font, quiet
 # sets: MOTION_DIR MOTION_NOW THEME_COLOR_WORDS THEME_WORDS WORDS_TAKE
-# reads: ANIMATION_NAMES CONFIG CONFIG_DIR CONSOLE_AGAIN CONSOLE_COLORS CONSOLE_RGB CONSOLE_UNIT FONT_FACES GALLERY_KEYS GLYPH_FAMILIES LOOKS_DIR LOOK_FORMAT MODE NEON NEON_OLD NL OS PALETTE_DIR PALETTE_MARK PALETTE_WHY PANEL_SEP PANEL_TICK PATH_REFUSED PM RENDERED REPO ROOT SCENE_MAKE STATE_DIR TAB TERMINAL_SEEN TERM_PALETTE_FORMATS THEME_ENV THEME_FILE_PICTURE_MAX THEME_KEYS THEME_OWN_KEYS THEME_TRASH TMP WALL_NAMES WALL_SCENES WALL_SHIPPED
+# reads: ANIMATION_NAMES CONFIG CONFIG_DIR CONSOLE_AGAIN CONSOLE_COLORS CONSOLE_RGB CONSOLE_UNIT FONT_FACES GALLERY_KEYS GLYPH_FAMILIES LOOKS_DIR LOOK_FORMAT MODE NEON NEON_OLD NL OS PALETTE_DIR PALETTE_MARK PALETTE_WHY PANEL_SEP PANEL_TICK PATH_REFUSED PM RENDERED REPO ROOT SCENE_MAKE SHOW_KEYS STATE_DIR TAB TERMINAL_SEEN TERM_PALETTE_FORMATS THEME_ENV THEME_FILE_PICTURE_MAX THEME_KEYS THEME_OWN_KEYS THEME_TRASH TMP WALL_NAMES WALL_SCENES WALL_SHIPPED
 refuse_in() { echo "spark-shell $1: $2"; exit 1; }   # refuse_in VERB SENTENCE
 seat_on() { _r=$(rc_files); _r=${_r%% *}; [ -L "$HOME/$_r" ] && [ "$(readlink "$HOME/$_r")" = "$(rc_tree)/$_r" ]; }
 look_now() {   # after a palette change
@@ -132,7 +132,7 @@ own_follow() {   # own_follow KEY -- KEY back to the theme's value and off THEME
 own_said() { echo "$(tl '%s follows the theme' "$(own_word "$1")")"; }   # own_said KEY -> the receipt of own_follow
 own_word() {   # own_word KEY -> the setting's name as its row says it
     case $1 in
-        BAR_GLYPHS) tl 'text labels' ;; DIALOG_ICONS) tl 'app icons' ;; DIALOG_SPACING) tl 'app spacing' ;;
+        BAR_SHOW) tl 'what the bar shows' ;; HOME_SHOW) tl 'what home shows' ;; PAD_SHOW) tl 'what the pad shows' ;; DIALOG_SPACING) tl 'app spacing' ;;
         DIALOG_ANIMATION) tl 'animation' ;; TEXT_SIZE) tl 'text size' ;;
     esac
 }
@@ -140,6 +140,18 @@ own_words() {   # own_words KEYS -> their names, a comma between
     _owo=''
     for _owk in $1; do _owo="${_owo:+$_owo, }$(own_word "$_owk")"; done
     printf '%s' "$_owo"
+}
+look_show() {   # look_show DIRECTORY KEY -> icons or names, what a saved theme gives one of the three: its own key, else the
+    # theme's SHOW for all three, else the old key through SHOW_KEYS (a theme saved before #a5-cascade part b: never rewritten)
+    _lsv=$(look_get "$1" "$2"); [ -n "$_lsv" ] || _lsv=$(look_get "$1" SHOW)
+    if [ -z "$_lsv" ]; then
+        for _lsk in $SHOW_KEYS; do
+            [ "${_lsk%%:*}" = "$2" ] || continue
+            _lso=${_lsk#*:}; _lsw=${_lso#*:}; _lso=${_lso%%:*}; _lst=$(look_get "$1" "$_lso")
+            [ -z "$_lst" ] || if [ "$_lst" = "$_lsw" ]; then _lsv=names; else _lsv=icons; fi
+        done
+    fi
+    case $_lsv in icons|names) printf '%s' "$_lsv" ;; esac
 }
 theme_value_of() {   # theme_value_of KEY NAME DIRECTORY [given] -> what the theme gives KEY, else its default (given: nothing); DIRECTORY read only through look_ok
     _tvd=$3; [ -z "$_tvd" ] || look_ok "$_tvd" >/dev/null || _tvd=''
@@ -149,10 +161,10 @@ theme_value_of() {   # theme_value_of KEY NAME DIRECTORY [given] -> what the the
         if [ "$1" = TEXT_SIZE ]; then
             _tvv=$(look_get "$_tvd" TEXT_SIZE)
             [ -n "$_tvv" ] || case $(look_get "$_tvd" FONT) in *size=[0-9]*) _tvv=$(look_get "$_tvd" FONT); _tvv=${_tvv##*size=}; _tvv=${_tvv%%[!0-9]*} ;; esac
-        else _tvv=$(look_get "$_tvd" "$1"); fi
+        else case $1 in BAR_SHOW|HOME_SHOW|PAD_SHOW) _tvv=$(look_show "$_tvd" "$1") ;; *) _tvv=$(look_get "$_tvd" "$1") ;; esac; fi
     fi
     [ -n "$_tvv" ] || [ "${4:-}" != given ] || return 0
-    [ -n "$_tvv" ] || case $1 in BAR_GLYPHS) _tvv=signs ;; DIALOG_ICONS) _tvv=on ;; DIALOG_SPACING) _tvv=groups ;; TEXT_SIZE) _tvv=11 ;; esac
+    [ -n "$_tvv" ] || case $1 in BAR_SHOW|HOME_SHOW|PAD_SHOW) _tvv=icons ;; DIALOG_SPACING) _tvv=groups ;; TEXT_SIZE) _tvv=11 ;; esac
     printf '%s' "$_tvv"
 }
 own_first_said() { [ -z "$_own_first" ] || echo "$(tl 'kept as yours, the theme leaves them: %s' "$(own_words "$_own_first")")"; }   # the first marking, said where THEME_OWN's line is first written
@@ -200,9 +212,9 @@ theme_apply() {   # theme_apply NAME|none [back] -- back keeps the history
             [ "$_k" != POINTER ] || grep -q '^POINTER=' "$_td/look.env" 2>/dev/null || continue   # no POINTER line: yours stays
             look_take "$_k" "$_v"
         done
-        for _k in BAR_GLYPHS GLYPH_FAMILY DIALOG_ICONS DIALOG_SPACING; do   # never WALLPAPER_MOTION: moving or still is yours, whatever the theme (v0.174.1)
+        for _k in BAR_SHOW GLYPH_FAMILY HOME_SHOW PAD_SHOW DIALOG_SPACING; do   # never WALLPAPER_MOTION: moving or still is yours, whatever the theme (v0.174.1)
             ! own_is "$_k" || continue   # the person's own (#a5-cascade)
-            _v=$(look_get "$_td" "$_k"); [ -z "$_v" ] || look_take "$_k" "$_v"
+            case $_k in *_SHOW) _v=$(look_show "$_td" "$_k") ;; *) _v=$(look_get "$_td" "$_k") ;; esac; [ -z "$_v" ] || look_take "$_k" "$_v"
         done
         # its screensaver (v0.193), where one runs here; a theme saved before keeps yours
         _v=$(look_get "$_td" DISPLAY_SAVER); [ -z "$_v" ] || [ -n "$(saver_problem "$_v")" ] || look_take DISPLAY_SAVER "$_v"
@@ -218,7 +230,8 @@ theme_apply() {   # theme_apply NAME|none [back] -- back keeps the history
     theme_files
     _painted=0
     look_now
-    case "$_ltk " in *' BAR_GLYPHS '*|*' GLYPH_FAMILY '*) [ "$MODE" = dry ] || { bar_redraw; ! wm_session || bar_ws_names; } ;; esac
+    case "$_ltk " in *' BAR_SHOW '*|*' GLYPH_FAMILY '*) [ "$MODE" = dry ] || { bar_redraw; ! wm_session || bar_ws_names; } ;; esac
+    case "$_ltk " in *' PAD_SHOW '*) [ "$MODE" = dry ] || ! winpad_pid >/dev/null || winpad_again ;; esac   # the pad drawn again with the theme's show
     if [ "$name" = none ]; then palette_off all; terminal_off
     else palette_boot; terminal_apply; fi
     login_follow
@@ -321,7 +334,7 @@ look_write() {   # look_write DIR -- the look in use as the theme DIR, its pictu
     else _lwl="$_lwl${NL}WALLPAPER=$WALLPAPER"; fi
     _lwo=$(face_word "${FONT%%:*}") || _lwo=''; _lwl="$_lwl${_lwo:+${NL}FACE=$_lwo}"   # your own face stays out
     _lwo=$(look_font_size); case $_lwo in [6-9]|[1-3][0-9]|40) _lwl="$_lwl${NL}TEXT_SIZE=$_lwo" ;; esac   # only a size theme text sets
-    _lwl="$_lwl${NL}ALPHA=$ALPHA${NL}POINTER=${POINTER:-}${NL}ANIMATION=$(anim_now)${NL}BAR_GLYPHS=$BAR_GLYPHS${NL}GLYPH_FAMILY=$GLYPH_FAMILY${NL}DIALOG_ICONS=$DIALOG_ICONS${NL}DIALOG_SPACING=$DIALOG_SPACING${NL}DISPLAY_SAVER=${DISPLAY_SAVER:-clock}"
+    _lwl="$_lwl${NL}ALPHA=$ALPHA${NL}POINTER=${POINTER:-}${NL}ANIMATION=$(anim_now)${NL}BAR_SHOW=$BAR_SHOW${NL}GLYPH_FAMILY=$GLYPH_FAMILY${NL}HOME_SHOW=$HOME_SHOW${NL}PAD_SHOW=$PAD_SHOW${NL}DIALOG_SPACING=$DIALOG_SPACING${NL}DISPLAY_SAVER=${DISPLAY_SAVER:-clock}"
     if look_write_files "$_lws" "$_lwp" "$_lwn" "$_dsn" && write_whole "$_dsn/look.env" printf '%s\n' "$_lwl" && dir_swap "$1"; then
         look_take THEME "$_lwn"; [ -z "$_lww" ] || look_take WALLPAPER "$1/$_lww"   # the folder's copy from now on
         if look_taken 2>"$TMP/store.why"; then
@@ -860,15 +873,15 @@ theme_saver() {   # theme_saver [NAME] -- what the idle screen shows behind its 
 }
 verb_moved() { printf '%s\n' "$(tl 'spark-shell %s is spark-shell %s now; the old words go in a later update' "$1" "$2")" >&2; }   # verb_moved OLD NEW -- a verb that moved (v0.193) still answers, and says where it went
 theme_glyphs() {   # theme_glyphs [signs|words] -- the bar's; bar labels since v0.193
-    verb_moved 'theme glyphs' 'bar labels'
-    [ -n "${1:-}" ] || { echo "$(tl 'the bar in %s %s signs or words' "$BAR_GLYPHS" "$PANEL_SEP")"; return; }
+    verb_moved 'theme glyphs' 'bar show'
+    [ -n "${1:-}" ] || { echo "$(tl 'the bar shows %s' "$(tl "$BAR_SHOW")")"; return; }
     [ $# -eq 1 ] || refuse_in theme "glyphs takes one word: signs or words"
     case $1 in words) set -- on ;; signs) set -- off ;; *) echo "$(tl 'glyphs takes signs or words')"; exit 1 ;; esac
     bar_labels_step "$1" || exit 1
 }
 theme_icons() {   # theme_icons [on|off] -- home's app icons; home icons since v0.193
-    verb_moved 'theme icons' 'home icons'
-    [ -n "${1:-}" ] || { echo "$(tl 'app icons %s %s on or off' "$DIALOG_ICONS" "$PANEL_SEP")"; return; }
+    verb_moved 'theme icons' 'home show'
+    [ -n "${1:-}" ] || { echo "$(tl 'home shows %s' "$(tl "$HOME_SHOW")")"; return; }
     [ $# -eq 1 ] || refuse_in theme "icons takes one word: on or off"
     home_icons_step "$1" || exit 1
 }
