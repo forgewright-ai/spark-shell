@@ -467,7 +467,7 @@ provide_resource_special() {   # provide_resource_special ID METHOD URI -- one s
 }
 provide_notes_append() {   # provide_notes_append ID ARGS -- the text skips the token grammar
     printf '%s' "$2" | jq -e 'type == "object" and keys == ["name","text"]
-        and (.name | type == "string" and length > 0 and length <= 255 and (test("[\u0000-\u001f\u007f-\u009f/]") | not))
+        and (.name | type == "string" and length > 0 and length <= 255 and (test("[\u0000-\u001f\u007f-\u009f]|/.*/") | not))   # one category at most (#a5-notes)
         and (.text | type == "string" and length > 0 and length <= 16384 and (test("[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]") | not))' >/dev/null 2>&1 \
         || { rpc_error "$1" -32602 'notes_append takes an exact filename and text of 1 to 16384 characters; only tabs and line breaks are allowed controls'; return 0; }
     _pna_name=$(printf '%s' "$2" | jq -r .name)
@@ -483,12 +483,15 @@ provide_notes_append() {   # provide_notes_append ID ARGS -- the text skips the 
         provide_refuse "$1" "${_pna_out:-could not append the text; check the note before trying again}"
     fi
 }
-provide_notes_step() {   # provide_notes_step ID TOOL ARGS -- rename, trash or restore by exact filename
-    printf '%s' "$3" | jq -e --arg t "$2" 'type == "object" and (.name | type == "string" and length <= 255 and test("^[^./\u0000-\u001f\u007f][^/\u0000-\u001f\u007f]*[.]md$"))
+provide_notes_step() {   # provide_notes_step ID TOOL ARGS -- rename, trash or restore by exact filename, CATEGORY/FILE.md in a category (#a5-notes)
+    printf '%s' "$3" | jq -e --arg t "$2" 'type == "object" and (.name | type == "string" and length <= 255 and test("^([^./\u0000-\u001f\u007f][^/\u0000-\u001f\u007f]*/)?[^./\u0000-\u001f\u007f][^/\u0000-\u001f\u007f]*[.]md$"))
         and (if $t == "notes_rename" then (keys - ["expected","name","to"] == []) and (.to | type == "string" and length > 0 and length <= 255 and (test("[\u0000-\u001f\u007f-\u009f]") | not)) else (keys - ["name","expected","item"]) == [] end)' >/dev/null 2>&1 \
         || { rpc_error "$1" -32602 "$2 takes a note's exact filename$([ "$2" != notes_rename ] || echo ', and a title of 1 to 255 characters')"; return 0; }
     _nsn=$(printf '%s' "$3" | jq -r .name)
+    note_id_ok "$_nsn" || { rpc_error "$1" -32602 "$2 takes a note's exact filename, or its category and filename"; return 0; }
     _nsd=$(realpath "$NOTES_DIR" 2>/dev/null) || { provide_refuse "$1" "notes: there is no ~/notes"; return 0; }
+    _nsc=$(note_category_of "$_nsn")
+    [ -z "$_nsc" ] || [ ! -L "$_nsd/$_nsc" ] || { provide_refuse "$1" "notes: $_nsc is a link, which notes never follow"; return 0; }
     _nsf=$_nsd/$_nsn
     case $2 in notes_rename|notes_trash) [ -f "$_nsf" ] && [ ! -L "$_nsf" ] || { provide_refuse "$1" "notes: no note is called $_nsn now"; return 0; } ;; esac
     if [ "$2" = notes_trash ] && [ "$(printf '%s' "$3" | jq -r '.expected // ""')" != "" ]; then
@@ -507,8 +510,11 @@ provide_notes_step() {   # provide_notes_step ID TOOL ARGS -- rename, trash or r
             _nsw=$(note_name "$_nsf")
             if _nsx=$(files_trash "$_nsf"); then files_result "$1" "$_nsw is in the trash" notes_restore "$(jq -cn --arg n "$_nsn" '{name: $n}')"
             else provide_refuse "$1" "notes: $_nsx"; fi ;;
-        notes_restore)
-            if _nsx=$(files_restore "$_nsf" "$(printf '%s' "$3" | jq -r '.item // ""')"); then files_result "$1" "$(note_name "$_nsf") is back" notes_trash "$(jq -cn --arg n "$_nsn" '{name: $n}')"
+        notes_restore)   # back into its category; one renamed or gone since: back with no category, and the line says so
+            _nsr=''; _nso=$_nsf; if [ -n "$_nsc" ] && [ ! -d "$_nsd/$_nsc" ]; then _nsr=$_nsc; _nsn=${_nsn#*/}; _nsf=$_nsd/$_nsn; fi
+            if _nsx=$(files_restore "$_nso" "$(printf '%s' "$3" | jq -r '.item // ""')" "$_nsf"); then
+                if [ -n "$_nsr" ]; then files_result "$1" "$(note_name "$_nsf") is back with no category: $_nsr is not here now" notes_trash "$(jq -cn --arg n "$_nsn" '{name: $n}')"
+                else files_result "$1" "$(note_name "$_nsf") is back" notes_trash "$(jq -cn --arg n "$_nsn" '{name: $n}')"; fi
             else provide_refuse "$1" "notes: $_nsx"; fi ;;
     esac
     PROOTS=$_nsp
@@ -590,7 +596,7 @@ provide_call_value() {   # provide_call_value ID -- _v the value, _plain the arg
     PANEL_PASS=''; [ -z "$_tq" ] || PANEL_PASS=$(printf '%s' "$_args" | jq -r --arg q "$_tq" '.[$q] // ""')   # a password: never a file, never a line out
     case $_name in
         wifi_hidden) _v=$_plain ;;
-        notes_open) _resolved=$(note_file "$_v") || { provide_refuse "$1" 'select one note by its filename; that name is missing or ambiguous'; return 1; }; _v=${_resolved##*/} ;;
+        notes_open) _resolved=$(note_file "$_v") || { provide_refuse "$1" 'select one note by its filename; that name is missing or ambiguous'; return 1; }; _v=$(note_id_of "$_resolved") ;;
         reminders_done|reminders_snooze|reminders_delete) _resolved=$(rem_find "$_v") || { provide_refuse "$1" 'select one reminder by its UID; that name is missing or ambiguous'; return 1; }; _v=$(printf '%s' "$_resolved" | cut -f2) ;;
         window_focus|window_close) win_label > "$TMP/win.labels"; WIN_LABELS_READ=1   # read once for check, name and step
             _v=$(win_named "$_v") || { provide_refuse "$1" 'select one open window by its ID; that name is missing or ambiguous'; return 1; } ;;

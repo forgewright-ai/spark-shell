@@ -11,17 +11,34 @@ note_name() {   # note_name FILE -> its first non-empty line, the heading's hash
     [ -n "$_nn" ] || { _nn=${1##*/}; _nn=${_nn%.md}; }
     printf '%s\n' "$_nn"
 }
-notes_list() { read_once notes.list notes_list_now; }   # -> EPOCH<tab>NAME<tab>FILE per note, the newest first
+# a note is NOTES_DIR/FILE.md or, in a category, NOTES_DIR/CATEGORY/FILE.md (#a5-notes): one level, a category a plain folder
+note_part_ok() {   # note_part_ok NAME -> 0 when NAME is a plain folder or file name: no slash, NUL or newline, not . or .., no leading dot, 60 characters at most
+    case $1 in ''|.*|*/*) return 1 ;; esac
+    [ "$(printf '%s' "$1" | tr -d '\n\r' | wc -c | tr -d ' ')" = "$(printf '%s' "$1" | wc -c | tr -d ' ')" ] || return 1
+    [ "$(printf '%s' "$1" | wc -m | tr -d ' ')" -le 60 ]
+}
+note_id_ok() {   # note_id_ok ID -> 0 for FILE.md or CATEGORY/FILE.md, each part a plain name: "a/../b", "/x" and "a//b" refused
+    case $1 in *.md) ;; *) return 1 ;; esac
+    case $1 in */*/*) return 1 ;; */*) note_part_ok "${1%%/*}" && note_part_ok "${1#*/}" ;; *) note_part_ok "$1" ;; esac
+}
+note_id_of() { printf '%s' "${1#"$NOTES_DIR"/}"; }   # note_id_of FILE -> its id: FILE.md, or CATEGORY/FILE.md
+note_category_of() { case $1 in */*) printf '%s' "${1%%/*}" ;; esac; }   # note_category_of ID -> its category, empty for none
+notes_list() { read_once notes.list notes_list_now; }   # -> EPOCH<tab>NAME<tab>FILE<tab>CATEGORY per note, the newest first
 notes_list_now() {
     [ -d "$NOTES_DIR" ] || return 0
-    for _f in "$NOTES_DIR"/*.md; do [ -f "$_f" ] && [ ! -L "$_f" ] || continue; printf '%s\t%s\t%s\n' "$(mtime_of "$_f")" "$(note_name "$_f")" "$_f"; done | sort -t "$TAB" -k1,1nr
+    { for _f in "$NOTES_DIR"/*.md; do [ -f "$_f" ] && [ ! -L "$_f" ] || continue; printf '%s\t%s\t%s\t\n' "$(mtime_of "$_f")" "$(note_name "$_f")" "$_f"; done
+      for _d in "$NOTES_DIR"/*/; do   # a category: a folder, never a link, never a dot folder; another program's Markdown folder shows as one
+          _d=${_d%/}; [ -d "$_d" ] && [ ! -L "$_d" ] && note_part_ok "${_d##*/}" || continue
+          for _f in "$_d"/*.md; do [ -f "$_f" ] && [ ! -L "$_f" ] || continue; printf '%s\t%s\t%s\t%s\n' "$(mtime_of "$_f")" "$(note_name "$_f")" "$_f" "${_d##*/}"; done
+      done; } | sort -t "$TAB" -k1,1nr
 }
 note_file() {   # note_file ID -> the note's path; a title must name exactly one note
     # Stable filenames need no title scan. Check the file now, even if a
     # previous read cached a list; a missing file never falls back to a title.
     case $1 in
         *.md)
-            case $1 in .*|*/*) return 1 ;; esac
+            note_id_ok "$1" || return 1
+            case $1 in */*) [ -d "$NOTES_DIR/${1%%/*}" ] && [ ! -L "$NOTES_DIR/${1%%/*}" ] || return 1 ;; esac   # a category is a folder, never a link
             [ -f "$NOTES_DIR/$1" ] && [ ! -L "$NOTES_DIR/$1" ] || return 1
             printf '%s\n' "$NOTES_DIR/$1"; return 0 ;;
     esac
@@ -88,7 +105,7 @@ notes_act() {   # notes_act new|open|add|find [ARG]
                 } ;; *) _f='' ;; esac
             if [ -n "$_f" ]; then
                 printf '%s' "${2#*: }" > "$TMP/note.add" || return 1
-                note_append "${_f##*/}" "$TMP/note.add" >/dev/null || { echo "$(tl 'could not write the note')"; return 1; }
+                note_append "$(note_id_of "$_f")" "$TMP/note.add" >/dev/null || { echo "$(tl 'could not write the note')"; return 1; }
                 echo "$(tl 'added to %s: %s' "${2%%: *}" "${2#*: }")"; return 0
             fi
             _s=$(note_slug "$2"); [ -n "$_s" ] || _s=$(date +%Y-%m-%d-%H%M%S)
@@ -96,7 +113,7 @@ notes_act() {   # notes_act new|open|add|find [ARG]
             note_effect "$_f" created
             echo "$(tl 'new note: %s' "$2")" ;;
         find) [ -n "$2" ] || { echo "$(tl 'find takes the words to look for')"; return 1; }
-            notes_list | while IFS="$TAB" read -r _e _n _f; do
+            notes_list | while IFS="$TAB" read -r _e _n _f _c; do
                 _l=$({ tail -n +2 "$_f" | grep -i -m1 -F -- "$2" || head -1 "$_f" | grep -i -F -- "$2"; } 2>/dev/null | sed 's/^[#*-]*[[:space:]]*//' | scrub_text | cut_chars 120) || continue
                 [ -z "$_l" ] || printf '%s\t%s\n' "$_n" "$_l"   # not false at the end: a last note with no match is no failure
             done > "$TMP/notes.found"
@@ -126,12 +143,12 @@ note_says() {   # note_says FILE WORDS -> 0 when the note holds every word, in a
 }
 note_effect() {   # note_effect FILE OPERATION -- the effect record for the provider
     [ -n "${PROVIDE_EFFECT:-}" ] || return 0
-    jq -cn --arg id "${1##*/}" --arg title "$(note_name "$1")" --arg operation "$2" \
+    jq -cn --arg id "$(note_id_of "$1")" --arg title "$(note_name "$1")" --arg operation "$2" \
         '{kind: "note", id: $id, title: $title, operation: $operation}' > "$TMP/action.effect"
 }
 note_append() {   # FILENAME PAYLOAD -- preserve the exact payload, commit it whole
     _nap=$(note_file "$1") || { echo "$(tl 'select an existing note by its exact filename')"; return 1; }
-    [ "${_nap##*/}" = "$1" ] || return 1
+    [ "$(note_id_of "$_nap")" = "$1" ] || return 1
     locked "$NOTES_DIR/.edit.lock" notes 5 note_edit "$_nap" note_append_lines "$2" || return 1
     note_effect "$_nap" appended
     printf '%s\n' "$(tl 'added to %s' "$1")"

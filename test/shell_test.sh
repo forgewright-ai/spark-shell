@@ -7931,6 +7931,29 @@ mcp notes "$(call 1 notes_rename '{"name":"shop-169.md","to":"Groceries"}')" "$(
 mcp notes "$(call 1 notes_restore '{"name":"vet-169.md"}')"
 [ "$(sed -n 1p "$H/notes/vet-169.md" 2>&1)" = 'Luna at the vet' ] && ans 1 | jq -e '.result.structuredContent.undo.name == "notes_trash"' >/dev/null && ok "notes restore: the note back from the trash as it was (#169)" || bad "notes restore" "$(cat "$H/mcp.out") $(ls "$H/notes")"
 rm -f "$H/notes/shop-169.md" "$H/notes/vet-169.md"; unset SPARK_SHELL_NO_GIO
+# categories (#a5-notes): a folder inside the notes folder, one level; each part a plain name; a link never followed
+_nc=''; SPARK_SHELL_NO_GIO=1; export SPARK_SHELL_NO_GIO
+for _np in 'a/../b.md' '/x.md' 'a//b.md' '.hidden/x.md' 'a/b/c.md' 'a/.x.md' "$(printf 'a%.0s' $(seq 1 61))/x.md" 'x.txt'; do
+    sh -c '. "$1/src/notes.sh"; note_id_ok "$2"' sh "$REPO" "$_np" && _nc="$_nc [allowed: $_np]"
+done
+for _np in 'x.md' 'work/x.md' "$(printf 'a%.0s' $(seq 1 60))/x.md"; do sh -c '. "$1/src/notes.sh"; note_id_ok "$2"' sh "$REPO" "$_np" || _nc="$_nc [refused: $_np]"; done
+mkdir -p "$H/notes/work" "$H/notes/.hidden" "$H/outside"; printf '# Plan\n' > "$H/notes/work/plan.md"; printf '# Hidden\n' > "$H/notes/.hidden/h.md"; printf '# Loose\n' > "$H/notes/loose.md"
+printf '# Away\n' > "$H/outside/away.md"; ln -s "$H/outside" "$H/notes/linked"
+_ncl=$(sh -c 'REPO=$1; for m in "$1"/src/*.sh; do . "$m"; done; TMP=$(mktemp -d); config_load; notes_list_now | cut -f2,4 | sort | tr "\t\n" ":,"; rm -rf "$TMP"' sh "$REPO" 2>&1)
+case ",$_ncl" in *,Loose:,*) ;; *) _nc="$_nc [list: $_ncl]" ;; esac; case ",$_ncl" in *,Plan:work,*) ;; *) _nc="$_nc [list: $_ncl]" ;; esac
+case "$_ncl" in *Hidden*|*Away*) _nc="$_nc [list: $_ncl]" ;; esac
+mcp notes "$(call 1 notes_trash '{"name":"work/plan.md"}')"; [ ! -e "$H/notes/work/plan.md" ] || _nc="$_nc [trash: $(head -c 300 "$H/mcp.out")]"
+_ncu=$(ans 1 | jq -c '.result.structuredContent.undo.arguments // {}'); [ "$_ncu" != '{}' ] || _nc="$_nc [undo: $(head -c 400 "$H/mcp.out")]"
+mcp notes "$(call 1 notes_restore "$_ncu")"; [ -f "$H/notes/work/plan.md" ] || _nc="$_nc [restore: $(head -c 300 "$H/mcp.out")]"
+mcp notes "$(call 1 notes_trash '{"name":"work/plan.md"}')"; _ncu=$(ans 1 | jq -c '.result.structuredContent.undo.arguments'); rmdir "$H/notes/work"
+mcp notes "$(call 1 notes_restore "$_ncu")"; _ncr=$(ans 1 | jq -r '.result.structuredContent.receipt')
+[ -f "$H/notes/plan.md" ] && [ "$_ncr" = 'Plan is back with no category: work is not here now' ] || _nc="$_nc [restore gone: $_ncr]"
+mkdir -p "$H/notes/shop"; printf '# List\n' > "$H/notes/shop/list.md"
+mcp notes "$(call 1 notes_append '{"name":"shop/list.md","text":"milk"}')" "$(call 2 notes_trash '{"name":"linked/away.md"}')"
+grep -qx -- '- milk' "$H/notes/shop/list.md" || _nc="$_nc [append: $(head -c 300 "$H/mcp.out")]"
+[ -f "$H/outside/away.md" ] && ans 2 | jq -e '.result.isError == true or .error != null' >/dev/null || _nc="$_nc [link: $(ans 2 | head -c 200)]"
+[ -z "$_nc" ] && ok "notes categories (#a5-notes): a.. path, a root, an empty part, a dot folder, two levels, a dot file and 61 letters refused; a note in a category listed with it, a dot folder and a link skipped; trash and restore inside a category; a restore after the category went comes back with no category and says so; the model's append into a category" || bad "notes categories" "$_nc"
+rm -rf "$H/notes/shop" "$H/notes/.hidden" "$H/notes/plan.md" "$H/notes/loose.md" "$H/notes/linked" "$H/outside"; unset SPARK_SHELL_NO_GIO
 printf '#!/bin/sh\ncase "$1" in +%%s) echo 1234567890 ;; *) exec %s "$@" ;; esac\n' "$(command -v date)" > "$H/.local/bin/date"
 chmod +x "$H/.local/bin/date"
 mcp reminders "$(call 1 reminders_add '{"words":"2099-01-01 10:00 AX result fixture"}')" "$(call 2 reminders_add '{"words":"2099-01-02 10:00 AX second fixture"}')"

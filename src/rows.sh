@@ -541,8 +541,8 @@ tool_json() {   # tool_json NAME -> the tool as tools/list says it
          | if $n == "files_compress" then .inputSchema.properties.with = {type:"array", maxItems:1000, items:{type:"string", minLength:2, maxLength:4096, format:"path"}, description:"more files and folders of the folder path is in, each its row'"'"'s own path"} else . end
          | if ($n | test("^(files_(rename|move|trash)|notes_trash)$")) then .inputSchema.properties.expected = {type:"string",pattern:"^[0-9a-f]{64}$",description:"File version from an undo receipt; refuse later changes"} else . end
          | if $n == "notes_restore" then .inputSchema.properties.item = {type:"string",minLength:1,maxLength:255,description:"Exact trash entry from an undo receipt"} else . end
-         | if $n == "notes_append" then .inputSchema = {type:"object", properties:{name:{type:"string", minLength:1, maxLength:255, description:"Exact existing Markdown filename"}, text:{type:"string", minLength:1, maxLength:16384, contentMediaType:"text/plain", description:"Text to append; spaces and line breaks are preserved"}}, required:["name","text"], additionalProperties:false} else . end
-         | if $n == "notes_rename" then .inputSchema = {type:"object", properties:{name:{type:"string", minLength:1, maxLength:255, description:"Exact existing Markdown filename"}, to:{type:"string", minLength:1, maxLength:255, description:"the new title"}, expected:{type:"string", minLength:1, maxLength:255, description:"Require this current title when undoing a rename"}}, required:["name","to"], additionalProperties:false} else . end end'
+         | if $n == "notes_append" then .inputSchema = {type:"object", properties:{name:{type:"string", minLength:1, maxLength:255, description:"Exact existing Markdown filename, or CATEGORY/filename for a note in a category"}, text:{type:"string", minLength:1, maxLength:16384, contentMediaType:"text/plain", description:"Text to append; spaces and line breaks are preserved"}}, required:["name","text"], additionalProperties:false} else . end
+         | if $n == "notes_rename" then .inputSchema = {type:"object", properties:{name:{type:"string", minLength:1, maxLength:255, description:"Exact existing Markdown filename, or CATEGORY/filename for a note in a category"}, to:{type:"string", minLength:1, maxLength:255, description:"the new title"}, expected:{type:"string", minLength:1, maxLength:255, description:"Require this current title when undoing a rename"}}, required:["name","to"], additionalProperties:false} else . end end'
 }
 provide_tools() {   # provide_tools SECTION -> the section's tools as one JSON array; a person's step (p) to the dialog alone
     for _n in $PROVIDE_TOOLS $PROVIDE_DIALOG_TOOLS; do tool_spec "$_n" && [ "$_ts" = "$1" ] && { provide_person_ok || case $_th in *p*) false ;; esac; } && tool_json "$_n"; done | jq -cs .
@@ -1028,7 +1028,7 @@ tool_args_bad() {   # tool_args_bad ARGUMENTS -> why they do not fit the tool (t
             printf '%s' "$1" | jq -r --arg a "$_ta" '
                 if type != "object" then "arguments are an object"
                 elif (.name | type) != "string" then "name is an exact Markdown filename"
-                elif (.name | length) < 1 or (.name | length) > 255 or (.name | test("[\u0000-\u001f\u007f-\u009f/]")) then "name is an exact Markdown filename"
+                elif (.name | length) < 1 or (.name | length) > 255 or (.name | test("[\u0000-\u001f\u007f-\u009f]|/.*/")) then "name is an exact Markdown filename, or CATEGORY/filename"
                 elif $a == "append" then
                     if keys != ["name","text"] or (.text | type) != "string" then "append takes name and text"
                     elif (.text | length) < 1 or (.text | length) > 16384 or (.text | test("[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]")) then "text is 1 to 16384 characters; only tabs and line breaks are allowed controls"

@@ -382,9 +382,9 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
             _choice=$(snd_choice "$1" "${3:-}") && { printf '%s' "$_choice" | jq -r .ref; return 0; }
             echo "$(tl '%s: select one unique audio device from the list' "$1")"; return 1 ;;
         notes:new) echo ''; return 0 ;;
-        notes:open) _n=$(note_file "${3:-}") && { echo "${_n##*/}"; return 0; }; echo "$(tl 'notes: no unique note named %s; select its file in Notes' "${3:-?}")"; return 1 ;;
+        notes:open) _n=$(note_file "${3:-}") && { note_id_of "$_n"; echo; return 0; }; echo "$(tl 'notes: no unique note named %s; select its file in Notes' "${3:-?}")"; return 1 ;;
         notes:append|notes:rename)
-            _n=$(note_file "${3:-}") && [ "${_n##*/}" = "$3" ] && { printf '%s\n' "$3"; return 0; }
+            _n=$(note_file "${3:-}") && [ "$(note_id_of "$_n")" = "$3" ] && { printf '%s\n' "$3"; return 0; }
             echo "$(tl 'select an existing note by its exact filename')"; return 1 ;;
         reminders:done|reminders:snooze|reminders:delete) _n=$(rem_find "${3:-}" | cut -f2); [ -n "$_n" ] && { echo "$_n"; return 0; }; echo "$(tl 'reminders: no unique reminder named %s; select it in Calendar' "${3:-?}")"; return 1 ;;
         reminders:restore) [ -n "${3:-}" ] && { echo "$3"; return 0; }; echo "$(tl "reminders: restore takes the reminder's name")"; return 1 ;;

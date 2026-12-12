@@ -432,11 +432,11 @@ panel_rows_power() {   # two groups as KDE Plasma's Leave menu names them (v0.18
 panel_rows_notes() {   # a new note, the newest five and a more row; full, all of them; a search from Home keeps the notes that say every word
     printf '%s\t%s\tnew\n' "$PANEL_GO" "$(tl 'new note')"
     notes_list > "$TMP/notes.l"; _n=0
-    while IFS="$TAB" read -r _e _nm _f; do
+    while IFS="$TAB" read -r _e _nm _f _c; do
         [ -z "${NOTES_WORDS:-}" ] || note_says "$_f" "$NOTES_WORDS" || continue   # a search from Home: the notes that say every word
         _n=$((_n + 1)); if [ "${2:-}" != full ] && [ "$_n" -gt 5 ]; then continue; fi
         grep -q '[^[:space:]]' "$_f" 2>/dev/null || _nm=$(tl 'empty note')   # nothing written: its file's stamp is no title
-        printf -- '-\t%s\topen %s\t|%s|\n' "$_nm" "${_f##*/}" "$(read_once "when.$_e" note_when "$_e")"   # its day once a read
+        printf -- '-\t%s\topen %s\t|%s|\n' "$_nm" "$(note_id_of "$_f")" "$(read_once "when.$_e" note_when "$_e")"   # its day once a read
     done < "$TMP/notes.l"
     [ "${2:-}" = full ] || [ "$_n" -le 5 ] || printf -- '-\t%s\tmore\t||\n' "$(tl '%s more' $((_n - 5)))"
 }
