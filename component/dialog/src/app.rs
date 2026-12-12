@@ -1034,6 +1034,8 @@ impl Default for Config {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Item {
     Apps(crate::apps::Line),
+    /// A sum typed on Home: its answer, which Enter copies, or why it has none (#a5-calculator).
+    Calc(crate::calc::Calc),
     /// A line of a page of files: the actions, a conflict's choices, a form.
     Files(crate::files::Line),
     Heading(String),
@@ -3339,6 +3341,10 @@ impl App {
                         list.push(Item::Dest(*d));
                     }
                 } else {
+                    // a sum: its answer first, above any row the words also find (#a5-calculator)
+                    if let Some(c) = self.calc_row() {
+                        list.push(Item::Calc(c));
+                    }
                     // what was typed, found, in groups of a kind each (#169): the best few of each, then a row that opens the rest
                     let all = self.found(self.query());
                     for k in FOUND {
@@ -4051,8 +4057,23 @@ impl App {
             Item::ModelOpt(_) | Item::Question(_) | Item::Key(..) | Item::HelpGo(..) | Item::HelpAll(..) => true,
             Item::Hit(i) => self.hits.get(*i).is_some_and(|(_, r)| Self::pickable(r)),
             Item::Dest(_) | Item::Setting(_) | Item::OpenModels | Item::StepOf(_) | Item::Step(..) | Item::Here | Item::More(..) | Item::Ask => true,
+            Item::Calc(crate::calc::Calc::Answer(_)) => true,
             _ => false,
         }
+    }
+
+    /// The sum on Home's line, read with the language's decimal mark (the catalog's "decimal point"); none for words
+    /// that are not a sum (#a5-calculator).
+    fn calc_row(&self) -> Option<crate::calc::Calc> {
+        let mark = spark_theme::lang::tr("decimal point");
+        let mark = mark.chars().next().filter(|c| *c == ',' && mark.len() == 1).unwrap_or('.');
+        crate::calc::calc(self.query(), mark)
+    }
+
+    /// Enter on a sum's answer: the plain copy (the compositor adapter's, never the vault's), said when it is done.
+    fn calc_copy(&mut self, answer: &str) {
+        self.apps.copy_said = Some(spark_theme::lang::trf("copied %s", answer));
+        self.apps_request(serde_json::json!({"op": "copy", "text": answer}));
     }
 
     /// Where the ask row stands among the picks, when it does.
@@ -6098,6 +6119,7 @@ impl App {
             }
         }
         match item {
+            Item::Calc(crate::calc::Calc::Answer(answer)) => self.calc_copy(&answer),
             Item::StepOf(k) => {
                 // one of the lit row's steps: back to its list, then the step as a pick of its own
                 let (Some(row), View::Steps(p)) = (self.steps_row.clone(), self.view.clone()) else {

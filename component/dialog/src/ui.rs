@@ -1247,6 +1247,15 @@ fn item_line(app: &App, pen: &mut Pen, it: &Item, y: u16, lit: bool, cols: Cols)
             let what = app.picking.as_ref().map(|pk| pk.what.clone()).unwrap_or_default();
             pen.put(4, y, &cut_words(&what, pen.end(y).saturating_sub(6) as usize), pal.fg, false, lit);
         }
+        Item::Calc(crate::calc::Calc::Answer(answer)) => {
+            // a sum's answer (#a5-calculator): what Enter does, muted beside it
+            pen.put(4, y, &format!("= {answer}"), pal.fg, false, lit);
+            pen.put(PURPOSE_X, y, &spark_theme::lang::tr("Enter copies it"), pal.muted, false, lit);
+        }
+        Item::Calc(crate::calc::Calc::Reason(why)) => {
+            // a sum written wrong: why, muted, and nothing to pick
+            pen.put(4, y, &cut(why, pen.end(y).saturating_sub(6) as usize), pal.muted, false, false);
+        }
         Item::Ask => {
             // asking is a row (the dialog design notes): the words echoed muted beside it, so you see what will be sent
             pen.put(4, y, "ask spark", pal.fg, false, lit);
