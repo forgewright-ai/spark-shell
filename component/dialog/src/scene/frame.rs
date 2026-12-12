@@ -1213,6 +1213,17 @@ pub(super) fn calendar(app: &App, pen: &Pen, f: &Frame, items: &[Item]) -> Look 
     look
 }
 
+/// A sum's answer on Home (#a5-calculator): the answer as its name, and Enter's word beside it is copy, as the key
+/// row says.
+pub(super) fn answer(app: &App, answer: &str) -> Look {
+    Look {
+        name: format!("= {answer}"),
+        what: spark_theme::lang::tr("Enter copies it"),
+        acts: vec![Act::key("copy", app.cfg.keys.label(HintKey::Enter), Target::Key(HintKey::Enter))],
+        ..Look::default()
+    }
+}
+
 /// Home's page of a place (v0.174): its name, what it holds now, and a glimpse of it, the first of its rows as its
 /// own page lists them; open beside it.
 pub(super) fn dest(app: &App, pen: &Pen, d: usize, room: f64) -> Look {

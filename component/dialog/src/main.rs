@@ -766,6 +766,9 @@ fn main() {
     if std::env::args().nth(1).as_deref() == Some("login") {
         login_run::main();
     }
+    if std::env::args().nth(1).as_deref() == Some("calc") {
+        spark_dialog::calc::main(); // the sum on stdin (#a5-calculator), on every system
+    }
     #[cfg(target_os = "linux")]
     match std::env::args().nth(1).as_deref() {
         Some("idle") => spark_dialog::idle::main(),

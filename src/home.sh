@@ -1,6 +1,6 @@
 # shellcheck extended-analysis=false
 # --- the window
-# reads: BAR_FULL CONFIG_DIR OS PANEL_APP PANEL_CROSS PANEL_DOWN PANEL_IN PANEL_LOOKS PANEL_MARK PANEL_ORDER PANEL_PROMPT PANEL_SEP PANEL_TICK PANEL_UP PULSE REPO TAB THEME_KEYS TMP
+# reads: BAR_FULL CONFIG_DIR DIALOG_BIN OS PANEL_APP PANEL_CROSS PANEL_DOWN PANEL_IN PANEL_LOOKS PANEL_MARK PANEL_ORDER PANEL_PROMPT PANEL_SEP PANEL_TICK PANEL_UP PULSE REPO TAB THEME_KEYS TMP
 panel_quit() { kill "${FZF:-}" 2>/dev/null || :; panel_tick_stop; panel_pulse_kill; core_stop_call; stty echo 2>/dev/null || :; }
 panel_native_open() {   # SECTION -- a fresh host owns its traps, observer and fullscreen recovery
     panel_quit; panel_full_back; wifi_session_stop
@@ -303,6 +303,13 @@ home_switch_step() {   # home_switch_step semantic|attach|model|clipboard on|off
     [ "$1" != clipboard ] || clipboard_follow   # on: the watcher starts; off: it ends and the history is deleted
     echo "$(tl '%s %s' "$(tl "$_hsw")" "$(tl "$2")")"
 }
+home_calc_step() {   # home_calc_step SUM -> its answer; 1 and why when there is none (#a5-calculator). The dialog's own parser,
+    # spark-dialog calc, run directly with the sum on its input: no shell reads the sum, no eval, awk, bc or model
+    _hcb=${SPARK_SHELL_DIALOG:-$DIALOG_BIN}
+    [ -x "$_hcb" ] || { echo "$(tl 'the calculator is in spark-dialog, which is not installed (spark-shell on desktop)')"; return 1; }
+    _hca=$(printf '%s' "$1" | "$_hcb" calc 2>&1) || { echo "$_hca"; return 1; }
+    echo "$(tl '%s is %s' "$1" "$_hca")"
+}
 home_types_ok() { printf '%s\n' "$1" | grep -qE '^[a-z0-9]{1,8}( [a-z0-9]{1,8})*$'; }   # home_types_ok "txt md": as config_load holds DIALOG_ATTACH_TYPES
 home_types_step() {   # home_types_step "TYPES" -> the receipt; 1 when refused
     _htt=$(printf '%s' "$1" | tr 'A-Z,.' 'a-z  ' | tr -s ' ' | sed 's/^ //; s/ $//')   # .TXT, md -> txt md
@@ -329,6 +336,7 @@ cmd_home() {   # cmd_home [icons [on|off] | spacing [SET] | semantic [on|off] | 
             fi
             home_switch_step "$1" "$2" || exit 1 ;;
         types) shift; [ $# -gt 0 ] || { echo "$(tl 'attach takes %s' "$DIALOG_ATTACH_TYPES")"; return 0; }; home_types_step "$*" || exit 1 ;;
+        calc) shift; [ $# -gt 0 ] || refuse_in home "calc takes a sum: spark-shell home calc '12*7'"; home_calc_step "$*" || exit 1 ;;
         *) refuse_in home "$1 is not one of home's settings: show, spacing, semantic, attach, types, model or clipboard" ;;
     esac
 }

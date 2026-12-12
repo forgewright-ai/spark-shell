@@ -10480,47 +10480,124 @@ msgstr "se quedan como tuyos, el tema no los cambia: %s"
 msgid "the theme's"
 msgstr "del tema"
 
+msgid "the calculator is in spark-dialog, which is not installed (spark-shell on desktop)"
+msgstr "la calculadora está en spark-dialog, que no está instalado (spark-shell on desktop)"
+
+msgid "%s is %s"
+msgstr "%s es %s"
+
+msgid "home: calc takes a sum"
+msgstr "home: calc admite una suma"
+
+msgid "copied %s"
+msgstr "%s copiado"
+
+msgid "a sum is 200 characters at most"
+msgstr "una suma tiene 200 caracteres como máximo"
+
+msgid "a parenthesis closes nothing"
+msgstr "un paréntesis no cierra nada"
+
+msgid "an operator is missing between two numbers"
+msgstr "falta un operador entre dos números"
+
+msgid "that is no sum: digits, + - * / ^, parentheses, percent and sqrt"
+msgstr "eso no es una suma: dígitos, + - * / ^, paréntesis, porcentaje y sqrt"
+
+msgid "leave the thousands mark out"
+msgstr "quita el separador de miles"
+
+msgid "a number has one decimal mark at most"
+msgstr "un número tiene una sola marca decimal como máximo"
+
+msgid "a number has 30 digits at most"
+msgstr "un número tiene 30 dígitos como máximo"
+
+msgid "no power of a power"
+msgstr "no hay potencia de una potencia"
+
+msgid "too many parentheses inside each other"
+msgstr "demasiados paréntesis unos dentro de otros"
+
+msgid "a parenthesis is not closed"
+msgstr "un paréntesis no está cerrado"
+
+msgid "a number is missing"
+msgstr "falta un número"
+
+msgid "the answer has more than 30 digits"
+msgstr "el resultado tiene más de 30 dígitos"
+
+msgid "a number cannot be divided by zero"
+msgstr "un número no se puede dividir entre cero"
+
+msgid "a power takes a whole number"
+msgstr "una potencia admite un número entero"
+
+msgid "the power is too large"
+msgstr "la potencia es demasiado grande"
+
+msgid "a number below zero has no square root"
+msgstr "un número bajo cero no tiene raíz cuadrada"
+
+msgid "Enter copies it"
+msgstr "Enter lo copia"
+
 msgid "names"
 msgstr "nombres"
+
 
 msgid "show takes icons, names or theme"
 msgstr "show admite icons, names o theme"
 
+
 msgid "the bar shows %s already"
 msgstr "la barra ya muestra %s"
+
 
 msgid "the bar shows %s"
 msgstr "la barra muestra %s"
 
+
 msgid "home shows %s already"
 msgstr "home ya muestra %s"
+
 
 msgid "home shows %s"
 msgstr "home muestra %s"
 
+
 msgid "bar show"
 msgstr "mostrar en la barra"
+
 
 msgid "home show"
 msgstr "mostrar en home"
 
+
 msgid "pad show"
 msgstr "mostrar en el pad"
+
 
 msgid "the pad shows %s"
 msgstr "el pad muestra %s"
 
+
 msgid "bar: pad show takes icons, names or theme"
 msgstr "bar: pad show admite icons, names o theme"
+
 
 msgid "%s: show takes icons, names or theme"
 msgstr "%s: show admite icons, names o theme"
 
+
 msgid "pad show takes icons, names or theme"
 msgstr "pad show admite icons, names o theme"
 
+
 msgid "the pad shows %s already"
 msgstr "el pad ya muestra %s"
+
 
 msgid "the pad shows %s %s %s%s"
 msgstr "el pad muestra %s %s %s%s"

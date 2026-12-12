@@ -10,6 +10,14 @@
   earlier choices carry over. Run back on an older release, these three
   go back to their defaults.
 
+## v0.216
+
+- A sum typed on Home shows its answer as the first row before Enter:
+  12*7, 15% of 80, (3 + 4) * 2, 2^10, sqrt 2. Enter copies it. The
+  answer is exact for money (0.1 + 0.2 is 0.3), takes your language's
+  decimal comma or point, and needs no model or network; a sum written
+  wrong says why. The model's calc tool uses the same calculator.
+
 ## v0.215.1
 
 - A provider now ends within a second of being told to stop while a

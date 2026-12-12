@@ -8,6 +8,7 @@ mod appearance;
 pub mod apps;
 pub mod audit;
 pub use spark_session::{auth, card, greetd, secret};
+pub mod calc;
 pub mod calendar;
 #[cfg(target_os = "linux")]
 pub mod clip;

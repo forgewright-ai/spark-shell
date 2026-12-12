@@ -457,6 +457,7 @@ panel_act_home() {   # home's steps (v0.193): the apps' icons and spacing, searc
         spacing) home_spacing_step "$_arg" ;;
         semantic|attach|model|clipboard) home_switch_step "$_a" "$_arg" ;;
         types) home_types_step "$_arg" ;;
+        calc) home_calc_step "$_arg" ;;
         talk) echo "$(tl 'talk is a page of the dialog: spark-shell dialog talk')" ;;
         *) echo "$(tl '%s is not something home does' "$_a")"; return 1 ;;
     esac

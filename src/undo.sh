@@ -402,6 +402,7 @@ panel_gate() {   # panel_gate SECTION ACTION [ARG] -> the row's own ARG (exit 0)
         bar:pad-place) winpad_place_ok "${3%% width=*}" && { echo "$3"; return 0; }; echo "$(tl 'pad place: bar, or top, bottom, left or right and center, start, end or pixels along that edge, or free X Y')"; return 1 ;;
         home:icons) case ${3:-} in on|off|theme) echo "$3"; return 0 ;; *) echo "$(tl 'home: icons takes on or off')"; return 1 ;; esac ;;
         home:spacing) case ${3:-} in none|groups|rows|theme) echo "$3"; return 0 ;; *) echo "$(tl 'home: spacing takes none, groups or rows')"; return 1 ;; esac ;;
+        home:calc) [ -n "${3:-}" ] && { echo "$3"; return 0; }; echo "$(tl 'home: calc takes a sum')"; return 1 ;;
         home:types) [ -n "${3:-}" ] && { echo "$3"; return 0; }; echo "$(tl 'home: types takes file endings: txt md')"; return 1 ;;
         bar:tray) case ${3:-} in on|off) echo "$3"; return 0 ;; *) echo "$(tl 'bar: tray takes on or off')"; return 1 ;; esac ;;
         bar:workspaces) case ${3:-} in [1-9]|10) echo "$3"; return 0 ;; *) echo "$(tl 'bar: workspaces takes a count from 1 to 10')"; return 1 ;; esac ;;
