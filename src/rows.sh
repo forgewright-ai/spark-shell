@@ -384,7 +384,7 @@ tool_spec_system() {   # the notifications, storage, power and bar tools
         bar_bottom)        _ts=bar _ta=bottom _th=i _tt='bar bottom' _td='Show the bar at the bottom of the screen.' ;;
         bar_size)          _ts=bar _ta=size _tp=size _tk='auto|bigger|smaller|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40' _th='' _tt='bar size SIZE' _td='The bar one size bigger or smaller, a text size from 6 to 40, or auto: the text size, larger on a screen of many pixels.' ;;
         bar_text)          _ts=bar _ta=text _tp=size _tk='auto|bigger|smaller|6|7|8|9|10|11|12|13|14|15|16|17|18|19|20|21|22|23|24|25|26|27|28|29|30|31|32|33|34|35|36|37|38|39|40' _th=f _tt='bar text SIZE' _td='Before v0.193: bar_size.' ;;   # unlisted, for one update
-        bar_labels)        _ts=bar _ta=labels _tp=state _tk='on|off|theme' _th='' _tt='bar labels STATE' _td='Before bar_view: on is names, off is icons.' ;;
+        bar_labels)        _ts=bar _ta=labels _tp=state _tk='on|off|theme' _th=f _tt='bar labels STATE' _td='Before bar_view: on is names, off is icons.' ;;
         bar_view)          _ts=bar _ta=view _tp=state _tk='icons|names|theme' _th='' _tt='bar show STATE' _td='The bar shows its modules by their icons (the default) or their names: lan, wifi, bt, out, mic; theme follows the theme again.' ;;
         bar_motion)        _ts=bar _ta=motion _tp=state _tk='on|off' _th='' _tt='bar motion STATE' _td='A number on the bar flowing to its new level (on, the default), or changing at once (off).' ;;
         pad_place)         _ts=bar _ta=pad-place _tp=place _tk=string _te='width:text side:text height:text' _th='' _tt='pad place PLACE' _td='Where the pad sits and its size: bar, or top, bottom, left or right and center, start, end or pixels along that edge, or free X Y; its width (0: as wide as the screen allows), its width at a side (36 or more) and its height (0: as many rows as needed), in pixels.' ;;
@@ -401,7 +401,7 @@ tool_spec_system() {   # the notifications, storage, power and bar tools
 }
 tool_spec_home() {   # home's tools (v0.193): its apps, its search and what the composer offers
     case $1 in
-        home_icons)        _ts=home _ta=icons _tp=to _tk='on|off|theme' _th='' _tt='home icons ON' _td='Before home_view: on is icons, off is names.' ;;
+        home_icons)        _ts=home _ta=icons _tp=to _tk='on|off|theme' _th=f _tt='home icons ON' _td='Before home_view: on is icons, off is names.' ;;
         home_view)         _ts=home _ta=view _tp=to _tk='icons|names|theme' _th='' _tt='home show TO' _td='Home shows each app by its icon and name (the default) or by its name alone; theme follows the theme again.' ;;
         home_spacing)      _ts=home _ta=spacing _tp=to _tk='none|groups|rows|theme' _th='' _tt='home spacing SET' _td='The space around the apps in home where they show icons: none, around the categories (groups, the default), or between the apps too (rows).' ;;
         home_semantic)     _ts=home _ta=semantic _tp=state _tk='on|off' _th='' _tt='home semantic STATE' _td='Search by meaning: with spark, home ranks its rows by what you mean (on, the default), or by the words alone (off).' ;;

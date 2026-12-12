@@ -848,8 +848,9 @@ bar_font_follow() {   # BAR_TEXT=auto: the font follows the screen; _bff is the 
     wm_send "bar $_bfb font pango:$_bfn" >/dev/null 2>&1 && { _bff=$_bfn; layout_refit_soon; } || :
 }
 bar_show_now() {   # -> icons or names, the bar's choice in the config now: BAR_SHOW, else the old BAR_GLYPHS through SHOW_KEYS (words is names)
-    _bsn=$(bar_style BAR_SHOW '')
-    if [ -z "$_bsn" ]; then if [ "$(bar_style BAR_GLYPHS '')" = words ]; then _bsn=names; else _bsn=icons; fi; fi
+    _bsn=$(bar_style BAR_SHOW '' | tr -d "\"'")   # quotes a hand wrote taken off, as config_load reads them
+    if [ -z "$_bsn" ]; then if [ "$(bar_style BAR_GLYPHS '' | tr -d "\"'")" = words ]; then _bsn=names; else _bsn=icons; fi; fi
+    case $_bsn in names) ;; *) _bsn=icons ;; esac
     printf '%s' "$_bsn"
 }
 bar_style() { _bv=$(sed -n "s/^$1=//p" "$CONFIG" 2>/dev/null | tail -1); printf '%s' "${_bv:-$2}"; }   # bar_style KEY DEFAULT -> the config's value now
