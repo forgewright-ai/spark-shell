@@ -1,5 +1,12 @@
 # Changelog
 
+## vnext
+
+- After Ctrl+Z undoes a step, home says what it put back, such as
+  "NAME is back", and holds no undo: a second Ctrl+Z does nothing.
+  Before, a second Ctrl+Z put a restored file back in the trash, under
+  a bare "undo" with no words.
+
 ## v0.217
 
 - The bar, home and the window pad each have a "show" row with the same
