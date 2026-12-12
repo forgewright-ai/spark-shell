@@ -7695,8 +7695,8 @@ _fjm=$(ans 1 | jq -r '[.result.tools[].name | select(startswith("files_job"))] |
 mcp_person files "$(pinit spark-dialog)" "$(rq 1 tools/list)"
 [ "$_fjm" = 0 ] && [ "$(ans 1 | jq -c '[.result.tools[] | select(.name | startswith("files_job")) | .name]')" = '["files_job","files_job_stop"]' ] \
     && ok "provide: an archive job's look and stop are a person's steps, never offered to a model (#a4-archive-jobs)" || bad "files job tools" "model: $_fjm $(ans 1 | jq -c '[.result.tools[].name]')"
-[ "$(grep -c '' "$H/tools.all")" = 291 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
-    && ok "provide: the thirty-five sections hold the 291 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
+[ "$(grep -c '' "$H/tools.all")" = 292 ] && [ "$(jq -r .name "$H/tools.all" | sort | paste -sd ' ' -)" = "$(sed -n 's/^PROVIDE_TOOLS="\(.*\)"$/\1/p' "$SRC" | tr ' ' '\n' | sort | paste -sd ' ' -)" ] \
+    && ok "provide: the thirty-five sections hold the 292 tools of PROVIDE_TOOLS, each once" || bad "provide tool count" "$(jq -r .name "$H/tools.all" | paste -sd ' ' -)"
 # the calc tool (#a5-calculator): spark-dialog calc run directly with the sum on its input, never through a shell; a stand-in
 # dialog keeps what it was given, so the test sees the argument and the input as they came
 _cdb=$(tmpd); printf '#!/bin/sh\nprintf "%%s\\n" "$*" > "%s/args"; cat > "%s/input"; case $(cat "%s/input") in "5/0") echo "a number cannot be divided by zero" >&2; exit 1 ;; esac; echo 84\n' "$_cdb" "$_cdb" "$_cdb" > "$_cdb/spark-dialog"; chmod 755 "$_cdb/spark-dialog"
@@ -7718,6 +7718,23 @@ EOF
     ans 1 | jq -r '.result.contents[0].text' | jq -e --arg i "$_sli" --arg n "$_sln" --arg m "$_slm" '.rows[] | select(.id == "home:row:show") | .text == "show" and ([.step.values[].shown] == [$i, $n, $m]) and ([.step.values[].sent] == ["icons", "names", "theme"])' >/dev/null 2>&1 || _sl="$_sl [$_sll: $(ans 1 | jq -r '.result.contents[0].text' | jq -c '.rows[] | select(.id == "home:row:show") | [.text, .step.values]' 2>&1)]"
 done
 [ -z "$_sl" ] && ok "home's show row in es and pt_BR (#a5-cascade): its three steps in the language (the row names stay as every row's), icons, names and theme sent as they are" || bad "show row words" "$_sl"
+# Home's own text size (#a5-cascade part b, Decided 1): auto follows the text size; a size of its own is the dialog's font
+_hdt=$(printf '\302\267'); _hcf=$HOME/.config/spark-shell/config; cp "$_hcf" "$H/cfg.hometext" 2>/dev/null || :; printf 'DESKTOP=sway\nFONT=DejaVu Sans Mono:size=12\n' > "$_hcf"; _ht=''
+_ht0=$(sh "$SH" home size 2>&1); [ "$_ht0" = "home size auto, 12 now $_hdt the text size" ] || _ht="$_ht [bare: $_ht0]"
+_ht1=$(sh "$SH" home size 18 2>&1); grep -qx 'HOME_TEXT=18' "$_hcf" && [ "$_ht1" = "home size 18 $_hdt Home takes it the next time it opens" ] || _ht="$_ht [18: $_ht1]"
+st=0; _ht2=$(sh "$SH" home size 18 2>&1) || st=$?; [ "$st" = 1 ] && [ "$_ht2" = 'home size is 18 already' ] || _ht="$_ht [again: $st $_ht2]"
+_ht3=$(sh -c 'for m in "$1"/src/*.sh; do . "$m"; done; config_load; home_font' sh "$REPO" 2>&1); [ "$_ht3" = 'DejaVu Sans Mono 18' ] || _ht="$_ht [font: $_ht3]"
+sh "$SH" home size bigger >/dev/null 2>&1; grep -qx 'HOME_TEXT=19' "$_hcf" || _ht="$_ht [bigger: $(grep HOME_TEXT "$_hcf")]"
+st=0; _ht4=$(sh "$SH" home size 41 2>&1) || st=$?; [ "$st" = 1 ] || _ht="$_ht [41: $st $_ht4]"
+sh "$SH" home size auto >/dev/null 2>&1; _ht5=$(sh -c 'for m in "$1"/src/*.sh; do . "$m"; done; config_load; home_font' sh "$REPO" 2>&1); [ "$_ht5" = 'DejaVu Sans Mono 12' ] || _ht="$_ht [auto font: $_ht5]"
+printf 'HOME_TEXT=huge\n' >> "$_hcf"; st=0; _ht6=$(sh "$SH" status 2>&1) || st=$?
+[ "$st" = 1 ] && printf '%s' "$_ht6" | grep -q 'HOME_TEXT=huge in .*: auto, or a size from 6 to 40' || _ht="$_ht [bad: $st $_ht6]"
+st=0; sh "$SH" home size 14 >/dev/null 2>&1 || st=$?; [ "$st" = 0 ] && grep -qx 'HOME_TEXT=14' "$_hcf" && ! grep -q 'HOME_TEXT=huge' "$_hcf" || _ht="$_ht [mend: $st $(grep HOME_TEXT "$_hcf")]"
+mcp home "$(rq 1 resources/read '{"uri":"spark-shell://home/rows"}')" "$(call 2 home_size '{"size":"16"}')"
+ans 1 | jq -r '.result.contents[0].text' | jq -e '.rows[] | select(.id == "home:row:size") | .text == "size" and .group == null and (.step.values | length) == 36 and .step.values[0].shown == "auto 12" and .step.values[.step.at].sent == "14" and .step.set == {name: "home_size", arguments: {}} and .step.key == "size"' >/dev/null 2>&1 || _ht="$_ht [row: $(ans 1 | jq -r '.result.contents[0].text' | jq -c '.rows[] | select(.id == "home:row:size")' 2>&1 | cut -c1-300)]"
+ans 2 | jq -e '.result.structuredContent.undo == {name: "home_size", arguments: {size: "14"}}' >/dev/null 2>&1 && grep -qx 'HOME_TEXT=16' "$_hcf" || _ht="$_ht [tool: $(ans 2 | cut -c1-300)]"
+[ -z "$_ht" ] && ok "home size (#a5-cascade part b, Decided 1): auto follows the text size, a size of its own is Home's font, again refused, 41 refused, a bad HOME_TEXT refused at status and mended by home size; its row auto first then 6 to 40, its tool with its undo" || bad "home size" "$_ht"
+cp "$H/cfg.hometext" "$_hcf" 2>/dev/null || :
 # every word a provider gives the dialog starts lowercase (v0.176): each section's title, rows, groups, actions and the
 # values a step shows, and the pages a row opens; the theme's gallery, a collection and a work's pages too. A name
 # keeps its case: Wi-Fi, Bluetooth, a key, a device, an app, a theme, a collection
@@ -12334,7 +12351,7 @@ done > "$H/guard.json"
 cp "$H/cfg.guard" "$cfg"
 _gd=$(jq -rs '
     def own: select(.id | test("^(display|theme):(screen|brightness|touch)[:/]|^theme:settings:|^theme:show:|^theme:more$") | not);
-    [.[] | .page as $p | .rows[] | own | ((if (.id | test(":row:(pad-)?show$")) then empty else {p: $p, t: (.text | ascii_downcase)} end),   # show: one row on three pages (#a5-cascade) (.group // empty | {p: $p, t: ascii_downcase}),
+    [.[] | .page as $p | .rows[] | own | ((if (.id | test(":row:(pad-)?show$|^(bar|home):row:size$")) then empty else {p: $p, t: (.text | ascii_downcase)} end),   # show and size: one row on several pages (#a5-cascade, Decided 1) (.group // empty | {p: $p, t: ascii_downcase}),
         ([.tool.name?, .step.set.name?, .switch.turn_on.name?, .switch.turn_off.name?][] | select(. != null) | {p: $p, t: ("setter " + .)}))] as $r
     | [$r | group_by(.t)[] | select((map(.p) | unique | length) > 1) | "\(.[0].t): \(map(.p) | unique | join(" "))"] | join("; ")' "$H/guard.json")
 # the setters of each key: what a row of its page sends; the bar modules' keys where the page has modules (sway's own bar has none)
