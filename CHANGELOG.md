@@ -1,5 +1,13 @@
 # Changelog
 
+## vnext
+
+- On the bar's settings page, a module's row has the action "its
+  settings": F4, the actions or a right click open the page of that
+  module's own settings, and Esc comes back to the row. The pad, the
+  vitals and the on-screen keyboard have no settings of their own, so
+  their rows have no such action.
+
 ## v0.212.1
 
 - At the largest text sizes, home draws its page in a full-screen window
