@@ -419,9 +419,9 @@ stays.
 
 `spark-shell theme install FILE` reads one as data, checks it as the
 gallery's themes are, and saves it in your themes; `spark-shell theme
-NAME` uses it. Only a person installs a theme file. A picture is a PNG, or a JPG of 64
-scans at most. An animated wallpaper is an MP4 of one H.264 video, whole
-in its file.
+NAME` uses it. Only a person installs a theme file. A picture is a PNG,
+or a JPG of 64 scans at most. An animated wallpaper is an MP4 of one
+H.264 video, whole in its file.
 
 ## Contributing
 
